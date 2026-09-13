@@ -10,8 +10,8 @@
 |---|---|---|---|
 | `00-vision.md` | Vision | 产品定位、成功标准、不可违反约束、non-goals、设计收敛路径 | active |
 | `01-data-model.md` | Architecture Baseline（持久化面） | 本体原语→落地形态映射契约、模块自身数据库设计（动能面三实体）、绑定路径数据含义 | active |
-| 02-dsl-design.md | DSL 层 | ontology.xdef 原语语法与验收标准 | 待产出（roadmap WI2） |
-| 03-codegen-pipeline.md | 生成管线层 | 本体声明→orm/xmeta/xbiz 的展开与生成物策略 | 待产出（roadmap WI3） |
+| 02-dsl-design.md（待产出） | DSL 层 | ontology.xdef 原语语法与验收标准（发布物化格式 + 导入通道），roadmap WI5 | 未产出 |
+| 03-codegen-pipeline.md（待产出） | 生成管线层 | 发布物化→orm/xmeta/xbiz 的展开与生成物策略，roadmap WI4 | 未产出 |
 
 Architecture Baseline 中运行时部分（类型注册表、ObjectSet 执行、动作分发器）随 M1–M3 实现补齐为 04-runtime-baseline.md；当前以 `01-data-model.md` + roadmap 的全局设计约束为准。
 

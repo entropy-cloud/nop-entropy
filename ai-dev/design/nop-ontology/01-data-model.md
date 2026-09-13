@@ -1,242 +1,319 @@
 # nop-ontology 数据模型设计（数据库设计）
 
-**日期**：2026-09-13
-**范围**：`nop-ontology` 模块（新建）自身持久化模型 + 本体原语到存储的映射契约 + 与 nop-metadata 的数据边界
+**日期**：2026-09-13（v2，更新于 2026-09-13：定义面改为入库，支撑实体定义设计器）
+**范围**：`nop-ontology` 模块（新建）自身持久化模型——定义面 + 动能面 + 本体原语到存储的映射契约 + 与 nop-metadata 的数据边界
 **状态**：active（M0/WI1 交付物）
-**灵感来源**：Palantir Foundry Ontology 原语语义（object/link/action/interface + 受控动作通道 + 对象集查询）；TerminusDB schema-as-code 版本工程；nop-dyn 的运行时实体机制复用评估
+**灵感来源**：Palantir Foundry Ontology（object/link/action/interface 原语 + Ontology Manager 的 save→review→publish→restore 定义治理 + OMS 单一事实源）；nop-dyn 的运行时定义先例；nop-metadata MetaModule 不可变版本快照先例
 
 ---
 
 ## 一、设计结论
 
-1. **定义面不入库**：ObjectType/Property/LinkType/ActionType/Function/Interface 的定义只存在于 `ontology.xdef` 模型文件（git + Delta 版本化），运行时类型注册表在内存（与 ORM 模型注册表、GraphQL 注册表同模式）。**本模块数据库不建任何"定义表"**（无 NopOntObjectType/NopOntProperty/NopOntLinkType/NopOntActionType 表）。
-2. **本体数据库只存三类运行时事实**：动作留痕（`NopOntActionLog` + `NopOntActionObjectRef`）与跨源链接边（`NopOntLinkEdge`）。共 3 张表。
+1. **定义面入库，且数据库是唯一权威**：ObjectType/Property/LinkType/ActionType/Function/Interface 的定义存于 `NopOnt*` 定义表（设计器草稿态），发布时生成**不可变版本快照**（`NopOntDefinitionVersion`）。运行时注册表服务的永远是"最后发布的版本"。
+2. **ontology.xdef 是通道，不是事实源**：两个方向——①发布时**物化** xdef/orm 片段/xmeta/xbiz 工件落 `_vfs`（可再生的生成物，接既有热更新管线，Hard Stop 规则适用）；②**导入**：代码优先团队以 xdef 文件 + git 维护定义，批量导入写回定义表草稿。文件与 DB 不双活，方向单一。
 3. **对象实例存储不在本体库**：对象实例按三条绑定路径落地——generate（本体生成物理表）、bind（绑定已有 ORM 实体/表）、federate（绑定外部数据源）；不建统一对象大表。
-4. **链接两态物化**：同源（两端可同一 ORM 查询空间）链接在 codegen 期物化为 ORM 关系（外键/连接表，获得 FK 约束与 GraphQL 遍历）；跨源链接在运行期落 `NopOntLinkEdge` 边表。
-5. **动作是唯一受控写入通道**：所有对本体对象的状态变更产生动作留痕（含提交校验快照、对象级变更明细、审批状态、撤销链），AI 与人共用同一通道。
+4. **链接两态物化**：同源链接在发布物化期变为 ORM 关系（外键/连接表）；跨源链接在运行期落 `NopOntLinkEdge` 边表。
+5. **动作是唯一受控写入通道**：所有对本体对象的状态变更产生动作留痕（提交校验快照、对象级变更明细、审批状态、撤销链），AI 与人共用同一通道。
+6. **实体定义设计器（Palantir Ontology Manager 等价）构建在定义表之上**：定义表 CRUD（CrudBizModel 自动暴露）+ 草稿 vs 已发布版本的 diff + 发布审批 + 回滚，前端由 xmeta 驱动页面 + 定制视图（roadmap M5）。
 
 ## 二、背景与动机
 
 | 痛点 | 表现 |
 |---|---|
-| 定义以 DB 行存储导致双事实源 | nop-metadata 中 MetaTable/Measure 等定义实体与模型文件并存，模型即代码路线下定义面成为第二事实源，且 Entity/Table 双资产树造成跨切面属性重复挂载（businessDomainId 需加 5 处）|
-| 行为无一等模型 | 业务动作散落在 xbiz/Java 中，无统一的参数 schema、提交校验、审批、留痕、撤销 |
-| 跨源关联不可表达 | 外键无法跨库，联邦场景下对象间关系只能停留在应用层约定 |
-| AI 写入无治理边界 | LLM 直接改数据无统一受控入口、无变更留痕、无建议-确认状态机 |
+| 业务本体无一等模型 | 对象/链接/动作散落在 orm/xbiz/Java 中，实施与业务人员无法参与定义 |
+| 定义无运行时治理 | 修改定义 = 改文件 + 部署；无草稿、审查、发布、回滚的产品化流程（Palantir 的 save→review→restore 全部缺位） |
+| 行为不受控 | 动作无统一参数 schema、提交校验、审批、留痕、撤销 |
+| 跨源关联不可表达 | 外键无法跨库 |
+| AI 写入无治理边界 | LLM 无受控入口、无变更留痕、无建议-确认状态机 |
 
-本体层的正确定位是：**定义即模型，实例落于绑定存储，行为经受控动作通道，DB 只记运行时事实**。
+v1 曾裁定"定义面不入库（纯 xdef 文件）"，被产品需求否决：**实体定义设计器（Palantir Ontology Manager 等价）是本模块的核心目标**，纯文件定义无法支撑多用户运行时编辑、草稿-审查-发布流程与回滚。v2 修正为"DB 唯一权威 + xdef 双向通道"。
+
+与 nop-metadata 双源错误的本质区别：nop-metadata 中模型文件与 DB 定义行**同时是活的事实源**且互不同步（双树税的根源）；本设计中定义只有一个权威（DB 已发布版本），文件要么是导入源（进 DB 前需审查），要么是发布产物（从 DB 可再生），**方向永不逆反**。
 
 ## 三、核心设计
 
-### 3.1 分层存储模型
+### 3.1 权威模型与数据流
 
 ```mermaid
 flowchart TB
-    subgraph 定义面 - 模型文件（git + Delta，不入库）
-        XDEF[ontology.xdef<br/>ObjectType/Property/LinkType<br/>ActionType/Function/Interface]
-    end
-
-    subgraph 实例面 - 绑定存储（三路径）
-        GEN[generate：本体生成物理表]
-        BIND[bind：绑定已有 ORM 实体/表]
-        FED[federate：绑定外部数据源]
-    end
-
-    subgraph 动能与跨源面 - 本体数据库（本设计）
-        ALOG[NopOntActionLog 动作留痕]
-        AREF[NopOntActionObjectRef 对象变更明细]
-        EDGE[NopOntLinkEdge 跨源链接边]
-    end
-
-    subgraph 治理面 - nop-metadata（收窄后）
-        GOV[TagLabel/质量/血缘/对账<br/>资产身份 = objectType+objectId]
-    end
-
-    XDEF -->|codegen 展开| GEN
-    XDEF -->|映射声明| BIND
-    XDEF -->|绑定声明| FED
-    ALOG --> AREF
-    XDEF -->|声明 LinkType| EDGE
-    GOV -.->|引用 objectType+objectId| GEN
-    GOV -.-> BIND
-    GOV -.-> FED
+    DESIGNER[实体定义设计器 UI] -->|草稿 CRUD| DEFTB[定义表 NopOnt*（草稿态）]
+    XDEFIMP[ontology.xdef 导入<br/>代码优先团队 git 流] -->|校验后写草稿| DEFTB
+    DEFTB -->|发布：校验 + 快照| VER[NopOntDefinitionVersion<br/>不可变全量快照]
+    VER -->|物化| ART[xdef / orm 片段 / xmeta / xbiz<br/>落 _vfs（可再生工件）]
+    ART -->|热更新| REG[运行时注册表（内存）<br/>最后发布版本]
+    VER -.->|回滚：历史快照回写草稿| DEFTB
+    REG --> CONS[消费面：GraphQL / MCP / OAG / AI]
+    ACT[动作调用] --> KIN[动能面：ActionLog / ObjectRef / LinkEdge]
 ```
 
-### 3.2 本体原语 → 落地形态映射契约（使用契约，codegen 与运行时共同遵守）
+关键规则：
 
-| 本体原语 | 声明位置 | 存储落地 | 是否涉及本体库 |
+- 注册表只服务已发布版本；草稿对运行时不可见；
+- 工件（`_vfs` 中的 xdef/orm/xmeta/xbiz）从版本快照可再生，禁止手改；
+- 回滚 = 取历史版本快照回写定义表草稿 → 走一次新发布（版本号递增，不覆盖历史）。
+
+### 3.2 实体总览（11 张表）
+
+| 面 | 实体 | 表名 | 职责 |
 |---|---|---|---|
-| ObjectType | ontology.xdef | 三绑定路径之一（生成表/已有表/外部源） | 否（实例在绑定存储） |
-| Property | ontology.xdef | 生成列 / 绑定字段映射 / 外部列映射 | 否 |
-| LinkType（同源 1-1、1-N） | ontology.xdef | ORM to-one/to-many（外键） | 否 |
-| LinkType（同源 M-N） | ontology.xdef | ORM 连接表（codegen 生成） | 否 |
-| LinkType（跨源） | ontology.xdef | 运行时边表 | **是：NopOntLinkEdge** |
-| ActionType | ontology.xdef | xbiz 动作骨架 + 参数校验 + 提交校验 | **是：NopOntActionLog/ObjectRef** |
-| Function | ontology.xdef | service 方法（@BizQuery/@BizLoader） | 否 |
-| Interface | ontology.xdef | codegen 期实现类型投影 | 否 |
-| Submission criteria | ontology.xdef（动作声明内） | 运行时评估，快照存动作留痕 | 是（快照列） |
-| ObjectSet 查询 | 运行时 API | EQL/QueryBean + 联邦聚合执行器 | 否 |
-| Maturity（EXPERIMENTAL/ACTIVE/DEPRECATED） | ontology.xdef 属性 | 内存注册表 | 否 |
-| 分支/版本 | git + Delta | — | 否 |
+| 定义面 | NopOntObjectType | nop_ont_object_type | 对象类型（apiName、主键属性、绑定、成熟度） |
+| 定义面 | NopOntProperty | nop_ont_property | 属性（类型/约束/派生表达式/物理列映射） |
+| 定义面 | NopOntLinkType | nop_ont_link_type | 链接类型（基数、双向 apiName、物化方式） |
+| 定义面 | NopOntActionType | nop_ont_action_type | 动作类型（参数 schema、提交校验、审批、副作用、实现绑定） |
+| 定义面 | NopOntInterfaceDef | nop_ont_interface_def | 接口（属性投影契约） |
+| 定义面 | NopOntInterfaceImpl | nop_ont_interface_impl | 接口实现关联（对象类型 ↔ 接口） |
+| 定义面 | NopOntFunctionDef | nop_ont_function_def | 函数注册（实现引用、签名、是否暴露 AI） |
+| 定义面 | NopOntDefinitionVersion | nop_ont_definition_version | 发布版本（不可变全量快照、回滚锚点） |
+| 动能面 | NopOntActionLog | nop_ont_action_log | 动作执行留痕 |
+| 动能面 | NopOntActionObjectRef | nop_ont_action_object_ref | 动作对象变更明细 |
+| 动能面 | NopOntLinkEdge | nop_ont_link_edge | 跨源链接边 |
 
-### 3.3 动作状态机（NopOntActionLog.status）
+### 3.3 本体原语 → 落地形态映射契约
 
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING_APPROVAL: 需审批的动作
-    [*] --> EXECUTING: 免审批动作（校验通过即执行）
-    [*] --> VALIDATION_FAILED: 参数/提交校验失败（终态，留痕）
-    PENDING_APPROVAL --> EXECUTING: 审批通过
-    PENDING_APPROVAL --> CANCELLED: 拒绝/撤回（终态）
-    EXECUTING --> EXECUTED: 成功（终态）
-    EXECUTING --> EXECUTE_FAILED: 失败（终态，含 errorText）
-    EXECUTED --> UNDONE: 被撤销动作执行成功（终态）
-```
+| 本体原语 | 设计器定义于 | 发布物化 | 实例存储 | 本体库涉及 |
+|---|---|---|---|---|
+| ObjectType | NopOntObjectType | xdef + orm 实体（generate）/绑定引用（bind/federate） | 绑定存储 | 定义表 |
+| Property | NopOntProperty | 列生成 / 字段映射 | 绑定存储 | 定义表 |
+| LinkType（同源 1-1、1-N） | NopOntLinkType | ORM to-one/to-many（外键） | 绑定存储 | 定义表 |
+| LinkType（同源 M-N） | NopOntLinkType | ORM 连接表 | 绑定存储 | 定义表 |
+| LinkType（跨源） | NopOntLinkType（materialization=EDGE） | 无工件 | — | 定义表 + **NopOntLinkEdge** |
+| ActionType | NopOntActionType | xbiz 动作骨架 + 校验器 | — | 定义表 + **NopOntActionLog/ObjectRef** |
+| Function | NopOntFunctionDef | service 方法注册 | — | 定义表 |
+| Interface | NopOntInterfaceDef + Impl | 实现类型投影（codegen 期） | — | 定义表 |
+| Submission criteria | NopOntActionType.criteriaConfig | 校验器 | 快照入动作留痕 | 定义表 + ActionLog |
+| ObjectSet 查询 | 运行时 API | — | EQL/QueryBean + 联邦聚合执行器 | 否 |
+| Maturity | 各定义表 maturity 列 | xdef 属性 | 内存注册表 | 定义表 |
+| 版本/回滚 | NopOntDefinitionVersion | xdef 工件随版本再生 | — | 版本表 |
 
-撤销通过新建一条动作记录实现：新记录的 `undoOfActionLogId` 指向被撤销记录，`actionName` 为原动作的 undo 语义（由 ActionType 声明携带），原记录本身不改状态。这一约束继承自"变更记录不可变"的审计原则。
+### 3.4 定义面实体规格
 
-### 3.4 实体规格
+通用约定（与 nop-metadata 现行约定一致）：PK 统一 `string(32)` + `tagSet="seq"`；每实体自动追加审计字段 `version / createdBy / createTime / updatedBy / updateTime / remark`；扩展配置统一 `extConfig`（`domain="json-4000"`）；所有实体经 CrudBizModel 自动暴露 GraphQL CRUD；实体前缀 `NopOnt*`、表前缀 `nop_ont_*`、Java 包 `io.nop.ontology`。
 
-通用约定（与 nop-metadata 现行约定一致）：
-
-- PK 统一 `string(32)` + `tagSet="seq"`；
-- 每实体自动追加审计字段 `version / createdBy / createTime / updatedBy / updateTime / remark`；
-- 扩展配置统一 `extConfig`（`domain="json-4000"`）；
-- 所有实体经 CrudBizModel 自动暴露 GraphQL CRUD；
-- 实体名前缀 `NopOnt*`，表名前缀 `nop_ont_*`，Java 包 `io.nop.ontology`。
-
-#### 3.4.1 NopOntActionLog（动作执行日志，表 `nop_ont_action_log`）
+#### 3.4.1 NopOntObjectType（对象类型，表 `nop_ont_object_type`）
 
 | 属性 | 类型 | 约束 | 说明 |
 |---|---|---|---|
-| actionLogId | string(32) | PK, tagSet=seq | 主键 |
-| actionName | string(200) | mandatory, IX | ActionType 的 apiName，如 `transferOwnership` |
+| objectTypeId | string(32) | PK, tagSet=seq | 主键 |
+| apiName | string(200) | UK, mandatory | 本体内唯一，如 `PurchaseOrder` |
+| displayName | string(200) | tagSet=disp | 显示名 |
+| description | string(1000) | | |
+| primaryKeyPropertyId | string(32) | FK → NopOntProperty | 主键属性；发布校验必填（草稿中可空） |
+| bindingKind | string(20) | mandatory, ext:dict=`ont/binding-kind` | `GENERATE` / `BIND` / `FEDERATE` |
+| bindingConfig | string | domain=json-4000 | GENERATE: `{moduleName, tableName?}`；BIND: `{ormEntityName}`；FEDERATE: `{dataSourceId, schemaName, tableName}` |
+| maturity | string(20) | mandatory, ext:dict=`ont/maturity` | `EXPERIMENTAL` / `ACTIVE` / `DEPRECATED` |
+| publishedVersionId | string(32) | FK → NopOntDefinitionVersion, nullable | 最近发布版本；null = 从未发布（运行时不可见） |
+| extConfig | string | domain=json-4000 | |
+
+#### 3.4.2 NopOntProperty（属性，表 `nop_ont_property`）
+
+| 属性 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| propertyId | string(32) | PK, tagSet=seq | |
+| objectTypeId | string(32) | FK → NopOntObjectType, mandatory, IX | 所属对象类型 |
+| apiName | string(200) | mandatory, UK(objectTypeId, apiName) | |
+| displayName | string(200) | tagSet=disp | |
+| description | string(1000) | | |
+| stdDataType | string(30) | mandatory | ORM 标准数据类型名（STRING/INT/DATE…，字符串引用不建 Java 依赖） |
+| requiredFlag | byte(TINYINT) | domain=boolFlag | 必填 |
+| arrayFlag | byte(TINYINT) | domain=boolFlag | 多值（数组）属性 |
+| constraintsJson | string | domain=json-4000 | 约束：`{pattern, minValue, maxValue, enumValues}`（受控词表） |
+| computedExpr | string(1000) | nullable | 派生属性表达式（DQL/orm computes 语义）；非空则非物理列 |
+| columnMapping | string(200) | nullable | bind/federate 物理列名；generate 留空按 apiName 生成 |
+| publishedVersionId | string(32) | FK, nullable | 最近发布版本 |
+| extConfig | string | domain=json-4000 | |
+
+#### 3.4.3 NopOntLinkType（链接类型，表 `nop_ont_link_type`）
+
+| 属性 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| linkTypeId | string(32) | PK, tagSet=seq | |
+| apiName | string(200) | UK, mandatory | |
+| displayName | string(200) | tagSet=disp | |
+| sourceObjectTypeId | string(32) | FK → NopOntObjectType, mandatory | 源端类型 |
+| targetObjectTypeId | string(32) | FK → NopOntObjectType, mandatory | 目标端类型 |
+| sourceApiName | string(200) | mandatory | 源端遍历名（正向），如 `orders` |
+| targetApiName | string(200) | mandatory | 目标端遍历名（反向），如 `customer`——Palantir 双向链接语义 |
+| cardinality | string(20) | mandatory, ext:dict=`ont/link-cardinality` | `ONE_TO_ONE` / `ONE_TO_MANY` / `MANY_TO_MANY` |
+| materialization | string(20) | mandatory, ext:dict=`ont/link-materialization` | `FK` / `JOIN_TABLE` / `EDGE`；跨查询空间强制 `EDGE`（发布校验） |
+| joinConfig | string | domain=json-4000 | FK: `{sourcePropertyId, targetPropertyId}`；JOIN_TABLE: `{joinTableName, sourceColumnName, targetColumnName}`；EDGE: `{}` |
+| description | string(1000) | | |
+| maturity | string(20) | ext:dict=`ont/maturity` | |
+| publishedVersionId | string(32) | FK, nullable | |
+| extConfig | string | domain=json-4000 | |
+
+#### 3.4.4 NopOntActionType（动作类型，表 `nop_ont_action_type`）
+
+| 属性 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| actionTypeId | string(32) | PK, tagSet=seq | |
+| apiName | string(200) | UK, mandatory | 如 `transferOwnership` |
+| displayName | string(200) | tagSet=disp | |
+| description | string(1000) | | |
+| primaryObjectTypeId | string(32) | FK → NopOntObjectType, mandatory | 主对象类型 |
+| paramsSchema | string | domain=json-4000 | 参数 JSON Schema |
+| criteriaConfig | string | domain=json-4000 | 提交校验（submission criteria）规则集：`[{criterion, expr, message}]` |
+| approvalRequired | byte(TINYINT) | domain=boolFlag | 是否需审批（走 use-approval 工作流） |
+| isUndoable | byte(TINYINT) | domain=boolFlag | 是否声明支持撤销 |
+| undoActionApiName | string(200) | nullable | 撤销语义动作；isUndoable=1 时发布校验必填 |
+| sideEffectsJson | string | domain=json-4000 | 副作用声明 `[{type: NOTIFICATION/WEBHOOK/EVENT, config}]` |
+| implRef | string(300) | nullable | 实现绑定 `bizObjName/actionName`；generate 路径由物化生成骨架，也可挂已有实现 |
+| maturity | string(20) | ext:dict=`ont/maturity` | |
+| publishedVersionId | string(32) | FK, nullable | |
+| extConfig | string | domain=json-4000 | |
+
+#### 3.4.5 NopOntInterfaceDef / NopOntInterfaceImpl（接口，表 `nop_ont_interface_def` / `nop_ont_interface_impl`）
+
+NopOntInterfaceDef：`interfaceId`(PK seq)、`apiName`(UK)、`displayName`(disp)、`description`、`propertiesJson`(json-4000，接口期望的属性契约 `[{apiName, stdDataType, requiredFlag}]`)、`maturity`、`publishedVersionId`、`extConfig`。
+
+NopOntInterfaceImpl：`implId`(PK seq)、`interfaceId`(FK, mandatory)、`objectTypeId`(FK, mandatory)、`UK(interfaceId, objectTypeId)`、`publishedVersionId`、`extConfig`。接口级查询/动作按实现投影展开（codegen 期，WI20）。
+
+#### 3.4.6 NopOntFunctionDef（函数，表 `nop_ont_function_def`）
+
+`functionId`(PK seq)、`apiName`(UK)、`displayName`(disp)、`description`、`implRef`(string(300)，`bizObjName/actionName`)、`paramsSchema`(json-4000)、`returnType`(string(100))、`exposedToAi`(boolFlag，是否进入 LLM 工具白名单)、`maturity`、`publishedVersionId`、`extConfig`。
+
+#### 3.4.7 NopOntDefinitionVersion（发布版本，表 `nop_ont_definition_version`）
+
+| 属性 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| versionId | string(32) | PK, tagSet=seq | |
+| versionNo | long | mandatory, UK | 单调递增；发布后整行不可变 |
+| manifestJson | string | domain=longtext | **全量定义快照**（对象/属性/链接/动作/接口/实现/函数 + 绑定配置），发布时一次性写入 |
+| changeSummary | string(1000) | | 发布说明 |
+| rollbackOfVersionId | string(32) | FK self, nullable | 由哪个历史版本回滚再发布 |
+| publishedBy | string(50) | | 发布人 |
+| publishedAt | timestamp | | 发布时间 |
+| approveStatus / approvedBy / approvedAt | | nullable | 发布审批（可配置启用 use-approval） |
+| extConfig | string | domain=json-4000 | |
+
+发布校验清单（校验不过不产生版本）：apiName 全局无冲突；每个对象类型主键属性已声明；链接物化配置完备（FK/JOIN_TABLE 的属性存在、跨查询空间强制 EDGE）；动作 undo 声明自洽；DEPRECATED 类型不被 ACTIVE 类型新引用。
+
+### 3.5 动能面实体规格
+
+#### 3.5.1 NopOntActionLog（动作执行日志，表 `nop_ont_action_log`）
+
+| 属性 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| actionLogId | string(32) | PK, tagSet=seq | |
+| actionApiName | string(200) | mandatory, IX | 引用 NopOntActionType.apiName（字符串引用，动作运行时不 FK 定义表） |
 | objectTypeApiName | string(200) | mandatory, IX | 主对象类型 apiName |
-| paramsJson | string | domain=json-4000 | 动作参数（按 ActionType 参数 schema 校验后原样存档） |
-| criteriaResultJson | string | domain=json-4000 | 提交校验（submission criteria）评估快照 `[{criterion, passed, message}]` |
-| status | string(30) | mandatory, ext:dict=`ont/action-status` | 见 §3.3 状态机 |
-| isUndoable | byte(TINYINT) | domain=boolFlag | 该动作是否声明支持撤销 |
-| undoOfActionLogId | string(32) | FK → NopOntActionLog（自引用） | 撤销动作指向被撤销动作；IX |
-| errorText | string(1000) | | EXECUTE_FAILED / VALIDATION_FAILED 时的错误说明 |
-| executedBy | string(50) | | 实际执行人（或 `system`/AI 标识；AI 场景必须带模型标识，见 3.4.3 reason 约定） |
-| executedAt | timestamp | | 执行完成时间 |
-| approveStatus | string(20) | nullable, ext:dict=`meta/approve-status` | 审批状态（复用既有字典与 use-approval 工作流） |
-| approvedBy | string(50) | nullable | 审批人 |
-| approvedAt | timestamp | nullable | 审批时间 |
-| extConfig | string | domain=json-4000 | 扩展配置（副作用执行结果等） |
+| paramsJson | string | domain=json-4000 | 动作参数（按 paramsSchema 校验后存档） |
+| criteriaResultJson | string | domain=json-4000 | 提交校验快照 `[{criterion, passed, message}]` |
+| status | string(30) | mandatory, ext:dict=`ont/action-status` | 状态机见下 |
+| isUndoable | byte(TINYINT) | domain=boolFlag | |
+| undoOfActionLogId | string(32) | FK self, IX | 撤销动作指向被撤销动作；被撤销记录不改状态（变更记录不可变） |
+| errorText | string(1000) | | 失败说明 |
+| executedBy | string(50) | | 执行者（AI 场景必须带模型标识） |
+| executedAt | timestamp | | |
+| approveStatus / approvedBy / approvedAt | | nullable | use-approval（approvalRequired=1 时） |
+| extConfig | string | domain=json-4000 | 副作用执行结果等 |
 
-索引：`(objectTypeApiName, actionName)`、`(status)`、`(executedBy, executedAt)`、`(undoOfActionLogId)`。
+状态机：`VALIDATION_FAILED`（终态）/ `PENDING_APPROVAL` →（批准）`EXECUTING` /（拒绝）`CANCELLED`（终态）；免审批动作校验通过直接 `EXECUTING`；`EXECUTING` → `EXECUTED`（终态）或 `EXECUTE_FAILED`（终态）；`EXECUTED` →（撤销动作成功）`UNDONE`（终态）。
 
-#### 3.4.2 NopOntActionObjectRef（动作对象变更明细，表 `nop_ont_action_object_ref`）
-
-一次动作可触及多个对象（Palantir 语义：动作 = 对 objects/properties/links 的一组修改），拆子表使"这个对象被哪些动作改过"成为可索引查询。
+#### 3.5.2 NopOntActionObjectRef（动作对象变更明细，表 `nop_ont_action_object_ref`）
 
 | 属性 | 类型 | 约束 | 说明 |
 |---|---|---|---|
-| refId | string(32) | PK, tagSet=seq | 主键 |
-| actionLogId | string(32) | FK → NopOntActionLog, mandatory | 所属动作 |
-| objectTypeApiName | string(200) | mandatory, IX | 被触及的对象类型 |
-| objectId | string(64) | mandatory, IX | 对象主键值（字符串化；与绑定路径的物理 PK 对应） |
+| refId | string(32) | PK, tagSet=seq | |
+| actionLogId | string(32) | FK → NopOntActionLog, mandatory, IX | |
+| objectTypeApiName | string(200) | mandatory | 被触及对象类型（动作可触及多对象） |
+| objectId | string(64) | mandatory, IX(objectTypeApiName, objectId) | 对象主键值（字符串化） |
 | changeType | string(20) | mandatory, ext:dict=`ont/action-change-type` | `OBJECT_CREATE` / `OBJECT_DELETE` / `PROPERTY_SET` / `LINK_ADD` / `LINK_REMOVE` / `INVOKE` |
 | changesJson | string | domain=json-4000 | `PROPERTY_SET`: `[{property, oldValue, newValue}]`；`LINK_*`: 对端 `{objectType, objectId}` |
 
-索引：`(actionLogId)`、`(objectTypeApiName, objectId)`。
+#### 3.5.3 NopOntLinkEdge（跨源链接边，表 `nop_ont_link_edge`）
 
-#### 3.4.3 NopOntLinkEdge（跨源链接边，表 `nop_ont_link_edge`）
-
-仅承载**无法物化为 ORM 关系**的链接（两端在不同查询空间/数据源）。同源链接一律走 codegen 物化，避免边表与外键双写同一事实。
+仅承载 materialization=EDGE 的链接（两端不同查询空间）。同源链接由物化产物承载，避免同一事实双写。
 
 | 属性 | 类型 | 约束 | 说明 |
 |---|---|---|---|
-| edgeId | string(32) | PK, tagSet=seq | 主键 |
-| linkTypeApiName | string(200) | mandatory, UK 部分 | 链接类型 apiName |
-| sourceObjectType | string(200) | mandatory, UK 部分, IX | 源端对象类型 |
-| sourceObjectId | string(64) | mandatory, UK 部分, IX | 源端对象主键值 |
-| targetObjectType | string(200) | mandatory, UK 部分, IX | 目标端对象类型 |
-| targetObjectId | string(64) | mandatory, UK 部分, IX | 目标端对象主键值 |
-| provenance | string(20) | mandatory, ext:dict=`ont/link-provenance` | `DECLARED`（人工/映射维护）/ `IMPORTED`（同步导入）/ `DERIVED`（规则或 AI 推导，需人工确认） |
+| edgeId | string(32) | PK, tagSet=seq | |
+| linkTypeApiName | string(200) | mandatory, UK 部分 | 引用 NopOntLinkType.apiName |
+| sourceObjectType / sourceObjectId | string(200)/string(64) | mandatory, UK 部分, IX | 源端 |
+| targetObjectType / targetObjectId | string(200)/string(64) | mandatory, UK 部分, IX | 目标端 |
+| provenance | string(20) | mandatory, ext:dict=`ont/link-provenance` | `DECLARED` / `IMPORTED` / `DERIVED` |
 | status | string(20) | mandatory, ext:dict=`ont/link-edge-status` | `ACTIVE` / `INACTIVE` |
-| reason | string(1000) | | 来源说明；DERIVED 边必须记录推导依据（规则 id 或 AI 模型/prompt 版本） |
-| approveStatus | string(20) | nullable, ext:dict=`meta/approve-status` | 审批状态；`DERIVED` 边默认 UNSUBMITTED（待确认），确认后 APPROVED 才转为可信 |
-| approvedBy / approvedAt | string(50) / timestamp | nullable | 审批人/时间 |
-| extConfig | string | domain=json-4000 | 扩展配置（权重、有效期等） |
+| reason | string(1000) | | DERIVED 边必须记录推导依据（规则 id 或 AI 模型/prompt 版本） |
+| approveStatus / approvedBy / approvedAt | | nullable | DERIVED 边默认 UNSUBMITTED，确认 APPROVED 才视为可信 |
+| extConfig | string | domain=json-4000 | |
 
-唯一键：`UK (linkTypeApiName, sourceObjectType, sourceObjectId, targetObjectType, targetObjectId)`。
-索引：`(sourceObjectType, sourceObjectId)`、`(targetObjectType, targetObjectId)`（双向 searchAround 遍历）。
+UK：`(linkTypeApiName, sourceObjectType, sourceObjectId, targetObjectType, targetObjectId)`；IX：`(sourceObjectType, sourceObjectId)`、`(targetObjectType, targetObjectId)`。
 
-**AI 治理约定**：AI 推导的边以 `provenance=DERIVED` + `approveStatus=UNSUBMITTED` 写入，走 use-approval 人工确认；`reason` 必须携带模型与 prompt 版本。AI 没有直接写 `ACTIVE/DECLARED` 边的通道。
+**AI 治理约定**：AI 推导边以 `provenance=DERIVED` + `approveStatus=UNSUBMITTED` 进入，人工确认后才可信；AI 无直接写 `ACTIVE/DECLARED` 边的通道。
 
-#### 3.4.4 字典定义（orm `<dicts>` 段）
+### 3.6 xdef 双向通道契约
+
+- **发布物化（DB → 文件）**：发布成功后按版本快照生成 `ontology.xdef`（本体声明）与 generate 路径的 orm 片段/xmeta/xbiz 骨架，写入 `_vfs` 对应模块/delta 目录；工件从快照可再生，**禁止手改**（Hard Stop）；热更新由既有模型加载管线承接。
+- **导入（文件 → DB）**：代码优先团队以 xdef + git 为作者端；导入动作 = 解析校验 → 覆盖写定义表**草稿** → 人工审查 → 发布产生新版本。导入不绕过发布校验。
+- **跨环境提升**：导出版本快照（JSON manifest）→ 目标环境导入 → 审查发布（Palantir export/import 语义）。
+
+### 3.7 字典定义（orm `<dicts>` 段）
 
 | dict name | 取值 |
 |---|---|
+| `ont/binding-kind` | `GENERATE` / `BIND` / `FEDERATE` |
+| `ont/maturity` | `EXPERIMENTAL` / `ACTIVE` / `DEPRECATED` |
+| `ont/link-cardinality` | `ONE_TO_ONE` / `ONE_TO_MANY` / `MANY_TO_MANY` |
+| `ont/link-materialization` | `FK` / `JOIN_TABLE` / `EDGE` |
 | `ont/action-status` | `VALIDATION_FAILED` / `PENDING_APPROVAL` / `EXECUTING` / `EXECUTED` / `EXECUTE_FAILED` / `CANCELLED` / `UNDONE` |
 | `ont/action-change-type` | `OBJECT_CREATE` / `OBJECT_DELETE` / `PROPERTY_SET` / `LINK_ADD` / `LINK_REMOVE` / `INVOKE` |
 | `ont/link-provenance` | `DECLARED` / `IMPORTED` / `DERIVED` |
 | `ont/link-edge-status` | `ACTIVE` / `INACTIVE` |
 
-（`ont/action-status` 中"执行中/成功/失败"仅终态与瞬时态的区分，不做步骤级流水；执行过程日志走应用日志。）
-
-### 3.5 三条绑定路径的数据含义
-
-| 路径 | 对象实例存于 | 主键约定 | 链接落地 | 适用场景 |
-|---|---|---|---|---|
-| generate | codegen 生成的物理表（orm 片段进管线建表） | 本体声明的 primaryKey property → 生成列 | 同源：ORM 关系；跨源：边表 | 绿地新业务对象 |
-| bind | 已有 ORM 实体/已有表 | 绑定声明的 primaryKey property → 已有列 | 同字段映射；跨源：边表 | 存量系统本体化 |
-| federate | 外部数据源（MetaDataSource + querySpace 路由） | 外部表主键（字符串化引用） | 全部走边表（跨查询空间） | 数仓/外部系统接入，聚合复用联邦执行器 |
-
-对象引用的统一形态：`(objectTypeApiName, objectId)`——治理面（nop-metadata 的 TagLabel/质量/血缘）与 AI 上下文包均使用该二元组，不感知底层绑定路径。
-
-### 3.6 模块结构（Maven 布局，镜像 nop-metadata 惯例）
+### 3.8 模块结构（Maven 布局，镜像 nop-metadata 惯例）
 
 ```
 nop-ontology/
-├── model/nop-ontology.orm.xml        # 本模块自身 3 实体 + 字典（本设计）
+├── model/nop-ontology.orm.xml        # 本模块 11 实体 + 字典（本设计）
 ├── nop-ontology-api/                  # 对外 API（注册表/ObjectSet/动作 SPI）
-├── nop-ontology-core/                 # 领域模型与工具（apiName 解析、对象引用）
-├── nop-ontology-codegen/              # ontology.xdef → orm/xmeta/xbiz 展开模板（x:post-extends）
+├── nop-ontology-core/                 # 领域模型（apiName 解析、对象引用、发布校验器）
+├── nop-ontology-codegen/              # 发布物化模板（xdef/orm/xmeta/xbiz 生成）
 ├── nop-ontology-dao/                  # codegen 生成 DAO 实体
 ├── nop-ontology-meta/                 # codegen 生成元数据（_templates）
-├── nop-ontology-service/              # BizModel：动作执行器、注册表查询、边表管理
-└── nop-ontology-web/                  # 页面
+├── nop-ontology-service/              # BizModel：定义 CRUD、发布/回滚、动作执行器、注册表、边表
+└── nop-ontology-web/                  # 实体定义设计器页面（M5）
 ```
 
-依赖方向：`nop-ontology` 不依赖 `nop-metadata` 的 Java 类型（federate 绑定仅引用数据源注册的 id/名称字符串）；`nop-metadata` 后续依赖 `nop-ontology-api`（资产身份解析）。
+依赖方向：`nop-ontology` 不依赖 `nop-metadata` 的 Java 类型（federate 绑定以数据源注册 id/名称字符串引用）；`nop-metadata` 后续依赖 `nop-ontology-api`（资产身份解析）。
 
-### 3.7 审批、审计与事件约定
+### 3.9 审批、审计与事件约定
 
-- **审批**：动作与 DERIVED 边复用 `use-approval` + 审批工作流（`meta/approve-status` 字典），不自建审批状态机；
-- **审计**：绑定存储中的生成实体按需 `tagSet="audit"` 记录字段级 old→new（`OrmEntityChangeLogInterceptor`），并与 `NopOntActionObjectRef.changesJson` 形成双重留痕（前者是物理事实，后者是业务语义）；
-- **事件**：动作 EXECUTED、边状态变更经 `NopSysEvent` 发布（outbox 模式），供血缘传播、搜索索引、AI 上下文刷新订阅。
+- **发布审批**：`NopOntDefinitionVersion` 可配置启用 use-approval（草稿→审查→发布对应 Palantir save→review→publish）；
+- **动作审批**：`NopOntActionLog` 按 ActionType.approvalRequired 走 use-approval；
+- **审计**：定义表变更靠审计列 + NopSysEvent（定义变更事件，供注册表刷新订阅）；对象数据按绑定实体 `tagSet="audit"` 字段级 old→new，与 `NopOntActionObjectRef.changesJson` 双重留痕（物理事实 + 业务语义），可经 actionLogId 关联；
+- **事件**：发布、动作 EXECUTED、边状态变更经 `NopSysEvent` 发布（outbox），供血缘传播、搜索索引、AI 上下文刷新订阅。
 
 ## 四、拒绝了什么
 
-### 4.1 定义表（NopOntObjectType / NopOntProperty / NopOntLinkType / NopOntActionType）
+### 4.1 定义仅存文件、不入库（v1 方案）
 
-**拒绝理由**：与"模型即代码"哲学冲突——定义会有 xdef 与 DB 两个事实源；重演 nop-metadata Entity/Table 双资产树的结构债（跨切面属性重复挂载、消费者必须判别归属）。定义的版本化由 git + Delta 承担（分支、审查、回滚全部免费获得）。Palantir 的运行时 Ontology Manager 编辑流，未来如需要，走"DB 草稿 → 生成 xdef Delta"管线，同样不建定义表。
+**拒绝理由**：无法支撑实体定义设计器——多用户运行时编辑、草稿-审查-发布、回滚、跨环境提升都需要 DB 权威存储。被产品目标（Palantir Ontology Manager 等价）否决。文件保留为导入通道与发布产物，不再是事实源。
 
-### 4.2 统一对象 EAV 大表（NopOntObject）
+### 4.2 定义文件与 DB 双活（nop-metadata 模式）
 
-**拒绝理由**：破坏类型化查询与 FK 约束；nop-dyn 的 VIRTUAL 模式已提供"共享表存储运行时实体"的现成机制，若需原型态存储应复用而非重造。三条绑定路径已覆盖全部生产场景。
+**拒绝理由**：两个活事实源互不同步是双树税的根源。本设计方向单一：DB（草稿/版本）→ 物化工件，或 文件 → 导入 → DB。
 
-### 4.3 动作留痕单表 JSON（不拆 ObjectRef 子表）
+### 4.3 发布不落文件、纯内存注册（nop-dyn 模式）
 
-**拒绝理由**："这个对象被哪些动作改过、改了什么"是审计与 AI 上下文的高频查询，JSON 列无法建索引。拆子表后按 `(objectTypeApiName, objectId)` 索引直达。
+**拒绝理由**：nop-dyn 证明运行时生成注册可行，但工件不可 diff、不可审计、不可跨环境提升。本体定义是业务治理对象，必须落可再生的版本化工件。代价是发布多一步物化，接受。
 
-### 4.4 链接全部物化为运行时边表
+### 4.4 统一对象 EAV 大表（NopOntObject）
 
-**拒绝理由**：同源链接物化为 ORM 关系可获得 FK 约束、级联语义、codegen 一致性与 GraphQL 关系遍历；边表只兜跨源场景，避免同一事实双写（外键 + 边）导致的一致性维护负担。
+**拒绝理由**：破坏类型化查询与 FK 约束；nop-dyn VIRTUAL 模式已提供原型态存储先例，需要时复用而非重造。三绑定路径覆盖全部生产场景。
 
-### 4.5 本体库内置成熟度/版本表
+### 4.5 动作留痕单表 JSON（不拆 ObjectRef 子表）
 
-**拒绝理由**：maturity 是声明属性（xdef），版本与分支是 git + Delta 的能力，DB 表是冗余。治理面的"变更审查"需求由 codegen 产物 diff + 审批流承担。
+**拒绝理由**："这个对象被哪些动作改过"是审计与 AI 上下文高频查询，JSON 列不可索引。
+
+### 4.6 链接全部物化为运行时边表
+
+**拒绝理由**：同源链接物化为 ORM 关系获得 FK 约束、级联语义与 GraphQL 遍历；边表只兜跨源，避免同一事实双写。
 
 ## 五、与已有设计的关系
 
 | 文档/模块 | 关系 |
 |---|---|
-| `00-vision.md` | 本文档是其"不可违反约束 1/2/3"在持久化面的展开 |
-| `ai-dev/backlog/nop-ontology-roadmap.md` | 本文档为 WI1 交付物；WI2（DSL 语法）与 WI3（codegen 管线）以本文 3.2 映射契约为验收基准 |
-| `ai-dev/design/nop-metadata/00-vision.md` | M5 瘦身对象：其定义面实体废弃后，治理运行时以 `(objectTypeApiName, objectId)` 引用本体对象 |
-| `nop-metadata/nop-metadata-dao/.../NopMetaDataSource` | federate 绑定的数据源注册来源（字符串引用，无 Java 依赖） |
-| `nop-dao`（`IOrmInterceptor`/`tagSet=audit`）、`nop-sys`（`NopSysEvent`、审批工作流） | 复用的平台机制，不自建 |
+| `00-vision.md` | 本文档是其不可违反约束（DB 定义权威、动作唯一受控通道、三绑定路径）在持久化面的展开 |
+| `ai-dev/backlog/nop-ontology-roadmap.md` | 本文档为 WI1 交付物；M1（定义存储与发布管线）、M5（设计器）以本文为验收基准 |
+| `ai-dev/design/nop-metadata/00-vision.md` | M6 瘦身对象：定义面废弃后，治理运行时以 `(objectTypeApiName, objectId)` 引用本体对象 |
+| `nop-metadata/.../NopMetaDataSource` | federate 绑定的数据源注册来源（字符串引用，无 Java 依赖） |
+| `nop-dao`（`IOrmInterceptor`/`tagSet=audit`）、`nop-sys`（`NopSysEvent`、use-approval）、`nop-dyn`（运行时定义先例） | 复用的平台机制，不自建 |
