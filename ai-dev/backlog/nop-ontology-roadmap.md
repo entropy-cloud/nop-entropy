@@ -81,7 +81,7 @@ audit-rounds: 0
 
 - [ ] WI6 generate 路径端到端：示例本体（2 对象类型 + 1 链接类型 + 1 动作类型）→ 设计器/导入定义 → 发布 → 建表 → CRUD GraphQL → Delta 定制演示（Deliverable: 示例与测试; deps: WI4, WI5）
 - [ ] WI7 bind 路径：本体对象类型绑定已有 orm 实体/表；字段映射、缺失属性（extConfig 扩展 vs 放弃声明）、主键约定（Deliverable: 实现 + 测试; deps: WI6）
-- [ ] WI8 federate 路径：对象类型绑定 MetaDataSource 外部源（querySpace 路由），ObjectSet 查询与聚合复用 `MetaAggregationExecutor`（Deliverable: 实现 + 测试; deps: WI7）
+- [ ] WI8 federate 路径：外部源表同步为 querySpace 路由的 ORM 实体（沿用 `syncExternalTables` 模式），对象类型绑定该实体；ObjectSet 查询与聚合复用 `MetaAggregationExecutor`（Deliverable: 实现 + 测试; deps: WI7）
 
 ### M3 — 链接与动能面
 
@@ -104,7 +104,7 @@ audit-rounds: 0
 
 ### M6 — 迁移与收口
 
-- [ ] WI19 nop-metadata 瘦身：定义面实体（MetaTable/Measure/Dimension/Filter/Join/OrmModel/Entity/EntityField/Relation/UniqueKey/Index/SemanticType）废弃计划、TagLabel/BusinessDomain 等资产引用切换为 objectType+objectId、模块定位文档更新（Deliverable: 迁移 plan + 实施; deps: WI13）
+- [ ] WI19 nop-metadata 瘦身：定义面实体（MetaTable/Measure/Dimension/Filter/Join/OrmModel/Entity/EntityField/Relation/UniqueKey/Index/SemanticType）废弃计划（理论依据：NopORM 实体 = 物理表设计 + 关联语义标注，任一表都有 ORM 模型，NopMetaTable"逻辑表"分支冗余——裁定 2026-09-14）、TagLabel/BusinessDomain 等资产引用切换为 objectType+objectId、模块定位文档更新（Deliverable: 迁移 plan + 实施; deps: WI13）
 - [ ] WI20 Interface 多态 + 派生属性：接口级查询/链接/动作的实现投影；派生属性（computedExpr → orm computes/DQL）声明化（Deliverable: 设计 + 实现 + 测试; deps: WI5, WI13）
 - [ ] WI21 文档收口与 closure audit：关键结论同步 `docs-for-ai/`（新模块使用规范）、全 WI 交叉审计、roadmap 收口（Deliverable: docs-for-ai 增补 + 审计记录; deps: WI18, WI19, WI20）
 
@@ -121,7 +121,7 @@ audit-rounds: 0
 
 1. **定义以 DB 为唯一权威**：定义存在于 `NopOnt*` 定义表（草稿）+ `NopOntDefinitionVersion`（不可变快照）；ontology.xdef 仅是发布物化格式与导入通道，不得成为第二事实源；`_vfs` 物化工件从快照可再生、禁止手改。
 2. **动作是唯一受控写入通道**：对本体对象的状态变更必须经 ActionType（校验、审批、留痕、可撤销）；AI 与人共用此通道，AI 无特权路径。
-3. **三条绑定路径是对象实例存储的唯一方式**：不建统一对象大表；VIRTUAL 原型存储如需，复用 nop-dyn。
+3. **三条绑定路径是对象实例存储的唯一方式，统一归一到 ORM 实体**：不建统一对象大表；外部表同步为 querySpace 路由的 ORM 实体（沿用 syncExternalTables 模式）；**不设独立"逻辑表"概念**（NopORM 实体 = 物理表设计 + 关联语义标注，任一表都有 ORM 模型——裁定 2026-09-14）。VIRTUAL 原型存储如需，复用 nop-dyn。
 4. **注册表只服务已发布版本**：草稿对运行时不可见。
 5. **nop-metadata 瘦身落地前不删其任何实体**：切换在 M6 按 plan 执行，此前双轨并存。
 

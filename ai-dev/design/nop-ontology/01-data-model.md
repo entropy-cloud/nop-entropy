@@ -11,7 +11,7 @@
 
 1. **定义面入库，且数据库是唯一权威**：ObjectType/Property/LinkType/ActionType/Function/Interface 的定义存于 `NopOnt*` 定义表（设计器草稿态），发布时生成**不可变版本快照**（`NopOntDefinitionVersion`）。运行时注册表服务的永远是"最后发布的版本"。
 2. **ontology.xdef 是通道，不是事实源**：两个方向——①发布时**物化** xdef/orm 片段/xmeta/xbiz 工件落 `_vfs`（可再生的生成物，接既有热更新管线，Hard Stop 规则适用）；②**导入**：代码优先团队以 xdef 文件 + git 维护定义，批量导入写回定义表草稿。文件与 DB 不双活，方向单一。
-3. **对象实例存储不在本体库**：对象实例按三条绑定路径落地——generate（本体生成物理表）、bind（绑定已有 ORM 实体/表）、federate（绑定外部数据源）；不建统一对象大表。
+3. **对象实例存储不在本体库，且统一经 ORM 实体访问**：NopORM 的模型不变式是"实体 = 物理表设计 + 关联语义标注"——任一物理表都有对应的 ORM 模型，任一 ORM 模型本质上都对应一个物理表设计（外部表以 querySpace 路由的 ORM 实体形态存在，SQL 视图以 sqlText 列的实体形态存在，聚合口径以计算属性/关联形态存在）。因此**不设独立的"逻辑表"概念**：对象实例的三条绑定路径（generate/bind/federate）全部归一到"对象类型 ↔ 一个 ORM 实体"，运行时（ObjectSet/searchAround/动作）只面向 ORM 实体，不建统一对象大表。
 4. **链接两态物化**：同源链接在发布物化期变为 ORM 关系（外键/连接表）；跨源链接在运行期落 `NopOntLinkEdge` 边表。
 5. **动作是唯一受控写入通道**：所有对本体对象的状态变更产生动作留痕（提交校验快照、对象级变更明细、审批状态、撤销链），AI 与人共用同一通道。
 6. **实体定义设计器（Palantir Ontology Manager 等价）构建在定义表之上**：定义表 CRUD（CrudBizModel 自动暴露）+ 草稿 vs 已发布版本的 diff + 发布审批 + 回滚，前端由 xmeta 驱动页面 + 定制视图（roadmap M5）。
@@ -84,6 +84,20 @@ flowchart TB
 | ObjectSet 查询 | 运行时 API | — | EQL/QueryBean + 联邦聚合执行器 | 否 |
 | Maturity | 各定义表 maturity 列 | xdef 属性 | 内存注册表 | 定义表 |
 | 版本/回滚 | NopOntDefinitionVersion | xdef 工件随版本再生 | — | 版本表 |
+
+#### 3.3.1 三条绑定路径：统一归一到 ORM 实体
+
+三条路径的差别仅在**定义如何变成 ORM 实体**（生成 / 引用已有 / 从外部 schema 同步）；一旦绑定完成，运行时（ObjectSet/searchAround/动作）面向的都是 ORM 实体，不再感知路径差异。
+
+| 路径 | 对象实例存于 | ORM 实体形态 | 主键约定 | 链接落地 | 适用场景 |
+|---|---|---|---|---|---|
+| generate | codegen 生成的物理表 | 发布物化生成 ORM 实体（orm 片段进管线建表） | 本体声明的 primaryKey property → 生成列 | 同源：ORM 关系；跨源：边表 | 绿地新业务对象 |
+| bind | 已有物理表 | 引用已有 ORM 实体（字段缺失走实体级 Delta 扩展或放弃声明） | 绑定声明的 primaryKey property → 已有列 | 同字段映射；跨源：边表 | 存量系统本体化 |
+| federate | 外部数据源 | 外部表同步为 querySpace 路由的 ORM 实体（沿用 `syncExternalTables` 模式），本体绑定该实体 | 外部表主键（字符串化引用） | 全部走边表（跨查询空间） | 数仓/外部系统接入，聚合复用联邦执行器 |
+
+**统一性推论（"逻辑表"概念冗余的裁定依据，2026-09-14）**：NopORM 的不变式是"实体 = 物理表设计 + 关联语义标注"——任一物理表都有对应的 ORM 模型，任一 ORM 模型本质上都对应一个物理表设计（外部表 = querySpace 路由实体、SQL 视图 = sqlText 列实体、聚合口径 = 计算属性/关联）。因此独立的"逻辑表"概念（nop-metadata 的 NopMetaTable 分支）没有存在必要：它重复了 ORM 已统一的能力，并制造了双资产树。本体层只认"对象类型 ↔ ORM 实体"一种绑定。
+
+对象引用的统一形态：`(objectTypeApiName, objectId)`——治理面（nop-metadata 的 TagLabel/质量/血缘）与 AI 上下文包均使用该二元组，不感知底层绑定路径。
 
 ### 3.4 定义面实体规格
 
@@ -307,6 +321,10 @@ nop-ontology/
 ### 4.6 链接全部物化为运行时边表
 
 **拒绝理由**：同源链接物化为 ORM 关系获得 FK 约束、级联语义与 GraphQL 遍历；边表只兜跨源，避免同一事实双写。
+
+### 4.7 独立的"逻辑表"概念（NopMetaTable 式）
+
+**拒绝理由**：NopORM 的不变式是"实体 = 物理表设计 + 关联语义标注"，任一表都有 ORM 模型、任一 ORM 模型都对应表设计——逻辑表分支所能表达的一切（SQL 视图、外部表、聚合口径、关联）在 ORM 中本有实体形态对应物。独立逻辑表只制造双资产树（nop-metadata 中 businessDomainId 需挂 5 处、TagLabel 需区分约 10 种 entityType 的直接根源）。BI 语义（指标/维度/聚合）由本体层承接：ObjectType 属性的派生表达式与聚合原语声明，执行复用联邦聚合执行器。
 
 ## 五、与已有设计的关系
 
