@@ -65,6 +65,20 @@ public class WordOfficePackage extends OfficePackage {
         return part;
     }
 
+    public WordNumberingPart getNumbering() {
+        String path = "word/numbering.xml";
+        IOfficePackagePart file = getFile(path);
+        if (file == null)
+            return null;
+
+        if (file instanceof WordNumberingPart)
+            return (WordNumberingPart) file;
+
+        WordNumberingPart part = new WordNumberingPart(file.getPath(), file.loadXml());
+        addFile(part);
+        return part;
+    }
+
     public WordCommentsPart getComments() {
         String path = "word/comments.xml";
         IOfficePackagePart file = getFile(path);

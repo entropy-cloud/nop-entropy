@@ -66,6 +66,7 @@ public class WordTableParser {
 
     private ImageUrlMapper urlMapper;
     private boolean forMarkdown;
+    private WordMarkdownContext markdownContext;
 
     /**
      * WI3: optional sink that receives inline cell styles (tcPr borders/shading/
@@ -90,6 +91,11 @@ public class WordTableParser {
 
     public WordTableParser imageUrlMapper(ImageUrlMapper urlMapper) {
         this.urlMapper = urlMapper;
+        return this;
+    }
+
+    public WordTableParser markdownContext(WordMarkdownContext ctx) {
+        this.markdownContext = ctx;
         return this;
     }
 
@@ -235,7 +241,7 @@ public class WordTableParser {
     }
 
     protected String parseData(XNode node) {
-        return WordXmlHelper.getText(node, forMarkdown, urlMapper);
+        return WordXmlHelper.getText(node, forMarkdown, urlMapper, markdownContext);
     }
 
     protected boolean parseCell(int rowIndex, int colIndex, XNode node, WordTableCell cell, XNode tblBorders) {
@@ -262,22 +268,26 @@ public class WordTableParser {
 
             // 处理垂直合并的起始单元格
             if ("restart".equals(merge)) {
-                int cellIndex = node.childIndex(); // 当前单元格在行中的位置
                 XNode row = node.getParent();
                 XNode tblNode = row.getParent();
                 int mergeDown = 0;
 
-                // 从下一行开始检查
-                int nextRowIndex = row.childIndex() + 1;
-                while (nextRowIndex < tblNode.getChildCount()) {
-                    XNode nextRow = tblNode.child(nextRowIndex);
-
-                    // 确保下一行有足够的单元格
-                    if (cellIndex >= nextRow.getChildCount()) {
-                        break;
+                // 从下一行开始检查。后续行必须按【网格列号】定位单元格：
+                // XML 子节点索引在前置 gridSpan 存在时不等于网格列，会导致合并范围错位
+                // （plan 2443 grid-col vMerge 算法，整合进 master 2522 parseCell 签名；
+                //   colIndex 即网格列号——由调用方按 mergeAcross 跨度推进）
+                int rowIndex = indexOfTr(tblNode, row) + 1;
+                while (rowIndex < tblNode.getChildCount()) {
+                    XNode nextRow = tblNode.child(rowIndex);
+                    if (!"w:tr".equals(nextRow.getTagName())) {
+                        rowIndex++;
+                        continue;
                     }
 
-                    XNode nextCell = nextRow.child(cellIndex);
+                    XNode nextCell = findCellAtGridCol(nextRow, colIndex);
+                    if (nextCell == null) {
+                        break;
+                    }
                     XNode nextTcPrN = nextCell.childByTag("w:tcPr");
 
                     // 检查是否是垂直合并的延续
@@ -300,7 +310,7 @@ public class WordTableParser {
                     }
 
                     mergeDown++;
-                    nextRowIndex++;
+                    rowIndex++;
                 }
 
                 cell.setMergeDown(mergeDown);
@@ -439,6 +449,36 @@ public class WordTableParser {
             merge = "continue";
         }
         return merge;
+    }
+
+    /**
+     * tr 节点在表格子节点中的位置（跳过 tblPr/tblGrid 等非行节点）
+     */
+    private static int indexOfTr(XNode tblNode, XNode row) {
+        for (int i = 0, n = tblNode.getChildCount(); i < n; i++) {
+            if (tblNode.child(i) == row)
+                return i;
+        }
+        return -1;
+    }
+
+    /**
+     * 按网格列号（考虑前置 gridSpan 的跨度推进）定位行内的 tc 单元格
+     */
+    private static XNode findCellAtGridCol(XNode rowNode, int gridCol) {
+        int col = 0;
+        for (int i = 0, n = rowNode.getChildCount(); i < n; i++) {
+            XNode child = rowNode.child(i);
+            if (!"w:tc".equals(child.getTagName()))
+                continue;
+            XNode tcPr = child.childByTag("w:tcPr");
+            Integer span = tcPr == null ? null : ConvertHelper.toInt(tcPr.childAttr("w:gridSpan", "w:val"));
+            int width = span == null ? 1 : span;
+            if (gridCol >= col && gridCol < col + width)
+                return child;
+            col += width;
+        }
+        return null;
     }
 
     public String getFirstCellData(XNode node) {

@@ -152,7 +152,7 @@ public class ChartSeriesBuilder {
         String chartType = chartNode != null ? chartNode.getTagName() : "";
 
         // 对于散点图，使用xVal和yVal
-        if ("c:scatterChart".equals(chartType)) {
+        if ("c:scatterChart".equals(chartType) || "c:bubbleChart".equals(chartType)) {
             buildScatterSeriesData(serNode, series);
         } else {
             // 对于其他图表类型，使用传统的cat和val

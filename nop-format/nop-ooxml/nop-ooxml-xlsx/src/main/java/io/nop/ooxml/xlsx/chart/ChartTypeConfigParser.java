@@ -39,44 +39,37 @@ public class ChartTypeConfigParser {
         }
 
         try {
-            // 检测并解析柱状图配置
+            // 组合图（柱+线等）下多种类型节点并存，各自解析、互不早退
             XNode barChartNode = plotAreaNode.childByTag("c:barChart");
             if (barChartNode == null) {
                 barChartNode = plotAreaNode.childByTag("c:bar3DChart");
             }
             if (barChartNode != null) {
                 parseBarChartConfig(plotArea, barChartNode);
-                return;
             }
 
-            // 检测并解析饼图配置
             XNode pieChartNode = plotAreaNode.childByTag("c:pieChart");
             if (pieChartNode == null) {
                 pieChartNode = plotAreaNode.childByTag("c:pie3DChart");
             }
             if (pieChartNode != null) {
                 parsePieChartConfig(plotArea, pieChartNode);
-                return;
             }
 
-            // 检测并解析折线图配置
             XNode lineChartNode = plotAreaNode.childByTag("c:lineChart");
             if (lineChartNode == null) {
                 lineChartNode = plotAreaNode.childByTag("c:line3DChart");
             }
             if (lineChartNode != null) {
                 parseLineChartConfig(plotArea, lineChartNode);
-                return;
             }
 
-            // 检测并解析面积图配置
             XNode areaChartNode = plotAreaNode.childByTag("c:areaChart");
             if (areaChartNode == null) {
                 areaChartNode = plotAreaNode.childByTag("c:area3DChart");
             }
             if (areaChartNode != null) {
                 parseAreaChartConfig(plotArea, areaChartNode);
-                return;
             }
 
             // 其他图表类型的处理

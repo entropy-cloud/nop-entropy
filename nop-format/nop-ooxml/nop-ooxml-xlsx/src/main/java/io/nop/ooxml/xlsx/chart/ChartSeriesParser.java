@@ -147,8 +147,8 @@ public class ChartSeriesParser {
      * 解析气泡图系列配置
      */
     private void parseBubbleSeriesConfig(ChartSeriesModel series, XNode serNode) {
-        // 气泡图的气泡大小数据已在parseSeriesData中处理
-        LOG.debug("Parsing bubble chart series configuration");
+        // 气泡图与散点图同构使用 xVal/yVal 引用（bubbleSize 无模型字段，暂不承载）
+        parseScatterSeriesData(series, serNode);
     }
 
     /**

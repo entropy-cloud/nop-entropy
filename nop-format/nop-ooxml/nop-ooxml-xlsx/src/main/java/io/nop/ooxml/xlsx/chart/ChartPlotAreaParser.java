@@ -92,22 +92,71 @@ public class ChartPlotAreaParser {
     private void parseSeries(ChartPlotAreaModel plotArea, XNode plotAreaNode, IChartStyleProvider styleProvider,
                              ChartModel chartModel) {
 
-        // 根据图表类型查找系列节点
-        XNode chartTypeNode = findChartTypeNode(plotAreaNode);
-        if (chartTypeNode == null) {
-            LOG.warn("No chart type node found in plot area, skipping series parsing");
-            return;
-        }
-
+        // 组合图（如柱+线）的 plotArea 下存在多个类型节点，全部系列都要解析；
+        // 每个系列记录所属类型，并关联其类型节点的值轴（末位 axId）
         int index = 0;
-        // 遍历所有系列
-        for (XNode serNode : chartTypeNode.childrenByTag("c:ser")) {
-            ChartSeriesModel series = parseSingleSeries(serNode, index++, styleProvider,chartModel);
-            if (series != null) {
-                plotArea.addSeries(series);
+        for (XNode chartTypeNode : plotAreaNode.getChildren()) {
+            String tag = chartTypeNode.getTagName();
+            if (!tag.startsWith("c:") || !tag.endsWith("Chart") || "c:chart".equals(tag))
+                continue;
+            if (chartTypeNode.childrenByTag("c:ser").isEmpty())
+                continue;
+
+            String valueAxisId = lastAxisId(chartTypeNode);
+            for (XNode serNode : chartTypeNode.childrenByTag("c:ser")) {
+                ChartSeriesModel series = parseSingleSeries(serNode, index++, styleProvider, chartModel);
+                if (series != null) {
+                    series.setType(mapChartTypeTag(tag));
+                    if (valueAxisId != null) {
+                        series.setAxisId(valueAxisId);
+                    }
+                    plotArea.addSeries(series);
+                }
             }
         }
+    }
 
+    private static String lastAxisId(XNode chartTypeNode) {
+        String last = null;
+        for (XNode axId : chartTypeNode.childrenByTag("c:axId")) {
+            String val = axId.attrText("val");
+            if (val != null)
+                last = val;
+        }
+        return last;
+    }
+
+    private static ChartType mapChartTypeTag(String tag) {
+        switch (tag) {
+            case "c:barChart":
+            case "c:bar3DChart":
+                return ChartType.BAR;
+            case "c:pieChart":
+            case "c:pie3DChart":
+                return ChartType.PIE;
+            case "c:lineChart":
+            case "c:line3DChart":
+                return ChartType.LINE;
+            case "c:areaChart":
+            case "c:area3DChart":
+                return ChartType.AREA;
+            case "c:scatterChart":
+                return ChartType.SCATTER;
+            case "c:radarChart":
+                return ChartType.RADAR;
+            case "c:surfaceChart":
+            case "c:surface3DChart":
+                return ChartType.HEATMAP;
+            case "c:doughnutChart":
+                return ChartType.DOUGHNUT;
+            case "c:bubbleChart":
+                return ChartType.BUBBLE;
+            case "c:stockChart":
+            case "c:ofPieChart":
+                return ChartType.COMBO;
+            default:
+                return null;
+        }
     }
 
     /**

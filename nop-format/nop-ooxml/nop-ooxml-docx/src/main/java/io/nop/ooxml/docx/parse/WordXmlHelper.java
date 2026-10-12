@@ -7,6 +7,7 @@ import io.nop.core.lang.xml.XNode;
 import io.nop.core.resource.IResource;
 import io.nop.ooxml.common.model.ImageUrlMapper;
 import io.nop.ooxml.docx.model.WordOfficePackage;
+import io.nop.ooxml.docx.model.WordStylesPart;
 
 import java.util.List;
 
@@ -20,13 +21,25 @@ public class WordXmlHelper {
         public boolean underline = false;
         public boolean strike = false;
 
-        public RunStyle fromRun(XNode run) {
+        public RunStyle fromRun(XNode run, WordStylesPart styles) {
             if (run == null || !run.hasChild("w:rPr")) return this;
             XNode rPr = run.childByTag("w:rPr");
             if (rPr.hasChild("w:b")) bold = true;
             if (rPr.hasChild("w:i")) italic = true;
             if (rPr.hasChild("w:u")) underline = true;
             if (rPr.hasChild("w:strike")) strike = true;
+
+            // 字符样式（w:rStyle）补充：直接 rPr 优先，样式未设置的属性回退到样式表定义
+            if (styles != null) {
+                XNode rStyle = rPr.childByTag("w:rStyle");
+                if (rStyle != null) {
+                    WordStylesPart.StyleInfo info = styles.getStyleInfo(rStyle.attrText("w:val"));
+                    if (info != null) {
+                        if (!bold && Boolean.TRUE.equals(info.bold)) bold = true;
+                        if (!italic && Boolean.TRUE.equals(info.italic)) italic = true;
+                    }
+                }
+            }
             return this;
         }
 
@@ -46,6 +59,11 @@ public class WordXmlHelper {
     }
 
     public static void processNode(XNode node, StringBuilder sb, boolean forMarkdown, ImageUrlMapper imageUrlMapper) {
+        processNode(node, sb, forMarkdown, imageUrlMapper, null);
+    }
+
+    public static void processNode(XNode node, StringBuilder sb, boolean forMarkdown, ImageUrlMapper imageUrlMapper,
+                                   WordMarkdownContext ctx) {
         String tag = node.getTagName();
         if (tag.equals("w:t")) {
             if (!node.hasContent()) return;
@@ -66,14 +84,15 @@ public class WordXmlHelper {
                 for (int i = 0; i <= children.size(); i++) { // 多循环一轮，最后flush
                     XNode child = (i < children.size()) ? children.get(i) : null;
                     boolean isWr = (child != null && child.getTagName().equals("w:r"));
+                    boolean isHyperlink = (child != null && child.getTagName().equals("w:hyperlink"));
                     RunStyle currStyle = null;
                     String text = null;
 
                     if (isWr) {
-                        currStyle = new RunStyle().fromRun(child);
+                        currStyle = new RunStyle().fromRun(child, ctx != null ? ctx.getStyles() : null);
                         StringBuilder rt = new StringBuilder();
                         for (XNode t : child.getChildren()) {
-                            processNode(t, rt, forMarkdown, imageUrlMapper);
+                            processNode(t, rt, forMarkdown, imageUrlMapper, ctx);
                         }
                         text = rt.toString();
                     }
@@ -81,6 +100,8 @@ public class WordXmlHelper {
                     boolean shouldFlush = false;
                     if (i == children.size()) {
                         shouldFlush = true;
+                    } else if (isHyperlink) {
+                        shouldFlush = runText.length() > 0;
                     } else if (!isWr) {
                         shouldFlush = runText.length() > 0;
                     } else if (runText.length() > 0 && lastStyle != null && !lastStyle.equals(currStyle)) {
@@ -88,36 +109,24 @@ public class WordXmlHelper {
                     }
 
                     if (shouldFlush && runText.length() > 0) {
-                        String txt = runText.toString();
-                        if (lastStyle != null) {
-                            txt = txt.trim();
-                            if (lastStyle.underline) txt = "<u>" + txt + "</u>";
-                            if (lastStyle.strike) txt = "~~" + txt + "~~";
-                            if (lastStyle.bold && lastStyle.italic) {
-                                txt = "___" + txt + "___";
-                            } else if (lastStyle.bold) {
-                                txt = "**" + txt + "**";
-                            } else if (lastStyle.italic) {
-                                txt = "*" + txt + "*";
-                            }
-                        }
-                        sb.append(txt);
-                        runText.setLength(0);
+                        flushRun(sb, runText, lastStyle);
                         lastStyle = null;
                     }
 
                     if (isWr && text != null && text.length() > 0) {
                         runText.append(text);
                         lastStyle = currStyle;
+                    } else if (isHyperlink) {
+                        appendHyperlink(child, sb, forMarkdown, imageUrlMapper, ctx);
                     } else if (child != null && !isWr) {
                         // 递归处理非w:r
-                        processNode(child, sb, forMarkdown, imageUrlMapper);
+                        processNode(child, sb, forMarkdown, imageUrlMapper, ctx);
                     }
                 }
             } else {
                 // 非forMarkdown，直接遍历所有子节点，顺序输出文本
                 for (XNode child : node.getChildren()) {
-                    processNode(child, sb, forMarkdown, imageUrlMapper);
+                    processNode(child, sb, forMarkdown, imageUrlMapper, ctx);
                 }
             }
         } else if (tag.equals("w:br")) {
@@ -130,14 +139,75 @@ public class WordXmlHelper {
             if (forMarkdown && imageUrlMapper != null) {
                 String imgUrl = extractImageUrl(node, imageUrlMapper);
                 if (imgUrl != null && !imgUrl.isEmpty()) {
-                    sb.append("![](").append(imgUrl).append(")");
+                    sb.append("![").append(extractImageAlt(node)).append("](").append(imgUrl).append(")");
                 }
             }
         } else {
             for (XNode child : node.getChildren()) {
-                processNode(child, sb, forMarkdown, imageUrlMapper);
+                processNode(child, sb, forMarkdown, imageUrlMapper, ctx);
             }
         }
+    }
+
+    /**
+     * flush 一段同风格文本：边界空格保留在风格标记之外，避免 `Hello **world** foo` 变成 `Hello**world**foo`
+     */
+    private static void flushRun(StringBuilder sb, StringBuilder runText, RunStyle style) {
+        String txt = runText.toString();
+        runText.setLength(0);
+        if (style == null) {
+            sb.append(txt);
+            return;
+        }
+
+        int start = 0, end = txt.length();
+        while (start < end && isBoundarySpace(txt.charAt(start))) start++;
+        while (end > start && isBoundarySpace(txt.charAt(end - 1))) end--;
+        String core = txt.substring(start, end);
+
+        sb.append(txt, 0, start);
+        if (!core.isEmpty()) {
+            sb.append(applyStyle(core, style));
+        }
+        sb.append(txt, end, txt.length());
+    }
+
+    private static boolean isBoundarySpace(char c) {
+        return c == ' ' || c == '\t';
+    }
+
+    private static String applyStyle(String txt, RunStyle style) {
+        if (style.underline) txt = "<u>" + txt + "</u>";
+        if (style.strike) txt = "~~" + txt + "~~";
+        if (style.bold && style.italic) {
+            txt = "___" + txt + "___";
+        } else if (style.bold) {
+            txt = "**" + txt + "**";
+        } else if (style.italic) {
+            txt = "*" + txt + "*";
+        }
+        return txt;
+    }
+
+    private static void appendHyperlink(XNode hyperlinkNode, StringBuilder sb, boolean forMarkdown,
+                                        ImageUrlMapper imageUrlMapper, WordMarkdownContext ctx) {
+        String url = ctx != null ? ctx.getHyperlinkUrl(hyperlinkNode.attrText("r:id")) : null;
+        StringBuilder text = new StringBuilder();
+        for (XNode child : hyperlinkNode.getChildren()) {
+            processNode(child, text, forMarkdown, imageUrlMapper, ctx);
+        }
+        String linkText = text.toString();
+        if (url == null || url.isEmpty()) {
+            // 无法解析目标时保留文字，不产出残缺链接
+            sb.append(linkText);
+            return;
+        }
+        sb.append('[').append(linkText).append("](").append(escapeLinkUrl(url)).append(')');
+    }
+
+    static String escapeLinkUrl(String url) {
+        return url.replace("%", "%25").replace(" ", "%20")
+                .replace("(", "%28").replace(")", "%29");
     }
 
     public static boolean isHyperlink(XNode node) {
@@ -163,6 +233,12 @@ public class WordXmlHelper {
         processNode(node, sb, forMarkdown, imageUrlMapper);
     }
 
+    public static String getText(XNode node, boolean forMarkdown, ImageUrlMapper imageUrlMapper, WordMarkdownContext ctx) {
+        StringBuilder sb = new StringBuilder();
+        processNode(node, sb, forMarkdown, imageUrlMapper, ctx);
+        return sb.toString();
+    }
+
     // 保持兼容旧版
     public static String getText(XNode node) {
         return getText(node, false, null);
@@ -184,6 +260,21 @@ public class WordXmlHelper {
             }
         }
         return null;
+    }
+
+    /**
+     * 从w:drawing中提取图片alt文本：优先 wp:docPr 的 descr，缺省回退 name；均无则返回空串
+     */
+    public static String extractImageAlt(XNode drawingNode) {
+        XNode docPr = drawingNode.find(node -> "wp:docPr".equals(node.getTagName()));
+        if (docPr != null) {
+            String descr = docPr.attrText("descr");
+            if (descr == null || descr.isEmpty())
+                descr = docPr.attrText("name");
+            if (descr != null && !descr.isEmpty())
+                return StringHelper.escapeMarkdown(descr);
+        }
+        return "";
     }
 
     public static XNode loadDocxXml(IResource resource) {

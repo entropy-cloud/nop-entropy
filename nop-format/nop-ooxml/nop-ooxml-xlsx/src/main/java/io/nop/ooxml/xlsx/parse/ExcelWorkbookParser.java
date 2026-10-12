@@ -24,6 +24,7 @@ import io.nop.excel.model.ExcelSheet;
 import io.nop.excel.model.ExcelWorkbook;
 import io.nop.excel.model.constants.ExcelModelConstants;
 import io.nop.ooxml.common.IOfficePackagePart;
+import io.nop.ooxml.xlsx.chart.OfficeChartNsNormalizer;
 import io.nop.ooxml.xlsx.model.CommentsPart;
 import io.nop.ooxml.xlsx.model.WorkbookPart;
 import io.nop.ooxml.xlsx.model.XSSFSheetRef;
@@ -107,7 +108,9 @@ public class ExcelWorkbookParser extends AbstractXlsxParser {
         if (includeImages && contentsHandler.getDrawingId() != null) {
             IOfficePackagePart drawing = pkg.getRelPart(sheetPart, contentsHandler.getDrawingId());
             if (drawing != null) {
-                List<ExcelImage> images = new DrawingParser().parseImages(drawing.loadXml());
+                // 统一在此处加载并规范化（openpyxl 等以默认命名空间序列化的文件等价解析）
+                XNode drawingXml = OfficeChartNsNormalizer.normalize(drawing.loadXml());
+                List<ExcelImage> images = new DrawingParser().parseImages(drawingXml);
                 for (ExcelImage image : images) {
                     if (image.getEmbedId() == null)
                         continue;
@@ -124,7 +127,7 @@ public class ExcelWorkbookParser extends AbstractXlsxParser {
                 }
                 sheet.setImages(images);
 
-                List<ExcelChartModel> charts = new DrawingParser().parseCharts(drawing.loadXml(), pkg, drawing);
+                List<ExcelChartModel> charts = new DrawingParser().parseCharts(drawingXml, pkg, drawing);
                 if (!charts.isEmpty()) {
                     sheet.setCharts(charts);
                 }

@@ -339,8 +339,11 @@ public class ChartAxisParser {
         if (scalingNode != null) {
             io.nop.excel.chart.model.ChartAxisScaleModel scale = new io.nop.excel.chart.model.ChartAxisScaleModel();
 
-            // 解析对数刻度
-            Double logBase = scalingNode.attrDouble("logBase");
+            // 解析对数刻度：ECMA-376 中 c:logBase 是 c:scaling 的子元素；兼容读取本仓库旧生成物的属性形式
+            Double logBase = ChartPropertyHelper.getChildDoubleVal(scalingNode, "c:logBase");
+            if (logBase == null) {
+                logBase = scalingNode.attrDouble("logBase");
+            }
             if (logBase != null) {
                 scale.setLogBase(logBase);
             }

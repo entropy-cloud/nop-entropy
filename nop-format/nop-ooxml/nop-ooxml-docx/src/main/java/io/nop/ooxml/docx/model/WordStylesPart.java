@@ -107,6 +107,23 @@ public class WordStylesPart extends XmlOfficePackagePart {
                 }
             }
         }
+
+        // 样式级编号定义（如 List Bullet / List Number 样式）
+        XNode numPrNode = pprNode.childByTag("w:numPr");
+        if (numPrNode != null) {
+            XNode numIdNode = numPrNode.childByTag("w:numId");
+            if (numIdNode != null) {
+                info.numberingId = numIdNode.attrText("w:val");
+            }
+            XNode ilvlNode = numPrNode.childByTag("w:ilvl");
+            if (ilvlNode != null) {
+                try {
+                    info.numberingLevel = Integer.parseInt(ilvlNode.attrText("w:val"));
+                } catch (NumberFormatException e) {
+                    // 忽略
+                }
+            }
+        }
     }
 
     private void parseRunProps(XNode rprNode, StyleInfo info) {
@@ -215,6 +232,8 @@ public class WordStylesPart extends XmlOfficePackagePart {
         public String alignment;
         public Integer spaceBefore;
         public Integer spaceAfter;
+        public String numberingId;
+        public Integer numberingLevel;
 
         public void inherit(StyleInfo baseInfo) {
             if (outlineLevel == null) outlineLevel = baseInfo.outlineLevel;
@@ -227,6 +246,8 @@ public class WordStylesPart extends XmlOfficePackagePart {
             if (alignment == null) alignment = baseInfo.alignment;
             if (spaceBefore == null) spaceBefore = baseInfo.spaceBefore;
             if (spaceAfter == null) spaceAfter = baseInfo.spaceAfter;
+            if (numberingId == null) numberingId = baseInfo.numberingId;
+            if (numberingLevel == null) numberingLevel = baseInfo.numberingLevel;
         }
 
         public int getHeadingLevel() {

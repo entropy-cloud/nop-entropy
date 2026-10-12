@@ -18,7 +18,13 @@ import io.nop.excel.chart.model.ChartShapeStyleModel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * ChartPlotAreaBuilder - 绘图区域构建器
@@ -79,6 +85,12 @@ public class ChartPlotAreaBuilder {
      */
     private XNode buildChartTypeSpecificConfig(XNode plotAreaNode, ChartPlotAreaModel plotArea) {
 
+        // 组合图（系列携带不同 type）：按类型分组生成多个类型节点，按组关联坐标轴
+        LinkedHashMap<ChartType, List<ChartSeriesModel>> groups = groupSeriesByType(plotArea);
+        if (groups.size() > 1) {
+            return buildGroupedTypeConfigs(plotAreaNode, plotArea, groups);
+        }
+
         XNode chartTypeNode = ChartTypeConfigBuilder.INSTANCE.buildChartTypeSpecificConfig(plotArea);
         if (chartTypeNode != null) {
             plotAreaNode.appendChild(chartTypeNode);
@@ -89,6 +101,79 @@ public class ChartPlotAreaBuilder {
         }
         return chartTypeNode;
 
+    }
+
+    private LinkedHashMap<ChartType, List<ChartSeriesModel>> groupSeriesByType(ChartPlotAreaModel plotArea) {
+        LinkedHashMap<ChartType, List<ChartSeriesModel>> groups = new LinkedHashMap<>();
+        List<ChartSeriesModel> seriesList = plotArea.getSeriesList();
+        if (seriesList != null) {
+            for (ChartSeriesModel series : seriesList) {
+                if (series.getType() == null)
+                    continue; // 未标记类型的系列走原有单类型路径
+                groups.computeIfAbsent(series.getType(), k -> new ArrayList<>()).add(series);
+            }
+        }
+        return groups;
+    }
+
+    private XNode buildGroupedTypeConfigs(XNode plotAreaNode, ChartPlotAreaModel plotArea,
+                                          LinkedHashMap<ChartType, List<ChartSeriesModel>> groups) {
+        XNode firstNode = null;
+        int index = 0;
+        for (Map.Entry<ChartType, List<ChartSeriesModel>> entry : groups.entrySet()) {
+            XNode typeNode = ChartTypeConfigBuilder.INSTANCE.buildTypeConfigNode(plotArea, entry.getKey());
+            if (typeNode == null)
+                continue;
+            for (ChartSeriesModel series : entry.getValue()) {
+                XNode seriesNode = ChartSeriesBuilder.INSTANCE.buildSeries(series, index++, typeNode);
+                if (seriesNode != null) {
+                    typeNode.appendChild(seriesNode);
+                }
+            }
+            appendGroupAxisIds(typeNode, plotArea, entry.getValue());
+            plotAreaNode.appendChild(typeNode);
+            if (firstNode == null)
+                firstNode = typeNode;
+        }
+        return firstNode;
+    }
+
+    /**
+     * 分组坐标轴引用：未被任何系列 axisId 引用的轴视为共享轴（类目轴）挂到每组；
+     * 组内系列引用的值轴只挂回本组。无任何系列 axisId 时保持全轴行为（兼容旧模型）。
+     */
+    private void appendGroupAxisIds(XNode typeNode, ChartPlotAreaModel plotArea, List<ChartSeriesModel> groupSeries) {
+        List<ChartAxisModel> axes = plotArea.getAxes();
+        if (axes == null || axes.isEmpty())
+            return;
+
+        Set<String> referencedValueAxisIds = new HashSet<>();
+        for (ChartSeriesModel series : plotArea.getSeriesList()) {
+            if (series.getAxisId() != null)
+                referencedValueAxisIds.add(series.getAxisId());
+        }
+
+        LinkedHashSet<String> ids = new LinkedHashSet<>();
+        for (ChartSeriesModel series : groupSeries) {
+            if (series.getAxisId() != null)
+                ids.add(series.getAxisId());
+        }
+        if (referencedValueAxisIds.isEmpty()) {
+            for (ChartAxisModel axis : axes)
+                ids.add(axis.getId());
+        } else {
+            for (ChartAxisModel axis : axes) {
+                if (!referencedValueAxisIds.contains(axis.getId()))
+                    ids.add(axis.getId());
+            }
+        }
+
+        for (String id : ids) {
+            if (id == null)
+                continue;
+            XNode axIdNode = typeNode.addChild("c:axId");
+            axIdNode.setAttr("val", id);
+        }
     }
 
     /**

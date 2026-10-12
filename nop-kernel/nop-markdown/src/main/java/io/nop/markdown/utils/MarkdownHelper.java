@@ -37,7 +37,10 @@ public class MarkdownHelper {
 
     public static String escapeCell(String content) {
         if (content == null || content.isEmpty()) return " ";
+        // 幂等转义：上游（如 docx 的 w:t 级 escapeMarkdown）可能已把 | 转义成 \|，
+        // 先还原再统一转义，避免产生 \\| 双重转义
         return content
+                .replace("\\|", "|")
                 .replace("|", "\\|")  // 转义管道符
                 .replace("\n", " ")   // 替换换行为空格
                 .replace("\r", "");    // 移除回车符

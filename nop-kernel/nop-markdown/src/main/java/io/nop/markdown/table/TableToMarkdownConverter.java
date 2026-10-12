@@ -55,8 +55,16 @@ public class TableToMarkdownConverter {
     private void appendHeader(StringBuilder md, ITableView table, int cols) {
         md.append("\n|");
         IRowView row = table.getRow(0);
+        if (row == null) {
+            for (int i = 0; i < cols; i++) {
+                md.append(" |");
+            }
+            md.append("\n");
+            return;
+        }
         row.forEachCell(0, (cell, rowIndex, colIndex) -> {
-            String cellText = cell.getRealCell().getText();
+            // 与数据行一致：使用单元格自身文本，合并区域只在首格出现文本
+            String cellText = cell == null ? null : cell.getText();
             md.append(escapeCell(cellText)).append("|");
             return ProcessResult.CONTINUE;
         });

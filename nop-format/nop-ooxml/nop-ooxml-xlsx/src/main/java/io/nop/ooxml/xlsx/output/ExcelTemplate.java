@@ -149,7 +149,8 @@ public class ExcelTemplate extends AbstractOfficeTemplate {
 
         if (images != null) {
             for (ExcelImage image : images) {
-                if (image.getData() == null && image.getShape() == null)
+                // 无字节数据的条目（纯 shape 或引用缺失）不写 media 部件，仅保留在 drawing 结构中
+                if (image.getData() == null)
                     continue;
                 String path = addImageData(pkg, image.getData(), image.getImgType(), genState);
                 String id = drawingRelPart.addImage("/" + path).getId();

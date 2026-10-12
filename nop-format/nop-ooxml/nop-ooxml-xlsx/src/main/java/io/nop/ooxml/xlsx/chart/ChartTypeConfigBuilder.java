@@ -9,6 +9,7 @@ package io.nop.ooxml.xlsx.chart;
 
 import io.nop.commons.util.StringHelper;
 import io.nop.core.lang.xml.XNode;
+import io.nop.excel.chart.constants.ChartType;
 import io.nop.excel.chart.constants.ChartBarDirection;
 import io.nop.excel.chart.constants.ChartBarGrouping;
 import io.nop.excel.chart.model.ChartAreaConfigModel;
@@ -69,6 +70,111 @@ public class ChartTypeConfigBuilder {
         // 其他图表类型的处理
         return buildOtherChartTypes(plotArea);
 
+    }
+
+    /**
+     * 按图表类型构建类型配置节点（组合图分组写回用）。
+     * 只构建类型元素与该类型的专有配置，不包含系列与坐标轴引用——由调用方按分组填充。
+     */
+    public XNode buildTypeConfigNode(ChartPlotAreaModel plotArea, ChartType type) {
+        if (type == null)
+            return null;
+        switch (type) {
+            case BAR:
+                return buildBarTypeNode(plotArea);
+            case LINE:
+                return buildLineTypeNode(plotArea);
+            case AREA:
+                return buildAreaTypeNode(plotArea);
+            case PIE:
+                return buildPieTypeNode(plotArea);
+            case DOUGHNUT:
+                return buildDoughnutTypeNode(plotArea);
+            case SCATTER:
+                return buildScatterTypeNode(plotArea);
+            case BUBBLE:
+                return XNode.make("c:bubbleChart");
+            case RADAR:
+                return buildRadarTypeNode(plotArea);
+            default:
+                LOG.warn("Unsupported chart type for grouped write-back: {}", type);
+                return null;
+        }
+    }
+
+    private XNode buildBarTypeNode(ChartPlotAreaModel plotArea) {
+        XNode node = XNode.make("c:barChart");
+        ChartBarConfigModel cfg = plotArea.getBarConfig();
+        XNode barDir = node.addChild("c:barDir");
+        barDir.setAttr("val", cfg != null && cfg.getDir() != null ? cfg.getDir().value() : "col");
+        XNode grouping = node.addChild("c:grouping");
+        grouping.setAttr("val", cfg != null && cfg.getGrouping() != null ? cfg.getGrouping().value() : "clustered");
+        if (cfg != null && cfg.getGapWidth() != null) {
+            XNode gapWidthNode = node.addChild("c:gapWidth");
+            gapWidthNode.setAttr("val", cfg.getGapWidth().toString());
+        }
+        if (cfg != null && cfg.getOverlap() != null) {
+            XNode overlapNode = node.addChild("c:overlap");
+            overlapNode.setAttr("val", cfg.getOverlap().toString());
+        }
+        return node;
+    }
+
+    private XNode buildLineTypeNode(ChartPlotAreaModel plotArea) {
+        XNode node = XNode.make("c:lineChart");
+        ChartLineConfigModel cfg = plotArea.getLineConfig();
+        XNode grouping = node.addChild("c:grouping");
+        grouping.setAttr("val", cfg != null && cfg.getGrouping() != null ? cfg.getGrouping().value() : "standard");
+        if (cfg != null && cfg.getSmooth() != null) {
+            XNode smoothNode = node.addChild("c:smooth");
+            smoothNode.setAttr("val", cfg.getSmooth() ? "1" : "0");
+        }
+        return node;
+    }
+
+    private XNode buildAreaTypeNode(ChartPlotAreaModel plotArea) {
+        XNode node = XNode.make("c:areaChart");
+        ChartAreaConfigModel cfg = plotArea.getAreaConfig();
+        XNode grouping = node.addChild("c:grouping");
+        grouping.setAttr("val", cfg != null && cfg.getGrouping() != null ? cfg.getGrouping().value() : "standard");
+        return node;
+    }
+
+    private XNode buildPieTypeNode(ChartPlotAreaModel plotArea) {
+        XNode node = XNode.make("c:pieChart");
+        XNode varyColors = node.addChild("c:varyColors");
+        varyColors.setAttr("val", "1");
+        ChartPieConfigModel cfg = plotArea.getPieConfig();
+        if (cfg != null && cfg.getStartAngle() != null) {
+            ChartPropertyHelper.setChildAngleVal(node, "c:firstSliceAng", cfg.getStartAngle());
+        }
+        return node;
+    }
+
+    private XNode buildDoughnutTypeNode(ChartPlotAreaModel plotArea) {
+        XNode node = XNode.make("c:doughnutChart");
+        XNode varyColors = node.addChild("c:varyColors");
+        varyColors.setAttr("val", "1");
+        ChartDoughnutConfigModel cfg = plotArea.getDoughnutConfig();
+        if (cfg != null && cfg.getHoleSize() != null) {
+            XNode holeSize = node.addChild("c:holeSize");
+            holeSize.setAttr("val", cfg.getHoleSize().toString());
+        }
+        return node;
+    }
+
+    private XNode buildScatterTypeNode(ChartPlotAreaModel plotArea) {
+        XNode node = XNode.make("c:scatterChart");
+        XNode scatterStyle = node.addChild("c:scatterStyle");
+        scatterStyle.setAttr("val", "lineMarker");
+        return node;
+    }
+
+    private XNode buildRadarTypeNode(ChartPlotAreaModel plotArea) {
+        XNode node = XNode.make("c:radarChart");
+        XNode radarStyle = node.addChild("c:radarStyle");
+        radarStyle.setAttr("val", "marker");
+        return node;
     }
 
     /**

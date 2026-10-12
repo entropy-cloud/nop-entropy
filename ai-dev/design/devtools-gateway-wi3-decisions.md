@@ -1,6 +1,6 @@
 # DevTools 网关 WI3 设计决策（plan 2598）
 
-> 记录架构决策与使用契约；代码层事实以源码为准（`nop-dev-tools/nop-devtools-gateway/store/`）。
+> 记录架构决策与使用契约；代码层事实以源码为准（`nop-dev-tools/nop-devtools-gateway/`）。
 
 ## D1 存档面：容器无关 SPI + 文件系统默认实现
 

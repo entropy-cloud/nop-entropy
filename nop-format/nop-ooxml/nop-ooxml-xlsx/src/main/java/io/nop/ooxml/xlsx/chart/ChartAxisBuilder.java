@@ -327,9 +327,10 @@ public class ChartAxisBuilder {
             return;
         }
 
-        // 构建对数刻度
+        // 构建对数刻度（ECMA-376: c:logBase 为 c:scaling 的子元素）
         if (scale.getLogBase() != null) {
-            scalingNode.setAttr("logBase", scale.getLogBase().toString());
+            XNode logBaseNode = scalingNode.addChild("c:logBase");
+            logBaseNode.setAttr("val", scale.getLogBase().toString());
         }
 
         // 构建最小值

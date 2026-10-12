@@ -37,9 +37,9 @@ public class ChartStyleProviderFactory {
 
     private ThemeFileParser.ThemeData loadThemeFiles(ExcelOfficePackage pkg, IOfficePackagePart drawingPart, String styleId) {
 
-        String themeBasePath = "xl/theme/";
-        String stylesPath = themeBasePath + "style" + styleId + ".xml";
-        String colorsPath = themeBasePath + "colors" + styleId + ".xml";
+        // 真实 Excel 把图表样式部件放在 xl/charts/ 下；xl/theme/ 为本仓库旧路径的兼容回退
+        String stylesPath = "xl/charts/style" + styleId + ".xml";
+        String colorsPath = "xl/charts/colors" + styleId + ".xml";
 
         IOfficePackagePart stylesPart = null;
         IOfficePackagePart colorsPart = null;
@@ -54,6 +54,11 @@ public class ChartStyleProviderFactory {
             colorsPart = pkg.getFile(colorsPath);
         } catch (Exception e) {
             LOG.debug("Colors file not found at: {}", colorsPath);
+        }
+
+        if (stylesPart == null && colorsPart == null) {
+            stylesPart = pkg.getFile("xl/theme/style" + styleId + ".xml");
+            colorsPart = pkg.getFile("xl/theme/colors" + styleId + ".xml");
         }
 
         if (stylesPart == null && colorsPart == null) {

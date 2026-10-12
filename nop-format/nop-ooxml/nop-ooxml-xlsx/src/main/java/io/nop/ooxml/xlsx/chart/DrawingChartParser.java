@@ -49,7 +49,7 @@ public class DrawingChartParser {
             return null;
         }
 
-        XNode chartNode = chartPart.loadXml();
+        XNode chartNode = OfficeChartNsNormalizer.normalize(chartPart.loadXml());
         if (chartNode == null) {
             LOG.warn("Failed to load chart XML from part: {}", chartPart.getPath());
             return null;

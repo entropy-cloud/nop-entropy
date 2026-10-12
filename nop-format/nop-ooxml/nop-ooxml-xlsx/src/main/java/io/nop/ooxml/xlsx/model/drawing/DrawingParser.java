@@ -15,6 +15,7 @@ import io.nop.excel.model.ExcelChartModel;
 import io.nop.excel.model.ExcelClientAnchor;
 import io.nop.excel.model.ExcelImage;
 import io.nop.excel.model.constants.ExcelAnchorType;
+import io.nop.excel.model.constants.ExcelModelConstants;
 import io.nop.excel.util.UnitsHelper;
 import io.nop.ooxml.common.IOfficePackagePart;
 import io.nop.ooxml.xlsx.chart.DrawingChartParser;
@@ -49,7 +50,7 @@ public class DrawingParser {
             if (graphicFrame != null)
                 continue;
 
-            if (child.getTagName().equals("xdr:twoCellAnchor")) {
+            if (isAnchorTag(child.getTagName())) {
                 ExcelImage image = parseImage(child);
                 // name重复，需要重命名
                 while (ret.getByKey(image.getName()) != null) {
@@ -65,11 +66,12 @@ public class DrawingParser {
         KeyedList<ExcelChartModel> ret = new KeyedList<>(ExcelChartModel::getName);
 
         for (XNode child : node.getChildren()) {
-            if (child.getTagName().equals("xdr:twoCellAnchor")) {
+            if (isAnchorTag(child.getTagName())) {
                 XNode graphicFrame = child.childByTag("xdr:graphicFrame");
                 if (graphicFrame != null) {
                     ExcelClientAnchor anchor = parseAnchor(child);
                     String description = parseDescription(graphicFrame);
+                    String name = parseGraphicFrameName(graphicFrame);
 
                     // 使用SELECTOR选择复杂嵌套的chart引用节点
                     XNode chartRef = (XNode) graphicFrame.selectOne(SELECTOR_CHART_REF);
@@ -77,7 +79,9 @@ public class DrawingParser {
                         ExcelChartModel excelChart = new ExcelChartModel();
                         excelChart.setAnchor(anchor);
                         excelChart.setDescription(description);
-
+                        if (!StringHelper.isEmpty(name)) {
+                            excelChart.setName(name);
+                        }
 
                         DrawingChartParser.INSTANCE.parseChartRef(chartRef, pkg, drawingPart, excelChart);
 
@@ -90,6 +94,27 @@ public class DrawingParser {
             }
         }
         return ret;
+    }
+
+    private static boolean isAnchorTag(String tagName) {
+        return "xdr:twoCellAnchor".equals(tagName) || "xdr:oneCellAnchor".equals(tagName)
+                || "xdr:absoluteAnchor".equals(tagName);
+    }
+
+    /**
+     * 读取 graphicFrame 的 cNvPr@name（图表对象名）；写回时按此名生成，避免 round-trip 后变成 "Chart N"
+     */
+    private String parseGraphicFrameName(XNode graphicFrame) {
+        XNode nvGraphicFramePr = graphicFrame.childByTag("xdr:nvGraphicFramePr");
+        if (nvGraphicFramePr != null) {
+            XNode cNvPr = nvGraphicFramePr.childByTag("xdr:cNvPr");
+            if (cNvPr != null) {
+                String name = cNvPr.attrText("name");
+                if (!StringHelper.isEmpty(name))
+                    return name;
+            }
+        }
+        return null;
     }
 
     private String parseDescription(XNode graphicFrame) {
@@ -165,6 +190,19 @@ public class DrawingParser {
         XNode from = anchor.childByTag("xdr:from");
         XNode to = anchor.childByTag("xdr:to");
 
+        // oneCellAnchor 只有 from + ext 尺寸；absoluteAnchor 只有 pos + ext。
+        // 用默认列宽/行高近似换算出 to 单元格（仅影响锚点右下角的近似展示，不影响尺寸语义）
+        if (to == null) {
+            double widthPt = extWidthPt(anchor);
+            double heightPt = extHeightPt(anchor);
+            if (from == null) {
+                from = anchor.childByTag("xdr:pos");
+            }
+            if (from != null && widthPt > 0 && heightPt > 0) {
+                to = computeToNode(from, widthPt, heightPt);
+            }
+        }
+
         int col1 = 0, row1 = 0, colOff1 = 0, rowOff1 = 0;
         if (from != null) {
             XNode colNode = from.childByTag("xdr:col");
@@ -203,5 +241,53 @@ public class DrawingParser {
         ret.setDy2(UnitsHelper.emuToPoints(rowOff2));
 
         return ret;
+    }
+
+    private static double extWidthPt(XNode anchor) {
+        XNode ext = anchor.childByTag("xdr:ext");
+        if (ext == null)
+            return 0;
+        return UnitsHelper.emuToPoints(ext.attrInt("cx", 0));
+    }
+
+    private static double extHeightPt(XNode anchor) {
+        XNode ext = anchor.childByTag("xdr:ext");
+        if (ext == null)
+            return 0;
+        return UnitsHelper.emuToPoints(ext.attrInt("cy", 0));
+    }
+
+    /**
+     * 依据 from 单元格与尺寸（pt）估算 to 单元格：按默认列宽/行高推进（近似值）
+     */
+    private static XNode computeToNode(XNode from, double widthPt, double heightPt) {
+        int col1 = from.childByTag("xdr:col") != null ? from.childByTag("xdr:col").contentAsInt(0) : 0;
+        int row1 = from.childByTag("xdr:row") != null ? from.childByTag("xdr:row").contentAsInt(0) : 0;
+        double colOff1 = from.childByTag("xdr:colOff") != null ? UnitsHelper.emuToPoints(from.childByTag("xdr:colOff").contentAsInt(0)) : 0;
+        double rowOff1 = from.childByTag("xdr:rowOff") != null ? UnitsHelper.emuToPoints(from.childByTag("xdr:rowOff").contentAsInt(0)) : 0;
+
+        double colWidthPt = ExcelModelConstants.DEFAULT_COL_WIDTH_IN_PT;
+        double rowHeightPt = 15.0; // 默认行高（pt）
+
+        double remainW = colWidthPt - colOff1 + widthPt;
+        int col2 = col1;
+        while (remainW > colWidthPt && col2 < col1 + 1000) {
+            remainW -= colWidthPt;
+            col2++;
+        }
+
+        double remainH = rowHeightPt - rowOff1 + heightPt;
+        int row2 = row1;
+        while (remainH > rowHeightPt && row2 < row1 + 10000) {
+            remainH -= rowHeightPt;
+            row2++;
+        }
+
+        XNode to = XNode.make("xdr:to");
+        to.addChild("xdr:col").setContentValue(col2);
+        to.addChild("xdr:colOff").setContentValue(0);
+        to.addChild("xdr:row").setContentValue(row2);
+        to.addChild("xdr:rowOff").setContentValue(0);
+        return to;
     }
 }
