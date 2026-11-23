@@ -1,19 +1,202 @@
 {
   "formatVersion": 1,
   "generator": "ai-dev/tools/check-test-time-waits.mjs --update",
-  "updatedAt": "2026-11-08",
+  "updatedAt": "2026-11-23",
   "totals": {
-    "OTHER": 11,
-    "POLL_LOOP": 16,
-    "SIMULATED_WORK": 0,
-    "SLEEP_THEN_ASSERT": 7
+    "OTHER": 130,
+    "POLL_LOOP": 178,
+    "SIMULATED_WORK": 14,
+    "SLEEP_THEN_ASSERT": 94
   },
   "entries": {
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/engine/TestCancelDuringAssembly.java": {
+      "POLL_LOOP": 1,
+      "SIMULATED_WORK": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/engine/TestE2EChainCancelAbort_2519.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/engine/TestLockRenewalPoolForm.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/engine/TestSessionLockRenewalAbortUpgrade.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 3
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/engine/TestSessionLockRenewalInsulation.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/message/TestDBMessageServiceGovernance.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 4
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/message/TestDBMessageServiceInsulation.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/message/TestDeferredAckMailboxBounds.java": {
+      "OTHER": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/message/TestE2EChainDeliveryGovernance_2519.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/runtime/recovery/TestScheduledRecoveryManagerInsulation.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/runtime/recovery/TestScheduledRecoveryManagerScheduling.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/security/TestDockerSandboxBackend.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/security/TestDockerSandboxCleanup_MA17.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/security/TestSandboxCleanupContract_MA17.java": {
+      "POLL_LOOP": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/team/scheduler/TestSpawnPoolDrain.java": {
+      "OTHER": 1,
+      "SIMULATED_WORK": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/tool/TestE2EChainLifecyclePool_2519.java": {
+      "OTHER": 2,
+      "POLL_LOOP": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/tool/TestTeamExecuteFlowExecutorPoolLifecycle.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 3
+    },
+    "nop-ai/nop-ai-core/src/test/java/io/nop/ai/core/reliability/TestBreakerEntryTtl.java": {
+      "SLEEP_THEN_ASSERT": 2
+    },
+    "nop-ai/nop-ai-core/src/test/java/io/nop/ai/core/reliability/TestProbeGenerationToken.java": {
+      "SLEEP_THEN_ASSERT": 6
+    },
+    "nop-ai/nop-ai-core/src/test/java/io/nop/ai/core/service/TestEmbeddingRetrySchedulerLifecycle_C4_004.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-core/src/test/java/io/nop/ai/core/service/TestEmbeddingServiceImplErrorInsulation.java": {
+      "SIMULATED_WORK": 1
+    },
     "nop-ai/nop-ai-core/src/test/java/io/nop/ai/core/service/TestResponsesDialectIntegration.java": {
+      "OTHER": 1
+    },
+    "nop-ai/nop-ai-core/src/test/java/io/nop/ai/core/service/TestStreamCancelDeadlineAndDelivery_C3_001.java": {
+      "OTHER": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-core/src/test/java/io/nop/ai/core/service/TestStreamFullChainEndToEnd_C3_001.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/failover/TestFailoverAttemptIdentityGuard_C1_001.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/failover/TestFailoverAttemptReleaseOnCancel_C2_001.java": {
+      "SLEEP_THEN_ASSERT": 2
+    },
+    "nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/failover/TestFailoverFullChainE2E_Phase2.java": {
+      "POLL_LOOP": 2,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/failover/TestFailoverStreamCancelPin_C3_001.java": {
+      "OTHER": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/failover/TestFailoverStreamWindowClock_C7_002.java": {
+      "OTHER": 1
+    },
+    "nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/routing/TestSelectionAllowCallRecheck_C7_005.java": {
+      "SLEEP_THEN_ASSERT": 4
+    },
+    "nop-ai/nop-ai-shell/src/test/java/io/nop/ai/shell/executor/TestShellPipelineDeadlockFamily_C4_003.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-ai/nop-ai-shell/src/test/java/io/nop/ai/shell/executor/TestShellPipelinePoolIsolation_C4_004_3_2.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-ai/nop-ai-toolkit/src/test/java/io/nop/ai/toolkit/manager/TestToolManagerQueueChain_C1_001.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-ai/nop-ai-toolkit/src/test/java/io/nop/ai/toolkit/manager/TestToolPathQueue.java": {
+      "OTHER": 2,
+      "POLL_LOOP": 3,
+      "SLEEP_THEN_ASSERT": 2
+    },
+    "nop-ai/nop-ai-toolkit/src/test/java/io/nop/ai/toolkit/tools/sandbox/TestDockerTimeoutCliBackstop_C6_002.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-ai/nop-ai-toolkit/src/test/java/io/nop/ai/toolkit/tools/sandbox/TestSandboxReaderExitCompensation_C6_001.java": {
+      "POLL_LOOP": 3
+    },
+    "nop-batch/nop-batch-core/src/test/java/io/nop/batch/core/impl/TestBatchTaskErrorTerminalization.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-cluster/nop-cluster-core/src/test/java/io/nop/cluster/elector/TestElectorStopLifecycleConcurrency.java": {
+      "OTHER": 8,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-cluster/nop-cluster-core/src/test/java/io/nop/cluster/elector/TestPollingElectorLoopInsulation.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 3
+    },
+    "nop-cluster/nop-cluster-core/src/test/java/io/nop/cluster/naming/TestAutoRegistrationInsulation.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-cluster/nop-cluster-nacos/src/test/java/io/nop/cluster/nacos/TestNacosLifecycleConcurrency.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1
+    },
+    "nop-code/nop-code-service/src/test/java/io/nop/code/service/impl/TestGitCallSitesTimeout.java": {
+      "OTHER": 1
+    },
+    "nop-code/nop-code-service/src/test/java/io/nop/code/service/impl/TestGraphMetricsSingleFlight_W_03.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-core-framework/nop-config/src/test/java/io/nop/config/source/TestConfigSourceConstructorLeak.java": {
+      "OTHER": 2
+    },
+    "nop-core-framework/nop-config/src/test/java/io/nop/config/source/file/TestFileConfigSourceWorkerOffload.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-core-framework/nop-config/src/test/java/io/nop/config/source/jdbc/TestJdbcConfigSourceCloseRace.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1
+    },
+    "nop-core-framework/nop-config/src/test/java/io/nop/config/source/jdbc/TestJdbcConfigSourceWorkerOffload.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-core-framework/nop-ioc/src/test/java/io/nop/ioc/TestBeanConcurrentInitDeadlock.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-core-framework/nop-ioc/src/test/java/io/nop/ioc/TestBeanDefCrossThreadCycleDetection.java": {
+      "POLL_LOOP": 3
+    },
+    "nop-core-framework/nop-ioc/src/test/java/io/nop/ioc/TestPbiWaitBoundedAndCycleSniff.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-core-framework/nop-ioc/src/test/java/test/io/entropy/beans/TestPbiRingFlags.java": {
+      "OTHER": 2
+    },
+    "nop-core-framework/nop-plugin/nop-plugin-manager/src/test/java/io/nop/plugin/manager/TestPluginStateRecovery.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-credential/nop-credential-service/src/test/java/io/nop/credential/service/oauth/TestCredentialOAuthRefresh.java": {
       "OTHER": 1
     },
     "nop-datav/nop-datav-service/src/test/java/io/nop/datav/service/entity/TestNopDatavDashboardQueryCache.java": {
       "OTHER": 1
+    },
+    "nop-datav/nop-datav-service/src/test/java/io/nop/datav/service/entity/TestNopDatavExportFencing_CL003.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-datav/nop-datav-service/src/test/java/io/nop/datav/service/entity/TestNopDatavStuckTaskScan.java": {
+      "SLEEP_THEN_ASSERT": 1
     },
     "nop-dev-tools/nop-xlang-debug-web/src/test/java/io/nop/xlang/debug/web/AbstractDebugGatewayTest.java": {
       "SLEEP_THEN_ASSERT": 1
@@ -21,7 +204,15 @@
     "nop-dev-tools/nop-xlang-debugger/src/test/java/io/nop/xlang/debugger/TestRemoteDebugger.java": {
       "SLEEP_THEN_ASSERT": 1
     },
+    "nop-dev-tools/nop-xlang-debugger/src/test/java/io/nop/xlang/debugger/TestXLangDebugConnectorChannelPairing.java": {
+      "OTHER": 2,
+      "POLL_LOOP": 2
+    },
     "nop-dev-tools/nop-xlang-debugger/src/test/java/io/nop/xlang/debugger/TestXLangDebugger.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-dev-tools/nop-xlang-debugger/src/test/java/io/nop/xlang/debugger/TestXLangDebuggerSuspendHandoff.java": {
+      "POLL_LOOP": 1,
       "SLEEP_THEN_ASSERT": 1
     },
     "nop-dev-tools/nop-xlang-debugger/src/test/java/io/nop/xlang/debugger/session/TestDebuggerBackendLinkE2E.java": {
@@ -36,29 +227,369 @@
     "nop-dev-tools/nop-xlang-debugger/src/test/java/io/nop/xlang/debugger/session/TestSessionIsolation.java": {
       "POLL_LOOP": 1
     },
+    "nop-frontend-support/nop-js/src/test/java/io/nop/js/engine/TestJavaScriptWorkerLifecycle.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1
+    },
+    "nop-graph/nop-graph-core/src/test/java/io/nop/graph/algorithm/TestLeidenTimeoutEnvelope_W_04.java": {
+      "OTHER": 1
+    },
+    "nop-integration/nop-integration-feishu/src/test/java/io/nop/integration/feishu/client/TestFeishuClientLifecycleConcurrency.java": {
+      "OTHER": 1
+    },
+    "nop-job/nop-job-coordinator/src/test/java/io/nop/job/coordinator/engine/TestRpcPollRegisterRollbackR406.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1
+    },
+    "nop-job/nop-job-coordinator/src/test/java/io/nop/job/coordinator/engine/TestRpcPollTaskManagerEntryTermination.java": {
+      "POLL_LOOP": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-job/nop-job-coordinator/src/test/java/io/nop/job/coordinator/engine/TestRpcPollTaskManagerInsulation.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-job/nop-job-core/src/test/java/io/nop/job/core/TestAbstractBatchScanner.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-job/nop-job-core/src/test/java/io/nop/job/core/TestScannerChainRejectionR2570.java": {
+      "OTHER": 1
+    },
+    "nop-job/nop-job-core/src/test/java/io/nop/job/core/TestScannerStallWatchdogR407.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-job/nop-job-local/src/test/java/io/nop/job/local/TestLocalJobSchedulerManagementResponsiveness.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-job/nop-job-local/src/test/java/io/nop/job/local/TestLocalJobSchedulerReentrancyR406.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-job/nop-job-worker/src/test/java/io/nop/job/worker/engine/TestJobWorkerScannerInsulation.java": {
+      "POLL_LOOP": 2,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-kernel/nop-api-core/src/test/java/io/nop/api/core/context/TestContextTaskQueueSyncGetWindow.java": {
+      "POLL_LOOP": 1,
+      "SLEEP_THEN_ASSERT": 2
+    },
+    "nop-kernel/nop-commons/src/test/java/io/nop/commons/cache/TestLocalCacheExecutorConfig.java": {
+      "OTHER": 1
+    },
+    "nop-kernel/nop-commons/src/test/java/io/nop/commons/concurrent/batch/TestAbstractBatchProcessService.java": {
+      "SLEEP_THEN_ASSERT": 2
+    },
+    "nop-kernel/nop-commons/src/test/java/io/nop/commons/concurrent/batch/TestBlockingSourceConsumeTask.java": {
+      "OTHER": 1
+    },
+    "nop-kernel/nop-commons/src/test/java/io/nop/commons/concurrent/executor/TestExecutorHelperCancelContract.java": {
+      "OTHER": 3,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-kernel/nop-commons/src/test/java/io/nop/commons/concurrent/executor/TestLimitedExecutorPermitScope.java": {
+      "SLEEP_THEN_ASSERT": 2
+    },
+    "nop-kernel/nop-commons/src/test/java/io/nop/commons/concurrent/executor/TestPeriodicTaskInsulation.java": {
+      "OTHER": 7,
+      "SLEEP_THEN_ASSERT": 3
+    },
+    "nop-kernel/nop-commons/src/test/java/io/nop/commons/concurrent/executor/TestScheduledExecutorDestroyRace_C1_003.java": {
+      "OTHER": 2
+    },
+    "nop-kernel/nop-commons/src/test/java/io/nop/commons/concurrent/executor/TestScheduledFixedRateContract.java": {
+      "OTHER": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-kernel/nop-commons/src/test/java/io/nop/commons/concurrent/executor/TestThreadPoolDestroyAwaitProbe.java": {
+      "OTHER": 2
+    },
+    "nop-kernel/nop-commons/src/test/java/io/nop/commons/concurrent/lock/TestLocalResourceLockManager.java": {
+      "OTHER": 2,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-kernel/nop-core/src/test/java/io/nop/core/execution/TestDefaultTaskExecutionQueue.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-kernel/nop-core/src/test/java/io/nop/core/resource/cache/TestResourceLoadingCacheDestroy.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-kernel/nop-core/src/test/java/io/nop/core/resource/tenant/TestTenantCacheDestroy.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-kernel/nop-core/src/test/java/io/nop/core/resource/watch/TestNioFileWatchService.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-kernel/nop-xlang/src/test/java/io/nop/xlang/xpl/TestXplLibLoadIdentity.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-kernel/nop-xlang/src/test/java/io/nop/xlang/xpl/TestXplTask.java": {
+      "OTHER": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-message/nop-message-core/src/test/java/io/nop/message/core/TestLocalConsumeFailure_C8_002.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-message/nop-message-debezium/src/test/java/io/nop/message/debezium/TestDebeziumMessageSource.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-message/nop-message-debezium/src/test/java/io/nop/message/debezium/engine/TestDebeziumEngineDedicatedCarrier_C4_004.java": {
+      "OTHER": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-message/nop-message-debezium/src/test/java/io/nop/message/debezium/engine/TestDebeziumEngineStopContract_C3_014.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-message/nop-message-debezium/src/test/java/io/nop/message/debezium/engine/TestFailureListenerOwnership.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-message/nop-message-debezium/src/test/java/io/nop/message/debezium/engine/TestOffsetRegistryLifecycle.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-message/nop-message-kafka/src/test/java/io/nop/message/kafka/TestDestroyWindowGuards.java": {
+      "OTHER": 1
+    },
+    "nop-message/nop-message-kafka/src/test/java/io/nop/message/kafka/TestKafkaConsumeTaskErrorBarrier.java": {
+      "POLL_LOOP": 2,
+      "SIMULATED_WORK": 2
+    },
+    "nop-message/nop-message-kafka/src/test/java/io/nop/message/kafka/TestKafkaReplyPipeline.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-message/nop-message-pulsar/src/test/java/io/nop/message/pulsar/TestDestroyWindowGuards.java": {
+      "OTHER": 2,
+      "SIMULATED_WORK": 1
+    },
+    "nop-message/nop-message-pulsar/src/test/java/io/nop/message/pulsar/TestPulsarBatchOrdering.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-message/nop-message-pulsar/src/test/java/io/nop/message/pulsar/TestPulsarConsumeTaskErrorBarrier.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-network/nop-http/nop-http-api/src/test/java/io/nop/http/api/client/TestServerEventSubscriptionDemandTimeout_C6_004.java": {
+      "OTHER": 1
+    },
+    "nop-network/nop-http/nop-http-client-apache/src/test/java/io/nop/http/apache/TestApacheSseReactorDecouple_C6_004.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-network/nop-http/nop-http-client-jdk/src/test/java/io/nop/http/client/jdk/TestBodyPhaseCancel_C3_002.java": {
+      "OTHER": 1,
+      "SIMULATED_WORK": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-network/nop-http/nop-http-client-jdk/src/test/java/io/nop/http/client/jdk/TestFileDownloadSinkClose.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-network/nop-http/nop-http-client-jdk/src/test/java/io/nop/http/client/jdk/TestJdkHttpClientStop.java": {
+      "POLL_LOOP": 1
+    },
     "nop-network/nop-http/nop-http-client-jdk/src/test/java/io/nop/http/client/jdk/TestServerEventPublisherStreamFix.java": {
       "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-network/nop-http/nop-http-client-oauth/src/test/java/io/nop/http/client/oauth/enhancer/TestAddAccessTokenEnhancerFix.java": {
+      "OTHER": 1
+    },
+    "nop-network/nop-netty/src/test/java/io/nop/netty/handlers/TestRpcMessageHandlerSweepInsulation.java": {
+      "OTHER": 1
+    },
+    "nop-network/nop-netty/src/test/java/io/nop/netty/ssl/TestNettySslEngineFactory.java": {
+      "OTHER": 1
     },
     "nop-network/nop-netty/src/test/java/io/nop/netty/tcp/TestNettyTcpClientReconnect.java": {
       "SLEEP_THEN_ASSERT": 1
     },
+    "nop-network/nop-netty/src/test/java/io/nop/netty/tcp/TestNettyTcpClientStopGeneration.java": {
+      "POLL_LOOP": 1,
+      "SLEEP_THEN_ASSERT": 2
+    },
+    "nop-network/nop-netty/src/test/java/io/nop/netty/tcp/TestNettyTcpServerSendEnvelope.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-network/nop-rpc/nop-rpc-core/src/test/java/io/nop/rpc/core/composite/TestPollingRpcClientDeadline_C4_003.java": {
+      "OTHER": 1
+    },
+    "nop-network/nop-socket/src/test/java/io/nop/socket/TestSocketClientReadGuard.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1
+    },
+    "nop-network/nop-socket/src/test/java/io/nop/socket/TestSocketClientRetryTerminal.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-network/nop-socket/src/test/java/io/nop/socket/TestSocketServerRestart.java": {
+      "OTHER": 2
+    },
+    "nop-network/nop-vertx/nop-vertx-mqtt-server/src/test/java/io/nop/vertx/mqtt/server/impl/TestMqttWindow1AcceptOrder_C6_020.java": {
+      "SIMULATED_WORK": 1
+    },
+    "nop-network/nop-vertx/nop-vertx-mqtt-server/src/test/java/io/nop/vertx/mqtt/server/impl/TestVertxMqttServerLifecycle.java": {
+      "OTHER": 1
+    },
+    "nop-persistence/nop-nosql/nop-nosql-lettuce/src/test/java/io/nop/nosql/lettuce/impl/TestLettucePubSubConcurrency.java": {
+      "OTHER": 2,
+      "SIMULATED_WORK": 2,
+      "SLEEP_THEN_ASSERT": 4
+    },
+    "nop-persistence/nop-orm-migration/src/test/java/io/nop/orm/migration/TestAbortCoversFullCopy.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-persistence/nop-orm-migration/src/test/java/io/nop/orm/migration/TestChainStopProtocol.java": {
+      "OTHER": 1
+    },
+    "nop-persistence/nop-orm/src/test/java/io/nop/orm/TestWriteGateLeaseFailOpen.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1
+    },
+    "nop-persistence/nop-orm/src/test/java/io/nop/orm/impl/TestCra2517AsyncFinalize.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-retry/nop-retry-engine/src/test/java/io/nop/retry/engine/impl/TestRetry2515Phase2_RetryEngine.java": {
+      "OTHER": 1
+    },
+    "nop-retry/nop-retry-engine/src/test/java/io/nop/retry/engine/scanner/TestRetryScannerInsulation.java": {
+      "POLL_LOOP": 3
+    },
+    "nop-rule/nop-rule-service/src/test/java/io/nop/rule/service/entity/TestRuleNodeHotUpdate_W_03.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-runner/nop-cli-core/src/test/java/io/nop/cli/commands/TestCliRunWatchInsulation.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-runner/nop-cli-core/src/test/java/io/nop/cli/commands/TestCliWatchZipCommand.java": {
+      "POLL_LOOP": 4
+    },
+    "nop-search/nop-search-lucene/src/test/java/io/nop/search/TestLuceneSearchEngine.java": {
+      "OTHER": 1
+    },
+    "nop-service-framework/nop-gateway/src/test/java/io/nop/gateway/core/executor/ControlledUpstreamHttpClient.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-service-framework/nop-gateway/src/test/java/io/nop/gateway/core/executor/StreamingProcessorBufferingTest.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-service-framework/nop-gateway/src/test/java/io/nop/gateway/core/executor/TestGatewayUpstreamAdmission.java": {
+      "POLL_LOOP": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-service-framework/nop-gateway/src/test/java/io/nop/gateway/core/executor/TestStreamResubscribeBound.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-service-framework/nop-gateway/src/test/java/io/nop/gateway/core/executor/TestStreamingWindowBufferGate_C3_003.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/engine/TestSubscriptionContextComplete.java": {
+      "POLL_LOOP": 3
+    },
+    "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/subscription/TestGraphQLSubscriptionManager.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/subscription/TestSubscriptionPushOffload_C8_001.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/ws/TestJsonRpcControlFramePump.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/ws/TestJsonRpcKeepAliveInsulation.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/ws/TestJsonRpcWsSendOffload_C8_001.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/ws/TestWsErrorSemantics.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/ws/TestWsSessionLiveness.java": {
+      "POLL_LOOP": 1,
+      "SLEEP_THEN_ASSERT": 3
+    },
+    "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/ws/TestWsSubscriptionAdmission.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-stream/nop-stream-connector-batch/src/test/java/io/nop/stream/connector/batch/TestBatchLoaderCancelInterruptR404.java": {
+      "OTHER": 1
+    },
+    "nop-stream/nop-stream-connector-batch/src/test/java/io/nop/stream/connector/batch/testsupport/TestAwait.java": {
+      "OTHER": 3
+    },
+    "nop-stream/nop-stream-connector-debezium/src/test/java/io/nop/stream/connector/debezium/TestDebeziumCdcReaderCloseR404.java": {
+      "POLL_LOOP": 2,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-stream/nop-stream-connector-debezium/src/test/java/io/nop/stream/connector/debezium/TestDebeziumCdcSource.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-stream/nop-stream-connector-debezium/src/test/java/io/nop/stream/connector/debezium/TestDebeziumCdcSourceFunction.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-stream/nop-stream-connector-debezium/src/test/java/io/nop/stream/connector/debezium/TestDebeziumCdcStopVerification_C3_014.java": {
+      "OTHER": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-stream/nop-stream-connector-debezium/src/test/java/io/nop/stream/connector/debezium/TestDebeziumFailureListenerGuardR404.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-stream/nop-stream-connector-debezium/src/test/java/io/nop/stream/connector/debezium/TestDebeziumLastEmittedOffsets_C8_001.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 2
+    },
     "nop-stream/nop-stream-connector-debezium/src/test/java/io/nop/stream/connector/debezium/TestDebeziumRealMysqlParallel.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-stream/nop-stream-connector-debezium/src/test/java/io/nop/stream/connector/debezium/testsupport/TestAwait.java": {
+      "OTHER": 3
+    },
+    "nop-stream/nop-stream-connector-kafka/src/test/java/io/nop/stream/connector/kafka/TestKafkaSourceCancelWakeupR404.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1
+    },
+    "nop-stream/nop-stream-connector/src/test/java/io/nop/stream/connector/TestFileSinkEnvelopeLockR403.java": {
+      "OTHER": 1
+    },
+    "nop-stream/nop-stream-connector/src/test/java/io/nop/stream/connector/TestMessageSourceReaderByteBoundR403.java": {
+      "OTHER": 1
+    },
+    "nop-stream/nop-stream-connector/src/test/java/io/nop/stream/connector/TestMessageSourceReaderCloseR404.java": {
+      "POLL_LOOP": 2,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-stream/nop-stream-connector/src/test/java/io/nop/stream/connector/testsupport/TestAwait.java": {
+      "OTHER": 3
+    },
+    "nop-stream/nop-stream-core/src/test/java/io/nop/stream/core/connector/lookup/TestRefreshDispatchBoundedC4_002.java": {
+      "OTHER": 2,
+      "POLL_LOOP": 2,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-stream/nop-stream-core/src/test/java/io/nop/stream/core/execution/TestStreamCoreGroupAConcurrency.java": {
+      "OTHER": 3,
       "SLEEP_THEN_ASSERT": 1
     },
     "nop-stream/nop-stream-core/src/test/java/io/nop/stream/core/execution/TestTaskLifecycle.java": {
       "OTHER": 1
     },
-    "nop-stream/nop-stream-core/src/test/java/io/nop/stream/core/testsupport/TestAwait.java": {
+    "nop-stream/nop-stream-core/src/test/java/io/nop/stream/core/source/coordinator/TestEnumeratorLockConvergenceC1_001.java": {
       "OTHER": 1
+    },
+    "nop-stream/nop-stream-core/src/test/java/io/nop/stream/core/testsupport/TestAwait.java": {
+      "OTHER": 3
     },
     "nop-stream/nop-stream-flow/src/test/java/io/nop/stream/flow/builder/Wi17SyncExternalCallFunction.java": {
       "OTHER": 1
+    },
+    "nop-stream/nop-stream-format-avro/src/test/java/io/nop/stream/format/avro/TestAvroSchemaRegistryClientLifecycleR403.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-stream/nop-stream-format-avro/src/test/java/io/nop/stream/format/avro/TestAvroWireFormat.java": {
+      "SLEEP_THEN_ASSERT": 1
     },
     "nop-stream/nop-stream-fraud-example/src/test/java/io/nop/stream/fraud/scenario/MultiJvmTestSupport.java": {
       "POLL_LOOP": 1
     },
     "nop-stream/nop-stream-fraud-example/src/test/java/io/nop/stream/fraud/scenario/SteppedThrottleWindowAssigner.java": {
       "OTHER": 1
+    },
+    "nop-stream/nop-stream-fraud-example/src/test/java/io/nop/stream/fraud/scenario/TestDirectoryFileGuardTypedR405.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-stream/nop-stream-fraud-example/src/test/java/io/nop/stream/fraud/scenario/TestReplayLifecycleGuardsR405.java": {
+      "POLL_LOOP": 3,
+      "SLEEP_THEN_ASSERT": 1
     },
     "nop-stream/nop-stream-fraud-example/src/test/java/io/nop/stream/fraud/scenario/TestStabilityExerciseMultiJvm.java": {
       "OTHER": 1,
@@ -67,23 +598,121 @@
     "nop-stream/nop-stream-fraud-example/src/test/java/io/nop/stream/fraud/scenario/ThrottledScenarioSinks.java": {
       "OTHER": 2
     },
+    "nop-stream/nop-stream-rocksdb/src/test/java/io/nop/stream/rocksdb/TestRocksDBStateTtl.java": {
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/checkpoint/TestMailboxE2ECheckpoint.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/checkpoint/TestStreamRuntimeGroupBW06CommitFanoutOverflow.java": {
+      "POLL_LOOP": 3
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/coordinator/TestStandbyDegradeCancelsInFlightPersist.java": {
+      "POLL_LOOP": 2,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/coordinator/TestStreamRuntimeGroupBW10BarrierFanoutBound.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/launch/TestMsgQueueRetentionAndBacklogProbe.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 2
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/launch/TestPollBatchLimitAndBoundedMaterialization.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/launch/TestPollDataPlaneRecordFailureTypedR402.java": {
+      "OTHER": 4,
+      "POLL_LOOP": 3,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/launch/TestPollerControlPlaneFaceting.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/local/TestLocalCancelTerminatesTaskThreadsR401.java": {
+      "POLL_LOOP": 2
+    },
     "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/maintain/TestStreamStateResetTool.java": {
       "POLL_LOOP": 1
     },
     "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/multijvm/BlockingSourcePipelineFactory.java": {
       "POLL_LOOP": 1
     },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/ops/TestOpsJobManagerSubmitCompensation.java": {
+      "POLL_LOOP": 1
+    },
     "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/ops/TestOpsRestLifecycleE2E.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/ops/TestTaskAssignmentTerminalCleanup.java": {
       "POLL_LOOP": 1
     },
     "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/source/TestBatchLoaderSourceE2E.java": {
       "OTHER": 1
     },
-    "nop-sys/nop-sys-dao/src/test/java/io/nop/sys/dao/coderule/TestSysCodeRuleGeneratorCache.java": {
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/taskmanager/TestQueryableStateCrossThreadSnapshotR401.java": {
+      "OTHER": 2
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/taskmanager/TestStreamRuntimeGroupBW12StopWindow.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 3,
       "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/testsupport/TestAwait.java": {
+      "OTHER": 3
+    },
+    "nop-sys/nop-sys-dao/src/test/java/io/nop/sys/dao/elector/TestDaoLeaderElector.java": {
+      "POLL_LOOP": 2
+    },
+    "nop-sys/nop-sys-dao/src/test/java/io/nop/sys/dao/message/TestEventLeaseFencing_MA01.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1,
+      "SLEEP_THEN_ASSERT": 3
+    },
+    "nop-sys/nop-sys-dao/src/test/java/io/nop/sys/dao/message/TestSysDaoMessageService.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-task/nop-task-core/src/test/java/io/nop/task/impl/TestPhase4TerminalAndConcurrency.java": {
+      "OTHER": 1,
+      "SLEEP_THEN_ASSERT": 2
+    },
+    "nop-task/nop-task-core/src/test/java/io/nop/task/step/TestCraR408ErrorBoundaryLifecycle.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 1
+    },
+    "nop-task/nop-task-core/src/test/java/io/nop/task/step/TestSyncExecutorNesting.java": {
+      "OTHER": 1
     },
     "nop-task/nop-task-ext/src/test/java/io/nop/task/ext/reliability/StepStateTestHelper.java": {
       "OTHER": 1
+    },
+    "nop-tools/nop-ib/src/test/java/io/nop/ib/cli/TestServeHttp.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-tools/nop-ib/src/test/java/io/nop/ib/service/TestAsyncJobApi.java": {
+      "POLL_LOOP": 2,
+      "SIMULATED_WORK": 3
+    },
+    "nop-tools/nop-ib/src/test/java/io/nop/ib/service/TestMvnLane.java": {
+      "OTHER": 1
+    },
+    "nop-tools/nop-ib/src/test/java/io/nop/ib/service/TestServeHttpAsync.java": {
+      "POLL_LOOP": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-tools/nop-ib/src/test/java/io/nop/ib/service/TestServiceCore.java": {
+      "SIMULATED_WORK": 1,
+      "SLEEP_THEN_ASSERT": 1
+    },
+    "nop-tools/nop-lint/nop-lint-js/src/test/java/io/nop/lint/js/tsc/FakeTscPeer.java": {
+      "OTHER": 1
+    },
+    "nop-tools/nop-lint/nop-lint-js/src/test/java/io/nop/lint/js/tsc/TestNodeTscBridgeGenerationFence_W_01.java": {
+      "POLL_LOOP": 1
+    },
+    "nop-utils/nop-shell/src/test/java/io/nop/shell/TestShellRunnerProcessDestroy.java": {
+      "OTHER": 1,
+      "POLL_LOOP": 2
     }
   }
 }
