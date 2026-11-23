@@ -45,9 +45,11 @@ globset 的 `Glob.ext()` 允许前导 `RecursivePrefix`，因此 `**/*.rs` 仍�
 
 语义约束（必须由测试钉死）：`**/foo` 必须命中裸 `foo`（`**` 消耗零段）；空段跳过规则不变；尾部 `**` 要求至少一段的一贯语义不受影响。
 
-### 决策 3：扩展名集用候选 ext 单次哈希查找
+### 决策 3：扩展名集用候选 ext 单次哈希查找（限单点后缀）
 
-首版用 `endsWith` 线性循环。改为：每路径计算一次 ext（含前导 `.`，位于 basename 内），`HashSet<String>` 一次查找。语义等价前提：保留 "`*` 可匹配空串" 导致 basename 恰为 `.ext` 时也命中的行为。
+首版用 `endsWith` 线性循环。改为：每路径计算一次 ext（含前导 `.`，位于 basename 内，自最后一个 `.` 起），`HashSet<String>` 一次查找。语义等价前提：保留 "`*` 可匹配空串" 导致 basename 恰为 `.ext` 时也命中的行为。
+
+**边界裁定（实施中发现）**：候选 ext 只覆盖 basename 自最后一个 `.` 起的后缀，多点后缀（如 `*.tar.gz` 存储为 `.tar.gz`）≠ 候选 ext（`x.tar.gz` 的候选为 `.gz`），哈希查找会漏命中。裁定：编译时把 `.` 后仍含 `.` 的多点后缀拆出，用区间 `regionMatches` 式 `endsWith` 判定（零分配），单点后缀留在哈希集；两族分别用 basename 区间与末段（最后非空段）区间，保证与全 SLOW 参考逐路径一致（含尾随/连续 `/` 的空段跳过语义）。
 
 ### 决策 4：SLOW 模式的必需扩展名预滤
 
@@ -57,7 +59,7 @@ globset 的 RequiredExtension：慢速 glob 若尾部有字面量 `.ext`，仅�
 
 ### 决策 5：编译期 token 元数据替代每次重解析
 
-`CompiledGlob` 内部把 `List<String> components` 改为 `String[]` + `boolean[] isDoubleStar`（编译期一次性判定），热循环不再做字符串相等判断与接口分发。
+`CompiledGlob` 内部把 `List<String> components` 改为 `String[]` + `boolean[] isDoubleStar`（编译期一次性判定），热循环不再做字符串相等判断与接口分发。同族补充：单模式入口对"前导 `*` + 纯字面后缀"形态（`*.ext`，无其他通配符/转义/`/`）编译期识别为后缀快路径——该形态的 segmentMatches 结果恒等于 basename 以后缀结尾，故 basename 区间一次 `regionMatches` 判定即可（`*` 匹配空串语义由长度下界保留）；单段匹配统一以 `(String, from, to)` 区间参与，全路径形态用段边界 int[]（每路径一次）替代 split + substring 列表。
 
 ### 决策 6：字面量长度位掩码
 
@@ -68,6 +70,8 @@ globset 的 RequiredExtension：慢速 glob 若尾部有字面量 `.ext`，仅�
 | globset 机制 | 不移植理由 |
 | --- | --- |
 | Aho-Corasick 前后缀匹配（`lib.rs`） | 仅在数百条字面量时胜出；rg 规模的 `-g` 数量（数十）在 Java 中用朴素循环更快。除非剖析显示前缀数量暴增，否则不做。 |
+| `dir/**` 前缀策略（首段字面量前缀 + 尾部 `**`） | 评估裁定（2026-11-24，plan 2589 G3.2）不实施：该形态在 rg 规则集出现频次远低于 `**/REST` 族；区间化后 SLOW 路径已零分配（首段字面失配即 O(1) 退出），预期收益低于实测噪声；且需额外钉死"首段后至少一段"与空段跳过组合语义，风险收益不成比例。若后续剖析显示 `dir/**` 形态占比显著，可按 `**/REST` 同构方式落地。 |
+| 组件后缀策略（尾段字面量 + 前导通配的中间形态，如 `a/*b`） | 评估裁定（2026-11-24，plan 2589 G3.2）不实施：形态罕见且 SLOW 单段匹配已足够廉价（后缀快路径仅对"前导 `*` + 纯字面"整段形态生效，已覆盖常见 `*.ext`）。 |
 | regex-automata RegexSet / PatternSet / Pool | globset 的单模式快路径本质是一个 regex 引擎；在 Java 中 `java.util.regex` 慢于手写两指针匹配器，RegexSet 等价物工程量巨大而我们的策略分发已消除该需求。 |
 | byte[]/arena + FNV 哈希 | 路径以 String 到达；逐路径转字节的成本高于索引匹配收益。Java `String.hashCode` 已缓存。 |
 | `matches() -> Vec<usize>` / matches_all | nop-rg 只需要布尔 accept/exclude。 |
@@ -89,6 +93,15 @@ globset 的 RequiredExtension：慢速 glob 若尾部有字面量 `.ext`，仅�
 
 - 阶段一（决策 1+5）：`singleGlob` 与 `globSet` 均提升数倍（预期 ≥4×），**重测后再定后续阶段**；
 - 阶段二（决策 2+3+4）：`globSet` 对基准规则集（`**/*.java`/`**/*.md`/`!**/File7*`）应提升 10× 以上；
-- 度量口径：`GlobBenchmark` JMH（`-wi 2 -i 5`，`ops/ms`），每次改动前后配对跑，安静环境。
+- 度量口径：`GlobBenchmark` JMH（`ops/ms`），每次改动前后配对跑，同环境配对倍数为准。
+
+**最终实测（2026-11-24，plan 2589 全部落地；同机高负载环境配对，倍数可信、绝对值受负载压制）**：
+
+| 基准 | 优化前（配对） | 优化后 | 倍数 | alloc B/op（前→后） |
+| --- | --- | --- | --- | --- |
+| `singleGlob` | 5.395 ops/ms | 27.748 ops/ms | 5.1×（≥4× 达成） | 63,976 → 0.24 |
+| `globSet` | 0.457 ops/ms | 6.905 ops/ms | 15.1×（≥10× 达成） | 1,796,440 → 90,673 |
+
+剩余 globSet 分配为每路径一次候选 ext substring，属 String 域模型成本；`singleGlob` 热路径已零分配（JMH gc 探针 0.24 B/op 为 JMH 框架噪声）。
 
 不设"追平 globset"的硬指标：globset 是 Rust 字节域零分配实现，Java/String 域存在模型差异；目标是**消除数量级差距中的可消除部分**，并把不可消除部分（字符串域开销）明确记录为模型成本。

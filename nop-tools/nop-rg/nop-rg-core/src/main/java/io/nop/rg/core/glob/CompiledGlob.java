@@ -1,6 +1,7 @@
 package io.nop.rg.core.glob;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -19,17 +20,29 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>通过 {@link #compile(String)} 获取实例：相同 pattern 复用编译产物（ConcurrentHashMap 缓存，
  * 生命周期与进程一致——CLI 场景模式数量有限且只增不减，不做淘汰）。
+ *
+ * <p>globset-parity roadmap Wave G1（plan 2589）：热路径零中间 String——路径段以
+ * {@code (String, from, to)} 区间参与匹配（决策 1/决策 5）；编译期一次性产出
+ * {@code String[] components + boolean[] doubleStars} 元数据，热循环不再做
+ * {@code "**"} 字符串相等判断；"前导 {@code *} + 纯字面后缀" 形态（如 {@code *.java}）
+ * 编译期识别为后缀快路径，basename 区间 {@code regionMatches} 一次判定。
  */
 public final class CompiledGlob {
     private static final ConcurrentHashMap<String, CompiledGlob> CACHE = new ConcurrentHashMap<>();
 
-    // null 表示空模式（不匹配任何路径）
-    private final List<String> components; // "**" 段或单段通配模式
+    // "**" 段为 null 占位外的单段通配模式；空模式为长度 0 数组
+    private final String[] components;
+    private final boolean[] doubleStars; // 与 components 等长，编译期判定
     private final boolean basenameOnly; // 模式不含 '/'
+    // 非 null：basenameOnly 且模式为 "前导 '*' + 纯字面后缀"（无其他通配符），如 "*.java"；"*" 对应 ""
+    private final String starSuffix;
 
-    private CompiledGlob(List<String> components, boolean basenameOnly) {
+    private CompiledGlob(String[] components, boolean[] doubleStars, boolean basenameOnly,
+                         String starSuffix) {
         this.components = components;
+        this.doubleStars = doubleStars;
         this.basenameOnly = basenameOnly;
+        this.starSuffix = starSuffix;
     }
 
     public static CompiledGlob compile(String pattern) {
@@ -37,9 +50,32 @@ public final class CompiledGlob {
     }
 
     private static CompiledGlob doCompile(String pattern) {
-        List<String> components = splitComponents(pattern);
+        List<String> parts = splitComponents(pattern);
         boolean basenameOnly = !pattern.contains("/") && !pattern.isEmpty();
-        return new CompiledGlob(components, basenameOnly);
+        String[] components = parts.toArray(new String[0]);
+        boolean[] doubleStars = new boolean[parts.size()];
+        for (int i = 0; i < parts.size(); i++) {
+            doubleStars[i] = parts.get(i).equals("**");
+        }
+        String starSuffix = basenameOnly ? detectStarSuffix(pattern) : null;
+        return new CompiledGlob(components, doubleStars, basenameOnly, starSuffix);
+    }
+
+    /**
+     * "前导 '*' + 纯字面后缀"（后缀不含任何通配符/转义符；'*' 可匹配空串故后缀可为完整 basename）。
+     * 该形态的 segmentMatches 结果恒等于 basename 以后缀结尾。
+     */
+    private static String detectStarSuffix(String pattern) {
+        if (pattern.isEmpty() || pattern.charAt(0) != '*') {
+            return null;
+        }
+        for (int i = 1; i < pattern.length(); i++) {
+            char c = pattern.charAt(i);
+            if (c == '*' || c == '?' || c == '[' || c == '\\' || c == '{') {
+                return null;
+            }
+        }
+        return pattern.substring(1);
     }
 
     /**
@@ -76,73 +112,102 @@ public final class CompiledGlob {
     }
 
     /**
-     * 判断相对路径（'/' 分隔）是否命中本模式。
+     * 判断相对路径（'/' 分隔）是否命中本模式。热路径零中间 String：basename 以区间参与，
+     * 全路径形态用段边界 int[]（每路径一次，替代原 split+substring 列表）。
      */
     public boolean matches(String relativePath) {
-        if (components.isEmpty()) {
+        if (components.length == 0) {
             return false; // 空模式不匹配
         }
+        int baseStart = relativePath.lastIndexOf('/') + 1;
         if (basenameOnly) {
-            String base = basename(relativePath);
-            return segmentMatches(components.get(0), base);
+            if (starSuffix != null) {
+                int suffixLen = starSuffix.length();
+                return relativePath.length() - baseStart >= suffixLen
+                        && relativePath.regionMatches(relativePath.length() - suffixLen,
+                        starSuffix, 0, suffixLen);
+            }
+            return segmentMatches(components[0], relativePath, baseStart, relativePath.length());
         }
-        List<String> pathComponents = splitPath(relativePath);
-        return matchComponents(components, 0, pathComponents, 0);
+        int[] bounds = segmentBounds(relativePath);
+        return matchComponents(relativePath, bounds, bounds.length >> 1, 0, 0);
     }
 
-    private static String basename(String path) {
-        int idx = path.lastIndexOf('/');
-        return idx < 0 ? path : path.substring(idx + 1);
-    }
-
-    private static List<String> splitPath(String path) {
-        List<String> parts = new ArrayList<>();
-        for (String part : path.split("/")) {
-            if (!part.isEmpty()) {
-                parts.add(part);
+    /**
+     * 段边界数组：跳过空段（与原 splitPath 语义一致），每段占相邻两个 int（start,end）。
+     */
+    private static int[] segmentBounds(String path) {
+        int n = path.length();
+        int[] b = new int[2 * (countSlashes(path) + 1)];
+        int k = 0;
+        int start = 0;
+        for (int i = 0; i <= n; i++) {
+            if (i == n || path.charAt(i) == '/') {
+                if (i > start) {
+                    b[k++] = start;
+                    b[k++] = i;
+                }
+                start = i + 1;
             }
         }
-        return parts;
+        return k == b.length ? b : Arrays.copyOf(b, k);
+    }
+
+    private static int countSlashes(String path) {
+        int count = 0;
+        for (int i = 0; i < path.length(); i++) {
+            if (path.charAt(i) == '/') {
+                count++;
+            }
+        }
+        return count;
     }
 
     /**
      * 组件级带回溯匹配：** 段可消耗 0..n 个路径段（尾部 ** 要求至少 1 个），其余段逐一单段匹配。
      */
-    private static boolean matchComponents(List<String> pats, int pi, List<String> paths, int si) {
-        while (pi < pats.size()) {
-            String pc = pats.get(pi);
-            boolean isDoubleStar = pc.equals("**");
-            boolean isLast = pi == pats.size() - 1;
-            if (isDoubleStar && isLast) {
-                // 尾部 **：要求至少消耗 1 个路径段（rg/globset：a/** 不命中 a 自身）
-                return si < paths.size();
-            }
-            if (isDoubleStar) {
+    private boolean matchComponents(String value, int[] bounds, int segCount, int pi, int si) {
+        while (pi < components.length) {
+            boolean isLast = pi == components.length - 1;
+            if (doubleStars[pi]) {
+                if (isLast) {
+                    // 尾部 **：要求至少消耗 1 个路径段（rg/globset：a/** 不命中 a 自身）
+                    return si < segCount;
+                }
                 // 中间 **：尝试消耗 0..(n-si) 个路径段（含 0，如 a/**/b 命中 a/b）
-                for (int take = 0; take <= paths.size() - si; take++) {
-                    if (matchComponents(pats, pi + 1, paths, si + take)) {
+                for (int take = 0; take <= segCount - si; take++) {
+                    if (matchComponents(value, bounds, segCount, pi + 1, si + take)) {
                         return true;
                     }
                 }
                 return false;
             }
-            if (si >= paths.size() || !segmentMatches(pc, paths.get(si))) {
+            if (si >= segCount || !segmentMatches(components[pi], value,
+                    bounds[si << 1], bounds[(si << 1) + 1])) {
                 return false;
             }
             pi++;
             si++;
         }
         // 模式耗尽：路径也必须耗尽
-        return si == paths.size();
+        return si == segCount;
+    }
+
+    /**
+     * 单段匹配（整串便捷入口）。
+     */
+    static boolean segmentMatches(String pat, String value) {
+        return segmentMatches(pat, value, 0, value.length());
     }
 
     /**
      * 单段匹配：两指针贪心 + 星号回溯；? 任意单字符；[...] 字符类；\ 转义。
+     * 值以 {@code [from,to)} 区间参与，不产生中间 String。
      */
-    static boolean segmentMatches(String pat, String value) {
-        int p = 0, v = 0;
+    static boolean segmentMatches(String pat, String value, int from, int to) {
+        int p = 0, v = from;
         int starP = -1, starV = -1; // 最近一个 '*' 的位置与回溯点
-        while (v < value.length()) {
+        while (v < to) {
             if (p < pat.length()) {
                 char pc = pat.charAt(p);
                 if (pc == '\\') {
