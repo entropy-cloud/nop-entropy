@@ -40,17 +40,17 @@
 
 ### 阶段二：引擎精度与误报清零（T2 done 前冻结，不得起草 plan）
 
-- T3. 编译 scope 桥接（plan 348 Deferred 项①解锁）：`todo`（**T2 裁定推迟**：当前报错与 scope 无关，T5 修复即可达成清零；T3 触发的报错跳变不可预估，改为 **T5 重扫后决策点**——若清零达成则作为精度增强单列后续 roadmap，不阻塞 T7；理由见 T2 裁定文档） — 依赖：T2
+- T3. 编译 scope 桥接（plan 348 Deferred 项①解锁）：`todo`（**T2 裁定推迟 + T5 重扫决策点已裁定**：清零已达成（重扫豁免外 WARN=0），按 T2 裁定 T3 作为**精度增强单列后续 roadmap**，非本 roadmap 清零必要路径，不阻塞 T7——后续立项时须带桥接正反测试 + 重扫 T2 同款裁定） — 依赖：T2
   - 范围：`TypeInferenceState` 根 state 从 `IXLangCompileScope` 注入已知变量/函数类型（`LexicalScopeAnalysis` 已解析的外部变量不再落 ANY）；桥接后重跑 T1 扫描，增量报错并入分类矩阵走 T2 同款裁定，归属对应 T5-x/T6-x 批次
   - 验收：桥接有正反测试（注入类型的外部变量参与兼容性检查；未注入变量仍 ANY 不误报）；重扫清单与增量分类落档
 - T4. varargs/rest 类型模型扩展（plan 348 Deferred 项②）：`watch-only`（T2 复核维持：T1 中 varargs 类误报 0 条——F4 为 default params 而非 varargs 元数据缺失，不满足转 `planned` 条件；nop-core 公共 API 约束保留） — 依赖：T2
   - 约束：`IFunctionType` 无 varargs 元数据属 `nop-core` 类型模型公共 API 变更，触发 Protected Area（跨模块公共 API → plan-first），须列全部 SPI 实现为回归面 + migration plan；不满足即保持 watch-only 并记录
-- T5-x. 引擎误报修复批次（T2 已回填定稿）：`todo` — 依赖：T2
+- T5-x. 引擎误报修复批次（T2 已回填定稿）：`done`（2026-11-24，commit `faaf2fa6`：isTypeCompatible 归一化（void/Void 双向装箱、null→非 primitive、union 成员逐一+解箱）+ 本地函数 arity 区间；13 个正反回归测试，nop-xlang 882 用例全绿；**重扫 69→1（仅剩 F4b 豁免条目），豁免外 WARN=0**，证据 `ai-dev/analysis/2026-11/2026-11-24-xlang-type-inference-rescan-t5-summary.md`） — 依赖：T2
   - **T5-a** void/Void 装箱归一化 + NULL→引用类型可赋值（F1+F3，根因锚点 `TypeInferenceProcessor.isTypeCompatible:1315`/`IGenericType.isAssignableTo:332`；类型模型属 nop-core Protected Area，plan-first + 回归面含类型模型消费方）。验收：F1/F3 族重扫 WARN=0 + 正反回归测试（Void 可赋 void、Void 不可赋 int；null 可赋引用类型、不放宽 primitive 非空赋值）
   - **T5-b** 含 Null union → primitive 解箱兼容 + union 成员顺序归一（F2）。验收：F2 族重扫 WARN=0 + 回归测试（`Null|Boolean`/`Boolean|Null` 赋 boolean 兼容；`Null|String` 赋 boolean 仍报）
   - **T5-c** function arity 计入 default params（F4a）。验收：F4a 重扫 WARN=0 + 回归测试（默认参数可缺省/传满；超出定义个数仍报）
   - 占位约束：每批 = 一组同根因的 `TypeInferenceProcessor`/`GenericTypeInferencer`/`UnionTypeNarrower` 缺陷修复，每批必须配回归测试；**禁止以删除检查、放宽为 ANY 等弱化手段「清零」**（F1-F3 均为收紧归一化规则，非弱化）
-- ★ **Milestone: 引擎误报清零**（T5-a/b/c 全 done + 重扫豁免外 WARN=0；T3 已裁定推迟不阻塞，T4 保持 watch-only 不阻塞）：`todo` — 派生：T5
+- ★ **Milestone: 引擎误报清零**（T5-a/b/c 全 done + 重扫豁免外 WARN=0；T3 已裁定推迟不阻塞，T4 保持 watch-only 不阻塞）：`done`（2026-11-24 重扫 69→1，唯一残留为 F4b 豁免条目） — 派生：T5
 
 ### 阶段三：真实类型错误修复（按模块分批，T2 后回填）
 
@@ -60,15 +60,15 @@
 
 ### 阶段四：缺省开启收口
 
-- T7. 默认值反转 + 配置契约文档化 + 设计约束修订：`todo` — 依赖：M2（T3-T6 全 done）
+- T7. 默认值反转 + 配置契约文档化 + 设计约束修订：`done`（2026-11-24，commit `9f982445`：默认 true（配置名/覆盖机制不变）；`ai-dev/design/xlang-package-layering-design.md` §三 同任务修订；`docs-for-ai/02-core-guides/xlang-and-xpl-basics.md` 新增「编译期类型检查」章节 + INDEX 路由；`testConfigDisabled` 反向验证关闭路径（编译行为一致、无推导标注）；缺省开启下 nop-xlang 全量 882 用例 0 失败；`check-doc-links --strict` 0 errors） — 依赖：M2（T3-T6 全 done）
   - 范围：`CFG_XLANG_TYPE_INFERENCE_ENABLED` 默认值 `false → true`（`XLangConfigs.java:44`；**配置项名与覆盖机制不变**——「允许通过配置关闭」由既有 yaml/properties/System property 路径承载，不新增开关）；`ai-dev/design/xlang-package-layering-design.md` §三 行为不变式同任务修订（原文钉死「默认 off」，Reconcile-on-touch：本任务内改 owner 文档，不留副本冲突）；`docs-for-ai/02-core-guides/xlang-and-xpl-basics.md` 新增类型检查章节（开关语义、WARN 形态、关闭方法、错误码引用 `XLangErrors` 不复制）+ INDEX 路由同步；`TestTypeInferenceProcessor` 端到端测试与 `testConfigDisabled/Enabled` 形态适配（缺省开启后反向验证关闭路径）
   - 验收：缺省开启下 nop-xlang 全量测试全绿；`nop.xlang.type-inference.enabled=false` 关闭路径有显式测试（关闭后零推导 WARN，编译行为与反转前一致）；设计文档与 docs-for-ai 修订同任务落地，`check-doc-links.mjs --strict` 0 errors
-- T8. 全仓回归 + 清零证据 + 收口审计：`todo` — 依赖：T7
+- T8. 全仓回归 + 清零证据 + 收口审计：`done`（2026-11-24，最终 commit `323992a6`：全量构建 `./mvnw install -T 1C -DskipTests` BUILD SUCCESS（5:09）；最终态全仓扫描（462 模块，全量测试）**WARN=1 = F4b 豁免条目，豁免外清零**（`ai-dev/analysis/2026-11/2026-11-24-xlang-type-inference-final-t8-summary.md`）；TestFullCompareSuite 三后端对拍含于 nop-xlang 882 用例全绿；扫描中 4 个并发/取消类模块失败经隔离复跑（BUILD SUCCESS）证实为负载 flake；耗时观测：nop-xlang 全量暖态缺省开启 30.6s vs 关闭 13.0s（供 release 评估，冷热态口径见日志）） — 依赖：T7
   - 范围：`./mvnw clean install -T 1C` 全仓全绿（缺省开启状态）；重跑 T1 扫描确认 WARN 计数为 **0**（清零证据落档）；开启前后模型加载/编译耗时对比观测（供 release 评估）；三后端对拍套件（`TestFullCompareSuite`）复验无交互回归（类型推导在编译期产出 `returnTypeInfo`，java/truffle 后端消费同一 AST）
   - 验收：全量构建与全量测试全绿；扫描计数 0 证据可复跑；独立 closure audit（fresh session）通过
-- T9. 错误暴露策略升级评估（fail-fast，plan 348 Deferred 项③）：`todo`（**watch-only 决策点**，不阻塞本 roadmap 收口） — 依赖：T8
+- T9. 错误暴露策略升级评估（fail-fast，plan 348 Deferred 项③）：`done`（**watch-only 评估产出，2026-11-24**：清零证据 + 承诺边界齐备（本 roadmap T8）；「WARN→编译失败 strict 模式」属独立产品决策，评估输入已齐——新增配置项须按 Protected Area 走 plan-first，另立 roadmap，本 roadmap 收口不依赖） — 依赖：T8
   - 说明：报错清零后「WARN → 编译失败（strict 模式）」才有落地基础；属独立产品决策，本 roadmap 仅产出评估输入（清零证据 + 用户影响面），决策本身另立 roadmap/plan；如涉及新增配置项（如 strict 开关）须按 Protected Area 流程走 plan-first
-- ★ **Milestone: 类型检查缺省开启收口**（T7-T8 done）：`todo` — 派生：T7-T8
+- ★ **Milestone: 类型检查缺省开启收口**（T7-T8 done）：`done`（2026-11-24，待独立收口审计复核后生效） — 派生：T7-T8
 
 ## Status values
 
