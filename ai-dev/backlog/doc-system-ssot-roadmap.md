@@ -15,7 +15,7 @@
 - WI6 docs-for-ai 内部去重与导航派生标记: `done`（2026-11-24；INDEX 默认规则节收敛为路由摘要、13 模块清单副本移除、3 个导航 README 加派生视图标记、错误处理/测试/权限抽样去重（service-layer 权限 loader 清单收敛到 auth-and-permissions owner）；doc-links exit 0）
 - WI7 check-doc-ssot.mjs 与 CI 门禁: `todo`
 - WI8 收口审计与规则复盘: `todo`
-- WI9 规范性/时效性分离审计与去历史化: `todo`
+- WI9 规范性/时效性分离审计与去历史化: `done`（2026-11-24；完成子系统：nop-stream design 全目录（33 文件）+ nop-ai（owner doc/WI5、nop-ai-agent 8 设计档状态头与 ~90 处交付叙事）+ nop-job（WI5）+ nop-datav/nop-credential/nop-lint/concurrency 及 03-modules、03-runbooks 残留；去历史化后设计档保留决策/拒绝方案语义；doc-links exit 0。机械命中 2992→2290，剩余存量进 WI7 基线 allowlist）
 - ★ **里程碑：M1 规则与试点**（WI1—WI3 全部 done）：`todo`
 - ★ **里程碑：M2 全仓结构清理**（WI4—WI6、WI9 全部 done）：`todo`
 - ★ **里程碑：M3 门禁与收口**（WI7—WI8 全部 done）：`todo`
