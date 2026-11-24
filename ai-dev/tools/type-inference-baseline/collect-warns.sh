@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# WARN 收集与聚合（roadmap T1 / plan 2590）
+#
+# 输入通道：一次 run-scan.sh 运行后的各模块 target/surefire-reports/TEST-*.xml
+#   （测试 JVM stdout 由 surefire 写入每个测试类的 <system-out> CDATA；
+#    实测 -Dsurefire.redirectTestOutputToFile=true 与 -DredirectTestOutputToFile=true
+#    在本仓 surefire 3.2.2 下均不落 -output.txt，2026-11-24 探针裁定——XML 为定案通道）
+#
+# 输出（落 _tmp/type-inference-baseline/<scan-name>/）：
+#   warns-all.tsv     逐条原始行（模块、测试类、原始 WARN 行，已反转义）
+#   warns-dedup.tsv   去重条目（模块、errorCode、完整 WARN 行）
+#   agg-module-code.tsv  模块 × 错误码聚合（去重口径）
+#   summary.md        总数（出现次数 / 去重条目双口径）+ 聚合表 + 失败集
+#   test-failures.txt 扫描期间失败用例
+#
+# 解析纪律（plan 2590）：WARN 行实锚格式为
+#   [SourceLocation]: NopException[seq=N,...,errorCode=nop.err.xlang.type-infer.*,params={...},desc=...]
+# 只解析 errorCode= 与行首定位；不依赖 desc 模板渲染内容。
+set -u
+
+NAME="${1:-scan}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+OUT="$ROOT/_tmp/type-inference-baseline/$NAME"
+mkdir -p "$OUT"
+
+MARKER="nop_xlang_type_inference_error: "
+
+unescape() { sed -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e 's/&apos;/'"'"'/g' -e 's/&amp;/\&/g'; }
+
+: > "$OUT/warns-all.tsv"
+find "$ROOT" -path "*/target/surefire-reports/TEST-*.xml" -type f -print0 2>/dev/null |
+while IFS= read -r -d '' f; do
+  # 模块归属：报告路径 <repo>/<module-path>/target/...；测试类：文件名 TEST-<class>.xml
+  mod=$(printf '%s' "${f#$ROOT/}" | sed 's|/target/surefire-reports/.*||')
+  cls=$(basename "$f" .xml); cls=${cls#TEST-}
+  # 提取 system-out 段中的 WARN 标记行（CDATA 内，需反转义）
+  awk "/$MARKER/{print}" "$f" | unescape |
+    awk -v m="$mod" -v c="$cls" -v OFS='\t' '{print m, c, $0}'
+done >> "$OUT/warns-all.tsv"
+
+TOTAL=$(wc -l < "$OUT/warns-all.tsv" | tr -d ' ')
+
+# 去重条目：模块 + errorCode + 完整行
+awk -F'\t' '{print $1"\t"$3}' "$OUT/warns-all.tsv" |
+  sed -E "s/$MARKER//" |
+  awk -F'\t' '{
+    line=$2; err="";
+    if (match(line, /errorCode=[^,}]*/)) err=substr(line, RSTART+10, RLENGTH-10);
+    print $1, err, line
+  }' | sort -u > "$OUT/warns-dedup.tsv"
+DEDUP=$(wc -l < "$OUT/warns-dedup.tsv" | tr -d ' ')
+
+awk -F'\t' '{print $1"\t"$2}' "$OUT/warns-dedup.tsv" | sort | uniq -c | sort -k2 > "$OUT/agg-module-code.tsv"
+
+# 失败集：surefire XML 头部 failures/errors 属性
+: > "$OUT/test-failures.txt"
+find "$ROOT" -path "*/target/surefire-reports/TEST-*.xml" -type f 2>/dev/null | while read -r x; do
+  head -2 "$x" 2>/dev/null | tr '\n' ' ' |
+  grep -oE 'failures="[0-9]+" *errors="[0-9]+"' |
+  awk -v x="${x#$ROOT/}" '{
+    n=0; while (match($0, /"[0-9]+"/)) { n+=substr($0, RSTART+1, RLENGTH-2)+0; $0=substr($0, RSTART+RLENGTH) }
+    if (n > 0) print x }'
+done | sort -u > "$OUT/test-failures.txt"
+
+{
+  echo "# XLang type-inference WARN baseline — $NAME"
+  echo "- total occurrences: $TOTAL"
+  echo "- unique entries: $DEDUP"
+  echo "- modules affected: $(cut -f1 "$OUT/warns-dedup.tsv" | sort -u | wc -l | tr -d ' ')"
+  echo "- distinct errorCodes: $(cut -f2 "$OUT/warns-dedup.tsv" | sort -u | wc -l | tr -d ' ')"
+  echo ""
+  echo "## module x errorCode (unique entries)"
+  echo '```'
+  cat "$OUT/agg-module-code.tsv"
+  echo '```'
+  echo ""
+  echo "## test failures seen during scan"
+  echo '```'
+  cat "$OUT/test-failures.txt"
+  echo '```'
+} > "$OUT/summary.md"
+
+echo "[collect-warns] total=$TOTAL dedup=$DEDUP out=$OUT"

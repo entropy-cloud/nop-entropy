@@ -1,7 +1,8 @@
 # XLang 类型检查缺省开启 Roadmap
 
 > Status: active
-> Last updated: 2026-10-27（**创建**：立项「缺省开启类型推导/类型检查 + 配置可关 + 全仓类型检查报错清零」三目标；工作项 T1/T2 与 T7-T9 定稿，T3-T6 修复系列为占位，待 T2 分类 gate 回填）
+> Last updated: 2026-11-24（**T1 执行中**：plan 2590 落地扫描工具；新增风险纪律 8「最小改动纪律」——能自动推导的类型禁止用显式类型标注修复，T6-x 修复只改模型/表达式写法或引擎侧）
+> 2026-10-27（**创建**：立项「缺省开启类型推导/类型检查 + 配置可关 + 全仓类型检查报错清零」三目标；工作项 T1/T2 与 T7-T9 定稿，T3-T6 修复系列为占位，待 T2 分类 gate 回填）
 > Sources（实施前必读证据底账，每条带 live 定位）：
 > - `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/XLangConfigs.java:44` — 开关 `nop.xlang.type-inference.enabled`（`CFG_XLANG_TYPE_INFERENCE_ENABLED`），**默认 `false`**；经 AppConfig varRef 体系，yaml/properties/System property 均可覆盖
 > - `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/compile/DefaultExecutableExprCompiler.java:37-46` — 唯一消费点：`CFG_XLANG_TYPE_INFERENCE_ENABLED.get()` 为 true 时执行 `TypeInferenceProcessor`，错误仅 `LOG.warn("nop_xlang_type_inference_error: ...")`，**不中断编译（软失败/advisory）**
@@ -51,7 +52,7 @@
 ### 阶段三：真实类型错误修复（按模块分批，T2 后回填）
 
 - T6-x. 真实类型错误修复批次（T2 后回填）：`todo` — 依赖：T2
-  - 占位约束：每批 = 单模块或单类根因的模型/表达式层修复（改 DSL 模型、表达式写法、补显式类型标注）；跨模块的 DSL 规范级修复单列一批；**修复只动类型层面，不得改变运行时语义——若 WARN 揭示真实运行时 bug，升级为 `ai-dev/bugs/` bug note 单独裁定，不混入类型修复批次**
+  - 占位约束：每批 = 单模块或单类根因的模型/表达式层修复（改 DSL 模型、表达式写法；**补显式类型标注按纪律 8 逐条裁定，能自动推导的场景禁止**）；跨模块的 DSL 规范级修复单列一批；**修复只动类型层面，不得改变运行时语义——若 WARN 揭示真实运行时 bug，升级为 `ai-dev/bugs/` bug note 单独裁定，不混入类型修复批次**
 - ★ **Milestone: 真实类型错误清零**（T6 全 done）：`todo` — 派生：T6
 
 ### 阶段四：缺省开启收口
@@ -137,3 +138,4 @@ graph TD
 5. **真错误与运行时 bug 分离**：WARN 揭示的真实运行时缺陷升级为 bug note 单独修，不混入类型修复批次、不借类型修复静默改行为。
 6. **与执行后端的交互**：类型推导产物（AST `returnTypeInfo`）被 java/truffle 后端共享消费；T7/T8 回归必须含三后端对拍套件，防止推导变更引入执行层回归。
 7. **Protected Area**：本 roadmap 触碰 `nop-xlang`（框架核心引擎）与可能的 `nop-core` 类型模型公共 API（T4）——各条目实施一律 plan-first，本 roadmap 即计划载体；T4 额外要求 SPI 回归面清单 + migration plan。
+8. **最小改动纪律（2026-11-24 人工裁定）**：全仓此前无类型体系，若靠补显式类型标注消 WARN 则改动面过大——**能自动推导的类型禁止用显式类型标注修复**。T6-x 真实类型错误修复只允许「改 DSL 模型、改表达式写法」或引擎侧改进（T5-x/T3）；显式类型标注仅允许出现在引擎确实无法推导的场景，且逐条经 T2 裁定记录理由。
