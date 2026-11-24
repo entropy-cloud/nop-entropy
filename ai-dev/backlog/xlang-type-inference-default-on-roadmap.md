@@ -1,7 +1,7 @@
 # XLang 类型检查缺省开启 Roadmap
 
-> Status: active
-> Last updated: 2026-11-24（**T1 执行中**：plan 2590 落地扫描工具；新增风险纪律 8「最小改动纪律」——能自动推导的类型禁止用显式类型标注修复，T6-x 修复只改模型/表达式写法或引擎侧）
+> Status: completed
+> Last updated: 2026-11-24（**收口**：三目标达成——缺省开启（默认 true + 反向关闭测试）、配置可关（机制不变）、报错清零（最终态重扫 WARN=1 = F4b 唯一豁免条目，豁免外=0）；T1/T2/T5/T6/T7/T8/T9 done，T3 推迟单列后续 roadmap（精度增强），T4 watch-only；M1/M2/M3 done；独立收口审计 agent_1d8afc3d 全项 PASS）
 > 2026-10-27（**创建**：立项「缺省开启类型推导/类型检查 + 配置可关 + 全仓类型检查报错清零」三目标；工作项 T1/T2 与 T7-T9 定稿，T3-T6 修复系列为占位，待 T2 分类 gate 回填）
 > Sources（实施前必读证据底账，每条带 live 定位）：
 > - `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/XLangConfigs.java:44` — 开关 `nop.xlang.type-inference.enabled`（`CFG_XLANG_TYPE_INFERENCE_ENABLED`），**默认 `false`**；经 AppConfig varRef 体系，yaml/properties/System property 均可覆盖
@@ -68,7 +68,7 @@
   - 验收：全量构建与全量测试全绿；扫描计数 0 证据可复跑；独立 closure audit（fresh session）通过
 - T9. 错误暴露策略升级评估（fail-fast，plan 348 Deferred 项③）：`done`（**watch-only 评估产出，2026-11-24**：清零证据 + 承诺边界齐备（本 roadmap T8）；「WARN→编译失败 strict 模式」属独立产品决策，评估输入已齐——新增配置项须按 Protected Area 走 plan-first，另立 roadmap，本 roadmap 收口不依赖） — 依赖：T8
   - 说明：报错清零后「WARN → 编译失败（strict 模式）」才有落地基础；属独立产品决策，本 roadmap 仅产出评估输入（清零证据 + 用户影响面），决策本身另立 roadmap/plan；如涉及新增配置项（如 strict 开关）须按 Protected Area 流程走 plan-first
-- ★ **Milestone: 类型检查缺省开启收口**（T7-T8 done）：`done`（2026-11-24，待独立收口审计复核后生效） — 派生：T7-T8
+- ★ **Milestone: 类型检查缺省开启收口**（T7-T8 done）：`done`（2026-11-24；独立收口审计 agent_1d8afc3d 全项 PASS——默认值反转 Anti-Hollow 核实（无配置暗覆盖）、反向测试/三后端对拍/弱化禁令/工作树干净均确认） — 派生：T7-T8
 
 ## Status values
 
