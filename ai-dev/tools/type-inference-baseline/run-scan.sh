@@ -27,6 +27,9 @@ cd "$ROOT"
 echo "[run-scan] commit=$(git rev-parse HEAD)" | tee "$OUT/meta.txt"
 echo "[run-scan] start=$(date '+%F %T')" | tee -a "$OUT/meta.txt"
 
+# 预清理陈旧 surefire 报告（surefire 不删除上次运行残留的 XML，防旧 WARN 混入）
+find "$ROOT" -type d -name surefire-reports -path "*/target/*" -prune -exec rm -rf {} + 2>/dev/null
+
 # 外层超时防挂死（root pom 曾有单 fork 挂 1h20m 事件；全仓 6h 上限）
 timeout 21600 ./mvnw test -T 1C \
   -Dnop.xlang.type-inference.enabled=true \

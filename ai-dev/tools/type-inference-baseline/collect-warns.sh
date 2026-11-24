@@ -25,7 +25,7 @@ mkdir -p "$OUT"
 
 MARKER="nop_xlang_type_inference_error: "
 
-unescape() { sed -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e 's/&apos;/'"'"'/g' -e 's/&amp;/\&/g'; }
+unescape() { sed -E -e 's/^.*<system-out><!\[CDATA\[//' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e 's/&apos;/'"'"'/g' -e 's/&amp;/\&/g'; }
 
 : > "$OUT/warns-all.tsv"
 find "$ROOT" -path "*/target/surefire-reports/TEST-*.xml" -type f -print0 2>/dev/null |
@@ -40,10 +40,11 @@ done >> "$OUT/warns-all.tsv"
 
 TOTAL=$(wc -l < "$OUT/warns-all.tsv" | tr -d ' ')
 
-# 去重条目：模块 + errorCode + 完整行
+# 去重条目：模块 + errorCode + 规范化行（剥时间戳/logger 前缀与 seq 参数，避免同错误因时间戳不同而分裂）
 awk -F'\t' '{print $1"\t"$3}' "$OUT/warns-all.tsv" |
   sed -E "s/$MARKER//" |
-  awk -F'\t' '{
+  sed -E -e 's/^[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} \[[^]]*\] WARN [^ ]+ -- //' -e 's/,seq=[0-9]+//' |
+  awk -F'\t' -v OFS='\t' '{
     line=$2; err="";
     if (match(line, /errorCode=[^,}]*/)) err=substr(line, RSTART+10, RLENGTH-10);
     print $1, err, line
