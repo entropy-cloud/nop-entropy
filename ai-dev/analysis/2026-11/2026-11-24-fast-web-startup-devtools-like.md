@@ -23,6 +23,17 @@
 - 结论：**Quarkus 3/4 是 build-time bytecode recording 架构**，`ApplicationImpl`/observer/recorded steps 等类由 augmentation 生成。裸 `java -cp target/classes:<deps>` 直接跑 `QuarkusDemoMain` 缺少这些生成类，不能等价于最终 jar（2026-08 诊断文档 `:210` 也已指出 IDE 直接 Main 与 `java -jar` 不一致）。
 - 因此目标应表述为：**取消每次启动的 Maven 插件调用与全量打包**，而不是取消 augmentation 本身。把 augmentation 产物缓存为可复用的 fast-jar，就满足了"启动像最终 jar"和"跳过 Maven 插件"。仓内 `target/quarkus-app/` 已具备该形态（注意：现有产物版本 3.35.1/日期 9-03，与 `pom.xml:82` 的 4.0.0.Beta1 已漂移，见"Open Questions"）。
 
+### 1b. 首包之后能否只做局部编译？（2026-11-24 追加实测证据）
+
+- fast-jar 的产物是分层的：`app/<artifact>.jar`（业务 class + `_vfs/` 资源）、`quarkus/generated-bytecode.jar`（376 个生成类，含 `ApplicationImpl`、`QuarkusDemoMain_Bean`、`QuarkusDemoMain_Observer_start_*`）、`quarkus/transformed-bytecode.jar`（扩展改写过的第三方类）、`quarkus/quarkus-application.dat`、`lib/`、687B 的 `quarkus-run.jar`。
+- `quarkus-application.dat` 是序列化 `ApplicationModel`（magic `f0 31 54 32`，version 3，218660B），实证字符串里**明确列举了生成类**（`io/nop/demo/quarkus/QuarkusDemoMain_Bean.class`、`QuarkusDemoMain_Observer_start_hQkWI9S_....class`）、包名与 `_vfs` 资源根；`SerializedApplication.write(OutputStream, String, Path, List<Path>, List<Path>)` 的签名不含 class/jar 哈希。
+- 对 `quarkus-bootstrap-runner-3.35.1.jar` 全量 class 扫 `SHA-1`/`MessageDigest`/`lastModified`/`checksum`：唯一命中是 `DevModeMediator$ChangeDetector`（dev-mode 远端更新检测；普通 `java -jar` 不启用）。**启动期没有对 `app/*.jar` 做内容哈希校验**。
+- 结论（分层判定）：
+  - **只改方法体、不改类/方法签名/注解/bean 面**：可只增量编译 + 重打 `app/<artifact>.jar` 后原样 `java -jar`，生成类和 `.dat` 仍然有效（原理上可行；仍需端到端实测确认）。
+  - **结构性变更**：新增/删除 bean、observer、端点、改注解/签名、新增包或 `_vfs` 资源根、依赖变化 → `generated-bytecode.jar` 与 `quarkus-application.dat` 过期，新类不会被注册/发现，必须重新 augmentation。
+  - 注意 `_vfs/` 与 `nop-vfs-index.txt` 属 Nop 模型资源，改动应视为结构变更而非纯 class 局部编译。
+- 仓库内没有 Quarkus 官方的"partial repackage"命令；`quarkus:dev` 的做法恰是**每次重跑 augmentation**，这也是它比直接 `java -jar` 慢的原因。局部 app jar 刷新是本方案自定义的优化，需要一组验证用例（见 Open Questions）。
+
 ### 2. 现有启动路径对比
 
 | 路径 | 每次启动成本 | 是否走 Maven 插件 | 与最终 jar 一致 | 证据 |
@@ -79,7 +90,8 @@
 ## Open Questions
 
 - [ ] `app/*.jar` 只重打 class 是否对所有注解/资源变更安全？需要一组"结构变更"判定清单与回归用例（重点：Jandex 索引、新增 `StartupEvent` observer、bean 注册、资源路径变更）。
-- [ ] fast-jar 的 `quarkus-application.dat` 是否记录了 app 类清单/hash？若记录，单独替换 app jar 是否需要同步更新该文件（否则启动期校验失败）？需实测。
+- [x] `quarkus-application.dat` 是否记录了 app 类清单/hash？（已查：记录生成类/包名/资源根，不含 jar 内容 hash；启动期 runner 无 app jar 哈希校验，见 §1b。仍需一次"改方法体 → 重打 app jar → 启动 → 打接口"端到端实测。）
+- [ ] 结构变更判定清单的精确边界（新增类是否一定需要 augmentation？纯工具类新增只需被引用方重编即可，可能不必——需实测区分"新 bean/observer"与"新普通类"）。
 - [ ] 现有 `target/quarkus-app/` 为 3.35.1（2026-09-03），与 `pom.xml:82` 的 `quarkus.platform.version=4.0.0.Beta1` 漂移；试点前需重新 `package` 一次建立有效基线。
 - [ ] `%dev` 下 `nop.debug`、`validate-page-model`、`concurrent-start` 等开关在"AI 调试最快"profile 下是否应另设 `ai-dev` profile（避免污染既有 dev 语义）？
 - [ ] watch 模式的进程管理：AI 会话结束时如何确保子进程不残留（PID 文件 + 退出时 kill，参考 `bin/stop.sh` 模式）？
