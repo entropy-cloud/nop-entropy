@@ -1,8 +1,6 @@
 # nop-job Metrics 设计
 
-> Status: implemented
-> Created: 2026-05-17
-> Last Updated: 2026-05-18
+> Status: active
 > Convention: `ai-dev/lessons/02-metrics-design-convention.md`
 
 ## 1. 设计规范
@@ -24,7 +22,7 @@ Meter 名称是使用者在 Grafana/Prometheus 中直接看到的契约，属于
 | Worker | `nop.job.worker.` | `tasks-claimed`, `task-success`(Timer), `task-failure`, `task-timeout` |
 | Completion | `nop.job.completion.` | `fires-completed`, `fire-success`(Timer), `fire-failure`, `fire-timeout` |
 
-## 3. Planner Metrics（已实现）
+## 3. Planner Metrics
 
 `IJobPlannerMetrics` / `JobPlannerMetricsImpl` / `EmptyJobPlannerMetrics`
 
@@ -33,7 +31,7 @@ Meter 名称是使用者在 Grafana/Prometheus 中直接看到的契约，属于
 
 注入：`JobPlannerScannerImpl.plannerMetrics`
 
-## 4. Dispatcher Metrics（已实现）
+## 4. Dispatcher Metrics
 
 `IJobDispatcherMetrics` / `JobDispatcherMetricsImpl` / `EmptyJobDispatcherMetrics`
 
@@ -43,7 +41,7 @@ Meter 名称是使用者在 Grafana/Prometheus 中直接看到的契约，属于
 
 注入：`JobDispatcherScannerImpl.dispatcherMetrics`
 
-## 5. Worker Metrics（已实现）
+## 5. Worker Metrics
 
 `IJobWorkerMetrics` / `JobWorkerMetricsImpl` / `EmptyJobWorkerMetrics`
 
@@ -55,7 +53,7 @@ Meter 名称是使用者在 Grafana/Prometheus 中直接看到的契约，属于
 
 注入：`JobWorkerScannerImpl.workerMetrics`
 
-## 6. Completion Metrics（已实现）
+## 6. Completion Metrics
 
 `IJobCompletionMetrics` / `JobCompletionMetricsImpl` / `EmptyJobCompletionMetrics`
 
@@ -66,7 +64,7 @@ Meter 名称是使用者在 Grafana/Prometheus 中直接看到的契约，属于
 
 注入：`JobCompletionProcessorImpl.completionMetrics`
 
-### 触发语义（2026-07-28 更新）
+### 触发语义
 
 `IJobFireStore.completeFireAndUpdateSchedule()` 现在返回 `boolean`。指标/告警**仅在 DB 写入确认后触发**：
 - 返回 `true` → Fire 已写入 DB → 正常触发指标/告警

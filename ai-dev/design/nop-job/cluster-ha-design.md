@@ -1,8 +1,6 @@
 # nop-job 集群 HA 与动态分区设计
 
 > Status: active
-> Created: 2026-05-18
-> Last Verified: 2026-05-18
 > Related: `01-architecture-baseline.md` §六（集群分区设计）, `00-vision.md` §三（不可违反的约束）
 
 ## 1. 决策：基于服务发现 + 纯函数分区计算，不需要选主
@@ -55,7 +53,7 @@ nop-job 只需注册为 `ServiceInstance`，服务发现的基础设施负责心
   2. 首次计算分区:
      a. instances = discoveryClient.getInstances("nop-job-coordinator")
      b. healthyInstances = filter(instances, i -> i.healthy && i.enabled)
-     c. sortedInstances = sort(healthyInstances)  // ServiceInstance 已实现 Comparable
+     c. sortedInstances = sort(healthyInstances)  // ServiceInstance 实现 Comparable
      d. myRange = PartitionAssignHelper.getMyRange(sortedInstances, myInstanceId)
      e. assignedPartitions = IntRangeSet.from(myRange)
      f. lastSeenInstances = sortedInstances

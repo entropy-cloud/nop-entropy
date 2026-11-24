@@ -1,6 +1,5 @@
 # nop-job 架构基线
 
-**日期**：2026-04-04（更新于 2026-06-07）
 **范围**：`nop-job` 模块
 **状态**：active
 
@@ -312,7 +311,7 @@ V1 行为：一个 fire 只生成一个 task，一个 task 对应一次 `IJobInv
 
 **超时**：`JobTimeoutChecker` 扫描 RUNNING 且超过 `timeout_seconds` 的 task → 调用 `IJobInvoker.cancelAsync()` → 标记 TIMEOUT。
 
-**手工取消**（已落地）：
+**手工取消**：
 1. `cancelFire(fireId)` 只允许取消活动态 fire：`WAITING / DISPATCHING / RUNNING`。
 2. 取消时原子更新 fire/task/schedule 状态。
 3. scheduled `FIXED_DELAY` fire 取消后会补算 `schedule.next_fire_time`。

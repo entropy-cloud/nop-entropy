@@ -1,8 +1,5 @@
 # nop-job 限流设计
 
-> Status: draft
-> Created: 2026-05-17
-> Last Updated: 2026-05-18
 
 ## 1. Nop 平台已有限流体系
 
@@ -136,7 +133,7 @@ nop-job 的 Worker 执行 RPC 调用时（通过 `IJobInvoker`），底层走的
 | 维度 | snail-job | nop-job 现状 | nop-job 规划 |
 |------|-----------|-------------|-------------|
 | Worker 并发控制 | 线程池 | 无显式控制 | Semaphore（后续 plan） |
-| Job 并发控制 | 阻塞策略 | 4 种阻塞策略（已实现） | 已满足 |
+| Job 并发控制 | 阻塞策略 | 4 种阻塞策略 | 满足 |
 | RPC 限流 | 无 | Sentinel（已集成，未启用） | 配置启用即可 |
 | 分布式限流 | 无 | Sentinel 集群流控（已集成） | 按需启用 |
 

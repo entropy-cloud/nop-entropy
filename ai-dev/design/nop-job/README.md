@@ -1,8 +1,6 @@
 # nop-job 设计文档
 
 > Status: active
-> Created: 2026-04-04
-> Updated: 2026-08-19（新增 remote-worker-design.md）
 
 本目录按 AGE（Attractor-Guided Engineering）owner-doc 模式组织，从高层设计原则到分项设计逐层展开：
 
@@ -29,51 +27,41 @@
 
 - `invoker-design.md`
   - Invoker 路由体系：`IJobInvoker`/`IJobTaskBuilder`/`IJobWorker`，`executorKind` 统一路由，广播/分片 Task 构建机制
-  - 状态：草案 v5，待确认
 
 - `block-strategy-design.md`
   - 四种阻塞策略（DISCARD/OVERLAY/PARALLEL/RECOVERY）的语义和实现
-  - 状态：implemented
 
 - `rate-limiting-design.md`
   - 限流设计与 nop 平台限流体系集成（Worker 级并发控制、RPC 限流启用）
-  - 状态：draft
 
 - `worker-assignment-design.md`
   - Worker 分配策略：三层机制——模式 A（Hash-Range 分片，复用 `WeightedPartitionAssigner` + `IntRangeSet`，task 携带 `partitionRange` 字符串）、模式 B（Best-Fit dispatcher 侧强制派发，配合 fetch-side workerInstanceId 过滤）、**worker 侧资源自限制**（与 count-based `maxConcurrency` 并存作为主约束，异构机器满载核心）
-  - 状态：草案
 
 - `priority-design.md`
   - 任务调度优先级：`NopJobSchedule.priority` + `NopJobTask.priority` 快照，影响 `fetchWaitingTasks` 排序。与 worker 分配正交，混合负载场景（ad-hoc + 批次）下协同收益最大
-  - 状态：草案
 
 ## 本地调度层
 
 - `local-config-scheduling.md`
   - 无数据库模式下的本地配置调度：YAML 配置格式与位置、delta 定制加载、条件激活、BeanMethodJobInvoker、IoC 集成
-  - 状态：草案
 
 ## 可观测层
 
 - `metrics-design.md`
   - Micrometer Metrics 命名和埋点规范（Planner/Dispatcher/Worker/Completion 四套 Metrics）
-  - 状态：implemented
 
 ## 远程调用层
 
 - `remote-worker-design.md`
   - REST Worker 模式：worker 零数据库依赖、只提供 REST 服务（三个短 BizModel 方法）；coordinator 进程内复用 worker 执行链 + 三段式 `RemoteJobInvoker`（executorKind=rpcPoll：startJob → 轮询 getJobStatus → cancelJob），经平台 `IRpcServiceInvoker` + `nop-svc-target-host` 精确路由调用 worker；不新增 dispatchMode 值、无 SQL 隔离（用户裁定）
-  - 状态：定稿中
 
 ## 集群层
 
 - `cluster-ha-design.md`
   - 集群 HA 与动态分区设计：`IDiscoveryClient` + `PartitionAssignHelper`、抖动防护、节点生命周期
-  - 状态：active
 
 - `retry-integration-design.md`
   - `retryPolicyId` 对接 `nop-retry`：`IJobRetryBridge` 接口、调用时机、优先级策略、回调约定
-  - 状态：设计完成
 
 ---
 

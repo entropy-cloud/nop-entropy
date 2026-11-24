@@ -1,12 +1,11 @@
 # AI HTTP SSRF Egress Enforcement Design
 
 > Status: active
-> Last Reviewed: 2026-08-08
 > Source: Plan 336 (DR-4a), `ai-dev/analysis/2026-08/2026-08-04-security-hardening-baseline.md`
 
 ## Decision
 
-DR-4a (approved 2026-08-08): a validating `IDnsResolver` implementation
+DR-4a: a validating `IDnsResolver` implementation
 (`SsrfGuardDnsResolver`) rejects internal / cloud-metadata addresses and returns a single
 pinned `InetAddress`. It is injected via the existing `HttpClientConfig.dnsResolver` seam.
 No public `IHttpClient` contract change.
@@ -52,7 +51,7 @@ Production deployments using AI HTTP tools should wire `SsrfGuardDnsResolver` in
 ## Rejected Alternatives
 
 - **Validator-local fix in `HttpRequestExecutor` only**: would leave `GraphqlQueryExecutor`
-  vulnerable (same validator-to-transport gap). Rejected — both executors now share
+  vulnerable (same validator-to-transport gap). Rejected — both executors share
   `SsrfAddressGuard`, and the resolver provides transport-level coverage for both.
 - **Public `IHttpClient` contract change**: the existing `IDnsResolver` seam is sufficient
   for Apache HttpClient. No new `IHttpClient` method needed.

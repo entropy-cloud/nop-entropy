@@ -1,8 +1,6 @@
 # nop-job retryPolicyId 对接 nop-retry 设计
 
-**日期**：2026-05-18
 **范围**：`nop-job` ↔ `nop-retry` 集成
-**状态**：设计完成
 
 ---
 
@@ -72,9 +70,9 @@ public interface IJobRetryBridge {
 
 默认实现 `NoOpJobRetryBridge` 不做任何事。
 
-> 2026-08-13 更新（plan 341）：`onFireFailed` 返回类型从 `String`（retry_record_id）改为 `void`。
-> 实际实现 `NopRetryJobRetryBridge` 自始使用 `task.callAsync(...)` 异步提交，从未回填 `fire.retry_record_id`；
-> 同步回填能力废弃后 `NopJobFire.retry_record_id` 列被移除（见 §4.1），桥接不再有返回值。
+> `onFireFailed` 返回类型为 `void`（无 retry_record_id 返回值）。
+> 实现 `NopRetryJobRetryBridge` 使用 `task.callAsync(...)` 异步提交，不回填 `fire.retry_record_id`；
+> 同步回填能力废弃后 `NopJobFire.retry_record_id` 列已移除（见 §4.1），桥接没有返回值。
 
 ### 3.2 nop-job-retry-adapter 模块
 
@@ -92,7 +90,7 @@ public interface IJobRetryBridge {
 8. 构建 `ApiRequest`：request body 包含 fire 的 `jobFireId`、schedule 的关键信息
 9. 调用 `task.callAsync(request, null)`（异步投递，不等待执行结果，也不回填 fire）
 
-> 2026-08-13 更新（plan 341）：bridge 为异步 fire-and-forget 投递，删除原本"返回 retry record ID"的描述（§3.1 签名已改 void）。
+> bridge 为异步 fire-and-forget 投递，不返回 retry record ID（§3.1 签名为 void）。
 
 ### 3.3 调用时机
 
@@ -113,7 +111,7 @@ fireStore.completeFireAndUpdateSchedule(fire, schedule)  → boolean
 返回 false → 版本冲突，跳过指标/告警（Fire 将在下次扫描中重新处理）
 ```
 
-> 2026-07-28 更新：`completeFireAndUpdateSchedule` 的返回类型从 `void` 改为 `boolean`。
+> `completeFireAndUpdateSchedule` 的返回类型为 `boolean`。
 > 调用方必须在返回 false 时跳过 retry/alarm/metrics 触发，避免双 Coordinator 部署下的误触发。
 
 ### 3.4 retryPolicyId 的优先级
@@ -128,7 +126,7 @@ schedule.retryPolicyId 兜底
 
 ### 3.5 Retry 执行时的回调
 
-回调由 **policy 配置驱动**（不是 `IRetryTask` 上的回调字段——`withCallback` 属死 API，已随 plan 342 移除）：
+回调由 **policy 配置驱动**（不是 `IRetryTask` 上的回调字段——`withCallback` 属死 API，已移除）：
 
 - `NopRetryPolicy.callbackEnabled` 是回调总开关
 - `callbackTriggerType`：`ON_SUCCESS`（重试成功时回调）/ `ON_FAILURE`（重试最终失败时回调）/ `ALWAYS`（两种情况都回调）
@@ -140,9 +138,9 @@ schedule.retryPolicyId 兜底
 
 回调任务使用新 `NopRetryRecord`，其 `idempotentId` = 原 idempotentId + `"_callback"` 后缀，避免与主任务幂等键冲突。
 
-> 2026-08-13 更新（plan 342）：删除原"回调经 `withCallback` 到 `nopJobCompletionService.onRetryComplete`"描述——该设计从未实现，实际为 policy 驱动回调原服务。bridge 保持 fire-and-forget（§3.2），回调不回写 fire 状态。
+> 回调不经 `withCallback` 到 `nopJobCompletionService.onRetryComplete`——回调由 policy 驱动原服务。bridge 保持 fire-and-forget（§3.2），回调不回写 fire 状态。
 >
-> 2026-08-18 收口：仅当 `callbackEnabled=true` 且 `callbackPolicyId` 非空时才允许触发回调；`callbackEnabled` 不是展示字段。
+> 约束：仅当 `callbackEnabled=true` 且 `callbackPolicyId` 非空时才允许触发回调；`callbackEnabled` 不是展示字段。
 
 ---
 
@@ -154,7 +152,7 @@ schedule.retryPolicyId 兜底
 |------|------|
 | `retry_policy_id` | 桥接到 `nop_retry_policy.sid` |
 
-> 2026-08-13 更新（plan 341）：`retry_record_id` 列已移除——
+> `retry_record_id` 列已移除——
 > 桥接为异步 fire-and-forget 投递（§3.1 签名 void），不存在回填方；同步回填若未来实现，需以独立设计引入新列。
 
 ### 4.2 NopJobSchedule 已有字段（无需变更）
@@ -165,7 +163,7 @@ schedule.retryPolicyId 兜底
 
 ### 4.3 无需新增数据库字段
 
-桥接所需的 `retry_policy_id` 已存在于现有实体中；`retry_record_id` 因异步投递不需要（plan 341 移除）。
+桥接所需的 `retry_policy_id` 已存在于现有实体中；`retry_record_id` 因异步投递不需要（已移除）。
 
 ---
 
@@ -220,7 +218,7 @@ Task 执行失败时由 Worker 提交重试。
 
 ---
 
-## 8. 执行语义裁定（plan 342，2026-08-13）
+## 8. 执行语义裁定
 
 > 以下裁定将 nop-retry 执行语义与 live 实现收敛，为 retry-integration-design 之外的运行时行为提供契约。
 
@@ -228,7 +226,7 @@ Task 执行失败时由 Worker 提交重试。
 
 - 每次执行尝试（含立即重试与延迟重试）写一条 `NopRetryAttempt`：attemptNo = 当前 retryCount + 1，status 迁移 WAITING→RUNNING→SUCCESS/FAILED，记录 startTime/endTime/durationMs、errorCode/errorMessage/errorStack、requestPayloadSnapshot。
 - `UK_RETRY_ATTEMPT_RECORD_NO(recordId, attemptNo)` 保证编号唯一；retryCount 单调递增，编号可能因 handleExecutionFailure 的 +1 出现间隙（如 1,2,4），不构成冲突。
-- 2026-08-18 收口：nop-retry 不再保留 `PARALLEL` 阻塞策略；同 `(namespaceId, groupId, idempotentId)` 的未完成记录仅允许 `DISCARD` 或 `OVERWRITE` 两种行为，避免共享同一 record 的并发执行歧义。
+- 约束：nop-retry 不保留 `PARALLEL` 阻塞策略；同 `(namespaceId, groupId, idempotentId)` 的未完成记录仅允许 `DISCARD` 或 `OVERWRITE` 两种行为，避免共享同一 record 的并发执行歧义。
 
 ### 8.2 分区赋值（partitionIndex）
 
@@ -241,7 +239,7 @@ Task 执行失败时由 Worker 提交重试。
   (a) `deadLetter→record` to-one relation 悬空（两表无 FK/cascade，`deleteEntityDirectly` 不触发级联，仅关系导航为 null）；
   (b) attempt 行成为孤儿（recordId 指向已删 record，历史明细不再可经 record 导航）；
   (c) 管理侧行为变更：`loadRecord`/`pause`/`resume` 对死信后的 recordId 返回 not-found，`NopRetryRecord` 页面上 MAX_RETRIES 历史行消失——终态视图以死信页为准（死信行保留 recordId 字段可查）。
-- **多次失败周期**：`UK_RETRY_DL_IDEMPOTENT_ID` 已收窄为普通索引 `IDX_RETRY_DL_IDEMPOTENT_ID`（orm.xml，plan 342），同一幂等键多次失败周期可产生多条死信，二次失败不会撞约束。
+- **多次失败周期**：`UK_RETRY_DL_IDEMPOTENT_ID` 收窄为普通索引 `IDX_RETRY_DL_IDEMPOTENT_ID`（orm.xml），同一幂等键多次失败周期可产生多条死信，二次失败不会撞约束。
 
 ### 8.4 retryFromDeadLetter 语义（Decision）
 
@@ -250,7 +248,7 @@ Task 执行失败时由 Worker 提交重试。
 
 ---
 
-## 9. 重试级联防止（2026-08-18）
+## 9. 重试级联防止
 
 ### 9.1 问题
 
@@ -277,7 +275,7 @@ Task 执行失败时由 Worker 提交重试。
 
 3. **`buildManualFire`**（`NopJobScheduleBizModel:190`）：不再从 schedule 复制 `retryPolicyId`。Manual fire 的 `retryPolicyId` 为 null。
 
-### 9.4 执行链路（修复后）
+### 9.4 执行链路
 
 ```
 scheduled fire 失败

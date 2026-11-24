@@ -1,8 +1,6 @@
 # nop-ai-rag 空模块定位（P3-MA3-003 裁定）
 
-**日期**：2026-08-01
 **范围**：`nop-ai/nop-ai-rag`（空模块：仅 pom.xml，0 Java 文件、0 依赖、0 资源）
-**状态**：active（裁定已落地）
 **相关裁定**：P3-MA3-003（MA3.1 审计，第九批承接）、P1-MA5-003（SPI 扩展点契约，MV 裁定）、`ai-dev/plans/2026-08-01-0206-2-arm-p2-tools-structure-residual.md` Phase 3
 
 ---
@@ -50,9 +48,9 @@
 - 相关：P1-MA5-003 SPI 裁定（`ai-dev/audits/arm-index.md` §P1 可追溯性矩阵）。
 - 追踪：`ai-dev/audits/arm-index.md` §P3 追踪（第九批）P3-MA3-003 行。
 
-## 六、nop-ai-core `api/` 零消费者死面裁定（P2 round-4，2026-09-15）
+## 六、nop-ai-core `api/` 零消费者死面裁定（P2 round-4）
 
-**裁定 = 全族 reserved 保留 + 登记**（本计划不删除任何公共 API 类；删除需单独 plan + 迁移评估）。
+**裁定 = 全族 reserved 保留 + 登记**（不删除任何公共 API 类；删除需单独评估 + 迁移方案）。
 依据：① P1-MA5-003 已裁定 `IVectorStore`/`IEmbeddingModel`/`ITokenCountEstimator` 为 SPI 扩展点
 （"平台无生产实现属设计意图"）；② 其余零消费者类为同一 SPI 契约族的 value/utility/参考实现，
 与本 § 的 RAG 落点语义一致；③ 各文件 javadoc 已标 `RESERVED`（或既有 `@Deprecated` 声明）。
@@ -86,22 +84,22 @@
 - **登记证据**：全仓 `rg` import 扫描——上述 22 类均无 main/test 消费点（CosineSimilarity/RelevanceScore/VectorData 的引用全部落在 reserved 族内或测试）。
 - **后续动作**：出现第一个真实 RAG/分类/向量检索消费方时，在 `nop-ai-rag` 落实现并解除对应类的 reserved 登记。
 
-## 七、K1 触发登记（2026-09-28，plan knowledge-rag/01）
+## 七、K1 触发登记
 
 **§四"迁移触发条件"（出现第一个真实 RAG 消费方）已由 knowledge-rag roadmap K1 触发**：`IEmbeddingModel`
-的首个平台生产实现 `EmbeddingServiceImpl` 已按 roadmap K1 落点裁定落于 **nop-ai-core**（与
+的首个平台生产实现 `EmbeddingServiceImpl` 按 roadmap K1 落点裁定落于 **nop-ai-core**（与
 `ChatServiceImpl` 同构；裁定与协议契约见 `ai-dev/design/nop-ai/embedding.md`，`IEmbeddingModel`
 javadoc 已同步修订）。
 
 - 本裁定（§一/§四）对 `IVectorStore`（K2）与 RAG 摄取-检索管线（K3）的落点约定**不变**：
   `nop-ai-rag` 仍是其实现落点。
 - §六表中 `api.embedding.IEmbeddingModel`/`api.embedding.EmbeddingOptions`/`api.document.AiDocument`/
-  `api.support.VectorData` 四类的 "main/test 零 import / reserved" 状态自本日起失效（生产实现 +
-  `EmbeddingServiceImpl` 已真实消费）；其余类不受影响。
+  `api.support.VectorData` 四类的 "main/test 零 import / reserved" 状态失效（生产实现 +
+  `EmbeddingServiceImpl` 真实消费）；其余类不受影响。
 
-## 八、K2 触发登记（2026-09-28，plan knowledge-rag/02）
+## 八、K2 触发登记
 
-**§四"迁移触发条件"再次触发**：K3（RAG 管线，nop-code N7.2 前置）为队列内第一个真实 RAG 消费方，K2 已在本模块落地 `IVectorStore` 双实现（`PgVectorStore` + `InMemoryVectorStore`，裁定见 `ai-dev/design/nop-ai/vector-store.md`）。
+**§四"迁移触发条件"再次触发**：K3（RAG 管线，nop-code N7.2 前置）为队列内第一个真实 RAG 消费方，本模块已落 `IVectorStore` 双实现（`PgVectorStore` + `InMemoryVectorStore`，裁定见 `ai-dev/design/nop-ai/vector-store.md`）。
 
-- §六表中 `api.vectorstore.IVectorStore`/`VectorStoreOptions`/`VectorQueryBean`/`VectorStoreResult`/`api.embedding.CosineSimilarity` 的 reserved 状态自本日起失效（生产实现 + 消费点已落地）；其余类不受影响。
+- §六表中 `api.vectorstore.IVectorStore`/`VectorStoreOptions`/`VectorQueryBean`/`VectorStoreResult`/`api.embedding.CosineSimilarity` 的 reserved 状态失效（生产实现 + 消费点已存在）；其余类不受影响。
 - 原"拒绝 InMemory 最小实现"裁定的两个前提分别解除：①K3 触发（零消费方前提失效）；②两实现均不注册 IoC default bean（SPI 边界语义保持）。

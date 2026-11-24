@@ -1,8 +1,6 @@
 # SequentialThinking 会话存储方案（P3-MA1-013 裁定）
 
-**日期**：2026-08-01
 **范围**：`nop-ai/nop-ai-tools` 的 `sequential_thinking` 包（`ThoughtStorage` / `SequentialThinkingBizModel`）
-**状态**：active（裁定已落地）
 **相关裁定**：P3-MA1-013（MA1.3 审计，第九批承接）、`ai-dev/plans/2026-08-01-0206-2-arm-p2-tools-structure-residual.md` Phase 2
 
 ---
@@ -45,10 +43,10 @@
 - **多实例限制（文档化，非 defect）**：文件持久化是 per-JVM 的；多实例共享同一聊天会话时，会话 thought 会分叉。多实例部署需配置共享路径（网络卷）或迁移 ORM。
 - **迁移触发条件**（未来出现任一条件时正式迁移 ORM）：①SequentialThinking 数据需要跨节点共享或审计查询；②数据量级超出单文件读写可接受范围；③nop-ai-tools 模块出现 ORM 依赖的强需求。
 
-## 六、export/import 路径原语与原子写裁定（2026-09-14，plan 2026-09-14-1937-1）
+## 六、export/import 路径原语与原子写裁定
 
 - **裁定（方案 A：保留 + 约束）**：`exportSession`/`importSession` 保留，`filePath` 经 canonical 包含性校验约束在 storageDir 内（`resolveExportFile`），逃逸抛 `NopAiCoreErrors.ERR_AI_TOOLS_SESSION_FILE_PATH_INVALID`（`nop.err.ai.tools.session-file-path-invalid`，英文描述 + `filePath` 参数）。理由：①两者是会话备份/恢复的自然能力，当前被 round-trip 测试消费；②删除公开 API（方案 B）消除能力而非风险，且需连带处置测试；③约束后风险面与 sessionId 守卫（`AiToolsHelper.requireValidSessionId`）同级，代价极小。备选方案 B（删除两方法 + 测试）被拒：零生产调用是"未接线"而非"不应存在"，未来接线为请求 bean 时受约束版本可用。
-- **`saveSession` 原子写**：推翻 2026-08-01 对 saveSession 的"拒绝原子写"裁定——P2 文件工具安全收口（plan 2026-09-14-1937-1 Phase 2）要求同一抽象内失败姿态一致：`saveSession` 现在写同目录临时文件 + `Files.move`（`ATOMIC_MOVE` 优先，`REPLACE_EXISTING` 回退）覆盖目标，部分写/崩溃不破坏旧会话内容。算法与 `LocalToolFileSystem.atomicReplace` 相同语义（nop-ai-tools 不依赖 nop-ai-toolkit，本地私有 helper 实现）。
+- **`saveSession` 原子写**：早期"拒绝原子写"立场已被推翻——同一抽象内失败姿态一致的要求决定了 `saveSession` 必须原子写：写同目录临时文件 + `Files.move`（`ATOMIC_MOVE` 优先，`REPLACE_EXISTING` 回退）覆盖目标，部分写/崩溃不破坏旧会话内容。算法与 `LocalToolFileSystem.atomicReplace` 相同语义（nop-ai-tools 不依赖 nop-ai-toolkit，本地私有 helper 实现）。
 
 ## 五、与已有设计的关系
 
