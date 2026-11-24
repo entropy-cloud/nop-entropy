@@ -489,8 +489,16 @@ public final class EffectivePomParser {
     private String rel(String path) {
         if (path == null)
             return null;
-        if (path.startsWith(repoRoot))
-            return path.substring(repoRoot.length());
-        return path;
+        // Normalize both sides to '/' — Windows Maven emits '\', and nop-ib's
+        // basedir derivation expects repo-relative '/' paths ("/target/").
+        String p = path.replace('\\', '/');
+        String root = repoRoot.replace('\\', '/');
+        while (root.endsWith("/"))
+            root = root.substring(0, root.length() - 1);
+        if (p.equals(root))
+            return "";
+        if (p.startsWith(root + "/"))
+            return p.substring(root.length() + 1);
+        return p;
     }
 }

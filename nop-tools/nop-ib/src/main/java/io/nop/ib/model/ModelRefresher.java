@@ -298,9 +298,17 @@ public final class ModelRefresher {
      * strip it wherever we expect clean tool output.
      */
     static String stripMavenEchoes(String text) {
-        if (text.indexOf("[INFO] [stdout] ") < 0)
-            return text;
-        return text.replace("[INFO] [stdout] ", "");
+        String out = text.replace("[INFO] [stdout] ", "");
+        StringBuilder kept = new StringBuilder();
+        for (String line : out.split("\n")) {
+            String t = line.trim();
+            // mvn.cmd echoes `C:\dir>set JAVA_HOME=...`; JAVA_TOOL_OPTIONS banners
+            // likewise pollute forceStdout facts (e.g. settings.localRepository).
+            if (t.isEmpty() || t.contains(">set ") || t.startsWith("Picked up "))
+                continue;
+            kept.append(line).append('\n');
+        }
+        return kept.toString().trim();
     }
 
     Map<String, List<String>> parseDependencyList(String output) {
@@ -370,12 +378,24 @@ public final class ModelRefresher {
         return byModule;
     }
 
+    /** Normalize a path to '/' — Windows Maven emits '\' which breaks '/target/' basedir logic. */
+    static String slashPath(String path) {
+        return path == null ? null : path.replace('\\', '/');
+    }
+
     /** bare mvn on PATH: the last fallback for plain Maven projects. */
     static String mvnOnPath() {
-        for (String dir : System.getenv("PATH").split(":")) {
-            Path mvn = Path.of(dir, "mvn");
-            if (Files.isRegularFile(mvn))
-                return mvn.toString();
+        // Windows PATH uses ';', Unix ':'; accept both (nop-ib's contract is
+        // platform-neutral). Also accept mvn.cmd so no native shim is needed.
+        String[] dirs = System.getenv("PATH").split("[:;]");
+        for (String dir : dirs) {
+            if (dir.isBlank())
+                continue;
+            for (String name : new String[]{"mvn", "mvn.cmd"}) {
+                Path mvn = Path.of(slashPath(dir), name);
+                if (Files.isRegularFile(mvn))
+                    return mvn.toString();
+            }
         }
         return null;
     }
@@ -384,7 +404,10 @@ public final class ModelRefresher {
         Path mvnq = repoRoot.resolve("ai-dev/tools/mvnq");
         Path mvnw = repoRoot.resolve("mvnw");
         List<String> cmd = new ArrayList<>();
-        if (Files.isRegularFile(mvnq)) {
+        String configured = System.getProperty("nop.ib.maven");
+        if (configured != null && !configured.isBlank()) {
+            cmd.add(slashPath(configured.trim()));
+        } else if (Files.isRegularFile(mvnq)) {
             cmd.add("bash");
             cmd.add(mvnq.toAbsolutePath().toString());
         } else if (Files.isRegularFile(mvnw)) {
