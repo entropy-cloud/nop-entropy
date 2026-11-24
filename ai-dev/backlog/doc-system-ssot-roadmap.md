@@ -43,6 +43,12 @@
   - 修正 nop-stream/README.md 的入口类 test-scope 过期表述、模块数 11→13。
 - 验证：check-doc-links --strict exit 0；module-groups.md 的 nop-stream 行显著缩短（目标 ≤500 字符）；nop-stream 相关文档不再出现重复的完整模块表/能力限制矩阵；人工抽查 10 个事实只有一个 full form。
 - 依赖：WI2。
+- 状态：done（2026-11-24）。执行记录：
+  - owner doc `03-modules/nop-stream.md`：去 plan/WI/CRA/item/Stage 编号约 60 处；模块路由表收敛为摘要+链接；新增「能力边界与限制」节为 CEP×RocksDB 等限制的 canonical 位置。
+  - `nop-stream/README.md`：改写为派生视图（标注 owner 链接），修正入口类 test-scope 过期表述（实际已在 main sources）与模块数 11→13。
+  - `module-groups.md` 流处理引擎行：2521→464 字符（≤500 达标），plan/WI 引用与 benchmark 细节移出。
+  - design 侧：`ai-dev/design/nop-stream/README.md` 删 23 行模块表副本与进度流水；`01-architecture-baseline.md` 删 13 模块清单树与 5 处 WI/plan 标记。
+  - 验证：check-doc-links --strict exit 0；抽查（模块清单/入口类/指标名/配置键/CEP 限制）full form 均单一出处。
 
 ## Phase B——结构清理（完成门：M2）
 

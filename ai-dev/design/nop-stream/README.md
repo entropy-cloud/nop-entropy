@@ -2,8 +2,6 @@
 
 > Status: active
 > 本目录为**规范性设计文档**：只描述当前有效设计，不记录创建/更新日期、变更历史、Stage/plan/WI/审计轮次。历史见 git 与 AI 开发记录区（`ai-dev`）的 logs/plans/audits。
-> Created: 2026-05-19
-> Updated: 2026-10-11（新增 checkpoint-engine-convergence.md——结构重构 WI9 双 checkpoint 驱动面测绘与收敛裁定：七维对照〔4 一致/5 等价/10 分叉 + 状态后端相邻分叉〕、双加载链显式记录、路线 (a) 下沉共享内核裁定〔拒绝 (b) 统一单一驱动面〕、分叉逐条裁决 + DIV-01～06 登记 r5-successors、双跑差分门五条硬约束；状态=草案待 owner 确认）；2026-10-07（新增 multi-engine-gap-adjudication.md——五引擎对比缺口裁定记录（WI0 门）：P0×6/P1×9/P2×5 逐条三态 + 不跟进三类清单写死 + 六项下游范围裁定（Kafka EO 边界/B 层例外随 WI2 迁移撤销/两代归一范围/WI7 StreamRecord 落点/WI11 物化+后台刷新形态、vision Non-Goal 零解除/WI15 defer 维持本周期延期）+ vision §七裁决记录新增 #WI0 条目（边界零变更确认））；2026-10-02（新增 cdc-design.md——CDC 子系统设计：Debezium 2.4→3.7 升级（AsyncEmbeddedEngine 兼容/位点不跨大版本语义）/单机两层并行（A 层 snapshot.max.threads 透传 + B 层 subtask 确定性表路由，debezium-cdc 描述符 SINGLE_INSTANCE→PARALLEL）/状态存储分工（nop checkpoint = offset 真相源钉定，schema history 换轨 JdbcSchemaHistory）/jdbc-2pc dmlMode DML 语义（INSERT/UPSERT/UPSERT_DELETE，方言 upsert/delete，拒绝 XA）/连接器一等清单收敛 mysql+postgres/取代 SeaTunnel 范围矩阵与双 reference 验收口径；决策用户裁定 2026-10-02，实施待 plan）；2026-09-04（items 28+31：新增 dataplane-transport-design.md 数据面传输收敛与持续运行稳定性设计——D1 订阅范围三态（全订阅/指定 subtask 集/零订阅，拒绝惰性订阅）/D2 有界等待 + typed 溢出失败（默认 10s，拒绝重投协议）/D3 恢复预算按原因分池 + stall 冷却窗口/D4 BP-1+CHAOS-2 全格复验纳入/JDBC retained manifests 双存储契约；item 20：新增 pre-submit-validation-design.md 提交前校验设计——P-REQ-13/14 裁定：入口族收敛/bean 来源三形态/逐族探测红线/凭据引用驻留+瞬态解密/encrypt 等价物/两模式并存/分层错误契约；item 19：connector-design.md 新增 §8 连接器 SPI 注册与能力矩阵（P-REQ-28）——D1..D8 裁定含 OLAP 最小集三态与 tis OQ-2 收敛；item 16：新增 observability-design.md 可观测性与运维面设计——P-REQ-1..12 正式裁定 + 指标/暴露面/REST/健康/告警/重置/治理决策；item 14：新增 distributed-runbook.md 分布式运行手册；composite-scenario-design.md A.0-D 分布式落地裁定）
 
 ---
 
@@ -71,30 +69,7 @@
 
 ### 1.2 模块划分与职责边界
 
-| 模块 | 包路径 | 核心类/接口 | 职责 | 依赖 | 运行进程 |
-|------|--------|------------|------|------|---------|
-| **nop-stream-core** | `datastream` | `DataStream`, `KeyedStream`, `WindowedStream`, `StreamExecutionEnvironment` | 用户 API DSL、Transformation DAG 构建 | 无 | Client JVM |
-| | `model` | `StreamModel`, `StreamComponents`, `StreamRequirement` | 核心模型 + 组件注册表 + fingerprint | `datastream` | Client JVM |
-| | `graph` | `StreamGraph`, `StreamNode`, `StreamEdge`, `StreamGraphGenerator` | 逻辑 DAG 生成 | `model` | Client JVM |
-| | `jobgraph` | `JobGraph`, `JobVertex`, `JobEdge`, `OperatorChain`, `JobGraphGenerator` | 算子链优化 + 物理执行图 | `graph` | Client JVM |
-| | `execution` | `PartitionedPlan`, `DeploymentPlan`, `GraphExecutionPlan`, `IStreamExecutionDispatcher` | 并行展开 + 节点映射 + 执行分发 SPI | `jobgraph` | Client JVM |
-| | `operators` | `StreamOperator`, `OneInputStreamOperator`, `AbstractStreamOperator`, `StreamOperatorFactory`, `Output`, `ChainingStrategy`, `TimestampsAndWatermarksOperator` | 算子基类 + 接口 + 工厂 + 链化策略 + watermark 注入算子 | 无 | 所有 JVM |
-| | `common/state` | `IStateBackend`, `IKeyedStateBackend`, `IInternalStateBackend`, `ValueState`, `MapState`, `ListState`, `StateDescriptor` | 状态接口 + 状态后端 SPI | 无 | 所有 JVM |
-| | `checkpoint` | `CheckpointBarrier`, `CheckpointPlan`, `CheckpointParticipant`, `EpochManifest`, `TaskEpochSnapshot`, `ProcessingGuarantee` | Checkpoint 数据对象 + 参与者 SPI（协调器在 runtime） | `operators`, `common/state` | Task JVM |
-| | `common/eventtime` | `WatermarkStrategy`, `WatermarkGenerator`, `TimestampAssigner` | 时间模型 + Watermark 接口（`Watermark` 类位于 `streamrecord/watermark`） | 无 | Task JVM |
-| | `common/functions` | `MapFunction`, `FlatMapFunction`, `FilterFunction`, `KeySelector`, `ReduceFunction`, `AggregateFunction`, `WindowFunction`, `SourceFunction`, `SinkFunction` | 用户函数接口 | 无 | 所有 JVM |
-| **nop-stream-runtime** | `taskmanager` | `TaskExecutor`, `Task`, `SubtaskTask`, `StreamTaskInvokable` | Task 线程池 + 生命周期管理 | → core | Task JVM |
-| | `transport` | `RecordWriter`, `RecordReader`, `InputGate`, `ResultPartition`, `InputChannel` | 算子间数据交换（同进程 BlockingQueue / 跨进程 IMessageService） | → core | Task JVM |
-| | `coordinator` | `JobCoordinator`, `IStreamCoordinatorRpcService` | 作业协调（plan 分发 + epoch 触发 + fencing） | → core | Coordinator JVM |
-| | `rpc` | `IStreamTaskRpcService` | TaskManager 控制面接口 | → core | Task JVM |
-| | `execution` | `GraphModelCheckpointExecutor`, `EmbeddedDistributedExecutor` | Checkpoint 执行器 + 嵌入式分布式执行器 | → core | Task JVM |
-| | `checkpoint` | `CheckpointCoordinator`, `JdbcCheckpointStorage`, `LocalFileCheckpointStorage` | Checkpoint 协调器 + 持久化实现 | → core | Task JVM |
-| | `cluster` | `InMemoryClusterRegistry`, `NodeLease`, `RuntimeNode` | 集群注册表 + 租约管理 | → core | Coordinator JVM |
-| **nop-stream-connector** | — | `MessageSourceFunction`, `MessageSinkFunction` | 消息源/汇连接器（无 optional 依赖，仅依赖 `IMessageService`） | → core | Source/Sink JVM |
-| **nop-stream-connector-batch** | — | `BatchLoaderSourceFunction`, `BatchConsumerSinkFunction`, `StreamConnectors` | nop-batch 桥接连接器 | → core, nop-batch-core | Source/Sink JVM |
-| **nop-stream-connector-debezium** | — | `DebeziumCdcSourceFunction` | Debezium CDC 连接器 | → core, nop-message-debezium | Source JVM |
-| **nop-stream-cep** | — | `NFA`, `NFACompiler`, `SharedBuffer`, `Pattern`, `CepOperator`, `CepPatternModel` | CEP 引擎 | → core（`IEvalFunction` 经 `nop-core`） | Task JVM |
-| **nop-stream-flow** | — | (规划) XDSL StreamModel 编排 | 声明式定义 + Delta 定制 | → core, cep, xdefs | Client JVM |
+nop-stream 按「core（用户 API DSL、核心模型、图模型与执行计划、算子、状态/时间/checkpoint 类型定义）+ runtime（task 执行、transport、coordinator/rpc、checkpoint 协调器与存储、集群注册）+ 集成模块（connector 族、cep、flow）」划分；各模块的运行进程角色（Client JVM / Task JVM / Coordinator JVM）与依赖方向见 §1.4。完整子模块清单与逐模块职责的 canonical owner 为仓库 docs-for-ai 的模块地图（module-groups.md）流处理引擎行与 `03-modules/nop-stream.md`「模块路由」节，本目录不复制模块清单。
 
 ### 1.3 Checkpoint 为何不独立成模块
 
@@ -351,7 +326,7 @@ JobCoordinator / CheckpointCoordinator
   - 产品定位、成功标准、不可违反的约束、显式 non-goals、设计收敛路径、必须由人决策的决策点、核心取舍、设计不变量、拒绝了什么
 
 - `multi-engine-gap-adjudication.md`
-  - 五引擎对比缺口裁定记录（WI0 门，2026-10-07）：P0×6/P1×9/P2×5 逐条 go/defer/exclude、不跟进三类清单写死（A 类 vision §四/#G36 零解除、B 类 productization D-GAP 维持、C 类 analysis-scope 排除）、六项下游范围裁定（R1 Kafka EO 与 nop-message-kafka 边界 / R2 debezium B 层例外随 WI2 迁移撤销 / R3 两代归一迁移范围 / R4 WI7 落 StreamRecord 引擎级可选变更元数据 / R5 WI11 复用既有 lookup 路径+本地物化+后台刷新、vision Non-Goal 零解除 / R6 WI15 defer 处置）、授权链
+  - 五引擎对比缺口裁定记录：P0×6/P1×9/P2×5 逐条 go/defer/exclude、不跟进三类清单写死（A 类 vision §四/#G36 零解除、B 类 productization D-GAP 维持、C 类 analysis-scope 排除）、六项下游范围裁定（R1 Kafka EO 与 nop-message-kafka 边界 / R2 debezium B 层例外随 WI2 迁移撤销 / R3 两代归一迁移范围 / R4 WI7 落 StreamRecord 引擎级可选变更元数据 / R5 WI11 复用既有 lookup 路径+本地物化+后台刷新、vision Non-Goal 零解除 / R6 WI15 defer 处置）、授权链
 
 ## 架构基线层
 
@@ -359,7 +334,7 @@ JobCoordinator / CheckpointCoordinator
   - 模块划分与依赖方向、七层分层设计、五层执行管线、分布式控制面（三面架构）、数据流模型、与 Nop 平台的集成
 
 - `dataplane-transport-design.md`
-  - 数据面传输收敛与持续运行稳定性（items 28+31）：订阅范围三态（全订阅/指定 subtask 集/零订阅）与各执行路径绑定、消费通道有界等待 + typed 溢出失败语义与双后端安全论证、恢复预算按原因分池（stall 独立预算 + 冷却窗口）、复验范围裁定、JDBC retained manifests 双存储契约
+  - 数据面传输收敛与持续运行稳定性：订阅范围三态（全订阅/指定 subtask 集/零订阅）与各执行路径绑定、消费通道有界等待 + typed 溢出失败语义与双后端安全论证、恢复预算按原因分池（stall 独立预算 + 冷却窗口）、复验范围裁定、JDBC retained manifests 双存储契约
 
 ## 核心模型层
 
@@ -441,10 +416,10 @@ JobCoordinator / CheckpointCoordinator
   - Split-based Source 协议（FLIP-27 风格：Source/SplitEnumerator/SourceReader/SourceSplit，含 Beam-SDF 范式裁定与 DrainTruncate）
   - Split Assignment Recovery 协议
   - 消息队列与 CDC 适配
-  - SPI 注册与能力矩阵（§8：工厂形态/类型名命名空间/注册载体/单一事实源/catalog 工具入口/OLAP 最小集三态/tis OQ-2，item 19 / P-REQ-28）
+  - SPI 注册与能力矩阵（§8：工厂形态/类型名命名空间/注册载体/单一事实源/catalog 工具入口/OLAP 最小集三态/tis OQ-2，P-REQ-28）
 
 - `cdc-design.md`
-  - CDC 子系统设计（决策用户裁定 2026-10-02，实施待 plan）：Debezium 2.4→3.7 升级与兼容面（AsyncEmbeddedEngine / Java 17 baseline / 位点不跨大版本语义）
+  - CDC 子系统设计：Debezium 2.4→3.7 升级与兼容面（AsyncEmbeddedEngine / Java 17 baseline / 位点不跨大版本语义）
   - 单机两层并行模型：A 层 `snapshot.max.threads` 引擎内 chunk 并行透传 + B 层 subtask 确定性表路由（描述符 SINGLE_INSTANCE→PARALLEL，单表+并行 fail-fast）
   - 状态存储分工：nop checkpoint 为 offset 唯一真相源（`NopStreamOffsetBackingStore` 换轨钉定禁止），schema history 换轨 `JdbcSchemaHistory`（file 保留回退）
   - CDC 目标端 DML：jdbc-2pc `dmlMode`（INSERT/UPSERT/UPSERT_DELETE），MySQL/PG 方言 upsert/delete，epoch 2PC+ledger 复用，拒绝 XA
@@ -488,7 +463,7 @@ JobCoordinator / CheckpointCoordinator
   - 拒绝的替代方案（指标框架/载体/提交对象/受理进程/健康体系/告警渠道/重置入口/格式）
 
 - `pre-submit-validation-design.md`
-  - 提交前校验设计（item 20 / P-REQ-13/14）：dry-run 连通性 + conf-validate 独立校验 + 凭据加密接入
+  - 提交前校验设计（P-REQ-13/14）：dry-run 连通性 + conf-validate 独立校验 + 凭据加密接入
   - 入口族收敛（StreamMaintenanceMain 子命令 conf-validate/dry-run，REST 不纳入）
   - bean 解析来源三形态（程序化 resolver / beans.xml 显式装配 / 全局容器回落，S1/S2 可解析性）
   - 逐族探测语义与副作用红线（H-1/H-5 主钩子、ConnectivityCheckable 能力接口、message 族显式 skip、幂等对象豁免、残留逐族定义）
@@ -518,26 +493,26 @@ JobCoordinator / CheckpointCoordinator
 1. `00-vision.md` — 设计原则、约束、non-goals
 2. `01-architecture-baseline.md` — 架构基线、模块划分、执行管线
 3. `core-design.md` — StreamModel、DataStream API、算子模型
-3b. `dataplane-transport-design.md` — 数据面订阅收敛、队列满语义、恢复预算分池（items 28+31）
+3b. `dataplane-transport-design.md` — 数据面订阅收敛、队列满语义、恢复预算分池
 
 **按需深入**：
 
 4. `graph-model-design.md` — 图模型转换、算子链化、执行路径
 5. `checkpoint-design.md` — Checkpoint 协议、Exactly-Once
 5b. `failover-design.md` — targeted failover NO-GO 裁定 + Stage 44 successor 落地注记
-5c. `checkpoint-engine-convergence.md` — 双 checkpoint 驱动面测绘与收敛裁定（WI9：七维对照〔4 一致/5 等价/10 分叉〕/ 双加载链 / 路线 (a) 下沉共享内核 / DIV-01～06 分叉裁决 / 双跑差分门；草案待 owner 确认，WI10/WI11 执行输入）
+5c. `checkpoint-engine-convergence.md` — 双 checkpoint 驱动面测绘与收敛裁定（七维对照〔4 一致/5 等价/10 分叉〕/ 双加载链 / 路线 (a) 下沉共享内核 / DIV-01～06 分叉裁决 / 双跑差分门）
 6. `state-management-design.md` — 状态后端、StateShard、序列化
 6b. `state-encoding-and-restore-design.md` — 状态编码与恢复目标模型（三层分类 / codec / rebuild / v3 格式）
 7. `window-design.md` — 窗口机制、Trigger、Evictor
 8. `time-model-design.md` — Watermark、时间戳分配
-9. `connector-design.md` — 连接器适配 + SPI 注册与能力矩阵（item 19）
+9. `connector-design.md` — 连接器适配 + SPI 注册与能力矩阵
 9b. `cdc-design.md` — CDC 子系统设计（Debezium 升级 / 单机并行 / 状态存储分工 / CDC sink DML / 取代 SeaTunnel 矩阵）
 10. `cep-design.md` — CEP 引擎
 11. `stream-dsl-design.md` — XDSL 声明式流处理模型
 12. `composite-scenario-design.md` — 复合场景设计与验收断言（S1/S2 + 分布式验证矩阵）
-13. `distributed-runbook.md` — 分布式运行手册（部署拓扑/启动顺序/checkpoint 与恢复操作/kill·rescale·backpressure 演练步骤，与 gated 测试命令对齐；item 14 初稿）
-14. `observability-design.md` — 可观测性与运维面设计（分层指标/暴露面/REST 运维 API/健康状态机/告警/重置/治理；item 16）
-15. `pre-submit-validation-design.md` — 提交前校验设计（dry-run 连通性/conf-validate 独立校验/凭据加密接入；item 20）
+13. `distributed-runbook.md` — 分布式运行手册（部署拓扑/启动顺序/checkpoint 与恢复操作/kill·rescale·backpressure 演练步骤，与 gated 测试命令对齐）
+14. `observability-design.md` — 可观测性与运维面设计（分层指标/暴露面/REST 运维 API/健康状态机/告警/重置/治理）
+15. `pre-submit-validation-design.md` — 提交前校验设计（dry-run 连通性/conf-validate 独立校验/凭据加密接入）
 
 **扩展方向**：
 
