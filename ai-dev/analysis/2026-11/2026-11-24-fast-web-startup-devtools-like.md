@@ -148,6 +148,33 @@
 - 第二版再考虑 Spring DevTools 的 restart classloader（dev-only 依赖）以省掉 JVM 重启；进程内 `CoreInitialization.reinitialize()` 虽更低延迟，但 C6 审计 `:61-81` 的状态泄漏风险未解，不适合第一版。
 - 禁忌：直接用 `-cp target/classes`（§8 已实证 bean 环），除非先修掉 `_vfs`/index 重复装配问题。
 
+### 10. 运行时性能最优：两级 ClassLoader + 显式平台状态重置（2026-11-24 追加）
+
+用户目标澄清：这里要的是**运行时重启性能最高**，不是迭代操作省事。设想是 DevTools 式双 loader——第三方库 loader 常驻（pom 没变就不重启），只重启应用层 loader。
+
+**该设想方向正确，但对 Nop 不够**：仓库已有硬事实——
+
+- `ai-dev/design/nop-incremental-build/06-junit-worker-reuse-and-generalization-design.md:78`：新 ClassLoader **不会**重置 Nop 的静态状态，"隔离是假的"；`02-test-execution.md:66` 明确禁止 child-first 隔离 loader。
+- `CoreInitialization.initializeTo()`（`CoreInitialization.java:82-127`）在 `initializationLevel >= level` 时**提前返回**（`:83-84`），单纯"重启应用 loader"不会重新初始化，留下陈旧模型/缓存/数据源。
+- 全局静态面：`BeanContainer`（`@GlobalInstance`）、`GlobalCacheRegistry`、`VirtualFileSystem`、`AppConfig`、`GlobalMeterRegistry`、`GlobalExecutors`（`GlobalExecutors.java:25-38` 的 pool 从不被 `CoreInitialization.destroy()` 回收）；C6 审计 `C6-resource-lifecycle.md:61-85` 已记录 stale/重复 Gauge 后果。
+- 现成的重置 API 是有的：`CoreInitialization.destroy()`（`:158-206`，逆序 destroy + 清 ReflectionManager/GlobalCacheRegistry/ResourceTenantManager）与 `reinitialize(fromLevel)`（`:208-264`，按优先级销毁到 fromLevel 再重建）；Spring/Quarkus 桥也各有 `onClose` / `stop()` 配对（分别见 `NopSpringCoreAutoConfig.java:54-65`、`QuarkusIntegration.java:51-78`）。
+
+**最佳架构（三层，按 pom 变化粒度分层）：**
+
+1. **base loader（常驻）**：第三方库 + Nop 平台 jar（pom 不变即不重启；保留 JIT 预热、类元数据、连接池类定义）。可借鉴 `PluginClassLoader` 的 parent-first + 包路由 import 机制（`PluginClassLoader.java:42-50,144-166`），**不要** child-first。
+2. **restart loader（可丢弃）**：仅应用 class 与应用 `_vfs`/配置资源（即当前 overlay 内容）；重编后整层丢弃重建。
+3. **状态重置层（关键，不是 loader）**：重启前按序 `bridgeStop()` → `CoreInitialization.destroy()` 或 `reinitialize(fromLevel)` → 新建 restart loader → 重建 Spring/Quarkus 上下文 + `CoreInitialization.initializeTo(...)`。
+
+**最快路径排序（收益从大到小）：**
+
+- **先量再优化**：现有三个计时点（2026-08 诊断 `:43-46`）即可切出 JVM / 框架 bootstrap / CoreInit / Spring context refresh 四段；当前只有 `Started in ~7.8s` 总值，未拆分。没有拆分数据前，无法证明"库 loader 常驻"省下的是 1s 还是 100ms。
+- **Level-1（最大确定收益）**：两级 loader + 显式 destroy/reinit —— 省掉 JVM 重启与 169 个 jar 的重复加载（约 1~2s），并保留 JIT；正确性靠 `destroy()` + 桥 stop 保证，不能用 loader swap 代替。
+- **Level-2（真正的大头）**：`CoreInitialization.reinitialize(fromLevel)` 从 IOC 优先级（4900）重入，跳过 config/VFS/reflection 等前置 initializer；只在应用变更确实不触及这些层时才安全，需要一份"fromLevel 适用性判定表"+ 回归测试。
+- **Level-3（可选加速）**：引入 `spring-boot-devtools`（当前仓库零依赖）直接复用其 restart classloader（base/restart 分层已实现），把 Nop 重置挂到其重启监听上；比自研 loader 稳，但同样必须配合 Level-2 才省 CoreInit。
+- **不推荐**：纯 hot-swap（JRebel 式）与 CRaC——前者受 JVM retransform 限制且 Spring bean 定义/Nop IoC 不自动刷新；后者对代码变更无效（恢复的是旧进程快照）。
+
+**结论**：你的"库 loader 不重启"应作为 **Level-1 的一部分**落地，但它单独解决不了 Nop 的全局静态状态与 CoreInit 成本；真正的最快 = 两级 loader（保留 JIT/库加载） **＋** 按 level 的显式 `reinitialize` **＋** 先把四段耗时量出来确定优化目标。
+
 ## Conclusion
 
 - 推荐 **Dev Fast-Jar Launcher**：一次性缓存 augmentation 产物（`quarkus-app/`），日常 `java -jar quarkus-run.jar` 原样启动，源码变更后 nop-ib 增量编译 + 只重打 `app/*.jar`，结构变更才回落完整 `package`。这同时满足"跳过 Maven 插件""启动像最终 jar""AI 调试最快"。更优的长期路径见 §7：Spring Boot demo 可 classpath 直启（无 augmentation 层），Nop 独立启动可彻底去掉 Quarkus 宿主。
