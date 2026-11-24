@@ -49,6 +49,14 @@ cat > "$DEST/bin/start.sh" <<'STARTER'
 # Idempotent: a healthy running instance is reported and left alone.
 set -euo pipefail
 DIST="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# 本机 Maven 路径配置（单一来源 = $DIST/nop-ib.conf，路径一律 /）
+if [ -f "$DIST/nop-ib.conf" ]; then
+    # shellcheck disable=SC1090
+    . "$DIST/nop-ib.conf"
+fi
+if [ -n "${NOP_IB_MAVEN:-}" ]; then
+    export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dnop.ib.maven=$NOP_IB_MAVEN"
+fi
 PORT="${NOP_IB_PORT:-8188}"
 PIDFILE="$DIST/nop-ib.pid"
 LOG="$DIST/nop-ib.log"
@@ -203,13 +211,29 @@ last_ahead = -1
 last_line = ""
 last_queued_print = 0.0
 import time as _t
+
+# Bounded wait: an unknown state or a permanently failing poll must never spin
+# forever (default 30 min; IB_RUN_TIMEOUT overrides, in seconds).
+deadline = _t.monotonic() + float(os.environ.get("IB_RUN_TIMEOUT", "1800"))
+last_error_print = 0.0
 while True:
+    if _t.monotonic() > deadline:
+        print(f"error: timed out waiting for job {jid} (IB_RUN_TIMEOUT)", file=sys.stderr)
+        sys.exit(75)
     try:
-        out = subprocess.run(
+        r = subprocess.run(
             ["curl", "-s", f"{base}/v1/job/{jid}?waitMs=0"],
-            capture_output=True, text=True, timeout=15).stdout
+            capture_output=True, timeout=15)
+        # curl bytes are UTF-8 (Chinese build logs); text=True would decode with
+        # the Windows ANSI codepage (cp1252) and raise UnicodeDecodeError, which
+        # used to land in the silent retry below and poll forever on a done job.
+        out = r.stdout.decode("utf-8", errors="replace")
         d = json.loads(out)
-    except Exception:
+    except Exception as e:
+        now = _t.time()
+        if now - last_error_print >= 10:
+            say(f"poll failed ({type(e).__name__}: {e}); retrying — job {jid}")
+            last_error_print = now
         time.sleep(2)
         continue
     state = d.get("state") or ""
