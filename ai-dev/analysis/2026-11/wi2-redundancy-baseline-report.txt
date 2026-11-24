@@ -1,0 +1,211 @@
+# redundancy scan (normative docs: 767)
+by type: {
+  'time-marker': 152,
+  'plan-ref': 1745,
+  'wi-ref': 1075,
+  'status-token': 9,
+  'module-row-too-long': 11
+}
+[time-marker] docs-for-ai/00-start-here/truth-and-precedence.md:34 :: | **时效性（Time-Sensitive）** | AI 开发记录区的 analysis/logs/plans/audits/bugs/testing/backlog/discussions | **必须带日期/时间戳**（analysis 还要 Status；roadmap 带 Last updated） | 记
+[time-marker] docs-for-ai/00-start-here/truth-and-precedence.md:38 :: 1. **Normative 不写历史**：不得出现“Updated/更新于/历史版本/Stage N/plan NNN/WI N/第 N 轮审计”等时间演化叙述；变更历史由 git 与时效性文档承担。
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:18 :: | AI 子系统 | `nop-ai/` | AI 相关的 model/codegen/dao/meta/service/web/app 以及 agent、skills、toolkit、tools。分层：`nop-ai-api`（公开 API 契约，`IChatService`/`ChatOptions` 等；WI14
+[wi-ref] docs-for-ai/01-repo-map/module-groups.md:18 :: | AI 子系统 | `nop-ai/` | AI 相关的 model/codegen/dao/meta/service/web/app 以及 agent、skills、toolkit、tools。分层：`nop-ai-api`（公开 API 契约，`IChatService`/`ChatOptions` 等；WI14
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:24 :: | 通用图算法库 | `nop-graph/` | 通用图接口与算法库。子模块：`nop-graph-api`（`IGraph` 接口+`Edge`+结果类型，零外部依赖）、`nop-graph-core`（算法实现：BFS、PageRank、TarjanSCC、ImpactPropagator、LeidenDetec
+[wi-ref] docs-for-ai/01-repo-map/module-groups.md:25 :: | 流处理引擎 | `nop-stream/` | 分布式流处理引擎。子模块（与 `nop-stream/pom.xml` `<modules>` 一一对应，共 13 个）：`nop-stream-core`（核心 API、状态后端、算子〔含窗口算子族 `core.operators.windowing`——结构重构 
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:26 :: | 开发者工具链 | `nop-tools/` | 开发者/AI 编程工具链聚合分组（plan 2418 归组，Maven 坐标不变）：`nop-rg`（ripgrep 等价内容搜索，JDK 22+ 门控）、`nop-find`（模糊文件查找，JDK 22+ 门控）、`nop-jq`（jq 查询引擎）、`nop-tre
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:27 :: | 进程内分析执行层 | `nop-duckdb/` | 数据文件（CSV/Parquet）与本地库场景的 DuckDB 分析执行层（顶层独立模块组，parent=nop-entropy，单模块无子模块；与 nop-jq 曾有的顶层扁平先例不同——nop-jq 已于 plan 2417 归入 `nop-tools/`，
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:28 :: | 报表格式引擎内核 | `nop-format/` | nop-report 的格式内核（tablesaw/office-model/office-doc-model/record-netty 等，CRA 5.4 审计单元主载体，占单元 84% 行数）。无 `03-modules` owner doc——缺口声明经 
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:32 :: ### nop-tools 分组明细（8 个子组，plan 2417 归组）
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:34 :: > 归组背景：nop-jq 2026-09-28 自 nop-kernel 迁出的动机是 nop-kernel 保持精简最小化，而非顶层布局偏好；plan 2417 据此将 7 个开发者/AI 编程工具链模块组物理归入 `nop-tools/`（`git mv` 保留历史，外部消费者零影响；立项编号 2417，执行期因
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:38 :: | 高性能文件搜索（JDK 22+ 门控） | `nop-tools/nop-rg/` | 纯 JVM 的 ripgrep 等价文件搜索工具（grep 内容搜索 + glob 文件名匹配）。子模块经 JDK ≥ 22 激活 profile 挂入 reactor（同 `nop-utils` `java21-modules
+[wi-ref] docs-for-ai/01-repo-map/module-groups.md:38 :: | 高性能文件搜索（JDK 22+ 门控） | `nop-tools/nop-rg/` | 纯 JVM 的 ripgrep 等价文件搜索工具（grep 内容搜索 + glob 文件名匹配）。子模块经 JDK ≥ 22 激活 profile 挂入 reactor（同 `nop-utils` `java21-modules
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:39 :: | 模糊文件查找（JDK 22+ 门控） | `nop-tools/nop-find/` | 纯 JVM 模糊文件查找 CLI（对标 VSCode Ctrl+P / fzf file mode / zcode `@` 面板）：给定 query 对文件名与路径做三级打分（前缀 < 子串 < 子序列）取最优，返回 top-
+[wi-ref] docs-for-ai/01-repo-map/module-groups.md:39 :: | 模糊文件查找（JDK 22+ 门控） | `nop-tools/nop-find/` | 纯 JVM 模糊文件查找 CLI（对标 VSCode Ctrl+P / fzf file mode / zcode `@` 面板）：给定 query 对文件名与路径做三级打分（前缀 < 子串 < 子序列）取最优，返回 top-
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:40 :: | jq 查询引擎 | `nop-tools/nop-jq/` | 纯 jq 1.7.1 查询引擎（2026-09-28 自 nop-kernel 迁出以保持 nop-kernel 精简；plan 2417 归入 nop-tools）。`JqEngine.compile(expr).apply(root)`，官方 jq
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:42 :: | AST 规则引擎（在建） | `nop-tools/nop-lint/` | YAML 驱动的 AST lint 系统，构建于 nop-treesitter 纯 Java 运行时之上：ast-grep 风格源码 pattern 匹配 + XLang xscript 动态检查 + Nop 平台规则库。子模块：`nop
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:96 :: - **元数据目录（Catalog）**：跨 JDBC 数据源 / SQL 视图 / ORM 实体的统一实体抽象（`NopMetaEntity`，entityKind=EXTERNAL/SQL_VIEW/PHYSICAL，plan 2261 实体归一）；`syncExternalTables` 自动从外部库同步物理表结
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:114 :: | `nop-ai-api` | 公开 API 契约：`IChatService`、`ChatOptions`、`ChatMessage`（Agent Engine 直接消费的类型）。WI14/plan 2446 后为纯能力契约 jar（29 文件），实体 CRUD 生成面已删 |
+[wi-ref] docs-for-ai/01-repo-map/module-groups.md:114 :: | `nop-ai-api` | 公开 API 契约：`IChatService`、`ChatOptions`、`ChatMessage`（Agent Engine 直接消费的类型）。WI14/plan 2446 后为纯能力契约 jar（29 文件），实体 CRUD 生成面已删 |
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:115 :: | `nop-ai-core` | LLM 调用实现（`ChatServiceImpl` + `ILlmDialect` Provider 适配）、错误码。旧 chat API（`IAiChatService` 等）已删除（plan 2414），勿再引用 ；`core/file` = 文件操作契约域（P2-MA1-01
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:119 :: | `nop-ai-tools` | 具体工具实现 + DSL 文档工具契约与实现（`IDslTool`/`DslToolImpl`，`io.nop.ai.tools.xdsl`——M5-P1 裁定 A：自 nop-ai-coder 下沉；DSL 转换经 nop-converter）+ MCP 工具适配（`io.nop
+[wi-ref] docs-for-ai/01-repo-map/module-groups.md:119 :: | `nop-ai-tools` | 具体工具实现 + DSL 文档工具契约与实现（`IDslTool`/`DslToolImpl`，`io.nop.ai.tools.xdsl`——M5-P1 裁定 A：自 nop-ai-coder 下沉；DSL 转换经 nop-converter）+ MCP 工具适配（`io.nop
+[plan-ref] docs-for-ai/01-repo-map/module-groups.md:124 :: | `nop-ai-maven` | WI16/plan 2453 已解散：mavenvfs 能力迁入 `nop-ai-toolkit`（`io.nop.ai.toolkit.mavenvfs`），模块删除 |
+[wi-ref] docs-for-ai/01-repo-map/module-groups.md:124 :: | `nop-ai-maven` | WI16/plan 2453 已解散：mavenvfs 能力迁入 `nop-ai-toolkit`（`io.nop.ai.toolkit.mavenvfs`），模块删除 |
+[plan-ref] docs-for-ai/02-core-guides/api-model-and-codegen.md:330 :: - 逐模块登记：nop-ai-api 66 个生成物（22 Api + 44 Bean）2026-09-15 曾裁定"保留为生成面 + 显式登记"；**WI14/plan 2446（2026-10-12）推翻该裁定并删除**——零消费者五形态普查确证死代码，22 实体 xmeta 已打 `tagSet="no-api"
+[wi-ref] docs-for-ai/02-core-guides/api-model-and-codegen.md:330 :: - 逐模块登记：nop-ai-api 66 个生成物（22 Api + 44 Bean）2026-09-15 曾裁定"保留为生成面 + 显式登记"；**WI14/plan 2446（2026-10-12）推翻该裁定并删除**——零消费者五形态普查确证死代码，22 实体 xmeta 已打 `tagSet="no-api"
+[plan-ref] docs-for-ai/02-core-guides/auth-and-permissions.md:258 :: 平台的显式声明模型存在三处 fail-open 判定点（`GraphQLActionAuthChecker`）+ 一处同族点（`ObjMetaBasedValidator`），`require-auth-checker` / `strict-action-auth` 两个 opt-in 配置键（P1-2.6 修复族，p
+[plan-ref] docs-for-ai/02-core-guides/chart-static-render.md:22 :: 1. **option JSON 直通**：`io.nop.chart.echarts.render.EChartsRenderer.renderPng(optionJson, width, height[, timeoutMs])` / `renderSvg(...[, timeoutMs])`。入口即 EChart
+[plan-ref] docs-for-ai/02-core-guides/chart-static-render.md:33 :: - 超时不再有全局可变入口（`configureTimeout` 已移除，plan 2586）：请求级超时经 `renderPng/renderSvg/renderCanvas/renderSvg` 的 `timeoutMs` 参数传递；引擎挂 JVM shutdown hook 关闭全部存活 Context 与超时调
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:38 :: #### 分析窗口语法（2026-10-02 WI1 扩展）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:40 :: > ⚠️ 本节及下面两节（TUMBLE、frame 能力开关）标题中的 WI 编号均指 **`nop-stream-sql` roadmap**（窗口/TUMBLE 能力的 owner），与 **EQL 跨数据库兼容 roadmap** 的 WI 编号（其 WI3=方言配置纠错，2026-10-04 落地）无关，阅读时
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:46 :: #### LATERAL 关联子查询表源（2026-10-04 修复，plan 2307 V1）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:52 :: **方言可用性（merge 并集：master 打印/作用域修复 + ours WI1 能力位与编译期门）**：master 原 V1 节曾述"不为 LATERAL 设立专用能力位、由数据库自身报错"；merge 后本框架**有**专用能力位 `supportLateral`（ours WI1 BUG-2，详见下文「`
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:56 :: #### CROSS JOIN 与 join 过滤条件（2026-10-04 修复，plan 2307 V2）
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:73 :: #### 不被支持的写法（2026-10-04，plan 2307 V3 / V4）
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:92 :: #### ORDER BY 空序 `NULLS FIRST/LAST`（2026-10-04 plan 2308 支持）
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:145 :: #### 另两条通道：bean 路径与聚合路径（2026-10-04 plan 2309 起与 EQL 同契约）
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:180 :: 已在 plan 2309 的 Deferred 区登记，**尚未独立立项**。
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:191 :: #### TUMBLE 时间切片伪表函数（2026-10-03 WI17 扩展，stream-only）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:195 :: **范围限定**：TUMBLE 是流执行目标的 stream-only 语法（时间切片窗口，D4 裁定），ORM/RDBMS 编译通道不支持该表源——作用域注册与表元数据解析均 fail-fast（`nop.err.eql.table-source-not-resolved`），`toSQL()` 的 TUMBLE 渲
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:197 :: **frame 能力开关（2026-10-02 WI2）**：frame 三单位分别对应方言能力位 `supportWindowFrameRows` / `supportWindowFrameRange` / `supportWindowFrameGroups`（dialect `<features>` 下发，defa
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:199 :: ### 语法溯源：BaseRule.g4 注释态规则（2026-10-03 WI0 核查）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:214 :: - **不得把这 4 条规则当作"EQL 曾正确实现过"的先例** —— 不存在"曾做过又被回退"的历史。将来复活它们（`POSITION`/`SUBSTRING`/`EXTRACT`/`TRIM`）应按新语法设计（WI5 承接），不需要"避免重蹈覆辙"的额外论证。
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:271 :: | `supportNullsFirst` | 是否原生接受 `NULLS FIRST/LAST` 子句 | **已接线**（merge 裁决 = master Plan 2308 emission）：发射唯一判据 `IDialect.isSupportNullsFirst()`——true 按请求原生打印；false
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:271 :: | `supportNullsFirst` | 是否原生接受 `NULLS FIRST/LAST` 子句 | **已接线**（merge 裁决 = master Plan 2308 emission）：发射唯一判据 `IDialect.isSupportNullsFirst()`——true 按请求原生打印；false
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:276 :: | `supportReturningForUpdate` | **仅指 UPDATE 上返回投影列表形式（无 `INTO` 宿主变量）的 `RETURNING`**（不是"该库有没有 RETURNING"）。值现状（WI3 纠错后）：postgresql `true`；mysql/oracle/h2 及其衍生 mar
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:280 :: | `supportUpsert` | 是否支持 EQL `upsert` 语句的完整语义（含冲突键编译期校验与方言特定的更新列集约束） | **Plan 2380 Phase 2 新增**。postgresql/postgis/duckdb/mysql/mysql5.7/mariadb/h2/h2gis `true`
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:281 :: | `supportReturningForInsert` | **仅指 INSERT 上返回投影列表形式（无 `INTO` 宿主变量）的 `RETURNING`**。与 `supportReturningForUpdate` 分立：两者方言支持集合不同（duckdb 支持 INSERT/DELETE 的 RETURN
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:282 :: | `supportReturningForDelete` | 同上，`DELETE` 上的投影列表形式 `RETURNING` | **Plan 2380 Phase 2 新增**。postgresql/postgis/duckdb `true`；其余未配置 = 保守 false（编译期报 `feature=supp
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:288 :: ### `LIKE … ESCAPE`：执行路径无条件输出（2026-10-03 WI1 BUG-1）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:290 :: EQL 的 `expr like 'a!%' escape '!'` 会把 escape 字符解析进 AST 并在生成的 SQL 中**无条件输出** `escape '<literal>'`（`AstToSqlGenerator`）；回显路径（`toSqlString()`）目前不回显 escape（WI1 起草时曾
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:292 :: 裁定依据：全仓没有"该方言是否支持 ESCAPE"的字段载体，且已取证方言全部支持该子句，分叉只在**默认 escape 字符**——显式 escape 字符覆盖默认值差异，因此无条件输出、不设方言门（裁定过程见框架开发档案的 WI1 裁决文档 §5）。
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:312 :: ### EQL 回显路径契约：`selectAll`/`LIMIT`/字面量（2026-10-03 WI2 BUG-4）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:319 :: - **字符串字面量**：回显维持 `escapeSql(value, false)` 的 `''` 双写形，与执行路径 `escapeSlash=false` 方言的 `getStringLiteral` 渲染一致。已知既有缺口（非回显缺陷）：EQL parse 层 `EqlParseHelper.stringLit
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:323 :: ### `FULL JOIN` 表源与 `supportFullJoin` 编译期门（2026-10-03 WI2 BUG-6）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:376 :: ### `SqlTypeExpr.characterSet`/`collate`：显式拒绝防护（2026-10-03 WI2 BUG-15）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:401 :: **拒绝面（不弱化）**：未知拼写（如 `nosuchtype`）仍响亮报 `nop.err.eql.invalid-sql-type` 且 `allowedNames` 含全部新键；别名已放行但方言无映射时**生成期响亮报错**（不静默降级/改写）。回归：`TestEqlCastTypeAliasParse`（解析层
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:434 :: ### `LATERAL` 子查询表源与 `supportLateral`（2026-10-03 WI1 BUG-2）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:446 :: | MariaDB | 不支持 | roadmap WI1 登记 | `[roadmap 登记]` | 显式 `false` |
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:455 :: ### `INTERVAL` 字面量：PG 字符串形态可解析（2026-10-03 WI1 BUG-5 骨架）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:478 :: - 端到端用例：`TestEqlSqlIntervalTemplate`（h2 真库执行 + 三形态文本断言 + BC/非字面量/坏 marker 负向）。TUMBLE 伪表函数渲染（`visitSqlTumbleTableSource`）刻意逐字输出、不经模板（owner = nop-stream-sql roadm
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:480 :: ### 集合下标表达式：文法移除、解析期拒绝（2026-10-03 WI1 BUG-14；merge 后由 Plan 2307 V3 收严）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:480 :: ### 集合下标表达式：文法移除、解析期拒绝（2026-10-03 WI1 BUG-14；merge 后由 Plan 2307 V3 收严）
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:483 :: **merge 裁决（Plan 2307 V3 supersede）**：ours WI1 曾保留文法、在生成器显式报错 `nop.err.eql.collection-access-not-support`（echo 与执行同门）；master Plan 2307 V3 将该构造**从文法与 AST 模型中整体移除*
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:483 :: **merge 裁决（Plan 2307 V3 supersede）**：ours WI1 曾保留文法、在生成器显式报错 `nop.err.eql.collection-access-not-support`（echo 与执行同门）；master Plan 2307 V3 将该构造**从文法与 AST 模型中整体移除*
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:486 :: ### `ilike` 函数注册与消费（2026-10-04 EQL 兼容 roadmap WI3 第 9 项）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:490 :: 已注册 `ilike` 模板的方言（2026-10-04 现状）：**oracle**（`regexp_like({0},{1},'i')`，既有）、**h2** 与 **postgresql**（`{0} ilike {1}` 原生算子直出，WI3 注册）；经继承 h2gis（经 h2）、postgis/duckdb
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:492 :: ### mysql5.7 窗口函数 mixin 归属（2026-10-04 EQL 兼容 roadmap WI3 第 7 项）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:496 :: ### `defaultNullsFirst` 与 `supportNullsFirst`：正交两标志（2026-10-04 EQL 兼容 roadmap WI3 第 10/11 项；WI7 接线收口）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:499 :: - 现值（2026-10-04）：`defaultNullsFirst` 显式配置 mysql/mssql/dm/h2=`true`，tdengine/duckdb/postgresql/oracle=`false`；未配置（如 db2）= 模型 null → accessor false（保守缺省）。两个 acces
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:500 :: - **语法接受（2026-10-04 WI7 Phase 3）**：`order by <expr> [asc|desc] [nulls first|nulls last]` 可解析（`sqlOrderByItem` 单备选内扩展；`NULLS` 为显式大小写不敏感 token——执行期实测修订：plan 设想的"u
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:501 :: - **【merge 裁决 / Plan 2308 supersede】执行路径发射行为**：ours WI7 的三分门（"缺省序推导：一致省略 / 冲突或集合外报错"）已退役，现行契约 = 上文「ORDER BY 空序」节（plan 2308）：发射只看 `supportNullsFirst` 能力位——true 原
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:501 :: - **【merge 裁决 / Plan 2308 supersede】执行路径发射行为**：ours WI7 的三分门（"缺省序推导：一致省略 / 冲突或集合外报错"）已退役，现行契约 = 上文「ORDER BY 空序」节（plan 2308）：发射只看 `supportNullsFirst` 能力位——true 原
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:502 :: - **ours 围栏集口径退役理由（留档）**：原方案要求"一手文档准入集"（mysql/mssql/h2）并对其余方言一律报错；master 方案以"false 走 CASE 改写在任何方言上都语义正确"消除了对缺省序取证的依赖（只有 SQL 冗长度差异，无正确性风险），且 ours 裁定文档自设的翻案条件（"仅在
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:503 :: - ⚠️ **单个布尔不足以表达真实 NULL 序（能力上限，WI7 锁定证据、不解决）**：
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:508 :: ### 集合算子与 RETURNING 版本门（2026-10-04 EQL 兼容 roadmap WI3 第 1/6 项 + 门形态）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:510 :: **`INTERSECT`/`EXCEPT` 版本门**：dialect `<sqls>` 支持 `intersectKeyword`/`exceptKeyword` 属性（后者既有、前者 WI3 新增），值面契约：
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:572 :: | 集合下标表达式 | （merge 后）文法与 AST 类已移除（Plan 2307 V3），parse 期拒绝 | 无 lowering 通路（语义不支持翻译） | `nop.err.antlr.*`（解析失败） | `TestEqlRemovedGrammarUnreachable` |
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:574 :: | `for update nowait` / `for update skip locked` 锁后缀（WI12 交付①②） | `AstToSqlGenerator.printForUpdate`（消费 `SqlQuerySelect.nowait`/`skipLocked`；文法 `sqlQuerySelect`
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:575 :: | `FROM (VALUES …)` 表源（WI12 交付⑤） | `AstToSqlGenerator.visitSqlValuesTableSource`（transform 期建列元数据 + 生成期能力门） | `supportValuesTableSource`（h2(+h2gis)/postgresql(+
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:576 :: | `atTimeZone(expr, tz)` 函数（WI12 交付⑥） | transform 函数表查注册（无注册 = unknown-function）；渲染 = 逐方言 `<template>` | `<template name="atTimeZone">`（h2(+h2gis)/postgresql(+p
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:587 :: | UPDATE RETURNING | `EqlTransformVisitor.visitSqlUpdate` | `supportReturningForUpdate`（仅指投影列表形式，WI3 纠错后 mysql/oracle/h2/mariadb/duckdb 均拒） | `nop.err.eql.diale
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:589 :: | SQL-92 函数语法（POSITION/SUBSTRING/EXTRACT/TRIM 三段式，WI5） | 构建期归一化进 `SqlRegularFunction`（`EqlASTBuildVisitor.visitSqlRegularFunction_position/substring/extract/tri
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:590 :: | 分页两标准形态 `FETCH FIRST`/`OFFSET..FETCH NEXT`（WI7） | 构建期归一化进既有 `SqlLimit{limit, offset}`（生成 visit 逐字段赋值），lowering 走 `AstToSqlGenerator.visitSqlQuerySelect` → `di
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:591 :: | `ORDER BY … NULLS FIRST/LAST` 子句 | （merge 裁决 = Plan 2308 emission）`AstToSqlGenerator.visitSqlOrderBy` + `NullsOrderRewriter`（回显路径不设门） | `supportNullsFirst`（tr
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:592 :: | 归一化日期时间函数族 `lastday/weekofyear/dayofweek/datetrunc/datediff`（WI6） | 构建期即普通函数调用（函数名小写化既有通路），方言解析走 `EqlTransformVisitor.visitSqlRegularFunction` 函数表通路（零文法/AST 改
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:596 :: | `IS [NOT] DISTINCT FROM` 谓词（WI8） | 构建期归一化进既有节点（`EqlASTBuildVisitor.visitSqlBinaryExpr_isNotDistinctFrom` → `SqlBinaryExpr(operator=SAFE_EQ)`；`visitSqlNotExpr_
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:598 :: ### AST 改写管线（`IEqlAstTransformer`，2026-10-04 WI4 接线）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:604 :: **时机槽位（两个钩子的分工，WI8 直接消费）**：
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:617 :: **WI8 消费指引**：`IS DISTINCT FROM` 类方言展开放 `transformAfterAnalyze`（展开式只重排/包装既有操作数节点，满足参数保持条件），方言经已解析表源推导；引入新参数/实体的改写放 `transformBeforeAnalyze` 且必须方言无关。证明测试先例：`nop-p
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:619 :: ### SQL-92 标准函数语法（2026-10-04 WI5：POSITION/SUBSTRING/EXTRACT/TRIM + 遮蔽放开）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:621 :: EQL 接受四个 SQL-92 标准语法形态，构建期归一化为**普通函数调用**（复用既有 `SqlRegularFunction` + 方言函数表解析：未注册 lowering 目标的方言编译期 `ERR_EQL_UNKNOWN_FUNCTION` 响亮报错，不允许静默按原文输出）。裁定与逐方言证据：EQL 跨库兼容
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:656 :: | month/day/hour/minute/second | `month(d)` 等 native（WI5 注册） | `datepart(f,d)` ×5 | `extract(F from d)` ×5 | `extract(f from d)` ×5 | `[实测]` h2（六字段真库执行：default 
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:657 :: | quarter | `quarter(d)` native（WI5 注册） | `datepart(quarter,d)` | `to_number(to_char(d,'Q'))`（Oracle EXTRACT 无 QUARTER 字段） | `extract(quarter from d)` | `[实测]` 
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:677 :: #### 关键字遮蔽放开：`day/hour/minute/second/quarter`（2026-10-04 WI5 Phase 5）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:688 :: 无参形态 `day()` 照常解析（`sqlRegularFunction` 的 args 可选，与所有函数一致），响亮失败发生在 transform 层（元数校验 `ERR_EQL_FUNC_TOO_FEW_ARGS` / 未注册 `ERR_EQL_UNKNOWN_FUNCTION`）。`day()` 等归一化日期函
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:690 :: ### 归一化日期时间函数族（2026-10-04 WI6：dayofweek/weekofyear/dateAdd/dateDiff/dateTrunc + lastDay）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:692 :: EQL 归一化日期时间函数（普通 `SqlRegularFunction` 通道：函数名构建期小写化，`lastDay(d)` 查表名 `lastday`；未注册方言编译期 `ERR_EQL_UNKNOWN_FUNCTION` 响亮报错，不静默降级）。裁定与逐 cell 一手引证归 ai-dev 设计域（WI6 Pha
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:758 :: | `dateadd` | h2 / h2gis | `DATEADD('MONTH',-1,d)`（**WI6 之前既有注册，行为不变**——守护用例逐字节锁定） | `[实测]`（h2 真库 `TestEqlDateAddDateDiffDialect.testH2RealDbAddDiffSemantics`） 
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:786 :: | db2 | 不可加载（无函数表 → unknown-function） | 同 | 同 | WI3 另案 |
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:812 :: ### 分页两语法形态：`FETCH FIRST` / `OFFSET..FETCH NEXT`（2026-10-04 WI7）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:820 :: | `FETCH FIRST n ROWS ONLY`（WI7 新增） | `LIMIT n` | `OFFSET 0 ROWS FETCH FIRST n ROWS ONLY`（SQL 标准要求 FETCH 前置 OFFSET，handler 自动补桥接） |
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:821 :: | `OFFSET m ROWS FETCH NEXT n ROWS ONLY`（WI7 新增） | `LIMIT n OFFSET m` | `OFFSET m ROWS FETCH NEXT n ROWS ONLY` |
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:825 :: ### NULL 三值语义谓词：`IS [NOT] DISTINCT FROM` / `IS [NOT] TRUE/FALSE/UNKNOWN`（2026-10-04 WI8）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:827 :: EQL 语义钉死 = **标准 SQL 严格三值**（裁定正文 = WI8 Phase 0 裁定文档（开发过程设计归档，2026-10-04）§二/§五；真值表即验收规格——`a IS NOT TRUE` 在 `a IS NULL` 时为 TRUE，**不得降级为二元比较** `a<>0`/`NOT a`，后者在 NU
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:868 :: **Oracle 展开 transformer（WI4 管线第一个真实生产消费者）**：`io.nop.orm.eql.compile.OracleEqlAstTransformer`（`transformAfterAnalyze` 槽位；方言经已解析表源 → querySpace → `context.getDial
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:870 :: ### `AT TIME ZONE` 后缀语法：`atTimeZone(expr, tz)` 归一化（2026-10-04 WI12 交付⑥）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:872 :: 文法：`sqlExpr_bit` 后缀备选 `expr AT TIME ZONE tz`（项级紧绑定，H2 Term 文法同位；`AT`/`TIME`/`ZONE` 三 token 词法层既有，零新 token、零新 AST 节点）。构建期归一化进既有 `SqlRegularFunction(name="atTimeZ
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:886 :: ### `FROM (VALUES …)` 表源与 `supportValuesTableSource` 能力门（2026-10-04 WI12 交付⑤）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:901 :: ### `ORDER BY … COLLATE`：显式移出（2026-10-04 WI7 裁定，不落地）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:903 :: EQL **不接受** `ORDER BY … COLLATE`（文法无赋值路径；`collateClause_` 是 WI2 BUG-15 登记的永久不可达分支）。裁定 = 显式移出 + successor（裁定正文见 EQL 兼容 roadmap WI7 的 Phase 0 裁定文档 §五）：约束 3（不满足"能无
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:923 :: | `supportFullJoin` | 已处置（WI2 交付） | `EqlTransformVisitor.checkJoinTypeFeature` 消费 | `TestEqlFullJoinDialectGate` |
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:932 :: | `supportILike` | 改档：档 2 契约登记（**禁止接标志**） | 无标志消费点；ilike 真实门 = 函数表（见「ilike 函数注册」小节）。⚠️ 台账口径：**不得登记为"已接线"**——WI3 交付的是函数注册，不是标志接线 | `TestDialectDeadFlagDispositio
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:936 :: | `supportNullsFirst` | **接线**（2026-10-04 WI7，successor 移交兑现） | `IDialect.isSupportNullsFirst` + 消费点 `AstToSqlGenerator.visitSqlOrderByItem`（子句输出唯一门，三分形态：缺省不补/请
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:940 :: ### DAO 批量 upsert 原语（2026-10-05 WI11：`IJdbcTemplate.upsertBatch` + `UpsertStatements`）
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:972 :: 迁移说明（`IUpsertHandler` 2026-08-22 删除 → WI11 重引入）：
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:980 :: ### EQL `upsert` 语句与 `insert`/`delete ... returning`（2026-10-10 plan 2380 落地）
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:1008 :: `postgis` / `duckdb` 因此已随 plan 2380 纳入 `UpsertStyle` 的 PG 族前缀表。
+[wi-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:1087 :: ### `MERGE`/`UPDATE..FROM`：显式移出（2026-10-05 WI11 裁定，EQL 语法层不做）
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:1091 :: ### 可检索加密改写（plan 2318，2026-10-05 Phase 3 落地）
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:1121 :: ### 可检索加密：GenSqlHelper 直拼路径（plan 2318 Phase 4 落地）
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:1134 :: ### 可检索加密：存量回填（plan 2318 Phase 5 落地）
+[plan-ref] docs-for-ai/02-core-guides/eql-and-database-compatibility.md:1145 :: 3. sql_lib 盘查（2026-10-09，plan 2371）：现存 `_vfs` 资源库无手写 EQL UPDATE/DELETE 语句，注入对齐无存量回归面。
+[plan-ref] docs-for-ai/02-core-guides/error-handling.md:120 :: - **例外/先例（全量英文模块族）**：`nop-ai` 模块族的 `ErrorCode.define(...)` 描述统一使用**英文**（含各 `*Errors` 容器与模块内联 `define(...)`），不再区分转换类/业务类来源。英文描述保证 `getMessage()` / `getDescriptio
+[wi-ref] docs-for-ai/02-core-guides/error-handling.md:120 :: - **例外/先例（全量英文模块族）**：`nop-ai` 模块族的 `ErrorCode.define(...)` 描述统一使用**英文**（含各 `*Errors` 容器与模块内联 `define(...)`），不再区分转换类/业务类来源。英文描述保证 `getMessage()` / `getDescriptio
+[plan-ref] docs-for-ai/02-core-guides/error-handling.md:121 :: - **边界演进（为什么是全模块族）**：该例外最初仅覆盖"由历史裸异常转换、逐字保留历史消息"的转换类错误码（来源驱动分界，起源：plan 2026-07-31-2248-2 scan-hollow 基线清零的 UOE 转换、2026-08-01-0936-1/2/3 与 2026-07-31-1834-3 的 IA
+[wi-ref] docs-for-ai/02-core-guides/error-handling.md:121 :: - **边界演进（为什么是全模块族）**：该例外最初仅覆盖"由历史裸异常转换、逐字保留历史消息"的转换类错误码（来源驱动分界，起源：plan 2026-07-31-2248-2 scan-hollow 基线清零的 UOE 转换、2026-08-01-0936-1/2/3 与 2026-07-31-1834-3 的 IA
+[plan-ref] docs-for-ai/02-core-guides/error-handling.md:122 :: - **ID 命名空间跨模块为有意为之（W2 下沉修订，plan 2026-08-15-0604-2）**：`ERR_AI_AGENT_INVALID_ARG`（`invalid argument: {msg}`）随 LLM 可靠性子集下沉从 `NopAiAgentErrors` 并入 `NopAiCoreErrors
+[plan-ref] docs-for-ai/02-core-guides/flux-rendering.md:552 :: 真实样例：nop-app-erp `app-erp-all/src/main/resources/_vfs/_delta/default/nop/web/xlib/flux-control.xlib`（plan 2026-08-24-1147-1，含完整 bizObjName 派生链与 5 tag 重写）。
+[plan-ref] docs-for-ai/02-core-guides/incremental-build.md:38 :: - `GET /v1/job/{id}` **缺省 `waitMs=60s` 是长轮询**（plan 2588 裁定）：作业未终态时请求阻塞至状态变化或 60s；**只想要即时快照必须带 `?waitMs=0`**。非终态快照含 `phase`/`elapsedMs`（当前执行阶段，来自 ProgressRegistr
+[plan-ref] docs-for-ai/02-core-guides/invariant-guards.md:72 :: `.github/workflows/maven.yml` 的 `invariant-gate` job（`needs: build`）在 `build` 成功后运行聚合入口。4 条 Node 扫描器依赖 `pnpm` + Node 22（工具目录的 pnpm-lock.yaml）；limit 测试依赖 JDK 25（
+[wi-ref] docs-for-ai/02-core-guides/invariant-guards.md:72 :: `.github/workflows/maven.yml` 的 `invariant-gate` job（`needs: build`）在 `build` 成功后运行聚合入口。4 条 Node 扫描器依赖 `pnpm` + Node 22（工具目录的 pnpm-lock.yaml）；limit 测试依赖 JDK 25（
+[plan-ref] docs-for-ai/02-core-guides/ioc-and-config.md:310 :: ## 平台并发原语纪律（plan 2547 R4-13）
+[plan-ref] docs-for-ai/02-core-guides/ioc-and-config.md:328 :: ## 平台销毁链纪律（plan 2548 R4-14）
+[plan-ref] docs-for-ai/02-core-guides/ioc-and-config.md:340 :: ## IoC 生命周期 / 配置刷新链纪律（plan 2549 R4-15）
+[plan-ref] docs-for-ai/02-core-guides/model-first-development.md:579 :: 判定规则见下；完整保留/收敛清单与逐点裁定记录在 `ai-dev` 的调研文档（plan 2255 落档）。
+[plan-ref] docs-for-ai/02-core-guides/model-first-development.md:612 :: - **EQL 运算符优先级（2026-08-23 已修复，plan 2256/2257）**：历史缺陷两处——①算术：`sqlExpr_bit` 文法备选顺序曾与标准相反（`|` 最紧、`/` 接近最松），多个 `/` 夹 `+`/`-` 的表达式被静默重排（`A/B + C/D` 编译为 `(A/B+C)/D`）且
+[plan-ref] docs-for-ai/02-core-guides/model-first-development.md:648 :: ### 事务状态机与批队列契约（2.4 切片束 b，plan 2553）
+[plan-ref] docs-for-ai/02-core-guides/model-first-development.md:661 :: - **驱动层批写 chunk 化（2.5 切片，plan 2554）**：tdengine 按「行数 × 子表声明 × 估算字节」三因子切分（`nop.orm.td.batch-max-rows`/`-bytes`），同子表 TAGS 分歧显式 WARN（首行 wins 行为保持）；rpc 按 `nop.orm.rp
+[plan-ref] docs-for-ai/02-core-guides/model-first-development.md:716 :: ### Redis 原子性与重启契约（2.5 切片，plan 2554）
+[plan-ref] docs-for-ai/02-core-guides/model-first-development.md:724 :: ## ORM 模型运行期可见性与发布安全契约（plan 2552，R4-18）
+[plan-ref] docs-for-ai/02-core-guides/model-first-development.md:753 :: ## 跨节点时钟口径（plan 2566 R4-32，2.5-C7-013）
+[plan-ref] docs-for-ai/02-core-guides/observability-defaults.md:4 :: > Source: JDK25+SB4+Q4 升级路线 WI15（2026-10-12，plan 2449；过程记录见 `ai-dev/` 内部档案）
+[wi-ref] docs-for-ai/02-core-guides/observability-defaults.md:4 :: > Source: JDK25+SB4+Q4 升级路线 WI15（2026-10-12，plan 2449；过程记录见 `ai-dev/` 内部档案）
+[plan-ref] docs-for-ai/02-core-guides/observability-defaults.md:24 :: - **现状**：全仓无任何 opentelemetry 依赖（零消费方）；application 配置全面无 OTLP exporter/sampler 覆盖（plan 2449 实测 grep 零命中）。
+[wi-ref] docs-for-ai/02-core-guides/observability-defaults.md:25 :: - **采纳的默认（Decisions 已裁决，no pin-back）**：Q4 的 OTLP exporter `http/protobuf` / port **4318** 默认与 **10%** trace sampling 默认。未来引入 `quarkus-opentelemetry` 时（WI16 GA 后
+[time-marker] docs-for-ai/02-core-guides/orm-model-design.md:354 :: | `audit` | column | 记录字段级变更日志到 `NopSysChangeLog` |
+[plan-ref] docs-for-ai/02-core-guides/orm-sharding.md:48 :: **读路径**（plan 2320）：EQL/QueryBean 编译时定位 shardProp **等值条件**（参数或字面量形态），将参数序号/字面量作为静态信息写入 TABLE marker；执行期 `GenSqlTransformer` 从当次 paramValues 取值路由，改写表名后缀并切换 queryS
+[plan-ref] docs-for-ai/02-core-guides/orm-sharding.md:73 :: ## 执行引擎（fan-out 与归并，plan 2321）
+[plan-ref] docs-for-ai/02-core-guides/service-layer.md:227 :: 要点（P1-2.6-005/006 修复后确立，plan 2378）：
+[plan-ref] docs-for-ai/02-core-guides/service-layer.md:335 :: ## GraphQL WS 订阅推送的执行载体（nop-service-framework，2.3-C8-001，plan 2498）
+[plan-ref] docs-for-ai/02-core-guides/service-layer.md:343 :: ## 异步 biz action 的上下文传播契约（nop-service-framework，C3-002/C3-007 同族，plan 2499）
+[plan-ref] docs-for-ai/02-core-guides/service-layer.md:353 :: ## SSO token 刷新的异步化契约（nop-auth-sso，2.3-C4-007，plan 2508）
+[plan-ref] docs-for-ai/02-core-guides/service-layer.md:362 :: ## 网关上游调用的准入上界契约（nop-gateway，2.3-C8-002，plan 2508）
+[plan-ref] docs-for-ai/02-core-guides/service-layer.md:370 :: ## 共享可变状态原子化与断连传播契约（nop-service-framework，2.3-C1/C2/C3 束，plan 2550）
+[plan-ref] docs-for-ai/02-core-guides/service-layer.md:386 :: ## 异步 action 执行器治理与 WS 活性面契约（nop-service-framework，2.3-C4/C8/C9 束 b，plan 2551）
+[plan-ref] docs-for-ai/02-core-guides/service-layer.md:396 :: - **WS 会话活性**：连续 3 次发送失败即复用 onClose 清理路径断连；活性记账（`lastInboundAt`，plan 2585 Phase 2 更名自 `lastPongAt`：任意入站帧续期，idle 判定不再以自定义 pong 为唯一依据，标准 graphql-ws 客户端不被误杀）+ idle
+[plan-ref] docs-for-ai/02-core-guides/testing.md:23 :: 3. 若 SUT 与某 JDK API 存在**刻意的语义分歧**，用 pinning 测试锚定分歧点并在注释写明「勿改为代理 JDK」，例如 `StringHelper.isWhitespace` 采用 XML 6 字符集 `{' ','\n','\r','\t','\f','\b'}`：认 `\b`、拒 VT `\
+[plan-ref] docs-for-ai/02-core-guides/testing.md:576 :: ## 双实现 HTTP 适配层契约测试（plan 2406，P1-4.2-001/002）
+[plan-ref] docs-for-ai/02-core-guides/testing.md:595 :: ## 测试数据目录契约（P1-6.8-003/005/006，plan 2393）
+[plan-ref] docs-for-ai/02-core-guides/testing.md:599 :: ## 评测测试口径：真实链路优先（plan 2402，P1-7.4-002）
+[plan-ref] docs-for-ai/02-core-guides/workflow-configuration.md:442 :: `/nop/wf/base/approval-support.xbiz` 提供的五个审批 mutation（submitForApproval/withdrawApproval/approve/reject/reverseApprove）按「引擎路由 gate + 引擎回调标记」分层（P1-3.1-001，plan 2
+[plan-ref] docs-for-ai/02-core-guides/workflow-configuration.md:475 :: - **多节点部署语义（plan 2514）**：扫描经 DB 条件 UPDATE 抢占（holderId+租约）实现单飞，多节点/重叠 cron 下 dueAction 副作用恰好一次；扫描分批与失败退避契约见 `../03-modules/nop-wf.md`「并发与扫描契约」。
+[plan-ref] docs-for-ai/02-core-guides/workflow-configuration.md:476 :: - **dueAction 缺失部署盲区（plan 2541 W-01，裁定 E）**：步骤配置了 `dueTimeExpr` 而未配置 `dueAction` 时该步骤永不被自动驱动——扫描期以周期性 WARN 显式提示（`nop.wf.scheduler.skip-due-task-without-due-acti
+[plan-ref] docs-for-ai/02-core-guides/xlang-and-xpl-basics.md:125 :: XScript 支持 `try {} catch(e) {} finally {}`（JS 兼容语法，plan 2258 落地）。语义：
+[plan-ref] docs-for-ai/02-core-guides/xlang-and-xpl-basics.md:149 :: XScript 中可使用 JavaScript 风格的 `delete` 一元表达式（plan 2259 落地）：
+[plan-ref] docs-for-ai/03-modules/nop-ai-gateway.md:240 :: 选择策略 = `ISelectionStrategy` 接口（nop-ai-gateway `io.nop.ai.gateway.routing`——plan 2424/WI5 自 nop-ai-core 迁入；模型类配置类型与解析 helper 仍留守 nop-ai-core）。默认策略 = `DefaultSele
+[wi-ref] docs-for-ai/03-modules/nop-ai-gateway.md:240 :: 选择策略 = `ISelectionStrategy` 接口（nop-ai-gateway `io.nop.ai.gateway.routing`——plan 2424/WI5 自 nop-ai-core 迁入；模型类配置类型与解析 helper 仍留守 nop-ai-core）。默认策略 = `DefaultSele
+[plan-ref] docs-for-ai/03-modules/nop-ai-gateway.md:289 :: ## 流式 failover 缓冲与并发契约（plan 2509，2.3-C3-003 同族）
+[plan-ref] docs-for-ai/03-modules/nop-ai-gateway.md:310 :: | 模型类路由组 / 选择策略（nop-ai-gateway，plan 2424/WI5 迁入） | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/ModelClassRouter.java` / `ISelectionStrategy.j
+[wi-ref] docs-for-ai/03-modules/nop-ai-gateway.md:310 :: | 模型类路由组 / 选择策略（nop-ai-gateway，plan 2424/WI5 迁入） | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/ModelClassRouter.java` / `ISelectionStrategy.j
+[plan-ref] docs-for-ai/03-modules/nop-ai-gateway.md:320 :: ## 时钟口径（plan 2566 R4-32，2.3-C8-005 + 3.3-C7-002）
+[time-marker] docs-for-ai/03-modules/nop-ai.md:27 :: | NopAiRequirementHistory | `nop_ai_requirement_history` | 需求历史版本 |
+[time-marker] docs-for-ai/03-modules/nop-ai.md:30 :: | NopAiPromptTemplateHistory | `nop_ai_prompt_template_history` | Prompt 模板历史版本 |
+[time-marker] docs-for-ai/03-modules/nop-ai.md:34 :: | NopAiGenFileHistory | `nop_ai_gen_file_history` | 生成文件历史版本 |
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:51 :: | `nop-ai-api` | 公开 API 契约（`IChatService`/`ChatOptions` 等，新 AI API）。**WI14/plan 2446（2026-10-12）推翻 P2 round-4 保留裁定并删除实体 CRUD 生成面**：`io.nop.ai.api.crud/` 22 接口 +
+[wi-ref] docs-for-ai/03-modules/nop-ai.md:51 :: | `nop-ai-api` | 公开 API 契约（`IChatService`/`ChatOptions` 等，新 AI API）。**WI14/plan 2446（2026-10-12）推翻 P2 round-4 保留裁定并删除实体 CRUD 生成面**：`io.nop.ai.api.crud/` 22 接口 +
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:56 :: | ~~`nop-ai-skills`~~ | WI17/plan 2454 解散：code-analyzer 升 nop-ai 直属；deepwiki/translate prompt 资源迁 nop-ai-core VFS（`_vfs/nop/ai/prompts/{deepwiki,translate,...}`
+[wi-ref] docs-for-ai/03-modules/nop-ai.md:56 :: | ~~`nop-ai-skills`~~ | WI17/plan 2454 解散：code-analyzer 升 nop-ai 直属；deepwiki/translate prompt 资源迁 nop-ai-core VFS（`_vfs/nop/ai/prompts/{deepwiki,translate,...}`
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:61 :: | `nop-ai-mcp-server` / `nop-spring-mcp-server-support` | WI15/plan 2452 解散/并入：`nop-ai-mcp-server` 的 AiFileTool 迁入 nop-ai-tools（`io.nop.ai.tools.mcp` + VFS bean
+[wi-ref] docs-for-ai/03-modules/nop-ai.md:61 :: | `nop-ai-mcp-server` / `nop-spring-mcp-server-support` | WI15/plan 2452 解散/并入：`nop-ai-mcp-server` 的 AiFileTool 迁入 nop-ai-tools（`io.nop.ai.tools.mcp` + VFS bean
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:62 :: | `nop-ai-maven` | WI16/plan 2453 解散：mavenvfs 能力（DeltaVirtualFileSystem/VfsMavenCli 等 6 文件）迁入 nop-ai-toolkit `io.nop.ai.toolkit.mavenvfs`，模块删除 |
+[wi-ref] docs-for-ai/03-modules/nop-ai.md:62 :: | `nop-ai-maven` | WI16/plan 2453 解散：mavenvfs 能力（DeltaVirtualFileSystem/VfsMavenCli 等 6 文件）迁入 nop-ai-toolkit `io.nop.ai.toolkit.mavenvfs`，模块删除 |
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:76 :: ## LLM 方言请求序列化契约（P1-6.7-001..002，plan 2399）
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:82 :: ## 后台任务状态机与 pgvector 回读（P1-7.1-001/002，plan 2398）
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:87 :: ## Agent 循环契约（P1-6.7-005 / P1-6.7-006，plan 2400）
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:130 :: | `lockRenewIntervalMs` | `600000`（10min） | takeover lock 心跳续期间隔（ms，租约 30min 的安全 1/3 分数）。执行期间引擎周期调用 `tryRenew` 把 `LOCK_EXPIRES_AT` 推到 `now + lockLeaseMs`，使长时执行（
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:134 :: **工具分发执行器缺省池契约（3.1-C4-011，plan 2498）**：`AgentDispatchExecutor.INSTANCE`（`AgentToolDispatcher` 装配点的缺省工具执行载体）为模块专用有界命名池 `nop-ai-agent-dispatch`（32 线程/队列 1024/daem
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:136 :: **Agent 沙箱后端清理契约（3.1-MA-17，plan 2501，B1-04 回升 P1）**：nop-ai-agent `security` 的 `DockerSandboxBackend`/`NoOpSandboxBackend` 与 toolkit 侧沙箱族（见「bash 工具 sandbox 接线」节）
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:138 :: **Heartbeat wakeup 预算与 WAIT 碎片生命周期（3.1-C7-014，plan 2501）**：`DefaultAgentEngineConfig.maxHeartbeatTurns`（默认 `20`，`heartBeatIntervalMs` 邻域）为每个等待期 wakeup turn 数量预算
+[wi-ref] docs-for-ai/03-modules/nop-ai.md:138 :: **Heartbeat wakeup 预算与 WAIT 碎片生命周期（3.1-C7-014，plan 2501）**：`DefaultAgentEngineConfig.maxHeartbeatTurns`（默认 `20`，`heartBeatIntervalMs` 邻域）为每个等待期 wakeup turn 数量预算
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:169 :: | `nop.ai.chat-log.retention-days` | `0` | 聊天日志保留期（天）。`0`=不清理（兼容默认，磁盘包络由运维自行管理）。`>0` 时 `DefaultChatLogger` 在写入路径上惰性删除早于 今天-保留期 的日期分区目录（布局 `logDir/yyyy/MM-dd/`，目
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:177 :: **限流扩展点（MA6.3-AR-6 裁定）**：`ChatServiceImpl` 每 provider 一个 in-memory token bucket（`DefaultRateLimiter`），无 tenant 身份来源。per-tenant 配额 = **文档化扩展点**：子类覆盖 `createRateL
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:179 :: **LocalFileOperator 读取限额（3.1-MA-20，plan 2555 裁定 H）**：`LocalFileOperator` 的读取面全部有界——readText 按 offset/limit 经模块内 `BoundedFileReader` helper 有界读取（不整文件装载）；分页 readL
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:181 :: ## 流式调用取消/期限/交付语义契约（nop-ai-core，3.1-C3-001/C7-001/C7-002，plan 2505）
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:197 :: **重试调度器生命周期闭合（3.1-C4-004，plan 2498）**：内建重试调度器（`nop-ai-embedding-retry` 线程）有显式生命周期——bean 注册 `destroy-method="stop"`（`ai-defaults.beans.xml`，仅终结自建池、外部注入调度器不触碰）；`s
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:199 :: **ITextEmbedding 桥接（N4.2）**：`AiModelTextEmbedding`（bean `nopAiTextEmbedding`，现位于 nop-ai-rag——plan 2421/WI4 随 vectorstore SPI 自 nop-ai-core 迁入，包名保留 `io.nop.ai.co
+[wi-ref] docs-for-ai/03-modules/nop-ai.md:199 :: **ITextEmbedding 桥接（N4.2）**：`AiModelTextEmbedding`（bean `nopAiTextEmbedding`，现位于 nop-ai-rag——plan 2421/WI4 随 vectorstore SPI 自 nop-ai-core 迁入，包名保留 `io.nop.ai.co
+[plan-ref] docs-for-ai/03-modules/nop-ai.md:201 :: **向量库后端（K2，nop-ai-rag）**：`io.nop.ai.rag.vector.PgVectorStore`（pgvector JDBC 驱动，集成方注入 `javax.sql.DataSource`）与 `InMemoryVectorStore`（内存参考实现）实现 `IVectorStore` SPI
+... 2792 more
+
+# duplicate long lines (>=180 chars in >=2 docs): 0
