@@ -91,9 +91,21 @@
   4. Solon 优势真正兑现的前提是"已有一个成熟的 Nop-on-Solon 应用"；当前不存在，先做它本身就是一条独立产品线（与"AI 调试最快启动"不是同一问题）。
 - 判断：**不建议为了缩短 AI 调试启动时间而迁移到 Solon**。先把 fast-jar + nop-ib 增量方案试点并测出 X / Y−X / CoreInit 三段实际耗时；若数据证明框架 bootstrap 段占主导，再开独立分析评估 Nop-on-Solon 集成的可行性（那时它才是针对性方案）。
 
+### 7. Nop 很少直接用 Quarkus 能力 ⇒ 初次编译后能否免 augmentation 快启？Spring Boot 呢？（2026-11-24 追加）
+
+- **观察成立**：Quarkus 集成层很薄——`nop-quarkus-core-starter/.../QuarkusIntegration.java:35-39` 的 `start()` 只做三件事：profile/config 覆盖、把 Quarkus CDI 容器注册为 Nop 的 `IBeanContainer`、注册 MeterRegistry；真正的业务启动是 `NopApplication.run()` → `CoreInitialization.initialize()`。业务模块（auth/rule/sys/orm/web 等）几乎没有 Quarkus API，命中只有各 `*-app` 的 main 类。Web 层也一样：`QuarkusGraphQLWebService extends GraphQLWebService`（Nop 自己的类，`nop-quarkus-web/.../QuarkusGraphQLWebService.java:42`），只为 Quarkus/Vert.x 上下文做了适配。
+- **但当前 Quarkus 应用不能直接从 `target/classes` 快启**：阻塞点不在业务代码，而在入口与宿主绑定——`QuarkusDemoMain` 是 `@QuarkusMain` + `@Observes StartupEvent`，`QuarkusDemoMain_Bean` / `QuarkusDemoMain_Observer_start_*` 是 augmentation 生成类（§1b）；HTTP 用 `NopHttpServerCustomizer implements io.quarkus.vertx.http.HttpServerConfigCustomizer`；config 走 MicroProfile `ConfigProvider`。
+- **可行的演进方向 = "Nop 独立启动"**：写一个普通 Java main，跳过 Quarkus：profile 直接给 Nop、IoC 直接用 Nop 自己的 `BeanContainer`、HTTP 用 Nop 的 `GraphQLWebService` + 独立服务器（仓内有 `nop-network/nop-netty/.../NettyHttpServer.java:10` 可作基座）。这样 augmentation 层彻底消失，增量编译后直接跑天然成立。代价：这是一次真正的集成工作（配置、HTTP、生命周期、过滤器链都要换实现），不是开关即可；但范围比"移植到 Solon"小得多，因为绝大部分能力 Nop 已有。
+- **Spring Boot 集成则天然可以快启**：
+  - `nop-spring/` 已有成套 starter（`nop-spring-core-starter`、`-web-starter`、`-web-orm-starter`、`-file`、`-proxy`、`-delta`、`nop-all-for-spring` 等）与多个 demo（`nop-spring-demo` 等），`pom.xml` 中 `spring-boot-maven-plugin` 只用于最终 repackage。
+  - `SpringDemoMain` 是标准 `@SpringBootApplication` + `SpringApplication.run(...)`（`nop-demo/nop-spring-demo/src/main/java/io/nop/demo/spring/SpringDemoMain.java:13-17`），JVM 模式无 build-time 字节码生成；首次编译后可直接 `java -cp target/classes:<deps> ...SpringDemoMain`，无需 `spring-boot:run` 或打 exec jar。
+  - `NopSpringCoreAutoConfig`（`nop-spring-core-starter/.../NopSpringCoreAutoConfig.java:26-62`）通过 `@ComponentScan` + `ApplicationStartedEvent` 注册桥接容器并调用 `new NopApplication().run()`，与 Quarkus 桥同构；新增 bean/映射在下次启动时由 Spring 正常类路径扫描发现，**不存在 Quarkus 那套"结构变更必须重 augmentation"的回落规则**。
+  - Spring DevTools 的 restart classloader 是可选增强；即便不加，直接 classpath 启动也比 Quarkus fast-jar 的局部重打更简单。
+- **判断**：若目标是"AI 调试最快启动 + 局部编译"，**优先试点 Spring Boot demo 的 classpath 直启**（成本最低、无 augmentation 层）；Quarkus 路线保留 fast-jar 方案作为现有 Quarkus 应用的折中；"Nop 独立启动"作为中期方向（比换 Solon 更现实，因为复用 Nop 自身能力）。
+
 ## Conclusion
 
-- 推荐 **Dev Fast-Jar Launcher**：一次性缓存 augmentation 产物（`quarkus-app/`），日常 `java -jar quarkus-run.jar` 原样启动，源码变更后 nop-ib 增量编译 + 只重打 `app/*.jar`，结构变更才回落完整 `package`。这同时满足"跳过 Maven 插件""启动像最终 jar""AI 调试最快"。
+- 推荐 **Dev Fast-Jar Launcher**：一次性缓存 augmentation 产物（`quarkus-app/`），日常 `java -jar quarkus-run.jar` 原样启动，源码变更后 nop-ib 增量编译 + 只重打 `app/*.jar`，结构变更才回落完整 `package`。这同时满足"跳过 Maven 插件""启动像最终 jar""AI 调试最快"。更优的长期路径见 §7：Spring Boot demo 可 classpath 直启（无 augmentation 层），Nop 独立启动可彻底去掉 Quarkus 宿主。
 - 严格"永不构建"不可行：Quarkus 的 build-time 生成类必须存在；目标应定义为"启动时零插件、零全量打包"。
 - 被否决：每次 `quarkus:dev`（插件+重 augmentation）、裸 classpath 直接 Main（不等价）、首版进程内热重载（状态泄漏）、为缩短调试启动而迁移 Solon（无现成集成、收益未量化，见 §6）。
 - 后续工作：结论确认后转 `ai-dev/design/`（定义 launcher 契约、结构变更判定规则、缓存布局）与 `ai-dev/plans/`（在 `nop-tools/nop-ib` 增加 `dev`/`run` 命令或独立脚本，先做 `nop-quarkus-demo` 单应用试点）。本文保持 `Status: open` 直至试点数据回填。
