@@ -2159,4 +2159,216 @@ public class TestTypeInferenceProcessor extends BaseTestCase {
             AppConfig.getConfigProvider().updateConfigValue(CFG_XLANG_TYPE_INFERENCE_ENABLED, originalValue);
         }
     }
+
+    // ==================== T5-a/b/c（roadmap 引擎误报修复批）回归测试 ====================
+
+    private IGenericType classType(String className) {
+        return new io.nop.core.type.impl.GenericClassTypeImpl(
+                io.nop.core.type.GenericClassKind.CLASS, className, null, null, null);
+    }
+
+    private IGenericType nullClassType() {
+        return classType("io.nop.commons.lang.Null");
+    }
+
+    private ReturnTypeInfo returnOfType(TypeInferenceProcessor processor, TypeInferenceState state,
+            String varName, IGenericType varType) {
+        state.setVariableType(varName, varType);
+        ReturnStatement stmt = ReturnStatement.valueOf(null, Identifier.valueOf(null, varName));
+        return processor.processReturnStatement(stmt, state);
+    }
+
+    /**
+     * T5-a：void 期望 vs java.lang.Void 实际（装箱归一）不应报错
+     */
+    @Test
+    public void testVoidBoxingCompatible() {
+        TypeInferenceProcessor processor = new TypeInferenceProcessor();
+        TypeInferenceState state = new TypeInferenceState();
+        state.setCurrentReturnType(PredefinedGenericTypes.PRIMITIVE_VOID_TYPE);
+
+        returnOfType(processor, state, "v", classType("java.lang.Void"));
+
+        assertFalse(processor.getErrors().hasErrors());
+    }
+
+    /**
+     * T5-a 反例：void 期望 vs String 实际仍必须报错（归一化不弱化检查）
+     */
+    @Test
+    public void testVoidMismatchStillReported() {
+        TypeInferenceProcessor processor = new TypeInferenceProcessor();
+        TypeInferenceState state = new TypeInferenceState();
+        state.setCurrentReturnType(PredefinedGenericTypes.PRIMITIVE_VOID_TYPE);
+
+        returnOfType(processor, state, "v", PredefinedGenericTypes.STRING_TYPE);
+
+        assertTrue(processor.getErrors().hasErrors());
+    }
+
+    /**
+     * T5-a：null 字面量可赋引用类型期望
+     */
+    @Test
+    public void testNullAssignableToReferenceType() {
+        TypeInferenceProcessor processor = new TypeInferenceProcessor();
+        TypeInferenceState state = new TypeInferenceState();
+        state.setCurrentReturnType(PredefinedGenericTypes.BOOLEAN_TYPE);
+
+        returnOfType(processor, state, "v", nullClassType());
+
+        assertFalse(processor.getErrors().hasErrors());
+    }
+
+    /**
+     * T5-a 反例：null 赋 primitive 期望仍必须报错
+     */
+    @Test
+    public void testNullNotAssignableToPrimitive() {
+        TypeInferenceProcessor processor = new TypeInferenceProcessor();
+        TypeInferenceState state = new TypeInferenceState();
+        state.setCurrentReturnType(PredefinedGenericTypes.PRIMITIVE_BOOLEAN_TYPE);
+
+        returnOfType(processor, state, "v", nullClassType());
+
+        assertTrue(processor.getErrors().hasErrors());
+    }
+
+    /**
+     * T5-b：Null|Boolean union 赋 boolean primitive 应解箱兼容（成员逐一判定）
+     */
+    @Test
+    public void testNullUnionAssignableToPrimitive() {
+        TypeInferenceProcessor processor = new TypeInferenceProcessor();
+        TypeInferenceState state = new TypeInferenceState();
+        state.setCurrentReturnType(PredefinedGenericTypes.PRIMITIVE_BOOLEAN_TYPE);
+
+        IGenericType unionType = new io.nop.core.type.impl.GenericUnionTypeImpl(
+                java.util.Arrays.asList(nullClassType(), PredefinedGenericTypes.BOOLEAN_TYPE));
+        returnOfType(processor, state, "v", unionType);
+
+        assertFalse(processor.getErrors().hasErrors());
+    }
+
+    /**
+     * T5-b 反例：Null|String union 赋 boolean primitive 仍必须报错
+     */
+    @Test
+    public void testNullStringUnionNotAssignableToBoolean() {
+        TypeInferenceProcessor processor = new TypeInferenceProcessor();
+        TypeInferenceState state = new TypeInferenceState();
+        state.setCurrentReturnType(PredefinedGenericTypes.PRIMITIVE_BOOLEAN_TYPE);
+
+        IGenericType unionType = new io.nop.core.type.impl.GenericUnionTypeImpl(
+                java.util.Arrays.asList(nullClassType(), PredefinedGenericTypes.STRING_TYPE));
+        returnOfType(processor, state, "v", unionType);
+
+        assertTrue(processor.getErrors().hasErrors());
+    }
+
+    /**
+     * T5-b：Boolean 包装类赋 boolean primitive（拆箱）兼容
+     */
+    @Test
+    public void testBooleanBoxToPrimitiveCompatible() {
+        TypeInferenceProcessor processor = new TypeInferenceProcessor();
+        TypeInferenceState state = new TypeInferenceState();
+        state.setCurrentReturnType(PredefinedGenericTypes.PRIMITIVE_BOOLEAN_TYPE);
+
+        returnOfType(processor, state, "v", PredefinedGenericTypes.BOOLEAN_TYPE);
+
+        assertFalse(processor.getErrors().hasErrors());
+    }
+
+    private FunctionDeclaration defaultParamFunction(String name, ParameterDeclaration... params) {
+        FunctionDeclaration fn = new FunctionDeclaration();
+        fn.setName(Identifier.valueOf(null, name));
+        fn.setParams(java.util.Arrays.asList(params));
+        ReturnStatement ret = ReturnStatement.valueOf(null, literal(1));
+        BlockStatement body = new BlockStatement();
+        body.setBody(java.util.Collections.singletonList(ret));
+        fn.setBody(body);
+        return fn;
+    }
+
+    private ParameterDeclaration param(String name, boolean withDefault) {
+        ParameterDeclaration p = new ParameterDeclaration();
+        p.setName(Identifier.valueOf(null, name));
+        if (withDefault) {
+            p.setInitializer(literal(1));
+        }
+        return p;
+    }
+
+    private CallExpression callTo(String name, int argCount) {
+        CallExpression call = new CallExpression();
+        call.setCallee(Identifier.valueOf(null, name));
+        java.util.List<Expression> args = new java.util.ArrayList<>();
+        for (int i = 0; i < argCount; i++) {
+            args.add(literal(i));
+        }
+        call.setArguments(args);
+        return call;
+    }
+
+    private TypeInferenceProcessor processProgram(FunctionDeclaration fn, CallExpression call) {
+        TypeInferenceProcessor processor = new TypeInferenceProcessor();
+        TypeInferenceState state = new TypeInferenceState();
+        Program program = new Program();
+        program.setBody(java.util.Arrays.asList(fn, call));
+        processor.processProgram(program, state);
+        return processor;
+    }
+
+    /**
+     * T5-c：default params 使 f(2)（少于形参个数）不报 arity 错误
+     */
+    @Test
+    public void testDefaultParamsAcceptsFewerArgs() {
+        FunctionDeclaration fn = defaultParamFunction("f", param("a", false), param("b", true));
+        CallExpression call = callTo("f", 1);
+
+        TypeInferenceProcessor processor = processProgram(fn, call);
+
+        assertFalse(processor.getErrors().hasErrors());
+    }
+
+    /**
+     * T5-c：f(1,2) 满参调用不报 arity 错误
+     */
+    @Test
+    public void testDefaultParamsAcceptsFullArgs() {
+        FunctionDeclaration fn = defaultParamFunction("f", param("a", false), param("b", true));
+        CallExpression call = callTo("f", 2);
+
+        TypeInferenceProcessor processor = processProgram(fn, call);
+
+        assertFalse(processor.getErrors().hasErrors());
+    }
+
+    /**
+     * T5-c 反例：超出定义个数（f(1,2,3)）仍必须报错（对齐运行时 too-many-args）
+     */
+    @Test
+    public void testTooManyArgsStillReported() {
+        FunctionDeclaration fn = defaultParamFunction("f", param("a", false), param("b", true));
+        CallExpression call = callTo("f", 3);
+
+        TypeInferenceProcessor processor = processProgram(fn, call);
+
+        assertTrue(processor.getErrors().hasErrors());
+    }
+
+    /**
+     * T5-c 反例：无 default params 时少于形参个数仍必须报错
+     */
+    @Test
+    public void testTooFewArgsWithoutDefaultsStillReported() {
+        FunctionDeclaration fn = defaultParamFunction("f", param("a", false), param("b", false));
+        CallExpression call = callTo("f", 1);
+
+        TypeInferenceProcessor processor = processProgram(fn, call);
+
+        assertTrue(processor.getErrors().hasErrors());
+    }
 }
