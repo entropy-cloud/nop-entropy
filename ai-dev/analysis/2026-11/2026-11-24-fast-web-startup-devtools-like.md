@@ -103,6 +103,20 @@
   - Spring DevTools 的 restart classloader 是可选增强；即便不加，直接 classpath 启动也比 Quarkus fast-jar 的局部重打更简单。
 - **判断**：若目标是"AI 调试最快启动 + 局部编译"，**优先试点 Spring Boot demo 的 classpath 直启**（成本最低、无 augmentation 层）；Quarkus 路线保留 fast-jar 方案作为现有 Quarkus 应用的折中；"Nop 独立启动"作为中期方向（比换 Solon 更现实，因为复用 Nop 自身能力）。
 
+### 8. Spring Boot demo 试点结果（2026-11-24，实证）
+
+目标：`nop-spring-demo` 打一次包后，后续从编译产物直接启动、不再跑 Maven 插件/重打包。
+
+- **对照基线**：`java -jar target/nop-spring-demo-1.0.0-SNAPSHOT-exec.jar` → `Tomcat started on port 8080`、`Started SpringDemoMain in 7.814 seconds (process running for 9.51)`（日志 `_tmp/spring-jar-out.log`）。
+- **失败尝试 1**：`java -cp target/classes:<169 个 exec jar 的 BOOT-INF/lib jar> io.nop.demo.spring.SpringDemoMain` → 启动失败：`nop.err.ioc.bean-depends-graph-contains-loop`，`$DEFAULT$nopDaoProvider` 自环（`orm-defaults.beans.xml:56`），反复进入 `NopApplication.run` 异常栈。
+- **失败尝试 2**：`PropertiesLauncher -Dloader.path=target/classes`（保留 Boot loader，仅叠加编译输出）→ 同样 bean 环。
+- **成功方案**：**class-only overlay**（`_tmp/class-overlay/` 只放 `*.class`，保留包路径，不含 `_vfs`/`nop-vfs-index.txt`/配置），
+  `java -Dloader.path=<overlay> -Dloader.main=io.nop.demo.spring.SpringDemoMain -cp target/nop-spring-demo-1.0.0-SNAPSHOT-exec.jar org.springframework.boot.loader.launch.PropertiesLauncher`
+  → `Tomcat started on port 8080`、`Started SpringDemoMain in 7.63~9.89 seconds (process running for 9.13~11.39)`，`curl http://127.0.0.1:8080/` 返回 **HTTP 200**（实测三次）。
+- **判定**：失败原因是 `target/classes` 里的 `_vfs` / `nop-vfs-index.txt` 等资源与 exec.jar 内资源重复或版本错配，触发 Nop IoC 重复装配；只叠加 `.class` 可规避。说明"Spring Boot classpath 直启"可行，但**不是简单 `-cp target/classes` 就行**，需要用 Boot 的 `PropertiesLauncher` + 纯 class overlay。
+- **配方**（AI 调试用）：一次性 `mvn package` 产出 exec.jar；之后每次源码变更 → nop-ib 增量编译到 `target/classes` → 仅把变化的 `.class`（或全量 class 树）同步到 overlay → `PropertiesLauncher` 原样启动，**不 repackage、不经 Maven 插件**。
+- **边界/后续**：本次 exec.jar 与 `target/classes` 均为 2026-09-03 旧产物，需重建当前版本后复测；尚未实测"改一个方法体 → 增量编译 → overlay → 重启 → 接口行为变化"的完整闭环；启动 8~11s 中 `CoreInitialization` 段仍占主导（X/Y−X 未拆分），需按既有日志计时点量化。
+
 ## Conclusion
 
 - 推荐 **Dev Fast-Jar Launcher**：一次性缓存 augmentation 产物（`quarkus-app/`），日常 `java -jar quarkus-run.jar` 原样启动，源码变更后 nop-ib 增量编译 + 只重打 `app/*.jar`，结构变更才回落完整 `package`。这同时满足"跳过 Maven 插件""启动像最终 jar""AI 调试最快"。更优的长期路径见 §7：Spring Boot demo 可 classpath 直启（无 augmentation 层），Nop 独立启动可彻底去掉 Quarkus 宿主。
