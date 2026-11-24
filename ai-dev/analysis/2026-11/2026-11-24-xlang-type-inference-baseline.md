@@ -30,12 +30,12 @@
 
 | # | params 模式 | 唯一条目 / 出现次数 | 触发载体 | 初判 |
 |---|---|---|---|---|
-| F1 | `actual=java.lang.Void, expected=void` | ~14 / 31 | stream 测试模型（junit 临时 `.stream.xml`、`test-timestamps-no-assigner.stream.xml`、`non-broadcast-consumer.batch.xml` 等） | **引擎缺陷**：`Void`/`void` 装箱归一化缺失——DSL 声明 void 期望、实际函数返回 `java.lang.Void`，二者应兼容 |
-| F2 | `actual=Null\|Boolean`（含 `Boolean\|Null` 序）`, expected=boolean` | ~13 / 32 | stream-flow / stream-sql 表达式（`wi19-compiled-base.stream.xml` 及内联 text） | **引擎缺陷**：含 Null 的 union 与 primitive boolean 的解箱/空值兼容未处理；另有 union 成员顺序敏感（`Null\|Boolean` 与 `Boolean\|Null` 分列，归一化可作为 F2 修复的一部分） |
-| F3 | `actual=Null, expected=java.lang.Boolean` | ~2 / 4 | stream-runtime 模型 | **引擎缺陷**：null 字面量赋给引用类型应兼容 |
+| F1 | `actual=java.lang.Void, expected=void` | 16 / 31 | stream 测试模型（junit 临时 `.stream.xml`、`test-timestamps-no-assigner.stream.xml`、`non-broadcast-consumer.batch.xml` 等） | **引擎缺陷**：`Void`/`void` 装箱归一化缺失——DSL 声明 void 期望、实际函数返回 `java.lang.Void`，二者应兼容 |
+| F2 | `actual=Null\|Boolean`（含 `Boolean\|Null` 序）`, expected=boolean` | 10 / 32 | stream-flow / stream-sql 表达式（`wi19-compiled-base.stream.xml` 及内联 text） | **引擎缺陷**：含 Null 的 union 与 primitive boolean 的解箱/空值兼容未处理；另有 union 成员顺序敏感（`Null\|Boolean` 与 `Boolean\|Null` 分列，归一化可作为 F2 修复的一部分） |
+| F3 | `actual=Null, expected=java.lang.Boolean` | 1 / 4 | stream-runtime 模型 | **引擎缺陷**：null 字面量赋给引用类型应兼容 |
 | F4 | function arity（expects 2 / got 1 或 3） | 2 / 2 | `nop-xlang` 测试语料 `function-default-params.test.md` | **引擎缺陷**：arity 检查未计入默认参数（got 1 为误报；got 3 需 T2 复核是否为语料真实错误） |
 
-**F1-F3（~27/29 唯一条目 = 97%）全部源自 stream/batch 测试模型的 void 与 null 类型规范化，均为引擎侧修复候选，不涉及产品模型/表达式改动——符合 roadmap 纪律 8「能不改的就不改」。**
+**F1-F3（27/29 唯一条目 = 97%）全部源自 stream/batch 测试模型的 void 与 null 类型规范化，均为引擎侧修复候选，不涉及产品模型/表达式改动——符合 roadmap 纪律 8「能不改的就不改」。**
 
 ## ANY 掩盖效应量化（精度评估副产物）
 
@@ -65,7 +65,7 @@
 
 ## 数据附录
 
-- 逐条去重清单：`2026-11-24-xlang-type-inference-baseline-dedup.tsv`（69 条，列：errorCode、原始 WARN 行）
+- 逐条去重清单：`2026-11-24-xlang-type-inference-baseline-dedup.tsv`（29 唯一条目 / 对应 69 出现，列：errorCode、规范化 WARN 行）
 - 模块×错误码聚合：`2026-11-24-xlang-type-inference-baseline-agg.tsv`
 - run1 原始 summary：`2026-11-24-xlang-type-inference-baseline-summary-run1.md`
 - 两次运行 diff：`2026-11-24-xlang-type-inference-baseline-run1-vs-run2.diff`（空 = 一致）
