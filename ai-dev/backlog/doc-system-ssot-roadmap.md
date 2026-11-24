@@ -11,7 +11,7 @@
 - WI2 冗余基线扫描与清理清单: `done`（2026-11-24，扫描器 ai-dev/tools/scan-doc-redundancy.mjs 可复跑；基线与清理批次见 ai-dev/analysis/2026-11/2026-11-24-wi2-redundancy-baseline-and-cleanup-batches.md）
 - WI3 nop-stream 试点收敛: `todo`
 - WI4 模块总表（module-groups）瘦身: `done`（2026-11-24；plan/WI 引用归零、全部表行 ≤500 字符、pom 抽查一致；迁移备份 ai-dev/analysis/2026-11/wi4-module-groups-pre-slim-backup.md，标 superseded）
-- WI5 owner doc 与 design 边界清理: `todo`
+- WI5 owner doc 与 design 边界清理: `done`（2026-11-24；nop-stream（WI3）+ nop-ai + nop-job：owner doc 去 plan/WI/审计编号与演进叙事，design/nop-ai 与 design/nop-job 全目录去实现状态/日期/进度叙事；doc-links exit 0）
 - WI6 docs-for-ai 内部去重与导航派生标记: `todo`
 - WI7 check-doc-ssot.mjs 与 CI 门禁: `todo`
 - WI8 收口审计与规则复盘: `todo`

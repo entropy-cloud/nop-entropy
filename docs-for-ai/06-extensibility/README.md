@@ -1,5 +1,7 @@
 # 平台可扩展性
 
+> **派生视图，以 X 为准**：导航与阅读顺序索引，规范主体为本目录各机制文档及 `02-core-guides/` 对应 guide（xdef-and-xdsl、delta-customization、xlang-and-xpl-basics 等）；如有冲突，以各正文为准。
+
 本目录专门解释 **Nop 平台与具体业务领域无关的通用可扩展设计**。
 
 这里回答的问题不是“某个模块怎么配”，而是：

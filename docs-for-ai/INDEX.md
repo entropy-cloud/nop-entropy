@@ -1,5 +1,7 @@
 # Nop Entropy AI 文档索引
 
+> **派生视图，以各 owner doc 为准**：本页只承担路由职责；规则正文、模块清单、能力契约的 canonical owner 是 `02-core-guides/`、`03-runbooks/`、`03-modules/`、`00-start-here/` 下被链接的文档，以及 `docs-for-ai/00-start-here/truth-and-precedence.md`（SSOT 规则）。
+>
 > **受众与定位**
 > 本目录描述 Nop 平台的 API 模式、约定和默认规则。主要面向**使用 Nop 平台构建业务应用**的开发者和 AI，也适用于需要理解平台使用模式的平台开发者。文中出现的源码路径为 nop-entropy 仓库内部锚点参考。
 >
@@ -28,16 +30,11 @@
 5. 需要理解当前仓库结构时，看 `01-repo-map/`
 6. 需要确认实现锚点或符号定义时，看 `04-reference/`
 
-## 默认规则
+## 默认规则（摘要，以各 owner 为准）
 
-- 先模型，再 Delta，最后 Java。
-- 默认不要修改 `_gen/`、`_*.java`、`_*.xml`、`_*.xmeta`、`_app.orm.xml`、`_service.beans.xml`。
-- BizModel 方法实体能表达的优先返回 Entity，汇总/简化/组合数据用 `@DataBean` DTO。字段可见性在 xmeta 中控制。详见 `02-core-guides/service-layer.md`。
-- 标准实体服务默认使用 `CrudBizModel<T>`。
-- 普通取数优先 `requireEntity()`、`doFindList()`、`doFindPage()`，不要先写原始 `dao()` 模板。
-- 普通 `@BizMutation` 自动进入事务（R1.10 起 action 装饰器默认开启，mutation 限定；query 无事务），不要默认叠加 `@Transactional`。特殊部署形态与各入口边界见 `03-runbooks/transaction-boundaries.md` 事务入口矩阵。
-- `@Inject` 不支持 `private` 字段，配置值使用 `@InjectValue`。
-- 构建和再生成优先走 Maven Reactor 与 `./mvnw`，不要手改生成物。
+- 先模型，再 Delta，最后 Java；不手改生成物（`_gen/`、`_*.java`、`_*.xml`、`_*.xmeta` 等）。详见 `02-core-guides/model-first-development.md` 与 `02-core-guides/delta-customization.md`。
+- 服务层默认（Entity/DTO 取舍、`CrudBizModel`、事务默认、`@Inject` 可见性）以 `02-core-guides/service-layer.md` 为准；事务入口矩阵见 `03-runbooks/transaction-boundaries.md`。
+- 构建与再生成以 `02-core-guides/incremental-build.md` 为准。
 
 ## 按开发阶段入口
 
@@ -263,7 +260,7 @@
 - `nop-kernel`、`nop-core-framework`、`nop-persistence`、`nop-service-framework` 是框架主干。
 - `nop-runner/` 是 CLI / runner 入口（`nop-cli` uber-jar 构建产物在 `nop-runner/nop-cli/` 模块的 target/ 目录，提供 `gen`/`validate`/`convert`/`rg`/`lint`/`refactor`/`jq` 等 21 个子命令；全局安装用 `bash tools/install-cli.sh`，用法与 Java lint 门禁见 `03-runbooks/nop-cli-and-lint-gate.md`，外部项目里的用法见 `03-runbooks/bootstrap-new-application.md`）；`nop-demo/` 和 `demo/` 是示例入口。
 - `docs/theory/` 下的论文与技术报告属于研究/论证材料，不是开发 AI 的默认规范入口；出现解释歧义时，不要把其中术语直接当作 `docs-for-ai/` 级别的开发规则。
-- `nop-stream/` 是流处理引擎子模块组，包含 `nop-stream-core`（核心 API、状态、算子）、`nop-stream-cep`（CEP 复杂事件处理）、`nop-stream-runtime`（运行时、检查点、协调器）、`nop-stream-connector`（连接器基础：file 源/汇、message 源/汇、FLIP-27 split source 契约）、`nop-stream-connector-batch`（nop-batch 桥接连接器）、`nop-stream-connector-jdbc`（JDBC 两阶段提交 exactly-once sink）、`nop-stream-connector-debezium`（Debezium CDC source）、`nop-stream-connector-kafka`（Kafka 原生 exactly-once source/sink 连接器）、`nop-stream-format-avro`（Avro/Schema Registry 格式层）、`nop-stream-rocksdb`（RocksDB 增量状态后端）、`nop-stream-flow`（XDSL StreamModel 声明式编排 + Delta 定制）、`nop-stream-sql`（声明式 SQL 窄范围接口编译宿主）、`nop-stream-fraud-example`（欺诈检测示例）——与 `nop-stream/pom.xml` `<modules>` 一一对应共 13 个，权威口径见 `01-repo-map/module-groups.md` nop-stream 条目。
+- `nop-stream/` 是流处理引擎子模块组（13 个子模块，与 `nop-stream/pom.xml` `<modules>` 一一对应），权威口径见 `01-repo-map/module-groups.md` nop-stream 条目。
 
 ## 外部应用项目规则
 

@@ -240,7 +240,7 @@ loader（GraphQL 字段装载器）的权限声明有两条等价路径（P1-2.6
 | Java 注解 | `@BizLoader` 方法上标注 `@Auth(roles/permissions=...)` | `ReflectionBizModelBuilder.buildFetcherField` 消费注解 → `field.setAuth` |
 | xbiz 声明 | `<loaders><loader name="x"><auth roles="admin"/></loader></loaders>` | `BizModelToGraphQLDefinition.toBuilder` 装配 `loaderModel.getAuth()` |
 
-与 action 路径的关键差异：**loader 不补缺省权限**——无 `@Auth`/无 `<auth>` 的 loader 字段 `auth==null`（公开）。loader 是字段装载器，按 action 缺省串回填过严，因此采用「显式声明才收权」。这意味着开启 `nop.auth.strict-action-auth` 前必须盘点全部无声明 loader（当前已知无 @Auth 生产 loader：`NopAuthRoleBizModel.roleUsers/roleResourceIds`、`NopDynEntityMetaBizModel.allProps`、`NopRuleNodeBizModel.predicateLabel`，见 `./auth-and-permissions.md` 严格模式章节）。
+与 action 路径的关键差异：**loader 不补缺省权限**——无 `@Auth`/无 `<auth>` 的 loader 字段 `auth==null`（公开）。loader 是字段装载器，按 action 缺省串回填过严，因此采用「显式声明才收权」。开启 `nop.auth.strict-action-auth` 前必须盘点全部无声明 loader；当前已知无 @Auth 生产 loader 清单以 `./auth-and-permissions.md` 严格模式章节为准。
 
 ## 普通 BizModel 默认优先的 API
 
