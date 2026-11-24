@@ -113,7 +113,12 @@
 - **成功方案**：**class-only overlay**（`_tmp/class-overlay/` 只放 `*.class`，保留包路径，不含 `_vfs`/`nop-vfs-index.txt`/配置），
   `java -Dloader.path=<overlay> -Dloader.main=io.nop.demo.spring.SpringDemoMain -cp target/nop-spring-demo-1.0.0-SNAPSHOT-exec.jar org.springframework.boot.loader.launch.PropertiesLauncher`
   → `Tomcat started on port 8080`、`Started SpringDemoMain in 7.63~9.89 seconds (process running for 9.13~11.39)`，`curl http://127.0.0.1:8080/` 返回 **HTTP 200**（实测三次）。
-- **判定**：失败原因是 `target/classes` 里的 `_vfs` / `nop-vfs-index.txt` 等资源与 exec.jar 内资源重复或版本错配，触发 Nop IoC 重复装配；只叠加 `.class` 可规避。说明"Spring Boot classpath 直启"可行，但**不是简单 `-cp target/classes` 就行**，需要用 Boot 的 `PropertiesLauncher` + 纯 class overlay。
+- **判定（2026-11-24 晚更正，再更正）**：
+  1. 从模块根启动会额外报 `nop.err.core.resource.duplicate-vfs-resource`（`/i18n/en/nop-demo.i18n.yaml`）——Nop VFS 把 `src/main/resources/_vfs` 当文件资源扫入，与 jar 内 classpath 资源冲突。→ launcher 工作目录必须是干净目录（如 `_tmp/`）。
+  2. **但 bean 环与 cwd 无关**：在干净 cwd 下 `java -jar exec.jar`（未经任何 overlay）同样以 `bean-depends-graph-contains-loop` 失败。根因是 **9-03 的旧 exec.jar 产物与当前源码漂移**：当前源码含 `7a878f1279 (2026-08-24) fix(orm): OrmDaoProvider 改为 setter 注入避免循环依赖`，旧 jar 内仍是旧字节码。
+  3. 因此此前 V1/V2 的 HTTP 响应发生在 Spring 上下文已就绪、CoreInit 尚未失败之前，**不是完整可用服务的闭环**；需在"修好基线"后重验。
+- **overlay 的额外价值（实证）**：把当前源码的 `OrmDaoProvider.java` 单独 `javac` 进 overlay，即可覆盖 jar 内旧 class —— 这正验证了 overlay 可作为"单类热修/增量补丁"通道，是 `ib dev` 的关键能力。
+- 设计约束：`ib dev` 必须 (a) 干净 cwd 启动；(b) 基线 jar 与源码版本一致（否则必须先一次性重建）；(c) overlay 只允许 class，不携带 `_vfs`/配置。
 - **配方**（AI 调试用）：一次性 `mvn package` 产出 exec.jar；之后每次源码变更 → nop-ib 增量编译到 `target/classes` → 仅把变化的 `.class`（或全量 class 树）同步到 overlay → `PropertiesLauncher` 原样启动，**不 repackage、不经 Maven 插件**。
 - **边界/后续**：本次 exec.jar 与 `target/classes` 均为 2026-09-03 旧产物，需重建当前版本后复测；尚未实测"改一个方法体 → 增量编译 → overlay → 重启 → 接口行为变化"的完整闭环；启动 8~11s 中 `CoreInitialization` 段仍占主导（X/Y−X 未拆分），需按既有日志计时点量化。
 
@@ -167,7 +172,8 @@
 
 **最快路径排序（收益从大到小）：**
 
-- **先量再优化**：现有三个计时点（2026-08 诊断 `:43-46`）即可切出 JVM / 框架 bootstrap / CoreInit / Spring context refresh 四段；当前只有 `Started in ~7.8s` 总值，未拆分。没有拆分数据前，无法证明"库 loader 常驻"省下的是 1s 还是 100ms。
+- **先量再优化（关键分段事实已拿到，端到端值未取到）**：多次 pilot 日志一致显示 `Started SpringDemoMain in 7.78~8.06s (process running for 9.15~9.57s)` **之后**才出现 `nop.core.begin-initialize`（晚 0.18~0.22s）。即这 7.8s 只覆盖 JVM + Spring 上下文刷新 + Tomcat，**完全不含 Nop CoreInit**；CoreInit 是后续另一大段（旧快照 `docs/dev-guide/debug.md:78` 记录 `end-initialize:usedTime=87286`≈87s）。当前基线因 9-03 旧 jar 与源码漂移，CoreInit 在 3.3s 处接连失败（`OrmDaoProvider` 环 → setter 注入后变 `missing-constructor` → delta XML 又引用 jar 里没有的 `OracleEqlAstTransformer`），呈现级联不兼容；单类 overlay 可修一处，但修不了整条漂移链。**端到端 CoreInit 耗时需在重建基线后重测**（本次 `mvn -pl nop-demo/nop-spring-demo -am package` 超过 15 分钟未跑完）。
+- 由此得出 `ib dev` 的硬约束：**启动前必须校验基线 jar 与源码/pom 版本一致**（如比较 jar 构建时间与源码 HEAD / pom hash），不一致就 fail-fast 要求先一次性重建，否则会像本次一样在 CoreInit 深处报难以理解的类/构造错误。
 - **Level-1（最大确定收益）**：两级 loader + 显式 destroy/reinit —— 省掉 JVM 重启与 169 个 jar 的重复加载（约 1~2s），并保留 JIT；正确性靠 `destroy()` + 桥 stop 保证，不能用 loader swap 代替。
 - **Level-2（真正的大头）**：`CoreInitialization.reinitialize(fromLevel)` 从 IOC 优先级（4900）重入，跳过 config/VFS/reflection 等前置 initializer；只在应用变更确实不触及这些层时才安全，需要一份"fromLevel 适用性判定表"+ 回归测试。
 - **Level-3（可选加速）**：引入 `spring-boot-devtools`（当前仓库零依赖）直接复用其 restart classloader（base/restart 分层已实现），把 Nop 重置挂到其重启监听上；比自研 loader 稳，但同样必须配合 Level-2 才省 CoreInit。
