@@ -30,7 +30,7 @@
 
 ### 阶段一：基线与分类 gate
 
-- T1. 全仓类型检查报错基线扫描（可复跑工具 + 清单落档）：`todo` — 依赖：无
+- T1. 全仓类型检查报错基线扫描（可复跑工具 + 清单落档）：`done`（2026-11-24，plan 2590 关闭；基线 69 出现/29 唯一/2 错误码/6 模块，4 根因族见 `ai-dev/analysis/2026-11/2026-11-24-xlang-type-inference-baseline.md`） — 依赖：无
   - 范围：可重复执行的扫描入口（落点与形态由 plan 裁定：主动遍历 `_vfs` 全部 XDSL 资源强制编译，或全量测试开启配置收集 WARN，或两者结合；扫描自身显式置 `nop.xlang.type-inference.enabled=true`，不依赖环境配置）；收集 `nop_xlang_type_inference_error` WARN 逐条记录（错误码、消息、资源路径、源位置），按模块 × 错误码 × 资源聚合；**载体覆盖口径显式化**（纳入/排除的资源类型清单——xpl/xlib/xjson/beans.xml 表达式/rule filter/Excel 公式/报表 xpt/metadata 计算字段等，参照 I11 扫描口径裁定先例）；精度评估副产物：外部变量全 ANY（scope 未桥接）的掩盖效应量化（含 ANY 跳过检查的错误占比），供 T2/T3 裁定；清单落 `ai-dev/analysis/2026-10/`（时效性，Status: open）
   - 验收：同一 commit 两次运行计数一致（含首次/二次运行的惰性缓存不漏扫证据）；清单逐条带资源定位且总数可对账；开启状态下全量测试不因 WARN 失败（软失败语义保持，扫描不得改变编译结果）
 - T2. 报错分类裁定 + 修复条目回填 gate：`todo` — 依赖：T1

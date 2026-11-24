@@ -9,7 +9,8 @@
 #
 # 设计要点（plan 2590）：
 # - 扫描自身显式置开关（CLI -D），不依赖环境配置
-# - -Dmaven.test.failure.ignore=true：保证失败模块不中断全仓扫描（root pom testFailureIgnore=false）
+# - -fae：失败模块不中断 reactor（root pom 显式 <testFailureIgnore>false</testFailureIgnore>
+#   压制 CLI -Dmaven.test.failure.ignore，2026-11-24 实测裁定；-fae 为 reactor 级继续，够用）
 # - -Dsurefire.redirectTestOutputToFile=true：测试 JVM stdout 落各模块
 #   target/surefire-reports/*-output.txt，消除 -T 1C 多 fork 行交错；
 #   WARN 模块归属来自报告文件路径
@@ -31,7 +32,7 @@ echo "[run-scan] start=$(date '+%F %T')" | tee -a "$OUT/meta.txt"
 find "$ROOT" -type d -name surefire-reports -path "*/target/*" -prune -exec rm -rf {} + 2>/dev/null
 
 # 外层超时防挂死（root pom 曾有单 fork 挂 1h20m 事件；全仓 6h 上限）
-timeout 21600 ./mvnw test -T 1C \
+timeout 21600 ./mvnw test -T 1C -fae \
   -Dnop.xlang.type-inference.enabled=true \
   -Dmaven.test.failure.ignore=true \
   -Dsurefire.redirectTestOutputToFile=true \

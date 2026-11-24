@@ -43,7 +43,7 @@ TOTAL=$(wc -l < "$OUT/warns-all.tsv" | tr -d ' ')
 # 去重条目：模块 + errorCode + 规范化行（剥时间戳/logger 前缀与 seq 参数，避免同错误因时间戳不同而分裂）
 awk -F'\t' '{print $1"\t"$3}' "$OUT/warns-all.tsv" |
   sed -E "s/$MARKER//" |
-  sed -E -e 's/^[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} \[[^]]*\] WARN [^ ]+ -- //' -e 's/,seq=[0-9]+//' |
+  sed -E -e 's/[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} \[[^]]*\] WARN [^ ]+ -- //' -e 's/seq=[0-9]+,?//' |
   awk -F'\t' -v OFS='\t' '{
     line=$2; err="";
     if (match(line, /errorCode=[^,}]*/)) err=substr(line, RSTART+10, RLENGTH-10);
@@ -53,14 +53,14 @@ DEDUP=$(wc -l < "$OUT/warns-dedup.tsv" | tr -d ' ')
 
 awk -F'\t' '{print $1"\t"$2}' "$OUT/warns-dedup.tsv" | sort | uniq -c | sort -k2 > "$OUT/agg-module-code.tsv"
 
-# 失败集：surefire XML 头部 failures/errors 属性
+# 失败集：surefire XML 的 <testsuite> 行属性（audit Minor-① 修复：按行 grep 而非 head -2，
+# 规避 <?xml 声明占行与属性跨行折行漏检；极端折行时仍以 mvn-stdout.log Reactor Summary 为准）
 : > "$OUT/test-failures.txt"
 find "$ROOT" -path "*/target/surefire-reports/TEST-*.xml" -type f 2>/dev/null | while read -r x; do
-  head -2 "$x" 2>/dev/null | tr '\n' ' ' |
-  grep -oE 'failures="[0-9]+" *errors="[0-9]+"' |
-  awk -v x="${x#$ROOT/}" '{
-    n=0; while (match($0, /"[0-9]+"/)) { n+=substr($0, RSTART+1, RLENGTH-2)+0; $0=substr($0, RSTART+RLENGTH) }
-    if (n > 0) print x }'
+  grep -h -m1 "<testsuite " "$x" 2>/dev/null |
+  grep -oE '(failures|errors)="[0-9]+"' |
+  awk -v x="${x#$ROOT/}" -F'"' '{
+    if ($2+0 > 0) { print x; exit } }'
 done | sort -u > "$OUT/test-failures.txt"
 
 {

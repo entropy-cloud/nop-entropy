@@ -1,0 +1,6 @@
+   1 nop-batch/nop-batch-dsl	nop.err.xlang.type-infer.assign-type-mismatch
+   1 nop-batch/nop-batch-sys	nop.err.xlang.type-infer.assign-type-mismatch
+   2 nop-kernel/nop-xlang	nop.err.xlang.type-infer.incompatible-types
+  13 nop-stream/nop-stream-flow	nop.err.xlang.type-infer.assign-type-mismatch
+   3 nop-stream/nop-stream-runtime	nop.err.xlang.type-infer.assign-type-mismatch
+   9 nop-stream/nop-stream-sql	nop.err.xlang.type-infer.assign-type-mismatch
