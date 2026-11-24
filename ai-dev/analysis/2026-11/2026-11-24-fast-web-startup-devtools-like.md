@@ -80,11 +80,22 @@
 - **裸 `java -cp` 跑 `QuarkusDemoMain`**：缺 augmentation 生成类（§1），不是最终 jar 等价形态。
 - **首版就做进程内热重载**：`CoreInitialization.initializeTo` 提前返回导致 stale 模型/缓存/数据源与重复 Gauge（C6 审计 `:61-81`），风险高于收益；可作为第二阶段研究，不作为首版实现。
 
+### 6. 替代框架评估：改用 Solon 打包/集成会不会更快？（2026-11-24 追加）
+
+- 仓库现状（实证）：**nop-entropy 没有任何 Solon 集成模块或依赖**。全仓 `pom.xml` 对 `solon` 零命中；`find -iname '*solon*'` 只得到 `docs/compare/nop-task-flow-vs-solon-flow.md` 与 AI 调研文档（`agent-survey/...solon-ai...`）。根 `pom.xml:82-83` 只钉了 `quarkus.platform.version=4.0.0.Beta1`、`spring-boot.version=4.1.1`。
+- Solon 的架构差异（一般性事实，本地无实测）：JVM 模式下不需要 Quarkus 式 build-time bytecode recording/AOT，可从 `target/classes + 依赖` 直接 `Solon.start(...)`；因此"局部编译后直接跑"天然成立，没有 `generated-bytecode.jar` / `.dat` 这一层需要回落。单看框架本身的启动/热更新链路，理论上比 Quarkus 更轻。
+- 但对本目标的实际收益有限：
+  1. **Nop 的启动大头是框架无关的**：`NopApplication.run()` → `CoreInitialization.initialize()`（2026-08 诊断 `:19-37,:39-49`）在两种框架下都要跑；换 Solon 不会消除这部分。
+  2. **Quarkus 侧已消除 Maven 插件开销**：推荐方案的稳态启动就是 `java -jar quarkus-run.jar`（§2），Solon 相对它省的是 Quarkus bootstrap 那一小段（Y−X 中的 Quarkus 部分），而这段在 fast-jar 模式下本就不是主要矛盾。
+  3. **迁移成本是"新建一整套集成"而非"换打包方式"**：需要重写 `io.nop.quarkus.core.QuarkusIntegration`（bean 容器/profile/MeterRegistry 桥接，`nop-quarkus-core-starter/.../QuarkusIntegration.java:35-78`）、web/GraphQL 出口、配置体系、`_vfs` 资源与 auth/ORM 等 starter。仓库内没有可复用的 `nop-solon-*` 骨架。
+  4. Solon 优势真正兑现的前提是"已有一个成熟的 Nop-on-Solon 应用"；当前不存在，先做它本身就是一条独立产品线（与"AI 调试最快启动"不是同一问题）。
+- 判断：**不建议为了缩短 AI 调试启动时间而迁移到 Solon**。先把 fast-jar + nop-ib 增量方案试点并测出 X / Y−X / CoreInit 三段实际耗时；若数据证明框架 bootstrap 段占主导，再开独立分析评估 Nop-on-Solon 集成的可行性（那时它才是针对性方案）。
+
 ## Conclusion
 
 - 推荐 **Dev Fast-Jar Launcher**：一次性缓存 augmentation 产物（`quarkus-app/`），日常 `java -jar quarkus-run.jar` 原样启动，源码变更后 nop-ib 增量编译 + 只重打 `app/*.jar`，结构变更才回落完整 `package`。这同时满足"跳过 Maven 插件""启动像最终 jar""AI 调试最快"。
 - 严格"永不构建"不可行：Quarkus 的 build-time 生成类必须存在；目标应定义为"启动时零插件、零全量打包"。
-- 被否决：每次 `quarkus:dev`（插件+重 augmentation）、裸 classpath 直接 Main（不等价）、首版进程内热重载（状态泄漏）。
+- 被否决：每次 `quarkus:dev`（插件+重 augmentation）、裸 classpath 直接 Main（不等价）、首版进程内热重载（状态泄漏）、为缩短调试启动而迁移 Solon（无现成集成、收益未量化，见 §6）。
 - 后续工作：结论确认后转 `ai-dev/design/`（定义 launcher 契约、结构变更判定规则、缓存布局）与 `ai-dev/plans/`（在 `nop-tools/nop-ib` 增加 `dev`/`run` 命令或独立脚本，先做 `nop-quarkus-demo` 单应用试点）。本文保持 `Status: open` 直至试点数据回填。
 
 ## Open Questions
