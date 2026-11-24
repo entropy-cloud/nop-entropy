@@ -1,0 +1,97 @@
+# 类 Spring DevTools 的快速 Web 启动方案分析（免 Maven 插件、按最终 jar 形态启动）
+
+> Status: open
+> Date: 2026-11-24
+> Scope: 全仓 Quarkus Web 应用（重点 `nop-demo/nop-quarkus-demo`）在 AI 开发/调试场景下的启动链路；与 `nop-tools/nop-ib` 增量构建既有能力的衔接
+> Conclusion: 严格"永不构建"对 Quarkus 不可行（augmentation 生成类不可省略）；但可把"一次性/按需增量 augmentation"与"启动"解耦——日常启动直接 `java -jar target/quarkus-app/quarkus-run.jar`，源码变更后由 nop-ib 增量编译并只重打 `app/*.jar`，结构变更才回落到一次完整 augmentation。这是跳过 Maven 插件、又保持最终 jar 启动形态的最快路径。
+
+## Context
+
+- 要回答的问题：AI 开发调试 Web 服务时，如何像 Spring DevTools 那样"改完立刻起、启动最快"，且**启动时不再走 Maven 插件**、与最终产物的启动方式一致。
+- 约束：`AGENTS.md:232` 规定日常编译/测试走 nop-ib，`mvn` 只用于最终打包；`nop-ib` 已是增量事实来源（model/classpath/ProcessBuilder 能力）；启动必须复用最终 jar 形态，不引入第二套运行时。
+- 现状：仓库已有三种启动路径（IDE Main、`quarkus:dev`、`java -jar`），但没有一个统一的"DevTools 式"快速入口；`docs-for-ai/02-core-guides/debugging-and-diagnostics.md:288-303` 已给出 `java -jar target/quarkus-app/quarkus-run.jar` 与 `quarkus:dev` 两种命令，但没有把两者按"AI 调试最快"目标组合起来。
+
+## Analysis
+
+### 1. Quarkus 启动到底需要什么（为什么"完全不构建"不可行）
+
+- `nop-demo/nop-quarkus-demo/src/main/java/io/nop/demo/quarkus/QuarkusDemoMain.java:19-36`：`@QuarkusMain` + `Quarkus.run(args)`；业务启动在 `@Observes StartupEvent` 中调用 `QuarkusIntegration.start()` + `new NopApplication().run()`。
+- `target/quarkus-app/` 实证（目录已存在）：
+  - `quarkus-run.jar` 的 manifest `Main-Class: io.quarkus.bootstrap.runner.QuarkusEntryPoint`，`Class-Path` 指向 `lib/boot/*`（无需 Maven 即可启动）。
+  - `app/nop-quarkus-demo-2.0.0-SNAPSHOT.jar`（业务 class，223KB）。
+  - `quarkus/generated-bytecode.jar`（含 `io/quarkus/runner/ApplicationImpl.class`、`QuarkusDemoMain_Observer_start_*`、`io/quarkus/runner/recorded/**`）、`quarkus/quarkus-application.dat`、`quarkus/transformed-bytecode.jar`。
+- 结论：**Quarkus 3/4 是 build-time bytecode recording 架构**，`ApplicationImpl`/observer/recorded steps 等类由 augmentation 生成。裸 `java -cp target/classes:<deps>` 直接跑 `QuarkusDemoMain` 缺少这些生成类，不能等价于最终 jar（2026-08 诊断文档 `:210` 也已指出 IDE 直接 Main 与 `java -jar` 不一致）。
+- 因此目标应表述为：**取消每次启动的 Maven 插件调用与全量打包**，而不是取消 augmentation 本身。把 augmentation 产物缓存为可复用的 fast-jar，就满足了"启动像最终 jar"和"跳过 Maven 插件"。仓内 `target/quarkus-app/` 已具备该形态（注意：现有产物版本 3.35.1/日期 9-03，与 `pom.xml:82` 的 4.0.0.Beta1 已漂移，见"Open Questions"）。
+
+### 2. 现有启动路径对比
+
+| 路径 | 每次启动成本 | 是否走 Maven 插件 | 与最终 jar 一致 | 证据 |
+|---|---|---|---|---|
+| IDE 直接跑 `QuarkusDemoMain` | JVM + 部分初始化，但**缺 augmentation 生成类** | 否 | 否 | `docs/user-guide/installation.md:60-66`；2026-08 诊断 `:210` |
+| `mvnw quarkus:dev` | Maven 启动 + `generate-code`/`build` goal + 每次热重载再 augmentation | 是 | 否（dev 专用产物） | `nop-quarkus-demo/pom.xml:271-286`（`quarkus-maven-plugin` goals `build,generate-code,generate-code-tests,native-image-agent`）；`ai-dev/logs/2026/11-16.md:7`（`quarkus:dev` 重启循环不是文件监听，是启动失败恢复） |
+| `java -jar ...-runner.jar`（uber-jar） | JVM + Quarkus boot + Nop CoreInit | 否 | 是 | `build-uber-jar.sh:1`；`README.md:155,221` |
+| `java -jar target/quarkus-app/quarkus-run.jar`（fast-jar） | JVM + Quarkus boot + Nop CoreInit（最快） | 否 | **是** | `docs-for-ai/02-core-guides/debugging-and-diagnostics.md:288-303` |
+| 进程内 reload（新 ClassLoader / `CoreInitialization.reinitialize()`） | 理论最低（无 JVM 重启） | 否 | 近似 | `nop-core-framework/nop-core/.../CoreInitialization.java:208-270`；`ai-dev/audits/2026-10/2026-10-21-1223-deep-audit-nop-host-concurrency/C6-resource-lifecycle.md:61-81`（`initializeTo` 提前返回导致陈旧模型/缓存/数据源、重复 Gauge，需先 `stop()`/destroy） |
+
+结论：单看"一次启动"，fast-jar 的 `java -jar` 已是现成最优解；真正的缺口是**改代码后如何以同样形态最快重启**。
+
+### 3. Nop 侧启动开销（决定"最快"的上限）
+
+- 既有计时点：`Started ... in X seconds (JVM running for Y)`（Y−X = JVM/Quarkus bootstrap）、`nop.core.end-initialize:usedTime=`（CoreInit）、`nop.app.run-success:usedTime=`（见 2026-08 诊断 `:39-49`）。
+- `%dev` 配置热点（`application.yaml:74-108`）：`nop.debug: true`（向 `_dump/` 写大量合并模型）、`web.validate-page-model: true`（全量页面校验）、`ioc.app-beans-container.concurrent-start: false`（串行 bean 启动）、`orm.init-database-schema: true`（DDL）。
+- `docs/dev-guide/optimize.md:5-17` 已建议关闭动态检查/页面校验提速；`quarkus.live-reload.enabled=false` 可避免 Live Reload 自动重启拖慢（`:109-163`）。
+- 判断：DevTools 式方案的第一优先级是**消除重复 augmentation 和 Maven JVM 启动**，其次才是调 dev 配置；进程内 reload 虽快，但当前状态泄漏风险高，不宜作为第一步。
+
+### 4. 推荐方案：Dev Fast-Jar Launcher（增量编译 + 只重打 app jar + 原样启动）
+
+复用 nop-ib 作为唯一事实源与编译执行器，新增一个 `dev`/`run` 入口（命令名待定），流程：
+
+1. **首启/无缓存**：一次性 `mvnw package -DskipTests -pl :<app> -am` 产出 `target/quarkus-app/`（唯一一次允许插件处理的时刻），落盘后缓存。
+2. **稳态启动**：直接 `java -Dquarkus.profile=dev -jar target/quarkus-app/quarkus-run.jar`，与生产同形态；不经 Maven、不经插件。
+3. **源码变更**（AI 编辑后）：
+   - `ib compile --paths <changed...>` 走 nop-ib 快路径（已验证单文件增量编译 4s、`fallback.required=false`；见 `docs-for-ai/02-core-guides/incremental-build.md:43-63,108-113`）。
+   - 仅把模块 `target/classes` 重新打成 `quarkus-app/app/<artifact>.jar`（zip 级别，毫秒级），**不触碰** `quarkus/generated-bytecode.jar`、`lib/`、`quarkus-run.jar`。
+   - 重启 `java -jar`（JVM+CoreInit 成本，通常秒级）。
+4. **watch 模式（可选）**：监听源码/资源；默认"改完自动重启"，AI 也可显式触发。
+5. **结构变更回落**：新增/删除类、改方法签名或注解、改 `application.yaml`/资源、加依赖 → 生成类与 recorded steps 可能失效，自动回落到一次完整 `package`（或 `quarkus:dev`），并在输出中明确告知"本次走了完整 augmentation"。
+
+可复用代码（均已实证存在）：
+
+- `nop-tools/nop-ib/src/main/java/io/nop/ib/compile/ClasspathMaterializer.java:29-39,49-132,243-261` — 从 reactor 输出目录 + 外部 jar 物化有序 classpath，保证无 intra-project jar。
+- `nop-tools/nop-ib/src/main/java/io/nop/ib/tasks/TaskRunner.java:77-95,121-132` — 构造 `java -cp <cp> <mainClass>` 的 `ProcessBuilder` 范式。
+- `nop-tools/nop-ib/src/main/java/io/nop/ib/junit/JUnitForkExecutor.java:90-205` — 完整 JVM fork + argLine/javaagent + 看门狗范式。
+- `NopIbMain.java:28-35` 现有命令无 `run`/`exec`，需新增；服务侧 `/v1/run` 已有队列治理，可复用 `ib-run` 薄壳思路。
+- 类 Spring DevTools 的"两 ClassLoader"思路若日后要做，可对照 `CoreInitialization.reinitialize()` 与 C6 审计的 `stop()`/destroy 前置条件。
+
+### 5. 被否决的方案
+
+- **每次 `quarkus:dev`**：Maven 插件启动 + 每次热重载再 augmentation；且 `ai-dev/logs/2026/11-16.md:7` 记录了重启循环问题，不满足"最快/跳插件"。
+- **裸 `java -cp` 跑 `QuarkusDemoMain`**：缺 augmentation 生成类（§1），不是最终 jar 等价形态。
+- **首版就做进程内热重载**：`CoreInitialization.initializeTo` 提前返回导致 stale 模型/缓存/数据源与重复 Gauge（C6 审计 `:61-81`），风险高于收益；可作为第二阶段研究，不作为首版实现。
+
+## Conclusion
+
+- 推荐 **Dev Fast-Jar Launcher**：一次性缓存 augmentation 产物（`quarkus-app/`），日常 `java -jar quarkus-run.jar` 原样启动，源码变更后 nop-ib 增量编译 + 只重打 `app/*.jar`，结构变更才回落完整 `package`。这同时满足"跳过 Maven 插件""启动像最终 jar""AI 调试最快"。
+- 严格"永不构建"不可行：Quarkus 的 build-time 生成类必须存在；目标应定义为"启动时零插件、零全量打包"。
+- 被否决：每次 `quarkus:dev`（插件+重 augmentation）、裸 classpath 直接 Main（不等价）、首版进程内热重载（状态泄漏）。
+- 后续工作：结论确认后转 `ai-dev/design/`（定义 launcher 契约、结构变更判定规则、缓存布局）与 `ai-dev/plans/`（在 `nop-tools/nop-ib` 增加 `dev`/`run` 命令或独立脚本，先做 `nop-quarkus-demo` 单应用试点）。本文保持 `Status: open` 直至试点数据回填。
+
+## Open Questions
+
+- [ ] `app/*.jar` 只重打 class 是否对所有注解/资源变更安全？需要一组"结构变更"判定清单与回归用例（重点：Jandex 索引、新增 `StartupEvent` observer、bean 注册、资源路径变更）。
+- [ ] fast-jar 的 `quarkus-application.dat` 是否记录了 app 类清单/hash？若记录，单独替换 app jar 是否需要同步更新该文件（否则启动期校验失败）？需实测。
+- [ ] 现有 `target/quarkus-app/` 为 3.35.1（2026-09-03），与 `pom.xml:82` 的 `quarkus.platform.version=4.0.0.Beta1` 漂移；试点前需重新 `package` 一次建立有效基线。
+- [ ] `%dev` 下 `nop.debug`、`validate-page-model`、`concurrent-start` 等开关在"AI 调试最快"profile 下是否应另设 `ai-dev` profile（避免污染既有 dev 语义）？
+- [ ] watch 模式的进程管理：AI 会话结束时如何确保子进程不残留（PID 文件 + 退出时 kill，参考 `bin/stop.sh` 模式）？
+- [ ] 是否需要把 launcher 放进 nop-ib（服务化、可并行治理）还是先做独立脚本 `nop-dev-start.sh` 试点？
+
+## References
+
+- `AGENTS.md:232`（日常 nop-ib、mvn 仅打包）；`ai-dev/analysis/00-analysis-writing-guide.md`（本文体例）
+- `ai-dev/analysis/2026-08/2026-08-05-quarkus-demo-startup-diagnosis.md`（启动链路、计时点、配置热点、IDE Main 与 jar 不等价）
+- `ai-dev/analysis/2026-11/2026-11-14-nop-ib-test-jvm-reuse-feasibility.md`（JVM 启动开销、持久 worker + reinitialize SPI）
+- `ai-dev/audits/2026-10/2026-10-21-1223-deep-audit-nop-host-concurrency/C6-resource-lifecycle.md:61-81`（进程内 reload 状态泄漏）
+- `docs-for-ai/02-core-guides/debugging-and-diagnostics.md:274-345`、`docs/user-guide/installation.md:49-66`、`docs/dev-guide/optimize.md:5-17`
+- `nop-demo/nop-quarkus-demo/pom.xml:260-291`、`src/main/resources/application.yaml:74-108,109-163`、`build-uber-jar.sh:1`
+- `nop-tools/nop-ib/src/main/java/io/nop/ib/{NopIbMain.java,compile/ClasspathMaterializer.java,tasks/TaskRunner.java,junit/JUnitForkExecutor.java}`
+- `nop-core-framework/nop-core/src/main/java/io/nop/core/initialize/CoreInitialization.java:208-270`
