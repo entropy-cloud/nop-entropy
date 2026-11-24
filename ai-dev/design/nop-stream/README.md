@@ -168,7 +168,7 @@ Checkpoint 是流处理引擎的**横切关注点**，与算子、执行层、�
 │     ├── transport backend 绑定（local BlockingQueue / remote IMessageService）   │
 │     ├── state backend 绑定（Memory / 未来 RocksDB）                              │
 │     ├── checkpoint storage 绑定（LocalFile / JDBC）                              │
-│     ├── EdgeConfig flow control（BLOCKING_QUEUE — Stage 28 G27 移除其余）        │
+│     ├── EdgeConfig flow control（仅 BLOCKING_QUEUE，其余策略永久排除）          │
 │     └── MemoryBudget 分配                                                       │
 └────────────────────────────────┬────────────────────────────────────────────────┘
                                  │ execute() 分发
@@ -326,7 +326,7 @@ JobCoordinator / CheckpointCoordinator
   - 产品定位、成功标准、不可违反的约束、显式 non-goals、设计收敛路径、必须由人决策的决策点、核心取舍、设计不变量、拒绝了什么
 
 - `multi-engine-gap-adjudication.md`
-  - 五引擎对比缺口裁定记录：P0×6/P1×9/P2×5 逐条 go/defer/exclude、不跟进三类清单写死（A 类 vision §四/#G36 零解除、B 类 productization D-GAP 维持、C 类 analysis-scope 排除）、六项下游范围裁定（R1 Kafka EO 与 nop-message-kafka 边界 / R2 debezium B 层例外随 WI2 迁移撤销 / R3 两代归一迁移范围 / R4 WI7 落 StreamRecord 引擎级可选变更元数据 / R5 WI11 复用既有 lookup 路径+本地物化+后台刷新、vision Non-Goal 零解除 / R6 WI15 defer 处置）、授权链
+  - 五引擎对比缺口裁定记录：逐条 go/defer/exclude、不跟进三类清单写死（vision §四/#G36 零解除、productization defer 维持、analysis-scope 排除）、下游范围裁定（Kafka EO 与 nop-message-kafka 边界 / debezium 例外处置 / 归一迁移范围 / StreamRecord 引擎级可选变更元数据 / lookup 复用路径+本地物化+后台刷新、vision Non-Goal 零解除 / CDC defer 处置）
 
 ## 架构基线层
 
@@ -377,8 +377,8 @@ JobCoordinator / CheckpointCoordinator
   - `synchronized` 处置裁定、ACK 越界缺陷处置
 
 - `failover-design.md`
-  - Targeted failover 可行性裁定（Stage 27 NO-GO：all-pipelined 单 region + by-reference 队列下局部恢复不可行）
-  - Stage 44 五个 successor plans 的落地注记（Implementation status）
+  - Targeted failover 可行性裁定（NO-GO：all-pipelined 单 region + by-reference 队列下局部恢复不可行）
+  - region-based failover 落地注记（物化点 / region 识别 / supervision loop / drain-reconnect / per-region 上限）
 
 ## 状态与时间层
 
@@ -478,10 +478,10 @@ JobCoordinator / CheckpointCoordinator
 
 - `component-roadmap.md`
   - 组件分解（C1–C8 + D1–D9 + P1–P4）
-  - 开发方法（审计-规划-执行循环）
+  - 开发方法（评审-规划-执行循环）
   - 已知技术债
 
-- `../../analysis/streaming-sql-survey/`（2026-10-07）
+- `../../analysis/streaming-sql-survey/`
   - streaming SQL 开源调研（14 项目）：[架构对比](../../analysis/streaming-sql-survey/2026-10-07-streaming-sql-architectures-comparison.md) 与 [nop-stream-sql gap 分级建议](../../analysis/streaming-sql-survey/2026-10-07-nop-stream-sql-gap-and-recommendations.md)（Tier A/B/C，含去重结论）
 
 ---
@@ -499,7 +499,7 @@ JobCoordinator / CheckpointCoordinator
 
 4. `graph-model-design.md` — 图模型转换、算子链化、执行路径
 5. `checkpoint-design.md` — Checkpoint 协议、Exactly-Once
-5b. `failover-design.md` — targeted failover NO-GO 裁定 + Stage 44 successor 落地注记
+5b. `failover-design.md` — targeted failover NO-GO 裁定 + region-based failover 落地注记
 5c. `checkpoint-engine-convergence.md` — 双 checkpoint 驱动面测绘与收敛裁定（七维对照〔4 一致/5 等价/10 分叉〕/ 双加载链 / 路线 (a) 下沉共享内核 / DIV-01～06 分叉裁决 / 双跑差分门）
 6. `state-management-design.md` — 状态后端、StateShard、序列化
 6b. `state-encoding-and-restore-design.md` — 状态编码与恢复目标模型（三层分类 / codec / rebuild / v3 格式）

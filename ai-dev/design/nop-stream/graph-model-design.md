@@ -1,8 +1,6 @@
 # 图模型与执行引擎设计
 
-> Status: active（**已通过 Plan 26-27 对接，为唯一执行路径**）
-> Created: 2026-05-19
-> Updated: 2026-05-25（更新定位：明确图模型从 StreamModel 构造，双入口描述）
+> Status: active（**图模型为唯一执行路径**）
 > Parent: `01-architecture-baseline.md` §4（执行模型）
 
 ## 1. 定位
@@ -55,7 +53,7 @@ DataStream API         StreamGraph               JobGraph                    Tas
 
 ## 3. StreamGraph：逻辑拓扑
 
-> **实现状态**：已完成。StreamGraphGenerator 可正确处理 SourceTransformation、OneInputTransformation、SinkTransformation、PartitionTransformation、UnionTransformation（WI6）五种类型。
+StreamGraphGenerator 可正确处理 SourceTransformation、OneInputTransformation、SinkTransformation、PartitionTransformation、UnionTransformation 五种类型。
 
 ### 3.1 数据结构
 
@@ -75,7 +73,7 @@ DataStream API         StreamGraph               JobGraph                    Tas
 | `OneInputTransformation` | 递归处理 input → 创建 StreamNode（含 keySelector、operatorFactory）→ 创建 StreamEdge（forward，null partitioner） |
 | `SinkTransformation` | 递归处理 input → 创建 StreamNode（用 SinkOperatorFactory 包装 SinkFunction）→ 创建 StreamEdge → 注册为 sinkID |
 | `PartitionTransformation` | 递归处理 input → 创建 StreamNode（用 PartitionOperatorFactory 占位）→ 创建 StreamEdge（**在入边上设置 partitioner，出边为 forward/null partitioner**） |
-| `UnionTransformation`（WI6） | 递归处理**每个**输入 → 创建 StreamNode（`StreamUnionOperator` pass-through 真实执行顶点，链边界）→ **每个输入各建一条 StreamEdge** → 注册为 unionID（JobGraph 阶段对 union 目标保留平行边）。数据元素不携带输入溯源；需要区分两条输入的算子（join）用 union 后 keyBy + process 形态 |
+| `UnionTransformation` | 递归处理**每个**输入 → 创建 StreamNode（`StreamUnionOperator` pass-through 真实执行顶点，链边界）→ **每个输入各建一条 StreamEdge** → 注册为 unionID（JobGraph 阶段对 union 目标保留平行边）。数据元素不携带输入溯源；需要区分两条输入的算子（join）用 union 后 keyBy + process 形态 |
 
 **关键点**：PartitionTransformation 在 StreamGraph 中被保留为一个独立节点。这个节点在 JobGraph 阶段会被优化掉（不产生独立的 JobVertex），但它的分区策略信息被保留在 JobEdge 的 `ResultPartitionType` 中。注意 partitioner 被设置在 Partition 节点的**入边**（从上游节点到 Partition 节点），而 Partition 节点的出边始终是 forward（null partitioner）。
 
@@ -87,7 +85,7 @@ DataStream API         StreamGraph               JobGraph                    Tas
 
 ## 4. JobGraph：优化后的执行计划
 
-> **实现状态**：已完成。JobGraphGenerator 实现了算子链识别、JobVertex 创建和 JobEdge 连接。Invokable 是 placeholder。
+JobGraphGenerator 实现了算子链识别、JobVertex 创建和 JobEdge 连接。Invokable 是 placeholder。
 
 ### 4.1 核心优化：算子链融合
 
@@ -155,15 +153,15 @@ buildChain(currentNode, chain, processedNodes)
 
 遍历 StreamGraph 的所有 StreamEdge，如果 source 和 target 属于**不同的 JobVertex**（即不在同一条链中），则创建一条 JobEdge。同一条链内的 StreamEdge 不产生 JobEdge（算子间通过 ChainingOutput 直接调用）。
 
-**union 顶点的平行边例外（WI6）**：目标顶点为 union 节点时，每条声明的 StreamEdge 各建一条 JobEdge（不做顶点对去重）——union 顶点按声明边数消费输入通道，self-union（同一上游声明两条边入同一 union）每条边一条独立数据管道。非 union 目标维持顶点对去重：链内扇入（同链两个上游节点汇入同一目标）若不去重会导致元素双写。配套裁定：
+**union 顶点的平行边例外**：目标顶点为 union 节点时，每条声明的 StreamEdge 各建一条 JobEdge（不做顶点对去重）——union 顶点按声明边数消费输入通道，self-union（同一上游声明两条边入同一 union）每条边一条独立数据管道。非 union 目标维持顶点对去重：链内扇入（同链两个上游节点汇入同一目标）若不去重会导致元素双写。配套裁定：
 
 - 平行边的 partition matrix 键控用 `IdentityHashMap`（JobEdge 的 equals 是顶点对+partitionType，平行边 equals 相等但必须各自持独立 matrix）；
 - remote 传输的 topic 名对平行边加 `#序号` 消歧（仅重复对出现时，既有拓扑 topic 名不变）；
-- 多入边顶点的 gate 流控配置：两条入边都声明 EdgeConfig 时四字段值必须一致否则 fail-fast（`ERR_STREAM_INVALID_ARG`）；undeclared 边让位于 declared 边（文档化继承）——与 WI6 前「静默取首边」的区别在于 declared 间冲突不再被吞。
+- 多入边顶点的 gate 流控配置：两条入边都声明 EdgeConfig 时四字段值必须一致否则 fail-fast（`ERR_STREAM_INVALID_ARG`）；undeclared 边让位于 declared 边（文档化继承）——相对早期「静默取首边」行为，declared 间冲突不再被吞。
 
 ## 5. Task 与 TaskExecutor：运行时执行
 
-> **实现状态**：Task 和 TaskExecutor 已实现。但 Invokable 的 invoke() 是 placeholder（只做 open/close，不实际读取输入或处理数据）。对接时需要实现 RecordWriter/RecordReader/InputGate 等数据交换组件。
+> **实现状态**：Task 和 TaskExecutor 已具备。但 Invokable 的 invoke() 是 placeholder（只做 open/close，不实际读取输入或处理数据）。对接时需要实现 RecordWriter/RecordReader/InputGate 等数据交换组件。
 
 ### 5.1 Task
 
@@ -250,7 +248,6 @@ TaskExecutor:
 
 ## 7. 执行路径统一
 
-> **Updated: 2026-05-22** — 去除双执行路径，`execute()` 统一走图模型路径。
 
 `execute()` 内部直接委托给图模型执行路径（Transformation → StreamGraph → JobGraph → Task → TaskExecutor）。历史上曾存在"快速路径"（直接折叠 Transformation 为算子链，单线程同步执行），但因其不支持 checkpoint、watermark、savepoint，且与图模型路径的算子生命周期假设不同，已统一移除。
 
@@ -265,7 +262,7 @@ TaskExecutor:
 | Watermark | 已集成（TimestampsAndWatermarksOperator 插入算子链） |
 | 适用场景 | 所有流处理管线 |
 
-### 7.1 多链管线支持（Plan 27 实现）
+### 7.1 多链管线支持
 
 图模型路径支持**单链和多链管线**。数据交换组件（RecordWriter / RecordReader / InputGate / ResultPartition / InputChannel）基于 `BlockingQueue` 实现同进程内 Task 间数据传递。`GraphExecutionPlan` 负责拓扑排序和数据交换通道创建。`StreamTaskInvokable` 根据 Task 在 JobGraph 中的位置扮演 SOURCE / MIDDLE / SINK / SELF_CONTAINED 四种角色。
 
@@ -310,9 +307,8 @@ CheckpointPlan（传入 CheckpointCoordinator）
 
 ## 9. 对接所需的工作
 
-> **Updated: 2026-05-22** — 执行路径已统一，`execute()` 内部直接走图模型路径。
 
-### 已完成（Plan 26）
+### 已具备能力
 
 1. ✅ **execute() 走图模型路径**（单链管线）
    - 收集所有 SinkTransformation
@@ -335,7 +331,7 @@ CheckpointPlan（传入 CheckpointCoordinator）
 
 ### 已完成
 
-以下组件已在 Plan 26-27 中实现：
+以下组件已具备：
 
 2. **数据交换组件**（解锁多链管线）
    - `RecordWriter<T>`：按 partitioner 将记录分发到对应 ResultPartition
@@ -350,14 +346,14 @@ CheckpointPlan（传入 CheckpointCoordinator）
 
 ## 10. 已知限制
 
-1. ~~**Invokable 是 placeholder**~~ — Plan 26 已实现 `StreamTaskInvokable`，支持四种角色
-2. ~~**无数据交换实现**~~ — Plan 27 已实现 RecordWriter/RecordReader/InputGate/ResultPartition/InputChannel
-3. ~~**无拓扑调度**~~ — Plan 27 已实现 `GraphExecutionPlan` 拓扑排序
+1. ~~**Invokable 是 placeholder**~~ — `StreamTaskInvokable` 已具备，支持四种角色
+2. ~~**无数据交换实现**~~ — RecordWriter/RecordReader/InputGate/ResultPartition/InputChannel
+3. ~~**无拓扑调度**~~ — `GraphExecutionPlan` 拓扑排序已具备
 4. **PartitionTransformation 在 StreamGraph 中保留为独立节点** — 它在 JobGraph 阶段不产生独立 vertex，但其 partitioner 信息被传递到 JobEdge。如果 PartitionTransformation 的前后节点被链化到不同 vertex，分区逻辑才能生效；如果它们被链化到同一 vertex，partitioner 信息被忽略
 5. **并行度固定为 1** — 当前所有 Transformation 的 parallelism 默认为 1。图模型路径支持 parallelism > 1 的拓扑结构，但数据交换组件需要按 parallelism 创建对应的 RecordWriter 分区
 6. **Invokable 与 Task 重复管理 OperatorChain 生命周期** — `Task.run()` 在 finally 块中调用 `closeOperatorChains()`，而 placeholder `Invokable.invoke()` 内部也调用 `operatorChain.open()` 和 `operatorChain.close()`。实际的 Invokable 实现不应自行管理链生命周期，应交给 Task 统一处理
 
-## 11. 任务终态语义（plan 1326-2 Phase 3，AR-7/AR-8）
+## 11. 任务终态语义
 
 四条 invoke 路径（SOURCE/MIDDLE/SINK/SELF_CONTAINED）共享同一终态契约：
 
@@ -366,9 +362,9 @@ CheckpointPlan（传入 CheckpointCoordinator）
 | 有界输入 EOS（inputGate.isAllFinished / source run 正常返回） | 执行 | 关闭（SOURCE/MIDDLE） | 有界完整流，下游可提交 |
 | 协作取消（mailbox cancel mail / isCancelled） | **跳过** | **保留**（MIDDLE 不 closeOutputWriters） | 截断流不得伪装完整；producer-region restart 需要开放分区 |
 | 线程中断（interrupt） | **跳过** | **保留** | 同上 |
-| 异常 / Error | **跳过** | **保留** | `成功守卫 = inputError==null && exitReason==EOS`——Error 抛出时 exitReason 为 null，自动落失败保留（AR-16 顺手对齐） |
+| 异常 / Error | **跳过** | **保留** | `成功守卫 = inputError==null && exitReason==EOS`——Error 抛出时 exitReason 为 null，自动落失败保留） |
 
-- `processInputGate` 返回 `InputLoopExitReason`（END_OF_STREAM / CANCELLED / INTERRUPTED）——此前三种出口无差别 `break`，MIDDLE/SINK 对取消也执行成功终态 + 无条件 EOS（AR-7 缺陷）。
-- **finish 先于 MAX_WATERMARK（AR-8，四路径一致）**：`operatorChain.finish()`（链内缓冲算子 flush 尾批）先执行，`processWatermark(MAX_WATERMARK)`（触发最终窗口）后执行——SOURCE/SELF_CONTAINED 既有顺序，MIDDLE/SINK 2026-09-04 对齐（此前反向导致尾批错过最终窗口）。
+- `processInputGate` 返回 `InputLoopExitReason`（END_OF_STREAM / CANCELLED / INTERRUPTED）——此前缺陷为三种出口无差别 `break`（MIDDLE/SINK 对取消也执行成功终态 + 无条件 EOS），已修复：现按出口原因区分处理。
+- **finish 先于 MAX_WATERMARK（四路径一致）**：`operatorChain.finish()`（链内缓冲算子 flush 尾批）先执行，`processWatermark(MAX_WATERMARK)`（触发最终窗口）后执行——SOURCE/SELF_CONTAINED 既有顺序，MIDDLE/SINK 已对齐（此前反向导致尾批错过最终窗口）。
 - 取消路径正常返回（不抛异常）——SubtaskTask 状态机 CANCELING→CANCELED（非 FAILED）。
 - 回归锚点：`TestStreamTaskTerminalSemantics`（core，含四路径一致性）、`TestCheckpointAbortCancelChainE2E`（runtime：coordinator abort → 生产 handler → cancel → 下游无 EOS 全链路）。

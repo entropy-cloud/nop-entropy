@@ -1,7 +1,5 @@
 # AggregationContext & BizModel Split Design
 
-> Status: completed
-> Last Reviewed: 2026-07-22
 
 ## Decision 1: AggregationContext → AggregationHelper + extracted resolvers
 

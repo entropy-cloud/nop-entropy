@@ -52,7 +52,7 @@
 | **字段级变更日志（ChangeLog）** | 实体加 `tagSet="audit"` → 自动记字段级 old→new 到 `NopSysChangeLog`；列加 `tagSet="no-audit"` 排除 | **`../03-runbooks/audit-field-changes.md`**（声明式开关 / 查询历史 / TTL / 反模式） |
 | **通用 ORM 拦截器（应用层 trigger）** | 注册 `IOrmInterceptor` 或写 `orm-interceptor.xml` 配置式回调（per-entity + 8 hook + XPL） | **`../03-runbooks/orm-interceptor-trigger.md`**（trigger 概念 / 两种实现 / 与 BizModel 钩子选型） |
 
-## DB 行协调原语并发契约（MA-01，plan 2525）
+## DB 行协调原语并发契约
 
 nop-sys-dao 三类 DB 行协调原语（分布式锁 / 集群选主 / 事件队列租约）统一遵循**条件写/fencing 纪律**：
 
@@ -74,7 +74,7 @@ long nextVal = sequenceGenerator.generateLong("order_seq", false);
 
 实现 `SysSequenceGenerator` 的并发与性能模型（cacheSize 批量取号 / DB 行锁 / snowflake/uuid 兜底 / `REQUIRES_NEW` 独立事务不被外层回滚），以及业务编码规则的完整用法，见 **`../03-runbooks/generate-business-code.md`**。
 
-**默认回退路径语义（MA-05，plan 2525）**：未知序列名回退 `SEQ_DEFAULT` 时按 seqName 各建独立 item（配置快照同源、取值流仍来自 SEQ_DEFAULT 行、锁对象独立）——一个冷门序列的 DB 慢不再拖住全部默认序列取号。DB 环节有独立超时上限 `nop.sys.seq.sync-db-timeout`（默认 10000ms，经代理上下文 callExpireTime 传导到语句超时，取号失败显式抛出）；`clearCache`/`removeCache` 同步失效回退项缓存（管理端回拨 nextValue 即时生效，无 TTL 兜底窗）。
+**默认回退路径语义**：未知序列名回退 `SEQ_DEFAULT` 时按 seqName 各建独立 item（配置快照同源、取值流仍来自 SEQ_DEFAULT 行、锁对象独立）——一个冷门序列的 DB 慢不再拖住全部默认序列取号。DB 环节有独立超时上限 `nop.sys.seq.sync-db-timeout`（默认 10000ms，经代理上下文 callExpireTime 传导到语句超时，取号失败显式抛出）；`clearCache`/`removeCache` 同步失效回退项缓存（管理端回拨 nextValue 即时生效，无 TTL 兜底窗）。
 
 ## 分布式锁
 
@@ -100,7 +100,7 @@ if (lock.tryLockWithLease(0, expireTime)) {
 }
 ```
 
-> **勘误记录（P1-3.5-001，plan 2383）**：本文档历史版本记载的唯一入口 `ILockService` 全仓不存在（文档→API→装配三层断裂）；真实入口即上述 `IResourceLockManager`。相关死装配族见审计 P2-3.5-008/009（台账行）。
+> **勘误**：历史文档曾记载的唯一入口 `ILockService` 全仓不存在；真实入口即上述 `IResourceLockManager`。
 
 ## 事件队列
 

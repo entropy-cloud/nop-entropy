@@ -62,7 +62,7 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 
 - `partialMatches` 与 `completedMatches` 都必须计入（两者都持有 `previousBufferEntry` 引用）。
 - 边上的引用计数是**跨记录存活的持久引用计数**（保护节点出边不被提前 detach），不是访问期临时锁；恢复时不能统一置 0。
-- 节点/事件 ref 为 0 的孤立条目**不自动删除**：保留在图中，validate 记录为可回收候选；删除只由 live 的 release 语义决定。清理策略由 WI5 给出有界方案，不允许无界滞留。
+- 节点/事件 ref 为 0 的孤立条目**不自动删除**：保留在图中，validate 记录为可回收候选；删除只由 live 的 release 语义决定。清理策略须给出有界方案，不允许无界滞留。
 - 重建后 validate 必须校验：所有边 target 存在、无负计数、eventRef 与节点表一致；每个 **非 start** computation state 的 `previousBufferEntry`/`startEventId` 必须存在（start state 两者合法为 null，必须豁免）；v3 另校验结构不变量（每条边的 target.nodeRef ≥ 1、引用非空）；**legacy 投影时**再用旧 `refCounter` 与多重集公式对账（v3 由公式重建，公式重算本身不作为独立不变量）。失败则 fail-fast（§3.4）。
 
 ---
@@ -118,13 +118,13 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 
 - 保留既有 "restoreState 先于 open" 契约（CEP key class 依赖它）；key class/event class 只在阶段 1 恢复，activate 不再重复恢复。
 - 迁移必须 **eager** 在 load 之后、rebuild 之前执行，不能依赖首次 `getState()` 的懒触发（否则 rebuild 可能读到未迁移的值）；因此 descriptor/schema 注册必须先于 migrate。仅当指纹不匹配、需要迁移时才查 `StateMigrationFunction`；无迁移需求时不触发 fail-fast。
-- 当前实现没有 `activate` 钩子；WI4 负责定义宿主（例如 operator open 尾部的受保护生命周期阶段），WI5 把 CEP 的 PT timer 再武装从 `open()` 前段移到 activate；event-time timer 台账在 validate 后排水。
+- 当前实现没有 `activate` 钩子；宿主（例如 operator open 尾部的受保护生命周期阶段）需定义（例如 operator open 尾部的受保护生命周期阶段）；CEP 的 PT timer 再武装从 `open()` 前段移到 activate；event-time timer 台账在 validate 后排水。
 - keyed load 到暂存结构后再 swap；禁止先 `clear()` 再逐 state 校验（现有 `MemoryStateSerDe.restoreState` 的 clear-before-validate 属需修复的失败原子性缺陷）。
 
 ### 3.4 失败原子性
 
 - load/migrate/rebuild/validate 任一阶段失败：任务失败，按现有全局恢复路径处理；**恢复点是 latest durable epoch**，不是"上一 durable epoch"（引擎不提供隐式 older-epoch 选择；需要更早恢复必须使用显式 savepoint）。
-- 不允许"部分重建 + 继续处理"；validate 失败不得把不完整状态留在可运行 backend 中（staging swap 或失败即丢弃 backend 实例，具体机制由 WI4 裁定）。
+- 不允许"部分重建 + 继续处理"；validate 失败不得把不完整状态留在可运行 backend 中（staging swap 或失败即丢弃 backend 实例，具体机制在实施时裁定）。
 - 单条损坏记录与结构性 schema/版本错误的语义分开：结构性错误 fail-fast；现有 checkpoint-design §2.11.4 对 channel state 的 best-effort skip 维持不变，不在本设计范围。
 
 ### 3.5 CEP durable schema（v3）
@@ -167,13 +167,13 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 | 传输/线协议 | `ClassNameValidator`（`StreamElementCodec` 等） | 独立 baseline | **不随状态面放宽**；与 `StreamDeserializationFilter` 不是同一配置 |
 
 - 旧键不是新键的“只读别名”：两者默认值可以相同，但语义与生命周期独立；任何合并都必须显式说明放宽面与安全评估。
-- **已知缺口（本设计范围外，WI7 认领）**：`PollingJdbcMessageService` 的 JDBC message 路径使用裸 `ObjectInputStream.readObject()`，当前没有 `ObjectInputFilter`；要么在 WI7 补 filter + 负向测试，要么在“明确不认领”中登记为已接受缺口，不能声称“传输面已有 baseline”。
+- **已知缺口（本设计范围外的已知缺口）**：`PollingJdbcMessageService` 的 JDBC message 路径使用裸 `ObjectInputStream.readObject()`，当前没有 `ObjectInputFilter`；要么补 `ObjectInputFilter` + 负向测试，要么在“明确不认领”中登记为已接受缺口，不能声称“传输面已有 baseline”。
 - **写读对称**：写侧与读侧使用同一 v3 状态白名单与同一 typed 错误码；容器元素类型在 encode 时也做校验；未声明类型在 write 侧 fail-fast，不生产不可恢复 checkpoint。
 - **类加载**：白名单通过后先 `Class.forName`，失败再尝试 TCCL（线程上下文类加载器）；两处失败均 typed 错误，不静默回退。
 - **custom codec 信任边界**：显式注册的 `IStateCodec` 是受信代码，平台不保证其内部反序列化安全；内置 codec 强制白名单。
 - **JSON 多态类型标签**：现有 namespace 编码依赖 `@type`（如 `TimeWindow`/`GlobalWindow`/`VoidNamespace`）；v3 必须定义**内置允许集**（这些引擎类型 + 内置容器/DTO），用户类型必须显式注册后才允许出现；未注册的 `@type` typed reject。
-- **容器元素类型**（R5-ST-05）：沿 §3.2 的 MapState/ListState codec 契约恢复元素类型，禁止“读侧 WARN + JSON-native”作为默认降级；无法解析时 fail-fast。
-- **文档契约**：第三方包或非白名单 `io.nop.*` 应用包使用自定义状态类型时，必须配置前缀或注册 codec；owner doc 记录配置键、失败语义与示例（WI36 回写）。
+- **容器元素类型**：沿 §3.2 的 MapState/ListState codec 契约恢复元素类型，禁止“读侧 WARN + JSON-native”作为默认降级；无法解析时 fail-fast。
+- **文档契约**：第三方包或非白名单 `io.nop.*` 应用包使用自定义状态类型时，必须配置前缀或注册 codec；owner doc 记录配置键、失败语义与示例（owner doc 回写）。
 
 ### 3.7 后端编码能力
 
@@ -189,7 +189,7 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 | `custom` | 支持用户注册 codec | 是 | 实现后支持 |
 | `derived-rebuild` | 恢复阶段调用 rebuild unit | 是 | 是 |
 
-**incremental checkpoint 不属于 codec 能力**：它是 checkpoint 存储/快照格式能力。v3 初版的规则是：增量 SST 的 value 字节必须与所选 codec 一致，但当前 segment 描述只有 `codec=identity`/schemaVersion，没有 per-state codecId；因此在 v3 初版中，**非 JSON codec 与增量 checkpoint 组合必须在部署/启动期 typed fail-fast**；JSON codec + 增量的 migrate/validate 语义也必须在 WI6 明确（固定 schema 版本、禁止迁移，或把增量排除出 v3 兼容面）。per-segment codec/格式版本另立设计。
+**incremental checkpoint 不属于 codec 能力**：它是 checkpoint 存储/快照格式能力。v3 初版的规则是：增量 SST 的 value 字节必须与所选 codec 一致，但当前 segment 描述只有 `codec=identity`/schemaVersion，没有 per-state codecId；因此在 v3 初版中，**非 JSON codec 与增量 checkpoint 组合必须在部署/启动期 typed fail-fast**；JSON codec + 增量的 migrate/validate 语义也须明确（固定 schema 版本、禁止迁移，或把增量排除出 v3 兼容面）。per-segment codec/格式版本另立设计。
 
 校验时机：构建期校验 model requirement；部署/运行期校验所选后端能力。不允许"配置了 RocksDB 却静默降级为 Memory"。
 
@@ -199,7 +199,7 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 - **写入**：新写路径只写 v3；每个 keyed state family 的 snapshot 记录 `codecId`、`schemaVersion`、`schemaChecksum`；operator state 沿用现有 JSON。
 - **读取分派**：由 **manifest 的 `stateFormatVersion` + per-state `codecId` 是否存在**决定，不依赖 payload 内容触发 Java 反序列化。v2（`stateFormatVersion ≤ 2`、无 codecId）：按 stateName/family 选择 legacy 或 JSON reader，其中 `__java_bytes__` 只作为 legacy reader 内部的格式校验 marker；v3（`stateFormatVersion = 3`、有 codecId）：按 codecId 分派。restore context 必须显式携带 formatVersion，从 manifest 下传到 keyed state restore；高版本 → `ERR_STREAM_CHECKPOINT_FORMAT_VERSION_UNSUPPORTED`。
 - **stateName**：v3 保持 live 名称（§3.5）；任何重命名必须提供 alias 映射 + "快照中存在但本作业未声明 state" fail-fast，并有 v2 CEP fixture 覆盖。
-- **迁移**：`StateMigrationFunction` 作用于逻辑值（decode 后、rebuild 前）；选择依据为 `codecId + schemaVersion + checksum`；生产路径必须注入 `StreamComponents` 注册表（当前只有测试注入，见 roadmap WI8）。
+- **迁移**：`StateMigrationFunction` 作用于逻辑值（decode 后、rebuild 前）；选择依据为 `codecId + schemaVersion + checksum`；生产路径必须注入 `StreamComponents` 注册表（当前只有测试注入，生产注入面见 AI 开发记录区对应 roadmap）。
 - **fixture**：v2 fixture 必须包含 CEP 的 `__java_bytes__` 状态（现有 legacy fixture 只有 source job，不足以证明 CEP legacy 恢复）；v3 fixture 同时入库；跨版本测试成为门禁。
 - **回滚**：旧引擎读 v3 必须 typed reject，不承诺降级；发布说明写明。
 
@@ -235,12 +235,12 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 
 | 文档 | 关系 | 回写动作（完成状态） |
 |---|---|---|
-| `state-management-design.md` §6 | 本档补充并取代其"唯一序列化实现是 JsonTool / 内存快照零序列化 / 所有持久化结构 JSON round-trip"的表述 | 已加目标模型指针、校正序列化/迁移/codecId 表述；最终一致性回写归 WI8 |
+| `state-management-design.md` §6 | 本档补充并取代其"唯一序列化实现是 JsonTool / 内存快照零序列化 / 所有持久化结构 JSON round-trip"的表述 | 已加目标模型指针、校正序列化/迁移/codecId 表述 |
 | `cep-design.md` §5.3 / §8 | 本档补全 CEP 状态依赖与已知限制 | 已加 §5.3.1（live stateName、event queue、多重集引用计数重建）；RocksDB 限制标注为 v3 前 |
-| `checkpoint-design.md` §2.6/§8.4.1 | 本档补充 Serializer Fingerprint 的 codec 维度与 v3 版本语义 | §2.6 已加 v3 目标段、§8.4.1 已加 codecId/schemaVersion；lazy migrate 与 fingerprint 匹配规则的最终改写归 WI8 |
+| `checkpoint-design.md` §2.6/§8.4.1 | 本档补充 Serializer Fingerprint 的 codec 维度与 v3 版本语义 | §2.6 已加 v3 目标段、§8.4.1 已加 codecId/schemaVersion；lazy migrate 与 fingerprint 匹配规则的最终改写以 live 实现为准 |
 | `ai-dev/design/nop-stream/README.md` | 索引与 CEP 状态模型条目 | 已更新 |
-| `00-vision.md` §三 #3、§八 #12 | 本档不改变约束，只新增 §3.9 候选不变量 | 是否入 vision 由 WI2 裁定 |
-| `checkpoint-engine-convergence.md` | DIV 项与本设计无直接冲突；v3 迁移须保持双驱动面一致（差分门继续适用） | 实施时按 roadmap WI15/WI31 复核 |
+| `00-vision.md` §三 #3、§八 #12 | 本档不改变约束，只新增 §3.9 候选不变量 | 是否入 vision 由 owner 裁定 |
+| `checkpoint-engine-convergence.md` | DIV 项与本设计无直接冲突；v3 迁移须保持双驱动面一致（差分门继续适用） | 实施时复核 |
 
 ---
 
@@ -250,18 +250,18 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 |---|---|---|
 | Lockable 不在持久化面 | v3 CEP 状态无 `Lockable`/Java 字节；refCounter 由逻辑图重建 | 结构断言 + 序列化格式扫描 |
 | 边引用计数重建 | 按多重集公式逐项相等；覆盖 a→b→c、a,b,b、同一节点同 dewey 多处 lock（optional-final 双锁）、多父边同版本形状；人工置 0 后恢复/继续处理必须红 | `TestCepEdgeRefcountRebuild` + 变异测试 |
-| event queue 恢复 | 事件已入队、watermark 未到时的 checkpoint → 恢复后事件仍被处理；NFA 记录 null + eventQueues 非空、reset 清空 NFA + 未来 bucket 两种合法态不得误 fail-fast | `TestCepBufferedEventRestore` + `TestCepFirstEventBufferedRestore` + `TestCepNfaClearedWithFutureBucketRestore`（memory 先行；RocksDB 在 WI6/WI9 能力就绪后补跑） |
+| event queue 恢复 | 事件已入队、watermark 未到时的 checkpoint → 恢复后事件仍被处理；NFA 记录 null + eventQueues 非空、reset 清空 NFA + 未来 bucket 两种合法态不得误 fail-fast | `TestCepBufferedEventRestore` + `TestCepFirstEventBufferedRestore` + `TestCepNfaClearedWithFutureBucketRestore`（memory 先行；RocksDB 在相应能力就绪后补跑） |
 | 状态名/legacy | v2 CEP fixture（含 `__java_bytes__`）可恢复且匹配结果非空；未知 state 不静默为空 | `TestLegacyCepV2Restore` |
 | per-key rebuild | 多 key 相同 EventId/NodeId 不串线 | 多 key 单测 |
 | 用户类型 | 第三方前缀声明后可 checkpoint/restore；未声明写侧 fail-fast；容器元素写读对称 | 单测 + E2E（memory/rocksdb） |
 | 迁移可达 | 生产路径注入 registry 后迁移生效；未注册 fail-fast；v2→v3 | E2E |
 | 后端能力 | 不支持组合部署期 fail-fast；CEP×RocksDB 全链路绿；非 JSON + incremental fail-fast | 能力矩阵参数化测试 |
 | 恢复原子性 | load/validate 失败不留下可运行的部分状态 | 故障注入 + 断言 backend 状态 |
-| 性能不回退 | 默认 JSON 路径 checkpoint 体积/耗时与 v2 同量级；binary codec 有基准收益 | JMH + 基准门（WI30） |
+| 性能不回退 | 默认 JSON 路径 checkpoint 体积/耗时与 v2 同量级；binary codec 有基准收益 | JMH + 基准门 |
 
 ---
 
-## 七、待 owner 裁定（WI2 清单见 roadmap）
+## 七、待 owner 裁定
 
 1. v3 格式是否保留 v2 写入灰度开关（推荐：只写 v3）。
 2. 用户类型白名单配置键是否合并为单键（推荐：状态面单键；旧键独立、不是别名）。

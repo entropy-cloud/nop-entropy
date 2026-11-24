@@ -12,7 +12,7 @@
 - WI3 nop-stream 试点收敛: `todo`
 - WI4 模块总表（module-groups）瘦身: `done`（2026-11-24；plan/WI 引用归零、全部表行 ≤500 字符、pom 抽查一致；迁移备份 ai-dev/analysis/2026-11/wi4-module-groups-pre-slim-backup.md，标 superseded）
 - WI5 owner doc 与 design 边界清理: `done`（2026-11-24；nop-stream（WI3）+ nop-ai + nop-job：owner doc 去 plan/WI/审计编号与演进叙事，design/nop-ai 与 design/nop-job 全目录去实现状态/日期/进度叙事；doc-links exit 0）
-- WI6 docs-for-ai 内部去重与导航派生标记: `todo`
+- WI6 docs-for-ai 内部去重与导航派生标记: `done`（2026-11-24；INDEX 默认规则节收敛为路由摘要、13 模块清单副本移除、3 个导航 README 加派生视图标记、错误处理/测试/权限抽样去重（service-layer 权限 loader 清单收敛到 auth-and-permissions owner）；doc-links exit 0）
 - WI7 check-doc-ssot.mjs 与 CI 门禁: `todo`
 - WI8 收口审计与规则复盘: `todo`
 - WI9 规范性/时效性分离审计与去历史化: `todo`

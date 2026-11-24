@@ -1,8 +1,7 @@
 # 时间模型与 Watermark 设计
 
 > Status: active（**已对接执行路径**）
-> Created: 2026-05-19
-> Updated: 2026-09-04（plan 1326-2 Phase 4：新增 §11 水位 idleness 跨任务传播与 watermarkInterval 声明接线——AR-9 裁定 D1 方案 (a) 全量实现 / F-04 节点级接线与 root 级 =0；2026-07-25 统一 Timer Service 实现，G16 + G2 timer checkpoint/restore）
+> §11 水位 idleness 跨任务传播与 watermarkInterval 声明接线——D1 方案 (a) 全量实现，节点级接线与 root 级 =0；Timer Service 已统一为单一实现，含 timer checkpoint/restore。
 > Parent: `01-architecture-baseline.md` §4（执行模型）、`window-design.md` §6（Timer Service）
 
 ## 1. 定位
@@ -165,9 +164,9 @@ nop-stream 的多输入 watermark + idle 状态合并由 `IndexedCombinedWaterma
 - `CombinedWatermarkStatus.updateCombinedWatermark()` —— 取所有 active 输入 watermark 的 `Math.min`（木桶效应）；所有输入 idle 时 valve 整体 idle。
 - `updateWatermark(index, ts)` / `updateStatus(index, idle)` —— 按 index 更新单个输入，返回 combined 是否推进。
 
-> **输入数来源裁定（G47）**：`AbstractStreamOperator.processWatermark(mark, index)` / `processWatermarkStatus(status, index)` 中通过 `IndexedCombinedWatermarkStatus.forInputsCount(2)` 创建 valve，**输入数当前为字面量 2**。nop-stream **零 `TwoInputStreamOperator` 实现**、零 `processWatermark1/2` 调用者，故该合并路径在 live 执行中**dormant**（不触发）。裁定：**保留现有 2 输入路径但不在本阶段建造两输入算子或新 valve**（建造无消费者即空壳，违反 Anti-Hollow）；真实输入数来源（基于拓扑输入度）defer 至两输入算子 successor（connect/union/join）。
+> **输入数来源裁定**：`AbstractStreamOperator.processWatermark(mark, index)` / `processWatermarkStatus(status, index)` 中通过 `IndexedCombinedWatermarkStatus.forInputsCount(2)` 创建 valve，**输入数当前为字面量 2**。nop-stream **零 `TwoInputStreamOperator` 实现**、零 `processWatermark1/2` 调用者，故该合并路径在 live 执行中**dormant**（不触发）。裁定：**保留现有 2 输入路径但不在本阶段建造两输入算子或新 valve**（建造无消费者即空壳，违反 Anti-Hollow）；真实输入数来源（基于拓扑输入度）defer 至两输入算子 successor（connect/union/join）。
 >
-> **Anti-Hollow 豁免（显式）**：G47 valve 为**单测级验证 by design**（`TestIndexedCombinedWatermarkStatus` 覆盖 N 输入 min-combine + idleness）；e2e/wiring 验证（运行时生效）显式 defer 至两输入算子 successor——本阶段不要求运行时生效，因无消费者。
+> **Anti-Hollow 豁免（显式）**：该 valve 为**单测级验证 by design**（`TestIndexedCombinedWatermarkStatus` 覆盖 N 输入 min-combine + idleness）；e2e/wiring 验证（运行时生效）显式 defer 至两输入算子 successor——本阶段不要求运行时生效，因无消费者。
 
 ## 6. TimestampsAndWatermarksOperator
 
@@ -203,7 +202,7 @@ core 模块（`nop-stream-core/.../operators/`）中的 `TimestampsAndWatermarks
 
 ## 7. 与执行路径的集成
 
-> **Updated: 2026-05-22** — 统一执行路径后，TimestampsAndWatermarksOperator 在 `execute()` 中自动插入。
+统一执行路径后，TimestampsAndWatermarksOperator 在 `execute()` 中自动插入。
 
 `execute()` 通过图模型路径执行时，`TimestampsAndWatermarksTransformation` 在 StreamGraph 生成阶段被正确处理，`TimestampsAndWatermarksOperator` 作为 Source 和下游算子之间的独立节点插入算子链：
 
@@ -235,11 +234,11 @@ Source → TimestampsAndWatermarksOperator → Map → Window → Sink
 1. **多输入 watermark 合并 dormant** — `IndexedCombinedWatermarkStatus`（N-capable）与 `AbstractStreamOperator` 的 2 输入路径已存在且 valve 数学有单测覆盖，但 nop-stream 无 `TwoInputStreamOperator` 消费者，故运行时不触发。e2e 验证 defer 至两输入算子 successor（见 §5.4 裁定 + Anti-Hollow 豁免）。
 2. **Watermark 对齐未实现** — `withWatermarkAlignment()` 接口存在，但 `WatermarksWithWatermarkAlignment` 内部需要 Coordinator 通信，nop-stream 无此基础设施。
 3. **CEP 的 currentWatermark() 返回 Long.MIN_VALUE** — CEP 使用独立执行路径，不感知 watermark 推进。FraudDetectionDemo 通过 `advanceTime()` 直接使用传入的 timestamp 绕过。
-4. **WatermarkOutputMultiplexer 未接线** — source 侧多 split 合并的 `WatermarkOutputMultiplexer` 仅被自身单测引用，未接入执行路径；若 Stage 49 source split 需要，再接入。
+4. **WatermarkOutputMultiplexer 未接线** — source 侧多 split 合并的 `WatermarkOutputMultiplexer` 仅被自身单测引用，未接入执行路径；若 source split 需要则再接入。
 
-## 10. 统一 Timer Service（G16 + G2）
+## 10. 统一 Timer Service
 
-> **Updated: 2026-07-25** — 合并 `HeapInternalTimerService` 与 `WindowOperatorTimerService` 为单一实现，并增加 timer snapshot/restore。
+合并 `HeapInternalTimerService` 与 `WindowOperatorTimerService` 为单一实现，并增加 timer snapshot/restore。
 
 ### 10.1 统一实现
 
@@ -287,9 +286,9 @@ public class HeapInternalTimerService<K, N> implements InternalTimerService<N>
 
 **CepOperator 兼容性**：`snapshotTimers()`/`restoreTimers()` 仅添加到 `HeapInternalTimerService` 具体类，**不**添加到 `InternalTimerService<N>` 接口。CepOperator 的匿名 `InternalTimerService<VoidNamespace>` 实现不受影响（它有自己的 bypass 持久化机制）。
 
-### 10.3 处理时间 Timer 生产接线（2026-08-13，plan `2026-08-13-0132-1`）
+### 10.3 处理时间 Timer 生产接线
 
-> **Updated: 2026-08-13** — 处理时间 timer 从"仅测试注入/生产零驱动"变为生产真实接线（P0-01/P1-02 族，运行时服务注入完整性）。
+处理时间 timer 为生产真实接线（运行时服务注入完整性契约）。
 
 **四环节接线契约**（缺一即 PT timer 不触发，anti-hollow）：
 
@@ -304,9 +303,9 @@ public class HeapInternalTimerService<K, N> implements InternalTimerService<N>
 
 **驱动缺失显式行为**：`WindowOperator.open()` 对非事件时间 assigner 且无 PTS 时 WARN（"will never fire"）；`CepOperator` 无 PTS 时 open WARN（cache-stats timer 不注册）、PT 模式 processElement 显式抛异常。
 
-## 11. 水位 idleness 跨任务传播与 watermarkInterval 声明接线（plan 1326-2 Phase 4）
+## 11. 水位 idleness 跨任务传播与 watermarkInterval 声明接线
 
-### 11.1 D1 裁定：AR-9 idleness 实现范围
+### 11.1 裁定：idleness 实现范围
 
 **裁定：方案 (a) 全量实现**——`WatermarkStatus` 跨任务透传 + `InputGate` 按 Flink `StatusWatermarkValve` 语义维护 per-channel idle 状态并在 min 合并时排除 idle 通道。
 
@@ -326,7 +325,7 @@ public class HeapInternalTimerService<K, N> implements InternalTimerService<N>
 
 下游算子链内转发既有（`ChainingOutput.emitWatermarkStatus` → `processWatermarkStatus`），未改动。
 
-### 11.3 watermarkInterval 声明接线（F-04）
+### 11.3 watermarkInterval 声明接线
 
 - **节点级**（`<timestampsAndWatermarks watermarkInterval="...">`）：`DataStream.assignTimestampsAndWatermarks(strategy, interval)` 新增双参重载（单参版回落 env 级），`AdvancedTransforms` 把声明值传入——节点级声明真实生效（0 = 逐事件发射，>0 = 限频+周期 timer；运行时语义见 §6）。主修方向选定接线而非 fail-fast：quickstart 两拓扑声明 `watermarkInterval="0"`（非默认值），fail-fast 分支会击穿 P-REQ-25 验收物。
 - **root 级 `=0`**：`StreamModelDslBuilder` 的 `>0` 守卫改 `>=0`——显式 0（逐事件）不再被静默丢弃。

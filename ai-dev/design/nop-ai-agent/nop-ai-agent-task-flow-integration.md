@@ -1,9 +1,6 @@
 # nop-task DAG 集成设计（团队任务 → nop-task 工作流图 + 依赖序同步编排）
 
-> Status: landed
-> Last Reviewed: 2026-06-18
-> Owner plan: `ai-dev/plans/233-nop-ai-agent-task-flow-dag-integration.md`（Work Item: `L4-nop-task-dag-integration`）
-> Related: `nop-ai-agent-multi-agent.md` §「Agent 作为 Nop Flow 节点类型」、`nop-ai-agent-actor-runtime-vision.md` §8.2 / §2.2（ITaskStep + Decorator）、`nop-ai-agent-orchestrator-auto-spawn.md`（plan 238 编排器 auto-spawn 集成，扩展决策 4 无已绑定成员路径）
+> Related: `nop-ai-agent-multi-agent.md` §「Agent 作为 Nop Flow 节点类型」、`nop-ai-agent-actor-runtime-vision.md` §8.2 / §2.2（ITaskStep + Decorator）、`nop-ai-agent-orchestrator-auto-spawn.md`（编排器 auto-spawn 集成，扩展决策 4 无已绑定成员路径）
 
 ## 1. 定位
 
@@ -11,7 +8,7 @@
 
 这是 roadmap §4 Layer 4 验收标准「多 Agent 任务可以通过 Flow / Task 组织」的核心落地切片。本设计回应 carry-over 中反复标注的「nop-task 模块集成裁定」决策点，给出最终裁定。
 
-团队任务持久化、团队生命周期、成员绑定、团队 ACL 在本设计之前已由既有 plan（225 / 227 / 228 / 230 / 231）落地。本设计在其之上叠加 DAG 编排能力，**不改既有契约**（编排器只读消费 `IAgentEngine` / `ITeamTaskStore` / `ITeamManager`）。
+团队任务持久化、团队生命周期、成员绑定、团队 ACL 在本设计之前已由既有交付落地。本设计在其之上叠加 DAG 编排能力，**不改既有契约**（编排器只读消费 `IAgentEngine` / `ITeamTaskStore` / `ITeamManager`）。
 
 ## 2. 设计决策
 
@@ -44,13 +41,13 @@ nop-ai-agent 新增 `nop-task-core` 编译依赖（单向，`nop-ai-agent → no
 - 委派成员 agent 与既有 `call-agent` / 团队执行模式一致。
 - 分钟/小时级长时异步编排、跨进程图执行为独立 successor（异步团队通信工具 + DB 共享任务已为该场景存在）。
 
-### 决策 4：节点 → 成员 agent 解析 — 消费已绑定成员，无已绑定成员在图运行期 auto-spawn（plan 238）
+### 决策 4：节点 → 成员 agent 解析 — 消费已绑定成员，无已绑定成员在图运行期 auto-spawn
 
 编排器对每个任务节点执行时，经 `ITeamManager` 反查团队**已绑定**成员会话，将任务委派给对应成员 agent 执行。解析策略（在图**构建期**运行）：优先 `TeamTask.claimedBy`；未 claim 时按团队成员花名册解析（优先 MEMBER 角色，回退任意已绑定成员）。**已绑定成员的团队：bound 路径逐行不变（零回归）**。
 
-**无已绑定成员的节点（plan 238 扩展）**：`resolveMember` 不再在构建期 fail-fast，而是返回 null，构建期为该节点选择运行期 spawn 执行型 step；真正的成员 agent spawn 发生在**图运行期**（该节点被 nop-task DAG 调度器触发时），经注入的 `IMemberSpawner`（plan 237 契约复用原样）基于团队声明式 `TeamMemberSpec.agentModel` spawn 一个成员 agent 执行该任务。spawn 在节点运行期而非构建期发生，以保持 DAG 依赖顺序（被依赖任务仍在其前驱完成后才 spawn-执行）。`IMemberSpawner` 经 orchestrator 构造器/setter 注入（wire-at-consumer，null-safe→`NoOpMemberSpawner` shipped 默认）。
+**无已绑定成员的节点（扩展）**：`resolveMember` 不再在构建期 fail-fast，而是返回 null，构建期为该节点选择运行期 spawn 执行型 step；真正的成员 agent spawn 发生在**图运行期**（该节点被 nop-task DAG 调度器触发时），经注入的 `IMemberSpawner`（契约复用原样）基于团队声明式 `TeamMemberSpec.agentModel` spawn 一个成员 agent 执行该任务。spawn 在节点运行期而非构建期发生，以保持 DAG 依赖顺序（被依赖任务仍在其前驱完成后才 spawn-执行）。`IMemberSpawner` 经 orchestrator 构造器/setter 注入（wire-at-consumer，null-safe→`NoOpMemberSpawner` shipped 默认）。
 
-**诚实失败契约**：无已绑定成员 + NoOp shipped 默认 spawner = 节点运行期诚实 fail（`NO_SPAWN`→抛异常→图短路→`execute()` 返回 `TeamTaskFlowResult{success=false}`，失败任务留 CLAIMED 非 abandon）。这是相对 plan 233 baseline 的**有意 API 契约变更**：pre-238 无已绑定成员 = `execute()` 在构建期**抛 `NopAiAgentException`**；plan 238 后 = 运行期 step 内抛异常、被既有 try/catch 捕获 → `execute()` 返回 `TeamTaskFlowResult{success=false}`（业务语义「无已绑定成员 = 诚实失败」不变，仅可观测形态 throw→return-failed-result）。详见 `nop-ai-agent-orchestrator-auto-spawn.md`。
+**诚实失败契约**：无已绑定成员 + NoOp shipped 默认 spawner = 节点运行期诚实 fail（`NO_SPAWN`→抛异常→图短路→`execute()` 返回 `TeamTaskFlowResult{success=false}`，失败任务留 CLAIMED 非 abandon）。这是相对 baseline 的**有意 API 契约变更**：pre-existing 无已绑定成员 = `execute()` 在构建期**抛 `NopAiAgentException`**；现 = 运行期 step 内抛异常、被既有 try/catch 捕获 → `execute()` 返回 `TeamTaskFlowResult{success=false}`（业务语义「无已绑定成员 = 诚实失败」不变，仅可观测形态 throw→return-failed-result）。详见 `nop-ai-agent-orchestrator-auto-spawn.md`。
 
 ## 3. 合成 sink 节点（拓扑完整性）
 
@@ -62,7 +59,7 @@ nop-task 图在其任一 **exit 节点**完成时即 resolve 整图 future 并�
 
 某节点成员 agent 执行失败（抛异常或返回非 completed 终态）时，节点步骤抛出异常。该异常经 `GraphTaskStep` 调度器传播：整图 future 异常完成、取消令牌触发、后继节点的 `waitFuture` 异常完成 → 后继节点不执行（依赖序失败传播）。编排器捕获异常并返回**失败结果**（`success=false` + 失败 taskId + 被跳过的后继 taskId），而非静默成功。失败任务保留在 CLAIMED 态（不自动 abandon），重试/恢复为独立 successor（`L4-retry-recovery-mode`）。
 
-**plan 238 补充**：无已绑定成员节点的运行期 spawn 执行（`SpawnMemberAgentTaskStep`）遵循同一失败模型——spawn 失败（DISPATCHED 非 completed / NO_SPAWN / SPAWN_FAILED / spawner 抛异常）= 抛异常 + 任务留 CLAIMED（非 daemon 的 abandon），与 bound-member 节点（`MemberAgentTaskStep`）失败后任务状态一致。
+**补充**：无已绑定成员节点的运行期 spawn 执行（`SpawnMemberAgentTaskStep`）遵循同一失败模型——spawn 失败（DISPATCHED 非 completed / NO_SPAWN / SPAWN_FAILED / spawner 抛异常）= 抛异常 + 任务留 CLAIMED（非 daemon 的 abandon），与 bound-member 节点（`MemberAgentTaskStep`）失败后任务状态一致。
 
 ## 5. 拒绝的替代方案
 
@@ -76,11 +73,11 @@ nop-task 图在其任一 **exit 节点**完成时即 resolve 整图 future 并�
 
 ## 6. 边界（Non-Goals，均为独立 successor）
 
-- ~~`blockedBy` 自动调度守护进程（定时扫描就绪任务自动 claim/派发）~~ **已落地（plan 236 / `L4-blockedBy-resolution-engine`，详见 `nop-ai-agent-task-scheduler-daemon.md`）**。
-- ~~auto-spawn 成员 agent（守护进程侧，未绑定成员时 spawn 执行）~~ **已落地（plan 237 / `L4-auto-spawn-member-agent`，详见 `nop-ai-agent-member-auto-spawn.md`）**。
-- ~~编排器（`TeamTaskFlowOrchestrator`）auto-spawn 集成（无已绑定成员节点在图运行期 spawn 执行）~~ **已落地（plan 238 / `L4-orchestrator-auto-spawn-integration`，详见 `nop-ai-agent-orchestrator-auto-spawn.md`）**。
+- ~~`blockedBy` 自动调度守护进程（定时扫描就绪任务自动 claim/派发）~~ **已落地（详见 `nop-ai-agent-task-scheduler-daemon.md`）**。
+- ~~auto-spawn 成员 agent（守护进程侧，未绑定成员时 spawn 执行）~~ **已落地（详见 `nop-ai-agent-member-auto-spawn.md`）**。
+- ~~编排器（`TeamTaskFlowOrchestrator`）auto-spawn 集成（无已绑定成员节点在图运行期 spawn 执行）~~ **已落地（详见 `nop-ai-agent-orchestrator-auto-spawn.md`）**。
 - 异步/长时/跨进程流编排执行 — successor。
-- ~~LLM 直面编排工具（如 `team-execute-flow`）~~ **已落地（plan 239 / `L4-team-execute-flow-llm-tool`，详见 `nop-ai-agent-team-execute-flow.md`）**。
+- ~~LLM 直面编排工具（如 `team-execute-flow`）~~ **已落地（详见 `nop-ai-agent-team-execute-flow.md`）**。
 - nop-task decorator（retry/timeout/rate-limit）接入 — successor。
 - 运行时动态增删图节点 / 改图 — successor。
 

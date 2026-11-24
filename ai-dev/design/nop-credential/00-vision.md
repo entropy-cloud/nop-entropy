@@ -1,6 +1,5 @@
 # nop-credential Vision
 
-**日期**：2026-08-10（更新于 2026-08-10）
 **状态**：active
 **范围**：`nop-credential`（新建可复用业务模块，复用 nop-commons 既有密码学原语）
 **灵感来源**：n8n Credential 系统（类型化凭证 + AES 加密存储，实现于 n8n packages/core/src/credentials.ts）、geekai API KEY 池（多厂商 key 轮询，见 geekai api/store/model/）

@@ -1,7 +1,6 @@
 # nop-stream CEP 引擎设计
 
 > Status: active
-> Created: 2026-05-19
 > Parent: `01-architecture-baseline.md` §6（集成扩展）
 
 ## 1. 定位
@@ -26,7 +25,7 @@ nop-stream-cep 是 nop-stream 中最成熟的子模块，提供复杂事件处�
 
 - **SharedBuffer/Lockable 释放对称性（#4）**：(a) 每个 `lock()` 必须有对称的 `release()`/`releaseOrDetach()`；(b) `release()` 时 refCounter<=0（over-release）必须 fail-fast（抛 `StreamRuntimeException`），不得静默返回 true；(c) `advanceTime`/`releaseNode`/`CepOperator` 清理路径不得遗留未释放的 SharedBuffer 条目（EventId 不得复用冲突）。
 - **门禁（已入 CI）**：JUnit `TestCepReleaseSymmetryInvariant`（`nop-stream-cep/src/test/.../nfa/sharedbuffer`）——在既有反应式测试（`TestLockable`/`TestLockableOverRelease`/`TestSharedBuffer` 等 7 个）之上扩展：Lockable 参数化序列表（over-release fail-fast、对称 lock/release 守恒、releaseOrDetach 语义）+ SharedBuffer 条目生命周期对称性（lock 数与 release 数守恒、条目与事件随释放移除不泄漏）。
-- **历史证据**：R16-AR-8（双重释放静默 true）、R16-AR-7（DeweyNumber 溢出）、R16-AR-6（CepOperator 清空非 start state）、R11-AR-4（pending 超时跳过 releaseNode）、R13-AR-15/R14-AR-4（advanceTime 不清理 eventsBuffer）、R11-AR-6（TOCTOU）（详见 catalog §5 不变式 #4）。
+- **历史证据**：曾存在双重释放静默 true、DeweyNumber 溢出、CepOperator 清空非 start state、pending 超时跳过 releaseNode、advanceTime 不清理 eventsBuffer、TOCTOU 等缺陷（已修复，详见 catalog §5 不变式 #4）。
 
 ## 2. 核心架构
 
@@ -272,7 +271,7 @@ SharedBuffer 内部维护：
 SharedBuffer 需要通过 `KeyedStateStore` 进行状态持久化：
 - `CepOperator#open()` 从 `stateBackend` 创建 `IKeyedStateBackend`（与 `WindowOperator` 同一模式）；若未配置 state backend，fallback 到 `MemoryKeyedStateBackend` 并发 WARN 日志（checkpoint 一致性不保证）。
 - 所有 CEP 状态（`computationStates` ValueState、`elementQueueState` MapState、SharedBuffer 引用）落到 `IKeyedStateBackend`，参与 checkpoint/restore。
-- 平台 `SimpleKeyedStateStore` 仍存在但**不再被 `CepOperator` 使用**——它是 nop-stream-core 内部的简易实现（`common/state/simple/`），仅作测试或无算子后端场景的占位；生产 CEP 走 `IKeyedStateBackend` 统一路径（G18/G19/G20 已闭环，见 `nop-stream-production-roadmap.md` Current baseline）。
+- 平台 `SimpleKeyedStateStore` 仍存在但**不再被 `CepOperator` 使用**——它是 nop-stream-core 内部的简易实现（`common/state/simple/`），仅作测试或无算子后端场景的占位；生产 CEP 走 `IKeyedStateBackend` 统一路径（相关裁定已闭环，见 `nop-stream-production-roadmap.md` Current baseline）。
 
 #### 5.3.1 持久化模型：逻辑状态 + 重建（v3 目标模型）
 
@@ -295,7 +294,7 @@ v3 目标模型持久化 CEP 的**逻辑 schema**，不持久化运行时对象�
 - 边上的引用计数是跨记录存活的持久引用计数，**不能统一置 0**；否则共享前缀的边会在恢复后被提前 detach，导致匹配路径截断/静默丢匹配。
 - 恢复后执行 `load → migrate → rebuild → validate → activate`；validate 校验悬挂边、缺失 target、计数守恒与 eventRef 一致，失败即 fail-fast。
 
-规范设计见 `state-encoding-and-restore-design.md` §3.5；实施与 CEP×RocksDB 能力开启归 `ai-dev/backlog/nop-stream-design-goal-closure-roadmap.md` WI5/WI9。
+规范设计见 `state-encoding-and-restore-design.md` §3.5；CEP×RocksDB 能力开启状态见 AI 开发记录区对应 roadmap。
 
 ## 6. CepOperator
 
@@ -357,7 +356,7 @@ OneInputStreamOperator<IN, OUT>
 - **Legacy（v2 格式）持久化面**：`NFAState` 与 `SharedBuffer` 依赖 Java 原生序列化（`__java_bytes__`），`Lockable` 引用计数与运行时包装被一并持久化；`CepOperator` 当前按后端类名包含 `RocksDB` 做 typed 拒绝（未配置 backend 时回落 Memory 并 WARN）。v3 目标模型以逻辑 schema + 重建替代（见 §5.3.1），关闭后该限制消失
 - `CepOperator.open()` 未配置 state backend 时 fallback 到 `MemoryKeyedStateBackend` + WARN（checkpoint 一致性不保证）；正确用法是显式配置 `IStateBackend`（如 `MemoryStateBackend`）使 CEP 走 `IKeyedStateBackend` 统一 checkpoint 路径
 
-## 9. 恢复键类与 timer 台账（AR-10/AR-11 — Plan 2026-09-04-1326-1 Phase 4 D4）
+## 9. 恢复键类与 timer 台账
 
 **问题**：`CepOperator` 以 `Object.class` 自建 keyed 后端，旁路平台键重物化守卫（`MemoryStateSerDe.deserializeKey` 仅当 `keyType != Object.class` 才生效）→ 非 String 键（含默认非 keyed 路径的 `Byte` 键）经 JSON 持久化往返后类漂移（`Long(9)` → `Integer(9)`），恢复出的 `nfaState/eventQueues/SharedBuffer` 落漂移键下，运行时访问永远 miss（状态静默清零）；timer 台账以裸 key 对象持久化，同样漂移 → 恢复后排水以漂移键跑 `onEventTime`，真实键的 pending timer 从未真实发射。
 
@@ -366,12 +365,12 @@ OneInputStreamOperator<IN, OUT>
 1. **非 keyed 全局路径（确定性）**：`PatternStreamBuilder` 非 keyed 分支构造 `CepOperator` 时显式传 `Byte.class`——其 `NullByteKeySelector` 恒返回 `(byte) 0`，类确定且不依赖任何运行时观察。
 2. **keyed 路径（首 key 捕获 + checkpoint 携带）**：`KeyedStream`/`KeySelector` 无键类通道（用户 lambda 无法静态得知返回类），构建期不裁。运行时首 key 到达（上游 `KeyExtractingOutput` 先于 `processElement` 置好 backend 当前键）捕获 `key.getClass()`；每次 checkpoint 把解析出的键类作为 `cep-key-class` operator state 持久化。恢复时 `restoreState` 先于 `open()` 读出该类 → `createKeyedStateBackend(clazz)` 以真实键类建后端 → `MemoryStateSerDe` 键重物化守卫对全部 CEP keyed state 生效（漂移键回原始类）。
 3. **时序论证**：携带键类的 checkpoint 必然存在键类——keyed state 只在 key 到达后存在，首 key 到达即捕获；空键作业的 checkpoint 无 keyed state，恢复为空（键类空缺无害）。恢复链 `restoreState`（读类）→ `open()`（建后端 + `applyPendingRestoreState`）已被 `TestCepCheckpointRestoreE2E` 钉死，键类在一切恢复动作之前可用。
-4. **timer 台账类型化持久化（AR-11）**：快照形态 `{"keyClass": 类名, "key": 规范值, "timers": [t…]}`；恢复时经与 `MemoryStateSerDe.deserializeKey` 同构的 JSON 重物化（`JsonTool.serialize → parseBeanFromText(clazz)`）还原原始键对象——台账键 == 后端真实键，排水（`processWatermark` 逐键切换上下文 + `onEventTime`）对真实键执行，pending timer 真实发射；台账条目在排水时清理（有界）。无 `keyClass` 的历史形态（pre-AR-11 checkpoint）回落裸键 + WARN（不静默丢弃）。
+4. **timer 台账类型化持久化**：快照形态 `{"keyClass": 类名, "key": 规范值, "timers": [t…]}`；恢复时经与 `MemoryStateSerDe.deserializeKey` 同构的 JSON 重物化（`JsonTool.serialize → parseBeanFromText(clazz)`）还原原始键对象——台账键 == 后端真实键，排水（`processWatermark` 逐键切换上下文 + `onEventTime`）对真实键执行，pending timer 真实发射；台账条目在排水时清理（有界）。无 `keyClass` 的旧形态 checkpoint 回落裸键 + WARN（不静默丢弃）。
 5. **DSL 路径裁定**：`AdvancedTransforms.buildCep`（经 `CEP.pattern`）走同一 `PatternStreamBuilder` 通道——keyed 输入按首 key 捕获；本轮**不**给 `stream.xdef`/`KeyedStream` 加 `keyType` 声明属性。
 
 **拒绝的替代方案**：
 
-- **(a) API 扩展（`CEP.pattern`/`KeyedStream` 携带可选键类 + DSL `keyType` 属性）**：nop-stream-core `KeyedStream` 是跨模块公共 API（Protected Area，plan-first），且 `keyBy(KeySelector)` 的既有调用面（lambda/方法引用）无法受益——只有显式声明调用点才传类，默认路径依旧裸奔；DSL `keyExpr` 的静态类型推导对表达式语言不可靠。为覆盖「lambda 键选择器」这一主形态，运行时捕获是必要机制，API 面扩展只服务少数显式声明场景，收益/侵入比不成立。F-05（`WindowedStreamImpl` 四路径 `Object.class`，归 plan {2}）如后续需要键类通道，可复用本裁定引入的 checkpoint 携带机制。
+- **(a) API 扩展（`CEP.pattern`/`KeyedStream` 携带可选键类 + DSL `keyType` 属性）**：nop-stream-core `KeyedStream` 是跨模块公共 API（Protected Area，plan-first），且 `keyBy(KeySelector)` 的既有调用面（lambda/方法引用）无法受益——只有显式声明调用点才传类，默认路径依旧裸奔；DSL `keyExpr` 的静态类型推导对表达式语言不可靠。为覆盖「lambda 键选择器」这一主形态，运行时捕获是必要机制，API 面扩展只服务少数显式声明场景，收益/侵入比不成立。（`WindowedStreamImpl` 四路径 `Object.class`，归 plan {2}）如后续需要键类通道，可复用本裁定引入的 checkpoint 携带机制。
 - **(b-pure) 纯运行时首 key 捕获（不持久化键类）**：恢复发生在新实例 `open()`，此刻尚无 key 到达——捕获机制对恢复路径失效（循环依赖：需要键类才能正确恢复键，需要键才能捕获类）。checkpoint 携带打破该循环。
 - **(c) 仅 CEP 侧显式 setter + DSL 声明**：默认非 keyed 路径（用户从未配置）不经过任何显式声明面，`Byte` 键漂移不设防。
 
@@ -379,8 +378,8 @@ OneInputStreamOperator<IN, OUT>
 
 **成熟度更新（§8 已知限制的收敛）**：`CepOperator` keyed 后端不再以 `Object.class` 创建（显式 `Byte.class` / checkpoint 携带类 / 捕获类三通道解析）；CEP 恢复的键类漂移与 timer 台账漂移已修复。
 
-## 10. 处理时间模式的 bucket 排水与 timer 台账（R5-CEP-01 — plan 368 Phase 5）
+## 10. 处理时间模式的 bucket 排水与 timer 台账
 
 **契约**：`CepOperator` 在 PT+comparator 模式下将事件缓冲进按处理时间戳分桶的 `elementQueueState`，桶排水（`drainDueBuckets`）的候选集合同样来自 per-key timer 台账（`registeredEventTimeTimersByKey`）。因此 **PT 分支的每一次 timer 注册（桶注册与窗口超时注册，`registerTimer`）都必须同步写入台账**——台账的「每桶必有台账项」超集不变式在 PT 与 ET 两种模式下同等成立；`onProcessingTime` 排水/推进完成后对本 key 执行 `timestamp <= fireTime` 的台账清理（与 `onEventTime` 的 ET 清理同构），台账保持有界且全量快照自洽。
 
-**缺陷形态（已修复，勿回退）**：PT 分支曾只注册墙钟 timer 不写台账，而台账对账（`reconcileTimerLedgerIfNeeded`）每 key 仅执行一次——每个 key 第一轮 timer 触发之后，新缓冲的桶对排水永久不可见：匹配静默丢失 + `elementQueueState`/SharedBuffer 无界增长（PT 模式无 watermark，无自愈路径）。修复前复现见 `_tmp/r5-p5-prefix-repro.log`（plan 368 Phase 5），回归钉子为 `TestCepOperatorProcessingTimeBucketDrain`（两轮 + 三轮 timer 排水、窗口超时轮后续轮仍排水、台账清理有界）。
+**缺陷形态（已修复，勿回退）**：PT 分支曾只注册墙钟 timer 不写台账，而台账对账（`reconcileTimerLedgerIfNeeded`）每 key 仅执行一次——每个 key 第一轮 timer 触发之后，新缓冲的桶对排水永久不可见：匹配静默丢失 + `elementQueueState`/SharedBuffer 无界增长（PT 模式无 watermark，无自愈路径）。修复前复现见 `_tmp/r5-p5-prefix-repro.log`，回归钉子为 `TestCepOperatorProcessingTimeBucketDrain`（两轮 + 三轮 timer 排水、窗口超时轮后续轮仍排水、台账清理有界）。

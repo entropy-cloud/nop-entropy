@@ -1,7 +1,6 @@
 # nop-datav 大屏设计 (D4)
 
 > Status: **final**
-> Last Reviewed: 2026-08-10
 > Scope owner: D4-1（自由画布 + 屏幕适配）+ D4-2（装饰/媒体组件族）+ D4-3（主题：色板 + 背景）+ D4-4（发布生命周期：历史 + 缩略图 + 草稿预览）。
 
 ## 概述
@@ -97,7 +96,7 @@ unique-key：`UK_NOP_DATAV_SCREEN_SNAPSHOT_SCREEN_VER(screenId, snapshotVersion)
 
 - **复用 Dashboard + layoutMode=free**：拒绝。理由：(1) 大屏的 screenWidth/screenHeight/adaptorMode/backgroundConfig 是看板没有的概念，复用需在 Dashboard 新增 nullable 列或 JSON 字段，主表查询/权限过滤复杂化；(2) 自由画布绝对定位与看板网格布局语义不同，混用 layoutMode 增加运行时分支；(3) DataEase 仪表板/大屏分离已成业界惯例。→ 独立实体更清晰。
 
-- **复用 NopDatavPanel 作 widget**：拒绝。理由：当前 `NopDatavPanel`（`nop-datav.orm.xml`）**无 x/y/w/h/z 定位字段**；复用需在已 done 的 D0 ORM 新增列（跨已-done-plan 结构变更，触发 plan-first + 看板面板/大屏 widget 双重身份耦合，查询/权限按 dashboardId vs screenId 双归属区分复杂）。→ `NopDatavScreenWidget` 独立实体，自带定位 + 组件类型标识。
+- **复用 NopDatavPanel 作 widget**：拒绝。理由：当前 `NopDatavPanel`（`nop-datav.orm.xml`）**无 x/y/w/h/z 定位字段**；复用需在既有 ORM 新增列（跨已定稿模型的结构变更，触发 plan-first + 看板面板/大屏 widget 双重身份耦合，查询/权限按 dashboardId vs screenId 双归属区分复杂）。→ `NopDatavScreenWidget` 独立实体，自带定位 + 组件类型标识。
 
 - **泛化/多态快照（ownerType+ownerId）**：拒绝。引用 `model-design.md` §拒绝的替代方案：多态关联增加查询复杂度、FK 难表达、权限管理复杂化。→ 大屏独立快照表（screenId + snapshotVersion UK），与 Dashboard 同模式但独立。
 
@@ -149,7 +148,7 @@ unique-key：`UK_NOP_DATAV_SCREEN_SNAPSHOT_SCREEN_VER(screenId, snapshotVersion)
 | 10 | FULL | 整体等比铺满视口 | scale = min(viewportWidth/screenWidth, viewportHeight/screenHeight)；居中 |
 | 20 | KEEP | 保持原始尺寸不缩放 | scale = 1；超出视口滚动 |
 
-后端 `getScreenLayout` 返回的适配配置仅含 `{baseWidth, baseHeight, adaptorMode}`，前端按上表自行计算（前端实现走 nop-chaos-flux，不在本 plan 范围）。
+后端 `getScreenLayout` 返回的适配配置仅含 `{baseWidth, baseHeight, adaptorMode}`，前端按上表自行计算（前端实现走 nop-chaos-flux，不在本设计范围）。
 
 三种模式输出必须可区分：`adaptorMode` 值不同即不同模式，后端不做归一化/降级。
 
@@ -270,7 +269,7 @@ unique-key：`UK_NOP_DATAV_SCREEN_SNAPSHOT_SCREEN_VER(screenId, snapshotVersion)
 ### 7.2 校验时机
 
 - **运行时**：`getScreenLayout` 解析已发布快照时执行（前端消费前保证一致）。
-- **配置时**（编辑器保存）：本 plan 不实现配置时校验；编辑器走 flux，未产出。配置时校验为 Non-Blocking Follow-up。
+- **配置时**（编辑器保存）：本设计不实现配置时校验；编辑器走 flux，未产出。配置时校验为 Non-Blocking Follow-up。
 
 ### 7.3 被拒替代方案
 
@@ -283,7 +282,7 @@ unique-key：`UK_NOP_DATAV_SCREEN_SNAPSHOT_SCREEN_VER(screenId, snapshotVersion)
 | `datav/publish-status` dict | 直接复用（DRAFT=0/PUBLISHED=10） |
 | `datav/panel-type` dict | **不复用**——widget.componentType 用字符串标识（"chart" 等），与 `PanelComponentRegistry` 类型标识一致（D1-1），不经 dict int 映射（widget 无 panelType int 列，直接存字符串） |
 | `PanelComponentRegistry.requireComponent` | 直接复用（D1-1），校验 widget.componentType |
-| `NopDatavDatasetRef` | **不直接 FK 引用**——widget.datasetRefId 是逻辑引用（与 Panel.datasetRefId 同语义），可指向任一 DatasetRef 行或外部 nop-report 数据集标识；本 plan 不验证 datasetRefId 存在性（运行时取数在 D1，不在本 plan 范围） |
+| `NopDatavDatasetRef` | **不直接 FK 引用**——widget.datasetRefId 是逻辑引用（与 Panel.datasetRefId 同语义），可指向任一 DatasetRef 行或外部 nop-report 数据集标识；本设计不验证 datasetRefId 存在性（运行时取数在 D1，不在本设计范围） |
 | D0 主表+快照表模式 | 直接复用模式（独立实体独立建表） |
 | D3-1 action `@Auth` + owner RLS | 直接复用模式 |
 | domains（json-4000/clobJson/version/createdBy 等） | 直接复用 |

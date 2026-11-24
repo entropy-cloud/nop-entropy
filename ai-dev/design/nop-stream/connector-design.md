@@ -1,8 +1,7 @@
 # 连接器设计
 
 > Status: active
-> Created: 2026-05-20
-> Revised: 2026-09-03（item 19：新增 §8 SPI 注册与能力矩阵——D1..D8 裁定：三工厂形态/方向作用域类型名/NopIoC beans.xml 载体/能力描述符单一事实源/XDSL 消费路径/catalog 工具入口/未知类型名 fail-fast/OLAP 最小集三态/tis OQ-2）
+> §8 为连接器 SPI 注册与能力矩阵（D1..D8 裁定：三工厂形态/方向作用域类型名/NopIoC beans.xml 载体/能力描述符单一事实源/XDSL 消费路径/catalog 工具入口/未知类型名 fail-fast/OLAP 最小集三态/tis OQ-2）
 > Parent: `01-architecture-baseline.md` §7（与 Nop 平台的集成）
 
 ## 1. 定位
@@ -126,7 +125,7 @@ class BatchConsumerSinkFunction<R> implements SinkFunction<R>, AutoCloseable {
 
 分布式场景下，source 采用 **FLIP-27 风格的 split-based 架构**：`Source` / `SplitEnumerator` / `SourceReader` / `SourceSplit` 四个核心契约，配合 whole-split assignment（整数 split 分配给 reader，不做 fraction 拆分）。
 
-### 4.0 范式裁定（Stage 49 D1）
+### 4.0 范式裁定
 
 **选了什么**：FLIP-27 风格（whole-split assignment）。`Source<OUT,SplitT,EnumStateT>` 工厂创建 `SplitEnumerator<SplitT,StateT>`（coordinator 侧，单点）和 `SourceReader<OUT,SplitT>`（task 侧，每并行实例一个）。Split 是不可分割的整体，由 enumerator 整数分配给 reader，reader 持有整个 split 的 cursor（offset/position）。
 
@@ -140,9 +139,9 @@ class BatchConsumerSinkFunction<R> implements SinkFunction<R>, AutoCloseable {
 | `DrainableSource` marker | **保留** | 与 §5.3 既有 drain 语义对齐；unbounded source 实现 `DrainableSource` 可在 `JobTerminationMode.DRAIN` 时截断为有限，未实现则拒绝 DRAIN（要求 CANCEL） |
 
 **为什么选 FLIP-27 而非 Beam-SDF**：
-- roadmap Stage 49 明确要求「FLIP-27 风格」
+- 既有裁定要求「FLIP-27 风格」
 - Flink FLIP-27 的 whole-split assignment 与 nop-stream 现有 `SourceEnumerator`（concrete，6-state：discovered/unassigned/assigned/finished/pending-ack/discovery-cursor，即 §5.3 6-state 分解）同构，改造为接口体系代价最小
-- Beam-SDF 的 restriction tracker 在没有 split stealing/fraction 需求时引入无收益的复杂度（违反 plan guide #24「不引入无第二消费者的空壳抽象」）
+- Beam-SDF 的 restriction tracker 在没有 split stealing/fraction 需求时引入无收益的复杂度（违反「不引入无第二消费者的空壳抽象」）
 
 ### 4.1 核心契约（接口定义见源码）
 
@@ -182,22 +181,22 @@ SourceSplit                                                        // 接口（�
 
 **裁定**：初始 split **deploy 后经控制 RPC 下发**，**不嵌入** `TaskDeploymentDescriptor`。
 
-**理由**：`TaskDeploymentDescriptor`（Stage 42）按设计**不携带 live runtime 对象**——它只携带算子模板与配置，split 是动态发现的运行时数据。把 split 塞进 descriptor 会破坏 descriptor 的「静态模板」语义，并要求 split 在 deploy 时就完全已知（违反「动态发现」目标）。
+**理由**：`TaskDeploymentDescriptor` 按设计**不携带 live runtime 对象**——它只携带算子模板与配置，split 是动态发现的运行时数据。把 split 塞进 descriptor 会破坏 descriptor 的「静态模板」语义，并要求 split 在 deploy 时就完全已知（违反「动态发现」目标）。
 
-**下发流程**（控制面，基于 Stage 39 RPC）：
+**下发流程**（控制面 RPC）：
 
 ```
 1. deployTask 部署 SourceReaderOperator 到各 subtask（不带 split）
 2. coordinator 调 Source.createEnumerator() 创建 enumerator（coordinator 侧，单点）
 3. enumerator.start() 执行初始 split 发现
-4. coordinator 经控制 RPC（Stage 39 IStreamTaskRpcService）调各 subtask 的 SourceReader.addSplits(initialSplits)
+4. coordinator 经控制 RPC（`IStreamTaskRpcService`）调各 subtask 的 SourceReader.addSplits(initialSplits)
 5. reader 启动后经控制 RPC 调 enumerator.handleSplitRequest(subtaskIndex) 拉取更多 split（pull 模型）
 6. reader 完成 split 后上报 finished split（经控制 RPC），enumerator 更新 finished 集合
 ```
 
 **LOCAL 模式**（单进程）：coordinator 与 task 在同进程，控制 RPC 退化为直接方法调用（经 `MailboxExecutor` 投递 mail 到 task 线程，保证线程安全）。
 
-**DISTRIBUTED 模式**：经 Stage 39 跨 JVM 控制面 RPC（`StreamControlRpcServer`/`StreamControlRpcProxyFactory`），fencing token 校验同 §2.1.2。
+**DISTRIBUTED 模式**：经跨 JVM 控制面 RPC（`StreamControlRpcServer`/`StreamControlRpcProxyFactory`），fencing token 校验同 §2.1.2。
 
 ### 4.3 Transformation 路由裁定（D5）
 
@@ -241,11 +240,11 @@ SourceSplit                                                        // 接口（�
 
 ### 4.7 OperatorCoordinator 抽象 bypass 裁定（D7）
 
-`checkpoint-design.md §5.3.1` G35 把 Stage 49 successor scope 列为「(1) 引入 `OperatorCoordinator` 抽象 + (2) source enumerator state checkpointing」两项。**v1 只做 (2)**：enumerator 硬接到 `JobCoordinator`/`CheckpointCoordinator`，**不引入通用 `OperatorCoordinator` 抽象**。
+`checkpoint-design.md §5.3.1` successor scope 列为「(1) 引入 `OperatorCoordinator` 抽象 + (2) source enumerator state checkpointing」两项。**v1 只做 (2)**：enumerator 硬接到 `JobCoordinator`/`CheckpointCoordinator`，**不引入通用 `OperatorCoordinator` 抽象**。
 
-**裁定**：v1 bypass 为 intentional。理由：单 source 用例不足以驱动通用抽象（避免空壳抽象违反 plan guide #24）；successor（如 sink global committer §5.3.1 item #3）再引入 `OperatorCoordinator` 并把硬接路径重构到抽象下。
+**裁定**：v1 bypass 为 intentional。理由：单 source 用例不足以驱动通用抽象（避免空壳抽象——不引入无第二消费者的空壳抽象）；successor（如 sink global committer §5.3.1 item #3）再引入 `OperatorCoordinator` 并把硬接路径重构到抽象下。
 
-**Successor path**：引入 `OperatorCoordinator` 的后续 plan（可能由 transactional JDBC sink Stage 52 或其它 global-committer 用例驱动）。
+**Successor path**：引入 `OperatorCoordinator` 的后续设计（可能由 transactional JDBC sink 或其它 global-committer 用例驱动）。
 
 ### 4.8 Split Assignment Recovery 协议
 
@@ -316,7 +315,7 @@ class MessageSinkFunction<T> implements SinkFunction<T> {
 
 Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once 输出。
 
-### 5.3 JdbcTwoPhaseCommitSink（事务型 JDBC sink，Stage 52）
+### 5.3 JdbcTwoPhaseCommitSink（事务型 JDBC sink）
 
 #### 5.3.1 定位
 
@@ -356,11 +355,11 @@ Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once
 **理由**：
 - `nop-stream-connector-batch` 的 compile 依赖是 `nop-stream-core` + `nop-batch-core`（不含 `nop-dao`）。事务型 JDBC sink 不使用 `nop-batch-core` 的任何类型（`IBatchConsumer` / `IBatchLoader`），放入 batch 模块会引入不必要的传递依赖。
 - 已有模块边界先例：`nop-stream-connector-debezium` 独立于 `nop-stream-connector-batch`，各自只引入所需依赖。
-- 新模块不违反 AR-2：AR-2 只约束基模块 `nop-stream-connector`（不依赖 `nop-dao`/`nop-batch-jdbc`），不约束新模块。
+- 新模块不违反基模块依赖约束：该约束只要求基模块 `nop-stream-connector` 不依赖 `nop-dao`/`nop-batch-jdbc`，不约束新模块。
 
-### 5.4 DebeziumCdcSourceFunction + CDC checkpoint offset 集成（Stage 53）
+### 5.4 DebeziumCdcSourceFunction + CDC checkpoint offset 集成
 
-> 2026-10-02：CDC 子系统的升级/并行/存储分工/DML sink 设计移至 `cdc-design.md`（决策用户裁定，实施待 plan）。本章继续描述已落地基线；其中 §5.4.2 D1 的 registry 桥接经 cdc-design 核实在 Debezium 3.7 下仍需保留（Builder 仍无 `using(OffsetBackingStore)`），§7-7 successor 条件未触发。
+> CDC 子系统的升级/并行/存储分工/DML sink 设计见 `cdc-design.md`。本章继续描述已落地基线；其中 §5.4.2 D1 的 registry 桥接经 cdc-design 核实在 Debezium 3.7 下仍需保留（Builder 仍无 `using(OffsetBackingStore)`），§7-7 successor 条件未触发。
 
 #### 5.4.1 定位
 
@@ -376,7 +375,7 @@ Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once
 
 **接线裁定（Debezium 2.4.0 约束）**：Debezium 2.4.0 的 `DebeziumEngine.Builder` **不暴露** `using(OffsetBackingStore)` 方法，无法直接把 store 实例交给 engine builder。实际机制：engine 从 `offset.storage` 属性读取 store 类 FQCN，经反射实例化（public no-arg constructor + `configure(WorkerConfig)`）。为桥接 source function 创建的实例（持有恢复的 offsets）与 engine 经反射创建的实例，`NopStreamOffsetBackingStore` 维护**静态 registry（connector name → 共享 data map）**：source function 经 `forConnector(name)` 创建实例并 pre-populate，engine 实例在 `configure(WorkerConfig)` 时按 connector name 绑定到同一份 data map。
 
-**registry 生命周期（AR-03 修复，2026-08-13）**：静态 registry 是"只进不出"的设计曾导致同 JVM 内复用连接器名即从陈旧 offset 续跑（崩溃未 checkpoint 的运行、redeploy、不同 pipeline 复用名），未命名连接器共享 `_default_` 桶互相污染。修复后的生命周期契约：
+**registry 生命周期**：静态 registry 是"只进不出"的设计曾导致同 JVM 内复用连接器名即从陈旧 offset 续跑（崩溃未 checkpoint 的运行、redeploy、不同 pipeline 复用名），未命名连接器共享 `_default_` 桶互相污染。修复后的生命周期契约：
 
 - **首跑清理**：`DebeziumCdcSourceFunction.initializeState` 的两个 fresh 分支（`state == null`；或 `state` 非 null 但无 `cdc-offsets` 条目）在绑定前先调 `NopStreamOffsetBackingStore.clearConnector(name)` 再 `forConnector(name)`——新作业永不继承上一运行遗留的静态 offset，引擎从起点（snapshot）开始。恢复分支（`state` 含 offsets 条目）不清理，保留 checkpoint 恢复语义。
 - **未命名连接器 fail-fast**：三处 `_default_` 回退点全部改为抛异常——`DebeziumCdcSourceFunction.resolveConnectorName()` 抛 `StreamException(ERR_STREAM_CONFIG_ERROR)`（connector 模块有 core 依赖）；store 侧 `configure(WorkerConfig)` 与 `ensureBound()` 抛模块本地 `NopException(ERR_DEBEZIUM_CONNECTOR_NAME_REQUIRED)`（nop-message-debezium 无 core 依赖，不可抛 StreamException）。共享桶选项（Option B）显式拒绝：同 JVM 并发未命名 pipeline 静默互相覆盖 offset 无法可靠检测，违反 No-Silent-No-Op。
@@ -384,13 +383,13 @@ Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once
 
 **类型不对称 API 使用说明**：`CheckpointedSourceFunction.snapshotState` 写入 `OperatorSnapshotResult`（经 `putOperatorState`），`initializeState` 从 `TaskStateSnapshot`（经 `getOperatorState`）读取。operator state key = `"cdc-offsets"`。offset map 序列化为 `TreeMap<String,String>`（base64 编码 key/value——`ByteBuffer` 不可序列化）。`StreamSourceOperator.snapshotState/restoreState` 负责两个类型之间的转换。
 
-### 5.5 FileTwoPhaseCommitSink（exactly-once 文件 sink，Stage 53）
+### 5.5 FileTwoPhaseCommitSink（exactly-once 文件 sink）
 
 #### 5.5.1 D2 裁定：模块放置
 
 **选了什么**：放入 `nop-stream-connector/file/`（基模块 `nop-stream-connector`，仅依赖 `nop-stream-core`，已有 `FileSource` 在此子包）。v1 仅 text-line + NIO，无额外依赖。
 
-**拒绝的替代方案**：新建独立模块 `nop-stream-connector-file`。理由：v1 无额外依赖，过早拆分违反 plan guide #24；当 format SPI（CSV/JSON/Parquet）引入时再考虑拆分。
+**拒绝的替代方案**：新建独立模块 `nop-stream-connector-file`。理由：v1 无额外依赖，过早拆分违反最小实现纪律；当 format SPI（CSV/JSON/Parquet）引入时再考虑拆分。
 
 #### 5.5.2 行为模型
 
@@ -421,7 +420,7 @@ Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once
 | `DebeziumCdcSourceFunction` | nop-message-debezium | ~200 行 | MySQL、PostgreSQL CDC | DrainableSource + CheckpointedSourceFunction（CDC offset checkpoint/restore） |
 | `FileTwoPhaseCommitSink` | nop-stream-core | ~200 行 | text-line 文件 | 2PC（temp file + atomic rename + manifest） |
 
-**Split-based Source（FLIP-27 风格，Stage 49 起）**：
+**Split-based Source（FLIP-27 风格）**：
 
 | Source | 模块 | 范围 | 分布式能力 |
 |---|---|---|---|
@@ -429,7 +428,7 @@ Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once
 
 ## 7. 已知限制
 
-1. **Kafka IMessageService 适配器未实现** — `nop-message-kafka` 模块为空（Stage 48 已实现 `KafkaMessageService`，partition-as-split Source 是后续连接器 plan）
+1. **Kafka IMessageService 适配器未实现** — partition-as-split Source 是后续连接器方向（`KafkaMessageService` 已在 `nop-message-kafka` 实现）
 2. **消息 Source 的背压** — 当前无背压机制，依赖消息系统 ACK 隐式背压
 3. **ORM Source 全表扫描** — 增量读取需配置时间戳过滤或自增 ID 范围
 4. **BatchLoaderSourceFunction 不支持 split 拆分** — 批数据源是有限的，whole-split assignment 已足够；fraction-splitting 经 §4.0 D1 裁定 reject
@@ -439,9 +438,9 @@ Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once
 8. **`ChangeEventMetadata` 不携带 raw Debezium source partition/offset map** — v1 offset 持久化完全由 `NopStreamOffsetBackingStore` 承担。successor：迁移 `DebeziumEngineWrapper` 到 `ChangeEventWithMetadata` + `ChangeConsumer` API 以支持 per-event offset 可观测性
 9. **文件 sink v1 为 per-checkpoint-epoch 单文件 + text-line** — 滚动策略（按大小/时间切分）与 format SPI（CSV/JSON/Parquet）为 successor
 10. **消息 Source/Sink 无 offset checkpoint** — `MessageSourceFunction`/`MessageSinkFunction` 不参与 checkpoint（无 offset 持久化），一致性依赖消息系统 broker 侧重投递（AT_LEAST_ONCE）；exactly-once 消息路径需后续 2PC 消息连接器（见 §5.2 注）
-11. **`DrainableSource` 契约未接线** — `DebeziumCdcSourceFunction` 实现了 `truncateForDrain()`，但 runtime DRAIN 收敛路径当前不调用该契约（生产调用点为零）；接线属 runtime 侧决策，见审计报告 2026-09-01 connectors §2.3 W-4
+11. **`DrainableSource` 契约未接线** — `DebeziumCdcSourceFunction` 实现了 `truncateForDrain()`，但 runtime DRAIN 收敛路径当前不调用该契约（生产调用点为零）；接线属 runtime 侧决策
 
-## 8. 连接器 SPI 注册与能力矩阵（item 19 / P-REQ-28，2026-09-03 裁定）
+## 8. 连接器 SPI 注册与能力矩阵
 
 > 本章为架构决策记录（选了什么/为什么/拒绝了什么），不含实现级类签名。代码事实源 = `nop-stream-core` connector registry 包 + 各连接器模块 factory/beans.xml。
 
@@ -483,7 +482,7 @@ Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once
 
 **聚合机制**：注册中心从**任意** NopIoC 容器按类型收集全部工厂 bean（`getBeansOfType` 语义）一次性构建；构建期校验：类型名/别名冲突、描述符方向与工厂契约一致、描述符 typeName 与工厂声明一致——违者 typed error（fail-fast，无静默跳过）。
 
-**工厂无状态裁定**：全部构造输入经**连接器配置对象**按调用传入——标量参数（string/int/string-list）+ 程序化对象参数（`IMessageService`/`IJdbcTemplate`/`DebeziumConfig`/`IBatchLoaderProvider`/`IBatchConsumerProvider`/recordMapper 函数等代码物/基础设施物）。参数校验边界：工厂校验**必需参数存在**（缺失 = typed error）；**未知参数拒绝属字段级 conf 校验 = item 20 边界，本期显式不做**（避免重复建设）。
+**工厂无状态裁定**：全部构造输入经**连接器配置对象**按调用传入——标量参数（string/int/string-list）+ 程序化对象参数（`IMessageService`/`IJdbcTemplate`/`DebeziumConfig`/`IBatchLoaderProvider`/`IBatchConsumerProvider`/recordMapper 函数等代码物/基础设施物）。参数校验边界：工厂校验**必需参数存在**（缺失 = typed error）；**未知参数拒绝属字段级 conf 校验边界，conf-validate 显式不做**（避免重复建设）。
 
 **拒绝的替代方案**：
 - 基础设施注入工厂 bean（如 message 工厂持有 IMessageService）——工厂绑定特定容器装配，探测/注册复杂化；且 `IJdbcTemplate` 等 per-pipeline 资源是作业作用域而非注册表作用域。
@@ -523,13 +522,13 @@ Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once
 
 **裁定：本期不引入 XDSL 类型化连接器声明**。XDSL source/sink 维持 bean 引用 + 内联 xpl 两形态；**FL-1 全部拒绝面维持不变**（source：`params`/`outputType`/`maxParallelism`/非默认 `consistencyCapability`；sink 同族）——注册中心不改变既有声明语义与错误信息。
 
-**理由**：① 8 端点配置面异构（`IMessageService`/`DebeziumConfig`/`IBatchLoaderProvider`/`IJdbcTemplate`/recordMapper 代码物），扁平 XDSL 参数包只对 file 家族干净，强行统一 = 弱类型过渡面；② item 20 conf-validate 将以本注册中心 + 能力描述面（参数规格即字段级校验规格的种子）设计校验命令，类型化 XDSL 声明应与字段规格**一次设计**（避免 params 消费语义做两遍）；③ `maxParallelism` 运行时消费属 item 29 边界，类型化声明引入会立即暴露该未接线面。
+**理由**：① 8 端点配置面异构（`IMessageService`/`DebeziumConfig`/`IBatchLoaderProvider`/`IJdbcTemplate`/recordMapper 代码物），扁平 XDSL 参数包只对 file 家族干净，强行统一 = 弱类型过渡面；② conf-validate 将以本注册中心 + 能力描述面（参数规格即字段级校验规格的种子）设计校验命令，类型化 XDSL 声明应与字段规格**一次设计**（避免 params 消费语义做两遍）；③ `maxParallelism` 运行时消费属 per-transform parallelism / builder 强化交付 边界，类型化声明引入会立即暴露该未接线面。
 
-**预绑定运行时消费者（Anti-Hollow）**：`StreamConnectorCatalog` 维护/校验工具入口——注册清单枚举（listConnectors / 渲染目录输出）+ 能力探测（probe：类型名 → 注册中心解析 → 工厂构造端点 → 描述符一致性运行期校验 → AutoCloseable 关闭 → 探测输出）。**显式不做字段级 conf 校验**（item 20 边界）。
+**预绑定运行时消费者（Anti-Hollow）**：`StreamConnectorCatalog` 维护/校验工具入口——注册清单枚举（listConnectors / 渲染目录输出）+ 能力探测（probe：类型名 → 注册中心解析 → 工厂构造端点 → 描述符一致性运行期校验 → AutoCloseable 关闭 → 探测输出）。**显式不做字段级 conf 校验**（conf-validate 边界）。
 
-**落点模块**：注册中心契约/聚合/描述符/catalog 全部落 `nop-stream-core`（连接器模块仅依赖 core 实现工厂 + 贡献 beans.xml）；core 无需新增 nop-ioc 依赖——容器装配由调用方以既有 `BeanContainerBuilder` 显式装配模式完成，core 提供 `connector-*.beans.xml` 的 VFS 发现辅助。**CLI 子命令形态**（可执行分发入口/命令归属模块）= item 20 conf-validate 命令面一并裁定，避免两处 CLI。
+**落点模块**：注册中心契约/聚合/描述符/catalog 全部落 `nop-stream-core`（连接器模块仅依赖 core 实现工厂 + 贡献 beans.xml）；core 无需新增 nop-ioc 依赖——容器装配由调用方以既有 `BeanContainerBuilder` 显式装配模式完成，core 提供 `connector-*.beans.xml` 的 VFS 发现辅助。**CLI 子命令形态**（可执行分发入口/命令归属模块）= conf-validate 命令面一并裁定，避免两处 CLI。
 
-**类型化声明引入时预案（记录不实施）**：`bean` 与类型名同时声明 = fail-fast（歧义）；declared `consistencyCapability` ≠ 描述符声明 = fail-fast；`maxParallelism` 维持 fail-fast 直至 item 29；`outputType`/`inputType` 类型推断属后续。
+**类型化声明引入时预案（记录不实施）**：`bean` 与类型名同时声明 = fail-fast（歧义）；declared `consistencyCapability` ≠ 描述符声明 = fail-fast；`maxParallelism` 维持 fail-fast 直至 per-transform parallelism 交付；`outputType`/`inputType` 类型推断属后续。
 
 **拒绝的替代方案**：本期引入类型化声明（理由①②③）；注册中心空置无消费者（plan Anti-Hollow 禁令）；注册中心接入 `GlobalBeanFunctionResolver` 使 bean 名与类型名隐式互通（两命名空间语义不同——bean 名 = 实例名、类型名 = 工厂名，隐式互通制造名冲突与意外构造）。
 
@@ -559,7 +558,7 @@ fail-fast typed error：错误参数含类型名、方向、该方向已注册�
 - **适合 Delta 覆盖的配置面**：既有连接器在具体管道中的差异化——拓扑级增删改/参数覆盖/环境差异（S2 delta 先例）；连接器工厂 beans.xml 本身是 XDSL、可被 Delta 节点级定制（复用平台 beans.xml Delta 能力）。这是「市场替代」的真实含义：**定制既有组件装配**，而非安装新插件。
 - **必须走工厂参数/代码的面**：新端点类型、新交付语义、新执行契约——新连接器 = 新代码 + 新依赖 jar，Delta 无法承载代码与 classpath；本体扩展必须落代码 + SPI 工厂注册（本章机制）。
 
-**结论**：跳过 Jenkins 式插件运行时**成立**（NopIoC + beans.xml Delta + SPI 注册构成扩展机制闭合）；但「连接器市场」产品形态（发现/安装/版本治理）不成立亦不采纳。tis 报告（`2026-08-14d`）OQ-2 条目写回收敛，报告 Status 保持 open（OQ-1/OQ-3 未决且 nop-batch/job/metadata/ai 侧结论未吸收，如实标注）。
+**结论**：跳过 Jenkins 式插件运行时**成立**（NopIoC + beans.xml Delta + SPI 注册构成扩展机制闭合）；但「连接器市场」产品形态（发现/安装/版本治理）不成立亦不采纳。tis 对比报告 OQ-2 条目写回收敛us 保持 open（OQ-1/OQ-3 未决且 nop-batch/job/metadata/ai 侧结论未吸收，如实标注）。
 
 **拒绝的替代方案**：全面采纳「插件 = Delta 包 + IoC bean 即完整市场替代」（忽略代码/依赖分发不可 Delta 承载）；完全不采纳（忽略配置面 Delta 已有活用例与 beans.xml 可 Delta 的事实）。
 
@@ -571,7 +570,7 @@ fail-fast typed error：错误参数含类型名、方向、该方向已注册�
 | D2 | 方向作用域类型名 | (direction, typeName) 唯一，kebab-case，别名机制预留本期为空 |
 | D3 | NopIoC beans.xml 载体 + 按类型聚合 | 模块 `connector-*.beans.xml` 不进全局容器；工厂无状态、配置对象传参 |
 | D4 | 能力描述符 + 单一事实源 | 交付语义=端点实例声明（测试钉定）；2PC 端点 ⟹ 声明 `PARALLEL`（CONN-01 successor 后不变式，历史「门禁值 ⟺ instanceof 同键」已废弃） |
-| D5 | 本期不引入 XDSL 类型化声明 | 消费者 = StreamConnectorCatalog（core）；CLI 归 item 20；FL-1 维持 |
+| D5 | 本期不引入 XDSL 类型化声明 | 消费者 = StreamConnectorCatalog（core）；CLI 归 conf-validate；FL-1 维持 |
 | D6 | 未知类型名 fail-fast | typed error 含清单，方向错配独立错误码，禁回落 bean 路径 |
 | D7 | OLAP 最小集 = 空（defer×4/exclude×2） | 需求门控 defer，湖格式 exclude，预案在案 |
 | D8 | tis OQ-2 部分采纳 | 配置面 Delta 适用，本体分发不适用，市场形态不采纳 |

@@ -1,7 +1,6 @@
 # nop-stream 声明式 DSL 设计
 
 > Status: active
-> Created: 2026-07-15
 > Parent: `01-architecture-baseline.md`
 
 ## 1. 定位与目标
@@ -136,7 +135,7 @@ stream.xdef (根)
 | `<edge partition="HASH">` | `.keyBy()` 隐式或显式 `PartitionTransformation` | — | FORWARD = 默认链式 |
 | `<checkpoint interval="..."/>` | `env.enableCheckpointing(interval)` + `env.getCheckpointConfig().setXxx(...)` | — | `<checkpoint>` 子元素逐项翻译 |
 
-> 更新（2026-10-05 落地收敛）：上表 `<union>` 与 `<sideOutput>` 两行的「runtime-API-gap 未实现」表述已过时，历史表述保留备查，现状如下——① `<union>`（WI6）已实现：Java API `DataStream.union(DataStream...)` 真实构建 `UnionTransformation` 进执行图，XDSL `<union>` 经 `AdvancedTransforms.buildUnion` 做多入边合并；拒绝路径仅剩「HASH 边直入 union」与「零入边」，均抛 typed `StreamException(ERR_STREAM_*)`（非 `UnsupportedOperationException`）。锚点 `TestUnionPipelineE2E` / `TestSelfUnionPipelineE2E`（nop-stream-flow）。② 侧输出提取 API 已交付（plan 369 Phase 2）：`SingleOutputStreamOperator.getSideOutput(OutputTag)` 返回 `SideOutputDataStream`，可经 `sink(...)`/`print()`/`collect(...)` 消费；残余边界 = XDSL `<sideOutput>` 变换与 side-output 视图上的下游 graph 级 transform 仍 build 期 fail-fast（side-output 边暂无图级路由；`ERR_STREAM_NOT_IMPLEMENTED`/`ERR_STREAM_UNSUPPORTED`，`SideOutputDataStream` javadoc 与 `TestAdvancedTransforms.sideOutputTransformThrowsWithRuntimeGapMessage` 钉定）。
+现状注记：上表 `<union>` 与 `<sideOutput>` 两行按现状理解——① `<union>` 支持：Java API `DataStream.union(DataStream...)` 真实构建 `UnionTransformation` 进执行图，XDSL `<union>` 经 `AdvancedTransforms.buildUnion` 做多入边合并；拒绝路径仅剩「HASH 边直入 union」与「零入边」，均抛 typed `StreamException(ERR_STREAM_*)`（非 `UnsupportedOperationException`）。锚点 `TestUnionPipelineE2E` / `TestSelfUnionPipelineE2E`（nop-stream-flow）。② 侧输出提取 API 已交付：`SingleOutputStreamOperator.getSideOutput(OutputTag)` 返回 `SideOutputDataStream`，可经 `sink(...)`/`print()`/`collect(...)` 消费；残余边界 = XDSL `<sideOutput>` 变换与 side-output 视图上的下游 graph 级 transform 仍 build 期 fail-fast（side-output 边暂无图级路由；`ERR_STREAM_NOT_IMPLEMENTED`/`ERR_STREAM_UNSUPPORTED`，`SideOutputDataStream` javadoc 与 `TestAdvancedTransforms.sideOutputTransformThrowsWithRuntimeGapMessage` 钉定）。
 
 **关键约束**：
 - `reduce` / `window` / `aggregate` 出现在 `KeyedStream` 或 `WindowedStream` 上，**不是** `DataStream`：`reduce(fn)` 同时存在于 `KeyedStream` 和 `WindowedStream`；`window(assigner)` 在 `KeyedStream` 上；`aggregate(fn)` 在 `WindowedStream` 上。builder 跟踪当前流的类型状态以正确分发。
@@ -145,14 +144,14 @@ stream.xdef (根)
 
 ### 5.1 内联 xpl source 的取消语义
 
-内联 xpl source（`<source><source>xpl-fn:(ctx)=>void</source></source>`）是长循环体：取消必须可被 body 观察，否则任务无法优雅退出。取消契约（item 29）：
+内联 xpl source（`<source><source>xpl-fn:(ctx)=>void</source></source>`）是长循环体：取消必须可被 body 观察，否则任务无法优雅退出。取消契约（per-transform parallelism / builder 强化交付）：
 
 - **观察面**：`SourceFunction.SourceContext.isCancelled()`（default 方法，default 返回 false——无取消观察能力的上下文不得伪造取消信号）。生产上下文由 `StreamSourceOperator.run()` 构造并 **override** 该访问器，读取任务 `MailboxExecutor` 的 cancelled 标志——与 `collect()` 协作中止异常（`ERR_STREAM_CHECKPOINT_ABORTED`）**同一真值源**。
 - **文档化模式**：body 轮询 `while (!ctx.isCancelled()) { ...; ctx.collect(x); }`。两条合法退出路径：① 循环条件轮询到 true 后正常返回（优雅退出，无异常）；② 取消后下一次 `collect()` 抛协作中止异常解栈。不调用 `collect` 的循环体只能走路径 ①。
 - **`XplSourceFunction.cancel()` 的定位**：仅翻转包装器自身 volatile 标志，在算子 close 路径与测试面调用；`run()` **不读**该标志（body 无法触达包装器状态），取消观察必须经 `ctx`。
 - **runtime 取消面**：LOCAL 路径经 checkpoint abort（`GraphModelCheckpointExecutor.registerLocalAbortHandler` → `signalCancel()`）；分布式/重启路径经 `SupervisionLoop.cancelTaskWithMailbox` 与 `TaskManager`。全部汇合于 mailbox cancelled 标志。
 
-### 5.2 per-transform parallelism 解析顺序（item 29）
+### 5.2 per-transform parallelism 解析顺序（per-transform parallelism / builder 强化交付）
 
 `transforms/@parallelism` 声明值被真实消费（FL-2 过渡 fail-fast 退役）。解析顺序：**transform 级声明 > stream 级（`<stream parallelism="...">` → env）> 引擎默认 1**。未声明的 transform 继承 stream 级值（构建期由 env 盖章）。
 
@@ -160,7 +159,7 @@ stream.xdef (根)
 - **接线面**（`StreamModelDslBuilder`/`AdvancedTransforms`）：每个 transform 构建点把声明值盖到返回的流对象；`<keyBy>`/HASH 边产生的 partition 顶点取声明值；HASH 边的目标声明值同步到隐式 partition 顶点（否则 FORWARD modulo 语义会把数据集中到 target subtask 0）。`<window>` 是虚拟元素（无自身顶点，窗口算子归属后续 `<aggregate>`/`<reduce>`/`<process>`）——声明 parallelism 无消费者，fail-fast。
 - **生效链**：xdef 声明 → builder 盖章 → `Transformation.parallelism` → `StreamNode`（`resolveParallelism`，锁优先）→ `JobVertex`（`canChain` 并行度不等即断链）→ `GraphExecutionPlan` 逐 subtask 拆分。2PC sink 与其他 transform 同链消费声明并行度（CONN-01 successor 后无规划期门禁；跨并行度**恢复**由 §8.5.2 typed 拒绝承载，属 checkpoint 恢复语义而非声明面）。
 
-### 5.3 build 期错误源位置锚点（item 29）
+### 5.3 build 期错误源位置锚点（per-transform parallelism / builder 强化交付）
 
 `StreamModelDslBuilder`/`AdvancedTransforms` 抛出的全部构建错误携带失败模型对象的 `SourceLocation`（file:line）：
 
@@ -190,7 +189,7 @@ stream.xdef (根)
 
 `.stream.xml` 支持 Nop 平台的可逆计算 Delta 定制机制。Delta 在**模型层**叠加差量修改，合并后的 `flow.model.StreamModel` 经既有 `StreamModelDslBuilder` 构建+执行，与手写的等价管线行为一致。加载机制由标准 `DslModelParser` 提供（`stream.xdef` 声明 `xdef:support-extends="true"`），无需专用解析器。
 
-**不变量**：Delta 只能修改模型（transforms/edges/config），不能 patch runtime object 来改变语义（vision 不变量 #10）。合并后的模型受 Stage 50 已有的全部 fail-fast 约束——delta 不绕过任何检查。
+**不变量**：Delta 只能修改模型（transforms/edges/config），不能 patch runtime object 来改变语义（vision 不变量 #10）。合并后的模型受既有的全部 fail-fast 约束——delta 不绕过任何检查。
 
 #### 两种 Delta 入口
 
@@ -218,7 +217,7 @@ stream.xdef (根)
 - **transform 级 delta**（增/删 transform 或改 transform id）：transform id 集合变化 → fingerprint 变化。**敏感。**
 - **config-only delta**（仅改 checkpoint interval / parallelism，transforms/edges 不变）：transform id 集合不变 → fingerprint 不变。**by-design 不敏感**（fingerprint = DAG 拓扑身份，非运行时配置）。
 
-精确 fingerprint **相等**（XDSL-built vs Java-API-built 产生相同指纹）结构上不可能（`Transformation.id` 静态自增 + `toString` 未重写），属 Stage 50 独立 successor，不在 Delta 关注范围。
+精确 fingerprint **相等**（XDSL-built vs Java-API-built 产生相同指纹）结构上不可能（`Transformation.id` 静态自增 + `toString` 未重写），属独立 successor 方向，不在 Delta 关注范围。
 
 #### 示例
 
@@ -253,7 +252,7 @@ stream.xdef (根)
 @NopTestProperty(name = "nop.core.vfs.delta-layer-ids", value = "prod")
 ```
 
-#### 验证（Stage 51）
+#### 验证
 
 测试覆盖见 `nop-stream-flow` 测试类：`TestStreamModelDeltaExtends`（x:extends + _delta/default/ 执行正确性 + delta-unique 断言）、`TestStreamModelDeltaFingerprint`（transform 级敏感 + config-only by-design）、`TestStreamModelDeltaFailFast`（delta 不绕过 fail-fast）。每个 delta 用例用 delta-unique 属性断言（delta 引入的 transform id / 仅 delta 能产生的输出）证明 delta 确被应用，而非误加载 base。
 

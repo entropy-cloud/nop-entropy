@@ -1,6 +1,5 @@
-# nop-stream 可观测性与运维面设计（item 16）
+# nop-stream 可观测性与运维面设计（运维深化批次）
 
-**日期**：2026-09-02
 **范围**：`nop-stream/nop-stream-runtime/`（指标、事件、暴露面、运维 API、健康状态机、告警、重置、治理）、`nop-stream/nop-stream-core/`（任务级仪表挂点）、`nop-stream/nop-stream-rocksdb/`（状态后端指标）、`docs-for-ai/03-modules/nop-stream.md`（owner doc 落点）
 **状态**：active
 
@@ -67,7 +66,7 @@ nop-stream 容错语义（region failover、unaligned checkpoint、2PC sink、fe
 
 ### 3.4 REST 提交语义（P-REQ-5 前置决策）
 
-- **提交对象**：`{jobId, pipelineFactoryClass, 启动参数}`——工厂引用（与 item 14 已交付的 ClusterPipelineFactory seam 完全一致的制品契约：JobGraph + DeploymentPlan + 可选 RemotePipelineSpec + checkpoint 调优）。
+- **提交对象**：`{jobId, pipelineFactoryClass, 启动参数}`——工厂引用（与 ClusterPipelineFactory seam 已交付的 ClusterPipelineFactory seam 完全一致的制品契约：JobGraph + DeploymentPlan + 可选 RemotePipelineSpec + checkpoint 调优）。
 - **受理进程**：coordinator 进程。运维面内的作业管理器为每个 jobId 组装一个进程内 JobCoordinator（共享该进程的消息服务 / 集群注册表 / checkpoint 存储配置），复用 launch 路径的全部接线（durable 恢复推进 id counter、分布式 commit forwarder、abort handler、周期 checkpoint）。
 - **执行路径**：submit → 工厂构建制品 → JobCoordinator.start() → assignTasks() → `deployTask` RPC（与 JobCoordinatorMain 完全同路径，无旁路）。
 - 重复 jobId / 工厂类不存在 / 制品构建失败 → 显式错误，无静默回落（沿用 launch 路径「工厂失败不回落 trivial 管线」语义）。
@@ -136,7 +135,7 @@ stateDiagram-v2
 ### 3.12 owner doc 落点裁定
 
 - **裁定：新建 `docs-for-ai/03-modules/nop-stream.md` owner doc**（本 plan 各 phase 的文档增量统一落位；指标名表、REST 契约、健康语义表、告警/治理配置键、运维操作说明的唯一权威位置）。
-- 拒绝替代方案「最小扩展 `01-repo-map/module-groups.md`」：本设计交付的用户可见契约面（指标名表/REST 端点/健康状态/配置键）远超 module-groups 的路由表承载粒度；且 03-modules/ 已是各业务模块 owner doc 的既有惯例位置。item 17（文档产品化）后续在此 owner doc 基础上扩展用户指南与连接器目录，不另起炉灶。
+- 拒绝替代方案「最小扩展 `01-repo-map/module-groups.md`」：本设计交付的用户可见契约面（指标名表/REST 端点/健康状态/配置键）远超 module-groups 的路由表承载粒度；且 03-modules/ 已是各业务模块 owner doc 的既有惯例位置。文档产品化批次（文档产品化）后续在此 owner doc 基础上扩展用户指南与连接器目录，不另起炉灶。
 
 ## 四、拒绝了什么
 
@@ -146,7 +145,7 @@ stateDiagram-v2
 | 暴露载体 | 引入 nop-http / Jetty / servlet 容器 | runtime 为独立进程，运维端点只需只读抓取 + 少量控制端点；引入容器与「优先复用平台设施、不引入新框架」的 D-GAP 约束冲突（nop-http 属 Web 应用栈，不是独立进程的最小设施）；JDK 内建 HttpServer 零新依赖 |
 | 暴露载体 | 经 IMessageService 控制面 RPC 暴露指标 | Prometheus 是 pull-over-HTTP 模型；经消息表轮询转发需自建协议适配且仍要 HTTP 出口，复杂度无收益 |
 | 指标可见性 | 全局替换 GlobalMeterRegistry 单实例 | 替换时已注册 meter 留在旧 registry（scrape 不可见）；组合注册表（composite + member add）使任意时刻注册的 meter 都可被后续挂载的 Prometheus registry 抓取 |
-| REST 提交对象 | 提交 XDSL 文本 / 序列化 JobGraph | XDSL 解析依赖 vfs/资源上下文，独立 JC 进程的路径解析语义未定义；compiled JobGraph 含不可序列化 invokable；工厂引用与 item 14 已交付 seam 一致、已有多 JVM 场景验证 |
+| REST 提交对象 | 提交 XDSL 文本 / 序列化 JobGraph | XDSL 解析依赖 vfs/资源上下文，独立 JC 进程的路径解析语义未定义；compiled JobGraph 含不可序列化 invokable；工厂引用与 ClusterPipelineFactory seam 已交付 seam 一致、已有多 JVM 场景验证 |
 | 受理进程 | TM 进程受理 / 独立 ops 进程受理 | 作业生命周期的唯一权威在 JobCoordinator（assignment/fencing/termination）；TM 无全局视图；独立 ops 进程需复制 JC 接线且引入新部署单元 |
 | 健康状态机 | 另起独立健康推断体系（定时探测） | 健康信号必须来自真实生命周期事件（Anti-Hollow）；既有 JobStatus/coordinator 状态已是权威事实源，扩展而非平行 |
 | 告警渠道 | 复用 nop-integration 渠道抽象 | runtime 需新增 nop-integration 模块依赖（重依赖 + IoC 容器要求），引擎进程不宿主集成层 bean；log/webhook 两渠道已满足验收，渠道抽象稳定可后扩 |
@@ -156,7 +155,7 @@ stateDiagram-v2
 ## 五、与已有设计的关系
 
 - `checkpoint-design.md` §可观测性契约：本设计是其运维观测面的落地与扩展（overview/history/failureCause 查询面）；durable checkpoint 语义不变。
-- `distributed-runbook.md`：本设计交付后由 item 16 Phase 6 深化为完整运维手册（metrics/REST/健康/重置/治理章节）并落 `docs-for-ai/03-modules/nop-stream.md`。
+- `distributed-runbook.md`：本设计交付后由 运维深化批次 Phase 6 深化为完整运维手册（metrics/REST/健康/重置/治理章节）并落 `docs-for-ai/03-modules/nop-stream.md`。
 - `00-vision.md`「最小控制面」约束：运维 HTTP 端点默认关闭、只读为主 + 少量生命周期控制端点，不引入 Web 控制台（P-REQ-9 defer 裁定见下）。
 
 ## 六、P-REQ-1..12 正式三态裁定
@@ -173,9 +172,9 @@ stateDiagram-v2
 | P-REQ-6 | checkpoint overview/history 查询 + 失败原因 | **go / met**（§3.5） | CheckpointMetrics/failureCause 已有，增量是查询面与历史保留 |
 | P-REQ-7 | 逻辑健康状态机（枚举+迁移表+监听器，e2e 断言） | **go / met**（§3.6） | KS 命题「引擎形态取逻辑健康信号面」 |
 | P-REQ-8 | RocksDB 指标 recorder（非空读数断言） | **go / met**（§3.10） | KS-3 参照；依赖 P-REQ-1 注册体系 |
-| P-REQ-9 | Web 控制台/流式页签（交付或显式裁定） | **defer** | REST+指标+健康面落地后按用户反馈裁定是否以 AMIS 低成本实现；defer 而非 exclude 保留实现路径。**revisit 条件**：(a) 首个试用/生产用户提出控制台需求；(b) item 18 最终验收前复核一次。届时若 go，载体建议为平台 AMIS 体系消费本设计 REST/指标面，不在引擎内建 UI |
+| P-REQ-9 | Web 控制台/流式页签（交付或显式裁定） | **defer** | REST+指标+健康面落地后按用户反馈裁定是否以 AMIS 低成本实现；defer 而非 exclude 保留实现路径。**revisit 条件**：(a) 首个试用/生产用户提出控制台需求；(b) 控制台 revisit 最终验收前复核一次。届时若 go，载体建议为平台 AMIS 体系消费本设计 REST/指标面，不在引擎内建 UI |
 | P-REQ-10 | 作业状态重置工具 + 手册章节 + e2e 重放断言 | **go / met**（§3.8） | KS-7 参照；与 reshard 入口收敛（D-GAP §2.5 观察） |
 | P-REQ-11 | 历史作业与日志生命周期治理配置 | **go / met**（§3.9） | 配置项级交付，成本低 |
 | P-REQ-12 | AlertChannel 抽象 + ≥2 渠道 + 故障注入断言 | **go / met**（§3.7） | tis 源码级参照；渠道边界裁定为 runtime 内轻量渠道（§四） |
 
-F-2 过渡说明：stop-edit-restart（item 16 语义追加告警渠道闭环）尚未执行，P-REQ-12 按 D-GAP §2.4 过渡安排归属本设计交付；语义追加后本裁定不变。
+过渡说明：stop-edit-restart（运维深化批次 语义追加告警渠道闭环）尚未执行，P-REQ-12 按 D-GAP §2.4 过渡安排归属本设计交付；语义追加后本裁定不变。

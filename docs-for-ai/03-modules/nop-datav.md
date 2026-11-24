@@ -11,9 +11,9 @@
 - ChatBI（自然语言→查询/看板/大屏，工具链 + 会话历史）
 - 导出交付（ExportTask/ReportDelivery 异步执行 + stuck 扫描恢复）
 
-> **owner doc 缺口声明兑现（plan 2526 Phase 3）**：本文件为新建最小 owner doc——并发契约节为主（CRA 8.33 R3-03 交付），完整功能文档建设归 R-G 治理批。
+> **范围声明**：本文件为最小 owner doc——并发契约节为主，完整功能文档待后续补齐。
 
-## 并发契约（DATAV-CC-001，plan 2526）
+## 并发契约（DATAV-CC-001）
 
 ### 导出交付终态 fencing（CL-003/CL-001/CL-016）
 
@@ -47,7 +47,7 @@ per-user `ISemaphore` 原子层 + DB count 校验二层；许可收口点在 sub
 
 ### 已知恒红面（非本模块契约缺陷）
 
-ChatBI 工具链 8 测试类 20 用例为跨批遗留恒红面（plan 2501 fail-loud `bafd41970c` 引入，零成员站点关联）——验证排除形态验收，修复归 ChatBI 后续工单。
+ChatBI 工具链 8 测试类 20 用例为跨批遗留恒红面（fail-loud 引入，零成员站点关联）——验证排除形态验收，修复归 ChatBI 后续工单。
 
 ## 源码锚点
 

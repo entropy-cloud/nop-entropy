@@ -1,8 +1,6 @@
 # 窗口机制设计
 
 > Status: active
-> Created: 2026-05-19
-> Updated: 2026-09-04（plan 1326-2 Phase 1：新增 §17 evictor 状态布局裁定 D0 与驱逐写回/时间戳/pane 键控/IN 类型推断契约——AR-2/AR-3/AR-4/F-05 收口）
 > Parent: `core-design.md` §4（算子模型）、`01-architecture-baseline.md` §4（执行模型）
 
 ## 1. 设计结论
@@ -12,7 +10,7 @@
 3. **平台定时器服务**：定时器通过 `InternalTimerService` 管理（key=key, namespace=window），不自管 TreeSet
 4. **函数适配层**：`InternalWindowFunction` 统一适配三种用户函数（AggregateFunction、ReduceFunction、ProcessWindowFunction），算子只看到 `InternalWindowFunction`
 5. **构建器模式**：`WindowOperatorBuilder` 根据函数类型和 evictor 选择状态描述符和内部函数包装，`WindowedStream` API 委托给构建器
-6. **平台扩展已实现**：`IInternalStateBackend` 已增加接受 `AggregatingStateDescriptor` 的 `getInternalAppendingState` 重载，以支持 AggregateFunction 的 namespace-based 增量聚合（见 §8.3.1）
+6. **平台扩展**：`IInternalStateBackend` 已增加接受 `AggregatingStateDescriptor` 的 `getInternalAppendingState` 重载，以支持 AggregateFunction 的 namespace-based 增量聚合（见 §8.3.1）
 
 ## 2. 背景与动机
 
@@ -24,9 +22,9 @@
 
 > 交叉引用：`ai-dev/audits/nop-stream-invariants/invariant-catalog.md` §5 不变式 #1（覆盖失败族 F1）。
 
-- **窗口粘合层构造参数完备性**：`WindowedStreamImpl` 4 个聚合入口（apply/aggregate/reduce/process）的全部配置轴（WI8 起 12 字段 `WindowSpec`：windowAssigner/trigger/evictor/allowedLateness/keySelector/keyClass/elementType/lateDataOutputTag/maxDelay/emitWindowEvents/windowEventsOutputTag/accumulationMode）加操作函数与（仅 aggregate）accumulatorType 必须 round-trip 至 `WindowOperator` 构造器（经 `WindowedStreamImpl.buildSpec` → `IWindowOperatorFactory.create*` → `WindowOperatorBuilder.buildWindowOperator` → `WindowOperator(...)`），任何字段不得在传输链上被遗漏、替换或置默认值。
-- **门禁（已入 CI）**（WI8 plan 2420 起两条路径双钉）：JUnit `TestWindowRoundTripInvariant`、`TestWindowSpecFieldTransfer`、`TestWindowedStreamAccumulationModeWiring` 均在 `nop-stream-core/src/test`（WI7 搬迁后位置，与 `TestWindowOperatorUnificationE2E` 同包）——8 组参数化（4 call-site × 有/无 evictor）经真实 `WindowOperatorFactoryImpl` 接线验证，反例（复制 spec 改写 allowedLateness 的桩 factory）必须被 `WindowRoundTripAssertions` 判定 helper 抓住；直调路径全量 12 字段钉（`TestWindowSpecFieldTransfer`，探针目标 `configureBuilder`）+ fluent 路径全量 12 字段钉（`fullSpecReachesFactoryThroughFluentApi`，探针目标 `buildSpec`）；`IWindowOperatorFactory` 的 create 方法（WI8 后恒 4 个、零 default）必须入 `gate-inventory.json`（表完备性门禁，`check-nop-stream-invariants.mjs inventory`）。
-- **历史证据**：R16-AR-2（allowedLateness 死 API）、R8-AR-58（resolveKey 方向反转）、R10-AR-5/6/7、R15-AR-3、R16-AR-4（详见 catalog §5 不变式 #1）。
+- **窗口粘合层构造参数完备性**：`WindowedStreamImpl` 4 个聚合入口（apply/aggregate/reduce/process）的全部配置轴（12 字段 `WindowSpec`：windowAssigner/trigger/evictor/allowedLateness/keySelector/keyClass/elementType/lateDataOutputTag/maxDelay/emitWindowEvents/windowEventsOutputTag/accumulationMode）加操作函数与（仅 aggregate）accumulatorType 必须 round-trip 至 `WindowOperator` 构造器（经 `WindowedStreamImpl.buildSpec` → `IWindowOperatorFactory.create*` → `WindowOperatorBuilder.buildWindowOperator` → `WindowOperator(...)`），任何字段不得在传输链上被遗漏、替换或置默认值。
+- **门禁（CI，两条路径双钉）**：JUnit `TestWindowRoundTripInvariant`、`TestWindowSpecFieldTransfer`、`TestWindowedStreamAccumulationModeWiring` 均在 `nop-stream-core/src/test`（与 `TestWindowOperatorUnificationE2E` 同包）——8 组参数化（4 call-site × 有/无 evictor）经真实 `WindowOperatorFactoryImpl` 接线验证，反例（复制 spec 改写 allowedLateness 的桩 factory）必须被 `WindowRoundTripAssertions` 判定 helper 抓住；直调路径全量 12 字段钉（`TestWindowSpecFieldTransfer`，探针目标 `configureBuilder`）+ fluent 路径全量 12 字段钉（`fullSpecReachesFactoryThroughFluentApi`，探针目标 `buildSpec`）；`IWindowOperatorFactory` 的 create 方法（恒 4 个、零 default）必须入 `gate-inventory.json`（表完备性门禁，`check-nop-stream-invariants.mjs inventory`）。
+- **历史证据**：曾存在 allowedLateness 死 API、resolveKey 方向反转等缺陷（已修复，详见 catalog §5 不变式 #1）。
 
 ## 3. 窗口模型四要素
 
@@ -125,8 +123,8 @@ Trigger 的 `ctx` 提供注册/删除定时器和获取当前 watermark 的能�
 
 | 模式 | 语义 | 状态 |
 |---|---|---|
-| `ACCUMULATING` | 窗口触发时输出累积结果，不清除状态，下次触发包含之前所有数据 | 已实现 |
-| `DISCARDING` | 窗口触发时输出结果，清除状态，下次触发只包含新数据；**WI10/D9 修订**：allowedLateness > 0 时 fire 不清除（迟到更新携带全量聚合），清除推迟至 cleanup 时点（maxTimestamp + allowedLateness） | 已实现 |
+| `ACCUMULATING` | 窗口触发时输出累积结果，不清除状态，下次触发包含之前所有数据 | 支持 |
+| `DISCARDING` | 窗口触发时输出结果，清除状态，下次触发只包含新数据；**D9 条件化**：allowedLateness > 0 时 fire 不清除（迟到更新携带全量聚合），清除推迟至 cleanup 时点（maxTimestamp + allowedLateness） | 支持 |
 | `ACCUMULATING_AND_RETRACTING` | 窗口触发时输出新结果并回撤之前的输出（需要下游支持 retraction） | **spec-only**（未实现，`WindowOperator.open()` 快速失败抛 `UnsupportedOperationException`） |
 
 > **注**：枚举值名与代码一致（`AccumulationMode.ACCUMULATING_AND_RETRACTING`）。nop-stream 无 retract 下游消费者，故该模式标 spec-only 并在未实现分支快速失败，而非静默当作 ACCUMULATING。
@@ -185,7 +183,7 @@ Trigger 的 `ctx` 提供注册/删除定时器和获取当前 watermark 的能�
 
 当 evictor 存在时，无论函数类型如何，都使用 `InternalListState` 存储原始元素。触发时先执行 evictor，再在内部执行聚合后将结果传给 `InternalWindowFunction`。
 
-#### 8.3.1 平台扩展（已实现）
+#### 8.3.1 平台扩展
 
 Phase 1 已为 `IInternalStateBackend` 增加 `getInternalAppendingState(AggregatingStateDescriptor<IN, ACC, OUT>)` 重载，返回 `InternalAppendingState<K, N, IN, ACC, OUT>`。`MemoryKeyedStateBackend` 对应新增 `MemoryInternalAggregatingState` 实现，内部使用 `HashMap<TypedNamespaceAndKey, ACC>` 存储 accumulator。
 
@@ -204,7 +202,7 @@ Phase 1 已为 `IInternalStateBackend` 增加 `getInternalAppendingState(Aggrega
 
 **Cleanup time 计算**：`window.maxTimestamp() + allowedLateness`。注册为事件时间定时器，触发时清除窗口全部状态（窗口内容 + trigger 状态）。
 
-> **Updated: 2026-08-13（plan `2026-08-13-1243-1` P1-INV-1）**——trigger 状态清理闭环：`triggerAccumulators`（per-(key,window) trigger 计数 map）随窗口清理/merge/retire 删除对应条目（删除 hook 位于最后一次 `triggerContext.clear()` 之后——trigger clear 经 `getSimpleAccumulator` 会重建 miss 条目）；timer 路径 PURGE（event-time + processing-time）与合并路径元素 purge 补全 `triggerContext.clear()`，与元素路径对称。修复前该 map 只增不删：purge/cleanup/merge 过的窗口条目泄漏进 checkpoint 与恢复后的算子（无界增长 + 快照体积膨胀）。回归测试 `TestWindowOperatorTriggerAccumulatorCleanup`（5 用例，先红后绿）在案。
+trigger 状态清理闭环：`triggerAccumulators`（per-(key,window) trigger 计数 map）随窗口清理/merge/retire 删除对应条目（删除 hook 位于最后一次 `triggerContext.clear()` 之后——trigger clear 经 `getSimpleAccumulator` 会重建 miss 条目）；timer 路径 PURGE（event-time + processing-time）与合并路径元素 purge 补全 `triggerContext.clear()`，与元素路径对称。修复前该 map 只增不删：purge/cleanup/merge 过的窗口条目泄漏进 checkpoint 与恢复后的算子（无界增长 + 快照体积膨胀）。回归测试 `TestWindowOperatorTriggerAccumulatorCleanup`（5 用例，先红后绿）在案。
 
 **Late firing**：在 `allowedLateness` 窗口内（即 `window.maxTimestamp() < currentWatermark ≤ cleanupTime`），迟到数据仍可加入窗口。Trigger 在此阶段触发的 firing 的 PaneTiming 为 `LATE`。
 
@@ -293,7 +291,7 @@ emitWindowContents(key, window)
 
 **Evictor 瞬态语义（transient-per-fire，与 Flink 一致）**：eviction 作用于**局部瞬态副本** `wrapped`，**不写回 state**。在 `ACCUMULATING` 模式下，窗口触发后不清除状态（`emitWindowContents` 仅在 `DISCARDING` 模式调用 `clearWindowContents`），故**全量元素跨 firing 持久化，eviction 每次 firing 从 state 重新读取并重算**。这与 Flink `EvictingWindowOperator` 的语义一致（Flink 同样从 `ListState` 读副本、eviction 不写回、每次重算）。
 
-> **决策（G46）**：nop-stream 收口为"核对 + 文档"，**不引入 evictAfter 持久化裁剪**。持久化会永久丢弃 Flink 在每次 firing 会重新淘汰的元素，构成回归（破坏 ACCUMULATING 模式的全量累积契约）。live 实现：`WindowOperator.emitWindowContents()` evictor 分支构造 `wrapped`（局部 `ArrayList`，从 state 读取），`evictBefore` → `userFunction.process` → `evictAfter`，全程不写回 state。
+> **决策**：nop-stream 收口为"核对 + 文档"，**不引入 evictAfter 持久化裁剪**。持久化会永久丢弃 Flink 在每次 firing 会重新淘汰的元素，构成回归（破坏 ACCUMULATING 模式的全量累积契约）。live 实现：`WindowOperator.emitWindowContents()` evictor 分支构造 `wrapped`（局部 `ArrayList`，从 state 读取），`evictBefore` → `userFunction.process` → `evictAfter`，全程不写回 state。
 
 **Evictor 路径的类型桥接**：有 Evictor 时，状态存储原始元素（`IN`），但 `InternalWindowFunction` 接收的可能是聚合后的 `ACC`（增量函数）或 `Iterable<IN>`（全量函数）。这个转换由算子在 `emitWindowContents` 内部完成，不在适配器中。
 
@@ -365,11 +363,11 @@ processWatermark(watermark)
 
 ### 10.1 工厂注入
 
-`WindowedStream` API 通过 `IWindowOperatorFactory` 构建窗口算子，而非直接实例化。WI7（plan 2417）后工厂实现 `WindowOperatorFactoryImpl` 与窗口算子族同住 core 模块（`io.nop.stream.core.operators.windowing`），`WindowedStreamImpl` 无反射兜底直接构造默认实例；注入面二条：`StreamComponents.setWindowOperatorFactory`（模型路径）与 `WindowedStreamImpl.setDefaultFactory`（静态，测试/特化用）。WI8（plan 2420）起工厂契约为 `WindowSpec` 单一契约：4 个 create 方法、零 default，全部窗口配置轴经不可变值对象 `WindowSpec`（`io.nop.stream.core.operators`）携带，操作函数与（仅 aggregate）accumulatorType 为唯一伴随参数——新增配置轴只能在 WindowSpec 上加字段，不得再派生接口重载。
+`WindowedStream` API 通过 `IWindowOperatorFactory` 构建窗口算子，而非直接实例化。工厂实现 `WindowOperatorFactoryImpl` 与窗口算子族同住 core 模块（`io.nop.stream.core.operators.windowing`），`WindowedStreamImpl` 无反射兜底直接构造默认实例；注入面二条：`StreamComponents.setWindowOperatorFactory`（模型路径）与 `WindowedStreamImpl.setDefaultFactory`（静态，测试/特化用）。工厂契约为 `WindowSpec` 单一契约：4 个 create 方法、零 default，全部窗口配置轴经不可变值对象 `WindowSpec`（`io.nop.stream.core.operators`）携带，操作函数与（仅 aggregate）accumulatorType 为唯一伴随参数——新增配置轴只能在 WindowSpec 上加字段，不得再派生接口重载。
 
 **设计约束**：工厂缺失时窗口操作必须快速失败，不允许静默回退到不支持 checkpoint 的简化路径。
 
-**core-only 场景**：WI7 后 `WindowOperator` 全族（含 `HeapInternalTimerService`、状态适配器、`WindowOperatorBuilder`）皆在 core，core 模块自带完整的窗口算子运行时实现；runtime 模块在其上提供分布式执行与 checkpoint 编排（`GraphModelCheckpointExecutor` 等）。core-only 测试可经 `WindowedStream` API 或直接构造算子验证窗口逻辑。
+**core-only 场景**：`WindowOperator` 全族（含 `HeapInternalTimerService`、状态适配器、`WindowOperatorBuilder`）皆在 core，core 模块自带完整的窗口算子运行时实现；runtime 模块在其上提供分布式执行与 checkpoint 编排（`GraphModelCheckpointExecutor` 等）。core-only 测试可经 `WindowedStream` API 或直接构造算子验证窗口逻辑。
 
 ### 10.2 无 Evictor 构建
 
@@ -403,7 +401,7 @@ Evictor 在 `emitWindowContents` 中执行，不是独立的算子或外部策�
 **两次调用（evictBefore / evictAfter）**：`Evictor` 接口定义 `evictBefore`（计算前裁剪）与 `evictAfter`（计算后裁剪）两个回调，`emitWindowContents` 按序调用：先 `evictBefore` → 再 `userFunction.process` → 最后 `evictAfter`。两者均作用于局部瞬态副本，**不持久化**。
 
 **瞬态淘汰语义（transient-per-fire）**：eviction 每次窗口触发从 state 读取全量元素到局部副本后裁剪，裁剪结果**不写回 state**。因此：
-- `DISCARDING` 模式：触发后 `clearWindowContents` 清空 state，下次触发从空开始。**WI10/D9 条件化修订**：allowedLateness > 0 时 fire 不清除，由 cleanup timer（maxTimestamp + allowedLateness）清除——迟到更新携带全量聚合（fire-then-update 语义）。
+- `DISCARDING` 模式：触发后 `clearWindowContents` 清空 state，下次触发从空开始。**D9 条件化**：allowedLateness > 0 时 fire 不清除，由 cleanup timer（maxTimestamp + allowedLateness）清除——迟到更新携带全量聚合（fire-then-update 语义）。
 - `ACCUMULATING` 模式：触发后不清空 state，全量元素跨 firing 持久化，eviction 每次 firing 重算。
 
 此语义与 Flink `EvictingWindowOperator` 一致。**明确不引入"evictAfter 持久化裁剪"**——后者会永久丢弃 ACCUMULATING 模式下本应跨 firing 保留的元素，构成回归。
@@ -447,7 +445,7 @@ PaneTiming 判定（`computePaneInfo`）：
 - `watermark >= window.maxTimestamp()` 且首次跨过 → **ON_TIME**（置 `onTimeEmitted=true`）
 - `watermark >= window.maxTimestamp()` 且已发射过 ON_TIME → **LATE**
 
-### 13.2 Checkpoint / Restore（G48）
+### 13.2 Checkpoint / Restore
 
 `paneTracking` 参与 `snapshotState` / `restoreState`，以 `PaneTrackingSnapshot` DTO（可序列化）持久化：
 
@@ -463,7 +461,7 @@ PaneTiming 判定（`computePaneInfo`）：
 
 ### 13.4 与 AccumulationMode 的交互（spec）
 
-- `DISCARDING`：每次触发后清除窗口内容（WI10/D9 条件化：allowedLateness > 0 且 event-time 时跳过 purge，由 cleanup timer 清除），paneIndex 递增
+- `DISCARDING`：每次触发后清除窗口内容（D9 条件化：allowedLateness > 0 且 event-time 时跳过 purge，由 cleanup timer 清除），paneIndex 递增
 - `ACCUMULATING`：窗口内容持续累积，paneIndex 递增，每次输出包含全部累积数据
 - `ACCUMULATING_AND_RETRACTING`：spec-only，输出新结果 + 回撤上一 pane 的输出（未实现，见 §6）
 
@@ -518,7 +516,7 @@ savepoint 恢复时：
 | `state-management-design.md` §2–§5 | 窗口状态使用 `IInternalStateBackend` 的 `InternalAppendingState` 和 `InternalListState`，通过 `StateDescriptor` 和 namespace 管理。§8.3.1 的平台扩展需同步更新 `state-management-design.md` |
 | `checkpoint-design.md` | 窗口状态和定时器参与 epoch checkpoint，支持 exactly-once 恢复 |
 
-## 17. Evictor 状态布局与驱逐语义（plan 1326-2 Phase 1，AR-2/AR-3/AR-4/F-05）
+## 17. Evictor 状态布局与驱逐语义
 
 ### 17.1 D0 裁定：窗口内容状态最终形态
 
@@ -528,46 +526,46 @@ savepoint 恢复时：
 
 | 维度 | (a) `TimestampedValue<IN>` 直接入 list state（Flink 1.15 形态） | (b) IN 入 list state + 时间戳 side store（裁定采纳） |
 |---|---|---|
-| F-05 IN 类型推断 | 元素类型变成 `TimestampedValue<IN>`，IN 推断无法复用 ACC 方案，需为 wrapper 再造一层元素类型解析 | ListState 元素类型就是 IN，ACC 侧三层守卫思路直接复用（TypeInformation → descriptor） |
+| IN 类型推断 | 元素类型变成 `TimestampedValue<IN>`，IN 推断无法复用 ACC 方案，需为 wrapper 再造一层元素类型解析 | ListState 元素类型就是 IN，ACC 侧三层守卫思路直接复用（TypeInformation → descriptor） |
 | serde 变更面 | `ContainerValueCodec`/`RocksDBValueSerDe` 需识别 wrapper 结构（bean 嵌在 wrapper 字段内），ListState JSON 形状变更 | **零 serde 变更**：list 元素形状不变；side store 是既有 MapState 形状（fallback 路径已存在多年） |
 | 恢复兼容 | 现存 evictor 路径 checkpoint 的 list 元素是裸 IN，升级后按 wrapper 解析即坏 | 旧 checkpoint 的 list 载荷原样可读；`element-timestamps` 缺失 = 空时间戳（读侧回退 currentWatermark，与旧行为一致） |
 | Flink 语义忠实度 | 与 Flink 完全同构 | 语义等价（时间戳与元素一一对应、index 对齐、驱逐同步裁剪），载体不同 |
 
 **拒绝方案 (a) 的理由**：serde 变更面与恢复兼容成本均落在 checkpoint 载荷上，而收益仅为与 Flink 的载体同构（无用户可见语义差异）。方案 (b) 以零载荷变更达成同等语义。
 
-### 17.2 驱逐写回契约（AR-2）
+### 17.2 驱逐写回契约
 
 - `emitWindowContents` 在 `evictBefore` 前捕获 `preEvictionSize`，**两个回调**（evictBefore/evictAfter）都收到 pre-eviction 计数（Flink 语义；此前 evictAfter 收到的是被 evictBefore 缩小后的计数）。
 - `evictAfter` 返回后，存活元素**物理写回**窗口内容状态（list-state 路径 `update(survivors)`；map-state 路径整表替换），`element-timestamps` side store 同步裁剪——索引对齐在驱逐后保持成立。
 - 由此 `GlobalWindows + evictor`（`countWindow(size, slide)` 双参重载）状态有界：单 (key, GlobalWindow) 的元素数 ≤ evictor 容量，不随输入总量增长。
 
-### 17.3 时间戳契约（AR-3）
+### 17.3 时间戳契约
 
 - `element-timestamps` side store 仅在 `evictor != null` 时创建（非 evictor 作业 checkpoint 载荷字节不变）。
 - 写侧：`addWindowElement` 的 list-state 分支与 map-state 分支都在 append 元素的同时 append 时间戳，namespace = **stateWindow**。
 - 读侧：`emitWindowContents` 以 **stateWindow** 读时间戳（此前按 actualWindow 读、按 stateWindow 写，merging 路径恒 miss → 全部回退 currentWatermark 假时间戳 → TimeEvictor 永不驱逐）。
 
-### 17.4 pane 键控统一（AR-4）
+### 17.4 pane 键控统一
 
 - paneTracking 条目按 **actualWindow** 登记（`computePaneInfo` 使用用户函数可见的窗口）。
 - `clearWindowContents(key, actualWindow, stateWindow)` 双键显式化：pane 条目按 actualWindow 删除；内容/时间戳按 stateWindow namespace 清除。
 - merging 合并时，被合并窗口（mergedWindows）的 pane 条目随 merge 死亡。
 - checkpoint 快照（`pane-tracking`，仅 TimeWindow-scoped）不再携带已清理/已合并的死条目。
 
-### 17.5 IN 元素类型推断（F-05）
+### 17.5 IN 元素类型推断
 
 - `WindowedStreamImpl` 的 apply/aggregate/reduce/process 四个 call-site 从流入 `TypeInformation.getTypeClass()` 推断 IN 类写入 ListStateDescriptor（`UnknownTypeInformation` → 保持 `Object.class` 并由工厂 WARN——No-Silent）。
 - `IWindowOperatorFactory.createAggregateOperator` 新增带 `elementType` 的 default overload（向后兼容），`WindowOperatorBuilder.aggregate` 相应重载（aggregate+evictor 组合的 list 描述符由此获得真实 IN 类型）。
 - 修复后：RocksDB 后端 bean IN 不再首次触发即 CCE（`RocksDBValueSerDe.deserializeList` 按真实元素类物化 bean）；Memory-JSON checkpoint 恢复后元素类型正确（`decodeListPayload` 按 descriptor valueType 物化）。
 
-### 17.6 DISCARDING + merging 清除键（AR-19 顺手修复记录）
+### 17.6 DISCARDING + merging 清除键
 
-`emitWindowContents` 的 DISCARDING 清除此前按 actualWindow 清 namespace（内容实际在 stateWindow 下）= 静默 no-op。随 §17.4 的双键签名重构一并修正为按 stateWindow 清除（属 P2 AR-19 的 merging 分支；xdef 默认值不接线部分仍在 backlog）。
+`emitWindowContents` 的 DISCARDING 清除此前按 actualWindow 清 namespace（内容实际在 stateWindow 下）= 静默 no-op。随 §17.4 的双键签名重构一并修正为按 stateWindow 清除（属 merging 分支修复；xdef 默认值不接线部分仍在 backlog）。
 | `time-model-design.md` §2–§3 | 事件时间窗口依赖 watermark 推进（§2 WatermarkStrategy）；Trigger 的 `onEventTime` 由 watermark 驱动（§3 WatermarkGenerator 传播机制） |
 
-## 18. Processing-Time Session 与迟到数据公共 API（plan 369 Phase 2）
+## 18. Processing-Time Session 与迟到数据公共 API
 
 - **`ProcessingTimeSessionWindows`**：session 合并的处理时间变体（gap 语义与 `EventTimeSessionWindows` 一致，mergeWindows 委托 `TimeWindow.mergeWindows`，默认 trigger 为处理时间 trigger）。窗口分配以 `getCurrentProcessingTime()` 为时钟源，复用 `MergingWindowSet` 合并管线，无需扩展 timer 服务结构。
 - **迟到数据 side output 公共 API**：`WindowedStream.sideOutputLateData(OutputTag)` 声明迟到收集（此前仅 `WindowOperatorBuilder.lateDataOutputTag` 内部 setter）；消费经 `SingleOutputStreamOperator.getSideOutput(OutputTag)` 返回 `SideOutputDataStream` 活视图（`SideOutputRegistry` 为 JVM 本地注册表，嵌入式/本地执行语义；graph 级下游变换对 side output 流 fail-fast）。`allowedLateness` 行为不变（见 §8.4）。
-- **per-window 状态清理**：`ProcessWindowFunction.clear(Context)` 已激活——purge/cleanup/merge-retire/合并首窗复用退休四路径均经 `clearUserWindowState` 调用（plan 369 G-3），`ctx.windowState()` 不再随窗口退休泄漏。
+- **per-window 状态清理**：`ProcessWindowFunction.clear(Context)` 已激活——purge/cleanup/merge-retire/合并首窗复用退休四路径均经 `clearUserWindowState` 调用，`ctx.windowState()` 不再随窗口退休泄漏。
 - **指标作用域**：`numLateRecordsDropped` 按 jobId.pipelineId.vertexId + subtaskIndex tag 注册（同 CepOperator 方案），多实例不串数。

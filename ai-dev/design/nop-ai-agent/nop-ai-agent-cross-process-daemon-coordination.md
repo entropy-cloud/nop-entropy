@@ -1,23 +1,20 @@
 # 跨进程 Daemon 扫描协调设计（team 级 scan lease：多实例 daemon 降冗余扫描优化层）
 
-> Status: landed
-> Last Reviewed: 2026-06-18
-> Owner plan: `ai-dev/plans/242-nop-ai-agent-cross-process-daemon-coordination.md`（Work Item: `L4-cross-process-daemon-coordination`）
-> Related: `nop-ai-agent-task-scheduler-daemon.md`（plan 236 交付 `TeamTaskSchedulerDaemon`——本设计为其接线 team 级 scan lease 协调）、`nop-ai-agent-actor-runtime-vision.md` §6.3 / §10 Phase 4（`DbSessionTakeoverLock` lease-table CAS 范式——本设计镜像其模式）、`nop-ai-agent-async-team-task-orchestration.md`（plan 241 切出本 cross-process 半部 successor）
+> Related: `nop-ai-agent-task-scheduler-daemon.md`（`TeamTaskSchedulerDaemon`——本设计为其接线 team 级 scan lease 协调）、`nop-ai-agent-actor-runtime-vision.md` §6.3 / §10 Phase 4（`DbSessionTakeoverLock` lease-table CAS 范式——本设计镜像其模式）、`nop-ai-agent-async-team-task-orchestration.md`（切出本 cross-process 半部 successor）
 
 ## 1. 定位
 
 把 nop-ai-agent 的多实例 daemon 部署从"**N 个实例无协调地重复扫描全部团队**——每个 `TeamTaskSchedulerDaemon` 实例每 5s 扫描所有 active team，`claimTask` CAS 保证同一 task 不被 double-dispatch（正确性地板已存在），但 N 个实例全部执行相同的 DB 读 + topology build + ready query，冗余扫描负载随实例数线性增长"扩展为"**team 级 scan lease 协调**：daemon 在扫描每个 team 前获取该 team 的短时 scan lease，若另一实例持有该 team 的活跃 lease 则跳过该 team（降冗余扫描），N 个实例自然分担不同 team 的扫描+派发工作"。
 
-**关键定位（roadmap §4 Layer 4 + plan 241 设计裁定 4）**：cross-process daemon 协调是**降冗余扫描的优化层**，非正确性前置。`claimTask` DB 级 CAS（affected-row-count==1，plan 227/240）已提供多实例 double-dispatch 正确性地板——多个 daemon 实例并发 claim 同一 task 只有 1 个胜出。本设计交付的是在此正确性地板之上的**扫描负载优化**：减少冗余 DB 读 + topology build + claim CAS 竞争。
+**关键定位（roadmap §4 Layer 4 + 设计裁定 4）**：cross-process daemon 协调是**降冗余扫描的优化层**，非正确性前置。`claimTask` DB 级 CAS（affected-row-count==1）已提供多实例 double-dispatch 正确性地板——多个 daemon 实例并发 claim 同一 task 只有 1 个胜出。本设计交付的是在此正确性地板之上的**扫描负载优化**：减少冗余 DB 读 + topology build + claim CAS 竞争。
 
 ## 2. 设计决策
 
 ### 决策 1：机制 = DB lease-table（镜像 `DbSessionTakeoverLock` 范式），非 DB advisory lock / fencing token
 
 独立表 `ai_agent_daemon_coord`（PK `TEAM_ID` + `OWNER_ID` + `ACQUIRED_AT` + `EXPIRES_AT` + `TENANT_ID`），INSERT 乐观 + duplicate-key conditional UPDATE CAS。理由：
-- `DbSessionTakeoverLock`（plan 221）已证明此范式在本 codebase 可行且 portable（标准 SQL，无 vendor-specific advisory lock）。
-- fencing token（plan 235）是 write-ordering 原语（防 stale writer 覆盖最新状态），非 scan-coordination 原语（协调谁扫哪个 team）。
+- `DbSessionTakeoverLock`已证明此范式在本 codebase 可行且 portable（标准 SQL，无 vendor-specific advisory lock）。
+- fencing token是 write-ordering 原语（防 stale writer 覆盖最新状态），非 scan-coordination 原语（协调谁扫哪个 team）。
 - 独立表（非 `ai_agent_session_lock` 扩展）因为不同域（scan coordination vs session takeover）+ 不同 key space（teamId vs sessionId）+ 不同 lease 语义（scan lease = scan 周期级数十秒，session lease = 30min crash recovery 窗口）。
 
 ### 决策 2：协调粒度 = per-team scan lease，非 per-scan-cycle leader election / 全局 scan lock
@@ -49,7 +46,7 @@ SchedulerDaemon 5s 高频 + agent 派发（昂贵），冗余成本最高；Reco
 
 ### 决策 6：正确性地板不受协调层影响
 
-即使 `IDaemonCoordinator` 完全失效（lease 表删除 / 全部 fail / NoOp wired），`claimTask` CAS 仍保证无 double-dispatch。协调层只影响扫描负载（冗余 vs 分担），不影响正确性。roadmap §4 Layer 4 + plan 241 设计裁定 4 明确定位 cross-process 为优化层非正确性前置。
+即使 `IDaemonCoordinator` 完全失效（lease 表删除 / 全部 fail / NoOp wired），`claimTask` CAS 仍保证无 double-dispatch。协调层只影响扫描负载（冗余 vs 分担），不影响正确性。roadmap §4 Layer 4 + 设计裁定 4 明确定位 cross-process 为优化层非正确性前置。
 
 ### 决策 7：`daemonOwnerId` 默认 `"scheduler-daemon-"+UUID`，不复用 `daemonSessionId`
 
@@ -87,7 +84,7 @@ scanOnce 扫描完成后 `releaseScanLease` 主动释放（非仅依赖 TTL 过�
 | 被拒绝方案 | 理由 |
 |-----------|------|
 | DB advisory lock（vendor-specific，如 Postgres `pg_advisory_lock`） | vendor-specific 不可 portable；本设计 lease-table 用标准 SQL（INSERT + conditional UPDATE），H2/Postgres/MySQL/Oracle 均支持。镜像已落地的 `DbSessionTakeoverLock` 范式。 |
-| fencing token（plan 235） | fencing token 是 write-ordering 原语（防 stale writer 覆盖最新状态，单调计数器 + 高水位校验），非 scan-coordination 原语。不同问题域。 |
+| fencing token | fencing token 是 write-ordering 原语（防 stale writer 覆盖最新状态，单调计数器 + 高水位校验），非 scan-coordination 原语。不同问题域。 |
 | per-scan-cycle leader election（每周期选一个 leader 扫全部） | leader 实例承担全部扫描+派发负载，N-1 实例空闲——反负载分布。对 SchedulerDaemon（5s 派发 agent）尤其不合理。 |
 | 复用 `ISessionTakeoverLock`（扩其契约加 teamId key） | 域混淆（scan coordination vs session takeover）+ key space 混淆（teamId vs sessionId）+ lease 语义混淆（数十秒 scan lease vs 30min session lease）。污染既有契约。决策 3。 |
 | 静态 team 分区（hash-based partitioning，`hash(teamId) % instanceCount`） | 需实例数发现 + 实例增减时重平衡，是不同结果面。lease-based 动态协调更简单（实例自然 gravitate 到未被扫描的 team）。切出 successor。 |
@@ -106,10 +103,10 @@ scanOnce 扫描完成后 `releaseScanLease` 主动释放（非仅依赖 TTL 过�
 ## 7. 落地证据
 
 - 协调原语组件：`io.nop.ai.agent.runtime.coordination` 包（`IDaemonCoordinator` team 级 scan lease 契约 + `NoOpDaemonCoordinator` shipped 默认零回归 + `DbDaemonCoordinator` DB 功能实现 + `AiAgentDaemonCoordTable` DDL/列常量）。
-- DB lease-table 范式镜像 plan 221 `DbSessionTakeoverLock`：INSERT 乐观 + duplicate-key conditional UPDATE CAS（portable `isDuplicateKey` 检测 SQLState 23505 / MySQL 1062 / `SQLIntegrityConstraintViolationException`）+ 条件 DELETE release + SELECT COUNT(*) isScanLeaseActive + 构造期 `initSchema` 自动建 `ai_agent_daemon_coord` 表。
+- DB lease-table 范式镜像既有 `DbSessionTakeoverLock`：INSERT 乐观 + duplicate-key conditional UPDATE CAS（portable `isDuplicateKey` 检测 SQLState 23505 / MySQL 1062 / `SQLIntegrityConstraintViolationException`）+ 条件 DELETE release + SELECT COUNT(*) isScanLeaseActive + 构造期 `initSchema` 自动建 `ai_agent_daemon_coord` 表。
 - 多租户守卫：`ITenantResolver` opt-in 默认 `NullTenantResolver`（null tenant = SQL byte-identical 零回归）；非空 tenant 注入 `TenantSql.whereTenant` WHERE + INSERT 写入 TENANT_ID。
 - `TeamTaskSchedulerDaemon` 接线：`daemonCoordinator` 字段（默认 `NoOpDaemonCoordinator.noOp()`）+ `setDaemonCoordinator`/`getDaemonCoordinator`（null-safe 回退 NoOp）+ `daemonOwnerId` 字段（默认 `"scheduler-daemon-"+UUID`，决策 7 不复用 `daemonSessionId`）+ `scanLeaseMs` 字段（默认 `DEFAULT_SCAN_LEASE_MS = 30_000L`，决策 8）+ scanOnce 逐 team lease guard（acquire→扫描→finally release / acquire fail→`skippedCoordinatedTeams++`+LOG.debug）+ `SchedulerScanResult` 扩展 `skippedCoordinatedTeams` 计数。
 - 端到端降冗余验证（Anti-Hollow #22）：两实例（不同 ownerId）+ 同一 `DbDaemonCoordinator`（同一 H2 DataSource）+ 同一 team 集合 → 同一 scan 周期内不重复扫描同一 team（per-team lease 获取/跳过计数可观测证据，非仅最终 task 状态）。
 - 接线验证（#23）：scanOnce 运行时确实调用 `tryAcquireScanLease`/`releaseScanLease`（spy/mock 断言，非仅字段存在）。
-- 正确性地板零回归：协调完全失效时（NoOp / lease 表空）claimTask CAS 仍保证无 double-dispatch（既有 plan 236/240 测试零回归）。
+- 正确性地板零回归：协调完全失效时（NoOp / lease 表空）claimTask CAS 仍保证无 double-dispatch（既有 测试零回归）。
 - 全量回归：`./mvnw test -pl nop-ai/nop-ai-agent -am` 全绿。

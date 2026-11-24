@@ -1,8 +1,6 @@
 # Checkpoint 与 Exactly-Once 处理设计
 
 > Status: active
-> Created: 2026-05-19
-> Updated: 2026-07-25（timer state checkpoint/restore 已实现，G2）；2026-08-03（§2.11 unaligned checkpoint 背压逃生，Stage 43）；2026-09-03（§2.6 `stateFormatVersion`/`checksum` 落地为代码，Stage 51，D-DRIFT-2 收敛）
 > Parent: `01-architecture-baseline.md` §4（执行模型）、`state-management-design.md`（状态管理）
 > See also: `component-roadmap.md` §3 C5（Checkpoint 生产化计划）
 
@@ -26,15 +24,15 @@ nop-stream 的 checkpoint 子系统为流处理管线提供**容错和状态一�
 
 > 交叉引用：`ai-dev/audits/nop-stream-invariants/invariant-catalog.md` §5 不变式 #2/#3（覆盖失败族 F2/F3）。
 
-- **synchronized 集合字段迭代点必须在 synchronized 块内（#2）**：所有 `Collections.synchronizedMap/List/Set` 类型字段的遍历（含 copy 构造 `new TreeMap<>(f)`、`entrySet()`/`iterator()` 迭代）必须持有该集合的 monitor（`synchronized(field)` / `synchronized(this)` / 局部别名 `synchronized(pending)` 均合规）；违反即潜在 CME。`TwoPhaseCommitSinkFunction` 的 `finishCommit`/`restoreFromEpoch` 迭代点均在此约束内；`saveState` 的 copy 迭代为**已知 residual（R16-AR-1，pin-and-record）**——行为 pin（快照内容完整）由 JUnit 断言，锁状态由 mjs 扫描器 pin（`mjs-pins.json`），行为漂移才触发 CI 红，修复移交 I2。
+- **synchronized 集合字段迭代点必须在 synchronized 块内（#2）**：所有 `Collections.synchronizedMap/List/Set` 类型字段的遍历（含 copy 构造 `new TreeMap<>(f)`、`entrySet()`/`iterator()` 迭代）必须持有该集合的 monitor（`synchronized(field)` / `synchronized(this)` / 局部别名 `synchronized(pending)` 均合规）；违反即潜在 CME。`TwoPhaseCommitSinkFunction` 的 `finishCommit`/`restoreFromEpoch` 迭代点均在此约束内；`saveState` 的 copy 迭代为**已知 residual（pin-and-record）**——行为 pin（快照内容完整）由 JUnit 断言，锁状态由 mjs 扫描器 pin（`mjs-pins.json`），行为漂移才触发 CI 红，修复移交 I2。
 - **CheckpointIDCounter 更新原子性 / 恢复后单调性（#3）**：(a) 并发下 `getAndIncrement` 原子（AtomicLong），无重复、无丢失；(b) 恢复路径必须将计数器推进至 `restoredId + 1`（`restoredId >= current` 才 set），任何恢复后 ID 倒退 = 违约（live 修复点 `CheckpointCoordinator#advanceCheckpointIdCounterAfterRestore`）。
 - **门禁（已入 CI）**：JUnit `TestSynchronizedCollectionInvariant`（`nop-stream-core/src/test/.../functions/sink`）+ `TestCheckpointIDCounterInvariant`（`nop-stream-core/src/test/.../checkpoint`）；静态部分 `check-nop-stream-invariants.mjs scan-iterations`（扫描范围含 core 全部 synchronized 集合字段，`SourceReaderOperator`/`StreamSinkOperator`/`LocalSourceCoordinator` 兜底）。
-- **历史证据**：R16-AR-1/AR-11、R11-AR-3、R12-AR-1（synchronized 迭代）；R16-AR-5/AR-15、R8-AR-56（checkpoint ID 原子性/恢复单调性）（详见 catalog §5 不变式 #2/#3）。
+- **历史证据**：synchronized 迭代缺陷与 checkpoint ID 原子性/恢复单调性缺陷（详见 catalog §5 不变式 #2/#3）。
 
 ### 1.1.1 ClusterRegistry lease 与 checkpoint 交互侧（不变式 #5 的 checkpoint 关联）
 
 - `JdbcClusterRegistry.registerNode` 必须写入有效 lease 过期时间（`lease_expire_at > now`），否则注册窗口内 `getActiveNodes` 不可见、依赖 registry 发现节点的 checkpoint 协调路径（coordinator 选址）可能在注册窗口内观察到空节点集。
-- 两实现（Jdbc/InMemory）对同一接口语义必须一致（注册可见性、lease 计算、过期判定）；已知 residual（AR-9 写 lease=0、AR-18 忽略 per-renewal timeout）由 `TestClusterRegistryConsistencyInvariant` 显式 pin 并登记 `red-list.md` 移交 I2。
+- 两实现（Jdbc/InMemory）对同一接口语义必须一致（注册可见性、lease 计算、过期判定）；已知 residual（JDBC 写 lease=0、InMemory 忽略 per-renewal timeout）由 `TestClusterRegistryConsistencyInvariant` 显式 pin 并登记 `red-list.md` 移交 I2。
 - 架构语义契约见 `01-architecture-baseline.md`「ClusterRegistry 节不变式」；本节的 checkpoint 交互侧 = lease 存活决定节点可参与 checkpoint/任务分配。
 
 ## 2. Epoch Checkpoint 协议
@@ -47,18 +45,18 @@ nop-stream 的 checkpoint 子系统为流处理管线提供**容错和状态一�
 |---|---|
 | source offset | 每个 source split 在 epoch 切点的读取位置 |
 | operator state | 每个 operator/subtask/state shard 的状态快照 |
-| timer state | event-time 和 processing-time timer 的待触发集合（**已实现**：`WindowOperator` 通过 `HeapInternalTimerService.snapshotTimers()` 持久化；`CepOperator` 通过自有 bypass 机制持久化 `registeredEventTimeTimers`）。**AR-22（2026-08-13，P0 修复）**：timer 键 JSON 恢复按声明 keyType 重物化（`HeapInternalTimerService.restoreTimers`，keyType 由 `WindowOperator.open()` 自 `keyClass` final 字段注入）——storageType=local JSON round-trip 将 Long 键 < 2^31 漂移为 Integer（TextScanner parseInt 优先）、@DataBean POJO 键漂移为 LinkedHashMap，类敏感 `TypedNamespaceAndKey` 查找静默 miss（窗口内容/触发结果丢失，与 AR-01 键控面同机制）；机制对齐 `MemoryStateSerDe.deserializeKey`：重物化失败抛 `ERR_STREAM_STATE_ERROR`（无静默跳过，guide #24），null 键与 `keyType == Object.class` 守卫跳过。非 @DataBean POJO 键在序列化点即抛 `ERR_JSON_ONLY_DATA_BEAN_IS_SERIALIZABLE`（JsonTool onlyForDataBean 守卫，响亮失败非静默丢失） |
+| timer state | event-time 和 processing-time timer 的待触发集合（`WindowOperator` 通过 `HeapInternalTimerService.snapshotTimers()` 持久化；`CepOperator` 通过自有 bypass 机制持久化 `registeredEventTimeTimers`）。**timer 键 JSON 恢复重物化契约**：timer 键 JSON 恢复按声明 keyType 重物化（`HeapInternalTimerService.restoreTimers`，keyType 由 `WindowOperator.open()` 自 `keyClass` final 字段注入）——storageType=local JSON round-trip 将 Long 键 < 2^31 漂移为 Integer（TextScanner parseInt 优先）、@DataBean POJO 键漂移为 LinkedHashMap，类敏感 `TypedNamespaceAndKey` 查找静默 miss（窗口内容/触发结果丢失，与键控面键漂移缺陷同机制）；机制对齐 `MemoryStateSerDe.deserializeKey`：重物化失败抛 `ERR_STREAM_STATE_ERROR`（无静默跳过，guide #24），null 键与 `keyType == Object.class` 守卫跳过。非 @DataBean POJO 键在序列化点即抛 `ERR_JSON_ONLY_DATA_BEAN_IS_SERIALIZABLE`（JsonTool onlyForDataBean 守卫，响亮失败非静默丢失） |
 | watermark state | 输入 watermark 和 idle 状态 |
 | sink transaction | 每个 sink subtask 的 pending transaction |
 | plan fingerprint | 生成该 epoch 时的 PartitionedPlan 指纹 |
 | participant states | 所有 CheckpointParticipant 的快照和 transaction handle |
-| fencing token | 允许提交该 epoch 的 coordinator token（Stage 39 起为单调 long fencing epoch，见 §2.1.2） |
+| fencing token | 允许提交该 epoch 的 coordinator token（单调 long fencing epoch，见 §2.1.2） |
 
 Exactly-once 的含义是：系统恢复到 epoch N 后，对外可见副作用等价于所有 epoch ≤ N 已提交，所有 epoch > N 未提交。
 
-#### 2.1.2 Fencing token String→long epoch 统一（Stage 39，Decision 1/2/3）
+#### 2.1.2 Fencing token String→long epoch 统一
 
-**选了什么**：Stage 39 把原复合 String fencing token（`leaderId@epoch#recoveryGen`）统一为单一单调 `long` epoch，编码方案 `fencing_epoch = leaderEpochValue * EPOCH_SCALE + recoveryGen`（`EPOCH_SCALE = 1_000_000`，见 `JobCoordinator.deriveHaFencingEpoch`）。数据面 `StreamMessageEnvelope` 过滤从「String 等值 + long epochId 等值」双键收敛为**单一 long epoch 比较**。
+**选了什么**：fencing 契约把原复合 String fencing token（`leaderId@epoch#recoveryGen`）统一为单一单调 `long` epoch，编码方案 `fencing_epoch = leaderEpochValue * EPOCH_SCALE + recoveryGen`（`EPOCH_SCALE = 1_000_000`，见 `JobCoordinator.deriveHaFencingEpoch`）。数据面 `StreamMessageEnvelope` 过滤从「String 等值 + long epochId 等值」双键收敛为**单一 long epoch 比较**。
 
 **为什么（两不变量在单一 long 比较下同时成立）**：
 
@@ -69,7 +67,7 @@ Exactly-once 的含义是：系统恢复到 epoch N 后，对外可见副作用�
 
 **Decision 3（非 HA 模式 epoch 派生）**：非 HA 模式 `leaderEpochValue = 0`，`recoveryGen` 在 `start()` 时 seed 为 1（初始 epoch = 1，区别于 0「未初始化」哨兵），`globalRecovery()` 递增。fencing 有效（零回归）。
 
-**拒绝了什么**：(a) 双 long 复合（`leaderEpoch` + `recoveryGen` 分两字段）——需要数据面维护双键过滤，复杂度高且 Stage 38 已验证单一 String 可承载两不变量，long 化后单一 long 更简单；(b) 迁移 `fencing_token VARCHAR(255)→BIGINT` DDL——影响已部署库，且持久化层仅为记录快照，运行时比较在内存 long 上进行，Option B 边界转换足够。
+**拒绝了什么**：(a) 双 long 复合（`leaderEpoch` + `recoveryGen` 分两字段）——需要数据面维护双键过滤，复杂度高且既有实现已验证单一 String 可承载两不变量，long 化后单一 long 更简单；(b) 迁移 `fencing_token VARCHAR(255)→BIGINT` DDL——影响已部署库，且持久化层仅为记录快照，运行时比较在内存 long 上进行，Option B 边界转换足够。
 
 **验证**：`TestFencingEpochUnification` 显式断言 (a) 数据面 stale long-epoch envelope 被弃、current 被收；(b) leadership 切换推进 epoch 后旧 epoch 控制被拒；(c) 同 leader `globalRecovery()` 推进 epoch 后 prior-recovery task 被拒；(d) 非 HA 模式零回归。
 
@@ -98,7 +96,7 @@ CREATED → INJECTING → ALIGNING → SNAPSHOTTING → PRECOMMITTED → DURABLE
 |---|---|
 | `CREATED` | Coordinator 分配 epochId，建立待 ACK 集合 |
 | `INJECTING` | source subtask 在读取线程中注入 barrier |
-| `ALIGNING` | 多输入 task 等待所有输入 channel barrier 到齐。**实现**：`InputGate.handleBarrierNonRecursive()`（`InputGate.java:347`）— 首 barrier 到达调用 `blockConsumption(channelIndex)`（line 220）阻塞该 channel，所有 channel 到齐调用 `resumeConsumptionAll()`（line 245）并输出单一对齐 barrier；累计超 `barrierAlignmentTimeout`（默认 30s）抛 `ERR_STREAM_BARRIER_ALIGNMENT_TIMEOUT`（`readMultiChannel():335`）；**重叠 barrier id 按 in-flight 集合逐 id 对齐，迟到/被 abort 的 barrier 被丢弃而非抛错**（Stage 45 多 epoch 重构，§2.8.1 D1；`ERR_STREAM_CHECKPOINT_ABORTED` 不再由 InputGate 抛出，仅 import，唯一抛出点在 GraphModelCheckpointExecutor abort 路径）。`barrierAlignment` 标志由 `ProcessingGuarantee.isBarrierAlignment()` 派生（STRICT_EXACTLY_ONCE=true / AT_LEAST_ONCE=false）。注：原 `BarrierAligner`/`AlignedBarrier` 类（runtime/checkpoint/barrier/）已于 Stage 23 代码清理删除（`@Deprecated` reference code，零生产调用者，对齐一律走 `InputGate`） |
+| `ALIGNING` | 多输入 task 等待所有输入 channel barrier 到齐。**实现**：`InputGate.handleBarrierNonRecursive()`（`InputGate.java:347`）— 首 barrier 到达调用 `blockConsumption(channelIndex)`（line 220）阻塞该 channel，所有 channel 到齐调用 `resumeConsumptionAll()`（line 245）并输出单一对齐 barrier；累计超 `barrierAlignmentTimeout`（默认 30s）抛 `ERR_STREAM_BARRIER_ALIGNMENT_TIMEOUT`（`readMultiChannel():335`）；**重叠 barrier id 按 in-flight 集合逐 id 对齐，迟到/被 abort 的 barrier 被丢弃而非抛错**（多 epoch 语义，§2.8.1 D1；`ERR_STREAM_CHECKPOINT_ABORTED` 不再由 InputGate 抛出，仅 import，唯一抛出点在 GraphModelCheckpointExecutor abort 路径）。`barrierAlignment` 标志由 `ProcessingGuarantee.isBarrierAlignment()` 派生（STRICT_EXACTLY_ONCE=true / AT_LEAST_ONCE=false）。注：原 `BarrierAligner`/`AlignedBarrier` 类（runtime/checkpoint/barrier/）已删除（`@Deprecated` reference code，零生产调用者，对齐一律走 `InputGate`） |
 | `SNAPSHOTTING` | task 生成本地 state snapshot |
 | `PRECOMMITTED` | sink 已完成 epoch 对应 transaction 的 preCommit |
 | `DURABLE` | epoch manifest 和 state segment 已持久化 |
@@ -107,11 +105,11 @@ CREATED → INJECTING → ALIGNING → SNAPSHOTTING → PRECOMMITTED → DURABLE
 
 > **Async persist（SNAPSHOTTING → DURABLE 间的异步阶段）**：当 `CheckpointConfig.asyncSnapshotEnabled=true`（默认）时，coordinator 的 `completePendingCheckpoint` 在 ACK 到齐后分三段执行。**段 1**（ACK 线程，持有 coordinator monitor）：CAS(RUNNING→COMPLETED)，构建不可变 `CompletedCheckpoint` + `EpochManifest` 快照，提交 persist task 到专用 `checkpoint-persist-<jobId>-<n>` executor，释放 monitor，ACK 线程立即返回。**段 2**（persist executor 线程，不持锁）：`storeCheckPoint` + `storeEpochManifest`（I/O 卸载）。**段 3a/3b**（persist executor 线程，重新获取 monitor）：成功则 `forceComplete`（DURABLE）→ `decrementPendingCheckpointCount` → `notifyParticipantsFinishCommit(true)`（commit，在 DURABLE 之后，§12 不变量 5）；失败则 status=FAILED + `notifyParticipantsFinishCommit(false)`。
 >
-> **线程上下文变更（observable）**：`forceComplete`/`notifyCheckpointCompleted`/`notifyParticipantsFinishCommit` 在 async 模式下由 `checkpoint-persist-*` 线程执行（原本在 ACK 线程）。消费方语义不变：savepoint `.get()` 仍阻塞至 DURABLE；`CheckpointListener` 回调仍按 §12 不变量 5 顺序触发。`asyncSnapshotEnabled=false` 时保留改造前同步行为（段 1+2+3a 全在 ACK 线程的 synchronized 方法内），用于回退。详细并发模型与不变量见 Plan `2026-07-25-2200-1`。
+> **线程上下文变更（observable）**：`forceComplete`/`notifyCheckpointCompleted`/`notifyParticipantsFinishCommit` 在 async 模式下由 `checkpoint-persist-*` 线程执行（原在 ACK 线程）。消费方语义不变：savepoint `.get()` 仍阻塞至 DURABLE；`CheckpointListener` 回调仍按 §12 不变量 5 顺序触发。`asyncSnapshotEnabled=false` 时保留改造前同步行为（段 1+2+3a 全在 ACK 线程的 synchronized 方法内），用于回退。详细并发模型与不变量见 §2.7。
 >
-> **Retention I/O 出 monitor（Plan `2026-09-03-1951-1` Phase 2 / F-A）**：async 完成路径上，retention 存储 I/O（`getAllCheckpoints` + `deleteCheckpoint` + subsumption segment GC）不再于段 3a 的 monitor 持有栈内同步执行——段 3a 仅做非阻塞调度（原子 CAS 守卫 + submit），I/O 在专用单线程 `checkpoint-retention-<jobId>` executor 上无 monitor 执行（不与 persist 池共享：默认 `asyncSnapshotThreadPoolSize=1` 下共享会把慢 retention 转嫁为后续段 2 persist 的队头阻塞）。串行化与最终一致：per-coordinator in-flight 守卫保证任一时刻至多一个 retention 运行/排队（消除并发重复 delete），trailing re-run 合并保证每个 completion 之后至少存在一个更晚启动的 retention 轮次（最后一个 completion 的 retention 不因合并丢失，`≤ maxRetained` 最终成立）；retention 失败 WARN 留痕不静默，且每个后续 completion 自然重触发（transient 失败自愈）。顺序无依赖论证：删除集恒为最旧行（存储按 id 降序取 index ≥ maxRetained），当前 epoch 恒最新（counter 单调 + restore 后推进），与段 3a 后续步骤触及的状态不相交。`asyncSnapshotEnabled=false`（sync-fallback）的 retention 保持内联（D1(d) 裁定：该模式声明语义 = 全部 I/O 留在 ACK 线程 monitor 内）。已知 watch-only 残余：checkpoint 行已落、其 GC-map 条目（段 3a 首个动作）未落的微秒级窗口内并发 retention 可能跳过该 epoch 的 segment GC（残留由 restart 时 orphan 清扫回收）。
+> **Retention I/O 出 monitor**：async 完成路径上，retention 存储 I/O（`getAllCheckpoints` + `deleteCheckpoint` + subsumption segment GC）不再于段 3a 的 monitor 持有栈内同步执行——段 3a 仅做非阻塞调度（原子 CAS 守卫 + submit），I/O 在专用单线程 `checkpoint-retention-<jobId>` executor 上无 monitor 执行（不与 persist 池共享：默认 `asyncSnapshotThreadPoolSize=1` 下共享会把慢 retention 转嫁为后续段 2 persist 的队头阻塞）。串行化与最终一致：per-coordinator in-flight 守卫保证任一时刻至多一个 retention 运行/排队（消除并发重复 delete），trailing re-run 合并保证每个 completion 之后至少存在一个更晚启动的 retention 轮次（最后一个 completion 的 retention 不因合并丢失，`≤ maxRetained` 最终成立）；retention 失败 WARN 留痕不静默，且每个后续 completion 自然重触发（transient 失败自愈）。顺序无依赖论证：删除集恒为最旧行（存储按 id 降序取 index ≥ maxRetained），当前 epoch 恒最新（counter 单调 + restore 后推进），与段 3a 后续步骤触及的状态不相交。`asyncSnapshotEnabled=false`（sync-fallback）的 retention 保持内联（D1(d) 裁定：该模式声明语义 = 全部 I/O 留在 ACK 线程 monitor 内）。已知 watch-only 残余：checkpoint 行已落、其 GC-map 条目（段 3a 首个动作）未落的微秒级窗口内并发 retention 可能跳过该 epoch 的 segment GC（残留由 restart 时 orphan 清扫回收）。
 >
-> **Stage 31 增量 timing 变更**：当 `incrementalCheckpointEnabled=true`（要求 `asyncSnapshotEnabled=true`，互斥校验在 `CheckpointCoordinator.validateIncrementalConfig`）时，`EpochManifest` 的构建从段 1 移到段 2——因为 segments 计算涉及 `SharedStateRegistry.register`（内存去重）+ `ISegmentStore.storeSegment`（SST 文件内容寻址拷贝，I/O）+ 非内容寻址文件复制，不能在段 1 的 monitor 下执行。**段 1**（ACK 线程，持 monitor）仅捕获 `currentFingerprint` 到局部变量（保持 fingerprint-observation ordering），CAS COMPLETED，提交 `executeIncrementalPersistAsync`。**段 2**（persist executor）：从 ACK 携带的 `IncrementalSnapshotResult` 提取 SST handles → `registry.register` 去重 → `segmentStore.storeSegment` 物化 → 构建 `EpochManifest.segments` → `storeCheckPoint` + `storeEpochManifest`。**段 3a**（持 monitor）：更新 GC map（`checkpointSegments.put(epochId, segments)`）→ 标准成功副作用 + retention 调度（`cleanupOldCheckpoints` 的存储 I/O 异步卸载到 `checkpoint-retention-<jobId>` executor，见 §2.2「Retention I/O 出 monitor」）。非增量路径（memory backend 或 `incrementalCheckpointEnabled=false`）保持段 1 构建 manifest 的原 timing（向后兼容）。
+> **增量 checkpoint timing 变更**：当 `incrementalCheckpointEnabled=true`（要求 `asyncSnapshotEnabled=true`，互斥校验在 `CheckpointCoordinator.validateIncrementalConfig`）时，`EpochManifest` 的构建从段 1 移到段 2——因为 segments 计算涉及 `SharedStateRegistry.register`（内存去重）+ `ISegmentStore.storeSegment`（SST 文件内容寻址拷贝，I/O）+ 非内容寻址文件复制，不能在段 1 的 monitor 下执行。**段 1**（ACK 线程，持 monitor）仅捕获 `currentFingerprint` 到局部变量（保持 fingerprint-observation ordering），CAS COMPLETED，提交 `executeIncrementalPersistAsync`。**段 2**（persist executor）：从 ACK 携带的 `IncrementalSnapshotResult` 提取 SST handles → `registry.register` 去重 → `segmentStore.storeSegment` 物化 → 构建 `EpochManifest.segments` → `storeCheckPoint` + `storeEpochManifest`。**段 3a**（持 monitor）：更新 GC map（`checkpointSegments.put(epochId, segments)`）→ 标准成功副作用 + retention 调度（`cleanupOldCheckpoints` 的存储 I/O 异步卸载到 `checkpoint-retention-<jobId>` executor，见 §2.2「Retention I/O 出 monitor」）。非增量路径（memory backend 或 `incrementalCheckpointEnabled=false`）保持段 1 构建 manifest 的原 timing（向后兼容）。
 
 ### 2.3 Barrier 注入规则
 
@@ -166,7 +164,7 @@ Aligned checkpoint 是基线能力。Unaligned checkpoint 是性能优化，不�
 
 **Aligned→Unaligned 回退（背压逃生，详见 §2.11）**：当 `unalignedCheckpointEnabled=true`（默认）时，对齐等待超过 `unalignedThreshold`（默认 1000ms，必须 < `barrierAlignmentTimeout`）后 checkpoint 切换为 unaligned 模式——捕获在途数据（§2.11.2）、立即完成 barrier、取消对齐超时计时。`unalignedCheckpointEnabled=false` 时保留纯对齐超时→FAILED 行为。
 
-> **Updated: 2026-08-13（plan `2026-08-13-1243-1` P1-INV-2）**——elapsed 评估已与数据返回**解耦**：`InputGate.readMultiChannel()` 在**每次 read 入口**评估最老 in-flight 对齐的 elapsed（`checkAlignmentElapsed()`），不再要求"整轮 sweep 零返回"。修复前持续有数据的 channel 会使每次 read 提前返回、评估永不执行——累计超时上限（30s）与 unaligned 逃生（1s）在持续流量下被饿死，失败检测劣化到 coordinator 侧 `checkpointTimeout`（默认 600s）。语义不变：oldest in-flight 对齐为基准、逃生发射 barrier + ChannelState、超时抛 `ERR_STREAM_BARRIER_ALIGNMENT_TIMEOUT`。
+> **elapsed 评估与数据返回解耦**：`InputGate.readMultiChannel()` 在**每次 read 入口**评估最老 in-flight 对齐的 elapsed（`checkAlignmentElapsed()`），不再要求"整轮 sweep 零返回"。修复前持续有数据的 channel 会使每次 read 提前返回、评估永不执行——累计超时上限（30s）与 unaligned 逃生（1s）在持续流量下被饿死，失败检测劣化到 coordinator 侧 `checkpointTimeout`（默认 600s）。语义不变：oldest in-flight 对齐为基准、逃生发射 barrier + ChannelState、超时抛 `ERR_STREAM_BARRIER_ALIGNMENT_TIMEOUT`。
 
 ### 2.5 Snapshot 内容
 
@@ -176,9 +174,9 @@ Aligned checkpoint 是基线能力。Unaligned checkpoint 是性能优化，不�
 |---|---|
 | task identity | 稳定 task 身份（jobId / pipelineId / vertexId / subtaskIndex），不含 attemptId |
 | operator snapshots | 按 operatorId 分组 |
-| keyed state shards | 每个 shard 独立引用（shard 路由规则见 `state-management-design.md` §3）。**P1-21-01（2026-08-13 修复）**：MapState 容器值（List/Map，含嵌套）经 storageType=local JSON round-trip 后内层元素类型丢失（raw `List.class` 声明类型短路 + JSON 无 `@type` + 生产 inputSerializer 为 null → 恢复侧无元素类型来源）。修复在**快照侧建立类型来源**（Decision B：`ContainerValueCodec` 递归类型感知包装器——每个容器值带 per-level 元素类型（首元素 class），嵌套递归；Memory snapshot 与 RocksDB put 均写该包装器，双后端同一快照格式）：恢复侧（`MemoryStateSerDe.deserializeValue` / `RocksDBSnapshotSerDe.restoreMapState` / `RocksDBMapState.get()` 运行时读取）按元素类型递归重物化（JSON-native map → `JsonTool.parseBeanFromText` 成 bean、标量重定类型、嵌套包装器递归）。无包装的 legacy 快照（无元素类型信息）降级为 JSON-native 形态并 `LOG.warn`（guide #24，不静默损坏），与 state 侧版本漂移 fail-fast（`ERR_STREAM_STATE_SCHEMA_MISMATCH`）形成 best-effort 跳过 vs 版本漂移 fail-fast 的分工 |
+| keyed state shards | 每个 shard 独立引用（shard 路由规则见 `state-management-design.md` §3）。**MapState 容器值恢复契约**：MapState 容器值（List/Map，含嵌套）经 storageType=local JSON round-trip 后内层元素类型丢失（raw `List.class` 声明类型短路 + JSON 无 `@type` + 生产 inputSerializer 为 null → 恢复侧无元素类型来源）。修复在**快照侧建立类型来源**（Decision B：`ContainerValueCodec` 递归类型感知包装器——每个容器值带 per-level 元素类型（首元素 class），嵌套递归；Memory snapshot 与 RocksDB put 均写该包装器，双后端同一快照格式）：恢复侧（`MemoryStateSerDe.deserializeValue` / `RocksDBSnapshotSerDe.restoreMapState` / `RocksDBMapState.get()` 运行时读取）按元素类型递归重物化（JSON-native map → `JsonTool.parseBeanFromText` 成 bean、标量重定类型、嵌套包装器递归）。无包装的 legacy 快照（无元素类型信息）降级为 JSON-native 形态并 `LOG.warn`（guide #24，不静默损坏），与 state 侧版本漂移 fail-fast（`ERR_STREAM_STATE_SCHEMA_MISMATCH`）形成 best-effort 跳过 vs 版本漂移 fail-fast 的分工 |
 | timer state | 事件时间和处理时间 timer |
-| watermark state | **spec-only / 未实现**：规划为输入 channel watermark 和 idle 标记，但 `TaskEpochSnapshot`/`TaskStateSnapshot`/`EpochManifest` 无 watermark/idle 字段，checkpoint 两包对 watermark 零引用；唯一持久化点是 `HeapInternalTimerService.java:238` 的 task 级 currentWatermark（随 timer state，非 per-channel）。恢复后各 channel 水位归零重爬（对应 backlog [P2-INV-7]） |
+| watermark state | **spec-only / 未实现**：规划为输入 channel watermark 和 idle 标记，但 `TaskEpochSnapshot`/`TaskStateSnapshot`/`EpochManifest` 无 watermark/idle 字段，checkpoint 两包对 watermark 零引用；唯一持久化点是 `HeapInternalTimerService.java:238` 的 task 级 currentWatermark（随 timer state，非 per-channel）。恢复后各 channel 水位归零重爬（对应 backlog 缺口登记） |
 | source split state | source offset 或 split cursor |
 | sink transaction state | pending transaction handle |
 | participant states | CheckpointParticipant 快照 |
@@ -197,19 +195,19 @@ Coordinator 收齐所有 task snapshot 后生成 epoch manifest。manifest 是�
 | `requirements` | 恢复时校验 backend 能力 |
 | `taskSnapshots` | task 到 state segment 的映射 |
 | `sourceOffsets` | source split offset 汇总 |
-| `sourceEnumeratorSnapshots` | source split registry、assignment、finished split、discovery cursor（§5.3 6-state 分解）。Stage 49 起落地为代码：`EpochManifest.sourceEnumeratorSnapshots` section，keyed by source vertex id，序列化经 `Source.getEnumeratorStateSerializer()` |
+| `sourceEnumeratorSnapshots` | source split registry、assignment、finished split、discovery cursor（§5.3 6-state 分解）。落地为代码：`EpochManifest.sourceEnumeratorSnapshots` section，keyed by source vertex id，序列化经 `Source.getEnumeratorStateSerializer()` |
 | `sinkTransactions` | sink pending transaction 汇总 |
 | `participantStates` | operatorId → CheckpointParticipantState |
-| `stateFormatVersion` | 状态格式版本。Stage 51 起落地为代码：alias `CheckpointFormatVersions.CURRENT_FORMAT_VERSION`（单一版本真值，与序列化信封 `formatVersion` 同源，见 §2.6.2） |
+| `stateFormatVersion` | 状态格式版本。落地为代码：alias `CheckpointFormatVersions.CURRENT_FORMAT_VERSION`（单一版本真值，与序列化信封 `formatVersion` 同源，见 §2.6.2） |
 | `createdTime` / `durableTime` | 时间戳 |
-| `checksum` | manifest 完整性校验。Stage 51 起落地为代码：canonical 序列化去 checksum 键后 SHA-256（见 §2.6.2） |
-| `segments` | 增量 checkpoint 引用的内容寻址 SST 片段列表（`List<StateSegmentDescriptor>`）。非增量 checkpoint / memory backend 时为空列表；激活于 Stage 31 |
+| `checksum` | manifest 完整性校验。落地为代码：canonical 序列化去 checksum 键后 SHA-256（见 §2.6.2） |
+| `segments` | 增量 checkpoint 引用的内容寻址 SST 片段列表（`List<StateSegmentDescriptor>`）。非增量 checkpoint / memory backend 时为空列表；增量 checkpoint 时激活 |
 
 Manifest 必须先于 `notifyCheckpointComplete` 持久化完成。Sink commit 只能发生在 manifest durable 之后。
 
-**`sourceEnumeratorSnapshots` 字段（Stage 49 落地）**：本字段承载 FLIP-27 source enumerator 的 coordinator-side state（§5.3 权威分解）。Stage 49 前，本字段在 manifest 设计中存在但代码层未消费（coordinator-state checkpoint 槽位为空）；Stage 49 起，`CheckpointCoordinator` 在 `buildEpochManifest` 时调用各 source 的 `enumerator.snapshotState(epochId)` 写入本 section，restore 时按 §5.3 规则重建。字段名统一为 `sourceEnumeratorSnapshots`（设计层非新发明，落地 §5.3 已有设计为代码）。
+**`sourceEnumeratorSnapshots` 字段**：本字段承载 FLIP-27 source enumerator 的 coordinator-side state（§5.3 权威分解）。manifest 新增 coordinator-state checkpoint 槽位；`CheckpointCoordinator` 在 `buildEpochManifest` 时调用各 source 的 `enumerator.snapshotState(epochId)` 写入本 section，restore 时按 §5.3 规则重建。字段名统一为 `sourceEnumeratorSnapshots`（设计层非新发明，落地 §5.3 已有设计为代码）。
 
-**`segments` 与 `codec` 值集（Stage 31）**：增量 checkpoint 激活 `EpochManifest.segments`。每个 `StateSegmentDescriptor` 携带 `segmentType` / `path` / `codec` / `checksum` / `schemaVersion`：
+**`segments` 与 `codec` 值集**：增量 checkpoint 激活 `EpochManifest.segments`。每个 `StateSegmentDescriptor` 携带 `segmentType` / `path` / `codec` / `checksum` / `schemaVersion`：
 
 - `segmentType`：`rocksdb-sst`（内容寻址的 RocksDB SST 文件）。
 - `codec` 取值集为 **`json`**（默认；内容是 JSON 可序列化的状态 blob，restore 端用 `JsonTool` 反序列化）或 **`identity`**（内容是不透明原始字节，即 SST 文件；`path` 即其 SHA-256 content hash，restore 端按 hash 从 `ISegmentStore` 取回原始文件，不做反序列化）。
@@ -218,12 +216,12 @@ Manifest 必须先于 `notifyCheckpointComplete` 持久化完成。Sink commit �
 
 `CheckpointSerDe` 的 segments 序列化路径（`segments` 非空时序列化为 `segments` 数组，反序列化回 `List<StateSegmentDescriptor>`）保证增量 manifest 持久化后完整 round-trip。
 
-**`stateFormatVersion` 与 `checksum`（Stage 51 落地，D-DRIFT-2 收敛）**：两字段落地为代码（roadmap item 25 / P-REQ-20 go）。字段宿主 `EpochManifest`（core）；写入与校验发生在唯一序列化咽喉 `CheckpointSerDe`（runtime），双存储（LocalFile / JDBC）经此咽喉自动覆盖。落地语义：
+**`stateFormatVersion` 与 `checksum`（D-DRIFT-2 收敛）**：两字段落地为代码。字段宿主 `EpochManifest`（core）；写入与校验发生在唯一序列化咽喉 `CheckpointSerDe`（runtime），双存储（LocalFile / JDBC）经此咽喉自动覆盖。落地语义：
 
 1. **单一版本真值**：core `io.nop.stream.core.checkpoint.CheckpointFormatVersions` 持有 canonical 常量（v2 时代 `CURRENT_FORMAT_VERSION = 2`、`LEGACY_FORMAT_VERSION = 1`；v3 起 `CURRENT_FORMAT_VERSION = 3`，见 §2.6 末段）；runtime `CheckpointSerDe.CURRENT_FORMAT_VERSION` / `LEGACY_FORMAT_VERSION` 为其引用别名（依赖方向 runtime → core 合规，禁止两处独立数字）。序列化时 `stateFormatVersion` 恒在咽喉期 stamp 为 CURRENT（`EpochManifest` 字段承载读回值，int + 0 哨兵表示「未设置/legacy」，版本号从 1 起无碰撞）。v2 时代信封 `formatVersion` 键不 bump（新增可选字段 + legacy 缺字段容忍 = 非破坏增量）；v3 起信封 `formatVersion` 与 `stateFormatVersion` 同步升为 3（见本节末段）。
 2. **checksum canonical 形态**：canonical map = manifest 按固定字段序组装、不含 `checksum` 键（信封 `formatVersion` 键**在**覆盖面内）。哈希 = 对 canonical map 做一次 JSON 文本往返归一化（`serialize → parseMap → serialize`，UTF-8 字节）后取 SHA-256 hex（复用 core `SstFileChecksum`）。归一化钉定数字文本不动点：整数（int/long 十进制文本，平台 TextScanner 快路径）天然稳定；小数/浮点（keyedStates 原样透传 / accumulator `localValue` 可为任意 Number 子类型）经一次往返收敛到 `Double.toString` 不动点（如 `BigDecimal "0.100"` → `0.1`）——store 侧与 load 侧（原始解析 map 去 checksum 键后按同固定字段序重组，不经 bean 往返）同经此归一化，**写入哈希 = 加载复算哈希按构造成立**。
 3. **计算位置**：`CheckpointSerDe.serializeEpochManifest` 咽喉期计算 + 注入（checksum 键追加为最后一个键）。async 默认模式下该路径运行于 persist executor（段 2，不持 coordinator monitor）；拒绝 `buildEpochManifest` 构造期计算（非增量路径 build 在段 1 monitor 持锁段内，会把序列化 + SHA-256 CPU 移入锁内，与 §2.2 段 1/段 2 分工冲突）。`EpochManifest.checksum` 字段仅在反序列化读回时填充（不可变 bean 在段 1 构造，序列化形态在段 2 才确定；再序列化时恒重算、不复制旧值）。**sync-fallback 残余（显式裁定接受）**：`asyncSnapshotEnabled=false` 时段 2 序列化本就在 ACK 线程 monitor 内 inline，checksum 增量 = 同一锁内的第二次序列化（归一化往返）+ SHA-256——与「sync-fallback 保留改造前同步行为」语义一致（改造前序列化同样在锁内），非默认模式不优化。
-4. **v3 起（目标契约）**：`CURRENT_FORMAT_VERSION` 升为 3；信封 `formatVersion` 与 `stateFormatVersion` 同步为 3；keyed state 的 v3 写入携带 `codecId`/`schemaVersion`，读取按 `codecId` 分派。读取分派先看 manifest `stateFormatVersion`：v2 再按 stateName/family 选择 legacy 或 JSON reader（`__java_bytes__` 仅 legacy reader 内部格式校验），不以 payload 内容触发 Java 反序列化；v3 按 per-state `codecId` 分派。旧引擎读 v3 必须 typed `ERR_STREAM_CHECKPOINT_FORMAT_VERSION_UNSUPPORTED`，不承诺降级。状态编码与 codec 契约见 `state-encoding-and-restore-design.md`，实施归 roadmap WI8。
+4. **v3 起（目标契约）**：`CURRENT_FORMAT_VERSION` 升为 3；信封 `formatVersion` 与 `stateFormatVersion` 同步为 3；keyed state 的 v3 写入携带 `codecId`/`schemaVersion`，读取按 `codecId` 分派。读取分派先看 manifest `stateFormatVersion`：v2 再按 stateName/family 选择 legacy 或 JSON reader（`__java_bytes__` 仅 legacy reader 内部格式校验），不以 payload 内容触发 Java 反序列化；v3 按 per-state `codecId` 分派。旧引擎读 v3 必须 typed `ERR_STREAM_CHECKPOINT_FORMAT_VERSION_UNSUPPORTED`，不承诺降级。状态编码与 codec 契约见 `state-encoding-and-restore-design.md`，实施状态见 AI 开发记录区对应 roadmap。
 5. **restore 读侧语义**：`checksum` 存在即校验，不匹配 → typed `ERR_STREAM_CHECKPOINT_CHECKSUM_MISMATCH`（jobId / epochId / expected / actual 定位参数）；字段缺失（legacy manifest）→ 跳过校验（显式设计裁定，debug 日志，与信封 legacy 容忍路径对齐）。`stateFormatVersion` 缺失（legacy）→ 容忍（0 哨兵）；存在时必须等于信封 `formatVersion` 且 ≤ CURRENT，否则 typed `ERR_STREAM_CHECKPOINT_FORMAT_VERSION_UNSUPPORTED`（携带两版本面与 current 值）——**双版本面不一致（如信封=2、字段=3）fail-fast**，消除 `detectFormatVersion` 静默接受高版本的原缺口（信封 > CURRENT 同码 fail-fast，`deserializeCheckpoint` 与 `deserializeEpochManifest` 两读路径同步收口）。拒绝的替代方案：容忍降级（高版本格式含义未知，继续解析必然静默损坏，违反 no-silent-no-op）；仅信封单版本面（信封是传输层细节，manifest 自描述字段才是恢复语义入口，双面互校防篡改）。
 
 ### 2.7 Commit 与 Subsuming
@@ -238,11 +236,11 @@ Epoch log 必须持久化 `DURABLE` 和 `COMMITTED` 的状态变化。`COMMITTED
 
 Coordinator 层并发模型：`CheckpointCoordinator` 完整尊重 `CheckpointConfig.maxConcurrentCheckpoints` 配置值（不再 clamp 到 1）与 `minPause`（last-completed 节流）。多个 pending checkpoint 可在 coordinator 的 `pendingCheckpoints` map 中安全共存，各自独立 ACK / complete / abort / timeout（经 coordinator 路径，由 `TestCheckpointCoexistenceViaCoordinator` 与 `TestCheckpointMinPauseAndFailureCounter` 覆盖；Anti-Hollow：禁止 `new PendingCheckpoint` + `forceComplete()` 绕过 coordinator 的 hollow 模式）。
 
-**共存 pending 独立流转的正确性来源**（live 设计，非新引入）：`tryTriggerPendingCheckpoint` 为每次触发调用 `getTasksToAcknowledge()` 返回 `new HashSet` 独立快照；每个 `PendingCheckpoint` 持有独立的 `notYetAcknowledgedTasks` / `taskStates` 内部 map；`scheduleTimeout(pending)` 为每个 pending 在共享 `timeoutScheduler` 上独立调度（lambda 捕获特定 pending 引用，abort 仅作用于该 pending）；`acknowledgeTask` / `completePendingCheckpoint` / `abortPendingCheckpoint` 均 `synchronized` 且按 `checkpointId` 索引 `pendingCheckpoints` map（`remove(checkpointId, pending)` 条件删除，不会误删在途的其它 pending）；`cleanupOldCheckpoints` 仅作用于 storage 中已 durable 的 completed checkpoint（不会触碰仍在途的 pending）。Phase 2 在 sync fallback 路径下证明了上述不变量（async persist 路径的 pending 重叠验证属 Stage 18 集成验证项）。
+**共存 pending 独立流转的正确性来源**（live 设计，非新引入）：`tryTriggerPendingCheckpoint` 为每次触发调用 `getTasksToAcknowledge()` 返回 `new HashSet` 独立快照；每个 `PendingCheckpoint` 持有独立的 `notYetAcknowledgedTasks` / `taskStates` 内部 map；`scheduleTimeout(pending)` 为每个 pending 在共享 `timeoutScheduler` 上独立调度（lambda 捕获特定 pending 引用，abort 仅作用于该 pending）；`acknowledgeTask` / `completePendingCheckpoint` / `abortPendingCheckpoint` 均 `synchronized` 且按 `checkpointId` 索引 `pendingCheckpoints` map（`remove(checkpointId, pending)` 条件删除，不会误删在途的其它 pending）；`cleanupOldCheckpoints` 仅作用于 storage 中已 durable 的 completed checkpoint（不会触碰仍在途的 pending）。Phase 2 在 sync fallback 路径下证明了上述不变量（async persist 路径的 pending 重叠验证属集成验证面）。
 
 **minPause（last-completed）**：上一个 checkpoint **完成**（`onCompletePersistSuccess` 写入 storage 后）后须经过 ≥ `config.getMinPause()` 才允许触发下一个。首次触发（无前序完成）不受限。minPause == 0 关闭节流。节流仅作用于周期性 `CheckpointType.CHECKPOINT`；savepoint 与 terminal 类型（`SAVEPOINT` / `COMPLETED_POINT_TYPE` / `TERMINAL_SAVEPOINT` / `EXPORTED_SAVEPOINT`）是显式动作，**绕过** minPause，仍受 `maxConcurrentCheckpoints` 串行化约束。minPause 节流命中时返回 `TriggerOutcome.reason == THROTTLED_MIN_PAUSE` 并打 DEBUG 日志（非静默跳过），与 `REJECTED_MAX_CONCURRENT` 在 reason / 日志层面可区分。节流与拒绝都不计入 `consecutiveTriggerFailures`——只有「真失败」（如无 task 可 ACK、触发异常）才计数。
 
-**Task 层多 epoch 约束（Stage 45 已满足）**：`CheckpointBarrierTracker` 与 `InputGate` 现已支持多 in-flight epoch 同时追踪（一次可追踪 ≥ `maxConcurrentCheckpoints` 个 barrier），ACK 路由、对齐、abort 按 epoch 独立。Stage 45 的设计裁定见 §2.8.1。配置 `maxConcurrentCheckpoints > 1` 时，Coordinator 与 task 各层一致：Coordinator 发出 N+1 barrier 时，task 侧按 epoch 独立 ACK/对齐/abort，互不污染。
+**Task 层多 epoch 约束**：`CheckpointBarrierTracker` 与 `InputGate` 现已支持多 in-flight epoch 同时追踪（一次可追踪 ≥ `maxConcurrentCheckpoints` 个 barrier），ACK 路由、对齐、abort 按 epoch 独立。多 epoch 设计裁定见 §2.8.1。配置 `maxConcurrentCheckpoints > 1` 时，Coordinator 与 task 各层一致：Coordinator 发出 N+1 barrier 时，task 侧按 epoch 独立 ACK/对齐/abort，互不污染。
 
 | 原因 | 说明 |
 |---|---|
@@ -251,9 +249,9 @@ Coordinator 层并发模型：`CheckpointCoordinator` 完整尊重 `CheckpointCo
 | 简化恢复 | 最新 durable epoch 之后的状态全部 abort 或重试 commit |
 | 满足首版语义 | exactly-once 正确性优先于 checkpoint 吞吐 |
 
-### 2.8.1 Task 层多 epoch 设计裁定（Stage 45）
+### 2.8.1 Task 层多 epoch 设计裁定
 
-Stage 45 把 task 层从「单 in-flight」推进到「多 in-flight」。下列四个设计问题在编码前裁定，记录最终决策与拒绝的替代方案。
+task 层已从「单 in-flight」推进到「多 in-flight」。下列四个设计问题在编码前裁定，记录最终决策与拒绝的替代方案。
 
 #### D1 多 barrier 对齐状态机模型
 
@@ -287,15 +285,15 @@ Stage 45 把 task 层从「单 in-flight」推进到「多 in-flight」。下列
   - **拒绝 mailbox 投递（方案 a）**：`InputGate.read()` 在 barrier 对齐期间阻塞，仅在调用方 `processInputGate` 的循环顶部排空 mailbox，故经 mailbox 投递的 abort 无法解除被 abort 的对齐的阻塞——会使 epoch-precise abort 死锁至 `barrierAlignmentTimeout`（30s）后抛异常（回归）。方案 (a) 的"可行性"前提（signalCancel 已用 mailbox）混淆了 signalCancel 与 `task.cancel()` 中断：cancel 分支靠**中断**解阻塞，非 mailbox 排空；epoch-precise 分支无中断。故选并发安全集合（方案 b），零回归。
 
 **拒绝的替代**：
-- option (A) 扩展 `cancelTask` RPC 携带 epoch 参数。拒绝原因：`IStreamTaskRpcService` 是跨模块公共 API（AGENTS.md Protected Area `plan-first`），且 distributed abort 当前驱动 full recovery，RPC 边界 sweep-all 在 recovery 语义下可接受；精准化的核心收益在 task/tracker 层，option (C) 已覆盖。distributed epoch-precise RPC 留作 successor（需独立 plan-first 升级）。**[2026-09-03 supersession，部分]**：该 successor 的 plan-first 载体已执行（plan `2026-09-03-1951-2`，roadmap item 27）——`cancelTask` RPC 签名已携带 **fencing epoch**（协调器代次，TM 侧 typed 拒绝 stale 协调器的 cancel，与 deployTask/triggerCheckpoint 对齐）。本裁定中「epoch-precise abort」（按 checkpointId 精准 abort 单个 epoch）**仍维持拒绝**，继续由 option (C) 的 task 侧 epoch→abort-state 过滤承担；cancelTask 携带的是 fencing epoch 而非 checkpointId 精准语义，二者不冲突。
-- option (B) 复活 `CancelCheckpointMarker` 作为 in-data-flow 精准 abort 信号。拒绝原因：§13.2.1 裁定为 Decision-only；当前无 in-data-flow cancel marker 消费方，引入空壳违反 plan guide #24。
+- option (A) 扩展 `cancelTask` RPC 携带 epoch 参数。拒绝原因：`IStreamTaskRpcService` 是跨模块公共 API（跨模块公共 API，Protected Area），且 distributed abort 当前驱动 full recovery，RPC 边界 sweep-all 在 recovery 语义下可接受；精准化的核心收益在 task/tracker 层，option (C) 已覆盖。distributed epoch-precise RPC 留作 successor（属跨模块公共 API，变更须先修订契约）。**supersession 注记（部分）**：该 successor 的接口扩展已执行——`cancelTask` RPC 签名已携带 **fencing epoch**（协调器代次，TM 侧 typed 拒绝 stale 协调器的 cancel，与 deployTask/triggerCheckpoint 对齐）。本裁定中「epoch-precise abort」（按 checkpointId 精准 abort 单个 epoch）**仍维持拒绝**，继续由 option (C) 的 task 侧 epoch→abort-state 过滤承担；cancelTask 携带的是 fencing epoch 而非 checkpointId 精准语义，二者不冲突。
+- option (B) 复活 `CancelCheckpointMarker` 作为 in-data-flow 精准 abort 信号。拒绝原因：§13.2.1 裁定为 Decision-only；当前无 in-data-flow cancel marker 消费方，引入空壳违反「不引入无第二消费者的空壳抽象」纪律。
 
 #### D4 aligned vs unaligned 多 epoch 首版方向
 
-**决策**：首版支持 aligned 多 in-flight；unaligned 保持 single-in-flight 限制（Stage 43 假设保留）。
+**决策**：支持 aligned 多 in-flight；unaligned 保持 single-in-flight 限制（unaligned 快照机制假设单 in-flight）。
 
 - aligned 多 in-flight：并发收益来自 Coordinator 在 N 的 snapshot/ACK 窗口注入 N+1（ACK 流水线化），已由 D1/D2/D3 支持。
-- unaligned 多 in-flight：释放真正并发，但要求 `ChannelState` 按 epoch 独立追踪（Stage 43 `switchToUnalignedAndEmit` 假设单 in-flight），属更大改动。记录为 successor（邻近 Stage 47 unaligned+rescale）。
+- unaligned 多 in-flight：释放真正并发，但要求 `ChannelState` 按 epoch 独立追踪（`switchToUnalignedAndEmit` 假设单 in-flight），属更大改动。记录为 successor（邻近的 unaligned+rescale）。
 - 当 unaligned 模式启用且有第二个 checkpoint 试图对齐时，fail-fast 抛明确异常（不静默跳过）。
 
 ### 2.9 Bounded Source 与 Final Epoch
@@ -368,7 +366,7 @@ Unaligned checkpoint **保持** single-in-flight 限制（一次只追踪一个 
 1. **barrier 处理模式**：aligned（阻塞等待对齐）→ unaligned（快照在途数据 + 立即完成，不阻塞任何 channel）
 2. **snapshot 内容**：在 `TaskEpochSnapshot` 上增加 `ChannelState`（per-channel 在途记录）
 
-aligned 多 in-flight（解开 aligned 路径的 `maxConcurrentCheckpoints=1`）已由 Stage 45 满足（见 §2.8.1 D1/D4）。unaligned 多 in-flight 仍是 successor（Stage 47），要求 `ChannelState` 按 epoch 独立追踪。当 unaligned 模式启用且有第二个 checkpoint 试图对齐时，fail-fast（不静默跳过）。vision §六 决策点 #4（"Checkpoint 协议的变更（如从单 in-flight 扩展为多 in-flight）"）针对的是并发模型变更；aligned 多 in-flight 决策记录于 §2.8.1，unaligned 保持 single-in-flight，其决策记录见 `00-vision.md` §六裁决。
+aligned 多 in-flight（解开 aligned 路径的 `maxConcurrentCheckpoints=1`）已满足（见 §2.8.1 D1/D4）。unaligned 多 in-flight 仍是 successor 方向，要求 `ChannelState` 按 epoch 独立追踪。当 unaligned 模式启用且有第二个 checkpoint 试图对齐时，fail-fast（不静默跳过）。vision §六 决策点 #4（"Checkpoint 协议的变更（如从单 in-flight 扩展为多 in-flight）"）针对的是并发模型变更；aligned 多 in-flight 决策记录于 §2.8.1，unaligned 保持 single-in-flight，其决策记录见 `00-vision.md` §六裁决。
 
 #### 2.11.2 在途数据语义（per-channel）
 
@@ -396,14 +394,14 @@ capture 语义是 **drain**（记录从 channel 缓冲移入 `ChannelState`，�
 - **WHERE**：task 生命周期中，operator state restore **之后**、task 开始从 `InputGate` 读取**之前**。新增生命周期步骤 `restoreChannelState(ChannelState)`。
 - **WHAT ORDER**：replay 的在途记录**先于**任何新 upstream 记录 / barrier 处理。实现方式：把 `ChannelState` 记录按 channelIndex 预注入对应 `InputChannel` 的缓冲（local channel 注入 `ResultPartition` 队列；`RemoteInputChannel` 注入其 `LinkedBlockingQueue`），再启动订阅/读取。
 - **顺序保证**：恢复后的 task 先消费完所有 replay 的在途记录，再处理新数据。pre-barrier 记录（来自 non-aligned channel）与新 epoch 记录（来自 aligned channel 的 post-barrier）都因此被正确重放，state 与 checkpoint 一致。
-- **跳过语义可观测（P1-09-01，2026-08-13 修复）**：`ChannelState.fromSerializableForm` 是 in-flight 记录（exactly-once 唯一载体）的恢复主路径，采用 best-effort 跳过（单条不可解码记录不 abort 整个恢复）——但任何跳过路径都必须可观测：畸形 channelIndex / 非 List channel 值 / 非 Map 记录项 / decode 失败四类跳过全部 `LOG.warn`（含 channel/key 与原因；decode 失败携带 throwable 作末参数，error-handling.md per-element 隔离规则）。与 state 侧版本漂移 fail-fast（`ERR_STREAM_STATE_SCHEMA_MISMATCH`）的分工：**解码/结构损坏 = best-effort 跳过 + 日志留证**（避免单个坏记录拖垮整作业恢复），**schema 版本漂移 = fail-fast**（结构性不兼容，继续运行必然静默损坏）。
+- **跳过语义可观测**：`ChannelState.fromSerializableForm` 是 in-flight 记录（exactly-once 唯一载体）的恢复主路径，采用 best-effort 跳过（单条不可解码记录不 abort 整个恢复）——但任何跳过路径都必须可观测：畸形 channelIndex / 非 List channel 值 / 非 Map 记录项 / decode 失败四类跳过全部 `LOG.warn`（含 channel/key 与原因；decode 失败携带 throwable 作末参数，error-handling.md per-element 隔离规则）。与 state 侧版本漂移 fail-fast（`ERR_STREAM_STATE_SCHEMA_MISMATCH`）的分工：**解码/结构损坏 = best-effort 跳过 + 日志留证**（避免单个坏记录拖垮整作业恢复），**schema 版本漂移 = fail-fast**（结构性不兼容，继续运行必然静默损坏）。
 
 #### 2.11.5 输出侧安全性（output channel state 不持久化的理由）
 
 `RemoteResultPartition.write()` 立即委托 `IMessageService.send()`，**无内部缓冲**（见源码）。因此 output 侧的在途数据不在 nop-stream 进程内，而存在于传输后端：
 
 - 持久后端（`SysDaoMessageService` / DB / Pulsar / Kafka）：output 在途数据由后端持久化，task 恢复后订阅同一 topic 继续消费，自然安全。
-- 非持久后端：output 在途数据在 producer 崩溃后会丢——这是**已知限制**，不在 Stage 43 解决范围（output channel state 持久化是 follow-up）。本设计仅持久化 **input** channel state。
+- 非持久后端：output 在途数据在 producer 崩溃后会丢——这是**已知限制**（output channel state 持久化是跟进项）。本设计仅持久化 **input** channel state。
 
 #### 2.11.6 超时关系
 
@@ -419,7 +417,7 @@ capture 语义是 **drain**（记录从 channel 缓冲移入 `ChannelState`，�
 - **单输入 task**：无跨 channel 对齐，`ChannelState` 为空（trivially correct）。
 - **多输入 task**：`ChannelState` 含 non-aligned channel 的在途记录（§2.11.2）。这是 unaligned 的价值场景。
 
-#### 2.11.8 Rescale 交互（parallelism 变化，Stage 47）
+#### 2.11.8 Rescale 交互（parallelism 变化）
 
 Unaligned checkpoint 与 rescale（并行度变化）的叠加。本节裁定交互语义（"应该发生什么"），不定义代码层签名。
 
@@ -439,11 +437,11 @@ Unaligned checkpoint 与 rescale（并行度变化）的叠加。本节裁定交
 | (B) `ChannelState` 按 key-group 重映射 | 拒绝（successor） | 需 `InflightDataRescalingDescriptor`，且 records 可能无 key（D3 open question），属后续增强 |
 | (C) 静默丢弃 + warn 日志 | **禁止** | 违反"禁止静默跳过"不变量，破坏 exactly-once 且无 fail-fast 告警 |
 
-**与 keyed state rescale 的关系**（§8.5）：keyed state rescale 已由 Stage 35 的 `KeyGroupRange` 区间路由支持（key→group 映射仅依赖 `maxParallelism`）。channel state 无类比物——records 按 channelIndex 归属，channelIndex 在新并行度下无定义。因此 channel state rescale 与 keyed state rescale 是**正交**问题，首版前者 fail-fast、后者已支持。
+**与 keyed state rescale 的关系**（§8.5）：keyed state rescale 由 `KeyGroupRange` 区间路由支持（key→group 映射仅依赖 `maxParallelism`）。channel state 无类比物——records 按 channelIndex 归属，channelIndex 在新并行度下无定义。因此 channel state rescale 与 keyed state rescale 是**正交**问题，首版前者 fail-fast、后者已支持。
 
 ##### D2 — live defect 修复位置：rescale 检测点（option c）
 
-**已确认 live defect（Stage 47 修复前）**：rescale 恢复路径 `buildRescaledTaskState` 创建的是 plain `TaskStateSnapshot`（非 `TaskEpochSnapshot`），而 channel state 恢复钩子 `restoreChannelStateIfPresent` 的守卫是 `instanceof TaskEpochSnapshot`——rescale 时守卫失败，channel state **被静默丢弃**（No-Silent-No-Op 违反）。
+**rescale 恢复路径契约**：rescale 恢复路径 `buildRescaledTaskState` 创建的是 plain `TaskStateSnapshot`（非 `TaskEpochSnapshot`），而 channel state 恢复钩子 `restoreChannelStateIfPresent` 的守卫是 `instanceof TaskEpochSnapshot`——rescale 时守卫失败，channel state **被静默丢弃**（No-Silent-No-Op 违反）。
 
 **裁定修复位置**：在 rescale 检测点（`boolean rescale` 为 true 时），于 per-subtask 循环**之前**显式检查源 checkpoint 是否含非空 `ChannelState`，若有则 fail-fast。**不依赖 `instanceof TaskEpochSnapshot` 静默跳过**。
 
@@ -457,7 +455,7 @@ Unaligned checkpoint 与 rescale（并行度变化）的叠加。本节裁定交
 
 ##### D3 — `InflightDataRescalingDescriptor` future-work 设计探索（非可消费契约）
 
-**本节仅记录设计方向供未来 successor plan 参考，首版不实现，不产出可消费契约。**
+**本节仅记录设计方向供未来演进参考，首版不实现，不产出可消费契约。**
 
 **核心 open question**：channel state 的 in-flight records 如何按新并行度重新分配？与 keyed state 不同（key→group 映射稳定），channel state 的 records 可能**没有 key**——如何决定分配到哪个新 subtask？
 
@@ -470,7 +468,7 @@ Unaligned checkpoint 与 rescale（并行度变化）的叠加。本节裁定交
 
 **与 keyed state rescale 的差异（重申）**：keyed state 重映射的稳定性来自 key→group→subtask 的两级映射，其中 key→group 不变（仅依赖 `maxParallelism`）。channel state 缺少这一稳定锚点，是首版 fail-fast 的根本原因。
 
-#### 2.11.9 Materialization epoch ↔ barrier 协调（Stage 44 successor 4 drain/reconnect）
+#### 2.11.9 Materialization epoch ↔ barrier 协调（drain/reconnect）
 
 Region-based failover 的 drain/reconnect 机制需要物化点（materialization point）与 checkpoint barrier 协调，使 consumer 侧重放可选择 checkpoint-aligned 起点（consistent cut）。本节记录裁定（"应该发生什么"），详细实现见 `failover-design.md` §五.4。
 
@@ -687,31 +685,31 @@ Split assignment 必须进入 `PartitionedPlan` 或其运行时可持久化扩�
 
 恢复规则：先从 epoch manifest 恢复 enumerator state，再恢复 reader split cursor。ownerSubtask 可以重新计算，但 split 不能因为 owner 改变而重复分配或漏分配。
 
-#### 5.3.1 G35 OperatorCoordinator 范围裁定（Stage 46）
+#### 5.3.1 OperatorCoordinator 范围裁定
 
-**裁定**：G35（operator 级 ACK 追踪 / `OperatorCoordinator` 抽象）经核对为 **design-gated**，移出 Stage 46 范围，移交 successor（建议绑定 Stage 49 Source split）。
+**裁定**：operator 级 ACK 追踪 / `OperatorCoordinator` 抽象为 **design-gated**，独立于 task 级 ACK 范围，移交 successor（绑定 Source split 支持）。
 
 **裁定依据**：
 
 - nop-stream 当前**只有 task 级并行算子**（per-`TaskLocation` 的 `CheckpointAckMessage`，`JobCoordinator.collectAck` → `CheckpointCoordinator.acknowledgeTask`），**不存在** Flink 式非并行 job-level operator 抽象（source enumerator / sink global committer）。全仓 `OperatorCoordinator` 0 命中。
-- 完整 `OperatorCoordinator` 抽象依赖本 §5.3（Source Enumerator State）与 §6（Sink Exactly-Once）模型——两者都是更大的设计项，超出 Stage 46 范围。
+- 完整 `OperatorCoordinator` 抽象依赖本 §5.3（Source Enumerator State）与 §6（Sink Exactly-Once）模型——两者都是更大的设计项，不与 task 级 ACK 改动同批。
 - 当前 task 级 ACK 对当前 task 级算子模型已充分：每个 `TaskLocation` 独立 ACK，coordinator 汇齐所有 task ACK 后完成 epoch。不存在需要 job-level 状态（如 split 分配、global commit）的 operator。
 - Sink 的 commit 当前由 per-task `CheckpointParticipant.finishCommit` 承担（§6.3/§12），尚未需要独立的 global committer。
 
-**Stage 49 落地范围与 bypass 裁定（D7）**：
+**source split checkpointing 落地范围与 bypass 裁定（D7）**：
 
-Stage 49 落地了 §5.3.1 successor scope 的**第 (2) 项**：source enumerator state checkpointing（本 §5.3 的 discovered/unassigned/assigned/finished splits + discovery cursor + pending acknowledgements），代码层表现为 `EpochManifest.sourceEnumeratorSnapshots` section（§2.6 manifest 字段已落地）。
+已落地的 successor scope **第 (2) 项**：source enumerator state checkpointing（本 §5.3 的 discovered/unassigned/assigned/finished splits + discovery cursor + pending acknowledgements），代码层表现为 `EpochManifest.sourceEnumeratorSnapshots` section（§2.6 manifest 字段已落地）。
 
-**v1 不引入通用 `OperatorCoordinator` 抽象（successor scope 第 (1) 项）**。Stage 49 的 enumerator 硬接到 `JobCoordinator`/`CheckpointCoordinator`（非经通用 `OperatorCoordinator` 中间层）。裁定理由：单 source 用例不足以驱动通用抽象（避免空壳抽象违反 plan guide #24「不引入无第二消费者的空壳抽象」）；successor（如下述第 (3) 项 sink global committer）再引入 `OperatorCoordinator` 并把硬接路径重构到抽象下。
+**v1 不引入通用 `OperatorCoordinator` 抽象（successor scope 第 (1) 项）**。enumerator 硬接到 `JobCoordinator`/`CheckpointCoordinator`（非经通用 `OperatorCoordinator` 中间层）。裁定理由：单 source 用例不足以驱动通用抽象（避免空壳抽象——不引入无第二消费者的空壳抽象）；successor（如下述第 (3) 项 sink global committer）再引入 `OperatorCoordinator` 并把硬接路径重构到抽象下。
 
-**Successor 范围（Stage 49 已落地第 (2) 项，余项仍 open）**：
+**Successor 范围（第 (2) 项已落地，余项仍 open）**：
 
 1. ~~引入 `OperatorCoordinator` 抽象~~（**deferred**：v1 bypass，见上 D7 裁定；successor 由下一项驱动）
-2. ~~Source enumerator state checkpointing（本 §5.3 的 6-state 分解）~~（**Stage 49 已落地**：`EpochManifest.sourceEnumeratorSnapshots` section + `CheckpointCoordinator` coordinator-state checkpoint 段 + §5.3 6-state restore 规则）
+2. ~~Source enumerator state checkpointing（本 §5.3 的 6-state 分解）~~（**已落地**：`EpochManifest.sourceEnumeratorSnapshots` section + `CheckpointCoordinator` coordinator-state checkpoint 段 + §5.3 6-state restore 规则）
 3. Sink global committer（§6 的 `TWO_PHASE_COMMIT` global commit coordinator，跨 subtask 聚合）。
 4. coordinator 侧 operator 级 ACK 追踪：`OperatorCoordinator` 持有独立 checkpoint 状态，与 task 级 ACK 并行汇齐。
 
-**对 baseline 的影响**：无回归。当前 task 级 ACK 语义完整且已充分测试；`OperatorCoordinator` 从始至终是 source split / sink global commit 的前置依赖，不是 exactly-once 正确性的独立前置条件。Stage 49 v1 bypass 为 intentional，successor path 明确。
+**对 baseline 的影响**：无回归。当前 task 级 ACK 语义完整且已充分测试；`OperatorCoordinator` 从始至终是 source split / sink global commit 的前置依赖，不是 exactly-once 正确性的独立前置条件。source split v1 bypass 为 intentional，successor path 明确。
 
 ### 5.4 Source Offset Cut
 
@@ -786,7 +784,7 @@ Barrier N 之后的数据必须写入 epoch N+1 或更高 epoch 的 transaction�
 | source assignment transient state | 未进入 durable manifest 的临时 assignment 可丢弃 |
 | commit uncertainty | 依赖 transaction id 幂等查询或重复 commit 解决 |
 
-#### 6.4.1 Parallel 2PC — 已落地终态（CONN-01 successor，roadmap item 35）
+#### 6.4.1 Parallel 2PC — 终态契约
 
 **公开契约**：内置的 `TwoPhaseCommitSinkFunction` sink（`JdbcTwoPhaseCommitSink`、`FileTwoPhaseCommitSink`）在 `parallelism = N`（含 N>1）下 exactly-once 成立，已由端到端证明钉定：LOCAL 形态（XDSL 场景 `env.execute()` → JDBC 表行/文件集，含 kill/recover 恢复续算，`TestParallel2PcJdbcE2E`/`TestParallel2PcFileE2E`）与真实多 JVM 形态（MiniStreamCluster kill TM → 恢复 → fencing 严格递增 → exactly-once 结果集 + 共享台账 per-subtask 行，`TestParallel2PcMultiJvmE2E`）。历史上的规划期并行度门禁（`ERR_STREAM_2PC_SINK_PARALLELISM_NOT_SUPPORTED`，parallelism=1 or fail-fast）已解除。
 
@@ -849,7 +847,7 @@ Barrier N 之后的数据必须写入 epoch N+1 或更高 epoch 的 transaction�
 5. 作业结束，不保证输出完整
 ```
 
-> **偏差注记（2026-10-11，WI9 测绘）**：本地驱动面（`GraphModelCheckpointExecutor.handleJobTermination`）现行实现在 CANCEL 时**无条件触发 `COMPLETED_POINT_TYPE` final checkpoint**（比本节「不保证输出完整」更强，专测锁定）；分布式面（`JobCoordinator.terminateCancel`）与本节一致——立即停止、无终态 epoch。两侧语义分叉与裁决输入见 `checkpoint-engine-convergence.md` §4.3 DIV-05。
+> **偏差注记**：本地驱动面（`GraphModelCheckpointExecutor.handleJobTermination`）现行实现在 CANCEL 时**无条件触发 `COMPLETED_POINT_TYPE` final checkpoint**（比本节「不保证输出完整」更强，专测锁定）；分布式面（`JobCoordinator.terminateCancel`）与本节一致——立即停止、无终态 epoch。两侧语义分叉与裁决输入见 `checkpoint-engine-convergence.md` §4.3 DIV-05。
 
 **DRAIN**：
 
@@ -888,7 +886,7 @@ Barrier N 之后的数据必须写入 epoch N+1 或更高 epoch 的 transaction�
 | `SAVEPOINT` | 手动 savepoint |
 | `TERMINAL_SAVEPOINT` | DRAIN/SUSPEND 模式的 terminal savepoint |
 | `EXPORTED_SAVEPOINT` | EXPORT_SAVEPOINT 模式的 savepoint |
-| `COMPLETED_POINT_TYPE` | bounded source 的最终 checkpoint（**WI9 偏差注记**：本地 CANCEL 路径现无条件使用该类型触发 final checkpoint，超出「bounded source」定义域——见 §7.2 偏差注记与 `checkpoint-engine-convergence.md` DIV-05） |
+| `COMPLETED_POINT_TYPE` | bounded source 的最终 checkpoint（**偏差注记**：本地 CANCEL 路径现无条件使用该类型触发 final checkpoint，超出「bounded source」定义域——见 §7.2 偏差注记与 `checkpoint-engine-convergence.md` DIV-05） |
 
 ### 7.4 JobTerminationContext
 
@@ -938,30 +936,30 @@ detect failure
 
 - 全局 recovery 语义完整且简单：因为 epoch 自带全部一致性上下文（§2.1.1），"恢复到 epoch N"是单一原子操作，无需 region 边界识别、partial state restore 等复杂语义。
 - 单一恢复路径降低正确性风险：region/local failover 的实现复杂度极高（需精确识别哪些 vertex 可独立恢复、哪些 state shard 跨 region 共享、barrier 在 region 边界如何重对齐），首版选择全局 recovery 把正确性风险降到最低。
-- nop-stream 的分布式粒度天然较粗：当前 `ClusterRegistry` + lease 是节点级故障检测（§13），不存在 region 级独立故障域；region failover 的收益要在 Stage 44 引入 region 概念后才浮现（Stage 27 已正式裁定 no-go，见 §8.1.2）。
+- nop-stream 的分布式粒度天然较粗：当前 `ClusterRegistry` + lease 是节点级故障检测（§13），不存在 region 级独立故障域；region failover 的收益要在引入 region 概念后才浮现（targeted failover 已裁定 no-go，见 §8.1.2）。
 - 拒绝 Flink `ExecutionGraph` 三层调度（D71 一致）：恢复直接基于 epoch manifest + DeploymentPlan，不需要 ExecutionVertex/ExecutionAttempt 三层抽象。
 
-#### 8.1.2 Region failover 可行性裁定（Stage 27 — NO-GO）
+#### 8.1.2 Region failover 可行性裁定（NO-GO）
 
-**裁定**：Stage 27（targeted failover）经 live 仓库核对正式裁定为 **NO-GO**——在 nop-stream 当前 all-pipelined + by-reference-queue 架构下，region/subtask 级局部恢复**不可行**。
+**裁定**：targeted failover 在 all-pipelined + by-reference-queue 架构下为 **NO-GO**——region/subtask 级局部恢复**不可行**。
 
 **裁定依据**（详见 `failover-design.md`）：
 
 - `JobGraphGenerator.determinePartitionType()`（`JobGraphGenerator.java:546-554`）从不返回 `BLOCKING`——所有 edge 为 `PIPELINED`/`PIPELINED_BOUNDED`（`pipelined=true`），因此每个 JobGraph = 单 pipelined connected component = **单 region**。vertex 级 targeted = global，零收益。
 - 数据交换为 by-reference `LinkedBlockingQueue`（`ResultPartition` ↔ `InputChannel` 直连），scoped 重启存在三个结构死锁（上游 `queue.put()` 永久阻塞 / 下游 channel 不 close 永挂 / 无 mid-execution 重启入口），**drain/reconnect 不可设计**（关键路径）。
-- 解除 no-go 需五项架构前置（blocking edge + region 概念 + supervision loop + drain/reconnect + per-region 计数器），全部超出 in-process scope，归属 Stage 44 / vision 决策。
+- 解除 no-go 需五项架构前置（blocking edge + region 概念 + supervision loop + drain/reconnect + per-region 计数器），全部超出 in-process scope，归属独立的 region-based failover 设计（vision 决策点）。
 
-**对 baseline 的影响**：无。`globalRecovery()` 仍是唯一恢复入口，语义完整。targeted failover 从始至终是优化项，不是 exactly-once 正确性前置——本裁定确认该立场成立。G57 / G28（续）/ per-region 计数器保持 deferred → Stage 44。
+**对 baseline 的影响**：无。`globalRecovery()` 仍是唯一恢复入口，语义完整。targeted failover 从始至终是优化项，不是 exactly-once 正确性前置——本裁定确认该立场成立。per-region 计数器保持 deferred（随 region-based failover 交付）。
 
-#### 8.1.3 per-task liveness 停滞检测语义（G52，AR-01 修复）
+#### 8.1.3 per-task liveness 停滞检测语义
 
-**裁定（2026-08-13，plan `2026-08-13-1930-2` Phase 1）**：per-task 停滞检测的 liveness 信号与数据进度**解耦**——采用「任务线程活性（busy 维度）+ TM 墙钟（阻塞源）+ COMPLETED 排除」混合方案，使「空闲但健康」「已正常完成」「真正停滞」三态可区分。修复前 `lastProgressTime`（数据进度）被当作唯一存活信号，空闲源/已完成上游任务 60s 后即被误判停滞 → 每 ~60s 一次 globalRecovery → restart 上限（默认 3）耗尽 → 健康作业被 FAILED。
+**裁定**：per-task 停滞检测的 liveness 信号与数据进度**解耦**——采用「任务线程活性（busy 维度）+ TM 墙钟（阻塞源）+ COMPLETED 排除」混合方案，使「空闲但健康」「已正常完成」「真正停滞」三态可区分。修复前 `lastProgressTime`（数据进度）被当作唯一存活信号，空闲源/已完成上游任务 60s 后即被误判停滞 → 每 ~60s 一次 globalRecovery → restart 上限（默认 3）耗尽 → 健康作业被 FAILED。
 
 **信号语义**（修复后）：
 
 | 角色 | 上报信号 | 来源 | 空闲时行为 | 真停滞时行为 |
 |---|---|---|---|---|
-| MIDDLE / SINK | 任务线程循环活性时间戳 | `StreamTaskInvokable.getLastActivityTime()`（`processInputGate` 循环顶每次迭代刷新，含 AR-02 空闲返回路径） | 循环持续运转 → 活性新鲜（~每 250ms 一拍） | 线程卡死在用户代码（循环不再前进）→ 活性老化 → 停滞触发 |
+| MIDDLE / SINK | 任务线程循环活性时间戳 | `StreamTaskInvokable.getLastActivityTime()`（`processInputGate` 循环顶每次迭代刷新，含空闲返回路径） | 循环持续运转 → 活性新鲜（~每 250ms 一拍） | 线程卡死在用户代码（循环不再前进）→ 活性老化 → 停滞触发 |
 | SOURCE / SELF_CONTAINED | TM 侧墙钟 | `TaskManager.heartbeat()` 上报 `System.currentTimeMillis()` | 心跳每 5s 刷新 → 永不老化 | 源挂死不在 task 级可检测面（阻塞 run 循环无循环边界钩子）→ 由 node lease / FAILED 报告 / 心跳缺口兜底 |
 
 - **COMPLETED 排除**：`JobCoordinator.reportTaskStatus` 收到 COMPLETED 报告时 `subtaskLiveness.remove(key)`（RunningTask.run() finally 已把任务移出 `runningTasks`，心跳不再上报，条目不会被重新加入）；`detectFailures` 对无记录条目保持 benefit-of-the-doubt → 已完成任务永久排除。FAILED 等其余终态报告记录**报告到达时刻**（存活事件本身），使心跳缺口恢复机制（槽位释放 → 心跳停 → liveness 老化 → 停滞触发）从新鲜基线起算。
@@ -970,15 +968,15 @@ detect failure
 - **测试**：`TestJobCoordinatorPerTaskFailure.completedTaskWithStaleProgressDoesNotTriggerStallRecovery`（已完成不触发，先红后绿）+ `TestTaskManagerLivenessAndReporting.idleSinkTaskHeartbeatReportsFreshAliveness`（空闲心跳新鲜，先红后绿）+ `TestStreamTaskInvokableActivityLiveness`（活性 vs 进度解耦单元）+ `TestRpcDistributedExecutorE2E.idleJobWithNoDataIsNotKilledByStallDetection`（分布式 RPC 路径空闲作业长跑不被误杀，先红后绿，taskTimeoutMs=8s/maxRestarts=1 加速窗口）；既有 `staleLivenessTriggersRecoveryViaDetectFailures`（真停滞仍触发）保持绿。
 - **不变式关联**：本修复不改变节点 lease 检测面（不变式 #5(b) 族维持）；「停滞检测恒启用」裁定为显式决策记录（非 gate 变更）。
 
-#### 8.1.4 作业身份与 checkpoint 存储隔离（AR-1，P0 — Plan 2026-09-04-1326-1 Phase 1 D1/D1b）
+#### 8.1.4 作业身份与 checkpoint 存储隔离
 
 **问题（实跑复现在案）**：作业名在 `JobGraphGenerator` 被硬编码为常量（注释宣称来自 streamGraph），所有本地作业的存储 jobId 恒为同一值；默认存储落机器级全局目录且 `restoreFromCheckpoint` 发现存量产物即尝试恢复 → 无关作业（不同拓扑、fingerprint 不兼容）在脏机器上启动即 `ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED` 失败，或 fingerprint 兼容时静默继承他人状态。失败/被杀作业的产物永久残留并持续污染后续作业。
 
 **裁定（D1）——「作业身份 = 存储命名空间 + 显式路径恢复意图」，混合方案**：
 
-1. **作业名全链接线**：`env.execute(jobName)` → `JobGraphGenerator.generate(streamGraph, jobName, …)` → `PartitionedPlanGenerator` jobId → checkpoint 存储 `{base}/{jobId}/{pipelineId}/`。不同作业名 = 不同存储命名空间 = 互不可见、互不污染（这是对 AR-1 主场景的修复；此前所有作业共享一个命名空间）。
+1. **作业名全链接线**：`env.execute(jobName)` → `JobGraphGenerator.generate(streamGraph, jobName, …)` → `PartitionedPlanGenerator` jobId → checkpoint 存储 `{base}/{jobId}/{pipelineId}/`。不同作业名 = 不同存储命名空间 = 互不可见、互不污染（修复此前所有作业共享一个命名空间的问题）。
 2. **显式 path 配置 = 显式恢复意图**：`checkpointConfig.storageProperty("path", …)` 配置后，恢复语义与修复前完全一致（manifest 优先 + fingerprint typed 拒绝守卫；fraud-example kill/recover 测试形态即此）。**收紧不波及显式恢复场景**——硬约束「同 jobId 同拓扑跨 run 自动恢复」语义完整保全（测试钉：`TestCheckpointJobIdentityIsolationE2E.sameJobIdSameTopologyUnderExplicitPathAutoRestores`）。
-3. **默认路径（未配置 path）禁用自动恢复**：默认机器级目录下的存量产物对 `CompletedCheckpoint` 回退路径（无 fingerprint 可验证）与无 fingerprint 的 manifest **根本无法证明身份**，恢复它们正是 AR-1 的静默继承通道。因此默认路径一律 fresh start，启动时 WARN 指引配置显式 path 以启用跨 run 恢复。同一 jobId 换拓扑在默认路径下同样是 fresh start（显式隔离，非 typed 拒绝）；在显式路径下被 fingerprint 守卫 typed 拒绝（`ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED`，含 stored/current 指纹参数——既有守卫，不重复实现）。
+3. **默认路径（未配置 path）禁用自动恢复**：默认机器级目录下的存量产物对 `CompletedCheckpoint` 回退路径（无 fingerprint 可验证）与无 fingerprint 的 manifest **根本无法证明身份**，恢复它们正是作业身份静默继承的通道。因此默认路径一律 fresh start，启动时 WARN 指引配置显式 path 以启用跨 run 恢复。同一 jobId 换拓扑在默认路径下同样是 fresh start（显式隔离，非 typed 拒绝）；在显式路径下被 fingerprint 守卫 typed 拒绝（`ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED`，含 stored/current 指纹参数——既有守卫，不重复实现）。
 4. **默认基目录可覆写**：`nop-stream.checkpoint.storage.dir` 系统属性 > `${java.io.tmpdir}/nop-stream-checkpoints`（ops 部署覆写与测试隔离通道，测试不再向机器级全局目录写残留）。
 
 **拒绝的替代方案**：
@@ -987,11 +985,11 @@ detect failure
 - **(b) 默认目录按执行实例（jobId + 运行 token）隔离 + 终态后清理自身产物**：运行 token（时间戳类成分）会堵死合法的跨 run 自动恢复识别（恢复方无法重导出同一 token）；终态清理引入成功/失败路径上的删除副作用与竞态。保留「不清理」裁定：残留只在默认基目录（tmpdir 生命周期管理），且因恢复被禁用而无害。
 - **身份 token 含逐 run 变化成分**：直接违反「同 jobId 同拓扑跨 run 自动恢复」硬约束（fraud kill/recover 形态依赖），拒绝。
 
-**裁定（D1b）——作业名 → 存储 jobId 映射**（`StorageJobIds.sanitizeJobId`，源码为唯一事实）：存储 jobId = 消毒后的作业名。规则：`[a-zA-Z0-9_-]` 之外字符逐个替换为 `_`；发生替换时追加原名的 6-hex 稳定 hash 后缀（映射单射——两个不同 CJK 名消毒后不会碰撞到同一命名空间，那会复现 AR-1）；映射为纯函数（确定性），同名跨 run 映射到同一命名空间（合法恢复保全）；null/blank 透传（调用方回落默认）。`LocalFileCheckpointStorage.validateId` 的 `[a-zA-Z0-9_-]+` 约束与无参 `execute()` 默认名 `"Streaming Job"`（含空格）/CJK 名的冲突由该映射消解——无参默认路径 checkpoint 不因 id 校验失败。测试：`TestStorageJobIds`（单射/确定性/安全模式）+ `TestCheckpointJobIdentityIsolationE2E.defaultAndCjkJobNamesPersistCheckpointsUnderExplicitPath`。
+**裁定（D1b）——作业名 → 存储 jobId 映射**（`StorageJobIds.sanitizeJobId`，源码为唯一事实）：存储 jobId = 消毒后的作业名。规则：`[a-zA-Z0-9_-]` 之外字符逐个替换为 `_`；发生替换时追加原名的 6-hex 稳定 hash 后缀（映射单射——两个不同 CJK 名消毒后不会碰撞到同一命名空间，那会复现命名空间碰撞缺陷）；映射为纯函数（确定性），同名跨 run 映射到同一命名空间（合法恢复保全）；null/blank 透传（调用方回落默认）。`LocalFileCheckpointStorage.validateId` 的 `[a-zA-Z0-9_-]+` 约束与无参 `execute()` 默认名 `"Streaming Job"`（含空格）/CJK 名的冲突由该映射消解——无参默认路径 checkpoint 不因 id 校验失败。测试：`TestStorageJobIds`（单射/确定性/安全模式）+ `TestCheckpointJobIdentityIsolationE2E.defaultAndCjkJobNamesPersistCheckpointsUnderExplicitPath`。
 
 **分布式默认目录统一**：`EmbeddedDistributedExecutor` / `RpcDistributedExecutor` 的默认基目录由 `nop-stream-checkpoint`（单数）统一为 `nop-stream-checkpoints`（复数，与本地路径一致），并经 `GraphModelCheckpointExecutor.defaultStorageBaseDir()` 单点解析（含系统属性覆写）。
 
-#### 8.1.5 checkpoint 门控诚实化（F-06 — Plan 2026-09-04-1326-1 Phase 2 D2）
+#### 8.1.5 checkpoint 门控诚实化
 
 **问题**：`StreamExecutionEnvironment.execute()` 的门控 `isCheckpointEnabled() && checkpointExecutorFactory != null` 在工厂缺失时静默落入无 checkpoint 的 LOCAL 执行——无日志无异常；同时 `META-INF/services/io.nop.stream.core.execution.ICheckpointExecutorFactory`（nop-stream-runtime 携带）全仓零消费（死配置）。用户指南快速起步直接教 `enableCheckpointing(60_000)` 且零字提及工厂 → 用户以为有 exactly-once，实际零 checkpoint。
 
@@ -1004,34 +1002,34 @@ detect failure
 
 **拒绝的替代方案**：
 
-- **(b-pure) 仅 fail-fast，不做 ServiceLoader 消费**：用户指南主路径（core + runtime 自然组合）将持续快速失败直到文档教会手工 setter——把接线负担转嫁给文档而非代码，且 services 文件继续是死配置（F-06 的第二半缺陷未修）。
+- **(b-pure) 仅 fail-fast，不做 ServiceLoader 消费**：用户指南主路径（core + runtime 自然组合）将持续快速失败直到文档教会手工 setter——把接线负担转嫁给文档而非代码，且 services 文件继续是死配置（诚实化缺口的第二半缺陷未修）。
 - **(a-pure) 仅自动接线，无 fail-fast**：core-only classpath（无 runtime）上静默回落依旧存在——「以为有 checkpoint 实际没有」的形态只被缩小未被消除。
 - **fail-fast 对所有 `isCheckpointEnabled()==true` 生效（不看声明标记）**：默认 true 意味着所有朴素 core-only 作业全部炸掉——把「未承诺」当「违约」，破坏既有 LOCAL 直执用法。
 
-#### 8.1.6 RocksDB 增量 task 本地目录回收与恢复期物理完整性（F-02/F-03 — Plan 2026-09-04-1326-1 Phase 3 D3）
+#### 8.1.6 RocksDB 增量 task 本地目录回收与恢复期物理完整性
 
-**问题（F-02）**：每次增量快照新建 `{dbPath}-checkpoints/cp-{N}/{native,non-sst}/`，non-SST 文件每 checkpoint 完整拷贝；全仓无任何回收路径（coordinator GC 只清共享 `shared-state/`，javadoc 自认「lifecycle owned by caller/coordinator」但两侧均未实现）→ 长运行增量作业 task 本地磁盘随 checkpoint 数线性无界增长。
+**问题（增量目录无回收）**：每次增量快照新建 `{dbPath}-checkpoints/cp-{N}/{native,non-sst}/`，non-SST 文件每 checkpoint 完整拷贝；全仓无任何回收路径（coordinator GC 只清共享 `shared-state/`，javadoc 自认「lifecycle owned by caller/coordinator」但两侧均未实现）→ 长运行增量作业 task 本地磁盘随 checkpoint 数线性无界增长。
 
-**问题（F-03）**：restore 对共享 segment 仅 `Files.exists` 后直接拷贝，不复验内容 hash（写入侧已算 `SstFileChecksum.sha256Hex`，验证廉价）；`RocksDB.openReadOnly` native 异常未包 typed 包装；`LocalFileSegmentStore.storeSegment` 非原子直写终名 `{hash}.sst` + coordinator `segmentExists(hash)` 短路 → 崩溃半写留永久截断文件且被短路视为「已存在」。
+**问题（共享 segment 无复验）**：restore 对共享 segment 仅 `Files.exists` 后直接拷贝，不复验内容 hash（写入侧已算 `SstFileChecksum.sha256Hex`，验证廉价）；`RocksDB.openReadOnly` native 异常未包 typed 包装；`LocalFileSegmentStore.storeSegment` 非原子直写终名 `{hash}.sst` + coordinator `segmentExists(hash)` 短路 → 崩溃半写留永久截断文件且被短路视为「已存在」。
 
 **裁定（D3）——(b) backend 内保留最近 K 个本地目录滚动清理**：
 
 - **实现**：`RocksDBIncrementalSnapshotStrategy.doSnapshot` 成功后按数值 id 滚动清理 `{checkpointBaseDir}/cp-*`，仅保留最新 K 个（默认 K=2，系统属性 `nop.stream.rocksdb.incremental.local-retention` 可覆写，<1 钳到 1——最新目录必须存活否则恢复源消失）。清理失败仅 WARN（保留已成功快照的语义），下一轮修剪重试。
 - **restore 正确性论证**：增量恢复解析 `result.getNonSstDir()`（最新 durable checkpoint 的本地伴生目录）。K=2 覆盖「最新 durable + 一个 in-flight」（`maxConcurrentCheckpoints=1` 语义下快照 N+1 仅在 N 的 persist 终态后开始）；恢复总是以最新 durable 为锚 → 其 cp 目录必在保留集内。既有增量恢复 e2e（`TestRocksDBIncrementalRangeRestore` / `TestRocksDBIncrementalRestoreAndBenchmark` / `TestRocksDBIncrementalBackendWiring`）零回归 + 新增对偶证明 `newestCheckpointStillRestoresAfterPruning`。
-- **残留边界（已裁定接受）**：连续 ≥K 次 persist 失败后回退到更旧 durable 恢复时，对应 cp 目录可能已被修剪（恢复将 typed/IO 失败而非静默）。现状增量模式仅测试启用、同 JVM 语义（跨 JVM 传输 Stage 40 未落地，非-sst 伴生目录本就不可跨 JVM），该边界与既有 blast radius 一致，不引入新回归面。
+- **残留边界（已裁定接受）**：连续 ≥K 次 persist 失败后回退到更旧 durable 恢复时，对应 cp 目录可能已被修剪（恢复将 typed/IO 失败而非静默）。现状增量模式仅测试启用、同 JVM 语义（跨 JVM SST 传输未落地，非-sst 伴生目录本就不可跨 JVM），该边界与既有 blast radius 一致，不引入新回归面。
 
 **拒绝的替代方案**：
 
-- **(a) durable 持久化成功后回调 task 侧清理对应 cp 目录**：前置不成立——(i) 现有通知通道 `notifyCheckpointAborted`/`notifyCheckpointComplete` 只派发给 `listeners`（`CheckpointListener`，经 `GraphModelCheckpointExecutor:704-710` 注册的算子/UDF，`CheckpointCoordinator:1470/:1480` 派发），task/backend 侧无清理回调，须先定义新回调接口（跨模块公共 API 变更）；(ii) restore 依赖本地 `cp-N/non-sst` 目录（`RocksDBIncrementalRestore` 消费 `result.getNonSstDir()`），清理前置要求把 non-sst 伴生物先入共享存储——那是 Stage 40（跨 JVM durable 化）的工作量，超出本 plan「磁盘有界」的边界。裁定 (a) 为 Stage 40 的后续形态，本轮不裁一个无法落地的方案。
+- **(a) durable 持久化成功后回调 task 侧清理对应 cp 目录**：前置不成立——(i) 现有通知通道 `notifyCheckpointAborted`/`notifyCheckpointComplete` 只派发给 `listeners`（`CheckpointListener`，经 `GraphModelCheckpointExecutor:704-710` 注册的算子/UDF，`CheckpointCoordinator:1470/:1480` 派发），task/backend 侧无清理回调，须先定义新回调接口（跨模块公共 API 变更）；(ii) restore 依赖本地 `cp-N/non-sst` 目录（`RocksDBIncrementalRestore` 消费 `result.getNonSstDir()`），清理前置要求把 non-sst 伴生物先入共享存储——那是跨 JVM durable 化的工作量，超出「磁盘有界」目标边界。裁定 (a) 为跨 JVM durable 化之后的形态，不裁一个无法落地的方案。
 - **终态后清空全部本地目录**：与恢复语义直接冲突（最新 durable 的 non-sst 伴生是恢复必需品）。
 
-**F-03 完整性守卫语义（恢复期 typed fail-fast + 写入期原子化）**：
+**恢复期完整性守卫语义（恢复期 typed fail-fast + 写入期原子化）**：
 
 1. **segment hash 复验**：`RocksDBIncrementalRestore.reconstructRocksdbDir` 对每个共享 segment 重算 SHA-256 与内容寻址 hash 比对，不符抛 `ERR_STREAM_CHECKPOINT_SEGMENT_CORRUPT`（参数 segmentId/fileName/expected/actual）。翻转 SST 字节、截断 segment（半写崩溃残留形态）均被此守卫拦截。
 2. **native open typed 包装**：`openReadOnlyTyped` 包裹 `RocksDB.openReadOnly`，native 失败链式抛 `ERR_STREAM_STATE_ERROR`（含目录与「physically inconsistent」语义、native 根因保持 chained）；`listColumnFamilies` 失败在目录确有文件时同样 typed 拒绝（截断 MANIFEST 形态由此拦截），空目录仍回落 default CF（合法空状态）。
 3. **原子写**：`LocalFileSegmentStore.storeSegment` 改 temp 文件（随机后缀）+ `ATOMIC_MOVE` 到终名 `{hash}.sst`（FS 不支持时回落 REPLACE_EXISTING move，temp 名仍在常见情形下屏蔽半写终名）。coordinator `segmentExists` 短路保留且语义成立：**终名存在 ⟹ 完整**（终名只经 atomic move 出现）；temp 残留由 finally 清理。
 
-测试：`TestRocksDBIncrementalLifecycleAndIntegrity`（F-02 有界性 8 快照后目录数 ≤ retention 且为最新 K 个 + 修剪后最新 checkpoint 恢复对偶；F-03 三例损坏注入——翻转字节/截断 segment/截断 MANIFEST——均 typed 错误码断言 + 根因可见；F-03b 原子写无 temp 残留 + 复用不重写）。
+测试：`TestRocksDBIncrementalLifecycleAndIntegrity`（有界性 8 快照后目录数 ≤ retention 且为最新 K 个 + 修剪后最新 checkpoint 恢复对偶；三例损坏注入——翻转字节/截断 segment/截断 MANIFEST——均 typed 错误码断言 + 根因可见；原子写守卫无 temp 残留 + 复用不重写）。
 
 ### 8.2 Fencing
 
@@ -1050,14 +1048,14 @@ Coordinator 是逻辑单点，但不能成为 exactly-once 的单点故障。
 
 | 能力 | 说明 | 落地状态 |
 |---|---|---|
-| durable epoch log | CREATED、DURABLE、COMMITTED 等关键状态必须持久化 | ✅ `ICheckpointStorage.storeCheckPoint` + `storeEpochManifest`（Stage 31 JDBC 后端生产就绪） |
-| cluster lease | 同一 pipeline 同时只能有一个 active coordinator | ✅ `ILeaderElector`（Stage 38 WIRE，`SysDaoLeaderElector` 为生产后端；nop-stream HA 模式选用 JDBC lease 表，零外部基建） |
-| fencing token | coordinator 切换后旧 token 全部失效 | ✅ Stage 39 单调 long fencing epoch（`leaderEpochValue * EPOCH_SCALE + recoveryGen`），leader 切换轮转 epoch 组件 |
-| idempotent recovery | 新 coordinator 可重复 commit durable epoch，重复 abort non-durable epoch | ✅ Stage 46 failover-safe 重建路径（见下）+ commit uncertainty 由 §6.4/§6.5 sink 事务 id 幂等保证 |
+| durable epoch log | CREATED、DURABLE、COMMITTED 等关键状态必须持久化 | ✅ `ICheckpointStorage.storeCheckPoint` + `storeEpochManifest`（JDBC 后端生产就绪） |
+| cluster lease | 同一 pipeline 同时只能有一个 active coordinator | ✅ `ILeaderElector`（`SysDaoLeaderElector` 为生产后端；nop-stream HA 模式选用 JDBC lease 表，零外部基建） |
+| fencing token | coordinator 切换后旧 token 全部失效 | ✅ 单调 long fencing epoch（`leaderEpochValue * EPOCH_SCALE + recoveryGen`），leader 切换轮转 epoch 组件 |
+| idempotent recovery | 新 coordinator 可重复 commit durable epoch，重复 abort non-durable epoch | ✅ failover-safe 重建路径（见下）+ commit uncertainty 由 §6.4/§6.5 sink 事务 id 幂等保证 |
 
 Nop 平台可以通过已有集群锁、数据库锁或外部协调服务提供 lease。nop-stream 的 HA 模式已裁定选用 **JDBC lease 表**（`SysDaoLeaderElector` 或等价 JDBC 实现），零外部基建。
 
-#### 8.3.1 Failover-safe 重建路径（Stage 46，已落地）
+#### 8.3.1 Failover-safe 重建路径
 
 新当选的 coordinator 从持久存储**确定性重建**已完成 checkpoint 视图，关闭「`activateAsLeader` 只读内存字段、新 JVM 上为 null」的正确性缺口。
 
@@ -1119,7 +1117,7 @@ class SerializerFingerprint {
 
 nop-stream **不向算子暴露序列化接口**，`SerializerFingerprint` 不是序列化器实例上的指纹，而是 checkpoint manifest 内部记录的 **逻辑 schema 结构指纹**。它是 storage 实现的内部元数据，算子和用户不直接接触。
 
-**v3 起**：指纹的编码维度为 `codecId + schemaVersion + schemaChecksum`。默认 codec 仍是 JSON（`JsonStateCodec`）；引擎内部状态可使用专用 codec（如 CEP 逻辑 schema），二进制 codec 为显式 opt-in。checkpoint 快照阶段经 codec 编码（内存 store 亦如此）。状态三层分类、codec 契约、恢复五阶段与 v3 兼容策略见 `state-encoding-and-restore-design.md`；迁移函数按逻辑值级执行，生产路径必须注入 `StateMigrationRegistry`（见 roadmap WI8）。
+**v3 起**：指纹的编码维度为 `codecId + schemaVersion + schemaChecksum`。默认 codec 仍是 JSON（`JsonStateCodec`）；引擎内部状态可使用专用 codec（如 CEP 逻辑 schema），二进制 codec 为显式 opt-in。checkpoint 快照阶段经 codec 编码（内存 store 亦如此）。状态三层分类、codec 契约、恢复五阶段与 v3 兼容策略见 `state-encoding-and-restore-design.md`；迁移函数按逻辑值级执行，生产路径必须注入 `StateMigrationRegistry`（见 `state-encoding-and-restore-design.md`）。
 
 **生成规则**：
 
@@ -1178,7 +1176,7 @@ OperatorSnapshot {
 | 复杂度 | `CompositeTypeSerializerSnapshot` 递归检查嵌套序列化器 | 单层指纹比对，不递归 |
 | 适用场景 | 长期运行的生产作业需要零停机升级 | 中小规模，允许停机迁移 |
 
-**StateMigrationFunction**（Stage 33 已落地，最终接口契约）：
+**StateMigrationFunction**（最终接口契约）：
 
 ```java
 @Internal
@@ -1189,24 +1187,24 @@ interface StateMigrationFunction<Old, New> {
 }
 ```
 
-**Stage 33 落地的最终状态**：
+**落地的最终状态**：
 
 - **注册载体**：`StreamComponents`（`io.nop.stream.core.model.StreamComponents` 实现 `StateMigrationRegistry`）。`StreamComponents.registerStateMigrationFunction(stateName, fn)` 按 stateName 注册，同一 state 允许多个迁移函数（不同 source→target pair）。
 - **匹配规则**：恢复时 state backend 调用 `StateSchemaResolver.findMigration(registry, stateName, restoredFp, currentFp)`。v2 时代匹配 = source/target 的 `schemaChecksum` 相等；v3 起匹配 = `codecId + schemaVersion + schemaChecksum` 三元组相等（由 state family 的 `StateSchema` 提供）；未命中返回 `null` 让调用方 fail-fast（**无静默默认**）。
-- **执行点（v2 现状；v3 目标）**：v2 在 state backend 的 `getState()`（`MemoryKeyedStateBackend.verifySchemaCompatibility` / `RocksDBKeyedStateBackend.verifySchemaCompatibility`）懒触发；v3 起改为 **eager**：恢复阶段在 descriptor/schema 注册之后、rebuild 之前统一执行迁移（见 `state-encoding-and-restore-design.md` §3.3），不再依赖首次 `getState()`；实施归 roadmap WI8。
+- **执行点（v2 现状；v3 目标）**：v2 在 state backend 的 `getState()`（`MemoryKeyedStateBackend.verifySchemaCompatibility` / `RocksDBKeyedStateBackend.verifySchemaCompatibility`）懒触发；v3 起改为 **eager**：恢复阶段在 descriptor/schema 注册之后、rebuild 之前统一执行迁移（见 `state-encoding-and-restore-design.md` §3.3），不再依赖首次 `getState()`；实施状态见 AI 开发记录区对应 roadmap。
 - **全量扫描语义**：命中迁移函数后，遍历该 state 的所有 entry（memory: `Map<TypedNamespaceAndKey, value>`；rocksdb: column-family iterator），读旧值→`migrate`→写回新值；迁移完成后更新该 state 对象的 descriptor 为新 schema（使下次 getState() 校验时 checksum 已匹配，幂等）。
 - **迁移时机（v2 现状；v3 目标）**：v2 为算子 `initializeState` 阶段首次 `getState()` 同步执行；v3 起为恢复阶段 eager 执行（见上）。两种形态都要求在任何 element 处理之前完成，不允许 element 处理中途触发迁移。
 - **崩溃恢复**：迁移中途崩溃 → checkpoint 不可用，从上一个成功 checkpoint 重跑（迁移全量扫描前不持久化"迁移中"标记；nop-stream 无迁移事务日志）。
-- **schemaVersion 四分支**：v2 时代 `schemaVersion` 恒为 1（`SerializerFingerprint.DEFAULT_SCHEMA_VERSION`），四分支无真实触发条件；v3 起由 state family 的 `StateSchema` 提供递增来源，version<current→migrate / version>current→reject 分支激活（实施归 roadmap WI8）。
+- **schemaVersion 四分支**：v2 恒 `schemaVersion=1`（`SerializerFingerprint.DEFAULT_SCHEMA_VERSION`），四分支无真实触发条件；v3 起由 state family 的 `StateSchema` 提供递增来源，version<current→migrate / version>current→reject 分支激活（状态见 AI 开发记录区对应 roadmap）。
 - **accumulator 迁移风险**：`verifySchemaCompatibility` 对 Reducing/Aggregating/InternalAppending 等类型的迁移路径同样接线，但存储值是 opaque ACC（`SimpleAccumulator`/用户 ACC 类型），迁移正确性由用户 `StateMigrationFunction` + `AggregateFunction`/`ReduceFunction` 契约决定——错误迁移产出**静默 corrupt**（非 no-op）。本平台不验证 accumulator 迁移语义，仅 surface 该风险。
 - **验证 demo**：Integer→Long ValueState 迁移（`TestStateMigration` core 单测 + `TestRocksDBStateMigration` rocksdb 单测 + `TestStateMigrationEndToEnd` 经 `CheckpointSerDe` + `LocalFileCheckpointStorage` 全链路 E2E，memory + rocksdb 两后端各跑一次）覆盖完整链路：`getState(Integer)` 产 checkpoint → 改 `Long` + 注册迁移 → restore → `getState` 返回正确 Long 值；对照测试（未注册迁移）确认 fail-fast（非静默降级）。
 
-**Stage 29 实现分歧**（与上方 pseudo-code 的差异）：
+**实现分歧**（与上方 pseudo-code 的差异）：
 
 - **checksum 嵌入位置**：伪代码把 fingerprint 描述为存在 `OperatorSnapshot.stateFingerprints` 这种外层 wrapper 中。实际实现把 `schemaChecksum` + `schemaVersion` 直接嵌入 `MemoryStateSerDe` 写出的 per-state JSON info map（与 `stateType` / `valueType` 同层），随 `StateSnapshot.stateData` 透传到 `CheckpointSerDe` → JSON。**不引入** `OperatorSnapshot` wrapper 类，避免对 `TaskStateSnapshot` / `StateSnapshot` / `CheckpointSerDe` 的数据结构改动。
 - **比对时机**：伪代码描述比对发生在 storage 层的 manifest 恢复时。实际实现把比对移到 `MemoryKeyedStateBackend.getState()` 时 —— 即算子真正消费恢复出的 state 的入口点。这样 fail-fast 时机更精确（首次 `getState()` 调用），且复用了恢复出的 descriptor（`MemoryStateSerDe.restoreState` 时已从持久化的 type 字符串重建 descriptor 对象）。
-- **比对数据源**：不比较"持久化的 checksum 字段"与"当前 descriptor 的 checksum"，而是比较"恢复出的 state 对象上的 descriptor 算出的 checksum"与"当前算子 `getState(descriptor)` 入参 descriptor 算出的 checksum"。两边都从代码侧 type 信息独立计算 checksum，因此旧 checkpoint（无 `schemaChecksum` 字段）也能做检查 —— 持久化的 checksum 字段仅用于人工 inspect 和 Stage 33 的 migration 决策。
-- **schemaVersion 在 v2 恒为 1**：Stage 29 不激活 version-based branching（lower→migrate / higher→reject 的四分支逻辑）；v3 起由 `StateSchema` 提供递增来源并激活（实施归 roadmap WI8）。
+- **比对数据源**：不比较"持久化的 checksum 字段"与"当前 descriptor 的 checksum"，而是比较"恢复出的 state 对象上的 descriptor 算出的 checksum"与"当前算子 `getState(descriptor)` 入参 descriptor 算出的 checksum"。两边都从代码侧 type 信息独立计算 checksum，因此旧 checkpoint（无 `schemaChecksum` 字段）也能做检查 —— 持久化的 checksum 字段仅用于人工 inspect 和 migration 决策。
+- **schemaVersion 在 v2 恒为 1**：不激活 version-based branching（lower→migrate / higher→reject 的四分支逻辑）；v3 起由 `StateSchema` 提供递增来源并激活（状态见 AI 开发记录区对应 roadmap）。
 - **checksum 算法**：type-signature 级 SHA-256（`stateType` + class FQN），不采用 deep POJO field-level introspection。具体 canonical 字符串格式见 `StateSchemaResolver.java`。
 
 ### 8.5 Rescale 与状态重分配
@@ -1222,7 +1220,7 @@ Parallelism 变化必须通过显式 rescale manifest 或 migration action 描�
 | source split state | 按 split registry 重新分配 owner，split cursor 不随 subtask 下标绑定 |
 | sink pending transaction | 不允许跨 subtask 静默迁移；必须先完成、abort，或由 connector 声明显式 takeover 协议（2PC sink 顶点跨并行度恢复由 typed fail-fast 拒绝，见 §8.5.2；same-parallelism 恢复按 subtask index 1:1 重提交/abort） |
 
-**选了什么（Stage 35）**：keyed rescale 采用 KeyGroupRange 区间路由，而非全量加载后丢弃。
+**选了什么**：keyed rescale 采用 KeyGroupRange 区间路由，而非全量加载后丢弃。
 
 - **executor dispatch（承重）**：`GraphModelCheckpointExecutor.restoreTaskStatesFromSource` 不再严格 1:1 `TaskLocation` 查找。当检出 `oldParallelism != newParallelism` 且 vertex 持有 keyed state 时，按区间路由：新 subtask `i` 的 `KeyGroupRange` 与旧 plan 各 subtask 的 `KeyGroupRange` 求交，从所有相交旧 `TaskStateSnapshot` 合并 keyed entries 并按新区间过滤。
 - **scale-up（4→16）**：新 subtask `i` 从旧 4 subtask 的 keyed snapshot 收集其新区间内的 group。
@@ -1234,9 +1232,9 @@ Parallelism 变化必须通过显式 rescale manifest 或 migration action 描�
 
 `maxParallelism` 默认不可改变。改变 `maxParallelism` 等价于 keyed state 重分片（key→group 映射变化），必须提供显式 migration action 和校验报告。`parallelism` 变化在 `maxParallelism` 上界内是合法 rescale。
 
-#### 8.5.1 `maxParallelism` Reshard Migration Action（Stage 37 已交付）
+#### 8.5.1 `maxParallelism` Reshard Migration Action
 
-改变 `maxParallelism` 的唯一 supported 路径是**离线 reshard migration 工具**——独立工具读旧 savepoint 文件、按新 `maxParallelism` 重映射所有 keyed state 的 key→group、**写出新 savepoint** + 校验报告。**不**采用「restore 路径触发 descriptor 运行时重算」范式（运行时重算不落新文件，与「可复核的离线迁移」目标冲突；`maxParallelism` 变化是低频重操作，离线落盘更安全且可复核）。范式裁定见 `2026-08-02-0955-7-shard-to-keygroup-migration-and-vision-update.md` Phase 2。
+改变 `maxParallelism` 的唯一 supported 路径是**离线 reshard migration 工具**——独立工具读旧 savepoint 文件、按新 `maxParallelism` 重映射所有 keyed state 的 key→group、**写出新 savepoint** + 校验报告。**不**采用「restore 路径触发 descriptor 运行时重算」范式（运行时重算不落新文件，与「可复核的离线迁移」目标冲突；`maxParallelism` 变化是低频重操作，离线落盘更安全且可复核）。范式裁定见 `state-management-design.md` Phase 2。
 
 **工具入参**：
 
@@ -1272,7 +1270,7 @@ Parallelism 变化必须通过显式 rescale manifest 或 migration action 描�
 
 - 迁移中途失败 → 新 savepoint 不完整即丢弃（原子 rename 保证只暴露完整文件），从原 savepoint 重跑（无「迁移中」持久标记，与 schema migration 崩溃语义一致 `checkpoint-design.md:809`）。
 - **原 savepoint 只读不被破坏**（迁移工具不写输入路径）。
-- 迁移产出的新 savepoint 在 restore 前用 Stage 29 schema fingerprint 一并校验（reshard 不改 value schema，fingerprint 守恒）。
+- 迁移产出的新 savepoint 在 restore 前用 schema fingerprint 一并校验（reshard 不改 value schema，fingerprint 守恒）。
 
 **边界与 fail-fast**：
 
@@ -1327,7 +1325,7 @@ reshard migration 与 schema migration（§8.4.1 `StateMigrationFunction`）**�
 - abort 标记插在 `submitAndRun` 返回后、`handleJobTermination` 之前：`if (abortMarked) throw StreamException`，同时实现"抛异常使 job 失败"和"跳过 handleJobTermination 的 final checkpoint"（task 已取消，final barrier 无人处理）。
 - **协作式 cancel（mailbox 控制面）**：abort handler 在 `task.cancel()` 之前经 `invokable.getMailboxExecutor().signalCancel()` 置 cancel flag + 投递 CONTROL marker mail。`Thread.interrupt()` 仍是解除阻塞 `InputGate.read()` / source I/O 的手段（无现成非阻塞 read API）；cancel flag 在 middle/sink 主循环（`processInputGate`）顶部和 source `SourceContext.collect()` 发射点检查，使退出为受控优雅退出。详见 `mailbox-design.md` §3.5。
 
-**pending future 完成契约（ST-01，2026-09-30）**：`PendingCheckpoint` 的 future 是 savepoint/DRAIN/SUSPEND 等待方（`triggerSavepoint`/`triggerTerminalSavepoint`/`JobCoordinator`）的唯一释放通道，三种终态都必须释放等待方——正常 complete 完成 future、`forceFail` 与 `abort` 以 `ERR_STREAM_CHECKPOINT_FAILED`/`ERR_STREAM_CHECKPOINT_ABORTED`（携带 reason）异常完成 future。协调器 `abortPendingCheckpoint` 先做 RUNNING→ABORTED 的 CAS 再委托 `pending.abort(reason)`，因此 `abort` 内部不得再次 CAS 判断（此前二次 CAS 恒 false 使 future 永不完成，等待方空等满 `checkpointTimeout` 后看到误导性 TimeoutException 而非 abort 原因）；现按 `forceFail` 的"读-判断-补完"先例：abort 后无论状态由谁迁移，future 一律以 abort 原因 `completeExceptionally`（幂等，已正常完成的 future 不被覆盖）。回归测试：`TestPendingCheckpointAbortFuture`。
+**pending future 完成契约**：`PendingCheckpoint` 的 future 是 savepoint/DRAIN/SUSPEND 等待方（`triggerSavepoint`/`triggerTerminalSavepoint`/`JobCoordinator`）的唯一释放通道，三种终态都必须释放等待方——正常 complete 完成 future、`forceFail` 与 `abort` 以 `ERR_STREAM_CHECKPOINT_FAILED`/`ERR_STREAM_CHECKPOINT_ABORTED`（携带 reason）异常完成 future。协调器 `abortPendingCheckpoint` 先做 RUNNING→ABORTED 的 CAS 再委托 `pending.abort(reason)`，因此 `abort` 内部不得再次 CAS 判断（此前二次 CAS 恒 false 使 future 永不完成，等待方空等满 `checkpointTimeout` 后看到误导性 TimeoutException 而非 abort 原因）；现按 `forceFail` 的"读-判断-补完"先例：abort 后无论状态由谁迁移，future 一律以 abort 原因 `completeExceptionally`（幂等，已正常完成的 future 不被覆盖）。回归测试：`TestPendingCheckpointAbortFuture`。
 
 **为什么不能靠 task FAILED 传播**：
 - `SubtaskTask.cancel()` 的状态机先 CAS `RUNNING→CANCELING` 再 `t.interrupt()`，被取消的 task 中断后进入 `CANCELED`（非 `FAILED`），而 `checkTaskFailures` 只检 `FAILED`。
@@ -1338,7 +1336,7 @@ reshard migration 与 schema migration（§8.4.1 `StateMigrationFunction`）**�
 - (b) 不走 `cancel()` 直接 `interrupt()`——绕过 `SubtaskTask` 状态机，破坏正常取消流程。
 - (c) 靠 `CheckpointListener.notifyCheckpointAborted` 抛异常传播——`notifyCheckpointAborted` 的调用方 catch-and-log，异常无法传播。
 
-**distributed 路径（Stage 39 Phase 3 已落地；2026-09-03 roadmap item 27 补 fencing）**：`JobCoordinator.registerDistributedAbortHandler()` 在 `CheckpointCoordinator.setAbortHandler` 上注册一个 handler，checkpoint 超时/abort 时对所有已分配的远程 task 经 `IStreamTaskRpcService.cancelTask` RPC 触发取消 **WI9 偏差注记（2026-10-11）**：现行代码对 reason 以「Timeout」开头的 abort **只弃 epoch、不扇出 cancelTask**（任务继续运行等下一周期 trigger；`JobCoordinator` :2563-2573，注释自述 routine back-pressure event；专测 `TestDistributedAbortPath` 锁定）——与本节「job 明确进入失败态」「超时经 cancelTask 取消」的设计意图冲突，属偏离已记录意图的后续演进。两种语义的裁决输入与处置见 `checkpoint-engine-convergence.md` §4.3 DIV-02（重构期两侧策略冻结）。（`cancelTask` 已由 Stage 28 加入接口与 `TaskManager` 实现，Phase 3 只接通 coordinator 调用点）。**cancelTask 携带协调器当前 fencing epoch**（签名 `cancelTask(jobId, vertexId, subtaskIndex, fencingEpoch)`）：TM 侧对 stale epoch typed 拒绝（`ERR_STREAM_FENCING_TOKEN_MISMATCH`，expected/actual 参数）——stale 协调器（旧 leader / 旧恢复代）不能取消 active 代任务；拒绝可观测性 = 抛出点 WARN 日志 + one-way RPC 服务端分发层错误日志（与 triggerCheckpoint 同构），不上报 FAILED TaskStatusReport（被拒时任务在 active 代下健康，上报会诱发虚假恢复）。`cancelTask` 是 abort 信号独立于数据流的控制通道（§13.2 line 1116 硬契约），远程 `TaskManager.cancelTask` → `RunningTask.cancel()`（mailbox `signalCancel` + `future.cancel(true)` 中断）解除阻塞的对齐读（§13.2 line 1113）。与 local 路径（`GraphModelCheckpointExecutor.registerLocalAbortHandler`，embedded fast-path）共存：RPC-distributed 形态（`RpcDistributedExecutor`）注册 distributed handler，embedded 形态注册 local handler。RPC 失败经 per-node 日志显式传播（非静默吞），下一轮 `globalRecovery` 的 epoch 轮转仍 fence 未取消的 task。
+**distributed 路径**：`JobCoordinator.registerDistributedAbortHandler()` 在 `CheckpointCoordinator.setAbortHandler` 上注册一个 handler，checkpoint 超时/abort 时对所有已分配的远程 task 经 `IStreamTaskRpcService.cancelTask` RPC 触发取消 **偏差注记**：现行代码对 reason 以「Timeout」开头的 abort **只弃 epoch、不扇出 cancelTask**（任务继续运行等下一周期 trigger；`JobCoordinator` :2563-2573，注释自述 routine back-pressure event；专测 `TestDistributedAbortPath` 锁定）——与本节「job 明确进入失败态」「超时经 cancelTask 取消」的设计意图冲突，属偏离已记录意图的后续演进。两种语义的裁决输入与处置见 `checkpoint-engine-convergence.md` §4.3 DIV-02（重构期两侧策略冻结）。（`cancelTask` 已在接口与 `TaskManager` 实现中存在，coordinator 调用点接通即可）。**cancelTask 携带协调器当前 fencing epoch**（签名 `cancelTask(jobId, vertexId, subtaskIndex, fencingEpoch)`）：TM 侧对 stale epoch typed 拒绝（`ERR_STREAM_FENCING_TOKEN_MISMATCH`，expected/actual 参数）——stale 协调器（旧 leader / 旧恢复代）不能取消 active 代任务；拒绝可观测性 = 抛出点 WARN 日志 + one-way RPC 服务端分发层错误日志（与 triggerCheckpoint 同构），不上报 FAILED TaskStatusReport（被拒时任务在 active 代下健康，上报会诱发虚假恢复）。`cancelTask` 是 abort 信号独立于数据流的控制通道（§13.2 line 1116 硬契约），远程 `TaskManager.cancelTask` → `RunningTask.cancel()`（mailbox `signalCancel` + `future.cancel(true)` 中断）解除阻塞的对齐读（§13.2 line 1113）。与 local 路径（`GraphModelCheckpointExecutor.registerLocalAbortHandler`，embedded fast-path）共存：RPC-distributed 形态（`RpcDistributedExecutor`）注册 distributed handler，embedded 形态注册 local handler。RPC 失败经 per-node 日志显式传播（非静默吞），下一轮 `globalRecovery` 的 epoch 轮转仍 fence 未取消的 task。
 
 ## 9. 存储与 Manifest 发布
 
@@ -1368,7 +1366,7 @@ Retention 必须以解析后的 `checkpointNamespace` 为范围，不能跨 name
 | referenced segments | 被 manifest 引用的 segment 才可保留 |
 | orphan cleanup | 未被 durable manifest 引用的 segment 可异步清理 |
 
-**Manifest retention 语义（roadmap item 33，2026-09-04）**：每次持久化完成同时写两个平面（`{checkpointId}.checkpoint` + `{epochId}.epoch` 文件 / `stream_checkpoint` + `stream_epoch_manifest` 行），retention 一轮内**双平面同裁**——`cleanupOldCheckpoints` 在删除超限旧 checkpoint 行之后，同步调用 `ICheckpointStorage.pruneEpochManifests` 裁剪 manifest 平面，使每个 `(jobId, pipelineId)` 的 manifest 数与 `maxRetainedCheckpoints` 同界（消除长运行 manifest 无界累积，SOAK-3 runId `1788456304950-1`：137 个 `.epoch` 文件 vs maxRetained=5）。裁剪失败 WARN 留痕不抛出，下一轮完成自愈（沿 retention 既有容错语义）；async 完成路径上裁剪与其他 retention I/O 一样只运行于 `checkpoint-retention-<jobId>` executor（段 3a monitor 内零新增存储 I/O），sync-fallback 沿 D1(d) 内联语义（裁剪与 `deleteCheckpoint` 同点同风格内联于 ACK 线程）。
+**Manifest retention 语义**：每次持久化完成同时写两个平面（`{checkpointId}.checkpoint` + `{epochId}.epoch` 文件 / `stream_checkpoint` + `stream_epoch_manifest` 行），retention 一轮内**双平面同裁**——`cleanupOldCheckpoints` 在删除超限旧 checkpoint 行之后，同步调用 `ICheckpointStorage.pruneEpochManifests` 裁剪 manifest 平面，使每个 `(jobId, pipelineId)` 的 manifest 数与 `maxRetainedCheckpoints` 同界（消除长运行 manifest 无界累积，SOAK-3 runId `1788456304950-1`：137 个 `.epoch` 文件 vs maxRetained=5）。裁剪失败 WARN 留痕不抛出，下一轮完成自愈（沿 retention 既有容错语义）；async 完成路径上裁剪与其他 retention I/O 一样只运行于 `checkpoint-retention-<jobId>` executor（段 3a monitor 内零新增存储 I/O），sync-fallback 沿 D1(d) 内联语义（裁剪与 `deleteCheckpoint` 同点同风格内联于 ACK 线程）。
 
 裁剪语义五项裁定（D1–D4）：
 
@@ -1391,14 +1389,14 @@ Retention 必须以解析后的 `checkpointNamespace` 为范围，不能跨 name
 | `storeEpochManifest(jobId, pipelineId, manifest)` | 持久化 epoch manifest（每次完成与 checkpoint 同轮写入） |
 | `loadLatestEpochManifest(jobId, pipelineId)` | 读最新 manifest |
 | `loadRetainedEpochManifests(jobId, pipelineId, count)` | 读 retained 集（newest-first、count 截断；default latest-only 仅为无 per-epoch 持久化能力存储的降级底座，LocalFile/JDBC 均 override）——restore 读集（`restoreSharedStateRegistry`）来源 |
-| `pruneEpochManifests(jobId, pipelineId, maxRetained)` | **retention 裁剪面**（item 33 / §9.2 D1）：keep-newest-N（按 epochId 降序，与 `loadRetainedEpochManifests` 同口径）删除超限旧 manifest，返回被裁 epochId 列表。default 返回空列表（仅测试替身域可接受 no-op；LocalFile/JDBC 必须真实实现），由 retention 路径每轮调用 |
+| `pruneEpochManifests(jobId, pipelineId, maxRetained)` | **retention 裁剪面**（manifest retention 交付 / §9.2 D1）：keep-newest-N（按 epochId 降序，与 `loadRetainedEpochManifests` 同口径）删除超限旧 manifest，返回被裁 epochId 列表。default 返回空列表（仅测试替身域可接受 no-op；LocalFile/JDBC 必须真实实现），由 retention 路径每轮调用 |
 
 | 实现 | 适用场景 |
 |---|---|
 | `LocalFileCheckpointStorage` | JSON 文件，单机开发测试 |
 | `JdbcCheckpointStorage` | JDBC 数据库（通过 `IJdbcTemplate` + `IDialect` 多数据库适配），生产环境 |
 
-#### 9.3.1 CompletedCheckpointStore 抽象裁定（Stage 46 — 不引入）
+#### 9.3.1 CompletedCheckpointStore 抽象裁定（不引入）
 
 **裁定**：nop-stream **不**在 `ICheckpointStorage` 之上引入 Flink 式 `CompletedCheckpointStore` 抽象。Phase 1 failover-safe 重建路径（§8.3.1）+ 现有 `ICheckpointStorage` 接口 + `CheckpointCoordinator.cleanupOldCheckpoints()` 已完整满足 §8.3「durable epoch log」能力要求。
 
@@ -1433,14 +1431,14 @@ Retention 必须以解析后的 `checkpointNamespace` 为范围，不能跨 name
 | `checkpointTimeout` | 600000ms | 单次 checkpoint 超时 |
 | `barrierAlignmentTimeout` | 30000ms | 多输入 barrier 对齐累计超时（超时后 task 主动失败，不等 checkpointTimeout） |
 | `minPause` | 500ms | 两次 checkpoint 之间的最小间隔（last-completed 语义：上一个 checkpoint 完成后须经过 ≥ minPause 才允许触发下一个；首次触发不受限；仅作用于 `CheckpointType.CHECKPOINT`，savepoint/terminal 绕过；minPause=0 关闭节流） |
-| `maxConcurrentCheckpoints` | 1 | 最大并发 checkpoint 数（Coordinator 层完整尊重配置值，不再 clamp 到 1；task 层单 barrier 对齐属 Stage 45） |
+| `maxConcurrentCheckpoints` | 1 | 最大并发 checkpoint 数（Coordinator 层完整尊重配置值；task 层多 epoch 支持见 §2.8） |
 | `maxRetainedCheckpoints` | 5 | 保留的已完成 checkpoint 数 |
 | `maxConsecutiveCheckpointFailures` | 3 | 连续 checkpoint 触发失败的告警阈值（超阈值触发 ERROR 日志） |
 | `asyncSnapshotEnabled` | true | 是否将 coordinator 侧持久化（storeCheckPoint + storeEpochManifest）卸载到专用 persist executor。true 时 ACK 线程提交后即返回，存储 I/O 不阻塞 abort/timeout/trigger bookkeeping；false 保留同步行为（段 1+2+3a 全在 ACK 线程 synchronized 方法内） |
-| `asyncSnapshotThreadPoolSize` | 1 | persist executor 线程池大小。Stage 19 解禁并发时需重新评估 |
+| `asyncSnapshotThreadPoolSize` | 1 | persist executor 线程池大小。调大并发时需重新评估 |
 | `storageType` | "local" | 存储类型（"local" / "jdbc"） |
 
-### 9.5 增量 Checkpoint 与 Segment 共享（Stage 31）
+### 9.5 增量 Checkpoint 与 Segment 共享
 
 基于 RocksDB native checkpoint（`org.rocksdb.Checkpoint.createCheckpoint`）实现 SST 文件内容寻址与跨 checkpoint 共享，使增量 checkpoint 只物化新增/变更的 SST 文件。**仅 RocksDB backend 支持**；memory backend 无 SST 概念，走全量路径。
 
@@ -1456,22 +1454,22 @@ Retention 必须以解析后的 `checkpointNamespace` 为范围，不能跨 name
 | `RocksDBIncrementalSnapshotStrategy` | task 侧：`Checkpoint.create(db)` → 物理快照 → 枚举 `.sst`/`.ldb` 算 SHA-256 → 复制非 SST 文件到 `{baseDir}/cp-{id}/non-sst/`（含 `sst-name-map.txt`） | `nop-stream-rocksdb` |
 | `RocksDBIncrementalRestore` | restore 侧：按 `sst-name-map.txt` 将 segment store 的 `{hash}.sst` 重命名回原始 SST 文件名 + 复制非 SST 文件，重组可被 RocksDB 直接打开的目录 | `nop-stream-rocksdb` |
 
-**数据流（单 JVM 嵌入式模型；跨 JVM 传输属 Stage 40）**：
+**数据流（单 JVM 嵌入式模型；跨 JVM 传输属数据面接线）**：
 
 1. Task：`RocksDBKeyedStateBackend.snapshotState()`（`incrementalCheckpointEnabled=true`）→ 策略产出 `IncrementalSnapshotResult`（SST handles 指向 task 本地 native checkpoint 目录），嵌入 `StateSnapshot` 的 `__incremental_checkpoint__` 标记 key。
 2. ACK：经现有 ACK 机制将带标记的 `StateSnapshot` 携带到 coordinator。
 3. Coordinator（段 2）：从 ACK 提取 handles → `registry.register` 去重 → `segmentStore.storeSegment`（内容寻址，已存在则复用）→ 构建 `EpochManifest.segments`（`segmentType=rocksdb-sst`/`codec=identity`/`path=checksum=contentHash`/`schemaVersion=1`）→ 持久化。
 4. **Coordinator 从不直接操作 RocksDB 实例**——只消费 ACK 携带的 raw handles。
 
-**引用计数与 subsumption GC**：`SharedStateRegistry` 是引用计数唯一 source of truth（job 级生命周期，coordinator 持有）。`cleanupOldCheckpoints` subsumption 时（async 路径上整个 cleanup 运行于 `checkpoint-retention-<jobId>` 线程、不持 coordinator monitor——Plan `2026-09-03-1951-1`），从 GC map（`checkpointId → segments`，段 2 持久化成功后于段 3a under monitor 写入）取旧 checkpoint 的 segments → `registry.unregister`（`checkpointSegments` 为 ConcurrentHashMap、registry 为 per-key 原子实现，monitor-free 安全性与增量段 2 的无锁 registry 用法同基）→ 零引用 handles off-load 到 persist executor 调用 `segmentStore.discardSegment`（物理删除，不在 monitor 下）。`ISegmentStore` 无独立引用计数，避免双重计数。
+**引用计数与 subsumption GC**：`SharedStateRegistry` 是引用计数唯一 source of truth（job 级生命周期，coordinator 持有）。`cleanupOldCheckpoints` subsumption 时（async 路径上整个 cleanup 运行于 `checkpoint-retention-<jobId>` 线程、不持 coordinator monitor），从 GC map（`checkpointId → segments`，段 2 持久化成功后于段 3a under monitor 写入）取旧 checkpoint 的 segments → `registry.unregister`（`checkpointSegments` 为 ConcurrentHashMap、registry 为 per-key 原子实现，monitor-free 安全性与增量段 2 的无锁 registry 用法同基）→ 零引用 handles off-load 到 persist executor 调用 `segmentStore.discardSegment`（物理删除，不在 monitor 下）。`ISegmentStore` 无独立引用计数，避免双重计数。
 
-**Restart 恢复**：coordinator 启动/恢复时 `restoreSharedStateRegistry` 从 `ICheckpointStorage.loadRetainedEpochManifests` 加载 retained manifests → 逐 segment `registry.register` 重建 ref-count + GC map → 一次性 orphan 扫描（`LocalFileSegmentStore` 的 `shared-state/` 目录，删除 registry 中不存在的文件）。**双存储对等（items 28+31 / W-8）**：`LocalFileCheckpointStorage` 与 `JdbcCheckpointStorage` 均提供多 epoch retained 集读取（最新优先、count 截断）；JDBC 侧由 `stream_epoch_manifest` per-epoch 行承载（契约与接线验证见 `dataplane-transport-design.md` §六——接口 default 的 latest-only 仅为无 per-epoch 持久化能力存储的降级底座）。
+**Restart 恢复**：coordinator 启动/恢复时 `restoreSharedStateRegistry` 从 `ICheckpointStorage.loadRetainedEpochManifests` 加载 retained manifests → 逐 segment `registry.register` 重建 ref-count + GC map → 一次性 orphan 扫描（`LocalFileSegmentStore` 的 `shared-state/` 目录，删除 registry 中不存在的文件）。**双存储对等**：`LocalFileCheckpointStorage` 与 `JdbcCheckpointStorage` 均提供多 epoch retained 集读取（最新优先、count 截断）；JDBC 侧由 `stream_epoch_manifest` per-epoch 行承载（契约与接线验证见 `dataplane-transport-design.md` §六——接口 default 的 latest-only 仅为无 per-epoch 持久化能力存储的降级底座）。
 
 **配置互斥（fail-fast）**：`incrementalCheckpointEnabled=true` 要求 `segmentStore != null`（否则抛 `UnsupportedOperationException`）且 `asyncSnapshotEnabled=true`（否则抛 `IllegalStateException`）——segments 计算涉及 RocksDB I/O + SHA-256，不能在 sync 路径的 monitor 下执行。该校验由 `validateIncrementalConfig()` 承载（当前由配置装配/测试路径调用；周期触发循环已收敛到 `JobCoordinator.startPeriodicCheckpoints` 单点）。
 
-**性能（基准）**：增量 checkpoint 在大状态/小 delta 下显著快于全量扫描。全量路径（Stage 30）逐 key 解码 + 逐值 JSON 反序列化；增量路径为 createCheckpoint 硬链接 + 单次顺序 SHA-256 + 小量非 SST 复制。基准测试（20000 keys × ~250B）实测增量/全量 ≈ 0.35（≈2.9× 加速），满足 ≥2× 目标。
+**性能（基准）**：增量 checkpoint 在大状态/小 delta 下显著快于全量扫描。全量路径逐 key 解码 + 逐值 JSON 反序列化；增量路径为 createCheckpoint 硬链接 + 单次顺序 SHA-256 + 小量非 SST 复制。基准测试（20000 keys × ~250B）实测增量/全量 ≈ 0.35（≈2.9× 加速），满足 ≥2× 目标。
 
-**Out of scope（后续 Stage）**：Key-Group 级 SST range 读取（Stage 35）；跨 JVM SST 文件传输（Stage 40）；JDBC segment 存储（`JdbcSegmentStore` 优化项）。
+**Out of scope**：Key-Group 级 SST range 读取；跨 JVM SST 文件传输；JDBC segment 存储（`JdbcSegmentStore` 优化项）。
 
 ## 10. 可观测性契约
 
@@ -1554,22 +1552,22 @@ nop-stream 有两条执行路径，容错能力分层不同：
 | 契约 | 要求 |
 |---|---|
 | **对齐超时** | multi-input barrier 对齐必须有累计超时上限。stuck channel（不 finish、不 close、不发 barrier）不得导致对齐永久阻塞 |
-| **abort 接线** | Coordinator 的 checkpoint abort 必须能终止已阻塞的对齐读，不得依赖外部被动干预。task cancel + 线程中断机制是接线基础，abort 路径必须使用它。**distributed 部分 Stage 39 Phase 3 已落地**：`JobCoordinator.registerDistributedAbortHandler` → `cancelTask` RPC（2026-09-03 起携带 fencing epoch，stale 协调器被 TM typed 拒绝）→ 远程 `RunningTask.cancel()` |
+| **abort 接线** | Coordinator 的 checkpoint abort 必须能终止已阻塞的对齐读，不得依赖外部被动干预。task cancel + 线程中断机制是接线基础，abort 路径必须使用它。**distributed 部分已落地**：`JobCoordinator.registerDistributedAbortHandler` → `cancelTask` RPC（携带 fencing epoch，stale 协调器被 TM typed 拒绝）→ 远程 `RunningTask.cancel()` |
 | **触发线程安全** | checkpoint 触发路径的复合操作（并发数检查 + 计数自增）必须原子，不得有 check-then-act 竞态 |
 | **失败可观测** | 连续 checkpoint 失败必须计数，超阈值触发恢复或显式告警，不得静默降级（minPause 节流 / numPending 拒绝属正常背压，**不**计入 `consecutiveTriggerFailures`；仅「真失败」——无 task 可 ACK / 触发异常——才计数） |
-| **abort 传播通道** | abort 信号必须有独立于数据流的控制通道传播到所有 task。不得仅靠数据队列内的 marker——对齐等待时数据队列读不到 marker。**distributed 部分 Stage 39 Phase 3 已落地**：`cancelTask` RPC 是独立控制通道（local 形态用 mailbox + interrupt）；2026-09-03 起该 RPC 携带 fencing epoch（控制面 mutating 入口 fencing 全覆盖） |
+| **abort 传播通道** | abort 信号必须有独立于数据流的控制通道传播到所有 task。不得仅靠数据队列内的 marker——对齐等待时数据队列读不到 marker。**distributed 部分已落地**：`cancelTask` RPC 是独立控制通道（local 形态用 mailbox + interrupt）；该 RPC 携带 fencing epoch（控制面 mutating 入口 fencing 全覆盖） |
 | **多输入对齐统一** | 多输入 barrier 对齐应使用统一、线程安全、带超时的对齐器实现，不得在不同执行路径存在双轨制 |
-| **并发能力一致**（跨层契约，Stage 45 已满足） | 配置的 `maxConcurrentCheckpoints` 必须 Coordinator/task/对齐器各层一致，不得配置允许但实现拒绝。**各层当前状态**：Coordinator 层 ✅ 已满足（Stage 19 完整尊重配置值）；task 层 / 对齐器层 ✅ 已满足（Stage 45：`CheckpointBarrierTracker` per-epoch ACK 追踪 + `InputGate` 多 in-flight barrier 对齐 + epoch 精准 abort）。aligned 多 in-flight 端到端成立；unaligned 保持 single-in-flight（§2.8.1 D4，successor Stage 47） |
-| **channel 心跳（distributed）** | 分布式 `RemoteInputChannel` 应有 channel 级心跳/超时检测，不得仅靠粗粒度 lease 兜底。**✅ Stage 43 Phase 1 已落地（AR-1 P1 修复后覆盖单通道 + 多通道；plan 366 Phase 3 起消费侧数据驱动）**：生产侧 idle-heartbeat 发射（`sendHeartbeatIfIdle`/`startHeartbeat`，producer-sends-idle 模型）曾于 Stage 43 落地但从未被生产 wiring 启用且无消费分支依赖，plan 366 Phase 3 已删除；liveness 现由数据/barrier/EOS 流量经 `RemoteInputChannel` `channelTimeoutMs` 驱动（消费侧 `CONTROL_HEARTBEAT` 兼容分支已随 plan 368 Phase 8 RD-01 删除，旧版 producer 心跳载荷落 unknown-control WARN）+ `read()` 路径 piggyback 超时检查 → `ERR_STREAM_CHANNEL_TIMEOUT`；fencing 错误 epoch 的消息不刷新 liveness。**单通道覆盖（AR-1 P1 修复）**：`InputGate.readSingleChannel()` 改为有界 poll 循环（`read(50, MILLISECONDS)`，镜像已正确的 `readMultiChannel`），使 `checkChannelTimeout()` 每 ~50ms 重新触发——旧的无界 `read()`→`queue.take()` 会让单通道 consumer 永久 park、超时检查永不重新执行（详见 plan `2026-08-09-1253-2`）。因此 piggyback 心跳超时对**单通道与多通道**远程读均生效。 |
-| **背压逃生（unaligned）** | 持续背压场景需 barrier 抢占式传播通道（unaligned checkpoint），不得仅靠 aligned 对齐（背压下对齐时延无上限）。**✅ Stage 43 已落地**：`CheckpointConfig.unalignedCheckpointEnabled`（默认 true）+ `unalignedThreshold`（默认 1000ms，必须 < `barrierAlignmentTimeout`，`validateUnalignedConfig()` fail-fast）；`InputGate` 在对齐等待超 `unalignedThreshold` 后切换 unaligned 模式（`switchToUnalignedAndEmit`：per-channel `captureInFlightData` 捕获在途数据、emit barrier、resume 所有 channel）；`ChannelState` 走 barrier ACK 路径（`InputGate.consumePendingChannelState` → `CheckpointBarrierTracker.setChannelState` → `TaskEpochSnapshot`）。详见 §2.11 |
+| **并发能力一致**（跨层契约） | 配置的 `maxConcurrentCheckpoints` 必须 Coordinator/task/对齐器各层一致，不得配置允许但实现拒绝。**各层当前状态**：Coordinator 层 ✅ 已满足（完整尊重配置值）；task 层 / 对齐器层 ✅ 已满足（`CheckpointBarrierTracker` per-epoch ACK 追踪 + `InputGate` 多 in-flight barrier 对齐 + epoch 精准 abort）。aligned 多 in-flight 端到端成立；unaligned 保持 single-in-flight（§2.8.1 D4，successor 方向） |
+| **channel 心跳（distributed）** | 分布式 `RemoteInputChannel` 应有 channel 级心跳/超时检测，不得仅靠粗粒度 lease 兜底。**✅ 已落地（覆盖单通道 + 多通道）**：`read()` 路径 piggyback 超时检查 → `ERR_STREAM_CHANNEL_TIMEOUT`；fencing 错误 epoch 的消息不刷新 liveness。**单通道覆盖**：`InputGate.readSingleChannel()` 改为有界 poll 循环（`read(50, MILLISECONDS)`，镜像已正确的 `readMultiChannel`），使 `checkChannelTimeout()` 每 ~50ms 重新触发——旧的无界 `read()`→`queue.take()` 会让单通道 consumer 永久 park、超时检查永不重新执行。因此 piggyback 心跳超时对**单通道与多通道**远程读均生效。 |
+| **背压逃生（unaligned）** | 持续背压场景需 barrier 抢占式传播通道（unaligned checkpoint），不得仅靠 aligned 对齐（背压下对齐时延无上限）。**✅ 已落地**：`CheckpointConfig.unalignedCheckpointEnabled`（默认 true）+ `unalignedThreshold`（默认 1000ms，必须 < `barrierAlignmentTimeout`，`validateUnalignedConfig()` fail-fast）；`InputGate` 在对齐等待超 `unalignedThreshold` 后切换 unaligned 模式（`switchToUnalignedAndEmit`：per-channel `captureInFlightData` 捕获在途数据、emit barrier、resume 所有 channel）；`ChannelState` 走 barrier ACK 路径（`InputGate.consumePendingChannelState` → `CheckpointBarrierTracker.setChannelState` → `TaskEpochSnapshot`）。详见 §2.11 |
 
-### 13.2.1 G5 `CancelCheckpointMarker` / G34 abort 数据 channel 传播 — Stage 39 Phase 3 裁定（Decision-only）
+### 13.2.1 `CancelCheckpointMarker` / abort 数据 channel 传播裁定（Decision-only）
 
 **裁定**：**Decision-only**，不引入 `CancelCheckpointMarker` 类，不为 abort 跨 JVM 数据 channel 传播新增独立机制。
 
-**为什么**：主 abort 机制为控制通道 `cancelTask` RPC（§13.2 line 1133/§8.7 distributed 已落地）。`cancelTask` 已满足「abort 信号独立于数据流的控制通道」硬契约。`CancelCheckpointMarker` 的潜在价值是「已恢复 channel 的补充通知」（in-data-flow marker），但其价值依赖 future stage（如 Stage 43 unaligned / Stage 45 多并发）是否需要 in-data-flow marker。当前**无消费方**，引入空壳类违反 plan guide #24（禁止空壳实现）。
+**为什么**：主 abort 机制为控制通道 `cancelTask` RPC（§13.2/§8.7 distributed 已落地）。`cancelTask` 已满足「abort 信号独立于数据流的控制通道」硬契约。`CancelCheckpointMarker` 的潜在价值是「已恢复 channel 的补充通知」（in-data-flow marker），但其价值依赖 unaligned checkpoint / 多并发 checkpoint 是否需要 in-data-flow marker。当前**无消费方**，引入空壳类违反最小实现纪律 #24（禁止空壳实现）。
 
-**Successor**：若 Stage 43（unaligned checkpoint）/ Stage 45（多并发 checkpoint）出现真实 in-data-flow cancel marker 消费方，则在该 stage plan 重新裁定并实现 `CancelCheckpointMarker` 事件类型。Stage 45 已裁定（§2.8.1 D3）：采用 option (C) task 侧 epoch→abort-state 过滤，**不**引入 `CancelCheckpointMarker`（仍无 in-data-flow cancel marker 消费方）。abort 经 `cancelTask` RPC 控制通道 + local mailbox `signalCancel` + task 侧 per-epoch `notifyCheckpointAborted` 精准清理。distributed 路径的 epoch 精准 RPC（option A）留作 successor（需独立 plan-first 升级 Protected Area）。**[2026-09-03 supersession，部分]**：option A 的「接口扩展」维度已由 plan `2026-09-03-1951-2`（roadmap item 27）执行——`cancelTask` 现携带 **fencing epoch**（stale 协调器拒绝）；**checkpointId-precise** 维度维持 option (C) 裁定不变。
+**Successor**：若 unaligned checkpoint / 多并发 checkpoint 出现真实 in-data-flow cancel marker 消费方，则重新裁定并实现 `CancelCheckpointMarker` 事件类型。已裁定（§2.8.1 D3）：采用 option (C) task 侧 epoch→abort-state 过滤，**不**引入 `CancelCheckpointMarker`（仍无 in-data-flow cancel marker 消费方）。abort 经 `cancelTask` RPC 控制通道 + local mailbox `signalCancel` + task 侧 per-epoch `notifyCheckpointAborted` 精准清理。distributed 路径的 epoch 精准 RPC（option A）留作 successor（属跨模块公共 API，变更须先修订）。**supersession 注记（部分）**：option A 的「接口扩展」维度已执行——`cancelTask` 现携带 **fencing epoch**（stale 协调器拒绝）；**checkpointId-precise** 维度维持 option (C) 裁定不变。
 
 ### 13.3 缓解选项
 
@@ -1633,9 +1631,9 @@ class CheckpointBarrier {
 
 SeaTunnel 的 `SourceSplitEnumeratorTask` 是独立的 coordinator task，在 `JobMaster` 侧运行。这意味著 Split Enumerator 可以独立 checkpoint/恢复。nop-stream 的 Split 管理当前在设计阶段（`connector-design.md` §4），还没有独立 Enumerator Task 的等价物。
 
-## 15. 生命周期端点契约（plan 369 Phase 1）
+## 15. 生命周期端点契约
 
-四个 checkpoint 生命周期端点的行为契约（Flink 2.3 对比后收口的缺口，修复计划 plan 369）：
+四个 checkpoint 生命周期端点的行为契约（与 Flink 2.3 对比后收口）：
 
 1. **Savepoint 对齐豁免（C1）**：对齐超时降级 unaligned 仅对 `CheckpointType.CHECKPOINT` 生效——SAVEPOINT/TERMINAL_SAVEPOINT/EXPORTED_SAVEPOINT/COMPLETED_POINT 家族不降级，超时以 `ERR_STREAM_BARRIER_ALIGNMENT_TIMEOUT` 响亮失败。理由：savepoint 是纯一致切点承诺，降级破坏其 rescale 可恢复性（nop 的 unaligned 恢复 fail-fast 会拒绝跨并行度恢复该 savepoint）。
 2. **终止触发排队（C2）**：terminal savepoint / final checkpoint 的触发遇 in-flight 周期 checkpoint 时走 `triggerCheckpointBounded`（50ms→500ms 有界退避，预算=checkpoint timeout），不再静默跳过。typed reason 分类：TERMINAL/COMPLETED 最终失败 → job fail（终止 savepoint 是 durability promise，不是 best-effort）；EXPORT_SAVEPOINT 最终失败 → 响亮记录、作业保持运行；NO_TASKS_TO_ACK × 显式动作 × 存在 terminal tombstone → 以继承态组装 epoch 并 inline 完成（终止承诺物保留），纯周期 checkpoint 仍短路 null。

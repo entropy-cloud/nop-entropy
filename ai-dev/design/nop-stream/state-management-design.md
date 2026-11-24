@@ -1,15 +1,13 @@
 # 状态管理设计
 
 > Status: active
-> Created: 2026-05-20
-> Revised: 2026-06-01
 > Parent: `01-architecture-baseline.md` §4（执行模型）、`checkpoint-design.md` §3.3（状态快照）
 
 ## 1. 定位
 
 状态管理负责算子处理数据时维护的状态（窗口聚合累加器、CEP NFA 状态、Source 消费偏移量）如何存储、序列化、分段持久化和故障恢复。
 
-nop-stream 的状态后端**可插拔**：默认 `MemoryStateBackend`（堆内存储 + JSON 序列化），另有 `RocksDBStateBackend`（off-heap 列族，`nop-stream-rocksdb` 模块，Stage 30 起交付，见 §5.3）；同时定义了分布式场景下的 `StateShard` 分片和 `StatePath` 持久化路径规则。
+nop-stream 的状态后端**可插拔**：默认 `MemoryStateBackend`（堆内存储 + JSON 序列化），另有 `RocksDBStateBackend`（off-heap 列族，`nop-stream-rocksdb` 模块，见 §5.3）；同时定义了分布式场景下的 `StateShard` 分片和 `StatePath` 持久化路径规则。
 
 ## 2. 状态类型体系
 
@@ -73,7 +71,7 @@ State (clear)
 
 ## 3. StateShard 与 Key-Group 路由
 
-分布式状态下，keyed state 需要稳定的逻辑分片以支持跨节点定位和恢复。nop-stream 以 `StateShard` 为路由模型的入口，自 Stage 34 起其 key→shard 路由等价于 Key-Group 模型：
+分布式状态下，keyed state 需要稳定的逻辑分片以支持跨节点定位和恢复。nop-stream 以 `StateShard` 为路由模型的入口，其 key→shard 路由等价于 Key-Group 模型：
 
 | 属性 | 说明 |
 |---|---|
@@ -81,30 +79,30 @@ State (clear)
 | `stateShardId` | `0 <= id < stateShardCount` 的逻辑分片编号 |
 | `ownerSubtask` | 当前 plan 中拥有该 shard 的 subtask |
 | `hashPolicy` | key 到 shard 的确定性 hash 规则 |
-| `maxParallelism` | **Stage 34 新增**：job-global 的 key-group 上界（默认 128），作为 keyed 作业的稳定上界。与 `stateShardCount` 同为后端实例属性，作业生命周期内不变 |
+| `maxParallelism` |job-global 的 key-group 上界（默认 128），作为 keyed 作业的稳定上界。与 `stateShardCount` 同为后端实例属性，作业生命周期内不变 |
 
-**路由规则（Stage 34 演进 + AR-01 统一）**：
+**路由规则**：
 
-- **稳定哈希**（G38）：`KeyGroupAssignment.stableHash(key)` 不再直接调用 `Object.hashCode()`。对内置值类型（String / 基本类型包装类 / BigDecimal / BigInteger / UUID / Date）委托其 spec-stable 的 `hashCode()`；Enum 按 `name()` 的 String hash 参与（`Enum.hashCode()` 是 identity hash，跨 JVM 不稳定——plan 368 Phase 1 ST-03 修正）；对其余类型（用户 POJO / Window / Tuple）使用 Murmur3 over canonical JSON 字节（要求 key 可 JSON 序列化，即 `@DataBean`；不可序列化 key 回退 identity hash 并告警，属非生产输入的 best-effort）。同一 key 在不同 JVM、不同进程重启后映射一致。
-- **key→group 映射**（G37）：`keyGroupId = (stableHash(key) & 0x7FFFFFFF) % maxParallelism`。`maxParallelism` 是 job-global 上界，存在 `IStateBackend` 实例上（替代旧的 `shardCount` 概念），默认 128。
-- **记录路由与属主同一公式**（AR-01，plan 368 Phase 1）：keyBy 的记录路由（`DataStreamImpl.KeySelectorPartitioner`）改走 `KeyGroupAssignment.assignToSubtask(key, maxParallelism, parallelism)`（stableHash → key-group → KeyGroupRange 属主），与 keyed-state 属主判定/恢复重放用同一公式。`maxParallelism` 在 keyBy 构图时从 `CheckpointConfig.getStateBackend()` 取值，未配置时取 `KeyGroup.DEFAULT_MAX_PARALLELISM`，非法值（<1）fail-fast。修复前路由用 `(key.hashCode() & MAX) % parallelism`、属主用 stableHash 公式，两公式仅在 `maxParallelism == parallelism` 时重合——rescale/reshard 恢复后状态会落到永远收不到对应记录的子任务（幻影状态 + 接收方从零重算）。
+- **稳定哈希**：`KeyGroupAssignment.stableHash(key)` 不再直接调用 `Object.hashCode()`。对内置值类型（String / 基本类型包装类 / BigDecimal / BigInteger / UUID / Date）委托其 spec-stable 的 `hashCode()`；Enum 按 `name()` 的 String hash 参与（`Enum.hashCode()` 是 identity hash，跨 JVM 不稳定——已修正为 canonical 形态哈希）；对其余类型（用户 POJO / Window / Tuple）使用 Murmur3 over canonical JSON 字节（要求 key 可 JSON 序列化，即 `@DataBean`；不可序列化 key 回退 identity hash 并告警，属非生产输入的 best-effort）。同一 key 在不同 JVM、不同进程重启后映射一致。
+- **key→group 映射**（稳定哈希契约）：`keyGroupId = (stableHash(key) & 0x7FFFFFFF) % maxParallelism`。`maxParallelism` 是 job-global 上界，存在 `IStateBackend` 实例上（替代旧的 `shardCount` 概念），默认 128。
+- **记录路由与属主同一公式**：keyBy 的记录路由（`DataStreamImpl.KeySelectorPartitioner`）改走 `KeyGroupAssignment.assignToSubtask(key, maxParallelism, parallelism)`（stableHash → key-group → KeyGroupRange 属主），与 keyed-state 属主判定/恢复重放用同一公式。`maxParallelism` 在 keyBy 构图时从 `CheckpointConfig.getStateBackend()` 取值，未配置时取 `KeyGroup.DEFAULT_MAX_PARALLELISM`，非法值（<1）fail-fast。修复前路由用 `(key.hashCode() & MAX) % parallelism`、属主用 stableHash 公式，两公式仅在 `maxParallelism == parallelism` 时重合——rescale/reshard 恢复后状态会落到永远收不到对应记录的子任务（幻影状态 + 接收方从零重算）。
 
-`KeyGroupRange`（G39，半开区间 `[start, end)`）提供 `contains` / `intersect` / `overlaps` / `isAdjacent` 等集合操作，供 Stage 35 做 range 交集局部恢复。group→subtask 映射函数（连续区间分配）亦在 Stage 34 交付，生产 rescale 接线在 Stage 35。
+`KeyGroupRange`（半开区间 `[start, end)`）提供 `contains` / `intersect` / `overlaps` / `isAdjacent` 等集合操作，供 range 交集局部恢复。group→subtask 映射函数（连续区间分配）与 KeyGroup 模型同源交付；生产 rescale 接线随 operator state rescale（§10.4）。
 
-**架构决策（Stage 34）**：`maxParallelism` = job-global 后端属性，**不**做 per-vertex DSL 透传。理由：(a) 与现有 `shardCount` 架构一致，最小侵入；(b) vision §十排除了 Flink ExecutionGraph 三层调度，per-operator maxParallelism 属被排除复杂度；(c) rescale（Stage 35）只改变 per-vertex `VertexPlan.parallelism`，`maxParallelism` 固定即可满足 key→group 映射不变性。拒绝了另起 KeyGroup 抽象、拒绝保留 `Object.hashCode()`、拒绝 per-vertex maxParallelism 三种替代方案。
+**架构决策**：`maxParallelism` = job-global 后端属性，**不**做 per-vertex DSL 透传。理由：(a) 与现有 `shardCount` 架构一致，最小侵入；(b) vision §十排除了 Flink ExecutionGraph 三层调度，per-operator maxParallelism 属被排除复杂度；(c) rescale（阶段实现）只改变 per-vertex `VertexPlan.parallelism`，`maxParallelism` 固定即可满足 key→group 映射不变性。拒绝了另起 KeyGroup 抽象、拒绝保留 `Object.hashCode()`、拒绝 per-vertex maxParallelism 三种替代方案。
 
-`StateShard` 不是 Flink key-group 的照搬，只承担稳定状态路由职责，不引入 Flink 的序列化器或 ExecutionGraph 结构。`maxParallelism` 默认不可改变；改变等价于 keyed state 重分片，必须提供显式 migration action 和校验报告。**Stage 37 已交付**该 migration action：离线 reshard 工具 `MaxParallelismReshardMigration`（nop-stream-runtime）读旧 savepoint、按新 `maxParallelism` 重映射 key→group 并写出新 savepoint + 校验报告，使用契约见 `checkpoint-design.md` §8.5.1。
+`StateShard` 不是 Flink key-group 的照搬，只承担稳定状态路由职责，不引入 Flink 的序列化器或 ExecutionGraph 结构。`maxParallelism` 默认不可改变；改变等价于 keyed state 重分片，必须提供显式 migration action 和校验报告。该 migration action 已交付：离线 reshard 工具 `MaxParallelismReshardMigration`（nop-stream-runtime）读旧 savepoint、按新 `maxParallelism` 重映射 key→group 并写出新 savepoint + 校验报告，使用契约见 `checkpoint-design.md` §8.5.1。
 
-### 3.1 Range Restore（Stage 35）
+### 3.1 Range Restore
 
 **选了什么**：rescale（`parallelism` 变化、`maxParallelism` 不变）时，keyed state 按每个新 subtask 的 `KeyGroupRange` 局部恢复，而非全量加载后丢弃。两条 restore 路径各自正确，不混淆：
 
 - **全量 JSON 快照路径**（Memory 与 RocksDB 的 `restoreState`）：快照已物化在内存，按目标 `KeyGroupRange` 做 in-memory entry 过滤（`KeyGroupRangeRestoreFilter`），只写回区间内 key。后端持有一个可设的 `targetKeyGroupRange`，null 时全量恢复（向后兼容）。
-- **增量 checkpoint SST 路径**（`IncrementalSnapshotResult.MARKER_KEY`）：基于 Stage 34 的可排序 `keyGroupId` 二进制前缀做真正的 RocksDB range scan（`RocksDBIncrementalRestore.restoreRangeInto`）：重建 DB 目录后以 `[startGroup, endGroup)` 字节区间扫描，只复制区间内 entry 到 live backend。这是 Stage 31 deferred「Key-group range SST reading」的收口。
+- **增量 checkpoint SST 路径**（`IncrementalSnapshotResult.MARKER_KEY`）：基于可排序 `keyGroupId` 二进制前缀做真正的 RocksDB range scan（`RocksDBIncrementalRestore.restoreRangeInto`）：重建 DB 目录后以 `[startGroup, endGroup)` 字节区间扫描，只复制区间内 entry 到 live backend。这是 增量 checkpoint 机制 deferred「Key-group range SST reading」的收口。
 
 **为什么**：局部恢复使 rescale 状态开销与切片大小成正比，而非全量。两条路径用同一可观测契约收敛：restore 后 backend 持有的 key 恰为其 `KeyGroupRange` 内的 key。
 
-**key 重材料化先于 group 计算（ST-02，2026-09-30）**：JSON 快照把非原始 key 退化为 JSON 原生形态（Long→Integer、Date→字段 map、bean→LinkedHashMap），其 hash 与 live typed key 不同。全量路径的三个 group 决策点——RocksDB restore 三入口（`putEntry`/`restoreMapState` 的 key-group 前缀）、`KeyGroupRangeRestoreFilter`（rescale 过滤）、`KeyGroupReshard.redistributeStates`（maxParallelism 迁移）——都必须先经 `StateKeyRematerializer.rematerializeKey(rawKey, keyType)`（core 共享静态工具，`MemoryStateSerDe.deserializeKey` 同样委托它）把 raw key 恢复为声明 keyType，再计算 group；keyType 取 restore backend 的声明类型，缺失时回退快照头 `keyType` 字段。违反该顺序时恢复条目落在错误 key-group（读路径静默 miss）或被所有 subtask 丢弃。回归测试：`TestRocksDBRestoreKeyRematerialization` / `TestMemoryRescaleNonPrimitiveKeyRestore` / `TestRestoreKeyRematerialization`（bean/Date key 各覆盖 checkpoint→restore→读写与 rescale 守恒）。原始类型 key 的重材料化是恒等变换，行为不变。
+**key 重材料化先于 group 计算**：JSON 快照把非原始 key 退化为 JSON 原生形态（Long→Integer、Date→字段 map、bean→LinkedHashMap），其 hash 与 live typed key 不同。全量路径的三个 group 决策点——RocksDB restore 三入口（`putEntry`/`restoreMapState` 的 key-group 前缀）、`KeyGroupRangeRestoreFilter`（rescale 过滤）、`KeyGroupReshard.redistributeStates`（maxParallelism 迁移）——都必须先经 `StateKeyRematerializer.rematerializeKey(rawKey, keyType)`（core 共享静态工具，`MemoryStateSerDe.deserializeKey` 同样委托它）把 raw key 恢复为声明 keyType，再计算 group；keyType 取 restore backend 的声明类型，缺失时回退快照头 `keyType` 字段。违反该顺序时恢复条目落在错误 key-group（读路径静默 miss）或被所有 subtask 丢弃。回归测试：`TestRocksDBRestoreKeyRematerialization` / `TestMemoryRescaleNonPrimitiveKeyRestore` / `TestRestoreKeyRematerialization`（bean/Date key 各覆盖 checkpoint→restore→读写与 rescale 守恒）。原始类型 key 的重材料化是恒等变换，行为不变。
 
 **fail-fast**：增量 checkpoint restore 若未配置 `ISegmentStore` 则抛 `ERR_STREAM_STATE_ERROR`，不静默退化为全量 JSON（空）恢复。归属信息缺失（旧 checkpoint 无 `KeyGroupRange` 记录）时 executor 从 `parallelism` 计数派生区间，不静默丢弃或静默全量。key 重材料化失败（key 与声明 keyType 不兼容）同样 fail-fast 为 `ERR_STREAM_STATE_ERROR`，不静默保留错类型 key。
 
@@ -170,25 +168,25 @@ IInternalStateBackend.getInternalAppendingState 有两个重载：
 
 ### 5.3 RocksDBStateBackend
 
-第二个状态后端实现（Stage 30 交付，Stage 34 演进键布局）。所有 keyed state 存储在 off-heap 的 RocksDB 列族中，突破 JVM 堆内存上限。
+第二个状态后端实现。所有 keyed state 存储在 off-heap 的 RocksDB 列族中，突破 JVM 堆内存上限。
 
 - 独立模块 `nop-stream-rocksdb`（`rocksdbjni` ~58MB native jar 隔离在此模块，不污染 `nop-stream-core`）
 - 每个注册的 state 对应一个 RocksDB column family
-- **Key 编码（Stage 34，layout version 2）**：`[keyGroupId:int32 BE][nsLen:int32 BE][nsJsonBytes][keyLen:int32 BE][keyJsonBytes]`。`keyGroupId` 作为**首部 big-endian 可排序前缀**（字典序=数值序），使同一 group 的 key 在 SST 中连续存储，Stage 35 可做 range 交集局部恢复。MapState 在 base 复合键后追加 `[mapKeyLen][mapKeyJsonBytes]` 后缀。namespace 序列化与 `MemoryStateSerDe` 一致
+- **Key 编码（layout version 2）**：`[keyGroupId:int32 BE][nsLen:int32 BE][nsJsonBytes][keyLen:int32 BE][keyJsonBytes]`。`keyGroupId` 作为**首部 big-endian 可排序前缀**（字典序=数值序），使同一 group 的 key 在 SST 中连续存储，阶段实现 可做 range 交集局部恢复。MapState 在 base 复合键后追加 `[mapKeyLen][mapKeyJsonBytes]` 后缀。namespace 序列化与 `MemoryStateSerDe` 一致
 - **键布局版本（fail-fast）**：快照 data map 携带 `keyLayoutVersion=2`。旧 layout（version 1，`shardId` 嵌在 namespace 之后非可排序前缀）的增量 SST 无法被新 encoder decode；增量 restore 路径对 absent/version!=2 的 SST 必须 fail-fast（`ERR_STREAM_STATE_ERROR`），不静默产出错位数据。全量快照存储 raw key（layout 无关），故 absent version（跨后端 Memory 快照）在 full restore 路径被容忍
 - Value 编码：JSON via `JsonTool`（与 memory backend 序列化体系一致）
 - `RocksDBKeyedStateBackend<K>` 实现 `IInternalStateBackend<K>`，所有 keyed state 类型（Value/Map/List/Reducing/Aggregating + Internal 变体）由列族承载
 - 快照格式与 `MemoryStateSerDe` byte-compatible（8 种 stateType、per-type info keys、entry discriminators、raw-key 不变量），实现 checkpoint 跨后端互换
-- **恢复路径坏数据防御（item 24 两侧对等，2026-09-03 落地）**：全量 JSON restore 路径与 memory 侧同语义——TimeWindow namespace 字段守卫（`RocksDBKeyEncoder.deserializeNamespace`，typed 错误含坏内容定位）+ MapState `mapValue` 逐对校验（state 名 + pair 下标）；坏数据 fail-fast 为 `ERR_STREAM_STATE_ERROR`，不裸抛 NPE/CCE
+- **恢复路径坏数据防御（两侧对等）**：全量 JSON restore 路径与 memory 侧同语义——TimeWindow namespace 字段守卫（`RocksDBKeyEncoder.deserializeNamespace`，typed 错误含坏内容定位）+ MapState `mapValue` 逐对校验（state 名 + pair 下标）；坏数据 fail-fast 为 `ERR_STREAM_STATE_ERROR`，不裸抛 NPE/CCE
 - Operator state 复用 `MemoryOperatorStateBackend`（operator state 量小，非 off-heap 目标）
-- 配置：`RocksDBStateBackend(dbPath, shardCount, RocksDBOptionConfig)`（Stage 34：`shardCount` 语义已迁移为 job-global `maxParallelism`，Stage 34 Phase 3 将字段/参数显式重命名），最小配置项为 db path、write buffer size、max background threads
+- 配置：`RocksDBStateBackend(dbPath, shardCount, RocksDBOptionConfig)`（`shardCount` 语义已迁移为 job-global `maxParallelism`，字段/参数已显式重命名），最小配置项为 db path、write buffer size、max background threads
 
 **使用方式**：
 ```java
 env.setStateBackend(new RocksDBStateBackend("/data/rocksdb", 1, new RocksDBOptionConfig()));
 ```
 
-**限制**：Stage 30 使用全量扫描快照（非增量 checkpoint），单线程访问模型（mailbox 保证）。
+**限制**：Memory 后端使用全量扫描快照（非增量 checkpoint），单线程访问模型（mailbox 保证）。
 
 ### 5.4 MemoryKeyedStateBackend 存储结构
 
@@ -212,7 +210,7 @@ MemoryKeyedStateBackend<K>
 
 ## 6. 序列化策略
 
-> **目标模型指针（2026-10-18）**：本节描述默认 codec 的当前落地形态。状态持久化的**目标模型**——三层状态分类（durable logical / derived rebuildable / ephemeral external）、`IStateCodec` 编码契约、恢复五阶段、CEP `Lockable` 重建与 v3 格式——以 `state-encoding-and-restore-design.md` 为准；本节与其冲突处待 WI2 owner 裁定后按该档收敛。v3 实施项见 `ai-dev/backlog/nop-stream-design-goal-closure-roadmap.md` WI4—WI9。
+> **目标模型指针**：本节描述默认 codec 的当前落地形态。状态持久化的**目标模型**——三层状态分类（durable logical / derived rebuildable / ephemeral external）、`IStateCodec` 编码契约、恢复五阶段、CEP `Lockable` 重建与 v3 格式——以 `state-encoding-and-restore-design.md` 为准；本节与其冲突处待 owner 裁定后按该档收敛。v3 实施项v3 实施项状态见 AI 开发记录区对应 roadmap。
 
 ### 6.1 核心原则：序列化是内部实现细节
 
@@ -269,27 +267,27 @@ schema 演进兼容性检查是 **checkpoint storage 的内部实现细节**，�
 
 用户唯一需要做的：如果 schema 发生了不兼容变更（如字段改名、类型变更），注册一个 `StateMigrationFunction`。其余全自动。
 
-**Stage 29 落地的最终实现**（`SerializerFingerprint.java` + `StateSchemaResolver.java` in `nop-stream-core`）：
+**最终实现**（`SerializerFingerprint.java` + `StateSchemaResolver.java` in `nop-stream-core`）：
 
 - **checksum 算法**：type-signature 级别 SHA-256 hex digest，不采用 deep POJO field-level introspection。canonical 字符串由 `stateType` + `valueType` class FQN + 可选的 `mapKeyType` / `accumulatorType` / `aggregateFunctionType` class FQN 按固定顺序拼接，字段缺失时省略（而非输出空值），保证同一逻辑类型签名跨 JVM 重启稳定。
 - **checksum 嵌入位置**：checksum 嵌入 `MemoryStateSerDe` 写出的 per-state JSON info map（`schemaChecksum` + `schemaVersion=1` 两个 key），随 `StateSnapshot.stateData` → `TaskStateSnapshot.keyedStates` → `CheckpointSerDe` → JSON 自动传播。**不引入** `OperatorSnapshot` 外层 wrapper。
 - **比对时机**：在 `MemoryKeyedStateBackend.getState()` 时比对 —— 拿当前算子传入的 descriptor 算出的 checksum 与恢复出来的 state 对象上保存的 descriptor 算出的 checksum 比较。两次比较来自两个独立来源（live code vs checkpoint），不是 tautology。design 原文描述的"恢复时由 storage 层比对"在实现上向下游移到 state backend 层 —— 因为恢复出的 descriptor 在 `MemoryStateSerDe.restoreState` 时才重建，而 `getState()` 是算子真正消费恢复 state 的入口点，在那里 fail-fast 最自然。
-- **不兼容即 fail-fast**：checksum 不匹配时抛 `ERR_STREAM_STATE_SCHEMA_MISMATCH`。Stage 33 已在此路径之前查询已注册的 `StateMigrationFunction`，注册了则迁移、未注册才 fail-fast。
-- **Stage 33 迁移机制已落地**（`StateMigrationFunction` 接口 + `StateMigrationRegistry`（由 `StreamComponents` 实现）+ 两个 backend 的 `verifySchemaCompatibility` 接线）：
-  - **注册点**：`StreamComponents.registerStateMigrationFunction(stateName, fn)`（按 stateName 索引，同一 state 允许多个 source→target 迁移函数）。backend 通过 `setMigrationRegistry(StreamComponents)` 在 `initializeState` 前注入。**契约要求**：生产 restore 路径必须完成该注入；当前实现尚未接线，归 roadmap WI8 收口。
+- **不兼容即 fail-fast**：checksum 不匹配时抛 `ERR_STREAM_STATE_SCHEMA_MISMATCH`。恢复路径在此查询已注册的 `StateMigrationFunction`，注册了则迁移、未注册才 fail-fast。
+- **迁移机制**（`StateMigrationFunction` 接口 + `StateMigrationRegistry`（由 `StreamComponents` 实现）+ 两个 backend 的 `verifySchemaCompatibility` 接线）：
+  - **注册点**：`StreamComponents.registerStateMigrationFunction(stateName, fn)`（按 stateName 索引，同一 state 允许多个 source→target 迁移函数）。backend 通过 `setMigrationRegistry(StreamComponents)` 在 `initializeState` 前注入。**契约要求**：生产 restore 路径必须完成该注入；当前实现尚未接线，归 roadmap 收口。
   - **触发时机**：算子 `initializeState` 阶段首次 `getState()` 同步执行（处理任何 element 之前）。**不支持** element 处理中途懒触发 `getState()` 的迁移——会与 element 处理交错，违反 all-or-nothing 语义。
   - **全量扫描语义**：命中迁移函数后，遍历该 state 的所有 entry（memory: `Map<TypedNamespaceAndKey, value>`；rocksdb: column-family iterator），读旧值→`migrate`→写回新值；迁移完成后更新该 state 对象的 descriptor 为新 schema（使下次 `getState()` 校验时 checksum 已匹配，幂等）。
-  - **执行点 = state backend `getState()`**（`MemoryKeyedStateBackend.verifySchemaCompatibility` / `RocksDBKeyedStateBackend.verifySchemaCompatibility`），**非**设计原文描述的 Coordinator——与 Stage 29「比对时机下沉到 getState()」一致。
+  - **执行点 = state backend `getState()`**（`MemoryKeyedStateBackend.verifySchemaCompatibility` / `RocksDBKeyedStateBackend.verifySchemaCompatibility`），**非**设计原文描述的 Coordinator——与 既有实现「比对时机下沉到 getState()」一致。
   - **崩溃恢复**：迁移中途崩溃 → checkpoint 不可用，从上一个成功 checkpoint 重跑（迁移全量扫描前不持久化"迁移中"标记；nop-stream 无迁移事务日志）。
   - **accumulator 迁移风险**：Reducing/Aggregating/InternalAppending 等类型的迁移路径同样接线，但存储值是 opaque ACC，迁移正确性由用户 `StateMigrationFunction` 决定——错误迁移产出**静默 corrupt**（非 no-op）。平台仅 surface 该风险，不验证 accumulator 迁移语义。
 - **schemaVersion**：v2 时代恒为 1；v3 起由 state family 的 `StateSchema` 提供递增来源，`schemaVersion` 与 `codecId` 一起参与迁移分派（见 `state-encoding-and-restore-design.md` §3.8）。
-- **向后兼容**：旧 checkpoint 不含 `schemaChecksum`/`schemaVersion` 字段也能恢复 —— 因为 `getState()` 检查比较的是恢复出的 descriptor 与当前 descriptor，两者都从代码侧的 type 信息重建，不会引用持久化的 checksum 字段。持久化字段仅用于人工 inspect 和 Stage 33 未来用途。
+- **向后兼容**：旧 checkpoint 不含 `schemaChecksum`/`schemaVersion` 字段也能恢复 —— 因为 `getState()` 检查比较的是恢复出的 descriptor 与当前 descriptor，两者都从代码侧的 type 信息重建，不会引用持久化的 checksum 字段。持久化字段仅用于人工 inspect 和 迁移机制 未来用途。
 
 ### 6.4 编码约束
 
 checkpoint 持久化的内部结构必须能满足其声明 codec 的 round-trip 要求。默认 `JsonStateCodec` 要求 JSON 可 round-trip（含用户类型白名单，见 `state-encoding-and-restore-design.md` §3.6）；显式注册二进制/自定义 codec 的状态不受此约束，但必须声明 schema、版本与重建规则。新增 Window 子类或状态类型时，这是强制前置约束。
 
-**恢复路径坏数据防御（item 24，2026-09-03 落地）**：restore 侧对损坏快照的坏数据路径全部 fail-fast 为 typed `StreamException`（`ERR_STREAM_STATE_ERROR` + 定位参数），不再裸抛 NPE/CCE/IAE——三守卫落在收敛后的单一咽喉点：① TimeWindow namespace 字段校验（state 名 + 坏内容定位）；② MapState `mapValue` 逐对校验（state 名 + pair 下标定位）；③ `TaskEpochSnapshot.getKeyGroupRange` start/end 一致性校验（双侧数值定位）。memory 与 rocksdb 两侧全量 JSON restore 路径对等执行（见 §5 rocksdb 段）。
+**恢复路径坏数据防御**：restore 侧对损坏快照的坏数据路径全部 fail-fast 为 typed `StreamException`（`ERR_STREAM_STATE_ERROR` + 定位参数），不再裸抛 NPE/CCE/IAE——三守卫落在收敛后的单一咽喉点：① TimeWindow namespace 字段校验（state 名 + 坏内容定位）；② MapState `mapValue` 逐对校验（state 名 + pair 下标定位）；③ `TaskEpochSnapshot.getKeyGroupRange` start/end 一致性校验（双侧数值定位）。memory 与 rocksdb 两侧全量 JSON restore 路径对等执行（见 §5 rocksdb 段）。
 
 ## 7. State Segment
 
@@ -325,7 +323,7 @@ Segment 由 LocalFile、JDBC、对象存储或其他 backend 持久化。Epoch m
 
 ### 9.1 MemoryBudget
 
-> **状态注记（CRA 8.42 R4-02 W-04/C5-012，plan 2535 裁定 B.2 @ 2026-11-07）**：本节与 `MemoryBudget`/`MemoryBudgetMonitor` 为 **RECORD-ONLY, NOT ENFORCED**（声明保留、未强制——`MemoryBudget` 类已标 `@Deprecated(since="8.42")`）。设计文档描述的是**目标包络模型**，不是 live 强制保证：`defaultLocalBudget` 的分配算式从未按真实 `estimatedItemSize` 执行（live 全部走 `EdgeConfig.defaultConfig()` 硬编码，无估算点），执行面归 R4+ 后续批次。依赖本节做容量规划时，请以 owner doc「规模与内存包络」声明为准，勿按本算式推导硬保证。
+> **状态注记**：本节与 `MemoryBudget`/`MemoryBudgetMonitor` 为 **RECORD-ONLY, NOT ENFORCED**（声明保留、未强制——`MemoryBudget` 类已标 `@Deprecated(since="8.42")`）。设计文档描述的是**目标包络模型**，不是 live 强制保证：`defaultLocalBudget` 的分配算式从未按真实 `estimatedItemSize` 执行（live 全部走 `EdgeConfig.defaultConfig()` 硬编码，无估算点），执行面归 R4+ 后续批次。依赖本节做容量规划时，请以 owner doc「规模与内存包络」声明为准，勿按本算式推导硬保证。
 
 `DeploymentPlan` 包含内存预算配置：
 
@@ -410,18 +408,18 @@ interface IOperatorStateStore {
 | 发现进度 | CDC 快照阶段进度 | SPLIT_DISTRIBUTE |
 | 全局计数器 | 跨 key 的计数器 | UNION |
 
-### 10.4 Rescale 语义裁定（plan 369）
+### 10.4 Rescale 语义裁定
 
-operator state 的 rescale 支持矩阵（plan 369 Phase 3 NEW-A 落地裁定，关闭 Flink 对比裁定 10 号 Open Question 3 的"显式降档"分支）：
+operator state 的 rescale 支持矩阵：
 
 | 场景 | 行为 |
 |------|------|
 | 同并行度（1:1） | 按索引直拷，维持现状 |
-| 缩容且被裁子任务带非空 operator state | **fail-fast**（plan 368 AR-03； ERR_STREAM_OPERATOR_STATE_* 家族） |
-| 扩容且旧子任务带非空 operator state | **fail-fast**（`ERR_STREAM_OPERATOR_STATE_SCALE_UP_UNSUPPORTED`，plan 369 NEW-A；消除静默置空） |
-| UNDISTRIBUTED/UNION/BROADCAST 重分布原语 | 后端能力在位（含 plan 369 NEW-B 的 BROADCAST 并集语义），但**未接入生产 rescale 路径**——生产接线归 backlog successor（nop-stream-r5-successors.md），接线前不改变生产行为 |
+| 缩容且被裁子任务带非空 operator state | **fail-fast**（ ERR_STREAM_OPERATOR_STATE_* 家族） |
+| 扩容且旧子任务带非空 operator state | **fail-fast**（`ERR_STREAM_OPERATOR_STATE_SCALE_UP_UNSUPPORTED`；消除静默置空） |
+| UNDISTRIBUTED/UNION/BROADCAST 重分布原语 | 后端能力在位（含 BROADCAST 并集语义），但**未接入生产 rescale 路径**——生产接线归 successors 台账（`ai-dev/backlog/nop-stream-r5-successors.md`），接线前不改变生产行为 |
 
-`restoreBroadcast` 为并集语义（全部非空快照并集发所有实例，对照 Flink RoundRobinOperatorStateRepartitioner）；TTL 清理挂 `setCurrentKey` 周期 sweep（默认 60s[**8.43→8.44 兑现**：RocksDB 后端已于 CRA 8.44 R4-04 W-11 移植本形态——nanotime 门控+可配置间隔，`setTtlSweepIntervalMillis(long)` setter 注入缺省 60000/≤0 关闭[2537 closure audit Major-1 订正——setter 形态非配置键]]，`setTtlSweepIntervalMillis(≤0)` 关闭，plan 369 ST-12 部分），RocksDB sidecar 无界增长仍属资源上界专项。
+`restoreBroadcast` 为并集语义（全部非空快照并集发所有实例，对照 Flink RoundRobinOperatorStateRepartitioner）；TTL 清理挂 `setCurrentKey` 周期 sweep（默认 60s；RocksDB 后端已移植本形态——nanotime 门控+可配置间隔，`setTtlSweepIntervalMillis(long)` setter 注入缺省 60000、≤0 关闭；setter 形态而非配置键），RocksDB sidecar 无界增长仍属资源上界专项。
 
 ### 10.5 与 Keyed State 的关系
 
@@ -433,27 +431,27 @@ operator state 的 rescale 支持矩阵（plan 369 Phase 3 NEW-A 落地裁定，
 | 状态大小 | 大（O(key count × state per key)） | 小（O(splits × offset size)） |
 | 实现 | `IKeyedStateBackend` → `IInternalStateBackend` | `OperatorStateStore` → `MemoryOperatorStateBackend` |
 
-**实现状态**：Operator State 已落地。`IOperatorStateBackend`（`MemoryOperatorStateBackend`）支持 4 种重分布模式（`NONE`/`UNION`/`BROADCAST`/`SPLIT_DISTRIBUTE`），由 backend 在 restore 时按 `RedistributionMode` 外部选定。用户侧 SPI `IOperatorStateStore` 仅暴露 `getListState(ListStateDescriptor)`（见 §10.1）；重分布模式不通过 store 接口选择，而由执行图在 restore 时注入。E2E 验证见 `TestE2EOperatorStateCheckpoint`（snapshot/restore round-trip）与 `TestE2EOperatorStateRedistribution`（4-mode 重分布）。vision §七 G36 已确认 `BROADCAST` 重分布覆盖配置/规则分发用例，专用 BroadcastState 类型永久排除。
+**实现状态**：Operator State 已落地。`IOperatorStateBackend`（`MemoryOperatorStateBackend`）支持 4 种重分布模式（`NONE`/`UNION`/`BROADCAST`/`SPLIT_DISTRIBUTE`），由 backend 在 restore 时按 `RedistributionMode` 外部选定。用户侧 SPI `IOperatorStateStore` 仅暴露 `getListState(ListStateDescriptor)`（见 §10.1）；重分布模式不通过 store 接口选择，而由执行图在 restore 时注入。E2E 验证见 `TestE2EOperatorStateCheckpoint`（snapshot/restore round-trip）与 `TestE2EOperatorStateRedistribution`（4-mode 重分布）。vision §七 operator state 重分布 已确认 `BROADCAST` 重分布覆盖配置/规则分发用例，专用 BroadcastState 类型永久排除。
 
 ## 11. 已知限制
 
-1. **无内存控制（Memory 后端）** — MemoryStateBackend 的状态只增长不收缩（除窗口触发清理），无驱逐/spill。大状态场景可能 OOM。**RocksDBStateBackend（Stage 30）通过 off-heap 列族存储突破此限制；Stage 32 为 keyed state 引入了可选 TTL（见 §12），TTL 启用的 state 会按配置过期并被清理，但默认（无 TTL）状态仍只增长不收缩**
+1. **无内存控制（Memory 后端）** — MemoryStateBackend 的状态只增长不收缩（除窗口触发清理），无驱逐/spill。大状态场景可能 OOM。**RocksDBStateBackend 通过 off-heap 列族存储突破此限制；State TTL 机制 为 keyed state 引入了可选 TTL（见 §12），TTL 启用的 state 会按配置过期并被清理，但默认（无 TTL）状态仍只增长不收缩**
 2. **JSON 序列化性能** — Checkpoint 持久化使用 JSON，体积和速度均不如二进制格式
 3. **状态对象是引用** — MemoryValueState 直接存储用户对象引用，没有深拷贝。用户代码意外修改对象会影响状态一致性
 4. **MemoryInternalAppendingState accumulator 复用** — 单个 accumulator 实例在 add() 时先重置再加入，多线程不安全
 5. **SimpleKeyedStateStore 无 key 隔离** — 所有 key 共享状态，不可用于分布式 exactly-once 作业
 6. ~~**无状态恢复路径**~~ — `AbstractStreamOperator.snapshotState()` 是活跃路径，在 `processBarrier` 触发时调用 `keyedStateBackend.snapshotState()` 产出 `StateSnapshot`（参见 `AbstractStreamOperator#snapshotState`）。此路径对 Memory 和 RocksDB 后端均生效
 7. **无状态重分布** — 不支持并行度变更后重新分配状态
-8. ~~**仅 Memory 后端**~~ — `IStateBackend` 接口已有两个实现：`MemoryStateBackend`（堆内存）和 `RocksDBStateBackend`（off-heap，Stage 30）
-9. ~~**无 Operator State 实现**~~ — Operator State 已落地：`IOperatorStateBackend`（`MemoryOperatorStateBackend`）支持 4 种重分布模式，E2E 测试覆盖 snapshot/restore 与 4-mode 重分布（见 §10.2/§10.4；rescale 接线限制见 §10.4 裁定表）。专用 `BroadcastState` 类型经 G36 裁定永久排除（`BROADCAST` 重分布已覆盖其典型用例）
+8. ~~**仅 Memory 后端**~~ — `IStateBackend` 接口已有两个实现：`MemoryStateBackend`（堆内存）和 `RocksDBStateBackend`（off-heap）
+9. ~~**无 Operator State 实现**~~ — Operator State 已落地：`IOperatorStateBackend`（`MemoryOperatorStateBackend`）支持 4 种重分布模式，E2E 测试覆盖 snapshot/restore 与 4-mode 重分布（见 §10.2/§10.4；rescale 接线限制见 §10.4 裁定表）。专用 `BroadcastState` 类型经 operator state 重分布 裁定永久排除（`BROADCAST` 重分布已覆盖其典型用例）
 
-## 12. State TTL（Stage 32）
+## 12. State TTL
 
 为 keyed state 引入可选的生存时间（TTL）与过期清理。状态条目在指定 TTL 后自动失效。
 
 ### 12.1 配置
 
-- `StateTtlConfig`：`ttl`（`Duration`）、`updateType`（`StateTtlUpdateType`：`Disabled`/`OnCreateAndWrite`/`OnReadAndWrite`）、`cleanupStrategy`（`TtlCleanupStrategy`：lazy eviction 默认启用；cleanup 为 lazy-only，无 `backgroundCleanup` 标志——plan 366 Phase 3 删除，实现从未提供自动后台清理）。`StateTtlConfig.DISABLED` 是哨兵默认值。
+- `StateTtlConfig`：`ttl`（`Duration`）、`updateType`（`StateTtlUpdateType`：`Disabled`/`OnCreateAndWrite`/`OnReadAndWrite`）、`cleanupStrategy`（`TtlCleanupStrategy`：lazy eviction 默认启用；cleanup 为 lazy-only，无 `backgroundCleanup` 标志（已删除；实现从未提供自动后台清理））。`StateTtlConfig.DISABLED` 是哨兵默认值。
 - `StateDescriptor.setTtlConfig(StateTtlConfig)` 可选附加配置。TTL 是 **运行时行为，非 schema 契约**：`StateSchemaResolver` 不读取 TTL，故 `schemaChecksum` 不受 TTL 配置影响——在已有 state 上增删 TTL 不破坏 checkpoint 兼容性。`StateTtlConfig` 不进入 checkpoint 持久化；restore 后由 live descriptor（用户代码）在 `getState()` 时重新提供并重新绑定 TTL 上下文。
 
 ### 12.2 时间戳追踪：per-state sidecar（存储/值分离）
@@ -475,7 +473,7 @@ per-key+namespace（一个复合键一个时间戳）。`MapState` 的整 map �
 
 ### 12.5 清理策略
 
-- **Lazy eviction**（所有后端，默认启用）：访问时检查过期并删除。这是唯一的自动清理机制——不存在后台清理线程（`TtlCleanupStrategy.backgroundCleanup` 标志为死配置面，plan 366 Phase 3 删除）。
+- **Lazy eviction**（所有后端，默认启用）：访问时检查过期并删除。这是唯一的自动清理机制——不存在后台清理线程（`TtlCleanupStrategy.backgroundCleanup` 标志为死配置面，已删除）。
 - **Snapshot 过期排除**：snapshot 遍历 entries 时跳过已过期项（非可选）。restore 后被排除的项不恢复。
 - **Caller-driven sweep（仅 RocksDB）**：`RocksDBKeyedStateBackend.cleanupExpiredEntries()` 扫描 sidecar、按 base key 删除过期 entry（scalar/list/accumulator 单键删除；MapState 前缀删除）。该 sweep 在 `snapshotState()` 起始处同步执行，使每次 checkpoint 同时回收空间；也可手动调用。Memory 后端无对应 sweep（lazy eviction + snapshot 排除已覆盖）。
 
