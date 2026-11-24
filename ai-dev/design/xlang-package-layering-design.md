@@ -32,7 +32,7 @@
 - `io.nop.xlang.expr` 包**不 import `io.nop.xlang.compile`**。这是 expr 包的硬边界：包内任何文件不得出现 `io.nop.xlang.compile` 导入。
 - 割离点为 `XLangExprParser.buildExecutable`（原 expr 包内唯一直接使用 compile 类的方法）。该方法保留在 `IXLangExprParser` 接口上（调用方 `XplParseHelper.runMacroExpr` 以 `IXLangExprParser` 形参调用、`ExprEvalHelper`/`LexicalScopeAnalysis`/`XLangCompileTool` 经 `scope.getCompiler()` 调用，公开契约不变）。
 - 实现形态：expr 侧新增 `IExecutableExprCompiler` 接口与委托逻辑；compile 侧新增实现类承载原管线（词法作用域分析 → 可选类型推导 → 可执行体构建）；经 `META-INF/services` + 解析缓存装配（volatile 双检查锁缓存，支持显式注册覆盖与 `set(null)` 显式未注册态，`DslModelHelper.g_excelModelLoaderFactory` ServiceLoader 先例同款思路）；未注册时以具名 `ErrorCode` 响亮失败，不允许静默跳过。
-- 行为不变式：`buildExecutable` 的求值语义、日志行为（trace 打印、类型推导警告）、配置门控（`nop.xlang.type-inference.enabled` 默认 off）全部保持不变。
+- 行为不变式：`buildExecutable` 的求值语义、日志行为（trace 打印、类型推导警告）全部保持不变；配置门控 `nop.xlang.type-inference.enabled` 缺省**开启**（2026-11-24 roadmap「类型检查缺省开启」T7 反转默认值；类型错误仅 WARN 不中断编译，部署方可经 yaml/properties/System property 关闭）。
 
 ### 已拒绝的替代方案
 

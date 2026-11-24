@@ -134,6 +134,7 @@
 | **为无 xdef 的 JSON/YAML（i18n.yaml、legacy amis 页面等）做差量合并；理解 `DeltaJsonLoader` 与 `XDslExtender` 两条链路的关系** | **`02-core-guides/xdef-and-xdsl.md`**（「无 xdef 的并行 JSON 合并链路」章节） |
 | 理解 XLang / XPL / xrun / xgen 基本写法 + XScript 语法与 `xpl\`...\`` 标签模板 + **xbiz action source 内置变量**（`svcCtx`/`$context`/`thisObj`/全局变量） | `02-core-guides/xlang-and-xpl-basics.md` |
 | **接入 java 生成类后端（构建任务 `XlangJavaGenTask` + 双清单产物 + `_gen/` 落盘 + 漏跑诊断 `require-manifest` + truffle 镜像排除/native 部署）** | **`02-core-guides/xlang-and-xpl-basics.md`**（「构建集成与新模块接入（java 生成类后端）」章节） |
+| **理解/关闭编译期类型检查（`nop.xlang.type-inference.enabled` 缺省开启、WARN 形态 `nop_xlang_type_inference_error`、关闭方法与承诺边界）** | **`02-core-guides/xlang-and-xpl-basics.md`**（「编译期类型检查（Type Inference）」章节） |
 | 使用 / 修改 `io.nop.xlang.xpath` XPath 选择器或 `io.nop.xlang.xt` XT Transform（xpath 语法与 `$xxx` operator、xt 规则指令、import/inherits、错误码清单） | `02-core-guides/xpath-and-xtransform.md` |
 | 定制 index.html 扩展注入 | `02-core-guides/index-html-extensions.md` |
 | **使用/扩展 `io.nop.commons.cache`（`ICache` 原子性契约、5 类实现矩阵、`EhcacheCache`/`HazelcastCache` 的 `getConfig()==null` 能力判定、`LocalCacheProvider` 热刷新、`IConfigRefreshable` 驱动链与守卫判定坑）** | **`03-modules/nop-commons-cache-contract.md`** |

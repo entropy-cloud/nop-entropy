@@ -2144,6 +2144,13 @@ public class TestTypeInferenceProcessor extends BaseTestCase {
         try {
             AppConfig.getConfigProvider().updateConfigValue(CFG_XLANG_TYPE_INFERENCE_ENABLED, false);
             assertFalse(CFG_XLANG_TYPE_INFERENCE_ENABLED.get());
+
+            // T7 反向验证：缺省开启后显式关闭路径——关闭时编译行为与开启前一致，
+            // 不做类型推导（无 returnTypeInfo 标注），且不产生推导 WARN（软失败不触发）
+            Expression addExpr = io.nop.xlang.expr.simple.SimpleExprParser.newDefault()
+                    .parseExpr(null, "'a' + 1");
+            XLang.newCompileTool().allowUnregisteredScopeVar(true).buildExecutable(addExpr);
+            assertNull(addExpr.getReturnTypeInfo());
         } finally {
             AppConfig.getConfigProvider().updateConfigValue(CFG_XLANG_TYPE_INFERENCE_ENABLED, originalValue);
         }

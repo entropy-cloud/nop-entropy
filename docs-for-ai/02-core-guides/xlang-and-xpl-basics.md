@@ -578,6 +578,25 @@ execution（`generate-test-resources` = postcompile 同相位）接入——参�
 - 静默不记事件的边界：force-interpreter 诊断模式、native 部署形态结构性排除、
   后端未注册（classpath 缺席）、清单外资源动态路径。
 
+## 编译期类型检查（Type Inference）
+
+表达式编译管线在词法作用域分析之后执行可选的静态类型推导（`TypeInferenceProcessor`，
+装配点 `DefaultExecutableExprCompiler.buildExecutable`）。
+
+- **缺省开启**：开关 `nop.xlang.type-inference.enabled` 默认 `true`
+  （`XLangConfigs.CFG_XLANG_TYPE_INFERENCE_ENABLED`）。部署方可用 yaml / properties /
+  System property（`-Dnop.xlang.type-inference.enabled=false`）关闭，配置项名与覆盖路径不变。
+- **软失败语义**：推导发现的类型问题只以 WARN 日志暴露，**不中断编译、不改变运行时行为**——
+  日志标记 `nop_xlang_type_inference_error`，格式
+  `[源位置]: NopException[..., errorCode=nop.err.xlang.type-infer.*, params={expected=...,actual=...}]`。
+- 错误码全集见 `XLangErrors` 的 `ERR_TYPE_INFER_*`（assign-type-mismatch /
+  undefined-variable / incompatible-types / return-type-mismatch / no-common-type /
+  circular-dependency / type-var-conflict），以源码为准，此处不复述。
+- **承诺边界**：平台只保证本仓资源报错清零；下游用户仓库模型的类型错误不在修复范围，
+  advisory 语义 + 可配置关闭即承诺边界。
+- 未推导覆盖面：外部变量（scope 未桥接）推导为 ANY、跳过兼容性检查——桥接为后续精度增强
+  （roadmap T3，非清零必要路径）。
+
 ## 默认工作方式
 
 1. 先判断文件是 `.xpl`、`.xlib`、`.xrun` 还是 `.xgen`。
