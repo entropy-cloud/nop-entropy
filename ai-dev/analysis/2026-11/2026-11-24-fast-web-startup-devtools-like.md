@@ -117,12 +117,43 @@
 - **配方**（AI 调试用）：一次性 `mvn package` 产出 exec.jar；之后每次源码变更 → nop-ib 增量编译到 `target/classes` → 仅把变化的 `.class`（或全量 class 树）同步到 overlay → `PropertiesLauncher` 原样启动，**不 repackage、不经 Maven 插件**。
 - **边界/后续**：本次 exec.jar 与 `target/classes` 均为 2026-09-03 旧产物，需重建当前版本后复测；尚未实测"改一个方法体 → 增量编译 → overlay → 重启 → 接口行为变化"的完整闭环；启动 8~11s 中 `CoreInitialization` 段仍占主导（X/Y−X 未拆分），需按既有日志计时点量化。
 
+### 9. 完整闭环实测 + 是否写进 nop-ib（2026-11-24）
+
+**闭环实测**（同一 exec.jar、不改包）：
+
+| 步骤 | 动作 | 结果 |
+|---|---|---|
+| V1 | 临时 `@RestController PilotProbeController.probe()` 返回 `PILOT-V1`，`javac -cp <169 jars> -d <class-overlay>` 单类编译，`PropertiesLauncher + loader.path=<overlay>` 启动 | `curl /pilot-probe` → `PILOT-V1`；`Started ... in 7.819s (process running for 9.456)` |
+| V2 | **只改方法体**为 `PILOT-V2`，重编这 1 个 class 到 overlay，原样重启 | `curl /pilot-probe` → `PILOT-V2`；`Started ... in 7.837s (process running for 9.255)` |
+| 校验 | 全程 exec.jar `sha256` 前后均为 `ba024cd96f53480c…` | ✅ 未重打包、未经 Maven 插件 |
+
+临时探针类与 H2 数据已清理，仓库工作区干净。
+
+**结论：改方法体 → 单类增量编译 → overlay → 重启 → 行为变化 的完整闭环成立。**
+
+**是否写进 nop-ib：应该写，且 nop-ib 是唯一自然的落点。** 依据：仓库规则（`AGENTS.md:232`）已规定日常编译/测试走 nop-ib、mvn 只打包；nop-ib 已具备闭环所需的全部零件——`model.json` 事实、`ClasspathMaterializer`（有序 classpath）、增量 `compile`（实测单文件 4s、`fallback.required=false`）、`TaskRunner`/`JUnitForkExecutor` 的 `ProcessBuilder` JVM fork + 流回收 + watchdog、`/v1/run` 服务队列与 `ib-run` 薄壳。新增的只是"overlay 同步 + launcher 选择 + 进程生命周期"薄层。
+
+**建议的最小实现（`ib dev` / `ib run`）：**
+
+1. `ib dev --module <app> --main <MainClass> [--watch] [--profile dev]`
+2. **一次性 bootstrap**：若目标 exec.jar / fast-jar 不存在，用白名单 `ib mvn package -DskipTests` 打一次（唯一允许 Maven 插件的时刻）。
+3. **overlay 同步**：把模块 `target/classes` 中**仅 `*.class`** 同步到 `.nop-ib/dev/<module>/classes/`；显式排除 `_vfs/`、`nop-vfs-index.txt`、配置文件——这是避开 §8 bean 环的关键。
+4. **启动**：复用现有 fork 设施，Spring 走 `PropertiesLauncher -Dloader.path=<overlay> -Dloader.main=<main> -cp <exec.jar>`；Quarkus 走 `java -jar quarkus-run.jar`（必要时同样叠加 overlay 实验）。
+5. **生命周期**：PID 文件 + `ib dev stop/restart` + 端口健康检查；服务态经 `/v1/run` 暴露，AI 用 `ib-run dev ... --json` 调用。
+6. **watch（可选）**：挂接 nop-ib 现有 `check --paths` 的变更检测，变更后自动重编 + 同步 overlay + 重启。
+
+**怎样最快：**
+
+- 第一版就用上述 overlay + launcher 方案：每轮 ~9~12s 墙钟，其中 `Started ... in ~7.8s` 主要是 Nop CoreInit（框架 bootstrap 只占一部分）。这是"改动可见 + 不打包"的最快可落地形态，改动量最小。
+- 第二版再考虑 Spring DevTools 的 restart classloader（dev-only 依赖）以省掉 JVM 重启；进程内 `CoreInitialization.reinitialize()` 虽更低延迟，但 C6 审计 `:61-81` 的状态泄漏风险未解，不适合第一版。
+- 禁忌：直接用 `-cp target/classes`（§8 已实证 bean 环），除非先修掉 `_vfs`/index 重复装配问题。
+
 ## Conclusion
 
 - 推荐 **Dev Fast-Jar Launcher**：一次性缓存 augmentation 产物（`quarkus-app/`），日常 `java -jar quarkus-run.jar` 原样启动，源码变更后 nop-ib 增量编译 + 只重打 `app/*.jar`，结构变更才回落完整 `package`。这同时满足"跳过 Maven 插件""启动像最终 jar""AI 调试最快"。更优的长期路径见 §7：Spring Boot demo 可 classpath 直启（无 augmentation 层），Nop 独立启动可彻底去掉 Quarkus 宿主。
 - 严格"永不构建"不可行：Quarkus 的 build-time 生成类必须存在；目标应定义为"启动时零插件、零全量打包"。
 - 被否决：每次 `quarkus:dev`（插件+重 augmentation）、裸 classpath 直接 Main（不等价）、首版进程内热重载（状态泄漏）、为缩短调试启动而迁移 Solon（无现成集成、收益未量化，见 §6）。
-- 后续工作：结论确认后转 `ai-dev/design/`（定义 launcher 契约、结构变更判定规则、缓存布局）与 `ai-dev/plans/`（在 `nop-tools/nop-ib` 增加 `dev`/`run` 命令或独立脚本，先做 `nop-quarkus-demo` 单应用试点）。本文保持 `Status: open` 直至试点数据回填。
+- 后续工作：闭环已实测（§9），结论转 `ai-dev/design/`（定义 `ib dev` 契约、overlay 同步规则、生命周期）与 `ai-dev/plans/`（在 `nop-tools/nop-ib` 落地，先做 Spring demo 试点、再扩 Quarkus）。本文保持 `Status: open` 直至 `ib dev` 落地并在该 plan 中核销。
 
 ## Open Questions
 
