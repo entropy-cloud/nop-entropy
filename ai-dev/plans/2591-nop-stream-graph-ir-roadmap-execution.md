@@ -91,7 +91,7 @@ Exit Criteria:
 
 ### Phase 3 - WI3 规范化编译器 normalize()
 
-Status: planned
+Status: in progress
 Depends: Phase 2
 Targets: `io.nop.stream.core.model.graph` 编译器入口；`nop-stream-flow` `StreamModelDslBuilder` 改线；DataStream API 各方法体改造；金样资源
 Item Types: `Feature | Fix`

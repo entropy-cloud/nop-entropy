@@ -1,0 +1,593 @@
+/**
+ * Copyright (c) 2017-2024 Nop Platform. All rights reserved.
+ * Author: canonical_entropy@163.com
+ * Blog:   https://www.zhihu.com/people/canonical-entropy
+ * Gitee:   https://gitee.com/entropy-cloud/nop-entropy
+ * Github: https://github.com/entropy-cloud/nop-entropy
+ */
+package io.nop.stream.flow.normalize;
+
+import io.nop.core.lang.json.JsonTool;
+import io.nop.core.lang.xml.XNode;
+import io.nop.stream.core.model.graph.EdgePartitioning;
+import io.nop.stream.core.model.graph.GraphIR;
+import io.nop.stream.core.model.graph.GraphNode;
+import io.nop.stream.core.model.graph.GraphPatternSpec;
+import io.nop.stream.core.model.graph.GraphSinkSpec;
+import io.nop.stream.core.model.graph.GraphSourceSpec;
+import io.nop.stream.core.model.graph.GraphStateDecl;
+import io.nop.stream.core.model.graph.GraphStream;
+import io.nop.stream.core.model.graph.KeyingSpec;
+import io.nop.stream.core.model.graph.WindowSpec;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+/**
+ * 规范化编译器（graph-ir roadmap WI3；design §3.2 归一化规则表）。
+ *
+ * <p><b>输入是持久化形态</b>：stream.xml 解析出的 {@link XNode}（xdef 校验后的声明树），
+ * 而非 xdef 生成的 {@code StreamModel} bean——xpl-fn 在 bean 层已编译为
+ * {@code IEvalFunction}，声明文本不可逆丢失（deep-analysis E-B1）。本类是纯函数：
+ * 相同输入永远产出相同 GraphIR，无任何副作用或全局状态读取。
+ *
+ * <p>归一化规则：
+ * <ul>
+ *   <li>{@code <keyBy>} 顶点摊平：并入上游边 {@code partitioning=HASH keyExpr}，
+ *       下游节点获得 {@code keying}；keyBy 不再是节点。</li>
+ *   <li>{@code <window strategyRef>} + 子元素覆盖 → {@code WindowSpec} 全量内联，
+ *       注册表引用解引后仅保留声明值。</li>
+ *   <li>{@code <aggregators>/<joins>} 注册表在使用点内联展开。</li>
+ *   <li>sink 提交协议改显式声明：{@code consistencyCapability} →
+ *       {@code commitProtocol}；{@code checkpointParticipants} → {@code participant}
+ *       标志（对 sink 与普通算子均生效）。</li>
+ *   <li>xdef 默认值显式写全（parallelism=1、partition=FORWARD、checkpoint
+ *       enabled=true 等）；bean 名 / xpl 源码原样保留为字符串。</li>
+ *   <li>所有列表按 id 排序（canonical form——同一语义的等价写法逐字节相同）。</li>
+ * </ul>
+ *
+ * <p>范围边界：checkpoint/env 配置、coders、requirements 属部署/运行时配置，
+ * 不属于图语义，由 DSL 模型继续承载（design §3.2：IR 是图语义的事实源）。
+ * 顶层 {@code <sql>} 与 {@code <sqlTransform>} 需要 SQL → IR 直出（WI9），
+ * 当前显式 fail-fast，不做静默跳过。
+ */
+public final class StreamModelNormalizer {
+
+    private StreamModelNormalizer() {
+    }
+
+    private static final Set<String> TRANSFORM_KINDS = new LinkedHashSet<>(List.of(
+            "source", "sink", "keyBy", "map", "flatMap", "filter", "window",
+            "aggregate", "join", "reduce", "process", "cep", "timestampsAndWatermarks",
+            "union", "sideOutput", "custom", "sqlTransform"));
+
+    /** transform 元素名 → IR kind（keyBy 摊平，永不成为节点）。 */
+    private static String irKind(String tagName) {
+        return switch (tagName) {
+            case "timestampsAndWatermarks" -> "timestamps-and-watermarks";
+            default -> tagName;
+        };
+    }
+
+    /**
+     * @param streamNode xdef 校验后的 stream.xml 声明树（根 tag 为 stream）
+     */
+    public static GraphIR normalize(XNode streamNode) {
+        if (streamNode == null)
+            throw new IllegalArgumentException("normalize: stream node is null");
+
+        if (streamNode.childByTag("sql") != null)
+            throw new UnsupportedOperationException(
+                    "normalize: top-level <sql> is a model generator whose compilation "
+                            + "produces a stream model, not IR entries — SQL-to-IR direct "
+                            + "compilation arrives with WI9; not silently skipped");
+
+        NormalizeCtx ctx = new NormalizeCtx(streamNode);
+        collectEdges(ctx);
+        collectTransforms(ctx);
+        collapseKeyBy(ctx);
+        buildStreams(ctx);
+        buildOperators(ctx);
+        buildSources(ctx);
+        buildSinks(ctx);
+        buildPatterns(ctx);
+        buildLifecycle(ctx);
+
+        GraphIR ir = new GraphIR();
+        ir.setOperators(sorted(ctx.operators, GraphNode::getId));
+        ir.setStreams(sorted(ctx.streams, GraphStream::getId));
+        ir.setSources(sorted(ctx.sources, GraphSourceSpec::getId));
+        ir.setSinks(sorted(ctx.sinks, GraphSinkSpec::getId));
+        ir.setPatterns(sorted(ctx.patterns, GraphPatternSpec::getId));
+        ir.setStates(sorted(ctx.states, GraphStateDecl::getName));
+        if (!ctx.lifecycle.isEmpty())
+            ir.setLifecycle(ctx.lifecycle);
+        return ir;
+    }
+
+    // ==================== 内部上下文 ====================
+
+    private static final class NormalizeCtx {
+        final XNode root;
+        /** transform id → transform XNode（keyBy 也登记，摊平阶段剔除）。 */
+        final Map<String, XNode> transforms = new LinkedHashMap<>();
+        /** transform id → 其 tag 名（map/filter/…）。 */
+        final Map<String, String> transformTags = new LinkedHashMap<>();
+        /** edge id → edge XNode。 */
+        final Map<String, XNode> edges = new LinkedHashMap<>();
+        /** checkpointParticipants 声明的算子 id 集合。 */
+        final Set<String> participants = new LinkedHashSet<>();
+
+        final List<GraphNode> operators = new ArrayList<>();
+        final List<GraphStream> streams = new ArrayList<>();
+        final List<GraphSourceSpec> sources = new ArrayList<>();
+        final List<GraphSinkSpec> sinks = new ArrayList<>();
+        final List<GraphPatternSpec> patterns = new ArrayList<>();
+        final List<GraphStateDecl> states = new ArrayList<>();
+        final Map<String, Object> lifecycle = new TreeMap<>();
+
+        /** keyBy id → keyExpr（摊平用）。 */
+        final Map<String, String> keyByExprs = new LinkedHashMap<>();
+        /** 摊平后的边（id → [from, to]），keyBy 中间跳已消除。 */
+        final Map<String, String[]> resolvedEdges = new LinkedHashMap<>();
+
+        NormalizeCtx(XNode root) {
+            this.root = root;
+        }
+
+        /** @return 流出本节点的边 id 列表（按 edge id 排序，canonical 序）。 */
+        List<String> outgoing(String transformId) {
+            List<String> out = new ArrayList<>();
+            resolvedEdges.forEach((id, ft) -> {
+                if (ft[0].equals(transformId))
+                    out.add(id);
+            });
+            out.sort(Comparator.naturalOrder());
+            return out;
+        }
+
+        List<String> incoming(String transformId) {
+            List<String> in = new ArrayList<>();
+            resolvedEdges.forEach((id, ft) -> {
+                if (ft[1].equals(transformId))
+                    in.add(id);
+            });
+            in.sort(Comparator.naturalOrder());
+            return in;
+        }
+    }
+
+    // ==================== 收集阶段 ====================
+
+    private static void collectEdges(NormalizeCtx ctx) {
+        XNode edges = ctx.root.childByTag("edges");
+        if (edges == null)
+            return;
+        for (XNode e : edges.getChildren()) {
+            String id = e.attrText("id");
+            if (ctx.edges.putIfAbsent(id, e) != null)
+                throw new IllegalArgumentException("normalize: duplicate edge id " + id);
+        }
+    }
+
+    private static void collectTransforms(NormalizeCtx ctx) {
+        XNode transforms = ctx.root.childByTag("transforms");
+        if (transforms == null)
+            return;
+        for (XNode t : transforms.getChildren()) {
+            String id = t.attrText("id");
+            String tag = t.getTagName();
+            if (!TRANSFORM_KINDS.contains(tag))
+                throw new IllegalArgumentException(
+                        "normalize: unknown transform kind <" + tag + "> (id=" + id + ")");
+            if (ctx.transforms.putIfAbsent(id, t) != null)
+                throw new IllegalArgumentException("normalize: duplicate transform id " + id);
+            ctx.transformTags.put(id, tag);
+            if ("keyBy".equals(tag)) {
+                String keyExpr = t.attrText("keyExpr");
+                if (keyExpr == null || keyExpr.isEmpty())
+                    throw new IllegalArgumentException(
+                            "normalize: <keyBy id=" + id + "> missing keyExpr");
+                ctx.keyByExprs.put(id, keyExpr);
+            }
+        }
+        XNode participants = ctx.root.childByTag("checkpointParticipants");
+        if (participants != null)
+            for (XNode p : participants.getChildren())
+                ctx.participants.add(p.attrText("value"));
+    }
+
+    // ==================== keyBy 摊平 ====================
+
+    /**
+     * edge(X→K) + edge(K→Y)（K 为 keyBy）⇒ edge(X→Y)，partitioning=HASH K.keyExpr；
+     * Y 获得关键 spec（buildOperators 阶段读取）。K 的出边恰一条（多条 fail-fast——
+     * 分区语义分裂不可归一）。
+     */
+    private static void collapseKeyBy(NormalizeCtx ctx) {
+        // keyBy 下游映射：keyBy id → 下游 transform id（唯一）
+        Map<String, String> keyByDownstream = new LinkedHashMap<>();
+        ctx.edges.forEach((id, e) -> {
+            String from = e.attrText("from");
+            String to = e.attrText("to");
+            if (ctx.keyByExprs.containsKey(from)) {
+                String prev = keyByDownstream.putIfAbsent(from, to);
+                if (prev != null && !prev.equals(to))
+                    throw new IllegalArgumentException("normalize: keyBy " + from
+                            + " fans out to multiple transforms (" + prev + ", " + to
+                            + ") — partition semantics cannot be canonicalized");
+            }
+        });
+
+        ctx.edges.forEach((id, e) -> {
+            String from = e.attrText("from");
+            String to = e.attrText("to");
+            if (ctx.keyByExprs.containsKey(to)) {
+                // X→keyBy：改写为 X→downstream(keyBy)
+                String down = keyByDownstream.get(to);
+                if (down == null)
+                    throw new IllegalArgumentException("normalize: keyBy " + to
+                            + " has no outgoing edge");
+                ctx.resolvedEdges.put(id, new String[]{from, down});
+            } else if (ctx.keyByExprs.containsKey(from)) {
+                // keyBy→Y 边本身丢弃（并入上游边）
+            } else {
+                ctx.resolvedEdges.put(id, new String[]{from, to});
+            }
+        });
+    }
+
+    // ==================== 构建阶段 ====================
+
+    private static void buildStreams(NormalizeCtx ctx) {
+        ctx.resolvedEdges.forEach((id, ft) -> {
+            XNode e = ctx.edges.get(id);
+            GraphStream s = new GraphStream();
+            s.setId(id);
+            s.setFromOperator(ft[0]);
+            s.setToOperator(ft[1]);
+            EdgePartitioning p = new EdgePartitioning();
+            // keyBy 摊平产生的合并边 = HASH + keyExpr；普通边取显式 partition 属性（缺省 FORWARD）
+            if (ctx.keyByExprs.containsKey(e.attrText("to"))) {
+                p.setType("HASH");
+                p.setKeyExpr(ctx.keyByExprs.get(e.attrText("to")));
+            } else {
+                p.setType(e.attrText("partition", "FORWARD"));
+                p.setKeyExpr(e.attrText("keyExpr"));
+            }
+            s.setPartitioning(p);
+            s.setOutputTag(e.attrText("outputTag"));
+            s.setFlowControlPolicy(e.attrText("flowControlPolicy"));
+            s.setQueueCapacity(attrIntOrNull(e, "queueCapacity"));
+            s.setReceiveWindow(attrIntOrNull(e, "receiveWindow"));
+            s.setPacketSize(attrIntOrNull(e, "packetSize"));
+            ctx.streams.add(s);
+        });
+    }
+
+    private static void buildOperators(NormalizeCtx ctx) {
+        ctx.transforms.forEach((id, t) -> {
+            String tag = ctx.transformTags.get(id);
+            if ("source".equals(tag) || "sink".equals(tag) || "keyBy".equals(tag))
+                return; // source/sink 进独立数组；keyBy 已摊平
+            if ("sqlTransform".equals(tag))
+                throw new UnsupportedOperationException(
+                        "normalize: <sqlTransform id=" + id + "> requires SQL-to-IR "
+                                + "direct compilation (WI9); not silently skipped");
+
+            GraphNode n = new GraphNode();
+            n.setId(id);
+            n.setKind(irKind(tag));
+            n.setParallelism(attrInt(t, "parallelism", 1));
+            n.setParticipant(ctx.participants.contains(id));
+
+            Map<String, Object> params = n.getParams();
+            switch (tag) {
+                case "map", "flatMap", "filter", "reduce", "custom" ->
+                        params.put("source", childText(t, "source"));
+                case "timestampsAndWatermarks" -> {
+                    putIfNotNull(params, "watermarkStrategyBean", t.attrText("watermarkStrategyBean"));
+                    putIfNotNull(params, "timestampAssigner", childText(t, "timestampAssigner"));
+                    putIfNotNull(params, "watermarkGenerator", childText(t, "watermarkGenerator"));
+                    params.put("watermarkInterval", Long.parseLong(t.attrText("watermarkInterval", "200")));
+                }
+                case "window" -> {
+                    n.setWindow(inlineWindow(ctx, t.attrText("strategyRef"), t));
+                    putIfNotNull(params, "lateData", t.attrText("lateData"));
+                }
+                case "aggregate" -> inlineAggregate(ctx, t, params);
+                case "join" -> inlineJoin(ctx, t, params);
+                case "cep" -> params.put("patternRef", t.attrText("patternRef"));
+                case "sideOutput" -> {
+                    params.put("tag", t.attrText("tag"));
+                    putIfNotNull(params, "condition", t.attrText("condition"));
+                }
+                case "process" -> putIfNotNull(params, "bean", t.attrText("bean"));
+                default -> { /* union：无参数 */ }
+            }
+
+            // sideInputs 注入：绑定到消费 transform
+            XNode sideInputs = ctx.root.childByTag("sideInputs");
+            if (sideInputs != null) {
+                List<Map<String, Object>> injected = new ArrayList<>();
+                for (XNode si : sideInputs.getChildren()) {
+                    if (id.equals(si.attrText("to"))) {
+                        if (!"true".equals(si.attrText("broadcast", "false")))
+                            throw new IllegalArgumentException("normalize: sideInput "
+                                    + si.attrText("id") + " broadcast=false is not supported "
+                                    + "(snapshot injection is broadcast-only)");
+                        Map<String, Object> one = new TreeMap<>();
+                        one.put("id", si.attrText("id"));
+                        one.put("from", si.attrText("from"));
+                        injected.add(one);
+                    }
+                }
+                if (!injected.isEmpty()) {
+                    injected.sort(Comparator.comparing(m -> (String) m.get("id")));
+                    params.put("sideInputs", injected);
+                }
+            }
+
+            attachBindings(ctx, n);
+            ctx.operators.add(n);
+        });
+    }
+
+    private static void buildSources(NormalizeCtx ctx) {
+        ctx.transforms.forEach((id, t) -> {
+            if (!"source".equals(ctx.transformTags.get(id)))
+                return;
+            GraphSourceSpec s = new GraphSourceSpec();
+            s.setId(id);
+            putIfNotNull(s.getParams(), "bean", t.attrText("bean"));
+            putIfNotNull(s.getParams(), "source", childText(t, "source"));
+            putIfNotNull(s.getParams(), "outputType", genericTypeText(t, "outputType"));
+            Map<String, Object> ps = childParams(t);
+            if (!ps.isEmpty())
+                s.getParams().put("params", ps);
+            s.getParams().put("consistencyCapability",
+                    t.attrText("consistencyCapability", "AT_LEAST_ONCE"));
+            s.getParams().put("rateLimitRowsPerSecond",
+                    Long.parseLong(t.attrText("rateLimitRowsPerSecond", "0")));
+            s.getParams().put("rateLimitBytesPerSecond",
+                    Long.parseLong(t.attrText("rateLimitBytesPerSecond", "0")));
+            putIfNotNull(s.getParams(), "tableId", t.attrText("tableId"));
+            s.getParams().put("maxParallelism", Integer.parseInt(t.attrText("maxParallelism", "0")));
+            s.setParallelism(attrInt(t, "parallelism", 1));
+            s.setShardable(false); // DSL v1 无 shardable 声明（WI5 引入）
+            s.setOutputs(ctx.outgoing(id));
+            ctx.sources.add(s);
+        });
+    }
+
+    private static void buildSinks(NormalizeCtx ctx) {
+        ctx.transforms.forEach((id, t) -> {
+            if (!"sink".equals(ctx.transformTags.get(id)))
+                return;
+            GraphSinkSpec s = new GraphSinkSpec();
+            s.setId(id);
+            putIfNotNull(s.getParams(), "bean", t.attrText("bean"));
+            putIfNotNull(s.getParams(), "source", childText(t, "source"));
+            putIfNotNull(s.getParams(), "inputType", genericTypeText(t, "inputType"));
+            Map<String, Object> ps = childParams(t);
+            if (!ps.isEmpty())
+                s.getParams().put("params", ps);
+            String capability = t.attrText("consistencyCapability", "AT_LEAST_ONCE");
+            s.getParams().put("consistencyCapability", capability);
+            s.getParams().put("maxParallelism", Integer.parseInt(t.attrText("maxParallelism", "0")));
+            s.setParallelism(attrInt(t, "parallelism", 1));
+            s.setParticipant(ctx.participants.contains(id));
+            s.setCommitProtocol(commitProtocol(capability));
+            List<String> in = ctx.incoming(id);
+            if (in.size() != 1)
+                throw new IllegalArgumentException("normalize: sink " + id
+                        + " must have exactly one incoming edge, got " + in.size());
+            s.setInput(in.get(0));
+            ctx.sinks.add(s);
+        });
+    }
+
+    private static void buildPatterns(NormalizeCtx ctx) {
+        // cep 节点的 patternRef → patterns[] 一等条目
+        ctx.transforms.forEach((id, t) -> {
+            if (!"cep".equals(ctx.transformTags.get(id)))
+                return;
+            String patternRef = t.attrText("patternRef");
+            XNode patterns = ctx.root.childByTag("patterns");
+            XNode patternNode = null;
+            if (patterns != null)
+                for (XNode p : patterns.getChildren())
+                    if (patternRef.equals(p.attrText("name")))
+                        patternNode = p;
+            if (patternNode == null)
+                throw new IllegalArgumentException("normalize: cep " + id
+                        + " references unknown pattern " + patternRef);
+            GraphPatternSpec spec = new GraphPatternSpec();
+            spec.setId(patternRef);
+            spec.setOperatorId(id);
+            // pattern.xdef 子树以 canonical XML 文本保留（纯数据，WI9/后续结构化展开）
+            spec.getSpec().put("xml", patternNode.xml());
+            List<String> outs = ctx.outgoing(id);
+            if (!outs.isEmpty())
+                spec.setOutput(outs.get(0));
+            ctx.patterns.add(spec);
+        });
+    }
+
+    private static void buildLifecycle(NormalizeCtx ctx) {
+        for (String tag : List.of("onStart", "onEnd", "onError")) {
+            XNode n = ctx.root.childByTag(tag);
+            if (n != null)
+                ctx.lifecycle.put(tag, n.text());
+        }
+    }
+
+    // ==================== 注册表内联 ====================
+
+    /**
+     * strategyRef 解引 + 子元素覆盖 → 全量 WindowSpec（无引用、无缺省语义隐藏）。
+     * 保留注册表声明值（duration/slide/maxDelay 等为字符串——duration 语法的
+     * canonical 形态即声明文本本身）。
+     */
+    private static WindowSpec inlineWindow(NormalizeCtx ctx, String strategyRef, XNode windowNode) {
+        XNode strategies = ctx.root.childByTag("windowingStrategies");
+        XNode strategy = null;
+        if (strategies != null)
+            for (XNode s : strategies.getChildren())
+                if (strategyRef.equals(s.attrText("strategyId")))
+                    strategy = s;
+        if (strategy == null)
+            throw new IllegalArgumentException("normalize: window " + windowNode.attrText("id")
+                    + " references unknown strategy " + strategyRef);
+
+        WindowSpec w = new WindowSpec();
+        w.setType(strategy.attrText("windowFnId"));
+        putIfNotNull(w.getConfig(), "duration", strategy.attrText("duration"));
+        putIfNotNull(w.getConfig(), "slide", strategy.attrText("slide"));
+        putIfNotNull(w.getConfig(), "maxDelay", strategy.attrText("maxDelay"));
+        putIfNotNull(w.getConfig(), "triggerId", strategy.attrText("triggerId"));
+        putIfNotNull(w.getConfig(), "evictorId", strategy.attrText("evictorId"));
+        putIfNotNull(w.getConfig(), "earlyResultsPeriod", strategy.attrText("earlyResultsPeriod"));
+        w.setAllowedLatenessMs(Long.parseLong(strategy.attrText("allowedLateness", "0")));
+        w.setEmit(strategy.attrText("emit", "CLOSE"));
+        w.getConfig().put("accumulationMode", strategy.attrText("accumulationMode", "DISCARDING"));
+
+        // 子元素覆盖（声明值优先级高于注册表）
+        putIfNotNull(w.getConfig(), "triggerId", childText(windowNode, "triggerId"));
+        putIfNotNull(w.getConfig(), "evictorId", childText(windowNode, "evictorId"));
+        putIfNotNull(w.getConfig(), "earlyResultsPeriod", childText(windowNode, "earlyResultsPeriod"));
+        XNode latenessOverride = windowNode.childByTag("allowedLateness");
+        if (latenessOverride != null)
+            w.setAllowedLatenessMs(Long.parseLong(latenessOverride.text().trim()));
+
+        // lateData 侧输出通道：进 config（有声明才存在）
+        putIfNotNull(w.getConfig(), "lateData", windowNode.attrText("lateData"));
+        return w;
+    }
+
+    private static void inlineAggregate(NormalizeCtx ctx, XNode t, Map<String, Object> params) {
+        String aggregatorRef = t.attrText("aggregatorRef");
+        if (aggregatorRef != null && !aggregatorRef.isEmpty()) {
+            XNode aggregators = ctx.root.childByTag("aggregators");
+            XNode agg = null;
+            if (aggregators != null)
+                for (XNode a : aggregators.getChildren())
+                    if (aggregatorRef.equals(a.attrText("aggregatorId")))
+                        agg = a;
+            if (agg == null)
+                throw new IllegalArgumentException("normalize: aggregate " + t.attrText("id")
+                        + " references unknown aggregator " + aggregatorRef);
+            putIfNotNull(params, "fnId", agg.attrText("fnId"));
+            putIfNotNull(params, "expr", agg.attrText("expr"));
+            putIfNotNull(params, "schemaId", agg.attrText("schemaId"));
+        }
+        // bean 与 aggregatorRef 恰一约束由 builder/normalize 后置校验；bean 声明保留
+        putIfNotNull(params, "bean", t.attrText("bean"));
+    }
+
+    private static void inlineJoin(NormalizeCtx ctx, XNode t, Map<String, Object> params) {
+        String joinRef = t.attrText("joinRef");
+        XNode joins = ctx.root.childByTag("joins");
+        XNode join = null;
+        if (joins != null)
+            for (XNode j : joins.getChildren())
+                if (joinRef.equals(j.attrText("joinId")))
+                    join = j;
+        if (join == null)
+            throw new IllegalArgumentException("normalize: join " + t.attrText("id")
+                    + " references unknown joinSpec " + joinRef);
+        params.put("joinType", join.attrText("joinType"));
+        putIfNotNull(params, "leftKeyExprs", join.attrText("leftKeyExprs"));
+        putIfNotNull(params, "rightKeyExprs", join.attrText("rightKeyExprs"));
+        putIfNotNull(params, "timeout", join.attrText("timeout"));
+        putIfNotNull(params, "leftTimeout", join.attrText("leftTimeout"));
+        putIfNotNull(params, "rightTimeout", join.attrText("rightTimeout"));
+        String wsRef = join.attrText("windowStrategyRef");
+        if (wsRef != null && !wsRef.isEmpty()) {
+            // 窗口策略内联为 join 参数面（无引用残留）
+            XNode fakeWindow = XNode.make("window");
+            fakeWindow.setAttr("id", t.attrText("id"));
+            WindowSpec w = inlineWindow(ctx, wsRef, fakeWindow);
+            params.put("window", JsonTool.parse(JsonTool.serialize(w, false)));
+        }
+    }
+
+    // ==================== 绑定与工具 ====================
+
+    /** 节点 input/inputs/outputs/keying 绑定（摊平后的边是唯一事实源）。 */
+    private static void attachBindings(NormalizeCtx ctx, GraphNode n) {
+        List<String> in = ctx.incoming(n.getId());
+        List<String> out = ctx.outgoing(n.getId());
+        n.setOutputs(out);
+        n.setInputs(in);
+        n.setInput(in.size() == 1 ? in.get(0) : null);
+        // 本节点吃 HASH+keyExpr 入边（keyBy 摊平边或显式 partition 声明）→ keying。
+        // 分区与键语义是同一事实的两面（design §3.2：分区是边的属性，keyBy 不存在），
+        // 因此任一 HASH+keyExpr 入边都等价于下游 keyed——两种 DSL 写法归一到同一 IR。
+        for (GraphStream s : ctx.streams) {
+            if (!in.contains(s.getId()))
+                continue;
+            if ("HASH".equals(s.getPartitioning().getType())
+                    && s.getPartitioning().getKeyExpr() != null) {
+                KeyingSpec k = new KeyingSpec();
+                k.setKeyExpr(s.getPartitioning().getKeyExpr());
+                n.setKeying(k);
+                break;
+            }
+        }
+    }
+
+    private static String commitProtocol(String consistencyCapability) {
+        // 显式声明：协议名 = 能力枚举名的 canonical 连字符形态（单一事实源——
+        // 枚举即声明，不做第二张映射表）
+        return consistencyCapability.toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+    }
+
+    private static Map<String, Object> childParams(XNode t) {
+        Map<String, Object> out = new TreeMap<>();
+        XNode params = t.childByTag("params");
+        if (params != null)
+            for (XNode p : params.getChildren())
+                putIfNotNull(out, p.attrText("name"), p.attrText("defaultValue"));
+        return out;
+    }
+
+    private static String childText(XNode node, String tag) {
+        XNode c = node.childByTag(tag);
+        return c == null ? null : c.text();
+    }
+
+    private static String genericTypeText(XNode node, String tag) {
+        XNode c = node.childByTag(tag);
+        return c == null ? null : c.text();
+    }
+
+    private static Integer attrIntOrNull(XNode node, String attr) {
+        String v = node.attrText(attr);
+        return (v == null || v.isEmpty()) ? null : Integer.parseInt(v);
+    }
+
+    private static int attrInt(XNode node, String attr, int dft) {
+        return Integer.parseInt(node.attrText(attr, String.valueOf(dft)));
+    }
+
+    private static void putIfNotNull(Map<String, Object> map, String key, Object value) {
+        if (value == null)
+            return;
+        if (value instanceof String s && s.isEmpty())
+            return;
+        map.put(key, value);
+    }
+
+    private static <T> List<T> sorted(List<T> list, java.util.function.Function<T, String> key) {
+        List<T> out = new ArrayList<>(list);
+        out.sort(Comparator.comparing(key));
+        return out;
+    }
+}

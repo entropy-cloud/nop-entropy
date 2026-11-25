@@ -12,6 +12,7 @@ import io.nop.core.lang.json.JsonTool;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 图 IR（GraphIR）— nop-stream 语义的唯一事实源（graph-ir-and-builder-design.md §3.2）。
@@ -34,7 +35,9 @@ public class GraphIR {
     /**
      * IR 结构版本。指纹版本升位、恢复兼容判定以此为基准（design §3.3：跨版本按显式迁移流程处理）。
      */
-    public static final int IR_VERSION = 1;
+    public static final int IR_VERSION = 2;
+        // v2 (2026-11-26): GraphNode.participant / GraphIR.lifecycle / GraphStream
+        // edge-attribute fields added by the WI3 normalizer contract
 
     private int version = IR_VERSION;
 
@@ -58,6 +61,11 @@ public class GraphIR {
      * CEP 模式 spec（归一化后的 NFA 描述）；一个 CEP 节点可携带多个 pattern 并各自输出命名流。
      */
     private List<GraphPatternSpec> patterns = new ArrayList<>();
+
+    /**
+     * 生命周期回调（onStart/onEnd/onError 的 xpl 源码文本）；无声明为 null。
+     */
+    private Map<String, Object> lifecycle;
 
     public int getVersion() {
         return version;
@@ -113,6 +121,14 @@ public class GraphIR {
 
     public void setPatterns(List<GraphPatternSpec> patterns) {
         this.patterns = patterns;
+    }
+
+    public Map<String, Object> getLifecycle() {
+        return lifecycle;
+    }
+
+    public void setLifecycle(Map<String, Object> lifecycle) {
+        this.lifecycle = lifecycle;
     }
 
     /**

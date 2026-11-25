@@ -54,6 +54,11 @@ public class GraphNode {
     private boolean parallelismLocked;
 
     /**
+     * 声明：本节点参与 checkpoint 提交协议（DSL checkpointParticipants 命名后归一化为此标志）。
+     */
+    private boolean participant;
+
+    /**
      * 本节点产出的命名流 id 列表。
      */
     private List<String> outputs = new ArrayList<>();
@@ -130,6 +135,14 @@ public class GraphNode {
 
     public void setParallelismLocked(boolean parallelismLocked) {
         this.parallelismLocked = parallelismLocked;
+    }
+
+    public boolean isParticipant() {
+        return participant;
+    }
+
+    public void setParticipant(boolean participant) {
+        this.participant = participant;
     }
 
     public List<String> getOutputs() {

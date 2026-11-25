@@ -29,6 +29,22 @@ public class GraphStream {
      */
     private String schema;
 
+    /**
+     * 侧输出 tag（伴随 outputTag 边的声明；无侧输出为 null）。
+     */
+    private String outputTag;
+
+    /**
+     * 流控策略声明（无声明为 null = 引擎缺省）。
+     */
+    private String flowControlPolicy;
+
+    private Integer queueCapacity;
+
+    private Integer receiveWindow;
+
+    private Integer packetSize;
+
     public String getId() {
         return id;
     }
@@ -67,5 +83,45 @@ public class GraphStream {
 
     public void setSchema(String schema) {
         this.schema = schema;
+    }
+
+    public String getOutputTag() {
+        return outputTag;
+    }
+
+    public void setOutputTag(String outputTag) {
+        this.outputTag = outputTag;
+    }
+
+    public String getFlowControlPolicy() {
+        return flowControlPolicy;
+    }
+
+    public void setFlowControlPolicy(String flowControlPolicy) {
+        this.flowControlPolicy = flowControlPolicy;
+    }
+
+    public Integer getQueueCapacity() {
+        return queueCapacity;
+    }
+
+    public void setQueueCapacity(Integer queueCapacity) {
+        this.queueCapacity = queueCapacity;
+    }
+
+    public Integer getReceiveWindow() {
+        return receiveWindow;
+    }
+
+    public void setReceiveWindow(Integer receiveWindow) {
+        this.receiveWindow = receiveWindow;
+    }
+
+    public Integer getPacketSize() {
+        return packetSize;
+    }
+
+    public void setPacketSize(Integer packetSize) {
+        this.packetSize = packetSize;
     }
 }

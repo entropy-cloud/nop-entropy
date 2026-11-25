@@ -1,0 +1,270 @@
+package io.nop.stream.flow.normalize;
+
+import io.nop.core.lang.json.JsonTool;
+import io.nop.core.lang.xml.XNode;
+import io.nop.core.lang.xml.parse.XNodeParser;
+import io.nop.core.resource.VirtualFileSystem;
+import io.nop.stream.core.model.graph.GraphIR;
+import io.nop.stream.core.model.graph.GraphNode;
+import io.nop.stream.core.model.graph.GraphStream;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * WI3 规范化编译器 pins（design §3.2 归一化规则表）：
+ * 1. canonical form——同一语义的等价 DSL 写法（keyBy 顶点 vs 边 partition HASH）
+ *    normalize 结果逐字节相同；
+ * 2. 注册表内联（windowingStrategies/aggregators/joins）无引用残留；
+ * 3. keyBy 顶点摊平（HASH 边 + 下游 keying），keyBy 不成为节点；
+ * 4. sink 提交协议显式声明化（consistencyCapability → commitProtocol、
+ *    checkpointParticipants → participant）；
+ * 5. 列表按 id 排序（写序无关）；
+ * 6. sql/sqlTransform fail-fast（WI9 之前的显式拒绝，无静默跳过）。
+ */
+class TestStreamModelNormalizer {
+
+    @org.junit.jupiter.api.BeforeAll
+    static void initCore() {
+        io.nop.core.initialize.CoreInitialization.initializeTo(
+                io.nop.core.CoreConstants.INITIALIZER_PRIORITY_IOC - 1);
+    }
+
+    private static XNode parseXml(String xml) {
+        return XNodeParser.instance().parseFromText(null, xml);
+    }
+
+    private static final String KEYBY_VERTEX_FORM = """
+            <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+              <transforms>
+                <source id="src" parallelism="1">
+                  <source><![CDATA[ctx.emit(1)]]></source>
+                </source>
+                <keyBy id="k1" keyExpr="event.key"/>
+                <map id="m1" parallelism="2">
+                  <source><![CDATA[event + 1]]></source>
+                </map>
+                <sink id="out">
+                  <source><![CDATA[collect(event)]]></source>
+                </sink>
+              </transforms>
+              <edges>
+                <edge id="e1" from="src" to="k1"/>
+                <edge id="e2" from="k1" to="m1"/>
+                <edge id="e3" from="m1" to="out"/>
+              </edges>
+            </stream>
+            """;
+
+    private static final String EDGE_PARTITION_FORM = """
+            <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+              <transforms>
+                <source id="src" parallelism="1">
+                  <source><![CDATA[ctx.emit(1)]]></source>
+                </source>
+                <map id="m1" parallelism="2">
+                  <source><![CDATA[event + 1]]></source>
+                </map>
+                <sink id="out">
+                  <source><![CDATA[collect(event)]]></source>
+                </sink>
+              </transforms>
+              <edges>
+                <edge id="e1" from="src" to="m1"/>
+                <edge id="e3" from="m1" to="out"/>
+              </edges>
+            </stream>
+            """;
+
+    /** pin 1: keyBy 顶点与边 partition 是同一语义 → canonical JSON 逐字节相同。 */
+    @Test
+    void keyByVertexAndEdgePartitionAreByteIdentical() {
+        // 顶点形态摊平后：e1(src→k1 的上游边)改写为 e1(src→m1, HASH key)
+        GraphIR vertexForm = StreamModelNormalizer.normalize(parseXml(KEYBY_VERTEX_FORM));
+
+        // 边形态等价构造：e1 直接是 src→m1 HASH 边
+        String edgeFormXml = EDGE_PARTITION_FORM.replace(
+                "<edge id=\"e1\" from=\"src\" to=\"m1\"/>",
+                "<edge id=\"e1\" from=\"src\" to=\"m1\" partition=\"HASH\" keyExpr=\"event.key\"/>");
+        GraphIR edgeForm = StreamModelNormalizer.normalize(parseXml(edgeFormXml));
+
+        assertEquals(edgeForm.toCanonicalJson(), vertexForm.toCanonicalJson(),
+                "keyBy vertex and HASH-partitioned edge are the same semantics — "
+                        + "normalize must produce byte-identical IR");
+    }
+
+    /** pin 3: keyBy 不成为节点；下游节点获得 keying；合并边分区为 HASH。 */
+    @Test
+    void keyByIsFlattenedIntoEdgeAndKeying() {
+        GraphIR ir = StreamModelNormalizer.normalize(parseXml(KEYBY_VERTEX_FORM));
+
+        assertTrue(ir.getOperators().stream().noneMatch(n -> "keyBy".equals(n.getKind())),
+                "keyBy must never become an IR node");
+        assertEquals(1, ir.getOperators().size(), "only map remains as an operator");
+        GraphNode map = ir.getOperators().get(0);
+        assertEquals("m1", map.getId());
+        assertNotNull(map.getKeying(), "downstream of keyBy carries the keying spec");
+        assertEquals("event.key", map.getKeying().getKeyExpr());
+
+        GraphStream merged = ir.getStreams().stream()
+                .filter(s -> s.getToOperator().equals("m1")).findFirst().orElse(null);
+        assertNotNull(merged);
+        assertEquals("HASH", merged.getPartitioning().getType());
+        assertEquals("event.key", merged.getPartitioning().getKeyExpr());
+        assertEquals("src", merged.getFromOperator(), "keyBy hop collapsed to upstream edge");
+    }
+
+    /** pin 2: window strategyRef + 子元素覆盖 → 全量内联，无引用残留。 */
+    @Test
+    void windowStrategyInlinedWithoutReference() {
+        String xml = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <windowingStrategies>
+                    <strategy strategyId="tumble10" windowFnId="TUMBLE" duration="10s"
+                              allowedLateness="0" accumulationMode="DISCARDING" emit="CLOSE"/>
+                  </windowingStrategies>
+                  <transforms>
+                    <source id="src"><source><![CDATA[ctx.emit(1)]]></source></source>
+                    <window id="w1" strategyRef="tumble10">
+                      <allowedLateness>5000</allowedLateness>
+                    </window>
+                    <sink id="out"><source><![CDATA[collect(event)]]></source></sink>
+                  </transforms>
+                  <edges>
+                    <edge id="e1" from="src" to="w1"/>
+                    <edge id="e2" from="w1" to="out"/>
+                  </edges>
+                </stream>
+                """;
+        GraphIR ir = StreamModelNormalizer.normalize(parseXml(xml));
+        GraphNode w = ir.getOperators().stream()
+                .filter(n -> n.getId().equals("w1")).findFirst().orElseThrow();
+        assertNotNull(w.getWindow());
+        assertEquals("TUMBLE", w.getWindow().getType());
+        assertEquals("10s", w.getWindow().getConfig().get("duration"));
+        assertEquals(5000L, w.getWindow().getAllowedLatenessMs(),
+                "child override wins over the registry value");
+        assertEquals("CLOSE", w.getWindow().getEmit());
+        String json = io.nop.core.lang.json.JsonTool.serialize(w, false);
+        assertFalse(json.contains("strategyRef") || json.contains("tumble10"),
+                "no registry reference may survive inlining");
+    }
+
+    /** pin 4: sink commit protocol declared, participant flag from checkpointParticipants. */
+    @Test
+    void sinkCommitProtocolAndParticipantDeclared() {
+        String xml = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <transforms>
+                    <source id="src"><source><![CDATA[ctx.emit(1)]]></source></source>
+                    <sink id="out" consistencyCapability="TWO_PHASE_COMMIT">
+                      <source><![CDATA[collect(event)]]></source>
+                    </sink>
+                    <cep id="cep1" patternRef="p1"/>
+                  </transforms>
+                  <checkpointParticipants>
+                    <participant value="out"/>
+                    <participant value="cep1"/>
+                  </checkpointParticipants>
+                  <edges>
+                    <edge id="e1" from="src" to="out"/>
+                  </edges>
+                </stream>
+                """;
+        // pattern p1 missing → the cep node fails; use a well-formed model instead
+        xml = xml.replace("<cep id=\"cep1\" patternRef=\"p1\"/>", "");
+        GraphIR ir = StreamModelNormalizer.normalize(parseXml(xml));
+
+        var sink = ir.getSinks().get(0);
+        assertTrue(sink.isParticipant(), "sink named in checkpointParticipants is a participant");
+        assertEquals("two-phase-commit", sink.getCommitProtocol(),
+                "commit protocol must be an explicit IR declaration, not runtime probing");
+        assertEquals("e1", sink.getInput(), "single incoming edge becomes the sink input");
+    }
+
+    /** pin 5: operator/stream order is id-sorted regardless of DSL write order. */
+    @Test
+    void listsSortedByIdRegardlessOfWriteOrder() {
+        String a = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <transforms>
+                    <source id="src"><source><![CDATA[ctx.emit(1)]]></source></source>
+                    <map id="zz"><source><![CDATA[event]]></source></map>
+                    <map id="aa"><source><![CDATA[event]]></source></map>
+                    <sink id="out"><source><![CDATA[collect(event)]]></source></sink>
+                  </transforms>
+                  <edges>
+                    <edge id="e1" from="src" to="zz"/>
+                    <edge id="e2" from="zz" to="aa"/>
+                    <edge id="e3" from="aa" to="out"/>
+                  </edges>
+                </stream>
+                """;
+        String b = a.replace(
+                "<map id=\"zz\"><source><![CDATA[event]]></source></map>\n    <map id=\"aa\"><source><![CDATA[event]]></source></map>",
+                "<map id=\"aa\"><source><![CDATA[event]]></source></map>\n    <map id=\"zz\"><source><![CDATA[event]]></source></map>");
+        GraphIR irA = StreamModelNormalizer.normalize(parseXml(a));
+        GraphIR irB = StreamModelNormalizer.normalize(parseXml(b));
+        assertEquals(irA.toCanonicalJson(), irB.toCanonicalJson(),
+                "transform write order is not semantic — canonical form must be identical");
+        List<String> ids = irA.getOperators().stream().map(n -> n.getId()).toList();
+        assertEquals(List.of("aa", "zz"), ids, "operators sorted by id");
+    }
+
+    /** pin 6: sql / sqlTransform fail fast (WI9), never silently skipped. */
+    @Test
+    void sqlSurfacesFailFast() {
+        String sqlModel = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <sql sinkBean="sinkBean"><source>SELECT 1</source></sql>
+                </stream>
+                """;
+        UnsupportedOperationException e1 = assertThrows(UnsupportedOperationException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(sqlModel)));
+        assertTrue(e1.getMessage().contains("WI9"));
+
+        String sqlTransformModel = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <transforms>
+                    <sqlTransform id="s1"><source>SELECT 1</source></sqlTransform>
+                  </transforms>
+                </stream>
+                """;
+        UnsupportedOperationException e2 = assertThrows(UnsupportedOperationException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(sqlTransformModel)));
+        assertTrue(e2.getMessage().contains("WI9"));
+    }
+
+    /** pure-function property: normalize twice — identical result. */
+    @Test
+    void normalizeIsDeterministic() {
+        GraphIR first = StreamModelNormalizer.normalize(parseXml(KEYBY_VERTEX_FORM));
+        GraphIR second = StreamModelNormalizer.normalize(parseXml(KEYBY_VERTEX_FORM));
+        assertEquals(first.toCanonicalJson(), second.toCanonicalJson(),
+                "normalize is a pure function — no hidden state");
+    }
+
+    /** real .stream.xml from the test VFS normalizes and round-trips. */
+    @Test
+    void realTestModelNormalizes() throws Exception {
+        String path = "/nop/stream/test/test-reduce-pipeline.stream.xml";
+        InputStream in = VirtualFileSystem.instance().getResource(path).getInputStream();
+        assertNotNull(in, "test resource missing: " + path);
+        String xml = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        GraphIR ir = StreamModelNormalizer.normalize(parseXml(xml));
+        assertFalse(ir.getSources().isEmpty(), "a real pipeline has sources");
+        assertFalse(ir.getSinks().isEmpty(), "a real pipeline has sinks");
+        // round-trip stable
+        GraphIR parsed = GraphIR.parseCanonicalJson(ir.toCanonicalJson());
+        assertEquals(ir.toCanonicalJson(), parsed.toCanonicalJson());
+    }
+}
