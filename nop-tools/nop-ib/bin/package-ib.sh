@@ -273,9 +273,16 @@ PY
 CODE=0
 RESP="$FINAL"
 
-WANT_JSON="$WANT_JSON" python3 - "$RESP" "$CODE" <<'PY'
+# 2026-11-26 defect: the terminal snapshot embeds the full job payload (up to
+# megabytes of mvn output) — passing it as an ARGV element overflows exec
+# (E2BIG "Argument list too long") and the client reported failure for jobs
+# that had SUCCEEDED server-side. Hand the snapshot over via a temp file.
+RESP_FILE="$(mktemp "${TMPDIR:-/tmp}/ib-run-resp.XXXXXX")"
+printf '%s' "$RESP" > "$RESP_FILE"
+WANT_JSON="$WANT_JSON" python3 - "$RESP_FILE" "$CODE" <<'PY'
 import json, os, sys
-d = json.loads(sys.argv[1])
+with open(sys.argv[1], encoding="utf-8") as f:
+    d = json.loads(f.read())
 if str(d.get("error") or ""):
     print(f"error ({sys.argv[2]}): {d['error']}", file=sys.stderr)
     sys.exit(3)
@@ -303,6 +310,9 @@ for key in ("stderr", "logTail", "error"):
         break
 sys.exit(int(exit_code) if str(exit_code).lstrip('-').isdigit() else 1)
 PY
+CODE=$?
+rm -f "$RESP_FILE"
+exit "$CODE"
 IBRUN
 
 cat > "$DEST/bin/ib-run-dev" <<'IBRUNDEV'
