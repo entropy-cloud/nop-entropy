@@ -1,7 +1,6 @@
 package io.nop.ib.cli;
 
 import io.nop.ib.NopIbException;
-import io.nop.ib.engine.GitChanges;
 import io.nop.ib.engine.IbEngine;
 import io.nop.ib.index.UnitIndexer;
 import io.nop.ib.json.JsonOut;
@@ -161,7 +160,21 @@ public final class Commands {
         modelInfo.put("stale", stale != null);
         modelInfo.put("staleReason", stale);
         m.put("model", modelInfo);
-        m.put("changed", GitChanges.changedPaths(engine.getRepoRoot()));
+        // review m1: align with check/compile — the bare change set is the snapshot
+        // dirty set, not git's view. Watch-only: first scan after snapshot loss
+        // hashes the whole tree (accepted bootstrap cost); touch-drift stat
+        // refreshes are not persisted here, so a repeated status re-hashes them.
+        io.nop.ib.engine.SourceSnapshot statusSnapshot = new io.nop.ib.engine.SourceSnapshot(engine);
+        java.util.List<String> statusChanged = new ArrayList<>();
+        {
+            java.util.List<String> moduleIds = new ArrayList<>();
+            for (IbModule mod : engine.model().getModules())
+                moduleIds.add(mod.getArtifactId());
+            io.nop.ib.engine.SourceSnapshot.Result scan = statusSnapshot.scan(engine.model(), moduleIds);
+            statusChanged.addAll(scan.dirtyFiles());
+            statusChanged.addAll(scan.deletedFiles());
+        }
+        m.put("changed", statusChanged);
         if (json) {
             out.println(JsonOut.write(m));
         } else {
@@ -181,7 +194,20 @@ public final class Commands {
                     : "model missing: run 'nop-ib model refresh'");
             return EXIT_FALLBACK_REJECTED;
         }
-        List<String> changed = paths != null && !paths.isEmpty() ? paths : GitChanges.changedPaths(engine.getRepoRoot());
+        List<String> changed;
+        if (paths != null && !paths.isEmpty()) {
+            changed = paths;
+        } else {
+            // review m1: plan is the dry-run of check/compile — same snapshot source
+            io.nop.ib.engine.SourceSnapshot planSnapshot = new io.nop.ib.engine.SourceSnapshot(engine);
+            java.util.List<String> moduleIds = new ArrayList<>();
+            for (IbModule mod : engine.model().getModules())
+                moduleIds.add(mod.getArtifactId());
+            io.nop.ib.engine.SourceSnapshot.Result scan = planSnapshot.scan(engine.model(), moduleIds);
+            changed = new ArrayList<>();
+            changed.addAll(scan.dirtyFiles());
+            changed.addAll(scan.deletedFiles());
+        }
         PlanResult plan = engine.planner().plan(changed, engine.stalenessReason(), allowPartial);
         if (json) {
             out.println(JsonOut.write(plan.toMap()));

@@ -244,7 +244,7 @@ public class NopIbMain {
     private static void usage(PrintStream out) {
         out.println("usage: nop-ib <command> [options]");
         out.println("commands: " + String.join(" | ", COMMANDS));
-        out.println("common options: --json, --allow-partial, --paths <paths>, --no-compile (test only)");
+        out.println("common options: --json, --allow-partial, --paths <paths> (comma-separated; paths containing commas are not supported), --no-compile (test only)");
         out.println("classpath: --module <artifactId|basedir> [--scope main|test|runtime] [--format raw|argfile] [--out <path>]");
         out.println("test/check: green-result cache ON by default (cached runs disclose cached:true); --no-cache run-always, --force bypass a hit");
         out.println("implemented (wave 1): status plan explain model cache");

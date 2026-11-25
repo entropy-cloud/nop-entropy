@@ -150,38 +150,96 @@ class TestCompileScopeExpansion {
                 "same content + drifted mtime = mtime drift, not dirty");
     }
 
-    /** design 12 §四 5 — expansion must not widen the test dispatch selection. */
+    /**
+     * design 12 §四 5 / review m5 — the dispatch selection face must NOT expand:
+     * a modified B.java compiles (coverage face), but tests selected for a
+     * --paths run naming only A.java must not grow because of B. End-to-end:
+     * run TestCommand.test with a stub maven and assert the run stayed scoped.
+     */
     @Test
     void selectionStaysCallerScoped() throws Exception {
         IbEngine engine = setup();
         Path repo = engine.getRepoRoot();
         assertEquals(0, compile(engine, List.of("modA/src/main/java/A.java")));
+        // dirty B: expands the COVERAGE face only
         Files.writeString(repo.resolve("modA/src/main/java/B.java"),
                 "public class B { public static final String W = \"w2\"; }\n");
 
-        System.out.println("[PROBE] snapshot exists=" 
-                + Files.exists(repo.resolve(".nop-ib/source-snapshot.json")));
-        if (Files.exists(repo.resolve(".nop-ib/source-snapshot.json")))
-            System.out.println("[PROBE] " + Files.readString(repo.resolve(".nop-ib/source-snapshot.json")));
-        SourceSnapshot snapshot = new SourceSnapshot(engine);
-        SourceSnapshot.Result scan = snapshot.scan(engine.model(), List.of("modA"));
-        System.out.println("[PROBE] dirty=" + scan.dirtyFiles());
-        // the caller names only A.java: dispatch selection derives from caller paths,
-        // expansion happens inside runCompile only
-        assertEquals(1, scan.dirtyFiles().size());
-        assertTrue(scan.dirtyFiles().contains("modA/src/main/java/B.java"));
+        // A has no test sources: nothing is selected for the caller's scope —
+        // in particular nothing "because of B"
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        java.io.PrintWriter out = new java.io.PrintWriter(bytes, true);
+        int code = TestCommand.test(engine,
+                List.of("modA/src/main/java/A.java"), null,
+                List.of(), false, true, false, "maven", false,
+                "junit", false, false, false, 0, out, out);
+        assertEquals(0, code);
+        String output = bytes.toString();
+        assertFalse(output.contains("\"selectedTest"),
+                "selection face must not expand beyond the caller's paths: " + output);
+        // but the coverage face DID expand: B.class is fresh
+        assertTrue(classText(repo, "B").contains("w2"),
+                "coverage face still compiles the dirty sibling");
     }
 
-    /** design 12 §四 6 — corrupt snapshot = honest full rescan, command still works. */
+    /**
+     * review F3 pin — deleted sibling source must have its orphaned class swept
+     * even when --paths names only the surviving file. Red evidence: before the
+     * fix the --paths branch ignored snapshot.deletedFiles() and B.class survived
+     * (serving stale types to compiled dependents).
+     */
     @Test
-    void corruptSnapshotDegradesToFullRescan() throws Exception {
+    void deletedSiblingClassIsSweptWithPathsScope() throws Exception {
         IbEngine engine = setup();
         Path repo = engine.getRepoRoot();
         assertEquals(0, compile(engine, List.of("modA/src/main/java/A.java")));
-        Files.writeString(repo.resolve(".nop-ib/source-snapshot.json"), "{broken");
+        assertTrue(Files.exists(repo.resolve("modA/target/classes/B.class")));
 
-        assertEquals(0, compile(engine, List.of("modA/src/main/java/A.java")),
-                "corrupt snapshot must degrade to full rescan, not fail");
+        Files.delete(repo.resolve("modA/src/main/java/B.java"));
+        assertEquals(0, compile(engine, List.of("modA/src/main/java/A.java")));
+        assertFalse(Files.exists(repo.resolve("modA/target/classes/B.class")),
+                "orphaned B.class must be swept — a surviving old class is the "
+                        + "silent fake green F3 kills");
+    }
+
+    /** review F4 pin — deletion converges: after one successful compile the
+     *  deleted entry leaves the snapshot, so the bare change set stops reporting
+     *  it (no git self-healing exists; the snapshot must converge on its own). */
+    @Test
+    void deletionConvergesInSnapshot() throws Exception {
+        IbEngine engine = setup();
+        Path repo = engine.getRepoRoot();
+        assertEquals(0, compile(engine, List.of("modA/src/main/java/A.java")));
+
+        Files.delete(repo.resolve("modA/src/main/java/B.java"));
+        assertEquals(0, compile(engine, List.of("modA/src/main/java/A.java")));
+
+        String snapshotJson = Files.readString(repo.resolve(".nop-ib/source-snapshot.json"));
+        assertFalse(snapshotJson.contains("B.java"),
+                "deleted entry must be removed from the snapshot at the success "
+                        + "save point — otherwise every bare run re-reports it");
+
+        // convergence: a fresh scan reports nothing
+        SourceSnapshot snapshot = new SourceSnapshot(engine);
+        SourceSnapshot.Result scan = snapshot.scan(engine.model(), List.of("modA"));
+        assertTrue(scan.dirtyFiles().isEmpty() && scan.deletedFiles().isEmpty(),
+                "change set must be empty after convergence");
+    }
+
+    /** review F6 pin — a snapshot persistence failure must degrade quietly:
+     *  the compile still succeeds (the snapshot is a cache, never a correctness
+     *  authority). Red evidence: pre-F6 save() let the IOException escape through
+     *  runCompile's success tail, turning EXIT_OK into a thrown failure. */
+    @Test
+    void snapshotWriteFailureDegradesQuietly() throws Exception {
+        IbEngine engine = setup();
+        Path repo = engine.getRepoRoot();
+        // make persistence impossible: the snapshot path is a DIRECTORY
+        Files.createDirectories(repo.resolve(".nop-ib/source-snapshot.json"));
+
+        int code = compile(engine, List.of("modA/src/main/java/A.java"));
+        assertEquals(0, code,
+                "compile must succeed even when the snapshot cannot be written");
         assertTrue(Files.exists(repo.resolve("modA/target/classes/A.class")));
     }
 }

@@ -2,7 +2,6 @@ package io.nop.ib.cli;
 
 import io.nop.ib.compile.IncrementalCompileExecutor;
 import io.nop.ib.compile.MavenFallback;
-import io.nop.ib.engine.GitChanges;
 import io.nop.ib.engine.IbEngine;
 import io.nop.ib.json.JsonOut;
 import io.nop.ib.model.IbModel;
@@ -47,7 +46,15 @@ public final class CompileCommand {
 
     /** shared body; when invoked from {@code check} the caller's run log receives
      *  the compile section (one durable record per CLI invocation). */
-/**
+    /** {@code group:artifactId} -> artifactId (null when the form is unexpected). */
+    static String artifactIdOfGa(String ga) {
+        if (ga == null)
+            return null;
+        int colon = ga.indexOf(':');
+        return colon >= 0 ? ga.substring(colon + 1) : ga;
+    }
+
+    /**
      * design 12 §2.1: expand an explicit {@code --paths} scope to the union of the
      * named files and every uncommitted working-tree {@code .java} inside their
      * owning modules. {@code --paths} narrows test dispatch selection, never the
@@ -79,6 +86,20 @@ public final class CompileCommand {
         }
         if (modules.isEmpty())
             return paths;
+        // review F5: include direct dependencies of the owner modules in the scan
+        // scope — a dirty upstream silently served stale bytecode to the named
+        // downstream. One level (non-recursive): the planner's reactor closure
+        // handles deeper chains once the upstream module enters the compile set.
+        for (String id : new java.util.ArrayList<>(modules)) {
+            IbModule ownerModule = model.module(id);
+            if (ownerModule == null)
+                continue;
+            for (IbModule.DepEdge dep : ownerModule.getDependencies()) {
+                String depArtifact = artifactIdOfGa(dep.getGa());
+                if (depArtifact != null && model.module(depArtifact) != null)
+                    modules.add(depArtifact);
+            }
+        }
 
         java.util.TreeSet<String> union = new java.util.TreeSet<>(paths);
         int added = 0;
@@ -86,6 +107,15 @@ public final class CompileCommand {
         // snapshot — no git dependency; works identically in non-git directories
         io.nop.ib.engine.SourceSnapshot.Result result =
                 snapshot.scan(model, modules);
+        // review F3: deleted sources must ride the scope too — their orphaned
+        // .class products would otherwise survive in target and serve stale types
+        // to compiled dependents (silent fake green when ABI-compatible).
+        // Red probe 2026-11-25: disabling this loop made
+        // deletedSiblingClassIsSweptWithPathsScope fail (orphan B.class survived).
+        for (String deleted : result.deletedFiles()) {
+            if (union.add(deleted))
+                added++;
+        }
         for (String changed : result.dirtyFiles()) {
             if (union.contains(changed))
                 continue;

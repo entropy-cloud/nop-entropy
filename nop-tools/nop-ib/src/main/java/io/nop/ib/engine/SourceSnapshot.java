@@ -47,6 +47,10 @@ public final class SourceSnapshot {
 
     /** path (repo-relative) -> stat+hash record. */
     private final Map<String, Entry> entries = new HashMap<>();
+    // review F4: deletions detected by scan must converge — they are removed from
+    // entries at the successful save point, otherwise the deleted path would be
+    // re-reported forever (no git-style self-healing exists anymore)
+    private final java.util.Set<String> pendingDeleted = new java.util.HashSet<>();
     private final Path storeFile;
     private boolean loaded;
     private boolean dirty;
@@ -88,10 +92,9 @@ public final class SourceSnapshot {
         }
     }
 
-    /** True when at least one save() has persisted entries for this repo. */
+    /** True when a snapshot file has been persisted for this repo. */
     public synchronized boolean exists() {
-        ensureLoaded();
-        return !entries.isEmpty();
+        return Files.isRegularFile(storeFile);
     }
 
     /**
@@ -118,7 +121,7 @@ public final class SourceSnapshot {
                     continue;
                 try (var stream = Files.walk(dir)) {
                     stream.filter(p -> p.toString().endsWith(".java")).forEach(p -> {
-                        String rel = Path.of(model.getRepoRoot()).relativize(p).toString();
+                        String rel = Path.of(model.getRepoRoot()).relativize(p).toString().replace('\\', '/');
                         seen.add(rel);
                         if (isDirty(p, rel))
                             dirty.add(rel);
@@ -145,6 +148,7 @@ public final class SourceSnapshot {
                 }
             }
         }
+        pendingDeleted.addAll(deleted);
         Result result = new Result(dirty, deleted);
         return result;
     }
@@ -176,11 +180,21 @@ public final class SourceSnapshot {
         }
     }
 
-    /** Persist the refreshed snapshot after a successful compile. */
-    public synchronized void save() {
-        if (!dirty)
-            return;
+    /**
+     * Persist the refreshed snapshot. design 12 §2.4: called only from success
+     * paths. review F4: confirmed deletions are removed here so the change set
+     * converges. review F6: atomic write (temp + ATOMIC_MOVE) and quiet
+     * degradation — a snapshot write failure must never turn a successful
+     * compile into a failed return; the next run simply rescans.
+     *
+     * @return false when persistence failed (degraded, non-fatal)
+     */
+    public synchronized boolean save() {
+        if (!dirty && pendingDeleted.isEmpty())
+            return true;
         try {
+            entries.keySet().removeAll(pendingDeleted);
+            pendingDeleted.clear();
             Files.createDirectories(storeFile.getParent());
             Map<String, Object> root = new LinkedHashMap<>();
             root.put("formatVersion", FORMAT);
@@ -193,11 +207,24 @@ public final class SourceSnapshot {
                 map.put(e.getKey(), rec);
             }
             root.put("entries", map);
-            Files.writeString(storeFile, JsonOut.write(root),
+            Path tmp = storeFile.resolveSibling(storeFile.getFileName() + ".tmp");
+            Files.writeString(tmp, JsonOut.write(root),
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            try {
+                Files.move(tmp, storeFile,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.io.IOException atomicUnsupported) {
+                Files.move(tmp, storeFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
             dirty = false;
+            return true;
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            // review F6: degrade quietly — snapshot is a cache, never a
+            // correctness authority; the next run rescans
+            pendingDeleted.clear();
+            dirty = false;
+            return false;
         }
     }
 
