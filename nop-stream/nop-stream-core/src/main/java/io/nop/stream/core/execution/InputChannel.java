@@ -61,6 +61,23 @@ public class InputChannel {
     }
 
     /**
+     * Non-blocking poll: returns immediately with null when no element is
+     * currently available (or the producer has finished). Used by the
+     * multi-channel read sweep, which parks once per full sweep instead of
+     * blocking on every empty channel — blocking per channel serializes the
+     * sweep behind idle channels and collapses throughput under skew.
+     *
+     * @return the next element, or null when the channel is momentarily empty /
+     *         end-of-stream
+     * @throws InterruptedException if interrupted while polling
+     */
+    public StreamElement readNonBlocking() throws InterruptedException {
+        // Delegates through read(0, ...) so channel-specific overrides (e.g.
+        // RemoteInputChannel's liveness checks) stay on the non-blocking path too.
+        return read(0L, TimeUnit.MILLISECONDS);
+    }
+
+    /**
      * Releases external resources held by this channel. The base implementation
      * is a no-op: a local in-JVM channel reads directly from its
      * {@link ResultPartition}, which holds no external resources. Subclasses

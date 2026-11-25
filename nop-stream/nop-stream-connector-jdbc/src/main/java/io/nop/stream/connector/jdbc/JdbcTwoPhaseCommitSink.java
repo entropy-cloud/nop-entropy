@@ -1257,8 +1257,7 @@ public class JdbcTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
                 throw new StreamException(ERR_STREAM_STATE_ERROR)
                         .param(ARG_DETAIL, "Row is missing pinned column '" + col
                                 + "' (batch schema drift within keyed upsert; first row pinned "
-                                + "columns=" + columns + "); offending row keys=" + row.keySet()
-                                + " (R6 CON-02)");
+                                + "columns=" + columns + "); offending row keys=" + row.keySet());
             }
             Object value = row.get(col);
             if (value == null) {

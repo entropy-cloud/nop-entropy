@@ -1,0 +1,275 @@
+# 2591 nop-stream 图 IR 与装配层落地执行计划
+
+> Plan Status: active
+> Last Reviewed: 2026-11-25
+> Source: `ai-dev/backlog/nop-stream-graph-ir-roadmap.md`（执行拆分对象）；设计权威 `ai-dev/design/nop-stream/graph-ir-and-builder-design.md`；证据底账 `ai-dev/analysis/2026-11/2026-11-24-nop-stream-design-deep-analysis.md`（E1–E17/D1–D11）
+> Related: `ai-dev/backlog/nop-stream-structure-refactor-roadmap.md`（先钉后拆方法论）、`nop-stream-r5-successors.md`、`nop-stream-migration-guide.md`
+
+## Purpose
+
+执行 graph-ir roadmap 的 WI1–WI10 直至收口：把 nop-stream 从「Transformation 活对象图驱动」迁移到「纯数据图 IR 驱动 + StreamJobBuilder 唯一装配点 + Provider 运行时」，达成 roadmap Purpose 的四条可判定状态。
+
+## Current Baseline
+
+- roadmap 全部 WI 为 `todo`，无任何 IR 代码落地；`io.nop.stream.core.model.graph` 包不存在。
+- 既有结构事实（分析底账锚点，已抽查复核 2026-11-25）：
+  - `copyForSubtask` 主代码命中 31 个文件（operators 系为主）+ `OperatorChain`/`SerializationRoundTripCopy`。
+  - `dagTopologyHash` 在 `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/model/StreamModel.java`、`StreamModelFingerprint`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/checkpoint/core/RestoreGates.java`。
+  - `InputGate.readMultiChannel`（`core/execution/InputGate.java:731`）逐通道 50ms 阻塞轮询；`InputGateReadLoopBench` 仅有单通道档。
+  - 用户可见消息含审计编号的文件：`DataStreamImpl`、`OverWindowOperator`、`EquiJoinOperator`、`PerKeyOrderedBuffer`、`TaskExecutor`、`JoinSideRecord`、`StreamExecutionEnvironment`（`NopStreamErrors` 已存在）。
+  - `stream.xdef` 位于 `nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/stream/`。
+- 既有测试基线可用（nop-stream 全模块约 4718 个 @Test）；构建验证走 nop-ib 服务（AGENTS.md 约束），最终打包才用 mvn。
+- GraphIR 主设计已过双子 agent 共识（roadmap E3：R1 2B+7M 全修复；R2 0B、2M 修复复核），WI2 人审门视为已过。
+
+## Goals
+
+- WI1–WI10 全部落地或显式 defer（M4 允许 defer），四个里程碑 M1–M4 达成。
+- roadmap Purpose 四条可判定状态成立（IR 纯度门禁、IR 指纹恢复门、copyForSubtask 体系删除、差分钉绿 + DSL/fraud 行为不变）。
+
+## Non-Goals
+
+- checkpoint 协议本体与分布式形态（design §3.8）。
+- 执行路径收敛（LOCAL/DISTRIBUTED 三分叉，归其既有裁决线 roadmap）。
+- 模块边界类遗留（RD-05 等归 r5-successors）、功能声明面归 productization/xdsl-full-coverage roadmaps。
+- 巨型类职责拆分。
+
+## Scope
+
+### In Scope
+
+- roadmap WI1–WI10 全部执行项及其 owner-doc/design 随动更新（E5 文档债随 WI 结清）。
+
+### Out Of Scope
+
+- 见 Non-Goals。
+
+## Execution Plan
+
+### Phase 1 - WI1 前置止血（InputGate 修复 + 基准补盲 + 错误消息去审计编号）
+
+Status: completed
+Targets: `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/InputGate.java`、`nop-benchmark/nop-benchmark-stream/.../InputGateReadLoopBench.java`、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/exceptions/NopStreamErrors.java` 及 E17 锚点文件
+Item Types: `Fix | Proof`
+
+- [x] 修复 `readMultiChannel`：逐通道 50ms 阻塞轮询改为非阻塞轮转 + 统一 park（`InputChannel.readNonBlocking`，经 `read(0,...)` 虚派发保留 RemoteInputChannel 活性检查）；`isFinished()` 通道移出轮转集（对齐等待按既有 `markFinishedChannel` 逻辑处理）
+- [x] `InputGateReadLoopBench` 增加多通道偏斜与已结束通道参数档（新增 `InputGateSkewReadLoopBench`，hot_idle_finished 四档：1_0_0/1_1_0/1_0_1/1_7_1）
+- [x] 新增回归测试：「7 饱和 + 1 已结束」吞吐下界断言（≥ 饱和吞吐的 50%）——`TestInputGateSkewThroughput`（AtomicInteger 修 producer 计数可见性）
+- [x] E17：`NopStreamErrors` 登记错误码并替换用户可见消息中的审计编号。**范围判据（机械可判定）**：仅清理进入**字符串字面量**的命中——异常 message / 错误码 `.param(...)` / `ConnectorParamDescriptor` 描述 / 用户可见 LOG 消息；纯代码注释/javadoc 中的编号不清理（避免 diff 膨胀）。门 = 完成后此 grep 退出为空（UTF-8 误匹配除外）：
+  `grep -rnE '"[^"]*(R5 [A-Z]+-[0-9]|R6 [A-Z]+-[0-9]|F-[0-9][0-9]|C[0-9]-[0-9]{3}|KR-[0-9]|REG-[0-9]|R01 |plan [0-9]{4}|R4-[0-9]+|W-0[0-9]|P-REQ-[0-9]+|CRA 8\.43)[^"]*"' --include='*.java' nop-stream/*/src/main | grep -v 'UTF-8'`
+  命中面横跨 core/runtime/connector 系/cep/flow/rocksdb（2026-11-25 清理前约 30 处字面量命中）
+- [x] 吞吐探针入库：以 JMH 参数档 + 单元回归双形态重建入库（`InputGateSkewReadLoopBench` + `TestInputGateSkewThroughput`）
+- [x] E4 联动：perf-360 `convergence.md` 与 perf-2279 `convergence-r2.md` 已双向补记重开原因与新证据锚点（原裁定在单通道测量范围内维持不变，重开仅限多通道偏斜面）
+
+Exit Criteria:
+
+- [x] 两探针场景（8 通道偏斜 / 7 饱和+1 已结束）吞吐恢复至饱和同量级——`TestInputGateSkewThroughput` 下界断言通过（nop-ib job-2：nop-stream-core 全量 2012 测试 0 failed，该测试 4269ms 含 4 秒测量窗口）
+- [x] 「7 饱和 + 1 已结束」吞吐下界断言测试入库并通过
+- [x] plan 内 E17 门 grep（字符串字面量面）输出为空（2026-11-26 复核）
+- [x] 全部受影响模块 nop-ib check/test 绿（nop-stream-core 2012 测试绿 job-2；runtime 383 绿 2026-11-25；E17 清理后全模块编译绿）
+- [x] owner doc 已同步：`docs-for-ai/03-modules/nop-stream.md` 并发契约段新增「多通道读取扫描语义」条目
+- [x] `ai-dev/logs/` 当日条目已更新
+
+### Phase 2 - WI2 GraphIR 数据模型与 canonical JSON
+
+Status: completed
+Targets: 新包 `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/model/graph/`、金样测试资源
+Item Types: `Feature`
+
+- [x] 定义纯数据 IR 类型（design §3.2 契约）：10 个类型落 `io.nop.stream.core.model.graph`（GraphIR/GraphNode/GraphStream/EdgePartitioning/KeyingSpec/WindowSpec/GraphSourceSpec/GraphSinkSpec/GraphStateDecl/GraphPatternSpec，@DataBean + TreeMap params 保证 map canonical 序）
+- [x] `JsonTool` canonical 序列化 + 金样入库：`sample-ir.golden.json`（序列化实证为字母序属性 + 排序 map；金样经独立 javac/java 环境生成后钉入，round-trip 稳定测试覆盖）
+- [x] IR 纯度门禁双落点：CI 内 `TestGraphIRPurity` + CLI `ai-dev/tools/check-stream-ir-purity.mjs`；红绿实证留档（注入 `io.nop.stream.core.operators.StreamMap` import → exit 1，移除 → exit 0）
+- [x] WI2 人审门：复用 roadmap E3 既有共识（R1 2B+7M 全修复 / R2 0B、2M 修复复核），登记于当日 log
+
+Exit Criteria:
+
+- [x] 金样 JSON 入库且测试通过（nop-ib job-2：`TestGraphIRCanonicalJson` 全绿，含 canonical round-trip 与 params 排序 pin）
+- [x] 门禁脚本存在且红绿实证留档
+- [x] IR 包 import 扫描零违规（10 文件扫描，CLI exit 0）
+- [x] WI2 人审门 E3 共识证据登记于当日 log（11-25.md owner 指令条目 + plan 2591 共识条目）
+- [x] owner doc 随动：`docs-for-ai/03-modules/nop-stream.md` 新增「图 IR（GraphIR）」节（类型清单、设计权威指向、纯度门禁双落点、金样契约）
+- [x] `ai-dev/logs/` 已更新
+
+### Phase 3 - WI3 规范化编译器 normalize()
+
+Status: planned
+Depends: Phase 2
+Targets: `io.nop.stream.core.model.graph` 编译器入口；`nop-stream-flow` `StreamModelDslBuilder` 改线；DataStream API 各方法体改造；金样资源
+Item Types: `Feature | Fix`
+
+- [ ] **双编译通路裁定（Blocker 修复项）**：DSL 路径改线为 `_StreamModel → normalize() → IR`（`StreamModelDslBuilder` 不再作为 DSL 的编译通路——降级为 Java API 内部实现细节或删除，实施时按最小 diff 裁定并留档）；DataStream API 各方法体内直接产出 IR。**两通路等价性以金样互钉**：同一作业的 DSL 写法与 Java API 写法 canonical JSON 逐字节相同
+- [ ] 实现 DSL 模型（flow 纯数据模型）→ IR 的 normalize()：keyBy 摊平进边 partitioning、窗口/注册表内联、默认值显式化、sink 提交协议显式标志、bean/xpl 保留为引用
+- [ ] canonical form 钉：同一语义等价 DSL 写法 normalize 逐字节相同金样入库
+- [ ] 既有 .stream.xml 全量 normalize 快照入库。**文件集定义（可 grep）**：`find . -name '*.stream.xml' -path '*_vfs*' -not -path '*/target/*' -not -path '*nop-lint*'`（nop-lint 的 xdsl-lint 测试夹具非法 DSL 模型，排除；以该命令输出清单入库为钉，2026-11-25 实测 50 个，与 roadmap 口径一致）
+
+Exit Criteria:
+
+- [ ] canonical form 金样测试绿（keyBy 顶点 vs 边 partition 两种写法输出逐字节相同）
+- [ ] DSL 通路与 Java API 通路同一作业 canonical JSON 互钉金样绿
+- [ ] `.stream.xml` 全量清单快照测试绿（清单随测试入库，数量漂移即红）
+- [ ] normalize 为纯函数（无副作用）有测试佐证
+- [ ] normalize 契约与 DslBuilder 改线同步 design/doc 锚点（`graph-ir-and-builder-design.md` §3.7 如措辞需落地化则随动；`docs-for-ai/03-modules/nop-stream.md` DSL 段）
+- [x] `ai-dev/logs/` 已更新
+
+### Phase 4 - WI4 uid 身份与 IR 指纹 v2、恢复门切换
+
+Status: planned
+Depends: Phase 2, Phase 3
+Targets: `stream.xdef`（id 必填，人审面走 E3 双子 agent 共识）、`GraphIRFingerprint`（新）、`RestoreGates`、身份消费面（TaskLocation/PartitionedPlanGenerator/状态路径/ledger/checkpoint fixture）
+Item Types: `Feature | Fix | Decision`
+
+- [ ] **身份消费面切换（live repo 纠偏）**：`stream.xdef` 的节点 `id` 已是必填（`StreamTransformModel id="!string"`，stream.xdef:151-156），**无需 xdef 结构收紧**；实际 gap 是运行时身份用「显示名+出现序号」（E4）而未消费 id。本项=身份消费面从 name+序号切换到已有必填 id（TaskLocation vertexId/operatorId/状态路径/ledger 命名/指标标签）+ Java API 路径确定性派生 id。若实施中发现确需 xdef 变更，才走 E3 人审；design §3.4/§3.6 的「id 必填收紧」措辞按 docs bug 修正
+- [ ] `GraphIRFingerprint = SHA-256(canonicalJson)`，哈希面按 design §3.3（结构+keying+states schema+声明式 participant 标志；bean/xpl 源码不参与）
+- [ ] `RestoreGates` 切换 IR 指纹比对 + 结构差异摘要；旧 `dagTopologyHash` 废止、指纹版本升位显式不兼容。**消费面事实**：`RestoreGates` 经 `StreamModelFingerprint` 间接消费；直接序列化点在 `CheckpointSerDe.java:289,630`——epoch manifest serde 格式随之变更，存量 manifest 兼容处置随 fixture 项一并裁定
+- [ ] 交付身份消费面迁移清单（TaskLocation vertexId、operatorId 来源、状态路径与 ledger 命名、checkpoint fixture 处置）并逐项处置
+- [ ] 存量 checkpoint 迁移工具：go 或显式 defer 并登记 Open Questions
+- [ ] xdef 变更走 E3 双子 agent 对抗审查并留共识证据
+
+Exit Criteria:
+
+- [ ] 正反例测试入库：改边不改名→指纹变且恢复 fail-fast 带差异摘要；同名改显示名→指纹不变恢复通过
+- [ ] 主代码 `dagTopologyHash` 消费面清零
+- [ ] 迁移清单交付且逐项有处置结论
+- [ ] xdef 变更共识证据在当日 log
+- [ ] owner doc 随动：身份/指纹契约更新 `docs-for-ai/03-modules/nop-stream.md` 与 design §3.4/§3.6 措辞纠偏（docs bug 修正）
+- [x] `ai-dev/logs/` 已更新
+
+### Phase 5 - WI5 StreamJobBuilder 唯一装配点 + 算子 Provider 化
+
+Status: planned
+Depends: Phase 4
+Targets: 新 `StreamJobBuilder`/`SubtaskCtx`/OperatorProvider（对照 nop-batch `IBatchLoaderProvider.setup`）、`GraphExecutionPlan`（ParallelismCheckable 三分支改声明属性、deepCopy 移出 plan build）、删除 `copyForSubtask`/`SerializationRoundTripCopy`/`SHAREABLE_LEAF_POOL`/`SimpleStreamOperatorFactory` 序列化分支
+Item Types: `Feature | Fix`
+
+- [ ] `StreamJobBuilder` 消费 IR + 装配上下文产出 Provider 连线图；横切装配（checkpoint 回调、状态绑定、watermark、指标）显式化固定顺序
+- [ ] `ParallelismCheckable` 三分支改声明属性：source/sink shardable 声明 + builder 装配期 bean 类型探测写入 spec（DSL 可覆盖，setup 期不一致 fail-closed）
+- [ ] 删除 `copyForSubtask` 三态重载、`SerializationRoundTripCopy` 与 `SHAREABLE_LEAF_POOL`、`OperatorChain.deepCopy` 序列化路径、`SimpleStreamOperatorFactory` 序列化分支
+- [ ] xdef/IR 声明属性新增（shardable 等）走 E3 人审
+- [ ] Open Question 裁定：SubtaskCtx 是否携带 checkpoint 上下文
+
+Exit Criteria:
+
+- [ ] 全仓 grep `copyForSubtask` 主代码命中=0
+- [ ] 既有并行度>1 测试全绿，含 UDF 实现 `ParallelismCheckable` 的部署门正反例
+- [ ] E3 人审共识证据留档
+- [ ] owner doc 随动：Provider/装配契约更新 `graph-ir-and-builder-design.md` §3.5（如装配顺序细化）与 `docs-for-ai/03-modules/nop-stream.md`
+- [x] `ai-dev/logs/` 已更新
+
+### Phase 6 - WI6 执行路径切换至 IR 驱动、差分钉后摘除旧路径
+
+Status: planned
+Depends: Phase 4, Phase 5
+Targets: LOCAL 与 checkpoint 路径入口、`populateStreamModel`、双 StreamModel 键空间、差分 harness
+Item Types: `Feature | Proof | Fix`
+
+- [ ] 先双跑：v2 路径与旧路径对同一批作业，比对物三件（epoch manifest 逐字段 + 恢复后状态逐 key canonical sorted-key 形式 + 下游 sink 记录序列）逐位一致
+- [ ] 差分 harness 沿用结构 roadmap WI10 方法论与 checkpoint fixture
+- [ ] 差分归零后摘除旧编译入口；`populateStreamModel` 逆推与双键空间废止；`PartitionedPlan` 保留、输入改为 IR + 装配结果
+- [ ] fraud S1/S2 gated 场景 4/4 绿
+
+Exit Criteria:
+
+- [ ] 差分三件全绿留档
+- [ ] 旧入口删除后全量测试绿（nop-ib；收口时 mvn）
+- [ ] fraud S1/S2 gated 场景绿
+- [ ] owner doc 随动：执行路径/管线描述按 IR 驱动改写 `docs-for-ai/03-modules/nop-stream.md`
+- [x] `ai-dev/logs/` 已更新
+
+### Phase 7 - WI7 边 schema 构建期校验（渐进）
+
+Status: planned
+Depends: Phase 3
+Targets: `<schema>` 接入普通管道边、兼容性校验器
+Item Types: `Feature`
+
+- [ ] 相邻边 schema 兼容性校验「有 schema 才校验」，形态对照 batch `.source(model)` 定位 + typed fail-fast
+
+Exit Criteria:
+
+- [ ] schema 不兼容 DSL 构建期报错带定位（测试入库）
+- [ ] 无 schema 管道零行为变化（既有测试不改动全绿）
+- [ ] owner doc 随动：`docs-for-ai/03-modules/nop-stream.md` schema 声明段（如已有描述则核改；否则 `No owner-doc update required` + 理由）
+- [x] `ai-dev/logs/` 已更新
+
+### Phase 8 - WI8 DSL v2 词汇表
+
+Status: planned
+Depends: Phase 5
+Targets: `stream.xdef`（`as`/`input`、多输出 CEP、`<script>`、broadcast 可选）、Guide 归 `nop-stream-migration-guide.md`
+Item Types: `Feature | Decision`
+
+- [ ] 命名流绑定 + 多输出 CEP + 连接器体 `<script>` + broadcast 可选（依赖 WI5）
+- [ ] Open Question 裁定：与现有 `<edges>` 的兼容期（一次性切换 vs 双读一版）
+- [ ] fraud-s1 多输出 CEP 重写：链数 4→1 且行为差分一致
+
+Exit Criteria:
+
+- [ ] fraud-s1 重写后差分一致，链数 4→1 佐证留档
+- [ ] delta 插入节点不触碰位置性边 id（验收测试）
+- [ ] xdef 变更 E3 共识证据
+- [ ] owner doc 随动：DSL v2 词汇表写入 `docs-for-ai/03-modules/nop-stream.md` / user-guide，迁移 Guide 归 `nop-stream-migration-guide.md`
+- [x] `ai-dev/logs/` 已更新
+
+### Phase 9 - WI9 SQL 编译器直出 IR
+
+Status: planned
+Depends: Phase 3
+Targets: `nop-stream-sql` `StreamSqlCompiler`、`<sql>`/`<sqlTransform>` expand 路径
+Item Types: `Feature | Fix`
+
+- [ ] 输出目标改为 GraphIR；expand 路径改走 IR 拼接；XML 回读路径删除
+
+Exit Criteria:
+
+- [ ] 既有 sql 模块测试差分绿
+- [ ] XML 回读路径删除（grep 主代码 0 命中）
+- [ ] owner doc 随动：SQL 编译器输出契约更新 `docs-for-ai/03-modules/nop-stream.md` SQL 段与 design `stream-dsl-design.md` 相关措辞
+- [x] `ai-dev/logs/` 已更新
+
+### Phase 10 - WI10 全量收口与门禁固化
+
+Status: planned
+Targets: CI 三门禁、`docs-for-ai/03-modules/nop-stream.md`、user-guide、`04-reference/source-anchors.md`、design 三档改指向、vision §六随动修订
+Item Types: `Proof | Decision`
+
+- [ ] CI 三门禁：IR 纯度、canonical form 钉、`copyForSubtask` 零命中
+- [ ] 文档收口：module doc + user-guide 按 v2 形态改写；source-anchors STRM 锚点重钉；`core-design.md`/`graph-model-design.md`/`stream-dsl-design.md` 改指向本设计 + design README 阅读顺序；vision §六措辞随动
+- [ ] `./mvnw clean install -T 1C` 全绿
+- [ ] 独立 closure audit
+
+Exit Criteria:
+
+- [ ] 三门禁脚本入库且绿
+- [ ] 上述文档全部更新且 `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
+- [ ] 全量构建绿
+- [ ] 独立 closure audit 证据写入本 plan Closure 段
+
+## Closure Gates
+
+- [ ] WI1–WI10 全部 completed 或显式 defer（defer 项登记 successor/watch-only）
+- [ ] 里程碑 M1–M4 状态行与 WI 状态一致
+- [ ] roadmap Purpose 四条可判定状态逐条验证成立
+- [ ] 三个 Open Questions 全部落裁定并登记
+- [ ] 受影响 owner docs / design 全部同步，doc link checker 0 错
+- [ ] 无被静默降级的 in-scope live defect
+- [ ] 独立 closure audit 完成并记录证据
+- [ ] `./mvnw clean install -T 1C` 全绿（最终打包场景）
+- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
+- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --severity high` 对全部受影响模块（core/runtime/flow/sql/cep/connector 系）退出码 0
+
+## Deferred But Adjudicated
+
+（暂无；WI4 存量 checkpoint 迁移工具、WI8 兼容期两项 Open Question 在对应 Phase 内裁定后落位）
+
+## Non-Blocking Follow-ups
+
+- （执行中登记）
+
+## Closure
+
+Status Note:
+Completed:
+
+Closure Audit Evidence:
+
+- Reviewer / Agent:
+- Evidence:

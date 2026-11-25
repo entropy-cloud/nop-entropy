@@ -497,7 +497,7 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
                             + " written by a previous run in the same output directory. "
                             + "The uncommitted temp data is preserved at " + tempPath
                             + ". Use a fresh output directory or restore from the checkpoint "
-                            + "instead of restarting a new run into a used directory (R6 CON-01)");
+                            + "instead of restarting a new run into a used directory");
         }
 
         if (Files.exists(finalPath)) {
@@ -512,7 +512,7 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
                         .param(ARG_EPOCH_ID, checkpointId)
                         .param(ARG_DETAIL, "File 2PC fresh-run final-file collision: this run's pending epoch "
                                 + checkpointId + " collides with existing final file " + finalPath
-                                + " from a previous run in the same output directory (R6 CON-01)");
+                                + "from a previous run in the same output directory");
             }
             LOG.warn("File 2PC final file already exists for epoch {} at {} — repairing manifest entry {} (recover-safe re-commit)",
                     checkpointId, finalPath, manifestEntryKey);

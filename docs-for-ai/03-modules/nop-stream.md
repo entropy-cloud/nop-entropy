@@ -10,6 +10,10 @@
 
 nop-stream 共 13 个子模块，与 `nop-stream/pom.xml` 的 `<modules>` 一一对应（core / runtime / cep / rocksdb / connector 族 / connector-kafka / format-avro / flow / sql / fraud-example 等）。
 
+## 图 IR（GraphIR）
+
+`io.nop.stream.core.model.graph`（nop-stream-core）是图 IR 的唯一落点：纯数据类型 `GraphIR / GraphNode / GraphStream / EdgePartitioning / KeyingSpec / WindowSpec / GraphSourceSpec / GraphSinkSpec / GraphStateDecl / GraphPatternSpec`。契约（canonical JSON、归一化规则、指纹哈希面、身份）的规范性权威为仓库设计区《nop-stream 图 IR 与装配层设计》（按 docs-for-ai 边界规则不直接链接）。**纯度门禁**：该包对 `io.nop.stream.**.operators`、函数接口、bean 类型零编译依赖——CI 强制点 `TestGraphIRPurity`（同包测试），CLI 门禁脚本 `check-stream-ir-purity.mjs`（仓库工具目录）；canonical JSON 金样 = `TestGraphIRCanonicalJson`（改 IR 结构必须同步升位指纹版本并更新金样）。
+
 ## 能力边界与限制
 
 本节是 nop-stream 当前硬限制的 canonical 位置：
@@ -278,6 +282,8 @@ nop-stream 两条 DB 账本由 `LedgerRetentionConfig`（`io.nop.stream.runtime.
 ## 并发契约
 
 > 唯一设计裁决权威 = 仓库 ai-dev/design/concurrency/stream-core-concurrency-and-resource-envelope.md（平台内部文档——按 docs-for-ai 边界规则不直接链接）。本节只记录用户/运维可见契约。
+
+- **多通道读取扫描语义**：`InputGate.readMultiChannel` 对全部输入通道做**非阻塞轮转**（`InputChannel.readNonBlocking`），整轮空扫后统一 park——空通道/已结束通道不阻塞热通道的消费。行为不变量：多通道偏斜（含「7 饱和 + 1 已结束」）下吞吐与饱和基线同量级；回归门 = `TestInputGateSkewThroughput` 吞吐下界断言 + `InputGateSkewReadLoopBench`（hot_idle_finished 四档 JMH 参数）。
 
 - **enumerator 锁纪律**：`LocalSourceCoordinator` 的 `addReader` / `handleSplitRequest` / `snapshotState` / `close` 全部在 `enumeratorLock` 内互斥——并行 source 启动不出现双份 split 分配或快照撕裂；`enumeratorLock` 为叶锁（锁内禁 I/O / 用户回调 / 再入其他监视器）。
 - **LOCAL 池双守卫**：提交期 Σsubtask > poolSize → typed fail-fast（错误消息带 Σsubtask/poolSize 与处置指引：下调并行度或上调 poolSize；合法的有界小数据作业若在队列不填满即跑完也会被拒——这是显式取舍，互等死锁的危害无界且不可诊断）；运行期 `runLocal` 经有界等待接入（覆盖全部 LOCAL execute 入口），超时 = abort（cancel 全部 task future + 关停执行器 + typed 异常，不悬挂不残留）。配置键 `nop.stream.local.await-completion-timeout-ms`（缺省 300000；`0` = 显式禁用运行期守卫，仅留守卫 a；负值装配期 fail-fast）。

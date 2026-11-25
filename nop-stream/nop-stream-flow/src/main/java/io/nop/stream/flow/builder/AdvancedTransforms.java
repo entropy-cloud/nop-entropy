@@ -1076,7 +1076,7 @@ final class AdvancedTransforms {
         if (!hasWatermarkSupply) {
             LOG.warn("CEP pattern [{}] runs in event-time mode but the pipeline declares no"
                     + " <timestampsAndWatermarks> node — no watermark will ever fire and"
-                    + " matches will never complete (R5 CEP-2)", m.getId());
+                    + " matches will never complete", m.getId());
         }
         Object in = requireSingleInput(upstreamIds, streamRegistry, owner, t);
         if (!(in instanceof KeyedStream)) {
@@ -1184,7 +1184,7 @@ final class AdvancedTransforms {
                             "timestampsAndWatermarks[" + t.getId() + "]")
                     .param(io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL,
                             "at least one of watermarkStrategyBean / timestampAssigner /"
-                            + " watermarkGenerator must be declared (R5 FLOW-4)")
+                            + " watermarkGenerator must be declared")
                     .loc(t.getLocation());
         }
         WatermarkStrategy<T> strategy;

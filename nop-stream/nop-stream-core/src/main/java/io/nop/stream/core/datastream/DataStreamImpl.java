@@ -308,7 +308,7 @@ public class DataStreamImpl<T> implements DataStream<T> {
             throw new StreamException(ERR_STREAM_INVALID_ARG)
                     .param(ARG_DETAIL, "parallelism " + declaredParallelism
                             + " exceeds keyBy maxParallelism " + keyByMaxParallelism
-                            + " (R5 KR-3/REG-7: raise maxParallelism on the state backend"
+                            + " (raise maxParallelism on the state backend"
                             + " or lower the job parallelism)");
         }
         IPartitioner<T> partitioner = new KeySelectorPartitioner<>(key, keyByMaxParallelism);

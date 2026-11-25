@@ -302,7 +302,7 @@ public class StreamExecutionEnvironment {
                             + " module is on the classpath (it ships the services entry), or"
                             + " register a factory via StreamExecutionEnvironment."
                             + "setCheckpointExecutorFactory(...). Refusing to silently fall"
-                            + " back to non-checkpointed LOCAL execution (F-06).");
+                            + "back to non-checkpointed LOCAL execution.");
         }
         return factory;
     }
@@ -515,14 +515,14 @@ public class StreamExecutionEnvironment {
                         throw new StreamException(ERR_STREAM_INVALID_ARG)
                                 .param(ARG_DETAIL, "keyBy maxParallelism drift: graph-frozen "
                                         + graphMaxParallelism + " != configured backend " + configuredMaxParallelism
-                                        + " (R5 KR-3: configure the state backend before keyBy,"
+                                        + " (configure the state backend before keyBy,"
                                         + " or rebuild the graph)");
                     }
                     if (t.getParallelism() > graphMaxParallelism) {
                         throw new StreamException(ERR_STREAM_INVALID_ARG)
                                 .param(ARG_DETAIL, "parallelism " + t.getParallelism()
                                         + " exceeds keyBy maxParallelism " + graphMaxParallelism
-                                        + " (R5 REG-7)");
+                                        + "");
                     }
                 }
             }

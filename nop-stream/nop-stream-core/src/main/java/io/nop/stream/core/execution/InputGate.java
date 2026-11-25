@@ -766,7 +766,15 @@ public class InputGate {
 
                 InputChannel channel = channels.get(channelIndex);
                 try {
-                    StreamElement element = channel.read(CHANNEL_POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                    // Non-blocking poll, not a per-channel blocking wait: a
+                    // blocking poll (CHANNEL_POLL_TIMEOUT_MS) on every empty
+                    // channel serializes the sweep behind idle channels — with
+                    // k idle channels a hot channel gets one consumption
+                    // opportunity per k*50ms, collapsing throughput by 3-4
+                    // orders of magnitude under skew (deep-analysis E8). The
+                    // sweep now polls every channel without waiting and parks
+                    // once (IDLE_PARK_NANOS) after a fully empty sweep.
+                    StreamElement element = channel.readNonBlocking();
                     if (element == null) {
                         if (isChannelEndOfStream(channel)) {
                             // A finished channel will never deliver more

@@ -23,7 +23,7 @@ public interface NopCepConfigs {
                     + "speed and limit the capacity of cache in pure memory. Note: the CEP "
                     + "operator currently only supports the Memory state backend — 'rocksdb' is "
                     + "NOT supported for CEP (SharedBuffer Lockable is not JSON-serializable; the "
-                    + "combination fails fast at deployment, R5 CEP-1).";
+                    + "combination fails fast at deployment).";
 
     @Description("The Config option to set the maximum element number the "
             + "eventsBufferCache of SharedBuffer could hold. "

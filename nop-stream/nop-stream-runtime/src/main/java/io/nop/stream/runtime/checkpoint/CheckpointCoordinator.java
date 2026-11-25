@@ -1151,7 +1151,7 @@ public class CheckpointCoordinator {
             if (pendingCheckpoints.remove(checkpointId, pending)) {
                 standbyDiscardedCheckpoints.incrementAndGet();
                 LOG.warn("Discarding checkpoint {} for job {}: the coordinator degraded to standby "
-                        + "before persist completion - no commit fan-out (C7-011 second-writer guard)",
+                        + "before persist completion - no commit fan-out (second-writer guard)",
                         checkpointId, jobId);
                 recordHistory(new io.nop.stream.runtime.checkpoint.metrics.CheckpointHistoryEntry(
                         checkpointId, io.nop.stream.runtime.checkpoint.metrics.CheckpointHistoryEntry.Status.ABORTED,
@@ -1222,7 +1222,7 @@ public class CheckpointCoordinator {
                 if (!activeAtDispatch || !leaderActive) {
                     standbyDiscardedCheckpoints.incrementAndGet();
                     LOG.warn("Skipping commit fan-out for checkpoint {} on job {}: coordinator "
-                            + "degraded to standby before fan-out execution (C7-011 second-writer guard)",
+                            + "degraded to standby before fan-out execution (second-writer guard)",
                             fanoutCheckpointId, jobId);
                     checkpointSuccessMap.remove(fanoutCheckpointId);
                     return;
@@ -2054,7 +2054,7 @@ public class CheckpointCoordinator {
         this.leaderActive = false;
         for (PendingCheckpoint pending : new ArrayList<>(pendingCheckpoints.values())) {
             try {
-                abortPendingCheckpoint(pending, "coordinator deactivated to standby (C7-011)");
+                abortPendingCheckpoint(pending, "coordinator deactivated to standby");
             } catch (Exception e) {
                 LOG.error("Failed to abort pending checkpoint {} during standby degrade for job {}",
                         pending.getCheckpointId(), jobId, e);

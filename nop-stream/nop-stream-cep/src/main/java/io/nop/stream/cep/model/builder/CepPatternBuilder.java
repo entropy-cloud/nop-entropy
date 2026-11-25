@@ -172,7 +172,7 @@ public class CepPatternBuilder {
             throw new MalformedPatternException(ERR_CEP_MALFORMED_PATTERN)
                     .param(ARG_PATTERN_DETAIL, "part declares windowTime but no quantifier "
                             + "(oneOrMore/times/timesOrMore) — the within window has nothing to "
-                            + "apply to; add a quantifier or remove windowTime (R6 FLOW-01)");
+                            + "apply to; add a quantifier or remove windowTime");
         }
         if (partModel.getSubType() != null) {
             try {

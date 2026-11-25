@@ -651,7 +651,7 @@ public class CepOperator<IN, KEY, OUT>
                         .param(ARG_DETAIL, "CEP operators do not support the RocksDB state"
                                 + " backend (SharedBuffer Lockable is not JSON-serializable and"
                                 + " the RocksDB backend ignores the JavaStreamSerializer"
-                                + " contract) — use the Memory state backend (R5 CEP-1)");
+                                + "contract) — use the Memory state backend");
             }
             this.keyedStateBackend = this.stateBackend.createKeyedStateBackend(effectiveKeyClass);
             // Apply deferred state restore (from checkpoint recovery before open())

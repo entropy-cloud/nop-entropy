@@ -422,7 +422,7 @@ public class TaskManager implements IStreamTaskRpcService {
             nodeMetrics.commitCallerRun();
             LOG.warn("Commit executor already shut down on node {}; running the commit on the "
                             + "caller thread (shutdown drain: running the commit on the caller "
-                            + "thread, C4-012)",
+                            + "thread)",
                     nodeId);
             r.run();
             return;
@@ -993,7 +993,7 @@ public class TaskManager implements IStreamTaskRpcService {
                     .param(ARG_DETAIL, "deployTask stale generation: slot " + taskKey
                             + " already runs fencing epoch " + incumbentForError.getFencingEpoch()
                             + " (newer than this deploy's " + fencingEpoch
-                            + "); the stale deploy is rejected and the healthy task is untouched (R6 CC-02)"));
+                            + "); the stale deploy is rejected and the healthy task is untouched"));
         }
         if (displacedOld[0] != null) {
             LOG.warn("Slot {} displaced older task (attempt={}); fencing old before redeploy",

@@ -43,22 +43,22 @@ public final class FileTwoPhaseCommitSinkConnectorFactory implements IStreamSink
                     ConnectorParamDescriptor.optional("charset", STRING,
                             "text charset name, defaults to UTF-8"),
                     ConnectorParamDescriptor.optional("ledgerRetentionDays", INT,
-                            "plan 2511 C3-002 / R01 epochledger face: manifest retention in days"
+                            "Manifest retention in days"
                                     + " (SSOT ledger-retention-policy §3.1 default 30; 0 disables"
                                     + " manifest pruning)"),
                     ConnectorParamDescriptor.optional("checkpointIntervalMs", INT,
-                            "plan 2511 C3-002: the deployment checkpoint interval used to convert"
+                            "The deployment checkpoint interval used to convert"
                                     + " retention-days into the manifest retention epoch window"
                                     + " (defaults to CheckpointConfig.DEFAULT_CHECKPOINT_INTERVAL)"),
                     ConnectorParamDescriptor.optional("maxEpochLines", INT,
-                            "CRA 8.43 R4-03 W-04: current-epoch line-buffer bound "
+                            "Current-epoch line-buffer bound "
                                     + "(default 100000). invoke fails typed once reached"),
                     ConnectorParamDescriptor.optional("maxPendingEpochs", INT,
-                            "CRA 8.43 R4-03 W-04: uncommitted-epoch stack bound "
+                            "Uncommitted-epoch stack bound "
                                     + "(default 8 — each entry pins a tmp file; saveState fails "
                                     + "typed once reached)"),
                     ConnectorParamDescriptor.optional("manifestLockTimeoutMs", INT,
-                            "CRA 8.43 R4-03 W-06: bounded wait for BOTH manifest-lock levels "
+                            "Bounded wait for BOTH manifest-lock levels "
                                     + "(default 60000ms; cross-JVM exactly-once commit no longer "
                                     + "blocks forever on a hung peer JVM writer)")))
             .maturity(ConnectorMaturity.PRODUCTION)

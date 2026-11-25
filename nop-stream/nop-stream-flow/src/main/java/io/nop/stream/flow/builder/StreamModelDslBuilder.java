@@ -1168,7 +1168,7 @@ public final class StreamModelDslBuilder {
                         .param(ARG_ELEMENT, "edge '" + e.getId() + "'")
                         .param(ARG_DETAIL, "edge '" + e.getId() + "' targets source transform '"
                                 + e.getTo() + "'; sources consume no upstream input — declare the "
-                                + "edge from the source instead (R6 FLOW-02)")
+                                + "edge from the source instead")
                         .loc(e.getLocation());
             }
         }
@@ -1849,7 +1849,7 @@ public final class StreamModelDslBuilder {
             throw new StreamException(ERR_STREAM_INVALID_STATE)
                     .param(ARG_DETAIL, "transforms not reachable from any sink: " + unreachable
                             + " — a misspelled edge id silently drops this subtree from the"
-                            + " compiled pipeline (R5 FLOW-2)");
+                            + " compiled pipeline");
         }
     }
 
@@ -2593,7 +2593,7 @@ public final class StreamModelDslBuilder {
                                 + " differs from the upstream routing parallelism "
                                 + ((DataStreamImpl) stream).getTransformation().getParallelism()
                                 + " — FORWARD routing would concentrate all records on subtask 0"
-                                + " and rescale would split state from traffic (R5 FLOW-5;"
+                                + " and rescale would split state from traffic ("
                                 + " declare equal parallelism)");
             }
             stream.setParallelism(t.getParallelism());

@@ -281,7 +281,7 @@ public class OpsJobManager implements IOpsJobRegistry, AutoCloseable {
                 throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL, "pipelineFactoryClass '" + factoryClass
                         + "' is rejected: factory classes in JDK/internal packages or array "
                         + "descriptors are never valid ClusterPipelineFactory implementations "
-                        + "(F-09a class-loading hardening)");
+                        + "(class-loading hardening)");
             }
         }
     }
@@ -362,7 +362,7 @@ public class OpsJobManager implements IOpsJobRegistry, AutoCloseable {
             clusterRegistry.removeJobTaskAssignments(jobId);
         } catch (Exception e) {
             LOG.error("Failed to remove task assignments for terminal job {} "
-                    + "(assignment-ledger cleanup, C1-006)", jobId, e);
+                    + "(assignment-ledger cleanup)", jobId, e);
         }
         return coordinator;
     }

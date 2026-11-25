@@ -327,7 +327,7 @@ public class JdbcClusterRegistry implements ClusterRegistry {
             return 0;
         }
         if (deleteBatchSize <= 0) {
-            throw new IllegalArgumentException("deleteBatchSize must be > 0 (R01 ledger-retention SSOT): "
+            throw new IllegalArgumentException("deleteBatchSize must be > 0: "
                     + deleteBatchSize);
         }
         if (terminalJobIds.isEmpty() && assignedBefore <= 0) {

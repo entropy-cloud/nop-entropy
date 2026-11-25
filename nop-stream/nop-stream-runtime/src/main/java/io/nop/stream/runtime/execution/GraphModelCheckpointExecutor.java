@@ -1606,7 +1606,7 @@ public class GraphModelCheckpointExecutor {
                                     + " != live routing maxParallelism " + maxParallelism
                                     + " at " + oldLoc
                                     + " — reroute the checkpoint via MaxParallelismReshardMigration"
-                                    + " before restoring (R5 KR-2)");
+                                    + "before restoring");
                 }
             }
         }

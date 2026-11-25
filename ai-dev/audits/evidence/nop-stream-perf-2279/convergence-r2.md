@@ -76,3 +76,8 @@ cep 全量 372/0 绿（含 3 条 focused）。
 Q1 保留项（台账驱动 drain + 浅拷贝）-24~-40% 实测；**Q1b（活迭代收集，JFR 追加轮驱动）在 Q1 基础上再 -35.9%（keys=64×64 总收益 -56.7%）**；Q2 保留项（锁收窄）互卡场景 -12.7% + 病态方差坍缩、revert 1 项（encode-once，边界重跑稳定 +6.4%）、Deferred 1 项（F1 带量化证据）；Q3 保留 1 项（F4 SLIDING -3.5%）、量化关闭 4 项（各带证据）。cep/runtime 全量绿（372/1088）。
 
 收敛性复验：Q1b 后的候选空间——MemoryMapState RMW（bufferEvent 机制本体，每事件 get+put 是 MapState 契约）、TypedNamespaceAndKey equals/lookup（360 已优化至 memoized 形态，剩余为 64-key 轮转下缓存不命中的固有成本）、guava LocalCache connectAccessOrder（360 Deferred 家族）、NFA 本体——均为算法/机制本体或已登记 Deferred，**无单点 ≥2% 低风险可收割项，停止判据成立**。
+
+
+## 重开补记（2026-11-25，graph-ir roadmap WI1 / plan 2591）
+
+上表「InputGate 50ms 轮询 — 量化关闭（吞吐零收益）」已被新证据部分重开：本裁定的基准（`InputGateReadLoopBench`）只有单通道档，不覆盖多通道偏斜；2026-11-24 深度分析 E8 探针实测「7 饱和 + 1 已结束」136 rec/s、「6×200+2×2」仅消费 72 rec/s（deep-analysis E8/D4）。WI1 已实施修复：`readMultiChannel` 逐通道 50ms 阻塞轮询改为非阻塞轮询 + 整轮空扫后统一 park（10ms）。原「信号驱动、饱和档 117ns/op」结论在其测量范围内维持不变。新增偏斜参数档：`InputGateSkewReadLoopBench`（hot_idle_finished 四档）；回归门：`TestInputGateSkewThroughput`。
