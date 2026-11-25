@@ -473,6 +473,9 @@ public final class ServiceCore {
             lane.put("root", root.toString());
             lane.put("depth", queue.queuedDepth(root));
             lane.put("runningCmd", queue.runningCmd(root));
+            BuildJob running = queue.runningJob(root);
+            if (running != null)
+                lane.put("runningJobId", running.id);
             lane.put("pending", queue.pending(root));
             out.add(lane);
         }
@@ -603,6 +606,27 @@ public final class ServiceCore {
         Runtime rt = Runtime.getRuntime();
         m.put("heapUsedMb", (rt.totalMemory() - rt.freeMemory()) / (1024.0 * 1024.0));
         m.put("uptimeMs", clock.getAsLong() - startedAtMillis);
+        // resource face: where the worker budget is being spent and what is left
+        List<Map<String, Object>> lanes = queueLanes();
+        int lanesRunning = 0;
+        for (Map<String, Object> lane : lanes) {
+            if (lane.get("runningCmd") != null)
+                lanesRunning++;
+        }
+        Map<String, Object> resources = new LinkedHashMap<>();
+        resources.put("workerPermitsInUse", budget.activeJobs());
+        resources.put("workerPermitsFree", Math.max(0, budget.permits - budget.activeJobs()));
+        resources.put("lanesRunning", lanesRunning);
+        resources.put("jobsQueuedTotal", Math.max(0, queue.pendingTotal() - lanesRunning));
+        resources.put("serviceThreads", Thread.activeCount());
+        resources.put("heapMaxMb", rt.maxMemory() / (1024.0 * 1024.0));
+        double load = java.lang.management.ManagementFactory.getOperatingSystemMXBean()
+                .getSystemLoadAverage();
+        if (load >= 0)
+            resources.put("systemLoadAverage", load);
+        m.put("resources", resources);
+        // per-lane live facts (root / runningCmd / runningJobId / depth / pending)
+        m.put("lanes", lanes);
         return m;
     }
 }

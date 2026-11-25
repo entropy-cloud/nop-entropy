@@ -53,4 +53,31 @@ public final class ProcessTracker {
         }
         return killed;
     }
+
+    /**
+     * Observability (queue/jobs/health resource face): the live child processes
+     * of {@code root} — direct children only (maven-delegate JVM, junit forks,
+     * resident workers). Counting descendants per poll would walk the whole
+     * process tree on every summary read, so the forked grand-children are NOT
+     * included; {@code processes} is the direct-child count and {@code pids}
+     * their handles. A lane runs one job at a time, so every live process of a
+     * root belongs to that root's running job.
+     */
+    public static Map<String, Object> liveInfo(Path root) {
+        Set<Process> set = LIVE.get(root);
+        java.util.List<Long> pids = new java.util.ArrayList<>();
+        int alive = 0;
+        if (set != null) {
+            for (Process p : set) {
+                if (p.isAlive()) {
+                    alive++;
+                    pids.add(p.pid());
+                }
+            }
+        }
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("childProcesses", alive);
+        m.put("pids", pids);
+        return m;
+    }
 }

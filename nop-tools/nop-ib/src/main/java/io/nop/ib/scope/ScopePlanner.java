@@ -189,17 +189,31 @@ public final class ScopePlanner {
         // trustworthy) — Maven fallback with a reason naming each such module.
         // A changed degraded module is in its own closure, so this covers both
         // "changed degraded module" and "degraded module pulled into scope".
+        //
+        // 2026-11-25 (nop-stream graph-ir work): only a module that will itself
+        // be COMPILED needs trustworthy dependency facts. An upstream module
+        // that is merely carried in the -am closure (unchanged, its classes come
+        // from target/ or the reactor install) does not: its own dependency
+        // closure never feeds this plan's classpath. Falling back for such a
+        // module turned one test request into a full-reactor Maven run.
         for (String moduleId : compileModules) {
             IbModule module = model.module(moduleId);
-            if (module != null && module.isDepsUnresolved())
+            // compileFiles are populated later (see the per-module pass below),
+            // so this test relies on changedModuleIds only: a module is compiled
+            // precisely when its own sources changed.
+            boolean inCompileScope = changedModuleIds.contains(moduleId);
+            if (module != null && module.isDepsUnresolved() && inCompileScope)
                 plan.setFallbackReason("fallback-maven module " + moduleId
                         + ": dependency facts unresolved at refresh (depsUnresolved)"
                         + " — dependency closure not trustworthy, Maven fallback");
+            if (module != null && module.isDepsUnresolved() && !inCompileScope)
+                plan.warn("depsUnresolved module " + moduleId
+                        + " is upstream-only in this plan (not compiled) — fast path kept");
             // 2026-11-20 (nop-rg-vector defect): compilerArgs the fast path cannot
             // mirror (--add-modules jdk.incubator.vector etc.) — silently omitting
             // them makes packages invisible and the compile goes red; fail-safe to
             // Maven instead, reason names the module.
-            if (module != null && module.hasUnsupportedCompilerArgs())
+            if (module != null && module.hasUnsupportedCompilerArgs() && inCompileScope)
                 plan.setFallbackReason("fallback-maven module " + moduleId
                         + ": compilerArgs not mirrorable by fast path (--add-modules etc.)"
                         + " — Maven fallback");

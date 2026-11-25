@@ -21,6 +21,8 @@ public final class ProjectQueue {
     private final Map<Path, Integer> depth = new ConcurrentHashMap<>();
     /** cmd of the job currently executing on the lane (wave 11 observability). */
     private final Map<Path, String> runningCmd = new ConcurrentHashMap<>();
+    /** the job currently executing on the lane — links /v1/queue to /v1/job/{id}. */
+    private final Map<Path, BuildJob> runningJob = new ConcurrentHashMap<>();
 
     /** @return false when the lane is full (caller must reject explicitly). */
     public boolean submit(BuildJob job, Runnable execution) {
@@ -40,9 +42,11 @@ public final class ProjectQueue {
                 if (job.state == BuildJob.State.CANCELLED)
                     return;
                 runningCmd.put(job.repoRoot, job.cmd);
+                runningJob.put(job.repoRoot, job);
                 execution.run();
             } finally {
                 runningCmd.remove(job.repoRoot, job.cmd);
+                runningJob.remove(job.repoRoot, job);
                 depth.compute(job.repoRoot, (k, v) -> v == null ? 0 : v - 1);
             }
         });
@@ -64,6 +68,11 @@ public final class ProjectQueue {
     /** @return cmd of the job executing on this lane, null when idle. */
     public String runningCmd(Path root) {
         return runningCmd.get(root);
+    }
+
+    /** @return the job executing on this lane, null when idle (observability link). */
+    public BuildJob runningJob(Path root) {
+        return runningJob.get(root);
     }
 
     /** All lane roots ever submitted (lanes are never removed). */

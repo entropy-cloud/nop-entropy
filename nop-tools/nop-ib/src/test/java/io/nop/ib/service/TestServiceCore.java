@@ -317,6 +317,62 @@ class TestServiceCore {
         assertEquals("status", capped.get(0).get("cmd"));
     }
 
+    /**
+     * Observability enhancement pin: a RUNNING job's summary carries
+     * {@code phase} (from the lane's ProgressRegistry facts) and a
+     * {@code resource} block (live child JVM count + pids); terminal/queued
+     * summaries carry neither — phase/progress are lane-wide facts and a
+     * non-running job must not present them as its own.
+     */
+    @Test
+    void runningJobSummaryCarriesPhaseAndResource() throws Exception {
+        Path repo = fixtureProject();
+        Path root = repo.toRealPath();
+        ServiceCore core = new ServiceCore(4);
+        JobRegistry registry = core.registry();
+        BuildJob running = registry.create("p", "check", root, List.of(), false);
+        running.state = BuildJob.State.RUNNING;
+        running.startedAt = running.queuedAt + 5;
+
+        ProgressRegistry.update(root, Map.of("phase", "maven-delegate", "cmd", "-pl nop-stream-core"));
+        Map<String, Object> s = running.summary();
+        assertEquals("maven-delegate", s.get("phase"),
+                "running summary exposes the current execution phase");
+        assertTrue(s.containsKey("resource"), "running summary carries the resource block");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> resource = (Map<String, Object>) s.get("resource");
+        assertTrue(((Number) resource.get("childProcesses")).intValue() >= 0);
+        assertNotNull(resource.get("pids"));
+
+        // a terminal job must not borrow the lane's phase facts
+        running.state = BuildJob.State.DONE;
+        running.finishedAt = running.startedAt + 100;
+        Map<String, Object> terminal = running.summary();
+        assertFalse(terminal.containsKey("phase"), "terminal summary has no phase");
+        assertFalse(terminal.containsKey("resource"), "terminal summary has no resource block");
+    }
+
+    /**
+     * Health resource face pin: worker permit accounting is split into
+     * in-use/free, lane and queue counts are exposed, and the per-lane live
+     * facts ride along — a caller can answer "where is the budget spent".
+     */
+    @Test
+    void healthCarriesResourceFace() throws Exception {
+        Path repo = fixtureProject();
+        ServiceCore core = new ServiceCore(4);
+        Map<String, Object> health = core.health();
+        Map<String, Object> resources = (Map<String, Object>) health.get("resources");
+        assertNotNull(resources, "health exposes the resources block");
+        assertEquals(0, ((Number) resources.get("workerPermitsInUse")).intValue());
+        assertEquals(core.health().get("workerBudget"),
+                resources.get("workerPermitsFree"),
+                "free permits = budget - in-use (budget defaults to max(2, cores/2))");
+        assertEquals(0, ((Number) resources.get("lanesRunning")).intValue());
+        assertNotNull(resources.get("serviceThreads"));
+        assertNotNull(health.get("lanes"), "health carries per-lane live facts");
+    }
+
     /** wave 11 observability: lane depth excludes the running job; runningCmd nulls when idle. */
     @Test
     void queueLaneExposesDepthAndRunningCmd() throws Exception {
@@ -351,6 +407,8 @@ class TestServiceCore {
         assertEquals(root.toString(), lane.get("root"));
         assertEquals(1, ((Number) lane.get("depth")).intValue());
         assertEquals("compile", lane.get("runningCmd"));
+        assertEquals(first.id, lane.get("runningJobId"),
+                "lane exposes the running job id — links /v1/queue to /v1/job/{id}");
 
         synchronized (gate) {
             gate.notifyAll();

@@ -158,11 +158,15 @@ public final class ServeHttp {
                         + "error; loop until terminal) and logTail=N (0..500 lines of the job log; "
                         + "logTail/progress appear only when THIS job is running, never while queued)",
                 "GET /v1/jobs?limit=N&state=S", "recent job summaries (exit/durationMs); "
-                        + "state filters queued|running|done|failed|cancelled",
-                "GET /v1/queue", "per-project lanes: {root, depth, runningCmd, pending}; "
-                        + "depth = QUEUED-only count (excludes the running job); "
-                        + "pending = running + queued total",
-                "GET /v1/health", "service vitals",
+                        + "state filters queued|running|done|failed|cancelled; running jobs "
+                        + "add phase (maven-delegate/test/compile) and resource "
+                        + "(childProcesses/pids of the job's live child JVMs)",
+                "GET /v1/queue", "per-project lanes: {root, depth, runningCmd, runningJobId, "
+                        + "pending}; depth = QUEUED-only count (excludes the running job); "
+                        + "pending = running + queued total; runningJobId links to /v1/job/{id}",
+                "GET /v1/health", "service vitals + resources (workerPermitsInUse/Free, "
+                        + "lanesRunning, jobsQueuedTotal, serviceThreads, heapMaxMb, "
+                        + "systemLoadAverage) + per-lane live facts",
                 "DELETE /v1/job/{id}", "cancel a QUEUED or RUNNING job — running cancel kills "
                         + "the registered child process tree (descendants first) and marks the "
                         + "job cancelled (exit=-1); terminal jobs return 409 already-terminal"));

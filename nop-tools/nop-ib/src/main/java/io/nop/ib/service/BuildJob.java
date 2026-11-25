@@ -173,6 +173,12 @@ public final class BuildJob {
     /**
      * Compact summary for GET /v1/jobs (wave 11 observability): facts only, no
      * payload. projectDir is the canonical repo root (the queue lane identity).
+     *
+     * <p>Running jobs additionally carry {@code phase} (current execution stage:
+     * maven-delegate / test / compile — lane-wide ProgressRegistry facts; a
+     * RUNNING job IS the lane runner so they belong to it) and {@code resource}
+     * ({@code childProcesses} + {@code pids} — the live child JVMs this job has
+     * spawned, so a caller can see where the worker budget is being spent).
      */
     public Map<String, Object> summary() {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -197,6 +203,20 @@ public final class BuildJob {
             m.put("durationMs", now - startedAt);
         else
             m.put("durationMs", null);
+        if (state == State.RUNNING) {
+            Map<String, Object> progress = ProgressRegistry.get(repoRoot);
+            if (progress != null) {
+                Object phase = progress.containsKey("phase") ? progress.get("phase")
+                        : progress.get("stage");
+                if (phase != null)
+                    m.put("phase", phase);
+            }
+            try {
+                m.put("resource", ProcessTracker.liveInfo(repoRoot));
+            } catch (Exception e) {
+                // observability must never break the summary; omit the block
+            }
+        }
         return m;
     }
 }
