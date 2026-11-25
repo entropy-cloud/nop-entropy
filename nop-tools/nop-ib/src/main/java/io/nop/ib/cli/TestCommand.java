@@ -297,6 +297,9 @@ public final class TestCommand {
             }
             return failures == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
         }
+        // widened-module batched delegation results (filled below for plan scope)
+        Map<String, TestRun> preBatched = new LinkedHashMap<>();
+
         if (plModules != null && (paths == null || paths.isEmpty()) && explicitClasses.isEmpty()) {
             // -pl module scope, no explicit classes: full suite per module, modules
             // in parallel (design 06 WR-D6 — closes the parallelism gap vs mvn -T 1C)
@@ -358,12 +361,16 @@ public final class TestCommand {
                     try {
                         long t0 = System.currentTimeMillis();
                         // stale model (wave6 audit F3): never fork from stale facts —
-                        // Maven re-reads the live poms and is the only valid executor
-                        TestRun run = staleReason != null
+                        // Maven re-reads the live poms and is the only valid executor.
+                        // 2026-11-25: a widened module already covered by the single
+                        // batched delegation (upstream chain tested once) reuses it.
+                        TestRun batched = preBatched.get(moduleId);
+                        TestRun run = batched != null ? batched
+                                : staleReason != null
                                 ? runMavenModuleTest(engine, module, json, out, err)
                                 : runModuleMaybeCached(engine, cache, forceRun, module,
                                         null, runner, json, out, err, want);
-                        if (staleReason != null)
+                        if (batched == null && staleReason != null)
                             run.kind = "maven-module(model-stale)";
                         run.durationMs = System.currentTimeMillis() - t0;
                         runByModule.put(moduleId, run);
@@ -432,6 +439,93 @@ public final class TestCommand {
         // silently dropped with the plan object
         emitPlanSurface(plan, json, out, log);
 
+        // 2026-11-25 defect (live, graph-ir session): modules whose test products
+        // are missing used to each trigger a serial `mvn -pl :X -am test` delegation,
+        // and every -am rebuilt AND re-tested the whole upstream chain, so N wiped
+        // modules cost O(N × upstream) Maven work — measured worse than one parallel
+        // reactor (nop-stream-runtime's 383-test suite re-ran under every downstream
+        // module's delegation; jobs ran 20+ minutes). Batch them into ONE delegation
+        // with -T 1C. Applies to BOTH dispatch branches (-pl scope and plan scope),
+        // so it is computed here, before the branch split.
+        if (explicitClasses.isEmpty()) {
+            List<String> candidateModules = new ArrayList<>();
+            if (plModules != null && (paths == null || paths.isEmpty())) {
+                for (String artifactId : plModules.split(",")) {
+                    String id = artifactId.trim();
+                    if (id.startsWith(":"))
+                        id = id.substring(1);
+                    candidateModules.add(id);
+                }
+            } else if (plModules == null && !plan.getFullTestModules().isEmpty()) {
+                // reuse the plan computed above: a second plan() here diverged once
+                // the batched delegation refreshed the unit indexes, so the keys
+                // never matched and every module re-delegated anyway.
+                candidateModules.addAll(plan.getFullTestModules());
+            }
+            List<String> widenedSelectors = new ArrayList<>();
+            for (String moduleId : candidateModules) {
+                IbModule module = model.module(moduleId);
+                if (module == null || "true".equals(module.getSurefireSkipTests()))
+                    continue;
+                if (module.getTestSourceDir() == null
+                        || !Files.isDirectory(engine.getRepoRoot().resolve(module.getTestSourceDir())))
+                    continue;
+                Path testProducts = module.getTestOutputDir() != null
+                        ? engine.getRepoRoot().resolve(module.getTestOutputDir()) : null;
+                if (testProducts == null || !Files.isDirectory(testProducts))
+                    widenedSelectors.add(":" + moduleId);
+            }
+            if (widenedSelectors.size() > 1) {
+                MavenFallback batchFallback = new MavenFallback(engine.getRepoRoot(),
+                        java.time.Duration.ofMinutes(30));
+                StringBuilder bmout = new StringBuilder();
+                StringBuilder bmerr = new StringBuilder();
+                int bcode = batchFallback.delegate("-pl " + String.join(",", widenedSelectors)
+                        + " -am test -q -T 1C", bmout, bmerr);
+                int bExit = bcode == MavenFallback.EXIT_LOCK_TIMEOUT ? Commands.EXIT_LOCK_TIMEOUT
+                        : (bcode == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED);
+                for (String moduleId : candidateModules) {
+                    String sel = ":" + moduleId;
+                    if (!widenedSelectors.contains(sel))
+                        continue;
+                    TestRun run = new TestRun(moduleId, null);
+                    run.kind = "maven-batched";
+                    run.exitCode = bExit;
+                    run.output = bmout.toString();
+                    if (bmerr.length() > 0)
+                        run.warnings.add("maven delegation stderr: " + bmerr.toString().trim());
+                    run.summary = extractSummaries(bmout.toString());
+                    if (run.summary.isEmpty()) {
+                        int[] reported = surefireReportsSummary(model, List.of(moduleId));
+                        if (reported != null)
+                            run.summary.add(reported);
+                    }
+                    preBatched.put(moduleId, run);
+                }
+                if (bmerr.length() > 0 || bcode != 0) {
+                    String line = json ? JsonOut.write(Map.of("batchedFallback", Map.of(
+                            "modules", widenedSelectors.size(), "exit", bExit)))
+                            : "[nop-ib] batched maven fallback for " + widenedSelectors.size()
+                                    + " widened modules, exit=" + bExit;
+                    out.println(line);
+                    log.line(line);
+                }
+            }
+        }
+
+
+        if (plan.requiresMavenFallback() && !preBatched.isEmpty()) {
+            // 2026-11-25: a batched widened-module delegation already ran the whole
+            // upstream chain once with -T 1C; re-delegating here would repeat it.
+            int batchFailures = 0;
+            for (TestRun run : preBatched.values()) {
+                report(engine, run, json, out, log);
+                if (run.exitCode != Commands.EXIT_OK)
+                    batchFailures++;
+            }
+            return batchFailures == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
+        }
+
         if (plan.requiresMavenFallback()) {
             // guard (wave6 audit F7): an empty change set with a fallback
             // requirement used to crash on changed.get(0) — with nothing changed
@@ -452,8 +546,11 @@ public final class TestCommand {
             StringBuilder merr = new StringBuilder();
             // 2026-11-20: -pl 选择器统一走 MavenFallback.plSelectors（:artifactId 形态，
             // 裸名会被 Maven 解析为相对路径项目而报 do not exist）
+            // 2026-11-25: enable Maven parallel builds so the single reactor pass
+            // over the upstream chain is not serialized (the old serial -pl -am
+            // shape made N-module fallbacks slower than plain `mvn -T 1C test`)
             int code = fallback.delegate("-pl " + MavenFallback.plSelectors(fallbackModules)
-                    + " -am test -q", mout, merr);
+                    + " -am test -q -T 1C", mout, merr);
             // 2026-11-22 live audit: on failure the delegation output must ride
             // in the JSON (see CompileCommand.outputTail) — exit 1 with no
             // output left the agent unable to self-correct
@@ -515,9 +612,17 @@ public final class TestCommand {
                 Path testProducts = module.getTestOutputDir() != null
                         ? engine.getRepoRoot().resolve(module.getTestOutputDir()) : null;
                 if (testProducts == null || !java.nio.file.Files.isDirectory(testProducts)) {
-                    // widened module without test products: surefire:test has nothing to
-                    // run — delegate a real module build+test to Maven (zero-fake-green)
-                    TestRun run = runMavenModuleTest(engine, module, json, out, err);
+                    // widened module without test products: consume the batched
+                    // delegation result when available (upstream chain tested once);
+                    // fall back to the per-module delegation only for the single-
+                    // module case (batching there would add no upstream savings)
+                    TestRun run = preBatched.get(moduleId);
+                    if (run == null) {
+                        run = runMavenModuleTest(engine, module, json, out, err);
+                    } else {
+                        run.kind = "maven-batched";
+                        recordLastFailed(engine, moduleId, run);
+                    }
                     runs.add(run);
                     reportProgress(engine, planTotal, planDone);
                     if (run.exitCode != Commands.EXIT_OK)

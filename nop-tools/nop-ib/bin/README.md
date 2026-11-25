@@ -119,6 +119,8 @@ curl -s http://127.0.0.1:8188/v1/queue               # 各项目 lane：depth/ru
 ~/nop-ib/bin/ib test -pl :module-name                  # 单模块测试（默认先自动增量编译；--no-compile 关闭）
 ~/nop-ib/bin/ib compile --paths <file...>              # 仅编译
 ~/nop-ib/bin/ib clean -pl :module-name                 # mvn-clean 同义面 + 索引/缓存失效
+~/nop-ib/bin/ib clean --paths <changed-file>...        # 只清这些路径所属模块；无法映射=用法错误
+#   -pl 与 --paths 二选一；都不给 = 全仓清理（显式意图才允许）
 ~/nop-ib/bin/ib mvn -pl :module-name install           # 白名单透传：install/package/clean/dependency:*/surefire:*
                                                        # 注意 `test` 不在白名单；直接 surefire:test 若 pom 用
                                                        # jacoco argLine，需附 -DjacocoArgLine= 占位

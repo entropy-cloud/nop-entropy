@@ -133,4 +133,66 @@ class TestCleanCommand {
         assertTrue(Files.exists(engine.getRepoRoot().resolve("modA/target/classes")),
                 "nothing was deleted under a stale model");
     }
+
+    /**
+     * 2026-11-25 regression: {@code clean --paths <file>} used to ignore the
+     * paths entirely and fall through to the no-selection default, wiping the
+     * whole reactor. Paths must now select their owning modules.
+     */
+    @Test
+    void pathsSelectOwningModulesOnly() throws Exception {
+        IbEngine engine = setup(false);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        int code = CleanCommand.clean(engine, null,
+                List.of("modA/src/main/java/A.java", "modA/pom.xml"), false,
+                new java.io.PrintStream(out), new java.io.PrintStream(out));
+        assertEquals(0, code);
+        assertFalse(Files.exists(engine.getRepoRoot().resolve("modA/target/classes")),
+                "path-selected module target must be gone");
+        assertTrue(Files.exists(engine.getRepoRoot().resolve("modB/target/classes")),
+                "module not named by any path must stay");
+        assertNull(engine.index("modA"));
+        assertTrue(engine.index("modB") != null);
+    }
+
+    /** a path outside every reactor module is a loud usage error, not a full clean. */
+    @Test
+    void unmappablePathIsUsageErrorNoWipe() throws Exception {
+        IbEngine engine = setup(false);
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        int code = CleanCommand.clean(engine, null, List.of("outside/dir/Foo.java"), false,
+                new java.io.PrintStream(err), new java.io.PrintStream(err));
+        assertEquals(3, code, "unmappable path is a usage error");
+        assertTrue(err.toString().contains("cannot map path"), "error names the cause");
+        assertTrue(Files.exists(engine.getRepoRoot().resolve("modA/target/classes")),
+                "nothing deleted — the old code silently wiped the whole reactor here");
+        assertTrue(Files.exists(engine.getRepoRoot().resolve("modB/target/classes")));
+    }
+
+    /** absolute paths resolve against the repo root. */
+    @Test
+    void absolutePathSelectsOwningModule() throws Exception {
+        IbEngine engine = setup(false);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        int code = CleanCommand.clean(engine, null,
+                List.of(engine.getRepoRoot().resolve("modB/src/B.java").toString()), false,
+                new java.io.PrintStream(out), new java.io.PrintStream(out));
+        assertEquals(0, code);
+        assertTrue(Files.exists(engine.getRepoRoot().resolve("modA/target/classes")),
+                "modA untouched");
+        assertFalse(Files.exists(engine.getRepoRoot().resolve("modB/target/classes")),
+                "modB cleaned via absolute path");
+    }
+
+    /** -pl and --paths together are an ambiguous selection: usage error. */
+    @Test
+    void plAndPathsTogetherIsUsageError() throws Exception {
+        IbEngine engine = setup(false);
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        assertEquals(3, CleanCommand.clean(engine, "modA", List.of("modB/pom.xml"), false,
+                new java.io.PrintStream(err), new java.io.PrintStream(err)),
+                "mixed selection is a usage error");
+        assertTrue(Files.exists(engine.getRepoRoot().resolve("modA/target/classes")));
+        assertTrue(Files.exists(engine.getRepoRoot().resolve("modB/target/classes")));
+    }
 }

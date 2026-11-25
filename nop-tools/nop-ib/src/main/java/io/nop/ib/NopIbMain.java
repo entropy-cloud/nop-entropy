@@ -222,7 +222,7 @@ public class NopIbMain {
                 case "cache":
                     return Commands.cache(engine, positional, out, json);
                 case "clean":
-                    return CleanCommand.clean(engine, plModules, json, out, err);
+                    return CleanCommand.clean(engine, plModules, positional, json, out, err);
                 case "classpath":
                     return ClasspathCommand.classpath(engine, cpModule, cpScope, cpFormat,
                             cpArgFile, json, out, err);
