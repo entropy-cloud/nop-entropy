@@ -83,7 +83,7 @@ class TestStreamOpsAuthAndClassLoading {
             StreamException ex = assertThrows(StreamException.class,
                     () -> OpsJobManager.validateFactoryClassName(hostile),
                     "hostile factory class must be rejected by the name guard: " + hostile);
-            assertTrue(String.valueOf(ex).contains("F-09a"),
+            assertTrue(String.valueOf(ex).contains("class-loading hardening"),
                     "rejection cites the hardening rule: " + ex);
         }
         assertThrows(StreamException.class,

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -165,7 +166,7 @@ public class TestTeamTaskSchedulerDaemonScanInsulation {
         assertDoesNotThrow(round::run, "the scan task body must not let an Error escape");
         assertTrue(store.errorFired(), "the injected Error must actually have been reached");
 
-        long warns = logAppender.list.stream()
+        long warns = new ArrayList<>(logAppender.list).stream()
                 .filter(e -> e.getFormattedMessage().contains("periodic scan failed"))
                 .count();
         assertTrue(warns >= 1, "the failed scan round must be observable via the warn log");
