@@ -9,11 +9,10 @@ package io.nop.spring.delta.beans;
 
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.util.StringHelper;
-import io.nop.core.initialize.CoreInitialization;
-import io.nop.spring.delta.SpringDeltaErrors;
 import io.nop.core.lang.xml.XNode;
 import io.nop.core.module.ModuleManager;
 import io.nop.core.resource.IResource;
+import io.nop.spring.delta.SpringDeltaVfsDiscovery;
 import io.nop.xlang.xdsl.DslNodeLoader;
 import io.nop.xlang.xdsl.XDslExtendResult;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
@@ -36,12 +35,9 @@ public class NopBeansAutoConfiguration {
         @Override
         public void registerBeanDefinitions(AnnotationMetadata importingClassMetadata,
                                             BeanDefinitionRegistry registry) {
-            // 4.4-C4-004（plan 2562 裁定 G）：预初始化守卫——未初始化时 typed 拒绝
-            // （rule 24 fail-fast 缺省）。爆破半径显式登记：variant-A 纯 SpringApplication.run
-            // 应用（SpringDemoMain 形态，无预初始化）现以静默空 discovery 启动，修复后启动失败。
-            if (!CoreInitialization.isInitialized()) {
-                throw new NopException(SpringDeltaErrors.ERR_SPRING_DELTA_CORE_NOT_INITIALIZED);
-            }
+            // spring-delta 独立装配 VFS 并发现模块资源，不依赖 CoreInit。
+            // 装配期回调早于宿主的 ApplicationStartedEvent，等待平台初始化只会得到空发现。
+            SpringDeltaVfsDiscovery.ensureInitialized();
 
             List<IResource> resources = ModuleManager.instance().findModuleResources(false,"/beans", "beans.xml");
             if (resources.isEmpty())

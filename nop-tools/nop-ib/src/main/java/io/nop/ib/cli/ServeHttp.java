@@ -137,7 +137,7 @@ public final class ServeHttp {
         m.put("run", Map.of(
                 "method", "POST /v1/run",
                 "body", Map.of("projectDir", "repo root | module dir | symlink (normalized to one lane)",
-                        "cmd", "status|plan|compile|test|check|model|clean|mvn",
+                        "cmd", "status|plan|compile|test|check|model|clean|mvn|classpath",
                         "args", "CLI arg list, e.g. [\"--paths\",\"src/Foo.java\",\"--json\"]",
                         "wait", "true (blocking) | false (returns job id)",
                         "clientRequestId", "optional idempotency key; a retry with the same "

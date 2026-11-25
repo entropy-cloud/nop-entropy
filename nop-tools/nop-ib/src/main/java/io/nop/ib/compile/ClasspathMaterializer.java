@@ -33,10 +33,24 @@ public final class ClasspathMaterializer {
 
     /** test-compile classpath: test output first, then main output, then all deps. */
     public Materialized testClasspath(IbModule module) {
-        return materialize(module, true);
+        return materialize(module, true, false);
+    }
+
+    /**
+     * main + runtime dependencies, without test outputs or test-scoped deps.
+     * This is the classpath an application main class needs at launch time
+     * (dev-launcher), where runtime-only artifacts such as metrics exporters
+     * must be present.
+     */
+    public Materialized runtimeClasspath(IbModule module) {
+        return materialize(module, false, true);
     }
 
     private Materialized materialize(IbModule module, boolean test) {
+        return materialize(module, test, false);
+    }
+
+    private Materialized materialize(IbModule module, boolean test, boolean includeRuntime) {
         List<String> entries = new ArrayList<>();
         List<String> missing = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
@@ -84,7 +98,7 @@ public final class ClasspathMaterializer {
                 continue;
             }
             boolean compileScope = "compile".equals(scope) || "provided".equals(scope)
-                    || ("runtime".equals(scope) && test)
+                    || ("runtime".equals(scope) && (test || includeRuntime))
                     || (test && !"provided".equals(scope) && !"system".equals(scope));
             if (!compileScope)
                 continue;

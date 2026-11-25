@@ -271,6 +271,31 @@ view.xml 到 JSON 的翻译由 `nop-web` 模块的 xpl 模板完成：
 - `DaoMetricsImpl`：同时写 Micrometer（`GlobalMeterRegistry`）与 `GlobalStatManager`；`IOrmMetrics` 提供 session/load/save/update/delete 计数；`ITransactionMetrics` 提供事务 open/success/failure。
 - **现状边界**：`lastSlowParameters` 无生产 setter，慢查询捕获尚未接线；无 N+1 检测、SQL 审计、OTel tracing（全仓无 OTel 依赖）。这些缺口与补全方向见 `observability-defaults.md`。
 
+## 免打包调试启动（IDEA 式 classpath 运行）
+
+调试态不生成应用 jar：应用 classes 直接来自模块 classes 输出目录，依赖以只读方式解析成有序 classpath。由 `ib classpath --format argfile` 生成 Java argfile（JEP 293）规避 Windows 命令行长度限制；启动/停止由 `~/nop-ib/bin/ib-run-dev` 薄脚本维护 PID，不是 nop-ib 的构建作业。
+
+```bash
+# Spring Boot：runtime classpath + 可选 JDWP 调试端口
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo io.nop.demo.spring.SpringDemoMain \
+    --debug-port 5005 --port 8080
+
+# Quarkus：复用既有 fast-jar（augmentation 唯一允许的预打包），启动前只读预检
+~/nop-ib/bin/ib-run-dev nop-demo/nop-quarkus-demo io.nop.demo.quarkus.QuarkusDemoMain \
+    --framework quarkus --port 8080
+
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo --status
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo --restart
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo --stop
+```
+
+要点：
+
+- Spring 的 classpath 必须含 `runtime` 作用域依赖（如 metrics exporter），否则启动期 `NoClassDefFoundError`；
+- 两个框架都必须从**干净 cwd** 启动，否则 `src/main/resources/_vfs` 会被扫成文件资源并与 jar 内资源冲突（`nop.err.core.resource.duplicate-vfs-resource`）；
+- Quarkus 预检确认 `quarkus-run.jar`、`generated-bytecode.jar`、`quarkus-application.dat` 存在且未比源码/pom 更旧，不满足时须重跑 augmentation；
+- PID、日志、argfile、端口记录位于 `<仓库根>/_tmp/nop-ib/dev/<module>/`；`ib classpath` 单独调用见 `./incremental-build.md`。
+
 ## 启动与调试 Quarkus 应用
 
 Nop 平台的 `*-app` 模块基于 Quarkus。以 `nop-code-app` 为例：

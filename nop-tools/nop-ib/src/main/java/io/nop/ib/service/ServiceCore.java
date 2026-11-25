@@ -42,7 +42,10 @@ public final class ServiceCore {
             Set.of("status", "plan", "compile", "test", "check", "model", "clean",
                     // wave 11 item 2: whitelisted real-Maven passthrough —
                     // same lane, so mvn jobs serialize against test/check jobs
-                    "mvn");
+                    "mvn",
+                    // read-only classpath export (dev launcher): still goes
+                    // through the same lane to reuse the shared model cache
+                    "classpath");
 
     private final JobRegistry registry = new JobRegistry();
     private final ProjectQueue queue;

@@ -5,11 +5,13 @@ import io.nop.ib.cli.CleanCommand;
 import io.nop.ib.cli.CompileCommand;
 import io.nop.ib.cli.Commands;
 import io.nop.ib.cli.MvnCommand;
+import io.nop.ib.cli.ClasspathCommand;
 import io.nop.ib.cli.ServeCommand;
 import io.nop.ib.cli.TestCommand;
 import io.nop.ib.engine.IbEngine;
 
 import java.io.PrintStream;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,12 +29,12 @@ public class NopIbMain {
 
     public static final String[] COMMANDS = {
             "status", "plan", "compile", "test", "check",
-            "explain", "model", "serve", "cache", "bench", "clean", "mvn"
+            "explain", "model", "serve", "cache", "bench", "clean", "mvn", "classpath"
     };
 
     private static final List<String> IMPLEMENTED =
             List.of("status", "plan", "explain", "model", "cache", "compile", "test", "check",
-                    "serve", "bench", "clean");
+                    "serve", "bench", "clean", "classpath");
 
     public static void main(String[] args) {
         int code = run(args, System.out, System.err);
@@ -126,6 +128,10 @@ public class NopIbMain {
         // wave 11: test defaults to a pre-compile (same channel as check);
         // --no-compile restores the v1 dispatch-without-compile behavior
         boolean noCompile = false;
+        String cpModule = null;
+        String cpScope = "main";
+        String cpFormat = "raw";
+        Path cpArgFile = null;
         List<String> explicitClasses = new ArrayList<>();
         List<String> positional = new ArrayList<>();
         for (int i = 1; i < args.length; i++) {
@@ -158,6 +164,14 @@ public class NopIbMain {
                 forceRun = true;
             } else if ("--no-compile".equals(arg)) {
                 noCompile = true;
+            } else if ("--module".equals(arg) && i + 1 < args.length) {
+                cpModule = args[++i];
+            } else if ("--scope".equals(arg) && i + 1 < args.length) {
+                cpScope = args[++i];
+            } else if ("--format".equals(arg) && i + 1 < args.length) {
+                cpFormat = args[++i];
+            } else if ("--out".equals(arg) && i + 1 < args.length) {
+                cpArgFile = Paths.get(args[++i]);
             } else if ("--fork-parallelism".equals(arg)) {
                 // legacy flag: one-fork-per-class execution was replaced by the
                 // persistent worker pool (design 06) — reject loudly instead of
@@ -209,6 +223,9 @@ public class NopIbMain {
                     return Commands.cache(engine, positional, out, json);
                 case "clean":
                     return CleanCommand.clean(engine, plModules, json, out, err);
+                case "classpath":
+                    return ClasspathCommand.classpath(engine, cpModule, cpScope, cpFormat,
+                            cpArgFile, json, out, err);
                 default:
                     err.println("not yet implemented: command '" + cmd + "'");
                     return 3;
@@ -228,6 +245,7 @@ public class NopIbMain {
         out.println("usage: nop-ib <command> [options]");
         out.println("commands: " + String.join(" | ", COMMANDS));
         out.println("common options: --json, --allow-partial, --paths <paths>, --no-compile (test only)");
+        out.println("classpath: --module <artifactId|basedir> [--scope main|test|runtime] [--format raw|argfile] [--out <path>]");
         out.println("test/check: green-result cache ON by default (cached runs disclose cached:true); --no-cache run-always, --force bypass a hit");
         out.println("implemented (wave 1): status plan explain model cache");
         out.println("try 'nop-ib --version'");

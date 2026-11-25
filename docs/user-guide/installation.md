@@ -49,9 +49,18 @@ gradlew buildPlugin
 * 平台内置了一个演示程序，使用H2内存数据库，可以直接启动运行
 
 ```shell
-cd nop-demo/nop-quarkus-demo/target
-java -Dquarkus.profile=dev -jar nop-quarkus-demo-2.0.0-SNAPSHOT-runner.jar
+cd nop-demo/nop-quarkus-demo
+java -Dquarkus.profile=dev -jar target/quarkus-app/quarkus-run.jar
 ```
+
+开发期还可不打包直接启动（应用 classes 走 classpath，不生成应用 jar）：
+
+```shell
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo io.nop.demo.spring.SpringDemoMain --debug-port 5005
+~/nop-ib/bin/ib-run-dev nop-demo/nop-quarkus-demo io.nop.demo.quarkus.QuarkusDemoMain --framework quarkus
+```
+
+详见[调试与诊断](../../docs-for-ai/02-core-guides/debugging-and-diagnostics.md)与[增量编译与测试](../../docs-for-ai/02-core-guides/incremental-build.md)。
 
 > 如果不指定profile=dev，则会以prod模式启动。prod模式下需要配置application.yaml中的数据库连接，缺省使用本机的MySQL数据库
 
