@@ -22,6 +22,7 @@
         <module>nop-maven-shaded-plugin</module>
         <module>nop-xlang-debugger</module>
         <module>nop-xlang-debug-web</module>
+        <module>nop-devtools-gateway</module>
     </modules>
 
 </project>

@@ -492,3 +492,7 @@ private LitemallCart findByProduct(String userId, String productId, IServiceCont
 - `./ioc-and-config.md`
 - `./testing.md`
 - `../04-reference/source-anchors.md`
+
+## Flux DevTools 网关
+
+前端低代码渲染器（nop-chaos-flux）调试内核与 Java 平台的服务端通道，模块 `nop-dev-tools/nop-devtools-gateway`：M0 冻结协议（RPC envelope / 拦截帧 / 会话）的 Java 承载面。架构决策与权限位矩阵见模块内 javadoc（`DevToolsGatewayRuntime` / `DevToolsPermissions` 类注释）。协议 canonical schema 在 nop-chaos-flux 仓库 `packages/nop-debugger/protocol/`；开关 `nop.devtools.gateway.enabled` 默认关闭。
