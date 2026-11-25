@@ -47,14 +47,71 @@ public final class CompileCommand {
 
     /** shared body; when invoked from {@code check} the caller's run log receives
      *  the compile section (one durable record per CLI invocation). */
+/**
+     * design 12 §2.1: expand an explicit {@code --paths} scope to the union of the
+     * named files and every uncommitted working-tree {@code .java} inside their
+     * owning modules. {@code --paths} narrows test dispatch selection, never the
+     * compile coverage — the correctness premise "tests run on products of the
+     * current sources" must not be breakable by an explicit narrow scope.
+     *
+     * <p>Graceful degradation: outside a git repo (test fixtures) {@code git}
+     * fails and the scope stays exactly the caller's paths — documented behavior,
+     * the caller owns range responsibility there.
+     *
+     * @return sorted union of the original paths and the working-tree additions
+     */
+    static List<String> expandScopeToWorkingTree(IbEngine engine, IbModel model,
+                                                 List<String> paths,
+                                                 io.nop.ib.engine.SourceSnapshot snapshot,
+                                                 io.nop.ib.cli.RunLog log) {
+        java.util.LinkedHashSet<String> modules = new java.util.LinkedHashSet<>();
+        for (String raw : paths) {
+            String rel = raw;
+            try {
+                java.nio.file.Path abs = engine.getRepoRoot().resolve(raw).normalize();
+                rel = engine.getRepoRoot().relativize(abs).toString();
+            } catch (Exception e) {
+                // keep the raw form; moduleForPath will miss and skip it
+            }
+            IbModule owner = model.moduleForPath(rel);
+            if (owner != null)
+                modules.add(owner.getArtifactId());
+        }
+        if (modules.isEmpty())
+            return paths;
+
+        java.util.TreeSet<String> union = new java.util.TreeSet<>(paths);
+        int added = 0;
+        // design 12 §2.1: dirty detection is ib's own stat-prefilter + FastHash
+        // snapshot — no git dependency; works identically in non-git directories
+        io.nop.ib.engine.SourceSnapshot.Result result =
+                snapshot.scan(model, modules);
+        for (String changed : result.dirtyFiles()) {
+            if (union.contains(changed))
+                continue;
+            union.add(changed);
+            added++;
+        }
+        if (added > 0 && log != null)
+            log.line("[nop-ib] scope expanded: +" + added + " working-tree file(s) beyond --paths");
+        return new ArrayList<>(union);
+    }
+
     static int runCompile(IbEngine engine, List<String> paths, String plModules,
                           String onFallback, boolean allowPartial, boolean json,
                           PrintWriter out, PrintWriter err, RunLog log) {
         IbModel model = engine.model();
         List<String> changed;
-        if (paths != null && !paths.isEmpty())
-            changed = paths;
-        else if (plModules != null) {
+        io.nop.ib.engine.SourceSnapshot snapshotRef = null;
+        if (paths != null && !paths.isEmpty()) {
+            // design 12 §2.1: --paths narrows test DISPATCH selection, never the
+            // compile COVERAGE. Working-tree modifications inside the named paths'
+            // modules must compile too, or tests run on stale bytecode (silent
+            // fake green when ABI-compatible; NoSuchMethodError red otherwise —
+            // both observed live on 2026-11-25).
+            snapshotRef = new io.nop.ib.engine.SourceSnapshot(engine);
+            changed = expandScopeToWorkingTree(engine, model, paths, snapshotRef, log);
+        } else if (plModules != null) {
             // -pl <artifactIds>: compile every changed+existing main source of the
             // modules (v1 semantics: explicit module scope = module-compile request)
             changed = new ArrayList<>();
@@ -105,7 +162,18 @@ public final class CompileCommand {
                 return Commands.EXIT_OK;
             }
         } else {
-            changed = GitChanges.changedPaths(engine.getRepoRoot());
+            // design 12 §2.2: bare command change set = snapshot dirty set over the
+            // whole reactor (owner directive: no git dependency). Deleted paths are
+            // included: they drive the I4 product sweep in the executor.
+            io.nop.ib.engine.SourceSnapshot snapshot = new io.nop.ib.engine.SourceSnapshot(engine);
+            List<String> moduleIds = new ArrayList<>();
+            for (IbModule m : model.getModules())
+                moduleIds.add(m.getArtifactId());
+            io.nop.ib.engine.SourceSnapshot.Result scan = snapshot.scan(model, moduleIds);
+            changed = new ArrayList<>();
+            changed.addAll(scan.dirtyFiles());
+            changed.addAll(scan.deletedFiles());
+            snapshotRef = snapshot;
         }
 
         PlanResult plan = engine.planner().plan(changed, engine.stalenessReason(), allowPartial);
@@ -116,6 +184,9 @@ public final class CompileCommand {
                 "compileModulesTotal", plan.getCompileModules().size()));
         Map<String, Object> feedback = new LinkedHashMap<>();
         feedback.put("ok", true);
+        if (paths != null && !paths.isEmpty() && changed.size() > paths.size())
+            // design 12 §2.2: scope expansion must be visible to programmatic callers
+            feedback.put("scopeExpanded", changed.size() - paths.size());
 
         if (plan.requiresMavenFallback()) {
             if ("fail".equals(onFallback)) {
@@ -170,6 +241,11 @@ public final class CompileCommand {
             log.line(line);
             if (!merr.isEmpty())
                 log.line("[mvn stderr] " + merr);
+            // design 12 §2.4: a successful Maven delegation made every dirty file
+            // in scope clean — persist the scan-refreshed snapshot here too, or the
+            // early return would discard it and every later scan would misreport.
+            if (snapshotRef != null && code == 0)
+                snapshotRef.save();
             if (code == MavenFallback.EXIT_LOCK_TIMEOUT)
                 return Commands.EXIT_LOCK_TIMEOUT;
             return code == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
@@ -294,6 +370,10 @@ public final class CompileCommand {
         // a compile failure must be fully readable after the process is gone
         log.line(human);
         emitDiagnostics(executor, json, err, log);
+        // design 12 §2.4: persist dirty-state only after a successful compile —
+        // dirty state must survive to the next successful compile
+        if (snapshotRef != null && outcome.isSuccess())
+            snapshotRef.save();
         return outcome.isSuccess() ? Commands.EXIT_OK : Commands.EXIT_FAILED;
     }
 

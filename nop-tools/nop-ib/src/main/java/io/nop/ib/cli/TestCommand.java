@@ -206,8 +206,26 @@ public final class TestCommand {
                        String runner, TestCacheStore cache, boolean forceRun, boolean noCompile,
                        int budgetOverride, PrintWriter out, PrintWriter err, RunLog log) {
         IbModel model = engine.model();
-        List<String> changed = paths != null && !paths.isEmpty() ? paths
-                : (plModules != null ? List.of() : GitChanges.changedPaths(engine.getRepoRoot()));
+        // design 12 §2.2: dispatch selection stays the caller's paths; the default
+        // (bare) change set is ib's own snapshot dirty set — no git dependency.
+        // Deleted paths are included so the compile pass performs the I4 sweep.
+        List<String> changed;
+        if (paths != null && !paths.isEmpty()) {
+            changed = paths;
+        } else if (plModules != null) {
+            changed = List.of();
+        } else {
+            io.nop.ib.engine.SourceSnapshot snapshot = new io.nop.ib.engine.SourceSnapshot(engine);
+            List<String> moduleIds = new ArrayList<>();
+            for (IbModule m : model.getModules())
+                moduleIds.add(m.getArtifactId());
+            io.nop.ib.engine.SourceSnapshot.Result scan = snapshot.scan(model, moduleIds);
+            changed = new ArrayList<>();
+            changed.addAll(scan.dirtyFiles());
+            changed.addAll(scan.deletedFiles());
+        }
+        // (snapshot persistence is owned by CompileCommand.runCompile — the shared
+        //  compile entry that the pre-compile below delegates to)
 
         // model-staleness gate for ALL dispatch branches (wave6 audit F3): the
         // plan-scope branch applied it via engine.stalenessReason(); the -pl and
