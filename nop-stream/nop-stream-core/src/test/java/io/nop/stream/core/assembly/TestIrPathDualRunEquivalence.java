@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -273,6 +274,150 @@ class TestIrPathDualRunEquivalence {
         assertEquals(legacy.size(), ir.size(), "keyed reduce emits the same record count");
         assertEquals(multiset(legacy), multiset(ir),
                 "keyed reduce running sums must agree across compile paths");
+    }
+
+    @Test
+    void tumblingWindowLegacyAndIrPathsProduceIdenticalSequences() throws Exception {
+        // records: (ts = i*10, value = i); window 100ms → 4 tumbling event-time
+        // windows; keyed by v%2; reduce sum; emit "k<sum>".
+        List<Integer> input = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            input.add(i);
+        }
+
+        // ---- legacy
+        List<String> legacy = Collections.synchronizedList(new ArrayList<>());
+        StreamExecutionEnvironment env = StreamExecutionEnvironment.createTestEnvironment();
+        env.fromCollection(input)
+                .assignTimestampsAndWatermarks(
+                        io.nop.stream.core.common.eventtime.WatermarkStrategy
+                                .<Integer>forMonotonousTimestamps()
+                                .withTimestampAssigner((v, ts) -> v * 10L))
+                .keyBy((io.nop.stream.core.common.functions.KeySelector<Integer, Integer>) v -> v % 2)
+                .window(io.nop.stream.core.windowing.assigners.TumblingEventTimeWindows.of(100L))
+                .reduce((io.nop.stream.core.common.functions.ReduceFunction<Integer>) Integer::sum)
+                .map((io.nop.stream.core.common.functions.MapFunction<Integer, String>) v -> "w" + v)
+                .sink((io.nop.stream.core.common.functions.SinkFunction<String>) legacy::add);
+        env.execute("dual-run-window-legacy");
+
+        // ---- IR
+        List<String> ir = Collections.synchronizedList(new ArrayList<>());
+        AssemblyContext.FunctionResolver resolver = new AssemblyContext.FunctionResolver() {
+            @Override
+            public Object resolve(String ref, Class<?> expectedType) {
+                switch (ref) {
+                    case "winSource":
+                        return new IntListSource(input);
+                    case "tsStrategy":
+                        return io.nop.stream.core.common.eventtime.WatermarkStrategy
+                                .<Integer>forMonotonousTimestamps()
+                                .withTimestampAssigner((v, ts) -> v * 10L);
+                    case "keyByMod2":
+                        return (io.nop.stream.core.common.functions.KeySelector<Integer, Integer>) v -> v % 2;
+                    case "sum":
+                        return (io.nop.stream.core.common.functions.ReduceFunction<Integer>) Integer::sum;
+                    case "wToStr":
+                        return (io.nop.stream.core.common.functions.MapFunction<Integer, String>) v -> "w" + v;
+                    case "winSink":
+                        return (io.nop.stream.core.common.functions.SinkFunction<String>) ir::add;
+                    default:
+                        throw new IllegalArgumentException("unknown ref " + ref);
+                }
+            }
+        };
+        AssemblyContext ctx2 = new AssemblyContext(resolver);
+        GraphIRBuilder b = new GraphIRBuilder();
+        b.operator("ts1", "timestamps-and-watermarks", n -> {
+            n.getParams().put("watermarkStrategyBean", "tsStrategy");
+            n.getParams().put("watermarkInterval", 200L);
+        });
+        b.operator("win1", "window", n -> {
+            n.getParams().put("source", "sum");
+            n.getParams().put("function", "reduce");
+            io.nop.stream.core.model.graph.WindowSpec ws =
+                    new io.nop.stream.core.model.graph.WindowSpec();
+            ws.setType("TUMBLE");
+            ws.getConfig().put("size", 100L);
+            n.setWindow(ws);
+            io.nop.stream.core.model.graph.KeyingSpec keying =
+                    new io.nop.stream.core.model.graph.KeyingSpec();
+            keying.setKeyExpr("keyByMod2");
+            keying.setMaxParallelism(128);
+            n.setKeying(keying);
+        });
+        b.operator("wstr", "map", n -> n.getParams().put("source", "wToStr"));
+        b.source("wsrc", s2 -> {
+            s2.getParams().put("bean", "winSource");
+            s2.getOutputs().add("raw");
+        });
+        b.sink("wsink", s2 -> {
+            s2.getParams().put("bean", "winSink");
+            s2.setInput("out");
+        });
+        b.stream("raw", "wsrc", "ts1", st -> {
+        });
+        b.stream("tsd", "ts1", "win1", st -> {
+            io.nop.stream.core.model.graph.EdgePartitioning part =
+                    new io.nop.stream.core.model.graph.EdgePartitioning();
+            part.setType("HASH");
+            part.setKeyExpr("keyByMod2");
+            st.setPartitioning(part);
+        });
+        b.stream("win-out", "win1", "wstr", st -> {
+        });
+        b.stream("out", "wstr", "wsink", st -> {
+        });
+        GraphIR irGraph = b.build();
+        JobGraph jobGraph = new IrJobGraphCompiler(irGraph, ctx2).compile("dual-run-window-ir");
+        GraphExecutionPlan plan = GraphExecutionPlan.build(jobGraph);
+        TaskExecutor executor = new TaskExecutor();
+        try {
+            List<SubtaskTask> tasks = new ArrayList<>();
+            for (String vertexId : plan.getSortedVertexIds()) {
+                for (Subtask subtask : plan.getSubtasks(vertexId)) {
+                    SubtaskTask task = new SubtaskTask(subtask,
+                            plan.getExecutionVertices().get(vertexId));
+                    tasks.add(task);
+                    executor.submitTask(task);
+                }
+            }
+            executor.awaitCompletion();
+            for (SubtaskTask task : tasks) {
+                if (task.getState() == SubtaskTask.State.FAILED) {
+                    throw new IllegalStateException("IR window subtask failed: " + task.getError(),
+                            task.getError());
+                }
+            }
+        } finally {
+            executor.cancelSubtasks(10_000);
+            executor.shutdownNow();
+            plan.closeBufferPool();
+        }
+
+        assertEquals(multiset(legacy), multiset(ir),
+                "tumbling window sums must agree across compile paths");
+        assertFalse(legacy.isEmpty(), "windows must have fired on the legacy path");
+    }
+
+    /** Integer-valued bounded source for the window dual-run. */
+    public static final class IntListSource implements SourceFunction<Integer> {
+        private static final long serialVersionUID = 1L;
+        private final List<Integer> data;
+
+        public IntListSource(List<Integer> data) {
+            this.data = data;
+        }
+
+        @Override
+        public void run(SourceContext<Integer> ctx) {
+            for (Integer v : data) {
+                ctx.collect(v);
+            }
+        }
+
+        @Override
+        public void cancel() {
+        }
     }
 
     private static List<String> toStrings(List<Integer> input) {

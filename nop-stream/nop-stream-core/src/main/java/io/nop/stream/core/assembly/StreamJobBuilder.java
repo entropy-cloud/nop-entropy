@@ -172,6 +172,9 @@ public class StreamJobBuilder {
             }
             case "union":
                 return freefn -> new StreamUnionOperator<>();
+            case "window":
+            case "aggregate":
+                return windowOperatorProvider(node);
             case "timestamps-and-watermarks": {
                 Object strategyBean = params.get("watermarkStrategyBean");
                 if (strategyBean == null) {
@@ -275,6 +278,109 @@ public class StreamJobBuilder {
                             spec.getConnector(), spec.getParams()));
         }
         return fnCtx -> new io.nop.stream.core.operators.StreamSinkOperator<>(fn);
+    }
+
+    /**
+     * WI6 S-D: declarative window node → {@code WindowOperator} via the core
+     * {@code IWindowOperatorFactory} (the same factory the DataStream windowed path
+     * uses). The IR WindowSpec (normalized: no refs, no defaults) maps to an assigner
+     * instance (TUMBLE/HOP/SESSION × event/processing time from config.duration/slide/
+     * gap), the node's keying supplies the KeySelector, and the window function is a
+     * bean ref (reduce / aggregate / apply per params.function, default reduce).
+     * expr-based aggregation (fnId/expr, SQL surface) resolves at the flow level
+     * (WI9-adjacent) and fails typed here.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private OperatorProvider windowOperatorProvider(GraphNode node) {
+        io.nop.stream.core.model.graph.WindowSpec spec = node.getWindow();
+        if (spec == null) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "node '" + node.getId() + "' kind '" + node.getKind()
+                            + "' requires a window declaration");
+        }
+        if (node.getKeying() == null || node.getKeying().getKeyExpr() == null) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "window node '" + node.getId() + "' requires keyed input (HASH stream + "
+                            + "keying declaration) — non-keyed windows are not a supported shape");
+        }
+        io.nop.stream.core.common.functions.KeySelector keySelector =
+                (io.nop.stream.core.common.functions.KeySelector) ctx.getFunctionResolver()
+                        .resolve(node.getKeying().getKeyExpr(),
+                                io.nop.stream.core.common.functions.KeySelector.class);
+
+        io.nop.stream.core.windowing.assigners.WindowAssigner assigner =
+                assignerFor(spec);
+        // event-time assigners default to the EventTimeTrigger (the WindowedStream
+        // path's default); triggerId override resolves via the bean surface later.
+        io.nop.stream.core.operators.WindowSpec windowSpec =
+                io.nop.stream.core.operators.WindowSpec.builder(assigner, keySelector, String.class)
+                        .trigger(io.nop.stream.core.windowing.triggers.EventTimeTrigger.create())
+                        .elementType(Object.class)
+                        .allowedLateness(spec.getAllowedLatenessMs() == null ? 0L : spec.getAllowedLatenessMs())
+                        .accumulationMode("UPDATE".equals(spec.getEmit())
+                                ? io.nop.stream.core.windowing.AccumulationMode.ACCUMULATING
+                                : io.nop.stream.core.windowing.AccumulationMode.DISCARDING)
+                        .build();
+
+        Object fnRef = node.getParams().containsKey("bean")
+                ? node.getParams().get("bean") : node.getParams().containsKey("fnId")
+                ? node.getParams().get("fnId") : node.getParams().get("source");
+        if (fnRef == null) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "window node '" + node.getId()
+                            + "' requires a window function bean (params.bean); expr-based "
+                            + "aggregation (fnId/expr) resolves at the flow level (WI9-adjacent)");
+        }
+        String function = String.valueOf(node.getParams().getOrDefault("function", "reduce"));
+        io.nop.stream.core.operators.IWindowOperatorFactory factory =
+                new io.nop.stream.core.operators.windowing.WindowOperatorFactoryImpl();
+        final io.nop.stream.core.operators.WindowSpec ws = windowSpec;
+        final Object fn = ctx.getFunctionResolver().resolve(String.valueOf(fnRef), Object.class);
+        return freeCtx -> {
+            switch (function) {
+                case "aggregate":
+                    return factory.createAggregateOperator(ws,
+                            (io.nop.stream.core.common.functions.AggregateFunction) fn,
+                            (Class) java.util.Map.class);
+                case "apply":
+                    return factory.createApplyOperator(ws,
+                            (io.nop.stream.core.common.functions.WindowFunction) fn);
+                default:
+                    return factory.createReduceOperator(ws,
+                            (io.nop.stream.core.common.functions.ReduceFunction) fn);
+            }
+        };
+    }
+
+    /** IR WindowSpec type/config → event-time assigner instance (declarative mapping). */
+    private io.nop.stream.core.windowing.assigners.WindowAssigner assignerFor(
+            io.nop.stream.core.model.graph.WindowSpec spec) {
+        String type = spec.getType() == null ? "TUMBLE" : spec.getType().toUpperCase();
+        Map<String, Object> cfg = spec.getConfig();
+        long size = cfg.get("size") instanceof Number n ? n.longValue()
+                : cfg.get("duration") instanceof Number d ? d.longValue() : 0L;
+        long slide = cfg.get("slide") instanceof Number sl ? sl.longValue() : 0L;
+        long gap = cfg.get("gap") instanceof Number g ? g.longValue() : 0L;
+        io.nop.stream.core.windowing.assigners.WindowAssigner assigner;
+        switch (type) {
+            case "TUMBLE":
+                assigner = io.nop.stream.core.windowing.assigners.TumblingEventTimeWindows.of(size);
+                break;
+            case "HOP":
+                assigner = io.nop.stream.core.windowing.assigners.SlidingEventTimeWindows.of(size, slide);
+                break;
+            case "SESSION":
+                assigner = io.nop.stream.core.windowing.assigners.EventTimeSessionWindows.withGap(gap);
+                break;
+            case "CUMULATE":
+            case "GLOBAL":
+            default:
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "window type '" + type + "' has no declarative assigner mapping yet "
+                                + "(TUMBLE/HOP/SESSION supported; GLOBAL/CUMULATE land with "
+                                + "their DSL surfaces)");
+        }
+        return assigner;
     }
 
     @SuppressWarnings("unchecked")

@@ -99,11 +99,11 @@ class TestStreamJobBuilder {
     void unknownKindFailsTypedWithoutSilentSkip() {
         MapResolver resolver = new MapResolver();
         GraphIRBuilder b = new GraphIRBuilder();
-        b.operator("w1", "window", n -> {
+        b.operator("j1", "join", n -> {
         });
         StreamException e = assertThrows(StreamException.class,
                 () -> new StreamJobBuilder(b.build(), new AssemblyContext(resolver)).assemble(),
-                "window kind requires the flow-level resolution layer (WI6) — fail typed, no silent skip");
+                "join kind requires the flow-level resolution layer (WI6) — fail typed, no silent skip");
         assertTrue(String.valueOf(e.getMessage()).contains("not resolvable by the core"));
     }
 
