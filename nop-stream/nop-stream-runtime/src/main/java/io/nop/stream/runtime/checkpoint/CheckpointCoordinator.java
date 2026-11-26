@@ -2185,7 +2185,7 @@ public class CheckpointCoordinator {
         Map<String, io.nop.stream.core.checkpoint.SourceEnumeratorSnapshot> enumeratorSnapshots =
                 snapshotSourceEnumerators(completed.getCheckpointId());
 
-        return new EpochManifest(
+        EpochManifest manifest = new EpochManifest(
                 completed.getCheckpointId(),
                 completed.getJobId(),
                 completed.getPipelineId(),
@@ -2197,6 +2197,12 @@ public class CheckpointCoordinator {
                 segments,  // null → empty list inside EpochManifest constructor
                 enumeratorSnapshots
         );
+        // WI6: an IR-driven job injects its GraphIR fingerprint (skeleton choke point) —
+        // persist it into every epoch manifest so the RestoreGates IR gate engages.
+        if (graphIRFingerprint != null) {
+            manifest.setGraphIRFingerprint(graphIRFingerprint);
+        }
+        return manifest;
     }
 
     /**

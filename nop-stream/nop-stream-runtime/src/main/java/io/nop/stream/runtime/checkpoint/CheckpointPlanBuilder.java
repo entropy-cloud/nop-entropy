@@ -97,7 +97,8 @@ public class CheckpointPlanBuilder {
             }
 
             List<OperatorChain> chains = vertex.getOperatorChains();
-            if (chains == null || chains.isEmpty()) {
+            boolean providerHeld = chains == null || chains.isEmpty();
+            if (providerHeld && (subtaskList == null || subtaskList.isEmpty())) {
                 throw new StreamException(ERR_STREAM_INVALID_STATE)
                         .param(ARG_DETAIL, "Vertex has no operator chains: " + vertexId);
             }
@@ -105,8 +106,14 @@ public class CheckpointPlanBuilder {
             if (subtaskList != null) {
                 // Multi-subtask mode: iterate over all subtasks
                 for (Subtask subtask : subtaskList) {
+                    // WI6 provider-held vertices: the plan instantiated the per-subtask
+                    // chain at setup — introspect the live chain from the invokable
+                    // (operator-level source/2PC/keyed markers live there).
+                    List<OperatorChain> subtaskChains = providerHeld
+                            ? chainsFrom(subtask)
+                            : chains;
                     collectSubtaskStates(jobId, pipelineId, vertexId, subtask.getTaskIndex(),
-                            chains, allTasks, sourceTasks, stateMappings);
+                            subtaskChains, allTasks, sourceTasks, stateMappings);
                 }
             } else {
                 // Legacy single-task mode (parallelism=1, taskIndex 0)
@@ -139,6 +146,18 @@ public class CheckpointPlanBuilder {
      * UDF marks the operator as 2PC; a {@link StreamSourceOperator} anywhere in the chains
      * marks the subtask as a source task.
      */
+    /** The live per-subtask chain of a provider-held vertex (null-safe). */
+    private static List<OperatorChain> chainsFrom(Subtask subtask) {
+        if (subtask.getInvokable() instanceof io.nop.stream.core.execution.task.StreamTaskInvokable) {
+            OperatorChain chain = ((io.nop.stream.core.execution.task.StreamTaskInvokable)
+                    subtask.getInvokable()).getOperatorChain();
+            if (chain != null) {
+                return java.util.List.of(chain);
+            }
+        }
+        return java.util.List.of();
+    }
+
     private static void collectSubtaskStates(String jobId, String pipelineId, String vertexId, int taskIndex,
                                              List<OperatorChain> chains, List<TaskLocation> allTasks,
                                              List<TaskLocation> sourceTasks,
