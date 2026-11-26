@@ -338,6 +338,13 @@ JobCoordinator / CheckpointCoordinator
 
 ## 核心模型层
 
+- `graph-ir-and-builder-design.md`
+  - 四段管线（DSL → GraphIR → StreamJobBuilder → Runtime）与各段职责边界
+  - GraphIR 纯数据契约、归一化规则、canonical JSON、IR 纯度不变量
+  - 指纹与恢复兼容门（IR 指纹）、身份（节点 id 必填）、Provider 算子契约
+  - DataStream API 定位（IR 简便构造器）、SQL 编译器直出 IR
+  - 与 nop-batch `BatchTaskBuilder` 形态的对照与差异（IR 层必要性）
+
 - `core-design.md`
   - StreamModel、StreamComponents、StreamRequirement、StreamBackendCapability、StreamModelFingerprint
   - DataStream API（Builder）、Transformation DAG
@@ -493,6 +500,7 @@ JobCoordinator / CheckpointCoordinator
 1. `00-vision.md` — 设计原则、约束、non-goals
 2. `01-architecture-baseline.md` — 架构基线、模块划分、执行管线
 3. `core-design.md` — StreamModel、DataStream API、算子模型
+3a. `graph-ir-and-builder-design.md` — 图 IR 与装配层（DSL → IR → Builder → Runtime 四段管线）
 3b. `dataplane-transport-design.md` — 数据面订阅收敛、队列满语义、恢复预算分池
 
 **按需深入**：
