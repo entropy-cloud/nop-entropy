@@ -824,9 +824,9 @@ public final class TestCommand {
             run.kind = "surefire(classpath-incomplete)";
             return run;
         }
-        JUnitForkExecutor executor = new JUnitForkExecutor(engine.model());
-        List<String> forkWarnings = new ArrayList<>();
         List<String> resetters = configuredResetters(engine);
+        JUnitForkExecutor executor = new JUnitForkExecutor(engine.model()).resetters(resetters);
+        List<String> forkWarnings = new ArrayList<>();
         io.nop.ib.junit.JUnitWorkerPool pool;
         JUnitForkExecutor.ForkResult fork;
         try {

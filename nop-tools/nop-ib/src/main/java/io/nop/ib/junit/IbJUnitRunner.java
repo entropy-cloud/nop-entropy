@@ -125,28 +125,42 @@ public class IbJUnitRunner {
             long[] counts = new long[3]; // tests, failures, skipped
             List<Map<String, String>> failures = new ArrayList<>();
             long start = System.currentTimeMillis();
-            launcher.execute(builder.build(), new TestExecutionListener() {
-                @Override
-                public void executionFinished(TestIdentifier id, TestExecutionResult r) {
-                    if (!id.isTest())
-                        return;
-                    synchronized (counts) {
-                        counts[0]++;
-                        if (r.getStatus() == TestExecutionResult.Status.FAILED) {
-                            counts[1]++;
-                            Throwable t = r.getThrowable().orElse(null);
-                            Map<String, String> f = new LinkedHashMap<>();
-                            f.put("class", parentClassOf(id));
-                            f.put("method", id.getDisplayName());
-                            f.put("type", t == null ? "java.lang.AssertionError" : t.getClass().getName());
-                            f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
-                            failures.add(f);
-                        } else if (r.getStatus() == TestExecutionResult.Status.ABORTED) {
-                            counts[2]++;
+            // Differential rerun executes all classes in one fresh JVM; without
+            // per-class reset hooks, Nop's global config/VFS state leaks across
+            // classes (e.g. @NopTestProperty delta layer never applied when the
+            // platform is already initialized). Mirror the worker loop here.
+            List<Class<?>> resetters = loadResetters(System.getProperty("nop.ib.resetters", ""));
+            for (String cls : classes) {
+                for (Class<?> r : resetters)
+                    invokeReset(r, "resetBefore", cls);
+                LauncherDiscoveryRequestBuilder one = LauncherDiscoveryRequestBuilder.request()
+                        .selectors(DiscoverySelectors.selectClass(cls));
+                applyExcludedTagFilter(one);
+                launcher.execute(one.build(), new TestExecutionListener() {
+                    @Override
+                    public void executionFinished(TestIdentifier id, TestExecutionResult r) {
+                        if (!id.isTest())
+                            return;
+                        synchronized (counts) {
+                            counts[0]++;
+                            if (r.getStatus() == TestExecutionResult.Status.FAILED) {
+                                counts[1]++;
+                                Throwable t = r.getThrowable().orElse(null);
+                                Map<String, String> f = new LinkedHashMap<>();
+                                f.put("class", parentClassOf(id));
+                                f.put("method", id.getDisplayName());
+                                f.put("type", t == null ? "java.lang.AssertionError" : t.getClass().getName());
+                                f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
+                                failures.add(f);
+                            } else if (r.getStatus() == TestExecutionResult.Status.ABORTED) {
+                                counts[2]++;
+                            }
                         }
                     }
-                }
-            });
+                });
+                for (Class<?> r : resetters)
+                    invokeReset(r, "resetAfter", cls);
+            }
             long elapsed = System.currentTimeMillis() - start;
 
             Map<String, Object> result = new LinkedHashMap<>();

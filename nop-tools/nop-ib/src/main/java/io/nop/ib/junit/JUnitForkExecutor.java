@@ -37,6 +37,7 @@ public final class JUnitForkExecutor {
 
     private final IbModel model;
     private Duration timeout = DEFAULT_BATCH_TIMEOUT;
+    private java.util.List<String> resetters = java.util.List.of();
 
     public JUnitForkExecutor(IbModel model) {
         this.model = model;
@@ -44,6 +45,12 @@ public final class JUnitForkExecutor {
 
     public JUnitForkExecutor timeout(Duration timeout) {
         this.timeout = timeout;
+        return this;
+    }
+
+    /** Reset hooks are also needed by the non-worker (differential rerun) fork. */
+    public JUnitForkExecutor resetters(java.util.List<String> resetters) {
+        this.resetters = resetters == null ? java.util.List.of() : resetters;
         return this;
     }
 
@@ -114,6 +121,7 @@ public final class JUnitForkExecutor {
         }
         cmd.add("-Dnop.autotest.force-save-output=false");
         cmd.add("-Dnop.autotest.disable-snapshot=false");
+        cmd.add("-Dnop.ib.resetters=" + String.join(",", resetters));
         module.getSurefireSystemProperties().forEach((k, v) -> cmd.add("-D" + k + "=" + v));
         // excludedGroups tag parity (defect 27): forwarded to the runner via a
         // system property (worker protocol unchanged)
