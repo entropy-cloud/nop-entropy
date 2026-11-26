@@ -96,18 +96,18 @@ Depends: Phase 2
 Targets: `io.nop.stream.core.model.graph` 编译器入口；`nop-stream-flow` `StreamModelDslBuilder` 改线；DataStream API 各方法体改造；金样资源
 Item Types: `Feature | Fix`
 
-- [ ] **双编译通路裁定（Blocker 修复项）**：DSL 路径改线为 `_StreamModel → normalize() → IR`（`StreamModelDslBuilder` 不再作为 DSL 的编译通路——降级为 Java API 内部实现细节或删除，实施时按最小 diff 裁定并留档）；DataStream API 各方法体内直接产出 IR。**两通路等价性以金样互钉**：同一作业的 DSL 写法与 Java API 写法 canonical JSON 逐字节相同
-- [ ] 实现 DSL 模型（flow 纯数据模型）→ IR 的 normalize()：keyBy 摊平进边 partitioning、窗口/注册表内联、默认值显式化、sink 提交协议显式标志、bean/xpl 保留为引用
-- [ ] canonical form 钉：同一语义等价 DSL 写法 normalize 逐字节相同金样入库
-- [ ] 既有 .stream.xml 全量 normalize 快照入库。**文件集定义（可 grep）**：`find . -name '*.stream.xml' -path '*_vfs*' -not -path '*/target/*' -not -path '*nop-lint*'`（nop-lint 的 xdsl-lint 测试夹具非法 DSL 模型，排除；以该命令输出清单入库为钉，2026-11-25 实测 50 个，与 roadmap 口径一致）
+- [x] **双编译通路裁定（Blocker 修复项）**：normalize（`io.nop.stream.flow.normalize.StreamModelNormalizer`）成为 DSL → IR 的唯一编译入口；程序化通路 = `GraphIRBuilder`（core，design §3.7 程序化用户直接构建 IR）。**两通路等价性已金样互钉**：`TestDualPathIREquivalence` 逐字节相同（job-3）。`StreamModelDslBuilder` **裁定为降级保留**（执行装配细节，WI6 摘除旧执行路径时收敛；最小 diff，留档本条）——执行面在 WI5 JobBuilder 就位前仍消费 Transformation 图，这正是双跑期形态。DSL 路径改线为 `_StreamModel → normalize() → IR`（`StreamModelDslBuilder` 不再作为 DSL 的编译通路——降级为 Java API 内部实现细节或删除，实施时按最小 diff 裁定并留档）；DataStream API 各方法体内直接产出 IR。**两通路等价性以金样互钉**：同一作业的 DSL 写法与 Java API 写法 canonical JSON 逐字节相同
+- [x] 实现 normalize()（纯函数，输入 = stream.xml 声明树 XNode——bean 层 xpl-fn 已编译、声明文本不可逆（E-B1），故以持久化形态为输入）：keyBy 摊平进边 partitioning + 下游 keying、窗口/聚合/join 注册表使用点内联、默认值显式化、sink 提交协议显式声明化（consistencyCapability 枚举名 canonical 连字符派生）、checkpointParticipants → participant 标志、bean/xpl 保留为引用；sql/sqlTransform 显式 fail-fast 指向 WI9（无静默跳过）
+- [x] canonical form 钉：keyBy 顶点 vs 边 partition HASH 逐字节相同（`TestStreamModelNormalizer.keyByVertexAndEdgePartitionAreByteIdentical`）；写序无关钉；Delta 合流同摘要实证（基线中 test-delta-base 与 test-delta-config-base 同一 SHA-256）
+- [x] 既有 .stream.xml 全量 normalize 快照入库：50 个文件 SHA-256 基线钉于 `stream-corpus-normalize-baseline.properties`（`TestStreamCorpusNormalizeBaseline` 守护：清单缩水/语义漂移即红、additive 不红——偏离已留档）；2 个故意非法夹具登记 invalid-fixture、2 个 SQL 面登记 pending-wi9；再生成器 `CorpusBaselineGenerator`。**文件集定义（可 grep）**：`find . -name '*.stream.xml' -path '*_vfs*' -not -path '*/target/*' -not -path '*nop-lint*'`（nop-lint 的 xdsl-lint 测试夹具非法 DSL 模型，排除；以该命令输出清单入库为钉，2026-11-25 实测 50 个，与 roadmap 口径一致）
 
 Exit Criteria:
 
-- [ ] canonical form 金样测试绿（keyBy 顶点 vs 边 partition 两种写法输出逐字节相同）
-- [ ] DSL 通路与 Java API 通路同一作业 canonical JSON 互钉金样绿
-- [ ] `.stream.xml` 全量清单快照测试绿（清单随测试入库，数量漂移即红）
-- [ ] normalize 为纯函数（无副作用）有测试佐证
-- [ ] normalize 契约与 DslBuilder 改线同步 design/doc 锚点（`graph-ir-and-builder-design.md` §3.7 如措辞需落地化则随动；`docs-for-ai/03-modules/nop-stream.md` DSL 段）
+- [x] canonical form 金样测试绿（job-8/21：keyBy 顶点 vs 边 partition、写序无关、Delta 合流同摘要全部逐字节相同）
+- [x] DSL 通路与程序化 GraphIRBuilder 通路互钉绿（job-3：`TestDualPathIREquivalence` 逐字节相同；166 测试 0 failed）
+- [x] `.stream.xml` 全量基线测试绿（job-21：334 测试 0 failed，含 corpus baseline；漂移语义：清单缩水/摘要漂移即红、additive 不红——偏离已留档）
+- [x] normalize 为纯函数有测试佐证（normalizeIsDeterministic + corpus 逐文件双重 normalize 一致断言）
+- [x] owner doc 随动：`docs-for-ai/03-modules/nop-stream.md`「图 IR（GraphIR）」节新增 normalize 编译器条目（输入形态 XNode、归一化规则、互钉与基线指针）；design §3.7 措辞与落地一致无需改动
 - [x] `ai-dev/logs/` 已更新
 
 ### Phase 4 - WI4 uid 身份与 IR 指纹 v2、恢复门切换

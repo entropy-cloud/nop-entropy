@@ -14,6 +14,8 @@ nop-stream 共 13 个子模块，与 `nop-stream/pom.xml` 的 `<modules>` 一一
 
 `io.nop.stream.core.model.graph`（nop-stream-core）是图 IR 的唯一落点：纯数据类型 `GraphIR / GraphNode / GraphStream / EdgePartitioning / KeyingSpec / WindowSpec / GraphSourceSpec / GraphSinkSpec / GraphStateDecl / GraphPatternSpec`。契约（canonical JSON、归一化规则、指纹哈希面、身份）的规范性权威为仓库设计区《nop-stream 图 IR 与装配层设计》（按 docs-for-ai 边界规则不直接链接）。**纯度门禁**：该包对 `io.nop.stream.**.operators`、函数接口、bean 类型零编译依赖——CI 强制点 `TestGraphIRPurity`（同包测试），CLI 门禁脚本 `check-stream-ir-purity.mjs`（仓库工具目录）；canonical JSON 金样 = `TestGraphIRCanonicalJson`（改 IR 结构必须同步升位指纹版本并更新金样）。
 
+**normalize 编译器**：`io.nop.stream.flow.normalize.StreamModelNormalizer`（nop-stream-flow）是 DSL → IR 的唯一编译入口——纯函数，输入为 stream.xml 的声明树（XNode；bean 层的 xpl-fn 已编译、声明文本不可逆，不作输入）。归一化规则见设计档 §3.2：keyBy 顶点摊平进 HASH 边分区 + 下游 keying（两种写法归一为同一 IR）、窗口/聚合/join 注册表使用点内联、默认值显式化、sink 提交协议显式声明化、全部列表按 id 排序。程序化通路 = `GraphIRBuilder`（core），与 DSL 通路互钉（`TestDualPathIREquivalence`，canonical JSON 逐字节相同）。既有 50 个 .stream.xml 的 normalize 基线钉于 `stream-corpus-normalize-baseline.properties`（`TestStreamCorpusNormalizeBaseline` 守护，语义漂移即红）。
+
 ## 能力边界与限制
 
 本节是 nop-stream 当前硬限制的 canonical 位置：
