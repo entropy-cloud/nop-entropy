@@ -82,6 +82,7 @@ public class CheckpointSerDe {
             FORMAT_VERSION_KEY, STATE_FORMAT_VERSION_KEY,
             "epochId", "jobId", "pipelineId", "timestamp",
             "checkpointType", "state", "taskSnapshots", "streamModelFingerprint",
+            "graphIRFingerprint",
             "segments", "sourceEnumeratorSnapshots");
 
     /**
@@ -291,6 +292,18 @@ public class CheckpointSerDe {
             fpMap.put("checkpointParticipantsHash", fp.getCheckpointParticipantsHash());
             fpMap.put("componentHashes", fp.getComponentHashes());
             serializable.put("streamModelFingerprint", fpMap);
+        }
+
+        // WI4 (graph-ir roadmap): IR fingerprint v2 — absent on legacy manifests,
+        // written only when the build path carries an IR fingerprint.
+        if (manifest.getGraphIRFingerprint() != null) {
+            io.nop.stream.core.model.graph.GraphIRFingerprint irFp = manifest.getGraphIRFingerprint();
+            Map<String, Object> irMap = new LinkedHashMap<>();
+            irMap.put("hashFaceVersion", irFp.getHashFaceVersion());
+            irMap.put("digest", irFp.getDigest());
+            if (irFp.getHashFaceJson() != null)
+                irMap.put("hashFaceJson", irFp.getHashFaceJson());
+            serializable.put("graphIRFingerprint", irMap);
         }
 
         if (manifest.getSegments() != null && !manifest.getSegments().isEmpty()) {
@@ -527,8 +540,34 @@ public class CheckpointSerDe {
         Map<String, SourceEnumeratorSnapshot> enumeratorSnapshots =
                 deserializeSourceEnumeratorSnapshots(map);
 
-        return new EpochManifest(epochId, jobId, pipelineId, timestamp, checkpointType, epochState,
-                taskSnapshots, fingerprint, segments, enumeratorSnapshots, stateFormatVersion, storedChecksum);
+        EpochManifest manifest = new EpochManifest(epochId, jobId, pipelineId, timestamp,
+                checkpointType, epochState, taskSnapshots, fingerprint, segments,
+                enumeratorSnapshots, stateFormatVersion, storedChecksum);
+        io.nop.stream.core.model.graph.GraphIRFingerprint irFingerprint =
+                deserializeGraphIRFingerprint(map);
+        if (irFingerprint != null)
+            manifest.setGraphIRFingerprint(irFingerprint);
+        return manifest;
+    }
+
+    /**
+     * WI4: deserializes the {@code graphIRFingerprint} field into a
+     * {@link io.nop.stream.core.model.graph.GraphIRFingerprint}. Absent field →
+     * {@code null} (legacy manifests).
+     */
+    private static io.nop.stream.core.model.graph.GraphIRFingerprint deserializeGraphIRFingerprint(
+            Map<String, Object> map) {
+        Object fpObj = map.get("graphIRFingerprint");
+        if (!(fpObj instanceof Map))
+            return null;
+        Map<String, Object> fpMap = (Map<String, Object>) fpObj;
+        String version = (String) fpMap.get("hashFaceVersion");
+        String digest = (String) fpMap.get("digest");
+        if (version == null || digest == null)
+            return null;
+        Object face = fpMap.get("hashFaceJson");
+        return io.nop.stream.core.model.graph.GraphIRFingerprint.fromStored(
+                version, digest, face instanceof String ? (String) face : null);
     }
 
     /**

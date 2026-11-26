@@ -145,7 +145,13 @@ FILTERED=()
 for a in "$@"; do
   if [[ "$a" == "--quiet" ]]; then QUIET=1; else FILTERED+=("$a"); fi
 done
-ARGS=("${FILTERED[@]}")
+# bash 3.2 (macOS) + set -u: expanding an EMPTY array as "${a[@]}" raises
+# 'unbound variable' — guard the zero-arg case explicitly.
+if (( ${#FILTERED[@]} > 0 )); then
+  ARGS=("${FILTERED[@]}")
+else
+  ARGS=()
+fi
 
 if [[ -n "$DIR_OVERRIDE" ]]; then
   PROJECT_DIR="$(cd "$DIR_OVERRIDE" && pwd)"
@@ -180,10 +186,20 @@ HTTP="$(curl -s -X POST "$BASE/v1/run" -d "$PAYLOAD" -w "\n%{http_code}")"
 CODE="$(printf '%s' "$HTTP" | tail -1)"
 RESP="$(printf '%s' "$HTTP" | sed '$d')"
 
+# 2026-11-26 defect (E2BIG #1): the submit response can embed a full job
+# snapshot (coalesce/replay carries the payload — up to megabytes of mvn
+# output). Passing it as an ENV assignment overflows exec the same way argv
+# does (env+argv share ~1MB) — the poll loop never started and the client
+# reported "Argument list too long" while the server-side job ran fine.
+# Hand the submit response over via a temp file.
+RESP_FILE="$(mktemp "${TMPDIR:-/tmp}/ib-run-resp.XXXXXX")"
+trap 'rm -f "$RESP_FILE"' EXIT
+printf '%s' "$RESP" > "$RESP_FILE"
+
 # Submit is async; we poll so a queued agent gets explicit progress on stderr
 # ("queued: N ahead — waiting") instead of a silent blocking curl. --quiet
 # suppresses the progress channel (result summary still prints).
-FINAL="$(QUIET=$QUIET WANT_JSON=$WANT_JSON BASE="$BASE" RESP="$RESP" CODE="$CODE" python3 - <<'PY'
+FINAL="$(QUIET=$QUIET WANT_JSON=$WANT_JSON BASE="$BASE" CODE="$CODE" RESP_FILE="$RESP_FILE" python3 - <<'PY'
 import json, os, subprocess, sys, time
 
 def say(msg):
@@ -191,10 +207,12 @@ def say(msg):
         print(msg, file=sys.stderr)
 
 base = os.environ["BASE"]
+with open(os.environ["RESP_FILE"], encoding="utf-8") as _f:
+    _resp_text = _f.read()
 try:
-    d = json.loads(os.environ["RESP"])
+    d = json.loads(_resp_text)
 except Exception:
-    print(os.environ["RESP"], file=sys.stderr)
+    print(_resp_text, file=sys.stderr)
     sys.exit(3)
 if str(d.get("error") or ""):
     print(f"error ({os.environ['CODE']}): {d['error']}", file=sys.stderr)
@@ -273,12 +291,13 @@ PY
 CODE=0
 RESP="$FINAL"
 
-# 2026-11-26 defect: the terminal snapshot embeds the full job payload (up to
-# megabytes of mvn output) — passing it as an ARGV element overflows exec
-# (E2BIG "Argument list too long") and the client reported failure for jobs
-# that had SUCCEEDED server-side. Hand the snapshot over via a temp file.
-RESP_FILE="$(mktemp "${TMPDIR:-/tmp}/ib-run-resp.XXXXXX")"
-printf '%s' "$RESP" > "$RESP_FILE"
+# 2026-11-26 defect (E2BIG #2): the terminal snapshot embeds the full job
+# payload — same argv-overflow hazard as the submit response above; FINAL
+# travels via the same temp file.
+# write the terminal snapshot back over the submit response — the second
+# parser must see FINAL, not the submit response (this mix-up made the client
+# report 'state=running/queued exit=1' for jobs that had finished fine).
+printf '%s' "$FINAL" > "$RESP_FILE"
 WANT_JSON="$WANT_JSON" python3 - "$RESP_FILE" "$CODE" <<'PY'
 import json, os, sys
 with open(sys.argv[1], encoding="utf-8") as f:
@@ -310,9 +329,7 @@ for key in ("stderr", "logTail", "error"):
         break
 sys.exit(int(exit_code) if str(exit_code).lstrip('-').isdigit() else 1)
 PY
-CODE=$?
-rm -f "$RESP_FILE"
-exit "$CODE"
+exit "$?"
 IBRUN
 
 cat > "$DEST/bin/ib-run-dev" <<'IBRUNDEV'

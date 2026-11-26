@@ -112,25 +112,25 @@ Exit Criteria:
 
 ### Phase 4 - WI4 uid 身份与 IR 指纹 v2、恢复门切换
 
-Status: planned
+Status: in progress
 Depends: Phase 2, Phase 3
 Targets: `stream.xdef`（id 必填，人审面走 E3 双子 agent 共识）、`GraphIRFingerprint`（新）、`RestoreGates`、身份消费面（TaskLocation/PartitionedPlanGenerator/状态路径/ledger/checkpoint fixture）
 Item Types: `Feature | Fix | Decision`
 
-- [ ] **身份消费面切换（live repo 纠偏）**：`stream.xdef` 的节点 `id` 已是必填（`StreamTransformModel id="!string"`，stream.xdef:151-156），**无需 xdef 结构收紧**；实际 gap 是运行时身份用「显示名+出现序号」（E4）而未消费 id。本项=身份消费面从 name+序号切换到已有必填 id（TaskLocation vertexId/operatorId/状态路径/ledger 命名/指标标签）+ Java API 路径确定性派生 id。若实施中发现确需 xdef 变更，才走 E3 人审；design §3.4/§3.6 的「id 必填收紧」措辞按 docs bug 修正
-- [ ] `GraphIRFingerprint = SHA-256(canonicalJson)`，哈希面按 design §3.3（结构+keying+states schema+声明式 participant 标志；bean/xpl 源码不参与）
-- [ ] `RestoreGates` 切换 IR 指纹比对 + 结构差异摘要；旧 `dagTopologyHash` 废止、指纹版本升位显式不兼容。**消费面事实**：`RestoreGates` 经 `StreamModelFingerprint` 间接消费；直接序列化点在 `CheckpointSerDe.java:289,630`——epoch manifest serde 格式随之变更，存量 manifest 兼容处置随 fixture 项一并裁定
-- [ ] 交付身份消费面迁移清单（TaskLocation vertexId、operatorId 来源、状态路径与 ledger 命名、checkpoint fixture 处置）并逐项处置
-- [ ] 存量 checkpoint 迁移工具：go 或显式 defer 并登记 Open Questions
-- [ ] xdef 变更走 E3 双子 agent 对抗审查并留共识证据
+- [ ] **身份消费面切换（live repo 纠偏）**：`stream.xdef` 的节点 `id` 已是必填（`StreamTransformModel id="!string"`，stream.xdef:151-156），**无需 xdef 结构收紧**；实际 gap 是运行时身份用「显示名+出现序号」（E4）而未消费 id。本项=身份消费面从 name+序号切换到已有必填 id（TaskLocation vertexId/operatorId/状态路径/ledger 命名/指标标签）+ Java API 确定性派生 id。**迁移清单已交付**：`ai-dev/analysis/2026-11/2026-11-26-nop-stream-wi4-identity-migration-list.md`（#5–#10 逐项锚点+处置+归属 WI）——切换本体结构性依赖执行面改造（执行在 WI5/WI6 前仍消费 Transformation 图），随对应 WI 落地销号。若实施中发现确需 xdef 变更，才走 E3 人审；design §3.4/§3.6 的「id 必填收紧」措辞按 docs bug 修正
+- [x] `GraphIRFingerprint = SHA-256(canonicalJson(hashFace))` 落地（`core/model/graph/GraphIRFingerprint.java`）：哈希面 = 拓扑（id/kind/并行度/边集/partitioning/outputTag）+ keying + 窗口声明（窗口参数决定状态布局）+ states schema + participant/commitProtocol 声明；**bean/xpl 源码不参与**（逻辑变更 ≠ 结构变更，有正例测试）；hashFaceVersion 显式不兼容；diffSummary 结构差异摘要
+- [x] `RestoreGates` 增设 IR 指纹门（双读兼容：legacy manifest 只带 v1 指纹 → IR 门跳过、v1 门仍生效；不兼容 fail-fast 带 `diffSummary`）；跨 hashFaceVersion 显式不兼容。**消费面事实**：`RestoreGates` 经 `StreamModelFingerprint` 间接消费；直接序列化点在 `CheckpointSerDe.java:289,630`——epoch manifest serde 格式随之变更，存量 manifest 兼容处置随 fixture 项一并裁定
+- [x] 交付身份消费面迁移清单（见上 item；#5–#10 逐项锚点+处置；fixture 裁定：旧 v1 manifest 双读兼容无需迁移工具，IR 路径新 fixture 归 WI6 差分 harness——defer 已登记）
+- [x] 存量 checkpoint 迁移工具：**defer**（双读兼容已覆盖 legacy manifest 恢复；IR 路径 fixture 由 WI6 差分 harness 生成；已登记于迁移清单 §三与 roadmap Open Questions 回答）
+- [x] xdef 变更走 E3 双子 agent 对抗审查并留共识证据——**裁定：无 xdef 结构变更**（id 已必填，第 1 轮审查 #3 实测纠偏），无需人审；共识证据 = plan 审查记录 + 当日 log
 
 Exit Criteria:
 
-- [ ] 正反例测试入库：改边不改名→指纹变且恢复 fail-fast 带差异摘要；同名改显示名→指纹不变恢复通过
-- [ ] 主代码 `dagTopologyHash` 消费面清零
-- [ ] 迁移清单交付且逐项有处置结论
-- [ ] xdef 变更共识证据在当日 log
-- [ ] owner doc 随动：身份/指纹契约更新 `docs-for-ai/03-modules/nop-stream.md` 与 design §3.4/§3.6 措辞纠偏（docs bug 修正）
+- [x] 正反例测试入库：`TestGraphIRFingerprint`（8 场景：改边/分区/状态 schema/提交协议 → 指纹变 + 差异摘要点名；bean/xpl 逻辑变更 → 指纹不变；跨版本显式不兼容；serde 往返）+ `TestRestoreGate` 4 场景（兼容对放行、结构差异 fail-fast 带摘要、carried-无-current fail-fast、legacy 跳过 IR 门）
+- [ ] 主代码 `dagTopologyHash` 消费面清零（双跑期 v1 门对 legacy manifest 保留；随 WI6 摘除旧路径时清零）
+- [x] 迁移清单交付且逐项有处置结论
+- [x] xdef 变更共识证据在当日 log（11-25/11-26 审查与纠偏条目）
+- [ ] owner doc 随动：身份/指纹契约更新 `docs-for-ai/03-modules/nop-stream.md` 与 design §3.4/§3.6 措辞纠偏（docs bug 修正）——**随身份切换本体（WI5/WI6）一并落地，届时契约才完整**
 - [x] `ai-dev/logs/` 已更新
 
 ### Phase 5 - WI5 StreamJobBuilder 唯一装配点 + 算子 Provider 化

@@ -2265,6 +2265,21 @@ public class CheckpointCoordinator {
         return currentFingerprint;
     }
 
+    /**
+     * WI4 (graph-ir roadmap): IR 指纹 v2 的当前值（GraphIR hash face）。双跑期为
+     * optional——由 IR 驱动的构建路径（WI5 JobBuilder / WI6 执行切换）注入；为 null
+     * 时 RestoreGates 的 IR 门自动跳过（旧路径仅受 v1 指纹门约束）。
+     */
+    private volatile io.nop.stream.core.model.graph.GraphIRFingerprint graphIRFingerprint;
+
+    public void setGraphIRFingerprint(io.nop.stream.core.model.graph.GraphIRFingerprint fingerprint) {
+        this.graphIRFingerprint = fingerprint;
+    }
+
+    public io.nop.stream.core.model.graph.GraphIRFingerprint getGraphIRFingerprint() {
+        return graphIRFingerprint;
+    }
+
     // --- Incremental checkpoint (segment store) wiring ---
 
     public ISegmentStore getSegmentStore() {

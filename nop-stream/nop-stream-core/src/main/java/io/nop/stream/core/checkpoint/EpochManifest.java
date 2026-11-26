@@ -17,6 +17,7 @@ import java.util.Map;
 import io.nop.api.core.annotations.data.DataBean;
 
 import io.nop.stream.core.model.StreamModelFingerprint;
+import io.nop.stream.core.model.graph.GraphIRFingerprint;
 
 @DataBean
 public class EpochManifest implements Serializable {
@@ -123,6 +124,23 @@ public class EpochManifest implements Serializable {
     public EpochState getState() { return state; }
     public Map<TaskLocation, TaskStateSnapshot> getTaskSnapshots() { return taskSnapshots; }
     public StreamModelFingerprint getStreamModelFingerprint() { return streamModelFingerprint; }
+
+    /**
+     * WI4 (graph-ir roadmap): IR 指纹 v2 —— SHA-256 over the GraphIR hash face
+     * (design §3.3). Optional and set via {@link #setGraphIRFingerprint} rather than
+     * the constructor chain: legacy manifests carry only the v1
+     * {@code streamModelFingerprint}, and extending the 12-arg immutable
+     * constructor chain would churn every call site for a field that is null in
+     * the dual-run period. Write-once at job build time; serde handles both
+     * directions (absent on legacy manifests → null on restore).
+     */
+    private GraphIRFingerprint graphIRFingerprint;
+
+    public GraphIRFingerprint getGraphIRFingerprint() { return graphIRFingerprint; }
+
+    public void setGraphIRFingerprint(GraphIRFingerprint fingerprint) {
+        this.graphIRFingerprint = fingerprint;
+    }
     public List<StateSegmentDescriptor> getSegments() { return segments; }
 
     /** Stage 49 D2: per-source-vertex enumerator state snapshots. */

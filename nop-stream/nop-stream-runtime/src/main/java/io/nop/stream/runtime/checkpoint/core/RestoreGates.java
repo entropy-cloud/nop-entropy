@@ -65,6 +65,32 @@ public final class RestoreGates {
                                 + "or regenerate the job.");
             }
         }
+
+        // WI4 (graph-ir roadmap): IR fingerprint v2 gate — structural compatibility
+        // on the GraphIR hash face (design §3.3). Absent on legacy manifests →
+        // skipped (the v1 gate above still applies). Carried-but-no-current means
+        // the job was rebuilt off the IR path and can no longer prove structural
+        // compatibility — fail fast with the structural diff summary.
+        io.nop.stream.core.model.graph.GraphIRFingerprint carriedIr =
+                gateManifest.getGraphIRFingerprint();
+        if (carriedIr != null) {
+            io.nop.stream.core.model.graph.GraphIRFingerprint currentIr =
+                    coordinator.getGraphIRFingerprint();
+            if (currentIr == null || !carriedIr.isCompatibleWith(currentIr)) {
+                String structuralDiff = currentIr == null
+                        ? "this coordinator carries no IR fingerprint (job rebuilt off "
+                          + "the IR path) — compatibility cannot be proven"
+                        : carriedIr.diffSummary(currentIr);
+                throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                        "IR restore gate rejected: durable epoch manifest "
+                                + gateManifest.getEpochId() + " for job " + jobId
+                                + " carries IR fingerprint " + carriedIr
+                                + " incompatible with the current job "
+                                + "(current=" + currentIr + "). Structural diff: "
+                                + structuralDiff
+                                + ". Restore requires an explicitly migrated job definition.");
+            }
+        }
         coordinator.advanceCheckpointIdCounterAfterRestore(gateManifest.getEpochId());
     }
 }

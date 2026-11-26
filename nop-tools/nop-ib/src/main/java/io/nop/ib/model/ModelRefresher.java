@@ -63,7 +63,15 @@ public final class ModelRefresher {
     private long refreshStart;
 
     public ModelRefresher(Path repoRoot) {
-        this(repoRoot, Duration.ofMinutes(15));
+        // 2026-11-26 defect: 15 minutes was calibrated for the reactor-wide
+        // dependency:list on an idle host. Under real load (concurrent AI
+        // sessions building the same reactor) a single reactor pass exceeds it,
+        // the pass times out, ALL modules degrade to depsUnresolved, and every
+        // chunk retry times out too — refresh "succeeds" with ~175 poisoned
+        // modules and the whole reactor drops to Maven fallback. Configurable
+        // and raised: nop.ib.refreshMavenTimeoutMinutes (default 30).
+        this(repoRoot, Duration.ofMinutes(
+                Long.getLong("nop.ib.refreshMavenTimeoutMinutes", 30)));
     }
 
     public ModelRefresher(Path repoRoot, Duration timeout) {
@@ -126,6 +134,12 @@ public final class ModelRefresher {
                     "-Dsort=false");
             artifactsByModule = parseDependencyList(depListOut);
         } catch (NopIbException e) {
+            // diagnostics must not be swallowed: the degraded path poisons the
+            // whole reactor downstream — the maven stderr names the real cause
+            // (missing artifact / parse break / lock contention).
+            String diag = String.valueOf(e).replace('\n', ' ');
+            phase("refresh: reactor dependency:list FAILED — "
+                    + diag.substring(0, Math.min(400, diag.length())));
             artifactsByModule = new LinkedHashMap<>();
         }
 
