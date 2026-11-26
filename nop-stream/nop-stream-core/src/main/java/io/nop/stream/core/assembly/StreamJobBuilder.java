@@ -194,6 +194,89 @@ public class StreamJobBuilder {
         }
     }
 
+    /**
+     * WI6: source spec → operator provider. A bean declaration resolves through the
+     * FunctionResolver (custom SourceFunction beans); a connector name resolves through
+     * the connector catalog (function factories → StreamSourceOperator, split factories
+     * → SourceReaderOperator). The spec's shardable declaration flows into the
+     * vertex declaration.
+     */
+    @SuppressWarnings("unchecked")
+    public OperatorProvider sourceProvider(io.nop.stream.core.model.graph.GraphSourceSpec spec) {
+        Object bean = spec.getParams().get("bean");
+        if (bean != null) {
+            io.nop.stream.core.common.functions.source.SourceFunction<Object> fn =
+                    (io.nop.stream.core.common.functions.source.SourceFunction<Object>)
+                            ctx.getFunctionResolver().resolve(String.valueOf(bean),
+                                    io.nop.stream.core.common.functions.source.SourceFunction.class);
+            return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn, null);
+        }
+        io.nop.stream.core.connector.registry.StreamConnectorCatalog catalog = ctx.getConnectorCatalog();
+        if (catalog == null) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "source '" + spec.getId() + "' connector '" + spec.getConnector()
+                            + "' requires a connector catalog in the AssemblyContext");
+        }
+        io.nop.stream.core.connector.registry.StreamConnectorRegistry registry = catalog.getRegistry();
+        io.nop.stream.core.connector.registry.IStreamConnectorFactory factory =
+                registry.resolveSourceFactory(spec.getConnector());
+        Object endpoint;
+        if (factory instanceof io.nop.stream.core.connector.registry.IStreamSourceFunctionFactory functionFactory) {
+            endpoint = functionFactory.createSourceFunction(
+                    new io.nop.stream.core.connector.registry.StreamConnectorConfig(
+                            spec.getConnector(), spec.getParams()));
+        } else if (factory instanceof io.nop.stream.core.connector.registry.IStreamSplitSourceFactory splitFactory) {
+            endpoint = splitFactory.createSource(
+                    new io.nop.stream.core.connector.registry.StreamConnectorConfig(
+                            spec.getConnector(), spec.getParams()));
+        } else {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "source '" + spec.getId() + "' connector '" + spec.getConnector()
+                            + "' factory implements no known source contract");
+        }
+        if (endpoint instanceof io.nop.stream.core.common.functions.source.SourceFunction) {
+            io.nop.stream.core.common.functions.source.SourceFunction<Object> fn =
+                    (io.nop.stream.core.common.functions.source.SourceFunction<Object>) endpoint;
+            return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn, null);
+        }
+        if (endpoint instanceof io.nop.stream.core.source.Source) {
+            io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?> src =
+                    (io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?>) endpoint;
+            return fnCtx -> new io.nop.stream.core.operators.SourceReaderOperator<>(src, Math.abs(spec.getId().hashCode()));
+        }
+        throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                "source '" + spec.getId() + "' connector '" + spec.getConnector()
+                        + "' resolved to unsupported endpoint type " + endpoint.getClass().getName());
+    }
+
+    /**
+     * WI6: sink spec → operator provider (bean ref or connector factory). The sink
+     * operator provider shares the resolved function per the StreamSinkOperator
+     * contract (2PC functions instantiate per subtask inside setup).
+     */
+    @SuppressWarnings("unchecked")
+    public OperatorProvider sinkProvider(io.nop.stream.core.model.graph.GraphSinkSpec spec) {
+        Object bean = spec.getParams().get("bean");
+        io.nop.stream.core.common.functions.SinkFunction<Object> fn;
+        if (bean != null) {
+            fn = (io.nop.stream.core.common.functions.SinkFunction<Object>)
+                    ctx.getFunctionResolver().resolve(String.valueOf(bean),
+                            io.nop.stream.core.common.functions.SinkFunction.class);
+        } else {
+            io.nop.stream.core.connector.registry.StreamConnectorCatalog catalog = ctx.getConnectorCatalog();
+            if (catalog == null) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "sink '" + spec.getId() + "' connector '" + spec.getConnector()
+                                + "' requires a connector catalog in the AssemblyContext");
+            }
+            fn = (io.nop.stream.core.common.functions.SinkFunction<Object>) catalog.getRegistry()
+                    .resolveSinkFactory(spec.getConnector())
+                    .createSink(new io.nop.stream.core.connector.registry.StreamConnectorConfig(
+                            spec.getConnector(), spec.getParams()));
+        }
+        return fnCtx -> new io.nop.stream.core.operators.StreamSinkOperator<>(fn);
+    }
+
     @SuppressWarnings("unchecked")
     private <F> F resolve(Object ref, GraphNode node, Class<F> expectedType) {
         if (ref == null) {

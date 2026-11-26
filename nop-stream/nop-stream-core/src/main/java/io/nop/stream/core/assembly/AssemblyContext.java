@@ -49,16 +49,32 @@ public class AssemblyContext {
     private final FunctionResolver functionResolver;
 
     /**
+     * Connector catalog (WI6): resolves IR source/sink spec connector names to
+     * endpoint functions. Null = bean-ref-only assembly (connector kinds fail typed).
+     */
+    private final io.nop.stream.core.connector.registry.StreamConnectorCatalog connectorCatalog;
+
+    /**
      * Extra kind-specific options keyed by IR node id (e.g. type information the
      * resolver cannot derive); unknown keys are ignored by the builder.
      */
     private final Map<String, Object> nodeOptions = new HashMap<>();
 
     public AssemblyContext(FunctionResolver functionResolver) {
+        this(functionResolver, null);
+    }
+
+    public AssemblyContext(FunctionResolver functionResolver,
+                           io.nop.stream.core.connector.registry.StreamConnectorCatalog connectorCatalog) {
         if (functionResolver == null) {
             throw new IllegalArgumentException("AssemblyContext: functionResolver is null");
         }
         this.functionResolver = functionResolver;
+        this.connectorCatalog = connectorCatalog;
+    }
+
+    public io.nop.stream.core.connector.registry.StreamConnectorCatalog getConnectorCatalog() {
+        return connectorCatalog;
     }
 
     public FunctionResolver getFunctionResolver() {

@@ -484,10 +484,18 @@ public class GraphExecutionPlan {
                 // namespace) and stays stable across region restarts.
                 TaskLocation taskLocation = new TaskLocation(
                         jobGraph.getJobName(), "pipeline-0", vertexId, taskIndex);
-                OperatorChain chain = needsCopy
-                        ? original.getOperatorChains().get(0).toProvider()
-                                .setup(new io.nop.stream.core.assembly.SubtaskCtx(taskLocation))
-                        : original.getOperatorChains().get(0);
+                OperatorChain chain;
+                if (original.hasChainProvider()) {
+                    // WI6 IR-driven vertex: the plan holds the Provider — per-subtask
+                    // instantiation always goes through setup(SubtaskCtx).
+                    chain = original.getChainProvider()
+                            .setup(new io.nop.stream.core.assembly.SubtaskCtx(taskLocation));
+                } else {
+                    chain = needsCopy
+                            ? original.getOperatorChains().get(0).toProvider()
+                                    .setup(new io.nop.stream.core.assembly.SubtaskCtx(taskLocation))
+                            : original.getOperatorChains().get(0);
+                }
 
                 RecordWriter<Object> recordWriter = null;
                 List<RecordWriter<Object>> fanOutWriters = null;
@@ -556,9 +564,13 @@ public class GraphExecutionPlan {
                 if (taskIndex == 0) {
                     invokables.put(vertexId, invokable);
 
-                    JobVertex execVertex = new JobVertex(
-                            original.getId(), original.getName(), original.getParallelism(),
-                            original.getOperatorChains(), invokable);
+                    JobVertex execVertex = original.hasChainProvider()
+                            ? JobVertex.fromProvider(original.getId(), original.getName(),
+                                    original.getParallelism(), original.getChainProvider(),
+                                    original.getShardable(), original.isParallelismLocked())
+                            : new JobVertex(
+                                    original.getId(), original.getName(), original.getParallelism(),
+                                    original.getOperatorChains(), invokable);
                     executionVertices.put(vertexId, execVertex);
                 }
             }
@@ -594,7 +606,10 @@ public class GraphExecutionPlan {
         // at the generation parallelism is NOT authoritative for a raised one;
         // implementations record the LATEST validated parallelism, which the
         // per-subtask instantiation then routes by). Probes are idempotent.
-        if (vertex.getOperatorChains() != null && !vertex.getOperatorChains().isEmpty()) {
+        // Provider-held vertices (WI6): the shardable declaration comes from the
+        // assembly (StreamJobBuilder node declarations) — no template instances to probe.
+        if (!vertex.hasChainProvider() && vertex.getOperatorChains() != null
+                && !vertex.getOperatorChains().isEmpty()) {
             Boolean probed = io.nop.stream.core.jobgraph.JobGraphGenerator
                     .probeShardableDeclaration(vertex.getOperatorChains().get(0), parallelism);
             // E3 R2 Fresh-4: record the probe outcome so the declaration reflects the
