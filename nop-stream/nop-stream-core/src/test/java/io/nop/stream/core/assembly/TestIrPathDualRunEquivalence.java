@@ -172,6 +172,117 @@ class TestIrPathDualRunEquivalence {
                 "the filter semantics held on the IR path");
     }
 
+    @Test
+    void keyedReduceLegacyAndIrPathsProduceIdenticalSequences() throws Exception {
+        List<Integer> input = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            input.add(i);
+        }
+        List<String> strInput = toStrings(input);
+
+        // ---- legacy: keyBy(v%2) → reduce(sum)
+        List<String> legacy = Collections.synchronizedList(new ArrayList<>());
+        StreamExecutionEnvironment env = StreamExecutionEnvironment.createTestEnvironment();
+        env.fromCollection(strInput)
+                .keyBy((io.nop.stream.core.common.functions.KeySelector<String, Integer>) v -> Integer.parseInt(v) % 2)
+                .reduce((io.nop.stream.core.common.functions.ReduceFunction<String>) (a, b) ->
+                        String.valueOf(Integer.parseInt(a) + Integer.parseInt(b)))
+                .map((io.nop.stream.core.common.functions.MapFunction<String, String>) v -> "k" + v)
+                .sink((io.nop.stream.core.common.functions.SinkFunction<String>) legacy::add);
+        env.execute("dual-run-keyed-legacy");
+
+        // ---- IR: HASH stream (keyExpr ref) → reduce node with keying
+        List<String> ir = Collections.synchronizedList(new ArrayList<>());
+        AssemblyContext.FunctionResolver resolver = new AssemblyContext.FunctionResolver() {
+            @Override
+            public Object resolve(String ref, Class<?> expectedType) {
+                switch (ref) {
+                    case "keyedSource":
+                        return new ListSource(toStrings(input));
+                    case "keyByMod2":
+                        return (io.nop.stream.core.common.functions.KeySelector<String, Integer>) v -> Integer.parseInt(v) % 2;
+                    case "sum":
+                        return (io.nop.stream.core.common.functions.ReduceFunction<String>) (a, b) ->
+                                String.valueOf(Integer.parseInt(a) + Integer.parseInt(b));
+                    case "toStr":
+                        return (io.nop.stream.core.common.functions.MapFunction<String, String>) v -> "k" + v;
+                    case "keyedSink":
+                        return (io.nop.stream.core.common.functions.SinkFunction<String>) ir::add;
+                    default:
+                        throw new IllegalArgumentException("unknown ref " + ref);
+                }
+            }
+        };
+        AssemblyContext ctx2 = new AssemblyContext(resolver);
+        GraphIRBuilder b = new GraphIRBuilder();
+        b.operator("sum1", "reduce", n -> {
+            n.getParams().put("source", "sum");
+            io.nop.stream.core.model.graph.KeyingSpec keying = new io.nop.stream.core.model.graph.KeyingSpec();
+            keying.setKeyExpr("keyByMod2");
+            keying.setMaxParallelism(128);
+            n.setKeying(keying);
+        });
+        b.operator("str1", "map", n -> n.getParams().put("source", "toStr"));
+        b.source("ksrc", s -> {
+            s.getParams().put("bean", "keyedSource");
+            s.getOutputs().add("raw");
+        });
+        b.sink("ksink", s -> {
+            s.getParams().put("bean", "keyedSink");
+            s.setInput("out");
+        });
+        b.stream("raw", "ksrc", "sum1", st -> {
+            io.nop.stream.core.model.graph.EdgePartitioning part =
+                    new io.nop.stream.core.model.graph.EdgePartitioning();
+            part.setType("HASH");
+            part.setKeyExpr("keyByMod2");
+            st.setPartitioning(part);
+        });
+        b.stream("out", "sum1", "str1", st -> {
+        });
+        b.stream("to-sink", "str1", "ksink", st -> {
+        });
+        GraphIR irGraph = b.build();
+
+        JobGraph jobGraph = new IrJobGraphCompiler(irGraph, ctx2).compile("dual-run-keyed-ir");
+        GraphExecutionPlan plan = GraphExecutionPlan.build(jobGraph);
+        TaskExecutor executor = new TaskExecutor();
+        try {
+            List<SubtaskTask> tasks = new ArrayList<>();
+            for (String vertexId : plan.getSortedVertexIds()) {
+                for (Subtask subtask : plan.getSubtasks(vertexId)) {
+                    SubtaskTask task = new SubtaskTask(subtask,
+                            plan.getExecutionVertices().get(vertexId));
+                    tasks.add(task);
+                    executor.submitTask(task);
+                }
+            }
+            executor.awaitCompletion();
+            for (SubtaskTask task : tasks) {
+                if (task.getState() == SubtaskTask.State.FAILED) {
+                    throw new IllegalStateException("IR keyed subtask failed: " + task.getError(),
+                            task.getError());
+                }
+            }
+        } finally {
+            executor.cancelSubtasks(10_000);
+            executor.shutdownNow();
+            plan.closeBufferPool();
+        }
+
+        assertEquals(legacy.size(), ir.size(), "keyed reduce emits the same record count");
+        assertEquals(multiset(legacy), multiset(ir),
+                "keyed reduce running sums must agree across compile paths");
+    }
+
+    private static List<String> toStrings(List<Integer> input) {
+        List<String> out = new ArrayList<>();
+        for (Integer v : input) {
+            out.add(String.valueOf(v));
+        }
+        return out;
+    }
+
     private static Map<String, Integer> multiset(List<String> values) {
         Map<String, Integer> m = new HashMap<>();
         for (String v : values) {

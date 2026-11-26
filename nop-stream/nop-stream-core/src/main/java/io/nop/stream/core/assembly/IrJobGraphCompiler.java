@@ -85,18 +85,26 @@ public class IrJobGraphCompiler {
             }
         }
 
-        // ---- slice-scope guard: FORWARD-only until key selectors land (S-D)
+        // ---- key-selector resolution for HASH streams (WI6 S-D): the keyExpr ref
+        // resolves through the AssemblyContext to a KeySelector instance, wrapped in
+        // the production KeySelectorPartitioner (routing formula = keyed-state
+        // ownership formula, AR-01). The target node's chain position carries the
+        // selector (chainInnerOperators' KeyExtractingOutput contract).
+        Map<String, io.nop.stream.core.common.functions.KeySelector<?, ?>> nodeSelectors = new HashMap<>();
         if (ir.getStreams() != null) {
             for (GraphStream stream : ir.getStreams()) {
                 String type = stream.getPartitioning() == null ? "FORWARD"
                         : stream.getPartitioning().getType();
-                if (!"FORWARD".equals(type) || (stream.getPartitioning() != null
-                        && stream.getPartitioning().getKeyExpr() != null)) {
+                if ("HASH".equals(type) && stream.getPartitioning().getKeyExpr() != null) {
+                    Object sel = ctx.getFunctionResolver().resolve(
+                            stream.getPartitioning().getKeyExpr(),
+                            io.nop.stream.core.common.functions.KeySelector.class);
+                    nodeSelectors.put(stream.getToOperator(),
+                            (io.nop.stream.core.common.functions.KeySelector<?, ?>) sel);
+                } else if (!"FORWARD".equals(type)) {
                     throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
                             "stream '" + stream.getId() + "' partitioning " + type
-                                    + " requires key-selector resolution on the IR compile path — "
-                                    + "lands with the flow-level resolver (WI6 S-D); the job stays "
-                                    + "on the legacy path until then");
+                                    + " is not supported on the IR compile path yet (WI6 S-D)");
                 }
             }
         }
@@ -156,17 +164,20 @@ public class IrJobGraphCompiler {
         for (String id : sourceProviders.keySet()) {
             heads.add(id);
         }
+        // A node is a chain head when it has zero/multi inputs OR a HASH-partitioned
+        // single input (the legacy KeyByTransformation boundary always starts a vertex).
+        java.util.function.Predicate<List<GraphStream>> isHeadInput = in -> in.size() != 1
+                || ("HASH".equals(in.get(0).getPartitioning() == null ? "FORWARD"
+                        : in.get(0).getPartitioning().getType()));
         if (ir.getOperators() != null) {
             for (GraphNode n : ir.getOperators()) {
-                List<GraphStream> in = incoming.getOrDefault(n.getId(), List.of());
-                if (in.size() != 1) {
+                if (isHeadInput.test(incoming.getOrDefault(n.getId(), List.of()))) {
                     heads.add(n.getId());
                 }
             }
         }
         for (String id : sinkProviders.keySet()) {
-            List<GraphStream> in = incoming.getOrDefault(id, List.of());
-            if (in.size() != 1) {
+            if (isHeadInput.test(incoming.getOrDefault(id, List.of()))) {
                 heads.add(id);
             }
         }
@@ -190,6 +201,12 @@ public class IrJobGraphCompiler {
                 }
                 List<GraphStream> nextIn = incoming.getOrDefault(next, List.of());
                 if (nextIn.size() != 1 || nodeParallelism.getOrDefault(next, 1) != group.parallelism) {
+                    break;
+                }
+                // legacy keyBy boundary parity: a HASH-partitioned input always starts
+                // a new vertex (the KeyByTransformation partition boundary).
+                if ("HASH".equals(nextIn.get(0).getPartitioning() == null ? "FORWARD"
+                        : nextIn.get(0).getPartitioning().getType())) {
                     break;
                 }
                 group.members.add(next);
@@ -223,9 +240,17 @@ public class IrJobGraphCompiler {
                 chainProviders.add(requireProvider(memberProvider, member));
             }
             Boolean vertexShardable = sawDeclaredFalse ? Boolean.FALSE : shardable;
+            // key selectors aligned per chain position: a node whose incoming stream
+            // was HASH carries its selector at its chain position (the same contract
+            // JobGraphGenerator derives from StreamNode.getKeySelector).
+            List<io.nop.stream.core.common.functions.KeySelector<?, ?>> keySelectors = new ArrayList<>();
+            for (int i = 0; i < chainProviders.size(); i++) {
+                String nodeId = i == 0 ? group.head : group.members.get(i - 1);
+                keySelectors.add(nodeSelectors.get(nodeId));
+            }
             JobVertex vertex = JobVertex.fromProvider(group.head, group.head,
                     group.parallelism,
-                    new OperatorChainProvider(chainProviders, List.of()),
+                    new OperatorChainProvider(chainProviders, keySelectors),
                     vertexShardable, false);
             jobGraph.addVertex(vertex);
         }
@@ -257,7 +282,33 @@ public class IrJobGraphCompiler {
                 if (!keep && emitted.putIfAbsent(dedupeKey, true) != null) {
                     continue;
                 }
-                JobEdge edge = new JobEdge(srcVertex, tgtVertex, ResultPartitionType.PIPELINED);
+                GraphStream partitioning = st;
+                boolean hash = partitioning.getPartitioning() != null
+                        && "HASH".equals(partitioning.getPartitioning().getType());
+                JobEdge edge;
+                if (hash) {
+                    io.nop.stream.core.common.functions.KeySelector<?, ?> selector =
+                            nodeSelectors.get(st.getToOperator());
+                    if (selector == null) {
+                        throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                                "stream '" + st.getId() + "' declares HASH partitioning but its "
+                                        + "target has no resolved key selector");
+                    }
+                    int maxParallelism = 128;
+                    if (ir.getOperators() != null) {
+                        for (GraphNode n : ir.getOperators()) {
+                            if (n.getId().equals(st.getToOperator()) && n.getKeying() != null
+                                    && n.getKeying().getMaxParallelism() > 0) {
+                                maxParallelism = n.getKeying().getMaxParallelism();
+                            }
+                        }
+                    }
+                    edge = new JobEdge(srcVertex, tgtVertex, ResultPartitionType.PIPELINED_BOUNDED,
+                            new io.nop.stream.core.datastream.DataStreamImpl.KeySelectorPartitioner<>(
+                                    selector, maxParallelism));
+                } else {
+                    edge = new JobEdge(srcVertex, tgtVertex, ResultPartitionType.PIPELINED);
+                }
                 jobGraph.addEdge(edge);
             }
         }
