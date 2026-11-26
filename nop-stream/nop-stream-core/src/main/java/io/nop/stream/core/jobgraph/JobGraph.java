@@ -85,6 +85,21 @@ public class JobGraph implements Serializable {
      * @param jobName the name of the streaming job
      * @throws IllegalArgumentException if jobName is null
      */
+    /**
+     * IR 指纹（graph-ir WI6）：IR 编译路径产出的 JobGraph 携带其源 IR 的指纹，
+     * checkpoint 路径据此注入 {@code CheckpointCoordinator.setGraphIRFingerprint}；
+     * legacy 路径为 null（RestoreGates 双读兼容：manifest 无 IR 指纹则 IR 门跳过）。
+     */
+    private transient io.nop.stream.core.model.graph.GraphIRFingerprint graphIRFingerprint;
+
+    public io.nop.stream.core.model.graph.GraphIRFingerprint getGraphIRFingerprint() {
+        return graphIRFingerprint;
+    }
+
+    public void setGraphIRFingerprint(io.nop.stream.core.model.graph.GraphIRFingerprint fingerprint) {
+        this.graphIRFingerprint = fingerprint;
+    }
+
     public JobGraph(String jobName) {
         if (jobName == null) {
             throw new StreamException(ERR_STREAM_NULL_ARG).param(ARG_ARG_NAME, "jobName");

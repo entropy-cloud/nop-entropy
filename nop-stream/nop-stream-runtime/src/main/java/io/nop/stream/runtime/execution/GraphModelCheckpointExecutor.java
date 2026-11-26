@@ -243,6 +243,14 @@ public class GraphModelCheckpointExecutor {
 
         CheckpointCoordinator coordinator = createCoordinator(jobId, pipelineId, idCounter, storage, checkpointConfig, jobGraph);
 
+        // WI6 IR-driven injection (single choke point for all executeWithCheckpoint
+        // entries): a Provider-held (IR-compiled) JobGraph carries its source IR's
+        // fingerprint — inject it so EpochManifest persists it and the RestoreGates
+        // IR gate engages. Legacy JobGraphs carry null (IR gate skips, v1 gate rules).
+        if (jobGraph.getGraphIRFingerprint() != null) {
+            coordinator.setGraphIRFingerprint(jobGraph.getGraphIRFingerprint());
+        }
+
         // StreamModel entries: compute and set fingerprint for EpochManifest persistence.
         if (streamModel != null) {
             StreamModelFingerprint fingerprint = streamModel.computeFingerprint();
@@ -385,6 +393,7 @@ public class GraphModelCheckpointExecutor {
         CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(execPlan, jobId, pipelineId, null, checkpointConfig);
 
         CheckpointCoordinator coordinator = createCoordinator(jobId, pipelineId, idCounter, storage, checkpointConfig, jobGraph);
+
         List<StreamTaskInvokable> allInvokables = registerTasksAndTrackers(execPlan, checkpointPlan, coordinator, checkpointConfig);
 
         ScheduledExecutorService barrierScheduler = startBarrierScheduler(allInvokables, coordinator, checkpointConfig, jobId);

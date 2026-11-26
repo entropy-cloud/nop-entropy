@@ -261,6 +261,8 @@ public class IrJobGraphCompiler {
                 jobGraph.addEdge(edge);
             }
         }
+        jobGraph.setGraphIRFingerprint(
+                io.nop.stream.core.model.graph.GraphIRFingerprint.of(ir));
         return jobGraph;
     }
 
