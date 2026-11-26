@@ -172,6 +172,22 @@ public class StreamJobBuilder {
             }
             case "union":
                 return freefn -> new StreamUnionOperator<>();
+            case "custom": {
+                Object fnRef = node.getParams().get("bean");
+                if (fnRef == null) {
+                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                            "custom node '" + node.getId() + "' requires its customType bean "
+                                    + "(params.bean)");
+                }
+                io.nop.stream.core.operators.OneInputStreamOperator<Object, Object> operator =
+                        (io.nop.stream.core.operators.OneInputStreamOperator<Object, Object>)
+                                ctx.getFunctionResolver().resolve(String.valueOf(fnRef),
+                                        io.nop.stream.core.operators.OneInputStreamOperator.class);
+                if (operator.isShareable()) {
+                    return freeCtx -> operator;
+                }
+                return operator.provider();
+            }
             case "window":
             case "aggregate":
                 return windowOperatorProvider(node);

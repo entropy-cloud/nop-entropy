@@ -289,8 +289,12 @@ public final class StreamModelNormalizer {
 
             Map<String, Object> params = n.getParams();
             switch (tag) {
-                case "map", "flatMap", "filter", "reduce", "custom" ->
+                case "map", "flatMap", "filter", "reduce" ->
                         params.put("source", childText(t, "source"));
+                case "custom" ->
+                        // R5-AR-02: <custom> 的执行面是 customType bean；<source> 体
+                        // 无执行消费者，不得入 IR（canonical form：无死数据）。
+                        putIfNotNull(params, "bean", t.attrText("customType"));
                 case "timestampsAndWatermarks" -> {
                     putIfNotNull(params, "watermarkStrategyBean", t.attrText("watermarkStrategyBean"));
                     putIfNotNull(params, "timestampAssigner", childText(t, "timestampAssigner"));
