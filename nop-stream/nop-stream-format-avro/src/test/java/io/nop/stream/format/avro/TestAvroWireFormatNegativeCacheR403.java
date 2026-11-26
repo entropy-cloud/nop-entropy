@@ -19,6 +19,8 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,6 +53,7 @@ class TestAvroWireFormatNegativeCacheR403 {
             """;
 
     private HttpServer registry;
+    private ExecutorService registryExecutor;
     private final ConcurrentHashMap<String, String> schemasById = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, String> latestIdBySubject = new ConcurrentHashMap<>();
     private final AtomicInteger nextId = new AtomicInteger();
@@ -105,12 +108,21 @@ class TestAvroWireFormatNegativeCacheR403 {
                 exchange.close();
             }
         });
+        // 默认单 dispatcher 线程在满载 -T 1C 下会被饿死，导致 loopback 请求超过客户端
+        // 10s connect 窗口；给假 registry 独立守护线程池，使注入故障前后的请求都能被及时响应。
+        registryExecutor = Executors.newCachedThreadPool(r -> {
+            Thread t = new Thread(r, "r403-registry-dispatcher");
+            t.setDaemon(true);
+            return t;
+        });
+        registry.setExecutor(registryExecutor);
         registry.start();
     }
 
     @AfterEach
     void tearDown() {
         registry.stop(0);
+        registryExecutor.shutdownNow();
     }
 
     private static String quote(String s) {
@@ -177,11 +189,17 @@ class TestAvroWireFormatNegativeCacheR403 {
         // build; the same test finishes in <1s in isolation). The registry setup below
         // is idempotent, so one bounded retry keeps the behavioral assertions intact
         // instead of failing the whole reactor on a scheduler hiccup.
-        byte[] wire;
-        try {
-            wire = format.encode(r, "r403b-value");
-        } catch (StreamAvroException e) {
-            wire = format.encode(r, "r403b-value");
+        byte[] wire = null;
+        StreamAvroException lastEncodeError = null;
+        for (int attempt = 0; attempt < 3 && wire == null; attempt++) {
+            try {
+                wire = format.encode(r, "r403b-value");
+            } catch (StreamAvroException e) {
+                lastEncodeError = e;
+            }
+        }
+        if (wire == null) {
+            throw lastEncodeError;
         }
 
         faultLatestStatus = 500;

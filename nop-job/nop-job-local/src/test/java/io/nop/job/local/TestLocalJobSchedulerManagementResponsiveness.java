@@ -60,7 +60,9 @@ public class TestLocalJobSchedulerManagementResponsiveness {
         AtomicInteger invokeCount = new AtomicInteger();
         scheduler = newScheduler(name -> syncBlockingInvoker(bodyEntered, releaseBody, invokeCount));
 
-        JobSpec spec = newSpec("c20001-resp", 10);
+        // 长周期：首跑仍立即触发（PeriodicTrigger），释放后在观察窗内不会有第二次合法 fire，
+        // 避免 10ms fixedDelay 的下一轮在 awaitIdle 落地前把 invokeCount 加到 2（满载竞态假红）。
+        JobSpec spec = newSpec("c20001-resp", 60_000);
         scheduler.addJob(spec, false);
 
         assertTrue(bodyEntered.await(5, TimeUnit.SECONDS), "blocking job body must have started");
@@ -90,7 +92,7 @@ public class TestLocalJobSchedulerManagementResponsiveness {
         AtomicInteger invokeCount = new AtomicInteger();
         scheduler = newScheduler(name -> syncBlockingInvoker(bodyEntered, releaseBody, invokeCount));
 
-        JobSpec spec = newSpec("c20001-stop", 10);
+        JobSpec spec = newSpec("c20001-stop", 60_000);
         scheduler.addJob(spec, false);
         assertTrue(bodyEntered.await(5, TimeUnit.SECONDS));
 
@@ -124,7 +126,7 @@ public class TestLocalJobSchedulerManagementResponsiveness {
         AtomicInteger invokeCount = new AtomicInteger();
         scheduler = newScheduler(name -> syncBlockingInvoker(bodyEntered, releaseBody, invokeCount));
 
-        JobSpec spec = newSpec("c20001-idle", 10);
+        JobSpec spec = newSpec("c20001-idle", 60_000);
         scheduler.addJob(spec, false);
         assertTrue(bodyEntered.await(5, TimeUnit.SECONDS));
 

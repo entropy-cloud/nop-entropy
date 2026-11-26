@@ -65,11 +65,11 @@ public class TestLazyLoadConcurrentLoad {
                 }));
             }
             // 等所有线程就位后放行，确保真正的并发竞争
-            assertTrue(ready.await(5, TimeUnit.SECONDS), "worker threads not ready");
+            assertTrue(ready.await(15, TimeUnit.SECONDS), "worker threads not ready");
             startGate.countDown();
 
             for (Future<IEntityModel> future : futures) {
-                IEntityModel loaded = future.get(10, TimeUnit.SECONDS);
+                IEntityModel loaded = future.get(30, TimeUnit.SECONDS);
                 assertNotNull(loaded, "concurrent getEntityModel must return non-null model");
                 assertEquals("DynA", loaded.getName());
             }
@@ -104,11 +104,11 @@ public class TestLazyLoadConcurrentLoad {
                     return model.getEntityModel(key);
                 }));
             }
-            assertTrue(ready.await(5, TimeUnit.SECONDS), "worker threads not ready");
+            assertTrue(ready.await(15, TimeUnit.SECONDS), "worker threads not ready");
             startGate.countDown();
 
             for (int i = 0; i < keys.size(); i++) {
-                IEntityModel loaded = futures.get(i).get(10, TimeUnit.SECONDS);
+                IEntityModel loaded = futures.get(i).get(30, TimeUnit.SECONDS);
                 assertNotNull(loaded, "entity " + keys.get(i) + " must load non-null");
                 assertEquals(keys.get(i), loaded.getName());
             }

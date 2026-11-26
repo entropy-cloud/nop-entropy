@@ -262,9 +262,10 @@ public class TestPerTransformParallelismWiring {
                                 .register("srcBean", new TestSourceFunction())
                                 .register("mapBean", (io.nop.stream.core.common.functions.MapFunction<Object, Object>) v -> v)
                                 .register("sinkBean", new CollectingSinkFunction<>())).build());
+        String detail = String.valueOf(ex.getParam("detail"));
         org.junit.jupiter.api.Assertions.assertTrue(
-                String.valueOf(ex.getParam("detail")).contains("R5 FLOW-5"),
-                () -> "keyed-stage parallelism mismatch must fail with the FLOW-5 guidance: "
-                        + ex.getParam("detail"));
+                detail.contains("keyed-stage parallelism") && detail.contains("declare equal parallelism"),
+                () -> "keyed-stage parallelism mismatch must fail with the routing/state guidance: "
+                        + detail);
     }
 }

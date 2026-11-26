@@ -47,6 +47,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -187,7 +188,9 @@ class TestRecalculateBackfillE2E {
         /** This run's checkpoint storage dir: ≥1 ".epoch" file = a durable epoch exists. */
         private final String storagePath;
         /** Heartbeat cadence bound: max heartbeats (100µs service interval each). */
-        private static final int LINGER_MAX_HEARTBEATS = 50_000;
+        private static final int LINGER_MAX_HEARTBEATS = 200_000;
+        /** Wall-clock upper bound full -T 1C load: a 5s checkpoint can overrun the nominal 100µs cadence. */
+        private static final long LINGER_DEADLINE_NANOS = TimeUnit.SECONDS.toNanos(20);
 
         private long offset;
 
@@ -214,7 +217,8 @@ class TestRecalculateBackfillE2E {
                 ctx.collectWithTimestamp(e, e.ts);
             }
             ctx.emitWatermark(terminalWatermark);
-            for (int i = 0; i < LINGER_MAX_HEARTBEATS; i++) {
+            long lingerDeadline = System.nanoTime() + LINGER_DEADLINE_NANOS;
+            for (int i = 0; i < LINGER_MAX_HEARTBEATS && System.nanoTime() < lingerDeadline; i++) {
                 java.util.concurrent.locks.LockSupport.parkNanos(100_000L);
                 ctx.collectWithTimestamp(new RecEvent("hb", 90_000L, -1), 90_000L);
                 if ((i & 0xF) == 0 && anyEpochManifest(new java.io.File(storagePath))) {
