@@ -7,6 +7,7 @@
  */
 package io.nop.stream.core.assembly;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import io.nop.stream.core.common.eventtime.WatermarkStrategy;
@@ -50,6 +51,17 @@ public class StreamJobBuilder {
 
     private final GraphIR ir;
     private final AssemblyContext ctx;
+
+    /** Pluggable per-kind resolvers (higher layers; run before built-in kinds). */
+    private final Map<String, NodeKindResolver> kindResolvers = new HashMap<>();
+
+    public StreamJobBuilder registerKindResolver(String kind, NodeKindResolver resolver) {
+        if (kind == null || resolver == null) {
+            throw new IllegalArgumentException("registerKindResolver: kind/resolver is null");
+        }
+        kindResolvers.put(kind, resolver);
+        return this;
+    }
 
     public StreamJobBuilder(GraphIR ir, AssemblyContext ctx) {
         if (ir == null) {
@@ -136,6 +148,13 @@ public class StreamJobBuilder {
 
     @SuppressWarnings("unchecked")
     private OperatorProvider resolveProvider(GraphNode node) {
+        NodeKindResolver external = kindResolvers.get(node.getKind());
+        if (external != null) {
+            OperatorProvider resolved = external.resolve(node, ctx);
+            if (resolved != null) {
+                return resolved;
+            }
+        }
         String kind = node.getKind();
         Map<String, Object> params = node.getParams();
         switch (kind) {
