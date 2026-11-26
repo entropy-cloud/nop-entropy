@@ -44,6 +44,10 @@ public class JavaParseTool implements IJavaSourceParser {
     protected JavaParser getJavaParser() {
         // 配置Symbol Solver
         JavaParser parser = new JavaParser();
+        // 与 JavaParserCodeFormatter 对齐（JAVA_17）——修前缺省语言级低于 14，
+        // pattern-matching instanceof 等现代语法解析即失败（cobol-simulator WI26 rename 实测）
+        parser.getParserConfiguration()
+                .setLanguageLevel(com.github.javaparser.ParserConfiguration.LanguageLevel.JAVA_17);
         if (resolveSymbol) {
             TypeSolver typeSolver = newTypeResolve();
 
