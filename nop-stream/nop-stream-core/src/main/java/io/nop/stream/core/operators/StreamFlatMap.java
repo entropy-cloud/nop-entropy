@@ -35,12 +35,12 @@ public class StreamFlatMap<IN, OUT> extends AbstractUdfStreamOperator<OUT, FlatM
     /**
      * {@inheritDoc}
      *
-     * <p>Stateless flat-map operator: the user function is shared across subtasks,
-     * a fresh instance is created for each subtask.
+     * <p>A fresh instance is constructed for each subtask (constructor-based
+     * provider, no serialization copy); the user function instance is shared.
      */
     @Override
-    public StreamFlatMap<IN, OUT> copyForSubtask() {
-        return new StreamFlatMap<>(userFunction);
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> new StreamFlatMap<>(userFunction);
     }
     
     @Override

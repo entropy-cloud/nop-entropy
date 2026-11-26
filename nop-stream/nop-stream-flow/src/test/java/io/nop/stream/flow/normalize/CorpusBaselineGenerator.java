@@ -1,3 +1,5 @@
+package io.nop.stream.flow.normalize;
+
 import io.nop.core.lang.xml.XNode;
 import io.nop.core.lang.xml.parse.XNodeParser;
 import io.nop.stream.core.model.graph.GraphIR;

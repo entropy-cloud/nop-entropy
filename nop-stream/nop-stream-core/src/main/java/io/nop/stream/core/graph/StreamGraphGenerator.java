@@ -369,7 +369,7 @@ public class StreamGraphGenerator {
         int effectiveParallelism = resolveParallelism(transformation);
 
         // CONN-01 successor: the 2PC parallelism planning gate is removed — the
-        // built-in 2PC sinks isolate per-subtask state via copyForSubtask(int)
+        // built-in 2PC sinks isolate per-subtask state via forSubtaskIndex(int)
         // (ledger key (epoch_id, subtask_id) / output suffix .sK), and subclasses
         // that do not override it fail fast at deploy time (base-class default).
         // Cross-parallelism RESTORE is separately rejected at checkpoint restore

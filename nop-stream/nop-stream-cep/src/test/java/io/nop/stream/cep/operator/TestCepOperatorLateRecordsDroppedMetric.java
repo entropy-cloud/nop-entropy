@@ -98,7 +98,7 @@ public class TestCepOperatorLateRecordsDroppedMetric {
      * other instance's counter (the old JVM-level shared counter merged them).
      */
     /**
-     * plan 2511 C1-001 influence-surface registration: copyForSubtask now
+     * plan 2511 C1-001 influence-surface registration: per-subtask setup
      * serialization-round-trips the user function (adjudication ②), so this
      * fixture must be a static named class (Serializable, no enclosing test
      * instance capture). Assertion semantics unchanged.
@@ -131,8 +131,10 @@ public class TestCepOperatorLateRecordsDroppedMetric {
                 new io.nop.stream.core.checkpoint.TaskLocation("cep-job", "cep-pipe", "cep-vertex", 0);
         io.nop.stream.core.checkpoint.TaskLocation loc1 =
                 new io.nop.stream.core.checkpoint.TaskLocation("cep-job", "cep-pipe", "cep-vertex", 1);
-        CepOperator<Event, Integer, String> subtask0 = template.copyForSubtask(loc0);
-        CepOperator<Event, Integer, String> subtask1 = template.copyForSubtask(loc1);
+        CepOperator<Event, Integer, String> subtask0 = (CepOperator<Event, Integer, String>) template.provider()
+                .setup(new io.nop.stream.core.assembly.SubtaskCtx(loc0));
+        CepOperator<Event, Integer, String> subtask1 = (CepOperator<Event, Integer, String>) template.provider()
+                .setup(new io.nop.stream.core.assembly.SubtaskCtx(loc1));
 
         subtask0.setOutput(new TestOutput<>());
         subtask1.setOutput(new TestOutput<>());

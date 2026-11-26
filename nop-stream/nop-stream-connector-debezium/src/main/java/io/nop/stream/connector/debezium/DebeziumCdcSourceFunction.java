@@ -611,7 +611,7 @@ public class DebeziumCdcSourceFunction implements SubtaskShardedSourceFunction<C
     /**
      * Deployment-time parallelism validation on the TEMPLATE instance, invoked by the
      * execution-plan builders before any subtask copy exists. Records the parallelism so
-     * {@link #copyForSubtask(int)} copies route deterministically, and simulates the hash
+     * {@link #forSubtaskIndex(int)} copies route deterministically, and simulates the hash
      * routing so an instance that would receive zero tables fails at deployment instead of
      * starting a silent idle engine.
      */
@@ -653,7 +653,7 @@ public class DebeziumCdcSourceFunction implements SubtaskShardedSourceFunction<C
      * mutated; each copy owns its own config object.
      */
     @Override
-    public SubtaskShardedSourceFunction<ChangeEvent> copyForSubtask(int subtaskIndex) {
+    public SubtaskShardedSourceFunction<ChangeEvent> forSubtaskIndex(int subtaskIndex) {
         DebeziumCdcSourceFunction copy = serializationRoundTripCopy(this);
         copy.credentialProvider = null;
         copy.subtaskIndex = subtaskIndex;

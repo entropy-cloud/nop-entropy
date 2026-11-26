@@ -213,7 +213,7 @@ public final class StreamConnectorCatalog {
         boolean instanceAligned = alignConsistency(descriptor, fn.getSinkConsistency());
         // Restated single-fact-source invariant (CONN-01 successor): a 2PC endpoint
         // must be declared PARALLEL — the per-subtask-isolation capability is landed
-        // (copyForSubtask contract), and the former planning-gate value is gone.
+        // (per-subtask function instantiation contract), and the former planning-gate value is gone.
         // Non-2PC endpoints are unconstrained here (PARALLEL / SINGLE_INSTANCE both
         // legal; their parallelism claim is validated by their own behavior tests).
         boolean instance2pc = fn instanceof TwoPhaseCommitSinkFunction;

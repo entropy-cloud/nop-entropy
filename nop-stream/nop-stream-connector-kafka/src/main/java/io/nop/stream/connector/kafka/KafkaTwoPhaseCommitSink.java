@@ -72,7 +72,7 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_STATE_ERR
  * fallback commit for an already-committed epoch stays a harmless no-op.
  *
  * <p><strong>Transactional identity</strong>: the transactional.id is
- * {@code prefix|jobId|vertexId|taskIndex} (via {@code copyForSubtask(TaskLocation)}),
+ * {@code prefix|jobId|vertexId|taskIndex} (via {@code forTaskLocation(TaskLocation)}),
  * stable across restarts of the same subtask so {@code initTransactions()} fences zombie
  * producer generations of the SAME sink. Two different jobs must not share a prefix.
  */
@@ -432,7 +432,7 @@ public class KafkaTwoPhaseCommitSink<T> extends TwoPhaseCommitSinkFunction<T>
      * instead of colliding on the bare prefix.
      */
     @Override
-    public TwoPhaseCommitSinkFunction<T> copyForSubtask(TaskLocation location) {
+    public TwoPhaseCommitSinkFunction<T> forTaskLocation(TaskLocation location) {
         KafkaTwoPhaseCommitSink<T> copy = new KafkaTwoPhaseCommitSink<>(bootstrapServers, topic,
                 transactionalIdPrefix, producerProps, valueSerializer, keyExtractor,
                 transactionalIdPrefix + "|" + location.getJobId() + "|" + location.getVertexId()

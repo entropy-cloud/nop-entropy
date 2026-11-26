@@ -85,8 +85,8 @@ public class TestMultiInputWatermarkMinMerge {
         }
 
         @Override
-        public WatermarkObserver copyForSubtask() {
-            return new WatermarkObserver(merged, expectedSeen, expectedCount);
+        public io.nop.stream.core.assembly.OperatorProvider provider() {
+            return ctx -> new WatermarkObserver(merged, expectedSeen, expectedCount);
         }
 
         @Override

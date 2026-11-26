@@ -104,6 +104,21 @@ public class JobVertex implements Serializable {
     private final transient Invokable<?> invokable;
 
     /**
+     * Declarative shardability (graph-ir design §3.5, WI5): the plan-build parallelism
+     * gate reads this declaration instead of probing operator instances.
+     * {@code TRUE} = at least one endpoint of the chain declares per-subtask
+     * sharding semantics ({@code ParallelismCheckable} passed its deployment
+     * validation — vertex-level declaration, per-endpoint validation still runs at
+     * the effective parallelism); {@code FALSE} = the endpoint is declared
+     * single-writer and must run at parallelism 1 (DSL/spec explicit declaration —
+     * IR→JobVertex propagation of explicit FALSE lands with the IR-driven
+     * execution path, graph-ir roadmap WI6; today FALSE is set programmatically);
+     * {@code null} = no declaration (shared-function UDFs — no gate; plan builders
+     * re-probe the chain at the effective parallelism).
+     */
+    private Boolean shardable;
+
+    /**
      * Constructs a new JobVertex with all required parameters.
      *
      * <p>All parameters are validated to ensure they are not null (or invalid for primitives).
@@ -205,6 +220,16 @@ public class JobVertex implements Serializable {
      *
      * @return Unmodifiable list of operator chains
      */
+    /** The declarative shardability of this vertex (null = no declaration). */
+    public Boolean getShardable() {
+        return shardable;
+    }
+
+    /** Writes the declarative shardability (set once at job-graph generation / assembly). */
+    public void setShardable(Boolean shardable) {
+        this.shardable = shardable;
+    }
+
     public List<OperatorChain> getOperatorChains() {
         return Collections.unmodifiableList(operatorChains);
     }

@@ -94,7 +94,9 @@ public class TestWindowOperatorSubtaskCopy {
                         null
                 );
 
-        WindowOperator<String, Integer, Object, String, TimeWindow> copy = operator.copyForSubtask();
+        WindowOperator<String, Integer, Object, String, TimeWindow> copy =
+                (WindowOperator<String, Integer, Object, String, TimeWindow>) operator.provider()
+                        .setup(io.nop.stream.core.assembly.SubtaskCtx.anonymous());
 
         assertNotSame(operator, copy, "WindowOperator copy must be a fresh instance");
         assertSame(operator.getUserFunction(), copy.getUserFunction(),

@@ -136,6 +136,12 @@ public class TestEventTimeWindowE2E {
             this.windowSize = windowSize;
         }
 
+        /** Per-subtask instance with fresh window buffers (WI5 provider contract). */
+        @Override
+        public io.nop.stream.core.assembly.OperatorProvider provider() {
+            return ctx -> new SimpleEventTimeWindowOperator(windowSize);
+        }
+
         @Override
         public void open() throws Exception {
             super.open();

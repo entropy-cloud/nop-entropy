@@ -94,7 +94,7 @@ public class OverWindowOperator extends AbstractStreamOperator<String>
     /** W-15: deployment scope for the stable metric key (null = identity fallback). */
     private transient io.nop.stream.core.checkpoint.TaskLocation metricLocation;
 
-    /** W-15: index-only fallback identity (copyForSubtask(int) injection; default 0). */
+    /** W-15: index-only fallback identity (no-location usage; default 0). */
     private transient int metricSubtaskIdentity;
 
     private long currentWatermark;
@@ -105,27 +105,19 @@ public class OverWindowOperator extends AbstractStreamOperator<String>
         this.aggId = aggId;
     }
 
+    /**
+     * Fresh instance per subtask (constructor-based provider — the keyed backend is
+     * provisioned per task in {@code open()}, so parallel subtasks never share state).
+     * W-15 (CRA 8.41 R4-01, ruling E.3): the deployment {@code TaskLocation} flows in
+     * from the setup context as the stable metric key.
+     */
     @Override
-    public OverWindowOperator copyForSubtask() {
-        // fresh instance per subtask — the keyed backend is provisioned per task in
-        // open(), so parallel subtasks never share state
-        return new OverWindowOperator(kind, frameSize, aggId);
-    }
-
-    /** W-15 (CRA 8.41 R4-01, ruling E.3): deployment identity for the stable metric key. */
-    @Override
-    public OverWindowOperator copyForSubtask(io.nop.stream.core.checkpoint.TaskLocation location) {
-        OverWindowOperator copy = copyForSubtask();
-        copy.metricLocation = location;
-        return copy;
-    }
-
-    /** W-15: index-only fallback identity for the stable metric key. */
-    @Override
-    public OverWindowOperator copyForSubtask(int subtaskIndex) {
-        OverWindowOperator copy = copyForSubtask();
-        copy.metricSubtaskIdentity = subtaskIndex;
-        return copy;
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> {
+            OverWindowOperator copy = new OverWindowOperator(kind, frameSize, aggId);
+            copy.metricLocation = ctx.getLocation();
+            return copy;
+        };
     }
 
     /**

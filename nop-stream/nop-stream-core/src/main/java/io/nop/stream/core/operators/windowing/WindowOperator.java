@@ -210,8 +210,8 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
      * W-M1 (plan 369 Phase 2, R5-CEP-03 scheme): per-instance scope tags for
      * {@link #numLateRecordsDropped}. A single JVM-level untagged counter was shared by
      * every WindowOperator instance (all subtasks, all jobs), cross-contaminating drop
-     * counts. The deployment {@code TaskLocation} flows in through
-     * {@link #copyForSubtask(TaskLocation)}; instances opened without a location
+     * counts. The deployment {@code TaskLocation} flows in from the provider
+     * setup context; instances opened without a location
      * (embedded/test usage) fall back to instance identity so two instances never
      * share a meter.
      */
@@ -505,7 +505,7 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
     }
 
     /**
-     * Package-private copy constructor used by {@link #copyForSubtask()}.
+     * Package-private copy constructor used by {@link #provider()}.
      *
      * <p>Copies the immutable configuration (window assigner, serializers,
      * trigger, accumulator class, descriptors, merge function, evictor,
@@ -548,37 +548,20 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
      * {@link #open()}.
      */
     @Override
-    public WindowOperator<K, IN, ACC, OUT, W> copyForSubtask() {
-        return new WindowOperator<>(this);
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> {
+            WindowOperator<K, IN, ACC, OUT, W> copy = new WindowOperator<>(this);
+            io.nop.stream.core.checkpoint.TaskLocation location = ctx.getLocation();
+            if (copy.lateDropMetricOperator == null) {
+                copy.lateDropMetricOperator = location.getJobId() + "." + location.getPipelineId()
+                        + "." + location.getVertexId();
+            }
+            copy.lateDropMetricSubtask = String.valueOf(location.getTaskIndex());
+            return copy;
+        };
     }
 
-    /**
-     * W-M1: index-only variant (no job/vertex coordinates available) —
-     * still distinct per subtask index.
-     */
-    @Override
-    public WindowOperator<K, IN, ACC, OUT, W> copyForSubtask(int subtaskIndex) {
-        WindowOperator<K, IN, ACC, OUT, W> copy = copyForSubtask();
-        if (copy.lateDropMetricOperator == null) {
-            copy.lateDropMetricOperator = "window";
-        }
-        copy.lateDropMetricSubtask = String.valueOf(subtaskIndex);
-        return copy;
-    }
 
-    /**
-     * W-M1: carries the deployment identity into the copy so the
-     * {@code numLateRecordsDropped} counter is registered under a
-     * per-job/per-vertex/per-subtask scope instead of one JVM-wide meter.
-     */
-    @Override
-    public WindowOperator<K, IN, ACC, OUT, W> copyForSubtask(TaskLocation location) {
-        WindowOperator<K, IN, ACC, OUT, W> copy = copyForSubtask();
-        copy.lateDropMetricOperator = location.getJobId() + "." + location.getPipelineId()
-                + "." + location.getVertexId();
-        copy.lateDropMetricSubtask = String.valueOf(location.getTaskIndex());
-        return copy;
-    }
 
     /**
      * Scope tag this instance's drop counter registers under (test-visible).
@@ -634,7 +617,7 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
         // W-M1: register the drop counter under an operator/subtask scope — the
         // previously shared JVM-level counter accumulated every instance's drops
         // (multi subtask / multi job) into one number. The scope comes from the
-        // deployment TaskLocation (see copyForSubtask variants); location-less
+        // deployment TaskLocation (provider setup context); location-less
         // instances fall back to instance identity.
         this.numLateRecordsDropped = io.nop.stream.core.metrics.StreamMetricsRegistries.registry()
                 .counter(LATE_ELEMENTS_DROPPED_METRIC_NAME,
@@ -2798,7 +2781,7 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
         return elementTimestampsState;
     }
 
-    /** WI8 test accessors: configuration transparency across {@code copyForSubtask}. */
+    /** WI8 test accessors: configuration transparency across per-subtask setup. */
     long maxDelayForTest() {
         return maxDelay;
     }

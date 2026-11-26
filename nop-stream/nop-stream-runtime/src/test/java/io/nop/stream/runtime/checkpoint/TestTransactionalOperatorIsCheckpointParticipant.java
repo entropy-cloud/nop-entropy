@@ -69,6 +69,12 @@ public class TestTransactionalOperatorIsCheckpointParticipant {
         Mock2PCOperator() {
             super(new Mock2PC());
         }
+
+        /** Per-subtask instance with its own keyed backend (WI5 provider contract). */
+        @Override
+        public io.nop.stream.core.assembly.OperatorProvider provider() {
+            return ctx -> new Mock2PCOperator();
+        }
     }
 
     public static class MockInvokable implements Invokable<Void> {

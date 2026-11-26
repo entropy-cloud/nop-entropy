@@ -113,7 +113,8 @@ public abstract class TwoPhaseCommitSinkFunction<IN> implements SinkFunction<IN>
 
     /**
      * Returns the sink-function instance to be used by the parallel subtask identified by
-     * {@code subtaskIndex}.
+     * {@code subtaskIndex} (the per-subtask instantiation face consumed by the
+     * wrapping operator's {@code OperatorProvider} inside {@code setup(SubtaskCtx)}).
      *
      * <p>A two-phase-commit sink holds per-subtask mutable state (the current-epoch buffer
      * and the {@code pendingCommits} map keyed by epoch). Sharing one instance across
@@ -129,7 +130,7 @@ public abstract class TwoPhaseCommitSinkFunction<IN> implements SinkFunction<IN>
      * {@link StreamException} with {@code ERR_STREAM_UNSUPPORTED} for
      * {@code subtaskIndex > 0} — No-Silent-No-Op:
      * a subclass that would be silently shared across subtasks fails loudly instead
-     * (mirroring {@code StreamOperator#copyForSubtask()}).
+     * (mirroring {@code StreamOperator#provider()}).
      *
      * @param subtaskIndex the runtime subtask/task index (0..parallelism-1)
      * @return the sink instance for the given subtask (independent copy for subclasses
@@ -137,30 +138,30 @@ public abstract class TwoPhaseCommitSinkFunction<IN> implements SinkFunction<IN>
      * @throws StreamException ({@code ERR_STREAM_UNSUPPORTED}) if {@code subtaskIndex > 0}
      *         and the subclass did not override this method
      */
-    public TwoPhaseCommitSinkFunction<IN> copyForSubtask(int subtaskIndex) {
+    public TwoPhaseCommitSinkFunction<IN> forSubtaskIndex(int subtaskIndex) {
         if (subtaskIndex > 0) {
-            throw new StreamException(ERR_STREAM_UNSUPPORTED).param(ARG_OPERATION, getClass().getName() + " does not implement copyForSubtask(int). "
+            throw new StreamException(ERR_STREAM_UNSUPPORTED).param(ARG_OPERATION, getClass().getName() + " does not implement forSubtaskIndex(int). "
                             + "Parallel subtasks would silently share the 2PC pendingCommits state, "
                             + "overwriting each other's batches (exactly-once violation). "
-                            + "Override copyForSubtask(int) to return an independent copy.");
+                            + "Override forSubtaskIndex(int) to return an independent copy.");
         }
         return this;
     }
 
     /**
-     * Identity-aware variant of {@link #copyForSubtask(int)}: produces the sink instance
+     * Identity-aware variant of {@link #forSubtaskIndex(int)}: produces the sink instance
      * for the parallel subtask identified by the deployment {@link TaskLocation}.
      * Sinks that key external state by job/vertex identity (e.g. the JDBC 2PC sink's
      * ledger namespace) override this variant; the default delegates to
-     * {@link #copyForSubtask(int)} with the location's task index so index-only
+     * {@link #forSubtaskIndex(int)} with the location's task index so index-only
      * subclasses (file 2PC sink) keep their behavior unchanged.
      *
      * @param location the deployment task location (non-null)
      * @return the sink instance for the given task location
      */
     @Internal
-    public TwoPhaseCommitSinkFunction<IN> copyForSubtask(TaskLocation location) {
-        return copyForSubtask(location.getTaskIndex());
+    public TwoPhaseCommitSinkFunction<IN> forTaskLocation(TaskLocation location) {
+        return forSubtaskIndex(location.getTaskIndex());
     }
 
     @Override

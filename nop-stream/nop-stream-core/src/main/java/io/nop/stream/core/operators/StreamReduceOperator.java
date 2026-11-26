@@ -57,13 +57,12 @@ public class StreamReduceOperator<T>
     /**
      * {@inheritDoc}
      *
-     * <p>Reduce operator: the user reduce function is shared across subtasks,
-     * a fresh instance is created with empty {@code values} map (rebuilt in
-     * {@link #open()}). Per-subtask reduction state is independent.
+     * <p>A fresh instance is constructed for each subtask (constructor-based
+     * provider, no serialization copy); the user function instance is shared.
      */
     @Override
-    public StreamReduceOperator<T> copyForSubtask() {
-        return new StreamReduceOperator<>(userFunction);
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> new StreamReduceOperator<>(userFunction);
     }
 
     @Override

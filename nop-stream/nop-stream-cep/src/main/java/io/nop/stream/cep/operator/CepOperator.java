@@ -260,9 +260,9 @@ public class CepOperator<IN, KEY, OUT>
      * A single JVM-level untagged counter was shared by every CepOperator
      * instance (all subtasks, all jobs, all patterns), cross-contaminating
      * drop counts. The deployment {@code TaskLocation} flows in through
-     * {@link #copyForSubtask(TaskLocation)}; instances opened without a
-     * location (embedded/test usage) fall back to instance identity so two
-     * instances never share a meter.
+     * the provider's setup context; instances opened without a location
+     * (embedded/test usage) fall back to instance identity so two instances
+     * never share a meter.
      */
     private transient String lateDropMetricOperator;
     private transient String lateDropMetricSubtask;
@@ -336,42 +336,39 @@ public class CepOperator<IN, KEY, OUT>
     }
 
     /**
-     * {@inheritDoc}
-     *
-     * <p>CEP operator: comparator, skip strategy and the explicit key class
-     * (immutable configuration) are shared across subtasks. Per-subtask mutable
-     * state (computation states, element queue, shared buffer, NFA, timers,
-     * current watermark) is left null and re-initialized by {@link #open()}.
-     *
-     * <p>plan 2511 C1-001 (adjudication ②): the NFA factory and the user process
-     * function are NOT shared by reference — each subtask gets a serialization
-     * round-trip deep copy. The compiled factory holds the pattern's State graph
-     * whose embedded (Rich) conditions are mutated in place by
-     * {@link io.nop.stream.cep.nfa.NFA#open}/{@link io.nop.stream.cep.nfa.NFA#close}
-     * ({@code setFunctionRuntimeContext}/open/close lifecycle): sharing one
-     * instance across subtasks made the runtime context last-writer-wins, opened
-     * every condition N times, and let the first subtask's close() release the
-     * resources of all subtasks. A private copy per subtask closes all three
-     * faces at once. Serialization failure fails typed (no silent sharing
-     * fallback) — the ONLY exception is the explicit shareable-leaf carve-out for
-     * compiled XLang functions (see {@link #serializationRoundTripCopy}).
+     * Provider-based per-subtask instantiation (graph-ir design §3.5). A private
+     * instance per subtask closes the three faces of the removed shared-instance
+     * path (runtime context last-writer-wins, N-times open, first-close releases
+     * all resources). NFA factory and user function go through
+     * {@link #serializationRoundTripCopy} (private per-subtask copies; the ONLY
+     * exception remains the explicit shareable-leaf carve-out for compiled XLang
+     * functions). R5-CEP-03: the deployment {@code TaskLocation} from the setup
+     * context flows into the copy so the {@code numLateRecordsDropped} counter
+     * registers under a per-job/per-vertex/per-subtask scope.
      */
     @Override
-    public CepOperator<IN, KEY, OUT> copyForSubtask() {
-        return new CepOperator<>(
-                inputSerializer,
-                isProcessingTime,
-                serializationRoundTripCopy(nfaFactory),
-                comparator,
-                afterMatchSkipStrategy,
-                serializationRoundTripCopy(getUserFunction()),
-                lateDataOutputTag,
-                keyClass);
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> {
+            CepOperator<IN, KEY, OUT> copy = new CepOperator<>(
+                    inputSerializer,
+                    isProcessingTime,
+                    serializationRoundTripCopy(nfaFactory),
+                    comparator,
+                    afterMatchSkipStrategy,
+                    serializationRoundTripCopy(getUserFunction()),
+                    lateDataOutputTag,
+                    keyClass);
+            io.nop.stream.core.checkpoint.TaskLocation location = ctx.getLocation();
+            copy.lateDropMetricOperator = location.getJobId() + "." + location.getPipelineId()
+                    + "." + location.getVertexId();
+            copy.lateDropMetricSubtask = String.valueOf(location.getTaskIndex());
+            return copy;
+        };
     }
 
     /**
      * plan 2511 C1-001: Java-serialization round-trip deep copy. Used by
-     * {@link #copyForSubtask()} to give every subtask private NFA condition
+     * {@link #provider()} setup to give every subtask private NFA condition
      * graphs and a private user function. Non-serializable user conditions or
      * functions fail typed here with guidance instead of silently falling back
      * to the shared (unsafe) instance.
@@ -428,7 +425,7 @@ public class CepOperator<IN, KEY, OUT>
             }
         } catch (Exception e) {
             throw new StreamException(ERR_STREAM_INVALID_STATE, e)
-                    .param(ARG_DETAIL, "copyForSubtask requires the NFA factory, the pattern conditions "
+                    .param(ARG_DETAIL, "per-subtask CEP instantiation requires the NFA factory, the pattern conditions "
                             + "and the user function to be Serializable (per-subtask private copies; only "
                             + "stateless compiled io.nop.xlang.* eval functions are exempted as shareable "
                             + "leaves): " + obj.getClass().getName() + " failed serialization round-trip");
@@ -498,34 +495,6 @@ public class CepOperator<IN, KEY, OUT>
             }
             return shared;
         }
-    }
-
-    /**
-     * R5-CEP-03: carries the deployment identity into the copy so the
-     * {@code numLateRecordsDropped} counter can be registered under a
-     * per-job/per-vertex/per-subtask scope instead of one JVM-wide meter.
-     */
-    @Override
-    public CepOperator<IN, KEY, OUT> copyForSubtask(TaskLocation location) {
-        CepOperator<IN, KEY, OUT> copy = copyForSubtask();
-        copy.lateDropMetricOperator = location.getJobId() + "." + location.getPipelineId()
-                + "." + location.getVertexId();
-        copy.lateDropMetricSubtask = String.valueOf(location.getTaskIndex());
-        return copy;
-    }
-
-    /**
-     * R5-CEP-03: index-only variant (no job/vertex coordinates available) —
-     * still distinct per subtask index.
-     */
-    @Override
-    public CepOperator<IN, KEY, OUT> copyForSubtask(int subtaskIndex) {
-        CepOperator<IN, KEY, OUT> copy = copyForSubtask();
-        if (copy.lateDropMetricOperator == null) {
-            copy.lateDropMetricOperator = "cep";
-        }
-        copy.lateDropMetricSubtask = String.valueOf(subtaskIndex);
-        return copy;
     }
 
     /** Scope tag this instance's drop counter registers under (test-visible). */
@@ -606,7 +575,7 @@ public class CepOperator<IN, KEY, OUT>
         // R5-CEP-03: register the drop counter under an operator/subtask scope —
         // the previously shared JVM-level counter accumulated every instance's
         // drops (multi subtask / multi job) into one number. The scope comes
-        // from the deployment TaskLocation (see copyForSubtask variants);
+        // from the deployment TaskLocation (provider setup context);
         // location-less instances fall back to instance identity.
         this.numLateRecordsDropped = StreamMetricsRegistries.registry()
                 .counter(LATE_ELEMENTS_DROPPED_METRIC_NAME,

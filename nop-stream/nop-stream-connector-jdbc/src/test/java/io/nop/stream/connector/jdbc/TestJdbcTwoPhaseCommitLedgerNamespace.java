@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * R5-CON-01 regression: the JDBC 2PC ledger guard key gains the deployment namespace
- * ({@code jobId|vertexId}, carried through {@code copyForSubtask(TaskLocation)}).
+ * ({@code jobId|vertexId}, carried through {@code forTaskLocation(TaskLocation)}).
  *
  * <p>Before the fix the ledger key was {@code (epoch_id, subtask_id)} only, so two sink
  * branches of the SAME job (two vertices, same epoch numbering, subtask indexes both
@@ -134,8 +134,8 @@ class TestJdbcTwoPhaseCommitLedgerNamespace {
         TaskLocation locA = new TaskLocation("job-1", "pipeline-0", "sinkA", 0);
         TaskLocation locB = new TaskLocation("job-1", "pipeline-0", "sinkB", 0);
 
-        JdbcTwoPhaseCommitSink<Map<String, Object>> branchA = createTemplate().copyForSubtask(locA);
-        JdbcTwoPhaseCommitSink<Map<String, Object>> branchB = createTemplate().copyForSubtask(locB);
+        JdbcTwoPhaseCommitSink<Map<String, Object>> branchA = createTemplate().forTaskLocation(locA);
+        JdbcTwoPhaseCommitSink<Map<String, Object>> branchB = createTemplate().forTaskLocation(locB);
 
         assertEquals("job-1|sinkA", branchA.getLedgerNamespace());
         assertEquals("job-1|sinkB", branchB.getLedgerNamespace());
@@ -176,8 +176,8 @@ class TestJdbcTwoPhaseCommitLedgerNamespace {
         TaskLocation locJob1 = new TaskLocation("job-1", "pipeline-0", "sink-0", 0);
         TaskLocation locJob2 = new TaskLocation("job-2", "pipeline-0", "sink-0", 0);
 
-        JdbcTwoPhaseCommitSink<Map<String, Object>> job1Sink = createTemplate().copyForSubtask(locJob1);
-        JdbcTwoPhaseCommitSink<Map<String, Object>> job2Sink = createTemplate().copyForSubtask(locJob2);
+        JdbcTwoPhaseCommitSink<Map<String, Object>> job1Sink = createTemplate().forTaskLocation(locJob1);
+        JdbcTwoPhaseCommitSink<Map<String, Object>> job2Sink = createTemplate().forTaskLocation(locJob2);
 
         assertEquals("job-1|sink-0", job1Sink.getLedgerNamespace());
         assertEquals("job-2|sink-0", job2Sink.getLedgerNamespace());
@@ -207,7 +207,7 @@ class TestJdbcTwoPhaseCommitLedgerNamespace {
     void testSameVersionRestorePathIsSelfConsistent() throws Exception {
         TaskLocation loc = new TaskLocation("job-1", "pipeline-0", "sinkA", 0);
 
-        JdbcTwoPhaseCommitSink<Map<String, Object>> original = createTemplate().copyForSubtask(loc);
+        JdbcTwoPhaseCommitSink<Map<String, Object>> original = createTemplate().forTaskLocation(loc);
         original.beginTransaction();
         original.initializeLedgerTable();
         original.consume(row(1L, "a", 100L));
@@ -219,7 +219,7 @@ class TestJdbcTwoPhaseCommitLedgerNamespace {
         // Region-restart equivalent: a fresh copy for the same TaskLocation (the
         // identity pipeline passes the same location on restart) re-commits the
         // durable-but-uncommitted epoch restored from the checkpoint.
-        JdbcTwoPhaseCommitSink<Map<String, Object>> restarted = createTemplate().copyForSubtask(loc);
+        JdbcTwoPhaseCommitSink<Map<String, Object>> restarted = createTemplate().forTaskLocation(loc);
         restarted.beginTransaction();
         assertNotNull(restarted.getLedgerNamespace());
         restarted.getPendingCommits().put(1L, List.of(row(1L, "a", 100L)));

@@ -65,12 +65,19 @@ public final class E1StateMachineDfa {
 
     /** The per-key DFA: IDLE --start--> RUNNING --error--> ALERT --reset--> IDLE. */
     public static class DfaFunction
-            extends KeyedProcessFunction<String, Map<String, String>, Map<String, String>> {
+            extends KeyedProcessFunction<String, Map<String, String>, Map<String, String>>
+            implements io.nop.stream.core.common.functions.PerSubtaskFactory<DfaFunction> {
         private static final long serialVersionUID = 1L;
 
         // per-entity state (embedded local runner: per-key journal map; production
-        // keyed state is the WI14 surface)
+        // keyed state is the WI14 surface) — per-subtask instance state, instantiated
+        // via the PerSubtaskFactory contract (WI5)
         private final Map<String, String> state = new HashMap<>();
+
+        @Override
+        public DfaFunction forSubtask(io.nop.stream.core.assembly.SubtaskCtx ctx) {
+            return new DfaFunction();
+        }
 
         @Override
         public void processElement(Map<String, String> value,

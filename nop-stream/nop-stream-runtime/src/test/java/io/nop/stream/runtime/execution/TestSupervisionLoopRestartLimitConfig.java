@@ -62,7 +62,7 @@ class TestSupervisionLoopRestartLimitConfig {
     /**
      * Builds a 2-region graph Source(A) →[materialization edge]→ FailingSink(B),
      * where the sink throws on every consume. Returns the shared invocation
-     * counter (wrapped in the sink UDF via {@code copyForSubtask} sharing).
+     * counter (wrapped in the sink UDF via provider sharing).
      *
      * <p>The materialization-enabled edge splits the graph into:
      * <ul>

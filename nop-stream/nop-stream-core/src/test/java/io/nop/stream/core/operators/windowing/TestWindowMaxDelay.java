@@ -53,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * WI8 (plan 2332) phase 1: max-delay fallback emission — a slow watermark stream still
  * produces window output by the processing-time deadline; the user trigger is never fed
  * by the fallback; merges re-register the deadline; processing-time assigners are
- * rejected at construction; configuration survives {@code copyForSubtask}.
+ * rejected at construction; configuration survives per-subtask assembly.
  */
 public class TestWindowMaxDelay {
 
@@ -284,30 +284,33 @@ public class TestWindowMaxDelay {
     }
 
     /**
-     * copyForSubtask must carry the maxDelay/event configuration — a missed copy would
+     * per-subtask assembly must carry the maxDelay/event configuration — a missed provider would
      * fork behavior per subtask.
      */
     @Test
-    void copyForSubtaskCarriesMaxDelayAndEvents() {
+    void providerCarriesMaxDelayAndEvents() {
         OutputTag<WindowLifecycleEvent> tag =
                 lifecycleTag();
         WindowOperator<String, Integer, Object, String, TimeWindow> source =
                 newOperator(TumblingEventTimeWindows.of(WINDOW_SIZE), EventTimeTrigger.create(),
                         0L, 50L, true, new WindowingTestSupport.ToStringWindowFunction<>());
 
-        WindowOperator<String, Integer, Object, String, TimeWindow> copy = source.copyForSubtask();
+        WindowOperator<String, Integer, Object, String, TimeWindow> copy =
+                (WindowOperator<String, Integer, Object, String, TimeWindow>) source.provider()
+                        .setup(io.nop.stream.core.assembly.SubtaskCtx.anonymous());
 
-        assertEquals(50L, copy.maxDelayForTest(), "maxDelay must survive copyForSubtask");
-        assertTrue(copy.emitWindowEventsForTest(), "emitWindowEvents must survive copyForSubtask");
+        assertEquals(50L, copy.maxDelayForTest(), "maxDelay must survive per-subtask assembly");
+        assertTrue(copy.emitWindowEventsForTest(), "emitWindowEvents must survive per-subtask assembly");
         assertNotNull(copy.windowEventsOutputTagForTest());
         assertEquals(tag.getId(), copy.windowEventsOutputTagForTest().getId(),
                 "the events tag must be shared across subtasks of one operator");
 
         // Default-off copy stays off.
         WindowOperator<String, Integer, Object, String, TimeWindow> offCopy =
-                newOperator(TumblingEventTimeWindows.of(WINDOW_SIZE), EventTimeTrigger.create(),
+                (WindowOperator<String, Integer, Object, String, TimeWindow>) newOperator(
+                        TumblingEventTimeWindows.of(WINDOW_SIZE), EventTimeTrigger.create(),
                         0L, 0L, false, new WindowingTestSupport.ToStringWindowFunction<>())
-                        .copyForSubtask();
+                        .provider().setup(io.nop.stream.core.assembly.SubtaskCtx.anonymous());
         assertEquals(0L, offCopy.maxDelayForTest());
         assertFalse(offCopy.emitWindowEventsForTest());
         assertNull(offCopy.windowEventsOutputTagForTest());

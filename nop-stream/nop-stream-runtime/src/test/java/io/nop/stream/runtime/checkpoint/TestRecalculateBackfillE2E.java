@@ -273,7 +273,7 @@ class TestRecalculateBackfillE2E {
                 .opMapper(row -> "c")
                 .build();
         // fraud-example contract: the first epoch transaction is begun at construction;
-        // with parallelism=1 the operator keeps this instance (copyForSubtask returns this)
+        // with parallelism=1 the operator keeps this instance (provider returns this)
         try {
             sink.beginTransaction();
         } catch (Exception e) {

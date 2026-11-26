@@ -35,6 +35,14 @@ public class GraphNode {
     private Map<String, Object> params = new TreeMap<>();
 
     /**
+     * 声明式分片能力（graph-ir design §3.5，WI5 新增声明属性，E3 人审面）：
+     * {@code TRUE} = 端点声明了 per-subtask 分片语义；{@code FALSE} = 单写端点，
+     * 禁止并行度 > 1；{@code null} = 未声明（builder 装配期按 bean 类型探测回填，
+     * DSL 显式声明可覆盖；setup 期声明与实际能力不一致 fail-closed）。
+     */
+    private Boolean shardable;
+
+    /**
      * keying 声明（keyBy 摊平后的归属）；null 表示非 keyed。
      */
     private KeyingSpec keying;
@@ -87,6 +95,14 @@ public class GraphNode {
 
     public void setKind(String kind) {
         this.kind = kind;
+    }
+
+    public Boolean getShardable() {
+        return shardable;
+    }
+
+    public void setShardable(Boolean shardable) {
+        this.shardable = shardable;
     }
 
     public Map<String, Object> getParams() {

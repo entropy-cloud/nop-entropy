@@ -51,7 +51,7 @@ public class TestRemoteSideOutputTagWiring {
         JobGraph graph = new JobGraph(jobId);
         for (String vertex : new String[]{"A", "B"}) {
             // Serializable identity map operator: survives both the plan build and the
-            // per-subtask deepCopy (serialization-based copyForSubtask).
+            // per-subtask chain setup (provider-based, no serialization).
             OperatorChain chain = new OperatorChain(Collections.singletonList(
                     new StreamMap<>(new IdentityMap<>())));
             graph.addVertex(new JobVertex(vertex, vertex, 1,

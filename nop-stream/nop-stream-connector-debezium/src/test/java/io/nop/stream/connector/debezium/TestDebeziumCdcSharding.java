@@ -86,8 +86,8 @@ public class TestDebeziumCdcSharding {
         DebeziumCdcSourceFunction template = newSource("db.even,db.odd");
         template.validateParallelism(2);
 
-        SubtaskShardedSourceFunction<io.nop.message.debezium.ChangeEvent> c0 = template.copyForSubtask(0);
-        SubtaskShardedSourceFunction<io.nop.message.debezium.ChangeEvent> c1 = template.copyForSubtask(1);
+        SubtaskShardedSourceFunction<io.nop.message.debezium.ChangeEvent> c0 = template.forSubtaskIndex(0);
+        SubtaskShardedSourceFunction<io.nop.message.debezium.ChangeEvent> c1 = template.forSubtaskIndex(1);
         DebeziumCdcSourceFunction s0 = (DebeziumCdcSourceFunction) c0;
         DebeziumCdcSourceFunction s1 = (DebeziumCdcSourceFunction) c1;
 
@@ -102,14 +102,14 @@ public class TestDebeziumCdcSharding {
         assertNotEquals(list0, list1);
 
         // 路由确定性：同一 template 再拷贝一次结果一致
-        assertEquals(list0, ((DebeziumCdcSourceFunction) template.copyForSubtask(0)).routedIncludeListForTest());
+        assertEquals(list0, ((DebeziumCdcSourceFunction) template.forSubtaskIndex(0)).routedIncludeListForTest());
     }
 
     @Test
     void testEffectiveEngineConfigCarriesInstanceIdentity() {
         DebeziumCdcSourceFunction template = newSource("db.even,db.odd");
         template.validateParallelism(2);
-        DebeziumCdcSourceFunction s1 = (DebeziumCdcSourceFunction) template.copyForSubtask(1);
+        DebeziumCdcSourceFunction s1 = (DebeziumCdcSourceFunction) template.forSubtaskIndex(1);
 
         DebeziumConfig effective = s1.effectiveEngineConfigForTest();
         assertEquals("cdc-1", effective.getName());
@@ -126,8 +126,8 @@ public class TestDebeziumCdcSharding {
         template.validateParallelism(2);
         StreamSourceOperator<io.nop.message.debezium.ChangeEvent> op = new StreamSourceOperator<>(template);
 
-        StreamSourceOperator<io.nop.message.debezium.ChangeEvent> op0 = op.copyForSubtask(0);
-        StreamSourceOperator<io.nop.message.debezium.ChangeEvent> op1 = op.copyForSubtask(1);
+        StreamSourceOperator<io.nop.message.debezium.ChangeEvent> op0 = (StreamSourceOperator<io.nop.message.debezium.ChangeEvent>) op.provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(new io.nop.stream.core.checkpoint.TaskLocation("job", "pipeline-0", "vertex", 0)));
+        StreamSourceOperator<io.nop.message.debezium.ChangeEvent> op1 = (StreamSourceOperator<io.nop.message.debezium.ChangeEvent>) op.provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(new io.nop.stream.core.checkpoint.TaskLocation("job", "pipeline-0", "vertex", 1)));
 
         DebeziumCdcSourceFunction s0 = (DebeziumCdcSourceFunction) op0.getSourceFunction();
         DebeziumCdcSourceFunction s1 = (DebeziumCdcSourceFunction) op1.getSourceFunction();

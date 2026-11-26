@@ -16,6 +16,8 @@ nop-stream 共 13 个子模块，与 `nop-stream/pom.xml` 的 `<modules>` 一一
 
 **normalize 编译器**：`io.nop.stream.flow.normalize.StreamModelNormalizer`（nop-stream-flow）是 DSL → IR 的唯一编译入口——纯函数，输入为 stream.xml 的声明树（XNode；bean 层的 xpl-fn 已编译、声明文本不可逆，不作输入）。归一化规则见设计档 §3.2：keyBy 顶点摊平进 HASH 边分区 + 下游 keying（两种写法归一为同一 IR）、窗口/聚合/join 注册表使用点内联、默认值显式化、sink 提交协议显式声明化、全部列表按 id 排序。程序化通路 = `GraphIRBuilder`（core），与 DSL 通路互钉（`TestDualPathIREquivalence`，canonical JSON 逐字节相同）。既有 50 个 .stream.xml 的 normalize 基线钉于 `stream-corpus-normalize-baseline.properties`（`TestStreamCorpusNormalizeBaseline` 守护，语义漂移即红）。
 
+**唯一装配点与 Provider 契约（WI5 落地）**：`io.nop.stream.core.assembly` 是装配契约包——`StreamJobBuilder` 消费 GraphIR + `AssemblyContext`（bean/xpl 解引经 `FunctionResolver` SPI，nop-stream-flow 桥接）产出 `JobAssembly`（Provider 连线图，节点级 `shardable` 声明）。算子按 **Provider** 装配：`StreamOperator.provider()` 返回 `OperatorProvider`，per-subtask 实例由 `setup(SubtaskCtx)` 构造（constructor-copy，**全仓已无 Java 序列化算子复制**；`copyForSubtask` 体系、`SerializationRoundTripCopy`/ShareRef 池、`OperatorChain.deepCopy`、`SimpleStreamOperatorFactory` 序列化分支均已删除）。**声明式分片门**：`GraphNode.shardable`/`JobVertex.shardable` 三态（TRUE=声明分片语义 / FALSE=单写端点禁止并行 / null=未声明）；`ParallelismCheckable` 探测在 JobGraph 生成期执行（`JobGraphGenerator.probeShardableDeclaration`，仅 parallelism>1）并把结果写为声明，plan 构建只校验声明（`validateDeclaredShardability`）；声明与实际能力不一致 fail-closed。有状态 RichFunction UDF 须实现 `PerSubtaskFactory`（每 subtask 独立实例）或标注 `@Shareable`（无状态）——共享未声明语义的 RichFunction 在装配期 fail-closed。窗口/aggregate/join/cep/sideOutput/custom/sqlTransform kinds 的装配解析由 flow 层承载（随 WI6 IR 驱动执行路径接入）。
+
 ## 能力边界与限制
 
 本节是 nop-stream 当前硬限制的 canonical 位置：

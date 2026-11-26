@@ -24,7 +24,6 @@ import org.slf4j.LoggerFactory;
 import io.nop.api.core.annotations.core.Internal;
 
 import io.nop.stream.core.checkpoint.TaskLocation;
-import io.nop.stream.core.common.functions.source.ParallelismCheckable;
 import io.nop.stream.core.common.functions.source.SourceFunction;
 import io.nop.stream.core.execution.buffer.BufferPool;
 import io.nop.stream.core.execution.buffer.IBufferPool;
@@ -471,7 +470,7 @@ public class GraphExecutionPlan {
             // R5-CON-05 deployment gate: a source function that cannot honor
             // parallelism > 1 (no per-subtask sharding) fails fast at plan build
             // instead of duplicating its full dataset once per subtask copy.
-            validateSourceParallelism(original, parallelism, vertexId);
+            validateDeclaredShardability(original, parallelism, vertexId);
 
             List<JobEdge> outEdges = outgoingEdges.getOrDefault(vertexId, Collections.emptyList());
             List<JobEdge> inEdges = incomingEdges.getOrDefault(vertexId, Collections.emptyList());
@@ -486,7 +485,8 @@ public class GraphExecutionPlan {
                 TaskLocation taskLocation = new TaskLocation(
                         jobGraph.getJobName(), "pipeline-0", vertexId, taskIndex);
                 OperatorChain chain = needsCopy
-                        ? original.getOperatorChains().get(0).deepCopy(taskLocation)
+                        ? original.getOperatorChains().get(0).toProvider()
+                                .setup(new io.nop.stream.core.assembly.SubtaskCtx(taskLocation))
                         : original.getOperatorChains().get(0);
 
                 RecordWriter<Object> recordWriter = null;
@@ -568,43 +568,39 @@ public class GraphExecutionPlan {
     }
 
     /**
-     * R5-CON-05 deployment gate: before subtasks are created, give every source
-     * function implementing {@link ParallelismCheckable} a chance to reject the
-     * vertex's effective parallelism. A source without per-subtask sharding that
-     * deploys at {@code parallelism > 1} would deliver its full dataset once per
-     * subtask copy (stable N-times duplication) — that configuration now fails
-     * loudly at deployment instead.
+     * WI5 declarative parallelism gate (graph-ir design §3.5): the ParallelismCheckable
+     * probe moved to job-graph generation, which writes the outcome as a shardability
+     * DECLARATION on the vertex. This gate reads only the declaration: a vertex declared
+     * {@code shardable=false} must run at parallelism 1. {@code null} (no declaration)
+     * and {@code TRUE} pass.
      */
-    private static void validateSourceParallelism(JobVertex vertex, int parallelism, String vertexId) {
-        if (parallelism <= 1 || vertex.getOperatorChains() == null || vertex.getOperatorChains().isEmpty()) {
+    private static void validateDeclaredShardability(JobVertex vertex, int parallelism, String vertexId) {
+        if (parallelism <= 1) {
             return;
         }
-        for (StreamOperator<?> op : vertex.getOperatorChains().get(0).getOperators()) {
-            if (op instanceof StreamSourceOperator) {
-                SourceFunction<?> sourceFunction = ((StreamSourceOperator<?>) op).getSourceFunction();
-                if (sourceFunction instanceof ParallelismCheckable) {
-                    ((ParallelismCheckable) sourceFunction).validateParallelism(parallelism);
-                }
-            }
-            // WI2 plan 2343 Phase 1 (G5): FLIP-27 parity — a split source implementing
-            // ParallelismCheckable (e.g. the single-writer batch-loader) rejects
-            // unsupported parallelism at deployment, exactly like the legacy path.
-            else if (op instanceof io.nop.stream.core.operators.SourceReaderOperator) {
-                io.nop.stream.core.source.Source<?, ? extends io.nop.stream.core.source.SourceSplit, ?> splitSource =
-                        ((io.nop.stream.core.operators.SourceReaderOperator<?>) op).getSource();
-                if (splitSource instanceof ParallelismCheckable) {
-                    ((ParallelismCheckable) splitSource).validateParallelism(parallelism);
-                }
-            }
-            // R6 CON-03 (plan 2326): sink-side gate — a sink function that cannot
-            // run multi-subtask (e.g. the batch-consumer shared in-memory buffer)
-            // rejects PARALLEL deployment here instead of corrupting data at
-            // runtime. Mirrors the source-side gate above.
-            else if (op instanceof AbstractUdfStreamOperator) {
-                Object udf = ((AbstractUdfStreamOperator<?, ?>) op).getUserFunction();
-                if (udf instanceof ParallelismCheckable) {
-                    ((ParallelismCheckable) udf).validateParallelism(parallelism);
-                }
+        if (Boolean.FALSE.equals(vertex.getShardable())) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG)
+                    .param(ARG_DETAIL, "vertex '" + vertexId
+                            + "' is declared shardable=false (single-writer endpoint) and cannot run at parallelism "
+                            + parallelism + ". Set parallelism=1 or use an endpoint that declares "
+                            + "per-subtask sharding (ParallelismCheckable).");
+        }
+        // E3 R1 Blocker-2 + R2 Fresh-1: the generation-time probe only saw the
+        // GENERATION parallelism; the effective parallelism can be raised afterwards
+        // (DeploymentPlan/PartitionedPlan override or a rescale). EVERY vertex with a
+        // chain is re-probed HERE with the effective parallelism — the
+        // ParallelismCheckable contract is consulted exactly where it was under the
+        // pre-WI5 gate, regardless of the declaration (a probe-derived TRUE validated
+        // at the generation parallelism is NOT authoritative for a raised one;
+        // implementations record the LATEST validated parallelism, which the
+        // per-subtask instantiation then routes by). Probes are idempotent.
+        if (vertex.getOperatorChains() != null && !vertex.getOperatorChains().isEmpty()) {
+            Boolean probed = io.nop.stream.core.jobgraph.JobGraphGenerator
+                    .probeShardableDeclaration(vertex.getOperatorChains().get(0), parallelism);
+            // E3 R2 Fresh-4: record the probe outcome so the declaration reflects the
+            // capability observed at the effective parallelism.
+            if (Boolean.TRUE.equals(probed) && vertex.getShardable() == null) {
+                vertex.setShardable(Boolean.TRUE);
             }
         }
     }

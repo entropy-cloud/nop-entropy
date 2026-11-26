@@ -70,7 +70,7 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_NULL_ARG;
  * skips the rename) rather than throwing — the data is already durable.
  *
  * <p><strong>Parallel subtasks</strong>: when the sink runs with {@code parallelism > 1},
- * each subtask receives an independent copy via {@link #copyForSubtask(int)} (routed from
+ * each subtask receives an independent instance via {@link #forSubtaskIndex(int)} (routed from
  * {@code OperatorChain.deepCopy(subtaskIndex)}). Copies for subtask index &gt; 0 suffix their
  * per-epoch temp/final files ({@code epoch-N.sK.txt}) and manifest keys ({@code N.sK}) so
  * they never overwrite each other's output; subtask 0 keeps the legacy unsuffixed names.
@@ -216,7 +216,7 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
     }
 
     /**
-     * Copy constructor for a parallel subtask (see {@link #copyForSubtask(int)}).
+     * Copy constructor for a parallel subtask (see {@link #forSubtaskIndex(int)}).
      */
     private FileTwoPhaseCommitSink(String outputDir, Charset charset, int subtaskIndex) {
         this(outputDir, charset, subtaskIndex, DEFAULT_RETENTION_EPOCH_WINDOW);
@@ -263,7 +263,7 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      * overwrite each other's batches (exactly-once under {@code parallelism > 1}).
      */
     @Override
-    public FileTwoPhaseCommitSink<IN> copyForSubtask(int subtaskIndex) {
+    public FileTwoPhaseCommitSink<IN> forSubtaskIndex(int subtaskIndex) {
         return new FileTwoPhaseCommitSink<>(outputDir, charset(), subtaskIndex, retentionEpochWindow,
                 maxEpochLines, maxPendingEpochs, manifestLockTimeoutMs);
     }

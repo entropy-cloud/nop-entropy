@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 /**
  * W-M1 (plan 369 Phase 2, R5-CEP-03 scheme): {@code numLateRecordsDropped} must be
  * registered under a per-job/per-vertex/per-subtask scope carried in through
- * {@code copyForSubtask(TaskLocation)} — two parallel instances must register DISTINCT
+ * the provider setup context — two parallel instances must register DISTINCT
  * meters so drops observed by one instance never appear in the other's counter (the old
  * JVM-level untagged counter merged them).
  */
@@ -75,10 +75,10 @@ public class TestWindowOperatorLateDropMetricScope {
         // default returns StreamOperator<?>; the post-fix override is covariant).
         @SuppressWarnings("unchecked")
         WindowOperator<String, Integer, Object, String, TimeWindow> subtask0 =
-                (WindowOperator<String, Integer, Object, String, TimeWindow>) template.copyForSubtask(loc0);
+                (WindowOperator<String, Integer, Object, String, TimeWindow>) template.provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(loc0));
         @SuppressWarnings("unchecked")
         WindowOperator<String, Integer, Object, String, TimeWindow> subtask1 =
-                (WindowOperator<String, Integer, Object, String, TimeWindow>) template.copyForSubtask(loc1);
+                (WindowOperator<String, Integer, Object, String, TimeWindow>) template.provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(loc1));
 
         subtask0.setOutput(new io.nop.stream.core.test.TestOutput<>());
         subtask1.setOutput(new io.nop.stream.core.test.TestOutput<>());

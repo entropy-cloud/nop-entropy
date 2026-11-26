@@ -11,9 +11,9 @@ package io.nop.stream.core.connector.registry;
  * of the connector capability matrix ({@code docs-for-ai/03-modules/nop-stream-connectors.md}).
  *
  * <p>A {@code TwoPhaseCommitSinkFunction} endpoint declares {@link #PARALLEL}: parallel
- * subtasks hold independent UDF copies ({@code copyForSubtask(int)}) whose commit keys /
+ * subtasks hold independent UDF instances ({@code forSubtaskIndex(int)}) whose commit keys /
  * output paths carry the subtask identity, so exactly-once holds at
- * {@code parallelism > 1}. Subclasses that do not override {@code copyForSubtask(int)}
+ * {@code parallelism > 1}. Subclasses that do not override {@code forSubtaskIndex(int)}
  * fail fast at deploy time (base-class default, checkpoint-design.md §6.4.3).
  */
 public enum ConnectorParallelism {

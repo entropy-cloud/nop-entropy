@@ -111,7 +111,7 @@ public class JdbcTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      * <em>different sink branches</em> (two vertices of one job) or from different jobs
      * sharing one database never collide. The namespace is the deployment
      * {@code TaskLocation}'s {@code jobId|vertexId}, carried into the sink copy by the
-     * {@code copyForSubtask(TaskLocation)} identity pipeline. Without deployment
+     * {@code forTaskLocation(TaskLocation)} identity pipeline. Without deployment
      * identity (direct construction) the target data table name is used as the
      * namespace fallback, which still disambiguates same-job branches writing
      * different tables.
@@ -277,7 +277,7 @@ public class JdbcTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      * Subtask identity of this sink copy (0 for a non-parallel / template instance).
      * Parallel subtask copies disambiguate their ledger rows (idempotent commit guard)
      * with this index so same-epoch commits from different subtasks never collide —
-     * see {@link #copyForSubtask(int)}.
+     * see {@link #forSubtaskIndex(int)}.
      */
     private final int subtaskIndex;
     /**
@@ -331,7 +331,7 @@ public class JdbcTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
     }
 
     /**
-     * Copy constructor for a parallel subtask (see {@link #copyForSubtask(int)}).
+     * Copy constructor for a parallel subtask (see {@link #forSubtaskIndex(int)}).
      * Package-private: also used by the same-package builder to thread
      * {@code maxBatchSize}.
      */
@@ -345,7 +345,7 @@ public class JdbcTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
 
     /**
      * Full copy constructor including the ledger namespace (task-identity pipeline,
-     * plan 368 Phase 4). Package-private: used by {@link #copyForSubtask} variants.
+     * plan 368 Phase 4). Package-private: used by {@link #forSubtaskIndex}/{@link #forTaskLocation} variants.
      * Delegates with INSERT dml semantics (legacy signature).
      */
     JdbcTwoPhaseCommitSink(IJdbcTemplate jdbcTemplate, String querySpace, String tableName,
@@ -361,7 +361,7 @@ public class JdbcTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
 
     /**
      * Canonical constructor including the DML contract (cdc-design.md §3.5).
-     * Package-private: reached via the builder and the {@code copyForSubtask} variants.
+     * Package-private: reached via the builder and the per-subtask instantiation variants.
      *
      * <p>Validation is mode-conditional: INSERT requires fixed {@code columnNames} and a
      * {@code recordMapper}; keyed modes (UPSERT/UPSERT_DELETE) require non-empty
@@ -466,7 +466,7 @@ public class JdbcTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      * {@code parallelism > 1}).
      */
     @Override
-    public JdbcTwoPhaseCommitSink<IN> copyForSubtask(int subtaskIndex) {
+    public JdbcTwoPhaseCommitSink<IN> forSubtaskIndex(int subtaskIndex) {
         return new JdbcTwoPhaseCommitSink<>(jdbcTemplate, querySpace, tableName,
                 ledgerTableName, columnNames, recordMapper, subtaskIndex, maxBatchSize,
                 this.ledgerNamespace, dmlMode, keyColumns, opMapper, deleteKeyMapper,
@@ -482,7 +482,7 @@ public class JdbcTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      * second branch's writes).
      */
     @Override
-    public JdbcTwoPhaseCommitSink<IN> copyForSubtask(TaskLocation location) {
+    public JdbcTwoPhaseCommitSink<IN> forTaskLocation(TaskLocation location) {
         return new JdbcTwoPhaseCommitSink<>(jdbcTemplate, querySpace, tableName,
                 ledgerTableName, columnNames, recordMapper, location.getTaskIndex(),
                 maxBatchSize, location.getJobId() + "|" + location.getVertexId(),

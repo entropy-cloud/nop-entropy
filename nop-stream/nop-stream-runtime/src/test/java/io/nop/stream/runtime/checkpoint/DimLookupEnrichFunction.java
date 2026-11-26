@@ -41,7 +41,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * {@code KeyedProcessFunction.Context.getCurrentKey()} is not a wired API on the
  * process path's context.
  */
-public class DimLookupEnrichFunction extends KeyedProcessFunction<String, Map<String, Object>, Map<String, Object>> {
+public class DimLookupEnrichFunction extends KeyedProcessFunction<String, Map<String, Object>, Map<String, Object>>
+        implements io.nop.stream.core.common.functions.PerSubtaskFactory<DimLookupEnrichFunction> {
 
     private static final long serialVersionUID = 1L;
 
@@ -58,6 +59,16 @@ public class DimLookupEnrichFunction extends KeyedProcessFunction<String, Map<St
 
     /** transient: lazily built by the first miss lookup, also after Java-deserialization. */
     private transient volatile CachingTableLookup cachingLookup;
+
+    /** Per-subtask instance: shared lookup config, lazily rebuilt cache (WI5 contract). */
+    @Override
+    public DimLookupEnrichFunction forSubtask(io.nop.stream.core.assembly.SubtaskCtx ctx) {
+        DimLookupEnrichFunction copy = new DimLookupEnrichFunction();
+        if (tableLookup != null) {
+            copy.setTableLookup(tableLookup);
+        }
+        return copy;
+    }
 
     /** test/prog wiring: setter form (Nop IoC forbids private-field injection). */
     public void setTableLookup(ITableLookup tableLookup) {

@@ -195,10 +195,10 @@ class TestKafkaTwoPhaseCommitSinkLifecycle {
 
     /** Task-identity namespace: the transactional.id gains job/vertex/task coordinates. */
     @Test
-    void copyForSubtaskNamespacesTransactionalId() {
+    void forTaskLocationNamespacesTransactionalId() {
         FakeProducer producer = new FakeProducer();
         KafkaTwoPhaseCommitSink<String> sink = newSink(producer);
-        TwoPhaseCommitSinkFunction<String> copy = sink.copyForSubtask(
+        TwoPhaseCommitSinkFunction<String> copy = sink.forTaskLocation(
                 new TaskLocation("job-9", "pipe-0", "out-vertex", 2));
         assertEquals("tx-prefix|job-9|out-vertex|2",
                 ((KafkaTwoPhaseCommitSink<String>) copy).getTransactionalId());

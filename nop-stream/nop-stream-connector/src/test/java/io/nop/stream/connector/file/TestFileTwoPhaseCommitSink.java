@@ -356,8 +356,8 @@ public class TestFileTwoPhaseCommitSink {
     void testParallelSubtaskCopiesCommitIndependently() throws Exception {
         FileTwoPhaseCommitSink<String> template =
                 new FileTwoPhaseCommitSink<>(outputDir.toString(), StandardCharsets.UTF_8);
-        FileTwoPhaseCommitSink<String> subtask0 = template.copyForSubtask(0);
-        FileTwoPhaseCommitSink<String> subtask1 = template.copyForSubtask(1);
+        FileTwoPhaseCommitSink<String> subtask0 = template.forSubtaskIndex(0);
+        FileTwoPhaseCommitSink<String> subtask1 = template.forSubtaskIndex(1);
         assertNotSame(subtask0, subtask1, "each subtask must get an independent sink copy");
         assertEquals(0, subtask0.getSubtaskIndex());
         assertEquals(1, subtask1.getSubtaskIndex());
@@ -417,8 +417,8 @@ public class TestFileTwoPhaseCommitSink {
     void testParallelSubtaskCommitsInterleaveWithoutManifestLoss() throws Exception {
         FileTwoPhaseCommitSink<String> template =
                 new FileTwoPhaseCommitSink<>(outputDir.toString(), StandardCharsets.UTF_8);
-        FileTwoPhaseCommitSink<String> s0 = template.copyForSubtask(0);
-        FileTwoPhaseCommitSink<String> s1 = template.copyForSubtask(1);
+        FileTwoPhaseCommitSink<String> s0 = template.forSubtaskIndex(0);
+        FileTwoPhaseCommitSink<String> s1 = template.forSubtaskIndex(1);
         s0.beginTransaction();
         s1.beginTransaction();
 
@@ -477,7 +477,7 @@ public class TestFileTwoPhaseCommitSink {
     }
 
     /**
-     * The operator-level wiring must route {@code copyForSubtask(int)} into the 2PC udf
+     * The operator-level wiring must route per-subtask setup into the 2PC udf
      * copy: parallel operator copies wrap independent sink functions (this is what
      * protects {@code processBarrier → saveState} under parallelism &gt; 1).
      */
@@ -488,8 +488,8 @@ public class TestFileTwoPhaseCommitSink {
         io.nop.stream.core.operators.StreamSinkOperator<String> op =
                 new io.nop.stream.core.operators.StreamSinkOperator<>(template);
 
-        io.nop.stream.core.operators.StreamSinkOperator<String> copy0 = op.copyForSubtask(0);
-        io.nop.stream.core.operators.StreamSinkOperator<String> copy1 = op.copyForSubtask(1);
+        io.nop.stream.core.operators.StreamSinkOperator<String> copy0 = (io.nop.stream.core.operators.StreamSinkOperator<String>) op.provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(new io.nop.stream.core.checkpoint.TaskLocation("job", "pipeline-0", "vertex", 0)));
+        io.nop.stream.core.operators.StreamSinkOperator<String> copy1 = (io.nop.stream.core.operators.StreamSinkOperator<String>) op.provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(new io.nop.stream.core.checkpoint.TaskLocation("job", "pipeline-0", "vertex", 1)));
 
         assertNotSame(copy0.getUserFunction(), copy1.getUserFunction(),
                 "2PC sink udf must be copied per subtask, not shared");

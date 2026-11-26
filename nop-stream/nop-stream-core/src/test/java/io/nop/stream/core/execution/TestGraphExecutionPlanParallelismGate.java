@@ -25,10 +25,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Plan 368 Phase 4 (audit R5-CON-05): the deployment-time parallelism gate. A source
- * function implementing {@link ParallelismCheckable} must be consulted at plan build
- * time with the vertex's effective parallelism; a function without per-subtask sharding
- * fails the deployment loudly instead of duplicating its full dataset once per subtask.
+ * Plan 368 Phase 4 (audit R5-CON-05) + WI5 declarative gate (graph-ir design §3.5):
+ * a source/sink endpoint implementing {@link ParallelismCheckable} is consulted at
+ * JOB-GRAPH GENERATION time with the vertex's effective parallelism (typed failure at
+ * generation, outcome written as the {@code shardable} declaration on the vertex);
+ * plan build validates only the declaration — a vertex declared {@code shardable=false}
+ * must run at parallelism 1.
  */
 class TestGraphExecutionPlanParallelismGate {
 
@@ -37,6 +39,8 @@ class TestGraphExecutionPlanParallelismGate {
         private static final long serialVersionUID = 1L;
 
         int reportedParallelism = -1;
+        /** true = the endpoint accepts every parallelism (declares sharding semantics). */
+        boolean acceptAll = false;
 
         @Override
         public void run(SourceContext<String> ctx) {
@@ -49,7 +53,7 @@ class TestGraphExecutionPlanParallelismGate {
         @Override
         public void validateParallelism(int parallelism) {
             reportedParallelism = parallelism;
-            if (parallelism > 1) {
+            if (!acceptAll && parallelism > 1) {
                 throw new StreamException("single-writer source does not support parallelism "
                         + parallelism);
             }
@@ -70,10 +74,9 @@ class TestGraphExecutionPlanParallelismGate {
     /**
      * R6 CON-03 (plan 2326): the gate extends to SINK functions — a sink UDF
      * implementing {@link ParallelismCheckable} (the batch-consumer shared-buffer
-     * shape: the UDF itself carries the single-consumer contract) must be
-     * consulted at plan build for the sink vertex's effective parallelism.
-     * Reverting the sink-side branch in {@code validateSourceParallelism} turns
-     * this red (nothing thrown).
+     * shape: the UDF itself carries the single-consumer contract) is consulted at
+     * generation with the sink vertex's effective parallelism. The probe lives in
+     * {@code JobGraphGenerator.probeShardableDeclaration} (WI5).
      */
     static class GatedSinkFunction implements io.nop.stream.core.common.functions.SinkFunction<String>,
             ParallelismCheckable {
@@ -94,18 +97,14 @@ class TestGraphExecutionPlanParallelismGate {
     }
 
     @Test
-    void testPlanBuildConsultsSinkSideParallelismGate() {
+    void generationProbeConsultsSinkSideParallelismGate() {
         GatedSinkFunction sinkUdf = new GatedSinkFunction();
         OperatorChain chain = new OperatorChain(
                 Collections.singletonList(new io.nop.stream.core.operators.StreamSinkOperator<>(sinkUdf)));
-        JobVertex vertex = new JobVertex("sink", "sink", 2,
-                Collections.singletonList(chain), (Invokable<Void>) () -> {
-                });
-        JobGraph graph = new JobGraph("parallelism-gate-sink-test");
-        graph.addVertex(vertex);
 
-        StreamException e = assertThrows(StreamException.class, () -> GraphExecutionPlan.build(graph),
-                "plan build must fail fast for a sink that rejects parallelism > 1 (R6 CON-03)");
+        StreamException e = assertThrows(StreamException.class,
+                () -> io.nop.stream.core.jobgraph.JobGraphGenerator.probeShardableDeclaration(chain, 2),
+                "generation must fail fast for a sink that rejects parallelism > 1 (R6 CON-03)");
         assertTrue(String.valueOf(e.getMessage()).contains("single-consumer sink"),
                 "failure must name the offending sink constraint");
         assertEquals(2, sinkUdf.reportedParallelism,
@@ -113,16 +112,60 @@ class TestGraphExecutionPlanParallelismGate {
     }
 
     @Test
-    void testPlanBuildRejectsParallelismAboveOne() {
-        SingleWriterSource source = new SingleWriterSource();
-        JobGraph graph = graphWithSource(2, source);
+    void planBuildRejectsShardableFalseDeclaration() {
+        GatedSinkFunction sinkUdf = new GatedSinkFunction();
+        OperatorChain chain = new OperatorChain(
+                Collections.singletonList(new io.nop.stream.core.operators.StreamSinkOperator<>(sinkUdf)));
+        JobVertex vertex = new JobVertex("sink", "sink", 2,
+                Collections.singletonList(chain), (Invokable<Void>) () -> {
+                });
+        // WI5: the explicit single-writer declaration (DSL/spec override shape) —
+        // plan build reads ONLY the declaration.
+        vertex.setShardable(Boolean.FALSE);
+        JobGraph graph = new JobGraph("parallelism-gate-declaration-test");
+        graph.addVertex(vertex);
 
         StreamException e = assertThrows(StreamException.class, () -> GraphExecutionPlan.build(graph),
-                "plan build must fail fast for a source that rejects parallelism > 1");
+                "plan build must fail fast for a vertex declared shardable=false at parallelism > 1");
+        assertTrue(String.valueOf(e.getMessage()).contains("shardable=false"),
+                "failure must name the declaration");
+    }
+
+    @Test
+    void generationProbeConsultsSourceParallelismGate() {
+        SingleWriterSource source = new SingleWriterSource();
+        OperatorChain chain = new OperatorChain(
+                Collections.singletonList(new StreamSourceOperator<>(source)));
+
+        StreamException e = assertThrows(StreamException.class,
+                () -> io.nop.stream.core.jobgraph.JobGraphGenerator.probeShardableDeclaration(chain, 2),
+                "generation must fail fast for a source that rejects parallelism > 1");
         assertTrue(String.valueOf(e.getMessage()).contains("single-writer source"),
                 "failure must name the offending source constraint");
         assertEquals(2, source.reportedParallelism,
                 "the gate must be consulted with the vertex's effective parallelism");
+    }
+
+    @Test
+    void generationProbeDeclaresShardableForValidatingSource() {
+        // A ParallelismCheckable endpoint that ACCEPTS the parallelism produces a
+        // shardable=true declaration (the per-subtask sharding contract holds).
+        SingleWriterSource source = new SingleWriterSource();
+        source.acceptAll = true;
+        OperatorChain chain = new OperatorChain(
+                Collections.singletonList(new StreamSourceOperator<>(source)));
+        assertEquals(Boolean.TRUE,
+                io.nop.stream.core.jobgraph.JobGraphGenerator.probeShardableDeclaration(chain, 4),
+                "a passing ParallelismCheckable endpoint declares the vertex shardable");
+    }
+
+    @Test
+    void generationProbeLeavesUndeclaredForPlainUdf() {
+        OperatorChain chain = new OperatorChain(Collections.singletonList(
+                new io.nop.stream.core.operators.StreamSinkOperator<>(v -> {})));
+        assertEquals(null,
+                io.nop.stream.core.jobgraph.JobGraphGenerator.probeShardableDeclaration(chain, 4),
+                "a plain shared UDF carries no declaration (no gate)");
     }
 
     @Test
@@ -137,8 +180,8 @@ class TestGraphExecutionPlanParallelismGate {
     /**
      * WI2 plan 2343 Phase 1 (G5): the gate extends to the FLIP-27 path — a split source
      * implementing {@link ParallelismCheckable} (the batch-loader shape) is consulted
-     * through {@code SourceReaderOperator.getSource()} at plan build. Reverting the
-     * SourceReaderOperator branch in {@code validateSourceParallelism} turns this red.
+     * through {@code SourceReaderOperator.getSource()} at generation. Reverting the
+     * SourceReaderOperator branch in the WI5 probe turns this red.
      */
     static class SingleWriterSplitSource implements io.nop.stream.core.source.Source<
             String, io.nop.stream.core.source.SimpleSourceSplit, Void>, ParallelismCheckable {
@@ -191,18 +234,14 @@ class TestGraphExecutionPlanParallelismGate {
     }
 
     @Test
-    void testPlanBuildConsultsFlip27SourceParallelismGate() {
+    void generationProbeConsultsFlip27SourceParallelismGate() {
         SingleWriterSplitSource source = new SingleWriterSplitSource();
         OperatorChain chain = new OperatorChain(Collections.singletonList(
                 new io.nop.stream.core.operators.SourceReaderOperator<>(source, 7)));
-        JobVertex vertex = new JobVertex("split-src", "split-src", 2,
-                Collections.singletonList(chain), (Invokable<Void>) () -> {
-                });
-        JobGraph graph = new JobGraph("parallelism-gate-flip27-test");
-        graph.addVertex(vertex);
 
-        StreamException e = assertThrows(StreamException.class, () -> GraphExecutionPlan.build(graph),
-                "plan build must fail fast for a split source that rejects parallelism > 1");
+        StreamException e = assertThrows(StreamException.class,
+                () -> io.nop.stream.core.jobgraph.JobGraphGenerator.probeShardableDeclaration(chain, 2),
+                "generation must fail fast for a split source that rejects parallelism > 1");
         assertTrue(String.valueOf(e.getMessage()).contains("single-writer split source"),
                 "failure must name the offending source constraint");
         assertEquals(2, source.reportedParallelism,

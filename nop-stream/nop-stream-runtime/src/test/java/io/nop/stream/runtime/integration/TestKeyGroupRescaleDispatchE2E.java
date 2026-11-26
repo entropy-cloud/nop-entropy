@@ -100,6 +100,12 @@ public class TestKeyGroupRescaleDispatchE2E {
             setKeyedStateBackend(new io.nop.stream.core.common.state.backend.memory.MemoryKeyedStateBackend<>(String.class, MAX_P));
         }
 
+        /** Per-subtask instance (WI5 provider contract). */
+        @Override
+        public io.nop.stream.core.assembly.OperatorProvider provider() {
+            return ctx -> new KeyCapturingOperator();
+        }
+
         @Override
         public void restoreState(OperatorSnapshotResult snapshotResult) throws Exception {
             if (snapshotResult != null && snapshotResult.getKeyedStates() != null) {

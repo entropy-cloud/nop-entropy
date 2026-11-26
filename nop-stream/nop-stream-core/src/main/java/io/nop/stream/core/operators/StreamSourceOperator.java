@@ -88,8 +88,8 @@ public class StreamSourceOperator<OUT> extends AbstractStreamOperator<OUT> {
      * U4 (deferred-unlock, plan 2377): table identity declared on the DSL {@code <source>}
      * node, carried here through the graph generator so both emission points stamp
      * {@code withChangeMetadata(INSERT, tableId)}. Null = undeclared (historic default).
-     * Must survive {@link #copyForSubtask()} — every executed source in a real job
-     * (any out-edge) is a copy.
+     * Must survive assembly — every executed source in a real job (any out-edge)
+     * is instantiated through the provider.
      */
     private final String declaredTableId;
 
@@ -224,26 +224,18 @@ public class StreamSourceOperator<OUT> extends AbstractStreamOperator<OUT> {
      * mutable state (mailbox executor, progress marker, running flags) is fresh.
      */
     @Override
-    public StreamSourceOperator<OUT> copyForSubtask() {
-        // U4: the declared tableId must survive the copy — every executed source in a
-        // real job (any out-edge) is a copy built here, not the graph-generator instance.
-        return new StreamSourceOperator<>(sourceFunction, declaredTableId);
-    }
-
-    /**
-     * Index-aware copy (cdc-design.md §3.3 layer B): when the wrapped function implements
-     * {@link SubtaskShardedSourceFunction}, each subtask gets its OWN function copy bound
-     * to the deterministic shard for {@code subtaskIndex}; the legacy shared-instance
-     * semantics is preserved for all other functions (zero regression).
-     */
-    @Override
-    public StreamSourceOperator<OUT> copyForSubtask(int subtaskIndex) {
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        // U4: the declared tableId must survive assembly — every executed source in a
+        // real job (any out-edge) is instantiated here, not the graph-generator instance.
+        // cdc-design.md §3.3 layer B: when the wrapped function implements
+        // {@link SubtaskShardedSourceFunction}, each subtask's setup produces its OWN
+        // function instance bound to the deterministic shard for its subtaskIndex.
         SourceFunction<OUT> fn = this.sourceFunction;
         if (fn instanceof SubtaskShardedSourceFunction) {
             SubtaskShardedSourceFunction<OUT> sharded = (SubtaskShardedSourceFunction<OUT>) fn;
-            return new StreamSourceOperator<>(sharded.copyForSubtask(subtaskIndex), declaredTableId);
+            return ctx -> new StreamSourceOperator<>(sharded.forSubtaskIndex(ctx.getSubtaskIndex()), declaredTableId);
         }
-        return copyForSubtask();
+        return ctx -> new StreamSourceOperator<>(sourceFunction, declaredTableId);
     }
 
     /**

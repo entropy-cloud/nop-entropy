@@ -35,7 +35,7 @@ import io.nop.stream.connector.jdbc.JdbcTwoPhaseCommitSink;
  * <p>The scenario pipelines can run at any effective parallelism since the
  * CONN-01 successor (2026-09-04) removed the planning-time gate (the historical
  * {@code ERR_STREAM_2PC_SINK_PARALLELISM_NOT_SUPPORTED} no longer exists), so
- * {@link #copyForSubtask(int)} rebuilds throttled copies with the same
+ * {@link #forSubtaskIndex(int)} rebuilds throttled copies with the same
  * configuration for any subtask index.
  */
 public final class ThrottledScenarioSinks {
@@ -121,7 +121,7 @@ public final class ThrottledScenarioSinks {
         }
 
         @Override
-        public SteppedThrottleFileTwoPhaseCommitSink<IN> copyForSubtask(int subtaskIndex) {
+        public SteppedThrottleFileTwoPhaseCommitSink<IN> forSubtaskIndex(int subtaskIndex) {
             return new SteppedThrottleFileTwoPhaseCommitSink<>(outputDirCopy, levelFilePath);
         }
     }
@@ -156,7 +156,7 @@ public final class ThrottledScenarioSinks {
         }
 
         @Override
-        public ThrottledFileTwoPhaseCommitSink<IN> copyForSubtask(int subtaskIndex) {
+        public ThrottledFileTwoPhaseCommitSink<IN> forSubtaskIndex(int subtaskIndex) {
             // Scenario sinks run at P=1; the copy keeps the throttle configuration.
             return new ThrottledFileTwoPhaseCommitSink<>(outputDirCopy, throttleMs, releaseMarkerPath);
         }
@@ -205,7 +205,7 @@ public final class ThrottledScenarioSinks {
         }
 
         @Override
-        public ThrottledJdbcTwoPhaseCommitSink<IN> copyForSubtask(int subtaskIndex) {
+        public ThrottledJdbcTwoPhaseCommitSink<IN> forSubtaskIndex(int subtaskIndex) {
             return new ThrottledJdbcTwoPhaseCommitSink<>(templateCopy, querySpaceCopy,
                     tableNameCopy, ledgerTableNameCopy, columnNamesCopy, recordMapperCopy,
                     throttleMs, releaseMarkerPath);

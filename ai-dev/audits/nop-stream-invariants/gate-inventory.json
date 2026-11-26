@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updated": "2026-10-11",
+  "updated": "2026-11-27",
   "classifier": "I0 §4.1 mechanical form: change-type methods = public/protected/package-private (non-private) methods declared by the class/interface itself; excluded: private, static, abstract-in-classes, constructors, synthetic/bridge, test-only accessors (get/set*ForTesting), 0-param read accessors named get*/is*/has* (getAnd*/getOr* are mutators and ARE included). Mirrored by ChangeTypeMethodClassifier in nop-stream-core/src/test and the mjs parser in check-nop-stream-invariants.mjs.",
   "pinRegistry": {
     "note": "I4 (plan 2026-08-12-1217-5) pin-registry sync: static pins (mjs-pins.json) and JUnit behavior pins aligned to the fixed baseline.",
@@ -76,7 +76,7 @@
       "io.nop.stream.core.operators.windowing.WindowOperator": {
         "methods": [
           "close",
-          "copyForSubtask",
+          "provider",
           "createAccumulatorForWindow",
           "deleteCleanupTimer",
           "deleteMaxDelayTimer",
@@ -98,7 +98,7 @@
         "methods": [
           "bufferedKeys",
           "close",
-          "copyForSubtask",
+          "provider",
           "keyedBufferEntries",
           "keyedStore",
           "mergeRestoredBuffer",
@@ -139,7 +139,7 @@
       },
       "io.nop.stream.core.operators.StreamReduceOperator": {
         "methods": [
-          "copyForSubtask",
+          "provider",
           "open",
           "processElement",
           "restoreState",
@@ -151,8 +151,9 @@
         "methods": [
           "abort",
           "consume",
-          "copyForSubtask",
           "finishCommit",
+          "forSubtaskIndex",
+          "forTaskLocation",
           "prepareCommit",
           "recover",
           "restoreFromEpoch",
@@ -163,7 +164,7 @@
       "io.nop.stream.core.operators.StreamSinkOperator": {
         "methods": [
           "close",
-          "copyForSubtask",
+          "provider",
           "notifyCheckpointAborted",
           "notifyCheckpointComplete",
           "processBarrier",
@@ -196,7 +197,7 @@
         "methods": [
           "bufferedCount",
           "close",
-          "copyForSubtask",
+          "provider",
           "keyedAnyMatched",
           "keyedBufferEntries",
           "open",
@@ -219,7 +220,6 @@
           "advanceCheckpointIdCounterAfterRestore",
           "completePendingCheckpoint",
           "createRetentionExecutor",
-          "getGraphIRFingerprint",
           "getOrCreatePersistExecutor",
           "getOrCreateRetentionExecutor",
           "incrementTriggerFailures",
@@ -379,7 +379,7 @@
       "io.nop.stream.cep.operator.CepOperator": {
         "methods": [
           "close",
-          "copyForSubtask",
+          "provider",
           "onCacheStatisticsTimer",
           "onEventTime",
           "onProcessingTime",

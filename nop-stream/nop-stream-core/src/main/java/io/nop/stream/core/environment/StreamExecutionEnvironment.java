@@ -471,7 +471,15 @@ public class StreamExecutionEnvironment {
 
             return runLocal(jobName, jobGraph, deploymentPlan, startTime);
         } catch (Exception e) {
-            throw new StreamException(ERR_STREAM_JOB_EXECUTE_FAILED, e).param(ARG_JOB_NAME, jobName);
+            // Carry the root cause into the message: the typed error is the only
+            // surface some CI harnesses show, and a bare "Failed to execute job"
+            // hides which stage failed.
+            Throwable cause = e;
+            while (cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            throw new StreamException(ERR_STREAM_JOB_EXECUTE_FAILED, e).param(ARG_JOB_NAME, jobName)
+                    .param(ARG_DETAIL, e + " | root cause: " + cause);
         }
     }
 

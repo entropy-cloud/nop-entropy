@@ -12,8 +12,8 @@ package io.nop.stream.core.common.functions.source;
  *   <li>{@link #validateParallelism(int)} (from {@link ParallelismCheckable}) is invoked by
  *       the execution-plan builders on the <em>template</em> instance before any subtask copy
  *       exists; implementations must record the validated parallelism so later
- *       {@link #copyForSubtask(int)} copies can route deterministically.</li>
- *   <li>{@link #copyForSubtask(int)} produces an independent function copy carrying the
+ *       {@link #forSubtaskIndex(int)} copies can route deterministically.</li>
+ *   <li>{@link #forSubtaskIndex(int)} produces an independent function copy carrying the
  *       subtask identity (routing shard + per-instance external identifiers). Copies must not
  *       share mutable state; the natural implementation is a serialization round-trip of the
  *       (serializable) function.</li>
@@ -31,13 +31,14 @@ package io.nop.stream.core.common.functions.source;
 public interface SubtaskShardedSourceFunction<T> extends SourceFunction<T>, ParallelismCheckable {
 
     /**
-     * Produces the per-subtask copy for the parallel subtask identified by
-     * {@code subtaskIndex} (0-based, stable across region restarts). The copy routes the
-     * data shard computed from the total parallelism recorded at
-     * {@link #validateParallelism(int)} time.
+     * Produces the per-subtask function instance for the parallel subtask identified by
+     * {@code subtaskIndex} (0-based, stable across region restarts). The instance routes
+     * the data shard computed from the total parallelism recorded at
+     * {@link #validateParallelism(int)} time. Consumed by the wrapping operator's
+     * {@code OperatorProvider} inside {@code setup(SubtaskCtx)}.
      *
      * @param subtaskIndex the runtime subtask/task index (0..totalParallelism-1)
-     * @return an independent function copy bound to the given shard
+     * @return an independent function instance bound to the given shard
      */
-    SubtaskShardedSourceFunction<T> copyForSubtask(int subtaskIndex);
+    SubtaskShardedSourceFunction<T> forSubtaskIndex(int subtaskIndex);
 }

@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
  * Plan 368 Phase 4 (audit R5-CON-01): the task-identity pipeline. The identity-aware
- * {@code copyForSubtask(TaskLocation)} / {@code deepCopy(TaskLocation)} overloads carry
+ * the provider setup context ({@code SubtaskCtx}) carries
  * the deployment {@code TaskLocation} (jobId + vertexId + taskIndex) into 2PC sink
  * copies, so sinks that key external state by job/vertex identity (JDBC ledger
  * namespace) receive it; the index-only dispatch keeps index-only subclasses unchanged.
@@ -58,14 +58,14 @@ class TestTaskIdentityPipeline {
         }
 
         @Override
-        public TwoPhaseCommitSinkFunction<String> copyForSubtask(int subtaskIndex) {
+        public TwoPhaseCommitSinkFunction<String> forSubtaskIndex(int subtaskIndex) {
             RecordingTwoPhaseSink copy = new RecordingTwoPhaseSink();
             copy.lastIndex = subtaskIndex;
             return copy;
         }
 
         @Override
-        public TwoPhaseCommitSinkFunction<String> copyForSubtask(TaskLocation location) {
+        public TwoPhaseCommitSinkFunction<String> forTaskLocation(TaskLocation location) {
             RecordingTwoPhaseSink copy = new RecordingTwoPhaseSink();
             copy.lastLocation = location;
             copy.lastIndex = location.getTaskIndex();
@@ -100,7 +100,7 @@ class TestTaskIdentityPipeline {
         }
 
         @Override
-        public TwoPhaseCommitSinkFunction<String> copyForSubtask(int subtaskIndex) {
+        public TwoPhaseCommitSinkFunction<String> forSubtaskIndex(int subtaskIndex) {
             IndexOnlyTwoPhaseSink copy = new IndexOnlyTwoPhaseSink();
             copy.lastIndex = subtaskIndex;
             return copy;
@@ -114,7 +114,8 @@ class TestTaskIdentityPipeline {
                 Collections.singletonList(new StreamSinkOperator<>((SinkFunction<String>) sink)));
 
         TaskLocation location = new TaskLocation("job-9", "pipeline-0", "sink-vertex", 2);
-        OperatorChain copy = chain.deepCopy(location);
+        OperatorChain copy = chain.toProvider()
+                .setup(new io.nop.stream.core.assembly.SubtaskCtx(location));
 
         assertNotSame(chain, copy);
         StreamOperator<?> copiedOp = copy.getOperators().get(0);
@@ -131,7 +132,8 @@ class TestTaskIdentityPipeline {
         StreamSinkOperator<String> op = new StreamSinkOperator<>((SinkFunction<String>) sink);
 
         TaskLocation location = new TaskLocation("job-9", "pipeline-0", "file-sink", 1);
-        StreamSinkOperator<?> copy = (StreamSinkOperator<?>) op.copyForSubtask(location);
+        StreamSinkOperator<?> copy = (StreamSinkOperator<?>) op.provider()
+                .setup(new io.nop.stream.core.assembly.SubtaskCtx(location));
 
         IndexOnlyTwoPhaseSink copiedSink = (IndexOnlyTwoPhaseSink) copy.getUserFunction();
         assertNotSame(sink, copiedSink);

@@ -40,8 +40,10 @@ public class GraphIRFingerprint {
 
     /**
      * 哈希面结构版本。投影字段集变化时必须升位——与旧指纹显式不兼容。
+     * ir-fp-2：WI5 新增节点级 {@code shardable} 声明投影（声明影响部署合法性，
+     * 与并行度同级；null = 未声明，不投影）。
      */
-    public static final String HASH_FACE_VERSION = "ir-fp-1";
+    public static final String HASH_FACE_VERSION = "ir-fp-2";
 
     private final String hashFaceVersion;
     private final String digest;
@@ -101,6 +103,8 @@ public class GraphIRFingerprint {
             o.put("parallelism", n.getParallelism());
             o.put("parallelismLocked", n.isParallelismLocked());
             o.put("participant", n.isParticipant());
+            if (n.getShardable() != null)
+                o.put("shardable", n.getShardable());
             if (n.getKeying() != null) {
                 Map<String, Object> k = new TreeMap<>();
                 k.put("keyExpr", n.getKeying().getKeyExpr());

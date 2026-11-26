@@ -93,7 +93,7 @@ class TestSteppedThrottleSinks {
                 new ThrottledScenarioSinks.SteppedThrottleFileTwoPhaseCommitSink<>(
                         tempDir.resolve("out").toString(), levelFile.toString());
 
-        ThrottledScenarioSinks.SteppedThrottleFileTwoPhaseCommitSink<String> copy = sink.copyForSubtask(0);
+        ThrottledScenarioSinks.SteppedThrottleFileTwoPhaseCommitSink<String> copy = sink.forSubtaskIndex(0);
         copy.invoke("row-via-copy");
 
         ThrottledScenarioSinks.SteppedThrottleFileTwoPhaseCommitSink<String> roundTripped =

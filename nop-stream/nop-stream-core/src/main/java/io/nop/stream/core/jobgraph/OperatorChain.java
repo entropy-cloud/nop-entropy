@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import io.nop.stream.core.checkpoint.TaskLocation;
 import io.nop.stream.core.common.functions.KeySelector;
 import io.nop.stream.core.exceptions.StreamException;
 
@@ -225,67 +224,28 @@ public class OperatorChain implements Serializable {
     }
 
     /**
-     * Creates a copy of this OperatorChain suitable for parallel subtask execution.
+     * Returns the provider form of this chain (graph-ir design §3.5): one
+     * {@link io.nop.stream.core.assembly.OperatorProvider} per fused operator plus the
+     * chain's key selectors. Per-subtask chains are instantiated via
+     * {@link io.nop.stream.core.assembly.OperatorChainProvider#setup} — a
+     * constructor-based provider per operator, never the removed Java-serialization
+     * {@code deepCopy} path.
      *
-     * <p>Each parallel subtask needs its own OperatorChain to maintain independent operator state
-     * (output wiring, watermark tracking, etc.), but user functions (closures, sinks, map functions)
-     * are shared across subtasks to preserve captured external references (e.g., result lists,
-     * counters). This is the correct behavior: in a streaming pipeline, user functions should
-     * be able to observe all elements from their subtask, and collected results should be visible
-     * to the test caller regardless of which subtask produced them.
+     * <p>Per-operator semantics: operators annotated {@link io.nop.stream.core.operators.Shareable}
+     * (or that share no mutable state) contribute a provider returning themselves;
+     * every other operator declares a constructor-based provider whose fresh instance
+     * has its transient wiring/state re-initialized by {@code open()} on the subtask.
+     * Functions holding per-subtask state (2PC sinks, sharded sources) instantiate
+     * their per-subtask copy inside the provider via their own identity contracts
+     * ({@code forTaskLocation} / {@code forSubtaskIndex}).
      *
-     * <p>Per-operator copy semantics are delegated to {@link
-     * io.nop.stream.core.operators.StreamOperator#copyForSubtask(int)}. Operators that do not
-     * declare copy semantics (no override, not {@link io.nop.stream.core.operators.Shareable})
-     * throw {@link UnsupportedOperationException} here so that parallelism &gt; 1 cannot silently
-     * fall back to sharing mutable state across subtasks (No-Silent-No-Op).
-     *
-     * <p>The index-aware {@code copyForSubtask(int)} lets operators wrapping per-subtask user
-     * functions (e.g. two-phase-commit sinks buffering per-subtask batches) produce a function
-     * copy that carries the stable subtask identity (per-subtask commit keys / output paths).
-     * This closes the P0 where parallel subtasks shared one 2PC sink instance whose
-     * {@code pendingCommits} entries overwrote each other, silently dropping all but one
-     * subtask's batch per epoch.
-     *
-     * @param subtaskIndex the runtime subtask/task index (0..parallelism-1)
-     * @return a new OperatorChain with fresh operator state for the given subtask
+     * @return the chain provider; one {@code setup(ctx)} call yields one subtask's chain
      */
-    public OperatorChain deepCopy(int subtaskIndex) {
-        List<io.nop.stream.core.operators.StreamOperator<?>> copiedOperators = new ArrayList<>(operators.size());
+    public io.nop.stream.core.assembly.OperatorChainProvider toProvider() {
+        List<io.nop.stream.core.assembly.OperatorProvider> providers = new ArrayList<>(operators.size());
         for (io.nop.stream.core.operators.StreamOperator<?> op : operators) {
-            copiedOperators.add(op.copyForSubtask(subtaskIndex));
+            providers.add(op.provider());
         }
-        return new OperatorChain(copiedOperators, new ArrayList<>(keySelectors));
-    }
-
-    /**
-     * Identity-aware copy for a parallel subtask: like {@link #deepCopy(int)}, but the
-     * full deployment {@link TaskLocation} (jobId + pipelineId + vertexId + taskIndex)
-     * flows into per-subtask user functions via
-     * {@link io.nop.stream.core.operators.StreamOperator#copyForSubtask(TaskLocation)}.
-     * This is the task-identity pipeline (plan 368 Phase 4, audit R5-CON-01): the JDBC
-     * 2PC sink copy keys its idempotent commit ledger by the job/vertex namespace so
-     * same-epoch commits from different sink branches (or different jobs sharing one
-     * database) never collide.
-     *
-     * @param location the deployment task location for the subtask (non-null)
-     * @return a new OperatorChain with fresh operator state for the given task location
-     */
-    public OperatorChain deepCopy(TaskLocation location) {
-        List<io.nop.stream.core.operators.StreamOperator<?>> copiedOperators = new ArrayList<>(operators.size());
-        for (io.nop.stream.core.operators.StreamOperator<?> op : operators) {
-            copiedOperators.add(op.copyForSubtask(location));
-        }
-        return new OperatorChain(copiedOperators, new ArrayList<>(keySelectors));
-    }
-
-    /**
-     * Creates a copy of this OperatorChain without a subtask identity.
-     * Equivalent to {@link #deepCopy(int)} with a negative index.
-     *
-     * @return a new OperatorChain with fresh operator state but shared user functions
-     */
-    public OperatorChain deepCopy() {
-        return deepCopy(-1);
+        return new io.nop.stream.core.assembly.OperatorChainProvider(providers, keySelectors);
     }
 }

@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * plan 2511 C1-001 / C10-003 rewrite: {@code copyForSubtask()} must give every
+ * plan 2511 C1-001 / C10-003 rewrite: per-subtask setup must give every
  * subtask PRIVATE deep copies of the NFA factory (hence the pattern State/condition
  * graph) and the user function. The old assertions pinned the defective sharing
  * ({@code assertSame(userFunction)} — sharing IS the defect); they are inverted
@@ -109,7 +109,7 @@ public class TestCepOperatorSubtaskCopy {
         CepOperator<Event, Integer, String> operator = new CepOperator<>(
                 null, false, nfaFactory, null, null, new NameMatchFunction(), null);
 
-        CepOperator<Event, Integer, String> copy = operator.copyForSubtask();
+        CepOperator<Event, Integer, String> copy = cepSetup(operator);
 
         assertNotSame(operator, copy, "CepOperator copy must be a fresh instance");
         // C10-003: the old assertion pinned the defect (assertSame = shared user
@@ -143,8 +143,8 @@ public class TestCepOperatorSubtaskCopy {
 
         CepOperator<Event, Integer, String> template = new CepOperator<>(
                 null, false, nfaFactory, null, null, new NameMatchFunction(), null);
-        CepOperator<Event, Integer, String> subtask0 = template.copyForSubtask();
-        CepOperator<Event, Integer, String> subtask1 = template.copyForSubtask();
+        CepOperator<Event, Integer, String> subtask0 = cepSetup(template);
+        CepOperator<Event, Integer, String> subtask1 = cepSetup(template);
 
         Configuration emptyConf = new Configuration() {
         };
@@ -190,7 +190,7 @@ public class TestCepOperatorSubtaskCopy {
         CepOperator<Event, Integer, String> template = new CepOperator<>(
                 null, false, nfaFactory, null, null, new NameMatchFunction(), null);
 
-        CepOperator<Event, Integer, String> copy = template.copyForSubtask();
+        CepOperator<Event, Integer, String> copy = cepSetup(template);
 
         // Condition objects remain private per subtask (face 1 intact).
         NFA<Event> nfaOriginal = nfaFactoryOf(template).createNFA();
@@ -254,7 +254,15 @@ public class TestCepOperatorSubtaskCopy {
 
         org.junit.jupiter.api.Assertions.assertThrows(
                 io.nop.stream.core.exceptions.StreamException.class,
-                template::copyForSubtask,
+                () -> cepSetup(template),
                 "non-Serializable non-xlang condition leaf must fail typed");
+    }
+
+    /** Per-subtask setup through the provider contract (graph-ir design §3.5). */
+    @SuppressWarnings("unchecked")
+    private static CepOperator<Event, Integer, String> cepSetup(CepOperator<Event, Integer, String> template) {
+        return (CepOperator<Event, Integer, String>) template.provider()
+                .setup(new io.nop.stream.core.assembly.SubtaskCtx(
+                        new io.nop.stream.core.checkpoint.TaskLocation("cep-job", "cep-pipe", "cep-vertex", 0)));
     }
 }

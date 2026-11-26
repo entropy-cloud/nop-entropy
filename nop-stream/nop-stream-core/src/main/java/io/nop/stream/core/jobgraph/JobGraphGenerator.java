@@ -29,9 +29,12 @@ import io.nop.stream.core.graph.StreamEdge;
 import io.nop.stream.core.graph.StreamGraph;
 import io.nop.stream.core.graph.StreamNode;
 import io.nop.stream.core.model.StreamModel;
+import io.nop.stream.core.common.functions.source.SourceFunction;
+import io.nop.stream.core.operators.AbstractUdfStreamOperator;
 import io.nop.stream.core.operators.ChainingStrategy;
 import io.nop.stream.core.operators.StreamOperator;
 import io.nop.stream.core.operators.StreamOperatorFactory;
+import io.nop.stream.core.operators.StreamSourceOperator;
 import io.nop.stream.core.exceptions.StreamException;
 
 import io.nop.stream.core.exceptions.NopStreamErrors;
@@ -485,7 +488,63 @@ public class JobGraphGenerator implements Serializable {
             }
         }
 
-        return new JobVertex(vertexId, vertexName, parallelism, operatorChains, invokable, parallelismLocked);
+        JobVertex vertex = new JobVertex(vertexId, vertexName, parallelism, operatorChains,
+                invokable, parallelismLocked);
+
+        // WI5 (graph-ir design §3.5): the ParallelismCheckable deployment gate moves to
+        // job-graph generation and its outcome is WRITTEN AS A DECLARATION
+        // ({@code shardable}) on the vertex. The plan builders no longer probe operator
+        // instances — they only validate the declaration. Probe semantics (the three
+        // branches of the former plan-build gate, unchanged):
+        //  (1) legacy SourceFunction source; (2) FLIP-27 split source; (3) UDF sink gate.
+        // A ParallelismCheckable endpoint validates the effective parallelism here (typed
+        // failure propagates at generation time instead of plan build) and the vertex is
+        // declared shardable; UDFs without the interface carry no declaration (null).
+        // Parity with the former plan-build gate: the probe (and its typed rejection)
+        // runs only for effective parallelism > 1 — parallelism-1 vertices carry no
+        // declaration and need none.
+        vertex.setShardable(parallelism > 1 ? probeShardableDeclaration(operatorChain, parallelism) : null);
+        return vertex;
+    }
+
+    /**
+     * Probes the chain's operators for {@code ParallelismCheckable} endpoints (source
+     * functions, FLIP-27 split sources, UDF sink functions), runs their deployment
+     * validation against the effective parallelism, and returns the resulting
+     * shardability declaration: {@code TRUE} when a declared shardable endpoint passed
+     * validation, {@code null} when no endpoint declares the contract.
+     */
+    public static Boolean probeShardableDeclaration(OperatorChain chain, int parallelism) {
+        boolean declaredShardable = false;
+        for (StreamOperator<?> op : chain.getOperators()) {
+            if (op instanceof StreamSourceOperator) {
+                SourceFunction<?> sourceFunction = ((StreamSourceOperator<?>) op).getSourceFunction();
+                if (sourceFunction instanceof io.nop.stream.core.common.functions.source.ParallelismCheckable) {
+                    ((io.nop.stream.core.common.functions.source.ParallelismCheckable) sourceFunction)
+                            .validateParallelism(parallelism);
+                    declaredShardable = true;
+                }
+            } else if (op instanceof io.nop.stream.core.operators.SourceReaderOperator) {
+                io.nop.stream.core.source.Source<?, ? extends io.nop.stream.core.source.SourceSplit, ?> splitSource =
+                        ((io.nop.stream.core.operators.SourceReaderOperator<?>) op).getSource();
+                if (splitSource instanceof io.nop.stream.core.common.functions.source.ParallelismCheckable) {
+                    ((io.nop.stream.core.common.functions.source.ParallelismCheckable) splitSource)
+                            .validateParallelism(parallelism);
+                    declaredShardable = true;
+                }
+            } else if (op instanceof AbstractUdfStreamOperator) {
+                // R6 CON-03 (plan 2326): sink-side gate — a sink function that cannot
+                // run multi-subtask (e.g. the batch-consumer shared in-memory buffer)
+                // rejects PARALLEL deployment here instead of corrupting data at runtime.
+                Object udf = ((AbstractUdfStreamOperator<?, ?>) op).getUserFunction();
+                if (udf instanceof io.nop.stream.core.common.functions.source.ParallelismCheckable) {
+                    ((io.nop.stream.core.common.functions.source.ParallelismCheckable) udf)
+                            .validateParallelism(parallelism);
+                    declaredShardable = true;
+                }
+            }
+        }
+        return declaredShardable ? Boolean.TRUE : null;
     }
 
     /**

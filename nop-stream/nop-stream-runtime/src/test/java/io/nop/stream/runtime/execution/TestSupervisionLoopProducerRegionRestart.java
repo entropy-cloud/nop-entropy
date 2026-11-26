@@ -67,7 +67,7 @@ class TestSupervisionLoopProducerRegionRestart {
         AtomicInteger sourceInvocations = new AtomicInteger(0);
 
         // Source fails on the FIRST run (before emitting), succeeds on restart.
-        // copyForSubtask shares the SourceFunction (same AtomicBoolean), so the
+        // The provider shares the SourceFunction (same AtomicBoolean), so the
         // restarted source sees sourceHasFailed=true and emits data.
         SourceFunction<String> sourceFn = new SourceFunction<>() {
             private static final long serialVersionUID = 1L;

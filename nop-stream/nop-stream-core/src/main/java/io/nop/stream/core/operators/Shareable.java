@@ -17,8 +17,8 @@ import java.lang.annotation.Target;
  * across parallel subtasks without copying.
  *
  * <p>An operator annotated {@code @Shareable} opts out of the
- * {@link StreamOperator#copyForSubtask()} contract: its
- * {@code copyForSubtask()} default implementation returns {@code this} instead
+ * {@link StreamOperator#provider()} contract: its
+ * {@code provider()} default implementation returns {@code this} instead
  * of throwing {@link UnsupportedOperationException}. This is appropriate only
  * for operators that hold <em>no</em> per-subtask mutable state (e.g. stateless
  * pass-through markers used in tests).

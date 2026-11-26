@@ -5,10 +5,13 @@ import io.nop.stream.core.checkpoint.StateSnapshotContext;
 import io.nop.stream.core.common.functions.ProcessFunction;
 import io.nop.stream.core.common.functions.RichFunction;
 import io.nop.stream.core.common.state.VoidNamespace;
+import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_OPERATION;
+import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_UNSUPPORTED;
+
+import io.nop.stream.core.exceptions.StreamException;
 import io.nop.stream.core.streamrecord.StreamRecord;
 import io.nop.stream.core.time.TimerService;
 import io.nop.stream.core.util.OutputTag;
-import io.nop.stream.core.util.SerializationRoundTripCopy;
 
 public class ProcessOperator<IN, OUT> extends AbstractUdfStreamOperator<OUT, ProcessFunction<IN, OUT>>
         implements OneInputStreamOperator<IN, OUT>, Triggerable<Object, VoidNamespace> {
@@ -38,24 +41,43 @@ public class ProcessOperator<IN, OUT> extends AbstractUdfStreamOperator<OUT, Pro
      * <p>Process operator: all transient state (collector, timer service,
      * contexts) is left null and re-initialized by {@link #open()}.
      *
-     * <p>Plan 2512 C3-009 (adjudication ③): a {@code RichFunction} user function
-     * (every {@link ProcessFunction} is one) stores its {@code RuntimeContext} in
-     * an instance field, so a shared instance gave parallel subtasks one shared
-     * context slot — each subtask's {@link #open()} (via
-     * {@code AbstractUdfStreamOperator.open} and the keyed-state wiring at
-     * {@code setKeyedStateStore}) overwrote the previous write and all subtasks'
-     * keyed state collapsed into a single last-writer-wins backend.
-     * {@code copyForSubtask} therefore deep copies RichFunction UDFs
-     * (serialization round-trip with the compiled-XLang shareable-leaf carve-out,
-     * see {@link io.nop.stream.core.util.SerializationRoundTripCopy}) so each
-     * subtask gets a private UDF instance and a private context. Non-RichFunction
-     * UDFs keep the pass-through shared reference (no context write face —
-     * zero regression for stateless functions). A non-Serializable RichFunction
-     * UDF fails typed (no silent sharing fallback).
+     * <p>WI5 (graph-ir design §3.5): the Java-serialization copy path is removed.
+     * A {@code RichFunction} user function stores its {@code RuntimeContext} in an
+     * instance field, so a shared instance would give parallel subtasks one shared
+     * context slot (last-writer-wins keyed-state collapse — plan 2512 C3-009).
+     * Assembly therefore fails typed for RichFunction UDFs that do not declare
+     * subtask semantics: annotate the function {@code @Shareable} (stateless, no
+     * per-subtask context writes; compiled-XLang leaves qualify via
+     * {@code ShareableLeaves}) or assemble per-subtask instances through a factory
+     * provider. Non-RichFunction UDFs keep the pass-through shared reference (no
+     * context write face — zero regression for stateless functions).
      */
     @Override
-    public ProcessOperator<IN, OUT> copyForSubtask() {
-        return new ProcessOperator<>(SerializationRoundTripCopy.copyForSubtask(userFunction));
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        // WI5 (graph-ir design §3.5): the Java-serialization copy path is removed.
+        // Non-RichFunction UDFs keep the shared reference (no context write face);
+        // a RichFunction UDF must declare explicit subtask semantics — annotate the
+        // function @Shareable (stateless, no per-subtask runtime-context writes) or
+        // wrap it in a per-subtask factory provider. Sharing a RichFunction silently
+        // would corrupt per-subtask RuntimeContext state (No-Silent-No-Op).
+        Object fn = userFunction;
+        if (fn instanceof io.nop.stream.core.common.functions.PerSubtaskFactory) {
+            // Explicit per-subtask instantiation contract (WI5): the function builds
+            // its own fresh instance inside setup, carrying the deployment identity.
+            io.nop.stream.core.common.functions.PerSubtaskFactory<?> factory =
+                    (io.nop.stream.core.common.functions.PerSubtaskFactory<?>) fn;
+            return ctx -> new ProcessOperator(userFunctionFor(factory, ctx));
+        }
+        boolean shareableFn = io.nop.stream.core.util.ShareableLeaves.declaresSharedSemantics(fn);
+        if (fn instanceof RichFunction && !shareableFn) {
+            throw new StreamException(ERR_STREAM_UNSUPPORTED).param(ARG_OPERATION,
+                    "ProcessOperator UDF " + fn.getClass().getName()
+                            + " implements RichFunction and does not declare subtask semantics. "
+                            + "Annotate it @Shareable (stateless), or assemble it through a "
+                            + "per-subtask factory provider (StreamJobBuilder) instead of the "
+                            + "removed serialization copy.");
+        }
+        return ctx -> new ProcessOperator<>(userFunction);
     }
 
     @Override
@@ -257,5 +279,29 @@ public class ProcessOperator<IN, OUT> extends AbstractUdfStreamOperator<OUT, Pro
         public void deleteEventTimeTimer(long time) {
             internalTimerService.deleteEventTimeTimer(VoidNamespace.INSTANCE, time);
         }
+    }
+
+    /**
+     * Unchecked bridge: the {@link io.nop.stream.core.common.functions.PerSubtaskFactory}
+     * contract guarantees the produced instance has the wrapping operator's function type.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static ProcessFunction userFunctionFor(io.nop.stream.core.common.functions.PerSubtaskFactory factory,
+                                                   io.nop.stream.core.assembly.SubtaskCtx ctx) {
+        Object produced = factory.forSubtask(ctx);
+        if (produced == null) {
+            throw new StreamException(ERR_STREAM_UNSUPPORTED).param(ARG_OPERATION,
+                    "PerSubtaskFactory " + factory.getClass().getName()
+                            + " returned null from forSubtask — fail-closed (no silent sharing fallback)");
+        }
+        if (produced == factory) {
+            // Returning the template instance would re-introduce the shared-state
+            // defect this contract exists to close (E3 R1 review).
+            throw new StreamException(ERR_STREAM_UNSUPPORTED).param(ARG_OPERATION,
+                    "PerSubtaskFactory " + factory.getClass().getName()
+                            + " returned the template instance itself — parallel subtasks would "
+                            + "share mutable state; return a fresh configured instance");
+        }
+        return (ProcessFunction) produced;
     }
 }

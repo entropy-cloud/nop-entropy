@@ -101,7 +101,7 @@ flowchart LR
 
 - `setup` 内完成 bean 解引、xpl 编译（按源码哈希缓存）、状态绑定；跨 JVM 不传输任何函数字节——各执行器独立加载 DSL → IR → setup，一致性由 IR 指纹判定（部署模型与 owner 原则一致：代码原生各执行器都有）。
 - 由此废止：`copyForSubtask` 三态重载、`SerializationRoundTripCopy` 与 `SHAREABLE_LEAF_POOL`、`OperatorChain.deepCopy` 的序列化路径、`SimpleStreamOperatorFactory` 的序列化复制分支。
-- 横切关注点（checkpoint 回调、状态绑定、watermark 传播、指标）在 builder 中按显式顺序装配为节点级接线步骤，替代埋在 `AbstractStreamOperator`/任务主循环中的隐式接线；装配顺序在本文档与 owner doc 中固定。
+- 横切关注点（checkpoint 回调、状态绑定、watermark 传播、指标）在 builder 中按显式顺序装配为节点级接线步骤，替代埋在 `AbstractStreamOperator`/任务主循环中的隐式接线。**`setup(SubtaskCtx)` 内固定装配顺序**：① 函数解引 / 每子任务函数实例化（bean/xpl 解引，有状态函数经 `PerSubtaskFactory` 声明每 subtask 独立实例；RichFunction 未声明语义 fail-closed）；② 部署身份绑定（指标 scope、2PC ledger namespace，取自 SubtaskCtx.location）；③ 状态声明作为配置携带——keyed/operator 状态后端在任务线程 `open()` 中按子任务配置（同现状）。timer/watermark 服务由任务 invokable 在 setup 后注入；checkpoint 回调注册顺序为任务级接线契约，不变。
 - **构建期算子实例依赖的安置**：现状 `GraphExecutionPlan` 在 plan build 期对算子链实例做能力检查与按 subtask 复制（`core/execution/GraphExecutionPlan.java:576-608` 的 `ParallelismCheckable` 检查覆盖三分支——`StreamSourceOperator`、`SourceReaderOperator`、`AbstractUdfStreamOperator` 的 UDF 兜底分支；`:488-490` 的 `deepCopy`）。Provider 化后的落位：**全部三个分支映射为 IR spec 的声明属性**——source/sink 节点带 shardable 声明；普通 transform 节点的 UDF 分片能力由 builder 在装配期对 bean 类做类型探测（`ParallelismCheckable` 实现检查，类在 classpath 上、无需实例化），探测结果写入 IR spec 并可被 DSL 显式声明覆盖。并行度合法性在 builder/plan 构建期按声明校验；setup 期声明与实际能力不一致 fail-closed。per-subtask 链实例化整体移出 plan build——计划持有 Provider，实例在任务线程 setup 时创建。
 
 ### 3.6 DSL 层调整

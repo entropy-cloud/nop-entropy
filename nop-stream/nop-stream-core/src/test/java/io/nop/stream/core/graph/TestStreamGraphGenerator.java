@@ -360,7 +360,7 @@ public class TestStreamGraphGenerator {
      * {@link GraphExecutionPlan} — and the sink vertex materializes exactly 2 subtasks,
      * each holding an INDEPENDENT 2PC UDF copy whose subtask identity equals the
      * subtask index. This is the plan-side pin of the landed parallel-2PC capability
-     * (per-subtask isolation via {@code copyForSubtask(int)}); the former planning-time
+     * (per-subtask isolation via {@code forSubtaskIndex(int)}); the former planning-time
      * gate used to reject this exact shape with
      * {@code ERR_STREAM_2PC_SINK_PARALLELISM_NOT_SUPPORTED}.
      */
@@ -627,7 +627,7 @@ public class TestStreamGraphGenerator {
 
     /**
      * Parallel-capable test 2PC sink: mirrors the built-in sinks' contract —
-     * {@code copyForSubtask(int)} returns an independent copy recording the subtask
+     * {@code forSubtaskIndex(int)} returns an independent instance recording the subtask
      * identity (the base-class default would throw for index &gt; 0, which is the
      * subclass fail-fast contract tested in {@code TestOperatorSubtaskIsolation}).
      */
@@ -647,7 +647,7 @@ public class TestStreamGraphGenerator {
         }
 
         @Override
-        public TestTwoPhaseCommitSinkFunction<T> copyForSubtask(int subtaskIndex) {
+        public TestTwoPhaseCommitSinkFunction<T> forSubtaskIndex(int subtaskIndex) {
             return new TestTwoPhaseCommitSinkFunction<>(subtaskIndex);
         }
 

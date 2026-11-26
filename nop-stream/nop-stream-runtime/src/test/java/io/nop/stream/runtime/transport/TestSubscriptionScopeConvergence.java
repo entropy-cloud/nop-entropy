@@ -135,7 +135,7 @@ class TestSubscriptionScopeConvergence {
         for (String vertex : new String[]{"A", "B", "C", "D"}) {
             int parallelism = "B".equals(vertex) ? 2 : ("A".equals(vertex) ? 2 : 1);
             // Serializable identity map operator: survives both the plan build
-            // and the per-subtask deepCopy (serialization-based copyForSubtask).
+            // and the per-subtask chain setup (provider-based, no serialization).
             OperatorChain chain = new OperatorChain(Collections.singletonList(
                     new io.nop.stream.core.operators.StreamMap<>(new IdentityMap<>())));
             graph.addVertex(new JobVertex(vertex, vertex, parallelism,

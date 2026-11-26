@@ -128,8 +128,8 @@ public class EquiJoinOperator<L, R> extends AbstractStreamOperator<JoinMatch<L, 
      * outputs (match pairs + outer completions). Registered in {@link #open()}
      * against the process metrics registry (StreamMetricsRegistries) under a
      * STABLE scope key (W-15, CRA 8.41 R4-01 ruling E.3): the deployment
-     * {@code TaskLocation} (jobId|vertexId|subtaskIndex) when wired via
-     * {@link #copyForSubtask(TaskLocation)}, else the runtime subtask identity —
+     * {@code TaskLocation} (jobId|vertexId|subtaskIndex) wired from the provider
+     * setup context, else the runtime subtask identity —
      * never {@code identityHashCode} (the pre-fix tag minted a fresh meter on
      * every redeploy and the counter fleet grew with every restart).
      */
@@ -138,7 +138,7 @@ public class EquiJoinOperator<L, R> extends AbstractStreamOperator<JoinMatch<L, 
     /** W-15: deployment scope for the stable metric key (null = identity fallback). */
     private transient io.nop.stream.core.checkpoint.TaskLocation metricLocation;
 
-    /** W-15: index-only fallback identity (copyForSubtask(int) injection; default 0). */
+    /** W-15: index-only fallback identity (no-location usage; default 0). */
     private transient int metricSubtaskIdentity;
 
     private long currentWatermark;
@@ -162,27 +162,20 @@ public class EquiJoinOperator<L, R> extends AbstractStreamOperator<JoinMatch<L, 
         this.rightTimeout = rightTimeout;
     }
 
+    /**
+     * Fresh instance per subtask (constructor-based provider — the keyed backend is
+     * provisioned per task in {@code open()}, so parallel subtasks never share state,
+     * WI12 audit B-2 pattern). W-15: the deployment {@code TaskLocation} flows in from
+     * the setup context as the stable metric scope key.
+     */
     @Override
-    public EquiJoinOperator<L, R> copyForSubtask() {
-        // fresh instance per subtask — the keyed backend is provisioned per task in
-        // open(), so parallel subtasks never share state (WI12 audit B-2 pattern)
-        return new EquiJoinOperator<>(joinType, windowDuration, leftTimeout, rightTimeout);
-    }
-
-    /** W-15: carries the deployment identity for the stable metric scope key. */
-    @Override
-    public EquiJoinOperator<L, R> copyForSubtask(io.nop.stream.core.checkpoint.TaskLocation location) {
-        EquiJoinOperator<L, R> copy = copyForSubtask();
-        copy.metricLocation = location;
-        return copy;
-    }
-
-    /** W-15: index-only identity for the stable metric scope key. */
-    @Override
-    public EquiJoinOperator<L, R> copyForSubtask(int subtaskIndex) {
-        EquiJoinOperator<L, R> copy = copyForSubtask();
-        copy.metricSubtaskIdentity = subtaskIndex;
-        return copy;
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> {
+            EquiJoinOperator<L, R> copy =
+                    new EquiJoinOperator<>(joinType, windowDuration, leftTimeout, rightTimeout);
+            copy.metricLocation = ctx.getLocation();
+            return copy;
+        };
     }
 
     /**
