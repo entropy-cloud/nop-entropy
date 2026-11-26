@@ -451,7 +451,7 @@ public class NopMetaEntityBizModel extends CrudBizModel<NopMetaEntity> implement
         NopMetaEntity entity = requireEntity(metaEntityId, "query", context);
         String tagSet = entity.getTagSet();
         if (tagSet == null || tagSet.isEmpty()
-                || (!tagSet.contains(TAG_STD_CRUD) && !tagSet.contains(TAG_STD_CRUD_RO))) {
+                || (!tagSet.contains(TAG_STD_CRUD) && !tagSet.contains(TAG_STD_CRUD_RO))) { // invariant-ok: tag-set membership check, not value classification (silent-wrong-result/contains-classify)
             throw new NopMetadataException(NopMetadataErrors.ERR_ENTITY_STD_CRUD_NOT_DECLARED)
                     .param(NopMetadataArgs.ARG_META_ENTITY_ID, metaEntityId);
         }

@@ -338,7 +338,7 @@ public class AggregationHelper {
     private static boolean isMySqlFamily(String dialect) {
         if (dialect == null)
             return false;
-        String name = dialect.toLowerCase();
+        String name = dialect.toLowerCase(Locale.ROOT);
         return name.equals("mysql") || name.startsWith("mysql") || name.equals("mariadb");
     }
 
@@ -358,9 +358,10 @@ public class AggregationHelper {
         if (dialect == null || dialect.trim().isEmpty())
             return false;
         try {
-            IDialect resolved = DialectManager.instance().getDialect(dialect.toLowerCase());
+            IDialect resolved = DialectManager.instance().getDialect(dialect.toLowerCase(Locale.ROOT));
             if (resolved != null)
                 return resolved.isSupportNullsFirst();
+        // nop-lint-disable-next-line nop/silent-swallow --reason "S1 dialect-name type probe fallback; the whitelist path below is the adjudicated non-error outcome"
         } catch (Exception ignore) {
             // 该名称不是平台方言名（如某些驱动的自定义 productName），落入下方白名单
         }

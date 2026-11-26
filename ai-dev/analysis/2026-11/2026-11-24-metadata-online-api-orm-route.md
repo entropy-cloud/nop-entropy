@@ -3,7 +3,7 @@
 > Status: resolved
 > Date: 2026-11-24
 > Scope: nop-metadata（15-online-api-layer-design）、nop-persistence/nop-orm、nop-dyn、nop-dao
-> Conclusion: 在线 API 取数主路径改为 ORM/EQL 机制（外部数据源注册为动态 querySpace + 目录驱动动态 xorm 模型），raw SQL 沙箱降级为 legacy 直通；写路径不再整层禁止，改为"单源写按 ORM 能力 + 权限点开放（M2），跨源编排写永久拒绝"。结论已沉淀进 `ai-dev/design/nop-metadata/15-online-api-layer-design.md`（§3.2/§3.3/§3.7/§四 修订）与 roadmap 范围硬边界。
+> Conclusion: 在线 API 取数主路径改为 ORM/EQL 机制（外部数据源注册为动态 querySpace + 目录驱动动态 xorm 模型），raw SQL 沙箱降级为 legacy 直通；写路径不再整层禁止，改为"单源写按 ORM 能力 + 权限点开放（M2），跨源编排写永久拒绝"。结论已沉淀进 `ai-dev/design/nop-metadata/15-online-api-layer-design.md`（§3.2/§3.3/§3.4/§3.7/§四 修订，另同步 §一/§3.5-§3.8 口径）与 roadmap 范围硬边界。
 
 ## Context
 
@@ -21,7 +21,7 @@
 | # | 事实 | 锚点 |
 |---|------|------|
 | F1 | ORM 会话工厂提供 per-querySpace 方言与执行器：`IDialect getDialectForQuerySpace(String)` / `IQueryExecutor getQueryExecutor(String)` | `nop-persistence/nop-orm/src/main/java/io/nop/orm/IOrmSessionFactory.java:56,72` |
-| F2 | 平台 ORM 抽象已覆盖非 JDBC 后端：nop-orm-drivers 下有 es / mongo / redis / tdengine 四个驱动模块 | `nop-persistence/nop-orm-drivers/`（目录事实） |
+| F2 | ~~平台 ORM 抽象已覆盖非 JDBC 后端~~ **勘误（2026-11-25 深度调研证伪）**：nop-orm-drivers 下 es/mongo/redis 三模块无任何实现代码（src/main/java 零文件），唯一真实现 tdengine 走 JDBC（`TdEntityPersistDriver` + taos-jdbcdriver）；ORM 之下连接层整条链为 JDBC 专用，非 JDBC 后端接入 = 驱动级开发（`IEntityPersistDriver` + per-querySpace `IQueryExecutor`），非"机制已有" | `nop-persistence/nop-orm-drivers/`（实测）；`TdEntityPersistDriver.java:44`；`ai-dev/audits/check2/orm-periph.md:5` |
 | F3 | 方言能力矩阵为平台长期积累（分页、upsert/returning、nulls-first、full join、lateral、集合操作等 flag/capability） | `nop-persistence/nop-dao/src/main/java/io/nop/dao/dialect/impl/DialectImpl.java`；`nop-dao/src/test/java/io/nop/dao/dialect/TestDialect*`（约 18 个方言测试） |
 | F4 | 联邦执行器 external/sql 路径为 raw Connection 分派，不经 EQL | `nop-metadata/nop-metadata-service/.../tableref/TableReferenceExecutor.java:105-134` |
 | F5 | entity 路径已经过平台事务（`runInTransaction(querySpace, SUPPORTS)`），证明 per-querySpace 事务机制现成可用 | `TableReferenceExecutor.java:70-103` |
@@ -73,10 +73,10 @@
 
 ## Conclusion
 
-1. 在线 API 取数主路径改为 ORM/EQL 机制：外部数据源动态 querySpace 化 + 目录驱动动态 xorm；raw SQL 沙箱保留为 legacy 直通（显式低等级，黑名单不删但不再新增依赖）。
+1. 在线 API 取数主路径改为 ORM/EQL 机制：外部数据源动态 querySpace 化 + 目录驱动动态 xorm；raw SQL 沙箱保留为 legacy 直通（显式低等级，黑名单不删但不再新增依赖）。**适用范围限定**：querySpace 化仅覆盖 JDBC 外部源；非 JDBC 外部源（ES/Mongo 等）无现成机制基础，保留既有 withConnection 分支语义，驱动级开发另立项。
 2. 写路径：单源写 M2 按"ORM 能力 + 权限点"开放；跨源编排写与 xpl/java 维持永久拒绝（与权限无关的能力边界）。
 3. 原设计 §四 拒绝清单中"动态 ORM / 外部源 querySpace 化"与"首版禁写"两条理由基于不完整事实（F9、F10），予以修订。
-4. 后续工作：修订 `ai-dev/design/nop-metadata/15-online-api-layer-design.md`（§3.2/§3.3/§3.5/§3.7/§四）与 `ai-dev/backlog/nop-metadata-online-api-roadmap.md` 范围硬边界；WI0 spike 的验证目标同步改为"动态 querySpace 注册 + 目录→xorm + EQL 取数 + 声明式输出类型"端到端。
+4. 后续工作：修订 `ai-dev/design/nop-metadata/15-online-api-layer-design.md`（§3.2/§3.3/§3.4/§3.7/§四 修订，另同步 §一/§3.5-§3.8 口径）与 `ai-dev/backlog/nop-metadata-online-api-roadmap.md` 范围硬边界；WI0 spike 的验证目标同步改为"动态 querySpace 注册 + 目录→xorm + EQL 取数 + 声明式输出类型"端到端。
 
 ## Open Questions
 

@@ -140,7 +140,7 @@ public class ReconciliationExecutor {
             return DEFAULT_CANDIDATE_POOL_LIMIT;
         }
         if (v <= 0) {
-            throw new NopMetadataException(NopMetadataErrors.ERR_RECON_CANDIDATE_POOL_EXCEED_LIMIT)
+            throw new NopMetadataException(NopMetadataErrors.ERR_RECON_CANDIDATE_POOL_EXCEED_LIMIT) // invariant-ok: config-parse guard; targetType/identifierSpace/poolSize are only known at the candidate-load call site
                     .param(NopMetadataErrors.ARG_POOL_LIMIT, v)
                     .param(NopMetadataErrors.ARG_CONFIG_KEY, "nop.metadata.reconciliation.candidate-pool-limit");
         }

@@ -150,6 +150,7 @@ public class MetaQualityCheckpointExecutor {
                 } else {
                     groupedPlans.add(plan);
                 }
+            // nop-lint-disable-next-line nop/silent-swallow --reason "recordFailure logs ERR_CHECKPOINT_RULE_EXEC_ISOLATED and stores an ErrorCode-bearing error entry (adjudicated clause-b isolation)"
             } catch (Throwable e) {
                 recordFailure(resultDao, cp, runId, rule, e, counters, results, errors, affectedTableIds);
             }
@@ -271,6 +272,7 @@ public class MetaQualityCheckpointExecutor {
                                 plan.rule.getThreshold(), productName));
             }
             recordSuccess(resultDao, cp, runId, plan.rule, judgment, counters, results, affectedTableIds);
+        // nop-lint-disable-next-line nop/silent-swallow --reason "recordFailure logs ERR_CHECKPOINT_RULE_EXEC_ISOLATED and stores an ErrorCode-bearing error entry (adjudicated clause-b isolation)"
         } catch (Throwable e) {
             recordFailure(resultDao, cp, runId, plan.rule, e, counters, results, errors, affectedTableIds);
         }
@@ -295,6 +297,7 @@ public class MetaQualityCheckpointExecutor {
                                     counters, results, errors, affectedTableIds);
                         }
                     });
+        // nop-lint-disable-next-line nop/silent-swallow --reason "group-level isolation propagates the ErrorCode-bearing failure to every rule via recordFailure"
         } catch (Throwable e) {
             // 组级建连/预算失败（ERR_DATASOURCE_CONNECT_FAILED 等）：组内规则逐条 ERROR 隔离
             for (RulePlan plan : group) {

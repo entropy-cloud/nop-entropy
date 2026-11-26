@@ -277,6 +277,7 @@ public class MetaDataSourceConnectionProcessor implements IMetaDataSourceConnect
         }
         if (v < 0) {
             throw new NopMetadataException(NopMetadataErrors.ERR_DATASOURCE_CONFIG_INVALID)
+                    .param(NopMetadataErrors.ARG_DATASOURCE_TYPE, "jdbc")
                     .param("reason", "nop.metadata.datasource.network-timeout-seconds must be >= 0, got: " + v);
         }
         if (v == 0 && networkTimeoutDisabledWarned.compareAndSet(false, true)) {
@@ -294,6 +295,7 @@ public class MetaDataSourceConnectionProcessor implements IMetaDataSourceConnect
         }
         if (v < 0) {
             throw new NopMetadataException(NopMetadataErrors.ERR_DATASOURCE_CONFIG_INVALID)
+                    .param(NopMetadataErrors.ARG_DATASOURCE_TYPE, "jdbc")
                     .param("reason", "nop.metadata.datasource.login-timeout-seconds must be >= 0, got: " + v);
         }
         if (v == 0 && loginTimeoutDisabledWarned.compareAndSet(false, true)) {
@@ -426,6 +428,7 @@ public class MetaDataSourceConnectionProcessor implements IMetaDataSourceConnect
         } catch (Exception e) {
             // SHA-256 为 JDK 强制实现，理论不可达；显式失败不留静默降级路径
             throw new NopMetadataException(NopMetadataErrors.ERR_DATASOURCE_CONFIG_INVALID, e)
+                    .param(NopMetadataErrors.ARG_DATASOURCE_TYPE, "jdbc")
                     .param("reason", "datasource cache key digest failed");
         }
     }
