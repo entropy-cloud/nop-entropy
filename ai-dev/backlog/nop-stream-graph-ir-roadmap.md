@@ -1,48 +1,74 @@
 # nop-stream 图 IR 与装配层落地 roadmap
 
-> Last updated: 2026-11-27（按深度审计补齐 S-E2 与 WI9/WI10 完成门）
-> 位置：ai-dev/backlog/。书写约定与 mission-driver 兼容形态同 `nop-stream-structure-refactor-roadmap.md`：`## Work Item Status` + `- WI<n> 名称: \`status\``，状态集 `todo`/`ready`/`planned`/`done`；状态行尾部括注单层非嵌套全角括号；里程碑行 `★ **里程碑：<名> …**（解锁条件 …）：\`status\``。
+> Last updated: 2026-11-27（深夜 S-E2 收敛：runtime 1250/fraud 120/sql 190 全绿；WI9 `<sqlTransform>` 发现修复 + IR launch E2E 三断言入库；本地恢复门接入 IR 指纹；fixture 按 WI4 身份契约显式再生）
+> 位置：ai-dev/backlog/。状态块使用 `- WI<n> 名称: `status``；里程碑使用 `- ★ **里程碑：名称**：`status``。状态行不放嵌套括注，验收详情见状态块后的表格。
 > 设计权威：`ai-dev/design/nop-stream/graph-ir-and-builder-design.md`（规范性，本文档不复制其契约，只做执行拆分）。
-> 证据与分析底账：`ai-dev/analysis/2026-11/2026-11-24-nop-stream-design-deep-analysis.md`（E1–E17 + D1–D11，锚点齐备；本文档 WI 描述中引用其编号）。
-> 与既有 roadmap 的边界：本 roadmap 承接 design 的实现；模块边界类遗留归 `nop-stream-r5-successors.md`（RD-05 等维持）；功能声明面归 `nop-stream-productization-roadmap.md` / `nop-stream-xdsl-full-coverage-roadmap.md`（其中涉及 DSL 形状的新增项建议等 WI5 定稿再执行，避免二次返工）；checkpoint 协议本体与分布式形态不在本 roadmap 范围（design §3.8）。
+> 证据与分析底账：`ai-dev/analysis/2026-11/2026-11-24-nop-stream-design-deep-analysis.md`（E1–E17 + D1–D11）。
+> 与既有 roadmap 的边界：本 roadmap 承接 design 的实现；模块边界类遗留归 `nop-stream-r5-successors.md`；功能声明面归 productization/xdsl roadmap；checkpoint 协议本体与分布式形态不在本 roadmap 范围。
+> 产品目标边界：本 roadmap 的 M1—M4 完成只证明 GraphIR/Provider 迁移完成，是 `nop-stream-design-goal-closure-roadmap.md` WI36 的硬前置；五条产品成功标准仍由该 roadmap 逐项验收，不得由本 roadmap 单独宣布产品目标达成。
 
 ## Purpose
 
-把 nop-stream 从「Transformation 活对象图驱动」迁移到「纯数据图 IR 驱动 + 唯一装配点 + Provider 运行时」，实现 design 的四段管线（DSL → IR → Builder → Runtime）。完成后的可判定状态：
+把 nop-stream 从「Transformation 活对象图驱动」迁移到「纯数据图 IR 驱动 + 唯一装配点 + Provider 运行时」，实现 design 的四段管线（构造入口 → GraphIR → StreamJobBuilder → Runtime）。完成后的可判定状态：
 
-1. `io.nop.stream.core.model.graph`（GraphIR）对 operators/函数接口/bean 类型零编译依赖（CI 门禁）。
+1. `io.nop.stream.core.model.graph` 对 operators、函数接口与 bean 类型零编译依赖，CI 门禁生效。
 2. 执行、指纹、恢复兼容判定全部以 IR 为对象；`dagTopologyHash` 旧机制废止。
-3. `copyForSubtask` 序列化复制体系、`SerializationRoundTripCopy` ShareRef 池删除。
-4. 既有全部测试在 v2 路径下差分钉绿；DSL 文件（50 个）与 fraud S1/S2 场景行为不变（证据底账见 `ai-dev/analysis/2026-11/2026-11-24-nop-stream-design-deep-analysis.md`，含探针附录）。
+3. 通用 `copyForSubtask` 与 `SerializationRoundTripCopy` 复制体系删除；CEP Provider 专用 helper/`SHAREABLE_LEAF_POOL` 是明确例外，不由 M2 宣称其风险已关闭，最终隔离或删除由产品 WI24 验收。
+4. 既有测试在 v2 路径下差分钉绿；DSL 与 fraud S1/S2 场景行为不变。
 
 ## Work Item Status
 
-- WI1 前置止血：InputGate 多通道轮询修复 + 基准补盲 + 错误消息去审计编号: `done`（独立于 IR 主线，可先行；对象：E8/E9/E17。修复 `InputGate.readMultiChannel` 逐通道 50ms 阻塞轮询与已结束通道参与轮转；`InputGateReadLoopBench` 增加多通道偏斜/已结束参数档并作回归门；`NopStreamErrors` 登记并替换用户可见消息中的 R5/F-06/C4-001 类审计编号。门：报告附录两探针场景吞吐恢复至饱和同量级；「7 饱和 + 1 已结束」吞吐下界断言测试入库）
-- WI2 GraphIR 数据模型与 canonical JSON: `done`（`io.nop.stream.core.model.graph`：operators/streams/sources/sinks/states/patterns 纯数据类型 + `JsonTool` canonical 序列化 + 金样文件。不变量门禁入 CI：IR 包对 `io.nop.stream.**.operators`、函数接口、bean 类型零依赖（design §3.2 不变量 1）。门：金样入库；门禁脚本 + self-test 红绿实证）
-- WI3 规范化编译器 normalize()：DSL 模型 → IR: `done`（纯函数变换，归一化规则表按 design §3.2：keyBy 摊平进边 partitioning、窗口/注册表内联展开、默认值显式化、sink 提交协议改显式声明标志、bean 与 xpl 保留为引用。**normalize 输入是 flow 纯数据模型——Transformation 活对象图不可作输入**：窗口 assigner/trigger 与 CEP Pattern 在该层已烧进算子工厂实例、声明形态不可逆丢失（E-B1）；DataStream API 各方法改为方法体内直接产出 IR，Transformation 图不进 normalize 也不进执行路径。门：canonical form 钉——同一语义的等价 DSL 写法，如 keyBy 顶点 vs 边 partition，normalize 结果逐字节相同并入库金样；50 个既有 .stream.xml 全部可 normalize 并快照）
-- WI4 uid 身份与 IR 指纹 v2、恢复门切换: `done`（2026-11-27：指纹核心、门原语、正反例与迁移清单已落地；本 WI 的完成范围限于指纹模型与门原语。dagTopologyHash 消费面清零、身份消费面 #5–#10 销号及 owner doc 随动明确移交 WI6 S-E2 验收，不再挂在本 WI 未勾选项上；本地/TM 恢复必须接入同一 IR 门禁，见 WI6）（DSL 节点 id 必填契约已由现有 xdef 提供，Java API 路径确定性派生 id；`GraphIRFingerprint = SHA-256(canonicalJson)`，哈希面按 design §3.3：结构 + keying + states schema + 声明式 participant 标志，bean 与 xpl 源码不参与；`RestoreGates` 切换为 IR 指纹比对 + 结构差异摘要；旧 `dagTopologyHash` 随 WI6 生产链摘除后废止、指纹版本升位显式不兼容。**身份消费面迁移清单为交付物**：TaskLocation vertexId 语义、`PartitionedPlanGenerator` 的 operatorId 来源、状态路径与 ledger 命名、既有 checkpoint fixture 的重生成或双读兼容——逐项列明处置；存量 checkpoint 迁移工具裁定 go 或显式 defer 并登记 Open Questions。门：改边不改名则指纹变且恢复 fail-fast 带差异摘要；同名改显示名则指纹不变恢复通过——与现状 E5 行为相反的正反例测试入库）
-- WI5 StreamJobBuilder 唯一装配点 + 算子 Provider 化: `done`（2026-11-27 落地：assembly 包 Provider 契约 + StreamJobBuilder；copyForSubtask 体系/序列化复制删除（grep=0）；shardable 声明属性（E3 两轮共识）；PerSubtaskFactory SPI + ProcessOperator fail-closed。遗留→WI6：IR→JobVertex FALSE 传播、window/join/cep kinds 的 flow 层 resolver、CEP 私有 round-trip 收敛）（`StreamJobBuilder` 消费 IR + 装配上下文产出 Provider 连线图；算子契约 `setup(SubtaskCtx)` 延迟实例化，形态对照 nop-batch `IBatchLoaderProvider.setup(context)`；SubtaskCtx = subtaskIndex/stateBackend/beanContainer/xpl 编译缓存。**执行计划构建面同步改造**：`GraphExecutionPlan` plan build 期的算子链实例依赖随之迁移——`ParallelismCheckable` 三分支检查全部改为声明属性：source/sink 节点带 shardable 声明，普通 transform 的 UDF 兜底分支由 builder 装配期对 bean 类做 `ParallelismCheckable` 类型探测写入 spec，DSL 显式声明可覆盖，setup 期声明与实际能力不一致 fail-closed；per-subtask `deepCopy` 链实例化移出 plan build，计划持有 Provider。**xdef/IR 声明属性的新增归本 WI**，纳入 E3 人审范围。删除 `copyForSubtask` 三态重载、`SerializationRoundTripCopy` 与 `SHAREABLE_LEAF_POOL`、`OperatorChain.deepCopy` 序列化路径、`SimpleStreamOperatorFactory` 序列化分支。横切装配——checkpoint 回调、状态绑定、watermark、指标——显式化并固定顺序。门：全仓 grep `copyForSubtask` 主代码命中=0；既有并行度>1 测试全绿，含 UDF 实现 `ParallelismCheckable` 的部署门正反例）
-- WI6 执行路径切换至 IR 驱动、差分钉后摘除旧路径: `planned`（S-A~S-D 与 S-E1 已落地，S-E2 进行中；深度审计发现 4 个摘除阻断项：Provider 顶点远程部署/region 重启未迁移、本地/TM 恢复绕过 IR 门、`<sqlTransform>` IR 展开失效、runtime 测试编译引用已删除类。完成门新增：全部消费者经统一 Provider 访问契约；coordinator/本地/TM 恢复共用 IR 门；legacy builder 的声明校验与 IR normalize/assembly 全量对齐（一致性能力、分片能力、SQL/聚合/custom/window 配置等消费或 typed fail）；union 保留逐输入分区；keyBy 扇出按 downstream id canonical 排序、派生 id 冲突 fail-fast 且边级元数据完整保留；编译 sink 可达子图；identity/enumerator/2PC 消费 IR 声明；runtime test-compile 与远程/region 回归绿。gated multi-jvm 4 场景仅可登记 watch-only，不能替代可本地执行的 Provider 消费者单测）
-- WI7 边 schema 构建期校验（渐进）: `done`（2026-11-27：edge schema 属性（E3 双子 agent 共识 R1 2M 全修复/R2 0B 0M、3m 处置）+ StreamEdgeSchemaValidator（原始声明面 in×out 配对、outputTag/自环排除）双入口挂载（builder build() + IR launch compiled-model）；incompat/dangling/one-sided/compatible 测试钉；无 schema 管道零行为变化（flow 347 全绿））
-- WI8 DSL v2 词汇表（命名流绑定 + 多输出 CEP + 元素改名）: `todo`（`as`/`input` 命名流绑定替代位置性边 id；`<cep>` 多 pattern 各自输出命名流；`<source>` 连接器体改 `<script>` 消除一词两义；`broadcast` 属性改可选。**依赖 WI5 落地后启动**；迁移 Guide 归 `nop-stream-migration-guide.md`。门：fraud-s1 以多输出 CEP 重写后链数 4→1 且行为差分一致；delta 插入节点不触碰位置性边 id（报告 §八 Delta 验收项））
-- WI9 SQL 编译器直出 IR: `planned`（2026-11-27 深度审计重开完成口径：`<sql>` 入口与节点形态 SPI 已落地，但 `<sqlTransform>` 因只扫描 `<stream>` 直接子节点而未命中实际所在的 `<transforms>`，IR launch 仍 fail-fast。修复发现路径并补 `sqlTransform → normalize → IR launch → sink` E2E 后才可转 `done`；既有 sql 模块 187 测试绿仅覆盖 legacy 路径，不能作为本声明面完成证据）
-- WI10 全量收口与门禁固化: `todo`（`./mvnw clean install -T 1C` 全绿；CI 门禁新增 Provider 消费者访问约束：`JobVertex` 两种链形态互斥，兼容层之外禁止直接 `getOperatorChains().get(0)`，远程构建/TM 部署/region 重启/checkpoint/2PC/enumerator 探测均有覆盖；legacy builder 与 IR 的声明校验矩阵逐项对齐，禁止跳过 `ParallelismCheckable.validateParallelism`；真实 schema 语料覆盖不兼容/悬空/合法投影三类并明确投影裁定；文档与独立 closure audit 按原范围收口）
+- WI1 前置止血：InputGate 多通道轮询修复 + 基准补盲 + 错误消息去审计编号: `planned`
+- WI2 GraphIR 数据模型与 canonical JSON: `planned`
+- WI3 规范化编译器 normalize：DSL 模型转 IR: `planned`
+- WI4 uid 身份与 IR 指纹 v2、恢复门切换: `planned`
+- WI5 StreamJobBuilder 唯一装配点 + 算子 Provider 化: `done`
+- WI6 执行路径切换至 IR 驱动、差分钉后摘除旧路径: `planned`
+- WI7 边 schema 构建期校验: `done`
+- WI8 DSL v2 词汇表: `todo`
+- WI9 SQL 声明编译经 XNode 与统一 normalize 接入 GraphIR: `done`
+- WI10 全量收口与门禁固化: `todo`
+- ★ **里程碑：M1 IR 成为事实源**（解锁条件见下表）：`todo`
+- ★ **里程碑：M2 通用活对象复制废止**（解锁条件见下表）：`done`
+- ★ **里程碑：M3 旧路径摘除**（解锁条件见下表）：`todo`
+- ★ **里程碑：M4 收口**（解锁条件见下表）：`todo`
 
-★ **里程碑：M1 IR 成为事实源**（WI2 + WI3 + WI4 done，IR 存在、可 canonical 化、指纹模型与恢复门原语就绪；coordinator/本地/TM 全入口切换归 M3）：`done`
-★ **里程碑：M2 活对象复制废止**（WI5 done，Provider 化完成、序列化复制体系删除）：`done`
-★ **里程碑：M3 旧路径摘除**（WI6 done，执行/指纹/身份全部 IR 驱动，差分归零留档）：`todo`
-★ **里程碑：M4 收口**（WI7 + WI8 + WI9 + WI10 done 或显式 defer，门禁固化 + 文档收口 + closure audit）：`todo`
+## 工作项验收门
+
+| ID | 当前事实与完成门 |
+|---|---|
+| WI1 | **2026-11-27 重开**：`InputGate.readMultiChannel` 逐通道阻塞轮询与已结束通道参与轮转已修复，错误码去审计编号已完成；但 `TestInputGateSkewThroughput` 的吞吐下界仍是默认测试硬断言。完成门：保留多通道偏斜/已结束场景的确定性活性、终止与结果正确性回归，把数值吞吐断言移入 opt-in 观察 harness 或改为非阈值探针，使默认全量回归不以性能数值决定成败。性能不是产品成功标准。对象 E8/E9/E17。 |
+| WI2 | **2026-11-27 重开**：`model.graph` 已提供基础纯数据类型与 canonical JSON，但状态声明尚未覆盖所有 durable state，结构参数缺少 typed/分类投影契约，且 GraphIR 没有 requirements canonical 字段。完成门：状态声明可表达 keyed/operator/enumerator/reader/participant 等持久状态及稳定节点引用；为 join window/timeout 与 source/sink 恢复/提交语义参数提供 typed spec 或版本化分类投影；新增纯枚举 requirements 集合并覆盖 `StreamRequirement` 全枚举、稳定排序、未知值/组合拒绝；IR 纯度与 canonical 金样同步更新。不得把“类已存在”视为状态或需求契约完成。 |
+| WI3 | **2026-11-27 重开**：当前 normalize 只填充 `ctx.states` 容器而无生产方，Java `ApiIrGraph` 也显式置空 states；requirements 留给旧模型，Java source/sink 则写死 `AT_LEAST_ONCE`/`none`，真实能力仅存私有集合。完成门：XDSL/Delta、Java API 与 SQL 所有入口为每个 durable state 生成 `GraphStateDecl` 和节点引用，内部 stateName 确定性派生；有状态算子缺声明、悬空引用、重名或 schema 不一致 typed fail；三入口生产完整 requirements 与全枚举矩阵，Java 从实际 source/sink function 生成能力及 commit protocol 声明，私有集合不得成为 canonical 真相。XDSL/Delta 的 `<source tableId>` 须保留为 `GraphSourceSpec.params.tableId`，空/缺省归一一致；Provider 消费归 WI6。除 50 个 XML 快照外，必须有跨入口状态/需求/能力一致性与缺声明、声明强于或弱于实际能力的反例。 |
+| WI4 | **2026-11-27 重开**：现有 `ir-fp-2` 既未投影 `GraphIR.patterns`，也未投影会改变 join 窗口/超时等持久状态解释的结构参数。完成门：规范化 pattern/NFA、operator/output 绑定、节点状态引用的稳定排序、按 kind 的结构参数白名单/typed spec、source/sink 一致性与恢复/提交语义参数、requirements 全部进入 hashFace，升位 `hashFaceVersion`；join window/timeout、state schema、pattern、topic/分区、起始 offset、ledger namespace 变化拒绝恢复，仅改显示名/bean 引用、连接地址/凭据或 TTL 恢复通过；未知连接器参数分类 fail-closed；Java API 身份插入无关节点后不变。身份消费面清零与 owner doc 随动移交 WI6。 |
+| WI5 | Provider 契约、`StreamJobBuilder`、声明式 shardable 能力与 `PerSubtaskFactory` 已落地；通用 `copyForSubtask` 主代码命中为零。window/join/cep 的 flow resolver 归 WI6/WI10；CEP Provider 专用序列化 helper 与 `SHAREABLE_LEAF_POOL` 的逐 subtask 隔离、不可变叶子证明或删除由产品 WI24 唯一验收，不在 WI5/WI6/WI10 重复立项。计划 build 只消费声明，subtask setup 才实例化。Phase 4 契约重开后的最终 Provider/并行度证据由 WI10 重验，失败则本 WI 回退 planned。 |
+| WI6 | S-A—S-D 与 S-E1 已落地，S-E2 未完成。阻断项：Provider 顶点远程部署/region 重启未完全迁移；coordinator/本地/TM 恢复已部分接线但统一 IR 门尚未验收；CheckpointPlanBuilder 仍从 live chain/StreamComponents 自动发现 participant/state mapping；`StreamJobBuilder.sourceProvider` 仍向 `StreamSourceOperator` 传 null，丢失 normalize 已保留的 `params.tableId`；runtime 测试引用已删除类。完成要求全部消费者经 Provider；CheckpointPlan 的物理布局可派生自 PartitionedPlan，participant/commit/state 语义必须来自 GraphIR/Provider 声明，live 发现仅作双向校验且差异 fail-closed；legacy builder 与 IR 声明校验矩阵对齐；source tableId 在 bean 与 connector-function 两条 Provider 路径均被消费并保持值级元数据优先；union 保留逐输入分区；keyBy 扇出按 downstream id 排序、冲突 fail-fast、边元数据完整；只编译 sink 可达子图；identity/enumerator/2PC 消费 IR；requirements、source/sink 实际能力声明与 processing guarantee 在 assembly/runtime 被消费并双向校验，严格语义不满足即拒绝；旧 `StreamModel`/`StreamComponents` requirements 只能投影自 IR，不得成为第二校验源；远程/region/runtime test-compile 回归绿。 |
+| WI7 | edge schema 属性与 `StreamEdgeSchemaValidator` 已双入口挂载；incompat/dangling/one-sided/compatible 测试入库，无 schema 管道行为不变。E3 两轮对抗审查已闭合。Phase 3 状态声明/normalize 契约重开后的 builder/IR 双入口证据由 WI10 重验，失败则本 WI 回退 planned。 |
+| WI8 | 交付 `as`/`input` 命名流绑定、CEP 多 pattern 多输出、source 连接器体改 `script`、可选 broadcast；fraud-s1 多输出 CEP 链数 4→1 且行为差分一致；Delta 插入节点不触碰位置性边 id。 |
+| WI9 | `<sql>` 节点形态 SPI 与 `TestSqlIrLaunchE2E` 的 normalize → IR launch → sink 证据已落地；`SqlIrExpander` 当前只扫描 `<stream>` 直接子节点，漏掉 `<transforms>` 内的 `<sqlTransform>`，随后 normalizer typed fail。完成门：修复发现路径，并用真实编译器证明 `<sqlTransform> → SqlIrExpander → normalize → IR launch → sink`，覆盖片段终态接线、fan-out 与 typed fail-fast；legacy SQL 187 测试不能替代该证据。 |
+| WI10 | 全量构建测试绿；Provider 消费者访问门与远程/TM/region/checkpoint/2PC/enumerator 覆盖齐；legacy/IR 声明校验矩阵对齐；IR source tableId 发射与值级元数据优先回归绿；真实 schema 语料覆盖不兼容/悬空/合法投影；hashFace 按 design §3.3 逐字段核对，包含 patterns、按 kind 的结构参数、source/sink 能力与恢复/提交参数、requirements、稳定排序的节点状态名引用及三入口完整 stateDecls；顶层 stateDecls 仅投影 name/kind/keySchema/valueSchema，TTL 不参与；仅改 TTL、连接地址或凭据指纹不变，改 state schema、join window/timeout、pattern、topic/分区、起始 offset 或 ledger namespace 指纹变；缺 durable state 声明或需求/能力契约 typed fail；`StreamRequirement` 全枚举、三入口生产方与 assembly/runtime 消费方逐项有正反例；新增影响状态布局或部署合法性的字段必须升位；文档与独立 closure audit 收口。 |
+
+## 里程碑派生条件
+
+| 里程碑 | 解锁条件 |
+|---|---|
+| M1 IR 成为事实源 | WI2 + WI3 + WI4 done；IR 存在、可 canonical 化、三入口完整状态/需求/能力声明、结构参数/pattern/恢复语义指纹模型与恢复门原语就绪。全恢复入口切换归 M3。 |
+| M2 通用活对象复制废止 | WI5 done；通用 Provider 化完成、通用序列化复制类与路径删除。CEP 专用 helper/pool 的隔离、不可变证明或删除归产品 WI24，M2 done 不得宣称该 CEP 风险已关闭。 |
+| M3 旧路径摘除 | WI6 done；执行、指纹、身份全部 IR 驱动，差分归零留档。 |
+| M4 收口 | WI7 + WI8 + WI9 + WI10 全部 done；门禁固化、文档收口、closure audit 完成；不得以显式 defer 替代产品目标 roadmap 硬前置。 |
 
 ## 执行约束
 
-- **E1 先钉后拆**（承接结构 roadmap 裁定）：WI3/WI5/WI6 全部行为保持型，重构前先以既有测试基线 + 金样 + 差分 harness 钉住现状，不接受「重构后测试也绿」作为完成证据。
-- **E2 差分门是 WI6 的唯一完成标准**：单侧回归通过不构成摘除旧路径的依据；两路径在同一输入下 manifest 与恢复结果逐位一致方可摘除。
-- **E3 Protected Area 人审替代机制（owner 常设指令）**：`stream.xdef` 结构变更（WI4 id 必填、WI5 shardable 声明属性、WI8 词汇表）与 `core.model` 结构变更（WI2）属框架核心引擎人审面；但 owner 已将**本 roadmap 范围内**的全部人审点（含 vision §六决策点变更请求与 E3 各 WI 门）裁定为「两个独立子 agent 对抗审查达成共识即可，不需人工确认」。执行协议：每个受审项由两个**互不共享上下文**的独立子 agent 先后审查（第 1 轮全量 + 修复；第 2 轮修复核验 + 新视角扫描），共识判据 = 终态 0 Blocker、0 未修复 Major、Minor 全处置或登记 watch-only；每轮 `[Blocker|Major]` + 证据 + 修复 ≤100 行，最多 2 轮（超轮次即升级人工）。共识证据（两轮结论 + 修复清单 + 锚点复核）记录于当日 `ai-dev/logs/`，作为对应 WI 状态行括注的依据。GraphIR 主设计的共识已于本 roadmap 起草阶段达成（R1：2 Blocker + 7 Major 全修复；R2：0 Blocker、2 Major 修复并经锚点复核），WI2 门视为已过。
-- **E4 与失效裁定的重开联动**：WI1 重开 perf-360/2279 的 InputGate 裁定时，按 lessons 11 的审计计数校准要求在两份裁定文档中双向补记重开原因与新证据锚点。
-- **E5 文档债随 WI 结清**：每个 WI 落地时同步其涉及的 owner doc/design 锚点，不积压到 WI10。
+- **E1 先钉后拆**：WI3/WI5/WI6 是行为保持型重构，先以既有测试、金样和差分 harness 钉住现状，不接受“重构后测试也绿”作为完成证据。
+- **E2 差分门**：WI6 必须证明两路径在同一输入下 manifest 与恢复结果逐位一致；单侧回归通过不足以摘除旧路径。
+- **E3 Protected Area 共识**：stream.xdef 与 core.model 结构变更、hashFace 字段/版本变更，须两个互不共享上下文的独立子 agent 先后审查；终态 0 Blocker、0 未修复 Major，Minor 全处置或 watch-only，最多两轮。证据写当日日志。
+- **E4 裁定联动**：重开既有裁定时，在原裁定文档双向补记原因与新证据锚点。
+- **E5 文档债随 WI 结清**：每个 WI 落地时同步 owner doc/design 锚点，不积压到 WI10。
+- **E6 解析门**：状态块必须由 `parseRoadmapMarkdown` 解析为精确 10 WI + 4 里程碑；CI 增加正例与缺项/嵌套括注/里程碑缺 bullet 前缀的反例。
+- **E7 失效重开**：M4 后任何 GraphIR 核心结构、normalize 或指纹语义变更，必须重开受影响 WI 与 M4；产品 roadmap WI36 必须核对 M4 审计证据晚于最后一次 IR 契约变更。
 
 ## Open Questions
 
-- [ ] WI5 的 SubtaskCtx 是否需要携带 checkpoint 上下文（barrier tracker 注入点在 Provider 化后的落位）？
-- [ ] WI4 指纹版本升位后，存量 checkpoint 的迁移工具是否本期交付（对照 `nop-stream-migration-guide.md`）？
-- [ ] WI8 命名流绑定与现有 `<edges>` 的兼容期长度（一次性切换 vs 双读一版）？
+- [ ] WI5 的 SubtaskCtx 是否需要携带 checkpoint 上下文，barrier tracker 注入点如何落在 Provider 化后的任务线程？
+- [ ] WI4 指纹升位后，存量 checkpoint 迁移工具是否本期交付？
+- [ ] WI8 命名流绑定与现有 `<edges>` 的兼容期长度？

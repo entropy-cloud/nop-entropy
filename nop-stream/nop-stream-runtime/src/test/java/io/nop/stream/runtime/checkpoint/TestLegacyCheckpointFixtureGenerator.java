@@ -111,9 +111,21 @@ class TestLegacyCheckpointFixtureGenerator {
                 emitted++;
                 if (emitted % BATCH == 0) {
                     long before = committedMirror.size();
-                    io.nop.stream.core.testsupport.TestAwait.until(
-                            "next checkpoint epoch committed (fixture evidence)",
-                            () -> committedMirror.size() > before, 30_000L);
+                    // 邮箱排水型证据等待（WI6 S-E2 fixture 再生修复，与
+                    // runSinglePassWithCommitEvidence 同一形态）：阻塞式等待会让
+                    // barrier（任务控制邮箱里的控制邮件）无法注入、checkpoint 永不
+                    // ack、提交证据永不出现（30s 挂死实测）。心跳哨兵经管线 filter
+                    // 在 keyBy 前丢弃；100µs park 为邮箱服务节拍；30s 上限仅挂死保护。
+                    long deadline = System.currentTimeMillis() + 30_000L;
+                    while (running && committedMirror.size() <= before) {
+                        if (System.currentTimeMillis() >= deadline) {
+                            throw new IllegalStateException(
+                                    "batch commit evidence did not converge within 30s "
+                                            + "(batchEnd=" + emitted + ", committed=" + committedMirror.size() + ")");
+                        }
+                        ctx.collect(heartbeat());
+                        java.util.concurrent.locks.LockSupport.parkNanos(100_000L);
+                    }
                 }
             }
             // final full pass: subscription is live by now — every input value lands
@@ -197,7 +209,11 @@ class TestLegacyCheckpointFixtureGenerator {
         environment.addSource(
                 new LegacyPacingInput<>(
                         TestCheckpointDualRunDifferential.firstInput(), committed), "paced-source")
-                .map(v -> v)
+                // WI6 S-E2: pipeline MUST equal the restore test's declaration —
+                // the IR fingerprint gate compares structure, so map→filter 链位
+                // 不一致会被恢复门 typed 拒绝（structural diff: added Filter /
+                // removed Map）。filter 同时在 keyBy 前丢弃 EOS 心跳哨兵。
+                .filter(v -> v >= 0)
                 .keyBy(v -> v % 2)
                 .reduce((a, b) -> a + b)
                 .sink(new TestCheckpointDualRunDifferential.RecordingTwoPhaseSink(jobId, committed));

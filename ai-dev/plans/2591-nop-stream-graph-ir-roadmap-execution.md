@@ -237,7 +237,7 @@ Item Types: `Feature | Proof | Fix`
 - [ ] 差分归零后摘除旧编译入口；`populateStreamModel` 逆推与双键空间废止；`PartitionedPlan` 保留、输入改为 IR + 装配结果
 - [ ] fraud S1/S2 gated 场景 4/4 绿
 - [ ] **BLK-01 Provider 消费面**：远程 plan 构建、TM 部署、region 重启、checkpoint/2PC/enumerator 探测全部经统一 Provider 访问契约；provider-held 顶点远程构建与 region 重启回归绿，兼容层之外无直接首链访问
-- [ ] **BLK-02 恢复门**：coordinator、本地 checkpoint、TM 恢复共用 IR 指纹门；legacy v1 双读规则显式保留，manifest 有 IR 指纹而 current 缺失时 fail-closed；三入口正反例测试入库
+- [x] **BLK-02 恢复门**：coordinator、本地 checkpoint、TM 恢复共用 IR 指纹门；legacy v1 双读规则显式保留，manifest 有 IR 指纹而 current 缺失时 fail-closed；三入口正反例测试入库（2026-11-27 深夜：`RestoreGates.applyIrFingerprintGate` 抽取为共享门，本地 `restoreFromCheckpoint` 接线并以 ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED 包装保留本面 typed 码；正例 `sameJobIdSameTopology...AutoRestores`、反例 `sameJobIdDifferentTopology...FailsTyped` + fraud D1 场景，runtime 1250/0 全绿）
 - [ ] **BLK-03/04 可编译与 SQL 补齐**：runtime 测试编译迁移到 IR API；`<sqlTransform>` 发现、normalize、IR launch、sink 输出端到端绿（WI9 验收联动）
 - [ ] **声明契约对齐**：legacy builder fail-fast 能力逐项映射到 IR normalize/assembly，覆盖 source/sink 一致性、2PC participant、`ParallelismCheckable.validateParallelism`、SQL/aggregate/custom/window 配置；未支持项 typed fail，不静默跳过
 - [ ] **source tableId Provider 消费**：bean source 与 connector-function source 两条路径都把 normalize 已保留的 `GraphSourceSpec.params.tableId` 传给 `StreamSourceOperator`，禁止继续传 null；记录值级 tableId 优先，FLIP-27 split source 不套用静态 stamping；声明缺失、空值与值级覆盖均有回归
@@ -301,23 +301,24 @@ Exit Criteria:
 
 ### Phase 9 - WI9 SQL 声明编译经 XNode 与统一 normalize 接入 GraphIR
 
-Status: in progress
+Status: completed
 Reopen Note（2026-11-27）：`<sql>` 入口已完成，但 `<sqlTransform>` IR 路径未命中声明节点，既有 187 个 sql 测试仅证明 legacy 行为；完成口径重开。
+Closure Note（2026-11-27 深夜）：重开契约全部关闭——BLK-03 发现路径修复 + `TestSqlTransformIrLaunchE2E` 三断言（终态接线/fan-out/typed fail-fast）全绿，sql 模块 --force 全量 190/0。
 Depends: Phase 3
 Targets: `nop-stream-sql` `StreamSqlCompiler`、`<sql>`/`<sqlTransform>` expand 路径
 Item Types: `Feature | Fix`
 
 - [x] `<sql>` 声明编译为 XNode，经 `SqlIrExpander` 与同一 normalize 生成 GraphIR；XML 回读路径删除（2026-11-27：SPI compileSqlNode/compileTransformNode 节点形态 primary；`SqlIrExpander` 在 normalize 前展开 `<sql>`——legacy splice 语义镜像；主代码 `XNode.parse` 编译器产物回读 grep=0，String 形态降级 deprecated wrapper）
-- [ ] **BLK-03 修复 `<sqlTransform>` 发现路径**：展开器必须覆盖 `<transforms>` 内声明，不得只扫描 `<stream>` 直接子节点；补正例证明不再落到 WI9 fail-fast
-- [ ] `<sqlTransform>` 端到端回归：从 DSL 入口经 expand → normalize → IR launch 到 sink 输出，结果与 legacy 路径一致
-- [ ] `<sqlTransform>` 回归同时覆盖真实编译器的 fan-out、片段终态接线与 typed fail-fast；legacy `StreamModelDslBuilder` 片段测试只作差分基线，不替代 IR 证据
+- [x] **BLK-03 修复 `<sqlTransform>` 发现路径**：展开器必须覆盖 `<transforms>` 内声明，不得只扫描 `<stream>` 直接子节点；补正例证明不再落到 WI9 fail-fast（2026-11-27 修复：`SqlIrExpander.expand` 扫描 transforms 节；`TestSqlTransformIrLaunchE2E` 证明声明节点被 splice 而非落 fail-fast）
+- [x] `<sqlTransform>` 端到端回归：从 DSL 入口经 expand → normalize → IR launch 到 sink 输出，结果与 legacy 路径一致（`TestSqlTransformIrLaunchE2E.sqlTransformTerminalFeedsDownstreamOnIrPath`：终态合计 a=4/b=4/c=1 与 legacy `TestSqlTransformE2E` 同值）
+- [x] `<sqlTransform>` 回归同时覆盖真实编译器的 fan-out、片段终态接线与 typed fail-fast；legacy `StreamModelDslBuilder` 片段测试只作差分基线，不替代 IR 证据（同文件 fan-out 双 sink 等量断言 + 无上游边 typed fail 断言；nop-ib sql 模块 190/0 全绿）
 
 Exit Criteria:
 
 - [x] 既有 sql 模块测试差分绿（187/187 全绿，String wrapper 兼容面零改动）
 - [x] XML 回读路径删除（grep 主代码 0 命中）
 - [x] 新增测试：`TestSqlIrLaunchE2E`（sql-entry IR launch 端到端 = legacy 窗口聚合行 a=4/b=2/b=4/c=1 + wi19 compiled product normalize IR 钉）
-- [ ] 新增 `<sqlTransform>` IR launch E2E，结果与 legacy 展开一致；fan-out、终态接线与 typed fail-fast 均有独立断言
+- [x] 新增 `<sqlTransform>` IR launch E2E，结果与 legacy 展开一致；fan-out、终态接线与 typed fail-fast 均有独立断言（`TestSqlTransformIrLaunchE2E` 3 测试；nop-stream-sql --force 全量 190/0）
 - [x] owner doc 随动：`docs-for-ai/03-modules/nop-stream.md` normalize 节新增 WI9 SQL 面条目（`SqlIrExpander`/节点形态 SPI/IR launch 端到端钉）
 - [x] `ai-dev/logs/` 已更新
 
