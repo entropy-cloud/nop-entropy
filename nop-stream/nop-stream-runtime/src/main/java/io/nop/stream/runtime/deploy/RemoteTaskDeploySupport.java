@@ -110,8 +110,11 @@ public final class RemoteTaskDeploySupport {
         //    mappings detect keyed state — the rescale-routing marker).
         provisionStateBackends(invokable, descriptor.getMaxParallelism());
 
-        // 2. Build the checkpoint plan from the full local plan.
-        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(localPlan, jobId, pipelineId);
+        // 2. Build the checkpoint plan from the full local plan. WI6: the deployed
+        //    JobGraph carries the source IR when IR-compiled — checkpoint semantics
+        //    derive from IR declarations with live discovery as bidirectional check.
+        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(localPlan, jobId, pipelineId,
+                deployedGraph != null ? deployedGraph.getGraphIR() : null);
 
         // 3. Attach the barrier tracker with the RPC ACK callback. The
         //    TaskLocation MUST come from the (jobId, pipelineId) family the

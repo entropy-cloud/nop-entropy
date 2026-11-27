@@ -327,8 +327,14 @@ public class StreamJobBuilder {
         }
         if (endpoint instanceof io.nop.stream.core.common.functions.source.SourceFunction) {
             io.nop.stream.core.common.functions.source.SourceFunction<Object> fn =
-                    (io.nop.stream.core.common.functions.source.SourceFunction<Object>) endpoint;
-            return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn, null);
+                    (io.nop.stream.core.common.functions.source.SourceFunction) endpoint;
+            // WI6: the connector-function path consumes the declared tableId the same
+            // way the bean path does — value-level metadata priority (declared beats
+            // absent); a connector that stamps its own tableId keeps the declared value.
+            Object tableId = spec.getParams().get("declaredTableId");
+            final String declaredTableId = tableId != null ? String.valueOf(tableId) : null;
+            return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn,
+                    declaredTableId);
         }
         if (endpoint instanceof io.nop.stream.core.source.Source) {
             io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?> src =

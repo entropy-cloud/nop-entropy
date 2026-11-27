@@ -309,4 +309,101 @@ class TestGraphIRFingerprint {
         ir.getOperators().add(join);
         return ir;
     }
+
+    // ==================== E3 R1 修复钉（ir-fp-4） ====================
+
+    /** E3 R1 m5：watermarkInterval 是跨 kind 显式结构键——改变窗口触发/迟到语义，
+     *  必须改变指纹（不得依赖无状态面「未知即排除」的隐式兜底）。 */
+    @Test
+    void watermarkIntervalIsExplicitStructural() {
+        GraphIR a = base();
+        GraphNode tsA = new GraphNode();
+        tsA.setId("ts");
+        tsA.setKind("timestamps-and-watermarks");
+        tsA.getParams().put("watermarkInterval", 200L);
+        a.getOperators().add(tsA);
+        GraphIR b = base();
+        GraphNode tsB = new GraphNode();
+        tsB.setId("ts");
+        tsB.setKind("timestamps-and-watermarks");
+        tsB.getParams().put("watermarkInterval", 500L);
+        b.getOperators().add(tsB);
+        assertNotEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(b),
+                "watermarkInterval changes window firing semantics — must be structural");
+    }
+
+    /** E3 R1 m3：pattern spec 嵌套 map 规范化到嵌套层——不同插入序的同构 spec
+     *  产生相同摘要。 */
+    @Test
+    void patternNestedSpecIsOrderCanonical() {
+        java.util.Map<String, Object> nestedA = new java.util.LinkedHashMap<>();
+        nestedA.put("order", "strict");
+        nestedA.put("cardinality", 2);
+        GraphIR a = base();
+        GraphPatternSpec pa = new GraphPatternSpec();
+        pa.setId("p1");
+        pa.setOperatorId("cep1");
+        pa.getSpec().put("times", nestedA);
+        pa.getSpec().put("within", "10s");
+        a.getPatterns().add(pa);
+
+        java.util.Map<String, Object> nestedB = new java.util.LinkedHashMap<>();
+        nestedB.put("cardinality", 2);
+        nestedB.put("order", "strict");
+        GraphIR b = base();
+        GraphPatternSpec pb = new GraphPatternSpec();
+        pb.setId("p1");
+        pb.setOperatorId("cep1");
+        pb.getSpec().put("within", "10s");
+        pb.getSpec().put("times", nestedB);
+        b.getPatterns().add(pb);
+
+        assertEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(b),
+                "nested pattern spec maps must canonicalize recursively — "
+                        + "insertion order must not change the digest");
+    }
+
+    /** E3 R1 m4 / R2 Minor-3：任一侧为 digest-only 指纹（无投影原文）的 diffSummary
+     *  不做结构 diff 兜底，明确报告 diff 不可用而不是伪造 added/removed 清单。 */
+    @Test
+    void diffSummaryOnDigestOnlyCarriedFingerprintReportsUnavailable() {
+        GraphIRFingerprint live = GraphIRFingerprint.of(base());
+        GraphIRFingerprint carried = GraphIRFingerprint.fromStored(
+                live.getHashFaceVersion(), "0".repeat(64), null);
+        assertTrue(carried.diffSummary(live).contains("digest-only"),
+                () -> "digest-only carried fingerprint must not fabricate a structural "
+                        + "diff, got: " + carried.diffSummary(live));
+        assertTrue(live.diffSummary(carried).contains("digest-only"),
+                () -> "inverted direction (live diffs against digest-only carried) must "
+                        + "also refuse to fabricate, got: " + live.diffSummary(carried));
+    }
+
+    /** E3 R2 Major-1：WindowSpec 嵌套 config map 的嵌套值规范化——不同插入序的
+     *  同构窗口配置产生相同摘要。 */
+    @Test
+    void windowNestedConfigIsOrderCanonical() {
+        GraphIR a = base();
+        io.nop.stream.core.model.graph.WindowSpec specA =
+                new io.nop.stream.core.model.graph.WindowSpec();
+        specA.setAllowedLatenessMs(5000L);
+        java.util.Map<String, Object> triggerA = new java.util.LinkedHashMap<>();
+        triggerA.put("type", "event-time");
+        triggerA.put("early", 3);
+        specA.getConfig().put("trigger", triggerA);
+        a.getOperators().get(0).setWindow(specA);
+
+        GraphIR b = base();
+        io.nop.stream.core.model.graph.WindowSpec specB =
+                new io.nop.stream.core.model.graph.WindowSpec();
+        specB.setAllowedLatenessMs(5000L);
+        java.util.Map<String, Object> triggerB = new java.util.LinkedHashMap<>();
+        triggerB.put("early", 3);
+        triggerB.put("type", "event-time");
+        specB.getConfig().put("trigger", triggerB);
+        b.getOperators().get(0).setWindow(specB);
+
+        assertEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(b),
+                "nested window config maps must canonicalize recursively — "
+                        + "insertion order must not change the digest");
+    }
 }

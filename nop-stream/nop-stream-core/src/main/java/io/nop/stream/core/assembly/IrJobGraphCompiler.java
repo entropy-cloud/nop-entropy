@@ -338,6 +338,13 @@ public class IrJobGraphCompiler {
                     group.parallelism,
                     new OperatorChainProvider(chainProviders, keySelectors),
                     vertexShardable, vertexLocked);
+            // WI6：链内 IR 节点 id（[链头, 成员...]）随顶点携带——checkpoint 面
+            // （CheckpointPlanBuilder）据此把 live 算子位映射回 IR 节点做
+            // participant/state 声明双向校验
+            List<String> irNodeIds = new ArrayList<>(1 + group.members.size());
+            irNodeIds.add(group.head);
+            irNodeIds.addAll(group.members);
+            vertex.setIrNodeIds(irNodeIds);
             jobGraph.addVertex(vertex);
         }
 
@@ -414,6 +421,9 @@ public class IrJobGraphCompiler {
         }
         jobGraph.setGraphIRFingerprint(
                 io.nop.stream.core.model.graph.GraphIRFingerprint.of(ir));
+        // WI6：源 IR 随 JobGraph 携带——checkpoint 面消费 participant/commit/state
+        // 声明语义（live 发现降级为双向校验）
+        jobGraph.setGraphIR(ir);
         // WI6 S-E2: carry the 2PC-sink declaration for the runtime gate (provider-
         // held vertices have empty template chains, so the legacy chain scan is blind)
         jobGraph.setTwoPhaseSink(ctx.isTwoPhaseSink());

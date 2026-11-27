@@ -97,8 +97,9 @@ public class GraphIRFingerprint {
     }
 
     /**
-     * 结构投影。全部集合按 id 排序（GraphIR 本身已 canonical，但显式排序防御
-     * 手工构造的乱序 IR），字段用 TreeMap 键序——canonical 前提下的再排序是幂等的。
+     * 结构投影。集合面按 id 排序防御手工构造的乱序 IR；例外：节点 {@code inputs}
+     * 保持边序（union 多输入顺序是语义面）。字段用 TreeMap 键序——canonical
+     * 前提下的再排序是幂等的（嵌套结构经 {@link #canonicalize} 递归规范化）。
      */
     public static Map<String, Object> hashFace(GraphIR ir) {
         Map<String, Object> face = new TreeMap<>();
@@ -122,7 +123,9 @@ public class GraphIRFingerprint {
                 o.put("keying", k);
             }
             if (n.getWindow() != null)
-                o.put("window", n.getWindow());
+                // E3 R2 Major-1：WindowSpec 内嵌 config/watermark map 的嵌套值同样
+                // 递归规范化——与 pattern spec 同一失败类（嵌套迭代序 → 摘要漂移）
+                o.put("window", canonicalizeViaJson(n.getWindow()));
             if (!n.getStates().isEmpty()) {
                 List<String> stateRefs = new ArrayList<>(n.getStates());
                 stateRefs.sort(String::compareTo);
@@ -137,8 +140,11 @@ public class GraphIRFingerprint {
             Map<String, Object> structural = structuralParams(n.getKind(), n.getParams());
             if (!structural.isEmpty())
                 o.put("structuralParams", structural);
+            // inputs 保持边序（union 多输入顺序是语义面）；outputs 无语义序，防御性排序
             o.put("inputs", new ArrayList<>(n.getInputs()));
-            o.put("outputs", new ArrayList<>(n.getOutputs()));
+            List<String> outputs = new ArrayList<>(n.getOutputs());
+            outputs.sort(String::compareTo);
+            o.put("outputs", outputs);
             operators.add(o);
         }
         face.put("operators", operators);
@@ -199,7 +205,9 @@ public class GraphIRFingerprint {
             k.put("id", p.getId());
             k.put("operatorId", p.getOperatorId());
             k.put("output", p.getOutput());
-            k.put("spec", new TreeMap<>(p.getSpec()));
+            // 规范化递归到嵌套 Map/List（E3 R1 m3：顶层 TreeMap 不约束嵌套层——
+            // 嵌套 map 的迭代序差异会产生跨 JVM 不同摘要）
+            k.put("spec", canonicalize(p.getSpec()));
             patterns.add(k);
         }
         face.put("patterns", patterns);
@@ -242,9 +250,17 @@ public class GraphIRFingerprint {
      */
     @SuppressWarnings("unchecked")
     public String diffSummary(GraphIRFingerprint other) {
+        if (other == null)
+            // E3 R2 Minor-2：与 isCompatibleWith 同语义——null 安全
+            return "cannot diff against a null fingerprint";
         if (!Objects.equals(hashFaceVersion, other.hashFaceVersion))
             return "hashFaceVersion mismatch: carried=" + hashFaceVersion
                     + " current=" + other.hashFaceVersion + " — explicit migration required";
+        if (hashFaceJson == null || other.hashFaceJson == null)
+            // E3 R1 m4 / E3 R2 Minor-3：任一侧为摘要-only 指纹（存储面不保留投影
+            // 原文）都不做结构 diff——兜底为空 map 会把全部实体误报为 added/removed
+            return "digest-only fingerprint side; structural diff unavailable "
+                    + "(digests differ)";
         Map<String, Object> a = io.nop.core.lang.json.JsonTool.parse(hashFaceJson) instanceof Map
                 ? (Map<String, Object>) io.nop.core.lang.json.JsonTool.parse(hashFaceJson)
                 : Map.of();
@@ -275,6 +291,34 @@ public class GraphIRFingerprint {
         }
         return diffs.isEmpty() ? "no structural diff (digests differ by hash-face content)"
                 : String.join("; ", diffs);
+    }
+
+    /** 嵌套结构的 canonical 化：Map→TreeMap 递归，List 保序递归，其余原样。 */
+    private static Object canonicalize(Object v) {
+        if (v instanceof Map<?, ?> m) {
+            Map<String, Object> out = new TreeMap<>();
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                out.put(String.valueOf(e.getKey()), canonicalize(e.getValue()));
+            }
+            return out;
+        }
+        if (v instanceof List<?> l) {
+            List<Object> out = new ArrayList<>(l.size());
+            for (Object e : l)
+                out.add(canonicalize(e));
+            return out;
+        }
+        return v;
+    }
+
+    /**
+     * Bean 值（如 WindowSpec）先经 JsonTool 落为普通 Map 再递归规范化——bean 字段
+     * 序 / 嵌套 LinkedHashMap 迭代序不得影响摘要（E3 R2 Major-1）。
+     */
+    private static Object canonicalizeViaJson(Object bean) {
+        Object parsed = io.nop.core.lang.json.JsonTool.parse(
+                io.nop.core.lang.json.JsonTool.serialize(bean, false));
+        return canonicalize(parsed);
     }
 
     private static Map<String, Object> byId(List<?> list) {
@@ -324,6 +368,10 @@ public class GraphIRFingerprint {
      * 节点 params 的结构参数白名单投影（design §3.3：按 kind 版本化白名单）。
      * 有状态 kind（框架状态族）上的 UNKNOWN 参数 fail-closed——禁止以"当前未投影"
      * 放行恢复；无状态 kind 的未知参数仅排除不入哈希。
+     * <p><b>watch-only（E3 R2 Minor-4）</b>：有状态判定按 kind 名子串匹配
+     * （window/aggregate/reduce/join/cep/pattern）。未来若引入其它拼写、承载状态
+     * 布局的新 kind，必须显式扩入本判定或改为显式 stateful-kind 注册表——依赖
+     * 子串兜底的静默排除面不是扩展点。
      * （纯度门禁：本包不能引用 model 包校验器，fail-closed 以
      * {@link IllegalStateException} 表达——类型化包装在调用面的非纯层完成。）
      */

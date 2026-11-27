@@ -116,7 +116,13 @@ public final class ApiIrGraph {
         return candidate;
     }
 
-    /** source 根节点身份：无血缘，同名 source 按声明序追加 #n（形状确定性）。 */
+    /**
+     * source 根节点身份：无血缘。同名 source 冲突按声明序追加 #n——<b>身份插入无关性
+     * 契约只覆盖血缘承载节点（operator/sink）与不同名 source</b>：根节点没有上游
+     * 血缘可派生，同名双 source 在图形状上本质位置歧义（E3 R1 Major-1 裁定：
+     * id 集合形状确定，个体映射跟随声明序，属文档化的既有限制——DSL 入口的
+     * source 名由声明 id 派生，正常形状下名字互异，不触发该歧义）。
+     */
     public String nextId(String base) {
         String clean = base == null || base.isEmpty() ? "op" : base;
         String candidate = clean;

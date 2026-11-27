@@ -201,7 +201,8 @@ public class GraphModelCheckpointExecutor {
 
         CheckpointIDCounter idCounter = new CheckpointIDCounter();
         ICheckpointStorage storage = createStorage(checkpointConfig);
-        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(execPlan, jobId, pipelineId, null, checkpointConfig);
+        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(execPlan, jobId, pipelineId, null, checkpointConfig,
+                jobGraph.getGraphIR());
 
         CheckpointCoordinator coordinator = createCoordinator(jobId, pipelineId, idCounter, storage, checkpointConfig, jobGraph);
 
@@ -334,7 +335,8 @@ public class GraphModelCheckpointExecutor {
         if (overrideStoragePath != null && !overrideStoragePath.isEmpty()) {
             storage = io.nop.stream.runtime.checkpoint.storage.CheckpointStorages.local(overrideStoragePath);
         }
-        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(execPlan, jobId, pipelineId, null, checkpointConfig);
+        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(execPlan, jobId, pipelineId, null, checkpointConfig,
+                jobGraph.getGraphIR());
 
         CheckpointCoordinator coordinator = createCoordinator(jobId, pipelineId, idCounter, storage, checkpointConfig, jobGraph);
 

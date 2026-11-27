@@ -74,21 +74,39 @@ public final class StructuralParamClassification {
             // join 类型（inner/outer）改变匹配语义与缓冲状态边界
             "joinType",
             // join 键表达式改变匹配语义与缓冲状态 keying（DSL leftKey/rightKey 暂留形态）
-            "leftKeyExprs", "rightKeyExprs", "leftKey", "rightKey");
+            "leftKeyExprs", "rightKeyExprs", "leftKey", "rightKey",
+            // 双侧超时（DSL inlineJoin 归一产物）——匹配语义与缓冲状态边界
+            "leftTimeout", "rightTimeout");
 
     /** keyBy / 窗口 / CEP 节点：布局键已由 typed spec 承载，params 侧仅排除引用面。 */
     private static final Set<String> STATEFUL_EXCLUDED = Set.of(
-            "bean", "script", "source", "name", "displayName", "description",
+            "bean", "script", "name", "displayName", "description",
+            // xpl 逻辑源引用（DSL <source> 文本体）——与无状态面同一豁免（E3 R1 m1）
+            "source",
             // 函数对象引用（API 面 functionRef / legacy function 键）——逻辑引用面
             "function", "fn", "windowFn", "aggFn", "keySelector",
+            // 聚合表达式文本（SQL 入口 <aggregate expr>）——逻辑引用面，状态布局由
+            // 累加器类型决定而非表达式文本
+            "expr",
+            // 函数注册表 id（SQL/声明注册表引用）——逻辑引用面
+            "fnId", "schemaId",
             // 声明注册表引用（pattern 在 patterns[] 规范化投影中单独入面）
             "patternRef",
             // joinSideTag 侧标记函数的键表达式引用——join 键的结构面已由 join 节点的
             // leftKeyExprs/rightKeyExprs 入面，此处仅为逻辑引用（重复投影无语义增量）
-            "keyExprs");
+            "keyExprs",
+            // joinSideTag 侧别标记（left/right 侧路由标签）——逻辑引用面
+            "side");
 
     private static final Map<String, Set<String>> STRUCTURAL_BY_KIND_PREFIX = Map.of(
             "join", JOIN_STRUCTURAL);
+
+    /**
+     * 跨 kind 显式结构键：改变结果语义的确定性参数（E3 R1 m5——不允许依赖
+     * 无状态面「未知即排除」的隐式兜底）。{@code watermarkInterval} 改变窗口
+     * 触发/迟到语义，必须进入指纹投影。
+     */
+    private static final Set<String> GLOBAL_STRUCTURAL = Set.of("watermarkInterval");
 
     /**
      * 键分类。{@code kind} 为节点 kind 或连接器 kind（source/sink 的 connector 值）；
@@ -116,13 +134,18 @@ public final class StructuralParamClassification {
             return Category.UNKNOWN;
         }
         if (isJoinFamily(k)) {
-            if (JOIN_STRUCTURAL.contains(key)) {
+            if (JOIN_STRUCTURAL.contains(key) || GLOBAL_STRUCTURAL.contains(key)) {
+                // E3 R2 Minor-1：GLOBAL_STRUCTURAL 与 join 白名单同一谓词面——
+                // structuralWhitelist 已向 join 族通告全局结构键，classify 必须一致
                 return Category.STRUCTURAL;
             }
             if (STATEFUL_EXCLUDED.contains(key)) {
                 return Category.EXCLUDED;
             }
             return Category.UNKNOWN;
+        }
+        if (GLOBAL_STRUCTURAL.contains(key)) {
+            return Category.STRUCTURAL;
         }
         if (SOURCE_STRUCTURAL.contains(key) || SINK_STRUCTURAL.contains(key)) {
             // 连接器结构键出现在非连接器 kind 上属于误用：交由调用方按有状态/无状态裁定
@@ -139,9 +162,11 @@ public final class StructuralParamClassification {
      */
     public static Set<String> structuralWhitelist(String kind) {
         if (isJoinFamily(kind == null ? null : kind.toLowerCase())) {
-            return JOIN_STRUCTURAL;
+            Set<String> out = new java.util.TreeSet<>(JOIN_STRUCTURAL);
+            out.addAll(GLOBAL_STRUCTURAL);
+            return out;
         }
-        return Set.of();
+        return GLOBAL_STRUCTURAL;
     }
 
     /** kind 族名匹配：族名可为前缀（join）或词位（equi-join），统一按包含匹配——

@@ -115,6 +115,23 @@ public class JobGraph implements Serializable {
         this.graphIRFingerprint = fingerprint;
     }
 
+    /**
+     * 源 GraphIR（graph-ir WI6）：IR 编译路径产出的 JobGraph 携带其源 IR，
+     * checkpoint 面（CheckpointPlanBuilder）据此消费 participant/commit/state
+     * 声明语义并与 live 发现做双向 fail-closed 校验——声明是唯一语义真相，
+     * live 发现仅作校验。legacy 路径为 null（回退 live 发现）。transient：
+     * IR 为纯声明面，跨 JVM 部署按 JobVertex/边声明重建即可。
+     */
+    private transient io.nop.stream.core.model.graph.GraphIR graphIR;
+
+    public io.nop.stream.core.model.graph.GraphIR getGraphIR() {
+        return graphIR;
+    }
+
+    public void setGraphIR(io.nop.stream.core.model.graph.GraphIR graphIR) {
+        this.graphIR = graphIR;
+    }
+
     public JobGraph(String jobName) {
         if (jobName == null) {
             throw new StreamException(ERR_STREAM_NULL_ARG).param(ARG_ARG_NAME, "jobName");

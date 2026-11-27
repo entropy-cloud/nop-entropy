@@ -269,6 +269,17 @@ public class TestGraphIRContracts {
                 io.nop.stream.core.model.graph.StructuralParamClassification.classify("join", "leftKeyExprs", false, false));
         assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
                 io.nop.stream.core.model.graph.StructuralParamClassification.classify("join", "rightKeyExprs", false, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("join", "leftTimeout", false, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("equi-join", "rightTimeout", false, false));
+        // 聚合/注册表逻辑引用面（normalize inlineAggregate 产物）→ EXCLUDED
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.EXCLUDED,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("aggregate", "fnId", false, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.EXCLUDED,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("aggregate", "expr", false, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.EXCLUDED,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("aggregate", "schemaId", false, false));
         assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.EXCLUDED,
                 io.nop.stream.core.model.graph.StructuralParamClassification.classify("join", "bean", false, false));
         // joinSideTag 侧标记函数的键表达式为逻辑引用面（join 节点已携带结构键）

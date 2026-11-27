@@ -127,6 +127,24 @@ public class JobVertex implements Serializable {
     private Boolean shardable;
 
     /**
+     * WI6：本顶点链内各算子的 IR 节点 id（链序 = [链头, 成员...]，与
+     * OperatorChainProvider 的 providers 顺序一一对应）。由 {@code IrJobGraphCompiler}
+     * 在顶点发射时写入；legacy JobGraphGenerator 路径为 {@code null}（该路径的
+     * checkpoint 语义校验回退 live 发现，声明矩阵对齐归 WI10）。checkpoint 面
+     * （CheckpointPlanBuilder）据此把 live 算子位映射回 IR 节点，执行
+     * participant/state 声明与 live 发现的双向 fail-closed 校验。
+     */
+    private java.util.List<String> irNodeIds;
+
+    public java.util.List<String> getIrNodeIds() {
+        return irNodeIds;
+    }
+
+    public void setIrNodeIds(java.util.List<String> irNodeIds) {
+        this.irNodeIds = irNodeIds;
+    }
+
+    /**
      * Constructs a new JobVertex with all required parameters.
      *
      * <p>All parameters are validated to ensure they are not null (or invalid for primitives).

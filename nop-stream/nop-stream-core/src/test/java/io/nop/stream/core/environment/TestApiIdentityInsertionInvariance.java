@@ -124,4 +124,40 @@ public class TestApiIdentityInsertionInvariance {
         assertEquals(Set.of(m1, m2), Set.of(mA, mB),
                 "same-graph-shape id SET is call-order independent (shape determinism)");
     }
+
+    /** E3 R1 Major-1 正例：不同名无关 source 的插入不改变既有 source/血缘节点身份。 */
+    @Test
+    public void unrelatedDistinctNameSourceInsertionDoesNotRenameExistingIds() {
+        ApiIrGraph baseline = new ApiIrGraph();
+        String baselineSrc = source(baseline, "src");
+        branch(baseline, baselineSrc, "map");
+        List<String> baselineIds = collectIds(baseline);
+
+        ApiIrGraph withUnrelated = new ApiIrGraph();
+        source(withUnrelated, "other-src");
+        String src = source(withUnrelated, "src");
+        branch(withUnrelated, src, "map");
+
+        for (String id : baselineIds) {
+            assertTrue(withUnrelated != null
+                            && collectIds(withUnrelated).contains(id),
+                    "distinct-name source insertion must not rename '" + id + "'");
+        }
+    }
+
+    /** E3 R1 Major-1 文档化限制：同名 source 冲突按声明序 #n——id 集合形状确定，
+     *  个体映射跟随声明序（根节点无血缘可派生，属既有限制，非契约违反）。 */
+    @Test
+    public void sameNameSourceCollisionIsShapeDeterministicDeclarationOrderScoped() {
+        ApiIrGraph a = new ApiIrGraph();
+        String a1 = a.nextId("src");
+        String a2 = a.nextId("src");
+        ApiIrGraph b = new ApiIrGraph();
+        String b1 = b.nextId("src");
+        String b2 = b.nextId("src");
+        assertEquals("src", a1);
+        assertEquals("src#1", a2);
+        assertEquals(Set.of(a1, a2), Set.of(b1, b2),
+                "same-name root source id SET is shape deterministic");
+    }
 }
