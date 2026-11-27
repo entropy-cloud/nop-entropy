@@ -100,6 +100,122 @@ class TestIrLegacyCheckpointDifferential {
         return env.buildJobGraph("ir-diff-legacy");
     }
 
+    // ==================== IR keyed leg (restore continuation) ====================
+
+    /**
+     * WI6 S-D4: the keyed pipeline (keyBy %2 → reduce sum → 2PC sink) on the IR
+     * compile path, two runs with manifest-first restore — the same continuation
+     * semantics the legacy dual-run harness pins (restored keyed accumulators, not a
+     * fresh start). Join stays out of scope here (its graph rewrite is S-D5 surface).
+     */
+    private static JobGraph irKeyedJobGraph(Functions fns, List<Integer> input) {
+        AssemblyContext.FunctionResolver base = new AssemblyContext.FunctionResolver() {
+            @Override
+            public Object resolve(String ref, Class<?> expectedType) {
+                switch (ref) {
+                    case "pacedSource":
+                        return (SourceFunction<Integer>) fns.source;
+                    case "diffSink":
+                        return fns.sink;
+                    case "sentinel":
+                        return (io.nop.stream.core.common.functions.FilterFunction<Integer>) v -> v >= 0;
+                    case "identity":
+                        return (io.nop.stream.core.common.functions.MapFunction<Integer, Integer>) v -> v;
+                    case "keyMod2":
+                        return (io.nop.stream.core.common.functions.KeySelector<Integer, Integer>) v -> v % 2;
+                    case "sum":
+                        return (io.nop.stream.core.common.functions.ReduceFunction<Integer>) Integer::sum;
+                    default:
+                        throw new IllegalArgumentException("unknown ref " + ref);
+                }
+            }
+        };
+        // registry for keyExpr keyed by node id (the launcher's XPL decorator is not
+        // on the runtime-module classpath; refs are explicit test bindings)
+        AssemblyContext ctx = new AssemblyContext(new AssemblyContext.FunctionResolver() {
+            private final Map<String, Object> byId = new HashMap<>();
+
+            {
+                byId.put("reduce1", base.resolve("sum", io.nop.stream.core.common.functions.ReduceFunction.class));
+            }
+
+            @Override
+            public Object resolve(String ref, Class<?> expectedType) {
+                if (byId.containsKey(ref)) {
+                    return byId.get(ref);
+                }
+                return base.resolve(ref, expectedType);
+            }
+        });
+        GraphIRBuilder b = new GraphIRBuilder();
+        b.operator("filter1", "filter", n -> n.getParams().put("source", "sentinel"));
+        b.operator("map1", "map", n -> n.getParams().put("source", "identity"));
+        b.operator("reduce1", "reduce", n -> {
+            n.getParams().put("source", "reduce1");
+            io.nop.stream.core.model.graph.KeyingSpec keying =
+                    new io.nop.stream.core.model.graph.KeyingSpec();
+            keying.setKeyExpr("keyMod2");
+            keying.setMaxParallelism(128);
+            n.setKeying(keying);
+        });
+        b.source("paced", s -> {
+            s.getParams().put("bean", "pacedSource");
+            s.getOutputs().add("raw");
+        });
+        b.sink("committed", s -> {
+            s.getParams().put("bean", "diffSink");
+            s.setInput("summed");
+        });
+        b.stream("raw", "paced", "filter1", st -> {
+        });
+        b.stream("sentineled", "filter1", "map1", st -> {
+        });
+        b.stream("mapped", "map1", "reduce1", st -> {
+            io.nop.stream.core.model.graph.EdgePartitioning part =
+                    new io.nop.stream.core.model.graph.EdgePartitioning();
+            part.setType("HASH");
+            part.setKeyExpr("keyMod2");
+            st.setPartitioning(part);
+        });
+        b.stream("summed", "reduce1", "committed", st -> {
+        });
+        GraphIR ir = b.build();
+        return new IrJobGraphCompiler(ir, ctx).compile("ir-diff-ir-keyed");
+    }
+
+    @Test
+    void irKeyedRestoreContinuationMatchesLegacySemantics() throws Exception {
+        Path irKeyedDir = Files.createTempDirectory("ir-diff-ir-keyed");
+        List<Integer> run1 = Collections.synchronizedList(new ArrayList<>());
+        Functions f1 = new Functions("ir-diff-ir-keyed", run1, new java.util.concurrent.atomic.AtomicInteger(0));
+        GraphModelCheckpointExecutor.executeWithCheckpoint(
+                irKeyedJobGraph(f1, INPUT), "ir-diff-ir-keyed", config(irKeyedDir, "ir-diff-ir-keyed"));
+
+        List<Integer> run2 = Collections.synchronizedList(new ArrayList<>());
+        Functions f2 = new Functions("ir-diff-ir-keyed", run2, new java.util.concurrent.atomic.AtomicInteger(0));
+        GraphModelCheckpointExecutor.executeWithCheckpoint(
+                irKeyedJobGraph(f2, INPUT), "ir-diff-ir-keyed", config(irKeyedDir, "ir-diff-ir-keyed"));
+
+        // restore continuation (same invariant the legacy dual-run harness pins):
+        // run 2 emits one value per input; even indices = key-0 emissions whose
+        // consecutive diffs are 2,4,...,38; odd = key-1 with diffs 3,5,...,39; each
+        // key's first run-2 emission must start from a RESTORED (non-zero, run-1)
+        // accumulator — a fresh start would emit the bare first input.
+        assertEquals(INPUT.size(), run2.size(), "run 2 emits one value per input");
+        int key0First = run2.get(0) - 0;
+        int key1First = run2.get(1) - 1;
+        assertTrue(key0First > 0, "key-0 run-2 must start from a restored accumulator");
+        assertTrue(run1.contains(key0First), "key-0 restored accumulator must be a run-1 value");
+        assertTrue(key1First > 1, "key-1 run-2 must start from a restored accumulator");
+        assertTrue(run1.contains(key1First), "key-1 restored accumulator must be a run-1 value");
+        for (int i = 2; i < run2.size(); i++) {
+            int key = i % 2;
+            assertEquals(2L * (i / 2) + key,
+                    run2.get(i) - (long) run2.get(i - 2),
+                    "continuation diff at step " + i + " (key " + key + ")");
+        }
+    }
+
     // ==================== IR leg ====================
 
     private static JobGraph irJobGraph(Functions fns) {
