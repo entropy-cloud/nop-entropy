@@ -61,6 +61,15 @@ public class IrJobGraphCompiler {
         this.ir = ir;
         this.ctx = ctx;
         this.builder = new StreamJobBuilder(ir, ctx);
+        // CEP resolvers read the pattern declarations from the assembly context.
+        if (ir.getPatterns() != null) {
+            for (io.nop.stream.core.model.graph.GraphPatternSpec spec : ir.getPatterns()) {
+                Object xml = spec.getSpec().get("xml");
+                if (xml != null) {
+                    ctx.patternXml(spec.getId(), String.valueOf(xml));
+                }
+            }
+        }
     }
 
     /** Pass-through: registers a pluggable kind resolver on the internal builder. */

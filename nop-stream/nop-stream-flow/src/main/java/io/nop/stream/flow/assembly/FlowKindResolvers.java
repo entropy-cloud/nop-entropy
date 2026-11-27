@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.nop.core.lang.eval.IEvalAction;
+import io.nop.xlang.xdef.IXDefinition;
 import io.nop.stream.core.assembly.AssemblyContext;
 import io.nop.stream.core.assembly.NodeKindResolver;
 import io.nop.stream.core.assembly.OperatorProvider;
@@ -43,6 +44,7 @@ public final class FlowKindResolvers {
         resolvers.put("sideOutput", FlowKindResolvers::sideOutput);
         resolvers.put("joinSideTag", FlowKindResolvers::joinSideTag);
         resolvers.put("join", FlowKindResolvers::join);
+        resolvers.put("cep", FlowKindResolvers::cep);
         return resolvers;
     }
 
@@ -75,6 +77,63 @@ public final class FlowKindResolvers {
         io.nop.stream.flow.builder.functions.JoinSideTagFunction fn =
                 new io.nop.stream.flow.builder.functions.JoinSideTagFunction(left, actions);
         return fnCtx -> new io.nop.stream.core.operators.StreamMap(fn);
+    }
+
+    /**
+     * cep node → {@code CepOperator} provider (keyed shape): the IR pattern XML
+     * (canonical pattern.xdef subtree, carried in AssemblyContext.patternXml) is bound
+     * through the production DslModelParser → CepPatternModel → Pattern chain, and the
+     * operator constructs exactly as the keyed PatternStreamBuilder path (AR-10: the
+     * key class is captured from the first live key at runtime). The select function
+     * is a PatternProcessFunction bean; timeout handling engages when it implements
+     * {@code TimedOutPartialMatchHandler}.
+     */
+    public static OperatorProvider cep(GraphNode node, AssemblyContext ctx) {
+        Object patternRef = node.getParams().get("patternRef");
+        Object selectBean = node.getParams().get("bean");
+        if (patternRef == null || selectBean == null) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "cep node '" + node.getId() + "' requires params.patternRef and params.bean");
+        }
+        String xml = ctx.patternXml(String.valueOf(patternRef));
+        if (xml == null) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "cep node '" + node.getId() + "' references pattern '" + patternRef
+                            + "' which the assembly context has no declaration for");
+        }
+        io.nop.core.lang.xml.XNode patternNode =
+                io.nop.core.lang.xml.parse.XNodeParser.instance().parseFromText(null, xml);
+        io.nop.xlang.xdsl.DslModelParser parser = new io.nop.xlang.xdsl.DslModelParser();
+        Object modelObj;
+        try {
+            IXDefinition xdef = io.nop.xlang.xmeta.SchemaLoader.loadXDefinition(
+                    "/nop/schema/stream/pattern.xdef");
+            modelObj = parser.parseWithXDef(xdef, patternNode);
+        } catch (Exception e) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "cep node '" + node.getId() + "' pattern '" + patternRef
+                            + "' failed to bind: " + e.getMessage());
+        }
+        io.nop.stream.cep.model.CepPatternModel patternModel =
+                (io.nop.stream.cep.model.CepPatternModel) modelObj;
+        io.nop.stream.cep.pattern.Pattern pattern =
+                (io.nop.stream.cep.pattern.Pattern)
+                        new io.nop.stream.cep.model.builder.CepPatternBuilder()
+                                .buildFromModel(patternModel);
+        io.nop.stream.cep.functions.PatternProcessFunction<Object, Object> selectFn =
+                (io.nop.stream.cep.functions.PatternProcessFunction<Object, Object>)
+                        ctx.getFunctionResolver().resolve(String.valueOf(selectBean),
+                                io.nop.stream.cep.functions.PatternProcessFunction.class);
+        boolean timeoutHandling = selectFn instanceof io.nop.stream.cep.functions.TimedOutPartialMatchHandler;
+        io.nop.stream.cep.nfa.compiler.NFACompiler.NFAFactory<Object> nfaFactory =
+                io.nop.stream.cep.nfa.compiler.NFACompiler.compileFactory(pattern, timeoutHandling);
+        final io.nop.stream.cep.operator.CepOperator<Object, Object, Object> operator =
+                new io.nop.stream.cep.operator.CepOperator<>(null, false, nfaFactory, null,
+                        pattern.getAfterMatchSkipStrategy(), selectFn, null);
+        if (operator.isShareable()) {
+            return fnCtx -> operator;
+        }
+        return operator.provider();
     }
 
     /**

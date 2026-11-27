@@ -60,6 +60,18 @@ public class AssemblyContext {
      */
     private final Map<String, Object> nodeOptions = new HashMap<>();
 
+    /** CEP pattern declarations (patternRef → canonical pattern XML), WI6. */
+    private final Map<String, String> patternXml = new HashMap<>();
+
+    public AssemblyContext patternXml(String patternRef, String xml) {
+        patternXml.put(patternRef, xml);
+        return this;
+    }
+
+    public String patternXml(String patternRef) {
+        return patternXml.get(patternRef);
+    }
+
     public AssemblyContext(FunctionResolver functionResolver) {
         this(functionResolver, null);
     }
