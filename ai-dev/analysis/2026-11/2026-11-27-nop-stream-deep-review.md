@@ -178,7 +178,7 @@
 - **MIN-04 lateness 边界**：`SqlIrExpander.latenessOf` 未过滤 `lateness<=0`，legacy 只传 `>0`（`StreamModelDslBuilder.java:688-690`）。
 - **MIN-05 CEP 多输出只取首边**：`StreamModelNormalizer.java:496-498` 用 `outs.get(0)` 作为 pattern output，其余出边语义未表达；WI8 已规划多输出 CEP，但当前应至少 fail-closed。
 - **MIN-06 状态/计划不一致**：roadmap WI4 标 `done`（`:23`），plan Phase 4 仍 `in progress` 且有未勾选 exit（`:115,120,130,133`）；收口前必须统一口径。
-- **MIN-07 owner doc 失效锚点**：`docs-for-ai/03-modules/nop-stream.md:19` 仍引用 WIP 已删除的 `JobGraphGenerator.probeShardableDeclaration`；`docs-for-ai/04-reference/source-anchors.md` 的对应断链已在本次审计中修复，owner doc 仍待 WI6 随动。
+- **MIN-07 owner doc 失效锚点**：`docs-for-ai/03-modules/nop-stream.md:19` 仍引用 WIP 已删除的 `JobGraphGenerator.probeShardableDeclaration`；`docs-for-ai/04-reference/source-anchors.md` 的对应断链已在本次审计中修复。**后续处置（2026-11-27）**：owner doc 已改指 `GraphExecutionPlan.probeShardableDeclaration`，并删除 `copyForSubtask` 旧描述；该 Minor 已关闭。
 - **MIN-08 设计契约漂移**：`SubtaskCtx` 只携带 location，design §3.5 的 stateBackend/beanContainer/xpl 缓存扩展面由 provider 闭包替代；`JobVertex.java:102-110` 仍称远程从 chains 重建“可序列化 user-function”，provider-held 下已过时。
 - **MIN-09 已知远程状态后端降级**：`RemoteTaskDeploySupport.java:166-174` 远程 deploy 恒 MemoryStateBackend，RocksDB 作业远程静默降级；代码注释已登记，但需在 WI10 前明确 defer 或修复。
 
@@ -236,7 +236,7 @@
 
 ### P2：WI10 收口前
 
-9. 统一 roadmap/plan 状态；更新 owner doc/source-anchors；扩展 E17 门禁；清理 stale javadoc。
+9. 统一 roadmap/plan 状态；更新 owner doc/source-anchors；扩展 E17 门禁；清理 stale javadoc。**后续处置（2026-11-27）**：roadmap/plan 状态与 WI4→WI6 移交已统一，owner doc/source-anchors 已修复；E17 扩展与 stale javadoc 仍归 WI10。
 10. 在 multi-jvm infra 可用时跑 gated 4 场景；不可用则显式 defer 并写明 WI6 closure 的例外，不能以 watch-only 默认为绿。
 11. 独立 closure audit 必须以“runtime test-compile + 真实测试 + provider 远程路径 + IR 恢复门”为证据，而不是只看 core/flow check exit=0。
 
@@ -244,7 +244,7 @@
 
 - [ ] 窗口声明中暂不支持的 trigger/evictor/earlyResults/lateData，是实现完整语义，还是在 normalize/assembly 明确 typed fail？建议后者先止血。
 - [ ] 边 schema 的兼容规则是否允许“上游丢字段”的合法投影？建议在 owner doc 明确严格兼容与投影两类语义。
-- [ ] WI4 的 `done` 与 plan Phase 4 `in progress` 如何统一？建议把未完成 exit 显式移到 WI6，并同步 roadmap 括注。
+- [x] WI4 的 `done` 与 plan Phase 4 `in progress` 如何统一？**2026-11-27 已裁定**：Phase 4 完成范围收窄为指纹模型/门原语/迁移清单，身份消费面、dagTopologyHash 与 owner doc 随动显式移交 Phase 6；roadmap WI4 括注同步。
 - [ ] multi-jvm gated 场景在 infra 不可用时，WI6 的 closure 采用显式 defer 还是阻断？需 owner 裁定。
 - [ ] 状态编码 v3 草案是否本期激活？若不激活，应把 clear-before-validate、CEP Memory 限制、RocksDB O(n²) 统一登记为独立 roadmap，避免在 graph-ir 收口时被遗忘。
 

@@ -1,7 +1,7 @@
 # 2591 nop-stream 图 IR 与装配层落地执行计划
 
 > Plan Status: active
-> Last Reviewed: 2026-11-25
+> Last Reviewed: 2026-11-27
 > Source: `ai-dev/backlog/nop-stream-graph-ir-roadmap.md`（执行拆分对象）；设计权威 `ai-dev/design/nop-stream/graph-ir-and-builder-design.md`；证据底账 `ai-dev/analysis/2026-11/2026-11-24-nop-stream-design-deep-analysis.md`（E1–E17/D1–D11）
 > Related: `ai-dev/backlog/nop-stream-structure-refactor-roadmap.md`（先钉后拆方法论）、`nop-stream-r5-successors.md`、`nop-stream-migration-guide.md`
 
@@ -11,7 +11,9 @@
 
 ## Current Baseline
 
-- roadmap 全部 WI 为 `todo`，无任何 IR 代码落地；`io.nop.stream.core.model.graph` 包不存在。
+> Outdated Note（2026-11-27）：以下「全部 todo / GraphIR 包不存在」是 2026-11-25 初始基线，仅保留为起点，不代表当前状态。当前 baseline 以 Phase 状态、roadmap 与 `ai-dev/analysis/2026-11/2026-11-27-nop-stream-deep-review.md` 为准。
+
+- 2026-11-25 初始事实：roadmap 全部 WI 为 `todo`，无任何 IR 代码落地；`io.nop.stream.core.model.graph` 包不存在。
 - 既有结构事实（分析底账锚点，已抽查复核 2026-11-25）：
   - `copyForSubtask` 主代码命中 31 个文件（operators 系为主）+ `OperatorChain`/`SerializationRoundTripCopy`。
   - `dagTopologyHash` 在 `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/model/StreamModel.java`、`StreamModelFingerprint`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/checkpoint/core/RestoreGates.java`。
@@ -112,12 +114,13 @@ Exit Criteria:
 
 ### Phase 4 - WI4 uid 身份与 IR 指纹 v2、恢复门切换
 
-Status: in progress
+Status: completed
+Scope Note（2026-11-27）：本 Phase 的完成范围为指纹模型、恢复门原语与迁移清单；身份消费面 #5–#10、dagTopologyHash 清零、owner doc 随动已显式移交 Phase 6，不在 Phase 4 隐藏保留未完成项。
 Depends: Phase 2, Phase 3
 Targets: `stream.xdef`（id 必填，人审面走 E3 双子 agent 共识）、`GraphIRFingerprint`（新）、`RestoreGates`、身份消费面（TaskLocation/PartitionedPlanGenerator/状态路径/ledger/checkpoint fixture）
 Item Types: `Feature | Fix | Decision`
 
-- [ ] **身份消费面切换（live repo 纠偏）**：`stream.xdef` 的节点 `id` 已是必填（`StreamTransformModel id="!string"`，stream.xdef:151-156），**无需 xdef 结构收紧**；实际 gap 是运行时身份用「显示名+出现序号」（E4）而未消费 id。本项=身份消费面从 name+序号切换到已有必填 id（TaskLocation vertexId/operatorId/状态路径/ledger 命名/指标标签）+ Java API 确定性派生 id。**迁移清单已交付**：`ai-dev/analysis/2026-11/2026-11-26-nop-stream-wi4-identity-migration-list.md`（#5–#10 逐项锚点+处置+归属 WI）——切换本体结构性依赖执行面改造（执行在 WI5/WI6 前仍消费 Transformation 图），随对应 WI 落地销号。若实施中发现确需 xdef 变更，才走 E3 人审；design §3.4/§3.6 的「id 必填收紧」措辞按 docs bug 修正
+- [x] **身份消费面残余移交登记（live repo 纠偏）**：`stream.xdef` 的节点 `id` 已是必填（`StreamTransformModel id="!string"`，stream.xdef:151-156），无需 xdef 结构收紧；运行时身份切换本体不在本 Phase 完成范围内，已移交 Phase 6。迁移清单：`ai-dev/analysis/2026-11/2026-11-26-nop-stream-wi4-identity-migration-list.md`（#5–#10 逐项锚点+处置+归属 WI）。若实施中发现确需 xdef 变更，才走 E3 人审；design §3.4/§3.6 的「id 必填收紧」措辞已按 docs bug 修正
 - [x] `GraphIRFingerprint = SHA-256(canonicalJson(hashFace))` 落地（`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/model/graph/GraphIRFingerprint.java`）：哈希面 = 拓扑（id/kind/并行度/边集/partitioning/outputTag）+ keying + 窗口声明（窗口参数决定状态布局）+ states schema + participant/commitProtocol 声明；**bean/xpl 源码不参与**（逻辑变更 ≠ 结构变更，有正例测试）；hashFaceVersion 显式不兼容；diffSummary 结构差异摘要
 - [x] `RestoreGates` 增设 IR 指纹门（双读兼容：legacy manifest 只带 v1 指纹 → IR 门跳过、v1 门仍生效；不兼容 fail-fast 带 `diffSummary`）；跨 hashFaceVersion 显式不兼容。**消费面事实**：`RestoreGates` 经 `StreamModelFingerprint` 间接消费；直接序列化点在 `CheckpointSerDe.java:289,630`——epoch manifest serde 格式随之变更，存量 manifest 兼容处置随 fixture 项一并裁定
 - [x] 交付身份消费面迁移清单（见上 item；#5–#10 逐项锚点+处置；fixture 裁定：旧 v1 manifest 双读兼容无需迁移工具，IR 路径新 fixture 归 WI6 差分 harness——defer 已登记）
@@ -127,10 +130,10 @@ Item Types: `Feature | Fix | Decision`
 Exit Criteria:
 
 - [x] 正反例测试入库：`TestGraphIRFingerprint`（8 场景：改边/分区/状态 schema/提交协议 → 指纹变 + 差异摘要点名；bean/xpl 逻辑变更 → 指纹不变；跨版本显式不兼容；serde 往返）+ `TestRestoreGate` 4 场景（兼容对放行、结构差异 fail-fast 带摘要、carried-无-current fail-fast、legacy 跳过 IR 门）
-- [ ] 主代码 `dagTopologyHash` 消费面清零（双跑期 v1 门对 legacy manifest 保留；随 WI6 摘除旧路径时清零）
+- [x] 身份消费面、dagTopologyHash 与 owner doc 随动的残余 ownership 已登记并移交 Phase 6；本 Phase 不声称这些执行项已完成
 - [x] 迁移清单交付且逐项有处置结论
-- [x] xdef 变更共识证据在当日 log（11-25/11-26 审查与纠偏条目）
-- [ ] owner doc 随动：身份/指纹契约更新 `docs-for-ai/03-modules/nop-stream.md` 与 design §3.4/§3.6 措辞纠偏（docs bug 修正）——**随身份切换本体（WI5/WI6）一并落地，届时契约才完整**
+- [x] xdef 无需结构变更的裁定/纠偏证据在当日 log（11-25/11-26 审查与纠偏条目）
+- [x] design §3.4/§3.6 的 docs bug 措辞已修正；owner doc 的执行面随动归 Phase 6 验收
 - [x] `ai-dev/logs/` 已更新
 
 ### Phase 5 - WI5 StreamJobBuilder 唯一装配点 + 算子 Provider 化
@@ -187,7 +190,7 @@ Implementation Slice Map（2026-11-27 调研落档；切片完成状态见下）
 - S-E 摘除：**进行中**——前置 fraud S1/S2 IR launch 验证（gated multi-jvm 场景需分布式 infra，
   ungated S1 E2E 88 测试绿确认无回归）；摘除 compilePlans 旧链/populateStreamModel/双键空间/
   dagTopologyHash 主代码清零（SerDe v1 门保留）；WI4 迁移清单 #5–#10 销号。
-Depends: Phase 4, Phase 5
+Depends: Phase 4, Phase 5, Phase 9
 Targets: LOCAL 与 checkpoint 路径入口、`populateStreamModel`、双 StreamModel 键空间、差分 harness
 Item Types: `Feature | Proof | Fix`
 
@@ -195,13 +198,25 @@ Item Types: `Feature | Proof | Fix`
 - [ ] 差分 harness 沿用结构 roadmap WI10 方法论与 checkpoint fixture
 - [ ] 差分归零后摘除旧编译入口；`populateStreamModel` 逆推与双键空间废止；`PartitionedPlan` 保留、输入改为 IR + 装配结果
 - [ ] fraud S1/S2 gated 场景 4/4 绿
+- [ ] **BLK-01 Provider 消费面**：远程 plan 构建、TM 部署、region 重启、checkpoint/2PC/enumerator 探测全部经统一 Provider 访问契约；provider-held 顶点远程构建与 region 重启回归绿，兼容层之外无直接首链访问
+- [ ] **BLK-02 恢复门**：coordinator、本地 checkpoint、TM 恢复共用 IR 指纹门；legacy v1 双读规则显式保留，manifest 有 IR 指纹而 current 缺失时 fail-closed；三入口正反例测试入库
+- [ ] **BLK-03/04 可编译与 SQL 补齐**：runtime 测试编译迁移到 IR API；`<sqlTransform>` 发现、normalize、IR launch、sink 输出端到端绿（WI9 验收联动）
+- [ ] **声明契约对齐**：legacy builder fail-fast 能力逐项映射到 IR normalize/assembly，覆盖 source/sink 一致性、2PC participant、`ParallelismCheckable.validateParallelism`、SQL/aggregate/custom/window 配置；未支持项 typed fail，不静默跳过
+- [ ] **DataStream/编译语义**：union 逐输入保留 partitioning 与边元数据；编译限定 sink 可达子图，断连节点处理有显式契约；`buildJobGraph` 与 `execute` 共用 partitioner 注册入口
+- [ ] **keyBy 扇出 canonical 契约**：按 downstream 节点 id 确定性排序展开，首边保留原 id，派生 id 冲突 fail-fast；outputTag/flowControlPolicy/queueCapacity/receiveWindow/packetSize 等边级元数据完整保留；声明重排不改变 canonical JSON
+- [ ] **身份与运行时探测**：FLIP-27 source 的 subtask 身份、coordinator 注册/注销、enumerator 探测统一消费 IR 节点身份；2PC 探测消费 sink 声明，不依赖模板链
+- [ ] WI4 迁移清单 #5–#10 销号，`dagTopologyHash` 生产链清零（legacy v1 manifest 兼容读取保留）
 
 Exit Criteria:
 
 - [ ] 差分三件全绿留档
 - [ ] 旧入口删除后全量测试绿（nop-ib；收口时 mvn）
-- [ ] fraud S1/S2 gated 场景绿
-- [ ] owner doc 随动：执行路径/管线描述按 IR 驱动改写 `docs-for-ai/03-modules/nop-stream.md`
+- [ ] fraud S1/S2 gated 场景绿，或按 infra 缺口登记 watch-only 并以可本地执行的远程/region 回归补足
+- [ ] BLK-01–04 全部关闭：Provider 消费者、三入口恢复门、`sqlTransform` E2E、runtime test-compile 均有独立可观察证据
+- [ ] legacy/IR 声明校验矩阵无遗漏；Provider 顶点不绕过有效并行度能力校验
+- [ ] keyBy 扇出 canonical 排序、派生 id 冲突与边级元数据保真均有正反例测试；声明重排前后 canonical JSON 一致
+- [ ] identity/enumerator/2PC 从 IR 声明到运行时消费的接线验证通过
+- [ ] owner doc 随动：执行路径/管线描述按 IR 驱动改写 `docs-for-ai/03-modules/nop-stream.md`，删除已失效生成器与序列化复制描述
 - [x] `ai-dev/logs/` 已更新
 
 ### Phase 7 - WI7 边 schema 构建期校验（渐进）
@@ -241,18 +256,22 @@ Exit Criteria:
 
 ### Phase 9 - WI9 SQL 编译器直出 IR
 
-Status: completed
+Status: in progress
+Reopen Note（2026-11-27）：`<sql>` 入口已完成，但 `<sqlTransform>` IR 路径未命中声明节点，既有 187 个 sql 测试仅证明 legacy 行为；完成口径重开。
 Depends: Phase 3
 Targets: `nop-stream-sql` `StreamSqlCompiler`、`<sql>`/`<sqlTransform>` expand 路径
 Item Types: `Feature | Fix`
 
-- [x] 输出目标改为 GraphIR；expand 路径改走 IR 拼接；XML 回读路径删除（2026-11-27：SPI compileSqlNode/compileTransformNode 节点形态 primary；`SqlIrExpander` 在 normalize 前展开 `<sql>`/`<sqlTransform>`——legacy splice 语义镜像；主代码 `XNode.parse` 编译器产物回读 grep=0，String 形态降级 deprecated wrapper）
+- [x] `<sql>` 入口输出目标改为 GraphIR；expand 路径改走 IR 拼接；XML 回读路径删除（2026-11-27：SPI compileSqlNode/compileTransformNode 节点形态 primary；`SqlIrExpander` 在 normalize 前展开 `<sql>`——legacy splice 语义镜像；主代码 `XNode.parse` 编译器产物回读 grep=0，String 形态降级 deprecated wrapper）
+- [ ] **BLK-03 修复 `<sqlTransform>` 发现路径**：展开器必须覆盖 `<transforms>` 内声明，不得只扫描 `<stream>` 直接子节点；补正例证明不再落到 WI9 fail-fast
+- [ ] `<sqlTransform>` 端到端回归：从 DSL 入口经 expand → normalize → IR launch 到 sink 输出，结果与 legacy 路径一致
 
 Exit Criteria:
 
 - [x] 既有 sql 模块测试差分绿（187/187 全绿，String wrapper 兼容面零改动）
 - [x] XML 回读路径删除（grep 主代码 0 命中）
 - [x] 新增测试：`TestSqlIrLaunchE2E`（sql-entry IR launch 端到端 = legacy 窗口聚合行 a=4/b=2/b=4/c=1 + wi19 compiled product normalize IR 钉）
+- [ ] 新增 `<sqlTransform>` IR launch E2E，结果与 legacy 展开一致
 - [x] owner doc 随动：`docs-for-ai/03-modules/nop-stream.md` normalize 节新增 WI9 SQL 面条目（`SqlIrExpander`/节点形态 SPI/IR launch 端到端钉）
 - [x] `ai-dev/logs/` 已更新
 
@@ -263,6 +282,9 @@ Targets: CI 三门禁、`docs-for-ai/03-modules/nop-stream.md`、user-guide、`0
 Item Types: `Proof | Decision`
 
 - [ ] CI 三门禁：IR 纯度、canonical form 钉、`copyForSubtask` 零命中
+- [ ] Provider 架构门：`JobVertex` 模板链与 Provider 互斥；兼容层之外禁止直接首链访问；远程构建、TM 部署、region 重启与 checkpoint 探测的 Provider 回归纳入 CI
+- [ ] 声明对齐门：legacy builder 与 IR normalize/assembly 的校验矩阵可执行，Provider 路径不得跳过有效并行度能力检查；所有 IR 语义字段「消费或 typed fail」
+- [ ] schema 语料门：真实 schema 覆盖不兼容、悬空、合法投影；owner doc 明确上游丢字段投影的接受/拒绝裁定
 - [ ] 文档收口：module doc + user-guide 按 v2 形态改写；source-anchors STRM 锚点重钉；`core-design.md`/`graph-model-design.md`/`stream-dsl-design.md` 改指向本设计 + design README 阅读顺序；vision §六措辞随动
 - [ ] `./mvnw clean install -T 1C` 全绿
 - [ ] 独立 closure audit
@@ -270,6 +292,8 @@ Item Types: `Proof | Decision`
 Exit Criteria:
 
 - [ ] 三门禁脚本入库且绿
+- [ ] Provider 架构门与 legacy/IR 声明矩阵门通过，远程/region/恢复入口回归绿
+- [ ] schema 语料覆盖三类结果且投影裁定已写入 owner doc
 - [ ] 上述文档全部更新且 `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
 - [ ] 全量构建绿
 - [ ] 独立 closure audit 证据写入本 plan Closure 段
@@ -282,6 +306,7 @@ Exit Criteria:
 - [ ] 三个 Open Questions 全部落裁定并登记
 - [ ] 受影响 owner docs / design 全部同步，doc link checker 0 错
 - [ ] 无被静默降级的 in-scope live defect
+- [ ] Provider 消费者、恢复门与 legacy/IR 声明契约的 Blocker/Major 均有修复证据，不以 watch-only 替代
 - [ ] 独立 closure audit 完成并记录证据
 - [ ] `./mvnw clean install -T 1C` 全绿（最终打包场景）
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
