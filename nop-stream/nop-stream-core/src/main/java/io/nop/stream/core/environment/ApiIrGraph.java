@@ -119,6 +119,7 @@ public final class ApiIrGraph {
             return fn;
         });
         functions.forEach(ctx::functionById);
+        ctx.twoPhaseSink(twoPhaseSink);
         return ctx;
     }
 

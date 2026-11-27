@@ -121,10 +121,14 @@ class TestFingerprintAndTerminationMode {
         assertNotNull(manifest, "EpochManifest should exist");
         assertNotNull(manifest.getStreamModelFingerprint(), "Stored fingerprint should not be null");
 
-        // Call the production validation method directly - it should throw StreamException
+        // Call the production validation method directly - it should throw StreamException.
+        // WI6 S-E2: the v1 producer is gone — the coordinator-direct entry reads the
+        // current fingerprint from the coordinator, so the mismatching fingerprint is
+        // pinned explicitly on the restore coordinator.
+        restoreCoordinator.setCurrentFingerprint(currentFingerprint);
         assertThrows(StreamException.class, () ->
                 GraphModelCheckpointExecutor.validateFingerprintCompatibility(
-                        manifest, differentModel, restoreCoordinator));
+                        manifest, restoreCoordinator));
 
         restoreCoordinator.shutdown();
     }

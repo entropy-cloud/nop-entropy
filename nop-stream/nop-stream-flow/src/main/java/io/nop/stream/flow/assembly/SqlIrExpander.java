@@ -40,10 +40,20 @@ public final class SqlIrExpander {
     public static XNode expand(XNode streamNode) {
         XNode sql = streamNode.childByTag("sql");
         List<XNode> sqlTransforms = new ArrayList<>();
+        // WI9 (BLK-03): declared <sqlTransform> vertices live inside the
+        // <transforms> section — the direct-children-only scan missed them and
+        // the model fell through to the normalize fail-fast. Scan BOTH the
+        // transforms section and (defensively) direct children.
         if (streamNode.getChildren() != null) {
             for (XNode c : streamNode.getChildren()) {
                 if ("sqlTransform".equals(c.getTagName())) {
                     sqlTransforms.add(c);
+                } else if ("transforms".equals(c.getTagName()) && c.getChildren() != null) {
+                    for (XNode t : c.getChildren()) {
+                        if ("sqlTransform".equals(t.getTagName())) {
+                            sqlTransforms.add(t);
+                        }
+                    }
                 }
             }
         }

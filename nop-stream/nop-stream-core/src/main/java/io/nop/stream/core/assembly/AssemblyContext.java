@@ -77,6 +77,22 @@ public class AssemblyContext {
         return functionsById.get(nodeId);
     }
 
+    /**
+     * WI6 S-E2: whether any registered sink is a TwoPhaseCommitSinkFunction — set
+     * by the API-face IR accumulator; copied onto the JobGraph by the compiler so
+     * the runtime 2PC gate works on provider-held vertices (empty template chains).
+     */
+    private boolean twoPhaseSink;
+
+    public AssemblyContext twoPhaseSink(boolean twoPhaseSink) {
+        this.twoPhaseSink = twoPhaseSink;
+        return this;
+    }
+
+    public boolean isTwoPhaseSink() {
+        return twoPhaseSink;
+    }
+
     /** CEP pattern declarations (patternRef → canonical pattern XML), WI6. */
     private final Map<String, String> patternXml = new HashMap<>();
 

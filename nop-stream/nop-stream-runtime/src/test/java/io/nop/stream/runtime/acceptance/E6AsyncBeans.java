@@ -77,9 +77,21 @@ public final class E6AsyncBeans {
         }
     }
 
-    public static class SyncCallFn extends ProcessFunction<Map<String, Object>, String> {
+    public static class SyncCallFn extends ProcessFunction<Map<String, Object>, String>
+            implements io.nop.stream.core.common.functions.PerSubtaskFactory<SyncCallFn> {
         private static final long serialVersionUID = 1L;
         private final AtomicInteger inFlight = new AtomicInteger(0);
+
+        /**
+         * WI5 contract (caught by the assembly fail-closed gate during the WI6 S-E2
+         * migration): the in-flight gate is per-instance state — each subtask
+         * assembles a fresh instance instead of sharing one RichFunction's
+         * RuntimeContext.
+         */
+        @Override
+        public SyncCallFn forSubtask(io.nop.stream.core.assembly.SubtaskCtx ctx) {
+            return new SyncCallFn();
+        }
 
         @Override
         public void processElement(Map<String, Object> value,

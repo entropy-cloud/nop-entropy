@@ -414,6 +414,9 @@ public class IrJobGraphCompiler {
         }
         jobGraph.setGraphIRFingerprint(
                 io.nop.stream.core.model.graph.GraphIRFingerprint.of(ir));
+        // WI6 S-E2: carry the 2PC-sink declaration for the runtime gate (provider-
+        // held vertices have empty template chains, so the legacy chain scan is blind)
+        jobGraph.setTwoPhaseSink(ctx.isTwoPhaseSink());
         return jobGraph;
     }
 

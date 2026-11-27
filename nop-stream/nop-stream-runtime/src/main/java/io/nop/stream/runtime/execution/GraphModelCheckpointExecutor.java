@@ -1010,6 +1010,22 @@ public class GraphModelCheckpointExecutor {
 
             validateFingerprintCompatibility(epochManifest, coordinator);
 
+            // WI6 BLK-02: the unified IR fingerprint gate also guards the local
+            // checkpointed entry — a durable manifest carrying an IR fingerprint
+            // that this job cannot prove structurally compatible (different
+            // topology under the same jobId) is rejected fail-closed instead of
+            // silently inheriting the state. The shared gate semantics live in
+            // RestoreGates; the local entry keeps its own typed restore-failed
+            // code with the gate rejection as the cause.
+            try {
+                io.nop.stream.runtime.checkpoint.core.RestoreGates.applyIrFingerprintGate(
+                        epochManifest, coordinator, checkpointPlan.getJobId());
+            } catch (StreamException gateFailure) {
+                throw new StreamException(ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED, gateFailure)
+                        .param(ARG_DETAIL, "IR restore gate rejected on the local "
+                                + "checkpointed entry: " + gateFailure.getMessage());
+            }
+
             // WI2 plan 2343 Phase 0 (B-1): hand the manifest's per-source-vertex
             // enumerator snapshots to the coordinator registry BEFORE any task deploys —
             // the coordinators are created lazily by the first subtask's open(), and the
@@ -1091,7 +1107,7 @@ public class GraphModelCheckpointExecutor {
      * StreamModel) and no coordinator instance. Delegates to the shared
      * comparison logic.
      */
-    static void validateFingerprintCompatibility(EpochManifest epochManifest,
+    public static void validateFingerprintCompatibility(EpochManifest epochManifest,
                                                  StreamModelFingerprint currentFingerprint) {
         StreamModelFingerprint storedFingerprint = epochManifest.getStreamModelFingerprint();
         if (storedFingerprint == null) {
@@ -1769,7 +1785,12 @@ public class GraphModelCheckpointExecutor {
                     .contains(StreamRequirement.TWO_PHASE_COMMIT_SINK);
         }
         if (!twoPhaseRequirement) {
-            twoPhaseRequirement = hasTwoPhaseCommitSinkOnGraph(jobGraph);
+            // WI6 S-E2: IR-compiled graphs declare the 2PC requirement on the graph
+            if (jobGraph.isTwoPhaseSink()) {
+                twoPhaseRequirement = true;
+            } else {
+                twoPhaseRequirement = hasTwoPhaseCommitSinkOnGraph(jobGraph);
+            }
         }
         if (twoPhaseRequirement && checkpointConfig == null) {
             throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,

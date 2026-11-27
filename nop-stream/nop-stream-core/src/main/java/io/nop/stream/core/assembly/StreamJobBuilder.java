@@ -287,7 +287,10 @@ public class StreamJobBuilder {
             if (resolved instanceof io.nop.stream.core.common.functions.source.SourceFunction) {
                 io.nop.stream.core.common.functions.source.SourceFunction<Object> fn =
                         (io.nop.stream.core.common.functions.source.SourceFunction<Object>) resolved;
-                return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn, null);
+                Object tableId = spec.getParams().get("declaredTableId");
+                final String declaredTableId = tableId != null ? String.valueOf(tableId) : null;
+                return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn,
+                        declaredTableId);
             }
             if (resolved instanceof io.nop.stream.core.source.Source) {
                 io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?> src =
@@ -361,6 +364,18 @@ public class StreamJobBuilder {
                     .resolveSinkFactory(spec.getConnector())
                     .createSink(new io.nop.stream.core.connector.registry.StreamConnectorConfig(
                             spec.getConnector(), spec.getParams()));
+        }
+        // 2PC contract parity with StreamSinkOperator.provider(): a two-phase-commit
+        // sink holds per-subtask mutable state (current-epoch buffer, pendingCommits,
+        // in-flight commit guard), so each subtask must get an independent instance
+        // carrying the deployment TaskLocation — sharing the template instance across
+        // subtasks makes every subtask's saveState(epochId) overwrite the others'
+        // batches and dedupe each other's commits (silent exactly-once loss).
+        if (fn instanceof io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction) {
+            io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction<Object> tpc =
+                    (io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction<Object>) fn;
+            return fnCtx -> new io.nop.stream.core.operators.StreamSinkOperator<>(
+                    tpc.forTaskLocation(fnCtx.getLocation()));
         }
         return fnCtx -> new io.nop.stream.core.operators.StreamSinkOperator<>(fn);
     }

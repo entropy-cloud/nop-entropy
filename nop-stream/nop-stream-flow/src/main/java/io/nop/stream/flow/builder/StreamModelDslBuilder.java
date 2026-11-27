@@ -2247,7 +2247,7 @@ public final class StreamModelDslBuilder {
         // SourceTransformation — the graph generator passes it to the source operator,
         // which stamps (INSERT, tableId) at the emission points. Null/blank declaration
         // = undeclared (the setter normalizes; union/parallelism keep the same instance).
-        applyDeclaredTableId(source, t);
+        applyDeclaredTableId(env, source, t);
         // Item 29: per-transform parallelism consumes the DataStreamSource entry
         // (covers the source vertex; undeclared inherits the stream-level value).
         return applyDeclaredParallelism(source, t);
@@ -2260,9 +2260,24 @@ public final class StreamModelDslBuilder {
      * static for direct wiring pinning; the null/blank → undeclared normalization lives
      * in the transformation setter.
      */
-    static <T> void applyDeclaredTableId(DataStream<T> source, StreamSourceModel t) {
+    static <T> void applyDeclaredTableId(StreamExecutionEnvironment env, DataStream<T> source,
+                                         StreamSourceModel t) {
         if (t.getTableId() == null) {
             return;
+        }
+        // WI6 S-E2: the IR source spec is the execution truth — stamp the tableId
+        // param so the IR assembly passes it into the source operator
+        if (source instanceof io.nop.stream.core.datastream.DataStreamImpl) {
+            String irNodeId = ((io.nop.stream.core.datastream.DataStreamImpl<T>) source).getIrNodeId();
+            if (irNodeId != null) {
+                for (io.nop.stream.core.model.graph.GraphSourceSpec spec
+                        : env.apiIr().ir().getSources()) {
+                    if (irNodeId.equals(spec.getId())) {
+                        spec.getParams().put("declaredTableId", t.getTableId());
+                        break;
+                    }
+                }
+            }
         }
         io.nop.stream.core.transformation.Transformation<T> transformation =
                 ((io.nop.stream.core.datastream.DataStreamImpl<T>) source).getTransformation();

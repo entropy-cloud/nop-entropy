@@ -92,6 +92,21 @@ public class JobGraph implements Serializable {
      */
     private transient io.nop.stream.core.model.graph.GraphIRFingerprint graphIRFingerprint;
 
+    /**
+     * WI6 S-E2: whether the compiled graph declares a TwoPhaseCommitSinkFunction
+     * sink (IR-face knowledge — provider-held vertices have no template chains for
+     * the runtime scan). Set by IrJobGraphCompiler.
+     */
+    private boolean twoPhaseSink;
+
+    public boolean isTwoPhaseSink() {
+        return twoPhaseSink;
+    }
+
+    public void setTwoPhaseSink(boolean twoPhaseSink) {
+        this.twoPhaseSink = twoPhaseSink;
+    }
+
     public io.nop.stream.core.model.graph.GraphIRFingerprint getGraphIRFingerprint() {
         return graphIRFingerprint;
     }

@@ -18,7 +18,6 @@ import io.nop.ioc.loader.BeanContainerBuilder;
 import io.nop.stream.core.environment.StreamExecutionEnvironment;
 import io.nop.stream.core.jobgraph.JobGraph;
 import io.nop.stream.core.jobgraph.JobVertex;
-import io.nop.stream.core.model.StreamModelFingerprint;
 import io.nop.stream.flow.builder.StreamModelDslBuilder;
 import io.nop.stream.flow.model.StreamModel;
 import io.nop.xlang.xdsl.DslModelParser;
@@ -110,11 +109,12 @@ public class TestPersistentStateOperatorIdStability {
                 "the join's internal union vertex must appear under the constant Union name: "
                         + ids1.values());
 
-        // stream-model fingerprint equality — the strongest single identity pin
-        // (fingerprints feed the recovery validation)
-        StreamModelFingerprint fp1 = g1.getStreamModel().computeFingerprint();
-        StreamModelFingerprint fp2 = g2.getStreamModel().computeFingerprint();
-        assertEquals(fp1, fp2, "model fingerprints must be rebuild-stable");
+        // WI6 S-E2: graph IR fingerprint equality — the strongest single identity
+        // pin on the IR face (fingerprints feed the recovery validation)
+        var fp1 = g1.getGraphIRFingerprint();
+        var fp2 = g2.getGraphIRFingerprint();
+        assertNotNull(fp1, "IR-built graph carries its IR fingerprint");
+        assertEquals(fp1, fp2, "graph IR fingerprints must be rebuild-stable");
     }
 
     private static void assertTrue(boolean condition, String message) {

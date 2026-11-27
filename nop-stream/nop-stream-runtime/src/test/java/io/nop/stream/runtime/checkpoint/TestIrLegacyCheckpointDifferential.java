@@ -319,12 +319,19 @@ class TestIrLegacyCheckpointDifferential {
                 "task-index sets must agree across compile paths");
         assertEquals(legacyManifest.getStreamModelFingerprint(),
                 irManifest.getStreamModelFingerprint(),
-                "v1 fingerprint pinned asymmetry: both JobGraph entries carry none");
-        // WI6: the IR manifest carries the source IR's fingerprint; legacy does not.
+                "v1 fingerprint retired: the producer is gone, both JobGraph entries carry none");
+        // WI6 S-E2 convergence: both legs compile through the same IR face now.
+        // The v1 fingerprint field stays null on both; each manifest carries the
+        // IR fingerprint of ITS OWN source IR. Cross-leg fingerprint EQUALITY is
+        // deliberately not asserted: the DataStream API assigns generated node
+        // ids while the hand-built IR uses explicit ids — under the WI3/WI4
+        // identity contract, differently-named but structurally equivalent jobs
+        // legitimately produce different fingerprints (byte-identity is only
+        // pinned for same-identity fixtures, see TestDualPathIREquivalence).
         assertNotNull(irManifest.getGraphIRFingerprint(),
                 "IR-path manifest must persist the graphIRFingerprint");
-        assertNull(legacyManifest.getGraphIRFingerprint(),
-                "legacy manifest carries no IR fingerprint (dual-read compat)");
+        assertNotNull(legacyManifest.getGraphIRFingerprint(),
+                "the DataStream-entry manifest must also persist the graphIRFingerprint");
     }
 
     private static EpochManifest loadLatestManifest(Path storageDir, String jobId) throws Exception {

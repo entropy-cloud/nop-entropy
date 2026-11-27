@@ -617,6 +617,12 @@ public class StreamExecutionEnvironment {
                                                               PartitionedPlan partitionedPlan,
                                                               DeploymentPlan deploymentPlan) throws Exception {
         ICheckpointExecutorFactory factory = requireCheckpointExecutorFactory();
+        // AR-1 parity (WI6 S-E2): the legacy face derived the storage key from the
+        // partitioned plan — jobId = SANITIZED EXECUTE JOB NAME, pipelineId =
+        // "pipeline-0" — ignoring pre-set config ids on this path
+        checkpointConfig.setJobId(io.nop.stream.core.checkpoint.StorageJobIds.sanitizeJobId(
+                jobName != null ? jobName : "local-job"));
+        checkpointConfig.setPipelineId("pipeline-0");
         StreamExecutionResult result = factory.executeWithCheckpoint(jobGraph, jobName, checkpointConfig);
         executed = true;
         return result;
