@@ -1,0 +1,181 @@
+package io.nop.stream.core.model;
+
+import io.nop.stream.core.exceptions.StreamException;
+import io.nop.stream.core.model.graph.GraphIR;
+import io.nop.stream.core.model.graph.GraphNode;
+import io.nop.stream.core.model.graph.GraphRequirement;
+import io.nop.stream.core.model.graph.GraphStateDecl;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * WI2 重开契约（graph-ir roadmap）：GraphIR requirements 纯枚举集合与 durable state
+ * 声明校验的正反例矩阵。
+ *
+ * <ul>
+ *   <li>{@link GraphRequirement} 与 {@link StreamRequirement} 全枚举一一对应
+ *       （名称与声明顺序，反射钉死——IR 包纯度门禁禁止直接引用，镜像由本测试守护）；</li>
+ *   <li>canonical 集合：去重 + 声明顺序；未知枚举名 typed fail；无法满足的组合
+ *       typed fail；</li>
+ *   <li>投影方向唯一：旧模型需求列表只能由 IR 投影；</li>
+ *   <li>状态声明：scope 未知值 typed fail、owner 悬空引用 typed fail、重名 typed
+ *       fail、缺 owner typed fail、合法声明通过。</li>
+ * </ul>
+ */
+public class TestGraphIRContracts {
+
+    @Test
+    public void graphRequirementMirrorsStreamRequirementFully() {
+        StreamRequirement[] legacy = StreamRequirement.values();
+        GraphRequirement[] graph = GraphRequirement.values();
+        assertEquals(legacy.length, graph.length,
+                "GraphRequirement must cover StreamRequirement's FULL enum (WI2)");
+        for (int i = 0; i < legacy.length; i++) {
+            assertEquals(legacy[i].name(), graph[i].name(),
+                    "enum value #" + i + " must mirror by name AND declaration order");
+        }
+    }
+
+    @Test
+    public void canonicalRequirementsDedupAndSortByDeclarationOrder() {
+        List<GraphRequirement> canonical = GraphIRContracts.canonicalRequirements(Arrays.asList(
+                GraphRequirement.AT_LEAST_ONCE,
+                GraphRequirement.STATEFUL_PROCESSING,
+                GraphRequirement.AT_LEAST_ONCE));
+        assertEquals(Arrays.asList(GraphRequirement.STATEFUL_PROCESSING,
+                        GraphRequirement.AT_LEAST_ONCE),
+                canonical, "dedup + declaration order");
+    }
+
+    @Test
+    public void unknownRequirementNameFailsTyped() {
+        StreamException ex = assertThrows(StreamException.class,
+                () -> GraphIRContracts.parseRequirement("NOT_A_REQUIREMENT"));
+        assertTrue(String.valueOf(ex.getParams().get("detail")).contains("unknown StreamRequirement name"),
+                "typed error names the unknown value: " + ex.getParams().get("detail"));
+    }
+
+    @Test
+    public void incompatibleGuaranteeCombinationFailsTyped() {
+        StreamException ex = assertThrows(StreamException.class,
+                () -> GraphIRContracts.validateRequirements(Arrays.asList(
+                        GraphRequirement.STRICT_EXACTLY_ONCE, GraphRequirement.AT_LEAST_ONCE)));
+        assertTrue(String.valueOf(ex.getParams().get("detail")).contains("mutually exclusive"),
+                "typed error names the exclusivity rule: " + ex.getParams().get("detail"));
+    }
+
+    @Test
+    public void checkpointKindWithoutDurableBaseFailsTyped() {
+        StreamException ex = assertThrows(StreamException.class,
+                () -> GraphIRContracts.validateRequirements(List.of(
+                        GraphRequirement.INCREMENTAL_CHECKPOINT)));
+        assertTrue(String.valueOf(ex.getParams().get("detail")).contains("DURABLE_CHECKPOINT"),
+                "typed error names the missing prerequisite: " + ex.getParams().get("detail"));
+    }
+
+    @Test
+    public void legacyModelRequirementsAreOnlyAProjectionOfIR() {
+        GraphIR ir = new GraphIR();
+        ir.setRequirements(GraphIRContracts.canonicalRequirements(Arrays.asList(
+                GraphRequirement.TWO_PHASE_COMMIT_SINK, GraphRequirement.DURABLE_CHECKPOINT)));
+        List<StreamRequirement> projected = GraphIRContracts.projectRequirements(ir);
+        assertEquals(Arrays.asList(StreamRequirement.DURABLE_CHECKPOINT,
+                        StreamRequirement.TWO_PHASE_COMMIT_SINK),
+                projected, "IR is the source; legacy model is the projection target");
+    }
+
+    @Test
+    public void stateDeclContractPositiveAndNegative() {
+        GraphIR ir = new GraphIR();
+        GraphNode node = new GraphNode();
+        node.setId("agg");
+        node.setKind("window-aggregate");
+        ir.getOperators().add(node);
+
+        GraphStateDecl state = new GraphStateDecl();
+        state.setName("order-agg-state");
+        state.setKind("REDUCING");
+        state.setScope("KEYED");
+        state.setOwner("agg");
+        ir.getStates().add(state);
+        GraphIRContracts.validateStateDecls(ir);
+
+        // dangling owner reference → typed fail
+        state.setOwner("no-such-node");
+        StreamException dangling = assertThrows(StreamException.class,
+                () -> GraphIRContracts.validateStateDecls(ir));
+        assertTrue(String.valueOf(dangling.getParams().get("detail")).contains("dangling state reference"),
+                () -> "typed error: " + dangling.getParams().get("detail"));
+        state.setOwner("agg");
+
+        // unknown scope → typed fail
+        state.setScope("SOMEWHERE");
+        StreamException scope = assertThrows(StreamException.class,
+                () -> GraphIRContracts.validateStateDecls(ir));
+        assertTrue(String.valueOf(scope.getParams().get("detail")).contains("unknown scope"),
+                () -> "typed error: " + scope.getParams().get("detail"));
+        state.setScope(null);
+
+        // missing owner → typed fail
+        state.setOwner(null);
+        StreamException missingOwner = assertThrows(StreamException.class,
+                () -> GraphIRContracts.validateStateDecls(ir));
+        assertTrue(String.valueOf(missingOwner.getParams().get("detail")).contains("owner node reference"),
+                () -> "typed error: " + missingOwner.getParams().get("detail"));
+
+        // duplicate name → typed fail
+        state.setOwner("agg");
+        GraphStateDecl twin = new GraphStateDecl();
+        twin.setName("order-agg-state");
+        twin.setOwner("agg");
+        ir.getStates().add(twin);
+        StreamException duplicate = assertThrows(StreamException.class,
+                () -> GraphIRContracts.validateStateDecls(ir));
+        assertTrue(String.valueOf(duplicate.getParams().get("detail")).contains("duplicate state decl name"),
+                () -> "typed error: " + duplicate.getParams().get("detail"));
+    }
+
+    @Test
+    public void structuralParamClassificationVersionIsPinned() {
+        assertEquals(1, StructuralParamClassification.CLASSIFICATION_VERSION,
+                "classification table version — any category change must bump this "
+                        + "and the fingerprint hashFaceVersion (WI4)");
+    }
+
+    @Test
+    public void connectorParamClassification() {
+        // 恢复位点/提交边界类 → STRUCTURAL
+        assertEquals(StructuralParamClassification.Category.STRUCTURAL,
+                StructuralParamClassification.classify("kafka", "topic", true, false));
+        assertEquals(StructuralParamClassification.Category.STRUCTURAL,
+                StructuralParamClassification.classify("kafka", "startOffset", true, false));
+        assertEquals(StructuralParamClassification.Category.STRUCTURAL,
+                StructuralParamClassification.classify("jdbc", "ledgerNamespace", false, true));
+        // 连接/凭据类 → EXCLUDED（不进入指纹）
+        assertEquals(StructuralParamClassification.Category.EXCLUDED,
+                StructuralParamClassification.classify("kafka", "bootstrapServers", true, false));
+        assertEquals(StructuralParamClassification.Category.EXCLUDED,
+                StructuralParamClassification.classify("jdbc", "password", false, true));
+        // 无法归类 → UNKNOWN（有状态 kind 上调用方必须 typed fail）
+        assertEquals(StructuralParamClassification.Category.UNKNOWN,
+                StructuralParamClassification.classify("kafka", "someNovelParam", true, false));
+    }
+
+    @Test
+    public void joinStructuralParamsClassified() {
+        assertEquals(StructuralParamClassification.Category.STRUCTURAL,
+                StructuralParamClassification.classify("join", "windowMs", false, false));
+        assertEquals(StructuralParamClassification.Category.STRUCTURAL,
+                StructuralParamClassification.classify("equi-join", "timeoutMs", false, false));
+        assertEquals(StructuralParamClassification.Category.EXCLUDED,
+                StructuralParamClassification.classify("join", "bean", false, false));
+        assertNotNull(StructuralParamClassification.structuralWhitelist("equi-join"));
+    }
+}

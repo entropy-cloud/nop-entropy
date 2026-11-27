@@ -53,6 +53,12 @@ public class GraphNode {
     private WindowSpec window;
 
     /**
+     * WI2 重开契约：join 结构参数 typed spec（窗口/超时改变 join 匹配与状态布局，
+     * design §3.3 结构参数投影规则）；null 表示非 join 算子。
+     */
+    private JoinSpec join;
+
+    /**
      * 引用的状态声明名（对应 {@link GraphIR#getStates()} 中的 name）。
      */
     private List<String> states = new ArrayList<>();
@@ -127,6 +133,14 @@ public class GraphNode {
 
     public void setWindow(WindowSpec window) {
         this.window = window;
+    }
+
+    public JoinSpec getJoin() {
+        return join;
+    }
+
+    public void setJoin(JoinSpec join) {
+        this.join = join;
     }
 
     public List<String> getStates() {

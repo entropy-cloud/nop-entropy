@@ -58,6 +58,15 @@ public class GraphIR {
     private List<GraphStateDecl> states = new ArrayList<>();
 
     /**
+     * WI2 重开契约：运行需求纯枚举集合（{@link GraphRequirement}）——运行需求的唯一
+     * canonical 集合。去重后按枚举声明顺序规范化；未知枚举名（字符串边界）与无法
+     * 满足的组合 typed fail（校验入口 {@code io.nop.stream.core.model.GraphIRContracts}）。
+     * {@code StreamModel}/{@code StreamComponents} 的需求列表只能由本集合投影，
+     * 不得独立校验后覆盖。
+     */
+    private List<GraphRequirement> requirements = new ArrayList<>();
+
+    /**
      * CEP 模式 spec（归一化后的 NFA 描述）；一个 CEP 节点可携带多个 pattern 并各自输出命名流。
      */
     private List<GraphPatternSpec> patterns = new ArrayList<>();
@@ -113,6 +122,14 @@ public class GraphIR {
 
     public void setStates(List<GraphStateDecl> states) {
         this.states = states;
+    }
+
+    public List<GraphRequirement> getRequirements() {
+        return requirements;
+    }
+
+    public void setRequirements(List<GraphRequirement> requirements) {
+        this.requirements = requirements;
     }
 
     public List<GraphPatternSpec> getPatterns() {
