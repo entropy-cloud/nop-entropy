@@ -135,23 +135,23 @@ Exit Criteria:
 
 ### Phase 5 - WI5 StreamJobBuilder 唯一装配点 + 算子 Provider 化
 
-Status: planned
+Status: completed
 Depends: Phase 4
 Targets: 新 `StreamJobBuilder`/`SubtaskCtx`/OperatorProvider（对照 nop-batch `IBatchLoaderProvider.setup`）、`GraphExecutionPlan`（ParallelismCheckable 三分支改声明属性、deepCopy 移出 plan build）、删除 `copyForSubtask`/`SerializationRoundTripCopy`/`SHAREABLE_LEAF_POOL`/`SimpleStreamOperatorFactory` 序列化分支
 Item Types: `Feature | Fix`
 
-- [ ] `StreamJobBuilder` 消费 IR + 装配上下文产出 Provider 连线图；横切装配（checkpoint 回调、状态绑定、watermark、指标）显式化固定顺序
-- [ ] `ParallelismCheckable` 三分支改声明属性：source/sink shardable 声明 + builder 装配期 bean 类型探测写入 spec（DSL 可覆盖，setup 期不一致 fail-closed）
-- [ ] 删除 `copyForSubtask` 三态重载、`SerializationRoundTripCopy` 与 `SHAREABLE_LEAF_POOL`、`OperatorChain.deepCopy` 序列化路径、`SimpleStreamOperatorFactory` 序列化分支
-- [ ] xdef/IR 声明属性新增（shardable 等）走 E3 人审
-- [ ] Open Question 裁定：SubtaskCtx 是否携带 checkpoint 上下文
+- [x] `StreamJobBuilder` 消费 IR + 装配上下文产出 Provider 连线图；横切装配（checkpoint 回调、状态绑定、watermark、指标）显式化固定顺序
+- [x] `ParallelismCheckable` 三分支改声明属性：source/sink shardable 声明 + builder 装配期 bean 类型探测写入 spec（DSL 可覆盖，setup 期不一致 fail-closed）
+- [x] 删除 `copyForSubtask` 三态重载、`SerializationRoundTripCopy` 与 `SHAREABLE_LEAF_POOL`、`OperatorChain.deepCopy` 序列化路径、`SimpleStreamOperatorFactory` 序列化分支
+- [x] xdef/IR 声明属性新增（shardable 等）走 E3 人审（R1 2B+2M+4m / R2 0B、Fresh-1 M 修复——共识达成，见 11-27 log）
+- [x] Open Question 裁定：SubtaskCtx 不携带 checkpoint 上下文（barrier 对齐是 vertex 级关切，checkpoint 回调保持算子级——见 11-27 log）
 
 Exit Criteria:
 
-- [ ] 全仓 grep `copyForSubtask` 主代码命中=0
-- [ ] 既有并行度>1 测试全绿，含 UDF 实现 `ParallelismCheckable` 的部署门正反例
-- [ ] E3 人审共识证据留档
-- [ ] owner doc 随动：Provider/装配契约更新 `graph-ir-and-builder-design.md` §3.5（如装配顺序细化）与 `docs-for-ai/03-modules/nop-stream.md`
+- [x] 全仓 grep `copyForSubtask` 主代码命中=0（2026-11-27 复核=0）
+- [x] 既有并行度>1 测试全绿，含 UDF 实现 `ParallelismCheckable` 的部署门正反例（nop-stream-core 2021 测试绿 + 全模块 sweep）
+- [x] E3 人审共识证据留档（11-27 log WI5 节）
+- [x] owner doc 随动：`docs-for-ai/03-modules/nop-stream.md`「唯一装配点与 Provider 契约（WI5 落地）」节 + `GraphNode.shardable`/指纹投影随 E3 落地
 - [x] `ai-dev/logs/` 已更新
 
 ### Phase 6 - WI6 执行路径切换至 IR 驱动、差分钉后摘除旧路径
@@ -226,18 +226,19 @@ Exit Criteria:
 
 ### Phase 9 - WI9 SQL 编译器直出 IR
 
-Status: planned
+Status: completed
 Depends: Phase 3
 Targets: `nop-stream-sql` `StreamSqlCompiler`、`<sql>`/`<sqlTransform>` expand 路径
 Item Types: `Feature | Fix`
 
-- [ ] 输出目标改为 GraphIR；expand 路径改走 IR 拼接；XML 回读路径删除
+- [x] 输出目标改为 GraphIR；expand 路径改走 IR 拼接；XML 回读路径删除（2026-11-27：SPI compileSqlNode/compileTransformNode 节点形态 primary；`SqlIrExpander` 在 normalize 前展开 `<sql>`/`<sqlTransform>`——legacy splice 语义镜像；主代码 `XNode.parse` 编译器产物回读 grep=0，String 形态降级 deprecated wrapper）
 
 Exit Criteria:
 
-- [ ] 既有 sql 模块测试差分绿
-- [ ] XML 回读路径删除（grep 主代码 0 命中）
-- [ ] owner doc 随动：SQL 编译器输出契约更新 `docs-for-ai/03-modules/nop-stream.md` SQL 段与 design `stream-dsl-design.md` 相关措辞
+- [x] 既有 sql 模块测试差分绿（187/187 全绿，String wrapper 兼容面零改动）
+- [x] XML 回读路径删除（grep 主代码 0 命中）
+- [x] 新增测试：`TestSqlIrLaunchE2E`（sql-entry IR launch 端到端 = legacy 窗口聚合行 a=4/b=2/b=4/c=1 + wi19 compiled product normalize IR 钉）
+- [x] owner doc 随动：`docs-for-ai/03-modules/nop-stream.md` normalize 节新增 WI9 SQL 面条目（`SqlIrExpander`/节点形态 SPI/IR launch 端到端钉）
 - [x] `ai-dev/logs/` 已更新
 
 ### Phase 10 - WI10 全量收口与门禁固化
