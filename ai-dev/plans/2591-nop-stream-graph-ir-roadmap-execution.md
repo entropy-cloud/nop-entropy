@@ -158,6 +158,21 @@ Exit Criteria:
 
 Status: in progress
 Implementation Slice Map（2026-11-27 调研落档；切片完成状态见下）:
+- S-E1 fraud S1 IR launch E2E：**已完成**（TestS1IrLaunchE2E 绿；normalize keyBy 扇出/虚拟 window/bean 参数面三补全；
+  UserHistoryEnricher PerSubtaskFactory；assignerFor canonical 映射——均见 11-27 log）。
+  ungated S1 legacy E2E 88+ 绿确认零回归；gated 4 场景 multi-jvm infra 不可本地执行（watch-only）。
+- S-E2 摘除：**进行中**——执行面设计盘点（2026-11-27）：
+  ① DataStream API 直出 IR（WI3 裁定收尾）：DataStream/KeyedStream/WindowedStream/SingleOutputStreamOperator
+  四 Impl 共 2232 行，各方法体内经 GraphIRBuilder 产出 IR 节点（函数对象经 AssemblyContext.functionById 绑定），
+  env.execute 只消费 IR→IrJobGraphCompiler JobGraph；
+  ② env.execute 摘除 compilePlans/buildStreamModel/populateStreamModel（StreamExecutionEnvironment:418-484/:577/:899）；
+  ③ checkpoint/distributed 面：executeWithCheckpointEngine 改 IR 指纹 choke point（S-C 已落）+
+  PartitionedPlan 输入改 IR+装配结果；RemoteTaskDeploySupport/JobCoordinatorMain/OpsJobManager 消费面随动；
+  ④ dagTopologyHash 生产面清零（StreamModel.computeFingerprint/StreamModelFingerprint 新产出废止；
+  v1 恢复门对 legacy manifest 保留）+ 测试面（TestEpochManifestPersistence:138/TestCheckpointManifestChecksum:78/
+  TestStreamModelDeltaFingerprint）；⑤ WI4 迁移清单 #5–#10 销号（IR 顶点键已是 node id，legacy 侧随摘除消失）。
+  语料迁移：119 个 env.execute 测试文件（106 经 StreamModelDslBuilder——builder 内部补 IR 编译后行为不变；
+  其余为 core DataStream 编程面测试）。
 - S-A 编译链：`IrJobGraphCompiler`——**已完成**（FORWARD/HASH 融合、keyBy KeySelectorPartitioner 路由、
   shardable 声明门、JobVertex.fromProvider、env.executeCompiledJobGraph seam、
   registerEdgePartitioner/多入边保留）
