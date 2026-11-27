@@ -94,6 +94,11 @@ public final class IrStreamLauncher {
         AssemblyContext launchCtx = decorating(ctx);
         // bind compiled functions onto the DECORATED context (it wraps, not shares,
         // the caller's functionById/patternXml maps)
+        if (compiledModel != null) {
+            // WI7: adjacent edge schema compatibility on the compiled model's
+            // declared edges (same DSL build face as the legacy builder path)
+            io.nop.stream.flow.validate.StreamEdgeSchemaValidator.validate(compiledModel);
+        }
         if (compiledModel != null && compiledModel.getTransforms() != null) {
             for (io.nop.stream.flow.model.StreamTransformModel t : compiledModel.getTransforms()) {
                 // the xpl-function kinds carry their compiled body on getSource()

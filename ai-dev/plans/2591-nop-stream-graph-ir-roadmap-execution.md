@@ -191,18 +191,18 @@ Exit Criteria:
 
 ### Phase 7 - WI7 边 schema 构建期校验（渐进）
 
-Status: planned
+Status: completed
 Depends: Phase 3
 Targets: `<schema>` 接入普通管道边、兼容性校验器
 Item Types: `Feature`
 
-- [ ] 相邻边 schema 兼容性校验「有 schema 才校验」，形态对照 batch `.source(model)` 定位 + typed fail-fast
+- [x] 相邻边 schema 兼容性校验「有 schema 才校验」，形态对照 batch `.source(model)` 定位 + typed fail-fast（StreamEdgeSchemaValidator：原始声明面 in×out 全组合、outputTag/自环排除；builder build() + IR launch compiled-model 双入口；E3 R1/R2 共识 0B 0M——R1 2M 配对规则与挂载点裁定全落地，R2 3m 处置）
 
 Exit Criteria:
 
-- [ ] schema 不兼容 DSL 构建期报错带定位（测试入库）
-- [ ] 无 schema 管道零行为变化（既有测试不改动全绿）
-- [ ] owner doc 随动：`docs-for-ai/03-modules/nop-stream.md` schema 声明段（如已有描述则核改；否则 `No owner-doc update required` + 理由）
+- [x] schema 不兼容 DSL 构建期报错带定位（测试入库：TestEdgeSchemaValidation 6 场景——incompat 带边对+transform 锚定/缺字段点名/单侧声明跳过/悬空 id fail-fast/兼容对构建通过/IR 面同契约）
+- [x] 无 schema 管道零行为变化（flow 347 全绿，既有测试零改动）
+- [x] owner doc 随动：`docs-for-ai/03-modules/nop-stream.md` 新增「边 schema 声明（WI7）」条目 + stream.xdef 注释含演进约束（schema 入状态布局则须入 hash face 升位 ir-fp）
 - [x] `ai-dev/logs/` 已更新
 
 ### Phase 8 - WI8 DSL v2 词汇表

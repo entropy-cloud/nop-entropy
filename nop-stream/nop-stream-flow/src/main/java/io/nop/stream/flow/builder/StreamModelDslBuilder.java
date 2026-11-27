@@ -266,6 +266,8 @@ public final class StreamModelDslBuilder {
         }
         applyCheckpointConfig(env);
         failFastOnUnsupportedRegistries();
+        // WI7 (graph-ir roadmap): adjacent edge schema compatibility — 有 schema 才校验
+        io.nop.stream.flow.validate.StreamEdgeSchemaValidator.validate(model);
         // WI12 (plan 2358): the declared environment profile applies to THIS build
         // (needs the live env instance for setDeploymentMode).
         validateEnvironments(env);

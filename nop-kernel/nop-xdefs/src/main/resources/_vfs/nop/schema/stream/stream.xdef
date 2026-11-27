@@ -284,10 +284,18 @@ StreamModel → StreamGraph → JobGraph → PartitionedPlan → DeploymentPlan
     <!-- ==================== 边（DAG 边，数据流向） ==================== -->
 
     <edges xdef:key-attr="id" xdef:body-type="list">
+        <!-- WI7（graph-ir roadmap）：schema 引用 <schemas>/<schema id> 注册表 entry——
+             可选声明；声明后与相邻边（同顶点的另一侧）在构建期做字段兼容性校验
+             「有 schema 才校验」（StreamEdgeSchemaValidator，typed fail-fast 带定位）；
+             不入 IR 执行面（校验期关注点，非运行时数据）；校验在 DSL 构建面（xdef 解析后的
+             bean model 可得处）执行，按原始声明边配对——keyBy 摊平派生边不参与校验面。
+             演进约束：若未来 schema 声明参与状态布局推导（如按边 schema 生成 valueSchema），
+             则升格为结构面，必须进入 GraphIRFingerprint hash face 并升位 ir-fp 版本。 -->
         <edge id="!string" from="!string" to="!string"
               partition="!enum:io.nop.stream.core.execution.plan.PartitionPolicy=FORWARD"
               keyExpr="expr"
               outputTag="string"
+              schema="string"
               flowControlPolicy="enum:io.nop.stream.core.execution.flow.FlowControlPolicy"
               queueCapacity="int" receiveWindow="int" packetSize="int"
               xdef:name="StreamEdgeModel">
