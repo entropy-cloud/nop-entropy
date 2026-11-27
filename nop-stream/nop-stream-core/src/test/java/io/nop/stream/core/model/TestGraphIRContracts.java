@@ -193,10 +193,10 @@ public class TestGraphIRContracts {
     public void structuralWhitelistMatchesClassifyFamily() {
         // E3 R1 F1: whitelist and classify MUST use the same family matcher —
         // "equi-join" previously classified STRUCTURAL but whitelisted nothing.
-        assertEquals(StructuralParamClassification.structuralWhitelist("equi-join"),
-                StructuralParamClassification.structuralWhitelist("join"),
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.structuralWhitelist("equi-join"),
+                io.nop.stream.core.model.graph.StructuralParamClassification.structuralWhitelist("join"),
                 "family matcher is uniform across kind spellings");
-        assertTrue(StructuralParamClassification.structuralWhitelist("equi-join")
+        assertTrue(io.nop.stream.core.model.graph.StructuralParamClassification.structuralWhitelist("equi-join")
                         .contains("windowMs"),
                 "equi-join whitelist must carry the structural join params");
     }
@@ -235,7 +235,7 @@ public class TestGraphIRContracts {
 
     @Test
     public void structuralParamClassificationVersionIsPinned() {
-        assertEquals(1, StructuralParamClassification.CLASSIFICATION_VERSION,
+        assertEquals(1, io.nop.stream.core.model.graph.StructuralParamClassification.CLASSIFICATION_VERSION,
                 "classification table version — any category change must bump this "
                         + "and the fingerprint hashFaceVersion (WI4)");
     }
@@ -243,30 +243,30 @@ public class TestGraphIRContracts {
     @Test
     public void connectorParamClassification() {
         // 恢复位点/提交边界类 → STRUCTURAL
-        assertEquals(StructuralParamClassification.Category.STRUCTURAL,
-                StructuralParamClassification.classify("kafka", "topic", true, false));
-        assertEquals(StructuralParamClassification.Category.STRUCTURAL,
-                StructuralParamClassification.classify("kafka", "startOffset", true, false));
-        assertEquals(StructuralParamClassification.Category.STRUCTURAL,
-                StructuralParamClassification.classify("jdbc", "ledgerNamespace", false, true));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("kafka", "topic", true, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("kafka", "startOffset", true, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("jdbc", "ledgerNamespace", false, true));
         // 连接/凭据类 → EXCLUDED（不进入指纹）
-        assertEquals(StructuralParamClassification.Category.EXCLUDED,
-                StructuralParamClassification.classify("kafka", "bootstrapServers", true, false));
-        assertEquals(StructuralParamClassification.Category.EXCLUDED,
-                StructuralParamClassification.classify("jdbc", "password", false, true));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.EXCLUDED,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("kafka", "bootstrapServers", true, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.EXCLUDED,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("jdbc", "password", false, true));
         // 无法归类 → UNKNOWN（有状态 kind 上调用方必须 typed fail）
-        assertEquals(StructuralParamClassification.Category.UNKNOWN,
-                StructuralParamClassification.classify("kafka", "someNovelParam", true, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.UNKNOWN,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("kafka", "someNovelParam", true, false));
     }
 
     @Test
     public void joinStructuralParamsClassified() {
-        assertEquals(StructuralParamClassification.Category.STRUCTURAL,
-                StructuralParamClassification.classify("join", "windowMs", false, false));
-        assertEquals(StructuralParamClassification.Category.STRUCTURAL,
-                StructuralParamClassification.classify("equi-join", "timeoutMs", false, false));
-        assertEquals(StructuralParamClassification.Category.EXCLUDED,
-                StructuralParamClassification.classify("join", "bean", false, false));
-        assertNotNull(StructuralParamClassification.structuralWhitelist("equi-join"));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("join", "windowMs", false, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("equi-join", "timeoutMs", false, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.EXCLUDED,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("join", "bean", false, false));
+        assertNotNull(io.nop.stream.core.model.graph.StructuralParamClassification.structuralWhitelist("equi-join"));
     }
 }

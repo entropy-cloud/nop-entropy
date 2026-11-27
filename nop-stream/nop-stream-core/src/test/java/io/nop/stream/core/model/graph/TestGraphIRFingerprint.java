@@ -2,6 +2,9 @@ package io.nop.stream.core.model.graph;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -163,5 +166,147 @@ class TestGraphIRFingerprint {
         s.setKeySchema("string");
         s.setValueSchema(valueType);
         return s;
+    }
+
+    // ==================== WI4 重开契约正反例（ir-fp-3 新哈希面） ====================
+
+    /** join window/timeout（JoinSpec typed spec）变化 → 指纹变（状态布局/匹配边界变化）。 */
+    @Test
+    void joinWindowAndTimeoutChangesFingerprint() {
+        GraphIR a = joinIR(5000L, 1000L);
+        GraphIR windowChanged = joinIR(8000L, 1000L);
+        GraphIR timeoutChanged = joinIR(5000L, 3000L);
+        assertNotEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(windowChanged),
+                "join window change must change the fingerprint");
+        assertNotEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(timeoutChanged),
+                "join timeout change must change the fingerprint");
+    }
+
+    /** join 结构之外的引用面变化（bean）→ 指纹不变。 */
+    @Test
+    void joinBeanChangeKeepsFingerprint() {
+        GraphIR a = joinIR(5000L, 1000L);
+        GraphIR b = joinIR(5000L, 1000L);
+        b.getOperators().get(0).getParams().put("bean", "otherJoinFn");
+        assertEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(b),
+                "bean reference is not structural");
+    }
+
+    /** CEP pattern 规范化投影变化 → 指纹变。 */
+    @Test
+    void patternChangeChangesFingerprint() {
+        GraphIR a = base();
+        GraphIR b = base();
+        GraphPatternSpec p = new GraphPatternSpec();
+        p.setId("p1");
+        p.setOperatorId("cep1");
+        p.getSpec().put("within", "10s");
+        a.getPatterns().add(p);
+        GraphPatternSpec p2 = new GraphPatternSpec();
+        p2.setId("p1");
+        p2.setOperatorId("cep1");
+        p2.getSpec().put("within", "30s");
+        b.getPatterns().add(p2);
+        assertNotEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(b),
+                "pattern NFA structural projection (within) must enter the hash face");
+    }
+
+    /** source 恢复位点参数（topic/分区/起始 offset）变化 → 指纹变；连接地址/凭据 → 不变。 */
+    @Test
+    void sourceRecoveryParamsChangeFingerprintButConnectionParamsDoNot() {
+        GraphIR a = base();
+        a.getSources().get(0).getParams().put("params", new java.util.TreeMap<>(Map.of(
+                "topic", "orders", "bootstrapServers", "k1:9092", "password", "secret")));
+        GraphIR sameConnection = base();
+        sameConnection.getSources().get(0).getParams().put("params", new java.util.TreeMap<>(Map.of(
+                "topic", "orders", "bootstrapServers", "k2:9092", "password", "rotated")));
+        GraphIR topicChanged = base();
+        topicChanged.getSources().get(0).getParams().put("params", new java.util.TreeMap<>(Map.of(
+                "topic", "orders-v2", "bootstrapServers", "k1:9092", "password", "secret")));
+        GraphIR offsetChanged = base();
+        offsetChanged.getSources().get(0).getParams().put("params", new java.util.TreeMap<>(Map.of(
+                "topic", "orders", "bootstrapServers", "k1:9092", "password", "secret",
+                "startOffset", "earliest")));
+
+        assertEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(sameConnection),
+                "connection address / credential rotation must NOT change the fingerprint");
+        assertNotEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(topicChanged),
+                "topic (recovery position) change must change the fingerprint");
+        assertNotEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(offsetChanged),
+                "start offset change must change the fingerprint");
+    }
+
+    /** 状态 TTL 变化 → 指纹不变（运行时调优）；state schema 变化 → 指纹变（既有钉）。 */
+    @Test
+    void ttlChangeKeepsFingerprint() {
+        GraphIR a = base();
+        GraphStateDecl s = new GraphStateDecl();
+        s.setName("st");
+        s.setKind("MAP");
+        s.setScope("KEYED");
+        s.setOwner("map1");
+        s.setTtlMs(1000L);
+        a.getStates().add(s);
+        GraphIR b = base();
+        GraphStateDecl s2 = new GraphStateDecl();
+        s2.setName("st");
+        s2.setKind("MAP");
+        s2.setScope("KEYED");
+        s2.setOwner("map1");
+        s2.setTtlMs(9999L);
+        b.getStates().add(s2);
+        assertEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(b),
+                "TTL is runtime tuning — not in the hash face");
+    }
+
+    /** requirements 变化 → 指纹变（声明语义面）。 */
+    @Test
+    void requirementsChangeChangesFingerprint() {
+        GraphIR a = base();
+        a.setRequirements(new java.util.ArrayList<>(List.of(GraphRequirement.DURABLE_CHECKPOINT)));
+        GraphIR b = base();
+        b.setRequirements(new java.util.ArrayList<>(List.of(
+                GraphRequirement.DURABLE_CHECKPOINT, GraphRequirement.UNALIGNED_CHECKPOINT)));
+        assertNotEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(b),
+                "requirements are a declared semantic face");
+    }
+
+    /** 有状态 kind 上的不可分类参数 fail-closed（禁止以"当前未投影"放行恢复）。 */
+    @Test
+    void unknownParamOnStatefulKindFailsClosed() {
+        GraphIR ir = base();
+        GraphNode agg = new GraphNode();
+        agg.setId("win");
+        agg.setKind("window-aggregate");
+        agg.getParams().put("someNovelLayoutParam", "1");
+        ir.getOperators().add(agg);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> GraphIRFingerprint.of(ir),
+                "unclassifiable param on a stateful kind must fail closed");
+    }
+
+    /** 无状态 kind 上的未知参数不 fail（仅排除不入哈希）。 */
+    @Test
+    void unknownParamOnStatelessKindIsExcludedNotFatal() {
+        GraphIR a = base();
+        a.getOperators().get(0).getParams().put("novelTuning", "1");
+        GraphIR b = base();
+        b.getOperators().get(0).getParams().put("novelTuning", "2");
+        assertEquals(GraphIRFingerprint.of(a), GraphIRFingerprint.of(b),
+                "unknown param on a stateless kind is excluded (not part of the face)");
+    }
+
+    private GraphIR joinIR(Long windowMs, Long timeoutMs) {
+        GraphIR ir = base();
+        GraphNode join = new GraphNode();
+        join.setId("ej");
+        join.setKind("equi-join");
+        join.getParams().put("bean", "joinFn");
+        JoinSpec joinSpec = new JoinSpec();
+        joinSpec.setWindowMs(windowMs);
+        joinSpec.setTimeoutMs(timeoutMs);
+        join.setJoin(joinSpec);
+        ir.getOperators().add(join);
+        return ir;
     }
 }

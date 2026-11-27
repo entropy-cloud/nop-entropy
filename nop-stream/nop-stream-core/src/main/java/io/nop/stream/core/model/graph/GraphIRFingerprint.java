@@ -17,18 +17,23 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * IR 指纹 v2（graph-ir roadmap WI4；design §3.3）。
+ * IR 指纹 v3（graph-ir roadmap WI4；design §3.3）。
  *
  * <p>{@code GraphIRFingerprint = SHA-256(canonicalJson(hashFace))}——hash face 是
  * GraphIR 的**结构投影**，只含 design §3.3 规定的语义结构面：
  * <ul>
  *   <li>拓扑：节点 id + kind + 并行度声明 + 边集（from/to/partitioning/outputTag）；</li>
  *   <li>keying；窗口声明（窗口参数决定状态布局——duration 变化即状态不兼容）；</li>
- *   <li>states schema（name/kind/keySchema/valueSchema，ttl 为运行时调优不入哈希）；</li>
- *   <li>sink/source 的声明式 participant / commitProtocol 标志。</li>
+ *   <li>states schema（name/kind/keySchema/valueSchema，ttl 为运行时调优不入哈希）+
+ *       稳定排序的节点状态名引用；</li>
+ *   <li>sink/source 的声明式 participant / commitProtocol / consistencyCapability
+ *       与按 connector kind 版本化白名单投影的恢复/提交语义参数（连接地址/凭据不入）；</li>
+ *   <li>CEP patterns（id/operatorId/output + 规范化 NFA 结构投影）；</li>
+ *   <li>join 结构参数 typed spec（windowMs/timeoutMs）；</li>
+ *   <li>规范排序的 requirements。</li>
  * </ul>
  * **不参与哈希**：bean 名与 xpl 源码（逻辑变更 ≠ 结构变更——换实现不换结构时状态可续）、
- * 边流控/容量等部署调优参数、lifecycle 回调、连接器参数。
+ * 边流控/容量等部署调优参数、lifecycle 回调、连接地址/凭据/网络参数、状态 TTL。
  *
  * <p>摘要算法取 SHA-256（恢复兼容门判据：碰撞后果是静默状态损坏，需全宽抗意外碰撞；
  * MessageDigest 规范保证跨 JVM/版本逐字节稳定）。指纹为不可变数据，构建时算一次。
@@ -42,8 +47,11 @@ public class GraphIRFingerprint {
      * 哈希面结构版本。投影字段集变化时必须升位——与旧指纹显式不兼容。
      * ir-fp-2：WI5 新增节点级 {@code shardable} 声明投影（声明影响部署合法性，
      * 与并行度同级；null = 未声明，不投影）。
+     * ir-fp-3（WI4 重开契约）：patterns 规范化投影、join 结构参数 typed spec、
+     * 稳定排序状态名引用、requirements、source/sink consistencyCapability 与按 kind
+     * 白名单投影的恢复/提交语义参数进入哈希面。与 ir-fp-2 显式不兼容。
      */
-    public static final String HASH_FACE_VERSION = "ir-fp-2";
+    public static final String HASH_FACE_VERSION = "ir-fp-3";
 
     private final String hashFaceVersion;
     private final String digest;
@@ -113,8 +121,20 @@ public class GraphIRFingerprint {
             }
             if (n.getWindow() != null)
                 o.put("window", n.getWindow());
-            if (!n.getStates().isEmpty())
-                o.put("states", new ArrayList<>(n.getStates()));
+            if (!n.getStates().isEmpty()) {
+                List<String> stateRefs = new ArrayList<>(n.getStates());
+                stateRefs.sort(String::compareTo);
+                o.put("states", stateRefs);
+            }
+            if (n.getJoin() != null) {
+                Map<String, Object> j = new TreeMap<>();
+                j.put("windowMs", n.getJoin().getWindowMs());
+                j.put("timeoutMs", n.getJoin().getTimeoutMs());
+                o.put("join", j);
+            }
+            Map<String, Object> structural = structuralParams(n.getKind(), n.getParams());
+            if (!structural.isEmpty())
+                o.put("structuralParams", structural);
             o.put("inputs", new ArrayList<>(n.getInputs()));
             o.put("outputs", new ArrayList<>(n.getOutputs()));
             operators.add(o);
@@ -145,6 +165,12 @@ public class GraphIRFingerprint {
             k.put("parallelism", s.getParallelism());
             k.put("participant", s.isParticipant());
             k.put("commitProtocol", s.getCommitProtocol());
+            Object capability = s.getParams().get("consistencyCapability");
+            if (capability != null)
+                k.put("consistencyCapability", capability);
+            Map<String, Object> structural = connectorParams(s.getConnector(), s.getParams(), false);
+            if (!structural.isEmpty())
+                k.put("structuralParams", structural);
             sinks.add(k);
         }
         face.put("sinks", sinks);
@@ -155,9 +181,33 @@ public class GraphIRFingerprint {
             k.put("id", s.getId());
             k.put("parallelism", s.getParallelism());
             k.put("shardable", s.isShardable());
+            Object capability = s.getParams().get("consistencyCapability");
+            if (capability != null)
+                k.put("consistencyCapability", capability);
+            Map<String, Object> structural = connectorParams(s.getConnector(), s.getParams(), true);
+            if (!structural.isEmpty())
+                k.put("structuralParams", structural);
             sources.add(k);
         }
         face.put("sources", sources);
+
+        List<Map<String, Object>> patterns = new ArrayList<>();
+        for (GraphPatternSpec p : sorted(ir.getPatterns(), GraphPatternSpec::getId)) {
+            Map<String, Object> k = new TreeMap<>();
+            k.put("id", p.getId());
+            k.put("operatorId", p.getOperatorId());
+            k.put("output", p.getOutput());
+            k.put("spec", new TreeMap<>(p.getSpec()));
+            patterns.add(k);
+        }
+        face.put("patterns", patterns);
+
+        List<String> requirementNames = new ArrayList<>();
+        for (GraphRequirement r : ir.getRequirements()) {
+            requirementNames.add(r.name());
+        }
+        requirementNames.sort(String::compareTo);
+        face.put("requirements", requirementNames);
 
         List<Map<String, Object>> stateDecls = new ArrayList<>();
         for (GraphStateDecl s : sorted(ir.getStates(), GraphStateDecl::getName)) {
@@ -265,6 +315,77 @@ public class GraphIRFingerprint {
     private static <T> List<T> sorted(List<T> list, java.util.function.Function<T, String> key) {
         List<T> out = new ArrayList<>(list);
         out.sort(java.util.Comparator.comparing(key));
+        return out;
+    }
+
+    /**
+     * 节点 params 的结构参数白名单投影（design §3.3：按 kind 版本化白名单）。
+     * 有状态 kind（框架状态族）上的 UNKNOWN 参数 fail-closed——禁止以"当前未投影"
+     * 放行恢复；无状态 kind 的未知参数仅排除不入哈希。
+     * （纯度门禁：本包不能引用 model 包校验器，fail-closed 以
+     * {@link IllegalStateException} 表达——类型化包装在调用面的非纯层完成。）
+     */
+    private static Map<String, Object> structuralParams(String kind, Map<String, Object> params) {
+        Map<String, Object> out = new TreeMap<>();
+        boolean stateful = params != null
+                && (kind != null
+                    && (kind.toLowerCase().contains("window")
+                        || kind.toLowerCase().contains("aggregate")
+                        || kind.toLowerCase().contains("reduce")
+                        || kind.toLowerCase().contains("join")
+                        || kind.toLowerCase().contains("cep")
+                        || kind.toLowerCase().contains("pattern")));
+        if (params == null)
+            return out;
+        for (Map.Entry<String, Object> e : params.entrySet()) {
+            var category = StructuralParamClassification.classify(kind, e.getKey(), false, false);
+            switch (category) {
+                case STRUCTURAL -> out.put(e.getKey(), e.getValue());
+                case EXCLUDED -> { /* logical refs / display names / tuning */ }
+                case UNKNOWN -> {
+                    if (stateful)
+                        throw new IllegalStateException(
+                                "unclassifiable param '" + e.getKey() + "' on stateful kind '"
+                                        + kind + "' — fail-closed (design §3.3): classify it in "
+                                        + "StructuralParamClassification or promote it to a typed spec");
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 连接器 params 的按 kind 白名单投影（恢复位点/提交边界入哈希；连接/凭据排除）。 */
+    private static Map<String, Object> connectorParams(String connector, Map<String, Object> params,
+                                                       boolean isSource) {
+        Map<String, Object> out = new TreeMap<>();
+        if (params == null)
+            return out;
+        for (Map.Entry<String, Object> e : params.entrySet()) {
+            String key = e.getKey();
+            if ("consistencyCapability".equals(key) || "maxParallelism".equals(key)
+                    || "rateLimitRowsPerSecond".equals(key) || "rateLimitBytesPerSecond".equals(key))
+                continue; // declared on the fingerprint face directly / runtime tuning
+            // DSL <params> children nest under "params" — flatten into the same
+            // classification so topic/partition/offset 等 declaration keys are judged.
+            if ("params".equals(key) && e.getValue() instanceof Map<?, ?> nested) {
+                Map<String, Object> flat = new TreeMap<>();
+                for (Map.Entry<?, ?> ne : nested.entrySet()) {
+                    flat.put(String.valueOf(ne.getKey()), ne.getValue());
+                }
+                out.putAll(connectorParams(connector, flat, isSource));
+                continue;
+            }
+            var category = StructuralParamClassification.classify(connector, key, isSource, !isSource);
+            switch (category) {
+                case STRUCTURAL -> out.put(key, e.getValue());
+                case EXCLUDED -> { /* addresses / credentials / network tuning */ }
+                case UNKNOWN -> throw new IllegalStateException(
+                        "unclassifiable connector param '" + key + "' on connector '"
+                                + connector + "' — fail-closed (design §3.3): classify it in "
+                                + "StructuralParamClassification (recovery/commit boundary vs "
+                                + "connection/deployment)");
+            }
+        }
         return out;
     }
 

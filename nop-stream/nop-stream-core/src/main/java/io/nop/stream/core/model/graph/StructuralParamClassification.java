@@ -5,7 +5,7 @@
  * Gitee:  https://gitee.com/entropy-cloud/nop-entropy
  * Github: https://github.com/entropy-cloud/nop-entropy
  */
-package io.nop.stream.core.model;
+package io.nop.stream.core.model.graph;
 
 import java.util.Map;
 import java.util.Set;
@@ -56,7 +56,9 @@ public final class StructuralParamClassification {
             "bootstrapServers", "endpoint", "url", "address", "host", "port",
             "username", "password", "credential", "secret", "certPath", "token",
             "retry", "poolSize", "timeoutMs", "requestTimeoutMs",
-            "name", "displayName", "description", "bean", "sinkBean");
+            "name", "displayName", "description", "bean", "sinkBean",
+            // xpl/逻辑引用与类型声明面（非恢复/提交语义）
+            "source", "outputType", "inputType");
 
     /** sink 连接器：提交边界类（STRUCTURAL）。 */
     private static final Set<String> SINK_STRUCTURAL = Set.of(
@@ -69,7 +71,9 @@ public final class StructuralParamClassification {
 
     /** keyBy / 窗口 / CEP 节点：布局键已由 typed spec 承载，params 侧仅排除引用面。 */
     private static final Set<String> STATEFUL_EXCLUDED = Set.of(
-            "bean", "script", "source", "name", "displayName", "description");
+            "bean", "script", "source", "name", "displayName", "description",
+            // 函数对象引用（API 面 functionRef / legacy function 键）——逻辑引用面
+            "function", "fn", "windowFn", "aggFn", "keySelector");
 
     private static final Map<String, Set<String>> STRUCTURAL_BY_KIND_PREFIX = Map.of(
             "join", JOIN_STRUCTURAL);
@@ -81,10 +85,12 @@ public final class StructuralParamClassification {
      */
     public static Category classify(String kind, String key,
                                     boolean isConnectorSource, boolean isConnectorSink) {
-        if (kind == null || key == null) {
+        if (key == null) {
             return Category.UNKNOWN;
         }
-        String k = kind.toLowerCase();
+        // kind 为 null（未声明 connector kind）时仍按键表分类——裸 spec fixture
+        // 与旧版 IR 不因缺 connector 声明而逃过 fail-closed 判定
+        String k = kind == null ? "" : kind.toLowerCase();
         if (isConnectorSource || isConnectorSink) {
             if (CONNECTOR_EXCLUDED.contains(key)) {
                 return Category.EXCLUDED;

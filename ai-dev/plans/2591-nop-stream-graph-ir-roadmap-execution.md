@@ -151,8 +151,8 @@ Item Types: `Feature | Fix | Decision`
 - [x] 交付身份消费面迁移清单（见上 item；#5–#10 逐项锚点+处置；fixture 裁定：旧 v1 manifest 双读兼容无需迁移工具，IR 路径新 fixture 由 WI6 差分 harness 生成；该 fixture 属 Phase 6 未完成门）
 - [x] 存量 checkpoint 迁移工具边界裁定：不新增迁移工具；双读兼容覆盖 legacy manifest 恢复，IR 路径 fixture 由 WI6 差分 harness 生成。这是能力边界裁定，不是 WI4/WI6 的 defer 或关闭替代品。
 - [x] xdef 变更走 E3 双子 agent 对抗审查并留共识证据——**裁定：无 xdef 结构变更**（id 已必填，第 1 轮审查 #3 实测纠偏），无需人审；共识证据 = plan 审查记录 + 当日 log
-- [ ] **WI4 重开契约**：hashFace 覆盖规范化 pattern/NFA、operator/output 绑定、稳定排序的节点状态名引用、requirements、source/sink 一致性与恢复/提交语义参数，以及按 kind 的结构参数 typed spec/白名单投影；升级 `hashFaceVersion`
-- [ ] **WI4 重开契约**：join window/timeout、state schema、CEP pattern、topic/分区、起始 offset 与 ledger namespace 变化拒绝恢复；显示名、bean/xpl 引用、连接地址、凭据、flow-control tuning 与顶层 TTL 不改变指纹；未知连接器参数分类 fail-closed
+- [x] **WI4 重开契约**：hashFace 覆盖规范化 pattern/NFA、operator/output 绑定、稳定排序的节点状态名引用、requirements、source/sink 一致性与恢复/提交语义参数，以及按 kind 的结构参数 typed spec/白名单投影；升级 `hashFaceVersion`（2026-11-28：`ir-fp-3`——patterns 规范化投影、JoinSpec、排序状态名引用、requirements、source/sink consistencyCapability + 连接器按 kind 白名单投影（嵌套 params 展平）、节点 params 结构参数投影；有状态 kind 未知参数 fail-closed；`StructuralParamClassification` 迁入 graph 包（纯度门禁内）并补逻辑引用豁免 function/source/类型声明面）
+- [x] **WI4 重开契约**：join window/timeout、state schema、CEP pattern、topic/分区、起始 offset 与 ledger namespace 变化拒绝恢复；显示名、bean/xpl 引用、连接地址、凭据、flow-control tuning 与顶层 TTL 不改变指纹；未知连接器参数分类 fail-closed（`TestGraphIRFingerprint` 15 测试：join window/timeout 变指纹变 + bean 不变、pattern within 变、topic/startOffset 变 + 地址/凭据轮换不变、TTL 不变、requirements 变、有状态未知参数 IllegalStateException、无状态未知参数排除不致命；既有 7 场景保留）
 - [ ] **WI4 重开契约**：Java API 使用显式 uid 或稳定调用路径身份，插入无关节点不改变既有节点/边身份；位置性 id 与可变出现次数不再作为 canonical 身份来源
 
 Exit Criteria:
