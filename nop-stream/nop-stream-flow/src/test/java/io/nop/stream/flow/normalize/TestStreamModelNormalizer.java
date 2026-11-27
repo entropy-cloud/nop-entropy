@@ -123,6 +123,66 @@ class TestStreamModelNormalizer {
         assertEquals("src", merged.getFromOperator(), "keyBy hop collapsed to upstream edge");
     }
 
+    /**
+     * keyBy 扇出（S1 形态：kb-enriched → 两条 CEP 分支）：上游边按 keyBy 出边展开为
+     * 每下游一条 HASH 摊平边；首个展开边保留原边 id，后续 = 原id + "@" + 下游 id；
+     * 每个下游节点各自持有 keying。不支持的扇出 fail-fast 已被确定性展开取代。
+     */
+    @Test
+    void keyByFanOutExpandsIntoPerDownstreamHashEdges() {
+        String xml = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <transforms>
+                    <source id="src" parallelism="1">
+                      <source><![CDATA[ctx.emit(1)]]></source>
+                    </source>
+                    <keyBy id="k1" keyExpr="event.key"/>
+                    <filter id="f1" parallelism="2">
+                      <source><![CDATA[event != null]]></source>
+                    </filter>
+                    <map id="m1" parallelism="2">
+                      <source><![CDATA[event + 1]]></source>
+                    </map>
+                    <sink id="out">
+                      <source><![CDATA[collect(event)]]></source>
+                    </sink>
+                  </transforms>
+                  <edges>
+                    <edge id="e1" from="src" to="k1"/>
+                    <edge id="e2" from="k1" to="f1"/>
+                    <edge id="e2b" from="k1" to="m1"/>
+                    <edge id="e3" from="f1" to="out"/>
+                  </edges>
+                </stream>
+                """;
+        GraphIR ir = StreamModelNormalizer.normalize(parseXml(xml));
+
+        assertTrue(ir.getOperators().stream().noneMatch(n -> "keyBy".equals(n.getKind())),
+                "keyBy must never become an IR node");
+        // keyBy k1 不成为节点；f1/m1 各持有 keying
+        for (String id : new String[]{"f1", "m1"}) {
+            GraphNode n = ir.getOperators().stream().filter(x -> x.getId().equals(id))
+                    .findFirst().orElseThrow();
+            assertNotNull(n.getKeying(), id + " downstream of keyBy carries keying");
+            assertEquals("event.key", n.getKeying().getKeyExpr());
+        }
+        // 展开边：e1(src→f1, HASH) + e1@m1(src→m1, HASH)
+        GraphStream toF1 = ir.getStreams().stream().filter(s -> s.getToOperator().equals("f1"))
+                .findFirst().orElseThrow();
+        assertEquals("e1", toF1.getId());
+        assertEquals("HASH", toF1.getPartitioning().getType());
+        assertEquals("event.key", toF1.getPartitioning().getKeyExpr());
+        GraphStream toM1 = ir.getStreams().stream().filter(s -> s.getToOperator().equals("m1"))
+                .findFirst().orElseThrow();
+        assertEquals("e1@m1", toM1.getId());
+        assertEquals("HASH", toM1.getPartitioning().getType());
+        assertEquals("event.key", toM1.getPartitioning().getKeyExpr());
+        // e2/e2b（keyBy 出边）被丢弃，不产生流
+        assertTrue(ir.getStreams().stream().noneMatch(s ->
+                        s.getId().equals("e2") || s.getId().equals("e2b")),
+                "keyBy outgoing edges are absorbed into the expanded upstream edges");
+    }
+
     /** pin 2: window strategyRef + 子元素覆盖 → 全量内联，无引用残留。 */
     @Test
     void windowStrategyInlinedWithoutReference() {
@@ -137,24 +197,29 @@ class TestStreamModelNormalizer {
                     <window id="w1" strategyRef="tumble10">
                       <allowedLateness>5000</allowedLateness>
                     </window>
+                    <reduce id="r1"><source><![CDATA[event]]></source></reduce>
                     <sink id="out"><source><![CDATA[collect(event)]]></source></sink>
                   </transforms>
                   <edges>
                     <edge id="e1" from="src" to="w1"/>
-                    <edge id="e2" from="w1" to="out"/>
+                    <edge id="e2" from="w1" to="r1"/>
+                    <edge id="e3" from="r1" to="out"/>
                   </edges>
                 </stream>
                 """;
         GraphIR ir = StreamModelNormalizer.normalize(parseXml(xml));
-        GraphNode w = ir.getOperators().stream()
-                .filter(n -> n.getId().equals("w1")).findFirst().orElseThrow();
-        assertNotNull(w.getWindow());
-        assertEquals("TUMBLE", w.getWindow().getType());
-        assertEquals("10s", w.getWindow().getConfig().get("duration"));
-        assertEquals(5000L, w.getWindow().getAllowedLatenessMs(),
+        // <window> 是虚拟构建点：不成为节点，其内联 WindowSpec 绑定到消费者 r1
+        assertTrue(ir.getOperators().stream().noneMatch(n -> n.getId().equals("w1")),
+                "virtual window build point must not become an operator");
+        GraphNode consumer = ir.getOperators().stream()
+                .filter(n -> n.getId().equals("r1")).findFirst().orElseThrow();
+        assertNotNull(consumer.getWindow());
+        assertEquals("TUMBLE", consumer.getWindow().getType());
+        assertEquals("10s", consumer.getWindow().getConfig().get("duration"));
+        assertEquals(5000L, consumer.getWindow().getAllowedLatenessMs(),
                 "child override wins over the registry value");
-        assertEquals("CLOSE", w.getWindow().getEmit());
-        String json = io.nop.core.lang.json.JsonTool.serialize(w, false);
+        assertEquals("CLOSE", consumer.getWindow().getEmit());
+        String json = io.nop.core.lang.json.JsonTool.serialize(consumer, false);
         assertFalse(json.contains("strategyRef") || json.contains("tumble10"),
                 "no registry reference may survive inlining");
     }

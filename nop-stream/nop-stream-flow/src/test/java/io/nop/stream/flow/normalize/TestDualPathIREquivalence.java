@@ -58,7 +58,8 @@ class TestDualPathIREquivalence {
     void dslAndProgrammaticFormsProduceIdenticalIR() {
         GraphIR fromDsl = StreamModelNormalizer.normalize(parse(DSL_FORM));
 
-        // keyBy 顶点摊平后：e1 变为 src→win HASH 边（keyExpr=txn.userId）
+        // canonical 形态（WI6）：keyBy 摊平为 HASH 边、<window> 是虚拟构建点——
+        // 程序化通路直接构建最终形态：src →(HASH e1)→ agg（携带内联 WindowSpec）→ out
         GraphIR fromBuilder = new GraphIRBuilder()
                 .source("src", s -> {
                     s.setParallelism(2);
@@ -70,24 +71,18 @@ class TestDualPathIREquivalence {
                     s.setShardable(false);
                     s.getOutputs().add("e1");
                 })
-                .operator("win", "window", n -> {
+                .operator("agg", "aggregate", n -> {
                     n.setParallelism(1);
-                    n.getInputs().add("e1");
+                    n.getParams().put("fnId", "sum");
+                    n.getParams().put("expr", "txn.amount");
                     n.setInput("e1");
-                    n.getOutputs().add("e3");
+                    n.getOutputs().add("e4");
                     n.setWindow(new io.nop.stream.core.model.graph.WindowSpec());
                     n.getWindow().setType("TUMBLE");
                     n.getWindow().getConfig().put("duration", "60s");
                     n.getWindow().getConfig().put("accumulationMode", "DISCARDING");
                     n.getWindow().setAllowedLatenessMs(0L);
                     n.getWindow().setEmit("CLOSE");
-                })
-                .operator("agg", "aggregate", n -> {
-                    n.setParallelism(1);
-                    n.getParams().put("fnId", "sum");
-                    n.getParams().put("expr", "txn.amount");
-                    n.setInput("e3");
-                    n.getOutputs().add("e4");
                 })
                 .sink("out", s -> {
                     s.getParams().put("source", "upsert(event)");
@@ -97,13 +92,12 @@ class TestDualPathIREquivalence {
                     s.setCommitProtocol("idempotent");
                     s.setInput("e4");
                 })
-                .stream("e1", "src", "win", s -> {
+                .stream("e1", "src", "agg", s -> {
                     EdgePartitioning p = new EdgePartitioning();
                     p.setType("HASH");
                     p.setKeyExpr("txn.userId");
                     s.setPartitioning(p);
                 })
-                .stream("e3", "win", "agg", s -> { })
                 .stream("e4", "agg", "out", s -> { })
                 .build();
 

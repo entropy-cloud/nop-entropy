@@ -48,8 +48,7 @@ class TestIrPathCepEquivalence {
 
     @org.junit.jupiter.api.BeforeAll
     static void init() {
-        io.nop.core.initialize.CoreInitialization.initializeTo(
-                io.nop.core.CoreConstants.INITIALIZER_PRIORITY_IOC - 1);
+        io.nop.core.initialize.CoreInitialization.initialize();
     }
 
     @org.junit.jupiter.api.AfterAll

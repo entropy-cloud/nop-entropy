@@ -151,8 +151,13 @@ public class StreamJobBuilder {
         return fn;
     }
 
-    private Class<?> expectedFunctionType(GraphNode node) {
-        return switch (node.getKind()) {
+    /** inline expr source 优先，bean 引用其次（normalize 的参数面同样顺序）。 */
+    private static Object fnRef(Map<String, Object> params) {
+        Object source = params.get("source");
+        return source != null ? source : params.get("bean");
+    }
+
+    private Class<?> expectedFunctionType(GraphNode node) {        return switch (node.getKind()) {
             case "map" -> MapFunction.class;
             case "filter" -> FilterFunction.class;
             case "flatMap" -> FlatMapFunction.class;
@@ -176,22 +181,31 @@ public class StreamJobBuilder {
         switch (kind) {
             case "map":
                 MapFunction<Object, Object> mapper =
-                        (MapFunction<Object, Object>) resolve(params.get("source"), node, MapFunction.class);
+                        (MapFunction<Object, Object>) resolve(fnRef(params), node, MapFunction.class);
                 return freefn -> new io.nop.stream.core.operators.StreamMap<>(mapper);
             case "filter":
                 FilterFunction<Object> filter =
-                        (FilterFunction<Object>) resolve(params.get("source"), node, FilterFunction.class);
+                        (FilterFunction<Object>) resolve(fnRef(params), node, FilterFunction.class);
                 return freefn -> new io.nop.stream.core.operators.StreamFilter<>(filter);
             case "flatMap":
                 FlatMapFunction<Object, Object> flatMapper =
-                        (FlatMapFunction<Object, Object>) resolve(params.get("source"), node, FlatMapFunction.class);
+                        (FlatMapFunction<Object, Object>) resolve(fnRef(params), node, FlatMapFunction.class);
                 return freefn -> new io.nop.stream.core.operators.StreamFlatMap<>(flatMapper);
             case "reduce":
                 ReduceFunction<Object> reducer =
-                        (ReduceFunction<Object>) resolve(params.get("source"), node, ReduceFunction.class);
+                        (ReduceFunction<Object>) resolve(fnRef(params), node, ReduceFunction.class);
                 return freefn -> new io.nop.stream.core.operators.StreamReduceOperator<>(reducer);
             case "process": {
                 Object fn = resolve(params.get("bean"), node, ProcessFunction.class);
+                // WI5 contract parity with ProcessOperator.provider(): per-subtask
+                // factory delegates to the operator's own provider (fail-closed for
+                // RichFunction UDFs that declare neither @Shareable nor a factory)
+                if (fn instanceof io.nop.stream.core.common.functions.PerSubtaskFactory) {
+                    io.nop.stream.core.operators.ProcessOperator<Object, Object> op =
+                            new io.nop.stream.core.operators.ProcessOperator<>(
+                                    (ProcessFunction<Object, Object>) fn);
+                    return op.provider();
+                }
                 if (fn instanceof RichFunction
                         && !ShareableLeaves.declaresSharedSemantics(fn)) {
                     // Same fail-closed contract as ProcessOperator.provider(): a shared
@@ -383,7 +397,10 @@ public class StreamJobBuilder {
                             + "' requires a window function bean (params.bean); expr-based "
                             + "aggregation (fnId/expr) resolves at the flow level (WI9-adjacent)");
         }
-        String function = String.valueOf(node.getParams().getOrDefault("function", "reduce"));
+        // default window function by kind: <aggregate> beans are AggregateFunctions,
+        // plain windowed nodes default to reduce (the WindowedStream API defaults)
+        String defaultFunction = "aggregate".equals(node.getKind()) ? "aggregate" : "reduce";
+        String function = String.valueOf(node.getParams().getOrDefault("function", defaultFunction));
         io.nop.stream.core.operators.IWindowOperatorFactory factory =
                 new io.nop.stream.core.operators.windowing.WindowOperatorFactoryImpl();
         final io.nop.stream.core.operators.WindowSpec ws = windowSpec;
@@ -427,10 +444,12 @@ public class StreamJobBuilder {
             case "CUMULATE":
             case "GLOBAL":
             default:
-                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
-                        "window type '" + type + "' has no declarative assigner mapping yet "
-                                + "(TUMBLE/HOP/SESSION supported; GLOBAL/CUMULATE land with "
-                                + "their DSL surfaces)");
+                // 非 TUMBLE/HOP/SESSION 的 type 值 = windowFnId bean 引用（如
+                // S1 的 alertWindowAssigner）——经 FunctionResolver 解析。
+                // bean 名区分大小写：用原始 type 值（toUpperCase 只服务内建枚举分发）
+                assigner = (io.nop.stream.core.windowing.assigners.WindowAssigner)
+                        ctx.getFunctionResolver().resolve(spec.getType(),
+                                io.nop.stream.core.windowing.assigners.WindowAssigner.class);
         }
         return assigner;
     }

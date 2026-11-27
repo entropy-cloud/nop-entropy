@@ -92,6 +92,7 @@ public final class StreamModelNormalizer {
         collectEdges(ctx);
         collectTransforms(ctx);
         collapseKeyBy(ctx);
+        collapseVirtualWindow(ctx);
         buildStreams(ctx);
         buildOperators(ctx);
         buildSources(ctx);
@@ -136,6 +137,11 @@ public final class StreamModelNormalizer {
         final Map<String, String> keyByExprs = new LinkedHashMap<>();
         /** 摊平后的边（id → [from, to]），keyBy 中间跳已消除。 */
         final Map<String, String[]> resolvedEdges = new LinkedHashMap<>();
+        /** 摊平边 id → HASH keyExpr（仅 keyBy 摊平产生的边有值）。 */
+        final Map<String, String> resolvedKeyExprs = new LinkedHashMap<>();
+        /** 虚拟 <window> 构建点：消费 transform id → 内联 WindowSpec（window 不成为节点）。 */
+        final Map<String, io.nop.stream.core.model.graph.WindowSpec> virtualWindowSpecs =
+                new LinkedHashMap<>();
 
         NormalizeCtx(XNode root) {
             this.root = root;
@@ -207,21 +213,25 @@ public final class StreamModelNormalizer {
 
     /**
      * edge(X→K) + edge(K→Y)（K 为 keyBy）⇒ edge(X→Y)，partitioning=HASH K.keyExpr；
-     * Y 获得关键 spec（buildOperators 阶段读取）。K 的出边恰一条（多条 fail-fast——
-     * 分区语义分裂不可归一）。
+     * Y 获得关键 spec（buildOperators 阶段读取）。
+     *
+     * <p>K 可扇出到多个 transform（如 S1 的 kb-enriched → 两条 CEP 分支）：上游边
+     * 按 K 的出边（edge 文档序，去重）逐一展开为 HASH 摊平边；首个展开边保留原边
+     * id（单下游 canonical 形态不变），后续展开边 id = 原边id + "@" + 下游 id
+     * （确定性派生；与既有边 id 冲突 fail-fast）。展开后所有下游各自持有 keying，
+     * 分区语义无分裂。
      */
     private static void collapseKeyBy(NormalizeCtx ctx) {
-        // keyBy 下游映射：keyBy id → 下游 transform id（唯一）
-        Map<String, String> keyByDownstream = new LinkedHashMap<>();
+        // keyBy id → 有序下游 transform 列表（edge 文档序，去重）
+        Map<String, List<String>> keyByDownstream = new LinkedHashMap<>();
         ctx.edges.forEach((id, e) -> {
             String from = e.attrText("from");
             String to = e.attrText("to");
             if (ctx.keyByExprs.containsKey(from)) {
-                String prev = keyByDownstream.putIfAbsent(from, to);
-                if (prev != null && !prev.equals(to))
-                    throw new IllegalArgumentException("normalize: keyBy " + from
-                            + " fans out to multiple transforms (" + prev + ", " + to
-                            + ") — partition semantics cannot be canonicalized");
+                List<String> downs = keyByDownstream.computeIfAbsent(from,
+                        k -> new ArrayList<>());
+                if (!downs.contains(to))
+                    downs.add(to);
             }
         });
 
@@ -229,18 +239,69 @@ public final class StreamModelNormalizer {
             String from = e.attrText("from");
             String to = e.attrText("to");
             if (ctx.keyByExprs.containsKey(to)) {
-                // X→keyBy：改写为 X→downstream(keyBy)
-                String down = keyByDownstream.get(to);
-                if (down == null)
+                // X→keyBy：按 keyBy 的每个下游展开为 HASH 摊平边
+                List<String> downs = keyByDownstream.get(to);
+                if (downs == null || downs.isEmpty())
                     throw new IllegalArgumentException("normalize: keyBy " + to
                             + " has no outgoing edge");
-                ctx.resolvedEdges.put(id, new String[]{from, down});
+                String keyExpr = ctx.keyByExprs.get(to);
+                for (int i = 0; i < downs.size(); i++) {
+                    String down = downs.get(i);
+                    String edgeId = i == 0 ? id : id + "@" + down;
+                    if (i > 0 && ctx.edges.containsKey(edgeId))
+                        throw new IllegalArgumentException("normalize: derived edge id "
+                                + edgeId + " collides with an existing edge");
+                    ctx.resolvedEdges.put(edgeId, new String[]{from, down});
+                    ctx.resolvedKeyExprs.put(edgeId, keyExpr);
+                }
             } else if (ctx.keyByExprs.containsKey(from)) {
-                // keyBy→Y 边本身丢弃（并入上游边）
+                // keyBy→Y 边本身丢弃（并入上游展开边）
             } else {
                 ctx.resolvedEdges.put(id, new String[]{from, to});
             }
         });
+    }
+
+    // ==================== 虚拟 window 构建点 ====================
+
+    /**
+     * {@code <window>} 是虚拟构建点（legacy buildWindow 同语义：产出 WindowedStream、
+     * 无自有顶点——窗口算子属于其后的 {@code <aggregate>}/{@code <reduce>} 消费者）。
+     * 归一化：window 节点消除，其内联 WindowSpec 绑定到唯一下游消费者；入边（含
+     * keyBy 摊平 HASH 边）改写为直连消费者，出边丢弃。多下游/无下游/消费者类型不符
+     * 一律 typed fail-fast（不静默跳过）。
+     */
+    private static void collapseVirtualWindow(NormalizeCtx ctx) {
+        for (Map.Entry<String, String> en : new LinkedHashMap<>(ctx.transformTags).entrySet()) {
+            if (!"window".equals(en.getValue()))
+                continue;
+            String winId = en.getKey();
+            XNode winNode = ctx.transforms.get(winId);
+            List<String> outs = ctx.outgoing(winId);
+            if (outs.size() != 1)
+                throw new IllegalArgumentException("normalize: window " + winId
+                        + " must feed exactly one aggregate/reduce consumer, found "
+                        + outs.size());
+            String consumer = ctx.resolvedEdges.get(outs.get(0))[1];
+            String consumerTag = ctx.transformTags.get(consumer);
+            if (!"aggregate".equals(consumerTag) && !"reduce".equals(consumerTag))
+                throw new IllegalArgumentException("normalize: window " + winId
+                        + " must feed an <aggregate>/<reduce> consumer, found <"
+                        + consumerTag + " id=" + consumer + ">");
+            List<String> ins = ctx.incoming(winId);
+            if (ins.size() != 1)
+                throw new IllegalArgumentException("normalize: window " + winId
+                        + " must have exactly one input, found " + ins.size());
+            // WindowSpec 内联绑定到消费者
+            ctx.virtualWindowSpecs.put(consumer,
+                    inlineWindow(ctx, winNode.attrText("strategyRef"), winNode));
+            // 入边改写为直连消费者（保留边 id 与其 HASH keyExpr 关联）
+            String inEdgeId = ins.get(0);
+            String[] inEdge = ctx.resolvedEdges.get(inEdgeId);
+            ctx.resolvedEdges.put(inEdgeId, new String[]{inEdge[0], consumer});
+            // 出边（win→consumer）丢弃
+            ctx.resolvedEdges.remove(outs.get(0));
+        }
     }
 
     // ==================== 构建阶段 ====================
@@ -253,20 +314,21 @@ public final class StreamModelNormalizer {
             s.setFromOperator(ft[0]);
             s.setToOperator(ft[1]);
             EdgePartitioning p = new EdgePartitioning();
+            s.setPartitioning(p);
             // keyBy 摊平产生的合并边 = HASH + keyExpr；普通边取显式 partition 属性（缺省 FORWARD）
-            if (ctx.keyByExprs.containsKey(e.attrText("to"))) {
+            String keyExpr = ctx.resolvedKeyExprs.get(id);
+            if (keyExpr != null) {
                 p.setType("HASH");
-                p.setKeyExpr(ctx.keyByExprs.get(e.attrText("to")));
+                p.setKeyExpr(keyExpr);
             } else {
                 p.setType(e.attrText("partition", "FORWARD"));
                 p.setKeyExpr(e.attrText("keyExpr"));
+                s.setOutputTag(e.attrText("outputTag"));
+                s.setFlowControlPolicy(e.attrText("flowControlPolicy"));
+                s.setQueueCapacity(attrIntOrNull(e, "queueCapacity"));
+                s.setReceiveWindow(attrIntOrNull(e, "receiveWindow"));
+                s.setPacketSize(attrIntOrNull(e, "packetSize"));
             }
-            s.setPartitioning(p);
-            s.setOutputTag(e.attrText("outputTag"));
-            s.setFlowControlPolicy(e.attrText("flowControlPolicy"));
-            s.setQueueCapacity(attrIntOrNull(e, "queueCapacity"));
-            s.setReceiveWindow(attrIntOrNull(e, "receiveWindow"));
-            s.setPacketSize(attrIntOrNull(e, "packetSize"));
             ctx.streams.add(s);
         });
     }
@@ -274,8 +336,9 @@ public final class StreamModelNormalizer {
     private static void buildOperators(NormalizeCtx ctx) {
         ctx.transforms.forEach((id, t) -> {
             String tag = ctx.transformTags.get(id);
-            if ("source".equals(tag) || "sink".equals(tag) || "keyBy".equals(tag))
-                return; // source/sink 进独立数组；keyBy 已摊平
+            if ("source".equals(tag) || "sink".equals(tag) || "keyBy".equals(tag)
+                    || "window".equals(tag))
+                return; // source/sink 进独立数组；keyBy 已摊平；window 是虚拟构建点
             if ("sqlTransform".equals(tag))
                 throw new UnsupportedOperationException(
                         "normalize: <sqlTransform id=" + id + "> requires SQL-to-IR "
@@ -289,8 +352,10 @@ public final class StreamModelNormalizer {
 
             Map<String, Object> params = n.getParams();
             switch (tag) {
-                case "map", "flatMap", "filter", "reduce" ->
-                        params.put("source", childText(t, "source"));
+                case "map", "flatMap", "filter", "reduce" -> {
+                    params.put("source", childText(t, "source"));
+                    putIfNotNull(params, "bean", t.attrText("bean"));
+                }
                 case "custom" ->
                         // R5-AR-02: <custom> 的执行面是 customType bean；<source> 体
                         // 无执行消费者，不得入 IR（canonical form：无死数据）。
@@ -301,19 +366,30 @@ public final class StreamModelNormalizer {
                     putIfNotNull(params, "watermarkGenerator", childText(t, "watermarkGenerator"));
                     params.put("watermarkInterval", Long.parseLong(t.attrText("watermarkInterval", "200")));
                 }
-                case "window" -> {
-                    n.setWindow(inlineWindow(ctx, t.attrText("strategyRef"), t));
-                    putIfNotNull(params, "lateData", t.attrText("lateData"));
-                }
+                case "window" -> throw new IllegalStateException(
+                        "normalize: window " + id + " should have been collapsed as a virtual "
+                                + "build point by collapseVirtualWindow");
                 case "aggregate" -> inlineAggregate(ctx, t, params);
                 case "join" -> inlineJoin(ctx, t, params);
-                case "cep" -> params.put("patternRef", t.attrText("patternRef"));
+                case "cep" -> {
+                    params.put("patternRef", t.attrText("patternRef"));
+                    putIfNotNull(params, "bean", t.attrText("bean"));
+                }
                 case "sideOutput" -> {
                     params.put("tag", t.attrText("tag"));
                     putIfNotNull(params, "condition", t.attrText("condition"));
                 }
                 case "process" -> putIfNotNull(params, "bean", t.attrText("bean"));
                 default -> { /* union：无参数 */ }
+            }
+
+            // 虚拟 <window> 构建点的 WindowSpec 绑定到消费者节点（window 不成为节点）
+            io.nop.stream.core.model.graph.WindowSpec virtual = ctx.virtualWindowSpecs.get(id);
+            if (virtual != null) {
+                if (n.getWindow() != null)
+                    throw new IllegalArgumentException("normalize: node " + id
+                            + " inherits a virtual window but already carries an inline window");
+                n.setWindow(virtual);
             }
 
             // sideInputs 注入：绑定到消费 transform

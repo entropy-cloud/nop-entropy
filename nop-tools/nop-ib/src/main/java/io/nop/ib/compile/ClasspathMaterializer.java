@@ -150,6 +150,14 @@ public final class ClasspathMaterializer {
      * dependency edges whose scope participates in this compile kind: main
      * follows compile/provided edges, test additionally follows runtime/test.
      * Optional edges are skipped (Maven semantics). Self is never returned.
+     *
+     * <p>Maven scope-transitivity parity (fraud-example observation, defect 26):
+     * a {@code test}-scoped edge is a property of the module that DECLARES it —
+     * it is never inherited transitively. Traversing a dependency's own
+     * test-scoped intra edge pulled e.g. nop-message-pulsar's reactor output
+     * (and its _vfs IoC beans) into nop-stream-fraud-example's test classpath,
+     * where CoreInitialization then failed on the unresolvable pulsar client
+     * classes that Maven never puts there.
      */
     private List<IbModule> intraClosure(IbModule module, boolean test) {
         List<IbModule> out = new ArrayList<>();
@@ -159,6 +167,9 @@ public final class ClasspathMaterializer {
         queue.add(module);
         while (!queue.isEmpty()) {
             IbModule current = queue.poll();
+            // only the root module itself sees its test-scoped edges; intermediate
+            // modules contribute compile/provided (always) and runtime (test kind)
+            boolean atRoot = current == module;
             for (IbModule.DepEdge edge : current.getDependencies()) {
                 String[] gaParts = edge.getGa().split(":");
                 if (gaParts.length != 2)
@@ -170,7 +181,8 @@ public final class ClasspathMaterializer {
                     continue;
                 String scope = edge.getScope() == null ? "compile" : edge.getScope();
                 boolean traversable = "compile".equals(scope) || "provided".equals(scope)
-                        || (test && ("runtime".equals(scope) || "test".equals(scope)));
+                        || (test && "runtime".equals(scope))
+                        || (test && "test".equals(scope) && atRoot);
                 if (!traversable)
                     continue;
                 if (visited.add(dep.getArtifactId()))
