@@ -534,16 +534,26 @@ public final class TestCommand {
             TestRun run = new TestRun("maven-full", null);
             run.exitCode = code == MavenFallback.EXIT_LOCK_TIMEOUT ? Commands.EXIT_LOCK_TIMEOUT
                     : (code == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED);
-            run.summary = extractSummaries(mout.toString());
-            // 2026-11-21: `-q` suppresses surefire's console summary lines, so
-            // console parsing yields run=0 even for real executions — parse the
-            // authoritative surefire XML reports instead when the console gave
-            // nothing (the defect that made service jobs report run=0 while
-            // surefire had actually run the suite)
-            if (run.summary.isEmpty()) {
-                int[] reported = surefireReportsSummary(model, fallbackModules);
-                if (reported != null)
-                    run.summary.add(reported);
+            // 2026-11-27 (coblab observation): a timed-out delegation must not
+            // publish surefire XML counts as an authoritative receipt — modules
+            // after the timeout never ran, and partial counts read as a false
+            // red/green ("run=28 failed=1" on exit 75). Inconclusive runs carry
+            // an explicit warning instead of a summary.
+            if (code == MavenFallback.EXIT_LOCK_TIMEOUT) {
+                run.warnings.add("delegation timed out after " + fallback.getTimeout().toSeconds()
+                        + "s — partial surefire counts suppressed (not an authoritative receipt)");
+            } else {
+                run.summary = extractSummaries(mout.toString());
+                // 2026-11-21: `-q` suppresses surefire's console summary lines, so
+                // console parsing yields run=0 even for real executions — parse the
+                // authoritative surefire XML reports instead when the console gave
+                // nothing (the defect that made service jobs report run=0 while
+                // surefire had actually run the suite)
+                if (run.summary.isEmpty()) {
+                    int[] reported = surefireReportsSummary(model, fallbackModules);
+                    if (reported != null)
+                        run.summary.add(reported);
+                }
             }
             run.output = mout.toString();
             // plan 2583: delegation stderr (timeout notice) must reach the report

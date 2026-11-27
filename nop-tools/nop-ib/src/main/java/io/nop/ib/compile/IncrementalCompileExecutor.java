@@ -283,6 +283,18 @@ public final class IncrementalCompileExecutor {
             }
         }
 
+        // 2026-11-27 orphan sweep (coblab mq MqParameterLayout precedent): the
+        // index-based sweep above only covers sources the OLD INDEX recorded —
+        // classes compiled before indexing existed, or whose deletion arrived via
+        // a cross-worktree merge while this lane's index was stale, stay behind as
+        // phantom .class products. Downstream tooling that reads the output tree
+        // (jacoco reports, classpath scans) then counts lines from sources that no
+        // longer exist, inflating coverage until `mvn clean`. Sweep the whole
+        // output tree for class files whose top-level source is gone from every
+        // declared source root of this module. Nested classes follow their
+        // top-level source (strip at the first '$').
+        deleteOrphanClassProducts(sweepDir, module, testCompile, outcome);
+
         // wave9 fix (found by the --cache invalidation probe): test sources must
         // compile into target/test-classes — the unconditional main outputDir
         // polluted target/classes and left target/test-classes stale, so the
@@ -714,6 +726,80 @@ public final class IncrementalCompileExecutor {
     }
 
     /** Top-level name + prefix sweep: nested Foo$* classes and synthesized products (I4). */
+    /**
+     * 2026-11-27 orphan sweep: delete .class products in the output tree whose
+     * top-level source no longer exists in any declared source root of the
+     * module. Conservative: a class is kept whenever its top-level source
+     * resolves (nested classes strip at the first '$'; module-info skipped;
+     * only .class files are considered — resources are never touched).
+     */
+    private void deleteOrphanClassProducts(Path outputDir, IbModule module,
+                                           boolean testCompile, CompileOutcome outcome) {
+        if (!Files.isDirectory(outputDir))
+            return;
+        List<Path> sourceRoots = new ArrayList<>();
+        if (module.getSourceDir() != null) {
+            Path root = model.resolve(module.getSourceDir()).toPath();
+            if (Files.isDirectory(root))
+                sourceRoots.add(root);
+        }
+        if (testCompile && module.getTestSourceDir() != null) {
+            Path root = model.resolve(module.getTestSourceDir()).toPath();
+            if (Files.isDirectory(root))
+                sourceRoots.add(root);
+        }
+        for (Path genRoot : generatedSourceRoots(module)) {
+            if (Files.isDirectory(genRoot))
+                sourceRoots.add(genRoot);
+        }
+        if (sourceRoots.isEmpty())
+            return; // no roots to resolve against — nothing provably orphaned
+        try (Stream<Path> stream = Files.walk(outputDir)) {
+            for (Path classFile : stream.filter(p -> p.getFileName().toString()
+                    .endsWith(".class")).toList()) {
+                String name = classFile.getFileName().toString();
+                if (name.equals("module-info.class") || name.equals("package-info.class")
+                        && !isOrphanPackageInfo(classFile, outputDir, sourceRoots))
+                    continue;
+                String rel = outputDir.relativize(classFile).toString().replace('\\', '/');
+                String binary = rel.substring(0, rel.length() - ".class".length())
+                        .replace('/', '.');
+                String topLevel = binary.contains("$")
+                        ? binary.substring(0, binary.indexOf('$')) : binary;
+                if (sourcePresent(sourceRoots, topLevel))
+                    continue;
+                try {
+                    if (Files.deleteIfExists(classFile))
+                        outcome.addDeleted(classFile.toString());
+                } catch (IOException e) {
+                    throw new NopIbException("failed to delete orphan class " + classFile, e);
+                }
+            }
+        } catch (IOException e) {
+            throw new NopIbException("failed to sweep orphan classes under " + outputDir, e);
+        }
+    }
+
+    /** package-info.class is orphaned only when its package directory has no source at all. */
+    private boolean isOrphanPackageInfo(Path classFile, Path outputDir, List<Path> sourceRoots) {
+        String rel = outputDir.relativize(classFile).toString().replace('\\', '/');
+        String pkgPath = rel.substring(0, rel.length() - "/package-info.class".length());
+        for (Path root : sourceRoots) {
+            if (Files.isDirectory(root.resolve(pkgPath)))
+                return false;
+        }
+        return true;
+    }
+
+    private boolean sourcePresent(List<Path> sourceRoots, String topLevelBinary) {
+        String rel = topLevelBinary.replace('.', '/') + ".java";
+        for (Path root : sourceRoots) {
+            if (Files.isRegularFile(root.resolve(rel)))
+                return true;
+        }
+        return false;
+    }
+
     private void deleteClassProducts(Path outputDir, String className, CompileOutcome outcome) {
         String rel = className.replace('.', '/') + ".class";
         Path classFile = outputDir.resolve(rel);
