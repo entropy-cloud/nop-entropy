@@ -15,7 +15,12 @@ import java.util.List;
 /**
  * K3 RAG 检索服务：查询文本 → IEmbeddingModel 嵌入 → IVectorStore.search → top-K
  * 结果（重算 cosine score，A2 裁定——SPI 返回 VectorData 不含 score）。
+ *
+ * @deprecated 平台 KB/RAG 产品面已废弃；公司业务文档知识库归 {@code nop-app-kms} 所有。
+ *             边界权威见 {@code ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md}。
+ *             通用 SPI（IEmbeddingModel / IVectorStore）与文档解析原语继续保留。
  */
+@Deprecated(forRemoval = true)
 public class RagSearchService {
     private final IEmbeddingModel embeddingModel;
     private final IVectorStore<VectorData> vectorStore;

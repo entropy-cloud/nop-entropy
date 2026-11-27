@@ -8,7 +8,7 @@
 - **Prompt 模板管理**：版本化 Prompt 模板
 - **AI Agent**：Agent 框架
 - **AI 网关 / 透明账号切换（failover）**：`nop-ai-gateway`——LLM failover + channel 消息网关 + 扫码登录编排，详见 `nop-ai-gateway.md`
-- **RAG**：检索增强生成
+- **RAG/向量检索 SPI**：通用 RAG/向量检索 SPI（产品面已废弃；公司业务文档知识库归 `nop-app-kms`）
 - **AI Coder**：AI 辅助编码
 - **MCP Server**：Model Context Protocol 服务端
 - **AI Shell**：命令行 AI 交互
@@ -25,7 +25,7 @@
 | NopAiModel | `nop_ai_model` | AI 模型注册（provider, modelName, baseUrl, apiKey, credentialId） |
 | NopAiRequirement | `nop_ai_requirement` | 需求管理 |
 | NopAiRequirementHistory | `nop_ai_requirement_history` | 需求历史版本 |
-| NopAiKnowledge | `nop_ai_knowledge` | 知识库 |
+| NopAiKnowledge | `nop_ai_knowledge` | 知识库（裸 CRUD 实体已废弃；公司业务文档知识库归 `nop-app-kms`） |
 | NopAiPromptTemplate | `nop_ai_prompt_template` | Prompt 模板 |
 | NopAiPromptTemplateHistory | `nop_ai_prompt_template_history` | Prompt 模板历史版本 |
 | NopAiChatRequest | `nop_ai_chat_request` | 聊天请求 |
@@ -51,7 +51,7 @@
 | `nop-ai-api` | 公开 API 契约（`IChatService`/`ChatOptions` 等）。22 实体 xmeta 打 `tagSet="no-api"`，不生成实体 CRUD API 面（gen-crud-api.xgen 空转保留为再启用开关）；wire 名对齐的 `NopAiXxxBizModel`（nop-ai-service）不受影响，客户端强类型契约需求可重开 no-api 标签再生成满足 |
 | `nop-ai-core` | AI 核心接口（含 LLM 集成） |
 | `nop-ai-agent` | Agent 框架 |
-| `nop-ai-rag` | RAG 实现落点模块：`IVectorStore` 双实现（`PgVectorStore` pgvector JDBC 驱动 + `InMemoryVectorStore` 内存参考实现，均不注册 default bean）；`IVectorStore` 为 nop-ai-core SPI 契约，生产实现落点在本模块（设计结论见 AI 开发记录区 nop-ai 设计文档集） |
+| `nop-ai-rag` | 通用 RAG/向量检索 SPI 实现落点：`IVectorStore` 双实现（`PgVectorStore` pgvector JDBC 驱动 + `InMemoryVectorStore` 内存参考实现，均不注册 default bean）；`IVectorStore` 为 nop-ai-core SPI 契约。产品面摄取-检索-合成管线（`NopAiRagBizModel`）已废弃，公司业务文档知识库归 `nop-app-kms`（边界权威见 AI 开发记录区 nop-ai 设计文档集的 KB 边界与废弃设计，按边界规则此处不直接链接 ai-dev 路径） |
 | `nop-ai-gateway` | AI 网关（三块能力）：LLM failover（路由格式转换 + 透明账号切换——两种形态 + 流式重订阅 + 并发限流 + 模型类路由 + 选择策略 + 指标）+ channel 消息网关（渠道 ↔ agent 桥接 + 业务消息层 + 会话映射）+ 扫码登录编排。**使用文档见 `nop-ai-gateway.md`** |
 | `nop-ai-code-analyzer` | 代码分析工具（deepwiki/translate prompt 资源位于 nop-ai-core VFS `_vfs/nop/ai/prompts/{deepwiki,translate,...}`） |
 | `nop-ai-tools` | AI 工具 |
@@ -70,7 +70,7 @@
 | ORM 模型 | `nop-ai/model/nop-ai.orm.xml` |
 | 引擎可靠性/超时 | `AIREL-001`（见 `../04-reference/source-anchors.md`）：`nop-ai-agent` 的 `DefaultAgentEngine` |
 | 会话生命周期/编排并发契约 | `AGENT-CC-001`（见 `../04-reference/source-anchors.md`）：注入登记/终态清理/team 取消/kill 通道/方言流式/DB 消息治理/接管锁 abort |
-| RAG 向量库/合成/收集并发契约 | `RAG-CC-001`（见 `../04-reference/source-anchors.md`）：`PgVectorStore` per-collection 守卫 + `InMemoryVectorStore` 原子 upsert + `RagSynthesizeService` 错误传播 + `JavaSourceFileFinder` 函数式收集 |
+| RAG 向量库/合成/收集并发契约 | `RAG-CC-001`（见 `../04-reference/source-anchors.md`）：`PgVectorStore` per-collection 守卫 + `InMemoryVectorStore` 原子 upsert + `RagSynthesizeService` 错误传播（该服务属已废弃的产品面管线）+ `JavaSourceFileFinder` 函数式收集 |
 
 ## LLM 方言请求序列化契约
 
@@ -81,7 +81,7 @@
 ## 后台任务状态机与 pgvector 回读
 
 - **后台任务状态机（DefaultBackgroundTaskRegistry）**：`NOTIFICATION_FAILED` 是簿记态（桥通知失败标记），不承载业务语义——Entry 保留 `originalStatus`（首个业务终态 FAILED/TIMEOUT/COMPLETED）；懒重投递成功后桥回调携带原始终态且任务状态**恢复为原始终态**（不会把 FAILED/TIMEOUT 任务误报为 COMPLETED）。
-- **pgvector search 回读**：`PgVectorStore.search` 回读 embedding/content/metadata 三列并填充 VectorData（content 键 + metadata jsonb 的 docId/chunkIndex/indexId 各键）——检索 hits 携带完整来源信息供合成上下文使用。
+- **pgvector search 回读**：`PgVectorStore.search` 回读 embedding/content/metadata 三列并填充 VectorData（content 键 + metadata jsonb 的 docId/chunkIndex/indexId 各键）——检索 hits 携带完整来源信息供合成上下文使用（该合成路径属已废弃的 RAG 产品面；向量检索 SPI 保留）。
 
 ## Agent 循环契约
 
@@ -197,9 +197,10 @@ nop-ai-agent 是可嵌入运行时引擎，**不能依赖 nop-ai-dao**。其运�
 
 **ITextEmbedding 桥接**：`AiModelTextEmbedding`（bean `nopAiTextEmbedding`，现位于 nop-ai-rag，包名保留 `io.nop.ai.core.search`）实现 nop-search 的 `ITextEmbedding` SPI、委托 `nopAiEmbeddingModel`。classpath 含 nop-ai-rag 时经 `LuceneSearchEngine.setTextEmbedding`（`@Inject`+`@Nullable`）自动注入，Lucene 向量字段索引与 VECTOR/HYBRID 查询即用真实嵌入；失败语义为异常上抛（不静默降级）。**纯 core+search-lucene（无 rag）部署回退 hash 模拟**（bean 定义随类位于 rag）。`IEmbeddingModel`/`EmbeddingOptions` 留守 nop-ai-core（LLM 内核输出 SPI——`EmbeddingServiceImpl` implements 它且依赖内核，接口外迁即 core→rag 倒置）。
 
-**向量库后端（nop-ai-rag）**：`io.nop.ai.rag.vector.PgVectorStore`（pgvector JDBC 驱动，集成方注入 `javax.sql.DataSource`）与 `InMemoryVectorStore`（内存参考实现）实现 `IVectorStore` SPI（`IVectorStore`/`VectorQueryBean`/`VectorStoreOptions`/`VectorStoreResult` 与 `CosineSimilarity`/`RelevanceScore`、classifier 族现位于 nop-ai-rag，**包名保留 `io.nop.ai.core.api.*`**——模块归属变更、包名不变，重启条件：major 版本 API 清理时改 io.nop.ai.rag.*，含消除 io.nop.ai.core.api.embedding 的跨模块 split package）。租户隔离 = UNIQUE(tenant_id,id) + 全语句谓词；search 要求 `query.vector` 必填。两实现均不注册 IoC default bean——装配归消费方（RAG 管线/集成方）。owner doc 为 nop-ai 设计文档集的 vector-store.md。并发契约：PgVectorStore 的 DDL 就绪门禁为 **per-collection 作用域**——同实例逐 collection 惰性建表（ready set 承载；store/delete/search 三入口及经 store 委托的 update 同守卫面）；并发首建同 collection 的双跑 DDL 由 IF NOT EXISTS 幂等 + CREATE TABLE 单次重试承载（重试仍失败照常上抛，禁静默吞）。**不得回退为实例级单一就绪标志**——多 index 部署将从第二个 collection 起永久确定性失败。InMemoryVectorStore 的同 id upsert 为**单语句原子**（`put` 载体，并发同 docId 摄取不产生重复条目，与 PgVectorStore `ON CONFLICT(tenant_id,id) DO UPDATE` 范式对齐）；search 读 values 快照后按 score 显式排序（等分 tie 相对序未指定，fixture score 互异不依赖）。
+**向量库后端（nop-ai-rag）**：`io.nop.ai.rag.vector.PgVectorStore`（pgvector JDBC 驱动，集成方注入 `javax.sql.DataSource`）与 `InMemoryVectorStore`（内存参考实现）实现 `IVectorStore` SPI（`IVectorStore`/`VectorQueryBean`/`VectorStoreOptions`/`VectorStoreResult` 与 `CosineSimilarity`/`RelevanceScore`、classifier 族现位于 nop-ai-rag，**包名保留 `io.nop.ai.core.api.*`**——模块归属变更、包名不变，重启条件：major 版本 API 清理时改 io.nop.ai.rag.*，含消除 io.nop.ai.core.api.embedding 的跨模块 split package）。租户隔离 = UNIQUE(tenant_id,id) + 全语句谓词；search 要求 `query.vector` 必填。两实现均不注册 IoC default bean——装配归消费方（通用 SPI 调用方/集成方；RAG 产品面已废弃）。owner doc 为 nop-ai 设计文档集的 vector-store.md。并发契约：PgVectorStore 的 DDL 就绪门禁为 **per-collection 作用域**——同实例逐 collection 惰性建表（ready set 承载；store/delete/search 三入口及经 store 委托的 update 同守卫面）；并发首建同 collection 的双跑 DDL 由 IF NOT EXISTS 幂等 + CREATE TABLE 单次重试承载（重试仍失败照常上抛，禁静默吞）。**不得回退为实例级单一就绪标志**——多 index 部署将从第二个 collection 起永久确定性失败。InMemoryVectorStore 的同 id upsert 为**单语句原子**（`put` 载体，并发同 docId 摄取不产生重复条目，与 PgVectorStore `ON CONFLICT(tenant_id,id) DO UPDATE` 范式对齐）；search 读 values 快照后按 score 显式排序（等分 tie 相对序未指定，fixture score 互异不依赖）。
 
-**RAG 管线（nop-ai-rag）**：`RagIngestService`（splitter→embed→store）、`RagSearchService`（embed query→search→重算 cosine score）、`RagSynthesizeService`（search→context→IChatService）三服务编排为完整摄取-检索-合成管线。经 `NopAiRagBizModel`（`@BizModel("/NopAiRag")`）暴露 `ingestDocument`/`search`/`synthesize` 三 action。当前为纯向量检索；InMemoryVectorStore 缺省装配，生产 Delta 替换 PgVectorStore。synthesize 错误传播契约：`RagSynthesizeService` 必检 `ChatResponse.isSuccess`——provider 错误响应 **fail-loud** 抛 `nop.err.ai.rag.synthesize-failed`（携 detail/errorCode/errorClassification/retryAfterMs 参数面，null 者不挂），禁折叠为空串成功交付；**判据只挂错误不挂空内容**——success 响应无 assistant 文本的合法空回答保留 `""` 返回（设计内行为，防过修）。code-analyzer 收集契约：`JavaSourceFileFinder.getAllJavaSourceFiles` 为函数式收集（per-module 局部 List + 终端合并）——禁止以共享可变 List 直连 `parallelStream` 副作用遍历（多模块仓并发 add 静默丢文件）。
+**RAG 管线（nop-ai-rag，产品面已废弃）**：`RagIngestService`（splitter→embed→store）、`RagSearchService`（embed query→search→重算 cosine score）、`RagSynthesizeService`（search→context→IChatService）三服务编排的摄取-检索-合成管线**已废弃**；经 `NopAiRagBizModel`（`@BizModel("/NopAiRag")`）暴露的 `ingestDocument`/`search`/`synthesize` 三 action 同为废弃面。公司业务文档知识库归 `nop-app-kms`，平台只保留通用 RAG/向量检索 SPI（见上两节）。边界权威见 AI 开发记录区 nop-ai 设计文档集的 KB 边界与废弃设计（按边界规则此处不直接链接 ai-dev 路径）。
+废弃信号覆盖 Java 编译期（`@Deprecated(forRemoval=true)`）与人类可读文档；GraphQL/AMIS 无原生 `deprecated` 属性，此处仅记录该工具链限制，不设 successor。以下为历史行为契约摘要，仅供仍在运行的既有装配参考：synthesize 错误传播契约：`RagSynthesizeService` 必检 `ChatResponse.isSuccess`——provider 错误响应 **fail-loud** 抛 `nop.err.ai.rag.synthesize-failed`（携 detail/errorCode/errorClassification/retryAfterMs 参数面，null 者不挂），禁折叠为空串成功交付；**判据只挂错误不挂空内容**——success 响应无 assistant 文本的合法空回答保留 `""` 返回（设计内行为，防过修）。code-analyzer 收集契约：`JavaSourceFileFinder.getAllJavaSourceFiles` 为函数式收集（per-module 局部 List + 终端合并）——禁止以共享可变 List 直连 `parallelStream` 副作用遍历（多模块仓并发 add 静默丢文件）。
 
 
 

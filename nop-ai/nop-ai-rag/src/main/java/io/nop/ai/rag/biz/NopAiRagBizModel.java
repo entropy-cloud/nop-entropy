@@ -21,7 +21,12 @@ import java.util.Map;
 /**
  * K3 RAG 管线 BizModel：摄取/检索/合成三 action。
  * InMemoryVectorStore 缺省装配（开发/测试），生产通过 Delta 替换为 PgVectorStore。
+ *
+ * @deprecated 平台 KB/RAG 产品面已废弃（含 {@code ingestDocument}/{@code search}/{@code synthesize}
+ *             action）；公司业务文档知识库归 {@code nop-app-kms} 所有。
+ *             边界权威见 {@code ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md}。
  */
+@Deprecated(forRemoval = true)
 @BizModel("NopAiRag")
 public class NopAiRagBizModel {
     private final RagIngestService ingestService;

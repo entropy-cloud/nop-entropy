@@ -66,12 +66,12 @@ Does not contain implementation details. Each `todo`/`planned` work item is owne
 | LLM/Chat 模型 SPI、Prompt、Embedding 接口 | nop-ai-core | 识别后处理、合同要素抽取、AI 预审复用 |
 | 人工介入 / Agent 编排 | nop-ai-agent | 审批 HITL：AI 预审→人工复核交接 |
 | MCP 工具暴露 | nop-ai-mcp-server | 识别/单据/台账能力以 MCP tool 暴露给 Agent |
-| 向量检索 SPI | nop-ai-rag `IVectorStore`（PgVector/InMemory） | 合同类知识库、相似单据召回（可选增强） |
+| 向量检索 SPI | nop-ai-rag `IVectorStore`（PgVector/InMemory） | 平台仅保留检索原语；合同类知识库/文档知识库查询走 nop-app-kms，相似单据召回为可选增强 |
 | 字段映射元模型 | nop-orm | 识别结果→实体的映射约束、类型校验 |
 | 模型驱动生成 | nop-codegen | 单据界面/服务/API 低代码生成 |
 | 审批流编排 | nop-wf（含 nop-wf-ai） | 单据审批工作流、状态机 |
 | 报表与 Excel | nop-report（中国式报表引擎，已完成） | 台账报表、Excel 导出/打印模板 |
-| 全文检索 | nop-search（Lucene，约 25% 完成度） | 归档单据全文查询；注意完成度风险 |
+| 全文检索 | nop-search（Lucene，约 25% 完成度） | 归档单据全文查询；注意完成度风险。文档知识库类查询走 nop-app-kms，平台仅保留检索原语 |
 | 分析查询 | nop-duckdb | 台账统计分析、聚合查询 |
 | 文件存储 | nop-file | 原始扫描件/图片归档 |
 | 业务对象/CRUD 底座 | nop-biz / nop-dao | 单据实体持久化与业务服务 |
@@ -94,7 +94,7 @@ Does not contain implementation details. Each `todo`/`planned` work item is owne
 - 无"识别结果→ORM 实体"的字段映射模型与置信度/人工校正机制
 - 无单据模板管理与识别→草稿生成链路
 - 审批流未与单据场景打通，nop-ai-agent 的 HITL 能力未沉淀为单据审批模式
-- 无台账归档模型；nop-search 完成度低（25%），归档全文检索可能需要补齐或降级为 duckdb/SQL 检索
+- 无台账归档模型；nop-search 完成度低（25%），归档全文检索可能需要补齐或降级为 duckdb/SQL 检索；文档知识库查询走 nop-app-kms，平台仅保留检索原语
 
 ## Milestones
 
@@ -203,7 +203,7 @@ Does not contain implementation details. Each `todo`/`planned` work item is owne
 
 ### 3.8 台账归档与查询
 
-**Goal:** 归档实体模型与归档流程（审批通过后自动归档，原件入 nop-file）；归档查询：结构化 SQL 查询 + nop-duckdb 统计分析；全文检索优先接入 nop-search，若完成度不足（当前 25%）则降级为 duckdb/SQL 检索并在设计中登记。
+**Goal:** 归档实体模型与归档流程（审批通过后自动归档，原件入 nop-file）；归档查询：结构化 SQL 查询 + nop-duckdb 统计分析；全文检索优先接入 nop-search，若完成度不足（当前 25%）则降级为 duckdb/SQL 检索并在设计中登记。文档知识库查询走 nop-app-kms，平台仅保留检索原语。
 
 **Owner Doc:** 2.2 设计 | **依赖:** 3.6 | **复用:** nop-duckdb, nop-search, nop-file, nop-orm
 
@@ -251,7 +251,7 @@ Does not contain implementation details. Each `todo`/`planned` work item is owne
 | --- | --- |
 | OCR 边界 | 平台只做接入/封装/映射，不自研 OCR 模型；引擎可替换（SPI） |
 | 映射准确率 | 以 nop-orm 元模型约束输出 schema；置信度 + 人工校正兜底；校正样本回流 |
-| nop-search 风险 | 完成度约 25%，全文检索须有 duckdb/SQL 降级路径 |
+| nop-search 风险 | 完成度约 25%，全文检索须有 duckdb/SQL 降级路径；文档知识库查询归 nop-app-kms，平台仅保留检索原语 |
 | HITL 上下文隔离 | 开放审计工作项强制 fresh sub-agent，不复用执行者上下文（1.3/2.4/3.11/4.3） |
 | 敏感数据 | 发票/合同含敏感信息：原件存储权限、日志脱敏、MCP 暴露面收敛 |
 | 异步与重试 | 识别为长耗时操作：异步任务 + 回调 + 失败重试 |

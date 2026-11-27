@@ -15,6 +15,8 @@
 - **明文边界结构性强制**：xmeta `data` 列 `published=false`，BizModel 层恒置空，展示用 `maskList` 脱敏值
 - **引用计数删除拦截**：删除凭证前检查 `NopCredentialUsage` 引用计数，>0 拒绝删除
 
+> **命名澄清**：本模块的 KMS（`nop-credential-kms-vault`）指凭证密钥管理（Key Management Service）的密钥材料托管，与公司业务文档知识库产品 `nop-app-kms` 无关；后者是独立产品的知识库归属，不在本模块职责内。
+
 ## 与 `@sec:` 配置加密的边界
 
 | | 凭证库（nop-credential） | `@sec:` 配置加密 |
