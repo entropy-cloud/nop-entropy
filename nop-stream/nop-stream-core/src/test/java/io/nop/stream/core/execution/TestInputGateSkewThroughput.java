@@ -25,9 +25,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (50ms) inside the rotation, collapsing consumption throughput by 3-4 orders of
  * magnitude (probe-measured ~136 rec/s against a saturated baseline of ~1.87M rec/s).
  *
- * <p>Gate: the consumer must keep pace with at least 50% of the produced records
- * over the measurement window (fixed sweep keeps pace at ~100%; the pre-fix sweep
- * consumes well under 15% at this rate).
+ * <p>Gate (WI1 性能退出关闭门): the DEFAULT regression keeps only the deterministic
+ * assertions — the full drain of every produced record within the window
+ * (liveness + termination + result correctness). The numeric throughput lower
+ * bound (≥50%) is an OPT-IN observation probe behind
+ * {@code -Dnop.stream.test.inputgate.skew.throughput=true}: performance numbers
+ * are not a product success criterion and must never decide the default
+ * full-suite result.
  */
 public class TestInputGateSkewThroughput {
 
@@ -123,7 +127,53 @@ public class TestInputGateSkewThroughput {
 
         int producedCount = produced.get();
         assertTrue(producedCount > 0, "producer wrote nothing");
-        // lower bound: fixed sweep consumes ~100%; pre-fix sweep ~10% at this rate
+        // WI1 性能退出关闭门 — deterministic drain probe (NOT a throughput bound):
+        // after the producer is done, the remaining queued records MUST be
+        // consumable — keep reading until every channel is finished (bounded
+        // hang protection only). The pre-fix 50ms-per-empty-poll sweep could not
+        // reach the backlog in comparable time; the fixed sweep drains it. No
+        // performance number decides the default suite result.
+        long drainDeadline = System.currentTimeMillis() + WINDOW_MS;
+        while (consumed < producedCount && System.currentTimeMillis() < drainDeadline) {
+            Optional<StreamElement> element = gate.read();
+            if (element.isPresent() && element.get().isRecord()) {
+                consumed++;
+            } else if (gate.isAllFinished() && !element.isPresent()) {
+                break;
+            }
+        }
+        assertTrue(consumed >= producedCount,
+                "multi-channel sweep failed to drain all produced records (liveness/"
+                        + "termination): consumed " + consumed + " of " + producedCount);
+    }
+
+    /**
+     * OPT-IN observation probe (WI1 性能退出关闭门): the numeric throughput lower
+     * bound (≥50% of produced within the window). Skipped unless
+     * {@code -Dnop.stream.test.inputgate.skew.throughput=true} — observation
+     * tooling, not a product closure criterion.
+     */
+    @Test
+    public void throughputLowerBoundOptInObservation() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                Boolean.getBoolean("nop.stream.test.inputgate.skew.throughput"),
+                "throughput observation probe is opt-in "
+                        + "(-Dnop.stream.test.inputgate.skew.throughput=true)");
+        long deadline = System.currentTimeMillis() + WINDOW_MS;
+        int consumed = 0;
+        while (System.currentTimeMillis() < deadline) {
+            Optional<StreamElement> element = gate.read();
+            if (element.isPresent() && element.get().isRecord()) {
+                consumed++;
+                if (consumed >= TOTAL_RECORDS) {
+                    break;
+                }
+            }
+            if (gate.isAllFinished() && !element.isPresent()) {
+                break;
+            }
+        }
+        int producedCount = produced.get();
         assertTrue(consumed >= producedCount / 2,
                 "multi-channel skew throughput collapsed: consumed " + consumed
                         + " of " + producedCount + " produced records within " + WINDOW_MS + "ms");

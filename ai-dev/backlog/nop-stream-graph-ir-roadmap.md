@@ -18,7 +18,7 @@
 
 ## Work Item Status
 
-- WI1 前置止血：InputGate 多通道轮询修复 + 基准补盲 + 错误消息去审计编号: `planned`
+- WI1 前置止血：InputGate 多通道轮询修复 + 基准补盲 + 错误消息去审计编号: `done`
 - WI2 GraphIR 数据模型与 canonical JSON: `planned`
 - WI3 规范化编译器 normalize：DSL 模型转 IR: `planned`
 - WI4 uid 身份与 IR 指纹 v2、恢复门切换: `planned`

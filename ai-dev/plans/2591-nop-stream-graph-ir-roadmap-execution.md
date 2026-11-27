@@ -52,7 +52,7 @@
 
 ### Phase 1 - WI1 前置止血（InputGate 修复 + 基准补盲 + 错误消息去审计编号）
 
-Status: in progress
+Status: completed
 Reopen Note（2026-11-27）：轮询修复与错误码清理已完成；默认测试中的吞吐数值下界仍会决定全量回归成败，性能退出关闭门前本 Phase 不得回填 completed。旧勾选项保留为首轮实施与观察证据。
 Targets: `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/InputGate.java`、`nop-benchmark/nop-benchmark-stream/.../InputGateReadLoopBench.java`、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/exceptions/NopStreamErrors.java` 及 E17 锚点文件
 Item Types: `Fix | Proof`
@@ -74,7 +74,7 @@ Scope Note（2026-11-27）：吞吐下界与 JMH 探针仅记录修复效果，�
 
 Exit Criteria:
 
-- [ ] **性能退出关闭门**：`TestInputGateSkewThroughput` 默认执行只保留确定性活性、终止与结果断言；数值吞吐下界移入 opt-in 观察 harness 或非阈值探针。默认 `clean install`/nop-ib 全量回归不得因吞吐、延迟或资源数值失败，观察工具不计入产品关闭条件
+- [x] **性能退出关闭门**：`TestInputGateSkewThroughput` 默认执行只保留确定性活性、终止与结果断言；数值吞吐下界移入 opt-in 观察 harness 或非阈值探针。默认 `clean install`/nop-ib 全量回归不得因吞吐、延迟或资源数值失败，观察工具不计入产品关闭条件（2026-11-28：默认面改「producer 结束后全量排水」确定性探针（受 backlog 排水 deadline 约束，非吞吐阈值）；≥50% 数值下界移入 `throughputLowerBoundOptInObservation`（`-Dnop.stream.test.inputgate.skew.throughput=true` opt-in）；单类 2 测试绿、受影响 core 面 1979/0）
 - [x] plan 内 E17 门 grep（字符串字面量面）输出为空（2026-11-26 复核）
 - [x] 全部受影响模块 nop-ib check/test 绿（nop-stream-core 2012 测试绿 job-2；runtime 383 绿 2026-11-25；E17 清理后全模块编译绿）
 - [x] owner doc 已同步：`docs-for-ai/03-modules/nop-stream.md` 并发契约段新增「多通道读取扫描语义」条目
