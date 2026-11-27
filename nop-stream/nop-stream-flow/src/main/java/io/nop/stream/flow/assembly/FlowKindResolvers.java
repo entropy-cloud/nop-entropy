@@ -8,6 +8,7 @@
 package io.nop.stream.flow.assembly;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import io.nop.core.lang.eval.IEvalAction;
@@ -40,7 +41,64 @@ public final class FlowKindResolvers {
     public static Map<String, NodeKindResolver> flowResolvers() {
         Map<String, NodeKindResolver> resolvers = new HashMap<>();
         resolvers.put("sideOutput", FlowKindResolvers::sideOutput);
+        resolvers.put("joinSideTag", FlowKindResolvers::joinSideTag);
+        resolvers.put("join", FlowKindResolvers::join);
         return resolvers;
+    }
+
+    /**
+     * joinSideTag node → {@code JoinSideTagFunction} map provider. params: side
+     * ("left"/"right"), keyExprs (comma-separated raw XPL).
+     */
+    public static OperatorProvider joinSideTag(GraphNode node, AssemblyContext ctx) {
+        Object side = node.getParams().get("side");
+        Object keyExprsRef = node.getParams().get("keyExprs");
+        if (side == null || keyExprsRef == null) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "joinSideTag node '" + node.getId() + "' requires params.side and "
+                            + "params.keyExprs");
+        }
+        boolean left = "left".equals(side);
+        List<IEvalAction> actions = new java.util.ArrayList<>();
+        io.nop.xlang.api.XLangCompileTool tool = io.nop.xlang.api.XLang.newCompileTool()
+                .allowUnregisteredScopeVar(true);
+        for (String text : String.valueOf(keyExprsRef).split(",")) {
+            String expr = text.trim();
+            try {
+                actions.add(tool.compileSimpleExpr(null, expr));
+            } catch (Exception e) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "joinSideTag node '" + node.getId() + "' key expr '" + expr
+                                + "' is not a valid expression: " + e.getMessage());
+            }
+        }
+        io.nop.stream.flow.builder.functions.JoinSideTagFunction fn =
+                new io.nop.stream.flow.builder.functions.JoinSideTagFunction(left, actions);
+        return fnCtx -> new io.nop.stream.core.operators.StreamMap(fn);
+    }
+
+    /**
+     * join node → {@code EquiJoinOperator} provider. params: joinType (INNER/LEFT/
+     * RIGHT/FULL), window (duration ms, null = unwindowed), timeout/leftTimeout/
+     * rightTimeout.
+     */
+    public static OperatorProvider join(GraphNode node, AssemblyContext ctx) {
+        String joinType = String.valueOf(node.getParams().getOrDefault("joinType", "INNER"));
+        Long windowDuration = node.getParams().get("window") instanceof Number n ? n.longValue() : null;
+        long timeout = node.getParams().get("timeout") instanceof Number t ? t.longValue() : 0L;
+        long leftTimeout = node.getParams().get("leftTimeout") instanceof Number lt ? lt.longValue() : timeout;
+        long rightTimeout = node.getParams().get("rightTimeout") instanceof Number rt ? rt.longValue() : timeout;
+        io.nop.stream.core.model.JoinType type;
+        try {
+            type = io.nop.stream.core.model.JoinType.valueOf(joinType);
+        } catch (IllegalArgumentException e) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "join node '" + node.getId() + "' has unknown joinType '" + joinType + "'");
+        }
+        final io.nop.stream.core.operators.join.EquiJoinOperator op =
+                new io.nop.stream.core.operators.join.EquiJoinOperator(type, windowDuration,
+                        leftTimeout, rightTimeout);
+        return fnCtx -> op.provider().setup(fnCtx);
     }
 
     /**

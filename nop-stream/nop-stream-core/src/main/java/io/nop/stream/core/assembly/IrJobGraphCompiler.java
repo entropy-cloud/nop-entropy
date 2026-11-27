@@ -63,6 +63,12 @@ public class IrJobGraphCompiler {
         this.builder = new StreamJobBuilder(ir, ctx);
     }
 
+    /** Pass-through: registers a pluggable kind resolver on the internal builder. */
+    public IrJobGraphCompiler registerKindResolver(String kind, NodeKindResolver resolver) {
+        builder.registerKindResolver(kind, resolver);
+        return this;
+    }
+
     public JobGraph compile(String jobName) {
         if (jobName == null || jobName.isEmpty()) {
             throw new IllegalArgumentException("IrJobGraphCompiler: jobName is required");
