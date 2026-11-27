@@ -63,7 +63,26 @@ class ApplyDeltaFormatCodec {
         return JsonTool.serializeToYaml(plain);
     }
 
-    private static Object normalize(Object obj) {
+    /** 直接解析为普通 Java 对象（JSON/YAML 原生差量链路使用，保留标量类型）。 */
+    static Object parsePlain(String text, String format) {
+        if ("json".equals(format))
+            return JsonTool.parseNonStrict(null, text);
+        if ("yaml".equals(format))
+            return JsonTool.parseYaml(null, text);
+        throw new IllegalArgumentException("Unsupported format: " + format);
+    }
+
+    /** 序列化普通 Java 对象（JObject 叶子归一化后输出，避免 @loc= 污染）。 */
+    static String serializePlain(Object value, String format) {
+        Object plain = normalize(value);
+        if ("json".equals(format))
+            return JsonTool.serialize(plain, true);
+        if ("yaml".equals(format))
+            return JsonTool.serializeToYaml(plain);
+        throw new IllegalArgumentException("Unsupported format: " + format);
+    }
+
+    static Object normalize(Object obj) {
         // CompactXNodeToJsonTransformer 返回的 JObject 叶子是 ValueWithLocation。
         // 若直接交给 JsonTool.serializeToYaml，叶子会被写成 "值@loc=..." 而污染输出，
         // 因此先 stringify 再 parseNonStrict，显式归一为普通 Map/List。

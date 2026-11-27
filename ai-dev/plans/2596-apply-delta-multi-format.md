@@ -46,7 +46,7 @@
 ### Out Of Scope
 
 - nop-jq 的 YAML/文件更新（plan 2595）。
-- JSON 原生 `JsonMerger` 路径分叉。
+- 完整 DSL 保存链路（`DslModelHelper.dslNodeToJson` / `DslXNodeToJsonTransformer`）：会丢弃 `x:*` 并按 xdef 重排文档。
 
 ## Execution Plan
 
@@ -115,11 +115,12 @@ Targets: `ai-dev/design/nop-ai-agent/README.md`、`ai-dev/logs/2026/11-27.md`
 ## Deferred But Adjudicated
 
 - 标准 `$type`/`$body` 编码：可逆但破坏既有 DSL 风格，已拒绝。
-- 原生 `JsonMerger` 分叉：与 XML 路径语义不一致，已拒绝。
+- 初次实现把 JSON/YAML 一律转成 XNode 走 `DeltaMerger`：已裁定为缺陷（XML 形态 delta 属性全是字符串，布尔/数字被字符串化）；修正为按 `x:schema` 分岔——带 schema 走 schema-aware XNode 合并并保留 `x:*`，无 schema 走原生 `JsonMerger`。
+- 完整 DSL 保存链路：丢弃 `x:*`、重排文档，已拒绝。
 
 ## Non-Blocking Follow-ups
 
-- 紧凑编码对 `j:list` / 列表 `x:override="replace"` 的有损问题，可在后续引入带 schema 的 XDef 转换时解决。
+- 紧凑编码对 `j:list` / 列表 `x:override="replace"` 的有损问题仍存在于 XNode 分支；带 `x:schema` 的合并已使用 xdef 根节点参与 `DeltaMerger` 并以紧凑编码保留 `x:*`，如需完全消除有损需独立的 CST 编辑方案。
 - YAML 中 `x:override` 键的冒号空格陷阱需在工具描述中持续提示。
 
 ## Closure
@@ -127,4 +128,5 @@ Targets: `ai-dev/design/nop-ai-agent/README.md`、`ai-dev/logs/2026/11-27.md`
 - **验证命令**：`./mvnw test -pl nop-tools/nop-jq,nop-runner/nop-cli-core,nop-ai/nop-ai-toolkit -am`（全 reactor `BUILD SUCCESS`）；`./mvnw test -pl nop-ai/nop-ai-toolkit -Dtest=ApplyDeltaExecutorTest,TestFileToolOutputClamps,TestFileToolExecutorsEndToEnd` 定向 38/38。
 - **测试结果**：toolkit 全模块 373/373；apply-delta 单测 20/20、读回帽 6/6、真实 FS 端到端 12/12；10M/1M 帽保持原值。
 - **独立复核**：独立只读子 agent 对抗审查 0 Blocker；发现的设计文档 YAML `x:override` 冒号陷阱描述错误已更正；大小写后缀识别已补；计划/roadmap 状态漂移已收口。紧凑编码不可逆与 `j:list` 有损为已裁决 Non-Goal。
+- **修正轮**：初次实现后按用户裁定改为平台标准分岔（`x:schema` → XDef 解析 + `DeltaMerger` + **基于 XDef 的保真序列化** `DslModelHelper.dslNodeToJsonLossless`，JSON/YAML 作为 XNode 序列化形式、完整保留 `x:*` 与扩展属性；无 schema → `JsonMerger` 原生 Map 合并保真类型）。平台补齐：给 `DslXNodeToJsonTransformer` 增加 `keepXAttrs` 保真模式（默认行为不变），新增 `nop-xlang` 往返测试 `TestDslJsonLosslessRoundTrip`（3/3），toolkit `ApplyDeltaExecutorTest` 22/22 通过。设计文档、工具描述与计划裁定已同步。两路独立只读验证确认：现有默认 XDef 映射确实丢 `x:*`，缺口需按上述方式补充。
 - **结论**：所有 Phase 与 Closure Gates 完成，计划收口。

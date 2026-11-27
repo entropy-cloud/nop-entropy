@@ -48,6 +48,7 @@ public class DslXNodeToJsonTransformer implements IXNodeToObjectTransformer {
     protected final IXDefinition rootDefNode;
 
     private boolean ignoreUnknown;
+    private boolean keepXAttrs;
 
     public DslXNodeToJsonTransformer(boolean forEditor, IXDefinition rootDefNode, XLangCompileTool compileTool) {
         this.forEditor = forEditor;
@@ -59,6 +60,15 @@ public class DslXNodeToJsonTransformer implements IXNodeToObjectTransformer {
 
     public DslXNodeToJsonTransformer ignoreUnknown(boolean ignoreUnknown) {
         this.ignoreUnknown = ignoreUnknown;
+        return this;
+    }
+
+    /**
+     * 保真模式：把 XNode 上的 x:* 命名空间属性作为普通属性写入 JSON/YAML。
+     * 默认关闭（XDSL 正常链路在合并完成后会清除 x:*，见 xdsl.xdef）。
+     */
+    public DslXNodeToJsonTransformer keepXAttrs(boolean keepXAttrs) {
+        this.keepXAttrs = keepXAttrs;
         return this;
     }
 
@@ -269,8 +279,13 @@ public class DslXNodeToJsonTransformer implements IXNodeToObjectTransformer {
                 return;
             }
 
-            if(name.startsWith("x:"))
+            if (name.startsWith("x:")) {
+                if (!keepXAttrs)
+                    return;
+                // 保真模式：x:* 是 XNode 的命名空间属性，按原始值保留
+                obj.addProp(name, vl.getValue());
                 return;
+            }
 
             IXDefAttribute attr = defNode.getAttribute(name);
             if (attr == null) {

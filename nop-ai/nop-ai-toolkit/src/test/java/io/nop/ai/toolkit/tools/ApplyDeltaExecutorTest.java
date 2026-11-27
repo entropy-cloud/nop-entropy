@@ -8,7 +8,11 @@ import io.nop.api.core.util.ICancelToken;
 import io.nop.commons.concurrent.executor.IThreadPoolExecutor;
 import io.nop.commons.concurrent.executor.SyncThreadPoolExecutor;
 import io.nop.core.lang.json.JsonTool;
+import io.nop.core.CoreConstants;
+import io.nop.core.initialize.CoreInitialization;
 import io.nop.core.lang.xml.XNode;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -18,8 +22,20 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class ApplyDeltaExecutorTest {
+    private static final String XDEF_PATH = "/nop/schema/apply-delta-test.xdef";
+
     private ApplyDeltaExecutor executor;
     private MockFileSystem mockFs;
+
+    @BeforeAll
+    static void initCore() {
+        CoreInitialization.initializeTo(CoreConstants.INITIALIZER_PRIORITY_REGISTER_COMPONENT);
+    }
+
+    @AfterAll
+    static void destroyCore() {
+        CoreInitialization.destroy();
+    }
 
     @BeforeEach
     void setUp() {
@@ -246,6 +262,47 @@ public class ApplyDeltaExecutorTest {
 
     private AiToolCallResult execute(AiToolCall call) {
         return executor.executeAsync(call, new MockContext(mockFs)).toCompletableFuture().join();
+    }
+
+    @Test
+    void testNativeJsonMergePreservesScalarTypes() {
+        // 无 x:schema：走 JsonMerger 原生 Map 链路，布尔/数字不被字符串化
+        mockFs.setContent("/typed.json", "{\"enabled\":false,\"count\":1}");
+        mockFs.setContent("/typed-delta.json", "{\"enabled\":true,\"count\":2}");
+
+        XNode node = XNode.make("apply-delta");
+        node.setAttr("id", "1");
+        node.setAttr("path", "/typed.json");
+        node.setAttr("deltaPath", "/typed-delta.json");
+        AiToolCallResult result = execute(AiToolCall.fromNode(node));
+
+        assertEquals("success", result.getStatus());
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseNonStrict(null, mockFs.getContent("/typed.json"));
+        assertEquals(Boolean.TRUE, parsed.get("enabled"));
+        assertEquals(2, ((Number) parsed.get("count")).intValue());
+    }
+
+    @Test
+    void testSchemaBasedMergePreservesXNamespace() {
+        // 显式 x:schema：走 schema-aware DeltaMerger，且 x:override/x:schema 不被丢掉
+        mockFs.setContent("/dsl.json", "{\"x:schema\":\"/nop/schema/apply-delta-test.xdef\","
+                + "\"name\":\"old\",\"description\":\"d\"}");
+        mockFs.setContent("/dsl-delta.json", "{\"x:override\":\"merge\",\"name\":\"new\"}");
+
+        XNode node = XNode.make("apply-delta");
+        node.setAttr("id", "1");
+        node.setAttr("path", "/dsl.json");
+        node.setAttr("deltaPath", "/dsl-delta.json");
+        AiToolCallResult result = execute(AiToolCall.fromNode(node));
+
+        assertEquals("success", result.getStatus(),
+                result.getError() == null ? "" : result.getError().getBody());
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseNonStrict(null, mockFs.getContent("/dsl.json"));
+        assertEquals("new", parsed.get("name"));
+        assertEquals("d", parsed.get("description"));
+        // 基于 XDef 的保真序列化：x:* 命名空间属性完整保留
+        assertEquals("merge", parsed.get("x:override"));
+        assertEquals(XDEF_PATH, parsed.get("x:schema"));
     }
 
     private AiToolCall callWithDelta(String path, String format, XNode delta) {

@@ -13,7 +13,7 @@
 - deltaPath：delta文件的路径，按该文件自身后缀识别格式（显式format同时覆盖它）。
 - deltaContent：直接提供的delta内容，始终是XML形态，必须包含有且仅有一个XML根节点（作为<deltaContent>的直接子元素）；与文件格式无关。
 若同时提供，优先使用deltaContent。
-JSON/YAML采用紧凑DSL编码（type/body/普通键，x:override作为普通键），与仓库既有JSON DSL风格一致；该编码不保证严格双向可逆：j:list以及列表节点上的x:override="replace"可能有损，复杂场景请直接使用XML。YAML中x:override必须写成无空格形式x:override: merge（键名含冒号、冒号后一个空格）；若写成x: override: merge会变成嵌套的x映射而不是x:override键。
+JSON/YAML按文档是否显式配置x:schema分岔：带x:schema时JSON/YAML只是XNode的序列化形式——由xdef解析为XNode、按x:命名空间规则执行DeltaMerger，再用基于XDef的保真序列化写回，x:override/x:schema及扩展命名空间属性完整保留；普通JSON/YAML走无schema的JsonMerger原生Map差量合并，布尔/数字类型保真。保真模式不序列化注释；j:list以及列表节点上的x:override="replace"等复杂结构建议使用XML。YAML中x:override必须写成无空格形式x:override: merge（键名含冒号、冒号后一个空格）；若写成x: override: merge会变成嵌套的x映射而不是x:override键。
 dryRun=true时仅返回目标格式的合并结果预览，不实际写入文件；dryRun=false时将合并结果写回path指定的文件（覆盖原内容），成功后仅返回确认信息。]]></description>
 
     <examples>
