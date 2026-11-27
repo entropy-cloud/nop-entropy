@@ -4,7 +4,7 @@ package io.nop.stream.core.model.graph;
  * WI2 重开契约（graph-ir-and-builder-design.md §3.2）：GraphIR 的运行需求纯枚举——
  * 运行需求的唯一 canonical 集合。枚举值与声明顺序逐一镜像
  * {@code io.nop.stream.core.model.StreamRequirement}（全枚举一一对应由
- * {@code TestGraphRequirements} 反射钉死；IR 包纯度门禁禁止直接引用该枚举，
+ * {@code TestGraphIRContracts} 反射钉死；IR 包纯度门禁禁止直接引用该枚举，
  * 故在本包内声明镜像值，映射关系由测试守护）。
  *
  * <p>集合语义：去重后按枚举声明顺序规范化；未知枚举名（字符串边界）与无法满足的

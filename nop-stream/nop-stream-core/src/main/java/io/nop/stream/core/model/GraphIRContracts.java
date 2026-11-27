@@ -64,6 +64,11 @@ public final class GraphIRContracts {
         if (reqs == null || reqs.isEmpty()) {
             return new ArrayList<>();
         }
+        for (GraphRequirement r : reqs) {
+            if (r == null) {
+                throw invalidRequirement("requirements collection contains a null element");
+            }
+        }
         Set<GraphRequirement> distinct = new HashSet<>(reqs);
         List<GraphRequirement> out = new ArrayList<>(distinct);
         out.sort(Comparator.comparingInt(GraphRequirement::ordinal));
@@ -112,7 +117,9 @@ public final class GraphIRContracts {
      */
     public static List<StreamRequirement> projectRequirements(GraphIR ir) {
         List<StreamRequirement> out = new ArrayList<>();
-        for (GraphRequirement r : canonicalRequirements(ir.getRequirements())) {
+        // E3 R1 F5: the consumption path enforces the combination rules too — an
+        // invalid combo cannot sneak through the only sanctioned legacy projection.
+        for (GraphRequirement r : validateRequirements(ir.getRequirements())) {
             out.add(StreamRequirement.valueOf(r.name()));
         }
         return out;
@@ -121,17 +128,30 @@ public final class GraphIRContracts {
     /**
      * 状态声明闭环校验（WI2 数据模型面；三入口生产方在 WI3）：
      * <ul>
+     *   <li>节点 id 唯一（重复 typed fail——确定性 stateName 派生以唯一 id 为前提）；</li>
      *   <li>名称唯一（重名 typed fail）；</li>
-     *   <li>scope 必须是 {@link GraphStateScope} 的已知值（未知 typed fail），
-     *       未声明按 OPERATOR 兜底；</li>
-     *   <li>owner 必须引用 IR 内已声明的节点 id（悬空引用 typed fail）。</li>
+     *   <li>scope 必须是 {@link GraphStateScope} 的已知值（未知与未声明均 typed
+     *       fail——E3 R1/R2 Major：三个 WI3 入口必须显式产出 scope，不存在静默兜底）；</li>
+     *   <li>owner 必须引用 IR 内已声明的节点 id（悬空引用 typed fail）；</li>
+     *   <li>反向闭环：{@code GraphNode.states[]} 引用的状态名必须已声明（双向悬空
+     *       引用均 typed fail，E3 R1 F2）。</li>
      * </ul>
      */
     public static void validateStateDecls(GraphIR ir) {
         Map<String, String> nodeIds = new LinkedHashMap<>();
         if (ir.getOperators() != null) {
             for (var node : ir.getOperators()) {
+                if (nodeIds.containsKey(node.getId())) {
+                    throw invalidState("duplicate operator id '" + node.getId()
+                            + "' (deterministic stateName derivation requires unique ids)");
+                }
                 nodeIds.put(node.getId(), node.getKind());
+            }
+        }
+        Set<String> declared = new HashSet<>();
+        if (ir.getStates() != null) {
+            for (GraphStateDecl d : ir.getStates()) {
+                declared.add(d.getName());
             }
         }
         Set<String> seen = new HashSet<>();
@@ -145,13 +165,16 @@ public final class GraphIRContracts {
             if (!seen.add(decl.getName())) {
                 throw invalidState("duplicate state decl name '" + decl.getName() + "'");
             }
-            if (decl.getScope() != null) {
-                try {
-                    GraphStateScope.valueOf(decl.getScope());
-                } catch (IllegalArgumentException e) {
-                    throw invalidState("state '" + decl.getName() + "' declares unknown scope '"
-                            + decl.getScope() + "' (known values: key/operator/enumerator/reader/participant)");
-                }
+            if (decl.getScope() == null) {
+                throw invalidState("state '" + decl.getName()
+                        + "' declares no scope (WI2: every durable state declares its "
+                        + "GraphStateScope — key/operator/enumerator/reader/participant)");
+            }
+            try {
+                GraphStateScope.valueOf(decl.getScope());
+            } catch (IllegalArgumentException e) {
+                throw invalidState("state '" + decl.getName() + "' declares unknown scope '"
+                        + decl.getScope() + "' (known values: key/operator/enumerator/reader/participant)");
             }
             if (decl.getOwner() == null || decl.getOwner().isEmpty()) {
                 throw invalidState("state '" + decl.getName()
@@ -161,6 +184,22 @@ public final class GraphIRContracts {
             if (!nodeIds.containsKey(decl.getOwner())) {
                 throw invalidState("state '" + decl.getName() + "' references unknown owner node '"
                         + decl.getOwner() + "' (dangling state reference)");
+            }
+        }
+        // E3 R1 F2: bidirectional closure — a node-referenced state name must be
+        // declared (dangling node→state reference is the same contract hole).
+        if (ir.getOperators() != null) {
+            for (var node : ir.getOperators()) {
+                if (node.getStates() == null) {
+                    continue;
+                }
+                for (String ref : node.getStates()) {
+                    if (!declared.contains(ref)) {
+                        throw invalidState("node '" + node.getId() + "' references state '"
+                                + ref + "' which is not declared in states[] (dangling "
+                                + "node→state reference)");
+                    }
+                }
             }
         }
     }

@@ -2,6 +2,7 @@ package io.nop.stream.core.model;
 
 import io.nop.stream.core.exceptions.StreamException;
 import io.nop.stream.core.model.graph.GraphIR;
+import io.nop.stream.core.model.graph.JoinSpec;
 import io.nop.stream.core.model.graph.GraphNode;
 import io.nop.stream.core.model.graph.GraphRequirement;
 import io.nop.stream.core.model.graph.GraphStateDecl;
@@ -121,7 +122,14 @@ public class TestGraphIRContracts {
                 () -> GraphIRContracts.validateStateDecls(ir));
         assertTrue(String.valueOf(scope.getParams().get("detail")).contains("unknown scope"),
                 () -> "typed error: " + scope.getParams().get("detail"));
+        // E3 R1/R2 Major: null scope must fail typed — the three WI3 entry points
+        // produce the scope explicitly; no silent OPERATOR fallback.
         state.setScope(null);
+        StreamException nullScope = assertThrows(StreamException.class,
+                () -> GraphIRContracts.validateStateDecls(ir));
+        assertTrue(String.valueOf(nullScope.getParams().get("detail")).contains("declares no scope"),
+                () -> "typed error: " + nullScope.getParams().get("detail"));
+        state.setScope("KEYED");
 
         // missing owner → typed fail
         state.setOwner(null);
@@ -140,6 +148,89 @@ public class TestGraphIRContracts {
                 () -> GraphIRContracts.validateStateDecls(ir));
         assertTrue(String.valueOf(duplicate.getParams().get("detail")).contains("duplicate state decl name"),
                 () -> "typed error: " + duplicate.getParams().get("detail"));
+    }
+
+    @Test
+    public void nodeToStateDanglingReferenceFailsTyped() {
+        GraphIR ir = new GraphIR();
+        GraphNode node = new GraphNode();
+        node.setId("agg");
+        node.setKind("window-aggregate");
+        node.getStates().add("declared");
+        node.getStates().add("not-declared");
+        ir.getOperators().add(node);
+        GraphStateDecl state = new GraphStateDecl();
+        state.setName("declared");
+        state.setScope("OPERATOR");
+        state.setOwner("agg");
+        ir.getStates().add(state);
+        // E3 R1 F2: bidirectional closure — dangling node→state reference typed fail
+        StreamException ex = assertThrows(StreamException.class,
+                () -> GraphIRContracts.validateStateDecls(ir));
+        assertTrue(String.valueOf(ex.getParams().get("detail")).contains("dangling "
+                        + "node→state reference"),
+                () -> "typed error: " + ex.getParams().get("detail"));
+    }
+
+    @Test
+    public void duplicateOperatorIdFailsTyped() {
+        GraphIR ir = new GraphIR();
+        GraphNode a = new GraphNode();
+        a.setId("dup");
+        a.setKind("map");
+        GraphNode b = new GraphNode();
+        b.setId("dup");
+        b.setKind("filter");
+        ir.getOperators().add(a);
+        ir.getOperators().add(b);
+        StreamException ex = assertThrows(StreamException.class,
+                () -> GraphIRContracts.validateStateDecls(ir));
+        assertTrue(String.valueOf(ex.getParams().get("detail")).contains("duplicate operator id"),
+                () -> "typed error: " + ex.getParams().get("detail"));
+    }
+
+    @Test
+    public void structuralWhitelistMatchesClassifyFamily() {
+        // E3 R1 F1: whitelist and classify MUST use the same family matcher —
+        // "equi-join" previously classified STRUCTURAL but whitelisted nothing.
+        assertEquals(StructuralParamClassification.structuralWhitelist("equi-join"),
+                StructuralParamClassification.structuralWhitelist("join"),
+                "family matcher is uniform across kind spellings");
+        assertTrue(StructuralParamClassification.structuralWhitelist("equi-join")
+                        .contains("windowMs"),
+                "equi-join whitelist must carry the structural join params");
+    }
+
+    @Test
+    public void joinSpecAndRequirementsRoundTripThroughCanonicalJson() {
+        GraphIR ir = new GraphIR();
+        GraphNode joinNode = new GraphNode();
+        joinNode.setId("ej");
+        joinNode.setKind("equi-join");
+        JoinSpec join = new JoinSpec();
+        join.setWindowMs(5000L);
+        join.setTimeoutMs(1000L);
+        joinNode.setJoin(join);
+        ir.getOperators().add(joinNode);
+        ir.setRequirements(GraphIRContracts.canonicalRequirements(Arrays.asList(
+                GraphRequirement.TWO_PHASE_COMMIT_SINK, GraphRequirement.DURABLE_CHECKPOINT)));
+        String json = ir.toCanonicalJson();
+        GraphIR parsed = GraphIR.parseCanonicalJson(json);
+        assertEquals(5000L, parsed.getOperators().get(0).getJoin().getWindowMs(),
+                "JoinSpec survives canonical round trip");
+        assertEquals(Arrays.asList(GraphRequirement.DURABLE_CHECKPOINT,
+                        GraphRequirement.TWO_PHASE_COMMIT_SINK),
+                parsed.getRequirements(),
+                "requirements enum list survives canonical round trip in declaration order");
+    }
+
+    @Test
+    public void unknownRequirementInJsonFailsTypedAtStringBoundary() {
+        String bad = "{\"version\":2,\"requirements\":[\"NOT_A_REQUIREMENT\"],"
+                + "\"operators\":[],\"streams\":[],\"sources\":[],\"sinks\":[],"
+                + "\"states\":[],\"patterns\":[]}";
+        assertThrows(Exception.class, () -> GraphIR.parseCanonicalJson(bad),
+                "unknown enum name fails typed at the JSON parsing boundary");
     }
 
     @Test

@@ -91,10 +91,10 @@ Item Types: `Feature`
 - [x] `JsonTool` canonical 序列化 + 金样入库：`sample-ir.golden.json`（序列化实证为字母序属性 + 排序 map；金样经独立 javac/java 环境生成后钉入，round-trip 稳定测试覆盖）
 - [x] IR 纯度门禁双落点：CI 内 `TestGraphIRPurity` + CLI `ai-dev/tools/check-stream-ir-purity.mjs`；红绿实证留档（注入 `io.nop.stream.core.operators.StreamMap` import → exit 1，移除 → exit 0）
 - [x] WI2 人审门：复用 roadmap E3 既有共识（R1 2B+7M 全修复 / R2 0B、2M 修复复核），登记于当日 log
-- [ ] **WI2 重开契约**：状态声明可表达 keyed/operator/enumerator/reader/participant 等全部 durable state，并支持稳定的所属节点引用；状态名仅允许由稳定节点 id 与声明名确定性派生
-- [ ] **WI2 重开契约**：join window/timeout、pattern/NFA、窗口及恢复边界等结构/状态布局参数具备 typed spec 或版本化按 kind 分类投影；未知且无法归类的有状态参数 fail-closed
-- [ ] **WI2 重开契约**：GraphIR 新增纯枚举 requirements 集合，覆盖 `StreamRequirement` 全枚举、稳定排序、未知值/组合拒绝；不得保留 StreamModel/StreamComponents 第二需求语义源
-- [ ] **WI2 重开契约**：核心 IR 结构、canonical 金样与纯度门同步覆盖新增声明，并按 E3 完成变更审查
+- [x] **WI2 重开契约**：状态声明可表达 keyed/operator/enumerator/reader/participant 等全部 durable state，并支持稳定的所属节点引用；状态名仅允许由稳定节点 id 与声明名确定性派生（`GraphStateScope` 五类 + `owner` 稳定节点引用、双向悬空 typed fail、重复节点 id/重名 typed fail；stateName 派生生产面归 WI3）
+- [x] **WI2 重开契约**：join window/timeout、pattern/NFA、窗口及恢复边界等结构/状态布局参数具备 typed spec 或版本化按 kind 分类投影；未知且无法归类的有状态参数 fail-closed（`JoinSpec` typed spec；`StructuralParamClassification` 按 kind 版本化三分类表 CLASSIFICATION_VERSION=1——恢复位点/提交边界 STRUCTURAL、连接地址/凭据 EXCLUDED、未知 UNKNOWN fail-closed）
+- [x] **WI2 重开契约**：GraphIR 新增纯枚举 requirements 集合，覆盖 `StreamRequirement` 全枚举、稳定排序、未知值/组合拒绝；不得保留 StreamModel/StreamComponents 第二需求语义源（`GraphRequirement` 20 值反射镜像钉 + 去重声明序 canonical + 组合 typed fail；`projectRequirements` 为唯一投影方向且消费面强制组合校验）
+- [x] **WI2 重开契约**：核心 IR 结构、canonical 金样与纯度门同步覆盖新增声明，并按 E3 完成变更审查（金样含非空 requirements/scope/owner 与 join round-trip、未知枚举名 JSON 边界 typed fail 反例；E3 R1/R2 双子 agent 共识 0 Blocker、Major 全修复（F1 族匹配统一/F2 双向闭环/null-scope typed fail/金样非空化）、Minor 全处置或登记，见 11-28 log）
 
 Exit Criteria:
 
@@ -104,8 +104,8 @@ Exit Criteria:
 - [x] WI2 人审门 E3 共识证据登记于当日 log（11-25.md owner 指令条目 + plan 2591 共识条目）
 - [x] owner doc 随动：`docs-for-ai/03-modules/nop-stream.md` 新增「图 IR（GraphIR）」节（类型清单、设计权威指向、纯度门禁双落点、金样契约）
 - [x] `ai-dev/logs/` 已更新
-- [ ] WI2 重开门：全部 durable state 类别、requirements 全枚举矩阵与结构参数分类有可执行正反例，缺声明/悬空引用/未知结构参数 typed fail；金样与 purity 门绿
-- [ ] WI2 重开门：design/owner doc 与新增 IR 契约一致，E3 变更共识证据登记于当日 log
+- [x] WI2 重开门：全部 durable state 类别、requirements 全枚举矩阵与结构参数分类有可执行正反例，缺声明/悬空引用/未知结构参数 typed fail；金样与 purity 门绿（`TestGraphIRContracts` 15 测试 + `TestGraphIRCanonicalJson` 3 + `TestGraphIRPurity` 1 全绿；nop-stream-core 全量 2011/0、nop-stream-flow 347/0 含再生语料基线）
+- [x] WI2 重开门：design/owner doc 与新增 IR 契约一致，E3 变更共识证据登记于当日 log（owner doc「需求与状态声明契约（WI2 重开契约落地）」节 + 迁移边界条目 8 刷新）
 
 ### Phase 3 - WI3 规范化编译器 normalize()
 

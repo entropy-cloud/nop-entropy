@@ -97,17 +97,14 @@ public final class StructuralParamClassification {
             }
             return Category.UNKNOWN;
         }
-        for (Map.Entry<String, Set<String>> e : STRUCTURAL_BY_KIND_PREFIX.entrySet()) {
-            // kind 族名可为前缀（join）或词位（equi-join），按包含匹配
-            if (k.contains(e.getKey())) {
-                if (e.getValue().contains(key)) {
-                    return Category.STRUCTURAL;
-                }
-                if (STATEFUL_EXCLUDED.contains(key)) {
-                    return Category.EXCLUDED;
-                }
-                return Category.UNKNOWN;
+        if (isJoinFamily(k)) {
+            if (JOIN_STRUCTURAL.contains(key)) {
+                return Category.STRUCTURAL;
             }
+            if (STATEFUL_EXCLUDED.contains(key)) {
+                return Category.EXCLUDED;
+            }
+            return Category.UNKNOWN;
         }
         if (SOURCE_STRUCTURAL.contains(key) || SINK_STRUCTURAL.contains(key)) {
             // 连接器结构键出现在非连接器 kind 上属于误用：交由调用方按有状态/无状态裁定
@@ -123,11 +120,16 @@ public final class StructuralParamClassification {
      * 某一 kind 暂留 params 的结构参数白名单（design §3.3：按 kind 版本化显式白名单）。
      */
     public static Set<String> structuralWhitelist(String kind) {
-        for (Map.Entry<String, Set<String>> e : STRUCTURAL_BY_KIND_PREFIX.entrySet()) {
-            if (kind != null && kind.toLowerCase().startsWith(e.getKey())) {
-                return e.getValue();
-            }
+        if (isJoinFamily(kind == null ? null : kind.toLowerCase())) {
+            return JOIN_STRUCTURAL;
         }
         return Set.of();
+    }
+
+    /** kind 族名匹配：族名可为前缀（join）或词位（equi-join），统一按包含匹配——
+     *  classify 与 structuralWhitelist 必须使用同一谓词（E3 R1/R2 Major：两处
+     *  匹配不一致会让 WI4 白名单投影静默漏掉 equi-join 的结构参数）。 */
+    private static boolean isJoinFamily(String k) {
+        return k != null && k.contains("join");
     }
 }

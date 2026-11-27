@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -77,6 +78,8 @@ public class TestGraphIRCanonicalJson {
         GraphStateDecl state = new GraphStateDecl();
         state.setName("order-agg-state");
         state.setKind("REDUCING");
+        state.setScope("KEYED");
+        state.setOwner("agg");
         state.setKeySchema("string");
         state.setValueSchema("double");
 
@@ -93,6 +96,8 @@ public class TestGraphIRCanonicalJson {
         ir.getSinks().add(sink);
         ir.getStates().add(state);
         ir.getPatterns().add(pattern);
+        ir.setRequirements(List.of(GraphRequirement.DURABLE_CHECKPOINT,
+                GraphRequirement.TWO_PHASE_COMMIT_SINK));
         return ir;
     }
 
