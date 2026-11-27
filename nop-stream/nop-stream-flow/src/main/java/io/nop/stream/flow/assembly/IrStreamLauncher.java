@@ -121,6 +121,19 @@ public final class IrStreamLauncher {
                     }
                     ctx.functionById(t.getId(), adapted);
                     launchCtx.functionById(t.getId(), adapted);
+                } else if (t instanceof io.nop.stream.flow.model.StreamAggregateModel
+                        && ((io.nop.stream.flow.model.StreamAggregateModel) t)
+                        .getAggregatorRef() != null) {
+                    // expr/aggregatorRef 聚合：A4 顺序（fnId bean →
+                    // IAggregatorFunctionResolver）预解析，语义与 legacy
+                    // resolveAggregatorRef 一致
+                    io.nop.stream.flow.model.StreamAggregateModel agg =
+                            (io.nop.stream.flow.model.StreamAggregateModel) t;
+                    Object fn = resolveAggregatorRef(agg, compiledModel);
+                    if (fn != null) {
+                        ctx.functionById(t.getId(), fn);
+                        launchCtx.functionById(t.getId(), fn);
+                    }
                 }
             }
         }
@@ -180,6 +193,44 @@ public final class IrStreamLauncher {
                 return inner.resolve(ref, expectedType);
             }
         }, ctx.getConnectorCatalog());
+    }
+
+    /**
+     * WI6 expr 聚合预解析（A4 顺序，与 legacy resolveAggregatorRef 一致）：
+     * aggregatorRef → registry fnId → fnId bean → IAggregatorFunctionResolver.resolve。
+     * 无 provider 时返回 null（StreamJobBuilder 的 fnId 路径 typed fail 指向该缺口）。
+     */
+    private static Object resolveAggregatorRef(io.nop.stream.flow.model.StreamAggregateModel agg,
+                                               io.nop.stream.flow.model.StreamModel model) {
+        io.nop.stream.flow.model.StreamAggregatorModel entry =
+                model.getAggregator(agg.getAggregatorRef());
+        if (entry == null || entry.getFnId() == null) {
+            return null;
+        }
+        String fnId = entry.getFnId();
+        if (io.nop.api.core.ioc.BeanContainer.isInitialized()) {
+            io.nop.stream.flow.spi.IAggregatorFunctionResolver resolver =
+                    io.nop.api.core.ioc.BeanContainer.instance()
+                            .tryGetBeanByType(io.nop.stream.flow.spi.IAggregatorFunctionResolver.class);
+            if (resolver != null) {
+                java.util.function.Function<String, io.nop.stream.core.common.typeinfo.BasicTypeInfo<?>> columnTypes =
+                        column -> null;
+                String schemaId = entry.getSchemaId();
+                if (schemaId != null && model.getSchemas() != null) {
+                    io.nop.stream.flow.builder.StreamSchemaRegistry registry =
+                            io.nop.stream.flow.builder.StreamSchemaRegistry.resolveSchemas(model);
+                    Map<String, io.nop.stream.core.common.typeinfo.BasicTypeInfo<?>> columns =
+                            new HashMap<>();
+                    for (io.nop.stream.flow.builder.StreamSchemaRegistry.FieldSpec spec
+                            : registry.resolveSchema(schemaId)) {
+                        columns.put(spec.getName(), spec.getType());
+                    }
+                    columnTypes = columns::get;
+                }
+                return resolver.resolve(fnId, entry.getExpr(), columnTypes);
+            }
+        }
+        return null;
     }
 
     private static KeySelector<?, ?> compileKeySelector(String keyExpr,
