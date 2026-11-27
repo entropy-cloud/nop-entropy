@@ -484,6 +484,43 @@ public class StreamExecutionEnvironment {
     }
 
     /**
+     * WI6 IR-driven launch seam (graph-ir roadmap): executes an externally compiled
+     * JobGraph (e.g. {@code IrJobGraphCompiler} output) on the LOCAL runner — the
+     * same TaskExecutor/plan path {@link #runLocal} drives. The Transformation-graph
+     * steps of {@link #execute(String)} (model population, requirement validation,
+     * registry merge, 2PC stream-model gate) do not apply: the IR path carries its
+     * own fingerprint on the JobGraph and its checkpointed execution goes through
+     * {@code ICheckpointExecutorFactory.executeWithCheckpoint(JobGraph, ...)}.
+     *
+     * <p>Single-use per environment like {@code execute(String)}.
+     */
+    public StreamExecutionResult executeCompiledJobGraph(String jobName, JobGraph jobGraph) throws Exception {
+        if (executed) {
+            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                    "A streaming job can only be executed once");
+        }
+        if (jobGraph == null) {
+            throw new StreamException(ERR_STREAM_NULL_ARG).param(ARG_ARG_NAME, "jobGraph");
+        }
+        if (deploymentMode == DeploymentMode.DISTRIBUTED) {
+            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                    "executeCompiledJobGraph drives LOCAL execution only — the DISTRIBUTED "
+                            + "IR launch goes through the execution dispatcher entry");
+        }
+        long startTime = CoreMetrics.currentTimeMillis();
+        try {
+            return runLocal(jobName, jobGraph, null, startTime);
+        } catch (Exception e) {
+            Throwable cause = e;
+            while (cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            throw new StreamException(ERR_STREAM_JOB_EXECUTE_FAILED, e).param(ARG_JOB_NAME, jobName)
+                    .param(ARG_DETAIL, e + " | root cause: " + cause);
+        }
+    }
+
+    /**
      * Returns the sink transformations of this environment, failing fast when the
      * job declares none.
      */

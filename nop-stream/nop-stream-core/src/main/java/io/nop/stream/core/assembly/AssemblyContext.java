@@ -60,6 +60,23 @@ public class AssemblyContext {
      */
     private final Map<String, Object> nodeOptions = new HashMap<>();
 
+    /**
+     * Pre-resolved functions keyed by IR node id (WI6 launcher): the compiled-model
+     * launch path (IrStreamLauncher) binds each transform's compiled user function
+     * (xdef-fn decoded from the DSL) under its node id — the compiler prefers these
+     * over the raw declaration refs in params.
+     */
+    private final Map<String, Object> functionsById = new HashMap<>();
+
+    public AssemblyContext functionById(String nodeId, Object fn) {
+        functionsById.put(nodeId, fn);
+        return this;
+    }
+
+    public Object functionById(String nodeId) {
+        return functionsById.get(nodeId);
+    }
+
     /** CEP pattern declarations (patternRef → canonical pattern XML), WI6. */
     private final Map<String, String> patternXml = new HashMap<>();
 

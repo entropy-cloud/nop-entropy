@@ -115,6 +115,10 @@ public class StreamJobBuilder {
     }
 
     private Object resolvedFunctionOrNull(GraphNode node) {
+        Object preResolved = preResolvedFunction(node);
+        if (preResolved != null) {
+            return preResolved;
+        }
         String ref = functionRefOrNull(node);
         if (ref == null) {
             return null;
@@ -133,6 +137,18 @@ public class StreamJobBuilder {
         }
         Object bean = node.getParams().get("bean");
         return bean != null ? String.valueOf(bean) : null;
+    }
+
+    private Object preResolvedFunction(GraphNode node) {
+        Object fn = ctx.functionById(node.getId());
+        if (fn != null && expectedFunctionType(node) != null
+                && !expectedFunctionType(node).isInstance(fn)) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "node '" + node.getId() + "' pre-resolved function "
+                            + fn.getClass().getName() + " does not implement "
+                            + expectedFunctionType(node).getName());
+        }
+        return fn;
     }
 
     private Class<?> expectedFunctionType(GraphNode node) {
@@ -357,7 +373,8 @@ public class StreamJobBuilder {
                                 : io.nop.stream.core.windowing.AccumulationMode.DISCARDING)
                         .build();
 
-        Object fnRef = node.getParams().containsKey("bean")
+        Object fnRef = preResolvedFunction(node) != null ? node.getId()
+                : node.getParams().containsKey("bean")
                 ? node.getParams().get("bean") : node.getParams().containsKey("fnId")
                 ? node.getParams().get("fnId") : node.getParams().get("source");
         if (fnRef == null) {
@@ -420,6 +437,18 @@ public class StreamJobBuilder {
 
     @SuppressWarnings("unchecked")
     private <F> F resolve(Object ref, GraphNode node, Class<F> expectedType) {
+        // WI6 launcher: a pre-resolved compiled function (bound by node id from the
+        // xdef-parsed model) takes precedence over the raw declaration ref.
+        Object preResolved = ctx.functionById(node.getId());
+        if (preResolved != null) {
+            if (!expectedType.isInstance(preResolved)) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "node '" + node.getId() + "' pre-resolved function "
+                                + preResolved.getClass().getName() + " does not implement "
+                                + expectedType.getName());
+            }
+            return (F) preResolved;
+        }
         if (ref == null) {
             throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
                     "node '" + node.getId() + "' kind '" + node.getKind()
