@@ -157,12 +157,21 @@ Exit Criteria:
 ### Phase 6 - WI6 执行路径切换至 IR 驱动、差分钉后摘除旧路径
 
 Status: in progress
-Implementation Slice Map（2026-11-27 调研落档，锚点见当日 log WI6 底账节）:
-- S-A 编译链：`IrJobGraphCompiler`（core assembly）——GraphIR + AssemblyContext → JobVertex 持 Provider（JobVertex 增 OperatorChainProvider 支路，GraphExecutionPlan per-subtask setup 已就绪）；链融合规则 = FORWARD 流且并行度相同；顶点键 = IR 节点 id（身份契约 §3.4）；source/sink spec 经 connector 注册表解 Provider。双跑开关 `nop.stream.execution.ir-path`。
-- S-B 差分 harness：复用 `TestCheckpointDualRunDifferential` 三件比对（sink multiset / manifest 白名单字段 / 恢复续跑），语料从 core 简单管线起步扩至 runtime/fraud ungated 面（~43 E2E）。
-- S-C IR 指纹注入三接线位（GraphModelCheckpointExecutor :248 / JobCoordinatorMain :165 / OpsJobManager :168）+ checkpoint 路径二次编译短路（buildJobGraphFromStreamModel :299）。
-- S-D flow 层 kind resolver（window/aggregate/join/cep/sideOutput/custom）——AdvancedTransforms 为 DataStream 形态，需以 IR 节点+上游装配上下文产出 Provider；与 S-A 编译链联调。
-- S-E 摘除：compilePlans 旧链 / buildJobGraphFromStreamModel / 双键空间 / dagTopologyHash 主代码清零（SerDe v1 门保留）；WI4 迁移清单 #5–#10 销号。
+Implementation Slice Map（2026-11-27 调研落档；切片完成状态见下）:
+- S-A 编译链：`IrJobGraphCompiler`——**已完成**（FORWARD/HASH 融合、keyBy KeySelectorPartitioner 路由、
+  shardable 声明门、JobVertex.fromProvider、env.executeCompiledJobGraph seam、
+  registerEdgePartitioner/多入边保留）
+- S-B 差分 harness：**已完成**（`TestIrLegacyCheckpointDifferential` 三件比对 + keyed 恢复续跑钉；
+  legacy 双跑绿）
+- S-C IR 指纹注入：**已完成**（JobGraph.setGraphIRFingerprint + skeleton 单 choke point +
+  buildEpochManifest 落 manifest）
+- S-D 全 kind 接入：**已完成**（map/filter/flatMap/reduce/process/union/timestamps 内建；
+  window/aggregate 声明式工厂；join/sideOutput/custom/cep 经 NodeKindResolver SPI + flow
+  FlowKindResolvers；join 图重写 rewriteJoin + 多入边保留；IrStreamLauncher compiled-model
+  functionById 绑定 + Xpl 适配器）。expr 聚合（fnId/expr）随 WI9。
+- S-E 摘除：**进行中**——前置 fraud S1/S2 IR launch 验证（gated multi-jvm 场景需分布式 infra，
+  ungated S1 E2E 88 测试绿确认无回归）；摘除 compilePlans 旧链/populateStreamModel/双键空间/
+  dagTopologyHash 主代码清零（SerDe v1 门保留）；WI4 迁移清单 #5–#10 销号。
 Depends: Phase 4, Phase 5
 Targets: LOCAL 与 checkpoint 路径入口、`populateStreamModel`、双 StreamModel 键空间、差分 harness
 Item Types: `Feature | Proof | Fix`
