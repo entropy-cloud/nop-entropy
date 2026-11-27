@@ -1,14 +1,19 @@
 package io.nop.ai.toolkit.tools;
 
-import io.nop.api.core.time.CoreMetrics;
 import io.nop.ai.toolkit.api.IToolExecuteContext;
 import io.nop.ai.toolkit.api.IToolExecutor;
+import io.nop.ai.toolkit.fs.IToolFileSystem;
+import io.nop.ai.toolkit.fs.TextResult;
 import io.nop.ai.toolkit.model.AiToolCall;
 import io.nop.ai.toolkit.model.AiToolCallResult;
+import io.nop.api.core.time.CoreMetrics;
 import io.nop.api.core.util.ICancelToken;
+import io.nop.commons.util.StringHelper;
 import io.nop.core.lang.json.JsonTool;
 import io.nop.jq.IJsonQuery;
 import io.nop.jq.JqEngine;
+import io.nop.jq.file.JqFileSupport;
+import io.nop.jq.file.JqFileSupport.DataFormat;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -16,17 +21,21 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
 
 /**
- * AI Tool executor for jq-style JSON queries. Allows AI Agents to query and
- * transform JSON data using jq expressions via the nop-jq engine.
+ * AI Tool executor for jq-style JSON/YAML queries and structured file updates.
  *
- * <p>Resource-guard wiring (R1.3 / P1-1.9-001): the context cancel token
- * cancels the running computation (interrupt reaches the jq evaluation
- * checkpoints), the context deadline is enforced inside jq evaluation and
- * fail-fast at entry, and {@code $ENV}/{@code env} only see the sandboxed
- * context envs — never the full process environment.
+ * <p>Resource-guard wiring (R1.3 / P1-1.9-001): the context cancel token cancels
+ * the running computation, the context deadline is enforced inside jq evaluation
+ * and fail-fast at entry, and {@code $ENV}/{@code env} only see the sandboxed
+ * context envs.
+ *
+ * <p>File mode is an explicit extension of upstream jq: {@code path} selects a
+ * JSON/YAML file, {@code write}/{@code dryRun} request an update. The jq engine
+ * remains a pure transform; parse, format detection, single-output discipline
+ * and serialization are delegated to {@link JqFileSupport}.
  */
 public class JqToolExecutor implements IToolExecutor {
     public static final String TOOL_NAME = "jq";
+    public static final int MAX_READ_CHARS = 10_000_000;
 
     @Override
     public String getToolName() {
@@ -56,9 +65,19 @@ public class JqToolExecutor implements IToolExecutor {
                 return AiToolCallResult.errorResult(call.getId(), "jq expression is required");
             }
 
+            String path = call.attrText("path");
+            boolean hasPath = !StringHelper.isBlank(path);
             String data = call.childText("data", "");
-            if (data.isEmpty()) {
+            if (!hasPath && data.isEmpty()) {
                 return AiToolCallResult.errorResult(call.getId(), "JSON data is required");
+            }
+
+            boolean write = call.attrBoolean("write", false);
+            boolean dryRun = call.attrBoolean("dryRun", false);
+            boolean backup = call.attrBoolean("backup", false);
+            if ((write || dryRun || backup) && !hasPath) {
+                return AiToolCallResult.errorResult(call.getId(),
+                        "write/dryRun/backup require a path attribute");
             }
 
             long expireAt = context.getExpireAt();
@@ -66,35 +85,79 @@ public class JqToolExecutor implements IToolExecutor {
                 return AiToolCallResult.errorResult(call.getId(), "jq tool call deadline already exceeded");
             }
 
-            Object root = JsonTool.parse(data);
+            String text;
+            DataFormat inputFormat;
+            IToolFileSystem fs = null;
+            if (hasPath) {
+                fs = context.getFileSystem();
+                if (fs == null) {
+                    return AiToolCallResult.errorResult(call.getId(), "File system not available");
+                }
+                if (!fs.exists(path)) {
+                    return AiToolCallResult.errorResult(call.getId(), "Target file does not exist: " + path);
+                }
+                TextResult fileResult = fs.readText(path, MAX_READ_CHARS);
+                text = fileResult.getContent();
+                inputFormat = JqFileSupport.detectFormat(path, explicitFormat(call.attrText("inputFormat")));
+            } else {
+                text = data;
+                inputFormat = JqFileSupport.detectFormat(null, explicitFormat(call.attrText("inputFormat")));
+            }
+
+            // Legacy <data> calls were strict JSON; keep that behavior. File input
+            // stays non-strict (matching the CLI) so comment/tailing-comma JSON works.
+            Object root = JqFileSupport.parse(text, inputFormat, !hasPath);
+
             IJsonQuery query = JqEngine.compile(expression);
             List<Object> results = query.apply(root, context.getEnvs(), expireAt);
 
-            StringBuilder output = new StringBuilder();
-            for (int i = 0; i < results.size(); i++) {
-                if (i > 0) output.append("\n");
-                Object result = results.get(i);
-                if (result == null) {
-                    output.append("null");
-                } else if (result instanceof String) {
-                    output.append(result);
-                } else {
-                    output.append(JsonTool.stringify(result));
+            boolean update = hasPath && (write || dryRun);
+            if (!update) {
+                StringBuilder output = new StringBuilder();
+                for (int i = 0; i < results.size(); i++) {
+                    if (i > 0) output.append("\n");
+                    Object result = results.get(i);
+                    if (result == null) {
+                        output.append("null");
+                    } else if (result instanceof String) {
+                        output.append(result);
+                    } else {
+                        output.append(JsonTool.stringify(result));
+                    }
                 }
+                return AiToolCallResult.successResult(call.getId(), output.toString());
             }
 
-            return AiToolCallResult.successResult(call.getId(), output.toString());
+            JqFileSupport.requireSingleOutput(results);
+
+            DataFormat outputFormat = JqFileSupport.detectFormat(path, explicitFormat(call.attrText("outputFormat")));
+            String content = JqFileSupport.serialize(
+                    JqFileSupport.normalizeNumbers(results.get(0)), outputFormat);
+
+            if (dryRun) {
+                return AiToolCallResult.successResult(call.getId(), content, path);
+            }
+
+            if (backup) {
+                fs.copy(path, path + ".bak", false, true);
+            }
+            fs.writeText(path, content, false);
+            return AiToolCallResult.successResult(call.getId(),
+                    "jq update applied successfully. File updated: " + path, path);
         } catch (io.nop.jq.runtime.JqCancellationException e) {
-            // cancellation/deadline is host-level resource control, report as termination
             return AiToolCallResult.errorResult(call.getId(), e.errorMessage());
         } catch (io.nop.jq.runtime.JqHaltException e) {
-            // halt terminates the jq program uncatchably; report termination to the agent
             return AiToolCallResult.errorResult(call.getId(), e.errorMessage());
         } catch (io.nop.jq.runtime.JqRuntimeException e) {
-            // the jq error value is the message the AI agent should see
             return AiToolCallResult.errorResult(call.getId(), e.errorMessage());
         } catch (Exception e) {
             return AiToolCallResult.errorResult(call.getId(), e.toString());
         }
+    }
+
+    private static String explicitFormat(String value) {
+        if (StringHelper.isBlank(value) || "auto".equalsIgnoreCase(value.trim()))
+            return null;
+        return value;
     }
 }

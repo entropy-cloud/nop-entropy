@@ -7,6 +7,7 @@ import io.nop.ai.toolkit.model.AiToolCallResult;
 import io.nop.api.core.util.ICancelToken;
 import io.nop.commons.concurrent.executor.IThreadPoolExecutor;
 import io.nop.commons.concurrent.executor.SyncThreadPoolExecutor;
+import io.nop.core.lang.json.JsonTool;
 import io.nop.core.lang.xml.XNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,187 @@ public class ApplyDeltaExecutorTest {
         AiToolCall call = AiToolCall.fromNode(node);
         AiToolCallResult result = executor.executeAsync(call, new MockContext(mockFs)).toCompletableFuture().join();
         assertEquals("success", result.getStatus());
+    }
+
+    @Test
+    void testCodecRoundTripKeepsXOverrideInJsonAndYaml() {
+        XNode node = XNode.make("cfg");
+        node.setAttr("title", "old");
+        node.setAttr("x:override", "merge");
+
+        String json = ApplyDeltaFormatCodec.serialize(node, "json");
+        XNode reJson = ApplyDeltaFormatCodec.parse(json, "json");
+        assertEquals("old", reJson.attrText("title"));
+        Map<String, Object> jsonAgain = (Map<String, Object>) JsonTool.parseNonStrict(null,
+                ApplyDeltaFormatCodec.serialize(reJson, "json"));
+        assertEquals("old", jsonAgain.get("title"), "JSON 往返应保持属性");
+        assertEquals("merge", jsonAgain.get("x:override"), "x:override 应作为普通键保留");
+
+        String yaml = ApplyDeltaFormatCodec.serialize(node, "yaml");
+        assertFalse(yaml.contains("@loc="), "YAML 输出不得含 @loc= 污染: " + yaml);
+        XNode reYaml = ApplyDeltaFormatCodec.parse(yaml, "yaml");
+        assertEquals("old", reYaml.attrText("title"));
+        assertEquals("merge", reYaml.attrText("x:override"));
+    }
+
+    @Test
+    void testCodecResolveFormat() {
+        assertEquals("xml", ApplyDeltaFormatCodec.resolveFormat(null, "/a.xml"));
+        assertEquals("json", ApplyDeltaFormatCodec.resolveFormat(null, "/a.json"));
+        assertEquals("json", ApplyDeltaFormatCodec.resolveFormat(null, "/a.json5"));
+        assertEquals("yaml", ApplyDeltaFormatCodec.resolveFormat(null, "/a.yaml"));
+        assertEquals("yaml", ApplyDeltaFormatCodec.resolveFormat(null, "/a.yml"));
+        assertEquals("xml", ApplyDeltaFormatCodec.resolveFormat(null, "/a.unknown"));
+        assertEquals("xml", ApplyDeltaFormatCodec.resolveFormat(null, "/a"));
+        assertEquals("yaml", ApplyDeltaFormatCodec.resolveFormat("yaml", "/a.xml"));
+        try {
+            ApplyDeltaFormatCodec.resolveFormat("toml", "/a.json");
+            fail("非法 format 必须抛错");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.toString().contains("Unsupported format: toml"));
+        }
+    }
+
+    @Test
+    void testExplicitJsonFormatOverridesSuffix() {
+        mockFs.setContent("/test.xml", "{\"type\":\"cfg\",\"enabled\":false}");
+        AiToolCall call = callWithDelta("/test.xml", "json", delta("cfg", "enabled", "true"));
+        AiToolCallResult result = execute(call);
+        assertEquals("success", result.getStatus());
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseNonStrict(null, mockFs.getContent("/test.xml"));
+        // XNode 属性统一按字符串承载，紧凑编码回写后值为字符串
+        assertEquals("true", parsed.get("enabled"));
+    }
+
+    @Test
+    void testJsonSuffixFallback() {
+        mockFs.setContent("/test.json", "{\"type\":\"cfg\",\"title\":\"old\"}");
+        AiToolCallResult result = execute(callWithDelta("/test.json", null, delta("cfg", "title", "new")));
+        assertEquals("success", result.getStatus());
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseNonStrict(null, mockFs.getContent("/test.json"));
+        assertEquals("new", parsed.get("title"));
+    }
+
+    @Test
+    void testJson5SuffixFallback() {
+        mockFs.setContent("/test.json5", "{\"type\":\"cfg\",\"title\":\"old\"}");
+        AiToolCallResult result = execute(callWithDelta("/test.json5", null, delta("cfg", "title", "new")));
+        assertEquals("success", result.getStatus());
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseNonStrict(null, mockFs.getContent("/test.json5"));
+        assertEquals("new", parsed.get("title"));
+    }
+
+    @Test
+    void testYamlSuffixFallback() {
+        mockFs.setContent("/test.yaml", "type: cfg\ntitle: old\n");
+        AiToolCallResult result = execute(callWithDelta("/test.yaml", null, delta("cfg", "title", "new")));
+        assertEquals("success", result.getStatus());
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseYaml(null, mockFs.getContent("/test.yaml"));
+        assertEquals("new", parsed.get("title"));
+    }
+
+    @Test
+    void testYmlSuffixFallback() {
+        mockFs.setContent("/test.yml", "type: cfg\ntitle: old\n");
+        AiToolCallResult result = execute(callWithDelta("/test.yml", null, delta("cfg", "title", "new")));
+        assertEquals("success", result.getStatus());
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseYaml(null, mockFs.getContent("/test.yml"));
+        assertEquals("new", parsed.get("title"));
+    }
+
+    @Test
+    void testXmlSuffixFallback() {
+        mockFs.setContent("/test.xml", "<cfg title=\"old\"/>");
+        AiToolCallResult result = execute(callWithDelta("/test.xml", null, delta("cfg", "title", "new")));
+        assertEquals("success", result.getStatus());
+        assertTrue(mockFs.getContent("/test.xml").contains("title=\"new\""));
+    }
+
+    @Test
+    void testUnknownSuffixDefaultsToXml() {
+        mockFs.setContent("/test.unknown", "<cfg title=\"old\"/>");
+        AiToolCallResult result = execute(callWithDelta("/test.unknown", null, delta("cfg", "title", "new")));
+        assertEquals("success", result.getStatus());
+        assertTrue(mockFs.getContent("/test.unknown").contains("<cfg"), "未知后缀保持 XML 历史默认");
+        assertTrue(mockFs.getContent("/test.unknown").contains("title=\"new\""));
+    }
+
+    @Test
+    void testInvalidFormatFailsWithoutWriting() {
+        mockFs.setContent("/test.json", "{\"type\":\"cfg\",\"title\":\"old\"}");
+        AiToolCallResult result = execute(callWithDelta("/test.json", "toml", delta("cfg", "title", "new")));
+        assertEquals("failure", result.getStatus());
+        assertTrue(result.getError().getBody().contains("Unsupported format: toml"));
+        assertEquals("{\"type\":\"cfg\",\"title\":\"old\"}", mockFs.getContent("/test.json"));
+    }
+
+    @Test
+    void testDeltaPathJson() {
+        mockFs.setContent("/test.json", "{\"type\":\"cfg\",\"title\":\"old\"}");
+        mockFs.setContent("/delta.json", "{\"type\":\"cfg\",\"title\":\"new\"}");
+        XNode node = XNode.make("apply-delta");
+        node.setAttr("id", "1");
+        node.setAttr("path", "/test.json");
+        node.setAttr("deltaPath", "/delta.json");
+        AiToolCallResult result = execute(AiToolCall.fromNode(node));
+        assertEquals("success", result.getStatus());
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseNonStrict(null, mockFs.getContent("/test.json"));
+        assertEquals("new", parsed.get("title"));
+    }
+
+    @Test
+    void testDeltaPathYaml() {
+        mockFs.setContent("/test.yaml", "type: cfg\ntitle: old\n");
+        mockFs.setContent("/delta.yml", "type: cfg\ntitle: new\n");
+        XNode node = XNode.make("apply-delta");
+        node.setAttr("id", "1");
+        node.setAttr("path", "/test.yaml");
+        node.setAttr("deltaPath", "/delta.yml");
+        AiToolCallResult result = execute(AiToolCall.fromNode(node));
+        assertEquals("success", result.getStatus());
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseYaml(null, mockFs.getContent("/test.yaml"));
+        assertEquals("new", parsed.get("title"));
+    }
+
+    @Test
+    void testXOverridePreservedInJsonOutput() {
+        mockFs.setContent("/test.json", "{\"type\":\"cfg\",\"title\":\"old\"}");
+        AiToolCallResult result = execute(callWithDelta("/test.json", null, delta("cfg", "title", "new")));
+        assertEquals("success", result.getStatus());
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseNonStrict(null, mockFs.getContent("/test.json"));
+        assertEquals("merge", parsed.get("x:override"));
+    }
+
+    @Test
+    void testXOverridePreservedInYamlOutput() {
+        mockFs.setContent("/test.yaml", "type: cfg\ntitle: old\n");
+        AiToolCallResult result = execute(callWithDelta("/test.yaml", null, delta("cfg", "title", "new")));
+        assertEquals("success", result.getStatus());
+        String yaml = mockFs.getContent("/test.yaml");
+        assertFalse(yaml.contains("@loc="), "YAML 输出不得含 @loc= 污染: " + yaml);
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseYaml(null, yaml);
+        assertEquals("merge", parsed.get("x:override"));
+    }
+
+    private AiToolCallResult execute(AiToolCall call) {
+        return executor.executeAsync(call, new MockContext(mockFs)).toCompletableFuture().join();
+    }
+
+    private AiToolCall callWithDelta(String path, String format, XNode delta) {
+        XNode node = XNode.make("apply-delta");
+        node.setAttr("id", "1");
+        node.setAttr("path", path);
+        if (format != null)
+            node.setAttr("format", format);
+        XNode deltaContent = node.makeChild("deltaContent");
+        deltaContent.appendChild(delta);
+        return AiToolCall.fromNode(node);
+    }
+
+    private XNode delta(String tag, String attr, String value) {
+        XNode node = XNode.make(tag);
+        node.setAttr(attr, value);
+        return node;
     }
 
     private AiToolCall createCall(String path) {

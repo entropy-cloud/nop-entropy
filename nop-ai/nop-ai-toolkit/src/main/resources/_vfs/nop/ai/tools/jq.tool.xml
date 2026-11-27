@@ -2,9 +2,10 @@
       xmlns:xdef="/nop/schema/xdef.xdef" name="jq">
 
     <schema>
-        <jq id="!int" explanation="!string">
+        <jq id="!int" explanation="!string" path="string" inputFormat="string" outputFormat="string"
+            write="boolean" dryRun="boolean" backup="boolean">
             <expression>!string</expression>
-            <data>!string</data>
+            <data>string</data>
         </jq>
     </schema>
 
@@ -23,6 +24,20 @@
         - expr | expr : Pipe (chain operations)
         - if expr then expr else expr end : Conditional
         - reduce .[] as $x (init; body) : Accumulate
+
+        Input sources (one of):
+        - data : inline JSON string (read-only query, legacy behavior)
+        - path : virtual file path; reads JSON or YAML (auto-detected from .json/.json5/.yaml/.yml suffix).
+                 Used alone it is a read-only query; with write="true" the result is written back to the file.
+
+        File update contract:
+        - write=true : write the single result back to path (JSON/YAML chosen by outputFormat or path suffix)
+        - dryRun=true : return the new document as preview without modifying the file
+        - backup=true : copy the original file to &lt;name&gt;.bak before writing
+        - inputFormat/outputFormat : json|yaml|auto; explicit value overrides suffix detection
+        - The update expression must produce exactly one output; 0 or multiple outputs are rejected
+          so an empty or concatenated document is never written. Files are replaced atomically.
+        - v1 does not preserve comments, whitespace or key order; use patch-file when byte-level fidelity matters.
     ]]></description>
 
     <examples>
@@ -50,6 +65,21 @@ Book2]]></output>
             <call-tools-response>
                 <tool-result id="2" status="success">
                     <output><![CDATA[{"title":"Expensive","price":15}]]></output>
+                </tool-result>
+            </call-tools-response>
+        </example>
+        <example index="3">
+            <!-- 示例3：从 YAML 文件读取，预览结构化更新（dryRun，不写文件） -->
+            <call-tools>
+                <jq id="3" explanation="Preview adding a config entry in YAML" path="/nop/config/app.yaml" dryRun="true">
+                    <expression>.features += ["new-feature"]</expression>
+                </jq>
+            </call-tools>
+            <call-tools-response>
+                <tool-result id="3" status="success">
+                    <output><![CDATA[features:
+- old-feature
+- new-feature]]></output>
                 </tool-result>
             </call-tools-response>
         </example>

@@ -3,18 +3,18 @@
 
     <schema>
         <apply-delta id="!int" explanation="!string"
-                     path="!string" deltaPath="string" dryRun="boolean">
+                     path="!string" deltaPath="string" format="string" dryRun="boolean">
             <deltaContent>xml</deltaContent>
         </apply-delta>
     </schema>
 
-    <description><![CDATA[对指定DSL文件应用Nop平台Delta合并算法并更新该文件。Delta内容（通过deltaContent或deltaPath提供）应为一个XML根节点，表示要合并的修改部分。
-    工具自动将该内容作为扩展与path对应的基础文件合并，合并机制基于Nop的x:override规则（如replace/merge/remove等），无需在delta中显式声明x:extends。
-支持两种delta输入方式（二选一）：
-- deltaPath：已有delta文件的虚拟路径，该文件必须包含一个XML根节点。
-- deltaContent：直接提供XML格式的delta内容，必须包含有且仅有一个XML根节点（作为<deltaContent>的直接子元素）。
+    <description><![CDATA[对指定DSL文件应用Nop平台Delta合并算法并更新该文件。支持XML、JSON和YAML三种格式：显式format="xml|json|yaml"优先；未指定时按path后缀自动识别（.xml→xml，.json/.json5→json，.yaml/.yml→yaml）；无显式值且后缀无法识别时保持历史默认xml。非法format值直接报错，不静默回退。
+合并机制基于Nop的x:override规则（如replace/merge/remove等），无需在delta中显式声明x:extends。支持两种delta输入方式（二选一）：
+- deltaPath：delta文件的路径，按该文件自身后缀识别格式（显式format同时覆盖它）。
+- deltaContent：直接提供的delta内容，始终是XML形态，必须包含有且仅有一个XML根节点（作为<deltaContent>的直接子元素）；与文件格式无关。
 若同时提供，优先使用deltaContent。
-dryRun=true时仅返回合并结果预览，不实际写入文件；dryRun=false时将合并结果写回path指定的文件（覆盖原内容），成功后仅返回确认信息。]]></description>
+JSON/YAML采用紧凑DSL编码（type/body/普通键，x:override作为普通键），与仓库既有JSON DSL风格一致；该编码不保证严格双向可逆：j:list以及列表节点上的x:override="replace"可能有损，复杂场景请直接使用XML。YAML中x:override必须写成无空格形式x:override: merge（键名含冒号、冒号后一个空格）；若写成x: override: merge会变成嵌套的x映射而不是x:override键。
+dryRun=true时仅返回目标格式的合并结果预览，不实际写入文件；dryRun=false时将合并结果写回path指定的文件（覆盖原内容），成功后仅返回确认信息。]]></description>
 
     <examples>
         <example index="1">
@@ -51,6 +51,21 @@ dryRun=true时仅返回合并结果预览，不实际写入文件；dryRun=false
                 <tool-result id="2" status="success">
                     <output><![CDATA[Delta applied successfully. File updated: /nop/auth/auth-service.beans.xml]]></output>
                 </tool-result>
+            </call-tools-response>
+        </example>
+
+        <example index="3">
+            <!-- 示例3：未给format时按后缀识别JSON，deltaContent仍为XML形态 -->
+            <call-tools>
+                <apply-delta id="3" explanation="Preview JSON config update by suffix detection"
+                             path="/nop/auth/cfg.json" dryRun="true">
+                    <deltaContent>
+                        <cfg enabled="true"/>
+                    </deltaContent>
+                </apply-delta>
+            </call-tools>
+            <call-tools-response>
+                <tool-result id="3" status="success"/>
             </call-tools-response>
         </example>
     </examples>

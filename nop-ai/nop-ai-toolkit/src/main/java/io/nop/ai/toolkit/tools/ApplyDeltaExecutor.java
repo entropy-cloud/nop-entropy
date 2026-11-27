@@ -6,7 +6,6 @@ import io.nop.ai.toolkit.fs.IToolFileSystem;
 import io.nop.ai.toolkit.model.AiToolCall;
 import io.nop.ai.toolkit.model.AiToolCallResult;
 import io.nop.core.lang.xml.XNode;
-import io.nop.core.lang.xml.parse.XNodeParser;
 import io.nop.xlang.delta.DeltaMerger;
 import io.nop.xlang.xdsl.XDslKeys;
 import java.util.concurrent.CompletionStage;
@@ -42,6 +41,9 @@ public class ApplyDeltaExecutor implements IToolExecutor {
                 return AiToolCallResult.errorResult(call.getId(), "Path is required");
             }
 
+            String format = call.attrText("format");
+            String baseFormat = ApplyDeltaFormatCodec.resolveFormat(format, path);
+
             String deltaPath = call.attrText("deltaPath");
             XNode deltaContentNode = call.childNode("deltaContent");
             boolean dryRun = call.attrBoolean("dryRun", false);
@@ -52,21 +54,24 @@ public class ApplyDeltaExecutor implements IToolExecutor {
 
             XNode deltaNode;
             if (deltaContentNode != null && deltaContentNode.hasChild()) {
+                // deltaContent 始终是 XML 形态，与文件格式无关，且优先于 deltaPath
                 deltaNode = deltaContentNode.child(0);
             } else if (deltaPath != null && !deltaPath.isEmpty()) {
-                String deltaXml = fs.readText(deltaPath, 1000000).getContent();
-                deltaNode = XNodeParser.instance().parseFromText(null, deltaXml);
+                // deltaPath 按自身后缀识别格式，显式 format 同时覆盖它
+                String deltaFormat = ApplyDeltaFormatCodec.resolveFormat(format, deltaPath);
+                String deltaText = fs.readText(deltaPath, 1000000).getContent();
+                deltaNode = ApplyDeltaFormatCodec.parse(deltaText, deltaFormat);
             } else {
                 return AiToolCallResult.errorResult(call.getId(), "Either deltaContent or deltaPath is required");
             }
 
             String baseContent = fs.readText(path, MAX_READ_CHARS).getContent();
-            XNode baseNode = XNodeParser.instance().parseFromText(null, baseContent);
+            XNode baseNode = ApplyDeltaFormatCodec.parse(baseContent, baseFormat);
 
             DeltaMerger merger = new DeltaMerger(XDslKeys.DEFAULT);
             merger.merge(baseNode, deltaNode, null, false);
 
-            String mergedContent = baseNode.xml();
+            String mergedContent = ApplyDeltaFormatCodec.serialize(baseNode, baseFormat);
 
             if (dryRun) {
                 return AiToolCallResult.successResult(call.getId(), mergedContent);

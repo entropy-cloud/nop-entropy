@@ -38,6 +38,11 @@ Does not contain implementation details. Each `planned` stage is owned by its ex
 - 11. 全局函数注册（XLang/XSQL/XDef 中可用 jq/jsonPath）: `todo`（2026-10-03 对账复核：GlobalFunctions 无 jq/jsonPath 注册，未做）
 - 12. 性能对比报告（nop-jq vs fastjson vs Jayway, 含 JMH 结果）: `todo`（2026-10-03 对账复核：有 JMH 场景基准与 JFR 归因（见 items 7-9 注），无三方对比报告）
 
+### Wave 5: 输入格式与文件更新
+
+- 13. YAML 读取 + 结构化文件更新（CLI `-i/-o/-w`、AI 工具 `path`/`dryRun`、单输出纪律 + 原子替换）: `done`（owner plan `ai-dev/plans/2595-nop-jq-yaml-read-and-file-update.md`；设计 `ai-dev/design/nop-jq/04-yaml-read-and-file-update-design.md`；修正历史 NOPJQ-71 文档漂移；三模块 reactor 全绿）
+- 14. apply-delta 多格式（后缀识别 + 显式 `format`，支持 xml/json/yaml）: `done`（owner plan `ai-dev/plans/2596-apply-delta-multi-format.md`；设计 `ai-dev/design/nop-ai-agent/apply-delta-multi-format-design.md`；toolkit 全模块绿）
+
 ★ **Milestone: nop-jq 1.0**（unlocks when 1-11 all done）: `todo`
 
 ## Status values
