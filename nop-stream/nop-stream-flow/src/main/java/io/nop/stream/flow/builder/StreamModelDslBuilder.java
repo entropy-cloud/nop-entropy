@@ -690,18 +690,10 @@ public final class StreamModelDslBuilder {
             }
         }
         // WI37 (D11 release): carry the declared two-tier emit mode into the product.
-        // Default-provider compatibility: the no-emit overload delegates to CLOSE.
-        String xml = compiler.compileSql(sql.getSource(), schema, sql.getSinkBean(),
-                sql.getEmit(), fieldLateness);
-        io.nop.core.lang.xml.XNode node;
-        try {
-            node = io.nop.core.lang.xml.XNode.parse(xml);
-        } catch (Exception e) {
-            throw new StreamException(ERR_STREAM_INVALID_ARG, e)
-                    .param(ARG_ELEMENT, "<sql>")
-                    .param(ARG_DETAIL, "SQL compiler returned invalid model XML: " + e.getMessage())
-                    .loc(sql.getLocation());
-        }
+        // WI9: node form is primary — no XML-text round trip (the product XNode
+        // feeds DslModelParser directly).
+        io.nop.core.lang.xml.XNode node = compiler.compileSqlNode(sql.getSource(), schema,
+                sql.getSinkBean(), sql.getEmit(), fieldLateness);
         StreamModel compiled;
         try {
             compiled = (StreamModel) new io.nop.xlang.xdsl.DslModelParser().parseFromNode(node);
@@ -819,14 +811,9 @@ public final class StreamModelDslBuilder {
             }
         }
 
-        String xml = compiler.compileTransform(v.getSource(), schema, v.getEmit(), fieldLateness);
-        io.nop.core.lang.xml.XNode node;
-        try {
-            node = io.nop.core.lang.xml.XNode.parse(xml);
-        } catch (Exception e) {
-            throw invalidSqlTransform(v, "SQL compiler returned invalid fragment XML: "
-                    + e.getMessage(), e);
-        }
+        // WI9: node form is primary — no XML-text round trip
+        io.nop.core.lang.xml.XNode node =
+                compiler.compileTransformNode(v.getSource(), schema, v.getEmit(), fieldLateness);
         String prefix = vid + "_";
         stripAndRenameFragment(node, upstream, prefix);
         StreamModel fragment;
@@ -908,6 +895,19 @@ public final class StreamModelDslBuilder {
             ws.addAll(fragment.getWindowingStrategies());
             model.setWindowingStrategies(ws);
         }
+    }
+
+    /**
+     * WI9 (IR launch path): node-tree level strip + rename exposed for the
+     * IR-driven expansion ({@code SqlIrExpander}) — identical semantics to the
+     * legacy splice preparation: removes the reserved entry source vertex, renames
+     * every fragment-local id/ref attr with the vertex prefix, and rewires the
+     * fragment's entry edges to the upstream vertex id.
+     */
+    public static io.nop.core.lang.xml.XNode prepareSqlFragmentNode(
+            io.nop.core.lang.xml.XNode streamNode, String upstream, String prefix) {
+        stripAndRenameFragment(streamNode, upstream, prefix);
+        return streamNode;
     }
 
     /**

@@ -17,9 +17,14 @@ import java.util.*;
  * {@code stream-corpus-normalize-baseline.properties}；提交前必须人工复核 diff。
  */
 public class CorpusBaselineGenerator {
-    static final List<String> PENDING_WI9 = List.of(
-        "nop-stream/nop-stream-sql/src/test/resources/_vfs/nop/stream/sql/test/sql-entry.stream.xml",
-        "nop-stream/nop-stream-sql/src/test/resources/_vfs/nop/stream/sql/test/wi19-compiled-base.stream.xml");
+    /**
+     * WI9 landed: SQL declaration surfaces no longer normalize directly — they
+     * expand via SqlIrExpander first, and their IR is pinned by the sql module's
+     * own test (TestSqlIrNormalize, which has the nop-stream-sql compiler on its
+     * classpath). The corpus pins them as sql-surface markers instead of digests.
+     */
+    static final List<String> SQL_SURFACE = List.of(
+        "nop-stream/nop-stream-sql/src/test/resources/_vfs/nop/stream/sql/test/sql-entry.stream.xml");
     static final List<String> EXPECTED_INVALID = List.of(
         "nop-stream/nop-stream-flow/src/test/resources/_vfs/nop/stream/test/test-loc-bad-edge.stream.xml",
         "nop-stream/nop-stream-fraud-example/src/test/resources/_vfs/nop/stream/test/fraud-conf-validate-bad-edge.stream.xml");
@@ -41,8 +46,8 @@ public class CorpusBaselineGenerator {
             String rel = root.relativize(f).toString();
             String content = Files.readString(f, StandardCharsets.UTF_8);
             if (EXPECTED_INVALID.contains(rel)) { out.put(rel, "invalid-fixture"); continue; }
-            if (PENDING_WI9.contains(rel) || content.contains("<sql") || content.contains("sqlTransform")) {
-                out.put(rel, "pending-wi9"); continue;
+            if (SQL_SURFACE.contains(rel) || content.contains("<sql") || content.contains("sqlTransform")) {
+                out.put(rel, "sql-surface"); continue;
             }
             try {
                 XNode node = XNodeParser.instance().parseFromText(null, content);
@@ -65,7 +70,7 @@ public class CorpusBaselineGenerator {
         Path target = root.resolve("nop-stream/nop-stream-flow/src/test/resources/io/nop/stream/flow/normalize/stream-corpus-normalize-baseline.properties");
         StringBuilder sb = new StringBuilder();
         sb.append("# nop-stream corpus normalize baseline (WI3 / plan 2591)\n");
-        sb.append("# digest = SHA-256 of canonical normalize JSON; pending-wi9 = SQL surfaces awaiting WI9; invalid-fixture = deliberate negative DSL fixtures\n");
+        sb.append("# digest = SHA-256 of canonical normalize JSON; sql-surface = SQL declaration surfaces pinned by nop-stream-sql TestSqlIrNormalize (expanded via SqlIrExpander); invalid-fixture = deliberate negative DSL fixtures\n");
         out.forEach((k,v) -> sb.append(k).append('=').append(v).append('\n'));
         Files.createDirectories(target.getParent());
         Files.writeString(target, sb.toString(), StandardCharsets.UTF_8);

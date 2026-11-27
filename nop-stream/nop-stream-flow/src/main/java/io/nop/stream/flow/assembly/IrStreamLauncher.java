@@ -83,7 +83,11 @@ public final class IrStreamLauncher {
         if (ctx == null) {
             throw new IllegalArgumentException("IrStreamLauncher: ctx is null");
         }
-        GraphIR ir = StreamModelNormalizer.normalize(streamNode);
+        // WI9: expand the SQL surfaces (<sql> model generator / <sqlTransform>
+        // fragments) into ordinary transforms/edges before normalize — the compiler
+        // product XNode feeds the IR compiler directly (no XML read-back).
+        XNode expanded = SqlIrExpander.expand(streamNode);
+        GraphIR ir = StreamModelNormalizer.normalize(expanded);
         // WI6 join decomposition: rewrite join nodes into per-edge tap form before
         // compilation (the tap nodes resolve via the flow joinSideTag resolver).
         ir = FlowKindResolvers.rewriteJoin(ir);
@@ -121,6 +125,18 @@ public final class IrStreamLauncher {
                     }
                     ctx.functionById(t.getId(), adapted);
                     launchCtx.functionById(t.getId(), adapted);
+                } else if (t instanceof io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel
+                        && ((io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel) t)
+                        .getWatermarkStrategyBean() == null) {
+                    // WI9: xpl assigner/generator bodies compile into the strategy the
+                    // legacy path builds — bound under the node id for the IR assembly
+                    io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel ts =
+                            (io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel) t;
+                    io.nop.stream.core.common.eventtime.WatermarkStrategy<Object> strategy =
+                            new io.nop.stream.flow.builder.functions.XplWatermarkStrategy<>(
+                                    ts.getTimestampAssigner(), ts.getWatermarkGenerator());
+                    ctx.functionById(t.getId(), strategy);
+                    launchCtx.functionById(t.getId(), strategy);
                 } else if (t instanceof io.nop.stream.flow.model.StreamAggregateModel
                         && ((io.nop.stream.flow.model.StreamAggregateModel) t)
                         .getAggregatorRef() != null) {

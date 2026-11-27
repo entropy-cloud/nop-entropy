@@ -53,11 +53,31 @@ public interface ISqlStreamCompiler {
      *                 windowed-aggregate path, same rule as {@link #compileSql})
      * @param fieldLateness the declared {@code <field lateness>} values in millis;
      *                      only the TUMBLE time column's value is honored
-     * @return the fragment model XML text
+     * @return the fragment model XNode
      * @throws io.nop.stream.core.exceptions.StreamException on any compile failure
      */
-    String compileTransform(String sql, Map<String, String> schema, StreamEmitMode emit,
-                            Map<String, Long> fieldLateness);
+    io.nop.core.lang.xml.XNode compileTransformNode(String sql, Map<String, String> schema,
+                                                    StreamEmitMode emit,
+                                                    Map<String, Long> fieldLateness);
+
+    /**
+     * WI9: node-form model compilation — the PRIMARY SPI surface (see
+     * {@link #compileTransformNode}).
+     */
+    io.nop.core.lang.xml.XNode compileSqlNode(String sql, Map<String, String> schema,
+                                              String sinkBean, StreamEmitMode emit,
+                                              Map<String, Long> fieldLateness);
+
+    /**
+     * @deprecated WI9: the XML-text form remains only as a compatibility wrapper
+     * over {@link #compileSqlNode} (test-facing convenience); production expansion
+     * paths must use the node form — the XML read-back path is removed.
+     */
+    @Deprecated
+    default String compileTransform(String sql, Map<String, String> schema, StreamEmitMode emit,
+                                    Map<String, Long> fieldLateness) {
+        return compileTransformNode(sql, schema, emit, fieldLateness).xml();
+    }
 
     /**
      * Compiles one SQL query into a complete stream-model XML string.
@@ -78,9 +98,14 @@ public interface ISqlStreamCompiler {
      * @throws io.nop.stream.core.exceptions.StreamException on any compile failure
      *                                                        (unsupported construct,
      *                                                        schema violation, ...)
+     * @deprecated WI9: compatibility wrapper over {@link #compileSqlNode}; production
+     * expansion paths must use the node form.
      */
-    String compileSql(String sql, Map<String, String> schema, String sinkBean, StreamEmitMode emit,
-                      Map<String, Long> fieldLateness);
+    @Deprecated
+    default String compileSql(String sql, Map<String, String> schema, String sinkBean, StreamEmitMode emit,
+                              Map<String, Long> fieldLateness) {
+        return compileSqlNode(sql, schema, sinkBean, emit, fieldLateness).xml();
+    }
 
     /**
      * WI37 compatibility overload: providers that only know the legacy CLOSE behavior

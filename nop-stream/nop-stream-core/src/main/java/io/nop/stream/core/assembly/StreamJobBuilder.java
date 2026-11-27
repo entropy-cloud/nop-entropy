@@ -241,14 +241,22 @@ public class StreamJobBuilder {
             case "aggregate":
                 return windowOperatorProvider(node);
             case "timestamps-and-watermarks": {
-                Object strategyBean = params.get("watermarkStrategyBean");
-                if (strategyBean == null) {
-                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
-                            "node '" + node.getId() + "': timestamps-and-watermarks requires "
-                                    + "watermarkStrategyBean");
+                // WI9: a launcher-bound compiled strategy (xpl assigner/generator
+                // bodies) wins over the bean-ref declaration
+                Object bound = ctx.functionById(node.getId());
+                WatermarkStrategy<Object> strategy;
+                if (bound instanceof WatermarkStrategy) {
+                    strategy = (WatermarkStrategy<Object>) bound;
+                } else {
+                    Object strategyBean = params.get("watermarkStrategyBean");
+                    if (strategyBean == null) {
+                        throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                                "node '" + node.getId() + "': timestamps-and-watermarks requires "
+                                        + "watermarkStrategyBean or a launcher-bound compiled strategy");
+                    }
+                    strategy = (WatermarkStrategy<Object>)
+                            ctx.getFunctionResolver().resolve(String.valueOf(strategyBean), WatermarkStrategy.class);
                 }
-                WatermarkStrategy<Object> strategy = (WatermarkStrategy<Object>)
-                        ctx.getFunctionResolver().resolve(String.valueOf(strategyBean), WatermarkStrategy.class);
                 long interval = params.get("watermarkInterval") instanceof Number n
                         ? n.longValue() : 200L;
                 return freefn -> new TimestampsAndWatermarksOperator<>(strategy, interval);
@@ -387,7 +395,10 @@ public class StreamJobBuilder {
                                 : io.nop.stream.core.windowing.AccumulationMode.DISCARDING)
                         .build();
 
-        Object fnRef = preResolvedFunction(node) != null ? node.getId()
+        // pre-resolved compiled function (launcher-bound by node id) wins; otherwise
+        // the declaration ref resolves through the bean/expr surface
+        Object preResolved = preResolvedFunction(node);
+        Object fnRef = preResolved != null ? preResolved
                 : node.getParams().containsKey("bean")
                 ? node.getParams().get("bean") : node.getParams().containsKey("fnId")
                 ? node.getParams().get("fnId") : node.getParams().get("source");
@@ -404,7 +415,8 @@ public class StreamJobBuilder {
         io.nop.stream.core.operators.IWindowOperatorFactory factory =
                 new io.nop.stream.core.operators.windowing.WindowOperatorFactoryImpl();
         final io.nop.stream.core.operators.WindowSpec ws = windowSpec;
-        final Object fn = ctx.getFunctionResolver().resolve(String.valueOf(fnRef), Object.class);
+        final Object fn = preResolved != null ? preResolved
+                : ctx.getFunctionResolver().resolve(String.valueOf(fnRef), Object.class);
         return freeCtx -> {
             switch (function) {
                 case "aggregate":
@@ -421,17 +433,45 @@ public class StreamJobBuilder {
         };
     }
 
-    /** IR WindowSpec type/config → event-time assigner instance (declarative mapping). */
-    private io.nop.stream.core.windowing.assigners.WindowAssigner assignerFor(
+    /**
+     * Window duration config value → millis: a Number is millis; a String is the
+     * DSL duration text ("500", "500ms", "5s", "2m") — the same surface the
+     * legacy windowingStrategies declarations carry.
+     */
+    private static long durationMillis(Object primary, Object fallback) {
+        Object v = primary != null ? primary : fallback;
+        if (v == null) {
+            return 0L;
+        }
+        if (v instanceof Number n) {
+            return n.longValue();
+        }
+        String s = String.valueOf(v).trim();
+        if (s.isEmpty()) {
+            return 0L;
+        }
+        if (s.endsWith("ms")) {
+            return Long.parseLong(s.substring(0, s.length() - 2).trim());
+        }
+        if (s.endsWith("s")) {
+            return Long.parseLong(s.substring(0, s.length() - 1).trim()) * 1000L;
+        }
+        if (s.endsWith("m")) {
+            return Long.parseLong(s.substring(0, s.length() - 1).trim()) * 60_000L;
+        }
+        return Long.parseLong(s);
+    }
+
+    /** IR WindowSpec type/config → event-time assigner instance (declarative mapping). */    private io.nop.stream.core.windowing.assigners.WindowAssigner assignerFor(
             io.nop.stream.core.model.graph.WindowSpec spec) {
-        String type = spec.getType() == null ? "TUMBLE" : spec.getType().toUpperCase();
+        String type = spec.getType() == null ? "TUMBLE" : spec.getType();
+        String upper = type.toUpperCase();
         Map<String, Object> cfg = spec.getConfig();
-        long size = cfg.get("size") instanceof Number n ? n.longValue()
-                : cfg.get("duration") instanceof Number d ? d.longValue() : 0L;
-        long slide = cfg.get("slide") instanceof Number sl ? sl.longValue() : 0L;
-        long gap = cfg.get("gap") instanceof Number g ? g.longValue() : 0L;
+        long size = durationMillis(cfg.get("size"), cfg.get("duration"));
+        long slide = durationMillis(cfg.get("slide"), null);
+        long gap = durationMillis(cfg.get("gap"), null);
         io.nop.stream.core.windowing.assigners.WindowAssigner assigner;
-        switch (type) {
+        switch (upper) {
             case "TUMBLE":
                 assigner = io.nop.stream.core.windowing.assigners.TumblingEventTimeWindows.of(size);
                 break;
@@ -441,14 +481,27 @@ public class StreamJobBuilder {
             case "SESSION":
                 assigner = io.nop.stream.core.windowing.assigners.EventTimeSessionWindows.withGap(gap);
                 break;
-            case "CUMULATE":
+            case "TUMBLING-EVENT-TIME":
+                // canonical parameterized windowFnId surface (same semantics as the
+                // legacy resolveWindowAssigner mapping — WI26/WI10 names)
+                assigner = io.nop.stream.core.windowing.assigners.TumblingEventTimeWindows.of(size);
+                break;
+            case "SLIDING-EVENT-TIME":
+                assigner = io.nop.stream.core.windowing.assigners.SlidingEventTimeWindows.of(size, slide);
+                break;
+            case "SESSION-EVENT-TIME":
+                assigner = io.nop.stream.core.windowing.assigners.EventTimeSessionWindows.withGap(size);
+                break;
+            case "TUMBLING-GLOBAL":
             case "GLOBAL":
+                assigner = io.nop.stream.core.windowing.assigners.GlobalWindows.create();
+                break;
+            case "CUMULATE":
             default:
-                // 非 TUMBLE/HOP/SESSION 的 type 值 = windowFnId bean 引用（如
-                // S1 的 alertWindowAssigner）——经 FunctionResolver 解析。
-                // bean 名区分大小写：用原始 type 值（toUpperCase 只服务内建枚举分发）
+                // 其余 type 值 = windowFnId bean 引用（如 S1 的 alertWindowAssigner）
+                // ——经 FunctionResolver 解析。bean 名区分大小写：用原始 type 值
                 assigner = (io.nop.stream.core.windowing.assigners.WindowAssigner)
-                        ctx.getFunctionResolver().resolve(spec.getType(),
+                        ctx.getFunctionResolver().resolve(type,
                                 io.nop.stream.core.windowing.assigners.WindowAssigner.class);
         }
         return assigner;

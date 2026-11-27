@@ -39,15 +39,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>基线再生成：运行同包 {@code CorpusBaselineGenerator} 的 main()（独立 JVM，
  * 与金样生成同一方法），复核 diff 后提交——本测试永不静默重钉。
  *
- * <p>WI9 待办：含 {@code <sql>}/{@code <sqlTransform>} 的文件当前 normalize fail-fast
- * （显式拒绝，无静默跳过）；基线中登记为 {@code pending-wi9}，WI9 落地后转正。
+ * <p>WI9 已落地：含 {@code <sql>}/{@code <sqlTransform>} 的声明面经 SqlIrExpander
+ * 展开后入 IR——其 IR 钉在 sql 模块自己的测试（TestSqlIrNormalize，拥有编译器
+ * classpath）；本基线登记 {@code sql-surface} 标记（无摘要，编译器不在本模块）。
  */
 class TestStreamCorpusNormalizeBaseline {
 
-    /** 含 sql/sqlTransform 的文件：normalize 显式 fail-fast（WI9），基线记 pending。 */
-    private static final List<String> PENDING_WI9 = List.of(
-            "nop-stream/nop-stream-sql/src/test/resources/_vfs/nop/stream/sql/test/sql-entry.stream.xml",
-            "nop-stream/nop-stream-sql/src/test/resources/_vfs/nop/stream/sql/test/wi19-compiled-base.stream.xml");
+    /** SQL 声明面文件：IR 由 sql 模块 TestSqlIrNormalize 钉（本基线仅记标记）。 */
+    private static final List<String> SQL_SURFACE = List.of(
+            "nop-stream/nop-stream-sql/src/test/resources/_vfs/nop/stream/sql/test/sql-entry.stream.xml");
 
     /**
      * 负例夹具：故意构造非法图（conf-validate 反例）。normalize 对其 fail-fast 是
@@ -144,8 +144,8 @@ class TestStreamCorpusNormalizeBaseline {
             declaredSql = content.contains("<sql") || content.contains("sqlTransform");
             if (EXPECTED_INVALID.contains(rel))
                 actual.put(rel, "invalid-fixture");
-            else if (PENDING_WI9.contains(rel) || declaredSql)
-                actual.put(rel, "pending-wi9");
+            else if (SQL_SURFACE.contains(rel) || declaredSql)
+                actual.put(rel, "sql-surface");
             else
                 actual.put(rel, normalizeDigest(f));
         }
@@ -172,12 +172,14 @@ class TestStreamCorpusNormalizeBaseline {
         }
         assertEquals(List.of(), drifts,
                 "normalize digests drifted from the committed baseline — if the DSL change "
-                        + "is intentional, regenerate the baseline (NOP_STREAM_IR_BASELINE_WRITE=1), "
+                        + "is intentional, regenerate the baseline (CorpusBaselineGenerator), "
                         + "review, and record why in the daily log");
-        // 3. PENDING_WI9 登记面仍处于 pending（WI9 落地后本断言随基线转正）
-        for (String pending : PENDING_WI9) {
-            assertEquals("pending-wi9", actual.get(pending),
-                    "WI9-pending file must still fail fast until WI9 lands: " + pending);
+        // 3. SQL declaration surfaces stay marked sql-surface (their expanded IR is
+        // pinned by the sql module's TestSqlIrNormalize, which owns the compiler)
+        for (String surface : SQL_SURFACE) {
+            assertEquals("sql-surface", actual.get(surface),
+                    "SQL surface must stay marked sql-surface (no digest without the "
+                            + "compiler provider): " + surface);
         }
     }
 

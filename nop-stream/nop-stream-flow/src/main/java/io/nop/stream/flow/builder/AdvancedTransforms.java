@@ -1191,7 +1191,8 @@ final class AdvancedTransforms {
         if (m.getWatermarkStrategyBean() != null) {
             strategy = owner.resolveBean(t, m.getWatermarkStrategyBean(), WatermarkStrategy.class);
         } else {
-            strategy = new XplWatermarkStrategy<>(m.getTimestampAssigner(), m.getWatermarkGenerator());
+            strategy = new io.nop.stream.flow.builder.functions.XplWatermarkStrategy<>(
+                    m.getTimestampAssigner(), m.getWatermarkGenerator());
         }
         DataStream<T> dataStream = (DataStream<T>) in;
         // F-04a (plan 1326-2 Phase 4): the node-level watermarkInterval declaration is
@@ -1237,85 +1238,4 @@ final class AdvancedTransforms {
         return owner.applyEdgePartition((DataStream<?>) in, upstream, t.getId(), t.getParallelism());
     }
 
-    /**
-     * {@link WatermarkStrategy} backed by parsed xpl bodies for the timestamp assigner and
-     * watermark generator. Either may be {@code null} (falls back to a no-op).
-     */
-    private static final class XplWatermarkStrategy<T> implements WatermarkStrategy<T> {
-
-        private static final long serialVersionUID = 1L;
-
-        private final io.nop.core.lang.eval.IEvalFunction timestampAssignerBody;
-        private final io.nop.core.lang.eval.IEvalFunction watermarkGeneratorBody;
-
-        XplWatermarkStrategy(io.nop.core.lang.eval.IEvalFunction timestampAssignerBody,
-                             io.nop.core.lang.eval.IEvalFunction watermarkGeneratorBody) {
-            this.timestampAssignerBody = timestampAssignerBody;
-            this.watermarkGeneratorBody = watermarkGeneratorBody;
-        }
-
-        @Override
-        public TimestampAssigner<T> createTimestampAssigner(TimestampAssignerSupplier.Context context) {
-            if (timestampAssignerBody == null) {
-                // A missing <timestampAssigner> must not NPE downstream in
-                // TimestampsAndWatermarksOperator.processElement (item 11 FL-3):
-                // mirror the NoOp fallback the watermark generator already has —
-                // records keep their stream-record timestamp.
-                return new NoOpTimestampAssigner<>();
-            }
-            return (event, recordTimestamp) -> io.nop.api.core.convert.ConvertHelper.toLong(
-                    timestampAssignerBody.call2(null, event, recordTimestamp,
-                            io.nop.stream.flow.builder.functions.XplFunctionSupport.newCallScope()));
-        }
-
-        @Override
-        public WatermarkGenerator<T> createWatermarkGenerator(WatermarkGeneratorSupplier.Context context) {
-            if (watermarkGeneratorBody == null) {
-                return new NoOpWatermarkGenerator<>();
-            }
-            return new XplWatermarkGenerator<>(watermarkGeneratorBody);
-        }
-    }
-
-    private static final class NoOpWatermarkGenerator<T> implements WatermarkGenerator<T> {
-        @Override
-        public void onEvent(T event, long eventTimestamp, WatermarkOutput output) {
-        }
-
-        @Override
-        public void onPeriodicEmit(WatermarkOutput output) {
-        }
-    }
-
-    /**
-     * Item 11 FL-3: pass-through assigner used when the DSL declares a
-     * {@code <timestampsAndWatermarks>} node without a {@code <timestampAssigner>} body.
-     * Keeping the record's existing (or NO) timestamp preserves the pre-assigner
-     * behaviour instead of NPE-ing at execute time.
-     */
-    private static final class NoOpTimestampAssigner<T> implements TimestampAssigner<T> {
-        @Override
-        public long extractTimestamp(T element, long recordTimestamp) {
-            return recordTimestamp;
-        }
-    }
-
-    private static final class XplWatermarkGenerator<T> implements WatermarkGenerator<T> {
-
-        private final io.nop.core.lang.eval.IEvalFunction body;
-
-        XplWatermarkGenerator(io.nop.core.lang.eval.IEvalFunction body) {
-            this.body = body;
-        }
-
-        @Override
-        public void onEvent(T event, long eventTimestamp, WatermarkOutput output) {
-            body.call3(null, event, eventTimestamp, output,
-                    io.nop.stream.flow.builder.functions.XplFunctionSupport.newCallScope());
-        }
-
-        @Override
-        public void onPeriodicEmit(WatermarkOutput output) {
-        }
-    }
 }
