@@ -168,7 +168,7 @@ class TestGraphIRFingerprint {
         return s;
     }
 
-    // ==================== WI4 重开契约正反例（ir-fp-3 新哈希面） ====================
+    // ==================== WI4 重开契约正反例（ir-fp-3/4 新哈希面） ====================
 
     /** join window/timeout（JoinSpec typed spec）变化 → 指纹变（状态布局/匹配边界变化）。 */
     @Test

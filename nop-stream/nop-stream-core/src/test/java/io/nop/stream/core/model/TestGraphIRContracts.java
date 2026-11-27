@@ -235,7 +235,7 @@ public class TestGraphIRContracts {
 
     @Test
     public void structuralParamClassificationVersionIsPinned() {
-        assertEquals(1, io.nop.stream.core.model.graph.StructuralParamClassification.CLASSIFICATION_VERSION,
+        assertEquals(2, io.nop.stream.core.model.graph.StructuralParamClassification.CLASSIFICATION_VERSION,
                 "classification table version — any category change must bump this "
                         + "and the fingerprint hashFaceVersion (WI4)");
     }
@@ -265,8 +265,15 @@ public class TestGraphIRContracts {
                 io.nop.stream.core.model.graph.StructuralParamClassification.classify("join", "windowMs", false, false));
         assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
                 io.nop.stream.core.model.graph.StructuralParamClassification.classify("equi-join", "timeoutMs", false, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("join", "leftKeyExprs", false, false));
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.STRUCTURAL,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("join", "rightKeyExprs", false, false));
         assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.EXCLUDED,
                 io.nop.stream.core.model.graph.StructuralParamClassification.classify("join", "bean", false, false));
+        // joinSideTag 侧标记函数的键表达式为逻辑引用面（join 节点已携带结构键）
+        assertEquals(io.nop.stream.core.model.graph.StructuralParamClassification.Category.EXCLUDED,
+                io.nop.stream.core.model.graph.StructuralParamClassification.classify("joinSideTag", "keyExprs", false, false));
         assertNotNull(io.nop.stream.core.model.graph.StructuralParamClassification.structuralWhitelist("equi-join"));
     }
 }

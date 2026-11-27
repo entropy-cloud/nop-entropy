@@ -34,7 +34,7 @@ public final class StructuralParamClassification {
      * 分类表版本：任何键的类别变更（尤其 EXCLUDED→STRUCTURAL）都必须升位，
      * 并联动 hashFaceVersion 升位（WI4）。
      */
-    public static final int CLASSIFICATION_VERSION = 1;
+    public static final int CLASSIFICATION_VERSION = 2;
 
     public enum Category { STRUCTURAL, EXCLUDED, UNKNOWN }
 
@@ -57,6 +57,9 @@ public final class StructuralParamClassification {
             "username", "password", "credential", "secret", "certPath", "token",
             "retry", "poolSize", "timeoutMs", "requestTimeoutMs",
             "name", "displayName", "description", "bean", "sinkBean",
+            // 值级元数据声明（INSERT 记录 stamping 的 tableId）——输出数据面，
+            // 不改变持久状态布局/恢复位点（WI6 source tableId 值级元数据优先）
+            "declaredTableId",
             // xpl/逻辑引用与类型声明面（非恢复/提交语义）
             "source", "outputType", "inputType");
 
@@ -67,13 +70,22 @@ public final class StructuralParamClassification {
 
     /** join 暂留 params 的结构键（typed spec 为 JoinSpec；此处兜底历史 DSL 形态）。 */
     private static final Set<String> JOIN_STRUCTURAL = Set.of(
-            "windowMs", "timeoutMs", "window", "timeout");
+            "windowMs", "timeoutMs", "window", "timeout",
+            // join 类型（inner/outer）改变匹配语义与缓冲状态边界
+            "joinType",
+            // join 键表达式改变匹配语义与缓冲状态 keying（DSL leftKey/rightKey 暂留形态）
+            "leftKeyExprs", "rightKeyExprs", "leftKey", "rightKey");
 
     /** keyBy / 窗口 / CEP 节点：布局键已由 typed spec 承载，params 侧仅排除引用面。 */
     private static final Set<String> STATEFUL_EXCLUDED = Set.of(
             "bean", "script", "source", "name", "displayName", "description",
             // 函数对象引用（API 面 functionRef / legacy function 键）——逻辑引用面
-            "function", "fn", "windowFn", "aggFn", "keySelector");
+            "function", "fn", "windowFn", "aggFn", "keySelector",
+            // 声明注册表引用（pattern 在 patterns[] 规范化投影中单独入面）
+            "patternRef",
+            // joinSideTag 侧标记函数的键表达式引用——join 键的结构面已由 join 节点的
+            // leftKeyExprs/rightKeyExprs 入面，此处仅为逻辑引用（重复投影无语义增量）
+            "keyExprs");
 
     private static final Map<String, Set<String>> STRUCTURAL_BY_KIND_PREFIX = Map.of(
             "join", JOIN_STRUCTURAL);

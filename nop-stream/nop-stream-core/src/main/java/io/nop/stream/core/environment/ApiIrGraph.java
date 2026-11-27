@@ -42,7 +42,8 @@ public final class ApiIrGraph {
     /** node/ref id → function/operator object (assembly resolves through here). */
     private final Map<String, Object> functions = new LinkedHashMap<>();
 
-    private final Map<String, Integer> nameCounts = new LinkedHashMap<>();
+    /** WI4：已占用节点/引用 id 集——血缘派生的唯一性判据（canonical 身份来源）。 */
+    private final java.util.Set<String> usedIds = new java.util.LinkedHashSet<>();
 
     private final Set<StreamRequirement_> requirements = new LinkedHashSet<>();
 
@@ -83,11 +84,48 @@ public final class ApiIrGraph {
         TWO_PHASE_COMMIT_SINK
     }
 
-    /** Stable node/ref id: operator name + occurrence index (WI4 identity scheme). */
+    /**
+     * WI4 重开契约：稳定调用路径身份——operator id 由「operator 基名 + 上游节点 id
+     * 血缘」确定性派生，插入无关节点不改变既有节点/边身份（出现次数不再是 canonical
+     * 身份来源）。冲突消解：base 未占用 → base；否则 base + "-" + lineage；
+     * 同血缘同基名（同父重复算子，如一行双 sink）追加 #n（形状确定性，与调用序无关
+     * ——同父同基名的算子集合在固定图形状下 id 集合稳定）。
+     *
+     * <p>无血缘入口（source 根节点）使用 {@link #nextId(String)}。
+     */
+    public String nextId(String base, String lineage) {
+        String clean = base == null || base.isEmpty() ? "op" : base;
+        // WI4 重开契约：非根算子 id 一律 = base + "-" + lineage——id 完全由
+        // (基名, 上游节点 id) 决定，与声明序无关；同 (base,lineage) 重复（同父
+        // 同基名的病态形状）追加 #n。
+        String candidate;
+        if (lineage == null || lineage.isEmpty()) {
+            candidate = clean;
+            int n = 1;
+            while (usedIds.contains(candidate)) {
+                candidate = clean + "#1-" + n++;
+            }
+        } else {
+            candidate = clean + "-" + lineage;
+            int n = 1;
+            while (usedIds.contains(candidate)) {
+                candidate = clean + "-" + lineage + "#" + n++;
+            }
+        }
+        usedIds.add(candidate);
+        return candidate;
+    }
+
+    /** source 根节点身份：无血缘，同名 source 按声明序追加 #n（形状确定性）。 */
     public String nextId(String base) {
         String clean = base == null || base.isEmpty() ? "op" : base;
-        int occurrence = nameCounts.merge(clean, 1, Integer::sum) - 1;
-        return occurrence == 0 ? clean : clean + "#" + occurrence;
+        String candidate = clean;
+        int n = 1;
+        while (usedIds.contains(candidate)) {
+            candidate = clean + "#" + n++;
+        }
+        usedIds.add(candidate);
+        return candidate;
     }
 
     public void bind(String ref, Object fn) {

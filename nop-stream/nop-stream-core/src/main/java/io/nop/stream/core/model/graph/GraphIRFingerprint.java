@@ -50,8 +50,10 @@ public class GraphIRFingerprint {
      * ir-fp-3（WI4 重开契约）：patterns 规范化投影、join 结构参数 typed spec、
      * 稳定排序状态名引用、requirements、source/sink consistencyCapability 与按 kind
      * 白名单投影的恢复/提交语义参数进入哈希面。与 ir-fp-2 显式不兼容。
+     * ir-fp-4（CLASSIFICATION_VERSION=2）：join 键表达式（leftKeyExprs/rightKeyExprs/
+     * leftKey/rightKey）入 join 结构白名单——改变匹配语义与缓冲状态 keying。
      */
-    public static final String HASH_FACE_VERSION = "ir-fp-3";
+    public static final String HASH_FACE_VERSION = "ir-fp-4";
 
     private final String hashFaceVersion;
     private final String digest;

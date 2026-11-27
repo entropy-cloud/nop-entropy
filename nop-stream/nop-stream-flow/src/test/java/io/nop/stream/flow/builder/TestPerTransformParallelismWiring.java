@@ -105,9 +105,12 @@ public class TestPerTransformParallelismWiring {
         boolean sawHashWide = false;
         for (JobVertex vertex : jobGraph.getVertices().values()) {
             String name = vertex.getName();
-            if (name.endsWith(":src")) {
+            // WI4 lineage identity: downstream ids carry the upstream lineage
+            // ("Map-Source:src"), which also ends with ":src" — probe the source
+            // by its exact root id instead of a suffix.
+            if (name.equals("Source:src")) {
                 sourceP = vertex.getParallelism();
-            } else if (!name.endsWith(":src") && vertex.getParallelism() == 4) {
+            } else if (vertex.getParallelism() == 4) {
                 // WI6 S-E2: the HASH boundary breaks the chain and the downstream
                 // vertex runs at the target's declared parallelism — the hash spreads
                 // across the target's subtasks

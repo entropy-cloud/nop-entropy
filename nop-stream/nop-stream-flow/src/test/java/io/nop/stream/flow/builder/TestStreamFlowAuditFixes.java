@@ -262,9 +262,11 @@ public class TestStreamFlowAuditFixes {
         int sinkP = -1;
         int sourceP = -1;
         for (io.nop.stream.core.jobgraph.JobVertex vertex : jobGraph.getVertices().values()) {
-            if (vertex.getName().endsWith(":src")) {
+            // WI4 lineage identity: the source keeps its bare root id "Source:src";
+            // the sink id is lineage-derived ("Sink-Source:src"), so match by prefix.
+            if (vertex.getName().equals("Source:src")) {
                 sourceP = vertex.getParallelism();
-            } else if (vertex.getName().equals("Sink")) {
+            } else if (vertex.getName().startsWith("Sink")) {
                 sinkP = vertex.getParallelism();
             }
         }

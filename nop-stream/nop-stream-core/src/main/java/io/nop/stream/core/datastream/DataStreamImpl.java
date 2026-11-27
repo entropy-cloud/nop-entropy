@@ -221,7 +221,7 @@ public class DataStreamImpl<T> implements DataStream<T> {
     protected <R> SingleOutputStreamOperator<R> emitOperator(String operatorName,
             OneInputStreamOperator<T, R> operator, TypeInformation<R> outTypeInfo,
             Transformation<R> transform) {
-        String id = environment.apiIr().nextId(operatorName);
+        String id = environment.apiIr().nextId(operatorName, irUpstreamNodeId);
         int parallelism = irDeclaredParallelism != null
                 ? irDeclaredParallelism.get() : environment.getParallelism();
         environment.apiIr().addOperator(id, "custom", parallelism,
@@ -272,7 +272,9 @@ public class DataStreamImpl<T> implements DataStream<T> {
         for (DataStream<T> stream : streams) {
             upstreamIds.add(effectiveUpstreamNodeId(stream));
         }
-        String id = environment.apiIr().nextId("Union");
+        List<String> unionLineage = new ArrayList<>(upstreamIds);
+        java.util.Collections.sort(unionLineage);
+        String id = environment.apiIr().nextId("Union", String.join("+", unionLineage));
         environment.apiIr().addUnion(id, environment.getParallelism(), upstreamIds);
         return new DataStreamImpl<>(environment, unionTransform, id, id, null);
     }
@@ -412,7 +414,7 @@ public class DataStreamImpl<T> implements DataStream<T> {
         // resolves a launcher/builder-bound WatermarkStrategy before the bean face
         // (StreamJobBuilder timestamps case), and the operator construction is the
         // same TimestampsAndWatermarksOperator both paths use.
-        String id = environment.apiIr().nextId("Timestamps/Watermarks");
+        String id = environment.apiIr().nextId("Timestamps/Watermarks", irUpstreamNodeId);
         environment.apiIr().bind(id, strategy);
         environment.apiIr().addOperator(id, "timestamps-and-watermarks",
                 environment.getParallelism(), irUpstreamNodeId, irPartitioning);
@@ -465,7 +467,7 @@ public class DataStreamImpl<T> implements DataStream<T> {
 
         // WI6 S-E2: the keyed view emits no node — the NEXT operator's incoming edge
         // carries HASH partitioning with the bound key-selector ref
-        String keyRef = environment.apiIr().nextId("keyBy");
+        String keyRef = environment.apiIr().nextId("keyBy", irUpstreamNodeId);
         environment.apiIr().bind(keyRef, key);
         io.nop.stream.core.model.graph.EdgePartitioning hash =
                 new io.nop.stream.core.model.graph.EdgePartitioning();
@@ -533,7 +535,7 @@ public class DataStreamImpl<T> implements DataStream<T> {
         environment.addTransformation(sinkTransform);
 
         // WI6 S-E2: IR sink spec (bean = the bound sink object) + its edge
-        String id = environment.apiIr().nextId("Sink");
+        String id = environment.apiIr().nextId("Sink", irUpstreamNodeId);
         environment.apiIr().addSink(id, sinkFunction, parallelism);
         environment.apiIr().addStream(id + "-in", irUpstreamNodeId, id, irPartitioning);
     }
