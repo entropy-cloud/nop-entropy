@@ -148,6 +148,18 @@ public final class GraphIRContracts {
                 nodeIds.put(node.getId(), node.getKind());
             }
         }
+        // WI3: source/sink vertices own durable state too (enumerator/reader 位点、
+        // participant 提交状态) — their ids are valid owner references.
+        if (ir.getSources() != null) {
+            for (var src : ir.getSources()) {
+                nodeIds.putIfAbsent(src.getId(), "source");
+            }
+        }
+        if (ir.getSinks() != null) {
+            for (var sink : ir.getSinks()) {
+                nodeIds.putIfAbsent(sink.getId(), "sink");
+            }
+        }
         Set<String> declared = new HashSet<>();
         if (ir.getStates() != null) {
             for (GraphStateDecl d : ir.getStates()) {

@@ -109,6 +109,12 @@ public final class StreamModelNormalizer {
         ir.setStates(sorted(ctx.states, GraphStateDecl::getName));
         if (!ctx.lifecycle.isEmpty())
             ir.setLifecycle(ctx.lifecycle);
+        // WI3 重开契约：框架自有 durable state 与运行需求从声明特征确定性派生
+        // （单一实现，与程序化通路共用 GraphIRRuntimeFace）；派生结果必须过 typed
+        // 合同校验（缺声明/悬空引用/组合 typed fail 的编译面形态）
+        io.nop.stream.core.model.graph.GraphIRRuntimeFace.derive(ir);
+        io.nop.stream.core.model.GraphIRContracts.validateStateDecls(ir);
+        io.nop.stream.core.model.GraphIRContracts.validateRequirements(ir.getRequirements());
         return ir;
     }
 
@@ -437,7 +443,10 @@ public final class StreamModelNormalizer {
                     Long.parseLong(t.attrText("rateLimitRowsPerSecond", "0")));
             s.getParams().put("rateLimitBytesPerSecond",
                     Long.parseLong(t.attrText("rateLimitBytesPerSecond", "0")));
-            putIfNotNull(s.getParams(), "tableId", t.attrText("tableId"));
+            // WI3 重开契约：空值与缺省归一一致（空串不占位），非空值原样保留
+            String tableId = t.attrText("tableId");
+            if (tableId != null && !tableId.isEmpty())
+                putIfNotNull(s.getParams(), "tableId", tableId);
             s.getParams().put("maxParallelism", Integer.parseInt(t.attrText("maxParallelism", "0")));
             s.setParallelism(attrInt(t, "parallelism", 1));
             s.setShardable(false); // DSL v1 无 shardable 声明（WI5 引入）

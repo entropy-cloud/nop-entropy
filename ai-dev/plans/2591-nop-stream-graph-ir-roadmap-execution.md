@@ -120,10 +120,10 @@ Item Types: `Feature | Fix`
 - [x] 实现 normalize()（纯函数，输入 = stream.xml 声明树 XNode——bean 层 xpl-fn 已编译、声明文本不可逆（E-B1），故以持久化形态为输入）：keyBy 摊平进边 partitioning + 下游 keying、窗口/聚合/join 注册表使用点内联、默认值显式化、sink 提交协议显式声明化（consistencyCapability 枚举名 canonical 连字符派生）、checkpointParticipants → participant 标志、bean/xpl 保留为引用；sql/sqlTransform 显式 fail-fast 指向 WI9（无静默跳过）
 - [x] canonical form 钉：keyBy 顶点 vs 边 partition HASH 逐字节相同（`TestStreamModelNormalizer.keyByVertexAndEdgePartitionAreByteIdentical`）；写序无关钉；Delta 合流同摘要实证（基线中 test-delta-base 与 test-delta-config-base 同一 SHA-256）
 - [x] 既有 .stream.xml 全量 normalize 快照入库：50 个文件 SHA-256 基线钉于 `stream-corpus-normalize-baseline.properties`（`TestStreamCorpusNormalizeBaseline` 守护：清单缩水/语义漂移即红、additive 不红——偏离已留档）；2 个故意非法夹具登记 invalid-fixture、2 个 SQL 面登记 pending-wi9；再生成器 `CorpusBaselineGenerator`。**文件集定义（可 grep）**：`find . -name '*.stream.xml' -path '*_vfs*' -not -path '*/target/*' -not -path '*nop-lint*'`（nop-lint 的 xdsl-lint 测试夹具非法 DSL 模型，排除；以该命令输出清单入库为钉，2026-11-25 实测 50 个，与 roadmap 口径一致）
-- [ ] **WI3 重开契约**：XDSL/Delta、Java API 与 SQL 每入口为所有 durable state 生成 `GraphStateDecl` 和稳定节点引用；内部 stateName 确定性派生
+- [x] **WI3 重开契约**：XDSL/Delta、Java API 与 SQL 每入口为所有 durable state 生成 `GraphStateDecl` 和稳定节点引用；内部 stateName 确定性派生（2026-11-28：`GraphIRRuntimeFace.derive` 单一实现——normalize/GraphIRBuilder/env.execute/buildJobGraph 四处接线；source→enumerator/reader、window/aggregate/reduce→keyed、join→join-state、cep→pattern-state、participant sink→commit-state；stateName=节点 id+用途后缀；节点 states 引用回填；SQL 入口经 SqlIrExpander→normalize 自动覆盖）
 - [ ] **WI3 重开契约**：有状态节点缺声明、悬空/重复状态名、schema 不一致与不可分类结构参数均 typed fail，不允许空 states 占位冒充完整声明
-- [ ] **WI3 重开契约**：XDSL/Delta `<source tableId>` 的非空值保留为 `GraphSourceSpec.params.tableId`，空值与缺省一致归一；Java/SQL 声明保真与跨入口一致性有回归证据
-- [ ] **WI3 重开契约**：三入口生产完整 requirements；Java 从实际 `SourceFunction`/`SinkFunction` 能力生成 IR consistencyCapability 与 commitProtocol，不再写死 AT_LEAST_ONCE/none；私有能力集合仅可派生自 IR，不得反向校验或覆盖声明
+- [x] **WI3 重开契约**：XDSL/Delta `<source tableId>` 的非空值保留为 `GraphSourceSpec.params.tableId`，空值与缺省一致归一；Java/SQL 声明保真与跨入口一致性有回归证据（`TestStreamModelNormalizer.sourceTableIdCanonicalization`：非空保真 + 空串/缺省字节同 IR；normalize 空串归缺省修复）
+- [x] **WI3 重开契约**：三入口生产完整 requirements；Java 从实际 `SourceFunction`/`SinkFunction` 能力生成 IR consistencyCapability 与 commitProtocol，不再写死 AT_LEAST_ONCE/none；私有能力集合仅可派生自 IR，不得反向校验或覆盖声明（derive 需求派生 + `ApiIrGraph.addSource/addSink` 能力面：`TestApiIrCapabilityDeclaration` 3 测试——source 声明=实际能力、sink commitProtocol=能力 canonical 连字符映射、2PC→canonical requirements 且 env 门读同一列表）
 - [ ] **WI3 重开契约**：严格 processing guarantee 与 source/sink 声明能力在 normalize/assembly/runtime 三阶段一致校验；不满足 typed fail，能力声明强于/弱于实际能力均拒绝，SQL 展开后的需求不丢失
 
 Exit Criteria:

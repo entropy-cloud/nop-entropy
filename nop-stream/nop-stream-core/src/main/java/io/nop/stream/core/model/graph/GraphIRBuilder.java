@@ -141,6 +141,8 @@ public class GraphIRBuilder {
         ir.setPatterns(sorted(patterns, GraphPatternSpec::getId));
         if (lifecycle != null)
             ir.setLifecycle(lifecycle);
+        // WI3 重开契约：与 DSL normalize 共用同一确定性派生（框架状态声明 + 运行需求）
+        GraphIRRuntimeFace.derive(ir);
         return ir;
     }
 

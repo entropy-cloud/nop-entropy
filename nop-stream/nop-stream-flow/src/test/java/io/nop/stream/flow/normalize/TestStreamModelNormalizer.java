@@ -332,4 +332,31 @@ class TestStreamModelNormalizer {
         GraphIR parsed = GraphIR.parseCanonicalJson(ir.toCanonicalJson());
         assertEquals(ir.toCanonicalJson(), parsed.toCanonicalJson());
     }
+
+    @Test
+    public void sourceTableIdCanonicalization() throws Exception {
+        // WI3 重开契约：非空 tableId 保留为 GraphSourceSpec.params.tableId；
+        // 空串与缺省归一一致（不占位）。
+        String withId = "<stream name=\"t\" version=\"1\"><transforms>"
+                + "<source id=\"s1\" name=\"S1\" bean=\"b\" tableId=\"db.orders\"/>"
+                + "<sink id=\"o\" name=\"O\" bean=\"k\"/>"
+                + "</transforms><edges>"
+                + "<edge id=\"e0\" from=\"s1\" to=\"o\"/>"
+                + "</edges></stream>";
+        GraphIR kept = StreamModelNormalizer.normalize(parseXml(withId));
+        assertEquals("db.orders", kept.getSources().get(0).getParams().get("tableId"),
+                "non-empty tableId preserved verbatim");
+
+        String blankId = withId.replace("tableId=\"db.orders\"", "tableId=\"\"");
+        String noId = withId.replace(" tableId=\"db.orders\"", "");
+        GraphIR blank = StreamModelNormalizer.normalize(parseXml(blankId));
+        GraphIR missing = StreamModelNormalizer.normalize(parseXml(noId));
+        assertTrue(!blank.getSources().get(0).getParams().containsKey("tableId"),
+                "empty tableId must normalize to absent");
+        assertTrue(!missing.getSources().get(0).getParams().containsKey("tableId"),
+                "absent tableId stays absent");
+        // 空值与缺省归一一致（同一 IR，忽略输入差异）
+        assertEquals(missing.toCanonicalJson(), blank.toCanonicalJson(),
+                "empty and absent tableId produce byte-identical IR");
+    }
 }

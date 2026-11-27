@@ -457,6 +457,11 @@ public class StreamExecutionEnvironment {
             // compiles THIS graph. The Transformation compile chain (StreamGraphGenerator
             // → JobGraphGenerator) and the StreamModel 逆推 (dual key space, dagTopologyHash
             // producer) are removed with it.
+            // WI3 重开契约：框架状态声明与运行需求确定性派生 + typed 合同校验（与
+            // DSL normalize 同一实现）
+            io.nop.stream.core.model.graph.GraphIRRuntimeFace.derive(apiIr.ir());
+            io.nop.stream.core.model.GraphIRContracts.validateStateDecls(apiIr.ir());
+            io.nop.stream.core.model.GraphIRContracts.validateRequirements(apiIr.ir().getRequirements());
             if (apiIr.ir().getSinks() == null || apiIr.ir().getSinks().isEmpty()) {
                 throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
                         "No sinks found in the streaming job");
@@ -931,6 +936,10 @@ public class StreamExecutionEnvironment {
      */
     public JobGraph buildJobGraph(String jobName) {
         validateKeyedRoutingParity();
+        // WI3 重开契约：与 execute 同一派生 + 校验（单一实现）
+        io.nop.stream.core.model.graph.GraphIRRuntimeFace.derive(apiIr.ir());
+        io.nop.stream.core.model.GraphIRContracts.validateStateDecls(apiIr.ir());
+        io.nop.stream.core.model.GraphIRContracts.validateRequirements(apiIr.ir().getRequirements());
         if (apiIr.ir().getSinks() == null || apiIr.ir().getSinks().isEmpty()) {
             throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
                     "No sinks found in the streaming job");

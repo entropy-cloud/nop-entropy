@@ -207,12 +207,19 @@ public final class ApiIrGraph {
         s.setId(id);
         s.setParallelism(parallelism);
         s.getParams().put("bean", id);
-        s.getParams().put("consistencyCapability", "AT_LEAST_ONCE");
-        ir.getSources().add(s);
-        bind(id, function);
+        // WI3 重开契约：declared capability derives from the ACTUAL source function
+        // (no hardcoded AT_LEAST_ONCE); non-SourceFunction objects keep the
+        // conservative declared default (their real capability is enforced by the
+        // setup-time double check, WI6).
+        String declaredSourceCapability = "AT_LEAST_ONCE";
         if (function instanceof SourceFunction) {
+            declaredSourceCapability = ((SourceFunction<?>) function)
+                    .getSourceConsistency().name();
             sourceCapabilities.add(((SourceFunction<?>) function).getSourceConsistency());
         }
+        s.getParams().put("consistencyCapability", declaredSourceCapability);
+        ir.getSources().add(s);
+        bind(id, function);
         return s;
     }
 
@@ -221,15 +228,21 @@ public final class ApiIrGraph {
         s.setId(id);
         s.setParallelism(parallelism);
         s.getParams().put("bean", id);
-        s.setCommitProtocol("none");
+        // WI3 重开契约：commitProtocol derives from the ACTUAL sink capability (no
+        // hardcoded "none"); canonical hyphen mapping identical to normalize.
+        String commitProtocol = "none";
+        if (sinkFunction instanceof SinkFunction) {
+            SinkConsistencyCapability capability =
+                    ((SinkFunction<?>) sinkFunction).getSinkConsistency();
+            sinkCapabilities.add(capability);
+            commitProtocol = capability.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+        }
+        s.setCommitProtocol(commitProtocol);
         ir.getSinks().add(s);
         bind(id, sinkFunction);
-        if (sinkFunction instanceof SinkFunction) {
-            sinkCapabilities.add(((SinkFunction<?>) sinkFunction).getSinkConsistency());
-        }
         if (sinkFunction instanceof TwoPhaseCommitSinkFunction) {
             twoPhaseSink = true;
-            requirements.add(StreamRequirement_.TWO_PHASE_COMMIT_SINK);
+            ir.getRequirements().add(io.nop.stream.core.model.graph.GraphRequirement.TWO_PHASE_COMMIT_SINK);
         }
         return s;
     }
@@ -247,6 +260,12 @@ public final class ApiIrGraph {
     }
 
     boolean requires(StreamRequirement_ requirement) {
-        return requirements.contains(requirement);
+        // WI3: the canonical requirements list is the single truth source
+        for (io.nop.stream.core.model.graph.GraphRequirement r : ir.getRequirements()) {
+            if (r.name().equals(requirement.name())) {
+                return true;
+            }
+        }
+        return false;
     }
 }
