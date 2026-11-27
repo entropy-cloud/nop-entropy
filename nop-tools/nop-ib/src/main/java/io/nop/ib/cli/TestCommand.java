@@ -1072,12 +1072,12 @@ public final class TestCommand {
         int batch = Integer.getInteger("nop.ib.rerunBatchSize", 0);
         java.time.Duration cap = java.time.Duration.ofSeconds(rerunCap);
         if (batch <= 0 || classes.size() <= batch)
-            return executor.execute(module, cp, classes, cap);
+            return executor.execute(module, cp, classes, cap, "rerun");
         long t0 = System.currentTimeMillis();
         List<JUnitForkExecutor.ForkResult> batches = new ArrayList<>();
         for (int from = 0; from < classes.size(); from += batch) {
             List<String> slice = classes.subList(from, Math.min(from + batch, classes.size()));
-            JUnitForkExecutor.ForkResult r = executor.execute(module, cp, slice, cap);
+            JUnitForkExecutor.ForkResult r = executor.execute(module, cp, slice, cap, "rerun");
             warnings.add("E5 rerun batch " + (from / batch + 1) + "/" + ((classes.size() + batch - 1) / batch)
                     + ": " + slice.size() + " classes, exit=" + r.exitCode());
             batches.add(r);

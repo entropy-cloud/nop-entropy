@@ -151,6 +151,7 @@ public class IbJUnitRunner {
                                 f.put("method", id.getDisplayName());
                                 f.put("type", t == null ? "java.lang.AssertionError" : t.getClass().getName());
                                 f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
+                                f.put("stackTrace", stackTraceOf(t));
                                 failures.add(f);
                             } else if (r.getStatus() == TestExecutionResult.Status.ABORTED) {
                                 counts[2]++;
@@ -189,6 +190,7 @@ public class IbJUnitRunner {
             if (cause != null)
                 msg = msg + " / caused by " + cause;
             f.put("message", msg.length() > 2000 ? msg.substring(0, 2000) : msg);
+            f.put("stackTrace", stackTraceOf(t));
             failures.add(f);
             result.put("failed", failures);
             Files.writeString(resultFile, toJson(result), StandardCharsets.UTF_8);
@@ -256,6 +258,7 @@ public class IbJUnitRunner {
                 if (cause != null)
                     msg = msg + " / caused by " + cause;
                 f.put("message", msg.length() > 2000 ? msg.substring(0, 2000) : msg);
+                f.put("stackTrace", stackTraceOf(t));
                 fl.add(f);
                 out.put("failed", fl);
             }
@@ -368,6 +371,7 @@ public class IbJUnitRunner {
                         f.put("method", id.getDisplayName());
                         f.put("type", t == null ? "java.lang.AssertionError" : t.getClass().getName());
                         f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
+                        f.put("stackTrace", stackTraceOf(t));
                         failures.add(f);
                     } else if (r.getStatus() == TestExecutionResult.Status.ABORTED) {
                         counts[2]++;
@@ -384,6 +388,15 @@ public class IbJUnitRunner {
         result.put("timeMs", elapsed);
         result.put("failed", failures);
         return result;
+    }
+
+    /** full stack of the failure throwable ("" when the engine supplies none). */
+    private static String stackTraceOf(Throwable t) {
+        if (t == null)
+            return "";
+        java.io.StringWriter sw = new java.io.StringWriter();
+        t.printStackTrace(new java.io.PrintWriter(sw));
+        return sw.toString();
     }
 
     private static void collectClasses(TestPlan plan, TestIdentifier root, List<String> out) {

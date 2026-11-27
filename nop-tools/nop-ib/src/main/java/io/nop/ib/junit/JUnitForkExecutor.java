@@ -69,6 +69,16 @@ public final class JUnitForkExecutor {
      */
     public ForkResult execute(IbModule module, ClasspathMaterializer.Materialized classpath,
                               List<String> testClasses, Duration batchTimeout) {
+        return execute(module, classpath, testClasses, batchTimeout, null);
+    }
+
+    /**
+     * Tagged variant: a non-blank {@code logTag} (e.g. {@code "rerun"}) marks the
+     * fork-log file name so a differential-rerun dump is distinguishable from the
+     * worker-run dump for the same class.
+     */
+    public ForkResult execute(IbModule module, ClasspathMaterializer.Materialized classpath,
+                              List<String> testClasses, Duration batchTimeout, String logTag) {
         List<String> warnings = new ArrayList<>();
         String platformVersion = detectPlatformVersion(classpath.entries());
         if (platformVersion == null) {
@@ -229,12 +239,17 @@ public final class JUnitForkExecutor {
             // watchdog kills it — this path feeds the differential rerun, so the
             // deadlock used to turn every noisy failed class into a 300s stall.
             // The runner's result document travels via the temp file, not stdout.
+            // full stdout retained in memory ONLY while the fork runs; on failure it
+            // is flushed to the fork log (diagnostic dump) and released with the
+            // ForkResult — success keeps only the tail in the summary
             java.util.concurrent.atomic.AtomicReference<String> outTail =
                     new java.util.concurrent.atomic.AtomicReference<>("");
+            StringBuffer outFull = new StringBuffer();
             Thread outT = new Thread(() -> {
                 try (var r = fork.inputReader(StandardCharsets.UTF_8)) {
                     String line;
                     while ((line = r.readLine()) != null) {
+                        outFull.append(line).append('\n');
                         outTail.accumulateAndGet(line, (cur, l) -> {
                             String next = cur + l + "\n";
                             return next.length() > 4096
@@ -256,14 +271,22 @@ public final class JUnitForkExecutor {
                 summary.put("tests", 0);
                 summary.put("failures", 1);
                 summary.put("timedOut", true);
+                // a timed-out fork is a failure: dump whatever was captured so far
+                dumpForkLog(model, module, logTag, testClasses, outFull.toString(),
+                        forkErr.toString(), null, summary, warnings);
                 return new ForkResult(1, summary, warnings);
             }
             errT.join(2000);
 
             Map<String, Object> summary = readResultSummary(resultFile, process.exitValue(),
                     forkErr.toString(), outTail.get(), warnings);
+            String resultDoc = Files.isRegularFile(resultFile) && Files.size(resultFile) > 0
+                    ? Files.readString(resultFile) : null;
             Files.deleteIfExists(resultFile);
             int exit = process.exitValue();
+            if (exit != 0)
+                dumpForkLog(model, module, logTag, testClasses, outFull.toString(),
+                        forkErr.toString(), resultDoc, summary, warnings);
             if (exit != 0 && exit != 1 && exit != 2)
                 warnings.add("unexpected fork exit code: " + exit);
             return new ForkResult(exit, summary, warnings);
@@ -308,6 +331,48 @@ public final class JUnitForkExecutor {
         }
         warnings.add("fork produced no result document (exit " + exitValue + ")");
         return summary;
+    }
+
+    /**
+     * Failure diagnostic dump: full fork stdout+stderr to a predictable file under
+     * {@code <repoRoot>/_tmp/nop-ib/fork-logs/} (repo scratch convention). The
+     * failedDetail surface only carries truncated messages, so a caller that needs
+     * the full stack would otherwise have to reproduce the run by hand. Success
+     * never writes a log (no growth on green runs); there is no automatic
+     * retention/cleanup. On any write failure the path warning is replaced by the
+     * IO error (never silently swallowed), and the run verdict is unaffected.
+     */
+    static void dumpForkLog(IbModel model, IbModule module, String logTag,
+                            List<String> testClasses, String stdout, String stderr,
+                            String resultDoc,
+                            Map<String, Object> summary, List<String> warnings) {
+        String simple = testClasses == null || testClasses.isEmpty()
+                ? "fork"
+                : simpleClassName(testClasses.get(0));
+        String stamp = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        String tag = logTag == null || logTag.isBlank() ? "" : logTag + "-";
+        Path file = Path.of(model.getRepoRoot(), "_tmp", "nop-ib", "fork-logs",
+                module.getArtifactId() + "-" + tag + simple + "-" + stamp + ".log");
+        try {
+            Files.createDirectories(file.getParent());
+            String content = "== fork stdout ==\n" + (stdout == null ? "" : stdout)
+                    + "\n== fork stderr ==\n" + (stderr == null ? "" : stderr)
+                    + (resultDoc == null || resultDoc.isBlank() ? ""
+                            : "\n== result document ==\n" + resultDoc);
+            Files.writeString(file, content, StandardCharsets.UTF_8);
+            summary.put("forkLog", file.toAbsolutePath().toString());
+            warnings.add("fork log: " + file.toAbsolutePath());
+        } catch (IOException e) {
+            warnings.add("fork log write failed (" + file.toAbsolutePath() + "): " + e);
+        }
+    }
+
+    /** pkg.Cls$nested → Cls (fork-log file name component). */
+    static String simpleClassName(String cls) {
+        String name = cls.substring(cls.lastIndexOf('.') + 1);
+        int dollar = name.indexOf('$');
+        return dollar >= 0 ? name.substring(0, dollar) : name;
     }
 
     /**

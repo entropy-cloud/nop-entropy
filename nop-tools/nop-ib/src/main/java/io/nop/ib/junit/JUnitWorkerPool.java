@@ -140,7 +140,8 @@ public final class JUnitWorkerPool {
                             // authoritative; an unusable fresh fork (-3) counts as
                             // failure (zero-fake-green, fail-safe direction).
                             JUnitForkExecutor.ForkResult fresh = differentialRerunExecutor()
-                                    .execute(module, classpath, List.of(cls), defaultForkTimeout());
+                                    .execute(module, classpath, List.of(cls),
+                                            defaultForkTimeout(), "rerun");
                             if (fresh.exitCode() == -3) {
                                 Map<String, Object> fr = new LinkedHashMap<>(r);
                                 fr.put("failures", Math.max(1, numOf(fr.get("failures"))));
@@ -252,6 +253,10 @@ public final class JUnitWorkerPool {
                         d.put("method", String.valueOf(m.get("method")));
                         d.put("type", String.valueOf(m.get("type")));
                         d.put("message", String.valueOf(m.get("message")));
+                        // full stack from the runner's result document (failedDetail
+                        // message stays truncated; the stack gives the root cause)
+                        if (m.get("stackTrace") != null)
+                            d.put("stackTrace", String.valueOf(m.get("stackTrace")));
                         d.put("timeMs", String.valueOf(r.get("timeMs")));
                         failed.add(d);
                     }
