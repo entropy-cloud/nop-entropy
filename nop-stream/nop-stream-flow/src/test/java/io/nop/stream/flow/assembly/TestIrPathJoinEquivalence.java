@@ -132,15 +132,11 @@ class TestIrPathJoinEquivalence {
         Map<String, io.nop.stream.core.assembly.NodeKindResolver> flowResolvers =
                 io.nop.stream.flow.assembly.FlowKindResolvers.flowResolvers();
         GraphIRBuilder b = new GraphIRBuilder();
-        b.operator("tagL", "joinSideTag", n -> {
-            n.getParams().put("side", "left");
-            n.getParams().put("keyExprs", "event");
+        b.operator("join1", "join", n -> {
+            n.getParams().put("joinType", "INNER");
+            n.getParams().put("leftKeyExprs", "event");
+            n.getParams().put("rightKeyExprs", "event");
         });
-        b.operator("tagR", "joinSideTag", n -> {
-            n.getParams().put("side", "right");
-            n.getParams().put("keyExprs", "event");
-        });
-        b.operator("join1", "join", n -> n.getParams().put("joinType", "INNER"));
         b.source("ls", s -> {
             s.getParams().put("bean", "leftSource");
             s.getOutputs().add("l0");
@@ -153,31 +149,27 @@ class TestIrPathJoinEquivalence {
             s.getParams().put("bean", "joinSink");
             s.setInput("matched");
         });
-        b.stream("l0", "ls", "tagL", st -> {
+        b.stream("l1", "ls", "join1", st -> {
         });
-        b.stream("r0", "rs", "tagR", st -> {
-        });
-        b.stream("l1", "tagL", "join1", st -> {
-            io.nop.stream.core.model.graph.EdgePartitioning part =
-                    new io.nop.stream.core.model.graph.EdgePartitioning();
-            part.setType("HASH");
-            part.setKeyExpr("joinSideKey");
-            st.setPartitioning(part);
-        });
-        b.stream("r1", "tagR", "join1", st -> {
-            io.nop.stream.core.model.graph.EdgePartitioning part =
-                    new io.nop.stream.core.model.graph.EdgePartitioning();
-            part.setType("HASH");
-            part.setKeyExpr("joinSideKey");
-            st.setPartitioning(part);
+        b.stream("r1", "rs", "join1", st -> {
         });
         b.stream("matched", "join1", "jsink", st -> {
         });
-        GraphIR ir = b.build();
-        JobGraph jobGraph = new IrJobGraphCompiler(ir, ctx)
+        GraphIR ir = io.nop.stream.flow.assembly.FlowKindResolvers.rewriteJoin(b.build());
+        IrJobGraphCompiler compiler = new IrJobGraphCompiler(ir, ctx)
                 .registerKindResolver("join", flowResolvers.get("join"))
-                .registerKindResolver("joinSideTag", flowResolvers.get("joinSideTag"))
-                .compile("join-ir");
+                .registerKindResolver("joinSideTag", flowResolvers.get("joinSideTag"));
+        if (ir.getStreams() != null) {
+            for (io.nop.stream.core.model.graph.GraphStream st : ir.getStreams()) {
+                if (st.getPartitioning() != null
+                        && "joinSideKey".equals(st.getPartitioning().getKeyExpr())) {
+                    compiler.registerEdgePartitioner(st.getId(),
+                            new io.nop.stream.core.datastream.DataStreamImpl.KeySelectorPartitioner<>(
+                                    io.nop.stream.flow.builder.functions.JoinSideKeySelector.INSTANCE, 128));
+                }
+            }
+        }
+        JobGraph jobGraph = compiler.compile("join-ir");
         GraphExecutionPlan plan = GraphExecutionPlan.build(jobGraph);
         TaskExecutor executor = new TaskExecutor();
         try {
@@ -193,8 +185,17 @@ class TestIrPathJoinEquivalence {
             executor.awaitCompletion();
             for (SubtaskTask task : tasks) {
                 if (task.getState() == SubtaskTask.State.FAILED) {
-                    throw new IllegalStateException("IR join subtask failed: " + task.getError(),
-                            task.getError());
+                    Throwable cause = task.getError();
+                    while (cause.getCause() != null) {
+                        cause = cause.getCause();
+                    }
+                    StringBuilder st = new StringBuilder();
+                    for (StackTraceElement fr : cause.getStackTrace()) {
+                        st.append(" \u21b3 ").append(fr).append(";");
+                        if (st.length() > 600) break;
+                    }
+                    throw new IllegalStateException("IR join subtask failed: " + cause
+                            + " | at " + st, cause);
                 }
             }
         } finally {

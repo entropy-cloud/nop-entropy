@@ -23,6 +23,7 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_A
 import io.nop.stream.core.jobgraph.JobGraph;
 import io.nop.stream.core.model.graph.GraphIR;
 import io.nop.stream.flow.builder.EvalActionKeySelector;
+import io.nop.stream.flow.builder.functions.JoinSideKeySelector;
 import io.nop.stream.flow.builder.functions.XplFunctionSupport;
 import io.nop.stream.flow.normalize.StreamModelNormalizer;
 
@@ -82,13 +83,10 @@ public final class IrStreamLauncher {
         if (ctx == null) {
             throw new IllegalArgumentException("IrStreamLauncher: ctx is null");
         }
-        if (hasJoin(streamNode)) {
-            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
-                    "IrStreamLauncher: the join graph rewrite (join node → per-edge tap "
-                            + "decomposition) lands with the IR-driven DSL launch completion "
-                            + "(WI6 S-D); join pipelines stay on the legacy path until then");
-        }
         GraphIR ir = StreamModelNormalizer.normalize(streamNode);
+        // WI6 join decomposition: rewrite join nodes into per-edge tap form before
+        // compilation (the tap nodes resolve via the flow joinSideTag resolver).
+        ir = FlowKindResolvers.rewriteJoin(ir);
         AssemblyContext launchCtx = decorating(ctx);
         // bind compiled functions onto the DECORATED context (it wraps, not shares,
         // the caller's functionById/patternXml maps)
@@ -126,12 +124,22 @@ public final class IrStreamLauncher {
                 }
             }
         }
-        return new IrJobGraphCompiler(ir, launchCtx)
+        IrJobGraphCompiler compiler = new IrJobGraphCompiler(ir, launchCtx)
                 .registerKindResolver("sideOutput", FlowKindResolvers.flowResolvers().get("sideOutput"))
                 .registerKindResolver("joinSideTag", FlowKindResolvers.flowResolvers().get("joinSideTag"))
                 .registerKindResolver("join", FlowKindResolvers.flowResolvers().get("join"))
-                .registerKindResolver("cep", FlowKindResolvers.flowResolvers().get("cep"))
-                .compile(jobName);
+                .registerKindResolver("cep", FlowKindResolvers.flowResolvers().get("cep"));
+        if (ir.getStreams() != null) {
+            for (io.nop.stream.core.model.graph.GraphStream st : ir.getStreams()) {
+                if (st.getPartitioning() != null
+                        && "joinSideKey".equals(st.getPartitioning().getKeyExpr())) {
+                    compiler.registerEdgePartitioner(st.getId(),
+                            new io.nop.stream.core.datastream.DataStreamImpl.KeySelectorPartitioner<>(
+                                    JoinSideKeySelector.INSTANCE, 128));
+                }
+            }
+        }
+        return compiler.compile(jobName);
     }
 
     /**
@@ -151,19 +159,6 @@ public final class IrStreamLauncher {
         env.executeCompiledJobGraph(jobName, jobGraph);
     }
 
-    private static boolean hasJoin(XNode streamNode) {
-        XNode transforms = streamNode.childByTag("transforms");
-        if (transforms == null) {
-            return false;
-        }
-        for (XNode t : transforms.getChildren()) {
-            if ("join".equals(t.getTagName())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /**
      * Decorates the caller resolver with the launch-level key-expression face: a
      * KeySelector request whose ref is not a bean (contains characters impossible in
@@ -177,6 +172,9 @@ public final class IrStreamLauncher {
             @Override
             public Object resolve(String ref, Class<?> expectedType) {
                 if (expectedType == KeySelector.class) {
+                    if ("joinSideKey".equals(ref)) {
+                        return JoinSideKeySelector.INSTANCE;
+                    }
                     return compiled.computeIfAbsent(ref, r -> compileKeySelector(r, inner));
                 }
                 return inner.resolve(ref, expectedType);

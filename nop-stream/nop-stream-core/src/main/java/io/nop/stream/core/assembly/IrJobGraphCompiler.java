@@ -72,6 +72,21 @@ public class IrJobGraphCompiler {
         }
     }
 
+    /**
+     * Registers an explicit edge partitioner for a stream (WI6 join decomposition:
+     * the joinSideTag rewrite binds {@code JoinSideKeySelector} on the join's
+     * consuming edges without a keyExpr declaration).
+     */
+    public IrJobGraphCompiler registerEdgePartitioner(String streamId,
+                                                      io.nop.commons.partition.IPartitioner<?> partitioner) {
+        // stored in the per-compile map via a holder — the compile() method reads it
+        holderPartitioners.put(streamId, partitioner);
+        return this;
+    }
+
+    private final Map<String, io.nop.commons.partition.IPartitioner<?>> holderPartitioners =
+            new HashMap<>();
+
     /** Pass-through: registers a pluggable kind resolver on the internal builder. */
     public IrJobGraphCompiler registerKindResolver(String kind, NodeKindResolver resolver) {
         builder.registerKindResolver(kind, resolver);
@@ -106,6 +121,9 @@ public class IrJobGraphCompiler {
         // ownership formula, AR-01). The target node's chain position carries the
         // selector (chainInnerOperators' KeyExtractingOutput contract).
         Map<String, io.nop.stream.core.common.functions.KeySelector<?, ?>> nodeSelectors = new HashMap<>();
+        // WI6 join: streams whose partitioner is registered explicitly (e.g. the
+        // joinSideTag decomposition binds JoinSideKeySelector) bypass keyExpr resolution.
+        Map<String, io.nop.commons.partition.IPartitioner<?>> edgePartitioners = new HashMap<>(holderPartitioners);
         if (ir.getStreams() != null) {
             for (GraphStream stream : ir.getStreams()) {
                 String type = stream.getPartitioning() == null ? "FORWARD"
@@ -274,7 +292,10 @@ public class IrJobGraphCompiler {
         Map<String, Boolean> unionTargets = new HashMap<>();
         if (ir.getOperators() != null) {
             for (GraphNode n : ir.getOperators()) {
-                if ("union".equals(n.getKind())) {
+                // union semantics: any multi-input node keeps one JobEdge per declared
+                // stream (dedupe would drop the second input's records)
+                if ("union".equals(n.getKind())
+                        || incoming.getOrDefault(n.getId(), List.of()).size() > 1) {
                     unionTargets.put(n.getId(), true);
                 }
             }
@@ -300,8 +321,13 @@ public class IrJobGraphCompiler {
                 GraphStream partitioning = st;
                 boolean hash = partitioning.getPartitioning() != null
                         && "HASH".equals(partitioning.getPartitioning().getType());
+                io.nop.commons.partition.IPartitioner<?> registered =
+                        edgePartitioners.get(st.getId());
                 JobEdge edge;
-                if (hash) {
+                if (registered != null) {
+                    edge = new JobEdge(srcVertex, tgtVertex, ResultPartitionType.PIPELINED_BOUNDED,
+                            registered);
+                } else if (hash) {
                     io.nop.stream.core.common.functions.KeySelector<?, ?> selector =
                             nodeSelectors.get(st.getToOperator());
                     if (selector == null) {

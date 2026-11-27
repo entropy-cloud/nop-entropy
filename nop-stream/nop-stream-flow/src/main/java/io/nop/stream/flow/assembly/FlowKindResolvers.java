@@ -7,8 +7,11 @@
  */
 package io.nop.stream.flow.assembly;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+
+import io.nop.stream.core.model.graph.GraphIR;
 import java.util.Map;
 
 import io.nop.core.lang.eval.IEvalAction;
@@ -134,6 +137,103 @@ public final class FlowKindResolvers {
             return fnCtx -> operator;
         }
         return operator.provider();
+    }
+
+    /**
+     * WI6 join graph rewrite (launch-time, never mutates the input IR): a join node
+     * with two incoming streams is rewritten into the per-edge tap decomposition —
+     * a synthetic {@code joinSideTag} node on each incoming edge (side + side key
+     * exprs from the join params) and the join's consuming edges marked HASH with
+     * the {@code joinSideKey} ref whose partitioner the launcher binds to
+     * {@code JoinSideKeySelector.INSTANCE}.
+     *
+     * @return the rewritten IR (same instance when no join is present)
+     */
+    public static GraphIR rewriteJoin(GraphIR ir) {
+        boolean hasJoin = ir.getOperators() != null && ir.getOperators().stream()
+                .anyMatch(n -> "join".equals(n.getKind()));
+        if (!hasJoin) {
+            return ir;
+        }
+        Map<String, GraphNode> byId = new HashMap<>();
+        ir.getOperators().forEach(n -> byId.put(n.getId(), n));
+        Map<String, List<io.nop.stream.core.model.graph.GraphStream>> incoming = new HashMap<>();
+        for (io.nop.stream.core.model.graph.GraphStream st : ir.getStreams()) {
+            incoming.computeIfAbsent(st.getToOperator(), k -> new ArrayList<>()).add(st);
+        }
+
+        int seq = 0;
+        List<GraphNode> newOperators = new ArrayList<>(ir.getOperators());
+        List<io.nop.stream.core.model.graph.GraphStream> newStreams =
+                new ArrayList<>(ir.getStreams());
+        for (GraphNode join : new ArrayList<>(byId.values())) {
+            if (!"join".equals(join.getKind())) {
+                continue;
+            }
+            List<io.nop.stream.core.model.graph.GraphStream> ins =
+                    incoming.getOrDefault(join.getId(), List.of());
+            if (ins.size() != 2) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "join node '" + join.getId() + "' requires exactly two incoming streams");
+            }
+            ins.sort(java.util.Comparator.comparing(
+                    io.nop.stream.core.model.graph.GraphStream::getId));
+            String[] sides = {"left", "right"};
+            String[] keyExprParams = {"leftKeyExprs", "rightKeyExprs"};
+            for (int side = 0; side < 2; side++) {
+                io.nop.stream.core.model.graph.GraphStream edge = ins.get(side);
+                String upstreamId = edge.getFromOperator();
+                String tapId = join.getId() + "-tap-" + sides[side];
+                GraphNode tap = new GraphNode();
+                tap.setId(tapId);
+                tap.setKind("joinSideTag");
+                tap.setParallelism(join.getParallelism());
+                tap.getParams().put("side", sides[side]);
+                Object keyExprs = join.getParams().get(keyExprParams[side]);
+                tap.getParams().put("keyExprs",
+                        keyExprs != null ? String.valueOf(keyExprs) : "event");
+                newOperators.add(tap);
+                // upstream -> tap (new FORWARD stream; the original stream object is
+                // repurposed as tap -> join below — rewire the upstream's outputs so
+                // the upstream vertex keeps its outgoing edge)
+                io.nop.stream.core.model.graph.GraphStream feed =
+                        new io.nop.stream.core.model.graph.GraphStream();
+                feed.setId(edge.getId() + "-feed");
+                feed.setFromOperator(upstreamId);
+                feed.setToOperator(tapId);
+                newStreams.add(feed);
+                GraphNode upstream = byId.get(upstreamId);
+                if (upstream != null) {
+                    replaceRef(upstream.getOutputs(), edge.getId(), feed.getId());
+                }
+                // tap -> join (HASH joinSideKey): the original stream repurposed
+                edge.setFromOperator(tapId);
+                edge.getPartitioning().setType("HASH");
+                edge.getPartitioning().setKeyExpr("joinSideKey");
+                replaceRef(join.getInputs(), edge.getId() + "-feed", edge.getId());
+            }
+        }
+        GraphIR out = new GraphIR();
+        out.setVersion(ir.getVersion());
+        out.setOperators(newOperators);
+        out.setStreams(newStreams);
+        out.setSources(ir.getSources());
+        out.setSinks(ir.getSinks());
+        out.setPatterns(ir.getPatterns());
+        out.setStates(ir.getStates());
+        if (ir.getLifecycle() != null) {
+            out.setLifecycle(ir.getLifecycle());
+        }
+        return out;
+    }
+
+    private static void replaceRef(List<String> refs, String from, String to) {
+        if (refs == null) return;
+        for (int i = 0; i < refs.size(); i++) {
+            if (from.equals(refs.get(i))) {
+                refs.set(i, to);
+            }
+        }
     }
 
     /**
