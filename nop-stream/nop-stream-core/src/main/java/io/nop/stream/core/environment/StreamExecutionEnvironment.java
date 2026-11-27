@@ -178,6 +178,17 @@ public class StreamExecutionEnvironment {
         }
     }
 
+    /**
+     * WI6 S-E2: the declared-registry face's materialized components — the IR face
+     * carries no StreamModel on the JobGraph, so validation/test faces read the
+     * merged registries from here.
+     */
+    public io.nop.stream.core.model.StreamComponents declaredRegistryComponents() {
+        io.nop.stream.core.model.StreamComponents components = new io.nop.stream.core.model.StreamComponents();
+        mergeDeclaredRegistries(components);
+        return components;
+    }
+
     private DeploymentMode deploymentMode = DeploymentMode.LOCAL;
 
     private IStreamExecutionDispatcher executionDispatcher;
@@ -927,8 +938,11 @@ public class StreamExecutionEnvironment {
         // occurrence index), so independent builds of the same declaration produce
         // IDENTICAL vertex ids. The legacy StreamModel/StreamGraph compile chain is
         // removed; the side-output registry rides the JobGraph.
-        return new io.nop.stream.core.assembly.IrJobGraphCompiler(
-                apiIr.ir(), apiIr.assemblyContext()).compile(jobName);
+        io.nop.stream.core.assembly.IrJobGraphCompiler compiler =
+                new io.nop.stream.core.assembly.IrJobGraphCompiler(
+                        apiIr.ir(), apiIr.assemblyContext());
+        apiIr.edgePartitioners().forEach(compiler::registerEdgePartitioner);
+        return compiler.compile(jobName);
     }
 
     private static class CollectionSourceFunction<T> implements SourceFunction<T> {

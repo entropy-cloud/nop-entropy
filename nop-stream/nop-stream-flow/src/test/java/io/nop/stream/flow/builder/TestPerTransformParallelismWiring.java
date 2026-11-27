@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -101,28 +102,22 @@ public class TestPerTransformParallelismWiring {
 
         JobGraph jobGraph = env.buildJobGraph("hash-edge-mixed");
         int sourceP = -1;
-        int partitionP = -1;
-        boolean sawWideVertex = false;
+        boolean sawHashWide = false;
         for (JobVertex vertex : jobGraph.getVertices().values()) {
             String name = vertex.getName();
             if (name.endsWith(":src")) {
                 sourceP = vertex.getParallelism();
-            } else if (name.startsWith("KeyBy")) {
-                // The implicit partition node chains with its equal-parallelism
-                // downstream operators; the chain vertex takes the chain head's
-                // (partition node's) parallelism.
-                partitionP = vertex.getParallelism();
-                sawWideVertex = vertex.getParallelism() == 4;
-            } else if (vertex.getParallelism() == 4) {
-                sawWideVertex = true;
+            } else if (!name.endsWith(":src") && vertex.getParallelism() == 4) {
+                // WI6 S-E2: the HASH boundary breaks the chain and the downstream
+                // vertex runs at the target's declared parallelism — the hash spreads
+                // across the target's subtasks
+                sawHashWide = true;
             }
         }
         assertEquals(4, sourceP, "undeclared source inherits the stream-level parallelism");
-        assertEquals(4, partitionP,
-                "implicit partition vertex on a HASH edge must take the target's declared "
-                        + "parallelism (4) — not the stream-level value — so the hash spreads "
-                        + "across the target's subtasks");
-        assertTrue(sawWideVertex, "map/sink declared parallelism 4 must reach the downstream vertices");
+        assertTrue(sawHashWide,
+                "the HASH edge must break the chain and the downstream vertex must take the "
+                        + "target's declared parallelism (4) — not the stream-level value");
     }
 
     @Test
@@ -165,14 +160,21 @@ public class TestPerTransformParallelismWiring {
                         .register("sinkBean", new CollectingSinkFunction<>())).build();
 
         JobGraph jobGraph = env.buildJobGraph("keyby-parallel");
-        int keyByP = -1;
+        // WI6 S-E2: the IR face has no partition vertex — keyBy is a HASH edge whose
+        // declared parallelism lands on the consuming operator vertex
+        int downstreamP = -1;
+        boolean sawPartitionVertex = false;
         for (JobVertex vertex : jobGraph.getVertices().values()) {
             if (vertex.getName().startsWith("KeyBy")) {
-                keyByP = vertex.getParallelism();
+                sawPartitionVertex = true;
+            }
+            if (vertex.getName().startsWith("Map")) {
+                downstreamP = vertex.getParallelism();
             }
         }
-        assertEquals(4, keyByP, "declared keyBy (partition vertex) parallelism must reach its vertex "
-                + "(the KeyBy node chains with its equal-parallelism downstream operators)");
+        assertEquals(4, downstreamP, "declared keyBy parallelism must reach its consuming vertex "
+                + "(the keyBy node chains with its equal-parallelism downstream operators)");
+        assertFalse(sawPartitionVertex, "the IR face has no legacy partition vertex");
     }
 
     /** Equal-parallelism adjacent transforms stay chainable (no forced break). */
