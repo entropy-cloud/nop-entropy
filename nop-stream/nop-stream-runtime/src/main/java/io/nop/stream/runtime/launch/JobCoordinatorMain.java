@@ -166,6 +166,12 @@ public final class JobCoordinatorMain {
             checkpointCoordinator.setCurrentFingerprint(
                     artifacts.getJobGraph().getStreamModel().computeFingerprint());
         }
+        // WI6 S-E2: IR-driven jobs carry the IR fingerprint on the graph — inject it
+        // so epoch manifests carry it and restore uses the IR compatibility gate
+        if (artifacts.getJobGraph().getGraphIRFingerprint() != null) {
+            checkpointCoordinator.setGraphIRFingerprint(
+                    artifacts.getJobGraph().getGraphIRFingerprint());
+        }
 
         // Item 14: a fresh coordinator JVM resuming an existing job (e.g. the
         // restore-rescale drill stops run 1 and relaunches against the same

@@ -310,8 +310,17 @@ public class RemoteGraphExecutionPlanBuilder {
                 // the 2PC ledger namespace unset on subtask-0 (guard fell back
                 // to the table name and silently skipped writes when two jobs
                 // shared a database/table).
-                OperatorChain chain = original.getOperatorChains().get(0).toProvider()
-                        .setup(new io.nop.stream.core.assembly.SubtaskCtx(taskLocation));
+                // WI6 S-E2: IR-compiled vertices are provider-held (template chains
+                // empty) — assemble per-subtask via the chain provider; legacy
+                // invokable-held vertices keep the template-chain face
+                OperatorChain chain;
+                if (original.getOperatorChains().isEmpty()) {
+                    chain = original.getChainProvider()
+                            .setup(new io.nop.stream.core.assembly.SubtaskCtx(taskLocation));
+                } else {
+                    chain = original.getOperatorChains().get(0).toProvider()
+                            .setup(new io.nop.stream.core.assembly.SubtaskCtx(taskLocation));
+                }
 
                 RemoteWriters writers = buildRemoteOutputWriters(
                         outEdges, taskIndex, transport.partitionMatrix(), deploymentPlan);
@@ -336,9 +345,18 @@ public class RemoteGraphExecutionPlanBuilder {
                 if (taskIndex == 0) {
                     invokables.put(vertexId, invokable);
 
-                    JobVertex execVertex = new JobVertex(
-                            original.getId(), original.getName(), original.getParallelism(),
-                            original.getOperatorChains(), invokable);
+                    // WI6 S-E2: preserve provider-held state for IR-compiled vertices
+                    JobVertex execVertex = original.getOperatorChains().isEmpty()
+                            ? new JobVertex(
+                                    original.getId(), original.getName(),
+                                    original.getParallelism(),
+                                    java.util.Collections.emptyList(), invokable,
+                                    original.isParallelismLocked(),
+                                    original.getChainProvider(), original.getShardable())
+                            : new JobVertex(
+                                    original.getId(), original.getName(),
+                                    original.getParallelism(),
+                                    original.getOperatorChains(), invokable);
                     executionVertices.put(vertexId, execVertex);
                 }
             }
@@ -372,7 +390,7 @@ public class RemoteGraphExecutionPlanBuilder {
         // TRUE validated at the generation parallelism is NOT authoritative for a
         // raised one. Probes are idempotent.
         if (vertex.getOperatorChains() != null && !vertex.getOperatorChains().isEmpty()) {
-            Boolean probed = io.nop.stream.core.jobgraph.JobGraphGenerator
+            Boolean probed = io.nop.stream.core.execution.GraphExecutionPlan
                     .probeShardableDeclaration(vertex.getOperatorChains().get(0), parallelism);
             if (Boolean.TRUE.equals(probed) && vertex.getShardable() == null) {
                 vertex.setShardable(Boolean.TRUE);

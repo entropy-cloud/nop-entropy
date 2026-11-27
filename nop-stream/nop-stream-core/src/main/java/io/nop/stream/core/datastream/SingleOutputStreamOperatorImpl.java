@@ -35,6 +35,23 @@ public class SingleOutputStreamOperatorImpl<T> extends DataStreamImpl<T> impleme
     public SingleOutputStreamOperatorImpl(StreamExecutionEnvironment environment, Transformation<T> transformation) {
         super(environment, transformation);
     }
+
+    /** WI6 S-E2: ctor carrying the emitted IR node identity. */
+    public SingleOutputStreamOperatorImpl(StreamExecutionEnvironment environment,
+                                          Transformation<T> transformation,
+                                          String irNodeId, String irUpstreamNodeId,
+                                          io.nop.stream.core.model.graph.EdgePartitioning irPartitioning) {
+        super(environment, transformation, irNodeId, irUpstreamNodeId, irPartitioning);
+    }
+
+    public SingleOutputStreamOperatorImpl(StreamExecutionEnvironment environment,
+                                          Transformation<T> transformation,
+                                          String irNodeId, String irUpstreamNodeId,
+                                          io.nop.stream.core.model.graph.EdgePartitioning irPartitioning,
+                                          java.util.concurrent.atomic.AtomicInteger irDeclaredParallelism) {
+        super(environment, transformation, irNodeId, irUpstreamNodeId, irPartitioning,
+                irDeclaredParallelism);
+    }
     
     /**
      * Item 29: per-operator parallelism entry (covariant override — chaining a
@@ -77,6 +94,16 @@ public class SingleOutputStreamOperatorImpl<T> extends DataStreamImpl<T> impleme
     public SingleOutputStreamOperator<T> forceNonParallel() {
         if (transformation != null) {
             transformation.lockParallelismToOne();
+        }
+        // WI6 S-E2: the IR node is the execution truth — parallelism 1 + locked
+        // (the compiler propagates the lock to the JobVertex; plan/build faces
+        // force it against deployment overrides)
+        if (irNodeId != null) {
+            environment.apiIr().setNodeParallelism(irNodeId, 1);
+            io.nop.stream.core.model.graph.GraphNode node = environment.apiIr().node(irNodeId);
+            if (node != null) {
+                node.setParallelismLocked(true);
+            }
         }
         return this;
     }

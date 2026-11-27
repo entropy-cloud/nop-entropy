@@ -150,6 +150,12 @@ public class IrJobGraphCompiler {
             providers.put(n.getNodeId(), n.getProvider());
             shardables.put(n.getNodeId(), n.getShardable());
         }
+        Map<String, io.nop.stream.core.model.graph.GraphNode> operatorsById = new HashMap<>();
+        if (ir.getOperators() != null) {
+            for (io.nop.stream.core.model.graph.GraphNode n : ir.getOperators()) {
+                operatorsById.put(n.getId(), n);
+            }
+        }
         Map<String, OperatorProvider> sourceProviders = new HashMap<>();
         if (ir.getSources() != null) {
             for (GraphSourceSpec spec : ir.getSources()) {
@@ -215,38 +221,70 @@ public class IrJobGraphCompiler {
             }
         }
         heads.sort(String::compareTo);
-        for (String head : heads) {
-            if (nodeToVertex.containsKey(head)) {
-                continue;
+        // WI6 S-E2: a node whose parallelism differs from its upstream must also
+        // start its own vertex (the walk above breaks on parallelism mismatch) —
+        // promote any operator/sink not consumed as a member to a head until stable.
+        java.util.Set<String> headSet = new java.util.LinkedHashSet<>(heads);
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (String head : new java.util.ArrayList<>(headSet)) {
+                if (nodeToVertex.containsKey(head)) {
+                    continue;
+                }
+                ChainGroup group = new ChainGroup(head, nodeParallelism.getOrDefault(head, 1));
+                nodeToVertex.put(head, head);
+                String cursor = head;
+                while (true) {
+                    List<GraphStream> outs = outgoing(ir, cursor);
+                    if (outs.size() != 1) {
+                        break;
+                    }
+                    GraphStream st = outs.get(0);
+                    String next = st.getToOperator();
+                    if (nodeToVertex.containsKey(next)) {
+                        break;
+                    }
+                    List<GraphStream> nextIn = incoming.getOrDefault(next, List.of());
+                    if (nextIn.size() != 1 || nodeParallelism.getOrDefault(next, 1) != group.parallelism) {
+                        break;
+                    }
+                    // legacy keyBy boundary parity: a HASH-partitioned input always starts
+                    // a new vertex (the KeyByTransformation partition boundary).
+                    if ("HASH".equals(nextIn.get(0).getPartitioning() == null ? "FORWARD"
+                            : nextIn.get(0).getPartitioning().getType())) {
+                        break;
+                    }
+                    group.members.add(next);
+                    nodeToVertex.put(next, head);
+                    cursor = next;
+                }
+                groups.add(group);
+                // any newly mapped member might have left ITS downstream unmapped —
+                // the outer loop re-runs until no new heads appear
+                if (ir.getOperators() != null) {
+                    for (GraphNode n : ir.getOperators()) {
+                        if (!nodeToVertex.containsKey(n.getId())
+                                && incoming.getOrDefault(n.getId(), List.of()).size() >= 1) {
+                            // reached only via a broken edge (parallelism/HASH) — head
+                            if (!headSet.add(n.getId())) {
+                                grew = true;
+                            } else {
+                                grew = true;
+                            }
+                        }
+                    }
+                }
+                if (ir.getSinks() != null) {
+                    for (GraphSinkSpec spec : ir.getSinks()) {
+                        if (!nodeToVertex.containsKey(spec.getId())
+                                && incoming.getOrDefault(spec.getId(), List.of()).size() >= 1
+                                && headSet.add(spec.getId())) {
+                            grew = true;
+                        }
+                    }
+                }
             }
-            ChainGroup group = new ChainGroup(head, nodeParallelism.getOrDefault(head, 1));
-            nodeToVertex.put(head, head);
-            String cursor = head;
-            while (true) {
-                List<GraphStream> outs = outgoing(ir, cursor);
-                if (outs.size() != 1) {
-                    break;
-                }
-                GraphStream st = outs.get(0);
-                String next = st.getToOperator();
-                if (nodeToVertex.containsKey(next)) {
-                    break;
-                }
-                List<GraphStream> nextIn = incoming.getOrDefault(next, List.of());
-                if (nextIn.size() != 1 || nodeParallelism.getOrDefault(next, 1) != group.parallelism) {
-                    break;
-                }
-                // legacy keyBy boundary parity: a HASH-partitioned input always starts
-                // a new vertex (the KeyByTransformation partition boundary).
-                if ("HASH".equals(nextIn.get(0).getPartitioning() == null ? "FORWARD"
-                        : nextIn.get(0).getPartitioning().getType())) {
-                    break;
-                }
-                group.members.add(next);
-                nodeToVertex.put(next, head);
-                cursor = next;
-            }
-            groups.add(group);
         }
 
         // ---- emit vertices
@@ -273,6 +311,21 @@ public class IrJobGraphCompiler {
                 chainProviders.add(requireProvider(memberProvider, member));
             }
             Boolean vertexShardable = sawDeclaredFalse ? Boolean.FALSE : shardable;
+            // WI6 S-E2: a forceNonParallel node (head or member) locks the whole
+            // vertex to parallel-1 — the plan/build faces force it against overrides
+            boolean vertexLocked = false;
+            {
+                io.nop.stream.core.model.graph.GraphNode headNode = operatorsById.get(group.head);
+                if (headNode != null && headNode.isParallelismLocked()) {
+                    vertexLocked = true;
+                }
+                for (String member : group.members) {
+                    io.nop.stream.core.model.graph.GraphNode mn = operatorsById.get(member);
+                    if (mn != null && mn.isParallelismLocked()) {
+                        vertexLocked = true;
+                    }
+                }
+            }
             // key selectors aligned per chain position: a node whose incoming stream
             // was HASH carries its selector at its chain position (the same contract
             // JobGraphGenerator derives from StreamNode.getKeySelector).
@@ -284,7 +337,7 @@ public class IrJobGraphCompiler {
             JobVertex vertex = JobVertex.fromProvider(group.head, group.head,
                     group.parallelism,
                     new OperatorChainProvider(chainProviders, keySelectors),
-                    vertexShardable, false);
+                    vertexShardable, vertexLocked);
             jobGraph.addVertex(vertex);
         }
 
@@ -349,6 +402,12 @@ public class IrJobGraphCompiler {
                                     selector, maxParallelism));
                 } else {
                     edge = new JobEdge(srcVertex, tgtVertex, ResultPartitionType.PIPELINED);
+                }
+                // WI6 S-E2: tag channels — a stream declaring outputTag routes only
+                // its tagged records over this edge (GraphExecutionPlan registers the
+                // tag-edge consumer per outputTagId)
+                if (st.getOutputTag() != null) {
+                    edge.setOutputTagId(st.getOutputTag());
                 }
                 jobGraph.addEdge(edge);
             }

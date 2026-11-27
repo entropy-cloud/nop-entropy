@@ -177,7 +177,13 @@ public class JobVertex implements Serializable {
         this(id, name, parallelism, operatorChains, invokable, parallelismLocked, null, null);
     }
 
-    private JobVertex(String id, String name, int parallelism,
+
+    /**
+     * WI6 S-E2: full-state ctor exposed for faces that re-wrap a provider-held
+     * vertex with a task-specific invokable (remote deployment subtask assembly) —
+     * preserves the provider-held state and the declarative shardability.
+     */
+    public JobVertex(String id, String name, int parallelism,
                       List<OperatorChain> operatorChains, Invokable<?> invokable,
                       boolean parallelismLocked,
                       io.nop.stream.core.assembly.OperatorChainProvider chainProvider,

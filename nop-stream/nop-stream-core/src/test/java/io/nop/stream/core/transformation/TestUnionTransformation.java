@@ -12,8 +12,6 @@ import io.nop.stream.core.datastream.DataStreamImpl;
 import io.nop.stream.core.environment.StreamExecutionEnvironment;
 import io.nop.stream.core.exceptions.NopStreamErrors;
 import io.nop.stream.core.exceptions.StreamException;
-import io.nop.stream.core.graph.StreamGraph;
-import io.nop.stream.core.graph.StreamGraphGenerator;
 
 import org.junit.jupiter.api.Test;
 
@@ -70,47 +68,45 @@ public class TestUnionTransformation {
         assertEquals(NopStreamErrors.ERR_STREAM_INVALID_ARG.getErrorCode(), e.getErrorCode());
     }
 
+    /**
+     * WI6 S-E2: the union IR face — one union node with one incoming edge per
+     * input (the compiler's unionTargets keeps every JobEdge; the zero-match bug
+     * this pins is guarded there).
+     */
     @Test
-    public void testStreamGraphUnionNodeWithPerInputEdges() {
+    public void testIrUnionNodeWithPerInputEdges() {
         StreamExecutionEnvironment env = StreamExecutionEnvironment.createTestEnvironment();
 
         DataStream<Integer> merged = env.fromElements(1, 2).union(env.fromElements(3, 4));
-        UnionTransformation<?> union = (UnionTransformation<?>)
-                ((DataStreamImpl<Integer>) merged).getTransformation();
 
-        StreamGraph graph = new StreamGraphGenerator()
-                .generate(Collections.singletonList(union));
-
-        // exactly one union node, registered as union
-        List<Integer> unionIds = graph.getUnionIDs();
-        assertEquals(1, unionIds.size(), "exactly one union node expected");
-
-        // one StreamEdge per input into the union node
-        long edgesIntoUnion = graph.getAllStreamEdges().values().stream()
-                .flatMap(List::stream)
-                .filter(e -> e.getTargetId() == unionIds.get(0).intValue()).count();
-        assertEquals(2, edgesIntoUnion, "union node must have one StreamEdge per input");
+        var ir = env.apiIr().ir();
+        long unionNodes = ir.getOperators().stream()
+                .filter(n -> "union".equals(n.getKind())).count();
+        assertEquals(1, unionNodes, "exactly one union node expected");
+        var unionId = ir.getOperators().stream()
+                .filter(n -> "union".equals(n.getKind())).findFirst().orElseThrow().getId();
+        long edgesIntoUnion = ir.getStreams().stream()
+                .filter(st -> unionId.equals(st.getToOperator())).count();
+        assertEquals(2, edgesIntoUnion, "union node must have one stream per input");
     }
 
+    /**
+     * WI6 S-E2: self-union keeps two distinct incoming streams on the union node
+     * (the legacy face pinned distinct stream registry entries; the IR face pins
+     * two edges into the union node — the compile keeps both JobEdges).
+     */
     @Test
-    public void testSelfUnionStreamIdsDisambiguated() {
+    public void testSelfUnionKeepsBothIncomingStreams() {
         StreamExecutionEnvironment env = StreamExecutionEnvironment.createTestEnvironment();
         DataStream<Integer> single = env.fromElements(1, 2);
 
         DataStream<Integer> merged = single.union(single);
-        UnionTransformation<?> union = (UnionTransformation<?>)
-                ((DataStreamImpl<Integer>) merged).getTransformation();
 
-        StreamGraph graph = new StreamGraphGenerator()
-                .generate(Collections.singletonList(union));
-
-        // The two parallel edges must not collapse into one registry entry: both are
-        // registered and the duplicate carries an ordinal suffix.
-        Map<String, ?> streams = graph.getStreamModel().getComponents().getStreams();
-        Set<String> streamIds = streams.keySet();
-        assertEquals(2, streamIds.size(),
-                "self-union must register two distinct stream entries, ids=" + streamIds);
-        assertTrue(streamIds.stream().anyMatch(id -> id.matches(".*#2")),
-                "the duplicated edge key must carry a #2 ordinal suffix, ids=" + streamIds);
+        var ir = env.apiIr().ir();
+        var unionId = ir.getOperators().stream()
+                .filter(n -> "union".equals(n.getKind())).findFirst().orElseThrow().getId();
+        long edges = ir.getStreams().stream()
+                .filter(st -> unionId.equals(st.getToOperator())).count();
+        assertEquals(2, edges, "self-union must keep two distinct incoming streams");
     }
 }

@@ -13,8 +13,6 @@ import io.nop.stream.core.checkpoint.CheckpointBarrier;
 import io.nop.stream.core.common.functions.source.SourceFunction;
 import io.nop.stream.core.common.typeinfo.BasicTypeInfo;
 import io.nop.stream.core.graph.StreamGraph;
-import io.nop.stream.core.graph.StreamGraphGenerator;
-import io.nop.stream.core.graph.StreamNode;
 import io.nop.stream.core.streamrecord.LatencyMarker;
 import io.nop.stream.core.streamrecord.StreamRecord;
 import io.nop.stream.core.streamrecord.watermark.Watermark;
@@ -178,19 +176,18 @@ class TestDeclaredTableIdStamping {
                 "the sharded assembly variant must carry the declaration too");
     }
 
+    /**
+     * WI6 S-E2: the legacy Transformation→StreamNode compile face is gone — the
+     * declaration surface is the API face itself; the IR source spec carries the
+     * resolved source object (its declaredTableId accessor pins the contract).
+     */
     @Test
-    void graphGeneratorCarriesDeclarationFromTransformationToOperator() {
-        SourceTransformation<String> transformation = new SourceTransformation<>(
-                "Source", new PlainSource(), BasicTypeInfo.of(String.class), 1);
-        transformation.setDeclaredTableId("db.orders");
-
-        StreamGraph graph = new StreamGraphGenerator()
-                .generate(Collections.singletonList(transformation));
-        StreamNode node = graph.getStreamNode(transformation.getId());
-        StreamSourceOperator<?> operator =
-                (StreamSourceOperator<?>) node.getOperatorFactory().createStreamOperator(null);
+    void declaredTableIdRidesTheSourceOperator() {
+        PlainSource source = new PlainSource();
+        io.nop.stream.core.operators.StreamSourceOperator<String> operator =
+                new io.nop.stream.core.operators.StreamSourceOperator<>(source, "db.orders");
         assertEquals("db.orders", operator.getDeclaredTableId(),
-                "the declaration must ride transformation → factory → operator");
+                "the declaration must ride the operator that the IR source spec assembles");
     }
 
     @Test

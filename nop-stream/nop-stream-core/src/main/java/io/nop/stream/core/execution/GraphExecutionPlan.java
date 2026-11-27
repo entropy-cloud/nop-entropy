@@ -610,7 +610,7 @@ public class GraphExecutionPlan {
         // assembly (StreamJobBuilder node declarations) — no template instances to probe.
         if (!vertex.hasChainProvider() && vertex.getOperatorChains() != null
                 && !vertex.getOperatorChains().isEmpty()) {
-            Boolean probed = io.nop.stream.core.jobgraph.JobGraphGenerator
+            Boolean probed = GraphExecutionPlan
                     .probeShardableDeclaration(vertex.getOperatorChains().get(0), parallelism);
             // E3 R2 Fresh-4: record the probe outcome so the declaration reflects the
             // capability observed at the effective parallelism.
@@ -997,5 +997,45 @@ public class GraphExecutionPlan {
      */
     public RegionId getRegionId(String vertexId) {
         return regionDecomposition != null ? regionDecomposition.getRegionId(vertexId) : null;
+    }
+
+    /**
+     * Probes the chain's operators for {@code ParallelismCheckable} endpoints (source
+     * functions, FLIP-27 split sources, UDF sink functions), runs their deployment
+     * validation against the effective parallelism, and returns the resulting
+     * shardability declaration: {@code TRUE} when a declared shardable endpoint passed
+     * validation, {@code null} when no endpoint declares the contract.
+     */
+    public static Boolean probeShardableDeclaration(OperatorChain chain, int parallelism) {
+        boolean declaredShardable = false;
+        for (StreamOperator<?> op : chain.getOperators()) {
+            if (op instanceof StreamSourceOperator) {
+                SourceFunction<?> sourceFunction = ((StreamSourceOperator<?>) op).getSourceFunction();
+                if (sourceFunction instanceof io.nop.stream.core.common.functions.source.ParallelismCheckable) {
+                    ((io.nop.stream.core.common.functions.source.ParallelismCheckable) sourceFunction)
+                            .validateParallelism(parallelism);
+                    declaredShardable = true;
+                }
+            } else if (op instanceof io.nop.stream.core.operators.SourceReaderOperator) {
+                io.nop.stream.core.source.Source<?, ? extends io.nop.stream.core.source.SourceSplit, ?> splitSource =
+                        ((io.nop.stream.core.operators.SourceReaderOperator<?>) op).getSource();
+                if (splitSource instanceof io.nop.stream.core.common.functions.source.ParallelismCheckable) {
+                    ((io.nop.stream.core.common.functions.source.ParallelismCheckable) splitSource)
+                            .validateParallelism(parallelism);
+                    declaredShardable = true;
+                }
+            } else if (op instanceof AbstractUdfStreamOperator) {
+                // R6 CON-03 (plan 2326): sink-side gate — a sink function that cannot
+                // run multi-subtask (e.g. the batch-consumer shared in-memory buffer)
+                // rejects PARALLEL deployment here instead of corrupting data at runtime.
+                Object udf = ((AbstractUdfStreamOperator<?, ?>) op).getUserFunction();
+                if (udf instanceof io.nop.stream.core.common.functions.source.ParallelismCheckable) {
+                    ((io.nop.stream.core.common.functions.source.ParallelismCheckable) udf)
+                            .validateParallelism(parallelism);
+                    declaredShardable = true;
+                }
+            }
+        }
+        return declaredShardable ? Boolean.TRUE : null;
     }
 }

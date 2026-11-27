@@ -133,9 +133,21 @@ public class GraphModelCheckpointExecutor {
         // 4-arg plan build without unaligned passthrough (pinned asymmetry — see
         // buildExecutionPlan selection in the skeleton).
         gateTwoPhaseRequiresConfig(jobGraph, checkpointConfig);
+        // AR-1 parity (WI6 S-E2): the legacy StreamModel face derived the storage
+        // identity from the partitioned plan — jobId = SANITIZED JOB NAME,
+        // pipelineId = "pipeline-0". The CheckpointConfig DEFAULTS (random UUID /
+        // "1") are placeholders, not declarations: override exactly those so a
+        // cross-run recovery lands in the same namespace as the legacy face, while
+        // an explicitly-pinned id (tests, distributed specs) is honored.
+        if (isUnsetPlaceholderJobId(checkpointConfig.getJobId())) {
+            checkpointConfig.setJobId(StorageJobIds.sanitizeJobId(
+                    jobName != null ? jobName : "local-job"));
+        }
+        // pipelineId: honored verbatim ("1" is a legitimate caller-pinned id —
+        // TestE2EMultiVertexCheckpoint pins it; the legacy face read config.getPipelineId())
         return executeWithCheckpointSkeleton(jobGraph, jobName, checkpointConfig,
                 resolveJobId(checkpointConfig), resolvePipelineId(checkpointConfig),
-                null, PlanBuildMode.LEGACY_NO_UNALIGNED, null);
+                null, PlanBuildMode.LEGACY_NO_UNALIGNED);
     }
 
     /**
@@ -143,56 +155,7 @@ public class GraphModelCheckpointExecutor {
      * This is the new execution path called from StreamExecutionEnvironment
      * when checkpointing is enabled.
      */
-    public static StreamExecutionResult executeWithCheckpoint(
-            StreamModel streamModel,
-            PartitionedPlan partitionedPlan,
-            DeploymentPlan deploymentPlan) throws Exception {
-        JobGraph jobGraph = buildJobGraphFromStreamModel(streamModel);
-        String jobName = partitionedPlan.getJobId() != null ? partitionedPlan.getJobId() : "Streaming Job";
-        String jobId = partitionedPlan.getJobId() != null ? partitionedPlan.getJobId() : "job-0";
-        String pipelineId = partitionedPlan.getPipelineId() != null ? partitionedPlan.getPipelineId() : "pipeline-0";
 
-        CheckpointConfig checkpointConfig = new CheckpointConfig();
-        checkpointConfig.setCheckpointEnabled(true);
-        checkpointConfig.setJobId(jobId);
-        checkpointConfig.setPipelineId(pipelineId);
-
-        return executeWithCheckpointSkeleton(jobGraph, jobName, checkpointConfig,
-                jobId, pipelineId, deploymentPlan, PlanBuildMode.THREAD_UNALIGNED_CONFIG, streamModel);
-    }
-
-    public static StreamExecutionResult executeWithCheckpoint(
-            StreamModel streamModel,
-            PartitionedPlan partitionedPlan,
-            DeploymentPlan deploymentPlan,
-            CheckpointConfig userConfig) throws Exception {
-        JobGraph jobGraph = buildJobGraphFromStreamModel(streamModel);
-        String jobName = partitionedPlan.getJobId() != null ? partitionedPlan.getJobId() : "Streaming Job";
-        String jobId = partitionedPlan.getJobId() != null ? partitionedPlan.getJobId() : "job-0";
-        String pipelineId = partitionedPlan.getPipelineId() != null ? partitionedPlan.getPipelineId() : "pipeline-0";
-
-        // User-config merge: user values win, missing ids fall back to the
-        // partitioned-plan defaults above.
-        CheckpointConfig checkpointConfig;
-        if (userConfig != null) {
-            checkpointConfig = userConfig;
-            checkpointConfig.setCheckpointEnabled(true);
-            if (checkpointConfig.getJobId() == null) {
-                checkpointConfig.setJobId(jobId);
-            }
-            if (checkpointConfig.getPipelineId() == null) {
-                checkpointConfig.setPipelineId(pipelineId);
-            }
-        } else {
-            checkpointConfig = new CheckpointConfig();
-            checkpointConfig.setCheckpointEnabled(true);
-            checkpointConfig.setJobId(jobId);
-            checkpointConfig.setPipelineId(pipelineId);
-        }
-
-        return executeWithCheckpointSkeleton(jobGraph, jobName, checkpointConfig,
-                jobId, pipelineId, deploymentPlan, PlanBuildMode.THREAD_UNALIGNED_CONFIG, streamModel);
-    }
 
     /**
      * Converged skeleton for the three public
@@ -221,8 +184,7 @@ public class GraphModelCheckpointExecutor {
             String jobId,
             String pipelineId,
             DeploymentPlan deploymentPlan,
-            PlanBuildMode planBuildMode,
-            StreamModel streamModel) throws Exception {
+            PlanBuildMode planBuildMode) throws Exception {
         long startTime = CoreMetrics.currentTimeMillis();
 
         gateTwoPhaseRequiresConfig(jobGraph, checkpointConfig);
@@ -251,11 +213,9 @@ public class GraphModelCheckpointExecutor {
             coordinator.setGraphIRFingerprint(jobGraph.getGraphIRFingerprint());
         }
 
-        // StreamModel entries: compute and set fingerprint for EpochManifest persistence.
-        if (streamModel != null) {
-            StreamModelFingerprint fingerprint = streamModel.computeFingerprint();
-            coordinator.setCurrentFingerprint(fingerprint);
-        }
+        // WI6 S-E2 (dagTopologyHash 清零): the v1 StreamModel fingerprint producer is
+        // gone — epoch manifests carry the IR fingerprint injected above; legacy
+        // manifests with a v1 fingerprint restore through the SerDe dual-read v1 gate.
 
         List<StreamTaskInvokable> allInvokables = registerTasksAndTrackers(execPlan, checkpointPlan, coordinator, checkpointConfig);
 
@@ -265,7 +225,7 @@ public class GraphModelCheckpointExecutor {
         // Only an explicitly-configured storage path participates in
         // auto-restore; the default machine-level directory always starts fresh.
         if (hasExplicitStoragePath(checkpointConfig)) {
-            restoreFromCheckpoint(execPlan, coordinator, checkpointPlan, streamModel,
+            restoreFromCheckpoint(execPlan, coordinator, checkpointPlan,
                     backendMaxParallelism(configuredBackend(checkpointConfig)));
         } else {
             LOG.warn("Job {} uses the DEFAULT checkpoint storage directory (no 'path' storage"
@@ -304,22 +264,6 @@ public class GraphModelCheckpointExecutor {
         }
     }
 
-    private static JobGraph buildJobGraphFromStreamModel(StreamModel streamModel) {
-        io.nop.stream.core.graph.StreamGraphGenerator graphGenerator = new io.nop.stream.core.graph.StreamGraphGenerator();
-
-        java.util.List<io.nop.stream.core.transformation.Transformation<?>> sinkList = new java.util.ArrayList<>();
-        for (java.util.Map.Entry<String, io.nop.stream.core.transformation.Transformation<?>> entry
-                : streamModel.getTransformations().entrySet()) {
-            io.nop.stream.core.transformation.Transformation<?> t = entry.getValue();
-            if (t instanceof io.nop.stream.core.transformation.SinkTransformation) {
-                sinkList.add(t);
-            }
-        }
-
-        io.nop.stream.core.graph.StreamGraph streamGraph = graphGenerator.generate(sinkList);
-        io.nop.stream.core.jobgraph.JobGraphGenerator jobGraphGenerator = new io.nop.stream.core.jobgraph.JobGraphGenerator();
-        return jobGraphGenerator.generate(streamGraph);
-    }
 
     /**
      * Shared runtime state of the two savepoint entries
@@ -629,6 +573,15 @@ public class GraphModelCheckpointExecutor {
 
     private static boolean resolveBarrierAlignment(CheckpointConfig config) {
         return config.getProcessingGuarantee().isBarrierAlignment();
+    }
+
+    /**
+     * WI6 S-E2: the CheckpointConfig jobId placeholder is a random UUID — an unset
+     * id is detected by UUID shape (a caller-pinned id is never a bare UUID).
+     */
+    private static boolean isUnsetPlaceholderJobId(String jobId) {
+        return jobId != null && jobId.matches(
+                "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     }
 
     private static String resolveJobId(CheckpointConfig config) {
@@ -1041,7 +994,6 @@ public class GraphModelCheckpointExecutor {
             GraphExecutionPlan execPlan,
             CheckpointCoordinator coordinator,
             CheckpointPlan checkpointPlan,
-            StreamModel streamModel,
             int configuredMaxParallelism) throws Exception {
 
         EpochManifest epochManifest = coordinator.restoreLatestEpochManifest();
@@ -1056,7 +1008,7 @@ public class GraphModelCheckpointExecutor {
             // below the restored epoch and be unobservable on the next crash.
             coordinator.advanceCheckpointIdCounterAfterRestore(epochManifest.getEpochId());
 
-            validateFingerprintCompatibility(epochManifest, streamModel, coordinator);
+            validateFingerprintCompatibility(epochManifest, coordinator);
 
             // WI2 plan 2343 Phase 0 (B-1): hand the manifest's per-source-vertex
             // enumerator snapshots to the coordinator registry BEFORE any task deploys —
@@ -1170,23 +1122,18 @@ public class GraphModelCheckpointExecutor {
      * Adapts the coordinator-based entry to the fingerprint-direct entry.
      * Public because focused tests exercise the fail-fast branches directly.
      */
+    /**
+     * WI6 S-E2 (dagTopologyHash 清零): the v1 fingerprint producer is gone — this
+     * entry keeps the dual-read semantics: a legacy manifest carrying a v1
+     * fingerprint restores under SerDe dual-read compat (no current v1 exists to
+     * compare), while an IR-fingerprint manifest enforces the IR gate in
+     * RestoreGates. A null current never lets a WRONG current through — there is
+     * no other producer to compare against.
+     */
     public static void validateFingerprintCompatibility(
-            EpochManifest epochManifest, StreamModel streamModel, CheckpointCoordinator coordinator) {
-        StreamModelFingerprint current;
-        if (streamModel != null) {
-            current = streamModel.computeFingerprint();
-        } else if (coordinator != null && coordinator.getCurrentFingerprint() != null) {
-            current = coordinator.getCurrentFingerprint();
-        } else {
-            // Fail-fast, not a warn-skip: the manifest carries a fingerprint (written
-            // by a StreamModel-based run) but this execution path (the JobGraph-only
-            // entry) has no fingerprint source, so compatibility cannot be proven.
-            // Silently skipping here would let a topology-incompatible restore
-            // through — violating the fingerprint fast-fail policy (checkpoint-design
-            // §"fingerprint compare and fail fast"). Restore via the StreamModel-based
-            // executeWithCheckpoint entry to keep the check enforced.
-            current = null;
-        }
+            EpochManifest epochManifest, CheckpointCoordinator coordinator) {
+        StreamModelFingerprint current = coordinator != null
+                ? coordinator.getCurrentFingerprint() : null;
         validateFingerprintCompatibility(epochManifest, current);
     }
 

@@ -161,12 +161,7 @@ public class TestWindowOperatorUnificationE2E {
                         (TypeInformation<KeyValue>) UnknownTypeInformation.INSTANCE,
                         new TimestampsAndWatermarksOperator<>(strategy, 0));
 
-        DataStreamImpl<KeyValue> timestampedImpl = (DataStreamImpl<KeyValue>) timestamped;
-
-        KeyedStream<KeyValue, String> keyed = new KeyedStreamImpl<>(
-                timestampedImpl.getEnvironment(),
-                timestampedImpl.getTransformation(),
-                (KeySelector<KeyValue, String>) e -> e.key);
+        KeyedStream<KeyValue, String> keyed = timestamped.keyBy(e -> e.key);
 
         StreamComponents components = new StreamComponents();
         components.setWindowOperatorFactory(factory);
@@ -200,12 +195,7 @@ public class TestWindowOperatorUnificationE2E {
                         (TypeInformation<Integer>) UnknownTypeInformation.INSTANCE,
                         new TimestampsAndWatermarksOperator<>(strategy));
 
-        DataStreamImpl<Integer> timestampedImpl = (DataStreamImpl<Integer>) timestamped;
-
-        KeyedStream<Integer, String> keyed = new KeyedStreamImpl<>(
-                timestampedImpl.getEnvironment(),
-                timestampedImpl.getTransformation(),
-                (KeySelector<Integer, String>) v -> "all");
+        KeyedStream<Integer, String> keyed = timestamped.keyBy(v -> "all");
 
         StreamComponents components = new StreamComponents();
         components.setWindowOperatorFactory(factory);
@@ -237,12 +227,7 @@ public class TestWindowOperatorUnificationE2E {
                         (TypeInformation<Integer>) UnknownTypeInformation.INSTANCE,
                         new TimestampsAndWatermarksOperator<>(strategy));
 
-        DataStreamImpl<Integer> timestampedImpl = (DataStreamImpl<Integer>) timestamped;
-
-        KeyedStream<Integer, String> keyed = new KeyedStreamImpl<>(
-                timestampedImpl.getEnvironment(),
-                timestampedImpl.getTransformation(),
-                (KeySelector<Integer, String>) v -> "key1");
+        KeyedStream<Integer, String> keyed = timestamped.keyBy(v -> "key1");
 
         StreamComponents components = new StreamComponents();
         components.setWindowOperatorFactory(factory);
@@ -274,12 +259,7 @@ public class TestWindowOperatorUnificationE2E {
                         (TypeInformation<Integer>) UnknownTypeInformation.INSTANCE,
                         new TimestampsAndWatermarksOperator<>(strategy));
 
-        DataStreamImpl<Integer> timestampedImpl = (DataStreamImpl<Integer>) timestamped;
-
-        KeyedStream<Integer, String> keyed = new KeyedStreamImpl<>(
-                timestampedImpl.getEnvironment(),
-                timestampedImpl.getTransformation(),
-                (KeySelector<Integer, String>) v -> "key1");
+        KeyedStream<Integer, String> keyed = timestamped.keyBy(v -> "key1");
 
         StreamComponents components = new StreamComponents();
         components.setWindowOperatorFactory(factory);

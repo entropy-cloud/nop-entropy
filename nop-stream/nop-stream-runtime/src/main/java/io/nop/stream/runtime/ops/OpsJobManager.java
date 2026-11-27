@@ -169,6 +169,12 @@ public class OpsJobManager implements IOpsJobRegistry, AutoCloseable {
             checkpointCoordinator.setCurrentFingerprint(
                     artifacts.getJobGraph().getStreamModel().computeFingerprint());
         }
+        // WI6 S-E2: IR-driven jobs carry the IR fingerprint on the graph — inject it
+        // so epoch manifests carry it and restore uses the IR compatibility gate
+        if (artifacts.getJobGraph().getGraphIRFingerprint() != null) {
+            checkpointCoordinator.setGraphIRFingerprint(
+                    artifacts.getJobGraph().getGraphIRFingerprint());
+        }
 
         // durable resume: advance the id counter past the latest durable epoch
         try {

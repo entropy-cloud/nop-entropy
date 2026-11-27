@@ -1180,7 +1180,7 @@ public final class StreamModelDslBuilder {
             streamRegistry.put(t.getId(), built);
             // WI8 Phase 2 (plan 2332): stamp a declared <edge outputTag> onto the built
             // transformation so the graph layer marks its incoming edge as a tag edge.
-            applyTagEdgeDeclaration(t, built);
+            applyTagEdgeDeclaration(env, t, built);
         }
     }
 
@@ -1750,7 +1750,7 @@ public final class StreamModelDslBuilder {
      * on the edge is what stops the main-path double delivery and what makes the
      * deployment register the tag consumer feeding this operator.
      */
-    private void applyTagEdgeDeclaration(StreamTransformModel t, Object built) {
+    private void applyTagEdgeDeclaration(StreamExecutionEnvironment env, StreamTransformModel t, Object built) {
         StreamEdgeModel tagEdge = null;
         for (StreamEdgeModel e : model.getEdges()) {
             if (!t.getId().equals(e.getTo()) || e.getOutputTag() == null) {
@@ -1792,6 +1792,31 @@ public final class StreamModelDslBuilder {
         ((OneInputTransformation<?, ?>) transformation)
                 .setInputOutputTag(new OutputTag<>(tagEdge.getOutputTag(),
                         UnknownTypeInformation.INSTANCE));
+        // WI6 S-E2: the IR stream is the execution truth — stamp the tag onto the
+        // tag-fed node's incoming IR edge (the compiler carries it as the JobEdge
+        // outputTagId; GraphExecutionPlan registers the tag-edge consumer)
+        io.nop.stream.core.model.graph.GraphStream irStream = incomingIrStream(env, built);
+        if (irStream != null) {
+            irStream.setOutputTag(tagEdge.getOutputTag());
+        }
+    }
+
+    /** WI6 S-E2: the incoming IR stream of a tag-fed transform (null when absent). */
+    private io.nop.stream.core.model.graph.GraphStream incomingIrStream(
+            StreamExecutionEnvironment env, Object built) {
+        if (!(built instanceof io.nop.stream.core.datastream.DataStreamImpl)) {
+            return null;
+        }
+        String nodeId = ((io.nop.stream.core.datastream.DataStreamImpl<?>) built).getIrNodeId();
+        if (nodeId == null) {
+            return null;
+        }
+        for (io.nop.stream.core.model.graph.GraphStream st : env.apiIr().ir().getStreams()) {
+            if (nodeId.equals(st.getToOperator())) {
+                return st;
+            }
+        }
+        return null;
     }
 
     /**

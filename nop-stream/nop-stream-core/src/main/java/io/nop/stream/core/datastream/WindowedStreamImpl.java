@@ -96,7 +96,10 @@ public class WindowedStreamImpl<T, K, W extends Window>
     public WindowedStreamImpl(
             KeyedStream<T, K> keyedStream,
             WindowAssigner<? super T, W> windowAssigner) {
-        super(extractEnvironment(keyedStream), extractTransformation(keyedStream));
+        super(extractEnvironment(keyedStream), extractTransformation(keyedStream),
+                null, (String) extractIrFields(keyedStream)[0],
+                (io.nop.stream.core.model.graph.EdgePartitioning) extractIrFields(keyedStream)[1],
+                null, (io.nop.commons.partition.IPartitioner<?>) extractIrFields(keyedStream)[2]);
         this.keyedStream = keyedStream;
         this.windowAssigner = windowAssigner;
         // No IServiceContext available during stream plan construction; all current
@@ -139,6 +142,19 @@ public class WindowedStreamImpl<T, K, W extends Window>
         return null;
     }
 
+    /**
+     * WI6 S-E2: the keyed view's IR face (upstream node id + pending HASH
+     * partitioning) travels into the windowed view so its operator emission
+     * lands on the right edge.
+     */
+    private static Object[] extractIrFields(KeyedStream<?, ?> keyedStream) {
+        if (keyedStream instanceof KeyedStreamImpl) {
+            KeyedStreamImpl<?, ?> impl = (KeyedStreamImpl<?, ?>) keyedStream;
+            return new Object[]{impl.irUpstreamNodeId, impl.irPartitioning, impl.irPartitioner};
+        }
+        return new Object[]{null, null, null};
+    }
+
     public WindowedStreamImpl(
             StreamExecutionEnvironment environment,
             Transformation<T> transformation,
@@ -149,6 +165,15 @@ public class WindowedStreamImpl<T, K, W extends Window>
         this.keyedStream = keyedStream;
         this.windowAssigner = windowAssigner;
         this.trigger = trigger;
+    }
+
+    WindowedStreamImpl(StreamExecutionEnvironment environment, Transformation<T> transformation,
+                       String irUpstreamNodeId, io.nop.stream.core.model.graph.EdgePartitioning irPartitioning,
+                       KeyedStream<T, K> keyedStream, WindowAssigner<? super T, W> assigner) {
+        super(environment, transformation, null, irUpstreamNodeId, irPartitioning);
+        this.keyedStream = keyedStream;
+        this.windowAssigner = assigner;
+        this.trigger = assigner.getDefaultTrigger(null);
     }
 
     public WindowAssigner<? super T, W> getWindowAssigner() {
@@ -407,6 +432,8 @@ public class WindowedStreamImpl<T, K, W extends Window>
                 environment.getParallelism()
         );
         environment.addTransformation(transform);
-        return new SingleOutputStreamOperatorImpl<>(environment, transform);
+        // WI6 S-E2: same IR emission face as the base transform (custom node +
+        // bound prebuilt operator — the window operators arrive here fully built)
+        return emitOperator(operatorName, operator, outTypeInfo, transform);
     }
 }

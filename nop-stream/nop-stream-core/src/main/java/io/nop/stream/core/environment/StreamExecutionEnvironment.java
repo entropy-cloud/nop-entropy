@@ -37,10 +37,7 @@ import io.nop.stream.core.execution.task.Subtask;
 import io.nop.stream.core.execution.task.SubtaskTask;
 import io.nop.stream.core.execution.task.TaskExecutor;
 import io.nop.stream.core.graph.PartitionedPlanGenerator;
-import io.nop.stream.core.graph.StreamGraph;
-import io.nop.stream.core.graph.StreamGraphGenerator;
 import io.nop.stream.core.jobgraph.JobGraph;
-import io.nop.stream.core.jobgraph.JobGraphGenerator;
 import io.nop.stream.core.jobgraph.JobVertex;
 import io.nop.stream.core.model.StreamBackendCapability;
 import io.nop.stream.core.model.StreamComponents;
@@ -98,6 +95,19 @@ public class StreamExecutionEnvironment {
     public static final long DEFAULT_LOCAL_CANCEL_AWAIT_TIMEOUT_MS = 10_000L;
 
     private final List<Transformation<?>> transformations = new ArrayList<>();
+
+    /**
+     * WI6 S-E2 (graph-ir roadmap): the raw DataStream API emits its IR graph here —
+     * execution compiles THIS graph (IrJobGraphCompiler), never a Transformation
+     * compile chain. The legacy Transformation objects stay as client-side
+     * validation metadata only.
+     */
+    private final ApiIrGraph apiIr = new ApiIrGraph();
+
+    /** The API face's IR accumulator (assembly resolves bound functions through it). */
+    public ApiIrGraph apiIr() {
+        return apiIr;
+    }
 
     private int parallelism = 1;
 
@@ -366,7 +376,10 @@ public class StreamExecutionEnvironment {
         SourceTransformation<T> sourceTransform = new SourceTransformation<>(
                 sourceName, function, null, parallelism);
         transformations.add(sourceTransform);
-        return new SourceDataStream<>(this, sourceTransform);
+        // WI6 S-E2: IR source spec (bean = the bound function object)
+        String id = apiIr.nextId(sourceName);
+        apiIr.addSource(id, function, parallelism);
+        return new SourceDataStream<>(this, sourceTransform, id);
     }
 
     public <T> DataStreamSource<T> addSource(SourceFunction<T> function, String sourceName,
@@ -374,7 +387,9 @@ public class StreamExecutionEnvironment {
         SourceTransformation<T> sourceTransform = new SourceTransformation<>(
                 sourceName, function, typeInfo, parallelism);
         transformations.add(sourceTransform);
-        return new SourceDataStream<>(this, sourceTransform);
+        String id = apiIr.nextId(sourceName);
+        apiIr.addSource(id, function, parallelism);
+        return new SourceDataStream<>(this, sourceTransform, id);
     }
 
     /**
@@ -394,7 +409,9 @@ public class StreamExecutionEnvironment {
         SourceApiTransformation<T> sourceTransform = new SourceApiTransformation<>(
                 sourceName, source, null, parallelism);
         transformations.add(sourceTransform);
-        return new SourceDataStream<>(this, sourceTransform);
+        String id = apiIr.nextId(sourceName);
+        apiIr.addSource(id, source, parallelism);
+        return new SourceDataStream<>(this, sourceTransform, id);
     }
 
     /**
@@ -408,7 +425,9 @@ public class StreamExecutionEnvironment {
         SourceApiTransformation<T> sourceTransform = new SourceApiTransformation<>(
                 sourceName, source, typeInfo, parallelism);
         transformations.add(sourceTransform);
-        return new SourceDataStream<>(this, sourceTransform);
+        String id = apiIr.nextId(sourceName);
+        apiIr.addSource(id, source, parallelism);
+        return new SourceDataStream<>(this, sourceTransform, id);
     }
 
     public StreamExecutionResult execute() throws Exception {
@@ -423,27 +442,20 @@ public class StreamExecutionEnvironment {
         long startTime = CoreMetrics.currentTimeMillis();
 
         try {
-            List<SinkTransformation<?>> sinks = requireSinkTransformations();
-            StreamModel streamModel = buildStreamModel(sinks);
-            StreamRequirementValidator.validate(streamModel, StreamBackendCapability.localRuntime());
-            StreamRequirementValidator.validateConnectorConsistency(
-                    checkpointConfig.getProcessingGuarantee(),
-                    streamModel.getSourceCapabilities(),
-                    streamModel.getSinkCapabilities()
-            );
+            // WI6 S-E2 (graph-ir roadmap): the API face emits IR directly — execution
+            // compiles THIS graph. The Transformation compile chain (StreamGraphGenerator
+            // → JobGraphGenerator) and the StreamModel 逆推 (dual key space, dagTopologyHash
+            // producer) are removed with it.
+            if (apiIr.ir().getSinks() == null || apiIr.ir().getSinks().isEmpty()) {
+                throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                        "No sinks found in the streaming job");
+            }
+            validateKeyedRoutingParity();
 
-            JobGraph jobGraph = compilePlans(jobName, sinks);
-            // WI21 (§八 11): the graph-attached model carries the derived
-            // requirements — merge the declared registries into it too so both
-            // materialized models agree
-            mergeDeclaredRegistries(jobGraph.getStreamModel() == null
-                    ? null : jobGraph.getStreamModel().getComponents());
-            // WI21 gate A (§八 12): a TwoPhaseCommitSinkFunction only prepare/commits
-            // on the checkpoint path — running it with no checkpointing configured
-            // would silently never commit. Fail fast instead (the runtime checkpoint
-            // path is the only sanctioned way to execute a 2PC sink).
-            if (jobGraph.getStreamModel() != null
-                    && jobGraph.getStreamModel().getRequirements().contains(StreamRequirement.TWO_PHASE_COMMIT_SINK)
+            // WI21 gate A equivalent (§八 12): a TwoPhaseCommitSinkFunction only
+            // prepare/commits on the checkpoint path — same fail-fast semantics as the
+            // legacy face, derived from the registered sink objects.
+            if (apiIr.requires(ApiIrGraph.StreamRequirement_.TWO_PHASE_COMMIT_SINK)
                     && !checkpointingDeclared && checkpointExecutorFactory == null) {
                 throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
                         "job declares a TwoPhaseCommitSinkFunction sink but no checkpointing is "
@@ -451,12 +463,23 @@ public class StreamExecutionEnvironment {
                                 + "sink would silently never commit. Declare <checkpoint> / call "
                                 + "enableCheckpointing() (or configure a checkpoint executor factory).");
             }
-            PartitionedPlan partitionedPlan = buildPartitionedPlan(jobGraph, streamModel);
+            StreamRequirementValidator.validateConnectorConsistency(
+                    checkpointConfig.getProcessingGuarantee(),
+                    apiIr.sourceCapabilities(),
+                    apiIr.sinkCapabilities()
+            );
+
+            io.nop.stream.core.assembly.IrJobGraphCompiler compiler =
+                    new io.nop.stream.core.assembly.IrJobGraphCompiler(
+                            apiIr.ir(), apiIr.assemblyContext());
+            apiIr.edgePartitioners().forEach(compiler::registerEdgePartitioner);
+            JobGraph jobGraph = compiler.compile(jobName);
+            PartitionedPlan partitionedPlan = buildPartitionedPlan(jobGraph);
             DeploymentPlan deploymentPlan = generateDeploymentPlan(partitionedPlan);
 
             if (checkpointConfig.isCheckpointEnabled()
                     && (checkpointingDeclared || checkpointExecutorFactory != null)) {
-                return executeWithCheckpointEngine(streamModel, partitionedPlan, deploymentPlan);
+                return executeWithCheckpointEngine(jobGraph, jobName, partitionedPlan, deploymentPlan);
             }
 
             if (deploymentMode == DeploymentMode.DISTRIBUTED && executionDispatcher != null) {
@@ -521,25 +544,6 @@ public class StreamExecutionEnvironment {
     }
 
     /**
-     * Returns the sink transformations of this environment, failing fast when the
-     * job declares none.
-     */
-    private List<SinkTransformation<?>> requireSinkTransformations() {
-        List<SinkTransformation<?>> sinks = findSinkTransformations();
-        if (sinks.isEmpty()) {
-            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL, "No sinks found in the streaming job");
-        }
-        return sinks;
-    }
-
-    /**
-     * Compiles the sink-reachable transformation DAG into the executable JobGraph.
-     *
-     * <p>AR-1: threads the real job name into the JobGraph — it becomes the
-     * checkpoint storage jobId (via PartitionedPlanGenerator) so distinct
-     * jobs get distinct storage namespaces.
-     */
-    /**
      * R5 KR-3a/REG-7: deployment-time guard for the AR-01 parity contract.
      * Every keyBy partitioner freezes maxParallelism at graph time; this check
      * re-derives the bound from the CURRENTLY configured backend and fails
@@ -574,31 +578,15 @@ public class StreamExecutionEnvironment {
         }
     }
 
-    private JobGraph compilePlans(String jobName, List<SinkTransformation<?>> sinks) {
-        validateKeyedRoutingParity();
-        StreamGraphGenerator graphGenerator = new StreamGraphGenerator();
-        @SuppressWarnings("unchecked")
-        List<Transformation<?>> sinkList = (List<Transformation<?>>) (List<?>) sinks;
-        StreamGraph streamGraph = graphGenerator.generate(sinkList);
-
-        JobGraphGenerator jobGraphGenerator = new JobGraphGenerator();
-        // W-07 (CRA 8.42 R4-02, ruling C.2): vertex invokables generated for THIS
-        // env's job graph join this env's side-output execution scope.
-        jobGraphGenerator.setSideOutputRegistry(sideOutputRegistry);
-        return jobGraphGenerator.generate(streamGraph, jobName, null);
-    }
-
     /**
-     * Generates the PartitionedPlan for a compiled JobGraph. The model fingerprint
-     * comes from the StreamModel populated onto the JobGraph when present, falling
-     * back to the environment-built model.
+     * WI6 S-E2: IR-driven jobs carry no StreamModel (the dagTopologyHash producer is
+     * gone) — the v1 fingerprint validation only engages for legacy-model graphs
+     * (none since the legacy compile chain was removed); the plan carries the IR
+     * fingerprint via the JobGraph instead.
      */
-    private PartitionedPlan buildPartitionedPlan(JobGraph jobGraph, StreamModel streamModel) {
+    private PartitionedPlan buildPartitionedPlan(JobGraph jobGraph) {
         PartitionedPlanGenerator partitionedPlanGenerator = new PartitionedPlanGenerator();
-        StreamModel populatedModel = jobGraph.getStreamModel();
-        StreamModelFingerprint fp = populatedModel != null
-                ? populatedModel.computeFingerprint() : streamModel.computeFingerprint();
-        return partitionedPlanGenerator.generate(jobGraph, fp);
+        return partitionedPlanGenerator.generate(jobGraph, null);
     }
 
     /**
@@ -610,12 +598,15 @@ public class StreamExecutionEnvironment {
      * job with no wired factory keeps the pre-fix LOCAL fallback (nothing
      * was declared, so nothing is silently skipped).
      */
-    private StreamExecutionResult executeWithCheckpointEngine(StreamModel streamModel,
+    /**
+     * WI6 S-E2: the checkpointed execution face is JobGraph-carried (the IR
+     * fingerprint rides the graph; the v1 StreamModel fingerprint producer is gone).
+     */
+    private StreamExecutionResult executeWithCheckpointEngine(JobGraph jobGraph, String jobName,
                                                               PartitionedPlan partitionedPlan,
                                                               DeploymentPlan deploymentPlan) throws Exception {
         ICheckpointExecutorFactory factory = requireCheckpointExecutorFactory();
-        StreamExecutionResult result = factory.executeWithCheckpoint(
-            streamModel, partitionedPlan, deploymentPlan, checkpointConfig);
+        StreamExecutionResult result = factory.executeWithCheckpoint(jobGraph, jobName, checkpointConfig);
         executed = true;
         return result;
     }
@@ -886,49 +877,6 @@ public class StreamExecutionEnvironment {
         }
     }
 
-    private List<SinkTransformation<?>> findSinkTransformations() {
-        List<SinkTransformation<?>> sinks = new ArrayList<>();
-        for (Transformation<?> t : transformations) {
-            if (t instanceof SinkTransformation) {
-                sinks.add((SinkTransformation<?>) t);
-            }
-        }
-        return sinks;
-    }
-
-    private StreamModel buildStreamModel(List<SinkTransformation<?>> sinks) {
-        StreamComponents components = new StreamComponents();
-        Map<String, Transformation<?>> transformMap = new LinkedHashMap<>();
-
-        // Stable map keys and transformation ids across identical rebuilds: the
-        // transformation id is a global static counter that drifts across
-        // env.execute() calls, so id-based keys/ids would change the
-        // stream-model fingerprint and the vertex ids — rejecting checkpoint
-        // restore of an identically regenerated job (task-location vertex
-        // matching + fingerprint validation). Both the model key and the id
-        // are derived from the STABLE transformation name, disambiguated by
-        // occurrence index (stable for identical user code); ids are
-        // collision-probed against the per-build id set (deterministic for
-        // the same key order).
-        Map<String, Integer> nameCounts = new java.util.HashMap<>();
-        java.util.Set<Integer> usedIds = new java.util.HashSet<>();
-        for (Transformation<?> t : transformations) {
-            int occurrence = nameCounts.merge(t.getName(), 1, Integer::sum) - 1;
-            String stableKey = occurrence == 0 ? t.getName() : t.getName() + "#" + occurrence;
-            transformMap.put(stableKey, t);
-
-            int stableId = stableKey.hashCode() & Integer.MAX_VALUE;
-            while (!usedIds.add(stableId)) {
-                stableId = (stableId + 1) & Integer.MAX_VALUE;
-            }
-            t.assignStableId(stableId);
-        }
-
-        mergeDeclaredRegistries(components);
-
-        return new StreamModel(components, transformMap);
-    }
-
     /**
      * Generates a DeploymentPlan from a PartitionedPlan.
      *
@@ -966,39 +914,21 @@ public class StreamExecutionEnvironment {
      */
     public JobGraph buildJobGraph(String jobName) {
         validateKeyedRoutingParity();
-        List<SinkTransformation<?>> sinks = findSinkTransformations();
-        if (sinks.isEmpty()) {
-            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL, "No sinks found in the streaming job");
+        if (apiIr.ir().getSinks() == null || apiIr.ir().getSinks().isEmpty()) {
+            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                    "No sinks found in the streaming job");
         }
 
         if (!checkpointConfig.isCheckpointEnabled()) {
             checkpointConfig.setCheckpointEnabled(true);
         }
 
-        // Stable-id assignment FIRST (same as execute()): transformation ids must
-        // derive from stable names so two independent builds of the same
-        // declaration (coordinator JVM + each TaskManager JVM in the distributed
-        // launch path) produce IDENTICAL vertex ids and StreamModel fingerprints.
-        // Without this the ids come from the global counter and drift per JVM.
-        buildStreamModel(sinks);
-
-        StreamGraphGenerator graphGenerator = new StreamGraphGenerator();
-        @SuppressWarnings("unchecked")
-        List<Transformation<?>> sinkList = (List<Transformation<?>>) (List<?>) sinks;
-        StreamGraph streamGraph = graphGenerator.generate(sinkList);
-
-        // WI21 (§八 11): the graph-attached model is the distributed launch path's
-        // carrier — merge the declared registries into it as well
-        mergeDeclaredRegistries(streamGraph.getStreamModel() == null
-                ? null : streamGraph.getStreamModel().getComponents());
-
-        JobGraphGenerator jobGraphGenerator = new JobGraphGenerator();
-        // W-07 (CRA 8.42 R4-02, ruling C.2): vertex invokables generated for THIS
-        // env's job graph join this env's side-output execution scope.
-        jobGraphGenerator.setSideOutputRegistry(sideOutputRegistry);
-        // AR-1: same job-name threading as execute() — the distributed launch path's
-        // storage identity must match the local path's for cross-run recovery.
-        return jobGraphGenerator.generate(streamGraph, jobName, null);
+        // WI6 S-E2: IR-driven compile — node ids are the stable identity (name +
+        // occurrence index), so independent builds of the same declaration produce
+        // IDENTICAL vertex ids. The legacy StreamModel/StreamGraph compile chain is
+        // removed; the side-output registry rides the JobGraph.
+        return new io.nop.stream.core.assembly.IrJobGraphCompiler(
+                apiIr.ir(), apiIr.assemblyContext()).compile(jobName);
     }
 
     private static class CollectionSourceFunction<T> implements SourceFunction<T> {
@@ -1032,8 +962,9 @@ public class StreamExecutionEnvironment {
 
         private static final long serialVersionUID = 1L;
 
-        SourceDataStream(StreamExecutionEnvironment environment, Transformation<T> transformation) {
-            super(environment, transformation);
+        SourceDataStream(StreamExecutionEnvironment environment, Transformation<T> transformation,
+                         String irNodeId) {
+            super(environment, transformation, irNodeId, irNodeId, null);
         }
     }
 }

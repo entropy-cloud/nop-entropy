@@ -74,10 +74,36 @@ public class DataStreamImpl<T> implements DataStream<T> {
     protected final StreamExecutionEnvironment environment;
     
     /**
-     * The transformation that produces this data stream
+     * The transformation that produces this data stream (client-side validation
+     * metadata only — WI6 S-E2: execution compiles the IR graph).
      */
     protected final Transformation<T> transformation;
-    
+
+    /**
+     * WI6 S-E2: this stream's own IR node id (null on virtual streams — keyed /
+     * windowed views have no vertex of their own).
+     */
+    protected final String irNodeId;
+
+    /**
+     * WI6 S-E2: the node id whose output feeds the NEXT emitted operator (the edge
+     * source); null only before a source registers.
+     */
+    protected final String irUpstreamNodeId;
+
+    /** WI6 S-E2: pending partitioning for the next edge (HASH after keyBy, else null). */
+    protected final io.nop.stream.core.model.graph.EdgePartitioning irPartitioning;
+
+    /**
+     * WI6 S-E2: declared parallelism for the NEXT emitted node (a keyBy-declared
+     * setParallelism retargets the partition vertex whose parallelism the legacy
+     * compile propagated to the consuming operator). Null = environment default.
+     */
+    protected java.util.concurrent.atomic.AtomicInteger irDeclaredParallelism;
+
+    /** WI6 S-E2: the keyBy partitioner owning the pending HASH edge (maxParallelism carrier). */
+    protected io.nop.commons.partition.IPartitioner<?> irPartitioner;
+
     /**
      * Creates a new DataStreamImpl with the specified environment and transformation.
      * 
@@ -85,8 +111,40 @@ public class DataStreamImpl<T> implements DataStream<T> {
      * @param transformation the transformation that produces this stream
      */
     public DataStreamImpl(StreamExecutionEnvironment environment, Transformation<T> transformation) {
+        this(environment, transformation, null, null, null);
+    }
+
+    public DataStreamImpl(StreamExecutionEnvironment environment, Transformation<T> transformation,
+                          String irNodeId, String irUpstreamNodeId,
+                          io.nop.stream.core.model.graph.EdgePartitioning irPartitioning) {
+        this(environment, transformation, irNodeId, irUpstreamNodeId, irPartitioning, null);
+    }
+
+    public DataStreamImpl(StreamExecutionEnvironment environment, Transformation<T> transformation,
+                          String irNodeId, String irUpstreamNodeId,
+                          io.nop.stream.core.model.graph.EdgePartitioning irPartitioning,
+                          java.util.concurrent.atomic.AtomicInteger irDeclaredParallelism) {
         this.environment = environment;
         this.transformation = transformation;
+        this.irNodeId = irNodeId;
+        this.irUpstreamNodeId = irUpstreamNodeId;
+        this.irPartitioning = irPartitioning;
+        this.irDeclaredParallelism = irDeclaredParallelism;
+        this.irPartitioner = null;
+    }
+
+    public DataStreamImpl(StreamExecutionEnvironment environment, Transformation<T> transformation,
+                          String irNodeId, String irUpstreamNodeId,
+                          io.nop.stream.core.model.graph.EdgePartitioning irPartitioning,
+                          java.util.concurrent.atomic.AtomicInteger irDeclaredParallelism,
+                          io.nop.commons.partition.IPartitioner<?> irPartitioner) {
+        this.environment = environment;
+        this.transformation = transformation;
+        this.irNodeId = irNodeId;
+        this.irUpstreamNodeId = irUpstreamNodeId;
+        this.irPartitioning = irPartitioning;
+        this.irDeclaredParallelism = irDeclaredParallelism;
+        this.irPartitioner = irPartitioner;
     }
     
     /**
@@ -107,6 +165,13 @@ public class DataStreamImpl<T> implements DataStream<T> {
     @Override
     public DataStream<T> setParallelism(int parallelism) {
         this.transformation.setParallelism(parallelism);
+        // WI6 S-E2: the IR node is the execution truth — keep it in sync
+        if (irNodeId != null) {
+            environment.apiIr().setNodeParallelism(irNodeId, parallelism);
+        }
+        if (irDeclaredParallelism != null) {
+            irDeclaredParallelism.set(parallelism);
+        }
         return this;
     }
     
@@ -140,9 +205,35 @@ public class DataStreamImpl<T> implements DataStream<T> {
         
         // Register the transformation with the environment
         environment.addTransformation(transform);
-        
-        // Return a new DataStream wrapping the new transformation
-        return new SingleOutputStreamOperatorImpl<>(environment, transform);
+
+        // WI6 S-E2: the operator object is assembled at the API call-site — bind it
+        // under the IR node id and emit a custom-kind node (assembly resolves the
+        // bound operator; semantics identical to the legacy compile, pinned by the
+        // WI6 double-run differential tests).
+        return emitOperator(operatorName, operator, outTypeInfo, transform);
+    }
+
+    /**
+     * WI6 S-E2: the single IR emission point for one-input operators — IR node
+     * (custom kind, bean = the bound operator ref) + the incoming edge carrying
+     * this stream's pending partitioning.
+     */
+    protected <R> SingleOutputStreamOperator<R> emitOperator(String operatorName,
+            OneInputStreamOperator<T, R> operator, TypeInformation<R> outTypeInfo,
+            Transformation<R> transform) {
+        String id = environment.apiIr().nextId(operatorName);
+        int parallelism = irDeclaredParallelism != null
+                ? irDeclaredParallelism.get() : environment.getParallelism();
+        environment.apiIr().addOperator(id, "custom", parallelism,
+                irUpstreamNodeId, irPartitioning);
+        environment.apiIr().bind(id, operator);
+        if (irPartitioning != null && irPartitioner != null) {
+            environment.apiIr().registerEdgePartitioner(id + "-in", irPartitioner);
+        }
+        // the emitted node's own declared parallelism retargets THIS node
+        java.util.concurrent.atomic.AtomicInteger own =
+                new java.util.concurrent.atomic.AtomicInteger(parallelism);
+        return new SingleOutputStreamOperatorImpl<>(environment, transform, id, id, null, own);
     }
     
     /**
@@ -174,7 +265,42 @@ public class DataStreamImpl<T> implements DataStream<T> {
         UnionTransformation<T> unionTransform = new UnionTransformation<>(
                 "Union", inputs, environment.getParallelism());
         environment.addTransformation(unionTransform);
-        return new DataStreamImpl<>(environment, unionTransform);
+        // WI6 S-E2: union IR node — one incoming edge per input (FORWARD; the legacy
+        // UnionTransformation does not propagate input partitioning either)
+        List<String> upstreamIds = new ArrayList<>(streams.length + 1);
+        upstreamIds.add(effectiveUpstreamNodeId(this));
+        for (DataStream<T> stream : streams) {
+            upstreamIds.add(effectiveUpstreamNodeId(stream));
+        }
+        String id = environment.apiIr().nextId("Union");
+        environment.apiIr().addUnion(id, environment.getParallelism(), upstreamIds);
+        return new DataStreamImpl<>(environment, unionTransform, id, id, null);
+    }
+
+    /**
+     * WI6 S-E2: the node id whose output feeds a downstream operator (virtual
+     * streams — keyed/windowed — pass their parent's node through).
+     */
+    static String effectiveUpstreamNodeId(DataStream<?> stream) {
+        if (stream instanceof DataStreamImpl) {
+            DataStreamImpl<?> impl = (DataStreamImpl<?>) stream;
+            if (impl.irUpstreamNodeId != null) {
+                return impl.irUpstreamNodeId;
+            }
+        }
+        throw new StreamException(ERR_STREAM_INVALID_ARG)
+                .param(ARG_DETAIL, "stream has no IR upstream (was it created on this environment?)");
+    }
+
+    static io.nop.stream.core.model.graph.EdgePartitioning effectivePartitioning(DataStream<?> stream) {
+        if (stream instanceof DataStreamImpl) {
+            io.nop.stream.core.model.graph.EdgePartitioning p =
+                    ((DataStreamImpl<?>) stream).irPartitioning;
+            if (p != null) {
+                return p;
+            }
+        }
+        return null;
     }
 
     /**
@@ -282,7 +408,19 @@ public class DataStreamImpl<T> implements DataStream<T> {
             watermarkInterval
         );
         environment.addTransformation(transformation);
-        return new SingleOutputStreamOperatorImpl<>(environment, transformation);
+        // WI6 S-E2: bind the prebuilt strategy under the node id; the assembly layer
+        // resolves a launcher/builder-bound WatermarkStrategy before the bean face
+        // (StreamJobBuilder timestamps case), and the operator construction is the
+        // same TimestampsAndWatermarksOperator both paths use.
+        String id = environment.apiIr().nextId("Timestamps/Watermarks");
+        environment.apiIr().bind(id, strategy);
+        environment.apiIr().addOperator(id, "timestamps-and-watermarks",
+                environment.getParallelism(), irUpstreamNodeId, irPartitioning);
+        io.nop.stream.core.model.graph.GraphNode node =
+                environment.apiIr().node(id);
+        node.getParams().remove("bean");
+        node.getParams().put("watermarkInterval", watermarkInterval);
+        return new SingleOutputStreamOperatorImpl<>(environment, transformation, id, id, null);
     }
     
     /**
@@ -324,9 +462,17 @@ public class DataStreamImpl<T> implements DataStream<T> {
         
         // Register the transformation
         environment.addTransformation(partitionTransform);
-        
-        // Return a new KeyedStream (simplified - would need KeyedStreamImpl)
-        return new KeyedStreamImpl<>(environment, partitionTransform, key);
+
+        // WI6 S-E2: the keyed view emits no node — the NEXT operator's incoming edge
+        // carries HASH partitioning with the bound key-selector ref
+        String keyRef = environment.apiIr().nextId("keyBy");
+        environment.apiIr().bind(keyRef, key);
+        io.nop.stream.core.model.graph.EdgePartitioning hash =
+                new io.nop.stream.core.model.graph.EdgePartitioning();
+        hash.setType("HASH");
+        hash.setKeyExpr(keyRef);
+        return new KeyedStreamImpl<>(environment, partitionTransform, key, irUpstreamNodeId, hash,
+                partitioner);
     }
     
     /**
@@ -385,6 +531,11 @@ public class DataStreamImpl<T> implements DataStream<T> {
 
         // Register the sink transformation
         environment.addTransformation(sinkTransform);
+
+        // WI6 S-E2: IR sink spec (bean = the bound sink object) + its edge
+        String id = environment.apiIr().nextId("Sink");
+        environment.apiIr().addSink(id, sinkFunction, parallelism);
+        environment.apiIr().addStream(id + "-in", irUpstreamNodeId, id, irPartitioning);
     }
     
     /**
@@ -403,6 +554,11 @@ public class DataStreamImpl<T> implements DataStream<T> {
      */
     public Transformation<T> getTransformation() {
         return transformation;
+    }
+
+    /** WI6 S-E2: this stream's own IR node id (null on virtual streams). */
+    public String getIrNodeId() {
+        return irNodeId;
     }
     
     @SuppressWarnings("unchecked")

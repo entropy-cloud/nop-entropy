@@ -281,11 +281,23 @@ public class StreamJobBuilder {
     public OperatorProvider sourceProvider(io.nop.stream.core.model.graph.GraphSourceSpec spec) {
         Object bean = spec.getParams().get("bean");
         if (bean != null) {
-            io.nop.stream.core.common.functions.source.SourceFunction<Object> fn =
-                    (io.nop.stream.core.common.functions.source.SourceFunction<Object>)
-                            ctx.getFunctionResolver().resolve(String.valueOf(bean),
-                                    io.nop.stream.core.common.functions.source.SourceFunction.class);
-            return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn, null);
+            Object resolved = ctx.getFunctionResolver().resolve(String.valueOf(bean), Object.class);
+            // S-E2: the raw API face binds SourceFunction OR Source objects under the
+            // bean ref — resolve by the object's actual contract, never a hard cast
+            if (resolved instanceof io.nop.stream.core.common.functions.source.SourceFunction) {
+                io.nop.stream.core.common.functions.source.SourceFunction<Object> fn =
+                        (io.nop.stream.core.common.functions.source.SourceFunction<Object>) resolved;
+                return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn, null);
+            }
+            if (resolved instanceof io.nop.stream.core.source.Source) {
+                io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?> src =
+                        (io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?>) resolved;
+                return fnCtx -> new io.nop.stream.core.operators.SourceReaderOperator<>(src,
+                        Math.abs(spec.getId().hashCode()));
+            }
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "source '" + spec.getId() + "' bean '" + bean + "' resolved to unsupported "
+                            + "endpoint type " + resolved.getClass().getName());
         }
         io.nop.stream.core.connector.registry.StreamConnectorCatalog catalog = ctx.getConnectorCatalog();
         if (catalog == null) {
