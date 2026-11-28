@@ -1086,11 +1086,28 @@ final class AdvancedTransforms {
                     .param(ARG_ACTUAL_STREAM_TYPE, in == null ? "null" : in.getClass().getName())
                     .loc(t.getLocation());
         }
-        if (m.getPatternRef() == null) {
+        if (m.getPatternRef() == null && (m.getPatterns() == null || m.getPatterns().isEmpty())) {
             throw new StreamException(ERR_STREAM_REQUIRED_ATTR)
                     .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
                     .param(ARG_ATTR_NAME, "patternRef")
+                    .param(ARG_DETAIL, "declare exactly one of patternRef (single pattern) "
+                            + "or <pattern> children (WI8 multi-pattern multi-output)")
                     .loc(t.getLocation());
+        }
+        if (m.getPatternRef() != null && m.getPatterns() != null && !m.getPatterns().isEmpty()) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG)
+                    .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                    .param(ARG_DETAIL, "patternRef and <pattern> children are mutually "
+                            + "exclusive cep declarations (WI8 multi-pattern mode uses "
+                            + "the children shape)")
+                    .loc(t.getLocation());
+        }
+        // WI8 multi-pattern multi-output: one <cep> declaration, N pattern operators
+        // SHARING the keyed upstream (the source/timestamps/keyBy chain is NOT
+        // duplicated — design §3.3). Each pattern's output is a named stream channel
+        // (as=) registered under the channel name; consumers bind via input=.
+        if (m.getPatterns() != null && !m.getPatterns().isEmpty()) {
+            return buildCepMultiPattern(owner, t, upstreamIds, streamRegistry, m);
         }
         CepPatternModel patternModel = owner.model().getPattern(m.getPatternRef());
         if (patternModel == null) {
@@ -1113,6 +1130,74 @@ final class AdvancedTransforms {
         return StreamModelDslBuilder.applyDeclaredParallelism(
                 (SingleOutputStreamOperator<R>) patternStream.process(
                         (PatternProcessFunction) selectFn, outType), t);
+    }
+
+    /**
+     * WI8 multi-pattern multi-output (stream-dsl-design §3.3): the shared keyed
+     * upstream feeds one CEP operator per declared {@code <pattern>} child — each
+     * with its own pattern NFA and process function — and each operator's MAIN
+     * output is registered under the child's {@code as=} channel name so
+     * {@code input=} consumers bind to their own pattern's stream. The first
+     * output is also the node's return value (registered under the node id by
+     * the build walk), so a node-id consumer keeps single-pattern semantics.
+     */
+    private static <T, K, R> SingleOutputStreamOperator<R> buildCepMultiPattern(
+            StreamModelDslBuilder owner, StreamTransformModel t, Set<String> upstreamIds,
+            Map<String, Object> streamRegistry, StreamCepModel m) {
+        boolean hasWatermarkSupply = owner.model().getTransforms() != null && owner.model().getTransforms().stream()
+                .anyMatch(x -> x instanceof io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel);
+        if (!hasWatermarkSupply) {
+            LOG.warn("CEP multi-pattern node [{}] runs in event-time mode but the pipeline "
+                    + "declares no <timestampsAndWatermarks> node — no watermark will ever "
+                    + "fire and matches will never complete", m.getId());
+        }
+        Object in = requireSingleInput(upstreamIds, streamRegistry, owner, t);
+        if (!(in instanceof KeyedStream)) {
+            throw new StreamException(ERR_STREAM_UPSTREAM_TYPE)
+                    .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                    .param(ARG_EXPECTED_STREAM_TYPE, "KeyedStream")
+                    .param(ARG_ACTUAL_STREAM_TYPE, in == null ? "null" : in.getClass().getName())
+                    .loc(t.getLocation());
+        }
+        KeyedStream<T, K> keyed = (KeyedStream<T, K>) in;
+        SingleOutputStreamOperator<R> first = null;
+        for (io.nop.stream.flow.model.StreamCepPatternModel child : m.getPatterns()) {
+            if (streamRegistry.containsKey(child.getAs())) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                        .param(ARG_DETAIL, "named stream channel '" + child.getAs()
+                                + "' collides with an existing registry key")
+                        .loc(t.getLocation());
+            }
+            CepPatternModel patternModel = owner.model().getPattern(child.getName());
+            if (patternModel == null) {
+                throw new StreamException(ERR_STREAM_REF_UNKNOWN)
+                        .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                        .param(ARG_REF_TYPE, "<patterns>/<pattern>").param(ARG_REF_NAME, child.getName())
+                        .loc(t.getLocation());
+            }
+            Pattern<T, ?> pattern = (Pattern<T, ?>) new CepPatternBuilder().buildFromModel(patternModel);
+            String fnBean = child.getBean() != null ? child.getBean() : m.getBean();
+            if (fnBean == null) {
+                throw new StreamException(ERR_STREAM_REQUIRED_ATTR)
+                        .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                        .param(ARG_ATTR_NAME, "bean")
+                        .param(ARG_DETAIL, "pattern '" + child.getName() + "' needs a "
+                                + "PatternProcessFunction bean (child bean= or node bean=)")
+                        .loc(t.getLocation());
+            }
+            PatternProcessFunction<T, R> selectFn =
+                    owner.resolveBean(t, fnBean, PatternProcessFunction.class);
+            TypeInformation<R> outType = (TypeInformation<R>) UnknownTypeInformation.INSTANCE;
+            SingleOutputStreamOperator<R> op = StreamModelDslBuilder.applyDeclaredParallelism(
+                    (SingleOutputStreamOperator<R>) CEP.pattern((DataStream) keyed, (Pattern) pattern)
+                            .process((PatternProcessFunction) selectFn, outType), t);
+            streamRegistry.put(child.getAs(), op);
+            if (first == null) {
+                first = op;
+            }
+        }
+        return first;
     }
 
     // ----------------------------------------------------------------

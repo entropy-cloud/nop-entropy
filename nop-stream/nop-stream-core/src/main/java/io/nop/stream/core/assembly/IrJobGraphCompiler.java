@@ -63,10 +63,23 @@ public class IrJobGraphCompiler {
         this.builder = new StreamJobBuilder(ir, ctx);
         // CEP resolvers read the pattern declarations from the assembly context.
         if (ir.getPatterns() != null) {
+            // WI8: multi-pattern cep nodes register their output channels so the
+            // resolver can typed-fail instead of silently assuming single-pattern.
+            java.util.Map<String, java.util.List<String>> channelsByOperator = new java.util.LinkedHashMap<>();
             for (io.nop.stream.core.model.graph.GraphPatternSpec spec : ir.getPatterns()) {
                 Object xml = spec.getSpec().get("xml");
                 if (xml != null) {
                     ctx.patternXml(spec.getId(), String.valueOf(xml));
+                }
+                if (spec.getOutput() != null) {
+                    channelsByOperator
+                            .computeIfAbsent(spec.getOperatorId(), k -> new ArrayList<>())
+                            .add(spec.getOutput());
+                }
+            }
+            for (Map.Entry<String, java.util.List<String>> en : channelsByOperator.entrySet()) {
+                if (en.getValue().size() > 1) {
+                    ctx.multiPatternChannels(en.getKey(), en.getValue());
                 }
             }
         }

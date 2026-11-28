@@ -1,4 +1,4 @@
 <c:script>
 codeGenerator.renderModel('/nop/schema/stream/stream.xdef','/nop/templates/xdsl', '/',$scope);
 </c:script>
-<!-- WI8 DSL v2 regen touch (as/input/script) -->
+<!-- WI8 DSL v2 regen touch 3 (cep patterns wrapper) -->

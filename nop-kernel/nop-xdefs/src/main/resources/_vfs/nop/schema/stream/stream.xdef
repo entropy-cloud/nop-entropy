@@ -242,7 +242,15 @@ StreamModel → StreamGraph → JobGraph → PartitionedPlan → DeploymentPlan
         <process xdef:name="StreamProcessModel" xdef:ref="StreamTransformModel"/>
 
         <!-- CEP 节点：复杂事件处理 -->
-        <cep patternRef="!string" xdef:name="StreamCepModel" xdef:ref="StreamTransformModel"/>
+        <!-- WI8 DSL v2：单 pattern（patternRef，向后兼容）或多 pattern 多输出
+             （pattern 子声明，每个 pattern 经 as= 输出独立命名流——共享上游链，
+             不复制 source/keyBy 链；stream-dsl-design §3.3）。两种形态互斥 -->
+        <cep patternRef="string" xdef:name="StreamCepModel" xdef:ref="StreamTransformModel">
+            <patterns xdef:key-attr="name" xdef:body-type="list">
+                <pattern name="!string" as="!string" bean="bean-name"
+                         xdef:name="StreamCepPatternModel"/>
+            </patterns>
+        </cep>
 
         <!-- Sink 节点：实现 SinkFunction 接口 -->
         <sink maxParallelism="!int=0"

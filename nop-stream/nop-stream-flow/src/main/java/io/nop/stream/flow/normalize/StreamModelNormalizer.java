@@ -212,6 +212,23 @@ public final class StreamModelNormalizer {
                 throw new IllegalArgumentException("normalize: named stream channel '" + as
                         + "' has duplicate producers (" + prev + ", " + en.getKey() + ")");
         }
+        // WI8 multi-pattern cep：每个 <pattern as=...> 子声明是 cep 节点的输出通道
+        for (Map.Entry<String, XNode> en : ctx.transforms.entrySet()) {
+            if (!"cep".equals(ctx.transformTags.get(en.getKey())))
+                continue;
+            XNode children = en.getValue().childByTag("patterns");
+            if (children == null)
+                continue;
+            for (XNode child : children.getChildren()) {
+                String as = child.attrText("as");
+                if (as == null || as.isEmpty())
+                    continue;
+                String prev = channelProducer.putIfAbsent(as, en.getKey());
+                if (prev != null)
+                    throw new IllegalArgumentException("normalize: named stream channel '" + as
+                            + "' has duplicate producers (" + prev + ", " + en.getKey() + ")");
+            }
+        }
         for (Map.Entry<String, XNode> en : ctx.transforms.entrySet()) {
             String nodeId = en.getKey();
             String input = en.getValue().attrText("input");
@@ -554,6 +571,35 @@ public final class StreamModelNormalizer {
         ctx.transforms.forEach((id, t) -> {
             if (!"cep".equals(ctx.transformTags.get(id)))
                 return;
+            // WI8 DSL v2 多 pattern 多输出：每个 <pattern> 子声明展开为独立
+            // patterns[] 条目（operatorId=cep 节点，output=as 通道）
+            XNode patternChildren = t.childByTag("patterns");
+            if (patternChildren != null && !patternChildren.getChildren().isEmpty()) {
+                String patternRef = t.attrText("patternRef");
+                if (patternRef != null && !patternRef.isEmpty())
+                    throw new IllegalArgumentException("normalize: cep " + id
+                            + " declares both patternRef and <pattern> children — "
+                            + "mutually exclusive shapes");
+                for (XNode child : patternChildren.getChildren()) {
+                    String name = child.attrText("name");
+                    XNode patterns = ctx.root.childByTag("patterns");
+                    XNode patternNode = null;
+                    if (patterns != null)
+                        for (XNode p : patterns.getChildren())
+                            if (name.equals(p.attrText("name")))
+                                patternNode = p;
+                    if (patternNode == null)
+                        throw new IllegalArgumentException("normalize: cep " + id
+                                + " references unknown pattern " + name);
+                    GraphPatternSpec spec = new GraphPatternSpec();
+                    spec.setId(id + "@" + name);
+                    spec.setOperatorId(id);
+                    spec.getSpec().put("xml", patternNode.xml());
+                    spec.setOutput(child.attrText("as"));
+                    ctx.patterns.add(spec);
+                }
+                return;
+            }
             String patternRef = t.attrText("patternRef");
             XNode patterns = ctx.root.childByTag("patterns");
             XNode patternNode = null;

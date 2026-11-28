@@ -96,6 +96,19 @@ public class AssemblyContext {
     /** CEP pattern declarations (patternRef → canonical pattern XML), WI6. */
     private final Map<String, String> patternXml = new HashMap<>();
 
+    /** WI8：多 pattern cep 节点的输出通道（operatorId → as 通道名列表）；null=单 pattern。 */
+    private final Map<String, java.util.List<String>> multiPatternChannels = new HashMap<>();
+
+    public AssemblyContext multiPatternChannels(String operatorId, java.util.List<String> channels) {
+        multiPatternChannels.put(operatorId, channels);
+        return this;
+    }
+
+    /** @return 该 cep 节点的多 pattern 输出通道；null = 非 multi-pattern 节点。 */
+    public java.util.List<String> multiPatternChannels(String operatorId) {
+        return multiPatternChannels.get(operatorId);
+    }
+
     public AssemblyContext patternXml(String patternRef, String xml) {
         patternXml.put(patternRef, xml);
         return this;

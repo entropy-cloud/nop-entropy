@@ -92,6 +92,7 @@ import io.nop.stream.flow.builder.functions.XplSourceFunction;
 import io.nop.stream.flow.model.CheckpointConfigModel;
 import io.nop.stream.flow.model.StorageConfigEntryModel;
 import io.nop.stream.flow.model.StreamAggregateModel;
+import io.nop.stream.flow.model.StreamCepModel;
 import io.nop.stream.flow.model.StreamCustomModel;
 import io.nop.stream.flow.model.StreamEdgeModel;
 import io.nop.stream.flow.model.StreamFilterModel;
@@ -1267,6 +1268,24 @@ public final class StreamModelDslBuilder {
                         .loc(t.getLocation());
             }
         }
+        // WI8 multi-pattern cep: each <pattern as=...> child declares its own output
+        // channel produced by the cep node
+        for (StreamTransformModel t : model.getTransforms()) {
+            if (!(t instanceof StreamCepModel))
+                continue;
+            for (io.nop.stream.flow.model.StreamCepPatternModel child :
+                    ((StreamCepModel) t).getPatterns()) {
+                String as = child.getAs();
+                String prev = channelProducer.putIfAbsent(as, t.getId());
+                if (prev != null) {
+                    throw new StreamException(ERR_STREAM_DUPLICATE_ID)
+                            .param(ARG_ELEMENT, "named stream channel '" + as + "'")
+                            .param(ARG_DETAIL, "duplicate channel producers: " + prev + ", "
+                                    + t.getId() + " — a named stream has exactly one producer")
+                            .loc(t.getLocation());
+                }
+            }
+        }
         // explicit incoming-edge targets (declared edges only)
         Set<String> explicitTargets = new HashSet<>();
         if (model.getEdges() != null) {
@@ -2260,6 +2279,12 @@ public final class StreamModelDslBuilder {
     }
 
     private DataStream<?> requireSingleInput(Set<String> upstreamIds, StreamTransformModel t) {
+        // WI8 named binding: a multi-output producer (cep <pattern as=...>) registers
+        // each output under its channel name — an input= consumer binds to its OWN
+        // pattern's stream, not the producer's first output.
+        if (t.getInput() != null && streamRegistry.containsKey(t.getInput())) {
+            return (DataStream<?>) streamRegistry.get(t.getInput());
+        }
         if (upstreamIds.size() != 1) {
             throw new StreamException(ERR_STREAM_INVALID_ARG)
                     .param(ARG_ARG_NAME, "upstream edges")

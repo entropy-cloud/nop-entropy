@@ -94,6 +94,16 @@ public final class FlowKindResolvers {
     public static OperatorProvider cep(GraphNode node, AssemblyContext ctx) {
         Object patternRef = node.getParams().get("patternRef");
         Object selectBean = node.getParams().get("bean");
+        if (patternRef == null && ctx.multiPatternChannels(node.getId()) != null) {
+            // WI8 multi-pattern cep: the DSL build path expands one <cep> into per-
+            // pattern operators; the IR launch path requires the same expansion before
+            // assembly — an unexpanded multi-pattern node is a typed failure, never a
+            // silent single-pattern fallback.
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "cep node '" + node.getId() + "' declares multiple patterns (WI8 "
+                            + "multi-pattern multi-output); the IR launch path requires the "
+                            + "per-pattern expansion to run before assembly");
+        }
         if (patternRef == null || selectBean == null) {
             throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
                     "cep node '" + node.getId() + "' requires params.patternRef and params.bean");

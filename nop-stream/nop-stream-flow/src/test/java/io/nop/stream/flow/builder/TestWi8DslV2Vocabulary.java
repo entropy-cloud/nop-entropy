@@ -231,4 +231,101 @@ public class TestWi8DslV2Vocabulary {
         assertNotNull(result);
         assertFalse(collected.isEmpty(), "broadcast pipeline must deliver records to the sink");
     }
+
+    // ==================== WI8 CEP 多 pattern 多输出 ====================
+
+    private static final String PATTERN_A =
+            "<pattern name=\"pat-a\" start=\"first\" within=\"30s\">"
+                    + "<single name=\"first\"><where>return true;</where></single>"
+                    + "</pattern>";
+    private static final String PATTERN_B =
+            "<pattern name=\"pat-b\" start=\"first\" within=\"60s\">"
+                    + "<single name=\"first\"><where>return true;</where></single>"
+                    + "</pattern>";
+
+    /** 一个 &lt;cep&gt; 携带两个 pattern：共享上游链，各 pattern 输出独立命名流，
+     *  消费者按 input= 绑定各自的 pattern 输出。 */
+    @Test
+    public void multiPatternCepEmitsIndependentChannels() {
+        String body = "<transforms>"
+                + "<source id=\"src\" bean=\"srcFn\"/>"
+                + "<timestampsAndWatermarks id=\"ts\">"
+                + "<timestampAssigner>return 0L;</timestampAssigner>"
+                + "</timestampsAndWatermarks>"
+                + "<keyBy id=\"k\" keyExpr=\"event\"/>"
+                + "<cep id=\"cep-node\">"
+                + "<patterns>"
+                + "<pattern name=\"pat-a\" as=\"alerts-a\" bean=\"selectFn\"/>"
+                + "<pattern name=\"pat-b\" as=\"alerts-b\" bean=\"selectFn\"/>"
+                + "</patterns>"
+                + "</cep>"
+                + "<sink id=\"out-a\" input=\"alerts-a\" bean=\"sinkFn\"/>"
+                + "<sink id=\"out-b\" input=\"alerts-b\" bean=\"sinkFn\"/>"
+                + "</transforms>"
+                + "<edges><edge id=\"e0\" from=\"src\" to=\"ts\"/><edge id=\"e1\" from=\"ts\" to=\"k\"/><edge id=\"e-cep\" from=\"k\" to=\"cep-node\"/></edges>"
+                + "<patterns>" + PATTERN_A + PATTERN_B + "</patterns>";
+        StreamModel model = parseInline(body);
+        StreamExecutionEnvironment env = StreamModelDslBuilder.of(model,
+                new io.nop.stream.flow.builder.InMemoryBeanFunctionResolver()
+                        .register("srcFn", new io.nop.stream.flow.testing.TestSourceFunction())
+                        .register("selectFn", new io.nop.stream.flow.testing.FirstMatchPatternProcessFunction<>())
+                        .register("sinkFn", (io.nop.stream.core.common.functions.SinkFunction<Object>) v -> { }))
+                .build();
+        assertNotNull(env.buildJobGraph("wi8-multi-cep"),
+                "multi-pattern cep must compile with per-channel consumer binding");
+    }
+
+    /** patternRef 与 &lt;pattern&gt; 子声明互斥，typed fail。 */
+    @Test
+    public void cepMixedPatternShapesFailTyped() {
+        String body = "<transforms>"
+                + "<source id=\"src\" bean=\"srcFn\"/>"
+                + "<keyBy id=\"k\" keyExpr=\"event\"/>"
+                + "<cep id=\"cep-node\" patternRef=\"pat-a\">"
+                + "<patterns>"
+                + "<pattern name=\"pat-a\" as=\"alerts-a\" bean=\"selectFn\"/>"
+                + "</patterns>"
+                + "</cep>"
+                + "<sink id=\"out-a\" input=\"alerts-a\" bean=\"sinkFn\"/>"
+                + "</transforms>"
+                + "<edges><edge id=\"e0\" from=\"src\" to=\"ts\"/><edge id=\"e1\" from=\"ts\" to=\"k\"/><edge id=\"e-cep\" from=\"k\" to=\"cep-node\"/></edges>"
+                + "<patterns>" + PATTERN_A + "</patterns>";
+        StreamModel model = parseInline(body);
+        assertThrows(Exception.class,
+                () -> StreamModelDslBuilder.of(model,
+                        new io.nop.stream.flow.builder.InMemoryBeanFunctionResolver()
+                                .register("srcFn", new io.nop.stream.flow.testing.TestSourceFunction())
+                                .register("selectFn", new io.nop.stream.flow.testing.FirstMatchPatternProcessFunction<>()))
+                        .build(),
+                "patternRef + <pattern> children is a typed build failure");
+    }
+
+    /** normalize 多 pattern 展开：每个子声明独立 patterns[] 条目（operatorId=cep 节点，
+     *  output=通道）。 */
+    @Test
+    public void normalizeExpandsMultiPatternEntries() {
+        String body = "<transforms>"
+                + "<source id=\"src\" bean=\"srcFn\"/>"
+                + "<keyBy id=\"k\" keyExpr=\"event\"/>"
+                + "<cep id=\"cep-node\">"
+                + "<patterns>"
+                + "<pattern name=\"pat-a\" as=\"alerts-a\" bean=\"selectFn\"/>"
+                + "<pattern name=\"pat-b\" as=\"alerts-b\" bean=\"selectFn\"/>"
+                + "</patterns>"
+                + "</cep>"
+                + "<sink id=\"out-a\" input=\"alerts-a\" bean=\"sinkFn\"/>"
+                + "<sink id=\"out-b\" input=\"alerts-b\" bean=\"sinkFn\"/>"
+                + "</transforms>"
+                + "<edges><edge id=\"e0\" from=\"src\" to=\"ts\"/><edge id=\"e1\" from=\"ts\" to=\"k\"/><edge id=\"e-cep\" from=\"k\" to=\"cep-node\"/></edges>"
+                + "<patterns>" + PATTERN_A + PATTERN_B + "</patterns>";
+        io.nop.stream.core.model.graph.GraphIR ir = normalizeBody(body);
+        assertEquals(2, ir.getPatterns().size(),
+                "each <pattern> child expands to its own patterns[] entry");
+        assertTrue(ir.getPatterns().stream().allMatch(p -> "cep-node".equals(p.getOperatorId())),
+                "expanded entries keep the cep node as operatorId");
+        assertEquals(java.util.Set.of("alerts-a", "alerts-b"),
+                java.util.Set.of(ir.getPatterns().get(0).getOutput(), ir.getPatterns().get(1).getOutput()),
+                "each entry outputs its own named channel");
+    }
+
 }
