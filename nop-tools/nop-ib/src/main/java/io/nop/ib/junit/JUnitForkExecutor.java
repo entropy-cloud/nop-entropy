@@ -129,7 +129,7 @@ public final class JUnitForkExecutor {
                 cmd.add(token);
             }
         }
-        cmd.add("-Dnop.autotest.force-save-output=false");
+        cmd.add("-Dnop.autotest.force-save-output=" + Boolean.getBoolean("nop.ib.force-save"));
         cmd.add("-Dnop.autotest.disable-snapshot=false");
         cmd.add("-Dnop.ib.resetters=" + String.join(",", resetters));
         module.getSurefireSystemProperties().forEach((k, v) -> cmd.add("-D" + k + "=" + v));

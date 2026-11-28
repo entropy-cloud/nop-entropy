@@ -40,6 +40,10 @@ public class IbJUnitRunner {
     /** worker protocol lines are prefixed to survive test-code stdout logging */
     public static final String PROTOCOL_PREFIX = "@@NOP-IB@@";
 
+    /** service-level --force-save switch; per-class reset restores this baseline. */
+    static final String INITIAL_FORCE_SAVE =
+            System.getProperty("nop.autotest.force-save-output", "false");
+
     /**
      * JUnit tags excluded at discovery (defect 27): mirrors surefire's
      * &lt;excludedGroups&gt; (zeebe excludes performance/randomized/slow/... via
@@ -286,7 +290,7 @@ public class IbJUnitRunner {
         resetMs += System.currentTimeMillis() - t0;
         // snapshot switches forced off AFTER resetters: the reset contract may set
         // them, the safety layer always wins
-        System.setProperty("nop.autotest.force-save-output", "false");
+        System.setProperty("nop.autotest.force-save-output", INITIAL_FORCE_SAVE);
         System.setProperty("nop.autotest.disable-snapshot", "false");
 
         Map<String, Object> result = executeClass(cls);
@@ -303,7 +307,7 @@ public class IbJUnitRunner {
         resetMs += System.currentTimeMillis() - t1;
         System.getProperties().clear();
         System.getProperties().putAll(propsSnapshot);
-        System.setProperty("nop.autotest.force-save-output", "false");
+        System.setProperty("nop.autotest.force-save-output", INITIAL_FORCE_SAVE);
         System.setProperty("nop.autotest.disable-snapshot", "false");
 
         result.put("resetMs", resetMs);

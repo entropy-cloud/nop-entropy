@@ -529,7 +529,7 @@ public final class JUnitWorkerPool {
                 cmd.add(token);
             }
         }
-        cmd.add("-Dnop.autotest.force-save-output=false");
+        cmd.add("-Dnop.autotest.force-save-output=" + Boolean.getBoolean("nop.ib.force-save"));
         cmd.add("-Dnop.autotest.disable-snapshot=false");
         module.getSurefireSystemProperties().forEach((k, v) -> cmd.add("-D" + k + "=" + v));
         // excludedGroups tag parity (defect 27): forwarded to the runner via a
