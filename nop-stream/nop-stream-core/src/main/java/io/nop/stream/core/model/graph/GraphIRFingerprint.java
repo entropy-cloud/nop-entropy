@@ -207,7 +207,15 @@ public class GraphIRFingerprint {
             k.put("output", p.getOutput());
             // 规范化递归到嵌套 Map/List（E3 R1 m3：顶层 TreeMap 不约束嵌套层——
             // 嵌套 map 的迭代序差异会产生跨 JVM 不同摘要）
-            k.put("spec", canonicalize(p.getSpec()));
+            Map<String, Object> specFace = new TreeMap<>();
+            for (Map.Entry<String, Object> se : p.getSpec().entrySet()) {
+                // bean（子级 PatternProcessFunction 引用）是逻辑引用面——换实现不换
+                // 结构时状态可续（E3 R1 m5：入面即违反「bean 不入哈希」契约）
+                if ("bean".equals(se.getKey()))
+                    continue;
+                specFace.put(se.getKey(), se.getValue());
+            }
+            k.put("spec", canonicalize(specFace));
             patterns.add(k);
         }
         face.put("patterns", patterns);

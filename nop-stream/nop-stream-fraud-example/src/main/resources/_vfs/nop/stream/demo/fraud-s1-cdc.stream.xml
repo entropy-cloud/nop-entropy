@@ -47,33 +47,42 @@
 
         <keyBy id="kb-enriched" keyExpr="event.userId"/>
 
+        <!-- WI8 多 pattern 多输出：1 个 <cep> 声明承载 4 个欺诈模式，共享上游链
+             （source/watermark/decode/keyBy/enrich 不复制——design §3.3）；每 pattern
+             经 as= 输出独立命名流，下游经 tap（恒等 map，keyBy 不接受 input= 绑定）
+             接各自的 keyBy/window/aggregate 状态与独立 ledger 表。 -->
+        <cep id="cep-fraud" name="FraudPatternDetectors">
+            <patterns>
+                <pattern name="rapid-transactions" as="alerts-rapid" bean="selectRapid"/>
+                <pattern name="unusual-amount" as="alerts-unusual" bean="selectUnusual"/>
+                <pattern name="geographic-anomaly" as="alerts-geo" bean="selectGeo"/>
+                <pattern name="account-takeover" as="alerts-takeover" bean="selectTakeover"/>
+            </patterns>
+        </cep>
+
         <!-- 链 1：快速连续交易（>1000 两次，30 秒内，严格相邻） -->
-        <cep id="cep-rapid" name="RapidTransactionDetector"
-             patternRef="rapid-transactions" bean="selectRapid"/>
+        <map id="tap-rapid" input="alerts-rapid" bean="identityFn"/>
         <keyBy id="kb-rapid" keyExpr="event.userId"/>
         <window id="win-rapid" strategyRef="alert-window"/>
         <aggregate id="agg-rapid" bean="alertAggregator"/>
         <sink id="sink-rapid" name="JdbcSinkRapid" bean="jdbcSinkRapid"/>
 
         <!-- 链 2：金额异常（>10x 用户真实历史均值，且历史 >=3 笔） -->
-        <cep id="cep-unusual" name="UnusualAmountDetector"
-             patternRef="unusual-amount" bean="selectUnusual"/>
+        <map id="tap-unusual" input="alerts-unusual" bean="identityFn"/>
         <keyBy id="kb-unusual" keyExpr="event.userId"/>
         <window id="win-unusual" strategyRef="alert-window"/>
         <aggregate id="agg-unusual" bean="alertAggregator"/>
         <sink id="sink-unusual" name="JdbcSinkUnusual" bean="jdbcSinkUnusual"/>
 
         <!-- 链 3：地理异常（相邻交易城市突变，60 分钟窗口语义经 within 表达） -->
-        <cep id="cep-geo" name="GeographicAnomalyDetector"
-             patternRef="geographic-anomaly" bean="selectGeo"/>
+        <map id="tap-geo" input="alerts-geo" bean="identityFn"/>
         <keyBy id="kb-geo" keyExpr="event.userId"/>
         <window id="win-geo" strategyRef="alert-window"/>
         <aggregate id="agg-geo" bean="alertAggregator"/>
         <sink id="sink-geo" name="JdbcSinkGeo" bean="jdbcSinkGeo"/>
 
         <!-- 链 4：账户接管（LOGIN -> CHANGE_PASSWORD -> WITHDRAWAL，15 分钟内） -->
-        <cep id="cep-takeover" name="AccountTakeoverDetector"
-             patternRef="account-takeover" bean="selectTakeover"/>
+        <map id="tap-takeover" input="alerts-takeover" bean="identityFn"/>
         <keyBy id="kb-takeover" keyExpr="event.userId"/>
         <window id="win-takeover" strategyRef="alert-window"/>
         <aggregate id="agg-takeover" bean="alertAggregator"/>
@@ -87,26 +96,23 @@
         <edge id="e3" from="kb-tx" to="enrich" partition="FORWARD"/>
         <edge id="e4" from="enrich" to="kb-enriched" partition="FORWARD"/>
 
-        <edge id="e5" from="kb-enriched" to="cep-rapid" partition="FORWARD"/>
-        <edge id="e6" from="cep-rapid" to="kb-rapid" partition="FORWARD"/>
+        <edge id="e5" from="kb-enriched" to="cep-fraud" partition="FORWARD"/>
+        <edge id="e6" from="tap-rapid" to="kb-rapid" partition="FORWARD"/>
         <edge id="e7" from="kb-rapid" to="win-rapid" partition="FORWARD"/>
         <edge id="e8" from="win-rapid" to="agg-rapid" partition="FORWARD"/>
         <edge id="e9" from="agg-rapid" to="sink-rapid" partition="FORWARD"/>
 
-        <edge id="e10" from="kb-enriched" to="cep-unusual" partition="FORWARD"/>
-        <edge id="e11" from="cep-unusual" to="kb-unusual" partition="FORWARD"/>
+        <edge id="e10" from="tap-unusual" to="kb-unusual" partition="FORWARD"/>
         <edge id="e12" from="kb-unusual" to="win-unusual" partition="FORWARD"/>
         <edge id="e13" from="win-unusual" to="agg-unusual" partition="FORWARD"/>
         <edge id="e14" from="agg-unusual" to="sink-unusual" partition="FORWARD"/>
 
-        <edge id="e15" from="kb-enriched" to="cep-geo" partition="FORWARD"/>
-        <edge id="e16" from="cep-geo" to="kb-geo" partition="FORWARD"/>
+        <edge id="e15" from="tap-geo" to="kb-geo" partition="FORWARD"/>
         <edge id="e17" from="kb-geo" to="win-geo" partition="FORWARD"/>
         <edge id="e18" from="win-geo" to="agg-geo" partition="FORWARD"/>
         <edge id="e19" from="agg-geo" to="sink-geo" partition="FORWARD"/>
 
-        <edge id="e20" from="kb-enriched" to="cep-takeover" partition="FORWARD"/>
-        <edge id="e21" from="cep-takeover" to="kb-takeover" partition="FORWARD"/>
+        <edge id="e20" from="tap-takeover" to="kb-takeover" partition="FORWARD"/>
         <edge id="e22" from="kb-takeover" to="win-takeover" partition="FORWARD"/>
         <edge id="e23" from="win-takeover" to="agg-takeover" partition="FORWARD"/>
         <edge id="e24" from="agg-takeover" to="sink-takeover" partition="FORWARD"/>

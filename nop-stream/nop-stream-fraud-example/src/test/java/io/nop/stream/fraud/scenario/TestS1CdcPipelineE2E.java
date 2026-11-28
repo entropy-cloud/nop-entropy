@@ -169,8 +169,11 @@ public class TestS1CdcPipelineE2E {
         // the declarative definition contains all four CEP chains and the
         // checkpoint declaration, and build() consumes only the parsed model.
         var model = parseStreamXml(ScenarioTestSupport.S1_STREAM_PATH);
-        assertEquals(26, model.getTransforms().size(),
-                "S1 XDSL declares 26 transforms (shared prefix + 4 x 5-element CEP chains)");
+        assertEquals(27, model.getTransforms().size(),
+                // WI8 4→1：4 条 cep 链收敛为 1 个多 pattern <cep>（4 子声明）+ 每链
+                // 1 个恒等 tap（keyBy 不接受 input= 绑定）：26 → 27
+                "S1 XDSL declares 27 transforms (shared prefix + 1 multi-pattern cep "
+                        + "+ 4 x (tap + 4-element alert chain))");
         assertEquals(4, model.getPatterns().size(), "S1 XDSL declares all 4 fraud patterns");
         assertTrue(model.getCheckpoint().isEnabled(), "S1 XDSL declares checkpointing enabled");
         assertEquals("STRICT_EXACTLY_ONCE",

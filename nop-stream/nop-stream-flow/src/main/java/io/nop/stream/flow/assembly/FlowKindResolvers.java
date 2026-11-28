@@ -9,6 +9,7 @@ package io.nop.stream.flow.assembly;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 import io.nop.stream.core.model.graph.GraphIR;
@@ -47,8 +48,7 @@ public final class FlowKindResolvers {
         resolvers.put("sideOutput", FlowKindResolvers::sideOutput);
         resolvers.put("joinSideTag", FlowKindResolvers::joinSideTag);
         resolvers.put("join", FlowKindResolvers::join);
-        resolvers.put("cep", FlowKindResolvers::cep);
-        return resolvers;
+        resolvers.put("cep", FlowKindResolvers::cep);        return resolvers;
     }
 
     /**
@@ -231,6 +231,9 @@ public final class FlowKindResolvers {
         out.setSinks(ir.getSinks());
         out.setPatterns(ir.getPatterns());
         out.setStates(ir.getStates());
+        // E3 R2 M4 (WI8)：requirements 与 lifecycle 同为声明面——join 重写不得丢弃
+        // （2PC 门等运行时消费读这份 canonical 集合）
+        out.setRequirements(ir.getRequirements());
         if (ir.getLifecycle() != null) {
             out.setLifecycle(ir.getLifecycle());
         }
@@ -301,5 +304,210 @@ public final class FlowKindResolvers {
             condition = null;
         }
         return fnCtx -> new SideOutputTapOperator(tag, condition);
+    }
+
+    /**
+     * WI8 multi-pattern cep launch-time expansion (never mutates the input IR): a cep
+     * node carrying N&gt;1 patterns[] entries expands into N per-pattern cep nodes —
+     * each copies the original node's single input edge and owns exactly one outgoing
+     * stream (to the consumer bound via input=&lt;channel&gt;). The shared upstream chain
+     * (source/timestamps/keyBy) is NOT duplicated — design §3.3. Pattern entries'
+     * operatorId retarget to the expanded node ids so the resolver reads
+     * params.patternRef = the entry id (pattern XML is keyed by spec id).
+     *
+     * @return the rewritten IR (same instance when no multi-pattern cep is present)
+     */
+    public static GraphIR rewriteCepMultiPattern(GraphIR ir) {
+        if (ir.getPatterns() == null || ir.getPatterns().isEmpty()) {
+            return ir;
+        }
+        // operatorId → pattern entries (declaration order)
+        Map<String, java.util.List<io.nop.stream.core.model.graph.GraphPatternSpec>> byOperator =
+                new LinkedHashMap<>();
+        for (io.nop.stream.core.model.graph.GraphPatternSpec p : ir.getPatterns()) {
+            byOperator.computeIfAbsent(p.getOperatorId(), k -> new ArrayList<>()).add(p);
+        }
+        Map<String, io.nop.stream.core.model.graph.GraphNode> byId = new HashMap<>();
+        ir.getOperators().forEach(n -> byId.put(n.getId(), n));
+        Map<String, List<io.nop.stream.core.model.graph.GraphStream>> incoming = new HashMap<>();
+        Map<String, List<io.nop.stream.core.model.graph.GraphStream>> outgoing = new HashMap<>();
+        for (io.nop.stream.core.model.graph.GraphStream st : ir.getStreams()) {
+            incoming.computeIfAbsent(st.getToOperator(), k -> new ArrayList<>()).add(st);
+            outgoing.computeIfAbsent(st.getFromOperator(), k -> new ArrayList<>()).add(st);
+        }
+
+        // E3 R2 m5 (WI8)：重写不原地修改输入 IR——retarget 一律产出新对象
+        // （entry/stream 拷贝），原 IR 对 fingerprint/复用调用方保持只读。
+        List<io.nop.stream.core.model.graph.GraphNode> newOperators =
+                new ArrayList<>(ir.getOperators());
+        List<io.nop.stream.core.model.graph.GraphStream> newStreams =
+                new ArrayList<>(ir.getStreams());
+        List<io.nop.stream.core.model.graph.GraphPatternSpec> newPatterns =
+                new ArrayList<>();
+        for (io.nop.stream.core.model.graph.GraphPatternSpec p : ir.getPatterns()) {
+            io.nop.stream.core.model.graph.GraphPatternSpec copy =
+                    new io.nop.stream.core.model.graph.GraphPatternSpec();
+            copy.setId(p.getId());
+            copy.setOperatorId(p.getOperatorId());
+            copy.setOutput(p.getOutput());
+            copy.getSpec().putAll(p.getSpec());
+            newPatterns.add(copy);
+        }
+        Map<String, io.nop.stream.core.model.graph.GraphPatternSpec> newPatternById = new LinkedHashMap<>();
+        for (io.nop.stream.core.model.graph.GraphPatternSpec p : newPatterns) {
+            newPatternById.put(p.getId(), p);
+        }
+        Map<String, io.nop.stream.core.model.graph.GraphStream> newStreamById = new LinkedHashMap<>();
+        for (io.nop.stream.core.model.graph.GraphStream st : newStreams) {
+            newStreamById.put(st.getId(), st);
+        }
+        boolean changed = false;
+        for (Map.Entry<String, java.util.List<io.nop.stream.core.model.graph.GraphPatternSpec>> en
+                : byOperator.entrySet()) {
+            java.util.List<io.nop.stream.core.model.graph.GraphPatternSpec> entries = en.getValue();
+            if (entries.size() <= 1) {
+                continue;
+            }
+            io.nop.stream.core.model.graph.GraphNode cep = byId.get(en.getKey());
+            if (cep == null) {
+                continue;
+            }
+            changed = true;
+            List<io.nop.stream.core.model.graph.GraphStream> ins =
+                    incoming.getOrDefault(cep.getId(), List.of());
+            if (ins.size() != 1) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "multi-pattern cep node '" + cep.getId() + "' must have exactly one "
+                                + "input edge, found " + ins.size());
+            }
+            io.nop.stream.core.model.graph.GraphStream inEdge = ins.get(0);
+            List<io.nop.stream.core.model.graph.GraphStream> outs =
+                    outgoing.getOrDefault(cep.getId(), List.of());
+            if (outs.isEmpty()) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "multi-pattern cep node '" + cep.getId() + "' has no outgoing "
+                                + "stream — each pattern channel needs a consumer");
+            }
+            // E3 R2 M3 (WI8)：通道 fan-out（channel / channel@consumer 系列边）与
+            // node-id 直连消费者（首 pattern 语义）均合法——按通道前缀归组，
+            // 未匹配任何通道的出边归首 pattern 展开节点。
+            Map<String, List<io.nop.stream.core.model.graph.GraphStream>> outsByChannel =
+                    new LinkedHashMap<>();
+            List<io.nop.stream.core.model.graph.GraphStream> nodeIdOuts = new ArrayList<>();
+            for (io.nop.stream.core.model.graph.GraphStream out : outs) {
+                String matched = null;
+                for (io.nop.stream.core.model.graph.GraphPatternSpec entry : entries) {
+                    String ch = entry.getOutput();
+                    if (out.getId().equals(ch) || out.getId().startsWith(ch + "@")) {
+                        matched = ch;
+                        break;
+                    }
+                }
+                if (matched == null) {
+                    nodeIdOuts.add(out);
+                } else {
+                    outsByChannel.computeIfAbsent(matched, k -> new ArrayList<>()).add(out);
+                }
+            }
+            for (io.nop.stream.core.model.graph.GraphPatternSpec entry : entries) {
+                String channel = entry.getOutput();
+                List<io.nop.stream.core.model.graph.GraphStream> group =
+                        outsByChannel.get(channel);
+                if (group == null || group.isEmpty()) {
+                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                            "multi-pattern cep node '" + cep.getId() + "' pattern channel '"
+                                    + channel + "' has no outgoing stream");
+                }
+                String newNodeId = cep.getId() + "@" + channel;
+                io.nop.stream.core.model.graph.GraphNode clone = new io.nop.stream.core.model.graph.GraphNode();
+                clone.setId(newNodeId);
+                clone.setKind(cep.getKind());
+                clone.setParallelism(cep.getParallelism());
+                clone.getParams().putAll(cep.getParams());
+                clone.getParams().put("patternRef", entry.getId());
+                // E3 R1 m5 (WI8)：子级 bean 覆盖优先（spec.bean 由 normalize 保留），
+                // 缺省回退节点级 bean
+                Object childBean = entry.getSpec().get("bean");
+                if (childBean != null && !String.valueOf(childBean).isEmpty()) {
+                    clone.getParams().put("bean", childBean);
+                }
+                clone.setInputs(List.of(inEdge.getId()));
+                List<String> outIds = new ArrayList<>();
+                for (io.nop.stream.core.model.graph.GraphStream out : group) {
+                    outIds.add(out.getId());
+                }
+                clone.setOutputs(outIds);
+                newOperators.remove(cep);
+                newOperators.add(clone);
+                // input edge copy（首 entry 保留原 id，后续 channel@ 派生）
+                String inEdgeId = newStreamById.containsKey(inEdge.getId())
+                        && newStreamById.get(inEdge.getId()).getToOperator().equals(cep.getId())
+                        ? inEdge.getId() : inEdge.getId() + "@" + channel;
+                io.nop.stream.core.model.graph.GraphStream newIn =
+                        new io.nop.stream.core.model.graph.GraphStream();
+                newIn.setId(inEdgeId);
+                newIn.setFromOperator(inEdge.getFromOperator());
+                newIn.setToOperator(newNodeId);
+                newIn.setPartitioning(inEdge.getPartitioning());
+                io.nop.stream.core.model.graph.GraphStream replaced =
+                        newStreamById.put(inEdgeId, newIn);
+                if (replaced != null && replaced != newIn) {
+                    newStreams.set(indexOf(newStreams, replaced), newIn);
+                } else if (replaced == null) {
+                    newStreams.add(newIn);
+                }
+                for (io.nop.stream.core.model.graph.GraphStream out : group) {
+                    io.nop.stream.core.model.graph.GraphStream copy =
+                            new io.nop.stream.core.model.graph.GraphStream();
+                    copy.setId(out.getId());
+                    copy.setFromOperator(newNodeId);
+                    copy.setToOperator(out.getToOperator());
+                    copy.setPartitioning(out.getPartitioning());
+                    copy.setOutputTag(out.getOutputTag());
+                    newStreams.set(indexOf(newStreams, out), copy);
+                    newStreamById.put(out.getId(), copy);
+                }
+                // pattern entry operatorId retarget（拷贝对象）
+                newPatternById.get(entry.getId()).setOperatorId(newNodeId);
+            }
+            // node-id 直连消费者 → 首 pattern 展开节点（builder 面的既定语义）
+            if (!nodeIdOuts.isEmpty()) {
+                String firstNodeId = cep.getId() + "@" + entries.get(0).getOutput();
+                for (io.nop.stream.core.model.graph.GraphStream out : nodeIdOuts) {
+                    io.nop.stream.core.model.graph.GraphStream copy =
+                            new io.nop.stream.core.model.graph.GraphStream();
+                    copy.setId(out.getId());
+                    copy.setFromOperator(firstNodeId);
+                    copy.setToOperator(out.getToOperator());
+                    copy.setPartitioning(out.getPartitioning());
+                    copy.setOutputTag(out.getOutputTag());
+                    newStreams.set(indexOf(newStreams, out), copy);
+                    newStreamById.put(out.getId(), copy);
+                }
+            }
+            newOperators.remove(cep);
+        }
+        if (!changed) {
+            return ir;
+        }
+        GraphIR rewritten = new GraphIR();
+        rewritten.setVersion(ir.getVersion());
+        rewritten.setOperators(newOperators);
+        rewritten.setStreams(newStreams);
+        rewritten.setSources(ir.getSources());
+        rewritten.setSinks(ir.getSinks());
+        rewritten.setPatterns(newPatterns);
+        rewritten.setStates(ir.getStates());
+        rewritten.setRequirements(ir.getRequirements());
+        rewritten.setLifecycle(ir.getLifecycle());
+        return rewritten;
+    }
+
+    private static int indexOf(List<?> list, Object target) {
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i) == target)
+                return i;
+        }
+        return -1;
     }
 }

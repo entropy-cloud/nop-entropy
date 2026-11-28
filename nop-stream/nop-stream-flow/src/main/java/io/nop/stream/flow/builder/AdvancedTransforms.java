@@ -1298,6 +1298,22 @@ final class AdvancedTransforms {
                                                     Map<String, Object> streamRegistry,
                                                     StreamModelDslBuilder owner,
                                                     StreamTransformModel t) {
+        // E3 R1 M1 (WI8): named-channel preference — a multi-output producer (cep
+        // <pattern as=...>) registers each output under its channel name; the node-id
+        // registry entry is only the FIRST pattern's output. Mirrors the builder's
+        // requireSingleInput channel branch.
+        if (t.getInput() != null && streamRegistry.containsKey(t.getInput())) {
+            Object channel = streamRegistry.get(t.getInput());
+            if (!(channel instanceof DataStream) && !(channel instanceof KeyedStream)
+                    && !(channel instanceof WindowedStream)) {
+                throw new StreamException(ERR_STREAM_UPSTREAM_NULL)
+                        .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                        .param(ARG_DETAIL, "named channel '" + t.getInput()
+                                + "' resolved to a non-stream registry entry")
+                        .loc(t.getLocation());
+            }
+            return (DataStream<?>) channel;
+        }
         if (upstreamIds.size() != 1) {
             throw new StreamException(ERR_STREAM_INVALID_ARG)
                     .param(ARG_ARG_NAME, "upstream edges")

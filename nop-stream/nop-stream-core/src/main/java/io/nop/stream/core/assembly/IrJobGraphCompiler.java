@@ -284,11 +284,7 @@ public class IrJobGraphCompiler {
                         if (!nodeToVertex.containsKey(n.getId())
                                 && incoming.getOrDefault(n.getId(), List.of()).size() >= 1) {
                             // reached only via a broken edge (parallelism/HASH) — head
-                            if (!headSet.add(n.getId())) {
-                                grew = true;
-                            } else {
-                                grew = true;
-                            }
+                            grew = headSet.add(n.getId());
                         }
                     }
                 }

@@ -304,6 +304,9 @@ public final class DistributedScenarioSupport {
         resolver.register("selectUnusual", new FraudAlertPatternFunction(ScenarioTestSupport.PATTERN_UNUSUAL));
         resolver.register("selectGeo", new FraudAlertPatternFunction(ScenarioTestSupport.PATTERN_GEO));
         resolver.register("selectTakeover", new FraudAlertPatternFunction(ScenarioTestSupport.PATTERN_TAKEOVER));
+        // WI8 多 pattern cep 下游恒等 tap（keyBy 不接受 input= 绑定）
+        resolver.register("identityFn",
+                (io.nop.stream.core.common.functions.MapFunction<Object, Object>) v -> v);
         resolver.register("alertWindowAssigner", ScenarioTestSupport.windowAssigner());
         resolver.register("alertAggregator", new AlertCountAggregate(ScenarioTestSupport.WINDOW_SIZE_MS));
         resolver.register("jdbcSinkRapid", alertSink(jdbcUrl, jdbcUser, jdbcPassword,

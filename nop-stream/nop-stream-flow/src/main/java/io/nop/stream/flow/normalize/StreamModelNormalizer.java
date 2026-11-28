@@ -112,6 +112,15 @@ public final class StreamModelNormalizer {
         // WI3 重开契约：框架自有 durable state 与运行需求从声明特征确定性派生
         // （单一实现，与程序化通路共用 GraphIRRuntimeFace）；派生结果必须过 typed
         // 合同校验（缺声明/悬空引用/组合 typed fail 的编译面形态）
+        // E3 R2 m7 (WI8)：patterns[] id 唯一性——重复 spec id 会让
+        // AssemblyContext.patternXml last-write-wins 静默绑错 pattern XML
+        java.util.Set<String> patternIds = new java.util.HashSet<>();
+        for (io.nop.stream.core.model.graph.GraphPatternSpec p : ctx.patterns) {
+            if (!patternIds.add(p.getId()))
+                throw new IllegalArgumentException("normalize: duplicate pattern spec id "
+                        + p.getId() + " — single-pattern patternRef 与多 pattern 展开共享"
+                        + "一个 id 空间，必须全局唯一");
+        }
         io.nop.stream.core.model.graph.GraphIRRuntimeFace.derive(ir);
         io.nop.stream.core.model.GraphIRContracts.validateStateDecls(ir);
         io.nop.stream.core.model.GraphIRContracts.validateRequirements(ir.getRequirements());
@@ -204,9 +213,19 @@ public final class StreamModelNormalizer {
             String as = en.getValue().attrText("as");
             if (as == null || as.isEmpty())
                 continue;
-            if ("keyBy".equals(ctx.transformTags.get(en.getKey())))
+            String prodTag = ctx.transformTags.get(en.getKey());
+            if ("keyBy".equals(prodTag))
                 throw new IllegalArgumentException("normalize: keyBy " + en.getKey()
                         + " cannot declare as= — keyBy flattens into edge partitioning");
+            // E3 R1 m2 (WI8)：sink 无输出流，as= 无语义
+            if ("sink".equals(prodTag))
+                throw new IllegalArgumentException("normalize: sink " + en.getKey()
+                        + " cannot declare as= — a sink has no output stream");
+            // E3 R1 m3 (WI8)：通道名不得别名 transform id
+            if (ctx.transforms.containsKey(as))
+                throw new IllegalArgumentException("normalize: named stream channel '" + as
+                        + "' collides with a transform id — channel identity must not "
+                        + "alias a node identity");
             String prev = channelProducer.putIfAbsent(as, en.getKey());
             if (prev != null)
                 throw new IllegalArgumentException("normalize: named stream channel '" + as
@@ -223,6 +242,11 @@ public final class StreamModelNormalizer {
                 String as = child.attrText("as");
                 if (as == null || as.isEmpty())
                     continue;
+                // E3 R2 M1 (WI8)：子级通道别名 transform id 立即拒绝
+                if (ctx.transforms.containsKey(as))
+                    throw new IllegalArgumentException("normalize: named stream channel '"
+                            + as + "' collides with a transform id — channel identity "
+                            + "must not alias a node identity");
                 String prev = channelProducer.putIfAbsent(as, en.getKey());
                 if (prev != null)
                     throw new IllegalArgumentException("normalize: named stream channel '" + as
@@ -238,6 +262,11 @@ public final class StreamModelNormalizer {
             if ("keyBy".equals(tag))
                 throw new IllegalArgumentException("normalize: keyBy " + nodeId
                         + " cannot declare input= — keyBy flattens into edge partitioning");
+            // E3 R1 m1 (WI8)：source 是拓扑根——入边（含 input= 绑定派生的合成边）
+            // 是文法错误，builder 面同样拒绝
+            if ("source".equals(tag))
+                throw new IllegalArgumentException("normalize: source " + nodeId
+                        + " cannot declare input= — a source has no upstream");
             String producer = channelProducer.get(input);
             if (producer == null)
                 throw new IllegalArgumentException("normalize: <" + tag + " id=" + nodeId
@@ -336,7 +365,15 @@ public final class StreamModelNormalizer {
                     ctx.resolvedKeyExprs.put(edgeId, keyExpr);
                 }
             } else if (ctx.keyByExprs.containsKey(from)) {
-                // keyBy→Y 边本身丢弃（并入上游展开边）
+                // keyBy→Y 边本身丢弃（并入上游展开边）。E3 R2 M2 (WI8)：该边上声明的
+                // 非 FORWARD 分区会被静默丢弃——typed reject，绝不静默降级
+                String declared = e.attrText("partition", "FORWARD");
+                if (!"FORWARD".equalsIgnoreCase(declared)) {
+                    throw new IllegalArgumentException("normalize: edge " + id
+                            + " (" + from + " -> " + to + ") declares partition=" + declared
+                            + " on a keyBy→consumer edge — keyBy 摊平强制 HASH+keyExpr，"
+                            + "声明的分区被静默丢弃属文法错误");
+                }
             } else {
                 ctx.resolvedEdges.put(id, new String[]{from, to});
             }
@@ -596,6 +633,11 @@ public final class StreamModelNormalizer {
                     spec.setOperatorId(id);
                     spec.getSpec().put("xml", patternNode.xml());
                     spec.setOutput(child.attrText("as"));
+                    // E3 R1 m5 (WI8)：子级 bean 覆盖随声明保留（IR launch 展开面消费；
+                    // 缺省回退节点级 bean）
+                    String childBean = child.attrText("bean");
+                    if (childBean != null && !childBean.isEmpty())
+                        spec.getSpec().put("bean", childBean);
                     ctx.patterns.add(spec);
                 }
                 return;

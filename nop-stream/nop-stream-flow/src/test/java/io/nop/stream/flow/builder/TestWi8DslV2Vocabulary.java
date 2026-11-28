@@ -249,9 +249,7 @@ public class TestWi8DslV2Vocabulary {
     public void multiPatternCepEmitsIndependentChannels() {
         String body = "<transforms>"
                 + "<source id=\"src\" bean=\"srcFn\"/>"
-                + "<timestampsAndWatermarks id=\"ts\">"
-                + "<timestampAssigner>return 0L;</timestampAssigner>"
-                + "</timestampsAndWatermarks>"
+                + "<timestampsAndWatermarks id=\"ts\" watermarkStrategyBean=\"tsStrategy\"/>"
                 + "<keyBy id=\"k\" keyExpr=\"event\"/>"
                 + "<cep id=\"cep-node\">"
                 + "<patterns>"
@@ -269,7 +267,10 @@ public class TestWi8DslV2Vocabulary {
                 new io.nop.stream.flow.builder.InMemoryBeanFunctionResolver()
                         .register("srcFn", new io.nop.stream.flow.testing.TestSourceFunction())
                         .register("selectFn", new io.nop.stream.flow.testing.FirstMatchPatternProcessFunction<>())
-                        .register("sinkFn", (io.nop.stream.core.common.functions.SinkFunction<Object>) v -> { }))
+                        .register("sinkFn", (io.nop.stream.core.common.functions.SinkFunction<Object>) v -> { })
+                        .register("tsStrategy", io.nop.stream.core.common.eventtime.WatermarkStrategy
+                                .<Object>forMonotonousTimestamps()
+                                .withTimestampAssigner((v, ts) -> 0L)))
                 .build();
         assertNotNull(env.buildJobGraph("wi8-multi-cep"),
                 "multi-pattern cep must compile with per-channel consumer binding");
@@ -328,4 +329,146 @@ public class TestWi8DslV2Vocabulary {
                 "each entry outputs its own named channel");
     }
 
+    // ==================== E3 R1 修复钉 ====================
+
+    /** E3 R1 M1：多 pattern cep 的第二通道被 ADVANCED transform（aggregate 等经
+     *  AdvancedTransforms.requireSingleInput）消费——通道优先分支必须生效，
+     *  不得静默绑到第一个 pattern 的输出。 */
+    @Test
+    public void advancedTransformConsumesSecondCepChannel() {
+        String body = "<transforms>"
+                + "<source id=\"src\" bean=\"srcFn\"/>"
+                + "<timestampsAndWatermarks id=\"ts\" watermarkStrategyBean=\"tsStrategy\"/>"
+                + "<keyBy id=\"k\" keyExpr=\"event\"/>"
+                + "<cep id=\"cep-node\">"
+                + "<patterns>"
+                + "<pattern name=\"pat-a\" as=\"alerts-a\" bean=\"selectFn\"/>"
+                + "<pattern name=\"pat-b\" as=\"alerts-b\" bean=\"selectFn\"/>"
+                + "</patterns>"
+                + "</cep>"
+                + "<process id=\"proc-b\" input=\"alerts-b\" bean=\"processFn\"/>"
+                + "<sink id=\"out-b\" bean=\"sinkFn\"/>"
+                + "</transforms>"
+                + "<edges><edge id=\"e0\" from=\"src\" to=\"ts\"/>"
+                + "<edge id=\"e1\" from=\"ts\" to=\"k\"/>"
+                + "<edge id=\"e-cep\" from=\"k\" to=\"cep-node\"/>"
+                + "<edge id=\"e-out\" from=\"proc-b\" to=\"out-b\"/></edges>"
+                + "<patterns>" + PATTERN_A + PATTERN_B + "</patterns>";
+        StreamModel model = parseInline(body);
+        // 通道优先：proc-b（AdvancedTransforms 面）绑定 alerts-b（第二通道）——
+        // 若回退节点级首输出会静默消费 pattern A 的流
+        StreamExecutionEnvironment env = StreamModelDslBuilder.of(model,
+                new io.nop.stream.flow.builder.InMemoryBeanFunctionResolver()
+                        .register("srcFn", new io.nop.stream.flow.testing.TestSourceFunction())
+                        .register("selectFn", new io.nop.stream.flow.testing.FirstMatchPatternProcessFunction<>())
+                        .register("processFn", new io.nop.stream.flow.testing.IdentityProcessFunction<>())
+                        .register("sinkFn", (io.nop.stream.core.common.functions.SinkFunction<Object>) v -> { })
+                        .register("tsStrategy", io.nop.stream.core.common.eventtime.WatermarkStrategy
+                                .<Object>forMonotonousTimestamps()
+                                .withTimestampAssigner((v, ts) -> 0L)))
+                .build();
+        assertNotNull(env.buildJobGraph("wi8-proc-second-channel"),
+                "advanced transform must consume its OWN bound channel");
+    }
+
+    /** E3 R1 M2/m2：builder 面 keyBy/sink 的 as=/input= 绑定 typed fail（与 normalize
+     *  同一裁定——此前仅 normalize 面拒绝）。 */
+    @Test
+    public void builderRejectsKeyByAndSinkNamedBindings() {
+        // normalize 面（同名裁定）
+        IllegalArgumentException ex1 = assertThrows(IllegalArgumentException.class,
+                () -> normalizeBody(keyByAsTransformsXml()));
+        assertTrue(ex1.getMessage().contains("cannot declare input="), ex1::getMessage);
+        // builder 面
+        StreamModel keyByAs = parseInline(keyByAsTransformsXml());
+        io.nop.stream.core.exceptions.StreamException bex1 =
+                assertThrows(io.nop.stream.core.exceptions.StreamException.class,
+                () -> StreamModelDslBuilder.of(keyByAs, resolver(v -> { })).build());
+        assertTrue(String.valueOf(bex1.getParams().get("detail")).contains("not valid on"),
+                () -> "builder must reject keyBy input= binding: " + bex1.getParams());
+
+        StreamModel sinkAs = parseInline(
+                "<transforms>"
+                        + "<source id=\"src\" bean=\"srcFn\"/>"
+                        + "<sink id=\"out\" as=\"c9\" bean=\"sinkFn\"/>"
+                        + "</transforms>"
+                        + "<edges><edge id=\"e0\" from=\"src\" to=\"out\"/></edges>");
+        io.nop.stream.core.exceptions.StreamException bex2 =
+                assertThrows(io.nop.stream.core.exceptions.StreamException.class,
+                () -> StreamModelDslBuilder.of(sinkAs, resolver(v -> { })).build());
+        assertTrue(String.valueOf(bex2.getParams().get("detail")).contains("not valid on"),
+                () -> "builder must reject sink as= binding: " + bex2.getParams());
+    }
+
+    private static String keyByAsTransformsXml() {
+        return "<transforms>"
+                + "<source id=\"src\" as=\"c1\" bean=\"srcFn\"/>"
+                + "<keyBy id=\"k\" keyExpr=\"event\" input=\"c1\"/>"
+                + "<sink id=\"out\" bean=\"sinkFn\"/>"
+                + "</transforms>"
+                + "<edges><edge id=\"e0\" from=\"src\" to=\"k\"/><edge id=\"e1\" from=\"k\" to=\"out\"/></edges>";
+    }
+
+    /** E3 R1 m3：通道名别名 transform id——两 faces 均 typed fail。 */
+    @Test
+    public void channelAliasingTransformIdFailsTyped() {
+        String body = "<transforms>"
+                + "<source id=\"src\" as=\"dup\" bean=\"srcFn\"/>"
+                + "<map id=\"dup\" bean=\"mapFn\"/>"
+                + "<sink id=\"out\" input=\"dup\" bean=\"sinkFn\"/>"
+                + "</transforms>"
+                + "<edges><edge id=\"e0\" from=\"dup\" to=\"out\"/></edges>";
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> normalizeBody(body));
+        assertTrue(ex.getMessage().contains("collides with a transform id"), ex::getMessage);
+        StreamModel model = parseInline(body);
+        assertThrows(io.nop.stream.core.exceptions.StreamException.class,
+                () -> StreamModelDslBuilder.of(model, resolver(v -> { })).build(),
+                "builder face must also reject channel/transform id aliasing");
+    }
+
+    /** E3 R1 m6：IR launch 路径多 pattern 展开端到端——rewriteCepMultiPattern 后
+     *  每 pattern 独立算子，编译产出的顶点数反映展开。 */
+    @Test
+    public void irLaunchExpandsMultiPatternCep() throws Exception {
+        String body = "<transforms>"
+                + "<source id=\"src\" bean=\"srcFn\"/>"
+                + "<timestampsAndWatermarks id=\"ts\" watermarkStrategyBean=\"tsStrategy\"/>"
+                + "<keyBy id=\"k\" keyExpr=\"event\"/>"
+                + "<cep id=\"cep-node\">"
+                + "<patterns>"
+                + "<pattern name=\"pat-a\" as=\"alerts-a\" bean=\"selectFn\"/>"
+                + "<pattern name=\"pat-b\" as=\"alerts-b\" bean=\"selectFn\"/>"
+                + "</patterns>"
+                + "</cep>"
+                + "<sink id=\"out-a\" input=\"alerts-a\" bean=\"sinkFn\"/>"
+                + "<sink id=\"out-b\" input=\"alerts-b\" bean=\"sinkFn\"/>"
+                + "</transforms>"
+                + "<edges><edge id=\"e0\" from=\"src\" to=\"ts\"/>"
+                + "<edge id=\"e1\" from=\"ts\" to=\"k\"/>"
+                + "<edge id=\"e-cep\" from=\"k\" to=\"cep-node\"/></edges>"
+                + "<patterns>" + PATTERN_A + PATTERN_B + "</patterns>";
+        io.nop.core.lang.xml.XNode node = XNode.parse(wrapBody(body));
+        io.nop.stream.flow.builder.InMemoryBeanFunctionResolver beanResolver =
+                new io.nop.stream.flow.builder.InMemoryBeanFunctionResolver()
+                        .register("srcFn", new io.nop.stream.flow.testing.TestSourceFunction())
+                        .register("selectFn", new io.nop.stream.flow.testing.FirstMatchPatternProcessFunction<>())
+                        .register("sinkFn", (io.nop.stream.core.common.functions.SinkFunction<Object>) v -> { })
+                        .register("tsStrategy", io.nop.stream.core.common.eventtime.WatermarkStrategy
+                                .<Object>forMonotonousTimestamps()
+                                .withTimestampAssigner((v, ts) -> 0L));
+        io.nop.stream.core.assembly.AssemblyContext ctx =
+                new io.nop.stream.core.assembly.AssemblyContext(beanResolver::resolve);
+        io.nop.stream.core.jobgraph.JobGraph jobGraph =
+                io.nop.stream.flow.assembly.IrStreamLauncher.compile("wi8-ir-launch-cep", node, ctx);
+        assertNotNull(jobGraph, "IR launch must compile the expanded multi-pattern topology");
+        // 展开形态：src+ts 融合 1 顶点，每 pattern 独立算子+sink 链各 1 顶点；
+        // 展开顶点名携带通道后缀（cep-node@<channel>）
+        assertTrue(jobGraph.getVertices().keySet().stream()
+                        .anyMatch(id -> id.startsWith("cep-node@")),
+                "expanded per-pattern cep vertices must carry channel-suffixed ids, got "
+                        + jobGraph.getVertices().keySet());
+        assertEquals(3, jobGraph.getVertices().size(),
+                "src+ts fuse into one vertex; each expanded pattern chain adds one");
+    }
 }

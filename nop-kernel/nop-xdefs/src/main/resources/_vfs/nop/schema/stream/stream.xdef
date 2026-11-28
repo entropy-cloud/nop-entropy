@@ -247,7 +247,7 @@ StreamModel → StreamGraph → JobGraph → PartitionedPlan → DeploymentPlan
              不复制 source/keyBy 链；stream-dsl-design §3.3）。两种形态互斥 -->
         <cep patternRef="string" xdef:name="StreamCepModel" xdef:ref="StreamTransformModel">
             <patterns xdef:key-attr="name" xdef:body-type="list">
-                <pattern name="!string" as="!string" bean="bean-name"
+                <pattern name="!xml-name" as="!string" bean="bean-name"
                          xdef:name="StreamCepPatternModel"/>
             </patterns>
         </cep>

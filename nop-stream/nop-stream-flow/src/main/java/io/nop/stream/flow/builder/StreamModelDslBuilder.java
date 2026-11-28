@@ -1255,10 +1255,35 @@ public final class StreamModelDslBuilder {
      */
     private List<StreamEdgeModel> resolveNamedBindingEdges(Map<String, StreamTransformModel> byId) {
         Map<String, String> channelProducer = new LinkedHashMap<>();
+        Set<String> transformIds = byId.keySet();
         for (StreamTransformModel t : model.getTransforms()) {
             String as = t.getAs();
+            String input = t.getInput();
+            // E3 R1 M2/m2 (WI8): keyBy flattens into edge partitioning — as=/input=
+            // have no consumer there (same ruling as the normalizer face); a sink has
+            // no output stream, so as= is meaningless and would register a null channel.
+            boolean keyByBinding = t instanceof StreamKeyByModel
+                    && (as != null && !as.isEmpty() || input != null && !input.isEmpty());
+            boolean sinkAs = t instanceof StreamSinkModel && as != null && !as.isEmpty();
+            if (keyByBinding || sinkAs) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, elementDesc(t))
+                        .param(ARG_DETAIL, "as=/input= named-stream bindings are not valid on "
+                                + "<keyBy> (flattens into edge partitioning) or <sink> "
+                                + "(no output stream)")
+                        .loc(t.getLocation());
+            }
             if (as == null || as.isEmpty())
                 continue;
+            // E3 R1 m3: channel name aliasing a transform id would be silently
+            // overwritten in the stream registry depending on build order — reject.
+            if (transformIds.contains(as)) {
+                throw new StreamException(ERR_STREAM_DUPLICATE_ID)
+                        .param(ARG_ELEMENT, "named stream channel '" + as + "'")
+                        .param(ARG_DETAIL, "channel name collides with a transform id — "
+                                + "channel identity must not alias a node identity")
+                        .loc(t.getLocation());
+            }
             String prev = channelProducer.putIfAbsent(as, t.getId());
             if (prev != null) {
                 throw new StreamException(ERR_STREAM_DUPLICATE_ID)
@@ -1276,6 +1301,15 @@ public final class StreamModelDslBuilder {
             for (io.nop.stream.flow.model.StreamCepPatternModel child :
                     ((StreamCepModel) t).getPatterns()) {
                 String as = child.getAs();
+                // E3 R2 M1 (WI8)：子级通道别名 transform id 会在 registry 里按构建序
+                // 静默覆盖（与节点级 as 同一危害）——立即拒绝
+                if (transformIds.contains(as)) {
+                    throw new StreamException(ERR_STREAM_DUPLICATE_ID)
+                            .param(ARG_ELEMENT, "named stream channel '" + as + "'")
+                            .param(ARG_DETAIL, "channel name collides with a transform id — "
+                                    + "channel identity must not alias a node identity")
+                            .loc(t.getLocation());
+                }
                 String prev = channelProducer.putIfAbsent(as, t.getId());
                 if (prev != null) {
                     throw new StreamException(ERR_STREAM_DUPLICATE_ID)
@@ -1320,6 +1354,20 @@ public final class StreamModelDslBuilder {
                         .loc(t.getLocation());
             }
             String edgeId = usedEdgeIds.add(input) ? input : input + "@" + t.getId();
+            // E3 R2 m6 (WI8)：派生 id 撞上已声明边 id = 专用 typed fail（与 normalize
+            // 面同一语义，不落到泛化 DUPLICATE_ID 弱诊断）
+            if (model.getEdges() != null) {
+                for (StreamEdgeModel declared : model.getEdges()) {
+                    if (declared.getId().equals(edgeId)) {
+                        throw new StreamException(ERR_STREAM_DUPLICATE_ID)
+                                .param(ARG_ELEMENT, "derived named-binding edge '" + edgeId + "'")
+                                .param(ARG_DETAIL, "derived edge id collides with declared edge '"
+                                        + declared.getId() + "' (" + declared.getFrom() + " -> "
+                                        + declared.getTo() + ")")
+                                .loc(t.getLocation());
+                    }
+                }
+            }
             StreamEdgeModel e = new StreamEdgeModel();
             e.setId(edgeId);
             e.setFrom(producer);
@@ -2078,8 +2126,19 @@ public final class StreamModelDslBuilder {
                         .param(ARG_DETAIL, "a BROADCAST edge declares no keyExpr — broadcast "
                                 + "routes every record to every target subtask")
                         .loc(e.getLocation());
-                // WI8: BROADCAST without keyExpr is now SUPPORTED (optional broadcast) —
+            } else if (p == PartitionPolicy.BROADCAST
+                    && byId.get(e.getFrom()) instanceof StreamKeyByModel) {
+                // E3 R1 m4 (WI8): a BROADCAST edge whose producer is a keyBy node drops
+                // the keyed routing semantics (broadcast() rebuilds a plain stream view)
+                // — typed reject, never a silent downgrade. WI8: BROADCAST without
+                // keyExpr on a non-keyed producer is SUPPORTED (optional broadcast) —
                 // applied by applyEdgePartition's broadcast branch.
+                throw new StreamException(ERR_STREAM_EDGE_PARTITION_UNSUPPORTED)
+                        .param(ARG_EDGE_ID, e.getId()).param(ARG_PARTITION, p)
+                        .param(ARG_DETAIL, "BROADCAST edge out of <keyBy id='" + e.getFrom()
+                                + "'> would drop the keyed routing semantics — declare the "
+                                + "broadcast on a non-keyed producer")
+                        .loc(e.getLocation());
             } else if (e.getKeyExpr() != null) {
                 throw new StreamException(ERR_STREAM_EDGE_KEY_EXPR_WITHOUT_HASH)
                         .param(ARG_EDGE_ID, e.getId())
@@ -2283,7 +2342,16 @@ public final class StreamModelDslBuilder {
         // each output under its channel name — an input= consumer binds to its OWN
         // pattern's stream, not the producer's first output.
         if (t.getInput() != null && streamRegistry.containsKey(t.getInput())) {
-            return (DataStream<?>) streamRegistry.get(t.getInput());
+            Object channel = streamRegistry.get(t.getInput());
+            // E3 R2：与 AdvancedTransforms 变体同一类型守卫（null/非流注册项 typed fail）
+            if (!(channel instanceof DataStream)) {
+                throw new StreamException(ERR_STREAM_UPSTREAM_NULL)
+                        .param(ARG_ELEMENT, elementDesc(t))
+                        .param(ARG_DETAIL, "named channel '" + t.getInput()
+                                + "' resolved to a non-stream registry entry")
+                        .loc(t.getLocation());
+            }
+            return (DataStream<?>) channel;
         }
         if (upstreamIds.size() != 1) {
             throw new StreamException(ERR_STREAM_INVALID_ARG)

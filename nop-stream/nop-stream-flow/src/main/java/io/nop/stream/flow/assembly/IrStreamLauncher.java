@@ -91,6 +91,9 @@ public final class IrStreamLauncher {
         // WI6 join decomposition: rewrite join nodes into per-edge tap form before
         // compilation (the tap nodes resolve via the flow joinSideTag resolver).
         ir = FlowKindResolvers.rewriteJoin(ir);
+        // WI8 multi-pattern cep expansion: one <cep> with N patterns becomes N
+        // per-pattern cep nodes sharing the upstream chain (launch-time rewrite).
+        ir = FlowKindResolvers.rewriteCepMultiPattern(ir);
         AssemblyContext launchCtx = decorating(ctx);
         // bind compiled functions onto the DECORATED context (it wraps, not shares,
         // the caller's functionById/patternXml maps)
