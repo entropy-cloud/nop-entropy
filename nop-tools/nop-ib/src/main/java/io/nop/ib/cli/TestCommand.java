@@ -867,7 +867,12 @@ public final class TestCommand {
         debug("rerun-gate [" + module.getArtifactId() + "] exit="
                 + fork.exitCode() + " classes=" + (classes == null ? "null" : classes.size())
                 + " failures=" + fork.summary().get("failures"));
-        if (fork.exitCode() == 1 && classes != null && !classes.isEmpty()) {
+        // Per-class worker isolation (workerMaxClasses=1) already gives each class
+        // a fresh JVM: there is no cross-class state to re-verify, and forcing all
+        // classes into one fresh fork here would reintroduce the heap accumulation
+        // that the isolation was chosen to avoid.
+        boolean perClassIsolation = workerMaxClasses(engine) == 1;
+        if (!perClassIsolation && fork.exitCode() == 1 && classes != null && !classes.isEmpty()) {
             long rerunCap = Long.getLong("nop.ib.moduleRerunTimeoutSeconds", 1800);
             // wave7 E1 experiment switch (default off): failed-only subset rerun.
             // Semantics: rerun ONLY the failed classes fresh; if the subset fails,
