@@ -447,10 +447,21 @@ public final class JUnitWorkerPool {
             }
             if (process == null)
                 return;
-            // async teardown: closing stdin makes the worker loop exit; force-kill
-            // races are fine. NEVER wait here — sequential waitFor(5s) per worker
-            // turned teardown into a 75s stall for a 15-worker pool.
-            Thread reaper = new Thread(process::destroyForcibly, "nop-ib-worker-reaper");
+            // async teardown: closing stdin makes the worker loop exit. Give it a
+            // short grace period to flush the already-produced result line before
+            // force-killing — an immediate destroyForcibly raced the protocol pump
+            // and turned normal per-class retirement into "worker died while running".
+            // Never wait on the caller thread (a sequential 5s wait per worker used
+            // to stall teardown for 75s).
+            Thread reaper = new Thread(() -> {
+                try {
+                    if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS))
+                        process.destroyForcibly();
+                } catch (InterruptedException e) {
+                    process.destroyForcibly();
+                    Thread.currentThread().interrupt();
+                }
+            }, "nop-ib-worker-reaper");
             reaper.setDaemon(true);
             reaper.start();
         }
