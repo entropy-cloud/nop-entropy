@@ -33,6 +33,8 @@ public final class JUnitWorkerPool {
     private final List<String> resetters;
     private final int workers;
     private final int maxClassesPerWorker;
+    /** per-job watchdog window; project-configurable so loaded hosts do not lose workers */
+    private final long forkTimeoutMs;
     private final List<String> warnings = new ArrayList<>();
     private List<String> cmdPrefix;
     private final java.util.Set<Worker> created =
@@ -40,13 +42,15 @@ public final class JUnitWorkerPool {
 
     public JUnitWorkerPool(IbModel model, IbModule module,
                            ClasspathMaterializer.Materialized classpath,
-                           List<String> resetters, int workers, int maxClassesPerWorker) {
+                           List<String> resetters, int workers, int maxClassesPerWorker,
+                           long forkTimeoutMs) {
         this.model = model;
         this.module = module;
         this.classpath = classpath;
         this.resetters = resetters == null ? List.of() : resetters;
         this.workers = Math.max(1, workers);
         this.maxClassesPerWorker = Math.max(1, maxClassesPerWorker);
+        this.forkTimeoutMs = forkTimeoutMs > 0 ? forkTimeoutMs : 300_000;
     }
 
     public JUnitForkExecutor.ForkResult run(List<String> classes) {
@@ -587,9 +591,6 @@ public final class JUnitWorkerPool {
     private static java.time.Duration defaultForkTimeout() {
         return java.time.Duration.ofSeconds(Long.getLong("nop.ib.forkTimeoutSeconds", 300));
     }
-
-    private static long forkTimeoutMs =
-            Long.getLong("nop.ib.forkTimeoutSeconds", 300) * 1000;
 
     /** worker must say hello within this window or spawn fails (crash at boot) */
     private static final long WORKER_HELLO_TIMEOUT_MS =

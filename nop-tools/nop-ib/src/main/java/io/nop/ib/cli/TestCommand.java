@@ -842,7 +842,7 @@ public final class TestCommand {
         try {
             pool = new io.nop.ib.junit.JUnitWorkerPool(
                     engine.model(), module, cp, resetters, workerCount,
-                    workerMaxClasses(engine));
+                    workerMaxClasses(engine), forkTimeoutMs(engine));
             fork = pool.run(classes);
         } catch (NopIbException e) {
             // worker setup unsatisfiable (e.g. no JUnit engine on the classpath —
@@ -1026,6 +1026,23 @@ public final class TestCommand {
         }
         run.exitCode = fork.exitCode() == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
         return run;
+    }
+
+    /** project-level watchdog window (ms); nop-ib.config.json test.forkTimeoutSeconds */
+    private static long forkTimeoutMs(IbEngine engine) {
+        Path cfg = engine.getRepoRoot().resolve("nop-ib.config.json");
+        if (Files.isRegularFile(cfg)) {
+            try {
+                Map<String, Object> root = JsonIn.asMapOrEmpty(
+                        JsonIn.silentParse(Files.readString(cfg, StandardCharsets.UTF_8)));
+                Object test = root.get("test");
+                if (test instanceof Map<?, ?> tm && tm.get("forkTimeoutSeconds") instanceof Number n)
+                    return n.longValue() * 1000;
+            } catch (Exception ignored) {
+                // fall through to default
+            }
+        }
+        return Long.getLong("nop.ib.forkTimeoutSeconds", 300) * 1000;
     }
 
     private static int workerMaxClasses(IbEngine engine) {
