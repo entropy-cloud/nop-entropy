@@ -1,6 +1,7 @@
 # 2598 nop-devtools-gateway WI3——capture.upload / baseline.get/put 归档落地：文件系统存档 SPI + 脱敏终检 + ffmpeg 转码钩子 + 视觉基线版本化
 
-> Plan Status: active
+> Plan Status: completed
+> Completed: 2026-11-28
 > Last Reviewed: 2026-11-28
 > Source: nop-chaos-flux 仓库 docs/research/2026-11-17-flux-debugger-roadmap.md M6 任务 4（归档）；总体设计 §10.1（store/ SessionStore）；截图与媒体采集专章 §6（脱敏）、§8（视觉基线）、§9（归档）；M0 冻结协议 screenshot-result / dev-session / visual-baseline schema
 > Related: 2594-nop-devtools-gateway-wi1.md（WI1——本 plan 替换其 `capture.upload` / `baseline.get` / `baseline.put` 三方法的快速失败留置（`ERR_DEVTOOLS_METHOD_NOT_IMPLEMENTED`））；2597-nop-devtools-gateway-wi2.md（completed）
@@ -91,27 +92,50 @@ Exit Criteria:
 
 ### Phase 3 - Closure
 
-Status: planned
+Status: completed
 Targets: plan、daily log
 
-- [ ] `./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` 全绿 + java-lint gate 0 diagnostics
-- [ ] 独立子 agent closure audit 并回写证据
+- [x] `./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` 全绿 + java-lint gate 0 diagnostics
+- [x] 独立子 agent closure audit 并回写证据
 
 Exit Criteria:
 
-- [ ] Closure Gates 全勾选 + `check-plan-checklist.mjs --strict` exit 0
+- [x] Closure Gates 全勾选 + `check-plan-checklist.mjs --strict` exit 0
+
+## Draft Review Record
+
+- dispatch review to 独立子 agent（对抗性 draft review，2026-11-28）
+- iteration 1：**rejected**——B1–B4（三方法 params/result 设计与 frozen M0 definitions 不匹配：扁平 params / `{mediaId,url}` / `{ok}` / get 仅 key 无 version / 版本字段无处表达）+ M1（bytes 无大小上限 DoS 面）+ M2（脱敏扫描序列化形态未裁定）+ M3（put 并发竞态未裁定）+ M4（ffmpeg 测试判别性不足）+ N1（WI1 留置表述与代码不符）+ N2（null 分支分工）+ N3（blob id 与 M0 hash 关系）+ N4（错误码命名模式提示）。
+- 修订：B1–B4 = 全部改为 frozen 形状内实现（扁平 params 校验、`{mediaId,url:"archive://"}`、put `{ok}`、get 仅 latest；版本链/转码态下沉模块内存档元数据，零 schema 变更）；M1 = `maxUploadBytes`（默认 32MB）+ 新错误码 UPLOAD_TOO_LARGE；M2 = 字符串叶子值递归扫描裁定；M3 = 同步块 + 原子版本自增；M4 = fake transcoder 三分支注入 + 探测分支断言；N1–N3 = 表述/裁定修正。Plan Status → active。
+
+## Closure
+
+> Completed: 2026-11-28
+
+Status Note: 本 plan 三方法在 frozen M0 definitions 内实现（draft review B1–B4 修订裁定，零 schema 变更）；Phase 1–3 全部完成。前置 closure audit（独立子 agent，commit f06bd7d068 基线）PASS，findings A1–A3 已修缮（A1 转码三分支 fake 用例补齐 + 探测分支断言、A2 措辞随 A1 收敛、A3 matchedRule param 断言补齐）+ import 分组机械归位；修缮后 54/54 复跑绿。
+
+Closure Audit Evidence:
+
+Reviewer / Agent: 独立子 agent closure audit（对抗性全文审计，Phase 3 前置轮；draft review 亦为独立子 agent iteration 1 rejected → 修订）
+
+Evidence:
+- `./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` exit 0（54/54，A1–A3 修缮后复跑；audit 实测 52/52 于修缮前基线）；
+- `ai-dev/tools/run-java-lint.sh nop-dev-tools/nop-devtools-gateway` → gate rules 0 diagnostics（修缮前后均 0）；
+- M6 验收负向面：TestArchiveEndToEnd 步骤 2（userAgent 叶子值 `password=…` → redaction-blocked 经真实 handler）；
+- 协议零变更：WI3 两 commit 对 src/test/resources/protocol/ diff 为空；模块 schema/fixtures 与 flux 仓库语义逐定义一致（audit 实测 SAME×6 + JSON identical；字节差异为 2597 期间既有格式排序，非本 plan 引入）；
+- 非 Goal 面零侵入：`git diff 6313cf6ce4..HEAD --stat -- nop-api-core nop-core nop-biz nop-graphql-core` 为空（audit 核对）。
 
 ## Closure Gates
 
-- [ ] 行为/契约结果达成：capture.upload（screenshot + dev-session）/ baseline.put/get 最新版本返回 / redaction 负向拒绝端到端全链测试绿
-- [ ] 转码不可用诚实标记路径有判别性测试（无静默跳过）
-- [ ] M0 协议红线核对完成：三方法校验走既有 definitions；若有缺口已按红线回写并登记
-- [ ] 无被静默降级的 in-scope defect / contract gap（对象存储/DB 为显式 Non-Goal + successor，非静默）
-- [ ] owner docs：`ai-dev/design/devtools-gateway-wi3-decisions.md` 已落档（SPI 边界、FS 默认实现语义、脱敏扫描范围显式化、转码诚实标记）
-- [ ] `./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` exit 0
-- [ ] import 分组规范符合（io.nop.* → java.* → static，组间空行）
-- [ ] 独立子 agent closure audit 完成并回写 plan Closure 段证据
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2598-nop-devtools-gateway-wi3.md --strict` exit 0
+- [x] 行为/契约结果达成：capture.upload（screenshot + dev-session）/ baseline.put/get 最新版本返回 / redaction 负向拒绝端到端全链测试绿
+- [x] 转码不可用诚实标记路径有判别性测试（无静默跳过）
+- [x] M0 协议红线核对完成：三方法校验走既有 definitions；若有缺口已按红线回写并登记
+- [x] 无被静默降级的 in-scope defect / contract gap（对象存储/DB 为显式 Non-Goal + successor，非静默）
+- [x] owner docs：`ai-dev/design/devtools-gateway-wi3-decisions.md` 已落档（SPI 边界、FS 默认实现语义、脱敏扫描范围显式化、转码诚实标记）
+- [x] `./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` exit 0
+- [x] import 分组规范符合（io.nop.* → java.* → static，组间空行）
+- [x] 独立子 agent closure audit 完成并回写 plan Closure 段证据
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2598-nop-devtools-gateway-wi3.md --strict` exit 0
 
 ## Deferred But Adjudicated
 
@@ -128,11 +152,3 @@ Exit Criteria:
 - Why Not Blocking Closure: 服务端保留策略依赖宿主部署与合规要求，前端侧 LRU 已在 M5 交付。
 - Successor Required: yes
 - Successor Path: 宿主集成 WI
-
-## Closure
-
-## Draft Review Record
-
-- dispatch review to 独立子 agent（对抗性 draft review，2026-11-28）
-- iteration 1：**rejected**——B1–B4（三方法 params/result 设计与 frozen M0 definitions 不匹配：扁平 params / `{mediaId,url}` / `{ok}` / get 仅 key 无 version / 版本字段无处表达）+ M1（bytes 无大小上限 DoS 面）+ M2（脱敏扫描序列化形态未裁定）+ M3（put 并发竞态未裁定）+ M4（ffmpeg 测试判别性不足）+ N1（WI1 留置表述与代码不符）+ N2（null 分支分工）+ N3（blob id 与 M0 hash 关系）+ N4（错误码命名模式提示）。
-- 修订：B1–B4 = 全部改为 frozen 形状内实现（扁平 params 校验、`{mediaId,url:"archive://"}`、put `{ok}`、get 仅 latest；版本链/转码态下沉模块内存档元数据，零 schema 变更）；M1 = `maxUploadBytes`（默认 32MB）+ 新错误码 UPLOAD_TOO_LARGE；M2 = 字符串叶子值递归扫描裁定；M3 = 同步块 + 原子版本自增；M4 = fake transcoder 三分支注入 + 探测分支断言；N1–N3 = 表述/裁定修正。Plan Status → active。

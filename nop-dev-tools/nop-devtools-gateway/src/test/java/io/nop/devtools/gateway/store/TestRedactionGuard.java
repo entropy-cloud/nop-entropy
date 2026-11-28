@@ -11,6 +11,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,9 +33,10 @@ class TestRedactionGuard {
         inner.put("note", "contains secret-abc123 in text");
         Map<String, Object> payload = new HashMap<>();
         payload.put("logs", List.of(inner));
-        Exception e = assertThrows(Exception.class, () -> guard.checkTextSurface(payload));
-        assertTrue(String.valueOf(e.getMessage()).contains("secret-\\w+")
-                || e.getStackTrace().length > 0); // 错误抛出即可——param 断言在 e2e 面
+        io.nop.api.core.exceptions.NopException e = assertThrows(
+                io.nop.api.core.exceptions.NopException.class, () -> guard.checkTextSurface(payload));
+        assertEquals("nop.err.devtools.redaction-blocked", e.getErrorCode());
+        assertNotNull(e.getParam("matchedRule")); // A3 修缮：命中规则名确实随错误 param 携带
     }
 
     /** M6 验收负向面：漏配规则（明文 regex 不匹配转义态构造）→ 放行。 */

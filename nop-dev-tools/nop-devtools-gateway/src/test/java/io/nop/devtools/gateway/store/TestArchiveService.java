@@ -42,7 +42,7 @@ class TestArchiveService {
         assertTrue(String.valueOf(e).contains("too-large") || String.valueOf(e).contains("upload"));
     }
 
-    /** M4 裁定：fake transcoder 注入覆盖 TRANSCODED / FAILED / SKIPPED 三分支元数据面。 */
+    /** M4 裁定：fake transcoder 注入覆盖三分支元数据面（本用例 FAILED；TRANSCODED/SKIPPED 见下两用例）。 */
     @Test
     void videoTranscodeStatusLandsInMetadata() {
         FileSystemArchiveStore store = new FileSystemArchiveStore(tempDir);
@@ -80,5 +80,51 @@ class TestArchiveService {
         Map<String, Object> latest = library.latest("fp-vp-step");
         assertEquals("archive://r4", latest.get("imageRef")); // 最新条目
         assertThrows(Exception.class, () -> library.latest("never-put")); // N2：显式 NOT_FOUND
+    }
+
+    /** M4（A1 修缮）：TRANSCODED 分支——fake 返回产物路径，元数据状态 TRANSCODED。 */
+    @Test
+    void transcodeTranslatedStatusLandsInMetadata() {
+        FileSystemArchiveStore store = new FileSystemArchiveStore(tempDir);
+        MediaTranscoder fake = new MediaTranscoder() {
+            @Override
+            public Result transcodeWebmToMp4(Path source, Path targetDir) {
+                return new Result(Status.TRANSCODED, null, targetDir.resolve("out.mp4"));
+            }
+
+            @Override
+            public boolean available() {
+                return true;
+            }
+        };
+        ArchiveService service = new ArchiveService(store, new RedactionGuard(null), fake, 1 << 20);
+        Map<String, Object> result = service.captureUpload(
+                uploadParams("video", "video/webm", "fake-webm".getBytes()));
+        Map<?, ?> transcode = (Map<?, ?>) store.readMetadata(String.valueOf(result.get("url"))).get("transcode");
+        assertEquals("TRANSCODED", transcode.get("status"));
+        assertEquals("", transcode.get("reason"));
+    }
+
+    /** M4（A1 修缮）：SKIPPED 分支——ffmpeg 不可达（IOException 路径），元数据状态 SKIPPED + reason。 */
+    @Test
+    void transcodeSkippedStatusLandsInMetadata() {
+        FileSystemArchiveStore store = new FileSystemArchiveStore(tempDir);
+        MediaTranscoder fake = new MediaTranscoder() {
+            @Override
+            public Result transcodeWebmToMp4(Path source, Path targetDir) {
+                return Result.skipped("ffmpeg-unavailable: IOException");
+            }
+
+            @Override
+            public boolean available() {
+                return true; // available 探测与 exec 期失败是两个时点（ArchiveService 以 available 门控）
+            }
+        };
+        ArchiveService service = new ArchiveService(store, new RedactionGuard(null), fake, 1 << 20);
+        Map<String, Object> result = service.captureUpload(
+                uploadParams("video", "video/webm", "fake-webm".getBytes()));
+        Map<?, ?> transcode = (Map<?, ?>) store.readMetadata(String.valueOf(result.get("url"))).get("transcode");
+        assertEquals("SKIPPED", transcode.get("status"));
+        assertEquals("ffmpeg-unavailable: IOException", transcode.get("reason"));
     }
 }
