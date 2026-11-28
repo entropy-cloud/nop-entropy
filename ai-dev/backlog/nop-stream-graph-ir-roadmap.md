@@ -1,6 +1,6 @@
 # nop-stream 图 IR 与装配层落地 roadmap
 
-> Last updated: 2026-11-28（WI3/WI4 收口 + M1 done：E3 双轮共识 0B/0 未修复 Major；hashFace ir-fp-4 + 血缘身份 + 恢复门 fail-closed；WI6 checkpoint 声明语义接通——participant/state 双向校验、tableId 双路径消费）
+> Last updated: 2026-11-28（WI3/WI4/WI8 收口 + M1 done：E3 双轮共识 0B/0 未修复 Major；hashFace ir-fp-4 + 血缘身份 + 恢复门 fail-closed；WI6 checkpoint 声明语义接通——participant/state 双向校验、tableId 双路径消费）
 > 位置：ai-dev/backlog/。状态块使用 `- WI<n> 名称: `status``；里程碑使用 `- ★ **里程碑：名称**：`status``。状态行不放嵌套括注，验收详情见状态块后的表格。
 > 设计权威：`ai-dev/design/nop-stream/graph-ir-and-builder-design.md`（规范性，本文档不复制其契约，只做执行拆分）。
 > 证据与分析底账：`ai-dev/analysis/2026-11/2026-11-24-nop-stream-design-deep-analysis.md`（E1–E17 + D1–D11）。
@@ -25,7 +25,7 @@
 - WI5 StreamJobBuilder 唯一装配点 + 算子 Provider 化: `done`
 - WI6 执行路径切换至 IR 驱动、差分钉后摘除旧路径: `planned`
 - WI7 边 schema 构建期校验: `done`
-- WI8 DSL v2 词汇表: `todo`
+- WI8 DSL v2 词汇表: `done`
 - WI9 SQL 声明编译经 XNode 与统一 normalize 接入 GraphIR: `done`
 - WI10 全量收口与门禁固化: `todo`
 - ★ **里程碑：M1 IR 成为事实源**（解锁条件见下表）：`done`
@@ -44,7 +44,7 @@
 | WI5 | Provider 契约、`StreamJobBuilder`、声明式 shardable 能力与 `PerSubtaskFactory` 已落地；通用 `copyForSubtask` 主代码命中为零。window/join/cep 的 flow resolver 归 WI6/WI10；CEP Provider 专用序列化 helper 与 `SHAREABLE_LEAF_POOL` 的逐 subtask 隔离、不可变叶子证明或删除由产品 WI24 唯一验收，不在 WI5/WI6/WI10 重复立项。计划 build 只消费声明，subtask setup 才实例化。Phase 4 契约重开后的最终 Provider/并行度证据由 WI10 重验，失败则本 WI 回退 planned。 |
 | WI6 | S-A—S-D 与 S-E1 已落地，S-E2 未完成。阻断项：Provider 顶点远程部署/region 重启未完全迁移；coordinator/本地/TM 恢复已部分接线但统一 IR 门尚未验收；CheckpointPlanBuilder 仍从 live chain/StreamComponents 自动发现 participant/state mapping；`StreamJobBuilder.sourceProvider` 仍向 `StreamSourceOperator` 传 null，丢失 normalize 已保留的 `params.tableId`；runtime 测试引用已删除类。完成要求全部消费者经 Provider；CheckpointPlan 的物理布局可派生自 PartitionedPlan，participant/commit/state 语义必须来自 GraphIR/Provider 声明，live 发现仅作双向校验且差异 fail-closed；legacy builder 与 IR 声明校验矩阵对齐；source tableId 在 bean 与 connector-function 两条 Provider 路径均被消费并保持值级元数据优先；union 保留逐输入分区；keyBy 扇出按 downstream id 排序、冲突 fail-fast、边元数据完整；只编译 sink 可达子图；identity/enumerator/2PC 消费 IR；requirements、source/sink 实际能力声明与 processing guarantee 在 assembly/runtime 被消费并双向校验，严格语义不满足即拒绝；旧 `StreamModel`/`StreamComponents` requirements 只能投影自 IR，不得成为第二校验源；远程/region/runtime test-compile 回归绿。 |
 | WI7 | edge schema 属性与 `StreamEdgeSchemaValidator` 已双入口挂载；incompat/dangling/one-sided/compatible 测试入库，无 schema 管道行为不变。E3 两轮对抗审查已闭合。Phase 3 状态声明/normalize 契约重开后的 builder/IR 双入口证据由 WI10 重验，失败则本 WI 回退 planned。 |
-| WI8 | 交付 `as`/`input` 命名流绑定、CEP 多 pattern 多输出、source 连接器体改 `script`、可选 broadcast；fraud-s1 多输出 CEP 链数 4→1 且行为差分一致；Delta 插入节点不触碰位置性边 id。 |
+| WI8 | **2026-11-28 收口**：`as`/`input` 命名流绑定（builder/normalize 双通路同语义，冲突全 typed fail，Delta 插入不触碰通道身份正例钉）；source 连接器体 `<script>`（同义互斥）；可选 broadcast（pending-partitioning + PartitionPolicyAware 声明面 + 链边界，keyBy 生产者 typed reject）；CEP 多 pattern 多输出（`<cep>` 双形态、共享上游、builder+IR launch 双路径，launch 时 rewriteCepMultiPattern 展开）；fraud-s1 CEP 链 4→1（4 子声明 + 恒等 tap），全 fraud S1 套件绿 = 行为差分一致。E3 双轮共识：R1 0B/2M/7m、R2 0B/4M/4m 全修复。 |
 | WI9 | `<sql>` 节点形态 SPI 与 `TestSqlIrLaunchE2E` 的 normalize → IR launch → sink 证据已落地；`SqlIrExpander` 当前只扫描 `<stream>` 直接子节点，漏掉 `<transforms>` 内的 `<sqlTransform>`，随后 normalizer typed fail。完成门：修复发现路径，并用真实编译器证明 `<sqlTransform> → SqlIrExpander → normalize → IR launch → sink`，覆盖片段终态接线、fan-out 与 typed fail-fast；legacy SQL 187 测试不能替代该证据。 |
 | WI10 | 全量构建测试绿；Provider 消费者访问门与远程/TM/region/checkpoint/2PC/enumerator 覆盖齐；legacy/IR 声明校验矩阵对齐；IR source tableId 发射与值级元数据优先回归绿；真实 schema 语料覆盖不兼容/悬空/合法投影；hashFace 按 design §3.3 逐字段核对，包含 patterns、按 kind 的结构参数、source/sink 能力与恢复/提交参数、requirements、稳定排序的节点状态名引用及三入口完整 stateDecls；顶层 stateDecls 仅投影 name/kind/keySchema/valueSchema，TTL 不参与；仅改 TTL、连接地址或凭据指纹不变，改 state schema、join window/timeout、pattern、topic/分区、起始 offset 或 ledger namespace 指纹变；缺 durable state 声明或需求/能力契约 typed fail；`StreamRequirement` 全枚举、三入口生产方与 assembly/runtime 消费方逐项有正反例；新增影响状态布局或部署合法性的字段必须升位；文档与独立 closure audit 收口。 |
 
