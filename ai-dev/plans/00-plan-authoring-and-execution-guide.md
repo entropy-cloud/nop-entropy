@@ -528,9 +528,56 @@ Follow-up:
 
 正确做法：**evidence 必须写入 plan 文件的 `Closure` 段落**。如果 evidence 没有写入 plan 文件，等于 closure audit 没有完成。不允许"口头确认了但没记录"的情况。
 
+## Parallel Fast Execution (Opt-In)
+
+**仅在用户显式要求并行快跑时启用**（可带并发预算 N；用户指定的 N 永远优先，不设上限，10 也照跑）。未要求时维持默认的逐计划 draft → review → execute → closure audit 串行节奏。本节只放宽时间上的串行，不放宽任何独立性、验证与 closure 规则。
+
+### 独立性按角色判定，不按时间判定
+
+- **同角色批量**：一个独立子 agent 一轮可 review 多份 plan draft（逐 plan 出 Blocker/Major/pass）；一个独立子 agent 一轮可对多个已完成计划做 closure audit，前提是它没有执行过其中任何一个。同一计划的 draft reviewer、executor、closure auditor 仍是三个不同 agent（AGENTS.md Plan Execution 规则 4 不变）。
+- **阶段流水线**：不同计划可同时处于不同阶段——计划 A 在 execute 时，计划 B 可在 draft review，计划 C 可在起草。每计划审查轮次预算（至多 2 轮）不变。
+- **批量 draft**：一个 agent 可一次起草多份 plan，或多 agent 并行起草；每份 plan 仍须独立走对抗性审查。
+
+### 并行执行的前置门
+
+两个计划的 executor 可同时运行，仅当全部满足：
+
+1. 依赖计划已完成且其代码已合入本 worktree 的基线（不在旧基线上验证出假绿）。
+2. 交付文件集不相交（按各 plan 的 Targets 声明核对；`ai-dev/plans/` 下各自的 plan 文件天然不相交）。
+3. 都不触碰同一 Protected Area（plan-first/ask-first 约束按 AGENTS.md 不变，并行不降低审批等级）。
+4. 验证命令不绑定固定端口、不写 worktree 外共享状态；否则这些计划的验证运行串行。
+
+**构建验证一律走 nop-ib 服务**（AGENTS.md Commands 规则不变）：服务对同项目自动串行排队，因此并行 executor 的 `check`/`compile` 不会互相踩踏，但吞吐受队列限制——并发收益主要来自 draft/review/audit 阶段与"非构建执行时间"的流水线化。
+
+### Worktree 与共享面
+
+- 文件集不相交的计划默认在**同一个 worktree** 并行执行即可（git 工作区由 nop-git skill 纪律约束）；若计划体量大或需要隔离，按 nop-git skill 的 worktree 规则给每个并行计划切独立 worktree/分支，由 coordinator 按完成顺序合回。
+- **共享面单点串行写**：roadmap 的 `Work Item Status` 块勾选、`ai-dev/logs/{year}/{month}-{day}.md` 顶部追加、`docs-for-ai/INDEX.md` 更新，全部由 coordinator 在验收后串行写入；任何 executor/子 agent 不直接改共享面。daily log 顶部追加在并发下极易互相覆盖，是串行化的首要原因。
+- 交付 commit：一计划一提交（Bug Fix Test Coverage、docs 更新随各自计划提交），由 coordinator 串行执行；禁止把两个计划的产物混进一个 commit。
+
+### Coordinator 调度循环
+
+coordinator 维护 `plan → stage ∈ {draft, review, execute, closure-audit, done}` 状态表，每轮：
+
+1. 把所有可调度的 stage 派发出去，直到并发预算 N 用满。
+2. 每个派发结果返回后立即推进该 plan 的 stage 并重算可调度集。
+3. 验收后：勾选对应 roadmap WI、更新共享面、按计划串行提交，然后该 plan 才算 `done`。
+
+### 降级规则
+
+降并发，不降证据：
+
+- **限流/子 agent 错误**：N 减半；失败的 plan 单独重试该 stage，其余计划不受影响。
+- **review/closure audit 不通过**：该 plan 退出流水线进入修复轮（轮次预算不变），其他计划继续占各自 stage。
+- **发现文件集重叠**：后派发的 executor 在下一个边界停止、丢弃其未提交改动（若已有分支则连同中间 commit 一起废弃，不做部分合并），两计划串行化后从干净状态重启该 stage。
+- **撞 Protected Area 审批**：该计划按 plan-first/ask-first 挂起等待，流水线绕过它继续。
+
+N 降到 1 时自然退化回默认串行流程，按本指南其余规则收尾。
+
 ## Practical Rule
 
 计划不需要写得很长，但必须一眼看清 3 件事：
+
 
 - 当前 baseline 是什么。
 - phase 到哪一步了。

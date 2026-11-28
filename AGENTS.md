@@ -44,6 +44,7 @@
 | 执行特定类型任务（按 runbook） | `docs-for-ai/03-runbooks/README.md` | 对应 runbook 文件 |
 | 新增模块或修改包结构 | `docs-for-ai/01-repo-map/module-groups.md` | `docs-for-ai/01-repo-map/domain-module-pattern.md` |
 | Draft, execute, or audit a plan under `ai-dev/plans/` | `ai-dev/plans/00-plan-authoring-and-execution-guide.md` | `ai-dev/logs/00-log-writing-guide.md` |
+| Execute plans/roadmap in explicit fast/parallel mode（用户明确要求并行快跑时） | `ai-dev/plans/00-plan-authoring-and-execution-guide.md` 的 `Parallel Fast Execution (Opt-In)` 节 | `ai-dev/logs/00-log-writing-guide.md` |
 | Write or update daily dev log | `ai-dev/logs/00-log-writing-guide.md` | — |
 | 记录人工测试发现 / 手工验收结论 | `ai-dev/testing/README.md` | `ai-dev/bugs/00-bug-fix-note-writing-guide.md`（根因明确后升级为 bug 笔记） |
 | Write a bug fix note | `ai-dev/bugs/00-bug-fix-note-writing-guide.md` | — |
@@ -198,6 +199,8 @@ When creating, revising, executing, or auditing a file under `ai-dev/plans/`, yo
 5. **Textual consistency before `completed`** — Plan Status, Phase Status, Exit Criteria, Closure Gates, and daily log must all agree before you set the plan to `completed`.
 
 These rules exist because agents routinely skip plan maintenance when focused on code changes. The guide's 19 minimum rules are the correction.
+
+用户明确要求并行快跑时，按该 guide 的 `Parallel Fast Execution (Opt-In)` 节执行：draft/review/closure-audit 可按角色批量、跨计划阶段流水线化、并行 execute 过文件集不相交门；独立 closure audit、`check-plan-checklist.mjs --strict`、Anti-Hollow 检查与共享面（roadmap 状态块、daily log）串行写规则不变。用户指定的并发预算永远优先，不设上限。
 
 ---
 
