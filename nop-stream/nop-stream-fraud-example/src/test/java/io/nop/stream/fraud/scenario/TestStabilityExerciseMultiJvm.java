@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import io.nop.core.lang.sql.SQL;
@@ -76,7 +77,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * test red = {@code fail} or a hang-signal hit (the report then classifies per the
  * hang rule: verify item-28 attribution FIRST, then judge new-defect vs boundary).
  */
-@EnabledIfSystemProperty(named = "nop.stream.test.multi-jvm.enabled", matches = "true")
+@ExtendWith(io.nop.stream.fraud.scenario.MultiJvmGate.class)
 class TestStabilityExerciseMultiJvm {
 
     /** Convergence slack on top of the planned emission window. */

@@ -11,6 +11,7 @@ import io.nop.core.lang.sql.SQL;
 import io.nop.stream.core.testsupport.TestAwait;
 import io.nop.stream.runtime.coordinator.JobCoordinator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.util.ArrayList;
@@ -42,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 存活 / 子进程日志）的条件等待（{@link TestAwait#until}），超时上限仅作挂死保护；
  * 租约到期（leaderLeaseMs=3000）与进程启动等真实时长语义保留为条件的自然等待时长。
  */
-@EnabledIfSystemProperty(named = "nop.stream.test.multi-jvm.enabled", matches = "true")
+@ExtendWith(io.nop.stream.runtime.multijvm.MultiJvmGate.class)
 class TestMultiJvmCoordinatorFailover {
 
     private static final long FAILOVER_TIMEOUT_MS = 30_000L;

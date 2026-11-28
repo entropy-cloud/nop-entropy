@@ -332,7 +332,8 @@ public class MiniStreamCluster implements AutoCloseable {
         }
         // NOTE: logs + DB are preserved for post-mortem when
         // -Dnop.stream.test.multi-jvm.preserve-artifacts=true; otherwise deleted.
-        if (!Boolean.getBoolean("nop.stream.test.multi-jvm.preserve-artifacts")) {
+        if (!Boolean.getBoolean("nop.stream.test.multi-jvm.preserve-artifacts")
+                && !java.nio.file.Files.exists(java.nio.file.Path.of("MULTI_JVM_GATE"))) {
             deleteQuietly(runDir);
         }
     }

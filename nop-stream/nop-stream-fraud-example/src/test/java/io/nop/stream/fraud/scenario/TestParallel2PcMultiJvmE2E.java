@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import io.nop.core.initialize.CoreInitialization;
@@ -76,7 +77,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *     -Dsurefire.failIfNoSpecifiedTests=false
  * </pre>
  */
-@EnabledIfSystemProperty(named = "nop.stream.test.multi-jvm.enabled", matches = "true")
+@ExtendWith(io.nop.stream.fraud.scenario.MultiJvmGate.class)
 class TestParallel2PcMultiJvmE2E {
 
     private static final long RECOVERY_TIMEOUT_MS = 120_000L;

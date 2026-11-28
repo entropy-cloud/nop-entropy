@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import io.nop.core.initialize.CoreInitialization;
@@ -51,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>Gated by {@code -Dnop.stream.test.multi-jvm.enabled=true} (same run command as
  * {@code TestS1MultiJvmE2E}, substituting {@code -Dtest=TestS2MultiJvmE2E}).
  */
-@EnabledIfSystemProperty(named = "nop.stream.test.multi-jvm.enabled", matches = "true")
+@ExtendWith(io.nop.stream.fraud.scenario.MultiJvmGate.class)
 class TestS2MultiJvmE2E {
 
     private static final long RECOVERY_TIMEOUT_MS = 120_000L;
