@@ -376,9 +376,15 @@ public final class CompileCommand {
         // the OLD resource (fake red / fake green). Maven fallback paths keep
         // full mvn parity (mvn copies resources itself).
         io.nop.ib.compile.ResourceSync resources = null;
-        if (!plan.requiresMavenFallback() && !changed.isEmpty()) {
+        if (!plan.requiresMavenFallback()) {
             resources = new io.nop.ib.compile.ResourceSync(model);
-            resources.sync(changed);
+            if (!changed.isEmpty())
+                resources.sync(changed);
+            // wi30 2026-11-29 defect: resources never in the changed set since ib
+            // adoption were never staged (target/classes missing e.g.
+            // /rules/rpg-lint-rules.yaml -> forked tests fake red). Existence-parity
+            // pass closes the first-run gap; deletions stay owned by sync(changed).
+            resources.syncMissing();
             if (!resources.getCopied().isEmpty() || !resources.getDeleted().isEmpty())
                 feedback.put("resources", resources.toMap());
         }

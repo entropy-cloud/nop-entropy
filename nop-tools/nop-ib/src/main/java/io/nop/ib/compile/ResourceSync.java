@@ -128,6 +128,48 @@ public final class ResourceSync {
                 > Files.getLastModifiedTime(target).toMillis();
     }
 
+    /**
+     * Existence-parity pass (coblab-rpg wi30 2026-11-29 defect): resources that
+     * predate ib adoption (or were last staged by a Maven fallback run) are never
+     * in the changed set, so {@link #sync(Collection)} alone leaves them unstaged
+     * forever — forked tests then fail with "resource missing" (fake red).
+     * Copies every declared main/test resource whose product is absent in the
+     * output dir. Never deletes: deletions stay owned by sync(changed).
+     */
+    public void syncMissing() {
+        Path repoRoot = Path.of(model.getRepoRoot());
+        for (IbModule module : model.getModules()) {
+            syncMissingIn(repoRoot, module, module.getResourceDirs(), module.getOutputDir());
+            String testOut = module.getTestOutputDir() != null
+                    ? module.getTestOutputDir() : module.getOutputDir();
+            syncMissingIn(repoRoot, module, module.getTestResourceDirs(), testOut);
+        }
+    }
+
+    private void syncMissingIn(Path repoRoot, IbModule module, List<String> dirs, String outDir) {
+        if (dirs == null || outDir == null)
+            return;
+        for (String dir : dirs) {
+            Path srcRoot = repoRoot.resolve(dir);
+            if (!Files.isDirectory(srcRoot))
+                continue;
+            try (var stream = Files.walk(srcRoot)) {
+                for (Path src : stream.filter(Files::isRegularFile).toList()) {
+                    String rel = srcRoot.relativize(src).toString();
+                    Path target = repoRoot.resolve(outDir).resolve(rel);
+                    if (Files.exists(target))
+                        continue;
+                    Files.createDirectories(target.getParent());
+                    Files.copy(src, target);
+                    copied.add(dir + "/" + rel);
+                    count(module, 0);
+                }
+            } catch (IOException e) {
+                throw new NopIbException("resource sync (missing) failed for " + dir, e);
+            }
+        }
+    }
+
     public List<String> getCopied() {
         return copied;
     }
