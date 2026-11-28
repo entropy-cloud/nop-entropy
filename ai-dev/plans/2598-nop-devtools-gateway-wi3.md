@@ -49,45 +49,45 @@
 
 ### Phase 1 - 存档 SPI + 脱敏终检 + capture.upload
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-gateway/src/main/java/io/nop/devtools/gateway/store/`、`ws/DevToolsGatewayHandler.java`、`NopDevToolsErrors.java`
 
 - Item Types: `Feature | Proof`
 
-- [ ] Feature: `DevToolsArchiveStore` SPI + `FileSystemArchiveStore`（根目录配置化；put(bytes,meta)→ref、read(ref)、exists(ref)；id = hash 前缀 + 序号）
-- [ ] Feature: `RedactionGuard`（规则集配置化；文本面扫描；命中拒绝 + 命中规则名入错误 param；不对 base64 bytes 做扫描——扫描范围显式文档化）
-- [ ] Feature: handler `capture.upload` 实装（type 分发 schema 校验 → 脱敏 → 存档；debug 权限 gating）
-- [ ] Proof: 单元测试——FS 存档 round-trip；redaction 命中拒绝 + 漏配负向用例；screenshot/dev-session schema 反例拒绝
-- [ ] Proof: 接线验证——`capture.upload` 经真实 handler 入站实测可达（规则 #23）
+- [x] Feature: `DevToolsArchiveStore` SPI + `FileSystemArchiveStore`（根目录配置化；put(bytes,meta)→ref、read(ref)、exists(ref)；id = hash 前缀 + 序号）
+- [x] Feature: `RedactionGuard`（规则集配置化；文本面扫描；命中拒绝 + 命中规则名入错误 param；不对 base64 bytes 做扫描——扫描范围显式文档化）
+- [x] Feature: handler `capture.upload` 实装（type 分发 schema 校验 → 脱敏 → 存档；debug 权限 gating）
+- [x] Proof: 单元测试——FS 存档 round-trip；redaction 命中拒绝 + 漏配负向用例；screenshot/dev-session schema 反例拒绝
+- [x] Proof: 接线验证——`capture.upload` 经真实 handler 入站实测可达（规则 #23）
 
 Exit Criteria:
 
-- [ ] Phase 1 各 Feature 对应新增单测全绿
-- [ ] 脱敏终检负向用例（M6 验收）：构造含敏感模式载荷 → REDACTION_BLOCKED 拒绝且错误含命中规则
-- [ ] 无静默跳过：redaction 未配置规则集时的行为显式（默认内置规则集，非空跑）
+- [x] Phase 1 各 Feature 对应新增单测全绿
+- [x] 脱敏终检负向用例（M6 验收）：构造含敏感模式载荷 → REDACTION_BLOCKED 拒绝且错误含命中规则
+- [x] 无静默跳过：redaction 未配置规则集时的行为显式（默认内置规则集，非空跑）
 - [x] No owner-doc update required（设计决策落 `ai-dev/design/devtools-gateway-wi3-decisions.md`；**N3：存档 id 语义显式化**——blob id = 网关自派生（sha256 前缀 + 序号），与 M0 screenshot-result.hash（前端内容哈希增量复用键）语义独立、不做去重合并）
-- [ ] `ai-dev/logs/` 当日条目已更新
+- [x] `ai-dev/logs/` 当日条目已更新
 
 ### Phase 2 - ffmpeg 转码钩子 + 视觉基线版本化 + 端到端
 
-Status: planned
+Status: completed
 Targets: `.../store/`、`.../ws/DevToolsGatewayHandler.java`
 
 - Item Types: `Feature | Proof`
 
-- [ ] Feature: `MediaTranscoder` 接口 + `FfmpegTranscoder`（ProcessBuilder；不可达/非零退出 → skipped/failed 标记 + reason 入存档元数据；仅 `mime=video/*` 触发；协议 result 不携带转码态——M0 冻结形状）
-- [ ] Feature: `VisualBaselineLibrary`（key → append-only 版本链；get 返回最新条目 `{baseline}`；key 未注册 → `ERR_DEVTOOLS_BASELINE_NOT_FOUND` 显式错误）
-- [ ] Feature: handler `baseline.put` / `baseline.get` 实装（imageRef 落存档 SPI；debug 权限 gating）
-- [ ] Proof: 端到端测试全链（Goals 末条）——经真实 handler 的 upload/redaction-reject/session-archive/baseline 版本化/未知 key 显式错误
-- [ ] Proof: 转码判别测试（**M4 裁定：注入 fake `MediaTranscoder` 覆盖 success/failed/skipped 三分支 + 探测分支断言**——FfmpegTranscoder 真实 ProcessBuilder 路径仅在 ffmpeg 可达时断言转码产物，不可达时断言 skipped 标记；两种环境判别性均成立）
+- [x] Feature: `MediaTranscoder` 接口 + `FfmpegTranscoder`（ProcessBuilder；不可达/非零退出 → skipped/failed 标记 + reason 入存档元数据；仅 `mime=video/*` 触发；协议 result 不携带转码态——M0 冻结形状）
+- [x] Feature: `VisualBaselineLibrary`（key → append-only 版本链；get 返回最新条目 `{baseline}`；key 未注册 → `ERR_DEVTOOLS_BASELINE_NOT_FOUND` 显式错误）
+- [x] Feature: handler `baseline.put` / `baseline.get` 实装（imageRef 落存档 SPI；debug 权限 gating）
+- [x] Proof: 端到端测试全链（Goals 末条）——经真实 handler 的 upload/redaction-reject/session-archive/baseline 版本化/未知 key 显式错误
+- [x] Proof: 转码判别测试（**M4 裁定：注入 fake `MediaTranscoder` 覆盖 success/failed/skipped 三分支 + 探测分支断言**——FfmpegTranscoder 真实 ProcessBuilder 路径仅在 ffmpeg 可达时断言转码产物，不可达时断言 skipped 标记；两种环境判别性均成立）
 
 Exit Criteria:
 
-- [ ] Phase 2 各 Feature 对应新增单测全绿
-- [ ] **端到端验证**（规则 #22）：Goals 末条全链经真实 handler 入站测试通过
-- [ ] **接线验证**（规则 #23）：baseline.put/get 经 handler 入站分发实测可达
-- [ ] 协议红线核对：三方法 params/result 校验全部经 M0 既有 definitions 通过；零 schema 变更（B1–B4 修订：超出 frozen 协议的表达下沉模块内元数据）
-- [ ] `ai-dev/logs/` 当日条目已更新
+- [x] Phase 2 各 Feature 对应新增单测全绿
+- [x] **端到端验证**（规则 #22）：Goals 末条全链经真实 handler 入站测试通过
+- [x] **接线验证**（规则 #23）：baseline.put/get 经 handler 入站分发实测可达
+- [x] 协议红线核对：三方法 params/result 校验全部经 M0 既有 definitions 通过；零 schema 变更（B1–B4 修订：超出 frozen 协议的表达下沉模块内元数据）
+- [x] `ai-dev/logs/` 当日条目已更新
 
 ### Phase 3 - Closure
 
