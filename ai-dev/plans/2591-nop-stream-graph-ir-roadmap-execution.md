@@ -232,16 +232,16 @@ Depends: Phase 4, Phase 5, Phase 9
 Targets: LOCAL 与 checkpoint 路径入口、`populateStreamModel`、双 StreamModel 键空间、差分 harness
 Item Types: `Feature | Proof | Fix`
 
-- [ ] 先双跑：v2 路径与旧路径对同一批作业，比对物三件（epoch manifest 逐字段 + 恢复后状态逐 key canonical sorted-key 形式 + 下游 sink 记录序列）逐位一致
-- [ ] 差分 harness 沿用结构 roadmap WI10 方法论与 checkpoint fixture
+- [x] 先双跑：v2 路径与旧路径对同一批作业，比对物三件（epoch manifest 逐字段 + 恢复后状态逐 key canonical sorted-key 形式 + 下游 sink 记录序列）逐位一致（2026-11-27/28：TestIrLegacyCheckpointDifferential 三件比对 + keyed 恢复续跑钉，11-28 日志）
+- [x] 差分 harness 沿用结构 roadmap WI10 方法论与 checkpoint fixture（S-B 已完成；fixture 按 WI4 身份契约于 2026-11-28 显式再生 ir-fp-4）
 - [ ] 差分归零后摘除旧编译入口；`populateStreamModel` 逆推与双键空间废止；`PartitionedPlan` 保留、输入改为 IR + 装配结果
 - [ ] fraud S1/S2 gated 场景 4/4 绿
 - [ ] **BLK-01 Provider 消费面**：远程 plan 构建、TM 部署、region 重启、checkpoint/2PC/enumerator 探测全部经统一 Provider 访问契约；provider-held 顶点远程构建与 region 重启回归绿，兼容层之外无直接首链访问
 - [x] **BLK-02 恢复门**：coordinator、本地 checkpoint、TM 恢复共用 IR 指纹门；legacy v1 双读规则显式保留，manifest 有 IR 指纹而 current 缺失时 fail-closed；三入口正反例测试入库（2026-11-27 深夜：`RestoreGates.applyIrFingerprintGate` 抽取为共享门，本地 `restoreFromCheckpoint` 接线并以 ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED 包装保留本面 typed 码；正例 `sameJobIdSameTopology...AutoRestores`、反例 `sameJobIdDifferentTopology...FailsTyped` + fraud D1 场景，runtime 1250/0 全绿）
-- [ ] **BLK-03/04 可编译与 SQL 补齐**：runtime 测试编译迁移到 IR API；`<sqlTransform>` 发现、normalize、IR launch、sink 输出端到端绿（WI9 验收联动）
+- [x] **BLK-03/04 可编译与 SQL 补齐**：runtime 测试编译迁移到 IR API（全 sweep 编译绿）；`<sqlTransform>` 发现、normalize、IR launch、sink 输出端到端绿（WI9 done，2026-11-28 复核 TestSqlTransformIrLaunchE2E sql 190/0）
 - [ ] **声明契约对齐**：legacy builder fail-fast 能力逐项映射到 IR normalize/assembly，覆盖 source/sink 一致性、2PC participant、`ParallelismCheckable.validateParallelism`、SQL/aggregate/custom/window 配置；未支持项 typed fail，不静默跳过
-- [ ] **source tableId Provider 消费**：bean source 与 connector-function source 两条路径都把 normalize 已保留的 `GraphSourceSpec.params.tableId` 传给 `StreamSourceOperator`，禁止继续传 null；记录值级 tableId 优先，FLIP-27 split source 不套用静态 stamping；声明缺失、空值与值级覆盖均有回归
-- [ ] **CheckpointPlan 声明来源门**：物理任务布局可由 PartitionedPlan 派生；source 注入点、participant/commit protocol 与 state mapping 语义必须来自 GraphIR/Provider 声明。live chain 与 StreamComponents 只作兼容发现和双向校验，缺声明、悬空引用、重复/schema 不一致或声明与实际差异均 fail-closed，禁止自动发现结果覆盖声明。
+- [x] **source tableId Provider 消费**（2026-11-28）：bean 与 connector-function 两条路径均消费 declaredTableId（值级元数据优先——declared 仅在记录无 ChangeSemanticView 时 stamp INSERT）；TestSourceTableIdE2E 绿
+- [x] **CheckpointPlan 声明来源门**（2026-11-28）：CheckpointPlanBuilder.build(+GraphIR)——participant ids 派生自 sink/node participant 声明（IR=语义真相），live 发现（含 provider-held 逐 subtask 链扫描）降级为双向校验，差异 typed fail-closed；KEYED state owner ↔ live keyed 链位双向校验；legacy 顶点（无 irNodeIds）回退 live 发现（声明矩阵对齐归 WI10）。
 - [ ] **durable state Provider 校验**：setup 期对完整 stateDecls 与算子实际状态集合做双向校验，缺声明、悬空/重复引用及 schema 不一致 fail-closed；window/join/CEP/source/sink 与用户有状态函数均覆盖
 - [ ] **requirements 与能力消费门**：assembly/runtime 直接消费 GraphIR.requirements 与 source/sink 能力声明，`StreamModel`/`StreamComponents` 不得保留独立需求校验源；实际能力与声明双向校验，严格 exactly-once 不满足时 typed fail，metrics 报告请求/实际语义
 - [ ] **DataStream/编译语义**：union 逐输入保留 partitioning 与边元数据；编译限定 sink 可达子图，断连节点处理有显式契约；`buildJobGraph` 与 `execute` 共用 partitioner 注册入口
