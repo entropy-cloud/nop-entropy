@@ -122,6 +122,18 @@ public class IbJUnitRunner {
             for (String cls : classes) {
                 boolean found = discovered.stream()
                         .anyMatch(d -> d.equals(cls) || d.startsWith(cls + "$") || cls.startsWith(d + "$"));
+                // surefire excludedGroups (e.g. @Tag("perf")) filter the class out
+                // of the discovery plan entirely; such a class is not "missing" —
+                // it is intentionally not executed. Verify the class is on the
+                // test classpath instead of reporting a phantom missing class.
+                if (!found) {
+                    try {
+                        Class.forName(cls, false, IbJUnitRunner.class.getClassLoader());
+                        found = true;
+                    } catch (Throwable ignored) {
+                        // genuinely absent from the classpath
+                    }
+                }
                 if (!found)
                     missing.add(cls);
             }
