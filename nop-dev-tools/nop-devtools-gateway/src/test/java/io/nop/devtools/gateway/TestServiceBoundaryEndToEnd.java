@@ -113,7 +113,7 @@ class TestServiceBoundaryEndToEnd {
         DevToolsGatewayRuntime runtime = new DevToolsGatewayRuntime(
                 headers -> new TestUserContext("u1"),
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG)), // 无 INTERCEPT_WRITE
-                30_000L, 10, 200L);
+                30_000L, 10, 2_000L); // 帧保持 pending 至 resolve 到达，权限错误可判别
         MockWsSession ws = new MockWsSession();
         DevToolsGatewayHandler handler = new DevToolsGatewayHandler(runtime, ws);
         handler.onMessage("{\"id\":\"1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"e2e-ro\","
@@ -128,10 +128,10 @@ class TestServiceBoundaryEndToEnd {
                 .decorate((request, selection, ctx) -> Map.of("status", "draft"))
                 .invoke(Map.of(), null, null)));
         driver.start();
-        Thread.sleep(100);
+        Thread.sleep(300); // 冷启动窗（BaseContext/反射模型首初始化）> 100ms 形态
         handler.onMessage("{\"id\":\"r1\",\"method\":\"intercept.resolve\",\"params\":{\"eventId\":\""
                 + payloadEventId(ws) + "\",\"action\":\"continue\"}}");
-        Thread.sleep(100);
+        Thread.sleep(150);
         String afterEventId = payloadEventId(ws);
         // 无 write 权限 → resolve 抛权限错误（fail-closed），future 未完成 → 超时放行
         handler.onMessage("{\"id\":\"r2\",\"method\":\"intercept.resolve\",\"params\":{\"eventId\":\""
