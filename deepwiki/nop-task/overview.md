@@ -1,5 +1,7 @@
 # nop-task 总览：DSL 任务流编排引擎
 
+> 历史样例：本页生成于 2026-09-30，仅为 wiki 门禁回归测试保留。页面中引用、数字与"修复中"叙述均可能已过时，不作为事实来源；指向同目录其他页面的链接已移除（那些页面已删除）。
+
 nop-task 是 Nop 平台的 DSL 驱动任务流编排引擎：任务流用 XML（task.xdef 约束）定义，引擎负责解析为模型、按顺序或图结构驱动步骤执行，并支持把执行状态持久化后从断点恢复。本页是恒含总览，给定位、能力边界与关键数字；机制细节下沉到互链子页。
 
 > 本页源文件基准（相对于 `deepwiki/nop-task/`，逐条验证存在）：
@@ -60,12 +62,7 @@ flowchart TD
 
 ## 阅读路径
 
-- 快速跑通最小任务：[快速上手](quickstart.md)；概念划界：[术语表](glossary.md)。
-- 机制主线：[架构与数据流](architecture.md) → [任务执行管线](flows/task-execution.md) → [状态持久化与恢复](flows/state-and-recovery.md)。
-- 模块与主题深读：[核心引擎与步骤抽象](modules/task-core.md)、[服务面与持久化对接](modules/task-service-dao.md)、[错误模型](topics/error-model.md)。
-- 按读者类型的完整导航见[阅读指南](reading-guide.md)。
-
-> Sources: [deepwiki/nop-task/reading-guide.md](reading-guide.md)、[deepwiki/nop-task/quickstart.md](quickstart.md)、[deepwiki/nop-task/glossary.md](glossary.md)、[deepwiki/nop-task/architecture.md](architecture.md)
+- 原页面集包含：快速上手、术语表、架构与数据流、任务执行管线、状态持久化与恢复、核心引擎与步骤抽象、服务面与持久化对接、错误模型、阅读指南。这些同目录页面已删除，链接移除。
 
 ## Sources
 
@@ -78,7 +75,6 @@ flowchart TD
 - [nop-task/nop-task-core/src/main/java/io/nop/task/TaskConstants.java:123-181](https://gitee.com/canonical-entropy/nop-entropy/blob/0e67dba845/nop-task/nop-task-core/src/main/java/io/nop/task/TaskConstants.java#L123-L181)
 - [nop-task/nop-task-core/src/main/java/io/nop/task/impl/TaskFlowManagerImpl.java:55-134](https://gitee.com/canonical-entropy/nop-entropy/blob/0e67dba845/nop-task/nop-task-core/src/main/java/io/nop/task/impl/TaskFlowManagerImpl.java#L55-L134)
 - [nop-task/nop-task-queue/src/main/java/io/nop/task/queue/ITaskQueue.java:3-5](https://gitee.com/canonical-entropy/nop-entropy/blob/0e67dba845/nop-task/nop-task-queue/src/main/java/io/nop/task/queue/ITaskQueue.java#L3-L5)
-- [deepwiki/nop-task/PLAN.md:7-23](PLAN.md)
 
 ---
 
