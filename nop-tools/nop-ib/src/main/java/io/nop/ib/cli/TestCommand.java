@@ -758,6 +758,7 @@ public final class TestCommand {
                                   String runner, boolean json, PrintWriter out, PrintWriter err,
                                   int workerCount) {
         List<String> warnings = new ArrayList<>();
+        workerCount = Math.min(workerCount, workerBudgetFromConfig(engine));
         if (!"junit".equals(runner))
             return runSurefire(engine, module, classes, json, out, err);
         // model-facts gate (wave6 6A-2): surefire config dimensions the fork
@@ -1026,6 +1027,23 @@ public final class TestCommand {
         }
         run.exitCode = fork.exitCode() == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
         return run;
+    }
+
+    /** project-level concurrent fork cap; nop-ib.config.json test.workerBudget */
+    private static int workerBudgetFromConfig(IbEngine engine) {
+        Path cfg = engine.getRepoRoot().resolve("nop-ib.config.json");
+        if (Files.isRegularFile(cfg)) {
+            try {
+                Map<String, Object> root = JsonIn.asMapOrEmpty(
+                        JsonIn.silentParse(Files.readString(cfg, StandardCharsets.UTF_8)));
+                Object test = root.get("test");
+                if (test instanceof Map<?, ?> tm && tm.get("workerBudget") instanceof Number n)
+                    return Math.max(1, n.intValue());
+            } catch (Exception ignored) {
+                // fall through
+            }
+        }
+        return Integer.MAX_VALUE;
     }
 
     /** project-level watchdog window (ms); nop-ib.config.json test.forkTimeoutSeconds */
