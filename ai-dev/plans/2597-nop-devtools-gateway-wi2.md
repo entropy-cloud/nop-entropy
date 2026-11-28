@@ -53,45 +53,45 @@
 
 ### Phase 1 - 边界装饰器 + 快照守卫 + 零监听者快速路径
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-gateway/src/main/java/io/nop/devtools/gateway/intercept/`、`correlate/`
 
 - Item Types: `Feature | Proof`
 
-- [ ] Feature: `DevToolsGatewayRuntime` 增加 attach 会话目录查询面（装饰器可判定"是否存在 attach 会话"——O(1)，无会话即快速路径）；`ServiceBoundaryActionDecorator implements IServiceActionDecorator`（order 语义对齐先例 decorator，装饰返回 wrap action）
-- [ ] Feature: args/result 快照守卫（depth/chars 上限 + truncated 标记；配置化）
-- [ ] Feature: before/after 帧编排——before 只读透传 continue；after resolve=modify 应用 patch 到 result、shortCircuit 以 response 替代；异常路径出站 after 帧（error 摘要）后原样抛出（不吞异常——规则 #24）
-- [ ] Proof: 单元测试——快速路径计数器判别（无会话/无注册均不触达 engine）；before 帧 modify 拒绝（WI1 语义回归）；快照截断标记（B1：截断快照出站 + modify patch 命中真实对象 → MODIFIED 返回真实对象，单测判别）；M3：非 Map result 的 after modify → degraded + 审计 + 原样放行
-- [ ] Proof: 接线验证——装饰器 wrap 的 action 在测试中经 `MultiServiceActionDecorator` 同型组合路径调用，断言 engine 出站被触发（Wiring #23）
+- [x] Feature: `DevToolsGatewayRuntime` 增加 attach 会话目录查询面（装饰器可判定"是否存在 attach 会话"——O(1)，无会话即快速路径）；`ServiceBoundaryActionDecorator implements IServiceActionDecorator`（order 语义对齐先例 decorator，装饰返回 wrap action）
+- [x] Feature: args/result 快照守卫（depth/chars 上限 + truncated 标记；配置化）
+- [x] Feature: before/after 帧编排——before 只读透传 continue；after resolve=modify 应用 patch 到 result、shortCircuit 以 response 替代；异常路径出站 after 帧（error 摘要）后原样抛出（不吞异常——规则 #24）
+- [x] Proof: 单元测试——快速路径计数器判别（无会话/无注册均不触达 engine）；before 帧 modify 拒绝（WI1 语义回归）；快照截断标记（B1：截断快照出站 + modify patch 命中真实对象 → MODIFIED 返回真实对象，单测判别）；M3：非 Map result 的 after modify → degraded + 审计 + 原样放行
+- [x] Proof: 接线验证——装饰器 wrap 的 action 在测试中经 `MultiServiceActionDecorator` 同型组合路径调用，断言 engine 出站被触发（Wiring #23）
 
 Exit Criteria:
 
-- [ ] Phase 1 各 Feature 对应新增单测全绿
-- [ ] 零监听者快速路径：无 attach 会话时 wrap action 单次布尔判定直通（计数器断言 engine 零调用）
-- [ ] 无静默跳过：after 异常帧后异常原样抛出；未实现分支无空方法体
-- [ ] No owner-doc update required（纯模块内新增，未改 owner behavior——装配入口的宿主接线文档随宿主集成 WI）
-- [ ] `ai-dev/logs/` 当日条目已更新
+- [x] Phase 1 各 Feature 对应新增单测全绿
+- [x] 零监听者快速路径：无 attach 会话时 wrap action 单次布尔判定直通（计数器断言 engine 零调用）
+- [x] 无静默跳过：after 异常帧后异常原样抛出；未实现分支无空方法体
+- [x] No owner-doc update required（纯模块内新增；设计决策以 `ai-dev/design/devtools-gateway-wi2-decisions.md` 落档）
+- [x] `ai-dev/logs/` 当日条目已更新
 
 ### Phase 2 - TraceCorrelator + 审计环 + 协议同步
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-gateway/.../correlate/`、`intercept/`、flux 仓库 `packages/nop-debugger/protocol/`
 
 - Item Types: `Feature | Proof | Fix`
 
-- [ ] Feature: `TraceCorrelator`（span 记录环形 + interactionId 查询 + attach 会话增量推送 `correlate.span` 事件）；装饰器 after 边界记录 span（error 路径记 error 摘要）
-- [ ] Feature: `InterceptAuditRing`（modify/shortCircuit 决议审计，环形上限配置化）；`intercept.auditQuery` / `correlate.spansQuery` 两方法入站路由（权限位：`devtools:debug`）
-- [ ] Feature: 协议同步（M0 红线处置）——flux 仓库 `packages/nop-debugger/protocol/methods.schema.json` 增补 `intercept.auditQuery` / `correlate.spansQuery`（params/result schema），模块内协议快照同步 + 符合性用例覆盖两方法正反例；flux 仓库 roadmap 台账登记 schema sync-pending（前端 vitest 符合性用例更新归 flux 仓库后继 commit）
-- [ ] Proof: 端到端测试全链（见 Goals 末条）——attach → register → invoke → before/resolve 三分支 → after → span 事件 → audit/spans 查询断言
-- [ ] Proof: 审计环/spans 环溢出丢弃计数断言
+- [x] Feature: `TraceCorrelator`（span 记录环形 + interactionId 查询 + attach 会话增量推送 `correlate.span` 事件）；装饰器 after 边界记录 span（error 路径记 error 摘要）
+- [x] Feature: `InterceptAuditRing`（modify/shortCircuit 决议审计，环形上限配置化）；`intercept.auditQuery` / `correlate.spansQuery` 两方法入站路由（权限位：`devtools:debug`）
+- [x] Feature: 协议同步（M0 红线处置）——flux 仓库 `packages/nop-debugger/protocol/methods.schema.json` 增补 `intercept.auditQuery` / `correlate.spansQuery`（params/result schema），模块内协议快照同步 + 符合性用例覆盖两方法正反例；flux 仓库 roadmap 台账登记 schema sync-pending（前端 vitest 符合性用例更新归 flux 仓库后继 commit）
+- [x] Proof: 端到端测试全链（见 Goals 末条）——attach → register → invoke → before/resolve 三分支 → after → span 事件 → audit/spans 查询断言
+- [x] Proof: 审计环/spans 环溢出丢弃计数断言
 
 Exit Criteria:
 
-- [ ] Phase 2 各 Feature 对应新增单测全绿
-- [ ] **端到端验证**：mock 客户端全链测试通过（attach → frame → resolve → result 断言 → span → audit 查询，规则 #22）
-- [ ] **接线验证**：`intercept.auditQuery`/`correlate.spansQuery` 经 WS handler 入站分发实测可达（规则 #23）
-- [ ] 协议红线：methods.schema 两端同步（flux 仓库 schema 文件实际变更 + 模块快照同步 + 符合性用例）；无静默跳过
-- [ ] `ai-dev/logs/` 当日条目已更新
+- [x] Phase 2 各 Feature 对应新增单测全绿
+- [x] **端到端验证**：mock 客户端全链测试通过（attach → frame → resolve → result 断言 → span → audit 查询，规则 #22）
+- [x] **接线验证**：`intercept.auditQuery`/`correlate.spansQuery` 经 WS handler 入站分发实测可达（规则 #23）
+- [x] 协议红线：methods.schema 两端同步（flux 仓库 schema 文件实际变更 + 模块快照同步 + 符合性用例）；无静默跳过
+- [x] `ai-dev/logs/` 当日条目已更新
 
 ### Phase 3 - Closure
 
