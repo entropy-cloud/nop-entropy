@@ -134,6 +134,11 @@ public class IrJobGraphCompiler {
                             io.nop.stream.core.common.functions.KeySelector.class);
                     nodeSelectors.put(stream.getToOperator(),
                             (io.nop.stream.core.common.functions.KeySelector<?, ?>) sel);
+                } else if ("BROADCAST".equals(type)) {
+                    // WI8 optional broadcast: registered as a declared broadcast
+                    // partitioner so plan inference classifies the edge (AR-3 contract)
+                    edgePartitioners.put(stream.getId(),
+                            new io.nop.stream.core.datastream.DataStreamImpl.BroadcastPartitioner<>());
                 } else if (!"FORWARD".equals(type)) {
                     throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
                             "stream '" + stream.getId() + "' partitioning " + type
@@ -203,11 +208,11 @@ public class IrJobGraphCompiler {
         for (String id : sourceProviders.keySet()) {
             heads.add(id);
         }
-        // A node is a chain head when it has zero/multi inputs OR a HASH-partitioned
-        // single input (the legacy KeyByTransformation boundary always starts a vertex).
+        // A node is a chain head when it has zero/multi inputs OR a HASH/BROADCAST-
+        // partitioned single input (the legacy KeyByTransformation boundary always
+        // starts a vertex; WI8 broadcast edges are network boundaries too).
         java.util.function.Predicate<List<GraphStream>> isHeadInput = in -> in.size() != 1
-                || ("HASH".equals(in.get(0).getPartitioning() == null ? "FORWARD"
-                        : in.get(0).getPartitioning().getType()));
+                || isNetworkPartitioning(in.get(0));
         if (ir.getOperators() != null) {
             for (GraphNode n : ir.getOperators()) {
                 if (isHeadInput.test(incoming.getOrDefault(n.getId(), List.of()))) {
@@ -249,10 +254,9 @@ public class IrJobGraphCompiler {
                     if (nextIn.size() != 1 || nodeParallelism.getOrDefault(next, 1) != group.parallelism) {
                         break;
                     }
-                    // legacy keyBy boundary parity: a HASH-partitioned input always starts
-                    // a new vertex (the KeyByTransformation partition boundary).
-                    if ("HASH".equals(nextIn.get(0).getPartitioning() == null ? "FORWARD"
-                            : nextIn.get(0).getPartitioning().getType())) {
+                    // legacy keyBy boundary parity: a network-partitioned input (HASH /
+                    // WI8 broadcast) always starts a new vertex
+                    if (isNetworkPartitioning(nextIn.get(0))) {
                         break;
                     }
                     group.members.add(next);
@@ -381,12 +385,20 @@ public class IrJobGraphCompiler {
                 GraphStream partitioning = st;
                 boolean hash = partitioning.getPartitioning() != null
                         && "HASH".equals(partitioning.getPartitioning().getType());
+                boolean broadcast = partitioning.getPartitioning() != null
+                        && "BROADCAST".equals(partitioning.getPartitioning().getType());
                 io.nop.commons.partition.IPartitioner<?> registered =
                         edgePartitioners.get(st.getId());
                 JobEdge edge;
                 if (registered != null) {
                     edge = new JobEdge(srcVertex, tgtVertex, ResultPartitionType.PIPELINED_BOUNDED,
                             registered);
+                } else if (broadcast) {
+                    // WI8 optional broadcast: the declared partitioner carries the policy
+                    // (PartitionPolicyAware) so plan inference classifies the edge as
+                    // BROADCAST; the writer routes to all target subtasks.
+                    edge = new JobEdge(srcVertex, tgtVertex, ResultPartitionType.PIPELINED_BOUNDED,
+                            new io.nop.stream.core.datastream.DataStreamImpl.BroadcastPartitioner<>());
                 } else if (hash) {
                     io.nop.stream.core.common.functions.KeySelector<?, ?> selector =
                             nodeSelectors.get(st.getToOperator());
@@ -436,6 +448,12 @@ public class IrJobGraphCompiler {
                     "node '" + id + "' has no assembled provider");
         }
         return p;
+    }
+
+    /** HASH / BROADCAST 入边是网络分区边界（WI8：广播边同样打断链融合）。 */
+    private static boolean isNetworkPartitioning(GraphStream st) {
+        String type = st.getPartitioning() == null ? "FORWARD" : st.getPartitioning().getType();
+        return "HASH".equals(type) || "BROADCAST".equals(type);
     }
 
     private List<GraphStream> outgoing(GraphIR ir, String nodeId) {

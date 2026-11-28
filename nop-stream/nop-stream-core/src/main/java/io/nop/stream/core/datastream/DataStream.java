@@ -157,6 +157,16 @@ public interface DataStream<T> {
     DataStream<T> union(DataStream<T>... streams);
 
     /**
+     * WI8 DSL v2 (optional broadcast): marks the NEXT operator's incoming edge as
+     * BROADCAST — every record is routed to all subtasks of the downstream vertex
+     * (mirrors {@code keyBy}'s pending-partitioning mechanism, which stamps HASH on
+     * the next emitted edge). The declaration is a property of the edge, not a node.
+     *
+     * @return a data stream view whose next emitted edge carries BROADCAST partitioning
+     */
+    DataStream<T> broadcast();
+
+    /**
      * Prints the elements of the DataStream to the standard output.
      * 
      * <p>This method creates a sink that prints each element to standard output.

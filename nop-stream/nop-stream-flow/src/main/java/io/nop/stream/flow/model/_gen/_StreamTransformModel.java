@@ -10,11 +10,19 @@ import io.nop.commons.util.ClassHelper;
 // tell cpd to start ignoring code - CPD-OFF
 /**
  * generate from /nop/schema/stream/stream.xdef <p>
- * 公共基础类型：所有转换节点共享的属性
+ * WI8 DSL v2：as 声明输出命名流（边 id = 数据通道身份），input 绑定输入
+ * 命名流——显式 DAG 绑定，不依赖位置性边序（stream-dsl-design §2/§3.1）
  */
 @SuppressWarnings({"PMD.UselessOverridingMethod","PMD.UnusedLocalVariable",
     "PMD.UnnecessaryFullyQualifiedName","PMD.EmptyControlStatement","java:S116","java:S101","java:S1128","java:S1161"})
 public abstract class _StreamTransformModel extends io.nop.core.resource.component.AbstractComponentModel {
+    
+    /**
+     *  
+     * xml name: as
+     * 
+     */
+    private java.lang.String _as ;
     
     /**
      *  
@@ -39,6 +47,13 @@ public abstract class _StreamTransformModel extends io.nop.core.resource.compone
     
     /**
      *  
+     * xml name: input
+     * 
+     */
+    private java.lang.String _input ;
+    
+    /**
+     *  
      * xml name: name
      * 
      */
@@ -50,6 +65,25 @@ public abstract class _StreamTransformModel extends io.nop.core.resource.compone
      * 
      */
     private java.lang.Integer _parallelism ;
+    
+    /**
+     * 
+     * xml name: as
+     *  
+     */
+    
+    public java.lang.String getAs(){
+      return _as;
+    }
+
+    
+    public void setAs(java.lang.String value){
+        checkAllowChange();
+        
+        this._as = value;
+           
+    }
+
     
     /**
      * 
@@ -110,6 +144,25 @@ public abstract class _StreamTransformModel extends io.nop.core.resource.compone
     
     /**
      * 
+     * xml name: input
+     *  
+     */
+    
+    public java.lang.String getInput(){
+      return _input;
+    }
+
+    
+    public void setInput(java.lang.String value){
+        checkAllowChange();
+        
+        this._input = value;
+           
+    }
+
+    
+    /**
+     * 
      * xml name: name
      *  
      */
@@ -161,9 +214,11 @@ public abstract class _StreamTransformModel extends io.nop.core.resource.compone
     protected void outputJson(IJsonHandler out){
         super.outputJson(out);
         
+        out.putNotNull("as",this.getAs());
         out.putNotNull("bean",this.getBean());
         out.putNotNull("description",this.getDescription());
         out.putNotNull("id",this.getId());
+        out.putNotNull("input",this.getInput());
         out.putNotNull("name",this.getName());
         out.putNotNull("parallelism",this.getParallelism());
     }
@@ -177,9 +232,11 @@ public abstract class _StreamTransformModel extends io.nop.core.resource.compone
     protected void copyTo(StreamTransformModel instance){
         super.copyTo(instance);
         
+        instance.setAs(this.getAs());
         instance.setBean(this.getBean());
         instance.setDescription(this.getDescription());
         instance.setId(this.getId());
+        instance.setInput(this.getInput());
         instance.setName(this.getName());
         instance.setParallelism(this.getParallelism());
     }

@@ -484,6 +484,20 @@ public class DataStreamImpl<T> implements DataStream<T> {
     public void print() {
         print(new PrintSinkFunction<>());
     }
+
+    /**
+     * WI8 DSL v2 (optional broadcast): the returned view stamps BROADCAST on the next
+     * emitted edge's incoming partitioning — same pending-partitioning mechanism as
+     * {@link #keyBy(io.nop.stream.core.common.functions.KeySelector)} stamps HASH.
+     */
+    @Override
+    public DataStream<T> broadcast() {
+        io.nop.stream.core.model.graph.EdgePartitioning broadcast =
+                new io.nop.stream.core.model.graph.EdgePartitioning();
+        broadcast.setType("BROADCAST");
+        return new DataStreamImpl<>(environment, transformation, irNodeId, irUpstreamNodeId,
+                broadcast);
+    }
     
     /**
      * Prints the elements of the DataStream to the standard output using a custom sink function.
@@ -660,6 +674,28 @@ public class DataStreamImpl<T> implements DataStream<T> {
         @Override
         public PartitionPolicy getPartitionPolicy() {
             return PartitionPolicy.HASH;
+        }
+    }
+
+    /**
+     * WI8 (optional broadcast): the IR-compiled BROADCAST edge carries this declared
+     * partitioner so {@code PartitionedPlanGenerator.inferPartitionPolicy} classifies
+     * the edge as BROADCAST without class-name matching (AR-3 contract) — the routing
+     * itself is the RecordWriter's {@code BroadcastPartitionRouter} (all channels).
+     * The partition() value is unused for broadcast routing (router overrides), but
+     * must return a valid channel: 0.
+     */
+    public static class BroadcastPartitioner<T> implements IPartitioner<T>, PartitionPolicyAware, Serializable {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public int partition(T record, int numPartitions) {
+            return 0;
+        }
+
+        @Override
+        public PartitionPolicy getPartitionPolicy() {
+            return PartitionPolicy.BROADCAST;
         }
     }
 }

@@ -148,8 +148,11 @@ StreamModel → StreamGraph → JobGraph → PartitionedPlan → DeploymentPlan
     <!-- ==================== 转换节点（DAG 顶点） ==================== -->
 
     <!-- 公共基础类型：所有转换节点共享的属性 -->
+    <!-- WI8 DSL v2：as 声明输出命名流（边 id = 数据通道身份），input 绑定输入
+         命名流——显式 DAG 绑定，不依赖位置性边序（stream-dsl-design §2/§3.1） -->
     <xdef:define xdef:name="StreamTransformModel"
-                 id="!string" name="string" bean="bean-name" parallelism="int">
+                 id="!string" name="string" bean="bean-name" parallelism="int"
+                 as="string" input="string">
         <description>string</description>
     </xdef:define>
 
@@ -174,6 +177,9 @@ StreamModel → StreamGraph → JobGraph → PartitionedPlan → DeploymentPlan
                 xdef:name="StreamSourceModel" xdef:ref="StreamTransformModel">
             <outputType>generic-type</outputType>
             <source>xpl-fn:(ctx)=>void</source>
+            <!-- WI8 DSL v2：连接器体统一为 <script>（与 <source> 同一 xpl 函数语义，
+                 两者互斥；normalize 归一到同一引用面） -->
+            <script>xpl-fn:(ctx)=>void</script>
             <params xdef:key-attr="name" xdef:body-type="list">
                 <param name="!var-name" type="generic-type" defaultValue="any"
                        xdef:name="StreamParamModel"/>

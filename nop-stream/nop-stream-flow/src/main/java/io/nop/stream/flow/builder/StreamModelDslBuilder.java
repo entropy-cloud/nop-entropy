@@ -1210,8 +1210,12 @@ public final class StreamModelDslBuilder {
         for (StreamTransformModel t : model.getTransforms()) {
             upstreams.put(t.getId(), new HashSet<>());
         }
-        List<StreamEdgeModel> edges = model.getEdges() == null
-                ? Collections.emptyList() : model.getEdges();
+        // WI8 DSL v2: named-stream bindings (`as`/`input`) resolve into synthetic edges
+        // (edge id = channel identity) before the DAG walk — the same semantics the IR
+        // normalizer applies, so both paths see one topology.
+        List<StreamEdgeModel> edges = new ArrayList<>(model.getEdges() == null
+                ? Collections.emptyList() : model.getEdges());
+        edges.addAll(resolveNamedBindingEdges(byId));
         Set<String> edgeIds = new HashSet<>();
         for (StreamEdgeModel e : edges) {
             if (!edgeIds.add(e.getId())) {
@@ -1238,6 +1242,72 @@ public final class StreamModelDslBuilder {
         validateJoinDeclarations(edges, upstreams);
         validateSinkReachability(edges, byId);
         return edges;
+    }
+
+    /**
+     * WI8 DSL v2 named-stream bindings: every {@code input="c"} resolves to the node
+     * declaring {@code as="c"} as a synthetic edge (edge id = the channel name for the
+     * first consumer, {@code channel@consumer} for further consumers — the same
+     * derivation convention the keyBy flattening uses). Conflicts are typed build-time
+     * failures: duplicate channel producer, dangling input, or an input binding on a
+     * node that also has an explicit incoming edge (ambiguous binding style).
+     */
+    private List<StreamEdgeModel> resolveNamedBindingEdges(Map<String, StreamTransformModel> byId) {
+        Map<String, String> channelProducer = new LinkedHashMap<>();
+        for (StreamTransformModel t : model.getTransforms()) {
+            String as = t.getAs();
+            if (as == null || as.isEmpty())
+                continue;
+            String prev = channelProducer.putIfAbsent(as, t.getId());
+            if (prev != null) {
+                throw new StreamException(ERR_STREAM_DUPLICATE_ID)
+                        .param(ARG_ELEMENT, "named stream channel '" + as + "'")
+                        .param(ARG_DETAIL, "duplicate channel producers: " + prev + ", "
+                                + t.getId() + " — a named stream has exactly one producer")
+                        .loc(t.getLocation());
+            }
+        }
+        // explicit incoming-edge targets (declared edges only)
+        Set<String> explicitTargets = new HashSet<>();
+        if (model.getEdges() != null) {
+            for (StreamEdgeModel e : model.getEdges()) {
+                explicitTargets.add(e.getTo());
+            }
+        }
+        List<StreamEdgeModel> synthetic = new ArrayList<>();
+        Set<String> usedEdgeIds = new HashSet<>();
+        if (model.getEdges() != null) {
+            for (StreamEdgeModel e : model.getEdges()) {
+                usedEdgeIds.add(e.getId());
+            }
+        }
+        for (StreamTransformModel t : model.getTransforms()) {
+            String input = t.getInput();
+            if (input == null || input.isEmpty())
+                continue;
+            String producer = channelProducer.get(input);
+            if (producer == null) {
+                throw new StreamException(ERR_STREAM_REF_UNKNOWN)
+                        .param(ARG_ELEMENT, elementDesc(t))
+                        .param(ARG_REF_TYPE, "named stream channel").param(ARG_REF_NAME, input)
+                        .param(ARG_DETAIL, "no transform declares as='" + input + "'")
+                        .loc(t.getLocation());
+            }
+            if (explicitTargets.contains(t.getId())) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, elementDesc(t))
+                        .param(ARG_DETAIL, "declares both an explicit incoming edge and "
+                                + "input='" + input + "' — use one binding style")
+                        .loc(t.getLocation());
+            }
+            String edgeId = usedEdgeIds.add(input) ? input : input + "@" + t.getId();
+            StreamEdgeModel e = new StreamEdgeModel();
+            e.setId(edgeId);
+            e.setFrom(producer);
+            e.setTo(t.getId());
+            synthetic.add(e);
+        }
+        return synthetic;
     }
 
     /**
@@ -1979,10 +2049,18 @@ public final class StreamModelDslBuilder {
                                     + "join spec's leftKeyExprs/rightKeyExprs")
                             .loc(e.getLocation());
                 }
-            } else if (p == PartitionPolicy.REBALANCE || p == PartitionPolicy.BROADCAST) {
+            } else if (p == PartitionPolicy.REBALANCE) {
                 throw new StreamException(ERR_STREAM_EDGE_PARTITION_UNSUPPORTED)
                         .param(ARG_EDGE_ID, e.getId()).param(ARG_PARTITION, p)
                         .loc(e.getLocation());
+            } else if (p == PartitionPolicy.BROADCAST && e.getKeyExpr() != null) {
+                throw new StreamException(ERR_STREAM_EDGE_PARTITION_UNSUPPORTED)
+                        .param(ARG_EDGE_ID, e.getId()).param(ARG_PARTITION, p)
+                        .param(ARG_DETAIL, "a BROADCAST edge declares no keyExpr — broadcast "
+                                + "routes every record to every target subtask")
+                        .loc(e.getLocation());
+                // WI8: BROADCAST without keyExpr is now SUPPORTED (optional broadcast) —
+                // applied by applyEdgePartition's broadcast branch.
             } else if (e.getKeyExpr() != null) {
                 throw new StreamException(ERR_STREAM_EDGE_KEY_EXPR_WITHOUT_HASH)
                         .param(ARG_EDGE_ID, e.getId())
@@ -2366,6 +2444,23 @@ public final class StreamModelDslBuilder {
         if (beanAttr != null) {
             return resolveBean(t, beanAttr, targetType);
         }
+        // WI8 DSL v2: <script> is the v2 connector-body spelling for <source> —
+        // same xpl semantics, both spellings resolve to the same face; declaring
+        // both is a typed build-time failure.
+        if (t instanceof StreamSourceModel) {
+            IEvalFunction script = ((StreamSourceModel) t).getScript();
+            if (xplBody != null && script != null) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, elementDesc(t))
+                        .param(ARG_DETAIL, "<source> declares both <source> and <script> "
+                                + "connector bodies — DSL v2 renames the body to <script>; "
+                                + "declare exactly one")
+                        .loc(t.getLocation());
+            }
+            if (script != null) {
+                xplBody = script;
+            }
+        }
         if (xplBody != null) {
             return xplWrapper.apply(xplBody);
         }
@@ -2589,7 +2684,14 @@ public final class StreamModelDslBuilder {
     @SuppressWarnings({"unchecked", "rawtypes"})
     DataStream<?> applyEdgePartition(DataStream<?> in, String fromId, String toId,
                                             Integer targetParallelism) {
-        if (resolveEdgePartition(fromId, toId) != PartitionPolicy.HASH) {
+        PartitionPolicy policy = resolveEdgePartition(fromId, toId);
+        // WI8 (optional broadcast): a declared BROADCAST edge wraps the upstream stream
+        // with a broadcast view — the NEXT emitted edge carries BROADCAST partitioning
+        // (pending-partitioning mechanism, same as keyBy stamps HASH).
+        if (policy == PartitionPolicy.BROADCAST) {
+            return ((DataStream<Object>) in).broadcast();
+        }
+        if (policy != PartitionPolicy.HASH) {
             return in;
         }
         StreamEdgeModel edge = findEdge(fromId, toId);

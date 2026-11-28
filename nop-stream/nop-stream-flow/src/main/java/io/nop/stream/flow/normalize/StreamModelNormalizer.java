@@ -89,8 +89,8 @@ public final class StreamModelNormalizer {
                             + "compilation arrives with WI9; not silently skipped");
 
         NormalizeCtx ctx = new NormalizeCtx(streamNode);
-        collectEdges(ctx);
         collectTransforms(ctx);
+        collectEdges(ctx);
         collapseKeyBy(ctx);
         collapseVirtualWindow(ctx);
         buildStreams(ctx);
@@ -179,12 +179,70 @@ public final class StreamModelNormalizer {
 
     private static void collectEdges(NormalizeCtx ctx) {
         XNode edges = ctx.root.childByTag("edges");
-        if (edges == null)
-            return;
-        for (XNode e : edges.getChildren()) {
-            String id = e.attrText("id");
-            if (ctx.edges.putIfAbsent(id, e) != null)
-                throw new IllegalArgumentException("normalize: duplicate edge id " + id);
+        if (edges != null) {
+            for (XNode e : edges.getChildren()) {
+                String id = e.attrText("id");
+                if (ctx.edges.putIfAbsent(id, e) != null)
+                    throw new IllegalArgumentException("normalize: duplicate edge id " + id);
+            }
+        }
+        resolveNamedBindings(ctx);
+    }
+
+    /**
+     * WI8 DSL v2 命名流绑定（stream-dsl-design §2/§3.1）：{@code as} 声明节点的输出
+     * 命名流（数据通道身份），{@code input} 绑定输入命名流。解析为合成边注入
+     * {@code ctx.edges}——边 id = 通道名（首个消费者），后续消费者按
+     * {@code channel@consumer} 派生（与 keyBy 摊平同一惯例），位置性边序不受影响。
+     * 冲突全部 typed fail-fast：重复通道生产者、无生产者的 input、同时声明显式入边
+     * 与 input 绑定、绑定指向 keyBy 中间节点。
+     */
+    private static void resolveNamedBindings(NormalizeCtx ctx) {
+        // 通道 → 生产者节点（as 声明）
+        Map<String, String> channelProducer = new LinkedHashMap<>();
+        for (Map.Entry<String, XNode> en : ctx.transforms.entrySet()) {
+            String as = en.getValue().attrText("as");
+            if (as == null || as.isEmpty())
+                continue;
+            if ("keyBy".equals(ctx.transformTags.get(en.getKey())))
+                throw new IllegalArgumentException("normalize: keyBy " + en.getKey()
+                        + " cannot declare as= — keyBy flattens into edge partitioning");
+            String prev = channelProducer.putIfAbsent(as, en.getKey());
+            if (prev != null)
+                throw new IllegalArgumentException("normalize: named stream channel '" + as
+                        + "' has duplicate producers (" + prev + ", " + en.getKey() + ")");
+        }
+        for (Map.Entry<String, XNode> en : ctx.transforms.entrySet()) {
+            String nodeId = en.getKey();
+            String input = en.getValue().attrText("input");
+            if (input == null || input.isEmpty())
+                continue;
+            String tag = ctx.transformTags.get(nodeId);
+            if ("keyBy".equals(tag))
+                throw new IllegalArgumentException("normalize: keyBy " + nodeId
+                        + " cannot declare input= — keyBy flattens into edge partitioning");
+            String producer = channelProducer.get(input);
+            if (producer == null)
+                throw new IllegalArgumentException("normalize: <" + tag + " id=" + nodeId
+                        + "> binds input='" + input + "' but no producer declares as='"
+                        + input + "'");
+            // 显式入边与 input 绑定并存 = 歧义绑定
+            boolean hasExplicitIncoming = ctx.edges.values().stream()
+                    .anyMatch(e -> nodeId.equals(e.attrText("to")));
+            if (hasExplicitIncoming)
+                throw new IllegalArgumentException("normalize: <" + tag + " id=" + nodeId
+                        + "> declares both an explicit incoming edge and input='" + input
+                        + "' — use one binding style");
+            // 合成边：首个消费者用通道名，后续按 channel@consumer 派生
+            String edgeId = ctx.edges.containsKey(input) ? input + "@" + nodeId : input;
+            if (ctx.edges.containsKey(edgeId))
+                throw new IllegalArgumentException("normalize: derived named-binding edge id "
+                        + edgeId + " collides with an existing edge");
+            io.nop.core.lang.xml.XNode synthetic = io.nop.core.lang.xml.XNode.make("edge");
+            synthetic.setAttr("id", edgeId);
+            synthetic.setAttr("from", producer);
+            synthetic.setAttr("to", nodeId);
+            ctx.edges.put(edgeId, synthetic);
         }
     }
 
@@ -432,7 +490,16 @@ public final class StreamModelNormalizer {
             GraphSourceSpec s = new GraphSourceSpec();
             s.setId(id);
             putIfNotNull(s.getParams(), "bean", t.attrText("bean"));
-            putIfNotNull(s.getParams(), "source", childText(t, "source"));
+            // WI8 DSL v2：连接器体 <script> 与旧 <source> 同一 xpl 语义，互斥
+            // （同时声明 normalize typed fail）——归一到同一 "source" 引用面
+            String sourceBody = childText(t, "source");
+            String scriptBody = childText(t, "script");
+            if (sourceBody != null && scriptBody != null && !sourceBody.isBlank() && !scriptBody.isBlank()) {
+                throw new IllegalArgumentException("normalize: <source id=" + id
+                        + "> declares both <source> and <script> connector bodies — "
+                        + "DSL v2 renames the body to <script>; declare exactly one");
+            }
+            putIfNotNull(s.getParams(), "source", sourceBody != null ? sourceBody : scriptBody);
             putIfNotNull(s.getParams(), "outputType", genericTypeText(t, "outputType"));
             Map<String, Object> ps = childParams(t);
             if (!ps.isEmpty())
