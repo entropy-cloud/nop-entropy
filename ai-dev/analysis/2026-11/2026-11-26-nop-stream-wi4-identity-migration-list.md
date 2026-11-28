@@ -1,6 +1,6 @@
 # nop-stream WI4 身份消费面迁移清单（逐项处置）
 
-> Status: open（随 WI5/WI6 执行面改造推进，逐项销号后收敛进 owner doc）
+> Status: closed（2026-11-29 全部消费面销号；销号证据 = `TestIrIdentityConsumptionFace` + `TestApiIdentityInsertionInvariance`，锚点见下表）
 > Date: 2026-11-26
 > Scope: graph-ir roadmap WI4 交付物——身份消费面从「显示名 + 出现序号」迁移到「节点 id（IR 必填身份）」的完整消费面清单
 > 裁定权威：`ai-dev/design/nop-stream/graph-ir-and-builder-design.md` §3.4；roadmap WI4
@@ -14,16 +14,18 @@
 | 3 | coordinator 注入点 | `CheckpointCoordinator.setGraphIRFingerprint(...)`（双跑期 optional，WI5 JobBuilder / WI6 IR 构建路径注入） | `runtime/checkpoint/CheckpointCoordinator.java` |
 | 4 | 不变式注册表 | 新增公共方法已登记 `gate-inventory.json`（`TestRuntimeInvariantTableCompleteness` 两向相等门恢复绿） | `ai-dev/audits/nop-stream-invariants/gate-inventory.json` |
 
-## 二、待迁移消费面（随执行面改造，归属 WI5/WI6）
+## 二、待迁移消费面（2026-11-29 全部销号——WI6 S-E2 摘除后身份键已统一为 IR 节点 id）
 
-| # | 消费面 | 现状语义 | 锚点 | 处置 | 归属 |
-|---|---|---|---|---|---|
-| 5 | 算子身份推导 | `StreamExecutionEnvironment` 内「显示名 + 出现序号」合成节点键 | `core/environment/StreamExecutionEnvironment.java:868-880`（E4 锚点） | DataStream API 各方法改为产出 IR 节点（id = API 确定性派生，规则对外文档化）；Transformation 图废止后该推导整体消失 | WI5（API 改造）/ WI6（废止） |
-| 6 | operatorId 来源 | `operatorId = vertex.getName() != null ? vertex.getName() : vertexId`——取自 JobVertex 显示名（链拼接名） | `core/graph/PartitionedPlanGenerator.java:51` | PartitionedPlan 保留、生成输入改为 IR + 装配结果（design §3.8）；operatorId 取 IR 节点 id | WI6 |
-| 7 | TaskLocation vertexId | `vertexId` 即 JobGraph 顶点键（链拼接名），checkpoint ACK 集合以它为键 | `core/checkpoint/TaskLocation.java:22-28`、`core/graph/PartitionedPlanGenerator.java:49-55` | IR 驱动的 JobGraph 顶点键 = 节点 id（design §3.4「checkpoint 状态路径、ledger 命名、指标标签统一使用 id」）；存量 checkpoint fixture 按 §三 处置 | WI6 |
-| 8 | 状态路径 | `StatePath.forKeyedState(checkpointNamespace, epochId, ...)`——namespace 含 operator 身份面 | `core/common/state/shard/StatePath.java` | 随 #7 的身份键切换自然迁移；fixture 双读 | WI6 |
-| 9 | 2PC ledger 命名 | ledger namespace 派生自算子身份（`TwoPhaseCommitSinkFunction` 默认实现 + 子类覆盖点） | `core/common/functions/sink/TwoPhaseCommitSinkFunction.java:154` 附近 | 同 #7；`TestTwoPhaseCommitSinkParallelismChangeRestoreE2E` 等既有 fixture 做双读验证 | WI6 |
-| 10 | 指标标签 | 指标以顶点显示名为标签（运维面可观测） | runtime metrics 装配点 | IR 驱动后标签取节点 id；运维文档随 WI10 更新 | WI6/WI10 |
+| # | 消费面 | 处置结论 | 销号证据 |
+|---|---|---|---|
+| 5 | 算子身份推导 | 旧「显示名 + 出现序号」推导随 Transformation 编译链摘除整体消失；DataStream API 四个 Impl 直出 IR，operator id = `ApiIrGraph.nextId(base, lineage)` 血缘确定性派生 | `TestApiIdentityInsertionInvariance`（无关分支插入身份不变/血缘变化合法反例/形状确定性） |
+| 6 | operatorId 来源 | IR 路径 `IrJobGraphCompiler` 顶点 head=IR 节点 id，`PartitionedPlan.VertexPlan.operatorId == vertexId == 链头节点 id`（显示名 fallback 仅 legacy 顶点触达） | `TestIrIdentityConsumptionFace.partitionedPlanIdentityFacesAreIrNodeIds` |
+| 7 | TaskLocation vertexId | JobGraph 顶点键 = `vertex.getId()` = 链头 IR 节点 id；checkpoint ACK 集合同键 | `TestIrIdentityConsumptionFace.vertexKeysAndChainMembersAreIrNodeIds`（链成员划分不重不漏钉） |
+| 8 | 状态路径 | `StatePath.forKeyedState` 中性拼装 operatorId——上游传入已是节点 id（随 #7 自然迁移），无独立推导链需改 | `TestIrIdentityConsumptionFace` 顶点键钉 + `TestStatePath` 既有契约 |
+| 9 | 2PC ledger 命名 | `TwoPhaseCommitSinkFunction.forTaskLocation(TaskLocation)` 钩子 + JDBC sink 以 location（节点 id）派生 namespace；`ledgerNamespace/ledgerTable` 入结构参数分类（进指纹） | `StructuralParamClassification`（ir-fp-4）+ `TestTwoPhaseCommitSinkParallelismChangeRestoreE2E` |
+| 10 | 指标标签 | `MicrometerStreamTaskMetrics.TAG_VERTEX_ID` 注入值 = 顶点键 = 链头节点 id（IR 路径），语义已统一；运维文档措辞随 WI10 收口 | `TaskManager.java` 注入链 + 本表锚点；WI10 doc 项核对 |
+
+双键空间废止钉：`TestIrIdentityConsumptionFace.irJobGraphCarriesNoStreamModel`（IR JobGraph.streamModel==null，v1 dagTopologyHash 生产不可达；`PartitionedPlan.fingerprint==null` 同类钉）。
 
 ## 三、存量 checkpoint 兼容裁定
 
