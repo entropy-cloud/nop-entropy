@@ -249,10 +249,6 @@ public class InterceptFrameEngine {
         session.sendEvent(EVENT_INTERCEPT_DEGRADED, payload);
     }
 
-    private Outcome applyResolve(Map<String, Object> resolve, Object payloadValue) {
-        return applyDecision(resolve, payloadValue).outcome();
-    }
-
     private BoundaryDecision applyDecision(Map<String, Object> resolve, Object patchTarget) {
         String action = String.valueOf(resolve.get("action"));
         return switch (action) {

@@ -3,17 +3,17 @@
  */
 package io.nop.devtools.gateway.intercept;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Supplier;
-
 import io.nop.api.core.beans.FieldSelectionBean;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.core.context.IServiceContext;
 import io.nop.core.context.action.IServiceAction;
 import io.nop.devtools.gateway.correlate.TraceCorrelator;
 import io.nop.devtools.gateway.ws.DevToolsSession;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 
 import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_INTERCEPT_PATCH_INVALID;
 
@@ -122,9 +122,9 @@ public class DevToolsServiceBoundary implements ServiceBoundaryChannel {
     }
 
     /**
-     * M3 裁定：before 帧 payload 只读，args 快照不作为 patch 目标——传 null 目标使
-     * 任何引擎内 patch 尝试快速失败（before 的 modify/shortCircuit 在 resolve 侧已被
-     * WI1 语义拒绝，此处为纵深防御）。装饰器正常路径不感知该值。
+     * before 帧 patch 目标：Map 形请求直接以真实请求为目标（纵深防御——before 的
+     * 写决议在 resolve 侧已被 WI1 BEFORE_READONLY 语义拒绝，目标不可达）；非 Map
+     * 请求传 null，任何引擎内 patch 尝试快速失败。装饰器正常路径不感知该值。
      */
     private static Object argsSnapshotTarget(Object request) {
         return request instanceof Map<?, ?> ? request : null;

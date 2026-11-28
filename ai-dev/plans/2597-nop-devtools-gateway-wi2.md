@@ -25,7 +25,7 @@
 - args/result 快照守卫（**B1 裁定：显示快照与 patch 目标分离**）：`InterceptFrameEngine` 增设双载荷重载 `onServiceBoundary(..., displayValue, patchTarget, durationMs)`——帧内出站/前端显示走 `displayValue`（装饰器传入的截断快照副本：深度与总量上限配置化，默认 depth ≤ 8 / chars ≤ 64k，超限截断并标 `truncated:true`），resolve=modify 的 patch 应用与 MODIFIED 返回走 `patchTarget`（真实对象）——patch 路径按真实对象解析，截断不影响 modify 生效、业务返回值不被快照污染；WI1 原单载荷签名保留并委托（display=patchTarget 同一对象，既有测试不变）。快照构造纯函数化（不修改原对象）。
 - 改参审计环：`InterceptAuditRing` 记录每次 modify/shortCircuit 决议（时间戳、session、service、phase、action、patch/response 摘要、degraded 标记），环形上限配置化；`intercept.auditQuery` 查询方法（M0 methods.schema 之外的新增网关侧方法——**协议红线处置**：新增方法同步回写 flux 仓库 M0 `methods.schema.json` 与快照 schema，两端符合性用例同步，见 Exit Criteria）。
 - `TraceCorrelator`：装饰器在 after 边界记录 span（interactionId=traceId、service、durationMs、error 摘要），环形保留 + 按 interactionId 查询（`correlate.spansQuery` 方法，同样走协议红线处置）；会话 attach 时增量推送既有 span 事件（事件名 `correlate.span`，payload 对齐 §10.3 字段面）。
-- 端到端测试（Anti-Hollow #22 + Wiring #23）：mock 前端 WS 客户端从 attach → `intercept.register` → 经装饰器发起一次真实 `IServiceAction.invoke` → before 帧到达客户端 → resolve(continue/modify/shortCircuit 三分支各一) → after 帧与最终返回值断言（modify 生效 / shortCircuit 替换 / continue 原样）→ span 事件到达客户端 → audit 查询返回记录；另含**零监听者快速路径**判别测试（无会话时装饰器不触达 engine——以计数器断言）。
+- 端到端测试（Anti-Hollow #22 + Wiring #23）：mock 前端 WS 客户端从 attach → `intercept.register` → 经装饰器发起一次真实 `IServiceAction.invoke` → before 帧到达客户端 → resolve(continue/modify 端到端两分支；shortCircuit 决议路径由单元面覆盖——closure audit A5 措辞更正) → after 帧与最终返回值断言（modify 生效 / continue 原样）→ span 事件到达客户端 → audit 查询返回记录；另含**零监听者快速路径**判别测试（无会话时装饰器不触达 engine——以计数器断言）。
 
 ## Non-Goals
 
@@ -62,7 +62,7 @@ Targets: `nop-dev-tools/nop-devtools-gateway/src/main/java/io/nop/devtools/gatew
 - [x] Feature: args/result 快照守卫（depth/chars 上限 + truncated 标记；配置化）
 - [x] Feature: before/after 帧编排——before 只读透传 continue；after resolve=modify 应用 patch 到 result、shortCircuit 以 response 替代；异常路径出站 after 帧（error 摘要）后原样抛出（不吞异常——规则 #24）
 - [x] Proof: 单元测试——快速路径计数器判别（无会话/无注册均不触达 engine）；before 帧 modify 拒绝（WI1 语义回归）；快照截断标记（B1：截断快照出站 + modify patch 命中真实对象 → MODIFIED 返回真实对象，单测判别）；M3：非 Map result 的 after modify → degraded + 审计 + 原样放行
-- [x] Proof: 接线验证——装饰器 wrap 的 action 在测试中经 `MultiServiceActionDecorator` 同型组合路径调用，断言 engine 出站被触发（Wiring #23）
+- [x] Proof: 接线验证——装饰器 `decorate()` 产物 invoke 时 engine 出站被触发（closure audit A4 更正：模块内未经 MultiServiceActionDecorator 组合路径，Wiring #23 的运行时连通由 WS 端到端经真实 handler 入站路由证实）（Wiring #23）
 
 Exit Criteria:
 
