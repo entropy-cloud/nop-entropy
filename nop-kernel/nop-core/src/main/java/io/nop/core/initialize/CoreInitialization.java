@@ -197,7 +197,9 @@ public class CoreInitialization {
             initializers = null;
             initializationLevel = -1;
             initialized = false;
-            ReflectionManager.instance().clearCache();
+            ReflectionManager reflectionManager = ReflectionManager.instance();
+            reflectionManager.clearCache();
+            reflectionManager.clearInvokers();
             GlobalCacheRegistry.instance().clearAllCache();
         } finally {
             ResourceTenantManager.instance().clearAllTenants();

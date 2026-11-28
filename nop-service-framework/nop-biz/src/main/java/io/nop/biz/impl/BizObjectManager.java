@@ -10,7 +10,7 @@ package io.nop.biz.impl;
 import io.nop.api.core.beans.ApiResponse;
 import io.nop.api.core.beans.ErrorBean;
 import io.nop.api.core.beans.FieldSelectionBean;
-import io.nop.api.core.config.AppConfig;
+
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.util.ICancellable;
 import io.nop.biz.api.IBizObject;
@@ -48,6 +48,7 @@ import jakarta.inject.Inject;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static io.nop.graphql.core.GraphQLConfigs.CFG_GRAPHQL_DUMP_SCHEMA_ENABLED;
 import static io.nop.graphql.core.GraphQLConfigs.CFG_GRAPHQL_EAGER_INIT_BIZ_OBJECT;
 import static io.nop.graphql.core.GraphQLConstants.*;
 import static io.nop.graphql.core.GraphQLErrors.*;
@@ -151,7 +152,7 @@ public class BizObjectManager implements IBizObjectManager, IGraphQLSchemaLoader
     }
 
     void dumpGraphQLSchema() {
-        if (!AppConfig.isDebugMode())
+        if (!CFG_GRAPHQL_DUMP_SCHEMA_ENABLED.get())
             return;
 
         GraphQLDocument doc = getGraphQLDocument();

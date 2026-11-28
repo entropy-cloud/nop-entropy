@@ -88,10 +88,13 @@ public class TypeRegistry {
 
     public void registerType(GraphQLTypeDefinition type) {
         GraphQLDefinition oldDef = types.put(type.getName(), type);
-        if (oldDef != null) {
-            LOG.debug("nop.graphql.replace-type-definition:old={},def={}", oldDef.toSource(), type.toSource());
-        } else {
-            LOG.debug("nop.graphql.register-type:def=\n{}", type.toSource());
+        // toSource() 重建完整定义文本，开销很大：DEBUG 关闭时不要作为日志参数求值
+        if (LOG.isDebugEnabled()) {
+            if (oldDef != null) {
+                LOG.debug("nop.graphql.replace-type-definition:old={},def={}", oldDef.toSource(), type.toSource());
+            } else {
+                LOG.debug("nop.graphql.register-type:def=\n{}", type.toSource());
+            }
         }
     }
 

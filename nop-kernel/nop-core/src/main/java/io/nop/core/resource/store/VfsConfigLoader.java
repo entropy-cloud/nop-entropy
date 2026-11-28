@@ -12,6 +12,7 @@ import io.nop.api.core.convert.ConvertHelper;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.util.StringHelper;
 import io.nop.core.CoreConfigs;
+import io.nop.core.initialize.CoreInitialization;
 import io.nop.core.resource.IResource;
 import io.nop.core.resource.ResourceConstants;
 import io.nop.core.resource.ResourceHelper;
@@ -35,11 +36,21 @@ public class VfsConfigLoader {
     public static VfsConfig loadDefault() {
         if (_default == null) {
             _default = VfsConfigLoader.loadJsonConfig();
+            // 该静态在 initialize 之前就可能被访问（VFS 引导阶段），不属于任何
+            // 具体 initializer 的生命周期；自登记到 CoreInitialization 的 cleanup
+            // 表，保证平台 destroy 时对称失效（例如测试类间切换 delta 层配置）。
+            CoreInitialization.registerCleanup(VfsConfigLoader::reset);
         }
         return _default;
     }
 
+    public static void reset() {
+        _default = null;
+    }
+
     public static void registerDefault(VfsConfig config) {
+        if (_default == null)
+            CoreInitialization.registerCleanup(VfsConfigLoader::reset);
         _default = config;
     }
 
