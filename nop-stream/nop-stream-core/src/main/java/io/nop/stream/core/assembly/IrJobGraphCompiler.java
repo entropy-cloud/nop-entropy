@@ -283,8 +283,12 @@ public class IrJobGraphCompiler {
                     for (GraphNode n : ir.getOperators()) {
                         if (!nodeToVertex.containsKey(n.getId())
                                 && incoming.getOrDefault(n.getId(), List.of()).size() >= 1) {
-                            // reached only via a broken edge (parallelism/HASH) — head
-                            grew = headSet.add(n.getId());
+                            // reached only via a broken edge (parallelism/HASH/BROADCAST) —
+                            // promote as head. E3 R2 m7 更正：无条件 grew=true——已入队
+                            // 的头也必须再跑一轮处理（add() 返回 false 时若不置位 grew
+                            // 会提前终止，新晋头不被展开 → endpoint not mapped）。
+                            headSet.add(n.getId());
+                            grew = true;
                         }
                     }
                 }

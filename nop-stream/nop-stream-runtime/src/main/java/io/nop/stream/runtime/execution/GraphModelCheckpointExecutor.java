@@ -28,6 +28,7 @@ import io.nop.api.core.annotations.core.Internal;
 import io.nop.stream.core.checkpoint.CheckpointConfig;
 import io.nop.stream.core.checkpoint.CheckpointIDCounter;
 import io.nop.stream.core.checkpoint.CheckpointPlan;
+import io.nop.stream.core.checkpoint.ProcessingGuarantee;
 import io.nop.stream.core.checkpoint.CheckpointType;
 import io.nop.stream.core.checkpoint.ChannelState;
 import io.nop.stream.core.checkpoint.CompletedCheckpoint;
@@ -1780,7 +1781,7 @@ public class GraphModelCheckpointExecutor {
      * CheckpointPlanBuilder's 2PC marking). Every runtime checkpoint-coordinated
      * entry (execute / savepoint) calls this BEFORE any config dereference.
      */
-    private static void gateTwoPhaseRequiresConfig(JobGraph jobGraph, CheckpointConfig checkpointConfig) {
+    static void gateTwoPhaseRequiresConfig(JobGraph jobGraph, CheckpointConfig checkpointConfig) {
         boolean twoPhaseRequirement = false;
         if (jobGraph.getStreamModel() != null) {
             twoPhaseRequirement = jobGraph.getStreamModel().getRequirements()
@@ -1799,6 +1800,31 @@ public class GraphModelCheckpointExecutor {
                     "job declares a TwoPhaseCommitSinkFunction sink but reached the runtime "
                             + "checkpoint path without a CheckpointConfig — 2PC prepare/commit cannot "
                             + "run without checkpointing");
+        }
+        // WI6 声明消费门：GraphIR.requirements 是 canonical 需求面——runtime 侧
+        // 直接消费并与实际 processing guarantee / checkpointing 配置双向校验。
+        // （jobGraph.getStreamModel() 的 legacy 需求面在 IR 编译路径为 null，不再是
+        // 第二校验源。）
+        io.nop.stream.core.model.graph.GraphIR ir = jobGraph.getGraphIR();
+        if (ir == null || ir.getRequirements() == null || checkpointConfig == null) {
+            return;
+        }
+        java.util.List<io.nop.stream.core.model.graph.GraphRequirement> reqs = ir.getRequirements();
+        if (reqs.contains(io.nop.stream.core.model.graph.GraphRequirement.STRICT_EXACTLY_ONCE)
+                && checkpointConfig.getProcessingGuarantee() != null
+                && checkpointConfig.getProcessingGuarantee() != ProcessingGuarantee.STRICT_EXACTLY_ONCE) {
+            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                    "IR declares requirement STRICT_EXACTLY_ONCE but the runtime "
+                            + "checkpoint config runs " + checkpointConfig.getProcessingGuarantee()
+                            + " — a declared guarantee weaker than the actual semantics would "
+                            + "silently lose exactly-once; align the config or the declaration");
+        }
+        if (reqs.contains(io.nop.stream.core.model.graph.GraphRequirement.DURABLE_CHECKPOINT)
+                && !checkpointConfig.isCheckpointEnabled()) {
+            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                    "IR declares requirement DURABLE_CHECKPOINT but checkpointing is "
+                            + "disabled in the runtime config — durable epoch manifests would "
+                            + "never be written");
         }
     }
 
