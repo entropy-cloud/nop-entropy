@@ -25,6 +25,7 @@
 | `articles/` | 技术论述与评析文章 | `articles/grc-universal-software-construction-theory.md` |
 | `discussions/` | 人与 AI 多轮对话，澄清模糊需求 | `discussions/00-discussion-writing-guide.md` |
 | `bugs/` | 复杂 bug 的修复记录 | `bugs/00-bug-fix-note-writing-guide.md` |
+| `lessons/` | 跨会话 durable 实践规则 | `lessons/00-lesson-note-writing-guide.md` |
 | `audits/` | 代码和设计审计记录 | `README.md` |
 | `lessons/` | 经验教训索引 | `README.md` |
 | `skills/` | 可复用的审计/review prompt 模板（含 `invariant-loop-audit-prompt.md` 不变式闭环方法论） | — |
