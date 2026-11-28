@@ -24,6 +24,14 @@
 //                              (checkpoint, protocol, ...) are out of scope.
 //                              A missing package directory is a hard error —
 //                              a renamed package must not silently pass.
+//   graphir-no-serialization-copy - graph-ir roadmap WI5/WI10 gate: the generic
+//                              per-subtask serialization copy system deleted by
+//                              WI5 (`copyForSubtask`, `SerializationRoundTripCopy`)
+//                              must stay gone from ALL nop-stream main sources.
+//                              Raw-string match on purpose: a reintroduction
+//                              under any name is a roadmap regression. CEP's
+//                              dedicated Shareable-leaf pool is product-roadmap
+//                              WI24 scope and deliberately NOT matched here.
 //   connector-test-fan-in    - WI5 disposition (b): every connector-family
 //                              TEST dependency declared in nop-stream-runtime/
 //                              pom.xml must have at least one live reference in
@@ -75,6 +83,10 @@ const RUNTIME_POM = join(PROJECT_ROOT, 'nop-stream', 'nop-stream-runtime', 'pom.
 
 const CYCLE_PACKAGES = ['transport', 'rpc', 'taskmanager', 'coordinator'];
 const AR2_MARKER = 'AR-2 test-scope exception register';
+
+// graph-ir roadmap WI5 deletions — must never reappear in main code (WI10 gate)
+const NOP_STREAM_MODULES_DIR = join(PROJECT_ROOT, 'nop-stream');
+const SERIALIZATION_COPY_MARKERS = ['copyForSubtask', 'SerializationRoundTripCopy'];
 
 // artifactId -> reference patterns (string form; any occurrence counts: import,
 // static import, string FQN, javadoc). See the file header for why the root
@@ -184,6 +196,24 @@ function scanPackageCycles(files, packages) {
   const cycle = findCycle(buildPackageEdges(files, packages));
   if (cycle) {
     violations.push(`[runtime-package-acyclicity] package import cycle: ${cycle.join(' -> ')} -> ${cycle[0]}`);
+  }
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
+// gate 4: graphir-no-serialization-copy
+
+function scanNoSerializationCopy(files) {
+  const violations = [];
+  for (const [rel, src] of [...files.entries()].sort()) {
+    const lines = src.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      for (const marker of SERIALIZATION_COPY_MARKERS) {
+        if (lines[i].includes(marker)) {
+          violations.push(`[graphir-no-serialization-copy] ${rel}:${i + 1}: ${marker}: ${lines[i].trim().slice(0, 120)}`);
+        }
+      }
+    }
   }
   return violations;
 }
@@ -302,6 +332,18 @@ function runSelfTest() {
     failures.push('gate3 self-test: compile-scope connector dep must not enter the test fan-in face');
   }
 
+  // gate 4: each deletion marker must be flagged on its own; clean source passes.
+  const mkCopy = line => new Map([['m/A.java', line + '\n']]);
+  for (const marker of SERIALIZATION_COPY_MARKERS) {
+    const g4Bad = scanNoSerializationCopy(mkCopy(`void ${marker}(int mode) {}`));
+    if (g4Bad.length !== 1 || !g4Bad[0].includes(marker) || !g4Bad[0].includes('m/A.java:1')) {
+      failures.push(`gate4 self-test: expected exactly one ${marker} hit, got ${JSON.stringify(g4Bad)}`);
+    }
+  }
+  if (scanNoSerializationCopy(mkCopy('class CleanOperator extends SimpleStreamOperator {}')).length !== 0) {
+    failures.push('gate4 self-test: clean main source must produce 0 violations');
+  }
+
   return failures;
 }
 
@@ -320,6 +362,18 @@ function liveRuntimeTestFiles() {
   // consumer census is a java-source notion (imports / string FQN in .java) —
   // a renamed or non-java file mentioning an FQN is not a classpath consumer
   return collectFiles(RUNTIME_TEST, new Map(), '.java');
+}
+
+function liveNopStreamMainJavaFiles() {
+  // WI10 gate face: every nop-stream module's MAIN java tree (tests may keep
+  // historical references as evidence, main code may not)
+  const files = new Map();
+  for (const entry of readdirSync(NOP_STREAM_MODULES_DIR, {withFileTypes: true})) {
+    if (!entry.isDirectory()) continue;
+    const mainDir = join(NOP_STREAM_MODULES_DIR, entry.name, 'src', 'main');
+    if (existsSync(mainDir)) collectFiles(mainDir, files, '.java');
+  }
+  return files;
 }
 
 function printViolations(title, violations) {
@@ -347,6 +401,7 @@ function main() {
           ok = false;
         }
         ok = printViolations('connector-test-fan-in (WI5 disposition b)', violations) && ok;
+        ok = printViolations('graphir-no-serialization-copy (graph-ir WI5/WI10)', scanNoSerializationCopy(liveNopStreamMainJavaFiles())) && ok;
         break;
       }
       case 'self-test': {
