@@ -218,6 +218,7 @@ public final class JUnitForkExecutor {
         // the fork (surefire-parity batch process)
         java.nio.file.Path forkRoot = java.nio.file.Path.of(model.getRepoRoot());
         Process process = null;
+        java.nio.file.Path outFile = null;
         try {
             process = pb.start();
             final Process fork = process; // effectively-final view for the pumps
@@ -239,17 +240,20 @@ public final class JUnitForkExecutor {
             // watchdog kills it — this path feeds the differential rerun, so the
             // deadlock used to turn every noisy failed class into a 300s stall.
             // The runner's result document travels via the temp file, not stdout.
-            // full stdout retained in memory ONLY while the fork runs; on failure it
-            // is flushed to the fork log (diagnostic dump) and released with the
-            // ForkResult — success keeps only the tail in the summary
+            // stdout goes to a temp FILE, never into a full in-memory String:
+            // chatty forks produced >100MB logs and OOM'd the 4G service JVM in
+            // dumpForkLog's string concatenation. Only the tail stays in memory.
             java.util.concurrent.atomic.AtomicReference<String> outTail =
                     new java.util.concurrent.atomic.AtomicReference<>("");
-            StringBuffer outFull = new StringBuffer();
+            outFile = Files.createTempFile("nop-ib-forkout-", ".log");
+            java.io.BufferedWriter outWriter = Files.newBufferedWriter(outFile, StandardCharsets.UTF_8);
             Thread outT = new Thread(() -> {
-                try (var r = fork.inputReader(StandardCharsets.UTF_8)) {
+                try (var r = fork.inputReader(StandardCharsets.UTF_8);
+                     java.io.BufferedWriter w = outWriter) {
                     String line;
                     while ((line = r.readLine()) != null) {
-                        outFull.append(line).append('\n');
+                        w.write(line);
+                        w.newLine();
                         outTail.accumulateAndGet(line, (cur, l) -> {
                             String next = cur + l + "\n";
                             return next.length() > 4096
@@ -266,17 +270,20 @@ public final class JUnitForkExecutor {
             boolean finished = process.waitFor(batchTimeout.toMillis(), TimeUnit.MILLISECONDS);
             if (!finished) {
                 process.destroyForcibly();
+                outT.join(2000);
                 warnings.add("fork killed by batch watchdog after " + batchTimeout.toSeconds() + "s");
                 Map<String, Object> summary = new LinkedHashMap<>();
                 summary.put("tests", 0);
                 summary.put("failures", 1);
                 summary.put("timedOut", true);
                 // a timed-out fork is a failure: dump whatever was captured so far
-                dumpForkLog(model, module, logTag, testClasses, outFull.toString(),
+                dumpForkLog(model, module, logTag, testClasses, outFile,
                         forkErr.toString(), null, summary, warnings);
+                Files.deleteIfExists(outFile);
                 return new ForkResult(1, summary, warnings);
             }
             errT.join(2000);
+            outT.join(2000);
 
             Map<String, Object> summary = readResultSummary(resultFile, process.exitValue(),
                     forkErr.toString(), outTail.get(), warnings);
@@ -285,8 +292,9 @@ public final class JUnitForkExecutor {
             Files.deleteIfExists(resultFile);
             int exit = process.exitValue();
             if (exit != 0)
-                dumpForkLog(model, module, logTag, testClasses, outFull.toString(),
+                dumpForkLog(model, module, logTag, testClasses, outFile,
                         forkErr.toString(), resultDoc, summary, warnings);
+            Files.deleteIfExists(outFile);
             if (exit != 0 && exit != 1 && exit != 2)
                 warnings.add("unexpected fork exit code: " + exit);
             return new ForkResult(exit, summary, warnings);
@@ -297,6 +305,14 @@ public final class JUnitForkExecutor {
         } finally {
             if (process != null)
                 io.nop.ib.service.ProcessTracker.unregister(forkRoot, process);
+            if (outFile != null) {
+                try {
+                    Files.deleteIfExists(outFile);
+                } catch (IOException e) {
+                    // best-effort temp file cleanup; never affects the test verdict
+                    System.err.println("nop-ib fork stdout temp cleanup failed: " + e);
+                }
+            }
         }
     }
 
@@ -343,7 +359,7 @@ public final class JUnitForkExecutor {
      * IO error (never silently swallowed), and the run verdict is unaffected.
      */
     static void dumpForkLog(IbModel model, IbModule module, String logTag,
-                            List<String> testClasses, String stdout, String stderr,
+                            List<String> testClasses, java.nio.file.Path stdoutFile, String stderr,
                             String resultDoc,
                             Map<String, Object> summary, List<String> warnings) {
         String simple = testClasses == null || testClasses.isEmpty()
@@ -356,11 +372,18 @@ public final class JUnitForkExecutor {
                 module.getArtifactId() + "-" + tag + simple + "-" + stamp + ".log");
         try {
             Files.createDirectories(file.getParent());
-            String content = "== fork stdout ==\n" + (stdout == null ? "" : stdout)
-                    + "\n== fork stderr ==\n" + (stderr == null ? "" : stderr)
-                    + (resultDoc == null || resultDoc.isBlank() ? ""
-                            : "\n== result document ==\n" + resultDoc);
-            Files.writeString(file, content, StandardCharsets.UTF_8);
+            // 流式落盘：fork stdout 可达上百 MB，绝不在服务 JVM 内整体拼接
+            try (java.io.OutputStream os = Files.newOutputStream(file,
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.TRUNCATE_EXISTING)) {
+                os.write("== fork stdout ==\n".getBytes(StandardCharsets.UTF_8));
+                if (stdoutFile != null && Files.isRegularFile(stdoutFile))
+                    Files.copy(stdoutFile, os);
+                os.write(("\n== fork stderr ==\n" + (stderr == null ? "" : stderr)
+                        + (resultDoc == null || resultDoc.isBlank() ? ""
+                        : "\n== result document ==\n" + resultDoc))
+                        .getBytes(StandardCharsets.UTF_8));
+            }
             summary.put("forkLog", file.toAbsolutePath().toString());
             warnings.add("fork log: " + file.toAbsolutePath());
         } catch (IOException e) {
