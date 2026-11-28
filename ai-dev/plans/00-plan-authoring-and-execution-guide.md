@@ -445,6 +445,7 @@ Follow-up:
 7. 由独立审阅者或独立子 agent 做 closure-audit，并在 plan 或对应 daily log 中记录证据。这里的独立子 agent 指为 closure audit 单独启动的 fresh session，而不是复用实现阶段的同一 task session 继续自查。
 8. 逐条检查 deferred / follow-up 项是否真的 non-blocking，确认没有把 in-scope live defect、contract drift、或硬门禁失败项偷偷改写成"后续再做"。
 9. **Anti-Hollow 检查**：closure audit 必须验证（a）新增组件被已有组件在运行时确实调用（不只是 import 存在），（b）端到端路径从入口点到出口点完整连通，（c）无空方法体/静默跳过/no-op 作为正常实现。验证方法：读代码追踪调用链（从 `execute()` 到算子到 sink），或运行端到端测试并检查关键断言。
+10. **Lesson capture 评估**（强制步骤，与 closure audit 同位）：评估本次任务是否沉淀了值得 `ai-dev/lessons/` 编号笔记的**跨会话 durable 规则**（结构参照既有 lessons：场景 / 根因 / 正确做法 / 判定规则）。合格信号：非显然根因、工具/门禁盲区、API 语义修正、未来会话必须知道的实践修正。不合格——不写 lesson：当轮测试/lint 即捕获的缺陷、瞬态 infra timing、已记录在 plan/design 文档中的设计决策（daily log 一行如实带过即可）。"无 lesson" 是合法收口结果，但必须是评估后的结论——评估结论（含否定）记入 `ai-dev/logs/` 收口条目。
 
 如果这些事没做完，就不要把 `Plan Status` 改成 `completed`。
 
