@@ -130,6 +130,18 @@ public final class JUnitForkExecutor {
             }
         }
         cmd.add("-Dnop.autotest.force-save-output=" + Boolean.getBoolean("nop.ib.force-save"));
+        // JFR diagnostics: -Dnop.ib.jfr=<dir> enables per-fork recordings with
+        // allocation + execution sampling (settings=profile).
+        String jfrDir = System.getProperty("nop.ib.jfr");
+        if (jfrDir != null && !jfrDir.isBlank()) {
+            try {
+                java.nio.file.Files.createDirectories(java.nio.file.Path.of(jfrDir));
+                cmd.add("-XX:StartFlightRecording=dumponexit=true,settings=profile,"
+                        + "filename=" + jfrDir + "/jfr-%p.jfr");
+            } catch (Exception e) {
+                warnings.add("JFR setup failed: " + e);
+            }
+        }
         cmd.add("-Dnop.autotest.disable-snapshot=false");
         cmd.add("-Dnop.ib.resetters=" + String.join(",", resetters));
         module.getSurefireSystemProperties().forEach((k, v) -> cmd.add("-D" + k + "=" + v));
