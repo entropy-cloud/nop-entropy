@@ -840,7 +840,19 @@ public final class TestCommand {
         List<String> forkWarnings = new ArrayList<>();
         io.nop.ib.junit.JUnitWorkerPool pool;
         JUnitForkExecutor.ForkResult fork;
-        try {
+        if (useSingleFork(engine)) {
+            List<String> allClasses = classes != null ? classes
+                    : engine.index(module.getArtifactId()).testClasses().stream()
+                            .map(io.nop.ib.index.ClassInfo::getClassName).collect(java.util.stream.Collectors.toList());
+            System.setProperty("nop.ib.rerunBatchSize", String.valueOf(batchSize(engine)));
+            try {
+                fork = executeRerun(executor, module, cp, allClasses,
+                        forkTimeoutMs(engine) / 1000, forkWarnings);
+            } finally {
+                System.clearProperty("nop.ib.rerunBatchSize");
+            }
+            forkWarnings.add("single-fork mode: resident worker pool bypassed");
+        } else try {
             pool = new io.nop.ib.junit.JUnitWorkerPool(
                     engine.model(), module, cp, resetters, workerCount,
                     workerMaxClasses(engine), forkTimeoutMs(engine));
@@ -1027,6 +1039,39 @@ public final class TestCommand {
         }
         run.exitCode = fork.exitCode() == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
         return run;
+    }
+
+    /** batch size for single-fork mode (fresh fork each batch); nop-ib.config.json test.batchSize */
+    private static int batchSize(IbEngine engine) {
+        Path cfg = engine.getRepoRoot().resolve("nop-ib.config.json");
+        if (Files.isRegularFile(cfg)) {
+            try {
+                Map<String, Object> root = JsonIn.asMapOrEmpty(
+                        JsonIn.silentParse(Files.readString(cfg, StandardCharsets.UTF_8)));
+                Object test = root.get("test");
+                if (test instanceof Map<?, ?> tm && tm.get("batchSize") instanceof Number n)
+                    return Math.max(1, n.intValue());
+            } catch (Exception ignored) {
+                // fall through
+            }
+        }
+        return Integer.getInteger("nop.ib.rerunBatchSize", 0);
+    }
+
+    /** bypass the resident worker pool: run the module in one batch fork */
+    private static boolean useSingleFork(IbEngine engine) {
+        Path cfg = engine.getRepoRoot().resolve("nop-ib.config.json");
+        if (Files.isRegularFile(cfg)) {
+            try {
+                Map<String, Object> root = JsonIn.asMapOrEmpty(
+                        JsonIn.silentParse(Files.readString(cfg, StandardCharsets.UTF_8)));
+                Object test = root.get("test");
+                return test instanceof Map<?, ?> tm && Boolean.TRUE.equals(tm.get("useSingleFork"));
+            } catch (Exception ignored) {
+                // fall through
+            }
+        }
+        return false;
     }
 
     /** project-level concurrent fork cap; nop-ib.config.json test.workerBudget */
