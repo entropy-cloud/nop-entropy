@@ -317,6 +317,11 @@ After fixing any non-trivial bug, you MUST:
 
 ---
 
+
+## Lesson Capture Rule
+
+After completing any plan, wave, or non-trivial fix — before closing out — you MUST evaluate whether the task surfaced a **durable, cross-session rule** worth a numbered note in `ai-dev/lessons/` (registered in `ai-dev/lessons/README.md`; structure per existing lessons: 场景 / 根因 / 正确做法 / 判定规则). Qualifying signals: a non-obvious root cause, a tooling/gate blind spot, an API-semantics correction, or a practice change a future session must know. NON-qualifying (do not write a lesson): defects caught by tests/lint in the same commit, transient infra timing, design decisions already recorded in the plan/design doc — one honest daily-log line suffices. "No lesson" is a valid closure outcome, but it must be a considered one, not a default.
+
 ## Verification Checklist
 
 Before finishing any task:
