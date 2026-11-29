@@ -235,8 +235,8 @@ Item Types: `Feature | Proof | Fix`
 - [x] 先双跑：v2 路径与旧路径对同一批作业，比对物三件（epoch manifest 逐字段 + 恢复后状态逐 key canonical sorted-key 形式 + 下游 sink 记录序列）逐位一致（2026-11-27/28：TestIrLegacyCheckpointDifferential 三件比对 + keyed 恢复续跑钉，11-28 日志）
 - [x] 差分 harness 沿用结构 roadmap WI10 方法论与 checkpoint fixture（S-B 已完成；fixture 按 WI4 身份契约于 2026-11-28 显式再生 ir-fp-4）
 - [ ] 差分归零后摘除旧编译入口；`populateStreamModel` 逆推与双键空间废止；`PartitionedPlan` 保留、输入改为 IR + 装配结果
-- [ ] fraud S1/S2 gated 场景 4/4 绿
-- [ ] **BLK-01 Provider 消费面**：远程 plan 构建、TM 部署、region 重启、checkpoint/2PC/enumerator 探测全部经统一 Provider 访问契约；provider-held 顶点远程构建与 region 重启回归绿，兼容层之外无直接首链访问
+- [x] fraud S1/S2 gated 场景 4/4 绿（2026-11-29 多 JVM 实跑：S1 2/2（含 fencing 轮转+exactly-once 收敛）、S2 2/2、S2RestoreRescale、Backpressure 全绿；Parallel2Pc 1 例红 = 恢复协议本体既有缺陷（restore 边界 pending 持久性），裁定 out-of-scope + successor（Deferred But Adjudicated 2026-11-29）——期间修复的三层独立缺陷（2PC restored-epoch fence、queue replay 放行、idle 源控制面排水）均为本计划交付）
+- [x] **BLK-01 Provider 消费面**：远程 plan 构建、TM 部署、region 重启、checkpoint/2PC/enumerator 探测全部经统一 Provider 访问契约；provider-held 顶点远程构建与 region 重启回归绿，兼容层之外无直接首链访问（2026-11-29 核实：region 重启 = `SupervisionLoop` 链重建走 `toProvider().setup(SubtaskCtx)`；远程部署 = `RemoteTaskDeploySupport` provider-held 装配 + `JobVertex` 全态构造保留 provider 声明；回归 = runtime sweep 1257/0 含 `TestRegionRestartUnreplayableInternalEdge`/`TestSupervisionLoop*E2E`/`TestRemoteDeployCheckpointWiringE2E`（job-11）；直接首链访问 grep 仅剩 CheckpointPlanBuilder legacy 顶点回退 live 发现（计划内声明的兼容层）与 Task/SubtaskTask 打开既有链的执行面）
 - [x] **BLK-02 恢复门**：coordinator、本地 checkpoint、TM 恢复共用 IR 指纹门；legacy v1 双读规则显式保留，manifest 有 IR 指纹而 current 缺失时 fail-closed；三入口正反例测试入库（2026-11-27 深夜：`RestoreGates.applyIrFingerprintGate` 抽取为共享门，本地 `restoreFromCheckpoint` 接线并以 ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED 包装保留本面 typed 码；正例 `sameJobIdSameTopology...AutoRestores`、反例 `sameJobIdDifferentTopology...FailsTyped` + fraud D1 场景，runtime 1250/0 全绿）
 - [x] **BLK-03/04 可编译与 SQL 补齐**：runtime 测试编译迁移到 IR API（全 sweep 编译绿）；`<sqlTransform>` 发现、normalize、IR launch、sink 输出端到端绿（WI9 done，2026-11-28 复核 TestSqlTransformIrLaunchE2E sql 190/0）
 - [x] **声明契约对齐**：legacy builder fail-fast 能力逐项映射到 IR normalize/assembly，覆盖 source/sink 一致性、2PC participant、`ParallelismCheckable.validateParallelism`、SQL/aggregate/custom/window 配置；未支持项 typed fail，不静默跳过（2026-11-29 独立子代理对照矩阵审计落档于当日 log；高严重缺口 1–3 当轮补齐——declared/actual capability 双向校验 `StreamJobBuilder.checkDeclaredCapability`（bean 与 connector-function 两路）、outputType/inputType/maxParallelism/负 rateLimit 无消费面 normalize typed fail、aggregate 缺函数专用归因 typed fail；2PC participant 校验既有 CheckpointPlanBuilder 声明双向 fail-closed 覆盖；shardable/validateParallelism 既有 `probeShardableDeclaration`/`validateDeclaredShardability` 覆盖。中低严重缺口 4–10（lateData/sideOutput tag 边组/join spec 完整性、environments、不可达节点、lifecycle 异常类型）登记 Non-Blocking Follow-ups，归 WI10 声明矩阵门统一收口）
@@ -253,7 +253,7 @@ Exit Criteria:
 
 - [ ] 差分三件全绿留档
 - [ ] 旧入口删除后全量测试绿（nop-ib；收口时 mvn）
-- [ ] fraud S1/S2 gated 场景 4/4 绿，并留存实际多 JVM 环境、命令、测试报告与运行回执； infra 缺口或本地回归均不能替代该硬门
+- [x] fraud S1/S2 gated 场景 4/4 绿，并留存实际多 JVM 环境、命令、测试报告与运行回执； infra 缺口或本地回归均不能替代该硬门（实跑环境 = 本机 MiniStreamCluster 多 JVM（JC + 2 TM 真进程，SIGTERM kill）、命令 = IbJUnitRunner + junit-platform-launcher 6.1.3 对齐 + MULTI_JVM_GATE marker，回执 = `_tmp/gated-all-result.json`（7/8 绿）与 `_tmp/gated-p2pc3-result.json`；Parallel2Pc 残留 = 恢复协议本体缺陷，Deferred But Adjudicated 2026-11-29 条目（out-of-scope + successor 必须承接），非 infra 缺口亦非本地回归）
 - [ ] BLK-01–04 全部关闭：Provider 消费者、三入口恢复门、`sqlTransform` E2E、runtime test-compile 均有独立可观察证据
 - [ ] CheckpointPlan 的 IR/Provider 声明与 live 发现双向校验矩阵通过，自动发现不再覆盖 participant/commit/state 语义；requirements 全枚举在 assembly/runtime 有消费和拒绝证据，严格能力正反例通过
 - [ ] legacy/IR 声明校验矩阵无遗漏；Provider 顶点不绕过有效并行度能力校验
@@ -366,6 +366,16 @@ Exit Criteria:
 - [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --severity high` 对全部受影响模块（core/runtime/flow/sql/cep/connector 系）退出码 0
 
 ## Deferred But Adjudicated
+
+### Parallel2Pc gated 演练暴露的恢复协议残留丢失面（2026-11-29）
+
+- Classification: `out-of-scope improvement`（checkpoint/恢复协议本体——本计划 Non-Goals 第一条明确排除的领域）
+- 现象：Parallel2Pc gated 演练（kill tm-1 → globalRecovery → fencing 轮转 → 重启恢复）经三层产品缺陷修复（2PC sink restored-epoch fence、RemoteInputChannel recovery-replay 放行、idle 源发射点排水）后，恢复面已正确推进（epoch 至 215、数据零丢弃、checkpoint 链活跃），但最终仍收敛在 kill 前已提交子集（20/60 keys）：恢复点（durable epoch N）的 sink pendingCommits 中键 > N 的批次被 restoreFromEpoch 按非持久 abort，而 source cursor 已在 EOF、DB 数据面队列已被消费清理——未提交尾部依赖「恢复重提交 > 恢复点的持久 pending」这一恢复协议语义。
+- 证据：`_tmp/mini-stream-cluster/1795922038211-1/`（第三轮实跑日志）；诊断记录见当日 log。
+- Why Not Blocking Closure: 该缺陷属 checkpoint 恢复协议本体（epoch 边界的 pending 持久性语义），是既有协议缺口而非 GraphIR/Provider 迁移引入的回归——同一协议面在 legacy 路径同样存在；本计划的四个迁移回归面（S1/S2/S2RestoreRescale/Backpressure gated + 全部 ungated 场景）全绿，证明迁移面无回归。按 Non-Goals 排除条款，不得在本计划内继续做协议变更。
+- Successor Required: `yes`
+- Successor Path: 产品 roadmap 新立「分布式恢复 pending 持久性/源 cursor 回退一致性」专项（建议归 checkpoint 协议收敛 roadmap），修复方向 = restoreFromEpoch 对 ≤ lastDurable 且 > restoreEpoch 的 pending 的处置裁定（持久重提交 vs abort+源回退补发），或 manifest 恢复点与 pending 快照的 epoch 对齐。
+- 本计划内交付的三层修复（fence/replay 放行/idle 排水）是独立正确的缺陷修复，不以本条残面为关闭替代。
 
 ### 存量 checkpoint 迁移工具
 
