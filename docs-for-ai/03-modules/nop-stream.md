@@ -68,6 +68,8 @@ EquiJoinOperator（hash/window 双形态）三条契约：①NULL 等值键不�
 | `nop.stream.engine.checkpoint.duration` | timer | jobId | checkpoint 触发→durable 完成时长 |
 | `nop.stream.engine.checkpoint.size.bytes` | gauge | jobId | 最新完成 checkpoint 大小（字节） |
 | `nop.stream.engine.recoveries.total` | counter | jobId | 全局恢复（globalRecovery）次数 |
+| `nop.stream.engine.requirements.requested` | gauge | jobId | GraphIR.requirements 声明值数（runtime checkpoint 入口 requirements 消费矩阵校验通过后记录——请求语义观测面） |
+| `nop.stream.engine.requirements.satisfied` | gauge | jobId | 消费矩阵判定 satisfied 的声明值数（requested−satisfied > 0 不可能：不满足即 typed fail——该差值为 0 恒成立，gauge 存在意义是运维确认消费矩阵已过闸 + 声明规模观测） |
 | `nop.stream.engine.barrierFanoutDrops.total` | counter | jobId | barrier fan-out 每节点队列饱和丢弃数：有界队列 100 满/丢弃该 epoch 的该节点 barrier 发送——checkpoint 超时 abort 兜底；伴随限频 WARN（三态抑制） |
 
 **task 层（任务）** — 更新点：TaskManager 部署/取消/失败/终态上报路径

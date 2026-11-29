@@ -87,7 +87,7 @@ class TestFencingEpochUnification {
      * single long epoch comparison.
      */
     @Test
-    void dataPlaneStaleEpochEnvelopeDiscardedCurrentAccepted() throws Exception {
+    void dataPlaneStaleEpochEnvelopeReplayDeliveredCurrentAccepted() throws Exception {
         long currentEpoch = 5L;
         String topic = StreamTopicNaming.buildTopic(JOB_ID, "src->tgt", 0, 0);
 
@@ -103,14 +103,17 @@ class TestFencingEpochUnification {
                 messageService, topic, null, "src->tgt", 4L);
         staleProducer.write(new StreamRecord<>("stale-should-be-discarded"));
 
-        // The consumer should only ever receive the current-epoch record.
+        // The consumer receives the current-epoch record first.
         StreamRecord<?> first = (StreamRecord<?>) consumer.read(2, TimeUnit.SECONDS);
         assertTrue(first != null, "current-epoch envelope must be accepted");
         assertEquals("current-with-right-epoch", first.getValue());
 
-        // No further element should arrive within a short window (stale discarded).
-        assertNull(consumer.read(500, TimeUnit.MILLISECONDS),
-                "stale-epoch envelope must be discarded, not delivered");
+        // WI6 gating fix: a BELOW-epoch DATA envelope is the durable queue's
+        // recovery replay — delivered, not discarded (barriers/control keep
+        // strict equality; see RemoteInputChannel.onMessage).
+        StreamRecord<?> replay = (StreamRecord<?>) consumer.read(2, TimeUnit.SECONDS);
+        assertTrue(replay != null, "below-epoch data replay must be delivered");
+        assertEquals("stale-should-be-discarded", replay.getValue());
 
         consumer.close();
     }

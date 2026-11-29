@@ -134,6 +134,14 @@ public class GraphModelCheckpointExecutor {
         // 4-arg plan build without unaligned passthrough (pinned asymmetry — see
         // buildExecutionPlan selection in the skeleton).
         gateTwoPhaseRequiresConfig(jobGraph, checkpointConfig);
+        // WI6 全枚举消费矩阵（plan 2591）：requirements 的每个声明值在此逐值
+        // 判定（enforced/satisfied/typed fail），并以 engine 层 gauge 报告
+        // 请求/实际语义
+        io.nop.stream.core.model.graph.GraphIR requirementsIr = jobGraph.getGraphIR();
+        if (requirementsIr != null) {
+            GraphRequirementsConsumptionMatrix.validate(
+                    requirementsIr, checkpointConfig, jobGraph.getJobName());
+        }
         // AR-1 parity (WI6 S-E2): the legacy StreamModel face derived the storage
         // identity from the partitioned plan — jobId = SANITIZED JOB NAME,
         // pipelineId = "pipeline-0". The CheckpointConfig DEFAULTS (random UUID /
@@ -189,6 +197,14 @@ public class GraphModelCheckpointExecutor {
         long startTime = CoreMetrics.currentTimeMillis();
 
         gateTwoPhaseRequiresConfig(jobGraph, checkpointConfig);
+        // WI6 全枚举消费矩阵（plan 2591）：requirements 的每个声明值在此逐值
+        // 判定（enforced/satisfied/typed fail），并以 engine 层 gauge 报告
+        // 请求/实际语义
+        io.nop.stream.core.model.graph.GraphIR requirementsIr = jobGraph.getGraphIR();
+        if (requirementsIr != null) {
+            GraphRequirementsConsumptionMatrix.validate(
+                    requirementsIr, checkpointConfig, jobGraph.getJobName());
+        }
         checkpointConfig.validateUnalignedConfig();
         // CRA 8.43 R4-03 W-09: declared-scale snapshot-budget coupling guard,
         // wired at the same validate funnel as validateUnalignedConfig (both
@@ -322,6 +338,14 @@ public class GraphModelCheckpointExecutor {
             JobGraph jobGraph, CheckpointConfig checkpointConfig,
             String overrideStoragePath, String restoreSavepointPath) throws Exception {
         gateTwoPhaseRequiresConfig(jobGraph, checkpointConfig);
+        // WI6 全枚举消费矩阵（plan 2591）：requirements 的每个声明值在此逐值
+        // 判定（enforced/satisfied/typed fail），并以 engine 层 gauge 报告
+        // 请求/实际语义
+        io.nop.stream.core.model.graph.GraphIR requirementsIr = jobGraph.getGraphIR();
+        if (requirementsIr != null) {
+            GraphRequirementsConsumptionMatrix.validate(
+                    requirementsIr, checkpointConfig, jobGraph.getJobName());
+        }
         checkpointConfig.validateUnalignedConfig();
         // CRA 8.43 R4-03 W-09: declared-scale snapshot-budget coupling guard
         // (same validate funnel, savepoint-runtime path).

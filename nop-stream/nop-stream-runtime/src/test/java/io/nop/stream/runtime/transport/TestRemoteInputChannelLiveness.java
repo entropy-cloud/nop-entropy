@@ -134,8 +134,8 @@ class TestRemoteInputChannelLiveness {
         RemoteInputChannel consumer = new RemoteInputChannel(
                 messageService, topic, EPOCH + 1L, 16, 1000L);
 
-        preKillProducer.write(StreamRecord.of("key-a"));
-        preKillProducer.write(StreamRecord.of("key-b"));
+        preKillProducer.write(new StreamRecord<>("key-a"));
+        preKillProducer.write(new StreamRecord<>("key-b"));
 
         assertEquals("key-a", consumer.read(500, TimeUnit.MILLISECONDS).asRecord().getValue(),
                 "replay backlog data below the expected epoch must be delivered");

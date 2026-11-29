@@ -194,11 +194,15 @@ class TestRemoteDataExchange {
         RemoteInputChannel consumer = new RemoteInputChannel(
                 messageService, topic, 2L);
 
-        // Producer sends with wrong fencing token
+        // Producer sends with wrong fencing token. WI6 gating fix: a BELOW-epoch
+        // data envelope is recovery replay and IS delivered — the discard face
+        // must use an ABOVE-expected epoch (stale live producer from an older
+        // generation is below; a higher epoch means the consumer is behind, a
+        // coordinator/assignment bug, and stays fenced).
         TypeRegistry typeRegistry = new TypeRegistry();
         typeRegistry.register("edge-1", String.class.getName());
         RemoteResultPartition staleProducer = new RemoteResultPartition(
-                messageService, topic, typeRegistry, "edge-1", 1L);
+                messageService, topic, typeRegistry, "edge-1", 3L);
 
         try {
             staleProducer.write(new StreamRecord<>("stale"));
