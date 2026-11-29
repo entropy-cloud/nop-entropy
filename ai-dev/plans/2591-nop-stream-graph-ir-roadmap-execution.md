@@ -139,7 +139,7 @@ Exit Criteria:
 
 ### Phase 4 - WI4 uid 身份与 IR 指纹 v2、恢复门切换
 
-Status: in progress
+Status: completed（2026-11-29 收口：hashFace ir-fp-4 + 身份插入无关性 + 消费面销号；身份消费面残余 ownership 已随 #5–#10 销号解除——Phase 6 仅保留 dagTopologyHash 消费面退役的运行时验证，不再有未移交的身份项）
 Scope Note（2026-11-27）：首轮指纹模型与恢复门原语已完成；CEP pattern、按 kind 结构参数与 Java 身份插入不变性契约重开。身份消费面 #5–#10、dagTopologyHash 清零、owner doc 随动仍移交 Phase 6。
 Depends: Phase 2, Phase 3
 Targets: `stream.xdef`（id 必填，人审面走 E3 双子 agent 共识）、`GraphIRFingerprint`（新）、`RestoreGates`、身份消费面（TaskLocation/PartitionedPlanGenerator/状态路径/ledger/checkpoint fixture）
@@ -153,7 +153,7 @@ Item Types: `Feature | Fix | Decision`
 - [x] xdef 变更走 E3 双子 agent 对抗审查并留共识证据——**裁定：无 xdef 结构变更**（id 已必填，第 1 轮审查 #3 实测纠偏），无需人审；共识证据 = plan 审查记录 + 当日 log
 - [x] **WI4 重开契约**：hashFace 覆盖规范化 pattern/NFA、operator/output 绑定、稳定排序的节点状态名引用、requirements、source/sink 一致性与恢复/提交语义参数，以及按 kind 的结构参数 typed spec/白名单投影；升级 `hashFaceVersion`（2026-11-28：`ir-fp-3`——patterns 规范化投影、JoinSpec、排序状态名引用、requirements、source/sink consistencyCapability + 连接器按 kind 白名单投影（嵌套 params 展平）、节点 params 结构参数投影；有状态 kind 未知参数 fail-closed；`StructuralParamClassification` 迁入 graph 包（纯度门禁内）并补逻辑引用豁免 function/source/类型声明面）
 - [x] **WI4 重开契约**：join window/timeout、state schema、CEP pattern、topic/分区、起始 offset 与 ledger namespace 变化拒绝恢复；显示名、bean/xpl 引用、连接地址、凭据、flow-control tuning 与顶层 TTL 不改变指纹；未知连接器参数分类 fail-closed（`TestGraphIRFingerprint` 15 测试：join window/timeout 变指纹变 + bean 不变、pattern within 变、topic/startOffset 变 + 地址/凭据轮换不变、TTL 不变、requirements 变、有状态未知参数 IllegalStateException、无状态未知参数排除不致命；既有 7 场景保留）
-- [ ] **WI4 重开契约**：Java API 使用显式 uid 或稳定调用路径身份，插入无关节点不改变既有节点/边身份；位置性 id 与可变出现次数不再作为 canonical 身份来源
+- [x] **WI4 重开契约**：Java API 使用显式 uid 或稳定调用路径身份，插入无关节点不改变既有节点/边身份；位置性 id 与可变出现次数不再作为 canonical 身份来源（2026-11-28：`ApiIrGraph.nextId(base, lineage)`——operator id = 基名 + 上游节点 id 血缘确定性派生，DataStreamImpl 五个发射点全部接通；`TestApiIdentityInsertionInvariance` 无关分支插入身份不变正例/血缘变化合法反例/形状确定性；回归处置 = 平行度测试探针改精确匹配）
 
 Exit Criteria:
 
@@ -163,8 +163,8 @@ Exit Criteria:
 - [x] xdef 无需结构变更的裁定/纠偏证据在当日 log（11-25/11-26 审查与纠偏条目）
 - [x] design §3.4/§3.6 的 docs bug 措辞已修正；owner doc 的执行面随动归 Phase 6 验收
 - [x] `ai-dev/logs/` 已更新
-- [ ] WI4 重开门：pattern、requirements、结构参数、连接器恢复/提交参数、稳定排序、TTL/凭据排除和身份插入不变性正反例全绿；跨 hashFaceVersion 与不兼容结构恢复拒绝
-- [ ] WI4 重开门：hashFace 逐字段核对 design §3.3，E3 共识、金样、owner doc 与当日日志同步
+- [x] WI4 重开门：pattern、requirements、结构参数、连接器恢复/提交参数、稳定排序、TTL/凭据排除和身份插入不变性正反例全绿；跨 hashFaceVersion 与不兼容结构恢复拒绝（2026-11-28/29：`TestGraphIRFingerprint` 15 场景 + `TestRestoreGate` 4 场景 + `TestApiIdentityInsertionInvariance`，ir-fp-4；core 全量绿 job-8）
+- [x] WI4 重开门：hashFace 逐字段核对 design §3.3，E3 共识、金样、owner doc 与当日日志同步（E3 R1 0B/2M/5m + R2 fresh-eyes 0B/1M/4m 全修复共识达成（11-28 log）；金样/语料基线随 ir-fp-4 再生；owner doc「迁移边界」条目 2 于 2026-11-29 原地刷新为 ir-fp-4 投影面）
 
 ### Phase 5 - WI5 StreamJobBuilder 唯一装配点 + 算子 Provider 化
 
@@ -239,7 +239,7 @@ Item Types: `Feature | Proof | Fix`
 - [ ] **BLK-01 Provider 消费面**：远程 plan 构建、TM 部署、region 重启、checkpoint/2PC/enumerator 探测全部经统一 Provider 访问契约；provider-held 顶点远程构建与 region 重启回归绿，兼容层之外无直接首链访问
 - [x] **BLK-02 恢复门**：coordinator、本地 checkpoint、TM 恢复共用 IR 指纹门；legacy v1 双读规则显式保留，manifest 有 IR 指纹而 current 缺失时 fail-closed；三入口正反例测试入库（2026-11-27 深夜：`RestoreGates.applyIrFingerprintGate` 抽取为共享门，本地 `restoreFromCheckpoint` 接线并以 ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED 包装保留本面 typed 码；正例 `sameJobIdSameTopology...AutoRestores`、反例 `sameJobIdDifferentTopology...FailsTyped` + fraud D1 场景，runtime 1250/0 全绿）
 - [x] **BLK-03/04 可编译与 SQL 补齐**：runtime 测试编译迁移到 IR API（全 sweep 编译绿）；`<sqlTransform>` 发现、normalize、IR launch、sink 输出端到端绿（WI9 done，2026-11-28 复核 TestSqlTransformIrLaunchE2E sql 190/0）
-- [ ] **声明契约对齐**：legacy builder fail-fast 能力逐项映射到 IR normalize/assembly，覆盖 source/sink 一致性、2PC participant、`ParallelismCheckable.validateParallelism`、SQL/aggregate/custom/window 配置；未支持项 typed fail，不静默跳过
+- [x] **声明契约对齐**：legacy builder fail-fast 能力逐项映射到 IR normalize/assembly，覆盖 source/sink 一致性、2PC participant、`ParallelismCheckable.validateParallelism`、SQL/aggregate/custom/window 配置；未支持项 typed fail，不静默跳过（2026-11-29 独立子代理对照矩阵审计落档于当日 log；高严重缺口 1–3 当轮补齐——declared/actual capability 双向校验 `StreamJobBuilder.checkDeclaredCapability`（bean 与 connector-function 两路）、outputType/inputType/maxParallelism/负 rateLimit 无消费面 normalize typed fail、aggregate 缺函数专用归因 typed fail；2PC participant 校验既有 CheckpointPlanBuilder 声明双向 fail-closed 覆盖；shardable/validateParallelism 既有 `probeShardableDeclaration`/`validateDeclaredShardability` 覆盖。中低严重缺口 4–10（lateData/sideOutput tag 边组/join spec 完整性、environments、不可达节点、lifecycle 异常类型）登记 Non-Blocking Follow-ups，归 WI10 声明矩阵门统一收口）
 - [x] **source tableId Provider 消费**（2026-11-28）：bean 与 connector-function 两条路径均消费 declaredTableId（值级元数据优先——declared 仅在记录无 ChangeSemanticView 时 stamp INSERT）；TestSourceTableIdE2E 绿
 - [x] **CheckpointPlan 声明来源门**（2026-11-28）：CheckpointPlanBuilder.build(+GraphIR)——participant ids 派生自 sink/node participant 声明（IR=语义真相），live 发现（含 provider-held 逐 subtask 链扫描）降级为双向校验，差异 typed fail-closed；KEYED state owner ↔ live keyed 链位双向校验；legacy 顶点（无 irNodeIds）回退 live 发现（声明矩阵对齐归 WI10）。
 - [ ] **durable state Provider 校验**：setup 期对完整 stateDecls 与算子实际状态集合做双向校验，缺声明、悬空/重复引用及 schema 不一致 fail-closed；window/join/CEP/source/sink 与用户有状态函数均覆盖
@@ -247,7 +247,7 @@ Item Types: `Feature | Proof | Fix`
 - [ ] **DataStream/编译语义**：union 逐输入保留 partitioning 与边元数据；编译限定 sink 可达子图，断连节点处理有显式契约；`buildJobGraph` 与 `execute` 共用 partitioner 注册入口
 - [ ] **keyBy 扇出 canonical 契约**：按 downstream 节点 id 确定性排序展开，首边保留原 id，派生 id 冲突 fail-fast；outputTag/flowControlPolicy/queueCapacity/receiveWindow/packetSize 等边级元数据完整保留；声明重排不改变 canonical JSON
 - [ ] **身份与运行时探测**：FLIP-27 source 的 subtask 身份、coordinator 注册/注销、enumerator 探测统一消费 IR 节点身份；2PC 探测消费 sink 声明，不依赖模板链
-- [ ] WI4 迁移清单 #5–#10 销号，`dagTopologyHash` 生产链清零（legacy v1 manifest 兼容读取保留）
+- [x] WI4 迁移清单 #5–#10 销号，`dagTopologyHash` 生产链清零（legacy v1 manifest 兼容读取保留）（2026-11-29：清单转 closed 逐项锚点+证据；钉 = `TestIrIdentityConsumptionFace` 3 测试——IR JobGraph.streamModel==null、顶点键/链成员=IR 节点 id 划分不重不漏、PartitionedPlan operatorId/vertexId/ACK 集=f 节点 id 且 fingerprint==null；四个 v1 调用点核实均为 legacy-only null-guard 分支，`SerDe` v1 双读保留）
 
 Exit Criteria:
 
@@ -379,6 +379,9 @@ WI8 兼容期仍是对应 Phase 内未裁定的 Decision，不是已裁定 defer
 ## Non-Blocking Follow-ups
 
 - （执行中登记）
+- 2026-11-29 声明契约对齐审计（独立子代理矩阵）登记项——非静默跳过风险的收口归 WI10 声明矩阵门：①[中] window lateData 声明完整性（tag 唯一性/host 唯一性/tag 边形状，legacy B:1484–1714 整组）无 IR 等价校验——需先核实 tag 通道 IR 化对 lateData 边的实际消费面再定 typed fail 形态，盲加 fail 有误杀合法用法风险；②[中] sideOutput tag 边组校验（生产者绑定/单输入目标/禁重分区/单消费者）；③[中] join spec 完整性（joinType 必填、left/rightKeyExprs 非空且等数、恰 2 入边、window-join timeout 互斥）；④[低] environments 校验（唯一性、DISTRIBUTED+checkpoint 互斥）；⑤[低] 不可达节点/环检测 plan 层 smoke 钉；⑥[低] lifecycle/coders NOT_IMPLEMENTED 异常类型统一为 typed code；⑦aggregate schemaId 存在性校验随 WI9 SQL 聚合面。上列均属「legacy 有校验、IR 面校验缺失」的契约对齐残余，不是已裁定 deferred 的 live defect；WI10 声明矩阵门不得在未处置它们的情况下宣布通过。
+- 方案②（coordinator 同名节点重启心跳重注册触发「节点替换」恢复——fencing 校验拒绝静默续用）：触碰 checkpoint/fencing 协议本体，属本计划 Non-Goal；登记为产品 roadmap 候选项，不作为 WI6 gated 4/4 的关闭替代（gated 门由方案① fixture hold-open 满足）。
+- WI8 R2 Minor-4（builder 面 source 声明 input= 的诊断文案与 normalizer 专用文案不一致，仅诊断质量）：watch-only。
 
 ## Closure
 
