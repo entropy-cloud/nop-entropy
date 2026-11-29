@@ -86,36 +86,62 @@ class TestFencingEpochUnification {
      * envelope is accepted. Stage 39 collapses the legacy dual-key filter into a
      * single long epoch comparison.
      */
+    /**
+     * WI6 S-E2 refinement: the fencing contract is subscription-mode-dependent.
+     *
+     * <p>(1) From-start channel (normal deployment): STRICT fencing — a
+     * below-epoch data record is a stale producer's output and must be
+     * discarded; the current-epoch record is accepted.
+     *
+     * <p>(2) Restore-activated channel (Parallel2Pc recovery: deferred
+     * subscription started at the checkpointed consumption cut): the below-epoch
+     * backlog is exactly the post-kill gap filler — delivered, not discarded
+     * (barriers/control keep strict equality; see RemoteInputChannel.onMessage).
+     */
     @Test
     void dataPlaneStaleEpochEnvelopeReplayDeliveredCurrentAccepted() throws Exception {
         long currentEpoch = 5L;
         String topic = StreamTopicNaming.buildTopic(JOB_ID, "src->tgt", 0, 0);
 
+        // ---- (1) from-start channel: strict fencing ----
         RemoteResultPartition producer = new RemoteResultPartition(
                 messageService, topic, null, "src->tgt", currentEpoch);
-        RemoteInputChannel consumer = new RemoteInputChannel(messageService, topic, currentEpoch);
+        RemoteInputChannel strictConsumer = new RemoteInputChannel(messageService, topic, currentEpoch);
 
-        // Send a STALE-epoch envelope directly (epoch 4) — must be discarded.
         producer.write(new StreamRecord<>("current-with-right-epoch"));
-        // Now rotate the producer to a stale epoch and send — the consumer (still
-        // expecting 5) must discard it.
         RemoteResultPartition staleProducer = new RemoteResultPartition(
                 messageService, topic, null, "src->tgt", 4L);
         staleProducer.write(new StreamRecord<>("stale-should-be-discarded"));
 
-        // The consumer receives the current-epoch record first.
-        StreamRecord<?> first = (StreamRecord<?>) consumer.read(2, TimeUnit.SECONDS);
+        StreamRecord<?> first = (StreamRecord<?>) strictConsumer.read(2, TimeUnit.SECONDS);
         assertTrue(first != null, "current-epoch envelope must be accepted");
         assertEquals("current-with-right-epoch", first.getValue());
+        StreamRecord<?> staleDiscarded = (StreamRecord<?>) strictConsumer.read(
+                500, TimeUnit.MILLISECONDS);
+        assertNull(staleDiscarded, "from-start channel must fence the stale record");
 
-        // WI6 gating fix: a BELOW-epoch DATA envelope is the durable queue's
-        // recovery replay — delivered, not discarded (barriers/control keep
-        // strict equality; see RemoteInputChannel.onMessage).
-        StreamRecord<?> replay = (StreamRecord<?>) consumer.read(2, TimeUnit.SECONDS);
+        strictConsumer.close();
+
+        // ---- (2) restore-activated channel: below-epoch backlog delivered ----
+        // (LocalMessageService is in-memory: records must be written after the
+        // subscription activates at the cursor; the persisted-queue replay face
+        // (PollingJdbcMessageService.subscribeFromCursor) is the production form.)
+        RemoteInputChannel replayConsumer = new RemoteInputChannel(
+                messageService, topic, currentEpoch, 16, 2_000L, 0L, true, true);
+        replayConsumer.activateRestoredSubscription(0L);
+
+        replayProducer(messageService, topic).write(new StreamRecord<>("replayed-stale"));
+
+        StreamRecord<?> replay = (StreamRecord<?>) replayConsumer.read(2, TimeUnit.SECONDS);
         assertTrue(replay != null, "below-epoch data replay must be delivered");
-        assertEquals("stale-should-be-discarded", replay.getValue());
+        assertEquals("replayed-stale", replay.getValue());
 
-        consumer.close();
+        replayConsumer.close();
+    }
+
+    private static RemoteResultPartition replayProducer(
+            io.nop.message.core.local.LocalMessageService ms, String topic) {
+        return new RemoteResultPartition(ms, topic, null, "src->tgt", 4L);
     }
 
     // ==================== (b) leadership switch advances epoch; old epoch rejected ====================

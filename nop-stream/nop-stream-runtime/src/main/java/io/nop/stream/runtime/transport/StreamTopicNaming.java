@@ -46,7 +46,15 @@ import java.util.regex.Pattern;
  */
 public final class StreamTopicNaming {
 
-    public static final String TOPIC_PREFIX = "nop-stream";
+    /**
+     * WI6 S-E2 residual fix: data-channel topics carry the {@code nop-stream.data.}
+     * prefix so {@code PollingJdbcMessageService#pollExecutorFor} dispatches them to
+     * the DATA poller pool. The bare {@code nop-stream} prefix made every distributed
+     * data channel a control-plane topic in the faceting — data delivery competed with
+     * control scheduling on one poller and starved under recovery load (Parallel2Pc
+     * kill-recovery convergence residual, 2026-11-29).
+     */
+    public static final String TOPIC_PREFIX = "nop-stream.data";
 
     /**
      * Kafka's legal topic charset: {@code [a-zA-Z0-9._-]}, length 1..249

@@ -129,10 +129,15 @@ class TestRemoteInputChannelLiveness {
     void testDataFaceReplayBelowExpectedEpochIsDelivered() throws Exception {
         String topic = "job.hb.replay";
         // pre-kill producer ran with fencing epoch 7; the recovered consumer
-        // expects the rotated epoch 8
+        // expects the rotated epoch 8. WI6 S-E2 refinement: the below-epoch
+        // replay allowance requires the RESTORE-ACTIVATED channel shape
+        // (deferred subscription + activateRestoredSubscription at the
+        // checkpointed consumption cut) — a from-start channel keeps strict
+        // fencing (sys-dao data-plane contract).
         RemoteResultPartition preKillProducer = producer(topic);
         RemoteInputChannel consumer = new RemoteInputChannel(
-                messageService, topic, EPOCH + 1L, 16, 1000L);
+                messageService, topic, EPOCH + 1L, 16, 1000L, 0L, true, true);
+        consumer.activateRestoredSubscription(0L);
 
         preKillProducer.write(new StreamRecord<>("key-a"));
         preKillProducer.write(new StreamRecord<>("key-b"));

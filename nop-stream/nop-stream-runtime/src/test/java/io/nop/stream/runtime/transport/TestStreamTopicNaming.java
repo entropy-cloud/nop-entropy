@@ -29,8 +29,8 @@ class TestStreamTopicNaming {
     void legalInputsKeepLegacyFormatVerbatim() {
         // Identity requirement: already-legal segments produce the exact legacy string —
         // existing literal-topic tests and deployments keep working.
-        assertEquals("nop-stream.job-1.edge-1.0.1", StreamTopicNaming.buildTopic("job-1", "edge-1", 0, 1));
-        assertEquals("nop-stream.my_job.a-b.3.12", StreamTopicNaming.buildTopic("my_job", "a-b", 3, 12));
+        assertEquals("nop-stream.data.job-1.edge-1.0.1", StreamTopicNaming.buildTopic("job-1", "edge-1", 0, 1));
+        assertEquals("nop-stream.data.my_job.a-b.3.12", StreamTopicNaming.buildTopic("my_job", "a-b", 3, 12));
     }
 
     @Test

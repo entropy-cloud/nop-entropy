@@ -133,6 +133,7 @@ RestoreDeferrableInputChannel {
                     LOG.warn("RemoteInputChannel message service has no cursor-start capability ({}); falling back to from-start subscription for topic={} (restored cursor {} unused; pre-cut records will be re-delivered)", this.messageService.getClass().getName(), this.topic, startCursor);
                 }
                 this.subscription = this.messageService.subscribe(this.topic, consumer);
+                this.recoveryReplayMode = true;
                 LOG.info("RemoteInputChannel RESTORED subscription activated (legacy from-start) for topic={}, epochId={}", this.topic, this.expectedEpochId);
             }
         }
