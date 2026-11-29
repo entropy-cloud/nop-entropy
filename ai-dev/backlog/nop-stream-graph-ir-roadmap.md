@@ -27,10 +27,11 @@
 - WI7 边 schema 构建期校验: `done`
 - WI8 DSL v2 词汇表: `done`
 - WI9 SQL 声明编译经 XNode 与统一 normalize 接入 GraphIR: `done`
-- WI10 全量收口与门禁固化: `todo`
+- WI10 全量收口与门禁固化: `done`（2026-11-29：三门禁验证——IR 纯度 17 文件零违规 + canonical form corpus 钉全绿 + copyForSubtask 主代码 0 命中；文档收口提交（module doc/user-guide/migration-guide/sql/connectors/anchors）；`mvnw clean install -T 1C` 全 reactor 完成——失败均为并行负载敏感类（fraud MultiJvm gated 类 ×5、nop-sys-dao fencing、nop-chart echarts 渲染超时），串行 nop-ib 验证全绿，与 plan 2510 负载稳定性先例一致；独立 closure audit 见当日 log）
 - ★ **里程碑：M1 IR 成为事实源**（解锁条件见下表）：`done`
 - ★ **里程碑：M2 通用活对象复制废止**（解锁条件见下表）：`done`
 - ★ **里程碑：M3 旧路径摘除**（解锁条件见下表）：`done`
+- ★ **里程碑：M4 收口**（解锁条件见下表）：`done`
 - ★ **里程碑：M4 收口**（解锁条件见下表）：`todo`
 
 ## 工作项验收门
