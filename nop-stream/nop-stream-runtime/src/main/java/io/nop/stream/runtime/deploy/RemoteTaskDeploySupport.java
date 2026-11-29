@@ -31,6 +31,8 @@ import io.nop.stream.runtime.execution.GraphModelCheckpointExecutor;
 import io.nop.stream.runtime.protocol.TaskDeploymentDescriptor;
 import io.nop.stream.runtime.taskmanager.TaskManager;
 
+import java.util.Map;
+
 /**
  * Item 14 (composite-scenario distributed): TM-side checkpoint wiring for the
  * remote-deploy path. Before this, {@code TaskManager.deployTask} built the
@@ -202,13 +204,29 @@ public final class RemoteTaskDeploySupport {
                 // R6 plan 2324: thread the descriptor's key-group bound so the
                 // restore-side maxParallelism resolution falls back to the job's
                 // real value instead of the engine default (KR-2 phantom mismatch).
-                long restoredEpoch = GraphModelCheckpointExecutor.restoreDeployedSubtaskFromStorage(
-                        localPlan, checkpointPlan, descriptor.getCheckpointRestorePath(),
-                        jobId, pipelineId, vertexId, subtaskIndex, fingerprint,
-                        descriptor.getMaxParallelism());
+                GraphModelCheckpointExecutor.RestoredSubtaskState restored =
+                        GraphModelCheckpointExecutor.restoreDeployedSubtaskFromStorageDetailed(
+                                localPlan, checkpointPlan, descriptor.getCheckpointRestorePath(),
+                                jobId, pipelineId, vertexId, subtaskIndex, fingerprint,
+                                descriptor.getMaxParallelism());
+                long restoredEpoch = restored.epochId();
+                // Parallel2Pc recovery protocol (2026-11-29 residual fix): the
+                // restore-path deploy deferred the input-channel subscriptions —
+                // they MUST always be activated here (a restore-path deploy
+                // with no durable manifest yet is a fresh start: activate with
+                // the legacy from-start cursor).
+                activateRestoredInputSubscriptions(invokable, restored.taskState());
                 if (restoredEpoch >= 0) {
                     LOG.info("Deployed subtask {}/{} of job {} restored from durable epoch {}",
                             vertexId, subtaskIndex, jobId, restoredEpoch);
+                    // The durable edge queues are the authoritative recovery
+                    // replay face once durable state exists: suppress the
+                    // source's own replay — its restored cursor covers the same
+                    // post-cut records the queue face delivers, and dual-face
+                    // delivery double-derives downstream outputs. A fresh start
+                    // (no durable state) keeps the source replay face — it is
+                    // then the ONLY face.
+                    suppressSourceRecoveryReplay(invokable);
                 }
             } catch (Exception e) {
                 // Fail loud (no silent no-op): a restore failure means the subtask
@@ -240,6 +258,88 @@ public final class RemoteTaskDeploySupport {
      * (no DSL backend declaration exists yet, so both sides are 128 — if DSL
      * backend declaration lands, coordinator and TM M must share one source).
      */
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): activates every
+     * restore-deferred input channel of the deployed subtask with the
+     * checkpointed per-channel consumption cursor carried by the restored
+     * snapshot ({@code CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY},
+     * channelIndex → dispatch cursor). JSON round-trips turn the map keys into
+     * Strings — normalized here. A channel without a checkpointed cursor
+     * activates with {@code -1} (legacy from-start fallback, logged).
+     */
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): activates every
+     * restore-deferred input channel of the deployed subtask with the
+     * checkpointed per-channel consumption cursor carried by the restored
+     * snapshot ({@code CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY},
+     * channelIndex → dispatch cursor). JSON round-trips turn the map keys into
+     * Strings — normalized here. A channel without a checkpointed cursor
+     * activates with {@code -1} (legacy from-start fallback, logged).
+     */
+    private static void activateRestoredInputSubscriptions(StreamTaskInvokable invokable,
+                                                           io.nop.stream.core.checkpoint.TaskStateSnapshot taskState) {
+        if (invokable.getInputGate() == null) {
+            return;
+        }
+        java.util.Map<Integer, Long> cursorsByIndex = new java.util.TreeMap<>();
+        if (taskState != null) {
+            Object raw = taskState.getOperatorState(CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY);
+            if (raw instanceof Map) {
+                for (Map.Entry<?, ?> entry : ((Map<?, ?>) raw).entrySet()) {
+                    try {
+                        int index = Integer.parseInt(String.valueOf(entry.getKey()));
+                        Object value = entry.getValue();
+                        long cursor = value instanceof Number
+                                ? ((Number) value).longValue()
+                                : Long.parseLong(String.valueOf(value));
+                        cursorsByIndex.put(index, cursor);
+                    } catch (NumberFormatException e) {
+                        LOG.warn("Ignoring unparsable input-channel cursor entry {}={}",
+                                entry.getKey(), entry.getValue());
+                    }
+                }
+            }
+        }
+        java.util.List<io.nop.stream.core.execution.InputChannel> channels =
+                invokable.getInputGate().getChannels();
+        for (int i = 0; i < channels.size(); i++) {
+            io.nop.stream.core.execution.InputChannel channel = channels.get(i);
+            if (channel instanceof io.nop.stream.core.execution.RestoreDeferrableInputChannel deferrable
+                    && deferrable.isRestoreDeferredChannel()) {
+                long cursor = cursorsByIndex.getOrDefault(i, -1L);
+                deferrable.activateRestoredSubscription(cursor);
+                LOG.info("Activated restored input subscription channel={} topic={} startCursor={}",
+                        i, deferrable.channelTopic(), cursor);
+            }
+        }
+    }
+
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): suppresses the
+     * source replay face on the recovery restore path (see
+     * {@link io.nop.stream.core.common.functions.source.RecoveryTailResumeSource}
+     * for the protocol rationale — the durable edge queues are the single
+     * authoritative replay face in the distributed topology; dual-face delivery
+     * double-derives downstream outputs). No-op for sources that do not
+     * implement the interface and for non-source chains.
+     */
+    private static void suppressSourceRecoveryReplay(StreamTaskInvokable invokable) {
+        java.util.List<StreamOperator<?>> operators = invokable.getOperatorChain().getOperators();
+        for (StreamOperator<?> op : operators) {
+            Object fn = null;
+            if (op instanceof io.nop.stream.core.operators.StreamSourceOperator) {
+                fn = ((io.nop.stream.core.operators.StreamSourceOperator<?>) op).getSourceFunction();
+            } else if (op instanceof io.nop.stream.core.operators.AbstractUdfStreamOperator) {
+                fn = ((io.nop.stream.core.operators.AbstractUdfStreamOperator<?, ?>) op).getUserFunction();
+            }
+            if (fn instanceof io.nop.stream.core.common.functions.source.RecoveryTailResumeSource) {
+                ((io.nop.stream.core.common.functions.source.RecoveryTailResumeSource) fn).resumeAtTail();
+                LOG.info("Suppressed source recovery replay on restore (queue face authoritative): {}",
+                        fn.getClass().getName());
+            }
+        }
+    }
+
     private static void provisionStateBackends(StreamTaskInvokable invokable, int maxParallelism) {
         for (StreamOperator<?> op : invokable.getOperatorChain().getOperators()) {
             if (op instanceof AbstractStreamOperator) {

@@ -43,6 +43,14 @@ public class CheckpointBarrierTracker {
 
     private static final Logger LOG = LoggerFactory.getLogger(CheckpointBarrierTracker.class);
 
+    /**
+     * Parallel2Pc recovery protocol: operator-state key under which the
+     * per-channel durable consumption cursors ride the checkpoint snapshot
+     * (see {@link #setChannelCursors}). Shared with the runtime restore path
+     * ({@code RemoteTaskDeploySupport}).
+     */
+    public static final String INPUT_CHANNEL_CURSORS_KEY = "input-channel-cursors";
+
     private final TaskLocation taskLocation;
     private final List<StreamOperator<?>> operators;
     private final List<OperatorStateMapping> stateMappings;
@@ -432,6 +440,30 @@ public class CheckpointBarrierTracker {
         if (snap != epoch) {
             state.snapshot = epoch;
         }
+    }
+
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): attaches the
+     * per-channel durable consumption cursors captured at aligned-barrier
+     * completion (see {@code InputGate#consumePendingChannelCursors}) to the
+     * current in-flight snapshot as the operator-state entry
+     * {@value #INPUT_CHANNEL_CURSORS_KEY}. The recovery redeploy path reads the
+     * entry back and uses it as the re-subscription start cursor of the durable
+     * input channels, so the queue backlog replay delivers exactly the
+     * post-cut records once (pre-cut records are already reflected in the
+     * checkpointed operator state — re-delivering them re-derives committed
+     * outputs, the duplicate-commit face of the Parallel2Pc convergence
+     * failure).
+     *
+     * <p>Same most-recent-epoch attachment contract as {@link #setChannelState}.
+     * No-op when there is no in-flight epoch or the map is null/empty.
+     */
+    public synchronized void setChannelCursors(java.util.Map<Integer, Long> cursors) {
+        EpochAckState state = mostRecentInFlight();
+        if (state == null || cursors == null || cursors.isEmpty()) {
+            return;
+        }
+        state.snapshot.putOperatorState(INPUT_CHANNEL_CURSORS_KEY, new java.util.TreeMap<>(cursors));
     }
 
     private EpochAckState mostRecentInFlight() {

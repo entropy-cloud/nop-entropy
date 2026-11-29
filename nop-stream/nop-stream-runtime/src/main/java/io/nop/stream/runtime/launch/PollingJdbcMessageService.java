@@ -90,7 +90,8 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_A
  *       (publish-subscribe semantics, matching {@code LocalMessageService}).</li>
  * </ul>
  */
-public class PollingJdbcMessageService implements IMessageService, AutoCloseable, ChannelBacklogProbe {
+    public class PollingJdbcMessageService implements IMessageService, AutoCloseable, ChannelBacklogProbe,
+            io.nop.stream.runtime.transport.CursorStartSubscribe {
 
     private static final Logger LOG = LoggerFactory.getLogger(PollingJdbcMessageService.class);
 
@@ -446,6 +447,38 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
         return sub;
     }
 
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): explicit-start
+     * subscription face ({@link CursorStartSubscribe}). Identical to
+     * {@link #subscribe(String, IMessageConsumer, MessageSubscribeOptions)}
+     * except the dispatch cursor bootstraps at {@code startCursor} instead of
+     * the topic-start default — the recovery redeploy path uses the
+     * checkpointed per-channel consumption cursor so the durable queue replays
+     * exactly the post-cut backlog once (from-start re-subscription on every
+     * recovery re-delivered the whole pre-kill backlog and re-derived committed
+     * outputs at new epochs, the duplicate-commit convergence failure).
+     */
+    @Override
+    public IMessageSubscription subscribeFromCursor(String topic, IMessageConsumer listener, long startCursor) {
+        if (StringHelper.isEmpty(topic)) {
+            throw new IllegalArgumentException("topic must not be empty");
+        }
+        if (listener == null) {
+            throw new IllegalArgumentException("listener must not be null");
+        }
+        if (startCursor < 0L) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "subscribeFromCursor startCursor must be >= 0, got: " + startCursor);
+        }
+        if (!initialized) {
+            initialize();
+        }
+        Subscription sub = new Subscription(topic, listener, startCursor);
+        subscriptions.computeIfAbsent(topic, k -> new CopyOnWriteArrayList<>()).add(sub);
+        sub.start();
+        return sub;
+    }
+
     @Override
     public void send(String topic, Object message, MessageSendOptions options) {
         if (!initialized) {
@@ -540,6 +573,8 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
     public final class Subscription implements IMessageSubscription {
         private final String topic;
         private final IMessageConsumer consumer;
+        /** Parallel2Pc recovery protocol: pinned start cursor; MIN_VALUE = legacy bootstrap. */
+        private final long explicitStartCursor;
         private final AtomicLong lastSeenId = new AtomicLong(0L);
         // W-13 (CRA 8.41 R4-01, ruling E.1): per-subscription three-state failure
         // suppression — a 50ms poll cadence failing continuously would otherwise
@@ -552,7 +587,19 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
         private volatile ScheduledFuture<?> task;
 
         Subscription(String topic, IMessageConsumer consumer) {
+            this(topic, consumer, Long.MIN_VALUE);
+        }
+
+        /**
+         * Parallel2Pc recovery protocol: explicit initial cursor form (see
+         * {@link #subscribeFromCursor}). {@code explicitStartCursor ==
+         * Long.MIN_VALUE} keeps the legacy topic-start/MAX(id) bootstrap
+         * decision in {@code start()}; any other value pins the start cursor
+         * exactly (exclusive lower bound), skipping the legacy decision.
+         */
+        Subscription(String topic, IMessageConsumer consumer, long explicitStartCursor) {
             this.topic = topic;
+            this.explicitStartCursor = explicitStartCursor;
             // W-13 (CRA 8.41 R4-01, ruling E.1): initialized here — topic is a
             // blank final assigned by this constructor, not at declaration.
             this.pollFailureSuppressor = new io.nop.stream.runtime.support.PeriodicFailureSuppressor(
@@ -584,7 +631,12 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
             //    replaying stale task status reports into a fresh coordinator is
             //    pure noise.
             long initialCursor = 0L;
-            if (isNoBacklogTopic(topic)) {
+            if (explicitStartCursor != Long.MIN_VALUE) {
+                // Parallel2Pc recovery protocol: the caller pinned the start
+                // cursor (checkpointed consumption cut) — skip the legacy
+                // bootstrap decision entirely.
+                initialCursor = explicitStartCursor;
+            } else if (isNoBacklogTopic(topic)) {
                 Long maxId = jdbcTemplate.executeQuery(SQL.begin()
                         .sql("SELECT MAX(id) FROM " + queueTable + " WHERE topic = ?", topic)
                         .end(), PollingJdbcMessageService::firstLongOrNull);
@@ -675,6 +727,10 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
                         continue;
                     }
                     try {
+                        if (consumer instanceof io.nop.stream.runtime.transport.DispatchIdAwareMessageConsumer) {
+                            ((io.nop.stream.runtime.transport.DispatchIdAwareMessageConsumer) consumer)
+                                    .onDispatch(topic, message, ctx, row.id);
+                        }
                         consumer.onMessage(topic, message, ctx);
                     } catch (Exception e) {
                         // W-13 site ⑤: three-state suppression (first full, window

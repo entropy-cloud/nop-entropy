@@ -70,7 +70,8 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_STATE_ERR
  *   <li>{@link #close()} cancels the subscription</li>
  * </ol>
  */
-public class RemoteInputChannel extends InputChannel implements WireDecodeFailureAware {
+public class RemoteInputChannel extends InputChannel implements WireDecodeFailureAware,
+        io.nop.stream.core.execution.RestoreDeferrableInputChannel {
 
     private static final Logger LOG = LoggerFactory.getLogger(RemoteInputChannel.class);
 
@@ -100,7 +101,14 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
     private final int queueCapacity;
     private final String topic;
     private final long expectedEpochId;
-    private final IMessageSubscription subscription;
+    private IMessageSubscription subscription;
+
+    /**
+     * Parallel2Pc recovery protocol: the owning message service, retained so a
+     * restore-deferred channel can activate its subscription after operator
+     * state restore ({@link #activateRestoredSubscription(long)}).
+     */
+    private final IMessageService messageService;
     private volatile boolean finished;
     private volatile Throwable decodeError;
 
@@ -129,6 +137,50 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
      * and fails fast with a typed error instead of blocking forever.
      */
     private final boolean subscriptionActive;
+
+    /**
+     * Parallel2Pc recovery protocol: the subscription was deferred because this
+     * deployment is a recovery restore — {@link #activateRestoredSubscription(long)}
+     * starts it at the checkpointed per-channel consumption cursor (see
+     * {@link #consumedMessageCursor(long)}).
+     */
+    private final boolean restoreDeferred;
+
+    /**
+     * Parallel2Pc recovery protocol: transport dispatch id of the LAST
+     * CHECKPOINT_BARRIER delivered on each checkpoint id, recorded by the
+     * dispatcher ({@code EnvelopeConsumer#onDispatch}) — the consistent-cut
+     * consumption cursor for that checkpoint. Concurrent dispatch vs. task
+     * reads: written on the poller thread, read at aligned-completion capture
+     * on the task thread. Entries below the newest recorded checkpoint id are
+     * trimmed on each record.
+     */
+    private final java.util.concurrent.ConcurrentHashMap<Long, Long> cursorThroughBarrier =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Parallel2Pc recovery protocol: dispatch ids of the rows handed to the
+     * local queue but not yet consumed by the task (FIFO — the dispatcher is
+     * the single poller of this channel's topic and enqueues id-then-element).
+     * {@link #read()} pops the head when the task consumes an element, so
+     * {@link #lastConsumedDispatchId} is the exact task-consumed durable
+     * position at any time. Written on the task thread only (after the
+     * dispatcher's id enqueue happens-before the element enqueue).
+     */
+    private final java.util.concurrent.ConcurrentLinkedQueue<Long> pendingDispatchIds =
+            new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /**
+     * Parallel2Pc recovery protocol: the durable dispatch id of the last row
+     * this channel actually handed to the task ({@code -1} = none consumed).
+     * THE consistent-cut consumption cursor: rows at or below it are reflected
+     * in the task's checkpointed state (pendings snapshot moves the epoch
+     * buffer at barrier saveState); rows above it may still sit unconsumed in
+     * a local queue that a redeploy discards — the restore must therefore
+     * replay from here, NOT from the dispatcher position (which races ahead
+     * and would skip undrained rows on the next recovery).
+     */
+    private volatile long lastConsumedDispatchId = -1L;
 
     /**
      * Channel liveness (inactivity) timeout in ms. When {@code > 0}, {@link #read()}
@@ -236,6 +288,29 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
                               long channelTimeoutMs,
                               long enqueueOfferTimeoutMs,
                               boolean subscribe) {
+        this(messageService, topic, expectedEpochId, queueCapacity, channelTimeoutMs,
+                enqueueOfferTimeoutMs, subscribe, false);
+    }
+
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): full form with
+     * restore-deferred subscription. When {@code restoreDeferred} is
+     * {@code true} (recovery redeploy: the deployment descriptor carries a
+     * checkpoint restore path), the channel is CONSTRUCTED WITHOUT subscribing —
+     * subscribing at construction would replay the whole durable backlog from
+     * cursor 0 (the duplicate-commit convergence failure) before the restored
+     * consumption cursors are known. The recovery restore path then calls
+     * {@link #activateRestoredSubscription(long)} with the checkpointed
+     * per-channel cursor once operator state is restored.
+     */
+    public RemoteInputChannel(IMessageService messageService,
+                              String topic,
+                              long expectedEpochId,
+                              int queueCapacity,
+                              long channelTimeoutMs,
+                              long enqueueOfferTimeoutMs,
+                              boolean subscribe,
+                              boolean restoreDeferred) {
         // Pass a dummy partition to the parent; we override all read methods
         super(new ResultPartition(1));
         this.queue = new LinkedBlockingQueue<>(queueCapacity);
@@ -249,9 +324,16 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
         this.enqueueOfferTimeoutMs = enqueueOfferTimeoutMs;
         this.lastReceivedTime = CoreMetrics.currentTimeMillis();
         this.subscriptionActive = subscribe;
+        this.restoreDeferred = subscribe && restoreDeferred;
+        // Parallel2Pc recovery protocol: retained for the deferred-restore
+        // activation face (activateRestoredSubscription).
+        this.messageService = messageService;
 
-        if (subscribe) {
+        if (subscribe && !restoreDeferred) {
             this.subscription = messageService.subscribe(topic, new EnvelopeConsumer());
+        } else if (restoreDeferred) {
+            LOG.info("RemoteInputChannel constructed with RESTORE-DEFERRED subscription "
+                    + "for topic={}, epochId={}", topic, expectedEpochId);
         } else {
             // Constructed-but-not-subscribed channel. Producers keep their
             // fan-out capability (the send side never subscribes); this channel
@@ -271,6 +353,68 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
      */
     public boolean isSubscriptionActive() {
         return subscriptionActive;
+    }
+
+    @Override
+    public String channelTopic() {
+        return topic;
+    }
+
+    @Override
+    public boolean isRestoreDeferredChannel() {
+        return restoreDeferred;
+    }
+
+    /**
+     * Parallel2Pc recovery protocol: activates the deferred subscription of a
+     * restore deployment with the checkpointed consumption cursor. The queue
+     * backend delivers only records strictly after {@code startCursor} —
+     * exactly the post-cut backlog — instead of replaying the whole durable
+     * history from cursor 0 (which re-delivered pre-cut records whose outputs
+     * were already durably committed: the duplicate-commit convergence failure).
+     *
+     * <p>{@code startCursor < 0} (no checkpointed cursor for this channel) or a
+     * message service without the {@link CursorStartSubscribe} capability falls
+     * back to the legacy from-start subscription (logged; at-least-once fencing
+     * behavior unchanged). Idempotent: only the first call activates.
+     */
+    public synchronized void activateRestoredSubscription(long startCursor) {
+        if (subscription == null && restoreDeferred) {
+            IMessageConsumer consumer = new EnvelopeConsumer();
+            if (startCursor >= 0L && messageService instanceof CursorStartSubscribe) {
+                this.subscription = ((CursorStartSubscribe) messageService)
+                        .subscribeFromCursor(topic, consumer, startCursor);
+                LOG.info("RemoteInputChannel RESTORED subscription activated for topic={}, "
+                        + "startCursor={} (checkpointed consumption cut)", topic, startCursor);
+            } else {
+                if (startCursor >= 0L) {
+                    LOG.info("RemoteInputChannel message service has no cursor-start capability; "
+                            + "falling back to from-start subscription for topic={} (restored cursor {} unused)",
+                            topic, startCursor);
+                }
+                this.subscription = messageService.subscribe(topic, consumer);
+                LOG.info("RemoteInputChannel RESTORED subscription activated (legacy from-start) "
+                        + "for topic={}, epochId={}", topic, expectedEpochId);
+            }
+        }
+    }
+
+    /**
+     * Parallel2Pc recovery protocol: the durable dispatch cursor through which
+     * this channel delivered everything for {@code barrierId}'s checkpoint —
+     * the consistent-cut consumption cursor persisted with that checkpoint and
+     * restored as the re-subscription start cursor on recovery redeploy.
+     */
+    @Override
+    public long consumedMessageCursor(long barrierId) {
+        // Parallel2Pc recovery protocol: the cut is what the TASK consumed, not
+        // what the dispatcher delivered — at aligned-barrier handling on the
+        // task thread, every pre-barrier row of this channel has been consumed
+        // (per-channel FIFO), so the last consumed dispatch id IS the cut for
+        // this checkpoint. Rows dispatched beyond it may still sit in the local
+        // queue a redeploy discards; they stay above the cursor and are
+        // replayed by the recovery redeploy.
+        return lastConsumedDispatchId;
     }
 
     /**
@@ -295,6 +439,7 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
         if (element == END_OF_STREAM) {
             return null;
         }
+        trackConsumedDispatchId();
         return element;
     }
 
@@ -322,7 +467,20 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
         if (element == END_OF_STREAM) {
             return null;
         }
+        trackConsumedDispatchId();
         return element;
+    }
+
+    /**
+     * Parallel2Pc recovery protocol: advances the task-consumed durable
+     * position by one row (the element just returned came from the queue the
+     * dispatcher filled id-then-element, so the deque head is its id).
+     */
+    private void trackConsumedDispatchId() {
+        Long id = pendingDispatchIds.poll();
+        if (id != null) {
+            lastConsumedDispatchId = id;
+        }
     }
 
     /**
@@ -608,11 +766,41 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
      * {@link DataPlaneMessageServiceAdapter} can surface wire-level decode failures
      * as typed channel failures.
      */
-    private class EnvelopeConsumer implements IMessageConsumer, WireDecodeFailureAware {
+    private class EnvelopeConsumer implements IMessageConsumer, WireDecodeFailureAware,
+            DispatchIdAwareMessageConsumer {
 
         @Override
         public void onWireDecodeFailure(String topic, Object message, Throwable cause) {
             RemoteInputChannel.this.onWireDecodeFailure(topic, message, cause);
+        }
+
+        /**
+         * Parallel2Pc recovery protocol: records the durable dispatch cursor at
+         * each CHECKPOINT_BARRIER delivery — for barrier id B, every pre-barrier
+         * record row has id ≤ the barrier row id (in-order per-topic dispatch),
+         * and the task reads channel contents in FIFO order, so at alignment
+         * completion of B every row ≤ this cursor has been handed to the task:
+         * the exact consistent-cut consumption cursor for B (see
+         * {@link #consumedMessageCursor(long)}).
+         */
+        @Override
+        public void onDispatch(String dispatchTopic, Object message, IMessageConsumeContext context,
+                               long dispatchId) {
+            // Parallel2Pc recovery protocol: register the durable id BEFORE the
+            // element is enqueued (the poll loop calls onDispatch first, then
+            // onMessage) so the id deque stays FIFO-aligned with the element
+            // queue; the task thread pops one id per consumed element.
+            pendingDispatchIds.add(dispatchId);
+            if (message instanceof StreamMessageEnvelope) {
+                StreamMessageEnvelope envelope = (StreamMessageEnvelope) message;
+                if (StreamMessageEnvelope.TYPE_CHECKPOINT_BARRIER.equals(envelope.getType())
+                        && envelope.getPayload() instanceof io.nop.stream.core.checkpoint.CheckpointBarrier) {
+                    long barrierId = ((io.nop.stream.core.checkpoint.CheckpointBarrier) envelope.getPayload()).getId();
+                    cursorThroughBarrier.put(barrierId, dispatchId);
+                    // Trim stale entries so the map stays bounded across long runs.
+                    cursorThroughBarrier.keySet().removeIf(k -> k < barrierId - 8);
+                }
+            }
         }
 
         @Override

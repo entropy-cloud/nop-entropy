@@ -44,7 +44,8 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_STATE_ERR
  * resumes from the checkpointed cursors (deterministic under parallelism rescale).
  */
 public class DirectoryFileSourceFunction implements SourceFunction<String>,
-        CheckpointedSourceFunction<String> {
+        CheckpointedSourceFunction<String>,
+        io.nop.stream.core.common.functions.source.RecoveryTailResumeSource {
 
     private static final long serialVersionUID = 1L;
 
@@ -182,7 +183,7 @@ public class DirectoryFileSourceFunction implements SourceFunction<String>,
         }
     }
 
-    private List<File> discoverFiles() {
+    private File[] listInputFiles() {
         File dir = new File(directoryPath);
         File[] files = dir.listFiles(File::isFile);
         if (files == null) {
@@ -190,6 +191,11 @@ public class DirectoryFileSourceFunction implements SourceFunction<String>,
             // empty stream: fail fast instead of silently completing.
             throw new IllegalStateException("Transaction log directory does not exist: " + directoryPath);
         }
+        return files;
+    }
+
+    private List<File> discoverFiles() {
+        File[] files = listInputFiles();
         List<File> sorted = new ArrayList<>(Arrays.asList(files));
         sorted.sort((a, b) -> a.getName().compareTo(b.getName()));
         return sorted;
@@ -289,6 +295,31 @@ public class DirectoryFileSourceFunction implements SourceFunction<String>,
     @Override
     public void cancel() {
         cancelled = true;
+    }
+
+    /**
+     * Parallel2Pc recovery protocol (see
+     * {@link io.nop.stream.core.common.functions.source.RecoveryTailResumeSource}):
+     * on the distributed restore path the durable edge queues are the
+     * authoritative recovery replay face — every record this source emitted
+     * entered a durable queue synchronously before its cursor advanced, so the
+     * queue backlog replay covers all post-cut records exactly once. This
+     * source therefore advances every file cursor to the file's end (no
+     * re-emission) while the run loop / hold-open window stays alive for the
+     * recovery window. The LOCAL in-memory topology never calls this — there,
+     * source replay is the ONLY face and stays authoritative.
+     */
+    @Override
+    public void resumeAtTail() {
+        File[] files = listInputFiles();
+        if (files == null) {
+            return;
+        }
+        synchronized (cursors) {
+            for (File file : files) {
+                cursors.put(file.getAbsolutePath(), file.length());
+            }
+        }
     }
 
     /**

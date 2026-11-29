@@ -1273,10 +1273,34 @@ public class GraphModelCheckpointExecutor {
             int subtaskIndex,
             StreamModelFingerprint currentFingerprint,
             int configuredMaxParallelism) throws Exception {
+        return restoreDeployedSubtaskFromStorageDetailed(execPlan, checkpointPlan, checkpointBaseDir,
+                jobId, pipelineId, vertexId, subtaskIndex, currentFingerprint, configuredMaxParallelism)
+                .epochId();
+    }
+
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): detailed form of
+     * {@link #restoreDeployedSubtaskFromStorage} that also returns THIS task's
+     * restored {@link TaskStateSnapshot}, so the deploy wiring can read the
+     * snapshot-borne faces that are NOT operator state — notably
+     * {@code CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY} (the
+     * consistent-cut per-channel durable consumption cursors used to activate
+     * the restore-deferred input subscriptions).
+     */
+    public static RestoredSubtaskState restoreDeployedSubtaskFromStorageDetailed(
+            GraphExecutionPlan execPlan,
+            CheckpointPlan checkpointPlan,
+            String checkpointBaseDir,
+            String jobId,
+            String pipelineId,
+            String vertexId,
+            int subtaskIndex,
+            StreamModelFingerprint currentFingerprint,
+            int configuredMaxParallelism) throws Exception {
         if (checkpointBaseDir == null || checkpointBaseDir.isBlank()) {
             LOG.info("deployTask restore: no checkpointRestorePath for {}/{} — fresh start", vertexId, subtaskIndex);
             freshInitializeSubtaskOperators(execPlan, vertexId, subtaskIndex);
-            return -1L;
+            return new RestoredSubtaskState(-1L, null);
         }
         io.nop.stream.runtime.checkpoint.storage.LocalFileCheckpointStorage storage =
                 new io.nop.stream.runtime.checkpoint.storage.LocalFileCheckpointStorage(checkpointBaseDir);
@@ -1302,7 +1326,8 @@ public class GraphModelCheckpointExecutor {
                         return state;
                     },
                     vertexId, subtaskIndex, configuredMaxParallelism);
-            return manifest.getEpochId();
+            return new RestoredSubtaskState(manifest.getEpochId(),
+                    findOwnTaskState(manifest.getTaskSnapshots(), vertexId, subtaskIndex));
         }
 
         CompletedCheckpoint latest = storage.getLatestCheckpoint(jobId, pipelineId);
@@ -1310,7 +1335,7 @@ public class GraphModelCheckpointExecutor {
             LOG.info("deployTask restore: no durable checkpoint found for job {} at {} — fresh start",
                     jobId, checkpointBaseDir);
             freshInitializeSubtaskOperators(execPlan, vertexId, subtaskIndex);
-            return -1L;
+            return new RestoredSubtaskState(-1L, null);
         }
 
         LOG.info("deployTask restore: recovering {}/{} from checkpoint {} (jobId={})",
@@ -1332,7 +1357,33 @@ public class GraphModelCheckpointExecutor {
                     return state;
                 },
                 vertexId, subtaskIndex, configuredMaxParallelism);
-        return latest.getCheckpointId();
+        return new RestoredSubtaskState(latest.getCheckpointId(),
+                findOwnTaskState(latest.getTaskStates(), vertexId, subtaskIndex));
+    }
+
+    /**
+     * Parallel2Pc recovery protocol: THIS (vertexId, subtaskIndex) task's
+     * snapshot from a checkpoint location map, or {@code null} when absent.
+     */
+    private static TaskStateSnapshot findOwnTaskState(Map<TaskLocation, TaskStateSnapshot> taskStates,
+                                                      String vertexId, int subtaskIndex) {
+        for (Map.Entry<TaskLocation, TaskStateSnapshot> entry : taskStates.entrySet()) {
+            TaskLocation loc = entry.getKey();
+            if (vertexId.equals(loc.getVertexId()) && loc.getTaskIndex() == subtaskIndex) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Parallel2Pc recovery protocol: result record of
+     * {@link #restoreDeployedSubtaskFromStorageDetailed}.
+     *
+     * @param epochId   the durable epoch restored from ({@code -1} = fresh start)
+     * @param taskState THIS task's restored snapshot ({@code null} on fresh start)
+     */
+    public record RestoredSubtaskState(long epochId, TaskStateSnapshot taskState) {
     }
 
     /**

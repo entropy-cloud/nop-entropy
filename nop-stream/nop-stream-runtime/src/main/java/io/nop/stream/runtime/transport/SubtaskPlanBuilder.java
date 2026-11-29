@@ -103,11 +103,26 @@ public final class SubtaskPlanBuilder {
      * any specific declaration syntax. A spec without a
      * registered resolver fails fast (no silent fallback to an empty graph).
      */
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): a recovery
+     * redeploy (the descriptor carries a checkpoint restore path) defers its
+     * input-channel subscriptions — subscribing at construction would replay
+     * the whole durable backlog from cursor 0 before the restored consumption
+     * cursors are known. {@code RemoteTaskDeploySupport} activates the
+     * deferred subscriptions with the restored cursors after operator state
+     * restore.
+     */
+    static boolean isRestoreDeployment(TaskDeploymentDescriptor descriptor) {
+        String path = descriptor.getCheckpointRestorePath();
+        return path != null && !path.isBlank();
+    }
+
     public DeployedSubtaskPlan buildSubtaskPlan(TaskDeploymentDescriptor descriptor) {
         if (descriptor == null) {
             throw new StreamException(NopStreamErrors.ERR_STREAM_NULL_ARG)
                     .param(NopStreamErrors.ARG_ARG_NAME, "descriptor");
         }
+
 
         io.nop.stream.core.jobgraph.JobGraph jobGraph = descriptor.getJobGraph();
         if (jobGraph == null && descriptor.getPipelineSpec() != null) {
@@ -137,7 +152,8 @@ public final class SubtaskPlanBuilder {
         GraphExecutionPlan plan = planBuilder.buildRemoteOnly(
                 jobGraph, descriptor.getDeploymentPlan(), true,
                 java.util.Collections.singleton(
-                        descriptor.getVertexId() + "/" + descriptor.getSubtaskIndex()));
+                        descriptor.getVertexId() + "/" + descriptor.getSubtaskIndex()),
+                isRestoreDeployment(descriptor));
 
         java.util.List<Subtask> subtasks = plan.getSubtasks(descriptor.getVertexId());
         if (subtasks == null) {

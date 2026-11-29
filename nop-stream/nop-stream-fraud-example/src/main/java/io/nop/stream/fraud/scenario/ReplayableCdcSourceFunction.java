@@ -49,7 +49,8 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_STATE_ERR
  * is the "change one bean to get real CDC" upgrade path: the record shape
  * ({@link ChangeEvent}) and the source base class are identical.
  */
-public class ReplayableCdcSourceFunction extends DebeziumCdcSourceFunction {
+public class ReplayableCdcSourceFunction extends DebeziumCdcSourceFunction
+        implements io.nop.stream.core.common.functions.source.RecoveryTailResumeSource {
 
     private static final long serialVersionUID = 1L;
 
@@ -84,6 +85,17 @@ public class ReplayableCdcSourceFunction extends DebeziumCdcSourceFunction {
     private long holdOpenMs;
     /** Noise specs cycled during the hold window (never advancing the offset). */
     private List<Map<String, Object>> holdEventSpecs;
+
+    /**
+     * Parallel2Pc recovery protocol (see
+     * {@link io.nop.stream.core.common.functions.source.RecoveryTailResumeSource}):
+     * set by the distributed restore path — the durable edge queues are the
+     * authoritative replay face, so this source suppresses its own fixture
+     * replay (replay position pinned at end-of-input; the hold-open window
+     * still runs so the recovery window keeps live tasks). volatile: written on
+     * the restore/deploy wiring thread, read on the replay emitter thread.
+     */
+    private transient volatile boolean recoveryReplaySuppressed;
 
     /**
      * @param config     Debezium config; {@code name} must be set (connector-name
@@ -167,6 +179,17 @@ public class ReplayableCdcSourceFunction extends DebeziumCdcSourceFunction {
 
     public List<Map<String, Object>> getEventSpecs() {
         return Collections.unmodifiableList(eventSpecs);
+    }
+
+    /**
+     * Parallel2Pc recovery protocol: pins the replay position at end-of-input
+     * (no fixture re-emission — the durable edge queues replay the post-cut
+     * backlog); the hold-open window continues so the recovery window keeps
+     * live tasks.
+     */
+    @Override
+    public void resumeAtTail() {
+        this.recoveryReplaySuppressed = true;
     }
 
     /**
@@ -312,7 +335,9 @@ public class ReplayableCdcSourceFunction extends DebeziumCdcSourceFunction {
 
         private void runReplay(Consumer<ChangeEvent> action) {
             try {
-                long resumeIndex = readReplayIndex();
+                long resumeIndex = recoveryReplaySuppressed
+                        ? events.size()
+                        : readReplayIndex();
                 for (int i = (int) resumeIndex; i < events.size(); i++) {
                     if (cancelled) {
                         break;

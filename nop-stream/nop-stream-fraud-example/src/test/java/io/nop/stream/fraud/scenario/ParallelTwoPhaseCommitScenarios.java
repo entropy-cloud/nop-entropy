@@ -230,4 +230,31 @@ public final class ParallelTwoPhaseCommitScenarios {
         }
         return false;
     }
+
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): whether the
+     * shared ledger carries commits from at least {@code expected} DISTINCT
+     * subtask ids — the per-subtask commit key {@code (epoch_id, subtask_id)}
+     * working across real JVM boundaries (each TM's sink subtask copy commits
+     * its own batch under its own id).
+     *
+     * <p><strong>Adjudication (why not per-epoch)</strong>: the older
+     * {@link #hasEpochWithMultipleSubtasks} form (some epoch committed by 2
+     * distinct subtasks) was routinely satisfied by the DUPLICATE replay face
+     * the recovery protocol used to have — every recovery round re-delivered
+     * the whole durable backlog from cursor 0, so both subtasks re-derived and
+     * re-committed the same epoch. With the corrected single-replay-face
+     * protocol (checkpointed per-channel consumption cursors + source replay
+     * suppression), each epoch is committed exactly once by the subtask that
+     * holds its keys, so same-epoch-multi-subtask commits are no longer a
+     * expected protocol outcome; the contract this check pins is that both
+     * subtask ids appear as committers across the JVM boundary.
+     */
+    public static boolean hasDistinctSubtaskCommitIds(IJdbcTemplate jdbcTemplate, int expected) {
+        Set<Integer> ids = new LinkedHashSet<>();
+        for (Set<Integer> subtasks : readLedgerSubtasks(jdbcTemplate).values()) {
+            ids.addAll(subtasks);
+        }
+        return ids.size() >= expected;
+    }
 }

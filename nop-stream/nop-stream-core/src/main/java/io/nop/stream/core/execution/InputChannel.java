@@ -131,6 +131,31 @@ public class InputChannel {
     }
 
     /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): the durable
+     * consumption cursor of this channel at the current consistent cut —
+     * the transport-level dispatch id through which every record this channel
+     * delivered for the aligning checkpoint has already been handed to the task
+     * (barrier-delivery boundary). Persisted into the checkpoint snapshot and
+     * restored as the re-subscription start cursor on recovery redeploy, so the
+     * durable queue replays ONLY the post-cut backlog exactly once (records at
+     * or before the cut were already reflected in the checkpointed operator
+     * state; re-delivering them re-derives committed outputs — the duplicate
+     * commit face of the 20/60-then-duplicates convergence failure).
+     *
+     * <p>Returns {@code -1L} when the channel has no transport-level cursor
+     * (in-memory channels; a channel that has not delivered a barrier yet for
+     * the aligning checkpoint — which cannot happen at alignment completion).
+     *
+     * @param barrierId the checkpoint id whose aligned completion is capturing
+     *                  the cut (channels record the cursor per barrier so an
+     *                  already-dispatched later barrier never leaks into an
+     *                  earlier checkpoint's cut)
+     */
+    public long consumedMessageCursor(long barrierId) {
+        return -1L;
+    }
+
+    /**
      * Stage 43 (unaligned checkpoint): injects (pre-pends) previously captured
      * in-flight elements back into this channel's buffer so they are processed
      * before any new upstream records on recovery replay. Used by the recovery

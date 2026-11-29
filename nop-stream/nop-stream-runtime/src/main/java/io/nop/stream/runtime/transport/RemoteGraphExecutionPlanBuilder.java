@@ -135,6 +135,24 @@ public class RemoteGraphExecutionPlanBuilder {
                                               DeploymentPlan deploymentPlan,
                                               boolean barrierAlignment,
                                               java.util.Set<String> subscribedTargetKeys) {
+        return buildRemoteOnly(jobGraph, deploymentPlan, barrierAlignment, subscribedTargetKeys, false);
+    }
+
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): restore-deferred
+     * subscription form. With {@code restoreDeferredSubscription=true} (recovery
+     * redeploy), the scoped-in channels are CONSTRUCTED WITHOUT subscribing —
+     * {@code RemoteTaskDeploySupport} activates them after operator state
+     * restore with the checkpointed per-channel consumption cursor
+     * ({@code RemoteInputChannel#activateRestoredSubscription}), so the durable
+     * queue replays exactly the post-cut backlog once instead of the whole
+     * history from cursor 0 on every redeploy.
+     */
+    public GraphExecutionPlan buildRemoteOnly(JobGraph jobGraph,
+                                              DeploymentPlan deploymentPlan,
+                                              boolean barrierAlignment,
+                                              java.util.Set<String> subscribedTargetKeys,
+                                              boolean restoreDeferredSubscription) {
         // --- 1. Build adjacency maps ---
         EdgeAdjacency adjacency = buildEdgeAdjacency(jobGraph);
 
@@ -142,7 +160,8 @@ public class RemoteGraphExecutionPlanBuilder {
         Map<String, Integer> parallelismMap = resolveParallelism(jobGraph, deploymentPlan);
 
         // --- 3. Allocate partition matrix per edge ---
-        EdgeTransport transport = allocateEdgePartitions(jobGraph, parallelismMap, subscribedTargetKeys);
+        EdgeTransport transport = allocateEdgePartitions(jobGraph, parallelismMap, subscribedTargetKeys,
+                restoreDeferredSubscription);
 
         // --- 4. Build subtasks ---
         SubtaskAssembly assembly = assembleSubtasks(jobGraph, parallelismMap, adjacency,
@@ -181,7 +200,8 @@ public class RemoteGraphExecutionPlanBuilder {
      */
     private EdgeTransport allocateEdgePartitions(JobGraph jobGraph,
                                                  Map<String, Integer> parallelismMap,
-                                                 java.util.Set<String> subscribedTargetKeys) {
+                                                 java.util.Set<String> subscribedTargetKeys,
+                                                 boolean restoreDeferredSubscription) {
         String jobId = jobGraph.getJobName();
 
         // WI6 constraint 2: parallel edges into a union vertex are equals()-equal but
@@ -249,7 +269,8 @@ public class RemoteGraphExecutionPlanBuilder {
                     RemoteInputChannel remoteChannel = new RemoteInputChannel(
                             messageService, topic, epochId,
                             DEFAULT_CHANNEL_QUEUE_CAPACITY, 0L,
-                            RemoteInputChannel.DEFAULT_ENQUEUE_OFFER_TIMEOUT_MS, subscribe);
+                            RemoteInputChannel.DEFAULT_ENQUEUE_OFFER_TIMEOUT_MS, subscribe,
+                            subscribe && restoreDeferredSubscription);
                     if (subscribe) {
                         // Queue-depth gauge ONLY for channels that
                         // activate their subscription — the coordinator form

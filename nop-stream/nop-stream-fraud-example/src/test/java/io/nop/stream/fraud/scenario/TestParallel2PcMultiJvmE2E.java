@@ -28,7 +28,7 @@ import static io.nop.stream.fraud.scenario.ParallelTwoPhaseCommitScenarios.TOTAL
 import static io.nop.stream.fraud.scenario.ParallelTwoPhaseCommitScenarios.createDataTable;
 import static io.nop.stream.fraud.scenario.ParallelTwoPhaseCommitScenarios.createLedgerTable;
 import static io.nop.stream.fraud.scenario.ParallelTwoPhaseCommitScenarios.expectedValueCounts;
-import static io.nop.stream.fraud.scenario.ParallelTwoPhaseCommitScenarios.hasEpochWithMultipleSubtasks;
+import static io.nop.stream.fraud.scenario.ParallelTwoPhaseCommitScenarios.hasDistinctSubtaskCommitIds;
 import static io.nop.stream.fraud.scenario.ParallelTwoPhaseCommitScenarios.readValueCounts;
 import static io.nop.stream.fraud.scenario.ScenarioTestSupport.execute;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,9 +65,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       increases with re-assignments (recovery redeploy under a new generation);</li>
  *   <li>the final data table equals the full expected multiset (exactly-once under
  *       real multi-JVM recovery: cursor restore + ledger idempotent guard);</li>
- *   <li>the shared ledger contains an epoch committed by 2 DISTINCT subtask ids —
+ *   <li>the shared ledger carries commits from 2 DISTINCT subtask ids —
  *       the per-subtask commit key (epoch_id, subtask_id) working across real JVM
- *       boundaries (each TM's sink subtask copy commits its own batch).</li>
+ *       boundaries (each TM's sink subtask copy commits its own batch under its
+ *       own id; Parallel2Pc recovery protocol adjudication 2026-11-29 — same-
+ *       epoch-multi-subtask was an artifact of the removed duplicate replay
+ *       face, see {@code ParallelTwoPhaseCommitScenarios#hasDistinctSubtaskCommitIds}).</li>
  * </ol>
  *
  * <p>Gated by {@code -Dnop.stream.test.multi-jvm.enabled=true}; run manually:
@@ -156,11 +159,16 @@ class TestParallel2PcMultiJvmE2E {
                             + readValueCounts(shared) + "\ncoordinator log tail: "
                             + MultiJvmTestSupport.readLogTail(cluster, COORDINATOR_LABEL));
 
-            // (4) per-subtask commit key across JVMs: some epoch committed by 2
-            // distinct subtask ids in the ONE shared ledger.
-            assertTrue(hasEpochWithMultipleSubtasks(shared),
-                    "shared ledger must contain an epoch committed by 2 distinct subtask "
-                            + "ids (per-subtask commit key across real JVM boundaries)");
+            // (4) per-subtask commit key across JVMs: both subtask ids appear as
+            // committers in the ONE shared ledger. (Parallel2Pc recovery
+            // protocol adjudication 2026-11-29: the older same-epoch-multi-
+            // subtask form was satisfied only by the duplicate backlog-replay
+            // rounds the old protocol had; with the corrected single replay
+            // face each epoch commits once, under the subtask holding its keys.
+            // See ParallelTwoPhaseCommitScenarios.hasDistinctSubtaskCommitIds.)
+            assertTrue(hasDistinctSubtaskCommitIds(shared, 2),
+                    "shared ledger must carry commits from 2 distinct subtask ids "
+                            + "(per-subtask commit key across real JVM boundaries)");
             assertEquals(2, cluster.expectedNodeIds().size());
         }
     }

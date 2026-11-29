@@ -1240,6 +1240,15 @@ public class StreamTaskInvokable implements Invokable<Void> {
                 if (channelState != null) {
                     barrierTracker.setChannelState(channelState);
                 }
+                // Parallel2Pc recovery protocol: the aligned-completion durable
+                // consumption cursors ride the same ACK path onto the snapshot
+                // (see CheckpointBarrierTracker#setChannelCursors). Captured by
+                // InputGate at the moment this barrier completed alignment.
+                java.util.Map<Integer, Long> channelCursors =
+                        inputGate.consumePendingChannelCursors();
+                if (channelCursors != null) {
+                    barrierTracker.setChannelCursors(channelCursors);
+                }
             }
             headInput.processBarrier(element.asCheckpointBarrier());
         } else if (element.isWatermarkStatus()) {
