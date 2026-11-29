@@ -463,6 +463,46 @@ public class CheckpointPlanBuilder {
                             + " — durable keyed state must be declared in the IR and "
                             + "assembled symmetrically");
         }
+
+        // ---- 结构 scope 校验（E3 WI6 durable-state 门）：owner 的装配形态必须
+        // 与 scope 语义一致——ENUMERATOR/READER owner 必须是 source 节点，
+        // PARTICIPANT owner 必须是声明了 participant 的 sink。
+        java.util.Set<String> sourceIds = new java.util.TreeSet<>();
+        if (ir.getSources() != null) {
+            for (io.nop.stream.core.model.graph.GraphSourceSpec src : ir.getSources()) {
+                sourceIds.add(src.getId());
+            }
+        }
+        // commit 语义面：owner 须是声明了非 none commitProtocol 的 sink（2PC participant
+        // 标志只是子集——derive 对任何非 none commit sink 都产出 commit-state）
+        java.util.Set<String> commitSinkIds = new java.util.TreeSet<>();
+        if (ir.getSinks() != null) {
+            for (io.nop.stream.core.model.graph.GraphSinkSpec sink : ir.getSinks()) {
+                String protocol = sink.getCommitProtocol();
+                if (sink.isParticipant()
+                        || (protocol != null && !"none".equalsIgnoreCase(protocol)))
+                    commitSinkIds.add(sink.getId());
+            }
+        }
+        for (io.nop.stream.core.model.graph.GraphStateDecl st : ir.getStates()) {
+            String scope = st.getScope() == null ? "" : st.getScope().toUpperCase(java.util.Locale.ROOT);
+            String owner = st.getOwner();
+            if ("ENUMERATOR".equals(scope) || "READER".equals(scope)) {
+                if (!sourceIds.contains(owner)) {
+                    throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                            "IR durable state '" + st.getName() + "' declares scope " + scope
+                                    + " with owner '" + owner + "' which is not a declared "
+                                    + "source — enumerator/reader state belongs to sources");
+                }
+            } else if ("PARTICIPANT".equals(scope)) {
+                if (!commitSinkIds.contains(owner)) {
+                    throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                            "IR durable state '" + st.getName() + "' declares scope PARTICIPANT "
+                                    + "with owner '" + owner + "' which is not a sink with a "
+                                    + "commit protocol — commit state belongs to commit-semantics sinks");
+                }
+            }
+        }
     }
 
     /**
