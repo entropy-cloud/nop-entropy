@@ -61,6 +61,13 @@ public class DirectoryFileSourceFunction implements SourceFunction<String>,
     private final long finishLingerMs;
 
     /**
+     * WI6 gated-drill option: post-drain hold window keeping the task in its main
+     * loop (see the 4-arg constructor javadoc). Not final — serialized with the
+     * deployment descriptor like the other fixture fields.
+     */
+    private long holdOpenMs;
+
+    /**
      * Shared across subtask copies (the runtime shares the source UDF). Guarded by
      * its own monitor because snapshot/restore run on task threads while the reader
      * thread advances cursors.
@@ -86,6 +93,18 @@ public class DirectoryFileSourceFunction implements SourceFunction<String>,
     }
 
     public DirectoryFileSourceFunction(String directoryPath, long lineDelayMs, long finishLingerMs) {
+        this(directoryPath, lineDelayMs, finishLingerMs, 0L);
+    }
+
+    /**
+     * WI6 gated-drill option (graph-ir plan 2591): {@code holdOpenMs} > 0 parks the
+     * task in its main loop for that window after all files are consumed (and before
+     * the finish linger). Kill drills fire MID-HOLD so the coordinator's recovery
+     * trigger model has live tasks to act on — a fully drained bounded fixture makes
+     * the fencing-rotation acceptance point unsatisfiable. 0 = off.
+     */
+    public DirectoryFileSourceFunction(String directoryPath, long lineDelayMs,
+                                       long finishLingerMs, long holdOpenMs) {
         if (directoryPath == null || directoryPath.isEmpty()) {
             throw new StreamException(io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_NULL_ARG)
                     .param("argName", "directoryPath");
@@ -93,6 +112,7 @@ public class DirectoryFileSourceFunction implements SourceFunction<String>,
         this.directoryPath = directoryPath;
         this.lineDelayMs = lineDelayMs;
         this.finishLingerMs = finishLingerMs;
+        this.holdOpenMs = holdOpenMs;
     }
 
     private void readObject(java.io.ObjectInputStream in)
@@ -139,6 +159,12 @@ public class DirectoryFileSourceFunction implements SourceFunction<String>,
                     return;
                 }
                 emitRemaining(file, ctx);
+            }
+            if (holdOpenMs > 0 && !cancelled) {
+                long deadline = System.currentTimeMillis() + holdOpenMs;
+                while (!cancelled && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(Math.min(lineDelayMs > 0 ? lineDelayMs : 100L, 500L));
+                }
             }
             if (finishLingerMs > 0 && !cancelled) {
                 Thread.sleep(finishLingerMs);

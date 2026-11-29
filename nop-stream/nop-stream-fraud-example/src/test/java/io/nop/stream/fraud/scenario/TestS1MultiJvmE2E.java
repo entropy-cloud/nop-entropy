@@ -126,6 +126,14 @@ class TestS1MultiJvmE2E {
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_S1_EVENTS_FILE + "=" + eventsFile);
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_S1_EMIT_DELAY + "=" + EMIT_DELAY_MS);
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_S1_LINGER + "=800");
+        // WI6 gating fix (plan 2591): the kill drill must fire MID-RUN. The old
+        // bounded fixture drained the pipeline ~10s after start, so by kill time
+        // every subtask was COMPLETED — coordinator stall/liveness paths exempt
+        // completed tasks and the same-node restart renewed its lease, so no
+        // recovery (and no fencing rotation) could ever trigger. The hold-open
+        // window keeps the tasks alive (emitting frank noise, offset untouched)
+        // until the cluster teardown cancels them.
+        cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_S1_HOLD_OPEN + "=600000");
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_CHECKPOINT_INTERVAL + "=400");
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_CHECKPOINT_TIMEOUT + "=30000");
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_MAX_RETAINED + "=5");

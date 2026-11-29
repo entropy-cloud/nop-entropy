@@ -71,6 +71,19 @@ public class ReplayableCdcSourceFunction extends DebeziumCdcSourceFunction {
      * fired by the final watermarks (bounded-run determinism for scenario tests).
      */
     private final long finishLingerMs;
+    /**
+     * WI6 gated-scenario fixture (graph-ir plan 2591): hold-open window after the
+     * fixture is exhausted — the source keeps the task in its main loop (emitting
+     * cycled noise specs, NOT advancing the replay offset) until the deadline or
+     * cancel. Kill drills fire MID-HOLD so the recovery trigger model has live
+     * tasks to act on: with a fully drained bounded fixture the coordinator sees
+     * COMPLETED subtasks (exempt from stall/liveness paths) and no recovery —
+     * the fencing-rotation acceptance point is unsatisfiable in that topology.
+     * 0 = off (bounded-run semantics unchanged).
+     */
+    private long holdOpenMs;
+    /** Noise specs cycled during the hold window (never advancing the offset). */
+    private List<Map<String, Object>> holdEventSpecs;
 
     /**
      * @param config     Debezium config; {@code name} must be set (connector-name
@@ -94,6 +107,15 @@ public class ReplayableCdcSourceFunction extends DebeziumCdcSourceFunction {
         this.eventSpecs = new ArrayList<>(eventSpecs);
         this.emitDelayMs = emitDelayMs;
         this.finishLingerMs = finishLingerMs;
+    }
+
+    /** WI6 gated-drill option: keep the task alive (emitting cycled noise) for
+     * {@code holdOpenMs} after the fixture drains; see the field javadoc. */
+    public ReplayableCdcSourceFunction holdOpen(long holdOpenMs,
+                                                List<Map<String, Object>> holdEventSpecs) {
+        this.holdOpenMs = holdOpenMs;
+        this.holdEventSpecs = holdEventSpecs == null ? null : new ArrayList<>(holdEventSpecs);
+        return this;
     }
 
     /**
@@ -301,6 +323,9 @@ public class ReplayableCdcSourceFunction extends DebeziumCdcSourceFunction {
                         Thread.sleep(emitDelayMs);
                     }
                 }
+                if (holdOpenMs > 0 && !cancelled) {
+                    runHoldOpen(action);
+                }
                 if (finishLingerMs > 0 && !cancelled) {
                     Thread.sleep(finishLingerMs);
                 }
@@ -318,6 +343,43 @@ public class ReplayableCdcSourceFunction extends DebeziumCdcSourceFunction {
                 // Bounded source completion: the production run() loop only exits on
                 // cancel/drain, so a completed replay must cancel its own source.
                 ReplayableCdcSourceFunction.this.cancel();
+            }
+        }
+
+        /**
+         * Hold-open window: cycled noise emission, replay offset NOT advanced (the
+         * noise is ephemeral — a recovery resumes at the fixture boundary and
+         * re-enters the same hold). Timestamps roll forward monotonically from the
+         * last fixture event so watermarks keep advancing; noise users never match
+         * the fraud patterns, so the expected output set is unchanged.
+         */
+        private void runHoldOpen(Consumer<ChangeEvent> action) throws Exception {
+            if (holdEventSpecs == null || holdEventSpecs.isEmpty()) {
+                long deadline = System.currentTimeMillis() + holdOpenMs;
+                while (!cancelled && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(Math.min(emitDelayMs > 0 ? emitDelayMs : 100L, 500L));
+                }
+                return;
+            }
+            long lastTs = 0L;
+            for (Map<String, Object> spec : eventSpecs) {
+                Object ts = spec.get("ts");
+                if (ts instanceof Number n) {
+                    lastTs = Math.max(lastTs, n.longValue());
+                }
+            }
+            long ts = lastTs + 1000L;
+            long deadline = System.currentTimeMillis() + holdOpenMs;
+            int i = 0;
+            while (!cancelled && System.currentTimeMillis() < deadline) {
+                Map<String, Object> spec = new java.util.HashMap<>(holdEventSpecs.get(i % holdEventSpecs.size()));
+                spec.put("ts", ts);
+                ts += 1000L;
+                i++;
+                action.accept(CdcEventFixtures.toChangeEvent(spec));
+                if (emitDelayMs > 0) {
+                    Thread.sleep(emitDelayMs);
+                }
             }
         }
 

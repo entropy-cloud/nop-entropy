@@ -32,6 +32,11 @@ public class Parallel2PcScenarioPipelineFactory implements ClusterPipelineFactor
     public static final String KEY_INPUT_DIR = "p2pcInputDir";
     public static final String KEY_LINE_DELAY = "p2pcLineDelayMs";
     public static final String KEY_LINGER = "p2pcFinishLingerMs";
+    /**
+     * WI6 gated drill: post-drain hold-open window (ms) keeping the source task in
+     * its main loop so a mid-run TM kill triggers the recovery trigger model.
+     */
+    public static final String KEY_HOLD_OPEN = "p2pcHoldOpenMs";
 
     @Override
     public PipelineArtifacts buildPipeline(String jobId, ClusterLaunchConfig config) throws Exception {
@@ -41,13 +46,14 @@ public class Parallel2PcScenarioPipelineFactory implements ClusterPipelineFactor
         }
         long lineDelayMs = config.getLong(KEY_LINE_DELAY, 250L);
         long finishLingerMs = config.getLong(KEY_LINGER, 800L);
+        long holdOpenMs = config.getLong(KEY_HOLD_OPEN, 0L);
 
         String jdbcUrl = config.require(ClusterLaunchConfig.KEY_JDBC_URL);
         String jdbcUser = config.get(ClusterLaunchConfig.KEY_JDBC_USER, "sa");
         String jdbcPassword = config.get(ClusterLaunchConfig.KEY_JDBC_PASSWORD, "");
 
         InMemoryBeanFunctionResolver resolver = ParallelTwoPhaseCommitScenarios.distributedJdbcResolver(
-                inputDir, jdbcUrl, jdbcUser, jdbcPassword, lineDelayMs, finishLingerMs);
+                inputDir, jdbcUrl, jdbcUser, jdbcPassword, lineDelayMs, finishLingerMs, holdOpenMs);
 
         io.nop.stream.flow.model.StreamModel model = ScenarioTestSupport.parseStreamXml(
                 ParallelTwoPhaseCommitScenarios.JDBC_STREAM_PATH);

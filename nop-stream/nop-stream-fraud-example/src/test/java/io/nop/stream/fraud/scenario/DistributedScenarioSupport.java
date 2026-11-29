@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,6 +87,13 @@ public final class DistributedScenarioSupport {
     public static final String KEY_S1_EVENTS_FILE = "s1EventsFile";
     public static final String KEY_S1_EMIT_DELAY = "s1EmitDelayMs";
     public static final String KEY_S1_LINGER = "s1FinishLingerMs";
+    /**
+     * WI6 gated drills: post-fixture hold-open window (ms) keeping the source task
+     * in its main loop (emitting cycled frank-noise events, replay offset not
+     * advanced) so a mid-run TM kill triggers the coordinator's recovery trigger
+     * model. 0 = bounded-run semantics (default; ungated tests stay drain-then-done).
+     */
+    public static final String KEY_S1_HOLD_OPEN = "s1HoldOpenMs";
 
     public static final String KEY_S2_INPUT_DIR = "s2InputDir";
     public static final String KEY_S2_OUTPUT_DIR = "s2OutputDir";
@@ -289,11 +297,30 @@ public final class DistributedScenarioSupport {
             List<Map<String, Object>> eventSpecs, long emitDelayMs, long finishLingerMs,
             String jdbcUrl, String jdbcUser, String jdbcPassword,
             long sinkThrottleMs, String throttleReleaseFile) {
+        return s1DistributedResolver(eventSpecs, emitDelayMs, finishLingerMs,
+                jdbcUrl, jdbcUser, jdbcPassword, sinkThrottleMs, throttleReleaseFile, 0L);
+    }
+
+    public static InMemoryBeanFunctionResolver s1DistributedResolver(
+            List<Map<String, Object>> eventSpecs, long emitDelayMs, long finishLingerMs,
+            String jdbcUrl, String jdbcUser, String jdbcPassword,
+            long sinkThrottleMs, String throttleReleaseFile, long holdOpenMs) {
         io.nop.message.debezium.DebeziumConfig config = new io.nop.message.debezium.DebeziumConfig();
         config.setName("fraud-s1-distributed");
         config.setConnectorType("mysql");
         ReplayableCdcSourceFunction source = new ReplayableCdcSourceFunction(
                 config, eventSpecs, emitDelayMs, finishLingerMs);
+        if (holdOpenMs > 0) {
+            // WI6 gated drill: cycled frank-noise keeps the pipeline (and its
+            // periodic checkpoints) alive through the kill→recover window; frank
+            // never matches the fraud patterns, so expected outputs are unchanged.
+            List<Map<String, Object>> noise = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                noise.add(ReplayableCdcSourceFunction.CdcEventFixtures.spec("c",
+                        0L, "hold-" + i, "frank", "50", "NYC", "PURCHASE"));
+            }
+            source.holdOpen(holdOpenMs, noise);
+        }
 
         InMemoryBeanFunctionResolver resolver = new InMemoryBeanFunctionResolver();
         resolver.register("cdcSource", source);

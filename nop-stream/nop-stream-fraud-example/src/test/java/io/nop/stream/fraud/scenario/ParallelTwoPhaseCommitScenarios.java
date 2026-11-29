@@ -119,6 +119,18 @@ public final class ParallelTwoPhaseCommitScenarios {
     public static InMemoryBeanFunctionResolver distributedJdbcResolver(
             String inputDir, String jdbcUrl, String jdbcUser, String jdbcPassword,
             long lineDelayMs, long finishLingerMs) {
+        return distributedJdbcResolver(inputDir, jdbcUrl, jdbcUser, jdbcPassword,
+                lineDelayMs, finishLingerMs, 0L);
+    }
+
+    /**
+     * WI6 gated drill: {@code holdOpenMs} > 0 keeps the source task in its main
+     * loop after the input directory drains so a mid-run TM kill triggers the
+     * coordinator's recovery trigger model (fencing-rotation acceptance point).
+     */
+    public static InMemoryBeanFunctionResolver distributedJdbcResolver(
+            String inputDir, String jdbcUrl, String jdbcUser, String jdbcPassword,
+            long lineDelayMs, long finishLingerMs, long holdOpenMs) {
         JdbcTwoPhaseCommitSink<String> sink = JdbcTwoPhaseCommitSink.<String>builder()
                 .jdbcTemplate(DistributedScenarioSupport.lazyJdbcTemplate(jdbcUrl, jdbcUser, jdbcPassword))
                 .tableName(DATA_TABLE)
@@ -126,14 +138,20 @@ public final class ParallelTwoPhaseCommitScenarios {
                 .columns("k")
                 .recordMapper(new LineRowMapper())
                 .build();
-        return baseResolver(inputDir, lineDelayMs, finishLingerMs)
+        return baseResolver(inputDir, lineDelayMs, finishLingerMs, holdOpenMs)
                 .register("p2pcJdbcSink", sink);
     }
 
     private static InMemoryBeanFunctionResolver baseResolver(
             String inputDir, long lineDelayMs, long finishLingerMs) {
+        return baseResolver(inputDir, lineDelayMs, finishLingerMs, 0L);
+    }
+
+    private static InMemoryBeanFunctionResolver baseResolver(
+            String inputDir, long lineDelayMs, long finishLingerMs, long holdOpenMs) {
         return new InMemoryBeanFunctionResolver()
-                .register("p2pcSource", new DirectoryFileSourceFunction(inputDir, lineDelayMs, finishLingerMs))
+                .register("p2pcSource",
+                        new DirectoryFileSourceFunction(inputDir, lineDelayMs, finishLingerMs, holdOpenMs))
                 .register("p2pcMap", new PassThroughMap());
     }
 

@@ -104,6 +104,9 @@ class TestParallel2PcMultiJvmE2E {
             cluster.withCoordinatorArg(Parallel2PcScenarioPipelineFactory.KEY_INPUT_DIR + "=" + inputDir);
             cluster.withCoordinatorArg(Parallel2PcScenarioPipelineFactory.KEY_LINE_DELAY + "=250");
             cluster.withCoordinatorArg(Parallel2PcScenarioPipelineFactory.KEY_LINGER + "=800");
+            // WI6 gating fix (plan 2591): same rationale as TestS1MultiJvmE2E —
+            // hold-open keeps the source task alive through the kill→recover window.
+            cluster.withCoordinatorArg(Parallel2PcScenarioPipelineFactory.KEY_HOLD_OPEN + "=600000");
             cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_CHECKPOINT_INTERVAL + "=400");
             cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_CHECKPOINT_TIMEOUT + "=30000");
             cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_MAX_RETAINED + "=5");
