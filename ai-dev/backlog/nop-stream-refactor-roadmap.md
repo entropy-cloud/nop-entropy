@@ -23,6 +23,7 @@
 13. 交付卫生（过程项，RF-1 启动时以实时 git status 为准）：工作区可能混入 nop-stream 任务无关 diff；`nop-stream-fraud-example/MULTI_JVM_GATE` marker 常驻（AUD-4）。
 14. `System.err + printStackTrace` 集中在 launch/CLI 入口（`TaskManagerMain.java:267/:289-290`、`JobCoordinatorMain.java:577/:597-598`、maintain CLI 3 命令）——入口处可接受，需统一策略而非逐点改。
 15. 已消化项（勿重开）：05-20 重复代码审计全 resolved；structure-refactor roadmap WI1-12 全 done；TODO/FIXME 全仓 main 源码零命中；吞异常零命中；空壳模块已移除；`ShardPrefixedKey` 已单份。
+16. 接口必要性全扫描（2026-11-30，869 main 文件，grep 实证）发现的强候选：**死接口** `cep/EventComparator`（字段 `CepOperator.java:222` 存而从不调用、未传入 NFA——断钩子非扩展点）、`core/common/functions/IterationRuntimeContext`（全仓零实现，仅 `RichFunction.java:104` 返回类型 + `RichIterativeCondition.java:65` 抛异常桩）；**单实现微小接口** `DataStreamSource`（唯一匿名实现 `StreamExecutionEnvironment.java:990`）、`FunctionInitializationContext`/`FunctionSnapshotContext`（唯一匿名实现 `AbstractUdfStreamOperator.java:91-132`）、`MergingWindowSet.MergeFunction`（唯一匿名实现 `WindowOperator.java:994`）、`SimpleSerializer`（唯一实现 `SimpleTypeSerializer.java:19`）；**子集接口** `cep/time/TimeContext`（仅被 2 个 Context 子接口继承，无独立持有——合并候选，与 #9 TimerService 合并同批处理）；**单子类抽象类** `RichIterativeCondition`（唯一子类 RichCompositeIterativeCondition）；**待核验** `RecoveryTailResumeSource`（main 零实现，消费点 `RemoteTaskDeploySupport.java:379` 属恢复收敛领域，与 RC 协调）、`ITableLookup`（main 生产链路缺失，基础实现仅 test 有）。
 
 ## 范围与 Non-Goals
 
@@ -47,12 +48,13 @@
 | RF-6 | 06-30 残留核验批：底账 #12 全项逐条核验（wildcard import、InputGate raw null、硬编码值配置化/命名常量、UOE 桩实现或删除、runtime→cep 幽灵依赖） | 每条出具核验结论（修复 / 证据性关闭）落档 | `todo` |
 | RF-7 | launch/CLI 日志策略统一：底账 #14（不逐点改，先定策略：入口 stderr 保留 vs 统一 logger） | 策略裁定落档 + 按 strategy 执行 | `todo` |
 | RF-8 | format-avro 模块存续评估：3 类归并 connector/format 层 or 确认独立必要 | 裁定落档；若归并则模块删除 + 依赖面更新 | `todo` |
+| RF-9 | 接口必要性核验批（底账 #16，必要性三分类原则同 RF-4）：删除 `cep/EventComparator`（断钩子：字段存而零调用）与 `IterationRuntimeContext`（零实现 + RichFunction API 瘦身，**先裁定 Flink 兼容面保留边界**）；`TimeContext` 合并（随 RF-4 TimerService 批同点执行）；`DataStreamSource`/`FunctionInitializationContext`+`FunctionSnapshotContext`/`MergeFunction`/`SimpleSerializer` 单实现面收敛；`RichIterativeCondition` 扁平化裁定；`RecoveryTailResumeSource` 仅核验登记（与 recovery-convergence 协调，本批不动码）；`ITableLookup` 生产链路缺失核验 | 每项出具删除/合并/保留裁定 + grep 实证落档；动码项编译 + CEP/core 受影响测试绿 | `todo` |
 
 ## 阶段状态
 
 - Phase A（RF-1/RF-2，低风险纯清理）：`todo`
 - Phase B（RF-3/RF-6，契约 + 核验）：`todo`
-- Phase C（RF-4/RF-5/RF-7/RF-8，结构裁定类；执行顺序 RF-7 先于 RF-5）：`todo`
+- Phase C（RF-4/RF-5/RF-7/RF-8/RF-9，结构裁定类；执行顺序 RF-7 先于 RF-5，RF-4 与 RF-9 的 TimeContext 合并同批执行）：`todo`
 
 ## 风险
 
