@@ -324,7 +324,7 @@ Exit Criteria:
 
 ### Phase 10 - WI10 全量收口与门禁固化
 
-Status: planned
+Status: in progress
 Targets: CI 三门禁、`docs-for-ai/03-modules/nop-stream.md`、user-guide、`04-reference/source-anchors.md`、design 三档改指向、vision §六随动修订
 Item Types: `Proof | Decision`
 
