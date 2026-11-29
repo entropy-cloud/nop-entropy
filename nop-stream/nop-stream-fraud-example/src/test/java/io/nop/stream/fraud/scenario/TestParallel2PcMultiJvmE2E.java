@@ -135,6 +135,12 @@ class TestParallel2PcMultiJvmE2E {
             // restores the P=2 sink at the SAME parallelism (the supported path —
             // cross-parallelism restore is rejected per D1, §8.5.2).
             assertTrue(cluster.killTaskManager("tm-1"), "killTaskManager(tm-1) must succeed");
+            // WI6 gating fix (plan 2591): the replacement TM must come up AFTER the
+            // coordinator has detected the node failure and rotated the fencing
+            // epoch — an immediate same-node-id restart renews the lease/heartbeat
+            // and masks the death entirely (S2's green ordering: kill → wait for
+            // rotation → restart).
+            waitForEpochRotation(cluster, initialFencingEpoch, RECOVERY_TIMEOUT_MS);
             cluster.restartTaskManager("tm-1");
 
             long recoveredEpoch = waitForEpochRotation(cluster, initialFencingEpoch, RECOVERY_TIMEOUT_MS);
