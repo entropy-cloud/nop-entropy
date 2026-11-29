@@ -80,8 +80,8 @@ Exactly-once 的含义是：系统恢复到 epoch N 后，对外可见副作用�
 **为什么如此设计**：
 
 - fencing 与一致性绑定：nop-stream 的 fencing token 在 **coordinator 切换**时刷新（§8.2），每个 epoch 显式记录允许提交它的 fencing token；旧 coordinator 在 durable 之前被 fence，对应的 epoch 永不 commit。Flink 的 leader session 与 checkpoint 元数据解耦，recovery 时需要交叉验证，nop-stream 选择**把 fencing 直接编入 epoch**简化 cross-epoch 不变式。
-- plan fingerprint 内嵌：`PartitionedPlan` 指纹随 epoch 持久化（§2.6 manifest），恢复时直接从 epoch 校验 backend 能力，不需要单独的 savepoint 元数据与 plan 元数据交叉。
-- participant 显式化：所有 transactional operator 显式注册为 `CheckpointParticipant`（§3），其快照和 transaction handle 进入 epoch manifest；Flink 的 2PC sink 通过 `TwoPhaseCommitSinkFunction` 隐式处理，没有统一的 participant manifest 概念。
+- plan fingerprint 内嵌：`GraphIRFingerprint` 随 epoch 持久化（§2.6 manifest），恢复时校验 IR 的结构性状态布局与提交边界；部署合法性由 PartitionedPlan/DeploymentPlan 另行校验，不再以部署视图替代 IR 语义源。
+- participant 显式化：所有 transactional operator 的参与语义在 GraphIR 节点/sink spec 中声明（§3），setup 校验实现是否满足 `CheckpointParticipant` 与 commit protocol；其快照和 transaction handle 进入 epoch manifest，禁止运行时发现后静默覆盖声明。
 - 全局 epoch recovery（§8.1）的简洁性来源：因为一个 epoch 自带全部一致性上下文，"恢复到 epoch N"是一个原子语义；region/local failover 只是优化，不是 exactly-once 前置条件。
 
 ### 2.2 Epoch 生命周期
@@ -191,7 +191,7 @@ Coordinator 收齐所有 task snapshot 后生成 epoch manifest。manifest 是�
 |---|---|
 | `epochId` | checkpoint epoch |
 | `jobId` / `pipelineId` | 作业身份 |
-| `planFingerprint` | PartitionedPlan 指纹（含 StreamComponents fingerprint） |
+| `planFingerprint` | `GraphIRFingerprint`；部署合法性另由 PartitionedPlan/DeploymentPlan 校验，二者不得混为同一指纹 |
 | `requirements` | 恢复时校验 backend 能力 |
 | `taskSnapshots` | task 到 state segment 的映射 |
 | `sourceOffsets` | source split offset 汇总 |
@@ -311,7 +311,7 @@ Final epoch 的语义是：所有对外可见 sink 副作用都已绑定到某�
 
 ### 2.10 CheckpointPlan：执行计划与 Checkpoint 的桥梁
 
-CheckpointPlan 是 checkpoint 子系统对管线拓扑的**只读视图**，从 PartitionedPlan 派生，将 checkpoint 需要的拓扑信息从执行引擎中解耦出来。
+CheckpointPlan 是 checkpoint 子系统对管线拓扑的**只读视图**。物理任务布局可由 `PartitionedPlan` 派生，但 source 注入点、participant/commit protocol 与 state mapping 的语义只能来自 GraphIR 和 Provider 装配声明；live operator chain 与 `StreamComponents` 仅可用于兼容发现和双向校验，不得反推后覆盖声明。声明缺失、声明与实际能力不一致或出现未声明状态/参与者时 fail-closed。
 
 ```
 CheckpointPlan {
@@ -343,7 +343,7 @@ OperatorStateMapping {
 
 1. `TaskLocation` 包含 `jobId` + `pipelineId`：为分布式执行预留路由信息
 2. `sourceTasks` 包含所有并行实例：每个 source 实例独立注入 barrier
-3. `checkpointParticipants` 从 `StreamComponents.checkpointParticipants` 获取
+3. `checkpointParticipants` 从 GraphIR 节点与 sink spec 的 `participant` 声明派生；setup 期校验实际算子能力与声明一致，不得从运行时对象反推后静默覆盖 IR
 4. `OperatorStateMapping` 用 `keyedStateStorageKey` 显式命名 keyed state，解决同一链中多算子 keyed state 碰撞
 
 **CheckpointPlan 与 Savepoint 的交互**：
@@ -509,19 +509,19 @@ interface CheckpointParticipant {
 }
 ```
 
-### 3.3 注册机制
+### 3.3 声明与能力校验
 
-1. Operator 构造时，如果实现了 `CheckpointParticipant`，将其 `operatorId` 注册到 `StreamComponents.checkpointParticipants`
-2. `CheckpointPlan` 从 `PartitionedPlan` 派生时，从 `StreamComponents.checkpointParticipants` 获取所有 participant 的 operatorId
-3. `CheckpointCoordinator` 在触发 checkpoint 时，按 `CheckpointPlan` 中的 participant 列表依次调用
+1. DSL normalize 与 Java API 直接把 participant 声明写入 GraphIR：节点使用 `participant`，sink 另声明 `commitProtocol`；IR 不持有 participant 实例。
+2. `CheckpointPlan` 从 GraphIR 经 `StreamJobBuilder`/Provider 派生的执行计划读取 participant 集合；Provider build 只消费声明，subtask setup 才解析并实例化算子。
+3. setup 期校验实际函数是否实现 `CheckpointParticipant`、是否支持声明的 commit protocol；不一致 typed fail-closed，禁止运行时探测后静默修改 IR。
+4. `CheckpointCoordinator` 只按 `CheckpointPlan` 中的 participant 列表调用，不访问活对象注册表来发现语义。
 
-恢复时的 participant 发现：
+恢复时的 participant 校验：
 
-- 从 Epoch Manifest 读取 `participantStates`
-- 从 `StreamComponents.checkpointParticipants` 读取当前 participant 列表
-- 当前列表是 manifest 的超集（新增 participant）→ 兼容
-- 当前列表是 manifest 的子集（删除 participant）→ 需要迁移 action
-- participant 类型变化 → 需要迁移 action
+- 从 Epoch Manifest 读取 `participantStates`，从当前 GraphIR 读取 participant 与 commit protocol 声明。
+- 当前声明是 manifest 的超集（新增 participant）→ 仅在该新增 participant 不改变既有状态布局与提交边界时兼容，否则要求迁移 action。
+- 当前声明是 manifest 的子集（删除 participant）→ 拒绝自动恢复，要求迁移 action。
+- participant 类型或 commit protocol 变化 → 拒绝自动恢复，要求迁移 action。
 
 ### 3.4 调用顺序与失败处理
 
@@ -786,33 +786,23 @@ Barrier N 之后的数据必须写入 epoch N+1 或更高 epoch 的 transaction�
 
 #### 6.4.1 Parallel 2PC — 终态契约
 
-**公开契约**：内置的 `TwoPhaseCommitSinkFunction` sink（`JdbcTwoPhaseCommitSink`、`FileTwoPhaseCommitSink`）在 `parallelism = N`（含 N>1）下 exactly-once 成立，已由端到端证明钉定：LOCAL 形态（XDSL 场景 `env.execute()` → JDBC 表行/文件集，含 kill/recover 恢复续算，`TestParallel2PcJdbcE2E`/`TestParallel2PcFileE2E`）与真实多 JVM 形态（MiniStreamCluster kill TM → 恢复 → fencing 严格递增 → exactly-once 结果集 + 共享台账 per-subtask 行，`TestParallel2PcMultiJvmE2E`）。历史上的规划期并行度门禁（`ERR_STREAM_2PC_SINK_PARALLELISM_NOT_SUPPORTED`，parallelism=1 or fail-fast）已解除。
+**公开契约**：内置的 `TwoPhaseCommitSinkFunction` sink（`JdbcTwoPhaseCommitSink`、`FileTwoPhaseCommitSink`）在 `parallelism = N`（含 N>1）下必须满足 exactly-once。验收必须同时覆盖 LOCAL（窗口/聚合结果、kill/recover 恢复续算）与真实多 JVM（MiniStreamCluster kill TM、恢复、fencing 严格递增、业务结果集与 per-subtask 台账行）；未实际执行的环境不得作为已证明证据。
 
-**已落地机制（原 B1/B2/B3 的解）**：
+**机制契约**：
 
-- **per-subtask UDF 隔离（原 B2）**：`TwoPhaseCommitSinkFunction.copyForSubtask(int)` 默认对 subtaskIndex>0 fail-fast（No-Silent-No-Op）；`StreamSinkOperator.copyForSubtask(int)` 对 2PC UDF 路由独立拷贝；`OperatorChain.deepCopy(int)` 按索引分发——每 subtask 持有独立 buffer/pendingCommits，不再共享覆盖。
-- **sink 身份注入（原 B1）**：subtask 身份经 `copyForSubtask(int)` 传入拷贝（无需 RichFunction 化）：JDBC 台账行键 `(epoch_id, subtask_id)`（幂等提交守卫按复合键查询）；File sink subtask>0 的 per-epoch 文件与 manifest 键带 `.sK` 后缀（subtask 0 保持 legacy 无后缀名兼容）。
-- **台账 schema（原 B3）**：现行 DDL 主键即复合键 `(epoch_id, subtask_id)`；对 `2de622fb6a` 之前的单列遗留表按 §6.4.2 D2 裁定处置（文档化重建，不加代码探测）。
+- **per-subtask UDF 隔离**：Provider 在 subtask `setup(SubtaskCtx)` 时调用 `TwoPhaseCommitSinkFunction.forTaskLocation(location)`（默认委托 `forSubtaskIndex(int)`）；基类对 subtaskIndex>0 fail-fast（No-Silent-No-Op）。`StreamSinkOperator.provider()` 用该工厂为每 subtask 构造独立 sink operator，buffer/pendingCommits 不得共享覆盖。通用算子的 `copyForSubtask` 与 `SerializationRoundTripCopy` 复制体系已废止；CEP 专用序列化 helper 不属于 2PC sink 复制路径，其逐 subtask 图隔离、共享叶子不可变性与最终收敛由产品 CEP 正确性验收。
+- **sink 身份注入**：Provider 把完整 `TaskLocation`（jobId/pipelineId/vertexId/taskIndex）传入 `forTaskLocation`。JDBC 台账行键为 `(sink_namespace, epoch_id, subtask_id)`；File sink subtask>0 的 per-epoch 文件与 manifest 键带 `.sK` 后缀。
+- **台账 schema**：JDBC v2 DDL 使用 `stream_epoch_ledger_v2` 与上述三元复合主键。表名、DDL 与升级动作以 `docs-for-ai/03-modules/nop-stream-migration-guide.md` 的「JDBC 2PC 台账 schema」节为准，本档不复制第二份 schema。
 
-**裁定**：D1 跨并行度恢复 = typed fail-fast（§8.5.2）；D2 台账遗留 schema = 文档化重建（§6.4.2）；D3 第三方子类并行面 = 运行时 fail-fast 基类默认即契约（§6.4.3）。
+**恢复约束**：same-parallelism（kill/recover，P 不变）恢复走 operator state 按 index 1:1 恢复——durable-未提交 pending commits 经台账/manifest 幂等守卫重提交，非 durable epoch abort；跨并行度恢复 typed 拒绝。
 
-**恢复语义**：same-parallelism（kill/recover，P 不变）恢复走 operator state 按 index 1:1 恢复——durable-未提交 pending commits 经台账/manifest 幂等守卫重提交，非 durable epoch abort（§6.4 不变量不变）；跨并行度恢复被 typed 拒绝（§8.5.2）。
+#### 6.4.2 台账 schema 兼容边界
 
-#### 6.4.2 台账遗留 schema 裁定（CONN-01 successor D2）
+JDBC 2PC 台账 schema 与旧表处置的唯一操作契约见 `docs-for-ai/03-modules/nop-stream-migration-guide.md`。Checkpoint 协议只要求事务身份同时包含 sink namespace、epoch 与 subtask，禁止同库不同 sink 支路或不同作业互相遮挡幂等守卫；旧 schema 不得被静默读取或混用，升级动作必须遵循 owner doc 的显式重建/拒绝语义。
 
-**裁定（option b：文档化重建口径，不加代码探测）**：对 commit `2de622fb6a` 之前创建的单列（仅 `epoch_id` 主键）JDBC 2PC 台账表，处置口径 = **DROP 后按现行复合主键 DDL 重建台账表**（`JdbcTwoPhaseCommitSink.getLedgerTableDDL()`，主键 `(epoch_id, subtask_id)`）；不在 commit 路径加 typed schema 探测。
+#### 6.4.3 第三方 2PC 子类并行面契约
 
-**live 证据依据**：`CREATE TABLE IF NOT EXISTS` 对旧单列表是 no-op，随后按复合列的 INSERT/SELECT（`subtask_id` 列）在旧表上**响亮失败**（column not found / column count mismatch），不存在静默丢数据路径——typed 探测只是把「响亮但无语义的 SQL 错误」换成「有语义的错误」，不改变正确性。
-
-**拒绝的替代方案（option a：typed 探测 + 明确错误指引）及原因**：(1) 无已发布版本，存量仅测试/演练库，真实用户面为 0；(2) 探测需要在 commit 热路径（或 `beginTransaction`）做 schema introspection，为 0 用户引入每次 commit 的额外查询；(3) 与 P-REQ-21「无跨版本兼容工具链」defer 口径一致（本 successor plan Non-Goals 同口径）。重建操作口径与 DDL 落 `nop-stream-migration-guide.md`。
-
-#### 6.4.3 第三方 2PC 子类并行面裁定（CONN-01 successor D3）
-
-**裁定（运行时 fail-fast，基类默认即契约）**：门禁解除后，未 override `copyForSubtask(int)` 的用户 2PC 子类在 P>1 下的行为契约 = **运行时 fail-fast**——基类默认实现对 `subtaskIndex > 0` 抛 `UnsupportedOperationException`（No-Silent-No-Op），规划期不做 opt-in 声明门禁。
-
-**live 证据依据**：`TwoPhaseCommitSinkFunction.copyForSubtask(int)` 默认 fail-fast 已存在（`subtaskIndex > 0` 抛出）；`StreamSinkOperator.copyForSubtask(int)` 对 2PC UDF 路由独立拷贝，未 override 的子类在 P>1 部署构建第 2 个 subtask 拷贝时即触发该抛出，作业不会处理任何数据。
-
-**拒绝的替代方案（规划期 opt-in 声明门禁）及原因**：(1) 2PC sink 可经 `DataStream.sink(fn, parallelism)` 程序化挂载，不经过连接器注册面——规划期声明只能覆盖注册连接器一族，覆盖面不完整；(2) 引擎无法静态判断用户子类是否并行安全，`copyForSubtask` 的 override 本身就是能力标记，规划期声明是重复的第二事实源；(3) 运行时 fail-fast 时机（部署期构建 subtask 拷贝时）足够早，无静默窗口。内建两工厂的注册面能力声明（`ConnectorParallelism.PARALLEL`）只描述内建实现，不构成对第三方子类的规划期判断。
+第三方 2PC 子类在 P>1 下必须 override `forSubtaskIndex(int)` 或 `forTaskLocation(TaskLocation)` 并返回独立实例；未 override 时由基类默认实现抛 `ERR_STREAM_UNSUPPORTED`，`StreamSinkOperator.provider()` 在第 2 个 subtask setup 时 fail-fast，作业不得开始处理数据。内建工厂的 `ConnectorParallelism.PARALLEL` 只描述内建实现，不构成对第三方子类的静态安全证明。
 
 ### 6.5 外部系统约束
 
@@ -945,7 +935,7 @@ detect failure
 
 **裁定依据**（详见 `failover-design.md`）：
 
-- `JobGraphGenerator.determinePartitionType()`（`JobGraphGenerator.java:546-554`）从不返回 `BLOCKING`——所有 edge 为 `PIPELINED`/`PIPELINED_BOUNDED`（`pipelined=true`），因此每个 JobGraph = 单 pipelined connected component = **单 region**。vertex 级 targeted = global，零收益。
+- 当前执行图由 `GraphIR → StreamJobBuilder/Provider → JobGraph/PartitionedPlan` 构建；所有 edge 为 `PIPELINED`/`PIPELINED_BOUNDED`（`pipelined=true`），因此每个 JobGraph = 单 pipelined connected component = **单 region**。vertex 级 targeted = global，零收益。旧 `JobGraphGenerator` 路由已删除，仅历史缺陷记录可引用它。
 - 数据交换为 by-reference `LinkedBlockingQueue`（`ResultPartition` ↔ `InputChannel` 直连），scoped 重启存在三个结构死锁（上游 `queue.put()` 永久阻塞 / 下游 channel 不 close 永挂 / 无 mid-execution 重启入口），**drain/reconnect 不可设计**（关键路径）。
 - 解除 no-go 需五项架构前置（blocking edge + region 概念 + supervision loop + drain/reconnect + per-region 计数器），全部超出 in-process scope，归属独立的 region-based failover 设计（vision 决策点）。
 
@@ -970,11 +960,11 @@ detect failure
 
 #### 8.1.4 作业身份与 checkpoint 存储隔离
 
-**问题（实跑复现在案）**：作业名在 `JobGraphGenerator` 被硬编码为常量（注释宣称来自 streamGraph），所有本地作业的存储 jobId 恒为同一值；默认存储落机器级全局目录且 `restoreFromCheckpoint` 发现存量产物即尝试恢复 → 无关作业（不同拓扑、fingerprint 不兼容）在脏机器上启动即 `ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED` 失败，或 fingerprint 兼容时静默继承他人状态。失败/被杀作业的产物永久残留并持续污染后续作业。
+**问题（历史实跑复现在案）：旧 `JobGraphGenerator` 路由曾把作业名硬编码为常量（注释宣称来自 streamGraph），所有本地作业的存储 jobId 恒为同一值；默认存储落机器级全局目录且 `restoreFromCheckpoint` 发现存量产物即尝试恢复 → 无关作业在脏机器上启动即失败或静默继承状态。现行入口已改用 `StreamJobBuilder`，以下身份与恢复意图裁定仍是当前契约。
 
 **裁定（D1）——「作业身份 = 存储命名空间 + 显式路径恢复意图」，混合方案**：
 
-1. **作业名全链接线**：`env.execute(jobName)` → `JobGraphGenerator.generate(streamGraph, jobName, …)` → `PartitionedPlanGenerator` jobId → checkpoint 存储 `{base}/{jobId}/{pipelineId}/`。不同作业名 = 不同存储命名空间 = 互不可见、互不污染（修复此前所有作业共享一个命名空间的问题）。
+1. **作业名全链接线**：`env.execute(jobName)` → GraphIR/`StreamJobBuilder` → `PartitionedPlanGenerator` jobId → checkpoint 存储 `{base}/{jobId}/{pipelineId}/`。不同作业名 = 不同存储命名空间 = 互不可见、互不污染（修复此前所有作业共享一个命名空间的问题）。
 2. **显式 path 配置 = 显式恢复意图**：`checkpointConfig.storageProperty("path", …)` 配置后，恢复语义与修复前完全一致（manifest 优先 + fingerprint typed 拒绝守卫；fraud-example kill/recover 测试形态即此）。**收紧不波及显式恢复场景**——硬约束「同 jobId 同拓扑跨 run 自动恢复」语义完整保全（测试钉：`TestCheckpointJobIdentityIsolationE2E.sameJobIdSameTopologyUnderExplicitPathAutoRestores`）。
 3. **默认路径（未配置 path）禁用自动恢复**：默认机器级目录下的存量产物对 `CompletedCheckpoint` 回退路径（无 fingerprint 可验证）与无 fingerprint 的 manifest **根本无法证明身份**，恢复它们正是作业身份静默继承的通道。因此默认路径一律 fresh start，启动时 WARN 指引配置显式 path 以启用跨 run 恢复。同一 jobId 换拓扑在默认路径下同样是 fresh start（显式隔离，非 typed 拒绝）；在显式路径下被 fingerprint 守卫 typed 拒绝（`ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED`，含 stored/current 指纹参数——既有守卫，不重复实现）。
 4. **默认基目录可覆写**：`nop-stream.checkpoint.storage.dir` 系统属性 > `${java.io.tmpdir}/nop-stream-checkpoints`（ops 部署覆写与测试隔离通道，测试不再向机器级全局目录写残留）。
@@ -1093,7 +1083,7 @@ Nop 平台可以通过已有集群锁、数据库锁或外部协调服务提供 
 | state schema version | 不兼容则要求显式迁移 |
 | stateShardCount | 不一致则要求 rescale manifest 或拒绝 |
 | sink transaction protocol | 不兼容则拒绝 exactly-once 恢复 |
-| StreamComponents fingerprint | 不匹配则拒绝恢复或要求迁移 action |
+| GraphIR fingerprint | 版本或摘要不匹配则拒绝自动恢复；pattern/NFA、状态布局与提交协议变化必须体现在 hashFace |
 | checkpointParticipants 列表 | 新增兼容，删除或类型变化需迁移 action |
 
 Savepoint 可以支持显式迁移，但迁移必须通过模型级 action 描述，不能由运行时猜测。
@@ -1189,7 +1179,7 @@ interface StateMigrationFunction<Old, New> {
 
 **落地的最终状态**：
 
-- **注册载体**：`StreamComponents`（`io.nop.stream.core.model.StreamComponents` 实现 `StateMigrationRegistry`）。`StreamComponents.registerStateMigrationFunction(stateName, fn)` 按 stateName 注册，同一 state 允许多个迁移函数（不同 source→target pair）。
+- **注册载体**：独立 `StateMigrationRegistry` SPI，由 codec/migration provider 实现；Provider 在 subtask setup 时注入 state backend。注册面不是 GraphIR 语义源，不得承载 transformations、requirements 或 checkpoint participant 声明。
 - **匹配规则**：恢复时 state backend 调用 `StateSchemaResolver.findMigration(registry, stateName, restoredFp, currentFp)`。v2 时代匹配 = source/target 的 `schemaChecksum` 相等；v3 起匹配 = `codecId + schemaVersion + schemaChecksum` 三元组相等（由 state family 的 `StateSchema` 提供）；未命中返回 `null` 让调用方 fail-fast（**无静默默认**）。
 - **执行点（v2 现状；v3 目标）**：v2 在 state backend 的 `getState()`（`MemoryKeyedStateBackend.verifySchemaCompatibility` / `RocksDBKeyedStateBackend.verifySchemaCompatibility`）懒触发；v3 起改为 **eager**：恢复阶段在 descriptor/schema 注册之后、rebuild 之前统一执行迁移（见 `state-encoding-and-restore-design.md` §3.3），不再依赖首次 `getState()`；实施状态见 AI 开发记录区对应 roadmap。
 - **全量扫描语义**：命中迁移函数后，遍历该 state 的所有 entry（memory: `Map<TypedNamespaceAndKey, value>`；rocksdb: column-family iterator），读旧值→`migrate`→写回新值；迁移完成后更新该 state 对象的 descriptor 为新 schema（使下次 getState() 校验时 checksum 已匹配，幂等）。
@@ -1516,7 +1506,7 @@ Retention 必须以解析后的 `checkpointNamespace` 为范围，不能跨 name
 
 1. 所有持久状态必须有稳定 `operatorId`
 2. 所有 keyed state 必须有确定性 `KeyGroup` 路由（`key → keyGroupId` 仅依赖 job-global `maxParallelism`）
-3. `PartitionedPlan` 是 parallelism、edge partition、state route、checkpoint route 的唯一语义来源
+3. GraphIR 是 parallelism、edge partition、state/participant/commit protocol 的唯一语义来源；PartitionedPlan/DeploymentPlan 是其派生执行视图
 4. Barrier 只能由 source 读取线程注入，并随数据 channel 传播
 5. Epoch manifest durable 之前，sink transaction 不得 commit
 6. 恢复必须从最新 durable epoch manifest 开始
@@ -1524,7 +1514,7 @@ Retention 必须以解析后的 `checkpointNamespace` 为范围，不能跨 name
 8. 旧 attempt 和旧 coordinator 必须被 fencing
 9. Timer state 是窗口和 CEP exactly-once 的必要状态
 10. Delta 只能修改模型，不能 patch runtime object 来改变语义
-11. 所有 `StreamModel` 必须包含 `StreamComponents` registry
+11. 所有 GraphIR 必须显式承载状态声明、requirements、participant 与 commit protocol；独立 codec/migration SPI 不得反向覆盖这些声明
 12. 所有 `StreamRequirement` 必须在编译时和运行时校验
 13. 所有 transactional operator 必须实现 `CheckpointParticipant`
 14. 所有分布式 edge 必须配置 `EdgeConfig`

@@ -199,7 +199,7 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 - **写入**：新写路径只写 v3；每个 keyed state family 的 snapshot 记录 `codecId`、`schemaVersion`、`schemaChecksum`；operator state 沿用现有 JSON。
 - **读取分派**：由 **manifest 的 `stateFormatVersion` + per-state `codecId` 是否存在**决定，不依赖 payload 内容触发 Java 反序列化。v2（`stateFormatVersion ≤ 2`、无 codecId）：按 stateName/family 选择 legacy 或 JSON reader，其中 `__java_bytes__` 只作为 legacy reader 内部的格式校验 marker；v3（`stateFormatVersion = 3`、有 codecId）：按 codecId 分派。restore context 必须显式携带 formatVersion，从 manifest 下传到 keyed state restore；高版本 → `ERR_STREAM_CHECKPOINT_FORMAT_VERSION_UNSUPPORTED`。
 - **stateName**：v3 保持 live 名称（§3.5）；任何重命名必须提供 alias 映射 + "快照中存在但本作业未声明 state" fail-fast，并有 v2 CEP fixture 覆盖。
-- **迁移**：`StateMigrationFunction` 作用于逻辑值（decode 后、rebuild 前）；选择依据为 `codecId + schemaVersion + checksum`；生产路径必须注入 `StreamComponents` 注册表（当前只有测试注入，生产注入面见 AI 开发记录区对应 roadmap）。
+- **迁移**：`StateMigrationFunction` 作用于逻辑值（decode 后、rebuild 前）；选择依据为 `codecId + schemaVersion + checksum`；生产路径必须经独立 `StateMigrationRegistry` SPI 注入，由 Provider 在 subtask setup 时绑定。注册表只提供迁移能力，不得成为 GraphIR 状态声明、participant 或 commit protocol 的第二事实源。
 - **fixture**：v2 fixture 必须包含 CEP 的 `__java_bytes__` 状态（现有 legacy fixture 只有 source job，不足以证明 CEP legacy 恢复）；v3 fixture 同时入库；跨版本测试成为门禁。
 - **回滚**：旧引擎读 v3 必须 typed reject，不承诺降级；发布说明写明。
 
@@ -233,14 +233,14 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 
 ## 五、与已有设计的关系
 
-| 文档 | 关系 | 回写动作（完成状态） |
-|---|---|---|
-| `state-management-design.md` §6 | 本档补充并取代其"唯一序列化实现是 JsonTool / 内存快照零序列化 / 所有持久化结构 JSON round-trip"的表述 | 已加目标模型指针、校正序列化/迁移/codecId 表述 |
-| `cep-design.md` §5.3 / §8 | 本档补全 CEP 状态依赖与已知限制 | 已加 §5.3.1（live stateName、event queue、多重集引用计数重建）；RocksDB 限制标注为 v3 前 |
-| `checkpoint-design.md` §2.6/§8.4.1 | 本档补充 Serializer Fingerprint 的 codec 维度与 v3 版本语义 | §2.6 已加 v3 目标段、§8.4.1 已加 codecId/schemaVersion；lazy migrate 与 fingerprint 匹配规则的最终改写以 live 实现为准 |
-| `ai-dev/design/nop-stream/README.md` | 索引与 CEP 状态模型条目 | 已更新 |
-| `00-vision.md` §三 #3、§八 #12 | 本档不改变约束，只新增 §3.9 候选不变量 | 是否入 vision 由 owner 裁定 |
-| `checkpoint-engine-convergence.md` | DIV 项与本设计无直接冲突；v3 迁移须保持双驱动面一致（差分门继续适用） | 实施时复核 |
+| 文档 | 关系与权威边界 |
+|---|---|
+| `state-management-design.md` §6 | 本档拥有状态分类、codec、迁移与恢复五阶段契约；state-management 只拥有 Store/backend 接口和接入约束 |
+| `cep-design.md` §5.3 / §8 | 本档拥有 CEP durable logical schema、event queue 与多重集引用计数重建契约；CEP 专题拥有匹配语义 |
+| `checkpoint-design.md` §2.6/§8.4.1 | 本档拥有 codecId/schemaVersion/schemaChecksum 兼容契约；checkpoint 专题拥有 epoch 协议与 manifest 生命周期 |
+| `ai-dev/design/nop-stream/README.md` | 仅作导航，不复制本档契约 |
+| `00-vision.md` §三 #3、§八 #12 | 本档落实状态后端能力与语义不降级约束，不改变产品目标 |
+| `checkpoint-engine-convergence.md` | 状态格式迁移必须保持本地与分布式恢复语义等价，差分门继续适用 |
 
 ---
 
@@ -261,7 +261,9 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 
 ---
 
-## 七、待 owner 裁定
+## 七、人审门与未决边界
+
+以下选择受人审门约束；在显式裁定前不得据此变更持久化格式、协议或安全边界，也不得静默采用推荐值：
 
 1. v3 格式是否保留 v2 写入灰度开关（推荐：只写 v3）。
 2. 用户类型白名单配置键是否合并为单键（推荐：状态面单键；旧键独立、不是别名）。
@@ -269,3 +271,5 @@ eventRef(Ev) = |{ N | N.eventId = Ev }|
 4. 二进制 codec 的默认启用条件（推荐：显式 opt-in）。
 5. v2 legacy reader 的保留窗口与移除触发条件。
 6. CEP event class 的携带机制（推荐：声明面显式类型优先，首事件捕获兜底，空状态允许无类型恢复；见 §3.5）。
+
+裁定记录以 `00-vision.md` §六为准，执行归属与关闭证据以产品目标收口 roadmap 为准；未决项不得被实现方自行视为已授权。

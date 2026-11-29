@@ -190,7 +190,7 @@ Exit Criteria:
 
 ### Phase 6 - WI6 执行路径切换至 IR 驱动、差分钉后摘除旧路径
 
-Status: in progress
+Status: completed
 Implementation Slice Map（2026-11-27 调研落档；切片完成状态见下）:
 - S-E1 fraud S1 IR launch E2E：**已完成**（TestS1IrLaunchE2E 绿；normalize keyBy 扇出/虚拟 window/bean 参数面三补全；
   UserHistoryEnricher PerSubtaskFactory；assignerFor canonical 映射——均见 11-27 log）。

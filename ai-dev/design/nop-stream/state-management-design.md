@@ -161,7 +161,7 @@ IInternalStateBackend.getInternalAppendingState 有两个重载：
 
 ### 5.2 MemoryStateBackend
 
-唯一的状态后端实现。所有状态存储在 JVM 堆内存。
+堆内状态后端实现。所有状态存储在 JVM 堆内存；另一实现为 RocksDBStateBackend。
 
 - 实现 `Serializable`（但重启后状态丢失）
 - 无大小限制、无 TTL、无驱逐策略
@@ -210,7 +210,7 @@ MemoryKeyedStateBackend<K>
 
 ## 6. 序列化策略
 
-> **目标模型指针**：本节描述默认 codec 的当前落地形态。状态持久化的**目标模型**——三层状态分类（durable logical / derived rebuildable / ephemeral external）、`IStateCodec` 编码契约、恢复五阶段、CEP `Lockable` 重建与 v3 格式——以 `state-encoding-and-restore-design.md` 为准；本节与其冲突处待 owner 裁定后按该档收敛。v3 实施项v3 实施项状态见 AI 开发记录区对应 roadmap。
+> **权威边界**：状态分类、codec、迁移、rebuild/validate/activate 与 v3 持久化契约以 `state-encoding-and-restore-design.md` 为准；本节只定义 Store/backend 接口及其接入约束。实现状态与执行归属见 AI 开发记录区，不得以本节旧表述覆盖状态编码契约。
 
 ### 6.1 核心原则：序列化是内部实现细节
 
@@ -273,8 +273,8 @@ schema 演进兼容性检查是 **checkpoint storage 的内部实现细节**，�
 - **checksum 嵌入位置**：checksum 嵌入 `MemoryStateSerDe` 写出的 per-state JSON info map（`schemaChecksum` + `schemaVersion=1` 两个 key），随 `StateSnapshot.stateData` → `TaskStateSnapshot.keyedStates` → `CheckpointSerDe` → JSON 自动传播。**不引入** `OperatorSnapshot` 外层 wrapper。
 - **比对时机**：在 `MemoryKeyedStateBackend.getState()` 时比对 —— 拿当前算子传入的 descriptor 算出的 checksum 与恢复出来的 state 对象上保存的 descriptor 算出的 checksum 比较。两次比较来自两个独立来源（live code vs checkpoint），不是 tautology。design 原文描述的"恢复时由 storage 层比对"在实现上向下游移到 state backend 层 —— 因为恢复出的 descriptor 在 `MemoryStateSerDe.restoreState` 时才重建，而 `getState()` 是算子真正消费恢复 state 的入口点，在那里 fail-fast 最自然。
 - **不兼容即 fail-fast**：checksum 不匹配时抛 `ERR_STREAM_STATE_SCHEMA_MISMATCH`。恢复路径在此查询已注册的 `StateMigrationFunction`，注册了则迁移、未注册才 fail-fast。
-- **迁移机制**（`StateMigrationFunction` 接口 + `StateMigrationRegistry`（由 `StreamComponents` 实现）+ 两个 backend 的 `verifySchemaCompatibility` 接线）：
-  - **注册点**：`StreamComponents.registerStateMigrationFunction(stateName, fn)`（按 stateName 索引，同一 state 允许多个 source→target 迁移函数）。backend 通过 `setMigrationRegistry(StreamComponents)` 在 `initializeState` 前注入。**契约要求**：生产 restore 路径必须完成该注入；当前实现尚未接线，归 roadmap 收口。
+- **迁移机制**（`StateMigrationFunction` 接口 + 独立 `StateMigrationRegistry` SPI + 两个 backend 的 `verifySchemaCompatibility` 接线）：
+  - **注册点**：由独立 codec/migration SPI 实现按 stateName 注册，同一 state 允许多个 source→target 迁移函数；Provider 在 subtask setup 时把 registry 注入 state backend。**契约要求**：生产 restore 路径必须完成该注入；迁移注册不得依赖 `StreamComponents` 或其它第二套 GraphIR 语义源。
   - **触发时机**：算子 `initializeState` 阶段首次 `getState()` 同步执行（处理任何 element 之前）。**不支持** element 处理中途懒触发 `getState()` 的迁移——会与 element 处理交错，违反 all-or-nothing 语义。
   - **全量扫描语义**：命中迁移函数后，遍历该 state 的所有 entry（memory: `Map<TypedNamespaceAndKey, value>`；rocksdb: column-family iterator），读旧值→`migrate`→写回新值；迁移完成后更新该 state 对象的 descriptor 为新 schema（使下次 `getState()` 校验时 checksum 已匹配，幂等）。
   - **执行点 = state backend `getState()`**（`MemoryKeyedStateBackend.verifySchemaCompatibility` / `RocksDBKeyedStateBackend.verifySchemaCompatibility`），**非**设计原文描述的 Coordinator——与 既有实现「比对时机下沉到 getState()」一致。
@@ -441,7 +441,7 @@ operator state 的 rescale 支持矩阵：
 4. **MemoryInternalAppendingState accumulator 复用** — 单个 accumulator 实例在 add() 时先重置再加入，多线程不安全
 5. **SimpleKeyedStateStore 无 key 隔离** — 所有 key 共享状态，不可用于分布式 exactly-once 作业
 6. ~~**无状态恢复路径**~~ — `AbstractStreamOperator.snapshotState()` 是活跃路径，在 `processBarrier` 触发时调用 `keyedStateBackend.snapshotState()` 产出 `StateSnapshot`（参见 `AbstractStreamOperator#snapshotState`）。此路径对 Memory 和 RocksDB 后端均生效
-7. **无状态重分布** — 不支持并行度变更后重新分配状态
+7. **重分布能力按状态族区分** — operator state 已支持 `SPLIT_DISTRIBUTE`/`UNION`/`BROADCAST` 等模式；keyed state 在 `maxParallelism` 不变时支持 parallelism-only rescale，改变 `maxParallelism` 须离线 reshard migration，不可运行时静默重算
 8. ~~**仅 Memory 后端**~~ — `IStateBackend` 接口已有两个实现：`MemoryStateBackend`（堆内存）和 `RocksDBStateBackend`（off-heap）
 9. ~~**无 Operator State 实现**~~ — Operator State 已落地：`IOperatorStateBackend`（`MemoryOperatorStateBackend`）支持 4 种重分布模式，E2E 测试覆盖 snapshot/restore 与 4-mode 重分布（见 §10.2/§10.4；rescale 接线限制见 §10.4 裁定表）。专用 `BroadcastState` 类型经 operator state 重分布 裁定永久排除（`BROADCAST` 重分布已覆盖其典型用例）
 

@@ -615,6 +615,14 @@ public class MiniStreamCluster implements AutoCloseable {
         cmd.add(javaExecutable);
         cmd.add("-Dnop.stream.test.multi-jvm.child=true");
         cmd.add("-Dnop.core.initialize.max-initialize-level=4500");
+        // WI6 恢复收敛专项诊断：父 JVM 的 nop.stream.* 系统属性透传到子 JVM——
+        // 子 JVM 不继承父进程系统属性，逐个 -D 无法穿透 harness（与 nop-ib 不透传
+        // -D 是同一类问题）。仅透传 nop.stream.* 前缀，避免泄漏无关属性。
+        for (String name : System.getProperties().stringPropertyNames()) {
+            if (name.startsWith("nop.stream.")) {
+                cmd.add("-D" + name + "=" + System.getProperty(name));
+            }
+        }
         cmd.add("-cp");
         cmd.add(classpath);
         cmd.add(mainClass);

@@ -148,6 +148,14 @@ public class CepOperator<IN, KEY, OUT>
     ///////////////			State			//////////////
 
     private static final String NFA_STATE_NAME = "nfaStateName";
+
+    /**
+     * WI6 恢复收敛专项诊断开关（系统属性 + 默认关）：开启后每 50 条输入打印一次
+     * 消费计数——区分「订阅失效零消费」与「消费但 NFA 未推进」。
+     */
+    private static final boolean CEP_INPUT_TRACE =
+            Boolean.getBoolean("nop.stream.cep.input-trace");
+    private transient long traceCount;
     private static final String EVENT_QUEUE_STATE_NAME = "eventQueuesStateName";
 
     private final NFACompiler.NFAFactory<IN> nfaFactory;
@@ -1020,6 +1028,10 @@ public class CepOperator<IN, KEY, OUT>
         // set the backend's current key — observe its class once so checkpoints carry
         // the key type for the next restore.
         captureKeyClass(getCurrentKey());
+        if (CEP_INPUT_TRACE && (++traceCount % 50) == 0) {
+            LOG.info("CEP input trace [{}]: {} records consumed, currentKey={}",
+                    getClass().getSimpleName(), traceCount, getCurrentKey());
+        }
         if (isProcessingTime) {
             if (getProcessingTimeService() == null) {
                 // Explicit fail-fast instead of the silent NPE this branch previously produced:

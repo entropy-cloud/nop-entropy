@@ -2,6 +2,7 @@
 
 > Status: active
 > Parent: `README.md`（参考层）
+> 能力状态以 `docs-for-ai/03-modules/nop-stream.md` 为准；本文只比较架构与语义，不复制实现完成度。nop-stream 的 canonical 模型与装配契约以 `graph-ir-and-builder-design.md` 为准。
 
 ---
 
@@ -11,19 +12,19 @@
 |------|-------|-------------------|------------|
 | **定位** | 通用分布式流批一体处理引擎 | 分布式数据集成平台（ETL 管道） | 声明式图模型驱动的可分布式流处理引擎 |
 | **目标用户** | 实时数仓、流式分析、CEP 开发者 | 数据工程师（ETL 管道配置） | Nop 平台用户，需要嵌入式 CEP/窗口聚合的场景 |
-| **核心抽象** | DataStream API / Table API / SQL | Config (HOCON) → Action DAG | StreamModel（可序列化算子图） |
+| **核心抽象** | DataStream API / Table API / SQL | Config (HOCON) → Action DAG | GraphIR（DSL 无关的纯数据算子图） |
 | **运行后端** | 自有 Runtime（Akka/Netty） | Hazelcast IMDG（自有 Zeta Engine） | LOCAL 线程池 / DISTRIBUTED Nop RPC |
 | **规模** | PB 级 | TB~PB 级 | GB~几十 GB 级 |
-| **API 入口** | DataStream / SQL / Table API | HOCON 配置文件 | XDSL 声明式 / DataStream API / Delta（规划） |
+| **API 入口** | DataStream / SQL / Table API | HOCON 配置文件 | XDSL/Delta、Java DataStream API、SQL → GraphIR |
 | **框架定位** | 自包含全栈引擎 | 可切换后端（Flink/Spark/Zeta） | Nop 平台正式模块，复用平台基础设施 |
 
 ### 1.1 关键抽象对比
 
 | 概念 | Flink | SeaTunnel | nop-stream |
 |------|-------|-----------|------------|
-| 管线模型 | `Transformation` DAG + `StreamGraph` | `Action` DAG（SourceAction/SinkAction/TransformAction） | `StreamModel` + `StreamComponents` |
-| 物理执行图 | `ExecutionGraph`（3 层图） | `PhysicalPlan`（4 层图） | `JobGraph` → `PartitionedPlan`（2 层图） |
-| 算子工厂 | `StreamOperatorFactory` + `ChainingStrategy` | `TableSourceFactory` / `TableSinkFactory` SPI | `StreamOperatorFactory` + `ChainingStrategy` |
+| 管线模型 | `Transformation` DAG + `StreamGraph` | `Action` DAG（SourceAction/SinkAction/TransformAction） | GraphIR → `StreamJobBuilder` → Provider 连线图 |
+| 物理执行图 | `ExecutionGraph`（3 层图） | `PhysicalPlan`（4 层图） | JobGraph/Provider → `PartitionedPlan` → `DeploymentPlan` |
+| 算子工厂 | `StreamOperatorFactory` + `ChainingStrategy` | `TableSourceFactory` / `TableSinkFactory` SPI | Provider + `setup(SubtaskCtx)` 延迟实例化 |
 | 状态后端 | `StateBackend`（HashMap/RocksDB） | 无独立后端（checkpoint 序列化到文件） | `IStateBackend`（仅 Memory） |
 | 连接器 SPI | `SourceFunction` / `SinkFunction`（旧）| `SeaTunnelSource` / `SeaTunnelSink` | `SourceFunction` / `SinkFunction` |
 | | `Source` / `Sink`（FLIP-27/FLIP-191 新）| 带 4 个类型参数 + Factory SPI | + `IBatchLoader` / `IBatchConsumer` 桥接 |
@@ -33,19 +34,21 @@
 
 ## 2. 核心数据模型
 
-### 2.1 nop-stream: StreamModel + StreamComponents
+### 2.1 nop-stream: GraphIR + StreamJobBuilder
 
-nop-stream 以 **StreamModel** 为核心，是可序列化的算子图及其组件注册表（`StreamComponents`），包含 transforms、streams、windowingStrategies、coders、schemas、environments 和 requirements。
+nop-stream 以 **GraphIR** 为核心，是 DSL 无关、可 JSON 序列化、可规范哈希的纯数据算子图。它显式描述 operators、streams、sources、sinks、states、patterns、边 partitioning/schema/outputTag 与 requirements，不包含 Transformation、operator、function 或 bean 实例。
 
-```java
-class StreamModel {
-    StreamComponents components;          // 统一组件注册表
-    Map<String, Transformation> transformations; // Transformation DAG
-    Set<StreamRequirement> getRequirements();
-}
+```text
+GraphIR
+  → StreamJobBuilder.assemble(ir, context)
+  → JobGraph + Provider 连线图
+  → PartitionedPlan
+  → DeploymentPlan
+  → Provider.setup(SubtaskCtx)
+  → Task / SubtaskTask
 ```
 
-**三种入口**：XDSL 声明式、Java DataStream API、Delta 定制——最终生成同一套 canonical StreamModel。
+**三种受支持构造入口**：XDSL/Delta 经 normalize、Java DataStream API 直接构造、SQL 编译为声明 XNode 后经同一 normalizer——最终生成同一类 canonical GraphIR。运行时只消费 IR，不保留入口来源。keyBy 摊平为边 partitioning，不是独立执行节点。
 
 ### 2.2 Flink: Transformation + StreamGraph + JobGraph + ExecutionGraph
 
@@ -78,7 +81,7 @@ static {
 }
 ```
 
-**Virtual Transformation**：`PartitionTransformation`、`UnionTransformation`、`SideOutputTransformation` 不产生独立 StreamNode，只修改边的属性。nop-stream 的 `PartitionTransformation` 在 StreamGraph 中保留为独立节点，在 JobGraph 阶段优化掉——相同目标但实现不同。
+**Virtual Transformation**：Flink 的 `PartitionTransformation`、`UnionTransformation`、`SideOutputTransformation` 不产生独立 StreamNode，只修改边的属性。nop-stream 不照搬该活对象层：keyBy/partitioning 直接表达为 GraphIR 边属性；union 按 `multi-input-model.md` 保留真实多输入顶点；side output 按 `core-design.md` 的 IR 输出契约处理。
 
 ### 2.3 SeaTunnel: Action + LogicalDag + ExecutionPlan + Pipeline + PhysicalPlan
 
@@ -101,9 +104,9 @@ SeaTunnel (Zeta Engine) 使用**四层图模型**：
 
 | SeaTunnel | nop-stream | 备注 |
 |-----------|-----------|------|
-| `SourceAction` | `SourceTransformation` | 同：source 入口 |
-| `TransformAction` | `OneInputTransformation` | 同：转换操作 |
-| `SinkAction` | `SinkTransformation` | 同：输出终点 |
+| `SourceAction` | GraphIR source 节点 | 同：source 入口 |
+| `TransformAction` | GraphIR transform 节点 | 同：转换操作 |
+| `SinkAction` | GraphIR sink 节点 | 同：输出终点 |
 | `TransformChainAction` | 算子链（OperatorChain） | 同：链化优化 |
 | `Pipeline`（shuffle 边界） | `JobVertex`（chain 边界） | SeaTunnel 按 shuffle 边界分组，nop-stream 按 chain 边界分组 |
 | `PhysicalVertex` | `Task` / `SubtaskTask` | 同：运行时执行单元 |
@@ -116,12 +119,12 @@ SeaTunnel (Zeta Engine) 使用**四层图模型**：
 
 ```
 nop-stream:                              Flink:                                SeaTunnel:
-StreamModel                              Transformation DAG                    Action DAG
+GraphIR                                 Transformation DAG                    Action DAG
     ↓                                       ↓                                       ↓
-StreamGraph                              StreamGraph                          LogicalDag
-(逻辑 DAG)                               (逻辑 DAG + slot 提示)                (逻辑 DAG)
+StreamJobBuilder                          StreamGraph                          LogicalDag
+(唯一装配 + Provider)                      (逻辑 DAG + slot 提示)                (逻辑 DAG)
     ↓                                       ↓                                       ↓
-JobGraph                                 JobGraph                             ExecutionPlan
+JobGraph + Provider                       JobGraph                             ExecutionPlan
 (算子链融合)                              (算子链融合 + 物理配置)                (Pipeline 分组)
     ↓                                       ↓                                       ↓
 PartitionedPlan                          ExecutionGraph                       PhysicalPlan
@@ -222,11 +225,11 @@ sink {
 }
 ```
 
-nop-stream 规划的 XDSL 声明式入口应类似：
+nop-stream 的 XDSL 声明式入口在 normalize 前采用如下形态（完整词汇表以 `stream-dsl-design.md` 为准）：
 
 ```xml
-<!-- nop-stream XDSL 规划 -->
-<stream:StreamModel x:extends="base">
+<!-- normalize 前声明；执行前转为 GraphIR -->
+<stream x:extends="base">
     <source name="source1" xdef:ref="KafkaSource">
         <property name="topic" value="input"/>
     </source>
@@ -236,7 +239,7 @@ nop-stream 规划的 XDSL 声明式入口应类似：
     <sink name="sink1" xdef:ref="ConsoleSink"/>
     <edge from="source1" to="filter1" partitioner="FORWARD"/>
     <edge from="filter1" to="sink1" partitioner="FORWARD"/>
-</stream:StreamModel>
+</stream>
 ```
 
 ### 4.3 窗口 API 完整度
@@ -556,7 +559,7 @@ connector-<name>/
         <Name>Config.java / Option constants
 ```
 
-nop-stream 规划中的 XDSL 声明式入口应采用类似模式：通过 `StreamComponents` 注册表声明连接器组件，而非通过 SPI 动态发现。
+nop-stream 的 XDSL 声明式入口采用类似的显式注册形态：连接器声明在 normalize 阶段展开为 GraphIR source/sink 节点与引用参数；注册表不是第二套执行语义源，运行时由 Provider 解析声明。
 
 ---
 
@@ -588,7 +591,7 @@ nop-stream-cep 直接从 Flink CEP 剥离，两者架构一致：
 | 类型抽象 | `TypeInformation<T>` 层次（Basic/Composite/Generic） | `SeaTunnelDataType` 层次（BasicType/ArrayType/MapType/DecimalType） | `TypeInformation<T>`（Flink 兼容接口） |
 | 行类型 | `Row` + `RowTypeInfo` | `SeaTunnelRow` + `SeaTunnelRowType`（强 Schema 约束） | `Row` + `RowTypeInfo`（移植） |
 | 序列化器 | `TypeSerializer<T>` + `TypeSerializerSnapshot<T>`（完整版本兼容） | `Serializer<T>` 接口 + Java 序列化（默认） | **不暴露序列化接口**。Store 只存取对象，内部用 `JsonTool`（JSON 反射，对象无需特殊支持）。内存 store 零序列化 |
-| 传递方式 | `TypeInformation` 在 Transformation 中传递 | `CatalogTable` + `TableSchema` 在 Action 中传递 | `TypeInformation` 在 Transformation 中传递 |
+| 传递方式 | `TypeInformation` 在 Transformation 中传递 | `CatalogTable` + `TableSchema` 在 Action 中传递 | schema/type 引用在 GraphIR 节点与边上传递，可执行 type 对象不进入 IR |
 | 泛型擦除 | `TypeHint` 辅助信息 | 强类型 Schema（列名+类型+约束） | `UnknownTypeInformation`（当前默认） |
 
 ### 12.2 序列化策略对比
@@ -680,7 +683,7 @@ nop-stream 的分布式模式采用**三面分离**架构，与 Flink 和 SeaTun
 | RocksDB 状态后端 | ✅ | ❌ | ⚠️ 规划 Phase 1 |
 | Key-Group 重分布 | ✅ | ❌ | ⚠️ 规划 Phase 2 |
 | Source Split 体系 | ✅ (FLIP-27) | ✅ | ✅ 已实现（FLIP-27 风格 `Source`/`SplitEnumerator`/`SourceReader`/`SourceSplit` + 参考 `FileSource` E2E） |
-| 声明式编排 | ❌（SQL 除外） | ✅ HOCON | ✅ XDSL 编排已落地（`StreamModelDslBuilder`）+ ⚠️ 窄范围流 SQL 规划中（收窄裁定 D22，见 `join-operator.md` / `sql-compiler-contract.md`） |
+| 声明式编排 | ❌（SQL 除外） | ✅ HOCON | XDSL/Delta normalize 为 GraphIR；SQL 编译为声明 XNode 后 normalize 为 GraphIR，完成面以 owner doc 与 SQL roadmap 为准 |
 | Flink 后端适配 | — | ✅ translation layer | ⚠️ 规划 Phase 5 |
 
 ### 14.3 nop-stream 的独特价值
@@ -692,7 +695,7 @@ nop-stream 的分布式模式采用**三面分离**架构，与 Flink 和 SeaTun
 | 嵌入式 CEP（如欺诈检测） | 需部署 Flink 集群（重） | ❌ 不支持 | ✅ 作为库直接嵌入 Nop 应用 |
 | Nop 平台深度集成 | ❌ | ❌ | ✅ IJdbcTemplate + IDialect + IBatchLoader + IEvalFunction + Delta 定制 |
 | 零配置启动 | ❌ 需搭建集群 | ❌ 需 Hazelcast 集群 | ✅ `new StreamExecutionEnvironment().execute()` |
-| StreamModel 可逆计算 | ❌ | ❌ | ✅ 三入口归一 + Delta + fingerprint |
+| GraphIR 可逆计算 | ❌ | ❌ | ✅ 三入口归一 + Delta + IR fingerprint |
 | 分布式 exactly-once | ✅ 工业级 | ✅ 生产级 | ⚠️ 核心设计完整，实现进行中 |
 | 连接器生态 | ✅ 丰富 | ✅ 丰富 | ✅ 通过 nop-batch 桥接覆盖 |
 

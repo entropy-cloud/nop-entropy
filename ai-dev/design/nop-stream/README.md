@@ -2,6 +2,7 @@
 
 > Status: active
 > 本目录为**规范性设计文档**：只描述当前有效设计，不记录创建/更新日期、变更历史、Stage/plan/WI/审计轮次。历史见 git 与 AI 开发记录区（`ai-dev`）的 logs/plans/audits。
+> 本 README 是**派生导航视图**：产品目标以 `00-vision.md` 为准，GraphIR/StreamJobBuilder/Provider 契约以 `graph-ir-and-builder-design.md` 为准；本页只做导航与高层串联，不复制模型契约。
 
 ---
 
@@ -15,16 +16,16 @@
 │  DataStream API / KeyedStream / WindowedStream / CEP.pattern()         │
 │  (nop-stream-core: datastream 包)                                      │
 └──────────────────────────┬─────────────────────────────────────────────┘
-                           │ 构造 Transformation DAG
+                           │ 直接构造或 normalize 为 GraphIR
 ┌──────────────────────────▼─────────────────────────────────────────────┐
 │                     核心模型层                                          │
-│  StreamModel + StreamComponents + Transformation DAG                   │
-│  (nop-stream-core: model 包)                                           │
+│  GraphIR：operators / streams / sources / sinks / states / patterns    │
+│  (纯数据、canonical JSON、稳定 id、结构指纹)                             │
 └──────────────────────────┬─────────────────────────────────────────────┘
                            │ 编译
 ┌──────────────────────────▼─────────────────────────────────────────────┐
 │                     图模型与执行计划层                                   │
-│  StreamGraph → JobGraph → PartitionedPlan → DeploymentPlan            │
+│  StreamJobBuilder → JobGraph/Provider → PartitionedPlan → Deployment   │
 │  (nop-stream-core: graph / jobgraph / execution 包)                    │
 └──────────┬───────────────────────────────────────┬─────────────────────┘
            │ LOCAL                                │ DISTRIBUTED
@@ -35,7 +36,7 @@
            │                          └───────────┬─────────────────────┘
            │                                      │
 ┌──────────▼──────────────────────────────────────▼─────────────────────┐
-│                     算子运行时层                                        │
+│               Provider setup → 算子运行时层                            │
 │  StreamOperator + OperatorChain + WindowOperator + CepOperator        │
 │  + RecordWriter/RecordReader + ResultPartition/InputChannel           │
 │  (nop-stream-core: operators 包; nop-stream-runtime)                  │
@@ -125,34 +126,22 @@ Checkpoint 是流处理引擎的**横切关注点**，与算子、执行层、�
                                  │
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│  ① StreamModel（canonical 模型，唯一入口）                                      │
-│     ├── StreamComponents: 所有可复用组件注册表（transforms/streams/              │
-│     │                      windowingStrategies/coders/schemas/requirements）     │
-│     └── Transformation DAG: Source → OneInput → Partition → OneInput → Sink    │
+│  ① GraphIR（canonical 模型，唯一语义事实源）                                │
+│     ├── operators / streams：节点、边、分区与边级元数据                     │
+│     └── sources / sinks / states / patterns：连接器、状态与 CEP 声明         │
 └────────────────────────────────┬────────────────────────────────────────────────┘
-                                 │ StreamGraphGenerator
+                                 │ StreamJobBuilder（唯一装配点）
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│  ② StreamGraph（逻辑 DAG）                                                      │
-│     ├── StreamNode: id, operatorFactory, parallelism, keySelector, windowAssigner│
-│     └── StreamEdge: sourceId, targetId, partitioner                             │
-│                                                                                 │
-│     注: PartitionTransformation 保留为独立节点（partitioner 存入入边）            │
-└────────────────────────────────┬────────────────────────────────────────────────┘
-                                 │ JobGraphGenerator（算子链融合）
-                                 ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│  ③ JobGraph（优化后的执行图）                                                    │
-│     ├── JobVertex: id, parallelism, operatorChains[], invokableClassName        │
-│     ├── JobEdge: sourceVertexId, targetVertexId, ResultPartitionType            │
-│     └── OperatorChain: operators[]（同一线程顺序执行）                            │
-│                                                                                 │
-│     链化条件: forward + 同并行度 + 无分支 + 无合并 + 非 source + 非 sink          │
+│  ② JobGraph + Provider 连线图                                             │
+│     ├── JobVertex: id, parallelism, chainProvider, invokableClassName       │
+│     ├── JobEdge: sourceVertexId, targetVertexId, ResultPartitionType        │
+│     └── OperatorChain: Provider 连线（实例化推迟到 subtask setup）           │
 └────────────────────────────────┬────────────────────────────────────────────────┘
                                  │ PartitionedPlanBuilder
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│  ④ PartitionedPlan（并行展开 + 分区 + 状态路由）                                 │
+│  ③ PartitionedPlan（并行展开 + 分区 + 状态路由）                                 │
 │     ├── 每个 vertex 的 parallelism                                               │
 │     ├── 每个 operator 的稳定 operatorId                                          │
 │     ├── 每个 key 到 StateShard 的路由                                            │
@@ -163,15 +152,15 @@ Checkpoint 是流处理引擎的**横切关注点**，与算子、执行层、�
                                  │ DeploymentPlanBuilder
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│  ⑤ DeploymentPlan（节点映射 + 资源配置）                                         │
+│  ④ DeploymentPlan（节点映射 + 资源配置）                                         │
 │     ├── 将 subtask 映射到 runtime node                                           │
 │     ├── transport backend 绑定（local BlockingQueue / remote IMessageService）   │
-│     ├── state backend 绑定（Memory / 未来 RocksDB）                              │
+│     ├── state backend 绑定（Memory / RocksDB，按能力声明选择）                  │
 │     ├── checkpoint storage 绑定（LocalFile / JDBC）                              │
 │     ├── EdgeConfig flow control（仅 BLOCKING_QUEUE，其余策略永久排除）          │
 │     └── MemoryBudget 分配                                                       │
 └────────────────────────────────┬────────────────────────────────────────────────┘
-                                 │ execute() 分发
+                                 │ ⑤ Provider setup + execute() 分发
                 ┌────────────────┼────────────────┐
                 │                │                │
                 ▼                ▼                ▼
@@ -189,31 +178,26 @@ Checkpoint 是流处理引擎的**横切关注点**，与算子、执行层、�
 ### 2.2 稳定身份体系
 
 ```
-operatorId      算子级稳定身份          用户显式 uid > 模型路径 > 结构 hash
+operatorId      算子级稳定身份          DSL 节点 id / Java API 确定性路径派生
 taskId          Task 实例身份           TaskLocation(jobId, pipelineId, vertexId, taskIndex)
 pipelineId      管线级标识              作业内管线路由
 StateShard      状态分片路由             stableHash(key) mod stateShardCount
 checkpointNs    checkpoint 命名空间      savepoint 隔离
 ```
 
-### 2.3 组件注册表（StreamComponents）
+### 2.3 声明面与可执行引用的边界
 
-`StreamComponents` 是系统可移植性的核心，所有可复用组件通过稳定 ID 引用：
+GraphIR 只保存纯数据声明；可执行实现由装配与任务上下文解析，不进入 IR：
 
-```
-StreamComponents
-  ├── transforms: Map<String, PTransform>           ← 算子定义
-  ├── streams: Map<String, PCollection>             ← 流定义
-  ├── windowingStrategies: Map<String, WindowingStrategy>  ← 窗口策略
-  ├── coders: Map<String, Coder>                    ← 序列化器
-  ├── schemas: Map<String, Schema>                  ← schema 定义
-  ├── environments: Map<String, StreamEnvironment>  ← 环境配置
-  ├── sideInputs: Map<String, SideInput>            ← 侧输入
-  ├── requirements: List<StreamRequirement>         ← 能力需求
-  └── checkpointParticipants: Set<String>           ← 参与 checkpoint 的 operatorId
-```
+| 声明类别 | GraphIR 中的形态 | 装配/运行期解析 |
+|---|---|---|
+| 算子与函数 | `kind`、参数 spec、bean 名或 xpl 源码引用 | bean 容器解引、表达式编译、Provider setup |
+| 流与分区 | 节点绑定、边 partitioning、边级元数据 | 通道与 partitioner 装配 |
+| 状态 | `name/kind/keySchema/valueSchema/ttl` | 状态后端、codec 与 StateShard 路由 |
+| CEP | `patterns[]` 与状态声明 | CEP Provider 与统一状态后端 |
+| 能力与提交协议 | shardable、participant、commitProtocol、requirements | 构建期校验与 setup 期能力核对 |
 
-所有内容参与 fingerprint 计算，保证跨 backend 校验和 savepoint 兼容性检查的一致性。
+结构指纹只覆盖 `graph-ir-and-builder-design.md` §3.3 规定的 hashFace，不把 bean 名、表达式源码或可执行对象纳入 canonical JSON 指纹。
 
 ---
 
@@ -310,8 +294,8 @@ JobCoordinator / CheckpointCoordinator
 
 1. **愿景层** — 定位、成功标准、约束、non-goals、设计不变量
 2. **架构基线层** — 模块划分、分层设计、执行模型、分布式控制面、数据流模型
-3. **核心模型层** — StreamModel、DataStream API、算子模型、稳定身份
-4. **图模型与执行层** — StreamGraph、JobGraph、算子链化、Task/TaskExecutor
+3. **核心模型层** — GraphIR、DataStream API 构造器、算子模型、稳定身份
+4. **图模型与执行层** — StreamJobBuilder/Provider、JobGraph、算子链化、Task/TaskExecutor
 5. **容错层** — Checkpoint、Epoch 协议、Exactly-Once、恢复
 6. **状态与时间层** — 状态管理、窗口机制、时间模型
 7. **集成层** — 连接器、CEP 引擎
@@ -342,22 +326,20 @@ JobCoordinator / CheckpointCoordinator
   - 四段管线（DSL → GraphIR → StreamJobBuilder → Runtime）与各段职责边界
   - GraphIR 纯数据契约、归一化规则、canonical JSON、IR 纯度不变量
   - 指纹与恢复兼容门（IR 指纹）、身份（节点 id 必填）、Provider 算子契约
-  - DataStream API 定位（IR 简便构造器）、SQL 编译器直出 IR
+  - DataStream API 定位（IR 简便构造器）、SQL 声明编译为 XNode 后经同一 normalizer 生成 GraphIR
   - 与 nop-batch `BatchTaskBuilder` 形态的对照与差异（IR 层必要性）
 
 - `core-design.md`
-  - StreamModel、StreamComponents、StreamRequirement、StreamBackendCapability、StreamModelFingerprint
-  - DataStream API（Builder）、Transformation DAG
-  - 算子模型、算子生命周期、Output 机制、算子链化
+  - GraphIR 构造契约、StreamRequirement、StreamBackendCapability、GraphIRFingerprint
+  - DataStream API（GraphIR 简便构造器）、算子模型、算子生命周期、Output 机制、算子链化
   - 稳定身份体系（operatorId、taskId、StateShard、TaskLocation）
   - 函数接口
 
 ## 图模型与执行层
 
 - `graph-model-design.md`
-  - 三层转换管线（Transformation → StreamGraph → JobGraph → Task）
-  - 算子链识别算法、链化条件
-  - StreamGraph / JobGraph 数据结构
+  - GraphIR + StreamJobBuilder → JobGraph/Provider → PartitionedPlan → Task 执行管线
+  - 算子链识别算法、链化条件、JobVertex/JobEdge 数据结构
   - Task / SubtaskTask / TaskExecutor 运行时执行
   - 执行路径统一（图模型为唯一路径）
   - 与 Flink 的差异
@@ -441,8 +423,8 @@ JobCoordinator / CheckpointCoordinator
 
 - `stream-dsl-design.md`
   - XDSL 声明式流处理模型（stream.xdef / cep.xdef）
-  - 三入口合一：XDSL / Java API / Delta 定制 → 同一 StreamModel
-  - DAG 拓扑（transforms + edges）、组件注册表、窗口策略、Checkpoint 配置
+  - 三入口合一：XDSL / Java API / Delta 定制 → 同一 GraphIR
+  - DAG 拓扑（transforms + edges）、归一化规则、窗口策略、Checkpoint 配置
   - 与 Java DataStream API 的映射关系
   - 可逆计算支持（x:extends 继承 + Delta 差量定制）
 
@@ -499,8 +481,8 @@ JobCoordinator / CheckpointCoordinator
 
 1. `00-vision.md` — 设计原则、约束、non-goals
 2. `01-architecture-baseline.md` — 架构基线、模块划分、执行管线
-3. `core-design.md` — StreamModel、DataStream API、算子模型
-3a. `graph-ir-and-builder-design.md` — 图 IR 与装配层（DSL → IR → Builder → Runtime 四段管线）
+3. `graph-ir-and-builder-design.md` — GraphIR、StreamJobBuilder、Provider 与指纹契约
+4. `core-design.md` — DataStream API 构造器、算子模型与稳定身份
 3b. `dataplane-transport-design.md` — 数据面订阅收敛、队列满语义、恢复预算分池
 
 **按需深入**：

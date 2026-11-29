@@ -32,7 +32,7 @@
 | 2a | barrier 对齐机制 | 每 task 一个 `CheckpointBarrierTracker`（`wireTaskCheckpointPipeline` :153-158），对齐在 InputGate | TM 侧同一 tracker 类（`TaskManager#triggerCheckpoint` :842-859，source-aware 注入） | 一致 |
 | 2b | barrier 注入通道 | 进程内直调 tracker（:290-313），ACK 直进 `coordinator.acknowledgeTask`（:155） | RPC 扇出带 fencing epoch（:935-959），TM 侧 fencing 不匹配 typed 异常（TaskManager :848-852）；ACK `collectAck` :979-1017 三重校验 | 等价（分布式多 fencing 拒绝与 RPC 重试） |
 | 2c | 快照失败传播 | 失败监听器直调 `coordinator.reportTaskCheckpointFailure`（Wiring :156-157），立即 abort 匹配 pending | `RemoteTaskDeploySupport#remoteAbortListener`（deploy/ :206-212）**只 LOG**，注释自认「waiting for coordinator-side timeout abort」 | **分叉**（分布式侧已声明能力缺口） |
-| 3 | epoch manifest 格式 | 共内核 `CheckpointCoordinator#buildEpochManifest` :1658-1687 + `LocalFileCheckpointStorage#storeEpochManifest` :489-510（JSON、原子改名、retention 默认 5） | 同一类同段代码；fingerprint 是否携带取决于入口给的 StreamModel | 一致 |
+| 3 | epoch manifest 格式 | 共内核 `CheckpointCoordinator#buildEpochManifest` :1658-1687 + `LocalFileCheckpointStorage#storeEpochManifest` :489-510（JSON、原子改名、retention 默认 5） | 同一类同段代码；指纹目标统一为 `GraphIRFingerprint + RestoreGates`，现存入口差异按 DIV-03 收口 | 一致 |
 | 4a | savepoint 触发（导出） | `triggerSavepoint` :413-464：一次性 runtime、目标路径覆盖 storage :374-376、`materializeKeyGroupOwnership` :454、**返回 savepoint 路径** :460 | `EXPORT_SAVEPOINT` :2374-2377：EXPORTED_SAVEPOINT 型、落作业默认存储、无路径覆盖、**不返回路径**、job 不停 | **分叉** |
 | 4b | DRAIN/SUSPEND 的 checkpoint 型 | DRAIN→`TERMINAL_SAVEPOINT` :511；SUSPEND→同型+stopSources :518 | DRAIN→同型 :2365；SUSPEND→同型 :2370 | 一致 |
 | 4c | savepoint 恢复入口 | `executeWithSavepoint` :466-488 + `restoreFromSavepointPath` :1207-1254（三级查找+全 miss loud fail :1233-1248） | **无对等入口**（JobCoordinator 全文无 `savepointPath` 恢复调用，grep=0） | **分叉**（能力不对称） |
@@ -82,7 +82,7 @@
 | 1c 终态预算 600s vs 60s | **显式化后统一概念，默认值经差分语料放行** | 同名语义两种默认是历史层积；下沉为命名配置，迁移期两 faces 各持现值，差分语料证明等价后归一（方向：分布式 60s，E3） |
 | 2c 快照失败只 LOG | **本地语义为目标；分布式缺口登记 DIV-01** | 分布式侧注释自认「waiting for timeout abort」是已声明能力缺口；本地即时传播有专测（TestSingleInputAbortWiringE2E / TestCheckpointAbortWiring）。不在重构中顺手补 RPC——登记后由 successor 立项 |
 | 4a savepoint 产物契约 | **保留双形态，物化下沉共享** | 交互式导出（本地：路径返回+归属戳）与运行中导出（分布式：默认存储不停机）是两种合法使用契约；共享的是物化机制（§4.1） |
-| 4c 分布式无 savepoint 恢复入口 | **登记 DIV-04 能力缺口**（与 DIV-03 合并审议） | 「从显式 savepoint 路径启动」仅本地存在；分布式恢复只认 checkpoint 目录。是否补齐属产品裁定，非重构 scope |
+| 4c 分布式无 savepoint 恢复入口 | **SC3 必交付，登记 DIV-04 缺口** | 「从任一 retained durable epoch 的显式 savepoint 路径启动」仅本地存在；分布式恢复只认 checkpoint 目录。产品收口 roadmap 必须补齐，不得继续视为可选产品裁定 |
 | 5b timeout abort 终局相反 | **升格 DIV-02 供 owner 裁决（设计意图与代码现状冲突）** | `checkpoint-design.md` §8.7 设计意图明确「checkpoint 超时 abort 后 job 明确进入失败态……distributed 路径 lease failover → globalRecovery」，且其 distributed 段描述超时经 cancelTask 取消——**与现行代码不符**：JC :2563-2573 对 Timeout 只弃 epoch（「routine back-pressure」注释）并有专测（TestDistributedAbortPath）锁定。即分布式超时容忍是**偏离已记录设计意图的后续演进**，非「不可判定」。裁决输入 = §8.7 设计意图 vs 代码演进及其测试；「不可判定才取分布式」的证据默认前提在此不适用。**重构期两侧策略一律不动**，policy hook 隔离 |
 | 5c 外部 abort 仅分布式 | **保留**（能力不对称） | 运维通道，本地无对等需求 |
 | 6a coordinator 级恢复深度 | **分布式侧向本地 manifest-first 对齐（4.1 下沉项）；枚举器 stash 缺口登记 DIV-03** | 恢复语义分叉正是 roadmap 预警的 exactly-once 风险点；manifest/指纹语义两侧行级同源（3/6c 已一致），对齐的是 coordinator 级入口；枚举器状态分布式无恢复调用方为潜在正确性缺口，登记待证 |
@@ -114,7 +114,7 @@
 - **启动路径校验门**：共享助手 `checkpoint.core.RestoreGates.applyManifestGate`（指纹 fail-closed〔无源=不可证明〕+ counter 越 manifest epoch 封堵 shadow window）；JC failover 门与 JobCoordinatorMain 启动路径两调用点同语义；**启动路径语义裁定：门失败 = launch 失败（抛出），非静默 fresh**。TestRestoreGate 四场景钉。
 - **EXPORT 接入评估结论 = defer**（4 契约缺口，接入须先做 materialize 契约参数化设计）：①materialize 硬编码 SAVEPOINT vs 矩阵钉 EXPORTED_SAVEPOINT；②预算源三方冲突（config-resolve/JC 字段/矩阵显式 set）；③分布式面无 GraphExecutionPlan，KeyGroup 归属戳机制不存在（§三 4a 原裁定 EXPORT 无归属戳）；④storage 实例不可达（JC 仅持路径字符串）。语义注记：materialize 末次 storeCheckPoint 为幂等覆写；EXPORT 丢弃路径返回不损失持久性（coordinator 完成路径先行落盘）。successor 项登记于 AI 开发记录区对应 successors 台账。
 - **终态预算默认值归一 = defer**：无差分语料可仲裁（钉子测试属零变更契约；其余相关测试显式传预算或不走 resolve）。方向指引（分布式 60s）登记为 successor 项。
-- **已知差异台账（双跑归零状态）**：恢复点=最新数据 checkpoint（定时漂移，结构性保留——差分断言按边界无关不变量钉）；指纹非对称（分布式携带/本地 JobGraph 入口 null，结构性保留——GMCE pinned asymmetry）；终态 COMPLETED_POINT_TYPE 仅本地面写（生命周期差异，结构性保留）；以上三项均已在差分 harness 白名单中显式排除并有依据记录——无未解释差异。
+- **已知差异台账（双跑归零状态）**：恢复点=最新数据 checkpoint（定时漂移，结构性保留——差分断言按边界无关不变量钉）；旧测绘中的指纹非对称（分布式携带/本地 JobGraph 入口 null）已由 `GraphIRFingerprint + RestoreGates` 的单一目标契约废止，现存 null/raw 路径归 DIV-03 收口，不得继续作为结构性保留差异；终态 COMPLETED_POINT_TYPE 仅本地面写（生命周期差异，按 DIV-05 裁决）；以上项只描述迁移现状，不构成产品 SC3 的验收豁免。
 
 ## 四.7 execution 包拆分评估裁定（只裁不拆）
 
@@ -129,8 +129,8 @@
 
 ## 六、与已有设计的关系
 
-- `ai-dev/design/nop-stream/checkpoint-design.md`：存储/格式/指纹契约（§8.4.1「Serializer Fingerprint 策略」、状态迁移注册载体）**全部维持**；本档只裁定驱动面编排语义，不触碰存储/格式契约（§4.4.3 与之一致）。例外：测绘发现 §8.7 distributed 段与 §7.2/§7.3 CANCEL 契约同现行代码存在两处偏差（DIV-02/DIV-05），已按该档 Updated 惯例在原节补偏差注记并指向本文档裁决项，原设计意图文字保留为裁决输入。
-- `ai-dev/design/nop-stream/core-design.md` §1.2/§1.2.1（StreamComponents 注册表与所有权）：SPI 加载链的 core 侧契约来源；本档 §三加载链记录与其一致。
+- `ai-dev/design/nop-stream/checkpoint-design.md`：存储/格式/`GraphIRFingerprint` 契约与独立状态迁移 SPI 为当前权威；本档只裁定驱动面编排语义。测绘发现的 DIV-02/DIV-05 偏差仍以本档裁决项登记。
+- `ai-dev/design/nop-stream/core-design.md`：SPI 加载链的 core 侧契约来源；StreamComponents 的遗留注册面只属迁移兼容，不再承载 canonical 拓扑、participant 或 commit protocol。
 - `ai-dev/design/nop-stream/distributed-runbook.md`：gated 多 JVM 场景手册；§4.4 差分 harness 的分布式腿按其手册单独跑并留档。
 - `ai-dev/backlog/nop-stream-r5-successors.md`：DIV-01～06 缺陷登记载体；CC-06/CC-17 的既有台账。
 - 收敛实施的执行输入即本档 §4.1（下沉范围）+ §4.3（分叉裁决）+ §4.4（差分门）。

@@ -175,7 +175,7 @@ SourceSplit                                                        // 接口（�
   +splitId(): String
 ```
 
-**新增 `addSource(Source,...)` 入口**与既有 `addSource(SourceFunction,...)` 并列（D5 Transformation 路由裁定见 §4.3）。
+**新增 `addSource(Source,...)` 入口**与既有 `addSource(SourceFunction,...)` 并列；两种 Java API 最终归一为 GraphIR source spec，由 Provider 构造对应 operator（D5 路由裁定见 §4.3）。
 
 ### 4.2 Split 下发机制（D3）
 
@@ -198,14 +198,14 @@ SourceSplit                                                        // 接口（�
 
 **DISTRIBUTED 模式**：经跨 JVM 控制面 RPC（`StreamControlRpcServer`/`StreamControlRpcProxyFactory`），fencing token 校验同 §2.1.2。
 
-### 4.3 Transformation 路由裁定（D5）
+### 4.3 GraphIR source 路由裁定（D5）
 
-**裁定**：新增独立 `SourceApiTransformation`（与既有 `SourceTransformation` 并列），`StreamGraphGenerator` 新增 `instanceof` 分支构建 `SourceReaderOperatorFactory`。
+**裁定**：Java API 构建期把 `Source` 与 `SourceFunction` 分别写成带 reader-kind 的 GraphIR source spec；`StreamJobBuilder`/Provider 按 spec 构造 `SourceReaderOperator` 或 `StreamSourceOperator`。不再新增 transformation 类型，也不得由 `StreamGraphGenerator` 按可执行对象 `instanceof` 决定图语义。
 
 **理由**：
-- 既有 `SourceTransformation` 持 `private final SourceFunction<OUT>`，类型已固定为 SourceFunction 路径；混入 `Source` 路径会污染既有 SourceFunction 编译期类型契约
-- `StreamSourceOperator`（既有）专为 `SourceFunction.run(SourceContext)` 的 push 模型设计（mailbox 经 `SourceContext.collect()` emission 点 drain），与新 `SourceReader.pollNext()` 的 pull 模型执行循环不兼容
-- 新增独立 transformation + operator 允许两套路径并存且互不污染（既有 SourceFunction 连接器零回归）
+- GraphIR 只承载 source 的纯数据规格与稳定身份，不持有 `SourceFunction`、`Source`、factory 或 operator 实例。
+- `StreamSourceOperator` 服务 `SourceFunction.run(SourceContext)` 的 push 模型；`SourceReaderOperator` 服务 `SourceReader.pollNext()` 的 pull 模型，二者在 Provider/setup 层分派，执行语义仍由 IR 声明。
+- DSL 与 Java API 汇入同一 IR；source 类型差异不形成第二套 canonical 图模型。
 
 ### 4.4 动态 split 发现分配裁定（D4）
 
@@ -510,7 +510,7 @@ Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once
 
 **单一事实源原则**（防止能力声明与实例行为两套逻辑漂移）：
 - **交付语义**：描述符声明值必须等于端点实例的 `getSourceConsistency()`/`getSinkConsistency()` 返回值——注册发现测试逐工厂构造真实端点断言相等；catalog 探测路径做运行期复核（不一致 = 探测失败，非静默）。
-- **2PC 并行能力**（CONN-01 successor 后的不变式）：`TwoPhaseCommitSinkFunction` 端点必须声明 `PARALLEL`——per-subtask 隔离（`copyForSubtask(int)`）是已落地能力，catalog 探测对 2PC 端点非 PARALLEL 声明 typed 拒绝。内建 jdbc-2pc/file 均声明 PARALLEL；第三方 2PC 子类未 override `copyForSubtask(int)` 时在部署期构建 subtask 拷贝处 fail-fast（基类默认，`checkpoint-design.md` §6.4.3）。
+- **2PC 并行能力**（CONN-01 successor 后的不变式）：`TwoPhaseCommitSinkFunction` 端点必须声明 `PARALLEL`——per-subtask 隔离由 Provider setup 的 `forTaskLocation`/`forSubtaskIndex` 工厂承载，catalog 探测对 2PC 端点非 PARALLEL 声明 typed 拒绝。内建 jdbc-2pc/file 均声明 PARALLEL；第三方 2PC 子类未 override 工厂方法时在 subtask setup fail-fast（基类默认，`checkpoint-design.md` §6.4.3）。catalog 只描述发现与能力，不承载 participant/commit protocol 的第二事实源。
 
 **一致性核对口径**（Phase 2 注册断言与 Phase 3 文档同步共用）：
 - **结构化相等列**（描述符 ↔ 文档矩阵必须相等）：方向、交付语义（枚举）、并行度（含 2PC ⟹ PARALLEL 不变式）。

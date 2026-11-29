@@ -53,14 +53,14 @@
 
 ```
 SubtaskShardedSourceFunction<T> extends SourceFunction<T>, ParallelismCheckable
-  + copyForSubtask(int subtaskIndex, int totalParallelism): SubtaskShardedSourceFunction<T>
+  + forSubtaskIndex(int subtaskIndex): SubtaskShardedSourceFunction<T>
 ```
 
 - **验证**：`validateParallelism(N)` 在执行计划构建期调用（既有 `GraphExecutionPlan` 钩子）；`N > 1` 时要求 `tableIncludeList` 非空且条目数 ≥ N 的可行性检查——单表 + N>1 = 配置错误 fail-fast（单表并行用 A 层线程）。
 - **路由**：`route(表名) = unsignedMod(表名.hashCode(), N)`（`String.hashCode` 由 JLS 规定跨 JVM 稳定，路由确定性成立；表名分布在小 N 下足够均匀）。路由粒度 = `tableIncludeList` 的逗号分隔条目。
 - **实例身份**：实例 connector name = `{name}-{subtaskIndex}`（offset registry 与 failure listener 键、Debezium `name` 属性全部按实例名；首跑 `clearConnector` 生命周期按实例名适用）。原始 `config` 对象保持不变（可序列化、凭证引用驻留），每 subtask 副本在引擎侧构造**有效配置**：name 与 `table.include.list` 替换为本实例子集。
-- **恢复**：每 subtask 独立 operator state（`cdc-offsets` 键下按实例隔离——operator state 本就 per-subtask，无新协议）；副本经序列化往返创建（函数可序列化，与 `effectiveEngineConfig` 的既有技术一致）。
-- **接线**：`StreamSourceOperator.copyForSubtask(int)` 覆写——函数实现 `SubtaskShardedSourceFunction` 时创建携带身份的函数副本（现状：函数跨 subtask 共享）；未实现该接口的函数维持共享语义零回归。
+- **恢复声明**：GraphIR source spec 声明可并行分片能力，并为 CDC offset 等 durable state 生成 `GraphStateDecl` 与 source 节点 `states` 引用；每 subtask 独立 operator state（`cdc-offsets` 键下按实例隔离），副本不得共享可变运行态。
+- **接线**：`StreamSourceOperator.provider()` 在 subtask `setup(SubtaskCtx)` 时调用 `forSubtaskIndex` 创建携带身份的函数实例；未实现该接口的函数维持单实例共享语义，并由并行能力门拒绝不安全的 N>1 执行。不得恢复已删除的 `copyForSubtask`。
 
 **能力描述符**：`debezium-cdc` 并行度 `SINGLE_INSTANCE` → **`PARALLEL`**；恢复语义 `OFFSET_CHECKPOINT`、交付语义 `REPLAYABLE` 不变（§8.4 矩阵行与注册发现测试同步）。
 

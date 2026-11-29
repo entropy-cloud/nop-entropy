@@ -131,7 +131,7 @@ Trigger 的 `ctx` 提供注册/删除定时器和获取当前 watermark 的能�
 
 ## 7. WindowingStrategy
 
-`WindowingStrategy` 是窗口策略的可序列化模型对象，注册到 `StreamComponents.windowingStrategies`，参与 fingerprint 计算和 savepoint 兼容性检查。
+窗口策略的 canonical 声明是 GraphIR 的 window 算子 spec；`WindowingStrategy` 是 Provider 在 setup 阶段解析声明后构造的运行时值对象，不再注册到 `StreamComponents`。影响窗口状态布局与恢复语义的字段进入 `GraphIRFingerprint` 的结构投影；运行时值对象不得成为第二份 canonical 定义。
 
 | 字段 | 含义 |
 |---|---|
@@ -147,10 +147,10 @@ Trigger 的 `ctx` 提供注册/删除定时器和获取当前 watermark 的能�
 
 集成流程：
 
-1. `WindowingStrategy` 注册到 `StreamComponents.windowingStrategies`（按 strategyId）
-2. 参与 `StreamModel.fingerprint()` 计算
-3. 参与 savepoint 兼容性检查（见 §14）
-4. PaneState 和 TriggerState 进入 checkpoint（operator state）
+1. Java API/XDSL/SQL 将窗口配置表达为 GraphIR window spec
+2. `StreamJobBuilder` 按 IR kind 解析窗口 Provider，并生成 `WindowingStrategy`
+3. 通过 `GraphIRFingerprint` 与 `RestoreGates` 执行恢复兼容性检查（见 §14）
+4. PaneState 和 TriggerState 进入 checkpoint（operator state），声明来自 IR 状态面
 
 ## 8. 统一算子架构
 
@@ -289,9 +289,7 @@ emitWindowContents(key, window)
   └── collector.collect(result)
 ```
 
-**Evictor 瞬态语义（transient-per-fire，与 Flink 一致）**：eviction 作用于**局部瞬态副本** `wrapped`，**不写回 state**。在 `ACCUMULATING` 模式下，窗口触发后不清除状态（`emitWindowContents` 仅在 `DISCARDING` 模式调用 `clearWindowContents`），故**全量元素跨 firing 持久化，eviction 每次 firing 从 state 重新读取并重算**。这与 Flink `EvictingWindowOperator` 的语义一致（Flink 同样从 `ListState` 读副本、eviction 不写回、每次重算）。
-
-> **决策**：nop-stream 收口为"核对 + 文档"，**不引入 evictAfter 持久化裁剪**。持久化会永久丢弃 Flink 在每次 firing 会重新淘汰的元素，构成回归（破坏 ACCUMULATING 模式的全量累积契约）。live 实现：`WindowOperator.emitWindowContents()` evictor 分支构造 `wrapped`（局部 `ArrayList`，从 state 读取），`evictBefore` → `userFunction.process` → `evictAfter`，全程不写回 state。
+**Evictor 最终语义（以 §17.2 D0 裁定为准）**：eviction 先在局部瞬态副本 `wrapped` 上计算，随后存活元素与 `element-timestamps` side store 同步物理写回 state。该裁定 supersede 早期“全程不写回”的方案，避免 `GlobalWindows + evictor` 状态无界，并保持元素与时间戳索引对齐。`ACCUMULATING` 只控制窗口内容是否整体清除，不撤销已裁定的 evictor 容量上界。
 
 **Evictor 路径的类型桥接**：有 Evictor 时，状态存储原始元素（`IN`），但 `InternalWindowFunction` 接收的可能是聚合后的 `ACC`（增量函数）或 `Iterable<IN>`（全量函数）。这个转换由算子在 `emitWindowContents` 内部完成，不在适配器中。
 
@@ -363,7 +361,7 @@ processWatermark(watermark)
 
 ### 10.1 工厂注入
 
-`WindowedStream` API 通过 `IWindowOperatorFactory` 构建窗口算子，而非直接实例化。工厂实现 `WindowOperatorFactoryImpl` 与窗口算子族同住 core 模块（`io.nop.stream.core.operators.windowing`），`WindowedStreamImpl` 无反射兜底直接构造默认实例；注入面二条：`StreamComponents.setWindowOperatorFactory`（模型路径）与 `WindowedStreamImpl.setDefaultFactory`（静态，测试/特化用）。工厂契约为 `WindowSpec` 单一契约：4 个 create 方法、零 default，全部窗口配置轴经不可变值对象 `WindowSpec`（`io.nop.stream.core.operators`）携带，操作函数与（仅 aggregate）accumulatorType 为唯一伴随参数——新增配置轴只能在 WindowSpec 上加字段，不得再派生接口重载。
+`WindowedStreamImpl` 将窗口配置写入 GraphIR；`StreamJobBuilder` 在装配期按 window kind 解析 `IWindowOperatorFactory`，Provider 在 subtask setup 时构建窗口算子，而非直接实例化或复制 live chain。canonical 声明使用 `model.graph.WindowSpec`，只保存类型、参数、emit、allowedLateness 与 watermark 等纯数据；Provider 将其解析为 `operators.WindowSpec` 和 `WindowingStrategy` 运行时值对象。工厂契约为运行时 `WindowSpec` 单一契约：全部窗口配置轴经不可变值对象携带，操作函数与（仅 aggregate）accumulatorType 为 setup 时的伴随参数；新增配置轴不得再派生接口重载。测试可通过 assembly 上下文注入特化 Provider，不使用 `StreamComponents` 注册表。
 
 **设计约束**：工厂缺失时窗口操作必须快速失败，不允许静默回退到不支持 checkpoint 的简化路径。
 
@@ -398,13 +396,13 @@ Evictor 是可选组件，在窗口触发后、计算前执行，用于移除窗
 
 Evictor 在 `emitWindowContents` 中执行，不是独立的算子或外部策略。
 
-**两次调用（evictBefore / evictAfter）**：`Evictor` 接口定义 `evictBefore`（计算前裁剪）与 `evictAfter`（计算后裁剪）两个回调，`emitWindowContents` 按序调用：先 `evictBefore` → 再 `userFunction.process` → 最后 `evictAfter`。两者均作用于局部瞬态副本，**不持久化**。
+**两次调用（evictBefore / evictAfter）**：`Evictor` 接口定义 `evictBefore`（计算前裁剪）与 `evictAfter`（计算后裁剪）两个回调，`emitWindowContents` 按序调用：先 `evictBefore` → 再 `userFunction.process` → 最后 `evictAfter`。两者均作用于局部瞬态副本；返回后按 §17.2 将存活元素写回，两个回调都收到 pre-eviction 计数。
 
-**瞬态淘汰语义（transient-per-fire）**：eviction 每次窗口触发从 state 读取全量元素到局部副本后裁剪，裁剪结果**不写回 state**。因此：
-- `DISCARDING` 模式：触发后 `clearWindowContents` 清空 state，下次触发从空开始。**D9 条件化**：allowedLateness > 0 时 fire 不清除，由 cleanup timer（maxTimestamp + allowedLateness）清除——迟到更新携带全量聚合（fire-then-update 语义）。
-- `ACCUMULATING` 模式：触发后不清空 state，全量元素跨 firing 持久化，eviction 每次 firing 重算。
+**最终持久化语义（D0）**：eviction 每次窗口触发从 state 读取全量元素到局部副本，裁剪后同步写回内容 state 与时间戳 side store。因此：
+- `DISCARDING` 模式：触发后 `clearWindowContents` 清空 state，下次触发从空开始。**D9 条件化**：allowedLateness > 0 时 fire 不清除，由 cleanup timer（maxTimestamp + allowedLateness）清除。
+- `ACCUMULATING` 模式：触发后不整体清空 state，但 evictor 已物理裁定的容量上界继续成立；下次 firing 从存活元素重算。
 
-此语义与 Flink `EvictingWindowOperator` 一致。**明确不引入"evictAfter 持久化裁剪"**——后者会永久丢弃 ACCUMULATING 模式下本应跨 firing 保留的元素，构成回归。
+早期“evictAfter 不持久化”方案已被 §17 D0 明确 supersede，不再作为实现契约。
 
 ## 12. Timer Service
 
@@ -465,35 +463,22 @@ PaneTiming 判定（`computePaneInfo`）：
 - `ACCUMULATING`：窗口内容持续累积，paneIndex 递增，每次输出包含全部累积数据
 - `ACCUMULATING_AND_RETRACTING`：spec-only，输出新结果 + 回撤上一 pane 的输出（未实现，见 §6）
 
-## 14. WindowCompatibilityCheck
+## 14. 窗口恢复兼容性
 
-Savepoint 恢复时，比较当前 `WindowingStrategy` 与 savepoint 中的 `WindowingStrategy`，判断是否兼容。
+Savepoint 与自动恢复统一经过 `GraphIRFingerprint` + `RestoreGates`，不得由窗口专用检查绕过 IR 门禁。
 
-**允许的变化**：
-
-- `allowedLateness` 变大（更多延迟数据被接受）
-- `closingBehavior` 从 `FIRE_IF_NON_EMPTY` 改为 `FIRE_ALWAYS`
-
-**不允许的变化**（需要显式迁移 action）：
-
-- `windowFn` 类型变化（如从 Tumbling 改为 Sliding）
-- `accumulationMode` 变化
-- `trigger` 类型变化
+- `windowFn` 类型、`accumulationMode`、`trigger` 类型及状态 schema 属于结构兼容面；变化时拒绝恢复到不兼容 epoch。
+- `allowedLateness`、`closingBehavior` 等字段是否允许调整，取决于其是否进入当前 `hashFaceVersion` 的结构投影；未进入指纹不等于可隐式改变已提交窗口的恢复语义，必要时应显式拒绝或要求迁移 action。
+- TTL 不参与结构指纹；仅调整 TTL 不得改变恢复身份。节点状态名引用按规范顺序投影，顶层 stateDecls 仅投影 `name/kind/keySchema/valueSchema`，两种状态承载形态不得产生不同 TTL 口径。
 
 检查流程：
 
 ```
-savepoint 恢复时：
-  1. 从 Epoch Manifest 读取 streamModelFingerprint
-  2. 计算 StreamModel.fingerprint()
-  3. 提取当前和 savepoint 中的 WindowingStrategy
-  4. 逐字段比较：
-     - windowFn 类型 → 必须一致
-     - accumulationMode → 必须一致
-     - trigger 类型 → 必须一致
-     - allowedLateness → 只允许变大
-     - closingBehavior → 只允许放宽
-  5. 不兼容 → 拒绝恢复，或要求显式迁移 action
+恢复时：
+  1. 从 Epoch Manifest 读取 graphIrFingerprint
+  2. 计算当前 GraphIRFingerprint
+  3. RestoreGates 比较指纹并生成结构差异摘要
+  4. 不兼容 → fail-fast；只有显式迁移 action 才能改变状态布局
 ```
 
 ## 15. 拒绝了什么
@@ -512,7 +497,7 @@ savepoint 恢复时：
 | 设计文档 | 关系 |
 |---|---|
 | `core-design.md` §4（算子模型） | WindowOperator 是 `OneInputStreamOperator` 的实现，遵循算子生命周期 |
-| `01-architecture-baseline.md` §4（执行模型） | 窗口算子在 StreamGraph → JobGraph 管线中被当作普通 keyed 算子处理 |
+| `01-architecture-baseline.md` §4（执行模型） | 窗口算子在 GraphIR → StreamJobBuilder → Provider 管线中被解析为普通 keyed 算子 |
 | `state-management-design.md` §2–§5 | 窗口状态使用 `IInternalStateBackend` 的 `InternalAppendingState` 和 `InternalListState`，通过 `StateDescriptor` 和 namespace 管理。§8.3.1 的平台扩展需同步更新 `state-management-design.md` |
 | `checkpoint-design.md` | 窗口状态和定时器参与 epoch checkpoint，支持 exactly-once 恢复 |
 
@@ -554,7 +539,7 @@ savepoint 恢复时：
 
 ### 17.5 IN 元素类型推断
 
-- `WindowedStreamImpl` 的 apply/aggregate/reduce/process 四个 call-site 从流入 `TypeInformation.getTypeClass()` 推断 IN 类写入 ListStateDescriptor（`UnknownTypeInformation` → 保持 `Object.class` 并由工厂 WARN——No-Silent）。
+- `WindowedStreamImpl` 的 apply/aggregate/reduce/process 四个 call-site 将流入类型引用写入 GraphIR；Provider 在 setup 阶段由 assembly 上下文解析 `TypeInformation` 并构造 ListStateDescriptor（无法解析时保持 `Object.class` 并 WARN——No-Silent），IR 本身不携带可执行 type 对象。
 - `IWindowOperatorFactory.createAggregateOperator` 新增带 `elementType` 的 default overload（向后兼容），`WindowOperatorBuilder.aggregate` 相应重载（aggregate+evictor 组合的 list 描述符由此获得真实 IN 类型）。
 - 修复后：RocksDB 后端 bean IN 不再首次触发即 CCE（`RocksDBValueSerDe.deserializeList` 按真实元素类物化 bean）；Memory-JSON checkpoint 恢复后元素类型正确（`decodeListPayload` 按 descriptor valueType 物化）。
 

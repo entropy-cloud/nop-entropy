@@ -23,7 +23,7 @@
 - WI3 规范化编译器 normalize：DSL 模型转 IR: `done`
 - WI4 uid 身份与 IR 指纹 v2、恢复门切换: `done`
 - WI5 StreamJobBuilder 唯一装配点 + 算子 Provider 化: `done`
-- WI6 执行路径切换至 IR 驱动、差分钉后摘除旧路径: `planned`
+- WI6 执行路径切换至 IR 驱动、差分钉后摘除旧路径: `done`（2026-11-29 S-E2 完成：DataStream API 四个 Impl 直出 IR（ApiIrGraph 累加器）、StreamGraphGenerator/JobGraphGenerator/compilePlans/buildStreamModel 删除、v1 指纹生产清零（SerDe v1 双读保留）、分布式 provider-held 装配、tag 通道 IR 化、checkpoint 存储 key 对齐 jobName 口径、2PC 声明携入 JobGraph、tableId IR 透传；测试语料迁移完成——core 1329/flow 347/runtime 1267/fraud 全模块/sql/cep/connector 全绿；gated 4 场景 multi-jvm infra 不可本地执行，维持 watch-only）
 - WI7 边 schema 构建期校验: `done`
 - WI8 DSL v2 词汇表: `done`
 - WI9 SQL 声明编译经 XNode 与统一 normalize 接入 GraphIR: `done`

@@ -7,9 +7,9 @@
 
 ## 一、设计结论
 
-1. 系统分为七层：API → StreamComponents → Transformation → 执行计划 → 算子 → 状态&时间 → 存储
-2. 核心模型是 StreamModel——可序列化算子图，三种入口（XDSL / Java API / Delta）最终生成同一类 canonical 模型
-3. 五阶段执行管线：StreamModel → StreamGraph → JobGraph → PartitionedPlan → DeploymentPlan（RuntimeTopology 运行时实例视图概念已退役：运行时实例视图职能由 `ClusterRegistry`/`RuntimeNode`/liveness 承担；图模型层数仍为 2：StreamGraph → JobGraph；详见 §四）
+1. 系统分为七层：构造入口 → GraphIR → StreamJobBuilder/Provider → 执行计划 → 算子 → 状态&时间 → 存储
+2. 核心模型是 GraphIR——纯数据、canonical JSON 可序列化算子图，三种入口（XDSL / Java API / Delta）最终生成同一类模型
+3. 执行管线：GraphIR → StreamJobBuilder → JobGraph/Provider → PartitionedPlan → DeploymentPlan → Provider setup → Task
 4. 依赖方向严格单向：runtime/connector(+ connector-* 子模块)/rocksdb/cep/flow → core → api（例外：runtime.maintain 维护工具链 → flow，见 §二 依赖方向表例外登记）
 
 ## 二、模块划分
@@ -22,15 +22,15 @@ nop-stream 子模块与 `nop-stream/pom.xml` `<modules>` 一一对应（共 13 �
 
 | 模块 | 职责 | 依赖方向 |
 |------|------|----------|
-| **nop-stream-core** | StreamModel + StreamComponents、StreamGraph/JobGraph、PartitionedPlan/DeploymentPlan、优化和校验、StreamRequirement 校验、Checkpoint 类型定义（`core.checkpoint` 包）、窗口算子族与工厂（`core.operators.windowing` + `IWindowOperatorFactory`——自 runtime 归位；工厂为 `WindowSpec` 单一契约） | 无 |
+| **nop-stream-core** | GraphIR、DataStream API、StreamJobBuilder/Provider 契约、JobGraph、PartitionedPlan/DeploymentPlan、优化和校验、StreamRequirement 校验、Checkpoint 类型定义（`core.checkpoint` 包）、窗口算子族与工厂（`core.operators.windowing` + `IWindowOperatorFactory`） | 无 |
 | **nop-stream-runtime** | 本地/分布式 task 执行、transport backend、fencing、node lifecycle、EdgeConfig flow control、Checkpoint 协调器与共享内核/存储（`runtime.checkpoint` + `checkpoint.core`〔RestoreGates/SavepointMaterializer，双驱动面共用〕 + `checkpoint.storage`〔实现 + `CheckpointStorages` 工厂 choke-point〕）、跨 JVM wire DTO 叶子（`runtime.protocol`，零出边）、内置 replayable source 基线（`runtime.source`）；运行时实例视图职能由 `ClusterRegistry`/`RuntimeNode`/liveness 承担（原 RuntimeTopology 概念已退役） | → core |
 | **nop-stream-connector** | Replayable source（`Source`/`SourceSplit` 契约）、transactional/idempotent sink（CheckpointParticipant）、split/offset 协议适配、file exactly-once sink 与 message 源/汇 | → core |
 | **nop-stream-connector-batch** | nop-batch 桥接连接器（`batch-loader` source / `batch-consumer` sink） | → core |
 | **nop-stream-connector-jdbc** | JDBC 两阶段提交 exactly-once sink（`jdbc-2pc`，epoch 台账 `IJdbcTemplate`） | → core |
 | **nop-stream-connector-debezium** | Debezium CDC source 连接器（`debezium-cdc`） | → core |
-| **nop-stream-rocksdb** | RocksDB off-heap keyed 状态后端（列族存储 + 增量快照 SST；注意：CEP 算子 × RocksDB 后端组合当前不可用，CEP 限 Memory 后端） | → core |
+| **nop-stream-rocksdb** | RocksDB off-heap keyed 状态后端（列族存储 + 增量快照 SST）；算子与后端组合必须通过能力声明校验，不支持时 typed fail | → core |
 | **nop-stream-cep** | Pattern DSL、NFA 编译、SharedBuffer、CepOperator（通过标准 state/timer 接口接入统一后端）、声明式模型（pattern.xdef） | → core |
-| **nop-stream-flow** | XDSL StreamModel 编排、Delta 定制支持 | → core, cep, xdefs |
+| **nop-stream-flow** | XDSL/Delta normalize 为 GraphIR、声明校验与编译入口 | → core, cep, xdefs |
 | **nop-stream-fraud-example** | 端到端欺诈检测示例（S1 CDC→CEP→2PC JDBC sink、S2 文件聚合、多 JVM gated 测试） | → cep, flow, connector(+jdbc/debezium), runtime, rocksdb |
 
 ### 依赖方向
@@ -60,19 +60,17 @@ runtime / connector(+ connector-* 子模块) / rocksdb / cep / flow  →  core
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  用户 API 层                                                     │
-│  DataStream / KeyedStream / WindowedStream                       │
+│  构造入口层                                                     │
+│  DataStream / XDSL + Delta / SQL                                │
 ├──────────────────────────────────────────────────────────────────┤
-│  StreamComponents 层                                             │
-│  Transforms / Streams / WindowingStrategies / Coders / Schemas   │
-│  Environments / SideInputs / Requirements / CheckpointParticipants│
+│  GraphIR 层                                                      │
+│  Operators / Streams / Sources / Sinks / States / Patterns      │
 ├──────────────────────────────────────────────────────────────────┤
-│  Transformation 层                                               │
-│  Source / Sink / OneInput / Partition Transformation DAG          │
+│  StreamJobBuilder / Provider 层                                  │
+│  引用解析 / 状态绑定 / 通道装配 / 横切关注点                      │
 ├──────────────────────────────────────────────────────────────────┤
 │  执行计划层                                                      │
-│  StreamModel → StreamGraph → JobGraph                           │
-│              → PartitionedPlan → DeploymentPlan                  │
+│  JobGraph → PartitionedPlan → DeploymentPlan                    │
 ├──────────────────────────────────────────────────────────────────┤
 │  算子层                                                         │
 │  StreamMap / StreamFilter / StreamFlatMap                        │
@@ -89,9 +87,7 @@ runtime / connector(+ connector-* 子模块) / rocksdb / cep / flow  →  core
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-**StreamComponents 层**是模型可移植性的核心。所有可复用组件（transforms、streams、windowingStrategies、coders、schemas、environments）都通过稳定 ID 引用，而非内联定义。组件注册表参与 fingerprint 计算，保证跨 backend 校验和 savepoint 兼容性检查的一致性。
-
-**StreamRequirement** 声明 pipeline 的能力需求（如 `STRICT_EXACTLY_ONCE`、`DISTRIBUTED_EXECUTION`），编译器和 backend 在运行前必须校验这些需求是否被满足。
+**GraphIR 层**是唯一 canonical 语义层，保存纯数据节点、边、分区、状态、模式与能力声明。**StreamJobBuilder** 是唯一装配点，输出 Provider 连线图；算子实例在 subtask setup 时创建。**StreamRequirement** 声明 pipeline 的能力需求（如 `STRICT_EXACTLY_ONCE`、`DISTRIBUTED_EXECUTION`），normalize、assembly 与 runtime 均须校验，不支持时 typed fail。
 
 ## 四、执行模型
 
@@ -101,37 +97,38 @@ nop-stream 区分三个互不混用的视角，避免层数口径在三份文档
 
 | 视角 | 层数 | 内容 | 出处 |
 |---|---|---|---|
-| **图模型**（与 Flink 同口径） | **2 层** | `StreamGraph` → `JobGraph` | `graph-model-design.md` §1.1/§8 |
-| **执行管线**（nop-stream 自身视角） | **5 阶段** | `StreamModel` → `StreamGraph` → `JobGraph` → `PartitionedPlan` → `DeploymentPlan`（RuntimeTopology 概念已退役） | 本节下表 |
+| **图模型**（与 Flink 同口径） | **2 层** | `JobGraph` + Provider 连线图 | `graph-model-design.md` |
+| **执行管线**（nop-stream 自身视角） | **6 阶段** | `GraphIR` → `StreamJobBuilder` → `JobGraph/Provider` → `PartitionedPlan` → `DeploymentPlan` → `Task` | 本节下表 |
 | **部署计划分层**（独立的部署抽象维度，**不计入图模型层数**） | 2 层 | `PartitionedPlan` → `DeploymentPlan` | 本节下表后两行 |
 
 **有意设计差异（vs Flink）**：
 
-- **拒绝 Flink `ExecutionGraph`（第三层图模型）**：nop-stream 的分布式调度通过 `IStreamExecutionDispatcher` SPI + `DeploymentMode` 枚举实现，不需要 Flink 风格的 `ExecutionVertex` + `ExecutionAttempt` 三层调度抽象。LOCAL 模式 `JobGraph` 直接生成 `Task`，由 `TaskExecutor` 线程池执行；DISTRIBUTED 模式 `JobGraph` 生成 `Subtask` 集合，由 `EmbeddedDistributedExecutor` 拆分到多个 `TaskManager` 实例。
-- **将部署抽象独立成 `PartitionedPlan`/`DeploymentPlan`**：Flink 把部署信息内联在 `ExecutionGraph`；nop-stream 把并行展开、分区策略、state shard 路由、checkpoint ACK 集合、节点映射、transport/state backend binding 独立成可序列化的 plan 对象，使部署决策可脱离 runtime 单独持久化与审计。这是**部署维度的有意细化**，不增加图模型层数。
-- 因此比较 Flink vs nop-stream 的**图模型层数**应为：Flink **3 层**（StreamGraph → JobGraph → ExecutionGraph）vs nop-stream **2 层**（StreamGraph → JobGraph）；`PartitionedPlan`/`DeploymentPlan` 作为 nop-stream 的部署抽象维度另行记录，不计入图模型层数。
+- **拒绝 Flink `ExecutionGraph`（第三层图模型）**：nop-stream 的分布式调度通过 `IStreamExecutionDispatcher` SPI + `DeploymentMode` 枚举实现，不需要 Flink 风格的 `ExecutionVertex` + `ExecutionAttempt` 三层调度抽象。LOCAL 模式由 `TaskExecutor` 执行 Provider setup 后的 Task；DISTRIBUTED 模式由 dispatcher 将 subtask 分配到多个 `TaskManager`。
+- **将部署抽象独立成 `PartitionedPlan`/`DeploymentPlan`**：Flink 把部署信息内联在 `ExecutionGraph`；nop-stream 把并行展开、分区策略、state shard 路由、checkpoint ACK 集合、节点映射、transport/state backend binding 独立成可序列化 plan 对象。这是部署维度的有意细化，不增加图模型层数。
+- GraphIR 是 canonical 语义模型，JobGraph/Provider 是物理装配图，PartitionedPlan/DeploymentPlan 是部署计划；三者职责不得混用。比较 Flink 与 nop-stream 的图模型层数时，只比较 JobGraph 及可选 ExecutionGraph，不把 canonical 模型或部署计划重复计入。
 
-### 五阶段执行管线
+### 执行管线
 
 ```
-StreamModel
-    → StreamGraph
+GraphIR
+    → StreamJobBuilder（Provider 连线图）
     → JobGraph
     → PartitionedPlan
     → DeploymentPlan
+    → Provider setup → Task
 ```
 
 > `RuntimeTopology`（运行时实例视图：attempt、心跳、通道状态、checkpoint 进度）概念已退役（该职能由 `ClusterRegistry`/`RuntimeNode`/liveness 承担，可重建、不允许反向生成状态路径或分区规则的定位约束随之落在这些 live 组件上）。
 
 | 阶段 | 职责 | 是否持久化 |
 |---|---|---|
-| `StreamModel` | 用户意图的规范模型，包含 StreamComponents registry 和 Transformation DAG。来自 Java API、XDSL 或 Delta 合成 | 是 |
-| `StreamGraph` | 逻辑 DAG，表达 source、operator、sink 和边语义 | 可持久化 |
-| `JobGraph` | 算子链化和逻辑优化后的作业图 | 可持久化 |
+| `GraphIR` | 唯一 canonical 语义模型：节点、边、分区、状态、模式与能力声明 | 是 |
+| `StreamJobBuilder` | 消费 IR，解析引用并装配 Provider、状态、通道与横切关注点 | 派生 |
+| `JobGraph` | Provider 连线、算子链融合与物理交换关系 | 可持久化 |
 | `PartitionedPlan` | 并行展开、state shard、subtask、edge channel、partition policy、checkpoint route 的语义计划。是分布式 exactly-once 的中心模型（**部署计划分层**） | 必须持久化 |
 | `DeploymentPlan` | 将 partitioned task 映射到 runtime node、transport backend、state backend binding、checkpoint storage、EdgeConfig flow control、memory budget、subtask→node 物理分配（`DeploymentAssignment`）（**部署计划分层**） | 必须持久化 |
 
-**关键决策**：`PartitionedPlan` 承载并行度、分区、状态路由和 checkpoint ACK 集合。运行时只能执行它，不能重新发明拓扑语义。本地线程执行只是 `DeploymentPlan` 的一种 backend，分布式语义不能依赖本地线程模型。
+**关键决策**：`PartitionedPlan` 承载并行度、分区、状态路由和 checkpoint ACK 集合。运行时只能执行它，不能重新发明拓扑语义。Task 只持有 Provider 与 subtask 上下文，在 setup 时实例化算子；本地线程执行只是 `DeploymentPlan` 的一种 backend，分布式语义不能依赖本地线程模型。
 
 ### 运行时执行链路（live 概览，与 checkpoint-design §2.2 分工）
 
@@ -183,33 +180,25 @@ CheckpointCoordinator (manifest durable → sink commit)
 
 ```
                         ┌─────────────────────────────┐
-   XDSL 声明式定义 ──────┤  DslModelParser             │
-   (.stream.xml)         │  → flow.model.StreamModel   │
-                         │  → StreamModelDslBuilder    │
-                         │  → DataStream API 调用链     │
+   XDSL + Delta ─────────┤  DslModelParser + normalize │
+                         │  → GraphIR                │
                          └─────────────┬───────────────┘
                                       │
                         ┌─────────────▼───────────────┐
-  Java DataStream API ──┤  StreamModel Builder        │
-                        │  (从 Transformation DAG 构造)│
+  Java DataStream API ──┤  各入口产出 GraphIR         │
+  SQL 编译器 ───────────┤  声明 XNode → normalize    │
                         └─────────────┬───────────────┘
                                       │
                           ┌───────────▼───────────┐
-                          │     StreamModel       │
-                          │  (canonical 模型入口)   │
+                          │   StreamJobBuilder        │
+                          │   (唯一装配点)             │
                           └───────────┬───────────┘
                                       │
                           ┌───────────▼───────────┐
-                          │   StreamGraph         │
-                          │   (逻辑 DAG)           │
+                          │   JobGraph + Provider   │
+                          │   (算子链融合与连线)     │
                           └───────────┬───────────┘
-                                      │
-                          ┌───────────▼───────────┐
-                          │   JobGraph            │
-                          │   (算子链融合优化)       │
-                          └───────────┬───────────┘
-                                      │
-                          ┌───────────▼───────────┐
+                           ┌───────────▼───────────┐
                           │   PartitionedPlan     │
                           │   (并行展开 + 分区)     │
                           └───────────┬───────────┘
@@ -218,7 +207,7 @@ CheckpointCoordinator (manifest durable → sink commit)
                           │   DeploymentPlan      │
                           │   (节点映射 + 配置)     │
                           └───────────┬───────────┘
-                                      │
+                                      │ Provider setup
                ┌──────────────────────┼──────────────────────┐
                │                      │                      │
     ┌──────────▼──────────┐  ┌───────▼───────────────┐
@@ -243,11 +232,11 @@ CheckpointCoordinator (manifest durable → sink commit)
 
 **关键设计决策**：不使用适配器模式包装 `IRpcService`。`TaskManager IS-A IStreamTaskRpcService`，`JobCoordinator IS-A IStreamCoordinatorRpcService`。嵌入式模式下直接 Java 调用；分布式模式下由 Nop RPC 框架生成远程代理。
 
-**跨 JVM 编排面设计**：`StreamTaskInvokable` 包含 live operator 对象，不可跨进程序列化传输。跨 JVM 部署基于以下机制：
+**跨 JVM 编排面设计**：`StreamTaskInvokable` 与 live operator 对象不可跨进程序列化传输。跨 JVM 部署基于以下机制：
 
-1. **DSL 驱动**：引擎执行 DSL（XLang StreamModel），各节点从 DSL 构建本地的 StreamGraph → JobGraph → OperatorChain
-2. **Bean 容器**：NopIoC 容器中注册了所需的 operator、source、sink 等 bean，各节点通过容器获取依赖
-3. **编排面只传 plan 描述**：跨 JVM 时编排面不下发 invokable 对象，只下发 `PartitionedPlan` / `DeploymentPlan` 描述（可序列化）
+1. **GraphIR 驱动**：各节点加载同一 canonical GraphIR，经 StreamJobBuilder 在本地生成 Provider 连线图与 JobGraph/PartitionedPlan。
+2. **Bean 容器**：各节点通过本地 NopIoC 容器解析 source、sink、函数与 Provider 依赖。
+3. **编排面只传 plan 描述**：跨 JVM 时不下发 invokable 或算子实例，只下发可序列化的 `TaskDeploymentDescriptor`、JobGraph/Provider 声明与 DeploymentPlan；一致性由 IR 指纹判定。
 
 ### 数据面 — `IMessageService` 复用为有意设计
 
@@ -499,23 +488,24 @@ fencing_epoch = leaderEpochValue * EPOCH_SCALE + recoveryGen        // EPOCH_SCA
 
 ### 跨 JVM 任务部署（remote-deploy 模式）
 
-remote-deploy 模式解决了多 JVM 部署的核心阻塞：原 `RpcDistributedExecutor.installInvokablesAndRun()` 把在 coordinator JVM 内通过 `RemoteGraphExecutionPlanBuilder` 构造的 `StreamTaskInvokable`（非序列化、含 `OperatorChain`/`RecordWriter`/`InputGate`）通过直接 Java 方法调用塞给 TaskManager —— 这只在同 JVM 成立。**remote-deploy 模式**：TaskManager 在本地从可序列化的模型元数据重建自己的 invokable，与「图模型为核」（vision §三 约束 1）一致。
+remote-deploy 模式要求 TaskManager 在本地从 canonical 模型与部署描述重建 Provider 连线图和 invokable。coordinator 不下传 live `StreamTaskInvokable`、OperatorChain 实例或函数对象；所有运行消费者通过统一 Provider 访问契约取链。
 
-**Remote-deploy 模式（additive，零回归）**：
+**Remote-deploy 契约**：
 
-- **可序列化部署描述符**：`TaskDeploymentDescriptor` 携带 `{jobId, vertexId, subtaskIndex, nodeId, attemptId, attemptNumber, fencingEpoch, JobGraph, DeploymentPlan, checkpointRestorePath}` —— **仅模型元数据，无 live operator 对象**。所有 TaskManager JVM 共享同一 classpath（同 JARs），各自从 `JobGraph`（`Serializable`，携带 per-vertex `OperatorChain` 模板）+ `DeploymentPlan` 本地重建。`StreamComponents` 注册表（`Serializable`，`StreamComponents.java:41`）确保算子可重建。
-- **新 RPC 方法 `deployTask`**：`IStreamTaskRpcService.deployTask(descriptor, fencingEpoch)` 声明为 **`default` 方法**，默认抛 `UnsupportedOperationException`。约 12 个 in-process 测试 double 无需任何改动即可编译。生产实现位于 `TaskManager.deployTask`。
-- **本地重建路径**：`SubtaskPlanBuilder.buildSubtaskInvokable(descriptor)` 在 TaskManager JVM 内调 `RemoteGraphExecutionPlanBuilder.buildRemoteOnly(jobGraph, deploymentPlan, true)`，用本 TaskManager 自己的 `IMessageService` 实例接同一后端 → 派生出 **与 coordinator 视图相同**的数据面 topic 名（确定性 topic 命名 `StreamTopicNaming.buildTopic`），再抽出分配给本节点的 subtask，本地安装 invokable。避免了 (a) 复制复杂 edge-wiring/InputGate/RecordWriter 构造逻辑，(b) 序列化 live runtime 对象。
+- **可序列化部署描述符**：`TaskDeploymentDescriptor` 携带 `{jobId, vertexId, subtaskIndex, nodeId, attemptId, attemptNumber, fencingEpoch, GraphIR 或等价的 canonical 装配描述, DeploymentPlan, checkpointRestorePath, IR fingerprint}`，只包含模型元数据，不含 live operator 对象。JobVertex 的模板 `operatorChains` 与 `chainProvider` 互斥，生产路径只消费 Provider。
+- **RPC 方法 `deployTask`**：`IStreamTaskRpcService.deployTask(descriptor, fencingEpoch)` 是远程部署入口；生产实现位于 `TaskManager.deployTask`，必须校验 fencing、目标节点、容量与 canonical 模型完整性。
+- **本地重建路径**：`SubtaskPlanBuilder.buildSubtaskInvokable(descriptor)` 在 TaskManager JVM 内校验 IR 指纹，使用本地 `IMessageService`、Bean 容器与状态后端装配 Provider，再派生本节点 subtask。不得在 Provider 兼容层之外直接读取模板首链；状态后端按 DeploymentPlan/能力声明选择，禁止固定 Memory 或静默回退。
 - **`deployTask` vs `receiveAssignment` 语义**：descriptor 自包含 `TaskAssignment` 元数据，**remote-deploy 模式下 `receiveAssignment` 不再单独调用**。`JobCoordinator.assignTasks()` 在 `remoteDeployMode=true` 时调 `rpc.deployTask(descriptor, epoch)`；in-process 模式继续 `rpc.receiveAssignment(taskAssignment)` + 直接 `installInvokable`。两路径互斥，由 `JobCoordinator.remoteDeployMode` 与 `RpcDistributedExecutor.remoteDeployMode` 标志切换。
-- **Recovery 继承同一模式**：`globalRecovery()` → `rotateFencingEpochAndRestore()` → `assignTasks()` 自动按当前模式重新部署。recovery descriptor 携带 rotated fencing epoch + checkpoint restore path + 递增的 attemptNumber，使 replacement TaskManager 能从共享 `LocalFileCheckpointStorage` 路径恢复状态。原 `coordinator.setAutoRecoverOnFailedReport(false)` 之所以禁用，正是因为 in-process 路径无法在 recovery 后 redeploy task logic —— remote-deploy 模式闭合了这个 gap。
-- **无静默跳过**：`TaskManager.deployTask` 在 fencing mismatch / target-node mismatch / 容量耗尽 / JobGraph 缺失 / invokable 构造失败 时抛 `StreamException` **并** 向 coordinator 上报 FAILED `TaskStatusReport`（`deployTask` RPC 为 one-way，throw 不传播回 coordinator，必须显式上报才能触发 recovery）。
+- **Recovery 继承同一模式**：`globalRecovery()` 轮转 fencing epoch 后经 `assignTasks()` 重新部署。recovery descriptor 携带新 fencing epoch、checkpoint restore path、递增 attemptNumber 与同一 IR 指纹；replacement TaskManager 从声明的 checkpoint storage 恢复，并重新装配 Provider，不得依赖 coordinator JVM 的 live 算子对象。
+- **无静默跳过**：`TaskManager.deployTask` 在 fencing mismatch、target-node mismatch、容量耗尽、IR/JobGraph 缺失、指纹不一致、Provider 构造失败或状态后端不支持时抛 `StreamException` **并** 向 coordinator 上报 FAILED `TaskStatusReport`（`deployTask` RPC 为 one-way，throw 不传播回 coordinator，必须显式上报才能触发 recovery）。
 - **`JobCoordinator.remoteDeployMode` 注入**：`setRemoteDeployMode(true)` + `setJobGraph(jobGraph)` + `setCheckpointStoragePath(path)`。`assignTasks()` 在 `remoteDeployMode=true` 但 `jobGraph==null` 时 fail-fast（plan guide #24）。
 
 **接线验证（anti-hollow）**：
 
-- `TestRpcDistributedExecutorRemoteDeployE2E` —— 通过 `RpcDistributedExecutor(remoteDeployMode=true)` 跑 source→map→sink 全链路：coordinator 的 `assignTasks()` 真实构造 descriptor 并经 RPC `deployTask` 发给（in-process RPC-reached）task 节点；每个 TaskManager 真实在本地重建 invokable 并跑 —— sink 收齐预期 record 仅在 deployTask 真实生效时成立。
-- `TestJobCoordinatorRemoteDeploy` —— 接线断言：remote-deploy 模式下 `assignTasks()` 调 `deployTask`（不调 `receiveAssignment`），recovery 路径重发 `deployTask` 并携带 rotated epoch + checkpoint path，in-process 模式保持 `receiveAssignment` 路径不变，`remoteDeployMode=true` 但缺 `jobGraph` fail-fast。
-- `TestTaskDeploymentDescriptor` —— Java 序列化 round-trip 验证（模型元数据保真，非 live operator）。
+- `TestRpcDistributedExecutorRemoteDeployE2E` —— 通过 `RpcDistributedExecutor(remoteDeployMode=true)` 跑 source→map→sink 全链路：coordinator 真实构造 descriptor 并经 RPC `deployTask` 发送，每个 TaskManager 在本地校验指纹、装配 Provider 并运行；sink 结果证明部署路径真实生效。
+- `TestJobCoordinatorRemoteDeploy` —— 断言 remote-deploy 调用 `deployTask`、recovery 重发 `deployTask` 且携带新 epoch/checkpoint path/IR 指纹；缺 canonical 模型时 fail-fast。
+- `TestTaskDeploymentDescriptor` —— canonical 模型元数据 round-trip 保真，且不含 live operator 对象。
+- **Provider 消费者覆盖**：remote plan、region 重启、checkpoint/2PC/enumerator 探测均有可本地执行的单测；gated 多 JVM 只补充真实部署证据，不能替代 Provider 消费者单测。
 
 **测试基建**：
 
@@ -546,21 +536,9 @@ remote-deploy 模式解决了多 JVM 部署的核心阻塞：原 `RpcDistributed
 
 ## 六、数据流模型
 
-### Transformation DAG
+### GraphIR 拓扑
 
-用户通过 DataStream API 构建的程序，内部维护一个 Transformation DAG：
-
-```
-SourceTransformation<T>
-    ↓
-OneInputTransformation<T, R>  (map/filter/flatMap/window)
-    ↓
-PartitionTransformation<T>    (keyBy)
-    ↓
-OneInputTransformation<...>   (window operator)
-    ↓
-SinkTransformation<T>
-```
+所有入口生成同一类纯数据图：节点描述 source、transform、sink 与 CEP 模式，边描述输入/输出绑定、partitioning、schema 与 outputTag，状态描述 keyed/operator state 与 timer 布局。keyBy 是边属性，不是独立执行节点；union 保留逐输入分区；CEP 多 pattern 使用多输出命名流。
 
 ### 流类型层次
 
@@ -578,7 +556,7 @@ DataStream<T>
 StreamSource → ChainingOutput → StreamMap → ChainingOutput → WindowOperator → ChainingOutput → StreamSink
 ```
 
-链内通过 `ChainingOutput` 直接调用，跨链通过 `RecordWriter/InputGate` 传递。算子链融合在 JobGraphGenerator 阶段完成。
+链内通过 `ChainingOutput` 直接调用，跨链通过 `RecordWriter/InputGate` 传递。算子链融合由 `StreamJobBuilder` 消费 GraphIR 生成 Provider 连线图时完成；JobGraph 只保留物理交换关系，不重新解释 IR 拓扑。
 
 ### 分区策略
 
@@ -649,7 +627,7 @@ StreamSource → ChainingOutput → StreamMap → ChainingOutput → WindowOpera
 | CEP 条件表达式 | `IEvalFunction` (nop-core, `io.nop.core.lang.eval`) | cep |
 | 序列化 | `JsonTool`（状态快照 metadata） | core/runtime |
 | 错误处理 | `NopException` + `ErrorCode` | 所有模块 |
-| 声明式编排 | XDSL + Delta 定制 StreamModel | flow |
+| 声明式编排 | XDSL + Delta 合并并 normalize 为 GraphIR | flow |
 
 ### 序列化策略
 
@@ -663,7 +641,7 @@ StreamSource → ChainingOutput → StreamMap → ChainingOutput → WindowOpera
 
 | 维度 | Flink | SeaTunnel (Zeta) | nop-stream |
 |------|-------|-------------------|------------|
-| **图模型层级** | 3 层（StreamGraph → JobGraph → ExecutionGraph） | 4 层（Action DAG → LogicalDag → ExecutionPlan → PhysicalPlan） | 2 层（StreamGraph → JobGraph）+ PartitionedPlan/DeploymentPlan |
+| **图模型层级** | 3 层（StreamGraph → JobGraph → ExecutionGraph） | 4 层（Action DAG → LogicalDag → ExecutionPlan → PhysicalPlan） | 2 层（JobGraph + Provider 连线图）；GraphIR 为 canonical 语义模型，PartitionedPlan/DeploymentPlan 为独立部署计划 |
 | **调度模型** | JobManager（全局调度）+ TaskManager（多机多进程）+ Slot 资源管理 | JobMaster（Pipeline 调度）+ Hazelcast 分布式协程 | LOCAL: TaskExecutor 线程池；DISTRIBUTED: IStreamExecutionDispatcher SPI |
 | **算子链化** | ChainingStrategy（ALWAYS/NEVER/HEAD）+ 6 条件 | TransformChainAction（自动链化相邻 Transform） | 6 条件自动判定 |
 | **Task 执行** | 每个 Task 独立线程 + Mailbox 事件循环 | 多个 Task 共享 TaskGroup 线程（协程式） | 每个 Task 独立线程 |
@@ -673,17 +651,9 @@ StreamSource → ChainingOutput → StreamMap → ChainingOutput → WindowOpera
 
 ### 8.2 Flink Translator 模式参考
 
-Flink 的 `StreamGraphGenerator` 使用 **Translator 模式**（策略模式）将 `Transformation` 子类映射到 `TransformationTranslator`：
+Flink 的 `StreamGraphGenerator` 使用 **Translator 模式**（策略模式）将 `Transformation` 子类映射到 `TransformationTranslator`，把图节点的翻译规则从遍历逻辑中分离。该模式可供 nop-stream 的 `StreamJobBuilder` 在消费 GraphIR 节点 `kind` 时参考：节点 spec 到 Provider 的解析规则按 kind 注册，未知 kind 必须 typed fail。
 
-```java
-// Flink 模式：每个 Transformation 子类有对应 Translator
-translatorMap.put(OneInputTransformation.class, new OneInputTransformationTranslator<>());
-translatorMap.put(SourceTransformation.class, new SourceTransformationTranslator<>());
-translatorMap.put(SinkTransformation.class, new SinkTransformationTranslator<>());
-translatorMap.put(PartitionTransformation.class, new PartitionTransformationTranslator<>());
-```
-
-nop-stream 当前在 `StreamGraphGenerator` 中直接用 `instanceof` 分支处理。如果未来新增 Transformation 类型（如 `UnionTransformation`、`SideOutputTransformation`），建议迁移到 Translator 模式。
+nop-stream 不以 `Transformation` 活对象图为 canonical 输入，也不恢复已删除的 `StreamGraphGenerator`。Provider 解析只消费 GraphIR 与装配上下文，不得在翻译阶段实例化算子、推导第二套拓扑或静默忽略未实现字段。
 
 ### 8.3 SeaTunnel Pipeline 隔离参考
 

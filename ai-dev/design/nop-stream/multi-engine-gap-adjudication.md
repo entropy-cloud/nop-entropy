@@ -105,7 +105,7 @@
 - **裁定：StreamRecord 引擎级可选变更元数据**（RowKind + tableId），非 CDC 层消息信封。
 - 理由：schema evolution 协调与生态 sink 需要**引擎级**表标识与变更语义；信封方案会把 CDC 语义锁死在单连接器层，生态扩张时每个 sink 各自解析信封，欠账加深。
 - 兼容约束：元数据为**可选**字段，缺省 = INSERT-only append 语义，现有全链路零行为变化；非 CDC-aware sink 消费带非 INSERT 变更语义的记录流 = typed fail-fast（No-Silent-No-Op），不静默降级。
-- 本落点不触犯 vision §六决策点 #1（StreamModel 核心结构）：StreamRecord 是运行时记录载体，非 StreamModel/Transformation/StreamComponents 结构。
+- 本落点不触犯 vision §六决策点 #1（GraphIR 核心结构）：StreamRecord 是运行时记录载体，非 GraphIR/Transformation/StreamComponents 结构；RowKind/tableId 也不改变 IR 指纹结构面。
 
 ### R5 — 维表 lookup 形态与范围
 

@@ -57,14 +57,16 @@ _vfs/nop/stream/sql/beans/app-*.beans.xml  ← app-beans 装载查询路径（ge
 
 | 项 | 归属 |
 |---|---|
-| coders/sideInputs/requirements/checkpointParticipants 注册表消费者 | FU-3 |
-| join 运行时消费 joinRef | 已交付（见 `join-operator.md`） |
-| 编译器产出这些声明面（SQL → stream.xml） | `sql-compiler-contract.md` §2 |
+| coders/sideInputs/requirements/checkpointParticipants 声明归一为 GraphIR | 契约归 GraphIR 设计；执行拆分见 `nop-stream-graph-ir-roadmap.md` |
+| join 运行时消费 normalize 后的 GraphIR join spec | join 设计拥有语义；IR 迁移验收见 GraphIR roadmap |
+| SQL 两种声明位置编译为 XNode，经展开和同一 normalizer 产出 GraphIR（含 `<sql>` 与 `<sqlTransform>`） | SQL 契约归 `sql-compiler-contract.md`；执行拆分见 GraphIR roadmap |
 | 声明面变更的用户兼容迁移说明 | 兼容迁移说明随变更交付 |
-| xdef/dialect 声明面的 delta 扩展机制 | 已裁定不可行（D13 回改），如需重启须先改 contract §3.2 |
+| xdef/dialect 声明面的 delta 扩展机制 | 按 contract §3.2 维持不可行；重启须先修订该契约 |
 
-## 6. 注册表进入 StreamComponents
+## 6. 声明注册表归一为 GraphIR
 
-三注册表（aggregators/joins/schemas）的声明在 core `StreamComponents.declarativeRegistries` 有注册条目：flow 模型对象在 builder 内规范化为 flow-free 的 `StreamComponentEntry`（registry/id/attributes，attributes 为描述性键值，不含可执行语义），经 `StreamExecutionEnvironment.declareRegistry` 累积、合并进 env 物化的每个 StreamModel（buildStreamModel 与 graph 附着模型两处同源）。合并点口径：graph 附着模型的 requirements 填充（StreamGraphGenerator.detectRequirements）保持既有路径不动；纯 DataStream API 路径（无 DSL 声明源）的注册表为结构性空，不强行穿线。schemas 条目是 schemas 授权声明面的注册实现，00-vision §六 #1 授权原文仅点名 aggregators/joins，延伸授权已在 vision 授权边界注记回写。
+aggregators/joins/schemas 等注册表只是声明输入，不是运行时语义源。normalize 将 registry/id/attributes 展开为 flow-free 的 GraphIR 节点参数或 typed spec；展开后 IR 不含注册表引用。bean/xpl 保留引用字符串，Provider 在 subtask setup 经独立 resolver SPI 解引。
 
-§八 12 的运行时二道校验：门 A——core execute() 在图构建后检测 TWO_PHASE_COMMIT_SINK requirement 而 checkpoint 未声明即 fail-fast（2PC sink 无 checkpoint = 静默不提交）；门 B——runtime 图模型 checkpoint 执行器（execute 与 savepoint 两个入口）在解引用 config 前校验 2PC 图必须携带 CheckpointConfig。RemoteTaskDeploySupport 部署路径显式降级：deploy 侧无 CheckpointConfig 访问权（该类 javadoc 在案），不发明 descriptor 扩展，留 owner 裁定。
+`StreamExecutionEnvironment` 可累积声明输入，但不得把注册表重新附着为第二 canonical 模型；`StreamComponents.declarativeRegistries` 若在迁移期仍存在，只允许作为 legacy 适配入口，且必须由 GraphIR roadmap 的摘除门销号。requirements、participant 与 commit protocol 同样由 GraphIR 声明，运行时只做能力校验，不得从活对象反推后覆盖声明。
+
+运行时两道校验保留：门 A——2PC participant 声明存在而 checkpoint 未声明即 fail-fast；门 B——恢复/部署前校验 2PC 声明与 CheckpointConfig/commit protocol 一致。远程 TaskDeploymentDescriptor 必须携带足够的 IR 声明与 checkpoint 配置，不允许以“部署侧无访问权”为由静默跳过。

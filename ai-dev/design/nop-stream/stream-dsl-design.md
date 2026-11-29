@@ -5,277 +5,201 @@
 
 ## 1. 定位与目标
 
-nop-stream DSL 是基于 XLang 元模型（xdef）的声明式流处理定义语言，用于以 XML 形式描述流处理管线的拓扑结构、算子配置、窗口策略和容错参数。
+nop-stream DSL 是基于 XLang 元模型（xdef）的声明式流处理定义语言，用 XML 描述拓扑、算子、窗口、状态、能力与容错配置。
 
-**核心目标**：
-1. **三入口合一**：XDSL 定义、Java DataStream API、Delta 定制最终生成同一套 canonical StreamModel
-2. **可逆计算**：支持 x:extends 继承和 x:override 合并，实现模型复用和差量定制
-3. **可移植性**：StreamModel 与执行后端解耦，同一模型可在 local/runtime/flink 等不同后端执行
+核心目标：
 
-## 2. 设计参考
+1. **三入口合一**：XDSL、Delta 与 Java DataStream API 最终生成同一类 canonical GraphIR，运行时不区分入口来源。
+2. **可逆计算**：支持 `x:extends`、`x:override` 与 Delta 分层，在 DSL 模型层复用和差量定制。
+3. **可移植性**：GraphIR 与执行后端解耦，同一 IR 可装配为 LOCAL、DISTRIBUTED 或其他满足能力声明的后端。
+4. **声明完整性**：默认值、分区、窗口、状态与提交协议在 normalize 后显式化；IR 不含可执行对象。
+5. **稳定身份**：DSL 节点 `id` 必填，是状态、checkpoint、指标与恢复兼容的稳定身份。
 
-| 参考来源 | 借鉴内容 |
-|----------|----------|
-| `task.xdef` | 根元素 + xdef:define 复用模式、bean-package 映射、生命周期回调 |
-| `batch.xdef` | 组件注册表模式（loader/processor/consumer）、 listeners 回调、retry/throttle 策略 |
-| `workflow.xdef` | 图模式执行、条件分支、并行执行 |
-| Apache Flink | Transformation DAG 模型、WindowingStrategy、ProcessingGuarantee |
-| Apache Beam | Pipeline + PTransform 模型、窗口/触发器/累加模式 |
+## 2. 元模型结构
 
-## 3. 元模型结构
-
-```
+```text
 stream.xdef (根)
-├── checkpoint          → CheckpointConfigModel（容错配置）
-├── environment         → StreamEnvironmentModel（运行环境）
-├── windowingStrategies → WindowingStrategyModel[]（窗口策略注册表）
-├── coders              → CoderModel[]（序列化器注册表）
-├── schemas             → StreamSchemaModel[]（Schema 注册表）
-├── requirements        → StreamRequirement[]（能力需求）
-├── checkpointParticipants → String[]（checkpoint 参与者）
-├── transforms          → TransformModel[]（DAG 顶点）
-│   ├── source          → StreamSourceModel
-│   ├── map             → StreamMapModel
-│   ├── flatMap         → StreamFlatMapModel
-│   ├── filter          → StreamFilterModel
-│   ├── keyBy           → StreamKeyByModel
-│   ├── window          → StreamWindowModel
-│   ├── aggregate       → StreamAggregateModel
-│   ├── reduce          → StreamReduceModel
-│   ├── process         → StreamProcessModel
-│   ├── cep             → StreamCepModel
-│   ├── sink            → StreamSinkModel
-│   ├── union           → StreamUnionModel
-│   ├── sideOutput      → StreamSideOutputModel
-│   └── custom          → StreamCustomModel
-├── edges               → StreamEdgeModel[]（DAG 边）
-├── patterns            → CepPatternGroupModel[]（CEP 模式）
-├── onStart             → xpl（启动回调）
-├── onEnd               → xpl（结束回调）
-└── onError             → xpl（异常回调）
+├── checkpoint                  → CheckpointConfigModel
+├── environment                 → StreamEnvironmentModel
+├── windowingStrategies         → WindowingStrategyModel[]
+├── coders                      → CoderModel[]
+├── schemas                     → StreamSchemaModel[]
+├── requirements                → StreamRequirement[]
+├── checkpointParticipants       → String[]
+├── transforms                  → TransformModel[]
+│   ├── source / map / flatMap / filter
+│   ├── keyBy / window / aggregate / reduce / process
+│   ├── cep / sink / union / sideOutput / custom
+│   └── sql / sqlTransform
+├── edges                       → StreamEdgeModel[]
+├── patterns                    → CepPatternGroupModel[]
+├── onStart / onEnd / onError   → xpl 回调
 ```
 
-## 4. 核心设计决策
+`transforms` 与 `edges` 是按 `id` 标识的 keyed list。节点通过 `as` 声明输出命名流，通过 `input` 绑定输入命名流；边 id 是稳定的数据通道身份，不是位置编号。
 
-### 4.1 为什么用 DAG（transforms + edges）而不是链式
+## 3. 核心设计决策
 
-**选择**: transforms（顶点）+ edges（边）的显式 DAG 模式
+### 3.1 显式 DAG
 
-**原因**:
-- 流处理管线天然是 DAG（多 source、多 sink、union、side output）
-- Java DataStream API 的链式调用在 XDSL 中难以表达分支和合并
-- 显式边便于声明分区策略（FORWARD/HASH/REBALANCE/BROADCAST）
-- 与 StreamGraphGenerator 的输入格式一致，减少转换层
+流处理天然是多 source、多 sink、union、side output 与 CEP 多输出的 DAG。XDSL 使用 `transforms + edges` 表达拓扑，Java API 的链式调用只是 GraphIR 的构造便利，不形成第二套模型。
 
-**对比**: batch.xdef 使用 loader→processor→consumer 的链式模型，因为批处理天然是线性管线。流处理更复杂，需要 DAG。
+分区策略是边的属性：FORWARD、HASH、REBALANCE、BROADCAST、UNION 等由边声明；keyBy 在 normalize 后摊平为边 partitioning，不成为执行节点。
 
-### 4.2 组件注册表模式
+### 3.2 DSL 注册表与 IR 展开
 
-**选择**: 在 StreamModel 根级别定义 windowingStrategies/coders/schemas 注册表
+DSL 可以定义 windowingStrategies、coders、schemas 等注册表以便复用，但注册表不是第二语义源。normalize 必须：
 
-**原因**:
-- 复用 batch.xdef 的组件注册表模式
-- 窗口策略可在多个 transform 间共享（通过 strategyRef 引用）
-- 序列化器和 Schema 可独立演进，不绑定到具体算子
-- 与 StreamComponents 的 Java 结构完全对应
+- 将 `strategyRef`、聚合器、join、窗口注册表引用就地展开；
+- 将默认值显式写入 IR；
+- 保留 bean 名与 xpl 源码为引用字符串；
+- 保证展开后的 GraphIR 不含注册表引用或可执行对象。
 
-### 4.3 CEP 模式内联 vs 外部引用
+### 3.3 CEP 模式
 
-**选择**: 支持两种方式
-1. **内联**: `<patterns>` 直接定义在 `<stream>` 中
-2. **外部引用**: `<cep patternRef="xxx"/>` 引用独立的 .cep.xml 文件
+CEP 支持内联 pattern 与外部 `.cep.xml` 引用。normalize 后将模式展开为 IR `patterns[]` 与状态声明；一个 `<cep>` 节点可携带多个 pattern，每个 pattern 输出独立命名流，无需复制整条算子链。
 
-**原因**:
-- 简单场景内联更方便
-- 复杂模式（如欺诈检测的 4 个模式）独立维护更清晰
-- 与 batch.xdef 的 processor/consumer 外部 bean 引用模式一致
+### 3.4 Checkpoint 与提交协议
 
-### 4.4 边分区策略
+Checkpoint 是管线级配置。source/sink 的可重放性、分片能力、participant 与 commit protocol 必须在 IR 中显式声明；setup 期校验实际函数能力与声明一致，不一致 fail-closed。不得通过运行时探测活对象静默覆盖声明。
 
-**选择**: 在 `<edge>` 上声明 partition 策略
+### 3.5 SQL 入口
 
-**原因**:
-- 分区策略是边的属性（数据在两个算子间如何分发）
-- FORWARD（一对一）、HASH（按 key）、REBALANCE（轮询）、BROADCAST（广播）覆盖主要场景
-- keyExpr 仅在 HASH 分区时需要，其他分区忽略
+`<sql>` 与 `<transforms>` 内的 `<sqlTransform>` 共用同一 SQL 编译 SPI，先产出声明节点树，再由同一 normalizer 生成 GraphIR 节点、边与声明 spec。展开器必须发现两种声明位置；两种入口都必须具备 normalize → IR launch → sink 的端到端证据，不得回读为另一套流模型。
 
-### 4.5 Checkpoint 配置位置
+## 4. normalize 映射
 
-**选择**: 在 `<stream>` 根级别配置，而不是在每个算子上
+`StreamModelDslBuilder`/IR normalizer 直接消费 DSL 模型并生成 GraphIR，不把声明翻译为 DataStream API 活对象图。
 
-**原因**:
-- Checkpoint 是管线级配置，不是算子级配置
-- 与 CheckpointConfig 的 Java 结构一致
-- 算子级的 checkpoint 行为通过 CheckpointParticipant 声明
+| XDSL | GraphIR 形态 | 函数/引用解析 |
+|---|---|---|
+| `<source>` | source spec + source 节点 | bean 名或 xpl 源码；连接器参数显式化 |
+| `<map>` / `<flatMap>` / `<filter>` | transform 节点 + 输入/输出绑定 | bean 名或 xpl 源码 |
+| `<keyBy>` 或 HASH 边 | 边 `partitioning{type,keyExpr}` | keyExpr 保留为声明 |
+| `<window>` | window spec + 状态声明 | assigner/trigger/evictor/函数引用全量内联 |
+| `<aggregate>` / `<reduce>` | transform + window/state spec | bean 或 xpl 引用，按上游声明解析 |
+| `<process>` | transform 节点 | bean 引用；keyed 与非 keyed 形态显式区分 |
+| `<cep>` | CEP 节点 + `patterns[]` + states + 多输出流 | pattern 引用展开，函数 bean 保留引用 |
+| `<union>` | 多输入节点 + 逐输入边 | 每输入保留 partitioning 与边级元数据 |
+| `<sideOutput>` | 带 `outputTag` 的命名输出流 | tag 稳定标识，消费端注册路由 |
+| `<timestampsAndWatermarks>` | watermark/timestamp 声明 | 策略 bean 或 xpl 引用 |
+| `<custom>` | `kind=custom` 节点 + params | Provider 类型与参数 spec |
+| `<sink>` | sink spec + sink 节点 | bean/xpl 引用 + participant/commitProtocol |
+| `<sql>` / `<sqlTransform>` | SQL 编译器生成的子图 | 共用 SQL SPI，不产生第二模型 |
 
-## 5. 与 Java API 的映射
+### 4.1 关键约束
 
-`StreamModelDslBuilder`（`nop-stream-flow`）按拓扑顺序遍历 `transforms`/`edges`，逐节点将声明式 transform 翻译为 DataStream API 调用。下表给出每个 xdef 节点对应的 API：
+- window/aggregate/reduce 的输入类型、keying 与窗口声明必须匹配；不匹配时构建期 typed fail。
+- 每个有状态节点（window/aggregate/reduce/join/CEP/用户 stateful UDF）与有状态 source/sink 必须产出完整 `GraphStateDecl` 及 `GraphNode.states[]` 引用；Provider setup 对声明和实际状态集合做双向校验。内部私有 stateName、空 states 占位或仅快照测试不能替代声明闭环。
+- 函数只能以 bean 名或 xpl 源码引用进入 IR；不得把函数实例、算子工厂或 Transformation 写入 IR。
+- union 的每个输入都是独立通道，禁止统一强制 FORWARD。
+- keyBy 扇出按 downstream id canonical 排序；首边保留原 id，派生 id 冲突 fail-fast，派生边完整保留 outputTag 与流控元数据。
+- 编译目标是 sink 可达子图；断连且不可处理的节点必须显式失败。
+- 未知 kind、未实现字段或不支持的能力必须 typed fail，不得静默忽略或降级。
 
-| XDSL | Java DataStream API | 函数指定方式 | 备注 |
-|------|---------------------|--------------|------|
-| `<source bean="..."/>` | `env.addSource(fn, name)` | `bean` 属性 → `BeanFunctionResolver.resolve(bean, SourceFunction.class)` | 经 NopIoC `BeanContainer` 查找 |
-| `<source><source>xpl</source></source>` | `env.addSource(fn, name)` | 内联 xpl → `XplSourceFunction` 包装 `IEvalFunction` | xpl 体接收 `SourceContext` |
-| `<map bean="..."/>` | `.map(fn)` | `bean` 属性 → `MapFunction` | — |
-| `<map><source>xpl</source></map>` | `.map(fn)` | 内联 xpl → `XplMapFunction` | xpl 体形如 `(event)=>any` |
-| `<flatMap>` | `.flatMap(fn)` | `bean` 或内联 xpl (`XplFlatMapFunction`) | xpl 体形如 `(event,out)=>void`，`out` 绑定 `Collector` |
-| `<filter>` | `.filter(fn)` | `bean` 或内联 xpl (`XplFilterFunction`) | 返回值按 truthy 转 `boolean` |
-| `<keyBy keyExpr="!expr"/>` | `.keyBy(selector)` | `keyExpr`（`IEvalAction`）包装为 `EvalActionKeySelector` | 产出 `KeyedStream`，**不是** `DataStream` |
-| `<window strategyRef="..."/>` | `keyedStream.window(assigner)` | 从 `<windowingStrategies>` 解析 strategy → `WindowAssigner` | 输入必须是 `KeyedStream`，产出 `WindowedStream` |
-| `<aggregate bean="..."/>` | `windowedStream.aggregate(fn)` | **仅** `bean` 属性（AggregateFunction）；xdef 未声明内联 xpl | 输入必须是 `WindowedStream` |
-| `<reduce bean="..."/>` / `<reduce><source>xpl</source></reduce>` | `keyedStream.reduce(fn)` 或 `windowedStream.reduce(fn)` | `bean` 或内联 xpl (`XplReduceFunction`) | 按上游流类型分发到 `KeyedStream` / `WindowedStream` |
-| `<process bean="..."/>` | `dataStream.process(fn)` 或 `keyedStream.process(fn)` | `bean` 属性（`ProcessFunction` / `KeyedProcessFunction`） | 按上游流类型分发 |
-| `<cep patternRef="..."/>` | `CEP.pattern(stream, pattern)` + `patternStream.process(fn)` | 从 `<patterns>` 或外部 `.cep.xml` 加载 `CepPatternModel` → `CepPatternBuilder` | 上游必须是 `KeyedStream` |
-| `<union>` | `dataStream.union(other1, other2)` | edges 多入边识别 | **runtime-API-gap**：`DataStream.union()` 尚未在 `nop-stream-core` 实现（多输入算子），builder fail-fast 抛 `UnsupportedOperationException`（见 plan Deferred 节） |
-| `<sideOutput tag="..."/>` | `SingleOutputStreamOperator.getSideOutput(OutputTag)` | — | **runtime-API-gap**：`getSideOutput` 尚未在 `nop-stream-core` 实现（仅 `ProcessFunction.Context.output` 可发射，无检索 API），builder fail-fast（见 plan Deferred 节） |
-| `<timestampsAndWatermarks>` | `dataStream.assignTimestampsAndWatermarks(strategy)` | 内联 xpl 编译为 `TimestampAssigner` + `WatermarkGenerator` | — |
-| `<custom customType="..."/>` | `dataStream.transform(...)` 自定义算子 | 从 bean 注册表查找算子工厂 | — |
-| `<sink bean="..."/>` | `.sink(fn)` | `bean` 属性 → `SinkFunction` | — |
-| `<sink><source>xpl</source></sink>` | `.sink(fn)` | 内联 xpl → `XplSinkFunction` | xpl 体形如 `(event)=>void` |
-| `<edge partition="HASH">` | `.keyBy()` 隐式或显式 `PartitionTransformation` | — | FORWARD = 默认链式 |
-| `<checkpoint interval="..."/>` | `env.enableCheckpointing(interval)` + `env.getCheckpointConfig().setXxx(...)` | — | `<checkpoint>` 子元素逐项翻译 |
+## 5. 内联 xpl 与取消语义
 
-现状注记：上表 `<union>` 与 `<sideOutput>` 两行按现状理解——① `<union>` 支持：Java API `DataStream.union(DataStream...)` 真实构建 `UnionTransformation` 进执行图，XDSL `<union>` 经 `AdvancedTransforms.buildUnion` 做多入边合并；拒绝路径仅剩「HASH 边直入 union」与「零入边」，均抛 typed `StreamException(ERR_STREAM_*)`（非 `UnsupportedOperationException`）。锚点 `TestUnionPipelineE2E` / `TestSelfUnionPipelineE2E`（nop-stream-flow）。② 侧输出提取 API 已交付：`SingleOutputStreamOperator.getSideOutput(OutputTag)` 返回 `SideOutputDataStream`，可经 `sink(...)`/`print()`/`collect(...)` 消费；残余边界 = XDSL `<sideOutput>` 变换与 side-output 视图上的下游 graph 级 transform 仍 build 期 fail-fast（side-output 边暂无图级路由；`ERR_STREAM_NOT_IMPLEMENTED`/`ERR_STREAM_UNSUPPORTED`，`SideOutputDataStream` javadoc 与 `TestAdvancedTransforms.sideOutputTransformThrowsWithRuntimeGapMessage` 钉定）。
+内联 xpl source 是长循环体，取消必须可被函数体观察：
 
-**关键约束**：
-- `reduce` / `window` / `aggregate` 出现在 `KeyedStream` 或 `WindowedStream` 上，**不是** `DataStream`：`reduce(fn)` 同时存在于 `KeyedStream` 和 `WindowedStream`；`window(assigner)` 在 `KeyedStream` 上；`aggregate(fn)` 在 `WindowedStream` 上。builder 跟踪当前流的类型状态以正确分发。
-- 两种函数指定方式（`bean` 属性 + 内联 `<source>xpl</source>`）在所有支持内联函数的节点上等价；`aggregate` 是例外——xdef 第 156 行 `xdef:ref="StreamTransformModel"` 继承 `bean` 属性但未声明 `<source>` 子元素，因此 AggregateFunction **只能经 `bean` 属性**提供。
-- 解析的 `transforms` 子类型按 `xdef:bean-sub-type-prop="type"` 判别：builder 用 Java `instanceof` 在 `StreamSourceModel`/`StreamMapModel`/... 之间分发，对未知或未实现类型 fail-fast 抛 `UnsupportedOperationException`。
+- source body 通过 `SourceContext.isCancelled()` 轮询取消状态；生产上下文读取 mailbox cancelled 标志。
+- 推荐形态为 `while (!ctx.isCancelled()) { ...; ctx.collect(x); }`。
+- 循环条件观察到取消后正常返回属于优雅退出；取消后的 `collect()` 可以抛协作中止异常以快速解栈。
+- 包装器自身的 cancel 标志不是 source body 的可靠观察面；不得伪造默认返回 false 的上下文为“已取消”。
+- LOCAL、DISTRIBUTED 与 region 重启路径最终汇合到 mailbox cancelled 标志。
 
-### 5.1 内联 xpl source 的取消语义
+其他内联函数在 setup 期按源码哈希编译并缓存；编译产物不进入 IR，不跨 JVM 序列化。
 
-内联 xpl source（`<source><source>xpl-fn:(ctx)=>void</source></source>`）是长循环体：取消必须可被 body 观察，否则任务无法优雅退出。取消契约（per-transform parallelism / builder 强化交付）：
+## 6. 并行度与锁定
 
-- **观察面**：`SourceFunction.SourceContext.isCancelled()`（default 方法，default 返回 false——无取消观察能力的上下文不得伪造取消信号）。生产上下文由 `StreamSourceOperator.run()` 构造并 **override** 该访问器，读取任务 `MailboxExecutor` 的 cancelled 标志——与 `collect()` 协作中止异常（`ERR_STREAM_CHECKPOINT_ABORTED`）**同一真值源**。
-- **文档化模式**：body 轮询 `while (!ctx.isCancelled()) { ...; ctx.collect(x); }`。两条合法退出路径：① 循环条件轮询到 true 后正常返回（优雅退出，无异常）；② 取消后下一次 `collect()` 抛协作中止异常解栈。不调用 `collect` 的循环体只能走路径 ①。
-- **`XplSourceFunction.cancel()` 的定位**：仅翻转包装器自身 volatile 标志，在算子 close 路径与测试面调用；`run()` **不读**该标志（body 无法触达包装器状态），取消观察必须经 `ctx`。
-- **runtime 取消面**：LOCAL 路径经 checkpoint abort（`GraphModelCheckpointExecutor.registerLocalAbortHandler` → `signalCancel()`）；分布式/重启路径经 `SupervisionLoop.cancelTaskWithMailbox` 与 `TaskManager`。全部汇合于 mailbox cancelled 标志。
+并行度解析顺序固定为：
 
-### 5.2 per-transform parallelism 解析顺序（per-transform parallelism / builder 强化交付）
-
-`transforms/@parallelism` 声明值被真实消费（FL-2 过渡 fail-fast 退役）。解析顺序：**transform 级声明 > stream 级（`<stream parallelism="...">` → env）> 引擎默认 1**。未声明的 transform 继承 stream 级值（构建期由 env 盖章）。
-
-- **core API 入口**（`nop-stream-core`）：`DataStream.setParallelism(int)`（`SingleOutputStreamOperator`/`KeyedStream` 协变覆盖；source 的 `DataStreamSource` 经 `SingleOutputStreamOperator` 面覆盖）+ `DataStream.sink(fn, parallelism)` 注册重载（sink transformation 是终端，无下游流对象可回设）。实现为 `Transformation.setParallelism` **受控可变**（构造后设置）：算子构造发生在 `map()`/`filter()` 内部、调用方拿到流对象之前，逐构造器传参需复制全部 builder 方法重载，受控 setter 是裁定形态（与 Flink DataStream API 同款取舍）。守卫：`>= 1`（typed 拒绝）；`forceNonParallel()` 锁定后非 1 值 typed 拒绝（锁语义不削弱，`StreamGraphGenerator.resolveParallelism` 仍强制锁顶点为 1）。
-- **接线面**（`StreamModelDslBuilder`/`AdvancedTransforms`）：每个 transform 构建点把声明值盖到返回的流对象；`<keyBy>`/HASH 边产生的 partition 顶点取声明值；HASH 边的目标声明值同步到隐式 partition 顶点（否则 FORWARD modulo 语义会把数据集中到 target subtask 0）。`<window>` 是虚拟元素（无自身顶点，窗口算子归属后续 `<aggregate>`/`<reduce>`/`<process>`）——声明 parallelism 无消费者，fail-fast。
-- **生效链**：xdef 声明 → builder 盖章 → `Transformation.parallelism` → `StreamNode`（`resolveParallelism`，锁优先）→ `JobVertex`（`canChain` 并行度不等即断链）→ `GraphExecutionPlan` 逐 subtask 拆分。2PC sink 与其他 transform 同链消费声明并行度（CONN-01 successor 后无规划期门禁；跨并行度**恢复**由 §8.5.2 typed 拒绝承载，属 checkpoint 恢复语义而非声明面）。
-
-### 5.3 build 期错误源位置锚点（per-transform parallelism / builder 强化交付）
-
-`StreamModelDslBuilder`/`AdvancedTransforms` 抛出的全部构建错误携带失败模型对象的 `SourceLocation`（file:line）：
-
-- **数据来源**：flow 模型类继承 `AbstractComponentModel`，`DslBeanModelParser.parseObject` 对每个 xdef bean 节点回填 `setLocation(node.getLocation())`——位置数据在解析期已就位，构建错误路径消费它（`NopException.loc(t.getLocation())`，沿 `ICepPatternGroupModel` 先例与 `NopException` `@_loc=` 渲染机制）。
-- **覆盖面**：builder 全部抛错点（缺 id/重复 id/边端点未知/DAG 环/边声明矩阵/requireSingleInput/bean 未找到与类型不符/FL-1 拒绝面/REQUIRED_BODY/REQUIRED_ATTR）+ `AdvancedTransforms` 全部抛错点（含 `resolveWindowAssigner` 穿参）；edge 错误带边节点位置，transform 错误带 transform 节点位置，模型级错误（registry 拒绝面/环检测）带模型根位置。bean 解析错误经 `resolveBean` 包装锚定到声明该 bean 的 transform 元素。
-- **无位置不伪造**：合成/编程式模型（未 setLocation）错误输出不含任何 file:line（`getErrorLocation()` 为 null），`conf-validate` 报告锚点为 null 且 `describe()` 不渲染位置后缀。
-- **conf-validate 传播**：`ValidationIssue.sourceLocation` 字段（`file:line`）从 `NopException.getErrorLocation()` 填充（层 1/层 2 均不再丢弃），渲染格式见 `pre-submit-validation-design.md` D7。
-
-## 6. 与 StreamModel Java 类的对应
-
-| xdef 模型 | Java 类 |
-|-----------|---------|
-| `StreamModel` | `io.nop.stream.core.model.StreamModel` |
-| `CheckpointConfigModel` | `io.nop.stream.core.checkpoint.CheckpointConfig` |
-| `WindowingStrategyModel` | `io.nop.stream.core.windowing.WindowingStrategy` |
-| `StreamSourceModel` | `io.nop.stream.core.transformation.SourceTransformation` |
-| `StreamSinkModel` | `io.nop.stream.core.transformation.SinkTransformation` |
-| `StreamEdgeModel` | `io.nop.stream.core.graph.StreamEdge` |
-| `StreamRequirementModel` | `io.nop.stream.core.model.StreamRequirement` |
-
-## 7. 扩展点
-
-### 7.1 自定义算子
-通过 `<custom>` 节点扩展新的算子类型，只需指定 bean 名称和参数。
-
-### 7.2 Delta 定制
-
-`.stream.xml` 支持 Nop 平台的可逆计算 Delta 定制机制。Delta 在**模型层**叠加差量修改，合并后的 `flow.model.StreamModel` 经既有 `StreamModelDslBuilder` 构建+执行，与手写的等价管线行为一致。加载机制由标准 `DslModelParser` 提供（`stream.xdef` 声明 `xdef:support-extends="true"`），无需专用解析器。
-
-**不变量**：Delta 只能修改模型（transforms/edges/config），不能 patch runtime object 来改变语义（vision 不变量 #10）。合并后的模型受既有的全部 fail-fast 约束——delta 不绕过任何检查。
-
-#### 两种 Delta 入口
-
-| 入口 | 用法 | 激活条件 | 典型场景 |
-|------|------|----------|----------|
-| `x:extends` (显式 base path) | `x:extends="/nop/stream/test/base.stream.xml"` | 始终生效（解析时合并） | 在特定基础管线上叠加差量，产出独立文件 |
-| `_delta/<layer>/` (目录分层) | `_delta/default/nop/stream/test/xxx.stream.xml` + `x:extends="super"` | `default` 层自动激活；自定义层需 `nop.core.vfs.delta-layer-ids=<layer>` | 覆盖基础产品管线（不改原文件、保留升级路径） |
-
-**`x:extends="super"`** 在 `_delta/<layer>/` 上下文中引用同 VFS 路径的 base 模型（pre-delta）。**`x:extends="/path"`** 引用任意 base 模型。
-
-#### 覆盖语义
-
-`transforms` / `edges` 是 keyed list（`xdef:key-attr="id"`）。XDSL 合并规则：
-- **同 id 的 transform/edge**：delta 覆盖 base 的属性（delta 属性优先，未指定的继承 base）。
-- **delta 新增 id**：追加到合并结果。
-- **删除**：`x:override="remove"`。
-- **整体替换**：`x:override="replace"`。
-
-顶层非 keyed 元素（如 `<checkpoint>`）：delta 的属性覆盖 base 的对应属性。
-
-#### Fingerprint 与 Delta
-
-`core.model.StreamModel.computeFingerprint()` 哈希 DAG 拓扑身份（transform id 集合 → `dagTopologyHash`、requirements、checkpointParticipants），**不哈希** checkpoint interval / parallelism 等运行时配置。因此：
-
-- **transform 级 delta**（增/删 transform 或改 transform id）：transform id 集合变化 → fingerprint 变化。**敏感。**
-- **config-only delta**（仅改 checkpoint interval / parallelism，transforms/edges 不变）：transform id 集合不变 → fingerprint 不变。**by-design 不敏感**（fingerprint = DAG 拓扑身份，非运行时配置）。
-
-精确 fingerprint **相等**（XDSL-built vs Java-API-built 产生相同指纹）结构上不可能（`Transformation.id` 静态自增 + `toString` 未重写），属独立 successor 方向，不在 Delta 关注范围。
-
-#### 示例
-
-`x:extends` 显式 base path（transform 级 delta）：
-```xml
-<stream x:schema="/nop/schema/stream/stream.xdef"
-        xmlns:x="/nop/schema/xdsl.xdef"
-        x:extends="/nop/stream/test/base.stream.xml">
-    <transforms>
-        <filter id="newFilter">
-            <source>return event.size() > 0;</source>
-        </filter>
-    </transforms>
-    <edges>
-        <edge id="e1" from="map" to="newFilter" partition="FORWARD"/>
-        <edge id="e2" from="newFilter" to="out" partition="FORWARD"/>
-    </edges>
-</stream>
+```text
+transform 级声明 > stream 级声明 > 引擎默认值 1
 ```
 
-`_delta/default/` config-only delta（仅改 checkpoint）：
-```xml
-<stream x:schema="/nop/schema/stream/stream.xdef"
-        xmlns:x="/nop/schema/xdsl.xdef"
-        x:extends="super">
-    <checkpoint interval="10000"/>
-</stream>
-```
+- `parallelism` 必须为正整数；非法值 typed reject。
+- `parallelismLocked=true` 的节点强制为 1，任何非 1 声明均 fail-closed。
+- HASH 目标并行度必须传递到对应分区边；不得因隐式分区默认值把数据集中到 subtask 0。
+- parallelism 影响 JobVertex 展开与链边界，但是否进入 hashFace 由 GraphIR 指纹契约决定；部署合法性与恢复兼容必须分别校验。
+- 2PC sink 与其他节点使用同一并行度声明规则；恢复时的并行度兼容由 checkpoint/rescale 契约校验。
 
-**自定义 layer** 需显式激活（非 default 层不自动生效）：
-```java
-@NopTestProperty(name = "nop.core.vfs.delta-layer-ids", value = "prod")
-```
+## 7. 构建错误与位置
 
-#### 验证
+所有 DSL 构建错误必须尽可能携带声明位置 `file:line`：
 
-测试覆盖见 `nop-stream-flow` 测试类：`TestStreamModelDeltaExtends`（x:extends + _delta/default/ 执行正确性 + delta-unique 断言）、`TestStreamModelDeltaFingerprint`（transform 级敏感 + config-only by-design）、`TestStreamModelDeltaFailFast`（delta 不绕过 fail-fast）。每个 delta 用例用 delta-unique 属性断言（delta 引入的 transform id / 仅 delta 能产生的输出）证明 delta 确被应用，而非误加载 base。
+- 解析器将 `SourceLocation` 回填到模型对象；
+- transform 错误锚定 transform，edge 错误锚定 edge，模型级错误锚定根节点；
+- bean 解析错误锚定声明该 bean 的元素；
+- 编程式合成模型没有位置时不伪造 `file:line`；
+- `conf-validate` 与 dry-run 必须保留并渲染位置信息。
 
-### 7.3 多后端适配
-同一 StreamModel 可以通过不同的 DeploymentPlanProvider 在不同后端执行：
-- LOCAL: `GraphExecutionPlan` + `TaskExecutor`
-- DISTRIBUTED: `IStreamExecutionDispatcher` + `JobCoordinator`
-- FLINK: `nop-stream-flink`（规划中）转换为 Flink DataStream
+错误消息使用稳定错误码与英文详情，不得把审计编号或内部计划编号暴露给用户。
 
-## 8. 文件组织
+## 8. Delta 定制
 
-```
+`.stream.xml` 使用标准 `DslModelParser` 与 `xdef:support-extends="true"`。Delta 在 DSL 模型层合并，合并结果重新 normalize 为 GraphIR；不得 patch runtime object。
+
+### 8.1 入口
+
+| 入口 | 用法 | 场景 |
+|---|---|---|
+| `x:extends` | `x:extends="/path/base.stream.xml"` | 显式继承任意基础管线 |
+| `_delta/<layer>/` | 同路径 delta + `x:extends="super"` | 分层覆盖产品管线 |
+
+`default` 层自动激活；其他层通过 `nop.core.vfs.delta-layer-ids=<layer>` 显式启用。
+
+### 8.2 合并语义
+
+- 同 id transform/edge：delta 属性覆盖 base，未指定属性继承。
+- 新 id：追加。
+- `x:override="remove"`：删除。
+- `x:override="replace"`：整体替换。
+- 顶层非 keyed 配置按元素/属性覆盖。
+
+### 8.3 Fingerprint 与 Delta
+
+Delta 不维护独立指纹。合并后的 DSL 必须 normalize 为 GraphIR，并计算统一的 `GraphIRFingerprint`：
+
+- 节点、边、分区、keying、窗口、状态 schema、CEP pattern 结构、participant/commit protocol 等 hashFace 字段变化会改变指纹。
+- bean 名、xpl 源码、checkpoint interval、TTL 与流控调优参数是否参与哈希，严格按 `graph-ir-and-builder-design.md` §3.3，不得另行解释。
+- 同一入口内的等价语法，或显式共享 id/bean/source 引用的跨入口 fixture，必须生成逐字节相等的 canonical JSON。不同合法身份命名的等价作业只要求 GraphIR 类型、规范化结构语义与业务结果一致，不要求完整 JSON 逐字节相同。Java API 使用显式 uid 或稳定调用路径派生 id，显示名不参与身份。
+- fingerprint 相等不代表业务实现相同；逻辑变更的显式迁移与恢复兼容由独立迁移策略处理。
+
+## 9. 多后端适配
+
+同一 GraphIR 可由不同 DeploymentPlanProvider 装配：
+
+- LOCAL：GraphExecutionPlan + TaskExecutor；
+- DISTRIBUTED：IStreamExecutionDispatcher + JobCoordinator/TaskManager；
+- 其他后端：必须实现相同 Provider、能力声明、状态与 checkpoint 契约。
+
+后端选择不得改变 GraphIR 语义；不支持的能力 typed fail。
+
+## 10. 文件组织
+
+```text
 _nop/schema/stream/
-├── stream.xdef          # 主元模型
-├── pattern.xdef         # CEP 模式元模型（由 `<patterns>` 内联引用，或外部 .cep.xml 引用）
-└── resource-spec.xdef   # 资源规格元模型
+├── stream.xdef
+├── pattern.xdef
+└── resource-spec.xdef
 
 application/
-├── pipeline.stream.xml  # 流处理管线定义
+├── pipeline.stream.xml
 ├── patterns/
 │   ├── rapid-transaction.cep.xml
 │   └── account-takeover.cep.xml
 └── _delta/
     └── prod/
-        └── pipeline.stream.xml  # 生产环境差量定制
+        └── pipeline.stream.xml
 ```
+
+## 11. 关联设计
+
+| 主题 | 文档 |
+|---|---|
+| GraphIR、normalize、指纹、Provider | `graph-ir-and-builder-design.md` |
+| DataStream API 与核心算子 | `core-design.md` |
+| 图模型与执行引擎 | `graph-model-design.md` |
+| Checkpoint 与恢复 | `checkpoint-design.md` |
+| CEP | `cep-design.md` |
+| 提交前校验 | `pre-submit-validation-design.md` |
