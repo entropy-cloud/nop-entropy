@@ -16,6 +16,7 @@ import io.nop.stream.runtime.protocol.RemotePipelineSpec;
 import io.nop.api.core.time.CoreMetrics;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -275,6 +276,15 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
      * benefit of the doubt).
      */
     private final Map<String, Long> subtaskLiveness = new ConcurrentHashMap<>();
+
+    /**
+     * WI6 节点替换恢复（fenced-rotation 专项）：各节点部署 assignment 时的进程实例 id。
+     * 同名节点重启产生新 instanceId——detectFailures 比对现役实例 id 与部署时记录，
+     * 不一致 = 节点已被替换（续租掩蔽了租约过期）→ NODE_FAILURE 触发恢复与
+     * fencing rotation。惰性播种：无记录的已部署节点在首次观察到时记录现值
+     * （coordinator 重启不产生假触发）。
+     */
+    private final Map<String, String> deployedInstanceByNode = new ConcurrentHashMap<>();
 
     /**
      * REG-02 (plan366-regression audit): liveness keys of subtasks whose
@@ -1571,8 +1581,10 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
         try {
             List<NodeInfo> activeNodes = clusterRegistry.getActiveNodes();
             Set<String> activeNodeIds = new HashSet<>();
+            Map<String, String> activeInstanceByNode = new HashMap<>();
             for (NodeInfo node : activeNodes) {
                 activeNodeIds.add(node.getNodeId());
+                activeInstanceByNode.put(node.getNodeId(), node.getInstanceId());
             }
 
             // Check if any assigned node has gone down (node-level lease detection,
@@ -1580,12 +1592,31 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
             boolean nodeFailureDetected = false;
             for (List<TaskAssignment> assignments : taskAssignmentMap.values()) {
                 for (TaskAssignment assignment : assignments) {
-                    if (!activeNodeIds.contains(assignment.getNodeId())) {
+                    String assignedNode = assignment.getNodeId();
+                    if (!activeNodeIds.contains(assignedNode)) {
                         LOG.warn("Node {} (assigned to {}/{}) has expired lease",
-                                assignment.getNodeId(),
+                                assignedNode,
                                 assignment.getVertexId(),
                                 assignment.getSubtaskIndex());
                         nodeFailureDetected = true;
+                    } else {
+                        // WI6 节点替换恢复：节点活着但进程实例 id 与部署时记录不同
+                        // = 同名进程已被替换（重启续租掩蔽了租约过期）——同样按节点
+                        // 失败处理，触发恢复与 fencing rotation。
+                        String deployed = deployedInstanceByNode.get(assignedNode);
+                        String current = activeInstanceByNode.get(assignedNode);
+                        if (deployed != null && current != null && !deployed.isEmpty()
+                                && !current.isEmpty() && !deployed.equals(current)) {
+                            LOG.warn("Node {} was replaced (deployedInstance={}, currentInstance={}) "
+                                            + "— lease renewal masked the expiry; triggering node "
+                                            + "replacement recovery",
+                                    assignedNode, deployed, current);
+                            nodeFailureDetected = true;
+                        } else if (deployed == null && current != null && !current.isEmpty()) {
+                            // 惰性播种：首次观察到已部署节点时记录现值（coordinator
+                            // 重启/初始部署不产生假触发）
+                            deployedInstanceByNode.put(assignedNode, current);
+                        }
                     }
                 }
             }
@@ -2026,6 +2057,16 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
         long now = clock.getAsLong();
         for (AssignmentPlanner.AssignmentDispatch d : dispatches) {
             deployIssuedAtMs.put(livenessKeyOf(d.taskAssignment), now);
+        }
+        // WI6 节点替换恢复：部署时记录目标节点当时的进程实例 id
+        try {
+            for (NodeInfo node : clusterRegistry.getActiveNodes()) {
+                if (node.getInstanceId() != null && !node.getInstanceId().isEmpty()) {
+                    deployedInstanceByNode.put(node.getNodeId(), node.getInstanceId());
+                }
+            }
+        } catch (Exception e) {
+            LOG.debug("Failed to capture node instance ids at deploy; lazy seeding covers it", e);
         }
     }
 
