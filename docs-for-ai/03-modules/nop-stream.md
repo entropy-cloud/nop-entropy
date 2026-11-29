@@ -38,6 +38,8 @@ GraphIR/Provider 已是当前装配与执行消费模型，但以下产品契约
 1. **CEP × RocksDB 状态后端组合当前不可用**：CEP 的 SharedBuffer Lockable 结构不可 JSON 序列化，CEP 生产使用限 Memory 状态后端。
 2. **`MemoryBudget` / `MemoryBudgetMonitor` 为 RECORD-ONLY、NOT ENFORCED**：不构成容量硬保证；live 内存边界由 `EdgeConfig` 逐边容量（queueCapacity/receiveWindowBytes）与 LOCAL 池守卫（如 `nop.stream.local.await-completion-timeout-ms`）承载（详见「并发契约」节的规模与内存包络条目）。
 3. **SUSPEND 恢复的 `SKIP_GAP` 数据策略当前仅支持 `CollectionReplayableSource`**：其余 REPLAYABLE source 恢复即 typed 拒绝（详见「SUSPEND 数据语义」节）。
+4. **CEP `bufferedEvents` 计数在 restore 后从 0 起算**：该计数器为 transient，不低计恢复的 event-queue backlog（守卫弱化非误杀；match-buffer 超限 fail-fast 的观测口径在恢复后仅覆盖新到事件）（CepOperator.java:206-209）。
+5. **CEP elementQueue 单桶同质性假设**：容器值快照按首元素类名记录元素类型（`ContainerValueCodec.encode` 单类型启发式）；单 pattern 单 IN 类型下成立，多态/异构桶内非首元素恢复降级 JSON-native + WARN（不保证逐元素类型）。
 
 ## 定时器异常语义（fail-fast）
 

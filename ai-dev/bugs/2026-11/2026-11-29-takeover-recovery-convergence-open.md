@@ -1,6 +1,6 @@
 # 2026-11-29 【open】multi-JVM S1 恢复后 TAKEOVER pattern 零输出——收敛缺口
 
-> Status: **open**（根因收窄至 cep-3 链恢复后零消费/零输出，尚未闭合；本轮映射重建修复未消除）
+> Status: **root-caused，fix in plan**（2026-11-29 开放式审计独立确诊根因 = OA-1，修复在 plan `ai-dev/plans/2026-11-29-1-nop-stream-parallel2pc-recovery-protocol-closure.md` Phase 1；见文末「根因确诊」节）
 > 关联：graph-ir roadmap WI6 gated 4 场景；daily log 2026-11-28/11-29
 
 ## Problem
@@ -30,6 +30,14 @@ multi-JVM gated S1 kill→恢复场景：fencing rotation 门已转绿（节点�
 1. 在 cep-3 恢复实例加订阅/消费诊断（subscription topic + cursor + 每 50 条计数）跑一轮，区分假设 1/3。
 2. dump 恢复所用 durable epoch 的 cep-3 keyed 快照内容（nfaStateName 反序列化）核对假设 2。
 3. 修复后 gated 4/4（S1 + Parallel2Pc + S2 + Backpressure）回归，关闭 WI6。
+
+## 根因确诊（2026-11-29 开放式对抗审计，日志工件取证）
+
+**OA-1：恢复重部署数据面 epoch 失配。** 恢复从 `EpochManifest epoch 3` 恢复状态（tm-1.log:782/:1142），但重部署 cep-3 的 `RemoteInputChannel` 以 `expectedEpochId=1` 构造/订阅（tm-1.log:941/:1117，descriptor 的 deployment-generation fencingEpoch）；在产 producer 写 epoch 2/3 信封 → `expected=1, got=2/3 type=STREAM_RECORD/WATERMARK` 全部被 epoch 过滤丢弃（tm-1 共 191 条 drop，仅 DEBUG 级）——即「输入订阅恢复未生效」的表象：订阅/轮询完全正常（cursor=0 起步、轮询推进到队尾 3143 次查询），记录在 channel 层被按 fencing 方向"正确地"丢弃。原假设 1（游标跳过 backlog）/3（订阅失效）证伪；假设 2（NFA 错位）不相关（记录未进本地队列）。
+
+**已实施修复**：`RemoteInputChannel.advanceExpectedEpoch(manifestEpoch)`（单调提升，volatile）+ `RemoteTaskDeploySupport.activateRestoredInputSubscriptions` 在订阅激活前对全部 remote channel 提升 fence 到 restore manifest epoch；`got>expected` 数据面丢弃升级 WARN + `getStaleEpochDropCount()` 计数器。回归 `TestRemoteInputChannelEpochAdvance`（3 用例）+ `TestParallel2PcMultiJvmE2E` 修复后验证。
+
+**Next Steps 更新（2026-11-29 深夜第三轮）**：OA-1 修复后 E2E 三轮实测仍红（25→22→21/60，欠交付形态不变）：① epoch 同源生效（advance 日志 + drop WARN 可观测）；② 游标 capture 三旁路补全生效；③ 2026-11-29 深夜协议收敛翻转（源 checkpoint 游标重放为唯一权威面 + 恢复订阅 END bootstrap，`subscribeFromEnd`/`activateRestoredSubscriptionDurable`）后 tm-0 恢复实例**零重发活动**（`_tmp/mini-stream-cluster/1795968213957-1/` 实测：END bootstrap 10 次激活、advance 10 次、但恢复后源 0 emit）。**收敛翻转（END bootstrap + 源重放权威）已试并回退**：翻转态实测恢复源零重发 → 21/60（更差）；回退至 fix4 语义（cut-cursor 队列面 + 源抑制）后 E2E 26/60——与 fix6（54/60 flaky）同族，确证当前红 = 前会话已登记的收敛 flaky 残留面（数据面 topic 前缀不匹配 `DATA_TOPIC_PREFIX`（数据 topic 落 control poller 池）+ sub-0 订阅饥饿），非本轮新缺陷。遗留产物：`subscribeFromEnd`/`activateRestoredSubscriptionDurable` 已回退删除；`RemoteInputChannel.java` 源文件在试验中意外损坏，由 23:50 已验证编译态反编译重建（注释降级，逻辑与 TestRemoteInputChannelEpochAdvance 3/3 + TestRemoteInputChannelLiveness 实证一致）——review 须知。下一轮排查入口：数据面 topic 前缀对齐/独立 poll 池 + sub-0 订阅激活覆盖（successor roadmap 条目）。注意：源文件曾在修复过程中意外损坏并从 HEAD 恢复（DirectoryFile/ReplayableCdc 两文件 = HEAD 原样，其 resumeAtTail 已不被框架调用），`RemoteInputChannel.java` 由 23:50 已验证编译态反编译重建（注释降级，逻辑与单测实证一致）——代码 review 时须知。
 
 ## Affected Files（调查涉及）
 

@@ -28,7 +28,7 @@ FROM TUMBLE(orders.ts, INTERVAL 5 SECOND) WHERE amount > 0 GROUP BY item]]></sou
 - **sql 文本**：EQL 语法（与 ORM 同一 parser，单一口径）；CDATA 内嵌。
 - **sinkBean**：产物 sink 绑定的 `SinkFunction` bean 名——应用需在 beans 中注册该 bean。`<sql>` 必须是模型的唯一内容（与其他 transforms/edges 并存即 fail-fast）；查询的 FROM 表名即 source 的 **bean 名**（应用以表名注册数据源 bean）。
 - **顶层唯一约束**：`<sql>` 是 model generator，必须为模型唯一内容，与其他 transforms/edges/`<sqlTransform>` 并存时 fail-fast；这不排除已放行的 `<sqlTransform>` 变换顶点。两类声明最终都必须产出 GraphIR，XML/XNode 只是声明编译产物，不是第二套 canonical 模型。
-- **canonical 展开机制与边界**：`IrStreamLauncher` 在 normalize 前调用 `SqlIrExpander.expand`，经 `ISqlStreamCompiler` SPI 把声明编译为 XNode，再由 `StreamModelNormalizer` 产出 GraphIR；不回读 XML 文本。`<sql>` 已通并有 IR E2E；`<sqlTransform>` 位于 `<transforms>` 内，而当前展开器只扫描 `<stream>` 直接子节点，因此 IR launch 仍 typed fail，只可使用 legacy `StreamModelDslBuilder` 路径，修复归 GraphIR WI9。classpath 无 nop-stream-sql 时 fail-fast（`nop.err.stream.invalid-arg`，错误文案点名 nop-stream-sql 模块）。
+- **canonical 展开机制与边界**：`IrStreamLauncher` 在 normalize 前调用 `SqlIrExpander.expand`，经 `ISqlStreamCompiler` SPI 把声明编译为 XNode，再由 `StreamModelNormalizer` 产出 GraphIR；不回读 XML 文本。`<sql>` 与 `<sqlTransform>` 的 IR 通路均已收口（GraphIR WI9，2026-11-29 实测复核）：`SqlIrExpander` 双面扫描 `<stream>` 直接子节点与 `<transforms>` 段内的 `<sqlTransform>` 声明（`SqlIrExpander.java:43-58`），fragment 拼接后走同一 normalize → GraphIR；IR launch E2E 见 `TestSqlTransformIrLaunchE2E` / `TestSqlTransformFragmentCompile` / `TestSqlTransformE2E`。legacy `StreamModelDslBuilder` 路径继续可用。classpath 无 nop-stream-sql 时 fail-fast（`nop.err.stream.invalid-arg`，错误文案点名 nop-stream-sql 模块）。
 
 ## 2. 纳入面与不支持清单
 
@@ -77,7 +77,7 @@ resolver.registerAsDefault();
 
 ## 6. 编程入口（模块内部）
 
-- `io.nop.stream.sql.compile.StreamSqlCompiler.compileSqlNode(...)` / `compileTransformNode(...)`：SQL 文本 → 声明节点 XNode，分别供 `SqlIrExpander` 展开 `<sql>` / `<sqlTransform>`，随后 normalize 为 GraphIR。`compileSqlNode` 的 IR 通路已验证；`compileTransformNode` 尚待展开器发现 `<transforms>` 内声明后的 IR E2E。
+- `io.nop.stream.sql.compile.StreamSqlCompiler.compileSqlNode(...)` / `compileTransformNode(...)`：SQL 文本 → 声明节点 XNode，分别供 `SqlIrExpander` 展开 `<sql>` / `<sqlTransform>`，随后 normalize 为 GraphIR。`compileSqlNode` 与 `compileTransformNode` 的 IR 通路均已验证（WI9 收口，`<sqlTransform>` 展开与 IR launch E2E 在案）。
 - `io.nop.stream.sql.compile.StreamSqlCompiler.compile(...)` 等 String 返回重载仅作迁移 wrapper；不得把其 XML 文本回读后构建的 Transformation 图当作第二 canonical 模型。IR 执行锚点为 `TestSqlIrLaunchE2E`。
 - 求值原语（WI9）：`io.nop.stream.sql.eval.StreamSqlExprCompiler`（标量子集 → StreamRecordEvaluator）、`StreamSqlAggregations`（五聚合 id 目录）。
 

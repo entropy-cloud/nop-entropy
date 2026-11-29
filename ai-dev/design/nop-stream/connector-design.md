@@ -501,8 +501,8 @@ Pulsar 支持事务，可实现 `TwoPhaseCommitSinkFunction` 提供 exactly-once
 |---|---|---|---|---|
 | `file`（source） | AT_LEAST_ONCE | PARALLEL | SPLIT_CURSOR_CHECKPOINT | `directoryPath`:STRING |
 | `message`（source） | AT_LEAST_ONCE（接口声明） | PARALLEL | NONE | `topic`:STRING, `messageService`:OBJECT(IMessageService) |
-| `debezium-cdc`（source） | REPLAYABLE | SINGLE_INSTANCE | OFFSET_CHECKPOINT | `config`:OBJECT(DebeziumConfig) |
-| `batch-loader`（source） | AT_LEAST_ONCE（声明） | PARALLEL | OFFSET_CHECKPOINT（发射计数） | `loaderProvider`:OBJECT(IBatchLoaderProvider)；可选 `batchSize`:INT |
+| `debezium-cdc`（source） | REPLAYABLE | ~~SINGLE_INSTANCE~~ → **PARALLEL**（superseded：R2 例外撤销，表=split；见 owner doc 矩阵） | OFFSET_CHECKPOINT | `config`:OBJECT(DebeziumConfig) |
+| `batch-loader`（source） | AT_LEAST_ONCE（声明） | ~~PARALLEL~~ → **SINGLE_INSTANCE**（superseded：R5-CON-05 单写入者 + `ParallelismCheckable` 部署期 fail-fast；见 owner doc 矩阵） | OFFSET_CHECKPOINT（发射计数） | `loaderProvider`:OBJECT(IBatchLoaderProvider)；可选 `batchSize`:INT |
 | `file`（sink） | TWO_PHASE_COMMIT | PARALLEL | TWO_PHASE_PENDING_COMMITS | `outputDir`:STRING；可选 `charset`:STRING |
 | `message`（sink） | AT_LEAST_ONCE（声明） | PARALLEL | NONE | `topic`:STRING, `messageService`:OBJECT(IMessageService) |
 | `jdbc-2pc`（sink） | TWO_PHASE_COMMIT | PARALLEL | TWO_PHASE_PENDING_COMMITS | `jdbcTemplate`:OBJECT(IJdbcTemplate), `tableName`:STRING, `columns`:STRING_LIST, `recordMapper`:OBJECT(Function)；可选 `querySpace`:STRING, `ledgerTableName`:STRING |

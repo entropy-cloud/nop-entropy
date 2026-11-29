@@ -15,7 +15,8 @@
 5. **CEP 的 durable schema 采用 live 物理 stateName**（`sharedBuffer-events` / `sharedBuffer-entries-with-lockable-edges` / `sharedBuffer-events-count` / `nfaStateName` / `eventQueuesStateName` / `cep-current-watermark` / `cep-event-time-timers` / `cep-key-class`；另新增 `cep-event-class`），不重命名；逻辑 family 名只作文档别名。若未来必须改名，必须提供 alias 映射与"快照中存在但本作业未声明 state"的 fail-fast。
 6. **用户类型可用性是一等契约**：类名白名单按三套配置面分开（v3 状态 codec / v2 legacy Java 状态 / 传输），不复用较宽的 Java 反序列化 baseline；写侧与读侧对称；容器元素类型在写侧也校验；显式注册 codec 视为受信代码，平台只对内置 codec 提供强制过滤。
 7. **后端编码能力显式化**：状态后端的 `IStateEncodingCapability` 声明 `json` / `binary` / `custom` / `derived-rebuild` 支持；执行层的 `StreamBackendCapability` 保持独立，不混用。CEP 需要的编码能力被满足后，Memory 与 RocksDB 对 CEP 必须同时可用。
-8. **格式版本单点推进**：`CheckpointFormatVersions.CURRENT_FORMAT_VERSION` 由 2 升到 3；v3 只写新格式，v2 只读兼容。读取分派先看 manifest `stateFormatVersion`：v2 再按 stateName/family 选择 legacy 或 JSON reader（`__java_bytes__` 仅 legacy reader 内部格式校验），v3 按 per-state `codecId` 分派；不得以 payload 内容触发 Java 反序列化。降级不承诺（旧引擎读 v3 必须 typed reject）。
+8a. **v2 legacy 容器值编码的已知限制（2026-11-29 审计登记）**：`ContainerValueCodec` 按每层**首元素类名**记录元素类型（单类型启发式）——异构容器（混合类型/多态子类）不保证逐元素类型恢复，非首元素恢复降级 JSON-native + WARN；用户 Map 数据含保留键（`nopContainerType`/`nopItems` 等 wrapper 键）存在协议碰撞面。v3 codec（per-state `codecId` + 显式元素类型）是消除该限制的路径，v2 不另行修补。
+9. **格式版本单点推进**：`CheckpointFormatVersions.CURRENT_FORMAT_VERSION` 由 2 升到 3；v3 只写新格式，v2 只读兼容。读取分派先看 manifest `stateFormatVersion`：v2 再按 stateName/family 选择 legacy 或 JSON reader（`__java_bytes__` 仅 legacy reader 内部格式校验），v3 按 per-state `codecId` 分派；不得以 payload 内容触发 Java 反序列化。降级不承诺（旧引擎读 v3 必须 typed reject）。
 
 ---
 
