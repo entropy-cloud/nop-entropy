@@ -79,7 +79,7 @@
 
 `JdbcTwoPhaseCommitSink` 的 epoch 台账表**默认表名为 `stream_epoch_ledger_v2`**，DDL 主键为**三元复合键 `(sink_namespace, epoch_id, subtask_id)`**（幂等提交守卫的载体，DDL 由 `getLedgerTableDDL()` 提供）：
 
-- `sink_namespace` = 部署期任务身份 `jobId|vertexId`（经 `copyForSubtask(TaskLocation)` 身份管道注入）。同库多条 sink 支路（不同 vertex）、跨作业共库不再互踩幂等守卫——修复前键 `(epoch_id, subtask_id)` 缺命名空间，同作业双写支路的第二条会被第一条的账本行**静默挡写（数据丢失）**。未走部署管道（直接构造、无任务身份）时回退用目标数据表名作 namespace。
+- `sink_namespace` = 部署期任务身份 `jobId|vertexId`（经 `StreamSinkOperator.provider()` 在 subtask setup 时调用 `forTaskLocation(TaskLocation)` 注入；缺省实现委派 `forSubtaskIndex(int)`）。同库多条 sink 支路（不同 vertex）、跨作业共库不再互踩幂等守卫——修复前键 `(epoch_id, subtask_id)` 缺命名空间，同作业双写支路的第二条会被第一条的账本行**静默挡写（数据丢失）**。未走部署管道（直接构造、无任务身份）时回退用目标数据表名作 namespace。
 - **升级行为（响亮自洽，无静默混用）**：旧表（3 列 `stream_epoch_ledger` 或更早单列表）**不迁移、不读**；本版本首次部署 `initializeLedgerTable()` 直接建全新 `stream_epoch_ledger_v2`，幂等守卫历史从零开始（首次恢复窗口内若恰有 durable-未提交 epoch，将重提交——只影响首个 epoch 一次，非静默）。旧表可手工 DROP（只丢台账行，不丢业务数据）。
 - 显式配置 `ledgerTableName` 的部署：配置名按原样使用，但本版本写入的 DDL/查询已是 4 列 v2 形状——指向旧 3 列表会在首次写入时**响亮失败**（column not found），须改配置指向新表或按 v2 DDL 重建。
 
