@@ -102,6 +102,63 @@ class TestStreamModelNormalizer {
                         + "normalize must produce byte-identical IR");
     }
 
+    /** WI6 keyBy 扇出 canonical 契约：扇出按 downstream 节点 id 排序（首边保留
+     * 原 id），声明边序重排不改变 canonical JSON；X→keyBy 物理边的边级元数据
+     * 完整保留到全部派生边；keyBy→consumer 边上的边级元数据 typed fail。 */
+    @Test
+    void keyByFanOutIsCanonicalAndMetadataIsPreserved() {
+        String fanOutXml = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <transforms>
+                    <source id="src">
+                      <source><![CDATA[ctx.emit(1)]]></source>
+                    </source>
+                    <keyBy id="k1" keyExpr="event.key"/>
+                    <map id="mB" parallelism="1"><source><![CDATA[event]]></source></map>
+                    <map id="mA" parallelism="1"><source><![CDATA[event]]></source></map>
+                    <sink id="outB"><source><![CDATA[collect(event)]]></source></sink>
+                    <sink id="outA"><source><![CDATA[collect(event)]]></source></sink>
+                  </transforms>
+                  <edges>
+                    <edge id="e1" from="src" to="k1" queueCapacity="100"/>
+                    <edge id="e2" from="k1" to="mB"/>
+                    <edge id="e3" from="k1" to="mA"/>
+                    <edge id="e4" from="mB" to="outB"/>
+                    <edge id="e5" from="mA" to="outA"/>
+                  </edges>
+                </stream>
+                """;
+        GraphIR ir = StreamModelNormalizer.normalize(parseXml(fanOutXml));
+
+        var byId = new java.util.HashMap<String, io.nop.stream.core.model.graph.GraphStream>();
+        ir.getStreams().forEach(s -> byId.put(s.getId(), s));
+        assertEquals("mA", byId.get("e1").getToOperator(),
+                "first fan-out edge (original id) targets the smallest downstream id");
+        assertEquals("mB", byId.get("e1@mB").getToOperator(),
+                "derived edge id = original id + @ + downstream id");
+        for (String id : new String[]{"e1", "e1@mB"}) {
+            assertEquals(100, byId.get(id).getQueueCapacity(),
+                    "edge metadata must be preserved on derived edge " + id);
+            assertEquals("HASH", byId.get(id).getPartitioning().getType());
+            assertEquals("event.key", byId.get(id).getPartitioning().getKeyExpr());
+        }
+
+        String reordered = fanOutXml.replace(
+                "<edge id=\"e2\" from=\"k1\" to=\"mB\"/>\n                    <edge id=\"e3\" from=\"k1\" to=\"mA\"/>",
+                "<edge id=\"e3\" from=\"k1\" to=\"mA\"/>\n                    <edge id=\"e2\" from=\"k1\" to=\"mB\"/>");
+        GraphIR ir2 = StreamModelNormalizer.normalize(parseXml(reordered));
+        assertEquals(ir.toCanonicalJson(), ir2.toCanonicalJson(),
+                "declaring the keyBy→consumer edges in a different order must not "
+                        + "change the canonical JSON");
+
+        String ambiguous = fanOutXml.replace(
+                "<edge id=\"e2\" from=\"k1\" to=\"mB\"/>",
+                "<edge id=\"e2\" from=\"k1\" to=\"mB\" queueCapacity=\"7\"/>");
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(ambiguous)));
+        assertTrue(ex.getMessage().contains("queueCapacity"));
+    }
+
     /** pin 3: keyBy 不成为节点；下游节点获得 keying；合并边分区为 HASH。 */
     @Test
     void keyByIsFlattenedIntoEdgeAndKeying() {

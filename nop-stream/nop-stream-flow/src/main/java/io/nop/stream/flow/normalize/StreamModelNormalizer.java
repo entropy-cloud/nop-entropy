@@ -154,6 +154,9 @@ public final class StreamModelNormalizer {
         final Map<String, String[]> resolvedEdges = new LinkedHashMap<>();
         /** 摊平边 id → HASH keyExpr（仅 keyBy 摊平产生的边有值）。 */
         final Map<String, String> resolvedKeyExprs = new LinkedHashMap<>();
+        /** 摊平边 id → 承载其边级元数据的声明边 XNode（WI6 canonical：派生边继承
+         * X→keyBy 物理边的元数据）。 */
+        final Map<String, XNode> resolvedEdgeMeta = new LinkedHashMap<>();
         /** 虚拟 <window> 构建点：消费 transform id → 内联 WindowSpec（window 不成为节点）。 */
         final Map<String, io.nop.stream.core.model.graph.WindowSpec> virtualWindowSpecs =
                 new LinkedHashMap<>();
@@ -332,52 +335,89 @@ public final class StreamModelNormalizer {
      * 分区语义无分裂。
      */
     private static void collapseKeyBy(NormalizeCtx ctx) {
-        // keyBy id → 有序下游 transform 列表（edge 文档序，去重）
-        Map<String, List<String>> keyByDownstream = new LinkedHashMap<>();
+        // keyBy id → 下游 transform 集合（TreeSet：WI6 canonical 契约——扇出按
+        // downstream 节点 id 确定性排序展开，声明边序重排不改变 canonical JSON）
+        Map<String, java.util.TreeSet<String>> keyByDownstream = new LinkedHashMap<>();
         ctx.edges.forEach((id, e) -> {
             String from = e.attrText("from");
             String to = e.attrText("to");
             if (ctx.keyByExprs.containsKey(from)) {
-                List<String> downs = keyByDownstream.computeIfAbsent(from,
-                        k -> new ArrayList<>());
-                if (!downs.contains(to))
-                    downs.add(to);
+                keyByDownstream.computeIfAbsent(from, k -> new java.util.TreeSet<>()).add(to);
             }
         });
 
+        // X→keyBy 上游边按边 id 排序处理（多上游 keyBy 的展开确定性；常规单上游无影响）
+        List<String> fanOutEdgeIds = new ArrayList<>();
+        List<String> plainEdgeIds = new ArrayList<>();
+        List<String> keyByConsumerEdgeIds = new ArrayList<>();
         ctx.edges.forEach((id, e) -> {
-            String from = e.attrText("from");
             String to = e.attrText("to");
+            String from = e.attrText("from");
             if (ctx.keyByExprs.containsKey(to)) {
-                // X→keyBy：按 keyBy 的每个下游展开为 HASH 摊平边
-                List<String> downs = keyByDownstream.get(to);
-                if (downs == null || downs.isEmpty())
-                    throw new IllegalArgumentException("normalize: keyBy " + to
-                            + " has no outgoing edge");
-                String keyExpr = ctx.keyByExprs.get(to);
-                for (int i = 0; i < downs.size(); i++) {
-                    String down = downs.get(i);
-                    String edgeId = i == 0 ? id : id + "@" + down;
-                    if (i > 0 && ctx.edges.containsKey(edgeId))
-                        throw new IllegalArgumentException("normalize: derived edge id "
-                                + edgeId + " collides with an existing edge");
-                    ctx.resolvedEdges.put(edgeId, new String[]{from, down});
-                    ctx.resolvedKeyExprs.put(edgeId, keyExpr);
-                }
+                fanOutEdgeIds.add(id);
             } else if (ctx.keyByExprs.containsKey(from)) {
-                // keyBy→Y 边本身丢弃（并入上游展开边）。E3 R2 M2 (WI8)：该边上声明的
-                // 非 FORWARD 分区会被静默丢弃——typed reject，绝不静默降级
-                String declared = e.attrText("partition", "FORWARD");
-                if (!"FORWARD".equalsIgnoreCase(declared)) {
-                    throw new IllegalArgumentException("normalize: edge " + id
-                            + " (" + from + " -> " + to + ") declares partition=" + declared
-                            + " on a keyBy→consumer edge — keyBy 摊平强制 HASH+keyExpr，"
-                            + "声明的分区被静默丢弃属文法错误");
-                }
+                keyByConsumerEdgeIds.add(id);
             } else {
-                ctx.resolvedEdges.put(id, new String[]{from, to});
+                plainEdgeIds.add(id);
             }
         });
+        java.util.Collections.sort(fanOutEdgeIds);
+
+        for (String id : fanOutEdgeIds) {
+            XNode e = ctx.edges.get(id);
+            String from = e.attrText("from");
+            String to = e.attrText("to");
+            // X→keyBy：按 keyBy 的每个下游展开为 HASH 摊平边（downstream id 序，
+            // 首边保留原 id，派生 id 冲突 fail-fast）
+            java.util.TreeSet<String> downs = keyByDownstream.get(to);
+            if (downs == null || downs.isEmpty())
+                throw new IllegalArgumentException("normalize: keyBy " + to
+                        + " has no outgoing edge");
+            String keyExpr = ctx.keyByExprs.get(to);
+            int i = 0;
+            for (String down : downs) {
+                String edgeId = i == 0 ? id : id + "@" + down;
+                if (i > 0 && ctx.edges.containsKey(edgeId))
+                    throw new IllegalArgumentException("normalize: derived edge id "
+                            + edgeId + " collides with an existing edge");
+                ctx.resolvedEdges.put(edgeId, new String[]{from, down});
+                ctx.resolvedKeyExprs.put(edgeId, keyExpr);
+                // WI6 canonical 契约：边级元数据完整保留——派生边继承 X→keyBy
+                // 物理边的元数据声明（该边才是真实数据边）
+                ctx.resolvedEdgeMeta.put(edgeId, e);
+                i++;
+            }
+        }
+        for (String id : keyByConsumerEdgeIds) {
+            XNode e = ctx.edges.get(id);
+            String from = e.attrText("from");
+            String to = e.attrText("to");
+            // keyBy→Y 边本身丢弃（并入上游展开边）。E3 R2 M2 (WI8)：该边上声明的
+            // 非 FORWARD 分区会被静默丢弃——typed reject，绝不静默降级
+            String declared = e.attrText("partition", "FORWARD");
+            if (!"FORWARD".equalsIgnoreCase(declared)) {
+                throw new IllegalArgumentException("normalize: edge " + id
+                        + " (" + from + " -> " + to + ") declares partition=" + declared
+                        + " on a keyBy→consumer edge — keyBy 摊平强制 HASH+keyExpr，"
+                        + "声明的分区被静默丢弃属文法错误");
+            }
+            // WI6 canonical 契约：keyBy→consumer 边上的边级元数据在扇出中无法唯一
+            // 归属（N 条派生边共享同一声明即歧义）——typed reject，不静默丢弃
+            for (String meta : new String[]{"outputTag", "flowControlPolicy",
+                    "queueCapacity", "receiveWindow", "packetSize"}) {
+                if (e.attrText(meta) != null) {
+                    throw new IllegalArgumentException("normalize: edge " + id
+                            + " (" + from + " -> " + to + ") declares " + meta
+                            + " on a keyBy→consumer edge — fan-out 展开为 N 条 HASH 派生边，"
+                            + "边级元数据无法唯一归属；请声明在 X→keyBy 物理边上");
+                }
+            }
+        }
+        for (String id : plainEdgeIds) {
+            XNode e = ctx.edges.get(id);
+            ctx.resolvedEdges.put(id, new String[]{e.attrText("from"), e.attrText("to")});
+            ctx.resolvedEdgeMeta.put(id, e);
+        }
     }
 
     // ==================== 虚拟 window 构建点 ====================
@@ -426,7 +466,9 @@ public final class StreamModelNormalizer {
 
     private static void buildStreams(NormalizeCtx ctx) {
         ctx.resolvedEdges.forEach((id, ft) -> {
-            XNode e = ctx.edges.get(id);
+            XNode e = ctx.resolvedEdgeMeta.get(id);
+            if (e == null)
+                e = ctx.edges.get(id);
             GraphStream s = new GraphStream();
             s.setId(id);
             s.setFromOperator(ft[0]);
@@ -441,12 +483,14 @@ public final class StreamModelNormalizer {
             } else {
                 p.setType(e.attrText("partition", "FORWARD"));
                 p.setKeyExpr(e.attrText("keyExpr"));
-                s.setOutputTag(e.attrText("outputTag"));
-                s.setFlowControlPolicy(e.attrText("flowControlPolicy"));
-                s.setQueueCapacity(attrIntOrNull(e, "queueCapacity"));
-                s.setReceiveWindow(attrIntOrNull(e, "receiveWindow"));
-                s.setPacketSize(attrIntOrNull(e, "packetSize"));
             }
+            // WI6 canonical 契约：边级元数据在所有边（含 keyBy 摊平派生边）上
+            // 完整保留——派生边继承 X→keyBy 物理边（resolvedEdgeMeta）的声明
+            s.setOutputTag(e.attrText("outputTag"));
+            s.setFlowControlPolicy(e.attrText("flowControlPolicy"));
+            s.setQueueCapacity(attrIntOrNull(e, "queueCapacity"));
+            s.setReceiveWindow(attrIntOrNull(e, "receiveWindow"));
+            s.setPacketSize(attrIntOrNull(e, "packetSize"));
             ctx.streams.add(s);
         });
     }
