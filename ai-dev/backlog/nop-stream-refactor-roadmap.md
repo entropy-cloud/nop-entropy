@@ -1,23 +1,23 @@
 # nop-stream 结构精简与整洁度重构 roadmap（refactor：注释/死代码/契约卫生/重复类/演示代码治理）
 
-> Status: draft（骨架评审中，未开始执行）
+> Status: active（2026-11-30 三轮独立审查收敛：R1 1B+4M、R2 4M 均已修复，R3 仅 Minor 放行）
 > Created: 2026-11-30
 > Source: 2026-11-29 深审三件套（`ai-dev/analysis/2026-11-29-nop-stream-deep-design-implementation-analysis.md`、`ai-dev/audits/2026-11-29-{deep,open}-audit-nop-stream.md`）+ 2026-11-30 全模块代码扫描（本次会话证据底账）+ `ai-dev/analysis/2026-06-30-nop-stream-code-audit.md` 残留项
 > Mission: nop-stream-refactor
-> Scope 边界: **本 roadmap 只承接结构性/整洁度问题**；恢复协议/一致性类归 `ai-dev/backlog/nop-stream-recovery-convergence-roadmap.md`（RC-1~5），巨型类拆分归 `ai-dev/backlog/nop-stream-r5-successors.md` RD-05，上一轮结构重构（已收口）见 `ai-dev/backlog/nop-stream-structure-refactor-roadmap.md`（标题易混，以此消歧）。上游 plan 状态一律以各 plan 文件内 Status 块为准，本文不转述。
+> Scope 边界: **本 roadmap 只承接结构性/整洁度问题**；恢复协议/一致性类归 `ai-dev/backlog/nop-stream-recovery-convergence-roadmap.md`（RC-1~5），巨型类拆分与块级重复/Stage-NN 注释家族归 `ai-dev/backlog/nop-stream-r5-successors.md`（RD-05/06/07/08/13），上一轮结构重构见 `ai-dev/backlog/nop-stream-structure-refactor-roadmap.md`（标题易混，以其收口宣告为准，以此消歧）。上游 plan/roadmap 状态一律以各文件内 Status 块为准，本文不转述。
 
 ## 证据底账（10–15 条载荷事实，每条带 file:line）
 
-1. `RemoteTaskDeploySupport.java:262-274` 重复 javadoc 整块 ×2；`PollingJdbcMessageService.java:93` 类声明缩进破坏；`SubtaskPlanBuilder.java:108-127` javadoc 位置漂移（AUD-7，plan 2026-11-29-4 pending，**本 roadmap 承接**）。
+1. `RemoteTaskDeploySupport.java`（~246-267/269-274，并行提交后行号漂移，执行时 grep 重锚）重复 javadoc 整块 ×2；`PollingJdbcMessageService.java:93` 类声明缩进破坏；`SubtaskPlanBuilder.java:108-127` javadoc 位置漂移（AUD-7，出处 `ai-dev/audits/2026-11-29-deep-audit-nop-stream.md:40`，无现存 plan owner，**本 roadmap 承接**）。
 2. `AbstractStreamOperator.java:348` 注释掉的代码行（`//this.latencyStats.reportLatency(marker);`）——扫描实证唯一确定的死代码行。
-3. `WatermarkEstimator.java:22-24` 整接口 `@Deprecated`（Stage 49 D1 defer，自述为 successor plan 保留类查找锚），main 无生产调用方（仅 `SourceReaderContext.java:13` 注释引用）——删除需先裁定推翻 Stage 49 defer（owner = source-side watermark successor 归属，见 RF-2）。
+3. `WatermarkEstimator.java:22-24` 整接口 `@Deprecated`（Stage 49 D1 defer，自述为 successor plan 保留类查找锚；defer 裁定原始出处 `ai-dev/plans/nop-stream-production/2026-08-04-0900-1-source-split-flip27.md:189` "Successor Required: yes"），main 无生产调用方（仅 `SourceReaderContext.java:13` 注释引用）——删除需先裁定推翻 Stage 49 defer（owner = source-side watermark successor 归属，见 RF-2）。
 4. `ISqlStreamCompiler.java:76/:104` 两个 `@Deprecated` default 兼容 wrapper：前者 javadoc 自述 XML 读回路径已移除，后者自述 WI37 兼容 overload；两者 `compileSql` 实际调用方均仅 test——删除 wrapper + 迁移 test。
 5. `MemoryBudget.java:34` `@Deprecated(since="8.42")` 是 R4-02 裁定的机械载体（javadoc 自述待 state-management design §9.2 executor 落地后解除），被 `DeploymentPlan.java:18/:85`、`DefaultDeploymentPlanProvider.java:59`、`DeploymentPlanGenerator.java:17/:45/:79` 正常使用；测试钉 `TestMemoryBudgetRecordOnlyDeclarationR402.java:36-37` 硬断言注解必须存在——**维持标记**，§9.2 executor 落地时解除。
 6. `MemoryStateBackend.java:93` / `RocksDBStateBackend.java:113` deprecated alias `getShardCount()`——核验调用方后删。
-7. ~~`CheckpointBarrierTracker` trim `barrierId-8` 魔数~~ **已由 plan 2026-11-29-1 Phase 3 消除**（裁定删除死代码 `cursorThroughBarrier` map + trim 魔数一并移除，代码 grep 零命中，勿重开）。
+7. ~~`CheckpointBarrierTracker` trim `barrierId-8` 魔数~~ **已由 plan 2026-11-29-1 Phase 3 消除**（裁定删除死代码 `cursorThroughBarrier` map + trim 魔数一并移除，代码零命中；`InputGate.java:1222` 残留一处注释级提及，RF-2 顺带清理，勿重开）。
 8. `CheckpointBarrierTracker.java:52` `INPUT_CHANNEL_CURSORS_KEY` 裸字符串跨层契约无注册表保护（WIP-7，仍开放）。
-9. 同名类 4 组：`WindowSpec`（core/operators vs core/model/graph，非拷贝但职责重叠 296 行）；`TimerService`（core/time @Deprecated vs cep/time）；`StreamModel`（core IR vs flow 生成模型，命名冲突易混）；`State`（cep/nfa vs core/common/state，语义不同）。
-10. `nop-stream-fraud-example` main 含演示/生成代码：`FraudDetectionDemo.java:54-86+`（System.out 驱动）、`util/MockTransactionGenerator`、`state/DemoKeyedStateStore`、`scenario/ReplayableCdcSourceFunction`；pom 24 个依赖，rocksdb 仅 `DemoKeyedStateStore` 一处引用。
+9. 同名类（均为命名/边界问题，非拷贝关系）：`WindowSpec` 实为 3 份（core/operators、core/model/graph、`StreamSqlCompiler.java:515` 嵌套 static class）；`TimerService`（core/time 为**活公共 API 非 deprecated**，javadoc 自述与 `InternalTimerService` 互补，见 `TimerService.java:26-32`；与 cep/time 版边界待澄清）；`StreamModel`（core IR vs flow 生成模型，命名冲突易混）；`State`（cep/nfa vs core/common/state，语义不同）。
+10. `nop-stream-fraud-example` main 含演示/生成代码：`FraudDetectionDemo.java:54-86+`（System.out 17 处）、`util/MockTransactionGenerator`、`state/DemoKeyedStateStore`、`scenario/ReplayableCdcSourceFunction`；pom 直接依赖 11 条（main 9 + test 2），rocksdb 仅 `DemoKeyedStateStore` 一处引用。
 11. `nop-stream-format-avro` main 仅 3 类——模块存续必要性待评估。
 12. 06-30 审计残留待核验：通配符 import 残留 1 文件；InputGate Optional 返回 raw null（旧 6 处，重构后位置待核）；硬编码值（InputGate 10ms parkNanos、TaskManager 心跳 5s/lease 15s）；6 处 UOE 桩（`forceNonParallel` 等）；runtime→cep 幽灵依赖。
 13. 交付卫生（过程项，RF-1 启动时以实时 git status 为准）：工作区可能混入 nop-stream 任务无关 diff；`nop-stream-fraud-example/MULTI_JVM_GATE` marker 常驻（AUD-4）。
@@ -29,7 +29,7 @@
 **承接**：注释/死代码清理、契约卫生（魔数/裸字符串/矛盾标记）、同名类收敛、演示代码治理、06-30 残留核验、交付卫生。
 
 **Non-Goals（显式排除，已有 owner）**：
-- 巨型类拆分（JobCoordinator 3161 / StreamModelDslBuilder 2917 / WindowOperator 2806 / CheckpointCoordinator 2424 等）→ RD-05（`nop-stream-r5-successors.md`）。
+- 巨型类拆分（JobCoordinator 3161 / StreamModelDslBuilder 2917 / WindowOperator 2806 / CheckpointCoordinator 2424 等）→ RD-05（`nop-stream-r5-successors.md`）；**代码块级重复**（executor 双实现 / 窗口 adapter / fraud-example ~50 行重复）→ RD-06/07/08；**Stage-NN 考古注释家族全量清理**（main 273 处/117 文件）→ RD-13。RF-2/RF-5 仅处理底账点名项，块级重复与 Stage-NN 家族归 successors 波次。
 - 恢复协议正确性/收敛 → RC-1~5（`nop-stream-recovery-convergence-roadmap.md`）；其中 DA-F5a/F5b、AUD-3/5/6、OA-6 注记、DA-CEP4 已被 RC-5 点名，本 roadmap 只链接不重复。
 - 性能优化（AUD-6 正则静态化等已归 RC-5；其余性能项有历史裁定）。
 - core 内部包级强连通（Flink 血统固有形态，已有裁定）。
@@ -40,10 +40,10 @@
 | WI | 内容 | 验收 | 状态 |
 |----|------|------|------|
 | RF-1 | 交付卫生：剔除工作区混入的 nop-ib diff（移回独立分支或 stash）；清 `MULTI_JVM_GATE` marker | git status 无 nop-stream 任务无关 diff | `todo` |
-| RF-2 | 注释与死代码清理批：底账 #1/#2/#4/#5/#6（重复 javadoc、缩进、注释代码行、ISqlStreamCompiler wrapper 删除 + test 迁移、deprecated alias 清理）；WatermarkEstimator（底账 #3）**先裁定是否推翻 Stage 49 defer**，推翻才删，否则登记 defer 维持 | 各文件 diff 零逻辑变化（编译 + 受影响模块测试绿）；删除项 grep 无调用方证据落档；MemoryBudget 仅链接 R4-02 裁定不改标记 | `todo` |
+| RF-2 | 注释与死代码清理批：底账 #1/#2/#4/#5/#6（重复 javadoc、缩进、注释代码行、ISqlStreamCompiler wrapper 删除 + test 迁移、deprecated alias 清理）；WatermarkEstimator（底账 #3）**先裁定是否推翻 Stage 49 defer**，推翻才删，否则登记 defer 维持。边界：仅处理底账点名项，Stage-NN 考古注释家族归 RD-13 | 各文件 diff 零逻辑变化（编译 + 受影响模块测试绿）；删除项 grep 无调用方证据落档；MemoryBudget 仅链接 R4-02 裁定不改标记 | `todo` |
 | RF-3 | 契约卫生批：`INPUT_CHANNEL_CURSORS_KEY`（底账 #8）入注册表/常量契约（barrierId-8 魔数已由 plan 2026-11-29-1 消除，勿重开） | 裸字符串消除 + 契约常量单一出处 + CheckpointBarrierTracker 相关测试绿 | `todo` |
-| RF-4 | 同名类收敛批：TimerService（删 deprecated core/time 版或核验 successor 归属）；WindowSpec 双份边界裁定（合并或 doc 澄清边界）；StreamModel/State 命名冲突裁定（rename 或 javadoc 澄清） | 每组出具裁定（代码收敛 or 边界 doc），Rename 类需全仓引用更新 + 编译测试绿 | `todo` |
-| RF-5 | fraud-example 治理：demo/gen 代码（底账 #10 清单）迁 test 或独立 sample 面；pom 依赖裁剪（rocksdb 等）；System.out 输出策略从 RF-7 裁定继承（Phase C 内 RF-7 先行） | main 仅留可复用示例模型代码；依赖清单有逐项存在理由 | `todo` |
+| RF-4 | 同名类收敛批（均先裁定后动码）：TimerService——core/time 为活 API 非 deprecated，**只做 cep/time 与 core/time 边界核验 + doc 澄清**，不删；WindowSpec 3 份边界裁定（合并或 doc 澄清）；StreamModel/State 命名冲突裁定（rename 或 javadoc 澄清） | 每组出具裁定（代码收敛 or 边界 doc），Rename 类需全仓引用更新 + 编译测试绿 | `todo` |
+| RF-5 | fraud-example 治理：demo/gen 代码（底账 #10 清单）迁 test 或独立 sample 面；pom 直接依赖（11 条）逐项裁剪核验（rocksdb 等）；System.out 输出策略从 RF-7 裁定继承（Phase C 内 RF-7 先行）；`MULTI_JVM_GATE` 为 untracked 文件按 untracked 清理（配合 RF-1）。边界：块级重复归 RD-08 | main 仅留可复用示例模型代码；依赖清单有逐项存在理由 | `todo` |
 | RF-6 | 06-30 残留核验批：底账 #12 全项逐条核验（wildcard import、InputGate raw null、硬编码值配置化/命名常量、UOE 桩实现或删除、runtime→cep 幽灵依赖） | 每条出具核验结论（修复 / 证据性关闭）落档 | `todo` |
 | RF-7 | launch/CLI 日志策略统一：底账 #14（不逐点改，先定策略：入口 stderr 保留 vs 统一 logger） | 策略裁定落档 + 按 strategy 执行 | `todo` |
 | RF-8 | format-avro 模块存续评估：3 类归并 connector/format 层 or 确认独立必要 | 裁定落档；若归并则模块删除 + 依赖面更新 | `todo` |
@@ -59,6 +59,10 @@
 - RF-2 中 WatermarkEstimator 删除与 MemoryBudget 处置均涉及既有裁定（Stage 49 D1 defer / R4-02）——删除或去标记前必须先推翻原裁定并登记 reversal owner，否则维持现状。
 - RF-4 rename 面波及全仓引用，需 grep 全引用 + 编译测试全绿；拿不准时降级为 doc 澄清。
 - 删除 @Deprecated 项前必须保留 grep 无调用方证据（防止文档/反射引用漏网）。
+
+## 执行约定
+
+- 底账行号为立项时快照，并行提交会漂移：**每个 WI 执行时先按类名 grep 重锚**，以实测为准。
 
 ## 复触发条件
 
