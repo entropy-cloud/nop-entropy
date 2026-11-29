@@ -790,6 +790,13 @@ public class JdbcTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
     @Override
     public TaskStateSnapshot saveState(long epochId) throws Exception {
         ensureInitialized();
+        // WI6 restored-epoch fence (plan 2591): a stale pre-kill barrier replayed at
+        // the recovered subtask must NOT move the post-restore buffer into
+        // pendingCommits[staleEpoch] — the coordinator's commit replay would pair
+        // that stale key with new data and the ledger guard would silently drop it.
+        if (isFencedEpoch(epochId)) {
+            return super.saveState(epochId);
+        }
         synchronized (currentBuffer) {
             if (!currentBuffer.isEmpty()) {
                 // CRA 8.43 R4-03 W-04 face 2 (C5-010): bound the pendingCommits

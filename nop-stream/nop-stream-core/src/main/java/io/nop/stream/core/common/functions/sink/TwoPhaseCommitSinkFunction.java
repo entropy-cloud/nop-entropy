@@ -44,6 +44,25 @@ public abstract class TwoPhaseCommitSinkFunction<IN> implements SinkFunction<IN>
      */
     private final Set<Long> inFlightCommits = ConcurrentHashMap.newKeySet();
 
+    /**
+     * WI6 gating defect fix: restored-epoch barrier fence (see
+     * {@link #restoreFromEpoch}). Epochs at or below this value are pre-kill
+     * history on THIS copy — their stale barriers must not snapshot post-restore
+     * records, and their replayed commit notifications must not touch pending
+     * state. {@code Long.MIN_VALUE} = no fence (fresh start).
+     */
+    private volatile long restoredEpochFence = Long.MIN_VALUE;
+
+    /** True when {@code epochId} is pre-kill history on this copy (fenced). */
+    protected boolean isFencedEpoch(long epochId) {
+        return epochId <= restoredEpochFence;
+    }
+
+    /** Package-private test/observability accessor for the fence value. */
+    long restoredEpochFence() {
+        return restoredEpochFence;
+    }
+
     protected TwoPhaseCommitSinkFunction() {
         this.pendingCommits = Collections.synchronizedMap(new TreeMap<>());
     }
@@ -186,6 +205,13 @@ public abstract class TwoPhaseCommitSinkFunction<IN> implements SinkFunction<IN>
     @Override
     @SuppressWarnings("unchecked")
     public void finishCommit(long epochId, boolean success) throws Exception {
+        // Restored-epoch fence: the coordinator's failed-commit retry replays
+        // pre-kill epochs at the recovered subtask; touching pending state for a
+        // fenced epoch would either no-op (correct) or pair a stale epoch id with
+        // post-restore data (the Parallel2Pc data-loss face).
+        if (isFencedEpoch(epochId)) {
+            return;
+        }
         Map<Long, Object> pending = getPendingCommits();
 
         if (success) {
@@ -273,6 +299,15 @@ public abstract class TwoPhaseCommitSinkFunction<IN> implements SinkFunction<IN>
      */
     @Override
     public void restoreFromEpoch(long epochId, TaskStateSnapshot state) throws Exception {
+        // WI6 gating defect fix (plan 2591 / Parallel2Pc drill): after an in-place
+        // recovery the upstream still replays PRE-KILL in-flight barriers (cpId
+        // 0..restoredEpoch). Without a fence those stale barriers snapshot the
+        // POST-restore records into pendingCommits[staleEpoch], and the
+        // coordinator's failed-commit retry then commits that key — the ledger
+        // guard sees the epoch as already committed and silently DROPS the new
+        // data (exactly-once loss). Everything at or below the restored epoch is
+        // pre-kill history: fenced out of snapshot/commit faces.
+        this.restoredEpochFence = epochId;
         Map<Long, Object> pending = getPendingCommits();
         if (pending != null && !pending.isEmpty()) {
             TreeMap<Long, Object> toCommit = new TreeMap<>();

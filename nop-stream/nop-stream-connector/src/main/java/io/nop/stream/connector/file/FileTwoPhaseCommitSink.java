@@ -398,6 +398,12 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      */
     @Override
     public TaskStateSnapshot saveState(long epochId) throws Exception {
+        // WI6 restored-epoch fence (plan 2591, mirrors the JDBC sink): stale
+        // pre-kill barriers replayed at the recovered subtask must not capture
+        // post-restore records into pendingCommits[staleEpoch].
+        if (isFencedEpoch(epochId)) {
+            return super.saveState(epochId);
+        }
         synchronized (currentBuffer) {
             int count = currentBuffer.size();
             if (count > 0) {
