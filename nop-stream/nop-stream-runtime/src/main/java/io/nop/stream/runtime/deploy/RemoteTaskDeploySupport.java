@@ -116,6 +116,53 @@ public final class RemoteTaskDeploySupport {
         CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(localPlan, jobId, pipelineId,
                 deployedGraph != null ? deployedGraph.getGraphIR() : null);
 
+        // WI6 恢复收敛专项：TM 侧重建 plan 的链可能小于实际部署的 invokable 链
+        // （carried JobGraph 的 provider-held 顶点不携带模板链）——此时 checkpoint
+        // 映射只覆盖链头（恢复期实证：index 0 正常、index 1 "No mapping found"
+        // 跳过 keyed 状态 → 恢复后 keyed 语义丢失）。以实际部署 invokable 的链为
+        // 权威，重写本 subtask 的映射（per-operator + keyed 标记 + 2PC 标记，
+        // 与 CheckpointPlanBuilder.collectSubtaskStates 同一形状）。
+        {
+            OperatorChain deployedChain = invokable.getOperatorChain();
+            java.util.List<io.nop.stream.core.execution.task.Subtask> planSubtasks =
+                    localPlan.getSubtasks(vertexId);
+            io.nop.stream.core.execution.task.Subtask target = null;
+            if (planSubtasks != null) {
+                for (io.nop.stream.core.execution.task.Subtask st : planSubtasks) {
+                    if (st.getTaskIndex() == subtaskIndex) {
+                        target = st;
+                        break;
+                    }
+                }
+            }
+            int planChainLength = 1;
+            if (target != null && target.getInvokable() != null
+                    && target.getInvokable().getOperatorChain() != null) {
+                java.util.List<StreamOperator<?>> planOps =
+                        target.getInvokable().getOperatorChain().getOperators();
+                planChainLength = planOps == null ? 0 : planOps.size();
+            }
+            java.util.List<StreamOperator<?>> deployedOps = deployedChain == null
+                    ? java.util.Collections.emptyList() : deployedChain.getOperators();
+            if (deployedOps.size() > planChainLength) {
+                TaskLocation location = new TaskLocation(jobId, pipelineId, vertexId, subtaskIndex);
+                java.util.List<OperatorStateMapping> authoritative =
+                        new java.util.ArrayList<>();
+                for (int i = 0; i < deployedOps.size(); i++) {
+                    StreamOperator<?> op = deployedOps.get(i);
+                    boolean is2pc = op instanceof io.nop.stream.core.operators.AbstractUdfStreamOperator
+                            && ((io.nop.stream.core.operators.AbstractUdfStreamOperator<?, ?>) op)
+                                    .getUserFunction() instanceof io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction;
+                    authoritative.add(new OperatorStateMapping(i, "operator-" + i,
+                            "operator-" + i + "-keyed", is2pc));
+                }
+                checkpointPlan.getStateMappings().put(location, authoritative);
+                LOG.info("Checkpoint mappings rebuilt from the deployed chain for {}/{}: "
+                                + "plan had {} operator mappings, deployed chain has {} operators",
+                        vertexId, subtaskIndex, planChainLength, deployedOps.size());
+            }
+        }
+
         // 3. Attach the barrier tracker with the RPC ACK callback. The
         //    TaskLocation MUST come from the (jobId, pipelineId) family the
         //    coordinator registered via setTasksToAcknowledge — NOT from the
