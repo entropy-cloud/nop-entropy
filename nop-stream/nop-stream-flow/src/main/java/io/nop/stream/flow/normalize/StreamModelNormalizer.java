@@ -554,21 +554,34 @@ public final class StreamModelNormalizer {
                         + "DSL v2 renames the body to <script>; declare exactly one");
             }
             putIfNotNull(s.getParams(), "source", sourceBody != null ? sourceBody : scriptBody);
-            putIfNotNull(s.getParams(), "outputType", genericTypeText(t, "outputType"));
+            // WI6 声明契约对齐（legacy failFastOnUnsupportedSourceConfig 等价）：
+            // outputType 无 IR 消费面——声明即 typed fail，不静默忽略
+            String outputType = genericTypeText(t, "outputType");
+            if (outputType != null) {
+                throw new IllegalArgumentException("normalize: <source id=" + id
+                        + "> declares outputType — it has no IR execution consumer "
+                        + "(declaration would be silently dropped)");
+            }
             Map<String, Object> ps = childParams(t);
             if (!ps.isEmpty())
                 s.getParams().put("params", ps);
             s.getParams().put("consistencyCapability",
                     t.attrText("consistencyCapability", "AT_LEAST_ONCE"));
-            s.getParams().put("rateLimitRowsPerSecond",
-                    Long.parseLong(t.attrText("rateLimitRowsPerSecond", "0")));
-            s.getParams().put("rateLimitBytesPerSecond",
-                    Long.parseLong(t.attrText("rateLimitBytesPerSecond", "0")));
+            long rateLimitRows = Long.parseLong(t.attrText("rateLimitRowsPerSecond", "0"));
+            long rateLimitBytes = Long.parseLong(t.attrText("rateLimitBytesPerSecond", "0"));
+            // WI6 声明契约对齐：负 rateLimit 与 legacy builder 同为 typed fail
+            if (rateLimitRows < 0 || rateLimitBytes < 0) {
+                throw new IllegalArgumentException("normalize: <source id=" + id
+                        + "> declares a negative rateLimit (rows=" + rateLimitRows
+                        + ", bytes=" + rateLimitBytes + ") — rate limits must be >= 0");
+            }
+            s.getParams().put("rateLimitRowsPerSecond", rateLimitRows);
+            s.getParams().put("rateLimitBytesPerSecond", rateLimitBytes);
             // WI3 重开契约：空值与缺省归一一致（空串不占位），非空值原样保留
             String tableId = t.attrText("tableId");
             if (tableId != null && !tableId.isEmpty())
                 putIfNotNull(s.getParams(), "tableId", tableId);
-            s.getParams().put("maxParallelism", Integer.parseInt(t.attrText("maxParallelism", "0")));
+            s.getParams().put("maxParallelism", endpointMaxParallelism(id, t));
             s.setParallelism(attrInt(t, "parallelism", 1));
             s.setShardable(false); // DSL v1 无 shardable 声明（WI5 引入）
             s.setOutputs(ctx.outgoing(id));
@@ -584,13 +597,20 @@ public final class StreamModelNormalizer {
             s.setId(id);
             putIfNotNull(s.getParams(), "bean", t.attrText("bean"));
             putIfNotNull(s.getParams(), "source", childText(t, "source"));
-            putIfNotNull(s.getParams(), "inputType", genericTypeText(t, "inputType"));
+            // WI6 声明契约对齐（legacy failFastOnUnsupportedSinkConfig 等价）：
+            // inputType 无 IR 消费面——声明即 typed fail，不静默忽略
+            String inputType = genericTypeText(t, "inputType");
+            if (inputType != null) {
+                throw new IllegalArgumentException("normalize: <sink id=" + id
+                        + "> declares inputType — it has no IR execution consumer "
+                        + "(declaration would be silently dropped)");
+            }
             Map<String, Object> ps = childParams(t);
             if (!ps.isEmpty())
                 s.getParams().put("params", ps);
             String capability = t.attrText("consistencyCapability", "AT_LEAST_ONCE");
             s.getParams().put("consistencyCapability", capability);
-            s.getParams().put("maxParallelism", Integer.parseInt(t.attrText("maxParallelism", "0")));
+            s.getParams().put("maxParallelism", endpointMaxParallelism(id, t));
             s.setParallelism(attrInt(t, "parallelism", 1));
             s.setParticipant(ctx.participants.contains(id));
             s.setCommitProtocol(commitProtocol(capability));
@@ -815,6 +835,22 @@ public final class StreamModelNormalizer {
     private static Integer attrIntOrNull(XNode node, String attr) {
         String v = node.attrText(attr);
         return (v == null || v.isEmpty()) ? null : Integer.parseInt(v);
+    }
+
+    /**
+     * WI6 声明契约对齐（legacy failFastOnUnsupportedSourceConfig/SinkConfig 等价）：
+     * source/sink 的 maxParallelism 无 IR 执行消费面——声明非默认值即 typed fail，
+     * 不静默忽略。
+     */
+    private static int endpointMaxParallelism(String id, XNode t) {
+        int maxParallelism = Integer.parseInt(t.attrText("maxParallelism", "0"));
+        if (maxParallelism > 0) {
+            throw new IllegalArgumentException("normalize: endpoint id=" + id
+                    + " declares maxParallelism=" + maxParallelism
+                    + " — endpoint maxParallelism has no IR execution consumer "
+                    + "(declaration would be silently dropped)");
+        }
+        return maxParallelism;
     }
 
     private static int attrInt(XNode node, String attr, int dft) {

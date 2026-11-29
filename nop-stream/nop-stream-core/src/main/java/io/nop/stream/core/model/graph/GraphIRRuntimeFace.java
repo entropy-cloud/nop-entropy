@@ -161,9 +161,11 @@ public final class GraphIRRuntimeFace {
 
     /**
      * 框架自有状态的 kind 族名 → 状态名后缀；非框架状态算子返回 null（用户有状态
-     * UDF 的声明归 Provider setup 双向校验）。
+     * UDF 的声明归 Provider setup 双向校验）。public：编译面校验
+     * {@code GraphIRContracts.validateStateDecls} 用同一分类禁止「空 states 占位
+     * 冒充完整声明」。
      */
-    private static String stateFamily(String kind) {
+    public static String stateFamily(String kind) {
         if (kind == null) {
             return null;
         }

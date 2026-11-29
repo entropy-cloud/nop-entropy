@@ -2,6 +2,7 @@ package io.nop.stream.core.model;
 
 import io.nop.stream.core.exceptions.StreamException;
 import io.nop.stream.core.model.graph.GraphIR;
+import io.nop.stream.core.model.graph.GraphIRRuntimeFace;
 import io.nop.stream.core.model.graph.JoinSpec;
 import io.nop.stream.core.model.graph.GraphNode;
 import io.nop.stream.core.model.graph.GraphRequirement;
@@ -106,6 +107,7 @@ public class TestGraphIRContracts {
         state.setScope("KEYED");
         state.setOwner("agg");
         ir.getStates().add(state);
+        node.getStates().add("order-agg-state");
         GraphIRContracts.validateStateDecls(ir);
 
         // dangling owner reference → typed fail
@@ -148,6 +150,36 @@ public class TestGraphIRContracts {
                 () -> GraphIRContracts.validateStateDecls(ir));
         assertTrue(String.valueOf(duplicate.getParams().get("detail")).contains("duplicate state decl name"),
                 () -> "typed error: " + duplicate.getParams().get("detail"));
+    }
+
+    @Test
+    public void emptyStatesOnStatefulNodeFailsTyped() {
+        // WI3: an empty states[] on a framework-stateful node must not stand in for
+        // a complete durable-state declaration — derive() fills these deterministically,
+        // so an empty list is a skipped declaration, not statelessness.
+        GraphIR ir = new GraphIR();
+        GraphNode node = new GraphNode();
+        node.setId("agg");
+        node.setKind("window-aggregate");
+        ir.getOperators().add(node);
+        StreamException empty = assertThrows(StreamException.class,
+                () -> GraphIRContracts.validateStateDecls(ir));
+        assertTrue(String.valueOf(empty.getParams().get("detail")).contains("empty "
+                        + "states[] must not stand in"),
+                () -> "typed error: " + empty.getParams().get("detail"));
+
+        // derive() fills the declaration → the derived IR passes the same gate
+        GraphIRRuntimeFace.derive(ir);
+        GraphIRContracts.validateStateDecls(ir);
+        assertEquals(1, node.getStates().size(), "derive added the keyed-state ref");
+
+        // stateless kinds stay exempt
+        GraphIR plain = new GraphIR();
+        GraphNode pass = new GraphNode();
+        pass.setId("m");
+        pass.setKind("map");
+        plain.getOperators().add(pass);
+        GraphIRContracts.validateStateDecls(plain);
     }
 
     @Test

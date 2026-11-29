@@ -309,6 +309,81 @@ class TestStreamModelNormalizer {
         assertTrue(e2.getMessage().contains("WI9"));
     }
 
+    /** WI6 声明契约对齐：source/sink 的无消费面声明（outputType/inputType/
+     * maxParallelism>0/负 rateLimit）normalize typed fail——不静默忽略。 */
+    @Test
+    void unsupportedEndpointDeclarationsFailFast() {
+        String outputTypeModel = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <transforms>
+                    <source id="src">
+                      <source><![CDATA[ctx.emit(1)]]></source>
+                      <outputType>java.lang.String</outputType>
+                    </source>
+                    <sink id="out">
+                      <source><![CDATA[collect(event)]]></source>
+                    </sink>
+                  </transforms>
+                  <edges><edge id="e1" from="src" to="out"/></edges>
+                </stream>
+                """;
+        IllegalArgumentException e1 = assertThrows(IllegalArgumentException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(outputTypeModel)));
+        assertTrue(e1.getMessage().contains("outputType"));
+
+        String sinkInputTypeModel = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <transforms>
+                    <source id="src">
+                      <source><![CDATA[ctx.emit(1)]]></source>
+                    </source>
+                    <sink id="out">
+                      <source><![CDATA[collect(event)]]></source>
+                      <inputType>java.lang.String</inputType>
+                    </sink>
+                  </transforms>
+                  <edges><edge id="e1" from="src" to="out"/></edges>
+                </stream>
+                """;
+        IllegalArgumentException e2 = assertThrows(IllegalArgumentException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(sinkInputTypeModel)));
+        assertTrue(e2.getMessage().contains("inputType"));
+
+        String maxParallelismModel = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <transforms>
+                    <source id="src" maxParallelism="4">
+                      <source><![CDATA[ctx.emit(1)]]></source>
+                    </source>
+                    <sink id="out">
+                      <source><![CDATA[collect(event)]]></source>
+                    </sink>
+                  </transforms>
+                  <edges><edge id="e1" from="src" to="out"/></edges>
+                </stream>
+                """;
+        IllegalArgumentException e3 = assertThrows(IllegalArgumentException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(maxParallelismModel)));
+        assertTrue(e3.getMessage().contains("maxParallelism"));
+
+        String negativeRateModel = """
+                <stream name="t" version="0" parallelism="1" watermarkInterval="200">
+                  <transforms>
+                    <source id="src" rateLimitRowsPerSecond="-1">
+                      <source><![CDATA[ctx.emit(1)]]></source>
+                    </source>
+                    <sink id="out">
+                      <source><![CDATA[collect(event)]]></source>
+                    </sink>
+                  </transforms>
+                  <edges><edge id="e1" from="src" to="out"/></edges>
+                </stream>
+                """;
+        IllegalArgumentException e4 = assertThrows(IllegalArgumentException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(negativeRateModel)));
+        assertTrue(e4.getMessage().contains("rateLimit"));
+    }
+
     /** pure-function property: normalize twice — identical result. */
     @Test
     void normalizeIsDeterministic() {

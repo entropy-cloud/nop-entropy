@@ -10,6 +10,7 @@ package io.nop.stream.core.model;
 import io.nop.stream.core.exceptions.NopStreamErrors;
 import io.nop.stream.core.exceptions.StreamException;
 import io.nop.stream.core.model.graph.GraphIR;
+import io.nop.stream.core.model.graph.GraphIRRuntimeFace;
 import io.nop.stream.core.model.graph.GraphRequirement;
 import io.nop.stream.core.model.graph.GraphStateDecl;
 import io.nop.stream.core.model.graph.GraphStateScope;
@@ -202,6 +203,18 @@ public final class GraphIRContracts {
         // declared (dangling node→state reference is the same contract hole).
         if (ir.getOperators() != null) {
             for (var node : ir.getOperators()) {
+                // WI3: a framework-stateful node must NOT carry an empty states[]
+                // placeholder standing in for a complete declaration — derive() fills
+                // these deterministically, so an empty list here means the declaration
+                // was skipped, not that the node is stateless.
+                if (GraphIRRuntimeFace.stateFamily(node.getKind()) != null
+                        && (node.getStates() == null || node.getStates().isEmpty())) {
+                    throw invalidState("stateful node '" + node.getId() + "' (kind '"
+                            + node.getKind() + "') declares no state refs — an empty "
+                            + "states[] must not stand in for a complete durable-state "
+                            + "declaration (run GraphIRRuntimeFace.derive or declare states "
+                            + "explicitly)");
+                }
                 if (node.getStates() == null) {
                     continue;
                 }

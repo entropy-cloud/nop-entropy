@@ -75,4 +75,24 @@ public class TestIrRequirementsRuntimeGate {
         assertDoesNotThrow(() -> GraphModelCheckpointExecutor.gateTwoPhaseRequiresConfig(
                 jobGraph, config(ProcessingGuarantee.AT_LEAST_ONCE, false)));
     }
+
+    /** IR 声明的 TWO_PHASE_COMMIT_SINK 需求 + checkpointConfig 缺失 = typed fail
+     * （2PC 探测消费 sink 声明，不依赖模板链——DSL 路径 derive() 从 commitProtocol
+     * 派生该需求，provider-held 顶点无模板链可扫，此前会被静默放过）。 */
+    @Test
+    public void irDeclaredTwoPhaseSinkWithoutCheckpointConfigFailsTyped() {
+        JobGraph jobGraph = graphWithRequirements(GraphRequirement.TWO_PHASE_COMMIT_SINK);
+        StreamException ex = assertThrows(StreamException.class,
+                () -> GraphModelCheckpointExecutor.gateTwoPhaseRequiresConfig(jobGraph, null));
+        assertTrue(String.valueOf(ex.getParams().get("detail")).contains("2PC prepare/commit"),
+                () -> "typed detail expected, got: " + ex.getParams().get("detail"));
+    }
+
+    /** 同一声明 + 合法 checkpointConfig 通过（声明不冤枉合法配置）。 */
+    @Test
+    public void irDeclaredTwoPhaseSinkWithConfigPasses() {
+        JobGraph jobGraph = graphWithRequirements(GraphRequirement.TWO_PHASE_COMMIT_SINK);
+        assertDoesNotThrow(() -> GraphModelCheckpointExecutor.gateTwoPhaseRequiresConfig(
+                jobGraph, config(ProcessingGuarantee.AT_LEAST_ONCE, true)));
+    }
 }

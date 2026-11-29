@@ -287,6 +287,9 @@ public class StreamJobBuilder {
             if (resolved instanceof io.nop.stream.core.common.functions.source.SourceFunction) {
                 io.nop.stream.core.common.functions.source.SourceFunction<Object> fn =
                         (io.nop.stream.core.common.functions.source.SourceFunction<Object>) resolved;
+                checkDeclaredCapability(spec.getId(), "source",
+                        spec.getParams().get("consistencyCapability"),
+                        fn.getSourceConsistency().name());
                 Object tableId = spec.getParams().get("declaredTableId");
                 final String declaredTableId = tableId != null ? String.valueOf(tableId) : null;
                 return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn,
@@ -328,6 +331,9 @@ public class StreamJobBuilder {
         if (endpoint instanceof io.nop.stream.core.common.functions.source.SourceFunction) {
             io.nop.stream.core.common.functions.source.SourceFunction<Object> fn =
                     (io.nop.stream.core.common.functions.source.SourceFunction) endpoint;
+            checkDeclaredCapability(spec.getId(), "source",
+                    spec.getParams().get("consistencyCapability"),
+                    fn.getSourceConsistency().name());
             // WI6: the connector-function path consumes the declared tableId the same
             // way the bean path does — value-level metadata priority (declared beats
             // absent); a connector that stamps its own tableId keeps the declared value.
@@ -377,6 +383,9 @@ public class StreamJobBuilder {
         // carrying the deployment TaskLocation — sharing the template instance across
         // subtasks makes every subtask's saveState(epochId) overwrite the others'
         // batches and dedupe each other's commits (silent exactly-once loss).
+        checkDeclaredCapability(spec.getId(), "sink",
+                spec.getParams().get("consistencyCapability"),
+                fn.getSinkConsistency().name());
         if (fn instanceof io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction) {
             io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction<Object> tpc =
                     (io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction<Object>) fn;
@@ -384,6 +393,29 @@ public class StreamJobBuilder {
                     tpc.forTaskLocation(fnCtx.getLocation()));
         }
         return fnCtx -> new io.nop.stream.core.operators.StreamSinkOperator<>(fn);
+    }
+
+    /**
+     * WI6 声明契约对齐（legacy declared-fidelity check 等价）：endpoint 的 declared
+     * consistencyCapability 必须与解析出的函数实际能力一致——引擎按函数能力做
+     * connector consistency 校验，偏离的声明是惰性声明（inert declaration）。
+     * AT_LEAST_ONCE（xdef 默认值，解析期强制注入）与未声明（程序化通路可选）豁免。
+     */
+    private static void checkDeclaredCapability(String id, String kind, Object declared,
+                                                String actual) {
+        if (declared == null || actual == null) {
+            return;
+        }
+        String declaredName = String.valueOf(declared);
+        if ("AT_LEAST_ONCE".equals(declaredName) || declaredName.equals(actual)) {
+            return;
+        }
+        throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                kind + " '" + id + "' declares consistencyCapability=" + declaredName
+                        + " but the resolved function provides " + actual
+                        + "; the engine validates connector consistency against the function,"
+                        + " so the declaration would be inert — align the declaration with the"
+                        + " function or switch to a function providing the declared capability");
     }
 
     /**
@@ -436,10 +468,19 @@ public class StreamJobBuilder {
                 ? node.getParams().get("bean") : node.getParams().containsKey("fnId")
                 ? node.getParams().get("fnId") : node.getParams().get("source");
         if (fnRef == null) {
+            // WI6 声明契约对齐：aggregate 节点缺函数声明的专用归因（declared fnId/expr
+            // 是 SQL 面声明——它们尚未有 core 装配消费面，不得伪装成缺 bean）
+            boolean declaredExprAgg = node.getParams().containsKey("fnId")
+                    || node.getParams().containsKey("expr");
             throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
-                    "window node '" + node.getId()
-                            + "' requires a window function bean (params.bean); expr-based "
-                            + "aggregation (fnId/expr) resolves at the flow level (WI9-adjacent)");
+                    declaredExprAgg
+                            ? "aggregate node '" + node.getId()
+                                    + "' declares expr-based aggregation (fnId/expr), which has "
+                                    + "no core assembly consumer yet (WI9-adjacent SQL surface) — "
+                                    + "declare a window function bean (params.bean) instead"
+                            : "window node '" + node.getId()
+                                    + "' requires a window function bean (params.bean); expr-based "
+                                    + "aggregation (fnId/expr) resolves at the flow level (WI9-adjacent)");
         }
         // default window function by kind: <aggregate> beans are AggregateFunctions,
         // plain windowed nodes default to reduce (the WindowedStream API defaults)

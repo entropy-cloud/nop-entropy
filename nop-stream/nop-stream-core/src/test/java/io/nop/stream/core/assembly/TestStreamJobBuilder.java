@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -130,6 +131,98 @@ class TestStreamJobBuilder {
                 () -> new StreamJobBuilder(ir, new AssemblyContext(resolver)).assemble(),
                 "a resolved function that does not implement the kind's interface fails typed");
         assertTrue(String.valueOf(e.getMessage()).contains("does not implement"));
+    }
+
+    @Test
+    void declaredCapabilityMismatchFailsTyped() {
+        // WI6 声明契约对齐（legacy declared-fidelity check 等价）：declared
+        // consistencyCapability 与函数实际能力不一致 = 惰性声明，typed fail。
+        MapResolver resolver = new MapResolver();
+        class OnceSink implements io.nop.stream.core.common.functions.SinkFunction<String> {
+            @Override
+            public void consume(String value) {
+            }
+
+            @Override
+            public io.nop.stream.core.common.functions.sink.SinkConsistencyCapability getSinkConsistency() {
+                return io.nop.stream.core.common.functions.sink.SinkConsistencyCapability.IDEMPOTENT;
+            }
+        }
+        resolver.bindings.put("onceSink", new OnceSink());
+        GraphIRBuilder b = new GraphIRBuilder();
+        b.source("src1", s -> {
+            s.getParams().put("bean", "srcFn");
+            s.setParallelism(1);
+            s.getOutputs().add("raw");
+        });
+        b.sink("snk1", s -> {
+            s.getParams().put("bean", "onceSink");
+            s.getParams().put("consistencyCapability", "TWO_PHASE_COMMIT");
+            s.setInput("raw");
+        });
+        resolver.bindings.put("srcFn", new io.nop.stream.core.common.functions.source.SourceFunction<String>() {
+            @Override
+            public void run(io.nop.stream.core.common.functions.source.SourceFunction.SourceContext<String> ctx) {
+            }
+
+            @Override
+            public void cancel() {
+            }
+        });
+        b.stream("raw", "src1", "snk1", st -> {
+        });
+        GraphIR ir = b.build();
+        StreamJobBuilder jobBuilder = new StreamJobBuilder(ir, new AssemblyContext(resolver));
+        // source/sink providers are compiled by IrJobGraphCompiler, not assemble() —
+        // invoke the sink provider seam directly
+        StreamException e = assertThrows(StreamException.class,
+                () -> jobBuilder.sinkProvider(ir.getSinks().get(0)),
+                "declared TWO_PHASE_COMMIT sink with an IDEMPOTENT function must fail typed");
+        assertTrue(String.valueOf(e.getParams().get("detail")).contains("would be inert"),
+                () -> "typed detail: " + e.getParams().get("detail"));
+    }
+
+    @Test
+    void declaredCapabilityMatchAndDefaultExemptionPass() {
+        MapResolver resolver = new MapResolver();
+        class TpcSink implements io.nop.stream.core.common.functions.SinkFunction<String> {
+            @Override
+            public void consume(String value) {
+            }
+
+            @Override
+            public io.nop.stream.core.common.functions.sink.SinkConsistencyCapability getSinkConsistency() {
+                return io.nop.stream.core.common.functions.sink.SinkConsistencyCapability.TWO_PHASE_COMMIT;
+            }
+        }
+        resolver.bindings.put("tpcSink", new TpcSink());
+        GraphIRBuilder b = new GraphIRBuilder();
+        b.source("src1", s -> {
+            s.getParams().put("bean", "srcFn");
+            s.setParallelism(1);
+            s.getOutputs().add("raw");
+        });
+        b.sink("snk1", s -> {
+            s.getParams().put("bean", "tpcSink");
+            s.getParams().put("consistencyCapability", "TWO_PHASE_COMMIT");
+            s.setInput("raw");
+        });
+        resolver.bindings.put("srcFn", new io.nop.stream.core.common.functions.source.SourceFunction<String>() {
+            @Override
+            public void run(io.nop.stream.core.common.functions.source.SourceFunction.SourceContext<String> ctx) {
+            }
+
+            @Override
+            public void cancel() {
+            }
+        });
+        b.stream("raw", "src1", "snk1", st -> {
+        });
+        // declared == actual → passes (Java API derives the declaration from the
+        // function, so this is its steady-state shape)
+        GraphIR ir = b.build();
+        StreamJobBuilder jobBuilder = new StreamJobBuilder(ir, new AssemblyContext(resolver));
+        assertDoesNotThrow(() -> jobBuilder.sinkProvider(ir.getSinks().get(0)));
     }
 
     @Test

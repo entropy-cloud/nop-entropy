@@ -1782,8 +1782,18 @@ public class GraphModelCheckpointExecutor {
      * entry (execute / savepoint) calls this BEFORE any config dereference.
      */
     static void gateTwoPhaseRequiresConfig(JobGraph jobGraph, CheckpointConfig checkpointConfig) {
+        // WI6 声明消费门（2PC 探测消费 sink 声明，不依赖模板链）：IR requirements
+        // 是 canonical 需求面——derive() 从 sink commitProtocol 声明派生
+        // TWO_PHASE_COMMIT_SINK；legacy StreamModel / Java-API flag / 模板链扫描
+        // 仅作 IR 未携带时的兼容回退。
         boolean twoPhaseRequirement = false;
-        if (jobGraph.getStreamModel() != null) {
+        io.nop.stream.core.model.graph.GraphIR ir = jobGraph.getGraphIR();
+        if (ir != null && ir.getRequirements() != null
+                && ir.getRequirements().contains(
+                        io.nop.stream.core.model.graph.GraphRequirement.TWO_PHASE_COMMIT_SINK)) {
+            twoPhaseRequirement = true;
+        }
+        if (!twoPhaseRequirement && jobGraph.getStreamModel() != null) {
             twoPhaseRequirement = jobGraph.getStreamModel().getRequirements()
                     .contains(StreamRequirement.TWO_PHASE_COMMIT_SINK);
         }
@@ -1805,7 +1815,6 @@ public class GraphModelCheckpointExecutor {
         // 直接消费并与实际 processing guarantee / checkpointing 配置双向校验。
         // （jobGraph.getStreamModel() 的 legacy 需求面在 IR 编译路径为 null，不再是
         // 第二校验源。）
-        io.nop.stream.core.model.graph.GraphIR ir = jobGraph.getGraphIR();
         if (ir == null || ir.getRequirements() == null || checkpointConfig == null) {
             return;
         }
