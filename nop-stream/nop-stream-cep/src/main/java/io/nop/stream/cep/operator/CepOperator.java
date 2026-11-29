@@ -1282,7 +1282,18 @@ public class CepOperator<IN, KEY, OUT>
         NFAState nfaState = getNFAState();
 
         // STEP 2
-        drainDueBuckets(nfaState, Long.MAX_VALUE, false,
+        // 2026-11-29 audit OA-4 fix: bound the drain at the CURRENT processing
+        // time. The open() restore path re-arms an expired first bucket at
+        // first()+1, and this fire used to drain with Long.MAX_VALUE — after a
+        // downtime-then-recover, the first overdue fire also consumed buckets
+        // whose deadline is still IN THE FUTURE, prematurely timing out
+        // within() patterns (early match/timeout output). Normal operation is
+        // unaffected (a fire at time T only ever has buckets with deadline <= T
+        // to drain); the unbounded drain is only reachable on the recovery path.
+        // dueOnly=true + limit `time` = drain exactly the buckets whose deadline
+        // has passed at this fire (the previous `Long.MAX_VALUE, false` shape
+        // visited the key's ENTIRE ledger every fire).
+        drainDueBuckets(nfaState, time, true,
                 "onProcessingTime processEvent");
 
         // STEP 3

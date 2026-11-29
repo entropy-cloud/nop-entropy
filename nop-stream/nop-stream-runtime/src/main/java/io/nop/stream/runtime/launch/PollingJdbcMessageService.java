@@ -90,8 +90,8 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_A
  *       (publish-subscribe semantics, matching {@code LocalMessageService}).</li>
  * </ul>
  */
-    public class PollingJdbcMessageService implements IMessageService, AutoCloseable, ChannelBacklogProbe,
-            io.nop.stream.runtime.transport.CursorStartSubscribe {
+public class PollingJdbcMessageService implements IMessageService, AutoCloseable, ChannelBacklogProbe,
+        io.nop.stream.runtime.transport.CursorStartSubscribe {
 
     private static final Logger LOG = LoggerFactory.getLogger(PollingJdbcMessageService.class);
 
@@ -478,6 +478,7 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_A
         sub.start();
         return sub;
     }
+
 
     @Override
     public void send(String topic, Object message, MessageSendOptions options) {

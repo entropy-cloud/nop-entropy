@@ -307,7 +307,14 @@ public abstract class TwoPhaseCommitSinkFunction<IN> implements SinkFunction<IN>
         // guard sees the epoch as already committed and silently DROPS the new
         // data (exactly-once loss). Everything at or below the restored epoch is
         // pre-kill history: fenced out of snapshot/commit faces.
-        this.restoredEpochFence = epochId;
+        //
+        // 2026-11-29 audit OA-5 fix: the fence is MONOTONIC. Vision invariant #6
+        // allows an explicit-savepoint restore from an OLDER retained epoch
+        // (S < N) after an in-place recovery to N; a direct assignment would
+        // lower the fence and reopen the stale-barrier window for epochs in
+        // (S, N]. max() keeps the fence at the highest epoch this instance has
+        // ever restored from.
+        this.restoredEpochFence = Math.max(this.restoredEpochFence, epochId);
         Map<Long, Object> pending = getPendingCommits();
         if (pending != null && !pending.isEmpty()) {
             TreeMap<Long, Object> toCommit = new TreeMap<>();

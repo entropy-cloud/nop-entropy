@@ -766,7 +766,17 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
     private void applyRestoredActiveWindowSnapshot() {
         for (ActiveWindowSnapshot.ActiveWindowEntry entry : restoredActiveWindowSnapshot.getEntries()) {
             W window = (W) new TimeWindow(entry.getWindowStart(), entry.getWindowEnd());
-            ActiveWindow<K, W> active = new ActiveWindow<>((K) entry.getKey(), window);
+            // 2026-11-29 audit DA-WIN1 fix: a JSON round-trip can demote the
+            // key's numeric type (Long → Integer); a raw cast leaves the
+            // registry holding a key that no longer equals the keys derived
+            // from restored records, so lifecycle events (IDLE/CLOSE
+            // dedup) silently miss the window. Rematerialize by the declared
+            // key type — same family fix as the timer service
+            // (HeapInternalTimerService.rematerializeEntry) and the keyed-state
+            // backend (StateKeyRematerializer.rematerializeKey).
+            K key = (K) io.nop.stream.core.common.state.shard.StateKeyRematerializer
+                    .rematerializeKey(entry.getKey(), keyClass);
+            ActiveWindow<K, W> active = new ActiveWindow<>(key, window);
             this.activeWindows
                     .computeIfAbsent(entry.getPaneKey(), k -> new LinkedHashSet<>())
                     .add(active);

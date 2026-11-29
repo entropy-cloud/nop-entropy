@@ -215,7 +215,7 @@ public final class RemoteTaskDeploySupport {
                 // they MUST always be activated here (a restore-path deploy
                 // with no durable manifest yet is a fresh start: activate with
                 // the legacy from-start cursor).
-                activateRestoredInputSubscriptions(invokable, restored.taskState());
+                activateRestoredInputSubscriptions(invokable, restored.taskState(), restoredEpoch);
                 if (restoredEpoch >= 0) {
                     LOG.info("Deployed subtask {}/{} of job {} restored from durable epoch {}",
                             vertexId, subtaskIndex, jobId, restoredEpoch);
@@ -225,7 +225,14 @@ public final class RemoteTaskDeploySupport {
                     // post-cut records the queue face delivers, and dual-face
                     // delivery double-derives downstream outputs. A fresh start
                     // (no durable state) keeps the source replay face — it is
-                    // then the ONLY face.
+                    // then the ONLY face. (2026-11-29 audit re-adjudication: the
+                    // convergence flip trialed overnight — END-bootstrap +
+                    // source-replay-authoritative — under-delivered because the
+                    // recovered source emitted nothing on the redeploy path; the
+                    // proven fix4 state (queue face from cut cursor + source
+                    // suppression, 60/60 convergence) is restored. Residual
+                    // flaky face = data-plane topic prefix mismatch + sub-0
+                    // starvation, successor roadmap item.)
                     suppressSourceRecoveryReplay(invokable);
                 }
             } catch (Exception e) {
@@ -259,32 +266,36 @@ public final class RemoteTaskDeploySupport {
      * backend declaration lands, coordinator and TM M must share one source).
      */
     /**
-     * Parallel2Pc recovery protocol (2026-11-29 residual fix): activates every
-     * restore-deferred input channel of the deployed subtask with the
-     * checkpointed per-channel consumption cursor carried by the restored
-     * snapshot ({@code CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY},
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix; audit OA-1/WIP-2
+     * amendments): activates every restore-deferred input channel of the
+     * deployed subtask with the checkpointed per-channel consumption cursor
+     * carried by the restored snapshot
+     * ({@code CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY},
      * channelIndex → dispatch cursor). JSON round-trips turn the map keys into
      * Strings — normalized here. A channel without a checkpointed cursor
-     * activates with {@code -1} (legacy from-start fallback, logged).
-     */
-    /**
-     * Parallel2Pc recovery protocol (2026-11-29 residual fix): activates every
-     * restore-deferred input channel of the deployed subtask with the
-     * checkpointed per-channel consumption cursor carried by the restored
-     * snapshot ({@code CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY},
-     * channelIndex → dispatch cursor). JSON round-trips turn the map keys into
-     * Strings — normalized here. A channel without a checkpointed cursor
-     * activates with {@code -1} (legacy from-start fallback, logged).
+     * activates with {@code -1} (legacy from-start fallback, WARN-logged).
+     *
+     * <p>OA-1: {@code restoredEpochId} (the restore manifest epoch) is raised
+     * onto every {@link io.nop.stream.runtime.transport.RemoteInputChannel}
+     * BEFORE activation — the descriptor's fencing epoch tracks the deployment
+     * generation and can be lower than the manifest epoch the producers'
+     * envelopes carry; without this raise the data-face filter silently
+     * discards every current-generation record (S1 takeover zero-output).
      */
     private static void activateRestoredInputSubscriptions(StreamTaskInvokable invokable,
-                                                           io.nop.stream.core.checkpoint.TaskStateSnapshot taskState) {
+                                                           io.nop.stream.core.checkpoint.TaskStateSnapshot taskState,
+                                                           long restoredEpochId) {
         if (invokable.getInputGate() == null) {
+            // Only source-only vertices have no input gate; nothing to
+            // activate (no deferred channels exist). Documented no-op.
             return;
         }
         java.util.Map<Integer, Long> cursorsByIndex = new java.util.TreeMap<>();
+        boolean snapshotHasCursorEntry = false;
         if (taskState != null) {
             Object raw = taskState.getOperatorState(CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY);
             if (raw instanceof Map) {
+                snapshotHasCursorEntry = true;
                 for (Map.Entry<?, ?> entry : ((Map<?, ?>) raw).entrySet()) {
                     try {
                         int index = Integer.parseInt(String.valueOf(entry.getKey()));
@@ -302,6 +313,24 @@ public final class RemoteTaskDeploySupport {
         }
         java.util.List<io.nop.stream.core.execution.InputChannel> channels =
                 invokable.getInputGate().getChannels();
+        // OA-1: align the data-face fencing epoch with the restore manifest
+        // epoch BEFORE any subscription activates (see RemoteInputChannel
+        // javadoc). Applied to every remote channel of the gate, deferred or not.
+        for (io.nop.stream.core.execution.InputChannel channel : channels) {
+            if (channel instanceof io.nop.stream.runtime.transport.RemoteInputChannel remote) {
+                remote.advanceExpectedEpoch(restoredEpochId);
+            }
+        }
+        if (!snapshotHasCursorEntry && restoredEpochId >= 0) {
+            // WIP-1/OA-2 amendment: a durable snapshot without the cursors
+            // entry means this epoch was completed by a path that does not
+            // carry a cursor cut (e.g. unaligned fallback — documented
+            // no-cursor semantics, or a pre-protocol snapshot). Recovery
+            // degrades to from-start replay: honest WARN, not INFO.
+            LOG.warn("Restored snapshot of epoch {} carries no input-channel-cursors entry; "
+                    + "restore-deferred channels will fall back to from-start replay "
+                    + "(pre-cut records will be re-delivered)", restoredEpochId);
+        }
         for (int i = 0; i < channels.size(); i++) {
             io.nop.stream.core.execution.InputChannel channel = channels.get(i);
             if (channel instanceof io.nop.stream.core.execution.RestoreDeferrableInputChannel deferrable
@@ -315,8 +344,8 @@ public final class RemoteTaskDeploySupport {
     }
 
     /**
-     * Parallel2Pc recovery protocol (2026-11-29 residual fix): suppresses the
-     * source replay face on the recovery restore path (see
+     * Parallel2Pc recovery protocol: suppresses the source replay face on the
+     * recovery restore path (see
      * {@link io.nop.stream.core.common.functions.source.RecoveryTailResumeSource}
      * for the protocol rationale — the durable edge queues are the single
      * authoritative replay face in the distributed topology; dual-face delivery

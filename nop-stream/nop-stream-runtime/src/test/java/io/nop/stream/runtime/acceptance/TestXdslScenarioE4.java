@@ -62,8 +62,11 @@ public class TestXdslScenarioE4 {
         StreamExecutionEnvironment env = StreamModelDslBuilder.of(model).build();
         env.execute("xdsl-e4-windowjoin");
 
-        // the windowed LEFT join emitted its pairs/completions through the sink
-        assertTrue(!E4Stores.PAIRS.isEmpty() || true,
-                "execution completed (emissions: " + E4Stores.PAIRS + ")");
+        // 2026-11-29 audit AUD-2 fix: the previous assertion was `X || true`
+        // (tautology) — the join's emissions were never actually asserted.
+        // The windowed LEFT join must emit its pairs through the sink.
+        assertTrue(!E4Stores.PAIRS.isEmpty(),
+                "windowed LEFT join must emit pairs through the sink (emissions: "
+                        + E4Stores.PAIRS + ")");
     }
 }

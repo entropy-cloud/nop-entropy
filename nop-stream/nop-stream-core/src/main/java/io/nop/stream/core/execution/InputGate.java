@@ -961,6 +961,17 @@ public class InputGate {
             }
         }
         this.pendingChannelState = channelState;
+        // Parallel2Pc recovery protocol (2026-11-29 audit Decision): an
+        // unaligned-fallback checkpoint does NOT capture channel cursors — its
+        // consistent cut is carried by the in-flight ChannelState (pre/post
+        // barrier split), not by the durable dispatch cursors; the cut row of
+        // the not-yet-dispatched barrier is unknown at switch time. The
+        // snapshot therefore carries no `input-channel-cursors` entry, and
+        // recovery of such an epoch falls back to the legacy from-start
+        // subscription (WARN-logged on the restore path, RemoteTaskDeploySupport).
+        // Re-delivered pre-cut records are absorbed by 2PC ledger / idempotent
+        // writes. Explicit documented semantics — not an omission.
+        this.pendingChannelCursors = null;
 
         CheckpointBarrier barrier = align.firstBarrier;
         long checkpointId = barrier != null ? barrier.getId() : -1L;
@@ -1205,6 +1216,18 @@ public class InputGate {
      */
     private Optional<StreamElement> emitCompletedAlignment(BarrierAlignment align) {
         inFlightAlignments.remove(align.checkpointId);
+        // Parallel2Pc recovery protocol (2026-11-29 audit fix): every alignment
+        // completion path must capture the cut cursors, not only the
+        // fully-received branch of handleBarrierNonRecursive. The per-barrier
+        // cursor map (cursorThroughBarrier) recorded each channel's dispatch id
+        // when it delivered this barrier, so the capture is exact at emission
+        // time regardless of which path completed the alignment — including
+        // channel-finish completions (markFinishedChannel) and the
+        // pending-emission drain (emitPendingBarriers). Without this, snapshots
+        // completed via those paths carried no cursors and recovery fell back
+        // to the from-start replay (duplicate commit) or, with the source
+        // replay face suppressed, under-delivery.
+        this.pendingChannelCursors = captureChannelCursors(align.checkpointId);
         for (int c : align.blockedChannels) {
             blockedChannels.remove(c);
         }
