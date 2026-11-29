@@ -172,6 +172,14 @@ public final class RemoteTaskDeploySupport {
         OperatorChain chain = invokable.getOperatorChain();
         java.util.List<StreamOperator<?>> operators = chain.getOperators();
         java.util.List<OperatorStateMapping> mappings = checkpointPlan.getStateMappings(taskLocation);
+        if (mappings == null || mappings.size() < operators.size()) {
+            // 运维诊断（WI6 恢复收敛专项沉淀）：映射数少于链长 = 恢复面会跳过尾部
+            // 算子的 keyed 状态——保留为常驻 INFO 诊断（生产部署面同样适用）。
+            LOG.info("wireDeployedSubtask {}/{}: chainOps={} mappings={} indexes={}",
+                    vertexId, subtaskIndex, operators.size(), mappings == null ? -1 : mappings.size(),
+                    mappings == null ? "[]" : mappings.stream()
+                            .map(m -> String.valueOf(m.getOperatorIndex())).toList());
+        }
 
         CheckpointBarrierTracker tracker = new CheckpointBarrierTracker(
                 taskLocation,
