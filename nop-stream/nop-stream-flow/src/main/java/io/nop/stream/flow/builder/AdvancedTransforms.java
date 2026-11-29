@@ -1144,9 +1144,10 @@ final class AdvancedTransforms {
     private static <T, K, R> SingleOutputStreamOperator<R> buildCepMultiPattern(
             StreamModelDslBuilder owner, StreamTransformModel t, Set<String> upstreamIds,
             Map<String, Object> streamRegistry, StreamCepModel m) {
-        boolean hasWatermarkSupply = owner.model().getTransforms() != null && owner.model().getTransforms().stream()
-                .anyMatch(x -> x instanceof io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel);
-        if (!hasWatermarkSupply) {
+        // E3 R2 minor: the watermark-supply warning must reflect THIS node's upstream
+        // chain, not the whole model — an unrelated <timestampsAndWatermarks> elsewhere
+        // must not silence the warning for a chain that has none.
+        if (!upstreamDeclaresWatermarks(owner, upstreamIds)) {
             LOG.warn("CEP multi-pattern node [{}] runs in event-time mode but the pipeline "
                     + "declares no <timestampsAndWatermarks> node — no watermark will ever "
                     + "fire and matches will never complete", m.getId());
@@ -1161,7 +1162,18 @@ final class AdvancedTransforms {
         }
         KeyedStream<T, K> keyed = (KeyedStream<T, K>) in;
         SingleOutputStreamOperator<R> first = null;
+        java.util.Set<String> seenPatternNames = new java.util.HashSet<>();
         for (io.nop.stream.flow.model.StreamCepPatternModel child : m.getPatterns()) {
+            // E3 R2 minor: builder side mirrors the normalizer's duplicate-pattern-name
+            // typed fail — two <pattern> children referencing the same pattern name is
+            // a declaration error, not a legitimate double registration.
+            if (!seenPatternNames.add(child.getName())) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                        .param(ARG_DETAIL, "duplicate <pattern name=\"" + child.getName()
+                                + "\"/> reference inside cep node '" + m.getId() + "'")
+                        .loc(t.getLocation());
+            }
             if (streamRegistry.containsKey(child.getAs())) {
                 throw new StreamException(ERR_STREAM_INVALID_ARG)
                         .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
@@ -1198,6 +1210,27 @@ final class AdvancedTransforms {
             }
         }
         return first;
+    }
+
+    /** BFS over the declared upstream chain: does any transitive upstream transform
+     * supply timestamps/watermarks? (E3 R2: upstream-scoped, not whole-model.) */
+    private static boolean upstreamDeclaresWatermarks(StreamModelDslBuilder owner, Set<String> upstreamIds) {
+        java.util.Deque<String> pending = new java.util.ArrayDeque<>(upstreamIds);
+        java.util.Set<String> visited = new java.util.HashSet<>();
+        while (!pending.isEmpty()) {
+            String id = pending.poll();
+            if (!visited.add(id)) {
+                continue;
+            }
+            io.nop.stream.flow.model.StreamTransformModel upstream = owner.model().getTransform(id);
+            if (upstream instanceof io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel) {
+                return true;
+            }
+            if (upstream != null && upstream.getInput() != null) {
+                pending.add(upstream.getInput());
+            }
+        }
+        return false;
     }
 
     // ----------------------------------------------------------------

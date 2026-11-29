@@ -946,7 +946,33 @@ public final class StreamModelDslBuilder {
         }
         transforms.removeChild(entry);
 
+        rejectChannelDeclarations(streamNode);
         renameIds(streamNode, prefix, upstream);
+    }
+
+    /**
+     * E3 R2 minor: a sqlTransform fragment must not declare {@code as=} / {@code input=}
+     * named-stream channels. Channel names are host-model-global; prefix-renaming them
+     * would silently break fragments that legally consume a host-produced channel via
+     * {@code input=}, so the declaration is rejected instead of renamed.
+     */
+    private static void rejectChannelDeclarations(io.nop.core.lang.xml.XNode node) {
+        for (String attr : new String[]{"as", "input"}) {
+            if (node.getAttr(attr) != null) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, "<sqlTransform>")
+                        .param(ARG_DETAIL, "SQL fragment declares named-stream channel attr '"
+                                + attr + "=\"" + node.getAttr(attr) + "\"' on <" + node.getTagName()
+                                + ">: channel declarations are not supported inside a "
+                                + "sqlTransform fragment (channels are host-model-global)")
+                        .loc(node.getLocation());
+            }
+        }
+        if (node.getChildren() != null) {
+            for (io.nop.core.lang.xml.XNode child : node.getChildren()) {
+                rejectChannelDeclarations(child);
+            }
+        }
     }
 
     private static StreamException duplicateEntry() {
