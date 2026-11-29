@@ -631,9 +631,25 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
             // Single monotonic long epoch fencing comparison: the one long key
             // encodes both leadership switch and same-leader recovery, so both
             // fencing invariants hold.
-            if (envelope.getEpochId() != expectedEpochId) {
-                LOG.debug("Discarding stale message: expected epochId={}, got={}",
-                        expectedEpochId, envelope.getEpochId());
+            //
+            // WI6 gating defect fix (plan 2591 / Parallel2Pc drill): DATA-face
+            // envelopes BELOW the expected epoch are the durable queue's recovery
+            // replay — exactly the backlog that fills the post-kill gap. Dropping
+            // them silently lost every record emitted between the last durable
+            // checkpoint and the kill (duplicates are absorbed downstream by the
+            // 2PC ledger / idempotent writes). Barrier/control faces keep strict
+            // equality: a stale barrier must not re-enter the alignment state
+            // machine (the restored-epoch fence on the 2PC sinks is the second
+            // layer of that defense).
+            String messageType = envelope.getType();
+            boolean dataFaceReplay = envelope.getEpochId() < expectedEpochId
+                    && (StreamMessageEnvelope.TYPE_STREAM_RECORD.equals(messageType)
+                    || StreamMessageEnvelope.TYPE_SIDE_OUTPUT_RECORD.equals(messageType)
+                    || StreamMessageEnvelope.TYPE_WATERMARK.equals(messageType)
+                    || StreamMessageEnvelope.TYPE_WATERMARK_STATUS.equals(messageType));
+            if (envelope.getEpochId() != expectedEpochId && !dataFaceReplay) {
+                LOG.debug("Discarding stale message: expected epochId={}, got={} type={}",
+                        expectedEpochId, envelope.getEpochId(), messageType);
                 return null;
             }
 

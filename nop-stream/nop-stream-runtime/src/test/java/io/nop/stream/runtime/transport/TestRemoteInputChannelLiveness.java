@@ -117,6 +117,33 @@ class TestRemoteInputChannelLiveness {
     }
 
     /**
+     * WI6 gating defect fix: the durable queue's recovery replay (data envelopes
+     * carrying a BELOW-expected epoch) must be delivered, not dropped as stale —
+     * it is exactly the post-kill backlog. Barriers keep strict equality (a stale
+     * barrier must not re-enter alignment); a HIGHER-than-expected epoch is still
+     * discarded (stale live producer from an older attempt is impossible — higher
+     * means the consumer is behind, which is a coordinator/assignment bug, not
+     * legitimate replay).
+     */
+    @Test
+    void testDataFaceReplayBelowExpectedEpochIsDelivered() throws Exception {
+        String topic = "job.hb.replay";
+        // pre-kill producer ran with fencing epoch 7; the recovered consumer
+        // expects the rotated epoch 8
+        RemoteResultPartition preKillProducer = producer(topic);
+        RemoteInputChannel consumer = new RemoteInputChannel(
+                messageService, topic, EPOCH + 1L, 16, 1000L);
+
+        preKillProducer.write(StreamRecord.of("key-a"));
+        preKillProducer.write(StreamRecord.of("key-b"));
+
+        assertEquals("key-a", consumer.read(500, TimeUnit.MILLISECONDS).asRecord().getValue(),
+                "replay backlog data below the expected epoch must be delivered");
+        assertEquals("key-b", consumer.read(500, TimeUnit.MILLISECONDS).asRecord().getValue(),
+                "second replay record delivered");
+    }
+
+    /**
      * Fencing invariant: a message carrying the wrong epoch is discarded and
      * does NOT count as liveness — the consumer still times out.
      */

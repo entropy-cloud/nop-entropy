@@ -275,6 +275,12 @@ public class StreamSourceOperator<OUT> extends AbstractStreamOperator<OUT> {
 
             @Override
             public void emitWatermark(long mark) {
+                // WI6 (plan 2519 gating drill): an emission point is a control-plane
+                // drain point — the checkpoint-trigger mail only runs on the task
+                // thread at emission points, so an idle source that only emits
+                // watermarks (no records) must still drain it, or checkpointing
+                // starves for the whole idle window.
+                drainControlMails();
                 output.emitWatermark(new io.nop.stream.core.streamrecord.watermark.Watermark(mark));
             }
 

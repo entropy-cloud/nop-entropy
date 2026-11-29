@@ -162,7 +162,15 @@ public class DirectoryFileSourceFunction implements SourceFunction<String>,
             }
             if (holdOpenMs > 0 && !cancelled) {
                 long deadline = System.currentTimeMillis() + holdOpenMs;
+                long idleWatermark = 0L;
                 while (!cancelled && System.currentTimeMillis() < deadline) {
+                    // WI6 (plan 2591): an emission point is the ONLY control-plane
+                    // drain point on the source task — a hold window that only
+                    // sleeps would starve checkpoint triggering (mail never
+                    // drained, epochs time out, no post-recovery commits). Emit a
+                    // monotonically increasing idle watermark each slice: no data
+                    // change, but checkpoint mail keeps flowing.
+                    ctx.emitWatermark(++idleWatermark);
                     Thread.sleep(Math.min(lineDelayMs > 0 ? lineDelayMs : 100L, 500L));
                 }
             }
