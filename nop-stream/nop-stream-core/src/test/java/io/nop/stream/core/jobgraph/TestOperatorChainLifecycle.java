@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Verifies the 5-segment operator lifecycle ({@code open -> process* -> finish
@@ -31,11 +32,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class TestOperatorChainLifecycle {
 
     @Test
-    void finishInvokesFinishOnEveryOperatorInReverseOrder() throws Exception {
+    void finishInvokesFinishOnEveryOperatorInHeadToTailOrder() throws Exception {
+        // AR-7(ii) fix (2026-12-01 audit): finish() order is HEAD-TO-TAIL
+        // (Flink EOS semantics) — the upstream operator flushes its buffered
+        // records downstream while downstream operators are still open, so a
+        // buffering sink is finished LAST and catches every upstream record.
+        // Mutation note: reverting the loop direction in OperatorChain#finish
+        // turns this red.
         List<String> calls = new CopyOnWriteArrayList<>();
 
-        // Two recording operators. Each finish() appends its own identifier so
-        // we can assert ordering (tail first, matching close()).
         RecordingOperator tail = new RecordingOperator("tail", calls);
         RecordingOperator head = new RecordingOperator("head", calls);
 
@@ -44,8 +49,65 @@ public class TestOperatorChainLifecycle {
         chain.finish();
         chain.close();
 
-        assertEquals(Arrays.asList("finish:tail", "finish:head"), calls,
-                "OperatorChain.finish() must call finish() on each operator in reverse order");
+        assertEquals(Arrays.asList("finish:head", "finish:tail"), calls,
+                "OperatorChain.finish() must call finish() in head-to-tail order (AR-7(ii))");
+    }
+
+    @Test
+    void recordsEmittedFromUpstreamFinishArriveBeforeSinkFinish() throws Exception {
+        // AR-7(ii) ordering pin: a record that the upstream (head) operator
+        // emits from inside its finish() — the exact shape of a window operator
+        // firing tail windows during EOS — must be received by the buffering
+        // sink BEFORE the sink's own finish() flush runs. Under the previous
+        // tail-to-head order the sink flushed first and the late record was
+        // left unflushed in close().
+        List<String> calls = new CopyOnWriteArrayList<>();
+        List<List<String>> flushedBatches = new CopyOnWriteArrayList<>();
+
+        BufferingSink sink = new BufferingSink(100, flushedBatches);
+        StreamSinkOperator<String> sinkOp = new StreamSinkOperator<>(sink);
+        TestOutput<Void> sinkOutput = new TestOutput<>();
+        sinkOp.setOutput(sinkOutput);
+
+        // Head: a pass-through map-like operator that emits one late tail
+        // record from finish() (recording its finish call for ordering).
+        io.nop.stream.core.operators.StreamMap<String, String> head =
+                new io.nop.stream.core.operators.StreamMap<>(v -> v) {
+                    @Override
+                    public void finish() throws Exception {
+                        calls.add("finish:head");
+                        getOutput().collect(new StreamRecord<>("late-tail"));
+                        super.finish();
+                    }
+                };
+        // OperatorChain does not wire outputs; forward the head's records into
+        // the downstream sink operator (the chaining shape IrJobGraphCompiler builds).
+        head.setOutput(new TestOutput<String>() {
+            @Override
+            public void collect(io.nop.stream.core.streamrecord.StreamRecord<String> record) {
+                try {
+                    sinkOp.processElement(record);
+                } catch (Exception e) {
+                    throw new io.nop.stream.core.exceptions.StreamException(
+                            io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_OPERATOR_ERROR, e);
+                }
+            }
+        });
+
+        OperatorChain chain = new OperatorChain(Arrays.asList(head, sinkOp));
+        chain.open();
+        sinkOp.processElement(new StreamRecord<>("normal"));
+        chain.finish();
+        chain.close();
+
+        // Ordering: head finished first; its late record landed in the sink's
+        // flushed batches (i.e. before or within the sink's finish flush).
+        assertEquals("finish:head", calls.get(0), "head must finish before tail");
+        boolean lateFlushed = flushedBatches.stream().flatMap(List::stream)
+                .anyMatch("late-tail"::equals);
+        assertTrue(lateFlushed,
+                "AR-7(ii): record emitted from upstream finish() must reach the buffering sink "
+                        + "and be flushed by the sink's finish(), not dropped: " + flushedBatches);
     }
 
     @Test

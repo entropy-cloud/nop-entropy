@@ -225,12 +225,18 @@ class TestStreamTaskTerminalSemantics {
         int tail1 = indexOf(events, "element@tail:tail-1");
         int tail2 = indexOf(events, "element@tail:tail-2");
         int maxWm = indexOf(events, "max-watermark@tail");
+        int finishTail = indexOf(events, "finish@tail");
         assertTrue(tail1 >= 0 && tail2 >= 0,
                 "buffered tail batch must be flushed by finish() and reach the chain tail");
         assertTrue(maxWm >= 0, "success path must emit MAX_WATERMARK");
-        assertTrue(tail1 < maxWm && tail2 < maxWm,
-                "AR-8: tail-batch records must arrive BEFORE the final watermark "
-                        + "(pre-fix: watermark first → tail batch missed the final window). "
+        // AR-7(ii) contract: the no-loss invariant is that the buffered tail
+        // records reach the tail BEFORE the tail operator finishes — a buffering
+        // sink's finish() then flushes them (records arriving after the final
+        // watermark are the expected shape: watermark fires windows first, the
+        // upstream finish() flush afterwards must not be dropped).
+        assertTrue(tail1 < finishTail && tail2 < finishTail,
+                "AR-7(ii): buffered tail records must reach the chain tail before the tail "
+                        + "operator finishes (buffering sinks flush on finish — no loss). "
                         + "Events: " + events);
     }
 
@@ -265,20 +271,25 @@ class TestStreamTaskTerminalSemantics {
     }
 
     // ------------------------------------------------------------------
-    // AR-8 four-path consistency: SOURCE / SELF_CONTAINED (with a real bounded
-    // source operator) and MIDDLE / SINK (bounded input) must all run
-    // finish() BEFORE the final MAX_WATERMARK reaches the chain tail.
+    // AR-7(ii) four-path consistency (2026-12-01 audit): SOURCE /
+    // SELF_CONTAINED (with a real bounded source operator) and MIDDLE / SINK
+    // (bounded input) must all deliver the final MAX_WATERMARK to the chain
+    // tail BEFORE finish() runs there. The previous finish()-first order made
+    // a buffering sink flush before tail-window records (produced by the
+    // watermark) arrived, and close() then dropped them (silent bounded-stream
+    // tail loss). Mutation note: reverting the EOS order in
+    // StreamTaskInvokable turns this red.
     // ------------------------------------------------------------------
 
     @Test
-    void testFourRolesFinishBeforeMaxWatermark() throws Exception {
-        assertFinishBeforeMaxWatermark("SOURCE", true, false);
-        assertFinishBeforeMaxWatermark("MIDDLE", true, true);
-        assertFinishBeforeMaxWatermark("SINK", false, true);
-        assertFinishBeforeMaxWatermark("SELF_CONTAINED", false, false);
+    void testFourRolesMaxWatermarkBeforeFinish() throws Exception {
+        assertMaxWatermarkBeforeFinish("SOURCE", true, false);
+        assertMaxWatermarkBeforeFinish("MIDDLE", true, true);
+        assertMaxWatermarkBeforeFinish("SINK", false, true);
+        assertMaxWatermarkBeforeFinish("SELF_CONTAINED", false, false);
     }
 
-    private void assertFinishBeforeMaxWatermark(String role, boolean withWriter, boolean withGate)
+    private void assertMaxWatermarkBeforeFinish(String role, boolean withWriter, boolean withGate)
             throws Exception {
         List<String> events = Collections.synchronizedList(new ArrayList<>());
         RecordingOperator tail = new RecordingOperator("tail", events, false);
@@ -314,9 +325,10 @@ class TestStreamTaskTerminalSemantics {
         assertTrue(tail.sawMaxWatermark.get(), role + ": success path emits MAX_WATERMARK");
         int finishIdx = indexOf(events, "finish@tail");
         int maxWmIdx = indexOf(events, "max-watermark@tail");
-        assertTrue(finishIdx >= 0 && maxWmIdx >= 0 && finishIdx < maxWmIdx,
-                role + ": finish() must run BEFORE the final MAX_WATERMARK reaches the chain "
-                        + "tail (four-path P1-5 consistency). Events: " + events);
+        assertTrue(finishIdx >= 0 && maxWmIdx >= 0 && maxWmIdx < finishIdx,
+                role + ": the final MAX_WATERMARK must reach the chain tail BEFORE finish() "
+                        + "(AR-7(ii) EOS order — watermark fires pending event-time windows first, "
+                        + "then head-to-tail finish flushes the buffering sink last). Events: " + events);
     }
 
     // ------------------------------------------------------------------

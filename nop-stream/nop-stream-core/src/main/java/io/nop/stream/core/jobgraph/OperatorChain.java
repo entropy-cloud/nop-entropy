@@ -127,25 +127,32 @@ public class OperatorChain implements Serializable {
     /**
      * Finishes all operators in the chain after data processing is complete.
      *
-     * <p>This method should be called after the head source returns and BEFORE the
-     * MAX_WATERMARK is emitted and {@link #close()} is invoked. It drives the
-     * 5-segment operator lifecycle: {@code open() → process*() → finish() → close()}.
-     * The prior implementation skipped {@code finish()}, collapsing the lifecycle
-     * to 3 segments and silently dropping any buffered data that connectors
-     * (e.g. {@code BatchConsumerSinkFunction}) were relying on {@code finish()} to flush.
+     * <p>This method should be called AFTER the MAX_WATERMARK has been emitted
+     * through the chain head and before {@link #close()} is invoked (AR-7(ii)
+     * fix, 2026-12-01 audit). It drives the 5-segment operator lifecycle:
+     * {@code open() → process*() → finish() → close()}. The prior implementation
+     * skipped {@code finish()}, collapsing the lifecycle to 3 segments and
+     * silently dropping any buffered data that connectors (e.g.
+     * {@code BatchConsumerSinkFunction}) were relying on {@code finish()} to flush.
      *
-     * <p><strong>Implementation Note:</strong> Operators are finished in reverse
-     * order (tail to head, matching {@link #close()} ordering) so a downstream
-     * sink fully drains its buffers before its upstream peers finish. Exceptions
-     * during finishing are collected (suppressed on the first failure) and
-     * propagated after all operators have been attempted — mirroring {@link #close()}.
+     * <p><strong>Implementation Note:</strong> Operators are finished in
+     * HEAD-TO-TAIL order (Flink EOS semantics): an upstream operator's
+     * {@code finish()} flushes its buffered records downstream while downstream
+     * operators are still open, so a chain like
+     * {@code [TimestampsAndWatermarks, Window, Sink]} has the watermark operator
+     * emit MAX_WATERMARK while the window/sink can still process it, and the
+     * sink flushes last. The previous tail-to-head order let the sink flush
+     * before the upstream tail records arrived — the tail batch was then
+     * dropped by the sink's close(). Exceptions during finishing are collected
+     * (suppressed on the first failure) and propagated after all operators have
+     * been attempted.
      *
      * @throws RuntimeException if any operator fails to finish
      */
     public void finish() {
         Exception firstException = null;
 
-        for (int i = operators.size() - 1; i >= 0; i--) {
+        for (int i = 0; i < operators.size(); i++) {
             try {
                 operators.get(i).finish();
             } catch (Exception e) {
