@@ -66,6 +66,26 @@ public final class IncrementalCompileExecutor {
         if (!outcome.isSuccess())
             return outcome;
 
+        // mvn parity (2026-12-01 coblab rm56 defect): the fast path never copied
+        // resources on a fresh worktree — sync(Collection) only fires on a
+        // non-empty change set, so a target/classes produced by javac alone has
+        // zero resources and consumers reading them from the output dir hit
+        // class-init failures that masquerade as product reds. Reconcile every
+        // module's declared resources (missing/stale copy) after the sweep.
+        io.nop.ib.compile.ResourceSync reconciler = new io.nop.ib.compile.ResourceSync(model);
+        int reconciled = 0;
+        int reconcileFailed = 0;
+        for (io.nop.ib.model.IbModule m : model.getModules()) {
+            if (m.getOutputDir() == null)
+                continue;
+            int[] rc = reconciler.reconcileModule(m);
+            reconciled += rc[0];
+            reconcileFailed += rc[1];
+        }
+        outcome.setResourceReconciled(reconciled);
+        if (reconcileFailed > 0)
+            outcome.setResourceReconcileFailed(reconcileFailed);
+
         // pass 1: changed sources per module (reactor order from the plan)
         for (String moduleId : plan.getCompileModules()) {
             IbModule module = model.module(moduleId);
@@ -843,6 +863,10 @@ public final class IncrementalCompileExecutor {
         private final List<String> rebuildFailed = new ArrayList<>();
         /** modules rebuilt via Maven delegation (fast path cannot own them) */
         private final List<String> mavenRebuilt = new ArrayList<>();
+        /** resources copied by the out-of-sync reconcile pass (report-only) */
+        private int resourceReconciled = 0;
+        /** reconcile copy failures (report-only, non-fatal) */
+        private int resourceReconcileFailed = 0;
 
         public boolean isSuccess() {
             return success;
@@ -905,6 +929,14 @@ public final class IncrementalCompileExecutor {
             return deletedFiles;
         }
 
+        public void setResourceReconciled(int n) {
+            this.resourceReconciled = n;
+        }
+
+        public void setResourceReconcileFailed(int n) {
+            this.resourceReconcileFailed = n;
+        }
+
         public Map<String, Object> toMap() {
             Map<String, Object> m = new TreeMap<>();
             m.put("success", success);
@@ -914,6 +946,10 @@ public final class IncrementalCompileExecutor {
             stats.forEach((k, v) -> st.put(k, Map.of("files", v[0], "abiChanged", v[1])));
             m.put("stats", st);
             m.put("deleted", deletedFiles);
+            if (resourceReconciled > 0 || resourceReconcileFailed > 0) {
+                m.put("resourcesReconciled", java.util.Map.of("copied", resourceReconciled,
+                        "failed", resourceReconcileFailed));
+            }
             if (!staleNotRebuilt.isEmpty())
                 m.put("staleNotRebuilt", staleNotRebuilt);
             if (!rebuildFailed.isEmpty())

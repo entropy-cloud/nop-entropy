@@ -72,6 +72,63 @@ public final class ResourceSync {
         }
     }
 
+    /**
+     * Out-of-sync reconcile (2026-12-01 coblab rm56 defect): {@link #sync(Collection)}
+     * only fires on a non-empty change set and covers only changed files — a
+     * freshly checked-out worktree whose target/classes was produced by the fast
+     * path alone never receives its resources at all, so consumers reading
+     * schema/dialect resources from the output dir hit class-init failures that
+     * masquerade as product reds (the Maven fallback that owns full parity never
+     * runs because the fast path reports success). This pass copies every
+     * declared resource whose counterpart in the output dir is missing or older
+     * than the source — the mvn-parity complement. Raw copy (no filtering),
+     * same as sync; never deletes (stale purge stays with the change-set path).
+     *
+     * @return {copied, failed}; a copy failure is counted and reported by the
+     *         caller — reconcile is best-effort parity, it must not abort the
+     *         compile when a single resource is locked, but failures are visible.
+     */
+    public int[] reconcileModule(IbModule module) {
+        int copiedCount = 0;
+        int failed = 0;
+        Path repoRoot = Path.of(model.getRepoRoot());
+        for (String dir : concat(module.getResourceDirs(), module.getTestResourceDirs())) {
+            Path root = repoRoot.resolve(dir);
+            if (!Files.isDirectory(root))
+                continue;
+            boolean testSide = module.getResourceDirs() == null
+                    || !module.getResourceDirs().contains(dir);
+            String outDir = testSide && module.getTestOutputDir() != null
+                    ? module.getTestOutputDir() : module.getOutputDir();
+            if (outDir == null)
+                continue;
+            try (java.util.stream.Stream<Path> stream = Files.walk(root)) {
+                for (Path source : stream.filter(Files::isRegularFile).toList()) {
+                    String rel = root.relativize(source).toString().replace('\\', '/');
+                    Path target = repoRoot.resolve(outDir).resolve(rel);
+                    try {
+                        if (Files.isRegularFile(target) && !isStale(source, target))
+                            continue;
+                        Files.createDirectories(target.getParent());
+                        Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+                        copiedCount++;
+                    } catch (IOException e) {
+                        failed++;
+                        // visible, non-fatal: the caller reports the count
+                    }
+                }
+            } catch (IOException e) {
+                failed++;
+            }
+        }
+        return new int[]{copiedCount, failed};
+    }
+
+    private static boolean isStale(Path source, Path target) throws IOException {
+        return Files.getLastModifiedTime(source).toMillis()
+                > Files.getLastModifiedTime(target).toMillis();
+    }
+
     public List<String> getCopied() {
         return copied;
     }
