@@ -82,28 +82,6 @@ public final class SubtaskPlanBuilder {
     }
 
     /**
-     * Item 14 (composite-scenario distributed): builds the locally-reconstructed
-     * full {@link GraphExecutionPlan} AND resolves the assigned subtask's
-     * invokable. The full plan is returned because the TM-side checkpoint wiring
-     * ({@code RemoteTaskDeploySupport}) needs it to build the checkpoint plan
-     * and to run the rescale-aware restore (its subtask set mirrors the global
-     * topology, including parallelism taken from the deployment plan).
-     */
-    /**
-     * Item 14 (composite-scenario distributed): resolves the JobGraph for a
-     * descriptor — either the carried graph (legacy/trivial path) or the locally
-     * rebuilt one when the descriptor carries a {@link RemotePipelineSpec}
-     * (XDSL-declared pipeline; the compiled graph is not Java-serializable, so the
-     * declaration crosses the JVM boundary and every TaskManager rebuilds an
-     * identical graph locally — stable transformation ids guarantee identity).
-     *
-     * <p>Spec resolution goes through {@link RemotePipelineResolver} discovered via
-     * {@link java.util.ServiceLoader}: the declaration format (XDSL) is owned by the
-     * flow / scenario modules, and the runtime deployment path stays decoupled from
-     * any specific declaration syntax. A spec without a
-     * registered resolver fails fast (no silent fallback to an empty graph).
-     */
-    /**
      * Parallel2Pc recovery protocol (2026-11-29 residual fix): a recovery
      * redeploy (the descriptor carries a checkpoint restore path) defers its
      * input-channel subscriptions — subscribing at construction would replay
@@ -117,6 +95,14 @@ public final class SubtaskPlanBuilder {
         return path != null && !path.isBlank();
     }
 
+    /**
+     * Item 14 (composite-scenario distributed): builds the locally-reconstructed
+     * full {@link GraphExecutionPlan} AND resolves the assigned subtask's
+     * invokable. The full plan is returned because the TM-side checkpoint wiring
+     * ({@code RemoteTaskDeploySupport}) needs it to build the checkpoint plan
+     * and to run the rescale-aware restore (its subtask set mirrors the global
+     * topology, including parallelism taken from the deployment plan).
+     */
     public DeployedSubtaskPlan buildSubtaskPlan(TaskDeploymentDescriptor descriptor) {
         if (descriptor == null) {
             throw new StreamException(NopStreamErrors.ERR_STREAM_NULL_ARG)
@@ -177,10 +163,18 @@ public final class SubtaskPlanBuilder {
     }
 
     /**
-     * Item 14: resolves a {@link RemotePipelineSpec} to a JobGraph via the
-     * ServiceLoader-discovered {@link RemotePipelineResolver}. Fail-fast when no
-     * resolver is on the classpath (rule #24 — never silently deploy an empty
-     * graph).
+     * Item 14: resolves the JobGraph for a descriptor — either the carried graph
+     * (legacy/trivial path) or the locally rebuilt one when the descriptor
+     * carries a {@link RemotePipelineSpec} (XDSL-declared pipeline; the compiled
+     * graph is not Java-serializable, so the declaration crosses the JVM boundary
+     * and every TaskManager rebuilds an identical graph locally — stable
+     * transformation ids guarantee identity).
+     *
+     * <p>Spec resolution goes through the ServiceLoader-discovered
+     * {@link RemotePipelineResolver}: the declaration format (XDSL) is owned by the
+     * flow / scenario modules, and the runtime deployment path stays decoupled from
+     * any specific declaration syntax. A spec without a registered resolver fails
+     * fast (rule #24 — never silently deploy an empty graph).
      */
     private static io.nop.stream.core.jobgraph.JobGraph resolvePipelineSpec(
             io.nop.stream.runtime.protocol.RemotePipelineSpec spec) {

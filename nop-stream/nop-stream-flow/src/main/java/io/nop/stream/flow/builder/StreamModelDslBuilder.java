@@ -730,7 +730,7 @@ public final class StreamModelDslBuilder {
 
     /**
      * U2 (deferred-unlock): expand every {@code <sqlTransform>} vertex into the
-     * operator-chain fragment produced by {@link ISqlStreamCompiler#compileTransform}.
+     * operator-chain fragment produced by {@link ISqlStreamCompiler#compileTransformNode}.
      * Runs after {@link #expandSqlModel()} (the top-level generator keeps priority)
      * and before registry/transform validation, so downstream passes only ever see
      * ordinary transforms/edges. Splice contract (plan 2375, review conditions M1-M4):

@@ -69,56 +69,18 @@ public interface ISqlStreamCompiler {
                                               Map<String, Long> fieldLateness);
 
     /**
-     * @deprecated WI9: the XML-text form remains only as a compatibility wrapper
-     * over {@link #compileSqlNode} (test-facing convenience); production expansion
-     * paths must use the node form — the XML read-back path is removed.
-     */
-    @Deprecated
-    default String compileTransform(String sql, Map<String, String> schema, StreamEmitMode emit,
-                                    Map<String, Long> fieldLateness) {
-        return compileTransformNode(sql, schema, emit, fieldLateness).xml();
-    }
-
-    /**
-     * Compiles one SQL query into a complete stream-model XML string.
-     *
-     * @param sql      the SQL text declared by the {@code <sql><source>} body
-     * @param schema   the SQL-side self-carried schema (column name → D7 managed type
-     *                 name); never null, may be empty
-     * @param sinkBean the declared {@code sinkBean} attribute — the compiler appends
-     *                 the sink declaration and edge so the product is executable
-     * @param emit     the declared {@code <sql emit>} attribute (WI37/D11 two-tier
-     *                 emit); never null after the xdef default (CLOSE) is applied —
-     *                 {@code UPDATE} is only legal for windowed aggregate queries
-     * @param fieldLateness the declared {@code <field lateness>} values in millis
-     *                      (WI25/Q1: time-column lateness annotation); empty when no
-     *                      field declares lateness — only the TUMBLE time column's
-     *                      value is honored, other columns fail fast
-     * @return the model XML text
-     * @throws io.nop.stream.core.exceptions.StreamException on any compile failure
-     *                                                        (unsupported construct,
-     *                                                        schema violation, ...)
-     * @deprecated WI9: compatibility wrapper over {@link #compileSqlNode}; production
-     * expansion paths must use the node form.
-     */
-    @Deprecated
-    default String compileSql(String sql, Map<String, String> schema, String sinkBean, StreamEmitMode emit,
-                              Map<String, Long> fieldLateness) {
-        return compileSqlNode(sql, schema, sinkBean, emit, fieldLateness).xml();
-    }
-
-    /**
-     * WI37 compatibility overload: providers that only know the legacy CLOSE behavior
-     * may keep implementing the three-argument form; the emitted mode is then CLOSE.
+     * WI37 convenience overload: CLOSE emit without per-field lateness — the
+     * XML-text form of {@link #compileSqlNode}.
      */
     default String compileSql(String sql, Map<String, String> schema, String sinkBean) {
-        return compileSql(sql, schema, sinkBean, StreamEmitMode.CLOSE, java.util.Collections.emptyMap());
+        return compileSqlNode(sql, schema, sinkBean, StreamEmitMode.CLOSE, java.util.Collections.emptyMap()).xml();
     }
 
     /**
-     * WI37 compatibility overload: emit without per-field lateness.
+     * WI37 convenience overload: emit without per-field lateness — the XML-text
+     * form of {@link #compileSqlNode}.
      */
     default String compileSql(String sql, Map<String, String> schema, String sinkBean, StreamEmitMode emit) {
-        return compileSql(sql, schema, sinkBean, emit, java.util.Collections.emptyMap());
+        return compileSqlNode(sql, schema, sinkBean, emit, java.util.Collections.emptyMap()).xml();
     }
 }

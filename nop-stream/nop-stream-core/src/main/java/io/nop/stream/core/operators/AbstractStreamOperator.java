@@ -344,9 +344,6 @@ public abstract class AbstractStreamOperator<OUT> implements StreamOperator<OUT>
     }
 
     protected void reportOrForwardLatencyMarker(LatencyMarker marker) {
-        // all operators are tracking latencies
-        //this.latencyStats.reportLatency(marker);
-
         // everything except sinks forwards latency markers
         this.output.emitLatencyMarker(marker);
     }

@@ -247,25 +247,6 @@ public final class RemoteTaskDeploySupport {
     }
 
     /**
-     * Provisioning counterpart of
-     * {@code GraphModelCheckpointExecutor.wireTaskCheckpointPipeline} — but NOT
-     * an exact mirror. Known divergence: the LOCAL wiring first honors
-     * {@code checkpointConfig.getStateBackend()} and only falls back to
-     * {@link MemoryStateBackend} when unset, while this remote path ALWAYS
-     * provisions a {@link MemoryStateBackend} — the TaskManager-side deploy
-     * path has no access to the job's CheckpointConfig. Consequence: a job
-     * explicitly configured with a non-memory backend (e.g. RocksDB) that runs
-     * through remote deploy gets a memory backend on its operators. Unifying
-     * the backend TYPE is a semantic change — still under owner adjudication.
-     * R5 KR-1/AR-12: the maxParallelism SCALAR no longer diverges — the
-     * coordinator ships the graph-frozen keyBy bound in the descriptor and the
-     * backend is provisioned with it, so routing/ownership parity holds in the
-     * DISTRIBUTED form. Spec-mode note: when the TM rebuilds the graph from a
-     * {@code RemotePipelineSpec}, keyBy resolves M from the TM-side default
-     * (no DSL backend declaration exists yet, so both sides are 128 — if DSL
-     * backend declaration lands, coordinator and TM M must share one source).
-     */
-    /**
      * Parallel2Pc recovery protocol (2026-11-29 residual fix; audit OA-1/WIP-2
      * amendments): activates every restore-deferred input channel of the
      * deployed subtask with the checkpointed per-channel consumption cursor
@@ -369,6 +350,25 @@ public final class RemoteTaskDeploySupport {
         }
     }
 
+    /**
+     * Provisioning counterpart of
+     * {@code GraphModelCheckpointExecutor.wireTaskCheckpointPipeline} — but NOT
+     * an exact mirror. Known divergence: the LOCAL wiring first honors
+     * {@code checkpointConfig.getStateBackend()} and only falls back to
+     * {@link MemoryStateBackend} when unset, while this remote path ALWAYS
+     * provisions a {@link MemoryStateBackend} — the TaskManager-side deploy
+     * path has no access to the job's CheckpointConfig. Consequence: a job
+     * explicitly configured with a non-memory backend (e.g. RocksDB) that runs
+     * through remote deploy gets a memory backend on its operators. Unifying
+     * the backend TYPE is a semantic change — still under owner adjudication.
+     * R5 KR-1/AR-12: the maxParallelism SCALAR no longer diverges — the
+     * coordinator ships the graph-frozen keyBy bound in the descriptor and the
+     * backend is provisioned with it, so routing/ownership parity holds in the
+     * DISTRIBUTED form. Spec-mode note: when the TM rebuilds the graph from a
+     * {@code RemotePipelineSpec}, keyBy resolves M from the TM-side default
+     * (no DSL backend declaration exists yet, so both sides are 128 — if DSL
+     * backend declaration lands, coordinator and TM M must share one source).
+     */
     private static void provisionStateBackends(StreamTaskInvokable invokable, int maxParallelism) {
         for (StreamOperator<?> op : invokable.getOperatorChain().getOperators()) {
             if (op instanceof AbstractStreamOperator) {

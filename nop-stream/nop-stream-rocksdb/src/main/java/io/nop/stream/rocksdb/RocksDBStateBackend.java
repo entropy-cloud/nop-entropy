@@ -104,17 +104,6 @@ public class RocksDBStateBackend implements IStateBackend, Serializable {
         return maxParallelism;
     }
 
-    /**
-     * Deprecated alias for {@link #getMaxParallelism()}; retained for source
-     * compatibility. Returns the same value as {@code maxParallelism}.
-     *
-     * @deprecated use {@link #getMaxParallelism()}
-     */
-    @Deprecated
-    public int getShardCount() {
-        return maxParallelism;
-    }
-
     public RocksDBOptionConfig getOptionConfig() {
         return optionConfig;
     }
