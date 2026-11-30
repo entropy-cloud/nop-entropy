@@ -385,7 +385,7 @@ capture 语义是 **drain**（记录从 channel 缓冲移入 `ChannelState`，�
 
 - **WHO**：`InputGate`（它持有 `barrierReceived[]` 与 channel 列表）。
 - **WHEN**：
-  - 对齐模式下，`unalignedThreshold`（默认 1000ms）耗尽且仍未完成对齐 → 切换 unaligned 模式：对所有 **non-aligned** channel 调 `captureInFlightData(barrierReceived=false)`，对已 aligned channel 调 `captureInFlightData(barrierReceived=true)`。
+  - 对齐模式下，`unalignedThreshold`（默认 1000ms）耗尽且仍未完成对齐 → 切换 unaligned 模式：**仅对 non-aligned channel** 调 `captureInFlightData(barrierReceived=false)` 做**只读快照**（copy，不 drain——AR-1 修复，2026-12-01 审计；aligned channel 的缓冲记录是 post-barrier、属于下一 epoch，不捕获、保留在 live buffer）。切换时把未到达通道的 `lastAcceptedBarrierIds` 推进到该 checkpoint id，使滞后 barrier 走 stale 守卫被幂等丢弃（不再为已发射 epoch 重建对齐）。
   - 切换后立即取消该 checkpoint 的 `barrierAlignmentTimeout` 计时（不再抛对齐超时）。
 - **HOW 到达 snapshot**：channel state 不能走 `triggerCheckpoint()`（它在 checkpoint 发起时运行，早于 barrier 流经数据面）。`InputGate` 在 emit unaligned barrier 时把 `ChannelState` 暂存于自身；task 线程从 `read()` 收到该 barrier 后，从 `InputGate` 取出 `ChannelState`，经 `CheckpointBarrierTracker.setChannelState(...)` 附加到当前 `TaskStateSnapshot`（与 operator state 并列）。channel state 走 **barrier ACK 路径**，不走 trigger 路径。
 

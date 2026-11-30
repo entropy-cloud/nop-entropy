@@ -66,19 +66,20 @@ Exit Criteria:
 - [x] Phase 1–5 的 checklist、Targets、Exit Criteria 已与复核结论对齐（AR-6/AR-8a/AR-8c/AR-13a-d 降级归位，AR-7 拆分，AR-5 分档），无残留对被驳回发现的预承诺修复项
 - [x] 本 plan 的 In Scope 清单与复核结果一致
 
-### Phase 1 - 数据正确性 P0 修复（AR-1 族、AR-6、AR-7、AR-8）
+### Phase 1 - 数据正确性 P0 修复（AR-1 族、AR-7(ii)、AR-8(b)）
 
-Status: planned
+Status: in progress
 Targets: `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/InputGate.java`、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/InputChannel.java`、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/CheckpointBarrierTracker.java`、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java`、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/jobgraph/OperatorChain.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/execution/RescaleStateAssembler.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/execution/GraphModelCheckpointExecutor.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/checkpoint/CheckpointPlanBuilder.java`、`nop-stream/nop-stream-connector-kafka/src/main/java/io/nop/stream/connector/kafka/KafkaTwoPhaseCommitSink.java`
 
 - Item Types: `Fix | Proof`
 
-- [ ] AR-1：unaligned 切换改只读快照（peek/copy 不移除在线队列）；仅捕获未对齐通道 pre-barrier 记录；滞后 barrier 幂等丢弃（推进 lastAcceptedBarrierIds 或 completedUnalignedBarriers）
-- [ ] AR-1 回归钉：滞后通道 barrier 到达不重建对齐；unaligned 切换后队列元素不丢；恢复不重复——变异验证回退必红
-- [ ] AR-7：统一 SourceHeadOperator 接口替换散落 `instanceof StreamSourceOperator`（4 处边界）；EOS 顺序改为先 MAX_WATERMARK 后 head-to-tail finish
+- [x] AR-1：unaligned 切换改只读快照（peek/copy 不移除在线队列）；仅捕获未对齐通道 pre-barrier 记录；滞后 barrier 幂等丢弃（推进 lastAcceptedBarrierIds 或 completedUnalignedBarriers）
+- [x] AR-1 回归钉：滞后通道 barrier 到达不重建对齐；unaligned 切换后队列元素不丢；恢复不重复——变异验证回退必红
+- [x] AR-7(ii)（Phase 0 拆分，P0）：EOS 顺序改为先 MAX_WATERMARK 后 head-to-tail finish（四条任务路径统一 + OperatorChain.finish 改 head-to-tail）——commit 2da9b7b520
+- [ ] AR-7(i)（Phase 0 裁定降级 P1，移入 Phase 4）：统一 SourceHeadOperator 接口替换散落 `instanceof StreamSourceOperator`（4 处边界）
 - [ ] AR-7 回归钉：FLIP-27 有界源尾部窗口结果完整落 sink；带缓冲 sink 的尾部数据不丢——E2E 断言
-- [ ] AR-8(b)（Phase 0 裁定 P1）：saveState(epochId) 首部增加 isFencedEpoch 栅栏（对齐 JDBC/File 兄弟实现）；(a)(c) 经复核降级 P3，移入 Phase 5
-- [ ] AR-8(b) 回归钉：fenced epoch 旧 barrier 重放不提前提交（回退必红）
+- [x] AR-8(b)（Phase 0 裁定 P1）：saveState(epochId) 首部增加 isFencedEpoch 栅栏（对齐 JDBC/File 兄弟实现）；(a)(c) 经复核降级 P3，移入 Phase 5
+- [x] AR-8(b) 回归钉：fenced epoch 旧 barrier 重放不提前提交（回退必红）
 - [ ] C4-006（同族）：captureInFlightData 加条目/字节上限，超限 fail-fast
 
 Exit Criteria:

@@ -201,7 +201,7 @@ SOURCE/MIDDLE/SINK/SELF_CONTAINED 四条 invoke 路径共享同一终态契约�
 
 1. 判定输入出口原因。
 2. 仅成功 EOS 执行 `operatorChain.finish()`。
-3. 成功 EOS 执行 `processWatermark(MAX_WATERMARK)`，触发最终窗口。
+3. 成功 EOS **先**执行 `processWatermark(MAX_WATERMARK)`（触发最终窗口、把尾记录送达链尾），**后** `operatorChain.finish()`（head-to-tail 顺序，AR-7(ii) 修复，2026-12-01 审计——缓冲 sink 最后 finish，捕获全部上游尾记录后刷盘；旧的 finish-先行顺序曾使尾部窗口结果被 close() 静默丢弃）。
 4. 按角色关闭输出 writer。
 5. finally 中关闭算子链与资源。
 
