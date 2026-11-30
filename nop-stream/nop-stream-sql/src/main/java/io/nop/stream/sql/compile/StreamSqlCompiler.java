@@ -511,7 +511,12 @@ public final class StreamSqlCompiler {
         return null;
     }
 
-    /** WI26: unified window declaration carried from the pseudo-table source. */
+    /**
+     * WI26: unified window declaration carried from the pseudo-table source.
+     * 同名类消歧（RF-4）：本类是 SQL 编译期局部 DTO；声明形态见
+     * {@code io.nop.stream.core.model.graph.WindowSpec}，运行时构建形态见
+     * {@code io.nop.stream.core.operators.WindowSpec}。
+     */
     static class WindowSpec {
         final String kind;
         final String tableName;
