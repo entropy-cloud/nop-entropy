@@ -1,6 +1,6 @@
 # 2597 nop-stream 2026-12-01 审计修复计划
 
-> Plan Status: draft
+> Plan Status: active
 > Last Reviewed: 2026-12-01
 > Source: `ai-dev/audits/2026-12-01-0436-deep-audit-nop-stream-full/`（summary.md + 4 份维度报告）、`ai-dev/audits/2026-12-01-0436-adversarial-review-nop-stream/01-open-findings.md`
 > Related: `ai-dev/plans/nop-stream-quality-perf/`、`ai-dev/backlog/nop-stream-sql-roadmap.md`
@@ -49,22 +49,22 @@
 
 ### Phase 0 - P0 独立复核（修复前置门）
 
-Status: planned
+Status: completed
 Targets: `ai-dev/audits/2026-12-01-0436-*/`、live code
 
 - Item Types: `Decision | Proof`
 
-- [ ] 为 AR-1~AR-8 逐条派发独立复核子代理（每条一个 fresh agent，输入 = 该条发现全文 + 涉及文件），输出"成立 / 降级 / 驳回"+ 证据
-- [ ] 复核结论写入审计目录 `summary.md` 附录（每条标注复核 agent 标识与判定）
-- [ ] 被驳回的条目从 In Scope 移除并记录理由；被降级的按实际严重程度归入对应 Phase
-- [ ] AR-13 内部 5 个子项一并逐项复核定级
+- [x] 为 AR-1~AR-8 逐条派发独立复核子代理（每条一个 fresh agent，输入 = 该条发现全文 + 涉及文件），输出"成立 / 降级 / 驳回"+ 证据
+- [x] 复核结论写入审计目录附录（`ai-dev/audits/2026-12-01-0436-deep-audit-nop-stream-full/phase0-adjudication.md`，含逐条判定与证据要点）
+- [x] 被驳回/降级条目已按裁定重新归位：AR-6→P2 移入 Phase 5；AR-7 拆分（(ii)P0 留 Phase 1，(i)→P1 移入 Phase 4）；AR-8 拆分（(b)P1 入 Phase 1，(a)(c)→P3 移入 Phase 5）；AR-13 a-d→P3 留 Phase 5，e-valuesMatch→P2 入 Phase 3；AR-5 分档（a1 P0 留 Phase 3，b/c P1 留 Phase 3，a2 P2 随 a1）
+- [x] AR-13 内部 5 个子项一并逐项复核定级
 
 Exit Criteria:
 
-- [ ] 8 条 P0 + AR-13 子项全部有独立复核判定（无"未复核"残留）；判定四态：成立 / 降级 / 驳回 / 升级（升级项移入对应 Phase 或显式登记 successor plan）
-- [ ] 复核判定与证据已写入审计目录
-- [ ] Phase 1–5 的 checklist、Targets、Exit Criteria 已与复核结论对齐（被驳回条目移除、降级条目重新归位），无残留对被驳回发现的预承诺修复项
-- [ ] 本 plan 的 In Scope 清单与复核结果一致
+- [x] 8 条 P0 + AR-13 子项全部有独立复核判定（无"未复核"残留）；判定结果：成立 4（AR-1/2/3/4）+ 分档成立（AR-5/7）+ 降级 3（AR-6/8/13）；无升级项
+- [x] 复核判定与证据已写入审计目录（phase0-adjudication.md）
+- [x] Phase 1–5 的 checklist、Targets、Exit Criteria 已与复核结论对齐（AR-6/AR-8a/AR-8c/AR-13a-d 降级归位，AR-7 拆分，AR-5 分档），无残留对被驳回发现的预承诺修复项
+- [x] 本 plan 的 In Scope 清单与复核结果一致
 
 ### Phase 1 - 数据正确性 P0 修复（AR-1 族、AR-6、AR-7、AR-8）
 
@@ -75,12 +75,10 @@ Targets: `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/
 
 - [ ] AR-1：unaligned 切换改只读快照（peek/copy 不移除在线队列）；仅捕获未对齐通道 pre-barrier 记录；滞后 barrier 幂等丢弃（推进 lastAcceptedBarrierIds 或 completedUnalignedBarriers）
 - [ ] AR-1 回归钉：滞后通道 barrier 到达不重建对齐；unaligned 切换后队列元素不丢；恢复不重复——变异验证回退必红
-- [ ] AR-6：缩容对 `s >= newParallelism` 不可 1:1 映射的非空 operatorStates fail-fast（与扩容对称）；`"active-windows"` 纳入辅助状态拦截集
-- [ ] AR-6 回归钉：2PC sink 缩容拒绝、Kafka source 缩容拒绝、回退必红
 - [ ] AR-7：统一 SourceHeadOperator 接口替换散落 `instanceof StreamSourceOperator`（4 处边界）；EOS 顺序改为先 MAX_WATERMARK 后 head-to-tail finish
 - [ ] AR-7 回归钉：FLIP-27 有界源尾部窗口结果完整落 sink；带缓冲 sink 的尾部数据不丢——E2E 断言
-- [ ] AR-8：Kafka 2PC send 回调记录异步异常并在 invoke/preCommit/saveState 重抛；saveState 加 isFencedEpoch 栅栏；recover 先 close 重建 producer
-- [ ] AR-8 回归钉：异步 send 失败 → checkpoint 失败不提交；fenced epoch 拒绝；毒化 producer 恢复自愈
+- [ ] AR-8(b)（Phase 0 裁定 P1）：saveState(epochId) 首部增加 isFencedEpoch 栅栏（对齐 JDBC/File 兄弟实现）；(a)(c) 经复核降级 P3，移入 Phase 5
+- [ ] AR-8(b) 回归钉：fenced epoch 旧 barrier 重放不提前提交（回退必红）
 - [ ] C4-006（同族）：captureInFlightData 加条目/字节上限，超限 fail-fast
 
 Exit Criteria:
@@ -131,7 +129,7 @@ Targets: `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/laun
 - [ ] AR-4b：joinWhere 接收真实 left/right SideRef 并保留 requiredImports
 - [ ] AR-4c：三值逻辑/空安全算术/CASE 改静态辅助方法或 let 绑定，生成规模 O(AST 节点数)、每子表达式求值一次
 - [ ] AR-4 回归钉：15 连 AND SQL 编译内存/耗时上界断言；JOIN+WHERE 列引用编译通过；CAST/CASE WHERE 编译通过
-- [ ] AR-13e：StreamSqlExprCompiler 短路求值修复 + valuesMatch 精确类型比较（消除 Long→double 精度碰撞）
+- [ ] AR-13e（Phase 0 裁定：valuesMatch 精度 P2 / 短路面 P3）：CASE valuesMatch 改精确类型比较（消除 Long→double >2^53 碰撞）；compileAnd/compileOr 短路面随 AR-4c 一并处理
 
 Exit Criteria:
 
@@ -153,6 +151,7 @@ Targets: `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/coor
 - [ ] AR-11：setChannelCursors/setChannelState 签名加 checkpointId，精确挂载 inFlight epoch
 - [ ] AR-12：refreshLeader WHERE 加 `AND leader_epoch = ?`；租约过期判断改 DB 服务端时钟；advanceCounterPast 0 行回退 INSERT
 - [ ] MAINT-CLI-C：3 个 maintain CLI 类迁至 flow（或新建 cli 模块），runtime pom 移除 flow compile 依赖
+- [ ] AR-7(i)（Phase 0 裁定 P1）：SourceHeadOperator 统一接口替换 4 处 `instanceof StreamSourceOperator` 分叉（MAX_WATERMARK/progressMarker/CheckpointPlan.sourceTasks/SKIP_GAP typed 拒绝）
 - [ ] 维度16-01：CheckpointAckSender 补单测（序列化/失败重试/异常路径）
 - [ ] 各项回归测试：并发 epoch 单调、fencing 选主抖动模拟（注入时钟）、channel cursors 并发 checkpoint 场景、restore 异常冷启动拒绝
 
@@ -179,6 +178,8 @@ Targets: `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/
 - [ ] E2E-INV-C：wiring-registry.json 迁入 src/test/resources；classification 改 fail-fast 校验不驱动断言
 - [ ] 维度15-02：OverWindowOperator 缓冲键改 RocksDBKeyEncoder 同款注入编码
 - [ ] 维度16-02/03/08：SavepointMaterializer 格式回归测试；union operator 级测试；DISCARDING+allowedLateness purge 用例
+- [ ] AR-6（Phase 0 裁定 P2）：缩容对不可 1:1 映射的非空 operatorStates fail-fast（与扩容对称）；`"active-windows"` 纳入辅助状态拦截集 + 回归钉
+- [ ] AR-8(a)/(c)（Phase 0 裁定 P3）：send 回调可观测性（记录首个异步异常于关闭/提交前检查）；recover() javadoc 修正为实际语义
 - [ ] 维度09-01/02：中文异常消息译英；快照重抛补 cause
 - [ ] AR-13a：DebeziumCdcSourceReader.close() 先 cancel+clear 队列再 join（offer 超时循环检查 running），消除队列满 5s 死锁
 - [ ] AR-13b：CepOperator 处理时间定时器补删除/持久化恢复；RuntimeContext 注入真实 subtaskIndex/parallelism
