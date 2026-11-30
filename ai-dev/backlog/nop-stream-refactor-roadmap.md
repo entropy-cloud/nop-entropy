@@ -70,3 +70,19 @@
 
 - 深审/审计新增结构性条目且无现有 owner 时；
 - 巨型类拆分（RD-05）执行前，先扫一遍本 roadmap 是否有可顺带的清理项。
+
+## Closure
+
+Status Note: RF-1~RF-9 全部 done（2026-11-30）。执行面 commits：e8bd613437（RF-1 park）、87c5914221（RF-2）、13390c68d2（RF-4；fraud 文件迁移随并行 RC 会话 33308d3dd8 入库）、b6b6566457（RF-5 pom 收敛 + RF-7/8/9 裁定）、52af7f726f（收口文档）。RF-3/RF-6 证据性关闭零动码；RF-9 产出为裁定落档（两条底账删除判定被 live 证据推翻或裁定为 Flink parity 面），符合 WI 验收「每项出具裁定 + grep 实证落档」。
+Completed: 2026-11-30
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立子 agent（本会话外派 fresh closure auditor，与实现会话隔离）
+- Evidence: 9/9 WI 逐项 PASS（live repo 核验：commit 存在性 + diff 覆盖、grep 零残留、cep/time 单接口、fraud main 16 类 + demo 类在 test、pom main scope 裁定一致、WatermarkEstimator/EventComparator 等判定与 live 代码吻合）；文本一致性 PASS（Status 头/三 Phase/九 WI 无 todo/in-progress 残留；`ai-dev/logs/2026/11-30.md` 顶部收口条目在位）。审计备注（非缺口）：磁盘 MULTI_JVM_GATE 为 .gitignore 忽略的本地残留（已随手删除）；SourceReaderContext/RemoteTaskDeploySupport 注释级提及非代码引用。
+- 验证收据：core 2028/0、flow 330/0、runtime 149/0、rocksdb 162/0、sql 190、cep 195/0、fraud 120/0（nop-ib junit-fork，job-6，重构后 pom 下全量绿）；`node ai-dev/tools/check-doc-links.mjs --strict` 本任务引入 0 错误（余 9 处 deepwiki 既有断链，沿立项会话既有裁定登记）。
+
+Follow-up:
+
+- ITableLookup 生产链装配（RF-9 watch-only 登记，successor = connector dim-lookup 装配 plan，无现有 owner 时按复触发条件立项）；
+- 巨型类拆分 / 块级重复 / Stage-NN 注释家族归 RD-05/06/07/08/13（`nop-stream-r5-successors.md`），本 roadmap 不承接。
