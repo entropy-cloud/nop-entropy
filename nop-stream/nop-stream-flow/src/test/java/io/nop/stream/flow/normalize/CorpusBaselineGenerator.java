@@ -5,9 +5,15 @@ import io.nop.core.lang.xml.parse.XNodeParser;
 import io.nop.stream.core.model.graph.GraphIR;
 import io.nop.stream.flow.normalize.StreamModelNormalizer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.TreeMap;
 
 /**
  * WI3 corpus baseline 再生成器（plan 2591；类 javadoc 见

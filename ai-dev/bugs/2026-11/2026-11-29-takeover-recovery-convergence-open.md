@@ -1,6 +1,6 @@
 # 2026-11-29 【open】multi-JVM S1 恢复后 TAKEOVER pattern 零输出——收敛缺口
 
-> Status: **root-caused，fix in plan**（2026-11-29 开放式审计独立确诊根因 = OA-1，修复在 plan `ai-dev/plans/2026-11-29-1-nop-stream-parallel2pc-recovery-protocol-closure.md` Phase 1；见文末「根因确诊」节）
+> Status: **fixed（2026-11-30 闭合）**——OA-1 修复随 plan `ai-dev/plans/2026-11-29-1-nop-stream-parallel2pc-recovery-protocol-closure.md` 交付（已 completed）；残余收敛面由 successor roadmap `ai-dev/backlog/nop-stream-recovery-convergence-roadmap.md` RC-1~5 全部关闭：RC-2b 将 OA-1 的 manifest-epoch fence 再裁定为 epoch 域混叠并改为数据面 fence 对齐部署代数（`descriptor.getFencingEpoch()`），RC-1 poller 池按 CPU 预算缩放。绿色证据 = `TestParallel2PcMultiJvmE2E` 连续 3 轮 60/60（nop-ib job-106/107/108）+ `TestS1MultiJvmE2E` 连续 3 轮绿（job-112/115/116）——本 bug 登记的 dave ACCOUNT_TAKEOVER 缺失随 fence 域对齐消失，S1 kill→恢复 4/4 场景稳定收敛。
 > 关联：graph-ir roadmap WI6 gated 4 场景；daily log 2026-11-28/11-29
 
 ## Problem
@@ -45,3 +45,11 @@ multi-JVM gated S1 kill→恢复场景：fencing rotation 门已转绿（节点�
 - `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/launch/PollingJdbcMessageService.java`（订阅游标语义）
 - `nop-stream/nop-stream-cep/src/main/java/io/nop/stream/cep/operator/CepOperator.java`（NFA keyed 状态）
 - 工件：`_tmp/mini-stream-cluster/1795945581251-1/`、`1795946763631-1/`、`1795948359761-1/`（payload 解码脚本 `_tmp/DecodeMsg2.java`）
+
+
+## 闭合记录（2026-11-30）
+
+- **修复链**：OA-1 epoch 同源（commit 4263ca31b2：`advanceExpectedEpoch` + WARN + drop 计数器）→ RC-2b epoch 域混叠再裁定与修复（commit 13390c68d2：数据面 fence 对齐 `descriptor.getFencingEpoch()`，manifest epoch 保持 2PC commit 面权威）→ RC-1 poller 池缩放（`max(2, cores/4)` + `nop.stream.launch.{data,control}-poller-threads` 显式覆盖）。
+- **原问题现象消除**：S1 gated kill→恢复场景 dave ACCOUNT_TAKEOVER alert 与 `FRAUD_LEDGER_TAKEOVER` 零行现象随 fence 域对齐消失；cep-3 恢复实例恢复消费（原「消费 0 条」为 epoch 过滤丢弃数据面信封）。
+- **验收**：`TestS1MultiJvmE2E` 连续 3 轮绿（run=2 failed=0 ×3，job-112/115/116）+ `TestParallel2PcMultiJvmE2E` 连续 3 轮 60/60（job-106/107/108）。详见 roadmap RC-1~5 行与 plan `ai-dev/plans/2026-11-30-1-nop-stream-recovery-convergence-rc1-rc3.md`（completed）。
+- **残余（successor，不阻塞）**：mid-emission kill 尾行补投需 source-position dedup 设计（queue-face-authoritative 语义下该 kill 相位不可满足，roadmap RC-3 行登记，watch-only）。

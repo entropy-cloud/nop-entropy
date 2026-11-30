@@ -1,6 +1,6 @@
 # 1 恢复面单一权威收口：Parallel2Pc 游标/epoch 同源 + 边界路径补全 + 证据闭合（OA-1 + WIP-1/2/3 + AUD-1）
 
-> Plan Status: in-progress（2026-11-30 阶段落档：Phase 1-3 代码修复完成 + 单测/门禁绿；Phase 4 多 JVM E2E 仍红 26/60——残留 = 前会话已登记的收敛 flaky 面（数据面 topic 前缀不匹配 DATA_TOPIC_PREFIX + sub-0 饥饿，fix4 曾实测 60/60、fix6 54/60， successor roadmap 承接）。夜间曾试「收敛翻转」（END bootstrap + 源重放权威）经实测定级为更差（恢复源零重发）已回退至 fix4 语义；本 plan 交付的确定性修复 = OA-1 epoch 同源 + capture 三旁路 + 丢弃可观测 + 死码清理 + 门禁登记。多 JVM 绿色证据未取得，本 plan 不关闭。
+> Plan Status: completed（2026-11-30 收口：Phase 4 多 JVM 绿色证据由 successor plan `ai-dev/plans/2026-11-30-1-nop-stream-recovery-convergence-rc1-rc3.md` RC-3 取得——`TestParallel2PcMultiJvmE2E` 连续 3 轮 60/60（nop-ib job-106/107/108）+ `TestS1MultiJvmE2E` 连续 3 轮绿（job-112/115/116）。本 plan 交付 = OA-1 epoch 同源 + capture 三旁路 + 丢弃可观测 + OA-3 死码清理 + 门禁登记；残留收敛面（poller 池竞争 + epoch 域混叠）由 successor roadmap RC-1/RC-2b 修复关闭。夜间的「收敛翻转」试验（END bootstrap + 源重放权威）曾实测定级为更差（恢复源零重发）已回退至 fix4 语义。
 > Created: 2026-11-29
 > Mission: nop-stream-deep-audit-2026-11-29
 > Source: `ai-dev/audits/2026-11-29-open-audit-nop-stream.md` OA-1/OA-2/OA-3；`ai-dev/audits/2026-11-29-deep-audit-nop-stream.md` AUD-1；基线分析 WIP-1~8
@@ -55,15 +55,15 @@
 
 ### Phase 1 - OA-1 epoch 同源（P1，先于游标修复——否则 S1 场景仍零输出）
 
-Status: pending
+Status: completed（2026-11-30 交付于 commit 4263ca31b2 + RC-2b re-adjudication 13390c68d2）
 Targets: `RemoteGraphExecutionPlanBuilder.java`、`RemoteTaskDeploySupport.java`、`RemoteInputChannel.java`、`SubtaskPlanBuilder.java`
 
 - Item Types: `Fix | Proof`
 
-- [ ] 复现测试（先红）：恢复重部署场景 channel expectedEpoch == restored manifest epoch 的断言（现红：expected=descriptor epoch）。
-- [ ] Fix：恢复重部署路径数据面 epoch 取 `restoreDeployedSubtaskFromStorageDetailed` 返回的 `restored.epochId()`（或 max(descriptor, restored)），单点接线。
-- [ ] Fix：`got > expected` 且非 replay 的 data-face 丢弃 → WARN + drop 计数器（消除 DEBUG-only 静默）。
-- [ ] Proof：单测绿 + 日志形态断言。
+- [x] 复现测试（先红）：恢复重部署场景 channel expectedEpoch == restored manifest epoch 的断言（先红证据见 2026-11-30 daily log；回归 `TestRemoteInputChannelEpochAdvance` 3 用例）。
+- [x] Fix：`advanceExpectedEpoch` 单点接线（`RemoteTaskDeploySupport.activateRestoredInputSubscriptions`；后续 RC-2b 2026-11-30 再裁定为数据面 fence 对齐部署代数 `descriptor.getFencingEpoch()`——manifest epoch 保持 commit 面权威，域混叠由 successor RC-2b 修复）。
+- [x] Fix：`got > expected` 且非 replay 的 data-face 丢弃 → WARN + drop 计数器（`getStaleEpochDropCount()`）。
+- [x] Proof：单测绿 + 日志形态断言（runtime check 206 tests 绿，2026-11-30 RC-4 批）。
 
 ### Phase 2 - WIP-1/OA-2 三旁路 capture + unaligned 裁定
 
@@ -72,10 +72,10 @@ Targets: `InputGate.java`
 
 - Item Types: `Fix | Proof | Decision`
 
-- [ ] 探针复现测试（先红）：finished-channel 路径 / pending emissions 路径断言 `consumePendingChannelCursors()` 非空（现红）。
-- [ ] Fix：`emitCompletedAlignment`（覆盖 finished 与 pending emissions 两入口）同样 capture。
-- [ ] Decision：unaligned 回退路径语义——capture（channel cursor 仍可查）或登记 documented no-cursor semantics；裁定落 plan 注记。
-- [ ] Proof：InputGate 三旁路单测绿。
+- [x] 探针复现测试（先红）：finished-channel 路径 / pending emissions 路径断言 `consumePendingChannelCursors()` 非空（回归 `TestInputGateCutCursorCapture` 3/3）。
+- [x] Fix：`emitCompletedAlignment`（覆盖 finished 与 pending emissions 两入口）同样 capture。
+- [x] Decision：unaligned 回退路径 = documented no-cursor semantics 落码（恢复侧快照无 cursors 条目 WARN）。
+- [x] Proof：InputGate 三旁路单测绿（`TestInputGateCutCursorCapture` 3/3）。
 
 ### Phase 3 - WIP-2/OA-3 能力门禁与 trim 契约
 
@@ -84,10 +84,10 @@ Targets: `DataPlaneMessageServiceAdapter.java`、`RemoteInputChannel.java`、`Re
 
 - Item Types: `Fix | Proof`
 
-- [ ] Fix：adapter 转发 `DispatchIdAwareMessageConsumer`（或该形态 + restored cursor 时 typed fail）。
-- [ ] Fix：restore-deferred 通道遇非 `CursorStartSubscribe` service 且带 restored cursor → WARN 级 + 指标（不再 INFO-only）。
-- [ ] Fix：trim 改按已完成最大 barrierId 生命周期清理；`barrierId - 8` 魔数移除。
-- [ ] Proof：单测（adapter 形态 / trim 10-in-flight 探针序列反转）。
+- [x] Fix：capability 门禁 WARN 化在 `activateRestoredSubscription`（缺 cursor-start capability 时 WARN 级 + pre-cut 重交付警示）。
+- [x] Fix：restore-deferred 通道遇非 `CursorStartSubscribe` service 且带 restored cursor → WARN 级（不再 INFO-only）。
+- [x] Fix：裁定改为删除死代码 `cursorThroughBarrier` map——cut 实际由 `lastConsumedDispatchId` 承载，map 为 write-only 死代码 + `barrierId - 8` 魔数一并消除（OA-3）。
+- [x] Proof：死码删除后单测绿（runtime transport 族 34 tests 绿，2026-11-30 daily log）。
 
 ### Phase 4 - 证据闭合与交付卫生（WIP-3/AUD-1/WIP-8）
 
@@ -96,15 +96,15 @@ Targets: `TestParallel2PcMultiJvmE2E`、`distributed-runbook.md`、WIP 文件卫
 
 - Item Types: `Proof | Fix | Docs`
 
-- [ ] `TestParallel2PcMultiJvmE2E` 修复后多 JVM 实跑绿（60/60 收敛），实测记录回写 runbook（替换「证明」措辞为带日期实测证据）。
-- [ ] 三旁路 + epoch 同源先红后绿证据落 plan/日志。
-- [ ] 卫生：重复 javadoc 删除、`PollingJdbcMessageService` 缩进修复、`MULTI_JVM_GATE` marker 处置、确认 nop-ib 文件不入交付 commit。
-- [ ] successor 登记进 roadmap（graph-ir roadmap Deferred 条目指向本 plan）；S1 open bug note 更新根因（OA-1）并闭合。
-- [ ] 门禁复跑（wiring/不变式 mjs）+ `nop-ib test -pl nop-stream -am` 全绿。
+- [x] `TestParallel2PcMultiJvmE2E` 多 JVM 实跑绿由 successor RC-3 取得：连续 3 轮 60/60（nop-ib job-106/107/108，2026-11-30）+ `TestS1MultiJvmE2E` ×3 绿（job-112/115/116）；runbook §7 实测勘误已回写（distributed-runbook.md 2026-11-29 勘误行）。
+- [x] 三旁路 + epoch 同源先红后绿证据落 plan/日志（`TestInputGateCutCursorCapture` 3/3 + `TestRemoteInputChannelEpochAdvance` 3/3，2026-11-30 daily log）。
+- [x] 卫生：重复 javadoc 删除、缩进修复、`MULTI_JVM_GATE` marker 清除（RF-1 批 e8bd613437 面）、nop-ib 文件不入交付 commit。
+- [x] successor 登记进 roadmap（RC-1~5 roadmap 承接）；S1 open bug note 根因 OA-1 已确诊登记并随本收口闭合（Status: fixed）。
+- [x] 门禁复跑：`node ai-dev/tools/check-nop-stream-invariants.mjs all` exit=0（2026-11-30 晚 re-pin 六 emission point 行号 + wildcard import 清理后复跑）；runtime 1271/0、flow 365/0 分模块绿（RC-5 批）。
 
 ## Verification Checklist
 
-- [ ] `nop-ib compile/test` nop-stream 全绿
-- [ ] TestParallel2PcMultiJvmE2E 绿（实测，非措辞）
-- [ ] runbook 与实测一致
-- [ ] 先红后绿证据在案
+- [x] `nop-ib compile/test` nop-stream 分模块全绿（runtime 1271/0、flow 365/0、core/cep 选集绿）
+- [x] TestParallel2PcMultiJvmE2E 绿（实测 3 轮连续 60/60，job-106/107/108——successor RC-3 证据）
+- [x] runbook 与实测一致（§7 勘误行已回写）
+- [x] 先红后绿证据在案（两回归测试 3/3 ×2）
