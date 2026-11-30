@@ -1,6 +1,6 @@
 # nop-stream 结构精简与整洁度重构 roadmap（refactor：注释/死代码/契约卫生/重复类/演示代码治理）
 
-> Status: active（2026-11-30 三轮独立审查收敛：R1 1B+4M、R2 4M 均已修复，R3 仅 Minor 放行）
+> Status: done（2026-11-30 RF-1~RF-9 全批执行完毕，三 Phase 全 done；独立 closure audit 见本文件收口段与 `ai-dev/logs/2026/11-30.md`。原立项审查：R1 1B+4M、R2 4M 均已修复，R3 仅 Minor 放行）
 > Created: 2026-11-30
 > Source: 2026-11-29 深审三件套（`ai-dev/analysis/2026-11-29-nop-stream-deep-design-implementation-analysis.md`、`ai-dev/audits/2026-11-29-{deep,open}-audit-nop-stream.md`）+ 2026-11-30 全模块代码扫描（本次会话证据底账）+ `ai-dev/analysis/2026-06-30-nop-stream-code-audit.md` 残留项
 > Mission: nop-stream-refactor
@@ -54,7 +54,7 @@
 
 - Phase A（RF-1/RF-2，低风险纯清理）：`done`（2026-11-30）
 - Phase B（RF-3/RF-6，契约 + 核验）：`done`（2026-11-30，双双证据性关闭零动码）
-- Phase C（RF-4/RF-5/RF-7/RF-8/RF-9，结构裁定类；执行顺序 RF-7 先于 RF-5，RF-4 与 RF-9 的 TimeContext 合并同批执行）：`in progress`（RF-4/7/8/9 done 2026-11-30；剩 RF-5）
+- Phase C（RF-4/RF-5/RF-7/RF-8/RF-9，结构裁定类；执行顺序 RF-7 先于 RF-5，RF-4 与 RF-9 的 TimeContext 合并同批执行）：`done`（2026-11-30）
 
 ## 风险
 
