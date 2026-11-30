@@ -806,10 +806,25 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      * kept file is simply retried by the next run's sweep (fail-safe: conservative
      * keep).
      */
+    // AUD-6 (plan 2026-11-29-4): the sweep pattern is derived from the immutable
+    // subtaskIndex — compiled once per instance (lazily, transient: Pattern is
+    // Serializable but recompilation on deserialize is cheaper than serializing
+    // the compiled form) instead of on every cold-path sweep call.
+    private transient volatile java.util.regex.Pattern epochPattern;
+
+    private java.util.regex.Pattern epochPattern() {
+        java.util.regex.Pattern pattern = this.epochPattern;
+        if (pattern == null) {
+            pattern = subtaskIndex > 0
+                    ? java.util.regex.Pattern.compile("^\\.epoch-(\\d+)\\.s" + subtaskIndex + "\\.tmp$")
+                    : java.util.regex.Pattern.compile("^\\.epoch-(\\d+)\\.tmp$");
+            this.epochPattern = pattern;
+        }
+        return pattern;
+    }
+
     private void sweepOrphanTempFiles() {
-        java.util.regex.Pattern epochPattern = subtaskIndex > 0
-                ? java.util.regex.Pattern.compile("^\\.epoch-(\\d+)\\.s" + subtaskIndex + "\\.tmp$")
-                : java.util.regex.Pattern.compile("^\\.epoch-(\\d+)\\.tmp$");
+        java.util.regex.Pattern epochPattern = epochPattern();
         Properties manifest;
         try {
             manifest = loadManifest();

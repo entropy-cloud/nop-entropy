@@ -286,6 +286,16 @@ public class EmbeddedDistributedExecutor implements IStreamExecutionDispatcher {
      * are converted to the backend's wire format). TaskManager / control topics keep the
      * raw service — only the data plane is adapted, so the two planes never mangle each
      * other.
+     *
+     * <p>OA-6 dual-path contract: this in-process path uses the 3-arg
+     * {@code buildRemoteOnly} (subscription scope deferred to {@code null} = ALL
+     * subtasks subscribe) because every subtask runs in this JVM and consumes the
+     * matrix. The RPC path ({@code RpcDistributedExecutor.buildDataPlanePlan})
+     * uses the 4-arg form with an explicit scope — in remoteDeployMode the
+     * coordinator runs zero subtasks, so a full-subscription plan would leave
+     * every channel subscribed with nobody consuming it. The two forms are NOT
+     * interchangeable: switching this path to the explicit-scope form silently
+     * unsubscribes every local consumer and stalls the topology.
      */
     private GraphExecutionPlan buildDataPlanePlan(JobGraph jobGraph, DeploymentPlan deploymentPlan,
                                                   long fencingEpoch) {

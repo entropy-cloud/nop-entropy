@@ -73,6 +73,12 @@ public final class ContainerValueCodec {
                 || Collection.class.isAssignableFrom(type));
     }
 
+    private static boolean isReservedKey(Object userKey) {
+        return CONTAINER_TYPE_KEY.equals(userKey) || ELEMENT_TYPE_KEY.equals(userKey)
+                || KEY_ELEMENT_TYPE_KEY.equals(userKey) || VALUE_ELEMENT_TYPE_KEY.equals(userKey)
+                || ITEMS_KEY.equals(userKey) || ENTRIES_KEY.equals(userKey);
+    }
+
     /**
      * Wraps a container value (List/Map, nested included) with per-level element type
      * info so the JSON storage layer can restore inner element types. The element type
@@ -83,6 +89,20 @@ public final class ContainerValueCodec {
     public static Object encode(Object value) {
         if (value instanceof Map) {
             Map<Object, Object> map = (Map<Object, Object>) value;
+            // DA-F6 (plan 2026-11-29-3): reserved-key guard — a user map whose keys
+            // collide with the wrapper protocol keys would silently corrupt the
+            // snapshot (the wrapper's own entries shadow/are shadowed by user data
+            // and decode loses rows). Fail typed at the snapshot side instead.
+            for (Object userKey : map.keySet()) {
+                if (isReservedKey(userKey)) {
+                    throw new IllegalStateException(
+                            "MapState container value uses the reserved snapshot wrapper key '"
+                                    + userKey + "' — encode would silently corrupt the snapshot; "
+                                    + "rename the user key (reserved keys: " + CONTAINER_TYPE_KEY
+                                    + ", " + ELEMENT_TYPE_KEY + ", " + KEY_ELEMENT_TYPE_KEY + ", "
+                                    + VALUE_ELEMENT_TYPE_KEY + ", " + ITEMS_KEY + ", " + ENTRIES_KEY + ")");
+                }
+            }
             Map<String, Object> wrapper = new LinkedHashMap<>();
             wrapper.put(CONTAINER_TYPE_KEY, MAP_CONTAINER);
             List<Object> entries = new ArrayList<>(map.size());

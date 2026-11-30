@@ -757,6 +757,13 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
 
     /**
      * Unregisters from the ClusterRegistry and shuts down internal services.
+     *
+     * <p>AUD-5 lifecycle contract: {@code stop()} is terminal for this instance
+     * — the executor/leader-election/internal-service resources are torn down
+     * and {@link #start()} on the SAME instance is not a supported restart
+     * path (a fresh coordinator instance must be constructed for a new job
+     * generation; the HA failover face is leader election across INSTANCES,
+     * not stop/start cycling of one instance).
      */
     public void stop() {
         if (!running) {
