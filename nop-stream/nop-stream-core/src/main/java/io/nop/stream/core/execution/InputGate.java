@@ -924,11 +924,17 @@ public class InputGate {
 
     /**
      * Unaligned checkpoint: switches the oldest in-flight checkpoint
-     * from aligned to unaligned mode. Captures in-flight data from every channel
-     * (per §2.11.2 semantics: aligned channels → post-barrier records; non-aligned
-     * channels → all buffered records), resumes the channels this barrier blocked,
-     * removes the alignment state, and stashes the {@link ChannelState} for the task
-     * thread to retrieve via {@link #consumePendingChannelState()}.
+     * from aligned to unaligned mode. Captures in-flight data from the
+     * NON-aligned channels only (AR-1 fix, 2026-12-01 audit: aligned channels'
+     * buffered records are post-barrier and belong to the next epoch — they
+     * stay in the live buffer; non-aligned channels' buffered records are
+     * pre-barrier and are snapshotted NON-destructively, so live processing
+     * continues consuming them without data loss). Resumes the channels this
+     * barrier blocked, marks the barrier accepted on every channel so late
+     * barrier arrivals are discarded as stale instead of re-opening a
+     * spurious alignment for an already-emitted epoch, removes the alignment
+     * state, and stashes the {@link ChannelState} for the task thread to
+     * retrieve via {@link #consumePendingChannelState()}.
      *
      * <p>Unaligned stays single-in-flight (design §2.8.1 D4). Aligned
      * barriers serialize via channel blocking so there is at most one
@@ -951,11 +957,19 @@ public class InputGate {
         long elapsed = CoreMetrics.currentTimeMillis() - align.startTime;
         ChannelState channelState = new ChannelState();
         for (int i = 0; i < channels.size(); i++) {
-            // align.receivedChannels reflects whether channel i has delivered this
-            // barrier: true → aligned channel, drain post-barrier records; false →
-            // non-aligned channel, drain all buffered (pre-barrier) records.
             boolean received = align.receivedChannels.contains(i);
-            java.util.List<StreamElement> captured = channels.get(i).captureInFlightData(received);
+            if (received) {
+                // AR-1 fix: aligned channel — buffered records are post-barrier
+                // (next-epoch); they stay in the live buffer and must NOT be
+                // captured into this epoch's snapshot.
+                continue;
+            }
+            // AR-1 fix: mark the barrier accepted on channels that have not
+            // delivered it yet, so a late arrival is discarded by the
+            // stale-barrier guard in handleBarrierNonRecursive instead of
+            // re-opening an alignment for this already-emitted epoch.
+            lastAcceptedBarrierIds[i] = Math.max(lastAcceptedBarrierIds[i], align.checkpointId);
+            java.util.List<StreamElement> captured = channels.get(i).captureInFlightData(false);
             if (captured != null && !captured.isEmpty()) {
                 channelState.putRecords(i, captured);
             }

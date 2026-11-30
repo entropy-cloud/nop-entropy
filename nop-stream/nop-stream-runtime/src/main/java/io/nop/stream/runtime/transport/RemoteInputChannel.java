@@ -294,24 +294,27 @@ RestoreDeferrableInputChannel {
     }
 
     /**
-     * Drains all currently buffered elements (recovery in-flight capture). If the
-     * EOS sentinel is observed it is re-placed so a subsequent read still observes
-     * EOS: at least one slot was freed by the poll above, but a concurrent
-     * producer may have refilled it — verify the offer landed so the sentinel is
-     * never silently lost.
+     * AR-1 fix (2026-12-01 audit): NON-DESTRUCTIVE snapshot of the buffered
+     * elements (copy, not drain — mirrors {@code InputChannel#captureInFlightData}).
+     * Aligned channels (barrierReceived=true) capture nothing: their buffered
+     * records are post-barrier and stay in the live queue for the next epoch.
+     * Non-aligned channels snapshot their pre-barrier records while the queue
+     * keeps them for live consumption. Weakly consistent under concurrent
+     * transport-thread writes (same racy window the destructive drain had);
+     * the EOS sentinel is excluded by identity.
      */
     public List<StreamElement> captureInFlightData(boolean barrierReceived) {
-        StreamElement e;
-        ArrayList<StreamElement> drained = new ArrayList<>();
-        while ((e = this.queue.poll()) != null) {
-            if (e == END_OF_STREAM) {
-                if (this.queue.offer(END_OF_STREAM)) break;
-                this.flagOverflow("captureInFlightData could not re-place the EOS sentinel (queue full)");
-                break;
-            }
-            drained.add(e);
+        if (barrierReceived) {
+            return new ArrayList<>();
         }
-        return drained;
+        ArrayList<StreamElement> snapshot = new ArrayList<>();
+        for (Object o : this.queue.toArray()) {
+            StreamElement e = (StreamElement) o;
+            if (e != END_OF_STREAM) {
+                snapshot.add(e);
+            }
+        }
+        return snapshot;
     }
 
     /**

@@ -102,32 +102,33 @@ public class InputChannel {
     }
 
     /**
-     * Stage 43 (unaligned checkpoint): captures (drains) the in-flight elements
-     * currently buffered in this channel for inclusion in channel state.
+     * AR-1 fix (2026-12-01 audit): snapshots the in-flight elements currently
+     * buffered in this channel for inclusion in unaligned-checkpoint channel
+     * state. The snapshot is NON-DESTRUCTIVE (copy, not drain): the live read
+     * path keeps consuming the buffered records, so an unaligned switch no
+     * longer silently drops them in normal operation.
      *
-     * <p>Per {@code checkpoint-design.md} §2.11.2 the semantics depend on whether
-     * this channel has already delivered its barrier:
+     * <p>Semantics (revised by the AR-1 adjudication — the previous §2.11.2
+     * reading captured post-barrier records into the wrong epoch):
      * <ul>
-     *   <li>{@code barrierReceived=true} (aligned channel): the barrier has already
-     *       been consumed from the queue, so the remaining buffered elements are
-     *       the <em>post-barrier</em> records that arrived while waiting for other
-     *       channels to align.</li>
-     *   <li>{@code barrierReceived=false} (non-aligned channel): the barrier has
-     *       not arrived yet, so all buffered elements are <em>pre-barrier</em>
-     *       records that must be preserved for exactly-once.</li>
+     *   <li>{@code barrierReceived=true} (aligned channel): every buffered
+     *       element is <em>post-barrier</em> (belongs to the next epoch) —
+     *       capture NOTHING.</li>
+     *   <li>{@code barrierReceived=false} (non-aligned channel): buffered
+     *       elements are <em>pre-barrier</em> records of the current cut —
+     *       snapshot them (copy) into the checkpoint's channel state.</li>
      * </ul>
-     * In both cases the mechanical operation is identical — drain all currently
-     * buffered elements — because the {@link InputGate} only calls this method at
-     * the correct moment (after consuming any barrier that has arrived). The flag
-     * is part of the contract for clarity and is recorded with the captured state.
-     *
-     * <p>Records are <em>moved</em> out of the buffer (drain), not copied.
      *
      * @param barrierReceived whether this channel has delivered its barrier
-     * @return the drained in-flight elements (possibly empty); never null
+     * @return the snapshot of pre-barrier in-flight elements (possibly empty); never null
      */
     public List<StreamElement> captureInFlightData(boolean barrierReceived) {
-        return partition.drainBufferedElements();
+        if (barrierReceived) {
+            // Post-barrier records stay in the live buffer and flow to the
+            // next epoch; capturing them here would duplicate them on restore.
+            return new java.util.ArrayList<>();
+        }
+        return partition.snapshotBufferedElements();
     }
 
     /**

@@ -29,11 +29,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TestChannelStateCapture {
 
     /**
-     * Capture drains all currently buffered records from a non-aligned channel
-     * (barrierReceived=false): the records are MOVED out of the buffer.
+     * AR-1 fix regression pin (2026-12-01 audit): capture from a non-aligned
+     * channel (barrierReceived=false) is NON-destructive — the records are
+     * COPIED into the snapshot and remain in the live buffer for the read path.
+     * The previous behavior (drain) silently dropped in-flight records during
+     * normal operation after an unaligned switch.
      */
     @Test
-    void testCaptureDrainsAllBufferedForNonAlignedChannel() throws Exception {
+    void testCaptureCopiesBufferedForNonAlignedChannelAndKeepsLive() throws Exception {
         ResultPartition partition = new ResultPartition();
         partition.write(new StreamRecord<>("a"));
         partition.write(new StreamRecord<>("b"));
@@ -41,21 +44,23 @@ class TestChannelStateCapture {
 
         List<StreamElement> captured = channel.captureInFlightData(false);
 
-        assertEquals(2, captured.size(), "All buffered records should be drained");
+        assertEquals(2, captured.size(), "Snapshot must contain the buffered records");
         assertEquals("a", captured.get(0).asRecord().getValue());
         assertEquals("b", captured.get(1).asRecord().getValue());
-        // Drain: buffer is now empty.
-        assertTrue(partition.drainBufferedElements().isEmpty(),
-                "capture must move records out of the buffer (drain, not copy)");
+        // Copy, not drain: the live buffer still holds them.
+        List<StreamElement> live = partition.drainBufferedElements();
+        assertEquals(2, live.size(),
+                "capture must NOT remove records from the live buffer (copy, not drain) — AR-1");
+        assertEquals("a", live.get(0).asRecord().getValue());
     }
 
     /**
-     * For an aligned channel (barrierReceived=true), the barrier has already been
-     * consumed by InputGate, so the remaining buffered records ARE the post-barrier
-     * records. Mechanically capture drains them too.
+     * AR-1 fix regression pin: for an aligned channel (barrierReceived=true)
+     * every buffered record is post-barrier (next epoch) — capture NOTHING.
+     * The old behavior captured them into the wrong epoch's snapshot.
      */
     @Test
-    void testCaptureDrainsPostBarrierRecordsForAlignedChannel() throws Exception {
+    void testCaptureNothingForAlignedChannel() throws Exception {
         ResultPartition partition = new ResultPartition();
         // Simulate post-barrier records (barrier already read out by InputGate).
         partition.write(new StreamRecord<>("post1"));
@@ -64,8 +69,10 @@ class TestChannelStateCapture {
 
         List<StreamElement> captured = channel.captureInFlightData(true);
 
-        assertEquals(2, captured.size());
-        assertEquals("post1", captured.get(0).asRecord().getValue());
+        assertTrue(captured.isEmpty(), "Aligned channel must capture nothing (post-barrier records stay live)");
+        // The records remain live for the next epoch.
+        assertEquals(2, partition.drainBufferedElements().size(),
+                "Post-barrier records must remain in the live buffer");
     }
 
     /**
@@ -81,6 +88,9 @@ class TestChannelStateCapture {
         List<StreamElement> captured = channel.captureInFlightData(false);
         assertEquals(1, captured.size(), "EOS sentinel must NOT be captured as data");
         assertEquals("x", captured.get(0).asRecord().getValue());
+        // AR-1: copy semantics — the record (and sentinel) stay in the live buffer.
+        assertEquals(1, partition.drainBufferedElements().size(),
+                "Snapshot must not consume the live buffer");
     }
 
     /**

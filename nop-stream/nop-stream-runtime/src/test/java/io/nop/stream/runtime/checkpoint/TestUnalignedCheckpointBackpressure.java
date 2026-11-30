@@ -60,13 +60,18 @@ class TestUnalignedCheckpointBackpressure {
         ResultPartition p0 = new ResultPartition();
         ResultPartition p1 = new ResultPartition();
         InputGate liveGate = new InputGate(Arrays.asList(new InputChannel(p0), new InputChannel(p1)),
-                null, true, 5000L, true, 100L);
+                null, true, 5000L, true, 100L); // placeholder, replaced below (AR-1)
 
-        // Channel 0 delivers barrier then a post-barrier (new-epoch) record that
-        // must be captured and replayed (it is buffered because channel 0 blocks
-        // after the barrier). Channel 1 is "stuck" (no barrier, no data).
+        // AR-1 revision (2026-12-01 audit): the capture scenario now uses the
+        // NON-aligned channel — channel 1 stalls under backpressure holding a
+        // pre-barrier record (its read is suppressed until release, keeping the
+        // buffer populated deterministically). Aligned channels capture nothing:
+        // their buffered records are post-barrier and belong to the next epoch.
+        HeldBackChannel held1 = new HeldBackChannel(p1);
+        liveGate = new InputGate(Arrays.asList(new InputChannel(p0), held1),
+                null, true, 5000L, true, 100L);
         p0.write(new CheckpointBarrier(42, 0, CheckpointType.CHECKPOINT));
-        p0.write(new StreamRecord<>("post-barrier-inflight"));
+        p1.write(new StreamRecord<>("pre-barrier-inflight"));
 
         ChannelState captured;
         CheckpointBarrier emitted = null;
@@ -81,9 +86,11 @@ class TestUnalignedCheckpointBackpressure {
         assertNotNull(emitted, "Unaligned barrier should be emitted under stalled alignment");
         captured = liveGate.consumePendingChannelState();
         assertNotNull(captured, "Channel state captured on unaligned switch");
-        assertEquals(1, captured.getRecords(0).size(),
-                "Aligned channel post-barrier record captured");
-        assertEquals("post-barrier-inflight", captured.getRecords(0).get(0).asRecord().getValue());
+        assertTrue(captured.getRecords(0).isEmpty(),
+                "AR-1: aligned channel must capture nothing (post-barrier records stay live)");
+        assertEquals(1, captured.getRecords(1).size(),
+                "Non-aligned channel pre-barrier record captured");
+        assertEquals("pre-barrier-inflight", captured.getRecords(1).get(0).asRecord().getValue());
 
         // --- 2. Persist: serialize the snapshot through CheckpointSerDe. ---
         TaskEpochSnapshot snapshot = new TaskEpochSnapshot(loc, 42L);
@@ -111,7 +118,7 @@ class TestUnalignedCheckpointBackpressure {
                 restoredManifest.getTaskSnapshots().get(loc);
         assertNotNull(restoredSnapshot.getChannelState(),
                 "Channel state must survive persist round-trip");
-        assertEquals(1, restoredSnapshot.getChannelState().getRecords(0).size());
+        assertEquals(1, restoredSnapshot.getChannelState().getRecords(1).size());
 
         // --- 3. Restore: build a FRESH InputGate and replay channel state. ---
         ResultPartition rp0 = new ResultPartition();
@@ -140,8 +147,8 @@ class TestUnalignedCheckpointBackpressure {
         assertEquals(3, recordsRead, "Should read 1 replayed + 2 new records");
         // The replayed post-barrier record must be the FIRST read on channel 0
         // (ahead of channel 0's new-upstream record).
-        int replayIdx = readOrder.indexOf("post-barrier-inflight");
-        int newIdx = readOrder.indexOf("new-upstream-after-recovery-0");
+        int replayIdx = readOrder.indexOf("pre-barrier-inflight");
+        int newIdx = readOrder.indexOf("new-upstream-after-recovery-1");
         assertTrue(replayIdx >= 0 && newIdx >= 0, "Both records read: " + readOrder);
         assertTrue(replayIdx < newIdx,
                 "Replayed in-flight record must be read before new upstream on the same channel: " + readOrder);
@@ -152,6 +159,44 @@ class TestUnalignedCheckpointBackpressure {
      * (i.e. read out of the gate during alignment) are NOT in channel state and
      * therefore NOT replayed. Only captured in-flight records are replayed.
      */
+    /**
+     * Channel whose read side is held back (deterministic backpressure) until
+     * {@link #release()}: the gate cannot drain the buffer during the alignment
+     * stall, so the unaligned switch snapshots real buffered records from the
+     * partition.
+     */
+    private static class HeldBackChannel extends InputChannel {
+        private volatile boolean released = true;
+
+        HeldBackChannel(ResultPartition partition) {
+            super(partition);
+            this.released = false;
+        }
+
+        void release() {
+            this.released = true;
+        }
+
+        @Override
+        public StreamElement read() throws InterruptedException {
+            if (!released) {
+                Thread.sleep(5);
+                return null;
+            }
+            return super.read();
+        }
+
+        @Override
+        public StreamElement read(long timeout, java.util.concurrent.TimeUnit unit)
+                throws InterruptedException {
+            if (!released) {
+                Thread.sleep(1);
+                return null;
+            }
+            return super.read(timeout, unit);
+        }
+    }
+
     @Test
     void testNoDuplicatesRecordsBeforeBarrierNotReplayed() throws Exception {
         // A captured channel state containing ONLY the in-flight record.

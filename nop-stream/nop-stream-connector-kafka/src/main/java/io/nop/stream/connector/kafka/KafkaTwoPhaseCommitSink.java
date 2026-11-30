@@ -343,6 +343,14 @@ public class KafkaTwoPhaseCommitSink<T> extends TwoPhaseCommitSinkFunction<T>
      */
     @Override
     public TaskStateSnapshot saveState(long epochId) throws Exception {
+        // AR-8(b) fix (2026-12-01 audit, adjudicated P1): fence stale barriers on
+        // the in-place restore replay path — parity with JdbcTwoPhaseCommitSink /
+        // FileTwoPhaseCommitSink. A pre-kill barrier replayed after restore would
+        // otherwise commit the CURRENT open transaction (which holds post-restore
+        // records) under the stale epoch and advance the high-water marker.
+        if (isFencedEpoch(epochId)) {
+            return super.saveState(epochId);
+        }
         if (transactionOpen && producer != null) {
             // a failed commitTransaction leaves transactionOpen=true and the producer in
             // a poisoned state: subsequent barriers fail typed until task-level recovery

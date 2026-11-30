@@ -516,6 +516,38 @@ public class ResultPartition implements IWriteStatus {
      *
      * @return a list of the buffered elements (possibly empty); never null
      */
+    /**
+     * AR-1 fix (2026-12-01 audit): non-destructive snapshot of the currently
+     * buffered elements for unaligned-checkpoint channel state. Unlike
+     * {@link #drainBufferedElements()} the elements are COPIED, not removed:
+     * the live read path keeps consuming them (no silent data loss in normal
+     * operation), and no buffer-pool permits are released (ownership is
+     * unchanged). The EOS sentinel is excluded. Weakly consistent under
+     * concurrent producer writes — same racy window the destructive drain had.
+     *
+     * @return a list of the buffered elements (possibly empty); never null
+     */
+    public List<StreamElement> snapshotBufferedElements() {
+        List<StreamElement> snapshot = new ArrayList<>();
+        // Pending replay first (preserves the pending → queue delivery order);
+        // copied, not polled — replay elements stay owned by this partition.
+        java.util.concurrent.ConcurrentLinkedQueue<StreamElement> pending = this.pendingReplay;
+        if (pending != null) {
+            for (StreamElement pe : pending) {
+                if (pe != END_OF_STREAM) {
+                    snapshot.add(pe);
+                }
+            }
+        }
+        for (StreamElement e : queue) {
+            if (e == END_OF_STREAM) {
+                continue;
+            }
+            snapshot.add(e);
+        }
+        return snapshot;
+    }
+
     public List<StreamElement> drainBufferedElements() {
         List<StreamElement> drained = new ArrayList<>();
         // Pending replay first (preserves the pending → queue delivery order in
