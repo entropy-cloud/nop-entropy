@@ -491,4 +491,23 @@ class TestStreamModelNormalizer {
         assertEquals(missing.toCanonicalJson(), blank.toCanonicalJson(),
                 "empty and absent tableId produce byte-identical IR");
     }
+
+    @Test
+    public void testDAF5aNumericAttrParseFailsTypedWithAnchor() {
+        // DA-F5a (plan 2026-11-29-3): a malformed numeric attribute fails with a
+        // typed IllegalArgumentException carrying the attribute name, raw value
+        // and source location — never a bare NumberFormatException.
+        String xml = KEYBY_VERTEX_FORM.replace(
+                "<source id=\"src\" parallelism=\"1\">",
+                "<source id=\"src\" parallelism=\"1\" rateLimitRowsPerSecond=\"oops\">");
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(xml)));
+        String msg = ex.getMessage();
+        assertTrue(msg.contains("rateLimitRowsPerSecond"), "message names the attribute: " + msg);
+        assertTrue(msg.contains("oops"), "message carries the raw value: " + msg);
+        assertTrue(msg.contains("source") || msg.contains("at "), "message carries an anchor: " + msg);
+        // The typed failure must wrap the parse failure as cause, not rethrow bare.
+        assertTrue(ex.getCause() instanceof NumberFormatException,
+                "cause is the NumberFormatException");
+    }
 }

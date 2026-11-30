@@ -215,7 +215,8 @@ public final class RemoteTaskDeploySupport {
                 // they MUST always be activated here (a restore-path deploy
                 // with no durable manifest yet is a fresh start: activate with
                 // the legacy from-start cursor).
-                activateRestoredInputSubscriptions(invokable, restored.taskState(), restoredEpoch);
+                activateRestoredInputSubscriptions(invokable, restored.taskState(), restoredEpoch,
+                        descriptor.getFencingEpoch());
                 if (restoredEpoch >= 0) {
                     LOG.info("Deployed subtask {}/{} of job {} restored from durable epoch {}",
                             vertexId, subtaskIndex, jobId, restoredEpoch);
@@ -256,16 +257,29 @@ public final class RemoteTaskDeploySupport {
      * Strings — normalized here. A channel without a checkpointed cursor
      * activates with {@code -1} (legacy from-start fallback, WARN-logged).
      *
-     * <p>OA-1: {@code restoredEpochId} (the restore manifest epoch) is raised
+     * <p>OA-1 (2026-11-30 RC-2b re-adjudication): the data-plane fence raised
      * onto every {@link io.nop.stream.runtime.transport.RemoteInputChannel}
-     * BEFORE activation — the descriptor's fencing epoch tracks the deployment
-     * generation and can be lower than the manifest epoch the producers'
-     * envelopes carry; without this raise the data-face filter silently
-     * discards every current-generation record (S1 takeover zero-output).
+     * BEFORE activation is {@code dataPlaneFenceEpoch} — the CURRENT deployment
+     * generation (the descriptor fencing epoch the TaskManager validated at
+     * deployTask entry; a stale generation is rejected there, so this is the
+     * producer stamping domain). Producers stamp every envelope — DATA,
+     * CHECKPOINT_BARRIER and the EOS CONTROL face — with their descriptor
+     * fencing epoch, NOT the restore manifest epoch. Raising the fence to the
+     * manifest epoch instead (the original OA-1 form) conflates the two epoch
+     * domains: whenever manifest epoch &gt; deployment generation, every
+     * current-generation envelope — including barriers and EOS — is fenced out
+     * and the recovery alignment chain dies (E2E evidence: expected=14 vs
+     * got=3 barriers discarded, checkpoints 17-22 all timeout-abort,
+     * pendingCommits never committed). The manifest epoch stays authoritative
+     * on the COMMIT face only (2PC restored-epoch fence). The S1 zero-output
+     * failure this raise originally addressed is the stale-generation case:
+     * descriptor epoch 1 vs live generation 3 — covered by raising to the
+     * deployment generation.
      */
     private static void activateRestoredInputSubscriptions(StreamTaskInvokable invokable,
                                                            io.nop.stream.core.checkpoint.TaskStateSnapshot taskState,
-                                                           long restoredEpochId) {
+                                                           long restoredEpochId,
+                                                           long dataPlaneFenceEpoch) {
         if (invokable.getInputGate() == null) {
             // Only source-only vertices have no input gate; nothing to
             // activate (no deferred channels exist). Documented no-op.
@@ -294,12 +308,13 @@ public final class RemoteTaskDeploySupport {
         }
         java.util.List<io.nop.stream.core.execution.InputChannel> channels =
                 invokable.getInputGate().getChannels();
-        // OA-1: align the data-face fencing epoch with the restore manifest
-        // epoch BEFORE any subscription activates (see RemoteInputChannel
-        // javadoc). Applied to every remote channel of the gate, deferred or not.
+        // OA-1 (RC-2b re-adjudication): align the data-face fencing epoch with
+        // the CURRENT deployment generation BEFORE any subscription activates
+        // (see method javadoc for the manifest-vs-generation domain ruling).
+        // Applied to every remote channel of the gate, deferred or not.
         for (io.nop.stream.core.execution.InputChannel channel : channels) {
             if (channel instanceof io.nop.stream.runtime.transport.RemoteInputChannel remote) {
-                remote.advanceExpectedEpoch(restoredEpochId);
+                remote.advanceExpectedEpoch(dataPlaneFenceEpoch);
             }
         }
         if (!snapshotHasCursorEntry && restoredEpochId >= 0) {

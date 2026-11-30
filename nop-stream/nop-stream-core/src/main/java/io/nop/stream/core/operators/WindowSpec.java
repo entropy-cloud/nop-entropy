@@ -38,6 +38,10 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_NULL_ARG;
  * {@code allowedLateness = 0}, {@code maxDelay = 0}, {@code emitWindowEvents
  * = false}, every object field null. Assigner, keySelector and keyClass are
  * required — the builder fails fast on a missing required value.
+ *
+ * <p>同名类消歧（RF-4）：本类是窗口的<strong>类型化运行时构建形态</strong>；
+ * 声明形态见 {@code io.nop.stream.core.model.graph.WindowSpec}（DataBean），
+ * SQL 编译期局部 DTO 见 {@code StreamSqlCompiler.WindowSpec}（nop-stream-sql）。
  */
 public final class WindowSpec<IN, K, W extends Window> implements Serializable {
 

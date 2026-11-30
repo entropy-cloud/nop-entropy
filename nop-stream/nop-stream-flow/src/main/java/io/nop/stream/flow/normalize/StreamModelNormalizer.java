@@ -526,7 +526,8 @@ public final class StreamModelNormalizer {
                     putIfNotNull(params, "watermarkStrategyBean", t.attrText("watermarkStrategyBean"));
                     putIfNotNull(params, "timestampAssigner", childText(t, "timestampAssigner"));
                     putIfNotNull(params, "watermarkGenerator", childText(t, "watermarkGenerator"));
-                    params.put("watermarkInterval", Long.parseLong(t.attrText("watermarkInterval", "200")));
+                    params.put("watermarkInterval", parseLongAttr(t, "watermarkInterval",
+                            t.attrText("watermarkInterval", "200")));
                 }
                 case "window" -> throw new IllegalStateException(
                         "normalize: window " + id + " should have been collapsed as a virtual "
@@ -611,8 +612,10 @@ public final class StreamModelNormalizer {
                 s.getParams().put("params", ps);
             s.getParams().put("consistencyCapability",
                     t.attrText("consistencyCapability", "AT_LEAST_ONCE"));
-            long rateLimitRows = Long.parseLong(t.attrText("rateLimitRowsPerSecond", "0"));
-            long rateLimitBytes = Long.parseLong(t.attrText("rateLimitBytesPerSecond", "0"));
+            long rateLimitRows = parseLongAttr(t, "rateLimitRowsPerSecond",
+                    t.attrText("rateLimitRowsPerSecond", "0"));
+            long rateLimitBytes = parseLongAttr(t, "rateLimitBytesPerSecond",
+                    t.attrText("rateLimitBytesPerSecond", "0"));
             // WI6 声明契约对齐：负 rateLimit 与 legacy builder 同为 typed fail
             if (rateLimitRows < 0 || rateLimitBytes < 0) {
                 throw new IllegalArgumentException("normalize: <source id=" + id
@@ -762,7 +765,8 @@ public final class StreamModelNormalizer {
         putIfNotNull(w.getConfig(), "triggerId", strategy.attrText("triggerId"));
         putIfNotNull(w.getConfig(), "evictorId", strategy.attrText("evictorId"));
         putIfNotNull(w.getConfig(), "earlyResultsPeriod", strategy.attrText("earlyResultsPeriod"));
-        w.setAllowedLatenessMs(Long.parseLong(strategy.attrText("allowedLateness", "0")));
+        w.setAllowedLatenessMs(parseLongAttr(strategy, "allowedLateness",
+                strategy.attrText("allowedLateness", "0")));
         w.setEmit(strategy.attrText("emit", "CLOSE"));
         w.getConfig().put("accumulationMode", strategy.attrText("accumulationMode", "DISCARDING"));
 
@@ -772,7 +776,8 @@ public final class StreamModelNormalizer {
         putIfNotNull(w.getConfig(), "earlyResultsPeriod", childText(windowNode, "earlyResultsPeriod"));
         XNode latenessOverride = windowNode.childByTag("allowedLateness");
         if (latenessOverride != null)
-            w.setAllowedLatenessMs(Long.parseLong(latenessOverride.text().trim()));
+            w.setAllowedLatenessMs(parseLongAttr(windowNode, "allowedLateness",
+                    latenessOverride.text()));
 
         // lateData 侧输出通道：进 config（有声明才存在）
         putIfNotNull(w.getConfig(), "lateData", windowNode.attrText("lateData"));
@@ -878,7 +883,30 @@ public final class StreamModelNormalizer {
 
     private static Integer attrIntOrNull(XNode node, String attr) {
         String v = node.attrText(attr);
-        return (v == null || v.isEmpty()) ? null : Integer.parseInt(v);
+        return (v == null || v.isEmpty()) ? null : parseIntAttr(node, attr, v);
+    }
+
+    // DA-F5a (plan 2026-11-29-3): numeric attribute parsing fails typed with the
+    // attribute name, raw value and source location — never a bare
+    // NumberFormatException without an anchor.
+    private static long parseLongAttr(XNode node, String attr, String raw) {
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("normalize: attribute " + attr + "='" + raw
+                    + "' of <" + node.getTagName() + "> at " + node.getLocation()
+                    + " is not a valid long", e);
+        }
+    }
+
+    private static int parseIntAttr(XNode node, String attr, String raw) {
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("normalize: attribute " + attr + "='" + raw
+                    + "' of <" + node.getTagName() + "> at " + node.getLocation()
+                    + " is not a valid int", e);
+        }
     }
 
     /**
@@ -887,7 +915,7 @@ public final class StreamModelNormalizer {
      * 不静默忽略。
      */
     private static int endpointMaxParallelism(String id, XNode t) {
-        int maxParallelism = Integer.parseInt(t.attrText("maxParallelism", "0"));
+        int maxParallelism = parseIntAttr(t, "maxParallelism", t.attrText("maxParallelism", "0"));
         if (maxParallelism > 0) {
             throw new IllegalArgumentException("normalize: endpoint id=" + id
                     + " declares maxParallelism=" + maxParallelism
@@ -898,7 +926,7 @@ public final class StreamModelNormalizer {
     }
 
     private static int attrInt(XNode node, String attr, int dft) {
-        return Integer.parseInt(node.attrText(attr, String.valueOf(dft)));
+        return parseIntAttr(node, attr, node.attrText(attr, String.valueOf(dft)));
     }
 
     private static void putIfNotNull(Map<String, Object> map, String key, Object value) {

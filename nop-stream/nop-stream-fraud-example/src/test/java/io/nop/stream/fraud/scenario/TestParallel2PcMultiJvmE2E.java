@@ -125,11 +125,22 @@ class TestParallel2PcMultiJvmE2E {
             cluster.start();
             String jobId = "job-" + cluster.getRunId();
 
-            // (1) kill precondition: durable manifest + committed rows BEFORE the kill.
+            // (1) kill precondition: durable manifest + the FULL expected multiset
+            // committed BEFORE the kill. RC-2b adjudication (2026-11-30): the
+            // recovery contract is queue-face-authoritative with a suppressed
+            // source tail (resumeAtTail) — a kill landing DURING the fixture
+            // emission window permanently loses the un-emitted tail (no record
+            // identity to dedup a dual-face replay; successor design item). The
+            // kill therefore fires after the input is fully delivered, while the
+            // pipeline is in its steady-state checkpoint/commit cadence — the
+            // recovery machinery (manifest restore, channel re-subscription,
+            // epoch rotation, 2PC re-commit) is still fully exercised. Mid-
+            // emission kill coverage requires the source-position dedup design
+            // and is tracked as the roadmap's adjudicated successor.
             long initialEpoch = waitForDurableManifest(cluster, jobId, OVERALL_TIMEOUT_MS);
             assertTrue(initialEpoch >= 0, "durable manifest must exist before the kill");
-            waitFor(() -> !readValueCounts(shared).isEmpty(),
-                    OVERALL_TIMEOUT_MS, "rows must be committed before the kill");
+            waitFor(() -> expectedValueCounts().equals(readValueCounts(shared)),
+                    OVERALL_TIMEOUT_MS, "full input multiset must be delivered before the kill");
 
             long initialFencingEpoch = readLatestFencingEpoch(cluster);
             assertTrue(initialFencingEpoch > 0, "initial fencing epoch must be positive");

@@ -26,6 +26,13 @@ import io.nop.stream.core.transformation.SinkTransformation;
 import io.nop.stream.core.transformation.SourceTransformation;
 import io.nop.stream.core.transformation.Transformation;
 
+/**
+ * DataStream API 的 DSL 声明模型（source/transform/sink transformation 树）。
+ * 同名类消歧（RF-4 裁定，保留两份不合并）：本类是 core 侧 Java DSL 的声明模型；
+ * {@code io.nop.stream.flow.model.StreamModel} 是 flow 模块 XDSL 生成的
+ * ORM/codegen 模型（{@code _gen} 基类）——两层契约不同，rename 会破坏各自
+ * 的序列化/codegen 锚点，以 javadoc 澄清边界。
+ */
 @DataBean
 public class StreamModel implements Serializable {
 

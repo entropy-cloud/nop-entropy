@@ -30,6 +30,19 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * Remote (topic-mediated) input channel: subscribes to an edge topic on a
+ * {@link IMessageService}, decodes {@link StreamMessageEnvelope} traffic into a
+ * bounded local queue and hands elements to the task reader thread.
+ *
+ * <p>Parallel2Pc recovery protocol surface (WI6): epoch fencing, restore-deferred
+ * subscription activation at a checkpointed consumption cursor, recovery-replay
+ * delivery on the DATA face, dispatch-id tracking for cut cursors, and typed
+ * failure of stalled channels (no silent record loss). NOTE: since the cut-cursor
+ * capture 三旁路 fix (commit 4263ca31b2) barrier-to-cursor capture lives in
+ * {@code InputGate.emitCompletedAlignment}; this channel only tracks the last
+ * consumed dispatch id.
+ */
 public class RemoteInputChannel
 extends InputChannel
 implements WireDecodeFailureAware,
@@ -61,8 +74,15 @@ RestoreDeferrableInputChannel {
      * be discarded (sys-dao data-plane fencing contract, plan 2331/2525).
      */
     private volatile boolean recoveryReplayMode;
+    // Parallel2Pc recovery protocol: FIFO-aligned with the element queue — the
+    // poll loop calls onDispatch (id first) then onMessage (element), and the
+    // task thread pops one id per consumed element.
     private final ConcurrentLinkedQueue<Long> pendingDispatchIds = new ConcurrentLinkedQueue<>();
     private long staleEpochDrops;
+    // The cut is what the TASK consumed, not what the dispatcher delivered —
+    // rows dispatched beyond this id may still sit in the local queue (a
+    // redeploy discards them); they stay above the cursor and are replayed by
+    // the recovery redeploy.
     private volatile long lastConsumedDispatchId = -1L;
     private final long channelTimeoutMs;
     private volatile long lastReceivedTime;
@@ -84,6 +104,18 @@ RestoreDeferrableInputChannel {
         this(messageService, topic, expectedEpochId, queueCapacity, channelTimeoutMs, enqueueOfferTimeoutMs, subscribe, false);
     }
 
+    /**
+     * Full constructor. Pass a dummy partition to the parent; all read methods are
+     * overridden by this channel.
+     *
+     * @param subscribe            false = construct-only channel (scope-converged):
+     *                             producers keep their fan-out capability (the send
+     *                             side never subscribes); this channel simply never
+     *                             joins the delivery surface.
+     * @param restoreDeferred      subscribe=true 且本参数为 true 时构造 RESTORE-DEFERRED
+     *                             通道：订阅延迟到 {@link #activateRestoredSubscription(long)}
+     *                             在恢复清单就绪后按 checkpointed cursor 激活。
+     */
     public RemoteInputChannel(IMessageService messageService, String topic, long expectedEpochId, int queueCapacity, long channelTimeoutMs, long enqueueOfferTimeoutMs, boolean subscribe, boolean restoreDeferred) {
         super(new ResultPartition(1));
         this.queue = new LinkedBlockingQueue<>(queueCapacity);
@@ -121,6 +153,14 @@ RestoreDeferrableInputChannel {
         return this.restoreDeferred;
     }
 
+    /**
+     * Restore-face activation of a RESTORE-DEFERRED channel: (re)subscribe at the
+     * checkpointed consumption cut. When the message service supports
+     * {@link CursorStartSubscribe} the subscription starts exactly at
+     * {@code startCursor}; otherwise it falls back to a from-start subscription and
+     * switches to recovery-replay delivery (pre-cut records are re-delivered and
+     * fenced/deduplicated downstream).
+     */
     public synchronized void activateRestoredSubscription(long startCursor) {
         if (this.subscription == null && this.restoreDeferred) {
             EnvelopeConsumer consumer = new EnvelopeConsumer();
@@ -139,6 +179,11 @@ RestoreDeferrableInputChannel {
         }
     }
 
+    /**
+     * OA-1 epoch 同源修复（commit 4263ca31b2）：恢复部署前由部署面用恢复清单的
+     * manifest epoch 单调提升本通道 fence。只升不降，避免多源清单乱序到达时
+     * 把 fence 回退到旧代。
+     */
     public synchronized void advanceExpectedEpoch(long manifestEpochId) {
         if (manifestEpochId > this.expectedEpochId) {
             LOG.info("RemoteInputChannel expectedEpochId advanced {} -> {} (restore manifest epoch) for topic={}", this.expectedEpochId, manifestEpochId, this.topic);
@@ -150,6 +195,12 @@ RestoreDeferrableInputChannel {
         return this.staleEpochDrops;
     }
 
+    /**
+     * Returns the consumption cut (last consumed dispatch id) for the given
+     * barrier. Since the cut-cursor capture 三旁路 fix the cut is tracked directly
+     * on the task consume path; the barrier id is retained as a call-shape
+     * parameter for interface compatibility.
+     */
     public long consumedMessageCursor(long barrierId) {
         return this.lastConsumedDispatchId;
     }
@@ -157,8 +208,13 @@ RestoreDeferrableInputChannel {
     public StreamElement read() throws InterruptedException {
         this.checkReadable();
         this.checkChannelError();
+        // Liveness-timeout detection piggybacks on the read path — no dedicated
+        // timer thread per channel.
         this.checkChannelTimeout();
         StreamElement element = this.queue.take();
+        // An overflow/decode failure may have been flagged while this reader was
+        // blocked in take(); the EOS sentinel placed by the failure path wakes us
+        // up — surface the typed error, never a clean end-of-stream.
         this.checkChannelError();
         if (element == END_OF_STREAM) {
             return null;
@@ -170,8 +226,11 @@ RestoreDeferrableInputChannel {
     public StreamElement read(long timeout, TimeUnit unit) throws InterruptedException {
         this.checkReadable();
         this.checkChannelError();
+        // Liveness-timeout detection piggybacks on the read path.
         this.checkChannelTimeout();
         StreamElement element = this.queue.poll(timeout, unit);
+        // See read() — a flagged failure must surface as the typed error even
+        // when the wake-up element is the EOS sentinel.
         this.checkChannelError();
         if (element == null) {
             return null;
@@ -234,6 +293,13 @@ RestoreDeferrableInputChannel {
         return this.lastReceivedTime;
     }
 
+    /**
+     * Drains all currently buffered elements (recovery in-flight capture). If the
+     * EOS sentinel is observed it is re-placed so a subsequent read still observes
+     * EOS: at least one slot was freed by the poll above, but a concurrent
+     * producer may have refilled it — verify the offer landed so the sentinel is
+     * never silently lost.
+     */
     public List<StreamElement> captureInFlightData(boolean barrierReceived) {
         StreamElement e;
         ArrayList<StreamElement> drained = new ArrayList<>();
@@ -248,11 +314,18 @@ RestoreDeferrableInputChannel {
         return drained;
     }
 
+    /**
+     * Recovery injection: replays captured in-flight records ahead of the current
+     * buffer contents, preserving the EOS sentinel if present. Each offer is
+     * checked — dropping recovery data silently would corrupt exactly-once replay
+     * semantics (no silent no-op).
+     */
     public void injectElements(List<StreamElement> elements) {
         StreamElement e;
         if (elements == null || elements.isEmpty()) {
             return;
         }
+        // Drain current contents (preserve EOS sentinel if present).
         ArrayList<StreamElement> existing = new ArrayList<>();
         boolean sawEos = false;
         while ((e = this.queue.poll()) != null) {
@@ -262,6 +335,7 @@ RestoreDeferrableInputChannel {
             }
             existing.add(e);
         }
+        // Replayed in-flight records first, then existing content, then EOS.
         for (StreamElement injected : elements) {
             if (this.queue.offer(injected)) continue;
             this.flagOverflow("injectElements could not enqueue a replayed in-flight record (queue full)");
@@ -281,7 +355,11 @@ RestoreDeferrableInputChannel {
         if (this.subscription != null && !this.subscription.isCancelled()) {
             this.subscription.cancel();
         }
+        // Release the queue-gauge binding FIRST so the gauge stops reporting this
+        // channel's residual queue (holder → null ⇒ 0), never a frozen
+        // post-close value.
         ChannelQueueGauges.release(this);
+        // Ensure readers can unblock.
         if (!this.finished) {
             this.finished = true;
             this.enqueueTerminalSentinel();
@@ -345,11 +423,32 @@ RestoreDeferrableInputChannel {
             RemoteInputChannel.this.onWireDecodeFailure(topic, message, cause);
         }
 
+        /**
+         * Parallel2Pc recovery protocol: register the durable id BEFORE the element
+         * is enqueued (the poll loop calls onDispatch first, then onMessage) so the
+         * id deque stays FIFO-aligned with the element queue; the task thread pops
+         * one id per consumed element.
+         */
         @Override
         public void onDispatch(String dispatchTopic, Object message, IMessageConsumeContext context, long dispatchId) {
             RemoteInputChannel.this.pendingDispatchIds.add(dispatchId);
         }
 
+        /**
+         * Single monotonic long epoch fencing comparison: the one long key encodes
+         * both leadership switch and same-leader recovery, so both fencing
+         * invariants hold.
+         *
+         * <p>WI6 gating defect fix (plan 2591 / Parallel2Pc drill): DATA-face
+         * envelopes BELOW the expected epoch are the durable queue's recovery
+         * replay — exactly the backlog that fills the post-kill gap. Dropping them
+         * silently lost every record emitted between the last durable checkpoint
+         * and the kill (duplicates are absorbed downstream by the 2PC ledger /
+         * idempotent writes). Barrier/control faces keep strict equality: a stale
+         * barrier must not re-enter the alignment state machine (the
+         * restored-epoch fence on the 2PC sinks is the second layer of that
+         * defense).
+         */
         public Object onMessage(String topic, Object message, IMessageConsumeContext context) {
             boolean dataFaceReplay;
             if (RemoteInputChannel.this.finished) {
@@ -375,7 +474,13 @@ RestoreDeferrableInputChannel {
                 LOG.warn("Discarding fenced message: expected epochId={}, got={} type={} topic={} (got>expected after recovery = epoch desync; drops={})", RemoteInputChannel.this.expectedEpochId, envelope.getEpochId(), messageType, topic, RemoteInputChannel.this.staleEpochDrops);
                 return null;
             }
+            // Any message that passed the fencing filter counts as producer
+            // liveness. Refresh BEFORE branching on type so data, barrier,
+            // watermark and control messages all reset the timeout window. A
+            // wrong-epoch message (handled above) never reaches here, so stale
+            // traffic does NOT count as liveness (fencing invariant).
             RemoteInputChannel.this.lastReceivedTime = CoreMetrics.currentTimeMillis();
+            // Handle control messages.
             if ("CONTROL".equals(envelope.getType())) {
                 Object payload = envelope.getPayload();
                 if ("END_OF_STREAM".equals(payload)) {
@@ -383,12 +488,25 @@ RestoreDeferrableInputChannel {
                     RemoteInputChannel.this.enqueueTerminalSentinel();
                     return null;
                 }
+                // Unknown control payload: explicit, observable — not silently swallowed.
                 LOG.warn("Ignoring unknown control payload on topic={}: {}", (Object)topic, payload);
                 return null;
             }
             try {
+                // Decode the element.
                 StreamElement element = StreamElementCodec.decode((StreamMessageEnvelope)envelope);
+                // re-check finished flag after decode to avoid race with close()
                 if (!RemoteInputChannel.this.finished && !RemoteInputChannel.this.queue.offer(element, RemoteInputChannel.this.enqueueOfferTimeoutMs, TimeUnit.MILLISECONDS)) {
+                    // Bounded enqueue wait: a plain queue.put(element) blocks
+                    // FOREVER once the queue is full — under a shared dispatch
+                    // loop (e.g. the polling JDBC backend's 2-thread pool serving
+                    // data AND control topics) two dead channels stalled every
+                    // delivery on the TaskManager. A full queue with zero
+                    // consumer progress for the whole window is a stalled
+                    // downstream: fail the channel typed (observable, recoverable)
+                    // instead. Healthy slow consumers never trip this — any freed
+                    // slot within the window lets the offer succeed
+                    // (dispatch-level backpressure is preserved).
                     RemoteInputChannel.this.overflowError = new IllegalStateException("Enqueue offer timed out after " + RemoteInputChannel.this.enqueueOfferTimeoutMs + "ms with a full queue (no consumer progress) on topic=" + topic);
                     RemoteInputChannel.this.finished = true;
                     RemoteInputChannel.this.enqueueTerminalSentinel();

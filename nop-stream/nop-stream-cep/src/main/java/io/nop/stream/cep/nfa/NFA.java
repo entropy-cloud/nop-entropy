@@ -45,7 +45,7 @@ import io.nop.stream.cep.nfa.sharedbuffer.SharedBufferAccessor;
 import io.nop.stream.cep.operator.CepOperator;
 import io.nop.stream.cep.pattern.conditions.IterativeCondition;
 import io.nop.stream.cep.pattern.Pattern;
-import io.nop.stream.cep.time.TimerService;
+import io.nop.stream.cep.time.TimeContext;
 import io.nop.stream.core.common.functions.RuntimeContext;
 import io.nop.stream.core.configuration.Configuration;
 import io.nop.stream.core.exceptions.StreamException;
@@ -240,7 +240,7 @@ public class NFA<T> {
             final T event,
             final long timestamp,
             final AfterMatchSkipStrategy afterMatchSkipStrategy,
-            final TimerService timerService) {
+            final TimeContext timerService) {
         try (EventWrapper eventWrapper = new EventWrapper(event, timestamp, sharedBufferAccessor)) {
             return doProcess(
                     sharedBufferAccessor,
@@ -406,7 +406,7 @@ public class NFA<T> {
             final NFAState nfaState,
             final EventWrapper event,
             final AfterMatchSkipStrategy afterMatchSkipStrategy,
-            final TimerService timerService) {
+            final TimeContext timerService) {
 
         final PriorityQueue<ComputationState> newPartialMatches =
                 new PriorityQueue<>(NFAState.COMPUTATION_STATE_COMPARATOR);
@@ -713,7 +713,7 @@ public class NFA<T> {
             final SharedBufferAccessor<T> sharedBufferAccessor,
             final ComputationState computationState,
             final EventWrapper event,
-            final TimerService timerService) {
+            final TimeContext timerService) {
 
         final ConditionContext context =
                 new ConditionContext(
@@ -1087,7 +1087,7 @@ public class NFA<T> {
      */
     private class ConditionContext implements IterativeCondition.Context<T> {
 
-        private final TimerService timerService;
+        private final TimeContext timerService;
 
         private final long eventTimestamp;
 
@@ -1108,7 +1108,7 @@ public class NFA<T> {
         ConditionContext(
                 final SharedBufferAccessor<T> sharedBufferAccessor,
                 final ComputationState computationState,
-                final TimerService timerService,
+                final TimeContext timerService,
                 final long eventTimestamp) {
             this.computationState = computationState;
             this.sharedBufferAccessor = sharedBufferAccessor;

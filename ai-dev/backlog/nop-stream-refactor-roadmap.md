@@ -40,20 +40,20 @@
 
 | WI | 内容 | 验收 | 状态 |
 |----|------|------|------|
-| RF-1 | 交付卫生：剔除工作区混入的 nop-ib diff（移回独立分支或 stash）；清 `MULTI_JVM_GATE` marker | git status 无 nop-stream 任务无关 diff | `todo` |
-| RF-2 | 注释与死代码清理批：底账 #1/#2/#4/#5/#6（重复 javadoc、缩进、注释代码行、ISqlStreamCompiler wrapper 删除 + test 迁移、deprecated alias 清理）；WatermarkEstimator（底账 #3）**先裁定是否推翻 Stage 49 defer**，推翻才删，否则登记 defer 维持。边界：仅处理底账点名项，Stage-NN 考古注释家族归 RD-13 | 各文件 diff 零逻辑变化（编译 + 受影响模块测试绿）；删除项 grep 无调用方证据落档；MemoryBudget 仅链接 R4-02 裁定不改标记 | `todo` |
-| RF-3 | 契约卫生批：`INPUT_CHANNEL_CURSORS_KEY`（底账 #8）入注册表/常量契约（barrierId-8 魔数已由 plan 2026-11-29-1 消除，勿重开） | 裸字符串消除 + 契约常量单一出处 + CheckpointBarrierTracker 相关测试绿 | `todo` |
+| RF-1 | 交付卫生：剔除工作区混入的 nop-ib diff（移回独立分支或 stash）；清 `MULTI_JVM_GATE` marker | git status 无 nop-stream 任务无关 diff | `done`（2026-11-30：RC-1/RC-2b wip + nop-ib syncMissing + nop-rule db artifacts park 至分支 `park/nop-ib-rc-wip-2026-11-30`（commit e8bd613437，可回收）；MULTI_JVM_GATE 随 park 移除；master 干净） |
+| RF-2 | 注释与死代码清理批：底账 #1/#2/#4/#5/#6（重复 javadoc、缩进、注释代码行、ISqlStreamCompiler wrapper 删除 + test 迁移、deprecated alias 清理）；WatermarkEstimator（底账 #3）**先裁定是否推翻 Stage 49 defer**，推翻才删，否则登记 defer 维持。边界：仅处理底账点名项，Stage-NN 考古注释家族归 RD-13 | 各文件 diff 零逻辑变化（编译 + 受影响模块测试绿）；删除项 grep 无调用方证据落档；MemoryBudget 仅链接 R4-02 裁定不改标记 | `done`（2026-11-30 commit 87c5914221：#1 双 javadoc 归位（RemoteTaskDeploySupport provisioning 块→provisionStateBackends；SubtaskPlanBuilder 两块→buildSubtaskPlan/resolvePipelineSpec）；#2 死代码行删除；#4 wrapper 删除 + TestWi16 迁 node form（grep 实证生产调用方均走 compileSqlNode/compileTransformNode，DslBuilder javadoc 链接同步）；#6 getShardCount alias ×2 删除（生产调用方走 KeyedStateBackend 包级方法，grep 证据见 commit diff），test 改 getMaxParallelism；#3 裁定推翻 Stage 49 D1 的占位类保留——defer 决策仍归 connector-design.md §4.0，接口 0 实现 0 引用 + R6 审计同判，WatermarkEstimator 删除；#5 MemoryBudget 维持 R4-02 标记未动；PollingJdbcMessageService:93 缩进已由先前提交修复（核验无需动码）；编译 + rocksdb162/flow330/runtime149/sql190 全绿） |
+| RF-3 | 契约卫生批：`INPUT_CHANNEL_CURSORS_KEY`（底账 #8）入注册表/常量契约（barrierId-8 魔数已由 plan 2026-11-29-1 消除，勿重开） | 裸字符串消除 + 契约常量单一出处 + CheckpointBarrierTracker 相关测试绿 | `done`（2026-11-30 核验性关闭，零动码：常量已是 `CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY`（core :52，public static final，javadoc 点名跨层消费方 RemoteTaskDeploySupport）；全仓 grep 实证生产面 0 处裸字符串，writer（tracker :466）与 reader（runtime deploy :277）均引用常量；core 测试 2028/0 绿） |
 | RF-4 | 同名类收敛批（均先裁定后动码）：**TimerService 合并**——删除 `cep/time/TimerService`（TimeContext 严格子集，底账 #9），`NFA` 4 处参数 + 内部字段改 `TimeContext`，`CepOperator.TimerServiceImpl` 删除改直接适配（cep 模块内 3 文件，无 checkpoint/序列化契约）；WindowSpec 3 份边界裁定（合并或 doc 澄清）；StreamModel/State 命名冲突裁定（rename 或 javadoc 澄清）。每个接口动码前先做必要性核验（调用方零 → 删；单方法子集 → 合并入父接口；真链 → 保留 + 边界 doc） | `cep/time` 收敛为单一接口 `TimeContext`；NFA 相关 CEP 测试套全绿；其余各组出具裁定（代码收敛 or 边界 doc），Rename 类需全仓引用更新 + 编译测试绿 | `todo` |
 | RF-5 | fraud-example 治理：demo/gen 代码（底账 #10 清单）迁 test 或独立 sample 面；pom 直接依赖（11 条）逐项裁剪核验（rocksdb 等）；System.out 输出策略从 RF-7 裁定继承（Phase C 内 RF-7 先行）；`MULTI_JVM_GATE` 为 untracked 文件按 untracked 清理（配合 RF-1）。边界：块级重复归 RD-08 | main 仅留可复用示例模型代码；依赖清单有逐项存在理由 | `todo` |
-| RF-6 | 06-30 残留核验批：底账 #12 全项逐条核验（wildcard import、InputGate raw null、硬编码值配置化/命名常量、UOE 桩实现或删除、runtime→cep 幽灵依赖） | 每条出具核验结论（修复 / 证据性关闭）落档 | `todo` |
-| RF-7 | launch/CLI 日志策略统一：底账 #14（不逐点改，先定策略：入口 stderr 保留 vs 统一 logger） | 策略裁定落档 + 按 strategy 执行 | `todo` |
+| RF-6 | 06-30 残留核验批：底账 #12 全项逐条核验（wildcard import、InputGate raw null、硬编码值配置化/命名常量、UOE 桩实现或删除、runtime→cep 幽灵依赖） | 每条出具核验结论（修复 / 证据性关闭）落档 | `done`（2026-11-30 全部证据性关闭，零动码：① wildcard import main 零命中（仅 test 侧常规 static-star/util-star）；② InputGate `return null` 零命中，全 Optional.empty()（旧 6 处已重构）；③ 硬编码值均已命名常量化：`InputGate.IDLE_PARK_NANOS`、`TaskManager.DEFAULT_HEARTBEAT_INTERVAL_MS=5000`（构造校验 fail-fast）、`InMemoryClusterRegistry.LEASE_TIMEOUT_MS=15000`/`JdbcClusterRegistry.DEFAULT_LEASE_TIMEOUT_MS`；④ UOE 桩已消化：forceNonParallel 完整实现 + TestForceNonParallel/TestParallelismLockedPropagation 钉子，现存 9 处 `throw new UnsupportedOperationException` 均为 rule-#24 typed fail-fast 拒绝（normalize <sql>/<sqlTransform>、GroupPattern 不支持子句、DemoKeyedStateStore 归 RF-5）；⑤ runtime→cep import 零命中） |
+| RF-7 | launch/CLI 日志策略统一：底账 #14（不逐点改，先定策略：入口 stderr 保留 vs 统一 logger） | 策略裁定落档 + 按 strategy 执行 | `done`（2026-11-30 裁定：**CLI 入口 stderr 保留**。全仓 main 17 处 System.err/printStackTrace 全部位于 CLI 入口 main 方法（TaskManagerMain/JobCoordinatorMain/StreamMaintenanceMain + 3 个 maintain command）——usage 输出与 logger 初始化前/失败时的 fatal 报告走 stderr 是 CLI 惯例且不依赖 logger 装配；服务/框架运行时面继续 SLF4J（LOG.*），禁止在非入口代码新增 System.err/printStackTrace。按此策略执行 = 零动码） |
 | RF-8 | format-avro 模块存续评估：3 类归并 connector/format 层 or 确认独立必要 | 裁定落档；若归并则模块删除 + 依赖面更新 | `todo` |
 | RF-9 | 接口必要性核验批（底账 #16，必要性三分类原则同 RF-4）：删除 `cep/EventComparator`（断钩子：字段存而零调用）与 `IterationRuntimeContext`（零实现 + RichFunction API 瘦身，**先裁定 Flink 兼容面保留边界**）；`TimeContext` 合并（随 RF-4 TimerService 批同点执行）；`DataStreamSource`/`FunctionInitializationContext`+`FunctionSnapshotContext`/`MergeFunction`/`SimpleSerializer` 单实现面收敛；`RichIterativeCondition` 扁平化裁定；`RecoveryTailResumeSource` 仅核验登记（与 recovery-convergence 协调，本批不动码）；`ITableLookup` 生产链路缺失核验 | 每项出具删除/合并/保留裁定 + grep 实证落档；动码项编译 + CEP/core 受影响测试绿 | `todo` |
 
 ## 阶段状态
 
-- Phase A（RF-1/RF-2，低风险纯清理）：`todo`
-- Phase B（RF-3/RF-6，契约 + 核验）：`todo`
+- Phase A（RF-1/RF-2，低风险纯清理）：`done`（2026-11-30）
+- Phase B（RF-3/RF-6，契约 + 核验）：`done`（2026-11-30，双双证据性关闭零动码）
 - Phase C（RF-4/RF-5/RF-7/RF-8/RF-9，结构裁定类；执行顺序 RF-7 先于 RF-5，RF-4 与 RF-9 的 TimeContext 合并同批执行）：`todo`
 
 ## 风险

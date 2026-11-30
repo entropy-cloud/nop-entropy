@@ -19,13 +19,31 @@
 
 ## Goals
 
+- RC-2b 修复（2026-11-30 追加 Phase 0）：kill 时 source fixture 已耗尽 → source terminal → barrier 链断 → 恢复后 checkpoint 永不完成 → in-flight pending 占满 `maxConcurrent=1`（实测 ×446）→ sink pendingCommits（恢复重放的 40 键）永不提交。修复 = finished-source checkpoint continuation。证据链见 commit cd34a68e5a 与 roadmap RC-2b 行。
 - RC-1 诊断：恢复窗口 dataPoller 池内 topic 数 vs 线程数、poll 延迟分布（日志/遥测实证），裁定隔离方案（扩池 or 每 topic 池 or 关闭）。
 - RC-2 诊断：恢复后逐通道 `Activated restored input subscription` 日志与 edge topic 队列行数比对，定位 sub-0 滞留批次去向；修复激活覆盖缺口（如存在）。
 - RC-3：修复后 `TestParallel2PcMultiJvmE2E` 连续 3 轮 60/60 + `S1MultiJvm` 4/4 ×3（含金额小数格式差异修复）。
 - 全部诊断证据落 `_tmp/mini-stream-cluster/` 留档并在本 plan 引用。
 
+### Phase 0 - RC-2b finished-source checkpoint continuation（2026-11-30 深夜确诊的欠交付主根因）
+
+Status: in progress
+Targets: checkpoint 触发/协调面（`tryTriggerCheckpointWithReason` 所在协调器）、E2E 工件
+
+- Item Types: `Fix | Proof`
+
+- [ ] source terminal 后周期 checkpoint 触发改为无 barrier 的 synthetic epoch：ACK 集排除 terminal source，直接从存活参与者快照组装（机制骨架复用显式 savepoint 的 terminal tombstones 组装路径），需 JobTerminationMode 兼容裁定。
+- [ ] 单测：terminal source 场景下 periodic checkpoint 能完成且 ACK 集不含 terminal source。
+
+Exit Criteria:
+
+- [ ] 恢复重放数据在 source-terminal 场景提交落表（ledger 出现 post-restore epoch 双 subtask 行）+ `too many pending checkpoints (1/1)` 不再出现
+- [ ] focused 单测绿
+- [ ] `ai-dev/logs/` 对应日期条目已更新
+
 ## Non-Goals
 
+- 不改协议语义（cut cursor 队列面 + 源抑制维持 fix4 裁定；2026-11-30 翻转试验已证伪并回退）。
 - 不改协议语义（cut cursor 队列面 + 源抑制维持 fix4 裁定；2026-11-30 翻转试验已证伪并回退）。
 - 不引入新 checkpoint 协议（pending 持久性仍属 Deferred，除非诊断证明其为本轮红态根因）。
 - RC-4/RC-5 归后续 plan（roadmap 表内独立跟踪）。

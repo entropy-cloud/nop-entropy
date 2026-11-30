@@ -51,7 +51,7 @@ import io.nop.stream.cep.nfa.aftermatch.AfterMatchSkipStrategy;
 import io.nop.stream.cep.nfa.compiler.NFACompiler;
 import io.nop.stream.cep.nfa.sharedbuffer.SharedBuffer;
 import io.nop.stream.cep.nfa.sharedbuffer.SharedBufferAccessor;
-import io.nop.stream.cep.time.TimerService;
+import io.nop.stream.cep.time.TimeContext;
 import io.nop.stream.core.util.SnapshotCopyUtil;
 import io.nop.stream.core.common.state.KeyedStateStore;
 import io.nop.stream.core.common.state.MapState;
@@ -249,8 +249,13 @@ public class CepOperator<IN, KEY, OUT>
 
     /**
      * Thin context passed to NFA that gives access to time related characteristics.
+     * RF-4 (nop-stream-refactor-roadmap): the former single-method
+     * {@code cep/time/TimerService} was a strict subset of {@link TimeContext} and
+     * was deleted — the NFA now receives the operator's {@link ContextFunctionImpl}
+     * (a {@code PatternProcessFunction.Context}, itself a {@code TimeContext}) so
+     * cep/time converges on the single {@code TimeContext} interface.
      */
-    private transient TimerService userTimerService;
+    private transient TimeContext userTimerService;
 
     // ------------------------------------------------------------------------
     // Metrics
@@ -578,7 +583,7 @@ public class CepOperator<IN, KEY, OUT>
 
         context = new ContextFunctionImpl();
         collector = new TimestampedCollector<>(output);
-        userTimerService = new TimerServiceImpl();
+        userTimerService = context;
 
         // R5-CEP-03: register the drop counter under an operator/subtask scope —
         // the previously shared JVM-level counter accumulated every instance's
@@ -1571,18 +1576,6 @@ public class CepOperator<IN, KEY, OUT>
         }
 
         context.setTimestamp(timestamp);
-    }
-
-    /**
-     * Gives {@link NFA} access to {@link InternalTimerService} and tells if {@link CepOperator}
-     * works in processing time. Should be instantiated once per operator.
-     */
-    private class TimerServiceImpl implements TimerService {
-
-        @Override
-        public long currentProcessingTime() {
-            return internalTimerService.currentProcessingTime();
-        }
     }
 
     /**

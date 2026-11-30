@@ -16,6 +16,14 @@ import java.util.TreeMap;
  * 窗口声明：窗口注册表/strategy 引用内联展开后的全量 spec（design §3.2 归一化规则——
  * 无引用、无缺省、显式写全）。assigner/trigger 以声明形态（名称 + 参数）保留，
  * 不烧进算子工厂实例。
+ *
+ * <p>同名类消歧（RF-4 裁定，保留 3 份不合并——分层职责不同）：
+ * {@code model.graph.WindowSpec}（本类）是图 IR 的<strong>声明形态</strong>
+ * DataBean（type + config map，可 JSON 往返）；
+ * {@code operators.WindowSpec} 是算子构建的<strong>类型化运行时形态</strong>
+ * （assigner/trigger 实例 + 泛型键类型）；
+ * {@code StreamSqlCompiler.WindowSpec}（nop-stream-sql 嵌套类）是 SQL 编译期
+ * 局部 DTO（kind/table/timeColumn + 毫秒字段）。三者互不替代。
  */
 @DataBean
 public class WindowSpec {

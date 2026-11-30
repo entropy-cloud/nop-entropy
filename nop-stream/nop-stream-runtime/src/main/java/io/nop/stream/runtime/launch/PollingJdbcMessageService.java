@@ -98,6 +98,19 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
     /** 裁定⑥⑨共享参数：单 poll 有界批量（LIMIT），缺省 500，&le;0 装配期 fail-fast。 */
     public static final String POLL_BATCH_SIZE_KEY = "nop.stream.launch.poll-batch-size";
     public static final int DEFAULT_POLL_BATCH_SIZE = 500;
+    /**
+     * RC-1 (recovery-convergence roadmap): poller pool sizing. The pools are
+     * shared by EVERY subscription of their plane (single pool, multiple
+     * topics), so a recovery window with several concurrent data topics on one
+     * TaskManager competes for the same threads. The default scales with the
+     * CPU budget instead of the fixed 2-thread floor; a floor of 2 is kept for
+     * 1-2 core environments. Configurable via
+     * {@code nop.stream.launch.data-poller-threads} /
+     * {@code nop.stream.launch.control-poller-threads} (same fail-fast parse
+     * contract as {@link #POLL_BATCH_SIZE_KEY}).
+     */
+    public static final String DATA_POLLER_THREADS_KEY = "nop.stream.launch.data-poller-threads";
+    public static final String CONTROL_POLLER_THREADS_KEY = "nop.stream.launch.control-poller-threads";
 
     /**
      * W-05 (CRA 8.42 R4-02, ruling C.1): the data-plane topic prefix, shared with
@@ -149,8 +162,34 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
         this.pollBatchSize = pollBatchSize;
         this.queueTable = queueTable;
         this.retentionConfig = retentionConfig;
-        this.dataPoller = Executors.newScheduledThreadPool(2, namedFactory("polling-jdbc-msg-data"));
-        this.controlPoller = Executors.newScheduledThreadPool(2, namedFactory("polling-jdbc-msg-control"));
+        this.dataPoller = Executors.newScheduledThreadPool(pollerThreads(DATA_POLLER_THREADS_KEY, 2),
+                namedFactory("polling-jdbc-msg-data"));
+        this.controlPoller = Executors.newScheduledThreadPool(pollerThreads(CONTROL_POLLER_THREADS_KEY, 2),
+                namedFactory("polling-jdbc-msg-control"));
+    }
+
+    /**
+     * RC-1 sizing: explicit config wins (fail-fast parse); otherwise scale with
+     * the CPU budget (quarter of the cores, floor {@code floor}) — bounded, never
+     * a fixed starvation-prone 2 under a multi-topic recovery window.
+     */
+    private static int pollerThreads(String key, int floor) {
+        String raw = System.getProperty(key);
+        if (raw != null && !raw.isBlank()) {
+            final int parsed;
+            try {
+                parsed = Integer.parseInt(raw.trim());
+            } catch (NumberFormatException e) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        key + " must be an integer, got: " + raw);
+            }
+            if (parsed <= 0) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        key + " must be > 0: " + parsed);
+            }
+            return parsed;
+        }
+        return Math.max(floor, Runtime.getRuntime().availableProcessors() / 4);
     }
 
     private static int defaultPollBatchSize() {

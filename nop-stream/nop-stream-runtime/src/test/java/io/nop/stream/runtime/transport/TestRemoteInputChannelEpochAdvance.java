@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -103,6 +104,41 @@ class TestRemoteInputChannelEpochAdvance {
         consumer.read(500, TimeUnit.MILLISECONDS);
         long after = consumer.consumedMessageCursor(1L);
         assertTrue(after >= before, "cut cursor is monotonic in consumption");
+    }
+
+    @Test
+    void testCurrentGenerationBarrierAndEosAreDeliveredAtGenerationFence() throws Exception {
+        // RC-2b (2026-11-30): the restore-activation fence must track the
+        // deployment GENERATION domain, not the manifest epoch. This pins the
+        // contract that broke in the field: a channel fenced to the live
+        // producer's generation delivers the generation's CHECKPOINT_BARRIER
+        // and EOS control face (the recovery alignment chain depends on both),
+        // while a channel over-fenced above the producer domain (the original
+        // manifest-epoch raise) fences the whole barrier/EOS chain.
+        String topic = "job.rc2b.genface";
+        RemoteInputChannel consumer = new RemoteInputChannel(
+                messageService, topic, 3L, 16, 0L);
+        RemoteResultPartition producer = producer(topic, "edge-rc2b", 3L);
+
+        producer.write(new CheckpointBarrier(17L, 0,
+                io.nop.stream.core.checkpoint.CheckpointType.CHECKPOINT));
+        StreamElement barrier = consumer.read(500, TimeUnit.MILLISECONDS);
+        assertNotNull(barrier, "current-generation barrier must pass the generation fence");
+        assertEquals(17L, barrier.asCheckpointBarrier().getId());
+
+        producer.write(new StreamRecord<>("last"));
+        assertNotNull(consumer.read(500, TimeUnit.MILLISECONDS));
+        producer.close(); // sends the EOS control envelope stamped with epoch 3
+
+        // EOS surfaces as a clean end-of-stream (read -> null), not a fence drop:
+        // the restored task must learn the producer finished or it never
+        // terminates and the post-restore checkpoint chain stalls forever.
+        long deadline = System.currentTimeMillis() + 2000L;
+        StreamElement el;
+        do {
+            el = consumer.read(200, TimeUnit.MILLISECONDS);
+        } while (el != null && System.currentTimeMillis() < deadline);
+        assertNull(el, "EOS control envelope must be delivered at the generation fence");
     }
 
     private static void waitForDrop(RemoteInputChannel consumer, long minimum) {
