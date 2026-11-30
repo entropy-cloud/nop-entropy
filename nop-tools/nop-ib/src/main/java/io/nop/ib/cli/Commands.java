@@ -175,7 +175,10 @@ public final class Commands {
         // refreshes are not persisted here, so a repeated status re-hashes them.
         io.nop.ib.engine.SourceSnapshot statusSnapshot = new io.nop.ib.engine.SourceSnapshot(engine);
         java.util.List<String> statusChanged = new ArrayList<>();
-        {
+        if (hasModel) {
+            // 2026-11-30 defect: status used to load the model unconditionally,
+            // so a repo without model.json made the plain status probe throw
+            // ("model.json not found") instead of reporting present=false.
             java.util.List<String> moduleIds = new ArrayList<>();
             for (IbModule mod : engine.model().getModules())
                 moduleIds.add(mod.getArtifactId());

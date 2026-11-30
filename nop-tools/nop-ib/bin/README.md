@@ -102,6 +102,10 @@ curl -s http://127.0.0.1:8188/v1/queue               # 各项目 lane：depth/ru
 - 自动从所在 git 仓推断 `projectDir`（`git rev-parse --show-toplevel`），异步提交后轮询服务，**排队时在 stderr 显式提示**：`queued: N job(s) ahead (running: job-K) — waiting, Ns so far | log: <路径> (poll GET …)`（每 10s 刷新），运行期输出 `running: <phase> (Ns) | log: <路径>`；结束在 stderr 打印 `exit=… state=… fallback=…` 与日志路径，并透传构建退出码（0/1/3/6/75）。
 - **stdout 契约**：参数含 `--json` 时，stdout 输出终态 job 快照 JSON（含 payload），stderr 只承载进度/汇总——stdout 恒为机器可解析形态；无 `--json` 时 stdout 为空。
 - 服务不可达时报错并提示 `bin/start.sh`（exit 75）。`IB_PORT` 可换端口。
+- **零参安全**：`ib-run` 不带任何构建参数（如 `ib-run status`、`ib-run model refresh`）
+  不会因 bash 3.2 空数组展开崩溃；参数列表只经内部 `ARGS_TEXT` 字符串化一次。
+- **`--json` stdout**：输出终态 job 快照 JSON 原文（2026-11-30 修复——旧实现打印的是临时
+  快照文件路径）；`scopeExpanded` 为契约字段，`0` 也输出。
 
 ### 多 agent 排队协调（要点，详见 /v1/help 的 queueing/coalescing 节与 design 10）
 
@@ -112,6 +116,35 @@ curl -s http://127.0.0.1:8188/v1/queue               # 各项目 lane：depth/ru
 - **历史过滤**：服务是多项目共享的——`GET /v1/jobs?projectDir=<绝对路径>` 只看自己项目的任务，避免混入其他 agent 的 job。
 - **同参合并**：与**排队中**（未开始执行）job 完全相同（projectDir+cmd+args）的提交会合并到它（响应 `coalesced:true`），不重复排队；**运行中**的 job 不吸收提交——相同命令重新排队，源码没变时重跑会命中测试缓存，变了则正确重建。
 - **缓存阶梯**：模型新鲜 + 指纹未变 → 测试缓存命中（秒级返回）；有变更 → 快路径增量；模型 stale → 每个排队 job 各付一次全量 Maven 回退（最贵）。**pom 变更后先 `model refresh` 一次再发起批量构建**，把整个 lane 拉回快路径。
+
+## 编译范围契约（`--paths` 扩张，2026-11-30 起）
+
+`--paths` 只收窄**测试派发选择面**；**编译覆盖面**永远是并集，且**必须含被引用到的、
+尚未提交的新源文件**。同一工作树上 `ib`（一次性 CLI）与 `ib-run`/HTTP 服务走同一条
+`CompileCommand.runCompile` 与同一份 `.nop-ib/source-snapshot.json`，必须得出同一范围
+（观测口径 `scopeExpanded` = 编译范围 − `--paths`）。
+
+```
+编译范围 = --paths
+         ∪ 快照脏集（命中模块 + 一层依赖模块、main/test 源根内）
+         ∪ 快照删除集（孤儿 .class 清扫）
+         ∪ 引用闭包（命中文件的 import 可达、同模块内；不动点扩展）
+```
+
+- **为什么需要引用闭包**：javac 以 `-implicit:none` + `-sourcepath` 编译，**不会**隐式
+  拾取未列出的源文件。`Storage.java`（已修改）调用拆分出的 `StorageAssembler.java`
+  （尚未 `git add`）时，若后者不在范围内，会报假错"找不到符号"。
+- **快照语义**：一条快照记录 = 该文件"上次被判为干净"时的内容。删除集按分级处理——
+  记录哈希与当前字节一致（曾编译过）才移出变更集；不一致（改动尚未编译）继续上报一次，
+  下一次成功落盘后分级，保证每棵树在一次成功编译后收敛为空变更集。
+- **不要**用 `git status` 的数量去核对 `scopeExpanded`：两者度量不同的面（前者对所有
+  未提交文件计数，后者只计本模块源根内 + 引用闭包的 `.java`）。同脏态下的严格比对方式：
+  对同一个改动文件依次跑 `ib-run compile --paths <相对路径>` 与 `ib compile --paths <同一路径>`
+  （以及绝对路径形式），三者 `scopeExpanded` 与 `compile.stats` 必须一致。
+- **路径形式**：`--paths` 接受相对路径（相对 reactor 根）与绝对路径（位于 reactor 内），
+  两者归一后同范围。
+- 契约细节与回归钉：`ai-dev/design/nop-incremental-build/12-compile-scope-consistency-design.md`
+  §2.2.1；测试 `TestCompileScopeExpansion#uncommittedNewSiblingIsInScope` 等。
 
 ## CLI 直用（不经服务；仅限本地一次性调试，AI 调用方一律走 ib-run/HTTP——CLI 绕过服务队列与并发治理）
 
