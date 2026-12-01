@@ -333,6 +333,13 @@ public class OpsJobManager implements IOpsJobRegistry, AutoCloseable {
 
     /**
      * Stops a hosted job with CANCEL, DRAIN or SUSPEND (explicit validation —
+     * <p>AR-9 adjudication (2026-12-01 audit): DRAIN currently executes the
+     * SAME terminal-savepoint path as SUSPEND — the source-truncation drain
+     * semantics ({@code DrainableSource.truncateForDrain()}) are NOT wired
+     * (documented boundary, successor: distributed DRAIN RPC protocol).
+     * Operators relying on window-drain must use SUSPEND explicitly; DRAIN is
+     * accepted as an alias for compatibility (doc-downgrade decision, plan
+     * 2597 Phase 4).
      * other modes are rejected with a clear error instead of being silently
      * accepted).
      *

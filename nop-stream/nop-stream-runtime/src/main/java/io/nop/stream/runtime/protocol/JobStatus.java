@@ -30,9 +30,17 @@ public enum JobStatus {
     CREATED,
     RUNNING,
     FAILED,
-    CANCELED;
+    CANCELED,
+    /**
+     * AR-9 fix (2026-12-01 audit): a DRAIN/SUSPEND terminal-savepoint
+     * completion is a normal FINISHED terminal state. The enum previously
+     * lacked it, so a finished job reported the contradictory
+     * {@code jobStatus=RUNNING, health=FINISHED} and a late failure could
+     * bypass the terminal guard and overwrite the state to FAILED.
+     */
+    FINISHED;
 
     public boolean isTerminal() {
-        return this == FAILED || this == CANCELED;
+        return this == FAILED || this == CANCELED || this == FINISHED;
     }
 }

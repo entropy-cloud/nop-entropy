@@ -170,10 +170,19 @@ class TestJobCoordinatorTerminationMatrix {
                     "EXPORT_SAVEPOINT must NOT transition to FINISHED");
         }
 
-        // Dimension 4 — terminal jobStatus: the triplet never mutates jobStatus
-        // (only terminateCancel sets CANCELED); stop() does not touch it either.
-        assertEquals(JobStatus.RUNNING, coordinator.getJobStatus().getJobStatus(),
-                mode + " leaves jobStatus at RUNNING (current pinned behavior)");
+        // Dimension 4 — terminal jobStatus (AR-9 fix, 2026-12-01 audit): a
+        // TERMINATES_JOB triplet records FINISHED (the old pinned behavior —
+        // jobStatus stuck at RUNNING — produced the contradictory
+        // jobStatus=RUNNING/health=FINISHED view and let a late failure bypass
+        // the terminal guard). EXPORT_SAVEPOINT keeps the job running (no
+        // status mutation). terminateCancel sets CANCELED separately.
+        if (expectedStopped) {
+            assertEquals(JobStatus.FINISHED, coordinator.getJobStatus().getJobStatus(),
+                    mode + " records the FINISHED terminal status (AR-9)");
+        } else {
+            assertEquals(JobStatus.RUNNING, coordinator.getJobStatus().getJobStatus(),
+                    mode + " keeps jobStatus RUNNING (export keeps the job alive)");
+        }
 
         // Dimension 5 — stop or keep running.
         assertEquals(!expectedStopped, coordinator.isRunning(),

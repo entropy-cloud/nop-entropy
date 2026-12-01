@@ -873,7 +873,7 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
      * <p>Idempotent: a second invocation when already FAILED is a no-op.
      */
     public void failJob(Throwable cause) {
-        if (jobStatus == JobStatus.FAILED || jobStatus == JobStatus.CANCELED) {
+        if (jobStatus.isTerminal()) {
             // Idempotence guard (documented no-op, observable via WARN): a
             // job already in a terminal state never re-fails. This also keeps
             // the health machine free of illegal terminal->FAILED
@@ -890,20 +890,15 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
         jobEventBus.fire(StreamJobEvent.simple(jobId,
                 io.nop.stream.runtime.event.StreamJobEvent.EventType.JOB_FAILED,
                 cause == null ? "unknown" : cause.toString()));
-        try {
-            failureDetector.shutdownNow();
-        } catch (Exception e) {
-            LOG.warn("Failed to shut down failure detector during failJob", e);
-        }
-        // R5 CC-01: a FAILED job is terminal — tear down assigned tasks exactly
-        // like the symmetric stop()/terminateCancel paths (pre-fix failJob
-        // skipped the cancel fan-out, orphaning remote tasks: running sources,
-        // occupied slot permits, 2PC state, forever). running=false closes the
-        // residual window where a concurrent assignTasks could re-deploy after
-        // the cancel. Best effort per task; never blocks the terminal
-        // transition.
-        this.running = false;
-        cancelAllAssignedTasks("job failed");
+        // AR-9 fix (2026-12-01 audit): failJob now reuses the FULL stop()
+        // cleanup (task cancel fan-out, barrier-fanout executor drain, election
+        // listener unregister, periodic-checkpoint stop, checkpointCoordinator
+        // shutdown, EngineMetrics release) — the previous partial cleanup
+        // leaked every coordinator thread pool and listener per failed job and
+        // kept firing useless periodic checkpoints. stop() performs the same
+        // cancel fan-out (R5 CC-01) and closes the concurrent-assignTasks
+        // window via running=false.
+        stop();
     }
 
     // ==================== Task Assignment ====================
@@ -938,10 +933,11 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
             LOG.warn("JobCoordinator in STANDBY (not leader), cannot assign tasks for job {}", jobId);
             return;
         }
-        // Once the job is FAILED, no new assignments are permitted
-        if (jobStatus == JobStatus.FAILED) {
-            LOG.warn("Job {} is FAILED (cause={}); rejecting assignTasks",
-                    jobId, jobFailureCause == null ? "unknown" : jobFailureCause.toString());
+        // AR-9: once the job is in ANY terminal state, no new assignments.
+        if (jobStatus.isTerminal()) {
+            LOG.warn("Job {} is terminal ({}; cause={}); rejecting assignTasks",
+                    jobId, jobStatus,
+                    jobFailureCause == null ? "unknown" : jobFailureCause.toString());
             return;
         }
 
@@ -2668,8 +2664,19 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
             // interrupted); the caller re-observes the interrupt on its next
             // blocking operation.
             Thread.currentThread().interrupt();
-            LOG.warn("{}: interrupted while waiting for {} of job {}; stopping the job",
+            // AR-9 fix (2026-12-01 audit): an interrupted terminal-savepoint
+            // wait is NOT a completed savepoint — the previous fall-through
+            // ran health.onFinished(mode), fabricating a successful finish
+            // (and the jobStatus stayed RUNNING). Fail the job loud: the
+            // durability promise was not kept.
+            LOG.error("{}: interrupted while waiting for {} of job {} — failing the job "
+                    + "(the terminal savepoint did not complete)",
                     mode, snapshotNoun, jobId);
+            failJob(new io.nop.stream.core.exceptions.StreamException(
+                    io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_CHECKPOINT_FAILED, e)
+                    .param(io.nop.stream.core.exceptions.NopStreamErrors.ARG_REASON,
+                            mode + " terminal savepoint interrupted"));
+            return;
         } catch (Exception e) {
             // C2 (plan 369): a terminal savepoint that ultimately failed is NOT
             // silently absorbed into a FINISHED teardown.
@@ -2695,6 +2702,11 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
             // no JOB_FINISHED event, no stop().
             return;
         }
+        // AR-9 fix: record the FINISHED terminal status so GET /jobs/{id} no
+        // longer reports the contradictory jobStatus=RUNNING after a terminal
+        // savepoint, and a late failure cannot bypass the terminal guard.
+        this.jobStatus = JobStatus.FINISHED;
+        this.active = false;
         health.onFinished(mode);
         jobEventBus.fire(StreamJobEvent.simple(jobId,
                 io.nop.stream.runtime.event.StreamJobEvent.EventType.JOB_FINISHED, finishedPayload));
