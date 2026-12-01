@@ -22,12 +22,13 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
  *   reshard oldSavepointPath=&lt;path&gt; oldMaxParallelism=&lt;n&gt; newMaxParallelism=&lt;m&gt; outputBaseDir=&lt;dir&gt;
  * </pre>
  *
- * <p>Item 20 (P-REQ-13/14) joins the same family with the pre-submit validation
- * subcommands (pre-submit-validation-design.md D1):
+ * <p>MAINT-CLI-C fix (2026-12-01 audit): the DSL-side subcommands (conf-validate /
+ * dry-run / lint / sample) moved to
+ * {@code io.nop.stream.flow.maintain.StreamFlowMaintenanceMain} — this entry now
+ * carries only the runtime-state operations:
  *
  * <pre>
- *   conf-validate file=&lt;path&gt; [--connect]
- *   dry-run file=&lt;path&gt;
+ *   reset-state ...
  * </pre>
  *
  * <p>Fail-fast with a non-zero exit code and a stderr message on invalid
@@ -55,18 +56,17 @@ public final class StreamMaintenanceMain {
                     runReshard(java.util.Arrays.asList(args).subList(1, args.length));
                     break;
                 case "conf-validate":
-                    runConfValidate(java.util.Arrays.asList(args).subList(1, args.length), false);
-                    break;
                 case "dry-run":
-                    runConfValidate(java.util.Arrays.asList(args).subList(1, args.length), true);
-                    break;
                 case "lint":
-                    System.exit(StreamLintCommand.run(
-                            java.util.Arrays.asList(args).subList(1, args.length)));
-                    break;
                 case "sample":
-                    System.exit(StreamSampleCommand.run(
-                            java.util.Arrays.asList(args).subList(1, args.length)));
+                    // MAINT-CLI-C fix (2026-12-01 audit): the DSL-side
+                    // subcommands moved to nop-stream-flow's
+                    // io.nop.stream.flow.maintain.StreamFlowMaintenanceMain —
+                    // this entry no longer drags the flow dependency.
+                    System.err.println("Subcommand '" + args[0]
+                            + "' moved to io.nop.stream.flow.maintain.StreamFlowMaintenanceMain");
+                    System.err.println(usage());
+                    System.exit(2);
                     break;
                 default:
                     System.err.println("Unknown subcommand: " + args[0]);
@@ -78,19 +78,6 @@ public final class StreamMaintenanceMain {
             LOG.error("stream maintenance failed", e);
             System.exit(1);
         }
-    }
-
-    /**
-     * Item 20 (P-REQ-14): conf-validate / dry-run subcommands. Usage errors exit 2;
-     * the validation verdict decides 0 (passed, explicit skips allowed) vs 1 (failed)
-     * per the D7 exit-code contract (mapping lives in {@link StreamConfValidateCommand}).
-     */
-    private static void runConfValidate(java.util.List<String> argList, boolean connect) {
-        java.util.List<String> effective = new java.util.ArrayList<>(argList);
-        if (connect && !effective.contains("--connect")) {
-            effective.add("--connect");
-        }
-        System.exit(StreamConfValidateCommand.run(effective, null));
     }
 
     private static void runReset(java.util.List<String> argList) {

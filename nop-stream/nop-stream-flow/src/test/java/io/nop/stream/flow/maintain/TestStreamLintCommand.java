@@ -5,7 +5,7 @@
  * Gitee:  https://github.com/entropy-cloud/nop-entropy
  * Github: https://github.com/entropy-cloud/nop-entropy
  */
-package io.nop.stream.runtime.maintain;
+package io.nop.stream.flow.maintain;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * xdsl-full-coverage roadmap WI3 (plan 2349): the {@code lint} subcommand wiring —
  * exit code contract (0 no failed finding / 1 failed finding incl. parse errors /
  * 2 usage error) and the co-existence rendering, exercised from the command entry
- * (StreamMaintenanceMain.main System.exits and is never invoked from JUnit; the
+ * (StreamFlowMaintenanceMain.main System.exits and is never invoked from JUnit; the
  * mirror precedent is TestStreamConfValidateCommand).
  */
 class TestStreamLintCommand {
@@ -103,7 +103,7 @@ class TestStreamLintCommand {
 
     @Test
     void usageDocumentsLint() {
-        String usage = StreamMaintenanceMain.usage();
+        String usage = StreamFlowMaintenanceMain.usage();
         assertTrue(usage.contains("lint file=<path> [--connect]"),
                 "usage must document lint: " + usage);
         assertTrue(usage.contains("0 = no failed finding"),

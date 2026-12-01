@@ -5,7 +5,7 @@
  * Gitee:  https://github.com/entropy-cloud/nop-entropy
  * Github: https://github.com/entropy-cloud/nop-entropy
  */
-package io.nop.stream.runtime.maintain;
+package io.nop.stream.flow.maintain;
 
 import io.nop.message.core.local.LocalMessageService;
 import org.junit.jupiter.api.Test;

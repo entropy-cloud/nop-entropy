@@ -5,7 +5,7 @@
  * Gitee:  https://github.com/entropy-cloud/nop-entropy
  * Github: https://github.com/entropy-cloud/nop-entropy
  */
-package io.nop.stream.runtime.maintain;
+package io.nop.stream.flow.maintain;
 
 import io.nop.stream.core.exceptions.StreamException;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
@@ -25,7 +25,7 @@ import io.nop.stream.flow.validate.StreamConfValidator;
 
 /**
  * Item 20 (P-REQ-14): the {@code conf-validate} / {@code dry-run} subcommands of the
- * {@link StreamMaintenanceMain} entry family (pre-submit-validation-design.md D1/D2/D7).
+ * {@link StreamFlowMaintenanceMain} entry family (pre-submit-validation-design.md D1/D2/D7).
  * Validates a stream job definition WITHOUT starting it:
  *
  * <pre>
@@ -66,7 +66,7 @@ public final class StreamConfValidateCommand {
             return run(file, resolver, connect);
         } catch (IllegalArgumentException | StreamException e) {
             System.err.println("conf-validate usage error: " + e);
-            System.err.println(StreamMaintenanceMain.usage());
+            System.err.println(StreamFlowMaintenanceMain.usage());
             return 2;
         }
     }

@@ -5,7 +5,7 @@
  * Gitee:  https://github.com/entropy-cloud/nop-entropy
  * Github: https://github.com/entropy-cloud/nop-entropy
  */
-package io.nop.stream.runtime.maintain;
+package io.nop.stream.flow.maintain;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -125,7 +125,7 @@ class TestStreamConfValidateCommand {
 
     @Test
     void usageDocumentsBothSubcommands() {
-        String usage = StreamMaintenanceMain.usage();
+        String usage = StreamFlowMaintenanceMain.usage();
         assertTrue(usage.contains("conf-validate file=<path> [--connect]"),
                 "usage must document conf-validate: " + usage);
         assertTrue(usage.contains("dry-run file=<path>"),

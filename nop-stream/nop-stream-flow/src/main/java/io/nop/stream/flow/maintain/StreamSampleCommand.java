@@ -5,7 +5,7 @@
  * Gitee:  https://github.com/entropy-cloud/nop-entropy
  * Github: https://github.com/entropy-cloud/nop-entropy
  */
-package io.nop.stream.runtime.maintain;
+package io.nop.stream.flow.maintain;
 
 import io.nop.stream.core.connector.StreamDataSampler;
 import io.nop.stream.core.connector.registry.ConnectorDirection;
@@ -30,7 +30,7 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG;
 
 /**
- * WI4 (plan 2329): the {@code sample} subcommand of the {@link StreamMaintenanceMain}
+ * WI4 (plan 2329): the {@code sample} subcommand of the {@link StreamFlowMaintenanceMain}
  * entry family — the data-sampling sibling of conf-validate/dry-run, operating in the
  * connector validation mode (registry-resolved factory, NOT the XDSL stream mode):
  *
@@ -69,7 +69,7 @@ public final class StreamSampleCommand {
             return run(parsed.type, parsed.params, parsed.limit);
         } catch (IllegalArgumentException | StreamException e) {
             System.err.println("sample usage error: " + e);
-            System.err.println(StreamMaintenanceMain.usage());
+            System.err.println(StreamFlowMaintenanceMain.usage());
             return 2;
         }
     }
@@ -81,7 +81,7 @@ public final class StreamSampleCommand {
         // global container), and full-level init would demand datasource/message
         // config this tool must not require.
         CoreInitialization.initializeTo(
-                io.nop.stream.runtime.maintain.StreamSampleCommand.PRE_IOC_INITIALIZE_LEVEL);
+                io.nop.stream.flow.maintain.StreamSampleCommand.PRE_IOC_INITIALIZE_LEVEL);
         // The connector factories are registered through NopIoC beans.xml discovery, so
         // assembling the registry container requires nop-ioc on the classpath. nop-ioc is
         // deliberately NOT a compile dependency of the stream modules (its core

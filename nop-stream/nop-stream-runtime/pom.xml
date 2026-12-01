@@ -41,19 +41,20 @@
             <artifactId>nop-stream-core</artifactId>
         </dependency>
 
-        <!-- Item 20 (P-REQ-13/14, pre-submit-validation-design.md D1): conf-validate /
-             dry-run entry lives in the maintenance entry family (this module) while the
-             validation core lives in nop-stream-flow (model parse + bean resolution owner).
-             First stream-module compile dependency of runtime beyond core. This compile
-             dependency and the RemotePipelineResolver ServiceLoader indirection coexist
-             on purpose: the compile dependency serves the maintenance tooling, while the
-             SPI keeps the TM-side deployment path (io.nop.stream.runtime.rpc.
-             RemotePipelineResolver) decoupled from the XDSL declaration syntax owned by
-             flow / scenario modules. -->
+        <!-- MAINT-CLI-C fix (2026-12-01 audit, plan 2597 Phase 4): the compile
+             dependency on nop-stream-flow is REMOVED — the DSL-side maintenance
+             commands (conf-validate/dry-run/lint/sample) moved to
+             io.nop.stream.flow.maintain (flow owns them, see
+             StreamFlowMaintenanceMain). The remaining flow usage is TEST-only
+             (26 runtime test files exercise XDSL E2E paths), so the dependency
+             is re-declared in test scope below. The RemotePipelineResolver
+             ServiceLoader indirection is unchanged: the TM-side deployment path
+             stays decoupled from the XDSL declaration syntax. -->
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-stream-flow</artifactId>
             <version>${project.version}</version>
+            <scope>test</scope>
         </dependency>
 
         <!-- nop-cluster-core: platform discovery (INamingService / AutoRegistration) for node registration (G51) -->

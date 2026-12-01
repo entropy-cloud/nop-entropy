@@ -5,7 +5,7 @@
  * Gitee:  https://github.com/entropy-cloud/nop-entropy
  * Github: https://github.com/entropy-cloud/nop-entropy
  */
-package io.nop.stream.runtime.maintain;
+package io.nop.stream.flow.maintain;
 
 import io.nop.api.core.exceptions.NopException;
 import io.nop.core.resource.IResource;
@@ -26,7 +26,7 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_A
 
 /**
  * xdsl-full-coverage roadmap WI3 (plan 2349): the {@code lint} subcommand of the
- * {@link StreamMaintenanceMain} entry family — the model-aware best-practice layer:
+ * {@link StreamFlowMaintenanceMain} entry family — the model-aware best-practice layer:
  *
  * <pre>
  *   lint file=&lt;path&gt; [--connect]
@@ -61,7 +61,7 @@ public final class StreamLintCommand {
             return run(file, resolver, connect);
         } catch (IllegalArgumentException | StreamException e) {
             System.err.println("lint usage error: " + e);
-            System.err.println(StreamMaintenanceMain.usage());
+            System.err.println(StreamFlowMaintenanceMain.usage());
             return 2;
         }
     }

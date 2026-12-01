@@ -15,7 +15,7 @@ import java.nio.file.Path;
 import io.nop.core.initialize.CoreInitialization;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.stream.flow.builder.InMemoryBeanFunctionResolver;
-import io.nop.stream.runtime.maintain.StreamConfValidateCommand;
+import io.nop.stream.flow.maintain.StreamConfValidateCommand;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;

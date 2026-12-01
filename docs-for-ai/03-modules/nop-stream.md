@@ -198,14 +198,14 @@ job/cluster/node 指标族视图映射：job 族 = 任一 `jobId` 标签维度�
 
 ### 提交前校验（conf-validate / dry-run）
 
-入口收敛在 `StreamMaintenanceMain` 维护工具族（校验核心逻辑在 `nop-stream-flow` validate 包，入口仅做参数解析与调用）：
+入口：`io.nop.stream.flow.maintain.StreamFlowMaintenanceMain`（MAINT-CLI-C，2026-12-01 审计：DSL 侧校验命令归属 flow 模块；校验核心逻辑同在 flow validate 包）：
 
 ```bash
 # conf-validate：不启动作业完成层 1+2 校验；--connect 追加层 3 连通性探测
-<java> io.nop.stream.runtime.maintain.StreamMaintenanceMain conf-validate \
+<java> io.nop.stream.flow.maintain.StreamFlowMaintenanceMain conf-validate \
     file=<VFS 或本地路径> [--connect]
 # dry-run：等价 conf-validate --connect（提交前连通性验证）
-<java> io.nop.stream.runtime.maintain.StreamMaintenanceMain dry-run file=<path>
+<java> io.nop.stream.flow.maintain.StreamFlowMaintenanceMain dry-run file=<path>
 ```
 
 - **bean 来源（XDSL 模式）**：CLI 无额外参数时回落全局容器（`GlobalBeanFunctionResolver`）；嵌入/测试形态经 `StreamConfValidateCommand.run(args, resolver)` 传入程序化 resolver（`InMemoryBeanFunctionResolver`，S1/S2 场景形态）或显式装配容器包装（`BeanContainerFunctionResolver.of(IBeanContainer)`，与连接器注册中心装配同款模式）。
@@ -231,7 +231,7 @@ job/cluster/node 指标族视图映射：job 族 = 任一 `jobId` 标签维度�
 
 **数据采样**：`sample type=<typeName> param=value... [limit=<n>]`（connector 校验模式）——registry 解析 SOURCE 工厂 → 参数规则校验（required/未知/INT/allowedValues/pattern，sensitive 值脱敏，EXPERIMENTAL 端点非阻断 warning）→ 只读采样。仅接受 SOURCE 类型（SINK 类型名 = typed direction-mismatch FAIL，exit 1）；SOURCE 族中实现 `SampleableSource` 的端点（当前内建 = `file`）返回真实记录，未实现者（message/debezium-cdc/batch-loader）显式 SKIP（`nop.err.stream.sample-not-supported`）。副作用红线与 dry-run 探测同族（只读，不分配 split/不订阅/不拉引擎/不消费批数据）。classpath 须含 nop-ioc（反射装配注册容器；缺失时 typed 报错）与目标连接器模块 jar。exit 契约：0 = 采样成功或显式 SKIP，1 = 校验失败，2 = 用法错误。
 
-**模型感知 lint**：`lint file=<path> [--connect]`——最佳实践预检层（区别于 conf-validate 的提交硬校验）：无消费方声明**一次报齐**（WARNING，`nop.err.stream.*` 同源码；builder fail-fast 仍是最终权威并以 FAIL 折叠进同一报告）+ R4 类型声明/R5 水位供给/R2 声明式优先退化提示/R3 custom 状态归属提示；R6（幂等组合预检）/R13（场景注册表比对）/R14（维表接线形态）以显式 SKIP 注记表达休眠检查面（非静默）。`--connect` 透传连通探测（对齐 conf-validate 层 3）。实现：`StreamModelLinter`（flow/validate，复用 DslModelParser 解析链与 `ValidationIssue`/报告基建）+ `StreamLintCommand`（runtime/maintain，参数形态与 bean 来源三形态同 conf-validate）。exit 契约：0 = 无 FAIL（WARNING/SKIP 允许），1 = 有 FAIL（含 xdef 解析失败），2 = 用法错误。规则面清单的单一事实源 = `nop-stream-user-guide.md`「声明面支持矩阵」。
+**模型感知 lint**：`lint file=<path> [--connect]`——最佳实践预检层（区别于 conf-validate 的提交硬校验）：无消费方声明**一次报齐**（WARNING，`nop.err.stream.*` 同源码；builder fail-fast 仍是最终权威并以 FAIL 折叠进同一报告）+ R4 类型声明/R5 水位供给/R2 声明式优先退化提示/R3 custom 状态归属提示；R6（幂等组合预检）/R13（场景注册表比对）/R14（维表接线形态）以显式 SKIP 注记表达休眠检查面（非静默）。`--connect` 透传连通探测（对齐 conf-validate 层 3）。实现：`StreamModelLinter`（flow/validate，复用 DslModelParser 解析链与 `ValidationIssue`/报告基建）+ `StreamLintCommand`（flow/maintain，MAINT-CLI-C 迁移自 runtime/maintain；参数形态与 bean 来源三形态同 conf-validate）。exit 契约：0 = 无 FAIL（WARNING/SKIP 允许），1 = 有 FAIL（含 xdef 解析失败），2 = 用法错误。规则面清单的单一事实源 = `nop-stream-user-guide.md`「声明面支持矩阵」。
 
 ### 凭据引用与明文边界
 
@@ -339,7 +339,7 @@ nop-stream 两条 DB 账本由 `LedgerRetentionConfig`（`io.nop.stream.runtime.
 
 > 本节是 nop-stream 运维操作的权威速查（与 live 行为一致性由 gated 测试矩阵背书：REST 生命周期/指标暴露/重置重放/健康告警 e2e）。
 >
-> **入口类与 classpath 装配**：`JobCoordinatorMain` / `TaskManagerMain` 及其支撑类（`SharedJdbcInfrastructure`/`PollingJdbcMessageService`）位于 `nop-stream-runtime` main sources（`io.nop.stream.runtime.launch` 包）——发布 runtime jar 直接含入口，`java -cp <classpath> io.nop.stream.runtime.launch.JobCoordinatorMain ...` 即可启动。classpath 装配两种方式：① 启动脚本 `nop-stream/nop-stream-runtime/src/main/scripts/nop-stream-cluster.sh`（`coordinator|taskmanager|classpath` 子命令；`dependency:build-classpath -DincludeScope=runtime` 装配发布依赖面并缓存，`NOP_STREAM_CLASSPATH` 可整体覆盖，`NOP_STREAM_EXTRA_CLASSPATH` 追加 JDBC 驱动 jar——发布依赖面不含驱动，生产数据库驱动须自带，`jdbcDriver=<驱动类名>` 指定驱动）；② 手工 `mvn -pl nop-stream/nop-stream-runtime dependency:build-classpath -DincludeScope=runtime` 后拼 runtime jar。`StreamMaintenanceMain`（reset-state/reshard/conf-validate）与 `OpsJobManager`+REST 多作业模式同属 main-scope 入口。SIGTERM 优雅关闭经 shutdown hook（外部信号退出码 143 = JVM 信号默认处置；程序内 shutdown 完成退出 0）。与 `nop-stream-user-guide.md`「入口类现状」一致。
+> **入口类与 classpath 装配**：`JobCoordinatorMain` / `TaskManagerMain` 及其支撑类（`SharedJdbcInfrastructure`/`PollingJdbcMessageService`）位于 `nop-stream-runtime` main sources（`io.nop.stream.runtime.launch` 包）——发布 runtime jar 直接含入口，`java -cp <classpath> io.nop.stream.runtime.launch.JobCoordinatorMain ...` 即可启动。classpath 装配两种方式：① 启动脚本 `nop-stream/nop-stream-runtime/src/main/scripts/nop-stream-cluster.sh`（`coordinator|taskmanager|classpath` 子命令；`dependency:build-classpath -DincludeScope=runtime` 装配发布依赖面并缓存，`NOP_STREAM_CLASSPATH` 可整体覆盖，`NOP_STREAM_EXTRA_CLASSPATH` 追加 JDBC 驱动 jar——发布依赖面不含驱动，生产数据库驱动须自带，`jdbcDriver=<驱动类名>` 指定驱动）；② 手工 `mvn -pl nop-stream/nop-stream-runtime dependency:build-classpath -DincludeScope=runtime` 后拼 runtime jar。`StreamMaintenanceMain`（runtime，reset-state/reshard）与 `StreamFlowMaintenanceMain`（flow，conf-validate/dry-run/lint/sample——MAINT-CLI-C 迁移，runtime 不再 compile 依赖 flow）与 `OpsJobManager`+REST 多作业模式同属 main-scope 入口。SIGTERM 优雅关闭经 shutdown hook（外部信号退出码 143 = JVM 信号默认处置；程序内 shutdown 完成退出 0）。与 `nop-stream-user-guide.md`「入口类现状」一致。
 
 ### 启动作业
 

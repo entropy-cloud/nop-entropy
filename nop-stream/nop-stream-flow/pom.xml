@@ -12,6 +12,38 @@
     <artifactId>nop-stream-flow</artifactId>
 
     <dependencies>
+        <!-- MAINT-CLI-C (2026-12-01 audit): the migrated StreamSampleCommand test
+             uses LocalMessageService as its in-memory transport fixture. -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-message-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- StreamSampleCommand test resolves connector SPIs (file/message) — the
+             implementations live in the connector modules (runtime previously
+             supplied them via its test classpath). -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-stream-connector</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-stream-connector-batch</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- nop-stream-connector-kafka (MAINT-CLI-C, 2026-12-01 audit): the
+             message-family sample target; nop-ioc already present above (test
+             scope) — StreamSampleCommand assembles the connector registry
+             through the platform IoC container. -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-stream-connector-kafka</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-stream-core</artifactId>
