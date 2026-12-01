@@ -61,7 +61,8 @@ class TestOperatorCounterStableKeyAndCloseRemovalR401 {
     @SuppressWarnings({"unchecked", "rawtypes"})
     void locatedWindowOperatorUsesStableKeyAndCloseRemovesCounter() throws Exception {
         WindowingTestSupport.TestableWindowOperator base = newWindowOperator();
-        WindowOperator located = base.copyForSubtask(new TaskLocation("job-r15", "p1", "vertex-win", 0));
+        WindowOperator located = (WindowOperator) base.provider()
+                .setup(new io.nop.stream.core.assembly.SubtaskCtx(new TaskLocation("job-r15", "p1", "vertex-win", 0)));
         located.setOutput((Output) new TestOutput<String>());
         located.open();
         try {
@@ -85,7 +86,8 @@ class TestOperatorCounterStableKeyAndCloseRemovalR401 {
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})
     void locationlessWindowOperatorUsesStableFallbackKeyAndCloseRemoves() throws Exception {
-        WindowOperator located = newWindowOperator().copyForSubtask(3);
+        WindowOperator located = (WindowOperator) newWindowOperator().provider()
+                .setup(new io.nop.stream.core.assembly.SubtaskCtx(new io.nop.stream.core.checkpoint.TaskLocation("job", "pipeline-0", "vertex", 3)));
         located.setOutput((Output) new TestOutput<String>());
         located.open();
         try {
@@ -110,12 +112,14 @@ class TestOperatorCounterStableKeyAndCloseRemovalR401 {
     @SuppressWarnings({"unchecked", "rawtypes"})
     void sameKeyRebuildSharesCounterIdempotentlyAndLastCloseRemoves() throws Exception {
         TaskLocation location = new TaskLocation("job-r15s", "p1", "vertex-win", 2);
-        WindowOperator first = newWindowOperator().copyForSubtask(location);
+        WindowOperator first = (WindowOperator) newWindowOperator().provider()
+                .setup(new io.nop.stream.core.assembly.SubtaskCtx(location));
         first.setOutput((Output) new TestOutput<String>());
         first.open();
 
         // redeploy-window overlap: the rebuilt instance re-resolves the SAME meter id
-        WindowOperator second = newWindowOperator().copyForSubtask(location);
+        WindowOperator second = (WindowOperator) newWindowOperator().provider()
+                .setup(new io.nop.stream.core.assembly.SubtaskCtx(location));
         second.setOutput((Output) new TestOutput<String>());
         second.open();
 
@@ -150,8 +154,10 @@ class TestOperatorCounterStableKeyAndCloseRemovalR401 {
         // the registry is JVM-global and other tests (e.g. TestE2EOverWindowWithCheckpoint)
         // leave DEFAULT-scope ("0"/"0") meters behind unclosed: scope this test to
         // UNIQUE stable tags so the assertions never couple to foreign registry state.
-        EquiJoinOperator join = new EquiJoinOperator<>(io.nop.stream.core.model.JoinType.INNER, 1000L, 0L)
-                .copyForSubtask(new TaskLocation("job-r15ej", "p1", "vertex-ej", 5));
+        EquiJoinOperator join = (EquiJoinOperator) new EquiJoinOperator<>(
+                io.nop.stream.core.model.JoinType.INNER, 1000L, 0L)
+                .provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(
+                        new TaskLocation("job-r15ej", "p1", "vertex-ej", 5)));
         join.setOutput((Output) new TestOutput<String>());
         join.open();
         io.micrometer.core.instrument.Meter joinMeter = StreamMetricsRegistries.registry()
@@ -167,8 +173,10 @@ class TestOperatorCounterStableKeyAndCloseRemovalR401 {
                 "EquiJoin close must remove its own counter (W-15)");
 
         // ---- OverWindowOperator ----
-        OverWindowOperator over = new OverWindowOperator(OverWindowOperator.FrameKind.ROW_NUMBER, 0, null)
-                .copyForSubtask(new TaskLocation("job-r15ow", "p1", "vertex-ow", 7));
+        OverWindowOperator over = (OverWindowOperator) new OverWindowOperator(
+                OverWindowOperator.FrameKind.ROW_NUMBER, 0, null)
+                .provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(
+                        new TaskLocation("job-r15ow", "p1", "vertex-ow", 7)));
         over.setOutput((Output) new TestOutput<String>());
         over.open();
         io.micrometer.core.instrument.Meter overMeter = StreamMetricsRegistries.registry()

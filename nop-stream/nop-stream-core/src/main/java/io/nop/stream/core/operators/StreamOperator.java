@@ -23,7 +23,6 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_UNSUPPORT
 import java.io.Serializable;
 
 import io.nop.stream.core.checkpoint.OperatorSnapshotResult;
-import io.nop.stream.core.checkpoint.TaskLocation;
 import io.nop.stream.core.checkpoint.TaskStateSnapshot;
 import io.nop.stream.core.common.state.CheckpointListener;
 import io.nop.stream.core.streamrecord.StreamRecord;
@@ -145,33 +144,6 @@ public interface StreamOperator<OUT> extends CheckpointListener, KeyContext, Ser
     // ------------------------------------------------------------------------
 
     /**
-     * Produces an independent copy of this operator suitable for execution as a
-     * distinct parallel subtask.
-     *
-     * <p>When {@code parallelism > 1}, each subtask must hold its own operator
-     * instance so that mutable operator state (output wiring, watermark tracking,
-     * NFA, collectors, timer services, etc.) is not silently shared across
-     * subtasks. User functions (closures, sink/map functions) and immutable
-     * configuration are typically shared across subtask copies to preserve
-     * captured external references — see the contract documented on
-     * {@link io.nop.stream.core.jobgraph.OperatorChain#deepCopy()}.
-     *
-     * <p><strong>Default behavior:</strong> throws {@link UnsupportedOperationException}
-     * so that operators which forget to declare copy semantics fail loudly rather
-     * than silently share mutable state across subtasks (No-Silent-No-Op).
-     *
-     * <p>Concrete operators extending {@link AbstractStreamOperator} inherit a
-     * serialization-based default; operators that must share user-function
-     * references override with an efficient constructor-based copy. Operators
-     * that are explicitly safe to share across subtasks (stateless markers)
-     * may return {@code this} and should be annotated {@link Shareable}.
-     *
-     * @return a new operator instance with fresh mutable state (transient fields
-     *         left empty — they are re-initialized by {@link #open()})
-     * @throws UnsupportedOperationException if this operator does not declare
-     *         copy semantics and is not marked {@link Shareable}
-     */
-    /**
      * Returns {@code true} if this operator is safe to share across parallel
      * subtasks without copying.
      *
@@ -182,57 +154,31 @@ public interface StreamOperator<OUT> extends CheckpointListener, KeyContext, Ser
         return getClass().isAnnotationPresent(Shareable.class);
     }
 
-    default StreamOperator<?> copyForSubtask() {
+    /**
+     * Returns the {@link io.nop.stream.core.assembly.OperatorProvider} for this
+     * operator (graph-ir design §3.5): per-subtask instances are created by the
+     * provider's {@code setup(SubtaskCtx)} — constructor-based copies, never
+     * Java-serialization round trips (the serialization-copy assembly system was
+     * removed with WI5 of the graph-ir roadmap).
+     *
+     * <p><strong>Default behavior:</strong> shareable operators get a provider that
+     * returns {@code this}; anything else fails fast (No-Silent-No-Op), so an
+     * operator that forgot to declare assembly semantics cannot silently share
+     * mutable state across subtasks.
+     *
+     * <p>Concrete operators override this with a constructor-based provider; the
+     * fixed assembly order within {@code setup} (function instantiation, then
+     * deployment-identity binding) is documented on
+     * {@link io.nop.stream.core.assembly.OperatorProvider}.
+     */
+    default io.nop.stream.core.assembly.OperatorProvider provider() {
         if (isShareable()) {
-            return this;
+            return ctx -> this;
         }
-        throw new StreamException(ERR_STREAM_UNSUPPORTED).param(ARG_OPERATION, "Operator " + getClass().getName() + " does not implement copyForSubtask(). "
+        throw new StreamException(ERR_STREAM_UNSUPPORTED).param(ARG_OPERATION, "Operator " + getClass().getName() + " does not implement provider(). "
                         + "Parallel subtasks would silently share mutable state. "
-                        + "Either override copyForSubtask() to return an independent instance, "
+                        + "Override provider() with a constructor-based io.nop.stream.core.assembly.OperatorProvider, "
                         + "or annotate the class with @Shareable if cross-subtask sharing is safe.");
-    }
-
-    /**
-     * Index-aware variant of {@link #copyForSubtask()}: produces the operator copy for
-     * the parallel subtask identified by {@code subtaskIndex} (the runtime task index,
-     * stable across region restarts).
-     *
-     * <p>The default implementation ignores the index and delegates to
-     * {@link #copyForSubtask()}. Operators whose <em>user function</em> holds per-subtask
-     * mutable state (e.g. two-phase-commit sinks buffering per-subtask batches) override
-     * this variant so the copy can carry the subtask identity into the function copy
-     * (per-subtask commit keys, output paths, etc.).
-     *
-     * @param subtaskIndex the runtime subtask/task index (0..parallelism-1), or a
-     *                    negative value when the caller has no subtask identity
-     * @return a new operator instance for the given subtask
-     * @throws UnsupportedOperationException if this operator does not declare
-     *         copy semantics and is not marked {@link Shareable}
-     */
-    default StreamOperator<?> copyForSubtask(int subtaskIndex) {
-        return copyForSubtask();
-    }
-
-    /**
-     * Identity-aware variant of {@link #copyForSubtask(int)}: produces the operator copy
-     * for the parallel subtask identified by the deployment {@link TaskLocation}
-     * (jobId + pipelineId + vertexId + taskIndex). This is the task-identity pipeline
-     * (plan 368 Phase 4, audit R5-CON-01/CON-05): operators whose user function keys
-     * external state by job/vertex identity (e.g. the JDBC 2PC sink's idempotent
-     * commit ledger) override this variant so the copy carries the full identity.
-     *
-     * <p>The default implementation delegates to {@link #copyForSubtask(int)} with the
-     * location's task index, preserving the pre-existing behavior for operators that
-     * only need the index.
-     *
-     * @param location the deployment task location (non-null)
-     * @return a new operator instance for the given task location
-     * @throws UnsupportedOperationException if this operator does not declare
-     *         copy semantics and is not marked {@link Shareable}
-     */
-    @io.nop.api.core.annotations.core.Internal
-    default StreamOperator<?> copyForSubtask(TaskLocation location) {
-        return copyForSubtask(location.getTaskIndex());
     }
 
     // ------------------------------------------------------------------------

@@ -56,6 +56,10 @@ public interface GraphQLConfigs {
     IConfigReference<String> CFG_GRAPHQL_BUILTIN_SCHEMA_PATHS = varRef(s_loc, "nop.graphql.builtin-schema-path", String.class,
             null);
 
+    @Description("启动时把完整GraphQL schema转储到_dump目录（调试用，默认关闭以避开全量模型字符串构造）")
+    IConfigReference<Boolean> CFG_GRAPHQL_DUMP_SCHEMA_ENABLED = varRef(s_loc, "nop.graphql.dump-schema-enabled",
+            Boolean.class, false);
+
     @Description("系统启动时主动初始化所有BizObject对象")
     IConfigReference<Boolean> CFG_GRAPHQL_EAGER_INIT_BIZ_OBJECT = varRef(s_loc, "nop.graphql.eager-init-biz-object",
             Boolean.class, true);

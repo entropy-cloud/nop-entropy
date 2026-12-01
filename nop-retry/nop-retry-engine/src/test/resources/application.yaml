@@ -8,3 +8,10 @@ nop:
 
   orm:
     init-database-schema: true
+
+  # 单元测试禁用后台扫描器：各用例走 executeRetryFromScanner 直调覆盖扫描语义；
+  # 类内 System.setProperty 在并行 fork 下可能晚于扫描器 bean 初始化（resume 后
+  # 记录立即被全局 worker 拾取并移入死信），故改为测试配置层面统一置为超大间隔。
+  retry:
+    scanner:
+      scan-interval-ms: 3600000

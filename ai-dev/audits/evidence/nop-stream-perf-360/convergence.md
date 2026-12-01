@@ -60,3 +60,8 @@
 ## 五、停止裁定
 
 满足停止判据：剩余候选或属 Deferred（格式/协议变更，已登记 successor 条件），或预估 <2%。JFR 归因（jfr-final-nfa20.jfr 等 5 份录制）与三轮实测（r1/r2/r2b/r2c/final2）双重佐证。
+
+
+## 重开补记（2026-11-25，graph-ir roadmap WI1 / plan 2591）
+
+上表「InputGate 非阻塞轮询 — 裁定不实施」已被新证据部分重开：2026-11-24 深度分析（`ai-dev/analysis/2026-11/2026-11-24-nop-stream-design-deep-analysis.md` E8，探针实测）证明本裁定的测量范围只覆盖单通道饱和流；多通道偏斜场景（7 饱和 + 1 空闲/已结束）实测吞吐断崖 3–4 个数量级（~148 rec/s vs ~187 万 rec/s 基线）。WI1 已实施修复：`InputGate.readMultiChannel` 改为非阻塞轮转（`InputChannel.readNonBlocking`）+ 整轮空扫后统一 park；已结束通道虽仍参与轮转但轮询零阻塞。原裁定在其单通道测量范围内仍然成立（信号驱动、零吞吐成本）；重开仅限多通道偏斜面。回归门：`TestInputGateSkewThroughput` 吞吐下界断言 + `InputGateSkewReadLoopBench` 偏斜参数档。

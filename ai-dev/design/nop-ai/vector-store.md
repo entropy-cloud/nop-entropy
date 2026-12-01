@@ -1,8 +1,7 @@
 # 向量库后端驱动设计（K2）
 
-**日期**：2026-09-28
 **范围**：`nop-ai/nop-ai-rag`（`InMemoryVectorStore` + `PgVectorStore`）
-**状态**：active（K2 已落地）
+**状态**：active
 **来源**：`ai-dev/backlog/knowledge-rag-roadmap.md` K2；执行计划 `ai-dev/plans/knowledge-rag/02-k2-vector-store-driver.md`
 **相关裁定**：P1-MA5-003 / P3-MA3-003（SPI 契约与落点，`04-rag-module-position.md` §四/§七/§八）
 
@@ -53,8 +52,8 @@ ORDER BY embedding <=> ?::vector LIMIT ?;
 
 ## 四、InMemory 定位
 
-- 消费方：K3 管线测试、本计划测试、无 pgvector 环境开发。
-- 复用 `CosineSimilarity`（随 plan 2421/WI4 迁入本模块 nop-ai-rag，包名保留 io.nop.ai.core.api.embedding；其 reserved 解除登记于 §八），前置零向量守卫 fail-loud（比 utility 的 EPSILON 归零更严）。
+- 消费方：K3 管线测试、本模块测试、无 pgvector 环境开发。
+- 复用 `CosineSimilarity`（已迁入本模块 nop-ai-rag，包名保留 io.nop.ai.core.api.embedding；其 reserved 解除登记于 §八），前置零向量守卫 fail-loud（比 utility 的 EPSILON 归零更严）。
 - collectionName 必填（每次调用 fail-loud，与 PgVector 的构造期默认 collection 不同——差异登记于此）。
 
 ## 五、拒绝的替代方案
@@ -66,6 +65,6 @@ ORDER BY embedding <=> ?::vector LIMIT ?;
 
 ## 六、与消费方的关系
 
-- **K3**：摄取-检索管线的向量存取即本计划两实现；管线测试用 InMemory。
+- **K3**：摄取-检索管线的向量存取即本设计两实现；管线测试用 InMemory。
 - **nop-code N7.2**：GraphRAG 集成契约裁定的 K3 管线经此获得向量存取。
 - 集成方生产部署：配 pgvector + JDBC 驱动 + 显式构造装配。

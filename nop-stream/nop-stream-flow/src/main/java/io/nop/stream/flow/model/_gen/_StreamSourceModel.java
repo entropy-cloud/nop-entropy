@@ -65,6 +65,14 @@ public abstract class _StreamSourceModel extends io.nop.stream.flow.model.Stream
     
     /**
      *  
+     * xml name: script
+     * WI8 DSL v2：连接器体统一为 <script>（与 <source> 同一 xpl 函数语义，
+     * 两者互斥；normalize 归一到同一引用面）
+     */
+    private io.nop.core.lang.eval.IEvalFunction _script ;
+    
+    /**
+     *  
      * xml name: source
      * 
      */
@@ -226,6 +234,26 @@ public abstract class _StreamSourceModel extends io.nop.stream.flow.model.Stream
     
     /**
      * 
+     * xml name: script
+     *  WI8 DSL v2：连接器体统一为 <script>（与 <source> 同一 xpl 函数语义，
+     * 两者互斥；normalize 归一到同一引用面）
+     */
+    
+    public io.nop.core.lang.eval.IEvalFunction getScript(){
+      return _script;
+    }
+
+    
+    public void setScript(io.nop.core.lang.eval.IEvalFunction value){
+        checkAllowChange();
+        
+        this._script = value;
+           
+    }
+
+    
+    /**
+     * 
      * xml name: source
      *  
      */
@@ -304,6 +332,7 @@ public abstract class _StreamSourceModel extends io.nop.stream.flow.model.Stream
         out.putNotNull("params",this.getParams());
         out.putNotNull("rateLimitBytesPerSecond",this.getRateLimitBytesPerSecond());
         out.putNotNull("rateLimitRowsPerSecond",this.getRateLimitRowsPerSecond());
+        out.putNotNull("script",this.getScript());
         out.putNotNull("source",this.getSource());
         out.putNotNull("tableId",this.getTableId());
         out.putNotNull("type",this.getType());
@@ -324,6 +353,7 @@ public abstract class _StreamSourceModel extends io.nop.stream.flow.model.Stream
         instance.setParams(this.getParams());
         instance.setRateLimitBytesPerSecond(this.getRateLimitBytesPerSecond());
         instance.setRateLimitRowsPerSecond(this.getRateLimitRowsPerSecond());
+        instance.setScript(this.getScript());
         instance.setSource(this.getSource());
         instance.setTableId(this.getTableId());
         instance.setType(this.getType());

@@ -77,6 +77,33 @@ class TestTwoPhaseCommitSinkFunction {
         public void recover(long checkpointId) throws Exception {
             beginTransaction();
         }
+
+        long restoredEpochFenceForTest() {
+            return restoredEpochFence();
+        }
+    }
+
+    /** WI6 restored-epoch fence: after restoreFromEpoch(14), stale pre-kill
+     * finishCommit replays (0..14) must not touch pending state, while a new
+     * epoch (> fence) commits normally. */
+    @Test
+    void restoredEpochFenceBlocksStaleCommitReplay() throws Exception {
+        TestSink sink = new TestSink();
+        sink.restoreFromEpoch(14, null);
+        assertEquals(14L, sink.restoredEpochFenceForTest(),
+                "restore stamps the fence with the durable epoch");
+        // post-restore production: a NEW batch lands in pending under a NEW epoch
+        sink.getPendingCommits().put(16L, "post-restore-batch");
+
+        sink.finishCommit(14, true);
+        assertEquals(java.util.List.of(), sink.committedEpochs,
+                "stale commit replay at the fence must not commit anything");
+        assertTrue(sink.getPendingCommits().containsKey(16L),
+                "post-restore batch must survive the stale replay");
+
+        sink.finishCommit(16, true);
+        assertEquals(java.util.List.of(16L), sink.committedEpochs,
+                "subsuming commit for a new epoch commits the post-restore batch");
     }
 
     @Test

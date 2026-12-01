@@ -231,6 +231,12 @@ public class InputGate {
      */
     private ChannelState pendingChannelState;
 
+    /**
+     * Parallel2Pc recovery protocol: per-channel durable consumption cursors
+     * captured at the most recent aligned-barrier completion (null = none).
+     */
+    private java.util.Map<Integer, Long> pendingChannelCursors;
+
     private int currentChannelIndex;
 
     public InputGate(List<InputChannel> channels) {
@@ -766,7 +772,15 @@ public class InputGate {
 
                 InputChannel channel = channels.get(channelIndex);
                 try {
-                    StreamElement element = channel.read(CHANNEL_POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                    // Non-blocking poll, not a per-channel blocking wait: a
+                    // blocking poll (CHANNEL_POLL_TIMEOUT_MS) on every empty
+                    // channel serializes the sweep behind idle channels — with
+                    // k idle channels a hot channel gets one consumption
+                    // opportunity per k*50ms, collapsing throughput by 3-4
+                    // orders of magnitude under skew (deep-analysis E8). The
+                    // sweep now polls every channel without waiting and parks
+                    // once (IDLE_PARK_NANOS) after a fully empty sweep.
+                    StreamElement element = channel.readNonBlocking();
                     if (element == null) {
                         if (isChannelEndOfStream(channel)) {
                             // A finished channel will never deliver more
@@ -910,11 +924,17 @@ public class InputGate {
 
     /**
      * Unaligned checkpoint: switches the oldest in-flight checkpoint
-     * from aligned to unaligned mode. Captures in-flight data from every channel
-     * (per §2.11.2 semantics: aligned channels → post-barrier records; non-aligned
-     * channels → all buffered records), resumes the channels this barrier blocked,
-     * removes the alignment state, and stashes the {@link ChannelState} for the task
-     * thread to retrieve via {@link #consumePendingChannelState()}.
+     * from aligned to unaligned mode. Captures in-flight data from the
+     * NON-aligned channels only (AR-1 fix, 2026-12-01 audit: aligned channels'
+     * buffered records are post-barrier and belong to the next epoch — they
+     * stay in the live buffer; non-aligned channels' buffered records are
+     * pre-barrier and are snapshotted NON-destructively, so live processing
+     * continues consuming them without data loss). Resumes the channels this
+     * barrier blocked, marks the barrier accepted on every channel so late
+     * barrier arrivals are discarded as stale instead of re-opening a
+     * spurious alignment for an already-emitted epoch, removes the alignment
+     * state, and stashes the {@link ChannelState} for the task thread to
+     * retrieve via {@link #consumePendingChannelState()}.
      *
      * <p>Unaligned stays single-in-flight (design §2.8.1 D4). Aligned
      * barriers serialize via channel blocking so there is at most one
@@ -937,16 +957,35 @@ public class InputGate {
         long elapsed = CoreMetrics.currentTimeMillis() - align.startTime;
         ChannelState channelState = new ChannelState();
         for (int i = 0; i < channels.size(); i++) {
-            // align.receivedChannels reflects whether channel i has delivered this
-            // barrier: true → aligned channel, drain post-barrier records; false →
-            // non-aligned channel, drain all buffered (pre-barrier) records.
             boolean received = align.receivedChannels.contains(i);
-            java.util.List<StreamElement> captured = channels.get(i).captureInFlightData(received);
+            if (received) {
+                // AR-1 fix: aligned channel — buffered records are post-barrier
+                // (next-epoch); they stay in the live buffer and must NOT be
+                // captured into this epoch's snapshot.
+                continue;
+            }
+            // AR-1 fix: mark the barrier accepted on channels that have not
+            // delivered it yet, so a late arrival is discarded by the
+            // stale-barrier guard in handleBarrierNonRecursive instead of
+            // re-opening an alignment for this already-emitted epoch.
+            lastAcceptedBarrierIds[i] = Math.max(lastAcceptedBarrierIds[i], align.checkpointId);
+            java.util.List<StreamElement> captured = channels.get(i).captureInFlightData(false);
             if (captured != null && !captured.isEmpty()) {
                 channelState.putRecords(i, captured);
             }
         }
         this.pendingChannelState = channelState;
+        // Parallel2Pc recovery protocol (2026-11-29 audit Decision): an
+        // unaligned-fallback checkpoint does NOT capture channel cursors — its
+        // consistent cut is carried by the in-flight ChannelState (pre/post
+        // barrier split), not by the durable dispatch cursors; the cut row of
+        // the not-yet-dispatched barrier is unknown at switch time. The
+        // snapshot therefore carries no `input-channel-cursors` entry, and
+        // recovery of such an epoch falls back to the legacy from-start
+        // subscription (WARN-logged on the restore path, RemoteTaskDeploySupport).
+        // Re-delivered pre-cut records are absorbed by 2PC ledger / idempotent
+        // writes. Explicit documented semantics — not an omission.
+        this.pendingChannelCursors = null;
 
         CheckpointBarrier barrier = align.firstBarrier;
         long checkpointId = barrier != null ? barrier.getId() : -1L;
@@ -977,6 +1016,40 @@ public class InputGate {
         ChannelState cs = this.pendingChannelState;
         this.pendingChannelState = null;
         return cs;
+    }
+
+    /**
+     * Parallel2Pc recovery protocol: per-channel durable consumption cursor
+     * captured at the most recent aligned-barrier completion
+     * (channelIndex → transport dispatch cursor; channels without a transport
+     * cursor are absent). Intended to be called by the task thread together with
+     * {@link #consumePendingChannelState()} and forwarded to
+     * {@code CheckpointBarrierTracker#setChannelCursors} so the cut rides the
+     * checkpoint snapshot.
+     */
+    public java.util.Map<Integer, Long> consumePendingChannelCursors() {
+        java.util.Map<Integer, Long> cursors = this.pendingChannelCursors;
+        this.pendingChannelCursors = null;
+        return cursors;
+    }
+
+    /**
+     * Snapshots the durable consumption cursor of every channel (see
+     * {@link InputChannel#consumedMessageCursor}); channels reporting
+     * {@code -1} (no transport cursor) are omitted.
+     */
+    private java.util.Map<Integer, Long> captureChannelCursors(long barrierId) {
+        java.util.Map<Integer, Long> cursors = null;
+        for (int i = 0; i < channels.size(); i++) {
+            long cursor = channels.get(i).consumedMessageCursor(barrierId);
+            if (cursor >= 0L) {
+                if (cursors == null) {
+                    cursors = new java.util.TreeMap<>();
+                }
+                cursors.put(i, cursor);
+            }
+        }
+        return cursors;
     }
 
     /**
@@ -1090,6 +1163,12 @@ public class InputGate {
         // Aligned: emit only when fully received, then unblock this barrier's channels.
         if (fullyReceived) {
             inFlightAlignments.remove(id);
+            // Parallel2Pc recovery protocol: at alignment completion every
+            // pre-barrier record of every channel has been handed to the task
+            // (per-channel FIFO), so this is the exact durable-consumption cut —
+            // persisted with the checkpoint and restored as the re-subscription
+            // start cursor on recovery redeploy.
+            this.pendingChannelCursors = captureChannelCursors(id);
             for (int c : align.blockedChannels) {
                 blockedChannels.remove(c);
             }
@@ -1151,6 +1230,18 @@ public class InputGate {
      */
     private Optional<StreamElement> emitCompletedAlignment(BarrierAlignment align) {
         inFlightAlignments.remove(align.checkpointId);
+        // Parallel2Pc recovery protocol (2026-11-29 audit fix): every alignment
+        // completion path must capture the cut cursors, not only the
+        // fully-received branch of handleBarrierNonRecursive. The per-barrier
+        // cursor map (cursorThroughBarrier) recorded each channel's dispatch id
+        // when it delivered this barrier, so the capture is exact at emission
+        // time regardless of which path completed the alignment — including
+        // channel-finish completions (markFinishedChannel) and the
+        // pending-emission drain (emitPendingBarriers). Without this, snapshots
+        // completed via those paths carried no cursors and recovery fell back
+        // to the from-start replay (duplicate commit) or, with the source
+        // replay face suppressed, under-delivery.
+        this.pendingChannelCursors = captureChannelCursors(align.checkpointId);
         for (int c : align.blockedChannels) {
             blockedChannels.remove(c);
         }

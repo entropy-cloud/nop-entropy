@@ -166,6 +166,9 @@ public final class ScenarioTestSupport {
         resolver.register("selectUnusual", new FraudAlertPatternFunction(PATTERN_UNUSUAL));
         resolver.register("selectGeo", new FraudAlertPatternFunction(PATTERN_GEO));
         resolver.register("selectTakeover", new FraudAlertPatternFunction(PATTERN_TAKEOVER));
+        // WI8 多 pattern cep 下游恒等 tap（keyBy 不接受 input= 绑定）
+        resolver.register("identityFn",
+                (io.nop.stream.core.common.functions.MapFunction<Object, Object>) v -> v);
         resolver.register("alertWindowAssigner", windowAssigner());
         resolver.register("alertAggregator", new AlertCountAggregate(WINDOW_SIZE_MS));
         resolver.register("jdbcSinkRapid", jdbcSink(jdbcTemplate, "fraud_ledger_rapid"));

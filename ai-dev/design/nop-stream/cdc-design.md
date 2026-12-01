@@ -1,15 +1,14 @@
 # CDC 子系统设计——Debezium 升级、单机并行与 DB 内置同步
 
-**日期**：2026-10-02（v2，同日重写）
 **范围**：`nop-message/nop-message-debezium`、`nop-stream/nop-stream-connector-debezium`、`nop-stream/nop-stream-connector-jdbc`、`nop-stream-core` 连接器注册契约（`connector-design.md` §5.4/§8 修订）
-**状态**：active（核心决策已于 2026-10-02 由用户裁定；同日裁定：**此前 CDC 实现从未发布，无任何兼容性包袱**，一切契约以本设计为准）
-**裁定来源**：用户 2026-10-02 设计裁定——升级 Debezium 至最新；并行处理采用**单机多线程**（不做分布式）；外部连接器只考虑 **MySQL + PostgreSQL**；nop 整体定位为**围绕数据库系统提供内置解决方案，其余留给外围扩展**；在此范围内取代 SeaTunnel 的数据同步职能；**无需兼容旧实现**。
+**状态**：active（核心决策由用户裁定：**此前 CDC 实现从未发布，无任何兼容性包袱**，一切契约以本设计为准）
+**裁定来源**：用户设计裁定——升级 Debezium 至最新；并行处理采用**单机多线程**（不做分布式）；外部连接器只考虑 **MySQL + PostgreSQL**；nop 整体定位为**围绕数据库系统提供内置解决方案，其余留给外围扩展**；在此范围内取代 SeaTunnel 的数据同步职能；**无需兼容旧实现**。
 
 ---
 
 ## 一、设计结论
 
-1. **版本**：Debezium `3.7.0.Final`（当前 latest，2026-09-29 发布），版本属性在 `nop-message-debezium` 单点管理；引擎实现为 3.2+ 的默认 `AsyncEmbeddedEngine`（旧 `EmbeddedEngine` 已从上游移除）。
+1. **版本**：Debezium `3.7.0.Final`（当前 latest），版本属性在 `nop-message-debezium` 单点管理；引擎实现为 3.2+ 的默认 `AsyncEmbeddedEngine`（旧 `EmbeddedEngine` 已从上游移除）。
 2. **连接器白名单**：`connectorType` 仅接受 **`mysql` / `postgres`**，其余值 = 类型化错误（含支持清单提示）。不保留 sqlserver 或其他映射——无发布用户，无过渡期需要。
 3. **并行 = 两层单机多线程**：A 层 `snapshotMaxThreads` 配置透传 Debezium 3.5+ 的 `snapshot.max.threads`（引擎内 chunk 级并行 initial snapshot，默认 1）；B 层 **subtask 级确定性表路由**——source `parallelism = N` 时按 `hash(表名) mod N` 把表分片到各 subtask，每实例独立 connector name 与 offset，复用既有 checkpoint 机制（零新协议）。明确不做跨节点 chunk 分发。
 4. **offset 真相源**：CDC 位点唯一由 `NopStreamOffsetBackingStore` 进 nop checkpoint operator state；该存储经 `offset.storage` 属性注入 + connector-name registry 桥接（3.7 的 `DebeziumEngine.Builder` 仍不暴露 `using(OffsetBackingStore)`，官方 engine 文档确认属性注入是唯一路径），且**契约钉定禁止换轨**——外部配置试图覆盖 `offset.storage` = 类型化错误。
@@ -54,14 +53,14 @@
 
 ```
 SubtaskShardedSourceFunction<T> extends SourceFunction<T>, ParallelismCheckable
-  + copyForSubtask(int subtaskIndex, int totalParallelism): SubtaskShardedSourceFunction<T>
+  + forSubtaskIndex(int subtaskIndex): SubtaskShardedSourceFunction<T>
 ```
 
 - **验证**：`validateParallelism(N)` 在执行计划构建期调用（既有 `GraphExecutionPlan` 钩子）；`N > 1` 时要求 `tableIncludeList` 非空且条目数 ≥ N 的可行性检查——单表 + N>1 = 配置错误 fail-fast（单表并行用 A 层线程）。
 - **路由**：`route(表名) = unsignedMod(表名.hashCode(), N)`（`String.hashCode` 由 JLS 规定跨 JVM 稳定，路由确定性成立；表名分布在小 N 下足够均匀）。路由粒度 = `tableIncludeList` 的逗号分隔条目。
 - **实例身份**：实例 connector name = `{name}-{subtaskIndex}`（offset registry 与 failure listener 键、Debezium `name` 属性全部按实例名；首跑 `clearConnector` 生命周期按实例名适用）。原始 `config` 对象保持不变（可序列化、凭证引用驻留），每 subtask 副本在引擎侧构造**有效配置**：name 与 `table.include.list` 替换为本实例子集。
-- **恢复**：每 subtask 独立 operator state（`cdc-offsets` 键下按实例隔离——operator state 本就 per-subtask，无新协议）；副本经序列化往返创建（函数可序列化，与 `effectiveEngineConfig` 的既有技术一致）。
-- **接线**：`StreamSourceOperator.copyForSubtask(int)` 覆写——函数实现 `SubtaskShardedSourceFunction` 时创建携带身份的函数副本（现状：函数跨 subtask 共享）；未实现该接口的函数维持共享语义零回归。
+- **恢复声明**：GraphIR source spec 声明可并行分片能力，并为 CDC offset 等 durable state 生成 `GraphStateDecl` 与 source 节点 `states` 引用；每 subtask 独立 operator state（`cdc-offsets` 键下按实例隔离），副本不得共享可变运行态。
+- **接线**：`StreamSourceOperator.provider()` 在 subtask `setup(SubtaskCtx)` 时调用 `forSubtaskIndex` 创建携带身份的函数实例；未实现该接口的函数维持单实例共享语义，并由并行能力门拒绝不安全的 N>1 执行。不得恢复已删除的 `copyForSubtask`。
 
 **能力描述符**：`debezium-cdc` 并行度 `SINGLE_INSTANCE` → **`PARALLEL`**；恢复语义 `OFFSET_CHECKPOINT`、交付语义 `REPLAYABLE` 不变（§8.4 矩阵行与注册发现测试同步）。
 
@@ -130,7 +129,7 @@ SubtaskShardedSourceFunction<T> extends SourceFunction<T>, ParallelismCheckable
 
 ## 五、与已有设计的关系
 
-- **connector-design.md §5.4.2 D1**：`offset.storage` 反射注入 + connector-name registry 桥接保留（3.7 官方文档确认属性注入是唯一路径）；AR-03 首跑清理生命周期按实例名适用。
+- **connector-design.md §5.4.2 D1**：`offset.storage` 反射注入 + connector-name registry 桥接保留（3.7 官方文档确认属性注入是唯一路径）；offset registry 首跑清理生命周期按实例名适用。
 - **connector-design.md §8.4**：`debezium-cdc` 行修订——并行度 `PARALLEL`；参数规格新增 §3.7 字段；注册发现测试断言同步。
 - **00-vision.md**：不变量 #4 由 §3.6 钉定保护；不变量 #7 不受影响——`REPLAYABLE` + 2PC 组合维持 `STRICT_EXACTLY_ONCE` 资格；Non-Goal 新增显式条目「分布式 CDC 快照分片」。
 - **checkpoint-design.md**：无协议变更——B 层复用 per-subtask operator state；A 层并发在连接器内部，对 checkpoint 协议透明。
@@ -158,7 +157,7 @@ SubtaskShardedSourceFunction<T> extends SourceFunction<T>, ParallelismCheckable
 
 ## 七、落地顺序
 
-roadmap 见 `ai-dev/backlog/nop-stream-cdc-roadmap.md`（mission-driver 兼容，WI1–WI8 + M1–M3）。依赖序：升级 → 并行（A 层 + B 层）→ CDC sink → 存储与观测 → 验收。每个 WI 独立 plan、独立可交付、可审计。
+交付批次与状态见 AI 开发记录区对应 roadmap。依赖序：升级 → 并行（A 层 + B 层）→ CDC sink → 存储与观测 → 验收。付、可审计。
 
 ## 八、自完备约束裁定
 
@@ -167,5 +166,5 @@ roadmap 见 `ai-dev/backlog/nop-stream-cdc-roadmap.md`（mission-driver 兼容�
 - **Debezium = DB 日志协议驱动**。提供 binlog/WAL 读取与解码的协议实现，地位类比 JDBC 驱动（平台从不因引入 JDBC 驱动违反自完备——驱动是「到达数据的协议桥」，不是能力链引擎）。CDC 能力链的引擎、模型、checkpoint 协议、DSL、并行调度、2PC sink 全部为 nop 自有实现。
 - **架构支柱测试**：移除 Debezium → CDC 连接器这一个端点消失，流引擎、checkpoint、窗口/CEP、其余连接器全部不受影响；CDC 通道可经外围连接器（消息队列 CDC、批量轮询）替代到达。判定：非架构支柱，**通过**。
 - **收敛性**：Debezium 类型不向业务面扩散——流引擎只消费 nop 自有 `ChangeEvent` 信封；外部属性仅以字符串 map 透传。
-- **例外裁定**：用户于 2026-10-02 明示裁定升级并深化 Debezium 集成，且此前实现未发布、无兼容包袱。
+- **例外裁定**：用户明示裁定升级并深化 Debezium 集成，且此前实现未发布、无兼容包袱。
 - **接受的代价**：CDC 协议覆盖 = Debezium 支持矩阵 ∩ 白名单（mysql/pg）；Debezium 版本演化绑定（大版本升级时重新评估引擎行为，集成测试为护栏）；AsyncEmbeddedEngine 内部行为变更风险（以 §3.6 钉定 + 集成测试对冲）。

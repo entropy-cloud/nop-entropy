@@ -2,8 +2,7 @@
 
 > Status: active
 > 本目录为**规范性设计文档**：只描述当前有效设计，不记录创建/更新日期、变更历史、Stage/plan/WI/审计轮次。历史见 git 与 AI 开发记录区（`ai-dev`）的 logs/plans/audits。
-> Created: 2026-05-19
-> Updated: 2026-10-11（新增 checkpoint-engine-convergence.md——结构重构 WI9 双 checkpoint 驱动面测绘与收敛裁定：七维对照〔4 一致/5 等价/10 分叉 + 状态后端相邻分叉〕、双加载链显式记录、路线 (a) 下沉共享内核裁定〔拒绝 (b) 统一单一驱动面〕、分叉逐条裁决 + DIV-01～06 登记 r5-successors、双跑差分门五条硬约束；状态=草案待 owner 确认）；2026-10-07（新增 multi-engine-gap-adjudication.md——五引擎对比缺口裁定记录（WI0 门）：P0×6/P1×9/P2×5 逐条三态 + 不跟进三类清单写死 + 六项下游范围裁定（Kafka EO 边界/B 层例外随 WI2 迁移撤销/两代归一范围/WI7 StreamRecord 落点/WI11 物化+后台刷新形态、vision Non-Goal 零解除/WI15 defer 维持本周期延期）+ vision §七裁决记录新增 #WI0 条目（边界零变更确认））；2026-10-02（新增 cdc-design.md——CDC 子系统设计：Debezium 2.4→3.7 升级（AsyncEmbeddedEngine 兼容/位点不跨大版本语义）/单机两层并行（A 层 snapshot.max.threads 透传 + B 层 subtask 确定性表路由，debezium-cdc 描述符 SINGLE_INSTANCE→PARALLEL）/状态存储分工（nop checkpoint = offset 真相源钉定，schema history 换轨 JdbcSchemaHistory）/jdbc-2pc dmlMode DML 语义（INSERT/UPSERT/UPSERT_DELETE，方言 upsert/delete，拒绝 XA）/连接器一等清单收敛 mysql+postgres/取代 SeaTunnel 范围矩阵与双 reference 验收口径；决策用户裁定 2026-10-02，实施待 plan）；2026-09-04（items 28+31：新增 dataplane-transport-design.md 数据面传输收敛与持续运行稳定性设计——D1 订阅范围三态（全订阅/指定 subtask 集/零订阅，拒绝惰性订阅）/D2 有界等待 + typed 溢出失败（默认 10s，拒绝重投协议）/D3 恢复预算按原因分池 + stall 冷却窗口/D4 BP-1+CHAOS-2 全格复验纳入/JDBC retained manifests 双存储契约；item 20：新增 pre-submit-validation-design.md 提交前校验设计——P-REQ-13/14 裁定：入口族收敛/bean 来源三形态/逐族探测红线/凭据引用驻留+瞬态解密/encrypt 等价物/两模式并存/分层错误契约；item 19：connector-design.md 新增 §8 连接器 SPI 注册与能力矩阵（P-REQ-28）——D1..D8 裁定含 OLAP 最小集三态与 tis OQ-2 收敛；item 16：新增 observability-design.md 可观测性与运维面设计——P-REQ-1..12 正式裁定 + 指标/暴露面/REST/健康/告警/重置/治理决策；item 14：新增 distributed-runbook.md 分布式运行手册；composite-scenario-design.md A.0-D 分布式落地裁定）
+> 本 README 是**派生导航视图**：产品目标以 `00-vision.md` 为准，GraphIR/StreamJobBuilder/Provider 契约以 `graph-ir-and-builder-design.md` 为准；本页只做导航与高层串联，不复制模型契约。
 
 ---
 
@@ -17,16 +16,16 @@
 │  DataStream API / KeyedStream / WindowedStream / CEP.pattern()         │
 │  (nop-stream-core: datastream 包)                                      │
 └──────────────────────────┬─────────────────────────────────────────────┘
-                           │ 构造 Transformation DAG
+                           │ 直接构造或 normalize 为 GraphIR
 ┌──────────────────────────▼─────────────────────────────────────────────┐
 │                     核心模型层                                          │
-│  StreamModel + StreamComponents + Transformation DAG                   │
-│  (nop-stream-core: model 包)                                           │
+│  GraphIR：operators / streams / sources / sinks / states / patterns    │
+│  (纯数据、canonical JSON、稳定 id、结构指纹)                             │
 └──────────────────────────┬─────────────────────────────────────────────┘
                            │ 编译
 ┌──────────────────────────▼─────────────────────────────────────────────┐
 │                     图模型与执行计划层                                   │
-│  StreamGraph → JobGraph → PartitionedPlan → DeploymentPlan            │
+│  StreamJobBuilder → JobGraph/Provider → PartitionedPlan → Deployment   │
 │  (nop-stream-core: graph / jobgraph / execution 包)                    │
 └──────────┬───────────────────────────────────────┬─────────────────────┘
            │ LOCAL                                │ DISTRIBUTED
@@ -37,7 +36,7 @@
            │                          └───────────┬─────────────────────┘
            │                                      │
 ┌──────────▼──────────────────────────────────────▼─────────────────────┐
-│                     算子运行时层                                        │
+│               Provider setup → 算子运行时层                            │
 │  StreamOperator + OperatorChain + WindowOperator + CepOperator        │
 │  + RecordWriter/RecordReader + ResultPartition/InputChannel           │
 │  (nop-stream-core: operators 包; nop-stream-runtime)                  │
@@ -71,30 +70,7 @@
 
 ### 1.2 模块划分与职责边界
 
-| 模块 | 包路径 | 核心类/接口 | 职责 | 依赖 | 运行进程 |
-|------|--------|------------|------|------|---------|
-| **nop-stream-core** | `datastream` | `DataStream`, `KeyedStream`, `WindowedStream`, `StreamExecutionEnvironment` | 用户 API DSL、Transformation DAG 构建 | 无 | Client JVM |
-| | `model` | `StreamModel`, `StreamComponents`, `StreamRequirement` | 核心模型 + 组件注册表 + fingerprint | `datastream` | Client JVM |
-| | `graph` | `StreamGraph`, `StreamNode`, `StreamEdge`, `StreamGraphGenerator` | 逻辑 DAG 生成 | `model` | Client JVM |
-| | `jobgraph` | `JobGraph`, `JobVertex`, `JobEdge`, `OperatorChain`, `JobGraphGenerator` | 算子链优化 + 物理执行图 | `graph` | Client JVM |
-| | `execution` | `PartitionedPlan`, `DeploymentPlan`, `GraphExecutionPlan`, `IStreamExecutionDispatcher` | 并行展开 + 节点映射 + 执行分发 SPI | `jobgraph` | Client JVM |
-| | `operators` | `StreamOperator`, `OneInputStreamOperator`, `AbstractStreamOperator`, `StreamOperatorFactory`, `Output`, `ChainingStrategy`, `TimestampsAndWatermarksOperator` | 算子基类 + 接口 + 工厂 + 链化策略 + watermark 注入算子 | 无 | 所有 JVM |
-| | `common/state` | `IStateBackend`, `IKeyedStateBackend`, `IInternalStateBackend`, `ValueState`, `MapState`, `ListState`, `StateDescriptor` | 状态接口 + 状态后端 SPI | 无 | 所有 JVM |
-| | `checkpoint` | `CheckpointBarrier`, `CheckpointPlan`, `CheckpointParticipant`, `EpochManifest`, `TaskEpochSnapshot`, `ProcessingGuarantee` | Checkpoint 数据对象 + 参与者 SPI（协调器在 runtime） | `operators`, `common/state` | Task JVM |
-| | `common/eventtime` | `WatermarkStrategy`, `WatermarkGenerator`, `TimestampAssigner` | 时间模型 + Watermark 接口（`Watermark` 类位于 `streamrecord/watermark`） | 无 | Task JVM |
-| | `common/functions` | `MapFunction`, `FlatMapFunction`, `FilterFunction`, `KeySelector`, `ReduceFunction`, `AggregateFunction`, `WindowFunction`, `SourceFunction`, `SinkFunction` | 用户函数接口 | 无 | 所有 JVM |
-| **nop-stream-runtime** | `taskmanager` | `TaskExecutor`, `Task`, `SubtaskTask`, `StreamTaskInvokable` | Task 线程池 + 生命周期管理 | → core | Task JVM |
-| | `transport` | `RecordWriter`, `RecordReader`, `InputGate`, `ResultPartition`, `InputChannel` | 算子间数据交换（同进程 BlockingQueue / 跨进程 IMessageService） | → core | Task JVM |
-| | `coordinator` | `JobCoordinator`, `IStreamCoordinatorRpcService` | 作业协调（plan 分发 + epoch 触发 + fencing） | → core | Coordinator JVM |
-| | `rpc` | `IStreamTaskRpcService` | TaskManager 控制面接口 | → core | Task JVM |
-| | `execution` | `GraphModelCheckpointExecutor`, `EmbeddedDistributedExecutor` | Checkpoint 执行器 + 嵌入式分布式执行器 | → core | Task JVM |
-| | `checkpoint` | `CheckpointCoordinator`, `JdbcCheckpointStorage`, `LocalFileCheckpointStorage` | Checkpoint 协调器 + 持久化实现 | → core | Task JVM |
-| | `cluster` | `InMemoryClusterRegistry`, `NodeLease`, `RuntimeNode` | 集群注册表 + 租约管理 | → core | Coordinator JVM |
-| **nop-stream-connector** | — | `MessageSourceFunction`, `MessageSinkFunction` | 消息源/汇连接器（无 optional 依赖，仅依赖 `IMessageService`） | → core | Source/Sink JVM |
-| **nop-stream-connector-batch** | — | `BatchLoaderSourceFunction`, `BatchConsumerSinkFunction`, `StreamConnectors` | nop-batch 桥接连接器 | → core, nop-batch-core | Source/Sink JVM |
-| **nop-stream-connector-debezium** | — | `DebeziumCdcSourceFunction` | Debezium CDC 连接器 | → core, nop-message-debezium | Source JVM |
-| **nop-stream-cep** | — | `NFA`, `NFACompiler`, `SharedBuffer`, `Pattern`, `CepOperator`, `CepPatternModel` | CEP 引擎 | → core（`IEvalFunction` 经 `nop-core`） | Task JVM |
-| **nop-stream-flow** | — | (规划) XDSL StreamModel 编排 | 声明式定义 + Delta 定制 | → core, cep, xdefs | Client JVM |
+nop-stream 按「core（用户 API DSL、核心模型、图模型与执行计划、算子、状态/时间/checkpoint 类型定义）+ runtime（task 执行、transport、coordinator/rpc、checkpoint 协调器与存储、集群注册）+ 集成模块（connector 族、cep、flow）」划分；各模块的运行进程角色（Client JVM / Task JVM / Coordinator JVM）与依赖方向见 §1.4。完整子模块清单与逐模块职责的 canonical owner 为仓库 docs-for-ai 的模块地图（module-groups.md）流处理引擎行与 `03-modules/nop-stream.md`「模块路由」节，本目录不复制模块清单。
 
 ### 1.3 Checkpoint 为何不独立成模块
 
@@ -150,34 +126,22 @@ Checkpoint 是流处理引擎的**横切关注点**，与算子、执行层、�
                                  │
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│  ① StreamModel（canonical 模型，唯一入口）                                      │
-│     ├── StreamComponents: 所有可复用组件注册表（transforms/streams/              │
-│     │                      windowingStrategies/coders/schemas/requirements）     │
-│     └── Transformation DAG: Source → OneInput → Partition → OneInput → Sink    │
+│  ① GraphIR（canonical 模型，唯一语义事实源）                                │
+│     ├── operators / streams：节点、边、分区与边级元数据                     │
+│     └── sources / sinks / states / patterns：连接器、状态与 CEP 声明         │
 └────────────────────────────────┬────────────────────────────────────────────────┘
-                                 │ StreamGraphGenerator
+                                 │ StreamJobBuilder（唯一装配点）
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│  ② StreamGraph（逻辑 DAG）                                                      │
-│     ├── StreamNode: id, operatorFactory, parallelism, keySelector, windowAssigner│
-│     └── StreamEdge: sourceId, targetId, partitioner                             │
-│                                                                                 │
-│     注: PartitionTransformation 保留为独立节点（partitioner 存入入边）            │
-└────────────────────────────────┬────────────────────────────────────────────────┘
-                                 │ JobGraphGenerator（算子链融合）
-                                 ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│  ③ JobGraph（优化后的执行图）                                                    │
-│     ├── JobVertex: id, parallelism, operatorChains[], invokableClassName        │
-│     ├── JobEdge: sourceVertexId, targetVertexId, ResultPartitionType            │
-│     └── OperatorChain: operators[]（同一线程顺序执行）                            │
-│                                                                                 │
-│     链化条件: forward + 同并行度 + 无分支 + 无合并 + 非 source + 非 sink          │
+│  ② JobGraph + Provider 连线图                                             │
+│     ├── JobVertex: id, parallelism, chainProvider, invokableClassName       │
+│     ├── JobEdge: sourceVertexId, targetVertexId, ResultPartitionType        │
+│     └── OperatorChain: Provider 连线（实例化推迟到 subtask setup）           │
 └────────────────────────────────┬────────────────────────────────────────────────┘
                                  │ PartitionedPlanBuilder
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│  ④ PartitionedPlan（并行展开 + 分区 + 状态路由）                                 │
+│  ③ PartitionedPlan（并行展开 + 分区 + 状态路由）                                 │
 │     ├── 每个 vertex 的 parallelism                                               │
 │     ├── 每个 operator 的稳定 operatorId                                          │
 │     ├── 每个 key 到 StateShard 的路由                                            │
@@ -188,15 +152,15 @@ Checkpoint 是流处理引擎的**横切关注点**，与算子、执行层、�
                                  │ DeploymentPlanBuilder
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│  ⑤ DeploymentPlan（节点映射 + 资源配置）                                         │
+│  ④ DeploymentPlan（节点映射 + 资源配置）                                         │
 │     ├── 将 subtask 映射到 runtime node                                           │
 │     ├── transport backend 绑定（local BlockingQueue / remote IMessageService）   │
-│     ├── state backend 绑定（Memory / 未来 RocksDB）                              │
+│     ├── state backend 绑定（Memory / RocksDB，按能力声明选择）                  │
 │     ├── checkpoint storage 绑定（LocalFile / JDBC）                              │
-│     ├── EdgeConfig flow control（BLOCKING_QUEUE — Stage 28 G27 移除其余）        │
+│     ├── EdgeConfig flow control（仅 BLOCKING_QUEUE，其余策略永久排除）          │
 │     └── MemoryBudget 分配                                                       │
 └────────────────────────────────┬────────────────────────────────────────────────┘
-                                 │ execute() 分发
+                                 │ ⑤ Provider setup + execute() 分发
                 ┌────────────────┼────────────────┐
                 │                │                │
                 ▼                ▼                ▼
@@ -214,31 +178,26 @@ Checkpoint 是流处理引擎的**横切关注点**，与算子、执行层、�
 ### 2.2 稳定身份体系
 
 ```
-operatorId      算子级稳定身份          用户显式 uid > 模型路径 > 结构 hash
+operatorId      算子级稳定身份          DSL 节点 id / Java API 确定性路径派生
 taskId          Task 实例身份           TaskLocation(jobId, pipelineId, vertexId, taskIndex)
 pipelineId      管线级标识              作业内管线路由
 StateShard      状态分片路由             stableHash(key) mod stateShardCount
 checkpointNs    checkpoint 命名空间      savepoint 隔离
 ```
 
-### 2.3 组件注册表（StreamComponents）
+### 2.3 声明面与可执行引用的边界
 
-`StreamComponents` 是系统可移植性的核心，所有可复用组件通过稳定 ID 引用：
+GraphIR 只保存纯数据声明；可执行实现由装配与任务上下文解析，不进入 IR：
 
-```
-StreamComponents
-  ├── transforms: Map<String, PTransform>           ← 算子定义
-  ├── streams: Map<String, PCollection>             ← 流定义
-  ├── windowingStrategies: Map<String, WindowingStrategy>  ← 窗口策略
-  ├── coders: Map<String, Coder>                    ← 序列化器
-  ├── schemas: Map<String, Schema>                  ← schema 定义
-  ├── environments: Map<String, StreamEnvironment>  ← 环境配置
-  ├── sideInputs: Map<String, SideInput>            ← 侧输入
-  ├── requirements: List<StreamRequirement>         ← 能力需求
-  └── checkpointParticipants: Set<String>           ← 参与 checkpoint 的 operatorId
-```
+| 声明类别 | GraphIR 中的形态 | 装配/运行期解析 |
+|---|---|---|
+| 算子与函数 | `kind`、参数 spec、bean 名或 xpl 源码引用 | bean 容器解引、表达式编译、Provider setup |
+| 流与分区 | 节点绑定、边 partitioning、边级元数据 | 通道与 partitioner 装配 |
+| 状态 | `name/kind/keySchema/valueSchema/ttl` | 状态后端、codec 与 StateShard 路由 |
+| CEP | `patterns[]` 与状态声明 | CEP Provider 与统一状态后端 |
+| 能力与提交协议 | shardable、participant、commitProtocol、requirements | 构建期校验与 setup 期能力核对 |
 
-所有内容参与 fingerprint 计算，保证跨 backend 校验和 savepoint 兼容性检查的一致性。
+结构指纹只覆盖 `graph-ir-and-builder-design.md` §3.3 规定的 hashFace，不把 bean 名、表达式源码或可执行对象纳入 canonical JSON 指纹。
 
 ---
 
@@ -335,8 +294,8 @@ JobCoordinator / CheckpointCoordinator
 
 1. **愿景层** — 定位、成功标准、约束、non-goals、设计不变量
 2. **架构基线层** — 模块划分、分层设计、执行模型、分布式控制面、数据流模型
-3. **核心模型层** — StreamModel、DataStream API、算子模型、稳定身份
-4. **图模型与执行层** — StreamGraph、JobGraph、算子链化、Task/TaskExecutor
+3. **核心模型层** — GraphIR、DataStream API 构造器、算子模型、稳定身份
+4. **图模型与执行层** — StreamJobBuilder/Provider、JobGraph、算子链化、Task/TaskExecutor
 5. **容错层** — Checkpoint、Epoch 协议、Exactly-Once、恢复
 6. **状态与时间层** — 状态管理、窗口机制、时间模型
 7. **集成层** — 连接器、CEP 引擎
@@ -351,7 +310,7 @@ JobCoordinator / CheckpointCoordinator
   - 产品定位、成功标准、不可违反的约束、显式 non-goals、设计收敛路径、必须由人决策的决策点、核心取舍、设计不变量、拒绝了什么
 
 - `multi-engine-gap-adjudication.md`
-  - 五引擎对比缺口裁定记录（WI0 门，2026-10-07）：P0×6/P1×9/P2×5 逐条 go/defer/exclude、不跟进三类清单写死（A 类 vision §四/#G36 零解除、B 类 productization D-GAP 维持、C 类 analysis-scope 排除）、六项下游范围裁定（R1 Kafka EO 与 nop-message-kafka 边界 / R2 debezium B 层例外随 WI2 迁移撤销 / R3 两代归一迁移范围 / R4 WI7 落 StreamRecord 引擎级可选变更元数据 / R5 WI11 复用既有 lookup 路径+本地物化+后台刷新、vision Non-Goal 零解除 / R6 WI15 defer 处置）、授权链
+  - 五引擎对比缺口裁定记录：逐条 go/defer/exclude、不跟进三类清单写死（vision §四/#G36 零解除、productization defer 维持、analysis-scope 排除）、下游范围裁定（Kafka EO 与 nop-message-kafka 边界 / debezium 例外处置 / 归一迁移范围 / StreamRecord 引擎级可选变更元数据 / lookup 复用路径+本地物化+后台刷新、vision Non-Goal 零解除 / CDC defer 处置）
 
 ## 架构基线层
 
@@ -359,23 +318,28 @@ JobCoordinator / CheckpointCoordinator
   - 模块划分与依赖方向、七层分层设计、五层执行管线、分布式控制面（三面架构）、数据流模型、与 Nop 平台的集成
 
 - `dataplane-transport-design.md`
-  - 数据面传输收敛与持续运行稳定性（items 28+31）：订阅范围三态（全订阅/指定 subtask 集/零订阅）与各执行路径绑定、消费通道有界等待 + typed 溢出失败语义与双后端安全论证、恢复预算按原因分池（stall 独立预算 + 冷却窗口）、复验范围裁定、JDBC retained manifests 双存储契约
+  - 数据面传输收敛与持续运行稳定性：订阅范围三态（全订阅/指定 subtask 集/零订阅）与各执行路径绑定、消费通道有界等待 + typed 溢出失败语义与双后端安全论证、恢复预算按原因分池（stall 独立预算 + 冷却窗口）、复验范围裁定、JDBC retained manifests 双存储契约
 
 ## 核心模型层
 
+- `graph-ir-and-builder-design.md`
+  - 四段管线（DSL → GraphIR → StreamJobBuilder → Runtime）与各段职责边界
+  - GraphIR 纯数据契约、归一化规则、canonical JSON、IR 纯度不变量
+  - 指纹与恢复兼容门（IR 指纹）、身份（节点 id 必填）、Provider 算子契约
+  - DataStream API 定位（IR 简便构造器）、SQL 声明编译为 XNode 后经同一 normalizer 生成 GraphIR
+  - 与 nop-batch `BatchTaskBuilder` 形态的对照与差异（IR 层必要性）
+
 - `core-design.md`
-  - StreamModel、StreamComponents、StreamRequirement、StreamBackendCapability、StreamModelFingerprint
-  - DataStream API（Builder）、Transformation DAG
-  - 算子模型、算子生命周期、Output 机制、算子链化
+  - GraphIR 构造契约、StreamRequirement、StreamBackendCapability、GraphIRFingerprint
+  - DataStream API（GraphIR 简便构造器）、算子模型、算子生命周期、Output 机制、算子链化
   - 稳定身份体系（operatorId、taskId、StateShard、TaskLocation）
   - 函数接口
 
 ## 图模型与执行层
 
 - `graph-model-design.md`
-  - 三层转换管线（Transformation → StreamGraph → JobGraph → Task）
-  - 算子链识别算法、链化条件
-  - StreamGraph / JobGraph 数据结构
+  - GraphIR + StreamJobBuilder → JobGraph/Provider → PartitionedPlan → Task 执行管线
+  - 算子链识别算法、链化条件、JobVertex/JobEdge 数据结构
   - Task / SubtaskTask / TaskExecutor 运行时执行
   - 执行路径统一（图模型为唯一路径）
   - 与 Flink 的差异
@@ -402,8 +366,8 @@ JobCoordinator / CheckpointCoordinator
   - `synchronized` 处置裁定、ACK 越界缺陷处置
 
 - `failover-design.md`
-  - Targeted failover 可行性裁定（Stage 27 NO-GO：all-pipelined 单 region + by-reference 队列下局部恢复不可行）
-  - Stage 44 五个 successor plans 的落地注记（Implementation status）
+  - Targeted failover 可行性裁定（NO-GO：all-pipelined 单 region + by-reference 队列下局部恢复不可行）
+  - region-based failover 落地注记（物化点 / region 识别 / supervision loop / drain-reconnect / per-region 上限）
 
 ## 状态与时间层
 
@@ -441,10 +405,10 @@ JobCoordinator / CheckpointCoordinator
   - Split-based Source 协议（FLIP-27 风格：Source/SplitEnumerator/SourceReader/SourceSplit，含 Beam-SDF 范式裁定与 DrainTruncate）
   - Split Assignment Recovery 协议
   - 消息队列与 CDC 适配
-  - SPI 注册与能力矩阵（§8：工厂形态/类型名命名空间/注册载体/单一事实源/catalog 工具入口/OLAP 最小集三态/tis OQ-2，item 19 / P-REQ-28）
+  - SPI 注册与能力矩阵（§8：工厂形态/类型名命名空间/注册载体/单一事实源/catalog 工具入口/OLAP 最小集三态/tis OQ-2，P-REQ-28）
 
 - `cdc-design.md`
-  - CDC 子系统设计（决策用户裁定 2026-10-02，实施待 plan）：Debezium 2.4→3.7 升级与兼容面（AsyncEmbeddedEngine / Java 17 baseline / 位点不跨大版本语义）
+  - CDC 子系统设计：Debezium 2.4→3.7 升级与兼容面（AsyncEmbeddedEngine / Java 17 baseline / 位点不跨大版本语义）
   - 单机两层并行模型：A 层 `snapshot.max.threads` 引擎内 chunk 并行透传 + B 层 subtask 确定性表路由（描述符 SINGLE_INSTANCE→PARALLEL，单表+并行 fail-fast）
   - 状态存储分工：nop checkpoint 为 offset 唯一真相源（`NopStreamOffsetBackingStore` 换轨钉定禁止），schema history 换轨 `JdbcSchemaHistory`（file 保留回退）
   - CDC 目标端 DML：jdbc-2pc `dmlMode`（INSERT/UPSERT/UPSERT_DELETE），MySQL/PG 方言 upsert/delete，epoch 2PC+ledger 复用，拒绝 XA
@@ -459,8 +423,8 @@ JobCoordinator / CheckpointCoordinator
 
 - `stream-dsl-design.md`
   - XDSL 声明式流处理模型（stream.xdef / cep.xdef）
-  - 三入口合一：XDSL / Java API / Delta 定制 → 同一 StreamModel
-  - DAG 拓扑（transforms + edges）、组件注册表、窗口策略、Checkpoint 配置
+  - 三入口合一：XDSL / Java API / Delta 定制 → 同一 GraphIR
+  - DAG 拓扑（transforms + edges）、归一化规则、窗口策略、Checkpoint 配置
   - 与 Java DataStream API 的映射关系
   - 可逆计算支持（x:extends 继承 + Delta 差量定制）
 
@@ -488,7 +452,7 @@ JobCoordinator / CheckpointCoordinator
   - 拒绝的替代方案（指标框架/载体/提交对象/受理进程/健康体系/告警渠道/重置入口/格式）
 
 - `pre-submit-validation-design.md`
-  - 提交前校验设计（item 20 / P-REQ-13/14）：dry-run 连通性 + conf-validate 独立校验 + 凭据加密接入
+  - 提交前校验设计（P-REQ-13/14）：dry-run 连通性 + conf-validate 独立校验 + 凭据加密接入
   - 入口族收敛（StreamMaintenanceMain 子命令 conf-validate/dry-run，REST 不纳入）
   - bean 解析来源三形态（程序化 resolver / beans.xml 显式装配 / 全局容器回落，S1/S2 可解析性）
   - 逐族探测语义与副作用红线（H-1/H-5 主钩子、ConnectivityCheckable 能力接口、message 族显式 skip、幂等对象豁免、残留逐族定义）
@@ -503,10 +467,10 @@ JobCoordinator / CheckpointCoordinator
 
 - `component-roadmap.md`
   - 组件分解（C1–C8 + D1–D9 + P1–P4）
-  - 开发方法（审计-规划-执行循环）
+  - 开发方法（评审-规划-执行循环）
   - 已知技术债
 
-- `../../analysis/streaming-sql-survey/`（2026-10-07）
+- `../../analysis/streaming-sql-survey/`
   - streaming SQL 开源调研（14 项目）：[架构对比](../../analysis/streaming-sql-survey/2026-10-07-streaming-sql-architectures-comparison.md) 与 [nop-stream-sql gap 分级建议](../../analysis/streaming-sql-survey/2026-10-07-nop-stream-sql-gap-and-recommendations.md)（Tier A/B/C，含去重结论）
 
 ---
@@ -517,27 +481,28 @@ JobCoordinator / CheckpointCoordinator
 
 1. `00-vision.md` — 设计原则、约束、non-goals
 2. `01-architecture-baseline.md` — 架构基线、模块划分、执行管线
-3. `core-design.md` — StreamModel、DataStream API、算子模型
-3b. `dataplane-transport-design.md` — 数据面订阅收敛、队列满语义、恢复预算分池（items 28+31）
+3. `graph-ir-and-builder-design.md` — GraphIR、StreamJobBuilder、Provider 与指纹契约
+4. `core-design.md` — DataStream API 构造器、算子模型与稳定身份
+3b. `dataplane-transport-design.md` — 数据面订阅收敛、队列满语义、恢复预算分池
 
 **按需深入**：
 
 4. `graph-model-design.md` — 图模型转换、算子链化、执行路径
 5. `checkpoint-design.md` — Checkpoint 协议、Exactly-Once
-5b. `failover-design.md` — targeted failover NO-GO 裁定 + Stage 44 successor 落地注记
-5c. `checkpoint-engine-convergence.md` — 双 checkpoint 驱动面测绘与收敛裁定（WI9：七维对照〔4 一致/5 等价/10 分叉〕/ 双加载链 / 路线 (a) 下沉共享内核 / DIV-01～06 分叉裁决 / 双跑差分门；草案待 owner 确认，WI10/WI11 执行输入）
+5b. `failover-design.md` — targeted failover NO-GO 裁定 + region-based failover 落地注记
+5c. `checkpoint-engine-convergence.md` — 双 checkpoint 驱动面测绘与收敛裁定（七维对照〔4 一致/5 等价/10 分叉〕/ 双加载链 / 路线 (a) 下沉共享内核 / DIV-01～06 分叉裁决 / 双跑差分门）
 6. `state-management-design.md` — 状态后端、StateShard、序列化
 6b. `state-encoding-and-restore-design.md` — 状态编码与恢复目标模型（三层分类 / codec / rebuild / v3 格式）
 7. `window-design.md` — 窗口机制、Trigger、Evictor
 8. `time-model-design.md` — Watermark、时间戳分配
-9. `connector-design.md` — 连接器适配 + SPI 注册与能力矩阵（item 19）
+9. `connector-design.md` — 连接器适配 + SPI 注册与能力矩阵
 9b. `cdc-design.md` — CDC 子系统设计（Debezium 升级 / 单机并行 / 状态存储分工 / CDC sink DML / 取代 SeaTunnel 矩阵）
 10. `cep-design.md` — CEP 引擎
 11. `stream-dsl-design.md` — XDSL 声明式流处理模型
 12. `composite-scenario-design.md` — 复合场景设计与验收断言（S1/S2 + 分布式验证矩阵）
-13. `distributed-runbook.md` — 分布式运行手册（部署拓扑/启动顺序/checkpoint 与恢复操作/kill·rescale·backpressure 演练步骤，与 gated 测试命令对齐；item 14 初稿）
-14. `observability-design.md` — 可观测性与运维面设计（分层指标/暴露面/REST 运维 API/健康状态机/告警/重置/治理；item 16）
-15. `pre-submit-validation-design.md` — 提交前校验设计（dry-run 连通性/conf-validate 独立校验/凭据加密接入；item 20）
+13. `distributed-runbook.md` — 分布式运行手册（部署拓扑/启动顺序/checkpoint 与恢复操作/kill·rescale·backpressure 演练步骤，与 gated 测试命令对齐）
+14. `observability-design.md` — 可观测性与运维面设计（分层指标/暴露面/REST 运维 API/健康状态机/告警/重置/治理）
+15. `pre-submit-validation-design.md` — 提交前校验设计（dry-run 连通性/conf-validate 独立校验/凭据加密接入）
 
 **扩展方向**：
 

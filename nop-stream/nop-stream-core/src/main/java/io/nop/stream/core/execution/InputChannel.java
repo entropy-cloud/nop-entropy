@@ -61,6 +61,23 @@ public class InputChannel {
     }
 
     /**
+     * Non-blocking poll: returns immediately with null when no element is
+     * currently available (or the producer has finished). Used by the
+     * multi-channel read sweep, which parks once per full sweep instead of
+     * blocking on every empty channel — blocking per channel serializes the
+     * sweep behind idle channels and collapses throughput under skew.
+     *
+     * @return the next element, or null when the channel is momentarily empty /
+     *         end-of-stream
+     * @throws InterruptedException if interrupted while polling
+     */
+    public StreamElement readNonBlocking() throws InterruptedException {
+        // Delegates through read(0, ...) so channel-specific overrides (e.g.
+        // RemoteInputChannel's liveness checks) stay on the non-blocking path too.
+        return read(0L, TimeUnit.MILLISECONDS);
+    }
+
+    /**
      * Releases external resources held by this channel. The base implementation
      * is a no-op: a local in-JVM channel reads directly from its
      * {@link ResultPartition}, which holds no external resources. Subclasses
@@ -85,32 +102,58 @@ public class InputChannel {
     }
 
     /**
-     * Stage 43 (unaligned checkpoint): captures (drains) the in-flight elements
-     * currently buffered in this channel for inclusion in channel state.
+     * AR-1 fix (2026-12-01 audit): snapshots the in-flight elements currently
+     * buffered in this channel for inclusion in unaligned-checkpoint channel
+     * state. The snapshot is NON-DESTRUCTIVE (copy, not drain): the live read
+     * path keeps consuming the buffered records, so an unaligned switch no
+     * longer silently drops them in normal operation.
      *
-     * <p>Per {@code checkpoint-design.md} §2.11.2 the semantics depend on whether
-     * this channel has already delivered its barrier:
+     * <p>Semantics (revised by the AR-1 adjudication — the previous §2.11.2
+     * reading captured post-barrier records into the wrong epoch):
      * <ul>
-     *   <li>{@code barrierReceived=true} (aligned channel): the barrier has already
-     *       been consumed from the queue, so the remaining buffered elements are
-     *       the <em>post-barrier</em> records that arrived while waiting for other
-     *       channels to align.</li>
-     *   <li>{@code barrierReceived=false} (non-aligned channel): the barrier has
-     *       not arrived yet, so all buffered elements are <em>pre-barrier</em>
-     *       records that must be preserved for exactly-once.</li>
+     *   <li>{@code barrierReceived=true} (aligned channel): every buffered
+     *       element is <em>post-barrier</em> (belongs to the next epoch) —
+     *       capture NOTHING.</li>
+     *   <li>{@code barrierReceived=false} (non-aligned channel): buffered
+     *       elements are <em>pre-barrier</em> records of the current cut —
+     *       snapshot them (copy) into the checkpoint's channel state.</li>
      * </ul>
-     * In both cases the mechanical operation is identical — drain all currently
-     * buffered elements — because the {@link InputGate} only calls this method at
-     * the correct moment (after consuming any barrier that has arrived). The flag
-     * is part of the contract for clarity and is recorded with the captured state.
-     *
-     * <p>Records are <em>moved</em> out of the buffer (drain), not copied.
      *
      * @param barrierReceived whether this channel has delivered its barrier
-     * @return the drained in-flight elements (possibly empty); never null
+     * @return the snapshot of pre-barrier in-flight elements (possibly empty); never null
      */
     public List<StreamElement> captureInFlightData(boolean barrierReceived) {
-        return partition.drainBufferedElements();
+        if (barrierReceived) {
+            // Post-barrier records stay in the live buffer and flow to the
+            // next epoch; capturing them here would duplicate them on restore.
+            return new java.util.ArrayList<>();
+        }
+        return partition.snapshotBufferedElements();
+    }
+
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): the durable
+     * consumption cursor of this channel at the current consistent cut —
+     * the transport-level dispatch id through which every record this channel
+     * delivered for the aligning checkpoint has already been handed to the task
+     * (barrier-delivery boundary). Persisted into the checkpoint snapshot and
+     * restored as the re-subscription start cursor on recovery redeploy, so the
+     * durable queue replays ONLY the post-cut backlog exactly once (records at
+     * or before the cut were already reflected in the checkpointed operator
+     * state; re-delivering them re-derives committed outputs — the duplicate
+     * commit face of the 20/60-then-duplicates convergence failure).
+     *
+     * <p>Returns {@code -1L} when the channel has no transport-level cursor
+     * (in-memory channels; a channel that has not delivered a barrier yet for
+     * the aligning checkpoint — which cannot happen at alignment completion).
+     *
+     * @param barrierId the checkpoint id whose aligned completion is capturing
+     *                  the cut (channels record the cursor per barrier so an
+     *                  already-dispatched later barrier never leaks into an
+     *                  earlier checkpoint's cut)
+     */
+    public long consumedMessageCursor(long barrierId) {
+        return -1L;
     }
 
     /**

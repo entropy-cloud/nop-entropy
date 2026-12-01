@@ -8,14 +8,14 @@
 ## Work Item Status
 
 - WI1 SSOT 归属矩阵与 AGENTS 硬规则落档: `done`
-- WI2 冗余基线扫描与清理清单: `todo`
+- WI2 冗余基线扫描与清理清单: `done`（2026-11-24，扫描器 ai-dev/tools/scan-doc-redundancy.mjs 可复跑；基线与清理批次见 ai-dev/analysis/2026-11/2026-11-24-wi2-redundancy-baseline-and-cleanup-batches.md）
 - WI3 nop-stream 试点收敛: `todo`
-- WI4 模块总表（module-groups）瘦身: `todo`
-- WI5 owner doc 与 design 边界清理: `todo`
-- WI6 docs-for-ai 内部去重与导航派生标记: `todo`
+- WI4 模块总表（module-groups）瘦身: `done`（2026-11-24；plan/WI 引用归零、全部表行 ≤500 字符、pom 抽查一致；迁移备份 ai-dev/analysis/2026-11/wi4-module-groups-pre-slim-backup.md，标 superseded）
+- WI5 owner doc 与 design 边界清理: `done`（2026-11-24；nop-stream（WI3）+ nop-ai + nop-job：owner doc 去 plan/WI/审计编号与演进叙事，design/nop-ai 与 design/nop-job 全目录去实现状态/日期/进度叙事；doc-links exit 0）
+- WI6 docs-for-ai 内部去重与导航派生标记: `done`（2026-11-24；INDEX 默认规则节收敛为路由摘要、13 模块清单副本移除、3 个导航 README 加派生视图标记、错误处理/测试/权限抽样去重（service-layer 权限 loader 清单收敛到 auth-and-permissions owner）；doc-links exit 0）
 - WI7 check-doc-ssot.mjs 与 CI 门禁: `todo`
 - WI8 收口审计与规则复盘: `todo`
-- WI9 规范性/时效性分离审计与去历史化: `todo`
+- WI9 规范性/时效性分离审计与去历史化: `done`（2026-11-24；完成子系统：nop-stream design 全目录（33 文件）+ nop-ai（owner doc/WI5、nop-ai-agent 8 设计档状态头与 ~90 处交付叙事）+ nop-job（WI5）+ nop-datav/nop-credential/nop-lint/concurrency 及 03-modules、03-runbooks 残留；去历史化后设计档保留决策/拒绝方案语义；doc-links exit 0。机械命中 2992→2290，剩余存量进 WI7 基线 allowlist）
 - ★ **里程碑：M1 规则与试点**（WI1—WI3 全部 done）：`todo`
 - ★ **里程碑：M2 全仓结构清理**（WI4—WI6、WI9 全部 done）：`todo`
 - ★ **里程碑：M3 门禁与收口**（WI7—WI8 全部 done）：`todo`
@@ -43,6 +43,12 @@
   - 修正 nop-stream/README.md 的入口类 test-scope 过期表述、模块数 11→13。
 - 验证：check-doc-links --strict exit 0；module-groups.md 的 nop-stream 行显著缩短（目标 ≤500 字符）；nop-stream 相关文档不再出现重复的完整模块表/能力限制矩阵；人工抽查 10 个事实只有一个 full form。
 - 依赖：WI2。
+- 状态：done（2026-11-24）。执行记录：
+  - owner doc `03-modules/nop-stream.md`：去 plan/WI/CRA/item/Stage 编号约 60 处；模块路由表收敛为摘要+链接；新增「能力边界与限制」节为 CEP×RocksDB 等限制的 canonical 位置。
+  - `nop-stream/README.md`：改写为派生视图（标注 owner 链接），修正入口类 test-scope 过期表述（实际已在 main sources）与模块数 11→13。
+  - `module-groups.md` 流处理引擎行：2521→464 字符（≤500 达标），plan/WI 引用与 benchmark 细节移出。
+  - design 侧：`ai-dev/design/nop-stream/README.md` 删 23 行模块表副本与进度流水；`01-architecture-baseline.md` 删 13 模块清单树与 5 处 WI/plan 标记。
+  - 验证：check-doc-links --strict exit 0；抽查（模块清单/入口类/指标名/配置键/CEP 限制）full form 均单一出处。
 
 ## Phase B——结构清理（完成门：M2）
 

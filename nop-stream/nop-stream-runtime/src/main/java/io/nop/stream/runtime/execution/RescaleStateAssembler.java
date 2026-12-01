@@ -188,7 +188,7 @@ static void assertNoOperatorStateOnScaleUp(
                                     + " operator state [" + key + "] (window timers / pane tracking"
                                     + " / trigger accumulators / CEP ledger); scale-down would split"
                                     + " it from the key-group-redistributed window contents and"
-                                    + " silently drop fired windows (R5 WIN-2/WIN-4 Phase 1 guard)");
+                                    + "silently drop fired windows");
                 }
             }
         }

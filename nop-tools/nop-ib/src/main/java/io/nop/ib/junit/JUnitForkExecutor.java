@@ -37,6 +37,7 @@ public final class JUnitForkExecutor {
 
     private final IbModel model;
     private Duration timeout = DEFAULT_BATCH_TIMEOUT;
+    private java.util.List<String> resetters = java.util.List.of();
 
     public JUnitForkExecutor(IbModel model) {
         this.model = model;
@@ -44,6 +45,12 @@ public final class JUnitForkExecutor {
 
     public JUnitForkExecutor timeout(Duration timeout) {
         this.timeout = timeout;
+        return this;
+    }
+
+    /** Reset hooks are also needed by the non-worker (differential rerun) fork. */
+    public JUnitForkExecutor resetters(java.util.List<String> resetters) {
+        this.resetters = resetters == null ? java.util.List.of() : resetters;
         return this;
     }
 
@@ -62,6 +69,16 @@ public final class JUnitForkExecutor {
      */
     public ForkResult execute(IbModule module, ClasspathMaterializer.Materialized classpath,
                               List<String> testClasses, Duration batchTimeout) {
+        return execute(module, classpath, testClasses, batchTimeout, null);
+    }
+
+    /**
+     * Tagged variant: a non-blank {@code logTag} (e.g. {@code "rerun"}) marks the
+     * fork-log file name so a differential-rerun dump is distinguishable from the
+     * worker-run dump for the same class.
+     */
+    public ForkResult execute(IbModule module, ClasspathMaterializer.Materialized classpath,
+                              List<String> testClasses, Duration batchTimeout, String logTag) {
         List<String> warnings = new ArrayList<>();
         String platformVersion = detectPlatformVersion(classpath.entries());
         if (platformVersion == null) {
@@ -112,8 +129,21 @@ public final class JUnitForkExecutor {
                 cmd.add(token);
             }
         }
-        cmd.add("-Dnop.autotest.force-save-output=false");
+        cmd.add("-Dnop.autotest.force-save-output=" + Boolean.getBoolean("nop.ib.force-save"));
+        // JFR diagnostics: -Dnop.ib.jfr=<dir> enables per-fork recordings with
+        // allocation + execution sampling (settings=profile).
+        String jfrDir = System.getProperty("nop.ib.jfr");
+        if (jfrDir != null && !jfrDir.isBlank()) {
+            try {
+                java.nio.file.Files.createDirectories(java.nio.file.Path.of(jfrDir));
+                cmd.add("-XX:StartFlightRecording=dumponexit=true,settings=profile,"
+                        + "filename=" + jfrDir + "/jfr-%p.jfr");
+            } catch (Exception e) {
+                warnings.add("JFR setup failed: " + e);
+            }
+        }
         cmd.add("-Dnop.autotest.disable-snapshot=false");
+        cmd.add("-Dnop.ib.resetters=" + String.join(",", resetters));
         module.getSurefireSystemProperties().forEach((k, v) -> cmd.add("-D" + k + "=" + v));
         // excludedGroups tag parity (defect 27): forwarded to the runner via a
         // system property (worker protocol unchanged)
@@ -200,6 +230,7 @@ public final class JUnitForkExecutor {
         // the fork (surefire-parity batch process)
         java.nio.file.Path forkRoot = java.nio.file.Path.of(model.getRepoRoot());
         Process process = null;
+        java.nio.file.Path outFile = null;
         try {
             process = pb.start();
             final Process fork = process; // effectively-final view for the pumps
@@ -221,12 +252,20 @@ public final class JUnitForkExecutor {
             // watchdog kills it — this path feeds the differential rerun, so the
             // deadlock used to turn every noisy failed class into a 300s stall.
             // The runner's result document travels via the temp file, not stdout.
+            // stdout goes to a temp FILE, never into a full in-memory String:
+            // chatty forks produced >100MB logs and OOM'd the 4G service JVM in
+            // dumpForkLog's string concatenation. Only the tail stays in memory.
             java.util.concurrent.atomic.AtomicReference<String> outTail =
                     new java.util.concurrent.atomic.AtomicReference<>("");
+            outFile = Files.createTempFile("nop-ib-forkout-", ".log");
+            java.io.BufferedWriter outWriter = Files.newBufferedWriter(outFile, StandardCharsets.UTF_8);
             Thread outT = new Thread(() -> {
-                try (var r = fork.inputReader(StandardCharsets.UTF_8)) {
+                try (var r = fork.inputReader(StandardCharsets.UTF_8);
+                     java.io.BufferedWriter w = outWriter) {
                     String line;
                     while ((line = r.readLine()) != null) {
+                        w.write(line);
+                        w.newLine();
                         outTail.accumulateAndGet(line, (cur, l) -> {
                             String next = cur + l + "\n";
                             return next.length() > 4096
@@ -243,19 +282,31 @@ public final class JUnitForkExecutor {
             boolean finished = process.waitFor(batchTimeout.toMillis(), TimeUnit.MILLISECONDS);
             if (!finished) {
                 process.destroyForcibly();
+                outT.join(2000);
                 warnings.add("fork killed by batch watchdog after " + batchTimeout.toSeconds() + "s");
                 Map<String, Object> summary = new LinkedHashMap<>();
                 summary.put("tests", 0);
                 summary.put("failures", 1);
                 summary.put("timedOut", true);
+                // a timed-out fork is a failure: dump whatever was captured so far
+                dumpForkLog(model, module, logTag, testClasses, outFile,
+                        forkErr.toString(), null, summary, warnings);
+                Files.deleteIfExists(outFile);
                 return new ForkResult(1, summary, warnings);
             }
             errT.join(2000);
+            outT.join(2000);
 
             Map<String, Object> summary = readResultSummary(resultFile, process.exitValue(),
                     forkErr.toString(), outTail.get(), warnings);
+            String resultDoc = Files.isRegularFile(resultFile) && Files.size(resultFile) > 0
+                    ? Files.readString(resultFile) : null;
             Files.deleteIfExists(resultFile);
             int exit = process.exitValue();
+            if (exit != 0)
+                dumpForkLog(model, module, logTag, testClasses, outFile,
+                        forkErr.toString(), resultDoc, summary, warnings);
+            Files.deleteIfExists(outFile);
             if (exit != 0 && exit != 1 && exit != 2)
                 warnings.add("unexpected fork exit code: " + exit);
             return new ForkResult(exit, summary, warnings);
@@ -266,6 +317,14 @@ public final class JUnitForkExecutor {
         } finally {
             if (process != null)
                 io.nop.ib.service.ProcessTracker.unregister(forkRoot, process);
+            if (outFile != null) {
+                try {
+                    Files.deleteIfExists(outFile);
+                } catch (IOException e) {
+                    // best-effort temp file cleanup; never affects the test verdict
+                    System.err.println("nop-ib fork stdout temp cleanup failed: " + e);
+                }
+            }
         }
     }
 
@@ -300,6 +359,55 @@ public final class JUnitForkExecutor {
         }
         warnings.add("fork produced no result document (exit " + exitValue + ")");
         return summary;
+    }
+
+    /**
+     * Failure diagnostic dump: full fork stdout+stderr to a predictable file under
+     * {@code <repoRoot>/_tmp/nop-ib/fork-logs/} (repo scratch convention). The
+     * failedDetail surface only carries truncated messages, so a caller that needs
+     * the full stack would otherwise have to reproduce the run by hand. Success
+     * never writes a log (no growth on green runs); there is no automatic
+     * retention/cleanup. On any write failure the path warning is replaced by the
+     * IO error (never silently swallowed), and the run verdict is unaffected.
+     */
+    static void dumpForkLog(IbModel model, IbModule module, String logTag,
+                            List<String> testClasses, java.nio.file.Path stdoutFile, String stderr,
+                            String resultDoc,
+                            Map<String, Object> summary, List<String> warnings) {
+        String simple = testClasses == null || testClasses.isEmpty()
+                ? "fork"
+                : simpleClassName(testClasses.get(0));
+        String stamp = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        String tag = logTag == null || logTag.isBlank() ? "" : logTag + "-";
+        Path file = Path.of(model.getRepoRoot(), "_tmp", "nop-ib", "fork-logs",
+                module.getArtifactId() + "-" + tag + simple + "-" + stamp + ".log");
+        try {
+            Files.createDirectories(file.getParent());
+            // 流式落盘：fork stdout 可达上百 MB，绝不在服务 JVM 内整体拼接
+            try (java.io.OutputStream os = Files.newOutputStream(file,
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.TRUNCATE_EXISTING)) {
+                os.write("== fork stdout ==\n".getBytes(StandardCharsets.UTF_8));
+                if (stdoutFile != null && Files.isRegularFile(stdoutFile))
+                    Files.copy(stdoutFile, os);
+                os.write(("\n== fork stderr ==\n" + (stderr == null ? "" : stderr)
+                        + (resultDoc == null || resultDoc.isBlank() ? ""
+                        : "\n== result document ==\n" + resultDoc))
+                        .getBytes(StandardCharsets.UTF_8));
+            }
+            summary.put("forkLog", file.toAbsolutePath().toString());
+            warnings.add("fork log: " + file.toAbsolutePath());
+        } catch (IOException e) {
+            warnings.add("fork log write failed (" + file.toAbsolutePath() + "): " + e);
+        }
+    }
+
+    /** pkg.Cls$nested → Cls (fork-log file name component). */
+    static String simpleClassName(String cls) {
+        String name = cls.substring(cls.lastIndexOf('.') + 1);
+        int dollar = name.indexOf('$');
+        return dollar >= 0 ? name.substring(0, dollar) : name;
     }
 
     /**

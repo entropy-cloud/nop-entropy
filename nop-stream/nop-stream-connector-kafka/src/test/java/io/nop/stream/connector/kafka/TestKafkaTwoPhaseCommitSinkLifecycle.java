@@ -193,12 +193,45 @@ class TestKafkaTwoPhaseCommitSinkLifecycle {
         assertEquals(ERR_STREAM_STATE_ERROR.getErrorCode(), ex.getErrorCode());
     }
 
-    /** Task-identity namespace: the transactional.id gains job/vertex/task coordinates. */
+    /**
+     * AR-8(b) regression pin (2026-12-01 audit, plan 2597 Phase 1): a stale
+     * pre-kill barrier (epochId <= restoredEpochFence) replayed after an
+     * in-place restore must NOT commit the currently open transaction (which
+     * holds post-restore records) nor advance the high-water marker — parity
+     * with the JDBC/File sink fence. Mutation note: removing the
+     * {@code isFencedEpoch} guard from {@code saveState} turns this red.
+     */
     @Test
-    void copyForSubtaskNamespacesTransactionalId() {
+    void saveStateFencesStaleBarrierAfterRestore() throws Exception {
         FakeProducer producer = new FakeProducer();
         KafkaTwoPhaseCommitSink<String> sink = newSink(producer);
-        TwoPhaseCommitSinkFunction<String> copy = sink.copyForSubtask(
+        sink.beginTransaction();
+        sink.saveState(3L); // barrier commit: marker 3, high-water 3
+
+        // In-place restore from epoch 3: fence = 3.
+        sink.restoreFromEpoch(3L, null);
+
+        // Upstream replays the pre-kill barrier for epoch 2 (stale, <= fence).
+        sink.beginTransaction(); // simulate the restored sink's open transaction
+        sink.saveState(2L);
+
+        assertEquals(3L, sink.committedHighWaterForTest(),
+                "stale barrier must not advance the high-water marker");
+        assertTrue(producer.calls.stream().noneMatch(c -> c.contains("commitTransaction")),
+                "stale barrier must not commit the open transaction");
+
+        // A live (unfenced) barrier still commits normally after the restore.
+        sink.saveState(4L);
+        assertEquals(4L, sink.committedHighWaterForTest(),
+                "unfenced barrier must commit normally");
+    }
+
+    /** Task-identity namespace: the transactional.id gains job/vertex/task coordinates. */
+    @Test
+    void forTaskLocationNamespacesTransactionalId() {
+        FakeProducer producer = new FakeProducer();
+        KafkaTwoPhaseCommitSink<String> sink = newSink(producer);
+        TwoPhaseCommitSinkFunction<String> copy = sink.forTaskLocation(
                 new TaskLocation("job-9", "pipe-0", "out-vertex", 2));
         assertEquals("tx-prefix|job-9|out-vertex|2",
                 ((KafkaTwoPhaseCommitSink<String>) copy).getTransactionalId());

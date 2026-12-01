@@ -21,7 +21,7 @@ import java.util.concurrent.Executor;
 
 /**
  * 2.3-C4-001（plan 2551 裁定 A）：xbiz 异步 action 的缺省工作执行器 bean（名
- * {@code defaultWorkExecutor}，见 {@code BizConstants.DEFAULT_WORK_EXECUTOR_NAME}）。
+ * {@code nopDefaultWorkExecutor}，见 {@code BizConstants.DEFAULT_WORK_EXECUTOR_NAME}）。
  *
  * <p>此前该名全仓无 bean 定义——未显式声明 executor 的异步 action 走按名解析即确定性失败
  * （catch 收敛为 future 失败）。本类以薄包装形态补齐缺省面：<b>不新建线程池</b>，execute 全部
@@ -33,7 +33,7 @@ import java.util.concurrent.Executor;
  */
 public class DefaultWorkExecutor implements IThreadPoolExecutor, IPartitionedExecutor {
 
-    public static final String BEAN_NAME = "defaultWorkExecutor";
+    public static final String BEAN_NAME = "nopDefaultWorkExecutor";
 
     private final Executor delegate;
 

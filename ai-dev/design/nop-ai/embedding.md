@@ -1,8 +1,7 @@
 # Embedding 客户端设计（K1）
 
-**日期**：2026-09-28
 **范围**：`nop-ai/nop-ai-core`（`EmbeddingServiceImpl` + `EmbeddingOptions.provider` + 配置面）
-**状态**：active（K1 已落地）
+**状态**：active
 **来源**：`ai-dev/backlog/knowledge-rag-roadmap.md` K1；执行计划 `ai-dev/plans/knowledge-rag/01-k1-embedding-api-client.md`
 **相关裁定**：P1-MA5-003（`IEmbeddingModel` SPI 契约）、P3-MA3-003（`04-rag-module-position.md` 落点裁定）、P2 round-4（reserved 契约族）
 

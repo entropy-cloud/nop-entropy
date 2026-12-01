@@ -159,7 +159,7 @@ OrmBatchLoader（`nop-graphql-orm/.../fetcher/OrmBatchLoader.java`）不改：�
 | 8 | `PulsarMessageService.PulsarMessageSubscription`（extends Cancellable，:583） | `nop-message/nop-message-pulsar/src/main/java/io/nop/message/pulsar/PulsarMessageService.java` | 传递成员 |
 | 9 | `FailoverStreamFlow.AttemptCancelToken`（implements ICancelToken，:92 内部类） | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/failover/FailoverStreamFlow.java` | 直接实现 |
 | 10 | `DebeziumMessageSource.Subscription`（implements ICancellable，:207） | `nop-message/nop-message-debezium/src/main/java/io/nop/message/debezium/DebeziumMessageSource.java` | 直接实现 |
-| 11 | `ReplayableCdcSourceFunction.ReplaySubscription`（implements ICancellable，:133） | `nop-stream/nop-stream-fraud-example/src/main/java/io/nop/stream/fraud/scenario/ReplayableCdcSourceFunction.java` | 直接实现 |
+| 11 | `ReplayableCdcSourceFunction.ReplaySubscription`（implements ICancellable，:133） | `nop-stream/nop-stream-fraud-example/src/test/java/io/nop/stream/fraud/scenario/ReplayableCdcSourceFunction.java` | 直接实现 |
 
 配套接口面：`IContextProvider` 生产实现 ×1（`BaseContextProvider`）；`IContext` 生产实现 ×2（`BaseContext`、`DelegateContext`，均 nop-api-core）。防误列：`IExecutionContext`/`IGraphQLExecutionContext` 为独立接口树不实现 IContext；`CancelTokenManager`（nop-graphql-core）`implements ICancelTokenManger` 仅为 token 持有方，非实现类，按消费方登记。测试 mock 重枚举基线（live grep `/test/` 命中 `implements ICancelToken` 7 文件：JqToolExecutorTest、TestChatServiceFailoverAdapterStreaming、TestBodyPublisherResourceFix、TestCancellableRpcClient、TestPollingRpcClientFix、TestRemoteJobInvoker、TestDefaultRpcPollTaskClient）；无测试 mock 实现 IContext/IContextProvider。零签名变更成立时，SPI 义务以 BaseContextProvider/BaseContext/DelegateContext 现有行为回归 + nop-api-core 全量测试门禁承载。
 

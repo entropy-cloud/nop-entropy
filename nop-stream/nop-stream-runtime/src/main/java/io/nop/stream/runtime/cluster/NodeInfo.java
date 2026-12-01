@@ -21,6 +21,13 @@ public class NodeInfo implements Serializable {
     private int capacity;
     private long registeredAt;
     private long lastHeartbeatAt;
+    /**
+     * WI6 节点替换恢复（fenced-rotation 专项）：TM 进程实例 id（每次进程启动生成
+     * UUID）。同名节点重启会产生新 instanceId——coordinator 据此区分「同一进程
+     * 续租」与「进程已被替换」，后者触发节点替换恢复（fencing rotation），堵住
+     * 续租掩蔽 lease 过期的检测缺口。空 = 旧版本注册（视为同一实例）。
+     */
+    private String instanceId;
 
     public NodeInfo() {
     }
@@ -39,6 +46,14 @@ public class NodeInfo implements Serializable {
 
     public void setNodeId(String nodeId) {
         this.nodeId = nodeId;
+    }
+
+    public String getInstanceId() {
+        return instanceId;
+    }
+
+    public void setInstanceId(String instanceId) {
+        this.instanceId = instanceId;
     }
 
     public String getEndpoint() {

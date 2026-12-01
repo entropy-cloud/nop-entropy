@@ -67,6 +67,12 @@ public class TableIdE2EBeans {
         /** observed value-key + tableId pairs, in arrival order. */
         public static final List<String[]> OBSERVED = new ArrayList<>();
 
+        /** Per-subtask instance; observations funnel into the static collector (WI5). */
+        @Override
+        public io.nop.stream.core.assembly.OperatorProvider provider() {
+            return ctx -> new TableIdObserver();
+        }
+
         @Override
         public void processElement(StreamRecord<Map<String, Object>> element) throws Exception {
             Map<String, Object> value = element.getValue();

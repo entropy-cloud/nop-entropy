@@ -193,12 +193,12 @@ public class TestMultiInputBarrierAlignment {
         }
 
         @Override
-        public TwoPhaseCommitSinkFunction<String> copyForSubtask(int subtaskIndex) {
+        public TwoPhaseCommitSinkFunction<String> forSubtaskIndex(int subtaskIndex) {
             return new Buffering2pcSink(collected);
         }
 
         @Override
-        public TwoPhaseCommitSinkFunction<String> copyForSubtask(TaskLocation location) {
+        public TwoPhaseCommitSinkFunction<String> forTaskLocation(TaskLocation location) {
             return new Buffering2pcSink(collected);
         }
     }
@@ -217,8 +217,8 @@ public class TestMultiInputBarrierAlignment {
         }
 
         @Override
-        public ObservingOperator copyForSubtask() {
-            return new ObservingOperator(observation, barrierSeen);
+        public io.nop.stream.core.assembly.OperatorProvider provider() {
+            return ctx -> new ObservingOperator(observation, barrierSeen);
         }
 
         @Override
@@ -424,8 +424,8 @@ public class TestMultiInputBarrierAlignment {
         }
 
         @Override
-        public SequencedObserver copyForSubtask() {
-            return new SequencedObserver(seq, barrierSeen, anomaly, barrierSeenLatch);
+        public io.nop.stream.core.assembly.OperatorProvider provider() {
+            return ctx -> new SequencedObserver(seq, barrierSeen, anomaly, barrierSeenLatch);
         }
 
         @Override

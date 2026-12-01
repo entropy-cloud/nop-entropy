@@ -76,7 +76,7 @@ public class BatchConsumerSinkFunction<R>
                     .param("detail", "batch-consumer sink supports SINGLE_INSTANCE deployment only: "
                             + "its buffer is a shared non-synchronized in-memory list with a "
                             + "single-consumer contract (parallelism=" + parallelism
-                            + " requested). R6 CON-03");
+                            + "requested.");
         }
     }
 

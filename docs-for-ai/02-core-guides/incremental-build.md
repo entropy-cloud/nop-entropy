@@ -42,7 +42,7 @@ curl -s -X POST http://127.0.0.1:8188/v1/run -d '{"projectDir":"<仓库根>","cm
 
 ## 命令面
 
-> 下表用 `ib <cmd>` 记法描述命令语义；实际调用一律映射为 HTTP：`ib check --paths f` ≡ `POST /v1/run {"projectDir":"<仓库根>","cmd":"check","args":["--paths","f"],"wait":true}`。服务 `cmd` 白名单：`status|plan|compile|test|check|model|clean|mvn`。
+> 下表用 `ib <cmd>` 记法描述命令语义；实际调用一律映射为 HTTP：`ib check --paths f` ≡ `POST /v1/run {"projectDir":"<仓库根>","cmd":"check","args":["--paths","f"],"wait":true}`。服务 `cmd` 白名单：`status|plan|compile|test|check|model|clean|mvn|classpath`。
 
 | 命令 | 用途 |
 |---|---|
@@ -53,6 +53,7 @@ curl -s -X POST http://127.0.0.1:8188/v1/run -d '{"projectDir":"<仓库根>","cm
 | **绿结果缓存（test/check 默认开启）** | 输入指纹未变 + 上次运行绿 → 跳过重执行，输出显式 `cached:true` + advisory（不冒充执行结果）。指纹覆盖：模块单元索引 + 传递依赖 ABI + externalArtifacts + surefire 全部 facts——注释级修改不改字节码/ABI 时仍命中（字节码等价 → 测试行为相同，正确命中非假绿）。指纹不命中即真跑（fail-safe）。`--no-cache` 恢复 run-always；`--force` 单次绕过命中；`--class`/`--rerun-failed`/Maven 回退路径永不缓存。实测（nop-rg-core，2026-11-20）：改 1 测试文件首跑 3.2s（增量编译 1 文件 + 100 受影响测试真实执行）→ 无变更命中 0.54s（≈5.9x）；对照 mvn 同模块暖态 4.0s |
 | **compilerArgs 镜像** | pom `compilerArgs` 白名单参数（`-parameters`/`-g`/`--add-modules <值>`/`--enable-preview`）由快路径逐字回放；白名单外参数 → 该模块自动 Maven 回退且 reason 点名（不静默省略） |
 | `ib check --paths <file...>` | **AI 日常主入口**: 编译 + 受影响测试（`--no-compile` 对 `check` 无效，编译恒开） |
+| `ib classpath --module <app> [--scope main\|test\|runtime] [--format raw\|argfile] [--out <path>] [--json]` | 只读导出有序 classpath（模块 classes 输出目录优先，外部依赖只读解析；相对目录转绝对路径）。`runtime` = main + 运行期依赖，供应用启动。`--format argfile` 生成 Java argfile（JEP 293）规避 Windows 命令行长度限制；不修改构建状态 |
 | `ib explain <file\|module>` | 解释归属/能力分级/依赖者 |
 | `ib model refresh\|show\|index` | 模型与索引维护 |
 | `ib bench <module> [--json]` | 四类成本基线实测 |
@@ -61,6 +62,20 @@ curl -s -X POST http://127.0.0.1:8188/v1/run -d '{"projectDir":"<仓库根>","cm
 | `ib mvn <args...> [--json]` / 服务 `{"cmd":"mvn","args":[...]}` | 白名单真 Maven 透传（Wave 11）：goal 仅 `install \| package \| clean \| dependency:* \| surefire:*`，经同一 per-project lane 委托真 mvn（`nop.ib.maven` > mvnw > PATH）；白名单外 goal（deploy/release 等）拒绝 exit 3；mvn 退出码原样透传，`--json` 输出 `{cmd,args,exit,outputTail}` |
 
 退出码: `0` 成功; `1` 编译/测试失败; `2` 回退被 `--on-fallback=fail` 拒绝; `3` 用法错误; `6` partial; `75` fallback Maven 进程超时。
+
+## 免打包调试启动（`~/nop-ib/bin/ib-run-dev`）
+
+调试态不生成应用 jar，与 IDEA "以 classpath 运行 main" 同形态：Spring 用模块 classes 输出 + `ib classpath --format argfile` 生成的 Java argfile；Quarkus 复用既有 fast-jar（augmentation 是唯一允许的预打包，启动前只读预检）。
+
+```bash
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo io.nop.demo.spring.SpringDemoMain \
+    --debug-port 5005 --port 8080
+~/nop-ib/bin/ib-run-dev nop-demo/nop-quarkus-demo io.nop.demo.quarkus.QuarkusDemoMain \
+    --framework quarkus --port 8080
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo --status   # 也支持 --restart / --stop
+```
+
+PID、日志、argfile、端口记录落 `<仓库根>/_tmp/nop-ib/dev/<module>/`。Spring 必须带 `runtime` 作用域依赖；两个框架都必须从干净 cwd 启动（否则 `src/main/resources/_vfs` 被二次扫入触发 `nop.err.core.resource.duplicate-vfs-resource`）。详细裁定见 `./debugging-and-diagnostics.md` 的启动小节。
 
 ## 代码生成任务声明（nop-ib.tasks.json）
 

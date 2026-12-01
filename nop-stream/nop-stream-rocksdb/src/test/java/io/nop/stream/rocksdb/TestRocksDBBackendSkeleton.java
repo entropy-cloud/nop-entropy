@@ -35,7 +35,7 @@ class TestRocksDBBackendSkeleton {
     void testStateBackendFactoryMethods() {
         RocksDBStateBackend backend = new RocksDBStateBackend(tempDir.getAbsolutePath(), 1);
         assertEquals("RocksDBStateBackend", backend.getName());
-        assertEquals(1, backend.getShardCount());
+        assertEquals(1, backend.getMaxParallelism());
         assertNotNull(backend.createOperatorStateBackend());
 
         IKeyedStateBackend<String> keyed = backend.createKeyedStateBackend(String.class);

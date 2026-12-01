@@ -166,7 +166,8 @@ public class TestSideInputEnrichmentE2E {
      * the checkpoint mechanism — that is WI14's own coverage).
      */
     public static class LookupEnrichProcessFunction
-            extends io.nop.stream.core.common.functions.KeyedProcessFunction<String, String, Object> {
+            extends io.nop.stream.core.common.functions.KeyedProcessFunction<String, String, Object>
+            implements io.nop.stream.core.common.functions.PerSubtaskFactory<LookupEnrichProcessFunction> {
 
         private static final long serialVersionUID = 1L;
 
@@ -174,6 +175,12 @@ public class TestSideInputEnrichmentE2E {
 
         public LookupEnrichProcessFunction(ITableLookup lookup) {
             this.lookup = lookup;
+        }
+
+        /** Per-subtask instance with the same (immutable) lookup config (WI5 contract). */
+        @Override
+        public LookupEnrichProcessFunction forSubtask(io.nop.stream.core.assembly.SubtaskCtx ctx) {
+            return new LookupEnrichProcessFunction(lookup);
         }
 
         @Override

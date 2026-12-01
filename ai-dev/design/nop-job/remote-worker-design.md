@@ -1,8 +1,7 @@
 # nop-job 远程调用 Worker 模式（REST Worker）设计
 
-**日期**：2026-08-19（更新于 2026-08-28——客户端全异步化 + 集中式轮询管理器落地 + ICancelToken 透传 + 纯内存驱动 + 轮询调度改挂平台 IScheduledExecutor（每 entry 独立 fixed-delay），见 §3.4/§3.5/§3.11/§四；主方案定为"coordinator 复用 worker 执行链 + `executorKind=rpcPoll` 三段式 invoker"）
 **范围**：`nop-job-api`、`nop-job-coordinator`、`nop-job-dao`、`nop-job-service`、`nop-job-meta`；不新增模块
-**状态**：定稿（Phase 2-4 已实现并全量测试通过；2026-08-28 追加：客户端异步化 + `RpcPollTaskManager` 集中式轮询 + token 透传 + 纯内存驱动 + 每 entry 在平台 `IScheduledExecutor` 上独立注册 fixed-delay 轮询；Phase 4 日志上报 client 为可选增强，Deferred 项见计划 2254）
+**状态**：定稿（Phase 4 日志上报 client 为可选增强；Deferred 项见 §六）
 **灵感来源**：PowerJob v5.1.2 worker 心跳注册 + server push；snail-job v2.0.2 client 内置 RPC server + server push（详见 §二，已浓缩为设计决策）
 
 ---
@@ -10,7 +9,7 @@
 ## 一、设计结论
 
 1. **新增第三种 worker 执行模式（REST 模式）**：worker 不扫描、不读取、不写入任何数据库，只提供 REST 服务（三个短 RPC 方法）。coordinator 照常把 schedule/fire/task 状态写入数据库；**coordinator 进程内嵌既有 worker 执行链**（`JobWorkerScannerImpl` + `DefaultJobInvokerResolver`），通过新增的 `RemoteJobInvoker`（`executorKind=rpcPoll`，`implements IJobInvoker`）以**三段式**远程驱动 worker 执行：`startJob` 启动并立即返回（taskId 即 DB 任务号，零映射）→ 周期轮询 `getJobStatus` 直至终态 → 取消时 `cancelJob`。**对外就是一个普通 invoker**——scanner 不感知任何远程细节。
-2. **必须落库（两阶段流水线，与现有模式同构）**：dispatcher 阶段按 `fire.dispatchMode` 路由到对应 `IJobTaskBuilder` 生成 task 并落库（`fireStore.insertTasksAndMarkFireDispatching`），scanner 阶段从数据库读取 WAITING task 认领并执行。两阶段解耦——dispatcher 提交后 scanner 任何时间扫描都得到一致视图；崩溃/重启通过数据库状态恢复；与 DB worker 模式共享同一套 `nop_job_task` 表与状态机语义。**未来若需消除落库延迟（dispatcher 直接同步调用 worker），属后续优化，不在本计划范围内**。
+2. **必须落库（两阶段流水线，与现有模式同构）**：dispatcher 阶段按 `fire.dispatchMode` 路由到对应 `IJobTaskBuilder` 生成 task 并落库（`fireStore.insertTasksAndMarkFireDispatching`），scanner 阶段从数据库读取 WAITING task 认领并执行。两阶段解耦——dispatcher 提交后 scanner 任何时间扫描都得到一致视图；崩溃/重启通过数据库状态恢复；与 DB worker 模式共享同一套 `nop_job_task` 表与状态机语义。**未来若需消除落库延迟（dispatcher 直接同步调用 worker），属后续优化，不在本设计范围内**。
 3. **worker 是一个普通 Nop 服务，零 nop-job 依赖**：只需暴露三个 BizModel 方法——`invokeJob`（异步启动）、`getJobStatus`（状态查询）、`cancelJob`（取消），返回值契约复用平台 api-core 的 `TaskStatusBean`。任务的"调度语义"全部由 coordinator 侧持有，worker 只响应"启动一个后台任务、报告其状态、取消它"。甚至可非 Java 实现。
 4. **`executorKind=rpcPoll` 标识三段式执行**：与既有 `executorKind=rpc`（单次同步 RPC 调用业务服务）并列——`rpc` 一次 RPC 完成，`rpcPoll` 由 `startJob`/`getJobStatus`/`cancelJob` 三段分离 RPC 完成（**每段都是短调用、必须在一定时间内返回**，长任务在 worker 侧后台线程执行）。**不新增 dispatchMode 值、不做 SQL 层模式隔离**：`fire.dispatchMode` 仍用既有值（single/broadcast 等）路由 task builder；task 落库后 scanner 对所有 WAITING task 统一认领，按 `fire.executorKind` 经 `DefaultJobInvokerResolver` 解析 invoker 执行。部署拓扑为"仅 coordinator 派发执行，无独立 DB worker 进程"，REST worker 不读 DB。
 5. **不新增模块**：`IRpcPollTaskClient` + `DefaultRpcPollTaskClient`（三段式客户端）+ `RemoteJobInvoker`（`nopJobInvoker_rpcPoll`，内部启动 + 轮询 + 取消）放入 `nop-job-coordinator`；coordinator 装配既有 `JobWorkerScannerImpl`/`DefaultJobInvokerResolver`/`IJobExecutionContextBuilder`（来自 `nop-job-worker`）作为执行链。远程调用通道复用平台既有 `IRpcServiceInvoker`（注册中心路由或 urlMap 静态路由）+ `ApiRequest`/`TaskStatusBean` 契约。现有 `RpcJobInvoker`（`executorKind=rpc`，DB 模式 worker 同步调用业务服务）保持原位不动。
@@ -163,7 +162,7 @@ flowchart LR
 
 **核心机制**：REST 模式任务由 dispatcher 按既有 dispatchMode 生成（`single` → 1 个 task；`broadcast` → N 个 task 各归因一个实例）。**不做查询级隔离**——`IJobTaskStore` 不增加任何 `fetchRemote*` 方法，`fetchWaitingTasks`/`fetchRunningTasks` 查询零改动（避免 EQL 跨实体关联陷阱与既有 DB worker 路径回归）。
 
-- **部署拓扑**（plan 2254 修订，用户裁定）：**不存在 DB worker 与 coordinator dispatcher 同时运行**的情况——REST worker 不读 DB，coordinator 内嵌的 `JobWorkerScannerImpl` 是 WAITING task 的唯一认领者，无需"排除某类任务"的守卫。多 coordinator（脑裂）场景由 `tryLockTasksForExecute` 乐观锁统一处理。
+- **部署拓扑**（用户裁定）：**不存在 DB worker 与 coordinator dispatcher 同时运行**的情况——REST worker 不读 DB，coordinator 内嵌的 `JobWorkerScannerImpl` 是 WAITING task 的唯一认领者，无需"排除某类任务"的守卫。多 coordinator（脑裂）场景由 `tryLockTasksForExecute` 乐观锁统一处理。
 - **执行方式选择在 invoker 链**：scanner 不判断 executorKind——`DefaultJobInvokerResolver` 按 `fire.executorKind`（fallback `schedule.executorKind`）解析 `nopJobInvoker_<executorKind>` bean。`rpcPoll` 任务由 `RemoteJobInvoker` 执行，`rpc`/`test` 任务由既有 invoker 执行。**scanner 与执行方式完全解耦：invoker 内部自行决定如何执行**（一次 RPC 或三段式轮询）。
 - **workerInstanceId 语义**：创建时可为空（single）或归因目标实例（broadcast）；被 scanner 认领时由 `tryLockTasksForExecute` 既有语义覆盖为认领节点 id（coordinator hostId）——**路由不依赖 workerInstanceId**，精确路由靠 `task.targetHost`（§3.7）。
 - **worker 存活判定**：无需特殊处理——认领者 `workerInstanceId=coordinator hostId`，TimeoutChecker 的 liveness 链按 coordinator 的 `AppConfig.appName()` 解析，coordinator 在集合内，判定正常；墙钟超时（`schedule.timeoutSeconds` → `executionTimeoutMs`）兜底回收异常任务。与 DB 模式 worker 完全一致。
@@ -181,9 +180,9 @@ dispatcher（`JobDispatcherScannerImpl.scanBatch` → `resolveTaskBuilder(fire)`
 | `bestFit` | AdaptiveJobTaskBuilder | N 个 task，各 `workerInstanceId`=least-loaded worker |
 | `broadcast` | RpcBroadcastTaskBuilder | N 个 task，各 `workerInstanceId`=健康实例 |
 
-**不新增 `remote` 值**（plan 2254 修订，用户裁定）：REST 模式 schedule 复用既有 dispatchMode（`single` 最常用，1 个 task → 远程执行），执行方式由 `executorKind=rpcPoll` 决定，dispatchMode 保持"dispatcher 侧如何建 task"的既有语义。
+**不新增 `remote` 值**（用户裁定）：REST 模式 schedule 复用既有 dispatchMode（`single` 最常用，1 个 task → 远程执行），执行方式由 `executorKind=rpcPoll` 决定，dispatchMode 保持"dispatcher 侧如何建 task"的既有语义。
 
-**必须落库**（plan 2254 修订，用户裁定）：builder 生成的 task 先经 `insertTasksAndMarkFireDispatching` 写入 `nop_job_task`，scanner 阶段再从库中扫描认领——与 DB 模式同构的两阶段流水线。**不在 dispatcher 阶段直接同步调用 worker**（消除落库延迟的"直连优化"明确列为后续优化项，非本计划范围）。
+**必须落库**（用户裁定）：builder 生成的 task 先经 `insertTasksAndMarkFireDispatching` 写入 `nop_job_task`，scanner 阶段再从库中扫描认领——与 DB 模式同构的两阶段流水线。**不在 dispatcher 阶段直接同步调用 worker**（消除落库延迟的"直连优化"明确列为后续优化项，非本设计范围）。
 
 ### 3.4 Worker 侧契约（普通 BizModel，三个短方法）
 
@@ -197,7 +196,7 @@ worker 是任意 Nop 服务，暴露三个 BizModel 方法（方法名可配，�
 
 **载荷键统一约定**：状态查询与取消的请求体统一使用 `data.instanceId`（= DB jobTaskId）——worker 侧按此键读取，不区分来源。
 
-**客户端异步契约（2026-08-28 更新）**：coordinator 侧 `IRpcPollTaskClient` 三方法（startJob/getJobStatus/cancelJob）**全部为异步**（返回 `CompletionStage`）——RPC 调用不阻塞任何 coordinator 线程，单个挂起的 getJobStatus 不再独占轮询线程（check2 P1-2 语义从"线程池兜底"升级为"异步接口天然不占线程"）；同步校验类失败（如 serviceName 缺失）也经 future 失败透传，调用方只有一条错误通道。异步化的直接受益者是 §3.5 的集中式轮询管理器。三个方法同时接收 **`ICancelToken`**（来自 `jobCtx`/轮询条目，与 DB 模式 `RpcJobInvoker` 一致）：实现透传底层 `IRpcServiceInvoker.invokeAsync(..., cancelToken)`——token 在 RPC 在途时被取消则框架中止该调用（无需等待读超时）；可传 `null`（无取消令牌）。
+**客户端异步契约**：coordinator 侧 `IRpcPollTaskClient` 三方法（startJob/getJobStatus/cancelJob）**全部为异步**（返回 `CompletionStage`）——RPC 调用不阻塞任何 coordinator 线程，单个挂起的 getJobStatus 不再独占轮询线程（check2 P1-2 语义从"线程池兜底"升级为"异步接口天然不占线程"）；同步校验类失败（如 serviceName 缺失）也经 future 失败透传，调用方只有一条错误通道。异步化的直接受益者是 §3.5 的集中式轮询管理器。三个方法同时接收 **`ICancelToken`**（来自 `jobCtx`/轮询条目，与 DB 模式 `RpcJobInvoker` 一致）：实现透传底层 `IRpcServiceInvoker.invokeAsync(..., cancelToken)`——token 在 RPC 在途时被取消则框架中止该调用（无需等待读超时）；可传 `null`（无取消令牌）。
 
 **worker 侧执行模型**：`invokeJob` 收到后以 `taskId` 为键登记到本地 in-memory 任务表（`ConcurrentHashMap<taskId, 执行句柄>`），后台线程执行，执行中更新状态（RUNNING + details 进度），结束写入终态与结果。`getJobStatus` 查表返回 `TaskStatusBean`；`NOT_FOUND` 表示任务不在表内（worker 重启/从未收到）。
 
@@ -216,7 +215,7 @@ worker 是任意 Nop 服务，暴露三个 BizModel 方法（方法名可配，�
 
 **框架 header 注入**（`DefaultRpcPollTaskClient.startJob` 请求携带，沿用 `NopJobApiConstants`，其中 `execCount`/`scheduledFireTime` 为本次新增常量）：`jobName`/`jobGroup`、`jobFireId`/`jobTaskId`、`shardingIndex`/`shardingTotal`、`execCount`/`scheduledFireTime`、`timeoutSeconds`（`HEADER_TIMEOUT`）、`nop-svc-target-host`（§3.7 精确路由）。
 
-**取消接线**：远程执行需配 `executorKind=rpcPoll`（`RemoteJobInvoker.cancelAsync` → 远程 `cancelJob`）。取消链路（本计划接通）：`cancelFire`（BizModel）→ **在 `fireStore.cancelFire` 之前**用 `IJobTaskStore.findTasksByFireId` 捕获 in-flight task 快照（cancel 事务会把活动 task 全部置 CANCELED，事后加载为空）→ 取消成功后对快照中的活动任务调用 `IJobCancelHandler.cancelRunningTask`（既有组件，超时路径已在用）→ 按 executorKind 解析 invoker → `cancelAsync`（`data.instanceId`=DB taskId）→ 远程 `cancelJob`。该接线同时惠及 DB 模式（手动取消也会通知 worker 调 invoker.cancelAsync）。
+**取消接线**：远程执行需配 `executorKind=rpcPoll`（`RemoteJobInvoker.cancelAsync` → 远程 `cancelJob`）。取消链路（本设计接通）：`cancelFire`（BizModel）→ **在 `fireStore.cancelFire` 之前**用 `IJobTaskStore.findTasksByFireId` 捕获 in-flight task 快照（cancel 事务会把活动 task 全部置 CANCELED，事后加载为空）→ 取消成功后对快照中的活动任务调用 `IJobCancelHandler.cancelRunningTask`（既有组件，超时路径已在用）→ 按 executorKind 解析 invoker → `cancelAsync`（`data.instanceId`=DB taskId）→ 远程 `cancelJob`。该接线同时惠及 DB 模式（手动取消也会通知 worker 调 invoker.cancelAsync）。
 
 **实现注记（踩坑）**：`NopJobFireBizModel` 的 taskStore 依赖**不能用 @Inject 或 beans.xml property 装配**——BizModel bean（`ioc:type="@bean:id"`）经 `BizProxyFactoryBean` 注册时，backing 实例上的 @Inject/property 注入会破坏 `BizObjectManager` 的 biz model 注册（表现为全部 `biz_*` proxy 转换失败 `nop.err.api.convert-to-type-fail`，`MODEL BEANS: []`）。因此 taskStore 与 cancelHandler 均按类型懒获取（`BeanContainer.getBeanByType(IJobTaskStore.class)` / `BeanContainer.instance().tryGetBeanByType(IJobCancelHandler.class)`，调用时取；cancelHandler 保留普通 setter 供测试反射注入 mock 覆盖）；生产环境中 coordinator 部署（app-engine.beans.xml 装配 `IJobCancelHandler`=DefaultJobCancelHandler）时取消链自动生效，未装配时取消仅置 DB 状态（best-effort 语义不变）。
 
@@ -226,7 +225,7 @@ worker 是任意 Nop 服务，暴露三个 BizModel 方法（方法名可配，�
 
 `RemoteJobInvoker implements IJobInvoker`（bean 名 `nopJobInvoker_rpcPoll`），由 `DefaultJobInvokerResolver` 按 `fire.executorKind`（fallback `schedule.executorKind`）= `rpcPoll` 解析命中。对外就是一个普通 invoker：scanner 零感知远程细节，只做"认领 → `invokeAsync` → promise 写回"。
 
-**poll 段委托集中式 `RpcPollTaskManager`（bean 名 `nopRpcPollTaskManager`，2026-08-28 落地；同日收敛为纯内存状态、平台 executor 调度与即时取消）**：所有 rpcPoll 任务共用一个轮询注册表（`taskId → PollEntry`）；**每个条目注册时即在平台 `IScheduledExecutor` 上独立注册自己的 `scheduleWithFixedDelay` 周期任务**（周期 `poll-interval-ms`），fixed-delay 保证单条目相邻两次 poll 不重叠；条目终结（终态 resolve / 取消 / 墙钟超时）后经 `future.whenComplete` 取消该条目的调度句柄并移出注册表。调度统一走平台 `IScheduledExecutor` 抽象（beans.xml 注入专用池 `nopRpcPollScheduledExecutor`，池大小 `nop.job.remote.poll-threads`；未注入时 fallback `GlobalExecutors.globalTimer()`，与 `AbstractPollingLeaderElector` 同一模式），管理器不自建 `ScheduledExecutorService`。**注册表条目在 register 时冻结 schedule/fire/task/cancelToken/deadline**——管理器**不周期性查询 DB**，"管理所有要 poll 的调用，每个都定期发起 poll"的诉求就是纯内存的状态机：每轮只看本地持有的 `cancelToken.isCancelled()` / `deadline` / `future.isDone()`，不 SELECT `nop_job_task`。**取消即时感知**：cancelToken 非 null 时 register 经 `ICancelToken.appendOnCancel` 挂即时回调——令牌被取消的瞬间（平台 `Cancellable` 语义：取消线程同步触发）cancelRemote + resolve ERROR(CANCELED)，不等下一轮询周期；轮询内的 isCancelled 检查保留为兜底（覆盖无回调能力的令牌实现）；条目终结清理时 `removeOnCancel` 摘除监听器防泄漏。
+**poll 段委托集中式 `RpcPollTaskManager`（bean 名 `nopRpcPollTaskManager`；纯内存状态、平台 executor 调度与即时取消）**：所有 rpcPoll 任务共用一个轮询注册表（`taskId → PollEntry`）；**每个条目注册时即在平台 `IScheduledExecutor` 上独立注册自己的 `scheduleWithFixedDelay` 周期任务**（周期 `poll-interval-ms`），fixed-delay 保证单条目相邻两次 poll 不重叠；条目终结（终态 resolve / 取消 / 墙钟超时）后经 `future.whenComplete` 取消该条目的调度句柄并移出注册表。调度统一走平台 `IScheduledExecutor` 抽象（beans.xml 注入专用池 `nopRpcPollScheduledExecutor`，池大小 `nop.job.remote.poll-threads`；未注入时 fallback `GlobalExecutors.globalTimer()`，与 `AbstractPollingLeaderElector` 同一模式），管理器不自建 `ScheduledExecutorService`。**注册表条目在 register 时冻结 schedule/fire/task/cancelToken/deadline**——管理器**不周期性查询 DB**，"管理所有要 poll 的调用，每个都定期发起 poll"的诉求就是纯内存的状态机：每轮只看本地持有的 `cancelToken.isCancelled()` / `deadline` / `future.isDone()`，不 SELECT `nop_job_task`。**取消即时感知**：cancelToken 非 null 时 register 经 `ICancelToken.appendOnCancel` 挂即时回调——令牌被取消的瞬间（平台 `Cancellable` 语义：取消线程同步触发）cancelRemote + resolve ERROR(CANCELED)，不等下一轮询周期；轮询内的 isCancelled 检查保留为兜底（覆盖无回调能力的令牌实现）；条目终结清理时 `removeOnCancel` 摘除监听器防泄漏。
 
 ```
 invokeAsync(jobCtx):
@@ -247,7 +246,7 @@ invokeAsync(jobCtx):
 cancelAsync(jobCtx): load task/fire/schedule → cancelJob(..., jobCtx.cancelToken)（DB 状态以乐观锁为准）
 ```
 
-**纯内存驱动的设计取舍**（2026-08-28 收敛）：去掉原 plan 2254 的"每 tick SELECT DB 检查 concurrently-finalized"短路——DB 权威交给 scanner writeback（task 终态由 invoker 写回）和 TimeoutChecker（墙钟兜底），管理器只负责驱动在途轮询循环；并发终结的语义由 worker 上报的 `TaskStatusBean`（CANCELLED/TIMEOUT/NOT_FOUND）经映射完成，无需 DB 中间查询。这避免了每任务每 poll 周期一次 DB loadTask 的开销，也让 manager 的角色更纯粹（"周期发起 poll + 内存终结判断"）。取消路径不变：`cancelFire → IJobCancelHandler.cancelRunningTask → invoker.cancelAsync → cancelJob` 经 RemoteJobInvoker 直接调 `rpcPollTaskClient.cancelJob`（不走 manager）；manager 仅在条目自身 deadline 到期时再 cancelJob 兜底。
+**纯内存驱动的设计取舍**：不采用"每 tick SELECT DB 检查 concurrently-finalized"短路——DB 权威交给 scanner writeback（task 终态由 invoker 写回）和 TimeoutChecker（墙钟兜底），管理器只负责驱动在途轮询循环；并发终结的语义由 worker 上报的 `TaskStatusBean`（CANCELLED/TIMEOUT/NOT_FOUND）经映射完成，无需 DB 中间查询。这避免了每任务每 poll 周期一次 DB loadTask 的开销，也让 manager 的角色更纯粹（"周期发起 poll + 内存终结判断"）。取消路径不变：`cancelFire → IJobCancelHandler.cancelRunningTask → invoker.cancelAsync → cancelJob` 经 RemoteJobInvoker 直接调 `rpcPollTaskClient.cancelJob`（不走 manager）；manager 仅在条目自身 deadline 到期时再 cancelJob 兜底。
 
 关键语义：
 
@@ -271,7 +270,7 @@ cancelAsync(jobCtx): load task/fire/schedule → cancelJob(..., jobCtx.cancelTok
 | `getJobStatus` 查询失败（瞬态） | 本轮忽略，下轮重查；连续失败由 TimeoutChecker 兜底 | 轮询是短请求，失败成本低 |
 | 执行超时（worker 一直在跑但超过时限） | RpcPollTaskManager 墙钟判定（条目 deadline）→ `cancelJob` + ERROR(`ERR_JOB_TIMEOUT`) → 写回 `TASK_STATUS_TIMEOUT`；TimeoutChecker 的 `timeoutSeconds`/`executionTimeoutMs` 墙钟分支同时兜底 | 远程任务**不**单独豁免 liveness 链——认领者 workerInstanceId=coordinator hostId，liveness 按 coordinator appName 正常判定，与普通任务一致 |
 | coordinator 在调用中重启 | task 停留在 RUNNING/CLAIMED，TimeoutChecker 按墙钟回收；worker 侧执行不受影响 | 与 DB 模式 worker 崩溃的恢复路径同构 |
-| 取消（`cancelFire`） | coordinator 侧原子更新状态（既有）；同时经本计划接通的取消链主动远程中断：`cancelFire` BizModel → `IJobCancelHandler.cancelRunningTask` → 按 `executorKind` 解析 invoker（`executorKind=rpcPoll` → `RemoteJobInvoker.cancelAsync` → `cancelJob`，`data.instanceId`=DB taskId）。远程中断为 best-effort，DB 状态以乐观锁为准 | 支持取消是明确需求；远程执行与 DB 模式共用同一条取消链 |
+| 取消（`cancelFire`） | coordinator 侧原子更新状态（既有）；同时经本设计接通的取消链主动远程中断：`cancelFire` BizModel → `IJobCancelHandler.cancelRunningTask` → 按 `executorKind` 解析 invoker（`executorKind=rpcPoll` → `RemoteJobInvoker.cancelAsync` → `cancelJob`，`data.instanceId`=DB taskId）。远程中断为 best-effort，DB 状态以乐观锁为准 | 支持取消是明确需求；远程执行与 DB 模式共用同一条取消链 |
 
 ### 3.7 目标服务选择与服务发现（targetHost header 精确路由）
 
@@ -332,7 +331,7 @@ DefaultRpcPollTaskClient（startJob/getJobStatus/cancelJob）：请求 header �
 | `ix_nop_job_task_log_task_time` | `job_task_id + log_time`，按任务按时间查日志（主查询路径） |
 | `ix_nop_job_task_log_time` | `log_time`，供容量清理（保留期删除） |
 
-写入策略：批量插入（批量上报接口攒批），低频不敏感；容量清理（按保留天数滚动删除）留作后续（见计划 Deferred 项）。
+写入策略：批量插入（批量上报接口攒批），低频不敏感；容量清理（按保留天数滚动删除）留作后续（Deferred 项）。
 
 ### 3.9 rerun 追溯（`source_fire_id`）
 
@@ -387,11 +386,11 @@ HTTP/RPC 调用超时与重试沿用平台 RPC 栈配置（`nop.cluster.client-r
 | **gRPC 协议**（snail-job 式双向流） | Nop 平台无既有 gRPC 栈，HTTP/REST 是平台一等公民，跨语言消费也更容易 |
 | **REST 模式任务不留 task 行**（dispatcher 直接远程调用、不落库） | 破坏 schedule/fire/task 三层模型与 Completion/Timeout 的全部既有语义；审计与可观测性丢失 |
 | **方案 A：自建远程投递通道**（`JobTaskRequest` DTO + `nop-job-worker-rest` 模块 + `RemoteWorkerClient` 直调） | 重新发明一条与平台 RPC 平行的投递协议；仅"worker 侧保留 IJobInvoker 生态"一项收益，而该生态在 DB 模式下已存在；作为后续可选扩展保留（见 §2.4） |
-| **`RemoteDispatchScanner` + `dispatchMode=remote` + `fetchRemote*` SQL 隔离**（最初方案） | 用户裁定（plan 2254）：不存在 DB worker 与 coordinator dispatcher 并存场景，多 coordinator 脑裂由 `tryLockTasksForExecute` 乐观锁处理；不新增 dispatchMode 值、无 SQL 守卫——执行方式选择收敛到 invoker 链（`executorKind=rpcPoll`），scanner 层零感知 |
+| **`RemoteDispatchScanner` + `dispatchMode=remote` + `fetchRemote*` SQL 隔离**（最初方案） | 用户裁定：不存在 DB worker 与 coordinator dispatcher 并存场景，多 coordinator 脑裂由 `tryLockTasksForExecute` 乐观锁处理；不新增 dispatchMode 值、无 SQL 守卫——执行方式选择收敛到 invoker 链（`executorKind=rpcPoll`），scanner 层零感知 |
 | **两段式 `IRemoteTaskClient`（startJob/getJobStatus）** | 无法表达取消（worker 侧长任务需要远程中断）；定名为三段式 `IRpcPollTaskClient`（startJob/getJobStatus/cancelJob），取消链与 DB 模式共用 |
-| **每个 rpcPoll 任务各自持有周期调度**（RemoteJobInvoker 内 `scheduleWithFixedDelay`，V1 形态） | 调度句柄/空转项随在途任务数线性堆积、轮询节拍分散在各调用点、同步客户端下单个挂起 RPC 独占轮询线程；收敛为**集中式 `RpcPollTaskManager`**（单一注册表 + 异步客户端单表并发在途，2026-08-28 落地） |
-| **manager 自建 `ScheduledExecutorService` + 单一调度循环每 tick 批量扫注册表派发**（2026-08-28 第一版集中式形态，同日被替换） | 自建线程池绕过了平台 `IScheduledExecutor` 抽象（配置/监控/生命周期都接不上平台设施）；批量扫描循环让每个条目的实际轮询节拍受制于全表扫描节拍；**收敛为每 entry 在平台 `IScheduledExecutor` 上独立注册 fixed-delay**（专用池 `nopRpcPollScheduledExecutor`，fallback `GlobalExecutors.globalTimer()`），条目终结即取消自己的句柄——节拍归条目、线程资源归平台 |
-| **manager 每 tick 周期性 SELECT DB 检查 concurrently-finalized**（plan 2254 沿用形态） | 让 manager 变成 DB 轮询器：每任务每 poll 周期一次 `loadTask` 既无准确快照边界（与 scanner/TimeoutChecker 不在同一事务），又把"管理在途 poll"的纯内存职责混入了 DB I/O；并发终结语义由 worker 上报 `TaskStatusBean`（CANCELLED/TIMEOUT/NOT_FOUND）经映射完成即可，DB 权威留给 scanner writeback + TimeoutChecker 维护 task 状态机。**收敛为纯内存驱动**（2026-08-28）——register 时冻结 schedule/fire/task/cancelToken/deadline，每轮只看本地持有的 `cancelToken.isCancelled()` / `deadline` / `future.isDone()` |
+| **每个 rpcPoll 任务各自持有周期调度**（RemoteJobInvoker 内 `scheduleWithFixedDelay`，V1 形态） | 调度句柄/空转项随在途任务数线性堆积、轮询节拍分散在各调用点、同步客户端下单个挂起 RPC 独占轮询线程；收敛为**集中式 `RpcPollTaskManager`**（单一注册表 + 异步客户端单表并发在途） |
+| **manager 自建 `ScheduledExecutorService` + 单一调度循环每 tick 批量扫注册表派发**（集中式 manager 的自建线程池形态） | 自建线程池绕过了平台 `IScheduledExecutor` 抽象（配置/监控/生命周期都接不上平台设施）；批量扫描循环让每个条目的实际轮询节拍受制于全表扫描节拍；**收敛为每 entry 在平台 `IScheduledExecutor` 上独立注册 fixed-delay**（专用池 `nopRpcPollScheduledExecutor`，fallback `GlobalExecutors.globalTimer()`），条目终结即取消自己的句柄——节拍归条目、线程资源归平台 |
+| **manager 每 tick 周期性 SELECT DB 检查 concurrently-finalized** | 让 manager 变成 DB 轮询器：每任务每 poll 周期一次 `loadTask` 既无准确快照边界（与 scanner/TimeoutChecker 不在同一事务），又把"管理在途 poll"的纯内存职责混入了 DB I/O；并发终结语义由 worker 上报 `TaskStatusBean`（CANCELLED/TIMEOUT/NOT_FOUND）经映射完成即可，DB 权威留给 scanner writeback + TimeoutChecker 维护 task 状态机。**收敛为纯内存驱动**——register 时冻结 schedule/fire/task/cancelToken/deadline，每轮只看本地持有的 `cancelToken.isCancelled()` / `deadline` / `future.isDone()` |
 | **改造 `RpcJobInvoker` 以承载异步语义** | `RpcJobInvoker.invokeAsync` 的同步契约（返回 `JobFireResult`）服务 DB 模式 `executorKind=rpc`，强行改造破坏既有语义与测试；异步远程客户端独立为 `IRpcPollTaskClient`，共享的是底层 RPC 通道而非执行器语义 |
 | **日志上报地址随 `startJob` 请求头下发** | 恶意请求可伪造上报地址导致日志泄露或诱导 worker SSRF；上报地址必须是 worker 部署时的受信配置 |
 | **把 REST 端点放进 `nop-job-worker`** | 该模块编译依赖 `nop-job-dao`，会让 worker 部署带上 ORM/DAO 依赖链，违背"零数据库依赖"目标 |
@@ -411,8 +410,8 @@ HTTP/RPC 调用超时与重试沿用平台 RPC 栈配置（`nop.cluster.client-r
 
 ## 六、Open Questions
 
-- [x] `NopJobTaskLogBizModel.reportTaskLog` 的鉴权：**已定案**——平台标准认证（REST `/r/` 入口走 Nop 标准鉴权链）+ worker 侧受信地址；可选 token 增强留作后续（见计划 Deferred）。
-- [x] worker 侧 in-memory 任务表的生命周期：**已定案**——worker 重启后任务丢失（NOT_FOUND → FAILED）是设计既定语义（由超时链/轮询发现）；worker 侧磁盘持久化（PowerJob 本地 H2 式）列为 Deferred（见计划 2254）。
-- [x] `IRpcPollTaskClient` 对 `IRpcServiceInvoker` 的具体调用形态：**已定案**——直接 `invokeAsync(serviceName, method, ApiRequest)`（`DefaultRpcPollTaskClient` 已实现）；预生成类型化接口列为 Deferred（见计划 2254）。
-- [x] RemoteJobInvoker 轮询失败连续次数上限：**已定案**——无限重试 + TimeoutChecker 墙钟兜底（既有 `timeoutSeconds`/`executionTimeoutMs` 语义），不新增连续失败上限维度；失败可见性由墙钟超时保证。
-- [x] 轮询循环归属与客户端形态：**已定案（2026-08-28）**——`IRpcPollTaskClient` 三方法全异步（`CompletionStage`，同步校验失败也经 future 透传，单错误通道）；poll 段收敛到集中式 `RpcPollTaskManager`（单一注册表管理全部在途 call——未被取消/未超时/未终结）；`RemoteJobInvoker` 只负责 start 注册 + cancel，不再持有每任务周期任务。**2026-08-28 同日再收敛（一）**：manager pollOnce 不再 SELECT DB（取消 plan 2254 的 concurrently-finalized 短路）——条目在 register 时冻结 cancelToken/deadline，每轮只看本地持有的内存信号，DB 权威留给 scanner writeback + TimeoutChecker。**2026-08-28 同日再收敛（二）**：调度改挂平台 `IScheduledExecutor`（不自建 `ScheduledExecutorService`），且**每个 entry 独立注册自己的 fixed-delay 轮询**（终结即 cancel 句柄），不再由单一调度循环批量扫描派发。
+- [x] `NopJobTaskLogBizModel.reportTaskLog` 的鉴权：**裁定**——平台标准认证（REST `/r/` 入口走 Nop 标准鉴权链）+ worker 侧受信地址；可选 token 增强留作后续增强。
+- [x] worker 侧 in-memory 任务表的生命周期：**裁定**——worker 重启后任务丢失（NOT_FOUND → FAILED）是设计既定语义（由超时链/轮询发现）；worker 侧磁盘持久化（PowerJob 本地 H2 式）列为 Deferred 项。
+- [x] `IRpcPollTaskClient` 对 `IRpcServiceInvoker` 的具体调用形态：**裁定**——直接 `invokeAsync(serviceName, method, ApiRequest)`（`DefaultRpcPollTaskClient`）；预生成类型化接口列为 Deferred 项。
+- [x] RemoteJobInvoker 轮询失败连续次数上限：**裁定**——无限重试 + TimeoutChecker 墙钟兜底（既有 `timeoutSeconds`/`executionTimeoutMs` 语义），不新增连续失败上限维度；失败可见性由墙钟超时保证。
+- [x] 轮询循环归属与客户端形态：**裁定**——`IRpcPollTaskClient` 三方法全异步（`CompletionStage`，同步校验失败也经 future 透传，单错误通道）；poll 段收敛到集中式 `RpcPollTaskManager`（单一注册表管理全部在途 call——未被取消/未超时/未终结）；`RemoteJobInvoker` 只负责 start 注册 + cancel，不持有每任务周期任务。**再收敛（一）**：manager pollOnce 不 SELECT DB（不采用 concurrently-finalized 短路）——条目在 register 时冻结 cancelToken/deadline，每轮只看本地持有的内存信号，DB 权威留给 scanner writeback + TimeoutChecker。**再收敛（二）**：调度挂平台 `IScheduledExecutor`（不自建 `ScheduledExecutorService`），且**每个 entry 独立注册自己的 fixed-delay 轮询**（终结即 cancel 句柄），不由单一调度循环批量扫描派发。

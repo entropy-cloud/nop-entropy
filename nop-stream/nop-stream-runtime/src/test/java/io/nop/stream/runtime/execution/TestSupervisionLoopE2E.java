@@ -93,7 +93,7 @@ class TestSupervisionLoopE2E {
      */
     @Test
     void e2e_materialization_failureDetection_regionRestart_replay_exactlyOnce() throws Exception {
-        // Shared state across operator copies (copyForSubtask shares the UDF).
+        // Shared state across operator setups (the provider shares the UDF).
         List<String> sinkResults = Collections.synchronizedList(new ArrayList<>());
         AtomicBoolean hasFailedOnce = new AtomicBoolean(false);
         AtomicInteger sinkInvocationCount = new AtomicInteger(0);
@@ -115,7 +115,7 @@ class TestSupervisionLoopE2E {
         };
 
         // Sink with failure injection: throws on the FIRST invocation only.
-        // copyForSubtask shares the same SinkFunction (and thus the same
+        // The provider shares the same SinkFunction (and thus the same
         // AtomicBoolean), so the restarted sink sees hasFailedOnce=true and
         // succeeds.
         SinkFunction<String> sinkFn = new SinkFunction<String>() {

@@ -33,12 +33,12 @@ public class StreamFilter<T> extends AbstractUdfStreamOperator<T, FilterFunction
     /**
      * {@inheritDoc}
      *
-     * <p>Stateless filter operator: the user function is shared across subtasks,
-     * a fresh instance is created for each subtask.
+     * <p>A fresh instance is constructed for each subtask (constructor-based
+     * provider, no serialization copy); the user function instance is shared.
      */
     @Override
-    public StreamFilter<T> copyForSubtask() {
-        return new StreamFilter<>(userFunction);
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> new StreamFilter<>(userFunction);
     }
     
     @Override

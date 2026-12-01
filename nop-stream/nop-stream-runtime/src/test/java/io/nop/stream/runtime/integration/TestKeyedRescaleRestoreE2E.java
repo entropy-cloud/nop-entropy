@@ -95,6 +95,12 @@ public class TestKeyedRescaleRestoreE2E {
             // live rescale signal.
         }
 
+        /** Per-subtask instance (WI5 provider contract). */
+        @Override
+        public io.nop.stream.core.assembly.OperatorProvider provider() {
+            return ctx -> new KeyCapturingOperator();
+        }
+
         @Override
         public void open() throws Exception {
             super.open();

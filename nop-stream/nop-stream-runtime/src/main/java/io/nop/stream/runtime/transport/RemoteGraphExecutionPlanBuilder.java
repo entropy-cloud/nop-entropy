@@ -135,6 +135,24 @@ public class RemoteGraphExecutionPlanBuilder {
                                               DeploymentPlan deploymentPlan,
                                               boolean barrierAlignment,
                                               java.util.Set<String> subscribedTargetKeys) {
+        return buildRemoteOnly(jobGraph, deploymentPlan, barrierAlignment, subscribedTargetKeys, false);
+    }
+
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): restore-deferred
+     * subscription form. With {@code restoreDeferredSubscription=true} (recovery
+     * redeploy), the scoped-in channels are CONSTRUCTED WITHOUT subscribing —
+     * {@code RemoteTaskDeploySupport} activates them after operator state
+     * restore with the checkpointed per-channel consumption cursor
+     * ({@code RemoteInputChannel#activateRestoredSubscription}), so the durable
+     * queue replays exactly the post-cut backlog once instead of the whole
+     * history from cursor 0 on every redeploy.
+     */
+    public GraphExecutionPlan buildRemoteOnly(JobGraph jobGraph,
+                                              DeploymentPlan deploymentPlan,
+                                              boolean barrierAlignment,
+                                              java.util.Set<String> subscribedTargetKeys,
+                                              boolean restoreDeferredSubscription) {
         // --- 1. Build adjacency maps ---
         EdgeAdjacency adjacency = buildEdgeAdjacency(jobGraph);
 
@@ -142,7 +160,8 @@ public class RemoteGraphExecutionPlanBuilder {
         Map<String, Integer> parallelismMap = resolveParallelism(jobGraph, deploymentPlan);
 
         // --- 3. Allocate partition matrix per edge ---
-        EdgeTransport transport = allocateEdgePartitions(jobGraph, parallelismMap, subscribedTargetKeys);
+        EdgeTransport transport = allocateEdgePartitions(jobGraph, parallelismMap, subscribedTargetKeys,
+                restoreDeferredSubscription);
 
         // --- 4. Build subtasks ---
         SubtaskAssembly assembly = assembleSubtasks(jobGraph, parallelismMap, adjacency,
@@ -181,7 +200,8 @@ public class RemoteGraphExecutionPlanBuilder {
      */
     private EdgeTransport allocateEdgePartitions(JobGraph jobGraph,
                                                  Map<String, Integer> parallelismMap,
-                                                 java.util.Set<String> subscribedTargetKeys) {
+                                                 java.util.Set<String> subscribedTargetKeys,
+                                                 boolean restoreDeferredSubscription) {
         String jobId = jobGraph.getJobName();
 
         // WI6 constraint 2: parallel edges into a union vertex are equals()-equal but
@@ -249,7 +269,8 @@ public class RemoteGraphExecutionPlanBuilder {
                     RemoteInputChannel remoteChannel = new RemoteInputChannel(
                             messageService, topic, epochId,
                             DEFAULT_CHANNEL_QUEUE_CAPACITY, 0L,
-                            RemoteInputChannel.DEFAULT_ENQUEUE_OFFER_TIMEOUT_MS, subscribe);
+                            RemoteInputChannel.DEFAULT_ENQUEUE_OFFER_TIMEOUT_MS, subscribe,
+                            subscribe && restoreDeferredSubscription);
                     if (subscribe) {
                         // Queue-depth gauge ONLY for channels that
                         // activate their subscription — the coordinator form
@@ -291,7 +312,7 @@ public class RemoteGraphExecutionPlanBuilder {
 
             // R5-CON-05 deployment gate: same check as the embedded plan builder —
             // a source function that cannot honor parallelism > 1 fails fast here.
-            validateSourceParallelism(original, parallelism, vertexId);
+            validateDeclaredShardability(original, parallelism, vertexId);
 
             List<JobEdge> outEdges = adjacency.outgoingEdges().getOrDefault(vertexId, Collections.emptyList());
             List<JobEdge> inEdges = adjacency.incomingEdges().getOrDefault(vertexId, Collections.emptyList());
@@ -310,7 +331,17 @@ public class RemoteGraphExecutionPlanBuilder {
                 // the 2PC ledger namespace unset on subtask-0 (guard fell back
                 // to the table name and silently skipped writes when two jobs
                 // shared a database/table).
-                OperatorChain chain = original.getOperatorChains().get(0).deepCopy(taskLocation);
+                // WI6 S-E2: IR-compiled vertices are provider-held (template chains
+                // empty) — assemble per-subtask via the chain provider; legacy
+                // invokable-held vertices keep the template-chain face
+                OperatorChain chain;
+                if (original.getOperatorChains().isEmpty()) {
+                    chain = original.getChainProvider()
+                            .setup(new io.nop.stream.core.assembly.SubtaskCtx(taskLocation));
+                } else {
+                    chain = original.getOperatorChains().get(0).toProvider()
+                            .setup(new io.nop.stream.core.assembly.SubtaskCtx(taskLocation));
+                }
 
                 RemoteWriters writers = buildRemoteOutputWriters(
                         outEdges, taskIndex, transport.partitionMatrix(), deploymentPlan);
@@ -335,9 +366,18 @@ public class RemoteGraphExecutionPlanBuilder {
                 if (taskIndex == 0) {
                     invokables.put(vertexId, invokable);
 
-                    JobVertex execVertex = new JobVertex(
-                            original.getId(), original.getName(), original.getParallelism(),
-                            original.getOperatorChains(), invokable);
+                    // WI6 S-E2: preserve provider-held state for IR-compiled vertices
+                    JobVertex execVertex = original.getOperatorChains().isEmpty()
+                            ? new JobVertex(
+                                    original.getId(), original.getName(),
+                                    original.getParallelism(),
+                                    java.util.Collections.emptyList(), invokable,
+                                    original.isParallelismLocked(),
+                                    original.getChainProvider(), original.getShardable())
+                            : new JobVertex(
+                                    original.getId(), original.getName(),
+                                    original.getParallelism(),
+                                    original.getOperatorChains(), invokable);
                     executionVertices.put(vertexId, execVertex);
                 }
             }
@@ -349,40 +389,32 @@ public class RemoteGraphExecutionPlanBuilder {
     }
 
     /**
-     * R5-CON-05 deployment gate (remote mirror of the embedded check in
-     * {@code GraphExecutionPlan}): a source function implementing
-     * {@link ParallelismCheckable} rejects unsupported parallelism before any
-     * subtask is deployed, instead of duplicating its full dataset per copy.
+     * WI5 declarative parallelism gate (graph-ir design §3.5): the ParallelismCheckable
+     * probe moved to job-graph generation, which writes the outcome as a shardability
+     * DECLARATION on the vertex. This gate reads only the declaration: a vertex declared
+     * {@code shardable=false} must run at parallelism 1. {@code null} (no declaration)
+     * and {@code TRUE} pass.
      */
-    private static void validateSourceParallelism(JobVertex vertex, int parallelism, String vertexId) {
-        if (parallelism <= 1 || vertex.getOperatorChains() == null || vertex.getOperatorChains().isEmpty()) {
+    private static void validateDeclaredShardability(JobVertex vertex, int parallelism, String vertexId) {
+        if (parallelism <= 1) {
             return;
         }
-        for (io.nop.stream.core.operators.StreamOperator<?> op : vertex.getOperatorChains().get(0).getOperators()) {
-            if (op instanceof io.nop.stream.core.operators.StreamSourceOperator) {
-                io.nop.stream.core.common.functions.source.SourceFunction<?> sourceFunction =
-                        ((io.nop.stream.core.operators.StreamSourceOperator<?>) op).getSourceFunction();
-                if (sourceFunction instanceof io.nop.stream.core.common.functions.source.ParallelismCheckable) {
-                    ((io.nop.stream.core.common.functions.source.ParallelismCheckable) sourceFunction)
-                            .validateParallelism(parallelism);
-                }
-            }
-            // WI2 plan 2343 Phase 1 (G5): FLIP-27 parity with the embedded builder.
-            else if (op instanceof io.nop.stream.core.operators.SourceReaderOperator) {
-                io.nop.stream.core.source.Source<?, ?, ?> splitSource =
-                        ((io.nop.stream.core.operators.SourceReaderOperator<?>) op).getSource();
-                if (splitSource instanceof io.nop.stream.core.common.functions.source.ParallelismCheckable) {
-                    ((io.nop.stream.core.common.functions.source.ParallelismCheckable) splitSource)
-                            .validateParallelism(parallelism);
-                }
-            }
-            // R6 CON-03 (plan 2326): sink-side gate — mirrors the embedded builder.
-            else if (op instanceof io.nop.stream.core.operators.AbstractUdfStreamOperator) {
-                Object udf = ((io.nop.stream.core.operators.AbstractUdfStreamOperator<?, ?>) op).getUserFunction();
-                if (udf instanceof io.nop.stream.core.common.functions.source.ParallelismCheckable) {
-                    ((io.nop.stream.core.common.functions.source.ParallelismCheckable) udf)
-                            .validateParallelism(parallelism);
-                }
+        if (Boolean.FALSE.equals(vertex.getShardable())) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG)
+                    .param(ARG_DETAIL, "vertex '" + vertexId
+                            + "' is declared shardable=false (single-writer endpoint) and cannot run at parallelism "
+                            + parallelism + ". Set parallelism=1 or use an endpoint that declares "
+                            + "per-subtask sharding (ParallelismCheckable).");
+        }
+        // E3 R1 Blocker-2 + R2 Fresh-1 (parity with GraphExecutionPlan): EVERY vertex
+        // with a chain is re-probed with the EFFECTIVE parallelism — a probe-derived
+        // TRUE validated at the generation parallelism is NOT authoritative for a
+        // raised one. Probes are idempotent.
+        if (vertex.getOperatorChains() != null && !vertex.getOperatorChains().isEmpty()) {
+            Boolean probed = io.nop.stream.core.execution.GraphExecutionPlan
+                    .probeShardableDeclaration(vertex.getOperatorChains().get(0), parallelism);
+            if (Boolean.TRUE.equals(probed) && vertex.getShardable() == null) {
+                vertex.setShardable(Boolean.TRUE);
             }
         }
     }

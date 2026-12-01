@@ -110,10 +110,10 @@ public class TestStreamCheckpointAndWindowContract {
         assertEquals(CheckpointConfig.DEFAULT_MAX_CONSECUTIVE_CHECKPOINT_FAILURES,
                 cfg.getMaxConsecutiveCheckpointFailures());
         assertEquals("local", cfg.getStorageType());
-        // core seeds jobId with a random UUID and pipelineId with "1"; only
-        // DSL-declared values are mapped over these defaults
+        // WI6 S-E2: core seeds jobId with a random UUID and pipelineId with the
+        // legacy storage namespace "pipeline-0"; only DSL-declared values map over
         assertTrue(cfg.getStorageConfig().isEmpty());
-        assertEquals("1", cfg.getPipelineId());
+        assertEquals("pipeline-0", cfg.getPipelineId());
     }
 
     // ----------------------------------------------------------------

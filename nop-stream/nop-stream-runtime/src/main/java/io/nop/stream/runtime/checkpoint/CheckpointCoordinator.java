@@ -1151,7 +1151,7 @@ public class CheckpointCoordinator {
             if (pendingCheckpoints.remove(checkpointId, pending)) {
                 standbyDiscardedCheckpoints.incrementAndGet();
                 LOG.warn("Discarding checkpoint {} for job {}: the coordinator degraded to standby "
-                        + "before persist completion - no commit fan-out (C7-011 second-writer guard)",
+                        + "before persist completion - no commit fan-out (second-writer guard)",
                         checkpointId, jobId);
                 recordHistory(new io.nop.stream.runtime.checkpoint.metrics.CheckpointHistoryEntry(
                         checkpointId, io.nop.stream.runtime.checkpoint.metrics.CheckpointHistoryEntry.Status.ABORTED,
@@ -1222,7 +1222,7 @@ public class CheckpointCoordinator {
                 if (!activeAtDispatch || !leaderActive) {
                     standbyDiscardedCheckpoints.incrementAndGet();
                     LOG.warn("Skipping commit fan-out for checkpoint {} on job {}: coordinator "
-                            + "degraded to standby before fan-out execution (C7-011 second-writer guard)",
+                            + "degraded to standby before fan-out execution (second-writer guard)",
                             fanoutCheckpointId, jobId);
                     checkpointSuccessMap.remove(fanoutCheckpointId);
                     return;
@@ -2054,7 +2054,7 @@ public class CheckpointCoordinator {
         this.leaderActive = false;
         for (PendingCheckpoint pending : new ArrayList<>(pendingCheckpoints.values())) {
             try {
-                abortPendingCheckpoint(pending, "coordinator deactivated to standby (C7-011)");
+                abortPendingCheckpoint(pending, "coordinator deactivated to standby");
             } catch (Exception e) {
                 LOG.error("Failed to abort pending checkpoint {} during standby degrade for job {}",
                         pending.getCheckpointId(), jobId, e);
@@ -2185,7 +2185,7 @@ public class CheckpointCoordinator {
         Map<String, io.nop.stream.core.checkpoint.SourceEnumeratorSnapshot> enumeratorSnapshots =
                 snapshotSourceEnumerators(completed.getCheckpointId());
 
-        return new EpochManifest(
+        EpochManifest manifest = new EpochManifest(
                 completed.getCheckpointId(),
                 completed.getJobId(),
                 completed.getPipelineId(),
@@ -2197,6 +2197,12 @@ public class CheckpointCoordinator {
                 segments,  // null → empty list inside EpochManifest constructor
                 enumeratorSnapshots
         );
+        // WI6: an IR-driven job injects its GraphIR fingerprint (skeleton choke point) —
+        // persist it into every epoch manifest so the RestoreGates IR gate engages.
+        if (graphIRFingerprint != null) {
+            manifest.setGraphIRFingerprint(graphIRFingerprint);
+        }
+        return manifest;
     }
 
     /**
@@ -2263,6 +2269,21 @@ public class CheckpointCoordinator {
 
     public StreamModelFingerprint getCurrentFingerprint() {
         return currentFingerprint;
+    }
+
+    /**
+     * WI4 (graph-ir roadmap): IR 指纹 v2 的当前值（GraphIR hash face）。双跑期为
+     * optional——由 IR 驱动的构建路径（WI5 JobBuilder / WI6 执行切换）注入；为 null
+     * 时 RestoreGates 的 IR 门自动跳过（旧路径仅受 v1 指纹门约束）。
+     */
+    private volatile io.nop.stream.core.model.graph.GraphIRFingerprint graphIRFingerprint;
+
+    public void setGraphIRFingerprint(io.nop.stream.core.model.graph.GraphIRFingerprint fingerprint) {
+        this.graphIRFingerprint = fingerprint;
+    }
+
+    public io.nop.stream.core.model.graph.GraphIRFingerprint getGraphIRFingerprint() {
+        return graphIRFingerprint;
     }
 
     // --- Incremental checkpoint (segment store) wiring ---

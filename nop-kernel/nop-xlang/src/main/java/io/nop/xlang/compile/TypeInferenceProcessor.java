@@ -7,6 +7,8 @@
  */
 package io.nop.xlang.compile;
 
+import io.nop.commons.lang.Null;
+import io.nop.commons.type.StdDataType;
 import io.nop.core.type.IGenericType;
 import io.nop.core.type.IUnionType;
 import io.nop.core.type.PredefinedGenericTypes;
@@ -103,6 +105,7 @@ import io.nop.xlang.ast.XLangOperator;
 import io.nop.xlang.ast.Expression;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import io.nop.core.reflect.bean.IBeanModel;
 import io.nop.core.reflect.bean.IBeanPropertyModel;
 import io.nop.core.reflect.IClassModel;
@@ -118,6 +121,11 @@ import java.util.Map;
 public class TypeInferenceProcessor extends XLangASTProcessor<ReturnTypeInfo, TypeInferenceState> {
 
     private final TypeErrorCollector errors = new TypeErrorCollector();
+
+    /**
+     * 本地函数名 → [requiredArgCount, totalArgCount]（default params 使两者可不同；roadmap T5-c）
+     */
+    private final Map<String, int[]> functionArity = new HashMap<>();
 
     public TypeErrorCollector getErrors() {
         return errors;
@@ -1319,7 +1327,99 @@ public class TypeInferenceProcessor extends XLangASTProcessor<ReturnTypeInfo, Ty
         if (expectedType.isAnyType() || actualType.isAnyType()) {
             return true;
         }
+        if (isNormalizedCompatible(expectedType, actualType)) {
+            return true;
+        }
         return actualType.isAssignableTo(expectedType);
+    }
+
+    /**
+     * 归一化兼容规则（roadmap T5-a/b）：在 rawClass 比较之外补充装箱/NULL/union 归一化。
+     * 只增加合法兼容判定（收紧推导精度），不删除或放宽既有检查。
+     */
+    private boolean isNormalizedCompatible(IGenericType expectedType, IGenericType actualType) {
+        // void 与 Void 装箱归一（DSL 声明 void 期望 vs 实际返回 java.lang.Void，及其反向）
+        if (isVoidLike(expectedType) && isVoidLike(actualType)) {
+            return true;
+        }
+
+        // null 字面量可赋任何非 primitive 期望类型（NULL 可能是 NULL_TYPE，也可能是
+        // rawClass/typeName 为 io.nop.commons.lang.Null 的 class type，多种形态都覆盖）
+        if (!isPrimitiveType(expectedType) && isNullLike(actualType)) {
+            return true;
+        }
+
+        // union 实际类型按成员逐一判定（运行时取其中一员）；Null 成员由上一条规则覆盖
+        if (actualType instanceof IUnionType) {
+            for (IGenericType subType : ((IUnionType) actualType).getSubTypes()) {
+                if (isTypeCompatible(expectedType, subType)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // primitive 期望 vs 包装类实际（及其反向）的装箱归一
+        return isBoxCompatible(expectedType, actualType);
+    }
+
+    private boolean isPrimitiveType(IGenericType type) {
+        if (type.isPrimitive()) {
+            return true;
+        }
+        Class<?> rawClass = type.getRawClass();
+        return rawClass != null && rawClass != Object.class && rawClass.isPrimitive();
+    }
+
+    private boolean isVoidLike(IGenericType type) {
+        if (type.isVoidType() || type.getStdDataType() == StdDataType.VOID) {
+            return true;
+        }
+        Class<?> rawClass = type.getRawClass();
+        if (rawClass == void.class || rawClass == Void.class) {
+            return true;
+        }
+        String rawTypeName = type.getRawTypeName();
+        return "void".equals(rawTypeName) || "java.lang.Void".equals(rawTypeName);
+    }
+
+    private boolean isNullLike(IGenericType type) {
+        if (type.getStdDataType() == StdDataType.NULL) {
+            return true;
+        }
+        Class<?> rawClass = type.getRawClass();
+        if (rawClass == Null.class) {
+            return true;
+        }
+        return Null.class.getName().equals(type.getRawTypeName());
+    }
+
+    private boolean isBoxCompatible(IGenericType expectedType, IGenericType actualType) {
+        Class<?> expectedClass = expectedType.getRawClass();
+        Class<?> actualClass = actualType.getRawClass();
+        if (expectedClass == null || actualClass == null) {
+            return false;
+        }
+        if (expectedClass.isPrimitive()) {
+            return boxClass(expectedClass) == actualClass;
+        }
+        if (actualClass.isPrimitive()) {
+            return boxClass(actualClass) == expectedClass;
+        }
+        return false;
+    }
+
+    private Class<?> boxClass(Class<?> primitiveClass) {
+        if (primitiveClass == boolean.class) return Boolean.class;
+        if (primitiveClass == int.class) return Integer.class;
+        if (primitiveClass == long.class) return Long.class;
+        if (primitiveClass == double.class) return Double.class;
+        if (primitiveClass == float.class) return Float.class;
+        if (primitiveClass == short.class) return Short.class;
+        if (primitiveClass == byte.class) return Byte.class;
+        if (primitiveClass == char.class) return Character.class;
+        if (primitiveClass == void.class) return Void.class;
+        return primitiveClass;
     }
 
     @Override
@@ -1348,7 +1448,9 @@ public class TypeInferenceProcessor extends XLangASTProcessor<ReturnTypeInfo, Ty
                 returnType = calleeType.getFuncReturnType();
                 List<IGenericType> paramTypes = calleeType.getFuncArgTypes();
 
-                validateCallArguments(node, calleeType, paramTypes, argTypes);
+                String calleeName = node.getCallee() instanceof Identifier
+                        ? ((Identifier) node.getCallee()).getName() : null;
+                validateCallArguments(node, calleeType, paramTypes, argTypes, calleeName);
 
                 // Generic type inference
                 if (returnType != null && returnType.containsTypeVariable()) {
@@ -1374,11 +1476,24 @@ public class TypeInferenceProcessor extends XLangASTProcessor<ReturnTypeInfo, Ty
      */
     private void validateCallArguments(CallExpression node, IGenericType calleeType,
             List<IGenericType> paramTypes, List<IGenericType> argTypes) {
+        validateCallArguments(node, calleeType, paramTypes, argTypes, null);
+    }
+
+    /**
+     * @param funcName 已登记的本地函数名（可为 null）；用于查 arity 区间以计入 default params（roadmap T5-c）
+     */
+    private void validateCallArguments(CallExpression node, IGenericType calleeType,
+            List<IGenericType> paramTypes, List<IGenericType> argTypes, String funcName) {
         if (paramTypes == null) {
             return;
         }
 
         if (paramTypes.size() != argTypes.size()) {
+            // default params：允许 [required, total] 区间内的实参个数
+            int[] arity = funcName != null ? functionArity.get(funcName) : null;
+            if (arity != null && argTypes.size() >= arity[0] && argTypes.size() <= arity[1]) {
+                return;
+            }
             errors.incompatibleTypes(node.getLocation(), "function type " + calleeType.getTypeName()
                     + " expects " + paramTypes.size() + " arguments but got " + argTypes.size());
             return;
@@ -1937,6 +2052,24 @@ public class TypeInferenceProcessor extends XLangASTProcessor<ReturnTypeInfo, Ty
                     argNames.add("arg" + argNames.size());
                 }
                 argTypes.add(paramType);
+            }
+        }
+
+        // 登记 arity 区间（required/total），使调用侧 arity 校验计入 default params（roadmap T5-c）。
+        // 在处理函数体之前注册，保证函数体内的递归调用也能命中。
+        if (node instanceof FunctionDeclaration && ((FunctionDeclaration) node).getName() instanceof Identifier) {
+            Identifier nameId = (Identifier) ((FunctionDeclaration) node).getName();
+            if (nameId != null && node.getParams() != null) {
+                // required 语义对齐运行时 FunctionDeclaration.getDemandArgCount()：从末尾扫描
+                List<ParameterDeclaration> params = node.getParams();
+                int required = 0;
+                for (int i = params.size() - 1; i >= 0; i--) {
+                    if (params.get(i).getInitializer() == null) {
+                        required = i + 1;
+                        break;
+                    }
+                }
+                functionArity.put(nameId.getName(), new int[] { required, params.size() });
             }
         }
 

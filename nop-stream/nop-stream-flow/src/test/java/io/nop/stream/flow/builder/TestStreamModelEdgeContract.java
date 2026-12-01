@@ -76,10 +76,12 @@ public class TestStreamModelEdgeContract {
                 // keyExpr declared on a non-HASH edge
                 Arguments.of("partition=\"FORWARD\" keyExpr=\"event\"",
                         "nop.err.stream.edge-key-expr-without-hash", "e0"),
-                // REBALANCE / BROADCAST — no DataStream operator in core
+                // REBALANCE — no DataStream operator in core (WI8: BROADCAST is now
+                // SUPPORTED via the pending-partitioning broadcast view, so it moved
+                // out of the reject matrix)
                 Arguments.of("partition=\"REBALANCE\"",
                         "nop.err.stream.edge-partition-unsupported", "REBALANCE"),
-                Arguments.of("partition=\"BROADCAST\"",
+                Arguments.of("partition=\"BROADCAST\" keyExpr=\"event\"",
                         "nop.err.stream.edge-partition-unsupported", "BROADCAST"),
                 // flow-control attributes — no consumer in core
                 Arguments.of("flowControlPolicy=\"BLOCKING_QUEUE\"",

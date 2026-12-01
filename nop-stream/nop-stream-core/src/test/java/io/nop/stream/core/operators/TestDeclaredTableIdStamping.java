@@ -13,8 +13,6 @@ import io.nop.stream.core.checkpoint.CheckpointBarrier;
 import io.nop.stream.core.common.functions.source.SourceFunction;
 import io.nop.stream.core.common.typeinfo.BasicTypeInfo;
 import io.nop.stream.core.graph.StreamGraph;
-import io.nop.stream.core.graph.StreamGraphGenerator;
-import io.nop.stream.core.graph.StreamNode;
 import io.nop.stream.core.streamrecord.LatencyMarker;
 import io.nop.stream.core.streamrecord.StreamRecord;
 import io.nop.stream.core.streamrecord.watermark.Watermark;
@@ -35,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * U4 (deferred-unlock, plan 2377): the declared tableId on a source reaches the
  * emission points and stamps {@code withChangeMetadata(INSERT, tableId)} — with
  * value-provided {@code ChangeSemanticView} winning over the declaration, and the
- * declaration surviving {@code copyForSubtask} (every executed source in a real job
+ * declaration surviving per-subtask assembly (every executed source in a real job
  * is a copy).
  */
 class TestDeclaredTableIdStamping {
@@ -165,27 +163,31 @@ class TestDeclaredTableIdStamping {
     }
 
     @Test
-    void copyForSubtaskCarriesDeclaration() {
+    void providerCarriesDeclaration() {
         StreamSourceOperator<String> original = new StreamSourceOperator<>(new PlainSource(), "db.users");
-        assertEquals("db.users", original.copyForSubtask().getDeclaredTableId(),
-                "every executed source in a real job (any out-edge) is a copy — the declaration must survive");
-        assertEquals("db.users", original.copyForSubtask(2).getDeclaredTableId(),
-                "the sharded copy variant must carry the declaration too");
+        assertEquals("db.users",
+                ((StreamSourceOperator<?>) original.provider().setup(io.nop.stream.core.assembly.SubtaskCtx.anonymous()))
+                        .getDeclaredTableId(),
+                "every executed source in a real job (any out-edge) is assembled — the declaration must survive");
+        assertEquals("db.users",
+                ((StreamSourceOperator<?>) original.provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(
+                        new io.nop.stream.core.checkpoint.TaskLocation("job", "pipeline-0", "vertex", 2))))
+                        .getDeclaredTableId(),
+                "the sharded assembly variant must carry the declaration too");
     }
 
+    /**
+     * WI6 S-E2: the legacy Transformation→StreamNode compile face is gone — the
+     * declaration surface is the API face itself; the IR source spec carries the
+     * resolved source object (its declaredTableId accessor pins the contract).
+     */
     @Test
-    void graphGeneratorCarriesDeclarationFromTransformationToOperator() {
-        SourceTransformation<String> transformation = new SourceTransformation<>(
-                "Source", new PlainSource(), BasicTypeInfo.of(String.class), 1);
-        transformation.setDeclaredTableId("db.orders");
-
-        StreamGraph graph = new StreamGraphGenerator()
-                .generate(Collections.singletonList(transformation));
-        StreamNode node = graph.getStreamNode(transformation.getId());
-        StreamSourceOperator<?> operator =
-                (StreamSourceOperator<?>) node.getOperatorFactory().createStreamOperator(null);
+    void declaredTableIdRidesTheSourceOperator() {
+        PlainSource source = new PlainSource();
+        io.nop.stream.core.operators.StreamSourceOperator<String> operator =
+                new io.nop.stream.core.operators.StreamSourceOperator<>(source, "db.orders");
         assertEquals("db.orders", operator.getDeclaredTableId(),
-                "the declaration must ride transformation → factory → operator");
+                "the declaration must ride the operator that the IR source spec assembles");
     }
 
     @Test

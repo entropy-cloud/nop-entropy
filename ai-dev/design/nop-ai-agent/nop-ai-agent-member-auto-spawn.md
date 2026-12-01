@@ -1,17 +1,14 @@
 # 团队任务 auto-spawn 成员 agent 设计（无人值守下未绑定成员自动 spawn 执行，闭合无人值守多 Agent 编排最后缺口）
 
-> Status: landed
-> Last Reviewed: 2026-06-18
-> Owner plan: `ai-dev/plans/237-nop-ai-agent-member-auto-spawn.md`（Work Item: `L4-auto-spawn-member-agent`）
-> Related: `nop-ai-agent-task-scheduler-daemon.md`（plan 236 交付 daemon 调度——本设计在其 dispatch 路径叠加 auto-spawn fallback）、`nop-ai-agent-task-flow-integration.md`（plan 233 交付同步编排 + `TeamTaskTopology`——本设计消费同一拓扑/就绪查询）、`nop-ai-agent-roadmap.md` §4 Layer 4（`L4-auto-spawn-member-agent` carry-over）
+> Related: `nop-ai-agent-task-scheduler-daemon.md`（daemon 调度——本设计在其 dispatch 路径叠加 auto-spawn fallback）、`nop-ai-agent-task-flow-integration.md`（同步编排 + `TeamTaskTopology`——本设计消费同一拓扑/就绪查询）、`nop-ai-agent-roadmap.md` §4 Layer 4（`L4-auto-spawn-member-agent` carry-over）
 
 ## 1. 定位
 
-把 nop-ai-agent 团队任务调度从「守护进程（plan 236）只能派发任务给**已绑定**成员 agent；未绑定成员的团队 = 任务被 abandon 快速失败」扩展为「当团队没有已绑定成员时，守护进程自动 **spawn**（启动新执行）成员 agent 来执行任务，基于团队声明式成员规格（`TeamMemberSpec.agentModel`）确定 spawn 目标」。
+把 nop-ai-agent 团队任务调度从「守护进程只能派发任务给**已绑定**成员 agent；未绑定成员的团队 = 任务被 abandon 快速失败」扩展为「当团队没有已绑定成员时，守护进程自动 **spawn**（启动新执行）成员 agent 来执行任务，基于团队声明式成员规格（`TeamMemberSpec.agentModel`）确定 spawn 目标」。
 
-这是闭合 roadmap §4 Layer 4「无人值守多 Agent 自主编排」链路的**最后关键缺口**：plan 236 已交付自动调度触发，但仅消费已绑定成员；本设计交付「成员自动 spawn」，使无人值守部署中**无需预先启动/绑定所有成员 agent**，任务到达时自动 spawn 对应成员执行。
+这是闭合 roadmap §4 Layer 4「无人值守多 Agent 自主编排」链路的**最后关键缺口**：既有已交付自动调度触发，但仅消费已绑定成员；本设计交付「成员自动 spawn」，使无人值守部署中**无需预先启动/绑定所有成员 agent**，任务到达时自动 spawn 对应成员执行。
 
-声明式团队绑定（plan 231）、团队 ACL / 配额 / DB 持久化 / 多租户隔离（plans 228/234/230/232）、blockedBy 自动调度守护进程（plan 236）、同步编排器（plan 233）在本设计之前已落地。本设计在其之上叠加 spawn fallback，**不改既有契约**（spawner 是新扩展点，daemon 是新增 dispatch 分支，不改 `IAgentEngine` / `ITeamTaskStore` / `ITeamManager` / `TeamTaskTopology` / `IScheduledExecutor` 任何契约）。
+声明式团队绑定、团队 ACL / 配额 / DB 持久化 / 多租户隔离、blockedBy 自动调度守护进程、同步编排器在本设计之前已落地。本设计在其之上叠加 spawn fallback，**不改既有契约**（spawner 是新扩展点，daemon 是新增 dispatch 分支，不改 `IAgentEngine` / `ITeamTaskStore` / `ITeamManager` / `TeamTaskTopology` / `IScheduledExecutor` 任何契约）。
 
 ## 2. 设计决策
 
@@ -21,7 +18,7 @@
 
 理由：
 - 镜像本模块所有 Layer 4 扩展点范式（`ITeamAclChecker` / `IResourceGuard` / `IFencingTokenService` / `ITeamTaskSchedulerDaemon` 自身）。
-- NoOp shipped 默认保证既有 daemon 测试零回归（23 个 plan 236 测试 + 6 个 plan 236 e2e 测试全绿）。
+- NoOp shipped 默认保证既有 daemon 测试零回归（23 个 测试 + 6 个 e2e 测试全绿）。
 - 部署层 opt-in（功能性 spawner 经 setter/构造器注入 daemon）。
 
 spawner 需要 `IAgentEngine` 依赖来 spawn（构造注入到 `DefaultMemberSpawner`，daemon 不需要再传 engine 给 spawner——spawner 自己持有 engine 引用）。
@@ -50,7 +47,7 @@ spawn 失败（agent 抛异常 → SPAWN_FAILED / 非 completed 终态 → DISPA
 
 spawner 的真正消费方是 daemon 的 dispatch 路径（`dispatchClaimedTask` 在 `member == null` 时咨询 spawner），而非引擎本身。`DefaultAgentEngine` 与 daemon 之间经 `ITeamTaskSchedulerDaemon` **接口**解耦（`setTeamTaskSchedulerDaemon` 持有接口，不是具体类），引擎无法也不应向 `NoOpTeamTaskSchedulerDaemon` 传播 spawner。
 
-因此 spawner 经 **daemon 自身的 setter 或构造器**注入（null-safe → NoOp shipped 默认），镜像 `IResourceGuard`→`InMemoryTeamManager` 的 wire-at-consumer 惯例（plan 234）。
+因此 spawner 经 **daemon 自身的 setter 或构造器**注入（null-safe → NoOp shipped 默认），镜像 `IResourceGuard`→`InMemoryTeamManager` 的 wire-at-consumer 惯例。
 
 理由：
 - 消费方即注入方，职责一致（与 `IResourceGuard`/`ITeamAclChecker` 范式对齐）。
@@ -70,24 +67,24 @@ spawner 的真正消费方是 daemon 的 dispatch 路径（`dispatchClaimedTask`
 | 无 bound member + NoOp spawner shipped 默认 | NO_SPAWN | abandonTask | UNBOUND_MEMBER（零回归） |
 | 无 bound member + spawner 抛异常（contract violation） | （不返回） | abandonTask | DISPATCH_FAILED |
 
-`UNBOUND_MEMBER` 不计入 `dispatchedTasks`（execute 未调用），`DISPATCH_FAILED` 计入（execute 被调用过）。计数语义与 plan 236 一致，spawner 接入不破坏。
+`UNBOUND_MEMBER` 不计入 `dispatchedTasks`（execute 未调用），`DISPATCH_FAILED` 计入（execute 被调用过）。计数语义与既有语义一致，spawner 接入不破坏。
 
 ## 4. 拒绝的替代方案
 
 | 被拒绝方案 | 理由 |
 |-----------|------|
-| 把 spawner 接入 `TeamTaskFlowOrchestrator`（plan 233 同步编排器） | orchestrator 是程序化入口（调用者可预绑定成员），非无人值守路径。本设计只集成 daemon。orchestrator 集成为独立 successor（spawner 扩展点已就绪，只需另一处 wiring）。 |
+| 把 spawner 接入 `TeamTaskFlowOrchestrator`（同步编排器） | orchestrator 是程序化入口（调用者可预绑定成员），非无人值守路径。本设计只集成 daemon。orchestrator 集成为独立 successor（spawner 扩展点已就绪，只需另一处 wiring）。 |
 | 把 spawner 经 `DefaultAgentEngine` 中转注入（顶层接线） | 引擎与 daemon 经接口解耦，引擎无法向 NoOp 默认 daemon 传播 spawner。且 spawner 的唯一 consumer 是 daemon dispatch 路径，wire-at-consumer 更直接。镜像 `IResourceGuard`→TeamManager 范式。 |
-| spawn 后显式 bind spawned session 到团队 | spawned 成员 agent 执行经既有引擎路径；若其 `.agent.xml` 声明 `<team-member>`，plan 231 的 auto-bind 天然生效。本设计不额外手动 bind（team-tool 访问为天然副产品，非显式目标）。 |
+| spawn 后显式 bind spawned session 到团队 | spawned 成员 agent 执行经既有引擎路径；若其 `.agent.xml` 声明 `<team-member>` 的 auto-bind 天然生效。本设计不额外手动 bind（team-tool 访问为天然副产品，非显式目标）。 |
 | spawn-per-task vs spawn-once-reuse 策略裁定 | 本设计按 daemon 现有 per-task dispatch 模型（每任务一次 spawn 执行，新 session `"spawned-"+UUID`）。session 复用 / spawn 池化为优化 follow-up。 |
 | 多成员路由（per-task 选 spawn 目标） | daemon 当前团队级单一成员策略，spawn 沿用同一策略（优先 MEMBER role 从 spec 解析）。per-task 成员路由为 successor。 |
 | 异步/跨进程 spawn 协调 | 本设计 spawn 为同步执行（与 daemon bound-member dispatch 一致）。异步为 successor。 |
-| 内建重试 / 超时 decorator | spawn 失败诚实 abandon（供 task-reclaim successor 消费），不内建重试。与 plan 236 daemon 失败语义一致。 |
+| 内建重试 / 超时 decorator | spawn 失败诚实 abandon（供 task-reclaim successor 消费），不内建重试。与 daemon 失败语义一致。 |
 
 ## 5. 边界（Non-Goals，均为独立 successor）
 
-- **orchestrator（plan 233 `TeamTaskFlowOrchestrator`）auto-spawn 集成**：spawner 扩展点就绪后，只需另一处 wiring（orchestrator member resolution 失败时咨询 spawner）。Classification: successor plan required（依赖本计划的 spawner 契约）。
-- ~~**LLM 直面编排工具（`team-execute-flow`）**~~ **已落地（plan 239 / `L4-team-execute-flow-llm-tool`，详见 `nop-ai-agent-team-execute-flow.md`）**。
+- **orchestrator（`TeamTaskFlowOrchestrator`）auto-spawn 集成**：spawner 扩展点就绪后，只需另一处 wiring（orchestrator member resolution 失败时咨询 spawner）。需独立 successor 承载（依赖本设计的 spawner 契约）。
+- ~~**LLM 直面编排工具（`team-execute-flow`）**~~ **已落地（详见 `nop-ai-agent-team-execute-flow.md`）**。
 - **spawn session 复用 / 池化**：当前 per-task spawn；session 复用为优化 successor。
 - **spawn 后 session 显式绑定到团队**：天然副产品，非显式目标。
 - **多成员 per-task 路由**：daemon 当前团队级单一成员策略；per-task 路由为 successor。
@@ -99,7 +96,7 @@ spawner 的真正消费方是 daemon 的 dispatch 路径（`dispatchClaimedTask`
 - 新组件：`io.nop.ai.agent.team.IMemberSpawner`（接口）+ `NoOpMemberSpawner`（singleton shipped 默认零回归）+ `DefaultMemberSpawner`（functional 实现）；`io.nop.ai.agent.team.scheduler.SpawnMemberRequest` / `SpawnMemberResult`（不可变输入/输出 + `Status` 枚举 DISPATCHED/NO_SPAWN/SPAWN_FAILED）。
 - daemon 集成：`TeamTaskSchedulerDaemon.memberSpawner` 字段（默认 `NoOpMemberSpawner.noOp()`）+ `setMemberSpawner`/`getMemberSpawner`（null-safe 回退 NoOp）+ spawner-aware 8-arg 构造器 + `dispatchClaimedTask` 在 `member == null` 时咨询 spawner + 提取 `completeOrAbandonAfterExecution` 共享 bound/spawned 路径 complete/abandon 逻辑（决策 4）。
 - 端到端无人值守 spawn 验证：声明团队（声明 memberSpec 但**不 `bindMemberSession`**）+ 创建任务 → daemon.start → 周期扫描（manual tick 模拟）→ CAS claim → 无 bound member → spawner.spawnMember → `IAgentEngine.execute` → completeTask → 任务 COMPLETED。完整路径跑通且**无任何手动成员绑定**。线性 A→B→C + 菱形 A→{B,C}→D 均验证（含 Anti-Hollow 执行序：B spawn 严格晚于 A 完成，C spawn 严格晚于 B 完成）。
-- 零回归对比验证：同样场景 + NoOp spawner = 任务 abandon（daemon 既有行为不变，23 plan 236 focused + 6 plan 236 e2e + 18 本计划集成 focused + 6 本计划 e2e 全绿）。
+- 零回归对比验证：同样场景 + NoOp spawner = 任务 abandon（daemon 既有行为不变，23 focused + 6 e2e + 18 本设计集成 focused + 6 本设计 e2e 全绿）。
 - bound-priority 验证：有 bound member + functional spawner = spawner 不被调用（计数器 = 0），dispatch 用 bound session（无 `spawned-` 前缀），与既有 bound-member path 字面同一段代码。
 - Anti-Hollow 断言：spawned execution 携带 teamTaskId/teamId/daemonSessionId/spawnedFromMemberSpec 元数据（审计可追溯）；spawned agentName 来自 `TeamMemberSpec.agentModel`（断言 "very-distinctive-member-agent-model-xyz"，证明非硬编码）；每次 spawn 新 session（per-task 非复用）。
 - 全量回归：`./mvnw test -pl nop-ai/nop-ai-agent -am` 全绿。

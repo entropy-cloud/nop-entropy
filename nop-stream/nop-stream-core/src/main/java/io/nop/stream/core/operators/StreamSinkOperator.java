@@ -47,54 +47,35 @@ public class StreamSinkOperator<IN> extends AbstractUdfStreamOperator<Void, Sink
     }
 
     /**
-     * {@inheritDoc}
+     * Returns the provider for this sink operator (graph-ir design §3.5).
      *
-     * <p>Sink operator: the user sink function is shared across subtasks so
-     * that collected results remain visible to the test caller regardless of
-     * which subtask produced them. A fresh operator instance is created per
-     * subtask to hold per-subtask snapshot state.
-     */
-    @Override
-    public StreamSinkOperator<IN> copyForSubtask() {
-        return copyForSubtask(-1);
-    }
-
-    /**
-     * Index-aware copy for a parallel subtask. For plain sink functions the user function
-     * is still shared (results stay visible to the test caller), but a
-     * {@link TwoPhaseCommitSinkFunction} is <strong>copied</strong> into an independent
-     * per-subtask instance: a 2PC sink buffers the current epoch and keys
+     * <p>Plain sink functions: the user function is shared (results stay visible to
+     * the test caller), each subtask gets a fresh operator instance. A
+     * {@link TwoPhaseCommitSinkFunction}: a 2PC sink buffers the current epoch and keys
      * {@code pendingCommits} by epoch, so sharing one instance across subtasks makes
      * every subtask's {@code saveState(epochId)} overwrite the previous subtask's batch
-     * (silent data loss under {@code parallelism > 1}). The subtask identity is passed
-     * into the copy so per-subtask commit keys / output paths stay stable across
-     * region restarts.
+     * (silent data loss under {@code parallelism > 1}). The per-subtask function
+     * instance is produced inside {@code setup} via
+     * {@link TwoPhaseCommitSinkFunction#forTaskLocation}, carrying the full deployment
+     * {@link TaskLocation} (jobId + vertexId + taskIndex) so sinks that key external
+     * state by job/vertex identity (e.g. the JDBC sink's idempotent commit ledger
+     * namespace) can namespace it per sink branch.
      */
     @Override
     @SuppressWarnings("unchecked")
-    public StreamSinkOperator<IN> copyForSubtask(int subtaskIndex) {
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        // Task-identity pipeline (plan 368 Phase 4, R5-CON-01): a 2PC sink gets an
+        // independent per-subtask instance carrying the full deployment TaskLocation
+        // (jobId + vertexId + taskIndex) so sinks that key external state by job/vertex
+        // identity (e.g. the JDBC sink's idempotent commit ledger namespace) can
+        // namespace it per sink branch. Plain sink functions are shared (their results
+        // stay visible to the caller regardless of which subtask produced them).
         SinkFunction<IN> fn = this.userFunction;
         if (fn instanceof TwoPhaseCommitSinkFunction) {
-            fn = ((TwoPhaseCommitSinkFunction<IN>) fn).copyForSubtask(Math.max(subtaskIndex, 0));
+            TwoPhaseCommitSinkFunction<IN> tpc = (TwoPhaseCommitSinkFunction<IN>) fn;
+            return ctx -> new StreamSinkOperator<>(tpc.forTaskLocation(ctx.getLocation()));
         }
-        return new StreamSinkOperator<>(fn);
-    }
-
-    /**
-     * Identity-aware copy for a parallel subtask (task-identity pipeline, plan 368
-     * Phase 4). Forwards the full deployment {@link TaskLocation} (jobId + vertexId +
-     * taskIndex) into the 2PC sink copy so sinks that key external state by job/vertex
-     * identity (e.g. the JDBC sink's idempotent commit ledger namespace) can namespace
-     * it per sink branch. Index-only sinks keep their behavior via the base default.
-     */
-    @Override
-    @SuppressWarnings("unchecked")
-    public StreamSinkOperator<IN> copyForSubtask(TaskLocation location) {
-        SinkFunction<IN> fn = this.userFunction;
-        if (fn instanceof TwoPhaseCommitSinkFunction) {
-            fn = ((TwoPhaseCommitSinkFunction<IN>) fn).copyForSubtask(location);
-        }
-        return new StreamSinkOperator<>(fn);
+        return ctx -> new StreamSinkOperator<>(fn);
     }
 
     @Override

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -131,7 +132,7 @@ public class TestSessionLockRenewalInsulation {
                             + lock.renewAttempts.get());
 
             // Failure must be observable — the widened guard logs the Error rounds.
-            long warnCount = logAppender.list.stream()
+            long warnCount = new ArrayList<>(logAppender.list).stream()
                     .filter(e -> e.getFormattedMessage().contains("takeover lock renewal failed"))
                     .count();
             assertTrue(warnCount >= 2,

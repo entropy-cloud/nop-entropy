@@ -31,6 +31,8 @@ import io.nop.stream.runtime.execution.GraphModelCheckpointExecutor;
 import io.nop.stream.runtime.protocol.TaskDeploymentDescriptor;
 import io.nop.stream.runtime.taskmanager.TaskManager;
 
+import java.util.Map;
+
 /**
  * Item 14 (composite-scenario distributed): TM-side checkpoint wiring for the
  * remote-deploy path. Before this, {@code TaskManager.deployTask} built the
@@ -110,8 +112,58 @@ public final class RemoteTaskDeploySupport {
         //    mappings detect keyed state — the rescale-routing marker).
         provisionStateBackends(invokable, descriptor.getMaxParallelism());
 
-        // 2. Build the checkpoint plan from the full local plan.
-        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(localPlan, jobId, pipelineId);
+        // 2. Build the checkpoint plan from the full local plan. WI6: the deployed
+        //    JobGraph carries the source IR when IR-compiled — checkpoint semantics
+        //    derive from IR declarations with live discovery as bidirectional check.
+        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(localPlan, jobId, pipelineId,
+                deployedGraph != null ? deployedGraph.getGraphIR() : null);
+
+        // WI6 恢复收敛专项：TM 侧重建 plan 的链可能小于实际部署的 invokable 链
+        // （carried JobGraph 的 provider-held 顶点不携带模板链）——此时 checkpoint
+        // 映射只覆盖链头（恢复期实证：index 0 正常、index 1 "No mapping found"
+        // 跳过 keyed 状态 → 恢复后 keyed 语义丢失）。以实际部署 invokable 的链为
+        // 权威，重写本 subtask 的映射（per-operator + keyed 标记 + 2PC 标记，
+        // 与 CheckpointPlanBuilder.collectSubtaskStates 同一形状）。
+        {
+            OperatorChain deployedChain = invokable.getOperatorChain();
+            java.util.List<io.nop.stream.core.execution.task.Subtask> planSubtasks =
+                    localPlan.getSubtasks(vertexId);
+            io.nop.stream.core.execution.task.Subtask target = null;
+            if (planSubtasks != null) {
+                for (io.nop.stream.core.execution.task.Subtask st : planSubtasks) {
+                    if (st.getTaskIndex() == subtaskIndex) {
+                        target = st;
+                        break;
+                    }
+                }
+            }
+            int planChainLength = 1;
+            if (target != null && target.getInvokable() != null
+                    && target.getInvokable().getOperatorChain() != null) {
+                java.util.List<StreamOperator<?>> planOps =
+                        target.getInvokable().getOperatorChain().getOperators();
+                planChainLength = planOps == null ? 0 : planOps.size();
+            }
+            java.util.List<StreamOperator<?>> deployedOps = deployedChain == null
+                    ? java.util.Collections.emptyList() : deployedChain.getOperators();
+            if (deployedOps.size() > planChainLength) {
+                TaskLocation location = new TaskLocation(jobId, pipelineId, vertexId, subtaskIndex);
+                java.util.List<OperatorStateMapping> authoritative =
+                        new java.util.ArrayList<>();
+                for (int i = 0; i < deployedOps.size(); i++) {
+                    StreamOperator<?> op = deployedOps.get(i);
+                    boolean is2pc = op instanceof io.nop.stream.core.operators.AbstractUdfStreamOperator
+                            && ((io.nop.stream.core.operators.AbstractUdfStreamOperator<?, ?>) op)
+                                    .getUserFunction() instanceof io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction;
+                    authoritative.add(new OperatorStateMapping(i, "operator-" + i,
+                            "operator-" + i + "-keyed", is2pc));
+                }
+                checkpointPlan.getStateMappings().put(location, authoritative);
+                LOG.info("Checkpoint mappings rebuilt from the deployed chain for {}/{}: "
+                                + "plan had {} operator mappings, deployed chain has {} operators",
+                        vertexId, subtaskIndex, planChainLength, deployedOps.size());
+            }
+        }
 
         // 3. Attach the barrier tracker with the RPC ACK callback. The
         //    TaskLocation MUST come from the (jobId, pipelineId) family the
@@ -122,6 +174,14 @@ public final class RemoteTaskDeploySupport {
         OperatorChain chain = invokable.getOperatorChain();
         java.util.List<StreamOperator<?>> operators = chain.getOperators();
         java.util.List<OperatorStateMapping> mappings = checkpointPlan.getStateMappings(taskLocation);
+        if (mappings == null || mappings.size() < operators.size()) {
+            // 运维诊断（WI6 恢复收敛专项沉淀）：映射数少于链长 = 恢复面会跳过尾部
+            // 算子的 keyed 状态——保留为常驻 INFO 诊断（生产部署面同样适用）。
+            LOG.info("wireDeployedSubtask {}/{}: chainOps={} mappings={} indexes={}",
+                    vertexId, subtaskIndex, operators.size(), mappings == null ? -1 : mappings.size(),
+                    mappings == null ? "[]" : mappings.stream()
+                            .map(m -> String.valueOf(m.getOperatorIndex())).toList());
+        }
 
         CheckpointBarrierTracker tracker = new CheckpointBarrierTracker(
                 taskLocation,
@@ -144,13 +204,37 @@ public final class RemoteTaskDeploySupport {
                 // R6 plan 2324: thread the descriptor's key-group bound so the
                 // restore-side maxParallelism resolution falls back to the job's
                 // real value instead of the engine default (KR-2 phantom mismatch).
-                long restoredEpoch = GraphModelCheckpointExecutor.restoreDeployedSubtaskFromStorage(
-                        localPlan, checkpointPlan, descriptor.getCheckpointRestorePath(),
-                        jobId, pipelineId, vertexId, subtaskIndex, fingerprint,
-                        descriptor.getMaxParallelism());
+                GraphModelCheckpointExecutor.RestoredSubtaskState restored =
+                        GraphModelCheckpointExecutor.restoreDeployedSubtaskFromStorageDetailed(
+                                localPlan, checkpointPlan, descriptor.getCheckpointRestorePath(),
+                                jobId, pipelineId, vertexId, subtaskIndex, fingerprint,
+                                descriptor.getMaxParallelism());
+                long restoredEpoch = restored.epochId();
+                // Parallel2Pc recovery protocol (2026-11-29 residual fix): the
+                // restore-path deploy deferred the input-channel subscriptions —
+                // they MUST always be activated here (a restore-path deploy
+                // with no durable manifest yet is a fresh start: activate with
+                // the legacy from-start cursor).
+                activateRestoredInputSubscriptions(invokable, restored.taskState(), restoredEpoch,
+                        descriptor.getFencingEpoch());
                 if (restoredEpoch >= 0) {
                     LOG.info("Deployed subtask {}/{} of job {} restored from durable epoch {}",
                             vertexId, subtaskIndex, jobId, restoredEpoch);
+                    // The durable edge queues are the authoritative recovery
+                    // replay face once durable state exists: suppress the
+                    // source's own replay — its restored cursor covers the same
+                    // post-cut records the queue face delivers, and dual-face
+                    // delivery double-derives downstream outputs. A fresh start
+                    // (no durable state) keeps the source replay face — it is
+                    // then the ONLY face. (2026-11-29 audit re-adjudication: the
+                    // convergence flip trialed overnight — END-bootstrap +
+                    // source-replay-authoritative — under-delivered because the
+                    // recovered source emitted nothing on the redeploy path; the
+                    // proven fix4 state (queue face from cut cursor + source
+                    // suppression, 60/60 convergence) is restored. Residual
+                    // flaky face = data-plane topic prefix mismatch + sub-0
+                    // starvation, successor roadmap item.)
+                    suppressSourceRecoveryReplay(invokable);
                 }
             } catch (Exception e) {
                 // Fail loud (no silent no-op): a restore failure means the subtask
@@ -159,6 +243,124 @@ public final class RemoteTaskDeploySupport {
                 throw new StreamException(ERR_STREAM_INVALID_STATE, e).param(ARG_DETAIL, "Failed to restore deployed subtask " + vertexId + "/" + subtaskIndex
                                 + " of job " + jobId + " from "
                                 + descriptor.getCheckpointRestorePath());
+            }
+        }
+    }
+
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix; audit OA-1/WIP-2
+     * amendments): activates every restore-deferred input channel of the
+     * deployed subtask with the checkpointed per-channel consumption cursor
+     * carried by the restored snapshot
+     * ({@code CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY},
+     * channelIndex → dispatch cursor). JSON round-trips turn the map keys into
+     * Strings — normalized here. A channel without a checkpointed cursor
+     * activates with {@code -1} (legacy from-start fallback, WARN-logged).
+     *
+     * <p>OA-1 (2026-11-30 RC-2b re-adjudication): the data-plane fence raised
+     * onto every {@link io.nop.stream.runtime.transport.RemoteInputChannel}
+     * BEFORE activation is {@code dataPlaneFenceEpoch} — the CURRENT deployment
+     * generation (the descriptor fencing epoch the TaskManager validated at
+     * deployTask entry; a stale generation is rejected there, so this is the
+     * producer stamping domain). Producers stamp every envelope — DATA,
+     * CHECKPOINT_BARRIER and the EOS CONTROL face — with their descriptor
+     * fencing epoch, NOT the restore manifest epoch. Raising the fence to the
+     * manifest epoch instead (the original OA-1 form) conflates the two epoch
+     * domains: whenever manifest epoch &gt; deployment generation, every
+     * current-generation envelope — including barriers and EOS — is fenced out
+     * and the recovery alignment chain dies (E2E evidence: expected=14 vs
+     * got=3 barriers discarded, checkpoints 17-22 all timeout-abort,
+     * pendingCommits never committed). The manifest epoch stays authoritative
+     * on the COMMIT face only (2PC restored-epoch fence). The S1 zero-output
+     * failure this raise originally addressed is the stale-generation case:
+     * descriptor epoch 1 vs live generation 3 — covered by raising to the
+     * deployment generation.
+     */
+    private static void activateRestoredInputSubscriptions(StreamTaskInvokable invokable,
+                                                           io.nop.stream.core.checkpoint.TaskStateSnapshot taskState,
+                                                           long restoredEpochId,
+                                                           long dataPlaneFenceEpoch) {
+        if (invokable.getInputGate() == null) {
+            // Only source-only vertices have no input gate; nothing to
+            // activate (no deferred channels exist). Documented no-op.
+            return;
+        }
+        java.util.Map<Integer, Long> cursorsByIndex = new java.util.TreeMap<>();
+        boolean snapshotHasCursorEntry = false;
+        if (taskState != null) {
+            Object raw = taskState.getOperatorState(CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY);
+            if (raw instanceof Map) {
+                snapshotHasCursorEntry = true;
+                for (Map.Entry<?, ?> entry : ((Map<?, ?>) raw).entrySet()) {
+                    try {
+                        int index = Integer.parseInt(String.valueOf(entry.getKey()));
+                        Object value = entry.getValue();
+                        long cursor = value instanceof Number
+                                ? ((Number) value).longValue()
+                                : Long.parseLong(String.valueOf(value));
+                        cursorsByIndex.put(index, cursor);
+                    } catch (NumberFormatException e) {
+                        LOG.warn("Ignoring unparsable input-channel cursor entry {}={}",
+                                entry.getKey(), entry.getValue());
+                    }
+                }
+            }
+        }
+        java.util.List<io.nop.stream.core.execution.InputChannel> channels =
+                invokable.getInputGate().getChannels();
+        // OA-1 (RC-2b re-adjudication): align the data-face fencing epoch with
+        // the CURRENT deployment generation BEFORE any subscription activates
+        // (see method javadoc for the manifest-vs-generation domain ruling).
+        // Applied to every remote channel of the gate, deferred or not.
+        for (io.nop.stream.core.execution.InputChannel channel : channels) {
+            if (channel instanceof io.nop.stream.runtime.transport.RemoteInputChannel remote) {
+                remote.advanceExpectedEpoch(dataPlaneFenceEpoch);
+            }
+        }
+        if (!snapshotHasCursorEntry && restoredEpochId >= 0) {
+            // WIP-1/OA-2 amendment: a durable snapshot without the cursors
+            // entry means this epoch was completed by a path that does not
+            // carry a cursor cut (e.g. unaligned fallback — documented
+            // no-cursor semantics, or a pre-protocol snapshot). Recovery
+            // degrades to from-start replay: honest WARN, not INFO.
+            LOG.warn("Restored snapshot of epoch {} carries no input-channel-cursors entry; "
+                    + "restore-deferred channels will fall back to from-start replay "
+                    + "(pre-cut records will be re-delivered)", restoredEpochId);
+        }
+        for (int i = 0; i < channels.size(); i++) {
+            io.nop.stream.core.execution.InputChannel channel = channels.get(i);
+            if (channel instanceof io.nop.stream.core.execution.RestoreDeferrableInputChannel deferrable
+                    && deferrable.isRestoreDeferredChannel()) {
+                long cursor = cursorsByIndex.getOrDefault(i, -1L);
+                deferrable.activateRestoredSubscription(cursor);
+                LOG.info("Activated restored input subscription channel={} topic={} startCursor={}",
+                        i, deferrable.channelTopic(), cursor);
+            }
+        }
+    }
+
+    /**
+     * Parallel2Pc recovery protocol: suppresses the source replay face on the
+     * recovery restore path (see
+     * {@link io.nop.stream.core.common.functions.source.RecoveryTailResumeSource}
+     * for the protocol rationale — the durable edge queues are the single
+     * authoritative replay face in the distributed topology; dual-face delivery
+     * double-derives downstream outputs). No-op for sources that do not
+     * implement the interface and for non-source chains.
+     */
+    private static void suppressSourceRecoveryReplay(StreamTaskInvokable invokable) {
+        java.util.List<StreamOperator<?>> operators = invokable.getOperatorChain().getOperators();
+        for (StreamOperator<?> op : operators) {
+            Object fn = null;
+            if (op instanceof io.nop.stream.core.operators.StreamSourceOperator) {
+                fn = ((io.nop.stream.core.operators.StreamSourceOperator<?>) op).getSourceFunction();
+            } else if (op instanceof io.nop.stream.core.operators.AbstractUdfStreamOperator) {
+                fn = ((io.nop.stream.core.operators.AbstractUdfStreamOperator<?, ?>) op).getUserFunction();
+            }
+            if (fn instanceof io.nop.stream.core.common.functions.source.RecoveryTailResumeSource) {
+                ((io.nop.stream.core.common.functions.source.RecoveryTailResumeSource) fn).resumeAtTail();
+                LOG.info("Suppressed source recovery replay on restore (queue face authoritative): {}",
+                        fn.getClass().getName());
             }
         }
     }

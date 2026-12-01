@@ -5,7 +5,6 @@ import io.nop.ib.compile.MavenFallback;
 import io.nop.ib.NopIbException;
 import io.nop.ib.junit.JUnitForkExecutor;
 import io.nop.ib.junit.SurefireClassFilter;
-import io.nop.ib.engine.GitChanges;
 import io.nop.ib.engine.IbEngine;
 import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
@@ -206,8 +205,36 @@ public final class TestCommand {
                        String runner, TestCacheStore cache, boolean forceRun, boolean noCompile,
                        int budgetOverride, PrintWriter out, PrintWriter err, RunLog log) {
         IbModel model = engine.model();
-        List<String> changed = paths != null && !paths.isEmpty() ? paths
-                : (plModules != null ? List.of() : GitChanges.changedPaths(engine.getRepoRoot()));
+        // design 12 §2.2: dispatch selection stays the caller's paths; the default
+        // (bare) change set is ib's own snapshot dirty set — no git dependency.
+        // Deleted paths are included so the compile pass performs the I4 sweep.
+        List<String> changed;
+        if (paths != null && !paths.isEmpty()) {
+            changed = paths;
+        } else if (plModules != null) {
+            changed = List.of();
+        } else {
+            io.nop.ib.engine.SourceSnapshot snapshot = new io.nop.ib.engine.SourceSnapshot(engine);
+            List<String> moduleIds = new ArrayList<>();
+            for (IbModule m : model.getModules())
+                moduleIds.add(m.getArtifactId());
+            io.nop.ib.engine.SourceSnapshot.Result scan = snapshot.scan(model, moduleIds);
+            changed = new ArrayList<>();
+            changed.addAll(scan.dirtyFiles());
+            changed.addAll(scan.deletedFiles());
+            // review m8 (adjudicated accepted cost): runCompile rescans this scope,
+            // but the second pass is stat-prefilter-only (zero content IO) — the
+            // scan results cannot be handed over without widening runCompile's API;
+            // revisit only if a profile shows the walk itself matters
+            // review m9 + review-round Blocker: persist ONLY pure stat refreshes
+            // (no content-dirty, no deletions) — persisting dirty entries before
+            // the pre-compile would break the success-path survival contract
+            // (design 12 §2.4): a failed compile would leave the snapshot claiming
+            // clean files and the next bare run would skip compile on stale
+            // bytecode. Dirty/deletion convergence stays owned by runCompile.
+            if (scan.dirtyFiles().isEmpty() && scan.deletedFiles().isEmpty())
+                snapshot.save();
+        }
 
         // model-staleness gate for ALL dispatch branches (wave6 audit F3): the
         // plan-scope branch applied it via engine.stalenessReason(); the -pl and
@@ -297,6 +324,9 @@ public final class TestCommand {
             }
             return failures == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
         }
+        // widened-module batched delegation results (filled below for plan scope)
+        Map<String, TestRun> preBatched = new LinkedHashMap<>();
+
         if (plModules != null && (paths == null || paths.isEmpty()) && explicitClasses.isEmpty()) {
             // -pl module scope, no explicit classes: full suite per module, modules
             // in parallel (design 06 WR-D6 — closes the parallelism gap vs mvn -T 1C)
@@ -348,6 +378,9 @@ public final class TestCommand {
                 reportProgress(engine, plTotal, plDone);
             }
             moduleIds.removeAll(modelSkipped);
+            // review F2: batch widened modules here too — the -pl branch used to
+            // fall through to per-module serial `-pl :X -am test` delegations
+            fillPreBatched(engine, model, moduleIds, preBatched, json, out, log);
             java.util.List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
             for (String moduleId : moduleIds) {
                 IbModule module = model.module(moduleId);
@@ -358,12 +391,16 @@ public final class TestCommand {
                     try {
                         long t0 = System.currentTimeMillis();
                         // stale model (wave6 audit F3): never fork from stale facts —
-                        // Maven re-reads the live poms and is the only valid executor
-                        TestRun run = staleReason != null
+                        // Maven re-reads the live poms and is the only valid executor.
+                        // 2026-11-25: a widened module already covered by the single
+                        // batched delegation (upstream chain tested once) reuses it.
+                        TestRun batched = preBatched.get(moduleId);
+                        TestRun run = batched != null ? batched
+                                : staleReason != null
                                 ? runMavenModuleTest(engine, module, json, out, err)
                                 : runModuleMaybeCached(engine, cache, forceRun, module,
                                         null, runner, json, out, err, want);
-                        if (staleReason != null)
+                        if (batched == null && staleReason != null)
                             run.kind = "maven-module(model-stale)";
                         run.durationMs = System.currentTimeMillis() - t0;
                         runByModule.put(moduleId, run);
@@ -390,7 +427,11 @@ public final class TestCommand {
                 if (run == null || run.exitCode != Commands.EXIT_OK)
                     failures++;
             }
-            return failures == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
+                // review-round Major: preserve lock-timeout exit code (75) for the service
+                // layer on batched runs in the -pl branch too
+                if (runByModule.values().stream().anyMatch(r -> r.exitCode == Commands.EXIT_LOCK_TIMEOUT))
+                    return Commands.EXIT_LOCK_TIMEOUT;
+                return failures == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
         }
 
         // --class mode is an explicit execution request: independent of the working
@@ -432,6 +473,36 @@ public final class TestCommand {
         // silently dropped with the plan object
         emitPlanSurface(plan, json, out, log);
 
+        // 2026-11-25 review F2 (analysis 2026-11-25 §F2): the batch fill used to
+        // live here — AFTER the -pl branch's early return — making it dead code for
+        // -pl scope and leaving the O(N × upstream) serial delegation intact on
+        // that path. The fill is now a shared helper invoked from BOTH branches.
+        if (explicitClasses.isEmpty())
+            fillPreBatched(engine, model, plan.getFullTestModules(), preBatched, json, out, log);
+
+        if (plan.requiresMavenFallback() && !preBatched.isEmpty()
+                && batchCoversCompileModules(model, plan, preBatched.keySet())) {
+            // 2026-11-25: a batched widened-module delegation already ran the whole
+            // upstream chain once with -T 1C; re-delegating here would repeat it.
+            // review F1: the short-circuit is ONLY honest when the batch's -am
+            // closure actually covers plan.getCompileModules() — a module missing
+            // MAIN products (not a widened candidate) would otherwise be skipped
+            // entirely and report EXIT_OK while staying stale (silent fake green).
+            int batchFailures = 0;
+            boolean lockTimeout = false;
+            for (TestRun run : preBatched.values()) {
+                report(engine, run, json, out, log);
+                if (run.exitCode == Commands.EXIT_LOCK_TIMEOUT)
+                    lockTimeout = true;
+                else if (run.exitCode != Commands.EXIT_OK)
+                    batchFailures++;
+            }
+            // review m3: preserve the lock-timeout exit code for the service layer
+            if (lockTimeout)
+                return Commands.EXIT_LOCK_TIMEOUT;
+            return batchFailures == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
+        }
+
         if (plan.requiresMavenFallback()) {
             // guard (wave6 audit F7): an empty change set with a fallback
             // requirement used to crash on changed.get(0) — with nothing changed
@@ -452,24 +523,37 @@ public final class TestCommand {
             StringBuilder merr = new StringBuilder();
             // 2026-11-20: -pl 选择器统一走 MavenFallback.plSelectors（:artifactId 形态，
             // 裸名会被 Maven 解析为相对路径项目而报 do not exist）
+            // 2026-11-25: enable Maven parallel builds so the single reactor pass
+            // over the upstream chain is not serialized (the old serial -pl -am
+            // shape made N-module fallbacks slower than plain `mvn -T 1C test`)
             int code = fallback.delegate("-pl " + MavenFallback.plSelectors(fallbackModules)
-                    + " -am test -q", mout, merr);
+                    + " -am test -q -T 1C", mout, merr);
             // 2026-11-22 live audit: on failure the delegation output must ride
             // in the JSON (see CompileCommand.outputTail) — exit 1 with no
             // output left the agent unable to self-correct
             TestRun run = new TestRun("maven-full", null);
             run.exitCode = code == MavenFallback.EXIT_LOCK_TIMEOUT ? Commands.EXIT_LOCK_TIMEOUT
                     : (code == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED);
-            run.summary = extractSummaries(mout.toString());
-            // 2026-11-21: `-q` suppresses surefire's console summary lines, so
-            // console parsing yields run=0 even for real executions — parse the
-            // authoritative surefire XML reports instead when the console gave
-            // nothing (the defect that made service jobs report run=0 while
-            // surefire had actually run the suite)
-            if (run.summary.isEmpty()) {
-                int[] reported = surefireReportsSummary(model, fallbackModules);
-                if (reported != null)
-                    run.summary.add(reported);
+            // 2026-11-27 (coblab observation): a timed-out delegation must not
+            // publish surefire XML counts as an authoritative receipt — modules
+            // after the timeout never ran, and partial counts read as a false
+            // red/green ("run=28 failed=1" on exit 75). Inconclusive runs carry
+            // an explicit warning instead of a summary.
+            if (code == MavenFallback.EXIT_LOCK_TIMEOUT) {
+                run.warnings.add("delegation timed out after " + fallback.getTimeout().toSeconds()
+                        + "s — partial surefire counts suppressed (not an authoritative receipt)");
+            } else {
+                run.summary = extractSummaries(mout.toString());
+                // 2026-11-21: `-q` suppresses surefire's console summary lines, so
+                // console parsing yields run=0 even for real executions — parse the
+                // authoritative surefire XML reports instead when the console gave
+                // nothing (the defect that made service jobs report run=0 while
+                // surefire had actually run the suite)
+                if (run.summary.isEmpty()) {
+                    int[] reported = surefireReportsSummary(model, fallbackModules);
+                    if (reported != null)
+                        run.summary.add(reported);
+                }
             }
             run.output = mout.toString();
             // plan 2583: delegation stderr (timeout notice) must reach the report
@@ -515,9 +599,17 @@ public final class TestCommand {
                 Path testProducts = module.getTestOutputDir() != null
                         ? engine.getRepoRoot().resolve(module.getTestOutputDir()) : null;
                 if (testProducts == null || !java.nio.file.Files.isDirectory(testProducts)) {
-                    // widened module without test products: surefire:test has nothing to
-                    // run — delegate a real module build+test to Maven (zero-fake-green)
-                    TestRun run = runMavenModuleTest(engine, module, json, out, err);
+                    // widened module without test products: consume the batched
+                    // delegation result when available (upstream chain tested once);
+                    // fall back to the per-module delegation only for the single-
+                    // module case (batching there would add no upstream savings)
+                    TestRun run = preBatched.get(moduleId);
+                    if (run == null) {
+                        run = runMavenModuleTest(engine, module, json, out, err);
+                    } else {
+                        run.kind = "maven-batched";
+                        recordLastFailed(engine, moduleId, run);
+                    }
                     runs.add(run);
                     reportProgress(engine, planTotal, planDone);
                     if (run.exitCode != Commands.EXIT_OK)
@@ -666,6 +758,7 @@ public final class TestCommand {
                                   String runner, boolean json, PrintWriter out, PrintWriter err,
                                   int workerCount) {
         List<String> warnings = new ArrayList<>();
+        workerCount = Math.min(workerCount, workerBudgetFromConfig(engine));
         if (!"junit".equals(runner))
             return runSurefire(engine, module, classes, json, out, err);
         // model-facts gate (wave6 6A-2): surefire config dimensions the fork
@@ -742,15 +835,27 @@ public final class TestCommand {
             run.kind = "surefire(classpath-incomplete)";
             return run;
         }
-        JUnitForkExecutor executor = new JUnitForkExecutor(engine.model());
-        List<String> forkWarnings = new ArrayList<>();
         List<String> resetters = configuredResetters(engine);
+        JUnitForkExecutor executor = new JUnitForkExecutor(engine.model()).resetters(resetters);
+        List<String> forkWarnings = new ArrayList<>();
         io.nop.ib.junit.JUnitWorkerPool pool;
         JUnitForkExecutor.ForkResult fork;
-        try {
+        if (useSingleFork(engine)) {
+            List<String> allClasses = classes != null ? classes
+                    : engine.index(module.getArtifactId()).testClasses().stream()
+                            .map(io.nop.ib.index.ClassInfo::getClassName).collect(java.util.stream.Collectors.toList());
+            System.setProperty("nop.ib.rerunBatchSize", String.valueOf(batchSize(engine)));
+            try {
+                fork = executeRerun(executor, module, cp, allClasses,
+                        forkTimeoutMs(engine) / 1000, forkWarnings);
+            } finally {
+                System.clearProperty("nop.ib.rerunBatchSize");
+            }
+            forkWarnings.add("single-fork mode: resident worker pool bypassed");
+        } else try {
             pool = new io.nop.ib.junit.JUnitWorkerPool(
                     engine.model(), module, cp, resetters, workerCount,
-                    workerMaxClasses(engine));
+                    workerMaxClasses(engine), forkTimeoutMs(engine));
             fork = pool.run(classes);
         } catch (NopIbException e) {
             // worker setup unsatisfiable (e.g. no JUnit engine on the classpath —
@@ -775,7 +880,12 @@ public final class TestCommand {
         debug("rerun-gate [" + module.getArtifactId() + "] exit="
                 + fork.exitCode() + " classes=" + (classes == null ? "null" : classes.size())
                 + " failures=" + fork.summary().get("failures"));
-        if (fork.exitCode() == 1 && classes != null && !classes.isEmpty()) {
+        // Per-class worker isolation (workerMaxClasses=1) already gives each class
+        // a fresh JVM: there is no cross-class state to re-verify, and forcing all
+        // classes into one fresh fork here would reintroduce the heap accumulation
+        // that the isolation was chosen to avoid.
+        boolean perClassIsolation = workerMaxClasses(engine) == 1;
+        if (!perClassIsolation && fork.exitCode() == 1 && classes != null && !classes.isEmpty()) {
             long rerunCap = Long.getLong("nop.ib.moduleRerunTimeoutSeconds", 1800);
             // wave7 E1 experiment switch (default off): failed-only subset rerun.
             // Semantics: rerun ONLY the failed classes fresh; if the subset fails,
@@ -931,6 +1041,73 @@ public final class TestCommand {
         return run;
     }
 
+    /** batch size for single-fork mode (fresh fork each batch); nop-ib.config.json test.batchSize */
+    private static int batchSize(IbEngine engine) {
+        Path cfg = engine.getRepoRoot().resolve("nop-ib.config.json");
+        if (Files.isRegularFile(cfg)) {
+            try {
+                Map<String, Object> root = JsonIn.asMapOrEmpty(
+                        JsonIn.silentParse(Files.readString(cfg, StandardCharsets.UTF_8)));
+                Object test = root.get("test");
+                if (test instanceof Map<?, ?> tm && tm.get("batchSize") instanceof Number n)
+                    return Math.max(1, n.intValue());
+            } catch (Exception ignored) {
+                // fall through
+            }
+        }
+        return Integer.getInteger("nop.ib.rerunBatchSize", 0);
+    }
+
+    /** bypass the resident worker pool: run the module in one batch fork */
+    private static boolean useSingleFork(IbEngine engine) {
+        Path cfg = engine.getRepoRoot().resolve("nop-ib.config.json");
+        if (Files.isRegularFile(cfg)) {
+            try {
+                Map<String, Object> root = JsonIn.asMapOrEmpty(
+                        JsonIn.silentParse(Files.readString(cfg, StandardCharsets.UTF_8)));
+                Object test = root.get("test");
+                return test instanceof Map<?, ?> tm && Boolean.TRUE.equals(tm.get("useSingleFork"));
+            } catch (Exception ignored) {
+                // fall through
+            }
+        }
+        return false;
+    }
+
+    /** project-level concurrent fork cap; nop-ib.config.json test.workerBudget */
+    private static int workerBudgetFromConfig(IbEngine engine) {
+        Path cfg = engine.getRepoRoot().resolve("nop-ib.config.json");
+        if (Files.isRegularFile(cfg)) {
+            try {
+                Map<String, Object> root = JsonIn.asMapOrEmpty(
+                        JsonIn.silentParse(Files.readString(cfg, StandardCharsets.UTF_8)));
+                Object test = root.get("test");
+                if (test instanceof Map<?, ?> tm && tm.get("workerBudget") instanceof Number n)
+                    return Math.max(1, n.intValue());
+            } catch (Exception ignored) {
+                // fall through
+            }
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    /** project-level watchdog window (ms); nop-ib.config.json test.forkTimeoutSeconds */
+    private static long forkTimeoutMs(IbEngine engine) {
+        Path cfg = engine.getRepoRoot().resolve("nop-ib.config.json");
+        if (Files.isRegularFile(cfg)) {
+            try {
+                Map<String, Object> root = JsonIn.asMapOrEmpty(
+                        JsonIn.silentParse(Files.readString(cfg, StandardCharsets.UTF_8)));
+                Object test = root.get("test");
+                if (test instanceof Map<?, ?> tm && tm.get("forkTimeoutSeconds") instanceof Number n)
+                    return n.longValue() * 1000;
+            } catch (Exception ignored) {
+                // fall through to default
+            }
+        }
+        return Long.getLong("nop.ib.forkTimeoutSeconds", 300) * 1000;
+    }
+
     private static int workerMaxClasses(IbEngine engine) {
         Path cfg = engine.getRepoRoot().resolve("nop-ib.config.json");
         if (Files.isRegularFile(cfg)) {
@@ -980,12 +1157,12 @@ public final class TestCommand {
         int batch = Integer.getInteger("nop.ib.rerunBatchSize", 0);
         java.time.Duration cap = java.time.Duration.ofSeconds(rerunCap);
         if (batch <= 0 || classes.size() <= batch)
-            return executor.execute(module, cp, classes, cap);
+            return executor.execute(module, cp, classes, cap, "rerun");
         long t0 = System.currentTimeMillis();
         List<JUnitForkExecutor.ForkResult> batches = new ArrayList<>();
         for (int from = 0; from < classes.size(); from += batch) {
             List<String> slice = classes.subList(from, Math.min(from + batch, classes.size()));
-            JUnitForkExecutor.ForkResult r = executor.execute(module, cp, slice, cap);
+            JUnitForkExecutor.ForkResult r = executor.execute(module, cp, slice, cap, "rerun");
             warnings.add("E5 rerun batch " + (from / batch + 1) + "/" + ((classes.size() + batch - 1) / batch)
                     + ": " + slice.size() + " classes, exit=" + r.exitCode());
             batches.add(r);
@@ -1031,6 +1208,112 @@ public final class TestCommand {
         merged.put("skipped", skipped);
         merged.put("failed", failed);
         return new JUnitForkExecutor.ForkResult(exit, merged, batchWarnings);
+    }
+
+    /**
+     * review F1: whether the batched delegation's {@code -am} closure covers every
+     * module the plan's Maven fallback would have built. Covered = the widened
+     * (preBatched) modules themselves plus their transitive upstream dependencies.
+     */
+    static boolean batchCoversCompileModules(IbModel model, PlanResult plan,
+                                             java.util.Set<String> widened) {
+        // collect the transitive upstream (dependency) closure of the widened set
+        java.util.Set<String> covered = new java.util.HashSet<>(widened);
+        java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>(widened);
+        if (model == null)
+            return false; // no module facts: cannot prove coverage — fail closed
+        while (!queue.isEmpty()) {
+            String id = queue.poll();
+            IbModule module = model.module(id);
+            if (module == null)
+                continue;
+            for (IbModule.DepEdge dep : module.getDependencies()) {
+                String depArtifact = artifactOfGa(dep.getGa());
+                if (depArtifact != null && covered.add(depArtifact))
+                    queue.add(depArtifact);
+            }
+        }
+        for (String required : plan.getCompileModules())
+            if (!covered.contains(required))
+                return false;
+        return true;
+    }
+
+    /** {@code group:artifactId} -> artifactId (null when the form is unexpected). */
+    static String artifactOfGa(String ga) {
+        if (ga == null)
+            return null;
+        int colon = ga.indexOf(':');
+        return colon >= 0 ? ga.substring(colon + 1) : ga;
+    }
+
+    /**
+     * design 05 §三 委托形态契约 / review F2: modules whose test products are
+     * missing used to each trigger a serial {@code mvn -pl :X -am test} delegation
+     * — every -am rebuilt AND re-tested the whole upstream chain, so N wiped modules
+     * cost O(N × upstream) Maven work. Batch them into ONE delegation with -T 1C.
+     *
+     * <p>Invoked from BOTH dispatch branches (-pl scope and plan scope) so the
+     * contract holds regardless of the caller's selection form.
+     */
+    static void fillPreBatched(IbEngine engine, IbModel model, List<String> candidateModules,
+                               Map<String, TestRun> preBatched, boolean json, PrintWriter out,
+                               RunLog log) {
+        if (candidateModules == null || candidateModules.isEmpty())
+            return;
+        List<String> widenedSelectors = new ArrayList<>();
+        for (String moduleId : candidateModules) {
+            IbModule module = model.module(moduleId);
+            if (module == null || "true".equals(module.getSurefireSkipTests()))
+                continue;
+            if (module.getTestSourceDir() == null
+                    || !Files.isDirectory(engine.getRepoRoot().resolve(module.getTestSourceDir())))
+                continue;
+            Path testProducts = module.getTestOutputDir() != null
+                    ? engine.getRepoRoot().resolve(module.getTestOutputDir()) : null;
+            if (testProducts == null || !Files.isDirectory(testProducts))
+                widenedSelectors.add(":" + moduleId);
+        }
+        if (widenedSelectors.size() <= 1)
+            return; // single widened module: batching adds no upstream savings
+        // review-round Major: a batched -am test delegation legitimately runs the
+        // full upstream suite (motivating case: 383-test module) — the generic
+        // 10min timeout would kill it mid-run and misreport as a lock timeout
+        MavenFallback batchFallback = new MavenFallback(engine.getRepoRoot(),
+                java.time.Duration.ofMinutes(
+                        Long.getLong("nop.ib.maven.batchTimeout", 30)));
+        StringBuilder bmout = new StringBuilder();
+        StringBuilder bmerr = new StringBuilder();
+        int bcode = batchFallback.delegate("-pl " + String.join(",", widenedSelectors)
+                + " -am test -q -T 1C", bmout, bmerr);
+        int bExit = bcode == MavenFallback.EXIT_LOCK_TIMEOUT ? Commands.EXIT_LOCK_TIMEOUT
+                : (bcode == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED);
+        for (String moduleId : candidateModules) {
+            if (!widenedSelectors.contains(":" + moduleId))
+                continue;
+            TestRun run = new TestRun(moduleId, null);
+            run.kind = "maven-batched";
+            run.exitCode = bExit;
+            run.output = bmout.toString();
+            if (bmerr.length() > 0)
+                run.warnings.add("maven delegation stderr: " + bmerr.toString().trim());
+            // review m2: the console summary covers the WHOLE batch (upstream chain
+            // included) — do not copy it into per-module records; per-module truth
+            // comes from the module's own surefire XML reports
+            int[] reported = surefireReportsSummary(model, List.of(moduleId));
+            if (reported != null)
+                run.summary.add(reported);
+            if (bcode != 0)
+                run.warnings.add("batch-wide failure (exit " + bExit
+                        + "): the failing module may be an upstream dependency of this one");
+            preBatched.put(moduleId, run);
+        }
+        String line = json ? JsonOut.write(Map.of("batchedFallback", Map.of(
+                "modules", widenedSelectors.size(), "exit", bExit)))
+                : "[nop-ib] batched maven fallback for " + widenedSelectors.size()
+                        + " widened modules, exit=" + bExit;
+        out.println(line);
+        log.line(line);
     }
 
     /** Module-scoped Maven build+test for widened modules lacking test products. */

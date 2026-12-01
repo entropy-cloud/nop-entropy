@@ -71,13 +71,13 @@ public final class JdbcTwoPhaseCommitSinkConnectorFactory implements IStreamSink
                                     + "the sink_namespace column; the pre-v2 3-column table is "
                                     + "neither migrated nor read)"),
                     ConnectorParamDescriptor.optional("maxEpochRecords", INT,
-                            "CRA 8.43 R4-03 W-04: current-epoch buffer record bound "
+                            "Current-epoch buffer record bound "
                                     + "(default 100000). invoke fails typed once reached"),
                     ConnectorParamDescriptor.optional("maxPendingEpochs", INT,
-                            "CRA 8.43 R4-03 W-04: uncommitted-epoch stack bound "
+                            "Uncommitted-epoch stack bound "
                                     + "(default 8). saveState fails typed once reached"),
                     ConnectorParamDescriptor.optional("statementTimeoutSeconds", INT,
-                            "CRA 8.43 R4-03 W-11: statement-level timeout for every statement "
+                            "Statement-level timeout for every statement "
                                     + "in the commit transaction (default 60s — the commit runs "
                                     + "outside checkpointTimeout's barrier→ACK envelope)")))
             .maturity(ConnectorMaturity.PRODUCTION)

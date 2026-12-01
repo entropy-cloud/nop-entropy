@@ -265,7 +265,7 @@ public final class RocksDBIncrementalSnapshotStrategy {
             } catch (IOException e) {
                 // Retention pruning must not fail the snapshot; the residue stays
                 // observable on disk and the next pruning pass retries.
-                LOG.warn("F-02 retention pruning failed to delete task-local checkpoint dir {}: ",
+                LOG.warn("Retention pruning failed to delete task-local checkpoint dir {}: ",
                         victim, e);
             }
         }

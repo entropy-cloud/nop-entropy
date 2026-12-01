@@ -1,8 +1,6 @@
 # nop-job Invoker 设计文档
 
-**日期**：2026-05-17（v5 更新：executorKind 统一路由，废弃 executorRef；v6 更新：plan 339 路由收敛——dispatchMode 单一路由 + Map 注入，同步 §1.8/§2.5/§3.2/§3.5/§3.6/§6.11）
 **范围**：`nop-job` 的 IJobInvoker / IJobTaskBuilder / IJobWorker 设计
-**状态**：v6（与 live baseline 同步），历史版本见 git
 
 ---
 
@@ -15,7 +13,7 @@
 5. **不需要 executorMethod**。RPC 调用的 serviceName、serviceMethod 等参数由 invoker 自行从 `jobParams` 中解析。
 6. **RPC invoker 注入 `IRpcServiceInvoker`**（平台已有的 `nopRpcServiceInvoker` bean），利用已有服务发现和负载均衡。
 7. **RPC 调用参数由 header + data 两部分构成**，都从 `jobParams` 解析。`jobParams` 中可包含 `headers` 子对象指定 RPC header。
-8. **广播/分片通过 `IJobTaskBuilder` 接口扩展**（plan 339 收敛）。`dispatchMode` 是 coordinator 侧**唯一** builder 路由键：dispatcher 启动期经 IoC `collect-beans as-map` 注入 `Map<String, IJobTaskBuilder>`（bean 名 `nopJobTaskBuilder_<mode>`，key=去前缀后缀，`single` → `DefaultJobTaskBuilder`），运行期直接查 map、无字符串拼接、无 executorKind 分支；未知 `dispatchMode` 显式失败（`ERR_JOB_DISPATCH_MODE_NOT_IMPLEMENTED`）。详见 §3.6。
+8. **广播/分片通过 `IJobTaskBuilder` 接口扩展**。`dispatchMode` 是 coordinator 侧**唯一** builder 路由键：dispatcher 启动期经 IoC `collect-beans as-map` 注入 `Map<String, IJobTaskBuilder>`（bean 名 `nopJobTaskBuilder_<mode>`，key=去前缀后缀，`single` → `DefaultJobTaskBuilder`），运行期直接查 map、无字符串拼接、无 executorKind 分支；未知 `dispatchMode` 显式失败（`ERR_JOB_DISPATCH_MODE_NOT_IMPLEMENTED`）。详见 §3.6。
 
 ---
 
@@ -203,7 +201,7 @@ public class NopE2eTestJobInvoker implements IJobInvoker {
 <bean id="nopJobInvoker_test" class="io.nop.job.service.executor.NopE2eTestJobInvoker"/>
 <bean id="nopJobInvoker_rpc" class="io.nop.job.service.executor.RpcJobInvoker"/>
 <!--
-  TaskBuilder 已迁移到 nop-job-coordinator 的 app-engine.beans.xml（plan 339）：
+  TaskBuilder 注册于 nop-job-coordinator 的 app-engine.beans.xml：
   nopJobTaskBuilder_single / broadcast / partition / bestFit 四个 bean，
   dispatcher 经 <ioc:collect-beans as-map="true" name-prefix="nopJobTaskBuilder_" by-type="IJobTaskBuilder"/>
   启动期注入 taskBuilders map。不再注册 default 等历史别名 bean。
@@ -249,7 +247,7 @@ public class DefaultJobTaskBuilder implements IJobTaskBuilder {
 同一个 builder 同时覆盖广播和分片两种场景。通过向每个 task 的 RPC header 注入 `shardingIndex`（0..N-1）和 `shardingTotal`（= 实例数），接收方从 header 即可判断自己在哪个分片。`shardingTotal` 直接采用服务实例个数，无需额外配置。
 
 ```java
-// 现实现：RpcBroadcastTaskBuilder（plan 339 继承 AbstractServiceTaskBuilder，无内嵌 fallback）
+// 现实现：RpcBroadcastTaskBuilder（继承 AbstractServiceTaskBuilder，无内嵌 fallback）
 public class RpcBroadcastTaskBuilder implements IJobTaskBuilder {
     @Inject
     protected IServerChooser<ApiRequest<?>> serverChooser;
@@ -321,7 +319,7 @@ int shardingTotal = (int) request.getHeader("nop-sharding-total");    // N
 
 ### 3.3 Dispatcher 修改
 
-> v6（plan 339）：路由改为启动期注入 `Map<String, IJobTaskBuilder>`（`<ioc:collect-beans as-map="true" name-prefix="nopJobTaskBuilder_">`），`dispatchMode` 唯一路由键，无 `BeanContainer` 运行时查找、无 executorKind 分支。旧实现（`TASK_BUILDER_PREFIX` + `BeanContainer.tryGetBean` + executorKind fallback）已删除。
+> 路由采用启动期注入 `Map<String, IJobTaskBuilder>`（`<ioc:collect-beans as-map="true" name-prefix="nopJobTaskBuilder_">`），`dispatchMode` 唯一路由键，无 `BeanContainer` 运行时查找、无 executorKind 分支；不保留 `TASK_BUILDER_PREFIX` + `BeanContainer.tryGetBean` + executorKind fallback 的旧路由形态。
 
 ```java
 public class JobDispatcherScannerImpl implements IJobDispatcherScanner {
@@ -412,7 +410,7 @@ Fire(WAITING) → Dispatcher → taskBuilders.get("broadcast")（dispatchMode=br
 </dict>
 ```
 
-**路由优先级（plan 339 收敛）**：`dispatchMode` 是 coordinator 侧**唯一** builder 路由键。dispatcher 启动期注入 `Map<String, IJobTaskBuilder>`（`<ioc:collect-beans as-map="true" name-prefix="nopJobTaskBuilder_" by-type="IJobTaskBuilder"/>`），运行期 `taskBuilders.get(dispatchMode)` 直接查 map：`null`/blank/`single` 统一解析为 `single` → `DefaultJobTaskBuilder`（单 task 竞争认领，**不参与 executorKind 路由**）；任意未注册的 `dispatchMode` 显式抛 `ERR_JOB_DISPATCH_MODE_NOT_IMPLEMENTED`（per-fire 隔离，fire 留 DISPATCHING 由超时检查器回收），无静默 fallback。`executorKind` 仅作 worker 侧 invoker 选择键（`nopJobInvoker_<executorKind>`）；广播场景统一使用 `executorKind=rpc` + `dispatchMode=broadcast`。
+**路由优先级**：`dispatchMode` 是 coordinator 侧**唯一** builder 路由键。dispatcher 启动期注入 `Map<String, IJobTaskBuilder>`（`<ioc:collect-beans as-map="true" name-prefix="nopJobTaskBuilder_" by-type="IJobTaskBuilder"/>`），运行期 `taskBuilders.get(dispatchMode)` 直接查 map：`null`/blank/`single` 统一解析为 `single` → `DefaultJobTaskBuilder`（单 task 竞争认领，**不参与 executorKind 路由**）；任意未注册的 `dispatchMode` 显式抛 `ERR_JOB_DISPATCH_MODE_NOT_IMPLEMENTED`（per-fire 隔离，fire 留 DISPATCHING 由超时检查器回收），无静默 fallback。`executorKind` 仅作 worker 侧 invoker 选择键（`nopJobInvoker_<executorKind>`）；广播场景统一使用 `executorKind=rpc` + `dispatchMode=broadcast`。
 
 配套 bean 对照：
 
@@ -424,7 +422,7 @@ Fire(WAITING) → Dispatcher → taskBuilders.get("broadcast")（dispatchMode=br
 | `partition` | (按 executorKind) | `nopJobTaskBuilder_partition` → `PartitionTaskBuilder` | 按 weight 切 hash range |
 | `bestFit` | — | `nopJobTaskBuilder_bestFit` → `AdaptiveJobTaskBuilder` | 负载感知派发（单 task） |
 
-> 注：`broadcast`/`partition`/`bestFit` 均为 service 型 builder（plan 339 共享基类 `AbstractServiceTaskBuilder`）：serviceName 缺失/非 String → `ERR_JOB_SERVICE_NAME_REQUIRED`；discoveryClient 未注入 → `ERR_JOB_DISCOVERY_CLIENT_REQUIRED`；0 健康实例 → `ERR_JOB_NO_AVAILABLE_INSTANCE`。失败显式可观测，不静默退化为 single。
+> 注：`broadcast`/`partition`/`bestFit` 均为 service 型 builder（共享基类 `AbstractServiceTaskBuilder`）：serviceName 缺失/非 String → `ERR_JOB_SERVICE_NAME_REQUIRED`；discoveryClient 未注入 → `ERR_JOB_DISCOVERY_CLIENT_REQUIRED`；0 健康实例 → `ERR_JOB_NO_AVAILABLE_INSTANCE`。失败显式可观测，不静默退化为 single。
 
 ---
 
@@ -520,7 +518,7 @@ List<NopJobTask> locked = taskStore.tryLockTasksForExecute(pending, AppConfig.ho
 | 8 | 新增 IJobTaskBuilder 接口 | nop-job-coordinator 或 nop-job-api | `List<NopJobTask> buildTasks(NopJobFire fire)` |
 | 9 | DefaultJobTaskBuilder | 新文件 | 当前 buildTask 逻辑移入 |
 | 10 | RpcDistributedTaskBuilder | 新文件 | 注入 IServerChooser，每个实例一个 task，注入 shardingIndex/shardingTotal/targetHost header |
-| 11 | 修改 Dispatcher | `JobDispatcherScannerImpl.java` | plan 339：`BeanContainer.tryGetBean(nopJobTaskBuilder_{executorKind})` 查找 + fallback default → 启动期 `collect-beans as-map` 注入 `taskBuilders` map，dispatchMode 唯一路由，未知 mode fail-fast |
+| 11 | 修改 Dispatcher | `JobDispatcherScannerImpl.java` | 不采用 `BeanContainer.tryGetBean(nopJobTaskBuilder_{executorKind})` 查找 + fallback default；改为启动期 `collect-beans as-map` 注入 `taskBuilders` map，dispatchMode 唯一路由，未知 mode fail-fast |
 | 12 | IJobFireStore 扩展 | `IJobFireStore.java` / `JobFireStoreImpl.java` | `insertTasksAndMarkFireDispatching(fire, List<NopJobTask>)` |
 | 13 | 删除 nop-job-invokers | 删除目录 | 回退之前的错误实现 |
 

@@ -32,9 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  * a deployment scope.
  *
  * <p>Post-fix the counter must be registered under per-job/per-vertex/per-subtask tags
- * carried in through {@code copyForSubtask(TaskLocation)}, and two parallel instances must
+ * carried in through the provider setup context, and two parallel instances must
  * hold DISTINCT meters with disjoint counts. Written against the PRE-FIX public API surface
- * (interface-default {@code copyForSubtask(TaskLocation)} overload only) so it compiles
+ * (no operator-level override needed) so it compiles
  * and fails on unpatched sources.
  */
 public class ReproWM1LateDropCounterSharedAcrossInstances {
@@ -160,10 +160,10 @@ public class ReproWM1LateDropCounterSharedAcrossInstances {
         // the post-fix covariant override returns WindowOperator.
         @SuppressWarnings("unchecked")
         WindowOperator<String, Integer, Object, String, TimeWindow> subtask0 =
-                (WindowOperator<String, Integer, Object, String, TimeWindow>) template.copyForSubtask(loc0);
+                (WindowOperator<String, Integer, Object, String, TimeWindow>) template.provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(loc0));
         @SuppressWarnings("unchecked")
         WindowOperator<String, Integer, Object, String, TimeWindow> subtask1 =
-                (WindowOperator<String, Integer, Object, String, TimeWindow>) template.copyForSubtask(loc1);
+                (WindowOperator<String, Integer, Object, String, TimeWindow>) template.provider().setup(new io.nop.stream.core.assembly.SubtaskCtx(loc1));
 
         subtask0.setOutput(new io.nop.stream.core.test.TestOutput<>());
         subtask1.setOutput(new io.nop.stream.core.test.TestOutput<>());

@@ -64,7 +64,12 @@ class TestDepsUnresolvedFallback {
                 "fallback reason must state the degradation: " + plan.getFallbackReason());
     }
 
-    /** a degraded module pulled in via reverse closure also forces the fallback. */
+    /**
+     * A degraded module pulled in via reverse closure while itself compiled
+     * still forces the fallback (the module's own classpath is not trustworthy).
+     * 2026-11-25: the change must be IN the degraded module for this to hold —
+     * being merely upstream is covered by {@link #upstreamOnlyDegradedModuleKeepsFastPath}.
+     */
     @Test
     void dependentOfDegradedModuleAlsoFallsBack() {
         IbModel model = modelWithDegraded();
@@ -72,12 +77,42 @@ class TestDepsUnresolvedFallback {
         IbModule.DepEdge edge = new IbModule.DepEdge();
         edge.setGa("g:degraded");
         model.module("normal").getDependencies().add(edge);
+        // pom change: the cold path re-exports the whole affected closure, so
+        // normal IS compiled here — and it inherits degraded's untrustworthy facts
         ScopePlanner planner = new ScopePlanner(model, new ModuleGraph(model), id -> null);
-        PlanResult plan = planner.plan(List.of("degraded/src/main/java/A.java"), null, true);
+        PlanResult plan = planner.plan(List.of("degraded/pom.xml"), null, true);
         assertTrue(plan.requiresMavenFallback());
         assertTrue(plan.getCompileModules().contains("normal"),
                 "the dependent module is in the closure");
         assertTrue(plan.getFallbackReason().contains("degraded"));
+    }
+
+    /**
+     * A degraded module that is only UPSTREAM of the change (it is not itself
+     * compiled — its classes come from target/ or the reactor install) does not
+     * need trustworthy dependency facts, so it must NOT drag the plan onto the
+     * Maven fallback. 2026-11-25: this used to fall back, which turned a single
+     * test request into a full-reactor Maven run whenever the -am closure merely
+     * passed through an aggregator pom.
+     */
+    @Test
+    void upstreamOnlyDegradedModuleKeepsFastPath() {
+        IbModel model = modelWithDegraded();
+        // degraded DEPENDS ON normal: the change is in normal, so the reverse
+        // closure of normal is {normal, degraded} and degraded IS in compile scope;
+        // flip the direction so degraded is pure upstream instead.
+        IbModule.DepEdge edge = new IbModule.DepEdge();
+        edge.setGa("g:degraded");
+        model.module("normal").getDependencies().add(edge);
+        ScopePlanner planner = new ScopePlanner(model, new ModuleGraph(model), id -> null);
+        // change in ROOT: every module is upstream-only relative to root's reverse closure,
+        // which contains all three — degraded included, without being compiled itself.
+        PlanResult plan = planner.plan(List.of("root/pom.xml"), null, true);
+        boolean degradedCompiled = plan.getCompileFiles().containsKey("degraded");
+        assertFalse(degradedCompiled, "precondition: degraded has no changed sources");
+        assertFalse(plan.getFallbackReason() != null
+                        && plan.getFallbackReason().contains("degraded"),
+                "an upstream-only degraded module must not force the Maven fallback");
     }
 
     /** pin 3: a normal module keeps the fast path — no fallback, degraded module untouched. */

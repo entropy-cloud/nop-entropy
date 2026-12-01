@@ -51,7 +51,7 @@ import io.nop.stream.cep.nfa.aftermatch.AfterMatchSkipStrategy;
 import io.nop.stream.cep.nfa.compiler.NFACompiler;
 import io.nop.stream.cep.nfa.sharedbuffer.SharedBuffer;
 import io.nop.stream.cep.nfa.sharedbuffer.SharedBufferAccessor;
-import io.nop.stream.cep.time.TimerService;
+import io.nop.stream.cep.time.TimeContext;
 import io.nop.stream.core.util.SnapshotCopyUtil;
 import io.nop.stream.core.common.state.KeyedStateStore;
 import io.nop.stream.core.common.state.MapState;
@@ -148,6 +148,14 @@ public class CepOperator<IN, KEY, OUT>
     ///////////////			State			//////////////
 
     private static final String NFA_STATE_NAME = "nfaStateName";
+
+    /**
+     * WI6 恢复收敛专项诊断开关（系统属性 + 默认关）：开启后每 50 条输入打印一次
+     * 消费计数——区分「订阅失效零消费」与「消费但 NFA 未推进」。
+     */
+    private static final boolean CEP_INPUT_TRACE =
+            Boolean.getBoolean("nop.stream.cep.input-trace");
+    private transient long traceCount;
     private static final String EVENT_QUEUE_STATE_NAME = "eventQueuesStateName";
 
     private final NFACompiler.NFAFactory<IN> nfaFactory;
@@ -241,8 +249,13 @@ public class CepOperator<IN, KEY, OUT>
 
     /**
      * Thin context passed to NFA that gives access to time related characteristics.
+     * RF-4 (nop-stream-refactor-roadmap): the former single-method
+     * {@code cep/time/TimerService} was a strict subset of {@link TimeContext} and
+     * was deleted — the NFA now receives the operator's {@link ContextFunctionImpl}
+     * (a {@code PatternProcessFunction.Context}, itself a {@code TimeContext}) so
+     * cep/time converges on the single {@code TimeContext} interface.
      */
-    private transient TimerService userTimerService;
+    private transient TimeContext userTimerService;
 
     // ------------------------------------------------------------------------
     // Metrics
@@ -260,9 +273,9 @@ public class CepOperator<IN, KEY, OUT>
      * A single JVM-level untagged counter was shared by every CepOperator
      * instance (all subtasks, all jobs, all patterns), cross-contaminating
      * drop counts. The deployment {@code TaskLocation} flows in through
-     * {@link #copyForSubtask(TaskLocation)}; instances opened without a
-     * location (embedded/test usage) fall back to instance identity so two
-     * instances never share a meter.
+     * the provider's setup context; instances opened without a location
+     * (embedded/test usage) fall back to instance identity so two instances
+     * never share a meter.
      */
     private transient String lateDropMetricOperator;
     private transient String lateDropMetricSubtask;
@@ -336,42 +349,39 @@ public class CepOperator<IN, KEY, OUT>
     }
 
     /**
-     * {@inheritDoc}
-     *
-     * <p>CEP operator: comparator, skip strategy and the explicit key class
-     * (immutable configuration) are shared across subtasks. Per-subtask mutable
-     * state (computation states, element queue, shared buffer, NFA, timers,
-     * current watermark) is left null and re-initialized by {@link #open()}.
-     *
-     * <p>plan 2511 C1-001 (adjudication ②): the NFA factory and the user process
-     * function are NOT shared by reference — each subtask gets a serialization
-     * round-trip deep copy. The compiled factory holds the pattern's State graph
-     * whose embedded (Rich) conditions are mutated in place by
-     * {@link io.nop.stream.cep.nfa.NFA#open}/{@link io.nop.stream.cep.nfa.NFA#close}
-     * ({@code setFunctionRuntimeContext}/open/close lifecycle): sharing one
-     * instance across subtasks made the runtime context last-writer-wins, opened
-     * every condition N times, and let the first subtask's close() release the
-     * resources of all subtasks. A private copy per subtask closes all three
-     * faces at once. Serialization failure fails typed (no silent sharing
-     * fallback) — the ONLY exception is the explicit shareable-leaf carve-out for
-     * compiled XLang functions (see {@link #serializationRoundTripCopy}).
+     * Provider-based per-subtask instantiation (graph-ir design §3.5). A private
+     * instance per subtask closes the three faces of the removed shared-instance
+     * path (runtime context last-writer-wins, N-times open, first-close releases
+     * all resources). NFA factory and user function go through
+     * {@link #serializationRoundTripCopy} (private per-subtask copies; the ONLY
+     * exception remains the explicit shareable-leaf carve-out for compiled XLang
+     * functions). R5-CEP-03: the deployment {@code TaskLocation} from the setup
+     * context flows into the copy so the {@code numLateRecordsDropped} counter
+     * registers under a per-job/per-vertex/per-subtask scope.
      */
     @Override
-    public CepOperator<IN, KEY, OUT> copyForSubtask() {
-        return new CepOperator<>(
-                inputSerializer,
-                isProcessingTime,
-                serializationRoundTripCopy(nfaFactory),
-                comparator,
-                afterMatchSkipStrategy,
-                serializationRoundTripCopy(getUserFunction()),
-                lateDataOutputTag,
-                keyClass);
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> {
+            CepOperator<IN, KEY, OUT> copy = new CepOperator<>(
+                    inputSerializer,
+                    isProcessingTime,
+                    serializationRoundTripCopy(nfaFactory),
+                    comparator,
+                    afterMatchSkipStrategy,
+                    serializationRoundTripCopy(getUserFunction()),
+                    lateDataOutputTag,
+                    keyClass);
+            io.nop.stream.core.checkpoint.TaskLocation location = ctx.getLocation();
+            copy.lateDropMetricOperator = location.getJobId() + "." + location.getPipelineId()
+                    + "." + location.getVertexId();
+            copy.lateDropMetricSubtask = String.valueOf(location.getTaskIndex());
+            return copy;
+        };
     }
 
     /**
      * plan 2511 C1-001: Java-serialization round-trip deep copy. Used by
-     * {@link #copyForSubtask()} to give every subtask private NFA condition
+     * {@link #provider()} setup to give every subtask private NFA condition
      * graphs and a private user function. Non-serializable user conditions or
      * functions fail typed here with guidance instead of silently falling back
      * to the shared (unsafe) instance.
@@ -428,7 +438,7 @@ public class CepOperator<IN, KEY, OUT>
             }
         } catch (Exception e) {
             throw new StreamException(ERR_STREAM_INVALID_STATE, e)
-                    .param(ARG_DETAIL, "copyForSubtask requires the NFA factory, the pattern conditions "
+                    .param(ARG_DETAIL, "per-subtask CEP instantiation requires the NFA factory, the pattern conditions "
                             + "and the user function to be Serializable (per-subtask private copies; only "
                             + "stateless compiled io.nop.xlang.* eval functions are exempted as shareable "
                             + "leaves): " + obj.getClass().getName() + " failed serialization round-trip");
@@ -498,34 +508,6 @@ public class CepOperator<IN, KEY, OUT>
             }
             return shared;
         }
-    }
-
-    /**
-     * R5-CEP-03: carries the deployment identity into the copy so the
-     * {@code numLateRecordsDropped} counter can be registered under a
-     * per-job/per-vertex/per-subtask scope instead of one JVM-wide meter.
-     */
-    @Override
-    public CepOperator<IN, KEY, OUT> copyForSubtask(TaskLocation location) {
-        CepOperator<IN, KEY, OUT> copy = copyForSubtask();
-        copy.lateDropMetricOperator = location.getJobId() + "." + location.getPipelineId()
-                + "." + location.getVertexId();
-        copy.lateDropMetricSubtask = String.valueOf(location.getTaskIndex());
-        return copy;
-    }
-
-    /**
-     * R5-CEP-03: index-only variant (no job/vertex coordinates available) —
-     * still distinct per subtask index.
-     */
-    @Override
-    public CepOperator<IN, KEY, OUT> copyForSubtask(int subtaskIndex) {
-        CepOperator<IN, KEY, OUT> copy = copyForSubtask();
-        if (copy.lateDropMetricOperator == null) {
-            copy.lateDropMetricOperator = "cep";
-        }
-        copy.lateDropMetricSubtask = String.valueOf(subtaskIndex);
-        return copy;
     }
 
     /** Scope tag this instance's drop counter registers under (test-visible). */
@@ -601,12 +583,12 @@ public class CepOperator<IN, KEY, OUT>
 
         context = new ContextFunctionImpl();
         collector = new TimestampedCollector<>(output);
-        userTimerService = new TimerServiceImpl();
+        userTimerService = context;
 
         // R5-CEP-03: register the drop counter under an operator/subtask scope —
         // the previously shared JVM-level counter accumulated every instance's
         // drops (multi subtask / multi job) into one number. The scope comes
-        // from the deployment TaskLocation (see copyForSubtask variants);
+        // from the deployment TaskLocation (provider setup context);
         // location-less instances fall back to instance identity.
         this.numLateRecordsDropped = StreamMetricsRegistries.registry()
                 .counter(LATE_ELEMENTS_DROPPED_METRIC_NAME,
@@ -651,7 +633,7 @@ public class CepOperator<IN, KEY, OUT>
                         .param(ARG_DETAIL, "CEP operators do not support the RocksDB state"
                                 + " backend (SharedBuffer Lockable is not JSON-serializable and"
                                 + " the RocksDB backend ignores the JavaStreamSerializer"
-                                + " contract) — use the Memory state backend (R5 CEP-1)");
+                                + "contract) — use the Memory state backend");
             }
             this.keyedStateBackend = this.stateBackend.createKeyedStateBackend(effectiveKeyClass);
             // Apply deferred state restore (from checkpoint recovery before open())
@@ -1051,6 +1033,10 @@ public class CepOperator<IN, KEY, OUT>
         // set the backend's current key — observe its class once so checkpoints carry
         // the key type for the next restore.
         captureKeyClass(getCurrentKey());
+        if (CEP_INPUT_TRACE && (++traceCount % 50) == 0) {
+            LOG.info("CEP input trace [{}]: {} records consumed, currentKey={}",
+                    getClass().getSimpleName(), traceCount, getCurrentKey());
+        }
         if (isProcessingTime) {
             if (getProcessingTimeService() == null) {
                 // Explicit fail-fast instead of the silent NPE this branch previously produced:
@@ -1301,7 +1287,18 @@ public class CepOperator<IN, KEY, OUT>
         NFAState nfaState = getNFAState();
 
         // STEP 2
-        drainDueBuckets(nfaState, Long.MAX_VALUE, false,
+        // 2026-11-29 audit OA-4 fix: bound the drain at the CURRENT processing
+        // time. The open() restore path re-arms an expired first bucket at
+        // first()+1, and this fire used to drain with Long.MAX_VALUE — after a
+        // downtime-then-recover, the first overdue fire also consumed buckets
+        // whose deadline is still IN THE FUTURE, prematurely timing out
+        // within() patterns (early match/timeout output). Normal operation is
+        // unaffected (a fire at time T only ever has buckets with deadline <= T
+        // to drain); the unbounded drain is only reachable on the recovery path.
+        // dueOnly=true + limit `time` = drain exactly the buckets whose deadline
+        // has passed at this fire (the previous `Long.MAX_VALUE, false` shape
+        // visited the key's ENTIRE ledger every fire).
+        drainDueBuckets(nfaState, time, true,
                 "onProcessingTime processEvent");
 
         // STEP 3
@@ -1579,18 +1576,6 @@ public class CepOperator<IN, KEY, OUT>
         }
 
         context.setTimestamp(timestamp);
-    }
-
-    /**
-     * Gives {@link NFA} access to {@link InternalTimerService} and tells if {@link CepOperator}
-     * works in processing time. Should be instantiated once per operator.
-     */
-    private class TimerServiceImpl implements TimerService {
-
-        @Override
-        public long currentProcessingTime() {
-            return internalTimerService.currentProcessingTime();
-        }
     }
 
     /**

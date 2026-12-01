@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import io.nop.core.initialize.CoreInitialization;
@@ -70,7 +71,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *     -Dsurefire.failIfNoSpecifiedTests=false
  * </pre>
  */
-@EnabledIfSystemProperty(named = "nop.stream.test.multi-jvm.enabled", matches = "true")
+@ExtendWith(io.nop.stream.fraud.scenario.MultiJvmGate.class)
 class TestS1MultiJvmE2E {
 
     private static final long RECOVERY_TIMEOUT_MS = 120_000L;
@@ -125,6 +126,14 @@ class TestS1MultiJvmE2E {
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_S1_EVENTS_FILE + "=" + eventsFile);
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_S1_EMIT_DELAY + "=" + EMIT_DELAY_MS);
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_S1_LINGER + "=800");
+        // WI6 gating fix (plan 2591): the kill drill must fire MID-RUN. The old
+        // bounded fixture drained the pipeline ~10s after start, so by kill time
+        // every subtask was COMPLETED — coordinator stall/liveness paths exempt
+        // completed tasks and the same-node restart renewed its lease, so no
+        // recovery (and no fencing rotation) could ever trigger. The hold-open
+        // window keeps the tasks alive (emitting frank noise, offset untouched)
+        // until the cluster teardown cancels them.
+        cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_S1_HOLD_OPEN + "=600000");
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_CHECKPOINT_INTERVAL + "=400");
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_CHECKPOINT_TIMEOUT + "=30000");
         cluster.withCoordinatorArg(DistributedScenarioSupport.KEY_MAX_RETAINED + "=5");
@@ -182,6 +191,12 @@ class TestS1MultiJvmE2E {
 
             // C1: kill a REAL TaskManager process (SIGTERM).
             assertTrue(cluster.killTaskManager("tm-1"), "killTaskManager(tm-1) must succeed");
+            // WI6 gating fix (plan 2591): the replacement TM must come up AFTER the
+            // coordinator has detected the node failure and rotated the fencing
+            // epoch — an immediate same-node-id restart renews the lease/heartbeat
+            // and masks the death entirely (S2's green ordering: kill → wait for
+            // rotation → restart).
+            waitForEpochRotation(cluster, initialFencingEpoch, RECOVERY_TIMEOUT_MS);
             cluster.restartTaskManager("tm-1");
 
             // Fencing observable: the recovery rotation must produce a STRICTLY

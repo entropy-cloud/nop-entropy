@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import static io.nop.stream.core.connector.registry.ConnectorParamKind.INT;
 import static io.nop.stream.core.connector.registry.ConnectorParamKind.OBJECT;
 import static io.nop.stream.core.connector.registry.ConnectorParamKind.STRING;
 
@@ -60,10 +61,14 @@ public final class KafkaSourceConnectorFactory implements IStreamSourceFunctionF
                             "cold-start position: earliest (default) | latest — restored jobs always "
                                     + "resume from checkpointed offsets", false,
                             List.of("earliest", "latest"), null),
-                    ConnectorParamDescriptor.optional("rateLimitRowsPerSecond", STRING,
+                    // 2026-11-29 audit DA-F3 fix: INT kind (aligned with the file
+                    // source's same-name params) so the declaration-face field
+                    // validation parses the value — the STRING kind deferred
+                    // parse errors to factory construction time.
+                    ConnectorParamDescriptor.optional("rateLimitRowsPerSecond", INT,
                             "poll-batch rows-per-second throttle (0/default = unlimited; negative "
                                     + "rejected typed; rate limiting IS backpressure — poll blocks)"),
-                    ConnectorParamDescriptor.optional("rateLimitBytesPerSecond", STRING,
+                    ConnectorParamDescriptor.optional("rateLimitBytesPerSecond", INT,
                             "poll-batch bytes-per-second throttle (0/default = unlimited)")))
             .maturity(ConnectorMaturity.PRODUCTION)
             .build();
@@ -98,23 +103,18 @@ public final class KafkaSourceConnectorFactory implements IStreamSourceFunctionF
     }
 
     private long readPositiveOrZero(StreamConnectorConfig config, String name) {
-        String raw = config.getString(name);
-        if (raw == null || raw.isEmpty()) {
+        // 2026-11-29 audit DA-F3 fix: the descriptor now declares INT kind, so
+        // parseability is checked at the declaration face; the factory reads the
+        // typed value and enforces the positivity contract.
+        Integer v = config.getInt(name);
+        if (v == null) {
             return 0L;
-        }
-        long v;
-        try {
-            v = Long.parseLong(raw);
-        } catch (NumberFormatException nfe) {
-            throw new StreamException(io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG)
-                    .param("argName", name)
-                    .param("detail", name + " must be a number, got: " + raw);
         }
         if (v < 0) {
             throw new StreamException(io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG)
                     .param("argName", name)
                     .param("detail", name + " must not be negative, got: " + v);
         }
-        return v;
+        return v.longValue();
     }
 }

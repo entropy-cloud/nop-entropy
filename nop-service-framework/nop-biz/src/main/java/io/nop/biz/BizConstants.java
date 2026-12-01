@@ -37,7 +37,7 @@ public interface BizConstants {
 
 
     String FILE_EXT_XBIZ = "xbiz";
-    String DEFAULT_WORK_EXECUTOR_NAME = "defaultWorkExecutor";
+    String DEFAULT_WORK_EXECUTOR_NAME = "nopDefaultWorkExecutor";
 
     String ATTR_REQUEST = "request";
 

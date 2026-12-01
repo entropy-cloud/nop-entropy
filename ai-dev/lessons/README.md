@@ -32,4 +32,6 @@
 | 17 | [17-full-regression-three-artifacts.md](17-full-regression-three-artifacts.md) | 全量回归三重假象：陈旧 ~/.m2 工件、fail-fast 截断与被硬配置压制的 ignore 开关 | 2026-10-10 |
 | 18 | [18-governance-text-replace-silent-noop.md](18-governance-text-replace-silent-noop.md) | 治理文本的静默替换失配：python replace 无断言等于没做 | 2026-10-10 |
 | 20 | [20-cra-campaign-process-discipline.md](20-cra-campaign-process-discipline.md) | CRA campaign 过程纪律——门禁复跑、独立审计边界与构建归因 | 2026-11-12 |
+| 21 | [21-diagnostic-flags-not-passthrough.md](21-diagnostic-flags-not-passthrough.md) | 诊断开关三层不穿透：常驻服务/子 JVM/test-jar 各一道墙，用仓内可见的显式开关 | 2026-11-29 |
+| 22 | [22-e3-cleanup-regression.md](22-e3-cleanup-regression.md) | E3 修复引入回归："两分支相同"的 dead conditional 可能是不动点循环的推进保证 | 2026-11-29 |
 | 19 | [19-doc-ssot-and-evidence-first.md](19-doc-ssot-and-evidence-first.md) | 大任务先建证据底账，文档只写链接不写副本 | 2026-10-18 |

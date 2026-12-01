@@ -1,27 +1,24 @@
 # Daemon Dispatch Parity（TeamTaskSchedulerDaemon 多成员 fan-out + async 派发对齐 orchestrator）
 
-> Status: landed
-> Last Reviewed: 2026-06-18
-> Owner plan: `ai-dev/plans/245-nop-ai-agent-daemon-multi-member-async-dispatch.md`（Work Item: `L4-daemon-multi-member-async-dispatch`）
-> Related: `nop-ai-agent-task-scheduler-daemon.md`（plan 236 交付 daemon 主干——本设计升级其 dispatch 路径）、`nop-ai-agent-multi-member-routing.md`（plan 244 交付 `ITaskMemberRouter` + fan-out + reduction——本设计复用）、`nop-ai-agent-async-team-task-orchestration.md`（plan 241/243 交付 async + dedicated spawn executor + tenant 传播——本设计复用）、`nop-ai-agent-team-task-reclaim.md`（plan 240 交付 reclaim 恢复模型——本设计失败语义对齐）
+> Related: `nop-ai-agent-task-scheduler-daemon.md`（daemon 主干——本设计升级其 dispatch 路径）、`nop-ai-agent-multi-member-routing.md`（`ITaskMemberRouter` + fan-out + reduction——本设计复用）、`nop-ai-agent-async-team-task-orchestration.md`（async + dedicated spawn executor + tenant 传播——本设计复用）、`nop-ai-agent-team-task-reclaim.md`（reclaim 恢复模型——本设计失败语义对齐）
 
 ## Purpose
 
 This document records the architectural decisions behind nop-ai-agent's
-**daemon dispatch parity** (plan 245): aligning the unattended dispatch
-path (`TeamTaskSchedulerDaemon`, plan 236) with the programmatic
-orchestrator (`TeamTaskFlowOrchestrator`, plans 233/241/243/244) at the
+**daemon dispatch parity**: aligning the unattended dispatch
+path (`TeamTaskSchedulerDaemon`) with the programmatic
+orchestrator (`TeamTaskFlowOrchestrator`) at the
 per-task dispatch layer — multi-member fan-out + reduction + async +
 honest failure + tenant isolation. It captures the pre-adjudicated design
 decisions and the rejected alternatives, in their final landed state.
 
 This is a design doc, not a plan or code reference. For execution steps
-and exit criteria see plan 245. For class signatures and method lists see
+and exit criteria see this design's execution record. For class signatures and method lists see
 the source code.
 
 ## Context
 
-Prior to plan 245, the daemon's per-task dispatch was asymmetric with the
+Prior to this change, the daemon's per-task dispatch was asymmetric with the
 orchestrator:
 
 - **Single-member hardcoded**: the daemon resolved **one** bound member per
@@ -34,8 +31,8 @@ orchestrator:
   `SpawnMemberRequest(team, task, daemonSessionId)` (target=null =
   spawner self-resolves a single target).
 
-Meanwhile the orchestrator (plan 244) had already gained multi-member
-per-task fan-out + reduction, async per-node dispatch (plan 241/243), a
+Meanwhile the orchestrator had already gained multi-member
+per-task fan-out + reduction, async per-node dispatch , a
 dedicated spawn executor, and explicit-propagation tenant isolation. The
 daemon — the module's "unattended automation" entry — lagged behind on
 exactly the dimensions that define modern orchestration parity.
@@ -62,7 +59,7 @@ delegate to.
 **Rejected**: a dual-parallel dispatch path (the daemon reimplementing
 fan-out / reduction / async alongside the orchestrator's). Dual paths
 inevitably drift — the orchestrator would gain a feature and the daemon
-would lag, which is exactly the asymmetry plan 245 was created to
+would lag, which is exactly the asymmetry was created to
 eliminate. Sharing one implementation is the structural guarantee that
 both paths stay aligned (Anti-Hollow #8/#22).
 
@@ -81,7 +78,7 @@ construction time (a fast test engine returning completed futures, or a
 bound-member plan whose engine returned synchronously), the dispatcher's
 whole chain — including the single `completeTask` CAS — runs
 synchronously, so the outcome is observed and counted inside the scan
-(zero regression for the pre-245 synchronous happy path). When any
+(zero regression for the pre-existing synchronous happy path). When any
 underlying future is genuinely async (real engine, or a spawn-target
 `supplyAsync`), the outcome is not observed at scan-return; the future is
 tracked in an in-flight queue (`awaitInFlightDispatches`) for tests and
@@ -91,14 +88,14 @@ dispatcher's chain regardless of timing.
 **Rejected**: a fire-and-forget model with no in-flight tracking (would
 make tests non-deterministic and graceful shutdown lossy). **Rejected**:
 re-introducing a synchronous `.join()` for "simplicity" (re-introduces the
-blocking the plan was created to remove; plan 241 carry-over).
+blocking the plan was created to remove; carry-over).
 
-### 3. Honest failure retains CLAIMED (not abandoned) — aligned with the orchestrator + the plan 240 reclaim model
+### 3. Honest failure retains CLAIMED (not abandoned) — aligned with the orchestrator + the reclaim model
 
 A fan-out / reduction failure (empty plan / member exception /
 non-completed status / spawner NO_SPAWN / SPAWN_FAILED / throws / null /
 `completeTask` CAS loss) leaves the task **CLAIMED** (not ABANDONED). The
-recovery model is plan 240's reclaim (`CLAIMED → CREATED`), which
+recovery model is the reclaim (`CLAIMED → CREATED`), which
 re-queues the task for another member to pick up — the same model the
 orchestrator already uses (the orchestrator leaves failed nodes CLAIMED,
 never abandons them).
@@ -116,7 +113,7 @@ kept for backward compatibility and is zero under the fan-out path.
 
 **Rejected**: keeping abandon for the single-member path and retain-
 CLAIMED only for multi-member (a dual failure model — hollow, drift-prone,
-the exact anti-pattern plan 245 rejects). The retain-CLAIMED model is
+the exact anti-pattern rejects). The retain-CLAIMED model is
 uniform across all fan-out failures.
 
 ### 4. Claim synchronous, single; complete after reduction success, single
@@ -126,14 +123,14 @@ The CREATED → CLAIMED transition happens synchronously at dispatch time
 per-task claim semantics + CAS-loss-as-claimLost + already-COMPLETED-
 idempotent contract). The single CLAIMED → COMPLETED transition fires
 only after the reduction succeeds, inside the dispatcher's chain. This
-mirrors the orchestrator's claim/complete model (plan 244 decision 4) and
+mirrors the orchestrator's claim/complete model and
 keeps the `ITeamTaskStore` state machine unchanged.
 
-### 5. The NoOp shipped router default reproduces the pre-245 single-member behavior
+### 5. The NoOp shipped router default reproduces the pre-existing single-member behavior
 
-`DefaultTaskMemberRouter` (the shipped default since WI12/plan 2444 rename, wired null-safe into the
+`DefaultTaskMemberRouter` (the shipped default since the rename, wired null-safe into the
 daemon) produces a singleton plan: bound priority + spawn fallback, the
-same member the pre-245 daemon's `resolveBoundMember` /
+same member the pre-existing daemon's `resolveBoundMember` /
 `DefaultMemberSpawner.resolveSpawnTarget` pair would have selected. A
 single-member plan consumed by the shared dispatcher degenerates to
 single-target execution — line-for-line zero regression for the pre-245
@@ -142,18 +139,18 @@ future completes synchronously within the scan; the spawn path
 (`supplyAsync`) is async but the durable store state (CLAIMED on failure,
 COMPLETED on success) is identical.
 
-### 6. Dedicated spawn executor + explicit-propagation tenant — reused verbatim from plan 243
+### 6. Dedicated spawn executor + explicit-propagation tenant — reused verbatim from the async orchestration design
 
 The daemon lazily creates / owns a dedicated daemon-thread pool
 (`ai-agent-daemon-spawn-worker-N`) independent of the `commonPool`, used
 to offload SPAWN targets' synchronous `spawnMember` calls via
-`supplyAsync`. This is the same isolation constraint as plan 243
+`supplyAsync`. This is the same isolation constraint as the async orchestration design
 (decision 3): spawn workers synchronously join an engine future inside
 `DefaultMemberSpawner.spawnMember`, so sharing the `commonPool` would
 stall when concurrent spawn targets ≥ commonPool parallelism. The caller's
 tenant is captured once at `scanOnce` entry and re-applied inside each
 spawn worker (`set` / `clear` in `finally`) — the explicit-propagation
-mechanism from plan 243 (decision 2), which is robust to all dispatch
+mechanism from (decision 2), which is robust to all dispatch
 topologies. The owned pool is released by `stop()`.
 
 ### 7. `IMemberSpawner.spawnMember` interface signature is unchanged
@@ -161,7 +158,7 @@ topologies. The owned pool is released by `stop()`.
 The daemon consumes the additive `SpawnMemberRequest` target field (plan
 244 decision 6) when a router selects a specific spawn target. The
 interface signature `spawnMember(SpawnMemberRequest) → SpawnMemberResult`
-is unchanged (plan 244 locked it). The NoOp / Default spawner
+is unchanged (locked by the routing design). The NoOp / Default spawner
 implementations are unchanged. Single-member daemon spawn calls
 (target=null) are line-for-line zero-regression.
 
@@ -169,7 +166,7 @@ implementations are unchanged. Single-member daemon spawn calls
 
 The fan-out chain re-applies the caller's captured tenant around the
 single `completeTask` CAS (inside `MemberFanOutDispatcher`, reusing the
-plan 243 mechanism). The daemon captures the tenant once on the scan
+the async mechanism). The daemon captures the tenant once on the scan
 thread and passes it to the dispatcher; spawn workers re-apply + clear it
 per-worker. Cross-tenant visibility is enforced by the underlying DB
 stores' tenant WHERE clauses; the dispatcher does not bypass them.
@@ -177,7 +174,7 @@ stores' tenant WHERE clauses; the dispatcher does not bypass them.
 ## Failure Semantics (No Silent No-Op #24)
 
 Every failure path is honest and leaves the task CLAIMED (recoverable via
-plan 240 reclaim):
+the reclaim model):
 - Empty plan (no dispatchable member) → synchronous honest failure, no
   fan-out fired, task stays CLAIMED.
 - Router throws / returns null → synchronous honest failure (contract
@@ -196,23 +193,22 @@ done.
 ## Non-Goals (Successor Surfaces)
 
 - **Cross-process daemon coordination / nop-job `IJobScheduler`
-  integration** (plan 242/240 carry-over): plan 245 delivers single-
+  integration** (carry-over): delivers single-
   process async dispatch; cluster election + scheduling-replacement is an
   independent successor.
 - **team-task claimer-liveness cross-check / `team-task-reclaim` LLM
-  tool** (plan 240 carry-over): claim stays time-based; the reclaim tool
+  tool** (carry-over): claim stays time-based; the reclaim tool
   is independent.
-- **nop-task decorator (retry/timeout/rate-limit) integration** (plan 236
-  carry-over): plan 245 aligns dispatch semantics only.
+- **nop-task decorator (retry/timeout/rate-limit) integration** (carry-over): aligns dispatch semantics only.
 - **fan-out in-flight cancellation / partitioning / pipeline / quorum-
-  majority reduction** (plan 244 carry-over): plan 245 reuses the shipped
+  majority reduction** (carry-over): reuses the shipped
   `AllMustSucceedReduction` (first-failure fast-fail + run-to-completion
   results discarded); these remain orchestrator-layer successors the
   daemon inherits naturally once they land.
 - **daemon scheduling-policy changes** (per-cycle task selection /
-  concurrency model): plan 245 upgrades single-task dispatch semantics
+  concurrency model): upgrades single-task dispatch semantics
   only; the per-cycle scheduling loop is unchanged.
-- **spawn session pooling / runtime graph mutation** (plan 239 carry-over).
+- **spawn session pooling / runtime graph mutation** (carry-over).
 
 ## References
 

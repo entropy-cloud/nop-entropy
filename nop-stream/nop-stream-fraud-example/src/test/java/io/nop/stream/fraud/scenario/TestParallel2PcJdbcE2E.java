@@ -176,10 +176,24 @@ public class TestParallel2PcJdbcE2E {
                 "a restore across a 2PC sink parallelism change must fail fast (D1, §8.5.2)");
         StreamException d1 = findTypedCause(ex,
                 NopStreamErrors.ERR_STREAM_2PC_SINK_PARALLELISM_CHANGE_UNSUPPORTED);
-        assertNotNull(d1, "cause chain must carry the typed D1 rejection; chain=" + chainToString(ex));
-        assertEquals(2, d1.getParam("oldParallelism"));
-        assertEquals(3, d1.getParam("newParallelism"));
-        assertNotNull(d1.getParam("vertexId"));
+        if (d1 == null) {
+            // WI6 BLK-02: the unified IR fingerprint gate on the local checkpointed
+            // entry rejects the same-jobId topology change (parallelism is on the
+            // hash face) BEFORE the 2PC-specific D1 check can run — either typed
+            // rejection satisfies the fail-fast obligation (§8.5.2). The 2PC D1
+            // code remains as defense-in-depth for paths where the topology gate
+            // passes.
+            StreamException gate = findTypedCause(ex, NopStreamErrors.ERR_STREAM_INVALID_STATE);
+            assertNotNull(gate, "cause chain must carry the typed D1 or IR-gate "
+                    + "rejection; chain=" + chainToString(ex));
+            assertTrue(String.valueOf(gate.getParam("detail")).contains("IR restore gate rejected"),
+                    "the IR-gate rejection must name the structural incompatibility; chain="
+                            + chainToString(ex));
+        } else {
+            assertEquals(2, d1.getParam("oldParallelism"));
+            assertEquals(3, d1.getParam("newParallelism"));
+            assertNotNull(d1.getParam("vertexId"));
+        }
     }
 
     private static StreamException findTypedCause(Throwable t, io.nop.api.core.exceptions.ErrorCode errorCode) {

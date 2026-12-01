@@ -65,7 +65,7 @@ class TestScaleDownPerKeyStateGuard {
         StreamException e = assertThrows(StreamException.class, () ->
                 RescaleStateAssembler.buildRescaledTaskState(VERTEX, 0, newRange,
                         java.util.Arrays.asList(loc(0), loc(1)), 1, 2, 4, lookupOf(states), planOf(loc(0), loc(1))));
-        assertTrue(String.valueOf(e.getParam("detail")).contains("R5 WIN-2/WIN-4"),
+        assertTrue(String.valueOf(e.getParam("detail")).contains("per-key auxiliary"),
                 () -> "scale-down guard must carry WIN guidance: " + e.getParam("detail"));
     }
 
@@ -105,7 +105,7 @@ class TestScaleDownPerKeyStateGuard {
         Map<TaskLocation, TaskStateSnapshot> states = new LinkedHashMap<>();
         states.put(loc(0), snapshotWithOperatorStates(7L, 0, "operator-0-internal-timers"));
         states.put(loc(1), snapshotWithOperatorStates(7L, 1, "operator-1-internal-timers"));
-        assertScaleDownRejected(states, "R5 WIN-2/WIN-4");
+        assertScaleDownRejected(states, "per-key auxiliary");
     }
 
     @Test
@@ -115,7 +115,7 @@ class TestScaleDownPerKeyStateGuard {
         // KR-09/REG-05 miss.
         states.put(loc(0), snapshotWithOperatorStates(7L, 0, "operator-0-process-internal-timers"));
         states.put(loc(1), snapshotWithOperatorStates(7L, 1, "operator-1-process-internal-timers"));
-        assertScaleDownRejected(states, "R5 WIN-2/WIN-4");
+        assertScaleDownRejected(states, "per-key auxiliary");
     }
 
     @Test
@@ -125,7 +125,7 @@ class TestScaleDownPerKeyStateGuard {
                 "operator-0-equi-join-buffer", "operator-0-over-window-buffer"));
         states.put(loc(1), snapshotWithOperatorStates(7L, 1,
                 "operator-1-equi-join-buffer", "operator-1-over-window-buffer"));
-        assertScaleDownRejected(states, "R5 WIN-2/WIN-4");
+        assertScaleDownRejected(states, "per-key auxiliary");
     }
 
     @Test

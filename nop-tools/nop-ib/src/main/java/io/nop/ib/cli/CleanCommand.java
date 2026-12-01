@@ -23,6 +23,12 @@ import java.util.Set;
  * a cleaned module must not serve a cached green or an index-derived selection
  * afterwards (I2: products missing → state invalid).
  *
+ * <p>Selection (2026-11-25 fix): {@code -pl <modules>} selects explicitly;
+ * {@code --paths <files>} selects the modules owning the paths — an unmappable
+ * path is a usage error, never a silent full clean. The old binary ignored
+ * {@code --paths} for clean entirely, so {@code clean --paths X.java} fell
+ * through to the no-selection default and wiped the whole reactor.
+ *
  * <p>Wave 11: concurrency is controlled in-process (service lane / CLI single
  * invocation); no file lock. Requires a fresh model (modules are enumerated from it); a stale model is an
  * explicit usage error pointing at {@code nop-ib model refresh}, never a
@@ -34,6 +40,11 @@ public final class CleanCommand {
 
     public static int clean(IbEngine engine, String plModules, boolean json,
                             java.io.PrintStream out, java.io.PrintStream err) {
+        return clean(engine, plModules, java.util.List.of(), json, out, err);
+    }
+
+    public static int clean(IbEngine engine, String plModules, List<String> paths,
+                            boolean json, java.io.PrintStream out, java.io.PrintStream err) {
         IbModel model = engine.model();
         String stale = engine.stalenessReason();
         if (stale != null) {
@@ -42,8 +53,15 @@ public final class CleanCommand {
             return Commands.EXIT_USAGE;
         }
 
+        boolean hasPl = plModules != null && !plModules.isBlank();
+        boolean hasPaths = paths != null && !paths.isEmpty();
+        if (hasPl && hasPaths) {
+            err.println("usage error: clean accepts either -pl <modules> or --paths <files>, not both");
+            return Commands.EXIT_USAGE;
+        }
+
         Set<String> moduleIds = new LinkedHashSet<>();
-        if (plModules != null && !plModules.isBlank()) {
+        if (hasPl) {
             for (String raw : plModules.split(",")) {
                 String id = raw.trim();
                 if (id.startsWith(":"))
@@ -53,6 +71,20 @@ public final class CleanCommand {
                     return Commands.EXIT_USAGE;
                 }
                 moduleIds.add(id);
+            }
+        } else if (hasPaths) {
+            for (String raw : paths) {
+                if (raw == null || raw.isBlank())
+                    continue;
+                java.nio.file.Path abs = engine.getRepoRoot().resolve(raw).normalize();
+                String rel = engine.getRepoRoot().relativize(abs).toString();
+                IbModule owner = model.moduleForPath(rel);
+                if (owner == null) {
+                    err.println("usage error: cannot map path to a reactor module: " + raw
+                            + " — clean would have silently wiped the whole reactor; refusing");
+                    return Commands.EXIT_USAGE;
+                }
+                moduleIds.add(owner.getArtifactId());
             }
         } else {
             for (IbModule m : model.getModules())

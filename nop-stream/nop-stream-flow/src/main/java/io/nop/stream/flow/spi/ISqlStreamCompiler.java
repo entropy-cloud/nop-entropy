@@ -53,47 +53,34 @@ public interface ISqlStreamCompiler {
      *                 windowed-aggregate path, same rule as {@link #compileSql})
      * @param fieldLateness the declared {@code <field lateness>} values in millis;
      *                      only the TUMBLE time column's value is honored
-     * @return the fragment model XML text
+     * @return the fragment model XNode
      * @throws io.nop.stream.core.exceptions.StreamException on any compile failure
      */
-    String compileTransform(String sql, Map<String, String> schema, StreamEmitMode emit,
-                            Map<String, Long> fieldLateness);
+    io.nop.core.lang.xml.XNode compileTransformNode(String sql, Map<String, String> schema,
+                                                    StreamEmitMode emit,
+                                                    Map<String, Long> fieldLateness);
 
     /**
-     * Compiles one SQL query into a complete stream-model XML string.
-     *
-     * @param sql      the SQL text declared by the {@code <sql><source>} body
-     * @param schema   the SQL-side self-carried schema (column name → D7 managed type
-     *                 name); never null, may be empty
-     * @param sinkBean the declared {@code sinkBean} attribute — the compiler appends
-     *                 the sink declaration and edge so the product is executable
-     * @param emit     the declared {@code <sql emit>} attribute (WI37/D11 two-tier
-     *                 emit); never null after the xdef default (CLOSE) is applied —
-     *                 {@code UPDATE} is only legal for windowed aggregate queries
-     * @param fieldLateness the declared {@code <field lateness>} values in millis
-     *                      (WI25/Q1: time-column lateness annotation); empty when no
-     *                      field declares lateness — only the TUMBLE time column's
-     *                      value is honored, other columns fail fast
-     * @return the model XML text
-     * @throws io.nop.stream.core.exceptions.StreamException on any compile failure
-     *                                                        (unsupported construct,
-     *                                                        schema violation, ...)
+     * WI9: node-form model compilation — the PRIMARY SPI surface (see
+     * {@link #compileTransformNode}).
      */
-    String compileSql(String sql, Map<String, String> schema, String sinkBean, StreamEmitMode emit,
-                      Map<String, Long> fieldLateness);
+    io.nop.core.lang.xml.XNode compileSqlNode(String sql, Map<String, String> schema,
+                                              String sinkBean, StreamEmitMode emit,
+                                              Map<String, Long> fieldLateness);
 
     /**
-     * WI37 compatibility overload: providers that only know the legacy CLOSE behavior
-     * may keep implementing the three-argument form; the emitted mode is then CLOSE.
+     * WI37 convenience overload: CLOSE emit without per-field lateness — the
+     * XML-text form of {@link #compileSqlNode}.
      */
     default String compileSql(String sql, Map<String, String> schema, String sinkBean) {
-        return compileSql(sql, schema, sinkBean, StreamEmitMode.CLOSE, java.util.Collections.emptyMap());
+        return compileSqlNode(sql, schema, sinkBean, StreamEmitMode.CLOSE, java.util.Collections.emptyMap()).xml();
     }
 
     /**
-     * WI37 compatibility overload: emit without per-field lateness.
+     * WI37 convenience overload: emit without per-field lateness — the XML-text
+     * form of {@link #compileSqlNode}.
      */
     default String compileSql(String sql, Map<String, String> schema, String sinkBean, StreamEmitMode emit) {
-        return compileSql(sql, schema, sinkBean, emit, java.util.Collections.emptyMap());
+        return compileSqlNode(sql, schema, sinkBean, emit, java.util.Collections.emptyMap()).xml();
     }
 }

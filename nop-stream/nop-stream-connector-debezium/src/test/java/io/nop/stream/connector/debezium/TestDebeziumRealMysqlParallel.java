@@ -242,8 +242,8 @@ class TestDebeziumRealMysqlParallel {
         DebeziumCdcSourceFunction template = new DebeziumCdcSourceFunction(config);
         template.validateParallelism(2);
 
-        DebeziumCdcSourceFunction s0 = (DebeziumCdcSourceFunction) template.copyForSubtask(0);
-        DebeziumCdcSourceFunction s1 = (DebeziumCdcSourceFunction) template.copyForSubtask(1);
+        DebeziumCdcSourceFunction s0 = (DebeziumCdcSourceFunction) template.forSubtaskIndex(0);
+        DebeziumCdcSourceFunction s1 = (DebeziumCdcSourceFunction) template.forSubtaskIndex(1);
         assertEquals("real-mysql-layerB-0", s0.instanceConnectorNameForTest());
         assertEquals("real-mysql-layerB-1", s1.instanceConnectorNameForTest());
         assertNotEquals(s0.routedIncludeListForTest(), s1.routedIncludeListForTest(),

@@ -104,6 +104,11 @@ public class JdbcClusterRegistry implements ClusterRegistry {
 
     @Override
     public void registerNode(String nodeId, String endpoint, int capacity) {
+        registerNode(nodeId, endpoint, capacity, "");
+    }
+
+    @Override
+    public void registerNode(String nodeId, String endpoint, int capacity, String instanceId) {
         ensureTables();
 
         long now = CoreMetrics.currentTimeMillis();
@@ -120,14 +125,14 @@ public class JdbcClusterRegistry implements ClusterRegistry {
 
         SQL updateSql = SQL.begin().name("updateNode").querySpace(querySpace)
                 .sql("UPDATE " + NODE_TABLE +
-                                " SET endpoint = ?, capacity = ?, last_heartbeat_at = ?, lease_expire_at = ? WHERE node_id = ?",
-                        endpoint, capacity, now, leaseExpireAt, nodeId)
+                                " SET endpoint = ?, capacity = ?, last_heartbeat_at = ?, lease_expire_at = ?, instance_id = ? WHERE node_id = ?",
+                        endpoint, capacity, now, leaseExpireAt, instanceId, nodeId)
                 .end();
 
         SQL insertSql = SQL.begin().name("insertNode").querySpace(querySpace)
                 .sql("INSERT INTO " + NODE_TABLE +
-                                " (node_id, endpoint, capacity, registered_at, last_heartbeat_at, lease_expire_at) VALUES (?,?,?,?,?,?)",
-                        nodeId, endpoint, capacity, now, now, leaseExpireAt)
+                                " (node_id, endpoint, capacity, registered_at, last_heartbeat_at, lease_expire_at, instance_id) VALUES (?,?,?,?,?,?,?)",
+                        nodeId, endpoint, capacity, now, now, leaseExpireAt, instanceId)
                 .end();
 
         jdbcTemplate.txn().runInTransaction(querySpace, TransactionPropagation.REQUIRED, txn -> {
@@ -145,6 +150,11 @@ public class JdbcClusterRegistry implements ClusterRegistry {
 
     @Override
     public boolean renewLease(String nodeId, long leaseTimeoutMs) {
+        return renewLease(nodeId, leaseTimeoutMs, "");
+    }
+
+    @Override
+    public boolean renewLease(String nodeId, long leaseTimeoutMs, String instanceId) {
         if (!nodeTableExists()) {
             return false;
         }
@@ -154,8 +164,8 @@ public class JdbcClusterRegistry implements ClusterRegistry {
 
         SQL sql = SQL.begin().name("renewLease").querySpace(querySpace)
                 .sql("UPDATE " + NODE_TABLE +
-                                " SET last_heartbeat_at = ?, lease_expire_at = ? WHERE node_id = ?",
-                        now, expireAt, nodeId)
+                                " SET last_heartbeat_at = ?, lease_expire_at = ?, instance_id = ? WHERE node_id = ?",
+                        now, expireAt, instanceId, nodeId)
                 .end();
 
         long rows = jdbcTemplate.executeUpdate(sql);
@@ -185,7 +195,7 @@ public class JdbcClusterRegistry implements ClusterRegistry {
         long now = CoreMetrics.currentTimeMillis();
 
         SQL sql = SQL.begin().name("getActiveNodes").querySpace(querySpace)
-                .sql("SELECT node_id, endpoint, capacity, registered_at, last_heartbeat_at FROM " + NODE_TABLE +
+                .sql("SELECT node_id, endpoint, capacity, registered_at, last_heartbeat_at, instance_id FROM " + NODE_TABLE +
                         " WHERE lease_expire_at > ?", now)
                 .end();
 
@@ -327,7 +337,7 @@ public class JdbcClusterRegistry implements ClusterRegistry {
             return 0;
         }
         if (deleteBatchSize <= 0) {
-            throw new IllegalArgumentException("deleteBatchSize must be > 0 (R01 ledger-retention SSOT): "
+            throw new IllegalArgumentException("deleteBatchSize must be > 0: "
                     + deleteBatchSize);
         }
         if (terminalJobIds.isEmpty() && assignedBefore <= 0) {
@@ -488,6 +498,7 @@ public class JdbcClusterRegistry implements ClusterRegistry {
                 "registered_at BIGINT NOT NULL, " +
                 "last_heartbeat_at BIGINT NOT NULL, " +
                 "lease_expire_at BIGINT NOT NULL DEFAULT 0, " +
+                "instance_id VARCHAR(64) DEFAULT '', " +
                 "PRIMARY KEY (node_id)" +
                 ")";
 
@@ -502,6 +513,16 @@ public class JdbcClusterRegistry implements ClusterRegistry {
             jdbcTemplate.executeUpdate(idxSql);
         } catch (Exception e) {
             LOG.debug("Index idx_node_lease_expire may already exist, ignoring", e);
+        }
+
+        // WI6 节点替换恢复：存量库补列（H2 支持 ADD COLUMN IF NOT EXISTS）
+        try {
+            SQL alterSql = SQL.begin().name("alterNodeTableInstanceId").querySpace(querySpace)
+                    .sql("ALTER TABLE " + NODE_TABLE + " ADD COLUMN IF NOT EXISTS instance_id VARCHAR(64) DEFAULT ''")
+                    .end();
+            jdbcTemplate.executeUpdate(alterSql);
+        } catch (Exception e) {
+            LOG.debug("instance_id column may already exist, ignoring", e);
         }
 
         LOG.info("Created table {}", NODE_TABLE);
@@ -574,13 +595,15 @@ public class JdbcClusterRegistry implements ClusterRegistry {
     }
 
     private NodeInfo mapNodeInfoFromRow(IDataRow row) {
-        return new NodeInfo(
+        NodeInfo info = new NodeInfo(
                 row.getString(0),
                 row.getString(1),
                 row.getInt(2),
                 getLong(row, 3),
                 getLong(row, 4)
         );
+        info.setInstanceId(row.getString(5));
+        return info;
     }
 
     private TaskAssignment mapTaskAssignment(IDataSet dataSet) {

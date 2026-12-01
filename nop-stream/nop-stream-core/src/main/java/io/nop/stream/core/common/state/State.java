@@ -22,6 +22,9 @@ package io.nop.stream.core.common.state;
 /**
  * Interface that different types of partitioned state must implement.
  *
+ * <p>同名类消歧（RF-4 裁定，不合并）：本类是 keyed state 的分区状态访问接口；
+ * {@code io.nop.stream.cep.nfa.State} 是 CEP NFA 的匹配自动机状态——语义不同域。
+ *
  * <p>The state is only accessible by functions applied on a {@code KeyedStream}. The key is
  * automatically supplied by the system, so the function always sees the value mapped to the key of
  * the current element. That way, the system can handle stream and state partitioning consistently

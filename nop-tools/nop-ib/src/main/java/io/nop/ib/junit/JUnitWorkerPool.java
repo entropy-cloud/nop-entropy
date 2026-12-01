@@ -33,6 +33,8 @@ public final class JUnitWorkerPool {
     private final List<String> resetters;
     private final int workers;
     private final int maxClassesPerWorker;
+    /** per-job watchdog window; project-configurable so loaded hosts do not lose workers */
+    private final long forkTimeoutMs;
     private final List<String> warnings = new ArrayList<>();
     private List<String> cmdPrefix;
     private final java.util.Set<Worker> created =
@@ -40,13 +42,15 @@ public final class JUnitWorkerPool {
 
     public JUnitWorkerPool(IbModel model, IbModule module,
                            ClasspathMaterializer.Materialized classpath,
-                           List<String> resetters, int workers, int maxClassesPerWorker) {
+                           List<String> resetters, int workers, int maxClassesPerWorker,
+                           long forkTimeoutMs) {
         this.model = model;
         this.module = module;
         this.classpath = classpath;
         this.resetters = resetters == null ? List.of() : resetters;
         this.workers = Math.max(1, workers);
         this.maxClassesPerWorker = Math.max(1, maxClassesPerWorker);
+        this.forkTimeoutMs = forkTimeoutMs > 0 ? forkTimeoutMs : 300_000;
     }
 
     public JUnitForkExecutor.ForkResult run(List<String> classes) {
@@ -140,7 +144,8 @@ public final class JUnitWorkerPool {
                             // authoritative; an unusable fresh fork (-3) counts as
                             // failure (zero-fake-green, fail-safe direction).
                             JUnitForkExecutor.ForkResult fresh = differentialRerunExecutor()
-                                    .execute(module, classpath, List.of(cls), defaultForkTimeout());
+                                    .execute(module, classpath, List.of(cls),
+                                            defaultForkTimeout(), "rerun");
                             if (fresh.exitCode() == -3) {
                                 Map<String, Object> fr = new LinkedHashMap<>(r);
                                 fr.put("failures", Math.max(1, numOf(fr.get("failures"))));
@@ -252,6 +257,10 @@ public final class JUnitWorkerPool {
                         d.put("method", String.valueOf(m.get("method")));
                         d.put("type", String.valueOf(m.get("type")));
                         d.put("message", String.valueOf(m.get("message")));
+                        // full stack from the runner's result document (failedDetail
+                        // message stays truncated; the stack gives the root cause)
+                        if (m.get("stackTrace") != null)
+                            d.put("stackTrace", String.valueOf(m.get("stackTrace")));
                         d.put("timeMs", String.valueOf(r.get("timeMs")));
                         failed.add(d);
                     }
@@ -442,10 +451,21 @@ public final class JUnitWorkerPool {
             }
             if (process == null)
                 return;
-            // async teardown: closing stdin makes the worker loop exit; force-kill
-            // races are fine. NEVER wait here — sequential waitFor(5s) per worker
-            // turned teardown into a 75s stall for a 15-worker pool.
-            Thread reaper = new Thread(process::destroyForcibly, "nop-ib-worker-reaper");
+            // async teardown: closing stdin makes the worker loop exit. Give it a
+            // short grace period to flush the already-produced result line before
+            // force-killing — an immediate destroyForcibly raced the protocol pump
+            // and turned normal per-class retirement into "worker died while running".
+            // Never wait on the caller thread (a sequential 5s wait per worker used
+            // to stall teardown for 75s).
+            Thread reaper = new Thread(() -> {
+                try {
+                    if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS))
+                        process.destroyForcibly();
+                } catch (InterruptedException e) {
+                    process.destroyForcibly();
+                    Thread.currentThread().interrupt();
+                }
+            }, "nop-ib-worker-reaper");
             reaper.setDaemon(true);
             reaper.start();
         }
@@ -524,7 +544,19 @@ public final class JUnitWorkerPool {
                 cmd.add(token);
             }
         }
-        cmd.add("-Dnop.autotest.force-save-output=false");
+        cmd.add("-Dnop.autotest.force-save-output=" + Boolean.getBoolean("nop.ib.force-save"));
+        // JFR diagnostics: -Dnop.ib.jfr=<dir> enables per-fork recordings with
+        // allocation + execution sampling (settings=profile).
+        String jfrDir = System.getProperty("nop.ib.jfr");
+        if (jfrDir != null && !jfrDir.isBlank()) {
+            try {
+                java.nio.file.Files.createDirectories(java.nio.file.Path.of(jfrDir));
+                cmd.add("-XX:StartFlightRecording=dumponexit=true,settings=profile,"
+                        + "filename=" + jfrDir + "/jfr-%p.jfr");
+            } catch (Exception e) {
+                warnings.add("JFR setup failed: " + e);
+            }
+        }
         cmd.add("-Dnop.autotest.disable-snapshot=false");
         module.getSurefireSystemProperties().forEach((k, v) -> cmd.add("-D" + k + "=" + v));
         // excludedGroups tag parity (defect 27): forwarded to the runner via a
@@ -559,9 +591,6 @@ public final class JUnitWorkerPool {
     private static java.time.Duration defaultForkTimeout() {
         return java.time.Duration.ofSeconds(Long.getLong("nop.ib.forkTimeoutSeconds", 300));
     }
-
-    private static long forkTimeoutMs =
-            Long.getLong("nop.ib.forkTimeoutSeconds", 300) * 1000;
 
     /** worker must say hello within this window or spawn fails (crash at boot) */
     private static final long WORKER_HELLO_TIMEOUT_MS =

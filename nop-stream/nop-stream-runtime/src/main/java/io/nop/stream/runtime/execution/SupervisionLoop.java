@@ -844,7 +844,8 @@ public class SupervisionLoop {
         if (copyLocation == null) {
             copyLocation = new TaskLocation("", "pipeline-0", vertexId, taskIndex);
         }
-        OperatorChain newChain = jobVertex.getOperatorChains().get(0).deepCopy(copyLocation);
+        OperatorChain newChain = jobVertex.getOperatorChains().get(0).toProvider()
+                .setup(new io.nop.stream.core.assembly.SubtaskCtx(copyLocation));
 
         long consistentCutEpoch = resolveConsistentCutEpochAndRestoreOperators(
                 newChain, coordinator, checkpointPlan, taskLocation, regionId, vertexId, taskIndex);

@@ -1076,7 +1076,7 @@ final class AdvancedTransforms {
         if (!hasWatermarkSupply) {
             LOG.warn("CEP pattern [{}] runs in event-time mode but the pipeline declares no"
                     + " <timestampsAndWatermarks> node — no watermark will ever fire and"
-                    + " matches will never complete (R5 CEP-2)", m.getId());
+                    + " matches will never complete", m.getId());
         }
         Object in = requireSingleInput(upstreamIds, streamRegistry, owner, t);
         if (!(in instanceof KeyedStream)) {
@@ -1086,11 +1086,28 @@ final class AdvancedTransforms {
                     .param(ARG_ACTUAL_STREAM_TYPE, in == null ? "null" : in.getClass().getName())
                     .loc(t.getLocation());
         }
-        if (m.getPatternRef() == null) {
+        if (m.getPatternRef() == null && (m.getPatterns() == null || m.getPatterns().isEmpty())) {
             throw new StreamException(ERR_STREAM_REQUIRED_ATTR)
                     .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
                     .param(ARG_ATTR_NAME, "patternRef")
+                    .param(ARG_DETAIL, "declare exactly one of patternRef (single pattern) "
+                            + "or <pattern> children (WI8 multi-pattern multi-output)")
                     .loc(t.getLocation());
+        }
+        if (m.getPatternRef() != null && m.getPatterns() != null && !m.getPatterns().isEmpty()) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG)
+                    .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                    .param(ARG_DETAIL, "patternRef and <pattern> children are mutually "
+                            + "exclusive cep declarations (WI8 multi-pattern mode uses "
+                            + "the children shape)")
+                    .loc(t.getLocation());
+        }
+        // WI8 multi-pattern multi-output: one <cep> declaration, N pattern operators
+        // SHARING the keyed upstream (the source/timestamps/keyBy chain is NOT
+        // duplicated — design §3.3). Each pattern's output is a named stream channel
+        // (as=) registered under the channel name; consumers bind via input=.
+        if (m.getPatterns() != null && !m.getPatterns().isEmpty()) {
+            return buildCepMultiPattern(owner, t, upstreamIds, streamRegistry, m);
         }
         CepPatternModel patternModel = owner.model().getPattern(m.getPatternRef());
         if (patternModel == null) {
@@ -1113,6 +1130,107 @@ final class AdvancedTransforms {
         return StreamModelDslBuilder.applyDeclaredParallelism(
                 (SingleOutputStreamOperator<R>) patternStream.process(
                         (PatternProcessFunction) selectFn, outType), t);
+    }
+
+    /**
+     * WI8 multi-pattern multi-output (stream-dsl-design §3.3): the shared keyed
+     * upstream feeds one CEP operator per declared {@code <pattern>} child — each
+     * with its own pattern NFA and process function — and each operator's MAIN
+     * output is registered under the child's {@code as=} channel name so
+     * {@code input=} consumers bind to their own pattern's stream. The first
+     * output is also the node's return value (registered under the node id by
+     * the build walk), so a node-id consumer keeps single-pattern semantics.
+     */
+    private static <T, K, R> SingleOutputStreamOperator<R> buildCepMultiPattern(
+            StreamModelDslBuilder owner, StreamTransformModel t, Set<String> upstreamIds,
+            Map<String, Object> streamRegistry, StreamCepModel m) {
+        // E3 R2 minor: the watermark-supply warning must reflect THIS node's upstream
+        // chain, not the whole model — an unrelated <timestampsAndWatermarks> elsewhere
+        // must not silence the warning for a chain that has none.
+        if (!upstreamDeclaresWatermarks(owner, upstreamIds)) {
+            LOG.warn("CEP multi-pattern node [{}] runs in event-time mode but the pipeline "
+                    + "declares no <timestampsAndWatermarks> node — no watermark will ever "
+                    + "fire and matches will never complete", m.getId());
+        }
+        Object in = requireSingleInput(upstreamIds, streamRegistry, owner, t);
+        if (!(in instanceof KeyedStream)) {
+            throw new StreamException(ERR_STREAM_UPSTREAM_TYPE)
+                    .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                    .param(ARG_EXPECTED_STREAM_TYPE, "KeyedStream")
+                    .param(ARG_ACTUAL_STREAM_TYPE, in == null ? "null" : in.getClass().getName())
+                    .loc(t.getLocation());
+        }
+        KeyedStream<T, K> keyed = (KeyedStream<T, K>) in;
+        SingleOutputStreamOperator<R> first = null;
+        java.util.Set<String> seenPatternNames = new java.util.HashSet<>();
+        for (io.nop.stream.flow.model.StreamCepPatternModel child : m.getPatterns()) {
+            // E3 R2 minor: builder side mirrors the normalizer's duplicate-pattern-name
+            // typed fail — two <pattern> children referencing the same pattern name is
+            // a declaration error, not a legitimate double registration.
+            if (!seenPatternNames.add(child.getName())) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                        .param(ARG_DETAIL, "duplicate <pattern name=\"" + child.getName()
+                                + "\"/> reference inside cep node '" + m.getId() + "'")
+                        .loc(t.getLocation());
+            }
+            if (streamRegistry.containsKey(child.getAs())) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                        .param(ARG_DETAIL, "named stream channel '" + child.getAs()
+                                + "' collides with an existing registry key")
+                        .loc(t.getLocation());
+            }
+            CepPatternModel patternModel = owner.model().getPattern(child.getName());
+            if (patternModel == null) {
+                throw new StreamException(ERR_STREAM_REF_UNKNOWN)
+                        .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                        .param(ARG_REF_TYPE, "<patterns>/<pattern>").param(ARG_REF_NAME, child.getName())
+                        .loc(t.getLocation());
+            }
+            Pattern<T, ?> pattern = (Pattern<T, ?>) new CepPatternBuilder().buildFromModel(patternModel);
+            String fnBean = child.getBean() != null ? child.getBean() : m.getBean();
+            if (fnBean == null) {
+                throw new StreamException(ERR_STREAM_REQUIRED_ATTR)
+                        .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                        .param(ARG_ATTR_NAME, "bean")
+                        .param(ARG_DETAIL, "pattern '" + child.getName() + "' needs a "
+                                + "PatternProcessFunction bean (child bean= or node bean=)")
+                        .loc(t.getLocation());
+            }
+            PatternProcessFunction<T, R> selectFn =
+                    owner.resolveBean(t, fnBean, PatternProcessFunction.class);
+            TypeInformation<R> outType = (TypeInformation<R>) UnknownTypeInformation.INSTANCE;
+            SingleOutputStreamOperator<R> op = StreamModelDslBuilder.applyDeclaredParallelism(
+                    (SingleOutputStreamOperator<R>) CEP.pattern((DataStream) keyed, (Pattern) pattern)
+                            .process((PatternProcessFunction) selectFn, outType), t);
+            streamRegistry.put(child.getAs(), op);
+            if (first == null) {
+                first = op;
+            }
+        }
+        return first;
+    }
+
+    /** BFS over the declared upstream chain: does any transitive upstream transform
+     * supply timestamps/watermarks? (E3 R2: upstream-scoped, not whole-model.) */
+    private static boolean upstreamDeclaresWatermarks(StreamModelDslBuilder owner, Set<String> upstreamIds) {
+        java.util.Deque<String> pending = new java.util.ArrayDeque<>(upstreamIds);
+        java.util.Set<String> visited = new java.util.HashSet<>();
+        while (!pending.isEmpty()) {
+            String id = pending.poll();
+            if (!visited.add(id)) {
+                continue;
+            }
+            io.nop.stream.flow.model.StreamTransformModel upstream = owner.model().getTransform(id);
+            if (upstream instanceof io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel) {
+                return true;
+            }
+            if (upstream != null && upstream.getInput() != null) {
+                pending.add(upstream.getInput());
+            }
+        }
+        return false;
     }
 
     // ----------------------------------------------------------------
@@ -1184,14 +1302,15 @@ final class AdvancedTransforms {
                             "timestampsAndWatermarks[" + t.getId() + "]")
                     .param(io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL,
                             "at least one of watermarkStrategyBean / timestampAssigner /"
-                            + " watermarkGenerator must be declared (R5 FLOW-4)")
+                            + " watermarkGenerator must be declared")
                     .loc(t.getLocation());
         }
         WatermarkStrategy<T> strategy;
         if (m.getWatermarkStrategyBean() != null) {
             strategy = owner.resolveBean(t, m.getWatermarkStrategyBean(), WatermarkStrategy.class);
         } else {
-            strategy = new XplWatermarkStrategy<>(m.getTimestampAssigner(), m.getWatermarkGenerator());
+            strategy = new io.nop.stream.flow.builder.functions.XplWatermarkStrategy<>(
+                    m.getTimestampAssigner(), m.getWatermarkGenerator());
         }
         DataStream<T> dataStream = (DataStream<T>) in;
         // F-04a (plan 1326-2 Phase 4): the node-level watermarkInterval declaration is
@@ -1212,6 +1331,22 @@ final class AdvancedTransforms {
                                                     Map<String, Object> streamRegistry,
                                                     StreamModelDslBuilder owner,
                                                     StreamTransformModel t) {
+        // E3 R1 M1 (WI8): named-channel preference — a multi-output producer (cep
+        // <pattern as=...>) registers each output under its channel name; the node-id
+        // registry entry is only the FIRST pattern's output. Mirrors the builder's
+        // requireSingleInput channel branch.
+        if (t.getInput() != null && streamRegistry.containsKey(t.getInput())) {
+            Object channel = streamRegistry.get(t.getInput());
+            if (!(channel instanceof DataStream) && !(channel instanceof KeyedStream)
+                    && !(channel instanceof WindowedStream)) {
+                throw new StreamException(ERR_STREAM_UPSTREAM_NULL)
+                        .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
+                        .param(ARG_DETAIL, "named channel '" + t.getInput()
+                                + "' resolved to a non-stream registry entry")
+                        .loc(t.getLocation());
+            }
+            return (DataStream<?>) channel;
+        }
         if (upstreamIds.size() != 1) {
             throw new StreamException(ERR_STREAM_INVALID_ARG)
                     .param(ARG_ARG_NAME, "upstream edges")
@@ -1237,85 +1372,4 @@ final class AdvancedTransforms {
         return owner.applyEdgePartition((DataStream<?>) in, upstream, t.getId(), t.getParallelism());
     }
 
-    /**
-     * {@link WatermarkStrategy} backed by parsed xpl bodies for the timestamp assigner and
-     * watermark generator. Either may be {@code null} (falls back to a no-op).
-     */
-    private static final class XplWatermarkStrategy<T> implements WatermarkStrategy<T> {
-
-        private static final long serialVersionUID = 1L;
-
-        private final io.nop.core.lang.eval.IEvalFunction timestampAssignerBody;
-        private final io.nop.core.lang.eval.IEvalFunction watermarkGeneratorBody;
-
-        XplWatermarkStrategy(io.nop.core.lang.eval.IEvalFunction timestampAssignerBody,
-                             io.nop.core.lang.eval.IEvalFunction watermarkGeneratorBody) {
-            this.timestampAssignerBody = timestampAssignerBody;
-            this.watermarkGeneratorBody = watermarkGeneratorBody;
-        }
-
-        @Override
-        public TimestampAssigner<T> createTimestampAssigner(TimestampAssignerSupplier.Context context) {
-            if (timestampAssignerBody == null) {
-                // A missing <timestampAssigner> must not NPE downstream in
-                // TimestampsAndWatermarksOperator.processElement (item 11 FL-3):
-                // mirror the NoOp fallback the watermark generator already has —
-                // records keep their stream-record timestamp.
-                return new NoOpTimestampAssigner<>();
-            }
-            return (event, recordTimestamp) -> io.nop.api.core.convert.ConvertHelper.toLong(
-                    timestampAssignerBody.call2(null, event, recordTimestamp,
-                            io.nop.stream.flow.builder.functions.XplFunctionSupport.newCallScope()));
-        }
-
-        @Override
-        public WatermarkGenerator<T> createWatermarkGenerator(WatermarkGeneratorSupplier.Context context) {
-            if (watermarkGeneratorBody == null) {
-                return new NoOpWatermarkGenerator<>();
-            }
-            return new XplWatermarkGenerator<>(watermarkGeneratorBody);
-        }
-    }
-
-    private static final class NoOpWatermarkGenerator<T> implements WatermarkGenerator<T> {
-        @Override
-        public void onEvent(T event, long eventTimestamp, WatermarkOutput output) {
-        }
-
-        @Override
-        public void onPeriodicEmit(WatermarkOutput output) {
-        }
-    }
-
-    /**
-     * Item 11 FL-3: pass-through assigner used when the DSL declares a
-     * {@code <timestampsAndWatermarks>} node without a {@code <timestampAssigner>} body.
-     * Keeping the record's existing (or NO) timestamp preserves the pre-assigner
-     * behaviour instead of NPE-ing at execute time.
-     */
-    private static final class NoOpTimestampAssigner<T> implements TimestampAssigner<T> {
-        @Override
-        public long extractTimestamp(T element, long recordTimestamp) {
-            return recordTimestamp;
-        }
-    }
-
-    private static final class XplWatermarkGenerator<T> implements WatermarkGenerator<T> {
-
-        private final io.nop.core.lang.eval.IEvalFunction body;
-
-        XplWatermarkGenerator(io.nop.core.lang.eval.IEvalFunction body) {
-            this.body = body;
-        }
-
-        @Override
-        public void onEvent(T event, long eventTimestamp, WatermarkOutput output) {
-            body.call3(null, event, eventTimestamp, output,
-                    io.nop.stream.flow.builder.functions.XplFunctionSupport.newCallScope());
-        }
-
-        @Override
-        public void onPeriodicEmit(WatermarkOutput output) {
-        }
-    }
 }

@@ -1,12 +1,15 @@
 # nop-stream 设计目标收口 roadmap——状态编码与恢复架构、分布式正确性闭环、能力与验证收口
 
-> Last updated: 2026-10-18（v4 终稿：四轮独立审查收敛。v2 按首轮三路审查重写（边引用计数 / elementQueueState / live stateName / v2 CEP fixture / WI 拆分 / 性能裁定 / M1 依赖与 E2 方向）；v3 补多重集公式、恢复宿主与分派、安全三配置面、invariant-loop triage 脚本与里程碑翻转；v4 修 NFA 缺失守卫、矩阵表结构、A10 出处与 Minor 文本）
+> Last updated: 2026-11-27（v7：补 requirements/能力 canonical owner、受信执行与断言事件证据、无自引关闭树证明；性能降为非阻塞观察项）
 > 位置：按仓库 roadmap 惯例存放于 ai-dev/backlog/。书写约定：未来交付物路径用普通文本书写、不加反引号；已存在的文档路径用反引号，持续受 check-doc-links 保护；包名/类名/注解仍用代码格式。
-> mission-driver 兼容：状态行尾部括注必须单层非嵌套（括注内不得再出现 `）` 或 `)`，否则整行被静默丢弃；改任何状态行后必须重跑解析核对 36 项。本块采用 `## Work Item Status` 与 `- WI<n> 名称: \`status\`` 形态，状态集为 `todo` / `ready` / `planned` / `done`。状态行尾部括注必须单层非嵌套。里程碑行写作 `- ★ **里程碑：<名>**（解锁条件）：\`status\``。**本 roadmap 的终态判定不只依赖 roadmapAllDone**：WI36 必须额外校验解析条数恒为 36 WI + 3 里程碑、状态集合合法、三个里程碑均为 done、且「矩阵外 open 项 = 0」（含 WI35 的 triage 结果）。roadmapAllDone 不把里程碑计入分母。
+> mission-driver 兼容：状态行尾部括注必须单层非嵌套（括注内不得再出现 `）` 或 `)`，否则整行被静默丢弃；改任何状态行后必须重跑解析核对 36 项。本块采用 `## Work Item Status` 与 `- WI<n> 名称: \`status\`` 形态，状态集为 `todo` / `ready` / `planned` / `done`。状态行尾部括注必须单层非嵌套。里程碑行写作 `- ★ **里程碑：<名>**（解锁条件）：\`status\``。**本 roadmap 的终态判定不只依赖 roadmapAllDone**：WI36 必须额外校验解析条数恒为 36 WI + 3 里程碑、状态集合合法、三个里程碑均为 done、GraphIR roadmap M1—M4 均为 done、五条成功标准矩阵均为 e2e-proved，且「矩阵外 open 项 = 0」（含 WI35 的 triage 结果）。roadmapAllDone 不把里程碑计入分母。
 > 审计基线 commit = `2168ae056e`（2026-10-17）。规模基线：`nop-stream/pom.xml` 13 个模块；main 约 13.4 万行 / test 约 18.5 万行。现有 surefire 报告覆盖 10 个模块共 4320 用例 0 失败 / 18 skipped（core/cep/flow/runtime/rocksdb/connector/connector-batch/connector-jdbc/connector-debezium/connector-kafka）；`nop-stream-sql`、`nop-stream-fraud-example`、`nop-stream-format-avro` 无报告，WI3 重钉全部模块基线。
-> 与既有 roadmap 的边界：`nop-stream-production-roadmap.md`、`nop-stream-productization-roadmap.md`、`nop-stream-independent-audit-roadmap.md`、`nop-stream-invariant-loop-roadmap.md`、`nop-stream-structure-refactor-roadmap.md`、`nop-stream-sql*-roadmap.md`、`nop-stream-xdsl-full-coverage-roadmap.md`、`nop-stream-multi-engine-comparison-roadmap.md`、`nop-stream-cdc-roadmap.md`、`nop-stream-deferred-unlock-roadmap.md` 的**已 done 项**不重复立项。仍在 open 的遗留项由本 roadmap 的「遗留归属矩阵」逐项认领或显式排除；性能项按 360/2279 已有裁定书归类，不重新打开已关闭项。**`nop-stream-invariant-loop-roadmap.md` 的 Follow-up Backlog 不在本矩阵逐项展开**（该文件为稳态暂停的循环图，含 130+ 条历史登记，状态未逐条重验）；由 **WI35** 单独做 triage（逐条判 stale/fixed/open 并把 open 映射到本 roadmap WI 或“明确不认领”），WI35 完成前 WI36 不得宣告“无未归属残留”。
+> 状态重验门：Work Item Status 保留 2026-10-18 基线，不代表 2026-11-27 的 live 状态。每个 WI 启动前必须按 live code 重验；没有测试/命令/环境证据不得翻转状态，也不得把“类已存在”或“组件单测通过”当作该 WI 完成。
+> 与既有 roadmap 的边界：`nop-stream-production-roadmap.md`、`nop-stream-productization-roadmap.md`、`nop-stream-independent-audit-roadmap.md`、`nop-stream-invariant-loop-roadmap.md`、`nop-stream-structure-refactor-roadmap.md`、`nop-stream-sql*-roadmap.md`、`nop-stream-xdsl-full-coverage-roadmap.md`、`nop-stream-multi-engine-comparison-roadmap.md`、`nop-stream-cdc-roadmap.md`、`nop-stream-deferred-unlock-roadmap.md` 的**已 done 项**不重复立项。**GraphIR/Provider 迁移由 `nop-stream-graph-ir-roadmap.md` 唯一负责，是本 roadmap 的硬前置，不在此重复立项。** 仍在 open 的遗留项由本 roadmap 的「遗留归属矩阵」逐项认领或显式排除；性能项按 360/2279 已有裁定书归类，不重新打开已关闭项。**`nop-stream-invariant-loop-roadmap.md` 的 Follow-up Backlog 不在本矩阵逐项展开**（该文件为稳态暂停的循环图，含 130+ 条历史登记，状态未逐条重验）；由 **WI35** 单独做 triage（逐条判 stale/fixed/open 并把 open 映射到本 roadmap WI 或“明确不认领”），WI35 完成前 WI36 不得宣告“无未归属残留”。
 > Sources:
 > - `ai-dev/design/nop-stream/00-vision.md`（五条成功标准、§三约束、§八不变量、§四 Non-Goals、§六人审门）
+> - `ai-dev/design/nop-stream/graph-ir-and-builder-design.md`（GraphIR canonical、唯一装配、Provider、IR 恢复门）
+> - `ai-dev/backlog/nop-stream-graph-ir-roadmap.md`（GraphIR/Provider 迁移执行归属）
 > - `ai-dev/design/nop-stream/state-encoding-and-restore-design.md`（WI1 交付的状态编码目标模型）
 > - `ai-dev/design/nop-stream/state-management-design.md` / `cep-design.md` / `checkpoint-design.md` / `checkpoint-engine-convergence.md`
 > - `ai-dev/backlog/nop-stream-r5-successors.md`（R5 遗留登记）
@@ -18,16 +21,30 @@
 
 ## Purpose
 
-把 nop-stream 从「核心引擎目标基本达成」推进到「五条成功标准全部有可复现证据、已知未关闭缺口全部关闭或由 owner 显式排除」。判断标准是以下六个可验证结果：
+把 nop-stream 从「核心引擎目标基本达成」推进到「vision 五条成功标准全部有可复现证据」。判断标准是以下五个可验证结果；GraphIR 迁移、正确性工程前置与文档门禁是支撑证据和关闭前置，不是替代产品目标的新标准：
 
-1. **成功标准 5 达成**：CEP 与 Memory / RocksDB 两个状态后端同时可用；不再存在"CEP 只支持 Memory"的永久组合限制。
-2. **状态编码收敛**：durable logical 与 derived rebuildable 状态分离；`Lockable` 及其引用计数不再进入 checkpoint 且按确定性公式重建；第三方用户类型可配置地 checkpoint/restore；v2 legacy 只读兼容有含 CEP 字节的真实 fixture。
-3. **分布式 exactly-once 闭环**：source enumerator 状态、分布式状态后端、快照失败即时传播、savepoint 恢复、EXPORT 物化五个缺口关闭；嵌入式分布式 E2E 进默认 CI，多 JVM E2E 有明确环境与降级等级（未实际执行不得标 e2e-proved）。
-4. **能力模型与声明面收敛**：`IStateEncodingCapability`（状态后端）与 `StreamBackendCapability`（执行后端）分层落地；分布式路径做 requirement 校验；XDSL 声明面能表达分布式 checkpoint 配置。
-5. **资源与性能有基线**：TTL/JDBC 2PC/retention/checkpoint 存储 fsync 等资源与耐久性残余关闭；性能项按已有 360/2279 裁定归类（实施、Deferred、watch-only 三类各自有量化依据），未裁定项补测后留舍；JMH 门禁与性能 baseline 入库。
-6. **可维护性与文档收口**：上帝类与重复代码按既定拆分线收敛；架构依赖与 owner docs/README 一致；终态由独立 closure audit 判定。
+1. **Java API 端到端达成**：source → window/aggregate → sink 正确执行，窗口/聚合结果与终态可断言。
+2. **GraphIR 唯一 canonical 达成**：Java API、XDSL、Delta 与 SQL 生成同一类 GraphIR，运行时只消费 IR 且不区分入口来源；等价业务场景的结构语义与输出结果一致。完整 canonical JSON 逐字节相等只用于同一入口内的等价语法或显式共享 id/引用的 fixture，不要求不同合法身份命名的作业逐字节相同。
+3. **恢复与 exactly-once 达成**：latest durable epoch 自动恢复、任一 retained durable epoch 经显式 savepoint 恢复，端到端恰好一次可独立验证。
+4. **分布式三面分离达成**：`DISTRIBUTED` + 多 TaskManager 实际运行，控制面、数据面、编排面职责与消息边界可断言。
+5. **CEP 双形态达成**：CEP 可独立使用，也可经统一 Provider 与状态后端运行；Memory/RocksDB 能力按声明校验，不支持组合 typed fail。
+
+性能不是 vision SC1—SC5 之外的产品成功标准。WI28—WI30 只完成既有处置复核与观察性基线归档；吞吐、延迟、资源开销或性能 smoke 未达标不得阻塞任何产品 WI、里程碑或 WI36 关闭，也不得把观察性失败计入「矩阵外 open 项」。
 
 **本 roadmap 不解除任何 Non-Goal**：K8s/YARN 集群编排与 HPA 弹性伸缩、异步算子、broadcast state、非等值/范围 join、Flink SQL 全栈与代价优化器、PB 级吞吐、运行时自动 reshard、Flink Runtime 结构复制均维持排除。需要扩大范围时必须走 vision §六 人审门，不在本 roadmap 内自行发明。
+
+## 硬前置与闭环关系
+
+| 前置 | 唯一 owner | 本 roadmap 消费方式 |
+|---|---|---|
+| GraphIR canonical、normalize、身份与 IR 指纹 | GraphIR roadmap WI2—WI4 / M1 | 成功标准 2/3 的结构与恢复证据；WI34 复核无旧 canonical 旁路；完整 durable state、requirements、实际连接器能力、稳定身份与结构参数/pattern/恢复语义指纹必须由 M1 证据消费 |
+| Provider 唯一装配与所有消费者迁移 | GraphIR roadmap WI5—WI6 / M2—M3 | 成功标准 1/4/5 的本地、远程、重启路径证据；WI36 禁止首链直读；source tableId 的 IR 保真、两条 Provider 路径消费和值级元数据优先必须由 WI6/WI10 证据消费 |
+| DSL 词汇表、`<sql>`/`<sqlTransform>` 声明编译接入 IR | GraphIR roadmap WI8—WI9 | 成功标准 2 必须覆盖 XDSL、Delta、Java API 与两类 SQL 入口；SQL 必须先产出声明 XNode，再经展开和同一 normalizer 生成 GraphIR |
+| GraphIR 全量门禁与独立 closure audit | GraphIR roadmap WI10 / M4 | 作为 WI36 的输入证据；M4 不宣称产品五标准达成，最终产品收口只归本 roadmap WI36 |
+
+**收口基线冻结**：本 roadmap 以 commit `ae4f1b03de` 的 `00-vision.md` §二五条成功标准为验收基线。WI2 不得通过缩减范围来关闭本基线；若 owner 选择缩减，本 roadmap 的对应 WI 与 M2/M3 保持未完成，必须另行立 roadmap，不得把弱化后的目标回填为 done。
+
+**关闭充要条件**：设计目标完成 ⇔ 本 roadmap WI1—WI36 全部 done 且 M1—M3 全部 done（其中 WI28—WI30 的 done 仅表示非阻塞处置/观察归档，不要求性能阈值达标），**且** GraphIR roadmap WI1—WI10 与 M1—M4 全部 done，**且** GraphIR M4 的 closure audit 证据晚于最后一次 IR 契约变更，**且** vision 五条成功标准的全部 requiredCaseId 均有 `evidenceStatus=e2e-proved` 且可信执行证据、artifact、断言报告与候选源码树校验通过，**且** WI35 证明矩阵外 open 项为 0。最终源码一致性以不可变 candidateSourceTreeHash 与受信 closureDeltaManifest 共同证明，不要求收尾写入后再次构造同一完整 treeHash。M3 只表示 WI19—WI35 完成且 WI36 候选证据包经独立审计，不包含 WI36 状态自指；最终“设计目标完成”必须等 WI36 done 后的 final-only 预检通过。GraphIR M1—M4 done 是必要前置，不是五条产品标准达成的充分条件；性能数值不在上述合取项内，任一其余合取项不成立时 WI36 不得置 done。
 
 ## Work Item Status
 
@@ -60,7 +77,7 @@
 - WI27 R6 Deferred 治理批次二残余: `todo`
 - WI28 数据热路径微优化: `todo`
 - WI29 性能 Deferred 裁定复核: `todo`
-- WI30 性能基线与门禁: `todo`
+- WI30 性能基线与观察（非阻塞）: `todo`
 - WI31 CI 验证门禁与格式兼容 fixture: `todo`
 - WI32 外部服务 E2E 编排: `todo`
 - WI33 结构债拆分与注释收敛: `todo`
@@ -69,7 +86,7 @@
 - WI36 最终收口与独立 closure audit: `todo`
 - ★ **里程碑：M1 状态编码内核收敛**（WI1—WI9 全部 done）：`todo`
 - ★ **里程碑：M2 分布式正确性闭环**（WI10—WI18 全部 done）：`todo`
-- ★ **里程碑：M3 设计目标全量达成**（WI19—WI36 全部 done）：`todo`
+- ★ **里程碑：M3 产品能力与独立证据就绪**（WI19—WI35 全部 done 且 WI36 候选证据包审计通过）：`todo`
 
 ## Phase A——设计与裁定门
 
@@ -87,7 +104,7 @@
 裁定项（每项给选项、推荐方向、影响面，由 owner 显式确认并落档）：
 
 1. **v3 格式授权**：`CheckpointFormatVersions.CURRENT_FORMAT_VERSION` 2→3；v2 只读兼容窗口；是否提供 v2 写入灰度开关。推荐：只写 v3、v2 只读长期保留、不双写。
-2. **状态编码契约落点**：codec/rebuild 注册放在 `StateDescriptor` 还是 `StreamComponents` 注册表（若选后者触发 vision §六 #1 的 StreamComponents 结构变更，需明确授权）。
+2. **状态编码契约落点**：codec/rebuild 注册放在 GraphIR 状态声明面与 `StateDescriptor`，还是独立的 codec 注册 SPI；不得把可执行 codec 实例写入 GraphIR，也不得重新引入 StreamComponents 第二语义源。若需要变更 GraphIR 核心结构或指纹语义，按 vision §六 #1 与 GraphIR roadmap E3 处理。
 3. **CEP 边引用计数重建方案**：按 §2.3 lockEvents 公式重建（推荐）vs 在逻辑 schema 中显式持久化 edgeRefCount；两者都禁止恢复置 0。
 4. **stateName 策略**：v3 保持 live 名称（推荐，零迁移风险）vs alias/rename map（需 "未声明持久 state" fail-fast + v2 CEP fixture）。
 5. **v2/v3 读取分派**：先按 manifest `stateFormatVersion` 判定（推荐）；v2 再按 stateName/family 选择 legacy 或 JSON reader，`__java_bytes__` 仅作 legacy reader 内部格式校验，不得以 payload 内容触发 Java 反序列化；v3 按 per-state `codecId` 分派。附带裁定：legacy 投影后是否用旧 refCounter 对账。
@@ -97,11 +114,11 @@
 8b. **eventsCount 类别**（推荐 Durable）与 **CEP event class 携带机制**（推荐声明面优先 + 首事件捕获兜底；空状态允许无类型恢复）。
 8c. **binary codec 默认启用条件**（推荐显式 opt-in）与 v2 legacy reader 保留窗口。
 9. **DIV-02**：checkpoint timeout abort 终局——设计意图（超时→作业失败态→恢复）vs 现行分布式代码（只弃 epoch）。推荐以 §8.7 为目标语义并补分布式 cancelTask 路径。
-10. **DIV-04**：是否补齐分布式显式 savepoint 恢复入口（推荐补齐；否则"savepoint 等价"承诺不成立）。
+10. **DIV-04**：分布式显式 savepoint 恢复入口是 vision SC3 的必交付项，不再是可选产品裁定；入口、manifest/IR 指纹门、retained epoch 选择与多 TaskManager 恢复均由 WI13/WI16 验收。
 11. **DIV-05**：CANCEL 终态语义——以 checkpoint-design §7.2/§7.3 为权威 vs 保留本地强化；需 owner 选边。
 12. **vision §六 #3（分布式状态后端变更）**：允许分布式路径按 deployment descriptor 选择 RocksDB（WI11）。
 13. **vision §六 #4（Checkpoint 协议变更）**：per-task 快照失败上报通道（WI12）是否构成协议变更；推荐认定为实现级控制消息、不改变 epoch 协议。
-14. **范围缩减授权**：WI10/WI20 默认路线为 (a)；只有 owner 显式选择缩减（(b)）并同步修改 Purpose/成功标准矩阵/vision 时才成立，且 M2/M3 不得宣称对应目标达成。
+14. **范围缩减处理**：本 roadmap 不提供缩减后 done 的路线。WI10/WI20 必须按路线 (a) 达成 distributed enumerator 与 checkpoint 声明能力；owner 若选择不支持，记录决策后本基线保持 blocked，另行立缩减 roadmap，不得修改 vision 五标准或本矩阵来通过关闭门。
 14b. **WI14 materializer 四契约**（materialize 类型/预算源/KeyGroup 归属戳/storage 实例可达）的取舍与 EXPORT 产物语义。
 15. **maxConcurrentCheckpoints > 1 追认**：Stage 45 已实现 aligned 多 in-flight，但 vision §六裁决记录只覆盖 unaligned；补一条追认或明确不属于 #4。
 16. **binary codec 与 vision §四 Non-Goal 边界**：确认"允许显式 opt-in 二进制 value codec"不等于"复制 Flink 二进制序列化体系"。
@@ -110,7 +127,15 @@
 
 ### WI3 成功标准证据矩阵与全模块基线重钉
 
-- 产出「成功标准 → 可执行断言 → 测试/命令 → 环境等级（LOCAL / embedded distributed / 多 JVM / 真外部服务）」矩阵；每条至少一个可复跑证据行，禁止 component-only 冒充 e2e-proved。
+- 产出「成功标准 → requiredCaseId → 可执行 assertionId → 测试/命令 → 环境等级（LOCAL / embedded distributed / 多 JVM / 真外部服务）」矩阵；每条必覆盖 case 至少一行，禁止 component-only 冒充 e2e-proved。
+- 交付 ai-dev/tools/check-nop-stream-design-goal-closure.mjs：精确解析本 roadmap 36 WI + 3 里程碑与 GraphIR roadmap 10 WI + 4 里程碑；逐 requiredCaseId 核验证据行，不只检查 SC1—SC5 各有一行。证据 JSON 必须含 criterionId/caseId/assertionId/environmentLevel/candidateSourceTreeHash/exitCode/assertions，且 assertions 中对应 id 为 passed；JUnit XML 中 test 存在且无 failure/error/skipped；command、commit、executedAt、resultArtifact、testReport、artifactSha256 非空，artifact 实际存在且摘要匹配。另校验 baseline vision §二未弱化、GraphIR M4 审计不早于最后 IR 契约变更。任一 case 缺失、blocked、exitCode 非 0、断言失败、来源快照或 closure delta 校验失败均 exit 非 0。
+- **证据来源绑定**：`test` 必须精确对应 JUnit testcase 的 classname + name，parameterized/invocation 报告须能唯一定位到具体 assertion；`resultArtifact` 必须附受信执行器生成的 `runReceipt`（issuer/keyId/runId/signature/signedPayloadSha256/argv/cwd/module/startedAt/finishedAt/exitCode/candidateSourceTreeHash）及输入、输出和报告摘要。validator 重算候选 treeHash 与各 artifactSha256，拒绝手填 exit、无关 testcase、报告 skipped/失败、缺 receipt 或 receipt 与 JSON/XML/来源快照不一致的证据，不接受仅凭“test 存在”放行。
+- **受信执行器来源**：WI3 同时交付 receipt/assertion 事件 producer 与 validator 使用的固定 issuer/keyId 信任根清单。receipt 必须由仓库代码与被验证包之外的 CI attestation producer 或预置密钥的受信本地 runner 签发；验证签名、issuer/keyId、runId、subject 摘要与受信运行登记，拒绝被验证包自产自签、临时登记密钥或只重算哈希的“内部一致”证据。信任根清单本身不得由被验证包单方面更新，其变更须有独立 owner 签名或受信 CI 策略批准。本地多 JVM/真服务运行也须由预置受信 runner 签发，不能由测试进程给自己发 receipt。
+- **断言事件绑定**：受信测试 harness 必须按 runId + JUnit classname/name + assertionId 产出 `assertionReportArtifact`，每个 assertion 至少含唯一 eventId、started/passed/failed 事件、序号与时间；validator 拒绝只有 resultArtifact 自报 `passed` 的证据。报告须与 JUnit XML 的 testcase、receipt 的命令和报告摘要交叉核对，存在失败事件、重复/矛盾终态、缺 start/pass 或事件与 testcase 不对应即拒绝。
+- **treeHash 算法与候选来源快照**：受信执行器以 `git ls-files -z` 枚举全部 tracked 文件（含被跟踪的生成物），额外文件仅限 receipt `additionalFiles` 显式白名单，mode 按普通文件 `100644`、可执行文件 `100755`、符号链接 `120000` 登记；工作树中任何未跟踪且不在白名单内的文件使候选快照失败。按 UTF-8 path 字典序构造无空白 canonical JSON 数组，每项固定键序为 `{"mode":"<git mode>","path":"<path>","sha256":"<fileBytes 的小写十六进制 SHA-256>"}`；treeHash = SHA-256(该数组的 UTF-8 字节)。禁止悄悄排除 `pom.xml`、资源、测试或生成物。receipt 同时绑定 baseCommit、工作树 diffSha256 与不可变 `sourceSnapshotArtifact`；validator 从该快照重算文件摘要、manifest 与 treeHash，而不是采信 JSON 自报值。完整执行建立 `candidateSourceTreeHash` 后冻结快照；历史证据使用其不可变来源快照，不因后续收尾文档演进而失效。
+- **无自引的关闭树证明**：不得要求“写完 M3、WI36、证据表与日志后的完整 treeHash 仍等于候选 treeHash”。候选快照之后，允许变更集合仅限本 roadmap、当日日志、ai-dev/audits/evidence/nop-stream-closure/ 下的证据/快照/收尾清单与 closure audit 报告；不得借该集合修改任何产品代码、构建文件、测试、设计规范或其他文档。roadmap 仅允许 M3/WI36 状态、实际证据行与关闭证明字段的收尾变化，不得改 Purpose、成功标准、requiredCaseId、target 或 WI1—WI35 验收门；当日日志只允许追加；closure 目录已有文件不得改写或删除，只允许新增不可变证据。受信执行器生成 `closureDeltaManifest`，逐项记录精确 path、operation（append/replace/add）、beforeSha256/afterSha256（新增为 null→hash，删除为 hash→null）与 reason，按 path 排序；`closureDeltaHash = SHA-256(canonicalJson(manifest.entries))`。validator 从候选快照核对所有集合外文件逐字节不变，校验上述语义变化约束，并重算集合内文件与 manifest。manifest 自身摘要不嵌入 entries，而由外部受信 `closureReceipt` 签名绑定 candidateSourceTreeHash、closureDeltaHash、manifestSha256、最终状态与执行时间，避免证据文件记录自身哈希的循环；manifest 或 receipt 被改写即验签失败。
+- **环境来源绑定**：LOCAL/embedded distributed/多 JVM/真外部服务必须由 runReceipt 的环境清单交叉验证；多 JVM 至少列出两个不同 TaskManager 进程及角色，真外部服务列出实际实例/容器与连接目标（凭据脱敏）。环境清单与 matrix 的 environmentLevel 不一致即拒绝。
+- 五条成功标准必须覆盖下方「必覆盖 case 契约」的全部 ID；完整 JSON 相等仅用于同一入口等价语法或显式共享身份 fixture，GraphIR 指纹相等不能替代业务结果断言。
 - 重钉全部 13 个模块的测试基线（含 `nop-stream-sql`、`nop-stream-fraud-example`、`nop-stream-format-avro`），记录 run/fail/skip、测试文件数、命令与时间；作为后续 WI 的"不得下降"基线。
 - **生成 CEP v2 fixture**：用改动前代码写出含 `nfaStateName`/`sharedBuffer-*` `__java_bytes__` 状态的 checkpoint；与现有 source-job legacy fixture 并列入库，作为 WI5/WI8/WI31 的 legacy 证据。同步核对 v2 fixture 的 `stateFormatVersion=2` 与 envelope 语义。
 - 验证：矩阵逐行可复跑；fixture 可被现有 reader 读取并断言 CEP 状态非空；命令与结果入库。
@@ -176,9 +201,7 @@
 ### WI10 分布式 source enumerator 状态闭环（DIV-03 / 2026-10-AR-04）
 
 - 事实：`SourceCoordinatorRegistry` 为 TM JVM 静态表且按裸 vertexId 作键；`GraphModelCheckpointExecutor` 只注册 source vertex；分布式 JC 侧 `CheckpointCoordinator.snapshotSourceEnumerators` 读不到 TM 注册表 → manifest 的 `sourceEnumeratorSnapshots` 为空，恢复重扫已完成 split。
-- 处置（**默认路线 (a)，不提供 (b) 收口捷径**）：
-  - (a) 上收：TM 在 checkpoint ACK 中携带 enumerator 状态，JC 合并进 manifest；恢复时随 deployment descriptor 下发；需 RPC/协议扩展（优先复用 ACK 结构）。
-  - 如果 owner 选择 (b) 显式不支持，必须按 WI2 #14 改 Purpose/成功标准矩阵/vision，M2 不得宣称该目标达成。
+- 处置（**唯一收口路线 (a)**）：TM 在 checkpoint ACK 中携带 enumerator 状态，JC 合并进 manifest；恢复时随 deployment descriptor 下发；需 RPC/协议扩展，优先复用 ACK 结构。显式不支持不构成路线 (b)，只记录阻塞并另立缩减 roadmap。
 - `SourceCoordinatorRegistry` 键改为 `jobId + vertexId`（多作业同 JVM 串线风险），补清理断言；registerSourceApiVertices 的接线点扩展到分布式路径。
 - 验证：`TestDistributedSourceEnumeratorRestore`（file source 多 split：kill 后恢复不重扫已完成 split，恰一次）；多作业同 JVM 不串线；gated 多 JVM 至少一条。
 
@@ -196,8 +219,9 @@
 
 ### WI13 分布式 savepoint 恢复入口
 
-- 补齐"从显式 savepoint 路径启动"的分布式入口（DIV-04）：coordinator 支持 `savepointPath` 恢复参数；与 checkpoint 目录自动恢复互斥且显式；路径不存在/格式错 typed fail-fast。
-- 验证：`TestDistributedSavepointRestore`（导出 savepoint → 停集群 → 指定路径恢复 → 状态/输出等价）；无 savepoint 路径时行为不变。
+- 补齐"从任一 retained durable epoch 的显式 savepoint 路径启动"的分布式入口（DIV-04，SC3 必交付）：coordinator 支持 `savepointPath` 恢复参数；与 checkpoint 目录自动恢复互斥且显式；路径不存在/格式错/IR 指纹不兼容 typed fail-fast。
+- latest durable epoch 自动恢复与显式 retained epoch 恢复必须共用 manifest-first、`GraphIRFingerprint + RestoreGates`、counter 推进与状态重建语义；不得保留 raw/no-fingerprint 旁路。
+- 验证：`TestDistributedSavepointRestore`（导出多个 retained epoch → 停集群 → 分别指定非最新路径恢复 → 状态/输出等价）；无 savepoint 路径时 latest 自动恢复行为不变；多 JVM 证据纳入 WI16。
 
 ### WI14 EXPORT 物化契约
 
@@ -233,15 +257,16 @@
 
 ### WI19 执行后端能力模型实体化
 
-- `StreamBackendCapability`（执行后端）从"只有 localRuntime 硬编码实例"升级为真实契约：本地执行与分布式执行各自声明支持的 `StreamRequirement`、分布式执行、远程状态服务、rescale；分布式构建路径执行 `StreamRequirementValidator`。**Memory/RocksDB 的状态编码能力不在此层**（它们实现 `IStateEncodingCapability`，见 WI4/WI6）。
+- `StreamBackendCapability`（执行后端）从"只有 localRuntime 硬编码实例"升级为真实契约：本地执行与分布式执行各自声明支持的 `StreamRequirement`、分布式执行、远程状态服务、rescale；分布式构建路径执行 `StreamRequirementValidator`。需求集合只能取自 GraphIR.requirements；`StreamModel`/`StreamComponents` 可投影该集合，不得保留第二份独立需求校验或据 live 链重推后覆盖 IR。**Memory/RocksDB 的状态编码能力不在此层**（它们实现 `IStateEncodingCapability`，见 WI4/WI6）。
+- source 不可重放或 sink 不具备严格提交能力时，IR normalize/assembly 与运行时均拒绝 `STRICT_EXACTLY_ONCE`，不得静默降级；runtime metrics 暴露请求语义与实际语义等级，声明等级与能力校验结果必须可查询。GraphIR 能力声明与实际 function 能力做双向校验，声明不得弱于实际能力后隐式扩大承诺，也不得强于实际能力后放行。
 - 与 `IStateEncodingCapability`（WI4/WI6）分层，不混用。
-- 验证：`TestStreamRequirementDistributedValidation`；能力矩阵参数化测试。
+- 验证：`TestStreamRequirementDistributedValidation`；能力矩阵参数化测试；严格 exactly-once 能力拒绝与实际语义等级 metrics 的正反例。
 
 ### WI20 XDSL 分布式 checkpoint 声明面
 
 - 事实：`StreamModelDslBuilder` 对 `deploymentMode=DISTRIBUTED` + 活动 checkpoint 是 typed reject；`StreamExecutionEnvironment.execute()` 在 checkpoint 开启时先走 checkpoint 引擎路径，永远到不了 distributed 分支。
-- 处置（**默认路线 (a)**）：支持 `<checkpoint>` 配置进入 DeploymentPlan/launch 配置，并**包含 execute() 分发改造或 launch-only 入口**；若 owner 选择 (b) 维持 reject，必须按 WI2 #14 同步改 Purpose/矩阵/vision，不能只写文档。
-- 验证：XDSL 场景（DISTRIBUTED + checkpoint 声明）E2E；或 (b) 的文档矩阵 + conf-validate 提示 + owner 裁定记录。
+- 处置（**唯一收口路线 (a)**）：支持 `<checkpoint>` 配置进入 DeploymentPlan/launch 配置，并**包含 execute() 分发改造或 launch-only 入口**。维持 reject 只记录阻塞并另立缩减 roadmap，不得改 Purpose/矩阵/vision 后在本 roadmap 置 done。
+- 验证：XDSL 场景（DISTRIBUTED + checkpoint 声明）E2E；conf-validate 与能力校验正反例。
 
 ### WI21 状态编码遗留与 CEP 小缺陷（R5-ST-05 / R5-ST-18 / B9 / B10 / B11 / B13）
 
@@ -270,7 +295,7 @@
 
 ### WI24 CEP 正确性残余
 
-- **CEP-05**：`copyForSubtask` 共享 `nfaFactory`（Rich 条件 + 并行子任务竞争）→ 按子任务拷贝/隔离或证明工厂不可变并加断言。
+- **CEP-05**：历史 `copyForSubtask` 共享 `nfaFactory` 风险已由通用 Provider 机制替代；当前 `CepOperator.provider()` 仍保留专用 Java 序列化 helper 与 `SHAREABLE_LEAF_POOL`。必须按 `PerSubtaskFactory`/subtask setup 逐实例隔离 NFA 与 Rich 条件并删除 helper/pool，或证明 round-trip 后条件图逐 subtask 私有、共享叶子不可变且无 RichFunction 生命周期/subtask 状态，并覆盖 pool miss、容量上限及同 JVM 多作业/多顶点不串扰。完成门包含并行子任务竞争、checkpoint/restore 后状态不串扰的证据，不能只检查旧方法命中为零。
 - **CEP-06**：NFAState `toString().split` 辅助比较器双标准 → 统一比较器。
 - **TE-03/TE-10**：qualifier 家族语义断言增强、NFA 超时 × skip 策略交叉测试。
 - 验证：并行子任务 CEP 测试（Rich 条件竞争）；比较器单测；超时 × skip 矩阵测试；cep 全量绿。
@@ -301,7 +326,7 @@
 - 逐项给出处理或显式排除理由；触发规则写死（如 R6-ST-04/05/06 只有接线增量 checkpoint 时才处理）。
 - 验证：逐项处置记录；不引入回归；R6 治理批次二 successor（拟名，避免与既有 2327-* plan 文件名冲突）与 WI 映射。
 
-## Phase E——性能（M3 组成）
+## Phase E——性能处置与观察（非阻塞，不作为产品成功标准）
 
 ### WI28 数据热路径微优化（C3 处置）
 
@@ -315,20 +340,20 @@
 - 每项给出裁定来源、当前状态、是否重开（重开必须附新证据 + owner 授权）。
 - 验证：裁定台账入库；无代码变更或仅 owner 批准的重开项；与 360/2279/plan 01 证据双向链接。
 
-### WI30 性能基线与门禁
+### WI30 性能基线与观察（非阻塞）
 
-- 以既有 `nop-benchmark/nop-benchmark-stream` 与 `ai-dev/audits/evidence/nop-stream-perf-{360,2279}/` 结果为 before 基线；定义各场景回归阈值（按 2279 方差协议）。
-- 形成可执行门禁：默认 CI 跑快速 smoke（单 fork、短迭代）防止明显回退；完整基准走夜间/手动。
-- 明确 benchmark 模块（不在 `nop-stream` 13 模块 reactor 内）的构建/运行入口。
-- 验证：门禁脚本可复现；人为回退能被捕获（正反例）；文档记录运行命令与判定口径。
+- 以既有 `nop-benchmark/nop-benchmark-stream` 与 `ai-dev/audits/evidence/nop-stream-perf-{360,2279}/` 结果为 before 基线；记录各场景观察指标与既有 2279 方差口径，不设产品关闭阈值。
+- 保留可复跑的快速观察与夜间/手动基准入口，记录环境、波动与异常；观察失败形成独立质量 backlog，不计入本 roadmap 的 open 项，不阻塞 WI31/WI36、M3 或 SC1—SC5。
+- 明确 benchmark 模块（不在 `nop-stream` 13 模块 reactor 内）的构建/运行入口。不得因环境缺失伪造观察结果；标记 not-run 不妨碍本 WI 的处置归档完成。
+- 验证：观察脚本可复现、命令与结果可归档；存在正控/反例仅用于证明观察工具能发现变化，不证明产品性能达标。任何吞吐、延迟或资源门槛均不得成为本 WI done 或产品关闭条件。
 
 ## Phase F——验证面、结构债与最终收口（完成门：M3）
 
 ### WI31 CI 验证门禁与格式兼容 fixture
 
-- 在 `.github/workflows/` 固化：embedded distributed E2E 子集进默认 CI；多 JVM gated 关键路径进 nightly/workflow_dispatch（明确 runner/环境，未执行不得标 e2e-proved）；v2→v3 checkpoint fixture（含 CEP）跨版本恢复进默认 CI；状态编码不变量门禁（无 Lockable/Java 字节进入 v3 CEP 状态；能力矩阵校验）；性能 smoke。
-- 验证：每类门禁有正控与反例；CI/证据入库；文档记录触发条件与豁免。
-- 依赖：WI16/WI25/WI30。
+- 在 `.github/workflows/` 固化：embedded distributed E2E 子集进默认 CI；多 JVM gated 关键路径进 nightly/workflow_dispatch（明确 runner/环境，未执行不得标 e2e-proved）；v2→v3 checkpoint fixture（含 CEP）跨版本恢复进默认 CI；状态编码不变量门禁（无 Lockable/Java 字节进入 v3 CEP 状态；能力矩阵校验）；受信 receipt 与 assertionReportArtifact 的生产和验签。性能观察不进入产品关闭门。
+- 验证：每类正确性门禁有正控与反例；CI/证据入库；文档记录触发条件与豁免。
+- 依赖：WI16/WI25/WI3。WI30 的观察结果不作为依赖或阻塞条件。
 
 ### WI32 外部服务 E2E 编排
 
@@ -347,7 +372,9 @@
 
 - 依赖方向：消除 `nop-stream-runtime` 对 `nop-stream-flow` 的 compile 依赖（仅 3 个 maintain CLI 文件使用）——提取 ops 叶子模块或改 SPI；同步 `01-architecture-baseline.md` §1.4 与 `nop-stream/nop-stream-runtime/pom.xml`。
 - 文档一致性：`nop-stream/README.md` 入口类 test-scope 过期表述、模块数 11→13、design README 的 flow "(规划)" 与 runtime→flow 依赖缺失；`docs-for-ai/04-reference/source-anchors.md` 锚点。
-- 验证：structure gate exit 0；doc-links exit 0；pom 依赖树无 runtime→flow compile 边（或显式登记例外并更新架构基线）。
+- **canonical 口径收口**：vision、GraphIR 设计、架构基线、core/graph/DSL 设计统一以 GraphIR 为唯一 canonical 模型、StreamJobBuilder 为唯一装配点、Provider 为运行时消费契约。GraphIR.requirements 与 source/sink 能力声明是需求/能力唯一 canonical 来源；旧 StreamModel/Transformation/StreamComponents/私有能力集合只能用于输入转换或由 IR 投影，不得独立校验后覆盖 IR。旧 StreamModel/Transformation/StreamGraphGenerator 只能出现在历史对照或迁移说明中，不得继续被描述为当前 canonical 执行路径。
+- **运行时旁路清零**：主代码不得在 Provider 兼容层之外直接读取模板首链；remote plan、region 重启、coordinator/本地/TM 恢复均通过统一 Provider/IR 契约；明确的状态后端不支持必须 typed fail，禁止静默回退到 Memory。
+- 验证：structure gate exit 0；doc-links exit 0；pom 依赖树无 runtime→flow compile 边（或显式登记例外并更新架构基线）；旧 canonical 路径、首链直读与静默后端回退的定向扫描均无未解释命中。
 
 ### WI35 invariant-loop Follow-up Backlog 处置审计
 
@@ -359,12 +386,14 @@
 
 ### WI36 最终收口与独立 closure audit
 
-- 按 WI3 矩阵逐条核验五条成功标准：每条至少 1 个 e2e-proved 证据（测试名 + 命令 + 环境等级），无 blocked 行（或 blocked 由 owner 签字）。
-- 全量回归：`./mvnw clean install -T 1C` + gated 多 JVM + 格式兼容套件 + 性能 smoke。
+- 按 WI3 矩阵逐 requiredCaseId 核验五条成功标准：每个 case 至少一条 `evidenceStatus=e2e-proved` 记录，精确 testcase、受信命令执行 receipt、断言事件报告、环境、commit/candidateSourceTreeHash、执行时间、artifact 摘要与 JUnit 报告完整；blocked/未验收/owner 签字均不能替代证据。
+- **GraphIR 前置门**：`nop-stream-graph-ir-roadmap.md` 的 WI1—WI10 与 M1—M4 均为 done；其证据必须覆盖 Provider 全部消费者、coordinator/本地/TM 恢复统一 IR 门、SQL 两种入口、身份/enumerator/2PC、远程部署与 region 重启。M4 closure audit 的 commit/时间必须晚于最后一次 `model.graph`、normalize、assembly 或 hashFace 契约变更；否则先重开受影响 GraphIR WI/M4。M4 done 只作为本 WI 输入，不单独宣称五条产品标准达成。
+- **五标准反向核验**：矩阵中的每项验收都必须能追溯到 vision §二对应条款；矩阵不得以 GraphIR 迁移、单模块测试或指纹相等冒充产品目标。恢复证据必须分别覆盖 latest durable 自动恢复与 retained durable 显式 savepoint；CEP 证据必须覆盖独立使用与统一状态后端，分布式证据必须覆盖多 TaskManager 与三面职责边界。
+- 全量回归：`./mvnw clean install -T 1C` + gated 多 JVM + 格式兼容套件；性能观察不得作为通过条件，GraphIR WI1 必须先把默认测试中的吞吐数值断言移出硬门。所有产品成功标准证据必须来自同一不可变候选源码快照；候选之后只允许 WI3 定义的 closure delta 集合。
 - owner docs 全量回写：`docs-for-ai/03-modules/nop-stream.md`、`nop-stream-user-guide.md`、`nop-stream-connectors.md`、`nop-stream-migration-guide.md`、`01-architecture-baseline.md`、`source-anchors.md`、`nop-stream/README.md`；`00-vision.md` 成功标准仅在 owner 裁定调整时同步。
-- **终态预检**：`parseRoadmapMarkdown` 结果恒为 36 WI + 3 里程碑；状态集合合法；WI35 的 `check-nop-stream-residual-closure.mjs` exit 0（矩阵外 open 项 = 0）；`roadmapAllDone` 仅作辅助（不把里程碑计入分母）。
-- **里程碑翻转时序（显式）**：完成 WI36 全部证据 → 将 WI36 置 `done` → 回写 M1/M2/M3 为 `done`（里程碑为派生值，需人工/脚本回写，parser 不会自动翻）→ 重跑终态预检并留证。M3 含 WI36 的自指按此顺序解决，不构成循环。
-- 独立 closure audit（fresh session，不得自审）：核对 WI 状态、证据矩阵、门禁结果、文档一致性与未归属残留；REJECTED 项回填 WI 后重审。
+- **终态预检分两阶段且无自指**：阶段 A（候选审计）保持 WI36 为 `ready`，核验 WI1—WI35、全部 requiredCaseId 证据与 GraphIR M4 新鲜度，并冻结候选源码快照；独立审计通过后才写 M3=`done`。阶段 B（最终关闭）执行 final-only 预检：36 WI + 3 里程碑解析、状态集合合法、M1—M3 与 GraphIR M1—M4 均 done、全部 requiredCaseId/可信 artifact/断言事件校验通过、WI35 脚本 exit 0；从候选快照重算所有非收尾文件，并验证受信 closureDeltaManifest/closureReceipt。通过后原子写 WI36=`done`，再由受信执行器更新收尾清单并重跑同一 final-only 预检。M3 的解锁条件不含 WI36 done，避免循环。
+- **里程碑翻转时序（显式）**：完成 WI36 候选证据包 → fresh-session 独立审计 WI1—WI35 与候选证据 → 冻结 candidateSourceTreeHash → 写 M3 done → 生成 closure delta 与受信 receipt → final-only 预检 → 写 WI36 done → 更新 closure delta/receipt → 再跑 final-only 预检并留证。审计通过不等于 WI36 已 done，未通过不得翻 M3。禁止要求最终完整 treeHash 与候选相等，也禁止收尾清单/ receipt 自哈希。
+- 独立 closure audit（fresh session，不得自审）：阶段 A 核对 WI 状态、全部 requiredCaseId、artifact/报告/treeHash、门禁结果、文档一致性与未归属残留；阶段 B 仅核对 final-only 门。特别核验顶部关闭充要条件的每一个合取项均有直接证据，确认 GraphIR 完成没有被冒充为产品目标完成；任一项不成立即 REJECTED，回填 WI 后重审。
 - 验证：closure audit APPROVED；终态预检通过；日志记录执行事实与偏差。
 
 ## 遗留归属矩阵
@@ -384,7 +413,7 @@
 | R5-ST-16 | retention 双平面界限不一致 | WI22 | 已由 checkpoint-design D2b 文档化；WI22 只做"是否统一"裁决 |
 | R5-ST-18 | 增量快照共享 SST task-local 路径依赖 | WI21 | r5-successors |
 | R5-CON-11 | JDBC 2PC 整 epoch 驻留内存无上限 | WI22 | r5-successors |
-| R5-CEP-05 | copyForSubtask 共享 nfaFactory | WI24 | r5-successors |
+| R5-CEP-05 | 历史 copyForSubtask 共享 nfaFactory 风险；现按 Provider/PerSubtaskFactory 隔离验收 | WI24 | r5-successors |
 | R5-CEP-06 | NFAState 比较器双标准 | WI24 | r5-successors |
 | R5-TE-03/TE-10 | CEP qualifier / 超时×skip 测试深化 | WI24 | r5-successors |
 | R5-RD-05/06/07/08/13/TE-07 | 上帝类/重复代码/考古注释/镜像测试 | WI33 | r5-successors；RD-13 计数以 WI33 可复现命令为准 |
@@ -452,19 +481,70 @@
 
 ## 成功标准验收矩阵（终态）
 
-| Vision 成功标准 | 终态判定 | 主证据（WI） |
-|---|---|---|
-| 1. Java API 构建 source→window/aggregate→sink 并正确执行 | e2e-proved | WI3 基线 + 既有 core/runtime E2E + 回归门 |
-| 2. 三入口生成同一 canonical StreamModel | e2e-proved | WI3 + 既有 flow/XDSL 场景 + WI20 声明面 |
-| 3. 任意 durable epoch 恢复 + 端到端 exactly-once 可独立验证 | e2e-proved | WI4/WI5/WI8/WI13/WI16/WI31；"任意 epoch"按 latest durable + 显式 savepoint 两种入口证明 |
-| 4. DISTRIBUTED + 多 TaskManager，三面分离 | e2e-proved | WI10/WI11/WI12/WI16/WI31 + 既有 gated 多 JVM |
-| 5. CEP 独立可用 + 接入统一状态后端 | e2e-proved | WI4—WI9 + WI19 + WI24 |
+> `target` 是关闭门槛，`evidenceStatus` 是当前事实，二者不得混用。当前所有 WI 均为 todo，SC1—SC5 均为 `未验收`；只有 WI3 填入下方实际执行记录并通过 validator 后，才能改为 `e2e-proved`。
+
+| criterionId | Vision 成功标准 | target | evidenceStatus | 主证据 WI |
+|---|---|---|---|---|
+| SC1 | Java API 构建 source→window/aggregate→sink 并正确执行 | e2e-proved | 未验收 | WI3 + core/runtime E2E；LOCAL 下核对窗口/聚合结果、终态与状态恢复 |
+| SC2 | Java API、XDSL、Delta 与 SQL 生成同一类 GraphIR，运行时不区分入口 | e2e-proved | 未验收 | WI3 + GraphIR WI2—WI4/WI8—WI9 + WI20；模型类型、结构语义、入口不可见与业务结果一致 |
+| SC3 | latest durable epoch 自动恢复；retained durable epoch 显式 savepoint 恢复；端到端 exactly-once 可验证 | e2e-proved | 未验收 | WI4/WI5/WI8/WI13/WI16/WI31 + GraphIR WI6；LOCAL 与 embedded distributed 分别验证两类入口、恢复结果与恰好一次语义 |
+| SC4 | DISTRIBUTED + 多 TaskManager，三面分离 | e2e-proved | 未验收 | WI10/WI11/WI12/WI16/WI31 + GraphIR WI5—WI6；实际执行多 JVM/多 TaskManager，并断言控制面、数据面、编排面职责与消息边界 |
+| SC5 | CEP 独立可用 + 接入统一状态后端 | e2e-proved | 未验收 | WI4—WI9 + WI19 + WI24 + GraphIR WI5；LOCAL 独立 CEP 与经 Provider/统一状态后端的端到端 CEP 场景均断言匹配和恢复结果，不支持后端须 typed fail |
+
+### SC1—SC5 必覆盖 case 契约
+
+> 每个 requiredCaseId 必须有独立证据行；同一测试可覆盖多个 case，但每个 case 的 assertionId 必须能定位到报告中的具体成功断言。validator 以本表为全集，不接受“每组任意一行”替代。
+
+| criterionId | requiredCaseId | environmentLevel | 必验断言 |
+|---|---|---|---|
+| SC1 | SC1-JAVA-GOLDEN | LOCAL | Java API source→window/aggregate→sink 的窗口边界、聚合值与 sink 终态精确匹配期望 |
+| SC2 | SC2-JAVA-IR | LOCAL | Java API 产出 GraphIR，声明完整状态/需求/身份，无 Transformation 活对象语义 |
+| SC2 | SC2-XDSL-IR | LOCAL | XDSL normalize 产出同类 GraphIR 与完整状态声明 |
+| SC2 | SC2-DELTA-IR | LOCAL | Delta 改声明后 normalize 稳定，插入无关节点不改既有身份 |
+| SC2 | SC2-SOURCE-TABLEID | LOCAL | XDSL/Java 声明与 GraphIR 的 source tableId 保真，空/缺省一致；bean 与 connector-function Provider 均消费且记录值级 tableId 优先 |
+| SC2 | SC2-SQL-IR | LOCAL | `<sql>` 声明编译为 XNode，经 `SqlIrExpander` 与同一 normalize 生成 GraphIR 并执行，不回读旧流模型；窗口/聚合状态声明完整 |
+| SC2 | SC2-SQLTRANSFORM-IR | LOCAL | `<sqlTransform>` 声明编译为 XNode，经展开与同一 normalize 生成 GraphIR 并执行到 sink，含 fan-out/终态接线与完整状态声明 |
+| SC2 | SC2-RUNTIME-ENTRY-BLIND | LOCAL | 同一 IR 执行路径无 Java/XDSL/Delta/SQL 入口分支 |
+| SC2 | SC2-BUSINESS-EQUIV | LOCAL | 共享身份 fixture 的 canonical JSON 相同；不同合法身份 fixture 的结构语义与业务输出等价 |
+| SC2 | SC2-REQUIREMENTS-CANONICAL | LOCAL | XDSL/Delta、Java 与两类 SQL 入口生产同一 GraphIR.requirements；StreamRequirement 全枚举有生产/拒绝矩阵，旧模型不能覆盖 IR；合法/非法组合均有断言 |
+| SC2 | SC2-JAVA-CAPABILITY | LOCAL | Java 严格可重放 source 与 2PC sink 生成真实 IR 能力/commitProtocol；伪造过强或弱于实际能力的声明均 typed fail，不依赖私有集合放行 |
+| SC3 | SC3-LATEST-AUTO-LOCAL | LOCAL | 故障后自动选最新 durable epoch，恢复状态与输出连续 |
+| SC3 | SC3-LATEST-AUTO-DIST | 多 JVM | 多 TaskManager 故障后自动选最新 durable epoch， fencing 与状态正确 |
+| SC3 | SC3-RETAINED-EXPLICIT-LOCAL | LOCAL | 显式指定任一 retained durable epoch 的 savepoint 路径恢复 |
+| SC3 | SC3-RETAINED-EXPLICIT-DIST | 多 JVM | 分布式显式指定非最新 retained epoch 恢复，结果与保存点一致 |
+| SC3 | SC3-EXACTLY-ONCE-POSITIVE | 真外部服务 | kill/recover 后 sink 业务结果恰好一次，无丢无重 |
+| SC3 | SC3-EXACTLY-ONCE-NEGATIVE-GATE | LOCAL | 2PC 无 checkpoint、IR 指纹缺失或不兼容时 typed 拒绝，不静默降级 |
+| SC3 | SC3-STRICT-CAPABILITY-REJECT | LOCAL | source 不可重放或 sink 无严格提交能力时，声明 `STRICT_EXACTLY_ONCE` 在 normalize/assembly/runtime 均 typed 拒绝；能力满足时正例放行，不静默降级 |
+| SC3 | SC3-SEMANTICS-METRICS | LOCAL | runtime metrics 暴露实际语义等级；严格能力不满足时不得显示 STRICT_EXACTLY_ONCE，能力满足与显式较低保证均有正反例 |
+| SC3 | SC3-LAYOUT-CHANGE-REJECT | LOCAL | join window/timeout、state schema 或 CEP NFA 结构变化被恢复门拒绝 |
+| SC3 | SC3-CONNECTOR-FINGERPRINT | LOCAL | topic/分区、起始 offset、ledger namespace 变化导致指纹变化并拒绝恢复；连接地址/凭据轮换不改变结构指纹；未知参数分类 fail-closed |
+| SC4 | SC4-REQUIREMENT-MATRIX | 多 JVM | GraphIR.requirements 全枚举由本地/分布式后端能力矩阵校验；不支持组合 typed fail，legacy 需求列表不得成为第二事实源 |
+| SC4 | SC4-MULTI-TM | 多 JVM | `DISTRIBUTED` 实际运行至少两个 TaskManager 并完成输入输出 |
+| SC4 | SC4-CONTROL-PLANE | 多 JVM | 控制面 assignment/deploy/checkpoint/fencing 边界可断言 |
+| SC4 | SC4-DATA-PLANE | 多 JVM | 数据面跨 JVM 记录/水位/barrier 路由可断言 |
+| SC4 | SC4-ORCHESTRATION-PLANE | 多 JVM | 编排面 JobCoordinator/TaskManager 职责与消息边界可断言 |
+| SC5 | SC5-STANDALONE | LOCAL | CEP 不经统一 Provider 也可独立运行并匹配期望 |
+| SC5 | SC5-PROVIDER-MEMORY | LOCAL | CEP 经统一 Provider/Memory 状态后端完成 checkpoint/restore |
+| SC5 | SC5-PROVIDER-ROCKSDB | LOCAL | CEP 经统一 Provider/RocksDB 完成 checkpoint/restore，匹配与引用计数正确 |
+| SC5 | SC5-UNSUPPORTED-TYPED-FAIL | LOCAL | 不支持的后端/能力组合 typed fail，不静默回退 Memory |
+
+### SC1—SC5 实际执行证据记录
+
+> 每行对应一个 criterionId + requiredCaseId + assertionId；同一标准可追加多行。validator 要求上表全部 requiredCaseId 均有 `evidenceStatus=e2e-proved`。`resultArtifact` 为证据 JSON，必须含 criterionId/caseId/assertionId/environmentLevel/candidateSourceTreeHash/exitCode/assertions 与受信执行器 `runReceipt`；receipt 可嵌入该 JSON，或由同目录 `runReceiptArtifact` 指向，二者必须按 runId 一一对应且摘要登记。对应 assertion 为 passed；`assertionReportArtifact` 必须提供该 assertionId 的实际 start/pass 事件并与 testcase/runId 绑定；`testReport` 为 JUnit XML，test 存在且无 failure/error/skipped；`artifactSha256` 必须匹配实际文件。candidateSourceTreeHash 按 WI3 的 manifest 算法从不可变 `sourceSnapshotArtifact` 重算；最终源码一致性另由 closureDeltaManifest 与受信 closureReceipt 证明，禁止用自报 treeHash 替代验签。
+
+| criterionId | requiredCaseId | assertionId | evidenceStatus | test | command | environmentLevel | environment | commit | candidateSourceTreeHash | executedAt | exitCode | resultArtifact | assertionReportArtifact | testReport | artifactSha256 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| SC1 | — | — | 未验收 | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| SC2 | — | — | 未验收 | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| SC3 | — | — | 未验收 | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| SC4 | — | — | 未验收 | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| SC5 | — | — | 未验收 | — | — | — | — | — | — | — | — | — | — | — | — | — |
 
 ## 执行约定
 
 - **E1 先钉后拆**：WI4—WI9、WI13—WI16、WI20、WI28、WI33、WI34 属行为敏感变更；先固化现状（测试基线、格式 fixture、JMH 基线、差分 harness），再动实现。WI10—WI12、WI17/WI18、WI21—WI27 同样必须先有失败反例/定向测试钉，再改行为。
 - **E2 格式兼容方向**：v3 引擎必须能读 v2 checkpoint（含 CEP `__java_bytes__` fixture）；v2 引擎读 v3 不承诺，必须 typed reject。任何格式变更须同时提供 legacy fixture 与跨版本测试。
-- **E3 证据分级**：LOCAL / embedded distributed / 多 JVM / 真外部服务四级；未实际执行的项只能标 blocked 或 out-of-scope，不得标 e2e-proved。gated 测试只有实际执行后才是证据。
+- **E3 证据分级**：LOCAL / embedded distributed / 多 JVM / 真外部服务四级；未实际执行的项只能标 blocked 或 out-of-scope，不得标 e2e-proved。gated 测试只有实际执行后才是证据；blocked/out-of-scope 均不能关闭对应成功标准。
 - **E4 销号联动**：每关闭一个遗留项，权威登记处（r5-successors / plan 2326 / 审计报告）必须更新，其他位置同步指针；不允许"一处 done 一处 todo"。
 - **E5 owner 门**：WI2 未完成前不得实施 WI4—WI9、WI13、WI14、WI15、WI20 的格式/协议/范围变更；任何扩大 Non-Goal 的诉求回到 vision §六。
 - **E6 计划纪律**：每个 WI 执行前按 `ai-dev/plans/00-plan-authoring-and-execution-guide.md` 拟制 plan 并走独立 review；执行中实时维护 plan 状态；收口需独立 closure audit，不得自审。

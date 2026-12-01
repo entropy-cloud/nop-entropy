@@ -12,6 +12,7 @@ import io.nop.api.core.config.AppConfig;
 import io.nop.api.core.context.ContextProvider;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.util.StringHelper;
+import io.nop.core.initialize.CoreInitialization;
 import io.nop.core.lang.json.JsonTool;
 import io.nop.core.resource.IResource;
 import io.nop.core.resource.ResourceHelper;
@@ -68,6 +69,10 @@ public class ModuleManager {
      * 在VirtualFileSystem初始化之后被调用
      */
     public void discover() {
+        // 模块注册表是跨初始化阶段的全局状态，VFS 由 ConfigStarter 持有时
+        // VirtualFileSystemInitializer.destroy() 不会触发；自登记到平台 cleanup
+        // 表，保证 destroy 时对称清空。
+        CoreInitialization.registerCleanup(() -> ModuleManager.instance().clear());
         Set<String> enabledModuleNames = CFG_MODULE_ENABLED_MODULE_NAMES.get();
         Set<String> disabledModuleNames = CFG_MODULE_DISABLED_MODULE_NAMES.get();
 

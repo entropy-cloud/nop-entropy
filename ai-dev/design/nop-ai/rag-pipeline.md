@@ -1,8 +1,7 @@
 # RAG 管线设计（K3）
 
-**日期**：2026-09-28
 **范围**：`nop-ai/nop-ai-rag`（ingest/search/synthesize 三服务 + NopAiRagBizModel）
-**状态**：active（K3 已落地）
+**状态**：active
 **来源**：`ai-dev/backlog/knowledge-rag-roadmap.md` K3；执行计划 `ai-dev/plans/knowledge-rag/03-k3-rag-pipeline.md`
 
 ---

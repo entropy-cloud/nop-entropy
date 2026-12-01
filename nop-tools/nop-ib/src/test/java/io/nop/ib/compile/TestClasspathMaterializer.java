@@ -213,4 +213,62 @@ class TestClasspathMaterializer {
         Files.writeString(plain, "jar");
         assertEquals(plain, m.externalJar("io.camunda", "zeebe-zip", "1.0", null));
     }
+
+    /**
+     * Regression (fraud-example observation, defect 26): a test-scoped intra
+     * edge declared by a DEPENDENCY (not by the module being materialized)
+     * must NOT be followed — Maven test scope is non-transitive. Following it
+     * pulled nop-message-pulsar's reactor output (with its _vfs IoC beans) into
+     * nop-stream-fraud-example's test classpath, where CoreInitialization then
+     * failed with NoClassDefFoundError on pulsar client classes that Maven
+     * never puts there.
+     */
+    @Test
+    void testScopedEdgeOfDependencyIsNotTransitive(@TempDir Path tmp) {
+        Path root = tmp.resolve("root");
+
+        IbModule leaf = new IbModule();
+        leaf.setGroupId("g");
+        leaf.setArtifactId("leaf");
+        leaf.setOutputDir("leaf/target/classes");
+        leaf.setTestOutputDir("leaf/target/test-classes");
+
+        IbModule mid = new IbModule();
+        mid.setGroupId("g");
+        mid.setArtifactId("mid");
+        mid.setOutputDir("mid/target/classes");
+        mid.setTestOutputDir("mid/target/test-classes");
+        mid.getDependencies().add(IbModule.DepEdge.fromMap(
+                java.util.Map.of("ga", "g:leaf", "scope", "test")));
+
+        IbModule main = new IbModule();
+        main.setGroupId("g");
+        main.setArtifactId("main");
+        main.setOutputDir("main/target/classes");
+        main.setTestOutputDir("main/target/test-classes");
+        main.getDependencies().add(IbModule.DepEdge.fromMap(
+                java.util.Map.of("ga", "g:mid", "scope", "compile")));
+
+        IbModel model = new IbModel();
+        model.setRepoRoot(root.toString());
+        model.setLocalRepo(tmp.resolve("repo").toString());
+        model.addModule(leaf);
+        model.addModule(mid);
+        model.addModule(main);
+
+        ClasspathMaterializer m = new ClasspathMaterializer(model);
+        var cp = m.testClasspath(main).entries();
+        assertTrue(cp.contains("mid/target/classes"),
+                "compile-scope dep contributes main output, got " + cp);
+        assertTrue(!cp.contains("leaf/target/classes"),
+                "dependency's test-scoped edge must not be transitive, got " + cp);
+
+        // but the same test-scoped edge declared by the ROOT module itself
+        // still contributes (Maven test scope of the module under materialization)
+        main.getDependencies().add(IbModule.DepEdge.fromMap(
+                java.util.Map.of("ga", "g:leaf", "scope", "test")));
+        cp = m.testClasspath(main).entries();
+        assertTrue(cp.contains("leaf/target/classes"),
+                "root's own test-scoped dep contributes, got " + cp);
+    }
 }

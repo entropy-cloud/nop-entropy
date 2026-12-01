@@ -52,12 +52,12 @@ public class SideOutputTapOperator<T> extends AbstractStreamOperator<T>
 
     /**
      * Stateless tap: the tag and the compiled condition expression are immutable and
-     * shareable across subtasks — a fresh instance per subtask preserves the
-     * serialization-safe contract (same pattern as {@code StreamMap}).
+     * shareable across subtasks — a fresh instance per subtask (constructor-based
+     * provider, no serialization copy).
      */
     @Override
-    public SideOutputTapOperator<T> copyForSubtask() {
-        return new SideOutputTapOperator<>(outputTag, condition);
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> new SideOutputTapOperator<>(outputTag, condition);
     }
 
     @Override

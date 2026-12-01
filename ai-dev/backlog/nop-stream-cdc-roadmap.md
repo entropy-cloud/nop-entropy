@@ -62,8 +62,8 @@
 
 ### WI4 B 层 subtask 表路由与描述符 PARALLEL
 
-- 新增 nop-stream-core 契约 SubtaskShardedSourceFunction（extends SourceFunction + ParallelismCheckable，含 copyForSubtask(int, int)）。
-- StreamSourceOperator.copyForSubtask(int) 覆写：函数实现该接口时创建携带身份的函数副本，未实现维持共享语义零回归。
+- 新增 nop-stream-core 契约 SubtaskShardedSourceFunction（extends SourceFunction + ParallelismCheckable，含 forSubtaskIndex(int)）。
+- StreamSourceOperator.provider() 在 subtask setup 时调用 forSubtaskIndex 创建携带身份的函数实例；GraphIR source spec 声明 shardable，并为 cdc-offsets 等 durable state 生成 GraphStateDecl 与节点 states 引用（声明闭包随 GraphIR WI2/WI3 验收）。
 - DebeziumCdcSourceFunction 实现路由：validateParallelism 校验 tableIncludeList 非空、单表加并行大于 1 fail-fast；route 为表名 hashCode 的确定性无符号模；实例名 = name-subtaskIndex；每实例有效配置替换 name 与 table.include.list；原始 config 不变、凭证引用驻留语义不变；operator state 本就 per-subtask 故恢复零新协议。
 - 能力描述符 debezium-cdc 行 SINGLE_INSTANCE 改 PARALLEL，注册发现测试同步。
 - 验证：路由确定性、实例名隔离、fail-fast 契约、双 subtask 恢复各自续传的单元测试。

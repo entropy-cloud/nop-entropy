@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -53,8 +54,23 @@ public class TestEmbeddingServiceImplErrorInsulation extends JunitBaseTestCase {
 
     private static final String PROVIDER = "test-embed";
 
+    private static final String RETRY_FAIL_MSG = "nop.ai.embedding.retry-task-fail";
+
     private ErrorHttpClient httpClient;
     private EmbeddingServiceImpl service;
+
+    /** Signal on the guard log itself: no sleep-poll, no concurrent list scan. */
+    private static final class RetryFailAppender extends ListAppender<ILoggingEvent> {
+        private final CountDownLatch sawRetryFail = new CountDownLatch(1);
+
+        @Override
+        protected void append(ILoggingEvent event) {
+            super.append(event);
+            if (event.getFormattedMessage().contains(RETRY_FAIL_MSG)) {
+                sawRetryFail.countDown();
+            }
+        }
+    }
 
     @BeforeEach
     void setUp() {
@@ -122,7 +138,7 @@ public class TestEmbeddingServiceImplErrorInsulation extends JunitBaseTestCase {
     @Test
     void testRetryLegErrorIsObservedViaGuardLog() throws Exception {
         Logger logger = (Logger) LoggerFactory.getLogger(EmbeddingServiceImpl.class);
-        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        RetryFailAppender appender = new RetryFailAppender();
         appender.start();
         logger.addAppender(appender);
         ScheduledExecutorService realScheduler =
@@ -139,14 +155,7 @@ public class TestEmbeddingServiceImplErrorInsulation extends JunitBaseTestCase {
                 throw new LinkageError("injected retry-leg Error");
             });
 
-            long deadline = System.currentTimeMillis() + 5_000;
-            while (appender.list.stream().noneMatch(
-                    e -> e.getFormattedMessage().contains("nop.ai.embedding.retry-task-fail"))
-                    && System.currentTimeMillis() < deadline) {
-                Thread.sleep(10);
-            }
-            assertTrue(appender.list.stream().anyMatch(
-                            e -> e.getFormattedMessage().contains("nop.ai.embedding.retry-task-fail")),
+            assertTrue(appender.sawRetryFail.await(5, TimeUnit.SECONDS),
                     "retry-leg death must be observable via the guard ERROR log");
         } finally {
             logger.detachAppender(appender);

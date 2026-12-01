@@ -47,22 +47,4 @@ public class CheckpointExecutorFactoryImpl implements ICheckpointExecutorFactory
         return GraphModelCheckpointExecutor.executeWithSavepoint(jobGraph, jobName, checkpointConfig, savepointPath);
     }
 
-    @Override
-    public StreamExecutionResult executeWithCheckpoint(
-            StreamModel streamModel,
-            PartitionedPlan partitionedPlan,
-            DeploymentPlan deploymentPlan) throws Exception {
-        return GraphModelCheckpointExecutor.executeWithCheckpoint(
-                streamModel, partitionedPlan, deploymentPlan);
-    }
-
-    @Override
-    public StreamExecutionResult executeWithCheckpoint(
-            StreamModel streamModel,
-            PartitionedPlan partitionedPlan,
-            DeploymentPlan deploymentPlan,
-            CheckpointConfig checkpointConfig) throws Exception {
-        return GraphModelCheckpointExecutor.executeWithCheckpoint(
-                streamModel, partitionedPlan, deploymentPlan, checkpointConfig);
-    }
 }

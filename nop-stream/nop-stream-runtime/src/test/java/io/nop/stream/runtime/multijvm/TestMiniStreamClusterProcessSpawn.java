@@ -8,6 +8,7 @@
 package io.nop.stream.runtime.multijvm;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.nio.file.Files;
@@ -46,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *     -Dsurefire.failIfNoSpecifiedTests=false
  * </pre>
  */
-@EnabledIfSystemProperty(named = "nop.stream.test.multi-jvm.enabled", matches = "true")
+@ExtendWith(io.nop.stream.runtime.multijvm.MultiJvmGate.class)
 class TestMiniStreamClusterProcessSpawn {
 
     @Test

@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -68,8 +69,13 @@ class TestJobCoordinatorTerminationMatrix {
     private MockClusterRegistry clusterRegistry;
     private CoordinatorTestSupport.RecordingTaskRpcService mockRpcService;
     private JobCoordinator coordinator;
-    private final List<String> healthTransitions = new ArrayList<>();
-    private final List<StreamJobEvent> jobEvents = new ArrayList<>();
+    // The coordinator dispatches health/job events from its own executor; a
+    // plain ArrayList was mutated under the streaming assertions below and
+    // threw ConcurrentModificationException under reactor load. These logs
+    // are append-only observation buffers, so snapshot-safe copy-on-write
+    // lists make the assertions deterministic without changing what they pin.
+    private final List<String> healthTransitions = new CopyOnWriteArrayList<>();
+    private final List<StreamJobEvent> jobEvents = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void setUp() {

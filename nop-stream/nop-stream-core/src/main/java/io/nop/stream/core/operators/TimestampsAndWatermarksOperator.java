@@ -59,8 +59,8 @@ public class TimestampsAndWatermarksOperator<T>
      * and re-initialized by {@link #open()}.
      */
     @Override
-    public TimestampsAndWatermarksOperator<T> copyForSubtask() {
-        return new TimestampsAndWatermarksOperator<>(watermarkStrategy, watermarkInterval);
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> new TimestampsAndWatermarksOperator<>(watermarkStrategy, watermarkInterval);
     }
 
     @Override

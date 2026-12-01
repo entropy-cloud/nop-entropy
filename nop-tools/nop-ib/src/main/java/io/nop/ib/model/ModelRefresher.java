@@ -63,7 +63,15 @@ public final class ModelRefresher {
     private long refreshStart;
 
     public ModelRefresher(Path repoRoot) {
-        this(repoRoot, Duration.ofMinutes(15));
+        // 2026-11-26 defect: 15 minutes was calibrated for the reactor-wide
+        // dependency:list on an idle host. Under real load (concurrent AI
+        // sessions building the same reactor) a single reactor pass exceeds it,
+        // the pass times out, ALL modules degrade to depsUnresolved, and every
+        // chunk retry times out too — refresh "succeeds" with ~175 poisoned
+        // modules and the whole reactor drops to Maven fallback. Configurable
+        // and raised: nop.ib.refreshMavenTimeoutMinutes (default 30).
+        this(repoRoot, Duration.ofMinutes(
+                Long.getLong("nop.ib.refreshMavenTimeoutMinutes", 30)));
     }
 
     public ModelRefresher(Path repoRoot, Duration timeout) {
@@ -126,6 +134,12 @@ public final class ModelRefresher {
                     "-Dsort=false");
             artifactsByModule = parseDependencyList(depListOut);
         } catch (NopIbException e) {
+            // diagnostics must not be swallowed: the degraded path poisons the
+            // whole reactor downstream — the maven stderr names the real cause
+            // (missing artifact / parse break / lock contention).
+            String diag = String.valueOf(e).replace('\n', ' ');
+            phase("refresh: reactor dependency:list FAILED — "
+                    + diag.substring(0, Math.min(400, diag.length())));
             artifactsByModule = new LinkedHashMap<>();
         }
 
@@ -162,7 +176,8 @@ public final class ModelRefresher {
         // is not trustworthy).
         Set<String> missing = new LinkedHashSet<>();
         for (IbModule mod : modules)
-            if (mod.getBasedir() != null && !artifactsByModule.containsKey(mod.getArtifactId()))
+            if (mod.getBasedir() != null && !artifactsByModule.containsKey(mod.getArtifactId())
+                    && !isAggregatorPom(mod))
                 missing.add(mod.getArtifactId());
         if (!missing.isEmpty()) {
             phase("refresh: resolve " + missing.size() + " missing modules (chunked)");
@@ -172,6 +187,14 @@ public final class ModelRefresher {
                 if (!unresolved.contains(f))
                     unresolved.add(f);
         }
+        // aggregator poms (packaging=pom without sources) produce no dependency
+        // tree at all: they never need resolved artifacts, and treating them as
+        // "unresolved" poisoned every plan whose -am closure passed through one
+        // (nop-stream / nop-tools / nop-spring …) into a full Maven fallback.
+        // Drop them from the unresolved list: their facts are not needed.
+        for (IbModule mod : modules)
+            if (isAggregatorPom(mod))
+                unresolved.remove(mod.getArtifactId());
 
         IbModel model = new IbModel();
         phase("refresh: assembling model");
@@ -207,6 +230,18 @@ public final class ModelRefresher {
         return model;
     }
 
+    /**
+     * An aggregator pom (packaging=pom and no source roots) has no dependency
+     * tree to resolve: {@code dependency:list} legitimately prints nothing for
+     * it. Retrying it is pure waste, and marking it {@code depsUnresolved}
+     * would force the Maven fallback for every plan whose {@code -am} closure
+     * merely passes through it.
+     */
+    static boolean isAggregatorPom(IbModule mod) {
+        return "pom".equals(mod.getPackaging())
+                && (mod.getSourceDir() == null || mod.getSourceDir().isEmpty());
+    }
+
     /** modules whose reactor-attributed EA misses any of their pom direct deps.
      *  A shared parent dep (e.g. the reactor artifact itself) appearing in a
      *  misattributed block is NOT enough — every direct dep must be present. */
@@ -214,6 +249,8 @@ public final class ModelRefresher {
                                          Map<String, List<String>> artifactsByModule) {
         Set<String> suspects = new LinkedHashSet<>();
         for (IbModule mod : modules) {
+            if (isAggregatorPom(mod))
+                continue; // no dependency tree exists — never a coverage suspect
             List<String> ext = artifactsByModule.get(mod.getArtifactId());
             Set<String> direct = new LinkedHashSet<>();
             for (IbModule.DepEdge d : mod.getDependencies())
@@ -258,21 +295,11 @@ public final class ModelRefresher {
                 failures.addAll(chunk);
             }
         }
-        // second chance: single-module invocations for modules without usable facts
-        for (String artifactId : new ArrayList<>(moduleIds)) {
-            if (failures.contains(artifactId)
-                    && !fixed.containsKey(artifactId)) {
-                try {
-                    Map<String, List<String>> one = parseDependencyList(runMaven(
-                            "dependency:list", "-DincludeScope=test", "-Dsort=false",
-                            "-pl", ":" + artifactId));
-                    fixed.put(artifactId, one.getOrDefault(artifactId, new ArrayList<>()));
-                    failures.remove(artifactId);
-                } catch (NopIbException e) {
-                    // keep in failures
-                }
-            }
-        }
+        // 2026-11-25: the per-module "second chance" pass is gone. Chunked
+        // resolution already retries every module; a module that fails as a
+        // chunk member fails alone too (its pom is the reason, not its
+        // neighbours), so one Maven JVM per module bought nothing but minutes
+        // to hours of silent runtime on large reactors.
         return fixed;
     }
 

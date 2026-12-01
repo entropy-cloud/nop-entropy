@@ -86,7 +86,12 @@ public class CheckpointConfig implements Serializable {
     private String storageType = "local";
     private Map<String, String> storageConfig = new HashMap<>();
     private String jobId = java.util.UUID.randomUUID().toString();
-    private String pipelineId = "1";
+    /**
+     * WI6 S-E2: the default is the legacy PartitionedPlan pipeline id — the former
+     * hardcoded "1" failed LocalFileCheckpointStorage.validateId and collided with
+     * the legacy storage namespace.
+     */
+    private String pipelineId = "pipeline-0";
     private JobTerminationMode jobTerminationMode = JobTerminationMode.CANCEL;
 
     /**

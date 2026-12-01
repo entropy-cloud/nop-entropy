@@ -108,14 +108,13 @@ public class TestRealRoutingRescaleE2E {
         }
 
         /**
-         * Constructor-based per-subtask copy (required by the copyForSubtask
-         * contract): the keyed state backend field is not transient, so the
-         * serialization-based default would share ONE backend across all
-         * subtasks and each subtask's restore would clear the previous one.
+         * Constructor-based per-subtask provider (required by the assembly
+         * contract): the keyed state backend must be provisioned per subtask,
+         * never shared across subtasks.
          */
         @Override
-        public io.nop.stream.core.operators.StreamOperator<String> copyForSubtask() {
-            return new RoutingStateOperator();
+        public io.nop.stream.core.assembly.OperatorProvider provider() {
+            return ctx -> new RoutingStateOperator();
         }
 
         @Override

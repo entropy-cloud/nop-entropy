@@ -1,5 +1,7 @@
 # 05-examples — 应用开发代码示例
 
+> **派生视图，以 X 为准**：示例文件与速记为教学摘要，规范主体为 `02-core-guides/` 各 guide 与 `03-modules/` 各 owner doc；如有冲突，以 owner 文档为准。
+>
 > 从真实项目（nop-app-erp 等）抽取并**大幅精简**的参考模板。类名/方法名已泛化，与任何具体业务无关。
 > 不是可直接编译的代码，而是展示关键模式和约定的最小骨架。
 >
@@ -21,11 +23,4 @@
 
 ## 核心速记
 
-1. **ORM 源模型**: `<orm ext:appName ext:basePackageName ext:entityPackageName ...>` + `<domains>` 复用公共字段 + `<dicts>` + `<entity>` 带主键/stdSqlType/logicDelete/审计字段
-2. **Entity**: `@BizObjName` + 继承 `_gen` 基类，只写领域方法；`requireBiz` 只读查询，不能写
-3. **IBiz + BizModel**: `ICrudBiz<T>` + `CrudBizModel<T>` + `setEntityName()`；`@Inject` 不能 private；**自定义 BizModel 必须在 `app-service.beans.xml` 注册**
-4. **参数**: 少用 `@Name`，多用 `@RequestBean` + DTO；`@Optional` 可不传，非 Optional 必传
-5. **DTO**: `@DataBean`，放 dao 模块 dto 包；仅汇总/简化/组合数据用 DTO，实体能表达的优先返回 Entity
-6. **错误码**: `ErrorCode.define("a.b.c", "消息含{param}")` + `throw new NopException(ERR_XXX).param(...)`
-7. **Delta**: `_delta/default/模块名/` 下放覆盖文件，`x:extends="super"` 继承原模块
-8. **配置**: `application.yaml` 是主配置；`@cfg:` / `@i18n:` 等 `@`-prefix resolver 在加载期求值
+覆盖 ORM 源模型、Entity/BizModel 写法、参数与 DTO、错误码、Delta、配置六大主题的最小骨架。此处不复制规则正文，规范结论以各 owner 文档为准：ORM/模型见 `../02-core-guides/model-first-development.md`，服务/BizModel 见 `../02-core-guides/service-layer.md`，错误码见 `../02-core-guides/error-handling.md`，Delta 见 `../02-core-guides/delta-customization.md`，IoC/配置见 `../02-core-guides/ioc-and-config.md`。

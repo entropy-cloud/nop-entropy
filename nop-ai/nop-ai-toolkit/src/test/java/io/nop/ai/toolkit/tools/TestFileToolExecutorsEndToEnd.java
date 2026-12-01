@@ -6,6 +6,7 @@ import io.nop.ai.toolkit.fs.LocalToolFileSystem;
 import io.nop.ai.toolkit.model.AiToolCall;
 import io.nop.ai.toolkit.model.AiToolCallResult;
 import io.nop.commons.concurrent.executor.SyncThreadPoolExecutor;
+import io.nop.core.lang.json.JsonTool;
 import io.nop.core.lang.xml.XNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -114,6 +116,90 @@ public class TestFileToolExecutorsEndToEnd {
         String content = read(new File(tempDir, "cfg.xml"));
         assertTrue(content.contains("new"), "merged content must be written: " + content);
         assertFalse(content.contains("old"), "base content must be replaced by the merge: " + content);
+    }
+
+    @Test
+    public void testApplyDeltaJsonMergesToRealFile() throws Exception {
+        Files.writeString(new File(tempDir, "cfg.json").toPath(),
+                "{\"type\":\"cfg\",\"title\":\"old\"}", StandardCharsets.UTF_8);
+
+        XNode node = XNode.make("apply-delta");
+        node.setAttr("id", "1");
+        node.setAttr("path", "cfg.json");
+        XNode delta = node.makeChild("deltaContent").makeChild("cfg");
+        delta.setAttr("title", "new");
+        AiToolCallResult result = new ApplyDeltaExecutor()
+                .executeAsync(AiToolCall.fromNode(node), newContext()).toCompletableFuture().join();
+
+        assertEquals("success", result.getStatus());
+        String content = read(new File(tempDir, "cfg.json"));
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseNonStrict(null, content);
+        assertEquals("new", parsed.get("title"), "merged JSON must be readable: " + content);
+        assertEquals("merge", parsed.get("x:override"));
+        assertFalse(content.contains("old"), "old value must be replaced: " + content);
+    }
+
+    @Test
+    public void testApplyDeltaYamlMergesToRealFile() throws Exception {
+        Files.writeString(new File(tempDir, "cfg.yaml").toPath(),
+                "type: cfg\ntitle: old\n", StandardCharsets.UTF_8);
+
+        XNode node = XNode.make("apply-delta");
+        node.setAttr("id", "1");
+        node.setAttr("path", "cfg.yaml");
+        XNode delta = node.makeChild("deltaContent").makeChild("cfg");
+        delta.setAttr("title", "new");
+        AiToolCallResult result = new ApplyDeltaExecutor()
+                .executeAsync(AiToolCall.fromNode(node), newContext()).toCompletableFuture().join();
+
+        assertEquals("success", result.getStatus());
+        String content = read(new File(tempDir, "cfg.yaml"));
+        assertFalse(content.contains("@loc="), "YAML 不得含 @loc= 污染: " + content);
+        Map<String, Object> parsed = (Map<String, Object>) JsonTool.parseYaml(null, content);
+        assertEquals("new", parsed.get("title"), "merged YAML must be readable: " + content);
+        assertEquals("merge", parsed.get("x:override"));
+        assertFalse(content.contains("old"), "old value must be replaced: " + content);
+    }
+
+    @Test
+    public void testApplyDeltaJsonDryRunLeavesRealFileUntouched() throws Exception {
+        String original = "{\"type\":\"cfg\",\"title\":\"old\"}";
+        File file = new File(tempDir, "cfg.json");
+        Files.writeString(file.toPath(), original, StandardCharsets.UTF_8);
+
+        XNode node = XNode.make("apply-delta");
+        node.setAttr("id", "1");
+        node.setAttr("path", "cfg.json");
+        node.setAttr("dryRun", "true");
+        XNode delta = node.makeChild("deltaContent").makeChild("cfg");
+        delta.setAttr("title", "new");
+        AiToolCallResult result = new ApplyDeltaExecutor()
+                .executeAsync(AiToolCall.fromNode(node), newContext()).toCompletableFuture().join();
+
+        assertEquals("success", result.getStatus());
+        String preview = result.getOutput().getBody();
+        assertTrue(preview != null && preview.contains("new"), "dryRun 应返回 JSON 预览: " + preview);
+        assertEquals(original, read(file), "dryRun 不得改动文件");
+    }
+
+    @Test
+    public void testApplyDeltaInvalidFormatPreservesRealFile() throws Exception {
+        String original = "{\"type\":\"cfg\",\"title\":\"old\"}";
+        File file = new File(tempDir, "cfg.json");
+        Files.writeString(file.toPath(), original, StandardCharsets.UTF_8);
+
+        XNode node = XNode.make("apply-delta");
+        node.setAttr("id", "1");
+        node.setAttr("path", "cfg.json");
+        node.setAttr("format", "toml");
+        XNode delta = node.makeChild("deltaContent").makeChild("cfg");
+        delta.setAttr("title", "new");
+        AiToolCallResult result = new ApplyDeltaExecutor()
+                .executeAsync(AiToolCall.fromNode(node), newContext()).toCompletableFuture().join();
+
+        assertEquals("failure", result.getStatus());
+        assertTrue(result.getError().getBody().contains("Unsupported format: toml"));
+        assertEquals(original, read(file), "失败不得改动文件");
     }
 
     @Test

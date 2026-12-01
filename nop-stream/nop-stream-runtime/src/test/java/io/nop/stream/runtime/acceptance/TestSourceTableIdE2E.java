@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * degradation form)</li>
  * <li>pipeline transparency: the INSERT stamp passes the sink guard (no
  * CdcChangeAwareSink needed) and every record reaches the sink</li>
- * <li>the declaration survives the copyForSubtask copy path — env.execute() always
+ * <li>the declaration survives the per-subtask assembly path — env.execute() always
  * copies the source operator (any out-edge), so a hollow carrier would read null here</li>
  * </ul>
  */

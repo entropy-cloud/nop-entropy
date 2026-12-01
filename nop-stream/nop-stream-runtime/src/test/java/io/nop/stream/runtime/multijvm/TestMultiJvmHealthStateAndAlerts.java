@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import io.nop.stream.core.testsupport.TestAwait;
@@ -40,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 全部等待改为对 coordinator 子进程日志（外部可观测状态）的条件等待，超时上限仅挂死
  * 保护。租约到期 + failure-detector tick + 恢复的真实时长保留为条件的自然等待时长。
  */
-@EnabledIfSystemProperty(named = "nop.stream.test.multi-jvm.enabled", matches = "true")
+@ExtendWith(io.nop.stream.runtime.multijvm.MultiJvmGate.class)
 class TestMultiJvmHealthStateAndAlerts {
 
     /** Node-lease expiry (15s default) + detection tick + recovery — generous bound. */

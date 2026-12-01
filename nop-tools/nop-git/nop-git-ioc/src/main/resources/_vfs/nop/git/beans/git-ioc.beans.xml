@@ -11,7 +11,7 @@
        xsi:schemaLocation="http://www.springframework.org/schema/beans
         http://www.springframework.org/schema/beans/spring-beans-2.5.xsd">
 
-    <bean id="gitIocFactory" class="io.nop.git.ioc.GitIocFactory">
+    <bean id="nopGitIocFactory" class="io.nop.git.ioc.GitIocFactory">
         <property name="defaultBranch" value="${nop.git.default-branch:master}"/>
         <property name="policyPath" value="${nop.git.policy-path:.nop-git/policy.yaml}"/>
     </bean>

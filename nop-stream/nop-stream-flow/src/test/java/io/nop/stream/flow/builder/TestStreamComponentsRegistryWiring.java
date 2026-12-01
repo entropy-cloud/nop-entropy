@@ -69,9 +69,11 @@ public class TestStreamComponentsRegistryWiring {
         StreamExecutionEnvironment env = StreamModelDslBuilder.of(model).build();
         JobGraph jobGraph = env.buildJobGraph("wi21-registry-wiring");
 
-        io.nop.stream.core.model.StreamModel attached = jobGraph.getStreamModel();
-        assertNotNull(attached, "job graph must carry the materialized stream model");
-        StreamComponents components = attached.getComponents();
+        // WI6 S-E2: the IR face carries no StreamModel on the JobGraph — the
+        // declarative registries flow through the environment's declared-registry
+        // carrier into a materialized StreamComponents
+        io.nop.stream.core.model.StreamComponents components =
+                env.declaredRegistryComponents();
 
         // aggregators (WI8c declaration face -> core registry)
         assertTrue(components.hasDeclarativeRegistry("aggregators"),

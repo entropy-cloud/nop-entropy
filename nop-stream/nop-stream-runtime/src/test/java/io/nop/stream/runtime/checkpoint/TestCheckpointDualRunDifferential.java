@@ -33,7 +33,6 @@ import io.nop.stream.core.execution.plan.PartitionedPlan;
 import io.nop.stream.core.jobgraph.JobEdge;
 import io.nop.stream.core.jobgraph.JobGraph;
 import io.nop.stream.core.jobgraph.JobVertex;
-import io.nop.stream.core.model.StreamModel;
 import io.nop.stream.core.checkpoint.EpochManifest;
 import io.nop.stream.core.checkpoint.TaskLocation;
 import io.nop.stream.runtime.checkpoint.storage.LocalFileCheckpointStorage;
@@ -106,7 +105,7 @@ class TestCheckpointDualRunDifferential {
         // ---------- distributed leg (JobCoordinator driver face) ----------
         Path distDir = tempDir.resolve("dist-checkpoints");
         List<Integer> distCommitted = new ArrayList<>();
-        StreamModel distModel = runDistributedLeg(distDir, distCommitted);
+        runDistributedLeg(distDir, distCommitted);
 
         // ---------- (a) committed outputs: exactly-once multiset equality ----------
         // distributed face runs ONE bounded pass; the local face runs TWO (run 2 is
@@ -210,7 +209,7 @@ class TestCheckpointDualRunDifferential {
 
     // ==================== distributed leg ====================
 
-    private StreamModel runDistributedLeg(Path storageDir, List<Integer> committed) throws Exception {
+    private void runDistributedLeg(Path storageDir, List<Integer> committed) throws Exception {
         // Compile the SAME transformation chain into a JobGraph (public build path,
         // deterministic stable ids, carries the StreamModel for fingerprint parity).
         StreamExecutionEnvironment env = StreamExecutionEnvironment.createTestEnvironment();
@@ -229,7 +228,6 @@ class TestCheckpointDualRunDifferential {
         buildPipeline(env, new PacingInput<>(FIRST_INPUT, -1, null),
                 new RecordingTwoPhaseSink(DIST_JOB_ID, committed));
         JobGraph jobGraph = env.buildJobGraph(DIST_JOB_ID);
-        StreamModel model = jobGraph.getStreamModel();
 
         IMessageService messageService = new LocalMessageService();
         InMemoryClusterRegistry clusterRegistry = new InMemoryClusterRegistry();
@@ -303,9 +301,11 @@ class TestCheckpointDualRunDifferential {
                             .maxRetainedCheckpoints(5)
                             .processingGuarantee(ProcessingGuarantee.AT_LEAST_ONCE)
                             .build());
-            // Fingerprint parity with the local face (GMCE sets it from the model).
-            if (model != null) {
-                checkpointCoordinator.setCurrentFingerprint(model.computeFingerprint());
+            // WI6 S-E2 fingerprint parity with the local face: the IR-compiled graph
+            // carries graphIRFingerprint — inject it (the v1 model fingerprint
+            // producer is gone with the legacy compile chain).
+            if (jobGraph.getGraphIRFingerprint() != null) {
+                checkpointCoordinator.setGraphIRFingerprint(jobGraph.getGraphIRFingerprint());
             }
 
             coordinator = new JobCoordinator(DIST_JOB_ID, "coordinator-" + DIST_JOB_ID,
@@ -377,7 +377,6 @@ class TestCheckpointDualRunDifferential {
                 tm.stop();
             }
         }
-        return model;
     }
 
     // ==================== pipeline construction (shared by both legs) ====================
@@ -548,15 +547,14 @@ class TestCheckpointDualRunDifferential {
         // taskSnapshots: identical vertex/subtask key shapes
         assertEquals(normalizeSnapshotKeys(local), normalizeSnapshotKeys(dist),
                 "taskSnapshots key shapes must agree (jobId/pipelineId prefixes normalized)");
-        // fingerprint (pinned asymmetry, recorded): the distributed face carries the
-        // model fingerprint (coordinator setCurrentFingerprint); the local face's
-        // JobGraph entry is declared "no fingerprint source; restore without a
-        // StreamModel" (GraphModelCheckpointExecutor#executeWithCheckpoint(JobGraph,...)
-        // pinned asymmetry) → local fingerprint is null by design. dagTopologyHash is
-        // additionally job-instance-bound (SHA256 over per-build transformation keys).
-        // Manifest FORMAT parity is unaffected — the field serializes identically
-        // (null vs value) on both faces.
-        assertNotNull(dist.getStreamModelFingerprint(), "distributed face must carry a model fingerprint");
+        // fingerprint (WI6 S-E2 update): both faces now run the IR compile chain —
+        // each carries graphIRFingerprint (the v1 model fingerprint producer is gone;
+        // the field stays null for SerDe dual-read compat). dagTopologyHash production
+        // was removed with the legacy compile chain.
+        assertNotNull(dist.getGraphIRFingerprint(), "distributed face must carry the IR fingerprint");
+        assertNotNull(local.getGraphIRFingerprint(), "local face must carry the IR fingerprint");
+        assertEquals(local.getGraphIRFingerprint(), dist.getGraphIRFingerprint(),
+                "same pipeline on both faces must carry the same IR fingerprint");
         // segments: same count (paths are storage-root artifacts — excluded)
         int localSegs = local.getSegments() == null ? 0 : local.getSegments().size();
         int distSegs = dist.getSegments() == null ? 0 : dist.getSegments().size();

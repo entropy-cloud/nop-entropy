@@ -28,6 +28,10 @@ import io.nop.stream.cep.pattern.conditions.IterativeCondition;
 /**
  * Represents a state of the {@link NFA}.
  *
+ * <p>同名类消歧（RF-4 裁定，不合并）：本类是 CEP NFA 的<strong>匹配自动机状态</strong>
+ * （name + state type + transitions）；{@code io.nop.stream.core.common.state.State}
+ * 是 keyed state 的<strong>分区状态访问接口</strong>——语义不同域，以 javadoc 澄清。
+ *
  * <p>Each state is identified by a name and a state type. Furthermore, it contains a collection of
  * state transitions. The state transitions describe under which conditions it is possible to enter
  * a new state.

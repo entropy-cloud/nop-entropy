@@ -1,6 +1,5 @@
 # nop-credential Architecture Baseline
 
-**日期**：2026-08-10（更新于 2026-08-10）
 **状态**：active
 **范围**：`nop-credential`（新建模块）、复用 `nop-kernel/nop-commons`（密码学原语）
 **灵感来源**：n8n Credential 系统（类型化凭证 + AES 加密存储，实现于 n8n packages/core/src/credentials.ts）
@@ -165,7 +164,7 @@ NopCredentialBizModel
 - 配置文件中的静态密钥继续用既有 `@sec:`（如 `oss.secret-key = @sec:xxxx`），无需凭证库
 - 凭证库服务的场景是 DB 行级数据（业务实体敏感列），由业务代码经 `ICredentialProvider` 取用
 
-**nop-ai 运行时消费集成点（W7-successor，2026-08-13 落地）**：
+**nop-ai 运行时消费集成点**：
 
 - **集成层裁决**：在 nop-ai-api 引入 SPI `IAiModelCredentialResolver`（纯加法，跨模块 SPI 载体），impl
   `AiModelCredentialResolverImpl` 在 nop-ai-service（持 nop-ai-dao + nop-credential-api）。钩点为
@@ -188,7 +187,7 @@ NopCredentialBizModel
 
 | 消费方 | 现状 | 迁移 |
 |---|---|---|
-| nop-ai `NopAiModel.apiKey` | 明文列 | ✅ **已落地（W7 + W7-successor，2026-08-13）**：可选字段 `credentialId`（关联凭证库，propId=17）；apiKey 列保留兼容。运行时消费经 `IAiModelCredentialResolver`（nop-ai-api SPI）+ `AiModelCredentialResolverImpl`（nop-ai-service）接入 `ChatServiceImpl.buildHttpRequest`，优先级链 `accountKey > credentialId > resolveApiKey`，fail-closed。引用计数 `ai:NopAiModel:<modelId>` 在 NopAiModelBizModel.save 接线。详见 §3.4「nop-ai 运行时消费集成点」。 |
+| nop-ai `NopAiModel.apiKey` | 明文列 | ✅ **已落地**：可选字段 `credentialId`（关联凭证库，propId=17）；apiKey 列保留兼容。运行时消费经 `IAiModelCredentialResolver`（nop-ai-api SPI）+ `AiModelCredentialResolverImpl`（nop-ai-service）接入 `ChatServiceImpl.buildHttpRequest`，优先级链 `accountKey > credentialId > resolveApiKey`，fail-closed。引用计数 `ai:NopAiModel:<modelId>` 在 NopAiModelBizModel.save 接线。详见 §3.4「nop-ai 运行时消费集成点」。 |
 | nop-integration OSS/邮件/短信/飞书 | `@cfg:` 明文 | 静态密钥改用 `@sec:` 加密（立即可做）；需要运行期管理的场景改用 `ICredentialProvider` |
 | nop-metadata 数据源 | connectionConfig JSON 列 | `tagSet="sensitive"` 字段改为经凭证库取用，二期执行 |
 

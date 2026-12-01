@@ -46,6 +46,7 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_CHECKPOIN
 import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_CHECKPOINT_DATA_CORRUPT;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_CHECKPOINT_FORMAT_VERSION_UNSUPPORTED;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG;
+import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_STATE;
 
 @Internal
 public class CheckpointSerDe {
@@ -82,6 +83,7 @@ public class CheckpointSerDe {
             FORMAT_VERSION_KEY, STATE_FORMAT_VERSION_KEY,
             "epochId", "jobId", "pipelineId", "timestamp",
             "checkpointType", "state", "taskSnapshots", "streamModelFingerprint",
+            "graphIRFingerprint",
             "segments", "sourceEnumeratorSnapshots");
 
     /**
@@ -291,6 +293,18 @@ public class CheckpointSerDe {
             fpMap.put("checkpointParticipantsHash", fp.getCheckpointParticipantsHash());
             fpMap.put("componentHashes", fp.getComponentHashes());
             serializable.put("streamModelFingerprint", fpMap);
+        }
+
+        // WI4 (graph-ir roadmap): IR fingerprint v2 — absent on legacy manifests,
+        // written only when the build path carries an IR fingerprint.
+        if (manifest.getGraphIRFingerprint() != null) {
+            io.nop.stream.core.model.graph.GraphIRFingerprint irFp = manifest.getGraphIRFingerprint();
+            Map<String, Object> irMap = new LinkedHashMap<>();
+            irMap.put("hashFaceVersion", irFp.getHashFaceVersion());
+            irMap.put("digest", irFp.getDigest());
+            if (irFp.getHashFaceJson() != null)
+                irMap.put("hashFaceJson", irFp.getHashFaceJson());
+            serializable.put("graphIRFingerprint", irMap);
         }
 
         if (manifest.getSegments() != null && !manifest.getSegments().isEmpty()) {
@@ -527,8 +541,48 @@ public class CheckpointSerDe {
         Map<String, SourceEnumeratorSnapshot> enumeratorSnapshots =
                 deserializeSourceEnumeratorSnapshots(map);
 
-        return new EpochManifest(epochId, jobId, pipelineId, timestamp, checkpointType, epochState,
-                taskSnapshots, fingerprint, segments, enumeratorSnapshots, stateFormatVersion, storedChecksum);
+        EpochManifest manifest = new EpochManifest(epochId, jobId, pipelineId, timestamp,
+                checkpointType, epochState, taskSnapshots, fingerprint, segments,
+                enumeratorSnapshots, stateFormatVersion, storedChecksum);
+        io.nop.stream.core.model.graph.GraphIRFingerprint irFingerprint =
+                deserializeGraphIRFingerprint(map);
+        if (irFingerprint != null)
+            manifest.setGraphIRFingerprint(irFingerprint);
+        return manifest;
+    }
+
+    /**
+     * WI4: deserializes the {@code graphIRFingerprint} field into a
+     * {@link io.nop.stream.core.model.graph.GraphIRFingerprint}. Absent field →
+     * {@code null} (legacy manifests). PRESENT-but-incomplete (missing version or
+     * digest — torn write / tampering) is a typed fail-closed error, NOT a silent
+     * legacy skip: a partial fingerprint must never downgrade to "gate absent"
+     * (E3 R1 Major-2 — the gate exists to fail closed).
+     */
+    private static io.nop.stream.core.model.graph.GraphIRFingerprint deserializeGraphIRFingerprint(
+            Map<String, Object> map) {
+        Object fpObj = map.get("graphIRFingerprint");
+        if (fpObj == null)
+            return null;
+        if (!(fpObj instanceof Map)) {
+            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                    "malformed graphIRFingerprint entry: expected an object, got "
+                            + fpObj.getClass().getName() + " — refusing to treat a present "
+                            + "fingerprint as absent (IR restore gate must fail closed)");
+        }
+        Map<String, Object> fpMap = (Map<String, Object>) fpObj;
+        String version = (String) fpMap.get("hashFaceVersion");
+        String digest = (String) fpMap.get("digest");
+        if (version == null || digest == null || String.valueOf(version).isEmpty()
+                || String.valueOf(digest).isEmpty()) {
+            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                    "malformed graphIRFingerprint entry: hashFaceVersion/digest missing "
+                            + "or blank — refusing to treat a present fingerprint as absent "
+                            + "(IR restore gate must fail closed)");
+        }
+        Object face = fpMap.get("hashFaceJson");
+        return io.nop.stream.core.model.graph.GraphIRFingerprint.fromStored(
+                version, digest, face instanceof String ? (String) face : null);
     }
 
     /**

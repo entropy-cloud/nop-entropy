@@ -92,6 +92,7 @@ import io.nop.stream.flow.builder.functions.XplSourceFunction;
 import io.nop.stream.flow.model.CheckpointConfigModel;
 import io.nop.stream.flow.model.StorageConfigEntryModel;
 import io.nop.stream.flow.model.StreamAggregateModel;
+import io.nop.stream.flow.model.StreamCepModel;
 import io.nop.stream.flow.model.StreamCustomModel;
 import io.nop.stream.flow.model.StreamEdgeModel;
 import io.nop.stream.flow.model.StreamFilterModel;
@@ -266,6 +267,8 @@ public final class StreamModelDslBuilder {
         }
         applyCheckpointConfig(env);
         failFastOnUnsupportedRegistries();
+        // WI7 (graph-ir roadmap): adjacent edge schema compatibility — 有 schema 才校验
+        io.nop.stream.flow.validate.StreamEdgeSchemaValidator.validate(model);
         // WI12 (plan 2358): the declared environment profile applies to THIS build
         // (needs the live env instance for setDeploymentMode).
         validateEnvironments(env);
@@ -690,18 +693,10 @@ public final class StreamModelDslBuilder {
             }
         }
         // WI37 (D11 release): carry the declared two-tier emit mode into the product.
-        // Default-provider compatibility: the no-emit overload delegates to CLOSE.
-        String xml = compiler.compileSql(sql.getSource(), schema, sql.getSinkBean(),
-                sql.getEmit(), fieldLateness);
-        io.nop.core.lang.xml.XNode node;
-        try {
-            node = io.nop.core.lang.xml.XNode.parse(xml);
-        } catch (Exception e) {
-            throw new StreamException(ERR_STREAM_INVALID_ARG, e)
-                    .param(ARG_ELEMENT, "<sql>")
-                    .param(ARG_DETAIL, "SQL compiler returned invalid model XML: " + e.getMessage())
-                    .loc(sql.getLocation());
-        }
+        // WI9: node form is primary — no XML-text round trip (the product XNode
+        // feeds DslModelParser directly).
+        io.nop.core.lang.xml.XNode node = compiler.compileSqlNode(sql.getSource(), schema,
+                sql.getSinkBean(), sql.getEmit(), fieldLateness);
         StreamModel compiled;
         try {
             compiled = (StreamModel) new io.nop.xlang.xdsl.DslModelParser().parseFromNode(node);
@@ -735,7 +730,7 @@ public final class StreamModelDslBuilder {
 
     /**
      * U2 (deferred-unlock): expand every {@code <sqlTransform>} vertex into the
-     * operator-chain fragment produced by {@link ISqlStreamCompiler#compileTransform}.
+     * operator-chain fragment produced by {@link ISqlStreamCompiler#compileTransformNode}.
      * Runs after {@link #expandSqlModel()} (the top-level generator keeps priority)
      * and before registry/transform validation, so downstream passes only ever see
      * ordinary transforms/edges. Splice contract (plan 2375, review conditions M1-M4):
@@ -819,14 +814,9 @@ public final class StreamModelDslBuilder {
             }
         }
 
-        String xml = compiler.compileTransform(v.getSource(), schema, v.getEmit(), fieldLateness);
-        io.nop.core.lang.xml.XNode node;
-        try {
-            node = io.nop.core.lang.xml.XNode.parse(xml);
-        } catch (Exception e) {
-            throw invalidSqlTransform(v, "SQL compiler returned invalid fragment XML: "
-                    + e.getMessage(), e);
-        }
+        // WI9: node form is primary — no XML-text round trip
+        io.nop.core.lang.xml.XNode node =
+                compiler.compileTransformNode(v.getSource(), schema, v.getEmit(), fieldLateness);
         String prefix = vid + "_";
         stripAndRenameFragment(node, upstream, prefix);
         StreamModel fragment;
@@ -911,6 +901,19 @@ public final class StreamModelDslBuilder {
     }
 
     /**
+     * WI9 (IR launch path): node-tree level strip + rename exposed for the
+     * IR-driven expansion ({@code SqlIrExpander}) — identical semantics to the
+     * legacy splice preparation: removes the reserved entry source vertex, renames
+     * every fragment-local id/ref attr with the vertex prefix, and rewires the
+     * fragment's entry edges to the upstream vertex id.
+     */
+    public static io.nop.core.lang.xml.XNode prepareSqlFragmentNode(
+            io.nop.core.lang.xml.XNode streamNode, String upstream, String prefix) {
+        stripAndRenameFragment(streamNode, upstream, prefix);
+        return streamNode;
+    }
+
+    /**
      * Node-tree level strip + rename, run before the DSL parse so the typed merge
      * never has to touch id bookkeeping: removes the reserved entry source vertex,
      * renames every id/ref attr with the vertex prefix, and rewires the fragment's
@@ -943,7 +946,33 @@ public final class StreamModelDslBuilder {
         }
         transforms.removeChild(entry);
 
+        rejectChannelDeclarations(streamNode);
         renameIds(streamNode, prefix, upstream);
+    }
+
+    /**
+     * E3 R2 minor: a sqlTransform fragment must not declare {@code as=} / {@code input=}
+     * named-stream channels. Channel names are host-model-global; prefix-renaming them
+     * would silently break fragments that legally consume a host-produced channel via
+     * {@code input=}, so the declaration is rejected instead of renamed.
+     */
+    private static void rejectChannelDeclarations(io.nop.core.lang.xml.XNode node) {
+        for (String attr : new String[]{"as", "input"}) {
+            if (node.getAttr(attr) != null) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, "<sqlTransform>")
+                        .param(ARG_DETAIL, "SQL fragment declares named-stream channel attr '"
+                                + attr + "=\"" + node.getAttr(attr) + "\"' on <" + node.getTagName()
+                                + ">: channel declarations are not supported inside a "
+                                + "sqlTransform fragment (channels are host-model-global)")
+                        .loc(node.getLocation());
+            }
+        }
+        if (node.getChildren() != null) {
+            for (io.nop.core.lang.xml.XNode child : node.getChildren()) {
+                rejectChannelDeclarations(child);
+            }
+        }
     }
 
     private static StreamException duplicateEntry() {
@@ -1168,7 +1197,7 @@ public final class StreamModelDslBuilder {
                         .param(ARG_ELEMENT, "edge '" + e.getId() + "'")
                         .param(ARG_DETAIL, "edge '" + e.getId() + "' targets source transform '"
                                 + e.getTo() + "'; sources consume no upstream input — declare the "
-                                + "edge from the source instead (R6 FLOW-02)")
+                                + "edge from the source instead")
                         .loc(e.getLocation());
             }
         }
@@ -1178,7 +1207,7 @@ public final class StreamModelDslBuilder {
             streamRegistry.put(t.getId(), built);
             // WI8 Phase 2 (plan 2332): stamp a declared <edge outputTag> onto the built
             // transformation so the graph layer marks its incoming edge as a tag edge.
-            applyTagEdgeDeclaration(t, built);
+            applyTagEdgeDeclaration(env, t, built);
         }
     }
 
@@ -1208,8 +1237,12 @@ public final class StreamModelDslBuilder {
         for (StreamTransformModel t : model.getTransforms()) {
             upstreams.put(t.getId(), new HashSet<>());
         }
-        List<StreamEdgeModel> edges = model.getEdges() == null
-                ? Collections.emptyList() : model.getEdges();
+        // WI8 DSL v2: named-stream bindings (`as`/`input`) resolve into synthetic edges
+        // (edge id = channel identity) before the DAG walk — the same semantics the IR
+        // normalizer applies, so both paths see one topology.
+        List<StreamEdgeModel> edges = new ArrayList<>(model.getEdges() == null
+                ? Collections.emptyList() : model.getEdges());
+        edges.addAll(resolveNamedBindingEdges(byId));
         Set<String> edgeIds = new HashSet<>();
         for (StreamEdgeModel e : edges) {
             if (!edgeIds.add(e.getId())) {
@@ -1236,6 +1269,138 @@ public final class StreamModelDslBuilder {
         validateJoinDeclarations(edges, upstreams);
         validateSinkReachability(edges, byId);
         return edges;
+    }
+
+    /**
+     * WI8 DSL v2 named-stream bindings: every {@code input="c"} resolves to the node
+     * declaring {@code as="c"} as a synthetic edge (edge id = the channel name for the
+     * first consumer, {@code channel@consumer} for further consumers — the same
+     * derivation convention the keyBy flattening uses). Conflicts are typed build-time
+     * failures: duplicate channel producer, dangling input, or an input binding on a
+     * node that also has an explicit incoming edge (ambiguous binding style).
+     */
+    private List<StreamEdgeModel> resolveNamedBindingEdges(Map<String, StreamTransformModel> byId) {
+        Map<String, String> channelProducer = new LinkedHashMap<>();
+        Set<String> transformIds = byId.keySet();
+        for (StreamTransformModel t : model.getTransforms()) {
+            String as = t.getAs();
+            String input = t.getInput();
+            // E3 R1 M2/m2 (WI8): keyBy flattens into edge partitioning — as=/input=
+            // have no consumer there (same ruling as the normalizer face); a sink has
+            // no output stream, so as= is meaningless and would register a null channel.
+            boolean keyByBinding = t instanceof StreamKeyByModel
+                    && (as != null && !as.isEmpty() || input != null && !input.isEmpty());
+            boolean sinkAs = t instanceof StreamSinkModel && as != null && !as.isEmpty();
+            if (keyByBinding || sinkAs) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, elementDesc(t))
+                        .param(ARG_DETAIL, "as=/input= named-stream bindings are not valid on "
+                                + "<keyBy> (flattens into edge partitioning) or <sink> "
+                                + "(no output stream)")
+                        .loc(t.getLocation());
+            }
+            if (as == null || as.isEmpty())
+                continue;
+            // E3 R1 m3: channel name aliasing a transform id would be silently
+            // overwritten in the stream registry depending on build order — reject.
+            if (transformIds.contains(as)) {
+                throw new StreamException(ERR_STREAM_DUPLICATE_ID)
+                        .param(ARG_ELEMENT, "named stream channel '" + as + "'")
+                        .param(ARG_DETAIL, "channel name collides with a transform id — "
+                                + "channel identity must not alias a node identity")
+                        .loc(t.getLocation());
+            }
+            String prev = channelProducer.putIfAbsent(as, t.getId());
+            if (prev != null) {
+                throw new StreamException(ERR_STREAM_DUPLICATE_ID)
+                        .param(ARG_ELEMENT, "named stream channel '" + as + "'")
+                        .param(ARG_DETAIL, "duplicate channel producers: " + prev + ", "
+                                + t.getId() + " — a named stream has exactly one producer")
+                        .loc(t.getLocation());
+            }
+        }
+        // WI8 multi-pattern cep: each <pattern as=...> child declares its own output
+        // channel produced by the cep node
+        for (StreamTransformModel t : model.getTransforms()) {
+            if (!(t instanceof StreamCepModel))
+                continue;
+            for (io.nop.stream.flow.model.StreamCepPatternModel child :
+                    ((StreamCepModel) t).getPatterns()) {
+                String as = child.getAs();
+                // E3 R2 M1 (WI8)：子级通道别名 transform id 会在 registry 里按构建序
+                // 静默覆盖（与节点级 as 同一危害）——立即拒绝
+                if (transformIds.contains(as)) {
+                    throw new StreamException(ERR_STREAM_DUPLICATE_ID)
+                            .param(ARG_ELEMENT, "named stream channel '" + as + "'")
+                            .param(ARG_DETAIL, "channel name collides with a transform id — "
+                                    + "channel identity must not alias a node identity")
+                            .loc(t.getLocation());
+                }
+                String prev = channelProducer.putIfAbsent(as, t.getId());
+                if (prev != null) {
+                    throw new StreamException(ERR_STREAM_DUPLICATE_ID)
+                            .param(ARG_ELEMENT, "named stream channel '" + as + "'")
+                            .param(ARG_DETAIL, "duplicate channel producers: " + prev + ", "
+                                    + t.getId() + " — a named stream has exactly one producer")
+                            .loc(t.getLocation());
+                }
+            }
+        }
+        // explicit incoming-edge targets (declared edges only)
+        Set<String> explicitTargets = new HashSet<>();
+        if (model.getEdges() != null) {
+            for (StreamEdgeModel e : model.getEdges()) {
+                explicitTargets.add(e.getTo());
+            }
+        }
+        List<StreamEdgeModel> synthetic = new ArrayList<>();
+        Set<String> usedEdgeIds = new HashSet<>();
+        if (model.getEdges() != null) {
+            for (StreamEdgeModel e : model.getEdges()) {
+                usedEdgeIds.add(e.getId());
+            }
+        }
+        for (StreamTransformModel t : model.getTransforms()) {
+            String input = t.getInput();
+            if (input == null || input.isEmpty())
+                continue;
+            String producer = channelProducer.get(input);
+            if (producer == null) {
+                throw new StreamException(ERR_STREAM_REF_UNKNOWN)
+                        .param(ARG_ELEMENT, elementDesc(t))
+                        .param(ARG_REF_TYPE, "named stream channel").param(ARG_REF_NAME, input)
+                        .param(ARG_DETAIL, "no transform declares as='" + input + "'")
+                        .loc(t.getLocation());
+            }
+            if (explicitTargets.contains(t.getId())) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, elementDesc(t))
+                        .param(ARG_DETAIL, "declares both an explicit incoming edge and "
+                                + "input='" + input + "' — use one binding style")
+                        .loc(t.getLocation());
+            }
+            String edgeId = usedEdgeIds.add(input) ? input : input + "@" + t.getId();
+            // E3 R2 m6 (WI8)：派生 id 撞上已声明边 id = 专用 typed fail（与 normalize
+            // 面同一语义，不落到泛化 DUPLICATE_ID 弱诊断）
+            if (model.getEdges() != null) {
+                for (StreamEdgeModel declared : model.getEdges()) {
+                    if (declared.getId().equals(edgeId)) {
+                        throw new StreamException(ERR_STREAM_DUPLICATE_ID)
+                                .param(ARG_ELEMENT, "derived named-binding edge '" + edgeId + "'")
+                                .param(ARG_DETAIL, "derived edge id collides with declared edge '"
+                                        + declared.getId() + "' (" + declared.getFrom() + " -> "
+                                        + declared.getTo() + ")")
+                                .loc(t.getLocation());
+                    }
+                }
+            }
+            StreamEdgeModel e = new StreamEdgeModel();
+            e.setId(edgeId);
+            e.setFrom(producer);
+            e.setTo(t.getId());
+            synthetic.add(e);
+        }
+        return synthetic;
     }
 
     /**
@@ -1748,7 +1913,7 @@ public final class StreamModelDslBuilder {
      * on the edge is what stops the main-path double delivery and what makes the
      * deployment register the tag consumer feeding this operator.
      */
-    private void applyTagEdgeDeclaration(StreamTransformModel t, Object built) {
+    private void applyTagEdgeDeclaration(StreamExecutionEnvironment env, StreamTransformModel t, Object built) {
         StreamEdgeModel tagEdge = null;
         for (StreamEdgeModel e : model.getEdges()) {
             if (!t.getId().equals(e.getTo()) || e.getOutputTag() == null) {
@@ -1790,6 +1955,31 @@ public final class StreamModelDslBuilder {
         ((OneInputTransformation<?, ?>) transformation)
                 .setInputOutputTag(new OutputTag<>(tagEdge.getOutputTag(),
                         UnknownTypeInformation.INSTANCE));
+        // WI6 S-E2: the IR stream is the execution truth — stamp the tag onto the
+        // tag-fed node's incoming IR edge (the compiler carries it as the JobEdge
+        // outputTagId; GraphExecutionPlan registers the tag-edge consumer)
+        io.nop.stream.core.model.graph.GraphStream irStream = incomingIrStream(env, built);
+        if (irStream != null) {
+            irStream.setOutputTag(tagEdge.getOutputTag());
+        }
+    }
+
+    /** WI6 S-E2: the incoming IR stream of a tag-fed transform (null when absent). */
+    private io.nop.stream.core.model.graph.GraphStream incomingIrStream(
+            StreamExecutionEnvironment env, Object built) {
+        if (!(built instanceof io.nop.stream.core.datastream.DataStreamImpl)) {
+            return null;
+        }
+        String nodeId = ((io.nop.stream.core.datastream.DataStreamImpl<?>) built).getIrNodeId();
+        if (nodeId == null) {
+            return null;
+        }
+        for (io.nop.stream.core.model.graph.GraphStream st : env.apiIr().ir().getStreams()) {
+            if (nodeId.equals(st.getToOperator())) {
+                return st;
+            }
+        }
+        return null;
     }
 
     /**
@@ -1849,7 +2039,7 @@ public final class StreamModelDslBuilder {
             throw new StreamException(ERR_STREAM_INVALID_STATE)
                     .param(ARG_DETAIL, "transforms not reachable from any sink: " + unreachable
                             + " — a misspelled edge id silently drops this subtree from the"
-                            + " compiled pipeline (R5 FLOW-2)");
+                            + " compiled pipeline");
         }
     }
 
@@ -1952,9 +2142,28 @@ public final class StreamModelDslBuilder {
                                     + "join spec's leftKeyExprs/rightKeyExprs")
                             .loc(e.getLocation());
                 }
-            } else if (p == PartitionPolicy.REBALANCE || p == PartitionPolicy.BROADCAST) {
+            } else if (p == PartitionPolicy.REBALANCE) {
                 throw new StreamException(ERR_STREAM_EDGE_PARTITION_UNSUPPORTED)
                         .param(ARG_EDGE_ID, e.getId()).param(ARG_PARTITION, p)
+                        .loc(e.getLocation());
+            } else if (p == PartitionPolicy.BROADCAST && e.getKeyExpr() != null) {
+                throw new StreamException(ERR_STREAM_EDGE_PARTITION_UNSUPPORTED)
+                        .param(ARG_EDGE_ID, e.getId()).param(ARG_PARTITION, p)
+                        .param(ARG_DETAIL, "a BROADCAST edge declares no keyExpr — broadcast "
+                                + "routes every record to every target subtask")
+                        .loc(e.getLocation());
+            } else if (p == PartitionPolicy.BROADCAST
+                    && byId.get(e.getFrom()) instanceof StreamKeyByModel) {
+                // E3 R1 m4 (WI8): a BROADCAST edge whose producer is a keyBy node drops
+                // the keyed routing semantics (broadcast() rebuilds a plain stream view)
+                // — typed reject, never a silent downgrade. WI8: BROADCAST without
+                // keyExpr on a non-keyed producer is SUPPORTED (optional broadcast) —
+                // applied by applyEdgePartition's broadcast branch.
+                throw new StreamException(ERR_STREAM_EDGE_PARTITION_UNSUPPORTED)
+                        .param(ARG_EDGE_ID, e.getId()).param(ARG_PARTITION, p)
+                        .param(ARG_DETAIL, "BROADCAST edge out of <keyBy id='" + e.getFrom()
+                                + "'> would drop the keyed routing semantics — declare the "
+                                + "broadcast on a non-keyed producer")
                         .loc(e.getLocation());
             } else if (e.getKeyExpr() != null) {
                 throw new StreamException(ERR_STREAM_EDGE_KEY_EXPR_WITHOUT_HASH)
@@ -2155,6 +2364,21 @@ public final class StreamModelDslBuilder {
     }
 
     private DataStream<?> requireSingleInput(Set<String> upstreamIds, StreamTransformModel t) {
+        // WI8 named binding: a multi-output producer (cep <pattern as=...>) registers
+        // each output under its channel name — an input= consumer binds to its OWN
+        // pattern's stream, not the producer's first output.
+        if (t.getInput() != null && streamRegistry.containsKey(t.getInput())) {
+            Object channel = streamRegistry.get(t.getInput());
+            // E3 R2：与 AdvancedTransforms 变体同一类型守卫（null/非流注册项 typed fail）
+            if (!(channel instanceof DataStream)) {
+                throw new StreamException(ERR_STREAM_UPSTREAM_NULL)
+                        .param(ARG_ELEMENT, elementDesc(t))
+                        .param(ARG_DETAIL, "named channel '" + t.getInput()
+                                + "' resolved to a non-stream registry entry")
+                        .loc(t.getLocation());
+            }
+            return (DataStream<?>) channel;
+        }
         if (upstreamIds.size() != 1) {
             throw new StreamException(ERR_STREAM_INVALID_ARG)
                     .param(ARG_ARG_NAME, "upstream edges")
@@ -2220,7 +2444,7 @@ public final class StreamModelDslBuilder {
         // SourceTransformation — the graph generator passes it to the source operator,
         // which stamps (INSERT, tableId) at the emission points. Null/blank declaration
         // = undeclared (the setter normalizes; union/parallelism keep the same instance).
-        applyDeclaredTableId(source, t);
+        applyDeclaredTableId(env, source, t);
         // Item 29: per-transform parallelism consumes the DataStreamSource entry
         // (covers the source vertex; undeclared inherits the stream-level value).
         return applyDeclaredParallelism(source, t);
@@ -2233,9 +2457,24 @@ public final class StreamModelDslBuilder {
      * static for direct wiring pinning; the null/blank → undeclared normalization lives
      * in the transformation setter.
      */
-    static <T> void applyDeclaredTableId(DataStream<T> source, StreamSourceModel t) {
+    static <T> void applyDeclaredTableId(StreamExecutionEnvironment env, DataStream<T> source,
+                                         StreamSourceModel t) {
         if (t.getTableId() == null) {
             return;
+        }
+        // WI6 S-E2: the IR source spec is the execution truth — stamp the tableId
+        // param so the IR assembly passes it into the source operator
+        if (source instanceof io.nop.stream.core.datastream.DataStreamImpl) {
+            String irNodeId = ((io.nop.stream.core.datastream.DataStreamImpl<T>) source).getIrNodeId();
+            if (irNodeId != null) {
+                for (io.nop.stream.core.model.graph.GraphSourceSpec spec
+                        : env.apiIr().ir().getSources()) {
+                    if (irNodeId.equals(spec.getId())) {
+                        spec.getParams().put("declaredTableId", t.getTableId());
+                        break;
+                    }
+                }
+            }
         }
         io.nop.stream.core.transformation.Transformation<T> transformation =
                 ((io.nop.stream.core.datastream.DataStreamImpl<T>) source).getTransformation();
@@ -2323,6 +2562,23 @@ public final class StreamModelDslBuilder {
                                        Class<F> targetType, Function<IEvalFunction, F> xplWrapper) {
         if (beanAttr != null) {
             return resolveBean(t, beanAttr, targetType);
+        }
+        // WI8 DSL v2: <script> is the v2 connector-body spelling for <source> —
+        // same xpl semantics, both spellings resolve to the same face; declaring
+        // both is a typed build-time failure.
+        if (t instanceof StreamSourceModel) {
+            IEvalFunction script = ((StreamSourceModel) t).getScript();
+            if (xplBody != null && script != null) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ELEMENT, elementDesc(t))
+                        .param(ARG_DETAIL, "<source> declares both <source> and <script> "
+                                + "connector bodies — DSL v2 renames the body to <script>; "
+                                + "declare exactly one")
+                        .loc(t.getLocation());
+            }
+            if (script != null) {
+                xplBody = script;
+            }
         }
         if (xplBody != null) {
             return xplWrapper.apply(xplBody);
@@ -2547,7 +2803,14 @@ public final class StreamModelDslBuilder {
     @SuppressWarnings({"unchecked", "rawtypes"})
     DataStream<?> applyEdgePartition(DataStream<?> in, String fromId, String toId,
                                             Integer targetParallelism) {
-        if (resolveEdgePartition(fromId, toId) != PartitionPolicy.HASH) {
+        PartitionPolicy policy = resolveEdgePartition(fromId, toId);
+        // WI8 (optional broadcast): a declared BROADCAST edge wraps the upstream stream
+        // with a broadcast view — the NEXT emitted edge carries BROADCAST partitioning
+        // (pending-partitioning mechanism, same as keyBy stamps HASH).
+        if (policy == PartitionPolicy.BROADCAST) {
+            return ((DataStream<Object>) in).broadcast();
+        }
+        if (policy != PartitionPolicy.HASH) {
             return in;
         }
         StreamEdgeModel edge = findEdge(fromId, toId);
@@ -2593,7 +2856,7 @@ public final class StreamModelDslBuilder {
                                 + " differs from the upstream routing parallelism "
                                 + ((DataStreamImpl) stream).getTransformation().getParallelism()
                                 + " — FORWARD routing would concentrate all records on subtask 0"
-                                + " and rescale would split state from traffic (R5 FLOW-5;"
+                                + " and rescale would split state from traffic ("
                                 + " declare equal parallelism)");
             }
             stream.setParallelism(t.getParallelism());

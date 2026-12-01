@@ -60,7 +60,7 @@ class TestKafkaSourceFunctionSharding {
 
         Set<Integer> covered = new HashSet<>();
         for (int subtask = 0; subtask < 3; subtask++) {
-            KafkaSourceFunction<String> copy = (KafkaSourceFunction<String>) tpl.copyForSubtask(subtask);
+            KafkaSourceFunction<String> copy = (KafkaSourceFunction<String>) tpl.forSubtaskIndex(subtask);
             List<TopicPartition> shard = copy.shardOf(partitions(6));
             for (TopicPartition tp : shard) {
                 assertTrue(covered.add(tp.partition()),
@@ -75,7 +75,7 @@ class TestKafkaSourceFunctionSharding {
     void shardRoutingIsOrderIndependent() {
         KafkaSourceFunction<String> tpl = template();
         tpl.validateParallelism(2);
-        KafkaSourceFunction<String> copy = (KafkaSourceFunction<String>) tpl.copyForSubtask(0);
+        KafkaSourceFunction<String> copy = (KafkaSourceFunction<String>) tpl.forSubtaskIndex(0);
 
         List<PartitionInfo> asc = partitions(4);
         List<PartitionInfo> desc = new ArrayList<>(asc);
@@ -90,15 +90,15 @@ class TestKafkaSourceFunctionSharding {
     void emptyShardIsLegal() {
         KafkaSourceFunction<String> tpl = template();
         tpl.validateParallelism(4);
-        KafkaSourceFunction<String> copy = (KafkaSourceFunction<String>) tpl.copyForSubtask(3);
+        KafkaSourceFunction<String> copy = (KafkaSourceFunction<String>) tpl.forSubtaskIndex(3);
         assertTrue(copy.shardOf(partitions(2)).isEmpty(), "2 partitions over 4 subtasks: subtask 3 idles");
     }
 
     @Test
-    void copyForSubtaskRejectsIndexBeyondRecordedParallelism() {
+    void forSubtaskIndexRejectsIndexBeyondRecordedParallelism() {
         KafkaSourceFunction<String> tpl = template();
         tpl.validateParallelism(2);
-        assertThrows(StreamException.class, () -> tpl.copyForSubtask(2));
+        assertThrows(StreamException.class, () -> tpl.forSubtaskIndex(2));
     }
 
     @Test
@@ -170,7 +170,7 @@ class TestKafkaSourceFunctionSharding {
         StreamException ex = assertThrows(StreamException.class, () -> tpl.withRateLimit(-1L, 0L));
         assertEquals(ERR_STREAM_INVALID_ARG.getErrorCode(), ex.getErrorCode());
 
-        KafkaSourceFunction<String> copy = (KafkaSourceFunction<String>) tpl.copyForSubtask(0);
+        KafkaSourceFunction<String> copy = (KafkaSourceFunction<String>) tpl.forSubtaskIndex(0);
         assertTrue(java.util.Arrays.equals(new long[]{500L, 0L}, copy.rateLimitForTest()),
                 "the rate limit must ride the shard copies");
     }
@@ -186,7 +186,7 @@ class TestKafkaSourceFunctionSharding {
         // immediately when no records are in flight (empty shard)
         KafkaSourceFunction<String> tpl = template();
         tpl.validateParallelism(4);
-        KafkaSourceFunction<String> idle = (KafkaSourceFunction<String>) tpl.copyForSubtask(3);
+        KafkaSourceFunction<String> idle = (KafkaSourceFunction<String>) tpl.forSubtaskIndex(3);
         idle.truncateForDrain();
         RecordingContext ctx = new RecordingContext();
         // shardOf is empty → run() returns after the drain check without contacting the broker:

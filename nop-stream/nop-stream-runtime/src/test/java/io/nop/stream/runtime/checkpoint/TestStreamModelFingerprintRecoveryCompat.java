@@ -101,7 +101,8 @@ public class TestStreamModelFingerprintRecoveryCompat {
         // is removed or weakened to a no-op, this test still passes — the
         // stronger contract is asserted by the different-fingerprint test below.
         assertDoesNotThrow(() ->
-                GraphModelCheckpointExecutor.validateFingerprintCompatibility(manifest, restoreModel, null),
+                        GraphModelCheckpointExecutor.validateFingerprintCompatibility(
+                                manifest, restoreModel.computeFingerprint()),
                 "Recovery with a matching fingerprint must succeed");
     }
 
@@ -128,7 +129,8 @@ public class TestStreamModelFingerprintRecoveryCompat {
         // throw is removed (e.g. turned into a LOG.warn + return), this test
         // fails because no exception is propagated.
         StreamException thrown = assertThrows(StreamException.class, () ->
-                GraphModelCheckpointExecutor.validateFingerprintCompatibility(manifest, differentModel, null));
+                GraphModelCheckpointExecutor.validateFingerprintCompatibility(
+                        manifest, differentModel.computeFingerprint()));
         assertNotNull(thrown.getMessage());
     }
 
@@ -158,7 +160,7 @@ public class TestStreamModelFingerprintRecoveryCompat {
 
             StreamException ex = assertThrows(StreamException.class,
                     () -> GraphModelCheckpointExecutor.validateFingerprintCompatibility(
-                            manifest, null, noFingerprintCoordinator),
+                            manifest, noFingerprintCoordinator),
                     "no fingerprint source + fingerprinted manifest must fail fast (was a silent warn-skip)");
             assertNotNull(ex.getMessage());
             assertTrue(ex.getMessage().contains("fingerprint"),
@@ -186,7 +188,7 @@ public class TestStreamModelFingerprintRecoveryCompat {
             assertNull(legacyManifest.getStreamModelFingerprint(),
                     "test setup: legacy manifest carries no fingerprint");
             assertDoesNotThrow(() -> GraphModelCheckpointExecutor.validateFingerprintCompatibility(
-                    legacyManifest, null, noFingerprintCoordinator),
+                    legacyManifest, noFingerprintCoordinator),
                     "fingerprint-less manifests must remain restorable without a fingerprint source");
         } finally {
             noFingerprintCoordinator.shutdown();

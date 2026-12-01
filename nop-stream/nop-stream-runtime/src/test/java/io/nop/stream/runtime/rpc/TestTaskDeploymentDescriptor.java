@@ -113,11 +113,28 @@ class TestTaskDeploymentDescriptor {
         assertEquals("/var/checkpoints", descriptor.getCheckpointRestorePath());
     }
 
+    // AUD-3 (plan 2026-11-29-4, backlog P2-07): the test name promises a REAL
+    // serialization round-trip — deliver exactly that (the name-shape/assertion
+    // mismatch was the audit finding). PartitionedPlan components are carried
+    // transitively via DeploymentPlan in the descriptor, so both components
+    // must survive a Java round-trip verbatim.
     @Test
-    void partitionedPlanEdgePlanIsSerializable() {
-        // Sanity: PartitionedPlan components must round-trip — they are carried
-        // transitively via DeploymentPlan in the descriptor.
+    void partitionedPlanEdgePlanIsSerializable() throws Exception {
         PartitionedPlan.VertexPlan vp = new PartitionedPlan.VertexPlan("v", 4, null);
-        assertEquals(4, vp.getParallelism());
+        PartitionedPlan.VertexPlan roundTripped =
+                roundTrip(vp, PartitionedPlan.VertexPlan.class);
+        assertEquals(4, roundTripped.getParallelism());
+        assertEquals("v", roundTripped.getVertexId());
+    }
+
+    private static <T> T roundTrip(T obj, Class<T> type) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
+            oos.writeObject(obj);
+        }
+        try (ObjectInputStream ois = new ObjectInputStream(
+                new ByteArrayInputStream(baos.toByteArray()))) {
+            return type.cast(ois.readObject());
+        }
     }
 }

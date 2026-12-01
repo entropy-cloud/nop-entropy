@@ -15,4 +15,7 @@
 
     <bean id="testSink" class="io.nop.stream.sql.compile.testing.SqlTestSink"/>
 
+    <!-- WI9: separate collecting sink bean for the <sqlTransform> fan-out E2E -->
+    <bean id="testSinkMirror" class="io.nop.stream.sql.compile.testing.SqlTestSink"/>
+
 </beans>

@@ -187,8 +187,10 @@ public class TestE2EChainDeliveryGovernance_2519 {
                     "poison message stops being redelivered after dead-lettering");
 
             // (3) claim generation fencing: stale-generation consume write
-            // rejected by the conditional UPDATE
-            svc.subscribe("chain2.fence", (topic, message, context) -> null);
+            // rejected by the conditional UPDATE. This topic intentionally has
+            // NO subscriber: the background delivery thread must not claim the
+            // row out from under the test (claimMessage only accepts PENDING),
+            // otherwise the test's own claim races with delivery under load.
             svc.send("chain2.fence", new AgentMessageEnvelope(
                     "S", "chain2.fence", "c4", AgentMessageKind.ASYNC, "m"));
             String fenceSid = findOnlySid("chain2.fence");

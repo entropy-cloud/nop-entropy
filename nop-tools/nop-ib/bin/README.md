@@ -10,6 +10,7 @@
 ├── bin/
 │   ├── ib          # CLI 客户端（任意 cwd、任意 Maven 项目；调试用）
 │   ├── ib-run      # 服务 HTTP 薄壳（AI/脚本主入口，CLI 形态 + 队列治理）
+│   ├── ib-run-dev  # IDEA 式免打包启动（classpath argfile / PID / stop/restart）
 │   ├── start.sh    # 启动 HTTP 服务（默认端口 8188，env NOP_IB_PORT 可换）
 │   └── stop.sh     # 停止服务
 ├── nop-ib.log      # 服务日志
@@ -118,6 +119,9 @@ curl -s http://127.0.0.1:8188/v1/queue               # 各项目 lane：depth/ru
 ~/nop-ib/bin/ib test -pl :module-name                  # 单模块测试（默认先自动增量编译；--no-compile 关闭）
 ~/nop-ib/bin/ib compile --paths <file...>              # 仅编译
 ~/nop-ib/bin/ib clean -pl :module-name                 # mvn-clean 同义面 + 索引/缓存失效
+~/nop-ib/bin/ib clean --paths <changed-file>...        # 只清这些路径所属模块；无法映射=用法错误
+#   注意：--paths 以英文逗号分隔，路径本身含逗号不受支持
+#   -pl 与 --paths 二选一；都不给 = 全仓清理（显式意图才允许）
 ~/nop-ib/bin/ib mvn -pl :module-name install           # 白名单透传：install/package/clean/dependency:*/surefire:*
                                                        # 注意 `test` 不在白名单；直接 surefire:test 若 pom 用
                                                        # jacoco argLine，需附 -DjacocoArgLine= 占位
@@ -183,6 +187,22 @@ ERROR javac file:///…/Foo.java:12:1: <错误信息>
 ## 何时仍然用 mvn
 
 **只在这些场景**：`deploy` / 发布镜像 / CI 流水线（`install`/`package`/`clean`/`dependency:*` 可经 `ib mvn` 白名单走服务排队）；代码生成链中无法声明为任务的部分（ib 显式回退并给原因）。日常开发（改代码→编译→跑测试）**不碰 mvn**。
+
+## 免打包调试启动（ib-run-dev）
+
+不生成应用 jar：Spring 直接用模块 classes 输出 + 依赖 classpath（由 `ib classpath` 生成 Java argfile 规避 Windows 命令行长度限制），Quarkus 复用既有 fast-jar（augmentation 是唯一允许的预打包，启动前做只读基线预检）。
+
+```bash
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo io.nop.demo.spring.SpringDemoMain \
+    --debug-port 5005 --port 8080        # Spring；runtime classpath + JDWP 调试端口
+~/nop-ib/bin/ib-run-dev nop-demo/nop-quarkus-demo io.nop.demo.quarkus.QuarkusDemoMain \
+    --framework quarkus --port 8080      # Quarkus 基线预检后 java -jar
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo --status
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo --restart
+~/nop-ib/bin/ib-run-dev nop-demo/nop-spring-demo --stop
+```
+
+PID、日志、argfile、端口记录落在 `<repo>/_tmp/nop-ib/dev/<module>/`。`ib classpath --module <app> --scope runtime --format argfile --out <path>` 也可单独调用（只读，不占构建作业）。Windows 下由 argfile 规避命令行长度限制；launcher 始终用干净 cwd，避免 VFS 重复资源。
 
 ## 重建分发
 

@@ -29,6 +29,7 @@
 | 9 | [08-codegen-task-hooks-design.md](08-codegen-task-hooks-design.md) | Architecture Baseline（声明式代码生成任务钩子） | 项目自声明 `nop-ib.tasks.json`（根/模块分层可选）/ classpathScope 对齐 exec-maven-plugin / java+xscript 执行体（ib 不内嵌 XLang）/ before/after-compile 触发与输入输出指纹增量 / 临时文件落 target/ |
 | 10 | [09-async-job-api-design.md](09-async-job-api-design.md) | Architecture Baseline（异步 Job API） | 幂等 submit（clientRequestId）/ 长轮询与排队可见性字段 / 任务日志 / 运行中取消 / 进度上报；排队语义字段以 10 为准 |
 | 11 | [10-multi-agent-coordination-design.md](10-multi-agent-coordination-design.md) | Architecture Baseline（多 agent 协调与缓存利用） | 单项目串行 lane + 跨项目预算并行的裁定 / 排队者可见性契约（queueAheadIds/runningJobId/queueWaitMs；排队态绝不携带 progress·logTail）/ agent 行为规范（etiquette）/ 缓存三级成本阶梯与「pom 变更先 refresh」规范 / 拒绝的替代方案 |
+| 12 | [11-dev-launcher-design.md](11-dev-launcher-design.md) | Architecture Baseline（`ib dev` 免打包应用启动） | Spring 直接 classpath（模块 classes 输出目录 + 依赖，零应用 jar）/ Quarkus 仅保留既有 augmentation 产物 / 干净 cwd 规则 / Windows argfile 解决命令行长度 / 结构变更回落 augmentation / 薄脚本 PID 生命周期与拒绝的替代方案 |
 
 **只想看结论**：ROI 高 + 适用面 63.4% + 代价约 5,000 行与 6 条不变量 + 预设收缩退路 → 直接读 [03 §一 与 §八](03-alternatives-and-roi.md)。
 

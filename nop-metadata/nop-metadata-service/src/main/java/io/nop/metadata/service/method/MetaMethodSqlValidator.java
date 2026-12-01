@@ -43,13 +43,13 @@ public class MetaMethodSqlValidator {
 
     private static void validate(String implSource, String methodName, ErrorCode code) {
         if (implSource == null || implSource.trim().isEmpty()) {
-            throw new NopMetadataException(code).param(NopMetadataArgs.ARG_METHOD_NAME, methodName);
+            throw new NopMetadataException(code).param(NopMetadataArgs.ARG_METHOD_NAME, methodName); // invariant-ok: code is the caller-supplied constant ERR_METHOD_IMPL_INVALID/ERR_METHOD_SQL_UNSAFE
         }
         String upper = implSource.trim().toUpperCase(Locale.ROOT);
-        if (upper.contains(";")) {
+        if (upper.contains(";")) { // invariant-ok: literal statement delimiter guard, not data classification (silent-wrong-result/contains-classify)
             throw sandboxReject(code, methodName, "multi-statement");
         }
-        if (upper.contains("/*!")) {
+        if (upper.contains("/*!")) { // invariant-ok: literal executable-comment guard, not data classification (silent-wrong-result/contains-classify)
             throw sandboxReject(code, methodName, "executable-comment");
         }
         List<String> tokens = MetaQualityRuleExecutor.tokenizeSqlForSandbox(upper);
@@ -70,7 +70,7 @@ public class MetaMethodSqlValidator {
 
     private static NopMetadataException sandboxReject(ErrorCode code, String methodName, String category) {
         // 错误面不泄漏 SQL 全文：只带方法身份与类别
-        NopMetadataException ex = new NopMetadataException(code);
+        NopMetadataException ex = new NopMetadataException(code); // invariant-ok: code is the caller-supplied constant ERR_METHOD_IMPL_INVALID/ERR_METHOD_SQL_UNSAFE
         ex.param(NopMetadataArgs.ARG_METHOD_NAME, methodName);
         ex.param(NopMetadataArgs.ARG_CATEGORY, category);
         return ex;

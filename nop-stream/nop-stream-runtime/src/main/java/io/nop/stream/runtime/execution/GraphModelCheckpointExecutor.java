@@ -28,6 +28,7 @@ import io.nop.api.core.annotations.core.Internal;
 import io.nop.stream.core.checkpoint.CheckpointConfig;
 import io.nop.stream.core.checkpoint.CheckpointIDCounter;
 import io.nop.stream.core.checkpoint.CheckpointPlan;
+import io.nop.stream.core.checkpoint.ProcessingGuarantee;
 import io.nop.stream.core.checkpoint.CheckpointType;
 import io.nop.stream.core.checkpoint.ChannelState;
 import io.nop.stream.core.checkpoint.CompletedCheckpoint;
@@ -133,9 +134,29 @@ public class GraphModelCheckpointExecutor {
         // 4-arg plan build without unaligned passthrough (pinned asymmetry — see
         // buildExecutionPlan selection in the skeleton).
         gateTwoPhaseRequiresConfig(jobGraph, checkpointConfig);
+        // WI6 全枚举消费矩阵（plan 2591）：requirements 的每个声明值在此逐值
+        // 判定（enforced/satisfied/typed fail），并以 engine 层 gauge 报告
+        // 请求/实际语义
+        io.nop.stream.core.model.graph.GraphIR requirementsIr = jobGraph.getGraphIR();
+        if (requirementsIr != null) {
+            GraphRequirementsConsumptionMatrix.validate(
+                    requirementsIr, checkpointConfig, jobGraph.getJobName());
+        }
+        // AR-1 parity (WI6 S-E2): the legacy StreamModel face derived the storage
+        // identity from the partitioned plan — jobId = SANITIZED JOB NAME,
+        // pipelineId = "pipeline-0". The CheckpointConfig DEFAULTS (random UUID /
+        // "1") are placeholders, not declarations: override exactly those so a
+        // cross-run recovery lands in the same namespace as the legacy face, while
+        // an explicitly-pinned id (tests, distributed specs) is honored.
+        if (isUnsetPlaceholderJobId(checkpointConfig.getJobId())) {
+            checkpointConfig.setJobId(StorageJobIds.sanitizeJobId(
+                    jobName != null ? jobName : "local-job"));
+        }
+        // pipelineId: honored verbatim ("1" is a legitimate caller-pinned id —
+        // TestE2EMultiVertexCheckpoint pins it; the legacy face read config.getPipelineId())
         return executeWithCheckpointSkeleton(jobGraph, jobName, checkpointConfig,
                 resolveJobId(checkpointConfig), resolvePipelineId(checkpointConfig),
-                null, PlanBuildMode.LEGACY_NO_UNALIGNED, null);
+                null, PlanBuildMode.LEGACY_NO_UNALIGNED);
     }
 
     /**
@@ -143,56 +164,7 @@ public class GraphModelCheckpointExecutor {
      * This is the new execution path called from StreamExecutionEnvironment
      * when checkpointing is enabled.
      */
-    public static StreamExecutionResult executeWithCheckpoint(
-            StreamModel streamModel,
-            PartitionedPlan partitionedPlan,
-            DeploymentPlan deploymentPlan) throws Exception {
-        JobGraph jobGraph = buildJobGraphFromStreamModel(streamModel);
-        String jobName = partitionedPlan.getJobId() != null ? partitionedPlan.getJobId() : "Streaming Job";
-        String jobId = partitionedPlan.getJobId() != null ? partitionedPlan.getJobId() : "job-0";
-        String pipelineId = partitionedPlan.getPipelineId() != null ? partitionedPlan.getPipelineId() : "pipeline-0";
 
-        CheckpointConfig checkpointConfig = new CheckpointConfig();
-        checkpointConfig.setCheckpointEnabled(true);
-        checkpointConfig.setJobId(jobId);
-        checkpointConfig.setPipelineId(pipelineId);
-
-        return executeWithCheckpointSkeleton(jobGraph, jobName, checkpointConfig,
-                jobId, pipelineId, deploymentPlan, PlanBuildMode.THREAD_UNALIGNED_CONFIG, streamModel);
-    }
-
-    public static StreamExecutionResult executeWithCheckpoint(
-            StreamModel streamModel,
-            PartitionedPlan partitionedPlan,
-            DeploymentPlan deploymentPlan,
-            CheckpointConfig userConfig) throws Exception {
-        JobGraph jobGraph = buildJobGraphFromStreamModel(streamModel);
-        String jobName = partitionedPlan.getJobId() != null ? partitionedPlan.getJobId() : "Streaming Job";
-        String jobId = partitionedPlan.getJobId() != null ? partitionedPlan.getJobId() : "job-0";
-        String pipelineId = partitionedPlan.getPipelineId() != null ? partitionedPlan.getPipelineId() : "pipeline-0";
-
-        // User-config merge: user values win, missing ids fall back to the
-        // partitioned-plan defaults above.
-        CheckpointConfig checkpointConfig;
-        if (userConfig != null) {
-            checkpointConfig = userConfig;
-            checkpointConfig.setCheckpointEnabled(true);
-            if (checkpointConfig.getJobId() == null) {
-                checkpointConfig.setJobId(jobId);
-            }
-            if (checkpointConfig.getPipelineId() == null) {
-                checkpointConfig.setPipelineId(pipelineId);
-            }
-        } else {
-            checkpointConfig = new CheckpointConfig();
-            checkpointConfig.setCheckpointEnabled(true);
-            checkpointConfig.setJobId(jobId);
-            checkpointConfig.setPipelineId(pipelineId);
-        }
-
-        return executeWithCheckpointSkeleton(jobGraph, jobName, checkpointConfig,
-                jobId, pipelineId, deploymentPlan, PlanBuildMode.THREAD_UNALIGNED_CONFIG, streamModel);
-    }
 
     /**
      * Converged skeleton for the three public
@@ -221,11 +193,18 @@ public class GraphModelCheckpointExecutor {
             String jobId,
             String pipelineId,
             DeploymentPlan deploymentPlan,
-            PlanBuildMode planBuildMode,
-            StreamModel streamModel) throws Exception {
+            PlanBuildMode planBuildMode) throws Exception {
         long startTime = CoreMetrics.currentTimeMillis();
 
         gateTwoPhaseRequiresConfig(jobGraph, checkpointConfig);
+        // WI6 全枚举消费矩阵（plan 2591）：requirements 的每个声明值在此逐值
+        // 判定（enforced/satisfied/typed fail），并以 engine 层 gauge 报告
+        // 请求/实际语义
+        io.nop.stream.core.model.graph.GraphIR requirementsIr = jobGraph.getGraphIR();
+        if (requirementsIr != null) {
+            GraphRequirementsConsumptionMatrix.validate(
+                    requirementsIr, checkpointConfig, jobGraph.getJobName());
+        }
         checkpointConfig.validateUnalignedConfig();
         // CRA 8.43 R4-03 W-09: declared-scale snapshot-budget coupling guard,
         // wired at the same validate funnel as validateUnalignedConfig (both
@@ -239,15 +218,22 @@ public class GraphModelCheckpointExecutor {
 
         CheckpointIDCounter idCounter = new CheckpointIDCounter();
         ICheckpointStorage storage = createStorage(checkpointConfig);
-        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(execPlan, jobId, pipelineId, null, checkpointConfig);
+        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(execPlan, jobId, pipelineId, null, checkpointConfig,
+                jobGraph.getGraphIR());
 
         CheckpointCoordinator coordinator = createCoordinator(jobId, pipelineId, idCounter, storage, checkpointConfig, jobGraph);
 
-        // StreamModel entries: compute and set fingerprint for EpochManifest persistence.
-        if (streamModel != null) {
-            StreamModelFingerprint fingerprint = streamModel.computeFingerprint();
-            coordinator.setCurrentFingerprint(fingerprint);
+        // WI6 IR-driven injection (single choke point for all executeWithCheckpoint
+        // entries): a Provider-held (IR-compiled) JobGraph carries its source IR's
+        // fingerprint — inject it so EpochManifest persists it and the RestoreGates
+        // IR gate engages. Legacy JobGraphs carry null (IR gate skips, v1 gate rules).
+        if (jobGraph.getGraphIRFingerprint() != null) {
+            coordinator.setGraphIRFingerprint(jobGraph.getGraphIRFingerprint());
         }
+
+        // WI6 S-E2 (dagTopologyHash 清零): the v1 StreamModel fingerprint producer is
+        // gone — epoch manifests carry the IR fingerprint injected above; legacy
+        // manifests with a v1 fingerprint restore through the SerDe dual-read v1 gate.
 
         List<StreamTaskInvokable> allInvokables = registerTasksAndTrackers(execPlan, checkpointPlan, coordinator, checkpointConfig);
 
@@ -257,7 +243,7 @@ public class GraphModelCheckpointExecutor {
         // Only an explicitly-configured storage path participates in
         // auto-restore; the default machine-level directory always starts fresh.
         if (hasExplicitStoragePath(checkpointConfig)) {
-            restoreFromCheckpoint(execPlan, coordinator, checkpointPlan, streamModel,
+            restoreFromCheckpoint(execPlan, coordinator, checkpointPlan,
                     backendMaxParallelism(configuredBackend(checkpointConfig)));
         } else {
             LOG.warn("Job {} uses the DEFAULT checkpoint storage directory (no 'path' storage"
@@ -296,22 +282,6 @@ public class GraphModelCheckpointExecutor {
         }
     }
 
-    private static JobGraph buildJobGraphFromStreamModel(StreamModel streamModel) {
-        io.nop.stream.core.graph.StreamGraphGenerator graphGenerator = new io.nop.stream.core.graph.StreamGraphGenerator();
-
-        java.util.List<io.nop.stream.core.transformation.Transformation<?>> sinkList = new java.util.ArrayList<>();
-        for (java.util.Map.Entry<String, io.nop.stream.core.transformation.Transformation<?>> entry
-                : streamModel.getTransformations().entrySet()) {
-            io.nop.stream.core.transformation.Transformation<?> t = entry.getValue();
-            if (t instanceof io.nop.stream.core.transformation.SinkTransformation) {
-                sinkList.add(t);
-            }
-        }
-
-        io.nop.stream.core.graph.StreamGraph streamGraph = graphGenerator.generate(sinkList);
-        io.nop.stream.core.jobgraph.JobGraphGenerator jobGraphGenerator = new io.nop.stream.core.jobgraph.JobGraphGenerator();
-        return jobGraphGenerator.generate(streamGraph);
-    }
 
     /**
      * Shared runtime state of the two savepoint entries
@@ -368,6 +338,14 @@ public class GraphModelCheckpointExecutor {
             JobGraph jobGraph, CheckpointConfig checkpointConfig,
             String overrideStoragePath, String restoreSavepointPath) throws Exception {
         gateTwoPhaseRequiresConfig(jobGraph, checkpointConfig);
+        // WI6 全枚举消费矩阵（plan 2591）：requirements 的每个声明值在此逐值
+        // 判定（enforced/satisfied/typed fail），并以 engine 层 gauge 报告
+        // 请求/实际语义
+        io.nop.stream.core.model.graph.GraphIR requirementsIr = jobGraph.getGraphIR();
+        if (requirementsIr != null) {
+            GraphRequirementsConsumptionMatrix.validate(
+                    requirementsIr, checkpointConfig, jobGraph.getJobName());
+        }
         checkpointConfig.validateUnalignedConfig();
         // CRA 8.43 R4-03 W-09: declared-scale snapshot-budget coupling guard
         // (same validate funnel, savepoint-runtime path).
@@ -382,9 +360,11 @@ public class GraphModelCheckpointExecutor {
         if (overrideStoragePath != null && !overrideStoragePath.isEmpty()) {
             storage = io.nop.stream.runtime.checkpoint.storage.CheckpointStorages.local(overrideStoragePath);
         }
-        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(execPlan, jobId, pipelineId, null, checkpointConfig);
+        CheckpointPlan checkpointPlan = CheckpointPlanBuilder.build(execPlan, jobId, pipelineId, null, checkpointConfig,
+                jobGraph.getGraphIR());
 
         CheckpointCoordinator coordinator = createCoordinator(jobId, pipelineId, idCounter, storage, checkpointConfig, jobGraph);
+
         List<StreamTaskInvokable> allInvokables = registerTasksAndTrackers(execPlan, checkpointPlan, coordinator, checkpointConfig);
 
         ScheduledExecutorService barrierScheduler = startBarrierScheduler(allInvokables, coordinator, checkpointConfig, jobId);
@@ -620,6 +600,15 @@ public class GraphModelCheckpointExecutor {
 
     private static boolean resolveBarrierAlignment(CheckpointConfig config) {
         return config.getProcessingGuarantee().isBarrierAlignment();
+    }
+
+    /**
+     * WI6 S-E2: the CheckpointConfig jobId placeholder is a random UUID — an unset
+     * id is detected by UUID shape (a caller-pinned id is never a bare UUID).
+     */
+    private static boolean isUnsetPlaceholderJobId(String jobId) {
+        return jobId != null && jobId.matches(
+                "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     }
 
     private static String resolveJobId(CheckpointConfig config) {
@@ -1032,7 +1021,6 @@ public class GraphModelCheckpointExecutor {
             GraphExecutionPlan execPlan,
             CheckpointCoordinator coordinator,
             CheckpointPlan checkpointPlan,
-            StreamModel streamModel,
             int configuredMaxParallelism) throws Exception {
 
         EpochManifest epochManifest = coordinator.restoreLatestEpochManifest();
@@ -1047,7 +1035,23 @@ public class GraphModelCheckpointExecutor {
             // below the restored epoch and be unobservable on the next crash.
             coordinator.advanceCheckpointIdCounterAfterRestore(epochManifest.getEpochId());
 
-            validateFingerprintCompatibility(epochManifest, streamModel, coordinator);
+            validateFingerprintCompatibility(epochManifest, coordinator);
+
+            // WI6 BLK-02: the unified IR fingerprint gate also guards the local
+            // checkpointed entry — a durable manifest carrying an IR fingerprint
+            // that this job cannot prove structurally compatible (different
+            // topology under the same jobId) is rejected fail-closed instead of
+            // silently inheriting the state. The shared gate semantics live in
+            // RestoreGates; the local entry keeps its own typed restore-failed
+            // code with the gate rejection as the cause.
+            try {
+                io.nop.stream.runtime.checkpoint.core.RestoreGates.applyIrFingerprintGate(
+                        epochManifest, coordinator, checkpointPlan.getJobId());
+            } catch (StreamException gateFailure) {
+                throw new StreamException(ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED, gateFailure)
+                        .param(ARG_DETAIL, "IR restore gate rejected on the local "
+                                + "checkpointed entry: " + gateFailure.getMessage());
+            }
 
             // WI2 plan 2343 Phase 0 (B-1): hand the manifest's per-source-vertex
             // enumerator snapshots to the coordinator registry BEFORE any task deploys —
@@ -1130,7 +1134,7 @@ public class GraphModelCheckpointExecutor {
      * StreamModel) and no coordinator instance. Delegates to the shared
      * comparison logic.
      */
-    static void validateFingerprintCompatibility(EpochManifest epochManifest,
+    public static void validateFingerprintCompatibility(EpochManifest epochManifest,
                                                  StreamModelFingerprint currentFingerprint) {
         StreamModelFingerprint storedFingerprint = epochManifest.getStreamModelFingerprint();
         if (storedFingerprint == null) {
@@ -1161,23 +1165,18 @@ public class GraphModelCheckpointExecutor {
      * Adapts the coordinator-based entry to the fingerprint-direct entry.
      * Public because focused tests exercise the fail-fast branches directly.
      */
+    /**
+     * WI6 S-E2 (dagTopologyHash 清零): the v1 fingerprint producer is gone — this
+     * entry keeps the dual-read semantics: a legacy manifest carrying a v1
+     * fingerprint restores under SerDe dual-read compat (no current v1 exists to
+     * compare), while an IR-fingerprint manifest enforces the IR gate in
+     * RestoreGates. A null current never lets a WRONG current through — there is
+     * no other producer to compare against.
+     */
     public static void validateFingerprintCompatibility(
-            EpochManifest epochManifest, StreamModel streamModel, CheckpointCoordinator coordinator) {
-        StreamModelFingerprint current;
-        if (streamModel != null) {
-            current = streamModel.computeFingerprint();
-        } else if (coordinator != null && coordinator.getCurrentFingerprint() != null) {
-            current = coordinator.getCurrentFingerprint();
-        } else {
-            // Fail-fast, not a warn-skip: the manifest carries a fingerprint (written
-            // by a StreamModel-based run) but this execution path (the JobGraph-only
-            // entry) has no fingerprint source, so compatibility cannot be proven.
-            // Silently skipping here would let a topology-incompatible restore
-            // through — violating the fingerprint fast-fail policy (checkpoint-design
-            // §"fingerprint compare and fail fast"). Restore via the StreamModel-based
-            // executeWithCheckpoint entry to keep the check enforced.
-            current = null;
-        }
+            EpochManifest epochManifest, CheckpointCoordinator coordinator) {
+        StreamModelFingerprint current = coordinator != null
+                ? coordinator.getCurrentFingerprint() : null;
         validateFingerprintCompatibility(epochManifest, current);
     }
 
@@ -1274,10 +1273,34 @@ public class GraphModelCheckpointExecutor {
             int subtaskIndex,
             StreamModelFingerprint currentFingerprint,
             int configuredMaxParallelism) throws Exception {
+        return restoreDeployedSubtaskFromStorageDetailed(execPlan, checkpointPlan, checkpointBaseDir,
+                jobId, pipelineId, vertexId, subtaskIndex, currentFingerprint, configuredMaxParallelism)
+                .epochId();
+    }
+
+    /**
+     * Parallel2Pc recovery protocol (2026-11-29 residual fix): detailed form of
+     * {@link #restoreDeployedSubtaskFromStorage} that also returns THIS task's
+     * restored {@link TaskStateSnapshot}, so the deploy wiring can read the
+     * snapshot-borne faces that are NOT operator state — notably
+     * {@code CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY} (the
+     * consistent-cut per-channel durable consumption cursors used to activate
+     * the restore-deferred input subscriptions).
+     */
+    public static RestoredSubtaskState restoreDeployedSubtaskFromStorageDetailed(
+            GraphExecutionPlan execPlan,
+            CheckpointPlan checkpointPlan,
+            String checkpointBaseDir,
+            String jobId,
+            String pipelineId,
+            String vertexId,
+            int subtaskIndex,
+            StreamModelFingerprint currentFingerprint,
+            int configuredMaxParallelism) throws Exception {
         if (checkpointBaseDir == null || checkpointBaseDir.isBlank()) {
             LOG.info("deployTask restore: no checkpointRestorePath for {}/{} — fresh start", vertexId, subtaskIndex);
             freshInitializeSubtaskOperators(execPlan, vertexId, subtaskIndex);
-            return -1L;
+            return new RestoredSubtaskState(-1L, null);
         }
         io.nop.stream.runtime.checkpoint.storage.LocalFileCheckpointStorage storage =
                 new io.nop.stream.runtime.checkpoint.storage.LocalFileCheckpointStorage(checkpointBaseDir);
@@ -1303,7 +1326,8 @@ public class GraphModelCheckpointExecutor {
                         return state;
                     },
                     vertexId, subtaskIndex, configuredMaxParallelism);
-            return manifest.getEpochId();
+            return new RestoredSubtaskState(manifest.getEpochId(),
+                    findOwnTaskState(manifest.getTaskSnapshots(), vertexId, subtaskIndex));
         }
 
         CompletedCheckpoint latest = storage.getLatestCheckpoint(jobId, pipelineId);
@@ -1311,7 +1335,7 @@ public class GraphModelCheckpointExecutor {
             LOG.info("deployTask restore: no durable checkpoint found for job {} at {} — fresh start",
                     jobId, checkpointBaseDir);
             freshInitializeSubtaskOperators(execPlan, vertexId, subtaskIndex);
-            return -1L;
+            return new RestoredSubtaskState(-1L, null);
         }
 
         LOG.info("deployTask restore: recovering {}/{} from checkpoint {} (jobId={})",
@@ -1333,7 +1357,33 @@ public class GraphModelCheckpointExecutor {
                     return state;
                 },
                 vertexId, subtaskIndex, configuredMaxParallelism);
-        return latest.getCheckpointId();
+        return new RestoredSubtaskState(latest.getCheckpointId(),
+                findOwnTaskState(latest.getTaskStates(), vertexId, subtaskIndex));
+    }
+
+    /**
+     * Parallel2Pc recovery protocol: THIS (vertexId, subtaskIndex) task's
+     * snapshot from a checkpoint location map, or {@code null} when absent.
+     */
+    private static TaskStateSnapshot findOwnTaskState(Map<TaskLocation, TaskStateSnapshot> taskStates,
+                                                      String vertexId, int subtaskIndex) {
+        for (Map.Entry<TaskLocation, TaskStateSnapshot> entry : taskStates.entrySet()) {
+            TaskLocation loc = entry.getKey();
+            if (vertexId.equals(loc.getVertexId()) && loc.getTaskIndex() == subtaskIndex) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Parallel2Pc recovery protocol: result record of
+     * {@link #restoreDeployedSubtaskFromStorageDetailed}.
+     *
+     * @param epochId   the durable epoch restored from ({@code -1} = fresh start)
+     * @param taskState THIS task's restored snapshot ({@code null} on fresh start)
+     */
+    public record RestoredSubtaskState(long epochId, TaskStateSnapshot taskState) {
     }
 
     /**
@@ -1606,7 +1656,7 @@ public class GraphModelCheckpointExecutor {
                                     + " != live routing maxParallelism " + maxParallelism
                                     + " at " + oldLoc
                                     + " — reroute the checkpoint via MaxParallelismReshardMigration"
-                                    + " before restoring (R5 KR-2)");
+                                    + "before restoring");
                 }
             }
         }
@@ -1806,20 +1856,59 @@ public class GraphModelCheckpointExecutor {
      * CheckpointPlanBuilder's 2PC marking). Every runtime checkpoint-coordinated
      * entry (execute / savepoint) calls this BEFORE any config dereference.
      */
-    private static void gateTwoPhaseRequiresConfig(JobGraph jobGraph, CheckpointConfig checkpointConfig) {
+    static void gateTwoPhaseRequiresConfig(JobGraph jobGraph, CheckpointConfig checkpointConfig) {
+        // WI6 声明消费门（2PC 探测消费 sink 声明，不依赖模板链）：IR requirements
+        // 是 canonical 需求面——derive() 从 sink commitProtocol 声明派生
+        // TWO_PHASE_COMMIT_SINK；legacy StreamModel / Java-API flag / 模板链扫描
+        // 仅作 IR 未携带时的兼容回退。
         boolean twoPhaseRequirement = false;
-        if (jobGraph.getStreamModel() != null) {
+        io.nop.stream.core.model.graph.GraphIR ir = jobGraph.getGraphIR();
+        if (ir != null && ir.getRequirements() != null
+                && ir.getRequirements().contains(
+                        io.nop.stream.core.model.graph.GraphRequirement.TWO_PHASE_COMMIT_SINK)) {
+            twoPhaseRequirement = true;
+        }
+        if (!twoPhaseRequirement && jobGraph.getStreamModel() != null) {
             twoPhaseRequirement = jobGraph.getStreamModel().getRequirements()
                     .contains(StreamRequirement.TWO_PHASE_COMMIT_SINK);
         }
         if (!twoPhaseRequirement) {
-            twoPhaseRequirement = hasTwoPhaseCommitSinkOnGraph(jobGraph);
+            // WI6 S-E2: IR-compiled graphs declare the 2PC requirement on the graph
+            if (jobGraph.isTwoPhaseSink()) {
+                twoPhaseRequirement = true;
+            } else {
+                twoPhaseRequirement = hasTwoPhaseCommitSinkOnGraph(jobGraph);
+            }
         }
         if (twoPhaseRequirement && checkpointConfig == null) {
             throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
                     "job declares a TwoPhaseCommitSinkFunction sink but reached the runtime "
                             + "checkpoint path without a CheckpointConfig — 2PC prepare/commit cannot "
                             + "run without checkpointing");
+        }
+        // WI6 声明消费门：GraphIR.requirements 是 canonical 需求面——runtime 侧
+        // 直接消费并与实际 processing guarantee / checkpointing 配置双向校验。
+        // （jobGraph.getStreamModel() 的 legacy 需求面在 IR 编译路径为 null，不再是
+        // 第二校验源。）
+        if (ir == null || ir.getRequirements() == null || checkpointConfig == null) {
+            return;
+        }
+        java.util.List<io.nop.stream.core.model.graph.GraphRequirement> reqs = ir.getRequirements();
+        if (reqs.contains(io.nop.stream.core.model.graph.GraphRequirement.STRICT_EXACTLY_ONCE)
+                && checkpointConfig.getProcessingGuarantee() != null
+                && checkpointConfig.getProcessingGuarantee() != ProcessingGuarantee.STRICT_EXACTLY_ONCE) {
+            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                    "IR declares requirement STRICT_EXACTLY_ONCE but the runtime "
+                            + "checkpoint config runs " + checkpointConfig.getProcessingGuarantee()
+                            + " — a declared guarantee weaker than the actual semantics would "
+                            + "silently lose exactly-once; align the config or the declaration");
+        }
+        if (reqs.contains(io.nop.stream.core.model.graph.GraphRequirement.DURABLE_CHECKPOINT)
+                && !checkpointConfig.isCheckpointEnabled()) {
+            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                    "IR declares requirement DURABLE_CHECKPOINT but checkpointing is "
+                            + "disabled in the runtime config — durable epoch manifests would "
+                            + "never be written");
         }
     }
 

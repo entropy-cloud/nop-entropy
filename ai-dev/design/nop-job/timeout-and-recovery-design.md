@@ -1,8 +1,6 @@
 # nop-job 超时与恢复设计
 
-**日期**：2026-08-12
 **范围**：`nop-job` 的超时语义边界、fire/task 恢复路径、`activeFireCount` 计数一致性
-**状态**：设计完成（plan 340 §1.2）
 
 ---
 
@@ -20,7 +18,7 @@ nop-job 存在三个语义独立的超时，必须严格区分，不得互相回
 
 **裁定**：`JobTimeoutCheckerImpl` 判定 RUNNING-task 是否超时的优先级为 `schedule.timeoutSeconds > 0` → 否则 `executionTimeoutMs > 0` → **否则不超时（return）**。
 
-**拒绝的替代方案**：原实现把 else 分支回退到 `dispatchTimeoutMs`（commit history），语义错配——`dispatchTimeoutMs` 是"fire 卡在 DISPATCHING"的超时，复用为 task 执行超时会误杀所有未配 per-schedule 超时的长任务（>5min）。该回退已移除（plan 340 §2.1）。
+**拒绝的替代方案**：原实现把 else 分支回退到 `dispatchTimeoutMs`（commit history），语义错配——`dispatchTimeoutMs` 是"fire 卡在 DISPATCHING"的超时，复用为 task 执行超时会误杀所有未配 per-schedule 超时的长任务（>5min）。当前实现不保留该回退（否则即 return，不超时）。
 
 **长任务兜底**：未配任何执行超时的 RUNNING task 由 **worker-liveness 链**兜底——`JobTimeoutCheckerImpl` 周期检查 task 归属 worker 是否存活，不存活则 `CLAIMED/RUNNING → SUSPICIOUS → TIMEOUT`（`tryMarkSuspiciousIfWorkerGone` → `markSuspiciousAsTimeout`）。这是比墙钟超时更根本的死任务回收机制，不依赖超时配置。
 

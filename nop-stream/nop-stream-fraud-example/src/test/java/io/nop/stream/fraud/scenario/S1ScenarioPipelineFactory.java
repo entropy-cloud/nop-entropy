@@ -52,6 +52,7 @@ public class S1ScenarioPipelineFactory implements ClusterPipelineFactory {
         // Item 14 (matrix C3): optional in-sink throttling (0 = plain production sinks).
         long sinkThrottleMs = config.getLong(DistributedScenarioSupport.KEY_SINK_THROTTLE_MS, 0L);
         String throttleReleaseFile = config.get(DistributedScenarioSupport.KEY_THROTTLE_RELEASE_FILE, "");
+        long holdOpenMs = config.getLong(DistributedScenarioSupport.KEY_S1_HOLD_OPEN, 0L);
 
         String jdbcUrl = config.require(ClusterLaunchConfig.KEY_JDBC_URL);
         String jdbcUser = config.get(ClusterLaunchConfig.KEY_JDBC_USER, "sa");
@@ -59,7 +60,8 @@ public class S1ScenarioPipelineFactory implements ClusterPipelineFactory {
 
         InMemoryBeanFunctionResolver resolver = DistributedScenarioSupport.s1DistributedResolver(
                 eventSpecs, emitDelayMs, finishLingerMs, jdbcUrl, jdbcUser, jdbcPassword,
-                sinkThrottleMs, throttleReleaseFile.isBlank() ? null : throttleReleaseFile);
+                sinkThrottleMs, throttleReleaseFile.isBlank() ? null : throttleReleaseFile,
+                holdOpenMs);
 
         io.nop.stream.flow.model.StreamModel model = ScenarioTestSupport.parseStreamXml(
                 ScenarioTestSupport.S1_STREAM_PATH);

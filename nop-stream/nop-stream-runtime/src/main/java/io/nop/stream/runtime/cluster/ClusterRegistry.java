@@ -42,6 +42,14 @@ public interface ClusterRegistry {
     void registerNode(String nodeId, String endpoint, int capacity);
 
     /**
+     * WI6 节点替换恢复：带进程实例 id 的注册。instanceId 每次进程启动生成，
+     * 同名节点重启产生新值——coordinator 据此检测节点被替换。
+     */
+    default void registerNode(String nodeId, String endpoint, int capacity, String instanceId) {
+        registerNode(nodeId, endpoint, capacity);
+    }
+
+    /**
      * Renew the lease for a node.
      *
      * @param nodeId        the node identifier
@@ -49,6 +57,14 @@ public interface ClusterRegistry {
      * @return true if the lease was successfully renewed
      */
     boolean renewLease(String nodeId, long leaseTimeoutMs);
+
+    /**
+     * WI6 节点替换恢复：续租时携带进程实例 id。实现应持久化最新 instanceId，
+     * 供 coordinator 的节点替换检测比对。
+     */
+    default boolean renewLease(String nodeId, long leaseTimeoutMs, String instanceId) {
+        return renewLease(nodeId, leaseTimeoutMs);
+    }
 
     /**
      * Get lease information for a node.

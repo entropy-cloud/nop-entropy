@@ -22,42 +22,60 @@
             <artifactId>nop-stream-cep</artifactId>
         </dependency>
 
-        <!-- Composite scenarios (S1/S2, roadmap item 13): XDSL front door + connectors +
-             runtime execution/checkpoint + RocksDB backend switching. Dependency set per
-             composite-scenario-design.md §3.4.8 (D8): all edges are example -> framework,
-             single direction. -->
-        <dependency>
-            <groupId>io.github.entropy-cloud</groupId>
-            <artifactId>nop-stream-flow</artifactId>
-        </dependency>
+        <!-- RF-5 (nop-stream-refactor-roadmap): the ONLY main-scope source left is
+             reusable example-model code (model/ + pattern/ + scenario transforms +
+             CdcChangeDecoder) — it needs only core (transitive via cep), cep and
+             debezium. Everything below is demo/test-harness surface (demo entry,
+             mock generator, demo state store, replayable/file sources, XDSL front
+             door, JDBC sink, runtime execution, RocksDB backend switching) and
+             moved to test scope accordingly. -->
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-stream-connector-debezium</artifactId>
             <version>${project.version}</version>
         </dependency>
+
+        <!-- Test-harness / demo face (see RF-5 note above) -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-stream-flow</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-stream-connector-jdbc</artifactId>
             <version>${project.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-stream-connector</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-stream-runtime</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-stream-rocksdb</artifactId>
             <version>${project.version}</version>
+            <scope>test</scope>
         </dependency>
 
         <!-- Testing -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- nop-ib junit-fork resetter (nop-ib.config.json test.resetters) must be
+             loadable from THIS module's test classpath; without it the fork worker
+             dies with ClassNotFoundException before any test runs. -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-autotest-core</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

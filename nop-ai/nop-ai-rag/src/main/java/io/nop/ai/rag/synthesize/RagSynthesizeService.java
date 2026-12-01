@@ -18,7 +18,12 @@ import static io.nop.ai.rag.NopAiRagErrors.ERR_AI_RAG_SYNTHESIZE_FAILED;
 
 /**
  * K3 RAG 合成服务：检索 top-K → 上下文拼接 → IChatService 合成回答。
+ *
+ * @deprecated 平台 KB/RAG 产品面已废弃；公司业务文档知识库归 {@code nop-app-kms} 所有。
+ *             边界权威见 {@code ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md}。
+ *             通用 SPI（IEmbeddingModel / IVectorStore）与文档解析原语继续保留。
  */
+@Deprecated(forRemoval = true)
 public class RagSynthesizeService {
     private final IChatService chatService;
     private final RagSearchService searchService;

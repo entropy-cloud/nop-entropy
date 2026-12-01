@@ -321,4 +321,44 @@ class TestEpochManifestPersistence {
                 CheckpointType.CHECKPOINT, EpochState.COMMITTED,
                 taskSnapshots, null, null);
     }
+
+    /** E3 R1 Major-2：PRESENT-but-incomplete 的 graphIRFingerprint 条目必须 typed
+     *  fail-closed——绝不能静默降级为「门不存在」（legacy 豁免只属于字段缺席）。 */
+    @Test
+    void malformedGraphIRFingerprintEntryFailsTypedNotSilent() throws Exception {
+        EpochManifest manifest = createTestManifest("job-1", "pipe-1", 400L);
+        byte[] bytes = CheckpointSerDe.serializeEpochManifest(manifest);
+        // 强制存在序列化产物——反射注入残缺指纹条目后直接走反序列化边界
+        assertNotNull(bytes);
+
+        java.util.Map<String, Object> map = io.nop.core.lang.json.JsonTool.parseMap(
+                new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+        assertNotNull(map);
+        java.util.Map<String, Object> partial = new LinkedHashMap<>();
+        partial.put("hashFaceVersion", "ir-fp-4");
+        // digest 缺失 = torn write / tampering 形态
+        map.put("graphIRFingerprint", partial);
+        // 剥离完整性 checksum（篡改后必然失配）——本测试钉的是指纹条目自身的
+        // fail-closed 语义，checksum 门由各自的专项测试覆盖
+        map.remove("checksum");
+
+        byte[] tampered = io.nop.core.lang.json.JsonTool.serialize(map, false)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        io.nop.stream.core.exceptions.StreamException ex = assertThrows(
+                io.nop.stream.core.exceptions.StreamException.class,
+                () -> CheckpointSerDe.deserializeEpochManifest(tampered),
+                "a present-but-incomplete fingerprint must fail closed, not skip the gate");
+        String rendered = String.valueOf(ex.getParams().get("detail")) + "|" + ex.getMessage();
+        assertTrue(rendered.contains("malformed graphIRFingerprint"),
+                () -> "typed detail expected, got: " + rendered);
+
+        // 字段彻底缺席（legacy 形态）仍然合法——反序列化成功且指纹为 null
+        map.remove("graphIRFingerprint");
+        byte[] legacy = io.nop.core.lang.json.JsonTool.serialize(map, false)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        EpochManifest loaded = CheckpointSerDe.deserializeEpochManifest(legacy);
+        assertNotNull(loaded);
+        assertNull(loaded.getGraphIRFingerprint(),
+                "absent field = legacy manifest, gate skip is by design");
+    }
 }

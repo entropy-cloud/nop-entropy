@@ -6,9 +6,13 @@
 > 位置：本文件按仓库 roadmap 惯例存放于 `ai-dev/backlog/`；格式遵循 AGE 模板（attractor-guided-engineering-template）nop-app-erp docs/backlog/00-roadmap-authoring-guide.md（跨仓）（跨仓模板参考）。
 > 独立草案审查：见文末 Draft Review Record
 
+> ## ⚠️ 废弃裁定（边界权威：`ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md`）
+>
+> 本路线图 K4–K18（平台 KB/RAG 产品化工作项）**已废弃**：公司业务文档知识库归 `nop-app-kms` 所有（按子领域统一索引、canonical `/r/{BizObj}__{method}` 契约、路由/可见性/遥测、证据与 claims、图导航），平台不再产品化业务知识库。K1–K3 重定位为**保留的通用 SPI 基础设施**（`IEmbeddingModel` / `IVectorStore` 与 RAG 实现落点），不再是 KB 产品化工作项。每个 K4–K18 工作项均追加废弃标注；原有 status token（done/deferred/todo）保持不变，避免破坏工具语义。
+
 ## 1. 目的
 
-补齐 Nop 平台相对 WeKnora 的**知识库/RAG 产品化**缺口。平台已有 Agent/LLM/搜索/解析文本层骨架，本路线图只覆盖**缺失的生产链路与治理面**，不重建已覆盖能力。
+本路线图原目标为补齐 Nop 平台相对 WeKnora 的**知识库/RAG 产品化**缺口；该目标已废弃，公司业务文档知识库归 `nop-app-kms`。当前仅保留 K1–K3 作为通用 SPI 基础设施的记录，K4–K18 按边界设计标注废弃，不再启动新的产品化实现。平台已有 Agent/LLM/搜索/解析文本层骨架，不重建已覆盖能力。
 
 **范围外（明确不做）**：
 
@@ -30,44 +34,44 @@
 
 | Work Item | Status | Depends |
 |-----------|--------|---------|
-| K1 Embedding API 客户端 | done（2026-09-28，plan `ai-dev/plans/knowledge-rag/01-k1-embedding-api-client.md`，用户 2026-09-28 指示纳入 nop-code feature-completion 执行队列先行落地——N4.2 模型后端前置） | — |
-| K2 向量库后端驱动 | done（2026-09-28，plan `ai-dev/plans/knowledge-rag/02-k2-vector-store-driver.md`，closure audit(agent_00370acc) 发现 Blocker 后修复并复审通过——PgVectorStore + InMemoryVectorStore 落 nop-ai-rag） | K1 |
-| K3 RAG 摄取-检索管线 | done（2026-09-28，plan `ai-dev/plans/knowledge-rag/03-k3-rag-pipeline.md`，closure audit 通过——ingest/search/synthesize/BizModel 落 nop-ai-rag，25 tests 全绿） | K1, K2 |
-| K4 Chunk 存储+编辑+版本回滚 | deferred | K3 |
+| K1 Embedding API 客户端（保留：通用 SPI 基础设施，非 KB 产品化） | done（2026-09-28，plan `ai-dev/plans/knowledge-rag/01-k1-embedding-api-client.md`，用户 2026-09-28 指示纳入 nop-code feature-completion 执行队列先行落地——N4.2 模型后端前置） | — |
+| K2 向量库后端驱动（保留：通用 SPI 基础设施，非 KB 产品化） | done（2026-09-28，plan `ai-dev/plans/knowledge-rag/02-k2-vector-store-driver.md`，closure audit(agent_00370acc) 发现 Blocker 后修复并复审通过——PgVectorStore + InMemoryVectorStore 落 nop-ai-rag） | K1 |
+| K3 RAG 摄取-检索管线（保留：通用 SPI 基础设施，非 KB 产品化；产品面已废弃） | done（2026-09-28，plan `ai-dev/plans/knowledge-rag/03-k3-rag-pipeline.md`，closure audit 通过——ingest/search/synthesize/BizModel 落 nop-ai-rag，25 tests 全绿） | K1, K2 |
+| K4 Chunk 存储+编辑+版本回滚（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3 |
 
 ### M2 — 检索质量
 
 | Work Item | Status | Depends |
 |-----------|--------|---------|
-| K5 Rerank 模型接入 | deferred | K3 |
-| K6 查询扩展 + MMR 去重 | deferred | K3 |
-| K7 父子分块 | deferred | K4 |
-| K8 多知识库扇出与分数融合 | deferred | K3, K5 |
-| K9 引用/Citation 回写 | deferred | K3 |
+| K5 Rerank 模型接入（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3 |
+| K6 查询扩展 + MMR 去重（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3 |
+| K7 父子分块（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K4 |
+| K8 多知识库扇出与分数融合（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3, K5 |
+| K9 引用/Citation 回写（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3 |
 
 ### M3 — 摄取增强
 
 | Work Item | Status | Depends |
 |-----------|--------|---------|
-| K10 OCR / VLM 图注适配器 | deferred | K3 |
-| K11 摄取管线 per-stage 可观测 | deferred | K3, K10 |
-| K12 多源连接器 SPI + RSS/URL 抓取 | deferred | K3 |
-| K13 KB 治理（文件夹/标签/配额/活动流/解析状态机） | deferred | K3, K4 |
+| K10 OCR / VLM 图注适配器（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3 |
+| K11 摄取管线 per-stage 可观测（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3, K10 |
+| K12 多源连接器 SPI + RSS/URL 抓取（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3 |
+| K13 KB 治理（文件夹/标签/配额/活动流/解析状态机）（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3, K4 |
 
 ### M4 — 知识增强产物与记忆
 
 | Work Item | Status | Depends |
 |-----------|--------|---------|
-| K14 问题生成 + 自动打标 | deferred | K3, K4 |
-| K15 实体/关系抽取 → 知识图谱存储 | deferred | K3 |
-| K16 跨会话长期记忆 | deferred | K1 |
-| K17 Wiki 模式 | deferred | K3, K4（K15 可选增强，非硬依赖） |
+| K14 问题生成 + 自动打标（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3, K4 |
+| K15 实体/关系抽取 → 知识图谱存储（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3 |
+| K16 跨会话长期记忆（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K1 |
+| K17 Wiki 模式（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3, K4（K15 可选增强，非硬依赖） |
 
 ### M5 — 评测
 
 | Work Item | Status | Depends |
 |-----------|--------|---------|
-| K18 RAG 离线评测 | deferred | K3, K5 |
+| K18 RAG 离线评测（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | deferred | K3, K5 |
 
 ## 3. 框架/平台复用
 
@@ -80,9 +84,9 @@
 | 全文 BM25 + 向量 kNN + RRF 混合检索 | `nop-search`（`SearchType.TEXT/VECTOR/HYBRID`、`LuceneSearchEngine`） |
 | 文本层文档解析 | `nop-converter`、`nop-ooxml`（Docx/Pptx→MD）、`nop-pdf`（layout-aware）、`nop-markdown` |
 | 文本切分原语 | `IAiTextSplitter`、`SimpleTextSplitter`、`MarkdownTextSplitter`、`TokenCountHelper` |
-| Embedding/向量 SPI | `IEmbeddingModel`、`IVectorStore`、`ITextEmbedding`（**仅接口，无生产实现**） |
+| Embedding/向量 SPI（保留的通用基础设施；K1/K2 已落生产实现） | `IEmbeddingModel`、`IVectorStore`、`ITextEmbedding`（K1 `EmbeddingServiceImpl`、K2 `PgVectorStore` + `InMemoryVectorStore`） |
 | 向量内存放大 | agent 层 `InMemoryEmbeddingAdapter`/`InMemoryVectorAdapter`（线性扫 cosine，仅开发用） |
-| 知识条目实体骨架 | `NopAiKnowledge` + `NopAiKnowledgeBizModel`（裸 CRUD） |
+| 知识条目实体骨架（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | `NopAiKnowledge` + `NopAiKnowledgeBizModel`（裸 CRUD；业务知识库归 `nop-app-kms`） |
 | 文件存储/配额基础 | `nop-file`、`nop-integration-file-*`、hash 去重 |
 | 异步任务/调度 | `nop-job`、`nop-batch`、`nop-sys` outbox |
 | 多租户/RBAC/审计 | `nop-auth`、`nop-biz-auth-core` |
@@ -93,11 +97,11 @@
 
 | 区域 | 已有 | 主要缺口 |
 |------|------|----------|
-| RAG 管线 | K3 已落地：RagIngestService/RagSearchService/RagSynthesizeService + NopAiRagBizModel（nop-ai-rag） | hybrid 检索/rerank/citation 等 deferred |
-| Embedding/向量库 | K1 已落地：EmbeddingServiceImpl（OpenAI 兼容）；K2 已落地：PgVectorStore + InMemoryVectorStore | Milvus/Qdrant/ES deferred |
+| RAG 管线（产品面已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | K3 已落地的 RagIngestService/RagSearchService/RagSynthesizeService + NopAiRagBizModel（nop-ai-rag）仅为通用 SPI 消费与代码域过渡桥接保留 | hybrid 检索/rerank/citation 等 K4–K18 已废弃；业务知识库归 `nop-app-kms` |
+| Embedding/向量库（保留的通用 SPI 基础设施） | K1 已落地：EmbeddingServiceImpl（OpenAI 兼容）；K2 已落地：PgVectorStore + InMemoryVectorStore | Milvus/Qdrant/ES deferred |
 | 多模态摄取 | 无 | **零 OCR**；无 VLM 图注；扫描件不可用 |
 | Chunk 治理 | 仅 splitter 纯函数 | 无 chunk 存储/编辑/版本回滚；无父子分块 |
-| KB 治理 | `NopAiKnowledge` 裸 CRUD | 无文件夹树/标签/存储配额/活动审计/解析状态机 |
+| KB 治理（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | `NopAiKnowledge` 裸 CRUD（已标废弃） | K4–K18 已废弃；业务知识库治理归 `nop-app-kms` |
 | 检索增强 | `nop-search` 侧 RRF 已有 | AI 层无 rerank/查询扩展/MMR/多库扇出融合 |
 | 引用与评测 | 无 | 无 citation 回写；无 P/R/NDCG 离线评测 |
 | 知识增强产物 | 无 | 无问题生成/自动打标/KG 抽取/Wiki 模式 |
@@ -113,44 +117,44 @@
 
 | Work Item | Status | Owner Doc | Dependencies | Platform Reuse | 落点 |
 |-----------|--------|-----------|--------------|----------------|------|
-| K1: Embedding API 客户端 | todo | ai-dev/design/nop-ai/embedding.md（**NEW**） | — | `IEmbeddingModel` SPI、`nop-ai-core` provider/failover/rate-limit 范式 | **平台** nop-entropy `nop-ai-core` |
-| K2: 向量库后端驱动（首选 pgvector，备选 Milvus） | done | ai-dev/design/nop-ai/vector-store.md（已建） | K1 | `IVectorStore` SPI、JDBC（javax.sql）、运行时幂等 DDL（偏离 nop-db-migration，裁定于 owner doc） | **平台** nop-entropy `nop-ai-rag`（PgVectorStore + InMemoryVectorStore） |
-| K3: RAG 摄取-检索管线落地 | done | ai-dev/design/nop-ai/rag-pipeline.md（已建） | K1, K2 | `nop-ai-rag` 模块、`IAiTextSplitter`、hybrid deferred 至 K8、InMemoryVectorStore | **平台** nop-entropy `nop-ai-rag` |
-| K4: Chunk 存储 + 编辑 + 版本回滚 | todo | ai-dev/design/nop-ai/knowledge-chunks.md（**NEW**） | K3 | `nop-db-migration`、乐观锁、`nop-job` 重建索引 | **平台** ORM 新实体（chunk/chunk_revision） |
+| K1: Embedding API 客户端（保留：通用 SPI 基础设施，非 KB 产品化） | todo | ai-dev/design/nop-ai/embedding.md（**NEW**） | — | `IEmbeddingModel` SPI、`nop-ai-core` provider/failover/rate-limit 范式 | **平台** nop-entropy `nop-ai-core` |
+| K2: 向量库后端驱动（首选 pgvector，备选 Milvus）（保留：通用 SPI 基础设施，非 KB 产品化） | done | ai-dev/design/nop-ai/vector-store.md（已建） | K1 | `IVectorStore` SPI、JDBC（javax.sql）、运行时幂等 DDL（偏离 nop-db-migration，裁定于 owner doc） | **平台** nop-entropy `nop-ai-rag`（PgVectorStore + InMemoryVectorStore） |
+| K3: RAG 摄取-检索管线落地（保留：通用 SPI 基础设施，非 KB 产品化；产品面已废弃） | done | ai-dev/design/nop-ai/rag-pipeline.md（已建） | K1, K2 | `nop-ai-rag` 模块、`IAiTextSplitter`、hybrid deferred 至 K8、InMemoryVectorStore | **平台** nop-entropy `nop-ai-rag` |
+| K4: Chunk 存储 + 编辑 + 版本回滚（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/knowledge-chunks.md（**NEW**） | K3 | `nop-db-migration`、乐观锁、`nop-job` 重建索引 | **平台** ORM 新实体（chunk/chunk_revision） |
 
 ### Milestone M2 — 检索质量
 
 | Work Item | Status | Owner Doc | Dependencies | Platform Reuse | 落点 |
 |-----------|--------|-----------|--------------|----------------|------|
-| K5: Rerank 模型接入 | todo | ai-dev/design/nop-ai/rag-retrieval.md（**NEW**） | K3 | `ILlmDialect` 同构 provider 模式、K1 客户端骨架 | **平台** |
-| K6: 查询扩展 + MMR 去重 | todo | ai-dev/design/nop-ai/rag-retrieval.md（**EXPAND**，K5 已建时） | K3 | 纯算法，无外部依赖 | **平台** |
-| K7: 父子分块（parent/child） | todo | ai-dev/design/nop-ai/knowledge-chunks.md（**EXPAND**，K4 已建时） | K4 | splitter 组合 | **平台** |
-| K8: 多知识库扇出与分数融合 | todo | ai-dev/design/nop-ai/rag-pipeline.md（**EXPAND**） | K3, K5 | `nop-search` RRF 可下沉复用 | **平台** |
-| K9: 引用/Citation 回写 | todo | ai-dev/design/nop-ai/rag-citations.md（**NEW**） | K3 | `nop-file` 资源句柄、GraphQL 投影 | **平台** SPI + **应用**接线 |
+| K5: Rerank 模型接入（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/rag-retrieval.md（**NEW**） | K3 | `ILlmDialect` 同构 provider 模式、K1 客户端骨架 | **平台** |
+| K6: 查询扩展 + MMR 去重（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/rag-retrieval.md（**EXPAND**，K5 已建时） | K3 | 纯算法，无外部依赖 | **平台** |
+| K7: 父子分块（parent/child）（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/knowledge-chunks.md（**EXPAND**，K4 已建时） | K4 | splitter 组合 | **平台** |
+| K8: 多知识库扇出与分数融合（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/rag-pipeline.md（**EXPAND**） | K3, K5 | `nop-search` RRF 可下沉复用 | **平台** |
+| K9: 引用/Citation 回写（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/rag-citations.md（**NEW**） | K3 | `nop-file` 资源句柄、GraphQL 投影 | **平台** SPI + **应用**接线 |
 
 ### Milestone M3 — 摄取增强
 
 | Work Item | Status | Owner Doc | Dependencies | Platform Reuse | 落点 |
 |-----------|--------|-----------|--------------|----------------|------|
-| K10: OCR / VLM 图注适配器 | todo | ai-dev/design/nop-ai/document-multimodal.md（**NEW**） | K3 | `IChatService` VLM 调用；OCR 走外部 SPI（如 Tesseract/云 OCR） | **平台** SPI + 首个实现 |
-| K11: 摄取管线 per-stage 可观测 | todo | ai-dev/design/nop-ai/document-multimodal.md（**EXPAND**，K10 已建时） | K3, K10 | Langfuse OTLP、micrometer、span 树 | **平台** |
-| K12: 多源连接器 SPI + RSS/URL 抓取 | todo | ai-dev/design/nop-ai/knowledge-connectors.md（**NEW**） | K3 | `nop-job` 增量同步、`nop-network` HTTP（SSRF 防护已有）、飞书连接器范式 | **平台** SPI + 2 实现 |
-| K13: KB 治理（文件夹/标签/配额/活动流/解析状态机） | todo | ai-dev/design/nop-ai/knowledge-base-admin.md（**NEW**） | K3, K4 | `NopAiKnowledge` 扩展、`nop-auth` 审计、EAV/ext 字段 | **平台** ORM + **应用**页面 |
+| K10: OCR / VLM 图注适配器（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/document-multimodal.md（**NEW**） | K3 | `IChatService` VLM 调用；OCR 走外部 SPI（如 Tesseract/云 OCR） | **平台** SPI + 首个实现 |
+| K11: 摄取管线 per-stage 可观测（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/document-multimodal.md（**EXPAND**，K10 已建时） | K3, K10 | Langfuse OTLP、micrometer、span 树 | **平台** |
+| K12: 多源连接器 SPI + RSS/URL 抓取（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/knowledge-connectors.md（**NEW**） | K3 | `nop-job` 增量同步、`nop-network` HTTP（SSRF 防护已有）、飞书连接器范式 | **平台** SPI + 2 实现 |
+| K13: KB 治理（文件夹/标签/配额/活动流/解析状态机）（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/knowledge-base-admin.md（**NEW**） | K3, K4 | `NopAiKnowledge` 扩展、`nop-auth` 审计、EAV/ext 字段 | **平台** ORM + **应用**页面 |
 
 ### Milestone M4 — 知识增强产物与记忆
 
 | Work Item | Status | Owner Doc | Dependencies | Platform Reuse | 落点 |
 |-----------|--------|-----------|--------------|----------------|------|
-| K14: 问题生成 + 自动打标 | todo | ai-dev/design/nop-ai/knowledge-enrichment.md（**NEW**） | K3, K4 | `IChatService`、既有标签 dict 模式 | **平台** |
-| K15: 实体/关系抽取 → 知识图谱存储 | todo | ai-dev/design/nop-ai/knowledge-graph.md（**NEW**） | K3 | `nop-graph`（算法）、可选图存储后端；**不引入 Neo4j 强制依赖** | **平台** SPI |
-| K16: 跨会话长期记忆（类型化 + 确认流） | todo | ai-dev/design/nop-ai/agent-memory.md（**NEW**） | K1 | agent memory adapter 换 DB 实现、`search_memory` 工具 | **平台** |
-| K17: Wiki 模式（自动页面 + 修订历史） | todo | ai-dev/design/nop-ai/knowledge-wiki.md（**NEW**） | K3, K4（K15 可选增强，非硬依赖） | `nop-markdown`、修订表范式同 K4 | **平台** 延后批次 |
+| K14: 问题生成 + 自动打标（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/knowledge-enrichment.md（**NEW**） | K3, K4 | `IChatService`、既有标签 dict 模式 | **平台** |
+| K15: 实体/关系抽取 → 知识图谱存储（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/knowledge-graph.md（**NEW**） | K3 | `nop-graph`（算法）、可选图存储后端；**不引入 Neo4j 强制依赖** | **平台** SPI |
+| K16: 跨会话长期记忆（类型化 + 确认流）（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/agent-memory.md（**NEW**） | K1 | agent memory adapter 换 DB 实现、`search_memory` 工具 | **平台** |
+| K17: Wiki 模式（自动页面 + 修订历史）（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/knowledge-wiki.md（**NEW**） | K3, K4（K15 可选增强，非硬依赖） | `nop-markdown`、修订表范式同 K4 | **平台** 延后批次 |
 
 ### Milestone M5 — 评测
 
 | Work Item | Status | Owner Doc | Dependencies | Platform Reuse | 落点 |
 |-----------|--------|-----------|--------------|----------------|------|
-| K18: RAG 离线评测（P/R/NDCG/MRR） | todo | ai-dev/design/nop-ai/rag-evaluation.md（**NEW**） | K3, K5 | `nop-autotest` 回放骨架、Parquet/CSV 数据集 | **平台** API-only，UI 延后 |
+| K18: RAG 离线评测（P/R/NDCG/MRR）（已废弃，见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md） | todo | ai-dev/design/nop-ai/rag-evaluation.md（**NEW**） | K3, K5 | `nop-autotest` 回放骨架、Parquet/CSV 数据集 | **平台** API-only，UI 延后 |
 
 ## 6. Work Item Details
 

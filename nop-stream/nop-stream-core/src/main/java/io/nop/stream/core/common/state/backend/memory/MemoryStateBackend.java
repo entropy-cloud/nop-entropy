@@ -82,18 +82,6 @@ public class MemoryStateBackend implements IStateBackend, Serializable {
         return maxParallelism;
     }
 
-    /**
-     * Deprecated alias for {@link #getMaxParallelism()}; retained so that
-     * snapshot info-maps and existing callers keep compiling. Returns the
-     * same value as {@code maxParallelism}.
-     *
-     * @deprecated use {@link #getMaxParallelism()}
-     */
-    @Deprecated
-    public int getShardCount() {
-        return maxParallelism;
-    }
-
     @Override
     public <K> IKeyedStateBackend<K> createKeyedStateBackend(Class<K> keyType) {
         return new MemoryKeyedStateBackend<>(keyType, maxParallelism);

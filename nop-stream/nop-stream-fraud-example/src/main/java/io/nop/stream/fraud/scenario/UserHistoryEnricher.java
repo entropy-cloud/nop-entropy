@@ -37,9 +37,22 @@ import io.nop.stream.fraud.state.UserTransactionHistory;
  *   <li>{@code lastCity} — the user's most recent transaction city</li>
  * </ul>
  */
-public class UserHistoryEnricher extends KeyedProcessFunction<String, TransactionEvent, EnrichedTransaction> {
+public class UserHistoryEnricher
+        extends KeyedProcessFunction<String, TransactionEvent, EnrichedTransaction>
+        implements io.nop.stream.core.common.functions.PerSubtaskFactory<UserHistoryEnricher> {
 
     private static final long serialVersionUID = 1L;
+
+    /**
+     * WI5 contract: keyed-state instances must not be shared across subtasks —
+     * each subtask gets a fresh instance whose {@code lastCityState} lazy-init
+     * binds to its own runtime context (per-subtask factory instead of the
+     * removed serialization copy).
+     */
+    @Override
+    public UserHistoryEnricher forSubtask(io.nop.stream.core.assembly.SubtaskCtx ctx) {
+        return new UserHistoryEnricher();
+    }
 
     private static final ValueStateDescriptor<String> LAST_CITY_STATE_DESC =
             new ValueStateDescriptor<>("lastCity", String.class);

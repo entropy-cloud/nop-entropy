@@ -83,12 +83,16 @@ class TestInputGateUnalignedFallback {
         assertTrue(elapsed < alignmentTimeout,
                 "Should NOT reach alignment timeout (took " + elapsed + "ms)");
 
-        // Channel 0 (aligned, blocked): its post-barrier record was buffered and
-        // is captured on the unaligned switch.
-        assertNotNull(cs, "Channel state should be captured on unaligned switch");
-        List<StreamElement> ch0 = cs.getRecords(0);
-        assertEquals(1, ch0.size(), "Post-barrier record on aligned channel must be captured");
-        assertEquals("post-barrier-on-aligned", ch0.get(0).asRecord().getValue());
+        // AR-1 fix (2026-12-01 audit): the aligned channel's post-barrier record
+        // is NOT captured into this epoch's snapshot — it stays in the live
+        // buffer and flows to the next epoch. Channel 1 never delivered the
+        // barrier and has no buffered records, so the snapshot is empty.
+        if (cs != null) {
+            assertTrue(cs.getRecords(0).isEmpty(),
+                    "AR-1: post-barrier record on aligned channel must NOT be captured");
+            assertTrue(cs.getRecords(1).isEmpty(),
+                    "Non-aligned channel without buffered records must capture nothing");
+        }
 
         // After consume, the pending state is cleared.
         assertNull(gate.consumePendingChannelState());
@@ -128,12 +132,11 @@ class TestInputGateUnalignedFallback {
         }
         assertNotNull(emitted, "Unaligned barrier should be emitted");
 
-        // The aligned channel must be captured with barrierReceived=true.
-        assertTrue(aligned.captureCalled, "Aligned channel must have captureInFlightData invoked");
-        assertTrue(aligned.lastBarrierReceivedFlag,
-                "Aligned channel capture must receive barrierReceived=true");
-
-        // The non-aligned channel must be captured with barrierReceived=false.
+        // AR-1 fix (2026-12-01 audit): the gate no longer invokes capture on
+        // ALIGNED channels — their buffered records are post-barrier and stay
+        // live for the next epoch.
+        assertFalse(aligned.captureCalled,
+                "AR-1: aligned channel must NOT have captureInFlightData invoked");
         assertTrue(nonAligned.captureCalled,
                 "Non-aligned channel must have captureInFlightData invoked");
         assertFalse(nonAligned.lastBarrierReceivedFlag,
@@ -141,9 +144,9 @@ class TestInputGateUnalignedFallback {
 
         ChannelState cs = gate.consumePendingChannelState();
         assertNotNull(cs);
-        // Aligned channel returned its post-barrier record; non-aligned returned
-        // its buffered pre-barrier record (the recording channel returns canned data).
-        assertTrue(cs.getRecords(0).size() >= 1, "Aligned channel post-barrier data captured");
+        // Only the non-aligned channel's snapshot lands in the channel state
+        // (the recording channel returns canned pre-barrier data).
+        assertTrue(cs.getRecords(0).isEmpty(), "AR-1: aligned channel captured nothing");
         assertTrue(cs.getRecords(1).size() >= 1, "Non-aligned channel buffered data captured");
     }
 

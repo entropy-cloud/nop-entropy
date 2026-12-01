@@ -85,6 +85,53 @@ public class JobGraph implements Serializable {
      * @param jobName the name of the streaming job
      * @throws IllegalArgumentException if jobName is null
      */
+    /**
+     * IR 指纹（graph-ir WI6）：IR 编译路径产出的 JobGraph 携带其源 IR 的指纹，
+     * checkpoint 路径据此注入 {@code CheckpointCoordinator.setGraphIRFingerprint}；
+     * legacy 路径为 null（RestoreGates 双读兼容：manifest 无 IR 指纹则 IR 门跳过）。
+     */
+    private transient io.nop.stream.core.model.graph.GraphIRFingerprint graphIRFingerprint;
+
+    /**
+     * WI6 S-E2: whether the compiled graph declares a TwoPhaseCommitSinkFunction
+     * sink (IR-face knowledge — provider-held vertices have no template chains for
+     * the runtime scan). Set by IrJobGraphCompiler.
+     */
+    private boolean twoPhaseSink;
+
+    public boolean isTwoPhaseSink() {
+        return twoPhaseSink;
+    }
+
+    public void setTwoPhaseSink(boolean twoPhaseSink) {
+        this.twoPhaseSink = twoPhaseSink;
+    }
+
+    public io.nop.stream.core.model.graph.GraphIRFingerprint getGraphIRFingerprint() {
+        return graphIRFingerprint;
+    }
+
+    public void setGraphIRFingerprint(io.nop.stream.core.model.graph.GraphIRFingerprint fingerprint) {
+        this.graphIRFingerprint = fingerprint;
+    }
+
+    /**
+     * 源 GraphIR（graph-ir WI6）：IR 编译路径产出的 JobGraph 携带其源 IR，
+     * checkpoint 面（CheckpointPlanBuilder）据此消费 participant/commit/state
+     * 声明语义并与 live 发现做双向 fail-closed 校验——声明是唯一语义真相，
+     * live 发现仅作校验。legacy 路径为 null（回退 live 发现）。transient：
+     * IR 为纯声明面，跨 JVM 部署按 JobVertex/边声明重建即可。
+     */
+    private transient io.nop.stream.core.model.graph.GraphIR graphIR;
+
+    public io.nop.stream.core.model.graph.GraphIR getGraphIR() {
+        return graphIR;
+    }
+
+    public void setGraphIR(io.nop.stream.core.model.graph.GraphIR graphIR) {
+        this.graphIR = graphIR;
+    }
+
     public JobGraph(String jobName) {
         if (jobName == null) {
             throw new StreamException(ERR_STREAM_NULL_ARG).param(ARG_ARG_NAME, "jobName");

@@ -137,7 +137,10 @@ class TestInputGateSavepointAligned {
         assertEquals(1L, emitted.getId());
         ChannelState cs = gate.consumePendingChannelState();
         assertNotNull(cs, "CHECKPOINT degrade captures channel state");
-        assertEquals(1, cs.getRecords(0).size(), "Post-barrier record on the aligned channel captured");
+        // AR-1 fix (2026-12-01 audit): aligned channels capture NOTHING — their
+        // buffered records are post-barrier and stay live for the next epoch.
+        assertTrue(cs.getRecords(0).isEmpty(),
+                "AR-1: post-barrier record on the aligned channel must NOT be captured");
     }
 
     /**

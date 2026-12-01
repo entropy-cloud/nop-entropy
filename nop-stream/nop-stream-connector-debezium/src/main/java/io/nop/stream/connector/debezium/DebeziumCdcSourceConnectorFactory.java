@@ -48,7 +48,7 @@ public final class DebeziumCdcSourceConnectorFactory implements IStreamSplitSour
                                     + "databaseUser/databasePassword (item 20 / D4; optional — "
                                     + "fail-closed when references exist without it)"),
                     ConnectorParamDescriptor.optional("maxRecordBytes", INT,
-                            "CRA 8.43 R4-03 W-12: per-record byte envelope at the queue entry "
+                            "Per-record byte envelope at the queue entry "
                                     + "(default 16MB — string/byte-carrier direct-measure lower "
                                     + "bound; overflow fails the task typed)")))
             .maturity(ConnectorMaturity.PRODUCTION)

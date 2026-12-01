@@ -1,21 +1,20 @@
 # nop-stream 数据面传输收敛与持续运行稳定性设计（items 28 + 31）
 
 > Status: active（最终设计状态）
-> Created: 2026-09-04
-> Source: plan `ai-dev/plans/nop-stream-productization/2026-09-03-1951-3-remote-deploy-dataplane-stability.md` Phase 1 裁定；证据 = `ai-dev/analysis/2026-09/2026-09-03-distributed-stability-exercise-report.md` + `ai-dev/analysis/2026-09/2026-09-01-nop-stream-runtime-module-audit.md` §2.2 F-D/W-8
+> 证据 = `ai-dev/analysis/2026-09/2026-09-03-distributed-stability-exercise-report.md` + `ai-dev/analysis/2026-09/2026-09-01-nop-stream-runtime-module-audit.md`（文件名含日期）§2.2
 > 关联: `01-architecture-baseline.md` §六（数据流模型）、`distributed-runbook.md` §7（已知边界）、`checkpoint-design.md`（恢复模型）
 
 ---
 
 ## 一、问题与目标
 
-remote-deploy 数据面存在一个停摆缺陷族（演练 runId 证据见 Source）：
+remote-deploy 数据面存在一个停摆缺陷族（演练证据留档于 AI 开发记录区）：
 
 1. **全对订阅**：TM 侧 remote-deploy（`SubtaskPlanBuilder` 路径）为整个 job graph 的全部 (src, tgt) subtask 对构建通道并**在构造期订阅**；TM 只运行 assigned subtask，其余通道订阅后无人读取——纯投递垃圾面。
 2. **队列满永久阻塞**：消费通道入队使用无界阻塞等待；通道队列（默认 1024）填满后阻塞消息后端 dispatch 线程。JDBC 轮询后端下 dispatch 线程池仅 2 线程、被全部订阅（数据面 + 控制面 topic）共享，两条死通道即可停摆该 TM 的全部投递（含控制面），停摆形态 = 永久 jam（非 fail）。
 3. **继发控制面失效**：jam 诱发 per-task liveness stall 检测 → 自动 global recovery 连发耗尽全局 recovery cap（`maxRestarts=3`）→ 此后真实节点 kill/租约到期永久不可恢复。
 
-目标：消除上述三环（含 `RpcDistributedExecutor` remoteDeployMode=true 下协调器侧的同构实例），并补齐 JDBC checkpoint 存储的 retained manifests 恢复语义。吞吐优化、credit-based 流控、TM 观察面（roadmap item 32）不在本设计范围。
+目标：消除上述三环（含 `RpcDistributedExecutor` remoteDeployMode=true 下协调器侧的同构实例），并补齐 JDBC checkpoint 存储的 retained manifests 恢复语义。吞吐优化、credit-based 流控、TM 观察面（roadmap observation-surface 交付）不在本设计范围。
 
 ## 二、D1 裁定：per-subtask 订阅收敛（订阅范围切面）
 
@@ -44,7 +43,7 @@ remote-deploy 数据面存在一个停摆缺陷族（演练 runId 证据见 Sour
 
 **producer 侧不变式**：producer 向全部 target topic 的发送能力保持（发送侧从不订阅）；send 侧消息表行数是后端行为，不在本设计收敛范围（演练报告已修正归因：表行由 send 侧 INSERT，订阅收敛消除的是无人消费通道的**投递面**）。
 
-> **WI6 收口注记（2026-10-07，plan 2331）**：上句预留的 send 侧缺口已闭合——DB（SysDao）通道生产者背压经 `ChannelBacklogProbe`（nop-message-core 能力接口）+ `RemoteResultPartition` 门控（sendLock 外有界等待 / typed 超时 / job 级 `-Dnop.stream.data.db.backlog.limit`，缺省关闭）落地；积压记账 = 生产者本地自增 + DB COUNT 观察消费进度（TTL 缓存）。语义、配置与测试锚点见 `docs-for-ai/03-modules/nop-stream.md`「DB 数据面生产者背压」节。
+> **收口注记**：上句预留的 send 侧缺口已闭合——DB（SysDao）通道生产者背压经 `ChannelBacklogProbe`（nop-message-core 能力接口）+ `RemoteResultPartition` 门控（sendLock 外有界等待 / typed 超时 / job 级 `-Dnop.stream.data.db.backlog.limit`，缺省关闭）落地；积压记账 = 生产者本地自增 + DB COUNT 观察消费进度（TTL 缓存）。语义、配置与测试锚点见 `docs-for-ai/03-modules/nop-stream.md`「DB 数据面生产者背压」节。
 
 ## 三、D2 裁定：队列满语义（有界等待 + typed 可恢复失败）
 
@@ -88,7 +87,7 @@ remote-deploy 数据面存在一个停摆缺陷族（演练 runId 证据见 Sour
 - **BP-1（三档节流 50/200/500ms）纳入**：它是唯一「持续输入 + 慢消费者持续排空」的演练形态——D2 有界等待不得误伤健康慢消费者的核心回归点；500ms 档窗口累计流量跨过旧 jam 阈值，同时携带 D1/D2 双重正向信号。
 - **CHAOS-2（HA JC failover ×2）纳入**：其演练中唯一失败的判据（failover 后 fencing 轮转 + 终态收敛）归因 jam 抑制重部署；租约翻转/leaderEpoch 递增子判据在 jam 下已通过（控制面租约独立于数据面，本修复不触碰租约/选主代码）。全格复验以证据关闭「jam 消除后新 leader 重发 assignment + fencing 轮转」的遗留问题，而非以论证代验证。
 
-## 六、JDBC retained manifests 恢复语义（W-8 承接）
+## 六、JDBC retained manifests 恢复语义（JDBC retained manifests 恢复语义承接）
 
 `JdbcCheckpointStorage` 补齐 `loadRetainedEpochManifests`：按 epoch 降序取最近 `count` 条 retained manifest，语义与 `LocalFileCheckpointStorage` 对等（多 epoch 保留集 + count 上界），供 Stage-31 重启恢复（`restoreSharedStateRegistry` 重建 SharedStateRegistry 引用计数）在 JDBC 后端不降级。双存储语义契约：**任一 ICheckpointStorage 实现的 retained 集读取必须是「最新优先、count 截断、含全部 retained epoch」**，默认实现（仅返回 latest）只是无 per-epoch 持久化能力存储的降级底座，具备 per-epoch 持久化的实现必须 override。
 

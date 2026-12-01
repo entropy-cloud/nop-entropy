@@ -47,7 +47,7 @@ public final class ServeCommand {
         Map<String, Object> hello = new LinkedHashMap<>();
         hello.put("event", "hello");
         hello.put("version", NopIbMain.VERSION);
-        hello.put("commands", List.of("status", "plan", "compile", "test", "check"));
+        hello.put("commands", List.of("status", "plan", "compile", "test", "check", "classpath"));
         out.println(JsonOut.write(hello));
 
         try (BufferedReader reader = new BufferedReader(
@@ -95,7 +95,7 @@ public final class ServeCommand {
             switch (cmd) {
                 case "status" -> code = Commands.status(engine, buf.printStream(), true);
                 case "plan" -> code = Commands.plan(engine, allArgs, false, buf.printStream(), true);
-                case "compile", "test", "check" -> {
+                case "compile", "test", "check", "classpath" -> {
                     engine.refreshIndexesIfModelChanged();
                     code = io.nop.ib.NopIbMain.run(
                             prepend(cmd, allArgs), buf.printStream(), buf.printStream());

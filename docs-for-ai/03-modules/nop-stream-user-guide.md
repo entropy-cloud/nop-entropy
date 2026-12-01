@@ -3,15 +3,17 @@
 > 定位：nop-stream **用户面**文档——DataStream API、XDSL 声明式编排、连接器使用、分布式部署、触发语义对照。
 > 运维契约（指标名表 / REST 运维 / 健康状态机 / 告警 / 治理 / 运维手册）见 owner doc `03-modules/nop-stream.md`；连接器能力矩阵见 `03-modules/nop-stream-connectors.md`；CDC 生产化操作手册见 `03-modules/nop-stream-cdc-cookbook.md`；版本迁移见 `03-modules/nop-stream-migration-guide.md`。
 
-## 心智模型：三种入口，一种模型
+## 心智模型：多种入口，一种 canonical 模型
 
-nop-stream 的 canonical 模型是 **StreamModel**（可序列化算子图 + 组件注册表），可由三种入口合成，最终走同一条编译执行管线：
+nop-stream 的 canonical 模型是 **GraphIR**：只包含可序列化的算子、流、source/sink、state 与 pattern 声明，不承载 Transformation、算子实例或函数工厂等可执行语义。各入口必须归一为同一种 GraphIR：
 
-1. **XDSL 声明式定义**（`.stream.xml`，xdef 合同 `/nop/schema/stream/stream.xdef`）——产品推荐主入口
-2. **Java DataStream API** 编程构造
-3. **Delta 定制合成**（`x:extends` / `_delta` 目录，基于既有 `.stream.xml` 派生）
+1. **XDSL + Delta**（`.stream.xml`，xdef 合同 `/nop/schema/stream/stream.xdef`；`x:extends` / `_delta` 合成）——声明式主入口。
+2. **Java DataStream API**——编程入口，不保留另一套 Transformation canonical 模型。
+3. **SQL**——`<sql>` 在 normalize 前展开为声明节点并走 GraphIR 通路；`<sqlTransform>` 的 IR 展开仍有一处发现路径缺口，当前只可用于 legacy builder 路径。
 
-编译管线为**五阶段**：`StreamModel → StreamGraph → JobGraph → PartitionedPlan → DeploymentPlan`（层数口径裁定见设计文档 01-architecture §四 D71 三视角表；`GraphExecutionPlan` 不是第 6 个管线阶段，它是 LOCAL 模式下 DeploymentPlan 的运行时执行形态）。LOCAL 模式经 `GraphExecutionPlan` + `TaskExecutor` 直接执行；DISTRIBUTED 模式经 `IStreamExecutionDispatcher` 调度（见「分布式部署」节）。
+canonical 装配管线为 **GraphIR → StreamJobBuilder → JobGraph/Provider → PartitionedPlan → DeploymentPlan**；`PartitionedPlan` 是派生执行视图，不是独立语义源。LOCAL 经 `GraphExecutionPlan` + `TaskExecutor` 执行；DISTRIBUTED 经 `IStreamExecutionDispatcher` 调度。`StreamModelDslBuilder` 的 Transformation 路径只保留迁移兼容用途，`StreamGraphGenerator` / `JobGraphGenerator` 已退役，不得作为新功能的 canonical 路线。
+
+**当前迁移边界**：durable state 声明、结构参数与 pattern 指纹、Java 稳定身份、checkpoint 声明来源、分布式 retained-savepoint 仍有未完成门禁，统一见 `03-modules/nop-stream.md`「当前 GraphIR 迁移边界」。这些边界关闭前，不得把目标契约描述为已完整实现。
 
 ## DataStream API
 
@@ -195,9 +197,7 @@ xdef 合同：`/nop/schema/stream/stream.xdef`（根元素 `<stream>`，模型�
 
 **异步算子同步替代裁定（WI17/plan 2363，WI0(a) 默认分支）**：通用异步算子维持 §四 Non-Goal；异步 I/O 场景走**同步替代声明形态**——`<process>` bean 承载外部调用的四要素契约：①外部调用封装（客户端为 bean 成员/IoC 注入）；②**有界容量**（信号量或 CAS 门显式限并发，峰值可观察）；③**超时**（调用期限显式，超时路径产出显式降级值而非挂起或静默跳过）；④**显式串行语义标注**（javadoc 标注 SYNCHRONOUS SERIAL caller——吞吐受外部 RT 约束）。锚点：`TestWi17SyncReplacementPatternE2E`（四要素行为断言）。E6/E11 的异步场景按此形态降级验收（E6 套件归 WI23）。解除分支重启触发=owner 解除裁定并回写 vision。
 
-**transform 级 SQL 裁定（WI16/plan 2362，WI0(e) 执行）→ 声明面交付（deferred-unlock U2/plan 2375，owner 2026-10-10 解除）**：`<sql>` **顶层唯一约束不放宽**（顶层生成器是唯一 SQL 编译入口的单一事实源；并存内容 fail-fast——`TestSqlModelExpansion` 双钉维持）。transform 级 SQL 的形态演进：WI16 先交付 **Java-only** SPI 直调形态（`ISqlStreamCompiler` 五参 `compileSql`，程序化编译→parse→build）；2026-10-10 owner 指令解除 transform 形态延期后，U2 交付**声明面**——`<sqlTransform>` 顶点（见下节）。Java 直调路径保留为程序化替代（`TestWi16TransformSqlJavaPath` 钉不变）。
-
-**`<sqlTransform>` transform 级 SQL 声明面（deferred-unlock U2/plan 2375）**：图中任意位置的 SQL 变换顶点，单入（入度恰一，入边须 `FORWARD` 且无 `outputTag`）多出（fan-out 合法）：
+**SQL 声明面（WI9 GraphIR 通路）**：`<sql>` 的顶层唯一约束不放宽——它是 model generator，必须为模型唯一内容，产物含 sink 并替换声明内容；与 transforms/edges/`<sqlTransform>` 并存应 fail-fast。`<sqlTransform>` 是已放行的 transform 级 SQL 顶点，单入（入度恰一，入边须 `FORWARD` 且无 `outputTag`）多出（fan-out 合法）：
 
 ```xml
 <sqlTransform id="agg" emit="UPDATE">
@@ -210,14 +210,15 @@ xdef 合同：`/nop/schema/stream/stream.xdef`（根元素 `<stream>`，模型�
 </sqlTransform>
 ```
 
-- **语义**：EQL 编译产物为完整 `<stream>` 模型形态的片段（FROM 表 source 顶点 id 恒为保留常量 `sqlTransformEntry`、无 sink），构建期由 `StreamModelDslBuilder.expandSqlTransforms` 剥离 entry、以顶点 id 为前缀改名去重（transforms/edges/registries 及 strategyRef/aggregatorRef/joinRef/schemaId 引用同步重写）后原位拼接；片段终点接入全部下游边。
-- **与顶层 `<sql>` 的边界**：顶层是 model generator（必须为模型唯一内容、产物含 sink 并替换全部内容）；`<sqlTransform>` 只承载一个变换子链，可与既有 transforms/registries 共存。SQL 子集/emit 语义/lateness 注解与顶层完全一致（UPDATE 仅窗口聚合查询合法）。
-- **typed fail-fast 面**（全部有测试钉，`TestSqlTransformExpansion`/`TestSqlTransformFragmentCompile`/`TestSqlTransformE2E`）：无 provider（缺 nop-stream-sql 依赖）、无入边/多入边、入边 HASH 或带 outputTag、无出边、JOIN/UNION 多 source 片段、`<sql>` 与 `<sqlTransform>` 并存（顶层唯一约束）、片段终点不唯一。
-- **锚点**：builder `expandSqlTransforms`；SPI `compileTransform`（新增抽象方法，生产 provider `StreamSqlCompilerProvider` 与 flow 测试 fake 同步实现）。
+- **canonical 编译路径**：`IrStreamLauncher` 在 normalize 前调用 `SqlIrExpander.expand`。`<sql>` 已由 `ISqlStreamCompiler.compileSqlNode` 生成声明节点并执行到 sink。`<sqlTransform>` 的 `compileTransformNode` 与片段拼接代码已存在，但展开器当前只扫描 `<stream>` 直接子节点，未发现 `<transforms>` 内的该顶点，IR launch 仍会 typed fail；修复与端到端证据归 GraphIR WI9。
+- **片段拼接语义**：FROM 表 source 顶点 id 恒为保留常量 `sqlTransformEntry`、无 sink；展开器剥离 entry、以顶点 id 为前缀改名去重（transforms/edges/registries 及 strategyRef/aggregatorRef/joinRef/schemaId 引用同步重写）后原位拼接，片段终点接入全部下游边。
+- **与顶层 `<sql>` 的边界**：顶层产物替换模型内容；`<sqlTransform>` 只承载一个变换子链，可与既有 transforms/registries 共存。SQL 子集、emit 与 lateness 语义一致（UPDATE 仅窗口聚合查询合法）。
+- **typed fail-fast 面**：无 provider（缺 nop-stream-sql 依赖）、无入边/多入边、入边 HASH 或带 outputTag、无出边、JOIN/UNION 多 source 片段、`<sql>` 与其他内容并存、片段终点不唯一。未展开的 SQL 面直接传给 `StreamModelNormalizer` 也会 typed 拒绝；必须先经 `SqlIrExpander`。
+- **锚点**：已完成的 `<sql>` IR 路径为 `SqlIrExpander` + `StreamSqlCompiler.compileSqlNode`，执行由 `TestSqlIrLaunchE2E` 覆盖；`<sqlTransform>` 的现有 `TestSqlTransformExpansion`、`TestSqlTransformFragmentCompile`、`TestSqlTransformE2E` 只证明 legacy builder 路径，不能作为 IR 完成证据。String 返回重载只作迁移 wrapper，不构成第二 canonical 产物。
 
 **作业级限速声明面（deferred-unlock U3/plan 2376，2026-10-10）**：`<source rateLimitRowsPerSecond="..." rateLimitBytesPerSecond="...">`（毫秒令牌桶，`SourceRateLimiter` 引擎面 multi-engine WI5 的 DSL 直达；xdef 默认 0=不限、不包装；负值构建期 `nop.err.stream.invalid-arg`）。三面关系：①**connector 参数面**（kafka/file 的同名 conf 参数，connector 专属）；②**本声明面**（任意 bean/xpl 源可达——builder 以 `RateLimitedSourceFunction` 包装解析后的 `SourceFunction`，consistencyCapability 保真校验针对委托 bean 不受影响）；③**bean 内自限速**（E1 降级形态，仍合法）。限速即背压：源线程在 token 获取上阻塞（`MAX_SLEEP_SLICE_MS=100` 切片保证 cancel 延迟有界）；watermark/idle/处理时间钟不节流。锚点：`applyRateLimitDeclaration`、`TestSourceRateLimitDeclaration`（决策钉）、`TestSourceRateLimitE2E.lowRateDeclarationActuallyThrottlesExecutedPipeline`（接线钉——1 rps 下执行墙钟 ≥1.5s）。WI21/plan 2367 的「限速降级 bean 内自限速」Deferred 项由本面收口。
 
-**源 tableId 声明面（deferred-unlock U4/plan 2377，2026-10-10）**：`<source tableId="...">`（可选；空/缺省=未声明）——该源全部记录在发射点被盖 `withChangeMetadata(INSERT, tableId)`（WI7 引擎 record 元数据的 DSL 直达）。三面关系：①**值级 `ChangeSemanticView`**（Debezium ChangeEvent 等，逐记录 CDC 语义）**优先于声明**——静态覆盖会污染真实变更流；②**本声明面**（静态表身份，恒 INSERT——sink 守卫 `ERR_STREAM_SINK_NOT_CHANGE_AWARE` 不会因声明触发）；③**WI20 字段路由**（单表流+表标识字段 filter 路由，声明面不可用时的显式降级形态，仍合法）。声明经 `SourceTransformation.declaredTableId` 载体过图（拷贝路径 `copyForSubtask` 同传）；FLIP-27 源路径不盖声明（successor 登记）。**观察缝**：用户函数只见值不见 record，元数据读取走 `<custom customType>` 的完整 `OneInputStreamOperator` bean（`element.getTableId()`，转发须原样传递同一 StreamRecord）。锚点：`StreamSourceOperator.applyChangeMetadata` 三参优先级、`TestDeclaredTableIdStamping`（盖章/优先级/拷贝/图级接线钉）、`TestSourceTableIdDeclaration`（声明→载体钉）、`TestSourceTableIdE2E`（多表归属+守卫透明 E2E）。
+**源 tableId 声明面（deferred-unlock U4/plan 2377，2026-10-10）**：`<source tableId="...">`（可选；空/缺省=未声明）——该源全部记录在发射点被盖 `withChangeMetadata(INSERT, tableId)`（WI7 引擎 record 元数据的 DSL 直达）。三面关系：①**值级 `ChangeSemanticView`**（Debezium ChangeEvent 等，逐记录 CDC 语义）**优先于声明**——静态覆盖会污染真实变更流；②**本声明面**（静态表身份，恒 INSERT——sink 守卫 `ERR_STREAM_SINK_NOT_CHANGE_AWARE` 不会因声明触发）；③**WI20 字段路由**（单表流+表标识字段 filter 路由，声明面不可用时的显式降级形态，仍合法）。当前 legacy 路径经 `SourceTransformation.declaredTableId` 过图，并由 `StreamSourceOperator.provider()` 保留到 subtask 实例；FLIP-27 源路径不盖声明。**GraphIR 边界**：canonical normalize 已把该声明保留在 `GraphSourceSpec.params.tableId`，但 `StreamJobBuilder.sourceProvider()` 尚未把它传入 `StreamSourceOperator`，所以 IR launch 当前不会按声明盖章；声明保真归 GraphIR WI3，Provider 接线与回归归 GraphIR WI6。**观察缝**：用户函数只见值不见 record，元数据读取走 `<custom customType>` 的完整 `OneInputStreamOperator` bean（`element.getTableId()`，转发须原样传递同一 StreamRecord）。锚点：`StreamSourceOperator.applyChangeMetadata` 三参优先级、`TestDeclaredTableIdStamping`（盖章/优先级/拷贝/图级接线钉）、`TestSourceTableIdDeclaration`（声明→载体钉）、`TestSourceTableIdE2E`（多表归属+守卫透明 E2E）。
 
 **端点属性裁定（WI15/plan 2361）**：`consistencyCapability` **接线为声明保真度校验**——非 AT_LEAST_ONCE 声明（xdef 默认经 parse 强制注入，豁免按值判定而非「属性存在性」）须与解析 bean 的实际 `getSourceConsistency()/getSinkConsistency()` 一致，不符 `nop.err.stream.invalid-arg`（引擎按 bean 参与 connector 一致性校验，失真声明惰性）；xpl 形态端点恒提供默认 capability（非默认声明请用 bean 连接器）；**保真缺口 residual**：source 侧 xdef 默认与 `SourceFunction` 默认（BEST_EFFORT）不对称，「声明 AT_LEAST_ONCE 的 BEST_EFFORT bean」结构性豁免（watch-only residual，successor=schema 默认对齐 WI）。`params`/`maxParallelism`/`outputType`·`inputType` **维持拒绝**（bean 装配即配置通道；端点级 maxParallelism/类型声明无消费点）；linter 平行 capability 规则删除（builder 声明失真维度 + 引擎 guarantee 充分性维度，R6 静态预检显式退役）。
 
@@ -240,20 +241,25 @@ transform 的函数体两种形态（`StreamModelDslBuilder`，`StreamModelDslBu
 - **bean 引用**：`bean="beanName"` 属性 → 经 `BeanFunctionResolver` 解析（生产 = NopIoC `BeanContainer`；测试可用 `InMemoryBeanFunctionResolver`）。`process`/`aggregate`/`cep` 仅支持 bean 形态。
 - **内联 xpl**：transform 子元素 `<source>` 体内写 xpl——`map` 为 `(event)=>any`、`filter` 为 `(event)=>boolean`、`flatMap` 为 `(event,out)=>void`、`reduce` 为 `(a,b)=>any`、`sink` 为 `(event)=>void`、`source` 为 `(ctx)=>void`。
 - **内联 xpl source 的取消模式**：source 体是长循环，取消必须经 `ctx` 观察——轮询 `ctx.isCancelled()`（生产上下文将其接到任务 mailbox 取消标志，与 `collect()` 协作中止异常同一信号源）。推荐写法 `while (!ctx.isCancelled()) { ...; ctx.collect(x); }`：取消后循环条件退出（优雅返回）或下一次 `collect()` 抛协作中止异常，两条路径均合法；不调用 `collect` 的循环体必须依赖轮询退出。
-- **per-transform 并行度**：任一 `<transform parallelism="N">` 声明值被真实消费（解析顺序 transform 级 > stream 级 `<stream parallelism="...">` > 默认 1；未声明继承 stream 级）。生效链贯穿 `Transformation → StreamNode → JobVertex → 执行`（并行度不等的相邻顶点自动断链）。注意：`<window>` 是虚拟元素（无自身顶点）——并行度声明在后续 `<aggregate>`/`<reduce>`/`<process>` 上；HASH 边目标的声明值自动同步到隐式 partition 顶点（避免 FORWARD modulo 把数据集中到 subtask 0）。
+- **per-transform 并行度**：任一 `<transform parallelism="N">` 声明值被真实消费（解析顺序 transform 级 > stream 级 `<stream parallelism="...">` > 默认 1；未声明继承 stream 级）。legacy builder 的生效链为 `Transformation → StreamNode → JobVertex → 执行`；canonical 路径由 normalize 写入 `GraphNode` / `GraphSourceSpec`，再经 `StreamJobBuilder` 进入 `JobVertex`（并行度不等的相邻顶点自动断链）。注意：`<window>` 是虚拟元素（无自身顶点）——并行度声明在后续 `<aggregate>`/`<reduce>`/`<process>` 上；HASH 边目标的声明值自动同步到隐式 partition 顶点（避免 FORWARD modulo 把数据集中到 subtask 0）。
 
 ### 执行 `.stream.xml` 的惯用法
 
-没有独立的 `StreamModelManager`；标准加载链（测试与运行时同一链路）：
+没有独立的 `StreamModelManager`。canonical IR 加载链如下（`StreamModel` 仅提供 xdef 已编译函数，不再作为执行图 canonical 模型）：
 
 ```java
 IResource resource = VirtualFileSystem.instance().getResource("/nop/stream/demo/fraud-s2-file.stream.xml");
-StreamModel model = (StreamModel) new DslModelParser().parseFromResource(resource);  // xdef 解析 + x:extends/_delta 合并
-StreamExecutionEnvironment env = StreamModelDslBuilder.of(model, resolver).build();  // DSL → DataStream API 调用链
-env.execute("job-name");   // 或 buildJobGraph(jobName) 供分布式 launch
+DslModelParser parser = new DslModelParser();
+XNode node = parser.parseNodeFromResource(resource, false);  // xdef 解析 + x:extends/_delta 合并
+StreamModel model = (StreamModel) parser.parseFromNode(node);
+AssemblyContext ctx = new AssemblyContext(
+        (ref, expectedType) -> BeanContainer.instance().getBean(ref));
+JobGraph graph = IrStreamLauncher.compile("job-name", node, model, ctx);
+StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
+env.executeCompiledJobGraph("job-name", graph);
 ```
 
-`StreamModelDslBuilder` 按 `<edges>` 拓扑遍历 `<transforms>`，产出与手写 Java API 完全一致的 Transformation DAG（fraud-example `TestS2FileAggregationE2E.s2JavaVariantMatchesXdslOutput` 断言两种入口输出逐行一致）。
+`IrStreamLauncher` 在 normalize 前展开 SQL，再执行 `SqlIrExpander → StreamModelNormalizer → IrJobGraphCompiler`；legacy `StreamModelDslBuilder.of(model, resolver).build()` 仍可构造 DataStream API 兼容路径，但不得再被称为 canonical 管线。两种入口的业务等价锚点为 fraud-example `TestS2FileAggregationE2E.s2JavaVariantMatchesXdslOutput`，GraphIR 端到端锚点为 `TestS1IrLaunchE2E` 与 SQL `TestSqlIrLaunchE2E`。
 
 ### 跨 maxParallelism 离线 reshard 恢复（合法路径）
 
@@ -313,10 +319,10 @@ StreamExecutionEnvironment env = StreamModelDslBuilder.of(model, resolver)
 | 边 | FORWARD/HASH+keyExpr；per-transform parallelism | `StreamModelDslBuilder.validateEdgeDeclarations`、`applyDeclaredParallelism` |
 | 类型 | `<schemas>` 受管九类型（string/int/bigint/smallint/tinyint/float/double/boolean/bytes） | `StreamSchemaRegistry.resolveSchemas` |
 | checkpoint 配置族 | enabled/interval/timeout/minPause/processingGuarantee/barrierAlignmentTimeout/maxConsecutiveCheckpointFailures/storageType(+s3)/storageConfig/jobId/pipelineId/jobTerminationMode | `StreamModelDslBuilder.applyCheckpointConfig` |
-| 顶层 SQL | `<sql>`（顶层唯一内容；SELECT/WHERE/五聚合+DISTINCT 聚合/HAVING/GROUP BY/TUMBLE/HOP/SESSION/等值 join/UNION ALL/CASE/CAST/全局聚合） | `StreamModelDslBuilder.expandSqlModel`（SPI：nop-stream-sql `ISqlStreamCompiler`） |
-| transform 级 SQL | `<sqlTransform>`（图中单入多出顶点；SQL 子集同顶层，JOIN/UNION 不支持；片段拼接入图） | `StreamModelDslBuilder.expandSqlTransforms`（SPI `compileTransform`，deferred-unlock U2） |
+| 顶层 SQL | `<sql>`（顶层唯一内容；SELECT/WHERE/五聚合+DISTINCT 聚合/HAVING/GROUP BY/TUMBLE/HOP/SESSION/等值 join/UNION ALL/CASE/CAST/全局聚合） | canonical：`SqlIrExpander.expand` → `ISqlStreamCompiler.compileSqlNode` → `StreamModelNormalizer`；legacy：`StreamModelDslBuilder.expandSqlModel` |
+| transform 级 SQL | `<sqlTransform>`（图中单入多出顶点；SQL 子集同顶层，JOIN/UNION 不支持；片段拼接入图） | 当前可用：legacy `StreamModelDslBuilder.expandSqlTransforms`；canonical 目标为 `SqlIrExpander` 发现 `<transforms>` 内声明 → `ISqlStreamCompiler.compileTransformNode` → `StreamModelNormalizer`（GraphIR WI9 未完成） |
 | 源限速 | `<source rateLimitRowsPerSecond/rateLimitBytesPerSecond>`（0=不限；负值 typed reject；与 connector 参数面独立） | `StreamModelDslBuilder.applyRateLimitDeclaration`（`RateLimitedSourceFunction` 包装，deferred-unlock U3） |
-| 源 tableId | `<source tableId>`（可选；空/缺省=未声明；发射点盖 `(INSERT, tableId)`，值级 `ChangeSemanticView` 优先；FLIP-27 路径不适用） | `StreamModelDslBuilder.applyDeclaredTableId` → `SourceTransformation.declaredTableId` → `StreamSourceOperator.applyChangeMetadata`（deferred-unlock U4） |
+| 源 tableId | `<source tableId>`（可选；空/缺省=未声明；发射点盖 `(INSERT, tableId)`，值级 `ChangeSemanticView` 优先；FLIP-27 路径不适用） | canonical：normalize → `GraphSourceSpec.params.tableId` → Provider（消费待 WI6）；legacy：`StreamModelDslBuilder.applyDeclaredTableId` → `SourceTransformation.declaredTableId` → `StreamSourceOperator.applyChangeMetadata` |
 | Delta | `x:extends` 显式路径 + 分层 Delta | `TestStreamModelDeltaExtends` |
 
 **表 B fail-fast 面**（声明面 → 锚点 → 钉子测试 → 放行归属）：
@@ -333,7 +339,7 @@ StreamExecutionEnvironment env = StreamModelDslBuilder.of(model, resolver)
 | `<custom>` 的 `<params>` 与 `<source>` 体 | `AdvancedTransforms.buildCustom` | `TestAdvancedTransforms.customWithSourceBodyFailsFastInsteadOfSilentDrop` | 保持拒绝（WI15/plan 2361：customType bean 直收上游输入，消息含指引） |
 | `<window>` 上的 parallelism（虚拟元素） | `AdvancedTransforms.buildWindow` | `TestStreamCheckpointAndWindowContract` | 保持拒绝（R9 只做静态诊断） |
 | HASH 边 live 拒绝子面：HASH 无 keyExpr、非 HASH 边带 keyExpr、HASH 入 keyBy（冗余）/union、REBALANCE 与 BROADCAST 无消费方 | `StreamModelDslBuilder.validateEdgeDeclarations` | `TestStreamModelEdgeContract`、`TestAdvancedTransforms.hashEdgeIntoUnionFailsFast` | 保持拒绝（R9 只做静态诊断；HASH+keyExpr 进普通 transform 是合法路径） |
-| `<sql>` 与 transforms/edges 并存（顶层唯一约束） | `StreamModelDslBuilder.expandSqlModel` | `TestSqlModelExpansion`（并存 fail-fast + noProvider 双钉，nop-stream-flow） | 维持（WI0(e) 裁定，vision §六 #WI0-XDSL） |
+| `<sql>` 与 transforms/edges 并存（顶层唯一约束） | canonical `SqlIrExpander.expandSqlModel`；legacy `StreamModelDslBuilder.expandSqlModel` | `TestSqlModelExpansion`（legacy 并存 fail-fast + noProvider 双钉）；IR 入口同类反例归 WI9 | 维持（WI0(e) 裁定，vision §六 #WI0-XDSL） |
 
 **L1 静态规则映射（WI2，2026-10-09，全部 warning 上线）**：nop-lint XML 规则集 `nop-xdsl-*` 与本矩阵同源——`nop-xdsl-watermark-required`（R5：window/cep 无水位供给）、`nop-xdsl-credential-plaintext`（R7：固定 kind/attr 候选面的明文凭据）、`nop-xdsl-delta-derivation`（R8 收窄子面：派生模型 transforms x:override=replace 整体重写）、`nop-xdsl-edge-partition`（R9 静态子面：HASH 缺 keyExpr / 非 HASH 带 keyExpr / REBALANCE·BROADCAST 声明）、`nop-xdsl-transform-naming`（R10：kebab-case + 端点命名）、`nop-xdsl-undeclared-consumer`（R12：表 B 无消费方面的静态镜像）。规则目录见 `nop-tools/nop-lint/docs/rule-catalog.md`。**L2 模型感知层（WI3）**：`StreamMaintenanceMain lint` 子命令在解析后模型上一次报齐全部无消费方声明（R1/R12 同源）+ R2/R3/R4/R5 提示面 + R6/R13/R14 显式 SKIP 注记，conf-validate 裁定折叠（见 `03-modules/nop-stream.md` 提交前校验节）。**R13（测试接线）的 L1 半边裁定移交**：nop-lint 单文件 AST 无文件路径/注册表信号，该面随 WI21 场景注册表落地时以仓扫 check 工具实现（roadmap R13 行层标记已同步微调）。存量命中基线（2026-10-09 实扫 38 份 .stream.xml）：R5=1、R10=21 站点（13 坏 id + 8 未命名端点；roadmap v3 记 16 为 distinct-id+端点混合口径）、R12=2（负控夹具）、R7=R8=R9=0。
 
@@ -347,7 +353,7 @@ StreamExecutionEnvironment env = StreamModelDslBuilder.of(model, resolver)
 现有连接器族（file / message / jdbc / debezium / batch 桥接）的**逐连接器能力矩阵**（方向、交付语义、并行度、恢复语义）见 `03-modules/nop-stream-connectors.md`。使用要点：
 
 - **语义组合规则**：端到端 exactly-once = 可重放 source（`REPLAYABLE`，offset/cursor 进 checkpoint）+ 两阶段提交 sink（`TWO_PHASE_COMMIT`）。`StreamRequirementValidator` 在 build 期校验：声明 `STRICT_EXACTLY_ONCE` 的管线若组合了 at-least-once source / 非 2PC sink，fail-fast。
-- **2PC sink 并行能力**：`TwoPhaseCommitSinkFunction` 族 sink（file/jdbc 内建）支持任意有效并行度——per-subtask 隔离（独立 UDF 拷贝 + 台账复合键 `(epoch_id, subtask_id)` / 文件 `.sK` 后缀），exactly-once 在 P=N 成立（**LOCAL e2e 已证明且 CI 可复现；真实多 JVM 形态为 gated 手动验证**，启用命令见「多 JVM gated 测试（手动启用）」）。跨并行度**恢复**被 typed 拒绝（`ERR_STREAM_2PC_SINK_PARALLELISM_CHANGE_UNSUPPORTED`——恢复时须保持与快照相同的并行度）；未 override `copyForSubtask(int)` 的第三方子类在 P>1 部署期 fail-fast（基类默认）。见连接器指引「并行 2PC 能力说明」。
+- **2PC sink 并行能力**：`TwoPhaseCommitSinkFunction` 族 sink（file/jdbc 内建）支持任意有效并行度——`StreamSinkOperator.provider()` 在 subtask setup 时调用 `forTaskLocation(TaskLocation)`，缺省委派 `forSubtaskIndex(int)`，为各 subtask 创建独立 UDF；JDBC 台账复合键为 `(sink_namespace, epoch_id, subtask_id)`，File 输出带 `.sK` 后缀。exactly-once 在 P=N 成立（**LOCAL e2e 已证明且 CI 可复现；真实多 JVM 形态为 gated 手动验证**，启用命令见「多 JVM gated 测试（手动启用）」）。跨并行度**恢复**被 typed 拒绝（`ERR_STREAM_2PC_SINK_PARALLELISM_CHANGE_UNSUPPORTED`——恢复时须保持与快照相同的并行度）；第三方子类须 override `forSubtaskIndex(int)`，以 job/vertex 身份键控外部状态时还须 override `forTaskLocation(TaskLocation)`，否则 P>1 setup 期 fail-fast。见连接器指引「并行 2PC 能力说明」。
 - **连接器 SPI 注册中心**（item 19）：全部端点连接器已按方向作用域类型名注册（source：`file`/`message`/`debezium-cdc`/`batch-loader`；sink：`file`/`message`/`jdbc-2pc`/`batch-consumer`），维护/探测入口与能力矩阵见 `03-modules/nop-stream-connectors.md`「SPI 注册中心与类型名」。
 - **提交前校验**（item 20）：作业提交前可用 `StreamMaintenanceMain conf-validate file=<stream.xml>`（不启动作业即字段级报错）与 `dry-run file=<stream.xml>`（逐 source/sink 连通性探测）先行验证——命令、分层语义、exit code、逐族探测能力表与错误样例见 owner doc `03-modules/nop-stream.md`「提交前校验」节。
 - **模型感知 lint**（xdsl roadmap WI3）：`StreamMaintenanceMain lint file=<stream.xml> [--connect]`——最佳实践预检（无消费方声明一次报齐为 WARNING + 类型/水位/声明式优先提示，R6/R13/R14 显式 SKIP 注记），conf-validate 裁定折叠进同一报告（exit 0/1/2 契约同族）；详见 owner doc `03-modules/nop-stream.md`「提交前校验」节 lint 条目。
@@ -368,7 +374,7 @@ StreamExecutionEnvironment env = StreamModelDslBuilder.of(model, resolver)
 
 1. 预置共享 JDBC 库（JDBC 2PC sink 需预建数据表；台账表 `stream_epoch_ledger_v2` 可由 `initializeLedgerTable()` 自动创建——旧 3 列 `stream_epoch_ledger` 表不迁移不读，升级行为见 migration guide「JDBC 2PC 台账 schema」节）。
 2. 先启 TaskManager、后启 JobCoordinator（命令模板见 owner doc）。
-3. 作业拓扑经 `pipelineFactoryClass`（`ClusterPipelineFactory`）在 coordinator 进程重建——XDSL 管线经 `RemotePipelineResolver` 用与本地完全相同的 `DslModelParser → StreamModelDslBuilder → buildJobGraph` 链在 TM 侧重建，fingerprint 跨 JVM 一致。
+3. **当前兼容路径**：作业拓扑经 `pipelineFactoryClass`（`ClusterPipelineFactory`）在 coordinator 进程重建；XDSL 的 `RemotePipelineResolver` 仍在 TM 侧使用 `DslModelParser → StreamModelDslBuilder → buildJobGraph`。该 VFS + bean binding 传输只作迁移兼容，不是 GraphIR canonical 传输；GraphIR 声明传输、三面分离与任意保留 durable epoch 的分布式显式恢复归产品 WI13/WI16，未完成前不得声称已具备。
 4. TM 失败自动 global recovery（fencing epoch 轮转 + 从最近 durable checkpoint 恢复）；健康状态机与告警见 owner doc。
 
 ### 并发与资源包络运维要点（plan 2510 R2-07）

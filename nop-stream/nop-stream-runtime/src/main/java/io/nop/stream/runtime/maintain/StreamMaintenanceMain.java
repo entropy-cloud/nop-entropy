@@ -160,7 +160,7 @@ public final class StreamMaintenanceMain {
                 + "      --connect adds layer 3 connectivity probing (equivalent to dry-run).\n"
                 + "      Exit code: 0 = passed, 1 = validation failed, 2 = usage error.\n"
                 + "  dry-run file=<path>\n"
-                + "      Pre-submit connectivity dry-run: conf-validate --connect (P-REQ-13).\n"
+                + "      Pre-submit connectivity dry-run: conf-validate --connect.\n"
                 + "  lint file=<path> [--connect]\n"
                 + "      Model-aware best-practice lint (xdsl roadmap WI3): all unconsumed\n"
                 + "      declarations reported at once (WARNING — the build stays authoritative)\n"

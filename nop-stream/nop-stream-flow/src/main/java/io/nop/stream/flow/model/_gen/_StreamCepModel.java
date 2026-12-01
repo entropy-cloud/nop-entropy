@@ -10,7 +10,9 @@ import io.nop.commons.util.ClassHelper;
 // tell cpd to start ignoring code - CPD-OFF
 /**
  * generate from /nop/schema/stream/stream.xdef <p>
- * CEP 节点：复杂事件处理
+ * WI8 DSL v2：单 pattern（patternRef，向后兼容）或多 pattern 多输出
+ * （pattern 子声明，每个 pattern 经 as= 输出独立命名流——共享上游链，
+ * 不复制 source/keyBy 链；stream-dsl-design §3.3）。两种形态互斥
  */
 @SuppressWarnings({"PMD.UselessOverridingMethod","PMD.UnusedLocalVariable",
     "PMD.UnnecessaryFullyQualifiedName","PMD.EmptyControlStatement","java:S116","java:S101","java:S1128","java:S1161"})
@@ -22,6 +24,13 @@ public abstract class _StreamCepModel extends io.nop.stream.flow.model.StreamTra
      * 
      */
     private java.lang.String _patternRef ;
+    
+    /**
+     *  
+     * xml name: patterns
+     * 
+     */
+    private KeyedList<io.nop.stream.flow.model.StreamCepPatternModel> _patterns = KeyedList.emptyList();
     
     /**
      *  
@@ -51,6 +60,51 @@ public abstract class _StreamCepModel extends io.nop.stream.flow.model.StreamTra
     
     /**
      * 
+     * xml name: patterns
+     *  
+     */
+    
+    public java.util.List<io.nop.stream.flow.model.StreamCepPatternModel> getPatterns(){
+      return _patterns;
+    }
+
+    
+    public void setPatterns(java.util.List<io.nop.stream.flow.model.StreamCepPatternModel> value){
+        checkAllowChange();
+        
+        this._patterns = KeyedList.fromList(value, io.nop.stream.flow.model.StreamCepPatternModel::getName);
+           
+    }
+
+    
+    public io.nop.stream.flow.model.StreamCepPatternModel getPattern(String name){
+        return this._patterns.getByKey(name);
+    }
+
+    public boolean hasPattern(String name){
+        return this._patterns.containsKey(name);
+    }
+
+    public void addPattern(io.nop.stream.flow.model.StreamCepPatternModel item) {
+        checkAllowChange();
+        java.util.List<io.nop.stream.flow.model.StreamCepPatternModel> list = this.getPatterns();
+        if (list == null || list.isEmpty()) {
+            list = new KeyedList<>(io.nop.stream.flow.model.StreamCepPatternModel::getName);
+            setPatterns(list);
+        }
+        list.add(item);
+    }
+    
+    public java.util.Set<String> keySet_patterns(){
+        return this._patterns.keySet();
+    }
+
+    public boolean hasPatterns(){
+        return !this._patterns.isEmpty();
+    }
+    
+    /**
+     * 
      * xml name: 
      *  
      */
@@ -76,6 +130,8 @@ public abstract class _StreamCepModel extends io.nop.stream.flow.model.StreamTra
 
         if(cascade){ //NOPMD - suppressed EmptyControlStatement - Auto Gen Code
         
+           this._patterns = io.nop.api.core.util.FreezeHelper.deepFreeze(this._patterns);
+            
         }
     }
 
@@ -84,6 +140,7 @@ public abstract class _StreamCepModel extends io.nop.stream.flow.model.StreamTra
         super.outputJson(out);
         
         out.putNotNull("patternRef",this.getPatternRef());
+        out.putNotNull("patterns",this.getPatterns());
         out.putNotNull("type",this.getType());
     }
 
@@ -97,6 +154,7 @@ public abstract class _StreamCepModel extends io.nop.stream.flow.model.StreamTra
         super.copyTo(instance);
         
         instance.setPatternRef(this.getPatternRef());
+        instance.setPatterns(this.getPatterns());
         instance.setType(this.getType());
     }
 

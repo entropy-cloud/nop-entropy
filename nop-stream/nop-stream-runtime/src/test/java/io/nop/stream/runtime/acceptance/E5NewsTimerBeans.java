@@ -60,13 +60,20 @@ public final class E5NewsTimerBeans {
     }
 
     public static class NewsTimerFn
-            extends KeyedProcessFunction<String, Map<String, Object>, String> {
+            extends KeyedProcessFunction<String, Map<String, Object>, String>
+            implements io.nop.stream.core.common.functions.PerSubtaskFactory<NewsTimerFn> {
         private static final long serialVersionUID = 1L;
         private static final long FLUSH_HORIZON = 3600_000L;
 
-        // per-key buffered click count + registered timer ts
+        // per-key buffered click count + registered timer ts (per-subtask instance
+        // state — instantiated via the PerSubtaskFactory contract, WI5)
         private final Map<String, Integer> counts = new HashMap<>();
         private final Map<String, Long> timerTs = new HashMap<>();
+
+        @Override
+        public NewsTimerFn forSubtask(io.nop.stream.core.assembly.SubtaskCtx ctx) {
+            return new NewsTimerFn();
+        }
 
         @Override
         public void processElement(Map<String, Object> value,

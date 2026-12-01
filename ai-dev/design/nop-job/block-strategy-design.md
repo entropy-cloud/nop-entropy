@@ -1,17 +1,15 @@
 # nop-job 阻塞策略设计
 
-> Status: implemented
-> Created: 2026-05-17
-> Last Updated: 2026-05-17
+> Status: active
 
 ## 1. 决策：四种阻塞策略
 
 | 策略 | 语义 | 实现位置 |
 |------|------|----------|
-| DISCARD | 有 active fire 时跳过本次触发 | `JobPlannerScannerImpl.shouldDiscard()` — 已实现 |
-| OVERLAY | 有 active fire 时取消旧的、创建新的 | `shouldOverlay()` → `JobScheduleStoreImpl.overlayFireAndAdvanceSchedule()` — 已实现 cancel |
-| PARALLEL | 不判断，直接创建新 fire | 默认行为 — 已实现 |
-| RECOVERY | 查找最近一次失败的 fire 并重置为 WAITING | `shouldRecovery()` → `JobScheduleStoreImpl.recoveryFireAndAdvanceSchedule()` — 已实现 |
+| DISCARD | 有 active fire 时跳过本次触发 | `JobPlannerScannerImpl.shouldDiscard()` |
+| OVERLAY | 有 active fire 时取消旧的、创建新的 | `shouldOverlay()` → `JobScheduleStoreImpl.overlayFireAndAdvanceSchedule()`  |
+| PARALLEL | 不判断，直接创建新 fire | 默认行为 |
+| RECOVERY | 查找最近一次失败的 fire 并重置为 WAITING | `shouldRecovery()` → `JobScheduleStoreImpl.recoveryFireAndAdvanceSchedule()` |
 
 ## 2. OVERLAY Cancel 实现
 

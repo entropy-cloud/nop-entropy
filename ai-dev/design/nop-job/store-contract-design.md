@@ -1,8 +1,6 @@
 # nop-job Store 契约设计
 
-**日期**：2026-08-12
 **范围**：`nop-job-dao` store 层的游标分页、cancelFire 原子契约、无界查询防御、完成路径可观测性、归因隔离
-**状态**：设计完成（plan 340 §1.3）
 
 ---
 
@@ -24,7 +22,6 @@
 
 - 代码核对：三处 `addOrderField` 第二参为 `true`。
 - mock 级测试：在 `TestJobTimeoutChecker` 的 reverseOrder mock 基础上，新增用例断言批次 2 返回**未见过的新行**（非重复批次 1），drainBatch 跨多批推进。
-- 真 DB 集成测试（`testFetchRunningTasksCursorPaginatesStrictly`）gated on H2 测试环境修复 successor plan。
 
 ---
 
@@ -88,11 +85,11 @@ overlay/manual 路径在 `updateScheduleWithRetry` 回调里基于 `cancelledCou
 
 ---
 
-## 6. 索引布局与死列裁定（Decision，plan 341）
+## 6. 索引布局与死列裁定（Decision）
 
 ### 6.1 死列裁定（已从 ORM 模型移除）
 
-2026-08-13 清理（plan 341），移除前由 plan 340 审计确认无生产写方/读方：
+移除前经审计确认无生产写方/读方：
 
 | 表 | 移除列 | 理由 |
 |----|--------|------|
@@ -112,7 +109,7 @@ overlay/manual 路径在 `updateScheduleWithRetry` 回调里基于 `cancelledCou
 
 既有 `IX_NOP_JOB_FIRE_RETRY`（仅服务已删 `retry_record_id`）一并移除。
 
-> 注：`deploy/sql/_create_*.sql` 的 DDL 渲染（`ddl.xlib` CreateTables）不输出 CREATE INDEX，索引迁移由产品侧 DBA 按 `_app.orm.xml` 索引清单执行（H2 集成测试环境为 gated successor 范畴）。
+> 注：`deploy/sql/_create_*.sql` 的 DDL 渲染（`ddl.xlib` CreateTables）不输出 CREATE INDEX，索引迁移由产品侧 DBA 按 `_app.orm.xml` 索引清单执行（H2 集成测试环境受限）。
 
 ## 7. 关联文档
 

@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       at runtime only).</li>
  *   <li><b>Rebuild determinism</b>: two independent rebuilds from the same spec (as
  *       the coordinator and each TaskManager perform them) produce IDENTICAL vertex
- *       id sets and StreamModel fingerprints — the deployment plan's vertex join and
+ *       id sets and graph IR fingerprints — the deployment plan's vertex join and
  *       the restore-time fingerprint validation both depend on this.</li>
  * </ol>
  */
@@ -149,14 +149,14 @@ class TestDistributedScenarioSerialization {
                 "vertex ids must be IDENTICAL between the coordinator build and the TM-side "
                         + "spec rebuild (stable transformation ids)");
 
-        assertNotNull(tmSide.getStreamModel(), "TM-side rebuild must populate the StreamModel");
-        if (jcSide.getStreamModel() != null) {
-            assertEquals(
-                    jcSide.getStreamModel().computeFingerprint(),
-                    tmSide.getStreamModel().computeFingerprint(),
-                    "StreamModel fingerprints must be IDENTICAL between independent builds "
-                            + "(restore-time fingerprint validation depends on this)");
-        }
+        // WI6 S-E2: the StreamModel face (and its v1 fingerprint producer) is gone —
+        // the restore-time validation contract rides the GraphIR fingerprint.
+        assertNotNull(tmSide.getGraphIRFingerprint(), "TM-side rebuild must carry the graph IR fingerprint");
+        assertEquals(
+                jcSide.getGraphIRFingerprint(),
+                tmSide.getGraphIRFingerprint(),
+                "graph IR fingerprints must be IDENTICAL between independent builds "
+                        + "(restore-time fingerprint validation depends on this)");
     }
 
     @Test

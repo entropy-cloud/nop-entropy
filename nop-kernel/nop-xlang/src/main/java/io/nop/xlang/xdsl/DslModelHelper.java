@@ -100,6 +100,15 @@ public class DslModelHelper {
         return new DslXNodeToJsonTransformer(true, null, null).transformToObject(defNode, node, null);
     }
 
+    /**
+     * 保真序列化：基于 XDef 把 XNode 转为 JSON/YAML 模型，但保留 x:* 命名空间属性，
+     * 使 JSON/YAML 成为 XNode 的可逆序列化形式。用于 delta 文档和文件更新工具。
+     */
+    public static Object dslNodeToJsonLossless(IXDefNode defNode, XNode node) {
+        return new DslXNodeToJsonTransformer(false, null, null)
+                .keepXAttrs(true).transformToObject(defNode, node, null);
+    }
+
     public static Object parseDslNode(String xdefPath, XNode node) {
         return new DslModelParser(xdefPath).parseFromNode(node);
     }

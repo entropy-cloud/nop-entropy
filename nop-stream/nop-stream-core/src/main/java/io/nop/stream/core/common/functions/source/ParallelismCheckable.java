@@ -31,5 +31,11 @@ public interface ParallelismCheckable {
      * @param parallelism the effective parallelism of the source vertex
      * @throws StreamException if the function cannot run with this parallelism
      */
+    /**
+     * Contract note (WI5, E3 R2 Fresh-2): invoked at job-graph generation AND again at
+     * plan build with the EFFECTIVE parallelism (idempotent; implementations MAY record
+     * state — e.g. the routing parallelism — and re-invocation with a higher value must
+     * win; the recorded value is what per-subtask instantiation routes by).
+     */
     void validateParallelism(int parallelism);
 }

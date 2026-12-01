@@ -9,8 +9,6 @@ import io.nop.stream.core.datastream.KeyedStream;
 import io.nop.stream.core.datastream.SingleOutputStreamOperator;
 import io.nop.stream.core.exceptions.StreamException;
 import io.nop.stream.core.graph.StreamGraph;
-import io.nop.stream.core.graph.StreamGraphGenerator;
-import io.nop.stream.core.graph.StreamNode;
 import io.nop.stream.core.jobgraph.JobGraph;
 import io.nop.stream.core.jobgraph.JobVertex;
 import io.nop.stream.core.transformation.SinkTransformation;
@@ -154,11 +152,10 @@ class TestDataStreamParallelism {
         ((io.nop.stream.core.datastream.DataStream<String>) locked).sink(collectingSink(collected));
 
         // The lock wins over both the environment stamp and any prior value at
-        // graph resolution: the locked operator's StreamNode is forced to 1.
-        StreamGraph graph = new StreamGraphGenerator().generate(sinksOf(env));
+        // graph resolution: the locked operator's IR node is forced to 1 (WI6 S-E2).
         int lockedNodeP = -1;
-        for (StreamNode node : graph.getStreamNodes().values()) {
-            if (node.getName().equals("Map")) {
+        for (var node : env.apiIr().ir().getOperators()) {
+            if (node.getId().startsWith("Map")) {
                 lockedNodeP = node.getParallelism();
             }
         }
@@ -187,26 +184,24 @@ class TestDataStreamParallelism {
         List<String> collected = new ArrayList<>();
         ((io.nop.stream.core.datastream.DataStream<String>) second).sink(collectingSink(collected), 2);
 
-        StreamGraph graph = new StreamGraphGenerator().generate(sinksOf(env));
-        // Per-vertex wiring verification: declared values reach the StreamNode level.
+        // Per-vertex wiring verification: declared values reach the IR node level
+        // (WI6 S-E2 — the StreamNode intermediate is gone with the legacy compile).
         int sourceP = -1;
         int mapCount = 0;
         int mapP = -1;
         int sinkP = -1;
-        for (StreamNode node : graph.getStreamNodes().values()) {
-            if (node.getName().equals("src")) {
-                sourceP = node.getParallelism();
-            } else if (node.getName().equals("Map")) {
+        for (var node : env.apiIr().ir().getOperators()) {
+            if (node.getId().startsWith("Map")) {
                 mapCount++;
                 mapP = node.getParallelism();
-            } else if (node.getName().equals("Sink")) {
-                sinkP = node.getParallelism();
             }
         }
+        sourceP = env.apiIr().ir().getSources().get(0).getParallelism();
+        sinkP = env.apiIr().ir().getSinks().get(0).getParallelism();
         assertEquals(1, sourceP, "undeclared source inherits the stream-level value");
         assertEquals(2, mapCount, "both map transformations must be present as nodes");
-        assertEquals(2, mapP, "declared map parallelism reaches the StreamNode");
-        assertEquals(2, sinkP, "declared sink parallelism reaches the StreamNode");
+        assertEquals(2, mapP, "declared map parallelism reaches the IR node");
+        assertEquals(2, sinkP, "declared sink parallelism reaches the IR node");
 
         // Chaining interaction: source(P=1) -> map(P=2) must NOT chain (parallelism
         // mismatch breaks the chain); map(P=2) -> map(P=2) -> sink(P=2) may chain.

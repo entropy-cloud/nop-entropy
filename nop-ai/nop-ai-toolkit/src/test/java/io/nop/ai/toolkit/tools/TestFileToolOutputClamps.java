@@ -172,4 +172,24 @@ public class TestFileToolOutputClamps {
                 "ApplyDelta 既有 10M 帽不回退");
         assertEquals(10_000_000, ApplyDeltaExecutor.MAX_READ_CHARS);
     }
+
+    @Test
+    void applyDeltaJsonFormatKeepsCapRegression() {
+        // format=json 时 base 读回仍保持 10M 帽（多格式不回退读回帽）
+        ApplyDeltaExecutor executor = new ApplyDeltaExecutor();
+        Ctx ctx = new Ctx();
+        ctx.fs.textResult = new TextResult("a.json", "{\"type\":\"cfg\",\"title\":\"old\"}", false);
+        XNode node = XNode.make("apply-delta");
+        node.setAttr("id", "1");
+        node.setAttr("path", "a.json");
+        node.setAttr("format", "json");
+        XNode delta = node.makeChild("deltaContent");
+        delta.makeChild("cfg").setAttr("title", "new");
+        AiToolCallResult result = executor.executeAsync(AiToolCall.fromNode(node), ctx)
+                .toCompletableFuture().join();
+        assertEquals("success", result.getStatus());
+        assertEquals(ApplyDeltaExecutor.MAX_READ_CHARS, ctx.fs.readTextCap.get(),
+                "format=json 时 ApplyDelta 10M 帽不回退");
+        assertEquals(10_000_000, ApplyDeltaExecutor.MAX_READ_CHARS);
+    }
 }

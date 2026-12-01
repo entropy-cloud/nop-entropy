@@ -171,11 +171,11 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT> {
 
     @SuppressWarnings("unchecked")
     @Override
-    public SourceReaderOperator<OUT> copyForSubtask() {
-        // Per-subtask copy: source descriptor + vertexId shared; per-subtask identity and
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        // Per-subtask instance: source descriptor + vertexId shared; per-subtask identity and
         // coordinator channel are (re)wired by the LOCAL execution path via
         // {@link #setSubtaskIdentity} + {@link #wireCoordinatorChannel} before run().
-        return new SourceReaderOperator<>(source, vertexId);
+        return ctx -> new SourceReaderOperator<>(source, vertexId);
     }
 
     /**

@@ -77,7 +77,7 @@ public class TestTwoPhaseCommitSinkParallelismChangeRestoreE2E {
 
     /**
      * Recording 2PC sink: per-subtask copies record their assigned subtask index
-     * ({@code copyForSubtask}) and their {@code restoreFromEpoch} invocation —
+     * ({@code forSubtaskIndex}) and their {@code restoreFromEpoch} invocation —
      * the observable evidence that the same-parallelism restore drives each
      * subtask's independent copy.
      */
@@ -97,7 +97,7 @@ public class TestTwoPhaseCommitSinkParallelismChangeRestoreE2E {
         }
 
         @Override
-        public RecordingTwoPhaseCommitSink copyForSubtask(int subtaskIndex) {
+        public RecordingTwoPhaseCommitSink forSubtaskIndex(int subtaskIndex) {
             return new RecordingTwoPhaseCommitSink(subtaskIndex);
         }
 

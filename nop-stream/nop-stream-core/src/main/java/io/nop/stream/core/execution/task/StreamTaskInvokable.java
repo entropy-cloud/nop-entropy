@@ -907,11 +907,25 @@ public class StreamTaskInvokable implements Invokable<Void> {
                 markProgress();
             }
 
-            // finish() must run after the source returns and BEFORE the
-            // MAX_WATERMARK is emitted and operators are closed. Without this,
-            // connectors that buffer (e.g. BatchConsumerSinkFunction) silently
-            // dropped the tail batch on bounded source EOS.
+            // AR-7(ii) fix (2026-12-01 audit): EOS order is MAX_WATERMARK FIRST,
+            // then finish(). The previous order (finish() → MAX_WATERMARK) made
+            // tail-window records produced by the watermark arrive AFTER the
+            // buffering sink had already flushed in finish(), so close() skipped
+            // them (BatchConsumerSinkFunction's if (!flushed)) — silent tail
+            // data loss on bounded streams. Emitting MAX_WATERMARK first fires
+            // every pending event-time window; the subsequent finish() (now
+            // head-to-tail, see OperatorChain#finish) flushes the sink last.
+            // The MAX_WATERMARK emission stays idempotent-guarded by the
+            // operator implementations (windows fire once per watermark).
             if (sourceError == null) {
+                try {
+                    StreamOperator<?> sourceHead = operatorChain.getOperators().get(0);
+                    if (sourceHead instanceof StreamSourceOperator) {
+                        ((StreamSourceOperator<?>) sourceHead).processWatermark(Watermark.MAX_WATERMARK);
+                    }
+                } catch (Exception e) {
+                    LOG.warn("Failed to emit MAX_WATERMARK during source shutdown", e);
+                }
                 operatorChain.finish();
             }
         } finally {
@@ -925,15 +939,6 @@ public class StreamTaskInvokable implements Invokable<Void> {
             // anyway, so an open partition here is harmless.
             Exception closeError = null;
             if (sourceError == null) {
-                try {
-                    List<StreamOperator<?>> operators = operatorChain.getOperators();
-                    StreamOperator<?> head = operators.get(0);
-                    if (head instanceof StreamSourceOperator) {
-                        ((StreamSourceOperator<?>) head).processWatermark(Watermark.MAX_WATERMARK);
-                    }
-                } catch (Exception e) {
-                    LOG.warn("Failed to emit MAX_WATERMARK during source shutdown", e);
-                }
                 try {
                     closeOutputWriters();
                 } catch (Exception e) {
@@ -980,8 +985,11 @@ public class StreamTaskInvokable implements Invokable<Void> {
                 // (aligned with SOURCE/SELF_CONTAINED) so buffered operators' tail
                 // batches reach downstream windows before the final watermark fires.
                 if (inputError == null && exitReason == InputLoopExitReason.END_OF_STREAM) {
-                    operatorChain.finish();
+                    // AR-7(ii) fix: MAX_WATERMARK first (fires pending event-time
+                    // windows downstream of the input head), then finish()
+                    // (head-to-tail) flushes the buffering sink last.
                     headInput.processWatermark(Watermark.MAX_WATERMARK);
+                    operatorChain.finish();
                 }
             }
         } finally {
@@ -1034,8 +1042,11 @@ public class StreamTaskInvokable implements Invokable<Void> {
                 // flush/commit window must not run on a cancelled task. On the
                 // success path finish() runs BEFORE MAX_WATERMARK.
                 if (inputError == null && exitReason == InputLoopExitReason.END_OF_STREAM) {
-                    operatorChain.finish();
+                    // AR-7(ii) fix: MAX_WATERMARK first (fires pending event-time
+                    // windows downstream of the input head), then finish()
+                    // (head-to-tail) flushes the buffering sink last.
                     headInput.processWatermark(Watermark.MAX_WATERMARK);
+                    operatorChain.finish();
                 }
             }
         } finally {
@@ -1081,9 +1092,11 @@ public class StreamTaskInvokable implements Invokable<Void> {
                     // Mark progress after run (covers batched emission).
                     markProgress();
                     if (sourceError == null) {
-                        // finish() before MAX_WATERMARK and close.
-                        operatorChain.finish();
+                        // AR-7(ii) fix: MAX_WATERMARK first (fires pending
+                        // event-time windows), then finish() (head-to-tail)
+                        // flushes the buffering sink last.
                         sourceOp.processWatermark(Watermark.MAX_WATERMARK);
+                        operatorChain.finish();
                     }
                 }
             } else if (head instanceof SourceReaderOperator) {
@@ -1239,6 +1252,15 @@ public class StreamTaskInvokable implements Invokable<Void> {
                         inputGate.consumePendingChannelState();
                 if (channelState != null) {
                     barrierTracker.setChannelState(channelState);
+                }
+                // Parallel2Pc recovery protocol: the aligned-completion durable
+                // consumption cursors ride the same ACK path onto the snapshot
+                // (see CheckpointBarrierTracker#setChannelCursors). Captured by
+                // InputGate at the moment this barrier completed alignment.
+                java.util.Map<Integer, Long> channelCursors =
+                        inputGate.consumePendingChannelCursors();
+                if (channelCursors != null) {
+                    barrierTracker.setChannelCursors(channelCursors);
                 }
             }
             headInput.processBarrier(element.asCheckpointBarrier());

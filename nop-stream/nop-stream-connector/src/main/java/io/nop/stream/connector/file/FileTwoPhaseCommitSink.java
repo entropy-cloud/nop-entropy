@@ -70,7 +70,7 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_NULL_ARG;
  * skips the rename) rather than throwing — the data is already durable.
  *
  * <p><strong>Parallel subtasks</strong>: when the sink runs with {@code parallelism > 1},
- * each subtask receives an independent copy via {@link #copyForSubtask(int)} (routed from
+ * each subtask receives an independent instance via {@link #forSubtaskIndex(int)} (routed from
  * {@code OperatorChain.deepCopy(subtaskIndex)}). Copies for subtask index &gt; 0 suffix their
  * per-epoch temp/final files ({@code epoch-N.sK.txt}) and manifest keys ({@code N.sK}) so
  * they never overwrite each other's output; subtask 0 keeps the legacy unsuffixed names.
@@ -216,7 +216,7 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
     }
 
     /**
-     * Copy constructor for a parallel subtask (see {@link #copyForSubtask(int)}).
+     * Copy constructor for a parallel subtask (see {@link #forSubtaskIndex(int)}).
      */
     private FileTwoPhaseCommitSink(String outputDir, Charset charset, int subtaskIndex) {
         this(outputDir, charset, subtaskIndex, DEFAULT_RETENTION_EPOCH_WINDOW);
@@ -263,7 +263,7 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      * overwrite each other's batches (exactly-once under {@code parallelism > 1}).
      */
     @Override
-    public FileTwoPhaseCommitSink<IN> copyForSubtask(int subtaskIndex) {
+    public FileTwoPhaseCommitSink<IN> forSubtaskIndex(int subtaskIndex) {
         return new FileTwoPhaseCommitSink<>(outputDir, charset(), subtaskIndex, retentionEpochWindow,
                 maxEpochLines, maxPendingEpochs, manifestLockTimeoutMs);
     }
@@ -398,6 +398,12 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      */
     @Override
     public TaskStateSnapshot saveState(long epochId) throws Exception {
+        // WI6 restored-epoch fence (plan 2591, mirrors the JDBC sink): stale
+        // pre-kill barriers replayed at the recovered subtask must not capture
+        // post-restore records into pendingCommits[staleEpoch].
+        if (isFencedEpoch(epochId)) {
+            return super.saveState(epochId);
+        }
         synchronized (currentBuffer) {
             int count = currentBuffer.size();
             if (count > 0) {
@@ -497,7 +503,7 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
                             + " written by a previous run in the same output directory. "
                             + "The uncommitted temp data is preserved at " + tempPath
                             + ". Use a fresh output directory or restore from the checkpoint "
-                            + "instead of restarting a new run into a used directory (R6 CON-01)");
+                            + "instead of restarting a new run into a used directory");
         }
 
         if (Files.exists(finalPath)) {
@@ -512,7 +518,7 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
                         .param(ARG_EPOCH_ID, checkpointId)
                         .param(ARG_DETAIL, "File 2PC fresh-run final-file collision: this run's pending epoch "
                                 + checkpointId + " collides with existing final file " + finalPath
-                                + " from a previous run in the same output directory (R6 CON-01)");
+                                + "from a previous run in the same output directory");
             }
             LOG.warn("File 2PC final file already exists for epoch {} at {} — repairing manifest entry {} (recover-safe re-commit)",
                     checkpointId, finalPath, manifestEntryKey);
@@ -800,10 +806,25 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      * kept file is simply retried by the next run's sweep (fail-safe: conservative
      * keep).
      */
+    // AUD-6 (plan 2026-11-29-4): the sweep pattern is derived from the immutable
+    // subtaskIndex — compiled once per instance (lazily, transient: Pattern is
+    // Serializable but recompilation on deserialize is cheaper than serializing
+    // the compiled form) instead of on every cold-path sweep call.
+    private transient volatile java.util.regex.Pattern epochPattern;
+
+    private java.util.regex.Pattern epochPattern() {
+        java.util.regex.Pattern pattern = this.epochPattern;
+        if (pattern == null) {
+            pattern = subtaskIndex > 0
+                    ? java.util.regex.Pattern.compile("^\\.epoch-(\\d+)\\.s" + subtaskIndex + "\\.tmp$")
+                    : java.util.regex.Pattern.compile("^\\.epoch-(\\d+)\\.tmp$");
+            this.epochPattern = pattern;
+        }
+        return pattern;
+    }
+
     private void sweepOrphanTempFiles() {
-        java.util.regex.Pattern epochPattern = subtaskIndex > 0
-                ? java.util.regex.Pattern.compile("^\\.epoch-(\\d+)\\.s" + subtaskIndex + "\\.tmp$")
-                : java.util.regex.Pattern.compile("^\\.epoch-(\\d+)\\.tmp$");
+        java.util.regex.Pattern epochPattern = epochPattern();
         Properties manifest;
         try {
             manifest = loadManifest();

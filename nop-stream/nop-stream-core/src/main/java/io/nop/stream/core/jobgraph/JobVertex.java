@@ -88,6 +88,14 @@ public class JobVertex implements Serializable {
     private final List<OperatorChain> operatorChains;
 
     /**
+     * Provider-held chain spec (graph-ir WI6, IR-driven compile path): when non-null,
+     * the vertex carries NO template operator instances — per-subtask chains are
+     * instantiated by {@code GraphExecutionPlan} via
+     * {@code chainProvider.setup(SubtaskCtx)}. {@code operatorChains} is then empty.
+     */
+    private final transient io.nop.stream.core.assembly.OperatorChainProvider chainProvider;
+
+    /**
      * The invokable task that will execute the operator logic for this vertex.
      * This is the actual executable unit deployed to task managers.
      *
@@ -102,6 +110,39 @@ public class JobVertex implements Serializable {
      * never serialized).
      */
     private final transient Invokable<?> invokable;
+
+    /**
+     * Declarative shardability (graph-ir design §3.5, WI5): the plan-build parallelism
+     * gate reads this declaration instead of probing operator instances.
+     * {@code TRUE} = at least one endpoint of the chain declares per-subtask
+     * sharding semantics ({@code ParallelismCheckable} passed its deployment
+     * validation — vertex-level declaration, per-endpoint validation still runs at
+     * the effective parallelism); {@code FALSE} = the endpoint is declared
+     * single-writer and must run at parallelism 1 (DSL/spec explicit declaration —
+     * IR→JobVertex propagation of explicit FALSE lands with the IR-driven
+     * execution path, graph-ir roadmap WI6; today FALSE is set programmatically);
+     * {@code null} = no declaration (shared-function UDFs — no gate; plan builders
+     * re-probe the chain at the effective parallelism).
+     */
+    private Boolean shardable;
+
+    /**
+     * WI6：本顶点链内各算子的 IR 节点 id（链序 = [链头, 成员...]，与
+     * OperatorChainProvider 的 providers 顺序一一对应）。由 {@code IrJobGraphCompiler}
+     * 在顶点发射时写入；legacy JobGraphGenerator 路径为 {@code null}（该路径的
+     * checkpoint 语义校验回退 live 发现，声明矩阵对齐归 WI10）。checkpoint 面
+     * （CheckpointPlanBuilder）据此把 live 算子位映射回 IR 节点，执行
+     * participant/state 声明与 live 发现的双向 fail-closed 校验。
+     */
+    private java.util.List<String> irNodeIds;
+
+    public java.util.List<String> getIrNodeIds() {
+        return irNodeIds;
+    }
+
+    public void setIrNodeIds(java.util.List<String> irNodeIds) {
+        this.irNodeIds = irNodeIds;
+    }
 
     /**
      * Constructs a new JobVertex with all required parameters.
@@ -132,9 +173,39 @@ public class JobVertex implements Serializable {
      * @param parallelismLocked if true, GraphExecutionPlan forces parallelism=1
      *        and rejects any DeploymentPlan override
      */
+    /**
+     * Provider-held vertex (graph-ir WI6): the vertex carries a chain provider instead
+     * of template operator instances; per-subtask chains are instantiated by the
+     * execution plan. The declarative shardability flows in from the assembly
+     * ({@code StreamJobBuilder} node declarations).
+     */
+    public static JobVertex fromProvider(String id, String name, int parallelism,
+                                         io.nop.stream.core.assembly.OperatorChainProvider chainProvider,
+                                         Boolean shardable, boolean parallelismLocked) {
+        if (chainProvider == null) {
+            throw new StreamException(ERR_STREAM_NULL_ARG).param(ARG_ARG_NAME, "chainProvider");
+        }
+        return new JobVertex(id, name, parallelism, java.util.Collections.emptyList(), null,
+                parallelismLocked, chainProvider, shardable);
+    }
+
     public JobVertex(String id, String name, int parallelism,
                       List<OperatorChain> operatorChains, Invokable<?> invokable,
                       boolean parallelismLocked) {
+        this(id, name, parallelism, operatorChains, invokable, parallelismLocked, null, null);
+    }
+
+
+    /**
+     * WI6 S-E2: full-state ctor exposed for faces that re-wrap a provider-held
+     * vertex with a task-specific invokable (remote deployment subtask assembly) —
+     * preserves the provider-held state and the declarative shardability.
+     */
+    public JobVertex(String id, String name, int parallelism,
+                      List<OperatorChain> operatorChains, Invokable<?> invokable,
+                      boolean parallelismLocked,
+                      io.nop.stream.core.assembly.OperatorChainProvider chainProvider,
+                      Boolean shardable) {
         if (id == null) {
             throw new StreamException(ERR_STREAM_NULL_ARG).param(ARG_ARG_NAME, "id");
         }
@@ -144,19 +215,22 @@ public class JobVertex implements Serializable {
         if (parallelism <= 0) {
             throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_ARG_NAME, "parallelism").param(ARG_DETAIL, "must be greater than 0, got: " + parallelism);
         }
-        if (operatorChains == null || operatorChains.isEmpty()) {
+        boolean providerHeld = chainProvider != null;
+        if (!providerHeld && (operatorChains == null || operatorChains.isEmpty())) {
             throw new StreamException(ERR_STREAM_NULL_ARG).param(ARG_ARG_NAME, "operatorChains");
         }
-        if (invokable == null) {
+        if (!providerHeld && invokable == null) {
             throw new StreamException(ERR_STREAM_NULL_ARG).param(ARG_ARG_NAME, "invokable");
         }
 
         this.id = id;
         this.name = name;
         this.parallelism = parallelism;
-        this.operatorChains = new ArrayList<>(operatorChains); // Defensive copy
+        this.operatorChains = operatorChains != null ? new ArrayList<>(operatorChains) : new ArrayList<>();
         this.invokable = invokable;
         this.parallelismLocked = parallelismLocked;
+        this.chainProvider = chainProvider;
+        this.shardable = shardable;
     }
 
     /**
@@ -205,6 +279,26 @@ public class JobVertex implements Serializable {
      *
      * @return Unmodifiable list of operator chains
      */
+    /** The declarative shardability of this vertex (null = no declaration). */
+    public Boolean getShardable() {
+        return shardable;
+    }
+
+    /** Writes the declarative shardability (set once at job-graph generation / assembly). */
+    public void setShardable(Boolean shardable) {
+        this.shardable = shardable;
+    }
+
+    /** True when this vertex is provider-held (no template operator instances). */
+    public boolean hasChainProvider() {
+        return chainProvider != null;
+    }
+
+    /** The provider-held chain spec (null on legacy template vertices). */
+    public io.nop.stream.core.assembly.OperatorChainProvider getChainProvider() {
+        return chainProvider;
+    }
+
     public List<OperatorChain> getOperatorChains() {
         return Collections.unmodifiableList(operatorChains);
     }

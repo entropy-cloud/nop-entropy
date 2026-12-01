@@ -17,9 +17,7 @@ import io.nop.stream.core.execution.plan.DeploymentPlan;
 import io.nop.stream.core.execution.plan.PartitionedPlan;
 import io.nop.stream.core.graph.PartitionedPlanGenerator;
 import io.nop.stream.core.graph.StreamGraph;
-import io.nop.stream.core.graph.StreamGraphGenerator;
 import io.nop.stream.core.jobgraph.JobGraph;
-import io.nop.stream.core.jobgraph.JobGraphGenerator;
 import io.nop.stream.core.model.StreamModelFingerprint;
 import io.nop.stream.core.transformation.OneInputTransformation;
 import io.nop.stream.core.transformation.SinkTransformation;
@@ -77,21 +75,16 @@ public class TestPartitionedDeploymentPlanIntegration {
         SinkTransformation<String> sink = new SinkTransformation<>(
                 map, "Sink", new TestSinkFunction<>(), createTypeInfo(), 1);
 
-        StreamGraph streamGraph = new StreamGraphGenerator()
-                .generate(Collections.singletonList(sink));
-        JobGraph jobGraph = new JobGraphGenerator().generate(streamGraph);
-
-        StreamModelFingerprint fingerprint = jobGraph.getStreamModel().computeFingerprint();
+        JobGraph jobGraph = buildIrJobGraph();
 
         // Generate PartitionedPlan
         PartitionedPlanGenerator planGenerator = new PartitionedPlanGenerator();
-        PartitionedPlan partitionedPlan = planGenerator.generate(jobGraph, fingerprint);
+        PartitionedPlan partitionedPlan = planGenerator.generate(jobGraph, null);
 
         assertNotNull(partitionedPlan, "PartitionedPlan should not be null");
         assertNotNull(partitionedPlan.getJobId(), "Job ID should not be null");
         assertNotNull(partitionedPlan.getVertexPlans(), "Vertex plans should not be null");
         assertFalse(partitionedPlan.getVertexPlans().isEmpty(), "Should have vertex plans");
-        assertNotNull(partitionedPlan.getFingerprint(), "Fingerprint should not be null");
     }
 
     /**
@@ -106,14 +99,10 @@ public class TestPartitionedDeploymentPlanIntegration {
         SinkTransformation<String> sink = new SinkTransformation<>(
                 map, "Sink", new TestSinkFunction<>(), createTypeInfo(), 1);
 
-        StreamGraph streamGraph = new StreamGraphGenerator()
-                .generate(Collections.singletonList(sink));
-        JobGraph jobGraph = new JobGraphGenerator().generate(streamGraph);
-
-        StreamModelFingerprint fingerprint = jobGraph.getStreamModel().computeFingerprint();
+        JobGraph jobGraph = buildIrJobGraph();
 
         PartitionedPlan partitionedPlan = new PartitionedPlanGenerator()
-                .generate(jobGraph, fingerprint);
+                .generate(jobGraph, null);
 
         // Generate DeploymentPlan using the default SPI provider
         IDeploymentPlanProvider provider = IDeploymentPlanProvider.getProvider();
@@ -138,14 +127,10 @@ public class TestPartitionedDeploymentPlanIntegration {
         SinkTransformation<String> sink = new SinkTransformation<>(
                 map, "Sink", new TestSinkFunction<>(), createTypeInfo(), 1);
 
-        StreamGraph streamGraph = new StreamGraphGenerator()
-                .generate(Collections.singletonList(sink));
-        JobGraph jobGraph = new JobGraphGenerator().generate(streamGraph);
-
-        StreamModelFingerprint fingerprint = jobGraph.getStreamModel().computeFingerprint();
+        JobGraph jobGraph = buildIrJobGraph();
 
         PartitionedPlan partitionedPlan = new PartitionedPlanGenerator()
-                .generate(jobGraph, fingerprint);
+                .generate(jobGraph, null);
 
         IDeploymentPlanProvider provider = IDeploymentPlanProvider.getProvider();
         DeploymentPlan deploymentPlan = provider.generateLocal(partitionedPlan);
@@ -166,9 +151,7 @@ public class TestPartitionedDeploymentPlanIntegration {
         SinkTransformation<String> sink = new SinkTransformation<>(
                 source, "Sink", new TestSinkFunction<>(), createTypeInfo(), 1);
 
-        StreamGraph streamGraph = new StreamGraphGenerator()
-                .generate(Collections.singletonList(sink));
-        JobGraph jobGraph = new JobGraphGenerator().generate(streamGraph);
+        JobGraph jobGraph = buildIrJobGraph();
 
         // Build with null DeploymentPlan (default behavior)
         GraphExecutionPlan plan = GraphExecutionPlan.build(jobGraph, null);
@@ -279,5 +262,17 @@ public class TestPartitionedDeploymentPlanIntegration {
                 return (Class<T>) Object.class;
             }
         };
+    }
+
+    /**
+     * WI6 S-E2: the legacy Transformation compile chain is removed — the test
+     * topology compiles through the IR face of a raw-API environment instead.
+     */
+    private io.nop.stream.core.jobgraph.JobGraph buildIrJobGraph() {
+        var env = io.nop.stream.core.environment.StreamExecutionEnvironment.createTestEnvironment();
+        env.fromElements("a", "b")
+                .map(v -> v)
+                .sink(new TestSinkFunction<>());
+        return env.buildJobGraph("partitioned-plan-integration");
     }
 }

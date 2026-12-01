@@ -84,6 +84,12 @@ public class TestChannelStateRescaleE2E {
             setKeyedStateBackend(new io.nop.stream.core.common.state.backend.memory.MemoryKeyedStateBackend<>(String.class, MAX_P));
         }
 
+        /** Per-subtask instance with its own keyed backend (WI5 provider contract). */
+        @Override
+        public io.nop.stream.core.assembly.OperatorProvider provider() {
+            return ctx -> new KeyCapturingOperator();
+        }
+
         @Override
         public void restoreState(io.nop.stream.core.checkpoint.OperatorSnapshotResult snapshotResult) throws Exception {
             if (snapshotResult != null && snapshotResult.getKeyedStates() != null) {

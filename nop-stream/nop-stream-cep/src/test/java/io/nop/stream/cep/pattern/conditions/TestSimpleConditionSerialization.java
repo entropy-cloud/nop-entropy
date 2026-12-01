@@ -56,7 +56,10 @@ public class TestSimpleConditionSerialization {
     public void nonSerializableFilterFailsOnSerialization() {
         SimpleCondition<String> condition = SimpleCondition.of(new NonSerializableFilter());
 
-        assertThrows(IOException.class, () -> {
+        // DA-CEP4 (plan 2026-11-29-4): the negative case is pinned to the SPECIFIC
+        // typed failure (NotSerializableException), not the broad IOException —
+        // a generic serialization error must not satisfy this negative.
+        assertThrows(NotSerializableException.class, () -> {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
                 oos.writeObject(condition);

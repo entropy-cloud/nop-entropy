@@ -1,6 +1,5 @@
 # 复合场景设计（S1 CDC→CEP→窗口聚合→2PC JDBC sink / S2 文件→keyBy 聚合+Delta→文件 sink+rescale）
 
-**日期**：2026-09-01
 **范围**：`nop-stream/nop-stream-fraud-example/`（场景落地模块裁定）、`nop-stream-flow`（XDSL 声明面）、`nop-stream-connector[-debezium|-jdbc]`（S1 连接器）、`nop-stream-runtime`（恢复/rescale/多 JVM 验证）
 **状态**：active（设计已裁定；实现归单进程落地与分布式落地两个执行计划）
 
@@ -19,7 +18,7 @@
 
 ## 二、背景与动机
 
-nop-stream 已具备技术完备性（五层编译管线、分布式/HA/failover、RocksDB 增量状态、CDC/2PC 连接器、XDSL 编排 + Delta 定制、多 JVM 测试基建），但缺少**从用户入口到最终输出的复合场景**把这些能力串成可运行、可验收的产品证据；同时现有示例模块（`nop-stream-fraud-example`）未展示产品正门（DataStream API / XDSL 两扇入口），存在三个已确认缺口：
+nop-stream 已具备五层编译管线、分布式/HA/failover、RocksDB 增量状态、CDC/2PC 连接器、XDSL 编排 + Delta 定制、多 JVM 测试基建等实现基础；GraphIR 身份、durable state 声明、结构参数/pattern 指纹与分布式 retained-savepoint 仍有明确收口门，不能由本场景的存在替代产品 SC1—SC5 证据。当前示例模块未展示产品正门（DataStream API / XDSL 两扇入口），存在三个已确认缺口：
 
 - **Gap A — 可运行的 XDSL 声明式欺诈管线**：产品声明的主入口（XDSL）在整个示例族零覆盖；现有一份无人引用的破损 `.stream.xml` 死文件。
 - **Gap B — keyBy + 窗口聚合 + keyed state 示例**：入门者建立核心流心智模型所必需的分区/窗口/keyed state 组合零覆盖；模块内有一份为此而写但零实例化的 keyed-state 用法类（`UserTransactionHistory`）和一个诚实标注为 demo stub 的均值模式（`UnusualAmountPattern`，固定 $100 而非真实 per-user 历史）。
@@ -135,7 +134,7 @@ flowchart LR
 ```
 
 - **S2-delta 变体**（Delta 演示形态，见 §3.4.4）：base 拓扑经 `x:extends` 叠加黑名单过滤算子 + 边改接。
-- **S2-java 变体**（DataStream API 等价对照，Gap B 承载）：以 DataStream API 装配同一拓扑（`env.addSource(fileSource)` 起步），与 XDSL 主形态跑同一输入，断言输出一致——验证三入口合一（不同入口 → 同一 StreamModel 语义）。
+- **S2-java 变体**（DataStream API 等价对照，Gap B 承载）：以 DataStream API 装配同一拓扑（`env.addSource(fileSource)` 起步），与 XDSL 主形态跑同一输入，断言输出一致——验证三入口归一（不同入口 → 同一 GraphIR 类型与归一结构、同一业务结果；不要求跨入口完整 JSON 逐字节相同）。
 
 数据流语义：
 
@@ -146,7 +145,7 @@ flowchart LR
 
 #### 3.2.2 XDSL 声明形态
 
-source 用 bean 引用一个**有界文件源适配 bean**（`SourceFunction` 形态包装目录文件读取；FLIP-27 `Source` 接口目前未接入 flow DSL 的 source 声明面——`env.addSource(Source)` 重载存在于 core，但 DSL builder 只解析 `SourceFunction`；适配 bean 内部可委托 `FileSource`/`FileSourceReader` 既有实现，split cursor 语义保留）。其余算子形态同 S1 惯例：map/时间戳内联 xpl，keyBy 内联表达式，window/aggregate/sink bean。
+source 用 bean 引用一个**有界文件源适配 bean**；`Source` 与 `SourceFunction` 均归一为 GraphIR source spec，Provider 按 reader-kind 构造执行算子。本场景保留适配 bean 以显式承载构造参数并复用 `FileSource`/`FileSplitReader` 的 split cursor 语义。其余算子形态同 S1 惯例：map/时间戳内联 xpl，keyBy 内联表达式，window/aggregate/sink bean。
 
 #### 3.2.3 输入输出契约
 
@@ -304,11 +303,11 @@ source 用 bean 引用一个**有界文件源适配 bean**（`SourceFunction` �
 - `failover-design.md` / `state-management-design.md`（恢复模型 / StateShard 路由）：矩阵 C1/C2 的恢复与 rescale 语义依据；key-group 再路由与离线 reshard 的边界即其「restore 时 rescale + 显式离线 reshard」二分。
 - `00-vision.md` non-goals：本设计全部裁定在 non-goal 边界内（无在线/自动 reshard、无 standby、无状态查询）。
 
-## 附录 A — 约束与可行性锚点（live 组件契约事实，2026-09-01 核对）
+## 附录 A — 约束与可行性锚点（live 组件契约事实）
 
 > 本附录是场景设计断言与 live 能力一致性的核对结论（live 类/fixture 名锚点），落地计划直接消费。
 
-### A.0 落地裁定记录（2026-09-02，item 13 执行回写）
+### A.0 落地裁定记录
 
 落地执行中现场裁定的实现级偏差（不改变 §3.0 六条约束与验收断言语义）：
 
@@ -316,22 +315,22 @@ source 用 bean 引用一个**有界文件源适配 bean**（`SourceFunction` �
 2. **CEP 条件的纯谓词化**：地理异常的城市突变经富化字段 `prevCity` 表达为纯谓词（`<where>` 内联 xpl），不使用 `ctx.getEventsForPattern` 跨事件遍历——keyed 流上相邻事件语义等价（§3.1.1 mermaid 单 CEP 框的行为不变）。
 3. **S1 decode 与 S2 行解析用 bean 而非内联 xpl**：类型化构造与校验超出纯表达式（D3 的 bean/xpl 取舍原则的自然延伸；内联 xpl 在场景中仍由 delta filter、`<where>` 条件与 `keyExpr` 覆盖）。
 4. **S2 watermark 位置**：解析 map 之后（事件时间来自解析后的记录；与 S1 的 ChangeEvent.timestamp 前置 watermark 语义等价）。
-5. **A2-4 LOCAL 路由裁定**（**supersession 注记 2026-09-04**：CONN-01 successor plan `2026-09-04-1043-1` 已落地——2PC sink 并行门禁解除，keyed-P>1 + 2PC sink 复合形态 LOCAL 端到端证明由 `TestParallel2PcJdbcE2E`/`TestParallel2PcFileE2E` 承载，多 JVM 形态由 `TestParallel2PcMultiJvmE2E` 承载；跨并行度**恢复**仍受 typed 拒绝（D1，checkpoint-design §8.5.2），restore-time rescale 的 P>1 形态维持不支持。原文留档）：restore-time parallelism rescale 的 LOCAL P>1 形态路由 plan 3（item 14）——引擎对 2PC sink 在有效并行度 >1 显式 fail-fast（`ERR_STREAM_2PC_SINK_PARALLELISM_NOT_SUPPORTED`，CONN-01 P1 有意 defer，checkpoint-design §6.4.1，不可降级硬门禁），与 exactly-once 文件 sink 无法在当前引擎同表。LOCAL 覆盖：P=1 keyed 窗口状态跨恢复续算（W1 跨运行）+ memory/RocksDB 双后端恢复（A2-6）+ 离线 reshard 128→256 后以新 maxParallelism 恢复执行（A2-5，keyed 状态在新 key-group 布局下的再路由）。分布式矩阵 C2 格维持 plan 3 必格。
+5. **A2-4 LOCAL 路由裁定**（**supersession 注记**：2PC sink 并行门禁已解除，keyed-P>1 + 2PC sink 复合形态 LOCAL 端到端证明由 `TestParallel2PcJdbcE2E`/`TestParallel2PcFileE2E` 承载，多 JVM 形态由 `TestParallel2PcMultiJvmE2E` 承载；跨并行度**恢复**仍受 typed 拒绝（D1，checkpoint-design §8.5.2），restore-time rescale 的 P>1 形态维持不支持。原文留档）：restore-time parallelism rescale 的 LOCAL P>1 形态路由 plan 3（ClusterPipelineFactory seam）——引擎对 2PC sink 在有效并行度 >1 显式 fail-fast（`ERR_STREAM_2PC_SINK_PARALLELISM_NOT_SUPPORTED`，CONN-01 P1 有意 defer，checkpoint-design §6.4.1，不可降级硬门禁），与 exactly-once 文件 sink 无法在当前引擎同表。LOCAL 覆盖：P=1 keyed 窗口状态跨恢复续算（W1 跨运行）+ memory/RocksDB 双后端恢复（A2-6）+ 离线 reshard 128→256 后以新 maxParallelism 恢复执行（A2-5，keyed 状态在新 key-group 布局下的再路由）。分布式矩阵 C2 格维持 plan 3 必格。
 6. **有界源水印机械**：场景 fixture 尾部携带 flush/terminator 事件推进 watermark，使窗口在运行中（而非仅 EOS）触发并经周期 checkpoint 提交；末窗（terminator 自身窗口）在 EOS 保持 in-flight、由恢复运行补齐——这是引擎语义（2PC sink 仅在完成的 checkpoint 上提交；CANCEL 末 checkpoint best-effort）下的确定性构造，A2-7 断言口径为「全部已关闭窗口的精确多重集 + 无 .tmp + manifest 与 epoch 文件一致」。
-7. **落地修复的引擎缺陷**（item 13 执行中发现并就地修复，见 `ai-dev/bugs/2026-09/2026-09-02-composite-scenario-uncovered-engine-defects.md`）：JobGraphGenerator 虚拟节点链映射顺序依赖与 partitioner 丢失、ProcessOperator keyed backend 未装配、CEP NFA/SharedBuffer 状态 JSON 持久化不可用（P2-INV-6 就地解决：JavaStreamSerializer + 可序列化比较器 + @DataBean 键类型）、2PC pendingCommits JSON 键类型回归、终态 checkpoint barrier 写入已完成 partition 的竞态。
+7. **落地修复的引擎缺陷**（分布式落地批次执行中发现并就地修复，见 `ai-dev/bugs/2026-09/2026-09-02-composite-scenario-uncovered-engine-defects.md`（bug 笔记路径含日期）：历史 JobGraphGenerator 虚拟节点链映射顺序依赖与 partitioner 丢失、ProcessOperator keyed backend 未装配、CEP NFA/SharedBuffer 状态 JSON 持久化不可用（就地解决：JavaStreamSerializer + 可序列化比较器 + @DataBean 键类型）、2PC pendingCommits JSON 键类型回归、终态 checkpoint barrier 写入已完成 partition 的竞态。JobGraphGenerator 已删除，上述记录仅作历史证据。
 
-### A.0-D 分布式落地裁定记录（2026-09-02，item 14 执行回写）
+### A.0-D 分布式落地裁定记录
 
 分布式矩阵（§3.3）落地执行中的裁定（不改变六条约束；矩阵逐格结论见 plan 3 closure）：
 
 1. **测试归属 = 路径①**（runtime test-jar 导出）：`nop-stream-runtime` 挂 maven-jar-plugin test-jar（沿用 core test-jar 先例），gated 场景测试放 fraud-example（test 依赖 runtime test-jar）。理由：fraud-example 已依赖 runtime main，反向（runtime test → fraud-example）构成禁戒环。
-2. **XDSL 管线跨 JVM 以「声明 spec」运输**（`RemotePipelineSpec`）：XDSL 编译图内嵌非可序列化表达式对象（`ExprEvalAction` 等），无法整体 Java 序列化进 `TaskDeploymentDescriptor`；launch 侧改为运输 (VFS 路径 + 可序列化 bean 集)，各 TM 经 `RemotePipelineResolver`（ServiceLoader 注册）本地重建**同一**图（`buildJobGraph` 的稳定 transformation id 保证跨 JVM 同构，fingerprint 一致——`TestDistributedScenarioSerialization` 钉定）。非 XDSL（Java 拼装）管线仍直接序列化携带编译图。
+2. **XDSL 管线跨 JVM 以 GraphIR/声明 spec 为 canonical 运输面**：GraphIR 只含纯数据，函数经声明引用与 `AssemblyContext` 绑定，Provider 在 TM subtask setup 时构造。`RemotePipelineSpec` 若仍运输 VFS 路径与 bean 集，只属迁移兼容；各 TM 必须归一得到同构 GraphIR，并由稳定节点 id 与 `GraphIRFingerprint` 验证，不得运输 Transformation 活对象图或依赖本地表达式对象身份。完整运输/解析与恢复门的执行归属见 GraphIR roadmap。
 3. **TM 侧 checkpoint 接线补全**（`RemoteTaskDeploySupport`）：remote-deploy 路径此前的三个空白——无 barrier tracker（triggerCheckpoint 被静默丢弃）、无状态后端装配、无 restore-on-deploy——全部补齐（状态后端预置 → checkpoint plan → tracker + RPC ACK → manifest-first 恢复，恢复支持 KeyGroupRange 路由的 restore-time rescale）。
 4. **barrier 扇出面 = 全部承载节点**（非仅 source 节点）：各 TM 的 tracker 需先注册 in-flight epoch，否则 barrier 到达时 ACK 被 drop（"no matching in-flight epoch"）。
 5. **checkpoint timeout abort 不取消任务**：timeout 是常规背压事件（丢弃 epoch、任务继续、下轮重试）；仅 SNAPSHOT-FAILURE abort 走 cancelTask（原控制通道设计意图）。此前 timeout 即取消会把慢恢复窗口放大为 cancel/recover 级联。
 6. **自然完成的任务保留注册表项**（bounded-run tail commits）：有界运行末尾数据恰在 EOS 后、最后 checkpoint 前 reach 2PC sink——任务完成后若立即注销，提交通知找不到任务、该 epoch 缓冲输出永久丢失；保留条目使完成后的 sink 仍可被 `notifyCheckpointComplete` 触达（被重部署覆盖、stop 清理）。`getRunningTaskCount()` 相应只统计未到终态的任务。
-7. **C2 必格的分布式形态 = TM 拓扑变更恢复演练**（`TestS2RestoreRescaleMultiJvmE2E`，TM 2→3 + 相同 jobId/checkpoint 身份 + 更大 fencing epoch。**supersession 注记 2026-09-04**：其时被显式路由的 keyed-PARALLELISM（P>1 + 2PC sink）形态已由 CONN-01 successor plan `2026-09-04-1043-1` 落地——`TestParallel2PcMultiJvmE2E`（kill TM → fencing 严格递增 → exactly-once + 共享台账 per-subtask 行）；跨并行度恢复维持 typed 拒绝（D1，checkpoint-design §8.5.2）。原路由理由留档）：keyed-PARALLELISM（P>1 + 2PC sink）形态受裁定 A.0-5 同一引擎硬门禁约束，**显式路由** CONN-01 successor（并行 2PC sink）+ per-transform parallelism 消费（roadmap item 29 家族）；keyed 再路由语义已由 executor 级（`TestKeyGroupRescaleDispatchE2E`）+ 离线 reshard 恢复（A2-5）覆盖，D5 的离线 reshard 不入矩阵裁定维持。
-8. **C3 触发形态 = sink bean 内有界节流**（`ThrottledScenarioSinks`，生产 2PC 类的子类，仅数据路径加 per-record 延迟，提交语义不变；release marker 文件跨 JVM 控制解除）：验收 = 节流期间 durable epoch 严格推进（无死锁）+ 解除后精确期望集；行为稳定性量化路由 item 15。
+7. **C2 必格的分布式形态 = TM 拓扑变更恢复演练**（`TestS2RestoreRescaleMultiJvmE2E`，TM 2→3 + 相同 jobId/checkpoint 身份 + 更大 fencing epoch。**supersession 注记**：被显式路由的 keyed-PARALLELISM（P>1 + 2PC sink）形态已由9-04-1043-1` 落地——`TestParallel2PcMultiJvmE2E`（kill TM → fencing 严格递增 → exactly-once + 共享台账 per-subtask 行）；跨并行度恢复维持 typed 拒绝（D1，checkpoint-design §8.5.2）。原路由理由留档）：keyed-PARALLELISM（P>1 + 2PC sink）形态受裁定 A.0-5 同一引擎硬门禁约束，**显式路由** CONN-01 successor（并行 2PC sink）+ per-transform parallelism 消费（roadmap per-transform parallelism / builder 强化交付 家族）；keyed 再路由语义已由 executor 级（`TestKeyGroupRescaleDispatchE2E`）+ 离线 reshard 恢复（A2-5）覆盖，D5 的离线 reshard 不入矩阵裁定维持。
+8. **C3 触发形态 = sink bean 内有界节流**（`ThrottledScenarioSinks`，生产 2PC 类的子类，仅数据路径加 per-record 延迟，提交语义不变；release marker 文件跨 JVM 控制解除）：验收 = 节流期间 durable epoch 严格推进（无死锁）+ 解除后精确期望集；行为稳定性量化路由 稳定性演练批次。
 
 ### A.1 S1 组件
 
@@ -341,7 +340,7 @@ source 用 bean 引用一个**有界文件源适配 bean**（`SourceFunction` �
 | offset 承载 | `NopStreamOffsetBackingStore.forConnector(name)/setOffsets/getOffsets/toSerializable/fromSerializable`——重放源推进位点、checkpoint 回转的契约面 | `nop-message/nop-message-debezium/src/main/java/io/nop/message/debezium/engine/NopStreamOffsetBackingStore.java` |
 | 事件形状 | `ChangeEvent`/`ChangeEventMetadata`/`DebeziumConfig`（Serializable；connectorType=mysql/postgres/sqlserver 等字段全集） | `nop-message/nop-message-debezium/src/main/java/io/nop/message/debezium/` |
 | 既有驱动先例 | 4 个测试全部经手工 `ChangeEvent` + `SourceContext` 或 `createMessageSource` 覆盖驱动，无真实 Debezium engine/源库——S1 重放源形态与之同构、且走完整 checkpoint 生产路径 | 同模块 `src/test/.../TestDebeziumCdc{SourceFunction,Checkpoint,SourceCompletion}.java`、`TestDebeziumResourceManagement.java` |
-| JDBC 2PC sink | `JdbcTwoPhaseCommitSink`：saveState-first（buffer 先入 `pendingCommits[epoch]`）；commit = 独立连接单事务（数据行 + ledger 行同 commit）；ledger 主键 (epoch_id, subtask_id) 幂等 guard；`copyForSubtask(int)` 并发隔离；`getLedgerTableDDL()/initializeLedgerTable()` 可移植 DDL；builder 承载 jdbcTemplate/querySpace/tableName/columns/recordMapper | `nop-stream/nop-stream-connector-jdbc/src/main/java/io/nop/stream/connector/jdbc/JdbcTwoPhaseCommitSink{,Builder}.java` |
+| JDBC 2PC sink | `JdbcTwoPhaseCommitSink`：saveState-first（buffer 先入 `pendingCommits[epoch]`）；commit = 独立连接单事务（数据行 + ledger 行同 commit）；ledger 主键 (epoch_id, subtask_id) 幂等 guard；Provider setup 经 `forTaskLocation(TaskLocation)` 绑定部署身份并默认委托 `forSubtaskIndex(int)`，实现并行实例隔离；`getLedgerTableDDL()/initializeLedgerTable()` 可移植 DDL；builder 承载 jdbcTemplate/querySpace/tableName/columns/recordMapper | `nop-stream/nop-stream-connector-jdbc/src/main/java/io/nop/stream/connector/jdbc/JdbcTwoPhaseCommitSink{,Builder}.java` |
 | H2 目标库先例 | 测试既定模式：`org.h2.Driver` + `jdbc:h2:mem:...;MODE=MySQL` + `JdbcFactory.newJdbcTemplateFor(DataSource)` | 同模块 `src/test/.../TestJdbcTwoPhaseCommitSink{Skeleton,Deep,ParallelIsolation}.java` |
 | CEP XDSL 接线 | `<cep patternRef bean>`：上游必须 KeyedStream；pattern 经 `<patterns><pattern>`（`pattern.xdef`：`<single><where>xpl-fn:(event,ctx)=>any</where>` 内联条件 + within/quantifier/skip 策略）+ `CepPatternBuilder` 编译；select 仅 bean（`PatternProcessFunction`）——S1 声明形态的直接依据 | `nop-stream/nop-stream-flow/src/main/java/io/nop/stream/flow/builder/AdvancedTransforms.java`（buildCep）；`nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/stream/pattern.xdef` |
 
@@ -352,7 +351,7 @@ source 用 bean 引用一个**有界文件源适配 bean**（`SourceFunction` �
 | 文件 source | `FileSource implements Source<String, FileSplit, FileSplitEnumeratorState>`：BOUNDED；split = 整文件；per-split 字节 cursor（`currentOffset`）随 split 序列化进 checkpoint；enumerator state 含 discovered/assigned/finished/splitById/nextSubtaskIndex——恢复后续读位点语义完整 | `nop-stream/nop-stream-connector/src/main/java/io/nop/stream/connector/file/FileSource.java`（+ `FileSplit{,Enumerator,EnumeratorState}`） |
 | 文件 2PC sink | `FileTwoPhaseCommitSink`：saveState 写 temp → commit `ATOMIC_MOVE` 改名 + manifest 原子更新；manifest key `N[.sK]`、final 文件 `epoch-N[.sK].txt`（`.sK` = subtask>0 后缀）；幂等 guard（manifest 已含则跳过）+ final-exists-but-manifest-missing 修复分支；abort 删 temp | 同目录 `FileTwoPhaseCommitSink.java` |
 | 断言面先例 | 输出目录产物（epoch 文件 + manifest + 无 temp 残留）即场景断言面；同模块测试已按此口径断言 | 同模块测试 |
-| FLIP-27 接入缝 | `StreamExecutionEnvironment.addSource(Source, name)` 重载存在（core 支持两类 source）；但 flow DSL `<source>` 只解析 `SourceFunction`（bean/xpl）——S2 文件源经适配 bean 接入的依据 | `nop-stream-core/.../environment/StreamExecutionEnvironment.java`；`nop-stream-flow/.../builder/StreamModelDslBuilder.java`（buildSource） |
+| FLIP-27 接入缝 | GraphIR source spec 统一承载 `Source` 与 `SourceFunction` 的 reader-kind 声明；Provider 据此构造 `SourceReaderOperator` 或 `StreamSourceOperator`。场景 bean 仍可包装 `FileSource`/`FileSourceReader` 以保留 split cursor 语义 | `nop-stream/nop-stream-core/.../environment/StreamExecutionEnvironment.java`；`nop-stream/nop-stream-core/.../assembly/StreamJobBuilder.java`；`nop-stream/nop-stream-flow/.../normalize/StreamModelNormalizer.java` |
 
 ### A.3 flow 声明面（XDSL 形态与 fail-fast 边界）
 

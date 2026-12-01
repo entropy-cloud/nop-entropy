@@ -129,6 +129,8 @@ public class TaskManager implements IStreamTaskRpcService {
     private final CheckpointAckSender ackSender;
 
     private final long heartbeatIntervalMs;
+    private String processInstanceId = java.util.UUID.randomUUID().toString();
+
     private final long leaseTimeoutMs;
 
     // Package-private below: shared state of the top-level RunningTask /
@@ -422,7 +424,7 @@ public class TaskManager implements IStreamTaskRpcService {
             nodeMetrics.commitCallerRun();
             LOG.warn("Commit executor already shut down on node {}; running the commit on the "
                             + "caller thread (shutdown drain: running the commit on the caller "
-                            + "thread, C4-012)",
+                            + "thread)",
                     nodeId);
             r.run();
             return;
@@ -446,7 +448,7 @@ public class TaskManager implements IStreamTaskRpcService {
             return;
         }
 
-        clusterRegistry.registerNode(nodeId, endpoint, capacity);
+        clusterRegistry.registerNode(nodeId, endpoint, capacity, processInstanceId);
         running = true;
 
         // Running-task gauge (same counting
@@ -557,6 +559,11 @@ public class TaskManager implements IStreamTaskRpcService {
         if (!running) {
             return;
         }
+        // WI6 节点替换恢复：每次进程启动生成实例 id——同名节点重启产生新值，
+        // coordinator 的 detectFailures 据此区分「同一进程续租」与「进程已被替换」。
+        if (processInstanceId == null) {
+            processInstanceId = java.util.UUID.randomUUID().toString();
+        }
         // The WHOLE iteration is guarded: per ScheduledExecutorService semantics
         // a single uncaught exception from scheduleAtFixedRate permanently kills
         // this loop — liveness reporting would freeze silently and the
@@ -564,10 +571,10 @@ public class TaskManager implements IStreamTaskRpcService {
         // a recovery storm. Any failure is contained here; the next beat retries.
         try {
             try {
-                boolean renewed = clusterRegistry.renewLease(nodeId, leaseTimeoutMs);
+                boolean renewed = clusterRegistry.renewLease(nodeId, leaseTimeoutMs, processInstanceId);
                 if (!renewed) {
                     LOG.warn("Failed to renew lease for node {}. Re-registering.", nodeId);
-                    clusterRegistry.registerNode(nodeId, endpoint, capacity);
+                    clusterRegistry.registerNode(nodeId, endpoint, capacity, processInstanceId);
                 } else if (heartbeatFailureSuppressor.success()
                         == io.nop.stream.runtime.support.PeriodicFailureSuppressor.Action.LOG_CLEARED) {
                     // W-13 site ② recovery: renewal succeeded again
@@ -993,7 +1000,7 @@ public class TaskManager implements IStreamTaskRpcService {
                     .param(ARG_DETAIL, "deployTask stale generation: slot " + taskKey
                             + " already runs fencing epoch " + incumbentForError.getFencingEpoch()
                             + " (newer than this deploy's " + fencingEpoch
-                            + "); the stale deploy is rejected and the healthy task is untouched (R6 CC-02)"));
+                            + "); the stale deploy is rejected and the healthy task is untouched"));
         }
         if (displacedOld[0] != null) {
             LOG.warn("Slot {} displaced older task (attempt={}); fencing old before redeploy",

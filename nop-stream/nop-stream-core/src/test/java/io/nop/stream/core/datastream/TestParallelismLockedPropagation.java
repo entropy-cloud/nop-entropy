@@ -2,17 +2,14 @@ package io.nop.stream.core.datastream;
 
 import io.nop.stream.core.common.typeinfo.BasicTypeInfo;
 import io.nop.stream.core.common.functions.source.SourceFunction;
+import io.nop.stream.core.environment.StreamExecutionEnvironment;
 import io.nop.stream.core.execution.GraphExecutionPlan;
 import io.nop.stream.core.execution.task.Subtask;
 import io.nop.stream.core.execution.plan.DeploymentPlan;
 import io.nop.stream.core.execution.plan.PartitionedPlan;
 import io.nop.stream.core.execution.plan.PartitionedPlan.EdgePlan;
 import io.nop.stream.core.execution.plan.PartitionedPlan.VertexPlan;
-import io.nop.stream.core.graph.StreamGraph;
-import io.nop.stream.core.graph.StreamGraphGenerator;
-import io.nop.stream.core.graph.StreamNode;
 import io.nop.stream.core.jobgraph.JobGraph;
-import io.nop.stream.core.jobgraph.JobGraphGenerator;
 import io.nop.stream.core.jobgraph.JobVertex;
 import io.nop.stream.core.operators.SimpleStreamOperatorFactory;
 import io.nop.stream.core.operators.StreamMap;
@@ -42,62 +39,48 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class TestParallelismLockedPropagation {
 
+    /**
+     * WI6 S-E2: the lock propagation chain is now
+     * {@code forceNonParallel() → GraphNode(parallelism=1, parallelismLocked) →
+     * JobVertex(parallelismLocked) → GraphExecutionPlan forces parallel-1}.
+     * The legacy StreamNode intermediate is gone with the Transformation compile
+     * chain.
+     */
     @Test
-    void transformationLockPropagatesThroughStreamNodeAndJobVertex() {
-        // Source transformation locked to parallel-1 (simulates forceNonParallel()).
-        SourceTransformation<String> source = new SourceTransformation<>(
-                "Source", new NoopSourceFunction<>(), BasicTypeInfo.of(String.class), 4);
-        source.lockParallelismToOne();
+    void forceNonParallelLocksTheIrNodeAndCompiledVertex() {
+        StreamExecutionEnvironment env = StreamExecutionEnvironment.createTestEnvironment();
+        var source = env.fromElements("a", "b");
+        var mapped = source.map(v -> v);
+        ((SingleOutputStreamOperator<String>) mapped).forceNonParallel();
+        mapped.sink(new NoopSinkFn());
 
-        StreamMap<String, String> mapOp = new StreamMap<>(new IdentityMapFn());
-        OneInputTransformation<String, String> map = new OneInputTransformation<>(
-                source, "Map",
-                new SimpleStreamOperatorFactory<>(mapOp, "Map", 4),
-                BasicTypeInfo.of(String.class), 4);
+        // GraphNode face: parallelism 1 + locked
+        var ir = env.apiIr().ir();
+        var mapNode = ir.getOperators().stream()
+                .filter(n -> n.getKind().equals("custom")).findFirst().orElseThrow();
+        assertEquals(1, mapNode.getParallelism(), "locked node forced to parallel-1");
+        assertTrue(mapNode.isParallelismLocked(), "node must carry the lock flag");
 
-        SinkTransformation<String> sink = new SinkTransformation<>(
-                map, "Sink", new NoopSinkFn(), null, 4);
-
-        // Phase 1: Transformation → StreamNode
-        StreamGraph streamGraph = new StreamGraphGenerator()
-                .generate(Collections.singletonList(sink));
-        StreamNode sourceNode = streamGraph.getStreamNode(source.getId());
-        assertNotNull(sourceNode, "Source StreamNode must exist");
-        assertTrue(sourceNode.isParallelismLocked(),
-                "StreamNode.parallelismLocked must be true when source Transformation is locked");
-        assertEquals(1, sourceNode.getParallelism(),
-                "Locked StreamNode must be forced to parallelism = 1");
-
-        // Phase 2: StreamNode → JobVertex
-        JobGraph jobGraph = new JobGraphGenerator().generate(streamGraph);
-        JobVertex sourceVertex = jobGraph.getVertices().values().stream()
-                .filter(v -> v.getName().contains("Source"))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("Source JobVertex not found"));
-        assertTrue(sourceVertex.isParallelismLocked(),
-                "JobVertex.parallelismLocked must be true when chain contains a locked StreamNode");
-        assertEquals(1, sourceVertex.getParallelism(),
-                "Locked JobVertex must be forced to parallelism = 1");
+        // JobVertex face: the compiled vertex inherits the lock
+        JobGraph jobGraph = new io.nop.stream.core.assembly.IrJobGraphCompiler(
+                ir, env.apiIr().assemblyContext()).compile("lock-propagation");
+        var lockedVertex = jobGraph.getVertices().values().stream()
+                .filter(JobVertex::isParallelismLocked).findFirst().orElse(null);
+        assertNotNull(lockedVertex, "compiled JobVertex must carry the lock");
+        assertEquals(1, lockedVertex.getParallelism(),
+                "locked JobVertex must be forced to parallel-1");
     }
 
     @Test
     void graphExecutionPlanForcesLockedVertexToOneEvenWithHigherDeploymentPlan() {
-        SourceTransformation<String> source = new SourceTransformation<>(
-                "Source", new NoopSourceFunction<>(), BasicTypeInfo.of(String.class), 4);
-        source.lockParallelismToOne();
+        StreamExecutionEnvironment env = StreamExecutionEnvironment.createTestEnvironment();
+        var source = env.fromElements("a", "b");
+        var mapped = source.map(v -> v);
+        ((SingleOutputStreamOperator<String>) mapped).forceNonParallel();
+        mapped.sink(new NoopSinkFn());
 
-        StreamMap<String, String> mapOp = new StreamMap<>(new IdentityMapFn());
-        OneInputTransformation<String, String> map = new OneInputTransformation<>(
-                source, "Map",
-                new SimpleStreamOperatorFactory<>(mapOp, "Map", 4),
-                BasicTypeInfo.of(String.class), 4);
-
-        SinkTransformation<String> sink = new SinkTransformation<>(
-                map, "Sink", new NoopSinkFn(), null, 4);
-
-        StreamGraph streamGraph = new StreamGraphGenerator()
-                .generate(Collections.singletonList(sink));
-        JobGraph jobGraph = new JobGraphGenerator().generate(streamGraph);
+        JobGraph jobGraph = new io.nop.stream.core.assembly.IrJobGraphCompiler(
+                env.apiIr().ir(), env.apiIr().assemblyContext()).compile("lock-plan");
 
         // DeploymentPlan attempts to override every vertex parallelism to 4.
         Map<String, VertexPlan> vertexPlans = new LinkedHashMap<>();
@@ -112,8 +95,6 @@ public class TestParallelismLockedPropagation {
 
         GraphExecutionPlan plan = GraphExecutionPlan.build(jobGraph, deploymentPlan);
 
-        // The locked source vertex must be forced to parallel-1 even though the
-        // DeploymentPlan attempts to override it to 4.
         boolean foundLocked = false;
         for (Map.Entry<String, List<Subtask>> entry : plan.getSubtasks().entrySet()) {
             JobVertex vertex = jobGraph.getVertex(entry.getKey());

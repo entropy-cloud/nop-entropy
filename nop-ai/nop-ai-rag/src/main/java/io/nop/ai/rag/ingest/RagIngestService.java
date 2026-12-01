@@ -21,7 +21,12 @@ import static io.nop.ai.rag.NopAiRagErrors.ARG_DOC_ID;
 /**
  * K3 RAG 摄取服务：文档 → splitter 切分 → IEmbeddingModel 批量嵌入 → IVectorStore 存储。
  * 每个 chunk 的 Metadata 记录 docId / chunkIndex / content（检索命中后回传来源）。
+ *
+ * @deprecated 平台 KB/RAG 产品面已废弃；公司业务文档知识库归 {@code nop-app-kms} 所有。
+ *             边界权威见 {@code ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md}。
+ *             通用 SPI（IEmbeddingModel / IVectorStore）与文档解析原语继续保留。
  */
+@Deprecated(forRemoval = true)
 @Singleton
 public class RagIngestService {
     private static final int DEFAULT_CHUNK_SIZE = 512;

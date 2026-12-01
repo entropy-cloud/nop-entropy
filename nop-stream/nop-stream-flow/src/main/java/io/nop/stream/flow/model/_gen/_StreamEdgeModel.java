@@ -10,7 +10,13 @@ import io.nop.commons.util.ClassHelper;
 // tell cpd to start ignoring code - CPD-OFF
 /**
  * generate from /nop/schema/stream/stream.xdef <p>
- * 
+ * WI7（graph-ir roadmap）：schema 引用 <schemas>/<schema id> 注册表 entry——
+ * 可选声明；声明后与相邻边（同顶点的另一侧）在构建期做字段兼容性校验
+ * 「有 schema 才校验」（StreamEdgeSchemaValidator，typed fail-fast 带定位）；
+ * 不入 IR 执行面（校验期关注点，非运行时数据）；校验在 DSL 构建面（xdef 解析后的
+ * bean model 可得处）执行，按原始声明边配对——keyBy 摊平派生边不参与校验面。
+ * 演进约束：若未来 schema 声明参与状态布局推导（如按边 schema 生成 valueSchema），
+ * 则升格为结构面，必须进入 GraphIRFingerprint hash face 并升位 ir-fp 版本。
  */
 @SuppressWarnings({"PMD.UselessOverridingMethod","PMD.UnusedLocalVariable",
     "PMD.UnnecessaryFullyQualifiedName","PMD.EmptyControlStatement","java:S116","java:S101","java:S1128","java:S1161"})
@@ -85,6 +91,13 @@ public abstract class _StreamEdgeModel extends io.nop.core.resource.component.Ab
      * 
      */
     private java.lang.Integer _receiveWindow ;
+    
+    /**
+     *  
+     * xml name: schema
+     * 
+     */
+    private java.lang.String _schema ;
     
     /**
      *  
@@ -285,6 +298,25 @@ public abstract class _StreamEdgeModel extends io.nop.core.resource.component.Ab
     
     /**
      * 
+     * xml name: schema
+     *  
+     */
+    
+    public java.lang.String getSchema(){
+      return _schema;
+    }
+
+    
+    public void setSchema(java.lang.String value){
+        checkAllowChange();
+        
+        this._schema = value;
+           
+    }
+
+    
+    /**
+     * 
      * xml name: to
      *  
      */
@@ -327,6 +359,7 @@ public abstract class _StreamEdgeModel extends io.nop.core.resource.component.Ab
         out.putNotNull("partition",this.getPartition());
         out.putNotNull("queueCapacity",this.getQueueCapacity());
         out.putNotNull("receiveWindow",this.getReceiveWindow());
+        out.putNotNull("schema",this.getSchema());
         out.putNotNull("to",this.getTo());
     }
 
@@ -349,6 +382,7 @@ public abstract class _StreamEdgeModel extends io.nop.core.resource.component.Ab
         instance.setPartition(this.getPartition());
         instance.setQueueCapacity(this.getQueueCapacity());
         instance.setReceiveWindow(this.getReceiveWindow());
+        instance.setSchema(this.getSchema());
         instance.setTo(this.getTo());
     }
 

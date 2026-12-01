@@ -52,9 +52,9 @@ class TestGitIocBeans {
 
     @Test
     void factoryBeanMaterializesWithConfigProperties() {
-        assertTrue(container.containsBean("gitIocFactory"),
-                "git-ioc.beans.xml must define the gitIocFactory bean");
-        Object bean = container.getBean("gitIocFactory");
+        assertTrue(container.containsBean("nopGitIocFactory"),
+                "git-ioc.beans.xml must define the nopGitIocFactory bean");
+        Object bean = container.getBean("nopGitIocFactory");
         assertTrue(bean instanceof GitIocFactory, "bean must be a GitIocFactory");
         assertEquals("master", ((GitIocFactory) bean).getDefaultBranch(),
                 "config property defaultBranch must be injected");
@@ -64,7 +64,7 @@ class TestGitIocBeans {
 
     @Test
     void factoryProducesWorkingRepositoryService(@TempDir Path dir) throws Exception {
-        GitIocFactory factory = (GitIocFactory) container.getBean("gitIocFactory");
+        GitIocFactory factory = (GitIocFactory) container.getBean("nopGitIocFactory");
         IGitRepositoryService svc = factory.initRepository(dir.toFile());
         try {
             Files.writeString(dir.resolve("f.txt"), "x\n");
@@ -87,7 +87,7 @@ class TestGitIocBeans {
         Files.createDirectories(dir.resolve("config"));
         Files.writeString(dir.resolve("config/policy.yaml"),
                 "mode: enforce\noperations:\n  deny: [add]\naudit_log: audit.log\n");
-        GitIocFactory factory = (GitIocFactory) container.getBean("gitIocFactory");
+        GitIocFactory factory = (GitIocFactory) container.getBean("nopGitIocFactory");
         factory.setPolicyPath("config/policy.yaml");
         IGitRepositoryService svc = factory.initRepository(dir.toFile());
         try {

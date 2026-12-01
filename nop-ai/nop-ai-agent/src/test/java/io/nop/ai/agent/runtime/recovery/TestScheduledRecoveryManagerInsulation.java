@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
@@ -192,8 +193,9 @@ public class TestScheduledRecoveryManagerInsulation {
         assertTrue(warnCount() >= expectedMinimum, message);
     }
 
+    /** Snapshot before streaming: the scan task appends to this list concurrently. */
     private long warnCount() {
-        return logAppender.list.stream()
+        return new ArrayList<>(logAppender.list).stream()
                 .filter(e -> e.getFormattedMessage().contains("periodic scan failed"))
                 .count();
     }

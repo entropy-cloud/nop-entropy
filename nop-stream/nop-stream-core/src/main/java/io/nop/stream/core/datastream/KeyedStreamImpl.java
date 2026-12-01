@@ -58,6 +58,25 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
         this.parentStream = null;
     }
 
+    /**
+     * WI6 S-E2: keyed view ctor carrying the IR face — no node of its own; the
+     * next operator's incoming edge carries the HASH partitioning bound to the
+     * key-selector ref.
+     */
+    public KeyedStreamImpl(
+            StreamExecutionEnvironment environment,
+            Transformation<T> transformation,
+            KeySelector<T, KEY> keySelector,
+            String irUpstreamNodeId,
+            io.nop.stream.core.model.graph.EdgePartitioning irPartitioning,
+            io.nop.commons.partition.IPartitioner<?> irPartitioner) {
+        super(environment, transformation, null, irUpstreamNodeId, irPartitioning,
+                new java.util.concurrent.atomic.AtomicInteger(environment.getParallelism()),
+                irPartitioner);
+        this.keySelector = keySelector;
+        this.parentStream = null;
+    }
+
     public KeyedStreamImpl(DataStream<T> parentStream, KeySelector<T, KEY> keySelector) {
         super(parentStream instanceof DataStreamImpl ? ((DataStreamImpl<T>) parentStream).getEnvironment() : null,
               parentStream instanceof DataStreamImpl ? ((DataStreamImpl<T>) parentStream).getTransformation() : null);
@@ -91,6 +110,12 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
             return this;
         }
         super.setParallelism(parallelism);
+        // WI6 S-E2: a keyBy-declared parallelism retargets the partition vertex —
+        // the legacy compile propagated it to the consuming operator, so the next
+        // emitted node carries it (irNodeId is null on the keyed view)
+        if (irDeclaredParallelism != null) {
+            irDeclaredParallelism.set(parallelism);
+        }
         return this;
     }
 

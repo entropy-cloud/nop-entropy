@@ -167,7 +167,7 @@
           class="io.nop.biz.download.DownloadTempReconciler"
           ioc:default="true"/>
 
-    <bean id="defaultWorkExecutor"
+    <bean id="nopDefaultWorkExecutor"
           class="io.nop.biz.service.DefaultWorkExecutor"
           ioc:default="true"/>
 

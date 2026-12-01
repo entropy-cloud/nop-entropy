@@ -66,9 +66,15 @@ public class InMemoryClusterRegistry implements ClusterRegistry {
 
     @Override
     public void registerNode(String nodeId, String endpoint, int capacity) {
+        registerNode(nodeId, endpoint, capacity, "");
+    }
+
+    @Override
+    public void registerNode(String nodeId, String endpoint, int capacity, String instanceId) {
         synchronized (nodes) {
             long now = CoreMetrics.currentTimeMillis();
             NodeInfo info = new NodeInfo(nodeId, endpoint, capacity, now, now);
+            info.setInstanceId(instanceId);
             nodes.put(nodeId, info);
             // Default lease = registry TTL; renewLease overrides with the per-renewal timeout.
             leaseStartTimes.put(nodeId, now);
@@ -79,6 +85,11 @@ public class InMemoryClusterRegistry implements ClusterRegistry {
 
     @Override
     public boolean renewLease(String nodeId, long leaseTimeoutMs) {
+        return renewLease(nodeId, leaseTimeoutMs, "");
+    }
+
+    @Override
+    public boolean renewLease(String nodeId, long leaseTimeoutMs, String instanceId) {
         synchronized (nodes) {
             if (!nodes.containsKey(nodeId)) {
                 return false;
@@ -91,6 +102,10 @@ public class InMemoryClusterRegistry implements ClusterRegistry {
             NodeInfo info = nodes.get(nodeId);
             if (info != null) {
                 info.setLastHeartbeatAt(now);
+                // WI6 节点替换恢复：最新实例 id 随续租持久化
+                if (instanceId != null && !instanceId.isEmpty()) {
+                    info.setInstanceId(instanceId);
+                }
             }
             return true;
         }

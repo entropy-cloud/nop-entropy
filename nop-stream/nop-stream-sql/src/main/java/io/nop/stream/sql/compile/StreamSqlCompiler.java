@@ -141,6 +141,17 @@ public final class StreamSqlCompiler {
     public static String compile(SourceLocation loc, String sql, Map<String, String> schema,
                                  String sinkBean, StreamEmitMode emit,
                                  Map<String, Long> fieldLateness) {
+        return compileNode(loc, sql, schema, sinkBean, emit, fieldLateness).xml();
+    }
+
+    /**
+     * WI9 (graph-ir roadmap): node-form compilation — the compiler product is the
+     * XNode declaration tree itself; no XML-text round trip. The legacy String form
+     * delegates to this method (test-facing convenience only).
+     */
+    public static XNode compileNode(SourceLocation loc, String sql, Map<String, String> schema,
+                                    String sinkBean, StreamEmitMode emit,
+                                    Map<String, Long> fieldLateness) {
         if (sql == null || sql.trim().isEmpty()) {
             throw CompileErrors.invalidArg("SQL text is blank");
         }
@@ -205,7 +216,7 @@ public final class StreamSqlCompiler {
         edges.forEach(edgesNode::appendChild);
         stream.appendChild(edgesNode);
 
-        return stream.xml();
+        return stream;
     }
 
     /**
@@ -220,6 +231,16 @@ public final class StreamSqlCompiler {
     public static String compileTransform(SourceLocation loc, String sql,
                                           Map<String, String> schema, StreamEmitMode emit,
                                           Map<String, Long> fieldLateness) {
+        return compileTransformNode(loc, sql, schema, emit, fieldLateness).xml();
+    }
+
+    /**
+     * WI9: node-form fragment compilation (see {@link #compileNode}) — the product
+     * XNode feeds the expand/splice paths directly (no XML-text round trip).
+     */
+    public static XNode compileTransformNode(SourceLocation loc, String sql,
+                                             Map<String, String> schema, StreamEmitMode emit,
+                                             Map<String, Long> fieldLateness) {
         if (sql == null || sql.trim().isEmpty()) {
             throw CompileErrors.invalidArg("SQL text is blank");
         }
@@ -285,7 +306,7 @@ public final class StreamSqlCompiler {
         edges.forEach(edgesNode::appendChild);
         stream.appendChild(edgesNode);
 
-        return stream.xml();
+        return stream;
     }
 
     // ----------------------------------------------------------------
@@ -490,7 +511,12 @@ public final class StreamSqlCompiler {
         return null;
     }
 
-    /** WI26: unified window declaration carried from the pseudo-table source. */
+    /**
+     * WI26: unified window declaration carried from the pseudo-table source.
+     * 同名类消歧（RF-4）：本类是 SQL 编译期局部 DTO；声明形态见
+     * {@code io.nop.stream.core.model.graph.WindowSpec}，运行时构建形态见
+     * {@code io.nop.stream.core.operators.WindowSpec}。
+     */
     static class WindowSpec {
         final String kind;
         final String tableName;

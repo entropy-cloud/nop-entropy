@@ -54,7 +54,7 @@ class TestRemoteDataExchange {
         // AR-12 (plan 2026-09-04-1326-3): legal segments pass through unchanged — the
         // assembled topic is byte-for-byte the legacy format.
         String topic = StreamTopicNaming.buildTopic("job-1", "edge-1", 0, 1);
-        assertEquals("nop-stream.job-1.edge-1.0.1", topic);
+        assertEquals("nop-stream.data.job-1.edge-1.0.1", topic);
     }
 
     @Test
@@ -64,7 +64,7 @@ class TestRemoteDataExchange {
         // deterministic hash of the ORIGINAL segment (disambiguation), so the result is
         // transport-legal and stable across JVMs (producers and consumers converge).
         String topic = StreamTopicNaming.buildTopic("job-1", "src->tgt", 0, 1);
-        assertEquals("nop-stream.job-1.src--tgt.h8708a3ca.0.1", topic);
+        assertEquals("nop-stream.data.job-1.src--tgt.h8708a3ca.0.1", topic);
         assertTrue(topic.matches("[a-zA-Z0-9._-]+"), "sanitized topic is transport-legal");
     }
 
@@ -194,11 +194,15 @@ class TestRemoteDataExchange {
         RemoteInputChannel consumer = new RemoteInputChannel(
                 messageService, topic, 2L);
 
-        // Producer sends with wrong fencing token
+        // Producer sends with wrong fencing token. WI6 gating fix: a BELOW-epoch
+        // data envelope is recovery replay and IS delivered — the discard face
+        // must use an ABOVE-expected epoch (stale live producer from an older
+        // generation is below; a higher epoch means the consumer is behind, a
+        // coordinator/assignment bug, and stays fenced).
         TypeRegistry typeRegistry = new TypeRegistry();
         typeRegistry.register("edge-1", String.class.getName());
         RemoteResultPartition staleProducer = new RemoteResultPartition(
-                messageService, topic, typeRegistry, "edge-1", 1L);
+                messageService, topic, typeRegistry, "edge-1", 3L);
 
         try {
             staleProducer.write(new StreamRecord<>("stale"));

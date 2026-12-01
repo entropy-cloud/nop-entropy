@@ -1,3 +1,5 @@
+# @deprecated 平台 KB/RAG 产品面已废弃（人类可读提示，非机器信号）。
+# 公司业务文档知识库归 nop-app-kms；边界权威见 ai-dev/design/nop-ai/05-kb-boundary-and-deprecation.md。
 template: |
   You are an expert at information retrieval and search optimization.
   Your task is to generate {number} different versions of the given query.

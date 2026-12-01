@@ -18,6 +18,7 @@ import io.nop.stream.flow.model.StreamCepModel;
 import io.nop.stream.flow.model.StreamCustomModel;
 import io.nop.stream.flow.model.StreamEdgeModel;
 import io.nop.stream.flow.model.StreamModel;
+import io.nop.stream.flow.model.StreamParamModel;
 import io.nop.stream.flow.model.StreamProcessModel;
 import io.nop.stream.flow.model.StreamSinkModel;
 import io.nop.stream.flow.model.StreamSourceModel;
@@ -204,6 +205,8 @@ public final class StreamModelLinter {
                         CODE_NOT_IMPLEMENTED, "<sink> <params> has no execution consumer "
                                 + " (WI15 adjudication: maintained rejection — see the builder message for the rationale)"));
             }
+            // DA-F5b: <param type> zero-consumption face (untyped param maps everywhere).
+            scanParamTypes("sink " + t.getId(), s.getParams(), report);
             if (s.getMaxParallelism() > 0) {
                 report.add(ValidationIssue.warning(LAYER_LINT, "sink " + t.getId(),
                         CODE_NOT_IMPLEMENTED, "sink maxParallelism has no execution consumer "
@@ -234,6 +237,11 @@ public final class StreamModelLinter {
             report.add(ValidationIssue.warning(LAYER_LINT, target, CODE_NOT_IMPLEMENTED,
                     "<source> <params> has no execution consumer"));
         }
+        // DA-F5b (plan 2026-11-29-3): <param type> is a zero-consumption face —
+        // params flow as untyped (name -> defaultValue) maps on every execution
+        // path; a declared type is silently dropped (same discipline as
+        // <outputType>/<inputType>).
+        scanParamTypes(target, t.getParams(), report);
         if (t.getMaxParallelism() > 0) {
             report.add(ValidationIssue.warning(LAYER_LINT, target, CODE_NOT_IMPLEMENTED,
                     "source maxParallelism has no execution consumer"));
@@ -245,6 +253,20 @@ public final class StreamModelLinter {
         // WI15 (plan 2361): the consistencyCapability rule LEFT the linter — see the
         // sink-side note (builder-side declared-fidelity validation; linter has no
         // bean access).
+    }
+
+    private void scanParamTypes(String target, java.util.List<StreamParamModel> params,
+                                StreamConfValidationReport report) {
+        if (params == null)
+            return;
+        for (StreamParamModel param : params) {
+            if (param.getType() != null) {
+                report.add(ValidationIssue.warning(LAYER_LINT, target, CODE_NOT_IMPLEMENTED,
+                        "<param name=" + param.getName() + "> declares type='" + param.getType()
+                                + "' — <param type> has no execution consumer (params flow as "
+                                + "untyped name/defaultValue maps); the declaration is dropped"));
+            }
+        }
     }
 
     private void scanEdge(StreamEdgeModel e, StreamConfValidationReport report) {

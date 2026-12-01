@@ -22,8 +22,7 @@ import io.nop.stream.core.streamrecord.watermark.WatermarkStatus;
  * {@code InputGate}, and barrier alignment is driven by the gate before this operator
  * sees the barrier.
  *
- * <p>Stateless and side-effect free: subtasks share one instance via
- * {@link #copyForSubtask()}.
+ * <p>Stateless and side-effect free: subtasks share one instance (shareable).
  *
  * @param <T> the element type
  */
@@ -31,11 +30,6 @@ public class StreamUnionOperator<T> extends AbstractStreamOperator<T>
         implements OneInputStreamOperator<T, T> {
 
     private static final long serialVersionUID = 1L;
-
-    @Override
-    public StreamUnionOperator<T> copyForSubtask() {
-        return this;
-    }
 
     @Override
     public boolean isShareable() {

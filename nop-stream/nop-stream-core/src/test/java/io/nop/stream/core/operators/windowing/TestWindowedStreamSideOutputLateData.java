@@ -126,12 +126,7 @@ public class TestWindowedStreamSideOutputLateData {
                         (TypeInformation<KeyValue>) UnknownTypeInformation.INSTANCE,
                         new TimestampsAndWatermarksOperator<>(strategy, 0));
 
-        DataStreamImpl<KeyValue> timestampedImpl = (DataStreamImpl<KeyValue>) timestamped;
-
-        KeyedStream<KeyValue, String> keyed = new KeyedStreamImpl<>(
-                timestampedImpl.getEnvironment(),
-                timestampedImpl.getTransformation(),
-                (KeySelector<KeyValue, String>) KeyValue::getKey);
+        KeyedStream<KeyValue, String> keyed = timestamped.keyBy(KeyValue::getKey);
 
         StreamComponents components = new StreamComponents();
         components.setWindowOperatorFactory(new WindowOperatorFactoryImpl());

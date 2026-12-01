@@ -22,9 +22,21 @@ import java.util.concurrent.atomic.AtomicInteger;
  * semantics) are asserted by {@code TestWi17SyncReplacementPatternE2E}.
  */
 public class Wi17SyncExternalCallFunction
-        extends io.nop.stream.core.common.functions.ProcessFunction<String, String> {
+        extends io.nop.stream.core.common.functions.ProcessFunction<String, String>
+        implements io.nop.stream.core.common.functions.PerSubtaskFactory<Wi17SyncExternalCallFunction> {
 
     private static final long serialVersionUID = 1L;
+
+    /**
+     * WI5 contract (caught by the assembly fail-closed gate during the WI6 S-E2
+     * migration): the bounded-capacity gate, external client and executor are
+     * per-instance state — each subtask assembles a fresh instance instead of
+     * sharing one RichFunction's RuntimeContext.
+     */
+    @Override
+    public Wi17SyncExternalCallFunction forSubtask(io.nop.stream.core.assembly.SubtaskCtx ctx) {
+        return new Wi17SyncExternalCallFunction();
+    }
 
     public static final int CAPACITY = 2;
     public static final AtomicInteger IN_FLIGHT = new AtomicInteger();

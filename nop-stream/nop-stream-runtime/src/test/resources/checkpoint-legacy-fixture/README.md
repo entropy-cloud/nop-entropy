@@ -24,3 +24,23 @@ epoch manifest 结构零变更——存量 checkpoint 必须能被新代码 rest
 
 - `storage/` — LocalFileCheckpointStorage 布局：`storage/<jobId>/<pipelineId>/<epochId>.epoch`
   （manifest）与同族 checkpoint 数据文件。
+
+## 2026-11-27 再生记录（WI4/WI6 身份迁移，graph-ir roadmap）
+
+本 fixture 于 WI6 S-E2 收敛期显式再生。存储序列化格式零变更——变化仅是 epoch manifest
+的 taskSnapshots 顶点键：旧 fixture 以 legacy 生成链名（`vertex-<hash>`）为键，IR 驱动
+执行路径以 IR node id（`paced-source`/`Reduce` 等语义名）为键（WI4 身份契约 #7：IR
+顶点键即 node id）。兼容窗口：SerDe v1 双读保留，旧 manifest 仍可反序列化，但恢复
+顶点匹配按当前执行面键空间进行——旧键空间 fixture 与 IR 面不再可配（WI4 迁移清单
+裁定的身份切换，非格式破坏）。另：生成器 gated source 的批后等待循环补了邮箱排水
+（心跳哨兵），与 singlePass 形态一致——阻塞式等待会令 barrier 无法注入（2026-11-27
+实测死锁）。
+
+## 2026-11-28 再生记录（WI4 身份无关性收口，graph-ir roadmap）
+
+本 fixture 于 WI4 重开契约收口期再次显式再生。存储序列化格式仍零变更——变化两类：
+1. hashFaceVersion ir-fp-2 → ir-fp-4（ir-fp-3 patterns/结构参数投影 + ir-fp-4 join
+   键表达式入 join 结构白名单，CLASSIFICATION_VERSION=2）；
+2. IR 节点身份改为「基名 + 上游节点 id 血缘」确定性派生（WI4 身份插入无关性契约），
+   顶点键与 IR 指纹随之变化。再生开关扩展：除 `-Dnop.stream.test.fixture.regenerate=true`
+   外支持等价环境变量与 `REGENERATE` marker 文件（nop-ib 常驻服务不透传 -D/环境变量）。

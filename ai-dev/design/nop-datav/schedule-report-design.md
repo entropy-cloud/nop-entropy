@@ -1,8 +1,6 @@
 # nop-datav 定时报告与告警设计 (D5)
 
 > Status: **final** — D5-1（定时报告）+ D5-2（轻量告警）+ IM 渠道通知接入 + stuck-task 周期恢复最终结论。
-> Last Updated: 2026-08-14
-> Owner plans: `ai-dev/plans/nop-datav/2026-08-10-1230-1-scheduled-report-generation-and-delivery.md`、`ai-dev/plans/nop-datav/2026-08-10-1230-2-lightweight-alert-threshold-rearm-notification.md`、`ai-dev/plans/nop-datav/2026-08-14-0937-1-im-channel-notification-integration.md`、`ai-dev/plans/nop-datav/2026-08-14-1510-1-periodic-stuck-task-recovery-scanner.md`
 
 本文档为 D5-1 定时报告 + D5-2 轻量告警的设计契约（最终结论，非 Proposed vs Current 形式）。D5-1 章节覆盖通知 provider 裁定、渲染时机、调度集成、实体契约、grace 语义、权限矩阵、模板渲染机制、取数契约、被拒方案及理由；D5-2 章节覆盖告警标量聚合、状态机、rearm、告警通知变体、告警状态独立实体、面板容错、权限矩阵；§25 覆盖交付/导出记录的 stuck-task 周期恢复。
 
@@ -260,7 +258,7 @@ IM 渠道**仅发送文本/Markdown 通知**（报告摘要：reportName/dashboa
 
 ---
 
-## 12b. 报告异步提交事务边界（AR-2，plan `2026-08-15-2146-2` Phase 2）
+## 12b. 报告异步提交事务边界
 
 **裁定**：`ReportDeliveryExecutor.execute` 的 worker 提交与导出路径对称——事务上下文内
 （`triggerReportNow` 为 @BizMutation，经 GraphQL 事务装饰器持 REQUIRED 事务）经
@@ -278,7 +276,7 @@ graphQLEngine mutation 真实事务路径 E2E）。
 
 ---
 
-## 12c. 告警通知事务边界（P1-06，plan `2026-08-15-2146-2` Phase 3，裁定主案 (a)）
+## 12c. 告警通知事务边界
 
 **缺陷**：`evaluateAlertNow`（@BizMutation，user 可调）链路内 `AlertEvaluator.evaluate` 的
 `sendAlertNotification` 同步 SMTP/IM 远程发送（典型 30-60s 超时）+ 多次状态写全程运行在数据库
@@ -561,7 +559,7 @@ dict `datav/alert-operator`（string）：gt/gte/lt/lte/eq/neq/between。
 
 **裁定**：新增 `NopDatavStuckTaskScanner` 普通 IoC bean（`ioc:default=true`），`@Inject @Nullable IJobScheduler` + `@PostConstruct` 注册固定间隔 job（`TriggerSpec.setRepeatInterval`，间隔 `nop.datav.stuck-scan.interval-minutes` 默认 10 min，jobName=`nop-datav-stuck-task-scan`，beanMethod invoker），周期调用 `scanStuck()`——读 `nop.datav.stuck-scan.timeout-minutes`（默认 60 min）并委托 `NopDatavReportDeliveryRecovery.scanStuck(int)` 与 `NopDatavExportTaskRecovery.scanStuck(int)`，仅标记 status ∈ {PENDING, RUNNING} 且时间基准超过阈值的记录为 FAILED（reason=`stuck beyond timeout threshold (Xm)`）。配置开关 `nop.datav.stuck-scan.enabled`（默认 true）。
 
-**解决的 gap**：throwable-sweep（plan `2026-08-14-1452-1`）把交付/导出执行体的 `catch (Throwable)` 收窄为 `catch (Exception)` 后，JVM Error（OOM/StackOverflow）传播出 `GlobalExecutors.globalWorker()` worker 线程致其死亡，但进程存活（线程池可建新线程）——该记录停留在 RUNNING/PENDING 直到下次进程重启才被 `@PostConstruct` 全量恢复。周期扫描把 stuck 窗口从「直到重启」（可达数天）收敛到有界时间窗口（阈值 + 间隔，最坏 ≈ timeout + interval）。
+**解决的 gap**：throwable-sweep 把交付/导出执行体的 `catch (Throwable)` 收窄为 `catch (Exception)` 后，JVM Error（OOM/StackOverflow）传播出 `GlobalExecutors.globalWorker()` worker 线程致其死亡，但进程存活（线程池可建新线程）——该记录停留在 RUNNING/PENDING 直到下次进程重启才被 `@PostConstruct` 全量恢复。周期扫描把 stuck 窗口从「直到重启」（可达数天）收敛到有界时间窗口（阈值 + 间隔，最坏 ≈ timeout + interval）。
 
 **时间基准字段裁定：交付用 `startTime`、导出用 `createTime`**（实体时间字段不一致）：
 - `NopDatavReportDelivery` 有 `startTime`（执行开始时刻，PENDING 插入时即写入）——stuck 判定精确。
@@ -574,7 +572,7 @@ dict `datav/alert-operator`（string）：gt/gte/lt/lte/eq/neq/between。
 
 **与 Dim14-01 per-request 拒绝的关系**：Dim14-01 拒绝的是「请求路径无阈值全量恢复」（会把所有用户/同用户的在途任务误标 FAILED）。周期扫描以时间阈值区分「真正 stuck」与「正常在途」，不受该裁定约束；阈值内记录不动是 ①–④ 边界测试的硬契约。
 
-**与 deferred retry plan 的正交性**：retry plan（`2026-08-14-1510-2`，当前 blocked）处理 FAILED 终态记录的重新投递；本节处理 stuck 非终态记录的终态化。两者组合语义：stuck →（扫描）FAILED →（未来 retry）重投。
+**与 deferred retry 的正交性**：deferred retry 能力（FAILED 终态记录的重新投递）尚未落地；本节处理 stuck 非终态记录的终态化。两者组合语义：stuck →（扫描）FAILED →（未来 retry）重投。
 
 **慢执行竞态裁定（良性，已接受）**：若记录合法执行超过阈值（如超大看板导出），扫描在阈值到达时标 FAILED，但 worker 线程仍在运行；worker 最终完成写 SUCCEEDED 时覆盖扫描的 FAILED——交付场景这是**正确终态**（报告确实送达，文件已完整生成），扫描的 FAILED 是被 worker 修正的假阳性。审计轨迹丢失该次扫描干预记录，但终态正确。不做 worker 写前状态校验（sticky-FAILED）：仅在 retry plan 落地后（FAILED 触发重试 → 可能重复送达）才成为必要，届时作为该 plan 的前置项处理（watch-only residual）。
 
@@ -583,7 +581,7 @@ dict `datav/alert-operator`（string）：gt/gte/lt/lte/eq/neq/between。
 | 方案 | 拒用理由 | 分类 |
 |------|----------|------|
 | per-request 恢复（无阈值） | Dim14-01 已拒绝：误杀所有在途记录 | 已拒（audit 裁定） |
-| stuck 记录自动重投（FAILED → re-queue） | 依赖 retry 能力（deferred plan `2026-08-14-1510-2`）或手动；与重启恢复语义一致仅标 FAILED | deferred（successor: retry plan） |
+| stuck 记录自动重投（FAILED → re-queue） | 依赖 deferred retry 能力或手动；与重启恢复语义一致仅标 FAILED | deferred |
 | sticky-FAILED worker 写前校验 | 仅 retry 落地后必要（防重复送达）；当前竞态良性（终态正确） | watch-only residual |
 | 告警记录纳入 stuck 扫描 | `NopDatavAlertState` 每次 cron tick 同步即时写回，无独立长期 RUNNING 执行体记录，不适用 | 已拒（不适用） |
 | 由 interval-minutes 合成 cron 表达式触发 | `TriggerSpec.setRepeatInterval` 固定间隔已满足需求且更简单；cron 表达式合成引入解析/校验复杂度无收益 | 已拒（简化） |
@@ -592,7 +590,6 @@ dict `datav/alert-operator`（string）：gt/gte/lt/lte/eq/neq/between。
 
 ## 26. 删除联动停用与即时注销
 
-> 来源：plan `ai-dev/plans/nop-datav/2026-08-14-2020-1-dashboard-screen-delete-cascade-lifecycle.md`（D3 裁定 + Gap #3 修复结论落地）。
 
 ### 调度消费者停用语义裁定（D3）
 

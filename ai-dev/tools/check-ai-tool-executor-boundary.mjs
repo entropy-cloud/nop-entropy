@@ -36,7 +36,7 @@ const FIXTURES = join(import.meta.dirname, 'fixtures', 'gate4');
 
 const ABSTRACT_EXCLUDED = 'io.nop.ai.agent.tool.AbstractMemoryToolExecutor';
 
-/** I0 §3.3 目标集表（31 实例）。markers：任一出现即「声明成立」；memory 面 = 无外部 IO。 */
+/** I0 §3.3 目标集表（34 实例）。markers：任一出现即「声明成立」；memory 面 = 无外部 IO。 */
 const EXECUTORS = [
     // ---- agent 模块：内存/会话面（9 直接 + 3 间接） ----
     { fqcn: 'io.nop.ai.agent.tool.CallAgentExecutor', surface: 'memory',
@@ -57,6 +57,10 @@ const EXECUTORS = [
         file: 'nop-ai/nop-ai-agent/src/main/java/io/nop/ai/agent/tool/TeamTaskUpdateExecutor.java' },
     { fqcn: 'io.nop.ai.agent.tool.ReadSpillExecutor', surface: 'memory',
         file: 'nop-ai/nop-ai-agent/src/main/java/io/nop/ai/agent/tool/ReadSpillExecutor.java' },
+    { fqcn: 'io.nop.ai.agent.tool.TaskOutputExecutor', surface: 'memory',
+        file: 'nop-ai/nop-ai-agent/src/main/java/io/nop/ai/agent/tool/TaskOutputExecutor.java' },
+    { fqcn: 'io.nop.ai.agent.tool.TaskStopExecutor', surface: 'memory',
+        file: 'nop-ai/nop-ai-agent/src/main/java/io/nop/ai/agent/tool/TaskStopExecutor.java' },
     { fqcn: 'io.nop.ai.agent.tool.ReadMemoryExecutor', surface: 'memory',
         file: 'nop-ai/nop-ai-agent/src/main/java/io/nop/ai/agent/tool/ReadMemoryExecutor.java' },
     { fqcn: 'io.nop.ai.agent.tool.WriteMemoryExecutor', surface: 'memory',
@@ -81,6 +85,8 @@ const EXECUTORS = [
         file: 'nop-ai/nop-ai-toolkit/src/main/java/io/nop/ai/toolkit/tools/GraphqlQueryExecutor.java' },
     { fqcn: 'io.nop.ai.toolkit.tools.HttpRequestExecutor', surface: 'network',
         file: 'nop-ai/nop-ai-toolkit/src/main/java/io/nop/ai/toolkit/tools/HttpRequestExecutor.java' },
+    { fqcn: 'io.nop.ai.toolkit.tools.JqToolExecutor', surface: 'memory',
+        file: 'nop-ai/nop-ai-toolkit/src/main/java/io/nop/ai/toolkit/tools/JqToolExecutor.java' },
     { fqcn: 'io.nop.ai.toolkit.tools.ListDirectoryExecutor', surface: 'file',
         file: 'nop-ai/nop-ai-toolkit/src/main/java/io/nop/ai/toolkit/tools/ListDirectoryExecutor.java' },
     { fqcn: 'io.nop.ai.toolkit.tools.MoveFileExecutor', surface: 'file',

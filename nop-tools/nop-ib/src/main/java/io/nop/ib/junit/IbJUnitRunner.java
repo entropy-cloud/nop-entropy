@@ -40,6 +40,10 @@ public class IbJUnitRunner {
     /** worker protocol lines are prefixed to survive test-code stdout logging */
     public static final String PROTOCOL_PREFIX = "@@NOP-IB@@";
 
+    /** service-level --force-save switch; per-class reset restores this baseline. */
+    static final String INITIAL_FORCE_SAVE =
+            System.getProperty("nop.autotest.force-save-output", "false");
+
     /**
      * JUnit tags excluded at discovery (defect 27): mirrors surefire's
      * &lt;excludedGroups&gt; (zeebe excludes performance/randomized/slow/... via
@@ -118,6 +122,18 @@ public class IbJUnitRunner {
             for (String cls : classes) {
                 boolean found = discovered.stream()
                         .anyMatch(d -> d.equals(cls) || d.startsWith(cls + "$") || cls.startsWith(d + "$"));
+                // surefire excludedGroups (e.g. @Tag("perf")) filter the class out
+                // of the discovery plan entirely; such a class is not "missing" —
+                // it is intentionally not executed. Verify the class is on the
+                // test classpath instead of reporting a phantom missing class.
+                if (!found) {
+                    try {
+                        Class.forName(cls, false, IbJUnitRunner.class.getClassLoader());
+                        found = true;
+                    } catch (Throwable ignored) {
+                        // genuinely absent from the classpath
+                    }
+                }
                 if (!found)
                     missing.add(cls);
             }
@@ -125,28 +141,43 @@ public class IbJUnitRunner {
             long[] counts = new long[3]; // tests, failures, skipped
             List<Map<String, String>> failures = new ArrayList<>();
             long start = System.currentTimeMillis();
-            launcher.execute(builder.build(), new TestExecutionListener() {
-                @Override
-                public void executionFinished(TestIdentifier id, TestExecutionResult r) {
-                    if (!id.isTest())
-                        return;
-                    synchronized (counts) {
-                        counts[0]++;
-                        if (r.getStatus() == TestExecutionResult.Status.FAILED) {
-                            counts[1]++;
-                            Throwable t = r.getThrowable().orElse(null);
-                            Map<String, String> f = new LinkedHashMap<>();
-                            f.put("class", parentClassOf(id));
-                            f.put("method", id.getDisplayName());
-                            f.put("type", t == null ? "java.lang.AssertionError" : t.getClass().getName());
-                            f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
-                            failures.add(f);
-                        } else if (r.getStatus() == TestExecutionResult.Status.ABORTED) {
-                            counts[2]++;
+            // Differential rerun executes all classes in one fresh JVM; without
+            // per-class reset hooks, Nop's global config/VFS state leaks across
+            // classes (e.g. @NopTestProperty delta layer never applied when the
+            // platform is already initialized). Mirror the worker loop here.
+            List<Class<?>> resetters = loadResetters(System.getProperty("nop.ib.resetters", ""));
+            for (String cls : classes) {
+                for (Class<?> r : resetters)
+                    invokeReset(r, "resetBefore", cls);
+                LauncherDiscoveryRequestBuilder one = LauncherDiscoveryRequestBuilder.request()
+                        .selectors(DiscoverySelectors.selectClass(cls));
+                applyExcludedTagFilter(one);
+                launcher.execute(one.build(), new TestExecutionListener() {
+                    @Override
+                    public void executionFinished(TestIdentifier id, TestExecutionResult r) {
+                        if (!id.isTest())
+                            return;
+                        synchronized (counts) {
+                            counts[0]++;
+                            if (r.getStatus() == TestExecutionResult.Status.FAILED) {
+                                counts[1]++;
+                                Throwable t = r.getThrowable().orElse(null);
+                                Map<String, String> f = new LinkedHashMap<>();
+                                f.put("class", parentClassOf(id));
+                                f.put("method", id.getDisplayName());
+                                f.put("type", t == null ? "java.lang.AssertionError" : t.getClass().getName());
+                                f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
+                                f.put("stackTrace", stackTraceOf(t));
+                                failures.add(f);
+                            } else if (r.getStatus() == TestExecutionResult.Status.ABORTED) {
+                                counts[2]++;
+                            }
                         }
                     }
-                }
-            });
+                });
+                for (Class<?> r : resetters)
+                    invokeReset(r, "resetAfter", cls);
+            }
             long elapsed = System.currentTimeMillis() - start;
 
             Map<String, Object> result = new LinkedHashMap<>();
@@ -175,6 +206,7 @@ public class IbJUnitRunner {
             if (cause != null)
                 msg = msg + " / caused by " + cause;
             f.put("message", msg.length() > 2000 ? msg.substring(0, 2000) : msg);
+            f.put("stackTrace", stackTraceOf(t));
             failures.add(f);
             result.put("failed", failures);
             Files.writeString(resultFile, toJson(result), StandardCharsets.UTF_8);
@@ -242,6 +274,7 @@ public class IbJUnitRunner {
                 if (cause != null)
                     msg = msg + " / caused by " + cause;
                 f.put("message", msg.length() > 2000 ? msg.substring(0, 2000) : msg);
+                f.put("stackTrace", stackTraceOf(t));
                 fl.add(f);
                 out.put("failed", fl);
             }
@@ -269,7 +302,7 @@ public class IbJUnitRunner {
         resetMs += System.currentTimeMillis() - t0;
         // snapshot switches forced off AFTER resetters: the reset contract may set
         // them, the safety layer always wins
-        System.setProperty("nop.autotest.force-save-output", "false");
+        System.setProperty("nop.autotest.force-save-output", INITIAL_FORCE_SAVE);
         System.setProperty("nop.autotest.disable-snapshot", "false");
 
         Map<String, Object> result = executeClass(cls);
@@ -286,7 +319,7 @@ public class IbJUnitRunner {
         resetMs += System.currentTimeMillis() - t1;
         System.getProperties().clear();
         System.getProperties().putAll(propsSnapshot);
-        System.setProperty("nop.autotest.force-save-output", "false");
+        System.setProperty("nop.autotest.force-save-output", INITIAL_FORCE_SAVE);
         System.setProperty("nop.autotest.disable-snapshot", "false");
 
         result.put("resetMs", resetMs);
@@ -354,6 +387,7 @@ public class IbJUnitRunner {
                         f.put("method", id.getDisplayName());
                         f.put("type", t == null ? "java.lang.AssertionError" : t.getClass().getName());
                         f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
+                        f.put("stackTrace", stackTraceOf(t));
                         failures.add(f);
                     } else if (r.getStatus() == TestExecutionResult.Status.ABORTED) {
                         counts[2]++;
@@ -370,6 +404,15 @@ public class IbJUnitRunner {
         result.put("timeMs", elapsed);
         result.put("failed", failures);
         return result;
+    }
+
+    /** full stack of the failure throwable ("" when the engine supplies none). */
+    private static String stackTraceOf(Throwable t) {
+        if (t == null)
+            return "";
+        java.io.StringWriter sw = new java.io.StringWriter();
+        t.printStackTrace(new java.io.PrintWriter(sw));
+        return sw.toString();
     }
 
     private static void collectClasses(TestPlan plan, TestIdentifier root, List<String> out) {

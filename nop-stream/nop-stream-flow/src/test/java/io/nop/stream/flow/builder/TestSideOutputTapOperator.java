@@ -122,10 +122,10 @@ public class TestSideOutputTapOperator {
     }
 
     @Test
-    public void copyForSubtaskReturnsIndependentInstance() {
+    public void providerReturnsIndependentInstance() {
         OutputTag<Integer> tag = new OutputTag<>("t", BasicTypeInfo.INT);
         SideOutputTapOperator<Integer> tap = new SideOutputTapOperator<>(tag, null);
-        SideOutputTapOperator<Integer> copy = tap.copyForSubtask();
+        SideOutputTapOperator<Integer> copy = (SideOutputTapOperator<Integer>) tap.provider().setup(io.nop.stream.core.assembly.SubtaskCtx.anonymous());
         assertNotSame(tap, copy, "per-subtask copy must not alias the original");
     }
 

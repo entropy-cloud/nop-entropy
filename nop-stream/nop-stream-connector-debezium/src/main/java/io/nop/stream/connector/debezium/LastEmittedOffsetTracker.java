@@ -118,7 +118,7 @@ public class LastEmittedOffsetTracker implements Serializable {
         // offset and never be silently skipped — falling back would re-open the
         // ≤256-record silent-loss window this protocol closes
         return (StreamException) new StreamException(ERR_STREAM_JOB_EXECUTE_FAILED)
-                .param(ARG_DETAIL, "C8-001: cannot extract last-emitted offset: " + reason);
+                .param(ARG_DETAIL, "cannot extract last-emitted offset: " + reason);
     }
 
     /** Whether at least one emitted position has been recorded. */

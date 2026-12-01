@@ -57,7 +57,7 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_STATE_ERR
  * the checkpoint, not the broker group offset, is the single recovery source.
  *
  * <p><strong>Sharding</strong>: topic partitions are distributed round-robin over the
- * deployment parallelism via {@code copyForSubtask(int)} — disjoint exclusive shards,
+ * deployment parallelism via {@code forSubtaskIndex(int)} — disjoint exclusive shards,
  * no consumer-group coordination, no rebalance. A shard may be empty when partitions
  * &lt; parallelism; an empty shard emits nothing and checkpoints an empty offset map
  * (documented idle, not a silent skip). Recovery is deterministic: the assignment is a
@@ -106,7 +106,7 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
     /**
      * Deployment parallelism, recorded on the template instance by
      * {@link #validateParallelism(int)} (Debezium pattern) so the plan builders'
-     * {@code copyForSubtask(int)} creates correctly-routed shards. A template instance
+     * {@code forSubtaskIndex(int)} creates correctly-routed shards. A template instance
      * never runs directly: the builders always copy per subtask.
      */
     private int totalParallelism = 1;
@@ -167,7 +167,7 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
     }
 
     @Override
-    public SubtaskShardedSourceFunction<T> copyForSubtask(int subtaskIndex) {
+    public SubtaskShardedSourceFunction<T> forSubtaskIndex(int subtaskIndex) {
         if (subtaskIndex < 0 || subtaskIndex >= totalParallelism) {
             throw new StreamException(ERR_STREAM_INVALID_ARG)
                     .param(ARG_ARG_NAME, "subtaskIndex")
@@ -201,7 +201,7 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
 
     /**
      * Records the deployment parallelism on this template instance (the shard routing
-     * in {@link #copyForSubtask(int)} needs it). Any parallelism is valid: partitions
+     * in {@link #forSubtaskIndex(int)} needs it). Any parallelism is valid: partitions
      * are distributed round-robin and a shard may be empty (an empty shard emits
      * nothing and snapshots an empty offset map — no partitions assigned to it, which
      * is distinct from the watermark-idle mechanism).

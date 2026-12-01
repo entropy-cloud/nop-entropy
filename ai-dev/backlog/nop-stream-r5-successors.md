@@ -36,7 +36,7 @@
 
 ## 可读性波次
 
-- **RD-05** JobCoordinator 2355 行拆分（checkpoint 编排/终止/Status/fencing 四条拆分线）。
+- **RD-05** JobCoordinator 拆分（checkpoint 编排/终止/Status/fencing 四条拆分线；行数随并行提交漂移，以执行时实测为准，当前 ~3161）。
 - **RD-06/07/08** executor 双实现 ~60 行重复、窗口函数 adapter 30 行重复（首选）、fraud-example ~50 行重复。
 - **RD-13**（关联）Stage-NN 考古注释家族全量清理（main 273 处/117 文件）。
 - **TE-07**（关联）toString/hashCode/equals 镜像测试家族 16 处批量处置。

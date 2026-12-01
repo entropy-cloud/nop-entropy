@@ -34,13 +34,14 @@ public class StreamMap<IN, OUT> extends AbstractUdfStreamOperator<OUT, MapFuncti
     /**
      * {@inheritDoc}
      *
-     * <p>Stateless map operator: the user function is shared across subtasks,
-     * a fresh instance is created for each subtask. This preserves captured
-     * external references in the map function (e.g. result collectors).
+     * <p>Stateless map operator: a fresh instance is constructed for each subtask
+     * (constructor-based provider, no serialization copy). The user function
+     * instance is shared, preserving captured external references (e.g. result
+     * collectors).
      */
     @Override
-    public StreamMap<IN, OUT> copyForSubtask() {
-        return new StreamMap<>(userFunction);
+    public io.nop.stream.core.assembly.OperatorProvider provider() {
+        return ctx -> new StreamMap<>(userFunction);
     }
     
     @Override

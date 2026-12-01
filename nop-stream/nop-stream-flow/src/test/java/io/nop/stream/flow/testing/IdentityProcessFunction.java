@@ -14,6 +14,7 @@ import io.nop.stream.core.util.Collector;
  * Test-only {@link ProcessFunction} that forwards every input element unchanged. Used by
  * the {@code StreamModelDslBuilder} process-transform focused test.
  */
+@io.nop.stream.core.operators.Shareable // stateless identity — single shared instance is safe
 public final class IdentityProcessFunction<IN> extends ProcessFunction<IN, IN> {
 
     private static final long serialVersionUID = 1L;

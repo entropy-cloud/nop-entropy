@@ -1,5 +1,9 @@
 package io.nop.ai.core.reliability;
 
+import io.nop.api.core.time.CoreMetrics;
+import io.nop.commons.test.time.ManualClock;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,6 +20,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class TestProbeGenerationToken {
 
+    /**
+     * Generation-token semantics depend on elapsed time (cooldown / probe
+     * timeout). Drive those windows through the platform clock instead of
+     * wall-clock sleeps so the outcomes never depend on machine load — the
+     * tiny sleep-based windows drifted under a parallel reactor build and
+     * admitted a third probe before the stale receipt could be checked.
+     */
+    private ManualClock clock;
+
+    @BeforeEach
+    void registerManualClock() {
+        clock = new ManualClock(1_000_000L);
+        CoreMetrics.registerClock(clock);
+    }
+
+    @AfterEach
+    void restoreClock() {
+        CoreMetrics.registerClock(CoreMetrics.defaultClock());
+    }
+
+    private void advance(long millis) {
+        clock.advance(millis);
+    }
+
     @Test
     void defaultProbeTimeoutRaisedTo90s() {
         assertEquals(90_000L, ThresholdBreaker.DEFAULT_PROBE_TIMEOUT_MS,
@@ -31,10 +59,10 @@ public class TestProbeGenerationToken {
     }
 
     @Test
-    void freshGenerationReceiptIsEffective() throws InterruptedException {
+    void freshGenerationReceiptIsEffective() {
         ThresholdBreaker b = new ThresholdBreaker(1, 50L, 90_000L, 0L);
         b.recordFailure("openai:gpt-4"); // OPEN
-        Thread.sleep(80L);
+        advance(80L);
         assertTrue(b.allowCall("openai:gpt-4")); // → HALF_OPEN, probe admitted
         long gen = b.currentGeneration("openai:gpt-4");
         assertTrue(gen >= 1, "probe admission must bump the generation");
@@ -44,15 +72,15 @@ public class TestProbeGenerationToken {
     }
 
     @Test
-    void staleGenerationReceiptIsDiscardedWithoutStateFlip() throws InterruptedException {
+    void staleGenerationReceiptIsDiscardedWithoutStateFlip() {
         ThresholdBreaker b = new ThresholdBreaker(1, 20L, 50L, 0L);
         b.recordFailure("openai:gpt-4"); // OPEN
-        Thread.sleep(40L);
+        advance(40L);
         assertTrue(b.allowCall("openai:gpt-4")); // probe #1
         long gen1 = b.currentGeneration("openai:gpt-4");
 
         // Probe #1 never reports; after probeTimeoutMs the escape admits probe #2.
-        Thread.sleep(80L);
+        advance(80L);
         assertTrue(b.allowCall("openai:gpt-4")); // escape → probe #2
         long gen2 = b.currentGeneration("openai:gpt-4");
         assertTrue(gen2 > gen1, "the escape re-admission must bump the generation");
@@ -71,13 +99,13 @@ public class TestProbeGenerationToken {
     }
 
     @Test
-    void staleSuccessReceiptIsDiscarded() throws InterruptedException {
+    void staleSuccessReceiptIsDiscarded() {
         ThresholdBreaker b = new ThresholdBreaker(1, 20L, 50L, 0L);
         b.recordFailure("openai:gpt-4");
-        Thread.sleep(40L);
+        advance(40L);
         assertTrue(b.allowCall("openai:gpt-4")); // probe #1
         long gen1 = b.currentGeneration("openai:gpt-4");
-        Thread.sleep(80L);
+        advance(80L);
         assertTrue(b.allowCall("openai:gpt-4")); // escape → probe #2
         long gen2 = b.currentGeneration("openai:gpt-4");
 
@@ -92,10 +120,10 @@ public class TestProbeGenerationToken {
     }
 
     @Test
-    void generationUnknownFallsBackToLegacySemantics() throws InterruptedException {
+    void generationUnknownFallsBackToLegacySemantics() {
         ThresholdBreaker b = new ThresholdBreaker(1, 20L, 90_000L, 0L);
         b.recordFailure("openai:gpt-4"); // OPEN
-        Thread.sleep(40L);
+        advance(40L);
         assertTrue(b.allowCall("openai:gpt-4")); // → HALF_OPEN probe
         // Un-upgraded caller: a GENERATION_UNKNOWN receipt keeps legacy semantics —
         // a legacy success on HALF_OPEN resets to CLOSED exactly as before 裁定 G.

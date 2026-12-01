@@ -77,18 +77,5 @@ public interface ICheckpointExecutorFactory {
      * @return the execution result
      * @throws Exception if execution fails
      */
-    default StreamExecutionResult executeWithCheckpoint(
-            StreamModel streamModel,
-            PartitionedPlan partitionedPlan,
-            DeploymentPlan deploymentPlan) throws Exception {
-        throw new StreamException(ERR_STREAM_UNSUPPORTED).param(ARG_OPERATION, "executeWithCheckpoint(StreamModel, PartitionedPlan, DeploymentPlan) not implemented");
-    }
 
-    default StreamExecutionResult executeWithCheckpoint(
-            StreamModel streamModel,
-            PartitionedPlan partitionedPlan,
-            DeploymentPlan deploymentPlan,
-            CheckpointConfig checkpointConfig) throws Exception {
-        return executeWithCheckpoint(streamModel, partitionedPlan, deploymentPlan);
-    }
 }

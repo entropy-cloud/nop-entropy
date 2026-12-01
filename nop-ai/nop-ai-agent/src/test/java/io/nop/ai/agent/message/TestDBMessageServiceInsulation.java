@@ -15,6 +15,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -77,6 +78,17 @@ public class TestDBMessageServiceInsulation {
         }
     }
 
+    /**
+     * The ListAppender's backing list is appended by the sweep thread while
+     * this test polls it. Snapshot before streaming so a concurrent append
+     * cannot raise ConcurrentModificationException mid-iteration.
+     */
+    private long countLogEvents(String substring) {
+        return new ArrayList<>(logAppender.list).stream()
+                .filter(e -> e.getFormattedMessage().contains(substring))
+                .count();
+    }
+
     private int countRows(String statusCondition) throws Exception {
         try (Connection conn = dataSource.getConnection();
              Statement stmt = conn.createStatement();
@@ -123,9 +135,7 @@ public class TestDBMessageServiceInsulation {
         assertTrue(secondDelivered.await(10, TimeUnit.SECONDS),
                 "poller must survive the injected Error and deliver the next message");
 
-        long errors = logAppender.list.stream()
-                .filter(e -> e.getFormattedMessage().contains("db-poll-error"))
-                .count();
+        long errors = countLogEvents("db-poll-error");
         assertTrue(errors >= 1,
                 "the Error round must be observable via the per-topic poll error log");
 
@@ -197,18 +207,12 @@ public class TestDBMessageServiceInsulation {
 
             long deadline = System.currentTimeMillis() + 10_000;
             while (System.currentTimeMillis() < deadline) {
-                long errors = logAppender.list.stream()
-                        .filter(e -> e.getFormattedMessage()
-                                .contains("db-sweep-stale-claimed-error"))
-                        .count();
-                if (errors >= 2) {
+                if (countLogEvents("db-sweep-stale-claimed-error") >= 2) {
                     break;
                 }
                 Thread.sleep(10);
             }
-            long errors = logAppender.list.stream()
-                    .filter(e -> e.getFormattedMessage().contains("db-sweep-stale-claimed-error"))
-                    .count();
+            long errors = countLogEvents("db-sweep-stale-claimed-error");
             assertTrue(errors >= 2,
                     "the sweep must survive the injected Error and keep firing (>=2 observed "
                             + "rounds prove the scheduled task was not cancelled by the first one): "

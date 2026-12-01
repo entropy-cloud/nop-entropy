@@ -87,8 +87,8 @@ class TestJdbcTwoPhaseCommitSinkParallelIsolation {
     @Test
     void testParallelSubtaskCopiesCommitIndependently() throws Exception {
         JdbcTwoPhaseCommitSink<Map<String, Object>> template = createTemplate();
-        JdbcTwoPhaseCommitSink<Map<String, Object>> subtask0 = template.copyForSubtask(0);
-        JdbcTwoPhaseCommitSink<Map<String, Object>> subtask1 = template.copyForSubtask(1);
+        JdbcTwoPhaseCommitSink<Map<String, Object>> subtask0 = template.forSubtaskIndex(0);
+        JdbcTwoPhaseCommitSink<Map<String, Object>> subtask1 = template.forSubtaskIndex(1);
         assertNotSame(subtask0, subtask1, "each subtask must get an independent sink copy");
         assertEquals(0, subtask0.getSubtaskIndex());
         assertEquals(1, subtask1.getSubtaskIndex());
@@ -136,8 +136,8 @@ class TestJdbcTwoPhaseCommitSinkParallelIsolation {
     @Test
     void testLedgerGuardIsPerSubtask() throws Exception {
         JdbcTwoPhaseCommitSink<Map<String, Object>> template = createTemplate();
-        JdbcTwoPhaseCommitSink<Map<String, Object>> subtask0 = template.copyForSubtask(0);
-        JdbcTwoPhaseCommitSink<Map<String, Object>> subtask1 = template.copyForSubtask(1);
+        JdbcTwoPhaseCommitSink<Map<String, Object>> subtask0 = template.forSubtaskIndex(0);
+        JdbcTwoPhaseCommitSink<Map<String, Object>> subtask1 = template.forSubtaskIndex(1);
 
         subtask0.beginTransaction();
         subtask1.beginTransaction();

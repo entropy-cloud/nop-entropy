@@ -90,20 +90,20 @@ public class TestWi16TransformSqlJavaPath {
     @Test
     public void spiTypeResolvedCompileSqlExecutesEndToEnd() throws Exception {
         // THE WI0(e) Java-only path: resolve the compiler BY THE SPI INTERFACE and
-        // call the full-signature compileSql (including the WI37 emit and WI25
+        // call the full-signature compileSqlNode (including the WI37 emit and WI25
         // lateness parameters the static facade hides behind overloads).
         ISqlStreamCompiler compiler = BeanContainer.instance()
                 .getBeanByType(ISqlStreamCompiler.class);
         assertNotNull(compiler, "the sql module must provide the ISqlStreamCompiler SPI");
 
-        String xml = compiler.compileSql(
+        io.nop.core.lang.xml.XNode xml = compiler.compileSqlNode(
                 "SELECT item, sum(amount) AS total FROM TUMBLE(orders.ts, INTERVAL 5 SECOND) "
                         + "WHERE amount > 0 GROUP BY item",
                 ordersSchema(), "testSink",
                 io.nop.stream.core.windowing.StreamEmitMode.CLOSE,
                 java.util.Collections.emptyMap());
 
-        StreamModel model = (StreamModel) new DslModelParser().parseFromNode(XNode.parse(xml));
+        StreamModel model = (StreamModel) new DslModelParser().parseFromNode(xml);
         StreamExecutionEnvironment env = StreamModelDslBuilder.of(model).build();
         env.execute("wi16-java-path-e2e");
 
@@ -128,7 +128,7 @@ public class TestWi16TransformSqlJavaPath {
         ISqlStreamCompiler compiler = BeanContainer.instance()
                 .getBeanByType(ISqlStreamCompiler.class);
         Exception ex = assertThrows(Exception.class,
-                () -> compiler.compileSql(
+                () -> compiler.compileSqlNode(
                         // plain aggregate pipeline (no TUMBLE source): UPDATE would be
                         // silently dropped — the documented emit gate (TestSqlEmitMode
                         // plainPipelineRejectsEmitUpdate precedent)

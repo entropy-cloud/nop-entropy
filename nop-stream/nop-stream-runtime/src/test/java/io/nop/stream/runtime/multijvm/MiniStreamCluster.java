@@ -154,6 +154,13 @@ public class MiniStreamCluster implements AutoCloseable {
         this(taskManagerCount, DEFAULT_HEALTH_TIMEOUT_MS, DEFAULT_KILL_GRACE_MS, 50L);
     }
 
+    /**
+     * Output-count limit (2026-11-30): max run directories retained under
+     * mini-stream-cluster/ after a preserved round.
+     */
+    static final int KEEP_RUN_DIRS = Integer.getInteger(
+            "nop.stream.test.multi-jvm.keep-run-dirs", 3);
+
     public MiniStreamCluster(int taskManagerCount, long healthTimeoutMs, long killGraceMs, long pollIntervalMs) {
         this.runId = System.currentTimeMillis() + "-" + RUN_ID_SEQ.incrementAndGet();
         this.taskManagerCount = taskManagerCount;
@@ -330,10 +337,47 @@ public class MiniStreamCluster implements AutoCloseable {
             harnessDataSource.close();
             harnessDataSource = null;
         }
-        // NOTE: logs + DB are preserved for post-mortem when
-        // -Dnop.stream.test.multi-jvm.preserve-artifacts=true; otherwise deleted.
-        if (!Boolean.getBoolean("nop.stream.test.multi-jvm.preserve-artifacts")) {
+        // NOTE: logs + DB are deleted on shutdown unless preservation is EXPLICITLY
+        // requested via -Dnop.stream.test.multi-jvm.preserve-artifacts=true. The
+        // MULTI_JVM_GATE marker (run ENABLEMENT) no longer implies preservation —
+        // that coupling made every gated round keep a full DEBUG-log artifact set
+        // (~25MB/run), accumulating hundreds of MB across multi-round stability
+        // verification. Output-count limit: at most KEEP_RUN_DIRS run directories
+        // survive under mini-stream-cluster/ (oldest pruned first), so repeated
+        // rounds cannot grow the tree without bound even in preserve mode.
+        boolean preserve = Boolean.getBoolean("nop.stream.test.multi-jvm.preserve-artifacts");
+        if (preserve) {
+            pruneRunDirs(KEEP_RUN_DIRS);
+        } else if (!java.nio.file.Files.exists(java.nio.file.Path.of("MULTI_JVM_GATE"))) {
             deleteQuietly(runDir);
+        } else {
+            pruneRunDirs(KEEP_RUN_DIRS);
+        }
+    }
+
+    /**
+     * Output-size guard (2026-11-30 裁定): keeps at most {@code keep} newest run
+     * directories under mini-stream-cluster/, pruning older ones first. Each run
+     * directory holds full DEBUG logs of coordinator + N TaskManagers (~25MB),
+     * so an unbounded tree grows ~25MB per gated round.
+     */
+    private static void pruneRunDirs(int keep) {
+        java.nio.file.Path root = java.nio.file.Path.of(PROJECT_ROOT_TMP, "mini-stream-cluster");
+        try (java.util.stream.Stream<java.nio.file.Path> children =
+                     java.nio.file.Files.list(root)) {
+            java.util.List<java.nio.file.Path> dirs = children
+                    .filter(Files::isDirectory)
+                    .sorted(java.util.Comparator.comparingInt((java.nio.file.Path p) -> {
+                        String name = p.getFileName().toString();
+                        int dash = name.lastIndexOf('-');
+                        return dash > 0 ? Integer.parseInt(name.substring(dash + 1)) : 0;
+                    }).reversed())
+                    .collect(java.util.stream.Collectors.toList());
+            for (int i = keep; i < dirs.size(); i++) {
+                deleteQuietly(dirs.get(i));
+            }
+        } catch (Exception e) {
+            LOG.warn("mini-stream-cluster run-dir prune failed (kept as-is)", e);
         }
     }
 
@@ -614,6 +658,14 @@ public class MiniStreamCluster implements AutoCloseable {
         cmd.add(javaExecutable);
         cmd.add("-Dnop.stream.test.multi-jvm.child=true");
         cmd.add("-Dnop.core.initialize.max-initialize-level=4500");
+        // WI6 恢复收敛专项诊断：父 JVM 的 nop.stream.* 系统属性透传到子 JVM——
+        // 子 JVM 不继承父进程系统属性，逐个 -D 无法穿透 harness（与 nop-ib 不透传
+        // -D 是同一类问题）。仅透传 nop.stream.* 前缀，避免泄漏无关属性。
+        for (String name : System.getProperties().stringPropertyNames()) {
+            if (name.startsWith("nop.stream.")) {
+                cmd.add("-D" + name + "=" + System.getProperty(name));
+            }
+        }
         cmd.add("-cp");
         cmd.add(classpath);
         cmd.add(mainClass);
