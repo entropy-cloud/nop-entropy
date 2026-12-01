@@ -430,7 +430,7 @@ public final class StreamSqlCompiler {
             filterId = idPrefix + "flt";
             XNode filterNode = mk(loc(select.getWhere()), "filter", "id", filterId);
             filterNode.appendChild(textNode(loc(select.getWhere()), "source",
-                    "return " + filter + ";"));
+                    filter));
             transforms.add(filterNode);
         }
 
@@ -755,11 +755,14 @@ public final class StreamSqlCompiler {
 
         String prev = joinId;
         if (select.getWhere() != null) {
-            String filter = joinWhere(select);
+            // AR-4(b) fix (2026-12-01 audit): pass the RESOLVED join sides —
+            // the previous dummy scopes (__none_l__/__none_r__) rejected every
+            // column reference in a JOIN WHERE.
+            String filter = joinWhere(select, left, right);
             String filterId = idPrefix + "flt";
             XNode filterNode = mk(loc(select.getWhere()), "filter", "id", filterId);
             filterNode.appendChild(textNode(loc(select.getWhere()), "source",
-                    "return " + filter + ";"));
+                    filter));
             transforms.add(filterNode);
             edges.add(edge(loc(select), idPrefix + "e2", prev, filterId));
             prev = filterId;
@@ -771,11 +774,11 @@ public final class StreamSqlCompiler {
         return projId;
     }
 
-    private static String joinWhere(SqlQuerySelect select) {
-        return new SqlScalarXplPrinter(joinProjectionResolver(
-                new SideRef("__none_l__", null, false, null),
-                new SideRef("__none_r__", null, false, null)), null)
-                .print(select.getWhere().getExpr());
+    private static String joinWhere(SqlQuerySelect select, SideRef left, SideRef right) {
+        SqlScalarXplPrinter printer = new SqlScalarXplPrinter(
+                joinProjectionResolver(left, right), null);
+        String body = printer.print(select.getWhere().getExpr());
+        return assembleScalarBody(printer, body);
     }
 
     private static SideRef requireJoinSide(SqlTableSource source, String side) {
@@ -1153,7 +1156,9 @@ public final class StreamSqlCompiler {
         SqlScalarXplPrinter printer = new SqlScalarXplPrinter(
                 aggregatedRowResolver(grouped), aggregateRef(grouped));
         String body = printer.print(having);
-        return prependImports(printer, body);
+        // AR-4(a)/(c) fix: the filter body owns imports AND let-bindings, and
+        // assembles the return statement itself — the call sites append ';' only.
+        return assembleScalarBody(printer, body);
     }
 
     /**
@@ -1171,7 +1176,7 @@ public final class StreamSqlCompiler {
         String havingId = idPrefix + "having";
         XNode havingNode = mk(loc(select.getHaving()), "filter", "id", havingId);
         havingNode.appendChild(textNode(loc(select.getHaving()), "source",
-                "return " + havingExpr + ";"));
+                havingExpr));
         transforms.add(havingNode);
         edges.add(edge(loc(select), idPrefix + "eh", aggId, havingId));
         return havingId;
@@ -1180,10 +1185,28 @@ public final class StreamSqlCompiler {
     private static String printWhere(SqlExpr where) {
         SqlScalarXplPrinter printer = new SqlScalarXplPrinter(singleInputResolver(), null);
         String body = printer.print(where);
-        return prependImports(printer, body);
+        // AR-4(a)/(c) fix: see printHaving — single assembly point.
+        return assembleScalarBody(printer, body);
     }
 
     /** WI29: hoists printer-required imports to the top of the xpl body. */
+    /**
+     * AR-4(a)/(c) fix (2026-12-01 audit): assembles a scalar filter body as
+     * imports + let-bindings + `return (<body>);`. Previously printWhere/
+     * printHaving returned `import ...;\n<expr>` and call sites wrapped it as
+     * `return <that>;` producing the illegal XLang `return import ...;` for any
+     * WHERE/HAVING containing CAST/CASE/UDF.
+     */
+    private static String assembleScalarBody(SqlScalarXplPrinter printer, String body) {
+        StringBuilder sb = new StringBuilder(128);
+        for (String imp : printer.getRequiredImports()) {
+            sb.append("import ").append(imp).append(";\n");
+        }
+        sb.append(printer.drainBindings());
+        sb.append("return (").append(body).append(");");
+        return sb.toString();
+    }
+
     private static String prependImports(SqlScalarXplPrinter printer, String body) {
         if (printer.getRequiredImports().isEmpty())
             return body;
@@ -1216,6 +1239,10 @@ public final class StreamSqlCompiler {
         for (String imp : printer.getRequiredImports()) {
             body.append("import ").append(imp).append(";\n");
         }
+        // AR-4(c): projections with nested 3VL operands also accumulate temp
+        // let-bindings — they must be emitted or the generated code references
+        // undefined locals.
+        body.append(printer.drainBindings());
         body.append(letPart);
         XNode map = mk(loc(select), "map", "id", projId);
         map.appendChild(textNode(loc(select), "source", body.toString()));

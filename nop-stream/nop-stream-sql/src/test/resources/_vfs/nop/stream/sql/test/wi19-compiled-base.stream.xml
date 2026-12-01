@@ -1,5 +1,5 @@
 <!--
-  WI19: committed COMPILED PRODUCT — the deterministic StreamSqlCompiler output for
+  WI19: committed COMPILED PRODUCT — the deterministic StreamSqlCompiler output for (regenerated for AR-4c let-binding codegen, 2026-12-01)
   "SELECT item, amount FROM orders WHERE amount > 0" (schema item:string, amount:int,
   sink bean testSink). TestDeltaOverCompiledProduct pins it against a fresh compile
   (anti-stale) and Delta-overrides it via x:extends.
@@ -15,7 +15,7 @@
     </schemas>
     <transforms>
         <filter id="sflt">
-            <source>return (((event['amount']) == null || (0) == null) ? null : ((event['amount']) &gt; (0)));</source>
+            <source>let __e0 = event['amount']; let __e1 = 0; return ((((__e0) == null || (__e1) == null) ? null : ((__e0) &gt; (__e1))));</source>
         </filter>
         <source id="ssrc" bean="orders"/>
         <map id="sproj">

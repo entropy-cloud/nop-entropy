@@ -93,6 +93,39 @@ public final class SqlScalarXplPrinter {
         return requiredImports;
     }
 
+    // ---- AR-4(c) fix (2026-12-01 audit): O(AST) linear codegen ----
+    // Each operand is bound ONCE to a temp `let` local; the 3VL ternaries
+    // reference the locals. The previous emission duplicated operand text
+    // 2x-4x per level, giving exponential blow-up (15 ANDs ~ 3^14 copies,
+    // multi-GB generated text + repeated subexpression evaluation).
+
+    private final java.util.List<String> bindings = new java.util.ArrayList<>();
+    private int tempCounter = 0;
+
+    /** Binds {@code code} once to a temp local and returns the local's name. */
+    private String bind(String code) {
+        String name = "__e" + (tempCounter++);
+        bindings.add("let " + name + " = " + code + ";");
+        return name;
+    }
+
+    /**
+     * Emits the accumulated {@code let} bindings (insertion order = dependency
+     * order: children bind before parents) and clears them. The body assembler
+     * must place this AFTER the imports and BEFORE the return statement.
+     */
+    public String drainBindings() {
+        if (bindings.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String b : bindings) {
+            sb.append(b).append('\n');
+        }
+        bindings.clear();
+        return sb.toString();
+    }
+
     public void printTo(SqlExpr expr, StringBuilder sb) {
         if (expr == null) {
             throw CompileErrors.invalidArg("expression is blank");
@@ -136,8 +169,9 @@ public final class SqlScalarXplPrinter {
                 if (unary.getOperator() != SqlOperator.MINUS) {
                     throw CompileErrors.unsupported(expr);
                 }
-                sb.append("(((").append(print(unary.getExpr())).append(") == null) ? null : -(")
-                        .append(print(unary.getExpr())).append("))");
+                String operand = bind(print(unary.getExpr()));
+                sb.append("(((").append(operand).append(") == null) ? null : -(")
+                        .append(operand).append("))");
                 break;
             }
             case SqlIsNullExpr: {
@@ -209,29 +243,37 @@ public final class SqlScalarXplPrinter {
      * boolean predicate.
      */
     private void printCase(io.nop.orm.eql.ast.SqlCaseExpr expr, StringBuilder sb) {
-        String elseText = expr.getElseExpr() == null ? "null" : print(expr.getElseExpr());
+        String elseText = expr.getElseExpr() == null ? "null" : bind(print(expr.getElseExpr()));
         String body = elseText;
         // build from the last branch backwards so each ternary nests the next
         java.util.List<io.nop.orm.eql.ast.SqlCaseWhenItem> whens = expr.getCaseWhens();
         boolean simple = expr.getTest() != null;
-        String testText = simple ? print(expr.getTest()) : null;
+        String testText = simple ? bind(print(expr.getTest())) : null;
         // Objects.equals is the non-numeric fallback and the searched-form boolean
         // comparison; the import is hoisted like SqlCastHelper's
         requiredImports.add("java.util.Objects");
         for (int i = whens.size() - 1; i >= 0; i--) {
             io.nop.orm.eql.ast.SqlCaseWhenItem item = whens.get(i);
-            String thenText = item.getThen() == null ? "null" : print(item.getThen());
-            String whenText = print(item.getWhen());
+            String thenText = item.getThen() == null ? "null" : bind(print(item.getThen()));
+            String whenText = bind(print(item.getWhen()));
             String cond;
             if (simple) {
                 // numeric-aware equality matching the eval channel's valuesMatch:
                 // number literals eval to long/double while record values may be
                 // Integer; strings fall back to Objects.equals; null never matches
+                // AR-13(e) fix: integral values compare as longs (no >2^53
+                // double precision collision on snowflake-style ids).
                 cond = "(((" + testText + ") == null || (" + whenText
                         + ") == null) ? false : ((((" + testText + ") instanceof Number) && (("
-                        + whenText + ") instanceof Number)) ? (((Number)(" + testText
+                        + whenText + ") instanceof Number)) ? (((((Number)(" + testText
+                        + ")) instanceof Long) || ((Number)(" + testText
+                        + ")) instanceof Integer) && (((Number)(" + whenText
+                        + ")) instanceof Long || ((Number)(" + whenText
+                        + ")) instanceof Integer) ? ((Number)(" + testText
+                        + ")).longValue() == ((Number)(" + whenText
+                        + ")).longValue() : (((Number)(" + testText
                         + ")).doubleValue() == ((Number)(" + whenText
-                        + ")).doubleValue()) : Objects.equals((" + testText + "), ("
+                        + ")).doubleValue())) : Objects.equals((" + testText + "), ("
                         + whenText + "))))";
             } else {
                 cond = "Objects.equals(true, (" + whenText + "))";
@@ -247,8 +289,8 @@ public final class SqlScalarXplPrinter {
         if (xlang == null) {
             throw CompileErrors.unsupported(expr);
         }
-        String l = print(expr.getLeft());
-        String r = print(expr.getRight());
+        String l = bind(print(expr.getLeft()));
+        String r = bind(print(expr.getRight()));
         boolean comparison = isComparison(op);
         if (comparison) {
             // three-valued comparison: any null operand → null
@@ -264,8 +306,8 @@ public final class SqlScalarXplPrinter {
     }
 
     private void printAnd(SqlAndExpr expr, StringBuilder sb) {
-        String l = print(expr.getLeft());
-        String r = print(expr.getRight());
+        String l = bind(print(expr.getLeft()));
+        String r = bind(print(expr.getRight()));
         // three-valued AND: FALSE dominates, then null, else conjunction
         sb.append("(((").append(l).append(") == false || (").append(r)
                 .append(") == false) ? false : (((").append(l).append(") == null || (")
@@ -274,8 +316,8 @@ public final class SqlScalarXplPrinter {
     }
 
     private void printOr(SqlOrExpr expr, StringBuilder sb) {
-        String l = print(expr.getLeft());
-        String r = print(expr.getRight());
+        String l = bind(print(expr.getLeft()));
+        String r = bind(print(expr.getRight()));
         // three-valued OR: TRUE dominates, then null, else disjunction
         sb.append("(((").append(l).append(") == true || (").append(r)
                 .append(") == true) ? true : (((").append(l).append(") == null || (")
@@ -284,7 +326,7 @@ public final class SqlScalarXplPrinter {
     }
 
     private void printNot(SqlNotExpr expr, StringBuilder sb) {
-        String x = print(expr.getExpr());
+        String x = bind(print(expr.getExpr()));
         sb.append("((").append(x).append(") == null ? null : !((").append(x).append(")))");
     }
 
@@ -306,21 +348,21 @@ public final class SqlScalarXplPrinter {
 
     private void printBinaryOp(SqlExpr left, SqlOperator op, SqlExpr right, StringBuilder sb) {
         String xlang = xlangOp(op);
-        String l = print(left);
-        String r = print(right);
+        String l = bind(print(left));
+        String r = bind(print(right));
         sb.append("(((").append(l).append(") == null || (").append(r)
                 .append(") == null) ? null : ((").append(l).append(") ").append(xlang)
                 .append(" (").append(r).append(")))");
     }
 
     private void printIn(SqlInValuesExpr expr, StringBuilder sb) {
-        String probe = print(expr.getExpr());
+        String probe = bind(print(expr.getExpr()));
         List<SqlExpr> values = expr.getValues();
         StringBuilder eqs = new StringBuilder(64);
         StringBuilder nulls = new StringBuilder(64);
         int count = values == null ? 0 : values.size();
         for (int i = 0; i < count; i++) {
-            String v = print(values.get(i));
+            String v = bind(print(values.get(i)));
             if (i > 0) {
                 eqs.append(" || ");
                 nulls.append(" || ");

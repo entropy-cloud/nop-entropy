@@ -187,9 +187,19 @@ public final class StreamSqlExprCompiler {
         if (a == null || b == null)
             return false;
         if (a instanceof Number && b instanceof Number) {
+            // AR-13(e) fix (2026-12-01 audit): integral values compare as longs —
+            // the previous double comparison collided distinct longs above 2^53
+            // (snowflake-style ids) into false matches in CASE value matching.
+            if (isIntegral(a) && isIntegral(b)) {
+                return ((Number) a).longValue() == ((Number) b).longValue();
+            }
             return ((Number) a).doubleValue() == ((Number) b).doubleValue();
         }
         return a.equals(b);
+    }
+
+    private static boolean isIntegral(Object v) {
+        return v instanceof Byte || v instanceof Short || v instanceof Integer || v instanceof Long;
     }
 
     /**
@@ -455,13 +465,30 @@ public final class StreamSqlExprCompiler {
     private static StreamRecordEvaluator compileAnd(SqlAndExpr expr) {
         StreamRecordEvaluator left = compileScalar(expr.getLeft());
         StreamRecordEvaluator right = compileScalar(expr.getRight());
-        return r -> logicalAnd(left.eval(r), right.eval(r));
+        // AR-13(e) fix: short-circuit per the declared contract — FALSE skips the
+        // right side (SQL three-valued semantics; the previous eager evaluation
+        // could throw in a right operand that SQL would never evaluate).
+        return r -> {
+            Object l = left.eval(r);
+            if (Boolean.FALSE.equals(l)) {
+                return Boolean.FALSE;
+            }
+            return logicalAnd(l, right.eval(r));
+        };
     }
 
     private static StreamRecordEvaluator compileOr(SqlOrExpr expr) {
         StreamRecordEvaluator left = compileScalar(expr.getLeft());
         StreamRecordEvaluator right = compileScalar(expr.getRight());
-        return r -> logicalOr(left.eval(r), right.eval(r));
+        // AR-13(e) fix: short-circuit per the declared contract — TRUE skips the
+        // right side.
+        return r -> {
+            Object l = left.eval(r);
+            if (Boolean.TRUE.equals(l)) {
+                return Boolean.TRUE;
+            }
+            return logicalOr(l, right.eval(r));
+        };
     }
 
     private static StreamRecordEvaluator compileNot(SqlNotExpr expr) {

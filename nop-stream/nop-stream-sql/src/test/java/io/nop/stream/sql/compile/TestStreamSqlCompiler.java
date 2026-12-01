@@ -166,10 +166,17 @@ public class TestStreamSqlCompiler {
             assertTrue(!"timestampsAndWatermarks".equals(t.getTagName()),
                     "continuous pipeline carries no event-time assigner");
         }
-        // filter 先行
-        assertEquals("return (((event['amount']) == null || (0) == null) ? null : "
-                        + "((event['amount']) > (0)));",
-                transform(n, "sflt").childByTag("source").contentText().trim());
+        // filter 先行 — AR-4(c) revision (2026-12-01 audit): operands are
+        // let-bound once (O(AST) codegen); the semantics of the emitted
+        // expression are unchanged.
+        String filterSource = transform(n, "sflt").childByTag("source").contentText().trim();
+        assertTrue(filterSource.startsWith("let __e0 = event['amount'];"),
+                "AR-4(c): operand let-bound once; source: " + filterSource);
+        assertTrue(filterSource.contains("((__e0) == null || (__e1) == null) ? null : ((__e0) > (__e1))"),
+                "3VL comparison shape preserved over the bound operands (both let-bound once); "
+                        + "source: " + filterSource);
+        assertTrue(filterSource.trim().endsWith(");"),
+                "assembled body terminates with the return statement's ';'; source: " + filterSource);
         // map(记录→累加器行) + keyBy(累加器行首) + reduce(合并) + map(行) (B3)
         String begin = transform(n, "sbeg").childByTag("source").contentText();
         assertTrue(begin.contains("SqlRowAggregateOps.begin(") && begin.contains("keys"),
