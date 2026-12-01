@@ -23,6 +23,14 @@ class TestPlScopeIncludesTestSources {
     Path repo;
 
     @Test
+    void windowsEnumeratedPathsUseCanonicalSeparators() {
+        assertEquals("fixture/src/test/java/g/FixTest.java",
+                CompileCommand.canonicalSourcePath("fixture\\src\\test\\java\\g\\FixTest.java"));
+        assertEquals("fixture/src/main/java/g/_gen/Generated.java",
+                CompileCommand.canonicalSourcePath("fixture\\src\\main\\java\\g\\_gen\\Generated.java"));
+    }
+
+    @Test
     void testSourceChangeCompilesUnderPlScope() throws Exception {
         Files.createDirectories(repo.resolve(".nop-ib"));
         Files.writeString(repo.resolve("pom.xml"), "<project/>");
@@ -33,20 +41,17 @@ class TestPlScopeIncludesTestSources {
         mod.put("packaging", "jar");
         mod.put("basedir", "fixture");
         mod.put("dependencies", List.of());
-        mod.put("compilerExecutions", List.of(Map.of("id", "default", "release", "25")));
+        mod.put("compilerExecutions", List.of(Map.of("id", "default",
+                "release", Integer.toString(Runtime.version().feature()))));
         mod.put("execExecutionIds", List.of());
         mod.put("surefire", new java.util.LinkedHashMap<>());
         mod.put("externalArtifacts", List.of());
         mod.put("resources", List.of());
         mod.put("testResources", List.of());
-        // absolute output paths: ClasspathMaterializer entries are repo-relative
-        // (resolved by the executor against the repo root) — keep the fixture
-        // independent of that resolution by using absolute paths here
-        // absolute output paths: the javac option validator resolves classpath
-        // entries against the PROCESS cwd (surefire module dir), so repo-relative
-        // fixture entries would fail existence validation
-        mod.put("outputDirectory", repo.resolve("fixture/target/classes").toString());
-        mod.put("testOutputDirectory", repo.resolve("fixture/target/test-classes").toString());
+        // Model output facts are repository-relative; the executor resolves them
+        // against the fixture root before passing them to javac.
+        mod.put("outputDirectory", "fixture/target/classes");
+        mod.put("testOutputDirectory", "fixture/target/test-classes");
         mod.put("sourceDirectory", "fixture/src/main/java");
         mod.put("testSourceDirectory", "fixture/src/test/java");
         Files.createDirectories(repo.resolve("fixture/target/classes"));
@@ -64,7 +69,6 @@ class TestPlScopeIncludesTestSources {
         Files.writeString(testSrc, "package g;\npublic class FixTest { public int v() { return 1; } }\n");
 
         IbEngine engine = new IbEngine(repo);
-        System.out.println("FIXTURE-DEBUG-2 outDir=" + engine.model().module("fixture").getOutputDir());
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
         int code = CompileCommand.runCompile(engine, null, ":fixture", "fail", false, true,
@@ -75,9 +79,7 @@ class TestPlScopeIncludesTestSources {
         // test source — previously the -pl enumeration was main-only and this
         // compile was silently empty)
         assertTrue(out.toString().contains("\"files\":1"), "test source must be compiled: " + out);
-        // product location is delegated to the executor/nop-javac (fixture has no
-        // model release facts chain); the ENUMERATION defect this pin guards is
-        // fully proven by files:1 + success above — previously the -pl scope was
-        // main-only and this compile was silently EMPTY (files absent entirely).
+        assertTrue(Files.isRegularFile(repo.resolve("fixture/target/test-classes/g/FixTest.class")),
+                "test class must be written to test output");
     }
 }

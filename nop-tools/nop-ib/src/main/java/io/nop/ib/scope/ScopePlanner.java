@@ -230,7 +230,7 @@ public final class ScopePlanner {
                 plan.getCompileFiles().put(moduleId, files);
         }
 
-        // ---- cross-module downstream candidates via class graph (superset)
+        // ---- changed classes used by the test-selection pass
         Set<String> changedClasses = new HashSet<>();
         for (Map.Entry<String, List<String>> e : plan.getCompileFiles().entrySet()) {
             UnitIndex index = indexLoader.apply(e.getKey());
@@ -244,21 +244,14 @@ public final class ScopePlanner {
             }
         }
         Set<String> downstream = new TreeSet<>();
-        if (!changedClasses.isEmpty()) {
+        if (!plan.getCompileFiles().isEmpty()) {
+            // Before compilation the changed ABI and transitive class impacts
+            // are unknown. Direct references alone miss indirect dependents and
+            // classes absent from an old index, so expose the module closure as
+            // the conservative prediction.
             for (String moduleId : compileModules) {
-                if (changedModuleIds.contains(moduleId))
-                    continue;
-                UnitIndex index = indexLoader.apply(moduleId);
-                if (index == null)
-                    continue;
-                for (ClassInfo entry : index.getClasses().values()) {
-                    for (String ref : entry.getRefs()) {
-                        if (changedClasses.contains(ref)) {
-                            downstream.add(moduleId);
-                            break;
-                        }
-                    }
-                }
+                if (!changedModuleIds.contains(moduleId))
+                    downstream.add(moduleId);
             }
             plan.setDownstreamCandidates(new ArrayList<>(downstream));
         }

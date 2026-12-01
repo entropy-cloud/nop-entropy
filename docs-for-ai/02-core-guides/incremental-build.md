@@ -32,6 +32,8 @@ curl -s -X POST http://127.0.0.1:8188/v1/run -d '{"projectDir":"<仓库根>","cm
 
 模型过期（任一 pom 变化）会让所有快路径结论失效——此时先 `model refresh`，或直接回退 Maven。Maven 委托默认 10 分钟超时（`nop.ib.maven.timeout` 分钟数可覆盖），超时显式报 `maven delegation timed out`。
 
+`model refresh` 的依赖解析批次失败时会拆分重试，以隔离实际失败的模块；缺少解析结果的模块仍标记为未解析并走回退，不把空结果当作有效 classpath。Windows 下按模块枚举源码时统一使用 `/` 作为仓库相对路径分隔符。
+
 **上游依赖与产物缺失是自动处理的（与 mvn 心智一致）**：clean 状态（无任何 target 目录产物）下在仓根发起 `compile` / `test` / `check` 一条命令即可，无需按依赖序手工 bootstrap。ib 编译任何模块前校验其上游 classpath 产物目录存在且指纹新鲜，缺失/陈旧上游按依赖拓扑序自动先编译（单模块全源集；生成源/注解处理器模块自动委派真 Maven）；外部删除 target/classes 产物目录后重跑会判定 stale 并自动重建，测试缓存（cached-up-to-date）同样要求产物在磁盘上真实存在。
 
 **作业诊断契约（2026-11-21 收敛）**：
@@ -47,10 +49,10 @@ curl -s -X POST http://127.0.0.1:8188/v1/run -d '{"projectDir":"<仓库根>","cm
 | 命令 | 用途 |
 |---|---|
 | `ib status [--json]` | 模型/索引健康、当前变更集 |
-| `ib plan --paths <files...> [--json]` | 只算不做: 编译集/测试集/回退原因/下游候选 |
+| `ib plan --paths <files...> [--json]` | 只算不做: 编译集/测试集/回退原因/下游候选。`abiPredictionPrecise:false` 表示编译前不能精确预测 ABI 变化，不表示实际编译或测试已完成 |
 | `ib compile --paths <file...>` / `ib compile -pl <module>` | 选择性编译 |
 | `ib test --affected` / `ib test -pl <module>` / `ib test --class [mod:]Class` / `--rerun-failed` | **默认先增量编译**（与 `check` 同通道，编译范围镜像测试作用域），再自研 JUnit Platform fork 启动器执行（每类隔离 fork+4 并行;launcher 版本自模块 classpath 推导;快照录制显式禁用;批超时看门狗）。`--no-compile` 显式关闭预编译（JSON `compiled:false`，不静默）; 编译失败以编译退出码结束、不派发测试（零假绿）; JSON 契约 `compiled: true\|false\|"skipped"`。`--runner surefire` 可退出到 Maven Surefire 委托（setup 不满足时也自动显式回退） |
-| **绿结果缓存（test/check 默认开启）** | 输入指纹未变 + 上次运行绿 → 跳过重执行，输出显式 `cached:true` + advisory（不冒充执行结果）。指纹覆盖：模块单元索引 + 传递依赖 ABI + externalArtifacts + surefire 全部 facts——注释级修改不改字节码/ABI 时仍命中（字节码等价 → 测试行为相同，正确命中非假绿）。指纹不命中即真跑（fail-safe）。`--no-cache` 恢复 run-always；`--force` 单次绕过命中；`--class`/`--rerun-failed`/Maven 回退路径永不缓存。实测（nop-rg-core，2026-11-20）：改 1 测试文件首跑 3.2s（增量编译 1 文件 + 100 受影响测试真实执行）→ 无变更命中 0.54s（≈5.9x）；对照 mvn 同模块暖态 4.0s |
+| **绿结果缓存（test/check 默认开启）** | 指纹命中时输出 `cached:true` 并跳过重执行。当前指纹对上游方法体和资源变化、依赖索引缺失及不同测试选择集存在已复现的失效盲区；需要实际执行时使用 `--no-cache` 或 `--force`。这两个选项不扩大受影响测试选择范围；发布和 CI 仍需完整验证。`--class`/`--rerun-failed`/Maven 回退路径不缓存。 |
 | **compilerArgs 镜像** | pom `compilerArgs` 白名单参数（`-parameters`/`-g`/`--add-modules <值>`/`--enable-preview`）由快路径逐字回放；白名单外参数 → 该模块自动 Maven 回退且 reason 点名（不静默省略） |
 | `ib check --paths <file...>` | **AI 日常主入口**: 编译 + 受影响测试（`--no-compile` 对 `check` 无效，编译恒开） |
 | `ib classpath --module <app> [--scope main\|test\|runtime] [--format raw\|argfile] [--out <path>] [--json]` | 只读导出有序 classpath（模块 classes 输出目录优先，外部依赖只读解析；相对目录转绝对路径）。`runtime` = main + 运行期依赖，供应用启动。`--format argfile` 生成 Java argfile（JEP 293）规避 Windows 命令行长度限制；不修改构建状态 |
@@ -112,7 +114,7 @@ PID、日志、argfile、端口记录落 `<仓库根>/_tmp/nop-ib/dev/<module>/`
 
 ## 正确性语义（调用方须知）
 
-- **零假绿**: 回退、`partial`、`wideImpact` 全部显式出现在人类输出与 JSON；未执行的测试不会计为通过。
+- **结果边界**：回退、`partial`、`wideImpact` 与缓存命中会显式报告；但当前增量分析存在已复现的盲区，包括同模块 ABI 与常量消费者、跨模块传递选测和部分缓存失效，不能把一次绿结果视为全量正确性证明。CI 和发布仍须执行完整构建与测试。
 - **回退是显式状态**: pom 变更 / XLang 模型或模板变更 / L2 注解处理器模块 / L3 AOP 模块 / 模型过期 → 自动委托 Maven（`nop.ib.maven` > mvnw > PATH mvn；不再经 mvnq），并给出原因。
 - **产物一致性**: 快路径编译与 `mvn compile` byte 级对拍零差异（-g/--release/-proc 通道对齐）；对拍 harness 在 `nop-tools/nop-ib/tools/ab_compare.py`。
 - **能力分级**（产物证据法）: L0 快路径 343 模块 / L1 xgen 模板 92（模板变更回退,手写源码快路径）/ L2 注解处理器 12（恒回退）/ L3 AOP 产物 10（恒回退）。

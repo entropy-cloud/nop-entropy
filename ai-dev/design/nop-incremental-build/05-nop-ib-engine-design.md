@@ -115,6 +115,7 @@ nop-ib → JDK（javax.tools / JUnit Platform，测试执行阶段）
 
 ### 5.3 刷新与失效
 
+- 依赖解析优先批量；失败批次递归拆分至可判定的模块，以避免 Maven 跳过的健康模块被其他模块的失败污染。解析结果缺失时不得推断空依赖，必须标记未解析并回退。
 - `model.json` 带内容哈希与 Maven/JDK 版本；JDK 版本变化在每次 staleness 检查中比对（wave6 6A-1 F8）；Maven 版本与 dumpSha256 只在显式 `model refresh`/`cache verify` 时重验（per-command 子进程成本不可接受）；
 - 任一 `pom.xml`/profile/属性变化、模块增删、source root 变化 → 标记过期。磁盘上存在但不属于 reactor 的 pom（profile-gated/aggregator）不构成过期（wave6 修订：假阳性族）；新增模块以 plan 时"reactor 外源码变更 → 强制 Maven fallback"覆盖（ScopePlanner）；
 - 过期状态下的**任何**快路径结论无效，必须先刷新模型（或显式回退冷路径）；
@@ -154,22 +155,15 @@ nop-ib → JDK（javax.tools / JUnit Platform，测试执行阶段）
 
 ### 6.3 编译作用域（语义契约）
 
-```
-changed   := { c | contentHash(c) 变化 }            // 删除 = 出现在旧快照、不在新快照
-abiChanged := { c ∈ changed | ABI digest 变化
-                             ∨ module-info 变化
-                             ∨ source-retention 注解变化
-                             ∨ inlineConstant 变化 }
-compileSet(M) := changed(M)
-             ∪ (abiChanged(M) 的反向闭包 ∩ M)
-             ∪ (跨模块：下游模块中直接引用 abiChanged 的源文件)
-```
+先编译明确变更的源文件，再比较编译前后索引中的 ABI 与类集合，包含删除类。对变化类在旧、新类引用图中求传递反向闭包，按 reactor 依赖顺序重新编译闭包内的同模块和跨模块源文件。即使中间类自己的 ABI 未变化，也继续传播，以覆盖继承链的间接消费者。
+
+模块描述符或内联常量变化、必要索引缺失时，无法从字节码证明消费者范围，故保守重编受影响模块的主、测试源；无法安全使用快路径时显式失败或回退。规划阶段只能给出模块级保守候选，实际编译集由编译后的索引判定。
 
 约束：
 
 - 一个源文件含多个类时，同文件其余类必须一并纳入删除/重编（对应 Groovy/Spock 类错误的历史教训；`01 §九` 的"独立类"规则）；
 - 删除类必须按其旧记录反查源文件并清理 `.class`/`.h`，不得只按当前索引；
-- `abiChanged` 为空时，下游模块**不重编**；
+- 已有完整索引、ABI 和内联常量均不变时，下游模块不因该变更重编；
 - 任何回退信号（见 §6.5）优先于上述计算。
 
 ### 6.4 测试选择（语义契约）

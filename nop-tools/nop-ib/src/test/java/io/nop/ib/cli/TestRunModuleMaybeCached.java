@@ -82,6 +82,22 @@ class TestRunModuleMaybeCached {
         assertTrue(run.warnings.get(0).contains("--force"), "warning names the escape hatch");
     }
 
+    @Test
+    void cachedFullModuleResultDoesNotImpersonateDifferentSelection() throws Exception {
+        IbEngine engine = setup();
+        IbModule module = engine.model().module("fixture");
+        TestCacheStore cache = new TestCacheStore(engine);
+        seedGreenHit(engine, cache, module);
+        PrintWriter out = new PrintWriter(new java.io.StringWriter(), true);
+        PrintWriter err = new PrintWriter(new java.io.StringWriter(), true);
+
+        TestCommand.TestRun run = TestCommand.runModuleMaybeCached(
+                engine, cache, false, module, List.of("g.OtherTest"), "junit", true, out, err, 2);
+
+        assertNotEquals("cached-up-to-date", run.kind,
+                "a green result for a different selection must not be reported as this run");
+    }
+
     /** --force bypasses the cache even when a valid hit exists. */
     @Test
     void forceBypassesCacheEvenWithHit() throws Exception {

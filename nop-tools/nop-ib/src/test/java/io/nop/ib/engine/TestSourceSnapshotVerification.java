@@ -1,0 +1,130 @@
+package io.nop.ib.engine;
+
+import io.nop.ib.model.IbModel;
+import io.nop.ib.model.IbModule;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class TestSourceSnapshotVerification {
+    @Test
+    void failedCompileDoesNotAdvancePersistedSourceState(@TempDir Path repo) throws Exception {
+        Files.writeString(repo.resolve("pom.xml"), "<project/>");
+        Path source = repo.resolve("module/src/main/java/Source.java");
+        Files.createDirectories(source.getParent());
+        Files.writeString(source, "class Source { }");
+        IbModule module = new IbModule();
+        module.setGroupId("example");
+        module.setArtifactId("module");
+        module.setBasedir("module");
+        module.setSourceDir("module/src/main/java");
+        IbModel model = new IbModel();
+        model.setRepoRoot(repo.toString());
+        model.addModule(module);
+        IbEngine engine = new IbEngine(repo);
+        SourceSnapshot initial = new SourceSnapshot(engine);
+        initial.scan(model, List.of("module"));
+        assertTrue(initial.save());
+        Files.writeString(source, "class Source { int value; }");
+
+        SourceSnapshot failedAttempt = new SourceSnapshot(engine);
+        assertTrue(failedAttempt.scan(model, List.of("module")).dirtyFiles()
+                .contains("module/src/main/java/Source.java"));
+        // A failed compile deliberately does not save the changed snapshot.
+        SourceSnapshot retry = new SourceSnapshot(engine);
+        assertTrue(retry.scan(model, List.of("module")).dirtyFiles()
+                        .contains("module/src/main/java/Source.java"),
+                "the next invocation must retry a change after compile failure");
+    }
+
+    @Test
+    void scopedVerificationDoesNotSkipAnotherModuleAfterRestart(@TempDir Path repo) throws Exception {
+        String key = "nop.ib.snapshot.verifyIntervalMs";
+        String previous = System.getProperty(key);
+        try {
+            System.setProperty(key, "0");
+            Files.writeString(repo.resolve("pom.xml"), "<project/>");
+            IbModel model = new IbModel();
+            model.setRepoRoot(repo.toString());
+            for (String id : List.of("a", "b")) {
+                IbModule module = new IbModule();
+                module.setGroupId("example");
+                module.setArtifactId(id);
+                module.setBasedir(id);
+                module.setSourceDir(id + "/src/main/java");
+                model.addModule(module);
+                Path source = repo.resolve(id + "/src/main/java/Source.java");
+                Files.createDirectories(source.getParent());
+                Files.writeString(source, "class Source { int value = 1; }");
+            }
+            IbEngine engine = new IbEngine(repo);
+            SourceSnapshot initial = new SourceSnapshot(engine);
+            initial.scan(model, List.of("a", "b"));
+            assertTrue(initial.save());
+            Path changed = repo.resolve("b/src/main/java/Source.java");
+            FileTime mtime = Files.getLastModifiedTime(changed);
+            Files.writeString(changed, "class Source { int value = 2; }");
+            Files.setLastModifiedTime(changed, mtime);
+
+            SourceSnapshot first = new SourceSnapshot(engine);
+            first.scan(model, List.of("a"));
+            assertTrue(first.save());
+            SourceSnapshot restarted = new SourceSnapshot(engine);
+            assertTrue(restarted.scan(model, List.of("b")).dirtyFiles()
+                            .contains("b/src/main/java/Source.java"),
+                    "verifying one module must not postpone another module's verification");
+        } finally {
+            if (previous == null)
+                System.clearProperty(key);
+            else
+                System.setProperty(key, previous);
+        }
+    }
+
+    @Test
+    void forcedContentVerificationDetectsSameSizeAndTimestamp(@TempDir Path repo) throws Exception {
+        String key = "nop.ib.snapshot.verifyIntervalMs";
+        String previous = System.getProperty(key);
+        try {
+            System.setProperty(key, "0");
+            Files.writeString(repo.resolve("pom.xml"), "<project/>");
+            Path file = repo.resolve("module/src/main/java/example/Source.java");
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "class Source { int value = 1; }");
+            IbModule module = new IbModule();
+            module.setGroupId("example");
+            module.setArtifactId("module");
+            module.setBasedir("module");
+            module.setSourceDir("module/src/main/java");
+            IbModel model = new IbModel();
+            model.setRepoRoot(repo.toString());
+            model.addModule(module);
+            IbEngine engine = new IbEngine(repo);
+            SourceSnapshot initial = new SourceSnapshot(engine);
+            assertTrue(initial.scan(model, List.of("module")).dirtyFiles()
+                    .contains("module/src/main/java/example/Source.java"));
+            assertTrue(initial.save());
+
+            FileTime mtime = Files.getLastModifiedTime(file);
+            Files.writeString(file, "class Source { int value = 2; }");
+            Files.setLastModifiedTime(file, mtime);
+
+            SourceSnapshot restarted = new SourceSnapshot(engine);
+            assertTrue(restarted.scan(model, List.of("module")).dirtyFiles()
+                            .contains("module/src/main/java/example/Source.java"),
+                    "forced content verification must detect an edit with unchanged size and mtime");
+        } finally {
+            if (previous == null)
+                System.clearProperty(key);
+            else
+                System.setProperty(key, previous);
+        }
+    }
+}

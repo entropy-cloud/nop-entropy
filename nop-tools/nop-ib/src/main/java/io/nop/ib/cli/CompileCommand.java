@@ -29,6 +29,8 @@ import java.util.Map;
  * </ul>
  */
 public final class CompileCommand {
+    private static final int TASK_FALLBACK_SUCCEEDED = -1;
+
     public static int compile(IbEngine engine, List<String> paths, String plModules,
                               String onFallback, boolean allowPartial, boolean json,
                               PrintWriter out, PrintWriter err) {
@@ -52,6 +54,10 @@ public final class CompileCommand {
             return null;
         int colon = ga.indexOf(':');
         return colon >= 0 ? ga.substring(colon + 1) : ga;
+    }
+
+    static String canonicalSourcePath(String path) {
+        return path.replace('\\', '/');
     }
 
     /**
@@ -169,7 +175,7 @@ public final class CompileCommand {
                         try (var stream = Files.walk(src)) {
                             stream.filter(p -> p.toString().endsWith(".java"))
                                     .forEach(p -> {
-                                        String rel = engine.getRepoRoot().relativize(p).toString();
+                                        String rel = canonicalSourcePath(engine.getRepoRoot().relativize(p).toString());
                                         // generated sources (src/main/java/**/_gen) are codegen
                                         // products: never on the fast path (design 01 §七 L1)
                                         if (!rel.contains("/_gen/"))
@@ -299,13 +305,16 @@ public final class CompileCommand {
         if (plan.getCompileFiles().isEmpty() && plan.getDownstreamCandidates().isEmpty()
                 && plan.getCompileModules().isEmpty()) {
             IncrementalCompileExecutor executor = new IncrementalCompileExecutor(
-                    model, engine.getUnitStore());
+                    model, engine.getUnitStore(), !"fail".equals(onFallback));
             IncrementalCompileExecutor.CompileOutcome outcome = executor.compile(plan);
             engine.refreshIndexesIfModelChanged();
             Map<String, Object> fb = new LinkedHashMap<>();
-            fb.put("required", false);
-            fb.put("reason", null);
+            fb.put("required", outcome.getFallbackReason() != null);
+            fb.put("reason", outcome.getFallbackReason());
+            if (outcome.getFallbackReason() != null)
+                fb.put("delegated", !outcome.isFallbackRejected());
             feedback.put("fallback", fb);
+            feedback.put("ok", outcome.isSuccess());
             feedback.put("compile", outcome.toMap());
             feedback.put("diagnostics", executor.getDiagnostics());
             if (!outcome.isSuccess()) {
@@ -314,9 +323,9 @@ public final class CompileCommand {
                 out.println(red);
                 log.line(red);
                 emitDiagnostics(executor, json, err, log);
-                return Commands.EXIT_FAILED;
+                return outcome.isFallbackRejected() ? Commands.EXIT_FALLBACK_REJECTED : Commands.EXIT_FAILED;
             }
-            if (outcome.getCompiledModules().isEmpty()) {
+            if (outcome.getCompiledModules().isEmpty() && outcome.getMavenRebuilt().isEmpty()) {
                 warnWhenPlannedToNothing(engine, changed, feedback, json, out, err, log);
                 String line = json ? JsonOut.write(feedback)
                         : "nothing to compile" + resourceLine(resources);
@@ -347,12 +356,14 @@ public final class CompileCommand {
         io.nop.ib.tasks.TaskRunner taskRunner =
                 new io.nop.ib.tasks.TaskRunner(model, engine.getRepoRoot());
         int taskExit = runTriggerTasks(engine, model, plan.getCompileModules(),
-                "before-compile", taskRunner, feedback, json, out, err);
+                "before-compile", taskRunner, feedback, onFallback, json, out, err);
+        if (taskExit == TASK_FALLBACK_SUCCEEDED)
+            return Commands.EXIT_OK;
         if (taskExit != Commands.EXIT_OK)
             return taskExit;
 
         IncrementalCompileExecutor executor = new IncrementalCompileExecutor(
-                model, engine.getUnitStore());
+                model, engine.getUnitStore(), !"fail".equals(onFallback));
         IncrementalCompileExecutor.CompileOutcome outcome = executor.compile(plan);
         // plan 2583 (audit B3 fix): the executor persisted refreshed unit indexes
         // for every compiled module — drop the engine's in-process index cache so
@@ -361,16 +372,19 @@ public final class CompileCommand {
         // snapshot (new test classes were invisible to the selection set).
         engine.refreshIndexesIfModelChanged();
         Map<String, Object> fallbackInfo = new LinkedHashMap<>();
-        fallbackInfo.put("required", false);
-        fallbackInfo.put("reason", null);
+        fallbackInfo.put("required", outcome.getFallbackReason() != null);
+        fallbackInfo.put("reason", outcome.getFallbackReason());
+        if (outcome.getFallbackReason() != null)
+            fallbackInfo.put("delegated", !outcome.isFallbackRejected());
         feedback.put("fallback", fallbackInfo);
+        feedback.put("ok", outcome.isSuccess());
         feedback.put("compile", outcome.toMap());
         Map<String, Object> diags = new LinkedHashMap<>();
         executor.getDiagnostics().forEach(diags::put);
         feedback.put("diagnostics", diags);
         // a green compile with zero compiled modules (every planned source vanished
         // between plan and executor) is indistinguishable from fake green — surface it
-        if (outcome.isSuccess() && outcome.getCompiledModules().isEmpty())
+        if (outcome.isSuccess() && outcome.getCompiledModules().isEmpty() && outcome.getMavenRebuilt().isEmpty())
             warnWhenPlannedToNothing(engine, changed, feedback, json, out, err, log);
         String human = json ? JsonOut.write(feedback)
                 : humanCompileLine(outcome) + resourceLine(resources);
@@ -383,10 +397,12 @@ public final class CompileCommand {
             out.println(human);
             log.line(human);
             emitDiagnostics(executor, json, err, log);
-            return Commands.EXIT_FAILED;
+            return outcome.isFallbackRejected() ? Commands.EXIT_FALLBACK_REJECTED : Commands.EXIT_FAILED;
         }
         taskExit = runTriggerTasks(engine, model, plan.getCompileModules(),
-                "after-compile", taskRunner, feedback, json, out, err);
+                "after-compile", taskRunner, feedback, onFallback, json, out, err);
+        if (taskExit == TASK_FALLBACK_SUCCEEDED)
+            return Commands.EXIT_OK;
         if (taskExit != Commands.EXIT_OK)
             return taskExit;
         feedback.put("tasks", taskRunner.getRecord());
@@ -414,11 +430,16 @@ public final class CompileCommand {
      * javac diagnostics follow in the {@code --- module ---} block.
      */
     static String humanCompileLine(IncrementalCompileExecutor.CompileOutcome outcome) {
+        String scope = outcome.getConservativeReasons().isEmpty() ? ""
+                : " | conservative: " + String.join("; ", outcome.getConservativeReasons());
+        if (outcome.getFallbackReason() != null)
+            scope += " | Maven fallback: " + outcome.getFallbackReason()
+                    + (outcome.isFallbackRejected() ? " (rejected)" : " (delegated)");
         if (outcome.isSuccess())
-            return "compiled: " + outcome.getCompiledModules();
+            return "compiled: " + outcome.getCompiledModules() + scope;
         String failed = outcome.getFailedModule().orElse("unknown");
         return "compile FAILED (failing module: " + failed
-                + ") — javac diagnostics follow; exit will be 1";
+                + ") — javac diagnostics follow; exit will be 1" + scope;
     }
 
     /** human-mode suffix reporting the resource sync performed on this run. */
@@ -487,10 +508,9 @@ public final class CompileCommand {
      */
     private static int runTriggerTasks(IbEngine engine, IbModel model, List<String> moduleIds,
                                        String trigger, io.nop.ib.tasks.TaskRunner runner,
-                                       Map<String, Object> feedback, boolean json,
+                                       Map<String, Object> feedback, String onFallback, boolean json,
                                        PrintWriter out, PrintWriter err) {
         boolean any = false;
-        int failedExit = Commands.EXIT_OK;
         for (String moduleId : moduleIds) {
             for (io.nop.ib.tasks.TaskConfig task : engine.tasksFor(moduleId)) {
                 if (!trigger.equals(task.trigger))
@@ -498,18 +518,32 @@ public final class CompileCommand {
                 any = true;
                 IbModule module = model.module(moduleId);
                 io.nop.ib.tasks.TaskRunner.TaskResult result = runner.run(module, task);
-                if (!result.ok() && failedExit == Commands.EXIT_OK) {
+                if (!result.ok()) {
                     err.println("task failed: " + result.reason()
                             + (result.stderrTail() != null ? "\n" + result.stderrTail() : ""));
+                    if ("fail".equals(onFallback)) {
+                        Map<String, Object> fallback = new LinkedHashMap<>();
+                        fallback.put("required", true);
+                        fallback.put("reason", result.reason());
+                        fallback.put("delegated", false);
+                        feedback.put("ok", false);
+                        feedback.put("fallback", fallback);
+                        feedback.put("tasks", runner.getRecord());
+                        out.println(json ? JsonOut.write(feedback)
+                                : "fallback required but --on-fallback=fail: " + result.reason());
+                        return Commands.EXIT_FALLBACK_REJECTED;
+                    }
+                    feedback.put("tasks", runner.getRecord());
                     logTaskFallback(feedback, result.reason());
-                    failedExit = delegateToMaven(engine, model, moduleIds, feedback, json, out, err,
+                    int code = delegateToMaven(engine, model, moduleIds, feedback, json, out, err,
                             result.reason());
+                    return code == Commands.EXIT_OK ? TASK_FALLBACK_SUCCEEDED : code;
                 }
             }
         }
         if (any || !runner.getRecord().isEmpty())
             feedback.put("tasks", runner.getRecord());
-        return failedExit;
+        return Commands.EXIT_OK;
     }
 
     private static void logTaskFallback(Map<String, Object> feedback, String reason) {
@@ -547,7 +581,6 @@ public final class CompileCommand {
         StringBuilder merr = new StringBuilder();
         int code = fallback.compileModules(moduleIds, mout, merr);
         logTaskFallback(feedback, reason);
-        feedback.put("tasks", new ArrayList<>());
         feedback.put("timings", Map.of("totalMs", 0));
         String line = json ? JsonOut.write(feedback)
                 : "delegated to Maven after task failure: " + reason + "\n" + mout;

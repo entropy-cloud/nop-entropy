@@ -214,7 +214,7 @@ public final class JUnitForkExecutor {
         }
         cp.add(launcherJar.toString());
         cp.add(nopIbClasses.toString());
-        cmd.add(String.join(":", cp));
+        cmd.add(String.join(java.io.File.pathSeparator, cp));
         cmd.add(IbJUnitRunner.class.getName());
         cmd.add(resultFile.toAbsolutePath().toString());
         cmd.addAll(testClasses);
@@ -222,7 +222,19 @@ public final class JUnitForkExecutor {
         if (System.getenv().keySet().stream().anyMatch(k -> k.startsWith("nop.")))
             warnings.add("nop.* environment variables present: they override fork system properties");
 
-        ProcessBuilder pb = new ProcessBuilder(cmd);
+        Path argFile;
+        try {
+            argFile = Files.createTempFile("nop-ib-junit-args-", ".txt");
+            StringBuilder argsBuf = new StringBuilder();
+            for (int i = 1; i < cmd.size(); i++) {
+                argsBuf.append(quoteArgFileToken(cmd.get(i))).append('\n');
+            }
+            Files.writeString(argFile, argsBuf.toString(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new NopIbException("cannot create junit argfile", e);
+        }
+
+        ProcessBuilder pb = new ProcessBuilder(List.of(cmd.get(0), "@" + argFile.toAbsolutePath()));
         pb.directory(model.resolve(module.getBasedir())); // cwd = module basedir, 硬约束
         applySurefireEnvironment(pb, module);
         pb.redirectErrorStream(false);
@@ -325,7 +337,23 @@ public final class JUnitForkExecutor {
                     System.err.println("nop-ib fork stdout temp cleanup failed: " + e);
                 }
             }
+            try {
+                Files.deleteIfExists(argFile);
+            } catch (IOException e) {
+                System.err.println("nop-ib fork argfile temp cleanup failed: " + e);
+            }
         }
+    }
+
+    private static String quoteArgFileToken(String s) {
+        if (s.isEmpty()
+                || s.indexOf(' ') >= 0
+                || s.indexOf('\t') >= 0
+                || s.indexOf('"') >= 0
+                || s.indexOf('\\') >= 0) {
+            return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        }
+        return s;
     }
 
     /**

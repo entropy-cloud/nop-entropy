@@ -110,6 +110,83 @@ class TestTestCacheStore {
         assertEquals(fp1, store.fingerprint(engine, mod), "restored inputs → original fingerprint");
     }
 
+    @Test
+    void upstreamMethodBodyChangeInvalidatesConsumerFingerprint() throws Exception {
+        engine = setup();
+        installIndexFixture();
+        IbModule consumer = engine.model().module("fixture");
+        IbModule upstream = new IbModule();
+        upstream.setGroupId("g");
+        upstream.setArtifactId("upstream");
+        upstream.setVersion("1");
+        engine.model().addModule(upstream);
+        IbModule.DepEdge dependency = new IbModule.DepEdge();
+        dependency.setGa("g:upstream");
+        consumer.getDependencies().add(dependency);
+
+        io.nop.ib.index.UnitIndex index = io.nop.ib.index.UnitIndex.empty("upstream");
+        io.nop.ib.index.ClassInfo upstreamClass = new io.nop.ib.index.ClassInfo();
+        upstreamClass.setClassName("g.Upstream");
+        upstreamClass.setContentHash("before-body-change");
+        upstreamClass.setAbiDigest("same-abi");
+        index.put(upstreamClass);
+        engine.getUnitStore().save(index);
+
+        TestCacheStore store = new TestCacheStore(engine);
+        String before = store.fingerprint(engine, consumer);
+        assertNotNull(before);
+        engine.index("upstream").classInfo("g.Upstream").setContentHash("after-body-change");
+
+        assertNotEquals(before, store.fingerprint(engine, consumer),
+                "an upstream behavior change must invalidate the consumer's cached result");
+    }
+
+    @Test
+    void missingReactorDependencyIndexPreventsCacheHit() throws Exception {
+        engine = setup();
+        installIndexFixture();
+        IbModule consumer = engine.model().module("fixture");
+        IbModule upstream = new IbModule();
+        upstream.setGroupId("g");
+        upstream.setArtifactId("upstream");
+        upstream.setVersion("1");
+        engine.model().addModule(upstream);
+        IbModule.DepEdge dependency = new IbModule.DepEdge();
+        dependency.setGa("g:upstream");
+        consumer.getDependencies().add(dependency);
+
+        assertNull(new TestCacheStore(engine).fingerprint(engine, consumer),
+                "an unindexed reactor dependency must not admit a cached green result");
+    }
+
+    @Test
+    void upstreamResourceChangeInvalidatesConsumerFingerprint() throws Exception {
+        engine = setup();
+        installIndexFixture();
+        IbModule consumer = engine.model().module("fixture");
+        IbModule upstream = new IbModule();
+        upstream.setGroupId("g");
+        upstream.setArtifactId("upstream");
+        upstream.setVersion("1");
+        upstream.getResourceDirs().add("upstream/src/main/resources");
+        engine.model().addModule(upstream);
+        IbModule.DepEdge dependency = new IbModule.DepEdge();
+        dependency.setGa("g:upstream");
+        consumer.getDependencies().add(dependency);
+        engine.getUnitStore().save(io.nop.ib.index.UnitIndex.empty("upstream"));
+        Path resource = engine.getRepoRoot().resolve("upstream/src/main/resources/config.properties");
+        Files.createDirectories(resource.getParent());
+        Files.writeString(resource, "value=before");
+
+        TestCacheStore store = new TestCacheStore(engine);
+        String before = store.fingerprint(engine, consumer);
+        assertNotNull(before);
+        Files.writeString(resource, "value=after");
+
+        assertNotEquals(before, store.fingerprint(engine, consumer),
+                "an upstream resource change must invalidate the consumer's cached result");
+    }
+
     /** store round-trip survives process restart (file persistence). */
     @Test
     void persistenceRoundTrip() throws Exception {

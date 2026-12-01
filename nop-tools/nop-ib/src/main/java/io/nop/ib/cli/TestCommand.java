@@ -1368,9 +1368,18 @@ public final class TestCommand {
      * not gate a fallback run.
      */
     static String surefireFallbackArgs(IbModule module, List<String> testClasses) {
+        return surefireFallbackArgs(module, testClasses, null);
+    }
+
+    static String surefireFallbackArgs(IbModule module, List<String> testClasses, Path includesFile) {
         StringBuilder args = new StringBuilder("-pl :" + module.getArtifactId() + " test");
         if (testClasses != null && !testClasses.isEmpty()) {
-            args.append(" -Dtest=").append(String.join(",", testClasses));
+            if (includesFile != null) {
+                args.append(" -Dsurefire.includesFile=")
+                        .append(includesFile.toAbsolutePath().toString().replace('\\', '/'));
+            } else {
+                args.append(" -Dtest=").append(String.join(",", testClasses));
+            }
             args.append(" -DfailIfNoSpecifiedTests=false");
         }
         args.append(" -Denforcer.skip=true -Dmaven.build.cache.skipCache=true");
@@ -1380,19 +1389,44 @@ public final class TestCommand {
     static TestRun runSurefire(IbEngine engine, IbModule module, List<String> testClasses,
                                boolean json, PrintWriter out, PrintWriter err) {
         TestRun run = new TestRun(module.getArtifactId(), testClasses);
-        String args = surefireFallbackArgs(module, testClasses);
-        // no outer lock (wave 11: in-process control; see runMavenModuleTest)
-        MavenFallback fallback = new MavenFallback(engine.getRepoRoot());
+        Path includesFile = null;
+        if (testClasses != null && !testClasses.isEmpty()) {
+            String joined = String.join(",", testClasses);
+            if (joined.length() > 3500) {
+                try {
+                    includesFile = Files.createTempFile("nop-ib-surefire-includes-", ".txt");
+                    StringBuilder sb = new StringBuilder();
+                    for (String cls : testClasses) {
+                        sb.append(cls.replace('.', '/')).append(".java\n");
+                    }
+                    Files.writeString(includesFile, sb.toString(), StandardCharsets.UTF_8);
+                } catch (IOException e) {
+                    includesFile = null;
+                }
+            }
+        }
         StringBuilder mout = new StringBuilder();
-        StringBuilder merr = new StringBuilder();
-        int code = fallback.delegate(args, mout, merr);
-        // plan 2583: delegation diagnostics (timeout notice etc.) reach the run
-        // record — they used to be dropped with a throwaway StringBuilder
-        if (merr.length() > 0)
-            run.warnings.add("maven delegation stderr: " + merr.toString().trim());
-        run.output = mout.toString();
-        run.exitCode = code == MavenFallback.EXIT_LOCK_TIMEOUT ? Commands.EXIT_LOCK_TIMEOUT
-                : (code == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED);
+        try {
+            String args = surefireFallbackArgs(module, testClasses, includesFile);
+            // no outer lock (wave 11: in-process control; see runMavenModuleTest)
+            MavenFallback fallback = new MavenFallback(engine.getRepoRoot());
+            StringBuilder merr = new StringBuilder();
+            int code = fallback.delegate(args, mout, merr);
+            // plan 2583: delegation diagnostics (timeout notice etc.) reach the run
+            // record — they used to be dropped with a throwaway StringBuilder
+            if (merr.length() > 0)
+                run.warnings.add("maven delegation stderr: " + merr.toString().trim());
+            run.output = mout.toString();
+            run.exitCode = code == MavenFallback.EXIT_LOCK_TIMEOUT ? Commands.EXIT_LOCK_TIMEOUT
+                    : (code == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED);
+        } finally {
+            if (includesFile != null) {
+                try {
+                    Files.deleteIfExists(includesFile);
+                } catch (IOException ignored) {
+                }
+            }
+        }
         run.summary = extractSummaries(mout.toString());
         if (!json && !mout.isEmpty())
             err.println(mout);

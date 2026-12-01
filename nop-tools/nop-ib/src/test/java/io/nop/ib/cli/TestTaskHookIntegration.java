@@ -121,11 +121,54 @@ class TestTaskHookIntegration {
                 "fail", false, true, new java.io.PrintWriter(outBuf, true),
                 new java.io.PrintWriter(errBuf, true), log);
         log.close();
-        // Maven fallback itself will fail (no mvn project here) but the failure must
-        // be EXPLICIT: the stderr names the task, the fallback reason carries it
+        // The fail policy must refuse the required Maven fallback without invoking it.
+        assertEquals(Commands.EXIT_FALLBACK_REJECTED, code, () -> "out=" + outBuf + " err=" + errBuf);
+        assertTrue(outBuf.toString().contains("\"required\":true"), () -> outBuf.toString());
         assertTrue(errBuf.toString().contains("task failed"), () -> errBuf.toString());
         assertTrue(errBuf.toString().contains("gen"), "reason names the failed task");
         assertTrue(errBuf.toString().contains("NoSuchMainClass"), "stderr tail is surfaced");
+    }
+
+    @Test
+    void successfulTaskFallbackStopsFurtherTasksAndRunsMavenOnce() throws Exception {
+        compileHelper();
+        Path modA = repo.resolve("modA");
+        Files.createDirectories(modA.resolve("model"));
+        Files.writeString(modA.resolve("nop-ib.tasks.json"), """
+                [{"name":"fail-a","trigger":"before-compile","inputs":["model/*.xgen"],
+                  "outputs":["out/a"],"exec":{"type":"java","mainClass":"NoSuchMainA"}},
+                 {"name":"fail-b","trigger":"before-compile","inputs":["model/*.xgen"],
+                  "outputs":["out/b"],"exec":{"type":"java","mainClass":"NoSuchMainB"}}]
+                """);
+        Files.writeString(modA.resolve("model/gen.xgen"), "template");
+        IbEngine engine = engineWithModules();
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        Path marker = repo.resolve("maven-calls.txt");
+        Path fakeMaven = repo.resolve(windows ? "fake-maven.cmd" : "fake-maven.sh");
+        Files.writeString(fakeMaven, windows ? "@echo called>>\"" + marker + "\"\r\nexit /b 0\r\n"
+                : "#!/bin/sh\necho called >> '" + marker + "'\nexit 0\n");
+        if (!windows)
+            assertTrue(fakeMaven.toFile().setExecutable(true));
+        String oldMaven = System.getProperty("nop.ib.maven");
+        try {
+            System.setProperty("nop.ib.maven", fakeMaven.toString());
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+            io.nop.ib.cli.RunLog log = io.nop.ib.cli.RunLog.start(repo, "compile");
+            int code = CompileCommand.runCompile(engine, List.of("modA/model/gen.xgen"), null,
+                    "maven", false, true, new java.io.PrintWriter(out, true),
+                    new java.io.PrintWriter(err, true), log);
+            log.close();
+            assertEquals(Commands.EXIT_OK, code, () -> "out=" + out + " err=" + err);
+            assertEquals(1, Files.readAllLines(marker).size(), "one fallback must cover the failed task");
+            assertTrue(out.toString().contains("\"name\":\"fail-a\""), () -> out.toString());
+            assertFalse(err.toString().contains("NoSuchMainB"), "no later task should run after fallback");
+        } finally {
+            if (oldMaven == null)
+                System.clearProperty("nop.ib.maven");
+            else
+                System.setProperty("nop.ib.maven", oldMaven);
+        }
     }
 
     private IbEngine engineWithModules() throws Exception {

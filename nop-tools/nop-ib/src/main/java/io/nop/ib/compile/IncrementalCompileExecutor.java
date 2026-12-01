@@ -38,6 +38,7 @@ import java.util.stream.Stream;
 public final class IncrementalCompileExecutor {
     private final IbModel model;
     private final UnitIndexStore unitStore;
+    private final boolean allowMavenFallback;
     private final UnitIndexer indexer = new UnitIndexer();
     private final Map<String, UnitIndex> loadedIndexes = new HashMap<>();
     private final Map<String, List<String>> diagnostics = new TreeMap<>();
@@ -45,8 +46,13 @@ public final class IncrementalCompileExecutor {
     private final Set<String> builtThisRun = new HashSet<>();
 
     public IncrementalCompileExecutor(IbModel model, UnitIndexStore unitStore) {
+        this(model, unitStore, true);
+    }
+
+    public IncrementalCompileExecutor(IbModel model, UnitIndexStore unitStore, boolean allowMavenFallback) {
         this.model = model;
         this.unitStore = unitStore;
+        this.allowMavenFallback = allowMavenFallback;
     }
 
     public Map<String, List<String>> getDiagnostics() {
@@ -55,8 +61,15 @@ public final class IncrementalCompileExecutor {
 
     public CompileOutcome compile(PlanResult plan) {
         CompileOutcome outcome = new CompileOutcome();
-        // class binary names whose ABI changed during this run (drives diffusion)
         Map<String, Set<String>> abiChangedByModule = new HashMap<>();
+        // Capture the pre-build graph before integrity rebuilds or Maven fallback
+        // replace it. Deleted classes and rebuilt modules need the old facts.
+        Map<String, UnitIndex> before = new HashMap<>();
+        for (IbModule module : model.getModules()) {
+            UnitIndex index = loadIndex(module.getArtifactId());
+            if (index != null)
+                before.put(module.getArtifactId(), index);
+        }
 
         // mvn parity (2026-11-22 defect pair): before any planned compile, rebuild
         // every module whose products are missing/stale on disk (clean worktree,
@@ -86,80 +99,148 @@ public final class IncrementalCompileExecutor {
         if (reconcileFailed > 0)
             outcome.setResourceReconcileFailed(reconcileFailed);
 
-        // pass 1: changed sources per module (reactor order from the plan)
-        for (String moduleId : plan.getCompileModules()) {
-            IbModule module = model.module(moduleId);
-            if (module == null || module.getOutputDir() == null)
-                continue;
-            // the integrity sweep may have rebuilt this module whole already —
-            // its full main source set (changed files included) is compiled and
-            // its fresh index persisted; a second pass would double-count
-            if (builtThisRun.contains(moduleId))
+        // The model preserves reactor order; the planner's closure is sorted by
+        // artifactId and is not itself a dependency-topological ordering.
+        Set<String> plannedModules = new HashSet<>(plan.getCompileModules());
+        for (IbModule module : model.getModules()) {
+            String moduleId = module.getArtifactId();
+            if (!plannedModules.contains(moduleId) || module.getOutputDir() == null)
                 continue;
             List<String> sources = plan.getCompileFiles().get(moduleId);
             if (sources == null || sources.isEmpty())
+                continue;
+            if (outcome.getRebuildFailed().contains(moduleId)) {
+                outcome.failModule(moduleId);
+                diagnostics.put(moduleId, diagnostics.getOrDefault(moduleId + " #sweep-failed",
+                        List.of("required module bootstrap failed")));
+                return outcome;
+            }
+            // Whole-module bootstrap compiles main sources only. A changed test
+            // source must still be compiled into test-classes afterwards.
+            if (builtThisRun.contains(moduleId))
+                sources = splitBySourceRoot(sources).testSources();
+            if (sources.isEmpty())
                 continue;
             compileModule(module, sources, outcome, abiChangedByModule);
             if (!outcome.isSuccess())
                 return outcome;
         }
 
-        // pass 2: precise ABI diffusion into downstream candidate modules
-        if (!plan.getDownstreamCandidates().isEmpty()) {
-            Set<String> upstreamAbiChanged = new HashSet<>();
-            for (Set<String> s : abiChangedByModule.values())
-                upstreamAbiChanged.addAll(s);
-            if (!upstreamAbiChanged.isEmpty()) {
-                for (String moduleId : plan.getDownstreamCandidates()) {
-                    IbModule module = model.module(moduleId);
-                    if (module == null)
-                        continue;
-                    if (builtThisRun.contains(moduleId))
-                        continue; // sweep/earlier pass already rebuilt it this run
-                    UnitIndex index = loadIndex(moduleId);
-                    if (index == null)
-                        continue; // candidate without index was flagged at plan time
-                    List<String> recompileSources = sourcesReferencing(index, upstreamAbiChanged);
-                    if (recompileSources.isEmpty())
-                        continue;
-                    // index source facts are module-relative; compileModule consumes
-                    // repo-relative paths
-                    List<String> repoRelSources = new ArrayList<>();
-                    for (String moduleRel : recompileSources) {
-                        // empty basedir (repo-root module): no prefix, else the
-                        // path gains a leading slash and stops being repo-relative
-                        String basedir = module.getBasedir();
-                        repoRelSources.add(basedir == null || basedir.isEmpty()
-                                ? moduleRel : basedir + "/" + moduleRel);
-                    }
-                    compileModule(module, repoRelSources, outcome, abiChangedByModule);
-                    if (!outcome.isSuccess())
-                        return outcome;
+        Set<String> seeds = new HashSet<>(plan.getCompileFiles().keySet());
+        seeds.addAll(builtThisRun);
+        Set<String> affectedModules = new HashSet<>(plan.getCompileModules());
+        affectedModules.addAll(new io.nop.ib.scope.ModuleGraph(model).reverseClosure(seeds));
+        Set<String> abiChanged = new HashSet<>();
+        // The bytecode index does not fingerprint module directives. A changed
+        // descriptor can affect compilation even when its class ABI is unchanged.
+        boolean conservative = plan.getCompileFiles().values().stream().flatMap(List::stream)
+                .map(path -> path.replace('\\', '/'))
+                .anyMatch(path -> path.equals("module-info.java") || path.endsWith("/module-info.java"));
+        for (String id : seeds) {
+            UnitIndex old = before.get(id);
+            UnitIndex current = loadIndex(id);
+            if (old == null || current == null) {
+                conservative = true;
+                continue;
+            }
+            Set<String> names = new HashSet<>(old.getClasses().keySet());
+            names.addAll(current.getClasses().keySet());
+            for (String name : names) {
+                ClassInfo previous = old.classInfo(name);
+                ClassInfo next = current.classInfo(name);
+                if (previous == null || next == null
+                        || !java.util.Objects.equals(previous.getAbiDigest(), next.getAbiDigest())
+                        || !previous.getInlineConstants().equals(next.getInlineConstants())) {
+                    abiChanged.add(name);
+                    if ((previous != null && !previous.getInlineConstants().isEmpty())
+                            || (next != null && !next.getInlineConstants().isEmpty()))
+                        conservative = true;
                 }
             }
+        }
+        if (abiChanged.isEmpty() && !conservative)
+            return outcome;
+
+        // The reverse class closure is computed on both the old and new graph.
+        // Propagate through a referenced class even when its own digest stays
+        // unchanged: an inherited API change can affect an indirect subclass.
+        Set<String> affectedClasses = new HashSet<>(abiChanged);
+        boolean grew;
+        do {
+            grew = false;
+            for (String id : affectedModules) {
+                UnitIndex old = before.get(id);
+                UnitIndex current = loadIndex(id);
+                if (old == null || current == null) {
+                    IbModule module = model.module(id);
+                    if (module != null && module.getSourceDir() != null
+                            && Files.isDirectory(model.resolve(module.getSourceDir()).toPath()))
+                        conservative = true;
+                }
+                for (UnitIndex index : new UnitIndex[]{old, current}) {
+                    if (index == null)
+                        continue;
+                    for (ClassInfo info : index.getClasses().values()) {
+                        if (!java.util.Collections.disjoint(info.getRefs(), affectedClasses)
+                                && affectedClasses.add(info.getClassName()))
+                            grew = true;
+                    }
+                }
+            }
+        } while (grew);
+
+        if (conservative)
+            outcome.addConservativeReason("module descriptor, missing index or inlined constant: rebuild affected sources");
+        for (IbModule module : model.getModules()) {
+            String id = module.getArtifactId();
+            if (!affectedModules.contains(id) || module.getOutputDir() == null)
+                continue;
+            Set<String> sources = new LinkedHashSet<>();
+            if (conservative) {
+                sources.addAll(allSources(module));
+            } else {
+                for (UnitIndex index : new UnitIndex[]{before.get(id), loadIndex(id)}) {
+                    if (index == null)
+                        continue;
+                    for (ClassInfo info : index.getClasses().values()) {
+                        if (!java.util.Collections.disjoint(info.getRefs(), affectedClasses)) {
+                            if (info.getSourceFile() == null) {
+                                outcome.failModule(id);
+                                diagnostics.put(id, List.of("cannot resolve affected class to source: "
+                                        + info.getClassName()));
+                                return outcome;
+                            }
+                            String basedir = module.getBasedir();
+                            sources.add(basedir == null || basedir.isEmpty() ? info.getSourceFile()
+                                    : basedir + "/" + info.getSourceFile());
+                        }
+                    }
+                }
+            }
+            if (sources.isEmpty())
+                continue;
+            if (!fastPathEligible(module)
+                    || "L3".equals(new io.nop.ib.scope.ScopePlanner(model,
+                            new io.nop.ib.scope.ModuleGraph(model), this::loadIndex).capabilityLevel(module))) {
+                outcome.failModule(id);
+                diagnostics.put(id, List.of("affected module cannot be safely recompiled on the fast path"));
+                return outcome;
+            }
+            // An integrity rebuild before the upstream change does not make this
+            // recompilation redundant: its dependency state has since changed.
+            compileModule(module, new ArrayList<>(sources), outcome, abiChangedByModule);
+            if (!outcome.isSuccess())
+                return outcome;
         }
         return outcome;
     }
 
     private String moduleRelPath(Path basedir, String repoRelPath) {
         try {
-            return basedir.relativize(Path.of(model.getRepoRoot()).resolve(repoRelPath)).toString();
+            return basedir.relativize(Path.of(model.getRepoRoot()).resolve(repoRelPath)).toString().replace('\\', '/');
         } catch (IllegalArgumentException e) {
             return repoRelPath;
         }
-    }
-
-    private List<String> sourcesReferencing(UnitIndex index, Set<String> changedClasses) {
-        Set<String> sources = new LinkedHashSet<>();
-        for (ClassInfo info : index.getClasses().values()) {
-            for (String ref : info.getRefs()) {
-                if (changedClasses.contains(ref) && info.getSourceFile() != null) {
-                    sources.add(info.getSourceFile());
-                    break;
-                }
-            }
-        }
-        return new ArrayList<>(sources);
     }
 
     /**
@@ -204,7 +285,14 @@ public final class IncrementalCompileExecutor {
         SourceSplit split = splitBySourceRoot(moduleRelSources);
         if (split.hasBoth()) {
             // 先主后测试：测试编译的 classpath（testClasspath 含主输出目录）依赖主产物新鲜
+            int previousMavenRebuilds = outcome.getMavenRebuilt().size();
             compileModule(module, split.mainSources(), outcome, abiChangedByModule);
+            if (!outcome.isSuccess())
+                return;
+            // Maven fallback already runs both compile and test-compile.
+            if (outcome.getMavenRebuilt().subList(previousMavenRebuilds,
+                    outcome.getMavenRebuilt().size()).contains(module.getArtifactId()))
+                return;
             compileModule(module, split.testSources(), outcome, abiChangedByModule);
             return;
         }
@@ -258,6 +346,12 @@ public final class IncrementalCompileExecutor {
                     files.add(genJava.toFile());
             }
         } else if (genRoots.isEmpty() && moduleDeclaresCodegen(module)) {
+            String reason = "generated sources missing for module " + module.getArtifactId();
+            if (!allowMavenFallback) {
+                outcome.rejectFallback(module.getArtifactId(), reason);
+                return;
+            }
+            outcome.recordFallback(reason);
             StringBuilder mout = new StringBuilder();
             StringBuilder merr = new StringBuilder();
             int code = new MavenFallback(Path.of(model.getRepoRoot()))
@@ -352,11 +446,14 @@ public final class IncrementalCompileExecutor {
             classpathEntries.add(entryPath.isAbsolute() ? entry
                     : repoRoot.resolve(entry).toString());
         }
-        JavaCompilerFacade.CompileResult result = JavaCompilerFacade.compile(
-                files, compileOutputDir,
-                classpathEntries, module.getCompileRelease(), module.getCompileSource(),
-                module.getCompileProc(), sourcePath, module.getCompileParameters(),
-                module.getCompileAddModules(), module.getCompileEnablePreview());
+        // A deletion-only batch has no source for javac. The product sweep has
+        // already run; rescan the index below so deleted ABI still propagates.
+        JavaCompilerFacade.CompileResult result = files.isEmpty()
+                ? new JavaCompilerFacade.CompileResult(true, List.of())
+                : JavaCompilerFacade.compile(files, compileOutputDir,
+                        classpathEntries, module.getCompileRelease(), module.getCompileSource(),
+                        module.getCompileProc(), sourcePath, module.getCompileParameters(),
+                        module.getCompileAddModules(), module.getCompileEnablePreview());
 
         diagnostics.put(module.getArtifactId(), result.diagnostics());
         if (!result.success()) {
@@ -386,9 +483,15 @@ public final class IncrementalCompileExecutor {
                         || !old.getInlineConstants().equals(info.getInlineConstants()))
                     abiChanged.add(info.getClassName());
             }
+            for (String name : oldIndex.getClasses().keySet()) {
+                if (newIndex.classInfo(name) == null)
+                    abiChanged.add(name);
+            }
+        } else {
+            abiChanged.addAll(newIndex.getClasses().keySet());
         }
-        abiChangedByModule.put(module.getArtifactId(), abiChanged);
-        outcome.addCompiledModule(module.getArtifactId(), files.size(), abiChanged.size());
+        abiChangedByModule.computeIfAbsent(module.getArtifactId(), ignored -> new HashSet<>()).addAll(abiChanged);
+        outcome.addCompiledFiles(module.getArtifactId(), files, abiChangedByModule.get(module.getArtifactId()).size());
         unitStore.save(newIndex);
         loadedIndexes.put(module.getArtifactId(), newIndex);
     }
@@ -511,6 +614,13 @@ public final class IncrementalCompileExecutor {
             IbModule owner = moduleForDir(p);
             if (owner == null || owner.getArtifactId().equals(module.getArtifactId()))
                 continue;
+            if (builtThisRun.contains(owner.getArtifactId())
+                    && outcome.getRebuildFailed().contains(owner.getArtifactId())) {
+                outcome.failModule(owner.getArtifactId());
+                diagnostics.put(owner.getArtifactId(), diagnostics.getOrDefault(owner.getArtifactId() + " #sweep-failed",
+                        List.of("required dependency bootstrap failed")));
+                return false;
+            }
             if (builtThisRun.contains(owner.getArtifactId()))
                 continue;
             if (productsFresh(owner))
@@ -620,6 +730,8 @@ public final class IncrementalCompileExecutor {
             compileModule(dep, sources, outcome, new HashMap<>());
             if (outcome.isSuccess())
                 return true;
+            if (outcome.isFallbackRejected())
+                return false;
         }
 
         // Fast path cannot own every module: generated-source modules (antlr4,
@@ -627,6 +739,12 @@ public final class IncrementalCompileExecutor {
         // and fail here. mvn parity requires the products regardless — delegate
         // THIS module (mvn -pl :id -am compile, upstreams included) and refresh
         // its unit index from the real products.
+        String reason = "whole-module rebuild requires Maven for " + id;
+        if (!allowMavenFallback) {
+            outcome.rejectFallback(id, reason);
+            return false;
+        }
+        outcome.recordFallback(reason);
         StringBuilder mout = new StringBuilder();
         StringBuilder merr = new StringBuilder();
         int code = new MavenFallback(Path.of(model.getRepoRoot()))
@@ -665,10 +783,13 @@ public final class IncrementalCompileExecutor {
             unitStore.save(idx);
             loadedIndexes.put(dep.getArtifactId(), idx);
         } catch (Exception e) {
-            // index refresh is best-effort: products are on disk either way;
-            // a failed scan degrades to indexMissing widening at plan time
-            diagnostics.computeIfAbsent(dep.getArtifactId(), k -> new ArrayList<>())
-                    .add("warning: post-maven unit index refresh failed: " + e);
+            loadedIndexes.remove(dep.getArtifactId());
+            try {
+                unitStore.delete(dep.getArtifactId());
+            } catch (NopIbException deletionFailure) {
+                e.addSuppressed(deletionFailure);
+            }
+            throw new NopIbException("post-maven unit index refresh failed for " + dep.getArtifactId(), e);
         }
     }
 
@@ -706,6 +827,26 @@ public final class IncrementalCompileExecutor {
         return out;
     }
 
+    private List<String> allSources(IbModule module) {
+        List<String> sources = new ArrayList<>(mainSources(module));
+        if (module.getTestSourceDir() == null)
+            return sources;
+        Path root = model.resolve(module.getTestSourceDir()).toPath();
+        if (!Files.isDirectory(root))
+            return sources;
+        Path repoRoot = Path.of(model.getRepoRoot()).toAbsolutePath().normalize();
+        try (Stream<Path> stream = Files.walk(root)) {
+            for (Path file : stream.filter(p -> p.toString().endsWith(".java")).toList()) {
+                String rel = repoRoot.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
+                if (!rel.contains("/_gen/"))
+                    sources.add(rel);
+            }
+        } catch (IOException e) {
+            throw new NopIbException("cannot enumerate test sources of " + module.getArtifactId(), e);
+        }
+        return sources;
+    }
+
     /**
      * Reactor-wide product integrity sweep (mvn parity): every module whose
      * output directory is MISSING on disk and that is fast-path eligible gets a
@@ -730,6 +871,8 @@ public final class IncrementalCompileExecutor {
             // ineligible modules (annotation processors etc.) are handled inside
             // buildWholeModule: they skip javac and delegate to Maven directly
             buildWholeModule(m, outcome, false);
+            if (outcome.isFallbackRejected())
+                return outcome;
         }
         return outcome;
     }
@@ -867,9 +1010,32 @@ public final class IncrementalCompileExecutor {
         private int resourceReconciled = 0;
         /** reconcile copy failures (report-only, non-fatal) */
         private int resourceReconcileFailed = 0;
+        private final List<String> conservativeReasons = new ArrayList<>();
+        private final Map<String, Set<String>> compiledFiles = new HashMap<>();
+        private String fallbackReason;
+        private boolean fallbackRejected;
 
         public boolean isSuccess() {
             return success;
+        }
+
+        public String getFallbackReason() {
+            return fallbackReason;
+        }
+
+        public boolean isFallbackRejected() {
+            return fallbackRejected;
+        }
+
+        private void recordFallback(String reason) {
+            if (fallbackReason == null)
+                fallbackReason = reason;
+        }
+
+        private void rejectFallback(String module, String reason) {
+            recordFallback(reason);
+            fallbackRejected = true;
+            failModule(module);
         }
 
         public java.util.Optional<String> getFailedModule() {
@@ -882,8 +1048,16 @@ public final class IncrementalCompileExecutor {
         }
 
         public void addCompiledModule(String module, int files, int abiChanged) {
-            compiledModules.add(module);
+            if (!compiledModules.contains(module))
+                compiledModules.add(module);
             stats.put(module, new int[]{files, abiChanged});
+        }
+
+        private void addCompiledFiles(String module, List<File> files, int abiChanged) {
+            Set<String> unique = compiledFiles.computeIfAbsent(module, ignored -> new HashSet<>());
+            for (File file : files)
+                unique.add(file.toPath().toAbsolutePath().normalize().toString());
+            addCompiledModule(module, unique.size(), abiChanged);
         }
 
         public void addDeleted(String file) {
@@ -937,6 +1111,14 @@ public final class IncrementalCompileExecutor {
             this.resourceReconcileFailed = n;
         }
 
+        public void addConservativeReason(String reason) {
+            conservativeReasons.add(reason);
+        }
+
+        public List<String> getConservativeReasons() {
+            return List.copyOf(conservativeReasons);
+        }
+
         public Map<String, Object> toMap() {
             Map<String, Object> m = new TreeMap<>();
             m.put("success", success);
@@ -956,6 +1138,8 @@ public final class IncrementalCompileExecutor {
                 m.put("rebuildFailed", rebuildFailed);
             if (!mavenRebuilt.isEmpty())
                 m.put("mavenRebuilt", mavenRebuilt);
+            if (!conservativeReasons.isEmpty())
+                m.put("conservativeReasons", conservativeReasons);
             return m;
         }
     }

@@ -43,4 +43,14 @@ class TestHumanCompileLine {
         assertTrue(line.contains("compiled: [m]"), "green keeps compiled shape: " + line);
         assertFalse(line.contains("FAILED"), "green line must not say FAILED: " + line);
     }
+
+    @Test
+    void conservativeRecompileReasonIsVisibleInHumanOutput() {
+        IncrementalCompileExecutor.CompileOutcome outcome =
+                new IncrementalCompileExecutor.CompileOutcome();
+        outcome.addCompiledModule("m", 2, 1);
+        outcome.addConservativeReason("changed inlined constant");
+        String line = CompileCommand.humanCompileLine(outcome);
+        assertTrue(line.contains("changed inlined constant"), line);
+    }
 }

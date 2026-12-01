@@ -271,11 +271,10 @@ public final class ModelRefresher {
     /**
      * Re-resolve the given modules with chunked `-pl :a,:b,...` invocations —
      * one Maven JVM per {@link #RESOLVE_CHUNK} modules instead of one per
-     * module. Modules whose chunk still fails the coverage check afterwards get
-     * one single-module invocation each (unambiguous output); a final failure
-     * is tolerated — the module degrades (empty EA, recorded in {@code
-     * failures} so the caller marks {@code depsUnresolved}) instead of failing
-     * the whole refresh.
+     * module. A failing chunk is subdivided to isolate its actual failures:
+     * Maven may skip healthy modules after an unrelated member fails. A module
+     * with missing output or a failed single-module invocation is recorded in
+     * {@code failures} so the caller marks it {@code depsUnresolved}.
      */
     private Map<String, List<String>> resolveModules(Set<String> moduleIds,
                                                      Map<String, List<String>> artifactsByModule,
@@ -285,22 +284,33 @@ public final class ModelRefresher {
         List<String> todo = new ArrayList<>(moduleIds);
         for (int from = 0; from < todo.size(); from += RESOLVE_CHUNK) {
             List<String> chunk = todo.subList(from, Math.min(todo.size(), from + RESOLVE_CHUNK));
-            try {
-                Map<String, List<String>> got = parseDependencyList(runMaven(
+            resolveChunk(chunk, fixed, failures, ids -> parseDependencyList(runMaven(
                         "dependency:list", "-DincludeScope=test", "-Dsort=false",
-                        "-pl", ":" + String.join(",:", chunk)));
-                for (String id : chunk)
-                    fixed.put(id, got.getOrDefault(id, fixed.getOrDefault(id, new ArrayList<>())));
-            } catch (NopIbException e) {
-                failures.addAll(chunk);
-            }
+                        "-pl", ":" + String.join(",:", ids))));
         }
-        // 2026-11-25: the per-module "second chance" pass is gone. Chunked
-        // resolution already retries every module; a module that fails as a
-        // chunk member fails alone too (its pom is the reason, not its
-        // neighbours), so one Maven JVM per module bought nothing but minutes
-        // to hours of silent runtime on large reactors.
         return fixed;
+    }
+
+    static void resolveChunk(List<String> chunk, Map<String, List<String>> resolved,
+                             List<String> failures,
+                             java.util.function.Function<List<String>, Map<String, List<String>>> resolver) {
+        try {
+            Map<String, List<String>> got = resolver.apply(chunk);
+            for (String id : chunk) {
+                if (got.containsKey(id))
+                    resolved.put(id, got.get(id));
+                else
+                    failures.add(id);
+            }
+        } catch (NopIbException e) {
+            if (chunk.size() == 1) {
+                failures.add(chunk.get(0));
+                return;
+            }
+            int middle = chunk.size() / 2;
+            resolveChunk(chunk.subList(0, middle), resolved, failures, resolver);
+            resolveChunk(chunk.subList(middle, chunk.size()), resolved, failures, resolver);
+        }
     }
 
     private Map<String, String> collectPomHashes(IbModel model) {
