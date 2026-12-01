@@ -47,11 +47,16 @@ class CheckpointAckSender {
      * @param snapshot     the task state snapshot
      */
     void send(long checkpointId, TaskStateSnapshot snapshot) {
+        // AR-2 (2026-12-01 audit): the ACK must carry the ACTIVE epoch of the
+        // SNAPSHOT'S JOB, not the process-global epoch — on a shared TM a
+        // scoped job's ACK stamped with the global epoch is rejected by the
+        // coordinator as stale (the terminal savepoint then times out).
+        long ackEpoch = owner.activeEpochForJob(snapshot.getTaskLocation().getJobId());
         CheckpointAckMessage ack = new CheckpointAckMessage(
                 snapshot.getTaskLocation(),
                 checkpointId,
                 snapshot,
-                owner.currentFencingEpoch.get());
+                ackEpoch);
 
         if (owner.coordinatorRpcService == null) {
             LOG.error("Failed to send checkpoint ACK for checkpoint {}: no coordinator RPC service available",

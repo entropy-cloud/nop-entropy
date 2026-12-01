@@ -209,7 +209,7 @@ public class EmbeddedDistributedExecutor implements IStreamExecutionDispatcher {
             String controlTopic = "nop-stream.control." + jobId;
             TaskManager tm = new TaskManager(nodeId, endpoint, 16,
                     messageService, clusterRegistry, controlTopic);
-            tm.updateFencingToken(fencingEpoch);
+            tm.updateFencingTokenForJob(jobId, fencingEpoch);
             taskManagers.add(tm);
             taskRpcServices.put(nodeId, tm);
         }

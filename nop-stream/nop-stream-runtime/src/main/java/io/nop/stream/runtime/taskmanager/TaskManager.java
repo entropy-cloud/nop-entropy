@@ -254,6 +254,15 @@ public class TaskManager implements IStreamTaskRpcService {
     /** The currently active fencing epoch for this node (updated on global recovery). */
     final AtomicLong currentFencingEpoch;
 
+    /**
+     * AR-2 fix (2026-12-01 audit): per-job fencing epoch namespaces for
+     * shared-TaskManager multi-job hosting. A job that never uses the scoped
+     * RPCs keeps using the legacy {@link #currentFencingEpoch}; a job that
+     * pushes a scoped epoch gets its own namespace, so job A's rotation can
+     * never cancel/reject job B's tasks.
+     */
+    final java.util.concurrent.ConcurrentHashMap<String, AtomicLong> jobFencingEpochs = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Control topic for sending ACKs via message service (fallback when no RPC service) */
     private final String controlTopic;
 
@@ -683,7 +692,10 @@ public class TaskManager implements IStreamTaskRpcService {
         // the operation would violate the documented contract ("rejects
         // any operation carrying an old fencing token"). Cross-JVM fencing
         // is enforced by the coordinator; this guards the in-process check.
-        long activeEpoch = currentFencingEpoch.get();
+        // AR-2: the fencing gate resolves THIS assignment job scope - a scoped
+        // coordinator pushes epochs into the per-job namespace, leaving the
+        // legacy global epoch untouched.
+        long activeEpoch = epochScopeFor(assignment.getJobId()).get();
         if (activeEpoch != assignment.getFencingEpoch()) {
             NopException ex = new StreamException(ERR_STREAM_FENCING_TOKEN_MISMATCH)
                     .param(ARG_EXPECTED_TOKEN, activeEpoch)
@@ -888,7 +900,8 @@ public class TaskManager implements IStreamTaskRpcService {
                                     + descriptor.getSubtaskIndex()));
         }
 
-        long activeEpoch = currentFencingEpoch.get();
+        // AR-2: gate on the descriptor job scope (see receiveAssignment).
+        long activeEpoch = epochScopeFor(descriptor.getJobId()).get();
         if (activeEpoch != fencingEpoch) {
             throw rejectDeploy(descriptor, fencingEpoch, new StreamException(ERR_STREAM_FENCING_TOKEN_MISMATCH)
                     .param(ARG_EXPECTED_TOKEN, activeEpoch)
@@ -966,7 +979,9 @@ public class TaskManager implements IStreamTaskRpcService {
             // this compute can no longer insert the old-generation task into the
             // map (the audit's getAndSet→removeIf non-atomic window). The
             // selectDisplacedTask decision function itself is untouched.
-            if (currentFencingEpoch.get() != descriptor.getFencingEpoch()) {
+            // AR-2: the atomic-section re-verification resolves the descriptor
+            // job's scope (same namespace as the entry gate above).
+            if (epochScopeFor(descriptor.getJobId()).get() != descriptor.getFencingEpoch()) {
                 fencingRotated[0] = true;
                 return current;
             }
@@ -984,7 +999,7 @@ public class TaskManager implements IStreamTaskRpcService {
             // deploy fails loud through the typed rejectDeploy channel
             capacitySemaphore.release();
             throw rejectDeploy(descriptor, fencingEpoch, new StreamException(ERR_STREAM_FENCING_TOKEN_MISMATCH)
-                    .param(ARG_EXPECTED_TOKEN, currentFencingEpoch.get())
+                    .param(ARG_EXPECTED_TOKEN, epochScopeFor(descriptor.getJobId()).get())
                     .param(ARG_ACTUAL_TOKEN, fencingEpoch)
                     .param(ARG_DETAIL, "deployTask fencing re-check failed at slot write for " + taskKey
                             + ": the active epoch rotated away from " + fencingEpoch
@@ -1166,6 +1181,25 @@ public class TaskManager implements IStreamTaskRpcService {
      * @param fencingToken  the fencing token of the current epoch
      */
     @Override
+    public void triggerCheckpointForJob(String jobId, CheckpointBarrier barrier, long fencingEpoch) {
+        if (jobId == null) {
+            triggerCheckpoint(barrier, fencingEpoch);
+            return;
+        }
+        long activeEpoch = epochScopeFor(jobId).get();
+        if (activeEpoch != fencingEpoch) {
+            throw new StreamException(ERR_STREAM_FENCING_TOKEN_MISMATCH)
+                    .param(ARG_EXPECTED_TOKEN, activeEpoch)
+                    .param(ARG_ACTUAL_TOKEN, fencingEpoch);
+        }
+        for (RunningTask task : runningTasks.values()) {
+            if (fencingEpoch == task.getFencingEpoch() && jobId.equals(task.getJobId())) {
+                task.triggerCheckpoint(barrier);
+            }
+        }
+    }
+
+    @Override
     public void triggerCheckpoint(CheckpointBarrier barrier, long fencingEpoch) {
         // Stale-epoch handling must fail fast with a typed
         // StreamException instead of a LOG-and-return: a silently dropped
@@ -1195,7 +1229,7 @@ public class TaskManager implements IStreamTaskRpcService {
         // TaskStatusReport — the task is healthy under the active epoch and the
         // stale coordinator is the anomaly, so triggering coordinator-side
         // recovery would punish the healthy generation).
-        long activeEpoch = currentFencingEpoch.get();
+        long activeEpoch = epochScopeFor(jobId).get();
         if (activeEpoch != fencingEpoch) {
             LOG.warn("Rejecting stale-epoch cancelTask for {}/{}/{} on {}: expected epoch {} but got {}",
                     jobId, vertexId, subtaskIndex, nodeId, activeEpoch, fencingEpoch);
@@ -1243,6 +1277,28 @@ public class TaskManager implements IStreamTaskRpcService {
      * {@code nop.stream.task.commitCallerRuns.total} and logged; see
      * {@link #saturatedCommitQueuePolicy} for the recorded choice.
      */
+    @Override
+    public void notifyCheckpointCompleteForJob(String jobId, long checkpointId, long fencingEpoch) {
+        if (jobId == null) {
+            notifyCheckpointComplete(checkpointId, fencingEpoch);
+            return;
+        }
+        long activeEpoch = epochScopeFor(jobId).get();
+        if (activeEpoch != fencingEpoch) {
+            throw new StreamException(ERR_STREAM_FENCING_TOKEN_MISMATCH)
+                    .param(ARG_EXPECTED_TOKEN, activeEpoch)
+                    .param(ARG_ACTUAL_TOKEN, fencingEpoch);
+        }
+        for (RunningTask task : runningTasks.values()) {
+            // AR-2: job filter FIRST — with coinciding epochs across jobs on a
+            // shared TM, an epoch-only broadcast fired the wrong job's 2PC sinks.
+            if (!jobId.equals(task.getJobId()) || task.getFencingEpoch() != fencingEpoch) {
+                continue;
+            }
+            commitExecutor.execute(() -> task.notifyCheckpointComplete(checkpointId));
+        }
+    }
+
     @Override
     public void notifyCheckpointComplete(long checkpointId, long fencingEpoch) {
         long activeEpoch = currentFencingEpoch.get();
@@ -1312,6 +1368,97 @@ public class TaskManager implements IStreamTaskRpcService {
      *
      * @param fencingEpoch the new monotonic fencing epoch
      */
+    /** Test seam (package-private): the per-job epoch namespace. */
+    AtomicLong epochScopeForTest(String jobId) {
+        return jobFencingEpochs.get(jobId);
+    }
+
+    /**
+     * AR-2: the ACTIVE epoch of a job on this TaskManager — the value a
+     * control message (e.g. the checkpoint ACK) must carry for the
+     * coordinator's fencing check to accept it. Jobs with a scoped namespace
+     * report their namespace epoch; legacy jobs report the global epoch.
+     */
+    long activeEpochForJob(String jobId) {
+        return epochScopeFor(jobId).get();
+    }
+
+    /**
+     * Resolves the epoch namespace for a job: {@code null} jobId (legacy
+     * single-job path) maps to the global epoch; a named job maps to its own
+     * per-job epoch, seeded from the global epoch on first touch.
+     */
+    private AtomicLong epochScopeFor(String jobId) {
+        if (jobId == null) {
+            return currentFencingEpoch;
+        }
+        // ONLY an explicit scoped push creates a namespace; a read must not
+        // seed one (a phantom namespace would gate legacy flows against a
+        // stale copied epoch). Jobs never scoped via
+        // {@link #updateFencingTokenForJob} remain governed by the global epoch.
+        AtomicLong scope = jobFencingEpochs.get(jobId);
+        return scope != null ? scope : currentFencingEpoch;
+    }
+
+    /**
+     * AR-2: cancels THIS job's tasks whose recorded epoch is strictly below
+     * {@code newEpoch} (older-generation zombies included — the previous
+     * {@code == oldEpoch} sweep leaked them).
+     */
+    private void cancelStaleTasksInScope(String jobId, long newEpoch) {
+        runningTasks.entrySet().removeIf(entry -> {
+            RunningTask task = entry.getValue();
+            if (jobId != null) {
+                // Scoped rotation: only THIS job's stale tasks.
+                if (!jobId.equals(task.getJobId()) || task.getFencingEpoch() >= newEpoch) {
+                    return false;
+                }
+            } else {
+                // Legacy rotation: sweeps only tasks still governed by the
+                // global epoch — a job with its own scoped namespace is managed
+                // exclusively by its scoped rotations (AR-2).
+                if (task.getJobId() != null && jobFencingEpochs.containsKey(task.getJobId())) {
+                    return false;
+                }
+                if (task.getFencingEpoch() >= newEpoch) {
+                    return false;
+                }
+            }
+            task.cancel();
+            if (task.semaphoreReleased.compareAndSet(false, true)) {
+                capacitySemaphore.release();
+            }
+            return true;
+        });
+    }
+
+    @Override
+    public void updateFencingTokenForJob(String jobId, long fencingEpoch) {
+        // The scoped push CREATES the job's namespace (seeded at 0 so the first
+        // push is always accepted regardless of the global epoch's value);
+        // subsequent pushes are CAS-monotonic within the namespace.
+        AtomicLong scope = jobFencingEpochs.computeIfAbsent(jobId, k -> new AtomicLong(0L));
+        // CAS-monotonic rotation: closes the check-then-set regression window
+        // of the legacy get()+getAndSet() pair (two concurrent pushes could
+        // previously regress the epoch).
+        long current;
+        for (;;) {
+            current = scope.get();
+            if (fencingEpoch < current) {
+                throw new StreamException(ERR_STREAM_FENCING_TOKEN_MISMATCH)
+                        .param(ARG_EXPECTED_TOKEN, current)
+                        .param(ARG_ACTUAL_TOKEN, fencingEpoch);
+            }
+            if (scope.compareAndSet(current, fencingEpoch)) {
+                break;
+            }
+        }
+        if (current != fencingEpoch) {
+            LOG.info("Fencing epoch updated for job {} from {} to {}. Canceling stale tasks.", jobId, current, fencingEpoch);
+            cancelStaleTasksInScope(jobId, fencingEpoch);
+        }
+    }
+
     public void updateFencingToken(long fencingEpoch) {
         long current = currentFencingEpoch.get();
         if (fencingEpoch < current) {
@@ -1322,16 +1469,8 @@ public class TaskManager implements IStreamTaskRpcService {
         long oldEpoch = currentFencingEpoch.getAndSet(fencingEpoch);
         if (oldEpoch != fencingEpoch) {
             LOG.info("Fencing epoch updated from {} to {}. Canceling old tasks.", oldEpoch, fencingEpoch);
-            runningTasks.entrySet().removeIf(entry -> {
-                if (entry.getValue().getFencingEpoch() == oldEpoch) {
-                    entry.getValue().cancel();
-                    if (entry.getValue().semaphoreReleased.compareAndSet(false, true)) {
-                        capacitySemaphore.release();
-                    }
-                    return true;
-                }
-                return false;
-            });
+            // AR-2: sweep strictly-older epochs (== oldEpoch leaked older zombies).
+            cancelStaleTasksInScope(null, fencingEpoch);
         }
     }
 

@@ -690,7 +690,7 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
             // they call start() AFTER setFencingEpoch, so `epoch` equals the
             // executor's value.
             for (IStreamTaskRpcService rpc : taskRpcServices.values()) {
-                rpc.updateFencingToken(epoch);
+                rpc.updateFencingTokenForJob(jobId, epoch);
             }
 
             startFailureDetector();
@@ -1047,7 +1047,7 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
                 if (rpc != null) {
                     fanoutExecutorFor(nodeId).execute(() -> {
                         try {
-                            rpc.triggerCheckpoint(barrier, epoch);
+                            rpc.triggerCheckpointForJob(jobId, barrier, epoch);
                         } catch (Exception e) {
                             LOG.error("Failed to send checkpoint signal to node {}", nodeId, e);
                         }
@@ -1520,7 +1520,7 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
                         continue;
                     }
                     try {
-                        rpc.notifyCheckpointComplete(epochId, epoch);
+                        rpc.notifyCheckpointCompleteForJob(jobId, epochId, epoch);
                     } catch (Exception e) {
                         // Collect and rethrow after the fan-out so one unreachable node
                         // does not skip the remaining nodes (mirrors the per-dispatch
@@ -2190,7 +2190,7 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
         // by everAssigned) is the bottom line for any residual wedge window.
         for (Map.Entry<String, IStreamTaskRpcService> entry : taskRpcServices.entrySet()) {
             try {
-                entry.getValue().updateFencingToken(newEpoch);
+                entry.getValue().updateFencingTokenForJob(jobId, newEpoch);
             } catch (Exception e) {
                 LOG.error("Failed to push rotated fencing epoch {} to node {} for job {} — "
                                 + "the node keeps its stale token until the next rotation; "
@@ -3151,7 +3151,7 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
             fanoutExecutorFor(nodeId).execute(() -> {
                 long epoch = fencingEpoch.get();
                 try {
-                    entry.getValue().triggerCheckpoint(barrier, epoch);
+                    entry.getValue().triggerCheckpointForJob(jobId, barrier, epoch);
                 } catch (Exception e) {
                     LOG.error("Failed to send barrier signal to node {}", nodeId, e);
                 }

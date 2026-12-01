@@ -75,6 +75,22 @@ public interface IStreamTaskRpcService {
     void triggerCheckpoint(CheckpointBarrier barrier, long fencingEpoch);
 
     /**
+     * AR-2 fix (2026-12-01 audit): job-scoped checkpoint barrier injection for
+     * shared-TaskManager multi-job hosting (the OpsJobManager production
+     * topology). The {@code jobId} scopes both the fencing check and the task
+     * fan-out, so job A's checkpoint never injects barriers into job B's tasks
+     * even when their epochs coincide.
+     *
+     * <p>Default delegates to the legacy unscoped
+     * {@link #triggerCheckpoint(CheckpointBarrier, long)} so in-process test
+     * doubles compile unchanged; {@link io.nop.stream.runtime.taskmanager.TaskManager}
+     * overrides with the real per-job implementation.
+     */
+    default void triggerCheckpointForJob(String jobId, CheckpointBarrier barrier, long fencingEpoch) {
+        triggerCheckpoint(barrier, fencingEpoch);
+    }
+
+    /**
      * Cancels the task slot identified by jobId/vertexId/subtaskIndex. The
      * cancel is a control-plane mutation and is fenced like every other
      * mutating entry: a stale coordinator (old leader / old recovery
@@ -97,6 +113,20 @@ public interface IStreamTaskRpcService {
      * @param fencingEpoch the new monotonic fencing epoch
      */
     void updateFencingToken(long fencingEpoch);
+
+    /**
+     * AR-2 fix (2026-12-01 audit): job-scoped fencing epoch push. On a shared
+     * TaskManager each job maintains its OWN epoch namespace — job A rotating
+     * to epoch N must never cancel job B's healthy tasks or reject job B's
+     * control calls. The epoch rotation is CAS-monotonic within the job
+     * namespace, and tasks of that job whose recorded epoch is BELOW the new
+     * epoch are cancelled (older-generation zombies included).
+     *
+     * <p>Default delegates to the legacy unscoped {@link #updateFencingToken(long)}.
+     */
+    default void updateFencingTokenForJob(String jobId, long fencingEpoch) {
+        updateFencingToken(fencingEpoch);
+    }
 
     /**
      * Stage 42 Phase 0: deploys task logic to this TaskManager as a serializable
@@ -161,5 +191,19 @@ public interface IStreamTaskRpcService {
                         + "Only TaskManager in remote-deploy mode handles checkpoint-completion "
                         + "notifications; in-process test doubles inherit the default "
                         + "UnsupportedOperationException.");
+    }
+
+    /**
+     * AR-2 fix (2026-12-01 audit): job-scoped 2PC commit notification. Only
+     * tasks of THE SAME job (and matching epoch) may receive
+     * {@code finishCommit} — with shared-TaskManager multi-job hosting, a
+     * job-agnostic epoch-only broadcast would fire job B's 2PC sinks from
+     * job A's checkpoint completion when the epochs coincide.
+     *
+     * <p>Default delegates to the legacy unscoped
+     * {@link #notifyCheckpointComplete(long, long)}.
+     */
+    default void notifyCheckpointCompleteForJob(String jobId, long checkpointId, long fencingEpoch) {
+        notifyCheckpointComplete(checkpointId, fencingEpoch);
     }
 }

@@ -284,7 +284,7 @@ public class RpcDistributedExecutor implements IStreamExecutionDispatcher {
             // Track before start: if a later start in this iteration throws,
             // the failure teardown below must still see (and stop) this TM.
             taskManagers.add(tm);
-            tm.updateFencingToken(fencingEpoch);
+            tm.updateFencingTokenForJob(jobId, fencingEpoch);
             tm.start();
 
             // Task side: expose IStreamTaskRpcService over RPC.
