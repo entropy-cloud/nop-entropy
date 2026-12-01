@@ -79,6 +79,7 @@ Each subsystem directory contains architecture decisions and usage contracts for
 | `nop-deepwiki/` | DeepWiki 生成 skill（`.opencode/skills/nop-deepwiki/`） | [README](nop-deepwiki/README.md) | active — 00-overview（Vision + Architecture Baseline 双职：五阶段管线/质量门禁/增量模型）+ 01-toolchain-absorption-design（外部工具链机制盘点 → P0 采纳 / P1 立项 / P2 登记 / 拒绝清单） |
 | `eql-cross-db-compat/` | EQL 跨数据库兼容性治理（roadmap 前置决策门裁决） | [README](eql-cross-db-compat/README.md) | active — 四门前置书面裁决（`2026-10-03-wi0-gate-adjudications.md`）：G-1 最低支持版本（采纳承诺基线 + unverified 纪律）/ G-2 维持 open（不阻塞任何条目）/ G-3 接受类型别名进对应兼容条目（全仓 orm.xml 实证零既有命中）/ G-4 批准按表逐项纠错；roadmap Gate 表已同步回写 |
 | `xlang-web-debugger/` | XLang 在线开发调试编辑器（WS 网关 + 会话化引擎 + flux 调试前端） | [README](xlang-web-debugger/README.md) | active — 00-overview（Vision + Architecture Baseline 双职）：JSON-RPC over WS 传输容器裁定（拒绝 GraphQL subscription）、网关落 nop-dev-tools 新子模块、每会话独立 debugger 实例 + 租约续期、IDEA 默认会话共存、范围裁定（集群转发/协同/热发布 out of scope）、里程碑验收标准 M1-M6；D1-D6 子域详设待立项 |
+| `fullstack-recording-replay-design.md` | 全栈语义级录制与分层回放测试包（Flux `nop-debugger` + `nop-devtools-gateway` + `nop-devtools-recorder` + `FixtureBundle`/`AutoTest`） | — | 草案 — 三层解耦测试包（前端 `DevSession` + 后端 `FixtureBundle`/`AutoTest` + 因果 DAG）、保持 `nop-devtools-gateway` 零 ORM/DB 边界、四级因果键 + 双逻辑序、上下文隔离与事务提交感知 ORM 录制、离线血缘变量化与回放私有 `IEvalScope` 提取、`preserve-pk`/`remap-pk` 双通道夹具装载与四模回放契约 |
 
 ## Precedence Model
 
