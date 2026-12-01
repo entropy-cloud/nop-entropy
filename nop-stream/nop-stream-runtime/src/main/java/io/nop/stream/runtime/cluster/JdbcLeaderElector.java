@@ -232,20 +232,33 @@ public class JdbcLeaderElector extends AbstractPollingLeaderElector {
         }
 
         // We hold the lease. Refresh it.
+        // AR-12 fix (2026-12-01 audit): the refresh WHERE is an EPOCH CAS —
+        // the previous leader_id-only condition let a leader with a stale
+        // epoch extend the lease across a restartElection() epoch bump,
+        // blocking failover and leaving the local node holding an obsolete
+        // epoch. Binding current.getEpoch() makes the stale leader's refresh
+        // affect 0 rows → the existing lost-lease path takes over.
+        long currentEpoch = current != null ? current.getEpoch() : 0L;
         long newExpireAt = now + getLeaseMs();
-        SQL sql = SQL.begin().name("refreshLeader").querySpace(querySpace)
-                .sql("UPDATE " + leaseTable + " SET refresh_at = ?, expire_at = ? "
-                                + "WHERE cluster_id = ? AND leader_id = ?",
-                        now, newExpireAt, getClusterId(), getHostId())
-                .end();
-        long affected = jdbcTemplate.executeUpdate(sql);
+        long affected = refreshLease(now, newExpireAt, currentEpoch);
         if (affected == 0) {
-            // Lost the lease between read and refresh.
+            // Lost the lease between read and refresh (or a concurrent
+            // restartElection bumped the epoch past ours — the CAS missed).
             onBecomeFollower(null);
             onRestartElection();
             return false;
         }
         return true;
+    }
+
+    /** AR-12 test/ops seam (package-private): the epoch-CAS lease refresh. */
+    long refreshLease(long now, long newExpireAt, long currentEpoch) {
+        SQL sql = SQL.begin().name("refreshLeader").querySpace(querySpace)
+                .sql("UPDATE " + leaseTable + " SET refresh_at = ?, expire_at = ? "
+                                + "WHERE cluster_id = ? AND leader_id = ? AND leader_epoch = ?",
+                        now, newExpireAt, getClusterId(), getHostId(), currentEpoch)
+                .end();
+        return jdbcTemplate.executeUpdate(sql);
     }
 
     private boolean checkFollower(LeaseRow row) {
@@ -389,6 +402,11 @@ public class JdbcLeaderElector extends AbstractPollingLeaderElector {
      * deletion could still re-grant a historical value (CC-15). Single-statement
      * and idempotent; safe to run outside an explicit transaction.
      */
+    /** AR-12 test/ops seam (package-private): the counter advance with seed fallback. */
+    void advanceCounterPastForTest(long grantedEpoch) {
+        advanceCounterPast(grantedEpoch);
+    }
+
     private void advanceCounterPast(long grantedEpoch) {
         try {
             ensureEpochCounterTable();
@@ -397,7 +415,28 @@ public class JdbcLeaderElector extends AbstractPollingLeaderElector {
                                     + "WHERE cluster_id = ? AND next_epoch < ?",
                             grantedEpoch + 1, getClusterId(), grantedEpoch + 1)
                     .end();
-            jdbcTemplate.executeUpdate(sql);
+            long affected = jdbcTemplate.executeUpdate(sql);
+            if (affected == 0) {
+                // AR-12 fix (2026-12-01 audit): a 0-row UPDATE is ambiguous —
+                // either the counter already leads (fine) or the counter ROW is
+                // missing (legacy upgrade path: lease rows exist, counter row
+                // never seeded). In the missing-row case a later lease-row loss
+                // re-granted historical epochs (fencing rollback). Seed the row
+                // ahead of the granted epoch; duplicate-key with a concurrent
+                // seeder is benign (their seed re-syncs from the same lease
+                // history via allocateNextEpoch's retry loop).
+                SQL seed = SQL.begin().name("seedEpochCounter").querySpace(querySpace)
+                        .sql("INSERT INTO " + epochCounterTable
+                                        + " (cluster_id, next_epoch) VALUES (?,?)",
+                                getClusterId(), grantedEpoch + 1)
+                        .end();
+                try {
+                    jdbcTemplate.executeUpdate(seed);
+                } catch (Exception dup) {
+                    LOG.debug("nop.stream.leader-elector.advance-counter-seed-dup: clusterId={}",
+                            getClusterId());
+                }
+            }
         } catch (Exception e) {
             // Observable WARN, not fatal: the lease row was already won. A missed
             // sync only matters if the lease row is later deleted while the
