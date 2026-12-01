@@ -434,6 +434,68 @@ public class CheckpointBarrierTracker {
         if (state == null || channelState == null || channelState.isEmpty()) {
             return;
         }
+        attachChannelState(state, channelState);
+    }
+
+    /**
+     * AR-11 fix (2026-12-01 audit): epoch-EXPLICIT attach. The legacy
+     * {@link #setChannelState(ChannelState)} / {@link #setChannelCursors(Map)}
+     * attached to {@code mostRecentInFlight()} — with maxConcurrent>1 the
+     * cursors/state of completed epoch N landed on the newest in-flight epoch
+     * N+1 (epoch N lost its cut; N+1 inherited a stale one). The task thread
+     * now passes the barrier id it just read.
+     */
+    public synchronized void setChannelStateForEpoch(long checkpointId, ChannelState channelState) {
+        attachChannelState(resolveEpochForAttach(checkpointId), channelState);
+    }
+
+    public synchronized void setChannelCursorsForEpoch(long checkpointId,
+                                                       java.util.Map<Integer, Long> cursors) {
+        EpochAckState state = resolveEpochForAttach(checkpointId);
+        if (state == null || cursors == null || cursors.isEmpty()) {
+            return;
+        }
+        state.snapshot.putOperatorState(INPUT_CHANNEL_CURSORS_KEY, new java.util.TreeMap<>(cursors));
+    }
+
+    /**
+     * AR-11 attach resolution: the entry for {@code checkpointId} exactly; if
+     * that epoch is not (yet/anymore) in flight — e.g. the attach runs before
+     * the tracker first observed the barrier — the newest entry whose id is
+     * NOT GREATER than the checkpoint id (an earlier epoch must never inherit
+     * a later epoch's cut). Falls back to the legacy most-recent contract only
+     * when no such entry exists (single-epoch legacy flows).
+     */
+    private EpochAckState resolveEpochForAttach(long checkpointId) {
+        EpochAckState exact = inFlight.get(checkpointId);
+        if (exact != null) {
+            return exact;
+        }
+        EpochAckState best = null;
+        for (Map.Entry<Long, EpochAckState> e : inFlight.entrySet()) {
+            if (e.getKey() <= checkpointId && (best == null || e.getKey() > bestEpochId(best))) {
+                best = e.getValue();
+            }
+        }
+        if (best != null) {
+            return best;
+        }
+        return mostRecentInFlight();
+    }
+
+    private long bestEpochId(EpochAckState state) {
+        for (Map.Entry<Long, EpochAckState> e : inFlight.entrySet()) {
+            if (e.getValue() == state) {
+                return e.getKey();
+            }
+        }
+        return Long.MIN_VALUE;
+    }
+
+    private void attachChannelState(EpochAckState state, ChannelState channelState) {
+        if (state == null || channelState == null || channelState.isEmpty()) {
+            return;
+        }
         TaskStateSnapshot snap = state.snapshot;
         TaskEpochSnapshot epoch = TaskEpochSnapshot.fromTaskStateSnapshot(snap);
         epoch.setChannelState(channelState);

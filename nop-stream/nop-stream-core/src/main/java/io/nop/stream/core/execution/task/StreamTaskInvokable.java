@@ -1248,19 +1248,21 @@ public class StreamTaskInvokable implements Invokable<Void> {
             // snapshots, so the channel state rides the barrier ACK path onto
             // the current TaskStateSnapshot alongside operator state.
             if (inputGate != null && barrierTracker != null) {
+                // AR-11 fix (2026-12-01 audit): attach to the epoch of the
+                // barrier we just read — not "most recent in-flight" (with
+                // maxConcurrent>1 epoch N's cut landed on N+1's snapshot).
+                long barrierEpochId = element.asCheckpointBarrier().getId();
                 io.nop.stream.core.checkpoint.ChannelState channelState =
                         inputGate.consumePendingChannelState();
                 if (channelState != null) {
-                    barrierTracker.setChannelState(channelState);
+                    barrierTracker.setChannelStateForEpoch(barrierEpochId, channelState);
                 }
                 // Parallel2Pc recovery protocol: the aligned-completion durable
-                // consumption cursors ride the same ACK path onto the snapshot
-                // (see CheckpointBarrierTracker#setChannelCursors). Captured by
-                // InputGate at the moment this barrier completed alignment.
+                // consumption cursors ride the same ACK path onto the snapshot.
                 java.util.Map<Integer, Long> channelCursors =
                         inputGate.consumePendingChannelCursors();
                 if (channelCursors != null) {
-                    barrierTracker.setChannelCursors(channelCursors);
+                    barrierTracker.setChannelCursorsForEpoch(barrierEpochId, channelCursors);
                 }
             }
             headInput.processBarrier(element.asCheckpointBarrier());
