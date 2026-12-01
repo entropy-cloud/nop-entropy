@@ -581,10 +581,12 @@ public final class CompileCommand {
         StringBuilder merr = new StringBuilder();
         int code = fallback.compileModules(moduleIds, mout, merr);
         logTaskFallback(feedback, reason);
+        feedback.put("ok", code == 0);
         feedback.put("timings", Map.of("totalMs", 0));
         String line = json ? JsonOut.write(feedback)
                 : "delegated to Maven after task failure: " + reason + "\n" + mout;
         out.println(line);
-        return code == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
+        return code == MavenFallback.EXIT_LOCK_TIMEOUT ? Commands.EXIT_LOCK_TIMEOUT
+                : code == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
     }
 }
