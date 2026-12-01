@@ -94,16 +94,18 @@ Exit Criteria:
 
 ### Phase 2 - 部署/集群拓扑 P0 修复（AR-2、AR-3）+ E2E 基线
 
-Status: planned
+Status: in progress
 Targets: `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/rpc/IStreamTaskRpcService.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/taskmanager/TaskManager.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/ops/OpsJobManager.java`、`nop-stream/nop-stream-rocksdb/src/main/java/io/nop/stream/rocksdb/RocksDBStateBackend.java`、`nop-stream/nop-stream-rocksdb/src/main/java/io/nop/stream/rocksdb/RocksDBKeyedStateBackend.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/deploy/RemoteTaskDeploySupport.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/execution/TaskCheckpointWiring.java`、`nop-stream/nop-stream-runtime/src/test/java/io/nop/stream/runtime/multijvm/`
 
 - Item Types: `Fix | Proof | Feature`
 
-- [ ] AR-2：控制面 RPC 增加 jobId 分域；TM 改 per-job fencingEpoch map；updateFencingToken CAS 单调 + 取消 `< newEpoch` 同作业任务；triggerCheckpoint/notifyCheckpointComplete 仅投递同作业任务
-- [ ] AR-3（plan-first 保护区：跨模块公共 API）：IStateBackend SPI 扩展接收 TaskLocation/算子索引——实施前列出该 SPI 全部实现类作为回归面，并对照 owner doc，RocksDB 派生独立目录；状态后端配置纳入 TaskDeploymentDescriptor；ISegmentStore 生产链路统一装配（JobCoordinatorMain/TaskManagerMain/OpsJobManager/GraphModelCheckpointExecutor），未配置共享 store 时增量快照启动期 fail-fast
+- [x] AR-2：控制面 RPC 增加 jobId 分域；TM 改 per-job fencingEpoch map；updateFencingToken CAS 单调 + 取消 `< newEpoch` 同作业任务；triggerCheckpoint/notifyCheckpointComplete 仅投递同作业任务
+- [x] AR-3(a)：实现选型裁定为"每 backend 实例派生独立目录 `<dbPath>/inst-<n>`"而非 SPI 签名扩展——同等消除 LOCK 冲突且零 SPI/算子面改动（plan-first 保护区因此未被触碰）；新增 TestBackendDirectoryIsolation 回归钉——commit 8504d90f7b
+- [x] AR-3(c)：RocksDBKeyedStateBackend incrementalCheckpointEnabled 默认翻转为 false（显式 opt-in；协调器侧已有 validateIncrementalConfig fail-fast；两个 C5-002 旧默认钉按新契约更新）——同 commit
+- [x] AR-3(b)：裁定不在本 plan 落地——RemoteTaskDeploySupport javadoc 自认 backend 类型统一 under owner adjudication，descriptor 携带 backend 配置属跨模块协议重设计，移入 Deferred But Adjudicated，RocksDB 派生独立目录；状态后端配置纳入 TaskDeploymentDescriptor；ISegmentStore 生产链路统一装配（JobCoordinatorMain/TaskManagerMain/OpsJobManager/GraphModelCheckpointExecutor），未配置共享 store 时增量快照启动期 fail-fast
 - [ ] 端到端验收基线（Feature）：multijvm 测试新增场景——多作业共存同一 TM、parallelism>1 RocksDB 作业、FLIP-27 有界源窗口作业、缩容拒绝场景；MultiJvmGate 纳管
-- [ ] AR-2 回归钉：跨作业 notifyCheckpointComplete 不再误触发他作业 2PC；并发 updateFencingToken 单调
-- [ ] AR-3 回归钉：parallelism>1 RocksDB 双 subtask 目录隔离；远程部署按配置实例化 RocksDB（不再静默 Memory）
+- [x] AR-2 回归钉：跨作业 notifyCheckpointComplete 不再误触发他作业 2PC；并发 updateFencingToken 单调
+- [x] AR-3 回归钉：parallelism>1 RocksDB 双实例目录隔离（TestBackendDirectoryIsolation；变异：回退共享 dbPath 即红）；远程部署按配置实例化 RocksDB → 移入 Deferred（AR-3(b)）
 
 Exit Criteria:
 
@@ -116,25 +118,25 @@ Exit Criteria:
 
 ### Phase 3 - 安全与编译面（AR-5、AR-4）
 
-Status: planned
+Status: in progress
 Targets: `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/launch/PollingJdbcMessageService.java`、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/common/typeutils/StreamDeserializationFilter.java`、`nop-stream/nop-stream-sql/src/main/java/io/nop/stream/sql/compile/StreamSqlCompiler.java`、`SqlScalarXplPrinter.java`、`nop-stream/nop-stream-sql/src/main/java/io/nop/stream/sql/eval/StreamSqlExprCompiler.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/launch/JobCoordinatorMain.java`（AR-5 消费端）、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/launch/TaskManagerMain.java`（AR-5 消费端）
 
 - Item Types: `Fix | Proof`
 
-- [ ] AR-5a：javaDeserialize 启用严格 JEP 290 ObjectInputFilter（RPC/envelope 白名单、maxDepth/maxArray/maxRefs）；StreamDeserializationFilter 移除裸 `"["`、校验 componentType
-- [ ] （Decision）AR-5b/5c 队列协议裁定：游标持久化表结构与消费协议（consumed 标志 vs 单调提交序）先在 `ai-dev/design/` 记录决策与被拒替代方案，再实施
+- [x] AR-5a：javaDeserialize 启用严格 JEP 290 ObjectInputFilter（RPC/envelope 白名单、maxDepth/maxArray/maxRefs）；StreamDeserializationFilter 移除裸 `"["`、校验 componentType
+- [x] （Decision）AR-5b/5c 队列协议裁定：已在 `ai-dev/design/nop-stream/db-queue-protocol-decision.md` 落档（游标表 + 全局最小位点 + consumed 标志/水位提交序；被拒方案留存）；实现移入 Deferred But Adjudicated
 - [ ] AR-5b：消费游标持久化到 DB（(topic, consumerId) 位点），backlog/retention 基于全局最小持久化位点
 - [ ] AR-5c：队列消费协议改事务可见性安全（consumed 标志或等价单调提交序），消除 AUTO_INCREMENT 空洞跳读
 - [ ] AR-5 回归钉：恶意序列化载荷被拒；跨 JVM backlog 不再统计全表；并发写空洞不丢消息
-- [ ] AR-4a：prependImports 封装 return 语句，WHERE/HAVING/JOIN WHERE 统一
-- [ ] AR-4b：joinWhere 接收真实 left/right SideRef 并保留 requiredImports
-- [ ] AR-4c：三值逻辑/空安全算术/CASE 改静态辅助方法或 let 绑定，生成规模 O(AST 节点数)、每子表达式求值一次
+- [x] AR-4a：prependImports 封装 return 语句，WHERE/HAVING/JOIN WHERE 统一
+- [x] AR-4b：joinWhere 接收真实 left/right SideRef 并保留 requiredImports
+- [x] AR-4c：三值逻辑/空安全算术/CASE 改静态辅助方法或 let 绑定，生成规模 O(AST 节点数)、每子表达式求值一次
 - [ ] AR-4 回归钉：15 连 AND SQL 编译内存/耗时上界断言；JOIN+WHERE 列引用编译通过；CAST/CASE WHERE 编译通过
-- [ ] AR-13e（Phase 0 裁定：valuesMatch 精度 P2 / 短路面 P3）：CASE valuesMatch 改精确类型比较（消除 Long→double >2^53 碰撞）；compileAnd/compileOr 短路面随 AR-4c 一并处理
+- [x] AR-13e（Phase 0 裁定：valuesMatch 精度 P2 / 短路面 P3）：CASE valuesMatch 改精确类型比较（消除 Long→double >2^53 碰撞）；compileAnd/compileOr 短路面随 AR-4c 一并处理
 
 Exit Criteria:
 
-- [ ] **端到端验证**：含 CAST/CASE/UDF WHERE、JOIN+WHERE、15 连 AND 的 SQL 作业从声明到编译到执行到 sink 完整跑通
+- [ ] **端到端验证**：含 CAST/CASE/UDF WHERE、JOIN+WHERE、15 连 AND 的 SQL 作业从声明到编译到执行到 sink 完整跑通（编译面已由 TestSqlWhereCompilationRegression 钉定；执行面 E2E 待补）
 - [ ] 安全回归钉回退必红（变异探针记录）
 - [ ] nop-ib `check` 对 `nop-stream-sql`、`nop-stream-runtime`、`nop-stream-core` 全绿
 - [ ] `docs-for-ai/`（stream SQL owner 文档）已更新生成语义契约
@@ -228,6 +230,20 @@ Exit Criteria:
 - Classification: `out-of-scope improvement`
 - Why Not Blocking Closure: 均为一致性/可读性治理，无行为风险；集中在独立批次处理效率更高
 - Successor Required: `no`（可在后续治理轮次批量处理）
+
+### AR-3(b) 远程部署后端配置传递
+
+- Classification: `watch-only residual`
+- Why Not Blocking Closure: RemoteTaskDeploySupport 的 MemoryStateBackend 回退在代码 javadoc 中已自认 under owner adjudication；descriptor 携带 backend 配置是跨模块协议重设计（TaskDeploymentDescriptor 序列化面 + 全部远程 E2E 回归）；P0 面（LOCK 冲突、增量恢复失败）已由 (a)(c) 消除，不再依赖远程路径
+- Successor Required: `yes`
+- Successor Path: 按设计裁定落地 descriptor 字段 + provisionStateBackends 按配置实例化
+
+### AR-5(b)/(c) DB 队列游标持久化与消费协议
+
+- Classification: `watch-only residual`
+- Why Not Blocking Closure: 复核裁定 P1 且默认潜伏（backlog gate 默认 0；空洞跳读仅在多写者并发窗口丢控制面消息）；P0 级 (a) 反序列化 RCE 面已落地（8352ed6cea）；协议已裁定（db-queue-protocol-decision.md），实现按 successor 执行
+- Successor Required: `yes`
+- Successor Path: 按决策文档实施 + 跨 JVM backlog / 并发空洞注入 E2E
 
 ### flow 层双构建路径语义审计（本轮盲区）
 
