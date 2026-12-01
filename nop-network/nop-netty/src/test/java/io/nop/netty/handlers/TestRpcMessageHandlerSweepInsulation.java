@@ -2,6 +2,8 @@ package io.nop.netty.handlers;
 
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.nop.api.core.exceptions.NopTimeoutException;
+import io.nop.api.core.time.CoreMetrics;
+import io.nop.commons.test.time.ManualClock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -61,9 +63,8 @@ public class TestRpcMessageHandlerSweepInsulation {
         }
     }
 
-    private static void runOneSweepRound(EmbeddedChannel channel) throws InterruptedException {
-        // 清扫周期 100ms（initialDelay 亦 100ms）：睡过一个完整周期后该轮必已到期
-        Thread.sleep(150);
+    private static void runOneSweepRound(EmbeddedChannel channel) {
+        channel.advanceTimeBy(100, TimeUnit.MILLISECONDS);
         channel.runScheduledPendingTasks();
     }
 
@@ -71,6 +72,9 @@ public class TestRpcMessageHandlerSweepInsulation {
     public void testSweepChainSurvivesInjectedErrorAndStillExpiresFutures() throws Exception {
         ErrorOnceSweepHandler handler = new ErrorOnceSweepHandler(100);
         EmbeddedChannel channel = new EmbeddedChannel(handler);
+        channel.freezeTime();
+        ManualClock clock = ManualClock.startingNow();
+        CoreMetrics.registerClock(clock);
 
         try {
             // 1ms 后过期的在飞请求：将 write 投递进事件循环并落地到 futures 表
@@ -78,6 +82,7 @@ public class TestRpcMessageHandlerSweepInsulation {
             handler.send("m1", 1, pending);
             channel.runPendingTasks();
             assertFalse(pending.isDone(), "request must stay pending before expiry");
+            clock.advance(2);
 
             // 第 1 轮清扫注入 Error：守卫必须吃掉（不逃逸），但本轮跳过清扫动作
             runOneSweepRound(channel);
@@ -98,6 +103,7 @@ public class TestRpcMessageHandlerSweepInsulation {
             assertEquals(3, handler.sweeps.get(), "sweep rounds must keep firing on the event executor");
         } finally {
             channel.close().await(1, TimeUnit.SECONDS);
+            CoreMetrics.registerClock(CoreMetrics.defaultClock());
         }
     }
 }

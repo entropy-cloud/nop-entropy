@@ -42,7 +42,7 @@ class GoldenFileTest {
     @ParameterizedTest
     @MethodSource("goldens")
     void reproduceGolden(Path golden) throws Exception {
-        String goldenContent = Files.readString(golden, StandardCharsets.UTF_8);
+        String goldenContent = Files.readString(golden, StandardCharsets.UTF_8).replace("\r\n", "\n");
         String[] headerLines = goldenContent.split("\n", 3);
         String argsLine = headerLines[0].substring("### args: ".length());
         int expectedExit = Integer.parseInt(headerLines[1].substring("### exit: ".length()));

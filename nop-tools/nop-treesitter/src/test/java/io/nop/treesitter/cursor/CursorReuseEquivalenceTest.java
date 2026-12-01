@@ -147,7 +147,7 @@ public class CursorReuseEquivalenceTest {
         for (GrammarFixture fixture : fixtures) {
             TSTree tree = TSParser.parse(fixture.language(), fixture.source());
             Path golden = Path.of("src/test/resources/render-golden/" + fixture.name() + ".sexp");
-            String expected = Files.readString(golden, StandardCharsets.UTF_8);
+            String expected = Files.readString(golden, StandardCharsets.UTF_8).replace("\r\n", "\n");
             String actual = tree.toSexpString(true) + "\n---\n" + tree.toSExpression() + "\n";
             assertEquals(expected, actual, "render drift on " + fixture.name());
         }

@@ -41,20 +41,21 @@ class TestWriteSideClassValidationRocksDB {
     @SuppressWarnings({"unchecked", "rawtypes"})
     void disallowedKeyTypeFailsFastAtRocksdbSnapshot(@TempDir Path dir) throws Exception {
         Class evil = disallowedClass();
-        RocksDBKeyedStateBackend backend = new RocksDBKeyedStateBackend(
-                dir.resolve("rdb").toString(), evil, 16, null);
+        try (RocksDBKeyedStateBackend backend = new RocksDBKeyedStateBackend(
+                dir.resolve("rdb").toString(), evil, 16, null)) {
 
-        // register one state so snapshotState passes its empty early-return and
-        // reaches the header write where the keyType gate lives
-        backend.getMapState(new io.nop.stream.core.common.state.MapStateDescriptor<>(
-                "probe", String.class, String.class));
+            // register one state so snapshotState passes its empty early-return and
+            // reaches the header write where the keyType gate lives
+            backend.getMapState(new io.nop.stream.core.common.state.MapStateDescriptor<>(
+                    "probe", String.class, String.class));
 
-        StreamException e = assertThrows(StreamException.class,
-                () -> RocksDBSnapshotSerDe.snapshotState(backend),
-                "a backend whose keyType is outside the allowlist must fail fast AT SNAPSHOT time "
-                        + "instead of producing an unrestorable checkpoint");
-        assertTrue(String.valueOf(e.getParam("className")).contains("javax.management"),
-                () -> "the rejection must name the offending class: " + e.getParam("className"));
-        assertNotNull(e);
+            StreamException e = assertThrows(StreamException.class,
+                    () -> RocksDBSnapshotSerDe.snapshotState(backend),
+                    "a backend whose keyType is outside the allowlist must fail fast AT SNAPSHOT time "
+                            + "instead of producing an unrestorable checkpoint");
+            assertTrue(String.valueOf(e.getParam("className")).contains("javax.management"),
+                    () -> "the rejection must name the offending class: " + e.getParam("className"));
+            assertNotNull(e);
+        }
     }
 }

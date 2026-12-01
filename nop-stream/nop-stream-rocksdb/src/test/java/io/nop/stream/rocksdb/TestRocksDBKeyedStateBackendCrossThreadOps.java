@@ -22,6 +22,7 @@ import io.nop.stream.core.common.state.ValueStateDescriptor;
 import io.nop.stream.core.common.state.backend.StateSnapshot;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -55,6 +56,14 @@ class TestRocksDBKeyedStateBackendCrossThreadOps {
     @TempDir
     File tempDir;
 
+    private RocksDBKeyedStateBackend<String> backend;
+
+    @AfterEach
+    void closeBackend() {
+        if (backend != null)
+            backend.close();
+    }
+
     private RocksDBKeyedStateBackend<String> newBackend() {
         RocksDBKeyedStateBackend<String> backend =
                 (RocksDBKeyedStateBackend<String>) new RocksDBStateBackend(tempDir.getAbsolutePath())
@@ -73,7 +82,7 @@ class TestRocksDBKeyedStateBackendCrossThreadOps {
 
     @Test
     void writerAndSnapshotSweepThreadsDoNotCorruptStateOrThrow() throws Exception {
-        RocksDBKeyedStateBackend<String> backend = newBackend();
+        backend = newBackend();
         ValueStateDescriptor<Integer> desc = new ValueStateDescriptor<>("v", Integer.class, 0);
         desc.setTtlConfig(ttl());
         ValueState<Integer> state = backend.getState(desc);

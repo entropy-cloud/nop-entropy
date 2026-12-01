@@ -82,7 +82,8 @@ public class TestDuckDbSingleWriter extends BaseTestCase {
             DuckDbEngine engine = new DuckDbEngine();
             NopDuckDbException e = org.junit.jupiter.api.Assertions.assertThrows(NopDuckDbException.class,
                     () -> engine.openFile(db.toString()));
-            assertEquals(NopDuckDbErrors.ERR_DUCKDB_FILE_LOCKED.getErrorCode(), e.getErrorCode());
+            assertEquals(NopDuckDbErrors.ERR_DUCKDB_FILE_LOCKED.getErrorCode(), e.getErrorCode(),
+                    () -> "native lock failure: " + e.getCause());
             assertNotNull(e.getCause());
             assertTrue(e.isBizFatal(), "lock conflict must be bizFatal (not auto-retryable)");
             engine.close();

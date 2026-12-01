@@ -10,7 +10,10 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -76,20 +79,28 @@ class TestStreamCorpusNormalizeBaseline {
 
     private List<Path> listCorpus(Path root) throws Exception {
         List<Path> out = new ArrayList<>();
-        try (var walk = Files.walk(root)) {
-            walk.filter(Files::isRegularFile)
-                    .filter(p -> p.getFileName().toString().endsWith(".stream.xml"))
-                    .filter(p -> p.toString().contains("_vfs"))
-                    .filter(p -> !p.toString().contains("/target/"))
-                    .filter(p -> !p.toString().contains("nop-lint"))
-                    .forEach(out::add);
-        }
+        Files.walkFileTree(root, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                String name = dir.getFileName().toString();
+                return name.equals("target") || name.equals("node_modules") || name.equals(".git")
+                        || name.contains("nop-lint") ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                if (attrs.isRegularFile() && file.getFileName().toString().endsWith(".stream.xml")
+                        && file.toString().contains("_vfs"))
+                    out.add(file);
+                return FileVisitResult.CONTINUE;
+            }
+        });
         out.sort(Path::compareTo);
         return out;
     }
 
     private String rel(Path root, Path p) {
-        return root.relativize(p).toString();
+        return root.relativize(p).toString().replace('\\', '/');
     }
 
     /** normalize 一个文件 → canonical JSON 的 SHA-256 摘要；sql 面返回 "pending-wi9"。 */

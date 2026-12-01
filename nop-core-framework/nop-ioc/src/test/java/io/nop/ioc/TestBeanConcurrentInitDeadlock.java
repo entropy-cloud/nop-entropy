@@ -25,6 +25,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static io.nop.core.unittest.BaseTestCase.clearTestConfig;
 import static io.nop.core.unittest.BaseTestCase.setTestConfig;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -42,6 +43,7 @@ public class TestBeanConcurrentInitDeadlock extends BaseTestCase {
 
     @AfterAll
     public static void destroy() {
+        clearTestConfig(IocConfigs.CFG_IOC_APP_BEANS_CONTAINER_START_MODE.getName());
         CoreInitialization.destroy();
     }
 

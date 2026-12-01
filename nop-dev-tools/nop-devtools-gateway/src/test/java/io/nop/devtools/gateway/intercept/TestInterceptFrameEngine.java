@@ -38,7 +38,7 @@ class TestInterceptFrameEngine {
         runtime = new DevToolsGatewayRuntime(
                 headers -> new TestUserContext("u1"),
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG, DevToolsPermissions.INTERCEPT_WRITE)),
-                30_000L, 10, 200L);
+                30_000L, 10, 30_000L);
         wsSession = new MockWsSession();
         handler = new DevToolsGatewayHandler(runtime, wsSession);
         handler.onMessage("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-1\","
@@ -104,11 +104,12 @@ class TestInterceptFrameEngine {
 
     private Thread driveBoundary(String requestId, Object payload, Long durationMs) {
         lastOutcome = null;
+        int previousCount = wsSession.outbound.size();
         Thread thread = new Thread(() -> lastOutcome = runtime.interceptEngine().onServiceBoundary(session,
                 "after:handler", "user/query", requestId, null, payload, durationMs));
         thread.start();
         try {
-            Thread.sleep(50); // 等帧出站（sendEvent → wsSession.outbound）
+            assertTrue(wsSession.awaitMessageAfter(previousCount, 10_000), "intercept frame must be sent");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -149,11 +150,12 @@ class TestInterceptFrameEngine {
     @Test
     void beforeFrameIsReadOnly() {
         runtime.interceptRegistry().register("user/mutate", Map.of());
+        int previousCount = wsSession.outbound.size();
         Thread driver = new Thread(() -> lastOutcome = runtime.interceptEngine().onServiceBoundary(session,
                 "before:handler", "user/mutate", "r-4", null, Map.of("id", 1), null));
         driver.start();
         try {
-            Thread.sleep(50);
+            assertTrue(wsSession.awaitMessageAfter(previousCount, 10_000), "intercept frame must be sent");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -177,7 +179,7 @@ class TestInterceptFrameEngine {
     void modifyRequiresInterceptWritePermission() throws Exception {
         runtime = new DevToolsGatewayRuntime(
                 headers -> new TestUserContext("u1"), new AllowChecker(Set.of(DevToolsPermissions.DEBUG)),
-                30_000L, 10, 3_000L);
+                30_000L, 10, 30_000L);
         wsSession = new MockWsSession();
         handler = new DevToolsGatewayHandler(runtime, wsSession);
         handler.onMessage("{\"id\":\"a3\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-3\","
@@ -187,14 +189,16 @@ class TestInterceptFrameEngine {
         // 后台线程触发边界（会阻塞等待 resolve），主线程 resolve 无权限 → 拒绝 → 帧引擎超时前未 complete
         Thread driver = new Thread(() -> runtime.interceptEngine().onServiceBoundary(session, "after:handler",
                 "user/query", "r-5", null, new LinkedHashMap<>(Map.of("v", 1)), 5L));
+        int previousCount = wsSession.outbound.size();
         driver.start();
         try {
-            Thread.sleep(50);
+            assertTrue(wsSession.awaitMessageAfter(previousCount, 10_000), "intercept frame must be sent");
             String eventId = (String) lastPayload().get("eventId");
             assertThrows(NopException.class, () -> runtime.interceptEngine().resolve(session, eventId, "modify",
                     List.of(Map.of("op", "replace", "path", "v", "value", 9)), null));
         } finally {
             driver.interrupt();
+            driver.join(2_000);
         }
     }
 

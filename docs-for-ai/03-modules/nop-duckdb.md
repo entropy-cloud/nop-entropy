@@ -59,7 +59,7 @@ nop-duckdb 以 [DuckDB](https://duckdb.org)（进程内列存分析引擎，`duc
 
 | 错误码 | 触发 | bizFatal（不自动重试） |
 |--------|------|------------------------|
-| `nop.err.duckdb.file-locked` | 跨进程单写者锁冲突（消息含路径与持锁者） | ✓ |
+| `nop.err.duckdb.file-locked` | 跨进程单写者锁冲突（包含 DuckDB 锁消息及 Windows 英文/简体中文文件共享冲突消息；原因保留在异常中） | ✓ |
 | `nop.err.duckdb.config-conflict` | 同文件配置指纹漂移（含 DuckDB 原生翻译路径） | ✓ |
 | `nop.err.duckdb.invalid-config` | 配置键值非法 / SET 被拒 | ✓ |
 | `nop.err.duckdb.file-not-found` | 数据文件不存在 | ✓ |

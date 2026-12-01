@@ -149,7 +149,7 @@ class TestXdslCorpusLintGate {
         List<String> registeredWarnings = new ArrayList<>();
         List<String> registeredFails = new ArrayList<>();
         for (Path file : corpus) {
-            String rel = repoRoot.relativize(file).toString();
+            String rel = repoRoot.relativize(file).toString().replace('\\', '/');
             IResource resource = resourceFor(file);
             StreamConfValidationReport report = new StreamModelLinter().lint(resource, null, false);
             for (ValidationIssue issue : report.getIssues()) {
@@ -214,7 +214,7 @@ class TestXdslCorpusLintGate {
         Path base = repoRoot.resolve("nop-stream");
         try (Stream<Path> walk = Files.walk(base)) {
             walk.filter(p -> p.getFileName().toString().endsWith(".stream.xml"))
-                    .filter(p -> !p.toString().contains("/target/"))
+                    .filter(p -> !p.toString().replace('\\', '/').contains("/target/"))
                     .forEach(result::add);
         }
         return result;

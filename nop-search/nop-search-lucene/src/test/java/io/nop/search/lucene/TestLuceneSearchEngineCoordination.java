@@ -34,7 +34,7 @@ public class TestLuceneSearchEngineCoordination {
 
     private LuceneSearchEngine newEngine(Path dir, int maxTopics) {
         LuceneConfig config = new LuceneConfig();
-        config.setIndexDir(dir.toString());
+        config.setIndexDir("file:" + dir);
         config.setMaxTopics(maxTopics);
         LuceneSearchEngine engine = new LuceneSearchEngine();
         engine.setConfig(config);

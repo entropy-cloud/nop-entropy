@@ -17,10 +17,22 @@ public class MockWsSession implements IWebSocketSession {
     private volatile boolean closed;
 
     @Override
-    public void sendMessage(String text) {
+    public synchronized void sendMessage(String text) {
         if (closed)
             throw new IllegalStateException("session closed");
         outbound.add(text);
+        notifyAll();
+    }
+
+    public synchronized boolean awaitMessageAfter(int previousCount, long timeoutMs) throws InterruptedException {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+        while (outbound.size() <= previousCount) {
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0)
+                return false;
+            java.util.concurrent.TimeUnit.NANOSECONDS.timedWait(this, remaining);
+        }
+        return true;
     }
 
     @Override

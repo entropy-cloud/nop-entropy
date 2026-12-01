@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import test.io.entropy.beans.TestCircularA;
 import test.io.entropy.beans.TestCircularB;
 
+import static io.nop.core.unittest.BaseTestCase.clearTestConfig;
 import static io.nop.core.unittest.BaseTestCase.setTestConfig;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,6 +29,7 @@ public class TestReentrantCircularRepro extends BaseTestCase {
 
     @AfterAll
     public static void destroy() {
+        clearTestConfig(IocConfigs.CFG_IOC_APP_BEANS_CONTAINER_START_MODE.getName());
         CoreInitialization.destroy();
     }
 

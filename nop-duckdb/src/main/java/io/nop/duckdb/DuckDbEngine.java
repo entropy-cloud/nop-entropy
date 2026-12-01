@@ -163,7 +163,7 @@ public class DuckDbEngine implements IDuckDbEngine {
                         .param(NopDuckDbErrors.ARG_REASON, msg)
                         .bizFatal(true);
             }
-            if (msg != null && msg.contains(LOCK_MARKER)) {
+            if (isFileLockError(msg)) {
                 // permanent while the holder lives: single writer per file (WI0 Q3)
                 throw (NopException) new NopDuckDbException(NopDuckDbErrors.ERR_DUCKDB_FILE_LOCKED, e)
                         .param(NopDuckDbErrors.ARG_FILE_PATH, label)
@@ -180,6 +180,13 @@ public class DuckDbEngine implements IDuckDbEngine {
                     .param(NopDuckDbErrors.ARG_REASON, t.getMessage() == null ? t.toString() : t.getMessage())
                     .bizFatal(true);
         }
+    }
+
+    private static boolean isFileLockError(String message) {
+        return message != null && (message.contains(LOCK_MARKER)
+                || (message.contains("IO Error: Cannot open file")
+                && (message.contains("The process cannot access the file because it is being used by another process")
+                || message.contains("另一个程序正在使用此文件"))));
     }
 
     /**
