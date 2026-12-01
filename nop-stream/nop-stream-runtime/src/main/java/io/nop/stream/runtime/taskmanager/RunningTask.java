@@ -332,9 +332,37 @@ public class RunningTask implements Runnable {
                 // the next epoch re-covers this one (ledger/manifest idempotency
                 // guards make the retry safe).
                 TaskManager.LOG.error("finishCommit({}) failed for an operator of {}/{}/{} — "
-                        + "subsuming commit / retry will re-cover this epoch",
+                        + "forwarding to the coordinator commit-retry state machine "
+                        + "(subsuming commit / retry also re-covers this epoch)",
                         checkpointId, jobId, vertexId, subtaskIndex, e);
+                // AR-10 fix (2026-12-01 audit): the failure must reach the
+                // coordinator's retry/escalation state machine — previously it
+                // died as a local ERROR log and the coordinator reported
+                // CHECKPOINT_COMPLETED through a persistent external failure.
+                forwardCommitFailure(checkpointId, e);
             }
+        }
+    }
+
+    /**
+     * AR-10: best-effort TM→Coordinator commit-failure report (one-way RPC;
+     * the coordinator registers the epoch for {@code retryFailedCommits()}).
+     * No coordinator RPC service (in-process embeddings) is a no-op — the
+     * local path's coordinator-side participant notification already covers
+     * it.
+     */
+    private void forwardCommitFailure(long checkpointId, Exception cause) {
+        IStreamCoordinatorRpcService rpc = owner.getCoordinatorRpcServiceOrNull();
+        if (rpc == null) {
+            return;
+        }
+        try {
+            rpc.reportCommitFailure(checkpointId, jobId, vertexId, subtaskIndex,
+                    cause.getClass().getSimpleName() + ": " + cause.getMessage());
+        } catch (Exception forwardError) {
+            TaskManager.LOG.warn("reportCommitFailure RPC failed for {}/{}/{} epoch {} — "
+                    + "subsuming commit remains the safety net",
+                    jobId, vertexId, subtaskIndex, checkpointId, forwardError);
         }
     }
 

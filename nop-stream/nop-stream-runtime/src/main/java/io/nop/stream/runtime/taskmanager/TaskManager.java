@@ -1350,6 +1350,11 @@ public class TaskManager implements IStreamTaskRpcService {
      * @param checkpointId the checkpoint ID
      * @param snapshot     the task state snapshot
      */
+    /** AR-10 seam (package-visible): the coordinator RPC used for commit-failure reports. */
+    IStreamCoordinatorRpcService getCoordinatorRpcServiceOrNull() {
+        return coordinatorRpcService;
+    }
+
     public void sendCheckpointAck(long checkpointId, TaskStateSnapshot snapshot) {
         ackSender.send(checkpointId, snapshot);
     }

@@ -1548,6 +1548,69 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
         LOG.info("Distributed commit forwarder registered for job {}", jobId);
     }
 
+    /**
+     * AR-10 fix (2026-12-01 audit): receives the TM-side async 2PC commit
+     * failure and registers the epoch for {@code retryFailedCommits()} — the
+     * same state machine the dispatch-level forwarder failure engages. The
+     * synthetic participant re-fans-out {@code notifyCheckpointCompleteForJob}
+     * to every assigned node (sink ledger/manifest idempotency makes the
+     * duplicate delivery safe).
+     */
+    @Override
+    public void reportCommitFailure(long checkpointId, String jobId, String vertexId,
+                                    int subtaskIndex, String error) {
+        if (!jobId.equals(this.jobId)) {
+            // AR-2 scoping: a foreign job's commit-failure report is a
+            // fencing/identity anomaly — reject observably.
+            LOG.warn("Ignoring commit-failure report for job {} on coordinator of job {}",
+                    jobId, this.jobId);
+            return;
+        }
+        LOG.error("Remote 2PC commit failure reported for job {} epoch {} (task {}/{}) — "
+                + "registering for commit retry: {}", jobId, checkpointId, vertexId,
+                subtaskIndex, error);
+        checkpointCoordinator.addParticipant(new io.nop.stream.core.checkpoint.participant.CheckpointParticipant() {
+            @Override
+            public io.nop.stream.core.checkpoint.TaskStateSnapshot saveState(long epochId) {
+                return new io.nop.stream.core.checkpoint.TaskStateSnapshot(
+                        new TaskLocation(jobId, "pipeline-0", "remote-commit-retry", 0), epochId);
+            }
+
+            @Override
+            public void prepareCommit(long epochId) {
+                // No coordinator-side transaction (mirrors the forwarder).
+            }
+
+            @Override
+            public void finishCommit(long epochId, boolean success) throws Exception {
+                if (!success) {
+                    return;
+                }
+                long epoch = fencingEpoch.get();
+                for (Map.Entry<String, List<TaskAssignment>> entry : taskAssignmentMap.entrySet()) {
+                    for (TaskAssignment ta : entry.getValue()) {
+                        IStreamTaskRpcService rpc = taskRpcServices.get(ta.getNodeId());
+                        if (rpc == null) {
+                            continue;
+                        }
+                        try {
+                            rpc.notifyCheckpointCompleteForJob(jobId, epochId, epoch);
+                        } catch (Exception e) {
+                            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                                    "Remote commit retry failed for node " + ta.getNodeId()
+                                            + " epoch " + epochId + ": " + e);
+                        }
+                    }
+                }
+            }
+
+            @Override
+            public void restoreFromEpoch(long epochId, io.nop.stream.core.checkpoint.TaskStateSnapshot state) {
+                // Nothing to restore coordinator-side (mirrors the forwarder).
+            }
+        });
+    }
+
     // ==================== Failure Detection & Recovery ====================
 
     /**

@@ -111,6 +111,35 @@ public interface IStreamCoordinatorRpcService {
     void abortCheckpoint(long epochId);
 
     /**
+     * AR-10 fix (2026-12-01 audit): explicit TM→Coordinator 2PC commit-failure
+     * report. The distributed commit forwarder only observes RPC-DISPATCH
+     * failures (its own fan-out throw); an ASYNC {@code finishCommit} failure
+     * inside the TaskManager's commit executor previously died as a local
+     * ERROR log — the coordinator's {@code failedCommitParticipants} stayed
+     * empty, the retry/escalation state machine never engaged, and the job
+     * reported RUNNING/CHECKPOINT_COMPLETED through a persistent external
+     * write failure.
+     *
+     * <p>One-way; delivery is best-effort (the subsuming commit of the next
+     * epoch plus the ledger/manifest idempotency guards bound the loss
+     * window). The default implementation is a documented no-op for
+     * coordinators that do not implement the retry registration — the
+     * production {@link io.nop.stream.runtime.coordinator.JobCoordinator}
+     * overrides it to register the failed epoch for
+     * {@code CheckpointCoordinator.retryFailedCommits()}.
+     *
+     * @param checkpointId the epoch whose sink commit failed
+     * @param vertexId     reporting task identity (diagnostics)
+     * @param subtaskIndex reporting task identity (diagnostics)
+     * @param error        compact failure description (class + message)
+     */
+    default void reportCommitFailure(long checkpointId, String jobId, String vertexId,
+                                     int subtaskIndex, String error) {
+        // Documented compat default: pre-AR-10 coordinators did not consume
+        // commit-failure reports; the TM side logs the failure observably.
+    }
+
+    /**
      * G23: returns a serializable snapshot of the current job status, including
      * the captured failure cause when the job has reached
      * {@link io.nop.stream.runtime.protocol.JobStatus#FAILED}. Enables a
