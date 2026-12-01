@@ -8,6 +8,7 @@
 package io.nop.stream.runtime.launch;
 
 import java.io.ByteArrayInputStream;
+import java.io.ObjectInputFilter;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -595,14 +596,95 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
         }
     }
 
+    /**
+     * AR-5(a1) fix (2026-12-01 audit, adjudicated P0): the shared
+     * {@code nop_stream_msg_queue} table is a trust boundary — any writer to it
+     * can inject a Java-serialized payload, so bare
+     * {@link ObjectInputStream#readObject()} was a deserialization-RCE face on
+     * the JobCoordinator/TaskManager pollers. The stream is now guarded by a
+     * strict JEP 290 filter: platform + message-envelope classes and the JDK
+     * basics the envelopes carry are ALLOWED, everything else is REJECTED, with
+     * depth/reference/byte limits against deserialization bombs. Payloads with
+     * custom classes can be admitted via
+     * {@code nop.stream.msgqueue.deser.extra-allowed-prefixes} (comma-separated,
+     * same escape-hatch contract as StreamDeserializationFilter).
+     */
     private static Object javaDeserialize(byte[] bytes) {
         try (ByteArrayInputStream bais = new ByteArrayInputStream(bytes);
-             ObjectInputStream ois = new ObjectInputStream(bais)) {
+             ObjectInputStream ois = new ObjectInputStream(bais) {
+                 @Override
+                 protected Class<?> resolveClass(java.io.ObjectStreamClass desc)
+                         throws java.io.IOException, ClassNotFoundException {
+                     try {
+                         rejectIfNotAllowed(desc.getName());
+                     } catch (java.io.InvalidClassException e) {
+                         throw e;
+                     }
+                     return super.resolveClass(desc);
+                 }
+             }) {
+            ois.setObjectInputFilter(queueDeserLimits());
             return ois.readObject();
         } catch (Exception e) {
             throw new IllegalStateException(
                     "PollingJdbcMessageService failed to Java-deserialize message: " + e, e);
         }
+    }
+
+    /** Baseline allow-list: platform beans/envelopes + JDK basics (AR-5a1). */
+    private static final List<String> DESER_ALLOWED_PREFIXES = List.of(
+            "io.nop.",
+            "java.lang.",
+            "java.util.",
+            "java.time.",
+            "java.math.",
+            "java.io.",
+            "java.sql.Timestamp",
+            "java.sql.Date",
+            "["
+    );
+
+    /** Extra prefixes escape hatch (same contract as StreamDeserializationFilter). */
+    static final String EXTRA_ALLOWED_PREFIXES_PROPERTY =
+            "nop.stream.msgqueue.deser.extra-allowed-prefixes";
+
+    private static void rejectIfNotAllowed(String className) throws java.io.InvalidClassException {
+        if (className.startsWith("[")) {
+            // Array descriptors: element classes are verdicted by resolveClass
+            // as they are resolved; the descriptor itself carries no gadget.
+            return;
+        }
+        String extra = System.getProperty(EXTRA_ALLOWED_PREFIXES_PROPERTY, "");
+        if (!extra.isEmpty()) {
+            for (String p : extra.split(",")) {
+                String prefix = p.trim();
+                if (!prefix.isEmpty() && className.startsWith(prefix)) {
+                    return;
+                }
+            }
+        }
+        // Explicit deny: dynamic-proxy resolution is the classic gadget entry —
+        // never legitimate in a message envelope.
+        if (className.startsWith("java.lang.reflect.")) {
+            throw new java.io.InvalidClassException(className,
+                    "java.lang.reflect.* is never allowed on the message queue (AR-5a1)");
+        }
+        for (String prefix : DESER_ALLOWED_PREFIXES) {
+            if (className.startsWith(prefix)) {
+                return;
+            }
+        }
+        throw new java.io.InvalidClassException(className,
+                "class not on the message-queue deserialization allow-list (AR-5a1; "
+                        + "extend via " + EXTRA_ALLOWED_PREFIXES_PROPERTY + " if legitimate)");
+    }
+
+    /** Resource caps against deserialization bombs (AR-5a1). */
+    private static ObjectInputFilter queueDeserLimits() {
+        return ObjectInputFilter.Config.createFilter(
+                "maxdepth=64;maxrefs=4096;maxbytes=8388608;"
+                        + "io.nop.**;java.lang.**;java.util.**;java.time.**;java.math.**;"
+                        + "java.io.**;*");
     }
 
     /**

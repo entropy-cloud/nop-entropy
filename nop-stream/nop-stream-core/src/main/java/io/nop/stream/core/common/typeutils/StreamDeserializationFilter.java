@@ -51,12 +51,20 @@ public final class StreamDeserializationFilter {
     public static final String EXTRA_ALLOWED_PREFIXES_PROPERTY =
             "nop.stream.state.deserialize.allowed-prefixes";
 
+    // AR-5(a2) fix (2026-12-01 audit, adjudicated P2): the bare "[" allowed
+    // arbitrary array-class descriptors; "java." admitted java.lang.reflect
+    // (dynamic-proxy gadget entry). The baseline is now scoped to the packages
+    // CEP state actually carries, arrays are verdicted by component type, and
+    // resource limits (depth/refs/bytes) close the deserialization-bomb face.
     private static final List<String> BASELINE_PREFIXES = List.of(
             "io.nop.",
-            "java.",
+            "java.lang.",
+            "java.util.",
+            "java.time.",
+            "java.math.",
+            "java.io.",
             "javax.",
-            "jakarta.",
-            "[");
+            "jakarta.");
 
     private StreamDeserializationFilter() {
     }
@@ -102,12 +110,51 @@ public final class StreamDeserializationFilter {
 
     private static ObjectInputFilter buildFilter(List<String> allowed) {
         return filterInfo -> {
+            // Resource caps first (deserialization bombs): depth/array-size/
+            // references limits return REJECTED when exceeded. Previously every
+            // non-class metric returned UNDECIDED (no bound at all).
+            if (filterInfo.depth() > MAX_DEPTH) {
+                return ObjectInputFilter.Status.REJECTED;
+            }
+            if (filterInfo.references() > MAX_REFERENCES) {
+                return ObjectInputFilter.Status.REJECTED;
+            }
+            if (filterInfo.streamBytes() > MAX_STREAM_BYTES) {
+                return ObjectInputFilter.Status.REJECTED;
+            }
+            if (filterInfo.arrayLength() >= 0 && filterInfo.arrayLength() > MAX_ARRAY_LENGTH) {
+                return ObjectInputFilter.Status.REJECTED;
+            }
             Class<?> clazz = filterInfo.serialClass();
             if (clazz == null) {
-                // stream-level values (depth/size/refs) — no class verdict
+                // array descriptors without a resolved component class yet:
+                // UNDECIDED — the component class is verdicted when resolved
+                // (a bare "[" prefix no longer bypasses the class check).
                 return ObjectInputFilter.Status.UNDECIDED;
             }
             String name = clazz.getName();
+            if (name.startsWith("[")) {
+                // Array descriptor: verdict the COMPONENT type (the bare "["
+                // allowance previously admitted [Lcom.evil.X; descriptors).
+                String component = arrayComponentName(name);
+                if (component == null) {
+                    // primitive-array descriptor ([I, [J, ...) — no class gadget
+                    return ObjectInputFilter.Status.ALLOWED;
+                }
+                if (component.startsWith("java.lang.reflect.")) {
+                    return ObjectInputFilter.Status.REJECTED;
+                }
+                for (String prefix : allowed) {
+                    if (component.startsWith(prefix)) {
+                        return ObjectInputFilter.Status.ALLOWED;
+                    }
+                }
+                return ObjectInputFilter.Status.REJECTED;
+            }
+            if (name.startsWith("java.lang.reflect.")) {
+                // dynamic-proxy gadget entry: never legitimate in CEP state
+                return ObjectInputFilter.Status.REJECTED;
+            }
             for (String prefix : allowed) {
                 if (name.startsWith(prefix)) {
                     return ObjectInputFilter.Status.ALLOWED;
@@ -116,6 +163,30 @@ public final class StreamDeserializationFilter {
             return ObjectInputFilter.Status.REJECTED;
         };
     }
+
+    /**
+     * AR-5(a2): extracts the element class name from an array descriptor
+     * ({@code [Ljava.lang.String;} → {@code java.lang.String}); nested arrays
+     * ({@code [[L...;} → {@code [L...}) recurse by re-invocation at the caller.
+     * Returns null for primitive-array descriptors.
+     */
+    static String arrayComponentName(String descriptor) {
+        int i = 0;
+        while (i < descriptor.length() && descriptor.charAt(i) == '[') {
+            i++;
+        }
+        String rest = descriptor.substring(i);
+        if (rest.startsWith("L") && rest.endsWith(";")) {
+            return rest.substring(1, rest.length() - 1);
+        }
+        return null; // primitive array ([I, [J, [Z, ...)
+    }
+
+    // AR-5(a2): resource caps against deserialization bombs.
+    static final int MAX_DEPTH = 64;
+    static final int MAX_REFERENCES = 8192;
+    static final long MAX_STREAM_BYTES = 16L * 1024 * 1024;
+    static final int MAX_ARRAY_LENGTH = 65_536;
 
     /** Baseline + system-property-declared prefixes (trimmed, non-blank). */
     static List<String> allowedPrefixes() {
