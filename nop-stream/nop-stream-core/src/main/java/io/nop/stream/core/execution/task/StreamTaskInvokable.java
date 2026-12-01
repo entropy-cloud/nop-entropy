@@ -35,6 +35,7 @@ import io.nop.stream.core.execution.TaskProcessingTimeService;
 import io.nop.stream.core.jobgraph.Invokable;
 import io.nop.stream.core.jobgraph.OperatorChain;
 import io.nop.stream.core.operators.AbstractStreamOperator;
+import io.nop.stream.core.operators.SourceHeadOperator;
 import io.nop.stream.core.operators.ChainingOutput;
 import io.nop.stream.core.operators.Input;
 import io.nop.stream.core.operators.KeyContext;
@@ -474,19 +475,14 @@ public class StreamTaskInvokable implements Invokable<Void> {
         List<StreamOperator<?>> operators = operatorChain.getOperators();
         if (!operators.isEmpty()) {
             StreamOperator<?> head = operators.get(0);
-            if (head instanceof StreamSourceOperator) {
-                StreamSourceOperator<?> sourceOp = (StreamSourceOperator<?>) head;
+            // AR-7(i) fix: unified SourceHeadOperator wiring — covers both the
+            // legacy StreamSourceOperator and the FLIP-27 SourceReaderOperator
+            // (progress marker previously never wired for the reader).
+            if (head instanceof SourceHeadOperator) {
+                SourceHeadOperator<?> sourceOp = (SourceHeadOperator<?>) head;
                 sourceOp.setMailboxExecutor(mailboxExecutor);
                 sourceOp.setProgressMarker(this::markProgress);
-                // Source-side consumption counter.
                 sourceOp.setRecordCounter(taskMetrics::recordsConsumed);
-            } else if (head instanceof SourceReaderOperator) {
-                // FLIP-27 style source path — wire the mailbox so
-                // barrier / cancel mails are delivered to the SourceReaderOperator's
-                // task thread.
-                SourceReaderOperator<?> readerOp = (SourceReaderOperator<?>) head;
-                readerOp.setMailboxExecutor(mailboxExecutor);
-                readerOp.setRecordCounter(taskMetrics::recordsConsumed);
             }
         }
     }
@@ -883,11 +879,13 @@ public class StreamTaskInvokable implements Invokable<Void> {
             List<StreamOperator<?>> operators = operatorChain.getOperators();
             StreamOperator<?> head = operators.get(0);
 
-            if (head instanceof StreamSourceOperator) {
-                StreamSourceOperator<?> sourceOp = (StreamSourceOperator<?>) head;
-                if (sourceOp.getOutput() != null) {
+            // AR-7(i): unified source-head dispatch (both source classes).
+            if (head instanceof SourceHeadOperator) {
+                SourceHeadOperator<?> sourceOp = (SourceHeadOperator<?>) head;
+                if (sourceOp instanceof AbstractStreamOperator
+                        && ((AbstractStreamOperator<?>) sourceOp).getOutput() != null) {
                     try {
-                        sourceOp.run();
+                        sourceOp.runSource();
                     } catch (Exception e) {
                         sourceError = e;
                     }
@@ -895,16 +893,6 @@ public class StreamTaskInvokable implements Invokable<Void> {
                     // that emits in batches and might otherwise look idle mid-run).
                     markProgress();
                 }
-            } else if (head instanceof SourceReaderOperator) {
-                // FLIP-27 style source path. Drive SourceReaderOperator.run()
-                // which polls SourceReader.pollNext() until the reader signals isFinished().
-                SourceReaderOperator<?> readerOp = (SourceReaderOperator<?>) head;
-                try {
-                    readerOp.run();
-                } catch (Exception e) {
-                    sourceError = e;
-                }
-                markProgress();
             }
 
             // AR-7(ii) fix (2026-12-01 audit): EOS order is MAX_WATERMARK FIRST,
@@ -920,8 +908,8 @@ public class StreamTaskInvokable implements Invokable<Void> {
             if (sourceError == null) {
                 try {
                     StreamOperator<?> sourceHead = operatorChain.getOperators().get(0);
-                    if (sourceHead instanceof StreamSourceOperator) {
-                        ((StreamSourceOperator<?>) sourceHead).processWatermark(Watermark.MAX_WATERMARK);
+                    if (sourceHead instanceof SourceHeadOperator) {
+                        ((SourceHeadOperator<?>) sourceHead).emitMaxWatermark();
                     }
                 } catch (Exception e) {
                     LOG.warn("Failed to emit MAX_WATERMARK during source shutdown", e);
@@ -1081,36 +1069,26 @@ public class StreamTaskInvokable implements Invokable<Void> {
             List<StreamOperator<?>> operators = operatorChain.getOperators();
             StreamOperator<?> head = operators.get(0);
 
-            if (head instanceof StreamSourceOperator) {
-                StreamSourceOperator<?> sourceOp = (StreamSourceOperator<?>) head;
-                if (sourceOp.getOutput() != null) {
+            // AR-7(i): unified source-head dispatch — BOTH source classes now
+            // emit MAX_WATERMARK at EOS (pre-fix the reader path skipped it
+            // entirely: a bounded FLIP-27 source never fired tail windows).
+            if (head instanceof SourceHeadOperator) {
+                SourceHeadOperator<?> sourceOp = (SourceHeadOperator<?>) head;
+                if (sourceOp instanceof AbstractStreamOperator
+                        && ((AbstractStreamOperator<?>) sourceOp).getOutput() != null) {
                     try {
-                        sourceOp.run();
+                        sourceOp.runSource();
                     } catch (Exception e) {
                         sourceError = e;
                     }
-                    // Mark progress after run (covers batched emission).
                     markProgress();
                     if (sourceError == null) {
                         // AR-7(ii) fix: MAX_WATERMARK first (fires pending
                         // event-time windows), then finish() (head-to-tail)
                         // flushes the buffering sink last.
-                        sourceOp.processWatermark(Watermark.MAX_WATERMARK);
+                        sourceOp.emitMaxWatermark();
                         operatorChain.finish();
                     }
-                }
-            } else if (head instanceof SourceReaderOperator) {
-                // FLIP-27 style source path in SELF_CONTAINED role
-                // (single-subtask in-process execution).
-                SourceReaderOperator<?> readerOp = (SourceReaderOperator<?>) head;
-                try {
-                    readerOp.run();
-                } catch (Exception e) {
-                    sourceError = e;
-                }
-                markProgress();
-                if (sourceError == null) {
-                    operatorChain.finish();
                 }
             }
         } finally {

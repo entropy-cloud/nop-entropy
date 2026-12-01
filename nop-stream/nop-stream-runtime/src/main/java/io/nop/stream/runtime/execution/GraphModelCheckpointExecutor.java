@@ -95,6 +95,7 @@ import io.nop.stream.core.common.state.shard.KeyGroup;
 import io.nop.stream.core.common.state.shard.KeyGroupAssignment;
 import io.nop.stream.core.common.state.shard.KeyGroupRange;
 import io.nop.stream.core.operators.AbstractStreamOperator;
+import io.nop.stream.core.operators.SourceReaderOperator;
 import io.nop.stream.core.operators.AbstractUdfStreamOperator;
 import io.nop.stream.core.operators.StreamOperator;
 import io.nop.stream.core.operators.StreamSourceOperator;
@@ -989,7 +990,10 @@ public class GraphModelCheckpointExecutor {
                 continue;
             }
             for (StreamOperator<?> op : invokable.getOperatorChain().getOperators()) {
-                if (!(op instanceof StreamSourceOperator)) {
+                // AR-7(i): SourceReaderOperator counts as a source head too —
+                // SKIP_GAP must be validated against it, not silently skipped
+                // (typed contract: unsupported source ⇒ SKIP_GAP_UNSUPPORTED_SOURCE).
+                if (!(op instanceof StreamSourceOperator) && !(op instanceof SourceReaderOperator)) {
                     continue;
                 }
                 SourceFunction<?> sourceFunction = ((StreamSourceOperator<?>) op).getSourceFunction();

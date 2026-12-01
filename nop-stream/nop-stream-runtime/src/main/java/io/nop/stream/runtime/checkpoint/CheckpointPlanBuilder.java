@@ -27,6 +27,7 @@ import io.nop.stream.core.operators.AbstractStreamOperator;
 import io.nop.stream.core.operators.AbstractUdfStreamOperator;
 import io.nop.stream.core.operators.StreamOperator;
 import io.nop.stream.core.operators.StreamSourceOperator;
+import io.nop.stream.core.operators.SourceReaderOperator;
 import io.nop.stream.core.exceptions.StreamException;
 
 import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_ARG_NAME;
@@ -163,7 +164,8 @@ public class CheckpointPlanBuilder {
                     }
                 }
 
-                if (op instanceof StreamSourceOperator) {
+                // AR-7(i): SourceReaderOperator is also a source head.
+                if (op instanceof StreamSourceOperator || op instanceof SourceReaderOperator) {
                     isSource = true;
                 }
 

@@ -43,7 +43,8 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_CHECKPOIN
  *
  * @param <OUT> The type of elements produced by this source
  */
-public class StreamSourceOperator<OUT> extends AbstractStreamOperator<OUT> {
+public class StreamSourceOperator<OUT> extends AbstractStreamOperator<OUT>
+        implements SourceHeadOperator<OUT> {
 
     private static final Logger LOG = LoggerFactory.getLogger(StreamSourceOperator.class);
 
@@ -125,6 +126,17 @@ public class StreamSourceOperator<OUT> extends AbstractStreamOperator<OUT> {
      *
      * @param mailboxExecutor the per-task mailbox executor; must not be null
      */
+    @Override
+    public void emitMaxWatermark() throws Exception {
+        processWatermark(io.nop.stream.core.streamrecord.watermark.Watermark.MAX_WATERMARK);
+    }
+
+    @Override
+    public void runSource() throws Exception {
+        run();
+    }
+
+    @Override
     public void setMailboxExecutor(MailboxExecutor mailboxExecutor) {
         if (mailboxExecutor == null) {
             throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL, "MailboxExecutor must not be null");

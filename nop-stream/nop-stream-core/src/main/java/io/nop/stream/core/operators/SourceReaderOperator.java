@@ -60,7 +60,8 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_BARRIER_I
  * @param <OUT> the element type this operator emits
  */
 @Internal
-public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT> {
+public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT>
+        implements SourceHeadOperator<OUT> {
 
     private static final Logger LOG = LoggerFactory.getLogger(SourceReaderOperator.class);
 
@@ -149,6 +150,31 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT> {
      * emission point null-checks before invoking.
      */
     private transient java.util.function.LongConsumer recordCounter;
+
+    /**
+     * AR-7(i): the FLIP-27 source head participates in EOS flush — emits
+     * MAX_WATERMARK so pending event-time windows fire on bounded-source EOS
+     * (pre-fix: never emitted; the tail window of a bounded FileSource job was
+     * silently dropped).
+     */
+    @Override
+    public void runSource() throws Exception {
+        run();
+    }
+
+    @Override
+    public void emitMaxWatermark() throws Exception {
+        processWatermark(io.nop.stream.core.streamrecord.watermark.Watermark.MAX_WATERMARK);
+    }
+
+    @Override
+    public void setProgressMarker(Runnable progressMarker) {
+        // honored for SourceReaderOperator too: per-record progress now feeds
+        // the liveness channel (pre-fix: marker was never wired for this class).
+        this.progressMarker = progressMarker;
+    }
+
+    private volatile Runnable progressMarker;
 
     public void setRecordCounter(java.util.function.LongConsumer recordCounter) {
         this.recordCounter = recordCounter;
