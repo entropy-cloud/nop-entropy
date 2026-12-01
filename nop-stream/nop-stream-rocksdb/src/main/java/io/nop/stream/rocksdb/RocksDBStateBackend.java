@@ -108,15 +108,30 @@ public class RocksDBStateBackend implements IStateBackend, Serializable {
         return optionConfig;
     }
 
+    /**
+     * AR-3 fix (2026-12-01 audit): each created keyed backend derives its OWN
+     * RocksDB directory ({@code <dbPath>/inst-<n>}). The previous shared-path
+     * behavior made any parallelism>1 job (or a second keyed operator on the
+     * same task) open a second RocksDB instance at the SAME path — the second
+     * open fails on the LOCK file. Directory identity is per-backend-instance;
+     * checkpoint persistence is independent of dbPath, so layout changes do
+     * not affect snapshot/restore (which run through the checkpoint store).
+     */
     @Override
     public <K> IKeyedStateBackend<K> createKeyedStateBackend(Class<K> keyType) {
+        int slot = backendCounter.getAndIncrement();
+        String instancePath = slot == 0 ? dbPath : dbPath + "/inst-" + slot;
         RocksDBKeyedStateBackend<K> backend =
-                new RocksDBKeyedStateBackend<>(dbPath, keyType, maxParallelism, optionConfig);
+                new RocksDBKeyedStateBackend<>(instancePath, keyType, maxParallelism, optionConfig);
         if (incrementalCheckpointEnabled != null) {
             backend.setIncrementalCheckpointEnabled(incrementalCheckpointEnabled);
         }
         return backend;
     }
+
+    /** Monotonic per-factory backend slot counter (AR-3 directory isolation). */
+    private final java.util.concurrent.atomic.AtomicInteger backendCounter =
+            new java.util.concurrent.atomic.AtomicInteger();
 
     /**
      * plan 2511 C5-002 (engine checkpoint-mode coherence): pins the snapshot form

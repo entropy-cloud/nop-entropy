@@ -123,7 +123,14 @@ public class RocksDBKeyedStateBackend<K> implements IInternalStateBackend<K> {
      * guarded by the materialize-entry threshold
      * ({@link NopStreamRocksdbConfigs#SNAPSHOT_MATERIALIZE_MAX_ENTRIES}).
      */
-    private boolean incrementalCheckpointEnabled = true;
+    // AR-3(c) fix (2026-12-01 audit): default OFF. The previous default-true
+    // was incoherent: no production path wires an ISegmentStore into the
+    // task-side backend, so restoreIncremental failed typed for every job that
+    // took the default. Incremental is now an explicit opt-in — a job enables
+    // it on the coordinator AND supplies a segment store (coordinator-side
+    // validateIncrementalConfig fail-fasts); the wiring pins the task-side
+    // form from the coordinator mode (TaskCheckpointWiring).
+    private boolean incrementalCheckpointEnabled = false;
 
     /**
      * Full-scan opt-out guard (plan 2511 C5-002): maximum number of entries the
@@ -241,6 +248,11 @@ public class RocksDBKeyedStateBackend<K> implements IInternalStateBackend<K> {
      * always fails fast.
      */
     private transient StateMigrationRegistry migrationRegistry;
+
+    /** AR-3 test/ops seam: the effective (possibly instance-derived) DB directory. */
+    public String getDbPath() {
+        return dbPath;
+    }
 
     public RocksDBKeyedStateBackend(String dbPath, Class<K> keyType, int maxParallelism,
                                     RocksDBOptionConfig optionConfig) {

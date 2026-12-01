@@ -44,11 +44,16 @@ class TestRocksDBIncrementalBackendWiring {
 
     @Test
     void disabledKeepsFullScanPath() throws Exception {
-        // plan 2511 C5-002 (adjudication ⑤): the incremental SST path is the
-        // DEFAULT (full-scan materialization becomes the explicit opt-out,
-        // guarded by the snapshot-materialize-max-entries bound).
+        // AR-3(c) revision (2026-12-01 audit): incremental is OPT-IN on an
+        // unwired backend (default false — the previous default-true failed
+        // typed at restoreIncremental for every default job, since no
+        // production path wires an ISegmentStore into the task-side backend).
+        // The full-scan path remains the fallback and the explicit opt-out
+        // keeps the JSON 'states' map path (this test pins both directions).
         RocksDBKeyedStateBackend<String> backend = newBackend();
-        assertTrue(backend.isIncrementalCheckpointEnabled(), "default must be true (C5-002)");
+        assertTrue(!backend.isIncrementalCheckpointEnabled(),
+                "AR-3(c): incremental defaults OFF until segment store wiring exists");
+        backend.setIncrementalCheckpointEnabled(true);
         backend.setCurrentKey("k1");
         backend.getState(new ValueStateDescriptor<>("vs", Long.class)).update(42L);
 

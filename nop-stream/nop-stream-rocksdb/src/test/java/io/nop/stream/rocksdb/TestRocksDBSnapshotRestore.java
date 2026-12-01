@@ -702,16 +702,22 @@ class TestRocksDBSnapshotRestore {
     // ==================== plan 2511 C5-002 / C10-012 ====================
 
     /**
-     * C5-002 (adjudication ⑤): the incremental SST path is the DEFAULT — the
-     * default snapshot carries the incremental marker and NO materialized
-     * 'states' object graph (heap residency does not grow with key count).
+     * C5-002 (adjudication ⑤), REVISED by AR-3(c) (2026-12-01 audit): the
+     * incremental SST path is now OPT-IN on an unwired backend — the previous
+     * default-true was incoherent because no production path wires an
+     * ISegmentStore into the task-side backend (every default job failed typed
+     * at restoreIncremental). Production jobs get incremental via explicit
+     * coordinator config + TaskCheckpointWiring pinning; the C5-002 heap
+     * bound still holds for the incremental path when enabled.
      */
     @Test
     void testC5_002_DefaultCheckpointPathIsIncrementalNotMaterialized() throws Exception {
         RocksDBKeyedStateBackend<String> backend = new RocksDBKeyedStateBackend<>(
                 tempDir.getAbsolutePath() + "-c5002-default", String.class, 1, null);
         try {
-            assertTrue(backend.isIncrementalCheckpointEnabled(), "incremental must default to true");
+            assertTrue(!backend.isIncrementalCheckpointEnabled(),
+                    "AR-3(c): incremental must default OFF on an unwired backend (opt-in)");
+            backend.setIncrementalCheckpointEnabled(true);
             for (int i = 0; i < 50; i++) {
                 backend.setCurrentKey("k" + i);
                 backend.getState(new ValueStateDescriptor<>("vs", Long.class)).update((long) i);
