@@ -1,6 +1,6 @@
 # 2026-12-02 nop-stream post-2597 审计修复计划
 
-> Plan Status: draft
+> Plan Status: active
 > Last Reviewed: 2026-12-02
 > Source: `ai-dev/audits/2026-12-02-0603-deep-audit-nop-stream-post2597/`（summary.md + 00/30/31/40 四份报告）
 > Related: `ai-dev/plans/2597-nop-stream-audit-2026-12-01-remediation.md`（仍 active，Phase 3 未收口）
@@ -11,9 +11,10 @@
 
 ## Current Baseline
 
+- **编号约定（重要）**：本 plan 内所有不带前缀的发现编号（AR-N、REG-N、BS-N、FDP-N）均指**本轮 2026-12-02 审计**；引用 plan 2597（上轮）的发现一律带 `2597-` 前缀（如 `2597-AR-5`）。两套编号并存，严禁混用。
 - 审计基线：本轮 4 个独立子代理初审 39 条，合并裁定后 37 条（EPOCH-ATTACH-C = AR-3+REG-5；DESER-FILTER-C = AR-4+REG-3），全部「未复核」。
-- plan 2597（上轮修复）仍 active：Phase 3 `in progress`（AR-5b/c 未做、Exit Criteria 未勾），其遗留项归 2597 自身收口，不迁入本计划；但 REG-6 所指「欠账回归钉」与 2597 Phase 3 Exit Criteria 重叠，归属在 Phase 1 中裁定。
-- 上轮 P0 修复（AR-1/2/3/4 主体、AR-9/AR-12）经本轮逐 hunk 审查语义成立；回归集中在修复自身新写路径（AR-1 强转、REG-1 GROUP BY 装配点、REG-2 participant 泄漏）。
+- plan 2597（上轮修复）仍 active：Phase 3 `in progress`（2597-AR-5b/c 未做、Exit Criteria 未勾），其遗留项归 2597 自身收口，不迁入本计划；但 REG-6 所指「欠账回归钉」与 2597 Phase 3 Exit Criteria 重叠，归属在 Phase 1 中裁定。
+- 上轮 P0 修复（2597-AR-1/2/3/4 主体、2597-AR-9/AR-12）经本轮逐 hunk 审查语义成立；回归集中在修复自身新写路径（本 plan AR-1 强转、REG-1 GROUP BY 装配点、REG-2 participant 泄漏）。
 - CEP NFA + SharedBuffer 零新发现；热路径并发主链未发现新 P0。
 - 构建/测试验证走 nop-ib 服务（AGENTS.md Commands 规则）。
 
@@ -48,55 +49,55 @@
 
 ### Phase 0 - P1 单条独立复核（修复前置门）
 
-Status: planned
+Status: completed
 Targets: `ai-dev/audits/2026-12-02-0603-deep-audit-nop-stream-post2597/`、live code
 
 - Item Types: `Decision | Proof`
 
-- [ ] 为 AR-1、REG-1、REG-2、BS-1、FDP-1~6 逐条派发独立复核子代理（每条一个 fresh agent，输入 = 该条发现全文 + 涉及文件），输出「成立 / 降级 / 驳回」+ 证据
-- [ ] BS-1 复核必须包含运行验证：session window → local JSON checkpoint → restore 的最小复现测试
-- [ ] 复核结论写入审计目录附录（`phase0-adjudication.md`），被驳回/降级条目按裁定重新归位
-- [ ] P2/P3 条目按文件或模式批量复核（低风险），高危项逐条
+- [x] 为 AR-1、REG-1、REG-2、BS-1、FDP-1~6 逐条派发独立复核子代理（每条一个 fresh agent，输入 = 该条发现全文 + 涉及文件），输出「成立 / 降级 / 驳回」+ 证据
+- [x] BS-1 复核必须包含运行验证：session window → local JSON checkpoint → restore 的最小复现测试（运行验证完成：默认门 typed 失败 + 关门后恢复侧静默丢窗口均复现；REG-1 运行验证同批完成）
+- [x] 复核结论写入审计目录附录（`phase0-adjudication.md`），被驳回/降级条目按裁定重新归位
+- [x] P2/P3 条目按文件或模式批量复核（低风险），高危项逐条
 
 Exit Criteria:
 
-- [ ] 10 条 P1 全部有独立复核判定（无「未复核」残留）
-- [ ] 判定结果与证据写入 phase0-adjudication.md
-- [ ] Phase 1~5 checklist 与复核结论对齐，无残留对被驳回发现的预承诺修复项
+- [x] 10 条 P1 全部有独立复核判定（无「未复核」残留）；结果：成立 9（FDP-5 含子项①降级）、降级 1（FDP-2→P2）、驳回 0
+- [x] 判定结果与证据写入 phase0-adjudication.md
+- [x] Phase 1~5 checklist 与复核结论对齐，无残留对被驳回发现的预承诺修复项（FDP-15 移出 Phase 5；FDP-11/12/13→P3 移入 Phase 5；AR-7+REG-10 合并工单；FDP-2 改写立案；REG-9/BS-4 修复前补动态验证）
 
-### Phase 1 - 修复批次回归修复（fix-of-fix：AR-1、REG-1、REG-2）+ 欠账回归钉
+### Phase 1 - 修复批次回归修复（fix-of-fix：AR-1、REG-1、REG-2、AR-2、REG-8）+ 欠账回归钉（REG-6）
 
 Status: planned
-Targets: `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/execution/GraphModelCheckpointExecutor.java`、`nop-stream-sql` 编译器装配点、`nop-stream-runtime` 2PC 回传路径、`nop-stream-connector-kafka`/`KafkaTwoPhaseCommitSink`、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/SourceReaderOperator.java` 相关边界
+Targets: `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/execution/GraphModelCheckpointExecutor.java`、`nop-stream/nop-stream-sql/src/main/java/io/nop/stream/sql/compile/StreamSqlCompiler.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/coordinator/JobCoordinator.java`（reportCommitFailure）、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/SourceReaderOperator.java`
 
 - Item Types: `Fix | Proof`
 
 - [ ] AR-1：SKIP_GAP 校验改为类型判别（接口能力查询或 instanceof 双分支），移除对 `SourceReaderOperator` 的 `StreamSourceOperator` 强转；非法源类型走 typed `SKIP_GAP_UNSUPPORTED_SOURCE` 错误
 - [ ] REG-1：恢复/补齐 GROUP BY key 装配点（`StreamSqlCompiler.java:1069` 附近）的 let 绑定改造，计算型 GROUP BY 键恢复可编译；补编译面回归测试（计算键 GROUP BY 编译通过且求值正确）
 - [ ] REG-2：reportCommitFailure 的 participant 注册去重（同 job+operator 幂等），或失败通道改用不累积的一次性通知；补扇出不放大回归测试
-- [ ] REG-6 欠账回归钉：AR-5（安全过滤）、AR-10（restore fail-loud + 提交失败回传）、AR-7(i)（SourceHeadOperator 统一边界）补「回退必红」测试；先裁定与 plan 2597 Phase 3 Exit Criteria 的归属（若归 2597 则在 2597 勾选并 cross-link，本 plan 只登记）
-- [ ] AR-2：`SourceReaderOperator.progressMarker` 补消费端（liveness 通道接线）或移除字段并修正 commit 声明；禁止保留只写字段
-- [ ] REG-8：invokeSource 对 null-output reader 的行为显式化（继续 run 或 fail-fast，按 owner 裁定），不得静默跳过
+- [ ] REG-6 欠账回归钉：2597-AR-5(a1)（安全过滤）、2597-AR-10（restore fail-loud + 提交失败回传）、2597-AR-7(i)（SourceHeadOperator 统一边界）补「回退必红」测试；先裁定与 plan 2597 Phase 3 Exit Criteria 的归属——裁定结论记录在 phase0-adjudication.md；若归 2597 则在 2597 勾选并 cross-link，且**同步更新本 plan 的 Scope/Goals/In Scope 计数**（REG-6 移出 in-scope）
+- [ ] AR-2：`SourceReaderOperator.progressMarker` 补消费端（liveness 通道接线）或移除字段并修正 commit 声明；禁止保留只写字段。选型裁定记录在 phase0-adjudication.md
+- [ ] REG-8：invokeSource 对 null-output reader 的行为显式化（继续 run 或 fail-fast，按 owner 裁定，裁定记录在 phase0-adjudication.md），不得静默跳过
 
 Exit Criteria:
 
 - [ ] 每条修复有 focused 测试（列明测试名与所验证行为）
 - [ ] 变异探针：每条回归钉「注释修复行 → 钉子必红 → 恢复 → 必绿」，恢复后以 grep 断言目标可执行行真实存在（防恢复脚本半写入假绿）
 - [ ] `nop-stream-runtime`、`nop-stream-sql`、受影响模块经 nop-ib `check` 全绿
-- [ ] owner docs（`ai-dev/design/` stream 相关）已更新受影响契约；否则写明 No owner-doc update required
+- [ ] owner docs（`ai-dev/design/` stream 相关）已更新受影响契约；否则在本勾选项行内写明 No owner-doc update required + 理由
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - 窗口状态持久化与重启配置保真（BS-1、BS-2、BS-4）
 
 Status: planned
-Targets: `nop-stream/nop-stream-core` window 包（`WindowOperator.java`）、SupervisionLoop 重建路径、`trigger()` Java API 面
+Targets: `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/windowing/WindowOperator.java`、SupervisionLoop 重建路径（runtime）、`trigger()` Java API 面（`WindowedStreamImpl`）
 
 - Item Types: `Fix | Proof`
 
-- [ ] BS-1：会话窗口 `merging-window-set` 状态元素改为 DataBean（或经裁定走可靠序列化通道）；先以 Phase 0 的最小复现测试确认根因，再修复
+- [ ] BS-1：会话窗口 `merging-window-set` 状态元素改为 DataBean（或经裁定走可靠序列化通道）；先以 Phase 0 的最小复现测试确认根因，再修复。**不承诺存量 checkpoint 兼容**（默认门下含在途 session 的作业本就无法通过 checkpoint，存量污染面可忽略）；若实施中发现存量兼容需求，升级为 Decision 项
 - [ ] BS-1 回归钉：session window → checkpoint → restore → 合并/fire 输出完整（默认 `nop.core.json.serialize-only-data-bean=true` 门下），回退必红
-- [ ] BS-2：`WindowedStreamImpl.trigger()` 补 canMerge 守卫（对齐 DSL 面）；`CountTrigger.onMerge` 空体改 fail-fast 或正确合并语义（按 owner 裁定）
-- [ ] BS-4：SupervisionLoop 重建 InputGate 携带原 EdgeConfig 与一致性语义（STRICT_EXACTLY_ONCE/对齐超时/unaligned 标志/流控），不得硬编码 AT_LEAST_ONCE + null
+- [ ] BS-2：`WindowedStreamImpl.trigger()` 补 canMerge 守卫（对齐 DSL 面）；`CountTrigger.onMerge` 空体改 fail-fast 或正确合并语义（按 owner 裁定，裁定记录在 phase0-adjudication.md）
+- [ ] BS-4：SupervisionLoop 重建 InputGate 携带原 EdgeConfig 与一致性语义（STRICT_EXACTLY_ONCE/对齐超时/unaligned 标志/流控），不得硬编码 AT_LEAST_ONCE + null。**Phase 0 标注：修复前先补动态验证确认漂移真实发生**（部署启用 barrier alignment / EdgeConfig 时对比重启前后行为）；若验证不成立则按驳回处理并在 phase0-adjudication.md 追加记录
 - [ ] BS-4 回归钉：区域重启后顶点的 checkpoint 一致性切面与背压包络与初建一致（回退必红）
 
 Exit Criteria:
@@ -104,7 +105,7 @@ Exit Criteria:
 - [ ] 端到端验证：session window 作业从 source → 窗口 → sink 完整跑通且含 checkpoint/restore 循环（Anti-Hollow 规则）
 - [ ] 每条修复有 focused 测试 + 变异探针记录
 - [ ] `nop-stream-core` 经 nop-ib `check` 全绿
-- [ ] `ai-dev/design/`（窗口状态序列化契约、SupervisionLoop 重建契约）已更新；否则写明 No owner-doc update required
+- [ ] `ai-dev/design/`（窗口状态序列化契约、SupervisionLoop 重建契约）已更新；否则在本勾选项行内写明 No owner-doc update required + 理由
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - flow IR 路径声明消费闭环（FDP-1~6，含 FDP-7~14 批量）
@@ -116,7 +117,7 @@ Targets: `nop-stream/nop-stream-flow` IR 展开与装配面（IrStreamLauncher�
 
 - [ ] Decision：IR 路径守卫缺失面（FDP-7~14）统一裁定收敛策略——「复用路径 A 的 typed 校验器」还是「IR 面逐项补校验」；拒绝静默分叉（design 不变量：声明消费或显式失败）
 - [ ] FDP-1：source `tableId` param key 统一（normalize 写 key = 装配读 key）
-- [ ] FDP-2：IR 路径 rateLimit 声明接线（包 RateLimitedSourceFunction）或 typed reject
+- [ ] FDP-2（Phase 0 裁定降级 P2，立案改写）：bean/xpl 形态 source 的 rateLimit 在 IR 路径无消费——补消费接线或 typed reject（connector 形态已消费生效，不在本项内）
 - [ ] FDP-3：sideInputs 在 IR 路径物化注入 + 目标/bean 校验补齐
 - [ ] FDP-4：窗口 triggerId/evictorId/earlyResultsPeriod/lateData/emit 分层在 IR 装配面消费；未支持项 typed reject，不得固定 EventTimeTrigger
 - [ ] FDP-5：join joinType/window 形态/timeout/key arity 校验对齐路径 A
@@ -127,9 +128,10 @@ Targets: `nop-stream/nop-stream-flow` IR 展开与装配面（IrStreamLauncher�
 Exit Criteria:
 
 - [ ] 每条 P1 FDP 有 focused 测试 + 变异探针记录
-- [ ] IR 路径对「声明未被支持」一律 typed reject，无静默分叉残留（扫描验证）
+- [ ] **逐 FDP-1~15 条 checklist 核对**：在本 plan Phase 3 追加核对表中，每条标注 `consumed` / `typed-reject` / `驳回`，附对应测试名；三态之外的条目不得勾选本项
+- [ ] 端到端验证：IR 路径最小作业（含 rateLimit + 窗口 + join 声明）从 stream model 展开到作业启动完整跑通（防「组件绿、组合崩」复发）
 - [ ] `nop-stream-flow` 经 nop-ib `check` 全绿
-- [ ] `ai-dev/design/`（flow 双路径契约）已更新收敛裁定；否则写明 No owner-doc update required
+- [ ] `ai-dev/design/`（flow 双路径契约）已更新收敛裁定；否则在本勾选项行内写明 No owner-doc update required + 理由
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 4 - P2 批次（DESER-FILTER-C、EPOCH-ATTACH-C、AR-5、REG-4、BS-5）
@@ -139,9 +141,9 @@ Targets: 反序列化过滤链、`resolveEpochForAttach`、SQL 双执行通道�
 
 - Item Types: `Fix | Proof`
 
-- [ ] DESER-FILTER-C：反序列化白名单严格化——移除尾部 `*`、覆写 `resolveProxyClass`、评估收窄 `io.nop.` 前缀放行；清理死 `"["` 条目；javadoc 与实际防御层级一致
-- [ ] EPOCH-ATTACH-C：`resolveEpochForAttach` 兜底分支消除「挂到更晚 epoch」路径（fail 或挂更早已知 epoch，按 owner 裁定）
-- [ ] AR-5：SQL 双执行通道（eval / XPL 编译）AND/OR 短路语义对齐或声明差异；补等价性回归钉
+- [ ] DESER-FILTER-C：反序列化白名单严格化——移除尾部 `*`、覆写 `resolveProxyClass`、评估收窄 `io.nop.` 前缀放行；清理死 `"["` 条目；javadoc 与实际防御层级一致（Targets：`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/common/typeutils/StreamDeserializationFilter.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/launch/PollingJdbcMessageService.java`）
+- [ ] EPOCH-ATTACH-C：`resolveEpochForAttach` 兜底分支消除「挂到更晚 epoch」路径（fail 或挂更早已知 epoch，按 owner 裁定，裁定记录在 phase0-adjudication.md）
+- [ ] AR-5（SQL 双执行通道 AND/OR 短路语义漂移，StreamSqlExprCompiler.java:465-494 vs SqlScalarXplPrinter.java:308-326）：两通道语义对齐或声明差异；补等价性回归钉
 - [ ] REG-4：updateFencingTokenForJob 对 jobId=null 的处理统一（回退 legacy 或 typed 错误），三个 scoped 方法对称
 - [ ] BS-5：Avro schema 缓存加 TTL/版本失效机制
 
@@ -149,7 +151,7 @@ Exit Criteria:
 
 - [ ] 每条修复有 focused 测试 + 变异探针记录
 - [ ] 受影响模块经 nop-ib `check` 全绿
-- [ ] owner docs 已更新；否则写明 No owner-doc update required
+- [ ] owner docs 已更新；否则在本勾选项行内写明 No owner-doc update required + 理由
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 5 - P3 批次与治理收尾
@@ -159,14 +161,16 @@ Targets: 见各项
 
 - Item Types: `Fix | Follow-up`
 
-- [ ] AR-6：第 5 处源头边界（`CheckpointBarrierTracker.triggerBarrier`）纳入 SourceHeadOperator 统一接口
-- [ ] AR-7 / REG-10：elector counter 播种异常分级——仅 dup-key/唯一键冲突良性，其余 warn+传播
-- [ ] AR-8：jobFencingEpochs 随作业完成回收
-- [ ] REG-7：receiveAssignment "not running" 分支上报 scoped epoch
-- [ ] REG-9：inst-N 目录清理策略 + slot0 撞锁 fail-loud 预检
-- [ ] BS-3：File 2PC commit 前预检目标文件系统原子 rename 能力（左移 fail-fast）
+- [ ] AR-6：第 5 处源头边界（`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/CheckpointBarrierTracker.java` 的 triggerBarrier/offerBarrier）纳入 SourceHeadOperator 统一接口
+- [ ] AR-7 ≡ REG-10（Phase 0 裁定合并工单）：elector counter 播种异常分级（JdbcLeaderElector.java:434-437）——仅 dup-key/唯一键冲突良性，其余 warn+传播
+- [ ] AR-8：jobFencingEpochs 随作业完成回收（TaskManager.java:264,1445,1425）
+- [ ] REG-7：receiveAssignment "not running" 分支上报 scoped epoch（TaskManager.java:683-685）
+- [ ] REG-9：inst-N 目录清理策略 + slot0 撞锁 fail-loud 预检（RocksDBStateBackend.java:125-127）。**Phase 0 标注：修复前先补动态验证**（crash-after-crash 残留 LOCK 是否真被持有）；不成立则按驳回处理
+- [ ] BS-3：File 2PC commit 前预检目标文件系统原子 rename 能力（左移 fail-fast；FileTwoPhaseCommitSink.java:910-918）
 - [ ] BS-6：avro 次要面（URL encode、404 判定去字符串匹配、id 缺键 typed 错误、close 链接线）
-- [ ] FDP-15：cep pattern 唯一性校验双路径对齐
+- [ ] FDP-11（Phase 0 降级 P3）：DSL 遗留 keyed 阶段并行度守卫与 design §3.2/R6 方向不一致——收敛或移除守卫（Decision）
+- [ ] FDP-12（Phase 0 降级 P3）：路径 A requirements 校验器滞后于 GraphIR 全枚举——对齐校验集合
+- [ ] FDP-13（Phase 0 降级 P3，触发前提不可达）：bean/xpl 形态 `<params>` A 拒 vs B 静默收死数据——统一为 typed reject
 
 Exit Criteria:
 
