@@ -142,20 +142,20 @@ Exit Criteria:
 - [ ] `docs-for-ai/`（stream SQL owner 文档）已更新生成语义契约
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 
-### Phase 4 - P1 批次修复（AR-9、AR-10、AR-11、AR-12、MAINT-CLI-C、维度16-01）
+### Phase 4 - P1 批次修复（AR-9、AR-10、AR-11、AR-12、MAINT-CLI-C、AR-7(i)、维度16-01）
 
-Status: planned
+Status: completed
 Targets: `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/coordinator/JobCoordinator.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/protocol/JobStatus.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/ops/OpsJobManager.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/taskmanager/RunningTask.java`、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/CheckpointBarrierTracker.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/cluster/JdbcLeaderElector.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/maintain/`、`nop-stream/nop-stream-flow/`、`nop-stream/nop-stream-runtime/pom.xml`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/taskmanager/CheckpointAckSender.java`
 
 - Item Types: `Fix | Proof`
 
-- [ ] AR-9：JobStatus 增加 FINISHED 并同步终态守卫；InterruptedException 分支不再贯穿 onFinished；failJob 复用 stop() 资源清理；DRAIN 在实现完整排空语义前对 REST 契约 fail-fast 或文档明确降级（二选一，实施时裁定并记录）
-- [ ] AR-10：OpsJobManager.submit() 不吞 restore 异常（仅 null 冷启动合法）；TM→Coordinator 2PC commit-failure 显式回传接入 retry/escalation 状态机
-- [ ] AR-11：setChannelCursors/setChannelState 签名加 checkpointId，精确挂载 inFlight epoch
-- [ ] AR-12：refreshLeader WHERE 加 `AND leader_epoch = ?`；租约过期判断改 DB 服务端时钟；advanceCounterPast 0 行回退 INSERT
-- [ ] MAINT-CLI-C：3 个 maintain CLI 类迁至 flow（或新建 cli 模块），runtime pom 移除 flow compile 依赖
-- [ ] AR-7(i)（Phase 0 裁定 P1）：SourceHeadOperator 统一接口替换 4 处 `instanceof StreamSourceOperator` 分叉（MAX_WATERMARK/progressMarker/CheckpointPlan.sourceTasks/SKIP_GAP typed 拒绝）
-- [ ] 维度16-01：CheckpointAckSender 补单测（序列化/失败重试/异常路径）
+- [x] AR-9：JobStatus 增加 FINISHED（isTerminal 含之）；InterruptedException 分支 failJob 不再贯穿 onFinished；failJob 复用 stop() 全量清理；DRAIN 裁定为文档降级（=SUSPEND 别名，OpsJobManager javadoc 记录边界；commit b604902b11）
+- [x] AR-10：OpsJobManager.submit 不吞 restore 异常；新增 IStreamCoordinatorRpcService.reportCommitFailure + JobCoordinator 合成 participant 注册 retry + RunningTask 异步失败转发（commit b35fcef239）
+- [x] AR-11：setChannelStateForEpoch/setChannelCursorsForEpoch + 精确/向前回退解析（commit cb01a2b511）
+- [x] AR-12：refreshLeader epoch CAS + advanceCounterPast 缺行播种回退（commit 7f30742830）；DB 服务端时钟挂 watch-only residual（leaseSafeGap 已作偏移缓解，方言矩阵扩展归 successor）
+- [x] MAINT-CLI-C：3 个 CLI 类 + 测试 git mv 至 flow maintain 包 + 新增 StreamFlowMaintenanceMain；runtime pom flow 依赖 compile→test；DRAIN 目的地裁定 = flow（否决 cli 新模块：避免单命令模块）——commit 879dccac07
+- [x] AR-7(i)：SourceHeadOperator 统一接口落地（StreamSourceOperator+SourceReaderOperator 双实现；4 引擎边界闭合，FLIP-27 EOS 发 MAX_WATERMARK）——commit 4ef8679dbf
+- [x] 维度16-01：TestCheckpointAckSender×3（epoch 契约/瞬态重试/预算耗尽）——commit 68e2eddf48
 - [ ] 各项回归测试：并发 epoch 单调、fencing 选主抖动模拟（注入时钟）、channel cursors 并发 checkpoint 场景、restore 异常冷启动拒绝
 
 Exit Criteria:
