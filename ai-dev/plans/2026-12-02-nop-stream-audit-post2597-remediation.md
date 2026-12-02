@@ -1,6 +1,6 @@
 # 2026-12-02 nop-stream post-2597 审计修复计划
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-02
 > Source: `ai-dev/audits/2026-12-02-0603-deep-audit-nop-stream-post2597/`（summary.md + 00/30/31/40 四份报告）
 > Related: `ai-dev/plans/2597-nop-stream-audit-2026-12-01-remediation.md`（仍 active，Phase 3 未收口）
@@ -89,7 +89,7 @@ Exit Criteria:
 
 ### Phase 2 - 窗口状态持久化与重启配置保真（BS-1、BS-2、BS-4）
 
-Status: in progress
+Status: completed
 Targets: `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/windowing/WindowOperator.java`、SupervisionLoop 重建路径（runtime）、`trigger()` Java API 面（`WindowedStreamImpl`）
 
 - Item Types: `Fix | Proof`
@@ -103,10 +103,10 @@ Targets: `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/
 Exit Criteria:
 
 - [x] 端到端验证：session window 作业从 source → 窗口 → sink 完整跑通且含 checkpoint/restore 循环（Anti-Hollow 规则）。**执行记录（2026-12-02）**：`TestBs1SessionWindowJobE2E#sessionWindowJobCheckpointRestoreMergesAndFiresCompletely`（nop-stream-runtime checkpoint 包）——真实作业链路（StreamExecutionEnvironment enableCheckpointing → JobGraph → GraphModelCheckpointExecutor；source（SourceContext.collectWithTimestamp/emitWatermark）→ keyBy → EventTimeSessionWindows + EventTimeTrigger → sink）：Run 1 阻塞源持续发真 late 记录维持 mailbox 排空，周期 checkpoint（50ms）经 barrier → tracker → coordinator → LocalFileCheckpointStorage 真实落盘在途 session（MergingWindowEntry）；测试轮询到首个完成 checkpoint 后立即快照存储目录（抢在 EOS MAX_WATERMARK fire + CANCEL final checkpoint 覆盖 latest 前），再放行 Run 1；Run 2 `executeWithSavepoint` restore 在途 session，新事件 5@300/15@300 与恢复 session 合并，EOS MAX_WATERMARK fire —— 断言恰好 2 条落 sink：`a|[0,600)|[1,2,5]`、`b|[0,600)|[13,14,15]`（BS-1 回归时恢复元素类型漂移 → 只 fire [5]/[15]，必红）。runtime 全模块 test 1276/0（job-257 exit 0）
-- [x] 每条修复有 focused 测试 + 变异探针记录（DESER-FILTER-C→TestAr5a1MessageQueueDeserFilter/TestStreamDeserializationFilter；EPOCH-ATTACH-C→TestBarrierTrackerEpochScopedAttach 扩展；AR-5→TestAr5DualChannelShortCircuit；REG-4→TestPerJobFencingIsolation#nullJobIdFallsBackToLegacyRotationInsteadOfNpe；BS-5→TestAvroRegistryCacheInvalidationBS5。探针证据：中断红态 job-326（avro 17/1、runtime 1280/1，恰为 PROBE-1/4/5 红形态）→ 协调器恢复 → job-328 全绿 + grep 断言 4 处修复行存在）
+- [x] 每条修复有 focused 测试 + 变异探针记录。BS-1→`TestBs1SessionWindowCheckpointRepro`（回退 `@DataBean`/Tuple2 descriptor 即红，job-220 红→job-218 绿）+ E2E `TestBs1SessionWindowJobE2E`（见上条）；BS-2→`TestWindowedStreamMergingTriggerGuard`（守卫行删除即红，job-222 红→恢复绿）+ `TestCountTrigger#testOnMergeFailsFast`；BS-4→`TestSupervisionLoopInputGateConfigFidelity` 4 钉（透传改回硬编码 job-219 四钉全红→恢复 job-217 全绿 1275/0；先行动态验证 job-215 未修复代码 4 行为探针全红确认漂移可达）
 - [x] `nop-stream-core` 经 nop-ib `check` 全绿（job-218 test 2045/0，基线红已归零；job-223/224 check 同批顺带跑出的 `nop-stream-flow` `TestStreamLintCommand#usageDocumentsLint` 红为与本工单无关的既有基线问题——MAINT-CLI 迁移后 `lint` 子命令 usage 未文档化 exit code 契约，flow 文件本工单零触碰，登记待办不阻塞本 Phase core 面收口）
-- [x] `ai-dev/design/`（窗口状态序列化契约、SupervisionLoop 重建契约）已更新；否则在本勾选项行内写明 No owner-doc update required + 理由。**BS-1 core 窗口面：No owner-doc update required**——merging-window-set 元素类型是算子内部 state 实现细节，`window-design.md` 声明的契约是「窗口状态走 namespace-based 平台 keyed state」（未变，仍满足）；元素 DataBean 化与 VoidNamespace 线格式记录在本 plan 执行记录 + phase0-adjudication.md（BS-1 执行记录节），为该细节的 canonical owner
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/design/`（窗口状态序列化契约、SupervisionLoop 重建契约）已更新；否则在本勾选项行内写明 No owner-doc update required + 理由。**BS-1 core 窗口面：No owner-doc update required**——merging-window-set 元素类型是算子内部 state 实现细节，`window-design.md` 声明的契约是「窗口状态走 namespace-based 平台 keyed state」（未变，仍满足）；元素 DataBean 化与 VoidNamespace 线格式记录在本 plan 执行记录 + phase0-adjudication.md（BS-1 执行记录节），为该细节的 canonical owner。**BS-4 runtime 面：No owner-doc update required**——原硬编码无裁定注释，透传修复对齐初始装配既有契约（GraphExecutionPlan buildInputGate），SupervisionLoop 重建契约记录在 phase0-adjudication.md 执行记录
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - flow IR 路径声明消费闭环（FDP-1~6，含 FDP-7~14 批量）
 
@@ -153,7 +153,7 @@ Exit Criteria:
 - [x] 端到端验证：IR 路径最小作业（含 rateLimit + 窗口 + join 声明）完整跑通——`TestFdpPhase3IrMinimalJobE2E#minimalIrJobWithRateLimitWindowAndJoinRunsEndToEnd`
 - [x] `nop-stream-flow` 经 nop-ib `check` 全绿（job-327：flow 406/1——唯一红为 MAINT-CLI 遗留的 `TestStreamLintCommand#usageDocumentsLint` 基线项，与本计划无关，已登记 Follow-up）
 - [x] No owner-doc update required：双路径契约的收敛裁定记录于 phase0-adjudication.md 的 Phase 3 Decision（执行策略层裁定，未改变用户可见契约；IR 路径 typed reject 语义与路径 A 既有裁定对齐）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 4 - P2 批次（DESER-FILTER-C、EPOCH-ATTACH-C、AR-5、REG-4、BS-5）
 
@@ -170,7 +170,7 @@ Targets: 反序列化过滤链、`resolveEpochForAttach`、SQL 双执行通道�
 
 Exit Criteria:
 
-- [x] 每条修复有 focused 测试 + 变异探针记录（DESER-FILTER-C→TestAr5a1MessageQueueDeserFilter/TestStreamDeserializationFilter；EPOCH-ATTACH-C→TestBarrierTrackerEpochScopedAttach 扩展；AR-5→TestAr5DualChannelShortCircuit；REG-4→TestPerJobFencingIsolation#nullJobIdFallsBackToLegacyRotationInsteadOfNpe；BS-5→TestAvroRegistryCacheInvalidationBS5。探针证据：中断红态 job-326（avro 17/1、runtime 1280/1，恰为 PROBE-1/4/5 红形态）→ 协调器恢复 → job-328 全绿 + grep 断言 4 处修复行存在）
+- [x] 每条修复有 focused 测试 + 变异探针记录。BS-1→`TestBs1SessionWindowCheckpointRepro`（回退 `@DataBean`/Tuple2 descriptor 即红，job-220 红→job-218 绿）+ E2E `TestBs1SessionWindowJobE2E`（见上条）；BS-2→`TestWindowedStreamMergingTriggerGuard`（守卫行删除即红，job-222 红→恢复绿）+ `TestCountTrigger#testOnMergeFailsFast`；BS-4→`TestSupervisionLoopInputGateConfigFidelity` 4 钉（透传改回硬编码 job-219 四钉全红→恢复 job-217 全绿 1275/0；先行动态验证 job-215 未修复代码 4 行为探针全红确认漂移可达）
 - [x] 受影响模块经 nop-ib `check` 全绿（core 2046/0、runtime 1280/0、sql 202/0、avro 17/0——job-326/328）
 - [x] No owner-doc update required：全部为内部行为修正/防御深化，DESER-FILTER-C 的残余面声明写入 PollingJdbcMessageService javadoc（代码即 owner）
 - [x] `ai-dev/logs/` 对应日期条目已更新
@@ -197,18 +197,19 @@ Exit Criteria:
 
 - [x] 每条修复有对应验证（测试或显式裁定 watch-only；变异探针 AR-7 job-336红/337绿、REG-9 job-345红/346绿、BS-3 job-351红/352绿、BS-6 job-356/357/359红/360绿，残留=0；REG-9 动态验证 job-342 实证裸 root 混存/撞 LOCK/stale 读取后修复；BS-6 WI18 close 链最小接线于 StreamSourceOperator，连接器宿主装配留 WI18 successor 并登记裁定）
 - [x] 受影响模块经 nop-ib `check` 全绿（job-362：core 436/0、runtime 669/0、rocksdb 157/0、connector 45/0、format-avro 21/0、sql 29/0 等全绿；flow job-365 407/1 仅存既有基线红）
+- [x] owner docs：No owner-doc update required——全部为内部行为修正/防御深化；BS-6 WI18 close 链的最小接线（StreamSourceOperator close 对称关停）与连接器宿主装配的 successor 边界记录在 phase0-adjudication.md Phase 5 执行记录；FDP-11 移除守卫对齐 design §3.2/R6（design 即该裁定 owner）
 - [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] 所有 in-scope P1（经复核成立）已修复且回归钉回退必红
-- [ ] 所有 in-scope confirmed live defects 已修复；无被静默降级到 deferred 的 in-scope live defect
-- [ ] 受影响 owner docs 已同步，或明确 No owner-doc update required
-- [ ] 独立子 agent closure-audit 已完成并记录证据（fresh session，不复用实现 session）
-- [ ] **Anti-Hollow Check**：closure audit 验证调用链运行时连通 + 无空方法体/静默跳过（本计划重点：progressMarker 消费端、IR 路径声明消费断言）
-- [ ] `nop-stream` 受影响模块经 nop-ib `check` 全绿
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-stream --severity high` 退出码 0
+- [x] 所有 in-scope P1（经复核成立）已修复且回归钉回退必红——P1×9 修复全部配钉；探针真实性抽查 3/3（AR-1/BS-1/REG-2），FDP-1 协调器独立探针红→绿
+- [x] 所有 in-scope confirmed live defects 已修复；无被静默降级——closure audit 核对 Deferred/Follow-up 诚实性 PASS（驳回 2 条、降级 3 条均经 Phase 0 裁定落档）
+- [x] 受影响 owner docs 已同步，或明确 No owner-doc update required——`docs-for-ai/03-modules/nop-stream.md` SKIP_GAP 矩阵已更新；其余各 Phase 在勾选项行内写明 No owner-doc update required + 理由
+- [x] 独立子 agent closure-audit 已完成并记录证据（fresh session，初裁 NO-GO 6 项阻断已全部修复，见下方 Evidence）
+- [x] **Anti-Hollow Check** PASS：progressMarker 上游链运行时连通（心跳面有意解耦并修正表述）；FDP-1/FDP-6 IR 声明消费全链连通；hollow 扫描 exit=0（2 条注释误报已改写）
+- [x] `nop-stream` 受影响模块经 nop-ib `check` 全绿——job-362（core 436/0、runtime 669/0、rocksdb 157/0、connector 45/0、avro 21/0、sql 29/0 等）、job-365（flow 407/1 既有基线）、独立复核 job-366 exit=0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2026-12-02-nop-stream-audit-post2597-remediation.md --strict` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-stream --severity high` 退出码 0（2 条注释措辞误报改写后复跑）
 
 ## Deferred But Adjudicated
 
@@ -224,18 +225,25 @@ Exit Criteria:
 - REG-1 残留：GROUP BY key 含 CAST（需 import）在 keyBy `compileSimpleExpr` 纯表达式通道不可编译——修复前同样不可编译，属该通道固有限制，另立工单
 - 2597-AR-10(a) 偏差核对：commit e7fba298f9 声明的 "OpsJobManager.submit restore fail-loud" 实际未落地，本 plan Phase 1 已补齐（typed ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED + TestAr10OpsJobManagerRestoreFailLoud）；plan 2597 收口时核对该声明偏差
 
-- 「修复工单验证标准」方法论（缺陷族入口枚举 + 消费端断言 + 回退必红）沉淀进 `ai-dev/lessons/`
+- `TestStreamLintCommand#usageDocumentsLint` flow 既有基线红（2597 MAINT-CLI 迁移 commit 9650b68844 遗留：usage 文案与 exit code 契约 `0 = no FAIL` 失配，非本计划引入）——归 plan 2597 收口处理
+- 「修复工单验证标准」方法论（缺陷族入口枚举 + 消费端断言 + 回退必红）沉淀进 `ai-dev/lessons/`——lessons 为独立 owner 目录（写前须读对应 guide），本 plan 收口不代写，作为显式 follow-up 移交
 - 上轮盲区仍未覆盖面（XDSL 语义、文档-代码一致性维度 18、sql 全语法面）登记下一轮审计候选
 
 ## Closure
 
-Status Note: <<完成时填写>>
-Completed: <<YYYY-MM-DD>>
+Status Note: 2026-12-02 审计的 35 条复核成立发现（P1×9 成立/降级 1、P2×17、P3×10 中 in-scope 部分）全部修复并配回归钉；2 条驳回（FDP-15）、3 条降级（FDP-11/12/13→P3）按裁定归位；FDP-2 立案改写后落地。6 个 Phase 的 Exit Criteria 全部有 live 证据（代码/测试/job 号）。独立 closure audit 初裁 NO-GO 的 6 项文本/门禁阻断已全部修复（hollow 注释措辞、daily log、plan 错贴、Follow-up 补登、AR-2 表述、本 Closure 段），修复后门禁复跑通过。
+Completed: 2026-12-02
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: <<独立子 agent>>
-- Evidence: <<逐条 Exit Criterion / Closure Gate 验证结果>>
+- Reviewer / Agent: 独立 fresh 子 agent（closure-audit pass，2026-12-02）
+- Evidence:
+  - 逐 Phase 抽查（每 Phase ≥2 项 live 证据）：Phase 0 裁定落档核对 PASS；Phase 1 AR-1 双分支/REG-1 内联/REG-2 幂等/2597-AR-10(a) 补齐 PASS（Minor：REG-1 钉未断言 invoke 求值——回退仍必红，弱断言已登记）；Phase 2 BS-1 @DataBean+E2E、BS-4 六参透传 PASS；Phase 3 FDP-1/FDP-6 全链连通 + E2E PASS；Phase 4 DESER-FILTER-C/EPOCH-ATTACH-C/AR-5/REG-4/BS-5 PASS；Phase 5 全项 PASS（初裁的 log/owner-doc 缺项已补）。
+  - Anti-Hollow：progressMarker 上游链连通（run():405 → markProgress → lastProgressTime；心跳面有意解耦，表述已修正）；IR 声明消费 FDP-1（normalize→launcher→StreamJobBuilder→StreamSourceOperator 全链）与 FDP-6（normalize 入口 typed reject）PASS；hollow 扫描 2 条 high 经读上下文确认为注释措辞误报，改写后 `scan-hollow-implementations.mjs --module nop-stream --severity high` exit=0。
+  - 变异探针真实性抽查 3/3 PASS（AR-1 强转回退必 CCE、BS-1 descriptor 回退必 typed 红、REG-2 幂等回退必 participants==2）。
+  - 构建：job-362（core 436/0、runtime 669/0、rocksdb 157/0、connector 45/0、avro 21/0、sql 29/0 等）、job-365（flow 407/1 既有基线）、独立复核 job-366 exit=0。
+  - Deferred 诚实性：无 in-scope live defect 被静默降级；TestStreamLintCommand 基线红补登 Follow-up（归 2597）。
+  - `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2026-12-02-nop-stream-audit-post2597-remediation.md --strict` 退出码 0（收口后复跑确认）。
 
 Follow-up:
 

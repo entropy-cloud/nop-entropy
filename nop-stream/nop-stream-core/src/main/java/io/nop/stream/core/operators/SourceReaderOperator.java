@@ -182,8 +182,10 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT>
      * record this reader emits — mirroring
      * {@link StreamSourceOperator}'s per-record {@code markProgress()} in its
      * SourceContext. Pre-fix the marker was wired but never invoked
-     * (write-only field), so a FLIP-27 source emitting records looked idle on
-     * the liveness channel between heartbeats.
+     * (write-only field). Note: this updates the task's {@code lastProgressTime}
+     * data-progress stamp (surfaced in terminal status reports); the heartbeat
+     * aliveness channel deliberately does NOT read it for idle-source
+     * anti-kill (AR-01) — the two surfaces are decoupled.
      */
     private void markProgress() {
         Runnable m = this.progressMarker;

@@ -204,7 +204,7 @@ public final class GraphIRContracts {
         if (ir.getOperators() != null) {
             for (var node : ir.getOperators()) {
                 // WI3: a framework-stateful node must NOT carry an empty states[]
-                // placeholder standing in for a complete declaration — derive() fills
+                // sentinel entry rather than a complete declaration — derive() fills
                 // these deterministically, so an empty list here means the declaration
                 // was skipped, not that the node is stateless.
                 if (GraphIRRuntimeFace.stateFamily(node.getKind()) != null

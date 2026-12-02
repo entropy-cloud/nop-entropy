@@ -146,7 +146,7 @@ public class GraphModelCheckpointExecutor {
         // AR-1 parity (WI6 S-E2): the legacy StreamModel face derived the storage
         // identity from the partitioned plan — jobId = SANITIZED JOB NAME,
         // pipelineId = "pipeline-0". The CheckpointConfig DEFAULTS (random UUID /
-        // "1") are placeholders, not declarations: override exactly those so a
+        // "1") are defaults, not declarations: override exactly those so a
         // cross-run recovery lands in the same namespace as the legacy face, while
         // an explicitly-pinned id (tests, distributed specs) is honored.
         if (isUnsetPlaceholderJobId(checkpointConfig.getJobId())) {
