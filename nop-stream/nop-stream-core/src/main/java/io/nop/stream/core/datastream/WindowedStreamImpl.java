@@ -194,6 +194,18 @@ public class WindowedStreamImpl<T, K, W extends Window>
 
     @Override
     public WindowedStreamImpl<T, K, W> trigger(Trigger<? super T, ? super W> trigger) {
+        // BS-2 fix (audit 2026-12-02): a merging window assigner requires a
+        // merge-capable trigger. Previously this was accepted unchecked, and a
+        // trigger with canMerge()==false that overrode onMerge with an empty body
+        // (e.g. CountTrigger) silently lost the per-window trigger state of every
+        // merged-away window (counters cleared, firing restarted from zero).
+        // Fail fast at declaration time instead of silently corrupting results.
+        if (windowAssigner instanceof io.nop.stream.core.windowing.assigners.MergingWindowAssigner
+                && !trigger.canMerge()) {
+            throw new StreamException(ERR_STREAM_UNSUPPORTED).param(ARG_OPERATION,
+                    "Trigger " + trigger + " cannot be used with a merging window assigner "
+                            + windowAssigner + " because it does not support merging (canMerge()=false).");
+        }
         this.trigger = (Trigger<? super T, W>) trigger;
         return this;
     }

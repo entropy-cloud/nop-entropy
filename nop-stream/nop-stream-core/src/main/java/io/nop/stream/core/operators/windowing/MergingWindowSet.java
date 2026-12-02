@@ -27,10 +27,10 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.nop.commons.tuple.Tuple2;
 import io.nop.stream.core.common.state.ListState;
 import io.nop.stream.core.exceptions.StreamException;
 import io.nop.stream.core.windowing.assigners.MergingWindowAssigner;
+import io.nop.stream.core.windowing.windows.TimeWindow;
 import io.nop.stream.core.windowing.windows.Window;
 
 import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
@@ -71,24 +71,28 @@ public class MergingWindowSet<W extends Window> {
      */
     private final Map<W, W> initialMapping;
 
-    private final ListState<Tuple2<W, W>> state;
+    private final ListState<MergingWindowEntry> state;
 
     /** Our window assigner. */
     private final MergingWindowAssigner<?, W> windowAssigner;
 
     /** Restores a {@link MergingWindowSet} from the given state. */
+    @SuppressWarnings("unchecked")
     public MergingWindowSet(
             MergingWindowAssigner<?, W> windowAssigner,
-            ListState<Tuple2<W, W>> state)
+            ListState<MergingWindowEntry> state)
             throws Exception {
         this.windowAssigner = windowAssigner;
         mapping = new HashMap<>();
 
         if (state != null) {
-            Iterable<Tuple2<W, W>> windowState = state.get();
+            Iterable<MergingWindowEntry> windowState = state.get();
             if (windowState != null) {
-                for (Tuple2<W, W> window : windowState) {
-                    mapping.put(window.f0, window.f1);
+                for (MergingWindowEntry entry : windowState) {
+                    // BS-1 fix: elements are the @DataBean MergingWindowEntry with
+                    // concrete TimeWindow fields, so the JSON round-trip keeps real
+                    // typed windows instead of degrading to LinkedHashMap keys.
+                    mapping.put((W) entry.getWindow(), (W) entry.getStateWindow());
                 }
             }
         }
@@ -102,12 +106,14 @@ public class MergingWindowSet<W extends Window> {
     /**
      * Persist the updated mapping to the given state if the mapping changed since initialization.
      */
+    @SuppressWarnings("unchecked")
     public void persist() throws Exception {
         if (!mapping.equals(initialMapping)) {
             if (state != null) {
-                List<Tuple2<W, W>> newState = new ArrayList<>();
+                List<MergingWindowEntry> newState = new ArrayList<>();
                 for (Map.Entry<W, W> entry : mapping.entrySet()) {
-                    newState.add(new Tuple2<>(entry.getKey(), entry.getValue()));
+                    newState.add(new MergingWindowEntry((TimeWindow) entry.getKey(),
+                            (TimeWindow) entry.getValue()));
                 }
                 state.update(newState);
             }

@@ -42,15 +42,14 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * BS-1 复核（audit 2026-12-02 30-blindspot §盲区1）：event-time session window 作业
  * （2 个 key，各含在途 session）执行 checkpoint（本地 JSON 状态面）→ restore。
  *
- * <p>Phase 2 修复基线：
- * - testDefaultGateSnapshotThrowsTyped：缺省 nop.core.json.serialize-only-data-bean=true 门下，
- *   merging-window-set（ListState&lt;Tuple2&gt;）快照应 typed 失败（P1 fail-loud 面）。
+ * <p>Phase 2 修复后（元素为 @DataBean MergingWindowEntry， Tuple2 已弃用）：
+ * - testDefaultGateSnapshotAndRestoreMergesCorrectly：缺省 nop.core.json.serialize-only-data-bean=true
+ *   门下快照必须成功，且 JSON 往返 + restore 后合并/fire 完整（回归钉）。
  * - testGateOffJsonRoundTripRestoreKeepsMerging：关门后走真实 JSON 往返（defensiveCopy 的
  *   JSON-native 形态 → parse 回 Map → restoreState），恢复后继续合并/触发，输出必须完整。
  */
@@ -208,39 +207,71 @@ public class TestBs1SessionWindowCheckpointRepro {
         op.processElement(new StreamRecord<>(14, 100));
     }
 
+    /**
+     * BS-1 修复后的语义（原 testDefaultGateSnapshotThrowsTyped）：缺省
+     * nop.core.json.serialize-only-data-bean=true 门下，merging-window-set 元素已是
+     * @DataBean MergingWindowEntry，快照必须成功，且 JSON 往返恢复后合并/fire 完整。
+     */
     @Test
-    public void testDefaultGateSnapshotThrowsTyped() throws Exception {
+    public void testDefaultGateSnapshotAndRestoreMergesCorrectly() throws Exception {
         FIRED.clear();
-        WindowOperator<String, Integer, Iterable<Integer>, String, TimeWindow> op = newOperator();
-        op.setOutput((Output) new RecOutput());
-        op.open();
+        // 缺省配置：serialize-only-data-bean 门保持开启（不 updateConfigValue）
+        WindowOperator<String, Integer, Iterable<Integer>, String, TimeWindow> op1 = newOperator();
+        op1.setOutput((Output) new RecOutput());
+        op1.open();
+        OperatorSnapshotResult snap;
         try {
-            feedTwoKeys(op);
-
-            // 缺省 DataBean-only JSON 门下，merging-window-set 的 Tuple2 元素在
-            // writeListPayload → defensiveCopy → JsonTool.serialize 处应 typed 失败
-            Exception failure = null;
-            try {
-                op.snapshotState(new StateSnapshotContext(1L, System.currentTimeMillis()));
-            } catch (Exception e) {
-                failure = e;
-            }
-            assertNotNull(failure,
-                    "default gate: session-window checkpoint snapshotState must fail while a session is in flight");
-            String msg = String.valueOf(failure.getMessage());
-            System.out.println("[BS1-default-gate] exception=" + failure.getClass().getName() + " message=" + msg);
-            assertTrue(msg.contains("only-data-bean-is-serializable") || msg.contains("only-data-bean")
-                            || failure instanceof io.nop.api.core.exceptions.NopException,
-                    "expected the typed ERR_JSON_ONLY_DATA_BEAN_IS_SERIALIZABLE family, got: " + msg);
+            feedTwoKeys(op1);
+            // 默认门下快照必须成功（修复前此处 typed 抛 only-data-bean-is-serializable）
+            snap = op1.snapshotState(new StateSnapshotContext(1L, System.currentTimeMillis()));
         } finally {
-            op.close();
+            op1.close();
+        }
+        assertNotNull(snap, "default gate: session-window checkpoint snapshotState must succeed after BS-1 fix");
+
+        // 真实持久化面：JSON 文本往返（写盘再读回），验证 DataBean 元素不退化为 Map
+        StateSnapshot keyed = (StateSnapshot) snap.getKeyedStates().get("keyed-state");
+        assertNotNull(keyed, "default gate: keyed state must be present");
+        String json = JsonTool.serialize(keyed.getStateData(), false);
+        System.out.println("[BS1-default-gate] snapshot json (truncated): "
+                + json.substring(0, Math.min(600, json.length())));
+        assertTrue(json.contains("MergingWindowEntry"),
+                "default gate: merging-window-set elements must persist as typed MergingWindowEntry");
+        StateSnapshot restoredKeyed = new StateSnapshot(JsonTool.parseMap(json));
+
+        OperatorSnapshotResult restored = new OperatorSnapshotResult();
+        for (Map.Entry<String, Object> e : snap.getOperatorStates().entrySet()) {
+            restored.putOperatorState(e.getKey(), e.getValue());
+        }
+        restored.putKeyedState("keyed-state", restoredKeyed);
+
+        // kill + restore → 合并/fire 完整（默认门下完整回归钉）
+        WindowOperator<String, Integer, Iterable<Integer>, String, TimeWindow> op2 = newOperator();
+        RecOutput output2 = new RecOutput();
+        op2.setOutput((Output) output2);
+        op2.restoreState(restored);
+        op2.open();
+        try {
+            op2.setCurrentKey("a");
+            op2.processElement(new StreamRecord<>(5, 300)); // 与恢复的 [0,400) 合并 → [0,600)
+            op2.processWatermark(new Watermark(1000));
+
+            System.out.println("[BS1-default-gate] fired after restore: " + FIRED);
+            assertTrue(FIRED.stream().anyMatch(l -> l.startsWith("a|") && l.contains("[1,2,5]")),
+                    "restored session for key a must merge with the post-restore event [1,2,5]; fired: " + FIRED);
+            assertTrue(FIRED.stream().anyMatch(l -> l.startsWith("b|") && l.contains("[13,14]")),
+                    "restored session for key b must fire [13,14]; fired: " + FIRED);
+            assertEquals(2, output2.elements.size(),
+                    "exactly one fire per key after restore; fired: " + FIRED);
+        } finally {
+            op2.close();
         }
     }
 
     @Test
     public void testGateOffJsonRoundTripRestoreKeepsMerging() throws Exception {
         FIRED.clear();
-        // 关门（合法部署配置）：快照不应失败，但恢复侧必须保持 Tuple2/TimeWindow 类型
+        // 关门（合法部署配置）：快照不应失败，恢复侧必须保持 TimeWindow 类型
         AppConfig.getConfigProvider().updateConfigValue(CoreConfigs.CFG_JSON_SERIALIZE_ONLY_DATA_BEAN, false);
 
         WindowOperator<String, Integer, Iterable<Integer>, String, TimeWindow> op1 = newOperator();
@@ -281,7 +312,7 @@ public class TestBs1SessionWindowCheckpointRepro {
         op2.restoreState(restored);
         op2.open();
         try {
-            // 恢复后的 merging-window-set 元素必须是 Tuple2<W,W> 且字段仍是 TimeWindow，
+            // 恢复后的 merging-window-set 元素必须是 MergingWindowEntry 且字段仍是 TimeWindow，
             // 否则下一次 addWindow 的合并/映射在类型漂移的键上运行
             op2.setCurrentKey("a");
             op2.processElement(new StreamRecord<>(5, 300)); // 与恢复的 [0,400) 合并 → [0,600)

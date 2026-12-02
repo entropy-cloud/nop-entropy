@@ -9,6 +9,7 @@ package io.nop.stream.core.windowing.triggers;
 
 import io.nop.api.core.exceptions.NopException;
 import io.nop.stream.core.common.accumulators.LongCounter;
+import io.nop.stream.core.exceptions.StreamException;
 import io.nop.stream.core.common.accumulators.SimpleAccumulator;
 import io.nop.stream.core.common.state.ReducingStateDescriptor;
 import io.nop.stream.core.common.state.StateDescriptor;
@@ -27,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -158,11 +160,19 @@ public class TestPurgingTrigger {
         assertTrue(trigger.canMerge(), "EventTimeTrigger supports merge, so PurgingTrigger wrapping it should too");
     }
 
+    /**
+     * BS-2 fix (audit 2026-12-02): onMerge now propagates the nested trigger's
+     * fail-fast contract. CountTrigger.canMerge()=false and its onMerge throws
+     * ERR_STREAM_UNSUPPORTED, so PurgingTrigger wrapping it must also fail on
+     * merge instead of silently clearing the nested trigger state (the previous
+     * empty-body delegation made merged-away windows restart counting from zero).
+     */
     @Test
     public void testOnMergeDelegatesToNestedTrigger() throws Exception {
         GlobalWindow window = GlobalWindow.get();
-        
-        assertDoesNotThrow(() -> purgingTrigger.onMerge(window, triggerContext));
+
+        assertThrows(StreamException.class, () -> purgingTrigger.onMerge(window, triggerContext),
+                "merging a PurgingTrigger over a non-mergeable nested trigger must fail fast");
     }
 
     @Test

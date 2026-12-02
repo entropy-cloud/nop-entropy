@@ -125,6 +125,18 @@ public class IrJobGraphCompiler {
                                     + "' which no GraphStream declares — the sink would silently "
                                     + "never receive records (fail-closed topology guard)");
                 }
+                if (spec.getInput() == null) {
+                    // API-face sinks carry their connectivity in the streams, not in
+                    // spec.input — a sink is only disconnected when NEITHER face declares
+                    // an incoming edge.
+                    boolean fed = ir.getStreams() != null && ir.getStreams().stream()
+                            .anyMatch(st -> spec.getId().equals(st.getToOperator()));
+                    if (!fed) {
+                        throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                                "sink '" + spec.getId() + "' has no incoming stream"
+                                        + " (fail-closed topology guard)");
+                    }
+                }
             }
         }
 

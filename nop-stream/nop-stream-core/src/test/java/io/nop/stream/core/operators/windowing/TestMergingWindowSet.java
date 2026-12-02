@@ -1,6 +1,5 @@
 package io.nop.stream.core.operators.windowing;
 
-import io.nop.commons.tuple.Tuple2;
 import io.nop.core.context.IServiceContext;
 import io.nop.stream.core.common.state.ListState;
 import io.nop.stream.core.common.state.State;
@@ -93,7 +92,7 @@ public class TestMergingWindowSet {
         }
     }
 
-    private static MergingWindowSet<TimeWindow> createWindowSet(InMemoryListState<Tuple2<TimeWindow, TimeWindow>> state) throws Exception {
+    private static MergingWindowSet<TimeWindow> createWindowSet(InMemoryListState<MergingWindowEntry> state) throws Exception {
         return new MergingWindowSet<>(new TestMergingWindowAssigner(), state);
     }
 
@@ -102,7 +101,7 @@ public class TestMergingWindowSet {
 
     @Test
     public void testNoMergeNonOverlappingWindows() throws Exception {
-        InMemoryListState<Tuple2<TimeWindow, TimeWindow>> state = new InMemoryListState<>();
+        InMemoryListState<MergingWindowEntry> state = new InMemoryListState<>();
         MergingWindowSet<TimeWindow> windowSet = createWindowSet(state);
 
         TimeWindow w1 = new TimeWindow(0, 10);
@@ -120,7 +119,7 @@ public class TestMergingWindowSet {
 
     @Test
     public void testIncrementalMerge() throws Exception {
-        InMemoryListState<Tuple2<TimeWindow, TimeWindow>> state = new InMemoryListState<>();
+        InMemoryListState<MergingWindowEntry> state = new InMemoryListState<>();
         MergingWindowSet<TimeWindow> windowSet = createWindowSet(state);
 
         TimeWindow w1 = new TimeWindow(0, 10);
@@ -145,7 +144,7 @@ public class TestMergingWindowSet {
 
     @Test
     public void testLateElementMerge() throws Exception {
-        InMemoryListState<Tuple2<TimeWindow, TimeWindow>> state = new InMemoryListState<>();
+        InMemoryListState<MergingWindowEntry> state = new InMemoryListState<>();
         MergingWindowSet<TimeWindow> windowSet = createWindowSet(state);
 
         TimeWindow w1 = new TimeWindow(0, 10);
@@ -169,7 +168,7 @@ public class TestMergingWindowSet {
 
     @Test
     public void testLargeWindowCoversSingleWindow() throws Exception {
-        InMemoryListState<Tuple2<TimeWindow, TimeWindow>> state = new InMemoryListState<>();
+        InMemoryListState<MergingWindowEntry> state = new InMemoryListState<>();
         MergingWindowSet<TimeWindow> windowSet = createWindowSet(state);
 
         TimeWindow w1 = new TimeWindow(0, 10);
@@ -192,7 +191,7 @@ public class TestMergingWindowSet {
 
     @Test
     public void testLargeWindowCoversMultipleWindows() throws Exception {
-        InMemoryListState<Tuple2<TimeWindow, TimeWindow>> state = new InMemoryListState<>();
+        InMemoryListState<MergingWindowEntry> state = new InMemoryListState<>();
         MergingWindowSet<TimeWindow> windowSet = createWindowSet(state);
 
         TimeWindow w1 = new TimeWindow(0, 10);
@@ -221,7 +220,7 @@ public class TestMergingWindowSet {
 
     @Test
     public void testAddSameWindowIsIdempotent() throws Exception {
-        InMemoryListState<Tuple2<TimeWindow, TimeWindow>> state = new InMemoryListState<>();
+        InMemoryListState<MergingWindowEntry> state = new InMemoryListState<>();
         MergingWindowSet<TimeWindow> windowSet = createWindowSet(state);
 
         TimeWindow w1 = new TimeWindow(0, 10);
@@ -243,7 +242,7 @@ public class TestMergingWindowSet {
 
     @Test
     public void testStateRestoreConsistency() throws Exception {
-        InMemoryListState<Tuple2<TimeWindow, TimeWindow>> state = new InMemoryListState<>();
+        InMemoryListState<MergingWindowEntry> state = new InMemoryListState<>();
 
         MergingWindowSet<TimeWindow> windowSet1 = createWindowSet(state);
         windowSet1.addWindow(new TimeWindow(0, 10), NOOP_MERGE_FUNCTION);
@@ -257,7 +256,7 @@ public class TestMergingWindowSet {
 
     @Test
     public void testPersistOnlyOnChanges() throws Exception {
-        InMemoryListState<Tuple2<TimeWindow, TimeWindow>> state = new InMemoryListState<>();
+        InMemoryListState<MergingWindowEntry> state = new InMemoryListState<>();
 
         MergingWindowSet<TimeWindow> windowSet = createWindowSet(state);
         windowSet.persist();
@@ -271,7 +270,7 @@ public class TestMergingWindowSet {
 
     @Test
     public void testRetireWindow() throws Exception {
-        InMemoryListState<Tuple2<TimeWindow, TimeWindow>> state = new InMemoryListState<>();
+        InMemoryListState<MergingWindowEntry> state = new InMemoryListState<>();
         MergingWindowSet<TimeWindow> windowSet = createWindowSet(state);
 
         TimeWindow w1 = new TimeWindow(0, 10);

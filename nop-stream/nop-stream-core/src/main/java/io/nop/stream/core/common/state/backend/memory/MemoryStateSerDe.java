@@ -779,7 +779,14 @@ class MemoryStateSerDe {
             return "GlobalWindow";
         }
         if (namespace instanceof io.nop.stream.core.common.state.VoidNamespace) {
-            return namespace;
+            // BS-1 fix (audit 2026-12-02): persist the wire form that
+            // deserializeNamespace already understands. Returning the raw singleton
+            // here made the snapshot payload non-JSON-safe (typed
+            // only-data-bean-is-serializable under the default gate) and degraded to
+            // an empty map on a gate-off JSON round-trip, so internal states
+            // (merging-window-set) restored into the wrong namespace and silently
+            // lost their entries.
+            return "VoidNamespace";
         }
         // R5 ST-01: built-in namespaces are immutable or singleton and handled
         // above; unknown custom namespaces freeze like any other live value.

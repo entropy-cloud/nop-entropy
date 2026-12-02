@@ -1053,6 +1053,38 @@ public class InputGate {
     }
 
     /**
+     * BS-4 (plan 2026-12-02 post-2597): the gate's flow-control config carried
+     * from the initial edge assembly ({@code GraphExecutionPlan.buildInputGate} /
+     * {@code RemoteGraphExecutionPlanBuilder}). Nullable — null means no config
+     * was declared. Read by the region-restart path
+     * ({@code SupervisionLoop.rebuildConsumerInputGateWithReplay}) so the rebuilt
+     * consumer gate preserves the original backpressure envelope.
+     */
+    public EdgeConfig getEdgeConfig() {
+        return edgeConfig;
+    }
+
+    /**
+     * BS-4: the barrier alignment mode of this gate
+     * ({@link AlignmentMode#STRICT_EXACTLY_ONCE} or
+     * {@link AlignmentMode#AT_LEAST_ONCE}). Read by the region-restart path so
+     * the rebuilt consumer gate preserves the job's checkpoint consistency
+     * semantics instead of silently downgrading to AT_LEAST_ONCE.
+     */
+    public AlignmentMode getAlignmentMode() {
+        return alignmentModeFor(barrierAlignment);
+    }
+
+    /**
+     * BS-4: the absolute alignment-timeout bound in ms (only reached when
+     * unaligned fallback is disabled). Read by the region-restart path so the
+     * rebuilt consumer gate preserves the configured bound.
+     */
+    public long getBarrierAlignmentTimeout() {
+        return barrierAlignmentTimeout;
+    }
+
+    /**
      * Whether aligned→unaligned fallback is enabled for this gate.
      */
     public boolean isUnalignedCheckpointEnabled() {

@@ -57,7 +57,6 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_SUPERVISI
 import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_SUPERVISION_TASK_FAILED;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_SUPERVISION_ZOMBIE_TASK_TIMEOUT;
 
-import io.nop.stream.core.execution.flow.EdgeConfig;
 import io.nop.stream.core.jobgraph.JobEdge;
 import io.nop.stream.core.jobgraph.JobGraph;
 import io.nop.stream.core.jobgraph.JobVertex;
@@ -1116,8 +1115,21 @@ public class SupervisionLoop {
             newChannels.add(new InputChannel(consumerPartition));
         }
 
-        return new InputGate(newChannels, (EdgeConfig) null,
-                InputGate.AlignmentMode.AT_LEAST_ONCE);
+        // BS-4 (plan 2026-12-02 post-2597): carry over the ORIGINAL gate's
+        // configuration instead of silently downgrading to (null EdgeConfig,
+        // AT_LEAST_ONCE). The initial assembly
+        // (GraphExecutionPlan.buildInputGate / RemoteGraphExecutionPlanBuilder)
+        // resolves the edge flow-control config (WI6 multi-input consistency
+        // gate) and threads barrierAlignment / barrierAlignmentTimeout /
+        // unalignedCheckpointEnabled / unalignedThreshold from the job's
+        // CheckpointConfig; dropping any of them here would change the rebuilt
+        // vertex's checkpoint consistency semantics (exactly-once alignment)
+        // and its backpressure envelope after every region restart.
+        return new InputGate(newChannels, oldInputGate.getEdgeConfig(),
+                oldInputGate.getAlignmentMode(),
+                oldInputGate.getBarrierAlignmentTimeout(),
+                oldInputGate.isUnalignedCheckpointEnabled(),
+                oldInputGate.getUnalignedThreshold());
     }
 
     /**

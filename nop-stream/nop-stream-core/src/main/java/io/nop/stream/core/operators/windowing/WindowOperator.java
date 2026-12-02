@@ -32,7 +32,6 @@ import io.nop.api.core.annotations.core.Internal;
 import static io.nop.api.core.util.Guard.checkArgument;
 import static io.nop.api.core.util.Guard.notNull;
 
-import io.nop.commons.tuple.Tuple2;
 
 import io.nop.stream.core.checkpoint.OperatorSnapshotResult;
 import io.nop.stream.core.checkpoint.StateSnapshotContext;
@@ -303,8 +302,12 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
 
     /** The state in which the window contents is stored. Each window is a namespace */
 
-    /** The state that holds the merging window metadata (the sets that describe what is merged). */
-    private transient InternalListState<K, VoidNamespace, Tuple2<W, W>> mergingSetsState;
+    /**
+     * The state that holds the merging window metadata (the sets that describe what is merged).
+     * BS-1 fix: elements are the {@link MergingWindowEntry} DataBean (was the non-DataBean
+     * {@code Tuple2} which the JSON snapshot gate rejects / round-trip degrades).
+     */
+    private transient InternalListState<K, VoidNamespace, MergingWindowEntry> mergingSetsState;
 
     /**
      * This is given to the {@code InternalWindowFunction} for emitting elements with a given
@@ -748,10 +751,14 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
 
         if (windowAssigner instanceof MergingWindowAssigner) {
 
-            @SuppressWarnings("unchecked") final Class<Tuple2<W, W>> typedTuple = (Class<Tuple2<W, W>>) (Class<?>) Tuple2.class;
-
-            final ListStateDescriptor<Tuple2<W, W>> mergingSetsStateDescriptor =
-                    new ListStateDescriptor<>("merging-window-set", typedTuple);
+            // BS-1 fix (audit 2026-12-02): the element must be a @DataBean so the
+            // default nop.core.json.serialize-only-data-bean=true gate accepts the
+            // checkpoint snapshot, and so the JSON round-trip re-materializes real
+            // typed fields instead of degrading to LinkedHashMap keys. Existing
+            // Tuple2-element checkpoints are NOT compatible (they could not be taken
+            // under the default gate anyway).
+            final ListStateDescriptor<MergingWindowEntry> mergingSetsStateDescriptor =
+                    new ListStateDescriptor<>("merging-window-set", MergingWindowEntry.class);
 
             if (keyedStateBackend instanceof IInternalStateBackend) {
                 @SuppressWarnings("unchecked")

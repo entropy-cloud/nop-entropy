@@ -292,7 +292,13 @@ public class StreamJobBuilder {
                         fn.getSourceConsistency().name());
                 Object tableId = spec.getParams().get("declaredTableId");
                 final String declaredTableId = tableId != null ? String.valueOf(tableId) : null;
-                return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn,
+                // FDP-2 (plan 2026-12-02 post-2597 Phase 3): the bean/xpl-form source's
+                // rateLimit declaration is consumed here with the same path-A semantics
+                // (token bucket wrap; 0/0 = unwrapped) — the declaration used to die in
+                // the IR params on this branch.
+                final io.nop.stream.core.common.functions.source.SourceFunction<Object> limitedFn =
+                        wrapRateLimitDeclaration(spec, fn);
+                return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(limitedFn,
                         declaredTableId);
             }
             if (resolved instanceof io.nop.stream.core.source.Source) {
@@ -396,6 +402,42 @@ public class StreamJobBuilder {
     }
 
     /**
+     * FDP-2 (plan 2026-12-02 post-2597 Phase 3): consumes the declared
+     * {@code rateLimitRowsPerSecond}/{@code rateLimitBytesPerSecond} on the bean/xpl
+     * source branch with the path-A semantics (U3, plan 2376): negative declarations
+     * typed-reject, 0/0 returns the delegate unwrapped, otherwise the function is
+     * wrapped in {@link io.nop.stream.core.source.RateLimitedSourceFunction} (the
+     * engine-side token bucket — rate limiting IS backpressure).
+     */
+    public static io.nop.stream.core.common.functions.source.SourceFunction<Object> wrapRateLimitDeclaration(
+            io.nop.stream.core.model.graph.GraphSourceSpec spec,
+            io.nop.stream.core.common.functions.source.SourceFunction<Object> fn) {
+        long rows = nonNegativeLongParam(spec, "rateLimitRowsPerSecond");
+        long bytes = nonNegativeLongParam(spec, "rateLimitBytesPerSecond");
+        if (rows == 0 && bytes == 0) {
+            return fn;
+        }
+        return new io.nop.stream.core.source.RateLimitedSourceFunction<>(fn,
+                new io.nop.stream.core.source.SourceRateLimiter(rows, bytes));
+    }
+
+    private static long nonNegativeLongParam(io.nop.stream.core.model.graph.GraphSourceSpec spec,
+                                             String key) {
+        Object v = spec.getParams().get(key);
+        if (v == null) {
+            return 0L;
+        }
+        long value = v instanceof Number n ? n.longValue() : Long.parseLong(String.valueOf(v));
+        if (value < 0) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "source '" + spec.getId() + "' declares " + key + "=" + value
+                            + " — rate-limit declarations must not be negative (0 ="
+                            + " unlimited; rate limiting IS backpressure)");
+        }
+        return value;
+    }
+
+    /**
      * WI6 声明契约对齐（legacy declared-fidelity check 等价）：endpoint 的 declared
      * consistencyCapability 必须与解析出的函数实际能力一致——引擎按函数能力做
      * connector consistency 校验，偏离的声明是惰性声明（inert declaration）。
@@ -448,17 +490,81 @@ public class StreamJobBuilder {
 
         io.nop.stream.core.windowing.assigners.WindowAssigner assigner =
                 assignerFor(spec);
-        // event-time assigners default to the EventTimeTrigger (the WindowedStream
-        // path's default); triggerId override resolves via the bean surface later.
+        // FDP-4 (plan 2026-12-02 post-2597 Phase 3): consume the declared window
+        // layers instead of hard-coding the EventTimeTrigger. triggerId / emit=UPDATE
+        // resolve through the launcher-bound trigger ("trigger@<nodeId>" — the flow
+        // launch face pre-resolves the declaration via the shared WindowTriggerCatalog);
+        // earlyResultsPeriod maps to ContinuousEventTimeTrigger; lateData routes to the
+        // declared tag; evictorId resolves through the launcher-bound evictor. The WI37
+        // trigger-slot mutual exclusion is enforced at this single IR-face point.
+        java.util.Map<String, Object> winCfg = spec.getConfig();
+        String triggerId = textParam(winCfg, "triggerId");
+        String evictorId = textParam(winCfg, "evictorId");
+        String earlyPeriod = textParam(winCfg, "earlyResultsPeriod");
+        String lateData = textParam(winCfg, "lateData");
+        boolean emitUpdate = "UPDATE".equals(spec.getEmit());
+        int triggerSlotFaces = (triggerId != null ? 1 : 0) + (emitUpdate ? 1 : 0)
+                + (earlyPeriod != null ? 1 : 0);
+        if (triggerSlotFaces > 1) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "window node '" + node.getId() + "': the trigger slot is owned by ONE"
+                            + " of triggerId, emit=\"UPDATE\", earlyResultsPeriod — found "
+                            + triggerSlotFaces + " competing declarations");
+        }
+        io.nop.stream.core.windowing.triggers.Trigger<?, ?> trigger =
+                io.nop.stream.core.windowing.triggers.EventTimeTrigger.create();
+        if (triggerId != null || emitUpdate) {
+            Object bound = ctx.functionById("trigger@" + node.getId());
+            if (!(bound instanceof io.nop.stream.core.windowing.triggers.Trigger)) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "window node '" + node.getId() + "' declares "
+                                + (triggerId != null ? "triggerId='" + triggerId + "'"
+                                        : "emit=\"UPDATE\"")
+                                + " but no trigger was bound under 'trigger@" + node.getId()
+                                + "' — the IR launch face must pre-resolve the declared"
+                                + " trigger (WindowTriggerCatalog); an unresolved trigger"
+                                + " declaration would silently fall back to the default");
+            }
+            trigger = (io.nop.stream.core.windowing.triggers.Trigger<?, ?>) bound;
+        } else if (earlyPeriod != null) {
+            long period = durationMillis(earlyPeriod, null);
+            if (period <= 0) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "window node '" + node.getId() + "' declares earlyResultsPeriod='"
+                                + earlyPeriod + "' — a positive duration is required");
+            }
+            trigger = io.nop.stream.core.windowing.triggers.ContinuousEventTimeTrigger.of(
+                    java.time.Duration.ofMillis(period));
+        }
         io.nop.stream.core.operators.WindowSpec windowSpec =
                 io.nop.stream.core.operators.WindowSpec.builder(assigner, keySelector, String.class)
-                        .trigger(io.nop.stream.core.windowing.triggers.EventTimeTrigger.create())
+                        .trigger(trigger)
                         .elementType(Object.class)
                         .allowedLateness(spec.getAllowedLatenessMs() == null ? 0L : spec.getAllowedLatenessMs())
-                        .accumulationMode("UPDATE".equals(spec.getEmit())
+                        .accumulationMode(emitUpdate
                                 ? io.nop.stream.core.windowing.AccumulationMode.ACCUMULATING
                                 : io.nop.stream.core.windowing.AccumulationMode.DISCARDING)
                         .build();
+        if (evictorId != null) {
+            Object bound = ctx.functionById("evictor@" + node.getId());
+            if (!(bound instanceof io.nop.stream.core.windowing.evictors.Evictor)) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "window node '" + node.getId() + "' declares evictorId='" + evictorId
+                                + "' but no evictor was bound under 'evictor@" + node.getId()
+                                + "' — the IR launch face must pre-resolve the declared"
+                                + " evictor; an unresolved evictor declaration would silently"
+                                + " never prune the fired pane");
+            }
+            windowSpec = io.nop.stream.core.operators.WindowSpec.builder(windowSpec)
+                    .evictor((io.nop.stream.core.windowing.evictors.Evictor) bound)
+                    .build();
+        }
+        if (lateData != null) {
+            windowSpec = io.nop.stream.core.operators.WindowSpec.builder(windowSpec)
+                    .lateDataOutputTag(new io.nop.stream.core.util.OutputTag<>(lateData,
+                            io.nop.stream.core.common.typeinfo.UnknownTypeInformation.INSTANCE))
+                    .build();
+        }
 
         // pre-resolved compiled function (launcher-bound by node id) wins; otherwise
         // the declaration ref resolves through the bean/expr surface
@@ -505,6 +611,16 @@ public class StreamJobBuilder {
                             (io.nop.stream.core.common.functions.ReduceFunction) fn);
             }
         };
+    }
+
+    /** FDP-4: config map text value (blank = undeclared). */
+    private static String textParam(java.util.Map<String, Object> cfg, String key) {
+        Object v = cfg == null ? null : cfg.get(key);
+        if (v == null) {
+            return null;
+        }
+        String s = String.valueOf(v).trim();
+        return s.isEmpty() ? null : s;
     }
 
     /**

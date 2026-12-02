@@ -21,7 +21,11 @@ package io.nop.stream.core.windowing.triggers;
 import io.nop.stream.core.common.accumulators.LongCounter;
 import io.nop.stream.core.common.accumulators.SimpleAccumulator;
 import io.nop.stream.core.common.state.ReducingStateDescriptor;
+import io.nop.stream.core.exceptions.StreamException;
 import io.nop.stream.core.windowing.windows.Window;
+
+import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_OPERATION;
+import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_UNSUPPORTED;
 
 /**
  * A {@link Trigger} that fires once the count of elements in a pane reaches the given count.
@@ -73,7 +77,14 @@ public class CountTrigger<W extends Window> extends Trigger<Object, W> {
     }
 
     @Override
-    public void onMerge(W window, OnMergeContext ctx)  {
+    public void onMerge(W window, OnMergeContext ctx) {
+        // BS-2 fix (audit 2026-12-02): fail fast instead of the previous empty
+        // body — merging with canMerge()==false silently cleared the counters of
+        // merged-away windows and restarted counting from zero. The declaration
+        // site (WindowedStreamImpl.trigger) rejects this combination earlier; this
+        // runtime guard is the backstop for operators wired programmatically.
+        throw new StreamException(ERR_STREAM_UNSUPPORTED).param(ARG_OPERATION,
+                "CountTrigger does not support merging windows (canMerge()=false).");
     }
 
     @Override
