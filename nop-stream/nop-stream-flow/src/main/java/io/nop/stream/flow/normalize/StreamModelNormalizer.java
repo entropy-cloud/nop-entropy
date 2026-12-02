@@ -53,7 +53,10 @@ import java.util.TreeMap;
  * </ul>
  *
  * <p>范围边界：checkpoint/env 配置、coders、requirements 属部署/运行时配置，
- * 不属于图语义，由 DSL 模型继续承载（design §3.2：IR 是图语义的事实源）。
+ * 不属于图语义，由 DSL 模型继续承载（design §3.2：IR 是图语义的事实源）；
+ * env 级 parallelism/watermarkInterval/checkpoint 声明由 {@code IrStreamLauncher.launch}
+ * 入口显式消费（FDP-14，plan 2026-12-02 post-2597 Phase 3）——compile() 纯编译入口
+ * 不承载 env 配置，属已声明边界。
  * 顶层 {@code <sql>} 与 {@code <sqlTransform>} 需要 SQL → IR 直出（WI9），
  * 当前显式 fail-fast，不做静默跳过。
  */
@@ -94,6 +97,7 @@ public final class StreamModelNormalizer {
         collapseKeyBy(ctx);
         collapseVirtualWindow(ctx);
         buildStreams(ctx);
+        rejectHashIntoMultiInput(ctx);
         buildOperators(ctx);
         buildSources(ctx);
         buildSinks(ctx);
@@ -196,6 +200,17 @@ public final class StreamModelNormalizer {
                 String id = e.attrText("id");
                 if (ctx.edges.putIfAbsent(id, e) != null)
                     throw new IllegalArgumentException("normalize: duplicate edge id " + id);
+                // FDP-6（WI14 keep-reject 对齐）：边 flow-control 四属性在路径 A 是
+                // typed reject（无执行载体），IR 面同样拒绝——绝不静默接受后 canonical
+                // 化死数据
+                for (String attr : new String[]{"flowControlPolicy", "queueCapacity",
+                        "receiveWindow", "packetSize"}) {
+                    if (e.attrText(attr) != null)
+                        throw new IllegalArgumentException("normalize: edge " + id
+                                + " declares flow-control attribute '" + attr
+                                + "' — the declarative wiring has no execution carrier on"
+                                + " either build path (WI14 adjudicated keep-reject)");
+                }
             }
         }
         resolveNamedBindings(ctx);
@@ -318,8 +333,16 @@ public final class StreamModelNormalizer {
         }
         XNode participants = ctx.root.childByTag("checkpointParticipants");
         if (participants != null)
-            for (XNode p : participants.getChildren())
-                ctx.participants.add(p.attrText("value"));
+            for (XNode p : participants.getChildren()) {
+                String value = p.attrText("value");
+                // FDP-9（Phase 3 裁定，normalize 面第一道）：participant id 必须引用
+                // 存在的 transform——拼错的 id 在路径 A 是 typed reject，IR 面不得静默
+                // 通过（bean instanceof 深校验在 launcher 面有 compiledModel 时补齐）
+                if (!ctx.transforms.containsKey(value))
+                    throw new IllegalArgumentException("normalize: checkpointParticipant '"
+                            + value + "' does not reference an existing transform");
+                ctx.participants.add(value);
+            }
     }
 
     // ==================== keyBy 摊平 ====================
@@ -495,6 +518,28 @@ public final class StreamModelNormalizer {
         });
     }
 
+    /**
+     * FDP-8（Phase 3 裁定，与路径 A 同语义）：显式 HASH+keyExpr 边指向 union/join
+     * 一律 typed reject——路径 A 构建失败（ERR_STREAM_EDGE_HASH_REDUNDANT 同型错误），
+     * IR 面不得静默接受（union 不携带 keyBy、join 的 key 以 joinSpec 为准，声明的
+     * keyExpr 必被静默替换/丢弃）。join 的 joinSideKey 重写发生在 launch 期，不在本
+     * 校验视野内。
+     */
+    private static void rejectHashIntoMultiInput(NormalizeCtx ctx) {
+        for (GraphStream s : ctx.streams) {
+            if (!"HASH".equals(s.getPartitioning().getType())
+                    || s.getPartitioning().getKeyExpr() == null)
+                continue;
+            String toTag = ctx.transformTags.get(s.getToOperator());
+            if ("union".equals(toTag) || "join".equals(toTag))
+                throw new IllegalArgumentException("normalize: stream " + s.getId()
+                        + " declares HASH partitioning into <" + toTag + " id="
+                        + s.getToOperator() + "> — a HASH edge into a multi-input node is"
+                        + " redundant: union carries no keyBy and a join's keys are owned"
+                        + " by its joinSpec (declared keyExpr would be silently replaced)");
+        }
+    }
+
     private static void buildOperators(NormalizeCtx ctx) {
         ctx.transforms.forEach((id, t) -> {
             String tag = ctx.transformTags.get(id);
@@ -624,10 +669,13 @@ public final class StreamModelNormalizer {
             }
             s.getParams().put("rateLimitRowsPerSecond", rateLimitRows);
             s.getParams().put("rateLimitBytesPerSecond", rateLimitBytes);
-            // WI3 重开契约：空值与缺省归一一致（空串不占位），非空值原样保留
+            // WI3 重开契约：空值与缺省归一一致（空串不占位），非空值原样保留。
+            // FDP-1（plan 2026-12-02 post-2597 Phase 3）：param key 与消费侧统一——
+            // StreamJobBuilder.sourceProvider 的 bean/connector-function 两条路径只认
+            // "declaredTableId"（路径 A 同 key），写 "tableId" 会让声明静默丢失。
             String tableId = t.attrText("tableId");
             if (tableId != null && !tableId.isEmpty())
-                putIfNotNull(s.getParams(), "tableId", tableId);
+                putIfNotNull(s.getParams(), "declaredTableId", tableId);
             s.getParams().put("maxParallelism", endpointMaxParallelism(id, t));
             s.setParallelism(attrInt(t, "parallelism", 1));
             s.setShardable(false); // DSL v1 无 shardable 声明（WI5 引入）
@@ -815,20 +863,76 @@ public final class StreamModelNormalizer {
         if (join == null)
             throw new IllegalArgumentException("normalize: join " + t.attrText("id")
                     + " references unknown joinSpec " + joinRef);
-        params.put("joinType", join.attrText("joinType"));
+        // FDP-5（Phase 3 裁定）：join 声明校验对齐路径 A validateJoinDeclarations——
+        // joinType 必填、key 非空 + arity 相等、window join 仅 INNER/LEFT、timeout 须
+        // 携带 window、对称/非对称 timeout 互斥、timeout 时长格式 typed 解析。缺省
+        // joinType 不得静默 INNER，key 缺省不得静默按整记录当 key。
+        String joinType = join.attrText("joinType");
+        if (joinType == null || joinType.isEmpty())
+            throw new IllegalArgumentException("normalize: join spec '" + joinRef
+                    + "' must declare joinType (INNER/LEFT/RIGHT/FULL)");
+        int leftKeys = countKeyExprs(join.attrText("leftKeyExprs"));
+        int rightKeys = countKeyExprs(join.attrText("rightKeyExprs"));
+        if (leftKeys == 0 || rightKeys == 0)
+            throw new IllegalArgumentException("normalize: join spec '" + joinRef
+                    + "' requires non-empty leftKeyExprs and rightKeyExprs (equi-join)");
+        if (leftKeys != rightKeys)
+            throw new IllegalArgumentException("normalize: join spec '" + joinRef
+                    + "' key count mismatch: leftKeyExprs has " + leftKeys
+                    + ", rightKeyExprs has " + rightKeys
+                    + " (equi-join requires equal arity)");
+        String wsRef = join.attrText("windowStrategyRef");
+        boolean windowed = wsRef != null && !wsRef.isEmpty();
+        if (windowed && !"INNER".equals(joinType) && !"LEFT".equals(joinType))
+            throw new IllegalArgumentException("normalize: window join '" + joinRef
+                    + "' supports joinType INNER/LEFT only; " + joinType
+                    + " window completion is a WI13 evaluation item");
+        boolean symmetric = join.attrText("timeout") != null;
+        boolean asymmetric = join.attrText("leftTimeout") != null
+                || join.attrText("rightTimeout") != null;
+        if (windowed && symmetric && asymmetric)
+            throw new IllegalArgumentException("normalize: join spec '" + joinRef
+                    + "' declares timeout together with leftTimeout/rightTimeout; use the"
+                    + " symmetric timeout or the per-side pair, not both");
+        if (!windowed && (symmetric || asymmetric))
+            throw new IllegalArgumentException("normalize: join spec '" + joinRef
+                    + "' declares a timeout but no windowStrategyRef; timeouts only apply"
+                    + " to window joins");
+        if (symmetric)
+            parseJoinDuration(joinRef, "timeout", join.attrText("timeout"));
+        if (join.attrText("leftTimeout") != null)
+            parseJoinDuration(joinRef, "leftTimeout", join.attrText("leftTimeout"));
+        if (join.attrText("rightTimeout") != null)
+            parseJoinDuration(joinRef, "rightTimeout", join.attrText("rightTimeout"));
+        params.put("joinType", joinType);
         putIfNotNull(params, "leftKeyExprs", join.attrText("leftKeyExprs"));
         putIfNotNull(params, "rightKeyExprs", join.attrText("rightKeyExprs"));
         putIfNotNull(params, "timeout", join.attrText("timeout"));
         putIfNotNull(params, "leftTimeout", join.attrText("leftTimeout"));
         putIfNotNull(params, "rightTimeout", join.attrText("rightTimeout"));
-        String wsRef = join.attrText("windowStrategyRef");
-        if (wsRef != null && !wsRef.isEmpty()) {
+        if (windowed) {
             // 窗口策略内联为 join 参数面（无引用残留）
             XNode fakeWindow = XNode.make("window");
             fakeWindow.setAttr("id", t.attrText("id"));
             WindowSpec w = inlineWindow(ctx, wsRef, fakeWindow);
             params.put("window", JsonTool.parse(JsonTool.serialize(w, false)));
         }
+    }
+
+    /** FDP-5：join 时长声明的 typed 解析（与路径 A parseDurationMillis 同语义）。 */
+    private static long parseJoinDuration(String joinId, String attr, String raw) {
+        try {
+            return io.nop.stream.flow.builder.WindowTriggerCatalog.parseDurationMillis(raw);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("normalize: join spec '" + joinId
+                    + "' attribute " + attr + "='" + raw + "' is not a valid duration", e);
+        }
+    }
+
+    private static int countKeyExprs(String exprs) {
+        if (exprs == null || exprs.trim().isEmpty())
+            return 0;
+        return exprs.split(",").length;
     }
 
     // ==================== 绑定与工具 ====================

@@ -68,6 +68,7 @@ flowchart TB
 
 - **总 worker 预算** `WORKER_BUDGET`（默认 `4×cores`，`nop.ib.workerBudget` 覆盖）以令牌池统一下发；**模块槽位** `MODULE_SLOTS = WORKER_BUDGET/4`（对齐 `mvn -T 1C` 的并发模块数）；
 - 每模块公平份额 = `min(类数, WORKER_BUDGET/min(模块数, MODULE_SLOTS))`：全仓 sweep ≈ 每模块 4 worker（surefire `forkCount=4` 同型）；小切片（G-B 4 模块）≈ 每模块 budget/4（实测反超 mvn 的配置）；
+- 令牌从**公平信号量**获取（默认非公平信号量下"先到先抢"会让兄弟模块饥饿）；派发顺序为**长模块优先**（按类数降序，稳定排序），只影响开始顺序，报告顺序保持 plan 顺序（确定性输出）；
 - 拒绝两种极端：①每模块 1 worker（慢小模块独占尾段：4.5s/类的模块串行 = 245s）；②贪心抢满预算（首模块抢光令牌，兄弟模块饿死，切片 9.6s→22s 实测回退）；
 - L2/L3 回退、产物缺失、surefire 显式退出通道等既有降级语义全部保持。
 

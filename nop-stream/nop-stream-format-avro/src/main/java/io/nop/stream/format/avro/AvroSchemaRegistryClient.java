@@ -66,10 +66,21 @@ public class AvroSchemaRegistryClient implements AutoCloseable {
      */
     public static final Duration DEFAULT_READER_SCHEMA_FALLBACK_TTL = Duration.ofSeconds(30);
 
+    /**
+     * BS-5 (plan 2026-12-02 Phase 4): default freshness window for the
+     * subject-latest schema cache (convention key
+     * {@code nop.stream.avro.latest-schema-ttl}, constructor-injected like the
+     * other Duration knobs — the client never reads global config). Before this
+     * fix {@code getLatestSchema} cached FOREVER, so an external schema
+     * evolution was never observed by a long-lived task.
+     */
+    public static final Duration DEFAULT_LATEST_SCHEMA_TTL = Duration.ofSeconds(30);
+
     private final HttpClient http;
     private final String baseUrl;
     private final Duration requestTimeout;
     private final Duration readerSchemaFallbackTtl;
+    private final Duration latestSchemaTtl;
     private final Map<Integer, Schema> schemaByIdCache = new ConcurrentHashMap<>();
     private final Map<String, CachedSchema> latestBySubject = new ConcurrentHashMap<>();
 
@@ -82,8 +93,8 @@ public class AvroSchemaRegistryClient implements AutoCloseable {
     /** CRA 8.43 R4-03 W-03: idempotent-close guard (caller discipline backstop). */
     private final java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean();
 
-    /** id + parsed schema for a subject's latest version. */
-    record CachedSchema(int id, Schema schema) {
+    /** id + parsed schema for a subject's latest version, with fetch timestamp (BS-5 TTL). */
+    record CachedSchema(int id, Schema schema, long fetchedAtMillis) {
     }
 
     public AvroSchemaRegistryClient(String baseUrl) {
@@ -94,13 +105,18 @@ public class AvroSchemaRegistryClient implements AutoCloseable {
         this(baseUrl, requestTimeout, DEFAULT_READER_SCHEMA_FALLBACK_TTL);
     }
 
-    /**
-     * Full constructor (CRA 8.43 R4-03 W-02): request timeout + reader-schema
-     * negative-cache TTL, both constructor-injected (the client never reads
-     * global config). A non-positive TTL fails fast.
-     */
     public AvroSchemaRegistryClient(String baseUrl, Duration requestTimeout,
                                     Duration readerSchemaFallbackTtl) {
+        this(baseUrl, requestTimeout, readerSchemaFallbackTtl, DEFAULT_LATEST_SCHEMA_TTL);
+    }
+
+    /**
+     * BS-5 full constructor: request timeout + reader-schema negative-cache TTL
+     * + subject-latest schema cache TTL, all constructor-injected (the client
+     * never reads global config). Non-positive TTLs fail fast.
+     */
+    public AvroSchemaRegistryClient(String baseUrl, Duration requestTimeout,
+                                    Duration readerSchemaFallbackTtl, Duration latestSchemaTtl) {
         if (baseUrl == null || baseUrl.isEmpty()) {
             throw new StreamAvroException("registry baseUrl must not be empty");
         }
@@ -114,9 +130,15 @@ public class AvroSchemaRegistryClient implements AutoCloseable {
                     + readerSchemaFallbackTtl
                     + " (convention key nop.stream.avro.reader-schema-fallback-ttl)");
         }
+        if (latestSchemaTtl == null || latestSchemaTtl.isZero() || latestSchemaTtl.isNegative()) {
+            throw new StreamAvroException("latest schema ttl must be positive, got: "
+                    + latestSchemaTtl
+                    + " (convention key nop.stream.avro.latest-schema-ttl)");
+        }
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.requestTimeout = requestTimeout;
         this.readerSchemaFallbackTtl = readerSchemaFallbackTtl;
+        this.latestSchemaTtl = latestSchemaTtl;
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
@@ -155,7 +177,15 @@ public class AvroSchemaRegistryClient implements AutoCloseable {
         }
     }
 
-    /** Registers the schema (idempotent server-side); returns the assigned schema id. */
+    /**
+     * Registers the schema (idempotent server-side); returns the assigned schema id.
+     *
+     * <p>BS-5 (plan 2026-12-02 Phase 4): a successful registration invalidates
+     * this client's subject-latest cache entry and clears the reader-schema
+     * negative cache — the registered version IS the new subject latest, so a
+     * subsequent {@link #getLatestSchema(subject)} must re-fetch instead of
+     * serving the pre-registration schema (the permanent-stale face).
+     */
     public int registerSchema(String subject, Schema schema) {
         String body = "{\"schema\":"
                 + JsonTool.stringify(schema.toString()) + "}";
@@ -167,6 +197,8 @@ public class AvroSchemaRegistryClient implements AutoCloseable {
         Map<?, ?> resp = postJson(request);
         Object id = resp.get("id");
         if (id instanceof Number n) {
+            latestBySubject.remove(subject);
+            readerSchemaFailures.remove(subject);
             return n.intValue();
         }
         throw new StreamAvroException("registerSchema: unexpected response body: " + resp);
@@ -188,17 +220,22 @@ public class AvroSchemaRegistryClient implements AutoCloseable {
         return race != null ? race : fetched;
     }
 
-    /** Cached latest schema + id for a subject. */
+    /**
+     * Cached latest schema + id for a subject, re-fetched when the cached entry
+     * is older than {@code latestSchemaTtl} (BS-5 — the previous
+     * permanent-cache face never observed external schema evolution).
+     */
     public CachedSchema getLatestSchema(String subject) {
         CachedSchema cached = latestBySubject.get(subject);
-        if (cached != null) {
+        if (cached != null
+                && System.currentTimeMillis() - cached.fetchedAtMillis() < latestSchemaTtl.toMillis()) {
             return cached;
         }
         Map<?, ?> resp = getJson("/subjects/" + subject + "/versions/latest");
         int id = ((Number) resp.get("id")).intValue();
         String schemaText = String.valueOf(resp.get("schema"));
         Schema schema = parseSchema(schemaText);
-        CachedSchema cachedSchema = new CachedSchema(id, schema);
+        CachedSchema cachedSchema = new CachedSchema(id, schema, System.currentTimeMillis());
         latestBySubject.put(subject, cachedSchema);
         schemaByIdCache.put(id, schema);
         return cachedSchema;

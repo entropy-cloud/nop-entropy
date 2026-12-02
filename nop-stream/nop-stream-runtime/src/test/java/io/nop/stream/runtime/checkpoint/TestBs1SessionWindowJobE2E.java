@@ -300,7 +300,7 @@ public class TestBs1SessionWindowJobE2E {
                 try {
                     return env1.execute(JOB_ID);
                 } catch (Exception e) {
-                    throw new StreamRuntimeException(e);
+                    throw new StreamRuntimeException(e.getMessage(), e);
                 }
             }, executor);
 

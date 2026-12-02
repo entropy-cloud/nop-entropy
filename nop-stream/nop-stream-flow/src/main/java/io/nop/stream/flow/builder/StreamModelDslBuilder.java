@@ -579,7 +579,7 @@ public final class StreamModelDslBuilder {
      * interrogate (the resolveFunctionOrXpl call sites). Virtual/structural
      * transforms carry no such function.
      */
-    private static boolean isParticipantCapable(StreamTransformModel t) {
+    public static boolean isParticipantCapable(StreamTransformModel t) {
         return t instanceof io.nop.stream.flow.model.StreamSourceModel
                 || t instanceof io.nop.stream.flow.model.StreamSinkModel
                 || t instanceof io.nop.stream.flow.model.StreamMapModel
@@ -1061,6 +1061,16 @@ public final class StreamModelDslBuilder {
     }
 
     private void applyCheckpointConfig(StreamExecutionEnvironment env) {
+        applyCheckpointConfig(model, env);
+    }
+
+    /**
+     * Phase 3 (FDP-14 Decision): the model-level checkpoint declaration → env
+     * configuration mapping, shared by the DSL build face and the IR launch face
+     * ({@code IrStreamLauncher.launch} consumes the same declarations so env-level
+     * config never silently diverges across paths).
+     */
+    public static void applyCheckpointConfig(StreamModel model, StreamExecutionEnvironment env) {
         CheckpointConfigModel cfg = model.getCheckpoint();
         if (cfg == null) {
             return;
@@ -1871,7 +1881,7 @@ public final class StreamModelDslBuilder {
      * mutable POJO values are shared by reference after the copy — writing into them
      * is an unsupported usage (declared boundary, not typed-enforced).
      */
-    private static Map<String, Object> freezeSnapshot(Map<String, Object> snapshot) {
+    public static Map<String, Object> freezeSnapshot(Map<String, Object> snapshot) {
         Map<String, Object> copy = new LinkedHashMap<>(snapshot);
         for (Map.Entry<String, Object> entry : copy.entrySet()) {
             entry.setValue(freezeValue(entry.getValue()));

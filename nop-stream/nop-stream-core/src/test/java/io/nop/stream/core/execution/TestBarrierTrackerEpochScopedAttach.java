@@ -96,4 +96,30 @@ class TestBarrierTrackerEpochScopedAttach {
         assertNotNull(on5, "AR-11: unknown epoch's state lands on the newest EARLIER epoch");
     }
 
+    /**
+     * EPOCH-ATTACH-C pin (plan 2026-12-02 Phase 4): the last-resort fallback in
+     * {@code resolveEpochForAttach} previously returned
+     * {@code mostRecentInFlight()} — when the ONLY in-flight epochs were LATER
+     * than the attach id, the cut landed on a later epoch, violating the
+     * "never lands on a later epoch" invariant. The fallback must now DROP the
+     * attachment (no-op). Mutation note: re-introducing the
+     * mostRecentInFlight() fallback turns this test red.
+     */
+    @Test
+    void fallbackDropsWhenOnlyLaterEpochsInFlight() throws Exception {
+        CheckpointBarrierTracker tracker = new CheckpointBarrierTracker(
+                new TaskLocation("job", "pipe", "v", 0), List.of(), snap -> {
+        });
+        tracker.triggerCheckpoint(9L, 9L, CheckpointType.CHECKPOINT);
+
+        Map<Integer, Long> cursors = new LinkedHashMap<>();
+        cursors.put(0, 7L);
+        tracker.setChannelCursorsForEpoch(3L, cursors); // 3 not in flight; only LATER epoch 9 exists
+
+        Map<Long, Object> inFlight = inFlightOf(tracker);
+        io.nop.stream.core.checkpoint.TaskStateSnapshot snap9 = snapshotOf(inFlight, 9L);
+        assertNull(snap9.getOperatorState(CheckpointBarrierTracker.INPUT_CHANNEL_CURSORS_KEY),
+                "EPOCH-ATTACH-C: a later epoch must never inherit the cut when no <= epoch is in flight");
+    }
+
 }

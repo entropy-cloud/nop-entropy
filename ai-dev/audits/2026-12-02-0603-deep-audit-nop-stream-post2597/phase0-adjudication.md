@@ -43,6 +43,26 @@
 - REG-8（null-output run vs fail-fast）：**裁定 = 继续无条件 run**（discarding output + WARN 声明边界，invokeSource 与 invokeSelfContained 双入口）。理由：headless source-only vertex 是既有合法拓扑（如 `TestParallelCheckpoint` 的单算子链），typed fail-fast 实测误杀存量用法；「静默跳过」的危害（records + EOS/finish 无迹丢失）以「显式丢弃 + 日志声明」消除，运行/EOS/finish 语义全部保留。钉：`TestSourceHeadNullOutputAndReaderEos` 两条 stillRuns 钉（恢复旧 gate 即红）。
 - REG-6 执行发现（2026-12-02 Phase 1）：2597-AR-10(a)（OpsJobManager.submit restore fail-loud）commit e7fba298f9 声明落地但 diff 实际未含 OpsJobManager——属**修复漏做**而非测试欠账；已在本 Phase 内补齐（typed `ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED`，null 冷启动不变）并配钉 `TestAr10OpsJobManagerRestoreFailLoud`。2597 plan 收口时应核对该偏差。
 - BS-2（onMerge fail-fast vs 合并语义）、EPOCH-ATTACH-C（fail vs 挂更早已知）：**待各 Phase 执行时裁定并回填**。
+- BS-2 执行裁定（2026-12-02 Phase 2）：**裁定 = (b) 为主 + (a) 兜底**。`WindowedStreamImpl.trigger()` 补 merging assigner × `canMerge()==false` 的 typed `ERR_STREAM_UNSUPPORTED` 守卫（声明面早失败，`TestWindowedStreamMergingTriggerGuard` 回归钉）；`CountTrigger.onMerge` 同步改 fail-fast 对齐基类契约（兜底防御编程式构造的算子面，`TestCountTrigger.testOnMergeFailsFast` 回归钉）。理由：声明面守卫覆盖全部 DSL 使用（含未来新增的不可合并 trigger），运行时 fail-fast 覆盖绕过 DSL 的编程式 wiring；两者回退任一，对应钉必红。
+- BS-1 执行记录（2026-12-02 Phase 2）：merging-window-set 元素由非 DataBean `Tuple2<W,W>` 换为 `@DataBean MergingWindowEntry`（字段 `window`/`stateWindow` 均为具体 `TimeWindow` 类型——本模块全部 MergingWindowAssigner 只产 TimeWindow，checkpoint 面本就限定 `TW:start,end` 可逆 namespace）。默认门下快照可成功、JSON 往返字段类型不退化；**存量 Tuple2 形态 checkpoint 不兼容**（默认门下本就无法成功 checkpoint，无存量可损）。回归钉 `TestBs1SessionWindowCheckpointRepro#testDefaultGateSnapshotAndRestoreMergesCorrectly`（回退 descriptor 即红）。
+
+## Phase 3 执行裁定登记（2026-12-02 Phase 3）
+
+- **Decision（FDP-7~10、14 守卫缺失面收敛策略）**：**分面收敛，不做单一共享校验器的大抽取**。理由：路径 A 校验器（DslBuilder validateDag 族）操作 xdef 解析后的 bean 模型（StreamModel/StreamEdgeModel），IR 面守卫的操作面是 XNode 声明树（normalize/expander）与 GraphIR/AssemblyContext（launcher）——两个面不同构，强行抽共享校验器需新建双面适配层，成本高于逐项守卫且本身引入新漂移面。分面落地：
+  - **XNode/GraphIR 声明面（normalize / SqlIrExpander / IrJobGraphCompiler）**：FDP-6（边 flow-control 四属性）、FDP-7（sqlTransform 入边 partition/outputTag/outDegree）、FDP-8（HASH-into-union/join）、FDP-9 的 id 存在性、FDP-10（断连节点/sideOutput 无消费者）逐项 typed reject，语义与错误锚点对齐路径 A；一致性由「同 fixture 双路径」回归钉保证。
+  - **launcher 面（唯一同时持有 compiledModel + AssemblyContext 的 IR 面）**：FDP-9 的 bean instanceof 深校验、FDP-3 的 sideInputs 物化注入、FDP-4 的 trigger/evictor 声明解析在 IrStreamLauncher 落地；可复用件真复用（DslBuilder.freezeSnapshot、isParticipantCapable 公开复用；AdvancedTransforms 的 trigger/evictor 目录语法抽取为 `WindowTriggerCatalog` 供两路径共用；applyCheckpointConfig 静态化供 launch 复用）——避免语义双写的漂移。
+  - **装配面（core StreamJobBuilder）**：FDP-2（bean 形态 rateLimit 包装 RateLimitedSourceFunction）、FDP-4 的 config 消费（earlyResultsPeriod/lateData 直接消费；triggerId/evictor 消费 launcher 预解析绑定，未绑定即 typed reject）、WI37 三面互斥校验。
+  - **FDP-14**：在 launch 入口消费 env 级 parallelism/watermarkInterval/checkpoint（复用静态化 applyCheckpointConfig）；compile()（无 env 的纯编译 API）声明为「env 级配置由 launch 承载」的显式边界（javadoc + normalizer:55-57 边界注释同步）。
+  - 替代方案「逐项补校验且零复用」被否决：trigger/evictor 目录语法、checkpoint 配置映射、snapshot 冻结这些纯逻辑件存在低成本真复用路径，双写必漂移。
+
+## Phase 4 执行裁定登记（2026-12-02 Phase 4）
+
+- **EPOCH-ATTACH-C（fail vs 挂更早已知）**：**裁定 = 丢弃切点（return null + WARN），不 fail、不挂更早**。理由：tracker 运行在 task barrier 路径上，throw 会中断 checkpoint 协调；目标 epoch 已不在飞时唯一残留条目都是更晚 epoch，把切点挂给更晚 epoch 正是缺陷本体，而丢弃只损失该次 attach 且以 WARN 显式化（不再违反「绝不落到更晚 epoch」不变量）。钉：`TestBarrierTrackerEpochScopedAttach` 扩展（兜底分支断言 null + 无更晚挂载）。
+- **AR-5（SQL 双通道短路对齐 vs 声明差异）**：**裁定 = 对齐短路**。`SqlScalarXplPrinter.printAnd/printOr` 的右操作数绑定改为条件三元（左为 FALSE/TRUE 时右绑定为 null，FALSE/TRUE 支配体不消费它），statement-let 与 inline 两种发射形态都天然短路；等价性钉 `TestAr5DualChannelShortCircuit`（副作用表达式在两通道行为一致）。
+- **REG-4（回退 legacy vs typed 错误）**：**裁定 = 回退 legacy**（对称于 `triggerCheckpointForJob`/`notifyCheckpointCompleteForJob` 的既有 null 守卫）。钉：`TestPerJobFencingIsolation#nullJobIdFallsBackToLegacyRotationInsteadOfNpe`。
+- **BS-5（TTL vs 仅注册失效）**：**裁定 = 两者叠加**——`registerSchema` 成功即失效同 subject 缓存 + 负缓存，`getLatestSchema` 加 TTL（默认 30s，约定键 `nop.stream.avro.latest-schema-ttl`，构造注入）。钉：`TestAvroRegistryCacheInvalidationBS5`。
+- **DESER-FILTER-C（io.nop. 前缀收窄评估）**：**裁定 = 保留全前缀放行 + javadoc 如实声明残余面**。理由：消息信封携带多 `io.nop.*` 模块的 bean 类型，枚举精确闭包对重构脆弱、升级即断消息往返；补偿面 = proxy 接口门 + 数组按 component 裁定 + `java.lang.reflect.*` 硬拒。JEP 290 filter 改 verdict 型（移除尾 `*`，默认 REJECTED + 资源上限保留）。
+- **执行中断与恢复（诚实记录）**：Phase 3/4 executor 因账号用量上限中断于变异探针中间态（修复行被注释的红探针：PROBE-1/3/4/5）。协调器全量扫描恢复 4 处修复行（grep 断言：TaskManager.java:1448、AvroSchemaRegistryClient.java:200、PollingJdbcMessageService.java:686、SqlScalarXplPrinter.java:353），红探针下的失败即「回退必红」证据（job-326：avro 17/1、runtime 1280/1），恢复后全绿（job-328）。FDP-4 由协调器收尾：evictor 消费测试期望修正为「触发时驱逐」的 Flink/路径 A 等价语义（[3]，原期望 [4] 与自身注释矛盾）；unbound-evictor 测试的 keySelector 绑定键修正为 `0`（对齐 DSL keyExpr="0"）；协调器另补 FDP-1 独立探针（回退 declaredTableId key → job 红 4 失败 → 恢复绿）。
 
 ## 对 Phase 1~5 的对齐指令
 

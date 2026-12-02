@@ -365,62 +365,18 @@ final class AdvancedTransforms {
      */
     private static io.nop.stream.core.windowing.triggers.Trigger<?, ?> resolveTrigger(
             StreamModelDslBuilder owner, StreamTransformModel t, String triggerId, int depth) {
-        if (depth > 4) {
-            throw new StreamException(ERR_STREAM_INVALID_ARG)
-                    .param(ARG_ARG_NAME, "triggerId")
-                    .param(ARG_DETAIL, "trigger nesting deeper than 4 levels: " + triggerId)
-                    .loc(t.getLocation());
+        // Phase 3 (FDP-4 Decision): the grammar lives in WindowTriggerCatalog, shared
+        // with the IR launch face — this wrapper only supplies the bean lookup face
+        // and re-anchors the typed error on the declaring element.
+        try {
+            return WindowTriggerCatalog.resolveTrigger(triggerId,
+                    ref -> owner.beanResolver().contains(ref)
+                            ? owner.resolveBean(t, ref, io.nop.stream.core.windowing.triggers.Trigger.class)
+                            : null,
+                    depth);
+        } catch (StreamException e) {
+            throw e.loc(t.getLocation());
         }
-        if (owner.beanResolver().contains(triggerId)) {
-            return owner.resolveBean(t, triggerId, io.nop.stream.core.windowing.triggers.Trigger.class);
-        }
-        switch (triggerId) {
-            case "event-time":
-                return io.nop.stream.core.windowing.triggers.EventTimeTrigger.create();
-            case "processing-time":
-                return io.nop.stream.core.windowing.triggers.ProcessingTimeTrigger.create();
-            default:
-                break;
-        }
-        if (triggerId.startsWith("count:")) {
-            long maxCount = parseCount(t, triggerId.substring("count:".length()), triggerId);
-            return io.nop.stream.core.windowing.triggers.CountTrigger.of(maxCount);
-        }
-        if (triggerId.startsWith("continuous-event-time:")) {
-            long millis = parseDurationMillis(triggerId.substring("continuous-event-time:".length()));
-            return io.nop.stream.core.windowing.triggers.ContinuousEventTimeTrigger.of(
-                    java.time.Duration.ofMillis(millis));
-        }
-        if (triggerId.startsWith("continuous-processing-time:")) {
-            long millis = parseDurationMillis(triggerId.substring("continuous-processing-time:".length()));
-            return io.nop.stream.core.windowing.triggers.ContinuousProcessingTimeTrigger.of(
-                    java.time.Duration.ofMillis(millis));
-        }
-        if (triggerId.startsWith("purging:")) {
-            io.nop.stream.core.windowing.triggers.Trigger<?, ?> nested =
-                    resolveTrigger(owner, t, triggerId.substring("purging:".length()), depth + 1);
-            return io.nop.stream.core.windowing.triggers.PurgingTrigger.of(nested);
-        }
-        if (triggerId.startsWith("processing-timeout:")) {
-            String rest = triggerId.substring("processing-timeout:".length());
-            int lastColon = rest.lastIndexOf(':');
-            if (lastColon <= 0) {
-                throw new StreamException(ERR_STREAM_INVALID_ARG)
-                        .param(ARG_ARG_NAME, "triggerId")
-                        .param(ARG_DETAIL, "processing-timeout trigger requires '<inner>:<duration>' "
-                                + "after the prefix, got: " + triggerId)
-                        .loc(t.getLocation());
-            }
-            long timeout = parseDurationMillis(rest.substring(lastColon + 1));
-            io.nop.stream.core.windowing.triggers.Trigger<?, ?> nested =
-                    resolveTrigger(owner, t, rest.substring(0, lastColon), depth + 1);
-            return io.nop.stream.core.windowing.triggers.ProcessingTimeoutTrigger.of(
-                    nested, java.time.Duration.ofMillis(timeout));
-        }
-        throw new StreamException(ERR_STREAM_REF_UNKNOWN)
-                .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
-                .param(ARG_REF_TYPE, "triggerId").param(ARG_REF_NAME, triggerId)
-                .loc(t.getLocation());
     }
 
     /**
@@ -441,37 +397,15 @@ final class AdvancedTransforms {
      */
     private static io.nop.stream.core.windowing.evictors.Evictor<?, ?> resolveEvictor(
             StreamModelDslBuilder owner, StreamTransformModel t, String evictorId) {
-        if (owner.beanResolver().contains(evictorId)) {
-            return owner.resolveBean(t, evictorId,
-                    io.nop.stream.core.windowing.evictors.Evictor.class);
-        }
-        if (evictorId.startsWith("count:")) {
-            long maxCount = parseCount(t, evictorId.substring("count:".length()), evictorId);
-            return io.nop.stream.core.windowing.evictors.CountEvictor.of(maxCount);
-        }
-        if (evictorId.startsWith("time:")) {
-            long millis = parseDurationMillis(evictorId.substring("time:".length()));
-            return io.nop.stream.core.windowing.evictors.TimeEvictor.of(
-                    java.time.Duration.ofMillis(millis));
-        }
-        throw new StreamException(ERR_STREAM_REF_UNKNOWN)
-                .param(ARG_ELEMENT, StreamModelDslBuilder.elementDesc(t))
-                .param(ARG_REF_TYPE, "evictorId").param(ARG_REF_NAME, evictorId)
-                .loc(t.getLocation());
-    }
-
-    private static long parseCount(StreamTransformModel t, String raw, String triggerId) {
+        // Phase 3 (FDP-4 Decision): delegates to the shared WindowTriggerCatalog
+        // (same grammar as the IR launch face); re-anchors the typed error.
         try {
-            long value = Long.parseLong(raw.trim());
-            if (value <= 0) {
-                throw new NumberFormatException("non-positive");
-            }
-            return value;
-        } catch (NumberFormatException e) {
-            throw new StreamException(ERR_STREAM_INVALID_ARG)
-                    .param(ARG_ARG_NAME, "triggerId")
-                    .param(ARG_DETAIL, "count trigger requires a positive integer, got: " + triggerId)
-                    .loc(t.getLocation());
+            return WindowTriggerCatalog.resolveEvictor(evictorId,
+                    ref -> owner.beanResolver().contains(ref)
+                            ? owner.resolveBean(t, ref, io.nop.stream.core.windowing.evictors.Evictor.class)
+                            : null);
+        } catch (StreamException e) {
+            throw e.loc(t.getLocation());
         }
     }
 
@@ -604,43 +538,12 @@ final class AdvancedTransforms {
 
     /**
      * WI10: parses a duration string with ms/s/m suffix into milliseconds.
-     * Plain numbers are interpreted as milliseconds.
+     * Plain numbers are interpreted as milliseconds. Phase 3 (FDP-4 Decision):
+     * delegates to the shared {@link WindowTriggerCatalog} so both build paths
+     * parse durations with one implementation.
      */
     static long parseDurationMillis(String duration) {
-        if (duration == null || duration.isEmpty())
-            throw new StreamException(ERR_STREAM_INVALID_ARG)
-                    .param(ARG_ARG_NAME, "duration").param(ARG_DETAIL, "duration must not be empty");
-        String unit = "ms";
-        String num = duration;
-        if (duration.endsWith("ms")) {
-            num = duration.substring(0, duration.length() - 2);
-        } else if (duration.endsWith("s") || duration.endsWith("m")) {
-            unit = duration.substring(duration.length() - 1);
-            num = duration.substring(0, duration.length() - 1);
-        }
-        long value;
-        try {
-            value = Long.parseLong(num.trim());
-        } catch (NumberFormatException e) {
-            throw new StreamException(ERR_STREAM_INVALID_ARG)
-                    .param(ARG_ARG_NAME, "duration").param(ARG_DETAIL, "invalid duration: " + duration);
-        }
-        // WI10/M-C: non-positive values are rejected (zero or negative window
-        // size is a semantic error, not a valid parameterization).
-        if (value <= 0)
-            throw new StreamException(ERR_STREAM_INVALID_ARG)
-                    .param(ARG_ARG_NAME, "duration").param(ARG_DETAIL, "duration must be positive: " + duration);
-        switch (unit) {
-            case "s":
-                return value * 1000L;
-            case "m":
-                return value * 60_000L;
-            case "ms":
-                return value;
-            default:
-                throw new StreamException(ERR_STREAM_INVALID_ARG)
-                        .param(ARG_ARG_NAME, "duration").param(ARG_DETAIL, "unknown duration unit: " + duration);
-        }
+        return WindowTriggerCatalog.parseDurationMillis(duration);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

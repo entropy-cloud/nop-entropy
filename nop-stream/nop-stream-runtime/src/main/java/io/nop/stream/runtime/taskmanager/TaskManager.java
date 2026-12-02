@@ -1375,7 +1375,7 @@ public class TaskManager implements IStreamTaskRpcService {
      */
     /** Test seam (package-private): the per-job epoch namespace. */
     AtomicLong epochScopeForTest(String jobId) {
-        return jobFencingEpochs.get(jobId);
+        return epochScopeFor(jobId);
     }
 
     /**
@@ -1439,6 +1439,15 @@ public class TaskManager implements IStreamTaskRpcService {
 
     @Override
     public void updateFencingTokenForJob(String jobId, long fencingEpoch) {
+        // REG-4 (plan 2026-12-02 Phase 4): null jobId is the legacy single-job
+        // path — fall back to the global-epoch rotation, symmetric with
+        // triggerCheckpointForJob / notifyCheckpointCompleteForJob. The
+        // computeIfAbsent below would otherwise NPE on the null key inside
+        // ConcurrentHashMap.
+        if (jobId == null) {
+            updateFencingToken(fencingEpoch);
+            return;
+        }
         // The scoped push CREATES the job's namespace (seeded at 0 so the first
         // push is always accepted regardless of the global epoch's value);
         // subsequent pushes are CAS-monotonic within the namespace.

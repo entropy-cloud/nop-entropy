@@ -57,6 +57,58 @@ class TestAr5a1MessageQueueDeserFilter {
                 "JDK-basics envelope payloads (java.util.) must still deserialize");
     }
 
+    /**
+     * DESER-FILTER-C pin (plan 2026-12-02 Phase 4): a dynamic-proxy descriptor
+     * previously bypassed the allow-list because the default
+     * {@code resolveProxyClass} never routes through {@code resolveClass}. The
+     * proxy's interfaces now go through the same verdict — a non-whitelisted
+     * interface must be rejected typed.
+     */
+    @Test
+    void dynamicProxyWithForeignInterfaceIsRejected() throws Exception {
+        Object proxy = java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class[]{com.example.stream.reg5.ForeignProxyIface.class},
+                (java.io.Serializable & java.lang.reflect.InvocationHandler) (p, m, a) -> null);
+        byte[] bytes = serialize(proxy);
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> javaDeserialize(bytes));
+        Throwable cause = deepestCause(ex);
+        assertTrue(cause instanceof java.io.InvalidClassException,
+                "the proxy rejection must be the typed InvalidClassException, got: " + cause);
+        assertTrue(String.valueOf(cause).contains(com.example.stream.reg5.ForeignProxyIface.class.getName()),
+                "the rejection must name the offending proxy interface: " + cause);
+    }
+
+    /**
+     * DESER-FILTER-C pin: array descriptors are verdicted by their COMPONENT
+     * type — an array of a non-whitelisted class must be rejected, not waved
+     * through as "descriptor carries no gadget".
+     */
+    @Test
+    void arrayOfForeignClassIsRejectedByComponent() throws Exception {
+        byte[] bytes = serialize(new com.example.stream.reg5.ForeignGadgetPayload[]{
+                new com.example.stream.reg5.ForeignGadgetPayload()});
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> javaDeserialize(bytes));
+        Throwable cause = deepestCause(ex);
+        assertTrue(cause instanceof java.io.InvalidClassException,
+                "the array-component rejection must be the typed InvalidClassException, got: " + cause);
+        assertTrue(String.valueOf(cause).contains(com.example.stream.reg5.ForeignGadgetPayload.class.getName()),
+                "the rejection must name the offending component class: " + cause);
+    }
+
+    /**
+     * DESER-FILTER-C pin: arrays of allowed component types still round-trip.
+     */
+    @Test
+    void arrayOfAllowedComponentStillRoundTrips() throws Exception {
+        byte[] bytes = serialize(new String[]{"a", "b"});
+        Object result = javaDeserialize(bytes);
+        assertTrue(result instanceof String[] && java.util.Arrays.equals((String[]) result, new String[]{"a", "b"}),
+                "arrays of allowed component types must still deserialize, got: " + result);
+    }
+
     // ==================== helpers ====================
 
     /** Reflection seam: javaDeserialize is private static (production entry of the poller). */

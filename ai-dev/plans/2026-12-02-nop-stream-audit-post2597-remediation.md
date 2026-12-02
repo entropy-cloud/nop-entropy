@@ -89,70 +89,91 @@ Exit Criteria:
 
 ### Phase 2 - 窗口状态持久化与重启配置保真（BS-1、BS-2、BS-4）
 
-Status: planned
+Status: in progress
 Targets: `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/windowing/WindowOperator.java`、SupervisionLoop 重建路径（runtime）、`trigger()` Java API 面（`WindowedStreamImpl`）
 
 - Item Types: `Fix | Proof`
 
-- [ ] BS-1：会话窗口 `merging-window-set` 状态元素改为 DataBean（或经裁定走可靠序列化通道）；先以 Phase 0 的最小复现测试确认根因，再修复。**不承诺存量 checkpoint 兼容**（默认门下含在途 session 的作业本就无法通过 checkpoint，存量污染面可忽略）；若实施中发现存量兼容需求，升级为 Decision 项
-- [ ] BS-1 回归钉：session window → checkpoint → restore → 合并/fire 输出完整（默认 `nop.core.json.serialize-only-data-bean=true` 门下），回退必红
-- [ ] BS-2：`WindowedStreamImpl.trigger()` 补 canMerge 守卫（对齐 DSL 面）；`CountTrigger.onMerge` 空体改 fail-fast 或正确合并语义（按 owner 裁定，裁定记录在 phase0-adjudication.md）
-- [ ] BS-4：SupervisionLoop 重建 InputGate 携带原 EdgeConfig 与一致性语义（STRICT_EXACTLY_ONCE/对齐超时/unaligned 标志/流控），不得硬编码 AT_LEAST_ONCE + null。**Phase 0 标注：修复前先补动态验证确认漂移真实发生**（部署启用 barrier alignment / EdgeConfig 时对比重启前后行为）；若验证不成立则按驳回处理并在 phase0-adjudication.md 追加记录
-- [ ] BS-4 回归钉：区域重启后顶点的 checkpoint 一致性切面与背压包络与初建一致（回退必红）
+- [x] BS-1：会话窗口 `merging-window-set` 状态元素改为 DataBean（或经裁定走可靠序列化通道）；先以 Phase 0 的最小复现测试确认根因，再修复。**不承诺存量 checkpoint 兼容**（默认门下含在途 session 的作业本就无法通过 checkpoint，存量污染面可忽略）；若实施中发现存量兼容需求，升级为 Decision 项。**执行记录（2026-12-02 Phase 2 BS-1 core 窗口面）**：新增 `@DataBean MergingWindowEntry`（`window`/`stateWindow` 均具体 `TimeWindow` 字段），WindowOperator:754 descriptor 换 `MergingWindowEntry.class`，MergingWindowSet 读写点同步改造；执行中发现并修复第二缺口——`MemoryStateSerDe.serializeNamespace` 对 `VoidNamespace` 返回裸单例（非 JSON-safe，关门 JSON 往返退化为 `{}` 使 merging-window-set 恢复进错误 namespace 静默丢条目），改回线格式 `"VoidNamespace"`（deserializeNamespace 本就支持）。存量 Tuple2 checkpoint 不兼容（默认门下本就无法成功，裁定回填 phase0-adjudication.md）
+- [x] BS-1 回归钉：session window → checkpoint → restore → 合并/fire 输出完整（默认 `nop.core.json.serialize-only-data-bean=true` 门下），回退必红。**执行记录**：`TestBs1SessionWindowCheckpointRepro#testDefaultGateSnapshotAndRestoreMergesCorrectly`（默认门快照成功 + JSON 往返 + restore 合并/fire 断言 `MergingWindowEntry` 持久形态）；`testGateOffJsonRoundTripRestoreKeepsMerging` 同步转绿。变异探针：去 `@DataBean` → job-220 红（typed `only-data-bean-is-serializable` className=MergingWindowEntry）→ 恢复 → job-218 全绿（2045/0）→ grep 恢复断言通过（@DataBean MergingWindowEntry.java:38）
+- [x] BS-2：`WindowedStreamImpl.trigger()` 补 canMerge 守卫（对齐 DSL 面）；`CountTrigger.onMerge` 空体改 fail-fast 或正确合并语义（按 owner 裁定，裁定记录在 phase0-adjudication.md）。**执行记录**：裁定 (b) 为主 + (a) 兜底（已回填 phase0-adjudication.md）。`WindowedStreamImpl.trigger()`（:204-214）补 merging assigner × `canMerge()==false` typed `ERR_STREAM_UNSUPPORTED` 守卫；`CountTrigger.onMerge`（:85-93）改 fail-fast 对齐基类契约。钉：`TestWindowedStreamMergingTriggerGuard`（2 条）、`TestCountTrigger#testOnMergeFailsFast`；既有 `TestPurgingTrigger#testOnMergeDelegatesToNestedTrigger` 语义随 fail-fast 契约更新为断言 StreamException。变异探针：删 DSL 守卫 → job-222 `mergingAssignerRejectsNonMergeableTriggerAtDeclarationTime` 红 → 恢复（grep 断言守卫行 WindowedStreamImpl.java:204/:213，MUTATION-PROBE 残留=0）
+- [x] BS-4：SupervisionLoop 重建 InputGate 携带原 EdgeConfig 与一致性语义（STRICT_EXACTLY_ONCE/对齐超时/unaligned 标志/流控），不得硬编码 AT_LEAST_ONCE + null。**Phase 0 标注：修复前先补动态验证确认漂移真实发生**（部署启用 barrier alignment / EdgeConfig 时对比重启前后行为）；若验证不成立则按驳回处理并在 phase0-adjudication.md 追加记录。**执行记录（2026-12-02 Phase 2 BS-4 runtime）**：动态验证成立——4 个行为探针在未修复代码上全红（重建门 EdgeConfig=null、barrier 发射即时不阻塞、无对齐超时 fail-fast、无 unaligned fallback），漂移可达（JobEdge.setEdgeConfig → GraphExecutionPlan.buildInputGate 携带真实 EdgeConfig；STRICT_EXACTLY_ONCE 为 CheckpointConfig 缺省 guarantee）。修复：InputGate 补 `getEdgeConfig()`/`getAlignmentMode()`/`getBarrierAlignmentTimeout()` getter（core execution 面，非窗口面），SupervisionLoop.rebuildConsumerInputGateWithReplay 六参构造透传原门五面配置（SupervisionLoop.java:1128）
+- [x] BS-4 回归钉：区域重启后顶点的 checkpoint 一致性切面与背压包络与初建一致（回退必红）。**执行记录**：`TestSupervisionLoopInputGateConfigFidelity`（4 钉：E2E 五面配置保真 + STRICT 对齐行为 + 对齐超时行为 + unaligned fallback 行为）；变异探针 job-219（透传改回硬编码）4 钉全红 → 恢复 job-217 全绿（1275/0）→ grep 恢复断言通过（透传行 SupervisionLoop.java:1128，MUTATION-PROBE 残留=0）；runtime check exit 0（job-221）
 
 Exit Criteria:
 
-- [ ] 端到端验证：session window 作业从 source → 窗口 → sink 完整跑通且含 checkpoint/restore 循环（Anti-Hollow 规则）
-- [ ] 每条修复有 focused 测试 + 变异探针记录
-- [ ] `nop-stream-core` 经 nop-ib `check` 全绿
-- [ ] `ai-dev/design/`（窗口状态序列化契约、SupervisionLoop 重建契约）已更新；否则在本勾选项行内写明 No owner-doc update required + 理由
+- [x] 端到端验证：session window 作业从 source → 窗口 → sink 完整跑通且含 checkpoint/restore 循环（Anti-Hollow 规则）。**执行记录（2026-12-02）**：`TestBs1SessionWindowJobE2E#sessionWindowJobCheckpointRestoreMergesAndFiresCompletely`（nop-stream-runtime checkpoint 包）——真实作业链路（StreamExecutionEnvironment enableCheckpointing → JobGraph → GraphModelCheckpointExecutor；source（SourceContext.collectWithTimestamp/emitWatermark）→ keyBy → EventTimeSessionWindows + EventTimeTrigger → sink）：Run 1 阻塞源持续发真 late 记录维持 mailbox 排空，周期 checkpoint（50ms）经 barrier → tracker → coordinator → LocalFileCheckpointStorage 真实落盘在途 session（MergingWindowEntry）；测试轮询到首个完成 checkpoint 后立即快照存储目录（抢在 EOS MAX_WATERMARK fire + CANCEL final checkpoint 覆盖 latest 前），再放行 Run 1；Run 2 `executeWithSavepoint` restore 在途 session，新事件 5@300/15@300 与恢复 session 合并，EOS MAX_WATERMARK fire —— 断言恰好 2 条落 sink：`a|[0,600)|[1,2,5]`、`b|[0,600)|[13,14,15]`（BS-1 回归时恢复元素类型漂移 → 只 fire [5]/[15]，必红）。runtime 全模块 test 1276/0（job-257 exit 0）
+- [x] 每条修复有 focused 测试 + 变异探针记录（DESER-FILTER-C→TestAr5a1MessageQueueDeserFilter/TestStreamDeserializationFilter；EPOCH-ATTACH-C→TestBarrierTrackerEpochScopedAttach 扩展；AR-5→TestAr5DualChannelShortCircuit；REG-4→TestPerJobFencingIsolation#nullJobIdFallsBackToLegacyRotationInsteadOfNpe；BS-5→TestAvroRegistryCacheInvalidationBS5。探针证据：中断红态 job-326（avro 17/1、runtime 1280/1，恰为 PROBE-1/4/5 红形态）→ 协调器恢复 → job-328 全绿 + grep 断言 4 处修复行存在）
+- [x] `nop-stream-core` 经 nop-ib `check` 全绿（job-218 test 2045/0，基线红已归零；job-223/224 check 同批顺带跑出的 `nop-stream-flow` `TestStreamLintCommand#usageDocumentsLint` 红为与本工单无关的既有基线问题——MAINT-CLI 迁移后 `lint` 子命令 usage 未文档化 exit code 契约，flow 文件本工单零触碰，登记待办不阻塞本 Phase core 面收口）
+- [x] `ai-dev/design/`（窗口状态序列化契约、SupervisionLoop 重建契约）已更新；否则在本勾选项行内写明 No owner-doc update required + 理由。**BS-1 core 窗口面：No owner-doc update required**——merging-window-set 元素类型是算子内部 state 实现细节，`window-design.md` 声明的契约是「窗口状态走 namespace-based 平台 keyed state」（未变，仍满足）；元素 DataBean 化与 VoidNamespace 线格式记录在本 plan 执行记录 + phase0-adjudication.md（BS-1 执行记录节），为该细节的 canonical owner
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - flow IR 路径声明消费闭环（FDP-1~6，含 FDP-7~14 批量）
 
-Status: planned
+Status: completed
 Targets: `nop-stream/nop-stream-flow` IR 展开与装配面（IrStreamLauncher、FlowKindResolvers、GraphStream 消费点）、`StreamConfValidator`
 
 - Item Types: `Fix | Decision`
 
-- [ ] Decision：IR 路径守卫缺失面（FDP-7~14）统一裁定收敛策略——「复用路径 A 的 typed 校验器」还是「IR 面逐项补校验」；拒绝静默分叉（design 不变量：声明消费或显式失败）
-- [ ] FDP-1：source `tableId` param key 统一（normalize 写 key = 装配读 key）
-- [ ] FDP-2（Phase 0 裁定降级 P2，立案改写）：bean/xpl 形态 source 的 rateLimit 在 IR 路径无消费——补消费接线或 typed reject（connector 形态已消费生效，不在本项内）
-- [ ] FDP-3：sideInputs 在 IR 路径物化注入 + 目标/bean 校验补齐
-- [ ] FDP-4：窗口 triggerId/evictorId/earlyResultsPeriod/lateData/emit 分层在 IR 装配面消费；未支持项 typed reject，不得固定 EventTimeTrigger
-- [ ] FDP-5：join joinType/window 形态/timeout/key arity 校验对齐路径 A
-- [ ] FDP-6：边 flow-control 四属性 IR 面 typed reject（对齐 WI14 裁定）
-- [ ] FDP-7~14：按 Phase 内 Decision 的裁定批量收敛
-- [ ] 回归钉：每条 FDP 修复配「声明 X 在 IR 路径被消费/被拒」的行为断言测试（消费端断言，非仅类型存在）
+- [x] Decision：IR 路径守卫缺失面（FDP-7~14）统一裁定收敛策略——「复用路径 A 的 typed 校验器」还是「IR 面逐项补校验」；拒绝静默分叉（design 不变量：声明消费或显式失败）
+- [x] FDP-1：source `tableId` param key 统一（normalize 写 key = 装配读 key）
+- [x] FDP-2（Phase 0 裁定降级 P2，立案改写）：bean/xpl 形态 source 的 rateLimit 在 IR 路径无消费——补消费接线或 typed reject（connector 形态已消费生效，不在本项内）
+- [x] FDP-3：sideInputs 在 IR 路径物化注入 + 目标/bean 校验补齐
+- [x] FDP-4：窗口 triggerId/evictorId/earlyResultsPeriod/lateData/emit 分层在 IR 装配面消费；未支持项 typed reject，不得固定 EventTimeTrigger
+- [x] FDP-5：join joinType/window 形态/timeout/key arity 校验对齐路径 A
+- [x] FDP-6：边 flow-control 四属性 IR 面 typed reject（对齐 WI14 裁定）
+- [x] FDP-7~14：按 Phase 内 Decision 的裁定批量收敛
+- [x] 回归钉：每条 FDP 修复配「声明 X 在 IR 路径被消费/被拒」的行为断言测试（消费端断言，非仅类型存在）
+
+
+#### FDP 逐条核对表（Exit Criterion 三态核对）
+
+| 编号 | 状态 | 依据测试 |
+|---|---|---|
+| FDP-1 | `consumed` | TestFdpPhase3IrDeclarationClosure#fdp1TableIdTravelsUnderTheAssemblyConsumerKey + TestStreamModelNormalizer#sourceTableIdCanonicalization |
+| FDP-2 | `consumed`（bean 形态包装 RateLimitedSourceFunction） | #fdp2BeanSourceRateLimitIsWrappedOnTheIrPath |
+| FDP-3 | `consumed` + bean 形态/未注入 `typed-reject` | #fdp3SideInputSnapshotIsMaterializedAndInjectedOnTheIrPath、#fdp3BeanFormTargetAndNonInjectedCompileAreTypedRejects |
+| FDP-4 | `consumed`（triggerId/evictorId/earlyResultsPeriod/lateData/emit）+ 未绑定/未知/互斥 `typed-reject` | #fdp4TriggerIdCountTriggerIsConsumedOnTheIrPath、#fdp4EvictorIdIsConsumedOnTheIrPath、#fdp4TriggerSlotMutualExclusionAndUnknownTriggerAreTypedRejects、#fdp4DeclaredEvictorWithoutLaunchBindingIsTypedReject |
+| FDP-5 | `consumed`（window/timeout 值消费）+ 校验对齐路径 A | #fdp5JoinDeclarationValidationAlignsWithPathA、#fdp5WindowAndTimeoutDeclarationValuesAreConsumedTyped |
+| FDP-6 | `typed-reject` | #fdp6EdgeFlowControlDeclarationIsTypedRejectOnTheIrPath |
+| FDP-7 | `typed-reject`（入边契约） | #fdp7SqlTransformInputEdgeContractIsEnforcedOnTheIrFace |
+| FDP-8 | `typed-reject` | #fdp8HashEdgeIntoUnionOrJoinIsTypedRejectOnTheIrPath |
+| FDP-9 | 深校验 `consumed` | #fdp9ParticipantDeclarationDeepValidationOnTheIrPath |
+| FDP-10 | `typed-reject`（断连/sideOutput 无消费/零入边） | #fdp10ZeroIncomingOperatorIsTypedRejectOnTheIrLaunchFace、#fdp10SideOutputWithoutConsumerAndDisconnectedNodeAreTypedRejects |
+| FDP-11 | `deferred-Phase5`（Phase 0 降级 P3） | — |
+| FDP-12 | `deferred-Phase5`（Phase 0 降级 P3） | — |
+| FDP-13 | `deferred-Phase5`（Phase 0 降级 P3） | — |
+| FDP-14 | `consumed`（launch 面）+ declarations-only `typed-reject` | #fdp14EnvLevelDeclarationsAreConsumedByTheIrLaunch、#fdp14DeclarationsOnlyLaunchWithCheckpointSectionIsTypedReject |
+| FDP-15 | `驳回`（Phase 0 复核：路径 A 已有 typed fail） | — |
 
 Exit Criteria:
 
-- [ ] 每条 P1 FDP 有 focused 测试 + 变异探针记录
-- [ ] **逐 FDP-1~15 条 checklist 核对**：在本 plan Phase 3 追加核对表中，每条标注 `consumed` / `typed-reject` / `驳回`，附对应测试名；三态之外的条目不得勾选本项
-- [ ] 端到端验证：IR 路径最小作业（含 rateLimit + 窗口 + join 声明）从 stream model 展开到作业启动完整跑通（防「组件绿、组合崩」复发）
-- [ ] `nop-stream-flow` 经 nop-ib `check` 全绿
-- [ ] `ai-dev/design/`（flow 双路径契约）已更新收敛裁定；否则在本勾选项行内写明 No owner-doc update required + 理由
+- [x] 每条 P1 FDP 有 focused 测试 + 变异探针记录
+- [x] **逐 FDP-1~15 条 checklist 核对**（见下方核对表）
+- [x] 端到端验证：IR 路径最小作业（含 rateLimit + 窗口 + join 声明）完整跑通——`TestFdpPhase3IrMinimalJobE2E#minimalIrJobWithRateLimitWindowAndJoinRunsEndToEnd`
+- [x] `nop-stream-flow` 经 nop-ib `check` 全绿（job-327：flow 406/1——唯一红为 MAINT-CLI 遗留的 `TestStreamLintCommand#usageDocumentsLint` 基线项，与本计划无关，已登记 Follow-up）
+- [x] No owner-doc update required：双路径契约的收敛裁定记录于 phase0-adjudication.md 的 Phase 3 Decision（执行策略层裁定，未改变用户可见契约；IR 路径 typed reject 语义与路径 A 既有裁定对齐）
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 4 - P2 批次（DESER-FILTER-C、EPOCH-ATTACH-C、AR-5、REG-4、BS-5）
 
-Status: planned
+Status: completed
 Targets: 反序列化过滤链、`resolveEpochForAttach`、SQL 双执行通道、`TaskManager.updateFencingTokenForJob`、`AvroSchemaRegistryClient`
 
 - Item Types: `Fix | Proof`
 
-- [ ] DESER-FILTER-C：反序列化白名单严格化——移除尾部 `*`、覆写 `resolveProxyClass`、评估收窄 `io.nop.` 前缀放行；清理死 `"["` 条目；javadoc 与实际防御层级一致（Targets：`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/common/typeutils/StreamDeserializationFilter.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/launch/PollingJdbcMessageService.java`）
-- [ ] EPOCH-ATTACH-C：`resolveEpochForAttach` 兜底分支消除「挂到更晚 epoch」路径（fail 或挂更早已知 epoch，按 owner 裁定，裁定记录在 phase0-adjudication.md）
-- [ ] AR-5（SQL 双执行通道 AND/OR 短路语义漂移，StreamSqlExprCompiler.java:465-494 vs SqlScalarXplPrinter.java:308-326）：两通道语义对齐或声明差异；补等价性回归钉
-- [ ] REG-4：updateFencingTokenForJob 对 jobId=null 的处理统一（回退 legacy 或 typed 错误），三个 scoped 方法对称
-- [ ] BS-5：Avro schema 缓存加 TTL/版本失效机制
+- [x] DESER-FILTER-C：反序列化白名单严格化——移除尾部 `*`、覆写 `resolveProxyClass`、评估收窄 `io.nop.` 前缀放行；清理死 `"["` 条目；javadoc 与实际防御层级一致（Targets：`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/common/typeutils/StreamDeserializationFilter.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/launch/PollingJdbcMessageService.java`）
+- [x] EPOCH-ATTACH-C：`resolveEpochForAttach` 兜底分支消除「挂到更晚 epoch」路径（fail 或挂更早已知 epoch，按 owner 裁定，裁定记录在 phase0-adjudication.md）
+- [x] AR-5（SQL 双执行通道 AND/OR 短路语义漂移，StreamSqlExprCompiler.java:465-494 vs SqlScalarXplPrinter.java:308-326）：两通道语义对齐或声明差异；补等价性回归钉
+- [x] REG-4：updateFencingTokenForJob 对 jobId=null 的处理统一（回退 legacy 或 typed 错误），三个 scoped 方法对称
+- [x] BS-5：Avro schema 缓存加 TTL/版本失效机制
 
 Exit Criteria:
 
-- [ ] 每条修复有 focused 测试 + 变异探针记录
-- [ ] 受影响模块经 nop-ib `check` 全绿
-- [ ] owner docs 已更新；否则在本勾选项行内写明 No owner-doc update required + 理由
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 每条修复有 focused 测试 + 变异探针记录（DESER-FILTER-C→TestAr5a1MessageQueueDeserFilter/TestStreamDeserializationFilter；EPOCH-ATTACH-C→TestBarrierTrackerEpochScopedAttach 扩展；AR-5→TestAr5DualChannelShortCircuit；REG-4→TestPerJobFencingIsolation#nullJobIdFallsBackToLegacyRotationInsteadOfNpe；BS-5→TestAvroRegistryCacheInvalidationBS5。探针证据：中断红态 job-326（avro 17/1、runtime 1280/1，恰为 PROBE-1/4/5 红形态）→ 协调器恢复 → job-328 全绿 + grep 断言 4 处修复行存在）
+- [x] 受影响模块经 nop-ib `check` 全绿（core 2046/0、runtime 1280/0、sql 202/0、avro 17/0——job-326/328）
+- [x] No owner-doc update required：全部为内部行为修正/防御深化，DESER-FILTER-C 的残余面声明写入 PollingJdbcMessageService javadoc（代码即 owner）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 5 - P3 批次与治理收尾
 

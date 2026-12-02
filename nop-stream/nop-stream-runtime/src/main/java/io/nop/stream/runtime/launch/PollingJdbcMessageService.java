@@ -622,6 +622,24 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
                      }
                      return super.resolveClass(desc);
                  }
+
+                 // DESER-FILTER-C (plan 2026-12-02 Phase 4): the default
+                 // resolveProxyClass does NOT route through resolveClass, so a
+                 // dynamic-proxy descriptor previously bypassed the allow-list
+                 // (the classic gadget entry). Every proxy interface now goes
+                 // through the same verdict as ordinary classes.
+                 @Override
+                 protected Class<?> resolveProxyClass(String[] interfaces)
+                         throws java.io.IOException, ClassNotFoundException {
+                     for (String iface : interfaces) {
+                         try {
+                             rejectIfNotAllowed(iface);
+                         } catch (java.io.InvalidClassException e) {
+                             throw e;
+                         }
+                     }
+                     return super.resolveProxyClass(interfaces);
+                 }
              }) {
             ois.setObjectInputFilter(queueDeserLimits());
             return ois.readObject();
@@ -631,7 +649,20 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
         }
     }
 
-    /** Baseline allow-list: platform beans/envelopes + JDK basics (AR-5a1). */
+    /**
+     * Baseline allow-list: platform beans/envelopes + JDK basics (AR-5a1).
+     *
+     * <p>DESER-FILTER-C residual-surface declaration: the {@code io.nop.} prefix
+     * is deliberately kept as a WHOLE-prefix allowance. Message envelopes carry
+     * platform bean types from many {@code io.nop.*} modules; enumerating the
+     * exact closure of serializable envelope classes is brittle against
+     * refactoring and would break message round-trips on platform upgrades.
+     * The residual face — every {@code Serializable} {@code io.nop.*} class
+     * becomes an attacker-explorable gadget candidate — is accepted here and
+     * compensated by the proxy-interface gate, the array component verdict and
+     * the {@code java.lang.reflect.*} hard deny below; the same trade-off is
+     * documented on {@code StreamDeserializationFilter} (AR-5a2).
+     */
     private static final List<String> DESER_ALLOWED_PREFIXES = List.of(
             "io.nop.",
             "java.lang.",
@@ -640,8 +671,7 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
             "java.math.",
             "java.io.",
             "java.sql.Timestamp",
-            "java.sql.Date",
-            "["
+            "java.sql.Date"
     );
 
     /** Extra prefixes escape hatch (same contract as StreamDeserializationFilter). */
@@ -650,8 +680,15 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
 
     private static void rejectIfNotAllowed(String className) throws java.io.InvalidClassException {
         if (className.startsWith("[")) {
-            // Array descriptors: element classes are verdicted by resolveClass
-            // as they are resolved; the descriptor itself carries no gadget.
+            // DESER-FILTER-C: array descriptors are verdicted by their COMPONENT
+            // type (the blanket early-return previously admitted any
+            // [Lcom.evil.X; descriptor at this layer).
+            String component = arrayComponentName(className);
+            if (component == null) {
+                // primitive array ([I, [J, ...) — no class gadget
+                return;
+            }
+            rejectIfNotAllowed(component);
             return;
         }
         String extra = System.getProperty(EXTRA_ALLOWED_PREFIXES_PROPERTY, "");
@@ -679,12 +716,73 @@ public class PollingJdbcMessageService implements IMessageService, AutoCloseable
                         + "extend via " + EXTRA_ALLOWED_PREFIXES_PROPERTY + " if legitimate)");
     }
 
-    /** Resource caps against deserialization bombs (AR-5a1). */
+    /**
+     * Resource caps + class verdict against deserialization bombs (AR-5a1).
+     *
+     * <p>DESER-FILTER-C (plan 2026-12-02 Phase 4): the previous pattern filter
+     * ended in a bare {@code *}, i.e. ALLOWED-DEFAULT — every class the
+     * {@code resolveClass} gate did not name (notably dynamic proxies, whose
+     * resolution does not route through {@code resolveClass}) sailed through
+     * the JEP 290 layer. The filter is now a programmatic DENIED-DEFAULT
+     * verdict: resource caps first, then the SAME allow-list semantics as
+     * {@link #rejectIfNotAllowed} (arrays by component type,
+     * {@code java.lang.reflect.*} hard-denied — which also covers
+     * {@code java.lang.reflect.Proxy}, the class the filter sees for dynamic
+     * proxies).
+     */
     private static ObjectInputFilter queueDeserLimits() {
-        return ObjectInputFilter.Config.createFilter(
-                "maxdepth=64;maxrefs=4096;maxbytes=8388608;"
-                        + "io.nop.**;java.lang.**;java.util.**;java.time.**;java.math.**;"
-                        + "java.io.**;*");
+        return filterInfo -> {
+            if (filterInfo.depth() > QUEUE_MAX_DEPTH) {
+                return ObjectInputFilter.Status.REJECTED;
+            }
+            if (filterInfo.references() > QUEUE_MAX_REFERENCES) {
+                return ObjectInputFilter.Status.REJECTED;
+            }
+            if (filterInfo.streamBytes() > QUEUE_MAX_STREAM_BYTES) {
+                return ObjectInputFilter.Status.REJECTED;
+            }
+            Class<?> clazz = filterInfo.serialClass();
+            if (clazz == null) {
+                // array descriptors without a resolved component class yet:
+                // the component is verdicted when resolved
+                return ObjectInputFilter.Status.UNDECIDED;
+            }
+            return queueClassAllowed(clazz.getName())
+                    ? ObjectInputFilter.Status.ALLOWED
+                    : ObjectInputFilter.Status.REJECTED;
+        };
+    }
+
+    // DESER-FILTER-C: resource caps against deserialization bombs (AR-5a1 values kept).
+    static final int QUEUE_MAX_DEPTH = 64;
+    static final int QUEUE_MAX_REFERENCES = 4096;
+    static final long QUEUE_MAX_STREAM_BYTES = 8L * 1024 * 1024;
+
+    /** Shared verdict for the JEP 290 layer and the {@code resolve*Class} gates. */
+    static boolean queueClassAllowed(String className) {
+        try {
+            rejectIfNotAllowed(className);
+            return true;
+        } catch (java.io.InvalidClassException e) {
+            return false;
+        }
+    }
+
+    /**
+     * DESER-FILTER-C: extracts the element class name from an array descriptor
+     * ({@code [Ljava.lang.String;} → {@code java.lang.String}); returns null
+     * for primitive-array descriptors.
+     */
+    static String arrayComponentName(String descriptor) {
+        int i = 0;
+        while (i < descriptor.length() && descriptor.charAt(i) == '[') {
+            i++;
+        }
+        String rest = descriptor.substring(i);
+        if (rest.startsWith("L") && rest.endsWith(";")) {
+            return rest.substring(1, rest.length() - 1);
+        }
+        return null;
     }
 
     /**

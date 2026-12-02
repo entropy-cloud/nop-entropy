@@ -463,8 +463,17 @@ public class CheckpointBarrierTracker {
      * that epoch is not (yet/anymore) in flight — e.g. the attach runs before
      * the tracker first observed the barrier — the newest entry whose id is
      * NOT GREATER than the checkpoint id (an earlier epoch must never inherit
-     * a later epoch's cut). Falls back to the legacy most-recent contract only
-     * when no such entry exists (single-epoch legacy flows).
+     * a later epoch's cut).
+     *
+     * <p>EPOCH-ATTACH-C (plan 2026-12-02 Phase 4): when no in-flight entry with
+     * id {@code <= checkpointId} exists (the only remaining entries are
+     * LATER epochs), the resolution now returns {@code null} — the attachment
+     * no-ops — instead of falling back to {@link #mostRecentInFlight()},
+     * which handed the cut to a later epoch and violated the javadoc
+     * invariant above. Rationale for drop-over-fail: the tracker runs on the
+     * task's barrier path where a throw would abort checkpoint coordination;
+     * the cut is dropped WITHOUT corrupting a later epoch, and the loss is
+     * surfaced as a WARN.
      */
     private EpochAckState resolveEpochForAttach(long checkpointId) {
         EpochAckState exact = inFlight.get(checkpointId);
@@ -477,10 +486,13 @@ public class CheckpointBarrierTracker {
                 best = e.getValue();
             }
         }
-        if (best != null) {
-            return best;
+        if (best == null && !inFlight.isEmpty()) {
+            LOG.warn(
+                    "EPOCH-ATTACH-C: attach for checkpoint {} has no in-flight epoch with id <= it "
+                            + "(in-flight ids > cpId); dropping the cut instead of attaching it to a LATER epoch",
+                    checkpointId);
         }
-        return mostRecentInFlight();
+        return best;
     }
 
     private long bestEpochId(EpochAckState state) {

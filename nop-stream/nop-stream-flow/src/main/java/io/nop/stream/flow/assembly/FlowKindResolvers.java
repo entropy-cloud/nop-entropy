@@ -200,8 +200,17 @@ public final class FlowKindResolvers {
                 tap.setParallelism(join.getParallelism());
                 tap.getParams().put("side", sides[side]);
                 Object keyExprs = join.getParams().get(keyExprParams[side]);
-                tap.getParams().put("keyExprs",
-                        keyExprs != null ? String.valueOf(keyExprs) : "event");
+                if (keyExprs == null || String.valueOf(keyExprs).isBlank()) {
+                    // FDP-5: a missing per-side key declaration used to default to
+                    // "event" (whole record as key — join semantics silently changed).
+                    // The normalizer rejects it earlier; this launch-face guard keeps
+                    // programmatically-built IR honest.
+                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                            "join node '" + join.getId() + "' is missing "
+                                    + keyExprParams[side] + " — equi-join requires non-empty"
+                                    + " key expressions on both sides");
+                }
+                tap.getParams().put("keyExprs", String.valueOf(keyExprs));
                 newOperators.add(tap);
                 // upstream -> tap (new FORWARD stream; the original stream object is
                 // repurposed as tap -> join below — rewire the upstream's outputs so
@@ -251,15 +260,22 @@ public final class FlowKindResolvers {
 
     /**
      * join node → {@code EquiJoinOperator} provider. params: joinType (INNER/LEFT/
-     * RIGHT/FULL), window (duration ms, null = unwindowed), timeout/leftTimeout/
-     * rightTimeout.
+     * RIGHT/FULL), window (the normalized WindowSpec map — duration consumed from its
+     * config), timeout/leftTimeout/rightTimeout (Number millis or DSL duration text).
+     *
+     * <p>FDP-5 (plan 2026-12-02 post-2597 Phase 3): the normalized window rides the
+     * IR as a canonical JSON map ({@code config.duration}), and the timeout
+     * declarations are attribute strings — an {@code instanceof Number} read silently
+     * dropped both (window join degraded to an unwindowed join, timeout silently 0).
+     * Both faces are now parsed typed; a window declaration without a readable
+     * duration fails instead of silently unwindowing.
      */
     public static OperatorProvider join(GraphNode node, AssemblyContext ctx) {
         String joinType = String.valueOf(node.getParams().getOrDefault("joinType", "INNER"));
-        Long windowDuration = node.getParams().get("window") instanceof Number n ? n.longValue() : null;
-        long timeout = node.getParams().get("timeout") instanceof Number t ? t.longValue() : 0L;
-        long leftTimeout = node.getParams().get("leftTimeout") instanceof Number lt ? lt.longValue() : timeout;
-        long rightTimeout = node.getParams().get("rightTimeout") instanceof Number rt ? rt.longValue() : timeout;
+        Long windowDuration = windowDurationMillis(node);
+        long timeout = timeoutParam(node, "timeout", 0L);
+        long leftTimeout = timeoutParam(node, "leftTimeout", timeout);
+        long rightTimeout = timeoutParam(node, "rightTimeout", timeout);
         io.nop.stream.core.model.JoinType type;
         try {
             type = io.nop.stream.core.model.JoinType.valueOf(joinType);
@@ -268,9 +284,78 @@ public final class FlowKindResolvers {
                     "join node '" + node.getId() + "' has unknown joinType '" + joinType + "'");
         }
         final io.nop.stream.core.operators.join.EquiJoinOperator op =
-                new io.nop.stream.core.operators.join.EquiJoinOperator(type, windowDuration,
-                        leftTimeout, rightTimeout);
+                joinOperator(node, type, windowDuration, leftTimeout, rightTimeout);
         return fnCtx -> op.provider().setup(fnCtx);
+    }
+
+    /**
+     * FDP-5 test/consumption seam: the operator the join resolver builds. Package
+     * visible so the launch-face regression pins can assert the parsed window/timeout
+     * values directly (the operator carries no getters of its own).
+     */
+    static io.nop.stream.core.operators.join.EquiJoinOperator joinOperator(GraphNode node,
+            io.nop.stream.core.model.JoinType type, Long windowDuration,
+            long leftTimeout, long rightTimeout) {
+        return new io.nop.stream.core.operators.join.EquiJoinOperator(type, windowDuration,
+                leftTimeout, rightTimeout);
+    }
+
+    /**
+     * FDP-5: window duration from the normalized WindowSpec map (params.window →
+     * config.duration, Number millis or DSL duration text). A window declaration
+     * whose duration cannot be read is a typed failure — never a silent unwindowed
+     * join.
+     */
+    static Long windowDurationMillis(GraphNode node) {
+        Object window = node.getParams().get("window");
+        if (window == null) {
+            return null;
+        }
+        if (window instanceof java.util.Map<?, ?> spec) {
+            Object config = spec.get("config");
+            if (config instanceof java.util.Map<?, ?> cfg) {
+                Object duration = cfg.get("duration") != null ? cfg.get("duration")
+                        : cfg.get("size");
+                if (duration != null) {
+                    return parseDurationValue(node, duration);
+                }
+            }
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "join node '" + node.getId() + "' declares a window but its normalized"
+                            + " WindowSpec carries no readable duration — the window join"
+                            + " would silently degrade to an unwindowed join");
+        }
+        if (window instanceof Number n) {
+            return n.longValue();
+        }
+        return parseDurationValue(node, window);
+    }
+
+    /** FDP-5: timeout/leftTimeout/rightTimeout — Number millis or DSL duration text. */
+    static long timeoutParam(GraphNode node, String key, long dft) {
+        Object v = node.getParams().get(key);
+        if (v == null) {
+            return dft;
+        }
+        if (v instanceof Number n) {
+            return n.longValue();
+        }
+        return parseDurationValue(node, v);
+    }
+
+    private static long parseDurationValue(GraphNode node, Object value) {
+        if (value instanceof Number n) {
+            return n.longValue();
+        }
+        String text = String.valueOf(value).trim();
+        try {
+            return io.nop.stream.flow.builder.WindowTriggerCatalog.parseDurationMillis(text);
+        } catch (Exception e) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "join node '" + node.getId() + "' duration value '" + text
+                            + "' is not a valid duration (Number millis or DSL text like"
+                            + " '500ms'/'5s'/'2m'): " + e.getMessage());
+        }
     }
 
     /**

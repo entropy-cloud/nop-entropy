@@ -69,6 +69,21 @@ class TestPerJobFencingIsolation {
         taskManager.installInvokable(jobId, vertexId, 0, inv, epoch);
     }
 
+    /**
+     * REG-4 pin (plan 2026-12-02 Phase 4): a null jobId is the legacy
+     * single-job path and must fall back to the global-epoch rotation —
+     * symmetric with triggerCheckpointForJob / notifyCheckpointCompleteForJob.
+     * Pre-fix the {@code computeIfAbsent(null, ...)} inside
+     * {@code jobFencingEpochs} NPE'd. Mutation note: removing the null guard
+     * turns this red (NullPointerException).
+     */
+    @Test
+    void nullJobIdFallsBackToLegacyRotationInsteadOfNpe() {
+        taskManager.updateFencingTokenForJob(null, 7L);
+        assertEquals(7L, taskManager.epochScopeForTest(null).get(),
+                "REG-4: null jobId must rotate the legacy global epoch, not NPE");
+    }
+
     @Test
     void scopedEpochsArePerJobAndLowerEpochJobCoexists() {
         taskManager.updateFencingTokenForJob("job-A", 5L);

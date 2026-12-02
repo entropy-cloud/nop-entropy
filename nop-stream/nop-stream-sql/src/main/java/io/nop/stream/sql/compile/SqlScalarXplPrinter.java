@@ -341,7 +341,16 @@ public final class SqlScalarXplPrinter {
 
     private void printAnd(SqlAndExpr expr, StringBuilder sb) {
         String l = bind(print(expr.getLeft()));
-        String r = bind(print(expr.getRight()));
+        // AR-5 fix (plan 2026-12-02 Phase 4): short-circuit parity with the eval
+        // channel (StreamSqlExprCompiler.compileAnd). The right operand is bound
+        // CONDITIONALLY — the binding's own RHS is a ternary that evaluates the
+        // raw operand only when the left side is not already FALSE, so the
+        // emitted xpl (statement-let AND inline forms alike) never evaluates a
+        // side-effectful/throwing right operand that SQL semantics skip. When
+        // skipped the binding is null; the FALSE-dominating body below never
+        // consults it beyond the `== false` guard, so three-valued semantics
+        // are unchanged.
+        String r = bind("(" + l + ") == false ? null : (" + print(expr.getRight()) + ")");
         // three-valued AND: FALSE dominates, then null, else conjunction
         sb.append("(((").append(l).append(") == false || (").append(r)
                 .append(") == false) ? false : (((").append(l).append(") == null || (")
@@ -351,7 +360,10 @@ public final class SqlScalarXplPrinter {
 
     private void printOr(SqlOrExpr expr, StringBuilder sb) {
         String l = bind(print(expr.getLeft()));
-        String r = bind(print(expr.getRight()));
+        // AR-5 fix: short-circuit parity with compileOr — the right operand is
+        // only evaluated when the left side is not already TRUE (skipped →
+        // null; the TRUE-dominating body never consults it).
+        String r = bind("(" + l + ") == true ? null : (" + print(expr.getRight()) + ")");
         // three-valued OR: TRUE dominates, then null, else disjunction
         sb.append("(((").append(l).append(") == true || (").append(r)
                 .append(") == true) ? true : (((").append(l).append(") == null || (")

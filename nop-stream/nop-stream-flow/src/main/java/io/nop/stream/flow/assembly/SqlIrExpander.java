@@ -137,6 +137,34 @@ public final class SqlIrExpander {
         if (inCount != 1 || inEdge == null) {
             throw invalid(v, "must have exactly one upstream edge, found " + inCount);
         }
+        // FDP-7 (plan 2026-12-02 post-2597 Phase 3): the input-edge contract checks the
+        // legacy builder enforces (StreamModelDslBuilder.validateSqlTransforms) — the
+        // splice deletes this edge, so a declared HASH partitioning or outputTag would
+        // be silently dropped, and a missing downstream edge would leave the product
+        // unreachable. Typed reject on the expander face, same semantics.
+        String partition = inEdge.attrText("partition");
+        if (partition != null && !"FORWARD".equalsIgnoreCase(partition)) {
+            throw invalid(v, "input edge must be partition=FORWARD (a HASH keyBy effect on"
+                    + " a deleted edge would be silently dropped), found partition="
+                    + partition);
+        }
+        if (inEdge.attrText("outputTag") != null) {
+            throw invalid(v, "input edge must not declare outputTag (the tag channel"
+                    + " declaration would be silently dropped by the splice)");
+        }
+        boolean hasOutgoing = false;
+        if (edges.getChildren() != null) {
+            for (XNode e : edges.getChildren()) {
+                if (vid.equals(e.attrText("from"))) {
+                    hasOutgoing = true;
+                    break;
+                }
+            }
+        }
+        if (!hasOutgoing) {
+            throw invalid(v, "has no outgoing edge: the fragment result would be"
+                    + " unreachable (silently dropped from the topology)");
+        }
         String upstream = inEdge.attrText("from");
 
         XNode fragment = compiler.compileTransformNode(childText(v, "source"),
@@ -258,7 +286,17 @@ public final class SqlIrExpander {
         if (schemas != null && schemas.getChildren() != null) {
             for (XNode f : schemas.getChildren()) {
                 if ("field".equals(f.getTagName()) && f.attrText("lateness") != null) {
-                    lateness.put(f.attrText("name"), Long.parseLong(f.attrText("lateness")));
+                    // DA-F5a convention: numeric attribute parsing fails typed with the
+                    // field name and raw value — never a bare NumberFormatException.
+                    String raw = f.attrText("lateness");
+                    try {
+                        lateness.put(f.attrText("name"), Long.parseLong(raw.trim()));
+                    } catch (NumberFormatException e) {
+                        throw (StreamException) new StreamException(ERR_STREAM_INVALID_ARG, e)
+                                .param(ARG_DETAIL, "<field name='" + f.attrText("name")
+                                        + "'> lateness='" + raw + "' at " + f.getLocation()
+                                        + " is not a valid long");
+                    }
                 }
             }
         }

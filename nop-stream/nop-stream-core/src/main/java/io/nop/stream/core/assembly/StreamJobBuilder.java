@@ -513,19 +513,22 @@ public class StreamJobBuilder {
         }
         io.nop.stream.core.windowing.triggers.Trigger<?, ?> trigger =
                 io.nop.stream.core.windowing.triggers.EventTimeTrigger.create();
-        if (triggerId != null || emitUpdate) {
+        if (triggerId != null) {
             Object bound = ctx.functionById("trigger@" + node.getId());
             if (!(bound instanceof io.nop.stream.core.windowing.triggers.Trigger)) {
                 throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
-                        "window node '" + node.getId() + "' declares "
-                                + (triggerId != null ? "triggerId='" + triggerId + "'"
-                                        : "emit=\"UPDATE\"")
-                                + " but no trigger was bound under 'trigger@" + node.getId()
+                        "window node '" + node.getId() + "' declares triggerId='" + triggerId
+                                + "' but no trigger was bound under 'trigger@" + node.getId()
                                 + "' — the IR launch face must pre-resolve the declared"
                                 + " trigger (WindowTriggerCatalog); an unresolved trigger"
                                 + " declaration would silently fall back to the default");
             }
             trigger = (io.nop.stream.core.windowing.triggers.Trigger<?, ?>) bound;
+        } else if (emitUpdate) {
+            // path-A parity (WI37): emit=UPDATE owns the trigger slot with
+            // EmitUpdateTrigger — a core class, constructible here without a launcher
+            // binding (programmatic-IR compile face has no launch pre-resolution)
+            trigger = new io.nop.stream.core.windowing.triggers.EmitUpdateTrigger<>();
         } else if (earlyPeriod != null) {
             long period = durationMillis(earlyPeriod, null);
             if (period <= 0) {

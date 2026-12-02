@@ -120,7 +120,7 @@ class TestStreamModelNormalizer {
                     <sink id="outA"><source><![CDATA[collect(event)]]></source></sink>
                   </transforms>
                   <edges>
-                    <edge id="e1" from="src" to="k1" queueCapacity="100"/>
+                    <edge id="e1" from="src" to="k1" outputTag="tagA"/>
                     <edge id="e2" from="k1" to="mB"/>
                     <edge id="e3" from="k1" to="mA"/>
                     <edge id="e4" from="mB" to="outB"/>
@@ -137,7 +137,9 @@ class TestStreamModelNormalizer {
         assertEquals("mB", byId.get("e1@mB").getToOperator(),
                 "derived edge id = original id + @ + downstream id");
         for (String id : new String[]{"e1", "e1@mB"}) {
-            assertEquals(100, byId.get(id).getQueueCapacity(),
+            // FDP-6 (Phase 3): flow-control attrs are keep-reject on every edge —
+            // metadata preservation is pinned with outputTag instead
+            assertEquals("tagA", byId.get(id).getOutputTag(),
                     "edge metadata must be preserved on derived edge " + id);
             assertEquals("HASH", byId.get(id).getPartitioning().getType());
             assertEquals("event.key", byId.get(id).getPartitioning().getKeyExpr());
@@ -153,10 +155,10 @@ class TestStreamModelNormalizer {
 
         String ambiguous = fanOutXml.replace(
                 "<edge id=\"e2\" from=\"k1\" to=\"mB\"/>",
-                "<edge id=\"e2\" from=\"k1\" to=\"mB\" queueCapacity=\"7\"/>");
+                "<edge id=\"e2\" from=\"k1\" to=\"mB\" outputTag=\"7\"/>");
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(ambiguous)));
-        assertTrue(ex.getMessage().contains("queueCapacity"));
+        assertTrue(ex.getMessage().contains("outputTag"));
     }
 
     /** pin 3: keyBy 不成为节点；下游节点获得 keying；合并边分区为 HASH。 */
@@ -303,7 +305,10 @@ class TestStreamModelNormalizer {
                 </stream>
                 """;
         // pattern p1 missing → the cep node fails; use a well-formed model instead
+        // (FDP-9: the participant declaration must go with the removed cep node —
+        // a participant id without an existing transform is a typed reject now)
         xml = xml.replace("<cep id=\"cep1\" patternRef=\"p1\"/>", "");
+        xml = xml.replace("<participant value=\"cep1\"/>", "");
         GraphIR ir = StreamModelNormalizer.normalize(parseXml(xml));
 
         var sink = ir.getSinks().get(0);
@@ -467,7 +472,9 @@ class TestStreamModelNormalizer {
 
     @Test
     public void sourceTableIdCanonicalization() throws Exception {
-        // WI3 重开契约：非空 tableId 保留为 GraphSourceSpec.params.tableId；
+        // WI3 重开契约：非空 tableId 保留为 GraphSourceSpec.params.declaredTableId
+        // (FDP-1, Phase 3: the key is unified with the assembly consumer
+        // StreamJobBuilder.sourceProvider, which reads declaredTableId);
         // 空串与缺省归一一致（不占位）。
         String withId = "<stream name=\"t\" version=\"1\"><transforms>"
                 + "<source id=\"s1\" name=\"S1\" bean=\"b\" tableId=\"db.orders\"/>"
@@ -476,16 +483,16 @@ class TestStreamModelNormalizer {
                 + "<edge id=\"e0\" from=\"s1\" to=\"o\"/>"
                 + "</edges></stream>";
         GraphIR kept = StreamModelNormalizer.normalize(parseXml(withId));
-        assertEquals("db.orders", kept.getSources().get(0).getParams().get("tableId"),
-                "non-empty tableId preserved verbatim");
+        assertEquals("db.orders", kept.getSources().get(0).getParams().get("declaredTableId"),
+                "non-empty tableId preserved verbatim under the consumer key");
 
         String blankId = withId.replace("tableId=\"db.orders\"", "tableId=\"\"");
         String noId = withId.replace(" tableId=\"db.orders\"", "");
         GraphIR blank = StreamModelNormalizer.normalize(parseXml(blankId));
         GraphIR missing = StreamModelNormalizer.normalize(parseXml(noId));
-        assertTrue(!blank.getSources().get(0).getParams().containsKey("tableId"),
+        assertTrue(!blank.getSources().get(0).getParams().containsKey("declaredTableId"),
                 "empty tableId must normalize to absent");
-        assertTrue(!missing.getSources().get(0).getParams().containsKey("tableId"),
+        assertTrue(!missing.getSources().get(0).getParams().containsKey("declaredTableId"),
                 "absent tableId stays absent");
         // 空值与缺省归一一致（同一 IR，忽略输入差异）
         assertEquals(missing.toCanonicalJson(), blank.toCanonicalJson(),
