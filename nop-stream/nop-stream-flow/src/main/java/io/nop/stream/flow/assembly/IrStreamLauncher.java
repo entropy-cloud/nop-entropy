@@ -81,6 +81,12 @@ public final class IrStreamLauncher {
     public static JobGraph compile(String jobName, XNode streamNode,
                                    io.nop.stream.flow.model.StreamModel compiledModel,
                                    AssemblyContext ctx) {
+        return compileInternal(jobName, streamNode, compiledModel, ctx, 1);
+    }
+
+    private static JobGraph compileInternal(String jobName, XNode streamNode,
+                                            io.nop.stream.flow.model.StreamModel compiledModel,
+                                            AssemblyContext ctx, int defaultParallelism) {
         if (streamNode == null) {
             throw new IllegalArgumentException("IrStreamLauncher: streamNode is null");
         }
@@ -88,10 +94,24 @@ public final class IrStreamLauncher {
             throw new IllegalArgumentException("IrStreamLauncher: ctx is null");
         }
         // WI9: expand the SQL surfaces (<sql> model generator / <sqlTransform>
-        // fragments) into ordinary transforms/edges before normalize — the compiler
-        // product XNode feeds the IR compiler directly (no XML read-back).
-        XNode expanded = SqlIrExpander.expand(streamNode);
+        // fragments) into ordinary transforms/edges before normalize — clone first so
+        // callers' XNode is never mutated in place. When SQL expansion actually runs
+        // on a compiled-model launch, re-parse the expanded tree so expanded transforms'
+        // XPL bodies get bound under their node ids (matching Path A's build() contract).
+        XNode workingNode = streamNode.cloneInstance();
+        boolean hadSqlSurface = hasSqlSurface(workingNode);
+        XNode expanded = SqlIrExpander.expand(workingNode);
+        io.nop.stream.flow.model.StreamModel effectiveModel = compiledModel;
+        if (hadSqlSurface && compiledModel != null) {
+            effectiveModel = (io.nop.stream.flow.model.StreamModel)
+                    new io.nop.xlang.xdsl.DslModelParser().parseFromNode(expanded);
+        }
         GraphIR ir = StreamModelNormalizer.normalize(expanded);
+        // Plan 2599 Gap #4: when invoked via launch() with root/env parallelism > 1,
+        // propagate it to every IR source/operator/sink whose XML transform element
+        // did not declare an explicit parallelism attribute — before join/cep rewrites
+        // so derived synthetic nodes inherit the effective parallelism.
+        applyDefaultParallelism(ir, expanded, defaultParallelism);
         // WI6 join decomposition: rewrite join nodes into per-edge tap form before
         // compilation (the tap nodes resolve via the flow joinSideTag resolver).
         ir = FlowKindResolvers.rewriteJoin(ir);
@@ -110,7 +130,7 @@ public final class IrStreamLauncher {
         // snapshot), mirroring the legacy validateSideInputs/materializeSideInputs
         // semantics. A declarations-only compile cannot materialize (no compiled xpl
         // bodies) — explicit failure, never a silent uninjected declaration.
-        if (compiledModel == null && expanded.childByTag("sideInputs") != null) {
+        if (effectiveModel == null && expanded.childByTag("sideInputs") != null) {
             throw new io.nop.stream.core.exceptions.StreamException(io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG)
                     .param(io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL,
                             "the model declares <sideInputs> but this is a declarations-only"
@@ -120,26 +140,51 @@ public final class IrStreamLauncher {
                                     + " the snapshot");
         }
         java.util.Map<String, java.util.Map<String, Object>> sideInputScopes =
-                compiledModel == null ? java.util.Map.of()
-                        : materializeSideInputs(compiledModel, launchCtx);
+                effectiveModel == null ? java.util.Map.of()
+                        : materializeSideInputs(effectiveModel, launchCtx);
         // bind compiled functions onto the DECORATED context (it wraps, not shares,
         // the caller's functionById/patternXml maps)
-        if (compiledModel != null) {
+        if (effectiveModel != null) {
             // WI7: adjacent edge schema compatibility on the compiled model's
             // declared edges (same DSL build face as the legacy builder path)
-            io.nop.stream.flow.validate.StreamEdgeSchemaValidator.validate(compiledModel);
+            io.nop.stream.flow.validate.StreamEdgeSchemaValidator.validate(effectiveModel);
             // FDP-9: checkpointParticipants deep validation on the launch face (bean
             // instanceof contract) — the same declared-vs-actual check the legacy
             // builder runs; the IR path previously only carried the flag.
-            validateCheckpointParticipants(compiledModel, launchCtx);
+            validateCheckpointParticipants(effectiveModel, launchCtx);
         }
         // FDP-4: the declared window layers (triggerId/evictorId) resolve through the
         // shared WindowTriggerCatalog on the launch face and bind under
         // "trigger@<nodeId>"/"evictor@<nodeId>" for the core window assembly to
         // consume; the core assembly typed-rejects a declaration with no bound object.
         bindWindowDeclarations(ir, launchCtx);
-        if (compiledModel != null && compiledModel.getTransforms() != null) {
-            for (io.nop.stream.flow.model.StreamTransformModel t : compiledModel.getTransforms()) {
+        if (effectiveModel != null && effectiveModel.getTransforms() != null) {
+            for (io.nop.stream.flow.model.StreamTransformModel t : effectiveModel.getTransforms()) {
+                // Plan 2599 Gap #2: bind compiled inline XPL source/sink functions
+                // (XplSourceFunction / XplSinkFunction) under their node ids so
+                // StreamJobBuilder.sourceProvider/sinkProvider consume them with full
+                // Path A parity (both <source> and DSL v2 <script> body spellings).
+                if (t instanceof io.nop.stream.flow.model.StreamSourceModel srcModel
+                        && srcModel.getBean() == null) {
+                    io.nop.core.lang.eval.IEvalFunction body = srcModel.getSource() != null
+                            ? srcModel.getSource() : srcModel.getScript();
+                    if (body != null) {
+                        Object adapted = new io.nop.stream.flow.builder.functions.XplSourceFunction<>(body);
+                        ctx.functionById(t.getId(), adapted);
+                        launchCtx.functionById(t.getId(), adapted);
+                    }
+                    continue;
+                }
+                if (t instanceof io.nop.stream.flow.model.StreamSinkModel sinkModel
+                        && sinkModel.getBean() == null) {
+                    io.nop.core.lang.eval.IEvalFunction body = sinkModel.getSource();
+                    if (body != null) {
+                        Object adapted = new io.nop.stream.flow.builder.functions.XplSinkFunction<>(body);
+                        ctx.functionById(t.getId(), adapted);
+                        launchCtx.functionById(t.getId(), adapted);
+                    }
+                    continue;
+                }
                 // the xpl-function kinds carry their compiled body on getSource()
                 // (xdef-fn decode); bind it under the node id for the assembly
                 Object compiled = null;
@@ -194,7 +239,7 @@ public final class IrStreamLauncher {
                     // resolveAggregatorRef 一致
                     io.nop.stream.flow.model.StreamAggregateModel agg =
                             (io.nop.stream.flow.model.StreamAggregateModel) t;
-                    Object fn = resolveAggregatorRef(agg, compiledModel);
+                    Object fn = resolveAggregatorRef(agg, effectiveModel);
                     if (fn != null) {
                         ctx.functionById(t.getId(), fn);
                         launchCtx.functionById(t.getId(), fn);
@@ -204,6 +249,71 @@ public final class IrStreamLauncher {
         }
         IrJobGraphCompiler compiler = buildCompiler(ir, launchCtx);
         return compiler.compile(jobName);
+    }
+
+    private static boolean hasSqlSurface(XNode streamNode) {
+        if (streamNode.childByTag("sql") != null) {
+            return true;
+        }
+        if (streamNode.getChildren() != null) {
+            for (XNode c : streamNode.getChildren()) {
+                if ("sqlTransform".equals(c.getTagName())) {
+                    return true;
+                }
+                if ("transforms".equals(c.getTagName()) && c.getChildren() != null) {
+                    for (XNode t : c.getChildren()) {
+                        if ("sqlTransform".equals(t.getTagName())) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Plan 2599 Gap #4: propagates the launch environment's default parallelism to IR
+     * sources/operators/sinks whose XML transform element omitted an explicit
+     * {@code parallelism} attribute (keeping {@code StreamModelNormalizer.normalize}
+     * pure and preserving explicit per-transform overrides).
+     */
+    private static void applyDefaultParallelism(GraphIR ir, XNode expanded, int defaultParallelism) {
+        if (defaultParallelism <= 1) {
+            return;
+        }
+        java.util.Set<String> explicit = new java.util.HashSet<>();
+        XNode transforms = expanded.childByTag("transforms");
+        if (transforms != null && transforms.getChildren() != null) {
+            for (XNode t : transforms.getChildren()) {
+                String p = t.attrText("parallelism");
+                String id = t.attrText("id");
+                if (id != null && p != null && !p.isBlank()) {
+                    explicit.add(id);
+                }
+            }
+        }
+        if (ir.getSources() != null) {
+            for (io.nop.stream.core.model.graph.GraphSourceSpec s : ir.getSources()) {
+                if (!explicit.contains(s.getId())) {
+                    s.setParallelism(defaultParallelism);
+                }
+            }
+        }
+        if (ir.getOperators() != null) {
+            for (io.nop.stream.core.model.graph.GraphNode n : ir.getOperators()) {
+                if (!explicit.contains(n.getId())) {
+                    n.setParallelism(defaultParallelism);
+                }
+            }
+        }
+        if (ir.getSinks() != null) {
+            for (io.nop.stream.core.model.graph.GraphSinkSpec s : ir.getSinks()) {
+                if (!explicit.contains(s.getId())) {
+                    s.setParallelism(defaultParallelism);
+                }
+            }
+        }
     }
 
     /**
@@ -251,8 +361,19 @@ public final class IrStreamLauncher {
      */
     public static void launch(String jobName, XNode streamNode, AssemblyContext ctx,
                               StreamExecutionEnvironment env) throws Exception {
-        JobGraph jobGraph = compile(jobName, streamNode, ctx);
+        if (streamNode == null) {
+            throw new IllegalArgumentException("IrStreamLauncher: streamNode is null");
+        }
+        if (ctx == null) {
+            throw new IllegalArgumentException("IrStreamLauncher: ctx is null");
+        }
+        if (env == null) {
+            throw new IllegalArgumentException("IrStreamLauncher: env is null");
+        }
+        // Plan 2599 Gap #4: apply env-level declarations BEFORE compiling so root
+        // parallelism propagates to undeclared IR nodes and compiled JobGraph vertices.
         applyModelEnvironment(streamNode, null, env);
+        JobGraph jobGraph = compileInternal(jobName, streamNode, null, ctx, env.getParallelism());
         env.executeCompiledJobGraph(jobName, jobGraph);
     }
 
@@ -260,8 +381,19 @@ public final class IrStreamLauncher {
     public static void launch(String jobName, XNode streamNode,
                               io.nop.stream.flow.model.StreamModel compiledModel,
                               AssemblyContext ctx, StreamExecutionEnvironment env) throws Exception {
-        JobGraph jobGraph = compile(jobName, streamNode, compiledModel, ctx);
+        if (streamNode == null) {
+            throw new IllegalArgumentException("IrStreamLauncher: streamNode is null");
+        }
+        if (ctx == null) {
+            throw new IllegalArgumentException("IrStreamLauncher: ctx is null");
+        }
+        if (env == null) {
+            throw new IllegalArgumentException("IrStreamLauncher: env is null");
+        }
+        // Plan 2599 Gap #4: apply env-level declarations BEFORE compiling so root
+        // parallelism propagates to undeclared IR nodes and compiled JobGraph vertices.
         applyModelEnvironment(streamNode, compiledModel, env);
+        JobGraph jobGraph = compileInternal(jobName, streamNode, compiledModel, ctx, env.getParallelism());
         env.executeCompiledJobGraph(jobName, jobGraph);
     }
 

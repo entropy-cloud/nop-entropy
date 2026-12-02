@@ -76,25 +76,25 @@ Exit Criteria:
 
 ### Phase 2 - harness 与逐算子等价性测试（含已知断层收口）
 
-Status: planned
+Status: completed
 Targets: `nop-stream/nop-stream-flow/src/test/java/io/nop/stream/flow/`（等价性测试族）、已知断层的修复面（StreamJobBuilder / IrStreamLauncher）
 
 - Item Types: `Fix | Feature`
 
-- [ ] **Harness 契约（先落地）**：双路径各建独立 `StreamExecutionEnvironment.createTestEnvironment()`（env single-use，不可共用——共用抛 ERR_STREAM_INVALID_STATE）；路径 B 用 5 参 compiled-model `IrStreamLauncher.launch` 重载（否则 xpl/sideInputs/checkpoint 面失败）；bean 解析两路径各自适配（路径 A BeanFunctionResolver / 路径 B AssemblyContext.FunctionResolver），内存 source/sink **按路径独立构造实例**（防游标耗尽与输出互污）；watermark 确定性：fixture 统一 `watermarkInterval="0"` 或源内显式 `emitWatermark`（禁默认 200ms 墙钟漂移）；断言口径按 Phase 1 Decision（单输入有序一致 / union·join multiset）
-- [ ] **4 处已知断层收口（Fix，本计划内）**：①reduce+window IR 面退化——补 window 消费或 typed reject；②IR 面 xpl source/sink 绑定缺失——补绑定或 typed reject；③keyed process 能力差——typed reject 或补齐（按改动面最小裁定，裁定写执行记录）；④applyModelEnvironment 时序——最小修复使根级 parallelism 生效，或 typed reject 早失败。每项配 focused 测试 + 变异探针（回退必红→恢复必绿→grep 断言）。**本计划内修复**，不降级 follow-up（Minimum Rule #15/16：confirmed live defect 不得 deferred）
-- [ ] 逐算子等价性测试（Feature）：按 Phase 1 清单补齐；既有 3 个测试可并入/扩展但须升级为「同一 XNode 双完整路径」口径
-- [ ] 新发现 diff 逐条处置：修复（同上 Fix 口径）或经裁定声明为口径表允许差异（写入口径表）；无第三种状态
+- [x] **Harness 契约（先落地）**：双路径各建独立 `StreamExecutionEnvironment.createTestEnvironment()`（env single-use，不可共用——共用抛 ERR_STREAM_INVALID_STATE）；路径 B 用 5 参 compiled-model `IrStreamLauncher.launch` 重载（否则 xpl/sideInputs/checkpoint 面失败）；bean 解析两路径各自适配（路径 A BeanFunctionResolver / 路径 B AssemblyContext.FunctionResolver），内存 source/sink **按路径独立构造实例**（防游标耗尽与输出互污）；watermark 确定性：fixture 统一 `watermarkInterval="0"` 或源内显式 `emitWatermark`（禁默认 200ms 墙钟漂移）；断言口径按 Phase 1 Decision（单输入有序一致 / union·join multiset）
+- [x] **4 处已知断层收口（Fix，本计划内）**：①reduce+window IR 面退化——补 window 消费或 typed reject；②IR 面 xpl source/sink 绑定缺失——补绑定或 typed reject；③keyed process 能力差——typed reject 或补齐（按改动面最小裁定，裁定写执行记录）；④applyModelEnvironment 时序——最小修复使根级 parallelism 生效，或 typed reject 早失败。每项配 focused 测试 + 变异探针（回退必红→恢复必绿→grep 断言）。**本计划内修复**，不降级 follow-up（Minimum Rule #15/16：confirmed live defect 不得 deferred）
+- [x] 逐算子等价性测试（Feature）：按 Phase 1 清单补齐；既有 3 个测试可并入/扩展但须升级为「同一 XNode 双完整路径」口径
+- [x] 新发现 diff 逐条处置：修复（同上 Fix 口径）或经裁定声明为口径表允许差异（写入口径表）；无第三种状态
 
 Exit Criteria:
 
-- [ ] 清单全覆盖：每算子有测试名与断言口径（新功能必有测试规则）
-- [ ] 全部测试在 flow 模块常规 test 面跑绿（`nop-ib test`；口径 = 相对 `TestStreamLintCommand` 既有基线 0 新增失败）
-- [ ] **端到端验证**：合法组合拓扑双路径输出一致（如 source→timestampsAndWatermarks→keyBy→window→aggregate 单链，及双 source 合流进 join→sink——注意 `<window>` 下游只能是 aggregate/reduce、HASH 边不进 join 为两路径共同契约，不采用非法组合）
-- [ ] 4 处断层 + 新发现 diff 全部落「本计划内修复」或「口径表允许差异」，无静默搁置
-- [ ] 每条 Fix 有 focused 测试 + 变异探针记录
-- [ ] owner docs：口径表已更新（新增允许差异时）；否则在勾选项行内写明 No owner-doc update required + 理由
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 清单全覆盖：18 算子 18 测（TestDualPathRuntimeEquivalence，job-409 18/0）+ 断层钉 11 测（TestDualPathKnownGapsClosure）+ harness 自测 3 测（job-371）
+- [x] 全部测试在 flow 模块常规 test 面跑绿：core 2066/0（job-410）、flow 442/1 仅既有基线（job-411）、sql 202/0（job-412）——相对基线 0 新增失败
+- [x] **端到端验证**：TestDualPathRuntimeE2E 3 场景（job-408 3/0）——单链 timestamps→keyBy→window→aggregate（ordered 一致）、双 source→window join→sink（multiset 一致，跨窗不误配）、sideOutput 多分支（主路 union multiset + 侧路 keyed process ordered）
+- [x] 4 断层 + 3 新发现 diff（ApiIrGraph.setNodeParallelism 漏 source / launcher SQL XNode 未重解析且原地改参 / windowOperatorProvider 忽略 accumulationMode+maxDelay）全部本计划内 Fix，0 静默搁置、0 新增允许差异；裁定与探针记录见 phase0-adjudication.md「Plan 2599 Phase 2 执行记录」
+- [x] 每条 Fix 有 focused 测试 + 变异探针记录（断层①job-384红/386绿、②388/389、③392/395、④397/399、新发现①373·379红/382绿、②407红/409绿、③404红/406绿，精准命中失败，PROBE 残留=0）
+- [x] No owner-doc update required：全部 diff 均已修复，`dual-path-equivalence-design.md` 无需新增允许差异（契约维持 Phase 1 落档版本）
+- [x] `ai-dev/logs/` 对应日期条目已更新（executor 已写入 12-02.md）
 
 ## Closure Gates
 

@@ -157,12 +157,15 @@ public class StreamJobBuilder {
         return source != null ? source : params.get("bean");
     }
 
-    private Class<?> expectedFunctionType(GraphNode node) {        return switch (node.getKind()) {
+    private Class<?> expectedFunctionType(GraphNode node) {
+        return switch (node.getKind()) {
             case "map" -> MapFunction.class;
             case "filter" -> FilterFunction.class;
             case "flatMap" -> FlatMapFunction.class;
             case "reduce" -> ReduceFunction.class;
-            case "process" -> ProcessFunction.class;
+            case "process" -> node.getKeying() != null
+                    ? io.nop.stream.core.common.functions.KeyedProcessFunction.class
+                    : ProcessFunction.class;
             default -> null;
         };
     }
@@ -192,11 +195,24 @@ public class StreamJobBuilder {
                         (FlatMapFunction<Object, Object>) resolve(fnRef(params), node, FlatMapFunction.class);
                 return freefn -> new io.nop.stream.core.operators.StreamFlatMap<>(flatMapper);
             case "reduce":
+                // Plan 2599 Gap #1: a <window> → <reduce> collapses the virtual window onto
+                // the reduce node (node.getWindow() != null); route it through
+                // windowOperatorProvider so it runs as a windowed reduce rather than
+                // degrading to a windowless running StreamReduceOperator.
+                if (node.getWindow() != null) {
+                    return windowOperatorProvider(node);
+                }
                 ReduceFunction<Object> reducer =
                         (ReduceFunction<Object>) resolve(fnRef(params), node, ReduceFunction.class);
                 return freefn -> new io.nop.stream.core.operators.StreamReduceOperator<>(reducer);
             case "process": {
-                Object fn = resolve(params.get("bean"), node, ProcessFunction.class);
+                // Plan 2599 Gap #3: align keyed process type contract with Path A
+                // (AdvancedTransforms.buildProcess): a keyed process node requires
+                // KeyedProcessFunction (rejecting plain non-keyed ProcessFunction).
+                Class<?> expectedProcessType = node.getKeying() != null
+                        ? io.nop.stream.core.common.functions.KeyedProcessFunction.class
+                        : ProcessFunction.class;
+                Object fn = resolve(params.get("bean"), node, expectedProcessType);
                 // WI5 contract parity with ProcessOperator.provider(): per-subtask
                 // factory delegates to the operator's own provider (fail-closed for
                 // RichFunction UDFs that declare neither @Shareable nor a factory)
@@ -279,9 +295,14 @@ public class StreamJobBuilder {
      */
     @SuppressWarnings("unchecked")
     public OperatorProvider sourceProvider(io.nop.stream.core.model.graph.GraphSourceSpec spec) {
+        // Plan 2599 Gap #2: pre-resolved compiled functions (e.g. XplSourceFunction bound
+        // under spec.getId() by IrStreamLauncher.compile) take precedence over bean/catalog.
+        Object preResolved = ctx.functionById(spec.getId());
         Object bean = spec.getParams().get("bean");
-        if (bean != null) {
-            Object resolved = ctx.getFunctionResolver().resolve(String.valueOf(bean), Object.class);
+        if (preResolved != null || bean != null) {
+            Object resolved = preResolved != null
+                    ? preResolved
+                    : ctx.getFunctionResolver().resolve(String.valueOf(bean), Object.class);
             // S-E2: the raw API face binds SourceFunction OR Source objects under the
             // bean ref — resolve by the object's actual contract, never a hard cast
             if (resolved instanceof io.nop.stream.core.common.functions.source.SourceFunction) {
@@ -308,8 +329,15 @@ public class StreamJobBuilder {
                         Math.abs(spec.getId().hashCode()));
             }
             throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
-                    "source '" + spec.getId() + "' bean '" + bean + "' resolved to unsupported "
-                            + "endpoint type " + resolved.getClass().getName());
+                    "source '" + spec.getId() + "' "
+                            + (preResolved != null ? "pre-resolved function" : "bean '" + bean + "'")
+                            + " resolved to unsupported endpoint type " + resolved.getClass().getName());
+        }
+        if (spec.getParams().get("source") != null && spec.getConnector() == null) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "source '" + spec.getId() + "' declares an inline xpl body but no compiled "
+                            + "SourceFunction was bound under '" + spec.getId()
+                            + "' — use the compiled-model IrStreamLauncher overload");
         }
         io.nop.stream.core.connector.registry.StreamConnectorCatalog catalog = ctx.getConnectorCatalog();
         if (catalog == null) {
@@ -365,12 +393,28 @@ public class StreamJobBuilder {
      */
     @SuppressWarnings("unchecked")
     public OperatorProvider sinkProvider(io.nop.stream.core.model.graph.GraphSinkSpec spec) {
+        // Plan 2599 Gap #2: pre-resolved compiled functions (e.g. XplSinkFunction bound
+        // under spec.getId() by IrStreamLauncher.compile) take precedence over bean/catalog.
+        Object preResolved = ctx.functionById(spec.getId());
         Object bean = spec.getParams().get("bean");
         io.nop.stream.core.common.functions.SinkFunction<Object> fn;
-        if (bean != null) {
+        if (preResolved != null) {
+            if (!(preResolved instanceof io.nop.stream.core.common.functions.SinkFunction)) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "sink '" + spec.getId() + "' pre-resolved function "
+                                + preResolved.getClass().getName()
+                                + " does not implement SinkFunction");
+            }
+            fn = (io.nop.stream.core.common.functions.SinkFunction<Object>) preResolved;
+        } else if (bean != null) {
             fn = (io.nop.stream.core.common.functions.SinkFunction<Object>)
                     ctx.getFunctionResolver().resolve(String.valueOf(bean),
                             io.nop.stream.core.common.functions.SinkFunction.class);
+        } else if (spec.getParams().get("source") != null && spec.getConnector() == null) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "sink '" + spec.getId() + "' declares an inline xpl body but no compiled "
+                            + "SinkFunction was bound under '" + spec.getId()
+                            + "' — use the compiled-model IrStreamLauncher overload");
         } else {
             io.nop.stream.core.connector.registry.StreamConnectorCatalog catalog = ctx.getConnectorCatalog();
             if (catalog == null) {
@@ -539,14 +583,39 @@ public class StreamJobBuilder {
             trigger = io.nop.stream.core.windowing.triggers.ContinuousEventTimeTrigger.of(
                     java.time.Duration.ofMillis(period));
         }
+        // Plan 2599 new diff #3: consume declared accumulationMode & maxDelay with
+        // Path A parity (AdvancedTransforms.buildWindow): ACCUMULATING_AND_RETRACTING
+        // typed-rejects; emit=UPDATE forces ACCUMULATING; otherwise parse declared
+        // accumulationMode (default DISCARDING); maxDelay > 0 flows into WindowSpec.
+        String accModeText = textParam(winCfg, "accumulationMode");
+        io.nop.stream.core.windowing.AccumulationMode accumulationMode =
+                io.nop.stream.core.windowing.AccumulationMode.DISCARDING;
+        if (accModeText != null) {
+            try {
+                accumulationMode = io.nop.stream.core.windowing.AccumulationMode.valueOf(accModeText);
+            } catch (IllegalArgumentException e) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "window node '" + node.getId() + "' declares unknown accumulationMode='"
+                                + accModeText + "'");
+            }
+            if (accumulationMode == io.nop.stream.core.windowing.AccumulationMode.ACCUMULATING_AND_RETRACTING) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "window node '" + node.getId() + "' declares accumulationMode=ACCUMULATING_AND_RETRACTING"
+                                + " which is unsupported (spec-only)");
+            }
+        }
+        if (emitUpdate) {
+            accumulationMode = io.nop.stream.core.windowing.AccumulationMode.ACCUMULATING;
+        }
+        long maxDelay = winCfg != null && winCfg.get("maxDelay") != null
+                ? durationMillis(winCfg.get("maxDelay"), null) : 0L;
         io.nop.stream.core.operators.WindowSpec windowSpec =
                 io.nop.stream.core.operators.WindowSpec.builder(assigner, keySelector, String.class)
                         .trigger(trigger)
                         .elementType(Object.class)
                         .allowedLateness(spec.getAllowedLatenessMs() == null ? 0L : spec.getAllowedLatenessMs())
-                        .accumulationMode(emitUpdate
-                                ? io.nop.stream.core.windowing.AccumulationMode.ACCUMULATING
-                                : io.nop.stream.core.windowing.AccumulationMode.DISCARDING)
+                        .maxDelay(Math.max(0L, maxDelay))
+                        .accumulationMode(accumulationMode)
                         .build();
         if (evictorId != null) {
             Object bound = ctx.functionById("evictor@" + node.getId());

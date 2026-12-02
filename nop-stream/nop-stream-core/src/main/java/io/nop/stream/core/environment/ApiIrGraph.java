@@ -181,11 +181,20 @@ public final class ApiIrGraph {
         return null;
     }
 
-    /** Keep the IR node's parallelism in sync with a deferred setParallelism call. */
+    /** Keep the IR node's (operator or source) parallelism in sync with a deferred setParallelism call. */
     public void setNodeParallelism(String id, int parallelism) {
         GraphNode n = node(id);
         if (n != null) {
             n.setParallelism(parallelism);
+            return;
+        }
+        if (ir.getSources() != null) {
+            for (GraphSourceSpec s : ir.getSources()) {
+                if (id.equals(s.getId())) {
+                    s.setParallelism(parallelism);
+                    return;
+                }
+            }
         }
     }
 

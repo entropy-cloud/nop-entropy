@@ -104,9 +104,19 @@ public class ProcessOperator<IN, OUT> extends AbstractUdfStreamOperator<OUT, Pro
         // available on a keyed stream") and deferred restore-before-open would
         // be skipped. Key type Object.class mirrors the CepOperator precedent —
         // key classes are JSON-serializable values (e.g. String keys).
-        if (keyedStateBackend == null && stateBackend != null) {
-            keyedStateBackend = stateBackend.createKeyedStateBackend(Object.class);
-            applyPendingRestoreState();
+        // When running locally without a checkpoint engine (stateBackend == null),
+        // a KeyedProcessFunction still requires a default MemoryStateBackend
+        // (matching WindowOperator.open), whereas a plain non-keyed ProcessFunction
+        // keeps null so stateless chains retain empty keyed snapshots.
+        if (keyedStateBackend == null) {
+            if (stateBackend == null
+                    && userFunction instanceof io.nop.stream.core.common.functions.KeyedProcessFunction) {
+                stateBackend = new io.nop.stream.core.common.state.backend.memory.MemoryStateBackend();
+            }
+            if (stateBackend != null) {
+                keyedStateBackend = stateBackend.createKeyedStateBackend(Object.class);
+                applyPendingRestoreState();
+            }
         }
 
         // R5 ST-11: re-materialize restored timer keys with the real key class
