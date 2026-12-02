@@ -54,21 +54,25 @@
 
 ### Phase 1 - 算子清单与等价口径（Decision + 文档）
 
-Status: planned
+Status: completed
 Targets: `ai-dev/design/nop-stream/dual-path-equivalence-design.md`（新增契约 owner；`ai-dev/design/nop-stream/README.md` 已存在，在其中登记链接）
 
 - Item Types: `Decision | Proof`
 
-- [ ] 从两面交叉导出算子全集清单（路径 A：DslBuilder.buildTransform + AdvancedTransforms.build + SQL 展开；路径 B：Normalizer + StreamJobBuilder 三 provider + FlowKindResolvers），标注每算子现有测试覆盖（映射表留本 plan）
-- [ ] Decision：等价口径——逐记录有序一致（单输入串行算子）vs multiset 一致（union/join/并行算子）vs 已声明允许差异（chain 形态、GraphIR 拓扑归一化差异——只要求结果等价不要求 DAG 同构；链接 §3.2 不复制）
-- [ ] 契约文档落档（纯契约：等价定义、允许差异及理由、与 §3.2 的关系；测试映射/工单不入 design）
+- [x] 从两面交叉导出算子全集清单（映射表见下方「算子清单与覆盖映射」节）
+- [x] Decision：等价口径——单输入串行算子逐记录有序一致（outputA.equals(outputB)）；union/join/parallelism>1 多输入合流 multiset 一致；允许差异 = 算子链形态/GraphIR 拓扑归一化/内部包装与节点 ID 派生（链接 §3.2），未声明语义退化一律缺陷
+- [x] 契约文档落档：`ai-dev/design/nop-stream/dual-path-equivalence-design.md` + README 登记；触碰文件 0 断链
 
 Exit Criteria:
 
-- [ ] 清单与口径表落档，`ai-dev/design/nop-stream/README.md` 登记链接
-- [ ] 每个算子标注现有测试覆盖与计划测试名
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 对本 Phase 触碰文件 0 断链
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 清单与口径表落档，`ai-dev/design/nop-stream/README.md` 登记链接
+- [x] 每个算子标注现有测试覆盖与计划测试名——结论：既有测试对「同一 XNode 双完整路径运行 diff」覆盖为 0（18 算子全空白，无 A-only 算子；joinSideTag 为 B-only 内部合成随 join 覆盖）
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 对本 Phase 触碰文件 0 断链
+- [x] `ai-dev/logs/` 对应日期条目已更新
+
+#### 算子清单与覆盖映射（Phase 1 产出，coordinator 代录）
+
+共同算子 18 个（全部 0 双路径运行覆盖）：source/sink（断层#2 xpl 形态）、map/filter/flatMap/keyBy/window+aggregate（断层#1 window→reduce）/reduce/process（断层#3 keyed process）/union/custom/join/cep/sideOutput/timestampsAndWatermarks/sql/sqlTransform——计划测试名 `test{Op}DualPathEquivalence`（window/reduce 拆 testWindowAggregate/testWindowReduce/testReduce）；joinSideTag 为 B-only 内部合成随 join 覆盖；无 A-only 算子。物化点预检：launch 5 参重载（IrStreamLauncher.java:260）与 createTestEnvironment()（StreamExecutionEnvironment.java:204）均 public 可测试调用；路径 B 三 provider + flowResolvers(4) + SqlIrExpander.expand（由 launcher.compile 自动调）确认。
 
 ### Phase 2 - harness 与逐算子等价性测试（含已知断层收口）
 

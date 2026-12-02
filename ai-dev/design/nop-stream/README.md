@@ -329,6 +329,11 @@ JobCoordinator / CheckpointCoordinator
   - DataStream API 定位（IR 简便构造器）、SQL 声明编译为 XNode 后经同一 normalizer 生成 GraphIR
   - 与 nop-batch `BatchTaskBuilder` 形态的对照与差异（IR 层必要性）
 
+- `dual-path-equivalence-design.md`
+  - 双路径（DataStream 构造路径 vs GraphIR 装配路径）运行时等价性契约
+  - 两级输出等价口径（单输入串行逐记录有序一致 / union·join·并行 multiset 一致）
+  - 已声明允许差异（算子链形态、GraphIR 拓扑归一化差异）与确定性前置条件
+
 - `core-design.md`
   - GraphIR 构造契约、StreamRequirement、StreamBackendCapability、GraphIRFingerprint
   - DataStream API（GraphIR 简便构造器）、算子模型、算子生命周期、Output 机制、算子链化
