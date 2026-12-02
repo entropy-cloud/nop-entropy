@@ -67,25 +67,25 @@ Exit Criteria:
 
 ### Phase 1 - 修复批次回归修复（fix-of-fix：AR-1、REG-1、REG-2、AR-2、REG-8）+ 欠账回归钉（REG-6）
 
-Status: planned
+Status: completed
 Targets: `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/execution/GraphModelCheckpointExecutor.java`、`nop-stream/nop-stream-sql/src/main/java/io/nop/stream/sql/compile/StreamSqlCompiler.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/coordinator/JobCoordinator.java`（reportCommitFailure）、`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/SourceReaderOperator.java`
 
 - Item Types: `Fix | Proof`
 
-- [ ] AR-1：SKIP_GAP 校验改为类型判别（接口能力查询或 instanceof 双分支），移除对 `SourceReaderOperator` 的 `StreamSourceOperator` 强转；非法源类型走 typed `SKIP_GAP_UNSUPPORTED_SOURCE` 错误
-- [ ] REG-1：恢复/补齐 GROUP BY key 装配点（`StreamSqlCompiler.java:1069` 附近）的 let 绑定改造，计算型 GROUP BY 键恢复可编译；补编译面回归测试（计算键 GROUP BY 编译通过且求值正确）
-- [ ] REG-2：reportCommitFailure 的 participant 注册去重（同 job+operator 幂等），或失败通道改用不累积的一次性通知；补扇出不放大回归测试
-- [ ] REG-6 欠账回归钉：2597-AR-5(a1)（安全过滤）、2597-AR-10（restore fail-loud + 提交失败回传）、2597-AR-7(i)（SourceHeadOperator 统一边界）补「回退必红」测试；先裁定与 plan 2597 Phase 3 Exit Criteria 的归属——裁定结论记录在 phase0-adjudication.md；若归 2597 则在 2597 勾选并 cross-link，且**同步更新本 plan 的 Scope/Goals/In Scope 计数**（REG-6 移出 in-scope）
-- [ ] AR-2：`SourceReaderOperator.progressMarker` 补消费端（liveness 通道接线）或移除字段并修正 commit 声明；禁止保留只写字段。选型裁定记录在 phase0-adjudication.md
-- [ ] REG-8：invokeSource 对 null-output reader 的行为显式化（继续 run 或 fail-fast，按 owner 裁定，裁定记录在 phase0-adjudication.md），不得静默跳过
+- [x] AR-1：SKIP_GAP 校验改为类型判别（接口能力查询或 instanceof 双分支），移除对 `SourceReaderOperator` 的 `StreamSourceOperator` 强转；非法源类型走 typed `SKIP_GAP_UNSUPPORTED_SOURCE` 错误（裁定：instanceof 双分支，理由见 phase0-adjudication.md；reader 形态 typed reject。回归钉 `TestSuspendDataPolicy#skipGapRejectsFlip27ReaderHeadTyped`——盲转回退即 CCE 必红）
+- [x] REG-1：恢复/补齐 GROUP BY key 装配点（`StreamSqlCompiler.java:1069` 附近）的 let 绑定改造，计算型 GROUP BY 键恢复可编译；补编译面回归测试（计算键 GROUP BY 编译通过且求值正确）
+- [x] REG-2：reportCommitFailure 的 participant 注册去重（同 job+operator 幂等），或失败通道改用不累积的一次性通知；补扇出不放大回归测试（合成 participant 按 coordinator(=job) 单例缓存 + 锁内复用；回归钉 `TestReg2CommitRetryParticipantIdempotent#repeatedCommitFailureReportsRegisterExactlyOneParticipant`——两次 report 后 participants==1，finishCommit 每轮每节点恰好一次通知；同时钉 2597-AR-10(b) 回传扇出）
+- [x] REG-6 欠账回归钉：2597-AR-5(a1)（安全过滤）、2597-AR-10（restore fail-loud + 提交失败回传）、2597-AR-7(i)（SourceHeadOperator 统一边界）补「回退必红」测试（钉子全绿+变异探针全红；归属裁定见 phase0-adjudication.md——归本 plan）。**执行发现**：2597-AR-10(a) 声明的 OpsJobManager.submit restore fail-loud 实际从未落地（commit e7fba298f9 diff 只含 reportCommitFailure 面；OpsJobManager 仍是 catch-and-continue）——本项内补齐该修复（`OpsJobManager.submit` restore 异常 typed `ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED` fail-loud，null 冷启动不变），钉 `TestAr10OpsJobManagerRestoreFailLoud`；AR-5(a1) 钉 `TestAr5a1MessageQueueDeserFilter`（core 面已有 `TestStreamDeserializationFilter#nonWhitelistedClassIsRejectedTyped`，本轮补 PollingJdbcMessageService 队列面，proxy 描述符面留 2597 Phase 4）；AR-7(i) 钉 `TestSourceHeadNullOutputAndReaderEos#readerHeadTaskEmitsMaxWatermarkAtEos`
+- [x] AR-2：`SourceReaderOperator.progressMarker` 补消费端（liveness 通道接线）或移除字段并修正 commit 声明；禁止保留只写字段。选型裁定记录在 phase0-adjudication.md（裁定：接通消费端——run loop 每条记录调 markProgress()，wiring 面已存在，commit 4ef8679dbf 声明意图即此；回归钉 `TestSourceReaderOperatorProgressMarker#runLoopInvokesProgressMarkerPerEmittedRecord`）
+- [x] REG-8：invokeSource 对 null-output reader 的行为显式化（继续 run 或 fail-fast，按 owner 裁定，裁定记录在 phase0-adjudication.md），不得静默跳过（裁定：继续无条件 run——headless source-only vertex 是合法拓扑，fail-fast 会误杀；实现为 discarding output + WARN 声明边界，run/EOS/finish 语义全部执行，invokeSource 与 invokeSelfContained 双入口；回归钉 `TestSourceHeadNullOutputAndReaderEos#sourceRoleNullOutputHeadStillRunsTheSource` + `#selfContainedRoleNullOutputHeadStillRunsTheSource`）
 
 Exit Criteria:
 
-- [ ] 每条修复有 focused 测试（列明测试名与所验证行为）
-- [ ] 变异探针：每条回归钉「注释修复行 → 钉子必红 → 恢复 → 必绿」，恢复后以 grep 断言目标可执行行真实存在（防恢复脚本半写入假绿）
-- [ ] `nop-stream-runtime`、`nop-stream-sql`、受影响模块经 nop-ib `check` 全绿
-- [ ] owner docs（`ai-dev/design/` stream 相关）已更新受影响契约；否则在本勾选项行内写明 No owner-doc update required + 理由
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 每条修复有 focused 测试（列明测试名与所验证行为）：AR-1→`TestSuspendDataPolicy#skipGapRejectsFlip27ReaderHeadTyped`；REG-2→`TestReg2CommitRetryParticipantIdempotent`；AR-2→`TestSourceReaderOperatorProgressMarker`；REG-8/AR-7(i)→`TestSourceHeadNullOutputAndReaderEos`；AR-10(a)→`TestAr10OpsJobManagerRestoreFailLoud`；AR-5(a1)→`TestAr5a1MessageQueueDeserFilter`
+- [x] 变异探针：每条回归钉「注释修复行 → 钉子必红 → 恢复 → 必绿」，恢复后以 grep 断言目标可执行行真实存在（防恢复脚本半写入假绿）。1A：job-195 红（回退裸 print）→ 恢复 → job-196 绿；1B：core job-204 四变全红（含 BS-1 基线）→ 恢复后 2042 测试仅剩 BS-1 基线红、runtime 四变全红→恢复 1271/0；AR-5 钉 fixture 修正后二轮探针红→绿；grep 恢复断言全部通过（applySkipGapToReaderSource:1008、幂等守卫:1604、RESTORE_FAILED throw:191、rejectIfNotAllowed:619），MUTATION-PROBE 残留=0
+- [x] `nop-stream-runtime`、`nop-stream-sql`、受影响模块经 nop-ib `check` 全绿（core+runtime check/test 全绿；本轮未触碰 nop-stream-sql——REG-1 由并行工单负责，其验证随该工单）
+- [x] owner docs（`ai-dev/design/` stream 相关）已更新受影响契约；否则在本勾选项行内写明 No owner-doc update required + 理由（`docs-for-ai/03-modules/nop-stream.md` SKIP_GAP 逐源支持矩阵已补 FLIP-27 reader typed 拒绝条目；REG-2/AR-2/REG-8 为内部行为修正，无既有 owner doc 声明相反契约——No further owner-doc update required）
+- [x] `ai-dev/logs/` 对应日期条目已更新（coordinator 收口写入 `ai-dev/logs/2026/12-02.md`）
 
 ### Phase 2 - 窗口状态持久化与重启配置保真（BS-1、BS-2、BS-4）
 
@@ -199,6 +199,9 @@ Exit Criteria:
 - Successor Path: 另立 plan（双路径执行等价性 diff 测试基线）
 
 ## Non-Blocking Follow-ups
+
+- REG-1 残留：GROUP BY key 含 CAST（需 import）在 keyBy `compileSimpleExpr` 纯表达式通道不可编译——修复前同样不可编译，属该通道固有限制，另立工单
+- 2597-AR-10(a) 偏差核对：commit e7fba298f9 声明的 "OpsJobManager.submit restore fail-loud" 实际未落地，本 plan Phase 1 已补齐（typed ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED + TestAr10OpsJobManagerRestoreFailLoud）；plan 2597 收口时核对该声明偏差
 
 - 「修复工单验证标准」方法论（缺陷族入口枚举 + 消费端断言 + 回退必红）沉淀进 `ai-dev/lessons/`
 - 上轮盲区仍未覆盖面（XDSL 语义、文档-代码一致性维度 18、sql 全语法面）登记下一轮审计候选

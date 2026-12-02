@@ -331,6 +331,66 @@ public class StreamTaskInvokable implements Invokable<Void> {
         return TaskRole.SELF_CONTAINED;
     }
 
+    /**
+     * REG-8 fix: a source head with no wired output (a source-only vertex, or a
+     * chain whose consumer is not output-wirable) still RUNS — the pre-fix
+     * {@code getOutput() != null} gate silently skipped the whole source run
+     * including EOS/finish. Instead of skipping, a discarding output is wired
+     * and the boundary is declared with a WARN: the source's run loop, terminal
+     * watermark and finish semantics all execute; its records are explicitly
+     * dropped because there is no consumer.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void wireDiscardingOutputIfHeadless(AbstractStreamOperator<?> head) {
+        if (head.getOutput() != null) {
+            return;
+        }
+        LOG.warn("Source head {} has no output wired — running with a DISCARDING output "
+                + "(records are dropped, but the run/EOS/finish semantics still execute; "
+                + "this is a declared boundary, not a silent skip)", head.getClass().getName());
+        head.setOutput((Output) DiscardingOutput.INSTANCE);
+    }
+
+    /** Shared no-op output for headless source heads (REG-8). */
+    private static final class DiscardingOutput implements Output<StreamRecord<Object>> {
+        static final DiscardingOutput INSTANCE = new DiscardingOutput();
+
+        @Override
+        public void collect(StreamRecord<Object> record) {
+            // no consumer wired: drop the record (declared by wireDiscardingOutputIfHeadless)
+        }
+
+        @Override
+        public <X> void collect(io.nop.stream.core.util.OutputTag<X> outputTag, StreamRecord<X> record) {
+            // no consumer wired: drop the side output
+        }
+
+        @Override
+        public void emitWatermark(io.nop.stream.core.streamrecord.watermark.Watermark mark) {
+            // absorbed
+        }
+
+        @Override
+        public void emitWatermarkStatus(io.nop.stream.core.streamrecord.watermark.WatermarkStatus status) {
+            // absorbed
+        }
+
+        @Override
+        public void emitLatencyMarker(io.nop.stream.core.streamrecord.LatencyMarker marker) {
+            // absorbed
+        }
+
+        @Override
+        public void emitBarrier(io.nop.stream.core.checkpoint.CheckpointBarrier barrier) {
+            // absorbed
+        }
+
+        @Override
+        public void close() {
+            // nothing to release
+        }
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void wireOperators() {
         chainInnerOperators();
@@ -882,17 +942,28 @@ public class StreamTaskInvokable implements Invokable<Void> {
             // AR-7(i): unified source-head dispatch (both source classes).
             if (head instanceof SourceHeadOperator) {
                 SourceHeadOperator<?> sourceOp = (SourceHeadOperator<?>) head;
-                if (sourceOp instanceof AbstractStreamOperator
-                        && ((AbstractStreamOperator<?>) sourceOp).getOutput() != null) {
-                    try {
-                        sourceOp.runSource();
-                    } catch (Exception e) {
-                        sourceError = e;
-                    }
-                    // Mark progress after source run returns (covers a source
-                    // that emits in batches and might otherwise look idle mid-run).
-                    markProgress();
+                // REG-8 fix: a headless source is run UNCONDITIONALLY (aligned
+                // with the pre-gate contract) — the pre-fix
+                // {@code getOutput() != null} gate silently skipped the whole
+                // run (runSource, EOS, finish), losing the source's records and
+                // its terminal state without a trace. With no consumer wired
+                // the records are explicitly discarded (logged, not silent);
+                // only a head that cannot accept an output at all fails fast.
+                if (!(sourceOp instanceof AbstractStreamOperator)) {
+                    throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                            "SOURCE task head " + head.getClass().getName()
+                                    + " is not an AbstractStreamOperator — the task cannot wire "
+                                    + "an output onto it; refusing to run it headlessly.");
                 }
+                wireDiscardingOutputIfHeadless((AbstractStreamOperator<?>) sourceOp);
+                try {
+                    sourceOp.runSource();
+                } catch (Exception e) {
+                    sourceError = e;
+                }
+                // Mark progress after source run returns (covers a source
+                // that emits in batches and might otherwise look idle mid-run).
+                markProgress();
             }
 
             // AR-7(ii) fix (2026-12-01 audit): EOS order is MAX_WATERMARK FIRST,
@@ -1074,21 +1145,28 @@ public class StreamTaskInvokable implements Invokable<Void> {
             // entirely: a bounded FLIP-27 source never fired tail windows).
             if (head instanceof SourceHeadOperator) {
                 SourceHeadOperator<?> sourceOp = (SourceHeadOperator<?>) head;
-                if (sourceOp instanceof AbstractStreamOperator
-                        && ((AbstractStreamOperator<?>) sourceOp).getOutput() != null) {
-                    try {
-                        sourceOp.runSource();
-                    } catch (Exception e) {
-                        sourceError = e;
-                    }
-                    markProgress();
-                    if (sourceError == null) {
-                        // AR-7(ii) fix: MAX_WATERMARK first (fires pending
-                        // event-time windows), then finish() (head-to-tail)
-                        // flushes the buffering sink last.
-                        sourceOp.emitMaxWatermark();
-                        operatorChain.finish();
-                    }
+                // REG-8 fix (same defect family as invokeSource): run the
+                // headless source unconditionally with an explicit discarding
+                // output — never silently skip the run (including EOS/finish).
+                if (!(sourceOp instanceof AbstractStreamOperator)) {
+                    throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                            "SELF_CONTAINED task head " + head.getClass().getName()
+                                    + " is not an AbstractStreamOperator — the task cannot wire "
+                                    + "an output onto it; refusing to run it headlessly.");
+                }
+                wireDiscardingOutputIfHeadless((AbstractStreamOperator<?>) sourceOp);
+                try {
+                    sourceOp.runSource();
+                } catch (Exception e) {
+                    sourceError = e;
+                }
+                markProgress();
+                if (sourceError == null) {
+                    // AR-7(ii) fix: MAX_WATERMARK first (fires pending
+                    // event-time windows), then finish() (head-to-tail)
+                    // flushes the buffering sink last.
+                    sourceOp.emitMaxWatermark();
+                    operatorChain.finish();
                 }
             }
         } finally {

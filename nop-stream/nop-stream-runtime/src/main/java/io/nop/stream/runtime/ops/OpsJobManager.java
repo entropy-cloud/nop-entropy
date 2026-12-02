@@ -11,6 +11,7 @@ import io.nop.stream.core.exceptions.StreamException;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_JOB_ID;
+import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_STATE;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_JOB_ALREADY_HOSTED;
 import io.nop.api.core.time.CoreMetrics;
@@ -176,17 +177,26 @@ public class OpsJobManager implements IOpsJobRegistry, AutoCloseable {
                     artifacts.getJobGraph().getGraphIRFingerprint());
         }
 
-        // durable resume: advance the id counter past the latest durable epoch
+        // durable resume: advance the id counter past the latest durable epoch.
+        // AR-10 fix: a restore failure (checksum mismatch / incompatible version /
+        // storage fault) fails the submission LOUDLY — "continuing fresh" on a
+        // poisoned durable state would recompute over state the operator believes
+        // is checkpointed (exactly-once breach) and the id counter would reset
+        // below the durable epochs. A null return (cold start, no durable state)
+        // remains the only legal no-restore path.
+        io.nop.stream.core.checkpoint.CompletedCheckpoint restored;
         try {
-            io.nop.stream.core.checkpoint.CompletedCheckpoint restored =
-                    checkpointCoordinator.restoreFromCheckpoint();
-            if (restored != null) {
-                checkpointCoordinator.advanceCheckpointIdCounterAfterRestore(restored.getCheckpointId());
-                LOG.info("OpsJobManager restored durable checkpoint {} for submitted job {}",
-                        restored.getCheckpointId(), jobId);
-            }
+            restored = checkpointCoordinator.restoreFromCheckpoint();
         } catch (Exception e) {
-            LOG.warn("OpsJobManager failed to restore checkpoint view for job {} — continuing fresh", jobId, e);
+            throw new StreamException(ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED, e)
+                    .param(ARG_JOB_ID, jobId)
+                    .param(ARG_DETAIL, "OpsJobManager submit for job " + jobId
+                            + " failed to restore the durable checkpoint view: " + e);
+        }
+        if (restored != null) {
+            checkpointCoordinator.advanceCheckpointIdCounterAfterRestore(restored.getCheckpointId());
+            LOG.info("OpsJobManager restored durable checkpoint {} for submitted job {}",
+                    restored.getCheckpointId(), jobId);
         }
 
         JobCoordinator coordinator = new JobCoordinator(

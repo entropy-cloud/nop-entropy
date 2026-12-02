@@ -129,6 +129,33 @@ class TestSuspendDataPolicy {
     }
 
     /**
+     * AR-1 regression pin (plan 2026-12-02 Phase 1): a FLIP-27
+     * {@code SourceReaderOperator} source head + SKIP_GAP resubmission must be
+     * rejected with the dedicated typed error — NOT a raw ClassCastException.
+     * Pre-fix the SKIP_GAP loop admitted the reader head through the
+     * instanceof guard and then unconditionally cast it to
+     * {@code StreamSourceOperator} (a parallel class with no
+     * {@code getSourceFunction}), so the resubmission died with a bare CCE.
+     */
+    @Test
+    void skipGapRejectsFlip27ReaderHeadTyped() {
+        CheckpointConfig config = baseConfig(SuspendDataPolicy.SKIP_GAP);
+        JobGraph jobGraph = buildReaderHeadJobGraph("skip-gap-reader-head",
+                new NoLatestSplitSource(), new ArrayList<>());
+
+        StreamException ex = assertThrows(StreamException.class,
+                () -> GraphModelCheckpointExecutor.executeWithCheckpoint(
+                        jobGraph, "skip-gap-reader-head", config));
+        assertEquals(ERR_STREAM_SKIP_GAP_UNSUPPORTED_SOURCE.getErrorCode(), ex.getErrorCode(),
+                "reader head must be rejected via the dedicated SKIP_GAP error code, got: " + ex);
+        assertTrue(!(ex.getCause() instanceof ClassCastException)
+                        && !String.valueOf(ex).contains("ClassCastException"),
+                "must be a typed rejection, not a raw ClassCastException: " + ex);
+        assertTrue(String.valueOf(ex).contains(NoLatestSplitSource.class.getName()),
+                "error must name the offending source descriptor: " + ex);
+    }
+
+    /**
      * The policy rides the CheckpointConfig construction surface (builder +
      * setter). It is deliberately NOT persisted in the manifest, so the config
      * is its only carrier.
@@ -200,6 +227,143 @@ class TestSuspendDataPolicy {
         JobGraph jobGraph = new JobGraph(name);
         jobGraph.addVertex(vertex);
         return jobGraph;
+    }
+
+    /**
+     * AR-1 pin harness: a job whose source head is the FLIP-27
+     * {@link SourceReaderOperator} (no {@code SourceFunction} anywhere in the
+     * chain). The SKIP_GAP validation must reach this head without a blind
+     * {@code StreamSourceOperator} cast.
+     */
+    private static JobGraph buildReaderHeadJobGraph(String name,
+                                                    io.nop.stream.core.source.Source<String, ? extends io.nop.stream.core.source.SourceSplit, ?> source,
+                                                    List<String> sink) {
+        io.nop.stream.core.operators.SourceReaderOperator<String> readerHead =
+                new io.nop.stream.core.operators.SourceReaderOperator<>(source, 0);
+        StreamSinkOperator<String> sinkOp = new StreamSinkOperator<>(sink::add);
+
+        OperatorChain chain = new OperatorChain(Arrays.asList(readerHead, sinkOp));
+        StreamTaskInvokable invokable = new StreamTaskInvokable(chain);
+        JobVertex vertex = new JobVertex("v1", "Chain", 1, Collections.singletonList(chain), invokable);
+
+        JobGraph jobGraph = new JobGraph(name);
+        jobGraph.addVertex(vertex);
+        return jobGraph;
+    }
+
+    /**
+     * A minimal FLIP-27 {@link io.nop.stream.core.source.Source} descriptor: no
+     * deterministic "latest" position, exactly the shape the SKIP_GAP contract
+     * must reject typed.
+     */
+    static final class NoLatestSplitSource
+            implements io.nop.stream.core.source.Source<String, io.nop.stream.core.source.SimpleSourceSplit, Void> {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public io.nop.stream.core.source.SplitEnumerator<io.nop.stream.core.source.SimpleSourceSplit, Void> createEnumerator() {
+            return new io.nop.stream.core.source.SplitEnumerator<io.nop.stream.core.source.SimpleSourceSplit, Void>() {
+                @Override
+                public void start(io.nop.stream.core.source.SplitEnumeratorContext<
+                        io.nop.stream.core.source.SimpleSourceSplit> context) {
+                }
+
+                @Override
+                public void addReader(int subtaskIndex) {
+                }
+
+                @Override
+                public void handleSplitRequest(int subtaskIndex, java.util.Optional<Throwable> reason) {
+                }
+
+                @Override
+                public void restoreState(Void state) {
+                }
+
+                @Override
+                public Void snapshotState(long checkpointId) {
+                    return null;
+                }
+
+                @Override
+                public void close() {
+                }
+            };
+        }
+
+        @Override
+        public io.nop.stream.core.source.SplitEnumerator<io.nop.stream.core.source.SimpleSourceSplit, Void> restoreEnumerator(
+                Void checkpointState) {
+            return createEnumerator();
+        }
+
+        @Override
+        public io.nop.stream.core.source.SourceReader<String, io.nop.stream.core.source.SimpleSourceSplit> createReader(
+                io.nop.stream.core.source.SourceReaderContext ctx) {
+            return new io.nop.stream.core.source.SourceReader<String, io.nop.stream.core.source.SimpleSourceSplit>() {
+                @Override
+                public void start() {
+                }
+
+                @Override
+                public void addSplits(List<io.nop.stream.core.source.SimpleSourceSplit> splits) {
+                }
+
+                @Override
+                public java.util.Optional<String> pollNext() {
+                    return java.util.Optional.empty();
+                }
+
+                @Override
+                public List<io.nop.stream.core.source.SimpleSourceSplit> snapshotState(long checkpointId) {
+                    return Collections.emptyList();
+                }
+
+                @Override
+                public void restoreState(List<io.nop.stream.core.source.SimpleSourceSplit> restored) {
+                }
+
+                @Override
+                public boolean isFinished() {
+                    return true;
+                }
+
+                @Override
+                public void close() {
+                }
+            };
+        }
+
+        @Override
+        public io.nop.stream.core.source.SimpleVersionedSerializer<Void> getEnumeratorStateSerializer() {
+            throw new UnsupportedOperationException("Void enumerator state needs no serializer");
+        }
+
+        @Override
+        public io.nop.stream.core.source.SimpleVersionedSerializer<io.nop.stream.core.source.SimpleSourceSplit> getSplitSerializer() {
+            return new io.nop.stream.core.source.SimpleVersionedSerializer<io.nop.stream.core.source.SimpleSourceSplit>() {
+                @Override
+                public int getVersion() {
+                    return 1;
+                }
+
+                @Override
+                public byte[] serialize(io.nop.stream.core.source.SimpleSourceSplit obj) {
+                    return obj.splitId().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                }
+
+                @Override
+                public io.nop.stream.core.source.SimpleSourceSplit deserialize(int version, byte[] bytes) {
+                    return new io.nop.stream.core.source.SimpleSourceSplit(
+                            new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+                }
+            };
+        }
+
+        @Override
+        public io.nop.stream.core.source.Boundedness getBoundedness() {
+            return io.nop.stream.core.source.Boundedness.BOUNDED;
+        }
     }
 
     /**

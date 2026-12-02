@@ -462,6 +462,21 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
      */
     private final AtomicBoolean recoveryPending = new AtomicBoolean(false);
 
+    /**
+     * REG-2 fix: the synthetic commit-retry participant registered by
+     * {@link #reportCommitFailure}. Created once per coordinator (i.e. per job)
+     * and reused for every subsequent failure report — the pre-fix path added a
+     * fresh anonymous participant per report; participants cannot be removed
+     * selectively, so each duplicate re-fanned-out
+     * {@code notifyCheckpointCompleteForJob} to the whole job on every later
+     * commit (linear fan-out amplification + participant leak until shutdown).
+     * Guarded by {@link #commitRetryParticipantLock} (reportCommitFailure may
+     * arrive concurrently from several TM RPC threads).
+     */
+    private io.nop.stream.core.checkpoint.participant.CheckpointParticipant remoteCommitRetryParticipant;
+
+    private final Object commitRetryParticipantLock = new Object();
+
     /** Cause captured by {@link #failJob(Throwable)}; null until FAILED. */
     private volatile Throwable jobFailureCause;
 
@@ -1554,7 +1569,9 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
      * same state machine the dispatch-level forwarder failure engages. The
      * synthetic participant re-fans-out {@code notifyCheckpointCompleteForJob}
      * to every assigned node (sink ledger/manifest idempotency makes the
-     * duplicate delivery safe).
+     * duplicate delivery safe). REG-2 fix: the participant is registered
+     * idempotently (one per job) — repeated failure reports no longer
+     * accumulate duplicate participants.
      */
     @Override
     public void reportCommitFailure(long checkpointId, String jobId, String vertexId,
@@ -1569,46 +1586,69 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
         LOG.error("Remote 2PC commit failure reported for job {} epoch {} (task {}/{}) — "
                 + "registering for commit retry: {}", jobId, checkpointId, vertexId,
                 subtaskIndex, error);
-        checkpointCoordinator.addParticipant(new io.nop.stream.core.checkpoint.participant.CheckpointParticipant() {
-            @Override
-            public io.nop.stream.core.checkpoint.TaskStateSnapshot saveState(long epochId) {
-                return new io.nop.stream.core.checkpoint.TaskStateSnapshot(
-                        new TaskLocation(jobId, "pipeline-0", "remote-commit-retry", 0), epochId);
-            }
+        ensureRemoteCommitRetryParticipant();
+    }
 
-            @Override
-            public void prepareCommit(long epochId) {
-                // No coordinator-side transaction (mirrors the forwarder).
+    /**
+     * REG-2 fix: registers the synthetic commit-retry participant exactly once
+     * per job. The first {@link #reportCommitFailure} creates it and adds it to
+     * the {@link CheckpointCoordinator}; every later report reuses the SAME
+     * instance (the retry state machine's {@code retryFailedCommits} invokes
+     * {@code finishCommit} once per registered participant per round, so a
+     * duplicate registration would multiply the whole-job fan-out by the number
+     * of failure reports — and participants are only cleared on shutdown, so
+     * the duplicates would also leak).
+     */
+    private void ensureRemoteCommitRetryParticipant() {
+        synchronized (commitRetryParticipantLock) {
+            if (remoteCommitRetryParticipant != null) {
+                return;
             }
-
-            @Override
-            public void finishCommit(long epochId, boolean success) throws Exception {
-                if (!success) {
-                    return;
-                }
-                long epoch = fencingEpoch.get();
-                for (Map.Entry<String, List<TaskAssignment>> entry : taskAssignmentMap.entrySet()) {
-                    for (TaskAssignment ta : entry.getValue()) {
-                        IStreamTaskRpcService rpc = taskRpcServices.get(ta.getNodeId());
-                        if (rpc == null) {
-                            continue;
+            io.nop.stream.core.checkpoint.participant.CheckpointParticipant participant =
+                    new io.nop.stream.core.checkpoint.participant.CheckpointParticipant() {
+                        @Override
+                        public io.nop.stream.core.checkpoint.TaskStateSnapshot saveState(long epochId) {
+                            return new io.nop.stream.core.checkpoint.TaskStateSnapshot(
+                                    new TaskLocation(jobId, "pipeline-0", "remote-commit-retry", 0), epochId);
                         }
-                        try {
-                            rpc.notifyCheckpointCompleteForJob(jobId, epochId, epoch);
-                        } catch (Exception e) {
-                            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
-                                    "Remote commit retry failed for node " + ta.getNodeId()
-                                            + " epoch " + epochId + ": " + e);
-                        }
-                    }
-                }
-            }
 
-            @Override
-            public void restoreFromEpoch(long epochId, io.nop.stream.core.checkpoint.TaskStateSnapshot state) {
-                // Nothing to restore coordinator-side (mirrors the forwarder).
-            }
-        });
+                        @Override
+                        public void prepareCommit(long epochId) {
+                            // No coordinator-side transaction (mirrors the forwarder).
+                        }
+
+                        @Override
+                        public void finishCommit(long epochId, boolean success) throws Exception {
+                            if (!success) {
+                                return;
+                            }
+                            long epoch = fencingEpoch.get();
+                            for (Map.Entry<String, List<TaskAssignment>> entry : taskAssignmentMap.entrySet()) {
+                                for (TaskAssignment ta : entry.getValue()) {
+                                    IStreamTaskRpcService rpc = taskRpcServices.get(ta.getNodeId());
+                                    if (rpc == null) {
+                                        continue;
+                                    }
+                                    try {
+                                        rpc.notifyCheckpointCompleteForJob(jobId, epochId, epoch);
+                                    } catch (Exception e) {
+                                        throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                                                "Remote commit retry failed for node " + ta.getNodeId()
+                                                        + " epoch " + epochId + ": " + e);
+                                    }
+                                }
+                            }
+                        }
+
+                        @Override
+                        public void restoreFromEpoch(long epochId,
+                                                     io.nop.stream.core.checkpoint.TaskStateSnapshot state) {
+                            // Nothing to restore coordinator-side (mirrors the forwarder).
+                        }
+                    };
+            remoteCommitRetryParticipant = participant;
+            checkpointCoordinator.addParticipant(participant);
+        }
     }
 
     // ==================== Failure Detection & Recovery ====================

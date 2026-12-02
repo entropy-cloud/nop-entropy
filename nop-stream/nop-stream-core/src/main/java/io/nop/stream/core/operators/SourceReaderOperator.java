@@ -176,6 +176,22 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT>
 
     private volatile Runnable progressMarker;
 
+    /**
+     * AR-2 fix: invokes the wired progress marker (if any) so the owning
+     * {@code StreamTaskInvokable}'s {@code lastProgressTime} tracks every
+     * record this reader emits — mirroring
+     * {@link StreamSourceOperator}'s per-record {@code markProgress()} in its
+     * SourceContext. Pre-fix the marker was wired but never invoked
+     * (write-only field), so a FLIP-27 source emitting records looked idle on
+     * the liveness channel between heartbeats.
+     */
+    private void markProgress() {
+        Runnable m = this.progressMarker;
+        if (m != null) {
+            m.run();
+        }
+    }
+
     public void setRecordCounter(java.util.function.LongConsumer recordCounter) {
         this.recordCounter = recordCounter;
     }
@@ -384,6 +400,9 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT>
             }
 
             if (next != null && next.isPresent()) {
+                // AR-2 fix: per-record liveness marker (consumes the wired
+                // progressMarker — mirrors StreamSourceOperator.collect()).
+                markProgress();
                 // Item 16 (P-REQ-1 io layer): count source-side consumption.
                 if (recordCounter != null) {
                     recordCounter.accept(1L);

@@ -970,6 +970,10 @@ public class GraphModelCheckpointExecutor {
      *             seek — SKIP_GAP has no effect on it (its own recovery
      *             semantics apply). This boundary is declared, not silently
      *             swallowed: it is logged per source.</li>
+     *         <li>A FLIP-27 {@code SourceReaderOperator} head (AR-1 fix: the
+     *             reader shape has no {@code SourceFunction} to inspect and no
+     *             deterministic "latest" position) is rejected with the same
+     *             typed {@code ERR_STREAM_SKIP_GAP_UNSUPPORTED_SOURCE}.</li>
      *       </ul></li>
      * </ul>
      *
@@ -993,32 +997,69 @@ public class GraphModelCheckpointExecutor {
                 // AR-7(i): SourceReaderOperator counts as a source head too —
                 // SKIP_GAP must be validated against it, not silently skipped
                 // (typed contract: unsupported source ⇒ SKIP_GAP_UNSUPPORTED_SOURCE).
-                if (!(op instanceof StreamSourceOperator) && !(op instanceof SourceReaderOperator)) {
-                    continue;
-                }
-                SourceFunction<?> sourceFunction = ((StreamSourceOperator<?>) op).getSourceFunction();
-                if (sourceFunction instanceof CollectionReplayableSource) {
-                    CollectionReplayableSource<?> collection =
-                            (CollectionReplayableSource<?>) sourceFunction;
-                    long latest = collection.size();
-                    ((ReplayableSourceFunction<?>) sourceFunction).seek(latest);
-                    LOG.info("SuspendDataPolicy SKIP_GAP: collection source seeked to latest position {} "
-                            + "(downtime data before this position will not be replayed)", latest);
-                } else if (sourceFunction instanceof ReplayableSourceFunction) {
-                    throw new StreamException(ERR_STREAM_SKIP_GAP_UNSUPPORTED_SOURCE)
-                            .param(ARG_CLASS_NAME, sourceFunction.getClass().getName())
-                            .param(ARG_DETAIL, "suspendDataPolicy=SKIP_GAP requires a source with a "
-                                    + "deterministic latest position; only CollectionReplayableSource is "
-                                    + "supported — this source has no 'latest' semantics, so the engine "
-                                    + "refuses to guess what to skip. Use suspendDataPolicy=REPLAY_GAP "
-                                    + "for this source.");
-                } else {
-                    LOG.info("SuspendDataPolicy SKIP_GAP: source {} is not replayable — no offset to "
-                                    + "seek, policy has no effect on it (its own recovery semantics apply)",
-                            sourceFunction == null ? "null" : sourceFunction.getClass().getName());
+                // AR-1 fix: the two source-head shapes are unrelated types with
+                // disjoint capability surfaces (SourceFunction hierarchy vs the
+                // FLIP-27 Source descriptor) — dispatch by operator type instead
+                // of blind-casting every admitted head to StreamSourceOperator
+                // (pre-fix: reader head + SKIP_GAP resubmission ⇒ raw CCE).
+                if (op instanceof StreamSourceOperator) {
+                    applySkipGapToSourceFunction((StreamSourceOperator<?>) op);
+                } else if (op instanceof SourceReaderOperator) {
+                    applySkipGapToReaderSource((SourceReaderOperator<?>) op);
                 }
             }
         }
+    }
+
+    /**
+     * AR-1: SKIP_GAP for the legacy {@link StreamSourceOperator} head. The
+     * SourceFunction capability hierarchy decides: collection-replayable
+     * sources are seeked to {@code size()}; replayable-but-positionless
+     * sources are rejected typed; anything else has no offset to seek — the
+     * policy has no declared effect (logged, per the method contract).
+     */
+    private static void applySkipGapToSourceFunction(StreamSourceOperator<?> op) {
+        SourceFunction<?> sourceFunction = op.getSourceFunction();
+        if (sourceFunction instanceof CollectionReplayableSource) {
+            CollectionReplayableSource<?> collection =
+                    (CollectionReplayableSource<?>) sourceFunction;
+            long latest = collection.size();
+            ((ReplayableSourceFunction<?>) sourceFunction).seek(latest);
+            LOG.info("SuspendDataPolicy SKIP_GAP: collection source seeked to latest position {} "
+                    + "(downtime data before this position will not be replayed)", latest);
+        } else if (sourceFunction instanceof ReplayableSourceFunction) {
+            throw new StreamException(ERR_STREAM_SKIP_GAP_UNSUPPORTED_SOURCE)
+                    .param(ARG_CLASS_NAME, sourceFunction.getClass().getName())
+                    .param(ARG_DETAIL, "suspendDataPolicy=SKIP_GAP requires a source with a "
+                            + "deterministic latest position; only CollectionReplayableSource is "
+                            + "supported — this source has no 'latest' semantics, so the engine "
+                            + "refuses to guess what to skip. Use suspendDataPolicy=REPLAY_GAP "
+                            + "for this source.");
+        } else {
+            LOG.info("SuspendDataPolicy SKIP_GAP: source {} is not replayable — no offset to "
+                            + "seek, policy has no effect on it (its own recovery semantics apply)",
+                    sourceFunction == null ? "null" : sourceFunction.getClass().getName());
+        }
+    }
+
+    /**
+     * AR-1: SKIP_GAP for the FLIP-27 {@link SourceReaderOperator} head. A
+     * Source descriptor has no deterministic "latest" position (splits are
+     * enumerated dynamically and there is no seekable monotonically-sized
+     * collection), so the engine does not guess — the head is rejected typed
+     * with {@code ERR_STREAM_SKIP_GAP_UNSUPPORTED_SOURCE}, same contract as the
+     * replayable-but-positionless SourceFunction branch above. Use
+     * {@code suspendDataPolicy=REPLAY_GAP} for FLIP-27 sources.
+     */
+    private static void applySkipGapToReaderSource(SourceReaderOperator<?> op) {
+        Object source = op.getSource();
+        throw new StreamException(ERR_STREAM_SKIP_GAP_UNSUPPORTED_SOURCE)
+                .param(ARG_CLASS_NAME,
+                        source == null ? "null" : source.getClass().getName())
+                .param(ARG_DETAIL, "suspendDataPolicy=SKIP_GAP is not supported for the FLIP-27 "
+                        + "SourceReader path: a Source descriptor has no deterministic 'latest' "
+                        + "position to seek to, so the engine refuses to guess what to skip. "
+                        + "Use suspendDataPolicy=REPLAY_GAP for this source.");
     }
 
     private static void restoreFromCheckpoint(

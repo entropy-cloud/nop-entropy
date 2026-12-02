@@ -1066,8 +1066,14 @@ public final class StreamSqlCompiler {
                         + "the reserved names are window_start/window_end)");
             }
             grouped.keySqlTexts.add(text);
-            grouped.keyXplExprs.add(new SqlScalarXplPrinter(singleInputResolver(), null)
-                    .print(item.getExpr()));
+            // REG-1 fix: the keyBy keyExpr is compiled at runtime via
+            // compileSimpleExpr (IrStreamLauncher.compileKeySelector), which rejects
+            // `let`/`import` statements — so the printer's __eN temps are inlined
+            // into a self-contained pure expression instead of being drained as
+            // let-bindings (the WHERE/HAVING assembly contract).
+            SqlScalarXplPrinter keyPrinter = new SqlScalarXplPrinter(singleInputResolver(), null);
+            grouped.keyXplExprs.add(
+                    keyPrinter.drainBindingsInline(keyPrinter.print(item.getExpr())));
         }
         if (window != null) {
             // WI26: unified pseudo-table window spec (size for tumbling/hop, gap for

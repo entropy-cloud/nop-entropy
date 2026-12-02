@@ -105,7 +105,7 @@ public final class SqlScalarXplPrinter {
     /** Binds {@code code} once to a temp local and returns the local's name. */
     private String bind(String code) {
         String name = "__e" + (tempCounter++);
-        bindings.add("let " + name + " = " + code + ";");
+        bindings.add(code);
         return name;
     }
 
@@ -119,11 +119,45 @@ public final class SqlScalarXplPrinter {
             return "";
         }
         StringBuilder sb = new StringBuilder();
-        for (String b : bindings) {
-            sb.append(b).append('\n');
+        for (int i = 0; i < bindings.size(); i++) {
+            sb.append("let __e").append(i).append(" = ").append(bindings.get(i)).append(";\n");
         }
         bindings.clear();
         return sb.toString();
+    }
+
+    /**
+     * REG-1 fix: inlines the accumulated {@code let} bindings into {@code body} and
+     * returns a self-contained <em>pure expression</em> — no {@code let}/{@code import}
+     * statements. Required by assembly points whose text is compiled via
+     * {@code compileSimpleExpr} (keyBy keyExpr), which rejects statement-level bindings.
+     * Bindings are emitted in dependency order (a binding's code only references lower
+     * temp indices), so one ascending substitution pass fully expands every temp.
+     * Note: three-valued guards reference each operand twice, so inlining duplicates
+     * operand text per guard level — acceptable for the shallow key expressions this
+     * path serves (deep WHERE/HAVING chains keep using {@link #drainBindings()}).
+     */
+    public String drainBindingsInline(String body) {
+        if (bindings.isEmpty()) {
+            return body;
+        }
+        List<String> codes = new java.util.ArrayList<>(bindings);
+        bindings.clear();
+        String out = body;
+        for (int i = 0; i < codes.size(); i++) {
+            String code = codes.get(i);
+            for (int j = 0; j < i; j++) {
+                code = replaceTemp(code, j, codes.get(j));
+            }
+            codes.set(i, code);
+            out = replaceTemp(out, i, code);
+        }
+        return out;
+    }
+
+    private static String replaceTemp(String text, int index, String code) {
+        return text.replaceAll("\\b__e" + index + "\\b",
+                java.util.regex.Matcher.quoteReplacement("(" + code + ")"));
     }
 
     public void printTo(SqlExpr expr, StringBuilder sb) {
