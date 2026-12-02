@@ -562,4 +562,68 @@ public class TestFileTwoPhaseCommitSink {
         assertTrue(String.valueOf(e.getParam("detail")).contains("fresh-run final-file collision"),
                 () -> "fresh-run final-file collision must fail loud: " + e.getParam("detail"));
     }
+
+    // ---- BS-3: atomic-rename capability probe at checkConnection ----
+
+    /** Instrumented subclass counting probe invocations (mutation-probe seam). */
+    private static final class ProbeCountingSink extends FileTwoPhaseCommitSink<String> {
+        int probeCalls;
+
+        ProbeCountingSink(String outputDir, java.nio.charset.Charset cs) {
+            super(outputDir, cs);
+        }
+
+        @Override
+        boolean probeAtomicRenameSupport() {
+            probeCalls++;
+            return super.probeAtomicRenameSupport();
+        }
+    }
+
+    @Test
+    void checkConnectionRunsAtomicRenameProbeOnceAndLeavesNoResidue() throws Exception {
+        ProbeCountingSink probed = new ProbeCountingSink(outputDir.toString(), StandardCharsets.UTF_8);
+        probed.beginTransaction();
+        probed.checkConnection();
+        assertTrue(probed.probeCalls >= 1,
+                "BS-3: checkConnection must invoke the atomic-rename probe (mutation pin: removing the probe call turns this red)");
+        // probe temp/target files must be cleaned up
+        try (var stream = Files.newDirectoryStream(outputDir, "*atomic-rename-probe*")) {
+            for (Path p : stream) {
+                assertFalse(Files.exists(p), "probe residue must be cleaned: " + p);
+            }
+        }
+        probed.checkConnection();
+        assertTrue(probed.probeCalls >= 2, "probe must run on every checkConnection (left-shifted fail-fast)");
+    }
+
+    @Test
+    void checkConnectionFailsFastTypedWhenAtomicMoveUnsupportedAndCleansTempFile() throws Exception {
+        FileTwoPhaseCommitSink<String> unsupportedFsSink = new FileTwoPhaseCommitSink<>(
+                outputDir.toString(), StandardCharsets.UTF_8) {
+            @Override
+            void atomicMoveProbeFile(Path source, Path target) throws java.io.IOException {
+                throw new java.nio.file.AtomicMoveNotSupportedException(
+                        source.toString(), target.toString(), "simulated non-atomic mount");
+            }
+        };
+        StreamException ex = assertThrows(StreamException.class, unsupportedFsSink::checkConnection,
+                "BS-3: unsupported atomic rename must fail fast at checkConnection");
+        assertTrue(String.valueOf(ex.getParam("detail")).contains("atomic rename"),
+                () -> "detail must explain atomic rename requirement: " + ex.getParam("detail"));
+        assertInstanceOf(java.nio.file.AtomicMoveNotSupportedException.class, ex.getCause());
+        // Temp probe file must still be cleaned up in finally
+        try (var stream = Files.newDirectoryStream(outputDir, "*atomic-rename-probe*")) {
+            for (Path p : stream) {
+                assertFalse(Files.exists(p), "probe temp file must be cleaned on failure: " + p);
+            }
+        }
+    }
+
+    @Test
+    void checkConnectionSucceedsRepeatedly() throws Exception {
+        // idempotent: probing twice on the same sink/dir must both pass
+        sink.checkConnection();
+        sink.checkConnection();
+    }
 }

@@ -174,8 +174,9 @@ public class AvroWireFormat implements AutoCloseable {
 
     /** Subject-missing carve-out detection: the registry answered 404 for the subject's latest version. */
     private static boolean isSubjectMissing(StreamAvroException e) {
-        String message = e.getMessage();
-        return message != null && message.contains("HTTP 404");
+        // BS-6: branch on the STRUCTURED status code (no message string matching);
+        // the message is still the human-readable surface.
+        return e.getStatusCode() == 404;
     }
 
     // ==================== connector injection factories ====================

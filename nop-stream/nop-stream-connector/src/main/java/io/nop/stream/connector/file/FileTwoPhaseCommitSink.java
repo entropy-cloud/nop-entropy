@@ -86,6 +86,7 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
 
     private static final String TEMP_SUFFIX = ".tmp";
     private static final String MANIFEST_FILE = "manifest.properties";
+    private static final String ATOMIC_RENAME_PROBE = ".atomic-rename-probe";
     private static final String LINE_SEPARATOR = System.lineSeparator();
     /**
      * C3-002: default retention epoch window = SSOT defaults projected through the
@@ -906,6 +907,12 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
      * created the output directory (the job's own write target — an idempotent
      * expected object, explicitly exempt from the residue red line). The probe writes
      * no data and no epoch final file (D3-⑥).
+     *
+     * <p>BS-3 fix (2026-12-02 audit): also probes the target filesystem's atomic
+     * rename capability ONCE here (left-shifted fail-fast) instead of letting
+     * every {@code commit()} discover a non-atomic-rename mount (e.g. some NFS
+     * configurations) as a per-epoch typed failure loop. The probe writes and
+     * removes one hidden temp file only.
      */
     @Override
     public void checkConnection() throws Exception {
@@ -913,8 +920,50 @@ public class FileTwoPhaseCommitSink<IN> extends TwoPhaseCommitSinkFunction<IN>
             throw new StreamException(ERR_STREAM_CHECKPOINT_ERROR)
                     .param(ARG_DETAIL, "Output directory missing after construction: " + outputDir);
         }
+        probeAtomicRenameSupport();
         beginTransaction();
         rollback();
+    }
+
+    /**
+     * BS-3: one-shot atomic-rename capability probe against the output directory's
+     * filesystem. Writes {@code .atomic-rename-probe[.sK].tmp}, renames it with
+     * {@code ATOMIC_MOVE}, then deletes the probe target. {@code AtomicMoveNotSupportedException}
+     * (or any rename failure) fails fast with a typed error at connection-check
+     * time; the commit loop never sees a broken rename contract.
+     *
+     * @return {@code true} after a successful atomic-move probe (visible for test
+     *         instrumentation via the {@code [test]} visibility subclass seam)
+     */
+    boolean probeAtomicRenameSupport() {
+        Path probeSource = outputDirPath.resolve(ATOMIC_RENAME_PROBE + subtaskSuffix(subtaskIndex) + TEMP_SUFFIX);
+        Path probeTarget = outputDirPath.resolve(ATOMIC_RENAME_PROBE + subtaskSuffix(subtaskIndex) + ".moved");
+        try {
+            Files.writeString(probeSource, "probe", charset());
+            atomicMoveProbeFile(probeSource, probeTarget);
+        } catch (IOException e) {
+            throw new StreamException(ERR_STREAM_CHECKPOINT_ERROR, e)
+                    .param(ARG_DETAIL, "Output filesystem does not support atomic rename (required by the "
+                            + "exactly-once file-2pc commit contract): " + outputDirPath
+                            + " — checkConnection fails fast instead of failing every commit");
+        } finally {
+            try {
+                Files.deleteIfExists(probeTarget);
+            } catch (IOException ignored) {
+                // best effort
+            }
+            try {
+                Files.deleteIfExists(probeSource);
+            } catch (IOException ignored) {
+                // best effort
+            }
+        }
+        return true;
+    }
+
+    /** Package-private seam for testing AtomicMoveNotSupportedException handling in checkConnection(). */
+    void atomicMoveProbeFile(Path source, Path target) throws IOException {
+        Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
     }
 
     // ---- Manifest management ----

@@ -292,7 +292,8 @@ public class TestRocksDBStateBackendE2E {
         keyedBackend.close();
 
         // Verify SST files exist on disk (off-heap storage proof)
-        File dbDir = new File(dbPath);
+        String effectiveDbPath = ((io.nop.stream.rocksdb.RocksDBKeyedStateBackend<?>) keyedBackend).getDbPath();
+        File dbDir = new File(effectiveDbPath);
         long sstTotalSize = 0;
         File[] sstFiles = dbDir.listFiles((dir, name) -> name.endsWith(".sst"));
         if (sstFiles != null) {

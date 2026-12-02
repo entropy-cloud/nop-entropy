@@ -7,24 +7,28 @@
  */
 package io.nop.stream.runtime.cluster;
 
-import io.nop.api.core.time.CoreMetrics;
-import java.sql.Timestamp;
-import java.util.function.Function;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import io.nop.api.core.annotations.core.Internal;
 import io.nop.api.core.annotations.txn.TransactionPropagation;
 import io.nop.api.core.config.AppConfig;
+import io.nop.api.core.exceptions.NopException;
+import io.nop.api.core.time.CoreMetrics;
 import io.nop.cluster.elector.AbstractPollingLeaderElector;
 import io.nop.cluster.elector.LeaderEpoch;
 import io.nop.core.lang.sql.SQL;
+import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.dao.jdbc.UpsertStatements;
 import io.nop.dataset.IDataRow;
 import io.nop.dataset.IDataSet;
 import io.nop.stream.core.exceptions.StreamException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.sql.Timestamp;
+import java.util.function.Function;
+
+import static io.nop.dao.DaoErrors.ERR_SQL_DUPLICATE_KEY;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_ATTEMPTS;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_LEADER_EPOCH_ALLOC_FAILED;
@@ -408,42 +412,58 @@ public class JdbcLeaderElector extends AbstractPollingLeaderElector {
     }
 
     private void advanceCounterPast(long grantedEpoch) {
-        try {
-            ensureEpochCounterTable();
-            SQL sql = SQL.begin().name("advanceEpochCounter").querySpace(querySpace)
-                    .sql("UPDATE " + epochCounterTable + " SET next_epoch = ? "
-                                    + "WHERE cluster_id = ? AND next_epoch < ?",
-                            grantedEpoch + 1, getClusterId(), grantedEpoch + 1)
+        ensureEpochCounterTable();
+        SQL sql = SQL.begin().name("advanceEpochCounter").querySpace(querySpace)
+                .sql("UPDATE " + epochCounterTable + " SET next_epoch = ? "
+                                + "WHERE cluster_id = ? AND next_epoch < ?",
+                        grantedEpoch + 1, getClusterId(), grantedEpoch + 1)
+                .end();
+        long affected = jdbcTemplate.executeUpdate(sql);
+        if (affected == 0) {
+            // AR-12 fix (2026-12-01 audit): a 0-row UPDATE is ambiguous —
+            // either the counter already leads (fine) or the counter ROW is
+            // missing (legacy upgrade path: lease rows exist, counter row
+            // never seeded). In the missing-row case a later lease-row loss
+            // re-granted historical epochs (fencing rollback). Seed the row
+            // ahead of the granted epoch; only a duplicate-key conflict with a
+            // concurrent seeder is benign (AR-7/REG-10): any other failure must
+            // WARN and propagate instead of being swallowed at DEBUG.
+            SQL seed = SQL.begin().name("seedEpochCounter").querySpace(querySpace)
+                    .sql("INSERT INTO " + epochCounterTable
+                                    + " (cluster_id, next_epoch) VALUES (?,?)",
+                            getClusterId(), grantedEpoch + 1)
                     .end();
-            long affected = jdbcTemplate.executeUpdate(sql);
-            if (affected == 0) {
-                // AR-12 fix (2026-12-01 audit): a 0-row UPDATE is ambiguous —
-                // either the counter already leads (fine) or the counter ROW is
-                // missing (legacy upgrade path: lease rows exist, counter row
-                // never seeded). In the missing-row case a later lease-row loss
-                // re-granted historical epochs (fencing rollback). Seed the row
-                // ahead of the granted epoch; duplicate-key with a concurrent
-                // seeder is benign (their seed re-syncs from the same lease
-                // history via allocateNextEpoch's retry loop).
-                SQL seed = SQL.begin().name("seedEpochCounter").querySpace(querySpace)
-                        .sql("INSERT INTO " + epochCounterTable
-                                        + " (cluster_id, next_epoch) VALUES (?,?)",
-                                getClusterId(), grantedEpoch + 1)
-                        .end();
-                try {
-                    jdbcTemplate.executeUpdate(seed);
-                } catch (Exception dup) {
+            try {
+                jdbcTemplate.executeUpdate(seed);
+            } catch (Exception dup) {
+                if (isDuplicateKeyFailure(dup)) {
                     LOG.debug("nop.stream.leader-elector.advance-counter-seed-dup: clusterId={}",
                             getClusterId());
+                } else {
+                    LOG.warn("nop.stream.leader-elector.advance-counter-seed-fail: clusterId={} grantedEpoch={}",
+                            getClusterId(), grantedEpoch, dup);
+                    throw dup;
                 }
             }
-        } catch (Exception e) {
-            // Observable WARN, not fatal: the lease row was already won. A missed
-            // sync only matters if the lease row is later deleted while the
-            // counter still lags, and the next successful grant re-syncs.
-            LOG.warn("nop.stream.leader-elector.advance-counter-fail: clusterId={} grantedEpoch={}",
-                    getClusterId(), grantedEpoch, e);
         }
+    }
+
+    private boolean isDuplicateKeyFailure(Throwable e) {
+        Throwable cur = e;
+        while (cur != null) {
+            if (cur instanceof NopException
+                    && ERR_SQL_DUPLICATE_KEY.getErrorCode().equals(((NopException) cur).getErrorCode())) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        IDialect dialect = null;
+        try {
+            dialect = jdbcTemplate.getDialectForQuerySpace(querySpace);
+        } catch (Exception ignored) {
+            // Fall back to dialect-independent SQLState/vendor-code classification.
+        }
+        return UpsertStatements.isDuplicateKeyException(dialect, e);
     }
 
     private Long readEpochCounter() {
@@ -480,7 +500,15 @@ public class JdbcLeaderElector extends AbstractPollingLeaderElector {
         // CC-15: the takeover grant stays the optimistic old+1 lease-row UPDATE,
         // but the counter row must not lag behind the granted epoch — otherwise
         // a later lease-row deletion could re-grant this value from the counter.
-        advanceCounterPast(nextEpoch);
+        try {
+            advanceCounterPast(nextEpoch);
+        } catch (Exception e) {
+            // Observable WARN, not fatal: the lease row was already won. A missed
+            // sync only matters if the lease row is later deleted while the
+            // counter still lags, and the next successful grant re-syncs.
+            LOG.warn("nop.stream.leader-elector.advance-counter-fail: clusterId={} grantedEpoch={}",
+                    getClusterId(), nextEpoch, e);
+        }
         LeaderEpoch leaderEpoch = new LeaderEpoch(getHostId(), nextEpoch, new Timestamp(expireAt));
         onBecomeLeader(leaderEpoch);
         onElectionCompleted(leaderEpoch);

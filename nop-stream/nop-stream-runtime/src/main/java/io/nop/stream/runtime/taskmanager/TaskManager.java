@@ -509,6 +509,7 @@ public class TaskManager implements IStreamTaskRpcService {
         }
         runningTasks.clear();
         completedTasks.clear();
+        jobFencingEpochs.clear();
 
         // CC-17 (plan 2435): terminal-report executor closes LAST — after the
         // task threads are cancelled — so dying tasks' terminal reports still
@@ -681,7 +682,10 @@ public class TaskManager implements IStreamTaskRpcService {
     public void receiveAssignment(TaskAssignment assignment) {
         if (!running) {
             LOG.warn("TaskManager {} not running, rejecting assignment", nodeId);
-            reportAssignmentFailure(assignment, currentFencingEpoch.get(),
+            // REG-7 fix: report the job's scoped epoch (falling back to global
+            // when the job has no dedicated namespace), matching the gate below.
+            long reportedEpoch = epochScopeFor(assignment != null ? assignment.getJobId() : null).get();
+            reportAssignmentFailure(assignment, reportedEpoch,
                     new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
                             "TaskManager " + nodeId + " not running"));
             return;
@@ -1471,6 +1475,25 @@ public class TaskManager implements IStreamTaskRpcService {
             LOG.info("Fencing epoch updated for job {} from {} to {}. Canceling stale tasks.", jobId, current, fencingEpoch);
             cancelStaleTasksInScope(jobId, fencingEpoch);
         }
+    }
+
+    @Override
+    public void releaseJobFencingScope(String jobId, long fencingEpoch) {
+        if (jobId == null) {
+            return;
+        }
+        // AR-8 fix: reclaim the per-job fencing namespace on job completion/stop.
+        // Fenced against stale coordinators: an older epoch cannot evict a newer
+        // generation's namespace.
+        jobFencingEpochs.computeIfPresent(jobId, (id, current) -> {
+            if (fencingEpoch < current.get()) {
+                LOG.debug("Ignoring stale releaseJobFencingScope for job {} (epoch {} < current {})",
+                        jobId, fencingEpoch, current.get());
+                return current;
+            }
+            LOG.debug("Reclaimed fencing epoch namespace for job {} at epoch {}", jobId, fencingEpoch);
+            return null;
+        });
     }
 
     public void updateFencingToken(long fencingEpoch) {

@@ -567,6 +567,7 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT>
      * and the source is still running, the barrier is delivered as a control mail that
      * runs snapshotState + emitBarrier on the task thread at the next poll boundary.
      */
+    @Override
     public boolean offerBarrier(CheckpointBarrier barrier) {
         if (finished) {
             try {

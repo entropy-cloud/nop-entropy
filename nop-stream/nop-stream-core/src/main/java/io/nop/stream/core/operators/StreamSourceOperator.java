@@ -182,6 +182,7 @@ public class StreamSourceOperator<OUT> extends AbstractStreamOperator<OUT>
      * @return true if the barrier was accepted (always true; overlap is guarded at the
      *         {@link io.nop.stream.core.execution.CheckpointBarrierTracker} level)
      */
+    @Override
     public boolean offerBarrier(CheckpointBarrier barrier) {
         if (finished) {
             // Finished-source final-checkpoint exception: inject directly on the
@@ -406,6 +407,19 @@ public class StreamSourceOperator<OUT> extends AbstractStreamOperator<OUT>
             sourceFunction.cancel();
         } catch (Exception e) {
             LOG.warn("Error cancelling source function during close", e);
+        }
+        // BS-6 (WI18 host close-chain): the operator layer is the minimal common
+        // close point — every function-backed source (connector factories wrap
+        // AvroWireFormat/registry-client closures into valueDeserializer) funnels
+        // through here, whereas injection surfaces stay per-connector. AutoCloseable
+        // function closures (wire format + JDK HttpClient) are released at task
+        // teardown; failures are WARN-contained and never mask cancel/close errors.
+        if (sourceFunction instanceof AutoCloseable) {
+            try {
+                ((AutoCloseable) sourceFunction).close();
+            } catch (Exception e) {
+                LOG.warn("Error closing AutoCloseable source function during close", e);
+            }
         }
     }
 

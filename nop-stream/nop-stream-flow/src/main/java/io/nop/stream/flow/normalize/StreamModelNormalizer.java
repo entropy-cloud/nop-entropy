@@ -563,10 +563,18 @@ public final class StreamModelNormalizer {
                     params.put("source", childText(t, "source"));
                     putIfNotNull(params, "bean", t.attrText("bean"));
                 }
-                case "custom" ->
-                        // R5-AR-02: <custom> 的执行面是 customType bean；<source> 体
-                        // 无执行消费者，不得入 IR（canonical form：无死数据）。
-                        putIfNotNull(params, "bean", t.attrText("customType"));
+                case "custom" -> {
+                    // FDP-13: <params> on <custom> has no execution consumer (Path A
+                    // AdvancedTransforms typed-rejects; Path B must not silently drop).
+                    if (hasDeclaredParams(t)) {
+                        throw new IllegalArgumentException("normalize: <custom id=" + id
+                                + "> declares <params> — <params> has no execution consumer; "
+                                + "configure the custom operator bean instead");
+                    }
+                    // R5-AR-02: <custom> 的执行面是 customType bean；<source> 体
+                    // 无执行消费者，不得入 IR（canonical form：无死数据）。
+                    putIfNotNull(params, "bean", t.attrText("customType"));
+                }
                 case "timestampsAndWatermarks" -> {
                     putIfNotNull(params, "watermarkStrategyBean", t.attrText("watermarkStrategyBean"));
                     putIfNotNull(params, "timestampAssigner", childText(t, "timestampAssigner"));
@@ -652,9 +660,14 @@ public final class StreamModelNormalizer {
                         + "> declares outputType — it has no IR execution consumer "
                         + "(declaration would be silently dropped)");
             }
-            Map<String, Object> ps = childParams(t);
-            if (!ps.isEmpty())
-                s.getParams().put("params", ps);
+            // FDP-13 (Phase 5): <params> on <source> has no execution consumer in
+            // bean/xpl form (Path A StreamModelDslBuilder.failFastOnUnsupportedSourceConfig
+            // typed-rejects; Path B previously copied dead data into IR params).
+            if (hasDeclaredParams(t)) {
+                throw new IllegalArgumentException("normalize: <source id=" + id
+                        + "> declares <params> — <params> has no execution consumer; "
+                        + "configure the source bean constructor/xpl body instead");
+            }
             s.getParams().put("consistencyCapability",
                     t.attrText("consistencyCapability", "AT_LEAST_ONCE"));
             long rateLimitRows = parseLongAttr(t, "rateLimitRowsPerSecond",
@@ -700,9 +713,14 @@ public final class StreamModelNormalizer {
                         + "> declares inputType — it has no IR execution consumer "
                         + "(declaration would be silently dropped)");
             }
-            Map<String, Object> ps = childParams(t);
-            if (!ps.isEmpty())
-                s.getParams().put("params", ps);
+            // FDP-13 (Phase 5): <params> on <sink> has no execution consumer in
+            // bean/xpl form (Path A StreamModelDslBuilder.failFastOnUnsupportedSinkConfig
+            // typed-rejects; Path B previously copied dead data into IR params).
+            if (hasDeclaredParams(t)) {
+                throw new IllegalArgumentException("normalize: <sink id=" + id
+                        + "> declares <params> — <params> has no execution consumer; "
+                        + "configure the sink bean constructor/xpl body instead");
+            }
             String capability = t.attrText("consistencyCapability", "AT_LEAST_ONCE");
             s.getParams().put("consistencyCapability", capability);
             s.getParams().put("maxParallelism", endpointMaxParallelism(id, t));
@@ -966,13 +984,9 @@ public final class StreamModelNormalizer {
         return consistencyCapability.toLowerCase(java.util.Locale.ROOT).replace('_', '-');
     }
 
-    private static Map<String, Object> childParams(XNode t) {
-        Map<String, Object> out = new TreeMap<>();
+    private static boolean hasDeclaredParams(XNode t) {
         XNode params = t.childByTag("params");
-        if (params != null)
-            for (XNode p : params.getChildren())
-                putIfNotNull(out, p.attrText("name"), p.attrText("defaultValue"));
-        return out;
+        return params != null && !params.getChildren().isEmpty();
     }
 
     private static String childText(XNode node, String tag) {

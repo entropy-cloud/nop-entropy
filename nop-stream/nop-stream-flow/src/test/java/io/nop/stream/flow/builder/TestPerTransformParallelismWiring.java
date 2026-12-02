@@ -229,12 +229,15 @@ public class TestPerTransformParallelismWiring {
     }
 
     @Test
-    public void keyedStageMismatchFailsFast() {
-        // R5 FLOW-5: keyed stage wider than its upstream routing parallelism is
-        // rejected at build time (FORWARD channel-0 concentration + rescale
-        // state/traffic split).
+    public void keyedStageResizesPartitionBoundaryToDeclaredParallelism() {
+        // FDP-11 adjudication (aligns with R6 plan 2322 & design §3.2 / §6):
+        // <keyBy parallelism="4"/> is a HASH partition boundary (PartitionTransformation
+        // with KeySelectorPartitioner), identical to a HASH edge targeting a
+        // parallelism-4 operator and to Path B's keyBy flattening. Resizing it away
+        // from upstream parallelism 1 is legal and spreads records across all 4
+        // downstream subtasks with no channel-0 concentration.
         StreamModel model = new StreamModel();
-        model.setName("keyby-mismatch");
+        model.setName("keyby-resize");
         model.setVersion(1L);
         model.setParallelism(1);
 
@@ -261,16 +264,15 @@ public class TestPerTransformParallelismWiring {
         model.setEdges(Arrays.asList(edge("e0", "src", "kb"), edge("e1", "kb", "enrich"),
                 edge("e2", "enrich", "out")));
 
-        StreamException ex = assertThrows(StreamException.class,
-                () -> StreamModelDslBuilder.of(model,
-                        new InMemoryBeanFunctionResolver()
-                                .register("srcBean", new TestSourceFunction())
-                                .register("mapBean", (io.nop.stream.core.common.functions.MapFunction<Object, Object>) v -> v)
-                                .register("sinkBean", new CollectingSinkFunction<>())).build());
-        String detail = String.valueOf(ex.getParam("detail"));
-        org.junit.jupiter.api.Assertions.assertTrue(
-                detail.contains("keyed-stage parallelism") && detail.contains("declare equal parallelism"),
-                () -> "keyed-stage parallelism mismatch must fail with the routing/state guidance: "
-                        + detail);
+        StreamExecutionEnvironment env = StreamModelDslBuilder.of(model,
+                new InMemoryBeanFunctionResolver()
+                        .register("srcBean", new TestSourceFunction())
+                        .register("mapBean", (io.nop.stream.core.common.functions.MapFunction<Object, Object>) v -> v)
+                        .register("sinkBean", new CollectingSinkFunction<>())).build();
+        JobGraph graph = env.buildJobGraph("keyby-resize");
+        boolean hasWideKeyedStage = graph.getVertices().values().stream()
+                .anyMatch(v -> v.getParallelism() == 4);
+        org.junit.jupiter.api.Assertions.assertTrue(hasWideKeyedStage,
+                "FDP-11: <keyBy parallelism=\"4\"/> must resize the HASH boundary to parallelism 4");
     }
 }

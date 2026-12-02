@@ -517,4 +517,67 @@ class TestStreamModelNormalizer {
         assertTrue(ex.getCause() instanceof NumberFormatException,
                 "cause is the NumberFormatException");
     }
+
+    /**
+     * FDP-13 (Phase 5): {@code <params>} on source/sink/custom has no execution
+     * consumer in bean/xpl form — Path B (normalize) must typed-reject instead of
+     * copying dead data into IR params (Path A builder typed-rejects at
+     * failFastOnUnsupportedSourceConfig / failFastOnUnsupportedSinkConfig /
+     * AdvancedTransforms <custom> guard).
+     */
+    @Test
+    void declaredParamsTypedRejectOnSourceSinkCustom() {
+        String baseXml = "<stream name=\"t\" version=\"1\"><transforms>"
+                + "<source id=\"s1\" name=\"S1\" bean=\"b\"/>"
+                + "<sink id=\"o\" name=\"O\" bean=\"k\"/>"
+                + "</transforms><edges>"
+                + "<edge id=\"e0\" from=\"s1\" to=\"o\"/>"
+                + "</edges></stream>";
+
+        String sourceParams = baseXml.replace(
+                "<source id=\"s1\" name=\"S1\" bean=\"b\"/>",
+                "<source id=\"s1\" name=\"S1\" bean=\"b\">"
+                        + "<params><param name=\"topic\" defaultValue=\"demo\"/></params>"
+                        + "</source>");
+        IllegalArgumentException exSource = assertThrows(IllegalArgumentException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(sourceParams)));
+        assertTrue(exSource.getMessage().contains("<source id=s1>")
+                && exSource.getMessage().contains("<params>"),
+                () -> exSource.getMessage());
+
+        String sinkParams = baseXml.replace(
+                "<sink id=\"o\" name=\"O\" bean=\"k\"/>",
+                "<sink id=\"o\" name=\"O\" bean=\"k\">"
+                        + "<params><param name=\"x\" defaultValue=\"1\"/></params>"
+                        + "</sink>");
+        IllegalArgumentException exSink = assertThrows(IllegalArgumentException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(sinkParams)));
+        assertTrue(exSink.getMessage().contains("<sink id=o>")
+                && exSink.getMessage().contains("<params>"),
+                () -> exSink.getMessage());
+
+        String customParams = "<stream name=\"t\" version=\"1\"><transforms>"
+                + "<source id=\"s1\" name=\"S1\" bean=\"b\"/>"
+                + "<custom id=\"c1\" name=\"C1\" customType=\"customBean\">"
+                + "<params><param name=\"k\" defaultValue=\"v\"/></params>"
+                + "</custom>"
+                + "<sink id=\"o\" name=\"O\" bean=\"k\"/>"
+                + "</transforms><edges>"
+                + "<edge id=\"e0\" from=\"s1\" to=\"c1\"/>"
+                + "<edge id=\"e1\" from=\"c1\" to=\"o\"/>"
+                + "</edges></stream>";
+        IllegalArgumentException exCustom = assertThrows(IllegalArgumentException.class,
+                () -> StreamModelNormalizer.normalize(parseXml(customParams)));
+        assertTrue(exCustom.getMessage().contains("<custom id=c1>")
+                && exCustom.getMessage().contains("<params>"),
+                () -> exCustom.getMessage());
+
+        // An EMPTY <params/> declaration (no children) is inert and stays accepted —
+        // the dead-data face only exists for declared children.
+        String emptyParams = baseXml.replace(
+                "<source id=\"s1\" name=\"S1\" bean=\"b\"/>",
+                "<source id=\"s1\" name=\"S1\" bean=\"b\"><params/></source>");
+        GraphIR ir = StreamModelNormalizer.normalize(parseXml(emptyParams));
+        assertFalse(ir.getSources().isEmpty());
+    }
 }

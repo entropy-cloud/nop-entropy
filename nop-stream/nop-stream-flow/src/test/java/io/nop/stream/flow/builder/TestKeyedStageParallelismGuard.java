@@ -27,9 +27,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * target's declared value and the edge's key-based router spreads records across
  * every target partition — no channel-0 concentration is possible on this branch.
  *
- * <p>The FORWARD-side mismatch guard in
- * {@code StreamModelDslBuilder#applyDeclaredParallelism} stays fail-fast and is
- * pinned by {@code TestPerTransformParallelismWiring#keyedStageMismatchFailsFast}.
+ * <p>FDP-11 (2026-12-02 audit): the obsolete FORWARD-side {@code KeyedStream}
+ * guard in {@code StreamModelDslBuilder#applyDeclaredParallelism} was also
+ * removed because {@code buildKeyBy} is its sole {@code KeyedStream} caller
+ * (a HASH partition boundary); pinned by
+ * {@code TestPerTransformParallelismWiring#keyedStageResizesPartitionBoundaryToDeclaredParallelism}.
  */
 class TestKeyedStageParallelismGuard {
 

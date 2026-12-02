@@ -453,20 +453,17 @@ public final class StreamModelDslBuilder {
     }
 
     /**
-     * WI12 (plan 2358): declared-requirements consistency. The declaration semantics
-     * is "capabilities this job NEEDS", so only statically decidable requirements are
-     * accepted:
+     * WI12 / FDP-12: declared-requirements validation aligned with
+     * {@link io.nop.stream.core.model.GraphIRContracts#validateRequirements}.
      * <ul>
-     *   <li>{@code TWO_PHASE_COMMIT_SINK} — checked against the resolved sink beans
-     *       (the same instances the graph generator's detectRequirements inspects):
-     *       declared but no 2PC sink present = declaration is false → typed reject;
-     *       a 2PC sink without the declaration is fine (a requirement is not a
-     *       census).</li>
-     *   <li>{@code DISTRIBUTED_EXECUTION} — always aggregated by the engine, so the
-     *       declaration is always satisfiable.</li>
-     *   <li>Every other value has no static verdict at build time → typed reject
-     *       (the declarative surface does not accept what it cannot check — no silent
-     *       pass-through).</li>
+     *   <li>Every value in the canonical {@code GraphRequirement} enum is
+     *       accepted and validated through {@code GraphIRContracts.validateRequirements}
+     *       (processing-guarantee mutual exclusion; {@code INCREMENTAL_CHECKPOINT} /
+     *       {@code UNALIGNED_CHECKPOINT} require {@code DURABLE_CHECKPOINT}).</li>
+     *   <li>{@code TWO_PHASE_COMMIT_SINK} additionally undergoes build-time
+     *       consistency checking against the resolved sink beans: declared but
+     *       no 2PC sink present = declaration is false → typed reject; a 2PC sink
+     *       without the declaration stays legal (a requirement is not a census).</li>
      * </ul>
      */
     private void validateDeclaredRequirements() {
@@ -474,21 +471,25 @@ public final class StreamModelDslBuilder {
         if (requirements == null || requirements.isEmpty()) {
             return;
         }
+        List<io.nop.stream.core.model.graph.GraphRequirement> declared = new ArrayList<>(requirements.size());
         boolean twoPhaseDeclared = false;
         for (io.nop.stream.flow.model.StreamRequirementModel req : requirements) {
             io.nop.stream.core.model.StreamRequirement value = req.getValue();
-            if (value == io.nop.stream.core.model.StreamRequirement.TWO_PHASE_COMMIT_SINK) {
-                twoPhaseDeclared = true;
-            } else if (value != io.nop.stream.core.model.StreamRequirement.DISTRIBUTED_EXECUTION) {
+            if (value == null) {
                 throw new StreamException(ERR_STREAM_INVALID_ARG)
                         .param(ARG_ELEMENT, "<requirements>")
-                        .param(ARG_DETAIL, "requirement '" + value + "' has no build-time static"
-                                + " verdict — the declarative surface only accepts"
-                                + " TWO_PHASE_COMMIT_SINK (checked against the resolved sinks)"
-                                + " and DISTRIBUTED_EXECUTION (always aggregated by the engine)")
+                        .param(ARG_DETAIL, "requirement element is missing its value attribute")
                         .loc(req.getLocation());
             }
+            io.nop.stream.core.model.graph.GraphRequirement graphReq =
+                    io.nop.stream.core.model.GraphIRContracts.parseRequirement(value.name());
+            declared.add(graphReq);
+            if (graphReq == io.nop.stream.core.model.graph.GraphRequirement.TWO_PHASE_COMMIT_SINK) {
+                twoPhaseDeclared = true;
+            }
         }
+        // FDP-12: delegate full-enum + combination rules to GraphIRContracts (SSOT).
+        io.nop.stream.core.model.GraphIRContracts.validateRequirements(declared);
         if (twoPhaseDeclared) {
             boolean present = resolvedSinkBeans.values().stream()
                     .anyMatch(fn -> fn instanceof io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction);
@@ -2835,40 +2836,31 @@ public final class StreamModelDslBuilder {
             // its upstream. The implicit partition vertex takes the target's value
             // (per this method's contract above) and the edge's HashPartitionRouter
             // spreads records across every target partition, so no channel-0
-            // concentration is possible on this branch. The reject previously thrown
-            // here contradicted the design contract, the "or a HASH edge" advice in
-            // its own message, and the user guide — and blocked the per-transform
-            // parallelism E2E scenarios. The FORWARD-side mismatch guard lives in
-            // {@link #applyDeclaredParallelism} and stays fail-fast.
+            // concentration is possible on this branch.
             keyed.setParallelism(targetParallelism);
         }
         return keyed;
     }
 
     /**
-     * Item 29: applies the transform's declared {@code parallelism} attribute to the
-     * stream object the build point returned. Resolution order: transform-level
-     * declaration &gt; stream-level (environment) &gt; engine default 1 — undeclared
-     * means "inherit the environment value already stamped at construction".
+     * Item 29 / FDP-11: applies the transform's declared {@code parallelism}
+     * attribute to the stream object the build point returned. Resolution order:
+     * transform-level declaration &gt; stream-level (environment) &gt; engine default 1 —
+     * undeclared means "inherit the environment value already stamped at construction".
+     *
+     * <p>FDP-11 adjudication: the obsolete R5 FLOW-5 {@code KeyedStream} mismatch
+     * guard was removed here. {@link #buildKeyBy} is the sole caller producing a
+     * {@link KeyedStream} (a {@code PartitionTransformation} carrying a HASH
+     * {@code KeySelectorPartitioner}), which is a HASH partition boundary identical
+     * to {@link #applyEdgePartition} (R6 / design §3.2 / {@code stream-dsl-design.md} §6)
+     * and to Path B's keyBy flattening — resizing the partition vertex to its
+     * declared parallelism spreads records across all target partitions with no
+     * channel-0 concentration.
      *
      * @return the stream with the declared parallelism applied (same instance)
      */
     static <S extends DataStream<?>> S applyDeclaredParallelism(S stream, StreamTransformModel t) {
         if (t.getParallelism() != null && t.getParallelism() > 0) {
-            // R5 FLOW-5: same guard as applyEdgePartition — a keyed stage may
-            // not be resized away from its upstream routing parallelism.
-            if (stream instanceof DataStreamImpl
-                    && stream instanceof KeyedStream
-                    && t.getParallelism() != ((DataStreamImpl) stream).getTransformation().getParallelism()) {
-                throw new StreamException(ERR_STREAM_EDGE_PARTITION_UNSUPPORTED)
-                        .param(ARG_TRANSFORM_ID, t.getId())
-                        .param(ARG_DETAIL, "keyed-stage parallelism " + t.getParallelism()
-                                + " differs from the upstream routing parallelism "
-                                + ((DataStreamImpl) stream).getTransformation().getParallelism()
-                                + " — FORWARD routing would concentrate all records on subtask 0"
-                                + " and rescale would split state from traffic ("
-                                + " declare equal parallelism)");
-            }
             stream.setParallelism(t.getParallelism());
         }
         return stream;

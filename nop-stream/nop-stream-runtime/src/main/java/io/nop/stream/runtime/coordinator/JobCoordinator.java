@@ -784,6 +784,7 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
         if (!running) {
             return;
         }
+        boolean shouldReleaseFencingScope = active || jobStatus.isTerminal();
         running = false;
         active = false;
 
@@ -796,6 +797,14 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
         // try/catch, failures logged, never blocking or failing the
         // coordinator-side shutdown.
         cancelAllAssignedTasks("coordinator stop");
+
+        // AR-8 fix (2026-12-02 audit): reclaim the per-job fencing namespace
+        // on every TaskManager when the job stops or enters a terminal state
+        // (FINISHED / CANCELED / FAILED — all converge on stop()). Skipped when
+        // a non-terminal standby stops so it cannot evict a live leader's scope.
+        if (shouldReleaseFencingScope) {
+            releaseJobFencingScopeOnAllTaskManagers();
+        }
 
         // CC-06 (plan 2435): drain in-flight barrier/cancel fan-outs, then stop.
         // shutdown() lets queued fan-outs finish; a hung RPC send is bounded by
@@ -839,6 +848,18 @@ public class JobCoordinator implements IStreamCoordinatorRpcService {
         io.nop.stream.runtime.metrics.EngineMetrics.releaseJob(jobId);
 
         LOG.info("JobCoordinator {} stopped for job {}", coordinatorId, jobId);
+    }
+
+    private void releaseJobFencingScopeOnAllTaskManagers() {
+        long epoch = fencingEpoch.get();
+        for (Map.Entry<String, IStreamTaskRpcService> entry : taskRpcServices.entrySet()) {
+            try {
+                entry.getValue().releaseJobFencingScope(jobId, epoch);
+            } catch (Exception e) {
+                LOG.warn("releaseJobFencingScope RPC failed for node {} during coordinator stop for job {}",
+                        entry.getKey(), jobId, e);
+            }
+        }
     }
 
     /**

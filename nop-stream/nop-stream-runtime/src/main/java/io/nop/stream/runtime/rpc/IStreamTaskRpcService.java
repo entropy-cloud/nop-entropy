@@ -129,6 +129,19 @@ public interface IStreamTaskRpcService {
     }
 
     /**
+     * AR-8 fix (2026-12-02 audit): reclaims the per-job fencing epoch namespace
+     * on a shared TaskManager once the job reaches a terminal state
+     * ({@code FINISHED}, {@code CANCELED}, {@code FAILED}, or coordinator
+     * {@code stop()}). Fenced by {@code fencingEpoch} so a stale coordinator
+     * cannot evict a newer generation's namespace.
+     *
+     * <p>Default is a no-op so in-process test doubles compile unchanged.
+     */
+    default void releaseJobFencingScope(String jobId, long fencingEpoch) {
+        // No-op default for test doubles.
+    }
+
+    /**
      * Stage 42 Phase 0: deploys task logic to this TaskManager as a serializable
      * {@link TaskDeploymentDescriptor}. The TaskManager reconstructs its own
      * {@link io.nop.stream.core.execution.task.StreamTaskInvokable} locally from the

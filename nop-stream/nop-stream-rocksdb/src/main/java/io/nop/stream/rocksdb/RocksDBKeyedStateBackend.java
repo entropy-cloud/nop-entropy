@@ -249,6 +249,13 @@ public class RocksDBKeyedStateBackend<K> implements IInternalStateBackend<K> {
      */
     private transient StateMigrationRegistry migrationRegistry;
 
+    /** REG-9: factory-registered hook fired after native DB close releases the slot directory. */
+    private transient Runnable onCloseCallback;
+
+    void setOnCloseCallback(Runnable onCloseCallback) {
+        this.onCloseCallback = onCloseCallback;
+    }
+
     /** AR-3 test/ops seam: the effective (possibly instance-derived) DB directory. */
     public String getDbPath() {
         return dbPath;
@@ -1461,6 +1468,15 @@ public class RocksDBKeyedStateBackend<K> implements IInternalStateBackend<K> {
         if (dbOptions != null) {
             try {
                 dbOptions.close();
+            } catch (RuntimeException e) {
+                errors.add(e);
+            }
+        }
+        if (onCloseCallback != null) {
+            Runnable cb = onCloseCallback;
+            onCloseCallback = null;
+            try {
+                cb.run();
             } catch (RuntimeException e) {
                 errors.add(e);
             }

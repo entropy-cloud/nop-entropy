@@ -27,8 +27,8 @@ import io.nop.stream.core.checkpoint.TaskLocation;
 import io.nop.stream.core.checkpoint.TaskStateSnapshot;
 import io.nop.stream.core.checkpoint.TaskEpochSnapshot;
 import io.nop.stream.core.operators.AbstractStreamOperator;
+import io.nop.stream.core.operators.SourceHeadOperator;
 import io.nop.stream.core.operators.StreamOperator;
-import io.nop.stream.core.operators.StreamSourceOperator;
 
 /**
  * Tracks ACK state for {@code >= 1} in-flight checkpoints
@@ -149,19 +149,10 @@ public class CheckpointBarrierTracker {
         }
 
         // 执行段（锁外）：barrier 投递与快照副作用不再持有 TRK 监视器
-        if (head instanceof StreamSourceOperator) {
-            boolean accepted = ((StreamSourceOperator<?>) head).offerBarrier(barrier);
+        if (head instanceof SourceHeadOperator) {
+            boolean accepted = ((SourceHeadOperator<?>) head).offerBarrier(barrier);
             if (!accepted) {
-                rollbackRegistration(checkpointId, "source operator rejected barrier");
-                return false;
-            }
-        } else if (head instanceof io.nop.stream.core.operators.SourceReaderOperator) {
-            // FLIP-27 style source path — deliver the barrier via the
-            // SourceReaderOperator's mailbox-driven handoff.
-            boolean accepted = ((io.nop.stream.core.operators.SourceReaderOperator<?>) head)
-                    .offerBarrier(barrier);
-            if (!accepted) {
-                rollbackRegistration(checkpointId, "source reader operator rejected barrier");
+                rollbackRegistration(checkpointId, "source head operator rejected barrier");
                 return false;
             }
         }

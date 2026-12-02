@@ -1,5 +1,6 @@
 package io.nop.stream.core.operators;
 
+import io.nop.stream.core.checkpoint.CheckpointBarrier;
 import io.nop.stream.core.execution.MailboxExecutor;
 
 import java.util.function.LongConsumer;
@@ -37,4 +38,12 @@ public interface SourceHeadOperator<OUT> {
 
     /** Per-record consumption counter wiring. */
     void setRecordCounter(LongConsumer recordCounter);
+
+    /**
+     * Offers a checkpoint barrier to this source head for mailbox-driven (or
+     * finished/direct) injection.
+     *
+     * @return {@code true} if the barrier was accepted; {@code false} if rejected
+     */
+    boolean offerBarrier(CheckpointBarrier barrier);
 }

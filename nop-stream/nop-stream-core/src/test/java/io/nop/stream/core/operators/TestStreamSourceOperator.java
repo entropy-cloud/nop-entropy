@@ -258,4 +258,34 @@ class TestStreamSourceOperator {
 
         operator.close();
     }
+
+    @Test
+    void testCloseReleasesAutoCloseableSourceFunction() throws Exception {
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        AtomicBoolean closed = new AtomicBoolean(false);
+
+        class CloseableSource implements SourceFunction<String>, AutoCloseable {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void run(SourceContext<String> ctx) {
+            }
+
+            @Override
+            public void cancel() {
+                cancelled.set(true);
+            }
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        }
+
+        StreamSourceOperator<String> operator = new StreamSourceOperator<>(new CloseableSource());
+        operator.close();
+
+        assertTrue(cancelled.get(), "sourceFunction.cancel() must run on close");
+        assertTrue(closed.get(), "BS-6: AutoCloseable sourceFunction.close() must run on operator close");
+    }
 }

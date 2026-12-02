@@ -166,16 +166,35 @@ public class TestWi12RegistryFamilies {
     }
 
     @Test
-    public void nonDecidableRequirementRejects() {
-        StreamModel model = parse(
-                "<requirements><requirement value=\"EFFECTIVELY_ONCE\"/></requirements>",
+    public void fullGraphRequirementEnumAndCombinationRulesAligned() {
+        // FDP-12: Path A accepts the full GraphRequirement enum via GraphIRContracts.validateRequirements
+        StreamModel validModel = parse(
+                "<requirements>"
+                        + "<requirement value=\"EFFECTIVELY_ONCE\"/>"
+                        + "<requirement value=\"DURABLE_CHECKPOINT\"/>"
+                        + "<requirement value=\"INCREMENTAL_CHECKPOINT\"/>"
+                        + "</requirements>",
                 BASE_TRANSFORMS, BASE_EDGES);
-        StreamException ex = assertThrows(StreamException.class,
-                () -> StreamModelDslBuilder.of(model, baseResolver()).build());
-        assertEquals("nop.err.stream.invalid-arg", ex.getErrorCode().toString(),
-                () -> ex.getMessage());
-        assertTrue(ex.getMessage().contains("no build-time static verdict"),
-                () -> ex.getMessage());
+        StreamModelDslBuilder.of(validModel, baseResolver()).build();
+
+        // Mutually exclusive processing guarantees must fail typed (GraphIRContracts SSOT)
+        StreamModel conflictGuarantees = parse(
+                "<requirements>"
+                        + "<requirement value=\"STRICT_EXACTLY_ONCE\"/>"
+                        + "<requirement value=\"AT_LEAST_ONCE\"/>"
+                        + "</requirements>",
+                BASE_TRANSFORMS, BASE_EDGES);
+        StreamException ex1 = assertThrows(StreamException.class,
+                () -> StreamModelDslBuilder.of(conflictGuarantees, baseResolver()).build());
+        assertTrue(ex1.getMessage().contains("mutually exclusive"), () -> ex1.getMessage());
+
+        // INCREMENTAL_CHECKPOINT without DURABLE_CHECKPOINT must fail typed
+        StreamModel missingDurable = parse(
+                "<requirements><requirement value=\"INCREMENTAL_CHECKPOINT\"/></requirements>",
+                BASE_TRANSFORMS, BASE_EDGES);
+        StreamException ex2 = assertThrows(StreamException.class,
+                () -> StreamModelDslBuilder.of(missingDurable, baseResolver()).build());
+        assertTrue(ex2.getMessage().contains("DURABLE_CHECKPOINT"), () -> ex2.getMessage());
     }
 
     // ---------------- checkpointParticipants ----------------

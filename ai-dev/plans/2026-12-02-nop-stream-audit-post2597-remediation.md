@@ -177,27 +177,27 @@ Exit Criteria:
 
 ### Phase 5 - P3 批次与治理收尾
 
-Status: planned
+Status: completed
 Targets: 见各项
 
 - Item Types: `Fix | Follow-up`
 
-- [ ] AR-6：第 5 处源头边界（`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/CheckpointBarrierTracker.java` 的 triggerBarrier/offerBarrier）纳入 SourceHeadOperator 统一接口
-- [ ] AR-7 ≡ REG-10（Phase 0 裁定合并工单）：elector counter 播种异常分级（JdbcLeaderElector.java:434-437）——仅 dup-key/唯一键冲突良性，其余 warn+传播
-- [ ] AR-8：jobFencingEpochs 随作业完成回收（TaskManager.java:264,1445,1425）
-- [ ] REG-7：receiveAssignment "not running" 分支上报 scoped epoch（TaskManager.java:683-685）
-- [ ] REG-9：inst-N 目录清理策略 + slot0 撞锁 fail-loud 预检（RocksDBStateBackend.java:125-127）。**Phase 0 标注：修复前先补动态验证**（crash-after-crash 残留 LOCK 是否真被持有）；不成立则按驳回处理
-- [ ] BS-3：File 2PC commit 前预检目标文件系统原子 rename 能力（左移 fail-fast；FileTwoPhaseCommitSink.java:910-918）
-- [ ] BS-6：avro 次要面（URL encode、404 判定去字符串匹配、id 缺键 typed 错误、close 链接线）
-- [ ] FDP-11（Phase 0 降级 P3）：DSL 遗留 keyed 阶段并行度守卫与 design §3.2/R6 方向不一致——收敛或移除守卫（Decision）
-- [ ] FDP-12（Phase 0 降级 P3）：路径 A requirements 校验器滞后于 GraphIR 全枚举——对齐校验集合
-- [ ] FDP-13（Phase 0 降级 P3，触发前提不可达）：bean/xpl 形态 `<params>` A 拒 vs B 静默收死数据——统一为 typed reject
+- [x] AR-6：第 5 处源头边界（`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/CheckpointBarrierTracker.java` 的 triggerBarrier/offerBarrier）纳入 SourceHeadOperator 统一接口
+- [x] AR-7 ≡ REG-10（Phase 0 裁定合并工单）：elector counter 播种异常分级（JdbcLeaderElector.java:434-437）——仅 dup-key/唯一键冲突良性，其余 warn+传播
+- [x] AR-8：jobFencingEpochs 随作业完成回收（TaskManager.java:264,1445,1425）
+- [x] REG-7：receiveAssignment "not running" 分支上报 scoped epoch（TaskManager.java:683-685）
+- [x] REG-9：inst-N 目录清理策略 + slot0 撞锁 fail-loud 预检（RocksDBStateBackend.java:125-127）。**Phase 0 标注：修复前先补动态验证**（crash-after-crash 残留 LOCK 是否真被持有）；不成立则按驳回处理
+- [x] BS-3：File 2PC commit 前预检目标文件系统原子 rename 能力（左移 fail-fast；FileTwoPhaseCommitSink.java:910-918）
+- [x] BS-6：avro 次要面（URL encode、404 判定去字符串匹配、id 缺键 typed 错误、close 链接线）
+- [x] FDP-11（Phase 0 降级 P3）：DSL 遗留 keyed 阶段并行度守卫与 design §3.2/R6 方向不一致——收敛或移除守卫（Decision）
+- [x] FDP-12（Phase 0 降级 P3）：路径 A requirements 校验器滞后于 GraphIR 全枚举——对齐校验集合
+- [x] FDP-13（Phase 0 降级 P3，触发前提不可达）：bean/xpl 形态 `<params>` A 拒 vs B 静默收死数据——统一为 typed reject
 
 Exit Criteria:
 
-- [ ] 每条修复有对应验证（测试或显式裁定 watch-only）
-- [ ] 受影响模块经 nop-ib `check` 全绿
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 每条修复有对应验证（测试或显式裁定 watch-only；变异探针 AR-7 job-336红/337绿、REG-9 job-345红/346绿、BS-3 job-351红/352绿、BS-6 job-356/357/359红/360绿，残留=0；REG-9 动态验证 job-342 实证裸 root 混存/撞 LOCK/stale 读取后修复；BS-6 WI18 close 链最小接线于 StreamSourceOperator，连接器宿主装配留 WI18 successor 并登记裁定）
+- [x] 受影响模块经 nop-ib `check` 全绿（job-362：core 436/0、runtime 669/0、rocksdb 157/0、connector 45/0、format-avro 21/0、sql 29/0 等全绿；flow job-365 407/1 仅存既有基线红）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 

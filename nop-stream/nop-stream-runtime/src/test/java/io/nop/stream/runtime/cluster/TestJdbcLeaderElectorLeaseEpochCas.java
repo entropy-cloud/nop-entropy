@@ -1,6 +1,7 @@
 package io.nop.stream.runtime.cluster;
 
 import com.zaxxer.hikari.HikariDataSource;
+import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.util.StringHelper;
 import io.nop.core.lang.sql.SQL;
 import io.nop.dao.jdbc.IJdbcTemplate;
@@ -10,7 +11,14 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
+import java.sql.SQLException;
+
+import static io.nop.dao.DaoErrors.ERR_SQL_DATA_ACCESS;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -145,5 +153,51 @@ class TestJdbcLeaderElectorLeaseEpochCas {
                 });
         org.junit.jupiter.api.Assertions.assertNotNull(next, "counter row must be seeded");
         assertTrue(next >= 8L, "counter must advance past the granted epoch, got " + next);
+    }
+
+    @Test
+    void counterSeedNonDupKeyFailurePropagates() {
+        RuntimeException nonDupFailure = new NopException(ERR_SQL_DATA_ACCESS,
+                new SQLException("connection lost", "08006"));
+        JdbcLeaderElector elector = newElectorWithSeedFailure(nonDupFailure);
+
+        RuntimeException thrown = assertThrows(RuntimeException.class,
+                () -> elector.advanceCounterPastForTest(7L),
+                "AR-7/REG-10: non-duplicate-key seed failure must not be swallowed");
+        assertSame(nonDupFailure, thrown);
+    }
+
+    @Test
+    void counterSeedDuplicateKeyConflictIsBenign() {
+        RuntimeException dupFailure = new NopException(ERR_SQL_DATA_ACCESS,
+                new SQLException("duplicate key value violates unique constraint", "23505"));
+        JdbcLeaderElector elector = newElectorWithSeedFailure(dupFailure);
+
+        assertDoesNotThrow(() -> elector.advanceCounterPastForTest(7L),
+                "AR-7/REG-10: duplicate-key race during counter seed must stay benign");
+    }
+
+    private JdbcLeaderElector newElectorWithSeedFailure(RuntimeException seedError) {
+        IJdbcTemplate stub = (IJdbcTemplate) Proxy.newProxyInstance(
+                IJdbcTemplate.class.getClassLoader(),
+                new Class<?>[]{IJdbcTemplate.class},
+                (proxy, method, args) -> {
+                    String name = method.getName();
+                    if ("executeUpdate".equals(name) && args != null && args.length == 1 && args[0] instanceof SQL) {
+                        SQL sql = (SQL) args[0];
+                        if ("seedEpochCounter".equals(sql.getName())) {
+                            throw seedError;
+                        }
+                        return 0L;
+                    }
+                    if ("getDialectForQuerySpace".equals(name)) {
+                        return null;
+                    }
+                    throw new UnsupportedOperationException("Unexpected IJdbcTemplate call: " + name);
+                });
+        JdbcLeaderElector e = new JdbcLeaderElector(stub);
+        e.setClusterId("cas-cluster");
+        e.setHostId("host-1");
+        return e;
     }
 }

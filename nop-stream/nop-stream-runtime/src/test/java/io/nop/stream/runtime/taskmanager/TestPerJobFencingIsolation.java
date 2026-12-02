@@ -1,14 +1,31 @@
 package io.nop.stream.runtime.taskmanager;
 
+import io.nop.stream.core.checkpoint.CheckpointConfig;
+import io.nop.stream.core.checkpoint.CheckpointIDCounter;
+import io.nop.stream.core.checkpoint.JobTerminationMode;
+import io.nop.stream.core.execution.plan.DeploymentPlan;
+import io.nop.stream.core.execution.plan.PartitionPolicy;
+import io.nop.stream.core.execution.plan.PartitionedPlan;
 import io.nop.stream.core.execution.task.StreamTaskInvokable;
+import io.nop.stream.runtime.checkpoint.CheckpointCoordinator;
+import io.nop.stream.runtime.checkpoint.storage.LocalFileCheckpointStorage;
 import io.nop.stream.runtime.cluster.ClusterRegistry;
 import io.nop.stream.runtime.cluster.TaskAssignment;
+import io.nop.stream.runtime.coordinator.JobCoordinator;
+import io.nop.stream.runtime.protocol.CheckpointAckMessage;
+import io.nop.stream.runtime.protocol.JobStatusResponse;
+import io.nop.stream.runtime.protocol.TaskProgress;
+import io.nop.stream.runtime.protocol.TaskStatusReport;
+import io.nop.stream.runtime.rpc.IStreamCoordinatorRpcService;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,9 +33,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * AR-2 regression pins (2026-12-01 audit, plan 2597 Phase 2).
@@ -146,6 +165,129 @@ class TestPerJobFencingIsolation {
         assertThrows(io.nop.stream.core.exceptions.StreamException.class,
                 () -> taskManager.updateFencingTokenForJob("job-A", 3L),
                 "a stale scoped push must keep the typed mismatch rejection");
+    }
+
+    /**
+     * AR-8 pin: per-job fencing namespace is reclaimed on job completion/stop,
+     * while stale-epoch releases are ignored and other jobs stay isolated.
+     */
+    @Test
+    void releaseJobFencingScopeReclaimsEntryAndIgnoresStaleEpoch() {
+        taskManager.updateFencingTokenForJob("job-A", 5L);
+        taskManager.updateFencingTokenForJob("job-B", 2L);
+        assertTrue(taskManager.jobFencingEpochs.containsKey("job-A"));
+        assertTrue(taskManager.jobFencingEpochs.containsKey("job-B"));
+
+        // Stale epoch must not evict active namespace.
+        taskManager.releaseJobFencingScope("job-A", 4L);
+        assertTrue(taskManager.jobFencingEpochs.containsKey("job-A"),
+                "AR-8: stale release must not evict a newer generation's namespace");
+
+        // Matching epoch reclaims only job-A.
+        taskManager.releaseJobFencingScope("job-A", 5L);
+        assertFalse(taskManager.jobFencingEpochs.containsKey("job-A"),
+                "AR-8: matching-epoch release must remove job-A namespace");
+        assertTrue(taskManager.jobFencingEpochs.containsKey("job-B"),
+                "AR-8: other job's namespace must remain untouched");
+    }
+
+    /**
+     * AR-8 end-to-end pin: JobCoordinator terminal paths (stop / failJob)
+     * reclaim the job's namespace on the shared TaskManager.
+     */
+    @Test
+    void jobCoordinatorStopAndFailJobReclaimTaskManagerFencingScope(@TempDir Path tempDir) {
+        String jobStop = "job-ar8-stop";
+        String jobFail = "job-ar8-fail";
+        JobCoordinator stopCoord = newCoordinator(jobStop, tempDir.resolve("stop"));
+        JobCoordinator failCoord = newCoordinator(jobFail, tempDir.resolve("fail"));
+
+        stopCoord.start();
+        failCoord.start();
+        assertTrue(taskManager.jobFencingEpochs.containsKey(jobStop),
+                "precondition: start() seeds jobStop namespace on TM");
+        assertTrue(taskManager.jobFencingEpochs.containsKey(jobFail),
+                "precondition: start() seeds jobFail namespace on TM");
+
+        stopCoord.stop();
+        assertFalse(taskManager.jobFencingEpochs.containsKey(jobStop),
+                "AR-8: JobCoordinator.stop() must reclaim jobStop namespace");
+        assertTrue(taskManager.jobFencingEpochs.containsKey(jobFail),
+                "AR-8: stopping jobStop must not reclaim jobFail namespace");
+
+        failCoord.failJob(new IllegalStateException("boom"));
+        assertFalse(taskManager.jobFencingEpochs.containsKey(jobFail),
+                "AR-8: JobCoordinator.failJob() must reclaim jobFail namespace via stop()");
+    }
+
+    /**
+     * REG-7 pin: when TaskManager is not running, receiveAssignment must report
+     * the assignment's job-scoped epoch (falling back to global when unscoped).
+     */
+    @Test
+    void notRunningReceiveAssignmentReportsScopedEpochAndFallsBackToGlobal() {
+        TaskManager stoppedTm = new TaskManager("stopped-tm", "localhost:9392", 4,
+                new RecordingMessageService(), new RecordingClusterRegistry(), "control-topic");
+        List<TaskStatusReport> reports = new CopyOnWriteArrayList<>();
+        stoppedTm.setCoordinatorRpcService(new IStreamCoordinatorRpcService() {
+            @Override public void receiveCheckpointAck(CheckpointAckMessage ack) {
+            }
+
+            @Override public void reportTaskStatus(TaskStatusReport report) {
+                reports.add(report);
+            }
+
+            @Override public void reportNodeTaskLiveness(String nodeId, List<TaskProgress> progress) {
+            }
+
+            @Override public void terminate(JobTerminationMode mode) {
+            }
+
+            @Override public void abortCheckpoint(long epochId) {
+            }
+
+            @Override public JobStatusResponse getJobStatus() {
+                return null;
+            }
+        });
+        stoppedTm.updateFencingToken(1L);
+        stoppedTm.updateFencingTokenForJob("job-scoped", 9L);
+
+        // Scoped job receives scoped epoch (9L), not global (1L).
+        stoppedTm.receiveAssignment(new TaskAssignment(
+                "job-scoped", "v1", 0, "stopped-tm", "att-1", 9L, System.currentTimeMillis(), 1));
+        // Unscoped job falls back to global epoch (1L).
+        stoppedTm.receiveAssignment(new TaskAssignment(
+                "job-unscoped", "v1", 0, "stopped-tm", "att-2", 1L, System.currentTimeMillis(), 1));
+
+        assertEquals(2, reports.size());
+        assertEquals("job-scoped", reports.get(0).getJobId());
+        assertEquals(9L, reports.get(0).getFencingEpoch(),
+                "REG-7: not-running branch must report job-scoped epoch");
+        assertEquals("job-unscoped", reports.get(1).getJobId());
+        assertEquals(1L, reports.get(1).getFencingEpoch(),
+                "REG-7: unscoped job must fall back to global epoch");
+    }
+
+    private JobCoordinator newCoordinator(String jobId, Path storageDir) {
+        LocalFileCheckpointStorage storage = new LocalFileCheckpointStorage(storageDir.toString());
+        CheckpointConfig config = CheckpointConfig.builder()
+                .checkpointEnabled(true)
+                .checkpointInterval(60_000L)
+                .checkpointTimeout(10_000L)
+                .build();
+        CheckpointCoordinator cc = new CheckpointCoordinator(
+                jobId, "pipeline-0", new CheckpointIDCounter(), storage, config);
+        Map<String, PartitionedPlan.VertexPlan> vertices = new LinkedHashMap<>();
+        vertices.put("source", new PartitionedPlan.VertexPlan("source", 1, null));
+        PartitionedPlan plan = new PartitionedPlan(jobId, "pipeline-0", vertices,
+                Collections.emptyList(), null, null);
+        DeploymentPlan deploymentPlan = new DeploymentPlan(
+                jobId, "pipeline-0", plan, "local", "memory", "local", null, null);
+        return new JobCoordinator(
+                jobId, "coord-" + jobId, deploymentPlan,
+                new RecordingClusterRegistry(), cc,
+                Map.of(NODE_ID, (io.nop.stream.runtime.rpc.IStreamTaskRpcService) taskManager));
     }
 
     private static final class RecordingClusterRegistry implements ClusterRegistry {

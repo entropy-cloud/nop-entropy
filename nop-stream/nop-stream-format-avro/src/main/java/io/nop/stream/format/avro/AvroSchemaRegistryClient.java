@@ -190,18 +190,50 @@ public class AvroSchemaRegistryClient implements AutoCloseable {
         String body = "{\"schema\":"
                 + JsonTool.stringify(schema.toString()) + "}";
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(baseUrl + "/subjects/" + subject + "/versions"))
+                .uri(URI.create(baseUrl + "/subjects/" + urlEncode(subject) + "/versions"))
                 .header("Content-Type", "application/vnd.schemaregistry.v1+json")
                 .timeout(requestTimeout)
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build();
         Map<?, ?> resp = postJson(request);
-        Object id = resp.get("id");
-        if (id instanceof Number n) {
-            latestBySubject.remove(subject);
-            readerSchemaFailures.remove(subject);
-            return n.intValue();
+        int id = requireId(resp, "registerSchema(" + subject + ")");
+        // BS-5: the registered version IS the new subject latest.
+        latestBySubject.remove(subject);
+        readerSchemaFailures.remove(subject);
+        return id;
+    }
+
+    /**
+     * BS-6: percent-encodes a subject as a single RFC 3986 path segment. Confluent
+     * topic-name-strategy subjects ({@code <topic>-value}) are already URL-safe,
+     * but a raw subject containing spaces / {@code +} / non-ASCII previously
+     * produced an invalid {@code URI.create} (IllegalArgumentException), a
+     * misrouted request, or an ambiguous {@code +}-for-space collision.
+     * Unreserved characters (ALPHA / DIGIT / {@code - _ . ~}) pass through.
+     */
+    private static String urlEncode(String subject) {
+        StringBuilder sb = new StringBuilder(subject.length());
+        for (byte b : subject.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
+            char c = (char) (b & 0xFF);
+            if (Character.isLetterOrDigit(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+                sb.append(c);
+            } else {
+                sb.append('%').append(String.format("%02X", b));
+            }
         }
-        throw new StreamAvroException("registerSchema: unexpected response body: " + resp);
+        return sb.toString();
+    }
+
+    /**
+     * BS-6: extracts the schema-id field typed — a body without a numeric
+     * {@code "id"} fails with a message carrying the operation context instead
+     * of a bare NPE at the unboxing site.
+     */
+    private static int requireId(Map<?, ?> resp, String operation) {
+        Object id = resp.get("id");
+        if (!(id instanceof Number n)) {
+            throw new StreamAvroException(operation + ": registry response missing numeric \"id\" field: " + resp);
+        }
+        return n.intValue();
     }
 
     /**
@@ -231,8 +263,8 @@ public class AvroSchemaRegistryClient implements AutoCloseable {
                 && System.currentTimeMillis() - cached.fetchedAtMillis() < latestSchemaTtl.toMillis()) {
             return cached;
         }
-        Map<?, ?> resp = getJson("/subjects/" + subject + "/versions/latest");
-        int id = ((Number) resp.get("id")).intValue();
+        Map<?, ?> resp = getJson("/subjects/" + urlEncode(subject) + "/versions/latest");
+        int id = requireId(resp, "getLatestSchema(" + subject + ")");
         String schemaText = String.valueOf(resp.get("schema"));
         Schema schema = parseSchema(schemaText);
         CachedSchema cachedSchema = new CachedSchema(id, schema, System.currentTimeMillis());
@@ -278,9 +310,14 @@ public class AvroSchemaRegistryClient implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw new StreamAvroException("Schema Registry request interrupted", e);
         }
-        if (resp.statusCode() != 200) {
+        int status = resp.statusCode();
+        if (status != 200) {
+            // BS-6: carry the status code STRUCTURED so callers can branch on it
+            // (e.g. AvroWireFormat's subject-missing 404 carve-out) instead of
+            // string-matching the rendered message.
             throw new StreamAvroException("Schema Registry request to " + request.uri()
-                    + " failed: HTTP " + resp.statusCode() + " " + resp.body());
+                    + " failed: HTTP " + status + " " + resp.body())
+                    .withStatusCode(status);
         }
         return JsonTool.parseBeanFromText(resp.body(), Map.class);
     }
