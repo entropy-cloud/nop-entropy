@@ -34,4 +34,5 @@
 | 20 | [20-cra-campaign-process-discipline.md](20-cra-campaign-process-discipline.md) | CRA campaign 过程纪律——门禁复跑、独立审计边界与构建归因 | 2026-11-12 |
 | 21 | [21-diagnostic-flags-not-passthrough.md](21-diagnostic-flags-not-passthrough.md) | 诊断开关三层不穿透：常驻服务/子 JVM/test-jar 各一道墙，用仓内可见的显式开关 | 2026-11-29 |
 | 22 | [22-e3-cleanup-regression.md](22-e3-cleanup-regression.md) | E3 修复引入回归："两分支相同"的 dead conditional 可能是不动点循环的推进保证 | 2026-11-29 |
+| 23 | [23-fix-of-fix-verification-standard.md](23-fix-of-fix-verification-standard.md) | fix-of-fix 验证标准：修复单测全绿 ≠ 缺陷族边缘闭合 | 2026-12-02 |
 | 19 | [19-doc-ssot-and-evidence-first.md](19-doc-ssot-and-evidence-first.md) | 大任务先建证据底账，文档只写链接不写副本 | 2026-10-18 |
