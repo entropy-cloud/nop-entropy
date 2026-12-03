@@ -1452,9 +1452,10 @@ public final class TestCommand {
     /**
      * plan 2601 Phase 4: relative path → content hash for every {@code .class}
      * file under the module's test output dir; {@code null} when the module has
-     * no test output dir (gate then cannot prove locality → full retry).
+     * no test output dir OR the walk fails — either way the gate cannot prove
+     * locality and the caller falls back to the full-list retry.
      */
-    static Map<String, String> snapshotTestClassHashes(IbModule module) throws IOException {
+    static Map<String, String> snapshotTestClassHashes(IbModule module) {
         String dir = module.getTestOutputDir();
         if (dir == null) {
             return null;
@@ -1465,16 +1466,14 @@ public final class TestCommand {
         }
         Map<String, String> hashes = new LinkedHashMap<>();
         try (var stream = Files.walk(root)) {
-            stream.filter(p -> p.toString().endsWith(".class")).forEach(p -> {
-                Path rel = root.relativize(p);
-                try {
-                    hashes.put(rel.toString(), io.nop.ib.util.FastHash.hexOf(p));
-                } catch (IOException e) {
-                    throw new java.io.UncheckedIOException(e);
+            for (Path p : stream.toList()) {
+                if (!p.toString().endsWith(".class")) {
+                    continue;
                 }
-            });
-        } catch (java.io.UncheckedIOException e) {
-            throw e.getCause();
+                hashes.put(root.relativize(p).toString(), io.nop.ib.util.FastHash.hexOf(p));
+            }
+        } catch (IOException e) {
+            return null;
         }
         return hashes;
     }
@@ -1487,7 +1486,7 @@ public final class TestCommand {
      * back to the full-list retry. {@code before == null} (no snapshot) ⇒ false.
      */
     static boolean testClassesChangedOnlyFor(IbModule module, Map<String, String> before,
-                                             List<String> missing) throws IOException {
+                                             List<String> missing) {
         if (before == null || missing == null || missing.isEmpty()) {
             return false;
         }

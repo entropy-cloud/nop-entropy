@@ -43,60 +43,60 @@ class TestMissingClassPartialRetry {
     @Test
     void gateTrue_whenOnlyMissingClassBytecodeChanged() throws Exception {
         Path td = Files.createDirectories(dir.resolve("test-classes/io"));
-        Files.writeString(td.resolve("io/Executed.class"), "v1");
-        Files.writeString(td.resolve("io/Missing.class"), "absent");
-        Map<String, String> before = TestCommand.snapshotTestClassHashes(moduleWithTestDir(td.getParent().getParent()));
+        Files.writeString(td.resolve("Executed.class"), "v1");
+        Files.writeString(td.resolve("Missing.class"), "absent");
+        Map<String, String> before = TestCommand.snapshotTestClassHashes(moduleWithTestDir(td.getParent()));
 
         // Maven test-compile generated the missing class only
-        Files.writeString(td.resolve("io/Missing.class"), "compiled");
+        Files.writeString(td.resolve("Missing.class"), "compiled");
         assertTrue(TestCommand.testClassesChangedOnlyFor(
-                moduleWithTestDir(td.getParent().getParent()), before, List.of("io.Missing")));
+                moduleWithTestDir(td.getParent()), before, List.of("io.Missing")));
     }
 
     @Test
     void gateTrue_whenNestedClassOfMissingChanged() throws Exception {
         Path td = Files.createDirectories(dir.resolve("test-classes/io"));
-        Files.writeString(td.resolve("io/Executed.class"), "v1");
-        Map<String, String> before = TestCommand.snapshotTestClassHashes(moduleWithTestDir(td.getParent().getParent()));
+        Files.writeString(td.resolve("Executed.class"), "v1");
+        Map<String, String> before = TestCommand.snapshotTestClassHashes(moduleWithTestDir(td.getParent()));
 
         // nested class of the missing top-level class appears
-        Files.writeString(td.resolve("io/Missing$Nested.class"), "compiled");
+        Files.writeString(td.resolve("Missing$Nested.class"), "compiled");
         assertTrue(TestCommand.testClassesChangedOnlyFor(
-                moduleWithTestDir(td.getParent().getParent()), before, List.of("io.Missing")));
+                moduleWithTestDir(td.getParent()), before, List.of("io.Missing")));
     }
 
     @Test
     void gateFalse_whenExecutedClassBytecodeChanged() throws Exception {
         Path td = Files.createDirectories(dir.resolve("test-classes/io"));
-        Files.writeString(td.resolve("io/Executed.class"), "v1");
-        Files.writeString(td.resolve("io/Missing.class"), "absent");
-        IbModule mod = moduleWithTestDir(td.getParent().getParent());
+        Files.writeString(td.resolve("Executed.class"), "v1");
+        Files.writeString(td.resolve("Missing.class"), "absent");
+        IbModule mod = moduleWithTestDir(td.getParent());
         Map<String, String> before = TestCommand.snapshotTestClassHashes(mod);
 
         // annotation processors re-ran and changed an ALREADY-EXECUTED class:
         // first-fork results are stale → must fall back to full rerun
-        Files.writeString(td.resolve("io/Missing.class"), "compiled");
-        Files.writeString(td.resolve("io/Executed.class"), "v2");
+        Files.writeString(td.resolve("Missing.class"), "compiled");
+        Files.writeString(td.resolve("Executed.class"), "v2");
         assertFalse(TestCommand.testClassesChangedOnlyFor(mod, before, List.of("io.Missing")));
     }
 
     @Test
     void gateFalse_whenExecutedClassDeleted() throws Exception {
         Path td = Files.createDirectories(dir.resolve("test-classes/io"));
-        Files.writeString(td.resolve("io/Executed.class"), "v1");
-        Files.writeString(td.resolve("io/Missing.class"), "absent");
-        IbModule mod = moduleWithTestDir(td.getParent().getParent());
+        Files.writeString(td.resolve("Executed.class"), "v1");
+        Files.writeString(td.resolve("Missing.class"), "absent");
+        IbModule mod = moduleWithTestDir(td.getParent());
         Map<String, String> before = TestCommand.snapshotTestClassHashes(mod);
 
-        Files.delete(td.resolve("io/Executed.class"));
-        Files.writeString(td.resolve("io/Missing.class"), "compiled");
+        Files.delete(td.resolve("Executed.class"));
+        Files.writeString(td.resolve("Missing.class"), "compiled");
         assertFalse(TestCommand.testClassesChangedOnlyFor(mod, before, List.of("io.Missing")));
     }
 
     @Test
     void gateFalse_whenNoSnapshotOrNoMissing() throws Exception {
         Path td = Files.createDirectories(dir.resolve("test-classes/io"));
-        IbModule mod = moduleWithTestDir(td.getParent().getParent());
+        IbModule mod = moduleWithTestDir(td.getParent());
         assertFalse(TestCommand.testClassesChangedOnlyFor(mod, null, List.of("io.Missing")));
         Map<String, String> before = TestCommand.snapshotTestClassHashes(mod);
         assertFalse(TestCommand.testClassesChangedOnlyFor(mod, before, List.of()));

@@ -44,3 +44,20 @@
 | PF-04 反向索引 | 实施（每记录路径零变更 + A/B 基准） | 本文档 + bench-pf04-raw.txt |
 | PF-05 advanceTime 上提 | **Deferred**（形式化非等价论证） | 本文档 §PF-05 |
 | C9-007 replay 持锁 | **Deferred**（契约重设计，声明边界） | 本文档 §C9-007 |
+
+### PF-04 A/B 基准实测（bench-pf04-raw.txt，JMH 1.33，-f1 -wi3 -w1s -i5 -r1s，2026-12-03）
+
+| W（活窗口条目数） | cleanupPrefixScan（旧） | cleanupIndexed（新） | Δ |
+|---|---|---|---|
+| 100 | 750±999 ns | 169±210 ns | ≈-77% |
+| 1000 | 4225±882 ns | 116±32 ns | **-97%** |
+| 10000 | 48108±23855 ns | 281±523 ns | **-99.4%**（O(W) 扫描形态消除，残留为 HashMap 操作） |
+
+旧实现随 W 线性放大（100→10000 增长 64×），新实现为常数级（W 无关）——远超 ≥2% 门槛，实施保留。
+
+## Phase 4 — nop-ib exit-2 重试"仅补缺失类"（实施 + 验证记录）
+
+- 实施：TestCommand exit-2 重试块改为 partial retry——Maven test-compile **前后 test-classes 字节码指纹对拍门**（snapshotTestClassHashes/testClassesChangedOnlyFor：仅缺失类的 `<name>.class`/`<name>$*.class` 变更才允许 partial；其他任何变更/删除/无快照 → 回退全列表重跑 = 2601 前行为）。partial 路径合并两轮 fork 结果（计数相加、失败明细原样保留含 stackTrace）+ 显式 warning（"missing-class partial retry: re-executed only N missing class(es); M tests reused"）。
+- 单元钉：`TestMissingClassPartialRetry` 7/7（提取/仅缺失变更 true/嵌套类 true/已执行类变更 false/删除 false/无快照或无缺失 false/无目录 null）+ `TestWave7ExperimentKnobs` 3/3（merge 语义）。
+- 全量：nop-ib 310/0/0 绿；**重打包门已过**：`package-ib.sh` 重打包 + stop/start 服务重启后新二进制生效（job-1 status 正常）。
+- 端到端场景记录（诚实台账）：本地无法自然复现 organic exit-2——(a) ib 预编译对外部删除 test-classes 自愈（删除后跑 test 直接重编译，不产生 exit 2）；(b) `--no-compile` 强制缺失时 IbJUnitRunner 的 `launcher.discover` 对不可解析 ClassSelector 抛 DiscoveryIssueException → fork exit 1 → 走既有 differential rerun（fails identically → genuine failure），非 exit-2 路径。exit-2 的真实发生域是外部项目的陈旧 discovery + 生成测试源编译（wave6/wave7 记录）。partial retry 的门控 fail-safe 设计保证任何不确定形态回退旧行为，故该路径只能在 exit-2 真实发生时生效且严格更省（缺失类子集 vs 全模块）。
