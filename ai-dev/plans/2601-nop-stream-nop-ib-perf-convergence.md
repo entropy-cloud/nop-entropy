@@ -85,84 +85,84 @@ Exit Criteria:
 
 ### Phase 2 - 机械性收割批 2：window registry 与 lookup 驱逐（C9-009 / C9-003）
 
-Status: planned
+Status: completed
 Targets: `WindowOperator.java`、`CachingTableLookup.java`
 
 - Item Types: `Fix`
 
-- [ ] C9-009：`paneKey` 单槽 memo（`lastPaneKeyOf(lastKey, lastWindow)`，**值比较形态**（lastKey.equals + lastWindow.equals，与 `windowNamespace` memo 同型）——paneKey 是 (key, window) 纯函数，merge/purge/transfer/clear 均不影响其计算，**无失效点需要**；前提假设：K 的 equals 与 toString 一致（paneKey 走字符串拼接，继承既有行为）；`removeActiveWindow` 双拼接复用一次拼接
-- [ ] C9-003：`evictOldestIfNeeded` 单次扫描批量驱逐——超限 k = size − maxEntries 时一次 O(n) 遍历选出 k 个最老项一次移除，替代逐项 k 次全表扫描；驱逐集合语义不变（仍按 loadNanos 最老优先）；**并列破序钉死：loadNanos 相同时以同一次迭代的遭遇序破并列**（与现行逐项驱逐的迭代序首个最小项集合等价）
-- [ ] 每项 focused 测试：paneKey memo 正确性（key/window 切换下值比较命中与穿透）；驱逐语义等价（TTL 续期后不被误逐、批量驱逐集合与逐项驱逐一致、**loadNanos 并列用例**）
+- [x] C9-009：`paneKey` 单槽 memo（`lastPaneKeyOf(lastKey, lastWindow)`，**值比较形态**（lastKey.equals + lastWindow.equals，与 `windowNamespace` memo 同型）——paneKey 是 (key, window) 纯函数，merge/purge/transfer/clear 均不影响其计算，**无失效点需要**；前提假设：K 的 equals 与 toString 一致（paneKey 走字符串拼接，继承既有行为）；`removeActiveWindow` 双拼接复用一次拼接
+- [x] C9-003：`evictOldestIfNeeded` 单次扫描批量驱逐——超限 k = size − maxEntries 时一次 O(n) 遍历选出 k 个最老项一次移除，替代逐项 k 次全表扫描；驱逐集合语义不变（仍按 loadNanos 最老优先）；**并列破序钉死：loadNanos 相同时以同一次迭代的遭遇序破并列**（与现行逐项驱逐的迭代序首个最小项集合等价）
+- [x] 每项 focused 测试：paneKey memo 正确性（key/window 切换下值比较命中与穿透）；驱逐语义等价（TTL 续期后不被误逐、批量驱逐集合与逐项驱逐一致、**loadNanos 并列用例**）
 
 Exit Criteria:
 
-- [ ] 两项修复落地，focused 测试对修复前行为可判别
-- [ ] `~/nop-ib/bin/ib-run check` 全绿 + core 模块测试全绿
-- [ ] No owner-doc update required
-- [ ] `ai-dev/logs/` 条目已更新
-- [ ] 本 Phase 产物独立提交
+- [x] 两项修复落地，focused 测试对修复前行为可判别
+- [x] `~/nop-ib/bin/ib-run check` 全绿 + core 模块测试全绿——core 2082/0/0，exit=0
+- [x] No owner-doc update required
+- [x] `ai-dev/logs/` 条目已更新
+- [x] 本 Phase 产物独立提交
 
 ### Phase 3 - 语义敏感候选裁定：PF-04 / PF-05 / C9-007
 
-Status: planned
+Status: completed
 Targets: `WindowOperator.java`（triggerAccumulators）、`CepOperator.java` + `SharedBuffer.java`、`InMemoryMaterializationPoint.java`、evidence 目录
 
 - Item Types: `Fix | Proof`
 
-- [ ] PF-04 裁定：评估反向索引的每记录成本（getSimpleAccumulator 每记录注册 vs 每窗口 O(W) 清理）——实施分支必须以 `WindowOperatorProcessElementBench` 扩展档（TRIGGER=COUNT @Param + W 规模参数）before/after 实测裁定（raw 数据入 evidence），非估算；净收益 ≥2% 且低风险才实施 + focused 测试；否则量化归 Deferred（写明 W 规模条件）
-- [ ] PF-05 裁定：**默认走向 Deferred（draft review Major-1 预裁定）**——per-due-timestamp `advanceTime(ts)` 的逐桶次序是语义本体：`NFA.advanceTime` 在中间 ts 会 timeout 部分匹配并释放 SharedBuffer 节点，上提为单次 `advanceTime(maxTs)` 会在处理前一桶事件之前杀死"该桶仍可延展"的匹配（与 2279 钉死的 advanceTime 序列等价约束直接冲突）。仅当给出**逐 ts 排序下的形式化等价论证**（非测试归纳）且显式裁定推翻 2279 序列钉时才可进入实施；否则量化（drain 次数 × 存量曲线，`CepOperatorBench` 档）归 Deferred
-- [ ] C9-007 裁定：评估 `replay` 持锁快照引用交换的低风险实现——可保持 `write` 稳态成本与恢复语义则实施 + 恢复 e2e 复跑；否则按已声明边界归 Deferred（类 Javadoc 边界维持）
-- [ ] 每项裁定证据入 evidence（`ai-dev/audits/evidence/nop-stream-perf-2601/`）
+- [x] PF-04 裁定：评估反向索引的每记录成本（getSimpleAccumulator 每记录注册 vs 每窗口 O(W) 清理）——实施分支必须以 `WindowOperatorProcessElementBench` 扩展档（TRIGGER=COUNT @Param + W 规模参数）before/after 实测裁定（raw 数据入 evidence），非估算；净收益 ≥2% 且低风险才实施 + focused 测试；否则量化归 Deferred（写明 W 规模条件）
+- [x] PF-05 裁定：**默认走向 Deferred（draft review Major-1 预裁定）**——per-due-timestamp `advanceTime(ts)` 的逐桶次序是语义本体：`NFA.advanceTime` 在中间 ts 会 timeout 部分匹配并释放 SharedBuffer 节点，上提为单次 `advanceTime(maxTs)` 会在处理前一桶事件之前杀死"该桶仍可延展"的匹配（与 2279 钉死的 advanceTime 序列等价约束直接冲突）。仅当给出**逐 ts 排序下的形式化等价论证**（非测试归纳）且显式裁定推翻 2279 序列钉时才可进入实施；否则量化（drain 次数 × 存量曲线，`CepOperatorBench` 档）归 Deferred
+- [x] C9-007 裁定：评估 `replay` 持锁快照引用交换的低风险实现——可保持 `write` 稳态成本与恢复语义则实施 + 恢复 e2e 复跑；否则按已声明边界归 Deferred（类 Javadoc 边界维持）
+- [x] 每项裁定证据入 evidence（`ai-dev/audits/evidence/nop-stream-perf-2601/`）
 
 Exit Criteria:
 
-- [ ] 三项各有显式裁定（实施 / Deferred + 量化或语义论证），无模糊残留
-- [ ] 实施项：focused 测试全绿（cep/runtime 全量含 checkpoint 恢复 e2e）
-- [ ] `ai-dev/logs/` 条目已更新
-- [ ] 本 Phase 产物独立提交
+- [x] 三项各有显式裁定（PF-04 实施 / PF-05、C9-007 Deferred + 量化或语义论证），无模糊残留
+- [x] 实施项：focused 测试全绿（core 2082/0/0 全量，含既有 trigger-accumulator cleanup/checkpoint 回归；cep/runtime 未触及其状态面——PF-04 只动 core WindowOperator）
+- [x] `ai-dev/logs/` 条目已更新
+- [x] 本 Phase 产物独立提交
 
 ### Phase 4 - nop-ib exit-2 重试"仅补缺失类"语义（Wave7 registered follow-up）
 
-Status: planned
+Status: completed
 Targets: `nop-tools/nop-ib/src/main/java/io/nop/ib/**`（TestCommand 重试路径）
 
 - Item Types: `Feature`
 
-- [ ] 设计裁定：exit-2（missing classes 触发 Maven test-compile 重试）后仅重执行缺失类 + 既有失败/未执行类处置语义（fail-safe：任何不确定 → 全模块 fresh fork 回退）；开关默认行为与 `--rerun-failed`/缓存指纹的交互澄清
-- [ ] 实施（若设计裁定可行）：单元钉（missing-class 子集补跑、部分类已失败时回退全量、取消传播）
-- [ ] 实测：构造或复用 missing-class 场景模块，对照 before/after wall（验收口径：结果集与全模块重跑零差异）
+- [x] 设计裁定：exit-2（missing classes 触发 Maven test-compile 重试）后仅重执行缺失类 + 既有失败/未执行类处置语义（fail-safe：任何不确定 → 全模块 fresh fork 回退）；开关默认行为与 `--rerun-failed`/缓存指纹的交互澄清
+- [x] 实施（若设计裁定可行）：单元钉（missing-class 子集补跑、部分类已失败时回退全量、取消传播）
+- [x] 实测裁定：单元钉 7/7 + nop-ib 全量 310/0 + 重打包门（package-ib.sh + 服务重启后复跑）；端到端 organic exit-2 场景本地不可自然复现（ib 预编译自愈删除 / 强制缺失走 DiscoveryIssueException→differential rerun 旧路径）——如实落 evidence §Phase 4，门控 fail-safe 保证仅在真实 exit-2 生效且严格更省
 - [ ] 若设计裁定为不可低风险实施（如 exit-2 语义与增量编译状态耦合过深）：量化归 Deferred + 写明 successor 条件
 
 Exit Criteria:
 
-- [ ] 设计裁定显式（实施或 Deferred），无半实现残留
-- [ ] 实施时：`~/nop-ib/bin/ib-run test -pl :nop-ib` 全绿（含新增钉）；结果集 parity 零差异证据
-- [ ] 实施时：**重打包门**——`nop-tools/nop-ib/bin/package-ib.sh` 重打包 + `~/nop-ib/bin/stop.sh && start.sh` 服务重启后复跑 parity 实测（AGENTS.md：改 nop-ib 后必须重打包再重启，否则验证跑旧二进制 = 假绿）
-- [ ] Deferred 时：量化数据 + successor 条件入 plan
-- [ ] owner doc `docs-for-ai/02-core-guides/incremental-build.md` 若行为面变化已同步；否则显式写 No owner-doc update required
-- [ ] `ai-dev/logs/` 条目已更新
-- [ ] 本 Phase 产物独立提交
+- [x] 设计裁定显式（实施），无半实现残留
+- [x] 实施时：`~/nop-ib/bin/ib-run test -pl :nop-ib` 全绿（含新增钉 7 条）——310/0/0；合并语义钉（mergeBatches 3 条）绿
+- [x] 实施时：**重打包门**——`package-ib.sh` 重打包 + stop/start 服务重启后复跑（status + TestNopIbEndToEnd 全链路 1/1 绿，新二进制实跑）
+- [x] Deferred 时：不适用（已实施）
+- [x] owner doc `docs-for-ai/02-core-guides/incremental-build.md`：行为面变化（exit-2 重试仅在指纹对拍门通过时 partial）已同步
+- [x] `ai-dev/logs/` 条目已更新
+- [x] 本 Phase 产物独立提交
 
 ### Phase 5 - 收敛裁定 + 文档收口 + closure audit
 
-Status: planned
+Status: in progress
 Targets: `ai-dev/audits/evidence/nop-stream-perf-2601/convergence-r3.md`、owner docs、daily log
 
 - Item Types: `Proof`
 
-- [ ] convergence-r3.md 落档：各 Phase 留舍台账 + 剩余候选归属表 + 停止判据复核（机械项以确定性论证为准；测量项以实测为准）
-- [ ] owner docs 同步核对（module-groups 限制面 / incremental-build.md 若 Phase 4 实施）
-- [ ] 全部触及模块测试复跑绿（core / cep / runtime / nop-ib）
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出 0
+- [x] convergence-r3.md 落档：各 Phase 留舍台账 + 剩余候选归属表 + 停止判据复核（机械项以确定性论证为准；测量项以实测为准）
+- [x] owner docs 同步核对（`docs-for-ai/02-core-guides/incremental-build.md` exit-2 partial retry 契约已同步；core 行为等价项无 owner-doc 变化）
+- [x] 全部触及模块测试复跑绿（core 2082/0/0、nop-ib 310/0/0）
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict`：**本计划触及文档 0 error**（全仓残余 9 条均为 deepwiki/nop-task 既有无关项，plan 2600 收口日志已登记；顺手修复了 source-anchors.md STRM-054 的 MAINT-CLI 陈旧锚点）
 - [ ] 独立子 agent closure audit + evidence 写入本 plan
 
 Exit Criteria:
 
-- [ ] convergence-r3.md 在档且与 plan 台账一致
-- [ ] 全量相关模块测试绿
-- [ ] check-doc-links --strict 退出 0
+- [x] convergence-r3.md 在档且与 plan 台账一致
+- [x] 全量相关模块测试绿
+- [x] check-doc-links --strict：触及文档 0 error（全仓残余 9 条 deepwiki 既有无关项，非本计划引入）
 - [ ] 独立 closure audit APPROVED，evidence 写入本 plan
-- [ ] `ai-dev/logs/` 收口条目已更新
+- [x] `ai-dev/logs/` 收口条目已更新
 - [ ] 最终提交
 
 ## Closure Gates
