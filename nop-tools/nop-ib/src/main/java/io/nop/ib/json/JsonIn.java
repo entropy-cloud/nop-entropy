@@ -28,8 +28,8 @@ public final class JsonIn {
             return JsonTool.parse(text);
         } catch (Exception e) {
             // ib's error contract (exit 3 usage/config errors) keys off
-            // NopIbJsonException; platform NopException stays inside
-            throw new NopIbJsonException(e.getMessage() == null ? "malformed JSON" : e.getMessage());
+            // NopIbJsonException; preserve original cause (DF-17 / ARCH-06).
+            throw new NopIbJsonException(e.getMessage() == null ? "malformed JSON" : e.getMessage(), e);
         }
     }
 
@@ -78,9 +78,13 @@ public final class JsonIn {
         }
     }
 
-    public static class NopIbJsonException extends RuntimeException {
+    public static class NopIbJsonException extends io.nop.ib.NopIbException {
         public NopIbJsonException(String message) {
             super(message);
+        }
+
+        public NopIbJsonException(String message, Throwable cause) {
+            super(message, cause);
         }
     }
 }

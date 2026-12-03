@@ -41,10 +41,10 @@ class TestSurefireReportsSummary {
         String head = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                 + "<testsuite xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\""
                 + " version=\"3.0\" name=\"io.demo.A\" time=\"1\" tests=\"12\""
-                + " errors=\"1\" skipped=\"2\" failures=\"3\">";
+                + " errors=\"1\" skipped=\"2\" failures=\"3\"/>";
         Files.writeString(reports.resolve("TEST-io.demo.A.xml"), head);
         String head2 = "<?xml version=\"1.0\"?>\n<testsuite name=\"io.demo.B\""
-                + " tests=\"8\" errors=\"0\" skipped=\"0\" failures=\"0\">";
+                + " tests=\"8\" errors=\"0\" skipped=\"0\" failures=\"0\"/>";
         Files.writeString(reports.resolve("TEST-io.demo.B.xml"), head2);
 
         int[] s = TestCommand.surefireReportsSummary(model, List.of("demo"));

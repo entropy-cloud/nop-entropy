@@ -2,11 +2,9 @@ package io.nop.ib.cli;
 
 import io.nop.ib.NopIbMain;
 import io.nop.ib.engine.IbEngine;
-import io.nop.ib.service.ServiceCore;
-
-import java.util.List;
 import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
+import io.nop.ib.service.ServiceCore;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -37,7 +35,7 @@ public final class ServeCommand {
                 if ("--port".equals(serveArgs.get(i)))
                     port = Integer.parseInt(serveArgs.get(i + 1));
             int cores = Runtime.getRuntime().availableProcessors();
-            return ServeHttp.serve(new ServiceCore(cores), port, out, err);
+            return ServeHttp.serve(new ServiceCore(cores, NopIbMain::run), port, out, err);
         }
         return serve(engine, out, err);
     }
@@ -77,8 +75,6 @@ public final class ServeCommand {
         }
         Object id = req.get("id");
         String cmd = String.valueOf(req.get("cmd"));
-        @SuppressWarnings("unchecked")
-        List<String> args = (List<String>) (req.get("args") != null ? req.get("args") : List.of());
 
         Map<String, Object> reply = new LinkedHashMap<>();
         reply.put("id", id);
@@ -88,6 +84,25 @@ public final class ServeCommand {
             return reply;
         }
         try {
+            Object rawArgs = req.get("args");
+            List<String> args = new ArrayList<>();
+            if (rawArgs != null) {
+                if (!(rawArgs instanceof List<?> list)) {
+                    reply.put("event", "error");
+                    reply.put("exit", Commands.EXIT_USAGE);
+                    reply.put("error", "args must be a JSON array of strings");
+                    return reply;
+                }
+                for (Object item : list) {
+                    if (!(item instanceof String s)) {
+                        reply.put("event", "error");
+                        reply.put("exit", Commands.EXIT_USAGE);
+                        reply.put("error", "args elements must be strings");
+                        return reply;
+                    }
+                    args.add(s);
+                }
+            }
             List<String> allArgs = new ArrayList<>(args);
             allArgs.add("--json");
             ByteArrayOutputStream2 buf = new ByteArrayOutputStream2();

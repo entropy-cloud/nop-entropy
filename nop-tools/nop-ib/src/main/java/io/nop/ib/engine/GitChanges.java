@@ -20,19 +20,17 @@ public final class GitChanges {
 
     public static List<String> changedPaths(Path repoRoot) {
         List<String> paths = new ArrayList<>();
-        paths.addAll(runGit(repoRoot, "diff", "--name-only", "HEAD"));
-        paths.addAll(runGit(repoRoot, "ls-files", "--others", "--exclude-standard"));
-        // 2026-11-22: ib's own state/temp writes (.nop-ib/last-run.json etc.) are
-        // untracked and used to surface as changed paths outside every reactor
-        // module — a source change outside the reactor forces Maven fallback, so a
-        // bare compile could abort with exit 3 after merely running once
+        // DF-16 (CORE-13): disable C-quoting and use NUL-delimited output so non-ASCII
+        // and quoted paths never mismatch moduleForPath.
+        paths.addAll(runGitNul(repoRoot, "-c", "core.quotePath=false", "diff", "--name-only", "-z", "HEAD"));
+        paths.addAll(runGitNul(repoRoot, "-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard", "-z"));
         return paths.stream()
                 .filter(p -> !p.startsWith(".nop-ib/") && !p.startsWith("_tmp/")
                         && !p.contains("/.nop-ib/") && !p.contains("/_tmp/"))
                 .distinct().sorted().toList();
     }
 
-    private static List<String> runGit(Path repoRoot, String... args) {
+    private static List<String> runGitNul(Path repoRoot, String... args) {
         List<String> cmd = new ArrayList<>();
         cmd.add("git");
         for (String arg : args)
@@ -42,18 +40,30 @@ public final class GitChanges {
             pb.directory(repoRoot.toFile());
             pb.redirectErrorStream(false);
             Process process = pb.start();
-            List<String> out = new ArrayList<>();
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (!line.isBlank())
-                        out.add(line.trim());
-                }
+            byte[] raw;
+            try (var in = process.getInputStream()) {
+                raw = in.readAllBytes();
             }
             int code = process.waitFor();
             if (code != 0)
                 throw new NopIbException("git " + String.join(" ", args) + " failed with exit " + code);
+            List<String> out = new ArrayList<>();
+            int start = 0;
+            for (int i = 0; i < raw.length; i++) {
+                if (raw[i] == 0) {
+                    if (i > start) {
+                        String entry = new String(raw, start, i - start, StandardCharsets.UTF_8);
+                        if (!entry.isBlank())
+                            out.add(entry);
+                    }
+                    start = i + 1;
+                }
+            }
+            if (start < raw.length) {
+                String entry = new String(raw, start, raw.length - start, StandardCharsets.UTF_8);
+                if (!entry.isBlank())
+                    out.add(entry);
+            }
             return out;
         } catch (IOException e) {
             throw new NopIbException("failed to run git", e);

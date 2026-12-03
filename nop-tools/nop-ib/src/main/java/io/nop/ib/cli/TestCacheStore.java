@@ -6,19 +6,24 @@ import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
 import io.nop.ib.model.IbModel;
 import io.nop.ib.model.IbModule;
+import io.nop.ib.util.FastHash;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Opt-in test result cache (roadmap Wave 9): when {@code --cache} is set, a
@@ -93,7 +98,9 @@ public final class TestCacheStore {
     }
 
     /** cached green entry for the module, or null (no hit). */
-    public Map<String, Object> hit(String artifactId, String fingerprint) {
+    // synchronized: the plan-scope module sweep reads hits from several
+    // module-slot threads while other threads record their own results.
+    public synchronized Map<String, Object> hit(String artifactId, String fingerprint) {
         if (fingerprint == null)
             return null;
         Map<String, Object> e = entries.get(artifactId);
@@ -105,12 +112,35 @@ public final class TestCacheStore {
         return e;
     }
 
-    /** wave 11 clean: drop entries for cleaned modules; returns how many. */
-    public int dropModules(List<String> artifactIds) {
+    /**
+     * Cache entry key for a module run: full-module runs ({@code classes == null})
+     * use the bare {@code artifactId}; explicit class selections get their own
+     * selection-hashed bucket so a subset green can neither poison nor impersonate
+     * a full-module run (DF-01).
+     */
+    public static String cacheKey(String artifactId, List<String> classes) {
+        if (classes == null)
+            return artifactId;
+        List<String> sorted = new ArrayList<>(classes);
+        Collections.sort(sorted);
+        return artifactId + "#sel:" + FastHash.hexOfString(String.join("\n", sorted));
+    }
+
+    /** wave 11 clean: drop all cache buckets (full + selection) for cleaned modules. */
+    public synchronized int dropModules(List<String> artifactIds) {
+        if (artifactIds == null || artifactIds.isEmpty())
+            return 0;
+        Set<String> targets = new HashSet<>(artifactIds);
         int n = 0;
-        for (String id : artifactIds)
-            if (entries.remove(id) != null)
+        for (Iterator<String> it = entries.keySet().iterator(); it.hasNext(); ) {
+            String key = it.next();
+            int sep = key.indexOf('#');
+            String modId = sep >= 0 ? key.substring(0, sep) : key;
+            if (targets.contains(modId)) {
+                it.remove();
                 n++;
+            }
+        }
         return n;
     }
 
@@ -120,7 +150,11 @@ public final class TestCacheStore {
         if (fingerprint == null)
             return;
         if (exitCode != 0) {
-            entries.remove(artifactId);
+            // a red run means the module is not green in ANY scope — drop the
+            // full-module bucket and every selection bucket for it
+            int sep = artifactId.indexOf('#');
+            String modId = sep >= 0 ? artifactId.substring(0, sep) : artifactId;
+            entries.keySet().removeIf(k -> k.equals(modId) || k.startsWith(modId + "#"));
             return;
         }
         Map<String, Object> e = new LinkedHashMap<>();
@@ -135,25 +169,47 @@ public final class TestCacheStore {
     }
 
     /**
-     * Input fingerprint, or null when any component is unavailable (missing
-     * unit index / model) — null never hits.
+     * Input fingerprint for a full-module run, or null when any component is
+     * unavailable (missing unit index / model / unindexed reactor dependency) —
+     * null never hits.
      */
     public String fingerprint(IbEngine engine, IbModule module) {
+        return fingerprint(engine, module, null);
+    }
+
+    /**
+     * Input fingerprint for a full-module ({@code classes == null}) or explicit
+     * class-subset test run. Returns null when any required input is missing or
+     * unreadable (fail-safe: never serves a hit).
+     */
+    public String fingerprint(IbEngine engine, IbModule module, List<String> classes) {
         UnitIndex index = engine.index(module.getArtifactId());
         if (index == null)
             return null;
         IbModel model = engine.model();
-        StringBuilder sb = new StringBuilder(64);
+        StringBuilder sb = new StringBuilder(128);
         // 0. runtime dimensions (ib version, JDK version) — plan 2583
         sb.append("#dims:").append(RUNTIME_DIMS.get()).append('\n');
+        // 0a. selection scope (DF-01): full-module vs sorted subset
+        if (classes == null) {
+            sb.append("#sel:ALL\n");
+        } else {
+            List<String> sorted = new ArrayList<>(classes);
+            Collections.sort(sorted);
+            sb.append("#sel:");
+            for (String c : sorted)
+                sb.append(c).append(',');
+            sb.append('\n');
+        }
         // 0b. output products must exist on disk (2026-11-22 defect pair): an
         // externally deleted target/classes must invalidate the cached green —
         // the unit index alone cannot see a disk deletion. Fail-safe: null never
         // serves a hit; the pre-compile rebuilds the products before re-dispatch.
-        if (module.getOutputDir() != null && engine.getRepoRoot() != null
-                && !Files.isDirectory(engine.getRepoRoot().resolve(module.getOutputDir())))
+        Path repoRoot = engine.getRepoRoot();
+        if (module.getOutputDir() != null && repoRoot != null
+                && !Files.isDirectory(repoRoot.resolve(module.getOutputDir())))
             return null;
-        // 1. own classes: sorted (class → contentHash → abiDigest)
+        // 1. own classes: sorted (class -> contentHash -> abiDigest)
         Map<String, String[]> own = new TreeMap<>();
         for (var info : index.getClasses().values()) {
             if (info.getContentHash() == null || info.getAbiDigest() == null)
@@ -163,49 +219,38 @@ public final class TestCacheStore {
         for (Map.Entry<String, String[]> e : own.entrySet())
             sb.append(e.getKey()).append('=').append(e.getValue()[0]).append(',')
                     .append(e.getValue()[1]).append('\n');
-        // 2. reached reactor modules' ABI digests (transitive dependency closure)
+        // 2. reached reactor modules (DF-01 / design 05 IB-D4): tests depend on
+        // upstream behavior (method bodies + resources), not just ABI. An unindexed
+        // reactor dependency fails safe (returns null) instead of silently skipping.
         for (String depId : reachedModules(model, module.getArtifactId())) {
-            // same disk-existence rule for every reached upstream: a deleted
-            // dependency target/classes poisons the dispatch classpath
             IbModule dep = model.module(depId);
-            if (dep != null && dep.getOutputDir() != null && engine.getRepoRoot() != null
-                    && !Files.isDirectory(engine.getRepoRoot().resolve(dep.getOutputDir())))
+            if (dep != null && dep.getOutputDir() != null && repoRoot != null
+                    && !Files.isDirectory(repoRoot.resolve(dep.getOutputDir())))
                 return null;
             UnitIndex depIndex = engine.index(depId);
             if (depIndex == null)
-                continue; // dep without index: its products are external jars already in externalArtifacts
+                return null;
             Map<String, String> digests = new TreeMap<>();
             for (var info : depIndex.getClasses().values()) {
-                if (info.getAbiDigest() == null)
+                if (info.getContentHash() == null || info.getAbiDigest() == null)
                     return null;
-                digests.put(info.getClassName(), info.getAbiDigest());
+                digests.put(info.getClassName(), info.getContentHash() + "," + info.getAbiDigest());
             }
             sb.append("#dep:").append(depId).append('\n');
             digests.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));
+            if (dep != null && repoRoot != null) {
+                if (!appendResourceHashes(sb, repoRoot, "#depres:" + depId + ":", dep.getResourceDirs()))
+                    return null;
+            }
         }
         // 3. external artifacts (versions/scopes of resolved jars)
         for (String ea : module.getExternalArtifacts())
             sb.append("#ea:").append(ea).append('\n');
-        // 3b. resource files (coblab 2026-11-23 defect): a resource change is
-        // invisible to the class-level inputs above, so a cached green used to
-        // survive a src/main/resources edit (fake green for resource-consuming
-        // contract tests). Hash every declared resource file — missing dir = no
-        // contribution; unreadable file = null (never serves a hit).
-        Path repoRoot = engine.getRepoRoot();
-        try {
-            for (String dir : concat(module.getResourceDirs(), module.getTestResourceDirs())) {
-                Path resRoot = repoRoot.resolve(dir);
-                if (!Files.isDirectory(resRoot))
-                    continue;
-                try (java.util.stream.Stream<Path> stream = Files.walk(resRoot)) {
-                    for (Path f : stream.filter(Files::isRegularFile).sorted().toList()) {
-                        sb.append("#res:").append(resRoot.relativize(f)).append('=')
-                                .append(io.nop.ib.util.FastHash.hexOf(f)).append('\n');
-                    }
-                }
-            }
-        } catch (IOException e) {
-            return null; // fail-safe: unreadable resource tree never serves a hit
+        // 3b. own resource files (main + test)
+        if (repoRoot != null) {
+            if (!appendResourceHashes(sb, repoRoot, "#res:",
+                    concat(module.getResourceDirs(), module.getTestResourceDirs())))
+                return null;
         }
         // 4. surefire facts (argLine, tags, includes/excludes, sysprops, env)
         sb.append("#argLine:").append(module.getSurefireArgLine()).append('\n');
@@ -218,36 +263,61 @@ public final class TestCacheStore {
                 .forEach((k, v) -> sb.append("#sys:").append(k).append('=').append(v).append('\n'));
         module.getSurefireEnvironmentVariables()
                 .forEach((k, v) -> sb.append("#env:").append(k).append('=').append(v).append('\n'));
-        return sha256Hex(sb.toString());
+        return FastHash.hexOfString(sb.toString());
     }
 
-    /** transitive reactor dependency artifactIds (forward closure). */
+    private static boolean appendResourceHashes(StringBuilder sb, Path repoRoot, String prefix,
+                                                List<String> dirs) {
+        if (dirs == null || dirs.isEmpty())
+            return true;
+        try {
+            for (String dir : dirs) {
+                Path resRoot = repoRoot.resolve(dir);
+                if (!Files.isDirectory(resRoot))
+                    continue;
+                try (java.util.stream.Stream<Path> stream = Files.walk(resRoot)) {
+                    for (Path f : stream.filter(Files::isRegularFile).sorted().toList()) {
+                        sb.append(prefix).append(dir).append('/')
+                                .append(resRoot.relativize(f).toString().replace('\\', '/'))
+                                .append('=').append(FastHash.hexOf(f)).append('\n');
+                    }
+                }
+            }
+            return true;
+        } catch (IOException | RuntimeException e) {
+            return false; // fail-safe: unreadable resource tree never serves a hit
+        }
+    }
+
+    /** transitive reactor dependency artifactIds (forward closure, deterministic order). */
     static List<String> reachedModules(IbModel model, String rootArtifactId) {
-        List<String> out = new ArrayList<>();
+        TreeSet<String> out = new TreeSet<>();
         Set<String> seen = new HashSet<>();
-        List<String> queue = new ArrayList<>();
+        Deque<String> queue = new ArrayDeque<>();
         seen.add(rootArtifactId);
         IbModule root = model.module(rootArtifactId);
-        if (root != null)
+        if (root != null) {
             for (IbModule.DepEdge d : root.getDependencies()) {
-                String ga = d.getGa();
-                for (IbModule m : model.getModules())
-                    if (m.getGa().equals(ga) && seen.add(m.getArtifactId()))
-                        queue.add(m.getArtifactId());
+                for (IbModule m : model.modulesByGa(d.getGa())) {
+                    if (seen.add(m.getArtifactId()))
+                        queue.addLast(m.getArtifactId());
+                }
             }
+        }
         while (!queue.isEmpty()) {
-            String id = queue.remove(queue.size() - 1);
+            String id = queue.removeFirst();
             out.add(id);
             IbModule m = model.module(id);
             if (m == null)
                 continue;
             for (IbModule.DepEdge d : m.getDependencies()) {
-                for (IbModule dm : model.getModules())
-                    if (dm.getGa().equals(d.getGa()) && seen.add(dm.getArtifactId()))
-                        queue.add(dm.getArtifactId());
+                for (IbModule dm : model.modulesByGa(d.getGa())) {
+                    if (seen.add(dm.getArtifactId()))
+                        queue.addLast(dm.getArtifactId());
+                }
             }
         }
-        return out;
+        return new ArrayList<>(out);
     }
 
     private static List<String> concat(List<String> a, List<String> b) {
@@ -258,17 +328,6 @@ public final class TestCacheStore {
     }
 
     static String sha256Hex(String text) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] d = digest.digest(text.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder(d.length * 2);
-            for (byte b : d) {
-                hex.append(Character.forDigit((b >> 4) & 0xF, 16));
-                hex.append(Character.forDigit(b & 0xF, 16));
-            }
-            return hex.toString();
-        } catch (Exception e) {
-            throw new IllegalStateException("SHA-256 unavailable", e);
-        }
+        return FastHash.hexOfString(text);
     }
 }

@@ -1,8 +1,10 @@
 package io.nop.ib.service;
 
-import io.nop.ib.NopIbMain;
-import io.nop.ib.cli.Commands;
+import io.nop.ib.NopIbUsageException;
 import io.nop.ib.engine.IbEngine;
+import io.nop.ib.runtime.IbRuntimeConstants;
+import io.nop.ib.runtime.ProcessTracker;
+import io.nop.ib.runtime.ProgressRegistry;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -26,9 +28,8 @@ import java.util.function.LongSupplier;
  * Stateless service core (design 07 IB-S1): all build state lives in each
  * project's .nop-ib directory; this object holds only the engine cache, the
  * job registry and the queues — a restarted service re-derives everything and
- * resubmitted requests replay idempotently. Execution goes through the SAME
- * root-aware {@link NopIbMain#run(String[], Path, PrintStream, PrintStream)}
- * entry the CLI uses — there is no second execution path.
+ * resubmitted requests replay idempotently. Execution goes through the injected
+ * {@link CliRunner} entry — there is no second execution path.
  */
 public final class ServiceCore {
     public static final int MAX_PAYLOAD_BYTES = 8 * 1024 * 1024;
@@ -52,13 +53,18 @@ public final class ServiceCore {
     private final JobBudget budget;
     private final int cores;
     /**
-     * plan 2583 test seam: the CLI invocation (default {@link NopIbMain#run}).
+     * plan 2583 test seam: the CLI invocation injected by the service launcher.
      * Pins record the per-job budget the core hands to each invocation.
      */
-    CliRunner cli = NopIbMain::run;
+    private static final CliRunner UNCONFIGURED_CLI = (args, engine, root, out, err, workerBudget) -> {
+        throw new UnsupportedOperationException(
+                "ServiceCore CliRunner not configured — pass a CliRunner to ServiceCore constructor");
+    };
 
-    /** shape of {@code NopIbMain.run(args, engine, root, out, err, workerBudget)}. */
-    interface CliRunner {
+    public CliRunner cli;
+
+    /** shape of {@code cli.run(args, engine, root, out, err, workerBudget)}. */
+    public interface CliRunner {
         int run(String[] args, IbEngine engine, Path root,
                 java.io.PrintStream out, java.io.PrintStream err, int workerBudget);
     }
@@ -70,15 +76,11 @@ public final class ServiceCore {
     private final Map<Path, Long> lastAccess = new ConcurrentHashMap<>();
     private final ScheduledExecutorService reaper;
 
-    /** engine cache (IB-S6): LRU, eviction only for roots not currently running. */
-    private final Map<Path, IbEngine> engines = new LinkedHashMap<>(16, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<Path, IbEngine> eldest) {
-            if (size() <= 8)
-                return false;
-            return isEvictable(eldest.getKey());
-        }
-    };
+    private static final int MAX_CACHED_ENGINES = 8;
+    /** per-root submit monitor so idempotency/coalescing lookup + enqueue is atomic (DF-14/CONC-19). */
+    private final Map<Path, Object> submitLocks = new ConcurrentHashMap<>();
+    /** engine cache (IB-S6): access-order LRU; eviction scans for oldest evictable root (DF-14/AR-10). */
+    private final Map<Path, IbEngine> engines = new LinkedHashMap<>(16, 0.75f, true);
 
     /**
      * audit M3 guard, extracted for pins: a root with queued/running jobs holds
@@ -90,26 +92,34 @@ public final class ServiceCore {
     }
 
     public ServiceCore(int cores) {
-        this(cores, new ProjectQueue());
+        this(cores, UNCONFIGURED_CLI);
     }
 
+    public ServiceCore(int cores, CliRunner cli) {
+        this(cores, new ProjectQueue(), System::currentTimeMillis, cli);
+    }
 
     /** Package-private: pins inject a lane with pre-seeded pending jobs. */
     ServiceCore(int cores, ProjectQueue queue) {
-        this(cores, queue, System::currentTimeMillis);
+        this(cores, queue, System::currentTimeMillis, UNCONFIGURED_CLI);
+    }
+
+    ServiceCore(int cores, ProjectQueue queue, CliRunner cli) {
+        this(cores, queue, System::currentTimeMillis, cli);
+    }
+
+    ServiceCore(int cores, ProjectQueue queue, LongSupplier clock) {
+        this(cores, queue, clock, UNCONFIGURED_CLI);
     }
 
     /**
      * wave 11 item 3: pins inject a clock so TTL expiry is deterministic.
-     * The TTL itself comes from {@code nop.ib.engineIdleTtlMillis} (default
-     * 30 minutes). A daemon sweeper runs the reap every
-     * {@link #REAP_PERIOD_MILLIS}; every engine touch and every health read
-     * reaps too, so TTL is enforced even when the sweeper is starved.
      */
-    ServiceCore(int cores, ProjectQueue queue, LongSupplier clock) {
+    ServiceCore(int cores, ProjectQueue queue, LongSupplier clock, CliRunner cli) {
         this.cores = cores;
         this.queue = queue;
         this.clock = clock;
+        this.cli = cli != null ? cli : UNCONFIGURED_CLI;
         this.budget = JobBudget.fromSystem(cores);
         this.engineIdleTtlMillis = ttlFromSystem();
         this.startedAtMillis = clock.getAsLong();
@@ -151,54 +161,47 @@ public final class ServiceCore {
      */
     public BuildJob submit(String projectDir, String cmd, List<String> args, boolean wait,
                            String clientRequestId) {
-        if (!ALLOWED_CMDS.contains(cmd))
-            throw new IllegalArgumentException("unsupported service cmd: " + cmd
+        if (cmd == null || !ALLOWED_CMDS.contains(cmd))
+            throw new NopIbUsageException("unsupported service cmd: " + cmd
                     + " (allowed: " + ALLOWED_CMDS + ")");
+        if (projectDir == null || projectDir.isBlank())
+            throw new NopIbUsageException("projectDir is required");
         Path root;
         try {
-            // wave 11 fix (alias identity): resolve to the REAL path so symlink
-            // aliases of one worktree (~/sources/x vs /Volumes/data/sources/x)
-            // share one queue lane and one engine cache entry — a string-keyed
-            // identity would let the same project run twice concurrently
             root = IbEngine.discoverRepoRoot(Path.of(projectDir)).toRealPath();
-        } catch (IllegalArgumentException e) {
+        } catch (NopIbUsageException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalArgumentException("not a Maven project: " + projectDir, e);
+            throw new NopIbUsageException("not a Maven project: " + projectDir, e);
         }
-        if (clientRequestId != null) {
-            BuildJob existing = registry.findIdempotent(root, clientRequestId);
-            if (existing != null) {
-                existing.replayed = true;
-                return existing;
+        Object lock = submitLocks.computeIfAbsent(root, k -> new Object());
+        synchronized (lock) {
+            if (clientRequestId != null && !clientRequestId.isBlank()) {
+                BuildJob existing = registry.findIdempotent(root, clientRequestId);
+                if (existing != null) {
+                    existing.replayed = true;
+                    return existing;
+                }
             }
+            BuildJob inflight = registry.findActive(root, cmd, args);
+            if (inflight != null) {
+                inflight.replayed = true;
+                inflight.coalesced = true;
+                return inflight;
+            }
+            BuildJob job = registry.create(projectDir, cmd, root, args, wait, clientRequestId);
+            job.logFile = jobLogFile(root, job.id);
+            ProgressRegistry.watch(root, job);
+            boolean accepted = queue.submit(job, () -> execute(job));
+            if (!accepted) {
+                ProgressRegistry.unwatch(job.repoRoot, job);
+                registry.cancel(job);
+                throw new IllegalStateException("queue full for project " + projectDir
+                        + " (limit " + ProjectQueue.MAX_QUEUE + ")");
+            }
+            registry.prune();
+            return job;
         }
-        // in-flight coalescing (2026-11-22 multi-agent audit): distinct agents
-        // often submit the IDENTICAL build command while an equal one is still
-        // QUEUED on this lane. Coalescing onto a queued job is result-equivalent
-        // (it has not snapshotted inputs yet) and saves the duplicate build.
-        // Coalescing onto a RUNNING job is deliberately NOT done: the running
-        // job already classified its changed-file set — the new submission must
-        // re-enqueue and will hit the test cache on the fast path if nothing
-        // actually changed (cache-first, never stale results).
-        BuildJob inflight = registry.findActive(root, cmd, args);
-        if (inflight != null) {
-            inflight.replayed = true;
-            inflight.coalesced = true;
-            return inflight;
-        }
-        BuildJob job = registry.create(projectDir, cmd, root, args, wait, clientRequestId);
-        job.logFile = jobLogFile(root, job.id);
-        ProgressRegistry.watch(root, job);
-        boolean accepted = queue.submit(job, () -> execute(job));
-        if (!accepted) {
-            ProgressRegistry.unwatch(job);
-            registry.cancel(job); // lane full: explicit rejection, mark cancelled
-            throw new IllegalStateException("queue full for project " + projectDir
-                    + " (limit " + ProjectQueue.MAX_QUEUE + ")");
-        }
-        registry.prune();
-        return job;
     }
 
     /** plan 2588: durable per-job log location (dir created lazily on first write). */
@@ -206,7 +209,7 @@ public final class ServiceCore {
         return root.resolve(".nop-ib").resolve("jobs").resolve(jobId + ".log");
     }
 
-    /** The one execution path: budget → override → NopIbMain.run on the job root. */
+    /** The one execution path: budget -> override -> injected CLI runner on the job root. */
     private void execute(BuildJob job) {
         synchronized (job) {
             if (job.state != BuildJob.State.QUEUED)
@@ -226,57 +229,62 @@ public final class ServiceCore {
         }
         JobLog jobLog = new JobLog(job.logFile);
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        PrintStream out = new PrintStream(new LineTee(buf, jobLog, "[out] "), true, StandardCharsets.UTF_8);
-        // stdout carries the --json payload; stderr diagnostics (Maven fallback
-        // warnings etc.) are captured separately — merging them breaks the JSON
+        LineTee outTee = new LineTee(buf, jobLog, "[out] ", MAX_PAYLOAD_BYTES);
+        PrintStream out = new PrintStream(outTee, true, StandardCharsets.UTF_8);
+        // stdout carries the --json payload; stderr diagnostics are captured separately
         ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
-        PrintStream errOut = new PrintStream(new LineTee(errBuf, jobLog, "[err] "), true, StandardCharsets.UTF_8);
+        LineTee errTee = new LineTee(errBuf, jobLog, "[err] ", MAX_PAYLOAD_BYTES);
+        PrintStream errOut = new PrintStream(errTee, true, StandardCharsets.UTF_8);
         List<String> allArgs = new ArrayList<>();
         allArgs.add(job.cmd);
         allArgs.add("--json");
         if (job.args != null)
             allArgs.addAll(job.args);
         int perJobWorkers = 0;
+        boolean budgetAcquired = false;
+        boolean recordedByExecute = false;
         try {
             perJobWorkers = budget.acquire();
-            // plan 2583: the per-job worker budget travels as an explicit
-            // parameter through NopIbMain.run → TestCommand.test — the old
-            // static override was overwritten/cleared by concurrent jobs and
-            // silently read by whichever module-pool thread happened to run.
+            budgetAcquired = true;
+            // plan 2583: the per-job worker budget travels as an explicit parameter
             int code = cli.run(allArgs.toArray(new String[0]),
                     engineFor(job.repoRoot), job.repoRoot, out, errOut, perJobWorkers);
-            // plan 2588: a running-cancel owns the terminal state (exit=-1) —
-            // the winding-down invocation must not overwrite it
-            if (job.state == BuildJob.State.RUNNING) {
-                job.exit = code;
-                job.state = code == Commands.EXIT_OK ? BuildJob.State.DONE : BuildJob.State.FAILED;
+            // DF-06 (CONC-05): synchronize terminal state transition with markCancelled
+            // so a concurrent cancel can never be overwritten with DONE/FAILED.
+            synchronized (job) {
+                if (!job.isTerminal()) {
+                    job.exit = code;
+                    job.state = code == IbRuntimeConstants.EXIT_OK ? BuildJob.State.DONE : BuildJob.State.FAILED;
+                    job.finishedAt = System.currentTimeMillis();
+                    recordedByExecute = true;
+                }
             }
         } catch (Exception e) {
-            if (job.state == BuildJob.State.RUNNING) {
-                job.exit = Commands.EXIT_FAILED;
-                job.error = String.valueOf(e);
-                job.state = BuildJob.State.FAILED;
+            synchronized (job) {
+                if (!job.isTerminal()) {
+                    job.exit = IbRuntimeConstants.EXIT_FAILED;
+                    job.error = String.valueOf(e);
+                    job.state = BuildJob.State.FAILED;
+                    job.finishedAt = System.currentTimeMillis();
+                    recordedByExecute = true;
+                }
             }
         } finally {
-            budget.release();
-            job.finishedAt = System.currentTimeMillis();
+            if (budgetAcquired)
+                budget.release();
+            if (job.finishedAt == 0L)
+                job.finishedAt = System.currentTimeMillis();
             byte[] bytes = buf.toByteArray();
-            if (bytes.length > MAX_PAYLOAD_BYTES) {
-                job.payload = new String(bytes, 0, MAX_PAYLOAD_BYTES, StandardCharsets.UTF_8);
-                job.truncated = true;
-            } else {
-                job.payload = new String(bytes, StandardCharsets.UTF_8);
-            }
+            job.payload = new String(bytes, StandardCharsets.UTF_8);
+            job.truncated = outTee.isTruncated();
             String stderrText = errBuf.toString(StandardCharsets.UTF_8).trim();
             if (!stderrText.isEmpty())
                 job.stderr = stderrText;
             jobLog.close();
             // plan 2588: progress facts are O(roots) and overwritten next build;
             // the job itself leaves the long-poll watcher list
-            ProgressRegistry.unwatch(job);
-            // terminal state set (or CANCELLED already written by the cancel
-            // path — never overwritten here); wake await/long-poll waiters
-            if (job.state == BuildJob.State.DONE || job.state == BuildJob.State.FAILED)
+            ProgressRegistry.unwatch(job.repoRoot, job);
+            if (recordedByExecute)
                 registry.recordTerminal(job);
             synchronized (job) {
                 job.notifyAll();
@@ -293,17 +301,27 @@ public final class ServiceCore {
         private final ByteArrayOutputStream mirror;
         private final JobLog log;
         private final String marker;
+        private final int maxMirrorBytes;
         private final ByteArrayOutputStream line = new ByteArrayOutputStream();
+        private boolean truncated;
 
-        LineTee(ByteArrayOutputStream mirror, JobLog log, String marker) {
+        LineTee(ByteArrayOutputStream mirror, JobLog log, String marker, int maxMirrorBytes) {
             this.mirror = mirror;
             this.log = log;
             this.marker = marker;
+            this.maxMirrorBytes = maxMirrorBytes;
+        }
+
+        boolean isTruncated() {
+            return truncated;
         }
 
         @Override
         public void write(int b) {
-            mirror.write(b);
+            if (mirror.size() < maxMirrorBytes)
+                mirror.write(b);
+            else
+                truncated = true;
             line.write(b);
             if (b == '\n')
                 flushLine();
@@ -311,7 +329,15 @@ public final class ServiceCore {
 
         @Override
         public void write(byte[] src, int off, int len) {
-            mirror.write(src, off, len);
+            int rem = maxMirrorBytes - mirror.size();
+            if (rem > 0) {
+                int take = Math.min(len, rem);
+                mirror.write(src, off, take);
+                if (take < len)
+                    truncated = true;
+            } else if (len > 0) {
+                truncated = true;
+            }
             int start = off;
             for (int i = off; i < off + len; i++)
                 if (src[i] == '\n') {
@@ -358,14 +384,15 @@ public final class ServiceCore {
      * and progress updates (both new in plan 2588).
      */
     public void waitForChange(BuildJob job, long waitMs) {
-        long deadline = System.currentTimeMillis() + waitMs;
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, waitMs));
         synchronized (job) {
             while (!job.isTerminal()) {
-                long left = deadline - System.currentTimeMillis();
-                if (left <= 0)
+                long leftNanos = deadlineNanos - System.nanoTime();
+                if (leftNanos <= 0L)
                     return;
+                long leftMs = Math.max(1L, TimeUnit.NANOSECONDS.toMillis(leftNanos));
                 try {
-                    job.wait(Math.min(left, 1000));
+                    job.wait(Math.min(leftMs, 1000L));
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     return;
@@ -429,13 +456,18 @@ public final class ServiceCore {
             return "unknown-job";
         if (job.state == BuildJob.State.RUNNING) {
             int killed = ProcessTracker.killAll(job.repoRoot);
+            // DF-06: mark CANCELLED under synchronized(job) BEFORE interrupting
+            // the lane thread so the interrupted thread always observes
+            // isTerminal()==true and can never race to write FAILED/DONE.
+            registry.markCancelled(job, killed);
             Thread t = job.thread;
             if (t != null)
                 t.interrupt();
-            registry.markCancelled(job, killed);
             return "cancelled";
         }
         String result = registry.cancel(job);
+        if (result == null)
+            ProgressRegistry.unwatch(job.repoRoot, job);
         // null = queued-cancel success — normalize before the HTTP layer
         // (Map.of(value=null) throws NPE; live audit 2026-11-22: every QUEUED
         // cancel over HTTP answered 500-NPE while actually succeeding)
@@ -563,6 +595,18 @@ public final class ServiceCore {
         if (e == null) {
             e = new IbEngine(root);
             engines.put(root, e);
+            // DF-14 (AR-10): evict oldest EVICTABLE idle entry (not just eldest,
+            // which stalled eviction whenever eldest happened to be busy).
+            if (engines.size() > MAX_CACHED_ENGINES) {
+                Iterator<Map.Entry<Path, IbEngine>> it = engines.entrySet().iterator();
+                while (it.hasNext() && engines.size() > MAX_CACHED_ENGINES) {
+                    Path candidate = it.next().getKey();
+                    if (!candidate.equals(root) && isEvictable(candidate)) {
+                        it.remove();
+                        lastAccess.remove(candidate);
+                    }
+                }
+            }
         }
         return e;
     }
@@ -596,7 +640,7 @@ public final class ServiceCore {
     public synchronized Map<String, Object> health() {
         reapIdleEngines();
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("version", NopIbMain.VERSION);
+        m.put("version", IbRuntimeConstants.VERSION);
         m.put("cores", cores);
         m.put("workerBudget", budget.permits);
         m.put("activeJobs", budget.activeJobs());

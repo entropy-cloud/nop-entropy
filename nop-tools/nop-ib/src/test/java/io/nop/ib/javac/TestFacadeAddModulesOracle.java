@@ -1,22 +1,27 @@
 package io.nop.ib.javac;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
 
-import java.io.File;
+import java.lang.module.ModuleFinder;
+import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Oracle pin for the 2026-11-20 mirroring channel: {@code --add-modules} replayed
- * by {@link JavaCompilerFacade} must reach the real javac — a source importing
- * {@code jdk.incubator.vector} compiles WITH the mirrored flag and fails WITHOUT
- * it (the failure mode is exactly the nop-rg-vector defect: package not visible).
- * Skipped when the running JDK does not expose the incubator module.
+ * Oracle pins for {@link JavaCompilerFacade} (DF-13a / TEST-03):
+ * uses {@link ModuleFinder#ofSystem()} + {@link Assumptions#assumeTrue} for
+ * optional incubator-module tests and adds mandatory always-running tests for
+ * {@code --release}, {@code -parameters}, and compile-error diagnostics.
  */
 class TestFacadeAddModulesOracle {
 
@@ -33,8 +38,7 @@ class TestFacadeAddModulesOracle {
     private record Fixture(Path src, Path out) {
     }
 
-    private Fixture fixture() throws Exception {
-        Path dir = Files.createTempDirectory("ib-oracle");
+    private Fixture fixture(Path dir) throws Exception {
         Path src = dir.resolve("IncubProbe.java");
         Files.writeString(src, SRC);
         Path out = dir.resolve("out");
@@ -43,36 +47,27 @@ class TestFacadeAddModulesOracle {
     }
 
     private boolean incubatorAvailable() {
-        try {
-            Class.forName("jdk.incubator.vector.ByteVector");
-            return true;
-        } catch (ClassNotFoundException e) {
-            return false;
-        }
+        return ModuleFinder.ofSystem().find("jdk.incubator.vector").isPresent();
     }
 
-    /** WITH the mirrored --add-modules: the incubator import compiles. */
     @Test
-    void addModulesMirroredCompilesIncubatorImport() throws Exception {
-        if (!incubatorAvailable())
-            return; // oracle only meaningful where jdk.incubator.vector exists
-        Fixture f = fixture();
+    void addModulesMirroredCompilesIncubatorImport(@TempDir Path dir) throws Exception {
+        Assumptions.assumeTrue(incubatorAvailable(), "jdk.incubator.vector absent in this JDK image");
+        Fixture f = fixture(dir);
         JavaCompilerFacade.CompileResult result = JavaCompilerFacade.compile(
-                List.of(f.src().toFile()), f.out(), List.of(), String.valueOf(Runtime.version().feature()),
+                List.of(f.src().toFile()), f.out(), List.of(), null,
                 null, "none", List.of(f.src().getParent().toFile()), false,
                 List.of("jdk.incubator.vector"), false);
         assertTrue(result.success(), () -> "mirrored --add-modules must compile: " + result.diagnostics());
         assertTrue(Files.exists(f.out().resolve("IncubProbe.class")), "class product must exist");
     }
 
-    /** WITHOUT it: the same source fails with package-not-visible (defect shape). */
     @Test
-    void withoutAddModulesPackageInvisible() throws Exception {
-        if (!incubatorAvailable())
-            return;
-        Fixture f = fixture();
+    void withoutAddModulesPackageInvisible(@TempDir Path dir) throws Exception {
+        Assumptions.assumeTrue(incubatorAvailable(), "jdk.incubator.vector absent in this JDK image");
+        Fixture f = fixture(dir);
         JavaCompilerFacade.CompileResult result = JavaCompilerFacade.compile(
-                List.of(f.src().toFile()), f.out(), List.of(), String.valueOf(Runtime.version().feature()),
+                List.of(f.src().toFile()), f.out(), List.of(), null,
                 null, "none", List.of(f.src().getParent().toFile()), false,
                 List.of(), false);
         assertFalse(result.success(), "without --add-modules the incubator import must fail");
@@ -80,19 +75,39 @@ class TestFacadeAddModulesOracle {
                 () -> "diagnostics must name the incubator package: " + result.diagnostics());
     }
 
-    /** --enable-preview replay reaches javac (compiles a preview-free source without error). */
+    /** Always-running pin: -parameters emits real MethodParameters attributes in bytecode. */
     @Test
-    void enablePreviewReplayedWithoutError() throws Exception {
-        if (!incubatorAvailable())
-            return;
-        Fixture f = fixture();
-        Path plain = f.src().getParent().resolve("Plain.java");
-        Files.writeString(plain, "public class Plain { int w() { return 1; } }");
+    void parametersFlagPreservesParameterNamesInBytecode(@TempDir Path dir) throws Exception {
+        Path src = dir.resolve("ParamProbe.java");
+        Path out = dir.resolve("out");
+        Files.createDirectories(out);
+        Files.writeString(src, "public class ParamProbe { public int add(int leftOperand, int rightOperand) { return leftOperand + rightOperand; } }");
         JavaCompilerFacade.CompileResult result = JavaCompilerFacade.compile(
-                List.of(plain.toFile()), f.out(), List.of(), String.valueOf(Runtime.version().feature()),
-                null, "none", List.of(plain.getParent().toFile()), false,
-                List.of(), true);
-        assertTrue(result.success(), () -> "--enable-preview replay must compile plain sources: "
-                + result.diagnostics());
+                List.of(src.toFile()), out, List.of(), "21",
+                null, "none", List.of(dir.toFile()), true, List.of(), false);
+        assertTrue(result.success(), () -> "compile failed: " + result.diagnostics());
+        try (URLClassLoader cl = new URLClassLoader(new URL[]{out.toUri().toURL()}, null)) {
+            Class<?> cls = cl.loadClass("ParamProbe");
+            Method m = cls.getMethod("add", int.class, int.class);
+            Parameter[] params = m.getParameters();
+            assertEquals("leftOperand", params[0].getName());
+            assertEquals("rightOperand", params[1].getName());
+        }
+    }
+
+    /** Always-running pin: compile error returns success=false with file/line diagnostics. */
+    @Test
+    void syntaxErrorReportsDiagnosticsAndFails(@TempDir Path dir) throws Exception {
+        Path src = dir.resolve("Broken.java");
+        Path out = dir.resolve("out");
+        Files.createDirectories(out);
+        Files.writeString(src, "public class Broken { int x = \"not-an-int\"; }");
+        JavaCompilerFacade.CompileResult result = JavaCompilerFacade.compile(
+                List.of(src.toFile()), out, List.of(), "21",
+                null, "none", List.of(dir.toFile()), false, List.of(), false);
+        assertFalse(result.success(), "type error must fail compilation");
+        assertFalse(result.diagnostics().isEmpty(), "diagnostics must be non-empty");
+        assertTrue(result.diagnostics().stream().anyMatch(d -> d.contains("Broken.java")),
+                () -> "diagnostics must reference source file: " + result.diagnostics());
     }
 }

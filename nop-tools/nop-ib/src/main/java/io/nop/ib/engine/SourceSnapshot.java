@@ -44,6 +44,13 @@ public final class SourceSnapshot {
 
     private static final String FILE = "source-snapshot.json";
     private static final String FORMAT = "1";
+    /**
+     * System property controlling periodic content re-verification of stat-unchanged
+     * files (milliseconds). Default {@link Long#MAX_VALUE} disables periodic full
+     * re-hashing unless explicitly configured; {@code <= 0} forces content hashing on
+     * every scan of the targeted modules (DF-05).
+     */
+    public static final String VERIFY_INTERVAL_PROP = "nop.ib.snapshot.verifyIntervalMs";
 
     /** path (repo-relative) -> stat+hash record. */
     private final Map<String, Entry> entries = new HashMap<>();
@@ -59,6 +66,8 @@ public final class SourceSnapshot {
         public long length;
         public long mtimeMs;
         public String hash; // FastHash as hex
+        /** wall-clock ms when this file's content hash was last verified (per-file, never cross-module). */
+        public long verifiedAtMs;
     }
 
     public SourceSnapshot(IbEngine engine) {
@@ -84,6 +93,8 @@ public final class SourceSnapshot {
                 entry.length = ((Number) rec.get("length")).longValue();
                 entry.mtimeMs = ((Number) rec.get("mtimeMs")).longValue();
                 entry.hash = String.valueOf(rec.get("hash"));
+                Object ver = rec.get("verifiedAtMs");
+                entry.verifiedAtMs = ver instanceof Number n ? n.longValue() : 0L;
                 entries.put(e.getKey(), entry);
             }
         } catch (Exception e) {
@@ -98,32 +109,59 @@ public final class SourceSnapshot {
     }
 
     /**
-     * Scans the given modules' main+test source roots and returns the dirty
-     * (modified or new) {@code .java} paths, repo-relative, sorted. Deletions
-     * are tracked internally (feed {@link #deletedFiles()}).
+     * Scans the given modules' main+test source roots ({@code .java}) and
+     * main+test resource roots (all regular files), returning dirty (modified or
+     * new) repo-relative paths sorted. Deletions are tracked internally and
+     * converged on {@link #save()}.
      */
     public synchronized Result scan(IbModel model, java.util.Collection<String> moduleIds) {
         ensureLoaded();
+        long nowMs = System.currentTimeMillis();
+        long verifyIntervalMs = verifyIntervalMs();
         TreeSet<String> seen = new TreeSet<>();
         TreeSet<String> dirty = new TreeSet<>();
+        List<String> scannedRootPrefixes = new java.util.ArrayList<>();
+        Path repoRoot = Path.of(model.getRepoRoot());
         for (String moduleId : moduleIds) {
             IbModule module = model.module(moduleId);
             if (module == null)
                 continue;
-            List<String> roots = new java.util.ArrayList<>();
+            List<String> javaRoots = new java.util.ArrayList<>();
             if (module.getSourceDir() != null)
-                roots.add(module.getSourceDir());
+                javaRoots.add(module.getSourceDir());
             if (module.getTestSourceDir() != null)
-                roots.add(module.getTestSourceDir());
-            for (String root : roots) {
+                javaRoots.add(module.getTestSourceDir());
+            for (String root : javaRoots) {
+                addRootPrefix(scannedRootPrefixes, root);
                 Path dir = model.resolve(root).toPath();
                 if (!Files.isDirectory(dir))
                     continue;
                 try (var stream = Files.walk(dir)) {
-                    stream.filter(p -> p.toString().endsWith(".java")).forEach(p -> {
-                        String rel = Path.of(model.getRepoRoot()).relativize(p).toString().replace('\\', '/');
+                    stream.filter(p -> Files.isRegularFile(p) && p.toString().endsWith(".java")).forEach(p -> {
+                        String rel = repoRoot.relativize(p).toString().replace('\\', '/');
                         seen.add(rel);
-                        if (isDirty(p, rel))
+                        if (isDirty(p, rel, nowMs, verifyIntervalMs))
+                            dirty.add(rel);
+                    });
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+            List<String> resRoots = new java.util.ArrayList<>();
+            if (module.getResourceDirs() != null)
+                resRoots.addAll(module.getResourceDirs());
+            if (module.getTestResourceDirs() != null)
+                resRoots.addAll(module.getTestResourceDirs());
+            for (String root : resRoots) {
+                addRootPrefix(scannedRootPrefixes, root);
+                Path dir = model.resolve(root).toPath();
+                if (!Files.isDirectory(dir))
+                    continue;
+                try (var stream = Files.walk(dir)) {
+                    stream.filter(Files::isRegularFile).forEach(p -> {
+                        String rel = repoRoot.relativize(p).toString().replace('\\', '/');
+                        seen.add(rel);
+                        if (isDirty(p, rel, nowMs, verifyIntervalMs))
                             dirty.add(rel);
                     });
                 } catch (IOException e) {
@@ -131,40 +169,70 @@ public final class SourceSnapshot {
                 }
             }
         }
-        // deletions: snapshotted in these modules' source dirs but gone on disk.
-        // Conservative: report snapshot entries that were not seen and live under
-        // a scanned module (path prefix check avoids a full module map walk).
+        // deletions: snapshotted under any scanned module's declared source/resource
+        // roots (compatible with empty basedir single-module repos and resource files)
+        // but gone on disk.
         TreeSet<String> deleted = new TreeSet<>();
         for (String known : entries.keySet()) {
             if (seen.contains(known))
                 continue;
-            for (String moduleId : moduleIds) {
-                IbModule module = model.module(moduleId);
-                if (module != null && !module.getBasedir().isEmpty()
-                        && known.startsWith(module.getBasedir() + "/")
-                        && known.endsWith(".java")) {
-                    deleted.add(known);
-                    break;
-                }
+            if (matchesAnyPrefix(known, scannedRootPrefixes)) {
+                deleted.add(known);
             }
         }
         pendingDeleted.addAll(deleted);
-        Result result = new Result(dirty, deleted);
-        return result;
+        return new Result(dirty, deleted);
     }
 
-    private boolean isDirty(Path file, String rel) {
+    private static long verifyIntervalMs() {
+        String raw = System.getProperty(VERIFY_INTERVAL_PROP);
+        if (raw == null || raw.isBlank())
+            return Long.MAX_VALUE;
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    private static void addRootPrefix(List<String> prefixes, String root) {
+        if (root == null)
+            return;
+        String norm = root.replace('\\', '/');
+        while (norm.startsWith("./"))
+            norm = norm.substring(2);
+        while (norm.endsWith("/"))
+            norm = norm.substring(0, norm.length() - 1);
+        prefixes.add(norm.isEmpty() ? "" : norm + "/");
+    }
+
+    private static boolean matchesAnyPrefix(String rel, List<String> prefixes) {
+        for (String prefix : prefixes) {
+            if (prefix.isEmpty() || rel.startsWith(prefix))
+                return true;
+        }
+        return false;
+    }
+
+    private boolean isDirty(Path file, String rel, long nowMs, long verifyIntervalMs) {
         try {
             var attrs = Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class);
             Entry old = entries.get(rel);
-            if (old != null && old.length == attrs.size() && old.mtimeMs == attrs.lastModifiedTime().toMillis())
+            boolean statMatches = old != null
+                    && old.length == attrs.size()
+                    && old.mtimeMs == attrs.lastModifiedTime().toMillis();
+            boolean forceVerify = old != null
+                    && (verifyIntervalMs <= 0L
+                    || (verifyIntervalMs < Long.MAX_VALUE && nowMs - old.verifiedAtMs >= verifyIntervalMs));
+            if (statMatches && !forceVerify)
                 return false; // stat prefilter hit: clean, zero content IO
             byte[] content = Files.readAllBytes(file);
             String hash = Long.toHexString(FastHash.hash(content));
             if (old != null && old.hash.equals(hash)) {
-                // mtime-only drift (touch): refresh stat, still clean
+                // mtime-only drift (touch) or periodic verify confirmed clean
                 old.length = attrs.size();
                 old.mtimeMs = attrs.lastModifiedTime().toMillis();
+                old.verifiedAtMs = nowMs;
                 dirty = true;
                 return false;
             }
@@ -172,6 +240,7 @@ public final class SourceSnapshot {
             next.length = attrs.size();
             next.mtimeMs = attrs.lastModifiedTime().toMillis();
             next.hash = hash;
+            next.verifiedAtMs = nowMs;
             entries.put(rel, next);
             dirty = true;
             return true;
@@ -204,6 +273,7 @@ public final class SourceSnapshot {
                 rec.put("length", e.getValue().length);
                 rec.put("mtimeMs", e.getValue().mtimeMs);
                 rec.put("hash", e.getValue().hash);
+                rec.put("verifiedAtMs", e.getValue().verifiedAtMs);
                 map.put(e.getKey(), rec);
             }
             root.put("entries", map);

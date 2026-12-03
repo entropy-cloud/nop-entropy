@@ -182,8 +182,8 @@ public final class CompileCommand {
                                             changed.add(rel);
                                     });
                         } catch (Exception e) {
-                            err.println("failed to enumerate sources of " + artifactId);
-                            return Commands.EXIT_USAGE;
+                            err.println("failed to enumerate sources of " + artifactId + ": " + e);
+                            return Commands.EXIT_FAILED;
                         }
                     }
                 }
@@ -214,7 +214,7 @@ public final class CompileCommand {
 
         PlanResult plan = engine.planner().plan(changed, engine.stalenessReason(), allowPartial);
         // plan 2588: publish the compile selection size for job progress polls
-        io.nop.ib.service.ProgressRegistry.update(engine.getRepoRoot(), Map.of(
+        io.nop.ib.runtime.ProgressRegistry.update(engine.getRepoRoot(), Map.of(
                 "stage", "compile",
                 "compileFilesTotal", plan.getCompileFiles().size(),
                 "compileModulesTotal", plan.getCompileModules().size()));
@@ -282,6 +282,12 @@ public final class CompileCommand {
             // early return would discard it and every later scan would misreport.
             if (snapshotRef != null && code == 0)
                 snapshotRef.save();
+            // DF-11 (CORE-10): plan-level Maven delegation rewrote target/classes;
+            // refresh delegated modules' unit indexes so follow-up test selection
+            // and cache fingerprints never consume stale bytecode facts.
+            if (code == 0 && !delegateModules.isEmpty()) {
+                refreshDelegatedIndexes(engine, model, delegateModules);
+            }
             if (code == MavenFallback.EXIT_LOCK_TIMEOUT)
                 return Commands.EXIT_LOCK_TIMEOUT;
             return code == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
@@ -331,6 +337,8 @@ public final class CompileCommand {
                         : "nothing to compile" + resourceLine(resources);
                 out.println(line);
                 log.line(line);
+                if (snapshotRef != null)
+                    snapshotRef.save();
                 return Commands.EXIT_OK;
             }
             String green = json ? JsonOut.write(feedback)
@@ -342,6 +350,8 @@ public final class CompileCommand {
             // reported above and must not read as green
             if (!outcome.getRebuildFailed().isEmpty())
                 return Commands.EXIT_FAILED;
+            if (snapshotRef != null)
+                snapshotRef.save();
             return Commands.EXIT_OK;
         }
         // the executor silently no-ops (compiled: []) when no planned module has
@@ -560,6 +570,33 @@ public final class CompileCommand {
         return reason != null && reason.startsWith("model-stale")
                 ? " — fix: run 'nop-ib model refresh' (large projects take minutes)"
                 : "";
+    }
+
+    static void refreshDelegatedIndexes(IbEngine engine, IbModel model, List<String> delegateModules) {
+        io.nop.ib.index.UnitIndexer indexer = new io.nop.ib.index.UnitIndexer();
+        for (String modId : delegateModules) {
+            IbModule mod = model.module(modId);
+            if (mod == null || mod.getOutputDir() == null || mod.getBasedir() == null)
+                continue;
+            List<Path> outputs = new ArrayList<>();
+            Path mainOut = model.resolve(mod.getOutputDir()).toPath();
+            if (Files.isDirectory(mainOut))
+                outputs.add(mainOut);
+            if (mod.getTestOutputDir() != null) {
+                Path testOut = model.resolve(mod.getTestOutputDir()).toPath();
+                if (Files.isDirectory(testOut))
+                    outputs.add(testOut);
+            }
+            if (!outputs.isEmpty()) {
+                try {
+                    engine.getUnitStore().save(indexer.scan(modId, outputs,
+                            model.resolve(mod.getBasedir()).toPath()));
+                } catch (Exception ignored) {
+                    engine.getUnitStore().delete(modId);
+                }
+            }
+        }
+        engine.refreshIndexesIfModelChanged();
     }
 
     /** last lines of Maven delegation output for JSON feedback (≤4000 chars). */

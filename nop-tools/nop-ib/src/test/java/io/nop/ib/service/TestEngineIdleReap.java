@@ -110,7 +110,7 @@ class TestEngineIdleReap {
     /** health exposes engines / heapUsedMb / uptimeMs (wave 11 item 3). */
     @Test
     void healthExposesEngineAndRuntimeFacts() throws Exception {
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         Path root = fixtureProject().toRealPath();
         core.engineFor(root);
         Map<String, Object> health = core.health();

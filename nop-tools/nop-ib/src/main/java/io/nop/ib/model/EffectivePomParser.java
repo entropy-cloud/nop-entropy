@@ -88,9 +88,9 @@ public final class EffectivePomParser {
             mod.setOutputDir(rel(text(child(build, "outputDirectory"))));
             mod.setTestOutputDir(rel(text(child(build, "testOutputDirectory"))));
             for (XNode res : children(child(build, "resources"), "resource"))
-                addDir(res, mod.getResourceDirs());
+                addDir(res, mod.getResourceDirs(), mod);
             for (XNode res : children(child(build, "testResources"), "testResource"))
-                addDir(res, mod.getTestResourceDirs());
+                addDir(res, mod.getTestResourceDirs(), mod);
 
             XNode plugins = child(build, "plugins");
             if (plugins != null) {
@@ -106,6 +106,16 @@ public final class EffectivePomParser {
                             break;
                         case "maven-surefire-plugin":
                             parseSurefire(plugin, mod);
+                            break;
+                        case "build-helper-maven-plugin":
+                            parseBuildHelper(plugin, mod);
+                            break;
+                        case "antlr4-maven-plugin":
+                        case "jaxb2-maven-plugin":
+                        case "protobuf-maven-plugin":
+                        case "javacc-maven-plugin":
+                        case "maven-plugin-plugin":
+                            mod.setDeclaresCodegenPlugin(true);
                             break;
                         default:
                             break;
@@ -282,15 +292,17 @@ public final class EffectivePomParser {
             XNode args = child(cfg, tag);
             if (args == null)
                 continue;
-            for (XNode arg : children(args, "arg")) {
-                String t = text(arg);
-                if (t != null && !t.isBlank())
-                    tokens.add(t.trim());
-            }
-            for (XNode arg : children(args, "compilerArg")) {
-                String t = text(arg);
-                if (t != null && !t.isBlank())
-                    tokens.add(t.trim());
+            for (XNode child : args.getChildren()) {
+                String cn = child.getTagName();
+                if ("arg".equals(cn) || "compilerArg".equals(cn)) {
+                    String t = text(child);
+                    if (t != null && !t.isBlank())
+                        tokens.add(t.trim());
+                } else if ("compilerArguments".equals(tag)) {
+                    // DF-16 (CORE-08): legacy map-style <compilerArguments><Xlint>all</Xlint></compilerArguments>
+                    // emits the tag name itself as an unmirrorable option token so fail-safe fallback triggers.
+                    tokens.add("-" + cn);
+                }
             }
         }
         return tokens;
@@ -355,7 +367,57 @@ public final class EffectivePomParser {
         return a != null && !a.isEmpty() ? a : b;
     }
 
+    private void parseBuildHelper(XNode plugin, IbModule mod) {
+        for (XNode exe : executions(plugin)) {
+            boolean addSource = false;
+            boolean addTestSource = false;
+            XNode goals = child(exe, "goals");
+            if (goals != null) {
+                for (XNode g : children(goals, "goal")) {
+                    String gn = text(g);
+                    if ("add-source".equals(gn))
+                        addSource = true;
+                    else if ("add-test-source".equals(gn))
+                        addTestSource = true;
+                }
+            }
+            XNode cfg = child(exe, "configuration");
+            XNode sources = child(cfg, "sources");
+            if (sources == null)
+                continue;
+            for (XNode s : children(sources, "source")) {
+                String dir = rel(text(s));
+                if (dir == null || dir.isEmpty())
+                    continue;
+                if (dir.contains("generated-sources"))
+                    mod.setDeclaresCodegenPlugin(true);
+                if (addTestSource && !mod.getAdditionalTestSourceDirs().contains(dir))
+                    mod.getAdditionalTestSourceDirs().add(dir);
+                else if ((addSource || !addTestSource) && !mod.getAdditionalSourceDirs().contains(dir))
+                    mod.getAdditionalSourceDirs().add(dir);
+            }
+        }
+    }
+
     private void parseSurefire(XNode plugin, IbModule mod) {
+        // DF-16 (CORE-09): detect non-default per-execution surefire configurations
+        // (e.g. separate integration/unit executions with distinct includes/groups)
+        // and fail-safe route to real surefire instead of silently ignoring them.
+        List<XNode> sfExecs = executions(plugin);
+        int configuredExecs = 0;
+        boolean hasNonDefaultConfiguredExec = false;
+        for (XNode exe : sfExecs) {
+            XNode exeCfg = child(exe, "configuration");
+            if (exeCfg != null && !exeCfg.getChildren().isEmpty()) {
+                configuredExecs++;
+                String id = exeName(exe);
+                if (!"default-test".equals(id))
+                    hasNonDefaultConfiguredExec = true;
+            }
+        }
+        if (configuredExecs > 1 || hasNonDefaultConfiguredExec) {
+            mod.setSurefireUnsupportedReason("surefire per-execution configuration" + suffixReason(mod));
+        }
         XNode cfg = child(plugin, "configuration");
         if (cfg == null)
             return;
@@ -449,7 +511,9 @@ public final class EffectivePomParser {
         }
     }
 
-    private void addDir(XNode res, List<String> dirs) {
+    private void addDir(XNode res, List<String> dirs, IbModule mod) {
+        if ("true".equalsIgnoreCase(text(child(res, "filtering"))))
+            mod.setResourceFilteringUnsupported(true);
         String dir = rel(text(child(res, "directory")));
         if (dir != null)
             dirs.add(dir);

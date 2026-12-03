@@ -48,20 +48,33 @@ public final class UnitIndexer {
             java.util.regex.Pattern.compile("\\$spock_feature_\\d+_\\d+");
 
     public UnitIndex scan(String moduleArtifactId, List<Path> outputDirs, Path moduleBasedir) {
+        return scan(moduleArtifactId, outputDirs, null, moduleBasedir);
+    }
+
+    /**
+     * Overload accepting an explicit {@code testOutputDir} so channel
+     * classification never has to guess by the {@code "test-classes"} substring
+     * on non-standard Maven layouts (DF-16 / CORE-15).
+     */
+    public UnitIndex scan(String moduleArtifactId, List<Path> outputDirs,
+                          Path testOutputDir, Path moduleBasedir) {
         UnitIndex index = UnitIndex.empty(moduleArtifactId);
-        List<Path> files = new ArrayList<>();
+        Path testOutNorm = testOutputDir != null ? testOutputDir.toAbsolutePath().normalize() : null;
         for (Path dir : outputDirs) {
             if (!Files.isDirectory(dir))
                 continue;
+            Boolean isTest = testOutNorm != null
+                    ? dir.toAbsolutePath().normalize().equals(testOutNorm) : null;
+            List<Path> files = new ArrayList<>();
             collectClassFiles(dir, files);
-        }
-        for (Path file : files) {
-            try {
-                byte[] bytes = Files.readAllBytes(file);
-                ClassInfo info = parse(bytes, moduleBasedir, file);
-                index.put(info);
-            } catch (IOException | RuntimeException e) {
-                throw new NopIbException("indexUnhealthy: cannot parse class file " + file, e);
+            for (Path file : files) {
+                try {
+                    byte[] bytes = Files.readAllBytes(file);
+                    ClassInfo info = parse(bytes, moduleBasedir, file, isTest);
+                    index.put(info);
+                } catch (IOException | RuntimeException e) {
+                    throw new NopIbException("indexUnhealthy: cannot parse class file " + file, e);
+                }
             }
         }
         index.setIndexedAt(System.currentTimeMillis());
@@ -79,11 +92,15 @@ public final class UnitIndexer {
     }
 
     ClassInfo parse(byte[] bytes, Path moduleBasedir, Path file) {
+        return parse(bytes, moduleBasedir, file, null);
+    }
+
+    ClassInfo parse(byte[] bytes, Path moduleBasedir, Path file, Boolean isTestDir) {
         ClassReader reader = new ClassReader(bytes);
         RefCollector visitor = new RefCollector();
         reader.accept(visitor, ClassReader.SKIP_FRAMES);
         ClassInfo info = visitor.info();
-        info.setContentHash(io.nop.ib.model.ModelStore.sha256(bytes));
+        info.setContentHash(io.nop.ib.model.ModelStore.contentHash(bytes));
         info.setAbiDigest(visitor.abiDigest());
         // sourceFile: javac emits SourceFile = simple name + ".java" (no path). Map it to
         // the module-relative path only when the class binary name package prefix can
@@ -94,8 +111,10 @@ public final class UnitIndexer {
                     : "";
             String guessed;
             if (moduleBasedir != null) {
-                String rel = moduleBasedir.relativize(file).toString();
-                String prefix = rel.contains("test-classes") ? "src/test/java/" : "src/main/java/";
+                boolean testChannel = isTestDir != null
+                        ? isTestDir
+                        : moduleBasedir.relativize(file).toString().contains("test-classes");
+                String prefix = testChannel ? "src/test/java/" : "src/main/java/";
                 guessed = prefix + pkg.replace('.', '/') + visitor.sourceFile;
             } else {
                 guessed = pkg.replace('.', '/') + visitor.sourceFile;
@@ -125,7 +144,7 @@ public final class UnitIndexer {
             StringBuilder sb = new StringBuilder();
             for (String line : abiLines)
                 sb.append(line).append('\n');
-            return io.nop.ib.model.ModelStore.sha256(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return io.nop.ib.model.ModelStore.contentHash(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
 
         @Override
@@ -135,8 +154,10 @@ public final class UnitIndexer {
             info.setClassName(this.className);
             info.setAccess(access);
             info.setSuperName(superName == null ? null : superName.replace('/', '.'));
+            // DF-16 (CORE-07): include generic Signature in class ABI digest
             abiLines.add("C:" + Integer.toHexString(access) + ":" + name + ":" + superName
-                    + ":" + String.join(",", interfaces != null ? interfaces : new String[0]));
+                    + ":" + String.join(",", interfaces != null ? interfaces : new String[0])
+                    + (signature != null ? ":S=" + signature : ""));
             if (superName != null)
                 refs.add(superName.replace('/', '.'));
             if (interfaces != null) {
@@ -164,7 +185,8 @@ public final class UnitIndexer {
                                        String signature, Object value) {
             refs.add(Type.getType(descriptor).getClassName());
             if ((access & ACC_PRIVATE) == 0)
-                abiLines.add("F:" + Integer.toHexString(access) + ":" + name + ":" + descriptor);
+                abiLines.add("F:" + Integer.toHexString(access) + ":" + name + ":" + descriptor
+                        + (signature != null ? ":S=" + signature : ""));
             if (value != null) {
                 // static final primitive/String constant that javac inlines at call sites
                 info.getInlineConstants().put(name, String.valueOf(value));
@@ -183,7 +205,8 @@ public final class UnitIndexer {
                 info.setTestMethods(true);
             if ((access & ACC_PRIVATE) == 0) {
                 abiLines.add("M:" + Integer.toHexString(access) + ":" + name + ":" + descriptor
-                        + ":" + (exceptions != null ? String.join(",", exceptions) : ""));
+                        + ":" + (exceptions != null ? String.join(",", exceptions) : "")
+                        + (signature != null ? ":S=" + signature : ""));
             }
             if (exceptions != null) {
                 for (String e : exceptions)
@@ -219,6 +242,7 @@ public final class UnitIndexer {
         @Override
         public void visitPermittedSubclass(String permittedSubclass) {
             refs.add(permittedSubclass.replace('/', '.'));
+            abiLines.add("P:" + permittedSubclass);
         }
     }
 

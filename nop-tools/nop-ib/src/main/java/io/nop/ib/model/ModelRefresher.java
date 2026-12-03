@@ -53,7 +53,7 @@ public final class ModelRefresher {
      */
     private void phase(String phase) {
         try {
-            io.nop.ib.service.ProgressRegistry.update(repoRoot, java.util.Map.of(
+            io.nop.ib.runtime.ProgressRegistry.update(repoRoot, java.util.Map.of(
                     "phase", phase,
                     "elapsedMs", System.currentTimeMillis() - refreshStart));
         } catch (Throwable ignored) {
@@ -201,8 +201,9 @@ public final class ModelRefresher {
         model.setRepoRoot(repoRoot.toString());
         model.setMavenVersion(mavenVersion);
         model.setJdkVersion(jdkVersion);
+        model.setIbRuntimeJdk(System.getProperty("java.version"));
         model.setLocalRepo(localRepo);
-        model.setDumpSha256(ModelStore.sha256(dump));
+        model.setDumpSha256(ModelStore.contentHash(dump));
         model.setRefreshedAt(System.currentTimeMillis());
         model.setUnresolvedModules(unresolved);
 

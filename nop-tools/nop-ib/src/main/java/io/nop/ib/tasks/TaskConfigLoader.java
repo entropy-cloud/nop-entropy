@@ -24,8 +24,16 @@ public final class TaskConfigLoader {
     public static final String FILE_NAME = "nop-ib.tasks.json";
     private static final Set0 ALLOWED = new Set0();
 
-    /** Parses one config file into validated tasks. */
+    /** Parses one standalone config file into fully validated tasks. */
     public static List<TaskConfig> parseFile(Path file) {
+        List<TaskConfig> rawTasks = parseRawFile(file, false);
+        List<TaskConfig> validated = new ArrayList<>(rawTasks.size());
+        for (TaskConfig t : rawTasks)
+            validated.add(finalizeAndValidate(file, t));
+        return validated;
+    }
+
+    private static List<TaskConfig> parseRawFile(Path file, boolean allowPartial) {
         String text;
         try {
             text = Files.readString(file);
@@ -44,14 +52,15 @@ public final class TaskConfigLoader {
         for (Object item : array) {
             if (!(item instanceof Map<?, ?> raw))
                 throw new NopIbException(file + ": each task must be a JSON object");
-            tasks.add(parseTask(file, (Map<String, Object>) raw));
+            tasks.add(parseTask(file, (Map<String, Object>) raw, allowPartial));
         }
         return tasks;
     }
 
     /**
-     * Merged task set for a module: every config file on the repo-root → basedir
-     * path chain participates, root first; same-name module entries override.
+     * Merged task set for a module: every config file on the repo-root -> basedir
+     * path chain participates, root first; same-name module entries override
+     * (supporting partial exec field-by-field overrides, validated after merge).
      */
     public static List<TaskConfig> loadForModule(Path repoRoot, String moduleBasedir) {
         Path moduleDir = moduleBasedir.isEmpty() || ".".equals(moduleBasedir)
@@ -59,6 +68,7 @@ public final class TaskConfigLoader {
         if (!moduleDir.startsWith(repoRoot))
             throw new NopIbException("module basedir escapes repo root: " + moduleBasedir);
         Map<String, TaskConfig> merged = new LinkedHashMap<>();
+        Map<String, Path> origin = new LinkedHashMap<>();
         Path cursor = moduleDir;
         List<Path> chain = new ArrayList<>();
         while (true) {
@@ -72,60 +82,96 @@ public final class TaskConfigLoader {
                 break;
             cursor = parent;
         }
-        // root first
+        // root first: deeper module files may declare partial overrides of a root task
         for (int i = chain.size() - 1; i >= 0; i--) {
-            for (TaskConfig t : parseFile(chain.get(i))) {
+            Path f = chain.get(i);
+            boolean allowPartial = i < chain.size() - 1;
+            for (TaskConfig t : parseRawFile(f, allowPartial)) {
                 TaskConfig prev = merged.get(t.name);
                 merged.put(t.name, prev != null ? TaskConfig.merge(prev, t) : t);
+                origin.put(t.name, f);
             }
         }
-        return new ArrayList<>(merged.values());
+        List<TaskConfig> out = new ArrayList<>(merged.size());
+        for (Map.Entry<String, TaskConfig> e : merged.entrySet())
+            out.add(finalizeAndValidate(origin.get(e.getKey()), e.getValue()));
+        return out;
     }
 
-    private static TaskConfig parseTask(Path file, Map<String, Object> raw) {
+    private static TaskConfig parseTask(Path file, Map<String, Object> raw, boolean allowPartial) {
         for (String key : raw.keySet())
             if (!ALLOWED.top.contains(key))
                 throw new NopIbException(file + ": unknown task field '" + key + "'");
         String name = str(file, raw, "name", true);
-        String trigger = str(file, raw, "trigger", true);
-        if (!"before-compile".equals(trigger) && !"after-compile".equals(trigger))
+        String trigger = str(file, raw, "trigger", !allowPartial);
+        if (trigger != null && !"before-compile".equals(trigger) && !"after-compile".equals(trigger))
             throw new NopIbException(file + ": task '" + name + "' trigger must be before-compile|after-compile, got '"
                     + trigger + "'");
-        List<String> inputs = strs(file, raw, "inputs", name, true);
-        List<String> outputs = strs(file, raw, "outputs", name, true);
+        List<String> inputs = strs(file, raw, "inputs", name, !allowPartial);
+        List<String> outputs = strs(file, raw, "outputs", name, !allowPartial);
         Object execRaw = raw.get("exec");
-        if (!(execRaw instanceof Map<?, ?>))
+        TaskConfig.Exec exec = null;
+        if (execRaw != null) {
+            if (!(execRaw instanceof Map<?, ?>))
+                throw new NopIbException(file + ": task '" + name + "' requires an exec object");
+            exec = parseExec(file, name, (Map<String, Object>) execRaw, allowPartial);
+        } else if (!allowPartial) {
             throw new NopIbException(file + ": task '" + name + "' requires an exec object");
-        TaskConfig.Exec exec = parseExec(file, name, (Map<String, Object>) execRaw);
-        // eager glob validation: a broken glob is a config error, not a runtime surprise
-        for (String g : inputs)
-            GlobMatcher.compile(g);
-        for (String g : outputs)
-            GlobMatcher.compile(g);
+        }
         return new TaskConfig(name, trigger, inputs, outputs, exec);
     }
 
-    private static TaskConfig.Exec parseExec(Path file, String name, Map<String, Object> raw) {
+    private static TaskConfig.Exec parseExec(Path file, String name, Map<String, Object> raw,
+                                             boolean allowPartial) {
         for (String key : raw.keySet())
             if (!ALLOWED.exec.contains(key))
                 throw new NopIbException(file + ": task '" + name + "' unknown exec field '" + key + "'");
-        String type = str(file, raw, "type", true);
-        if (!"java".equals(type) && !"xscript".equals(type))
+        String type = str(file, raw, "type", !allowPartial);
+        if (type != null && !"java".equals(type) && !"xscript".equals(type))
             throw new NopIbException(file + ": task '" + name + "' exec.type must be java|xscript, got '" + type + "'");
-        String mainClass = str(file, raw, "mainClass", true);
+        String mainClass = str(file, raw, "mainClass", !allowPartial);
         String script = str(file, raw, "script", false);
-        if ("java".equals(type) && script != null)
-            throw new NopIbException(file + ": task '" + name + "' exec.script is only valid for xscript");
-        if ("xscript".equals(type) && script == null)
-            throw new NopIbException(file + ": task '" + name + "' xscript requires exec.script");
         List<String> arguments = strs(file, raw, "arguments", name, false);
         String scope = str(file, raw, "classpathScope", false);
-        if (scope == null)
-            scope = "test"; // design 08 IB-T2 default
-        if (!"compile".equals(scope) && !"runtime".equals(scope) && !"test".equals(scope))
+        if (scope != null && !"compile".equals(scope) && !"runtime".equals(scope) && !"test".equals(scope))
             throw new NopIbException(file + ": task '" + name + "' classpathScope must be compile|runtime|test, got '"
                     + scope + "'");
-        return new TaskConfig.Exec(type, mainClass, script, arguments == null ? List.of() : arguments, scope);
+        return new TaskConfig.Exec(type, mainClass, script, arguments, scope);
+    }
+
+    private static TaskConfig finalizeAndValidate(Path file, TaskConfig t) {
+        if (t.name == null || t.name.isBlank())
+            throw new NopIbException(file + ": missing required field 'name'");
+        if (t.trigger == null || (!"before-compile".equals(t.trigger) && !"after-compile".equals(t.trigger)))
+            throw new NopIbException(file + ": task '" + t.name + "' missing/invalid required field 'trigger'");
+        if (t.inputs == null || t.inputs.isEmpty())
+            throw new NopIbException(file + ": task '" + t.name + "' missing required field 'inputs'");
+        if (t.outputs == null || t.outputs.isEmpty())
+            throw new NopIbException(file + ": task '" + t.name + "' missing required field 'outputs'");
+        for (String g : t.inputs)
+            GlobMatcher.compile(g);
+        for (String g : t.outputs)
+            GlobMatcher.compile(g);
+        TaskConfig.Exec e = t.exec;
+        if (e == null)
+            throw new NopIbException(file + ": task '" + t.name + "' requires an exec object");
+        if (e.type == null)
+            throw new NopIbException(file + ": task '" + t.name + "' missing required field 'type'");
+        if (!"java".equals(e.type) && !"xscript".equals(e.type))
+            throw new NopIbException(file + ": task '" + t.name + "' exec.type must be java|xscript, got '" + e.type + "'");
+        if (e.mainClass == null)
+            throw new NopIbException(file + ": task '" + t.name + "' missing required field 'mainClass'");
+        if ("java".equals(e.type) && e.script != null)
+            throw new NopIbException(file + ": task '" + t.name + "' exec.script is only valid for xscript");
+        if ("xscript".equals(e.type) && e.script == null)
+            throw new NopIbException(file + ": task '" + t.name + "' xscript requires exec.script");
+        String scope = e.classpathScope != null ? e.classpathScope : "test"; // design 08 IB-T2 default
+        if (!"compile".equals(scope) && !"runtime".equals(scope) && !"test".equals(scope))
+            throw new NopIbException(file + ": task '" + t.name + "' classpathScope must be compile|runtime|test, got '"
+                    + scope + "'");
+        List<String> args = e.arguments != null ? e.arguments : List.of();
+        return new TaskConfig(t.name, t.trigger, t.inputs, t.outputs,
+                new TaskConfig.Exec(e.type, e.mainClass, e.script, args, scope));
     }
 
     private static String str(Path file, Map<String, Object> raw, String key, boolean required) {

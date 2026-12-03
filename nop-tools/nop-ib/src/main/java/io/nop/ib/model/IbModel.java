@@ -19,6 +19,8 @@ public class IbModel {
     private String repoRoot;
     private String mavenVersion;
     private String jdkVersion;
+    /** JDK version of the nop-ib JVM itself at refresh time (DF-16: avoids dual-JDK false staleness). */
+    private String ibRuntimeJdk;
     private String localRepo;
     /** sha256 of the effective-pom dump the model was built from */
     private String dumpSha256;
@@ -27,6 +29,8 @@ public class IbModel {
     /** module basedir (repo-relative) -> raw pom sha256 at refresh time */
     private Map<String, String> pomHashes = new LinkedHashMap<>();
     private Map<String, IbModule> modulesByArtifactId = new LinkedHashMap<>();
+    /** ga (group:artifact) -> modules with that coordinate; maintained by addModule (DF-01: O(1) dependency-edge resolution) */
+    private final Map<String, List<IbModule>> modulesByGa = new HashMap<>();
     /** reactor order preserved */
     private List<IbModule> modules = new ArrayList<>();
     /**
@@ -58,6 +62,14 @@ public class IbModel {
 
     public void setJdkVersion(String jdkVersion) {
         this.jdkVersion = jdkVersion;
+    }
+
+    public String getIbRuntimeJdk() {
+        return ibRuntimeJdk;
+    }
+
+    public void setIbRuntimeJdk(String ibRuntimeJdk) {
+        this.ibRuntimeJdk = ibRuntimeJdk;
     }
 
     public String getLocalRepo() {
@@ -127,6 +139,12 @@ public class IbModel {
         if (modulesByArtifactId.put(module.getArtifactId(), module) != null)
             throw new IllegalArgumentException("duplicate reactor artifactId: " + module.getArtifactId());
         modules.add(module);
+        modulesByGa.computeIfAbsent(module.getGa(), k -> new ArrayList<>()).add(module);
+    }
+
+    /** All reactor modules with the given group:artifact coordinate (usually one). */
+    public List<IbModule> modulesByGa(String ga) {
+        return modulesByGa.getOrDefault(ga, List.of());
     }
 
     public Map<String, Object> toMap() {
@@ -135,6 +153,8 @@ public class IbModel {
         m.put("repoRoot", repoRoot);
         m.put("mavenVersion", mavenVersion);
         m.put("jdkVersion", jdkVersion);
+        if (ibRuntimeJdk != null)
+            m.put("ibRuntimeJdk", ibRuntimeJdk);
         m.put("localRepo", localRepo);
         m.put("dumpSha256", dumpSha256);
         m.put("refreshedAt", refreshedAt);
@@ -154,6 +174,7 @@ public class IbModel {
         model.repoRoot = (String) m.get("repoRoot");
         model.mavenVersion = (String) m.get("mavenVersion");
         model.jdkVersion = (String) m.get("jdkVersion");
+        model.ibRuntimeJdk = (String) m.get("ibRuntimeJdk");
         model.localRepo = (String) m.get("localRepo");
         model.dumpSha256 = (String) m.get("dumpSha256");
         Object at = m.get("refreshedAt");

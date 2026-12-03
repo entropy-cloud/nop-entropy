@@ -35,8 +35,10 @@ public final class JUnitWorkerPool {
     private final int maxClassesPerWorker;
     /** per-job watchdog window; project-configurable so loaded hosts do not lose workers */
     private final long forkTimeoutMs;
-    private final List<String> warnings = new ArrayList<>();
-    private List<String> cmdPrefix;
+    private final List<String> warnings = java.util.Collections.synchronizedList(new ArrayList<>());
+    private volatile List<String> cmdPrefix;
+    private final java.util.concurrent.atomic.AtomicBoolean closed =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
     private final java.util.Set<Worker> created =
             java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<>());
 
@@ -67,6 +69,8 @@ public final class JUnitWorkerPool {
         // crash workers, stalling the sweep for a full watchdog period each.
         // Filtering now happens in the unit index (test marker + superclass chain).
 
+        // Pre-compute command prefix once on the caller thread before parallel pre-spawn (DF-15).
+        cmdPrefix();
         java.util.concurrent.BlockingQueue<Worker> idle = new LinkedBlockingQueue<>();
         // pre-spawn the pool in parallel: tasks submit faster than workers spawn,
         // so on-demand spawning degenerated into per-class cold JVMs (no reuse)
@@ -190,7 +194,21 @@ public final class JUnitWorkerPool {
                             w.kill();
                         if (attempt == 1) {
                             warnings.add("class " + cls + " failed twice (worker path): " + t);
-                            firstError.compareAndSet(null, t);
+                            // DF-15 (AR-13): isolate single-class worker failures instead of
+                            // aborting the entire module's remaining classes via firstError.
+                            Map<String, Object> failSummary = new LinkedHashMap<>();
+                            failSummary.put("tests", 0);
+                            failSummary.put("failures", 1);
+                            failSummary.put("skipped", 0);
+                            Map<String, String> detail = new LinkedHashMap<>();
+                            detail.put("class", cls);
+                            detail.put("method", "worker-execution");
+                            detail.put("type", t.getClass().getName());
+                            detail.put("message", String.valueOf(t));
+                            failSummary.put("failed", List.of(detail));
+                            synchronized (lock) {
+                                results.put(cls, failSummary);
+                            }
                         }
                     }
                 }
@@ -199,13 +217,21 @@ public final class JUnitWorkerPool {
         for (var f : futures) {
             try {
                 f.get();
+            } catch (InterruptedException ie) {
+                closed.set(true);
+                for (var other : futures)
+                    other.cancel(true);
+                Thread.currentThread().interrupt();
+                firstError.compareAndSet(null, ie);
+                break;
             } catch (Exception e) {
                 firstError.compareAndSet(null, e);
             }
         }
-        pool.shutdown();
+        closed.set(true);
+        pool.shutdownNow();
         // leak-proof: kill EVERY spawned worker (idle + in-flight + crash-quiet)
-        for (Worker w : created)
+        for (Worker w : new ArrayList<>(created))
             w.kill();
         // BOUNDED convergence wait: a module-level differential rerun immediately
         // follows, in a fresh fork whose in-test embedded servers (Syncope ZK
@@ -332,7 +358,7 @@ public final class JUnitWorkerPool {
                 // plan 2588: registered while alive so a running-cancel can
                 // tree-kill the resident worker JVM (teardown goes through
                 // kill() below, which also unregisters)
-                io.nop.ib.service.ProcessTracker.register(
+                io.nop.ib.runtime.ProcessTracker.register(
                         java.nio.file.Path.of(model.getRepoRoot()), process);
                 stdin = new java.io.BufferedWriter(new java.io.OutputStreamWriter(
                         process.getOutputStream(), StandardCharsets.UTF_8));
@@ -409,15 +435,15 @@ public final class JUnitWorkerPool {
                         kill();
                     }, forkTimeoutMs, TimeUnit.MILLISECONDS);
             try {
-                long deadline = System.currentTimeMillis() + forkTimeoutMs + 30_000;
-                // poll in slices: a dead worker (EOF seen by the pump) must fail
-                // FAST — waiting the full window on a corpse stalled the sweep tail
+                long deadlineNanos = System.nanoTime()
+                        + TimeUnit.MILLISECONDS.toNanos(forkTimeoutMs + 30_000L);
                 String line = null;
                 while (line == null) {
-                    long left = deadline - System.currentTimeMillis();
-                    if (left <= 0)
+                    long leftNanos = deadlineNanos - System.nanoTime();
+                    if (leftNanos <= 0L)
                         break;
-                    line = protocol.poll(Math.min(500, left), TimeUnit.MILLISECONDS);
+                    long leftMs = Math.max(1L, TimeUnit.NANOSECONDS.toMillis(leftNanos));
+                    line = protocol.poll(Math.min(500L, leftMs), TimeUnit.MILLISECONDS);
                     if (line == null && dead) {
                         throw new IOException("worker died while running " + cls
                                 + " stderr tail:\n" + stderrTail());
@@ -428,7 +454,14 @@ public final class JUnitWorkerPool {
                     throw new IOException("worker timeout/EOF (crashed) on " + cls
                             + " stderr tail:\n" + stderrTail());
                 }
-                return JsonIn.asMapOrEmpty(JsonIn.silentParse(line));
+                Map<String, Object> parsed = JsonIn.asMapOrEmpty(JsonIn.silentParse(line));
+                Object respClass = parsed.get("class");
+                if (respClass != null && !cls.equals(String.valueOf(respClass))) {
+                    dead = true;
+                    throw new IOException("worker protocol desync: expected class " + cls
+                            + " but got " + respClass);
+                }
+                return parsed;
             } finally {
                 watchdog.cancel(false);
             }
@@ -438,7 +471,7 @@ public final class JUnitWorkerPool {
             dead = true;
             // plan 2588: the worker leaves the cancel registry on any teardown
             if (process != null)
-                io.nop.ib.service.ProcessTracker.unregister(
+                io.nop.ib.runtime.ProcessTracker.unregister(
                         java.nio.file.Path.of(model.getRepoRoot()), process);
             // stdin may be null when the constructor failed mid-way (setup guard
             // threw after the created-registry initializer ran)
@@ -471,7 +504,7 @@ public final class JUnitWorkerPool {
         }
     }
 
-    private List<String> cmdPrefix() {
+    private synchronized List<String> cmdPrefix() {
         if (cmdPrefix != null)
             return cmdPrefix;
         String platformVersion = detectPlatformVersion(classpath.entries());
@@ -567,7 +600,7 @@ public final class JUnitWorkerPool {
         if (module.getSurefireGroups() != null)
             cmd.add("-Dnop.ib.includeTags=" + module.getSurefireGroups());
         cmd.add("-cp");
-        cmd.add(String.join(":", cp));
+        cmd.add(String.join(java.io.File.pathSeparator, cp));
         cmd.add(IbJUnitRunner.class.getName());
         cmd.add("--worker");
         cmd.add(String.join(",", resetters));
@@ -576,17 +609,24 @@ public final class JUnitWorkerPool {
     }
 
     private Worker spawn() {
-        return new Worker();
+        if (closed.get())
+            throw new NopIbException("worker pool already closed");
+        Worker w = new Worker();
+        if (closed.get()) {
+            w.kill();
+            throw new NopIbException("worker pool closed during spawn");
+        }
+        return w;
     }
 
     /** shared executor for reset-hook differential reruns (per-call timeout API). */
-    private JUnitForkExecutor differentialRerunExecutor() {
+    private synchronized JUnitForkExecutor differentialRerunExecutor() {
         if (rerunExecutor == null)
             rerunExecutor = new JUnitForkExecutor(model);
         return rerunExecutor;
     }
 
-    private JUnitForkExecutor rerunExecutor;
+    private volatile JUnitForkExecutor rerunExecutor;
 
     private static java.time.Duration defaultForkTimeout() {
         return java.time.Duration.ofSeconds(Long.getLong("nop.ib.forkTimeoutSeconds", 300));
@@ -626,11 +666,15 @@ public final class JUnitWorkerPool {
     }
 
     Path locateArtifactJar(String group, String artifact, String version, String classifier) {
+        if (version == null || version.isBlank())
+            return null;
         String rel = relativeRepoPath(group, artifact, version, classifier);
         String common = commonRepo();
         Path jar = Path.of(common, rel);
         if (Files.isRegularFile(jar))
             return jar;
+        if (model.getLocalRepo() == null || model.getLocalRepo().isBlank())
+            return null;
         jar = Path.of(model.getLocalRepo(), rel);
         return Files.isRegularFile(jar) ? jar : null;
     }

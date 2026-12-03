@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 
 @SuppressWarnings("unchecked")
+@org.junit.jupiter.api.Timeout(value = 30, unit = java.util.concurrent.TimeUnit.SECONDS)
 class TestServeHttp {
     private static Path repo;
     private static ServiceCore core;
@@ -57,16 +58,19 @@ class TestServeHttp {
         new ProcessBuilder("git", "add", "-A").directory(repo.toFile()).start().waitFor();
         new ProcessBuilder("git", "commit", "-qm", "init").directory(repo.toFile()).start().waitFor();
 
-        core = new ServiceCore(4);
+        core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         try (ServerSocket probe = new ServerSocket(0)) {
             port = probe.getLocalPort();
         }
-        ServeHttp.serve(core, port, System.out, System.err);
+        serverHandle = ServeHttp.start(core, port, System.out, System.err);
     }
 
+    private static AutoCloseable serverHandle;
+
     @AfterAll
-    static void stop() {
-        // daemon threads + ephemeral fixture: nothing to join, JVM exits clean
+    static void stop() throws Exception {
+        if (serverHandle != null)
+            serverHandle.close();
     }
 
     private static HttpResponse<String> post(String path, String body) throws Exception {
@@ -209,7 +213,7 @@ class TestServeHttp {
         Map<String, Object> run = (Map<String, Object>) body.get("run");
         assertNotNull(run.get("body"), "run contract present");
         Map<String, Object> endpoints = (Map<String, Object>) body.get("endpoints");
-        for (String ep : List.of("GET /v1/job/{id}", "GET /v1/jobs?limit=N&state=S", "GET /v1/queue",
+        for (String ep : List.of("GET /v1/job/{id}", "GET /v1/jobs?limit=N&state=S&projectDir=P", "GET /v1/queue",
                 "GET /v1/health", "DELETE /v1/job/{id}"))
             assertTrue(endpoints.containsKey(ep), "endpoint documented: " + ep);
         Map<String, Object> tasks = (Map<String, Object>) body.get("tasksDeclaration");
@@ -221,10 +225,14 @@ class TestServeHttp {
                 HttpResponse.BodyHandlers.ofString()).statusCode(), "POST /v1/help is 405");
     }
 
-    /** wave 11: /v1/queue lanes expose root, depth, runningCmd (null when idle). */
+    /** wave 11: /v1/queue lanes expose root, depth, runningCmd (self-contained, DF-13a/TEST-08). */
     @Test
     @SuppressWarnings("unchecked")
     void queueEndpointExposesLaneDepthAndRunningCmd() throws Exception {
+        // ensure the fixture lane exists even when this test method runs standalone
+        HttpResponse<String> seed = post("/v1/run",
+                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"args\":[],\"wait\":true}");
+        assertEquals(200, seed.statusCode());
         HttpResponse<String> res = get("/v1/queue");
         assertEquals(200, res.statusCode());
         Map<String, Object> body = io.nop.ib.json.JsonIn.readAsMap(res.body());
@@ -247,5 +255,68 @@ class TestServeHttp {
             }
         }
         assertTrue(fixtureLaneSeen, "fixture root lane present");
+    }
+
+    /** DF-13b (TEST-12): DELETE /v1/job/{id} cancels a QUEUED job with HTTP 200; lane overflow returns HTTP 429. */
+    @Test
+    void deleteQueuedJobReturns200AndQueueOverflowReturns429() throws Exception {
+        Path isolatedRepo = Files.createTempDirectory("ib-http-429");
+        Files.writeString(isolatedRepo.resolve("pom.xml"), "<project/>");
+        java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        ServiceCore localCore = new ServiceCore(2, (args, engine, root, out, err, budget) -> {
+            entered.countDown();
+            try {
+                release.await(15, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+            return 0;
+        });
+        int localPort;
+        try (ServerSocket ss = new ServerSocket(0)) {
+            localPort = ss.getLocalPort();
+        }
+        try (AutoCloseable ignored = ServeHttp.start(localCore, localPort,
+                new java.io.PrintStream(new java.io.ByteArrayOutputStream()),
+                new java.io.PrintStream(new java.io.ByteArrayOutputStream()))) {
+            HttpResponse<String> head = HTTP.send(HttpRequest.newBuilder(
+                            URI.create("http://127.0.0.1:" + localPort + "/v1/run"))
+                    .POST(HttpRequest.BodyPublishers.ofString(
+                            "{\"projectDir\":\"" + isolatedRepo + "\",\"cmd\":\"status\",\"args\":[\"head\"],\"wait\":false}"))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, head.statusCode());
+            assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS));
+
+            // 1. Submit one queued job and cancel it via DELETE -> HTTP 200
+            HttpResponse<String> q1 = HTTP.send(HttpRequest.newBuilder(
+                            URI.create("http://127.0.0.1:" + localPort + "/v1/run"))
+                    .POST(HttpRequest.BodyPublishers.ofString(
+                            "{\"projectDir\":\"" + isolatedRepo + "\",\"cmd\":\"status\",\"args\":[\"q-cancel\"],\"wait\":false}"))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, q1.statusCode());
+            String cancelId = String.valueOf(io.nop.ib.json.JsonIn.readAsMap(q1.body()).get("id"));
+            HttpResponse<String> del = HTTP.send(HttpRequest.newBuilder(
+                            URI.create("http://127.0.0.1:" + localPort + "/v1/job/" + cancelId))
+                    .DELETE().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, del.statusCode(), "DELETE on QUEUED job must return 200: " + del.body());
+
+            // 2. Fill the remaining lane capacity (MAX_QUEUE=32) and verify overflow -> HTTP 429
+            int status429 = 0;
+            for (int i = 0; i < 40; i++) {
+                HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(
+                                URI.create("http://127.0.0.1:" + localPort + "/v1/run"))
+                        .POST(HttpRequest.BodyPublishers.ofString(
+                                "{\"projectDir\":\"" + isolatedRepo + "\",\"cmd\":\"status\",\"args\":[\"fill-" + i + "\"],\"wait\":false}"))
+                        .build(), HttpResponse.BodyHandlers.ofString());
+                if (r.statusCode() == 429) {
+                    status429 = 429;
+                    break;
+                }
+            }
+            assertEquals(429, status429, "exceeding per-project MAX_QUEUE must return HTTP 429");
+        } finally {
+            release.countDown();
+        }
     }
 }

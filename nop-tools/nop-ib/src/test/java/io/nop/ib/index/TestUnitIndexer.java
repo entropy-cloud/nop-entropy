@@ -174,7 +174,8 @@ class TestUnitIndexer {
 
     private static List<String> junitClasspath() {
         List<String> cp = new java.util.ArrayList<>();
-        for (String entry : System.getProperty("java.class.path").split(":")) {
+        for (String entry : System.getProperty("java.class.path").split(
+                java.util.regex.Pattern.quote(java.io.File.pathSeparator))) {
             if (entry.contains("junit-jupiter") || entry.contains("junit-platform")
                     || entry.contains("opentest4j") || entry.contains("apiguardian"))
                 cp.add(entry);
@@ -304,17 +305,32 @@ class TestUnitIndexer {
                     public void $spock_feature_1_2() { }
                 }
                 """);
+        // JUnit3 suite() stub interface + suite class
+        Path junitPkg = src.resolve("junit/framework");
+        Files.createDirectories(junitPkg);
+        Files.writeString(junitPkg.resolve("Test.java"), "package junit.framework; public interface Test {}");
+        Files.writeString(src.resolve("Junit3SuiteTest.java"), """
+                package test;
+
+                public class Junit3SuiteTest {
+                    public static junit.framework.Test suite() { return null; }
+                }
+                """);
         Path out = tmp.resolve("test-classes");
         Files.createDirectories(out);
         java.util.List<String> cp = new java.util.ArrayList<>(junitClasspath());
         JavaFileCompileResult result = new JdkJavaCompiler().compileFiles(
-                List.of(src.resolve("SpockStyleTest.java").toFile()),
+                List.of(src.resolve("SpockStyleTest.java").toFile(),
+                        junitPkg.resolve("Test.java").toFile(),
+                        src.resolve("Junit3SuiteTest.java").toFile()),
                 new JavaCompileOptions().setOutputDir(out.toFile()).setClassPaths(cp));
         assertTrue(result.isSuccess(), String.valueOf(result.getDiagnostics()));
 
         UnitIndex index = new UnitIndexer().scan("fixture", List.of(out), tmp);
         assertTrue(index.classInfo("test.SpockStyleTest").hasTestMethods(),
                 "spock feature methods must mark the class dispatchable");
+        assertTrue(index.classInfo("test.Junit3SuiteTest").hasTestMethods(),
+                "JUnit3 static suite() returning junit.framework.Test must mark class dispatchable");
     }
 
     @Test

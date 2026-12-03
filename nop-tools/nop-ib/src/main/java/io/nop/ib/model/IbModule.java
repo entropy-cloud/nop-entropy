@@ -25,6 +25,10 @@ public class IbModule {
     private String testOutputDir;
     private List<String> resourceDirs = new ArrayList<>();
     private List<String> testResourceDirs = new ArrayList<>();
+    private List<String> additionalSourceDirs = new ArrayList<>();
+    private List<String> additionalTestSourceDirs = new ArrayList<>();
+    private boolean declaresCodegenPlugin;
+    private boolean resourceFilteringUnsupported;
     private List<DepEdge> dependencies = new ArrayList<>();
     private List<CompilerExec> compilerExecs = new ArrayList<>();
     private List<String> execExecutionIds = new ArrayList<>();
@@ -85,6 +89,14 @@ public class IbModule {
         m.put("testOutputDirectory", testOutputDir);
         m.put("resources", resourceDirs);
         m.put("testResources", testResourceDirs);
+        if (!additionalSourceDirs.isEmpty())
+            m.put("additionalSourceDirectories", additionalSourceDirs);
+        if (!additionalTestSourceDirs.isEmpty())
+            m.put("additionalTestSourceDirectories", additionalTestSourceDirs);
+        if (declaresCodegenPlugin)
+            m.put("declaresCodegenPlugin", true);
+        if (resourceFilteringUnsupported)
+            m.put("resourceFilteringUnsupported", true);
         List<Object> deps = new ArrayList<>();
         for (DepEdge d : dependencies)
             deps.add(d.toMap());
@@ -131,6 +143,12 @@ public class IbModule {
         mod.testOutputDir = (String) m.get("testOutputDirectory");
         mod.resourceDirs = fromStringList(m.get("resources"));
         mod.testResourceDirs = fromStringList(m.get("testResources"));
+        mod.additionalSourceDirs = fromStringList(m.get("additionalSourceDirectories"));
+        mod.additionalTestSourceDirs = fromStringList(m.get("additionalTestSourceDirectories"));
+        mod.declaresCodegenPlugin = Boolean.TRUE.equals(m.get("declaresCodegenPlugin"))
+                || "true".equals(m.get("declaresCodegenPlugin"));
+        mod.resourceFilteringUnsupported = Boolean.TRUE.equals(m.get("resourceFilteringUnsupported"))
+                || "true".equals(m.get("resourceFilteringUnsupported"));
         for (Object o : JsonListAdapter.asListOrEmpty(m.get("dependencies")))
             mod.dependencies.add(DepEdge.fromMap(JsonListAdapter.asMapOrEmpty(o)));
         for (Object o : JsonListAdapter.asListOrEmpty(m.get("compilerExecutions")))
@@ -275,6 +293,30 @@ public class IbModule {
 
     public List<String> getTestResourceDirs() {
         return testResourceDirs;
+    }
+
+    public List<String> getAdditionalSourceDirs() {
+        return additionalSourceDirs;
+    }
+
+    public List<String> getAdditionalTestSourceDirs() {
+        return additionalTestSourceDirs;
+    }
+
+    public boolean isDeclaresCodegenPlugin() {
+        return declaresCodegenPlugin;
+    }
+
+    public void setDeclaresCodegenPlugin(boolean declaresCodegenPlugin) {
+        this.declaresCodegenPlugin = declaresCodegenPlugin;
+    }
+
+    public boolean isResourceFilteringUnsupported() {
+        return resourceFilteringUnsupported;
+    }
+
+    public void setResourceFilteringUnsupported(boolean resourceFilteringUnsupported) {
+        this.resourceFilteringUnsupported = resourceFilteringUnsupported;
     }
 
     public List<DepEdge> getDependencies() {
@@ -446,8 +488,12 @@ public class IbModule {
         return false;
     }
 
-    /** Default compile release across executions (first found), else null. */
+    /** Default compile release: prefers {@code default-compile} execution before fallback to first found (DF-16). */
     public String getCompileRelease() {
+        for (CompilerExec e : compilerExecs) {
+            if ("default-compile".equals(e.id) && e.release != null)
+                return e.release;
+        }
         for (CompilerExec e : compilerExecs) {
             if (e.release != null)
                 return e.release;

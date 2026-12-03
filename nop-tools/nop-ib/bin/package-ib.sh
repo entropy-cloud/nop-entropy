@@ -54,8 +54,9 @@ if [ -f "$DIST/nop-ib.conf" ]; then
     # shellcheck disable=SC1090
     . "$DIST/nop-ib.conf"
 fi
+JAVA_EXTRA=()
 if [ -n "${NOP_IB_MAVEN:-}" ]; then
-    export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dnop.ib.maven=$NOP_IB_MAVEN"
+    JAVA_EXTRA+=("-Dnop.ib.maven=$NOP_IB_MAVEN")
 fi
 PORT="${NOP_IB_PORT:-8188}"
 PIDFILE="$DIST/nop-ib.pid"
@@ -66,9 +67,15 @@ if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
     curl -sf "http://127.0.0.1:$PORT/v1/health" && echo
     exit 0
 fi
-nohup java -Xmx4g -cp "$DIST/nop-ib.jar" \
-    io.nop.ib.NopIbMain serve --http --port "$PORT" \
-    >> "$LOG" 2>&1 &
+if (( ${#JAVA_EXTRA[@]} > 0 )); then
+    nohup java -Xmx4g "${JAVA_EXTRA[@]}" -cp "$DIST/nop-ib.jar" \
+        io.nop.ib.NopIbMain serve --http --port "$PORT" \
+        >> "$LOG" 2>&1 &
+else
+    nohup java -Xmx4g -cp "$DIST/nop-ib.jar" \
+        io.nop.ib.NopIbMain serve --http --port "$PORT" \
+        >> "$LOG" 2>&1 &
+fi
 echo $! > "$PIDFILE"
 for i in $(seq 1 30); do
     if curl -sf "http://127.0.0.1:$PORT/v1/health" > /dev/null 2>&1; then
@@ -93,10 +100,20 @@ if [ ! -f "$PIDFILE" ]; then
 fi
 PID=$(cat "$PIDFILE")
 if kill -0 "$PID" 2>/dev/null; then
-    kill "$PID"
-    for i in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
-    kill -0 "$PID" 2>/dev/null && kill -9 "$PID"
-    echo "nop-ib stopped (pid $PID)"
+    CMDLINE="$(ps -p "$PID" -o args= 2>/dev/null || true)"
+    case "$CMDLINE" in
+        *nop-ib*|*NopIbMain*)
+            kill "$PID"
+            for i in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
+            kill -0 "$PID" 2>/dev/null && kill -9 "$PID"
+            echo "nop-ib stopped (pid $PID)"
+            ;;
+        *)
+            echo "refusing to kill pid $PID (not a nop-ib process: $CMDLINE)" >&2
+            rm -f "$PIDFILE"
+            exit 1
+            ;;
+    esac
 else
     echo "stale pidfile (pid $PID not running)"
 fi
@@ -165,22 +182,36 @@ if ! curl -sf "$BASE/v1/health" >/dev/null 2>&1; then
   exit 75
 fi
 
-PAYLOAD="$(CMD="$CMD" PROJECT_DIR="$PROJECT_DIR" ARGS="$(IFS=" "; echo "${ARGS[*]}")" python3 - <<'PY'
-import json, os, shlex
-args = shlex.split(os.environ["ARGS"]) if os.environ["ARGS"].strip() else []
+if (( ${#ARGS[@]} > 0 )); then
+  PAYLOAD="$(CMD="$CMD" PROJECT_DIR="$PROJECT_DIR" python3 - "${ARGS[@]}" <<'PY'
+import json, os, sys
 print(json.dumps({
     "projectDir": os.environ["PROJECT_DIR"],
     "cmd": os.environ["CMD"],
-    "args": args,
+    "args": sys.argv[1:],
     "wait": False,
 }))
 PY
 )"
+else
+  PAYLOAD="$(CMD="$CMD" PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
+import json, os
+print(json.dumps({
+    "projectDir": os.environ["PROJECT_DIR"],
+    "cmd": os.environ["CMD"],
+    "args": [],
+    "wait": False,
+}))
+PY
+)"
+fi
 
-case " ${ARGS[*]} " in
-  *" --json "*) WANT_JSON=1 ;;
-  *) WANT_JSON=0 ;;
-esac
+WANT_JSON=0
+if (( ${#ARGS[@]} > 0 )); then
+  for a in "${ARGS[@]}"; do
+    if [[ "$a" == "--json" ]]; then WANT_JSON=1; break; fi
+  done
+fi
 
 HTTP="$(curl -s -X POST "$BASE/v1/run" -d "$PAYLOAD" -w "\n%{http_code}")"
 CODE="$(printf '%s' "$HTTP" | tail -1)"
@@ -301,14 +332,17 @@ printf '%s' "$FINAL" > "$RESP_FILE"
 WANT_JSON="$WANT_JSON" python3 - "$RESP_FILE" "$CODE" <<'PY'
 import json, os, sys
 with open(sys.argv[1], encoding="utf-8") as f:
-    d = json.loads(f.read())
+    raw = f.read()
+d = json.loads(raw)
 if str(d.get("error") or ""):
     print(f"error ({sys.argv[2]}): {d['error']}", file=sys.stderr)
     sys.exit(3)
 # stdout contract: with --json the terminal job snapshot (payload included);
 # summary lines always go to stderr so stdout stays machine-parseable
 if os.environ.get("WANT_JSON") == "1":
-    sys.stdout.write(sys.argv[1])
+    sys.stdout.write(raw)
+    if not raw.endswith("\n"):
+        sys.stdout.write("\n")
 job = d.get("job") or d
 state = d.get("state") or job.get("state") or ""
 exit_code = d.get("exit")
@@ -366,6 +400,12 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ -n "$MODULE" ]] || { usage; exit 3; }
+case "$MODULE" in
+  /*|..|../*|*/..|*/../*)
+    echo "usage error: invalid module path '$MODULE' (must stay inside repo)" >&2
+    exit 3
+    ;;
+esac
 REPO="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 STATE="$REPO/_tmp/nop-ib/dev/$MODULE"
 mkdir -p "$STATE/cwd"
@@ -380,10 +420,19 @@ alive() { local p; p="$(pid)"; [[ -n "$p" ]] && kill -0 "$p" 2>/dev/null; }
 stop() {
   local p; p="$(pid)"
   if [[ -n "$p" ]] && kill -0 "$p" 2>/dev/null; then
-    pkill -TERM -P "$p" 2>/dev/null || true
-    kill "$p" 2>/dev/null || true
-    for _ in $(seq 1 20); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
-    kill -0 "$p" 2>/dev/null && kill -9 "$p" 2>/dev/null || true
+    local cmdline
+    cmdline="$(ps -p "$p" -o args= 2>/dev/null || true)"
+    case "$cmdline" in
+      *java*)
+        pkill -TERM -P "$p" 2>/dev/null || true
+        kill "$p" 2>/dev/null || true
+        for _ in $(seq 1 20); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+        kill -0 "$p" 2>/dev/null && kill -9 "$p" 2>/dev/null || true
+        ;;
+      *)
+        echo "refusing to kill pid $p (not a java process: $cmdline)" >&2
+        ;;
+    esac
   fi
   rm -f "$PIDFILE"
   echo "stopped $MODULE"
@@ -411,9 +460,9 @@ start() {
     OUT="$("$IBRUN" --dir "$REPO" classpath --module "$MODULE" --scope "$SCOPE" \
         --format argfile --out "$ARGSFILE" --json --quiet)" || { echo "$OUT" >&2; exit 1; }
     local AFILE
-    AFILE="$(python3 - "$OUT" <<'PY'
+    AFILE="$(printf '%s' "$OUT" | python3 - <<'PY'
 import json, sys
-d = json.loads(sys.argv[1])
+d = json.loads(sys.stdin.read())
 p = d.get("payload")
 if isinstance(p, dict):
     print(p.get("argFile") or "")

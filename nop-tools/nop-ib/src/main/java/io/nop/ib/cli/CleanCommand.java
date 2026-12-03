@@ -95,11 +95,14 @@ public final class CleanCommand {
         List<String> cleaned = new ArrayList<>();
         List<String> failed = new ArrayList<>();
         try {
+            Path repoNorm = engine.getRepoRoot().toAbsolutePath().normalize();
             for (String moduleId : moduleIds) {
                 IbModule module = model.module(moduleId);
                 try {
-                    long bytes = deleteTree(model.resolve(module.getOutputDir()).toPath());
-                    bytes += deleteTree(model.resolve(module.getTestOutputDir()).toPath());
+                    Path modNorm = (module.getBasedir() == null || module.getBasedir().isEmpty())
+                            ? repoNorm : repoNorm.resolve(module.getBasedir()).normalize();
+                    long bytes = deleteTreeChecked(repoNorm, modNorm, repoNorm.resolve(module.getOutputDir()));
+                    bytes += deleteTreeChecked(repoNorm, modNorm, repoNorm.resolve(module.getTestOutputDir()));
                     engine.getUnitStore().delete(moduleId);
                     cleaned.add(moduleId);
                     freed += bytes;
@@ -132,6 +135,19 @@ public final class CleanCommand {
             return Commands.EXIT_FAILED;
         }
         return failed.isEmpty() ? Commands.EXIT_OK : Commands.EXIT_FAILED;
+    }
+
+    /**
+     * DF-08 (SEC-06): validates that {@code root} lies strictly inside the repo
+     * tree and is neither the repo root nor the module basedir itself before
+     * recursively deleting.
+     */
+    private static long deleteTreeChecked(Path repoNorm, Path moduleNorm, Path root) throws IOException {
+        Path norm = root.toAbsolutePath().normalize();
+        if (!norm.startsWith(repoNorm) || norm.equals(repoNorm) || norm.equals(moduleNorm)) {
+            throw new io.nop.ib.NopIbException("refusing to delete directory outside module output boundary: " + root);
+        }
+        return deleteTree(norm);
     }
 
     /** Deletes a directory tree; missing dir = 0 bytes, not an error. */

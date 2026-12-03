@@ -267,20 +267,25 @@ public final class ClasspathMaterializer {
         }
 
         public String joined() {
-            return String.join(":", entries);
+            return String.join(java.io.File.pathSeparator, entries);
         }
 
-        /** hard assertion per design 01 §11.3: no intra-project jar may remain. */
+        /** hard assertion per design 01 §11.3: no intra-project jar may remain (local or common repo, DF-16/CORE-16). */
         public void assertNoIntraProjectJars(IbModel model) {
             for (String entry : entries) {
-                if (entry.endsWith(".jar") && entry.contains(model.getLocalRepo())) {
-                    // external jars live in the local repo; intra-project artifacts of this
-                    // reactor are replaced before this assertion can see them
-                    for (IbModule m : model.getModules()) {
-                        if (entry.contains("/" + m.getArtifactId() + "-" + m.getVersion() + ".jar")) {
-                            throw new NopIbException(
-                                    "intra-project jar leaked into fast-path classpath: " + entry);
-                        }
+                if (!entry.endsWith(".jar"))
+                    continue;
+                Path fnPath = Path.of(entry).getFileName();
+                if (fnPath == null)
+                    continue;
+                String fileName = fnPath.toString();
+                for (IbModule m : model.getModules()) {
+                    if (m.getArtifactId() == null || m.getVersion() == null)
+                        continue;
+                    String exact = m.getArtifactId() + "-" + m.getVersion() + ".jar";
+                    if (fileName.equals(exact)) {
+                        throw new NopIbException(
+                                "intra-project jar leaked into fast-path classpath: " + entry);
                     }
                 }
             }

@@ -27,12 +27,12 @@ public final class Commands {
     private Commands() {
     }
 
-    public static final int EXIT_OK = 0;
-    public static final int EXIT_FAILED = 1;
-    public static final int EXIT_FALLBACK_REJECTED = 2;
-    public static final int EXIT_USAGE = 3;
-    public static final int EXIT_PARTIAL = 6;
-    public static final int EXIT_LOCK_TIMEOUT = 75;
+    public static final int EXIT_OK = io.nop.ib.runtime.IbRuntimeConstants.EXIT_OK;
+    public static final int EXIT_FAILED = io.nop.ib.runtime.IbRuntimeConstants.EXIT_FAILED;
+    public static final int EXIT_FALLBACK_REJECTED = io.nop.ib.runtime.IbRuntimeConstants.EXIT_FALLBACK_REJECTED;
+    public static final int EXIT_USAGE = io.nop.ib.runtime.IbRuntimeConstants.EXIT_USAGE;
+    public static final int EXIT_PARTIAL = io.nop.ib.runtime.IbRuntimeConstants.EXIT_PARTIAL;
+    public static final int EXIT_LOCK_TIMEOUT = io.nop.ib.runtime.IbRuntimeConstants.EXIT_LOCK_TIMEOUT;
 
     public static int model(IbEngine engine, List<String> args, PrintStream out, boolean json) {
         String sub = args.isEmpty() ? "show" : args.get(0);

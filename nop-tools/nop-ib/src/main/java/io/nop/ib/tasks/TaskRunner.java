@@ -2,9 +2,12 @@ package io.nop.ib.tasks;
 
 import io.nop.ib.NopIbException;
 import io.nop.ib.compile.ClasspathMaterializer;
+import io.nop.ib.json.JsonOut;
 import io.nop.ib.model.IbModel;
 import io.nop.ib.model.IbModule;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -27,17 +30,24 @@ import java.util.concurrent.TimeUnit;
  */
 public final class TaskRunner {
     /** task watchdog (design 08 §三); generous default, sysprop overridable */
-    private static final Duration TIMEOUT = Duration.ofMillis(
+    private static final Duration DEFAULT_TIMEOUT = Duration.ofMillis(
             Long.getLong("nop.ib.taskTimeoutMillis", 300_000));
+    private static final int MAX_STDERR_BYTES = 256 * 1024;
 
     private final IbModel model;
     private final Path repoRoot;
+    private final Duration timeout;
     /** recorded outcomes of this runner instance, for the run feedback contract */
     private final List<Map<String, Object>> record = new ArrayList<>();
 
     public TaskRunner(IbModel model, Path repoRoot) {
+        this(model, repoRoot, DEFAULT_TIMEOUT);
+    }
+
+    public TaskRunner(IbModel model, Path repoRoot, Duration timeout) {
         this.model = model;
         this.repoRoot = repoRoot;
+        this.timeout = timeout != null ? timeout : DEFAULT_TIMEOUT;
     }
 
     public List<Map<String, Object>> getRecord() {
@@ -64,16 +74,6 @@ public final class TaskRunner {
     }
 
     private TaskResult runChecked(IbModule module, TaskConfig task, Path moduleDir) throws Exception {
-        List<String> inputFiles = expand(moduleDir, task.inputs);
-        List<String> outputsPresent = expand(moduleDir, task.outputs);
-        String inputsHash = hashInputs(moduleDir, inputFiles);
-
-        TaskFingerprint fp = TaskFingerprint.load(moduleDir, task.name);
-        if (fp != null && fp.matches(inputsHash, outputsPresent)) {
-            recordTask(task.name, "skipped", null);
-            return new TaskResult(true, "skipped", null, null);
-        }
-
         // classpath materialization (IB-T2): compile/runtime -> main, test -> test
         ClasspathMaterializer materializer = new ClasspathMaterializer(model);
         ClasspathMaterializer.Materialized cp = "test".equals(task.exec.classpathScope)
@@ -84,28 +84,63 @@ public final class TaskRunner {
                     + module.getArtifactId() + "; missing: " + String.join(", ", cp.missing()));
         }
 
+        List<String> inputFiles = expand(moduleDir, task.inputs);
+        List<String> outputsPresent = expand(moduleDir, task.outputs);
+        String inputsHash = hashInputs(moduleDir, inputFiles, task, cp.entries());
+
+        TaskFingerprint fp = TaskFingerprint.load(moduleDir, task.name);
+        if (fp != null && fp.matches(inputsHash, outputsPresent)) {
+            recordTask(task.name, "skipped", null);
+            return new TaskResult(true, "skipped", null, null);
+        }
+
         List<String> cmd = buildCommand(task, cp.entries().stream()
                 .map(e -> repoRoot.resolve(e).toString())
-                .reduce((a, b) -> a + ":" + b).orElse(""), moduleDir);
+                .reduce((a, b) -> a + File.pathSeparator + b).orElse(""), moduleDir);
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.directory(moduleDir.toFile());
         pb.redirectErrorStream(false);
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD); // stdout is not part of the contract; stderr is
         Process process = pb.start();
-        byte[] stderr;
-        try (var errStream = process.getErrorStream()) {
-            stderr = errStream.readAllBytes();
-        }
-        boolean finished = process.waitFor(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-        if (!finished) {
-            process.destroyForcibly();
-            return fail(task, "task '" + task.name + "' timed out after " + TIMEOUT + "s (killed)");
-        }
-        int exit = process.exitValue();
-        if (exit != 0) {
-            String t = tail(stderr);
-            return fail(task, "task '" + task.name + "' exited " + exit + " in "
-                    + module.getArtifactId() + (t != null ? ";\nstderr tail:\n" + t : ""), t);
+        io.nop.ib.runtime.ProcessTracker.register(repoRoot, process);
+        ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+        Thread errPump = new Thread(() -> {
+            try (var errStream = process.getErrorStream()) {
+                byte[] chunk = new byte[4096];
+                int n;
+                while ((n = errStream.read(chunk)) != -1) {
+                    if (errBuf.size() < MAX_STDERR_BYTES) {
+                        int allow = Math.min(n, MAX_STDERR_BYTES - errBuf.size());
+                        errBuf.write(chunk, 0, allow);
+                    }
+                }
+            } catch (IOException ignored) {
+                // stream torn down when process exits or is killed
+            }
+        }, "nop-ib-task-stderr");
+        errPump.setDaemon(true);
+        errPump.start();
+        try {
+            boolean finished = process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            if (!finished) {
+                io.nop.ib.runtime.ProcessTracker.killProcessTree(process);
+                errPump.join(2_000L);
+                return fail(task, "task '" + task.name + "' timed out after "
+                        + timeout.toMillis() + "ms (killed)", tail(errBuf.toByteArray()));
+            }
+            errPump.join(2_000L);
+            int exit = process.exitValue();
+            if (exit != 0) {
+                String t = tail(errBuf.toByteArray());
+                return fail(task, "task '" + task.name + "' exited " + exit + " in "
+                        + module.getArtifactId() + (t != null ? ";\nstderr tail:\n" + t : ""), t);
+            }
+        } catch (InterruptedException e) {
+            io.nop.ib.runtime.ProcessTracker.killProcessTree(process);
+            Thread.currentThread().interrupt();
+            return fail(task, "task '" + task.name + "' interrupted (killed)");
+        } finally {
+            io.nop.ib.runtime.ProcessTracker.unregister(repoRoot, process);
         }
 
         List<String> outputsAfter = expand(moduleDir, task.outputs);
@@ -120,12 +155,18 @@ public final class TaskRunner {
 
     private List<String> buildCommand(TaskConfig task, String classpath, Path moduleDir) {
         List<String> cmd = new ArrayList<>();
-        cmd.add(javaHome() + "/bin/java");
+        cmd.add(javaHome() + File.separator + "bin" + File.separator + "java");
         cmd.add("-cp");
         cmd.add(classpath);
         cmd.add(task.exec.mainClass);
         if ("xscript".equals(task.exec.type)) {
-            cmd.add(moduleDir.resolve(task.exec.script).normalize().toString());
+            Path resolvedScript = moduleDir.resolve(task.exec.script).toAbsolutePath().normalize();
+            Path repoNorm = repoRoot.toAbsolutePath().normalize();
+            if (!resolvedScript.startsWith(repoNorm)) {
+                throw new NopIbException("task '" + task.name
+                        + "' exec.script escapes repo root: " + task.exec.script);
+            }
+            cmd.add(resolvedScript.toString());
         }
         cmd.addAll(task.exec.arguments);
         return cmd;
@@ -159,8 +200,34 @@ public final class TaskRunner {
         return out;
     }
 
-    private String hashInputs(Path moduleDir, List<String> inputFiles) throws Exception {
+    private String hashInputs(Path moduleDir, List<String> inputFiles,
+                              TaskConfig task, List<String> cpEntries) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
+        // DF-07 (CORE-04): fold normalized exec definition and classpath entries
+        // (mtime+size of jars and classes inside reactor dirs) into the task
+        // fingerprint so argument/generator changes invalidate cached skips.
+        md.update("#exec:".getBytes(StandardCharsets.UTF_8));
+        md.update(JsonOut.write(task.exec.toMap()).getBytes(StandardCharsets.UTF_8));
+        md.update("\n".getBytes(StandardCharsets.UTF_8));
+        for (String entry : cpEntries) {
+            Path p = repoRoot.resolve(entry);
+            md.update("#cp:".getBytes(StandardCharsets.UTF_8));
+            md.update(entry.getBytes(StandardCharsets.UTF_8));
+            if (Files.isRegularFile(p)) {
+                var attrs = Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes.class);
+                md.update((":" + attrs.size() + ":" + attrs.lastModifiedTime().toMillis() + "\n")
+                        .getBytes(StandardCharsets.UTF_8));
+            } else if (Files.isDirectory(p)) {
+                try (var stream = Files.walk(p)) {
+                    for (Path f : stream.filter(Files::isRegularFile).sorted().toList()) {
+                        var attrs = Files.readAttributes(f, java.nio.file.attribute.BasicFileAttributes.class);
+                        String rel = p.relativize(f).toString().replace('\\', '/');
+                        md.update((":" + rel + ":" + attrs.size() + ":"
+                                + attrs.lastModifiedTime().toMillis() + "\n").getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+            }
+        }
         for (String rel : inputFiles) {
             md.update(rel.getBytes(StandardCharsets.UTF_8));
             md.update(Files.readAllBytes(moduleDir.resolve(rel)));

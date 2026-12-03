@@ -1,28 +1,30 @@
 package io.nop.ib.junit;
 
+import io.nop.ib.compile.ClasspathMaterializer;
+import io.nop.ib.model.IbModel;
+import io.nop.ib.model.IbModule;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.platform.engine.discovery.DiscoverySelectors;
-import org.junit.platform.launcher.Launcher;
-import org.junit.platform.launcher.TagFilter;
-import org.junit.platform.launcher.TestIdentifier;
-import org.junit.platform.launcher.TestPlan;
-import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder;
-import org.junit.platform.launcher.core.LauncherFactory;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Defect 27 semantics check: TagFilter.excludeTags must drop tagged tests at
- * discovery — this is the mechanism the fork runner uses to mirror surefire's
- * excludedGroups (zeebe excludes slow/performance tag groups).
+ * End-to-end pin through {@link JUnitForkExecutor} and {@link IbJUnitRunner}
+ * (DF-13a / TEST-04): surefire {@code excludedGroups} is forwarded as
+ * {@code -Dnop.ib.excludeTags} and drops tagged tests at discovery/execution.
  */
+@Timeout(value = 30, unit = TimeUnit.SECONDS)
 class TestExcludedTagFilter {
 
-    static class Probe {
+    public static class Probe {
         @Test
         void plain() {
         }
@@ -30,25 +32,28 @@ class TestExcludedTagFilter {
         @Tag("slow")
         @Test
         void slowOne() {
+            throw new AssertionError("slow tagged test must be excluded by excludedGroups");
         }
     }
 
     @Test
-    void excludeTagsDropsTaggedTestsAtDiscovery() {
-        Launcher launcher = LauncherFactory.create();
-        LauncherDiscoveryRequestBuilder plainReq = LauncherDiscoveryRequestBuilder.request()
-                .selectors(DiscoverySelectors.selectClass(Probe.class));
-        TestPlan plainPlan = launcher.discover(plainReq.build());
-        long plainTests = plainPlan.countTestIdentifiers(TestIdentifier::isTest);
+    void excludeTagsDropsTaggedTestsThroughForkRunner(@TempDir Path repo) {
+        IbModel model = new IbModel();
+        model.setRepoRoot(repo.toString());
+        IbModule mod = new IbModule();
+        mod.setArtifactId("probe");
+        mod.setBasedir("");
+        mod.setSurefireExcludedGroups("slow");
+        model.addModule(mod);
 
-        LauncherDiscoveryRequestBuilder filteredReq = LauncherDiscoveryRequestBuilder.request()
-                .selectors(DiscoverySelectors.selectClass(Probe.class))
-                .filters(TagFilter.excludeTags(List.of("slow")));
-        TestPlan filteredPlan = launcher.discover(filteredReq.build());
-        long filteredTests = filteredPlan.countTestIdentifiers(TestIdentifier::isTest);
+        List<String> cpEntries = List.of(System.getProperty("java.class.path").split(
+                java.util.regex.Pattern.quote(File.pathSeparator)));
+        ClasspathMaterializer.Materialized cp = new ClasspathMaterializer.Materialized(cpEntries, List.of());
 
-        assertEquals(2, plainTests, "both tests discoverable without filter");
-        assertTrue(filteredTests < plainTests,
-                "tagged test must be excluded at discovery, got " + filteredTests);
+        JUnitForkExecutor.ForkResult res = new JUnitForkExecutor(model)
+                .execute(mod, cp, List.of(Probe.class.getName()), Duration.ofSeconds(20));
+        assertEquals(0, res.exitCode(), "slow failing test must be excluded: " + res.summary());
+        assertEquals(1, ((Number) res.summary().get("tests")).intValue(),
+                "only the untagged test should execute: " + res.summary());
     }
 }

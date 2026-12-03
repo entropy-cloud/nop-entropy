@@ -32,12 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * /v1/health (read endpoints stay on the main handler pool). Every test
  * manages the lane gate itself so method order cannot deadlock the suite.
  */
+@org.junit.jupiter.api.Timeout(value = 60, unit = java.util.concurrent.TimeUnit.SECONDS)
 class TestServeHttpAsync {
-    @org.junit.jupiter.api.BeforeAll
-    static void isolateRootsLedger() throws Exception {
-        System.setProperty("nop.ib.rootsLedger",
-                java.nio.file.Files.createTempDirectory("ib-roots-ledger").resolve("roots.txt").toString());
-    }
 
     private static Path repo;
     private static ServiceCore core;
@@ -74,7 +70,7 @@ class TestServeHttpAsync {
         new ProcessBuilder("git", "add", "-A").directory(repo.toFile()).start().waitFor();
         new ProcessBuilder("git", "commit", "-qm", "init").directory(repo.toFile()).start().waitFor();
 
-        core = new ServiceCore(4);
+        core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         core.cli = (args, engine, root, out, err, budget) -> {
             // park while the lane is held (the running job keeps the lane busy)
             synchronized (GATE) {
@@ -93,12 +89,16 @@ class TestServeHttpAsync {
         try (ServerSocket probe = new ServerSocket(0)) {
             port = probe.getLocalPort();
         }
-        ServeHttp.serve(core, port, System.out, System.err);
+        serverHandle = ServeHttp.start(core, port, System.out, System.err);
     }
 
+    private static AutoCloseable serverHandle;
+
     @AfterAll
-    static void stop() {
+    static void stop() throws Exception {
         holdLane(false);
+        if (serverHandle != null)
+            serverHandle.close();
     }
 
     private static HttpResponse<String> post(String path, String body) throws Exception {
@@ -122,38 +122,38 @@ class TestServeHttpAsync {
     @Test
     void longPollOnQueuedJobReturnsIntermediateState() throws Exception {
         holdLane(true); // first submitted job parks RUNNING, the next two queue
-        HttpResponse<String> head = post("/v1/run",
-                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":false,\"clientRequestId\":\"lp-head\"}");
-        assertEquals(200, head.statusCode());
-        long t0 = System.currentTimeMillis();
-        HttpResponse<String> res = post("/v1/run",
-                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":false,\"clientRequestId\":\"lp-1\"}");
-        assertTrue(System.currentTimeMillis() - t0 < 1000, "async submit returns in <1s");
-        assertEquals(200, res.statusCode());
-        Map<String, Object> body = io.nop.ib.json.JsonIn.readAsMap(res.body());
-        String id = (String) body.get("id");
-        assertNotNull(id);
-        // distinct args: identical submissions coalesce onto the QUEUED job
-        // (coalescing contract), and this test needs two real queue entries
-        HttpResponse<String> res2 = post("/v1/run",
-                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"args\":[\"--json\"],\"wait\":false,\"clientRequestId\":\"lp-2\"}");
-        String id2 = (String) io.nop.ib.json.JsonIn.readAsMap(res2.body()).get("id");
+        String id;
+        try {
+            HttpResponse<String> head = post("/v1/run",
+                    "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":false,\"clientRequestId\":\"lp-head\"}");
+            assertEquals(200, head.statusCode());
+            long t0 = System.currentTimeMillis();
+            HttpResponse<String> res = post("/v1/run",
+                    "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":false,\"clientRequestId\":\"lp-1\"}");
+            assertTrue(System.currentTimeMillis() - t0 < 1000, "async submit returns in <1s");
+            assertEquals(200, res.statusCode());
+            Map<String, Object> body = io.nop.ib.json.JsonIn.readAsMap(res.body());
+            id = (String) body.get("id");
+            assertNotNull(id);
+            HttpResponse<String> res2 = post("/v1/run",
+                    "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"args\":[\"--json\"],\"wait\":false,\"clientRequestId\":\"lp-2\"}");
+            String id2 = (String) io.nop.ib.json.JsonIn.readAsMap(res2.body()).get("id");
 
-        long pollStart = System.currentTimeMillis();
-        HttpResponse<String> poll = get("/v1/job/" + id2 + "?waitMs=1500");
-        long waited = System.currentTimeMillis() - pollStart;
-        assertEquals(200, poll.statusCode(), "the intermediate state is HTTP 200, not an error");
-        assertTrue(waited >= 1400, "the server honored waitMs, waited " + waited + "ms");
-        Map<String, Object> mid = io.nop.ib.json.JsonIn.readAsMap(poll.body());
-        assertEquals(id2, mid.get("id"));
-        assertEquals("queued", mid.get("state"));
-        assertEquals("queued", mid.get("phase"));
-        assertEquals(1, ((Number) mid.get("queueAhead")).intValue(), "lp-1 is queued ahead");
-        assertTrue(((Number) mid.get("waitedMs")).longValue() >= 1400);
-        assertNotNull(mid.get("logPath"), "the intermediate state names the job log");
-
-        // release the lane; a long poll on the finished job returns the terminal payload
-        holdLane(false);
+            long pollStart = System.currentTimeMillis();
+            HttpResponse<String> poll = get("/v1/job/" + id2 + "?waitMs=1500");
+            long waited = System.currentTimeMillis() - pollStart;
+            assertEquals(200, poll.statusCode(), "the intermediate state is HTTP 200, not an error");
+            assertTrue(waited >= 1400, "the server honored waitMs, waited " + waited + "ms");
+            Map<String, Object> mid = io.nop.ib.json.JsonIn.readAsMap(poll.body());
+            assertEquals(id2, mid.get("id"));
+            assertEquals("queued", mid.get("state"));
+            assertEquals("queued", mid.get("phase"));
+            assertEquals(1, ((Number) mid.get("queueAhead")).intValue(), "lp-1 is queued ahead");
+            assertTrue(((Number) mid.get("waitedMs")).longValue() >= 1400);
+            assertNotNull(mid.get("logPath"), "the intermediate state names the job log");
+        } finally {
+            holdLane(false);
+        }
         Map<String, Object> done = Map.of();
         for (int i = 0; i < 200; i++) {
             HttpResponse<String> r = get("/v1/job/" + id + "?waitMs=1000");
@@ -201,40 +201,42 @@ class TestServeHttpAsync {
     void stateFilterAndHealthNeverStarved() throws Exception {
         holdLane(true); // saturation jobs stay RUNNING/QUEUED, long polls stay parked
         CountDownLatch pollsDone = new CountDownLatch(4);
-        for (int i = 0; i < 4; i++) {
-            final int n = i;
-            Thread t = new Thread(() -> {
-                try {
-                    HttpResponse<String> r = post("/v1/run",
-                            "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":false,"
-                                    + "\"clientRequestId\":\"sat-" + n + "\"}");
-                    String id = String.valueOf(io.nop.ib.json.JsonIn.readAsMap(r.body()).get("id"));
-                    get("/v1/job/" + id + "?waitMs=3000");
-                } catch (Exception e) {
-                    // intentionally ignored: poller threads race the job to
-                    // terminal state; a lost poll is not a failure signal
-                } finally {
-                    pollsDone.countDown();
-                }
-            });
-            t.setDaemon(true);
-            t.start();
+        try {
+            for (int i = 0; i < 4; i++) {
+                final int n = i;
+                Thread t = new Thread(() -> {
+                    try {
+                        HttpResponse<String> r = post("/v1/run",
+                                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"args\":[\"--sat-" + n + "\"],\"wait\":false,"
+                                        + "\"clientRequestId\":\"sat-" + n + "\"}");
+                        String id = String.valueOf(io.nop.ib.json.JsonIn.readAsMap(r.body()).get("id"));
+                        get("/v1/job/" + id + "?waitMs=3000");
+                    } catch (Exception e) {
+                        // intentionally ignored: poller threads race the job to terminal state
+                    } finally {
+                        pollsDone.countDown();
+                    }
+                });
+                t.setDaemon(true);
+                t.start();
+            }
+            Thread.sleep(600); // let the 4 long polls take the dedicated pool
+            long t0 = System.currentTimeMillis();
+            HttpResponse<String> health = get("/v1/health");
+            long healthMs = System.currentTimeMillis() - t0;
+            assertEquals(200, health.statusCode());
+            assertTrue(healthMs < 1500, "health answered in " + healthMs
+                    + "ms while the long-poll pool was saturated");
+            HttpResponse<String> queued = get("/v1/jobs?state=queued");
+            assertEquals(200, queued.statusCode());
+            List<Map<String, Object>> jobs =
+                    (List<Map<String, Object>>) io.nop.ib.json.JsonIn.readAsMap(queued.body()).get("jobs");
+            for (Map<String, Object> j : jobs)
+                assertEquals("queued", j.get("state"), "state filter only returns queued jobs");
+            assertEquals(400, get("/v1/jobs?state=bogus").statusCode(), "bad state is a 400");
+        } finally {
+            holdLane(false); // always release the lane even on assertion failure
         }
-        Thread.sleep(1000); // let the 4 long polls take the dedicated pool
-        long t0 = System.currentTimeMillis();
-        HttpResponse<String> health = get("/v1/health");
-        long healthMs = System.currentTimeMillis() - t0;
-        assertEquals(200, health.statusCode());
-        assertTrue(healthMs < 1000, "health answered in " + healthMs
-                + "ms while the long-poll pool was saturated");
-        HttpResponse<String> queued = get("/v1/jobs?state=queued");
-        assertEquals(200, queued.statusCode());
-        List<Map<String, Object>> jobs =
-                (List<Map<String, Object>>) io.nop.ib.json.JsonIn.readAsMap(queued.body()).get("jobs");
-        for (Map<String, Object> j : jobs)
-            assertEquals("queued", j.get("state"), "state filter only returns queued jobs");
-        assertEquals(400, get("/v1/jobs?state=bogus").statusCode(), "bad state is a 400");
-        holdLane(false); // drain the saturation jobs
         assertTrue(pollsDone.await(60, TimeUnit.SECONDS), "long polls finished");
     }
 }

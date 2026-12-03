@@ -13,7 +13,6 @@ import org.junit.platform.launcher.core.LauncherFactory;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import io.nop.ib.json.JsonIn;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -235,20 +234,20 @@ public class IbJUnitRunner {
             line = line.trim();
             if (line.isEmpty())
                 continue;
-            Map<String, Object> req;
-            try {
-                req = (Map<String, Object>) JsonIn.silentParse(line);
-            } catch (Exception e) {
-                System.out.println(toJson(Map.of("error", "unparseable request")));
+            Map<String, String> req = parseWorkerRequest(line);
+            if (req == null) {
+                System.out.println(PROTOCOL_PREFIX + toJson(Map.of("error", "unparseable request")));
+                System.out.flush();
                 continue;
             }
-            if (req == null || !"run".equals(req.get("cmd"))) {
-                if (req != null && "shutdown".equals(req.get("cmd")))
+            if (!"run".equals(req.get("cmd"))) {
+                if ("shutdown".equals(req.get("cmd")))
                     break;
-                System.out.println(toJson(Map.of("error", "unknown cmd")));
+                System.out.println(PROTOCOL_PREFIX + toJson(Map.of("error", "unknown cmd")));
+                System.out.flush();
                 continue;
             }
-            String cls = String.valueOf(req.get("class"));
+            String cls = req.get("class");
             Map<String, Object> out;
             try {
                 out = runOne(cls, resetters);
@@ -282,6 +281,25 @@ public class IbJUnitRunner {
             System.out.println(PROTOCOL_PREFIX + toJson(out));
             System.out.flush();
         }
+    }
+
+    /**
+     * Zero-dependency parser for the worker stdin command line
+     * ({@code {"cmd":"run","class":"..."}} / {@code {"cmd":"shutdown"}}) so the
+     * forked runner never needs {@code nop-core} on its classpath even in
+     * unpackaged dev/test runs.
+     */
+    private static Map<String, String> parseWorkerRequest(String line) {
+        if (line == null || !line.startsWith("{") || !line.endsWith("}"))
+            return null;
+        Map<String, String> out = new LinkedHashMap<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("\"([a-zA-Z0-9_]+)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+                .matcher(line);
+        while (m.find()) {
+            out.put(m.group(1), m.group(2).replace("\\\"", "\"").replace("\\\\", "\\"));
+        }
+        return out.isEmpty() ? null : out;
     }
 
     @SuppressWarnings("unchecked")
@@ -322,6 +340,7 @@ public class IbJUnitRunner {
         System.setProperty("nop.autotest.force-save-output", INITIAL_FORCE_SAVE);
         System.setProperty("nop.autotest.disable-snapshot", "false");
 
+        result.put("class", cls);
         result.put("resetMs", resetMs);
         result.put("resetFailed", resetFailed);
         if (!resetWarnings.isEmpty())

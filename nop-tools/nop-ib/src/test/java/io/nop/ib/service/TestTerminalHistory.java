@@ -36,7 +36,7 @@ class TestTerminalHistory {
     @Test
     void terminalJobsAreRecordedAndNewestFirst() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         core.cli = (args, engine, root, out, err, budget) -> 0;
         BuildJob a = core.submit(repo.toString(), "status", List.of(), true);
         core.await(a);
@@ -54,7 +54,7 @@ class TestTerminalHistory {
     @Test
     void historySurvivesPrune() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         core.cli = (args, engine, root, out, err, budget) -> 0;
         BuildJob job = core.submit(repo.toString(), "status", List.of(), true);
         core.await(job);
@@ -68,7 +68,7 @@ class TestTerminalHistory {
     @Test
     void cancelledQueuedJobRecordsZeroDurationAndQueueWait() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         BuildJob job = registryLevelCancel(core, repo);
         List<Map<String, Object>> jobs = core.recentJobs(10, "cancelled");
         assertEquals(1, jobs.size());

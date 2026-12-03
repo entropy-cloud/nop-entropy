@@ -51,7 +51,7 @@ public final class IbEngine {
             current = current.getParent();
         }
         if (firstPom == null)
-            throw new IllegalArgumentException(
+            throw new io.nop.ib.NopIbUsageException(
                     "not inside a Maven project (no mvnw/.mvn or pom.xml): " + start);
         // wave 11 fix (subdir identity): without the mvnw marker the FIRST pom
         // used to win, so a submission from <root>/moduleA made moduleA itself

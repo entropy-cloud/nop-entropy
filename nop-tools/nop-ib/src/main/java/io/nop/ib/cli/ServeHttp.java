@@ -1,15 +1,19 @@
 package io.nop.ib.cli;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+import io.nop.ib.NopIbUsageException;
 import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
 import io.nop.ib.service.BuildJob;
 import io.nop.ib.service.ServiceCore;
 
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,6 +36,9 @@ public final class ServeHttp {
     public static final int HANDLER_THREADS = 16;
     /** plan 2588: dedicated long-poll pool; read endpoints stay on the main pool. */
     public static final int LONG_POLL_THREADS = 4;
+    /** DF-14 (AR-11/CONC-11): dedicated pool for blocking wait=true /v1/run waiters so read endpoints never starve. */
+    public static final int RUN_WAIT_THREADS = 32;
+    private static final long MAX_LOG_TAIL_SCAN_BYTES = 2L * 1024 * 1024;
     /**
      * plan 2588 (user adjudication 2026-11-21): waitMs is minute-level by
      * default — absent = block up to 1 minute (AI tool calls default to a
@@ -46,55 +53,78 @@ public final class ServeHttp {
     private ServeHttp() {
     }
 
+    /** Starts the HTTP server and returns a closeable handle for clean teardown in tests/embedders (DF-14). */
+    public static AutoCloseable start(ServiceCore core, int port,
+                                      java.io.PrintStream out, java.io.PrintStream err) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 64);
+        ExecutorService pool = Executors.newFixedThreadPool(HANDLER_THREADS, r -> {
+            Thread t = new Thread(r, "nop-ib-http");
+            t.setDaemon(true);
+            return t;
+        });
+        server.setExecutor(pool);
+        ExecutorService longPoll = Executors.newFixedThreadPool(LONG_POLL_THREADS, r -> {
+            Thread t = new Thread(r, "nop-ib-longpoll");
+            t.setDaemon(true);
+            return t;
+        });
+        ExecutorService runWait = Executors.newFixedThreadPool(RUN_WAIT_THREADS, r -> {
+            Thread t = new Thread(r, "nop-ib-run-wait");
+            t.setDaemon(true);
+            return t;
+        });
+        java.util.concurrent.Semaphore longPollPermits = new java.util.concurrent.Semaphore(LONG_POLL_THREADS);
+        server.createContext("/v1/run", ex -> {
+            try {
+                handleRunAsync(core, ex, runWait, err);
+            } catch (Exception e) {
+                err.println("http handler error: " + e);
+                e.printStackTrace(err);
+                try {
+                    reply(ex, 500, Map.of("error", String.valueOf(e)));
+                } catch (IOException ignored) {
+                    // headers already sent
+                }
+                ex.close();
+            }
+        });
+        server.createContext("/v1/jobs", ex -> safe(ex, err, () -> handleJobs(core, ex)));
+        server.createContext("/v1/queue", ex -> safe(ex, err, () -> handleQueue(core, ex)));
+        server.createContext("/v1/health", ex -> safe(ex, err, () -> handleHealth(core, ex)));
+        server.createContext("/v1/job", ex -> {
+            try {
+                handleJob(core, ex, longPoll, longPollPermits);
+            } catch (Exception e) {
+                err.println("http handler error: " + e);
+                e.printStackTrace(err);
+                try {
+                    reply(ex, 500, Map.of("error", String.valueOf(e)));
+                } catch (IOException ignored) {
+                    // headers already sent
+                }
+                ex.close();
+            }
+        });
+        server.createContext("/v1/help", ex -> safe(ex, err, () -> handleHelp(ex)));
+        server.start();
+        Map<String, Object> hello = new LinkedHashMap<>();
+        hello.put("event", "hello");
+        hello.put("mode", "http");
+        hello.put("port", port);
+        hello.put("bind", "127.0.0.1");
+        hello.put("health", "http://127.0.0.1:" + port + "/v1/health");
+        out.println(JsonOut.write(hello));
+        return () -> {
+            server.stop(0);
+            pool.shutdownNow();
+            longPoll.shutdownNow();
+            runWait.shutdownNow();
+        };
+    }
+
     public static int serve(ServiceCore core, int port, java.io.PrintStream out, java.io.PrintStream err) {
         try {
-            HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 64);
-            ExecutorService pool = Executors.newFixedThreadPool(HANDLER_THREADS, r -> {
-                Thread t = new Thread(r, "nop-ib-http");
-                t.setDaemon(true);
-                return t;
-            });
-            server.setExecutor(pool);
-            // plan 2588: long polls wait OUTSIDE the main handler pool — a fixed
-            // 4-thread pool bounded by a permit, so a full long-poll pool makes
-            // /v1/job return an immediate snapshot instead of queueing, and the
-            // read endpoints (health/jobs/queue) can never be starved
-            ExecutorService longPoll = Executors.newFixedThreadPool(LONG_POLL_THREADS, r -> {
-                Thread t = new Thread(r, "nop-ib-longpoll");
-                t.setDaemon(true);
-                return t;
-            });
-            java.util.concurrent.Semaphore longPollPermits = new java.util.concurrent.Semaphore(LONG_POLL_THREADS);
-            server.createContext("/v1/run", ex -> safe(ex, err, () -> handleRun(core, ex)));
-            server.createContext("/v1/jobs", ex -> safe(ex, err, () -> handleJobs(core, ex)));
-            server.createContext("/v1/queue", ex -> safe(ex, err, () -> handleQueue(core, ex)));
-            server.createContext("/v1/health", ex -> safe(ex, err, () -> handleHealth(core, ex)));
-            server.createContext("/v1/job", ex -> {
-                // long-poll hands the exchange to its own pool: this handler
-                // returns before the response is written, so closing stays with
-                // whoever actually replied
-                try {
-                    handleJob(core, ex, longPoll, longPollPermits);
-                } catch (Exception e) {
-                    err.println("http handler error: " + e);
-                    e.printStackTrace(err);
-                    try {
-                        reply(ex, 500, Map.of("error", String.valueOf(e)));
-                    } catch (IOException ignored) {
-                        // headers already sent — nothing left to reply with
-                    }
-                    ex.close();
-                }
-            });
-            server.createContext("/v1/help", ex -> safe(ex, err, () -> handleHelp(ex)));
-            server.start();
-            Map<String, Object> hello = new LinkedHashMap<>();
-            hello.put("event", "hello");
-            hello.put("mode", "http");
-            hello.put("port", port);
-            hello.put("bind", "127.0.0.1");
-            hello.put("health", "http://127.0.0.1:" + port + "/v1/health");
-            out.println(JsonOut.write(hello));
+            start(core, port, out, err);
             return Commands.EXIT_OK; // blocked in server.start() daemon threads
         } catch (IOException e) {
             err.println("serve --http failed to bind 127.0.0.1:" + port + ": " + e);
@@ -157,9 +187,9 @@ public final class ServeHttp {
                         + "cmd,queueWaitMs?|runMs?,elapsedMs,progress?,logPath,waitedMs} — never an "
                         + "error; loop until terminal) and logTail=N (0..500 lines of the job log; "
                         + "logTail/progress appear only when THIS job is running, never while queued)",
-                "GET /v1/jobs?limit=N&state=S", "recent job summaries (exit/durationMs); "
-                        + "state filters queued|running|done|failed|cancelled; running jobs "
-                        + "add phase (maven-delegate/test/compile) and resource "
+                "GET /v1/jobs?limit=N&state=S&projectDir=P", "recent job summaries (exit/durationMs); "
+                        + "state filters queued|running|done|failed|cancelled; projectDir filters by repo root; "
+                        + "running jobs add phase (maven-delegate/test/compile) and resource "
                         + "(childProcesses/pids of the job's live child JVMs)",
                 "GET /v1/queue", "per-project lanes: {root, depth, runningCmd, runningJobId, "
                         + "pending}; depth = QUEUED-only count (excludes the running job); "
@@ -201,16 +231,9 @@ public final class ServeHttp {
                         + "exec:{type: java|xscript, mainClass, script?, arguments?, classpathScope: compile|runtime|test(default)}}]",
                 "note", "codegen runs on the ib fast path; fingerprints live under target/nop-ib/tasks (mvn clean removes)"));
         m.put("onboarding", List.of(
-                "cd <project root> && <dist>/bin/ib model refresh && <dist>/bin/ib model index",
-                "then POST /v1/run with projectDir"));
-        m.put("tasksDeclaration", Map.of(
-                "file", "nop-ib.tasks.json (repo root or any module basedir; module-level same-name overrides root-level)",
-                "shape", "[{name, trigger: before-compile|after-compile, inputs:[glob], outputs:[glob], "
-                        + "exec:{type: java|xscript, mainClass, script?, arguments?, classpathScope: compile|runtime|test(default)}}]",
-                "note", "codegen runs on the ib fast path; fingerprints live under target/nop-ib/tasks (mvn clean removes)"));
-        m.put("onboarding", List.of(
-                "cd <project root> && <dist>/bin/ib model refresh && <dist>/bin/ib model index",
-                "then POST /v1/run with projectDir"));
+                "start service: <dist>/bin/start.sh",
+                "refresh & index via HTTP facade: <dist>/bin/ib-run --dir <project root> model refresh && <dist>/bin/ib-run --dir <project root> model index",
+                "then use <dist>/bin/ib-run check/test/compile or POST /v1/run with projectDir"));
         m.put("mvnPassthrough", "cmd=mvn, whitelist goals: install|package|clean|dependency:*|surefire:* "
                 + "(same lane, exit code passthrough; others rejected with exit 3)");
         reply(ex, 200, m);
@@ -259,7 +282,7 @@ public final class ServeHttp {
         BuildJob job;
         try {
             job = core.submit(projectDir, cmd, args, wait, clientRequestId);
-        } catch (IllegalArgumentException e) {
+        } catch (NopIbUsageException | IllegalArgumentException e) {
             reply(ex, 400, Map.of("error", String.valueOf(e)));
             return;
         } catch (IllegalStateException e) {
@@ -268,8 +291,85 @@ public final class ServeHttp {
         }
         if (wait)
             core.await(job);
-        // non-terminal (wait=false submit): queue-aware snapshot — a queued agent must see
-        // its lane position, never another job's progress/logTail (2026-11-22 audit)
+        writeRunResponse(core, ex, job);
+    }
+
+    /**
+     * DF-14 (AR-11/CONC-11): offloads blocking {@code wait=true} awaits from the
+     * main HTTP handler pool onto {@code runWait} so read/health/cancel endpoints
+     * are never starved during concurrent builds.
+     */
+    private static void handleRunAsync(ServiceCore core, HttpExchange ex, ExecutorService runWait,
+                                       java.io.PrintStream err) throws IOException {
+        if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+            replyAndClose(ex, 405, Map.of("error", "POST only"));
+            return;
+        }
+        String body;
+        try {
+            body = readBodyLimited(ex, ServiceCore.MAX_PAYLOAD_BYTES);
+        } catch (IOException e) {
+            replyAndClose(ex, 413, Map.of("error", String.valueOf(e)));
+            return;
+        }
+        Map<String, Object> req;
+        try {
+            req = JsonIn.readAsMap(body);
+        } catch (Exception e) {
+            replyAndClose(ex, 400, Map.of("error", "unparseable JSON body"));
+            return;
+        }
+        String projectDir = str(req.get("projectDir"));
+        String cmd = str(req.get("cmd"));
+        if (projectDir == null || cmd == null) {
+            replyAndClose(ex, 400, Map.of("error", "projectDir and cmd are required"));
+            return;
+        }
+        List<String> args = new ArrayList<>();
+        Object rawArgs = req.get("args");
+        if (rawArgs instanceof List<?> l) {
+            for (Object o : l)
+                args.add(String.valueOf(o));
+        }
+        boolean wait = !Boolean.FALSE.equals(req.get("wait"));
+        String clientRequestId = str(req.get("clientRequestId"));
+
+        BuildJob job;
+        try {
+            job = core.submit(projectDir, cmd, args, wait, clientRequestId);
+        } catch (NopIbUsageException | IllegalArgumentException e) {
+            replyAndClose(ex, 400, Map.of("error", String.valueOf(e)));
+            return;
+        } catch (IllegalStateException e) {
+            replyAndClose(ex, 429, Map.of("error", String.valueOf(e)));
+            return;
+        }
+        if (!wait || job.isTerminal()) {
+            try {
+                writeRunResponse(core, ex, job);
+            } finally {
+                ex.close();
+            }
+            return;
+        }
+        runWait.submit(() -> {
+            try {
+                core.await(job);
+                writeRunResponse(core, ex, job);
+            } catch (Exception e) {
+                err.println("http run-wait error: " + e);
+                try {
+                    reply(ex, 500, Map.of("error", String.valueOf(e)));
+                } catch (IOException ignored) {
+                    // client closed
+                }
+            } finally {
+                ex.close();
+            }
+        });
+    }
+
+    private static void writeRunResponse(ServiceCore core, HttpExchange ex, BuildJob job) throws IOException {
         Map<String, Object> snap = job.isTerminal() ? jobSnapshot(job) : core.pendingSnapshot(job, 0);
         if (job.replayed)
             snap.put("replayed", true);
@@ -420,12 +520,55 @@ public final class ServeHttp {
         return snap;
     }
 
-    /** last N lines of the job log, or null when the file is absent/unreadable. */
+    /**
+     * Last N lines of the job log, read backward from EOF in bounded chunks
+     * (DF-14 / CONC-12: avoids loading multi-hundred-MB logs into heap).
+     */
     static String logTail(java.nio.file.Path file, int lines) {
-        try {
-            List<String> all = java.nio.file.Files.readAllLines(file, StandardCharsets.UTF_8);
-            int from = Math.max(0, all.size() - lines);
-            return String.join("\n", all.subList(from, all.size()));
+        if (lines <= 0 || file == null || !java.nio.file.Files.isRegularFile(file))
+            return null;
+        try (RandomAccessFile raf = new RandomAccessFile(file.toFile(), "r")) {
+            long len = raf.length();
+            if (len == 0)
+                return "";
+            long scanStart = Math.max(0L, len - MAX_LOG_TAIL_SCAN_BYTES);
+            long pos = len;
+            int foundNewlines = 0;
+            byte[] buf = new byte[8192];
+            // skip a single trailing newline when counting lines
+            boolean trailingNlChecked = false;
+            long cutPos = scanStart;
+            while (pos > scanStart) {
+                int toRead = (int) Math.min(buf.length, pos - scanStart);
+                pos -= toRead;
+                raf.seek(pos);
+                raf.readFully(buf, 0, toRead);
+                for (int i = toRead - 1; i >= 0; i--) {
+                    if (!trailingNlChecked) {
+                        trailingNlChecked = true;
+                        if (buf[i] == '\n')
+                            continue;
+                    }
+                    if (buf[i] == '\n') {
+                        foundNewlines++;
+                        if (foundNewlines >= lines) {
+                            cutPos = pos + i + 1;
+                            pos = scanStart; // stop outer loop
+                            break;
+                        }
+                    }
+                }
+            }
+            int size = (int) (len - cutPos);
+            byte[] tailBytes = new byte[size];
+            raf.seek(cutPos);
+            raf.readFully(tailBytes);
+            String s = new String(tailBytes, StandardCharsets.UTF_8);
+            if (s.endsWith("\n"))
+                s = s.substring(0, s.length() - 1);
+            if (s.endsWith("\r"))
+                s = s.substring(0, s.length() - 1);
+            return s;
         } catch (IOException e) {
             return null;
         }
@@ -474,9 +617,11 @@ public final class ServeHttp {
                                 "state must be one of " + allowed));
                         return;
                     }
+                } else if (pair.startsWith("projectDir=")) {
+                    projectDir = URLDecoder.decode(pair.substring("projectDir=".length()), StandardCharsets.UTF_8);
                 } else if (!pair.isEmpty()) {
                     reply(ex, 400, Map.of("error", "unsupported query parameter: "
-                            + pair + " (supported: limit, state)"));
+                            + pair + " (supported: limit, state, projectDir)"));
                     return;
                 }
             }

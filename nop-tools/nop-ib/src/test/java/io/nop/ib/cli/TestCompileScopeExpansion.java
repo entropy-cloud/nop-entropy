@@ -160,26 +160,51 @@ class TestCompileScopeExpansion {
     void selectionStaysCallerScoped() throws Exception {
         IbEngine engine = setup();
         Path repo = engine.getRepoRoot();
-        assertEquals(0, compile(engine, List.of("modA/src/main/java/A.java")));
+        engine.model().module("modA").setTestSourceDir("modA/src/test/java");
+        // Put real ATest (refs A via non-constant call) and BTest (refs B) under modA/src/test/java
+        Path testSrcDir = repo.resolve("modA/src/test/java");
+        Path testOutDir = repo.resolve("modA/target/test-classes");
+        Files.createDirectories(testSrcDir);
+        Files.createDirectories(testOutDir);
+        Files.writeString(testSrcDir.resolve("ATest.java"),
+                "public class ATest { Object a = new A(); public void $spock_feature_0_0() {} }\n");
+        Files.writeString(testSrcDir.resolve("BTest.java"),
+                "public class BTest { Object b = new B(); public void $spock_feature_0_0() {} }\n");
+        assertEquals(0, compile(engine, List.of(
+                "modA/src/main/java/A.java",
+                "modA/src/test/java/ATest.java",
+                "modA/src/test/java/BTest.java")));
+
         // dirty B: expands the COVERAGE face only
         Files.writeString(repo.resolve("modA/src/main/java/B.java"),
                 "public class B { public static final String W = \"w2\"; }\n");
 
-        // A has no test sources: nothing is selected for the caller's scope —
-        // in particular nothing "because of B"
-        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-        java.io.PrintWriter out = new java.io.PrintWriter(bytes, true);
-        int code = TestCommand.test(engine,
-                List.of("modA/src/main/java/A.java"), null,
-                List.of(), false, true, false, "maven", false,
-                "junit", false, false, false, 0, out, out);
-        assertEquals(0, code);
-        String output = bytes.toString();
-        assertFalse(output.contains("\"selectedTest"),
-                "selection face must not expand beyond the caller's paths: " + output);
-        // but the coverage face DID expand: B.class is fresh
-        assertTrue(classText(repo, "B").contains("w2"),
-                "coverage face still compiles the dirty sibling");
+        List<String> dispatchedClasses = new java.util.ArrayList<>();
+        TestCommand.ModuleRunFn orig = TestCommand.moduleRunFn;
+        TestCommand.moduleRunFn = (eng, cache, force, mod, classes, runner, json, out, err, workers) -> {
+            if (classes != null)
+                dispatchedClasses.addAll(classes);
+            TestCommand.TestRun run = new TestCommand.TestRun(mod.getArtifactId(), classes);
+            run.kind = "junit-fork";
+            return run;
+        };
+        try {
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            java.io.PrintWriter out = new java.io.PrintWriter(bytes, true);
+            int code = TestCommand.test(engine,
+                    List.of("modA/src/main/java/A.java"), null,
+                    List.of(), false, true, false, "maven", false,
+                    "junit", false, false, false, 0, out, out);
+            assertEquals(0, code);
+            assertTrue(dispatchedClasses.contains("ATest"),
+                    "caller-scoped A.java must select ATest: " + dispatchedClasses);
+            assertFalse(dispatchedClasses.contains("BTest"),
+                    "selection face must NOT expand to BTest for dirty sibling B.java: " + dispatchedClasses);
+            assertTrue(classText(repo, "B").contains("w2"),
+                    "coverage face still compiles the dirty sibling");
+        } finally {
+            TestCommand.moduleRunFn = orig;
+        }
     }
 
     /**

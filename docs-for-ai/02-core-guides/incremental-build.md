@@ -17,7 +17,7 @@
 ~/nop-ib/bin/ib-run model refresh
 ```
 
-它内部完成：health 预检（不可达时提示 `start.sh`）→ JSON 组装（args 经 shell 安全引述）→ `POST /v1/run wait=true` → 摘要输出 `exit=`/`fallback=`/`log:` 并透传构建退出码；失败时附带 stderr 尾部。端口可用 `IB_PORT` 覆盖。脚本不随仓库分发（由 `package-ib.sh` 打包到 `~/nop-ib/bin/`），故优先使用它而非手拼 curl；等价的原始 HTTP 契约见下文命令面。
+它内部完成：health 预检（不可达时提示 `start.sh`）→ JSON 组装（通过 `sys.argv[1:]` 直传参数，保留含空格/引号/反斜杠路径）→ 异步 `POST /v1/run wait=false` + 轮询 `GET /v1/job/{id}?waitMs=0` 并在 stderr 实时输出排队/运行进度 → 摘要输出 `exit=`/`fallback=`/`log:` 并透传构建退出码（`--json` 时 stdout 输出终态 JSON 快照正文）；失败时附带 stderr 尾部。端口可用 `IB_PORT` 覆盖。脚本不随仓库分发（由 `package-ib.sh` 打包到 `~/nop-ib/bin/`），故优先使用它而非手拼 curl；等价的原始 HTTP 契约见下文命令面。
 
 `nop-tools/nop-ib/bin/ib` 不是调用方入口：CLI 子命令与服务共享同一套 Command 实现，`bin/ib serve` 仅用于启动服务本身；调用方（AI/脚本）一律走上面的 HTTP 接口，不要再直接执行 `ib check/test/compile/model refresh` 等——CLI 路径绕过服务队列与并发治理（无跨进程锁，`model refresh` 与服务并发时曾出现长时间静默阻塞），已于 2026-11-21 从使用面收敛移除。
 
@@ -52,7 +52,7 @@ curl -s -X POST http://127.0.0.1:8188/v1/run -d '{"projectDir":"<仓库根>","cm
 | `ib plan --paths <files...> [--json]` | 只算不做: 编译集/测试集/回退原因/下游候选。`abiPredictionPrecise:false` 表示编译前不能精确预测 ABI 变化，不表示实际编译或测试已完成 |
 | `ib compile --paths <file...>` / `ib compile -pl <module>` | 选择性编译 |
 | `ib test --affected` / `ib test -pl <module>` / `ib test --class [mod:]Class` / `--rerun-failed` | **默认先增量编译**（与 `check` 同通道，编译范围镜像测试作用域），再自研 JUnit Platform fork 启动器执行（每类隔离 fork+4 并行;launcher 版本自模块 classpath 推导;快照录制显式禁用;批超时看门狗）。**模块间并行**：`--affected` 与 `-pl` 的模块列表都由模块槽位并行处理（总 worker 预算 `4×cores` 以公平令牌池下发，每模块份额 `min(类数, budget/min(模块数,槽位数))`，长模块优先派发；`nop.ib.workerBudget` / `nop.ib.moduleSlots` 可覆盖，`moduleSlots=1` 强制串行；长模块优先派发，报告顺序仍按 plan 顺序）。`--no-compile` 显式关闭预编译（JSON `compiled:false`，不静默）; 编译失败以编译退出码结束、不派发测试（零假绿）; JSON 契约 `compiled: true\|false\|"skipped"`。`--runner surefire` 可退出到 Maven Surefire 委托（setup 不满足时也自动显式回退） |
-| **绿结果缓存（test/check 默认开启）** | 指纹命中时输出 `cached:true` 并跳过重执行。当前指纹对上游方法体和资源变化、依赖索引缺失及不同测试选择集存在已复现的失效盲区；需要实际执行时使用 `--no-cache` 或 `--force`。这两个选项不扩大受影响测试选择范围；发布和 CI 仍需完整验证。`--class`/`--rerun-failed`/Maven 回退路径不缓存。 |
+| **绿结果缓存（test/check 默认开启）** | 指纹命中时输出 `cached:true` 并跳过重执行。指纹按选择集独立分桶（全模块与显式子集互不冒充/投毒），纳入本模块与全部传递上游依赖的 `contentHash`/`abiDigest`/资源目录哈希及 surefire 配置，且任一上游 reactor 依赖缺失单元索引时 fail-safe 返回未命中（`FastHash` XXH64 统一哈希）。外部测试环境（数据库、容器、宿主状态）不在指纹内；需要强制重跑时使用 `--no-cache` 或 `--force`（发布和 CI 仍须完整验证）。`--class`/`--rerun-failed`/Maven 回退路径不缓存。 |
 | **compilerArgs 镜像** | pom `compilerArgs` 白名单参数（`-parameters`/`-g`/`--add-modules <值>`/`--enable-preview`）由快路径逐字回放；白名单外参数 → 该模块自动 Maven 回退且 reason 点名（不静默省略） |
 | `ib check --paths <file...>` | **AI 日常主入口**: 编译 + 受影响测试（`--no-compile` 对 `check` 无效，编译恒开） |
 | `ib classpath --module <app> [--scope main\|test\|runtime] [--format raw\|argfile] [--out <path>] [--json]` | 只读导出有序 classpath（模块 classes 输出目录优先，外部依赖只读解析；相对目录转绝对路径）。`runtime` = main + 运行期依赖，供应用启动。`--format argfile` 生成 Java argfile（JEP 293）规避 Windows 命令行长度限制；不修改构建状态 |
@@ -114,7 +114,7 @@ PID、日志、argfile、端口记录落 `<仓库根>/_tmp/nop-ib/dev/<module>/`
 
 ## 正确性语义（调用方须知）
 
-- **结果边界**：回退、`partial`、`wideImpact` 与缓存命中会显式报告；但当前增量分析存在已复现的盲区，包括同模块 ABI 与常量消费者、跨模块传递选测和部分缓存失效，不能把一次绿结果视为全量正确性证明。CI 和发布仍须执行完整构建与测试。
+- **结果边界**：回退、`partial`、`wideImpact` 与缓存命中均显式报告；跨模块上游主源码/资源变更对下游执行保守全测加宽，测试缓存指纹覆盖选择集分桶、上游方法体/资源与缺索引 fail-safe，且 `SourceSnapshot` 覆盖主/测试源与资源目录及可配置内容复核（`nop.ib.snapshot.verifyIntervalMs`）。外部运行环境差异（数据库/容器/宿主状态）不在缓存指纹内，CI 和发布仍须执行完整构建与测试。
 - **回退是显式状态**: pom 变更 / XLang 模型或模板变更 / L2 注解处理器模块 / L3 AOP 模块 / 模型过期 → 自动委托 Maven（`nop.ib.maven` > mvnw > PATH mvn；不再经 mvnq），并给出原因。
 - **产物一致性**: 快路径编译与 `mvn compile` byte 级对拍零差异（-g/--release/-proc 通道对齐）；对拍 harness 在 `nop-tools/nop-ib/tools/ab_compare.py`。
 - **能力分级**（产物证据法）: L0 快路径 343 模块 / L1 xgen 模板 92（模板变更回退,手写源码快路径）/ L2 注解处理器 12（恒回退）/ L3 AOP 产物 10（恒回退）。

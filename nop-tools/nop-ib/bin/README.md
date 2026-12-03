@@ -22,7 +22,7 @@
 
 ```bash
 ~/nop-ib/bin/start.sh     # 幂等：已在跑则报告健康状态；默认端口 8188
-~/nop-ib/bin/stop.sh      # 停止（SIGTERM，2 秒不退升级 SIGKILL）
+~/nop-ib/bin/stop.sh      # 停止（SIGTERM，10 秒不退升级 SIGKILL；kill 前校验进程身份）
 NOP_IB_PORT=9000 ~/nop-ib/bin/start.sh   # 换端口
 ```
 
@@ -55,7 +55,7 @@ curl -s http://127.0.0.1:8188/v1/queue               # 各项目 lane：depth/ru
 ### 异步 Job API（长轮询 / 进度 / 运行中取消 / 任务日志，design 09）
 
 - **幂等 submit**：请求体可选 `clientRequestId`——AI 侧超时重试带同一 key（绑 projectDir）不会重复排队；命中时返回既有 job 并标 `replayed:true`。
-- **长轮询**：`GET /v1/job/{id}?waitMs=N&logTail=N`。`waitMs` clamp [0,60000]，未终态等满后返回 HTTP 200 中间态 `{id,state,phase:queued|running,queueAhead,elapsedMs,progress?,logPath,waitedMs}`（**不是错误**，AI 侧循环调用直到终态）；`waitMs=0` 纯快照。`logTail=N` 附带任务日志尾部 N 行（clamp 500）。
+- **长轮询**：`GET /v1/job/{id}?waitMs=N&logTail=N`。`waitMs` 缺省 60000ms、clamp `[0,300000]`，未终态等满后返回 HTTP 200 中间态 `{id,state,phase:queued|running,queueAhead,elapsedMs,progress?,logPath,waitedMs}`（**不是错误**，AI 侧循环调用直到终态）；`waitMs=0` 纯快照。`logTail=N` 附带任务日志尾部 N 行（clamp 500，尾部按块读取）。
 - **进度**：job 进行中快照/中间态带 `progress`（test 报 `modulesDone/modulesTotal`，compile 报编译选择集规模）。2026-11-21 起 `phase`/`elapsedMs` 覆盖长 Maven 子进程阶段：`model refresh` 的每个 maven 子步骤（--version / localRepository / effective-pom dump / dependency:list 及分块重解析）、`maven-delegate` 回退（附 cmd 摘要）——长刷新不再是无信息的"假死"。
 - **运行中快照自带诊断**：非终态 `/v1/job/{id}` 快照含 `elapsedMs` 与 `logTail`（任务日志尾部 20 行），job id 重启回收时旧日志会被清掉，不会混入上一轮内容。
 - **任务日志**：每个 job 落盘 `{repoRoot}/.nop-ib/jobs/{id}.log`（stdout `[out]` / stderr `[err]` 双流带标记），路径在 `logPath`；job prune（终态 10 分钟）时同步删除文件。
@@ -63,7 +63,7 @@ curl -s http://127.0.0.1:8188/v1/queue               # 各项目 lane：depth/ru
 - 长轮询走独立 4 线程小池：占满时 `/v1/job` 立即返回纯快照（`waitedMs=0`），读端点（health/jobs/queue）永不被饿死。
 - **历史与合并**：终态任务最近 100 条内存保留（重启清空），`GET /v1/jobs` 查询；与排队中（未启动）job 完全同参的提交自动合并（`coalesced:true`），详见下方「多 agent 排队协调」与 `/v1/help` 的 `queueing`/`coalescing` 节。
 
-- `cmd` 白名单：`status | plan | compile | test | check | model | clean | mvn`
+- `cmd` 白名单：`status | plan | compile | test | check | model | clean | mvn | classpath`
 - `projectDir` 可以是仓库根、**子模块目录**或 **symlink 别名**——服务统一归一到 reactor 根（同项目只有一条构建队列，杜绝并发踩踏）
 - payload 与 CLI `--json` 同构（NDJSON 序列）；`exit` 字段即构建结果：`0` 成功 / `1` 失败 / `3` 用法或配置错误 / `6` partial / `75` 回退 Maven 进程超时
 - `fallback.reason` 非 null 表示该轮走了 Maven 回退及其原因；JSON `cached:true` 表示测试缓存命中（未执行）、`compiled` 表示 test 前的预编译状态
@@ -171,7 +171,7 @@ ERROR javac file:///…/Foo.java:12:1: <错误信息>
 
 ## 缓存与状态（全在项目内，服务无状态）
 
-全部落在各项目自己的 `.nop-ib/` 目录：`model.json`（构建事实）、`units/`（类图/ABI 索引）、`test-cache.json`（opt-in `--cache` 的模块级绿结果缓存）。服务进程崩溃/重启零影响——重建连接重发请求即可（幂等）。engine 缓存空闲 30 分钟（`nop.ib.engineIdleTtlMillis`）自动回收，重建冷装载无损。
+全部落在各项目自己的 `.nop-ib/` 目录：`model.json`（构建事实）、`units/`（类图/ABI 索引）、`test-cache.json`（默认开启的模块/选择集级绿结果缓存，`--no-cache`/`--force` 可绕过）。服务进程崩溃/重启零影响——重建连接重发请求即可（幂等）。engine 缓存空闲 30 分钟（`nop.ib.engineIdleTtlMillis`）自动回收，重建冷装载无损。
 
 ## 配置
 

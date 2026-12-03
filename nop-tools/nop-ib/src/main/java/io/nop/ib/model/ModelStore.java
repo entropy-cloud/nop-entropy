@@ -76,9 +76,13 @@ public final class ModelStore {
         if (!repoRoot.toString().equals(model.getRepoRoot())
                 && !sameRealRoot(model.getRepoRoot()))
             return "model was built for a different repo root: " + model.getRepoRoot();
-        String modelJdk = model.getJdkVersion();
-        if (modelJdk != null && !modelJdk.isBlank()) {
-            String modelJdkVersion = modelJdk.split(",")[0].trim();
+        // DF-16 (CORE-14): compare current JVM against recorded ibRuntimeJdk when present
+        // (avoids permanent false staleness when Maven runs on a different JDK toolchain
+        // than the ib service JVM); fall back to model.jdkVersion for legacy model.json files.
+        String expectedJdk = model.getIbRuntimeJdk() != null && !model.getIbRuntimeJdk().isBlank()
+                ? model.getIbRuntimeJdk() : model.getJdkVersion();
+        if (expectedJdk != null && !expectedJdk.isBlank()) {
+            String modelJdkVersion = expectedJdk.split(",")[0].trim();
             String nowJdk = System.getProperty("java.version");
             if (nowJdk != null && !nowJdk.equals(modelJdkVersion))
                 return "jdk changed since refresh: model=" + modelJdkVersion + " now=" + nowJdk;
@@ -87,7 +91,7 @@ public final class ModelStore {
             Path pom = repoRoot.resolve(e.getKey());
             if (!Files.isRegularFile(pom))
                 return "pom missing: " + e.getKey();
-            String now = sha256(pom);
+            String now = contentHash(pom);
             if (!now.equals(e.getValue()))
                 return "pom changed: " + e.getKey();
         }
@@ -111,18 +115,26 @@ public final class ModelStore {
     }
 
     /**
-     * Change-detection hash of a file. These hashes only ever compare ib
-     * against its own stored state, so the XXH64 fast path (multi-GB/s, ~10x
-     * SHA-256 on the 1/10-performance hosts this service must stay usable on)
-     * replaces the legacy SHA-256; a 16-char hex is distinguishable from the
-     * old 64-char entries, and mixing simply costs one staleness round.
+     * Change-detection hash of a file (XXH64, 16-char hex, DF-17/ARCH-07).
      */
-    public static String sha256(Path file) {
+    public static String contentHash(Path file) {
         return io.nop.ib.util.FastHash.hexOf(file);
     }
 
-    public static String sha256(byte[] bytes) {
+    public static String contentHash(byte[] bytes) {
         return io.nop.ib.util.FastHash.hex(bytes);
+    }
+
+    /** @deprecated Use {@link #contentHash(Path)} — returns XXH64, not SHA-256. */
+    @Deprecated
+    public static String sha256(Path file) {
+        return contentHash(file);
+    }
+
+    /** @deprecated Use {@link #contentHash(byte[])} — returns XXH64, not SHA-256. */
+    @Deprecated
+    public static String sha256(byte[] bytes) {
+        return contentHash(bytes);
     }
 
     public static String hex(byte[] bytes) {

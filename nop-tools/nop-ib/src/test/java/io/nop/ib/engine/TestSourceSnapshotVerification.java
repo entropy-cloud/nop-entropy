@@ -127,4 +127,70 @@ class TestSourceSnapshotVerification {
                 System.setProperty(key, previous);
         }
     }
+
+    @Test
+    void singleModuleEmptyBasedirReportsSourceDeletion(@TempDir Path repo) throws Exception {
+        Files.writeString(repo.resolve("pom.xml"), "<project/>");
+        Path source = repo.resolve("src/main/java/Single.java");
+        Files.createDirectories(source.getParent());
+        Files.writeString(source, "class Single {}");
+
+        IbModule module = new IbModule();
+        module.setGroupId("example");
+        module.setArtifactId("rootmod");
+        module.setBasedir("");
+        module.setSourceDir("src/main/java");
+        IbModel model = new IbModel();
+        model.setRepoRoot(repo.toString());
+        model.addModule(module);
+        IbEngine engine = new IbEngine(repo);
+
+        SourceSnapshot initial = new SourceSnapshot(engine);
+        assertTrue(initial.scan(model, List.of("rootmod")).dirtyFiles()
+                .contains("src/main/java/Single.java"));
+        assertTrue(initial.save());
+
+        Files.delete(source);
+        SourceSnapshot afterDelete = new SourceSnapshot(engine);
+        assertTrue(afterDelete.scan(model, List.of("rootmod")).deletedFiles()
+                        .contains("src/main/java/Single.java"),
+                "single-module root project (empty basedir) must report deleted Java sources");
+    }
+
+    @Test
+    void resourceEditAndDeletionAreDetectedBySnapshot(@TempDir Path repo) throws Exception {
+        Files.writeString(repo.resolve("pom.xml"), "<project/>");
+        Path res = repo.resolve("mod/src/main/resources/app.yaml");
+        Files.createDirectories(res.getParent());
+        Files.writeString(res, "k: v1\n");
+
+        IbModule module = new IbModule();
+        module.setGroupId("example");
+        module.setArtifactId("mod");
+        module.setBasedir("mod");
+        module.setSourceDir("mod/src/main/java");
+        module.getResourceDirs().add("mod/src/main/resources");
+        IbModel model = new IbModel();
+        model.setRepoRoot(repo.toString());
+        model.addModule(module);
+        IbEngine engine = new IbEngine(repo);
+
+        SourceSnapshot initial = new SourceSnapshot(engine);
+        assertTrue(initial.scan(model, List.of("mod")).dirtyFiles()
+                .contains("mod/src/main/resources/app.yaml"));
+        assertTrue(initial.save());
+
+        Files.writeString(res, "k: v2-updated\n");
+        SourceSnapshot edited = new SourceSnapshot(engine);
+        assertTrue(edited.scan(model, List.of("mod")).dirtyFiles()
+                        .contains("mod/src/main/resources/app.yaml"),
+                "resource edits must be detected by SourceSnapshot");
+        assertTrue(edited.save());
+
+        Files.delete(res);
+        SourceSnapshot deleted = new SourceSnapshot(engine);
+        assertTrue(deleted.scan(model, List.of("mod")).deletedFiles()
+                        .contains("mod/src/main/resources/app.yaml"),
+                "resource deletions must be detected by SourceSnapshot");
+    }
 }

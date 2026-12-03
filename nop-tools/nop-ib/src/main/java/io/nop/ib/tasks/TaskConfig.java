@@ -71,12 +71,19 @@ public final class TaskConfig {
         List<String> outputs = override.outputs != null ? override.outputs : base.outputs;
         Exec e = base.exec;
         Exec o = override.exec;
-        Exec mergedExec = new Exec(
-                o.type != null ? o.type : e.type,
-                o.mainClass != null ? o.mainClass : e.mainClass,
-                o.script != null ? o.script : e.script,
-                o.arguments != null ? o.arguments : e.arguments,
-                o.classpathScope != null ? o.classpathScope : e.classpathScope);
+        Exec mergedExec;
+        if (o == null) {
+            mergedExec = e;
+        } else if (e == null) {
+            mergedExec = o;
+        } else {
+            mergedExec = new Exec(
+                    o.type != null ? o.type : e.type,
+                    o.mainClass != null ? o.mainClass : e.mainClass,
+                    o.script != null ? o.script : e.script,
+                    o.arguments != null ? o.arguments : e.arguments,
+                    o.classpathScope != null ? o.classpathScope : e.classpathScope);
+        }
         return new TaskConfig(name, trigger, inputs, outputs, mergedExec);
     }
 }

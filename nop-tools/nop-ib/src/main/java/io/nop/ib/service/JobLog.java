@@ -18,6 +18,7 @@ final class JobLog {
 
     private final Path file;
     private Writer writer;
+    private boolean closed;
 
     JobLog(Path file) {
         this.file = file;
@@ -25,6 +26,8 @@ final class JobLog {
 
     /** Appends one marked line; creates the directory and file on first use. */
     synchronized void line(String marker, String text) {
+        if (closed)
+            return;
         try {
             if (writer == null) {
                 Files.createDirectories(file.getParent());
@@ -55,6 +58,7 @@ final class JobLog {
     }
 
     synchronized void close() {
+        closed = true;
         if (writer != null) {
             try {
                 writer.close();

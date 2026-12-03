@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -62,14 +63,21 @@ public final class IncrementalCompileExecutor {
     public CompileOutcome compile(PlanResult plan) {
         CompileOutcome outcome = new CompileOutcome();
         Map<String, Set<String>> abiChangedByModule = new HashMap<>();
-        // Capture the pre-build graph before integrity rebuilds or Maven fallback
-        // replace it. Deleted classes and rebuilt modules need the old facts.
+        // DF-11 (AR-08): capture pre-build unit indexes lazily for touched/rebuilt
+        // modules only instead of eagerly loading all 343+ reactor module indexes.
         Map<String, UnitIndex> before = new HashMap<>();
-        for (IbModule module : model.getModules()) {
-            UnitIndex index = loadIndex(module.getArtifactId());
-            if (index != null)
-                before.put(module.getArtifactId(), index);
-        }
+        Set<String> beforeLoaded = new HashSet<>();
+        java.util.function.Function<String, UnitIndex> lazyBefore = moduleId -> {
+            if (beforeLoaded.add(moduleId)) {
+                UnitIndex idx = loadIndex(moduleId);
+                if (idx != null)
+                    before.put(moduleId, idx);
+            }
+            return before.get(moduleId);
+        };
+        // Snapshot the directly planned modules before integrity rebuilds mutate disk state.
+        for (String plannedId : plan.getCompileModules())
+            lazyBefore.apply(plannedId);
 
         // mvn parity (2026-11-22 defect pair): before any planned compile, rebuild
         // every module whose products are missing/stale on disk (clean worktree,
@@ -79,16 +87,14 @@ public final class IncrementalCompileExecutor {
         if (!outcome.isSuccess())
             return outcome;
 
-        // mvn parity (2026-12-01 coblab rm56 defect): the fast path never copied
-        // resources on a fresh worktree — sync(Collection) only fires on a
-        // non-empty change set, so a target/classes produced by javac alone has
-        // zero resources and consumers reading them from the output dir hit
-        // class-init failures that masquerade as product reds. Reconcile every
-        // module's declared resources (missing/stale copy) after the sweep.
+        // DF-11 (AR-08): scope resource reconciliation to touched modules + their
+        // transitive upstream dependencies (plus any bootstrapped modules); only a
+        // bare reactor-wide compile (empty plan) walks the entire reactor.
         io.nop.ib.compile.ResourceSync reconciler = new io.nop.ib.compile.ResourceSync(model);
         int reconciled = 0;
         int reconcileFailed = 0;
-        for (io.nop.ib.model.IbModule m : model.getModules()) {
+        Collection<IbModule> reconcileScope = modulesToReconcile(plan, outcome);
+        for (io.nop.ib.model.IbModule m : reconcileScope) {
             if (m.getOutputDir() == null)
                 continue;
             int[] rc = reconciler.reconcileModule(m);
@@ -137,7 +143,7 @@ public final class IncrementalCompileExecutor {
                 .map(path -> path.replace('\\', '/'))
                 .anyMatch(path -> path.equals("module-info.java") || path.endsWith("/module-info.java"));
         for (String id : seeds) {
-            UnitIndex old = before.get(id);
+            UnitIndex old = lazyBefore.apply(id);
             UnitIndex current = loadIndex(id);
             if (old == null || current == null) {
                 conservative = true;
@@ -169,7 +175,7 @@ public final class IncrementalCompileExecutor {
         do {
             grew = false;
             for (String id : affectedModules) {
-                UnitIndex old = before.get(id);
+                UnitIndex old = lazyBefore.apply(id);
                 UnitIndex current = loadIndex(id);
                 if (old == null || current == null) {
                     IbModule module = model.module(id);
@@ -199,7 +205,7 @@ public final class IncrementalCompileExecutor {
             if (conservative) {
                 sources.addAll(allSources(module));
             } else {
-                for (UnitIndex index : new UnitIndex[]{before.get(id), loadIndex(id)}) {
+                for (UnitIndex index : new UnitIndex[]{lazyBefore.apply(id), loadIndex(id)}) {
                     if (index == null)
                         continue;
                     for (ClassInfo info : index.getClasses().values()) {
@@ -455,7 +461,14 @@ public final class IncrementalCompileExecutor {
                         module.getCompileProc(), sourcePath, module.getCompileParameters(),
                         module.getCompileAddModules(), module.getCompileEnablePreview());
 
-        diagnostics.put(module.getArtifactId(), result.diagnostics());
+        // DF-11 (AR-09): merge diagnostics across main/test/ABI rounds per module
+        // instead of overwriting earlier diagnostics.
+        if (!result.diagnostics().isEmpty()) {
+            diagnostics.computeIfAbsent(module.getArtifactId(), k -> new ArrayList<>())
+                    .addAll(result.diagnostics());
+        } else {
+            diagnostics.putIfAbsent(module.getArtifactId(), new ArrayList<>());
+        }
         if (!result.success()) {
             outcome.failModule(module.getArtifactId());
             return;
@@ -500,25 +513,55 @@ public final class IncrementalCompileExecutor {
     // 2026-11-22 defect 3: Maven codegen source roots (antlr4 et al)
     // ------------------------------------------------------------------
 
-    /** directories under {@code <basedir>/target/generated-sources} that contain .java files. */
+    private final Map<String, List<Path>> generatedSourceRootsCache = new HashMap<>();
+
+    private Collection<IbModule> modulesToReconcile(PlanResult plan, CompileOutcome outcome) {
+        if (plan.getCompileModules().isEmpty() && plan.getCompileFiles().isEmpty())
+            return model.getModules();
+        Set<String> ids = new java.util.LinkedHashSet<>(plan.getCompileModules());
+        ids.addAll(plan.getCompileFiles().keySet());
+        ids.addAll(outcome.getCompiledModules());
+        ids.addAll(outcome.getMavenRebuilt());
+        java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>(ids);
+        while (!queue.isEmpty()) {
+            IbModule m = model.module(queue.poll());
+            if (m == null)
+                continue;
+            for (IbModule.DepEdge dep : m.getDependencies()) {
+                for (IbModule up : model.modulesByGa(dep.getGa())) {
+                    if (ids.add(up.getArtifactId()))
+                        queue.addLast(up.getArtifactId());
+                }
+            }
+        }
+        List<IbModule> out = new ArrayList<>(ids.size());
+        for (IbModule m : model.getModules()) {
+            if (ids.contains(m.getArtifactId()))
+                out.add(m);
+        }
+        return out;
+    }
+
+    /** directories under {@code <basedir>/target/generated-sources} that contain .java files (cached per compile). */
     List<Path> generatedSourceRoots(IbModule m) {
         if (m.getBasedir() == null)
             return List.of();
-        Path gen = model.resolve(m.getBasedir()).toPath().resolve("target/generated-sources");
-        if (!Files.isDirectory(gen))
-            return List.of();
-        List<Path> roots = new ArrayList<>();
-        try (Stream<Path> stream = Files.walk(gen, 6)) {
-            // the leaf directory of each generated source acts as its source root
-            stream.filter(p -> p.toString().endsWith(".java")).forEach(p -> {
-                Path leaf = p.getParent();
-                if (leaf != null && !roots.contains(leaf))
-                    roots.add(leaf);
-            });
-        } catch (IOException e) {
-            return List.of(); // unreadable: treated as absent (fail-safe)
-        }
-        return roots;
+        return generatedSourceRootsCache.computeIfAbsent(m.getArtifactId(), ignored -> {
+            Path gen = model.resolve(m.getBasedir()).toPath().resolve("target/generated-sources");
+            if (!Files.isDirectory(gen))
+                return List.of();
+            List<Path> roots = new ArrayList<>();
+            try (Stream<Path> stream = Files.walk(gen, 6)) {
+                stream.filter(p -> p.toString().endsWith(".java")).forEach(p -> {
+                    Path leaf = p.getParent();
+                    if (leaf != null && !roots.contains(leaf))
+                        roots.add(leaf);
+                });
+            } catch (IOException e) {
+                return List.of();
+            }
+            return roots;
+        });
     }
 
     List<Path> generatedJavaFiles(List<Path> genRoots) {
@@ -560,19 +603,20 @@ public final class IncrementalCompileExecutor {
                 if (!t.isEmpty() && !t.startsWith("/*") && !t.startsWith("*") && !t.startsWith("//"))
                     break; // package decl must precede other statements
             }
-        } catch (IOException ignored) {
-            // unreadable: treated as default package (caller then misses the product)
+        } catch (IOException e) {
+            System.err.println("[nop-ib] warn: failed to read package declaration of "
+                    + javaFile + ": " + e);
         }
         return "";
     }
 
     /**
-     * Cheap pom marker scan: does the module declare a codegen plugin that
-     * writes into target/generated-sources? Only used when the generated
-     * sources are ABSENT on disk — the sole signal (model facts record no
-     * plugins) that the fast path must delegate to Maven first.
+     * Does the module declare a codegen plugin (from model facts first, with
+     * legacy pom scan fallback for older model.json files)?
      */
     boolean moduleDeclaresCodegen(IbModule m) {
+        if (m.isDeclaresCodegenPlugin())
+            return true;
         if (m.getBasedir() == null)
             return false;
         Path pom = model.resolve(m.getBasedir()).toPath().resolve("pom.xml");
@@ -906,14 +950,36 @@ public final class IncrementalCompileExecutor {
             if (Files.isDirectory(root))
                 sourceRoots.add(root);
         }
-        if (testCompile && module.getTestSourceDir() != null) {
-            Path root = model.resolve(module.getTestSourceDir()).toPath();
+        for (String extra : module.getAdditionalSourceDirs()) {
+            Path root = model.resolve(extra).toPath();
             if (Files.isDirectory(root))
                 sourceRoots.add(root);
         }
-        for (Path genRoot : generatedSourceRoots(module)) {
+        if (testCompile) {
+            if (module.getTestSourceDir() != null) {
+                Path root = model.resolve(module.getTestSourceDir()).toPath();
+                if (Files.isDirectory(root))
+                    sourceRoots.add(root);
+            }
+            for (String extra : module.getAdditionalTestSourceDirs()) {
+                Path root = model.resolve(extra).toPath();
+                if (Files.isDirectory(root))
+                    sourceRoots.add(root);
+            }
+        }
+        List<Path> genRoots = generatedSourceRoots(module);
+        for (Path genRoot : genRoots) {
             if (Files.isDirectory(genRoot))
                 sourceRoots.add(genRoot);
+        }
+        // DF-11 (CORE-02): if a module declares build-helper/codegen plugins but
+        // no extra or generated roots were discovered, skip orphan deletion
+        // conservatively rather than deleting classes from unknown source roots.
+        if (moduleDeclaresCodegen(module)
+                && genRoots.isEmpty()
+                && module.getAdditionalSourceDirs().isEmpty()
+                && module.getAdditionalTestSourceDirs().isEmpty()) {
+            return;
         }
         if (sourceRoots.isEmpty())
             return; // no roots to resolve against — nothing provably orphaned

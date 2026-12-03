@@ -125,7 +125,8 @@ class TestBatchedMavenFallback {
                 "the single delegation must carry both selectors; got: " + argv);
         assertTrue(argv.contains("[-T][1C]"),
                 "the batched delegation must enable Maven parallel builds; got: " + argv);
-        assertFalse(argv.contains("-am -am"), "no duplicated -am flag");
+        int amOccurrences = argv.split("\\[-am\\]", -1).length - 1;
+        assertEquals(1, amOccurrences, "batched delegation must pass -am exactly once; got: " + argv);
     }
     /**
      * review F2 pin — the SAME batching contract must hold for the `-pl` dispatch

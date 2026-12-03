@@ -239,4 +239,22 @@ class TestTestCacheStore {
         org.junit.jupiter.api.Assertions.assertTrue(dims.contains("jdk=" + Runtime.version().feature()),
                 dims);
     }
+
+    /** DF-01: dropModules removes both full-module and selection-scoped cache buckets. */
+    @Test
+    void dropModulesClearsFullAndSelectionBuckets() throws Exception {
+        engine = setup();
+        TestCacheStore store = new TestCacheStore(engine);
+        String fullKey = TestCacheStore.cacheKey("fixture", null);
+        String selKey = TestCacheStore.cacheKey("fixture", List.of("g.FixTest"));
+        store.record(fullKey, "fp-full", 0, 10, 0, 0, 0);
+        store.record(selKey, "fp-sel", 0, 1, 0, 0, 0);
+        assertNotNull(store.hit(fullKey, "fp-full"));
+        assertNotNull(store.hit(selKey, "fp-sel"));
+
+        int dropped = store.dropModules(List.of("fixture"));
+        assertEquals(2, dropped, "both full and selection buckets must be dropped");
+        assertNull(store.hit(fullKey, "fp-full"));
+        assertNull(store.hit(selKey, "fp-sel"));
+    }
 }

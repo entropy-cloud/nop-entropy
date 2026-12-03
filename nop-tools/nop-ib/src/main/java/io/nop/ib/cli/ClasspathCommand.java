@@ -73,9 +73,13 @@ public final class ClasspathCommand {
         result.put("classpath", joined);
 
         if ("argfile".equals(format)) {
+            Path repoNorm = engine.getRepoRoot().toAbsolutePath().normalize();
             Path target = argFile != null ? argFile : Path.of("target", "nop-ib", module.getArtifactId() + ".args");
             if (!target.isAbsolute())
-                target = engine.getRepoRoot().resolve(target);
+                target = repoNorm.resolve(target);
+            target = target.toAbsolutePath().normalize();
+            if (!target.startsWith(repoNorm))
+                throw new NopIbException("usage error: --out path escapes repo root: " + argFile);
             writeArgFile(target, joined);
             result.put("argFile", target.toString());
             if (json) {
@@ -94,19 +98,19 @@ public final class ClasspathCommand {
     }
 
     /**
-     * JEP 293 argfile: one quoted -cp argument. Backslash is only special
-     * before a quote or another backslash; a double quote inside the value is
-     * escaped. Written with the platform charset (the JVM decodes argfiles
-     * with the platform charset).
+     * JEP 293 argfile: one quoted -cp argument. Rejects embedded CR/LF (which
+     * would break out of the quoted argument in an argfile) and escapes every
+     * backslash and double quote so trailing backslashes cannot escape the
+     * closing quote. Written with the platform charset.
      */
-    private static void writeArgFile(Path target, String classpath) {
+    static void writeArgFile(Path target, String classpath) {
+        if (classpath.indexOf('\n') >= 0 || classpath.indexOf('\r') >= 0)
+            throw new NopIbException("usage error: classpath contains illegal newline character");
         StringBuilder sb = new StringBuilder("-cp \"");
         for (int i = 0; i < classpath.length(); i++) {
             char c = classpath.charAt(i);
             if (c == '\\') {
-                boolean special = i + 1 < classpath.length()
-                        && (classpath.charAt(i + 1) == '\\' || classpath.charAt(i + 1) == '"');
-                sb.append(special ? "\\\\" : "\\");
+                sb.append("\\\\");
             } else if (c == '"') {
                 sb.append("\\\"");
             } else {

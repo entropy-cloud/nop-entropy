@@ -17,12 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * lane as test/check jobs — a mvn job and a test job submitted concurrently
  * for one project execute strictly serially (no target/ trampling).
  */
+@org.junit.jupiter.api.Timeout(value = 30, unit = java.util.concurrent.TimeUnit.SECONDS)
 class TestMvnLane {
-    @org.junit.jupiter.api.BeforeAll
-    static void isolateRootsLedger() throws Exception {
-        System.setProperty("nop.ib.rootsLedger",
-                java.nio.file.Files.createTempDirectory("ib-roots-ledger").resolve("roots.txt").toString());
-    }
 
 
     @AfterEach
@@ -64,7 +60,7 @@ class TestMvnLane {
             try { out.append("fake mvn done\n"); } catch (java.io.IOException e) { throw new io.nop.ib.NopIbException("fake runner io error", e); }
             return 0;
         };
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         BuildJob mvn = core.submit(repo.toString(), "mvn", List.of("install"), true);
         BuildJob test = core.submit(repo.toString(), "test", List.of(), true);
         core.await(mvn);
@@ -86,7 +82,7 @@ class TestMvnLane {
             try { out.append("ok\n"); } catch (java.io.IOException e) { throw new io.nop.ib.NopIbException("fake runner io error", e); }
             return 0;
         };
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         BuildJob job = core.submit(repo.toString(), "mvn", List.of("-pl", ":m", "package"), true);
         core.await(job);
         assertEquals(BuildJob.State.DONE, job.state);

@@ -217,6 +217,13 @@ public final class ScopePlanner {
                 plan.setFallbackReason("fallback-maven module " + moduleId
                         + ": compilerArgs not mirrorable by fast path (--add-modules etc.)"
                         + " — Maven fallback");
+            if (module != null && module.isResourceFilteringUnsupported() && inCompileScope
+                    && (changes.hasAny(moduleId, ChangeClassifier.Kind.MAIN_RESOURCE)
+                    || changes.hasAny(moduleId, ChangeClassifier.Kind.TEST_RESOURCE)
+                    || changes.hasAny(moduleId, ChangeClassifier.Kind.CONFIG_RESOURCE)))
+                plan.setFallbackReason("fallback-maven module " + moduleId
+                        + ": Maven resource <filtering>true</filtering> not replicated by raw ResourceSync"
+                        + " — Maven fallback");
         }
 
         // ---- per-module compile files (changed handwritten sources)
@@ -304,12 +311,21 @@ public final class ScopePlanner {
                 || changes.hasAny(moduleId, ChangeClassifier.Kind.MAIN_RESOURCE)
                 || changes.hasAny(moduleId, ChangeClassifier.Kind.TEST_RESOURCE))
             return true;
-        // cross-module widening: model/test-data change anywhere in the coarse set
-        // => every candidate module runs full tests (conservative consumer rule, v1)
+        // cross-module widening (DF-02): model/test-data change anywhere in the
+        // coarse set widens every candidate module; upstream main source or
+        // main/config resource changes conservatively widen downstream consumer
+        // modules because bytecode refs cannot observe reflection/SPI/IoC dynamic
+        // dependencies or transitive cross-module call chains.
         for (String changedModule : changedModuleIds) {
             if (changes.hasAny(changedModule, ChangeClassifier.Kind.GEN_OR_MODEL)
                     || changes.hasAny(changedModule, ChangeClassifier.Kind.TEST_DATA)) {
                 return testModules.contains(moduleId) || changedModule.equals(moduleId);
+            }
+            if (!changedModule.equals(moduleId)
+                    && (changes.hasAny(changedModule, ChangeClassifier.Kind.MAIN_JAVA)
+                    || changes.hasAny(changedModule, ChangeClassifier.Kind.MAIN_RESOURCE)
+                    || changes.hasAny(changedModule, ChangeClassifier.Kind.CONFIG_RESOURCE))) {
+                return testModules.contains(moduleId);
             }
         }
         return false;

@@ -25,7 +25,7 @@ import java.util.List;
  * 6 partial; 75 lock timeout (design 05 §九).
  */
 public class NopIbMain {
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = io.nop.ib.runtime.IbRuntimeConstants.VERSION;
 
     public static final String[] COMMANDS = {
             "status", "plan", "compile", "test", "check",
@@ -160,6 +160,7 @@ public class NopIbMain {
                 // accepted for backward compatibility (cache is the default now)
             } else if ("--no-cache".equals(arg)) {
                 // run-always: skip the green-result cache entirely (see TestCacheStore)
+                useCache = false;
             } else if ("--force".equals(arg)) {
                 forceRun = true;
             } else if ("--no-compile".equals(arg)) {
@@ -230,6 +231,9 @@ public class NopIbMain {
                     err.println("not yet implemented: command '" + cmd + "'");
                     return 3;
             }
+        } catch (NopIbUsageException e) {
+            err.println("usage/config error: " + String.valueOf(e));
+            return 3;
         } catch (IllegalArgumentException e) {
             err.println("usage/config error: " + String.valueOf(e));
             return 3;

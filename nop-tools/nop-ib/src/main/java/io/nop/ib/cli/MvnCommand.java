@@ -114,10 +114,46 @@ public final class MvnCommand {
         return false;
     }
 
+    private static final Set<String> FORBIDDEN_FLAGS = Set.of(
+            "-f", "--file", "-s", "--settings", "-gs", "--global-settings",
+            "-t", "--toolchains", "-gt", "--global-toolchains");
+    private static final Set<String> VALUE_FLAGS = Set.of(
+            "-pl", "--projects", "-P", "--activate-profiles", "-T", "--threads",
+            "-rf", "--resume-from", "-l", "--log-file", "-D", "--define");
+
+    private static boolean isForbiddenFlag(String arg) {
+        if (FORBIDDEN_FLAGS.contains(arg))
+            return true;
+        for (String f : FORBIDDEN_FLAGS) {
+            if (arg.startsWith(f + "="))
+                return true;
+        }
+        // short attached forms: -f/tmp/pom.xml, -s/tmp/settings.xml, -t/tmp/tc.xml
+        return (arg.startsWith("-f") && arg.length() > 2 && !arg.startsWith("-fail"))
+                || (arg.startsWith("-s") && arg.length() > 2)
+                || (arg.startsWith("-gs") && arg.length() > 3)
+                || (arg.startsWith("-t") && arg.length() > 2)
+                || (arg.startsWith("-gt") && arg.length() > 3);
+    }
+
     public static int mvn(Path repoRoot, List<String> mvnArgs, boolean json,
                           PrintStream out, PrintStream err) {
         List<String> goals = new ArrayList<>();
-        for (String arg : mvnArgs) {
+        for (int i = 0; i < mvnArgs.size(); i++) {
+            String arg = mvnArgs.get(i);
+            if (isForbiddenFlag(arg)) {
+                err.println("usage error: mvn flag '" + arg
+                        + "' is forbidden in service passthrough (pom/settings override not allowed)");
+                return Commands.EXIT_USAGE;
+            }
+            if (VALUE_FLAGS.contains(arg)) {
+                if (i + 1 >= mvnArgs.size()) {
+                    err.println("usage error: mvn flag '" + arg + "' requires a value");
+                    return Commands.EXIT_USAGE;
+                }
+                i++; // consume the flag's value (e.g. -pl nop-core, -T 1C)
+                continue;
+            }
             if (arg.startsWith("-") || arg.startsWith(":"))
                 continue; // flags and -pl reactor selectors are not goals
             if (!isWhitelistedGoal(arg)) {
@@ -127,6 +163,11 @@ public final class MvnCommand {
                 return Commands.EXIT_USAGE;
             }
             goals.add(arg);
+        }
+        if (goals.isEmpty()) {
+            err.println("usage error: mvn passthrough requires at least one whitelisted goal ("
+                    + ALLOWED_DESC + ")");
+            return Commands.EXIT_USAGE;
         }
         if (hasSurefireGoal(mvnArgs)) {
             java.io.StringWriter preOut = new java.io.StringWriter();
@@ -145,18 +186,17 @@ public final class MvnCommand {
                 return compileExit;
             }
         }
-        StringBuilder buf = new StringBuilder();
-        StringBuilder errBuf = new StringBuilder();
+        io.nop.ib.util.BoundedTailBuffer buf = new io.nop.ib.util.BoundedTailBuffer(512 * 1024);
+        io.nop.ib.util.BoundedTailBuffer errBuf = new io.nop.ib.util.BoundedTailBuffer(256 * 1024);
         int exit = runner.run(repoRoot, mvnArgs, buf, errBuf);
-        String output = buf.toString();
-        List<String> tail = tailLines(output, TAIL_LINES);
+        List<String> tail = buf.tailLines(TAIL_LINES);
         if (json) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("cmd", "mvn");
             m.put("args", mvnArgs);
             m.put("exit", exit);
             m.put("outputTail", tail);
-            m.put("truncated", countLines(output) > TAIL_LINES);
+            m.put("truncated", buf.isTruncated() || buf.totalLines() > TAIL_LINES);
             out.println(JsonOut.write(m));
         } else {
             tail.forEach(out::println);

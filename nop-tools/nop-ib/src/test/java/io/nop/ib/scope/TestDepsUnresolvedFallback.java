@@ -113,6 +113,11 @@ class TestDepsUnresolvedFallback {
         assertFalse(plan.getFallbackReason() != null
                         && plan.getFallbackReason().contains("degraded"),
                 "an upstream-only degraded module must not force the Maven fallback");
+        // DF-13b (TEST-16): changing a Java source in normal (which depends on degraded) keeps true fast path
+        PlanResult fastPlan = planner.plan(List.of("normal/src/main/java/B.java"), null, true);
+        assertFalse(fastPlan.requiresMavenFallback(),
+                "healthy downstream of upstream-only degraded module must stay on fast path: "
+                        + fastPlan.getFallbackReason());
     }
 
     /** pin 3: a normal module keeps the fast path — no fallback, degraded module untouched. */

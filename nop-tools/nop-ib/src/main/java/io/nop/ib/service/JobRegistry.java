@@ -125,6 +125,7 @@ public final class JobRegistry {
                 job.finishedAt = System.currentTimeMillis();
                 JobLog.appendLine(job.logFile, "[ctrl] cancelled at phase=running (processes killed: "
                         + killedProcesses + ")");
+                recordTerminal(job);
                 job.notifyAll();
             }
         }
@@ -153,6 +154,7 @@ public final class JobRegistry {
     static Map<String, Object> terminalSummary(BuildJob job) {
         Map<String, Object> m = new java.util.LinkedHashMap<>();
         m.put("id", job.id);
+        m.put("projectDir", job.repoRoot != null ? job.repoRoot.toString() : job.projectDir);
         m.put("cmd", job.cmd);
         m.put("args", job.args);
         m.put("state", job.state.name().toLowerCase(java.util.Locale.ROOT));

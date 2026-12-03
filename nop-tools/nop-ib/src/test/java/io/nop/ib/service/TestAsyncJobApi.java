@@ -1,5 +1,9 @@
 package io.nop.ib.service;
 
+import io.nop.ib.runtime.ProcessTracker;
+
+import io.nop.ib.runtime.ProgressRegistry;
+
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -22,11 +26,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * markers, progress publication, log cleanup at prune time and the RUNNING
  * cancel path (process-tree kill + CANCELLED with exit=-1 + log record).
  */
+@org.junit.jupiter.api.Timeout(value = 30, unit = java.util.concurrent.TimeUnit.SECONDS)
 class TestAsyncJobApi {
-    @org.junit.jupiter.api.BeforeAll
-    static void isolateRootsLedger() throws Exception {
-        System.setProperty("nop.ib.rootsLedger",
-                java.nio.file.Files.createTempDirectory("ib-roots-ledger").resolve("roots.txt").toString());
+
+    @org.junit.jupiter.api.AfterEach
+    void cleanProgress() {
+        ProgressRegistry.clear(Path.of("/fake/progress"));
+        ProgressRegistry.clear(Path.of("/fake/cancel-wake"));
+    }
+
+    /** DF-13b (TEST-13): exceeding RETAINED=100 terminal jobs evicts the oldest job and deletes its log file. */
+    @Test
+    void pruneEvictsJobsBeyondRetainedCapAndDeletesLogFile() throws Exception {
+        Path repo = fixtureProject();
+        ServiceCore core = new ServiceCore(2, (args, engine, root, out, err, budget) -> 0);
+        JobRegistry reg = core.registry();
+        List<BuildJob> created = new java.util.ArrayList<>();
+        for (int i = 0; i < JobRegistry.RETAINED + 5; i++) {
+            BuildJob j = reg.create(repo.toString(), "status", repo.toRealPath(), List.of(), false, "cap-" + i);
+            j.logFile = ServiceCore.jobLogFile(repo.toRealPath(), j.id);
+            Files.createDirectories(j.logFile.getParent());
+            Files.writeString(j.logFile, "log-" + i + "\n");
+            j.state = BuildJob.State.DONE;
+            j.exit = 0;
+            j.finishedAt = 1000L + i;
+            reg.recordTerminal(j);
+            created.add(j);
+        }
+        reg.prune();
+        BuildJob oldest = created.get(0);
+        BuildJob newest = created.get(created.size() - 1);
+        assertNull(reg.get(oldest.id), "oldest job beyond RETAINED cap must be evicted");
+        assertFalse(Files.exists(oldest.logFile), "evicted job log file must be deleted");
+        assertNotNull(reg.get(newest.id), "newest job within RETAINED cap stays queryable");
+        assertTrue(Files.exists(newest.logFile), "retained job log file stays on disk");
     }
 
 
@@ -54,7 +87,7 @@ class TestAsyncJobApi {
     @Test
     void idempotentSubmitDeduplicates() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         core.cli = (args, engine, root, out, err, budget) -> {
@@ -92,7 +125,7 @@ class TestAsyncJobApi {
     @Test
     void identicalQueuedSubmissionCoalescesButRunningDoesNot() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         java.util.concurrent.atomic.AtomicInteger invocations = new java.util.concurrent.atomic.AtomicInteger();
         CountDownLatch release = new CountDownLatch(1);
         CountDownLatch park = new CountDownLatch(1);
@@ -176,7 +209,7 @@ class TestAsyncJobApi {
     void longPollReturnsQueuedIntermediateState() throws Exception {
         Path root = Path.of("/fake/longpoll");
         ProjectQueue lane = new ProjectQueue();
-        ServiceCore core = new ServiceCore(4, lane);
+        ServiceCore core = new ServiceCore(4, lane, io.nop.ib.NopIbMain::run);
         JobRegistry registry = core.registry();
         CountDownLatch gate = new CountDownLatch(1);
         BuildJob head = registry.create("p", "status", root, List.of(), false);
@@ -224,7 +257,7 @@ class TestAsyncJobApi {
     void progressVisibleOnlyToRunningJob() throws Exception {
         Path root = Path.of("/fake/progress");
         ProjectQueue lane = new ProjectQueue();
-        ServiceCore core = new ServiceCore(4, lane);
+        ServiceCore core = new ServiceCore(4, lane, io.nop.ib.NopIbMain::run);
         JobRegistry registry = core.registry();
         CountDownLatch gate = new CountDownLatch(1);
         BuildJob head = registry.create("p", "status", root, List.of(), false);
@@ -266,7 +299,7 @@ class TestAsyncJobApi {
     @Test
     void jobLogTeeMarkersAndPruneCleanup() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         core.cli = (args, engine, root, out, err, budget) -> {
             out.println("[nop-ib] hello stdout marker");
             err.println("hello stderr marker");
@@ -302,7 +335,7 @@ class TestAsyncJobApi {
     @Test
     void cancelRunningKillsProcessTree() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         AtomicReference<Process> child = new AtomicReference<>();
         CountDownLatch registered = new CountDownLatch(1);
         core.cli = (args, engine, root, out, err, budget) -> {
@@ -362,7 +395,7 @@ class TestAsyncJobApi {
     void cancelOfQueuedJobWakesAwaiters() throws Exception {
         Path root = Path.of("/fake/cancel-wake");
         ProjectQueue lane = new ProjectQueue();
-        ServiceCore core = new ServiceCore(4, lane);
+        ServiceCore core = new ServiceCore(4, lane, io.nop.ib.NopIbMain::run);
         JobRegistry registry = core.registry();
         Object gate = new Object();
         BuildJob head = registry.create("p", "status", root, List.of(), false);

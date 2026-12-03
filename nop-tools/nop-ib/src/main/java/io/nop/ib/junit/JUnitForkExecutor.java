@@ -90,8 +90,7 @@ public final class JUnitForkExecutor {
             warnings.add("junit-platform-launcher " + platformVersion + " missing in local repos");
             return new ForkResult(-3, Map.of(), warnings);
         }
-        Path nopIbClasses = Path.of(model.getLocalRepo()).getParent() == null
-                ? null : locateRunnerClasses();
+        Path nopIbClasses = locateRunnerClasses();
         if (nopIbClasses == null) {
             warnings.add("nop-ib runner classes not found");
             return new ForkResult(-3, Map.of(), warnings);
@@ -246,7 +245,7 @@ public final class JUnitForkExecutor {
         try {
             process = pb.start();
             final Process fork = process; // effectively-final view for the pumps
-            io.nop.ib.service.ProcessTracker.register(forkRoot, fork);
+            io.nop.ib.runtime.ProcessTracker.register(forkRoot, fork);
             StringBuilder forkErr = new StringBuilder();
             Thread errT = new Thread(() -> {
                 try (var r = fork.errorReader(StandardCharsets.UTF_8)) {
@@ -293,7 +292,7 @@ public final class JUnitForkExecutor {
 
             boolean finished = process.waitFor(batchTimeout.toMillis(), TimeUnit.MILLISECONDS);
             if (!finished) {
-                process.destroyForcibly();
+                io.nop.ib.runtime.ProcessTracker.killProcessTree(process);
                 outT.join(2000);
                 warnings.add("fork killed by batch watchdog after " + batchTimeout.toSeconds() + "s");
                 Map<String, Object> summary = new LinkedHashMap<>();
@@ -323,12 +322,14 @@ public final class JUnitForkExecutor {
                 warnings.add("unexpected fork exit code: " + exit);
             return new ForkResult(exit, summary, warnings);
         } catch (IOException | InterruptedException e) {
-            if (e instanceof InterruptedException)
+            if (e instanceof InterruptedException) {
+                io.nop.ib.runtime.ProcessTracker.killProcessTree(process);
                 Thread.currentThread().interrupt();
+            }
             throw new NopIbException("failed to run junit fork for " + module.getArtifactId(), e);
         } finally {
             if (process != null)
-                io.nop.ib.service.ProcessTracker.unregister(forkRoot, process);
+                io.nop.ib.runtime.ProcessTracker.unregister(forkRoot, process);
             if (outFile != null) {
                 try {
                     Files.deleteIfExists(outFile);

@@ -88,66 +88,69 @@ public final class MavenFallback {
         for (String arg : mavenArgs.split("\\s+"))
             if (!arg.isBlank())
                 cmd.add(arg);
+        boolean gateAcquired = false;
+        Process process = null;
         try {
-            MAVEN_GATE.acquireUninterruptibly();
+            MAVEN_GATE.acquire();
+            gateAcquired = true;
             // progress surface: a multi-minute delegation that reports nothing is
             // indistinguishable from a hang over GET /v1/job/{id} — publish the
             // phase (best-effort; plain-CLI runs without the service layer skip it)
-            io.nop.ib.service.ProgressRegistry.update(repoRoot, java.util.Map.of(
+            io.nop.ib.runtime.ProgressRegistry.update(repoRoot, java.util.Map.of(
                     "phase", "maven-delegate",
                     "cmd", mavenArgs.length() > 120
                             ? mavenArgs.substring(0, 120) + "..." : mavenArgs));
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.directory(repoRoot.toFile());
+            pb.redirectErrorStream(true);
+            process = pb.start();
+            final Process proc = process;
+            // plan 2588: registered while alive so a running-cancel can tree-
+            // kill the delegation (mvn forks its own children)
+            io.nop.ib.runtime.ProcessTracker.register(repoRoot, proc);
             try {
-                ProcessBuilder pb = new ProcessBuilder(cmd);
-                pb.directory(repoRoot.toFile());
-                pb.redirectErrorStream(true);
-                Process process = pb.start();
-                // plan 2588: registered while alive so a running-cancel can tree-
-                // kill the delegation (mvn forks its own children)
-                io.nop.ib.service.ProcessTracker.register(repoRoot, process);
-                try {
-                    // plan 2583: output is pumped by a daemon thread so a chatty or
-                    // hung Maven can never block the reader and defeat waitFor's
-                    // timeout (the old read-to-EOF-then-wait made the timeout
-                    // unreachable). waitFor is the authority.
-                    Thread pump = new Thread(() -> {
-                        try (var reader = new java.io.BufferedReader(
-                                new java.io.InputStreamReader(process.getInputStream(),
-                                        java.nio.charset.StandardCharsets.UTF_8))) {
-                            String line;
-                            while ((line = reader.readLine()) != null) {
-                                out.append(line).append('\n');
-                            }
-                        } catch (IOException ignored) {
-                            // stream torn down with the process (timeout destroy) —
-                            // partial output is already appended
+                // plan 2583: output is pumped by a daemon thread so a chatty or
+                // hung Maven can never block the reader and defeat waitFor's
+                // timeout. waitFor is the authority.
+                Thread pump = new Thread(() -> {
+                    try (var reader = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(proc.getInputStream(),
+                                    java.nio.charset.StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            out.append(line).append('\n');
                         }
-                    }, "nop-ib-maven-pump");
-                    pump.setDaemon(true);
-                    pump.start();
-                    boolean finished = process.waitFor(timeout.toSeconds(), TimeUnit.SECONDS);
-                    if (!finished) {
-                        process.destroyForcibly();
-                        // bounded join: never leak the pump thread, never hang here
-                        pump.join(5_000L);
-                        err.append("maven delegation timed out after ")
-                                .append(String.valueOf(timeout.toSeconds())).append("s: ")
-                                .append(mavenArgs).append('\n');
-                        return EXIT_LOCK_TIMEOUT;
+                    } catch (IOException ignored) {
+                        // stream torn down with the process (timeout/cancel destroy)
                     }
+                }, "nop-ib-maven-pump");
+                pump.setDaemon(true);
+                pump.start();
+                boolean finished = proc.waitFor(timeout.toSeconds(), TimeUnit.SECONDS);
+                if (!finished) {
+                    io.nop.ib.runtime.ProcessTracker.killProcessTree(proc);
+                    // bounded join: never leak the pump thread, never hang here
                     pump.join(5_000L);
-                    return process.exitValue();
-                } finally {
-                    io.nop.ib.service.ProcessTracker.unregister(repoRoot, process);
+                    err.append("maven delegation timed out after ")
+                            .append(String.valueOf(timeout.toSeconds())).append("s: ")
+                            .append(mavenArgs).append('\n');
+                    return EXIT_LOCK_TIMEOUT;
                 }
+                pump.join(5_000L);
+                return proc.exitValue();
             } finally {
-                MAVEN_GATE.release();
+                io.nop.ib.runtime.ProcessTracker.unregister(repoRoot, proc);
             }
         } catch (IOException e) {
             throw new NopIbException("failed to launch maven delegation: " + mavenArgs, e);
         } catch (InterruptedException e) {
+            if (process != null)
+                io.nop.ib.runtime.ProcessTracker.killProcessTree(process);
             Thread.currentThread().interrupt();
-            throw new NopIbException("interrupted during maven delegation");
+            throw new NopIbException("interrupted during maven delegation", e);
+        } finally {
+            if (gateAcquired)
+                MAVEN_GATE.release();
         }
     }
 

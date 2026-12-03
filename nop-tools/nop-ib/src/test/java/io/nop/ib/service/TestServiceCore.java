@@ -1,5 +1,7 @@
 package io.nop.ib.service;
 
+import io.nop.ib.runtime.ProgressRegistry;
+
 import io.nop.ib.cli.Commands;
 import io.nop.ib.engine.IbEngine;
 import org.junit.jupiter.api.Test;
@@ -24,11 +26,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * engine LRU contract. All jobs run the real {@code NopIbMain.run} path on a
  * fixture model — no parallel execution implementation.
  */
+@org.junit.jupiter.api.Timeout(value = 30, unit = java.util.concurrent.TimeUnit.SECONDS)
 class TestServiceCore {
-    @org.junit.jupiter.api.BeforeAll
-    static void isolateRootsLedger() throws Exception {
-        System.setProperty("nop.ib.rootsLedger",
-                java.nio.file.Files.createTempDirectory("ib-roots-ledger").resolve("roots.txt").toString());
+
+    @org.junit.jupiter.api.AfterEach
+    void cleanProgress() {
+        ProgressRegistry.clear(Path.of("/fake/cancel-wake"));
+    }
+
+    /** DF-13b (TEST-13): uncaught CLI exception marks job FAILED and releases JobBudget permit. */
+    @Test
+    void cliRuntimeExceptionFailsJobAndReleasesBudget() throws Exception {
+        Path repo = fixtureProject();
+        ServiceCore core = new ServiceCore(2, (args, engine, root, out, err, budget) -> {
+            throw new IllegalStateException("simulated cli crash");
+        });
+        BuildJob job = core.submit(repo.toString(), "status", List.of(), true);
+        core.await(job);
+        assertEquals(BuildJob.State.FAILED, job.state);
+        assertEquals(Commands.EXIT_FAILED, job.exit);
+        assertNotNull(job.error);
+        assertTrue(job.error.contains("simulated cli crash"));
+        assertEquals(0, ((Number) core.health().get("activeJobs")).intValue(),
+                "budget permit must be released after CLI crash");
     }
 
 
@@ -57,7 +77,7 @@ class TestServiceCore {
     @Test
     void sameProjectRunsSerially() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         // distinct args: identical submissions coalesce by design (coalescing
         // contract), and this test verifies the SERIAL invariant of two real jobs
         BuildJob j1 = core.submit(repo.toString(), "status", List.of(), true);
@@ -74,7 +94,7 @@ class TestServiceCore {
     @Test
     void projectDirRoutesToRequestedRoot() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         BuildJob job = core.submit(repo.toString(), "status", List.of(), true);
         core.await(job);
         // wave 11: the service keys lanes by the REAL path (symlinks resolved)
@@ -90,10 +110,10 @@ class TestServiceCore {
     @Test
     void invalidInputsFailLoudly() throws Exception {
         Path empty = Files.createTempDirectory("ib-svc-empty");
-        ServiceCore core = new ServiceCore(4);
-        assertThrows(IllegalArgumentException.class,
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
+        assertThrows(io.nop.ib.NopIbUsageException.class,
                 () -> core.submit(empty.toString(), "status", List.of(), true));
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(io.nop.ib.NopIbUsageException.class,
                 () -> core.submit("whatever", "deploy", List.of(), true),
                 "non-serviceable cmd must be rejected");
     }
@@ -168,42 +188,77 @@ class TestServiceCore {
     /** unknown cancel target is explicit, and health exposes budget facts. */
     @Test
     void healthExposesBudgetFacts() throws Exception {
-        ServiceCore core = new ServiceCore(8);
+        ServiceCore core = new ServiceCore(8, io.nop.ib.NopIbMain::run);
         Map<String, Object> health = core.health();
         assertEquals(8, health.get("cores"));
         assertEquals(4, health.get("workerBudget"), "default = max(2, cores/2)");
         assertEquals("unknown-job", core.cancel("nope"));
     }
 
-    /** LRU: the 9th root evicts the least-recently-used engine (audit M1 fix). */
+    /** LRU: the 9th root evicts the least-recently-used engine (DF-13a / TEST-02). */
     @Test
     void engineLruEvictsOldestRoot() throws Exception {
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         List<Path> roots = new java.util.ArrayList<>();
         for (int i = 0; i < 9; i++)
             roots.add(fixtureProject());
-        for (int i = 0; i < 9; i++)
+        IbEngine first0 = core.engineFor(roots.get(0));
+        for (int i = 1; i < 9; i++)
             core.engineFor(roots.get(i));
-        IbEngine evicted = core.engineFor(roots.get(0));
-        // roots.get(0) fell out of the LRU window: its cache entry is gone and a
-        // NEW instance is built on re-access
         assertSame(core.engineFor(roots.get(8)), core.engineFor(roots.get(8)),
                 "recent roots stay cached");
-        assertNotSame(core.engineFor(roots.get(0)), evicted == core.engineFor(roots.get(0)) ? null : evicted,
-                "evicted root must be rebuilt as a fresh instance");
+        IbEngine rebuilt0 = core.engineFor(roots.get(0));
+        assertNotSame(first0, rebuilt0,
+                "evicted oldest root must be rebuilt as a fresh instance");
+        assertSame(rebuilt0, core.engineFor(roots.get(0)),
+                "rebuilt root stays cached on immediate re-access");
+    }
+
+    /** DF-14 (AR-10): when eldest root is busy, LRU still evicts the next oldest idle root. */
+    @Test
+    void engineLruEvictsNextIdleWhenEldestIsBusy() throws Exception {
+        ProjectQueue lane = new ProjectQueue();
+        ServiceCore core = new ServiceCore(4, lane, io.nop.ib.NopIbMain::run);
+        List<Path> roots = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++)
+            roots.add(fixtureProject());
+        Object gate = new Object();
+        BuildJob busy = new JobRegistry().create("p", "status", roots.get(0), List.of(), false);
+        lane.submit(busy, () -> {
+            synchronized (gate) {
+                try {
+                    gate.wait(5000);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+        try {
+            IbEngine busy0 = core.engineFor(roots.get(0));
+            IbEngine idle1 = core.engineFor(roots.get(1));
+            for (int i = 2; i < 9; i++)
+                core.engineFor(roots.get(i));
+            assertSame(busy0, core.engineFor(roots.get(0)), "busy eldest root stays pinned");
+            assertNotSame(idle1, core.engineFor(roots.get(1)),
+                    "oldest idle root must be evicted even when eldest is busy");
+        } finally {
+            synchronized (gate) {
+                gate.notifyAll();
+            }
+        }
     }
 
     /** running root is never evicted (audit M3): pending jobs pin the engine. */
     @Test
     void runningRootIsNotEvictable() throws Exception {
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         Path root = fixtureProject();
         core.engineFor(root);
         // a queued/running job on the root pins its engine regardless of LRU age
         assertTrue(core.isEvictable(root), "idle root starts evictable");
         Object gate = new Object();
         ProjectQueue lane = new ProjectQueue();
-        ServiceCore coreWithLane = new ServiceCore(4, lane);
+        ServiceCore coreWithLane = new ServiceCore(4, lane, io.nop.ib.NopIbMain::run);
         coreWithLane.engineFor(root);
         JobRegistry registry = new JobRegistry();
         BuildJob blocked = registry.create("p", "status", root, List.of(), false);
@@ -229,7 +284,7 @@ class TestServiceCore {
         Path repo = fixtureProject(); // has root pom.xml, no mvnw
         Files.createDirectories(repo.resolve("modA"));
         Files.writeString(repo.resolve("modA/pom.xml"), "<project/>");
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         BuildJob fromRoot = core.submit(repo.toString(), "status", List.of(), true);
         // distinct args so the pair does not coalesce (coalescing contract);
         // this test verifies the shared-lane serial invariant
@@ -249,7 +304,7 @@ class TestServiceCore {
         Path alias = repo.getParent().resolve(repo.getFileName() + "-alias");
         Files.deleteIfExists(alias);
         java.nio.file.Files.createSymbolicLink(alias, repo);
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         BuildJob viaReal = core.submit(repo.toString(), "status", List.of(), true);
         BuildJob viaAlias = core.submit(alias.toString(), "status", List.of(), true);
         assertEquals(viaReal.repoRoot, viaAlias.repoRoot,
@@ -261,7 +316,7 @@ class TestServiceCore {
     @Test
     void modelCommandIsServiceable() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         BuildJob job = core.submit(repo.toString(), "model", List.of("show"), true);
         assertEquals(repo.toRealPath(), job.repoRoot);
     }
@@ -270,7 +325,7 @@ class TestServiceCore {
     @Test
     void recentJobsReturnsCompactSummariesWithLimit() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         JobRegistry registry = core.registry();
         Path root = repo.toRealPath();
         BuildJob done = registry.create("p", "compile", root, List.of(), false);
@@ -328,7 +383,7 @@ class TestServiceCore {
     void runningJobSummaryCarriesPhaseAndResource() throws Exception {
         Path repo = fixtureProject();
         Path root = repo.toRealPath();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         JobRegistry registry = core.registry();
         BuildJob running = registry.create("p", "check", root, List.of(), false);
         running.state = BuildJob.State.RUNNING;
@@ -360,7 +415,7 @@ class TestServiceCore {
     @Test
     void healthCarriesResourceFace() throws Exception {
         Path repo = fixtureProject();
-        ServiceCore core = new ServiceCore(4);
+        ServiceCore core = new ServiceCore(4, io.nop.ib.NopIbMain::run);
         Map<String, Object> health = core.health();
         Map<String, Object> resources = (Map<String, Object>) health.get("resources");
         assertNotNull(resources, "health exposes the resources block");
@@ -378,7 +433,7 @@ class TestServiceCore {
     void queueLaneExposesDepthAndRunningCmd() throws Exception {
         Path root = Path.of("/fake/lane-obs");
         ProjectQueue queue = new ProjectQueue();
-        ServiceCore core = new ServiceCore(4, queue);
+        ServiceCore core = new ServiceCore(4, queue, io.nop.ib.NopIbMain::run);
         JobRegistry registry = core.registry();
         Object gate = new Object();
         BuildJob first = registry.create("p", "compile", root, List.of(), false);
@@ -436,7 +491,7 @@ class TestServiceCore {
         Path r2 = fixtureProject();
         // cores=8 → budget permits = max(2, 8/2) = 4; first job admitted gets
         // the full 4, the second compresses to permits/active = 2
-        ServiceCore core = new ServiceCore(8);
+        ServiceCore core = new ServiceCore(8, io.nop.ib.NopIbMain::run);
         java.util.List<Integer> budgets = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
         java.util.concurrent.CountDownLatch job1Started = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch job2Admitted = new java.util.concurrent.CountDownLatch(1);
@@ -474,7 +529,7 @@ class TestServiceCore {
     void cancelOfQueuedJobWakesAwaiters() throws Exception {
         Path root = Path.of("/fake/cancel-wake");
         ProjectQueue lane = new ProjectQueue();
-        ServiceCore core = new ServiceCore(4, lane);
+        ServiceCore core = new ServiceCore(4, lane, io.nop.ib.NopIbMain::run);
         JobRegistry registry = core.registry();
         Object gate = new Object();
         BuildJob head = registry.create("p", "status", root, List.of(), false);
