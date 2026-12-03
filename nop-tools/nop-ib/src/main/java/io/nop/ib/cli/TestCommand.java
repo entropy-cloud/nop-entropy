@@ -138,7 +138,8 @@ public final class TestCommand {
                 boolean allowPartial, boolean json, PrintWriter out, PrintWriter err, RunLog log);
     }
 
-    static CompileFn compileFn = CompileCommand::runCompile;
+    static final CompileFn DEFAULT_COMPILE_FN = CompileCommand::runCompile;
+    static CompileFn compileFn = DEFAULT_COMPILE_FN;
 
     static List<String> configuredResetters(IbEngine engine) {
         return TestConfig.load(engine, null).resetters;
@@ -151,7 +152,7 @@ public final class TestCommand {
                            PrintWriter out, PrintWriter err) {
         return test(engine, paths, plModules, explicitClasses, allowPartial, json,
                 includeCompile, onFallback, rerunFailed, runner, useCache, forceRun, noCompile,
-                0, out, err);
+                false, 0, out, err);
     }
 
     /**
@@ -163,12 +164,22 @@ public final class TestCommand {
                            boolean includeCompile, String onFallback, boolean rerunFailed,
                            String runner, boolean useCache, boolean forceRun, boolean noCompile,
                            int budgetOverride, PrintWriter out, PrintWriter err) {
+        return test(engine, paths, plModules, explicitClasses, allowPartial, json,
+                includeCompile, onFallback, rerunFailed, runner, useCache, forceRun, noCompile,
+                false, budgetOverride, out, err);
+    }
+
+    public static int test(IbEngine engine, List<String> paths, String plModules,
+                           List<String> explicitClasses, boolean allowPartial, boolean json,
+                           boolean includeCompile, String onFallback, boolean rerunFailed,
+                           String runner, boolean useCache, boolean forceRun, boolean noCompile,
+                           boolean failFast, int budgetOverride, PrintWriter out, PrintWriter err) {
         RunLog log = RunLog.start(engine.getRepoRoot(), includeCompile ? "check" : "test");
         TestCacheStore cache = useCache ? new TestCacheStore(engine) : null;
         try {
             int code = runTest(engine, paths, plModules, explicitClasses, allowPartial, json,
                     includeCompile, onFallback, rerunFailed, runner, cache, forceRun, noCompile,
-                    budgetOverride, out, err, log);
+                    failFast, budgetOverride, out, err, log);
             if (cache != null)
                 cache.save();
             log.exitCode(code);
@@ -184,17 +195,33 @@ public final class TestCommand {
                        boolean includeCompile, String onFallback, boolean rerunFailed,
                        String runner, TestCacheStore cache, boolean forceRun, boolean noCompile,
                        int budgetOverride, PrintWriter out, PrintWriter err, RunLog log) {
+        return runTest(engine, paths, plModules, explicitClasses, allowPartial, json,
+                includeCompile, onFallback, rerunFailed, runner, cache, forceRun, noCompile,
+                false, budgetOverride, out, err, log);
+    }
+
+    static int runTest(IbEngine engine, List<String> paths, String plModules,
+                       List<String> explicitClasses, boolean allowPartial, boolean json,
+                       boolean includeCompile, String onFallback, boolean rerunFailed,
+                       String runner, TestCacheStore cache, boolean forceRun, boolean noCompile,
+                       boolean failFast, int budgetOverride, PrintWriter out, PrintWriter err, RunLog log) {
         IbModel model = engine.model();
+        // A previous compile may have updated only part of its products/indexes.
+        // Even when the source snapshot is clean, that state needs recovery.
+        boolean pendingRecovery = !Files.notExists(engine.getRepoRoot().resolve(".nop-ib")
+                .resolve("pending-compile-impact.json"));
         // design 12 §2.2: dispatch selection stays the caller's paths; the default
         // (bare) change set is ib's own snapshot dirty set — no git dependency.
         // Deleted paths are included so the compile pass performs the I4 sweep.
         List<String> changed;
+        io.nop.ib.engine.SourceSnapshot bareSnapshot = null;
         if (paths != null && !paths.isEmpty()) {
             changed = paths;
         } else if (plModules != null) {
             changed = List.of();
         } else {
             io.nop.ib.engine.SourceSnapshot snapshot = new io.nop.ib.engine.SourceSnapshot(engine);
+            bareSnapshot = snapshot;
             List<String> moduleIds = new ArrayList<>();
             for (IbModule m : model.getModules())
                 moduleIds.add(m.getArtifactId());
@@ -202,16 +229,6 @@ public final class TestCommand {
             changed = new ArrayList<>();
             changed.addAll(scan.dirtyFiles());
             changed.addAll(scan.deletedFiles());
-            // review m8 (adjudicated accepted cost): runCompile rescans this scope,
-            // but the second pass is stat-prefilter-only (zero content IO) — the
-            // scan results cannot be handed over without widening runCompile's API;
-            // revisit only if a profile shows the walk itself matters
-            // review m9 + review-round Blocker: persist ONLY pure stat refreshes
-            // (no content-dirty, no deletions) — persisting dirty entries before
-            // the pre-compile would break the success-path survival contract
-            // (design 12 §2.4): a failed compile would leave the snapshot claiming
-            // clean files and the next bare run would skip compile on stale
-            // bytecode. Dirty/deletion convergence stays owned by runCompile.
             if (scan.dirtyFiles().isEmpty() && scan.deletedFiles().isEmpty())
                 snapshot.save();
         }
@@ -242,6 +259,12 @@ public final class TestCommand {
         // BEFORE any --cache fingerprint is computed, so fingerprints see the fresh
         // compile-product hashes.
         boolean preCompile = includeCompile || !noCompile; // check always compiles
+        if (!preCompile && pendingRecovery) {
+            String reason = "pending compile recovery cannot be bypassed with --no-compile";
+            out.println(json ? JsonOut.write(Map.of("ok", false, "reason", reason)) : reason);
+            log.line(reason);
+            return Commands.EXIT_FAILED;
+        }
         if (preCompile) {
             String compilePl = plModules;
             if (compilePl == null && !explicitClasses.isEmpty()) {
@@ -260,9 +283,25 @@ public final class TestCommand {
                 if (!ids.isEmpty())
                     compilePl = String.join(",", ids);
             }
-            if (compilePl == null && changed.isEmpty() && explicitClasses.isEmpty()) {
+            if (compilePl == null && changed.isEmpty() && explicitClasses.isEmpty() && !pendingRecovery) {
                 String line = json ? JsonOut.write(Map.of("compiled", "skipped"))
                         : "[nop-ib] compile skipped: nothing changed in scope";
+                out.println(line);
+                log.line(line);
+            } else if (staleReason != null
+                    && !"fail".equals(onFallback)
+                    && !rerunFailed
+                    && explicitClasses.isEmpty()
+                    && !pendingRecovery
+                    && compileFn == DEFAULT_COMPILE_FN
+                    && (plModules == null || paths == null || paths.isEmpty())
+                    && allPlModulesWillRunMavenTest(engine, model, plModules)) {
+                // Plan 2601 G4e: avoid double Maven delegation (compile test-compile
+                // followed immediately by mvn test) when the subsequent dispatch
+                // unconditionally delegates to full Maven test lifecycle.
+                String line = json ? JsonOut.write(Map.of("compiled", true,
+                        "note", "delegated together with Maven test (model-stale)"))
+                        : "[nop-ib] pre-compile folded into Maven test delegation (model-stale)";
                 out.println(line);
                 log.line(line);
             } else {
@@ -270,6 +309,13 @@ public final class TestCommand {
                         compilePl, onFallback, allowPartial, json, out, err, log);
                 if (compileExit != Commands.EXIT_OK)
                     return compileExit; // zero fake green: a red compile blocks dispatch
+                if (pendingRecovery && !Files.notExists(engine.getRepoRoot().resolve(".nop-ib")
+                        .resolve("pending-compile-impact.json"))) {
+                    String reason = "pending compile recovery remains incomplete after pre-compile";
+                    out.println(json ? JsonOut.write(Map.of("ok", false, "reason", reason)) : reason);
+                    log.line(reason);
+                    return Commands.EXIT_FAILED;
+                }
                 String line = json ? JsonOut.write(Map.of("compiled", true))
                         : "[nop-ib] pre-compile ok";
                 out.println(line);
@@ -363,6 +409,9 @@ public final class TestCommand {
             fillPreBatched(engine, model, moduleIds, preBatched, json, out, log);
             java.util.concurrent.atomic.AtomicBoolean cancelled =
                     new java.util.concurrent.atomic.AtomicBoolean(false);
+            java.util.concurrent.atomic.AtomicBoolean stopEarly =
+                    new java.util.concurrent.atomic.AtomicBoolean(false);
+            List<String> unrunModules = java.util.Collections.synchronizedList(new ArrayList<>());
             java.util.List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
             // LPT start order (descending class count): the tail of a sweep is
             // owned by the longest module, so starting it first shortens the
@@ -377,6 +426,10 @@ public final class TestCommand {
                 futures.add(moduleTestPool.submit(() -> {
                     if (cancelled.get() || Thread.currentThread().isInterrupted())
                         return;
+                    if (failFast && stopEarly.get()) {
+                        unrunModules.add(moduleId);
+                        return;
+                    }
                     try {
                         workerPermits.acquire(want);
                     } catch (InterruptedException ie) {
@@ -386,17 +439,23 @@ public final class TestCommand {
                     try {
                         if (cancelled.get() || Thread.currentThread().isInterrupted())
                             return;
+                        if (failFast && stopEarly.get()) {
+                            unrunModules.add(moduleId);
+                            return;
+                        }
                         long t0 = System.currentTimeMillis();
                         TestRun batched = preBatched.get(moduleId);
                         TestRun run = batched != null ? batched
                                 : staleReason != null
                                 ? runMavenModuleTest(engine, module, json, out, err)
-                                : runModuleMaybeCached(engine, cache, forceRun, module,
-                                        null, runner, json, out, err, want);
+                                : runModuleMaybeCached(engine, pendingRecovery ? null : cache, forceRun, module,
+                                        null, runner, json, out, err, want, failFast);
                         if (batched == null && staleReason != null)
                             run.kind = "maven-module(model-stale)";
                         run.durationMs = System.currentTimeMillis() - t0;
                         runByModule.put(moduleId, run);
+                        if (failFast && run.exitCode != Commands.EXIT_OK)
+                            stopEarly.set(true);
                         report(engine, run, json, out, log);
                         reportProgress(engine, plTotal, plDone);
                     } finally {
@@ -408,15 +467,20 @@ public final class TestCommand {
             boolean interrupted = awaitFuturesCancellable(futures, cancelled, engine.getRepoRoot(), err);
             if (interrupted)
                 return Commands.EXIT_FAILED;
+            Set<String> unrunSet = new LinkedHashSet<>(unrunModules);
             for (String moduleId : moduleIds) {
                 TestRun run = runByModule.get(moduleId);
+                if (run == null && unrunSet.contains(moduleId))
+                    continue;
                 if (run != null && !"skipped".equals(run.kind))
                     recordLastFailed(engine, moduleId, run);
                 if (run == null || run.exitCode != Commands.EXIT_OK)
                     failures++;
             }
-            if (runByModule.values().stream().anyMatch(r -> r.exitCode == Commands.EXIT_LOCK_TIMEOUT))
-                return Commands.EXIT_LOCK_TIMEOUT;
+            if (!unrunSet.isEmpty())
+                emitFailFastModulesSummary(new ArrayList<>(unrunSet), json, out, log);
+            if (runByModule.values().stream().anyMatch(r -> r.exitCode == Commands.EXIT_MAVEN_TIMEOUT))
+                return Commands.EXIT_MAVEN_TIMEOUT;
             return failures == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
         }
 
@@ -453,6 +517,14 @@ public final class TestCommand {
         // plan scope: affected tests (the pre-compile above already ran for check
         // and default test — plan once over the refreshed unit indexes)
         PlanResult plan = engine.planner().plan(changed, staleReason, allowPartial);
+        if (pendingRecovery) {
+            // The marker is consumed by compile; the old change set cannot
+            // describe all recovered impacts. Do not select or cache narrowly.
+            plan.getSelectedTests().clear();
+            for (IbModule module : model.getModules())
+                plan.addFullTestModule(module.getArtifactId());
+            plan.warn("pending compile recovery: full reactor test scope, cache bypassed");
+        }
 
         // hard gate 1 (design 05 §十, wave6 audit F4): partial / wideImpact /
         // fallback reasons / plan warnings MUST be visible in the output, not
@@ -463,7 +535,7 @@ public final class TestCommand {
         // live here — AFTER the -pl branch's early return — making it dead code for
         // -pl scope and leaving the O(N × upstream) serial delegation intact on
         // that path. The fill is now a shared helper invoked from BOTH branches.
-        if (explicitClasses.isEmpty())
+        if (explicitClasses.isEmpty() && !(pendingRecovery && plan.requiresMavenFallback()))
             fillPreBatched(engine, model, plan.getFullTestModules(), preBatched, json, out, log);
 
         if (plan.requiresMavenFallback() && !preBatched.isEmpty()
@@ -493,7 +565,7 @@ public final class TestCommand {
             // guard (wave6 audit F7): an empty change set with a fallback
             // requirement used to crash on changed.get(0) — with nothing changed
             // there is nothing to select, so report the honest empty verdict
-            if (changed.isEmpty()) {
+            if (changed.isEmpty() && !pendingRecovery) {
                 out.println(json ? JsonOut.write(Map.of("ok", true, "tests",
                         Map.of("selected", 0, "run", 0, "failed", 0,
                                 "note", "fallback required but no changed paths")))
@@ -502,38 +574,31 @@ public final class TestCommand {
             }
             // fallback: module full tests via Maven (delegate compile+test to Maven)
             MavenFallback fallback = new MavenFallback(engine.getRepoRoot());
-            List<String> fallbackModules = plan.getCompileModules().isEmpty()
-                    ? List.of(CompileCommand.owningModuleOf(engine, model, changed.get(0)))
-                    : plan.getCompileModules();
+            List<String> fallbackModules;
+            boolean wholeReactorFallback = pendingRecovery;
+            if (pendingRecovery) {
+                fallbackModules = allReactorModuleIds(model);
+            } else if (!plan.getCompileModules().isEmpty()) {
+                fallbackModules = plan.getCompileModules();
+            } else {
+                fallbackModules = resolveChangedModules(model, changed);
+                if (fallbackModules.isEmpty()) {
+                    wholeReactorFallback = true;
+                    fallbackModules = allReactorModuleIds(model);
+                }
+            }
             StringBuilder mout = new StringBuilder();
             StringBuilder merr = new StringBuilder();
-            // 2026-11-20: -pl 选择器统一走 MavenFallback.plSelectors（:artifactId 形态，
-            // 裸名会被 Maven 解析为相对路径项目而报 do not exist）
-            // 2026-11-25: enable Maven parallel builds so the single reactor pass
-            // over the upstream chain is not serialized (the old serial -pl -am
-            // shape made N-module fallbacks slower than plain `mvn -T 1C test`)
-            int code = fallback.delegate("-pl " + MavenFallback.plSelectors(fallbackModules)
-                    + " -am test -q -T 1C", mout, merr);
-            // 2026-11-22 live audit: on failure the delegation output must ride
-            // in the JSON (see CompileCommand.outputTail) — exit 1 with no
-            // output left the agent unable to self-correct
+            String fallbackArgs = wholeReactorFallback ? "test -q -T 1C"
+                    : "-pl " + MavenFallback.plSelectors(fallbackModules) + " -am test -q -T 1C";
+            int code = fallback.delegate(fallbackArgs, mout, merr);
             TestRun run = new TestRun("maven-full", null);
             run.exitCode = SurefireBridge.exitCodeFromMaven(code);
-            // 2026-11-27 (coblab observation): a timed-out delegation must not
-            // publish surefire XML counts as an authoritative receipt — modules
-            // after the timeout never ran, and partial counts read as a false
-            // red/green ("run=28 failed=1" on exit 75). Inconclusive runs carry
-            // an explicit warning instead of a summary.
-            if (code == MavenFallback.EXIT_LOCK_TIMEOUT) {
+            if (code == MavenFallback.EXIT_MAVEN_TIMEOUT) {
                 run.warnings.add("delegation timed out after " + fallback.getTimeout().toSeconds()
                         + "s — partial surefire counts suppressed (not an authoritative receipt)");
             } else {
                 run.summary = extractSummaries(mout.toString());
-                // 2026-11-21: `-q` suppresses surefire's console summary lines, so
-                // console parsing yields run=0 even for real executions — parse the
-                // authoritative surefire XML reports instead when the console gave
-                // nothing (the defect that made service jobs report run=0 while
-                // surefire had actually run the suite)
                 if (run.summary.isEmpty()) {
                     int[] reported = surefireReportsSummary(model, fallbackModules);
                     if (reported != null)
@@ -541,9 +606,10 @@ public final class TestCommand {
                 }
             }
             run.output = mout.toString();
-            // plan 2583: delegation stderr (timeout notice) must reach the report
             if (merr.length() > 0)
                 run.warnings.add("maven delegation stderr: " + merr.toString().trim());
+            if (bareSnapshot != null && run.exitCode == Commands.EXIT_OK)
+                bareSnapshot.save();
             report(engine, run, json, out, log);
             return run.exitCode;
         }
@@ -614,13 +680,21 @@ public final class TestCommand {
             for (PlanTask t : entries)
                 if (t.done != null)
                     reportProgress(engine, planTotal, planDone);
+            // pending-recovery runs must stay uncached: the old change set cannot
+            // describe the recovered impact, so a cache hit would be a fake green.
+            List<String> unrunPlanModules = java.util.Collections.synchronizedList(new ArrayList<>());
             Map<PlanTask, TestRun> results = dispatchPlanTasks(engine, entries,
-                    workerBudget(budgetOverride), cache, forceRun, runner, json, out, err,
-                    planTotal, planDone);
+                    workerBudget(budgetOverride), pendingRecovery ? null : cache, forceRun, runner, json, out, err,
+                    planTotal, planDone, failFast, unrunPlanModules);
+            Set<String> unrunPlanSet = new LinkedHashSet<>(unrunPlanModules);
             // report in plan order (stable output regardless of completion order)
             for (PlanTask t : entries) {
                 TestRun run = t.done != null ? t.done : results.get(t);
                 if (run == null) {
+                    String modName = t.module != null ? t.module.getArtifactId()
+                            : (t.classes != null && !t.classes.isEmpty() ? t.classes.get(0) : null);
+                    if (modName != null && unrunPlanSet.contains(modName))
+                        continue; // explicitly stopped early by --fail-fast, not a crash
                     failures++; // task crashed: the dispatcher printed the cause
                     continue;
                 }
@@ -632,8 +706,10 @@ public final class TestCommand {
             }
         for (TestRun run : runs)
             report(engine, run, json, out, log);
-        if (runs.stream().anyMatch(r -> r.exitCode == Commands.EXIT_LOCK_TIMEOUT))
-            return Commands.EXIT_LOCK_TIMEOUT;
+        if (!unrunPlanSet.isEmpty())
+            emitFailFastModulesSummary(new ArrayList<>(unrunPlanSet), json, out, log);
+        if (runs.stream().anyMatch(r -> r.exitCode == Commands.EXIT_MAVEN_TIMEOUT))
+            return Commands.EXIT_MAVEN_TIMEOUT;
         return failures == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
     }
 
@@ -672,13 +748,36 @@ public final class TestCommand {
     }
 
     /** test seam: module execution inside the parallel dispatcher. */
+    @FunctionalInterface
     interface ModuleRunFn {
         TestRun run(IbEngine engine, TestCacheStore cache, boolean force, IbModule module,
                     List<String> classes, String runner, boolean json, PrintWriter out,
                     PrintWriter err, int workers);
+
+        default TestRun run(IbEngine engine, TestCacheStore cache, boolean force, IbModule module,
+                            List<String> classes, String runner, boolean json, PrintWriter out,
+                            PrintWriter err, int workers, boolean failFast) {
+            return run(engine, cache, force, module, classes, runner, json, out, err, workers);
+        }
     }
 
-    static ModuleRunFn moduleRunFn = TestCommand::runModuleMaybeCached;
+    static final ModuleRunFn DEFAULT_MODULE_RUN_FN = new ModuleRunFn() {
+        @Override
+        public TestRun run(IbEngine engine, TestCacheStore cache, boolean force, IbModule module,
+                           List<String> classes, String runner, boolean json, PrintWriter out,
+                           PrintWriter err, int workers) {
+            return runModuleMaybeCached(engine, cache, force, module, classes, runner, json, out, err, workers, false);
+        }
+
+        @Override
+        public TestRun run(IbEngine engine, TestCacheStore cache, boolean force, IbModule module,
+                           List<String> classes, String runner, boolean json, PrintWriter out,
+                           PrintWriter err, int workers, boolean failFast) {
+            return runModuleMaybeCached(engine, cache, force, module, classes, runner, json, out, err, workers, failFast);
+        }
+    };
+
+    static ModuleRunFn moduleRunFn = DEFAULT_MODULE_RUN_FN;
 
     /** LPT order: descending class count, ties keep plan order (stable). */
     static List<PlanTask> sortedForDispatch(List<PlanTask> pending) {
@@ -687,25 +786,23 @@ public final class TestCommand {
         return order;
     }
 
-    /**
-     * WR-D6 module-slot dispatch for the affected plan scope: every task runs on
-     * {@link #moduleTestPool} after taking a fair share
-     * {@code min(classCount, budget / min(tasks, MODULE_SLOTS))} of the shared
-     * worker-token budget (same shape as the {@code -pl} sweep, so a full sweep
-     * gives each module ~surefire forkCount=4 while a small slice gives each
-     * module budget/slots). Tokens are acquired from a FAIR semaphore: greedy
-     * grab-everything starved sibling modules (22s slice, design 06 §四).
-     * Submission is longest-processing-time first (descending class count) to
-     * shorten the sweep tail; callers keep the original order for reporting.
-     * Per-module Maven delegations hold no worker tokens (the process-wide
-     * {@code MAVEN_GATE} already serializes them).
-     */
     static Map<PlanTask, TestRun> dispatchPlanTasks(IbEngine engine, List<PlanTask> tasks,
                                                     int budget, TestCacheStore cache,
                                                     boolean force, String runner, boolean json,
                                                     PrintWriter out, PrintWriter err,
                                                     int progressTotal,
                                                     java.util.concurrent.atomic.AtomicInteger progressDone) {
+        return dispatchPlanTasks(engine, tasks, budget, cache, force, runner, json, out, err,
+                progressTotal, progressDone, false, null);
+    }
+
+    static Map<PlanTask, TestRun> dispatchPlanTasks(IbEngine engine, List<PlanTask> tasks,
+                                                    int budget, TestCacheStore cache,
+                                                    boolean force, String runner, boolean json,
+                                                    PrintWriter out, PrintWriter err,
+                                                    int progressTotal,
+                                                    java.util.concurrent.atomic.AtomicInteger progressDone,
+                                                    boolean failFast, List<String> unrunModules) {
         Map<PlanTask, TestRun> results = new java.util.concurrent.ConcurrentHashMap<>();
         List<PlanTask> pending = new ArrayList<>();
         for (PlanTask t : tasks)
@@ -720,6 +817,8 @@ public final class TestCommand {
                 / Math.min(Math.max(pending.size(), 1), MODULE_SLOTS));
         java.util.concurrent.atomic.AtomicBoolean cancelled =
                 new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.util.concurrent.atomic.AtomicBoolean stopEarly =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
         List<PlanTask> dispatchOrder = sortedForDispatch(pending);
         List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
         for (PlanTask task : dispatchOrder) {
@@ -727,6 +826,10 @@ public final class TestCommand {
             futures.add(moduleTestPool.submit(() -> {
                 if (cancelled.get() || Thread.currentThread().isInterrupted())
                     return;
+                if (failFast && stopEarly.get()) {
+                    recordUnrunTask(task, unrunModules);
+                    return;
+                }
                 if (want > 0) {
                     try {
                         permits.acquire(want);
@@ -738,12 +841,19 @@ public final class TestCommand {
                 try {
                     if (cancelled.get() || Thread.currentThread().isInterrupted())
                         return;
+                    if (failFast && stopEarly.get()) {
+                        recordUnrunTask(task, unrunModules);
+                        return;
+                    }
                     TestRun run = task.maven
                             ? runMavenModuleTest(engine, task.module, json, out, err)
                             : moduleRunFn.run(engine, cache, force, task.module, task.classes,
-                                    runner, json, out, err, want);
+                                    runner, json, out, err, want, failFast);
                     results.put(task, run);
-                    reportProgress(engine, progressTotal, progressDone);
+                    if (failFast && run.exitCode != Commands.EXIT_OK)
+                        stopEarly.set(true);
+                    if (engine != null)
+                        reportProgress(engine, progressTotal, progressDone);
                 } finally {
                     if (want > 0)
                         permits.release(want);
@@ -752,6 +862,62 @@ public final class TestCommand {
         }
         awaitFuturesCancellable(futures, cancelled, engine != null ? engine.getRepoRoot() : null, err);
         return results;
+    }
+
+    private static void recordUnrunTask(PlanTask task, List<String> unrunModules) {
+        if (unrunModules == null)
+            return;
+        String name = task.module != null ? task.module.getArtifactId()
+                : (task.classes != null && !task.classes.isEmpty() ? task.classes.get(0) : "unknown");
+        unrunModules.add(name);
+    }
+
+    private static void emitFailFastModulesSummary(List<String> unrunModules, boolean json,
+                                                   PrintWriter out, RunLog log) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("ok", false);
+        m.put("partial", true);
+        m.put("failFast", true);
+        m.put("unrunModules", unrunModules);
+        String line = json ? JsonOut.write(m)
+                : "[nop-ib] fail-fast stopped early: skipped modules " + unrunModules;
+        out.println(line);
+        if (log != null)
+            log.line(line);
+    }
+
+    static boolean allPlModulesWillRunMavenTest(IbEngine engine, IbModel model, String plModules) {
+        if (plModules == null)
+            return true;
+        for (String raw : plModules.split(",")) {
+            String id = raw.trim();
+            if (id.startsWith(":"))
+                id = id.substring(1);
+            IbModule m = model.module(id);
+            if (m == null || "true".equals(m.getSurefireSkipTests()))
+                return false;
+            if (m.getTestSourceDir() == null
+                    || !Files.isDirectory(engine.getRepoRoot().resolve(m.getTestSourceDir())))
+                return false;
+        }
+        return true;
+    }
+
+    static List<String> resolveChangedModules(IbModel model, List<String> changed) {
+        Set<String> ids = new LinkedHashSet<>();
+        for (String p : changed) {
+            if (p == null)
+                continue;
+            String norm = p.replace('\\', '/');
+            IbModule m = model.moduleForPath(norm);
+            if (m != null)
+                ids.add(m.getArtifactId());
+        }
+        return new ArrayList<>(ids);
+    }
+
+    private static List<String> allReactorModuleIds(IbModel model) {
+        return model.getModules().stream().map(IbModule::getArtifactId).toList();
     }
 
     /**
@@ -814,8 +980,16 @@ public final class TestCommand {
                                         IbModule module, List<String> classes, String runner,
                                         boolean json, PrintWriter out, PrintWriter err,
                                         int workers) {
+        return runModuleMaybeCached(engine, cache, force, module, classes, runner, json, out, err,
+                workers, false);
+    }
+
+    static TestRun runModuleMaybeCached(IbEngine engine, TestCacheStore cache, boolean force,
+                                        IbModule module, List<String> classes, String runner,
+                                        boolean json, PrintWriter out, PrintWriter err,
+                                        int workers, boolean failFast) {
         if (cache == null || force)
-            return runModuleTests(engine, module, classes, runner, json, out, err, workers);
+            return runModuleTests(engine, module, classes, runner, json, out, err, workers, failFast);
         String cacheKey = TestCacheStore.cacheKey(module.getArtifactId(), classes);
         String fp = cache.fingerprint(engine, module, classes);
         Map<String, Object> hit = cache.hit(cacheKey, fp);
@@ -828,9 +1002,9 @@ public final class TestCommand {
                     + "use --force to re-execute");
             return run;
         }
-        TestRun run = runModuleTests(engine, module, classes, runner, json, out, err, workers);
+        TestRun run = runModuleTests(engine, module, classes, runner, json, out, err, workers, failFast);
         if ("junit-fork".equals(run.kind)) {
-            if (run.exitCode == Commands.EXIT_OK) {
+            if (!run.partial && run.exitCode == Commands.EXIT_OK) {
                 int t = 0, f = 0, e = 0, sk = 0;
                 for (int[] s : run.summary) {
                     t += s[0];
@@ -843,7 +1017,7 @@ public final class TestCommand {
                         ? fp : cache.fingerprint(engine, module, classes);
                 cache.record(cacheKey, recordFp, 0, t, f, e, sk);
             } else {
-                cache.record(cacheKey, fp, run.exitCode, 0, 0, 0, 0);
+                cache.record(cacheKey, fp, run.partial ? Commands.EXIT_FAILED : run.exitCode, 0, 0, 0, 0);
             }
         }
         return run;
@@ -926,11 +1100,22 @@ public final class TestCommand {
     static TestRun runModuleTests(IbEngine engine, IbModule module, List<String> classes,
                                   String runner, boolean json, PrintWriter out, PrintWriter err,
                                   int workerCount) {
+        return runModuleTests(engine, module, classes, runner, json, out, err, workerCount, false);
+    }
+
+    static TestRun runModuleTests(IbEngine engine, IbModule module, List<String> classes,
+                                  String runner, boolean json, PrintWriter out, PrintWriter err,
+                                  int workerCount, boolean failFast) {
         TestConfig cfg = TestConfig.load(engine, err);
         List<String> warnings = new ArrayList<>(cfg.warnings);
         workerCount = Math.min(workerCount, cfg.workerBudgetCap);
         if (!"junit".equals(runner))
             return runSurefire(engine, module, classes, json, out, err);
+        if (!io.nop.ib.scope.ScopePlanner.hasStandardSourceRoots(module)) {
+            TestRun run = runSurefire(engine, module, classes, json, out, err);
+            run.kind = "surefire(custom-source-roots)";
+            return run;
+        }
         // model-facts gate (wave6 6A-2): surefire config dimensions the fork
         // engine cannot faithfully replicate (non-default workingDirectory,
         // additionalClasspathDependencies, repo-internal classpath elements)
@@ -1021,7 +1206,7 @@ public final class TestCommand {
             pool = new io.nop.ib.junit.JUnitWorkerPool(
                     engine.model(), module, cp, resetters, workerCount,
                     cfg.workerMaxClasses, cfg.forkTimeoutMs);
-            fork = pool.run(classes);
+            fork = pool.run(classes, failFast);
         } catch (NopIbException e) {
             // worker setup unsatisfiable (e.g. no JUnit engine on the classpath —
             // JUnit4-only module): explicit surefire fallback, not a doomed fork
@@ -1050,31 +1235,36 @@ public final class TestCommand {
         // classes into one fresh fork here would reintroduce the heap accumulation
         // that the isolation was chosen to avoid.
         boolean perClassIsolation = cfg.workerMaxClasses == 1;
-        if (!perClassIsolation && fork.exitCode() == 1 && classes != null && !classes.isEmpty()) {
+        boolean stoppedEarly = Boolean.TRUE.equals(fork.summary().get("partial"));
+        if (stoppedEarly) {
+            forkWarnings.add("fail-fast stopped early: differential rerun skipped (partial)");
+        }
+        if (!perClassIsolation && !stoppedEarly && fork.exitCode() == 1 && classes != null && !classes.isEmpty()) {
             long rerunCap = Long.getLong("nop.ib.moduleRerunTimeoutSeconds", 1800);
-            if ("failed-only".equals(System.getProperty("nop.ib.moduleRerunMode"))
+            if ("failed-only".equals(cfg.moduleRerunMode)
                     && failedClassesOf(fork.summary()) != null) {
                 List<String> failedSubset = failedClassesOf(fork.summary());
-                debug("rerun E1 failed-only subset, classes="
+                debug("rerun failed-only subset, classes="
                         + failedSubset.size() + " cap=" + rerunCap);
                 long t0 = System.currentTimeMillis();
                 JUnitForkExecutor.ForkResult subset = executor.execute(
-                        module, cp, failedSubset, java.time.Duration.ofSeconds(rerunCap));
+                        module, cp, failedSubset, java.time.Duration.ofSeconds(rerunCap), "rerun");
                 long subsetMs = System.currentTimeMillis() - t0;
-                forkWarnings.add("E1 failed-only rerun: subset=" + failedSubset.size()
-                        + " classes, " + subsetMs + "ms, exit=" + subset.exitCode()
-                        + " (full fresh fork still governs the verdict)");
+                forkWarnings.add("failed-only rerun: subset=" + failedSubset.size()
+                        + " classes, " + subsetMs + "ms, exit=" + subset.exitCode());
                 if (subset.exitCode() != 0) {
-                    forkWarnings.add("E1: subset reproduces failures -> genuine, full rerun skipped "
-                            + "(saving=" + subsetMs + "ms)");
+                    forkWarnings.add("failed-only: subset reproduces failures -> genuine, full rerun skipped");
                     forkWarnings.addAll(subset.warnings());
-                    fork = new JUnitForkExecutor.ForkResult(1, fork.summary(), fork.warnings());
+                    Map<String, Object> mergedSummary = new LinkedHashMap<>(fork.summary());
+                    if (subset.summary().get("forkLog") != null)
+                        mergedSummary.put("forkLog", subset.summary().get("forkLog"));
+                    fork = new JUnitForkExecutor.ForkResult(1, mergedSummary, fork.warnings());
                 } else {
-                    debug("rerun E1 subset PASSED, executing full fresh fork (fail-safe)");
+                    debug("rerun failed-only subset PASSED, executing full fresh fork (fail-safe)");
                     JUnitForkExecutor.ForkResult fresh = executeRerun(
                             executor, module, cp, classes, rerunCap, cfg.batchSize, forkWarnings);
-                    forkWarnings.add("E1 divergence probe: subset passed but full fork exit="
-                            + fresh.exitCode() + " (divergence=" + (fresh.exitCode() == 0 ? "0" : "1") + ")");
+                    forkWarnings.add("failed-only divergence probe: subset passed, full fork exit="
+                            + fresh.exitCode());
                     forkWarnings.addAll(fresh.warnings());
                     fork = fresh;
                 }
@@ -1141,60 +1331,106 @@ public final class TestCommand {
             run.warnings.add("fork crashed without result document (exit " + fork.exitCode() + ")");
         if (Boolean.TRUE.equals(summary.get("poolAborted")))
             run.warnings.add("worker pool aborted: see earlier pool warning; module verdict FAILED");
-        Object failedList = summary.get("failed");
-        if (failedList instanceof Iterable<?> iter) {
-            StringBuilder sb = new StringBuilder();
+        run.partial = Boolean.TRUE.equals(summary.get("partial"));
+        run.failFast = Boolean.TRUE.equals(summary.get("failFast"));
+        if (summary.get("unrunClasses") instanceof Iterable<?> iter) {
             for (Object o : iter)
-                sb.append(o).append('\n');
-            run.output = sb.toString();
+                run.unrunClasses.add(String.valueOf(o));
         }
+        if (summary.get("forkLog") != null)
+            run.forkLog = String.valueOf(summary.get("forkLog"));
+        appendFailedEntries(run, summary);
         if (fork.exitCode() == 2 && !summary.isEmpty()) {
-            // missing classes: one test-compile retry via Maven
+            // missing classes: one test-compile retry via Maven, then re-execute ONLY missingClasses
             io.nop.ib.compile.MavenFallback fallback =
                     new io.nop.ib.compile.MavenFallback(engine.getRepoRoot());
             StringBuilder mout = new StringBuilder();
             int code = fallback.delegate("-pl :" + module.getArtifactId() + " test-compile -q",
                     mout, new StringBuilder());
             if (code == 0) {
-                fork = executor.execute(module, cp, classes == null ? List.of() : classes);
+                List<String> missing = missingClassesOf(summary);
+                boolean partialRetry = !missing.isEmpty()
+                        && classes != null && missing.size() < classes.size();
+                List<String> retryTargets = partialRetry ? missing : (classes == null ? List.of() : classes);
+                fork = executor.execute(module, cp, retryTargets);
                 Map<String, Object> s2 = fork.summary();
-                // wave6 audits F2/A-3: the retry fork's own exit semantics govern —
-                // the old `f2 > 0 ? FAILED : OK` reported EXIT_OK for a retry that
-                // executed ZERO tests (still-missing classes, crashed fork) — a
-                // fake green. exit 2 again = classes still missing -> FAILED with
-                // the missing list; -3 = setup unusable -> surefire fallback.
                 if (fork.exitCode() == -3 || s2.isEmpty()) {
                     TestRun fb = runSurefire(engine, module, classes, json, out, err);
                     fb.kind = "surefire(missing-class-retry-unusable)";
                     fb.warnings.addAll(warnings);
                     return fb;
                 }
-                run.summary.clear();
-                int t2 = numOf(s2.get("tests"));
-                int f2 = numOf(s2.get("failures"));
-                int sk2 = numOf(s2.get("skipped"));
-                run.summary.add(new int[]{t2, f2, 0, sk2});
-                if (fork.exitCode() == 2) {
-                    run.warnings.addAll(warnings);
-                    run.warnings.add("missing classes persist after Maven test-compile retry: "
-                            + (s2.get("missingClasses") != null ? s2.get("missingClasses") : "unknown"));
-                    run.exitCode = Commands.EXIT_FAILED;
-                    return run;
-                }
-                run.warnings.addAll(warnings);
-                run.exitCode = fork.exitCode() == 0 && t2 > 0
-                        ? Commands.EXIT_OK : Commands.EXIT_FAILED;
+                mergeExit2Retry(run, tests, failed, skipped, partialRetry, fork, warnings);
                 return run;
             }
-            // compile retry itself failed: the selected classes cannot be built —
-            // the run is FAILED, not silently green (wave6 audit A-3)
             run.warnings.addAll(warnings);
             run.warnings.add("missing-class Maven test-compile retry failed (exit " + code + ")");
             run.exitCode = Commands.EXIT_FAILED;
             return run;
         }
-        run.exitCode = fork.exitCode() == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
+        run.exitCode = fork.exitCode() == 0 && !run.partial ? Commands.EXIT_OK : Commands.EXIT_FAILED;
         return run;
+    }
+
+    static List<String> missingClassesOf(Map<String, Object> summary) {
+        Object raw = summary.get("missingClasses");
+        if (!(raw instanceof Iterable<?> iter))
+            return List.of();
+        List<String> out = new ArrayList<>();
+        for (Object o : iter) {
+            String s = String.valueOf(o).trim();
+            if (!s.isEmpty())
+                out.add(s);
+        }
+        return out;
+    }
+
+    static void appendFailedEntries(TestRun run, Map<String, Object> summary) {
+        Object failedList = summary.get("failed");
+        if (!(failedList instanceof Iterable<?> iter))
+            return;
+        StringBuilder sb = new StringBuilder(run.output == null ? "" : run.output);
+        for (Object o : iter) {
+            sb.append(o).append('\n');
+            if (o instanceof Map<?, ?> m) {
+                Map<String, String> entry = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> e : m.entrySet())
+                    entry.put(String.valueOf(e.getKey()), e.getValue() == null ? "" : String.valueOf(e.getValue()));
+                run.failedEntries.add(entry);
+            }
+        }
+        run.output = sb.toString();
+    }
+
+    static void mergeExit2Retry(TestRun run, int prevTests, int prevFailed, int prevSkipped,
+                                boolean partialRetry, JUnitForkExecutor.ForkResult retryFork,
+                                List<String> extraWarnings) {
+        Map<String, Object> s2 = retryFork.summary();
+        int t2 = numOf(s2.get("tests"));
+        int f2 = numOf(s2.get("failures"));
+        int sk2 = numOf(s2.get("skipped"));
+        int totalT = partialRetry ? prevTests + t2 : t2;
+        int totalF = partialRetry ? prevFailed + f2 : f2;
+        int totalSk = partialRetry ? prevSkipped + sk2 : sk2;
+        run.summary.clear();
+        run.summary.add(new int[]{totalT, totalF, 0, totalSk});
+        if (!partialRetry) {
+            run.failedEntries.clear();
+            run.output = "";
+        }
+        appendFailedEntries(run, s2);
+        if (s2.get("forkLog") != null)
+            run.forkLog = String.valueOf(s2.get("forkLog"));
+        if (extraWarnings != null)
+            run.warnings.addAll(extraWarnings);
+        if (retryFork.exitCode() == 2) {
+            run.warnings.add("missing classes persist after Maven test-compile retry: "
+                    + (s2.get("missingClasses") != null ? s2.get("missingClasses") : "unknown"));
+            run.exitCode = Commands.EXIT_FAILED;
+            return;
+        }
+        run.exitCode = (retryFork.exitCode() == 0 && totalF == 0 && totalT > 0)
+                ? Commands.EXIT_OK : Commands.EXIT_FAILED;
     }
 
     private static int numOf(Object v) {
@@ -1305,6 +1541,11 @@ public final class TestCommand {
         int exitCode = Commands.EXIT_OK;
         List<int[]> summary = new ArrayList<>();
         final List<String> warnings = new ArrayList<>();
+        final List<Map<String, String>> failedEntries = new ArrayList<>();
+        final List<String> unrunClasses = new ArrayList<>();
+        String forkLog;
+        boolean partial;
+        boolean failFast;
         String output = "";
         long durationMs;
 

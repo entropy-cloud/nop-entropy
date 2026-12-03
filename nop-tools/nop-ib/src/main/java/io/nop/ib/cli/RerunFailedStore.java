@@ -4,6 +4,7 @@ import io.nop.ib.engine.IbEngine;
 import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
 import io.nop.ib.model.IbModule;
+import io.nop.ib.util.AtomicFiles;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -58,10 +59,17 @@ final class RerunFailedStore {
                 List<String> failedClasses;
                 if ("junit-fork".equals(run.kind)) {
                     Set<String> set = new LinkedHashSet<>();
-                    for (String line : run.output.split("\n")) {
-                        Matcher fm = FAILED_CLASS_LINE.matcher(line);
-                        if (fm.find())
-                            set.add(fm.group(1));
+                    for (Map<String, String> entry : run.failedEntries) {
+                        String cls = entry.get("class");
+                        if (cls != null && !cls.isBlank())
+                            set.add(cls);
+                    }
+                    if (set.isEmpty()) {
+                        for (String line : run.output.split("\n")) {
+                            Matcher fm = FAILED_CLASS_LINE.matcher(line);
+                            if (fm.find())
+                                set.add(fm.group(1));
+                        }
                     }
                     failedClasses = new ArrayList<>(set);
                 } else {
@@ -116,14 +124,6 @@ final class RerunFailedStore {
     }
 
     private static void writeMapAtomic(Path stateFile, Map<String, Object> all) throws IOException {
-        Files.createDirectories(stateFile.getParent());
-        Path tmp = stateFile.resolveSibling(stateFile.getFileName() + ".tmp");
-        Files.writeString(tmp, JsonOut.write(all), StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-        try {
-            Files.move(tmp, stateFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException atomicUnsupported) {
-            Files.move(tmp, stateFile, StandardCopyOption.REPLACE_EXISTING);
-        }
+        AtomicFiles.writeString(stateFile, JsonOut.write(all));
     }
 }

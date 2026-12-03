@@ -56,6 +56,10 @@ public final class JUnitWorkerPool {
     }
 
     public JUnitForkExecutor.ForkResult run(List<String> classes) {
+        return run(classes, false);
+    }
+
+    public JUnitForkExecutor.ForkResult run(List<String> classes, boolean failFast) {
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("tests", 0);
         summary.put("failures", 0);
@@ -121,14 +125,25 @@ public final class JUnitWorkerPool {
         Object lock = new Object();
         java.util.concurrent.atomic.AtomicReference<Throwable> firstError =
                 new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean stopEarly =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        List<String> unrunClasses = java.util.Collections.synchronizedList(new ArrayList<>());
 
         for (String cls : classes) {
             futures.add(pool.submit(() -> {
                 if (firstError.get() != null)
                     return;
+                if (failFast && stopEarly.get()) {
+                    unrunClasses.add(cls);
+                    return;
+                }
                 // one self-heal retry on a fresh worker: transient spawn/EOF failures
                 // under concurrent JVM startup storms must not abort the module
                 for (int attempt = 0; attempt < 2; attempt++) {
+                    if (failFast && stopEarly.get()) {
+                        unrunClasses.add(cls);
+                        return;
+                    }
                     Worker w = null;
                     try {
                         w = idle.poll(5, TimeUnit.SECONDS);
@@ -178,6 +193,8 @@ public final class JUnitWorkerPool {
                             if (r.get("resetMs") instanceof Number n && n.longValue() > startupThreshold)
                                 degrade[0] = true;
                             results.put(cls, r);
+                            if (failFast && numOf(r.get("failures")) > 0)
+                                stopEarly.set(true);
                             if (Boolean.getBoolean("nop.ib.debugPerClass"))
                                 System.err.println("nop-ib debug: class " + cls
                                         + " tests=" + r.get("tests") + " failures="
@@ -209,6 +226,8 @@ public final class JUnitWorkerPool {
                             synchronized (lock) {
                                 results.put(cls, failSummary);
                             }
+                            if (failFast)
+                                stopEarly.set(true);
                         }
                     }
                 }
@@ -313,6 +332,12 @@ public final class JUnitWorkerPool {
         summary.put("slowest", slowest);
         if (resetSamples > 0)
             summary.put("avgResetMs", totalResetMs / resetSamples);
+        if (failFast && stopEarly.get() && !unrunClasses.isEmpty()) {
+            summary.put("partial", true);
+            summary.put("failFast", true);
+            summary.put("unrunClasses", new ArrayList<>(unrunClasses));
+            warnings.add("fail-fast stopped early: " + unrunClasses.size() + " class(es) not executed");
+        }
         int exit = failures > 0 ? 1 : 0;
         return new JUnitForkExecutor.ForkResult(exit, summary, warnings);
     }
@@ -699,7 +724,12 @@ public final class JUnitWorkerPool {
         // nop-ib.jar file itself — the runner lives in either container
         var pd = IbJUnitRunner.class.getProtectionDomain();
         if (pd.getCodeSource() != null && pd.getCodeSource().getLocation() != null) {
-            Path p = Path.of(pd.getCodeSource().getLocation().getPath());
+            Path p;
+            try {
+                p = Path.of(pd.getCodeSource().getLocation().toURI());
+            } catch (Exception ignored) {
+                p = Path.of(pd.getCodeSource().getLocation().getPath());
+            }
             if (Files.isDirectory(p) || Files.isRegularFile(p))
                 return p;
         }
@@ -714,7 +744,8 @@ public final class JUnitWorkerPool {
      *  the first digit (artifact ids may extend the prefix, junit-jupiter-API). */
     static String detectArtifactVersion(List<String> entries, String prefix) {
         for (String entry : entries) {
-            String name = entry.substring(entry.lastIndexOf('/') + 1);
+            int sep = Math.max(entry.lastIndexOf('/'), entry.lastIndexOf('\\'));
+            String name = sep >= 0 ? entry.substring(sep + 1) : entry;
             if (name.startsWith(prefix) && name.endsWith(".jar")) {
                 String rest = name.substring(prefix.length(), name.length() - ".jar".length());
                 int firstDigit = -1;

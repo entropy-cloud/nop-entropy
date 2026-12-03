@@ -21,6 +21,187 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TestCrossModuleAbiImpact {
     @Test
+    void mavenAmDuringPropagationCannotHideNewUpstreamAbiChange(@TempDir Path repo) throws Exception {
+        List<String> names = List.of("trigger", "side", "middle", "consumer");
+        List<String> types = List.of("Trigger", "Side", "Middle", "Consumer");
+        List<String> bodies = List.of(
+                "public class Trigger { }",
+                "public class Side { public int value() { return 1; } }",
+                "public class Middle { public Trigger trigger; public Side side; }",
+                "public class Consumer { public int get(Side side) { return side.value(); } }");
+        List<Path> outputs = new java.util.ArrayList<>();
+        List<Path> sources = new java.util.ArrayList<>();
+        var compiler = ToolProvider.getSystemJavaCompiler();
+        for (int i = 0; i < names.size(); i++) {
+            Path source = repo.resolve(names.get(i) + "/src/main/java/example/" + types.get(i) + ".java");
+            Path output = repo.resolve(names.get(i) + "/target/classes");
+            Files.createDirectories(source.getParent());
+            Files.createDirectories(output);
+            Files.writeString(source, "package example; " + bodies.get(i));
+            List<String> args = new java.util.ArrayList<>();
+            if (!outputs.isEmpty())
+                args.addAll(List.of("-cp", String.join(java.io.File.pathSeparator,
+                        outputs.stream().map(Path::toString).toList())));
+            args.addAll(List.of("-d", output.toString(), source.toString()));
+            assertEquals(0, compiler.run(null, null, null, args.toArray(String[]::new)));
+            sources.add(source);
+            outputs.add(output);
+        }
+        Files.writeString(repo.resolve("middle/pom.xml"), "<project><!-- generated-sources --></project>");
+        IbModel model = new IbModel();
+        model.setRepoRoot(repo.toString());
+        model.setLocalRepo(repo.resolve("local-repo").toString());
+        for (String name : names)
+            model.addModule(Fixture.module(name));
+        for (String dependency : List.of("trigger", "side"))
+            model.module("middle").getDependencies().add(IbModule.DepEdge.fromMap(
+                    Map.of("ga", "example:" + dependency, "scope", "compile")));
+        model.module("consumer").getDependencies().add(IbModule.DepEdge.fromMap(
+                Map.of("ga", "example:side", "scope", "compile")));
+        UnitIndexStore store = new UnitIndexStore(repo);
+        UnitIndexer indexer = new UnitIndexer();
+        for (int i = 0; i < names.size(); i++)
+            store.save(indexer.scan(names.get(i), List.of(outputs.get(i)), repo.resolve(names.get(i))));
+        Files.writeString(sources.get(0), "package example; public class Trigger { public void added() { } }");
+        Files.writeString(sources.get(1), "package example; public class Side { }");
+
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        Path fakeMaven = repo.resolve(windows ? "fake-maven.cmd" : "fake-maven.sh");
+        Path javac = Path.of(System.getProperty("java.home"), "bin", windows ? "javac.exe" : "javac");
+        String compileSide = "\"" + javac + "\" -d \"" + outputs.get(1) + "\" \"" + sources.get(1) + "\"";
+        String cp = outputs.get(0) + java.io.File.pathSeparator + outputs.get(1);
+        String compileMiddle = "\"" + javac + "\" -cp \"" + cp + "\" -d \"" + outputs.get(2)
+                + "\" \"" + sources.get(2) + "\"";
+        Files.writeString(fakeMaven, windows ? "@echo off\r\n" + compileSide + "\r\n" + compileMiddle
+                + "\r\nexit /b %errorlevel%\r\n" : "#!/bin/sh\n" + compileSide + "\n" + compileMiddle + "\n");
+        if (!windows)
+            assertTrue(fakeMaven.toFile().setExecutable(true));
+        String oldMaven = System.getProperty("nop.ib.maven");
+        try {
+            System.setProperty("nop.ib.maven", fakeMaven.toString());
+            PlanResult plan = new PlanResult();
+            plan.setCompileModules(List.of("trigger", "middle"));
+            plan.getCompileFiles().put("trigger", List.of("trigger/src/main/java/example/Trigger.java"));
+            IncrementalCompileExecutor.CompileOutcome outcome = new IncrementalCompileExecutor(model, store).compile(plan);
+
+            assertFalse(outcome.isSuccess(),
+                    "Maven -am during propagation must not silently miss newly changed upstream ABI");
+            IncrementalCompileExecutor retry = new IncrementalCompileExecutor(model, store);
+            assertFalse(retry.compile(plan).isSuccess(),
+                    "a fresh retry must not forget the newly changed upstream ABI after the failed run");
+        } finally {
+            if (oldMaven == null)
+                System.clearProperty("nop.ib.maven");
+            else
+                System.setProperty("nop.ib.maven", oldMaven);
+        }
+    }
+
+    @Test
+    void mavenAmUpstreamRebuildPropagatesToOtherConsumers(@TempDir Path repo) throws Exception {
+        List<String> names = List.of("api", "selected", "consumer");
+        List<String> types = List.of("Api", "Selected", "Consumer");
+        List<String> bodies = List.of(
+                "public class Api { public int value() { return 1; } }",
+                "public class Selected { public Api api; }",
+                "public class Consumer { public int get(Api api) { return api.value(); } }");
+        List<Path> outputs = new java.util.ArrayList<>();
+        List<Path> sources = new java.util.ArrayList<>();
+        var compiler = ToolProvider.getSystemJavaCompiler();
+        for (int i = 0; i < names.size(); i++) {
+            Path source = repo.resolve(names.get(i) + "/src/main/java/example/" + types.get(i) + ".java");
+            Path output = repo.resolve(names.get(i) + "/target/classes");
+            Files.createDirectories(source.getParent());
+            Files.createDirectories(output);
+            Files.writeString(source, "package example; " + bodies.get(i));
+            List<String> args = new java.util.ArrayList<>();
+            if (!outputs.isEmpty())
+                args.addAll(List.of("-cp", outputs.get(0).toString()));
+            args.addAll(List.of("-d", output.toString(), source.toString()));
+            assertEquals(0, compiler.run(null, null, null, args.toArray(String[]::new)));
+            sources.add(source);
+            outputs.add(output);
+        }
+        Files.writeString(repo.resolve("selected/pom.xml"), "<project><!-- generated-sources --></project>");
+        IbModel model = new IbModel();
+        model.setRepoRoot(repo.toString());
+        model.setLocalRepo(repo.resolve("local-repo").toString());
+        for (String name : names)
+            model.addModule(Fixture.module(name));
+        for (String name : List.of("selected", "consumer"))
+            model.module(name).getDependencies().add(IbModule.DepEdge.fromMap(
+                    Map.of("ga", "example:api", "scope", "compile")));
+        UnitIndexStore store = new UnitIndexStore(repo);
+        UnitIndexer indexer = new UnitIndexer();
+        for (int i = 0; i < names.size(); i++)
+            store.save(indexer.scan(names.get(i), List.of(outputs.get(i)), repo.resolve(names.get(i))));
+        Files.writeString(sources.get(0), "package example; public class Api { }");
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        Path fakeMaven = repo.resolve(windows ? "fake-maven.cmd" : "fake-maven.sh");
+        Path javac = Path.of(System.getProperty("java.home"), "bin", windows ? "javac.exe" : "javac");
+        String compileApi = "\"" + javac + "\" -d \"" + outputs.get(0) + "\" \"" + sources.get(0) + "\"";
+        String compileSelected = "\"" + javac + "\" -cp \"" + outputs.get(0) + "\" -d \""
+                + outputs.get(1) + "\" \"" + sources.get(1) + "\"";
+        Files.writeString(fakeMaven, windows ? "@echo off\r\n" + compileApi + "\r\n" + compileSelected
+                + "\r\nexit /b %errorlevel%\r\n" : "#!/bin/sh\n" + compileApi + "\n" + compileSelected + "\n");
+        if (!windows)
+            assertTrue(fakeMaven.toFile().setExecutable(true));
+        String oldMaven = System.getProperty("nop.ib.maven");
+        try {
+            System.setProperty("nop.ib.maven", fakeMaven.toString());
+            PlanResult plan = new PlanResult();
+            plan.setCompileModules(List.of("selected"));
+            plan.getCompileFiles().put("selected", List.of("selected/src/main/java/example/Selected.java"));
+            IncrementalCompileExecutor executor = new IncrementalCompileExecutor(model, store);
+            IncrementalCompileExecutor.CompileOutcome outcome = executor.compile(plan);
+
+            assertFalse(outcome.isSuccess(), "Maven -am upstream changes must reach other downstream modules");
+            assertTrue(executor.getDiagnostics().containsKey("consumer"), "consumer must be recompiled");
+        } finally {
+            if (oldMaven == null)
+                System.clearProperty("nop.ib.maven");
+            else
+                System.setProperty("nop.ib.maven", oldMaven);
+        }
+    }
+
+    @Test
+    void downstreamCompileReusesUpstreamMavenRebuild(@TempDir Path repo) throws Exception {
+        Fixture f = new Fixture(repo);
+        Files.writeString(repo.resolve("upstream/pom.xml"), "<project><!-- generated-sources --></project>");
+        Files.writeString(f.api, "package example; public class Api { public int value() { return 1; } public void added() { } }");
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        Path marker = repo.resolve("maven-calls.txt");
+        Path fakeMaven = repo.resolve(windows ? "fake-maven.cmd" : "fake-maven.sh");
+        Path javac = Path.of(System.getProperty("java.home"), "bin", windows ? "javac.exe" : "javac");
+        Path mainOutput = repo.resolve("upstream/target/classes");
+        Path testOutput = repo.resolve("upstream/target/test-classes");
+        String compileMain = "\"" + javac + "\" -d \"" + mainOutput + "\" \"" + f.api + "\"";
+        String compileTest = "\"" + javac + "\" -d \"" + testOutput + "\" \"" + f.test + "\"";
+        Files.writeString(fakeMaven, windows ? "@echo called>>\"" + marker + "\"\r\n" + compileMain
+                + "\r\n" + compileTest + "\r\nexit /b %errorlevel%\r\n"
+                : "#!/bin/sh\necho called >> '" + marker + "'\n" + compileMain + "\n" + compileTest + "\n");
+        if (!windows)
+            assertTrue(fakeMaven.toFile().setExecutable(true));
+        String oldMaven = System.getProperty("nop.ib.maven");
+        try {
+            System.setProperty("nop.ib.maven", fakeMaven.toString());
+            IncrementalCompileExecutor executor = f.executor();
+            IncrementalCompileExecutor.CompileOutcome outcome = executor.compile(f.plan(List.of(
+                    "upstream/src/main/java/example/Api.java", "upstream/src/test/java/example/Helper.java")));
+            assertTrue(outcome.isSuccess(), () -> executor.getDiagnostics().toString());
+            assertEquals(1, Files.readAllLines(marker).size(),
+                    "the dependent module must reuse the already rebuilt upstream products");
+            assertTrue(outcome.getCompiledModules().contains("downstream"));
+        } finally {
+            if (oldMaven == null)
+                System.clearProperty("nop.ib.maven");
+            else
+                System.setProperty("nop.ib.maven", oldMaven);
+        }
+    }
+
+    @Test
     void changedConstantRebuildsDownstreamInlinedConsumer(@TempDir Path repo) throws Exception {
         Fixture f = new Fixture(repo);
         Path consumer = repo.resolve("downstream/src/main/java/example/Consumer.java");

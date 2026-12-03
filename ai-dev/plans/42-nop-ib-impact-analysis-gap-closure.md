@@ -117,15 +117,22 @@ Targets: `IncrementalCompileExecutor.java`、`ScopePlanner.java`、对应用例
 - [x] 常量变化保守扩散：内联消费者按受影响模块范围保守重编并在 outcome 记录原因；job-24 的跨模块常量行为回归通过。
 - [x] 下游不动点传播：以完整反向模块闭包为候选，旧、新类图求有限反向闭包；job-23 的多跳和菱形回归及间接候选预测测试通过。
 - [x] 主/测试双通道 ABI 合并：`compileModule` 对同一模块多次调用时合并 ABI 集合；job-16 的主/测试双通道传播测试转绿。
-- [ ] 整模块及 Maven/codegen 回退重建均对比旧新 ABI 或保守传播；上游在重建后变化时重新处理受影响模块，不能丢弃传播。
-- [ ] 隔离 reactor 的 8190 job-2 对同一模块触发 3 次内部 Maven 重建，但顶层 `fallback.required=false`；须覆盖内部回退的显式反馈、`--on-fallback=fail` 与重复委托，并通过端到端与回归验证。
-- [ ] 任务钩子失败时只执行一次回退，保留任务记录；Maven 回退成功后不得继续执行同一轮快路径编译或额外任务，失败回退须保留非零退出码。
+- [x] Maven `-am` 重建后重扫其 reactor 上游并传播；job-53 红、job-54 绿。传播中再次出现新增上游 ABI 变化时显式失败，job-55 红、job-58 绿。
+- [x] 编译失败或中断后保留待恢复影响范围；普通同模块及传播期 Maven `-am` 失败重试在 job-57 红、job-58 绿，job-59 验证失败保留与成功清除状态。
+- [x] 测试入口不得因源码变更集为空而跳过待恢复编译；恢复后默认测试保守扩大范围并禁用缓存，待恢复状态不可用 `--no-compile` 绕过。`TestAutoCompileBeforeTest` job-60 红、job-61 9/9 通过。
+- [x] 内部回退显式报告并遵守 `--on-fallback=fail`；8190 新制品 job-1 返回 exit 2 且 `delegated:false`，job-2 仅一次委托并继续编译消费者；job-45/51 覆盖重复委托及上游变化后的必要重建。
+- [x] 任务钩子失败时只执行一次回退并保留任务记录；`TestTaskHookIntegration` 经 job-38 红、job-42 4/4 通过，覆盖成功终止、拒绝及超时退出码。
 - [x] Maven 重建后索引刷新失败须失效旧索引并显式失败；`TestPostMavenIndexFailure` 在 job-19 实测红、job-20 转绿并验证旧索引删除与失败传播。
 - [x] 主输出缺失时的完整性重建不得跳过同模块变更的测试源；`mainProductRebuildDoesNotSkipChangedTestSource` 在 job-13 实测红，job-14 实测转绿并验证产物行为。
 - [x] 完整性扫描中的失败重建不得被 `builtThisRun` 掩盖；`failedBootstrapCannotReportChangedModuleAsSuccessful` 在 job-34 红、job-35 转绿。
+- [x] 定向编译的完整性扫描不得让无关模块的回退要求阻断请求；`TestUnrelatedBootstrapFallback` 经 job-46 红、job-48 2/2 通过，覆盖无关模块与缺失上游重建。
+- [x] 受影响模块或其上游的资源对齐失败显式失败；无关模块失败在人类输出和 JSON 中均可见且不阻断定向构建。`TestResourceReconcileFailure` 经 job-64 红、job-66 3/3 通过；`TestHumanCompileLine` job-67 红、job-68 5/5 通过。
+- [x] 自定义 Maven 源目录暂时显式回退或失败，不再写错输出目录；job-69 红、job-71/72 的分区与派发守卫通过。完整索引、发现和实际派发仍由 Phase 3 承担。
 - [x] 无索引模块 fail-safe：缺少旧索引时保守重建受影响范围或显式失败；job-16 的旧索引缺失回归转绿。
-- [ ] 去重与幂等：仅在依赖状态未再次变化时跳过已编译源文件；依赖变化后允许必要的再次编译。
+- [x] 去重与幂等：Maven 重建仅在依赖未再次变化时复用；`TestDuplicateInternalFallback` job-45 3/3 覆盖不重复和上游变化后的必要重建，隔离服务验证重复委托降为一次。
 - [x] 修复失败反馈不一致：隔离 reactor 的 8190 job-5 返回 exit 1、`compile.success=false`，但 JSON 顶层 `ok=true`；`TestCompileFailureFeedback` 经 job-18 红、job-20 绿。
+- [x] 验证并修复计划级 Maven 回退失败时的顶层 JSON `ok`：`CompileCommand` 现按回退进程退出码写 `ok`（`code == 0`）；`TestCompileFailureFeedback` 的 exit 1 与 75 两个回归均通过（job-82 3/3）。
+- [x] 现有 Java 源码未被编译或委托时不得仅警告后返回成功；`TestCompilePlanEmptyDiagnostic` 的强化断言在 job-43 红、job-44 2/2 通过。
 - [x] 新增 focused 测试覆盖上述七项并断言实际产物/错误；job-16 的编译影响测试 7/7 通过。
 - [ ] 代码落地后重建模块、重启服务，记录二进制证据到日志。
 
@@ -148,6 +155,7 @@ Targets: `UnitIndexer.java`、`ClassInfo.java`、`UnitIndex.java`、`UnitIndexSt
 - [ ] DI/反射放宽：在单元索引中记录类级注解名；索引格式从 `"2"` 升到 `"3"`，`UnitIndexStore.load` 遇格式不匹配时**不读取旧格式**、按缺失处理（planner 据此不剪裁、后续编译重建），并在代码落地后经服务执行 `model index` 重建一次。`ScopePlanner` 对命中"动态装配/序列化/映射"标记集合的变更类，按 `05` §6.5 对变更模块及消费方执行全量测试；标记集合与判定语义写入 design。
 - [ ] 缓存选择敏感性：缓存指纹纳入"本次选择集"（选中测试类的有序列表或其稳定摘要；整模块用显式哨兵），记录与命中使用同一口径，旧条目因指纹不匹配自然失效。
 - [ ] 修复跨模块静态引用闭包或保守放宽，覆盖上游 A → 中间模块 B → 测试、方法体变化及 test-jar，并断言测试真实执行。
+- [ ] 覆盖自定义 Maven 测试源目录的索引、发现与真实派发；不支持的布局须明确回退，不能因路径猜测漏测。
 - [ ] 缓存纳入传递运行时依赖的行为内容与资源；依赖索引或必要事实缺失时禁止命中。覆盖上游方法体、资源变化和缺失索引的两跑回归。
 - [ ] 动态依赖安全边界：主源码变更（包括新增、删除、移除标记和方法体变化）时，对变更模块及 reactor 反向依赖闭包执行全量测试；模型或依赖闭包不可用时委托 Maven 或非零退出。旧、新索引均用于已删除或移除标记的判定，未经用户确认不得弱化此保守策略；增加无标记反射、字段/方法注解及跨模块消费者真实执行的回归。
 - [ ] 清理 `BenchCommand.java:3` 未使用 import；`GitChanges` 类保留。
@@ -170,6 +178,7 @@ Targets: `SourceSnapshot.java`、调用方、对应用例、`12-compile-scope-co
 
 - [ ] 快照格式升级；按模块或实际覆盖集合持久化成功校验时间，或到期执行全仓扫描。旧格式不得被当作干净状态读取。
 - [ ] 周期全量校验：配置键 `nop.ib.snapshot.verifyIntervalMs`，默认 `21600000`（6 小时），`0` 表示每次扫描均校验；局部扫描不能推迟其他模块校验，失败不能推进成功时间或消费强制标记，重启后保持状态。
+- [ ] 裸 `test/check` 的变更检测须覆盖主/测试资源、配置和测试数据的新增、修改、删除，而不仅是 Java；变更后触发资源同步及保守选测，失败或中断不得提前提交快照。以服务入口回归断言真实派发与资源内容。
 - [ ] 显式强制入口：`model refresh`（或等价维护命令）设置强制标记，使下一次扫描执行全量校验，不依赖定时器到期。
 - [ ] 订正 `12-compile-scope-consistency-design.md:49` 与 `:100` 的矛盾：修复后 `:100` 的钉在"强制/到期"条件下成立，文案改为有界窗口契约。
 - [ ] 新增 focused 测试：构造 length+mtime 均不变但内容变化的场景，断言"未到期且未强制 → 仍按 stat 判净；到期或强制 → 检出为脏"。

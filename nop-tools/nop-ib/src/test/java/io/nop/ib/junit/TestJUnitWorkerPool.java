@@ -44,6 +44,13 @@ class TestJUnitWorkerPool {
         }
     }
 
+    public static class FailFastBoom {
+        @Test
+        void boom() {
+            throw new AssertionError("expected fail-fast failure");
+        }
+    }
+
     private IbModel model(Path repo) {
         IbModel m = new IbModel();
         m.setRepoRoot(repo.toString());
@@ -90,5 +97,45 @@ class TestJUnitWorkerPool {
                 "hung class must be recorded as a failure: " + res.summary());
         assertTrue(((Number) res.summary().get("tests")).intValue() >= 1,
                 "sibling PassA must still execute despite HungProbe failing: " + res.summary());
+    }
+
+    /** Plan 2601 G4a: Windows backslash classpath paths resolve JUnit artifacts cleanly without suffix collisions. */
+    @Test
+    void windowsBackslashClasspathDetectsArtifactsAndPreventsSuffixCollision(@TempDir Path repo) {
+        List<String> winEntries = List.of(
+                "C:\\Users\\dev\\.m2\\repository\\org\\junit\\platform\\junit-platform-commons\\1.10.2\\junit-platform-commons-1.10.2.jar",
+                "C:\\Users\\dev\\.m2\\repository\\com\\evil\\my-junit-platform-launcher-1.10.2.jar",
+                "C:\\Users\\dev\\.m2\\repository\\org\\junit\\platform\\junit-platform-launcher\\1.10.2\\junit-platform-launcher-1.10.2.jar",
+                "C:\\Users\\dev\\.m2\\repository\\org\\mockito\\mockito-core\\5.11.0\\mockito-core-5.11.0.jar");
+        assertEquals("1.10.2", JUnitWorkerPool.detectPlatformVersion(winEntries));
+        assertEquals("1.10.2", JUnitForkExecutor.detectPlatformVersion(winEntries));
+
+        JUnitForkExecutor exec = new JUnitForkExecutor(model(repo));
+        Path located = exec.locateArtifactJar("org.junit.platform", "junit-platform-launcher",
+                "1.10.2", null, winEntries);
+        assertEquals(Path.of("C:\\Users\\dev\\.m2\\repository\\org\\junit\\platform\\junit-platform-launcher\\1.10.2\\junit-platform-launcher-1.10.2.jar"),
+                located, "exact filename boundary must avoid matching my-junit-platform-launcher");
+
+        String resolved = JUnitForkExecutor.resolveArgLineToken(
+                "-javaagent:${org.mockito:mockito-core:jar}", winEntries);
+        assertEquals("-javaagent:C:\\Users\\dev\\.m2\\repository\\org\\mockito\\mockito-core\\5.11.0\\mockito-core-5.11.0.jar",
+                resolved);
+    }
+
+    /** Plan 2601 G4c: --fail-fast stops dispatching remaining classes after first failure and reports partial=true. */
+    @Test
+    void failFastStopsAfterFirstFailureAndReportsUnrunClasses(@TempDir Path repo) {
+        IbModel m = model(repo);
+        JUnitWorkerPool pool = new JUnitWorkerPool(m, m.module("worker-probe"),
+                currentClasspath(), List.of(), 1, 10, 20_000L);
+        JUnitForkExecutor.ForkResult res = pool.run(
+                List.of(FailFastBoom.class.getName(), PassA.class.getName(), PassB.class.getName()), true);
+        assertEquals(1, res.exitCode(), "fail-fast with a failure must exit 1: " + res.summary());
+        assertEquals(Boolean.TRUE, res.summary().get("partial"), "stopped early must set partial=true");
+        assertEquals(Boolean.TRUE, res.summary().get("failFast"), "stopped early must set failFast=true");
+        @SuppressWarnings("unchecked")
+        List<String> unrun = (List<String>) res.summary().get("unrunClasses");
+        assertTrue(unrun != null && !unrun.isEmpty(),
+                "remaining classes must be reported in unrunClasses: " + res.summary());
     }
 }

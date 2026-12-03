@@ -23,9 +23,9 @@
 | 3 | [02-test-execution.md](02-test-execution.md) | Baseline 展开 | 每模块 fork 隔离 / cwd 硬约束 / classpath 定序与禁止跨模块合并 / 快照录制硬禁用 / 测试发现机制 / 三层超时 / 反馈契约 |
 | 4 | [03-alternatives-and-roi.md](03-alternatives-and-roi.md) | 决策依据 | 成本构成与负载敏感性实测 / 适用面与签名变更率 / 实现成本与收缩退路 / **替代方案逐项量化评估** / 可证伪的重启与收缩条件 |
 | 5 | [04-gradle-incremental-compilation-analysis.md](04-gradle-incremental-compilation-analysis.md) | 外部框架知识参考层（不承载决策） | Gradle 增量编译的分层实现：任务级 up-to-date / 输入归一化与 ABI hash / 构建缓存 / Java 选择性重编译（ASM 依赖分析、受影响闭包、事务化输出、分析数据持久化）/ VFS+文件监听+daemon；含正确性回退清单与 12 条可迁移要点（仅事实，不作裁定） |
-| 6 | [05-nop-ib-engine-design.md](05-nop-ib-engine-design.md) | Architecture Baseline（nop-ib 落地细化） | 引擎形态（一次性 CLI + `serve`，非 Maven 扩展）/ 构建事实只由 Maven 导出（`model.json`）/ 两级依赖分析（reactor 图粗筛 + 字节码类图细选）/ 编译与测试的传播判据差异 / `nop-javac` + `nop-bytecode` 复用 / classpath 目录物化与 `.mvn/build.lock` / 状态与对拍 / 命令面与 JSON 契约 / 正确性门与待裁决策（IB-G1..G6）；实施分期见 `ai-dev/backlog/nop-ib-roadmap.md` |
+| 6 | [05-nop-ib-engine-design.md](05-nop-ib-engine-design.md) | Architecture Baseline（nop-ib 落地细化） | 引擎形态（HTTP 服务 + stdio `serve` + CLI，非 Maven 扩展）/ 构建事实只由 Maven 导出（`model.json`）/ 两级依赖分析（reactor 图粗筛 + 字节码类图与多态边细选）/ 编译与测试传播判据 / `nop-javac` + `nop-bytecode` 复用 / classpath 目录物化与进程内并发 / 原子状态与测试缓存 / 命令面与精简 JSON 契约 / 正确性门与拒绝红线；实施分期见 `ai-dev/backlog/nop-ib-roadmap.md` |
 | 7 | [06-junit-worker-reuse-and-generalization-design.md](06-junit-worker-reuse-and-generalization-design.md) | Architecture Baseline（JUnit worker 复用与执行模型通用化） | 常驻 JUnit worker JVM 池（WR-D1..D6）/ `TestEnvironmentResetter` 复位 SPI / 污染检测与模块级差分重跑 / 模块槽位并行与公平工人令牌调度 / 对齐 Surefire 隔离语义 |
-| 8 | [07-service-mode-design.md](07-service-mode-design.md) | Architecture Baseline（nop-ib 服务化模式） | 无状态常驻构建服务：多项目 HTTP 接入（loopback）/ 同项目串行排队 / 跨项目全局 worker 预算（cores/2）/ 异步 job 模型；不改变 05 的正确性门与锁纪律 |
+| 8 | [07-service-mode-design.md](07-service-mode-design.md) | Architecture Baseline（nop-ib 服务化模式） | 无状态常驻构建服务：多项目 HTTP 接入（loopback）/ 同项目串行排队 / 跨项目全局 worker 预算（cores/2）/ 异步 job 模型；不改变 05 的正确性门与回退矩阵 |
 | 9 | [08-codegen-task-hooks-design.md](08-codegen-task-hooks-design.md) | Architecture Baseline（声明式代码生成任务钩子） | 项目自声明 `nop-ib.tasks.json`（根/模块分层可选）/ classpathScope 对齐 exec-maven-plugin / java+xscript 执行体（ib 不内嵌 XLang）/ before/after-compile 触发与输入输出指纹增量 / 临时文件落 target/ |
 | 10 | [09-async-job-api-design.md](09-async-job-api-design.md) | Architecture Baseline（异步 Job API） | 幂等 submit（clientRequestId）/ 长轮询与排队可见性字段 / 任务日志 / 运行中取消 / 进度上报；排队语义字段以 10 为准 |
 | 11 | [10-multi-agent-coordination-design.md](10-multi-agent-coordination-design.md) | Architecture Baseline（多 agent 协调与缓存利用） | 单项目串行 lane + 跨项目预算并行的裁定 / 排队者可见性契约（queueAheadIds/runningJobId/queueWaitMs；排队态绝不携带 progress·logTail）/ agent 行为规范（etiquette）/ 缓存三级成本阶梯与「pom 变更先 refresh」规范 / 拒绝的替代方案 |
@@ -55,6 +55,6 @@
 
 `nop-tools/nop-ib` 已作为全仓日常增量编译与测试服务落地：
 
-- **模块边界**：单模块 uber-jar（`nop-tools/nop-ib`），无 `-api` 子模块，不依赖 `nop-code-service`，永不进入发布模块 runtime classpath（IB-G1/IB-G5）
+- **模块边界**：单模块 uber-jar（`nop-tools/nop-ib`），无 `-api` 子模块，不依赖 `nop-code-service`，永不进入发布模块 runtime classpath
 - **使用契约**：平台使用规范以 `docs-for-ai/02-core-guides/incremental-build.md` 为唯一事实源；分发说明见 `nop-tools/nop-ib/bin/README.md`
 - **路线图**：阶段状态统一维护在 `ai-dev/backlog/nop-ib-roadmap.md`

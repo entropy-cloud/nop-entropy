@@ -17,7 +17,10 @@ import java.util.concurrent.TimeUnit;
  * {@code nop.ib.maven} > project mvnw > mvn from PATH.
  */
 public final class MavenFallback {
-    public static final int EXIT_LOCK_TIMEOUT = 75;
+    public static final int EXIT_MAVEN_TIMEOUT = 75;
+    /** @deprecated Use {@link #EXIT_MAVEN_TIMEOUT}. */
+    @Deprecated
+    public static final int EXIT_LOCK_TIMEOUT = EXIT_MAVEN_TIMEOUT;
 
     private final Path repoRoot;
     private final Duration timeout;

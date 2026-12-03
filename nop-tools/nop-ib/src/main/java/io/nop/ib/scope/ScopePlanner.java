@@ -202,6 +202,9 @@ public final class ScopePlanner {
             // so this test relies on changedModuleIds only: a module is compiled
             // precisely when its own sources changed.
             boolean inCompileScope = changedModuleIds.contains(moduleId);
+            if (module != null && !hasStandardSourceRoots(module))
+                plan.setFallbackReason("fallback-maven module " + moduleId
+                        + ": custom source roots require Maven until index and test discovery support them");
             if (module != null && module.isDepsUnresolved() && inCompileScope)
                 plan.setFallbackReason("fallback-maven module " + moduleId
                         + ": dependency facts unresolved at refresh (depsUnresolved)"
@@ -218,9 +221,7 @@ public final class ScopePlanner {
                         + ": compilerArgs not mirrorable by fast path (--add-modules etc.)"
                         + " — Maven fallback");
             if (module != null && module.isResourceFilteringUnsupported() && inCompileScope
-                    && (changes.hasAny(moduleId, ChangeClassifier.Kind.MAIN_RESOURCE)
-                    || changes.hasAny(moduleId, ChangeClassifier.Kind.TEST_RESOURCE)
-                    || changes.hasAny(moduleId, ChangeClassifier.Kind.CONFIG_RESOURCE)))
+                    && hasChangedResourceInModule(changedPaths, module))
                 plan.setFallbackReason("fallback-maven module " + moduleId
                         + ": Maven resource <filtering>true</filtering> not replicated by raw ResourceSync"
                         + " — Maven fallback");
@@ -282,7 +283,7 @@ public final class ScopePlanner {
             // the dispatch surface — classes Maven would not execute must not
             // enter the selected set (they fail standalone and poison modules)
             List<String> selected = io.nop.ib.junit.SurefireClassFilter.filter(
-                    selectTests(index, changedClasses), module);
+                    selectTests(moduleId, index, changedClasses), module);
             if (!selected.isEmpty())
                 plan.addSelectedTests(moduleId, selected);
         }
@@ -300,6 +301,27 @@ public final class ScopePlanner {
                     + "(--allow-partial overrides, exit code 6)");
         }
         return plan;
+    }
+
+    /** The current class index infers origins only for Maven's conventional roots. */
+    public static boolean hasStandardSourceRoots(IbModule module) {
+        String base = normalizeSourceRoot(module.getBasedir());
+        String prefix = base.isEmpty() ? "" : base + "/";
+        String main = normalizeSourceRoot(module.getSourceDir());
+        String test = normalizeSourceRoot(module.getTestSourceDir());
+        return (main.isEmpty() || main.equals(prefix + "src/main/java"))
+                && (test.isEmpty() || test.equals(prefix + "src/test/java"));
+    }
+
+    private static String normalizeSourceRoot(String path) {
+        if (path == null)
+            return "";
+        String normalized = path.replace('\\', '/');
+        while (normalized.startsWith("./"))
+            normalized = normalized.substring(2);
+        while (normalized.endsWith("/"))
+            normalized = normalized.substring(0, normalized.length() - 1);
+        return ".".equals(normalized) ? "" : normalized;
     }
 
     /** §6.5 widening: config resources, test data, model/template, test-source changes. */
@@ -331,16 +353,112 @@ public final class ScopePlanner {
         return false;
     }
 
+    private boolean hasChangedResourceInModule(List<String> changedPaths, IbModule module) {
+        if (changedPaths == null || changedPaths.isEmpty())
+            return false;
+        for (String raw : changedPaths) {
+            if (raw == null)
+                continue;
+            String norm = raw.replace('\\', '/');
+            if (inAny(norm, module.getResourceDirs()) || inAny(norm, module.getTestResourceDirs()))
+                return true;
+        }
+        return false;
+    }
+
     /** forward closure from test classes over the module's class graph. */
     List<String> selectTests(UnitIndex index, Set<String> changedClasses) {
+        return selectTests(index.getModuleArtifactId(), index, changedClasses);
+    }
+
+    /**
+     * Test selection over the module's class graph, augmented with polymorphic
+     * reactor supertype/interface edges (design 05 §6.4, test selection ONLY —
+     * never used for compile propagation). Covers IoC/DI tests that reference an
+     * interface or abstract base class while the implementation body changed.
+     */
+    List<String> selectTests(String moduleId, UnitIndex index, Set<String> changedClasses) {
         if (changedClasses.isEmpty())
             return List.of();
+        Set<String> effectiveChanged = expandPolymorphicTriggers(moduleId, index, changedClasses);
         List<String> selected = new ArrayList<>();
         for (ClassInfo test : index.testClasses()) {
-            if (forwardClosureHits(index, test, changedClasses))
+            if (forwardClosureHits(index, test, effectiveChanged))
                 selected.add(test.getClassName());
         }
         return selected;
+    }
+
+    /**
+     * Expands changed classes upward along {@code superName} and {@code interfaces}
+     * across the module and its transitive upstream reactor indexes (cycle-safe
+     * multi-hop BFS). Non-reactor JDK/third-party marker types (e.g. Serializable)
+     * are filtered out automatically; when an upstream reactor module lacks a unit
+     * index, non-JDK supertypes are conservatively included (fail-safe).
+     */
+    private Set<String> expandPolymorphicTriggers(String moduleId, UnitIndex ownIndex,
+                                                  Set<String> changedClasses) {
+        Map<String, ClassInfo> reactorTypes = new HashMap<>(ownIndex.getClasses());
+        boolean anyUpstreamIndexMissing = false;
+        if (moduleId != null && model != null) {
+            Set<String> visitedMods = new HashSet<>();
+            java.util.ArrayDeque<String> modQueue = new java.util.ArrayDeque<>();
+            visitedMods.add(moduleId);
+            modQueue.add(moduleId);
+            while (!modQueue.isEmpty()) {
+                IbModule cur = model.module(modQueue.removeFirst());
+                if (cur == null)
+                    continue;
+                for (IbModule.DepEdge edge : cur.getDependencies()) {
+                    for (IbModule up : model.modulesByGa(edge.getGa())) {
+                        String upId = up.getArtifactId();
+                        if (!visitedMods.add(upId))
+                            continue;
+                        modQueue.addLast(upId);
+                        UnitIndex upIndex = indexLoader.apply(upId);
+                        if (upIndex == null) {
+                            anyUpstreamIndexMissing = true;
+                        } else {
+                            upIndex.getClasses().forEach(reactorTypes::putIfAbsent);
+                        }
+                    }
+                }
+            }
+        }
+        Set<String> expanded = new HashSet<>(changedClasses);
+        Set<String> visitedTypes = new HashSet<>(changedClasses);
+        java.util.ArrayDeque<String> typeQueue = new java.util.ArrayDeque<>(changedClasses);
+        while (!typeQueue.isEmpty()) {
+            String cur = typeQueue.removeFirst();
+            ClassInfo info = reactorTypes.get(cur);
+            if (info == null)
+                continue;
+            List<String> supertypes = new ArrayList<>();
+            if (info.getSuperName() != null && !"java.lang.Object".equals(info.getSuperName()))
+                supertypes.add(info.getSuperName());
+            if (info.getInterfaces() != null)
+                supertypes.addAll(info.getInterfaces());
+            for (String sup : supertypes) {
+                if (sup == null || "java.lang.Object".equals(sup))
+                    continue;
+                if (reactorTypes.containsKey(sup)) {
+                    expanded.add(sup);
+                    if (visitedTypes.add(sup))
+                        typeQueue.addLast(sup);
+                } else if (anyUpstreamIndexMissing && !isStandardLibraryType(sup)) {
+                    expanded.add(sup);
+                }
+            }
+        }
+        return expanded;
+    }
+
+    private static boolean isStandardLibraryType(String className) {
+        return className.startsWith("java.")
+                || className.startsWith("javax.")
+                || className.startsWith("jakarta.")
+                || className.startsWith("jdk.")
+                || className.startsWith("sun.");
     }
 
     private boolean forwardClosureHits(UnitIndex index, ClassInfo start, Set<String> changedClasses) {

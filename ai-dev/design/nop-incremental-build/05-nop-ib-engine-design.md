@@ -1,290 +1,255 @@
 # nop-ib 增量编译与测试引擎 — Architecture Baseline
 
-> 本文是 [`01-architecture-baseline.md`](01-architecture-baseline.md) 的落地细化：把"基于 javac 自行实现增量引擎"的**形态、事实来源、两级依赖分析、命令面、状态与正确性门**写成可实施的契约。
-> 不改写 `00`–`04` 的裁定；与之冲突处以 `01` 的不变量为准，并在本文对应条目注明。
-> 实现计划与分期见 `ai-dev/backlog/nop-ib-roadmap.md`（时效性文档，不复制其状态到本文）。
+> 本档为规范性文档：只描述当前有效设计，不承载日期与变更演进历史；阶段进度见 `ai-dev/backlog/nop-ib-roadmap.md`。
+> 本文是 [`01-architecture-baseline.md`](01-architecture-baseline.md) 的落地细化；与之冲突处以 `01` 的核心正确性不变量为准。
 
 ## 一、设计结论
 
 | 编号 | 决策 | 理由（摘要） |
 |---|---|---|
-| IB-D1 | `nop-ib` 是**独立轻量可执行体**（一次性 CLI + `serve` 常驻模式），不是 Maven 扩展、不塞进 `nop-cli`（Quarkus） | Maven 扩展仍要为每次调用付骨架成本；Quarkus 入口的启动与依赖面与"亚秒级反馈"目标相悖 |
-| IB-D2 | 依赖分析**两级**：Maven reactor 图只做模块粗筛，字节码类图做模块内与测试细选 | 模块图砍不掉模块内改动；类图砍不掉跨模块。二者缺一必漏或必慢 |
-| IB-D3 | 构建事实**只从 Maven 自身导出**（一次性 `model.json`），不手写 pom 解析器 | effective POM 的 profile/继承/`dependencyManagement`/属性插值只能由 Maven 解释；手写解析必然漂移成假绿 |
-| IB-D4 | 编译与测试的传播**方向相同、判据不同**：编译只在 ABI/签名变化时跨模块扩散；测试在**任何行为变化（含方法体）**时扩散 | 二进制兼容可以跳过重编，但不能跳过行为回归 |
-| IB-D5 | 编译底座复用 `nop-kernel/nop-javac` 的文件式编译；固定 `-implicit:none`、按 execution 取 `--release`；产物直接写模块 `<module>/target/classes` 与 `<module>/target/test-classes` | 避免第二套诊断语义；避免隐式产出覆盖生成物（G10/§12.2 已裁定） |
-| IB-D6 | 字节码底座复用 `nop-tools/nop-bytecode`（ASM） | 仓内已有零 nop 运行时依赖的 class 文件采集与 ASM 栈，不新增第二套字节码技术栈 |
-| IB-D7 | classpath 只用 **reactor 目录**（`<module>/target/classes`、`<module>/target/test-classes`）与外部 jar；**禁止**任何 intra-project jar 条目 | intra-project jar 是冻结快照，会把增量结论锁死在旧产物（I1/§11.3） |
-| IB-D8 | 测试执行**两阶段**：先委托 Maven Surefire（语义保真），再自研 JUnit Platform 启动器（去骨架成本） | 首版最大的风险是复刻错 Surefire 的 cwd/argLine/系统属性语义；先委托可在不引入假绿的前提下拿到编译收益 |
-| IB-D9 | **（2026-11-17 owner 裁定废止）**不再使用 `.mvn/build.lock`——并发完全由 ib 进程内控制（service lane / CLI 单次调用）；裸 mvn 本就不取该锁（只有 mvnq 取），锁从未防过人类-vs-ib；残余价值仅 ib-vs-ib 与 mvnq 过渡共存，近零价值故移除 | 同一 worktree 内 `nop-ib` 与 `mvn` 并发写 `target/` 必然互相破坏 |
-| IB-D10 | 回退是**显式状态**而不是异常：模块能力分级 L0–L3，回退原因写入状态与 JSON；`partial` / `wideImpact` 必须显式 | 静默回退或静默截断都会产生假绿；调用方必须能编程决策 |
-| IB-D11 | 动态覆盖（JaCoCo 等）只能做**收窄的减法**，且映射必须与当前版本一致；缺失/过期即回退静态图 | 动态覆盖会漏掉反射/DI/数据驱动路径，单独使用不安全 |
-| IB-D12 | 命令面固定为 `status/plan/compile/test/check/explain/model/serve/cache/bench`，统一 `--json` 与固定退出码 | AI 需要"先看 plan、再执行、可解释"的稳定协议，而不是自由拼接 `mvn` 参数 |
+| IB-D1 | `nop-ib` 是**独立轻量可执行体**（单宿主多项目 HTTP 服务 + stdio JSONL + 调试 CLI），不是 Maven 扩展、不塞进 `nop-cli`（Quarkus） | Maven 扩展仍为每次调用付骨架成本；Quarkus 启动与依赖面违背亚秒级反馈目标 |
+| IB-D2 | 依赖分析**两级**：Level-1 Maven reactor 图做模块粗筛，Level-2 字节码类图做模块内与测试细选 | 模块图砍不掉模块内改动；类图砍不掉跨模块。二者缺一必漏或必慢 |
+| IB-D3 | 构建事实**只从 Maven 自身导出**（`model.json`），不手写 `pom.xml` 解析器 | effective POM 的 profile / 继承 / `dependencyManagement` / 属性插值只能由 Maven 权威解释；手写解析必然漂移成假绿 |
+| IB-D4 | 编译与测试传播**方向相同、判据不同**：编译只在 ABI/签名/常量变化时扩散；测试在**任何行为变化（含方法体与资源）**时扩散 | 二进制兼容可跳过重编，但不能跳过行为回归 |
+| IB-D5 | 编译底座复用 `nop-kernel/nop-javac` 文件式编译；固定 `-implicit:none`、按 execution 取 `--release`；产物直接写模块 `<module>/target/classes` 与 `<module>/target/test-classes` | 复用统一诊断模型；防止隐式编译覆盖生成产物 |
+| IB-D6 | 字节码底座复用 `nop-tools/nop-bytecode`（ASM） | 零 Nop 运行时依赖的 ASM 栈，不引入第二套字节码技术栈 |
+| IB-D7 | classpath 只用 **reactor 输出目录**与外部 jar；**禁止**任何 intra-project 主 jar 条目 | intra-project jar 是冻结快照，会把增量结论锁死在旧产物（I1） |
+| IB-D8 | 测试执行收敛为**二元通道**：快路径为常驻 `junit-fork` worker JVM 池（详见 [`06-junit-worker-reuse-and-generalization-design.md`](06-junit-worker-reuse-and-generalization-design.md)）；兜底为权威合并 Maven 委托（`-pl ... -am test -q -T 1C` 或 Surefire） | 快路径去骨架成本并对齐隔离语义；不支持的配置维度与模型过期统一交给 Maven 兜底 |
+| IB-D9 | **无跨进程文件锁**：并发完全由进程内治理——单宿主多项目 HTTP 服务按 `canonicalRepoRoot` 归一为 per-worktree 串行 `ProjectQueue` lane 与跨项目全局 `JobBudget`（详见 [`07-service-mode-design.md`](07-service-mode-design.md)） | 裸 `mvn` 本不参与任何自定义文件锁；去掉外部锁彻底消除死锁面，单服务 lane 即可隔离同 worktree 写竞争 |
+| IB-D10 | 回退是**显式状态**而不是异常：模块按能力分级 L0–L3，回退原因写入状态与 JSON；`partial` / `wideImpact` / `cached` 必须显式披露 | 静默回退或静默截断均会产生假绿；调用方必须可编程决策 |
+| IB-D11 | 命令面固定为 `status / plan / explain / compile / test / check / model / serve / cache / clean / mvn / classpath / bench`，统一 `--json` 与固定退出码 | AI 需要「先看 plan、再执行、可解释、可透传」的稳定协议 |
 
 ## 二、范围与非目标
 
-**替换范围**：AI 辅助开发过程中反复调用的 `mvn build` / `mvn test` 的**日常反馈回路**。
+**替换范围**：AI 辅助开发过程中反复调用的日常编译与测试反馈回路。
 
 **不替换**：
 
 - CI、发布、`mvn install`/`deploy`、镜像与集成打包；
-- 代码生成、AOP 生成、全量冷构建（仍由 `./mvnw` 承担）；
-- IDE 编译与实时诊断（归 `nop-lint`/IDE）；
-- 任何"快路径产物直接进入发布链"的用法。
+- 未声明为任务钩子的代码生成、AOP 生成与全量冷构建（由 `./mvnw` 承担）；
+- IDE 实时编辑诊断（归 `nop-lint` / IDE）；
+- 任何「快路径产物直接进入发布链」的用法。
 
 **非目标**：跨语言构建（Node/pnpm）、远程构建缓存服务、Java 以外的增量编译、替代 `nop-code` 的符号索引。
 
 ## 三、系统形态与分层
 
 ```
-调用方（AI agent / 开发者）
-  ├─ 一次性 CLI：nop-ib <command>
-  └─ 常驻：nop-ib serve（stdin/stdout JSONL）
+调用方（AI agent / ib-run / 开发者）
+  ├─ 主入口：单宿主多项目 HTTP 服务（nop-ib serve --http，127.0.0.1:8188）
+  │          per-worktree 串行 lane + 跨项目全局 worker 预算（见 07）
+  ├─ 嵌入态：stdio JSONL（nop-ib serve）
+  └─ 调试态：一次性 CLI（nop-ib <command>，不经服务队列）
         │
-   ┌────▼────────────────────────────────────────────┐
-   │ 请求层：参数校验 / 批量变更集 / 去抖 / 超时       │
-   ├─────────────────────────────────────────────────┤
-   │ 范围层：模块图剪裁 → 类图闭包 → 回退判定          │
-   │         （IRebuildScopeAnalyzer）                │
-   ├─────────────────────────────────────────────────┤
-   │ 执行层：编译调度（nop-javac） / 测试调度（Surefire│
-   │         委托或 JUnit Platform）                   │
-   ├─────────────────────────────────────────────────┤
-   │ 状态层：model.json / 增量单元 / 哈希缓存 / 对拍   │
-   └─────────────────────────────────────────────────┘
-        │ 冷路径（按需委托）
-   ./mvnw（经 mvnq 取 .mvn/build.lock）
+   ┌────▼────────────────────────────────────────────────┐
+   │ 接入层：参数校验 / 幂等与排队合并 / 异步作业与日志    │
+   ├─────────────────────────────────────────────────────┤
+   │ 范围层：Level-1 模块图粗筛 → Level-2 类图与多态细选  │
+   │         → 回退判定（ScopePlanner）                   │
+   ├─────────────────────────────────────────────────────┤
+   │ 执行层：编译调度（nop-javac + TaskRunner）            │
+   │         测试调度（junit-fork 池 / 合并 Maven 回退）  │
+   ├─────────────────────────────────────────────────────┤
+   │ 状态层：.nop-ib/*（原子落盘：model / units /         │
+   │         source-snapshot / test-cache / pending）    │
+   └─────────────────────────────────────────────────────┘
+        │ 冷路径回退（按需显式委托，无文件锁）
+   Maven（nop.ib.maven > mvnw > PATH mvn，进程内 MAVEN_GATE 串行）
 ```
-
-要点：
-
-- 一次性 CLI 与 `serve` 共享同一内核与状态目录；`serve` 只是去掉进程启动与模型/索引装载。
-- 冷路径委托必须是**显式动作**（`--on-fallback=maven`），且必须走 `mvnq`/`build.lock`，不得绕开既有并发治理。
 
 ### 委托形态契约（fallback delegation shape）
 
-每次 Maven 委托都是一次完整 reactor 构建，因此**一次命令的委托次数**是决定总成本的第一因素，比委托内部的并行设置更关键。
+每次 Maven 委托都是一次完整 reactor 构建，因此**单次命令的委托次数**是决定总成本的第一因素：
 
-| 规则 | 契约 | 反面（已修复缺陷） |
-|---|---|---|
-| 合并选择器 | 多个待回退模块合并为**一条** `-pl :a,:b,:c` 委托 | 逐模块各发一次 `-pl :X -am test`：每条 `-am` 重建并重测整条上游链，N 个模块成本 O(N × 上游)，实测慢一个数量级以上 |
-| 并行构建 | 委托命令行必须带 `-T 1C`（与手工 `mvnw -T 1C` 对齐） | 串行 reactor：同样工作量被强制单线程 |
-| 批量结果复用 | 批量委托结果按模块回填派发循环，循环不得对该模块二次委托 | 批量跑完后每模块仍各跑一次，等于做了两遍 |
-| 状态快照复用 | 批量判定必须复用同一次 `planner().plan()` 结果 | 二次规划在批量委托刷新索引后得出不同模块集，批量键与循环键不匹配，复用失效 |
-| 单模块缺口 | 只有一个待回退模块时不批量（无上游节省） | — |
+| 规则 | 契约 |
+|---|---|
+| 合并选择器 | 多个待回退模块合并为**一条** `-pl :a,:b,:c -am test -q -T 1C` 委托，避免逐模块 O(N × 上游) 重复构建 |
+| 并行构建 | 回退委托携带 `-T 1C` |
+| 批量结果复用 | 批量委托结果按模块回填派发循环，循环不得二次委托 |
+| 状态快照复用 | 批量判定复用同一次 `planner().plan()` 结果，避免刷新索引后键不匹配 |
+| 过期单次折叠 | `model-stale` 且非 `--on-fallback=fail`、非 `--no-compile`、无 `pendingRecovery`、且后续将确定执行完整 `mvn test`（`-pl` 不含 `skipTests`/无测试源模块、不与 `--paths` 同传）时，将前置编译折入单次 `mvn test`，避免连续启动两次 Maven |
 
-`clean` 的选择器同属这一类：必须**显式**。`-pl` 与 `--paths` 二选一，都不给才是全仓清理；路径无法映射到模块是用法错误，绝不退化为全仓清理（否则 `clean --paths X.java` 会静默清空整个 reactor）。
+`clean` 选择器必须**显式**：`-pl` 与 `--paths` 二选一，都不给才是全仓清理；路径无法映射到模块时按 exit `3` 拒绝，绝不静默退化为全仓清理。
 
-## 四、模块归属与依赖方向（待裁 IB-G1）
+## 四、模块归属与依赖方向
 
-推荐落位 `nop-tools` 下的 `nop-ib`（与 `nop-bytecode` 同组：开发期工具、零 DB、零 IoC）。
+引擎落位 `nop-tools/nop-ib`（单模块 uber-jar，与 `nop-bytecode` 同属开发期工具组：零 DB、零 IoC）。
 
-依赖方向（单向）：
+依赖方向（严格单向，包内无环，叶包 `io.nop.ib.runtime` 零内部依赖）：
 
 ```
-nop-ib → nop-javac（编译能力）
-nop-ib → nop-bytecode（class 文件采集与 ASM）
-nop-ib → JDK（javax.tools / JUnit Platform，测试执行阶段）
+nop-ib → nop-javac（磁盘文件式编译）
+nop-ib → nop-bytecode（ASM 字节码底座）
+nop-ib → nop-core（仅 XNode effective-pom 解析）
+nop-ib → JDK（HttpServer / JUnit Platform launcher）
 ```
 
 不变式：
 
-- **不新增 `-api` 模块**，对外契约保持内部接口 + CLI/JSON；
-- **不得依赖 `nop-code-service`**（26 依赖 + IoC + ORM），理由同 `01 §四`；
-- 不得进入任何发布型模块的运行时 classpath；
-- 若最终裁定落位其它模块组，上述依赖方向不变。
+- **不新增 `-api` 模块**，对外契约保持 CLI / HTTP JSON；
+- **不得依赖 `nop-code-service`**（零 IoC 容器、零 ORM）；
+- 永不进入任何发布型模块的运行时 classpath；
+- `IbJUnitRunner` 运行在被测模块 fork classpath 上，对 `nop-core` 零依赖。
 
 ## 五、构建事实模型（`model.json`）
 
 ### 5.1 来源
 
-由 Maven 自身一次性导出（候选形态：开发期小 mojo / extension 或 `mvn` 的 effective-pom 批量 dump；最终形态由 IB-G2 裁定）。**禁止** `nop-ib` 直接解析 `pom.xml`。
+由 Maven 自身导出（`help:effective-pom` 批量 dump + 分块 `dependency:list` + `help:evaluate` 独立求值 `localRepository`）。**禁止** `nop-ib` 直接解析原始 `pom.xml`。
 
-### 5.2 必需事实
+### 5.2 必需事实与白名单两分法
 
 | 类别 | 内容 |
 |---|---|
-| 模块 | 坐标、basedir、packaging、parent、`<modules>`、激活 profile |
-| 依赖边 | 目标模块/外部坐标、scope、type（含 `test-jar`）、classifier |
-| 编译 | `sourceDirectory`/`testSourceDirectory`、resources、`outputDirectory`/`testOutputDirectory`、每个 compiler execution 的 `release`/`proc`/`compilerArgs`/`annotationProcessorPaths` |
+| 模块 | 坐标、basedir、packaging、parent、激活 profile |
+| 依赖边 | 目标坐标、scope、type（含 `test-jar`）、classifier、optional |
+| 编译 | `sourceDirectory`/`testSourceDirectory`、`additionalSourceDirectories`（`build-helper`）、resources、`outputDirectory`/`testOutputDirectory`、每个 compiler execution 的 `release`/`source`/`target`/`proc`/`compilerArgs`/`annotationProcessorPaths` |
+| 插件 | `exec-maven-plugin` execution id、codegen 插件声明（`antlr4`/`jaxb2`/`protobuf`/`javacc`/`maven-plugin`） |
+| 测试 | Surefire 配置（`argLine`、`skipTests`、`includes`/`excludes`、`groups`/`excludedGroups`、`systemPropertyVariables`、`environmentVariables`、`additionalClasspathElements`）；非默认 `workingDirectory`、仓内 `additionalClasspathElements`、`additionalClasspathDependencies`、多 execution 配置 → 标记 `surefireUnsupportedReason` 并显式回退 Surefire |
+| 工具链 | Maven 版本、JDK 版本、`ibRuntimeJdk`、编码 |
 
-**compilerArgs 镜像策略（2026-11-20，nop-rg-vector 缺陷裁定）**：compilerArgs 按**白名单镜像、白名单外回退**的两分法处理，不追平全量。白名单（静态可判定、影响产物字节、逐项有 oracle 钉子）：`-parameters`、`-g`、`--add-modules <值>`（对偶与 `=x` 单 token 形态）、`--enable-preview`——解析捕获进模型（`addModules`/`enablePreview`），快路径编译逐字回放；白名单外任何 token → 模块标记 `unsupportedCompilerArgs`，planner 强制 Maven 回退且 reason 点名（fail-safe，对齐 depsUnresolved 路由）。裁定的成本模型：镜像收益 = 参数在本仓出现频率 × 快路径节省，成本 = oracle 钉子 + 永久维护；频率为零的参数，回退即正确答案，Maven 委托通道是配置语义的完备性保证而非缺陷。
-| 插件 | `exec-maven-plugin`（codegen/AOP 的 execution id）、`jandex`、`build-helper`、shaded 类插件 |
-| 测试 | Surefire 配置（`argLine`、系统属性含 `<property>` name/value 形态、includes/excludes、`groups`/`excludedGroups` tag 面、`environmentVariables`、`additionalClasspathElements`（仅 repo 外条目入 fork classpath）、非默认 `workingDirectory`/`additionalClasspathDependencies` → 记录为不支持事实并回退 surefire；fork/reuse 语义不消费，fork 隔离严格强于 surefire=documented-nonequivalence，wave6 6A-2） |
-| 工具链 | JDK/toolchain、编码、Maven 版本 |
+两项**白名单两分法**（高频镜像，其余显式回退 Maven，不复刻 Maven 内部引擎）：
+
+1. **`compilerArgs` 两分法**：白名单仅镜像 `-parameters`、`-g`、`--add-modules <值>`、`--enable-preview`；白名单外任何 token（含旧式 `<compilerArguments>` map 元素）标记 `unsupportedCompilerArgs`，强制 Maven 回退并点名。
+2. **Resource Filtering 两分法**：`model.json` 采集 `<resource><filtering>true</filtering>` 标记为 `resourceFilteringUnsupported`：`filtering=false` 的资源走快路径轻量拷贝/删同步与对账；`filtering=true` 模块跳过原样对账（避免覆盖 Maven 过滤产物），且其声明资源目录下任何文件变更（含测试数据/模型）直接回退 Maven。
 
 ### 5.3 刷新与失效
 
-- 依赖解析优先批量；失败批次递归拆分至可判定的模块，以避免 Maven 跳过的健康模块被其他模块的失败污染。解析结果缺失时不得推断空依赖，必须标记未解析并回退。
-- `model.json` 带内容哈希与 Maven/JDK 版本；JDK 版本变化在每次 staleness 检查中比对（wave6 6A-1 F8）；Maven 版本与 dumpSha256 只在显式 `model refresh`/`cache verify` 时重验（per-command 子进程成本不可接受）；
-- 任一 `pom.xml`/profile/属性变化、模块增删、source root 变化 → 标记过期。磁盘上存在但不属于 reactor 的 pom（profile-gated/aggregator）不构成过期（wave6 修订：假阳性族）；新增模块以 plan 时"reactor 外源码变更 → 强制 Maven fallback"覆盖（ScopePlanner）；
-- 过期状态下的**任何**快路径结论无效，必须先刷新模型（或显式回退冷路径）；
-- 模型不得与 `01 §12.4` 的构建侧增量状态混写。
+- 依赖解析批次失败时递归拆分以隔离实际失败模块；解析结果缺失的模块标记 `depsUnresolved` 并强制回退 Maven，绝不推断空依赖；
+- `model.json` 记录各 reactor `pom.xml` 的 XXH64 哈希与 `ibRuntimeJdk`；每次检查比对 repo 规范实路径、JDK 版本与已记录 pom 哈希（不属于 reactor 的 profile-gated/aggregator pom 不算过期；reactor 外新增 `.java` 变更在 plan 时强制回退 Maven）；
+- 模型过期时**任何**快路径结论均无效，必须先 `model refresh` 或走 Maven 回退；
+- 模型状态不得与构建侧时间戳增量状态混写。
 
 ## 六、两级依赖分析
 
 ### 6.1 第一级：Maven reactor 图（粗筛）
 
-- 候选**编译**模块 = 变更模块 ∪ 其**反向依赖闭包**（谁依赖我）；
-- 候选**测试**模块 = 同上 ∪ 变更模块自身；
-- pom 变更：沿 parent→child 与依赖边扩散（父 pom 改变编译/测试参数）；
-- 边必须包含 `compile/provided/runtime/test/system` 与 `test-jar`；
-- 模型缺失/不完整 → **不剪裁**（全仓候选），不得"尽力而为"。
-
-模块图只回答"哪些模块可能有份"，不回答"模块内哪些文件/测试"。
+- 候选编译模块 = 变更模块 ∪ 反向依赖闭包；
+- 候选测试模块 = 同上 ∪ 变更模块自身；
+- `pom.xml` 变更沿 `parent→child` 与依赖边扩散；
+- 边覆盖 `compile/provided/runtime/test/system` 与 `test-jar`；
+- 模型缺失或过期 → 不剪裁，全量回退。
 
 ### 6.2 第二级：字节码类图（细选）
 
-每个模块维护增量单元状态：
+每个模块维护增量单元索引（`.nop-ib/units/<module>.bin`，格式版本 `"3"`，按需惰性加载）：
 
 | 数据 | 语义 |
 |---|---|
-| `class → contentHash` | 类内容是否变化（免疫"文件集合闸门"） |
-| `class → dependents(private/accessible)` | 反向引用闭包 |
-| `class → ABI digest` | 可访问面（含 package-private）指纹，判定跨模块是否需重编 |
-| `class → inlineConstantHashes` | `static final` 常量（名字+值），常量变化 → 保守扩散 |
-| `sourcePath → classes` | 编译器 source→class 映射；缺失时按文件名推导 |
-| `testClass → referencedClasses` | 测试选择 |
-| `annotationProcessing / generated` | 仅 L0 可省；L1/L2/L3 参与回退判定 |
+| `class → contentHash` | 字节码内容哈希（XXH64） |
+| `class → abiDigest` | 可访问面（非 private 成员 + 类头 + 泛型签名 + sealed permits + 注解）指纹 |
+| `class → refs` | 常量池与字节码指令提取的引用类上界 |
+| `class → superName / interfaces` | 直接父类与实现接口（供测试选择多态边扩展与测试类发现） |
+| `class → inlineConstants` | `static final` 基础类型/String 常量名值表 |
+| `sourcePath → classes` | 源文件到声明类的映射 |
+| `classesDigest()` | 惰性缓存的模块级行为类摘要（有序汇总全部 `contentHash + abiDigest`，变更自动失效） |
 
-索引来源与刷新：
-
-- 已存在产物：直接读 `<module>/target/classes`、`<module>/target/test-classes` 的 class 文件；
-- 本轮新编：编译完成后重扫受影响产物；
-- 读取/解析失败：该模块 `indexUnhealthy` → 回退，**不得降级为部分索引**。
+索引健康约束：读取或解析失败、或磁盘格式版本不匹配（含缺失 `formatVersion`）时显式告警并按**缺失索引**处理（不降级读取旧格式），触发保守全测与重建。
 
 ### 6.3 编译作用域（语义契约）
 
-先编译明确变更的源文件，再比较编译前后索引中的 ABI 与类集合，包含删除类。对变化类在旧、新类引用图中求传递反向闭包，按 reactor 依赖顺序重新编译闭包内的同模块和跨模块源文件。即使中间类自己的 ABI 未变化，也继续传播，以覆盖继承链的间接消费者。
+先编译变更源文件，再比对编译前后索引的 ABI、类集合（含删除类）与内联常量表。对变化类在旧、新类引用图中求传递反向闭包，按 reactor 拓扑序重编闭包内的同模块与跨模块源文件（中间类自身 ABI 不变也继续传播，覆盖继承链间接消费者）。
 
-模块描述符或内联常量变化、必要索引缺失时，无法从字节码证明消费者范围，故保守重编受影响模块的主、测试源；无法安全使用快路径时显式失败或回退。规划阶段只能给出模块级保守候选，实际编译集由编译后的索引判定。
-
-约束：
-
-- 一个源文件含多个类时，同文件其余类必须一并纳入删除/重编（对应 Groovy/Spock 类错误的历史教训；`01 §九` 的"独立类"规则）；
-- 删除类必须按其旧记录反查源文件并清理 `.class`/`.h`，不得只按当前索引；
-- 已有完整索引、ABI 和内联常量均不变时，下游模块不因该变更重编；
-- 任何回退信号（见 §6.5）优先于上述计算。
+- **跨模块内联常量与模块描述符**：`module-info.java` 变更、必要索引缺失、或某类前后 `inlineConstants` 真实变化（含带常量类增删）时，无法从字节码引用图证明内联消费者范围（`javac` 内联后下游字节码无常量类引用），故必须按 **Level-1 Maven 模块反向依赖闭包**保守重编所有受影响模块的主、测试源（绝不取 Level-2 字节码引用图）；若类恰好声明常量但本次常量值未变，仍走精确 ABI 闭包。
+- **删除与多类文件**：一源多类联动重编/删除；删除类按旧索引反查并清扫孤儿 `.class`（保护 `build-helper` 额外源根与未知 codegen 源根不被误删）；
+- **不可信回退**：规划阶段给出模块级保守候选（`abiPredictionPrecise: false`），精确扩散发生在编译后；非标准源根、L2/L3、缺失事实均显式回退或失败。
 
 ### 6.4 测试选择（语义契约）
 
 ```
-affectedTests(M) := { t ∈ tests(M) | closure(t) ∩ changed(MainClasses) ≠ ∅ }
-                    ∪ { t | t 消费的测试数据/快照/资源命中规则 }
+effectiveChanged(M) := changedClasses ∪ reactorSupertypeAndInterfaceClosure(M, changedClasses)
+affectedTests(M)    := { t ∈ dispatchableTests(M) | forwardClosure(M, t) ∩ effectiveChanged(M) ≠ ∅ }
+                       ∪ widenedFullTests(M)
 ```
 
-- `closure(t)` 沿**正向**引用边传播（等价于 `changed` 的反向闭包 ∩ 测试类）；
-- **方法体变化也计入 `changed`**（行为变化必须回归）；
-- 抽象基类、`@Test` 继承、参数化/动态测试：按"整类全跑"处理；
-- `test-jar` 依赖边参与跨模块传播；
-- 编译回退到 Maven 后，测试选择集必须**重新判定**，不得沿用回退前结果（`01 §十三`）。
+- **同模块 IoC / 接口多态边**（仅用于测试选择，**绝不用于编译传播**）：沿 `ClassInfo.superName`（排除 `java.lang.Object`）与 `interfaces` 在本模块及传递上游 reactor 模块的 `UnitIndex` 中做带环保护的多跳 BFS 扩展，将变更实现类的仓内接口与父类一并作为测试触发节点，自动过滤 `java.io.Serializable` 及第三方框架接口；若任一上游模块缺失索引，对非 `java.*`/`javax.*`/`jakarta.*`/`jdk.*`/`sun.*` 类型保守纳入。
+- **跨模块行为保守加宽**：当上游模块存在 `MAIN_JAVA`、`MAIN_RESOURCE` 或 `CONFIG_RESOURCE` 变更时，受影响的下游模块直接纳入 `fullTestModules`（同时覆盖跨模块传递链与不可观测的反射/SPI/IoC 动态依赖）。
+- **方法体变化计入 `changed`**；抽象基类、`@Nested`、参数化/动态测试按整类派发；编译回退到 Maven 后重新判定测试选择集。
 
-### 6.5 放宽矩阵（宁可多跑，不可漏跑）
+### 6.5 放宽与回退矩阵（宁可多跑，不可漏跑）
 
 | 信号 | 处置 |
 |---|---|
-| 资源/配置（`bootstrap.yaml`、beans、服务注册、properties、日志） | 该模块全量测试 |
-| XLang 模型 / codegen 模板 / `_gen/` | 回退 Maven；反查消费方 → 全量测试 |
-| L2 注解处理器（`annotationProcessorPaths` / 显式 `proc`） | 该模块回退 Maven |
-| L3 AOP / 特殊 `argLine` / `skipTests` | 恒回退 |
-| 测试数据/语料/期望文件 | 按规则反查消费方 → 全量测试 |
-| DI/反射/ServiceLoader/序列化/映射类 | 该模块或消费方全量测试（首版保守） |
-| 索引/模型不健康、classpath 不完整、分析异常 | 不剪裁，全量 |
-| 波及面过大（如核心模块） | 如实报告 `wideImpact`；截断须 `--allow-partial` 且 `partial=true` |
-
-### 6.6 动态覆盖的定位
-
-动态覆盖（`test → 实际覆盖类`）只允许在**版本一致**时用于收窄静态上界；缺失、过期、或测试使用了反射/DI/数据驱动 → 以静态图为准。禁止用动态覆盖单独决定"不跑"。
+| 配置资源 / 普通资源 / 测试资源 / 测试数据 / 测试源变更 | 该模块全量测试；跨模块测试数据或模型变更 → 全部候选模块全量测试 |
+| 上游 `MAIN_JAVA` / `MAIN_RESOURCE` / `CONFIG_RESOURCE` 变更 | 受影响下游模块全量测试 |
+| XLang 模型 / codegen 模板 / `_gen/`（未声明 `before-compile` 任务） | 回退 Maven；受影响模块全量测试 |
+| L2 非只检注解处理器 / L3 AOP / `depsUnresolved` / 不支持 `compilerArgs` / `filtering=true` 资源变更 / 非标准源根 | 强制 Maven 回退并显式给出原因 |
+| 索引/模型缺失或损坏、格式版本不匹配 | 不剪裁，全量测试或回退 |
+| 波及面过大（>2000 测试类） | 如实报告 `wideImpact: true`；截断须 `--allow-partial` 且 `partial: true` |
 
 ## 七、执行模型
 
 ### 7.1 编译执行
 
-- 输入：受影响源文件集合 + 已物化 classpath + 每 execution 的编译器选项；
-- 引擎：`nop-javac` 文件式编译（`-implicit:none`、`-proc:none` 默认、`--release` 按 execution）；
-- 输出：模块 `<module>/target/classes` / `<module>/target/test-classes`（测试编译使用**定序** classpath：测试输出 → 主输出 → 依赖，禁止跨模块合并）；
-- 删除策略：先删除本轮将被重写/淘汰的类与资源，再编译；编译失败 = **fail-loud**（结构化诊断 + 模块判败，exit≠0），无事务化回滚（wave8 审计裁定：Gradle 式 stash/restore 在"零假绿+不替换构建系统"约束下不成立——失败后冷路径 mvn 全量重建即权威恢复，比自实现事务更可信；Gradle 经验裁定详见 analysis wave8-mvnd-six-dimension-comparison）；
-- 拓扑：按 reactor 依赖序执行；同层可并行，输出目录互斥。
+- 引擎：`nop-javac` 文件式编译（`-implicit:none`、`-g`、按模型回放 `--release` / `-parameters` / `--add-modules` / `--enable-preview`）；
+- 输出：主源写 `<module>/target/classes`、测试源写 `<module>/target/test-classes`（混合变更按主→测两通道分离编译，杜绝影子类）；
+- 任务钩子：模块声明 `nop-ib.tasks.json` 时按 `before-compile` / `after-compile` 增量执行（契约见 [`08-codegen-task-hooks-design.md`](08-codegen-task-hooks-design.md)）；
+- 内部 Maven 重建与任务失败回退都须报告回退原因；`--on-fallback=fail` 在启动 Maven 前拒绝（exit `2`）。完整重建可在依赖状态未再次变化时复用；任务回退完成后不继续同轮快路径；
+- 失败策略：先清扫待重写/淘汰产物再编译；编译失败为 **fail-loud**（结构化诊断 + 非零退出，无事务化回滚），由待恢复状态与后续重编/冷路径 Maven 恢复。
 
-### 7.2 测试执行
+### 7.2 测试执行（二元通道）
 
-阶段一（首版）：`mvn -pl <modules> surefire:test -Dtest=<classes>` 委托执行，保真 Surefire 语义；`cwd = 模块 basedir`、`classpath 定序`、`argLine/系统属性` 从 `model.json` 对齐。
+1. **快路径（`junit-fork`）**：常驻 worker JVM 池 + 模块槽位并行与公平工人令牌调度（完整契约见 [`06-junit-worker-reuse-and-generalization-design.md`](06-junit-worker-reuse-and-generalization-design.md)）：
+   - **差分重跑默认 `failed-only`**：worker 池出现失败类时，优先仅将失败类送入单个 fresh fork 复现——复现失败即确认真红并透出 `forkLog`（省去重跑其余已通过类）；若子集在 fresh fork 意外通过，立即升级全模块 fresh single-fork 权威重跑（零假绿）。对跨类累积静态状态的遗留套件，可通过 `nop-ib.config.json` 的 `test.moduleRerunMode: "full"` 或 `-Dnop.ib.moduleRerunMode=full` 显式切回全量重跑；
+   - **`exit-2` 缺类重试仅补缺失类**：Maven `test-compile` 补编后仅重跑 `missingClasses` 子集，并与首轮计数及失败列表合并；首轮已有失败时绝不因次轮全绿掩盖失败；
+   - **轻量 `--fail-fast`（默认关闭）**：首个失败类/模块产生后停止派发未开始的类与模块，跳过全模块差分重跑并禁止写入绿结果缓存，保持退出码 `1` 且在 JSON 显式输出 `partial: true`、`failFast: true` 与 `unrunClasses` / `unrunModules`。
+2. **权威兜底（Maven / Surefire）**：模型过期、不支持的 Surefire 配置维度、无 JUnit Platform 引擎（如纯 JUnit4）、或显式 `--runner surefire` 时委托真 Maven（多模块合并为单条 `-pl ... -am test -q -T 1C`），Surefire XML 报告为计数权威源。
 
-阶段二（去骨架）：自有 JUnit Platform 启动器，逐模块 fork；契约继承 [`02-test-execution.md`](02-test-execution.md)：cwd 硬约束、classpath 定序、禁止跨模块合并、快照录制禁用、三层超时。切换前必须有与阶段一的对照测试（同语料结果一致）。
+### 7.3 并发、句柄与超时
 
-### 7.3 并发与锁
-
-- 写产物（fast-path compile）/ Maven 委托 → `.mvn/build.lock` 排他锁（与 `mvnq` 同一文件、同一语义；Maven 委托不外层嵌套取锁——mvnq 自己取同一把锁，嵌套即自死锁）；
-- junit-fork 测试路径不取锁（wave6 6A-5 B-1 裁定：只读 target/classes、写每进程独立临时文件，非共享资源写者；取锁会串行化并行模块 sweep。compile-vs-test 跨进程竞争只可能产生假红，方向 fail-safe）；
-- 只读（`status/plan/model show`）→ 不取锁，但必须容忍并报告"检测到 Maven 构建持有锁"；
-- Maven 委托超时：默认 **600s**（`nop.ib.maven.timeout` 分钟数可覆盖；2026-11-20 收紧——原 3600s 让锁饥饿委托占住 lane 1 小时不可观测）。2026-11-21 语义收紧：超时由**带 timeout 的 `waitFor` 主导**（输出由独立 daemon 泵线程排空——旧的 read-to-EOF-then-wait 让 readLine 永久阻塞、超时不可达），`destroyForcibly` 后泵线程带超时 join；超时返回 **75**（EXIT_LOCK_TIMEOUT，原为死值 1）且 err 透传上报。另：本 JVM 内全部 Maven 委托经共享信号量串行化（`nop.ib.mavenConcurrency` 可放宽，默认 1）——并行 `-pl` sweep 不再对同一 worktree 派生多个并发 `mvn -am`；
-- 进程内并发：模块级串行 + 模块间有界并行；编译执行器实例按构建侧做法池化（编译器/file manager 非线程安全）。
+- **无跨进程文件锁**：所有并发控制均在进程内完成——HTTP 服务为每项目（按 `canonicalRepoRoot.toRealPath()` 归一）维护 FIFO 串行 lane，跨项目按全局预算 `max(2, cores/2)` 并行（详见 [`07-service-mode-design.md`](07-service-mode-design.md)）；外部裸 `mvn` 与服务并发写同一 worktree 属未定义行为；
+- **进程内 Maven 门控**：全部 Maven 委托共享进程内 `MAVEN_GATE` 信号量（默认串行，`nop.ib.mavenConcurrency` 可调）；
+- **Maven 委托超时**：默认 600s（`nop.ib.maven.timeout` 分钟数覆盖），由带超时 `waitFor` 主导（输出由独立 daemon 线程排空），超时树终止子进程并返回退出码 **`75`（`EXIT_MAVEN_TIMEOUT`）**；
+- **`javac` 句柄契约**：`JavaCompiler` 实例可按需复用，但 **`StandardJavaFileManager` 必须每轮新建并在 `finally` 关闭，禁止跨轮缓存**，防止 Windows 下锁定依赖 JAR 或读取到陈旧的可变 SNAPSHOT zip 目录。
 
 ## 八、状态、缓存与失效
 
-状态目录（每 worktree）：
+状态目录（每 worktree 独立，**全部通过共享 `AtomicFiles.writeString` 原子落盘**：唯一同目录临时文件 + `ATOMIC_MOVE` + 不支持时回退 `REPLACE_EXISTING` + 失败清理临时文件）：
 
 | 路径 | 内容 | 失效条件 |
 |---|---|---|
 | `.nop-ib/model.json` | 构建事实（§5） | Maven/JDK/pom/profile 变化 |
-| `.nop-ib/units/<module>.bin` | 类图、ABI、常量、source→class、测试引用、生成指纹 | 模块重编/产物被外部改写 |
-| `.nop-ib/inputs.bin` | 文件 stat/内容哈希缓存 | 默认按 (size,mtime) 复用；不可信时重算 |
-| `.nop-ib/last-check.json` | 上次成功状态（用于 `--changed` 默认基线） | 失败不推进基线 |
-| `.nop-ib/test-cache.json` | 模块级绿结果缓存（默认开启，wave9 引入 opt-in、2026-11-20 翻转为默认） | 指纹不命中即视为过期 |
+| `.nop-ib/units/<module>.bin` | 类图、ABI、接口、常量、测试标记（格式 v3，按需懒加载） | 模块重编 / 产物缺失 / 版本不匹配 |
+| `.nop-ib/source-snapshot.json` | 源与资源文件 stat+XXH64 快照及按文件 `verifiedAtMs`（见 [`12-compile-scope-consistency-design.md`](12-compile-scope-consistency-design.md)） | 成功编译后更新；损坏按缺失全量重扫 |
+| `.nop-ib/pending-compile-impact.json` | 未完成的编译传播范围 | 完整传播成功后清除；中断或失败时保留 |
+| `.nop-ib/test-cache.json` | 默认开启的模块/选择集级绿结果缓存 | 指纹不命中或红结果作废 |
+| `.nop-ib/last-failed.json` | 上次失败测试类清单（供 `--rerun-failed`） | 模块转绿后移除 |
+| `.nop-ib/last-run.json` | 最近一次运行的机器可读摘要（对应 `_tmp/nop-ib/<cmd>-<ts>.log`） | 每次执行原子覆盖 |
 
-### 测试结果缓存契约（默认开启，2026-11-20 裁定）
+编译写入产物前记录待完成范围；失败或中断后的下一次编译必须保守恢复，Maven `-am` 在传播期运行前将其可能重建的上游并入该范围。待恢复状态存在时，测试入口不得跳过恢复；默认影响测试扩大范围并绕过测试缓存。
 
-- **只缓存绿**：`junit-fork` 执行且 exit=0 才写入；红结果写入即作废既有绿条目（预存红天然每次真跑）。
-- **命中条件**：模块指纹逐字节一致。指纹 = 模块单元索引全部 (class, contentHash, abiDigest) + 传递依赖模块的 ABI digest 表 + externalArtifacts + surefire 全部 facts（argLine/skip/includes/excludes/groups/excludedGroups/系统属性/env）+ 运行时维度（nop-ib 版本、JDK 版本，2026-11-21 加入——跨 ib/JDK 版本的旧 GREEN 不命中）。任一成分缺失（索引缺失、模型过期、依赖模块无索引）→ 指纹 null → **不命中**（fail-safe，不静默跳过）。
-- **显式性**：命中输出 kind=`cached-up-to-date` + JSON `cached:true` + advisory warning（点名 `--force` 逃逸）；不冒充执行结果。
-- **不可见输入披露**：外部环境（DB/容器/host 状态、环境变量）不在指纹内——cached 绿的环境失效由 `--force` 兜底；依赖模块无索引时其 ABI 变化不入指纹（reactor 内依赖正常有索引；外部 jar 由 externalArtifacts 兜底）。
-- **默认开启**（2026-11-20 裁定，原 wave9 opt-in 语义翻转）：`test`/`check` 未显式给参即启用缓存；命中必披露 `cached:true`/advisory warning（不冒充执行结果），`--no-cache` 恢复 run-always，`--force` 单次绕过命中。指纹不命中即真跑——默认翻转的安全前提是"不命中即执行"的 fail-safe 方向。
-- 适用面：`-pl` 显式模块与 plan scope 分支；`--class`/`--rerun-failed`（显式执行请求）与 Maven fallback 路径永不缓存。
+### 测试结果缓存契约（默认开启）
 
-跨 worktree 共享（用户级）：jar 的 ABI digest / 内容哈希缓存，键为内容哈希，路径无关。
-
-失效与对拍：
-
-- `clean`、模块产物缺失、`target/` 被外部改写、模型过期 → 状态失效；
-- **构建期写入**（codegen/AOP/测试写工作树）必须与用户写入区分，否则回退循环；
-- `cache verify` 抽样用干净 `mvn compile` 对拍：类集合 + 逐类 ABI digest（可选字节对比）；差异 → 状态失效 + 报告。
+- **只缓存绿且完整的结果**：`junit-fork` 执行、非 `partial`（非 `--fail-fast` 早停）且 `exit=0` 才写入；红结果写入即清除该模块全量与全部选择集分桶。
+- **命中条件（模块行为指纹逐字节一致）**：
+  - 缓存键按选择集分桶（全模块用 `artifactId`，子集用 `artifactId#sel:<hash>`），不同选择集互不冒充或投毒；
+  - 纳入：运行时维度（`nop-ib` 版本 + JDK 主版本）+ 选择集本身 + 本模块磁盘输出目录存在性 + 本模块 `UnitIndex.classesDigest()` + 全部传递上游 reactor 模块的磁盘输出目录存在性、`UnitIndex.classesDigest()` 与 `resourceDirs` 哈希 + 本模块 main/test 资源哈希 + 仓内 `test-jar` 依赖的上游 `testResourceDirs` 与已安装 `-tests.jar` 文件哈希 + 外部非 `system` 依赖坐标（对外部 `-SNAPSHOT` 与外部 `test-jar` 额外纳入按 `(path, size, mtimeMs)` 缓存的 jar 内容哈希；文件缺失时 fail-safe 返回 `null`）+ 全部 Surefire 事实；
+  - 任一必需成分缺失（索引缺失/旧版本、模型过期、输出目录不存在、外部 `-SNAPSHOT` jar 缺失）→ 指纹 `null` → **绝不命中**（fail-safe）。
+- **显式性与逃逸**：命中输出 `kind="cached-up-to-date"`、`cached: true` 与提示告警；外部运行环境（DB/容器/宿主状态）不在指纹内，`--no-cache` 禁用缓存、`--force` 单次绕过命中；`--class`、`--rerun-failed` 与 Maven 回退路径永不缓存。
 
 ## 九、命令面与反馈契约
 
 | 命令 | 语义 | 关键参数 |
 |---|---|---|
-| `nop-ib status` | 脏模块/脏文件、模型/索引健康、锁状态 | `--json` |
-| `nop-ib plan` | 只算不做：编译集、测试集、回退原因 | `--paths`、`--since`、`--json` |
-| `nop-ib compile` | 选择性编译 | `--paths`、`-pl`、`--changed`、`--all`、`--on-fallback=maven\|fail` |
-| `nop-ib test` | 选择并执行测试 | `--affected`、`--class`、`-pl`、`--rerun-failed` |
-| `nop-ib check` | 编译 + 受影响测试（AI 主入口） | `--paths`、`--json`、`--on-fallback` |
-| `nop-ib explain` | 解释某个文件/类的依赖者、选中原因、回退原因 | `<file\|class>` |
-| `nop-ib model refresh\|show` | 重建/查看 `model.json` | `--json` |
-| `nop-ib serve` | 常驻 JSONL 协议 | `--stdio` |
-| `nop-ib cache verify\|prune\|size` | 对拍/清理/占用 | — |
-| `nop-ib clean` | 快路径产物失效（mvn-clean 同义面）：删选中模块 target 输出目录 + 单元索引 + 测试缓存条目；取 `.mvn/build.lock`；模型过期显式拒绝（禁部分清理） | `-pl`、`--json` |
-| `nop-ib bench` | 成本基线（骨架/编译/测试三段） | `--out` |
+| `nop-ib status` | 模型/索引健康、工作区变更集 | `--json` |
+| `nop-ib plan` | 只算不做：编译集、测试集、回退原因 | `--paths`、`--allow-partial`、`--json` |
+| `nop-ib explain` | 解释文件/模块归属、能力分级与模块内依赖者 | `<file\|module>`、`--json` |
+| `nop-ib compile` | 选择性编译与资源同步 | `--paths`、`-pl`、`--on-fallback=maven\|fail`、`--json` |
+| `nop-ib test` | 默认预编译 + 选择并执行测试 | `--affected`、`--class`、`-pl`、`--rerun-failed`、`--runner`、`--no-compile`、`--no-cache`、`--force`、`--fail-fast`、`--json` |
+| `nop-ib check` | 编译 + 受影响测试（AI 主入口，编译恒开） | `--paths`、`--on-fallback`、`--fail-fast`、`--no-cache`、`--force`、`--json` |
+| `nop-ib model refresh\|show\|index` | 重建/查看 `model.json` 与单元索引 | `--json` |
+| `nop-ib serve` | `serve --http [--port N]` 多项目 HTTP 服务；无参为 stdio JSONL | `--http`、`--port` |
+| `nop-ib cache size` | 查看单元索引缓存占用 | `--json` |
+| `nop-ib clean` | 显式选择器清产物 + 单元索引 + 测试缓存（模型过期拒绝） | `-pl` / `--paths`、`--json` |
+| `nop-ib mvn` | 白名单真 Maven 透传（`install\|package\|clean\|dependency:*\|surefire:*`） | `<args...>`、`--json` |
+| `nop-ib classpath` | 只读导出有序 classpath / JEP 293 argfile | `--module`、`--scope`、`--format`、`--out`、`--json` |
+| `nop-ib bench` | 成本基线实测 | `<module>`、`--json` |
 
-反馈契约（`--json`）：
+### 精简结构化诊断与失败载荷契约（`--json`）
 
-```json
-{
-  "ok": true,
-  "fallback": {"required": false, "reason": null},
-  "scope": {"changed": [], "compileModules": [], "compileFiles": 0,
-            "abiChanged": false, "testModules": [], "testClasses": 0,
-            "wideImpact": false, "partial": false},
-  "compile": {"modules": [], "diagnostics": []},
-  "tests": {"selected": 0, "run": 0, "passed": 0, "failed": 0,
-            "skipped": 0, "timeouts": 0, "failures": []},
-  "timings": {"totalMs": 0},
-  "state": {"modelAge": "", "cache": "ok"}
-}
-```
-
-退出码：`0` 成功；`1` 编译或测试失败；`2` 需要回退但被 `--on-fallback=fail` 拒绝；`3` 用法/配置错误；`6` 结果不完整（`partial=true`）；`75` 锁等待超时。
-
-`serve` 协议：每行一个请求/事件；事件至少包含 `plan`、`compile`、`test`、`final`；崩溃后重启必须能恢复状态（状态在磁盘，不依赖进程内存）。
+- **测试失败（`failures`）**：内联输出精简结构化数组，每项 `{module, class, method, type, message(≤500), topStackFrames(≤8，剥离模块前缀后优先过滤 JUnit/JDK 反射帧保留用户帧)}`；单模块最多内联 **20 条**（超限附 `failuresTruncated: true`、`failuresTotal`）；`failedDetail` 内联上限 **8KB**（超限附 `failedDetailTruncated: true`），同时附 `logFile`（`_tmp/nop-ib/<cmd>-<ts>.log`，恒保留 100% 完整输出）与 `forkLog`（若有）。
+- **编译诊断（`diagnostics`）**：按模块内联上限 **30 条**（超限附 `diagnosticsTruncated: true`、`diagnosticsTotal` 与 `logFile`）；`RunLog` 与 stderr 恒保留完整诊断。
+- **退出码**：`0` 成功；`1` 编译或测试失败（含 `--fail-fast` 触发失败早停）；`2` 回退被 `--on-fallback=fail` 拒绝；`3` 用法/配置错误；`6` 结果不完整（`--allow-partial`）；`75` Maven 委托超时（`EXIT_MAVEN_TIMEOUT`）。
 
 ## 十、正确性门
 
@@ -292,69 +257,46 @@ affectedTests(M) := { t ∈ tests(M) | closure(t) ∩ changed(MainClasses) ≠ �
 
 | 不变量 | 本引擎的强制点 |
 |---|---|
-| I1 跨模块污染 | ABI digest 判定 + 反向闭包；禁止 intra-project jar |
-| I2 `clean` 失效 | 产物缺失/模型过期即状态失效 |
-| I3 AOP 产物 | L3 模块恒回退；生成指纹参与失效 |
-| I4 删除残留 | 旧索引反查 + 显式删除；不得只依据当前索引 |
-| I5 数据/模型驱动测试 | 放宽矩阵优先于选择集 |
-| I6 索引召回无上界 | 索引不健康 → 全量，不返回部分结论 |
+| I1 跨模块污染 | ABI/常量 digest 判定 + 反向闭包；禁止 intra-project 主 jar |
+| I2 `clean` 失效 | 产物目录存在性校验 + 单元索引与缓存同步失效 |
+| I3 AOP 产物 | L3 模块恒回退 Maven |
+| I4 删除残留 | 旧索引反查 + 孤儿 `.class` 清扫（保护额外源根） |
+| I5 数据/模型驱动测试 | 放宽矩阵与资源过滤回退优先于选择集 |
+| I6 索引召回无上界 | 索引缺失/版本不匹配 → 保守全测或全量重编，绝不静默降级 |
 
 额外硬门：
 
-1. 未执行的测试不得计为通过；`partial` / `wideImpact` 必须同时出现在人类输出与 JSON。
-2. 任何回退/部分/宽影响都必须携带**原因**并可通过 `explain`/`status` 复查。
-3. `--max-tests` 默认拒绝；显式 `--allow-partial` 才截断，且退出码 `6`。
-4. 模型过期、索引异常、锁冲突、外部改写产物 → 一律不得给出"成功"结论。
-5. 对拍差异未解释前，该模块不得继续使用快路径。
+1. 未执行的测试不得计为通过；`partial` / `failFast` / `wideImpact` / `cached` 必须同时在人类输出与 JSON 中显式可见；
+2. 任何回退/部分/宽影响都必须携带原因；
+3. `--fail-fast` 早停结果绝不写入测试缓存，有失败时必返回退出码 `1`；
+4. 模型过期、索引异常、外部 `-SNAPSHOT` jar 缺失、待恢复编译未清除 → 一律不得给出快路径缓存命中或假绿结论。
 
-## 十一、性能目标与测量
+## 十一、性能原则与测量
 
-指标定义（基线必须在目标机器实测，禁止引用他机数字）：
+优化顺序：**不启动 Maven** > **不重复委托** > **不重跑已绿模块（缓存）** > **少重跑失败路径（`failed-only` / `exit-2` 仅补缺类 / `--fail-fast`）** > **少编译**。465 模块规模下坚持：
 
-- `noop`：无变更 `status/check` 的 p50/p95；
-- `singleMethod`：单文件方法体改动 → 编译完成的 p50/p95；
-- `singleAbi`：单文件签名改动 → 下游编译闭包完成的 p50/p95；
-- `affectedTests`：测试选择耗时与测试执行耗时分别统计；
-- `regression`：同等编辑集合下与 `mvnw` 的端到端对比。
+- `units/<module>.bin` 按需懒加载，禁止单次调用全量反序列化全仓索引；
+- `--paths` 仅扫描命中模块及其直接依赖；
+- 上游缓存指纹通过 `UnitIndex.classesDigest()` O(1) 聚合；
+- 任何优化不得以放宽 §6.5 / §十 为代价。
 
-优化顺序：**不启动 Maven** > **不编译** > **少编译** > **编译更快**。任何优化不得以放宽 §6.5/§十 为代价。
+## 十二、拒绝了什么（含防御性红线）
 
-## 十二、拒绝了什么
-
-| 方案 | 拒绝理由 |
-|---|---|
-| 写 Maven 扩展/生命周期钩子 | 每次调用仍付 Maven 骨架成本；且扩展只能影响 Maven 自身执行，不能提供 plan/JSON/测试选择协议 |
-| `mvn -pl ... -am` 作为日常快路径 | 骨架成本与并发放大仍在（`00 §2` 实测）；无法做模块内/测试类级收窄 |
-| 手写 `pom.xml` 解析器 | effective POM 语义不可靠；漂移 = 假绿 |
-| 只用源码符号索引（`nop-code`） | 无方法级引用索引，无法支撑测试选择；字节码常量池是更稳的上界 |
-| 只用动态覆盖做测试选择 | 反射/DI/数据驱动会漏；只能做收窄减法 |
-| 一步到位自研 JUnit Platform 启动器 | 复刻 Surefire 语义（cwd/argLine/系统属性/reuse fork）风险高；先委托可先拿到编译收益 |
-| 把 `nop-ib` 并入 `nop-cli` | Quarkus 启动与依赖面过大，违背亚秒级目标 |
-| 每次重新哈希全部 classpath | 465 个 pom 规模下成本不可接受；必须用 (size,mtime)+内容哈希的两级缓存 |
-| 用 intra-project jar 作为编译 classpath | 冻结快照，天然产生陈旧产物（Maven 自身都会告警） |
+| 方案 / 诱人的防御性设计 | 拒绝理由 | 现行极简替代 |
+|---|---|---|
+| 写 Maven 扩展 / 生命周期钩子 | 每次调用仍付 Maven 骨架成本，无法提供 plan/JSON/选测协议 | 独立轻量服务 + 一次性 `model.json` 导出 |
+| 每轮全仓校验 `target/` 外部篡改 | 465 模块全量 stat 吃掉亚秒级优势 | 仅核查输出目录存在性与单模块索引健康；并发裸 `mvn` 写同一 worktree 属未定义行为 |
+| 编译失败事务化回滚（stash/restore） | 备份/恢复 `.class` 复杂度高且拖慢正常路径 | `pending-compile-impact.json` 持久待恢复范围 + fail-loud + 冷路径 Maven 恢复 |
+| 自研 `pom.xml` / 资源过滤 / 全量 `compilerArgs` 镜像 | 维护黑洞，语义漂移即假绿 | `model.json` 导出 + 高频白名单镜像 + 白名单外直接回退 Maven |
+| 源码 AST 解析 / DI 容器静态仿真 / **JaCoCo 动态覆盖** | 引入重型分析栈，插桩拖慢每次测试且覆盖映射易漂移漏测（反射/数据驱动） | ASM 字节码图 + 仓内父类/接口多态选测边 + 模块级绿缓存 + 跨模块保守加宽 |
+| 跨进程文件锁（`.mvn/build.lock`）/ 分布式状态机 | 裸 `mvn` 不遵守自定义锁，叠锁只增死锁与维护成本 | 单宿主 HTTP 服务进程内 per-project `ProjectQueue` lane + 状态文件原子写盘 |
+| 把 `nop-ib` 并入 `nop-cli`（Quarkus） | 启动与依赖面过大，违背亚秒级反馈目标 | 独立零 IoC/零 DB 单 uber-jar |
+| 每次重算全量外部 release jar 哈希 | 465 模块下 IO 成本不可接受 | release jar 按坐标不可变性零 IO；仅可变 `-SNAPSHOT` 与 `test-jar` 走 `(size, mtime)` 缓存哈希 |
+| 用 intra-project 主 jar 作编译 classpath | 冻结快照导致假绿 | 强制 reactor 输出目录物化 |
 
 ## 十三、与既有子系统的关系
 
-- **`nop-javac`**：唯一编译能力归属方；本引擎只做选项装配、作用域与调度。
-- **`nop-bytecode`**：class 文件采集与 ASM 底座；不引入第二套字节码栈。
-- **`nop-code`**：可选的源码解析来源（签名 diff/文件分类）；不依赖其服务层。
-- **`nop-lint`**：互补；本引擎不做实时诊断。
-- **`mvnq` / `.mvn/build.lock`**：并发治理的唯一入口；本引擎写产物必须共用。
-- **`00`–`04`**：`05` 细化其 12.x/§九/§十三；若冲突，以 `01` 的不变量为准。
-
-## 十四、必须由人裁定的决策点
-
-| 编号 | 决策 | 推荐 | 阻塞范围 |
-|---|---|---|---|
-| IB-G1 | 模块落位与命名（`nop-tools` 下的 `nop-ib` vs 其它开发期工具组） | `nop-tools` 下的 `nop-ib` | Wave 1 开工 |
-| IB-G2 | 构建事实导出形态（开发期 mojo/extension vs effective-pom 批量 dump） | 小 mojo/extension，一次 reactor 导出 | Wave 1 item 6 |
-| IB-G3 | 测试执行路线与切换门 | 先委托 Surefire；自研启动器须对照通过后切换 | Wave 3 / Wave 4 |
-| IB-G4 | 动态覆盖是否进入 v1（还是仅作为后续收窄） | v1 不做，静态优先 | Wave 3 验收 |
-| IB-G5 | 是否允许 `nop-ib` 直接依赖 `nop-bytecode`（含 ASM） | 允许（同组工具依赖） | Wave 1 item 7 |
-| IB-G6 | 波及面过大时的默认策略（全量 vs 显式 partial） | 默认全量；partial 必须显式 | 命令面冻结前 |
-
-## wave7 性能实验结论（2026-11-16，live baseline）
-
-- bench harness：`nop-tools/nop-ib/tools/bench-e2e.sh`（五项目基线：小测试重模块 ib 1.6–5.5x，zeebe ~30s 模块 setup 主导无优势，spring-batch 大模块失败路径 0.39x——rerun/重试族为杠杆，见 analysis bench-baseline/experiment-verdicts）。
-- 实验开关（默认关闭）：`nop.ib.moduleRerunMode=failed-only`（E1）、`nop.ib.moduleSlots`（E4 对照钮）、`nop.ib.rerunBatchSize`（E5）。E2/E3/E6 无新代码（数据裁定：无 ≥20% 空间/目标开销 <1%/已被单元索引覆盖）。
-- follow-up 登记：exit-2 重试"仅补缺失类"语义（失败大模块 wall −67% 候选）。
+- **`nop-javac`**：唯一磁盘编译底座；本引擎只做选项装配、作用域与调度。
+- **`nop-bytecode`**：ASM 字节码底座；不引入第二套字节码栈。
+- **`nop-lint`**：互补；本引擎不承担实时编辑诊断。
+- **同目录专题设计**：worker 复用与调度见 [`06-junit-worker-reuse-and-generalization-design.md`](06-junit-worker-reuse-and-generalization-design.md)；服务化并发模型见 [`07-service-mode-design.md`](07-service-mode-design.md)；代码生成任务钩子见 [`08-codegen-task-hooks-design.md`](08-codegen-task-hooks-design.md)；异步 Job API 见 [`09-async-job-api-design.md`](09-async-job-api-design.md)；多 agent 协调见 [`10-multi-agent-coordination-design.md`](10-multi-agent-coordination-design.md)；免打包调试启动见 [`11-dev-launcher-design.md`](11-dev-launcher-design.md)；编译范围一致性见 [`12-compile-scope-consistency-design.md`](12-compile-scope-consistency-design.md)。

@@ -167,7 +167,7 @@ public final class ServeHttp {
         m.put("run", Map.of(
                 "method", "POST /v1/run",
                 "body", Map.of("projectDir", "repo root | module dir | symlink (normalized to one lane)",
-                        "cmd", "status|plan|compile|test|check|model|clean|mvn|classpath",
+                        "cmd", "status|plan|explain|compile|test|check|model|clean|mvn|classpath",
                         "args", "CLI arg list, e.g. [\"--paths\",\"src/Foo.java\",\"--json\"]",
                         "wait", "true (blocking) | false (returns job id)",
                         "clientRequestId", "optional idempotency key; a retry with the same "
@@ -206,6 +206,7 @@ public final class ServeHttp {
                 "fallback.reason non-null = this round ran real Maven (and why)",
                 "cached:true = test cache hit (tests did NOT execute); --force escapes",
                 "compiled:true|false|\"skipped\" = test pre-compile state (--no-compile disables)",
+                "failFast/partial:true = --fail-fast stopped after first failure (exit 1, never cached)",
                 "tasks:[{name,kind:skipped|executed|failed}] = declared codegen task outcomes"));
         m.put("queueing", Map.of(
                 "model", "one serial lane per project (same project FIFO-queues) + "

@@ -4,7 +4,7 @@
 **状态**：active（规范性文档，只描述当前有效设计；变更历史见 git 与时效性文档）
 **上游**：[05-nop-ib-engine-design.md](05-nop-ib-engine-design.md)（引擎形态与正确性门）、[06-junit-worker-reuse-and-generalization-design.md](06-junit-worker-reuse-and-generalization-design.md)（worker 复用与执行模型）
 
-> 本档细化 05 的 `serve` 形态：从"单项目 stdio JSONL"扩展为"多项目无状态常驻服务"——任何程序发送项目地址 + 指令即可获得编译/测试结果。不改变 05 的正确性门、回退矩阵与锁纪律。
+> 本档细化 05 的 `serve` 形态：从"单项目 stdio JSONL"扩展为"多项目无状态常驻服务"——任何程序发送项目地址 + 指令即可获得编译/测试结果。不改变 05 的正确性门与回退矩阵。
 
 ## 一、设计结论
 
@@ -22,7 +22,7 @@
 ### 2.1 HTTP API（loopback）
 
 ```
-POST /v1/run          {"projectDir": "...", "cmd": "status|plan|compile|test|check|model|clean|mvn|classpath", "args": [...], "wait": true|false}
+POST /v1/run          {"projectDir": "...", "cmd": "status|plan|explain|compile|test|check|model|clean|mvn|classpath", "args": [...], "wait": true|false}
 GET  /v1/job/{id}     → {"id", "state": queued|running|done|failed|cancelled, "exit", "payload", "queuedAt", "startedAt", "finishedAt"}
 GET  /v1/jobs         → 最近终态/活跃 job 摘要（支持 limit/state/projectDir 过滤）
 GET  /v1/queue        → 每项目运行中/排队中的 job 计数（可观测）
@@ -41,7 +41,7 @@ DELETE /v1/job/{id}   → 取消排队中或运行中的 job（RUNNING 走协作
 - 长轮询独立 4 线程小池 + 有界拒绝：超界立即返回纯快照（waitedMs=0），读端点不被饿死。
 
 - 回复 payload 与 CLI `--json` 输出同构（同一 RunLog 契约）：CLI stdout 是 NDJSON 序列且字符串可含换行——服务端按 JSON 序列解析（单文档 → 对象，多文档 → 数组），`[nop-ib]` 进度行过滤，stderr 诊断单独放 `stderr` 字段（不混入 payload）；解析失败回退原始字符串并如实标注；payload 超 8MB 截断并附 `truncated:true`（2026-11-21：8MB 上限同时前移到 `/v1/run` 读取侧——`readNBytes(limit+1)` 限读，超限直接 413，防无界 `readAllBytes` OOM）；
-- HTTP 状态码只表达传输层结果（队列满 = 429）；构建成败看 `exit` 字段（与 CLI 退出码同表：0 成功 / 1 失败 / 6 partial / 75 锁超时）。
+- HTTP 状态码只表达传输层结果（队列满 = 429）；构建成败看 `exit` 字段（与 CLI 退出码同表：0 成功 / 1 失败 / 6 partial / 75 Maven 委托超时）。
 
 ### 2.2 项目身份与排队语义
 
@@ -51,7 +51,7 @@ DELETE /v1/job/{id}   → 取消排队中或运行中的 job（RUNNING 走协作
 2. 无标记时沿**连续 pom 链**爬到 reactor 聚合顶（父目录还有 pom.xml 即同 reactor）——从 `<root>/moduleA` 提交与从 `<root>` 提交是同一项目；
 3. 服务入口对该结果做 `toRealPath()`——symlink 别名（`~/sources/x` vs 真实挂载路径）解析为同一 lane；引擎内部的 model 过期判定同样做 real-path 归一比较（别名不再制造永久 Maven fallback）。
 
-违反即后果：同 worktree 双 lane = 并发写同一 `target/` 且 `.mvn/build.lock` 随 lane 分裂失去互斥——这正是服务要消灭的践踏面。
+违反即后果：同 worktree 双 lane = 并发写同一 `target/` 互相踩踏——这正是服务 per-project lane 要消灭的践踏面。
 
 排队语义原文：
 
@@ -94,6 +94,5 @@ on run(projectDir, cmd, args):
 
 ## 五、与已有设计的关系
 
-- **05 引擎设计**：本档不触碰其命令面、JSON 契约、退出码、正确性门与锁纪律；`serve` 的 stdio 模式继续由 05 §九 定义。
+- **05 引擎设计**：本档不触碰其命令面、JSON 契约、退出码与正确性门；`serve` 的 stdio 模式继续由 05 §九 定义，无跨进程文件锁约束与 05 IB-D9 一致。
 - **06 worker 复用**：worker pool 的预算键仍按项目隔离；服务层信号量在 pool 之外做跨项目总封顶。
-- **`.mvn/build.lock`（IB-D9）**：服务执行与手工 `mvn`/`mvnq` 并发时，文件锁仍是最终仲裁者。

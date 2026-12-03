@@ -461,7 +461,8 @@ public final class JUnitForkExecutor {
      *  the version is the trailing token starting at the first digit. */
     static String detectArtifactVersion(List<String> entries, String prefix) {
         for (String entry : entries) {
-            String name = entry.substring(entry.lastIndexOf('/') + 1);
+            int sep = Math.max(entry.lastIndexOf('/'), entry.lastIndexOf('\\'));
+            String name = sep >= 0 ? entry.substring(sep + 1) : entry;
             if (name.startsWith(prefix) && name.endsWith(".jar")) {
                 String rest = name.substring(prefix.length(), name.length() - ".jar".length());
                 int firstDigit = -1;
@@ -488,7 +489,7 @@ public final class JUnitForkExecutor {
             String jarName = artifact + "-" + version
                     + (classifier != null && !classifier.isEmpty() ? "-" + classifier : "") + ".jar";
             for (String entry : entries) {
-                if (entry.endsWith("/" + jarName) || entry.endsWith(jarName))
+                if (entry.endsWith("/" + jarName) || entry.endsWith("\\" + jarName) || entry.equals(jarName))
                     return Path.of(entry);
             }
         }
@@ -527,7 +528,12 @@ public final class JUnitForkExecutor {
         // the fork cp gets the directory or the jar as-is
         var pd = IbJUnitRunner.class.getProtectionDomain();
         if (pd.getCodeSource() != null && pd.getCodeSource().getLocation() != null) {
-            Path p = Path.of(pd.getCodeSource().getLocation().getPath());
+            Path p;
+            try {
+                p = Path.of(pd.getCodeSource().getLocation().toURI());
+            } catch (Exception ignored) {
+                p = Path.of(pd.getCodeSource().getLocation().getPath());
+            }
             if (Files.isDirectory(p) || Files.isRegularFile(p))
                 return p;
         }
@@ -573,8 +579,9 @@ public final class JUnitForkExecutor {
         String suffix = "/" + artifact + "-";
         String best = null;
         for (String entry : cpEntries) {
-            int idx = entry.lastIndexOf(suffix);
-            if (idx >= 0 && entry.endsWith(".jar")) {
+            String norm = entry.replace('\\', '/');
+            int idx = norm.lastIndexOf(suffix);
+            if (idx >= 0 && norm.endsWith(".jar")) {
                 if (best == null || entry.length() > best.length())
                     best = entry;
             }

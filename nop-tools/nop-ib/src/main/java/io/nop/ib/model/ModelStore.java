@@ -3,6 +3,7 @@ package io.nop.ib.model;
 import io.nop.ib.NopIbException;
 import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
+import io.nop.ib.util.AtomicFiles;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -51,8 +52,7 @@ public final class ModelStore {
     public void save(IbModel model) {
         Path file = modelFile();
         try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, JsonOut.write(model.toMap()), StandardCharsets.UTF_8);
+            AtomicFiles.writeString(file, JsonOut.write(model.toMap()));
         } catch (IOException e) {
             throw new NopIbException("failed to write " + file, e);
         }

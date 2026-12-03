@@ -212,6 +212,9 @@ class TestServeHttp {
         assertEquals("nop-ib", body.get("service"));
         Map<String, Object> run = (Map<String, Object>) body.get("run");
         assertNotNull(run.get("body"), "run contract present");
+        Map<String, Object> runBody = (Map<String, Object>) run.get("body");
+        assertTrue(String.valueOf(runBody.get("cmd")).contains("explain"),
+                "/v1/help cmd whitelist must include explain: " + runBody.get("cmd"));
         Map<String, Object> endpoints = (Map<String, Object>) body.get("endpoints");
         for (String ep : List.of("GET /v1/job/{id}", "GET /v1/jobs?limit=N&state=S&projectDir=P", "GET /v1/queue",
                 "GET /v1/health", "DELETE /v1/job/{id}"))

@@ -171,6 +171,43 @@ class TestTaskHookIntegration {
         }
     }
 
+    @Test
+    void taskFallbackPreservesMavenTimeoutExit() throws Exception {
+        compileHelper();
+        Path modA = repo.resolve("modA");
+        Files.createDirectories(modA.resolve("model"));
+        Files.writeString(modA.resolve("nop-ib.tasks.json"), """
+                [{"name":"fail-a","trigger":"before-compile","inputs":["model/*.xgen"],
+                  "outputs":["out/a"],"exec":{"type":"java","mainClass":"NoSuchMainA"}}]
+                """);
+        Files.writeString(modA.resolve("model/gen.xgen"), "template");
+        IbEngine engine = engineWithModules();
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        Path fakeMaven = repo.resolve(windows ? "fake-maven.cmd" : "fake-maven.sh");
+        Files.writeString(fakeMaven, windows ? "@exit /b 75\r\n" : "#!/bin/sh\nexit 75\n");
+        if (!windows)
+            assertTrue(fakeMaven.toFile().setExecutable(true));
+        String oldMaven = System.getProperty("nop.ib.maven");
+        try {
+            System.setProperty("nop.ib.maven", fakeMaven.toString());
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+            io.nop.ib.cli.RunLog log = io.nop.ib.cli.RunLog.start(repo, "compile");
+            int code = CompileCommand.runCompile(engine, List.of("modA/model/gen.xgen"), null,
+                    "maven", false, true, new java.io.PrintWriter(out, true),
+                    new java.io.PrintWriter(err, true), log);
+            log.close();
+            assertEquals(Commands.EXIT_LOCK_TIMEOUT, code, () -> "out=" + out + " err=" + err);
+            assertTrue(out.toString().contains("\"ok\":false"), () -> out.toString());
+            assertTrue(out.toString().contains("\"name\":\"fail-a\""), () -> out.toString());
+        } finally {
+            if (oldMaven == null)
+                System.clearProperty("nop.ib.maven");
+            else
+                System.setProperty("nop.ib.maven", oldMaven);
+        }
+    }
+
     private IbEngine engineWithModules() throws Exception {
         for (String name : new String[]{"modA", "modB"}) {
             Path classes = repo.resolve(name + "/target/classes");

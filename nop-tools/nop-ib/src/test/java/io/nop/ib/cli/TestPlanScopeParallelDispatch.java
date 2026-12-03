@@ -52,7 +52,7 @@ class TestPlanScopeParallelDispatch {
 
     @AfterEach
     void restore() {
-        TestCommand.moduleRunFn = TestCommand::runModuleMaybeCached;
+        TestCommand.moduleRunFn = TestCommand.DEFAULT_MODULE_RUN_FN;
     }
 
     private static TestCommand.PlanTask task(int classCount, String tag) {

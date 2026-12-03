@@ -13,8 +13,11 @@ public final class IbRuntimeConstants {
     public static final int EXIT_FALLBACK_REJECTED = 2;
     public static final int EXIT_USAGE = 3;
     public static final int EXIT_PARTIAL = 6;
-    /** Maven delegation timeout exit code (formerly lock timeout). */
-    public static final int EXIT_LOCK_TIMEOUT = 75;
+    /** Fallback Maven delegation timeout exit code. */
+    public static final int EXIT_MAVEN_TIMEOUT = 75;
+    /** @deprecated Use {@link #EXIT_MAVEN_TIMEOUT}; file locks were abolished. */
+    @Deprecated
+    public static final int EXIT_LOCK_TIMEOUT = EXIT_MAVEN_TIMEOUT;
 
     private IbRuntimeConstants() {
     }

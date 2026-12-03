@@ -38,6 +38,11 @@ entity:
     NopMetaReconciliationEntity: Meta Reconciliation Entity
     NopMetaReconciliationResult: Meta Reconciliation Result
     NopMetaSemanticType: Meta Semantic Type
+    NopMetaTable: Meta Table
+    NopMetaTableDimension: Meta Table Dimension
+    NopMetaTableFilter: Meta Table Filter
+    NopMetaTableJoin: Meta Table Join
+    NopMetaTableMeasure: Meta Table Measure
     NopMetaTag: Meta Tag
     NopMetaTagLabel: Meta Tag Label
 prop:
@@ -950,6 +955,140 @@ prop:
       updateTime: Update Time
       remark: Remark
       applicableToComponent: null
+      extConfigComponent: null
+    NopMetaTable:
+      metaTableId: Meta Table Id
+      metaModuleId: Meta Module Id
+      isDelta: Is Delta
+      tableName: Table Name
+      displayName: Display Name
+      tableType: Table Type
+      tableType_label: null
+      querySpace: Query Space
+      sourceSql: Source Sql
+      baseEntityId: Base Entity Id
+      description: Description
+      buildSql: Build Sql
+      version: Version
+      createdBy: Created By
+      createTime: Create Time
+      updatedBy: Updated By
+      updateTime: Update Time
+      remark: Remark
+      metaSchema: Meta Schema
+      businessDomainId: Business Domain Id
+      metaModule: Meta Module
+      metaModule.displayName: Meta Module
+      dimensions: Dimensions
+      measures: Measures
+      filters: Filters
+      joins: Joins
+      joinAsLeftTable: Joins As Left Table
+      joinAsRightTable: Joins As Right Table
+      lineageAsSource: Lineage As Source
+      lineageAsTarget: Lineage As Target
+      catalogs: Catalogs
+      profilingRules: Profiling Rules
+      profilingResults: Profiling Results
+      qualityScores: Quality Scores
+      dataContracts: Data Contracts
+      reconciliationConfigs: Reconciliation Configs
+      reconciliationResults: Reconciliation Results
+    NopMetaTableDimension:
+      dimensionId: Dimension Id
+      metaTableId: Meta Table Id
+      dimensionName: Dimension Name
+      displayName: Display Name
+      entityFieldId: Entity Field Id
+      dimensionType: Dimension Type
+      dimensionType_label: null
+      granularity: Granularity
+      format: Format
+      sortOrder: Sort Order
+      businessDomainId: Business Domain Id
+      extConfig: Ext Config
+      version: Version
+      createdBy: Created By
+      createTime: Create Time
+      updatedBy: Updated By
+      updateTime: Update Time
+      remark: Remark
+      side: Join Side
+      side_label: null
+      metaTable: Meta Table
+      metaTable.displayName: Meta Table
+      extConfigComponent: null
+    NopMetaTableFilter:
+      filterId: Filter Id
+      metaTableId: Meta Table Id
+      filterName: Filter Name
+      displayName: Display Name
+      definition: Definition
+      description: Description
+      isDefault: Is Default
+      extConfig: Ext Config
+      version: Version
+      createdBy: Created By
+      createTime: Create Time
+      updatedBy: Updated By
+      updateTime: Update Time
+      remark: Remark
+      metaTable: Meta Table
+      metaTable.displayName: Meta Table
+      definitionComponent: null
+      extConfigComponent: null
+    NopMetaTableJoin:
+      joinId: Join Id
+      metaTableId: Meta Table Id
+      joinType: Join Type
+      joinType_label: null
+      leftEntityId: Left Entity Id
+      rightEntityId: Right Entity Id
+      leftField: Left Field
+      rightField: Right Field
+      alias: Alias
+      version: Version
+      createdBy: Created By
+      createTime: Create Time
+      updatedBy: Updated By
+      updateTime: Update Time
+      remark: Remark
+      leftTableId: Left Table Id
+      rightTableId: Right Table Id
+      metaTable: Meta Table
+      metaTable.displayName: Meta Table
+      leftEntity: Left Entity
+      leftEntity.displayName: Left Entity
+      rightEntity: Right Entity
+      rightEntity.displayName: Right Entity
+      leftTable: Left Table
+      leftTable.displayName: Left Table
+      rightTable: Right Table
+      rightTable.displayName: Right Table
+    NopMetaTableMeasure:
+      measureId: Measure Id
+      metaTableId: Meta Table Id
+      measureName: Measure Name
+      displayName: Display Name
+      entityFieldId: Entity Field Id
+      aggFunc: Aggregate Function
+      aggFunc_label: null
+      expression: Expression
+      format: Format
+      currencyUnit: Currency Unit
+      description: Description
+      businessDomainId: Business Domain Id
+      extConfig: Ext Config
+      version: Version
+      createdBy: Created By
+      createTime: Create Time
+      updatedBy: Updated By
+      updateTime: Update Time
+      remark: Remark
+      side: Join Side
+      side_label: null
+      metaTable: Meta Table
+      metaTable.displayName: Meta Table
       extConfigComponent: null
     NopMetaTag:
       tagId: Tag Id

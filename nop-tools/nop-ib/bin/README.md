@@ -63,10 +63,11 @@ curl -s http://127.0.0.1:8188/v1/queue               # 各项目 lane：depth/ru
 - 长轮询走独立 4 线程小池：占满时 `/v1/job` 立即返回纯快照（`waitedMs=0`），读端点（health/jobs/queue）永不被饿死。
 - **历史与合并**：终态任务最近 100 条内存保留（重启清空），`GET /v1/jobs` 查询；与排队中（未启动）job 完全同参的提交自动合并（`coalesced:true`），详见下方「多 agent 排队协调」与 `/v1/help` 的 `queueing`/`coalescing` 节。
 
-- `cmd` 白名单：`status | plan | compile | test | check | model | clean | mvn | classpath`
+- `cmd` 白名单：`status | plan | explain | compile | test | check | model | clean | mvn | classpath`
 - `projectDir` 可以是仓库根、**子模块目录**或 **symlink 别名**——服务统一归一到 reactor 根（同项目只有一条构建队列，杜绝并发踩踏）
-- payload 与 CLI `--json` 同构（NDJSON 序列）；`exit` 字段即构建结果：`0` 成功 / `1` 失败 / `3` 用法或配置错误 / `6` partial / `75` 回退 Maven 进程超时
-- `fallback.reason` 非 null 表示该轮走了 Maven 回退及其原因；JSON `cached:true` 表示测试缓存命中（未执行）、`compiled` 表示 test 前的预编译状态
+- payload 与 CLI `--json` 同构（NDJSON 序列）；`exit` 字段即构建结果：`0` 成功 / `1` 失败（含 `--fail-fast` 早停失败） / `3` 用法或配置错误 / `6` partial / `75` 回退 Maven 进程超时
+- `fallback.reason` 非 null 表示该轮走了 Maven 回退及其原因；JSON `cached:true` 表示测试缓存命中（未执行）、`compiled` 表示 test 前的预编译状态、`failures`/`diagnostics` 内联精简并附完整 `logFile`/`forkLog` 路径
+- 差分重跑默认 `failed-only`（`nop-ib.config.json` `test.moduleRerunMode: "full"` 或 `-Dnop.ib.moduleRerunMode=full` 可切回全量）；`--fail-fast` 首败即停且不写缓存；全部 `.nop-ib/` 状态文件统一原子落盘
 - **同项目串行 + 自动排队**：同一项目一次只跑一个构建，其余 FIFO 排队（上限 32，满则 429）
 - **跨项目自适应并行**：全局预算 = CPU 核数一半（本机 16 核 → 8）
 

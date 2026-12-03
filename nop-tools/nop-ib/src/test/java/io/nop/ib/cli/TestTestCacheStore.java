@@ -257,4 +257,116 @@ class TestTestCacheStore {
         assertNull(store.hit(fullKey, "fp-full"));
         assertNull(store.hit(selKey, "fp-sel"));
     }
+
+    /** Plan 2601 G2a: external -SNAPSHOT jar update invalidates fingerprint; missing jar fails safe (null). */
+    @Test
+    void externalSnapshotJarContentChangeInvalidatesAndMissingFailsSafe() throws Exception {
+        engine = setup();
+        installIndexFixture();
+        Path localRepo = engine.getRepoRoot().resolve("m2");
+        engine.model().setLocalRepo(localRepo.toString());
+        IbModule mod = engine.model().module("fixture");
+        mod.setExternalArtifacts(List.of("ext.grp:ext-lib:jar:1.0-SNAPSHOT:compile"));
+
+        TestCacheStore store = new TestCacheStore(engine);
+        assertNull(store.fingerprint(engine, mod),
+                "missing external -SNAPSHOT jar must fail safe to null");
+
+        Path jar = localRepo.resolve("ext/grp/ext-lib/1.0-SNAPSHOT/ext-lib-1.0-SNAPSHOT.jar");
+        Files.createDirectories(jar.getParent());
+        Files.writeString(jar, "snapshot-jar-bytes-v1");
+        String fp1 = store.fingerprint(engine, mod);
+        assertNotNull(fp1, "existing external -SNAPSHOT jar yields a fingerprint");
+
+        Files.writeString(jar, "snapshot-jar-bytes-v2-updated");
+        String fp2 = store.fingerprint(engine, mod);
+        assertNotNull(fp2);
+        assertNotEquals(fp1, fp2, "in-place external -SNAPSHOT jar update must invalidate fingerprint");
+    }
+
+    /** Plan 2601 G2a: intra-project -SNAPSHOT non-test-jar must NOT break cache when uninstalled in ~/.m2. */
+    @Test
+    void intraProjectSnapshotDependencyDoesNotRequireInstalledJar() throws Exception {
+        engine = setup();
+        installIndexFixture();
+        IbModule consumer = engine.model().module("fixture");
+        IbModule upstream = new IbModule();
+        upstream.setGroupId("g");
+        upstream.setArtifactId("up-snap");
+        upstream.setVersion("2.0.0-SNAPSHOT");
+        engine.model().addModule(upstream);
+        IbModule.DepEdge edge = new IbModule.DepEdge();
+        edge.setGa("g:up-snap");
+        consumer.getDependencies().add(edge);
+        consumer.setExternalArtifacts(List.of("g:up-snap:jar:2.0.0-SNAPSHOT:compile"));
+        engine.getUnitStore().save(io.nop.ib.index.UnitIndex.empty("up-snap"));
+
+        assertNotNull(new TestCacheStore(engine).fingerprint(engine, consumer),
+                "uninstalled intra-project SNAPSHOT dependency must stay cacheable via reactor index");
+    }
+
+    /** Plan 2601 G2a: intra test-jar dependency tracks upstream testResourceDirs and packaged -tests.jar. */
+    @Test
+    void upstreamTestJarResourcesAndPackagedTestsJarInvalidateConsumerFingerprint() throws Exception {
+        engine = setup();
+        installIndexFixture();
+        Path localRepo = engine.getRepoRoot().resolve("m2");
+        engine.model().setLocalRepo(localRepo.toString());
+
+        IbModule consumer = engine.model().module("fixture");
+        IbModule upstream = new IbModule();
+        upstream.setGroupId("g");
+        upstream.setArtifactId("up-testkit");
+        upstream.setVersion("1.0");
+        upstream.getTestResourceDirs().add("up-testkit/src/test/resources");
+        engine.model().addModule(upstream);
+        consumer.getDependencies().add(IbModule.DepEdge.fromMap(Map.of(
+                "ga", "g:up-testkit", "scope", "test", "type", "test-jar")));
+        consumer.setExternalArtifacts(List.of("g:up-testkit:test-jar:1.0:test"));
+        engine.getUnitStore().save(io.nop.ib.index.UnitIndex.empty("up-testkit"));
+
+        Path testRes = engine.getRepoRoot().resolve("up-testkit/src/test/resources/fixture.yaml");
+        Files.createDirectories(testRes.getParent());
+        Files.writeString(testRes, "v: 1");
+
+        TestCacheStore store = new TestCacheStore(engine);
+        String fp1 = store.fingerprint(engine, consumer);
+        assertNotNull(fp1);
+
+        Files.writeString(testRes, "v: 2-changed");
+        String fp2 = store.fingerprint(engine, consumer);
+        assertNotEquals(fp1, fp2, "upstream test-jar testResource change must invalidate fingerprint");
+
+        Path testsJar = localRepo.resolve("g/up-testkit/1.0/up-testkit-1.0-tests.jar");
+        Files.createDirectories(testsJar.getParent());
+        Files.writeString(testsJar, "tests-jar-v1");
+        String fp3 = store.fingerprint(engine, consumer);
+        assertNotEquals(fp2, fp3, "installed intra -tests.jar must participate in fingerprint");
+
+        Files.writeString(testsJar, "tests-jar-v2-modified");
+        String fp4 = store.fingerprint(engine, consumer);
+        assertNotEquals(fp3, fp4, "updated intra -tests.jar must invalidate fingerprint");
+    }
+
+    /** Plan 2601 G2a: UnitIndex.classesDigest() caches, invalidates on mutation post-fromMap, and fails safe on null hashes. */
+    @Test
+    void unitIndexClassesDigestCachesInvalidatesAndFailsSafe() {
+        io.nop.ib.index.UnitIndex idx = io.nop.ib.index.UnitIndex.empty("m");
+        io.nop.ib.index.ClassInfo c = new io.nop.ib.index.ClassInfo();
+        c.setClassName("p.C");
+        c.setContentHash("h1");
+        c.setAbiDigest("a1");
+        idx.put(c);
+
+        io.nop.ib.index.UnitIndex restored = io.nop.ib.index.UnitIndex.fromMap(idx.toMap());
+        String d1 = restored.classesDigest();
+        assertNotNull(d1);
+        assertEquals(d1, restored.classesDigest());
+
+        restored.classInfo("p.C").setContentHash("h2");
+        assertNotEquals(d1, restored.classesDigest(), "in-place mutation after fromMap must invalidate cached digest");
+
+        restored.classInfo("p.C").setAbiDigest(null);
+        assertNull(restored.classesDigest(), "null abiDigest must fail safe to null");
+    }
 }

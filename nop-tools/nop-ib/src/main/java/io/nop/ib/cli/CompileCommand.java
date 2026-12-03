@@ -20,7 +20,7 @@ import java.util.Map;
  * {@code nop-ib compile}: selective compilation over the planned scope.
  * Semantics (design 05 §九/§7.3, roadmap item 16):
  * <ul>
- *   <li>plan first; a required fallback delegates to Maven via mvnq when
+ *   <li>plan first; a required fallback delegates to Maven when
  *       {@code --on-fallback=maven} (default), refuses with exit 2 when
  *       {@code --on-fallback=fail};</li>
  *   <li>concurrency is controlled in-process (service lane / CLI single
@@ -30,6 +30,7 @@ import java.util.Map;
  */
 public final class CompileCommand {
     private static final int TASK_FALLBACK_SUCCEEDED = -1;
+    static final int MAX_INLINE_DIAGNOSTICS_PER_MODULE = 30;
 
     public static int compile(IbEngine engine, List<String> paths, String plModules,
                               String onFallback, boolean allowPartial, boolean json,
@@ -270,9 +271,10 @@ public final class CompileCommand {
             // passthrough). Always carry a tail; stderr gets priority.
             fb.put("mvnOutputTail", outputTail(merr.length() > 0 ? merr.toString() : mout.toString()));
             feedback.put("fallback", fb);
+            feedback.put("ok", code == 0);
             feedback.put("timings", Map.of("totalMs", 0));
             String line = json ? JsonOut.write(feedback)
-                    : "delegated to Maven (mvnq): exit " + code + "\n" + mout;
+                    : "delegated to Maven: exit " + code + "\n" + mout;
             out.println(line);
             log.line(line);
             if (!merr.isEmpty())
@@ -314,6 +316,8 @@ public final class CompileCommand {
                     model, engine.getUnitStore(), !"fail".equals(onFallback));
             IncrementalCompileExecutor.CompileOutcome outcome = executor.compile(plan);
             engine.refreshIndexesIfModelChanged();
+            if (outcome.isSuccess() && !outcome.getRebuildFailed().isEmpty())
+                outcome.failModule(outcome.getRebuildFailed().get(0));
             Map<String, Object> fb = new LinkedHashMap<>();
             fb.put("required", outcome.getFallbackReason() != null);
             fb.put("reason", outcome.getFallbackReason());
@@ -322,7 +326,7 @@ public final class CompileCommand {
             feedback.put("fallback", fb);
             feedback.put("ok", outcome.isSuccess());
             feedback.put("compile", outcome.toMap());
-            feedback.put("diagnostics", executor.getDiagnostics());
+            putBoundedDiagnostics(feedback, executor.getDiagnostics(), log);
             if (!outcome.isSuccess()) {
                 String red = json ? JsonOut.write(feedback)
                         : humanCompileLine(outcome);
@@ -333,23 +337,28 @@ public final class CompileCommand {
             }
             if (outcome.getCompiledModules().isEmpty() && outcome.getMavenRebuilt().isEmpty()) {
                 warnWhenPlannedToNothing(engine, changed, feedback, json, out, err, log);
+                boolean missing = feedback.containsKey("warning");
+                if (missing)
+                    feedback.put("ok", false);
                 String line = json ? JsonOut.write(feedback)
-                        : "nothing to compile" + resourceLine(resources);
+                        : (missing ? "compile FAILED: existing Java sources were not compiled"
+                                : "nothing to compile") + resourceLine(resources)
+                                + (outcome.getResourceReconcileFailed() > 0
+                                        ? " | resource reconciliation failures: " + outcome.getResourceReconcileFailed()
+                                        : "");
                 out.println(line);
                 log.line(line);
                 if (snapshotRef != null)
                     snapshotRef.save();
-                return Commands.EXIT_OK;
+                return missing ? Commands.EXIT_FAILED : Commands.EXIT_OK;
             }
             String green = json ? JsonOut.write(feedback)
-                    : "compiled: " + outcome.getCompiledModules();
+                    : humanCompileLine(outcome) + resourceLine(resources);
             out.println(green);
             log.line(green);
             emitDiagnostics(executor, json, err, log);
-            // a bare compile requests the whole reactor: sweep failures are
-            // reported above and must not read as green
-            if (!outcome.getRebuildFailed().isEmpty())
-                return Commands.EXIT_FAILED;
+            // rebuild-sweep failures were converted into a failed module right
+            // after compile(), so outcome.isSuccess() already carries them.
             if (snapshotRef != null)
                 snapshotRef.save();
             return Commands.EXIT_OK;
@@ -389,16 +398,19 @@ public final class CompileCommand {
         feedback.put("fallback", fallbackInfo);
         feedback.put("ok", outcome.isSuccess());
         feedback.put("compile", outcome.toMap());
-        Map<String, Object> diags = new LinkedHashMap<>();
-        executor.getDiagnostics().forEach(diags::put);
-        feedback.put("diagnostics", diags);
+        putBoundedDiagnostics(feedback, executor.getDiagnostics(), log);
         // a green compile with zero compiled modules (every planned source vanished
         // between plan and executor) is indistinguishable from fake green — surface it
         if (outcome.isSuccess() && outcome.getCompiledModules().isEmpty() && outcome.getMavenRebuilt().isEmpty())
             warnWhenPlannedToNothing(engine, changed, feedback, json, out, err, log);
+        boolean missing = outcome.getCompiledModules().isEmpty() && outcome.getMavenRebuilt().isEmpty()
+                && feedback.containsKey("warning");
+        if (missing)
+            feedback.put("ok", false);
         String human = json ? JsonOut.write(feedback)
-                : humanCompileLine(outcome) + resourceLine(resources);
-        if (!outcome.isSuccess()) {
+                : (missing ? "compile FAILED: existing Java sources were not compiled"
+                        : humanCompileLine(outcome)) + resourceLine(resources);
+        if (!outcome.isSuccess() || missing) {
             // after-compile tasks are pointless on a red compile; report and fail.
             // diagnostics must be emitted on the failure path too — the success-path
             // block below is behind this early return, and a red compile without its
@@ -445,6 +457,8 @@ public final class CompileCommand {
         if (outcome.getFallbackReason() != null)
             scope += " | Maven fallback: " + outcome.getFallbackReason()
                     + (outcome.isFallbackRejected() ? " (rejected)" : " (delegated)");
+        if (outcome.getResourceReconcileFailed() > 0)
+            scope += " | resource reconciliation failures: " + outcome.getResourceReconcileFailed();
         if (outcome.isSuccess())
             return "compiled: " + outcome.getCompiledModules() + scope;
         String failed = outcome.getFailedModule().orElse("unknown");
@@ -458,6 +472,36 @@ public final class CompileCommand {
             return "";
         return " | resources synced: copied=" + resources.getCopied().size()
                 + " deleted=" + resources.getDeleted().size();
+    }
+
+    /**
+     * Populates {@code feedback.diagnostics} with at most
+     * {@link #MAX_INLINE_DIAGNOSTICS_PER_MODULE} entries per module so cascading
+     * javac errors never blow up inline JSON payloads; full diagnostics are always
+     * persisted to {@link RunLog} and emitted to stderr.
+     */
+    static void putBoundedDiagnostics(Map<String, Object> feedback,
+                                      Map<String, List<String>> raw, RunLog log) {
+        Map<String, Object> diags = new LinkedHashMap<>();
+        boolean truncated = false;
+        int total = 0;
+        for (Map.Entry<String, List<String>> e : raw.entrySet()) {
+            List<String> list = e.getValue() == null ? List.of() : e.getValue();
+            total += list.size();
+            if (list.size() > MAX_INLINE_DIAGNOSTICS_PER_MODULE) {
+                truncated = true;
+                diags.put(e.getKey(), new ArrayList<>(list.subList(0, MAX_INLINE_DIAGNOSTICS_PER_MODULE)));
+            } else {
+                diags.put(e.getKey(), list);
+            }
+        }
+        feedback.put("diagnostics", diags);
+        if (truncated) {
+            feedback.put("diagnosticsTruncated", true);
+            feedback.put("diagnosticsTotal", total);
+            if (log != null && log.getLogFile() != null)
+                feedback.put("logFile", log.getLogFile().toString());
+        }
     }
 
     /** javac diagnostics to stderr (human mode) and the run log (both modes). */
@@ -477,8 +521,8 @@ public final class CompileCommand {
      * Silent-empty plan diagnostic: when the given paths all exist on disk but the
      * plan produced nothing to compile (no compile files / modules / downstream),
      * the most likely cause is missing or stale model/module facts (e.g. the
-     * daemon cached a model that predates the module). Never fail — but never
-     * stay silent either: a quiet empty plan reads as fake green.
+     * daemon cached a model that predates the module). A caller that cannot
+     * account for these files must fail rather than report a green empty plan.
      */
     private static void warnWhenPlannedToNothing(IbEngine engine, List<String> changed,
                                                  Map<String, Object> feedback, boolean json,

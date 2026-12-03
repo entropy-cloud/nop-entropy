@@ -3,6 +3,7 @@ package io.nop.ib.index;
 import io.nop.ib.NopIbException;
 import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
+import io.nop.ib.util.AtomicFiles;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -39,21 +40,11 @@ public final class UnitIndexStore {
         // abort the whole refresh AFTER the model was saved
         IOException last = null;
         for (int attempt = 0; attempt < 2; attempt++) {
-            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
             try {
-                Files.createDirectories(file.getParent());
-                Files.writeString(tmp, sanitize(JsonOut.write(index.toMap())),
-                        StandardCharsets.UTF_8);
-                Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                AtomicFiles.writeString(file, sanitize(JsonOut.write(index.toMap())));
                 return;
             } catch (IOException e) {
                 last = e;
-                try {
-                    Files.deleteIfExists(tmp);
-                } catch (IOException ignored) {
-                    // best-effort cleanup
-                }
                 try {
                     Thread.sleep(200);
                 } catch (InterruptedException ie) {
@@ -126,6 +117,33 @@ public final class UnitIndexStore {
             return index;
         } catch (IOException e) {
             throw new NopIbException("failed to read unit index " + file, e);
+        }
+    }
+
+    /**
+     * Loads a module's unit index when present and format-compatible; returns
+     * {@code null} when missing or when an older/corrupt format version is
+     * encountered (emitting an explicit warning so callers widen conservatively
+     * and trigger re-indexing rather than silently reading an incompatible schema).
+     */
+    public UnitIndex loadOrNullOnFormatMismatch(String moduleArtifactId) {
+        Path file = fileFor(moduleArtifactId);
+        if (!Files.isRegularFile(file))
+            return null;
+        try {
+            UnitIndex index = UnitIndex.fromMap(JsonIn.asMapOrEmpty(JsonIn.parse(
+                    Files.readString(file, StandardCharsets.UTF_8))));
+            if (!UnitIndex.FORMAT_VERSION.equals(index.getFormatVersion())) {
+                System.err.println("[nop-ib] warn: unit index format mismatch for " + moduleArtifactId
+                        + " (found=" + index.getFormatVersion() + ", expected="
+                        + UnitIndex.FORMAT_VERSION + "); treating as missing");
+                return null;
+            }
+            return index;
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[nop-ib] warn: failed to read unit index for " + moduleArtifactId
+                    + " (" + e + "); treating as missing");
+            return null;
         }
     }
 

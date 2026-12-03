@@ -32,7 +32,10 @@ public final class Commands {
     public static final int EXIT_FALLBACK_REJECTED = io.nop.ib.runtime.IbRuntimeConstants.EXIT_FALLBACK_REJECTED;
     public static final int EXIT_USAGE = io.nop.ib.runtime.IbRuntimeConstants.EXIT_USAGE;
     public static final int EXIT_PARTIAL = io.nop.ib.runtime.IbRuntimeConstants.EXIT_PARTIAL;
-    public static final int EXIT_LOCK_TIMEOUT = io.nop.ib.runtime.IbRuntimeConstants.EXIT_LOCK_TIMEOUT;
+    public static final int EXIT_MAVEN_TIMEOUT = io.nop.ib.runtime.IbRuntimeConstants.EXIT_MAVEN_TIMEOUT;
+    /** @deprecated Use {@link #EXIT_MAVEN_TIMEOUT}. */
+    @Deprecated
+    public static final int EXIT_LOCK_TIMEOUT = EXIT_MAVEN_TIMEOUT;
 
     public static int model(IbEngine engine, List<String> args, PrintStream out, boolean json) {
         String sub = args.isEmpty() ? "show" : args.get(0);

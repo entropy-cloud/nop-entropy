@@ -21,6 +21,7 @@ import java.util.Map;
 final class TestConfig {
     static final String CONFIG_FILE = "nop-ib.config.json";
     static final int DEFAULT_WORKER_MAX_CLASSES = 20;
+    static final String DEFAULT_MODULE_RERUN_MODE = "failed-only";
 
     final List<String> resetters;
     final int batchSize;
@@ -28,17 +29,19 @@ final class TestConfig {
     final int workerBudgetCap;
     final long forkTimeoutMs;
     final int workerMaxClasses;
+    final String moduleRerunMode;
     final List<String> warnings;
 
     TestConfig(List<String> resetters, int batchSize, boolean useSingleFork,
                int workerBudgetCap, long forkTimeoutMs, int workerMaxClasses,
-               List<String> warnings) {
+               String moduleRerunMode, List<String> warnings) {
         this.resetters = List.copyOf(resetters);
         this.batchSize = batchSize;
         this.useSingleFork = useSingleFork;
         this.workerBudgetCap = workerBudgetCap;
         this.forkTimeoutMs = forkTimeoutMs;
         this.workerMaxClasses = workerMaxClasses;
+        this.moduleRerunMode = moduleRerunMode;
         this.warnings = List.copyOf(warnings);
     }
 
@@ -53,6 +56,7 @@ final class TestConfig {
         int workerBudgetCap = Integer.MAX_VALUE;
         long forkTimeoutMs = Long.getLong("nop.ib.forkTimeoutSeconds", 300) * 1000L;
         int workerMaxClasses = DEFAULT_WORKER_MAX_CLASSES;
+        String moduleRerunMode = DEFAULT_MODULE_RERUN_MODE;
         List<String> warnings = new ArrayList<>();
 
         Path cfg = repoRoot.resolve(CONFIG_FILE);
@@ -112,14 +116,29 @@ final class TestConfig {
                             else
                                 warn(warnings, err, CONFIG_FILE + ": test.workerMaxClasses must be a number");
                         }
+                        Object rm = tm.get("moduleRerunMode");
+                        if (rm != null) {
+                            if (rm instanceof String s && ("failed-only".equals(s) || "full".equals(s)))
+                                moduleRerunMode = s;
+                            else
+                                warn(warnings, err, CONFIG_FILE + ": test.moduleRerunMode must be 'failed-only' or 'full'");
+                        }
                     }
                 }
             } catch (Exception e) {
                 warn(warnings, err, CONFIG_FILE + ": failed to parse (" + e + "); using defaults");
             }
         }
+        String propMode = System.getProperty("nop.ib.moduleRerunMode");
+        if (propMode != null && !propMode.isBlank()) {
+            String trimmed = propMode.trim();
+            if ("failed-only".equals(trimmed) || "full".equals(trimmed))
+                moduleRerunMode = trimmed;
+            else
+                warn(warnings, err, "nop.ib.moduleRerunMode must be 'failed-only' or 'full' (got '" + trimmed + "'); using " + moduleRerunMode);
+        }
         return new TestConfig(resetters, batchSize, useSingleFork,
-                workerBudgetCap, forkTimeoutMs, workerMaxClasses, warnings);
+                workerBudgetCap, forkTimeoutMs, workerMaxClasses, moduleRerunMode, warnings);
     }
 
     private static void warn(List<String> warnings, PrintWriter err, String msg) {

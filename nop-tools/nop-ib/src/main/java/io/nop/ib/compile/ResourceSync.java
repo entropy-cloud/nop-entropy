@@ -84,9 +84,8 @@ public final class ResourceSync {
      * than the source — the mvn-parity complement. Raw copy (no filtering),
      * same as sync; never deletes (stale purge stays with the change-set path).
      *
-     * @return {copied, failed}; a copy failure is counted and reported by the
-     *         caller — reconcile is best-effort parity, it must not abort the
-     *         compile when a single resource is locked, but failures are visible.
+     * @return {copied, failed}; the caller decides whether a failure belongs to
+     *         the requested scope and must fail the build.
      */
     public int[] reconcileModule(IbModule module) {
         int copiedCount = 0;
@@ -114,7 +113,7 @@ public final class ResourceSync {
                         copiedCount++;
                     } catch (IOException e) {
                         failed++;
-                        // visible, non-fatal: the caller reports the count
+                        // The caller determines whether this failure is in scope.
                     }
                 }
             } catch (IOException e) {

@@ -38,4 +38,22 @@ class TestModelRefresherChunkIsolation {
         assertEquals(List.of("missing"), failures);
         assertFalse(resolved.containsKey("missing"));
     }
+
+    @Test
+    void resolveChunkPropertyClampsAndOverrides() {
+        String prev = System.getProperty("nop.ib.refreshResolveChunk");
+        try {
+            System.clearProperty("nop.ib.refreshResolveChunk");
+            assertEquals(ModelRefresher.RESOLVE_CHUNK, ModelRefresher.resolveChunk());
+            System.setProperty("nop.ib.refreshResolveChunk", "32");
+            assertEquals(32, ModelRefresher.resolveChunk());
+            System.setProperty("nop.ib.refreshResolveChunk", "0");
+            assertEquals(1, ModelRefresher.resolveChunk());
+        } finally {
+            if (prev == null)
+                System.clearProperty("nop.ib.refreshResolveChunk");
+            else
+                System.setProperty("nop.ib.refreshResolveChunk", prev);
+        }
+    }
 }

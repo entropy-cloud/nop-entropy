@@ -554,30 +554,100 @@
                         </resource>
                     </children>
                 </resource>
-                <resource id="NopMetaTag-main" displayName="分类标签" orderNo="10115" i18n-en:displayName="Meta Tag"
+                <resource id="NopMetaTable-main" displayName="逻辑表" orderNo="10115" i18n-en:displayName="Meta Table"
+                          icon="layout-grid" component="AMIS" resourceType="SUBM"
+                          url="/nop/metadata/pages/NopMetaTable/main.page.yaml">
+                    <children>
+                        <resource id="FNPT:NopMetaTable:query" displayName="查询逻辑表"
+                                  i18n-en:displayName="Query Meta Table" orderNo="10116" resourceType="FNPT">
+                            <permissions>NopMetaTable:query</permissions>
+                        </resource>
+                        <resource id="FNPT:NopMetaTable:mutation" displayName="修改逻辑表"
+                                  i18n-en:displayName="Modify Meta Table" orderNo="10117" resourceType="FNPT">
+                            <permissions>NopMetaTable:mutation</permissions>
+                        </resource>
+                    </children>
+                </resource>
+                <resource id="NopMetaTableDimension-main" displayName="表维度" orderNo="10118"
+                          i18n-en:displayName="Meta Table Dimension" icon="milestone" component="AMIS"
+                          resourceType="SUBM" url="/nop/metadata/pages/NopMetaTableDimension/main.page.yaml">
+                    <children>
+                        <resource id="FNPT:NopMetaTableDimension:query" displayName="查询表维度"
+                                  i18n-en:displayName="Query Meta Table Dimension" orderNo="10119" resourceType="FNPT">
+                            <permissions>NopMetaTableDimension:query</permissions>
+                        </resource>
+                        <resource id="FNPT:NopMetaTableDimension:mutation" displayName="修改表维度"
+                                  i18n-en:displayName="Modify Meta Table Dimension" orderNo="10120" resourceType="FNPT">
+                            <permissions>NopMetaTableDimension:mutation</permissions>
+                        </resource>
+                    </children>
+                </resource>
+                <resource id="NopMetaTableFilter-main" displayName="表过滤器" orderNo="10121"
+                          i18n-en:displayName="Meta Table Filter" icon="filter" component="AMIS" resourceType="SUBM"
+                          url="/nop/metadata/pages/NopMetaTableFilter/main.page.yaml">
+                    <children>
+                        <resource id="FNPT:NopMetaTableFilter:query" displayName="查询表过滤器"
+                                  i18n-en:displayName="Query Meta Table Filter" orderNo="10122" resourceType="FNPT">
+                            <permissions>NopMetaTableFilter:query</permissions>
+                        </resource>
+                        <resource id="FNPT:NopMetaTableFilter:mutation" displayName="修改表过滤器"
+                                  i18n-en:displayName="Modify Meta Table Filter" orderNo="10123" resourceType="FNPT">
+                            <permissions>NopMetaTableFilter:mutation</permissions>
+                        </resource>
+                    </children>
+                </resource>
+                <resource id="NopMetaTableJoin-main" displayName="表关联" orderNo="10124"
+                          i18n-en:displayName="Meta Table Join" icon="merge" component="AMIS" resourceType="SUBM"
+                          url="/nop/metadata/pages/NopMetaTableJoin/main.page.yaml">
+                    <children>
+                        <resource id="FNPT:NopMetaTableJoin:query" displayName="查询表关联"
+                                  i18n-en:displayName="Query Meta Table Join" orderNo="10125" resourceType="FNPT">
+                            <permissions>NopMetaTableJoin:query</permissions>
+                        </resource>
+                        <resource id="FNPT:NopMetaTableJoin:mutation" displayName="修改表关联"
+                                  i18n-en:displayName="Modify Meta Table Join" orderNo="10126" resourceType="FNPT">
+                            <permissions>NopMetaTableJoin:mutation</permissions>
+                        </resource>
+                    </children>
+                </resource>
+                <resource id="NopMetaTableMeasure-main" displayName="表指标" orderNo="10127"
+                          i18n-en:displayName="Meta Table Measure" icon="calculator" component="AMIS"
+                          resourceType="SUBM" url="/nop/metadata/pages/NopMetaTableMeasure/main.page.yaml">
+                    <children>
+                        <resource id="FNPT:NopMetaTableMeasure:query" displayName="查询表指标"
+                                  i18n-en:displayName="Query Meta Table Measure" orderNo="10128" resourceType="FNPT">
+                            <permissions>NopMetaTableMeasure:query</permissions>
+                        </resource>
+                        <resource id="FNPT:NopMetaTableMeasure:mutation" displayName="修改表指标"
+                                  i18n-en:displayName="Modify Meta Table Measure" orderNo="10129" resourceType="FNPT">
+                            <permissions>NopMetaTableMeasure:mutation</permissions>
+                        </resource>
+                    </children>
+                </resource>
+                <resource id="NopMetaTag-main" displayName="分类标签" orderNo="10130" i18n-en:displayName="Meta Tag"
                           icon="tag" component="AMIS" resourceType="SUBM"
                           url="/nop/metadata/pages/NopMetaTag/main.page.yaml">
                     <children>
                         <resource id="FNPT:NopMetaTag:query" displayName="查询分类标签" i18n-en:displayName="Query Meta Tag"
-                                  orderNo="10116" resourceType="FNPT">
+                                  orderNo="10131" resourceType="FNPT">
                             <permissions>NopMetaTag:query</permissions>
                         </resource>
                         <resource id="FNPT:NopMetaTag:mutation" displayName="修改分类标签"
-                                  i18n-en:displayName="Modify Meta Tag" orderNo="10117" resourceType="FNPT">
+                                  i18n-en:displayName="Modify Meta Tag" orderNo="10132" resourceType="FNPT">
                             <permissions>NopMetaTag:mutation</permissions>
                         </resource>
                     </children>
                 </resource>
-                <resource id="NopMetaTagLabel-main" displayName="语义标注" orderNo="10118"
+                <resource id="NopMetaTagLabel-main" displayName="语义标注" orderNo="10133"
                           i18n-en:displayName="Meta Tag Label" icon="tags" component="AMIS" resourceType="SUBM"
                           url="/nop/metadata/pages/NopMetaTagLabel/main.page.yaml">
                     <children>
                         <resource id="FNPT:NopMetaTagLabel:query" displayName="查询语义标注"
-                                  i18n-en:displayName="Query Meta Tag Label" orderNo="10119" resourceType="FNPT">
+                                  i18n-en:displayName="Query Meta Tag Label" orderNo="10134" resourceType="FNPT">
                             <permissions>NopMetaTagLabel:query</permissions>
                         </resource>
                         <resource id="FNPT:NopMetaTagLabel:mutation" displayName="修改语义标注"
-                                  i18n-en:displayName="Modify Meta Tag Label" orderNo="10120" resourceType="FNPT">
+                                  i18n-en:displayName="Modify Meta Tag Label" orderNo="10135" resourceType="FNPT">
                             <permissions>NopMetaTagLabel:mutation</permissions>
                         </resource>
                     </children>

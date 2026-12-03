@@ -24,10 +24,14 @@ public class ClassInfo {
     private Map<String, String> inlineConstants = new LinkedHashMap<>();
     /** superclass binary name (dots), null for java.lang.Object-only roots */
     private String superName;
+    /** directly implemented interface binary names (dots) for test-selection polymorphic edges */
+    private List<String> interfaces = new ArrayList<>();
     /** own methods carry JUnit test annotations (@Test/@ParameterizedTest/...) */
     private boolean testMethods;
     /** class annotated @Nested (JUnit nested container) */
     private boolean nested;
+    /** owner cache invalidation hook (not persisted) */
+    private transient Runnable onDigestMutation;
 
     public Map<String, Object> toMap() {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -39,6 +43,8 @@ public class ClassInfo {
         m.put("refs", refs);
         if (superName != null && !"java.lang.Object".equals(superName))
             m.put("super", superName);
+        if (!interfaces.isEmpty())
+            m.put("ifaces", interfaces);
         if (testMethods)
             m.put("tst", 1);
         if (nested)
@@ -63,6 +69,11 @@ public class ClassInfo {
                 info.refs.add(String.valueOf(o));
         }
         info.superName = (String) m.get("super");
+        Object ifaces = m.get("ifaces");
+        if (ifaces instanceof Iterable<?> iter) {
+            for (Object o : iter)
+                info.interfaces.add(String.valueOf(o));
+        }
         info.testMethods = m.get("tst") instanceof Number n && n.intValue() != 0;
         info.nested = m.get("nstd") instanceof Number n && n.intValue() != 0;
         Object consts = m.get("consts");
@@ -83,10 +94,18 @@ public class ClassInfo {
 
     public void setContentHash(String contentHash) {
         this.contentHash = contentHash;
+        if (onDigestMutation != null)
+            onDigestMutation.run();
     }
 
     public void setAbiDigest(String abiDigest) {
         this.abiDigest = abiDigest;
+        if (onDigestMutation != null)
+            onDigestMutation.run();
+    }
+
+    void setOnDigestMutation(Runnable onDigestMutation) {
+        this.onDigestMutation = onDigestMutation;
     }
 
     public void setSourceFile(String sourceFile) {
@@ -131,6 +150,14 @@ public class ClassInfo {
 
     public void setSuperName(String superName) {
         this.superName = superName;
+    }
+
+    public List<String> getInterfaces() {
+        return interfaces;
+    }
+
+    public void setInterfaces(List<String> interfaces) {
+        this.interfaces = interfaces == null ? new ArrayList<>() : new ArrayList<>(interfaces);
     }
 
     public boolean hasTestMethods() {

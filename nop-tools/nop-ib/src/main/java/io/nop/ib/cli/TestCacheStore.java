@@ -1,17 +1,20 @@
 package io.nop.ib.cli;
 
+import io.nop.ib.compile.ClasspathMaterializer;
 import io.nop.ib.engine.IbEngine;
 import io.nop.ib.index.UnitIndex;
 import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
 import io.nop.ib.model.IbModel;
 import io.nop.ib.model.IbModule;
+import io.nop.ib.util.AtomicFiles;
 import io.nop.ib.util.FastHash;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,8 +25,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Opt-in test result cache (roadmap Wave 9): when {@code --cache} is set, a
@@ -62,6 +65,12 @@ public final class TestCacheStore {
     static java.util.function.Supplier<String> RUNTIME_DIMS =
             () -> "ib=" + io.nop.ib.NopIbMain.VERSION + ",jdk=" + Runtime.version().feature();
 
+    private record CachedJarHash(long size, long mtimeMs, String hash) {
+    }
+
+    /** Process-wide (path, size, mtimeMs) -> XXH64 cache for mutable SNAPSHOT / test-jar files. */
+    private static final Map<Path, CachedJarHash> JAR_HASH_CACHE = new ConcurrentHashMap<>();
+
     private final Path file;
     private final Map<String, Map<String, Object>> entries = new LinkedHashMap<>();
 
@@ -88,8 +97,7 @@ public final class TestCacheStore {
 
     public synchronized void save() {
         try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, JsonOut.write(entries), StandardCharsets.UTF_8);
+            AtomicFiles.writeString(file, JsonOut.write(entries));
         } catch (IOException e) {
             // best-effort persistence: a failed write disables future hits, it
             // cannot corrupt a verdict
@@ -209,19 +217,14 @@ public final class TestCacheStore {
         if (module.getOutputDir() != null && repoRoot != null
                 && !Files.isDirectory(repoRoot.resolve(module.getOutputDir())))
             return null;
-        // 1. own classes: sorted (class -> contentHash -> abiDigest)
-        Map<String, String[]> own = new TreeMap<>();
-        for (var info : index.getClasses().values()) {
-            if (info.getContentHash() == null || info.getAbiDigest() == null)
-                return null;
-            own.put(info.getClassName(), new String[]{info.getContentHash(), info.getAbiDigest()});
-        }
-        for (Map.Entry<String, String[]> e : own.entrySet())
-            sb.append(e.getKey()).append('=').append(e.getValue()[0]).append(',')
-                    .append(e.getValue()[1]).append('\n');
-        // 2. reached reactor modules (DF-01 / design 05 IB-D4): tests depend on
-        // upstream behavior (method bodies + resources), not just ABI. An unindexed
-        // reactor dependency fails safe (returns null) instead of silently skipping.
+        // 1. own classes: precomputed module behavior class digest (contentHash + abiDigest)
+        String ownDigest = index.classesDigest();
+        if (ownDigest == null)
+            return null;
+        sb.append("#own:").append(ownDigest).append('\n');
+        // 2. reached reactor modules (design 05 IB-D4 / §8): tests depend on
+        // upstream behavior (module behavior class digest + resources), not just ABI.
+        // An unindexed reactor dependency fails safe (returns null).
         for (String depId : reachedModules(model, module.getArtifactId())) {
             IbModule dep = model.module(depId);
             if (dep != null && dep.getOutputDir() != null && repoRoot != null
@@ -230,22 +233,72 @@ public final class TestCacheStore {
             UnitIndex depIndex = engine.index(depId);
             if (depIndex == null)
                 return null;
-            Map<String, String> digests = new TreeMap<>();
-            for (var info : depIndex.getClasses().values()) {
-                if (info.getContentHash() == null || info.getAbiDigest() == null)
-                    return null;
-                digests.put(info.getClassName(), info.getContentHash() + "," + info.getAbiDigest());
-            }
-            sb.append("#dep:").append(depId).append('\n');
-            digests.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));
+            String depDigest = depIndex.classesDigest();
+            if (depDigest == null)
+                return null;
+            sb.append("#dep:").append(depId).append('=').append(depDigest).append('\n');
             if (dep != null && repoRoot != null) {
                 if (!appendResourceHashes(sb, repoRoot, "#depres:" + depId + ":", dep.getResourceDirs()))
                     return null;
             }
         }
-        // 3. external artifacts (versions/scopes of resolved jars)
-        for (String ea : module.getExternalArtifacts())
+        // 3. external artifacts & test-jar dependencies:
+        //    - intra non-test-jar: already covered by reachedModules above (do not require installed jar)
+        //    - intra test-jar: hash packaged -tests.jar when present (ClasspathMaterializer prefers it)
+        //      and hash upstream dep.getTestResourceDirs()
+        //    - external non-system jar/test-jar: coordinate always folded; mutable -SNAPSHOT and
+        //      external test-jar also fold cached content hash (missing jar -> fail-safe null)
+        Set<String> intraTestJarDepIds = new TreeSet<>();
+        for (IbModule.DepEdge edge : module.getDependencies()) {
+            if ("test-jar".equals(edge.getType())) {
+                for (IbModule dep : model.modulesByGa(edge.getGa()))
+                    intraTestJarDepIds.add(dep.getArtifactId());
+            }
+        }
+        ClasspathMaterializer materializer = new ClasspathMaterializer(model);
+        for (String ea : module.getExternalArtifacts()) {
             sb.append("#ea:").append(ea).append('\n');
+            String[] parts = ea.split(":");
+            if (parts.length < 4)
+                continue;
+            String ga = parts[0] + ":" + parts[1];
+            String type = parts[2];
+            String version = parts[parts.length - 2];
+            String scope = parts[parts.length - 1];
+            String classifier = parts.length == 6 ? parts[3] : ("test-jar".equals(type) ? "tests" : null);
+            IbModule intraMod = model.module(parts[1]);
+            boolean intra = intraMod != null && intraMod.getGa().equals(ga);
+            if (intra) {
+                if ("test-jar".equals(type)) {
+                    intraTestJarDepIds.add(intraMod.getArtifactId());
+                    Path testsJar = materializer.resolveExternalJar(parts[0], parts[1], version, classifier);
+                    if (testsJar != null && Files.isRegularFile(testsJar)) {
+                        String jh = cachedJarHash(testsJar);
+                        if (jh == null)
+                            return null;
+                        sb.append("#itjar:").append(ea).append('=').append(jh).append('\n');
+                    }
+                }
+                continue;
+            }
+            if ("system".equals(scope) || (!"jar".equals(type) && !"test-jar".equals(type)))
+                continue;
+            if (version.endsWith("-SNAPSHOT") || "test-jar".equals(type)) {
+                Path jar = materializer.resolveExternalJar(parts[0], parts[1], version, classifier);
+                String jh = cachedJarHash(jar);
+                if (jh == null)
+                    return null;
+                sb.append("#eajar:").append(ea).append('=').append(jh).append('\n');
+            }
+        }
+        for (String testJarDepId : intraTestJarDepIds) {
+            IbModule dep = model.module(testJarDepId);
+            if (dep != null && repoRoot != null) {
+                if (!appendResourceHashes(sb, repoRoot, "#deptres:" + testJarDepId + ":",
+                        dep.getTestResourceDirs()))
+                    return null;
+            }
+        }
         // 3b. own resource files (main + test)
         if (repoRoot != null) {
             if (!appendResourceHashes(sb, repoRoot, "#res:",
@@ -264,6 +317,25 @@ public final class TestCacheStore {
         module.getSurefireEnvironmentVariables()
                 .forEach((k, v) -> sb.append("#env:").append(k).append('=').append(v).append('\n'));
         return FastHash.hexOfString(sb.toString());
+    }
+
+    private static String cachedJarHash(Path jar) {
+        if (jar == null || !Files.isRegularFile(jar))
+            return null;
+        try {
+            Path norm = jar.toAbsolutePath().normalize();
+            BasicFileAttributes attrs = Files.readAttributes(norm, BasicFileAttributes.class);
+            long size = attrs.size();
+            long mtime = attrs.lastModifiedTime().toMillis();
+            CachedJarHash cached = JAR_HASH_CACHE.get(norm);
+            if (cached != null && cached.size() == size && cached.mtimeMs() == mtime)
+                return cached.hash();
+            String hash = FastHash.hexOf(norm);
+            JAR_HASH_CACHE.put(norm, new CachedJarHash(size, mtime, hash));
+            return hash;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     private static boolean appendResourceHashes(StringBuilder sb, Path repoRoot, String prefix,

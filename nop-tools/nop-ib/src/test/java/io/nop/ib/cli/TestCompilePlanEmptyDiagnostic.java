@@ -60,8 +60,9 @@ class TestCompilePlanEmptyDiagnostic {
                 List.of("m/src/main/java/g/Sample.java"), null, "fail", false, true,
                 new java.io.PrintWriter(out, true), new java.io.PrintWriter(err, true),
                 RunLog.start(repo, "compile"));
-        assertEquals(Commands.EXIT_OK, code, () -> "err=" + err + " out=" + out);
+        assertEquals(Commands.EXIT_FAILED, code, () -> "err=" + err + " out=" + out);
         String stdout = out.toString();
+        assertTrue(stdout.contains("\"ok\":false"), () -> "out=" + stdout);
         assertTrue(stdout.contains("model/module facts missing?"), () -> "out=" + stdout);
         assertTrue(stdout.contains("m/src/main/java/g/Sample.java"), () -> "out=" + stdout);
         assertTrue(stdout.contains("\"compiledModules\":[]"), () -> "out=" + stdout);

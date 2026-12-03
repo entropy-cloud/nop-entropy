@@ -44,17 +44,17 @@ curl -s -X POST http://127.0.0.1:8188/v1/run -d '{"projectDir":"<仓库根>","cm
 
 ## 命令面
 
-> 下表用 `ib <cmd>` 记法描述命令语义；实际调用一律映射为 HTTP：`ib check --paths f` ≡ `POST /v1/run {"projectDir":"<仓库根>","cmd":"check","args":["--paths","f"],"wait":true}`。服务 `cmd` 白名单：`status|plan|compile|test|check|model|clean|mvn|classpath`。
+> 下表用 `ib <cmd>` 记法描述命令语义；实际调用一律映射为 HTTP：`ib check --paths f` ≡ `POST /v1/run {"projectDir":"<仓库根>","cmd":"check","args":["--paths","f"],"wait":true}`。服务 `cmd` 白名单：`status|plan|explain|compile|test|check|model|clean|mvn|classpath`。
 
 | 命令 | 用途 |
 |---|---|
 | `ib status [--json]` | 模型/索引健康、当前变更集 |
 | `ib plan --paths <files...> [--json]` | 只算不做: 编译集/测试集/回退原因/下游候选。`abiPredictionPrecise:false` 表示编译前不能精确预测 ABI 变化，不表示实际编译或测试已完成 |
-| `ib compile --paths <file...>` / `ib compile -pl <module>` | 选择性编译 |
-| `ib test --affected` / `ib test -pl <module>` / `ib test --class [mod:]Class` / `--rerun-failed` | **默认先增量编译**（与 `check` 同通道，编译范围镜像测试作用域），再自研 JUnit Platform fork 启动器执行（每类隔离 fork+4 并行;launcher 版本自模块 classpath 推导;快照录制显式禁用;批超时看门狗）。**模块间并行**：`--affected` 与 `-pl` 的模块列表都由模块槽位并行处理（总 worker 预算 `4×cores` 以公平令牌池下发，每模块份额 `min(类数, budget/min(模块数,槽位数))`，长模块优先派发；`nop.ib.workerBudget` / `nop.ib.moduleSlots` 可覆盖，`moduleSlots=1` 强制串行；长模块优先派发，报告顺序仍按 plan 顺序）。`--no-compile` 显式关闭预编译（JSON `compiled:false`，不静默）; 编译失败以编译退出码结束、不派发测试（零假绿）; JSON 契约 `compiled: true\|false\|"skipped"`。`--runner surefire` 可退出到 Maven Surefire 委托（setup 不满足时也自动显式回退） |
-| **绿结果缓存（test/check 默认开启）** | 指纹命中时输出 `cached:true` 并跳过重执行。指纹按选择集独立分桶（全模块与显式子集互不冒充/投毒），纳入本模块与全部传递上游依赖的 `contentHash`/`abiDigest`/资源目录哈希及 surefire 配置，且任一上游 reactor 依赖缺失单元索引时 fail-safe 返回未命中（`FastHash` XXH64 统一哈希）。外部测试环境（数据库、容器、宿主状态）不在指纹内；需要强制重跑时使用 `--no-cache` 或 `--force`（发布和 CI 仍须完整验证）。`--class`/`--rerun-failed`/Maven 回退路径不缓存。 |
-| **compilerArgs 镜像** | pom `compilerArgs` 白名单参数（`-parameters`/`-g`/`--add-modules <值>`/`--enable-preview`）由快路径逐字回放；白名单外参数 → 该模块自动 Maven 回退且 reason 点名（不静默省略） |
-| `ib check --paths <file...>` | **AI 日常主入口**: 编译 + 受影响测试（`--no-compile` 对 `check` 无效，编译恒开） |
+| `ib compile --paths <file...>` / `ib compile -pl <module>` | 选择性编译（`--json` 内联 `diagnostics` 每模块上限 30 条，超限附 `diagnosticsTruncated`/`logFile`，完整诊断恒落运行日志与 stderr） |
+| `ib test --affected` / `ib test -pl <module>` / `ib test --class [mod:]Class` / `--rerun-failed` | **默认先增量编译**（与 `check` 同通道，编译范围镜像测试作用域；`model-stale` 且确定全量委派 `mvn test` 时折叠为单次 Maven 调用），再经 `junit-fork` 常驻 worker 池执行（差分重跑默认 `failed-only`，`nop-ib.config.json` `test.moduleRerunMode="full"` 或 `-Dnop.ib.moduleRerunMode=full` 可切回全量；`exit-2` 缺类重试仅补缺失类并保留首轮失败；快照录制显式禁用；批超时看门狗）。**模块间并行**：`--affected` 与 `-pl` 的模块列表均由模块槽位并行处理（总 worker 预算 `4×cores` 以公平令牌池下发，LPT 派发，报告按 plan 顺序；`nop.ib.workerBudget` / `nop.ib.moduleSlots` 可覆盖）。**`--fail-fast`**（默认关闭）：首个失败后停止派发未开始的类/模块，显式输出 `partial:true`/`failFast:true`/`unrunClasses`/`unrunModules`，不写缓存且返回退出码 `1`。`--no-compile` 显式关闭预编译（JSON `compiled:false`）; 编译失败以编译退出码结束、不派发测试（零假绿）; `--runner surefire` 可显式退出到 Surefire |
+| **绿结果缓存（test/check 默认开启）** | 指纹命中时输出 `cached:true` 并跳过重执行。指纹按选择集独立分桶，纳入运行时维度、本模块与全部传递上游的 `UnitIndex.classesDigest()`（`contentHash`+`abiDigest`）与资源目录哈希、仓内 `test-jar` 的 `testResourceDirs` 与已安装 `-tests.jar`、外部 `-SNAPSHOT`/外部 `test-jar` 文件哈希（按 `(size, mtime)` 缓存，缺失返回未命中）及 surefire 配置；任一上游缺索引或格式不匹配（v3）时 fail-safe 返回未命中。`--fail-fast` 早停（`partial:true`）、`--class`/`--rerun-failed`/Maven 回退路径永不缓存；`--no-cache` 禁用、`--force` 单次绕过。 |
+| **compilerArgs 与资源过滤两分法** | pom `compilerArgs` 白名单参数（`-parameters`/`-g`/`--add-modules <值>`/`--enable-preview`）由快路径逐字回放；白名单外参数自动 Maven 回退并点名。`<resource><filtering>true</filtering>` 模块跳过原样资源对账，其资源目录内文件变更自动回退 Maven。 |
+| `ib check --paths <file...>` | **AI 日常主入口**: 编译 + 受影响测试（支持 `--fail-fast`；`--no-compile` 对 `check` 无效，编译恒开） |
 | `ib classpath --module <app> [--scope main\|test\|runtime] [--format raw\|argfile] [--out <path>] [--json]` | 只读导出有序 classpath（模块 classes 输出目录优先，外部依赖只读解析；相对目录转绝对路径）。`runtime` = main + 运行期依赖，供应用启动。`--format argfile` 生成 Java argfile（JEP 293）规避 Windows 命令行长度限制；不修改构建状态 |
 | `ib explain <file\|module>` | 解释归属/能力分级/依赖者 |
 | `ib model refresh\|show\|index` | 模型与索引维护 |
@@ -114,9 +114,11 @@ PID、日志、argfile、端口记录落 `<仓库根>/_tmp/nop-ib/dev/<module>/`
 
 ## 正确性语义（调用方须知）
 
-- **结果边界**：回退、`partial`、`wideImpact` 与缓存命中均显式报告；跨模块上游主源码/资源变更对下游执行保守全测加宽，测试缓存指纹覆盖选择集分桶、上游方法体/资源与缺索引 fail-safe，且 `SourceSnapshot` 覆盖主/测试源与资源目录及可配置内容复核（`nop.ib.snapshot.verifyIntervalMs`）。外部运行环境差异（数据库/容器/宿主状态）不在缓存指纹内，CI 和发布仍须执行完整构建与测试。
-- **回退是显式状态**: pom 变更 / XLang 模型或模板变更 / L2 注解处理器模块 / L3 AOP 模块 / 模型过期 → 自动委托 Maven（`nop.ib.maven` > mvnw > PATH mvn；不再经 mvnq），并给出原因。
-- **产物一致性**: 快路径编译与 `mvn compile` byte 级对拍零差异（-g/--release/-proc 通道对齐）；对拍 harness 在 `nop-tools/nop-ib/tools/ab_compare.py`。
+- **结果边界**：回退、`partial`、`failFast`、`wideImpact` 与缓存命中均显式报告；同模块测试选择沿 ASM 父类/接口多态边（单元索引 v3）覆盖仓内 IoC/多态调用，跨模块上游主源码/资源变更对下游执行保守全测加宽；测试缓存指纹覆盖选择集分桶、上游 `classesDigest`/资源/`test-jar`、外部 `-SNAPSHOT` jar 哈希与缺索引 fail-safe；`SourceSnapshot` 覆盖主/测试源与资源目录及可配置内容复核（`nop.ib.snapshot.verifyIntervalMs`）；全部 `.nop-ib/` 状态文件统一采用临时文件原子落盘。测试 JSON 失败载荷内联精简 `failures`（≤20 条、`topStackFrames` ≤8 帧）与有界 `failedDetail`（≤8KB），完整输出恒存 `_tmp/nop-ib/<cmd>-<ts>.log` 与 `forkLog`。外部运行环境差异（数据库/容器/宿主状态）不在缓存指纹内，CI 和发布仍须执行完整构建与测试。
+- **中断恢复**：未完成编译传播的记录位于 `.nop-ib/pending-compile-impact.json`；下一次构建会保守恢复，存在该记录时不能使用 `--no-compile` 跳过恢复。不要手工删除此记录来获得绿结果。
+- **资源对齐**：受影响模块及其上游的资源复制失败会使构建失败；无关模块的失败会报告，不会阻断定向构建。
+- **回退是显式状态**: pom 变更 / XLang 模型或模板变更 / L2 注解处理器模块 / L3 AOP 模块 / 模型过期 / 非标准主或测试源目录 → 自动委托 Maven（`nop.ib.maven` > mvnw > PATH mvn；不再经 mvnq），并给出原因；`--on-fallback=fail` 拒绝编译回退。
+- **产物一致性**: 快路径与 Maven 的字节级对拍零差异（-g/--release/-proc 通道对齐，harness 在 `nop-tools/nop-ib/tools/ab_compare.py`）；对拍只证明被测样本，不代表所有模块或变更均已覆盖。
 - **能力分级**（产物证据法）: L0 快路径 343 模块 / L1 xgen 模板 92（模板变更回退,手写源码快路径）/ L2 注解处理器 12（恒回退）/ L3 AOP 产物 10（恒回退）。
 - **模块串行 + 拓扑序**执行；产物目录与 Maven 共用，禁止 intra-project jar 进 fast-path classpath。
 - **并发模型（Wave 11）**: 无文件锁——服务 per-project lane（同项目 FIFO 串行，上限 32）+ 跨项目全局预算 `max(2, cores/2)` + 单 job worker 压制；项目身份以 reactor 根 real-path 归一（子模块目录/symlink 别名提交收敛到同一 lane）。

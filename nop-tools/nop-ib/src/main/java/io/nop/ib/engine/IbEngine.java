@@ -36,7 +36,7 @@ public final class IbEngine {
     /**
      * Repo root discovery is Maven-generic (design 06 generalization): any project
      * with a pom.xml. The mvnw/.mvn markers take precedence when present (they
-     * pin the nop-entropy worktree layout and mvnq integration).
+     * pin the nop-entropy worktree layout).
      */
     /** wave 10: public — the service layer validates request projectDirs with it. */
     public static Path discoverRepoRoot(Path start) {
@@ -112,10 +112,15 @@ public final class IbEngine {
                         m.getBasedir() == null ? "" : m.getBasedir())));
     }
 
-    /** Loads and caches a module's unit index; null when absent. */
+    /** Loads and caches a module's unit index; null when absent or format-incompatible. */
     public UnitIndex index(String moduleArtifactId) {
-        return indexCache.computeIfAbsent(moduleArtifactId, id ->
-                unitStore.exists(id) ? unitStore.load(id) : null);
+        UnitIndex cached = indexCache.get(moduleArtifactId);
+        if (cached != null)
+            return cached;
+        UnitIndex loaded = unitStore.loadOrNullOnFormatMismatch(moduleArtifactId);
+        if (loaded != null)
+            indexCache.put(moduleArtifactId, loaded);
+        return loaded;
     }
 
     /**

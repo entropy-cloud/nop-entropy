@@ -4,13 +4,28 @@ import io.nop.ib.json.JsonOut;
 import io.nop.ib.scope.PlanResult;
 
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Output &amp; run-log rendering for {@link TestCommand} (DF-10 / AR-04).
+ * Output &amp; run-log rendering for {@link TestCommand} (DF-10 / plan 2601 G4d).
+ * Emits compact, bounded structured {@code failures} and bounded {@code failedDetail}
+ * in inline JSON while always writing full untruncated output to {@link RunLog}.
  */
 final class TestReporter {
+    static final int MAX_INLINE_FAILURES = 20;
+    static final int MAX_FAILURE_MESSAGE_CHARS = 500;
+    static final int MAX_STACK_FRAMES = 8;
+    static final int MAX_FAILED_DETAIL_CHARS = 8192;
+
+    private static final List<String> FRAMEWORK_FRAME_PREFIXES = List.of(
+            "org.junit.",
+            "java.lang.reflect.",
+            "jdk.internal.",
+            "sun.reflect.",
+            "io.nop.ib.junit.");
 
     private TestReporter() {
     }
@@ -49,6 +64,12 @@ final class TestReporter {
         m.put("kind", run.kind);
         m.put("cached", "cached-up-to-date".equals(run.kind));
         m.put("selected", run.selectedClasses);
+        if (run.partial)
+            m.put("partial", true);
+        if (run.failFast)
+            m.put("failFast", true);
+        if (!run.unrunClasses.isEmpty())
+            m.put("unrunClasses", run.unrunClasses);
         if (!run.warnings.isEmpty())
             m.put("warnings", run.warnings);
         m.put("run", total);
@@ -57,18 +78,102 @@ final class TestReporter {
         m.put("skipped", skipped);
         if (run.durationMs > 0)
             m.put("durationMs", run.durationMs);
-        if (!run.output.isBlank() && !"skipped".equals(run.kind))
-            m.put("failedDetail", run.output.trim());
-        else if (!run.output.isBlank())
-            m.put("skipReason", run.output.trim());
-        if (run.exitCode == Commands.EXIT_LOCK_TIMEOUT)
+
+        String logPath = log != null && log.getLogFile() != null ? log.getLogFile().toString() : null;
+        if (!run.failedEntries.isEmpty()) {
+            List<Map<String, Object>> compact = compactFailures(run.module, run.failedEntries);
+            m.put("failures", compact);
+            if (run.failedEntries.size() > MAX_INLINE_FAILURES) {
+                m.put("failuresTruncated", true);
+                m.put("failuresTotal", run.failedEntries.size());
+            }
+            if (logPath != null)
+                m.put("logFile", logPath);
+        }
+        if (run.forkLog != null && !run.forkLog.isBlank())
+            m.put("forkLog", run.forkLog);
+
+        String fullDetail = run.output == null ? "" : run.output.trim();
+        if (!fullDetail.isEmpty() && !"skipped".equals(run.kind)) {
+            if (fullDetail.length() > MAX_FAILED_DETAIL_CHARS) {
+                String suffix = "\n... (truncated; full output in "
+                        + (logPath != null ? logPath : "run log") + ")";
+                m.put("failedDetail", fullDetail.substring(0, MAX_FAILED_DETAIL_CHARS) + suffix);
+                m.put("failedDetailTruncated", true);
+                if (logPath != null)
+                    m.put("logFile", logPath);
+            } else {
+                m.put("failedDetail", fullDetail);
+            }
+        } else if (!fullDetail.isEmpty()) {
+            m.put("skipReason", fullDetail);
+        }
+        if (run.exitCode == Commands.EXIT_MAVEN_TIMEOUT)
             m.put("lockTimeout", true);
         String human = json ? JsonOut.write(m)
-                : String.format("[nop-ib] %s (%s) tests: run=%d failed=%d errors=%d skipped=%d%s%s",
+                : String.format("[nop-ib] %s (%s) tests: run=%d failed=%d errors=%d skipped=%d%s%s%s",
                         run.module, run.kind, total, failed, errors, skipped,
                         run.selectedClasses != null ? " (selected=" + run.selectedClasses.size() + ")" : " (full)",
+                        run.partial ? " [partial/fail-fast]" : "",
                         run.warnings.isEmpty() ? "" : " warn=" + run.warnings);
         out.println(human);
-        log.module(m, human);
+        if (log != null)
+            log.module(m, human, "skipped".equals(run.kind) ? null : fullDetail);
+    }
+
+    static List<Map<String, Object>> compactFailures(String module, List<Map<String, String>> entries) {
+        int limit = Math.min(entries.size(), MAX_INLINE_FAILURES);
+        List<Map<String, Object>> out = new ArrayList<>(limit);
+        for (int i = 0; i < limit; i++) {
+            Map<String, String> src = entries.get(i);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("module", module);
+            item.put("class", src.getOrDefault("class", ""));
+            item.put("method", src.getOrDefault("method", ""));
+            item.put("type", src.getOrDefault("type", ""));
+            String msg = src.getOrDefault("message", "");
+            if (msg.length() > MAX_FAILURE_MESSAGE_CHARS)
+                msg = msg.substring(0, MAX_FAILURE_MESSAGE_CHARS) + "...";
+            item.put("message", msg);
+            List<String> frames = extractTopStackFrames(src.get("stackTrace"), MAX_STACK_FRAMES);
+            if (!frames.isEmpty())
+                item.put("topStackFrames", frames);
+            out.add(item);
+        }
+        return out;
+    }
+
+    /**
+     * Extracts up to {@code limit} stack frames from a throwable stack trace,
+     * preferring user frames by filtering JUnit/JDK reflection boilerplate first
+     * (falling back to unfiltered leading frames if every frame is framework code).
+     */
+    static List<String> extractTopStackFrames(String stackTrace, int limit) {
+        if (stackTrace == null || stackTrace.isBlank() || limit <= 0)
+            return List.of();
+        List<String> userFrames = new ArrayList<>();
+        List<String> allFrames = new ArrayList<>();
+        for (String rawLine : stackTrace.split("\\r?\\n")) {
+            String trimmed = rawLine.trim();
+            if (!trimmed.startsWith("at "))
+                continue;
+            String frame = trimmed.substring(3).trim();
+            if (allFrames.size() < limit)
+                allFrames.add(frame);
+            if (!isFrameworkFrame(frame) && userFrames.size() < limit)
+                userFrames.add(frame);
+        }
+        return userFrames.isEmpty() ? allFrames : userFrames;
+    }
+
+    private static boolean isFrameworkFrame(String frame) {
+        int paren = frame.indexOf('(');
+        int slash = frame.lastIndexOf('/', paren >= 0 ? paren : frame.length());
+        String normalized = slash >= 0 ? frame.substring(slash + 1) : frame;
+        for (String prefix : FRAMEWORK_FRAME_PREFIXES) {
+            if (normalized.startsWith(prefix))
+                return true;
+        }
+        return false;
     }
 }

@@ -53,4 +53,14 @@ class TestHumanCompileLine {
         String line = CompileCommand.humanCompileLine(outcome);
         assertTrue(line.contains("changed inlined constant"), line);
     }
+
+    @Test
+    void resourceReconcileFailureIsVisibleInHumanOutput() {
+        IncrementalCompileExecutor.CompileOutcome outcome =
+                new IncrementalCompileExecutor.CompileOutcome();
+        outcome.addCompiledModule("m", 1, 0);
+        outcome.setResourceReconcileFailed(2);
+        String line = CompileCommand.humanCompileLine(outcome);
+        assertTrue(line.contains("resource") && line.contains("2"), line);
+    }
 }

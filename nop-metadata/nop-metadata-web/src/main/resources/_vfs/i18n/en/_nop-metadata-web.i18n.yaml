@@ -152,6 +152,26 @@ site:
       displayName: Modify Meta Semantic Type
     FNPT:NopMetaSemanticType:query:
       displayName: Query Meta Semantic Type
+    FNPT:NopMetaTable:mutation:
+      displayName: Modify Meta Table
+    FNPT:NopMetaTable:query:
+      displayName: Query Meta Table
+    FNPT:NopMetaTableDimension:mutation:
+      displayName: Modify Meta Table Dimension
+    FNPT:NopMetaTableDimension:query:
+      displayName: Query Meta Table Dimension
+    FNPT:NopMetaTableFilter:mutation:
+      displayName: Modify Meta Table Filter
+    FNPT:NopMetaTableFilter:query:
+      displayName: Query Meta Table Filter
+    FNPT:NopMetaTableJoin:mutation:
+      displayName: Modify Meta Table Join
+    FNPT:NopMetaTableJoin:query:
+      displayName: Query Meta Table Join
+    FNPT:NopMetaTableMeasure:mutation:
+      displayName: Modify Meta Table Measure
+    FNPT:NopMetaTableMeasure:query:
+      displayName: Query Meta Table Measure
     FNPT:NopMetaTag:mutation:
       displayName: Modify Meta Tag
     FNPT:NopMetaTag:query:
@@ -236,6 +256,16 @@ site:
       displayName: Meta Reconciliation Result
     NopMetaSemanticType-main:
       displayName: Meta Semantic Type
+    NopMetaTable-main:
+      displayName: Meta Table
+    NopMetaTableDimension-main:
+      displayName: Meta Table Dimension
+    NopMetaTableFilter-main:
+      displayName: Meta Table Filter
+    NopMetaTableJoin-main:
+      displayName: Meta Table Join
+    NopMetaTableMeasure-main:
+      displayName: Meta Table Measure
     NopMetaTag-main:
       displayName: Meta Tag
     NopMetaTagLabel-main:

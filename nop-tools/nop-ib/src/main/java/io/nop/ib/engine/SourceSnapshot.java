@@ -4,6 +4,7 @@ import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
 import io.nop.ib.model.IbModel;
 import io.nop.ib.model.IbModule;
+import io.nop.ib.util.AtomicFiles;
 import io.nop.ib.util.FastHash;
 
 import java.io.IOException;
@@ -277,16 +278,7 @@ public final class SourceSnapshot {
                 map.put(e.getKey(), rec);
             }
             root.put("entries", map);
-            Path tmp = storeFile.resolveSibling(storeFile.getFileName() + ".tmp");
-            Files.writeString(tmp, JsonOut.write(root),
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-            try {
-                Files.move(tmp, storeFile,
-                        java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } catch (java.io.IOException atomicUnsupported) {
-                Files.move(tmp, storeFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            }
+            AtomicFiles.writeString(storeFile, JsonOut.write(root));
             dirty = false;
             return true;
         } catch (IOException e) {

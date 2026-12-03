@@ -202,7 +202,12 @@ public final class ClasspathMaterializer {
      * there (e.g. versioned snapshots); project-built artifacts never take this
      * path at all (intra-project deps are reactor directories, see above).
      */
-    Path externalJar(String group, String artifact, String version, String classifier) {
+    /**
+     * Public jar resolution helper (read-only common repo first, then model
+     * localRepo fallback). Returns {@code null} when neither repository contains
+     * the jar (including when {@code localRepo} is unset/blank).
+     */
+    public Path resolveExternalJar(String group, String artifact, String version, String classifier) {
         String rel = relativePath(group, artifact, version, classifier);
         String common = commonRepo();
         if (common != null) {
@@ -210,8 +215,21 @@ public final class ClasspathMaterializer {
             if (jar != null)
                 return jar;
         }
-        Path local = segmentedJar(Path.of(model.getLocalRepo()), rel);
-        return local != null ? local : Path.of(model.getLocalRepo(), rel);
+        String localRepo = model.getLocalRepo();
+        if (localRepo == null || localRepo.isBlank())
+            return null;
+        return segmentedJar(Path.of(localRepo), rel);
+    }
+
+    Path externalJar(String group, String artifact, String version, String classifier) {
+        Path resolved = resolveExternalJar(group, artifact, version, classifier);
+        if (resolved != null)
+            return resolved;
+        String rel = relativePath(group, artifact, version, classifier);
+        String localRepo = model.getLocalRepo();
+        return localRepo == null || localRepo.isBlank()
+                ? Path.of(commonRepo(), rel)
+                : Path.of(localRepo, rel);
     }
 
     /**

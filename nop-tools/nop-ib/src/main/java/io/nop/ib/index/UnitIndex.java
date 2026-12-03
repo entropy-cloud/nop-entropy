@@ -1,5 +1,7 @@
 package io.nop.ib.index;
 
+import io.nop.ib.util.FastHash;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -14,20 +16,21 @@ import java.util.TreeMap;
  * Incremental unit state for one module: the module's class graph snapshot
  * (design 05 §6.2). Persisted at {@code .nop-ib/units/<module>.bin}.
  *
- * <p>Persistence format note (Wave 1 adjudication): the file is versioned JSON
- * ({@code formatVersion} first field) under the .bin name reserved by the
- * roadmap. Binary packing is a deferred optimization — the on-disk schema, not
- * the encoding, is the compatibility contract.
+ * <p>Persistence format note: the file is versioned JSON ({@code formatVersion}
+ * first field) under the .bin name.
  */
 public class UnitIndex {
-    /** v2: ClassInfo gains super/tst/nstd facts; old payloads must reindex */
-    public static final String FORMAT_VERSION = "2";
+    /** v3: ClassInfo gains interfaces ("ifaces") for polymorphic test selection; old payloads must reindex */
+    public static final String FORMAT_VERSION = "3";
 
     private String moduleArtifactId;
     private String formatVersion = FORMAT_VERSION;
     private long indexedAt;
     /** class binary name -> facts */
     private Map<String, ClassInfo> classes = new LinkedHashMap<>();
+    /** cached module-level behavior digest over all classes (invalidated on mutation) */
+    private transient volatile String cachedClassesDigest;
+    private transient volatile boolean classesDigestComputed;
 
     public static UnitIndex empty(String moduleArtifactId) {
         UnitIndex index = new UnitIndex();
@@ -52,14 +55,15 @@ public class UnitIndex {
         UnitIndex index = new UnitIndex();
         index.moduleArtifactId = (String) m.get("module");
         Object fv = m.get("formatVersion");
-        index.formatVersion = fv != null ? String.valueOf(fv) : FORMAT_VERSION;
+        // Missing formatVersion must NOT default to FORMAT_VERSION (reject corrupt/legacy payloads)
+        index.formatVersion = fv != null ? String.valueOf(fv) : null;
         Object at = m.get("indexedAt");
         index.indexedAt = at instanceof Number n ? n.longValue() : 0L;
         Object list = m.get("classes");
         if (list instanceof Iterable<?> iter) {
             for (Object o : iter) {
                 ClassInfo info = ClassInfo.fromMap((Map<String, Object>) o);
-                index.classes.put(info.getClassName(), info);
+                index.put(info);
             }
         }
         return index;
@@ -243,7 +247,41 @@ public class UnitIndex {
     }
 
     public void put(ClassInfo info) {
+        info.setOnDigestMutation(this::invalidateClassesDigest);
         classes.put(info.getClassName(), info);
+        invalidateClassesDigest();
+    }
+
+    private void invalidateClassesDigest() {
+        classesDigestComputed = false;
+        cachedClassesDigest = null;
+    }
+
+    /**
+     * Module-level behavior digest summarizing every indexed class's
+     * {@code (className, contentHash, abiDigest)} in sorted order. Cached until
+     * mutated; returns {@code null} (fail-safe) if any class lacks a contentHash
+     * or abiDigest.
+     */
+    public String classesDigest() {
+        if (classesDigestComputed)
+            return cachedClassesDigest;
+        Map<String, ClassInfo> sorted = new TreeMap<>(classes);
+        StringBuilder sb = new StringBuilder(sorted.size() * 64);
+        for (Map.Entry<String, ClassInfo> e : sorted.entrySet()) {
+            ClassInfo info = e.getValue();
+            if (info.getContentHash() == null || info.getAbiDigest() == null) {
+                cachedClassesDigest = null;
+                classesDigestComputed = true;
+                return null;
+            }
+            sb.append(e.getKey()).append('=').append(info.getContentHash())
+                    .append(',').append(info.getAbiDigest()).append('\n');
+        }
+        String digest = FastHash.hexOfString(sb.toString());
+        cachedClassesDigest = digest;
+        classesDigestComputed = true;
+        return digest;
     }
 
     public int size() {

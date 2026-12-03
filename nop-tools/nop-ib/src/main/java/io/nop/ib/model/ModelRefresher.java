@@ -20,8 +20,10 @@ import java.util.regex.Pattern;
 
 /**
  * Rebuilds model.json from Maven's own output (IB-G2 adjudication: effective-pom
- * batch dump + per-module dependency:list + localRepository discovery, all through
- * the worktree's mvnq wrapper so the worktree local repo is respected). Read-only
+ * batch dump + per-module dependency:list + localRepository discovery). Before
+ * facts collection, a reactor-wide {@code mvn package -DskipTests} builds every
+ * artifact so the subsequent dependency resolution runs OFFLINE; Maven location:
+ * {@code nop.ib.maven} > project mvnw > PATH mvn (no mvnq). Read-only
  * with respect to build products — no build lock required.
  */
 public final class ModelRefresher {
@@ -42,6 +44,12 @@ public final class ModelRefresher {
 
     /** modules per chunked `dependency:list -pl` invocation (one Maven JVM each). */
     static final int RESOLVE_CHUNK = 16;
+
+    /** chunk size for chunked offline re-resolution; nop.ib.refreshResolveChunk overrides. */
+    static int resolveChunk() {
+        int n = Integer.getInteger("nop.ib.refreshResolveChunk", RESOLVE_CHUNK);
+        return Math.max(1, n);
+    }
 
     /**
      * Publishes the refresh phase into the service progress registry so a long
@@ -103,7 +111,7 @@ public final class ModelRefresher {
         if (mavenVersion == null || jdkVersion == null)
             throw new NopIbException("cannot parse './mvnw --version' output: " + versionOut);
 
-        // 2. local repository path (worktree repo when going through mvnq).
+        // 2. local repository path (worktree repo when a custom local repo is configured).
         // NOTE: must stay a standalone invocation — Maven 4 drops the
         // help:evaluate forceStdout output when another goal follows in the
         // same command (verified 2026-11-21), so goal-chaining here silently
@@ -114,23 +122,38 @@ public final class ModelRefresher {
         if (localRepo.isEmpty())
             throw new NopIbException("empty settings.localRepository output");
 
+        // 2.5 build every artifact (skip tests) so the following dependency
+        // resolution can run OFFLINE: reactor siblings are then built/packaged
+        // and resolvable, instead of a missing uninstalled SNAPSHOT poisoning
+        // the whole pass and forcing a slow per-module crawl. A failing module
+        // must not sink facts collection — chunked resolution below degrades.
+        phase("refresh: package -DskipTests");
+        try {
+            runMaven("package", "-DskipTests", "-Dmaven.test.skip=true",
+                    "-Denforcer.skip=true", "-Dmaven.javadoc.skip=true", "-DfailAtEnd=true");
+        } catch (NopIbException e) {
+            phase("refresh: package FAILED — proceeding to offline facts collection: "
+                    + shortDiag(e));
+        }
+
         // 3. effective-pom batch dump (one reactor invocation, design 05 §5.1)
         phase("refresh: effective-pom dump");
         Path dump = tmp.resolve("ib-effective.xml");
-        runMaven("-q", "help:effective-pom", "-Doutput=" + dump.toAbsolutePath());
+        runMaven("-o", "-q", "help:effective-pom", "-Doutput=" + dump.toAbsolutePath());
 
         // 4. per-module resolved artifacts (one reactor invocation).
         // wave 11 item 8: a reactor-wide resolution failure (e.g. an uninstalled
         // reactor SNAPSHOT sibling, observed on nop-spring-gateway → demo-service)
         // no longer hard-fails the whole refresh — the reactor pass degrades to
-        // chunked per-module resolution below.
-        phase("refresh: dependency:list (reactor)");
+        // chunked per-module resolution below. Resolution runs OFFLINE after the
+        // packaging step above.
+        phase("refresh: dependency:list (reactor, offline)");
         Map<String, List<String>> artifactsByModule;
         // wave 11 item 8: artifactIds whose dependency facts could not be
         // resolved — refresh still exits 0, the planner must fall back for them
         List<String> unresolved = new ArrayList<>();
         try {
-            String depListOut = runMaven("dependency:list", "-DincludeScope=test",
+            String depListOut = runMaven("-o", "dependency:list", "-DincludeScope=test",
                     "-Dsort=false");
             artifactsByModule = parseDependencyList(depListOut);
         } catch (NopIbException e) {
@@ -231,6 +254,11 @@ public final class ModelRefresher {
         return model;
     }
 
+    private static String shortDiag(Throwable t) {
+        String diag = String.valueOf(t).replace("\n", " ");
+        return diag.substring(0, Math.min(400, diag.length()));
+    }
+
     /**
      * An aggregator pom (packaging=pom and no source roots) has no dependency
      * tree to resolve: {@code dependency:list} legitimately prints nothing for
@@ -283,10 +311,12 @@ public final class ModelRefresher {
         Map<String, List<String>> fixed = new LinkedHashMap<>(artifactsByModule);
         moduleIds.forEach(fixed::remove); // force re-resolution, not stale reuse
         List<String> todo = new ArrayList<>(moduleIds);
-        for (int from = 0; from < todo.size(); from += RESOLVE_CHUNK) {
-            List<String> chunk = todo.subList(from, Math.min(todo.size(), from + RESOLVE_CHUNK));
-            resolveChunk(chunk, fixed, failures, ids -> parseDependencyList(runMaven(
-                        "dependency:list", "-DincludeScope=test", "-Dsort=false",
+        int chunk = resolveChunk();
+        for (int from = 0; from < todo.size(); from += chunk) {
+            List<String> part = todo.subList(from, Math.min(todo.size(), from + chunk));
+            resolveChunk(part, fixed, failures, ids -> parseDependencyList(runMaven(
+                        // offline after the packaging step; same reactor scope
+                        "-o", "dependency:list", "-DincludeScope=test", "-Dsort=false",
                         "-pl", ":" + String.join(",:", ids))));
         }
         return fixed;
@@ -332,8 +362,8 @@ public final class ModelRefresher {
     }
 
     /**
-     * mvnq's pipeline prefixes echoed child output with "[INFO] [stdout] ";
-     * strip it wherever we expect clean tool output.
+     * strip echoed child output noise (e.g. "[INFO] [stdout] ") wherever we
+     * expect clean tool output.
      */
     static String stripMavenEchoes(String text) {
         String out = text.replace("[INFO] [stdout] ", "");
@@ -439,21 +469,19 @@ public final class ModelRefresher {
     }
 
     private String runMaven(String... args) {
-        Path mvnq = repoRoot.resolve("ai-dev/tools/mvnq");
         Path mvnw = repoRoot.resolve("mvnw");
         List<String> cmd = new ArrayList<>();
         String configured = System.getProperty("nop.ib.maven");
         if (configured != null && !configured.isBlank()) {
             cmd.add(slashPath(configured.trim()));
-        } else if (Files.isRegularFile(mvnq)) {
-            cmd.add("bash");
-            cmd.add(mvnq.toAbsolutePath().toString());
         } else if (Files.isRegularFile(mvnw)) {
             cmd.add(mvnw.toAbsolutePath().toString());
         } else if (mvnOnPath() != null) {
             cmd.add(mvnOnPath());
         } else {
-            throw new NopIbException("no mvnq/mvnw/mvn available under " + repoRoot);
+            // no mvnq: concurrency is controlled in-process, Maven location is
+            // nop.ib.maven > project mvnw > PATH mvn.
+            throw new NopIbException("no mvnw/mvn available under " + repoRoot);
         }
         for (String arg : args)
             cmd.add(arg);

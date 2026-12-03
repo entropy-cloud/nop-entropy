@@ -161,8 +161,13 @@ public final class UnitIndexer {
             if (superName != null)
                 refs.add(superName.replace('/', '.'));
             if (interfaces != null) {
-                for (String i : interfaces)
-                    refs.add(i.replace('/', '.'));
+                List<String> ifaces = new ArrayList<>(interfaces.length);
+                for (String i : interfaces) {
+                    String dotted = i.replace('/', '.');
+                    refs.add(dotted);
+                    ifaces.add(dotted);
+                }
+                info.setInterfaces(ifaces);
             }
         }
 

@@ -88,7 +88,7 @@ class TestAutoCompileBeforeTest {
 
     @AfterEach
     void restore() {
-        TestCommand.compileFn = CompileCommand::runCompile;
+        TestCommand.compileFn = TestCommand.DEFAULT_COMPILE_FN;
     }
 
     private void git(String... args) throws Exception {
@@ -169,5 +169,57 @@ class TestAutoCompileBeforeTest {
         assertEquals(1, compileCalls);
         assertEquals(List.of("fixture"), compilePlScopes,
                 "--class without module prefix must resolve the owning module as compile scope");
+    }
+
+    @Test
+    void pendingRecoveryForcesPreCompileEvenWithNoSourceChanges() throws Exception {
+        Files.writeString(repo.resolve(".nop-ib/pending-compile-impact.json"),
+                "{\"formatVersion\":\"1\",\"modules\":[\"fixture\"]}");
+        stubExit = Commands.EXIT_FAILED;
+        int code = run(false, true, List.of(), null, List.of());
+        assertEquals(Commands.EXIT_FAILED, code, "pending recovery must not be skipped");
+        assertEquals(1, compileCalls);
+        assertFalse(outBuf.contains("\"kind\""), "failed recovery must block test dispatch");
+    }
+
+    @Test
+    void pendingRecoveryCannotBeBypassedWithNoCompile() throws Exception {
+        Files.writeString(repo.resolve(".nop-ib/pending-compile-impact.json"),
+                "{\"formatVersion\":\"1\",\"modules\":[\"fixture\"]}");
+        int code = run(true, true, List.of(), null, List.of());
+        assertEquals(Commands.EXIT_FAILED, code, "known incomplete compilation must not yield a test green");
+        assertEquals(0, compileCalls);
+        assertTrue(outBuf.contains("pending"), outBuf);
+    }
+
+    @Test
+    void successfulPreCompileMustActuallyClearPendingRecovery() throws Exception {
+        Files.writeString(repo.resolve(".nop-ib/pending-compile-impact.json"),
+                "{\"formatVersion\":\"1\",\"modules\":[\"fixture\"]}");
+        int code = run(false, true, List.of(), null, List.of());
+        assertEquals(Commands.EXIT_FAILED, code, "a remaining recovery marker must block dispatch");
+        assertEquals(1, compileCalls);
+        assertTrue(outBuf.contains("remains incomplete"), outBuf);
+        assertFalse(outBuf.contains("\"kind\""), outBuf);
+    }
+
+    @Test
+    void successfulRecoveryWidensDefaultTestScope() throws Exception {
+        Files.writeString(repo.resolve(".nop-ib/pending-compile-impact.json"),
+                "{\"formatVersion\":\"1\",\"modules\":[\"fixture\"]}");
+        TestCommand.compileFn = (eng, paths, pl, onFallback, allowPartial, json, out, err, log) -> {
+            compileCalls++;
+            try {
+                Files.delete(repo.resolve(".nop-ib/pending-compile-impact.json"));
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return Commands.EXIT_OK;
+        };
+        int code = run(false, true, List.of(), null, List.of());
+        assertEquals(Commands.EXIT_OK, code);
+        assertEquals(1, compileCalls);
+        assertTrue(outBuf.contains("\"module\":\"fixture\""),
+                "recovery must include the module in the default test scope: " + outBuf);
     }
 }

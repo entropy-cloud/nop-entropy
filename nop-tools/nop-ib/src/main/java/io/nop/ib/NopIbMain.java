@@ -125,6 +125,7 @@ public class NopIbMain {
         // bypasses a hit for a single invocation.
         boolean useCache = true;
         boolean forceRun = false;
+        boolean failFast = false;
         // wave 11: test defaults to a pre-compile (same channel as check);
         // --no-compile restores the v1 dispatch-without-compile behavior
         boolean noCompile = false;
@@ -163,6 +164,8 @@ public class NopIbMain {
                 useCache = false;
             } else if ("--force".equals(arg)) {
                 forceRun = true;
+            } else if ("--fail-fast".equals(arg)) {
+                failFast = true;
             } else if ("--no-compile".equals(arg)) {
                 noCompile = true;
             } else if ("--module".equals(arg) && i + 1 < args.length) {
@@ -208,7 +211,7 @@ public class NopIbMain {
                 case "check":
                     return TestCommand.test(engine, positional, plModules, explicitClasses,
                             allowPartial, json, "check".equals(cmd), onFallback, rerunFailed, runner,
-                            useCache, forceRun, noCompile, testWorkerBudgetOverride,
+                            useCache, forceRun, noCompile, failFast, testWorkerBudgetOverride,
                             new java.io.PrintWriter(out, true), new java.io.PrintWriter(err, true));
                 case "serve":
                     return ServeCommand.serve(engine, positional, out, err);
@@ -250,7 +253,7 @@ public class NopIbMain {
         out.println("commands: " + String.join(" | ", COMMANDS));
         out.println("common options: --json, --allow-partial, --paths <paths> (comma-separated; paths containing commas are not supported), --no-compile (test only)");
         out.println("classpath: --module <artifactId|basedir> [--scope main|test|runtime] [--format raw|argfile] [--out <path>]");
-        out.println("test/check: green-result cache ON by default (cached runs disclose cached:true); --no-cache run-always, --force bypass a hit");
+        out.println("test/check: green-result cache ON by default (cached runs disclose cached:true); --no-cache run-always, --force bypass a hit, --fail-fast stop after first failure");
         out.println("implemented (wave 1): status plan explain model cache");
         out.println("try 'nop-ib --version'");
     }

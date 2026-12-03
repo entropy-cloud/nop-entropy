@@ -1,6 +1,7 @@
 package io.nop.ib.cli;
 
 import io.nop.ib.json.JsonOut;
+import io.nop.ib.util.AtomicFiles;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -77,13 +78,22 @@ public final class RunLog implements AutoCloseable {
     /** one module's outcome: the same human line the console shows, plus the
      *  structured entry that will land in last-run.json. */
     public synchronized void module(Map<String, Object> report, String humanLine) {
+        Object detail = report.get("failedDetail");
+        module(report, humanLine, detail instanceof String s ? s : null);
+    }
+
+    /**
+     * Overload accepting the full, untruncated failure detail so the on-disk run
+     * log preserves complete diagnostics even when the inline JSON report bounds
+     * {@code failedDetail} (plan 2601 G4d).
+     */
+    public synchronized void module(Map<String, Object> report, String humanLine, String fullFailedDetail) {
         if (disabled)
             return;
         moduleEntries.add(new LinkedHashMap<>(report));
         append(humanLine);
-        Object detail = report.get("failedDetail");
-        if (detail instanceof String s && !s.isBlank()) {
-            for (String l : s.split("\n"))
+        if (fullFailedDetail != null && !fullFailedDetail.isBlank()) {
+            for (String l : fullFailedDetail.split("\n"))
                 append("    " + l);
         }
     }
@@ -116,8 +126,7 @@ public final class RunLog implements AutoCloseable {
         if (!generalLines.isEmpty())
             doc.put("notes", generalLines);
         try {
-            Files.createDirectories(stateFile.getParent());
-            Files.writeString(stateFile, JsonOut.write(doc), StandardCharsets.UTF_8);
+            AtomicFiles.writeString(stateFile, JsonOut.write(doc));
         } catch (IOException ignored) {
             // best-effort: see start()
         }
