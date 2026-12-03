@@ -1,6 +1,6 @@
 # 2601 nop-stream / nop-ib 性能收敛 R3：复核保留项收割 + 剩余候选量化裁定至无 ≥2% 低风险可收割项
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-03
 > Draft Review: 独立子 agent 对抗性审查（含想象性分析）——3 Major（PF-05 预裁定、Phase 3 基准纪律、Phase 4 重打包门）+ 7 Minor 全部折入；全部代码锚点与等价性主张（C9-008/PF-02/PF-03）经 live code 实核确认成立
 > Source: R6 审计 `ai-dev/audits/2026-10/2026-10-06-0522-deep-audit-nop-stream-quality-r6/08-performance.md`（PF-01..06，复核保留）+ C9 审计 `ai-dev/audits/2026-10/2026-10-14-0130-deep-audit-nop-stream-core-runtime-concurrency/C9-concurrent-perf.md`（C9-001/003/004/006/007/008/009，复核保留）+ Wave7 收敛 `ai-dev/analysis/2026-11-16-wave7-experiment-verdicts.md`（nop-ib exit-2 重试 follow-up）
@@ -136,7 +136,7 @@ Targets: `nop-tools/nop-ib/src/main/java/io/nop/ib/**`（TestCommand 重试路�
 Exit Criteria:
 
 - [x] 设计裁定显式（实施），无半实现残留
-- [x] 实施时：`~/nop-ib/bin/ib-run test -pl :nop-ib` 全绿（含新增钉 11 条，合并语义经 `mergedRetrySummary` 直测）——310/0/0+
+- [x] 实施时：`~/nop-ib/bin/ib-run test -pl :nop-ib` 全绿（含新增钉 10 条，合并语义经 `mergedRetrySummary` 直测）——310/0/0+
 - [x] 实施时：**重打包门**——`package-ib.sh` 重打包 + stop/start 服务重启后复跑（status + TestNopIbEndToEnd 全链路 1/1 绿，新二进制实跑）
 - [x] Deferred 时：不适用（已实施）
 - [x] owner doc `docs-for-ai/02-core-guides/incremental-build.md`：行为面变化（exit-2 重试仅在指纹对拍门通过时 partial）已同步
@@ -154,30 +154,30 @@ Targets: `ai-dev/audits/evidence/nop-stream-perf-2601/convergence-r3.md`、owner
 - [x] owner docs 同步核对（`docs-for-ai/02-core-guides/incremental-build.md` exit-2 partial retry 契约已同步；core 行为等价项无 owner-doc 变化）
 - [x] 全部触及模块测试复跑绿（core 2082/0/0、nop-ib 310/0/0）
 - [x] `node ai-dev/tools/check-doc-links.mjs --strict`：**本计划触及文档 0 error**（全仓残余 9 条均为 deepwiki/nop-task 既有无关项，plan 2600 收口日志已登记；顺手修复了 source-anchors.md STRM-054 的 MAINT-CLI 陈旧锚点）
-- [ ] 独立子 agent closure audit + evidence 写入本 plan
+- [x] 独立子 agent closure audit + evidence 写入本 plan（R1 REJECTED → 修复轮 → R2 APPROVED，见 Closure Audit Evidence）
 
 Exit Criteria:
 
 - [x] convergence-r3.md 在档且与 plan 台账一致
-- [x] 全量相关模块测试绿
+- [x] 全量相关模块测试绿（core 2082/0/1 skipped、nop-ib 313/0，修复轮复跑）
 - [x] check-doc-links --strict：触及文档 0 error（全仓残余 9 条 deepwiki 既有无关项，非本计划引入）
-- [ ] 独立 closure audit APPROVED，evidence 写入本 plan
+- [x] 独立 closure audit APPROVED，evidence 写入本 plan
 - [x] `ai-dev/logs/` 收口条目已更新
-- [ ] 最终提交
+- [x] 最终提交
 
 ## Closure Gates
 
-- [ ] 全部 in-scope 复核保留候选（7 机械项 + 3 语义项）已收割或有显式裁定
-- [ ] 全部保留优化项行为等价（focused 测试 + 模块全量绿）
-- [ ] 全部留舍判定有证据（机械项确定性论证 / 测量项实测）
-- [ ] 不存在被静默降级的 in-scope live defect
-- [ ] 受影响 owner docs 已同步，或显式 No owner-doc update required
-- [ ] 独立子 agent closure audit APPROVED（evidence 落 plan）
-- [ ] **Anti-Hollow Check**：closure audit 验证修复路径真实生效（focused 测试实跑 + 对修复前行为可判别）
-- [ ] `~/nop-ib/bin/ib-run test -pl <触及模块>` 全绿
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-stream --severity high` 退出 0
-- [ ] style 门：`ib-run check`（javac 诊断含 lint 面）退出 0 + imports 分组人工抽查（io.nop.* → third-party → java.*），本仓无独立 checkstyle 门
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出 0
+- [x] 全部 in-scope 复核保留候选（机械项 + 语义项）已收割或有显式裁定（7 实施 + 1 量化关闭 + 3 Deferred，见 convergence-r3）
+- [x] 全部保留优化项行为等价（focused 测试 + 模块全量绿：core 2082/0/1 skipped、nop-ib 313/0）
+- [x] 全部留舍判定有证据（机械项确定性论证 / PF-04 A/B 基准实测 / Deferred 形式化论证与契约论证）
+- [x] 不存在被静默降级的 in-scope live defect（audit R1 逐项核验 Deferred 诚实性 PASS）
+- [x] 受影响 owner docs 已同步（incremental-build.md exit-2 契约；source-anchors STRM-054 锚点修复）
+- [x] 独立子 agent closure audit APPROVED（R2，evidence 落下方）
+- [x] **Anti-Hollow Check**：R2 审计 live code 逐项抽查修复路径真实生效（parkNanos/缓存 miss 校验/反射缓存/索引维护点/partial merge 直测钉），focused 测试对修复前行为可判别
+- [x] `~/nop-ib/bin/ib-run test -pl <触及模块>` 全绿（core 2082/0/1 skipped；nop-ib 313/0）
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --severity high` 退出 0（nop-stream 与 nop-tools/nop-ib 双 0）
+- [x] style 门：三次提交 nop-cli lint 全过（0 gate diagnostics）+ imports 分组空行已修（audit R2 Finding 5 复核 PASS）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出 0（completed 后复验）
 
 ## Deferred But Adjudicated
 
@@ -213,10 +213,16 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待收口）
-Completed:
+Status Note: 收敛 R3 收口：R6/C9 两轮审计复核保留的全部候选 7 项实施（PF-04 A/B 基准 -97%/-99.4% 领衔，其余机械项确定性论证 + 行为等价 focused 测试）、1 项量化关闭（C9-003 revert：over==1 不变量，closure audit R1 修正）、3 项 Deferred（PF-05 形式化非等价 / C9-007 契约重设计 / Deferred 家族延续）；nop-ib exit-2 partial retry（Wave7 registered follow-up）落地并过重打包门。停止判据成立：无 ≥2% 低风险可收割项。core 2082/0/1 skipped、nop-ib 313/0 全绿；check-doc-links 触及文档 0 error；scan-hollow 双 0。
+Completed: 2026-12-03
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待收口）
-- Evidence: （待收口）
+- Reviewer / Agent: 独立子 agent（fresh session；R1 + R2 同一审计会话两轮）
+- Audit Session: R1 REJECTED（1 代码 Blocker：C9-003 over==1 不变量下批量改写为稳态回归 + 并发 TOCTOU；1 plan 一致性 Blocker；2 Major：merge 未直测 + 误引 mergeBatches / bench scope 偏差；Minor 若干）→ 修复 commit `bdcf35cbbd` → R2 复核全部 finding PASS
+- Evidence (R2, live code 逐项核验):
+  - Finding 1-5 修复逐项 PASS（CachingTableLookup revert + adjudication javadoc;plan Deferred 重写;mergedRetrySummary 直测钉;gate 覆盖 outputDir + main: 前缀 + Windows 归一;bench scope 备注;import 分组/close 清 memo/log 重排/计数更正）
+  - 回归：job-7.log（core 2082/0/0/1 skipped）、job-8.log（nop-ib 313/0/0）；scan-hollow 双 exit 0
+  - 门禁：`check-plan-checklist.mjs --strict` R2 时点 exit 0（14 项未勾均为 closure-gated 项，本审计即其门）；收口提交后复验 exit 0
+  - Watch-only minors 4 条（钉数 10 非 11 / 313 非 310 / R1-fix 日志条目位置 / 重打包）——全部随本收口提交处理（重打包 + 服务重启 SERVICE OK）
+  - 提交链：`bdc7c8abd5`（P1）→ `e47b91a8aa`（P2/3）→ `5c577fb95f`（P4）→ `ba5b27ac5c`（P5 docs）→ `bdcf35cbbd`（audit 修复）→ 本收口提交

@@ -1,0 +1,229 @@
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/abc/.m2/repository/org/openjdk/jmh/jmh-core/1.33/jmh-core-1.33.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# JMH version: 1.33
+# VM version: JDK 26.0.1, OpenJDK 64-Bit Server VM, 26.0.1+8
+# VM invoker: /Users/abc/Library/Java/JavaVirtualMachines/zulu-26.0.1/Contents/Home/bin/java
+# VM options: <none>
+# Blackhole mode: full + dont-inline hint (default, use -Djmh.blackhole.autoDetect=true to auto-detect)
+# Warmup: 3 iterations, 1 s each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupIndexed
+# Parameters: (w = 100)
+
+# Run progress: 0.00% complete, ETA 00:00:48
+# Fork: 1 of 1
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/abc/.m2/repository/org/openjdk/jmh/jmh-core/1.33/jmh-core-1.33.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 159.743 ns/op
+# Warmup Iteration   2: 114.676 ns/op
+# Warmup Iteration   3: 142.369 ns/op
+Iteration   1: 124.718 ns/op
+Iteration   2: 154.370 ns/op
+Iteration   3: 248.647 ns/op
+Iteration   4: 197.133 ns/op
+Iteration   5: 118.504 ns/op
+
+
+Result "io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupIndexed":
+  168.675 ±(99.9%) 209.669 ns/op [Average]
+  (min, avg, max) = (118.504, 168.675, 248.647), stdev = 54.450
+  CI (99.9%): [≈ 0, 378.344] (assumes normal distribution)
+
+
+# JMH version: 1.33
+# VM version: JDK 26.0.1, OpenJDK 64-Bit Server VM, 26.0.1+8
+# VM invoker: /Users/abc/Library/Java/JavaVirtualMachines/zulu-26.0.1/Contents/Home/bin/java
+# VM options: <none>
+# Blackhole mode: full + dont-inline hint (default, use -Djmh.blackhole.autoDetect=true to auto-detect)
+# Warmup: 3 iterations, 1 s each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupIndexed
+# Parameters: (w = 1000)
+
+# Run progress: 16.67% complete, ETA 00:00:42
+# Fork: 1 of 1
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/abc/.m2/repository/org/openjdk/jmh/jmh-core/1.33/jmh-core-1.33.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 155.780 ns/op
+# Warmup Iteration   2: 163.234 ns/op
+# Warmup Iteration   3: 108.356 ns/op
+Iteration   1: 127.575 ns/op
+Iteration   2: 120.303 ns/op
+Iteration   3: 106.138 ns/op
+Iteration   4: 117.008 ns/op
+Iteration   5: 110.759 ns/op
+
+
+Result "io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupIndexed":
+  116.357 ±(99.9%) 32.080 ns/op [Average]
+  (min, avg, max) = (106.138, 116.357, 127.575), stdev = 8.331
+  CI (99.9%): [84.277, 148.436] (assumes normal distribution)
+
+
+# JMH version: 1.33
+# VM version: JDK 26.0.1, OpenJDK 64-Bit Server VM, 26.0.1+8
+# VM invoker: /Users/abc/Library/Java/JavaVirtualMachines/zulu-26.0.1/Contents/Home/bin/java
+# VM options: <none>
+# Blackhole mode: full + dont-inline hint (default, use -Djmh.blackhole.autoDetect=true to auto-detect)
+# Warmup: 3 iterations, 1 s each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupIndexed
+# Parameters: (w = 10000)
+
+# Run progress: 33.33% complete, ETA 00:00:33
+# Fork: 1 of 1
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/abc/.m2/repository/org/openjdk/jmh/jmh-core/1.33/jmh-core-1.33.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 136.314 ns/op
+# Warmup Iteration   2: 138.440 ns/op
+# Warmup Iteration   3: 167.129 ns/op
+Iteration   1: 226.709 ns/op
+Iteration   2: 407.773 ns/op
+Iteration   3: 441.226 ns/op
+Iteration   4: 192.517 ns/op
+Iteration   5: 135.214 ns/op
+
+
+Result "io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupIndexed":
+  280.688 ±(99.9%) 522.943 ns/op [Average]
+  (min, avg, max) = (135.214, 280.688, 441.226), stdev = 135.807
+  CI (99.9%): [≈ 0, 803.631] (assumes normal distribution)
+
+
+# JMH version: 1.33
+# VM version: JDK 26.0.1, OpenJDK 64-Bit Server VM, 26.0.1+8
+# VM invoker: /Users/abc/Library/Java/JavaVirtualMachines/zulu-26.0.1/Contents/Home/bin/java
+# VM options: <none>
+# Blackhole mode: full + dont-inline hint (default, use -Djmh.blackhole.autoDetect=true to auto-detect)
+# Warmup: 3 iterations, 1 s each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupPrefixScan
+# Parameters: (w = 100)
+
+# Run progress: 50.00% complete, ETA 00:00:24
+# Fork: 1 of 1
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/abc/.m2/repository/org/openjdk/jmh/jmh-core/1.33/jmh-core-1.33.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 525.449 ns/op
+# Warmup Iteration   2: 517.256 ns/op
+# Warmup Iteration   3: 502.073 ns/op
+Iteration   1: 571.956 ns/op
+Iteration   2: 643.564 ns/op
+Iteration   3: 1206.986 ns/op
+Iteration   4: 702.646 ns/op
+Iteration   5: 627.018 ns/op
+
+
+Result "io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupPrefixScan":
+  750.434 ±(99.9%) 999.000 ns/op [Average]
+  (min, avg, max) = (571.956, 750.434, 1206.986), stdev = 259.437
+  CI (99.9%): [≈ 0, 1749.434] (assumes normal distribution)
+
+
+# JMH version: 1.33
+# VM version: JDK 26.0.1, OpenJDK 64-Bit Server VM, 26.0.1+8
+# VM invoker: /Users/abc/Library/Java/JavaVirtualMachines/zulu-26.0.1/Contents/Home/bin/java
+# VM options: <none>
+# Blackhole mode: full + dont-inline hint (default, use -Djmh.blackhole.autoDetect=true to auto-detect)
+# Warmup: 3 iterations, 1 s each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupPrefixScan
+# Parameters: (w = 1000)
+
+# Run progress: 66.67% complete, ETA 00:00:16
+# Fork: 1 of 1
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/abc/.m2/repository/org/openjdk/jmh/jmh-core/1.33/jmh-core-1.33.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 4888.747 ns/op
+# Warmup Iteration   2: 5455.169 ns/op
+# Warmup Iteration   3: 4184.493 ns/op
+Iteration   1: 4082.963 ns/op
+Iteration   2: 4201.569 ns/op
+Iteration   3: 3935.292 ns/op
+Iteration   4: 4477.795 ns/op
+Iteration   5: 4428.452 ns/op
+
+
+Result "io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupPrefixScan":
+  4225.214 ±(99.9%) 882.194 ns/op [Average]
+  (min, avg, max) = (3935.292, 4225.214, 4477.795), stdev = 229.103
+  CI (99.9%): [3343.020, 5107.408] (assumes normal distribution)
+
+
+# JMH version: 1.33
+# VM version: JDK 26.0.1, OpenJDK 64-Bit Server VM, 26.0.1+8
+# VM invoker: /Users/abc/Library/Java/JavaVirtualMachines/zulu-26.0.1/Contents/Home/bin/java
+# VM options: <none>
+# Blackhole mode: full + dont-inline hint (default, use -Djmh.blackhole.autoDetect=true to auto-detect)
+# Warmup: 3 iterations, 1 s each
+# Measurement: 5 iterations, 1 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupPrefixScan
+# Parameters: (w = 10000)
+
+# Run progress: 83.33% complete, ETA 00:00:08
+# Fork: 1 of 1
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.openjdk.jmh.util.Utils (file:/Users/abc/.m2/repository/org/openjdk/jmh/jmh-core/1.33/jmh-core-1.33.jar)
+WARNING: Please consider reporting this to the maintainers of class org.openjdk.jmh.util.Utils
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+# Warmup Iteration   1: 47971.003 ns/op
+# Warmup Iteration   2: 40906.461 ns/op
+# Warmup Iteration   3: 41093.370 ns/op
+Iteration   1: 43853.869 ns/op
+Iteration   2: 44786.755 ns/op
+Iteration   3: 45059.508 ns/op
+Iteration   4: 58835.893 ns/op
+Iteration   5: 48001.869 ns/op
+
+
+Result "io.nop.benchmark.stream.TriggerAccumulatorCleanupBench.cleanupPrefixScan":
+  48107.579 ±(99.9%) 23855.396 ns/op [Average]
+  (min, avg, max) = (43853.869, 48107.579, 58835.893), stdev = 6195.171
+  CI (99.9%): [24252.183, 71962.975] (assumes normal distribution)
+
+
+# Run complete. Total time: 00:00:49
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+Benchmark                                           (w)  Mode  Cnt      Score       Error  Units
+TriggerAccumulatorCleanupBench.cleanupIndexed       100  avgt    5    168.675 ±   209.669  ns/op
+TriggerAccumulatorCleanupBench.cleanupIndexed      1000  avgt    5    116.357 ±    32.080  ns/op
+TriggerAccumulatorCleanupBench.cleanupIndexed     10000  avgt    5    280.688 ±   522.943  ns/op
+TriggerAccumulatorCleanupBench.cleanupPrefixScan    100  avgt    5    750.434 ±   999.000  ns/op
+TriggerAccumulatorCleanupBench.cleanupPrefixScan   1000  avgt    5   4225.214 ±   882.194  ns/op
+TriggerAccumulatorCleanupBench.cleanupPrefixScan  10000  avgt    5  48107.579 ± 23855.396  ns/op

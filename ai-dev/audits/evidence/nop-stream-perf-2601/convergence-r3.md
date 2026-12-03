@@ -45,5 +45,5 @@
 ## 四、回归面验证汇总
 
 - core：2082/0/0/1 skipped（新增 16 条 focused：TestPerfR3HotPathEquivalence 9 + TestFieldAggregationReducerCopySemantics 3 + TestWindowPaneKeyMemo 1 + TestBatchEvictionEquivalence 3）
-- nop-ib：310/0/0（新增 TestMissingClassPartialRetry 7）；重打包门 + 服务重启后 TestNopIbEndToEnd 全链路绿
+- nop-ib：313/0/0（修复轮复跑；新增 TestMissingClassPartialRetry 10 钉：gate 8 + merge 2）；重打包门 + 服务重启后 TestNopIbEndToEnd 全链路绿
 - lint 门：三次提交 nop-cli lint 全过（0 gate diagnostics）
