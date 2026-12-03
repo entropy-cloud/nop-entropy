@@ -194,22 +194,44 @@ public class CachingTableLookup implements ITableLookup, AutoCloseable {
         evictOldestIfNeeded(now);
     }
 
-    /** Loads beyond maxEntries evict the entry with the oldest load time. */
+    /**
+     * Loads beyond maxEntries evict the entries with the oldest load times.
+     * Plan 2601 C9-003: the over-capacity k = size − maxEntries victims are
+     * selected in ONE pass (O(n log n) index sort) instead of k sequential
+     * full scans (O(n·k)) on the synchronous per-miss path.
+     *
+     * <p>Eviction-set equivalence with the previous iterative form: both evict
+     * the k smallest entries ordered by (loadNanos, encounter index) — the old
+     * loop's strict {@code <} kept the earliest-encountered entry among equal
+     * loadNanos, which is exactly the encounter-index tie-break below. Ties in
+     * loadNanos are broken by the encounter order of the same (weakly consistent)
+     * iteration the old loop used, so the victim set is identical.
+     */
     private void evictOldestIfNeeded(long now) {
         Map<Object, Entry> map = cache();
-        while (map.size() > maxEntries) {
-            Object oldestKey = null;
-            long oldest = Long.MAX_VALUE;
-            for (Map.Entry<Object, Entry> e : map.entrySet()) {
-                if (e.getValue().loadNanos < oldest) {
-                    oldest = e.getValue().loadNanos;
-                    oldestKey = e.getKey();
-                }
-            }
-            if (oldestKey == null) {
-                return;
-            }
-            map.remove(oldestKey);
+        int over = map.size() - maxEntries;
+        if (over <= 0) {
+            return;
+        }
+        int n = map.size();
+        long[] loads = new long[n];
+        Object[] keys = new Object[n];
+        int i = 0;
+        for (Map.Entry<Object, Entry> e : map.entrySet()) {
+            loads[i] = e.getValue().loadNanos;
+            keys[i] = e.getKey();
+            i++;
+        }
+        Integer[] order = new Integer[n];
+        for (int j = 0; j < n; j++) {
+            order[j] = j;
+        }
+        java.util.Arrays.sort(order, (a, b) -> {
+            int c = Long.compare(loads[a], loads[b]);
+            return c != 0 ? c : Integer.compare(a, b);
+        });
+        for (int j = 0; j < over; j++) {
+            map.remove(keys[order[j]]);
         }
     }
 

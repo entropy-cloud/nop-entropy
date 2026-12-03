@@ -1345,12 +1345,19 @@ public final class TestCommand {
             io.nop.ib.compile.MavenFallback fallback =
                     new io.nop.ib.compile.MavenFallback(engine.getRepoRoot());
             StringBuilder mout = new StringBuilder();
+            // plan 2601 Phase 4 (Wave7 E1 follow-up): snapshot test-classes BEFORE
+            // the Maven test-compile so the retry can prove nothing but the missing
+            // classes' bytecode changed — the gate for re-executing only the missing
+            // classes instead of the whole module (fail-safe: any other change falls
+            // back to the full-list retry below).
+            Map<String, String> testClassesBefore = snapshotTestClassHashes(module);
             int code = fallback.delegate("-pl :" + module.getArtifactId() + " test-compile -q",
                     mout, new StringBuilder());
             if (code == 0) {
                 List<String> missing = missingClassesOf(summary);
-                boolean partialRetry = !missing.isEmpty()
-                        && classes != null && missing.size() < classes.size();
+                boolean partialRetry = classes != null && missing != null && !missing.isEmpty()
+                        && missing.size() < classes.size()
+                        && testClassesChangedOnlyFor(module, testClassesBefore, missing);
                 List<String> retryTargets = partialRetry ? missing : (classes == null ? List.of() : classes);
                 fork = executor.execute(module, cp, retryTargets);
                 Map<String, Object> s2 = fork.summary();
@@ -1359,6 +1366,10 @@ public final class TestCommand {
                     fb.kind = "surefire(missing-class-retry-unusable)";
                     fb.warnings.addAll(warnings);
                     return fb;
+                }
+                if (partialRetry) {
+                    warnings.add("missing-class partial retry: re-executed only " + missing.size()
+                            + " missing class(es); " + tests + " tests reused from the first fork");
                 }
                 mergeExit2Retry(run, tests, failed, skipped, partialRetry, fork, warnings);
                 return run;
@@ -1372,17 +1383,18 @@ public final class TestCommand {
         return run;
     }
 
+    /** missing classes from a fork summary, or null when the summary carries none. */
     static List<String> missingClassesOf(Map<String, Object> summary) {
         Object raw = summary.get("missingClasses");
         if (!(raw instanceof Iterable<?> iter))
-            return List.of();
+            return null;
         List<String> out = new ArrayList<>();
         for (Object o : iter) {
             String s = String.valueOf(o).trim();
             if (!s.isEmpty())
                 out.add(s);
         }
-        return out;
+        return out.isEmpty() ? null : out;
     }
 
     static void appendFailedEntries(TestRun run, Map<String, Object> summary) {
@@ -1435,6 +1447,90 @@ public final class TestCommand {
 
     private static int numOf(Object v) {
         return v instanceof Number n ? n.intValue() : 0;
+    }
+
+    /**
+     * plan 2601 Phase 4: relative path → content hash for every {@code .class}
+     * file under the module's test output dir; {@code null} when the module has
+     * no test output dir (gate then cannot prove locality → full retry).
+     */
+    static Map<String, String> snapshotTestClassHashes(IbModule module) throws IOException {
+        String dir = module.getTestOutputDir();
+        if (dir == null) {
+            return null;
+        }
+        Path root = Path.of(dir);
+        if (!Files.isDirectory(root)) {
+            return null;
+        }
+        Map<String, String> hashes = new LinkedHashMap<>();
+        try (var stream = Files.walk(root)) {
+            stream.filter(p -> p.toString().endsWith(".class")).forEach(p -> {
+                Path rel = root.relativize(p);
+                try {
+                    hashes.put(rel.toString(), io.nop.ib.util.FastHash.hexOf(p));
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+        } catch (java.io.UncheckedIOException e) {
+            throw e.getCause();
+        }
+        return hashes;
+    }
+
+    /**
+     * plan 2601 Phase 4 gate: true iff the Maven test-compile changed ONLY class
+     * files belonging to the missing classes ({@code Name.class} and
+     * {@code Name$*.class}). Any other change (deletion included) means the
+     * already-executed first-fork results may be stale → the caller must fall
+     * back to the full-list retry. {@code before == null} (no snapshot) ⇒ false.
+     */
+    static boolean testClassesChangedOnlyFor(IbModule module, Map<String, String> before,
+                                             List<String> missing) throws IOException {
+        if (before == null || missing == null || missing.isEmpty()) {
+            return false;
+        }
+        Map<String, String> after = snapshotTestClassHashes(module);
+        if (after == null) {
+            return false;
+        }
+        Set<String> allowed = new LinkedHashSet<>();
+        for (String cls : missing) {
+            String file = cls.replace('.', '/') + ".class";
+            allowed.add(file);
+            allowed.add(file.substring(0, file.length() - ".class".length()) + "$");
+        }
+        for (Map.Entry<String, String> e : after.entrySet()) {
+            String key = e.getKey();
+            boolean changed = !e.getValue().equals(before.get(key));
+            if (!changed) {
+                continue;
+            }
+            boolean isMissingClassFile = allowed.contains(key)
+                    || allowed.stream().anyMatch(p -> p.endsWith("$") && key.startsWith(p));
+            if (!isMissingClassFile) {
+                return false;
+            }
+        }
+        // deletions also disqualify: removed bytecode means the compile touched
+        // an already-executed class
+        for (String key : before.keySet()) {
+            if (!after.containsKey(key) && !allowed.contains(key)
+                    && allowed.stream().noneMatch(p -> p.endsWith("$") && key.startsWith(p))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** appends raw failure entries (maps with stackTrace intact) to {@code sb}. */
+    private static void collectRawFailures(Map<String, Object> summary, StringBuilder sb) {
+        if (summary.get("failed") instanceof Iterable<?> iter) {
+            for (Object o : iter) {
+                sb.append(o).append('\n');
+            }
+        }
     }
 
     /** failed classes from a worker summary ("failed" entries carry class=), or null when absent. */

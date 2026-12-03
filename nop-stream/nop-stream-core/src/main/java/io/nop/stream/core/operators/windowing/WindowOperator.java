@@ -369,6 +369,15 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
      */
     protected Map<String, SimpleAccumulator<?>> triggerAccumulators;
 
+    /**
+     * Reverse index for {@link #removeTriggerAccumulators}: pane prefix → the
+     * stateKeys created for that pane. Maintained only at accumulator-creation
+     * points (once per window lifetime per trigger descriptor) and rebuilt on
+     * restore, so the per-record trigger path is untouched while window cleanup
+     * drops from an O(W) prefix scan over the whole map to O(entries of the pane).
+     */
+    protected transient Map<String, List<String>> triggerAccumulatorIndex;
+
     public WindowOperator(
             WindowAssigner<? super IN, W> windowAssigner,
             TypeSerializer<W> windowSerializer,
@@ -601,6 +610,9 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
         timestampedCollector = new TimestampedCollector<>(output);
         if (this.triggerAccumulators == null) {
             this.triggerAccumulators = new HashMap<>();
+        }
+        if (this.triggerAccumulatorIndex == null) {
+            this.triggerAccumulatorIndex = new HashMap<>();
         }
         if (this.paneTracking == null) {
             this.paneTracking = new HashMap<>();
@@ -844,6 +856,7 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
         windowContentsState = null;
         elementTimestampsState = null;
         triggerAccumulators = null;
+        triggerAccumulatorIndex = null;
         paneTracking = null;
         activeWindows = null;
         pendingMaxDelayState = null;
@@ -906,6 +919,12 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
                     }
                 }
                 this.triggerAccumulators = (Map<String, SimpleAccumulator<?>>) restored;
+                // rebuild the pane reverse index from the restored keys — restored
+                // entries bypass the creation point that normally maintains it
+                this.triggerAccumulatorIndex = new HashMap<>();
+                for (String stateKey : this.triggerAccumulators.keySet()) {
+                    indexTriggerAccumulator(stateKey);
+                }
             }
             // Capture timer snapshot for deferred application in open(). At this
             // point internalTimerService is still null (restoreState runs before
@@ -1333,7 +1352,33 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
             return;
         }
         String prefix = "trigger_" + key + STATE_KEY_SEPARATOR + window + STATE_KEY_SEPARATOR;
+        List<String> indexed = triggerAccumulatorIndex != null
+                ? triggerAccumulatorIndex.remove(prefix)
+                : null;
+        if (indexed != null) {
+            // indexed path: O(entries of this pane) instead of an O(W) scan over
+            // the whole accumulator map (PF-04)
+            for (String stateKey : indexed) {
+                triggerAccumulators.remove(stateKey);
+            }
+            return;
+        }
+        // fail-safe: entries without an index entry (foreign restore shapes) keep
+        // the original prefix-scan semantics — never silently leak
         triggerAccumulators.keySet().removeIf(stateKey -> stateKey.startsWith(prefix));
+    }
+
+    /**
+     * Registers {@code stateKey} under its pane prefix in the reverse index
+     * (creation point and restore rebuild only — never on the per-record path).
+     */
+    private void indexTriggerAccumulator(String stateKey) {
+        if (triggerAccumulatorIndex == null) {
+            this.triggerAccumulatorIndex = new HashMap<>();
+        }
+        String prefix = stateKey.substring(0,
+                stateKey.lastIndexOf(STATE_KEY_SEPARATOR) + 1);
+        triggerAccumulatorIndex.computeIfAbsent(prefix, p -> new ArrayList<>()).add(stateKey);
     }
 
     /**
@@ -1492,8 +1537,29 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
         return new PaneInfo(index, isFirst, false, timing);
     }
 
+    /**
+     * Single-slot memo for {@link #paneKey(Object, Window)} (plan 2601 C9-009):
+     * consecutive records target the same (key, window) pair, so the composite
+     * pane-key string is rebuilt once per (key, window) switch instead of once
+     * per record. paneKey is a pure function of its two arguments — merge/purge/
+     * transfer/clear do not affect its computation, so no invalidation points
+     * are needed. Task-thread confined; compared by value ({@code Objects.equals}
+     * on both components), so a stale entry can never yield a wrong pane key.
+     */
+    private K lastPaneKeyKey;
+    private W lastPaneKeyWindow;
+    private String lastPaneKeyValue;
+
     private String paneKey(K key, W window) {
-        return key + STATE_KEY_SEPARATOR + windowNamespace(window);
+        if (lastPaneKeyValue != null && java.util.Objects.equals(key, lastPaneKeyKey)
+                && java.util.Objects.equals(window, lastPaneKeyWindow)) {
+            return lastPaneKeyValue;
+        }
+        String paneKey = key + STATE_KEY_SEPARATOR + windowNamespace(window);
+        lastPaneKeyKey = key;
+        lastPaneKeyWindow = window;
+        lastPaneKeyValue = paneKey;
+        return paneKey;
     }
 
     /**
@@ -1938,11 +2004,13 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
         if (activeWindows == null) {
             return;
         }
-        Set<ActiveWindow<K, W>> set = activeWindows.get(paneKey(key, window));
+        // one paneKey computation serves both the lookup and the empty-set removal
+        String pane = paneKey(key, window);
+        Set<ActiveWindow<K, W>> set = activeWindows.get(pane);
         if (set != null) {
             set.remove(new ActiveWindow<>(key, window));
             if (set.isEmpty()) {
-                activeWindows.remove(paneKey(key, window));
+                activeWindows.remove(pane);
             }
         }
     }
@@ -2747,6 +2815,7 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
                 try {
                     SimpleAccumulator<T> acc = rsd.getAccumulatorType().getDeclaredConstructor().newInstance();
                     accums.put(stateKey, acc);
+                    indexTriggerAccumulator(stateKey);
                     return acc;
                 } catch (Exception e) {
                     throw new StreamException(ERR_STREAM_WINDOW_TRIGGER_STATE_ACCUMULATOR_FAILED, e)
