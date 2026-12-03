@@ -857,6 +857,9 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
         elementTimestampsState = null;
         triggerAccumulators = null;
         triggerAccumulatorIndex = null;
+        lastPaneKeyKey = null;
+        lastPaneKeyWindow = null;
+        lastPaneKeyValue = null;
         paneTracking = null;
         activeWindows = null;
         pendingMaxDelayState = null;

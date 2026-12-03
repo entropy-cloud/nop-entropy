@@ -12,13 +12,13 @@
 | PF-02 sortedTimestamps 冗余 sort | 删除（TreeMap 迭代序即 comparator 序，JDK 契约） | 确定性浪费消除（每记录 O(n log n) 比较链 + 全量复制）+ EquiJoin 逐条 O(log n) valueAt 回查消除（sortedEntries） |
 | PF-03 trim 变体全扫逐删 | headMap 收集+clear / 前缀迭代 | O(n) 全扫+逐删 → O(d)；trimToCount 冗余 sort 消除（确定性） |
 | C9-001 反射拷贝 | Constructor+Field[] 一次性缓存 | 每记录 1–3µs 反射重解析消除（C9 审计量化口径；10 字段 bean） |
-| C9-003 lookup 驱逐 | 单次批量选择（遭遇序破并列） | 每 miss O(n·k) → O(n log n)（确定性；工作集超限时每 miss k 次全表扫消除） |
+| C9-003 lookup 驱逐 | **量化关闭（audit 修正裁定，已 revert）** | over==1 不变量：putEntry 每次仅超限 1 项，原实现每 miss 单次 O(n) min-scan 已最优；批量改写为 k=1 稳态回归 + 并发 TOCTOU |
 | C9-004 源循环 yield | parkNanos(10ms) | 空闲 SOURCE 子任务 1 核/个烧核消除（C9 审计量化：占空比 100% → ≈0） |
 | C9-008 解码校验 | 校验入缓存 miss 路径 | 每记录 25×startsWith 消除（确定性；缓存语义自证 once-pass-always-pass） |
 | C9-009 paneKey | 单槽 memo（值比较） | 每记录 0.12–0.24µs 复合键重建+探针分配消除（C9 审计量化口径） |
 | nop-ib exit-2 重试 | partial retry（指纹对拍门） | Wave7 实测杠杆场景（spring-batch 549s/818s wall）中缺失类子集 vs 全模块重执行；本地无 organic exit-2 语料，严格更省由门控构造保证 |
 
-## 二、留舍台账（Phase 1–4 全量）
+## 二、留舍台账（Phase 1–4 全量；含 closure audit 修正轮）
 
 | 轮 | 候选 | 裁定 | 证据 |
 |---|---|---|---|
@@ -40,10 +40,10 @@
 | LocalCache 替换 / 格式 v2 / RocksDB merge operator | Deferred（360 家族） | 驱逐语义/格式版本协商重设计 |
 | F5 时钟读降频 / InputGate 空闲延迟 | watch-only（2279 登记） | liveness 语义耦合 / 契约约束 |
 
-**停止判据成立**：R6/C9 两轮审计复核保留的全部候选已收割（8 项实施，全部行为等价 + focused 测试）或显式 Deferred（3 项，均有量化或形式化论证）；剩余候选空间 = Deferred 家族（格式/契约重设计）+ watch-only（语义耦合）。无单点 ≥2% 低风险可收割项。
+**停止判据成立**：R6/C9 两轮审计复核保留的全部候选已收割（7 项实施 + 1 项量化关闭，全部行为等价 + focused 测试）或显式 Deferred（3 项，均有量化或形式化论证）；剩余候选空间 = Deferred 家族（格式/契约重设计）+ watch-only（语义耦合）。无单点 ≥2% 低风险可收割项。
 
 ## 四、回归面验证汇总
 
-- core：2082/0/0（新增 16 条 focused：TestPerfR3HotPathEquivalence 9 + TestFieldAggregationReducerCopySemantics 3 + TestWindowPaneKeyMemo 1 + TestBatchEvictionEquivalence 3）
+- core：2082/0/0/1 skipped（新增 16 条 focused：TestPerfR3HotPathEquivalence 9 + TestFieldAggregationReducerCopySemantics 3 + TestWindowPaneKeyMemo 1 + TestBatchEvictionEquivalence 3）
 - nop-ib：310/0/0（新增 TestMissingClassPartialRetry 7）；重打包门 + 服务重启后 TestNopIbEndToEnd 全链路绿
 - lint 门：三次提交 nop-cli lint 全过（0 gate diagnostics）

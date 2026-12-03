@@ -128,15 +128,15 @@ Targets: `nop-tools/nop-ib/src/main/java/io/nop/ib/**`（TestCommand 重试路�
 
 - Item Types: `Feature`
 
-- [x] 设计裁定：exit-2（missing classes 触发 Maven test-compile 重试）后仅重执行缺失类 + 既有失败/未执行类处置语义（fail-safe：任何不确定 → 全模块 fresh fork 回退）；开关默认行为与 `--rerun-failed`/缓存指纹的交互澄清
-- [x] 实施（若设计裁定可行）：单元钉（missing-class 子集补跑、部分类已失败时回退全量、取消传播）
+- [x] 设计裁定：exit-2（missing classes 触发 Maven test-compile 重试）后仅重执行缺失类，并**合并**两轮 fork 结果（既有失败保留在合并结果中， verdict 仍由合并失败数裁定；fail-safe：指纹门不通过 / 缺失类仍缺 / retry fork 不可用 / 编译重试失败 → 全列表重跑或 FAILED 回退）；与 `--rerun-failed`/缓存指纹交互不变（重试路径不写缓存指纹新语义）
+- [x] 实施：单元钉（gate 局部变更/嵌套类/主类变更/删除/无快照 7+2 条 + partial merge 合并语义直测 2 条——`mergedRetrySummary` 计数相加、失败明细含 stackTrace 按 fork 序保留）；取消传播沿用既有 per-job 令牌路径未改
 - [x] 实测裁定：单元钉 7/7 + nop-ib 全量 310/0 + 重打包门（package-ib.sh + 服务重启后复跑）；端到端 organic exit-2 场景本地不可自然复现（ib 预编译自愈删除 / 强制缺失走 DiscoveryIssueException→differential rerun 旧路径）——如实落 evidence §Phase 4，门控 fail-safe 保证仅在真实 exit-2 生效且严格更省
-- [ ] 若设计裁定为不可低风险实施（如 exit-2 语义与增量编译状态耦合过深）：量化归 Deferred + 写明 successor 条件
+- [x] 若设计裁定为不可低风险实施：不适用（已实施）
 
 Exit Criteria:
 
 - [x] 设计裁定显式（实施），无半实现残留
-- [x] 实施时：`~/nop-ib/bin/ib-run test -pl :nop-ib` 全绿（含新增钉 7 条）——310/0/0；合并语义钉（mergeBatches 3 条）绿
+- [x] 实施时：`~/nop-ib/bin/ib-run test -pl :nop-ib` 全绿（含新增钉 11 条，合并语义经 `mergedRetrySummary` 直测）——310/0/0+
 - [x] 实施时：**重打包门**——`package-ib.sh` 重打包 + stop/start 服务重启后复跑（status + TestNopIbEndToEnd 全链路 1/1 绿，新二进制实跑）
 - [x] Deferred 时：不适用（已实施）
 - [x] owner doc `docs-for-ai/02-core-guides/incremental-build.md`：行为面变化（exit-2 重试仅在指纹对拍门通过时 partial）已同步
@@ -187,10 +187,16 @@ Exit Criteria:
 - Why Not Blocking Closure: per-due-timestamp advanceTime 次序是 NFA timeout/SharedBuffer 释放语义本体，与 2279 序列等价钉冲突；仅形式化等价论证可推翻（见 Phase 3）
 - Successor Required: `yes`（按需，需专项等价论证）
 
-### PF-04 反向索引（若实测 <2% 或风险不成比例） / C9-007 replay 快照（若裁定维持声明边界）
+### C9-003 lookup 驱逐（量化关闭——2601 closure audit 修正裁定）
+
+- Classification: `watch-only residual`
+- Why Not Blocking Closure: closure audit 实核 `putEntry` 每次只加 1 项并立即驱逐 → 超限恒为 1（over==1 不变量），原实现每 miss 恰好一次 O(n) min-scan 已是该契约下的最优形态；批量改写在稳态 k=1 上是纯分配回归且有并发 TOCTOU——已 revert 回原实现，驱逐语义回归钉（TestBatchEvictionEquivalence 3 条）保留。进一步需有序驱逐结构（契约相邻）。
+- Successor Required: `no`（量化证据归档后按需）
+
+### C9-007 replay 快照（裁定维持声明边界）
 
 - Classification: `optimization candidate`
-- Why Not Blocking Closure: 以 Phase 3 实测/语义裁定为准，量化证据入 convergence-r3
+- Why Not Blocking Closure: 无锁 replay = epoch 分段契约重设计（R5 确认快照原子切面即并发契约本体），类 Javadoc correctness-first 边界维持
 - Successor Required: `no`（量化证据归档后按需）
 
 ### PF-06 双重 JSON 序列化 / BufferPool 批量许可 / LocalCache 替换 / 格式 v2 家族
@@ -201,7 +207,9 @@ Exit Criteria:
 
 ## Non-Blocking Follow-ups
 
-- （Phase 3/4 裁定产生的新 successor 条件落 convergence-r3 归属表）
+- PF-05：NFA/SharedBuffer 清理协议专项（需形式化等价论证或协议重设计，见 convergence-r3 归属表）
+- C9-007：生产级物化实现时一并消除 replay 持锁拷贝
+- benchmark 资产：`WindowOperatorProcessElementBench` 增补 TRIGGER @Param + W 规模档（PF-04 本轮以独立微基准隔离清理路径裁定，端到端档留作 successor 测量口径）
 
 ## Closure
 

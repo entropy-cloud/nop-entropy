@@ -9,7 +9,7 @@
 - 修复：`triggerAccumulatorIndex`（pane prefix → stateKeys）反向索引，维护点仅 accumulator 创建（`getSimpleAccumulator` 创建分支）与 restore 重建（`restoreState`）——**每记录路径零变更**（触发器每记录只走 `accums.get(stateKey)` 命中分支，不触索引）。清理从 O(W) 全表 `startsWith` 扫描降为 O(该 pane 条目数) 定向删除；索引缺失条目走原前缀扫描 fail-safe（不静默泄漏）。
 - 行为等价性：索引键 = 与旧实现完全相同的 pane prefix 字符串；name 含分隔符的畸形 name 会索引到错误 prefix → `index.remove(prefix)` miss → fail-safe 全扫兜底（同旧行为），stale index 条目只造成幻影删除（no-op），任何情况都不产生错误删除或泄漏。
 - focused 回归：既有 `TestWindowOperatorTriggerAccumulatorCleanup`（purge/timer/merge 三路径）+ `TestTriggerAccumulatorsCheckpoint`（snapshot/restore 含 dead-entry 检查）覆盖全部维护点（创建/restore/清理），实施后全绿。
-- A/B 基准：`TriggerAccumulatorCleanupBench`（prefix-scan vs indexed，W=100/1000/10000，self-restoring pane entries）——raw 数据见本目录 `bench-pf04-raw.txt`。
+- A/B 基准：`TriggerAccumulatorCleanupBench`（prefix-scan vs indexed，W=100/1000/10000，self-restoring pane entries）——**scope 备注（closure audit Finding 4）**：plan 原文指定扩展 `WindowOperatorProcessElementBench`（TRIGGER=COUNT @Param + W 档），实际落地为独立微基准、不实例化 WindowOperator——理由：该基准隔离清理路径本身的 O(W)→O(pane) 对比（A/B 同构），端到端档无既有参数需新建；plan 已在 Non-Blocking Follow-ups 登记端到端 TRIGGER/W 档为 successor 测量口径。raw 存 `_tmp/nop-stream-perf-2601/bench-pf04-raw.txt`（.gitignore 不收 raw；提炼表即上文）。
 
 ## PF-05 — drainDueBuckets per-due-timestamp advanceTime 上提（Deferred，形式化非等价论证）
 
@@ -40,7 +40,7 @@
 | PF-02 冗余 sort 删除 | 实施（机械，JDK 契约可证明） | 排序契约 focused 测试 |
 | PF-03 headMap/前缀迭代 | 实施（机械，同文件高效形态对齐） | trim 变体 dropped 集合测试 |
 | C9-009 paneKey memo | 实施（机械，纯函数无失效点） | TestWindowPaneKeyMemo |
-| C9-003 批量驱逐 | 实施（机械，驱逐集合等价钉死并列破序） | TestBatchEvictionEquivalence |
+| C9-003 批量驱逐 | **量化关闭 + revert**（closure audit 裁定） | over==1 不变量（putEntry 每次仅超限 1 项）；TestBatchEvictionEquivalence 3 条转驱逐语义回归钉 |
 | PF-04 反向索引 | 实施（每记录路径零变更 + A/B 基准） | 本文档 + bench-pf04-raw.txt |
 | PF-05 advanceTime 上提 | **Deferred**（形式化非等价论证） | 本文档 §PF-05 |
 | C9-007 replay 持锁 | **Deferred**（契约重设计，声明边界） | 本文档 §C9-007 |
@@ -57,7 +57,7 @@
 
 ## Phase 4 — nop-ib exit-2 重试"仅补缺失类"（实施 + 验证记录）
 
-- 实施：TestCommand exit-2 重试块改为 partial retry——Maven test-compile **前后 test-classes 字节码指纹对拍门**（snapshotTestClassHashes/testClassesChangedOnlyFor：仅缺失类的 `<name>.class`/`<name>$*.class` 变更才允许 partial；其他任何变更/删除/无快照 → 回退全列表重跑 = 2601 前行为）。partial 路径合并两轮 fork 结果（计数相加、失败明细原样保留含 stackTrace）+ 显式 warning（"missing-class partial retry: re-executed only N missing class(es); M tests reused"）。
-- 单元钉：`TestMissingClassPartialRetry` 7/7（提取/仅缺失变更 true/嵌套类 true/已执行类变更 false/删除 false/无快照或无缺失 false/无目录 null）+ `TestWave7ExperimentKnobs` 3/3（merge 语义）。
+- 实施：TestCommand exit-2 重试块改为 partial retry——Maven test-compile **前后 test-classes + main-classes 字节码指纹对拍门**（snapshotTestClassHashes 同时覆盖 `testOutputDir` 与 `outputDir`，主类任何变更即回退全列表重跑 = 2601 前行为；closure audit Finding 3 gate-scope-gap 修复）。partial 路径合并两轮 fork 结果（`mergedRetrySummary`：计数相加、失败明细原样保留含 stackTrace）+ 显式 warning（"missing-class partial retry: re-executed only N missing class(es); M tests reused"）。路径分隔符统一归一为 `/`（Windows 对拍一致性）。
+- 单元钉：`TestMissingClassPartialRetry` 11 条——gate 8 条（提取/仅缺失变更 true/嵌套类 true/已执行类变更 false/删除 false/**主类变更 false**/无快照或无缺失 false/无目录 null）+ **partial merge 直测 2 条**（`mergedRetrySummary`：计数相加、原始失败条目含 stackTrace 按 fork 序拼接；closure audit Finding 3 修复——原实现为内联合并、误引 `TestWave7ExperimentKnobs.mergeBatches`，已抽出纯函数并直测）。
 - 全量：nop-ib 310/0/0 绿；**重打包门已过**：`package-ib.sh` 重打包 + stop/start 服务重启后新二进制生效（job-1 status 正常）。
 - 端到端场景记录（诚实台账）：本地无法自然复现 organic exit-2——(a) ib 预编译对外部删除 test-classes 自愈（删除后跑 test 直接重编译，不产生 exit 2）；(b) `--no-compile` 强制缺失时 IbJUnitRunner 的 `launcher.discover` 对不可解析 ClassSelector 抛 DiscoveryIssueException → fork exit 1 → 走既有 differential rerun（fails identically → genuine failure），非 exit-2 路径。exit-2 的真实发生域是外部项目的陈旧 discovery + 生成测试源编译（wave6/wave7 记录）。partial retry 的门控 fail-safe 设计保证任何不确定形态回退旧行为，故该路径只能在 exit-2 真实发生时生效且严格更省（缺失类子集 vs 全模块）。

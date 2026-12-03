@@ -1465,17 +1465,37 @@ public final class TestCommand {
             return null;
         }
         Map<String, String> hashes = new LinkedHashMap<>();
+        if (!collectClassHashes(root, "test:", hashes)) {
+            return null;
+        }
+        // plan 2601 closure-audit: the Maven test-compile retry also rebuilds MAIN
+        // classes (target/classes) — a changed main class would stale the first
+        // fork's results just like a changed test class, so the gate must cover it
+        String mainDir = module.getOutputDir();
+        if (mainDir != null) {
+            Path mainRoot = Path.of(mainDir);
+            if (Files.isDirectory(mainRoot) && !collectClassHashes(mainRoot, "main:", hashes)) {
+                return null;
+            }
+        }
+        return hashes;
+    }
+
+    private static boolean collectClassHashes(Path root, String prefix, Map<String, String> hashes) {
         try (var stream = Files.walk(root)) {
             for (Path p : stream.toList()) {
                 if (!p.toString().endsWith(".class")) {
                     continue;
                 }
-                hashes.put(root.relativize(p).toString(), io.nop.ib.util.FastHash.hexOf(p));
+                // normalize separators so Windows backslash paths compare equal
+                // to the gate's allowed-set keys
+                hashes.put(prefix + root.relativize(p).toString().replace('\\', '/'),
+                        io.nop.ib.util.FastHash.hexOf(p));
             }
         } catch (IOException e) {
-            return null;
+            return false;
         }
-        return hashes;
+        return true;
     }
 
     /**
@@ -1496,7 +1516,7 @@ public final class TestCommand {
         }
         Set<String> allowed = new LinkedHashSet<>();
         for (String cls : missing) {
-            String file = cls.replace('.', '/') + ".class";
+            String file = "test:" + cls.replace('.', '/') + ".class";
             allowed.add(file);
             allowed.add(file.substring(0, file.length() - ".class".length()) + "$");
         }
@@ -1505,6 +1525,10 @@ public final class TestCommand {
             boolean changed = !e.getValue().equals(before.get(key));
             if (!changed) {
                 continue;
+            }
+            // any MAIN class change disqualifies: the first fork's results are stale
+            if (key.startsWith("main:")) {
+                return false;
             }
             boolean isMissingClassFile = allowed.contains(key)
                     || allowed.stream().anyMatch(p -> p.endsWith("$") && key.startsWith(p));
@@ -1515,12 +1539,40 @@ public final class TestCommand {
         // deletions also disqualify: removed bytecode means the compile touched
         // an already-executed class
         for (String key : before.keySet()) {
-            if (!after.containsKey(key) && !allowed.contains(key)
-                    && allowed.stream().noneMatch(p -> p.endsWith("$") && key.startsWith(p))) {
+            if (!after.containsKey(key)
+                    && (key.startsWith("main:")
+                        || (!allowed.contains(key)
+                            && allowed.stream().noneMatch(p -> p.endsWith("$") && key.startsWith(p))))) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * plan 2601 Phase 4: merges the first fork's already-executed summary with the
+     * retry fork's missing-class summary — counts add, the raw failure entries
+     * (stackTrace intact) concatenate in fork order. Pure and side-effect free so
+     * the merge semantics are directly pinnable.
+     */
+    static Map<String, Object> mergedRetrySummary(Map<String, Object> first, Map<String, Object> second) {
+        Map<String, Object> merged = new LinkedHashMap<>();
+        merged.put("tests", numOf(first.get("tests")) + numOf(second.get("tests")));
+        merged.put("failures", numOf(first.get("failures")) + numOf(second.get("failures")));
+        merged.put("skipped", numOf(first.get("skipped")) + numOf(second.get("skipped")));
+        List<Object> failed = new ArrayList<>();
+        appendRawFailures(first, failed);
+        appendRawFailures(second, failed);
+        merged.put("failed", failed);
+        return merged;
+    }
+
+    private static void appendRawFailures(Map<String, Object> summary, List<Object> out) {
+        if (summary.get("failed") instanceof Iterable<?> iter) {
+            for (Object o : iter) {
+                out.add(o);
+            }
+        }
     }
 
     /** appends raw failure entries (maps with stackTrace intact) to {@code sb}. */

@@ -13,6 +13,7 @@ import io.nop.stream.core.windowing.AccumulationMode;
 import io.nop.stream.core.windowing.assigners.TumblingEventTimeWindows;
 import io.nop.stream.core.windowing.triggers.EventTimeTrigger;
 import io.nop.stream.core.windowing.windows.TimeWindow;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

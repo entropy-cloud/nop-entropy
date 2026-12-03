@@ -1,6 +1,7 @@
 package io.nop.stream.core.datastream;
 
 import io.nop.stream.core.common.functions.ReduceFunction;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
