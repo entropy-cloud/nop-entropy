@@ -7,7 +7,10 @@
  */
 package io.nop.stream.core.datastream;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 
 import io.nop.stream.core.common.functions.FilterFunction;
 import io.nop.stream.core.common.functions.FlatMapFunction;
@@ -310,6 +313,11 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
         private final String fieldName;
         private final AggregationType type;
         private transient Field fieldAccessor;
+        // Reflection metadata resolved once per accumulator type (same single-type
+        // assumption as initField): re-resolving the no-arg Constructor and walking
+        // getDeclaredFields() up the hierarchy on every record was pure copyBean cost.
+        private transient Constructor<?> noArgCtor;
+        private transient Field[] instanceFields;
 
         FieldAggregationReducer(String fieldName, AggregationType type) {
             this.fieldName = fieldName;
@@ -333,11 +341,28 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
             return copy;
         }
 
-        private static <T> T copyBean(T source) throws Exception {
-            Class<?> clazz = source.getClass();
-            T copy;
+        private <T> T copyBean(T source) throws Exception {
+            initCopyMetadata(source.getClass());
+            @SuppressWarnings("unchecked")
+            T copy = (T) noArgCtor.newInstance();
+            for (Field f : instanceFields) {
+                f.set(copy, f.get(source));
+            }
+            return copy;
+        }
+
+        /**
+         * Resolves the no-arg constructor and the instance-field snapshot once per
+         * accumulator type. The exception message for a missing no-arg constructor
+         * is preserved verbatim from the per-record resolution it replaces.
+         */
+        private void initCopyMetadata(Class<?> clazz) throws Exception {
+            if (noArgCtor != null) {
+                return;
+            }
+            Constructor<?> ctor;
             try {
-                copy = (T) clazz.getDeclaredConstructor().newInstance();
+                ctor = clazz.getDeclaredConstructor();
             } catch (NoSuchMethodException e) {
                 throw new StreamException(ERR_STREAM_INVALID_STATE, e)
                         .param(ARG_DETAIL, "Field aggregation requires a public no-arg constructor on the "
@@ -345,6 +370,8 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
                                 + "in place (emitted records share the stored accumulator's reference across "
                                 + "same-JVM channels)");
             }
+            ctor.setAccessible(true);
+            List<Field> fields = new ArrayList<>();
             Class<?> c = clazz;
             while (c != null && c != Object.class) {
                 for (Field f : c.getDeclaredFields()) {
@@ -352,11 +379,12 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
                         continue;
                     }
                     f.setAccessible(true);
-                    f.set(copy, f.get(source));
+                    fields.add(f);
                 }
                 c = c.getSuperclass();
             }
-            return copy;
+            this.noArgCtor = ctor;
+            this.instanceFields = fields.toArray(new Field[0]);
         }
 
         private void initField(Class<?> clazz) throws NoSuchFieldException {

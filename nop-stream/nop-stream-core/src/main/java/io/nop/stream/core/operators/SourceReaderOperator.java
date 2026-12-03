@@ -10,6 +10,7 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_A
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.locks.LockSupport;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,6 +67,12 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT>
     private static final Logger LOG = LoggerFactory.getLogger(SourceReaderOperator.class);
 
     private static final long serialVersionUID = 1L;
+
+    /**
+     * Idle-loop park duration (10ms, same shape as {@code InputGate.IDLE_PARK_NANOS}):
+     * bounds checkpoint-mail drain latency while keeping idle CPU near zero.
+     */
+    static final long IDLE_PARK_NANOS = 10_000_000L;
 
     public static final String READER_SPLITS_KEY = "source-reader-splits";
 
@@ -422,8 +429,12 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT>
                             vertexId, subtaskIndex);
                     break;
                 }
-                // Cooperative yield: avoid busy-loop when reader is idle but not finished.
-                Thread.yield();
+                // Idle reader: bounded park instead of Thread.yield() spin. yield only
+                // yields the CPU — the loop still spins at scheduler rate and burns a
+                // core per idle source subtask; parkNanos (same shape as InputGate's
+                // IDLE_PARK_NANOS) keeps idle CPU ≈ 0 while guaranteeing checkpoint /
+                // cancel mails are drained within the same 10ms latency budget.
+                LockSupport.parkNanos(SourceReaderOperator.IDLE_PARK_NANOS);
             }
         }
         finished = true;

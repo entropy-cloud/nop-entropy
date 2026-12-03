@@ -393,8 +393,13 @@ public class EquiJoinOperator<L, R> extends AbstractStreamOperator<JoinMatch<L, 
             return;
         }
         String otherKey = bufferKeyOf(rec.getEquiKey(), !rec.isLeft(), ts);
-        for (long[] tsKey : buffer.sortedTimestamps(otherKey)) {
-            JoinSideRecord<Object> other = buffer.valueAt(otherKey, tsKey);
+        // sortedEntries: one snapshot pass gives key + value (entrySet iteration
+        // order == comparator order) instead of sortedTimestamps + O(log n) valueAt
+        // per entry. The value reference is the same object valueAt returned, so
+        // the matched-flag mutation + persist below behave identically.
+        for (Map.Entry<long[], JoinSideRecord<Object>> entry : buffer.sortedEntries(otherKey)) {
+            long[] tsKey = entry.getKey();
+            JoinSideRecord<Object> other = entry.getValue();
             if (windowDuration != null && windowStart(ts) != windowStart(tsKey[0])) {
                 continue;
             }
@@ -410,17 +415,18 @@ public class EquiJoinOperator<L, R> extends AbstractStreamOperator<JoinMatch<L, 
     }
 
     private void completeUnmatched(String key) throws Exception {
-        for (long[] tsKey : buffer.sortedTimestamps(key)) {
+        for (Map.Entry<long[], JoinSideRecord<Object>> entry : buffer.sortedEntries(key)) {
             // P1-2.8-003 (plan 2389): completion frontier is the watermark. Without this
             // filter, hash-form completion (run before trim) would complete out-of-order
             // records with ts > watermark prematurely AND leave them buffered — the later
             // arriving partner then pairs with them again = double emission. Records
             // beyond the frontier stay buffered and complete exactly once when the
             // watermark passes them.
+            long[] tsKey = entry.getKey();
             if (tsKey[0] > currentWatermark) {
                 continue;
             }
-            JoinSideRecord<Object> rec = buffer.valueAt(key, tsKey);
+            JoinSideRecord<Object> rec = entry.getValue();
             if (!rec.isMatched()) {
                 output.collect(new StreamRecord<>(completionOf(sideOf(key), rec), tsKey[0]));
                 incOutputs();

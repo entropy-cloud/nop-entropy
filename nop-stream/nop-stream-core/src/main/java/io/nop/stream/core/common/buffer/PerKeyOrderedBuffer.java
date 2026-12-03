@@ -235,15 +235,29 @@ public class PerKeyOrderedBuffer<K, V> implements Serializable {
 
     /**
      * The buffered (timestamp, value) pairs for the key, ordered by event time.
+     * TreeMap iterates in comparator order already — no re-sort (a redundant
+     * O(n log n) pass over already-sorted keys was removed; PF-02).
      */
     public List<long[]> sortedTimestamps(K key) {
         TreeMap<long[], V> tree = buffers.get(key);
         if (tree == null) {
             return Collections.emptyList();
         }
-        List<long[]> keys = new ArrayList<>(tree.keySet());
-        keys.sort(TsSeqComparator.INSTANCE);
-        return keys;
+        return new ArrayList<>(tree.keySet());
+    }
+
+    /**
+     * Snapshot of the buffered (ts-key → value) entries for the key, ordered by
+     * (event time, arrival). Callers that need both the key and the value use
+     * this instead of {@code sortedTimestamps} + per-key {@code valueAt} (each
+     * of which is an O(log n) tree descent).
+     */
+    public List<Map.Entry<long[], V>> sortedEntries(K key) {
+        TreeMap<long[], V> tree = buffers.get(key);
+        if (tree == null) {
+            return Collections.emptyList();
+        }
+        return new ArrayList<>(tree.entrySet());
     }
 
     public V valueAt(K key, long[] tsKey) {
@@ -283,10 +297,12 @@ public class PerKeyOrderedBuffer<K, V> implements Serializable {
             return 0;
         }
         int drop = tree.size() - count;
-        List<long[]> keys = new ArrayList<>(tree.keySet());
-        keys.sort(TsSeqComparator.INSTANCE);
+        // TreeMap iterates in ascending order — the first `drop` keys are the
+        // oldest ones (no full copy + re-sort needed; PF-03 family).
+        java.util.Iterator<long[]> it = tree.keySet().iterator();
         for (int i = 0; i < drop; i++) {
-            tree.remove(keys.get(i));
+            it.next();
+            it.remove();
         }
         return drop;
     }
@@ -304,21 +320,18 @@ public class PerKeyOrderedBuffer<K, V> implements Serializable {
     /**
      * trimToWatermark variant returning the exact (ts, seq) keys of the dropped
      * entries — the operator uses them to remove the matching keyed-state entries.
+     * The headMap view contains exactly the to-be-dropped entries (same bound as
+     * {@link #trimToWatermark}), so collecting from it is O(d) and a single
+     * {@code clear()} replaces the per-item removes (PF-03).
      */
     public List<long[]> trimToWatermarkWithKeys(K key, long watermark) {
         TreeMap<long[], V> tree = buffers.get(key);
         if (tree == null) {
             return Collections.emptyList();
         }
-        List<long[]> dropped = new ArrayList<>();
-        for (long[] tsKey : tree.keySet()) {
-            if (tsKey[0] <= watermark) {
-                dropped.add(tsKey);
-            }
-        }
-        for (long[] tsKey : dropped) {
-            tree.remove(tsKey);
-        }
+        java.util.SortedMap<long[], V> head = tree.headMap(new long[]{watermark, Long.MAX_VALUE});
+        List<long[]> dropped = new ArrayList<>(head.keySet());
+        head.clear();
         if (tree.isEmpty()) {
             buffers.remove(key);
         }
@@ -331,17 +344,18 @@ public class PerKeyOrderedBuffer<K, V> implements Serializable {
         if (tree == null || tree.size() <= count) {
             return Collections.emptyList();
         }
-        List<long[]> keys = new ArrayList<>(tree.keySet());
-        keys.sort(TsSeqComparator.INSTANCE);
-        List<long[]> dropped = keys.subList(0, tree.size() - count);
-        List<long[]> copy = new ArrayList<>(dropped);
-        for (long[] tsKey : copy) {
-            tree.remove(tsKey);
+        int drop = tree.size() - count;
+        // Ascending iteration — the first `drop` keys are the oldest ones (PF-03).
+        List<long[]> dropped = new ArrayList<>(drop);
+        java.util.Iterator<long[]> it = tree.keySet().iterator();
+        for (int i = 0; i < drop; i++) {
+            dropped.add(it.next());
+            it.remove();
         }
         if (tree.isEmpty()) {
             buffers.remove(key);
         }
-        return copy;
+        return dropped;
     }
 
     /** the insertion-seq recorded for a (key, ts) entry — keyed-state key suffix. */

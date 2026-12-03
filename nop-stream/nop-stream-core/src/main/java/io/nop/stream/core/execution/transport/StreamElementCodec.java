@@ -57,10 +57,16 @@ public class StreamElementCodec {
      * cached by name (see {@link #DECODED_VALUE_TYPES}).
      */
     private static Class<?> resolveValueType(String valueType) {
-        ClassNameValidator.validateClassName(valueType);
         Class<?> clazz = DECODED_VALUE_TYPES.get(valueType);
         if (clazz == null) {
+            // Validation runs only on cache miss: the validator is a pure function of
+            // the class-name string ("once pass always pass"), so a name already in the
+            // cache passed validation when it was first resolved. computeIfAbsent only
+            // records an entry when both validation and resolution succeed — rejected
+            // names are never cached and re-run the full validation path (and fail)
+            // on every occurrence, exactly as before.
             clazz = DECODED_VALUE_TYPES.computeIfAbsent(valueType, name -> {
+                ClassNameValidator.validateClassName(name);
                 try {
                     return Class.forName(name);
                 } catch (ClassNotFoundException e) {
