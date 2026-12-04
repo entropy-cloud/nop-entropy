@@ -1,7 +1,7 @@
 # 2607 FT6 导出形态与协议完备（bundle-zip-base64 + 双向协议对账 + v1.1 评估）
 
-> Plan Status: draft
-> Last Reviewed: 2026-12-05
+> Plan Status: active
+> Last Reviewed: 2026-12-05（独立对抗审查 R1：0 Blocker/0 Major，4 Minor 已修——ProtocolSchemas 类名更正、分块上游裁定前置化、runner 归属仓钉死、帧预算键名预声明）
 > Source: `ai-dev/backlog/devtools-fullstack-fusion-roadmap.md` FT6.1–FT6.3 · 网关 owner `ai-dev/design/nop-devtools-gateway/design.md` · flux 协议 canonical `packages/nop-debugger/protocol/`
 > Related: plan 2598（completed）、2606（FT4，文件集不相交可并行）
 
@@ -52,7 +52,8 @@ Targets: `nop-dev-tools/nop-devtools-recorder/.../export/RecordingBundleExporter
 - Item Types: `Feature`
 
 - [ ] dir 形态产物原样打包为 zip（bytes）+ 整体 SHA-256（复用 `FixtureBundleExporter.sha256`）；export 结果 `{format, bundleSha256, bundleBase64, sizeBytes}`（或超限时分块描述）
-- [ ] 体积预算：超过 WSS 帧预算（配置化上限）时显式 `frame-budget-exceeded`——走 capture.upload 通道分块上行（`kind=bundle` 分块协议若上游 schema 不含，先回上游裁定；不可静默截断）
+- [ ] **上游裁定前置项**：`capture.upload kind=bundle` 分块通道依赖上游 schema 扩展——先行回上游裁定（接受/拒绝）；拒绝则超限路径为显式 `frame-budget-exceeded` 失败（不可静默截断），本计划不再含分块交付
+- [ ] 体积预算：超过 WSS 帧预算（配置键 `nop.devtools.recorder.export-frame-budget-bytes`，与 NopRecorderConfigs 平铺风格一致）时显式 `frame-budget-exceeded`
 - [ ] 单元测试：小 bundle zip 往返（解压后文件逐一与 dir 形态一致 + checksums）；超限路径显式失败；空 bundle 边界
 - [ ] owner doc 更新（recorder 模块文档导出形态节 + gateway design record.export 语义）
 
@@ -71,8 +72,8 @@ Targets: `nop-dev-tools/nop-devtools-gateway/src/test/.../TestProtocolConformanc
 - Item Types: `Feature` + `Proof`
 
 - [ ] fixture 语料单源化：确认 gateway test fixtures 与 flux 仓库语料同一份（md5 对账脚本入档；不一致即修正镜像）
-- [ ] 对账测试：同一 fixtures 在 Java 端（ProtocolSchemaValidator 路径）与 flux 端（protocol-conformance.test.ts）各自跑，两端逐 case 结果一致（通过/失败清单 diff 为空）
-- [ ] 对账 runner：脚本化（可本地复跑 + 记录两端结果产物），证据入 `ai-dev/logs/`
+- [ ] 对账测试：同一 fixtures 在 Java 端（`ProtocolSchemas.validator()`，ProtocolSchemas.java）与 flux 端（protocol-conformance.test.ts）各自跑，两端逐 case 结果一致（通过/失败清单 diff 为空）
+- [ ] 对账 runner：脚本化落本仓 `ai-dev/tools/`（flux 侧仅作为被调方，runner 负责跨仓调用 `/Users/abc/app/nop-chaos-flux` 的 vitest 单文件），可本地复跑 + 记录两端结果产物，证据入 `ai-dev/logs/`
 
 Exit Criteria:
 

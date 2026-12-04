@@ -1,7 +1,7 @@
 # 2606 FT4 WS 实时通道与会话实时合并（FT4.2–FT4.5 后端面 + 断连宽限）
 
 > Plan Status: draft
-> Last Reviewed: 2026-12-05
+> Last Reviewed: 2026-12-05（独立对抗审查 R1：1 Blocker 已修——GRACE 新态替代 DRAINING 复用 + 宽限到期反向回调落点；1 Major 已修；3 Minor 已顺手修）
 > Source: `ai-dev/backlog/devtools-fullstack-fusion-roadmap.md` FT4.2–FT4.5 · 设计 `ai-dev/design/fullstack-recording-replay-design.md` §前端会话合并 · 网关 owner `ai-dev/design/nop-devtools-gateway/design.md`
 > Related: plan 2598（completed）、2603/2604/2605（approved-closure / 收口中）；FT4.1（flux 侧 WS 客户端）不在本计划——本计划提供其全部后端承接面
 
@@ -11,7 +11,7 @@
 
 ## Current Baseline（2026-12-05 live repo 实测）
 
-- `capture.upload` 已实现（base64 → VFS 落盘，mediaId=SHA-256），但 `kind="session"` 与 `kind="media"` 同路径落媒体——**未与会话条目合并**（`DevToolsGatewayHandler.captureUpload`）。
+- `capture.upload` 已实现（base64 → VFS 落盘，mediaId=SHA-256），但 `kind="session"` 与 screenshot/video 同路径落媒体存储（`DevToolsGatewayHandler.captureUpload:194-210` 无 kind 路由）——**未与会话条目合并**。
 - `IRecordingGatewaySpi` 无"追加前端条目"方法面（start/mark/status/stop/export/abort/onSessionEnded 七方法）——前端条目上行需加性方法（SPI 变更须列全部实现为回归面）。
 - 会话终结即丢：`DevToolsGatewayRuntime.dropSession` → `sessionManager.detach` → `onSessionEnded`（recorder 侧孤儿会话自动 abort）——无宽限，WS 断连=录制中止。
 - `log.emit` 环形缓冲已有；`record.mark` 已有（可承载前端标记）。
@@ -55,8 +55,9 @@ Targets: `nop-dev-tools/nop-devtools-gateway/.../ws/DevToolsGatewayHandler.java`
 
 - [ ] SPI 加性方法（`appendClientEntries(recordingSessionId, ownerUserId, entries)`——协议红线：SPI 属公共契约，全部实现（RecordingGatewaySpi + 测试桩）同步补齐并回归）
 - [ ] `capture.upload kind="session"` 分支：base64 解码 JSON entries 数组（条目形态校验，非法显式失败）→ SPI 追加；recorder 侧条目统一 `source=frontend` + serverSeq 会话内单调分配；预算/条目上限沿用既有配额（超限丢弃计数如实）
-- [ ] 权限：`devtools:record` 校验归属（owner 不匹配需 `devtools:record:cross-user`，fail-closed）
+- [ ] 权限：`devtools:record` 校验归属（owner 不匹配需 `devtools:record:cross-user`，fail-closed）；权限位定义处 owner doc（nop-auth 权限面）如需新增位则同步
 - [ ] 单元测试：路由分支、权限 fail-closed、SPI 缺失显式失败、非法载荷拒绝、配额边界
+- [ ] capture.upload(kind=session) 响应契约：返回 `{acceptedCount, lastServerSeq}`（区别于媒体的 mediaId/url），E2E 据此断言
 - [ ] bundle 合并确认：导出 bundle `frontendSessionRef`（静态合并）与实时追加条目共存不冲突（frontend 条目进 causality 但不进 backend/expected 净效果层——前端条目无 ORM 写）
 
 Exit Criteria:
@@ -75,7 +76,9 @@ Targets: `.../ws/DevToolsGatewayRuntime.java`、`DevToolsSessionManager.java`、
 - Item Types: `Feature`（含协议扩展）
 
 - [ ] **协议红线前置**：`record.resume` 先回上游 flux `packages/nop-debugger/protocol/methods.schema.json` 增补，两端逐字节同步（cmp/md5）后再写实现；同步证据记本 plan
-- [ ] 宽限语义：WS detach/onClose 时录制会话不再立即 abort——进入 `DRAINING` + 宽限定时器（`nop.devtools.recorder.detach-grace-ms`，默认 15s，0 = 关闭宽限维持现状）；宽限内 `record.resume` → ACTIVE（继续录制）；到期 `onSessionEnded(grace-expired)`（孤儿中止既有路径）；显式 `record.stop`/`record.abort` 不受宽限影响
+- [ ] **状态机扩展（审查 Blocker 修复）**：新增 `GRACE` 态（不复用 DRAINING——其语义为 stop 专属 drain 瞬态，合法后继仅 SEALED/ABORTED，`DRAINING→ACTIVE` 被状态机禁止且与 reaper 判定冲突）：`ACTIVE→GRACE`（detach 触发）→ `ACTIVE`（resume）/ `ABORTED`（宽限到期）/ `SEALED`（显式 stop 走既有路径）。回归面：`RecordingState` 转移表 + `LiveRecordingSession.transitionTo` + reaper 判定（GRACE 不按孤儿 abort，由宽限定时器接管）+ 状态机文档
+- [ ] **宽限到期触发源落点（审查 Major 修复）**：宽限定时器归 recorder 侧（复用既有 reaper ScheduledExecutorService 基础设施）；到期后 gateway 侧通知经**反向回调接口**——`DevToolsGatewayRuntime` 暴露加性注册面（如 `registerGraceExpiryNotifier` 或经 `IRecordingGatewaySpi` 回调方向反转的最小接口），由 recorder 定时器触发 runtime 通知 WS 会话（forceDetach 推送复用）——落点在实现时定并在 owner doc 回写
+- [ ] 宽限语义：WS detach/onClose 时录制会话不再立即 abort——转 `GRACE` + 宽限定时器（`nop.devtools.recorder.detach-grace-ms`，默认 15s，0 = 关闭宽限维持现状即立即 abort）；宽限内 `record.resume` → ACTIVE（继续录制，条目连续）；到期 `onSessionEnded(grace-expired)`；显式 `record.stop`/`record.abort` 不受宽限影响
 - [ ] 独立窗口：宽限与 lease TTL 解耦（会话租约到期仍按既有 sweep 语义）
 - [ ] 单元测试：宽限内 resume 恢复 ACTIVE 且条目连续（serverSeq 不重置）；宽限到期 aborted(grace-expired)；宽限=0 行为回归不变；显式 stop 后 resume 拒绝
 - [ ] owner doc 同步（宽限语义 + resume 契约）
