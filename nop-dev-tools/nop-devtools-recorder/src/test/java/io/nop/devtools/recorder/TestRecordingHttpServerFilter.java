@@ -191,6 +191,112 @@ class TestRecordingHttpServerFilter {
         assertEquals("req-ck", entry.get("requestId"));
     }
 
+    // ==== FT2.2（plan 2604）：http-raw 请求体捕获 ====
+
+    /** 类名含 Vertx 的桩（auto 模式能力探测命中路径）。 */
+    static class FakeVertxHttpContext extends FakeHttpContext {
+    }
+
+    private RecordingHttpServerFilter forcedModeFilter(RecordingSessionManager manager) {
+        return new RecordingHttpServerFilter(manager) {
+            @Override
+            protected String httpRawCaptureMode() {
+                return "on";
+            }
+        };
+    }
+
+    private static String lastEntryBody(LiveRecordingSession session) {
+        Map<String, Object> entry = session.entriesSnapshot().stream()
+                .filter(e -> "http-request-start".equals(e.get("kind"))).findFirst().orElseThrow();
+        return String.valueOf(entry.get("requestBody"));
+    }
+
+    @Test
+    void bufferedBodyCapturedAndMasked() {
+        LiveRecordingSession session = manager.create("gw-b1", "u1");
+        FakeVertxHttpContext http = new FakeVertxHttpContext();
+        http.context = newContext("u1");
+        http.headers.put(HEADER_RECORDING_SESSION, session.recordingSessionId());
+        http.requestBodyText = "{\"password\":\"raw\",\"name\":\"n\"}";
+
+        RecordingHttpServerFilter filter = new RecordingHttpServerFilter(manager);
+        filter.filterAsync(http, () -> CompletableFuture.completedFuture(null))
+                .toCompletableFuture().join();
+
+        String body = lastEntryBody(session);
+        assertTrue(body.contains("***"), "敏感字段必须掩码, got " + body);
+        assertTrue(body.contains("n"), "非敏感内容保留");
+    }
+
+    @Test
+    void unbufferedStreamNeverReadAndGapRegistered() {
+        LiveRecordingSession session = manager.create("gw-b2", "u1");
+        FakeHttpContext http = new FakeHttpContext();
+        http.context = newContext("u1");
+        http.headers.put(HEADER_RECORDING_SESSION, session.recordingSessionId());
+        // requestBodyText == null → getRequestBody 抛 UnsupportedOperationException（一次性流模拟）
+
+        RecordingHttpServerFilter filter = new RecordingHttpServerFilter(manager);
+        boolean[] businessRan = new boolean[1];
+        filter.filterAsync(http, () -> {
+            businessRan[0] = true;
+            return CompletableFuture.completedFuture(null);
+        }).toCompletableFuture().join();
+
+        assertTrue(businessRan[0], "不可缓冲路径下游业务必须照常执行（不可消费流红线）");
+        Map<String, Object> entry = session.entriesSnapshot().stream()
+                .filter(e -> "http-request-start".equals(e.get("kind"))).findFirst().orElseThrow();
+        assertNull(entry.get("requestBody"), "未读取体时不得伪造 requestBody");
+        assertEquals("request-body-stream-not-buffered-by-container", entry.get("requestBodyCaptureGap"),
+                "未捕获体必须登记 requestBodyCaptureGap");
+    }
+
+    @Test
+    void oversizeBodyTruncatedWithGap() {
+        LiveRecordingSession session = manager.create("gw-b3", "u1");
+        FakeVertxHttpContext http = new FakeVertxHttpContext();
+        http.context = newContext("u1");
+        http.headers.put(HEADER_RECORDING_SESSION, session.recordingSessionId());
+        http.requestBodyText = "x".repeat(200_000);
+
+        RecordingHttpServerFilter filter = forcedModeFilter(manager);
+        filter.filterAsync(http, () -> CompletableFuture.completedFuture(null))
+                .toCompletableFuture().join();
+
+        String body = lastEntryBody(session);
+        assertTrue(body.length() < 200_000, "超长体必须截断");
+        boolean gapFound = session.entriesSnapshot().stream()
+                .anyMatch(e -> "http-raw-body-truncated".equals(e.get("kind")));
+        assertTrue(gapFound, "截断必须登记 http-raw-body-truncated");
+    }
+
+    @Test
+    void captureFailureDegradesWithoutBreakingBusiness() {
+        LiveRecordingSession session = manager.create("gw-b4", "u1");
+        FakeVertxHttpContext http = new FakeVertxHttpContext() {
+            @Override
+            public io.nop.http.api.server.IAsyncBody getRequestBody() {
+                throw new IllegalStateException("simulated container failure");
+            }
+        };
+        http.context = newContext("u1");
+        http.headers.put(HEADER_RECORDING_SESSION, session.recordingSessionId());
+
+        RecordingHttpServerFilter filter = forcedModeFilter(manager);
+        boolean[] businessRan = new boolean[1];
+        filter.filterAsync(http, () -> {
+            businessRan[0] = true;
+            return CompletableFuture.completedFuture(null);
+        }).toCompletableFuture().join();
+
+        assertTrue(businessRan[0], "捕获故障不得中断业务（故障隔离红线）");
+        Map<String, Object> entry = session.entriesSnapshot().stream()
+                .filter(e -> "http-request-start".equals(e.get("kind"))).findFirst().orElseThrow();
+        String note = String.valueOf(entry.get("requestBodyCaptureGap"));
+        assertTrue(note.startsWith("capture-failed:"), "捕获故障降级为 capture-failed 说明, got " + note);
+    }
+
     /** FT1.1：因果键头缺失时 RecordingContext 字段为 null（不凭空造键）。 */
     @Test
     void missingCausalKeysYieldNullFields() {

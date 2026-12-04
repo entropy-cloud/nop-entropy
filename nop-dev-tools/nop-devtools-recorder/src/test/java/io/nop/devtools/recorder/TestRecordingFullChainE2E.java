@@ -16,6 +16,7 @@ import io.nop.dao.seq.ISequenceGenerator;
 import io.nop.devtools.gateway.ws.DevToolsGatewayHandler;
 import io.nop.devtools.gateway.ws.DevToolsGatewayRuntime;
 import io.nop.devtools.recorder.export.RecordingBundleAssembler;
+import io.nop.devtools.recorder.export.RecordingBundleData;
 import io.nop.devtools.recorder.export.RecordingBundleExporter;
 import io.nop.devtools.recorder.lineage.OrmLineageEntityMetaProvider;
 import io.nop.devtools.recorder.replay.H2ReplaySequenceManager;
@@ -431,6 +432,93 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
         }
     }
 
+    /**
+     * FT2.3（plan 2604）Proof：/px/* 代理调用录制 → 导出 rpc-proxy 步骤（含请求体与
+     * 分派目标）→ H2 回放经 IRpcServiceInvoker（真实 biz service 执行）分派成功且响应匹配。
+     */
+    @Test
+    void testRpcProxyRecordReplay() throws Exception {
+        seedPresetMasterRow(300L, "preset-px");
+
+        gatewayHandler.onMessage("{\"id\":\"c1\",\"method\":\"session.attach\",\"params\":{"
+                + "\"sessionId\":\"ws-px\",\"permissions\":[\"devtools:debug\",\"devtools:record\"],"
+                + "\"user\":\"recorder-user\"}}");
+        gatewayHandler.onMessage("{\"id\":\"c2\",\"method\":\"record.start\",\"params\":{\"label\":\"px\"}}");
+        recordingSessionId = String.valueOf(resultPayload(wsSession).get("recordingSessionId"));
+
+        Map<String, Object> proxyResponse = executeRecordedProxyStep(
+                "/px/test-svc/RecMaster__get", Map.of("id", 300L));
+        assertTrue(proxyResponse != null && proxyResponse.containsKey("RecMaster__get"),
+                "runProxy 必须返回真实业务结果, got " + proxyResponse);
+
+        gatewayHandler.onMessage("{\"id\":\"c3\",\"method\":\"record.stop\",\"params\":{"
+                + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+        gatewayHandler.onMessage("{\"id\":\"c4\",\"method\":\"record.export\",\"params\":{"
+                + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+        String bundleDir = String.valueOf(resultPayload(wsSession).get("bundleDirRef"));
+
+        // 导出断言：rpc-proxy 协议步骤 + 请求体 + 分派目标
+        RecordingBundleData bundleData = new RecordingBundleAssembler()
+                .assemble(sessionManager.require(recordingSessionId), null);
+        assertEquals(1, bundleData.steps().size());
+        var step = bundleData.steps().get(0);
+        assertEquals("rpc-proxy", step.protocol(), "/px/ 路径必须归类 rpc-proxy");
+        assertEquals("test-svc", step.request().get("serviceName"), "分派目标必须从路径解析");
+        assertEquals("RecMaster__get", step.request().get("serviceMethod"));
+        assertEquals(Map.of("id", 300L), step.request().get("data"), "代理请求体必须被捕获（脱敏面）");
+
+        // 模拟全新库后回放：rpc-proxy 步骤经 IRpcServiceInvoker 分派（真实引擎 + 真实 H2）
+        try (java.sql.Connection conn = dataSource.getConnection()) {
+            execUpdate(conn, "DELETE FROM e2e_rec_master");
+        }
+        RecordingBundlePlayer player = new RecordingBundlePlayer(
+                new PreservePkFixtureLoader(new OrmLineageEntityMetaProvider(ormSessionFactory)),
+                this::jdbcInsertRow,
+                new H2ReplaySequenceManager(dataSource, () -> ((io.nop.sys.dao.seq.SysSequenceGenerator)
+                        sequenceGenerator).clearCache()),
+                this::readEntityRows,
+                new ReplayEngineAdapter(graphQLEngine,
+                        (io.nop.api.core.rpc.IRpcServiceInvoker) BeanContainer.instance()
+                                .getBean("nopProxyRpcServiceInvoker")))
+                .sequenceNameResolver(this::seqNameFor);
+        ReplayResult replayResult = player.replay(new java.io.File(bundleDir));
+
+        assertEquals(1, replayResult.stepResults().size(), "rpc-proxy 步骤必须回放: "
+                + JsonTool.serialize(replayResult.stepResults(), true));
+        assertEquals(Boolean.TRUE, replayResult.stepResults().get(0).get("matched"),
+                "回放响应必须与录制模板匹配");
+        replayResult.captureGaps().forEach(g ->
+                org.junit.jupiter.api.Assertions.assertNotEquals("http-raw-step", g.get("kind"),
+                        "rpc-proxy 步骤不得落入 http-raw 拒绝 gap"));
+        assertEquals(300L, scalarLong("SELECT id FROM e2e_rec_master WHERE name='preset-px'"),
+                "回放后夹具行 preserve-pk 恢复");
+    }
+
+    /** 经真实 HTTP filter + runProxy 管道执行一步 /px/ 代理调用，返回响应 data。 */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> executeRecordedProxyStep(String path, Map<String, Object> data) {
+        FakeHttpContext httpCtx = new FakeHttpContext();
+        httpCtx.requestPath = path;
+        httpCtx.headers.put("nop-record-session", recordingSessionId);
+        httpCtx.headers.put("nop-interaction-id", "it-e2e");
+        httpCtx.headers.put("nop-id", "req-px-" + System.nanoTime());
+        IContext threadCtx = ContextProvider.getOrCreateContext();
+        threadCtx.setUserId("recorder-user");
+        httpCtx.context = threadCtx;
+
+        Map<String, Object>[] holder = new Map[1];
+        CompletionStage<Void> stage = httpFilter.filterAsync(httpCtx, () -> {
+            io.nop.api.core.beans.ApiRequest<Object> request = new io.nop.api.core.beans.ApiRequest<>();
+            request.setData(new LinkedHashMap<>(data));
+            io.nop.api.core.beans.ApiResponse<?> response = FutureHelper.syncGet(
+                    webService.runProxyVisible("test-svc", "RecMaster__get", () -> request));
+            holder[0] = response == null ? null : (Map<String, Object>) response.getData();
+            return CompletableFuture.completedFuture(null);
+        });
+        FutureHelper.syncGet(stage.toCompletableFuture());
+        return holder[0];
+    }
+
     /** 等待 intercept.frame 出站（eventId 可预测：requestId + ":" + phase）。 */
     private void awaitWsFrame(String eventId) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 20_000;
@@ -709,6 +797,13 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
         /** 同步执行 graphql 请求体（走 runGraphQL 完整管道，含多播 logger）。 */
         public GraphQLResponseBean execute(String body) {
             return FutureHelper.syncGet(runGraphQL(body, (res, ctx) -> res));
+        }
+
+        /** FT2.3（plan 2604）：暴露 runProxy 供 /px/ 代理录制 Proof（走真实 runProxy 管道）。 */
+        public CompletionStage<io.nop.api.core.beans.ApiResponse<?>> runProxyVisible(
+                String serviceName, String serviceMethod,
+                java.util.function.Supplier<io.nop.api.core.beans.ApiRequest<?>> requestBuilder) {
+            return runProxy(serviceName, serviceMethod, requestBuilder, (res, ctx) -> res);
         }
     }
 

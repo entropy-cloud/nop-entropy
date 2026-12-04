@@ -41,4 +41,12 @@ public interface NopRecorderConfigs {
     @Description("单会话保留的事件/步骤条目上限，超限丢弃最早并累计 droppedCount")
     IConfigReference<Integer> CFG_RECORDER_MAX_ENTRIES = varRef(s_loc,
             "nop.devtools.recorder.max-entries", Integer.class, 10_000);
+
+    @Description("http-raw 入口请求体捕获模式：auto（容器能力探测）/ on（强制读取，仅可缓冲体容器）/ off")
+    IConfigReference<String> CFG_HTTP_RAW_BODY_CAPTURE = varRef(s_loc,
+            "nop.devtools.recorder.http-raw-body-capture", String.class, "auto");
+
+    @Description("http-raw 请求体捕获的最大字符数，超长截断并登记 captureGap")
+    IConfigReference<Integer> CFG_HTTP_RAW_BODY_MAX_CHARS = varRef(s_loc,
+            "nop.devtools.recorder.http-raw-body-max-chars", Integer.class, 64 * 1024);
 }

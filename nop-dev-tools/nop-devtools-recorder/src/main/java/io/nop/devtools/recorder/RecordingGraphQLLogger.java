@@ -85,6 +85,8 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
                 entry.put("intercepted", true);
             putIfNotNull(entry, "interactionId", recording.interactionId());
             appendPayloads(entry, context, null, response);
+            // FT2.1（plan 2604）：代理请求载荷捕获（脱敏后入条目；缺失/失败不中断条目）
+            appendRpcRequestBody(entry, context);
             recording.append(entry);
 
             RecordingServiceBoundaryCollector.recordInterceptApplied(recording, service, outcome, requestId,
@@ -150,6 +152,31 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
                     errorMessage, serverSeq, String.valueOf(serverSeq));
         } catch (Throwable e) {
             // 防御性隔离
+        }
+    }
+
+    /**
+     * FT2.1（plan 2604）：runProxy 把原始 ApiRequest 写入 ctx 属性槽（ATTR_RPC_REQUEST），
+     * 此处脱敏后取 data 载荷入条目 {@code requestBody}（Map 面直接入，供装配器合并为
+     * rpc-proxy 步骤的 request.data）。属性缺失（旧引擎/非代理入口）时零动作——
+     * 导出期装配器已对无载荷步骤统一登记 {@code request-body-not-captured}，不重复登记。
+     */
+    private static void appendRpcRequestBody(Map<String, Object> entry, IGraphQLExecutionContext context) {
+        try {
+            IContext ctx = context.getServiceContext().getContext();
+            if (ctx == null)
+                return;
+            Object request = ctx.getAttribute(GraphQLConstants.ATTR_RPC_REQUEST);
+            if (!(request instanceof io.nop.api.core.beans.ApiRequest<?> apiRequest))
+                return;
+            Object data = apiRequest.getData();
+            if (data == null)
+                return;
+            Object masked = RecordingPayloadMask.mask(data);
+            if (masked instanceof Map)
+                entry.put("requestBody", masked);
+        } catch (Throwable e) {
+            // 防御性隔离：载荷捕获失败不影响条目本身
         }
     }
 

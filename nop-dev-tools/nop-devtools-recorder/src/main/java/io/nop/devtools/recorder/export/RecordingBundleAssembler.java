@@ -57,6 +57,18 @@ public class RecordingBundleAssembler {
                     request.put("path", path);
                     request.put("method", entry.get("method"));
                     request.put("headers", entry.get("headers"));
+                    // FT2.2（plan 2604）：http-raw 步骤合并捕获的请求体（脱敏后文本/JSON）
+                    Object rawBody = entry.get("requestBody");
+                    if (rawBody != null)
+                        request.put("body", rawBody);
+                    // FT2.3（plan 2604）：/px/{serviceName}/{opName} 路径解析出分派目标
+                    if ("rpc-proxy".equals(step.protocol())) {
+                        String[] segments = path.split("/");
+                        if (segments.length >= 4) {
+                            request.put("serviceName", segments[2]);
+                            request.put("serviceMethod", segments[3]);
+                        }
+                    }
                     step.setRequest(request);
                     bySeq.put(serverSeq, step);
                     steps.add(step);
@@ -206,12 +218,26 @@ public class RecordingBundleAssembler {
         if (variables instanceof Map<?, ?> vars && !vars.isEmpty())
             step.request().put("variables", new LinkedHashMap<>((Map<String, Object>) vars));
 
+        // FT2.1（plan 2604）：rpc 代理请求体合并（requestBody → request.data），
+        // 使 rpc-proxy 步骤在回放端经 IRpcServiceInvoker 分派可达
+        Object requestBody = entry.get("requestBody");
+        if (requestBody instanceof Map<?, ?> bodyMap && !bodyMap.isEmpty())
+            step.request().put("data", new LinkedHashMap<>((Map<String, Object>) bodyMap));
+        else if (requestBody instanceof String bodyText && !bodyText.isEmpty())
+            step.request().put("data", bodyText);
+
         Object body = entry.get("responseBody");
         if (body != null && !String.valueOf(body).isEmpty()) {
             try {
                 Object parsed = JsonTool.parseNonStrict(String.valueOf(body));
-                if (parsed instanceof Map)
-                    step.setResponse((Map<String, Object>) parsed);
+                if (parsed instanceof Map) {
+                    Map<String, Object> responseMap = new LinkedHashMap<>((Map<String, Object>) parsed);
+                    // FT2.3（plan 2604）：rpc-proxy 回放面不含 headers（executeRpcProxy 产出
+                    // status/code/data）——模板保留 headers 会导致必然不匹配
+                    if ("rpc-proxy".equals(step.protocol()))
+                        responseMap.remove("headers");
+                    step.setResponse(responseMap);
+                }
             } catch (Exception e) {
                 Map<String, Object> gap = new LinkedHashMap<>();
                 gap.put("kind", "response-body-parse-failed");

@@ -47,6 +47,12 @@ public interface GraphQLConstants {
 
     String ATTR_RPC_SERVICE_METHOD = "nop.rpc.serviceMethod";
 
+    /**
+     * runProxy 场景下写入 IContext 属性槽的原始代理请求（plan 2604 FT2.1），
+     * 供 IGraphQLLogger 观测代理请求载荷（body/data）。加性观测面，不改变调用语义。
+     */
+    String ATTR_RPC_REQUEST = "nop.rpc.request";
+
     String TAG_GRAPHQL_FILTER = "graphql:filter";
     String TAG_GRAPHQL_ORDER_BY = "graphql:orderBy";
 

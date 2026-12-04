@@ -239,6 +239,8 @@ public abstract class GraphQLWebService {
                 gctx.getServiceContext().setRequestHeaders(request.getHeaders());
             gctx.getContext().setAttribute(GraphQLConstants.ATTR_RPC_SERVICE_NAME, serviceName);
             gctx.getContext().setAttribute(GraphQLConstants.ATTR_RPC_SERVICE_METHOD, serviceMethod);
+            // plan 2604 FT2.1：原始代理请求入属性槽（观测面），供 IGraphQLLogger 捕获代理载荷
+            gctx.getContext().setAttribute(GraphQLConstants.ATTR_RPC_REQUEST, request);
 
             binder.init(request);
             IAsyncFunctionInvoker wrapped = cancelTokenManger.buildInvoker(gctx.getServiceContext());

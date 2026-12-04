@@ -24,7 +24,7 @@
 - 自动装配入口：VFS autoconfig 目录下的 nop-devtools-recorder.beans（指向 recorder-defaults beans XML）；全部 bean 由 `nop.devtools.recorder.enabled` 门控。
 - 控制面：`nop.devtools.gateway.enabled=true` 时 `DevToolsGatewayConfig` 初始化从 IoC 按类型发现 `IRecordingGatewaySpi`/`ICaptureMediaStoreSpi`（Phase 5 补缺接线）并挂接 `record.*` 六方法。
 - 装配环注意：`nopRecordingOrmCollector` 对 `nopTransactionTemplate` 使用 `ioc:lazy-property`（orm-defaults collect-beans 在 session factory 装配期收集拦截器，构造期 ref 会形成自等待环，与 `nopDefaultTransactionListener` 同款处理）。
-- 配置项见 `NopRecorderConfigs`（`nop.devtools.recorder.*`：内存预算、条目上限、会话数上限、drain/sealed 超时等）。
+- 配置项见 `NopRecorderConfigs`（`nop.devtools.recorder.*`：内存预算、条目上限、会话数上限、drain/sealed 超时、http-raw body 捕获模式与截断上限等）。
 
 ## 端到端闭环测试（回归锚点）
 
@@ -33,7 +33,9 @@
 ## 已知边界（诚实登记）
 
 - WS 网络传输层与前端 DevSession 合并：控制面协议由 `nop-devtools-gateway` 测试覆盖，e2e 经 `DevToolsGatewayHandler` 直驱同一 handler 代码路径；`record.export` 的 zip-base64 形态与 `capture.upload(kind="session")` 前端载荷合并未实现（显式 fail-fast / deferred）。
-- `http-raw` 协议步骤无法离线确定性回放（显式 `blocking-for-h2` captureGap）；runProxy 请求体与 http-raw body 未捕获（`captureGap` 登记）。
+- `http-raw` 协议步骤无法离线确定性回放（显式 `blocking-for-h2` captureGap，gap 含 `bodyCaptured` 标记）；非 JSON/二进制 body 不做结构化捕获（截断登记）。
+- `/px/*` 代理请求体已捕获（plan 2604）：runProxy 把原始 ApiRequest 写入 ctx 属性（`nop.rpc.request`），logger 脱敏（`RecordingPayloadMask` 敏感字段掩码）后入条目 `requestBody`，装配器合并为 rpc-proxy 步骤的 `request.data` 并从 `/px/{svc}/{op}` 路径解析 `serviceName/serviceMethod`，回放经 `IRpcServiceInvoker` 分派（本地分派 invoker 由应用装配——平台不预定义 `nopProxyRpcServiceInvoker`）。
+- http-raw 请求体捕获（plan 2604）：三态配置 `nop.devtools.recorder.http-raw-body-capture`=auto/on/off（默认 auto——按实现类名探测 Vert.x 等缓冲体容器；探测不命中**绝不读取**一次性流）+ 截断上限 `nop.devtools.recorder.http-raw-body-max-chars`（默认 64K，截断登记 `http-raw-body-truncated`）。捕获结果随入口条目落账：`requestBody`（JSON 体按字段脱敏）或 `requestBodyCaptureGap` 说明字段。
 - 平台序列游标实体（`NopSysSequence`）的取号推进为再生性状态，装配器排除出期望/夹具层，由回放序列管理器推进。
 
 ## 相关文档

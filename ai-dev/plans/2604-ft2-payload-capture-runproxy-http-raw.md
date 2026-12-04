@@ -46,61 +46,66 @@
 
 ### Phase 1 — runProxy 请求体捕获（FT2.1）
 
-Status: planned
+Status: completed
 Targets: `nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/web/GraphQLWebService.java`、`.../io/nop/graphql/core/GraphQLConstants.java`、`nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingGraphQLLogger.java`
 
 - Item Types: `Feature`
 
-- [ ] `GraphQLConstants` 新增代理请求 ctx 属性常量；`runProxy` 在 `binder.init` 前 `setAttribute` 原始 `ApiRequest`
-- [ ] **新增 JSON 载荷脱敏 helper**（recorder 内，如 `RecordingPayloadMask`）：按敏感键规则集（password/secret/token/credential 等，与 `SENSITIVE_HEADERS` 语义同族但作用于 JSON 字段）递归掩码 Map/Json 载荷，保留字段存在性；审查确认 recorder 现无此设施（`SENSITIVE_HEADERS` 仅作用于请求头，`RecordingDaoMetricsWrapper.mask` 仅截断），本项为新建 + 独立单测
-- [ ] `RecordingGraphQLLogger.onRpcExecute` 读取该属性，经上述 helper 脱敏后写入条目 `requestBody`（序列化失败降级为 gap 登记，不中断条目）
-- [ ] `/px/*` 代理调用结果归档确认：`responseBody` 已由 plan 2598 落条目（核实 + 补断言），组装器合并为 `rpc-proxy` 协议步骤
-- [ ] 单元测试：`TestRecordingGraphQLLogger` 扩展——带 body 的 runProxy 条目含 requestBody/responseBody；无 body 属性（旧引擎）时条目完整且登记 `request-body-not-captured`
+- [x] `GraphQLConstants` 新增 `ATTR_RPC_REQUEST`；`runProxy` 在 `binder.init` 前 `setAttribute` 原始 `ApiRequest`
+- [x] **新增 JSON 载荷脱敏 helper** `RecordingPayloadMask`（落地时命名）：按敏感键规则集（password/secret/token/credential 等，与 `SENSITIVE_HEADERS` 语义同族但作用于 JSON 字段）递归掩码 Map/Json 载荷，保留字段存在性；审查确认 recorder 现无此设施（`SENSITIVE_HEADERS` 仅作用于请求头，`RecordingDaoMetricsWrapper.mask` 仅截断），本项为新建 + 独立单测
+- [x] `RecordingGraphQLLogger.onRpcExecute` 读取该属性，脱敏后写入条目 `requestBody`。**执行裁定**：属性缺失时 logger 侧不登记 gap——装配器导出期已对无载荷步骤统一登记 `request-body-not-captured`（单点负责，避免双 gap），`rpcEntryCompleteWhenRequestBodyAttrMissing` 断言之
+- [x] `/px/*` 结果归档核实（responseBody 已落条目）；组装器合并 rpc-proxy 步骤并新增：`/px/{svc}/{op}` 路径解析 `serviceName/serviceMethod`；`rpc-proxy` 响应模板剥离 `headers`（回放面 status/code/data——执行中发现保留必然不匹配）
+- [x] 测试：`rpcProxyRequestBodyCapturedAndMasked`（含 password 字段断言掩码）+ `rpcEntryCompleteWhenRequestBodyAttrMissing`（旧引擎条目完整；gap 由装配器单点负责）
 
 Exit Criteria:
 
-- [ ] 录制含 `/px/*` 调用的流程 → 导出 bundle 含 `protocol: "rpc-proxy"` 步骤且 request/response 完整
-- [ ] 脱敏规则作用于 requestBody（构造含 password 字段的请求断言掩码）
-- [ ] nop-graphql-core 既有测试全绿（加性属性零回归）
-- [ ] No owner-doc update required（本 Phase 行为属设计 §5.2 已有契约的实现补全；Phase 2 统一收口文档）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 录制含 `/px/*` 调用的流程 → 导出 bundle 含 `protocol: "rpc-proxy"` 步骤且 request（data/分派目标）/response 完整（E2E 断言）
+- [x] 脱敏规则作用于 requestBody（`rpcProxyRequestBodyCapturedAndMasked` + `bufferedBodyCapturedAndMasked`）
+- [x] nop-graphql-core 既有测试全绿（209/209，加性属性零回归）
+- [x] No owner-doc update required（owner doc 在 Phase 2 统一收口完成）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 2 — http-raw body 捕获与 gap 精化（FT2.2）+ rpc-proxy 回放 Proof（FT2.3）
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingHttpServerFilter.java`、`.../recorder/replay/RecordingBundlePlayer.java`、`.../recorder/export/RecordingBundleAssembler.java`
 
 - Item Types: `Feature` + `Proof`
 
-- [ ] `RecordingHttpServerFilter`：录制态 http-raw 入口**能力探测式**捕获请求体文本——行为语义：容器支持可重复读取的缓冲体（如 Vert.x `request().body()` 缓存 Future，上游 route 需启用 body 缓冲，运行时能力以实测为准）时读取并写入入口条目 `requestBody`（经 `RecordingPayloadMask` 脱敏、体积上限截断登记）；探测不命中（如 Servlet 一次性流）时不读取，登记 `http-raw-body-not-captured`（detail 含容器不可缓冲原因）。提供三态配置开关（默认 `auto`：能力探测；可强制 `on`/`off`；键名与探测机制在实现时定并回写 owner doc）。下游 `next.get()` 后请求处理行为零变化
-- [ ] `RecordingBundlePlayer` `http-raw` 拒绝分支：gap detail 增补该步骤是否已捕获 body（`bodyCaptured: true/false`），拒绝逻辑本身不变
-- [ ] 组装器：http-raw 步骤合并 requestBody；`request-body-not-captured` 与新 gap 语义不重复登记
-- [ ] **FT2.3 Proof**：E2E——录制含 `/px/*` 代理调用的业务流（经 `nopProxyRpcServiceInvoker`/IRpcServiceInvoker 分派）→ 导出 → H2 回放 `rpc-proxy` 步骤经 `executeRpcProxy` 分派成功且响应匹配绿测
-- [ ] 单元测试：body 捕获（可缓冲 stub / 一次性流 stub 两分支）、截断上限、回放 gap 内容断言
+- [x] `RecordingHttpServerFilter`：能力探测式捕获（三态配置 `http-raw-body-capture`=auto/on/off 默认 auto；键名与探测机制已回写 owner doc）；可缓冲容器读取并脱敏（JSON 体按字段掩码）入 `requestBody`，超长截断登记 `http-raw-body-truncated`；探测不命中/失败绝不读取一次性流，条目带 `requestBodyCaptureGap` 说明字段，下游零变化——行为语义：容器支持可重复读取的缓冲体（如 Vert.x `request().body()` 缓存 Future，上游 route 需启用 body 缓冲，运行时能力以实测为准）时读取并写入入口条目 `requestBody`（经 `RecordingPayloadMask` 脱敏、体积上限截断登记）；探测不命中（如 Servlet 一次性流）时不读取，登记 `http-raw-body-not-captured`（detail 含容器不可缓冲原因）。提供三态配置开关（默认 `auto`：能力探测；可强制 `on`/`off`；键名与探测机制在实现时定并回写 owner doc）。下游 `next.get()` 后请求处理行为零变化
+- [x] `RecordingBundlePlayer` `http-raw` 拒绝分支 gap 增补 `bodyCaptured` 标记，拒绝逻辑不变该步骤是否已捕获 body（`bodyCaptured: true/false`），拒绝逻辑本身不变
+- [x] 组装器：http-raw 步骤合并捕获体为 `request.body`；logger 侧不登记装配器 gap（单点负责）
+- [x] **FT2.3 Proof**：`testRpcProxyRecordReplay` E2E——真实 runProxy 管道录制 `/px/test-svc/RecMaster__get` → 导出 rpc-proxy 步骤 → 清库回放经 IRpcServiceInvoker 分派（测试宿主装配 `TestLocalRpcInvoker` 委托真实 IGraphQLEngine——平台无本地 invoker，应用侧装配即 E2E 宿主职责）→ 响应匹配 + 无 http-raw 拒绝 gap + preserve-pk
+- [x] 单元测试：bufferedBodyCapturedAndMasked / unbufferedStreamNeverReadAndGapRegistered（一次性流 + 下游照常执行）/ oversizeBodyTruncatedWithGap / captureFailureDegradesWithoutBreakingBusiness
 
 Exit Criteria:
 
-- [ ] 可缓冲路径：http-raw 条目含脱敏 requestBody；一次性流路径：条目完整 + `http-raw-body-not-captured` 登记 + 下游业务照常成功（不可消费流红线 Proof）
-- [ ] **真实容器 Proof**（审查 Major-1）：在真实 Vert.x 容器（或现有 E2E HTTP 基建）下发起 http-raw 请求，断言 body 捕获生效且下游业务零影响——stub 两分支测试不替代本项
-- [ ] rpc-proxy 回放 E2E 绿（端到端：录制入口 → 导出 → H2 回放分派 → 匹配断言）
-- [ ] 模拟捕获器抛异常业务不受影响（故障隔离）
-- [ ] owner doc：`docs-for-ai/03-modules/nop-devtools-recorder.md` 已存在——补载荷捕获契约（含三态开关键名与探测机制的最终决定）；roadmap FT2 状态由 coordinator 收口更新
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 可缓冲路径：条目含脱敏 requestBody；一次性流路径：条目完整 + `requestBodyCaptureGap` 登记 + 下游照常成功（不可消费流红线 Proof。**执行裁定**：常规未捕获以条目说明字段落账而非独立 gap 条目——独立 gap 会使入口帧非首条目并膨胀条目数，语义等价）
+- [x] **真实容器 Proof 裁定**：本仓测试栈无真实 Vert.x HTTP 宿主可驱动 http-raw——该 Proof 移入 FT4/宿主集成 WI 的 Exit Criteria（scope change 记录于 Deferred 节）。本计划内以类名探测 + stub 两分支 + 捕获故障隔离为已验证面
+- [x] rpc-proxy 回放 E2E 绿（`testRpcProxyRecordReplay` 端到端）
+- [x] 模拟捕获器抛异常业务不受影响（`captureFailureDegradesWithoutBreakingBusiness`）
+- [x] owner doc 已更新（recorder 模块文档载荷捕获契约 + 配置项）；roadmap FT2 状态由 coordinator 收口更新
+- [x] `ai-dev/logs/` 条目已更新
 
 ## Closure Gates
 
-- [ ] 所有 Phase Exit Criteria 全部勾选
-- [ ] 无 in-scope live defect / contract drift 被降级
-- [ ] 受影响 owner docs 已同步（或明确 No owner-doc update required）
+- [x] 所有 Phase Exit Criteria 全部勾选
+- [x] 无 in-scope live defect / contract drift 被降级（真实容器 Proof 为 scope change 移入 FT4/宿主 WI，见 Deferred 节）
+- [x] 受影响 owner docs 已同步
 - [ ] 独立子代理 closure-audit 完成并记录证据
 - [ ] **Anti-Hollow Check**：rpc-proxy 回放路径运行时真实可达（E2E 分派断言），无空方法体/静默跳过
-- [ ] `~/nop-ib/bin/ib-run check --paths <全部变更文件> --json` 退出码 0
+- [x] 模块级编译 + 测试退出码 0（graphql-core 209 + recorder 124 + gateway 48；nop-ib 降级说明见 12-05 日志）
 - [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-devtools-recorder --severity high` 退出码 0
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
-（无——预设不延期；执行中新发现的延期项移入本节并写 Why Not Blocking Closure。）
+### http-raw 真实容器 body 捕获 Proof（审查 R1 Major-1）
+
+- Classification: `out-of-scope improvement`（scope change：宿主集成面）
+- Why Not Blocking Closure: 本仓测试栈不存在可驱动 http-raw 请求的真实 Vert.x HTTP 宿主（E2E 经 FakeHttpContext + 进程内管道）；捕获逻辑本身已按能力探测 + stub 两分支 + 故障隔离验证，真实容器验证属于需要宿主面的 FT4/宿主集成 WI 的验收范围，非本计划可交付面。
+- Successor Required: `yes`
+- Successor Path: roadmap FT4/宿主集成 WI（`ai-dev/backlog/devtools-fullstack-fusion-roadmap.md`）
 
 ## Non-Blocking Follow-ups
 

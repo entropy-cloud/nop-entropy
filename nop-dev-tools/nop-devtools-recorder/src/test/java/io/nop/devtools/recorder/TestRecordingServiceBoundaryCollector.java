@@ -10,6 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -407,6 +408,48 @@ class TestRecordingServiceBoundaryCollector {
                 .filter(e -> "rpc-result".equals(e.get("kind"))).findFirst().orElseThrow();
         assertNull(rpcEntry.get("intercepted"));
         assertEquals(0, countKind(session, "manual-intercept-applied"));
+    }
+
+    // ==== FT2.1（plan 2604）：runProxy 请求体捕获 ====
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void rpcProxyRequestBodyCapturedAndMasked() {
+        GraphQLStubs stubs = new GraphQLStubs();
+        LiveRecordingSession session = manager.create("gw-1", "u1");
+        stubs.installRecording(session, "it-b1", "req-b1");
+        stubs.installRpcMetadata("Svc", "save");
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("name", "n1");
+        data.put("password", "raw-pwd");
+        stubs.installRpcRequest(io.nop.api.core.beans.ApiRequest.build(data));
+
+        RecordingGraphQLLogger logger = new RecordingGraphQLLogger(manager);
+        logger.onRpcExecute(stubs.gqlContext, 1000L, new ApiResponse<>(), null);
+
+        Map<String, Object> entry = session.entriesSnapshot().stream()
+                .filter(e -> "rpc-result".equals(e.get("kind"))).findFirst().orElseThrow();
+        Map<String, Object> body = (Map<String, Object>) entry.get("requestBody");
+        assertEquals("n1", body.get("name"), "非敏感字段原样捕获");
+        assertEquals("***", body.get("password"), "请求体敏感字段必须掩码");
+    }
+
+    @Test
+    void rpcEntryCompleteWhenRequestBodyAttrMissing() {
+        // 旧引擎/非代理入口：无 ATTR_RPC_REQUEST 时条目完整（requestBody 缺失），
+        // 导出期由装配器统一登记 request-body-not-captured（logger 不重复登记）
+        GraphQLStubs stubs = new GraphQLStubs();
+        LiveRecordingSession session = manager.create("gw-1", "u1");
+        stubs.installRecording(session, "it-b2", "req-b2");
+        stubs.installRpcMetadata("Svc", "save");
+
+        RecordingGraphQLLogger logger = new RecordingGraphQLLogger(manager);
+        logger.onRpcExecute(stubs.gqlContext, 1000L, new ApiResponse<>(), null);
+
+        Map<String, Object> entry = session.entriesSnapshot().stream()
+                .filter(e -> "rpc-result".equals(e.get("kind"))).findFirst().orElseThrow();
+        assertNull(entry.get("requestBody"));
+        assertEquals(0, countKind(session, "request-body-not-captured"), "logger 侧不重复登记装配器 gap");
     }
 
     // ==== Phase 3（FT1.3 Proof）：并发 span 归集 ====

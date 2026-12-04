@@ -228,6 +228,8 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
                 gap.put("severity", "blocking-for-h2");
                 gap.put("requestId", requestId);
                 gap.put("detail", "http-raw step cannot be replayed deterministically in H2 mode");
+                // FT2.2（plan 2604）：登记已捕获体信息，便于下游判断是纯拒绝还是载荷盲区
+                gap.put("bodyCaptured", request != null && request.containsKey("body"));
                 result.captureGaps().add(gap);
                 throw new NopException(ERR_DEVTOOLS_RECORDER_PROTOCOL_UNSUPPORTED)
                         .param("requestId", requestId).param("protocol", protocol);

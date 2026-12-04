@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 
@@ -133,9 +134,19 @@ public class FakeHttpContext implements IHttpServerContext {
     public void setResponseCharacterEncoding(String encoding) {
     }
 
+    /** FT2.2（plan 2604）：非 null 时模拟可缓冲体（返回该文本）；null 时模拟一次性流容器。 */
+    public String requestBodyText;
+
     @Override
     public IAsyncBody getRequestBody() {
-        throw new UnsupportedOperationException();
+        if (requestBodyText == null)
+            throw new UnsupportedOperationException();
+        return new IAsyncBody() {
+            @Override
+            public CompletionStage<String> getTextAsync() {
+                return CompletableFuture.completedFuture(requestBodyText);
+            }
+        };
     }
 
     @Override

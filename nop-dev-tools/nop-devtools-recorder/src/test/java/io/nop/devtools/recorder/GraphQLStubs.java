@@ -73,6 +73,11 @@ class GraphQLStubs {
         context.setAttribute(GraphQLConstants.ATTR_RPC_SERVICE_METHOD, serviceMethod);
     }
 
+    /** FT2.1（plan 2604）：rpc 入口原始 ApiRequest 属性桩（runProxy 观测面同款）。 */
+    void installRpcRequest(io.nop.api.core.beans.ApiRequest<?> request) {
+        context.setAttribute(GraphQLConstants.ATTR_RPC_REQUEST, request);
+    }
+
     void installParsedRequest(String operationId) {
         parsedRequest = new ParsedGraphQLRequest();
         parsedRequest.setDocument(new GraphQLDocument());

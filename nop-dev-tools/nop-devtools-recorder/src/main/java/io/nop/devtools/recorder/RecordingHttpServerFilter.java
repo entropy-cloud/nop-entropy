@@ -78,7 +78,12 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
                 entry.put("interactionId", recording.interactionId());
             if (recording.requestId() != null)
                 entry.put("requestId", recording.requestId());
+            // FT2.2（plan 2604）：http-raw 请求体捕获（能力探测式，详见 captureRequestBody）；
+            // 捕获结果随入口条目落账，截断 gap 在条目 append 后追加
+            Map<String, Object> truncateGap = captureRequestBody(httpContext, entry);
             recording.append(entry);
+            if (truncateGap != null)
+                recording.append(truncateGap);
         } catch (Throwable e) {
             // 防御性隔离
         }
@@ -172,6 +177,73 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
             return null;
 
         return session;
+    }
+
+    /**
+     * FT2.2（plan 2604）：http-raw 入口请求体捕获。能力探测语义：容器支持可重复读取的
+     * 缓冲体时读取并脱敏入条目 {@code requestBody}（超长截断并登记
+     * {@code http-raw-body-truncated} gap）；探测不命中（如 Servlet 一次性流）时
+     * **绝不读取**（不可消费流红线），条目仍完整（{@code requestBodyCaptureGap} 说明字段）。
+     * 配置 {@code nop.devtools.recorder.http-raw-body-capture}=auto/on/off（默认 auto；
+     * on 仅应在可缓冲容器下使用）。捕获故障只降级为缺失载荷，不影响请求。
+     */
+    /** 配置读取点（protected 供测试覆盖三态）。 */
+    protected String httpRawCaptureMode() {
+        return NopRecorderConfigs.CFG_HTTP_RAW_BODY_CAPTURE.get();
+    }
+
+    private Map<String, Object> captureRequestBody(IHttpServerContext httpContext, Map<String, Object> entry) {
+        String mode = httpRawCaptureMode();
+        if ("off".equals(mode))
+            return null;
+        boolean buffered;
+        if ("on".equals(mode)) {
+            buffered = true;
+        } else {
+            // 能力探测：recorder 无容器依赖，按实现类名识别 Vert.x 等缓冲体容器
+            String cls = httpContext.getClass().getName();
+            buffered = cls.contains("Vertx") || cls.contains("Buffering");
+        }
+        try {
+            if (!buffered) {
+                entry.put("requestBodyCaptureGap", "request-body-stream-not-buffered-by-container");
+                return null;
+            }
+            String body = httpContext.getRequestBody().getText();
+            if (body == null || body.isEmpty())
+                return null;
+            int maxChars = NopRecorderConfigs.CFG_HTTP_RAW_BODY_MAX_CHARS.get();
+            if (body.length() > maxChars) {
+                entry.put("requestBody", maskBody(truncate(body, maxChars)));
+                Map<String, Object> gap = new LinkedHashMap<>();
+                gap.put("kind", "http-raw-body-truncated");
+                gap.put("severity", "warn");
+                gap.put("detail", Map.of("maxChars", maxChars, "length", body.length()));
+                return gap;
+            }
+            entry.put("requestBody", maskBody(body));
+            return null;
+        } catch (Throwable e) {
+            // 防御性隔离：捕获故障按缺失载荷降级（不可消费流红线：探测不命中绝不读取）
+            entry.put("requestBodyCaptureGap", "capture-failed:" + e.getClass().getName());
+            return null;
+        }
+    }
+
+    private static String truncate(String body, int maxChars) {
+        return body.substring(0, maxChars);
+    }
+
+    /** JSON 体解析后按字段脱敏；非 JSON 文本原样保留（截断后不再尝试解析）。 */
+    private static Object maskBody(String body) {
+        try {
+            Object parsed = io.nop.core.lang.json.JsonTool.parseNonStrict(body);
+            if (parsed instanceof Map || parsed instanceof java.util.List)
+                return RecordingPayloadMask.mask(parsed);
+        } catch (Throwable e) {
+            // 非 JSON 文本：原样保留（头脱敏已覆盖鉴权字段）
+        }
+        return body;
     }
 
     static Map<String, Object> maskHeaders(Map<String, Object> headers) {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  plan 2604 FT2.3 Proof：E2E 宿主侧 nopProxyRpcServiceInvoker 装配（平台不预定义，
+  应用必须自行配置——本文件即测试应用的装配）。本地分派经真实 IGraphQLEngine。
+-->
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns="http://www.springframework.org/schema/beans">
+
+  <bean id="nopProxyRpcServiceInvoker" class="io.nop.devtools.recorder.TestLocalRpcInvoker">
+    <property name="graphqlEngine" ref="nopGraphQLEngine"/>
+    <property name="queryTemplates">
+      <map>
+        <entry key="RecMaster__get"
+               value="query($id:Long){ RecMaster__get(id:$id){ id name } }"/>
+      </map>
+    </property>
+  </bean>
+</beans>
