@@ -1,6 +1,6 @@
 # 2602 nop-ib 独立审计修复 + JFR 性能递归优化
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-04
 > Source: `ai-dev/audits/2026-12/2026-12-04-0658-deep-audit-nop-ib/summary.md`（4 路独立盲审；IB-A-001..044；其中 IB-A-005/009 经 draft review 实核裁定为审计误报，已修订）+ JFR 基线 `_tmp/nop-ib-jfr/idle-recording.jfr`
 > Related: `ai-dev/plans/2600-nop-ib-deep-audit-remediation-and-hardening.md`（completed）、`ai-dev/plans/2601-nop-stream-nop-ib-perf-convergence.md`（≥2% 实测纪律 / 机械性直接收割）
@@ -188,7 +188,7 @@ Exit Criteria:
 
 - Classification: `out-of-scope improvement`
 - Why Not Blocking Closure: IB-A-002/003 已以最小 diff 关闭假绿通道；统一重构风险/收益比不支持本计划内做
-- Successor Required: `yes`（backlog 登记）
+- Successor Required: `yes`（`ai-dev/backlog/nop-ib-2602-successors.md`）
 
 ### UnitIndexer 增量扫描（(path,size,mtime) 跳过未变 class 文件）
 
@@ -219,9 +219,10 @@ Status Note: 全部 P0/P1（IB-A-001..016、025 与执行中新发现的 4 缺�
 Completed: 2026-12-04
 
 Closure Audit Evidence:
-- Reviewer / Agent:（独立 closure audit 进行中，见下）
+- Reviewer / Agent: 独立 fresh-session closure auditor 子代理（APPROVE-CLOSURE，3 Minor 簿记级已当场补齐）
 - Evidence:
   - 378 tests 0 failures 0 errors（Maven 隔离 reactor）+ ib 原生 run=378 failed=0 exit=0
   - JFR 收敛：`ai-dev/audits/evidence/nop-ib-2602/README.md`（productsFresh 4→0 样本、classesOfSource/ensureReactorDeps 降 ≥50%）
   - `scan-hollow-implementations --module nop-tools/nop-ib --severity high` → 0 发现
-  - doc-link check：触及文件 0 新增错误（既有 9 error 位于 deepwiki/ 非本计划范围）
+  - doc-link check：触及文件 0 新增错误（既有 9 error：2 处 deepwiki/ 范围外 + 7 处为本 plan `Targets` 反引号路径的检查器误报——closure audit Minor-2 订正）
+  - Deferred successor 簿记：`ai-dev/backlog/nop-ib-2602-successors.md`（closure audit Minor-1 补登）

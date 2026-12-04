@@ -2,7 +2,7 @@
 
 > Status: converged（目标热点消除，见下表；2026-12-04 08:21 采集，服务重打包重启后）
 > 基线：`_tmp/nop-ib-jfr/idle-recording.jfr`（2026-12-04 06:56，修复前；负载 status/plan/check/test --force）
-> 复测：`post-fix.jfr`（负载 3×check + test -pl nop-ib；复测运行因同 worktree 另一会话的 nop-message-pulsar 冷态 test-jar 缺产物在 compile 阶段受阻——见本日志 12-04 条目——但采样覆盖了完整的编译传播阶段，热点归因有效）
+> 复测：`post-fix.jfr`（负载 3×check + test -pl nop-ib）。**完整性披露（closure audit Minor-3）**：采集时 test 负载因同 worktree 另一会话的 nop-message-pulsar 冷态 test-jar 缺产物在 compile 阶段部分受阻（该缺口当日已由 plan-2602-fix-tests-classifier-classpath 修复），采样覆盖了完整的编译传播阶段，热点归因有效；复测数字为该负载下的相对比较，非端到端吞吐声明。
 
 ## 可复现命令
 
