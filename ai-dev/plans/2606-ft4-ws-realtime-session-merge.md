@@ -1,7 +1,7 @@
 # 2606 FT4 WS 实时通道与会话实时合并（FT4.2–FT4.5 后端面 + 断连宽限）
 
-> Plan Status: draft
-> Last Reviewed: 2026-12-05（独立对抗审查 R1：1 Blocker 已修——GRACE 新态替代 DRAINING 复用 + 宽限到期反向回调落点；1 Major 已修；3 Minor 已顺手修）
+> Plan Status: active
+> Last Reviewed: 2026-12-05（R2 复审通过：原 Blocker/Major 均 FIXED，3 新 Minor 已入 Phase 2 item；可直接执行）
 > Source: `ai-dev/backlog/devtools-fullstack-fusion-roadmap.md` FT4.2–FT4.5 · 设计 `ai-dev/design/fullstack-recording-replay-design.md` §前端会话合并 · 网关 owner `ai-dev/design/nop-devtools-gateway/design.md`
 > Related: plan 2598（completed）、2603/2604/2605（approved-closure / 收口中）；FT4.1（flux 侧 WS 客户端）不在本计划——本计划提供其全部后端承接面
 
@@ -76,6 +76,7 @@ Targets: `.../ws/DevToolsGatewayRuntime.java`、`DevToolsSessionManager.java`、
 - Item Types: `Feature`（含协议扩展）
 
 - [ ] **协议红线前置**：`record.resume` 先回上游 flux `packages/nop-debugger/protocol/methods.schema.json` 增补，两端逐字节同步（cmp/md5）后再写实现；同步证据记本 plan
+- [ ] **状态机扩展实现细节（R2 Minor 三项，随手断言）**：①转移表补 `GRACE→DRAINING` 边（显式 stop 从 GRACE 出发经 stop() 首行 transitionTo(DRAINING)，缺边会抛 INVALID_STATE）；②`LiveRecordingSession.append` 守卫把 GRACE 加入合法态（在途后端请求采集不中断）；③宽限到期 →ABORTED 走 `abort()` 同步递减 `activeSessionCount`（漏减导致 TOO_MANY_SESSIONS 配额泄漏）——三项各配单元断言
 - [ ] **状态机扩展（审查 Blocker 修复）**：新增 `GRACE` 态（不复用 DRAINING——其语义为 stop 专属 drain 瞬态，合法后继仅 SEALED/ABORTED，`DRAINING→ACTIVE` 被状态机禁止且与 reaper 判定冲突）：`ACTIVE→GRACE`（detach 触发）→ `ACTIVE`（resume）/ `ABORTED`（宽限到期）/ `SEALED`（显式 stop 走既有路径）。回归面：`RecordingState` 转移表 + `LiveRecordingSession.transitionTo` + reaper 判定（GRACE 不按孤儿 abort，由宽限定时器接管）+ 状态机文档
 - [ ] **宽限到期触发源落点（审查 Major 修复）**：宽限定时器归 recorder 侧（复用既有 reaper ScheduledExecutorService 基础设施）；到期后 gateway 侧通知经**反向回调接口**——`DevToolsGatewayRuntime` 暴露加性注册面（如 `registerGraceExpiryNotifier` 或经 `IRecordingGatewaySpi` 回调方向反转的最小接口），由 recorder 定时器触发 runtime 通知 WS 会话（forceDetach 推送复用）——落点在实现时定并在 owner doc 回写
 - [ ] 宽限语义：WS detach/onClose 时录制会话不再立即 abort——转 `GRACE` + 宽限定时器（`nop.devtools.recorder.detach-grace-ms`，默认 15s，0 = 关闭宽限维持现状即立即 abort）；宽限内 `record.resume` → ACTIVE（继续录制，条目连续）；到期 `onSessionEnded(grace-expired)`；显式 `record.stop`/`record.abort` 不受宽限影响
