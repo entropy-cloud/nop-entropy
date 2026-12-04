@@ -158,4 +158,93 @@ class TestRecordingOperationInvoker {
                 r -> CompletableFuture.completedFuture("passthrough"), env(stubs));
         assertEquals("passthrough", ret.toCompletableFuture().join());
     }
+
+    // ==== plan 2603 Phase 2：graphql 操作边界 before 帧（只读裁决）====
+
+    private static final java.util.Set<String> ALL_PERMS = java.util.Set.of(
+            io.nop.devtools.gateway.auth.DevToolsPermissions.DEBUG,
+            io.nop.devtools.gateway.auth.DevToolsPermissions.INTERCEPT_WRITE);
+
+    private record AllowChecker(java.util.Set<String> allowed)
+            implements io.nop.api.core.auth.IActionAuthChecker {
+        @Override
+        public boolean isPermitted(String permission, io.nop.api.core.auth.ISecurityContext context) {
+            return allowed.contains(permission);
+        }
+    }
+
+    private static final class WsStub implements io.nop.graphql.core.ws.IWebSocketSession {
+        final java.util.List<String> outbound = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @Override
+        public void sendMessage(String message) {
+            outbound.add(message);
+        }
+
+        @Override
+        public void close(short statusCode, String reason) {
+            // no-op
+        }
+
+        @Override
+        public boolean isClosed() {
+            return false;
+        }
+    }
+
+    private static io.nop.api.core.auth.IUserContext userCtx() {
+        return (io.nop.api.core.auth.IUserContext) java.lang.reflect.Proxy.newProxyInstance(
+                TestRecordingOperationInvoker.class.getClassLoader(),
+                new Class<?>[]{io.nop.api.core.auth.IUserContext.class},
+                (p, method, args) -> method.getName().equals("getUserId") ? "u1"
+                        : method.getReturnType() == boolean.class ? false : null);
+    }
+
+    @Test
+    void beforeFrameDeliveredOnRegisteredOperationAndContinueRecorded() throws Exception {
+        io.nop.devtools.gateway.ws.DevToolsGatewayRuntime previous =
+                io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.instance();
+        io.nop.devtools.gateway.ws.DevToolsGatewayRuntime runtime =
+                new io.nop.devtools.gateway.ws.DevToolsGatewayRuntime(h -> userCtx(),
+                        new AllowChecker(ALL_PERMS), 60_000L, 256, 5_000L);
+        io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.installSingleton(runtime);
+        try {
+            WsStub ws = new WsStub();
+            runtime.createSession("gw-1", ALL_PERMS, userCtx(), ws);
+            runtime.interceptRegistry().register("graphql", java.util.Map.of());
+
+            GraphQLStubs stubs = new GraphQLStubs();
+            LiveRecordingSession session = manager.create("gw-1", "u1");
+            stubs.installRecording(session, "it-op", "req-op");
+            stubs.installParsedRequest("queryUser");
+
+            Thread driver = new Thread(() -> {
+                RecordingOperationInvoker invoker = new RecordingOperationInvoker(manager);
+                Object ret = invoker.invokeAsync(
+                        r -> CompletableFuture.completedFuture("biz-ok"), env(stubs));
+                assertEquals("biz-ok", ((CompletionStage<?>) ret).toCompletableFuture().join());
+            });
+            driver.start();
+
+            long deadline = System.currentTimeMillis() + 10_000;
+            while (ws.outbound.size() < 1 && System.currentTimeMillis() < deadline)
+                Thread.sleep(5);
+            org.junit.jupiter.api.Assertions.assertEquals(1, ws.outbound.size(),
+                    "注册命中应下发 before 帧");
+
+            runtime.interceptEngine().resolve(runtime.sessionManager().require("gw-1"),
+                    "req-op:before:handler", "continue", null, null);
+            driver.join(5_000);
+
+            boolean marked = false;
+            for (Map<String, Object> entry : session.entriesSnapshot()) {
+                if ("operation-start".equals(entry.get("kind")))
+                    marked = Boolean.TRUE.equals(entry.get("intercepted"));
+            }
+            org.junit.jupiter.api.Assertions.assertTrue(marked, "before 帧裁决完成后 operation-start 应标 intercepted");
+        } finally {
+            io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.installSingleton(previous);
+            manager.shutdown();
+        }
+    }
 }

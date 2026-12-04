@@ -14,9 +14,11 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import static io.nop.devtools.recorder.RecordingConstants.ATTR_RECORDING_CONTEXT;
+import static io.nop.devtools.recorder.RecordingConstants.HEADER_INTERACTION_ID;
 import static io.nop.devtools.recorder.RecordingConstants.HEADER_NOP_ID;
 import static io.nop.devtools.recorder.RecordingConstants.HEADER_RECORDING_SESSION;
 import static io.nop.devtools.recorder.RecordingConstants.META_ALLOW_CROSS_USER;
+import static io.nop.api.core.ApiConstants.HEADER_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -161,5 +163,50 @@ class TestRecordingHttpServerFilter {
     @Test
     void orderIsSysSegmentAfterAuthFilter() {
         assertEquals(IOrdered.NORMAL_PRIORITY - 50, new RecordingHttpServerFilter(manager).order());
+    }
+
+    /** FT1.1：因果键（nop-interaction-id / nop-id）解析进 RecordingContext 与入口条目。 */
+    @Test
+    void causalKeysParsedIntoRecordingContextAndEntry() {
+        LiveRecordingSession session = manager.create("gw-ck", "u1");
+        FakeHttpContext http = new FakeHttpContext();
+        http.context = newContext("u1");
+        http.headers.put(HEADER_RECORDING_SESSION, session.recordingSessionId());
+        http.headers.put(HEADER_INTERACTION_ID, "it-ck");
+        http.headers.put(HEADER_ID, "req-ck");
+
+        RecordingHttpServerFilter filter = new RecordingHttpServerFilter(manager);
+        RecordingContext[] seen = new RecordingContext[1];
+        filter.filterAsync(http, () -> {
+            seen[0] = (RecordingContext) http.context.getAttribute(ATTR_RECORDING_CONTEXT);
+            return CompletableFuture.completedFuture(null);
+        }).toCompletableFuture().join();
+
+        assertEquals("it-ck", seen[0].interactionId());
+        assertEquals("req-ck", seen[0].requestId());
+
+        Map<String, Object> entry = session.entriesSnapshot().get(0);
+        assertEquals("http-request-start", entry.get("kind"));
+        assertEquals("it-ck", entry.get("interactionId"));
+        assertEquals("req-ck", entry.get("requestId"));
+    }
+
+    /** FT1.1：因果键头缺失时 RecordingContext 字段为 null（不凭空造键）。 */
+    @Test
+    void missingCausalKeysYieldNullFields() {
+        LiveRecordingSession session = manager.create("gw-ck2", "u1");
+        FakeHttpContext http = new FakeHttpContext();
+        http.context = newContext("u1");
+        http.headers.put(HEADER_RECORDING_SESSION, session.recordingSessionId());
+
+        RecordingHttpServerFilter filter = new RecordingHttpServerFilter(manager);
+        RecordingContext[] seen = new RecordingContext[1];
+        filter.filterAsync(http, () -> {
+            seen[0] = (RecordingContext) http.context.getAttribute(ATTR_RECORDING_CONTEXT);
+            return CompletableFuture.completedFuture(null);
+        }).toCompletableFuture().join();
+
+        assertNull(seen[0].interactionId());
+        assertNull(seen[0].requestId());
     }
 }

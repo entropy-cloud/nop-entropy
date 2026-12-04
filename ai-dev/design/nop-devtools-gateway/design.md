@@ -20,11 +20,12 @@
 | `devtools:intercept-write` | intercept.resolve 的 modify / shortCircuit |
 | `devtools:replay-others` | WI1 仅随会话登记（replay/capture 方法族后续 WI 挂接） |
 
-## 拦截帧语义（WI1 裁决）
+## 拦截帧语义（WI1 裁决 + FT1.1 织入终态）
 
 - `before:handler` 帧只读：resolve 仅接受 continue；modify/shortCircuit 显式拒绝（`nop.err.devtools.intercept-before-readonly`）。before 改参的会话级确认 + 审计随织入 successor WI（flux 设计 §9.3）。
 - `timeoutMs` 超时未 resolve → 自动 continue + 出站 `intercept.degraded`（不阻塞业务）。
-- 引擎触发面 `onServiceBoundary` 由服务边界织入层（successor WI）调用；WI1 由测试直驱端到端验证。
+- **引擎触发面已织入（plan 2603 终态）**：`onServiceBoundary` 由 recorder 织入层在真实流量下调用——`before:handler` 帧由 `RecordingOperationInvoker`（graphql 操作起点，payload = 请求 variables）触发；`after:handler` 帧由 `RecordingGraphQLLogger` 两条完成路径（rpc/graphql）触发（payload = status/code/data 快照 Map，modify patch 落录制观测面）。裁决落录制条目 `intercepted` 标记；`MODIFIED`/`SHORT_CIRCUIT` 追加 `manual-intercept-applied` 条目。rpc 边界的 before:handler（带真实 args 的起点 hook）需 nop-graphql-core 加性起点 hook，不在 2603 范围内。
+- **并发语义**：`pendingByEventId` 为 `ConcurrentHashMap`（并发服务边界触发/resolve 不串帧不丢失，plan 2603 Fix）；加性 `onServiceBoundaryDetailed` 返回 `BoundaryVerdict(outcome, degraded)`——超时/中断自动 continue 时 `degraded=true`，织入层据此不写 `intercepted`（如实语义）。
 - JSON Patch 支持 replace/add/remove 最小子集；其余 op 显式 `nop.err.devtools.intercept-patch-invalid`。
 
 ## 方法承载现状（2026-12-04 更新：11/11 全部实现）

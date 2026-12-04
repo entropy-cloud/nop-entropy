@@ -5,7 +5,10 @@ package io.nop.devtools.recorder;
 
 import io.nop.api.core.context.BaseContext;
 import io.nop.api.core.context.IContext;
+import io.nop.graphql.core.GraphQLConstants;
+import io.nop.graphql.core.ParsedGraphQLRequest;
 import io.nop.graphql.core.IGraphQLExecutionContext;
+import io.nop.graphql.core.ast.GraphQLDocument;
 
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
@@ -21,6 +24,8 @@ import static io.nop.devtools.recorder.RecordingConstants.HEADER_NOP_SERVER_SEQ;
 class GraphQLStubs {
     final BaseContext context = new BaseContext();
     final Map<String, Object> responseHeaders = new LinkedHashMap<>();
+    /** 可选：parsed request（graphql 入口 operation 语义桩）。 */
+    ParsedGraphQLRequest parsedRequest;
     final IGraphQLExecutionContext gqlContext;
 
     GraphQLStubs() {
@@ -47,12 +52,31 @@ class GraphQLStubs {
                 (p, method, args) -> {
                     if (method.getName().equals("getServiceContext"))
                         return serviceContext;
+                    if (method.getName().equals("getRequest"))
+                        return parsedRequest;
                     throw new UnsupportedOperationException(method.getName());
                 });
     }
 
     void installRecording(LiveRecordingSession session) {
-        context.setAttribute(ATTR_RECORDING_CONTEXT, new RecordingContext(session));
+        installRecording(session, null, null);
+    }
+
+    /** FT1.1：带因果键的录制上下文桩。 */
+    void installRecording(LiveRecordingSession session, String interactionId, String requestId) {
+        context.setAttribute(ATTR_RECORDING_CONTEXT, new RecordingContext(session, interactionId, requestId));
+    }
+
+    /** FT1.1：rpc 入口 service/method 元数据属性（plan 2598 ctx 属性键）。 */
+    void installRpcMetadata(String serviceName, String serviceMethod) {
+        context.setAttribute(GraphQLConstants.ATTR_RPC_SERVICE_NAME, serviceName);
+        context.setAttribute(GraphQLConstants.ATTR_RPC_SERVICE_METHOD, serviceMethod);
+    }
+
+    void installParsedRequest(String operationId) {
+        parsedRequest = new ParsedGraphQLRequest();
+        parsedRequest.setDocument(new GraphQLDocument());
+        parsedRequest.setOperationId(operationId);
     }
 
     Object serverSeqHeader() {

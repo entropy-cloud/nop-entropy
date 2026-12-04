@@ -21,13 +21,23 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class RecordingContext {
     private final LiveRecordingSession session;
+    /** 交互级因果键（请求头 nop-interaction-id；SpanCorrelator 归集键）。 */
+    private final String interactionId;
+    /** 请求级因果键（请求头 nop-id = 前端 requestInstanceId）。 */
+    private final String requestId;
     private final AtomicLong childSeq = new AtomicLong();
     private final Map<String, Object> collectorState = new ConcurrentHashMap<>();
     private final Set<String> createdRows = ConcurrentHashMap.newKeySet();
     private final Map<String, Map<String, Object>> beforeImages = new ConcurrentHashMap<>();
 
     public RecordingContext(LiveRecordingSession session) {
+        this(session, null, null);
+    }
+
+    public RecordingContext(LiveRecordingSession session, String interactionId, String requestId) {
         this.session = session;
+        this.interactionId = interactionId;
+        this.requestId = requestId;
     }
 
     public LiveRecordingSession session() {
@@ -36,6 +46,16 @@ public final class RecordingContext {
 
     public String recordingSessionId() {
         return session.recordingSessionId();
+    }
+
+    /** 交互级因果键；请求未携带时为 null（span 归集零动作）。 */
+    public String interactionId() {
+        return interactionId;
+    }
+
+    /** 请求级因果键（nop-id 头值）；请求未携带时为 null（调用方以入口序兜底）。 */
+    public String requestId() {
+        return requestId;
     }
 
     /** 请求内子序号（spanId 生成依据），会话内 serverSeq 仍由 session 单调保证。 */

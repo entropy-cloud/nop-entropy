@@ -19,6 +19,9 @@ public final class RecordingConstants {
     /** 请求头：客户端声称的录制会话 id（防伪造：必须存在于 manager 且归属匹配）。 */
     public static final String HEADER_RECORDING_SESSION = "nop-record-session";
 
+    /** 请求头：前端交互级因果键（FT1.1：一次交互引发的多个并发请求的聚合键）。 */
+    public static final String HEADER_INTERACTION_ID = "nop-interaction-id";
+
     /** 响应头：入口序回写。 */
     public static final String HEADER_NOP_ID = "nop-id";
 

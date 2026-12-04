@@ -207,4 +207,61 @@ class TestInterceptFrameEngine {
         assertThrows(NopException.class,
                 () -> runtime.interceptEngine().resolve(session, "nope", "continue", null, null));
     }
+
+    /**
+     * 并发加固回归（plan 2603 Phase 2 Fix）：并发 onServiceBoundary + 交错 resolve
+     * 不串帧、不丢失——每条裁决精确命中自己的 pending 帧，patch 落在自己的载荷上。
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void concurrentBoundariesResolveWithoutCrossFrameLoss() throws Exception {
+        runtime.interceptRegistry().register("user/query", Map.of());
+        int drivers = 8;
+        List<Thread> threads = new java.util.ArrayList<>();
+        List<Map<String, Object>> targets = new java.util.ArrayList<>();
+        List<InterceptFrameEngine.Outcome> outcomes =
+                java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        int previousCount = wsSession.outbound.size();
+
+        for (int i = 0; i < drivers; i++) {
+            Map<String, Object> target = new LinkedHashMap<>(Map.of("v", i));
+            targets.add(target);
+            final int idx = i;
+            Thread t = new Thread(() -> outcomes.add(runtime.interceptEngine()
+                    .onServiceBoundary(session, "after:handler", "user/query", "rc-" + idx, null,
+                            target, 5L)));
+            threads.add(t);
+            t.start();
+        }
+
+        // 等全部帧出站后，逐 eventId 以不同 patch 值 resolve——若 pending 表串帧/丢失，
+        // 部分 resolve 会抛 NOT_FOUND 或 patch 落错目标
+        long deadline = System.currentTimeMillis() + 10_000;
+        Map<String, Integer> patchByEventId = new LinkedHashMap<>();
+        while (patchByEventId.size() < drivers && System.currentTimeMillis() < deadline) {
+            for (int i = previousCount; i < wsSession.outbound.size(); i++) {
+                Map<String, Object> frame = io.nop.core.lang.json.JsonTool.parseMap(wsSession.outbound.get(i));
+                Map<String, Object> payload = (Map<String, Object>) frame.get("payload");
+                String eventId = (String) payload.get("eventId");
+                if (!patchByEventId.containsKey(eventId))
+                    patchByEventId.put(eventId,
+                            Integer.parseInt(eventId.substring("rc-".length(), eventId.indexOf(':'))));
+            }
+            Thread.sleep(5);
+        }
+        assertEquals(drivers, patchByEventId.size(), "8 个并发边界应各产出一条独立帧");
+
+        for (Map.Entry<String, Integer> e : patchByEventId.entrySet()) {
+            runtime.interceptEngine().resolve(session, e.getKey(), "modify",
+                    List.of(Map.of("op", "replace", "path", "v", "value", e.getValue() * 100)), null);
+        }
+        for (Thread t : threads)
+            t.join(5_000);
+
+        assertEquals(drivers, outcomes.size(), "无裁决丢失");
+        for (int i = 0; i < drivers; i++) {
+            assertEquals(InterceptFrameEngine.Outcome.MODIFIED, outcomes.get(i));
+            assertEquals(i * 100, targets.get(i).get("v"), "patch 不得串到其他边界的载荷");
+        }
+    }
 }

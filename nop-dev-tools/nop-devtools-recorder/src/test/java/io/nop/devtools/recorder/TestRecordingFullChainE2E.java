@@ -52,6 +52,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -241,6 +242,21 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
             }
         }
 
+        // FT1.1 接线验证：服务边界 span 被真实归集进 SpanCorrelator（非仅类型存在）
+        io.nop.devtools.gateway.ws.DevToolsGatewayRuntime rt = io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.instance();
+        assertNotNull(rt, "E2E 装配面必须有 gateway runtime 单例");
+        Map<String, Object> spansPayload = rt.spanCorrelator().query("it-e2e", 50);
+        java.util.List<Map<String, Object>> spans =
+                (java.util.List<Map<String, Object>>) spansPayload.get("spans");
+        assertTrue(spans != null && !spans.isEmpty(),
+                "录制流量必须自动归集服务边界 span, got " + spansPayload);
+        boolean spanWithService = spans.stream().anyMatch(sp -> "graphql".equals(sp.get("service")));
+        assertTrue(spanWithService, "span 必须携带 service 标识");
+        assertTrue(spans.stream().allMatch(sp -> "it-e2e".equals(sp.get("interactionId"))),
+                "span 必须按 interactionId 归集");
+        assertEquals(0, ((Number) spansPayload.get("droppedSpanCount")).intValue(),
+                "未超限时不得丢弃 span");
+
         // 4. record.stop → record.export（dir 形态）
         gatewayHandler.onMessage("{\"id\":\"a3\",\"method\":\"record.stop\",\"params\":{"
                 + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
@@ -322,10 +338,123 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
         assertEquals("EXPORTED", sessionManager.require(recordingSessionId).state().name());
     }
 
+    /**
+     * FT1.1 Phase 2 端到端（plan 2603）：attach → intercept.register → 录制态发起请求
+     * → before:handler continue → after:handler resolve(modify) → 断言录制条目
+     * intercepted:true + manual-intercept-applied 落账 + correlate span 归集。
+     * 控制面 runtime 为受控实例（织入层经 instance() 解析会话）；业务管道仍走真实
+     * IoC 多播 IGraphQLLogger + OperationInvoker 链。
+     */
+    @Test
+    void testInterceptWeave_modifyVerdictRecordedAndSpanCollected() throws Exception {
+        seedSequenceRow(100L);
+        seedPresetMasterRow(200L, "preset-intercept");
+
+        io.nop.devtools.gateway.ws.DevToolsGatewayRuntime previous =
+                io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.instance();
+        io.nop.devtools.gateway.ws.DevToolsGatewayRuntime runtime =
+                new io.nop.devtools.gateway.ws.DevToolsGatewayRuntime(
+                        headers -> new E2EUserContext(String.valueOf(
+                                headers.getOrDefault("user", "recorder-user"))),
+                        (permission, context) -> true, 60_000L, 256, 5_000L);
+        runtime.setRecordingSpi(recordingGatewaySpi);
+        io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.installSingleton(runtime);
+        try {
+            DevToolsGatewayHandler itHandler = new DevToolsGatewayHandler(runtime, wsSession);
+            itHandler.onMessage("{\"id\":\"b1\",\"method\":\"session.attach\",\"params\":{"
+                    + "\"sessionId\":\"ws-intercept\",\"permissions\":[\"devtools:debug\","
+                    + "\"devtools:record\",\"devtools:intercept-write\"],\"user\":\"recorder-user\"}}");
+            itHandler.onMessage("{\"id\":\"b2\",\"method\":\"record.start\",\"params\":{\"label\":\"it\"}}");
+            recordingSessionId = String.valueOf(resultPayload(wsSession).get("recordingSessionId"));
+
+            runtime.interceptRegistry().register("graphql", Map.of());
+
+
+            String requestId = "req-it-" + System.nanoTime();
+            AtomicBoolean bizOk = new AtomicBoolean(false);
+            Thread driver = new Thread(() -> {
+                ContextProvider.getOrCreateContext().setUserId("recorder-user");
+                executeRecordedStepWithKeys("/graphql", Map.of("id", 200L),
+                        "query($id:Long){ RecMaster__get(id:$id){ id name } }",
+                        "it-intercept", requestId);
+                bizOk.set(true);
+            });
+            driver.start();
+
+            // before:handler（操作起点，只读）→ continue
+            awaitWsFrame(requestId + ":before:handler");
+            itHandler.onMessage("{\"id\":\"b3\",\"method\":\"intercept.resolve\",\"params\":{"
+                    + "\"eventId\":\"" + requestId + ":before:handler\",\"action\":\"continue\"}}");
+
+            // after:handler → modify（patch 落在录制观测面载荷）
+            awaitWsFrame(requestId + ":after:handler");
+            itHandler.onMessage("{\"id\":\"b4\",\"method\":\"intercept.resolve\",\"params\":{"
+                    + "\"eventId\":\"" + requestId + ":after:handler\",\"action\":\"modify\","
+                    + "\"patch\":[{\"op\":\"replace\",\"path\":\"code\",\"value\":\"IT-PATCHED\"}]}}");
+
+            driver.join(30_000);
+            assertTrue(bizOk.get(), "拦截裁决不得阻断业务请求（故障隔离红线）");
+
+            LiveRecordingSession session = sessionManager.require(recordingSessionId);
+            List<Map<String, Object>> entries = session.entriesSnapshot();
+
+            Map<String, Object> graphqlResult = filterKind(entries, "graphql-result").stream()
+                    .filter(e -> requestId.equals(e.get("requestId"))
+                            || "it-intercept".equals(e.get("interactionId")))
+                    .findFirst().orElse(null);
+            assertNotNull(graphqlResult, "拦截请求的 graphql-result 条目必须存在");
+            assertEquals(Boolean.TRUE, graphqlResult.get("intercepted"), "modify 裁决后条目必须标 intercepted");
+
+            Map<String, Object> applied = filterKind(entries, "manual-intercept-applied").stream()
+                    .findFirst().orElse(null);
+            assertNotNull(applied, "MODIFIED 裁决必须落 manual-intercept-applied 条目");
+            assertEquals("MODIFIED", applied.get("outcome"));
+            assertEquals("graphql", applied.get("service"));
+
+            // operation-start before 帧也应有 intercepted 标记
+            assertTrue(filterKind(entries, "operation-start").stream()
+                            .anyMatch(e -> Boolean.TRUE.equals(e.get("intercepted"))),
+                    "before 帧裁决完成后 operation-start 应标 intercepted");
+
+            Map<String, Object> spansPayload = runtime.spanCorrelator().query("it-intercept", 50);
+            java.util.List<Map<String, Object>> spans =
+                    (java.util.List<Map<String, Object>>) spansPayload.get("spans");
+            assertTrue(spans != null && !spans.isEmpty(), "拦截请求的 span 必须归集");
+            assertEquals(0, ((Number) spansPayload.get("droppedSpanCount")).intValue());
+
+            itHandler.onMessage("{\"id\":\"b5\",\"method\":\"record.stop\",\"params\":{"
+                    + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+        } finally {
+            io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.installSingleton(previous);
+            recordingSessionId = null;
+            runtime.shutdown();
+        }
+    }
+
+    /** 等待 intercept.frame 出站（eventId 可预测：requestId + ":" + phase）。 */
+    private void awaitWsFrame(String eventId) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 20_000;
+        while (System.currentTimeMillis() < deadline) {
+            for (String message : wsSession.outbound) {
+                if (message.contains(eventId))
+                    return;
+            }
+            Thread.sleep(10);
+        }
+        throw new AssertionError("intercept frame 未出站: " + eventId);
+    }
+
     // ==================== 基础设施 ====================
 
     /** 经真实 HTTP filter + GraphQLWebService 管道执行一步业务请求，返回 save 场景的生成主键。 */
     private long executeRecordedStep(String path, Map<String, Object> variables, String query) {
+        return executeRecordedStepWithKeys(path, variables, query, "it-e2e",
+                "req-e2e-" + System.nanoTime());
+    }
+
+    /** 因果键显式版本（FT1.1 Phase 2 拦截 E2E 用：requestId 可预测 → eventId 可预测）。 */
+    private long executeRecordedStepWithKeys(String path, Map<String, Object> variables, String query,
+                                             String interactionId, String requestId) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("query", query);
         body.put("variables", variables);
@@ -333,6 +462,9 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
         FakeHttpContext httpCtx = new FakeHttpContext();
         httpCtx.requestPath = path;
         httpCtx.headers.put("nop-record-session", recordingSessionId);
+        // FT1.1：交互级因果键贯穿（span 归集 key）
+        httpCtx.headers.put("nop-interaction-id", interactionId);
+        httpCtx.headers.put("nop-id", requestId);
         IContext threadCtx = ContextProvider.getOrCreateContext();
         // 归属核验：录制会话 owner 为 recorder-user，入口上下文必须同用户
         threadCtx.setUserId("recorder-user");

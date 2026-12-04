@@ -10,6 +10,7 @@ import io.nop.devtools.gateway.ws.DevToolsSession;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -35,7 +36,8 @@ public class InterceptFrameEngine {
 
     private final InterceptRegistry registry;
     private final long defaultTimeoutMs;
-    private final Map<String, PendingFrame> pendingByEventId = new LinkedHashMap<>();
+    /** 并发安全（FT1.1 织入：并发服务边界同时触发/resolve 不串帧不丢失；plan 2603 Phase 2 Fix）。 */
+    private final Map<String, PendingFrame> pendingByEventId = new ConcurrentHashMap<>();
 
     /** 权限校验出口：由 Runtime 注入（checker + 会话 securityContext），保持引擎与鉴权装配解耦。 */
     public interface PermissionGuard {
@@ -66,8 +68,22 @@ public class InterceptFrameEngine {
      */
     public Outcome onServiceBoundary(DevToolsSession session, String phase, String service, String requestId,
                                      String interactionId, Object payloadValue, Long durationMs) {
+        return onServiceBoundaryDetailed(session, phase, service, requestId, interactionId,
+                payloadValue, durationMs).outcome();
+    }
+
+    /**
+     * 裁决 + 降级标记（plan 2603 Phase 2 加性读取面）：超时/中断自动 continue 时
+     * {@code degraded=true}——织入层据此不写 {@code intercepted} 标记（如实语义）。
+     */
+    public record BoundaryVerdict(Outcome outcome, boolean degraded) {
+    }
+
+    public BoundaryVerdict onServiceBoundaryDetailed(DevToolsSession session, String phase, String service,
+                                                     String requestId, String interactionId,
+                                                     Object payloadValue, Long durationMs) {
         if (!registry.matches(service))
-            return Outcome.CONTINUE;
+            return new BoundaryVerdict(Outcome.CONTINUE, false);
 
         long startedAt = System.currentTimeMillis();
         long timeoutMs = defaultTimeoutMs;
@@ -107,18 +123,18 @@ public class InterceptFrameEngine {
                 emitDegraded(session, payload);
                 auditLog.record(session.sessionId(), eventId, service, phase, "continue", "timeout-degraded",
                         System.currentTimeMillis() - startedAt);
-                return Outcome.CONTINUE;
+                return new BoundaryVerdict(Outcome.CONTINUE, true);
             }
             Outcome outcome = applyResolve(resolve, payloadValue);
             auditLog.record(session.sessionId(), eventId, service, phase, decisionOf(outcome), null,
                     System.currentTimeMillis() - startedAt);
-            return outcome;
+            return new BoundaryVerdict(outcome, false);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             emitDegraded(session, payload);
             auditLog.record(session.sessionId(), eventId, service, phase, "continue", "interrupted",
                     System.currentTimeMillis() - startedAt);
-            return Outcome.CONTINUE;
+            return new BoundaryVerdict(Outcome.CONTINUE, true);
         } finally {
             pendingByEventId.remove(eventId);
         }

@@ -55,7 +55,9 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
         if (session == null)
             return next.get();
 
-        RecordingContext recording = new RecordingContext(session);
+        RecordingContext recording = new RecordingContext(session,
+                resolveHeader(httpContext, RecordingConstants.HEADER_INTERACTION_ID),
+                resolveHeader(httpContext, io.nop.api.core.ApiConstants.HEADER_ID));
         Object previous = ctx.getAttribute(ATTR_RECORDING_CONTEXT);
         ctx.setAttribute(ATTR_RECORDING_CONTEXT, recording);
         // plan 2598 Phase 1：同时附着缓存守卫，供 CacheActionDecorator 经属性槽观测
@@ -72,6 +74,10 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
             entry.put("path", httpContext.getRequestPath());
             entry.put("method", httpContext.getMethod());
             entry.put("headers", maskHeaders(httpContext.getRequestHeaders()));
+            if (recording.interactionId() != null)
+                entry.put("interactionId", recording.interactionId());
+            if (recording.requestId() != null)
+                entry.put("requestId", recording.requestId());
             recording.append(entry);
         } catch (Throwable e) {
             // 防御性隔离
@@ -131,6 +137,17 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
             return doResolveSession(ctx, httpContext);
         } catch (Throwable e) {
             // 防御性隔离：归属核验故障不阻断请求
+            return null;
+        }
+    }
+
+    /** 防御性读取请求头（注意：nop-id 从请求头读取，不读本 filter 回写的响应头）。 */
+    private static String resolveHeader(IHttpServerContext httpContext, String name) {
+        try {
+            String value = httpContext.getRequestStringHeader(name);
+            return value == null || value.isEmpty() ? null : value;
+        } catch (Throwable e) {
+            // 防御性隔离：头解析故障不阻断录制装配
             return null;
         }
     }

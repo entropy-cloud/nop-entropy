@@ -4,6 +4,7 @@
 package io.nop.devtools.recorder;
 
 import io.nop.commons.functional.IAsyncFunctionInvoker;
+import io.nop.devtools.gateway.intercept.InterceptFrameEngine;
 import io.nop.graphql.core.IDataFetchingEnvironment;
 
 import java.util.LinkedHashMap;
@@ -49,7 +50,20 @@ public class RecordingOperationInvoker implements IAsyncFunctionInvoker {
             entry.put("recordingSessionId", recording.recordingSessionId());
             entry.put("spanId", spanId);
             entry.put("operation", env.getSelection() == null ? null : env.getSelection().getName());
-            entry.put("parent", env.getObjName());
+            // getObjName 默认实现强转 ASTParent，操作级 selection 在真实引擎下会 CCE——
+            // plan 2598 既有潜伏缺陷（E2E 从未断言 operation-start 未暴露），2603 Phase 2 修复
+            entry.put("parent", safeObjName(env));
+
+            // FT1.1 Phase 2：graphql 操作边界 before 帧（只读裁决；WI1 语义——
+            // modify/shortCircuit 对 before:handler 一律拒绝，CONTINUE 原样放行）。
+            // payload = 请求 args（ParsedGraphQLRequest.variables）。
+            Object args = resolveArgs(env);
+            String requestId = recording.requestId() != null ? recording.requestId() : spanId;
+            InterceptFrameEngine.Outcome outcome = RecordingServiceBoundaryCollector.interceptBoundary(
+                    recording, "before:handler", "graphql", args, null, requestId);
+            if (outcome != null)
+                entry.put("intercepted", true);
+
             recording.append(entry);
         } catch (Throwable e) {
             // 防御性隔离
@@ -78,6 +92,25 @@ public class RecordingOperationInvoker implements IAsyncFunctionInvoker {
             recording.append(entry);
         } catch (Throwable e) {
             // 防御性隔离
+        }
+    }
+
+    /** parent 字段安全提取（真实引擎操作级 selection 的 ASTParent 强转可能失败）。 */
+    private static String safeObjName(IDataFetchingEnvironment env) {
+        try {
+            return env.getObjName();
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /** before 帧载荷：请求 variables（无 parsed request 时 null，不凭空造载荷）。 */
+    private static Object resolveArgs(IDataFetchingEnvironment env) {
+        try {
+            io.nop.graphql.core.ParsedGraphQLRequest request = env.getGraphQLExecutionContext().getRequest();
+            return request == null ? null : request.getVariables();
+        } catch (Throwable e) {
+            return null;
         }
     }
 

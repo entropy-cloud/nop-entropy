@@ -1,0 +1,120 @@
+# 2604 FT2 录制载荷补全：runProxy 请求体与 http-raw body
+
+> Plan Status: active
+> Last Reviewed: 2026-12-05（独立对抗审查 R1 通过：2 Major 已修——真实容器 Proof 入 Exit Criteria、实现机制细节移出 plan；3 Minor 已顺手修）
+> Source: `ai-dev/backlog/devtools-fullstack-fusion-roadmap.md` FT2.1–FT2.3（承接 plan 2598 Phase 1 deferred ②）· 设计 `ai-dev/design/fullstack-recording-replay-design.md` §5.2
+> Related: plan 2598（completed）、plan 2603（FT1.1，独立可并行——交付文件集不相交：2603 织入 span 采集，本计划只动载荷捕获与回放 gap 登记）
+
+## Purpose
+
+补齐两类录制载荷盲区，使 `/px/*` 代理步骤可录制→回放（rpc-proxy 分派），`http-raw` 入口在能力允许时携带请求体、不允许时登记精确 captureGap——消除"请求体缺失只能靠猜"的假盲区。
+
+## Current Baseline（2026-12-04 live repo 实测）
+
+- `GraphQLWebService.runProxy`（`nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/web/GraphQLWebService.java`，`runProxy` 方法体）已把 `requestHeaders`（`setRequestHeaders`）与 `serviceName/serviceMethod`（ctx 属性 `GraphQLConstants.ATTR_RPC_SERVICE_NAME/METHOD`）写入 ctx，**但 `ApiRequest` 的 body/data 未暴露给 logger**——`RecordingGraphQLLogger` 拿不到代理请求载荷。
+- 回放器已支持 `rpc-proxy` 协议分派（`nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/replay/RecordingBundlePlayer.java:221-224` case "rpc-proxy" → `ReplayEngineAdapter.executeRpcProxy`），但录制端从未产出该协议步骤的 request body，路径实际不可达（组件存在、数据断流——典型 hollow 面，本计划接通）。
+- `RecordingBundleAssembler` 已登记 `request-body-not-captured` captureGap（`nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/export/RecordingBundleAssembler.java:145,226`）。
+- `http-raw` 入口（`RecordingHttpServerFilter`）只记 method/path/headers；回放器对 `http-raw` 拒绝并记 `http-raw-step`（blocking-for-h2）gap（同文件 replay/RecordingBundlePlayer gap 块至 :233、throw 至 :235，以实际为准），拒绝逻辑保留。
+- 请求体访问面：`IHttpServerContext.getRequestBody(): IAsyncBody`（`nop-http-api/.../server/IHttpServerContext.java:148`）。Vert.x 实现（`VertxHttpServerContext.java:411`）基于 `routingContext.request().body()` 的缓存 Future，可重复取文本；Servlet 实现是一次性流，先读必断流。**无现成 BufferingFilter 先例**（全仓 grep 无 `setRequestBody`、无 body 包装实现）。
+- recorder 依赖：nop-graphql-core、nop-rpc-api、nop-biz 等已就绪；`TestRecordingFullChainE2E` 端到端骨架可扩展。
+
+## Goals
+
+- `/px/*`（runProxy）录制步骤携带完整请求体（脱敏后）与响应体，导出协议 `rpc-proxy`，H2 回放经 `executeRpcProxy` 分派绿测（FT2.3）。
+- `http-raw` 步骤在容器支持缓冲 body（Vert.x 缓存语义）时携带请求体文本；不支持时条目仍完整、登记更精确的 `http-raw-body-not-captured` gap（含容器原因），下游处理零影响（Servlet 一次性流绝不被录制器先消费）。
+- 零开销与故障隔离纪律保持。
+
+## Non-Goals
+
+- http-raw 步骤的 H2 确定性回放（拒绝逻辑保留，只增强 gap 内容）。
+- 非 JSON 请求体（multipart/二进制）的全量捕获——按脱敏与体积上限截断登记 gap 即可。
+- 前端 WS 通道（FT4）。
+
+## Scope
+
+### In Scope
+
+- `nop-graphql-core`：`runProxy` 内最小加性变更——把代理请求 `ApiRequest`（data/_payload，脱敏前原始引用）放入 ctx 属性（新增 `GraphQLConstants.ATTR_RPC_REQUEST` 之类常量），供 `IGraphQLLogger` 观测。**Protected Area 说明**：nop-graphql-core 属框架层，本计划即 plan-first 载体；改动为加性 setAttribute，无公共接口签名变化，回归面 = nop-graphql-core + recorder 全部测试。
+- `nop-devtools-recorder`：`RecordingGraphQLLogger` 捕获代理请求体与响应（`rpc-result` 条目补 `requestBody`）；`RecordingHttpServerFilter` 能力探测式 body 捕获；`RecordingBundleAssembler` 步骤合并 rpc-proxy 协议与 body；`RecordingBundlePlayer` `http-raw` gap 增补已捕获体信息。
+- 测试：新增/扩展 recorder 测试 + 扩展 `TestRecordingFullChainE2E`。
+
+### Out Of Scope
+
+- flux 仓库；`IRecordingGatewaySpi` 协议面；nop-http-api 公共接口签名变更（若实现中发现必须加接口方法，先回写本计划并单独评估 SPI 回归面）。
+
+## Execution Plan
+
+### Phase 1 — runProxy 请求体捕获（FT2.1）
+
+Status: planned
+Targets: `nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/web/GraphQLWebService.java`、`.../io/nop/graphql/core/GraphQLConstants.java`、`nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingGraphQLLogger.java`
+
+- Item Types: `Feature`
+
+- [ ] `GraphQLConstants` 新增代理请求 ctx 属性常量；`runProxy` 在 `binder.init` 前 `setAttribute` 原始 `ApiRequest`
+- [ ] **新增 JSON 载荷脱敏 helper**（recorder 内，如 `RecordingPayloadMask`）：按敏感键规则集（password/secret/token/credential 等，与 `SENSITIVE_HEADERS` 语义同族但作用于 JSON 字段）递归掩码 Map/Json 载荷，保留字段存在性；审查确认 recorder 现无此设施（`SENSITIVE_HEADERS` 仅作用于请求头，`RecordingDaoMetricsWrapper.mask` 仅截断），本项为新建 + 独立单测
+- [ ] `RecordingGraphQLLogger.onRpcExecute` 读取该属性，经上述 helper 脱敏后写入条目 `requestBody`（序列化失败降级为 gap 登记，不中断条目）
+- [ ] `/px/*` 代理调用结果归档确认：`responseBody` 已由 plan 2598 落条目（核实 + 补断言），组装器合并为 `rpc-proxy` 协议步骤
+- [ ] 单元测试：`TestRecordingGraphQLLogger` 扩展——带 body 的 runProxy 条目含 requestBody/responseBody；无 body 属性（旧引擎）时条目完整且登记 `request-body-not-captured`
+
+Exit Criteria:
+
+- [ ] 录制含 `/px/*` 调用的流程 → 导出 bundle 含 `protocol: "rpc-proxy"` 步骤且 request/response 完整
+- [ ] 脱敏规则作用于 requestBody（构造含 password 字段的请求断言掩码）
+- [ ] nop-graphql-core 既有测试全绿（加性属性零回归）
+- [ ] No owner-doc update required（本 Phase 行为属设计 §5.2 已有契约的实现补全；Phase 2 统一收口文档）
+- [ ] `ai-dev/logs/` 条目已更新
+
+### Phase 2 — http-raw body 捕获与 gap 精化（FT2.2）+ rpc-proxy 回放 Proof（FT2.3）
+
+Status: planned
+Targets: `nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingHttpServerFilter.java`、`.../recorder/replay/RecordingBundlePlayer.java`、`.../recorder/export/RecordingBundleAssembler.java`
+
+- Item Types: `Feature` + `Proof`
+
+- [ ] `RecordingHttpServerFilter`：录制态 http-raw 入口**能力探测式**捕获请求体文本——行为语义：容器支持可重复读取的缓冲体（如 Vert.x `request().body()` 缓存 Future，上游 route 需启用 body 缓冲，运行时能力以实测为准）时读取并写入入口条目 `requestBody`（经 `RecordingPayloadMask` 脱敏、体积上限截断登记）；探测不命中（如 Servlet 一次性流）时不读取，登记 `http-raw-body-not-captured`（detail 含容器不可缓冲原因）。提供三态配置开关（默认 `auto`：能力探测；可强制 `on`/`off`；键名与探测机制在实现时定并回写 owner doc）。下游 `next.get()` 后请求处理行为零变化
+- [ ] `RecordingBundlePlayer` `http-raw` 拒绝分支：gap detail 增补该步骤是否已捕获 body（`bodyCaptured: true/false`），拒绝逻辑本身不变
+- [ ] 组装器：http-raw 步骤合并 requestBody；`request-body-not-captured` 与新 gap 语义不重复登记
+- [ ] **FT2.3 Proof**：E2E——录制含 `/px/*` 代理调用的业务流（经 `nopProxyRpcServiceInvoker`/IRpcServiceInvoker 分派）→ 导出 → H2 回放 `rpc-proxy` 步骤经 `executeRpcProxy` 分派成功且响应匹配绿测
+- [ ] 单元测试：body 捕获（可缓冲 stub / 一次性流 stub 两分支）、截断上限、回放 gap 内容断言
+
+Exit Criteria:
+
+- [ ] 可缓冲路径：http-raw 条目含脱敏 requestBody；一次性流路径：条目完整 + `http-raw-body-not-captured` 登记 + 下游业务照常成功（不可消费流红线 Proof）
+- [ ] **真实容器 Proof**（审查 Major-1）：在真实 Vert.x 容器（或现有 E2E HTTP 基建）下发起 http-raw 请求，断言 body 捕获生效且下游业务零影响——stub 两分支测试不替代本项
+- [ ] rpc-proxy 回放 E2E 绿（端到端：录制入口 → 导出 → H2 回放分派 → 匹配断言）
+- [ ] 模拟捕获器抛异常业务不受影响（故障隔离）
+- [ ] owner doc：`docs-for-ai/03-modules/nop-devtools-recorder.md` 已存在——补载荷捕获契约（含三态开关键名与探测机制的最终决定）；roadmap FT2 状态由 coordinator 收口更新
+- [ ] `ai-dev/logs/` 条目已更新
+
+## Closure Gates
+
+- [ ] 所有 Phase Exit Criteria 全部勾选
+- [ ] 无 in-scope live defect / contract drift 被降级
+- [ ] 受影响 owner docs 已同步（或明确 No owner-doc update required）
+- [ ] 独立子代理 closure-audit 完成并记录证据
+- [ ] **Anti-Hollow Check**：rpc-proxy 回放路径运行时真实可达（E2E 分派断言），无空方法体/静默跳过
+- [ ] `~/nop-ib/bin/ib-run check --paths <全部变更文件> --json` 退出码 0
+- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-devtools-recorder --severity high` 退出码 0
+- [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
+
+## Deferred But Adjudicated
+
+（无——预设不延期；执行中新发现的延期项移入本节并写 Why Not Blocking Closure。）
+
+## Non-Blocking Follow-ups
+
+- multipart/二进制 body 的结构化捕获。
+- nop-http-api 层统一的请求体缓冲原语（若后续多消费方需要）。
+
+## Closure
+
+Status Note:
+Completed:
+
+Closure Audit Evidence:
+
+- Reviewer / Agent:
+- Evidence:
+
+Follow-up:
