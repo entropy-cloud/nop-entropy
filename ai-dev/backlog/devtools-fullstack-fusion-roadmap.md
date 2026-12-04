@@ -39,12 +39,12 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 
 | # | Work Item | Status | Owner Doc | Deps |
 |---|-----------|--------|-----------|------|
-| FT3.1 | `REQUIRES_NEW` 独立事务录制：内外事务分别晋升/丢弃，回放按事务边界分组重放 | planned | plan 2598 Phase 3 deferred | — |
-| FT3.2 | 事务回滚路径 E2E：回滚后 Before-Image 不入库、expected CSV 反映净效果 | planned | — | — |
-| FT3.3 | 懒加载专项：`onPostLoad` 触发的懒加载 SQL 不重复计数、不污染 readSet | planned | — | — |
-| FT3.4 | `partial-before-image` 与序列表过滤：封存期读集缺列补全告警、`nop_sys_sequence` 等序列表从录制集排除 | planned | — | — |
-| FT3.5 | 并发干扰矩阵：同会话并发 10 请求 + 跨会话并发录制，断言 serverSeq 全局单调、无串线 | planned | — | — |
-| FT3.6 | 裸 JDBC 联动：DaoMetricsWrapper 接线后的 raw-jdbc-write/read captureGap 在含 JDBC 混用的业务流中实测 | planned | plan 2598 Phase 1 | — |
+| FT3.1 | `REQUIRES_NEW` 独立事务录制：内外事务分别晋升/丢弃，回放按事务边界分组重放 | done（plan 2605，approved-closure；暴露并修复回放分组缺失）| plan 2598 Phase 3 deferred | — |
+| FT3.2 | 事务回滚路径 E2E：回滚后 Before-Image 不入库、expected CSV 反映净效果 | done（plan 2605）| — | — |
+| FT3.3 | 懒加载专项：`onPostLoad` 触发的懒加载 SQL 不重复计数、不污染 readSet | done（plan 2605）| — | — |
+| FT3.4 | `partial-before-image` 与序列表过滤：封存期读集缺列补全告警、`nop_sys_sequence` 等序列表从录制集排除 | done（plan 2605；告警面为新实现）| — | — |
+| FT3.5 | 并发干扰矩阵：同会话并发 10 请求 + 跨会话并发录制，断言 serverSeq 全局单调、无串线 | done（plan 2605；完成序分配语义钉死）| — | — |
+| FT3.6 | 裸 JDBC 联动：DaoMetricsWrapper 接线后的 raw-jdbc-write/read captureGap 在含 JDBC 混用的业务流中实测 | done（plan 2605；gap 扩归属字段）| plan 2598 Phase 1 | — |
 
 ### FT4 — WS 实时通道与前端会话合并
 
@@ -76,7 +76,7 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 
 | 里程碑 | 内容 | 达成判据 |
 |--------|------|----------|
-| MR1（后端自洽） | FT1.1 + FT2 + FT3 | 服务边界 span 归集 + 载荷全捕获 + 并发/事务矩阵全绿；recorder 测试 ≥120 用例 |
+| MR1（后端自洽） | FT1.1 + FT2 + FT3 | **达成（2026-12-05）**：三 plan 全部 approved-closure，recorder 131 ≥120 |
 | MR2（通道贯通） | FT4 | 前端 WS 直连、实时合并、断连恢复绿测 |
 | MR3（面板呈现） | FT1.2/FT5 | 时间轴双泳道 + Why 面板延伸到后端 + Console 整合 |
 | MR4（终态） | FT6 + B1 | zip 形态 + 双向协议对账；flux B1 Cypress 实测对比可启动（本路线图不覆盖 B1） |

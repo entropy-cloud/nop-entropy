@@ -1,7 +1,7 @@
 # 2605 FT3 并发与事务专项验证矩阵（Phase 5 deferred 验证）
 
-> Plan Status: active
-> Last Reviewed: 2026-12-05（独立对抗审查 R1 通过：0 Blocker/0 Major，4 Minor 已修——字段名、MR1 判据可观测化、FT3.1 载体、owner doc 确定项）
+> Plan Status: completed
+> Last Reviewed: 2026-12-05（独立 closure audit approved-closure；执行中暴露四项实现缺陷全部 Fix）
 > Source: `ai-dev/backlog/devtools-fullstack-fusion-roadmap.md` FT3.1–FT3.6 · 设计 `ai-dev/design/fullstack-recording-replay-design.md` §5.3/§5.4
 > Related: plan 2598（completed，其 Phase 3/5 deferred 验证矩阵）；plan 2603/2604（文件集不相交，可并行）
 
@@ -98,11 +98,11 @@ Exit Criteria:
 - [x] 所有 Phase Exit Criteria 全部勾选
 - [x] 无 in-scope live defect 被降级（三项 Fix 均已落地：事务分组回放/txnId/serverSeq、partial-before-image 告警、gap 归属字段 + NPE）
 - [x] owner docs 已同步：partial-before-image 告警、rollback-step-skipped 回放语义、raw-jdbc gap 归属字段均已入 `docs-for-ai/03-modules/nop-devtools-recorder.md`
-- [ ] 独立子代理 closure-audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：验证矩阵断言的是运行时真实行为（查询 committedWriteSet/导出清单内容），非 mock 自证
+- [x] 独立子代理 closure-audit 完成并记录证据（见 Closure 节）
+- [x] **Anti-Hollow Check**：独立审计确认——六组场景断言运行时真实产物（真实 H2 事务栈/导出实体内容/真线程并发），无 mock 自证
 - [x] 模块级编译 + 测试退出码 0（recorder 131/131；nop-ib 降级说明见 12-05 日志）
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-devtools-recorder --severity high` 退出码 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` 退出码 0（0 findings；路径修正为仓相对模块路径）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
@@ -126,12 +126,20 @@ Exit Criteria:
 
 ## Closure
 
-Status Note:
-Completed:
+Status Note: FT3.1–FT3.6 六组场景全部自动化绿测（recorder 131/131，并发 3 次重复稳定），验证矩阵暴露的四项实现缺陷（事务分组回放缺失/partial-before-image 告警缺失/gap 归属字段缺失/ConcurrentHashMap null NPE）全部以 Fix 闭环。MR1 判据（recorder ≥120）达成。
+Completed: 2026-12-05
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子代理（fresh session，未参与实现），audit 于 2026-12-05 完成
 - Evidence:
+  - 事务分组回放链五环逐 file:line 确认（collector:147,162-163 → logger:82,140 → assembler:204-220 → RecordedStep:28-45 → player:103-112,229）；E2E 断言运行时真实行为（真实 H2 事务栈 + 清库重放匹配）
+  - partial-before-image（assembler:114-133）、FT3.5 并发语义诚实性（nextServerSeq 原子分配 file:line + 测试无夸大）、raw-jdbc 双侧归属（wrapper:160-168）逐项 PASS
+  - Deferred（captureGap 常量化 watch-only）独立核实成立（131 测试同字面量全绿，无漂移）
+  - 独立复跑 fresh：131/131 exit 0
+  - Anti-Hollow：无 mock 自证；scan-hollow exit 0
+  - 结论：**approved-closure**
 
 Follow-up:
+
+- captureGap 常量化（watch-only，见 Deferred 节）
