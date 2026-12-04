@@ -1,0 +1,72 @@
+package io.nop.devtools.recorder.replay;
+
+import io.nop.api.core.beans.ApiRequest;
+import io.nop.api.core.beans.ApiResponse;
+import io.nop.api.core.beans.graphql.GraphQLRequestBean;
+import io.nop.api.core.rpc.IRpcServiceInvoker;
+import io.nop.graphql.core.engine.IGraphQLEngine;
+import io.nop.graphql.core.IGraphQLExecutionContext;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * 回放期四协议执行适配器（plan 2598 Phase 4）：graphql 与 rest 经 {@link IGraphQLEngine}，
+ * rpc-proxy 经 {@link IRpcServiceInvoker}（不经 GraphQL 引擎），http-raw 由回放器显式拒绝。
+ */
+public class ReplayEngineAdapter {
+    private final IGraphQLEngine graphQLEngine;
+    private final IRpcServiceInvoker rpcInvoker;
+
+    public ReplayEngineAdapter(IGraphQLEngine graphQLEngine, IRpcServiceInvoker rpcInvoker) {
+        this.graphQLEngine = graphQLEngine;
+        this.rpcInvoker = rpcInvoker;
+    }
+
+    /** graphql / rest（/r/*、/p/*）统一经 IGraphQLEngine 回放。 */
+    public Object executeGraphqlOrRest(Map<String, Object> request) {
+        if (graphQLEngine == null)
+            return null;
+        GraphQLRequestBean bean = new GraphQLRequestBean();
+        bean.setQuery((String) request.get("query"));
+        Object operationName = request.get("operationName");
+        if (operationName instanceof String str && !str.isEmpty())
+            bean.setOperationName(str);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> variables = (Map<String, Object>) request.get("variables");
+        if (variables != null)
+            bean.setVariables(variables);
+
+        IGraphQLExecutionContext context = graphQLEngine.newGraphQLContext(bean);
+        // plan 2598 Phase 5：graphql 步骤与录制侧响应形态对齐（GraphQLResponseBean.data 才是
+        // 顶层字段名映射；executeRpc 的 ApiResponse 已解包顶层字段，模板形状不一致）
+        io.nop.api.core.beans.graphql.GraphQLResponseBean gql = graphQLEngine.executeGraphQL(context);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("data", gql == null ? null : gql.getData());
+        // 回放失败可观测：把引擎错误带出（响应模板为子集匹配，模板未声明 errors 键不影响匹配）
+        if (gql != null && gql.getErrors() != null && !gql.getErrors().isEmpty())
+            out.put("errors", gql.getErrors());
+        return out;
+    }
+
+    /** rpc-proxy（/px/*）经 IRpcServiceInvoker 回放。 */
+    public Object executeRpcProxy(Map<String, Object> request) {
+        if (rpcInvoker == null)
+            return null;
+        String serviceName = String.valueOf(request.get("serviceName"));
+        String serviceMethod = String.valueOf(request.get("serviceMethod"));
+        ApiRequest<Object> apiRequest = new ApiRequest<>();
+        apiRequest.setData(request.get("data"));
+        try {
+            ApiResponse<?> response = io.nop.api.core.util.FutureHelper.syncGet(
+                    rpcInvoker.invokeAsync(serviceName, serviceMethod, apiRequest, null));
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("status", response.getStatus());
+            out.put("code", response.getCode());
+            out.put("data", response.getData());
+            return out;
+        } catch (Exception e) {
+            throw io.nop.api.core.exceptions.NopException.adapt(e);
+        }
+    }
+}

@@ -7,6 +7,8 @@
  */
 package io.nop.biz.decorator;
 
+import io.nop.api.core.ApiConstants;
+import io.nop.api.core.recording.IRecordingCacheGuard;
 import io.nop.biz.BizConstants;
 import io.nop.commons.cache.ICache;
 import io.nop.commons.cache.ICacheProvider;
@@ -46,6 +48,12 @@ public class CacheActionDecorator implements IServiceActionDecorator {
     @Override
     public IServiceAction decorate(IServiceAction action) {
         return (request, selection, ctx) -> {
+            // plan 2598：经 ctx 属性槽查找录制缓存守卫（无则零开销短路），录制活跃时
+            // 跳过缓存读直达底层 action，保证回放确定性；缓存命中经 onActionCacheHit 观测上报
+            IRecordingCacheGuard cacheGuard = getCacheGuard(ctx);
+            if (cacheGuard != null && cacheGuard.shouldSkipActionCache())
+                return action.invoke(request, selection, ctx);
+
             Object key = getCacheKey(request, ctx);
             // key为null时无法写缓存，直接回源执行
             if (key == null)
@@ -54,12 +62,25 @@ public class CacheActionDecorator implements IServiceActionDecorator {
             ICache<Object, Object> cache = cacheProvider.getCache(cacheName);
             Object value = cache.get(key);
             // 命中缓存直接返回，不触发底层action
-            if (value != null)
+            if (value != null) {
+                if (cacheGuard != null)
+                    cacheGuard.onActionCacheHit(cacheName, key);
                 return value;
+            }
 
             Object result = action.invoke(request, selection, ctx);
             return cacheResult(cache, key, result);
         };
+    }
+
+    private IRecordingCacheGuard getCacheGuard(IServiceContext ctx) {
+        if (ctx == null)
+            return null;
+        io.nop.api.core.context.IContext context = ctx.getContext();
+        if (context == null)
+            return null;
+        Object guard = context.getAttribute(ApiConstants.ATTR_RECORDING_CACHE_GUARD);
+        return guard instanceof IRecordingCacheGuard ? (IRecordingCacheGuard) guard : null;
     }
 
     private Object cacheResult(ICache<Object, Object> cache, Object key, Object result) {

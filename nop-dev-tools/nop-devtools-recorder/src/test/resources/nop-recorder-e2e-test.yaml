@@ -1,0 +1,7 @@
+# plan 2598 Phase 5 端到端录制回放集成测试配置：开启录制器与网关，验证 IoC 装配面
+nop:
+  devtools:
+    recorder:
+      enabled: true
+    gateway:
+      enabled: true

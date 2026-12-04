@@ -1,0 +1,405 @@
+package io.nop.devtools.recorder.replay;
+
+import io.nop.api.core.beans.ApiRequest;
+import io.nop.api.core.beans.ApiResponse;
+import io.nop.api.core.context.ContextProvider;
+import io.nop.api.core.exceptions.NopException;
+import io.nop.api.core.rpc.IRpcServiceInvoker;
+import io.nop.autotest.core.util.TestClock;
+import io.nop.commons.util.FileHelper;
+import io.nop.core.lang.eval.EvalScopeImpl;
+import io.nop.core.lang.eval.IEvalScope;
+import io.nop.core.lang.json.JsonTool;
+import io.nop.autotest.bundle.FixtureBundleExporter;
+import io.nop.devtools.recorder.lineage.LineageResult;
+import io.nop.graphql.core.engine.IGraphQLEngine;
+import io.nop.match.IMatchPattern;
+import io.nop.match.MatchPatternCompileConfig;
+import io.nop.match.MatchState;
+import io.nop.match.compile.PatternMatchPatternCompiler;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_BUNDLE_CHECKSUM_MISMATCH;
+import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_MATCH_FAIL;
+import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_PROTOCOL_UNSUPPORTED;
+import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_REPLAY_ENV_MISSING;
+
+/**
+ * Mode 2 H2 确定性回放器（plan 2598 Phase 4）：
+ * 校验清单校验和 → preserve-pk 夹具装载与序列推进 → 绑定 TestClock 与会话私有
+ * {@code IEvalScope}（绝不读写静态 AutoTestVars）→ 四协议步骤分派 →
+ * {@link ReplayVarExtractor} 动态提取 → nop-match 校验响应与 expected/tables CSV。
+ */
+public class RecordingBundlePlayer implements IRecordingBundlePlayer {
+
+    /** 落库期望读取通道：宿主从真实数据库读取实体行（H2 装配由集成层提供）。 */
+    public interface ExpectedTableReader {
+        List<Map<String, Object>> readRows(String entity);
+    }
+
+    /** 序列名解析通道（plan 2598 Phase 5）：实体数值主键走平台序列时提供 seqName 映射。 */
+    public interface SequenceNameResolver {
+        /** 返回 null 表示该实体主键不走平台序列（如 DB IDENTITY），跳过游标推进。 */
+        String seqNameFor(String entity, String pkColumn);
+    }
+
+    private final PreservePkFixtureLoader fixtureLoader;
+    private final PreservePkFixtureLoader.RowSink rowSink;
+    private final IReplaySequenceManager sequenceManager;
+    private final ExpectedTableReader expectedTableReader;
+    private final ReplayEngineAdapter engineAdapter;
+    private SequenceNameResolver sequenceNameResolver;
+
+    public RecordingBundlePlayer(PreservePkFixtureLoader fixtureLoader,
+                                 PreservePkFixtureLoader.RowSink rowSink,
+                                 IReplaySequenceManager sequenceManager,
+                                 ExpectedTableReader expectedTableReader,
+                                 ReplayEngineAdapter engineAdapter) {
+        this.fixtureLoader = fixtureLoader;
+        this.rowSink = rowSink;
+        this.sequenceManager = sequenceManager;
+        this.expectedTableReader = expectedTableReader;
+        this.engineAdapter = engineAdapter;
+    }
+
+    public RecordingBundlePlayer sequenceNameResolver(SequenceNameResolver resolver) {
+        this.sequenceNameResolver = resolver;
+        return this;
+    }
+
+    @Override
+    public ReplayResult replay(File bundleDir) {
+        Map<String, Object> manifest = readManifest(bundleDir);
+        verifyChecksums(manifest, bundleDir);
+
+        bindClock(manifest);
+        ReplayResult result = new ReplayResult();
+
+        loadFixture(bundleDir, manifest, result);
+
+        LineageResult lineage = readLineage(bundleDir);
+        IEvalScope replayScope = new EvalScopeImpl(new LinkedHashMap<>());
+
+        List<File> stepFiles = listStepFiles(bundleDir);
+        for (File stepFile : stepFiles) {
+            replayStep(stepFile, lineage, replayScope, result);
+        }
+
+        verifyExpectedTables(bundleDir, manifest, lineage, replayScope, result);
+        return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> readManifest(File bundleDir) {
+        File file = new File(bundleDir, "manifest.json5");
+        return (Map<String, Object>) JsonTool.parseNonStrict(FileHelper.readText(file, null));
+    }
+
+    private void verifyChecksums(Map<String, Object> manifest, File bundleDir) {
+        Object raw = manifest.get("checksums");
+        if (!(raw instanceof Map<?, ?> checksums))
+            return;
+        for (Map.Entry<?, ?> entry : checksums.entrySet()) {
+            String relPath = String.valueOf(entry.getKey());
+            String expected = String.valueOf(entry.getValue());
+            File file = new File(bundleDir, relPath);
+            if (!file.exists())
+                throw new NopException(ERR_DEVTOOLS_RECORDER_BUNDLE_CHECKSUM_MISMATCH)
+                        .param("file", relPath);
+            String actual = FixtureBundleExporter.sha256(file);
+            if (!actual.equals(expected))
+                throw new NopException(ERR_DEVTOOLS_RECORDER_BUNDLE_CHECKSUM_MISMATCH)
+                        .param("file", relPath);
+        }
+    }
+
+    private void bindClock(Map<String, Object> manifest) {
+        Object clockAnchor = manifest.get("clockAnchor");
+        if (!(clockAnchor instanceof Map<?, ?> anchor))
+            return;
+        Object origin = ((Map<?, ?>) anchor).get("originEpochMs");
+        if (origin instanceof Number number && number.longValue() > 0)
+            TestClock.installAnchor(number.longValue());
+    }
+
+    private void loadFixture(File bundleDir, Map<String, Object> manifest, ReplayResult result) {
+        Object layersRaw = manifest.get("layers");
+        if (!(layersRaw instanceof Map<?, ?> layers) || !Boolean.TRUE.equals(((Map<?, ?>) layers).get("backendFixture")))
+            return;
+        if (rowSink == null || fixtureLoader == null)
+            throw new NopException(ERR_DEVTOOLS_RECORDER_REPLAY_ENV_MISSING).param("component", "fixtureLoader");
+
+        File fixtureDir = new File(bundleDir, "backend/fixture");
+        try {
+            PreservePkFixtureLoader.LoadResult loadResult = fixtureLoader.load(fixtureDir, rowSink);
+            if (sequenceManager != null) {
+                for (Map.Entry<String, Long> entry : loadResult.maxNumericPkByEntity.entrySet()) {
+                    String column = loadResult.numericPkColumnByEntity.get(entry.getKey());
+                    String seqName = sequenceNameResolver == null ? null
+                            : sequenceNameResolver.seqNameFor(entry.getKey(), column);
+                    if (seqName != null) {
+                        // 平台序列主键：推进 nop_sys_sequence 游标（含宿主注入的缓存失效回调）
+                        sequenceManager.advanceSequenceTo(seqName, entry.getValue() + 1);
+                    } else {
+                        sequenceManager.advanceIdentityTo(entry.getKey(), column, entry.getValue());
+                    }
+                }
+            }
+            Map<String, Object> gap = new LinkedHashMap<>();
+            gap.put("kind", "fixture-loaded");
+            gap.put("severity", "info");
+            gap.put("detail", "rows=" + loadResult.rowCount);
+            result.captureGaps().add(gap);
+        } catch (NopException e) {
+            throw e;
+        } catch (Exception e) {
+            throw NopException.adapt(e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private LineageResult readLineage(File bundleDir) {
+        File file = new File(bundleDir, "vars-lineage.json5");
+        if (!file.exists())
+            return new LineageResult();
+        Map<String, Object> payload = (Map<String, Object>) JsonTool.parseNonStrict(FileHelper.readText(file, null));
+        LineageResult lineage = new LineageResult();
+        Object producers = payload.get("producers");
+        if (producers instanceof List<?> list) {
+            for (Object item : list) {
+                Map<String, Object> map = (Map<String, Object>) item;
+                lineage.producers().add(new io.nop.devtools.recorder.lineage.LineageProducer(
+                        String.valueOf(map.get("varName")), null,
+                        toInt(map.get("stepIndex")), String.valueOf(map.get("stdDataType")),
+                        String.valueOf(map.get("sourceKind")), (String) map.get("originEntity"),
+                        (String) map.get("originCol"), (String) map.get("propName"),
+                        toInt(map.get("insertOrdinalInStep")), (String) map.get("explicitVarName")));
+                // value 不落盘回读（导出的是变量化后内容），仅保留提取定位器
+                lineage.producers().get(lineage.producers().size() - 1).responseJsonPaths()
+                        .addAll((List<String>) map.getOrDefault("responseJsonPaths", List.of()));
+            }
+        }
+        return lineage;
+    }
+
+    private List<File> listStepFiles(File bundleDir) {
+        File stepsDir = new File(bundleDir, "backend/steps");
+        if (!stepsDir.isDirectory())
+            return List.of();
+        File[] files = stepsDir.listFiles((dir, name) -> name.endsWith(".request.json5"));
+        if (files == null)
+            return List.of();
+        Arrays.sort(files);
+        return new ArrayList<>(List.of(files));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void replayStep(File stepFile, LineageResult lineage, IEvalScope replayScope, ReplayResult result) {
+        Map<String, Object> requestPayload = (Map<String, Object>) JsonTool.parseNonStrict(
+                FileHelper.readText(stepFile, null));
+        String protocol = String.valueOf(requestPayload.get("protocol"));
+        String requestId = String.valueOf(requestPayload.get("requestId"));
+        int stepIndex = deriveStepIndex(stepFile.getName());
+
+        Map<String, Object> request = (Map<String, Object>) requestPayload.get("request");
+        resolveVarMarkers(request, lineage, replayScope);
+
+        Object actualResponse;
+        switch (protocol) {
+            case "graphql":
+            case "rest":
+                actualResponse = engineAdapter == null ? null
+                        : engineAdapter.executeGraphqlOrRest(request);
+                break;
+            case "rpc-proxy":
+                actualResponse = engineAdapter == null ? null
+                        : engineAdapter.executeRpcProxy(request);
+                break;
+            case "http-raw": {
+                Map<String, Object> gap = new LinkedHashMap<>();
+                gap.put("kind", "http-raw-step");
+                gap.put("severity", "blocking-for-h2");
+                gap.put("requestId", requestId);
+                gap.put("detail", "http-raw step cannot be replayed deterministically in H2 mode");
+                result.captureGaps().add(gap);
+                throw new NopException(ERR_DEVTOOLS_RECORDER_PROTOCOL_UNSUPPORTED)
+                        .param("requestId", requestId).param("protocol", protocol);
+            }
+            default:
+                throw new NopException(ERR_DEVTOOLS_RECORDER_PROTOCOL_UNSUPPORTED)
+                        .param("requestId", requestId).param("protocol", protocol);
+        }
+        if (actualResponse == null)
+            throw new NopException(ERR_DEVTOOLS_RECORDER_REPLAY_ENV_MISSING)
+                    .param("requestId", requestId).param("protocol", protocol);
+
+        // 动态变量提取：responseJsonPaths 兜底通道（ORM 通道经宿主 IOrmInterceptor 回调注入）
+        Map<String, Object> extracted = new ReplayVarExtractor().extract(stepIndex, lineage, actualResponse);
+        for (Map.Entry<String, Object> entry : extracted.entrySet()) {
+            Object restored = new ReplayVarExtractor().restoreType(entry.getValue(),
+                    stdDataTypeOf(lineage, entry.getKey()));
+            replayScope.setLocalValue(entry.getKey(), restored);
+            result.extractedVars().put(entry.getKey(), restored);
+        }
+
+        // nop-match 响应模板校验（绑定私有 replayScope）
+        File responseFile = new File(stepFile.getParentFile(),
+                stepFile.getName().replace(".request.json5", ".response.json5"));
+        if (responseFile.exists()) {
+            Map<String, Object> responsePayload = (Map<String, Object>) JsonTool.parseNonStrict(
+                    FileHelper.readText(responseFile, null));
+            Object template = responsePayload.get("expectedResponse");
+            checkMatch(template, actualResponse, replayScope, requestId);
+        }
+
+        Map<String, Object> stepResult = new LinkedHashMap<>();
+        stepResult.put("stepIndex", stepIndex);
+        stepResult.put("requestId", requestId);
+        stepResult.put("protocol", protocol);
+        stepResult.put("matched", true);
+        result.stepResults().add(stepResult);
+    }
+
+    /** @var: 标记按 stdDataType 还原为原生值注入请求体。 */
+    private void resolveVarMarkers(Object node, LineageResult lineage, IEvalScope replayScope) {
+        if (node instanceof Map<?, ?> map) {
+            for (Map.Entry<?, ?> entry : new LinkedHashMap<>(map).entrySet()) {
+                Object value = entry.getValue();
+                if (value instanceof String str && str.startsWith("@var:")) {
+                    String varName = str.substring(5);
+                    Object resolved = replayScope.getValue(varName);
+                    if (resolved != null)
+                        ((Map<Object, Object>) node).put(entry.getKey(),
+                                new ReplayVarExtractor().restoreType(resolved,
+                                        stdDataTypeOf(lineage, varName)));
+                } else if (value instanceof Map || value instanceof List) {
+                    resolveVarMarkers(value, lineage, replayScope);
+                }
+            }
+        } else if (node instanceof List<?> list) {
+            List<Object> mutable = (List<Object>) list;
+            for (int i = 0; i < mutable.size(); i++) {
+                Object value = mutable.get(i);
+                if (value instanceof String str && str.startsWith("@var:")) {
+                    String varName = str.substring(5);
+                    Object resolved = replayScope.getValue(varName);
+                    if (resolved != null)
+                        mutable.set(i, new ReplayVarExtractor().restoreType(resolved,
+                                stdDataTypeOf(lineage, varName)));
+                } else if (value instanceof Map || value instanceof List) {
+                    resolveVarMarkers(value, lineage, replayScope);
+                }
+            }
+        }
+    }
+
+    private String stdDataTypeOf(LineageResult lineage, String varName) {
+        for (io.nop.devtools.recorder.lineage.LineageProducer producer : lineage.producers()) {
+            if (producer.varName().equals(varName))
+                return producer.stdDataType();
+        }
+        return null;
+    }
+
+    private void checkMatch(Object template, Object value, IEvalScope scope, String requestId) {
+        IMatchPattern pattern = PatternMatchPatternCompiler.INSTANCE.parseFromValue(null, template,
+                new MatchPatternCompileConfig());
+        ListValidationErrorCollectorHolder holder = new ListValidationErrorCollectorHolder();
+        MatchState state = new MatchState(value);
+        state.setScope(scope);
+        state.setErrorCollector(holder.collector);
+        state.setIgnoreNullUnknown(true);
+        // 模板子集匹配：实际响应可含模板未声明的字段
+        state.setIgnoreUnknown(true);
+        boolean matched = pattern.matchValue(state, true);
+        if (!holder.collector.getErrors().isEmpty() || !matched)
+            throw new NopException(ERR_DEVTOOLS_RECORDER_MATCH_FAIL).param("requestId", requestId)
+                    .param("errors", holder.collector.getErrors());
+    }
+
+    private void verifyExpectedTables(File bundleDir, Map<String, Object> manifest, LineageResult lineage,
+                                      IEvalScope replayScope, ReplayResult result) {
+        File tablesDir = new File(bundleDir, "backend/expected/tables");
+        if (!tablesDir.isDirectory())
+            return;
+        if (expectedTableReader == null)
+            throw new NopException(ERR_DEVTOOLS_RECORDER_REPLAY_ENV_MISSING)
+                    .param("component", "expectedTableReader");
+
+        File[] csvFiles = tablesDir.listFiles((dir, name) -> name.endsWith(".csv"));
+        if (csvFiles == null)
+            return;
+        Arrays.sort(csvFiles);
+        for (File csvFile : csvFiles) {
+            String entity = csvFile.getName().substring(0, csvFile.getName().length() - 4);
+            List<Map<String, Object>> expectedRows =
+                    io.nop.core.resource.record.csv.CsvHelper.readCsv(
+                            new io.nop.core.resource.impl.FileResource(csvFile));
+            List<Map<String, Object>> actualRows = expectedTableReader.readRows(entity);
+            for (Map<String, Object> expected : expectedRows) {
+                verifyExpectedRow(entity, expected, actualRows, replayScope);
+            }
+        }
+    }
+
+    private void verifyExpectedRow(String entity, Map<String, Object> expected,
+                                   List<Map<String, Object>> actualRows, IEvalScope replayScope) {
+        for (Map<String, Object> actual : actualRows) {
+            boolean allMatch = true;
+            for (Map.Entry<String, Object> entry : expected.entrySet()) {
+                String column = entry.getKey();
+                Object expectedValue = entry.getValue();
+                if ("_chgType".equals(column))
+                    continue;
+                if ("*".equals(expectedValue))
+                    continue;
+                if (expectedValue instanceof String str && str.startsWith("@var:")) {
+                    Object varValue = replayScope.getValue(str.substring(5));
+                    if (!io.nop.devtools.recorder.replay.ReplayVarExtractor.numericEquals(varValue,
+                            actual.get(column))) {
+                        allMatch = false;
+                        break;
+                    }
+                    continue;
+                }
+                if (!io.nop.devtools.recorder.replay.ReplayVarExtractor.numericEquals(expectedValue,
+                        actual.get(column))
+                        && !String.valueOf(expectedValue).equals(String.valueOf(actual.get(column)))) {
+                    allMatch = false;
+                    break;
+                }
+            }
+            if (allMatch)
+                return;
+        }
+        throw new NopException(ERR_DEVTOOLS_RECORDER_MATCH_FAIL)
+                .param("table", entity).param("expectedRow", expected);
+    }
+
+    private int deriveStepIndex(String fileName) {
+        try {
+            return Integer.parseInt(fileName.substring(0, 3)) - 1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    private int toInt(Object value) {
+        if (value instanceof Number number)
+            return number.intValue();
+        return 0;
+    }
+
+    /** 延迟初始化的校验错误收集器持有（避免在构造期依赖具体收集器类型）。 */
+    static final class ListValidationErrorCollectorHolder {
+        final io.nop.api.core.validate.ListValidationErrorCollector collector =
+                new io.nop.api.core.validate.ListValidationErrorCollector();
+    }
+}

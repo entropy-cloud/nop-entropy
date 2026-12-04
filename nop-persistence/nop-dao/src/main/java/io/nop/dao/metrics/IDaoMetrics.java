@@ -40,4 +40,12 @@ public interface IDaoMetrics extends ITransactionMetrics {
     Object beginBatchUpdate(String sql);
 
     void endBatchUpdate(String sql, Object meter, long batchCount, Exception error);
+
+    /**
+     * plan 2598 Phase 1：查询缓存命中观测回调（源码/二进制向后兼容的默认空实现）。
+     * JdbcTemplateImpl.executeQuery 命中查询缓存分支调用，装饰链实现可据此做
+     * ORM vs JDBC 交叉对账。缺省实现零分配快速返回。
+     */
+    default void onQueryCacheHit(SQL sql, LongRangeBean range, long rowCount) {
+    }
 }

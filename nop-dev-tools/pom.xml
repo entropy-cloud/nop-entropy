@@ -23,6 +23,7 @@
         <module>nop-xlang-debugger</module>
         <module>nop-xlang-debug-web</module>
         <module>nop-devtools-gateway</module>
+        <module>nop-devtools-recorder</module>
     </modules>
 
 </project>

@@ -39,6 +39,14 @@ public interface GraphQLConstants {
 
     String ATTR_GRAPHQL_DATE_PATTERN = "graphql:datePattern";
 
+    /**
+     * runProxy 场景下写入 IContext 属性槽的 RPC 元数据键（plan 2598 Phase 1），
+     * 供 IGraphQLLogger 在 fieldSelection/operation 为空时观测代理调用目标
+     */
+    String ATTR_RPC_SERVICE_NAME = "nop.rpc.serviceName";
+
+    String ATTR_RPC_SERVICE_METHOD = "nop.rpc.serviceMethod";
+
     String TAG_GRAPHQL_FILTER = "graphql:filter";
     String TAG_GRAPHQL_ORDER_BY = "graphql:orderBy";
 

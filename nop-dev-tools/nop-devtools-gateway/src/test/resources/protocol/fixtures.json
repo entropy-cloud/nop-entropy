@@ -8,44 +8,107 @@
         {
           "id": "req-1",
           "method": "session.attach",
-          "params": { "sessionId": "s-1", "appVersion": "1.0.0" }
+          "params": {
+            "sessionId": "s-1",
+            "appVersion": "1.0.0"
+          }
         },
-        { "id": "req-2", "method": "log.emit" }
+        {
+          "id": "req-2",
+          "method": "log.emit"
+        }
       ],
       "invalid": [
-        { "sample": { "id": "req-3" }, "reason": "missing method" },
         {
-          "sample": { "id": "req-4", "method": "log.emit", "extra": true },
+          "sample": {
+            "id": "req-3"
+          },
+          "reason": "missing method"
+        },
+        {
+          "sample": {
+            "id": "req-4",
+            "method": "log.emit",
+            "extra": true
+          },
           "reason": "additionalProperties"
         },
-        { "sample": { "method": "log.emit" }, "reason": "missing id" }
+        {
+          "sample": {
+            "method": "log.emit"
+          },
+          "reason": "missing id"
+        }
       ]
     },
     {
       "name": "rpc-response-exclusive",
       "schema": "https://nop-chaos.dev/schemas/devtools/rpc-envelope.schema.json#/definitions/rpcResponse",
       "valid": [
-        { "id": "req-1", "result": { "ok": true } },
-        { "id": "req-2", "error": { "code": "session-unknown", "message": "no such session" } }
+        {
+          "id": "req-1",
+          "result": {
+            "ok": true
+          }
+        },
+        {
+          "id": "req-2",
+          "error": {
+            "code": "session-unknown",
+            "message": "no such session"
+          }
+        }
       ],
       "invalid": [
-        { "sample": { "id": "req-3" }, "reason": "neither result nor error" },
+        {
+          "sample": {
+            "id": "req-3"
+          },
+          "reason": "neither result nor error"
+        },
         {
           "sample": {
             "id": "req-4",
-            "result": { "ok": true },
-            "error": { "code": "x", "message": "y" }
+            "result": {
+              "ok": true
+            },
+            "error": {
+              "code": "x",
+              "message": "y"
+            }
           },
           "reason": "result and error are mutually exclusive (oneOf)"
         },
-        { "sample": { "id": "req-5", "error": { "code": "x" } }, "reason": "error.message missing" }
+        {
+          "sample": {
+            "id": "req-5",
+            "error": {
+              "code": "x"
+            }
+          },
+          "reason": "error.message missing"
+        }
       ]
     },
     {
       "name": "rpc-event",
       "schema": "https://nop-chaos.dev/schemas/devtools/rpc-envelope.schema.json#/definitions/rpcEvent",
-      "valid": [{ "event": "intercept.frame", "payload": { "eventId": "e1" } }],
-      "invalid": [{ "sample": { "event": "intercept.frame" }, "reason": "missing payload" }]
+      "valid": [
+        {
+          "event": "intercept.frame",
+          "payload": {
+            "eventId": "e1"
+          }
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {
+            "event": "intercept.frame"
+          },
+          "reason": "missing payload"
+        }
+      ]
     },
     {
       "name": "method-registry-complete",
@@ -63,13 +126,25 @@
             "intercept.resolve",
             "capture.upload",
             "baseline.get",
-            "baseline.put"
+            "baseline.put",
+            "intercept.auditQuery",
+            "correlate.spansQuery",
+            "record.start",
+            "record.mark",
+            "record.status",
+            "record.stop",
+            "record.export",
+            "record.abort"
           ]
         }
       ],
       "invalid": [
         {
-          "sample": { "protocol": "devtools", "version": 1, "methods": ["session.attach"] },
+          "sample": {
+            "protocol": "devtools",
+            "version": 1,
+            "methods": ["session.attach", "intercept.auditQuery", "correlate.spansQuery"]
+          },
           "reason": "required methods missing"
         },
         {
@@ -86,7 +161,9 @@
               "capture.upload",
               "baseline.get",
               "baseline.put",
-              "unknown.method"
+              "unknown.method",
+              "intercept.auditQuery",
+              "correlate.spansQuery"
             ]
           },
           "reason": "unknown method not allowed"
@@ -104,10 +181,269 @@
               "intercept.resolve",
               "capture.upload",
               "baseline.get",
-              "baseline.put"
+              "baseline.put",
+              "intercept.auditQuery",
+              "correlate.spansQuery",
+              "record.start",
+              "record.mark",
+              "record.status",
+              "record.stop",
+              "record.export",
+              "record.abort"
             ]
           },
           "reason": "version must be 1"
+        }
+      ]
+    },
+    {
+      "name": "record-start",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordStartParams",
+      "valid": [
+        {
+          "options": {
+            "memoryBudgetBytes": 33554432,
+            "maxEntries": 5000
+          },
+          "capabilities": ["recording.v1"]
+        },
+        {}
+      ],
+      "invalid": [
+        {
+          "sample": {
+            "bogus": true
+          },
+          "reason": "additionalProperties"
+        }
+      ]
+    },
+    {
+      "name": "record-start-result",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordStartResult",
+      "valid": [
+        {
+          "recordingSessionId": "rec-1",
+          "currentSeq": 0,
+          "limits": {
+            "memoryBudgetBytes": 33554432,
+            "maxEntries": 5000
+          }
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {
+            "recordingSessionId": "rec-2",
+            "currentSeq": 0
+          },
+          "reason": "limits missing"
+        }
+      ]
+    },
+    {
+      "name": "record-mark",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordMarkParams",
+      "valid": [
+        {
+          "recordingSessionId": "rec-1",
+          "label": "checkout-start",
+          "payload": {
+            "cartSize": 3
+          }
+        },
+        {
+          "recordingSessionId": "rec-1",
+          "label": "checkout-end"
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {
+            "recordingSessionId": "rec-1"
+          },
+          "reason": "label missing"
+        }
+      ]
+    },
+    {
+      "name": "record-status",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordStatusParams",
+      "valid": [
+        {
+          "recordingSessionId": "rec-1"
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {},
+          "reason": "recordingSessionId missing"
+        }
+      ]
+    },
+    {
+      "name": "record-status-result",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordStatusResult",
+      "valid": [
+        {
+          "recordingSessionId": "rec-1",
+          "state": "ACTIVE",
+          "currentSeq": 12,
+          "entryCount": 10,
+          "droppedCount": 2,
+          "activeRequestCount": 1,
+          "limitWarning": false,
+          "truncated": false,
+          "createdAt": 1700000000000,
+          "sealedAt": 0
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {
+            "recordingSessionId": "rec-1",
+            "state": "PAUSED",
+            "currentSeq": 12,
+            "entryCount": 10,
+            "droppedCount": 2,
+            "activeRequestCount": 1,
+            "limitWarning": false,
+            "truncated": false,
+            "createdAt": 1700000000000,
+            "sealedAt": 0
+          },
+          "reason": "state enum"
+        }
+      ]
+    },
+    {
+      "name": "record-stop",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordStopParams",
+      "valid": [
+        {
+          "recordingSessionId": "rec-1"
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {},
+          "reason": "recordingSessionId missing"
+        }
+      ]
+    },
+    {
+      "name": "record-stop-result",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordStopResult",
+      "valid": [
+        {
+          "recordingSessionId": "rec-1",
+          "state": "DRAINING",
+          "currentSeq": 42,
+          "droppedCount": 0
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {
+            "recordingSessionId": "rec-1",
+            "state": "DRAINING",
+            "currentSeq": 42
+          },
+          "reason": "droppedCount missing"
+        }
+      ]
+    },
+    {
+      "name": "record-export",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordExportParams",
+      "valid": [
+        {
+          "recordingSessionId": "rec-1",
+          "options": {
+            "form": "zip"
+          }
+        },
+        {
+          "recordingSessionId": "rec-1"
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {},
+          "reason": "recordingSessionId missing"
+        }
+      ]
+    },
+    {
+      "name": "record-export-result",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordExportResult",
+      "valid": [
+        {
+          "bundleRef": "vfs:/rec/rec-1/bundle"
+        },
+        {
+          "bundleZipBase64": "AAAA"
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {},
+          "reason": "bundleRef/bundleDir/bundleZipBase64 all missing"
+        }
+      ]
+    },
+    {
+      "name": "record-abort",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordAbortParams",
+      "valid": [
+        {
+          "recordingSessionId": "rec-1",
+          "reason": "user-cancel"
+        },
+        {
+          "recordingSessionId": "rec-1"
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {
+            "reason": "user-cancel"
+          },
+          "reason": "recordingSessionId missing"
+        }
+      ]
+    },
+    {
+      "name": "record-abort-result",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordAbortResult",
+      "valid": [
+        {
+          "aborted": true
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {
+            "aborted": false
+          },
+          "reason": "aborted must be true"
+        }
+      ]
+    },
+    {
+      "name": "record-mark-result",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/recordMarkResult",
+      "valid": [
+        {
+          "marked": true
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {
+            "marked": false
+          },
+          "reason": "marked must be true"
         }
       ]
     },
@@ -121,7 +457,10 @@
           "label": "click submit",
           "status": "pending",
           "startedAt": 1700000000000,
-          "refs": { "cid": "c-1", "epoch": 3 }
+          "refs": {
+            "cid": "c-1",
+            "epoch": 3
+          }
         }
       ],
       "invalid": [
@@ -159,7 +498,9 @@
             "service": "user/query",
             "requestId": "r-1",
             "timeoutMs": 3000,
-            "args": { "id": 42 }
+            "args": {
+              "id": 42
+            }
           }
         },
         {
@@ -170,7 +511,9 @@
             "service": "user/query",
             "requestId": "r-1",
             "timeoutMs": 3000,
-            "result": { "name": "a" },
+            "result": {
+              "name": "a"
+            },
             "durationMs": 12
           }
         }
@@ -210,7 +553,10 @@
         {
           "id": "e-1",
           "method": "intercept.resolve",
-          "params": { "eventId": "e-1", "action": "continue" }
+          "params": {
+            "eventId": "e-1",
+            "action": "continue"
+          }
         },
         {
           "id": "e-2",
@@ -218,13 +564,25 @@
           "params": {
             "eventId": "e-2",
             "action": "modify",
-            "patch": [{ "op": "replace", "path": "/name", "value": "b" }]
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/name",
+                "value": "b"
+              }
+            ]
           }
         },
         {
           "id": "e-3",
           "method": "intercept.resolve",
-          "params": { "eventId": "e-3", "action": "shortCircuit", "response": { "name": "stub" } }
+          "params": {
+            "eventId": "e-3",
+            "action": "shortCircuit",
+            "response": {
+              "name": "stub"
+            }
+          }
         }
       ],
       "invalid": [
@@ -232,7 +590,10 @@
           "sample": {
             "id": "e-4",
             "method": "intercept.resolve",
-            "params": { "eventId": "e-4", "action": "rewrite" }
+            "params": {
+              "eventId": "e-4",
+              "action": "rewrite"
+            }
           },
           "reason": "action enum"
         }
@@ -252,8 +613,13 @@
           "mime": "image/webp",
           "hash": "xxh-abc",
           "createdAt": 1700000000000,
-          "refs": { "cid": "c-9", "tag": "why:disabled" },
-          "degraded": { "reasons": ["cross-origin image replaced"] }
+          "refs": {
+            "cid": "c-9",
+            "tag": "why:disabled"
+          },
+          "degraded": {
+            "reasons": ["cross-origin image replaced"]
+          }
         }
       ],
       "invalid": [
@@ -302,15 +668,36 @@
           },
           "clock": {
             "origin": 1700000000000,
-            "events": [{ "at": 0, "kind": "setTimeout", "timerId": "t1", "delayMs": 100 }]
+            "events": [
+              {
+                "at": 0,
+                "kind": "setTimeout",
+                "timerId": "t1",
+                "delayMs": 100
+              }
+            ]
           },
-          "inputs": [{ "seq": 0, "at": 0, "type": "click", "cid": "c-1", "payload": { "x": 1 } }],
+          "inputs": [
+            {
+              "seq": 0,
+              "at": 0,
+              "type": "click",
+              "cid": "c-1",
+              "payload": {
+                "x": 1
+              }
+            }
+          ],
           "envFrames": [
             {
               "requestId": "r-1",
               "channel": "fetcher",
-              "request": { "url": "/api" },
-              "response": { "ok": 1 },
+              "request": {
+                "url": "/api"
+              },
+              "response": {
+                "ok": 1
+              },
               "status": 200
             }
           ],
@@ -318,8 +705,12 @@
             {
               "step": 1,
               "epoch": 5,
-              "revisions": { "root": 12 },
-              "pathHashes": { "root.form": "h1" }
+              "revisions": {
+                "root": 12
+              },
+              "pathHashes": {
+                "root.form": "h1"
+              }
             }
           ],
           "logs": [
@@ -338,7 +729,10 @@
           "sample": {
             "version": 2,
             "meta": {},
-            "clock": { "origin": 0, "events": [] },
+            "clock": {
+              "origin": 0,
+              "events": []
+            },
             "inputs": [],
             "envFrames": [],
             "checkpoints": [],
@@ -349,11 +743,23 @@
         {
           "sample": {
             "version": 1,
-            "meta": { "startedAt": 1 },
-            "clock": { "origin": 0, "events": [] },
+            "meta": {
+              "startedAt": 1
+            },
+            "clock": {
+              "origin": 0,
+              "events": []
+            },
             "inputs": [],
             "envFrames": [],
-            "checkpoints": [{ "step": 1, "revisions": { "root": 1 } }],
+            "checkpoints": [
+              {
+                "step": 1,
+                "revisions": {
+                  "root": 1
+                }
+              }
+            ],
             "logs": []
           },
           "reason": "checkpoint missing pathHashes"
@@ -369,8 +775,16 @@
           "imageRef": "oss://bucket/baselines/fp-1-step3.webp",
           "createdAt": 1700000000000,
           "schemaFingerprint": "fp-1",
-          "viewport": { "width": 1280, "height": 800 },
-          "ignoreRegions": [{ "cid": "c-clock", "reason": "timestamp node (xui:visual-ignore)" }]
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "ignoreRegions": [
+            {
+              "cid": "c-clock",
+              "reason": "timestamp node (xui:visual-ignore)"
+            }
+          ]
         }
       ],
       "invalid": [
@@ -380,12 +794,27 @@
             "imageRef": "oss://x",
             "createdAt": 1,
             "ignoreRegions": [
-              { "cid": "c", "rect": { "x": 0, "y": 0, "width": 5, "height": -1 }, "reason": "bad" }
+              {
+                "cid": "c",
+                "rect": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 5,
+                  "height": -1
+                },
+                "reason": "bad"
+              }
             ]
           },
           "reason": "rect height must be positive"
         },
-        { "sample": { "key": "k", "createdAt": 1 }, "reason": "imageRef missing" }
+        {
+          "sample": {
+            "key": "k",
+            "createdAt": 1
+          },
+          "reason": "imageRef missing"
+        }
       ]
     }
   ]

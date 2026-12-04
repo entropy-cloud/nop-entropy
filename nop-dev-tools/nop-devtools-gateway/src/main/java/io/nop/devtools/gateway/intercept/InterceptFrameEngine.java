@@ -46,11 +46,14 @@ public class InterceptFrameEngine {
     }
 
     private final PermissionGuard permissionGuard;
+    private final InterceptAuditLog auditLog;
 
-    public InterceptFrameEngine(InterceptRegistry registry, long defaultTimeoutMs, PermissionGuard permissionGuard) {
+    public InterceptFrameEngine(InterceptRegistry registry, long defaultTimeoutMs, PermissionGuard permissionGuard,
+                                InterceptAuditLog auditLog) {
         this.registry = registry;
         this.defaultTimeoutMs = defaultTimeoutMs;
         this.permissionGuard = permissionGuard;
+        this.auditLog = auditLog;
     }
 
     public boolean hasRegistration(String service) {
@@ -66,6 +69,7 @@ public class InterceptFrameEngine {
         if (!registry.matches(service))
             return Outcome.CONTINUE;
 
+        long startedAt = System.currentTimeMillis();
         long timeoutMs = defaultTimeoutMs;
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("eventId", requestId + ":" + phase);
@@ -101,15 +105,38 @@ public class InterceptFrameEngine {
             }
             if (resolve == null) {
                 emitDegraded(session, payload);
+                auditLog.record(session.sessionId(), eventId, service, phase, "continue", "timeout-degraded",
+                        System.currentTimeMillis() - startedAt);
                 return Outcome.CONTINUE;
             }
-            return applyResolve(resolve, payloadValue);
+            Outcome outcome = applyResolve(resolve, payloadValue);
+            auditLog.record(session.sessionId(), eventId, service, phase, decisionOf(outcome), null,
+                    System.currentTimeMillis() - startedAt);
+            return outcome;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             emitDegraded(session, payload);
+            auditLog.record(session.sessionId(), eventId, service, phase, "continue", "interrupted",
+                    System.currentTimeMillis() - startedAt);
             return Outcome.CONTINUE;
         } finally {
             pendingByEventId.remove(eventId);
+        }
+    }
+
+    /** 审计日志（intercept.auditQuery 数据面）。 */
+    public InterceptAuditLog auditLog() {
+        return auditLog;
+    }
+
+    private static String decisionOf(Outcome outcome) {
+        switch (outcome) {
+            case MODIFIED:
+                return "modify";
+            case SHORT_CIRCUIT:
+                return "shortCircuit";
+            default:
+                return "continue";
         }
     }
 

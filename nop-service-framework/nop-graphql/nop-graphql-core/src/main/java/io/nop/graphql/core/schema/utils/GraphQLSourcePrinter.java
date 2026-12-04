@@ -143,13 +143,17 @@ public class GraphQLSourcePrinter extends GraphQLASTVisitor {
         if (node.getName() != null) {
             out.append(node.getName());
         }
-        if (node.getVariableDefinitions() != null) {
+        // plan 2598 Phase 5 修复：变量定义必须包裹在括号内，否则 toSource() 产物
+        // （如 mutation $a:String{...}）不符合 GraphQL 语法、无法被文档解析器回读
+        if (node.getVariableDefinitions() != null && !node.getVariableDefinitions().isEmpty()) {
+            out.append('(');
             for (int i = 0, n = node.getVariableDefinitions().size(); i < n; i++) {
                 GraphQLVariableDefinition var = node.getVariableDefinitions().get(i);
                 visit(var);
                 if (i != n - 1)
                     out.append(", ");
             }
+            out.append(')');
         }
 
         visitChildren(node.getDirectives());

@@ -44,6 +44,14 @@ public class ContextHttpServerFilter implements IHttpServerFilter {
         context.setContext(ctx);
         initContext(ctx, context);
 
+        // plan 2598：解析/生成的 traceId 必须在 next.get() 之前回写响应头，
+        // 保证同步异常路径下客户端仍能取到 nop-trace
+        context.setResponseHeader(ApiConstants.HEADER_TRACE, ctx.getTraceId());
+
+        // plan 2598：同步阶段保存/恢复原线程 MDC 值，防线程池复用串扰
+        // （原实现 finally 无条件 remove，会清掉线程池复用前遗留的 MDC 值；
+        //  且异步路径 whenComplete 在其他线程执行时也不应被此 finally 提前清除）
+        String prevTraceMdc = MDC.get(ApiConstants.MDC_NOP_TRACE);
         MDC.put(ApiConstants.MDC_NOP_TRACE, ctx.getTraceId());
         try {
             CompletionStage<Void> ret = next.get();
@@ -55,7 +63,10 @@ public class ContextHttpServerFilter implements IHttpServerFilter {
             ctx.close();
             throw e;
         } finally {
-            MDC.remove(ApiConstants.MDC_NOP_TRACE);
+            if (prevTraceMdc == null)
+                MDC.remove(ApiConstants.MDC_NOP_TRACE);
+            else
+                MDC.put(ApiConstants.MDC_NOP_TRACE, prevTraceMdc);
         }
     }
 

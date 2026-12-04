@@ -1,0 +1,41 @@
+# nop-devtools-recorder — 全栈语义级录制与分层回放（plan 2598）
+
+> owner doc · canonical for `nop-dev-tools/nop-devtools-recorder`
+> 关联设计：全栈录制回放设计基线与控制面协议 owner 见 ai-dev 设计区（fullstack-recording-replay-design、nop-devtools-gateway design）
+
+## 功能概览
+
+零侵入的全栈语义级录制与 Mode 2 确定性回放：从 DevTools WS 控制面 `record.start` 起，经 HTTP filter / GraphQL 操作帧 / 事务感知 ORM 收集 / SQL 轨迹三层采集，封存会话后导出三层 Recording Bundle（manifest + vars-lineage + backend steps/expected/fixture），并由独立回放器在干净 H2 上零手改确定性重放。
+
+- **会话状态机**：`RecordingState`（ACTIVE/DRAINING/SEALED/EXPORTED/ABORTED/EXPIRED）+ `LiveRecordingSession`（会话内单调 `serverSeq`、内存/条目配额 80% 告警 / 100% 自动封存、drain 收敛、定时回收）
+- **三层采集**（全部防御性隔离，录制故障绝不中断业务；`nop.devtools.recorder.enabled` 默认 false，关闭时零装配零开销）：
+  - `RecordingHttpServerFilter`（`order()=NORMAL_PRIORITY-50`）：防伪造会话头（必须存在 + owner 归属核验）、`RecordingContext` 属性槽附着/清理、入口序 `nop-id` 回写、请求头脱敏
+  - `RecordingOperationInvoker`：经 `biz-defaults.beans.xml` `nopGraphQLOperationInvoker` 可选槽位织入的 GraphQL 语义操作帧
+  - `RecordingGraphQLLogger`：经 `GraphQLWebService` 多播 `IGraphQLLogger` 扇出自动调用；捕获 `requestQuery`（document.toSource()）/`requestVariables`/`responseBody`，完成序 `nop-server-seq` 回写
+- **事务感知 ORM 收集**（`RecordingOrmCollector`，经 orm-defaults 既有 `ioc:collect-beans by-type=IOrmInterceptor` 自动注册）：Before-Image（非脏列 putIfAbsent）+ After-Image 快照、COMMIT 晋升 / ROLLBACK 丢弃 / `txn-before-commit-failed` 清理 / pending 无事务 `txn-missing` 丢弃、update→delete 净抵消、只读行 `orm-read` 条目（readSet 来源）
+- **SQL 轨迹**（`RecordingDaoMetricsWrapper`，`ioc:allow-override` 覆盖 dao-defaults `nopDaoMetricsChain`）+ ORM vs JDBC 旁路盲区对账（`raw-jdbc-write/read` captureGap）+ `RecordingVarCollector`（委托全局 VarCollector 按上下文隔离）
+- **离线血缘变量化**（`RecordingLineageResolver` 三步算法 + `LineageValueGuard` 泛值/歧义护栏）与因果 DAG（`CausalityDagBuilder`）
+- **导出器**（`RecordingBundleExporter`，dir 形态；zip-base64 显式 unsupported）：manifest.json5（checksums/captureGaps/redactionProof）+ vars-lineage.json5 + causality.json + backend/steps + backend/expected/tables CSV + FixtureBundle 兼容夹具（`FixtureBundleSensitiveRules` fail-closed 脱敏）
+- **回放器**（`RecordingBundlePlayer`，Mode 2）：checksums 校验 → preserve-pk 装载（`PreservePkFixtureLoader` + 宿主 RowSink；在会话内新建的行不进夹具）→ 序列游标推进（H2 IDENTITY RESTART / nop_sys_sequence + `SysSequenceGenerator::clearCache` 失效回调）→ TestClock + 会话私有 EvalScope → 四协议分派（graphql/rest→IGraphQLEngine、rpc-proxy→IRpcServiceInvoker、http-raw 显式拒绝）→ `ReplayVarExtractor` 变量再生 + nop-match 响应模板与 expected CSV 校验（期望行按"同行最后一次写"的净效果合并）
+
+## 装配与配置
+
+- 自动装配入口：VFS autoconfig 目录下的 nop-devtools-recorder.beans（指向 recorder-defaults beans XML）；全部 bean 由 `nop.devtools.recorder.enabled` 门控。
+- 控制面：`nop.devtools.gateway.enabled=true` 时 `DevToolsGatewayConfig` 初始化从 IoC 按类型发现 `IRecordingGatewaySpi`/`ICaptureMediaStoreSpi`（Phase 5 补缺接线）并挂接 `record.*` 六方法。
+- 装配环注意：`nopRecordingOrmCollector` 对 `nopTransactionTemplate` 使用 `ioc:lazy-property`（orm-defaults collect-beans 在 session factory 装配期收集拦截器，构造期 ref 会形成自等待环，与 `nopDefaultTransactionListener` 同款处理）。
+- 配置项见 `NopRecorderConfigs`（`nop.devtools.recorder.*`：内存预算、条目上限、会话数上限、drain/sealed 超时等）。
+
+## 端到端闭环测试（回归锚点）
+
+`src/test/java/io/nop/devtools/recorder/TestRecordingFullChainE2E`（`@NopTestConfig` 真实 IoC + H2）：IoC 装配面断言 → WS `session.attach(capabilities)`/`record.start` → 经真实 `RecordingHttpServerFilter` + `GraphQLWebService` 管道（多播 logger）执行预置行读取 + 主表序列 PK 插入 + 子表外键插入 + 查询 + 更新五步 → 条目断言（载荷/前后镜像/SQL 轨迹/serverSeq 单调）→ `record.stop`/`record.export`（bundle 结构 + checksums + 血缘变量化）→ 清空业务表 + 序列游标回拨后 `IRecordingBundlePlayer.replay` 零手改通过（预置行 preserve-pk、回放再生主键与子表外键动态对齐、序列游标越过预置 PK）。
+
+## 已知边界（诚实登记）
+
+- WS 网络传输层与前端 DevSession 合并：控制面协议由 `nop-devtools-gateway` 测试覆盖，e2e 经 `DevToolsGatewayHandler` 直驱同一 handler 代码路径；`record.export` 的 zip-base64 形态与 `capture.upload(kind="session")` 前端载荷合并未实现（显式 fail-fast / deferred）。
+- `http-raw` 协议步骤无法离线确定性回放（显式 `blocking-for-h2` captureGap）；runProxy 请求体与 http-raw body 未捕获（`captureGap` 登记）。
+- 平台序列游标实体（`NopSysSequence`）的取号推进为再生性状态，装配器排除出期望/夹具层，由回放序列管理器推进。
+
+## 相关文档
+
+- 承载计划与设计基线：见 ai-dev 计划/设计区（plan 2598 与 fullstack-recording-replay-design，docs-for-ai 边界规则不直链）
+- 控制面协议与网关装配：见 ai-dev 设计区 nop-devtools-gateway design 与 `02-core-guides/debugging-and-diagnostics.md`

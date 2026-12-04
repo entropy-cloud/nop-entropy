@@ -229,8 +229,17 @@ public class ApiHeaders {
         message.setHeader(ApiConstants.HEADER_TRACE, value);
     }
 
-    public static String getTrace(ApiMessage message, String value) {
+    public static String getTrace(ApiMessage message) {
         return getStringHeader(message.getHeaders(), ApiConstants.HEADER_TRACE);
+    }
+
+    /**
+     * @param value 历史遗留冗余参数，从未被使用。保留仅为源码向后兼容，
+     *              新代码请使用 {@link #getTrace(ApiMessage)}。
+     */
+    @Deprecated
+    public static String getTrace(ApiMessage message, String value) {
+        return getTrace(message);
     }
 
     public static String getHost(ApiMessage message) {

@@ -7,6 +7,7 @@
  */
 package io.nop.api.core.context;
 
+import io.nop.api.core.ApiConstants;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.util.FutureHelper;
 import io.nop.api.core.util.Guard;
@@ -297,5 +298,9 @@ public class ContextProvider {
         ctx.setUserRefNo(baseCtx.getUserRefNo());
         if (copyRcpHeaders)
             ctx.setPropagateRpcHeaders(baseCtx.getPropagateRpcHeaders());
+        // plan 2598：延续语义级录制属性槽（零反向依赖，仅常量键拷贝）
+        Object recordingContext = baseCtx.getAttribute(ApiConstants.ATTR_RECORDING_CONTEXT);
+        if (recordingContext != null)
+            ctx.setAttribute(ApiConstants.ATTR_RECORDING_CONTEXT, recordingContext);
     }
 }

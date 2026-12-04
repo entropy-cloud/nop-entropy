@@ -72,5 +72,11 @@ public class ContextBinder {
         if (timeout > 0) {
             context.setCallExpireTime(CoreMetrics.currentTimeMillis() + timeout);
         }
+
+        // plan 2598：复制 nop-trace 到 IContext.traceId，闭合 RPC 入口 trace 断层
+        String traceId = ApiHeaders.getTrace(request);
+        if (traceId != null && !traceId.isEmpty()) {
+            context.setTraceId(traceId);
+        }
     }
 }

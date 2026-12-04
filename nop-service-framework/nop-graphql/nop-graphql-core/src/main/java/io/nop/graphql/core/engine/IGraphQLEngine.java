@@ -82,6 +82,10 @@ public interface IGraphQLEngine {
     default IGraphQLExecutionContext newGraphQLContextForParsedRequest(ParsedGraphQLRequest request, IServiceContext ctx) {
         IGraphQLExecutionContext context = newGraphQLContextFromContext(ctx);
         initGraphQLContext(context, request);
+        // plan 2598 Phase 5 补缺：graphql 入口此前只设置 operation/fieldSelection，
+        // ParsedGraphQLRequest 未挂到 context（rpc 入口已 setRequest）——
+        // IGraphQLLogger（RecordingGraphQLLogger 载荷捕获）等观测点读不到请求载荷
+        context.setRequest(request);
         return context;
     }
 

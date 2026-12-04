@@ -140,6 +140,27 @@
       "items": {
         "$ref": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/devLogEntry"
       }
+    },
+    "eventAnchors": {
+      "type": "array",
+      "description": "WT2 kernel event boundary anchors (one per kernel event arriving while armed); optional for v1 compatibility with pre-WT2 sessions",
+      "items": {
+        "type": "object",
+        "required": ["seq", "at", "kind", "summary", "kernelEventId"],
+        "additionalProperties": false,
+        "properties": {
+          "seq": { "type": "number" },
+          "at": { "type": "number" },
+          "kind": { "type": "string" },
+          "summary": { "type": "string" },
+          "kernelEventId": { "type": "number" },
+          "parentEventId": { "type": "number" },
+          "nodeId": { "type": "string" },
+          "actionType": { "type": "string" },
+          "rendererType": { "type": "string" },
+          "path": { "type": "string" }
+        }
+      }
     }
   }
 }

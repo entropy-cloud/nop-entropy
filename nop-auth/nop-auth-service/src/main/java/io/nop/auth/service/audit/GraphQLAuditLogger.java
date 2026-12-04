@@ -19,6 +19,7 @@ import io.nop.api.core.time.CoreMetrics;
 import io.nop.commons.util.StringHelper;
 import io.nop.core.exceptions.ErrorMessageManager;
 import io.nop.core.i18n.I18nMessageManager;
+import io.nop.graphql.core.GraphQLConstants;
 import io.nop.graphql.core.IGraphQLExecutionContext;
 import io.nop.graphql.core.IGraphQLLogger;
 import io.nop.graphql.core.ast.GraphQLFieldDefinition;
@@ -69,7 +70,10 @@ public class GraphQLAuditLogger implements IGraphQLLogger {
     }
 
     private boolean shouldAudit(IGraphQLExecutionContext context) {
+        // plan 2598：runProxy 场景下 operation/fieldSelection 均可能为 null，防御空指针
         GraphQLOperation operation = context.getOperation();
+        if (operation == null)
+            return false;
         GraphQLSelectionSet selectionSet = operation.getSelectionSet();
         if (selectionSet == null || selectionSet.isEmpty())
             return false;
@@ -140,6 +144,15 @@ public class GraphQLAuditLogger implements IGraphQLLogger {
         StringBuilder sb = new StringBuilder();
 
         FieldSelectionBean selection = context.getFieldSelection();
+        // plan 2598：runProxy 场景下 fieldSelection 为 null，回退到 RPC 元数据属性槽
+        if (selection == null) {
+            Object serviceName = context.getContext().getAttribute(GraphQLConstants.ATTR_RPC_SERVICE_NAME);
+            Object serviceMethod = context.getContext().getAttribute(GraphQLConstants.ATTR_RPC_SERVICE_METHOD);
+            if (serviceName != null)
+                return StringHelper.isEmpty(serviceMethod == null ? null : serviceMethod.toString())
+                        ? serviceName.toString() : serviceName + "/" + serviceMethod;
+            return "-";
+        }
         for (String field : selection.getFields().keySet()) {
             if (sb.length() > 0)
                 sb.append('|');
@@ -153,7 +166,12 @@ public class GraphQLAuditLogger implements IGraphQLLogger {
         StringBuilder sb = new StringBuilder();
         Set<String> names = new HashSet<>();
 
-        for (GraphQLSelection selection : context.getOperation().getSelectionSet().getSelections()) {
+        // plan 2598：runProxy 场景下 operation 为 null，无字段描述可解析
+        GraphQLOperation operation = context.getOperation();
+        if (operation == null || operation.getSelectionSet() == null)
+            return "";
+
+        for (GraphQLSelection selection : operation.getSelectionSet().getSelections()) {
             if (selection instanceof GraphQLFieldSelection) {
                 GraphQLFieldDefinition field = ((GraphQLFieldSelection) selection).getFieldDefinition();
                 if (names.add(field.getOperationName())) {

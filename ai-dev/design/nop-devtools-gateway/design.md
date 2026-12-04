@@ -27,9 +27,64 @@
 - 引擎触发面 `onServiceBoundary` 由服务边界织入层（successor WI）调用；WI1 由测试直驱端到端验证。
 - JSON Patch 支持 replace/add/remove 最小子集；其余 op 显式 `nop.err.devtools.intercept-patch-invalid`。
 
-## 方法承载现状
+## 方法承载现状（2026-12-04 更新：11/11 全部实现）
 
-M0 九方法：session.attach/detach/heartbeat、log.emit、intercept.register/resolve 已实现；capture.upload / baseline.get/put 返回 `nop.err.devtools.method-not-implemented` 显式失败（后续 WI 归档/基线库落地时承接）。
+| 方法 | 状态 | 说明 |
+|---|---|---|
+| session.attach / detach / heartbeat | 已实现 | WI1 |
+| log.emit | 已实现 | WI1（环形缓冲 + 丢弃计数） |
+| intercept.register / resolve | 已实现 | WI1（拦截帧引擎） |
+| capture.upload | **已实现** | WI2：base64 解码后落 VFS，mediaId = 内容 SHA-256（天然去重） |
+| baseline.get / put | **已实现** | WI2：经 VFS 读写，写入落 `nop.core.resource.dir-override-vfs` |
+| correlate.spansQuery | **已实现** | WI3：后端 span 关联表（按 interactionId 有界保留 + droppedSpanCount） |
+| intercept.auditQuery | **已实现** | WI3：拦截判定审计日志（有界环形 + droppedAuditCount） |
+
+### VFS 承载纪律（WI2）
+
+所有模型与媒体文件一律经 VFS 解析，不落 classpath 源码树：
+
+- **读**：`VirtualFileSystem.instance().getResource(path)` 解析（自动获得 delta 覆盖与外部覆盖目录优先）。
+- **写**：落 VFS Base 层最高优先级覆盖目录 `nop.core.resource.dir-override-vfs`；未配置时
+  `nop.err.devtools.store-disabled` 显式失败（不静默写源码树）。
+- **强类型模型**：`devtools-baseline` 模型类型由 `DevToolsModelInitializer` 注册到
+  `ResourceComponentManager`（xdef = `_vfs/nop/schema/devtools/baseline.xdef`），需要 xdef 校验与
+  缓存/delta 定制的调用方走 `loadComponentModel(path)`；`baseline.get/put` 的默认路径直接读写
+  契约 JSON，保持与原样写入同构。
+- **目录**：`/nop/devtools/baseline/{escaped-key}.devtools-baseline.json`、
+  `/nop/devtools/media/{sha256}.{ext}`。key 与文件名段经 `escapeKey` 转义（仅放行字母数字与
+  `-`），杜绝 `..` 路径穿越。
+
+### 窄 SPI 与能力协商（Phase 2 补齐）
+
+- `IRecordingGatewaySpi`：`start`/`mark`/`status`/`stop`/`export`/`abort`/`onSessionEnded`。
+  未装配时 `record.*` 一律 `nop.err.devtools.method-not-implemented`——禁止静默成功。
+- `ICaptureMediaStoreSpi`：录制侧媒体归档（`kind="session"` 等），未装配时显式失败。
+- **能力协商**：`session.attach` 响应含 `capabilities`；仅在装配录制 SPI **且**会话实际持有
+  `devtools:record` 时回显 `recording.v1`，否则空列表（不声称支持）。
+- **权限位**：新增 `devtools:record`（录制控制面）与 `devtools:record:cross-user`（跨用户查看/导出）。
+- **连接终结回调**：`detach` 与租约超期两条路径都回调 `onSessionEnded(sessionId, reason)`，
+  实现侧据此中止孤儿录制会话；SPI 抛错不影响会话清理（录制故障绝不中断业务）。
+
+### 开发态 CORS（Phase 2 补齐）
+
+`DevToolsCorsFilter`（容器无关 `IHttpServerFilter`），全仓此前无任何 CORS 设施，本过滤器即唯一来源：
+
+- 双开关：`nop.devtools.cors.enabled`（默认 false）+ `nop.devtools.cors.allowed-origins`（逗号分隔白名单）。
+- `order()` = `NORMAL_PRIORITY - 50`，紧跟 `AuthHttpServerFilter`（`NORMAL_PRIORITY - 100`）。
+- Origin 精确命中白名单才回显，**不支持 `*`**，永不与 credentials 组合放开；`OPTIONS` 预检直接 204。
+- `Access-Control-Allow-Headers` 放行 `nop-trace,nop-id,nop-record-session,nop-interaction-id,nop-client-seq`；
+  `Access-Control-Expose-Headers` 设为 `nop-trace,nop-id,nop-server-seq`。
+
+### 宿主端点（WI4）
+
+`/ws/devtools-gateway` 由宿主模块提供薄壳，复用各自既有 jakarta WS 机制：
+
+- Spring：`nop-spring-web-starter` `DevToolsGatewayWebSocketEndpoint`，
+  `@ConditionalOnProperty("nop.devtools.gateway.enabled"=true)`。
+- Quarkus：`nop-quarkus-web` 同名端点，容器扫描态恒注册，`onOpen` 内 runtime 为 null 即关闭。
+
+网关核心（`nop-devtools-gateway`）保持**零容器依赖**：端点只做 `IWebSocketSession` 适配与
+生命周期转发，业务全在 `DevToolsGatewayHandler`。
 
 ## 配置
 
@@ -39,3 +94,16 @@ M0 九方法：session.attach/detach/heartbeat、log.emit、intercept.register/r
 | `nop.devtools.gateway.lease-ttl-ms` | 30000 | 会话租约 TTL；超期清扫 + forceDetach |
 | `nop.devtools.gateway.log-capacity` | 1000 | 每会话 log 环形缓冲容量；超限丢弃最早并累计丢弃计数 |
 | `nop.devtools.gateway.intercept-default-timeout-ms` | 3000 | 拦截帧默认超时 |
+
+## 装配与生命周期（2026-12-04 修复项）
+
+- **初始化顺序**：`DevToolsGatewayConfig.order()` = `INITIALIZER_PRIORITY_IOC + 1`。此前为 `0`，
+  早于 IoC 容器初始化，导致 `BeanContainer.isInitialized()` 恒 false、鉴权器恒 null、
+  `session.attach` 永远 `ERR_DEVTOOLS_NO_AUTH`。
+- **租约清扫**：`DevToolsSessionManager` 持有守护线程定时器（周期 = TTL/4，下限 100ms）；
+  **所有摘除路径**（惰性 attach/require 与定时器）统一经 `sweepExpiredAndNotify()`，把本次
+  实际摘除的会话列表交给 runtime 推送 `session.forceDetach`。此前惰性清扫只摘除不通知，
+  宽限到期的回调会丢失。
+- **协议快照**：`src/main/resources/protocol/*.schema.json` 为运行期加载源（此前仅存在于
+  `src/test/resources`，宿主运行期必抛 NPE）；`src/test/resources` 保留同一份快照供符合性测试，
+  两者与 nop-chaos-flux 上游 canonical 逐文件一致。

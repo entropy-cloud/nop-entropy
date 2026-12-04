@@ -7,8 +7,12 @@ import io.nop.api.core.auth.IActionAuthChecker;
 import io.nop.api.core.auth.IUserContextExtractor;
 import io.nop.api.core.ioc.BeanContainer;
 import io.nop.core.initialize.ICoreInitializer;
+import io.nop.devtools.gateway.spi.ICaptureMediaStoreSpi;
+import io.nop.devtools.gateway.spi.IRecordingGatewaySpi;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import static io.nop.core.CoreConstants.INITIALIZER_PRIORITY_IOC;
 
 import static io.nop.devtools.gateway.ws.DevToolsGatewayConfigs.CFG_DEVTOOLS_GATEWAY_ENABLED;
 import static io.nop.devtools.gateway.ws.DevToolsGatewayConfigs.CFG_DEVTOOLS_GATEWAY_INTERCEPT_TIMEOUT_MS;
@@ -33,7 +37,10 @@ public class DevToolsGatewayConfig implements ICoreInitializer {
 
     @Override
     public int order() {
-        return 0;
+        // 必须晚于 IoC 容器初始化（INITIALIZER_PRIORITY_IOC = 4900）：order 为 0 时
+        // BeanContainer.isInitialized() 恒为 false，extractor/checker 恒为 null，
+        // session.attach 永远 ERR_DEVTOOLS_NO_AUTH（plan 2598 baseline 缺口）。
+        return INITIALIZER_PRIORITY_IOC + 1;
     }
 
     @Override
@@ -51,6 +58,19 @@ public class DevToolsGatewayConfig implements ICoreInitializer {
         runtime = new DevToolsGatewayRuntime(extractor, checker,
                 CFG_DEVTOOLS_GATEWAY_LEASE_TTL_MS.get(), CFG_DEVTOOLS_GATEWAY_LOG_CAPACITY.get(),
                 CFG_DEVTOOLS_GATEWAY_INTERCEPT_TIMEOUT_MS.get());
+        // plan 2598 Phase 5 接线验证补缺：从 IoC 按类型发现可选录制/媒体 SPI——
+        // recorder 模块装配的 RecordingGatewaySpi 此前不会被 runtime 自动拾取，
+        // 容器化装配下 record.* 恒 method-not-implemented
+        if (BeanContainer.isInitialized()) {
+            IRecordingGatewaySpi recordingSpi = BeanContainer.instance()
+                    .tryGetBeanByType(IRecordingGatewaySpi.class);
+            if (recordingSpi != null)
+                runtime.setRecordingSpi(recordingSpi);
+            ICaptureMediaStoreSpi mediaStoreSpi = BeanContainer.instance()
+                    .tryGetBeanByType(ICaptureMediaStoreSpi.class);
+            if (mediaStoreSpi != null)
+                runtime.setMediaStoreSpi(mediaStoreSpi);
+        }
         DevToolsGatewayRuntime.installSingleton(runtime);
         LOG.info("nop.devtools.gateway.initialized:leaseTtl={},logCapacity={},interceptTimeout={}",
                 CFG_DEVTOOLS_GATEWAY_LEASE_TTL_MS.get(), CFG_DEVTOOLS_GATEWAY_LOG_CAPACITY.get(),
@@ -63,6 +83,7 @@ public class DevToolsGatewayConfig implements ICoreInitializer {
             for (DevToolsSession session : runtime.sessionManager().snapshot().values()) {
                 runtime.dropSession(session.sessionId());
             }
+            runtime.shutdown();
         }
         DevToolsGatewayRuntime.installSingleton(null);
     }

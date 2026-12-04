@@ -27,6 +27,9 @@
             <list ioc:exclude-null="true">
                 <ref bean="nopGraphQLAuditOperationInvoker"/>
                 <ref bean="nopGraphQLTransactionOperationInvoker" ioc:optional="true"/>
+                <!-- plan 2598 Phase 3：录制采集器可选槽位（nop.devtools.recorder.enabled 门控，
+                     未启用时 bean 不存在，optional ref 解析为 null 被 exclude-null 剔除） -->
+                <ref bean="nopRecordingOperationInvoker" ioc:optional="true"/>
             </list>
         </constructor-arg>
     </bean>

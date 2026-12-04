@@ -1,0 +1,44 @@
+/**
+ * Copyright (c) 2017-2026 Nop Platform. All rights reserved.
+ */
+package io.nop.devtools.recorder;
+
+import io.nop.api.core.annotations.core.Description;
+import io.nop.api.core.annotations.core.Locale;
+import io.nop.api.core.config.IConfigReference;
+import io.nop.api.core.util.SourceLocation;
+
+import static io.nop.api.core.config.AppConfig.varRef;
+
+/**
+ * 录制器配置（plan 2598 §8.3）。全部默认关闭——录制是显式开启的诊断能力，
+ * 未开启时采集点零开销短路（{@code activeSessionCount == 0}）。
+ */
+@Locale("zh-CN")
+public interface NopRecorderConfigs {
+    SourceLocation s_loc = SourceLocation.fromClass(NopRecorderConfigs.class);
+
+    @Description("是否启用全栈录制（默认关闭）")
+    IConfigReference<Boolean> CFG_RECORDER_ENABLED = varRef(s_loc, "nop.devtools.recorder.enabled", Boolean.class,
+            false);
+
+    @Description("单次录制的内存预算（字节）。达到 80% 发出 limit-warning，100% 自动封存并标记 truncated")
+    IConfigReference<Long> CFG_RECORDER_MEMORY_BUDGET_BYTES = varRef(s_loc,
+            "nop.devtools.recorder.memory-budget-bytes", Long.class, 64L * 1024 * 1024);
+
+    @Description("停止录制时在途请求的收敛等待（毫秒），超期强制封存")
+    IConfigReference<Long> CFG_RECORDER_DRAIN_TIMEOUT_MS = varRef(s_loc,
+            "nop.devtools.recorder.drain-timeout-ms", Long.class, 5_000L);
+
+    @Description("封存后会话的保留时长（毫秒），超期由定时回收释放内存")
+    IConfigReference<Long> CFG_RECORDER_SEALED_RETENTION_MS = varRef(s_loc,
+            "nop.devtools.recorder.sealed-retention-ms", Long.class, 30L * 60 * 1000);
+
+    @Description("同时进行中的录制会话上限")
+    IConfigReference<Integer> CFG_RECORDER_MAX_ACTIVE_SESSIONS = varRef(s_loc,
+            "nop.devtools.recorder.max-active-sessions", Integer.class, 8);
+
+    @Description("单会话保留的事件/步骤条目上限，超限丢弃最早并累计 droppedCount")
+    IConfigReference<Integer> CFG_RECORDER_MAX_ENTRIES = varRef(s_loc,
+            "nop.devtools.recorder.max-entries", Integer.class, 10_000);
+}

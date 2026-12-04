@@ -1,0 +1,153 @@
+/**
+ * Copyright (c) 2017-2026 Nop Platform. All rights reserved.
+ */
+package io.nop.devtools.recorder;
+
+import io.nop.api.core.beans.ApiResponse;
+import io.nop.api.core.context.IContext;
+import io.nop.api.core.json.JSON;
+import io.nop.graphql.core.IGraphQLExecutionContext;
+import io.nop.graphql.core.IGraphQLLogger;
+import io.nop.graphql.core.ast.GraphQLDocument;
+import io.nop.graphql.core.ParsedGraphQLRequest;
+import io.nop.graphql.core.ast.GraphQLDocument;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import static io.nop.devtools.recorder.RecordingConstants.ATTR_RECORDING_CONTEXT;
+import static io.nop.devtools.recorder.RecordingConstants.HEADER_NOP_SERVER_SEQ;
+
+/**
+ * GraphQL 完成语采集器（plan 2598 Phase 3）：从 {@code context.getServiceContext().getContext()}
+ * 读取录制属性槽，按入口分别经 {@code IServiceContext.setResponseHeader} 或
+ * {@code ApiResponse.setHeader} 写回完成序 {@code nop-server-seq}，并归档外层
+ * {@code ApiResponse} / {@code GraphQLResponseBean}。
+ *
+ * <p><b>装配状态（deferred，诚实标注）</b>：本类当前<b>未注册为 IoC bean</b>。
+ * 现网 {@code GraphQLWebService} 仅做单 Bean 查找 {@code tryGetBeanByType(IGraphQLLogger.class)}
+ * （nop-graphql-core web/GraphQLWebService.java:64-66），且 nop-ioc 对同类型双 Bean
+ * 无 primary 时抛 {@code ERR_IOC_MULTIPLE_BEAN_WITH_TYPE}——直接注册会与
+ * nop-auth-service 的 GraphQLAuditLogger 冲突甚至破坏容器启动。多播改造属 plan 2598
+ * Phase 1 未勾选项（GraphQLWebService 多 IGraphQLLogger 扇出），待 Phase 1 落地后
+ * 再接线装配。类与单测先就绪（见 TestRecordingGraphQLLogger）。
+ *
+ * <p>防御性隔离：采集点任何故障只静默丢弃，不影响响应。
+ */
+public class RecordingGraphQLLogger implements IGraphQLLogger {
+    private final RecordingSessionManager sessionManager;
+
+    public RecordingGraphQLLogger(RecordingSessionManager sessionManager) {
+        this.sessionManager = sessionManager;
+    }
+
+    @Override
+    public void onRpcExecute(IGraphQLExecutionContext context, long beginTime,
+                             ApiResponse<?> response, Throwable exception) {
+        if (sessionManager == null || sessionManager.activeSessionCount() == 0)
+            return;
+
+        RecordingContext recording = resolve(context);
+        if (recording == null)
+            return;
+
+        try {
+            long serverSeq = recording.session().nextServerSeq();
+            if (response != null)
+                response.setHeader(HEADER_NOP_SERVER_SEQ, serverSeq);
+
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("kind", "rpc-result");
+            entry.put("recordingSessionId", recording.recordingSessionId());
+            entry.put("serverSeq", serverSeq);
+            entry.put("beginTime", beginTime);
+            entry.put("status", response == null ? null : response.getStatus());
+            entry.put("code", response == null ? null : response.getCode());
+            entry.put("errorMessage", exception == null ? null : exception.getMessage());
+            appendPayloads(entry, context, null, response);
+            recording.append(entry);
+        } catch (Throwable e) {
+            // 防御性隔离
+        }
+    }
+
+    @Override
+    public void onGraphQLExecute(IGraphQLExecutionContext context, long beginTime,
+                                 io.nop.api.core.beans.graphql.GraphQLResponseBean response, Throwable exception) {
+        if (sessionManager == null || sessionManager.activeSessionCount() == 0)
+            return;
+
+        RecordingContext recording = resolve(context);
+        if (recording == null)
+            return;
+
+        try {
+            long serverSeq = recording.session().nextServerSeq();
+            IContext ctx = context.getServiceContext().getContext();
+            if (ctx != null)
+                context.getServiceContext().setResponseHeader(HEADER_NOP_SERVER_SEQ, serverSeq);
+
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("kind", "graphql-result");
+            entry.put("recordingSessionId", recording.recordingSessionId());
+            entry.put("serverSeq", serverSeq);
+            entry.put("beginTime", beginTime);
+            entry.put("status", response == null ? null : response.getStatus());
+            entry.put("errorCount", response == null || response.getErrors() == null ? 0 : response.getErrors().size());
+            entry.put("errorMessage", exception == null ? null : exception.getMessage());
+            appendPayloads(entry, context, response, null);
+            recording.append(entry);
+        } catch (Throwable e) {
+            // 防御性隔离
+        }
+    }
+
+    /**
+     * plan 2598 Phase 1 载荷捕获：graphql 入口经 ParsedGraphQLRequest 拿到
+     * 查询文本（document.toSource()）与 variables；rpc/graphql 双入口归档响应体
+     * （JSON 序列化，供 Phase 4 装配器生成 steps/*.request|response）。
+     * 任何失败只降级为缺失载荷，不影响条目本身。
+     */
+    private void appendPayloads(Map<String, Object> entry, IGraphQLExecutionContext context,
+                                io.nop.api.core.beans.graphql.GraphQLResponseBean gqlResponse,
+                                ApiResponse<?> rpcResponse) {
+        try {
+            if (context != null) {
+                ParsedGraphQLRequest request = context.getRequest();
+                if (request != null) {
+                    GraphQLDocument doc = request.getDocument();
+                    if (doc != null) {
+                        String source = doc.toSource();
+                        if (source != null && !source.isEmpty())
+                            entry.put("requestQuery", source);
+                    }
+                    if (request.getVariables() != null && !request.getVariables().isEmpty())
+                        entry.put("requestVariables", request.getVariables());
+                }
+            }
+            if (gqlResponse != null) {
+                String body = JSON.stringify(gqlResponse);
+                if (body != null)
+                    entry.put("responseBody", body);
+            } else if (rpcResponse != null) {
+                String body = JSON.stringify(rpcResponse);
+                if (body != null)
+                    entry.put("responseBody", body);
+            }
+        } catch (Throwable e) {
+            // 防御性隔离：载荷捕获失败只降级
+        }
+    }
+
+    private RecordingContext resolve(IGraphQLExecutionContext context) {
+        try {
+            IContext ctx = context.getServiceContext().getContext();
+            if (ctx == null)
+                return null;
+            Object value = ctx.getAttribute(ATTR_RECORDING_CONTEXT);
+            return value instanceof RecordingContext ? (RecordingContext) value : null;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+}

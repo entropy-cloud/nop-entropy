@@ -41,6 +41,15 @@ public class FixtureBundleSensitiveRules {
         rules.add(new Rule(tablePattern, columnPattern));
     }
 
+    /** True when any rule flags this column as sensitive (plan 2598 Phase 4 masking gate). */
+    public boolean isSensitive(String tableName, String columnName) {
+        for (Rule rule : rules) {
+            if (rule.matches(tableName, columnName))
+                return true;
+        }
+        return false;
+    }
+
     /** Returns the first sensitive-but-unmasked column, or null when the row image complies. */
     public String findViolation(String tableName, List<String> csvHeaders, List<String> maskedColumns) {
         for (String header : csvHeaders) {

@@ -147,13 +147,17 @@ class TestDevToolsGatewaySession {
     }
 
     @Test
-    void unimplementedMethodFailsExplicitly() {
+    void formerlyUnimplementedMethodsNowValidateParams() {
         attach("s-8", DEBUG);
+        // plan 2598 WI2：capture.upload / baseline.get 已实现，缺参先被 M0 schema 拒绝
         Map<String, Object> response = send(
                 "{\"id\":\"c1\",\"method\":\"capture.upload\",\"params\":{}}");
-        assertEquals("nop.err.devtools.method-not-implemented", errorField(response, "code"));
+        assertEquals("nop.err.devtools.protocol-invalid", errorField(response, "code"));
         response = send("{\"id\":\"c2\",\"method\":\"baseline.get\",\"params\":{}}");
-        assertEquals("nop.err.devtools.method-not-implemented", errorField(response, "code"));
+        assertEquals("nop.err.devtools.protocol-invalid", errorField(response, "code"));
+        // 未装配存储时显式报 store-disabled，不静默成功
+        response = send("{\"id\":\"c3\",\"method\":\"baseline.get\",\"params\":{\"key\":\"k1\"}}");
+        assertEquals("nop.err.devtools.store-disabled", errorField(response, "code"));
     }
 
     @Test

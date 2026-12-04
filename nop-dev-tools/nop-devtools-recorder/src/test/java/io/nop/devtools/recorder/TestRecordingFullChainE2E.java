@@ -1,0 +1,747 @@
+package io.nop.devtools.recorder;
+
+import io.nop.api.core.annotations.autotest.NopTestConfig;
+import io.nop.api.core.annotations.core.OptionalBoolean;
+import io.nop.api.core.auth.IActionAuthChecker;
+import io.nop.api.core.auth.IUserContext;
+import io.nop.api.core.auth.IUserContextExtractor;
+import io.nop.api.core.beans.graphql.GraphQLResponseBean;
+import io.nop.api.core.context.ContextProvider;
+import io.nop.api.core.context.IContext;
+import io.nop.api.core.ioc.BeanContainer;
+import io.nop.api.core.util.FutureHelper;
+import io.nop.autotest.junit.JunitBaseTestCase;
+import io.nop.core.lang.json.JsonTool;
+import io.nop.dao.seq.ISequenceGenerator;
+import io.nop.devtools.gateway.ws.DevToolsGatewayHandler;
+import io.nop.devtools.gateway.ws.DevToolsGatewayRuntime;
+import io.nop.devtools.recorder.export.RecordingBundleAssembler;
+import io.nop.devtools.recorder.export.RecordingBundleExporter;
+import io.nop.devtools.recorder.lineage.OrmLineageEntityMetaProvider;
+import io.nop.devtools.recorder.replay.H2ReplaySequenceManager;
+import io.nop.devtools.recorder.replay.PreservePkFixtureLoader;
+import io.nop.devtools.recorder.replay.ReplayEngineAdapter;
+import io.nop.devtools.recorder.replay.ReplayResult;
+import io.nop.devtools.recorder.replay.RecordingBundlePlayer;
+import io.nop.graphql.core.IGraphQLExecutionContext;
+import io.nop.graphql.core.engine.IGraphQLEngine;
+import io.nop.graphql.core.ws.IWebSocketSession;
+import io.nop.graphql.core.web.GraphQLWebService;
+import io.nop.orm.IOrmSessionFactory;
+import io.nop.orm.model.IColumnModel;
+import io.nop.orm.model.IEntityModel;
+import io.nop.orm.model.utils.OrmModelHelper;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import javax.sql.DataSource;
+import java.io.File;
+import java.nio.file.Files;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * plan 2598 Phase 5 端到端全链路闭环测试（Anti-Hollow 核心钉子）：
+ * 真实 IoC 容器（recorder/gateway 开关开启）+ H2 + 真实 GraphQLWebService 管道
+ * （多播 IGraphQLLogger）+ RecordingHttpServerFilter 入口帧 + 事务感知 ORM 收集 +
+ * DaoMetrics SQL 轨迹 → WS 控制面 record.start/stop/export → RecordingBundle 目录
+ * → 清空业务表 + 重置序列游标后 IRecordingBundlePlayer 零手改确定性回放。
+ *
+ * <p>诚实边界（captureGap/deferred 见 plan 2598 Phase 5 Status）：
+ * WS 传输层（网络 socket）与前端 DevSession 合并未进入本测试——控制面协议由
+ * nop-devtools-gateway 既有 47 项测试覆盖；本测试经 DevToolsGatewayHandler 直驱
+ * 同一 handler 代码路径。
+ */
+@NopTestConfig(localDb = true, initDatabaseSchema = OptionalBoolean.TRUE,
+        testConfigFile = "classpath:nop-recorder-e2e-test.yaml")
+class TestRecordingFullChainE2E extends JunitBaseTestCase {
+
+    private static final String SEQ_NAME = "e2e.RecMaster@id";
+    private static final String MASTER_ENTITY = "e2e.RecMaster";
+    private static final String CHILD_ENTITY = "e2e.RecChild";
+
+    @Inject
+    IGraphQLEngine graphQLEngine;
+
+    @Inject
+    DataSource dataSource;
+
+    @Inject
+    IOrmSessionFactory ormSessionFactory;
+
+    @Inject
+    RecordingSessionManager sessionManager;
+
+    @Inject
+    RecordingGatewaySpi recordingGatewaySpi;
+
+    @Inject
+    ISequenceGenerator sequenceGenerator;
+
+    private E2EGraphQLWebService webService;
+    private RecordingHttpServerFilter httpFilter;
+    private FakeWsSession wsSession;
+    private DevToolsGatewayHandler gatewayHandler;
+
+    /** 当前录制的 recordingSessionId（FakeHttpContext 头引用）。 */
+    private volatile String recordingSessionId;
+
+    @BeforeEach
+    void setUp() {
+        webService = new E2EGraphQLWebService();
+        httpFilter = new RecordingHttpServerFilter(sessionManager);
+
+        // WS 控制面：真实 DevToolsGatewayHandler + 内存会话（网络传输层由 gateway 模块测试覆盖）
+        DevToolsGatewayRuntime runtime = new DevToolsGatewayRuntime(
+                headers -> new E2EUserContext(String.valueOf(headers.getOrDefault("user", "recorder-user"))),
+                (permission, context) -> true,
+                60_000L, 256, 3_000L);
+        runtime.setRecordingSpi(recordingGatewaySpi);
+        wsSession = new FakeWsSession();
+        gatewayHandler = new DevToolsGatewayHandler(runtime, wsSession);
+    }
+
+    @AfterEach
+    void tearDown() {
+        recordingSessionId = null;
+    }
+
+    // ==================== IoC 装配面（Phase 3 Deferred ③） ====================
+
+    @Test
+    void testIocAssembly_wiring() {
+        // ① gateway runtime 从 IoC 发现 recorder SPI（Phase 5 补缺接线）
+        DevToolsGatewayRuntime singleton = DevToolsGatewayRuntime.instance();
+        assertNotNull(singleton, "gateway enabled=true 时 runtime 单例必须装配");
+        assertTrue(singleton.recordingSpi() instanceof RecordingGatewaySpi,
+                "runtime 必须从 IoC 自动发现 RecordingGatewaySpi, got: "
+                        + (singleton.recordingSpi() == null ? "null" : singleton.recordingSpi().getClass()));
+
+        // ② dao-defaults 装饰链被 recorder 覆盖
+        Object chain = BeanContainer.instance().getBean("nopDaoMetricsChain");
+        assertTrue(chain instanceof RecordingDaoMetricsWrapper,
+                "nopDaoMetricsChain 必须被 RecordingDaoMetricsWrapper 覆盖, got: " + chain);
+
+        // ③ orm-defaults collect-beans 收集录制拦截器
+        Object collector = BeanContainer.instance().getBean("nopRecordingOrmCollector");
+        assertTrue(collector instanceof RecordingOrmCollector);
+
+        // ④ 导出器装配：SPI 持有真实 exporter（Phase 5 beans 接线）
+        Object exporterBean = BeanContainer.instance().getBean("nopRecordingBundleExporter");
+        assertTrue(exporterBean instanceof RecordingBundleExporter,
+                "RecordingGatewaySpi 必须装配 IRecordingBundleExporter");
+        Object metaProvider = BeanContainer.instance().getBean("nopRecordingLineageMetaProvider");
+        assertTrue(metaProvider instanceof OrmLineageEntityMetaProvider);
+
+        // ⑤ 元数据适配器真实解析 orm 元模型
+        OrmLineageEntityMetaProvider provider = (OrmLineageEntityMetaProvider) metaProvider;
+        assertNotNull(provider.meta(MASTER_ENTITY), "orm 元模型必须可解析为血缘视图");
+        assertEquals(1, provider.meta(MASTER_ENTITY).pkColumns().size());
+    }
+
+    // ==================== 全链路闭环 ====================
+
+    @Test
+    void testFullChain_recordExportReplay() throws Exception {
+        // 0. 序列种子 + 预置业务行（录制起点既有数据，id=200；验证 preserve-pk 与序列游标推进）
+        seedSequenceRow(100L);
+        seedPresetMasterRow(200L, "preset-1");
+
+        // 1. WS attach + record.start
+        gatewayHandler.onMessage("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{"
+                + "\"sessionId\":\"ws-e2e\",\"permissions\":[\"devtools:debug\",\"devtools:record\"],"
+                + "\"user\":\"recorder-user\"}}");
+        Map<String, Object> attachResult = resultPayload(wsSession);
+        assertTrue(((List<?>) attachResult.get("capabilities")).contains("recording.v1"),
+                "attach 必须协商出 recording.v1 能力");
+
+        gatewayHandler.onMessage("{\"id\":\"a2\",\"method\":\"record.start\",\"params\":{\"label\":\"e2e\"}}");
+        Map<String, Object> startResult = resultPayload(wsSession);
+        recordingSessionId = String.valueOf(startResult.get("recordingSessionId"));
+        assertNotNull(recordingSessionId);
+
+        // 2. 多步骤业务请求（真实 GraphQLWebService 管道 + HTTP filter 入口帧）
+        // 步骤 0：读取预置主表行（产生非会话新建行的 Before-Image → preserve-pk 夹具）
+        executeRecordedStep("/graphql", Map.of("id", 200L),
+                "query($id:Long){ RecMaster__get(id:$id){ id name } }");
+
+        // 步骤 1：插入主表（序列生成 PK）
+        long masterId = executeRecordedStep("/graphql", Map.of("name", "m-1"),
+                "mutation($name:String){ RecMaster__save(data:{name:$name}){ id name } }");
+        assertTrue(masterId >= 100L, "序列生成的主键必须来自 nop_sys_sequence 游标, got " + masterId);
+
+        // 步骤 2：用步骤 1 生成的 PK 插入子表
+        executeRecordedStep("/graphql", Map.of("sid", "c-1", "masterId", masterId, "note", "n-1"),
+                "mutation($sid:String,$masterId:Long,$note:String)"
+                        + "{ RecChild__save(data:{sid:$sid,masterId:$masterId,note:$note}){ sid masterId note } }");
+
+        // 步骤 3：读取主表（产生 Before-Image readSet）
+        executeRecordedStep("/graphql", Map.of("id", masterId),
+                "query($id:Long){ RecMaster__get(id:$id){ id name } }");
+
+        // 步骤 4：修改子表
+        executeRecordedStep("/graphql", Map.of("sid", "c-1", "note", "n-2"),
+                "mutation($sid:String,$note:String){ RecChild__update(data:{sid:$sid,note:$note})"
+                        + "{ sid note } }");
+
+        // 3. 录制条目断言：载荷 / ORM 前后镜像 / SQL 轨迹 / serverSeq 单调
+        LiveRecordingSession session = sessionManager.require(recordingSessionId);
+        List<Map<String, Object>> entries = session.entriesSnapshot();
+
+        List<Map<String, Object>> graphqlResults = filterKind(entries, "graphql-result");
+        assertTrue(graphqlResults.size() >= 5, "每次请求都应有 graphql-result 完成语条目, got "
+                + graphqlResults.size());
+        for (Map<String, Object> entry : graphqlResults) {
+            assertNotNull(entry.get("requestQuery"), "requestQuery 载荷必须被捕获");
+            assertNotNull(entry.get("responseBody"), "responseBody 载荷必须被捕获");
+        }
+        assertTrue(graphqlResults.stream().anyMatch(e -> e.get("requestVariables") != null),
+                "requestVariables 载荷必须被捕获");
+
+        List<Map<String, Object>> ormChanges = filterKind(entries, "orm-change");
+        assertTrue(ormChanges.stream().anyMatch(e -> MASTER_ENTITY.equals(e.get("entity"))
+                && "insert".equals(e.get("op"))), "主表 insert 必须被事务提交感知收集");
+        assertTrue(ormChanges.stream().anyMatch(e -> CHILD_ENTITY.equals(e.get("entity"))
+                && "update".equals(e.get("op"))), "子表 update 必须被收集");
+        for (Map<String, Object> change : ormChanges) {
+            if (MASTER_ENTITY.equals(change.get("entity")) && "insert".equals(change.get("op"))) {
+                assertNotNull(change.get("afterImage"), "After-Image 必须被捕获（Phase 5 补齐）");
+                assertEquals(masterId, ((Number) ((Map<?, ?>) change.get("afterImage")).get("id")).longValue());
+            }
+        }
+
+        boolean masterBeforeImage = entries.stream()
+                .filter(e -> MASTER_ENTITY.equals(e.get("entity")))
+                .anyMatch(e -> e.get("beforeImage") != null);
+        assertTrue(masterBeforeImage, "读取主表必须产生 Before-Image（orm-read / orm-change）");
+
+        long lastSeq = 0;
+        for (Map<String, Object> entry : entries) {
+            if (entry.get("serverSeq") instanceof Number number) {
+                assertTrue(number.longValue() > lastSeq, "serverSeq 必须会话内单调递增");
+                lastSeq = number.longValue();
+            }
+        }
+
+        // 4. record.stop → record.export（dir 形态）
+        gatewayHandler.onMessage("{\"id\":\"a3\",\"method\":\"record.stop\",\"params\":{"
+                + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+        Map<String, Object> stopResult = resultPayload(wsSession);
+        assertEquals("SEALED", stopResult.get("state"));
+
+        File bundleDir = new File("target/recording-e2e/" + recordingSessionId);
+        gatewayHandler.onMessage("{\"id\":\"a4\",\"method\":\"record.export\",\"params\":{"
+                + "\"recordingSessionId\":\"" + recordingSessionId + "\","
+                + "\"options\":{\"format\":\"bundle-dir-ref\",\"bundleDir\":\"" + bundleDir.getPath().replace('\\', '/')
+                + "\"}}}");
+        Map<String, Object> exportResult = resultPayload(wsSession);
+        assertEquals("bundle-dir-ref", exportResult.get("format"));
+        assertTrue(new File(bundleDir, "manifest.json5").isFile(), "manifest.json5 必须存在");
+        assertTrue(new File(bundleDir, "vars-lineage.json5").isFile());
+        assertTrue(new File(bundleDir, "backend/steps").isDirectory(), "backend/steps 必须存在");
+        File[] stepFiles = new File(bundleDir, "backend/steps").listFiles();
+        assertNotNull(stepFiles);
+        assertTrue(stepFiles.length >= 10, "每步应有 request+response 两个文件");
+        assertTrue(new File(bundleDir, "backend/expected/tables").isDirectory(), "expected CSV 目录必须存在");
+
+        // 血缘：主表 PK 必须成为 producer 变量，步骤 2 请求被变量化
+        String lineageText = Files.readString(new File(bundleDir, "vars-lineage.json5").toPath());
+        assertTrue(lineageText.contains("\"id\""), "vars-lineage 必须包含主表 PK producer");
+        String step3Text = Files.readString(new File(bundleDir, "backend/steps/003__graphql.request.json5").toPath());
+        assertTrue(step3Text.contains("@var:"), "后续步骤请求必须被血缘变量化: " + step3Text);
+
+        // checksums 结构校验
+        Map<String, Object> manifest = (Map<String, Object>) JsonTool.parseNonStrict(
+                Files.readString(new File(bundleDir, "manifest.json5").toPath()));
+        Map<String, Object> checksums = (Map<String, Object>) manifest.get("checksums");
+        assertNotNull(checksums);
+        for (Map.Entry<String, Object> entry : checksums.entrySet()) {
+            File file = new File(bundleDir, String.valueOf(entry.getKey()));
+            assertTrue(file.isFile(), "checksum 引用文件必须存在: " + entry.getKey());
+        }
+        assertEquals(Boolean.TRUE, ((Map<?, ?>) manifest.get("layers")).get("backendFixture"),
+                "存在 readSet 时必须产出 backendFixture 层");
+
+        // 5. 独立 H2 确定性回放：清空业务表 + 序列游标回拨（模拟全新数据库，仅保留 nop_sys_sequence 种子行）
+        resetForReplay(masterId);
+
+        RecordingBundlePlayer player = new RecordingBundlePlayer(
+                new PreservePkFixtureLoader(new OrmLineageEntityMetaProvider(ormSessionFactory)),
+                this::jdbcInsertRow,
+                new H2ReplaySequenceManager(dataSource, () -> ((io.nop.sys.dao.seq.SysSequenceGenerator)
+                        sequenceGenerator).clearCache()),
+                this::readEntityRows,
+                new ReplayEngineAdapter(graphQLEngine, null))
+                .sequenceNameResolver(this::seqNameFor);
+        ReplayResult replayResult = player.replay(bundleDir);
+
+        // 6. 回放断言：每步响应匹配、血缘变量还原、表内容一致、序列游标不撞预置 PK
+        assertEquals(5, replayResult.stepResults().size(), "全部步骤必须回放: "
+                + JsonTool.serialize(replayResult.stepResults(), true));
+        for (Map<String, Object> stepResult : replayResult.stepResults())
+            assertEquals(Boolean.TRUE, stepResult.get("matched"), "步骤必须匹配: " + stepResult);
+
+        // 回放再生主键：与录制期 masterId 无需相等（确定性回放重生成），但子表外键必须动态回填对齐
+        long replayMasterId = scalarLong("SELECT id FROM e2e_rec_master WHERE name='m-1'");
+        assertTrue(replayResult.extractedVars().containsValue(replayMasterId),
+                "血缘变量必须还原出回放再生主键, got " + replayResult.extractedVars());
+
+        assertEquals(2L, countRows("e2e_rec_master"), "回放后主表 = 预置行(200) + 回放新建行");
+        assertEquals(1L, countRows("e2e_rec_child"), "回放后子表必须恰好一行");
+        assertEquals(200L, scalarLong("SELECT id FROM e2e_rec_master WHERE name='preset-1'"),
+                "预置行 PK/内容必须 preserve-pk 原样恢复");
+        assertEquals("c-1", scalarString("SELECT sid FROM e2e_rec_child WHERE master_id=" + replayMasterId),
+                "回放新建主表 PK 与子表外键必须动态对齐");
+        assertEquals("n-2", scalarString("SELECT note FROM e2e_rec_child WHERE sid='c-1'"),
+                "步骤 4 的 update 必须在回放后生效");
+
+        // 序列游标不撞预置 PK：夹具预置行(200)装载后游标必须被推进越过 200
+        long nextId = ((io.nop.sys.dao.seq.SysSequenceGenerator) sequenceGenerator)
+                .generateLong(SEQ_NAME, false);
+        assertTrue(nextId > 200, "回放后序列游标必须越过预置主键, next=" + nextId);
+
+        // 7. 状态收口
+        assertEquals("EXPORTED", sessionManager.require(recordingSessionId).state().name());
+    }
+
+    // ==================== 基础设施 ====================
+
+    /** 经真实 HTTP filter + GraphQLWebService 管道执行一步业务请求，返回 save 场景的生成主键。 */
+    private long executeRecordedStep(String path, Map<String, Object> variables, String query) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("query", query);
+        body.put("variables", variables);
+
+        FakeHttpContext httpCtx = new FakeHttpContext();
+        httpCtx.requestPath = path;
+        httpCtx.headers.put("nop-record-session", recordingSessionId);
+        IContext threadCtx = ContextProvider.getOrCreateContext();
+        // 归属核验：录制会话 owner 为 recorder-user，入口上下文必须同用户
+        threadCtx.setUserId("recorder-user");
+        httpCtx.context = threadCtx;
+
+        long[] saveIdHolder = new long[1];
+        CompletionStage<Void> stage = httpFilter.filterAsync(httpCtx, () -> {
+            GraphQLResponseBean response = webService.execute(JsonTool.serialize(body, false));
+            saveIdHolder[0] = saveId(response);
+            return CompletableFuture.completedFuture(null);
+        });
+        FutureHelper.syncGet(stage.toCompletableFuture());
+        return saveIdHolder[0];
+    }
+
+    /** 从 save 响应中提取生成主键（RecMaster__save / RecChild__save 通吃）。 */
+    private long saveId(GraphQLResponseBean response) {
+        if (response == null || response.getData() == null)
+            return -1L;
+        return findIdValue(response.getData());
+    }
+
+    private long findIdValue(Object node) {
+        if (node instanceof Map<?, ?> map) {
+            for (Object value : map.values()) {
+                long id = findIdValue(value);
+                if (id > 0)
+                    return id;
+            }
+            Object id = map.get("id");
+            if (id instanceof Number number)
+                return number.longValue();
+        }
+        return -1L;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> resultPayload(FakeWsSession ws) {
+        Map<String, Object> frame = JsonTool.parseMap(ws.lastMessage());
+        Map<String, Object> result = (Map<String, Object>) frame.get("result");
+        if (result == null)
+            throw new IllegalStateException("WS 调用失败: " + ws.lastMessage());
+        return result;
+    }
+
+    private List<Map<String, Object>> filterKind(List<Map<String, Object>> entries, String kind) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> entry : entries) {
+            if (kind.equals(entry.get("kind")))
+                out.add(entry);
+        }
+        return out;
+    }
+
+    private String seqNameFor(String entity, String pkColumn) {
+        return MASTER_ENTITY.equals(entity) ? SEQ_NAME : null;
+    }
+
+    // ---------- replay 基础设施（真实 H2 + 真实引擎） ----------
+
+    /** RowSink：真实 H2 JDBC preserve-pk 写入（同 PK 已存在则先删后插，幂等种子）。 */
+    private void jdbcInsertRow(String entity, Map<String, Object> row) throws Exception {
+        IEntityModel model = ormSessionFactory.getOrmModel().getEntityModel(entity);
+        if (model == null)
+            throw new IllegalStateException("unknown entity in fixture: " + entity);
+        try (Connection conn = dataSource.getConnection()) {
+            // 幂等：同 PK 行先删（nop_sys_sequence 等宿主自备行允许夹具覆盖）
+            List<String> pkCols = new ArrayList<>();
+            for (IColumnModel col : model.getPkColumns())
+                pkCols.add(col.getName());
+            if (!pkCols.isEmpty()) {
+                StringBuilder delSql = new StringBuilder("DELETE FROM ").append(model.getTableName())
+                        .append(" WHERE ");
+                for (int i = 0; i < pkCols.size(); i++) {
+                    if (i > 0)
+                        delSql.append(" AND ");
+                    delSql.append(pkCols.get(i)).append(" = ?");
+                }
+                try (PreparedStatement del = conn.prepareStatement(delSql.toString())) {
+                    for (int i = 0; i < pkCols.size(); i++)
+                        del.setObject(i + 1, row.get(pkCols.get(i)));
+                    del.executeUpdate();
+                }
+            }
+
+            StringBuilder sql = new StringBuilder("INSERT INTO ").append(model.getTableName()).append(" (");
+            StringBuilder marks = new StringBuilder();
+            List<Object> values = new ArrayList<>();
+            for (Map.Entry<String, Object> entry : row.entrySet()) {
+                if (entry.getValue() == null)
+                    continue;
+                IColumnModel col = columnByName(model, entry.getKey());
+                if (col == null)
+                    continue;
+                if (!values.isEmpty()) {
+                    sql.append(", ");
+                    marks.append(", ");
+                }
+                sql.append(col.getCode());
+                marks.append('?');
+                values.add(entry.getValue());
+            }
+            sql.append(") VALUES (").append(marks).append(')');
+            try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+                for (int i = 0; i < values.size(); i++)
+                    ps.setObject(i + 1, values.get(i));
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    private IColumnModel columnByName(IEntityModel model, String propName) {
+        for (IColumnModel col : model.getColumns()) {
+            if (col.getName().equalsIgnoreCase(propName))
+                return col;
+        }
+        return null;
+    }
+
+    /** ExpectedTableReader：从真实 H2 读实体行（列名统一映射回 propName）。 */
+    private List<Map<String, Object>> readEntityRows(String entity) {
+        IEntityModel model = ormSessionFactory.getOrmModel().getEntityModel(entity);
+        if (model == null)
+            throw new IllegalStateException("unknown expected entity: " + entity);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT * FROM " + model.getTableName())) {
+            ResultSetMetaData meta = rs.getMetaData();
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                for (int i = 1; i <= meta.getColumnCount(); i++) {
+                    String code = meta.getColumnLabel(i);
+                    IColumnModel col = columnByCode(model, code);
+                    String key = col != null ? col.getName() : code.toLowerCase();
+                    Object value = rs.getObject(i);
+                    if (value instanceof java.sql.Timestamp ts)
+                        value = ts.toLocalDateTime();
+                    row.put(key, value);
+                }
+                rows.add(row);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("read expected rows failed: " + entity, e);
+        }
+        return rows;
+    }
+
+    private IColumnModel columnByCode(IEntityModel model, String code) {
+        for (IColumnModel col : model.getColumns()) {
+            if (col.getCode().equalsIgnoreCase(code))
+                return col;
+        }
+        return null;
+    }
+
+    /** 预置业务行（录制起点既有数据，id 显式指定）。 */
+    private void seedPresetMasterRow(long id, String name) throws SQLException {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "INSERT INTO e2e_rec_master (id, name) VALUES (?, ?)")) {
+            ps.setLong(1, id);
+            ps.setString(2, name);
+            ps.executeUpdate();
+        }
+    }
+
+    private void seedSequenceRow(long nextValue) throws SQLException {
+        try (Connection conn = dataSource.getConnection()) {
+            execUpdate(conn, "MERGE INTO nop_sys_sequence (SEQ_NAME, IS_UUID, NEXT_VALUE, STEP_SIZE, "
+                    + "DEL_FLAG, VERSION, CREATED_BY, CREATE_TIME, UPDATED_BY, UPDATE_TIME) KEY(SEQ_NAME) VALUES ('"
+                    + SEQ_NAME + "', 0, " + nextValue + ", 1, 0, 0, 'e2e', CURRENT_TIMESTAMP, 'e2e', CURRENT_TIMESTAMP)");
+        }
+        clearSeqCache();
+    }
+
+    /** 模拟全新数据库：业务表清空、序列游标回拨（nop_sys_sequence 种子行保留为宿主自备数据）。 */
+    private void resetForReplay(long masterId) throws SQLException {
+        try (Connection conn = dataSource.getConnection()) {
+            execUpdate(conn, "DELETE FROM e2e_rec_child");
+            execUpdate(conn, "DELETE FROM e2e_rec_master");
+            // 序列游标回拨到 1：模拟全新库的错位游标，验证回放装载后推进越过预置 PK(200)
+            execUpdate(conn, "UPDATE nop_sys_sequence SET NEXT_VALUE=1 WHERE SEQ_NAME='" + SEQ_NAME + "'");
+        }
+        clearSeqCache();
+    }
+
+    private void execUpdate(Connection conn, String sql) throws SQLException {
+        try (Statement st = conn.createStatement()) {
+            st.execute(sql);
+        }
+    }
+
+    private void clearSeqCache() {
+        if (sequenceGenerator instanceof io.nop.sys.dao.seq.SysSequenceGenerator sysGen)
+            sysGen.clearCache();
+    }
+
+    private long countRows(String table) throws SQLException {
+        try (Connection conn = dataSource.getConnection();
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + table)) {
+            rs.next();
+            return rs.getLong(1);
+        }
+    }
+
+    private long scalarLong(String sql) throws SQLException {
+        try (Connection conn = dataSource.getConnection();
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            rs.next();
+            return rs.getLong(1);
+        }
+    }
+
+    private String scalarString(String sql) throws SQLException {
+        try (Connection conn = dataSource.getConnection();
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            rs.next();
+            return rs.getString(1);
+        }
+    }
+
+    // ==================== 测试桩 ====================
+
+    /** 真实 GraphQLWebService 管道的进程内子类（无 HTTP 容器）。 */
+    static class E2EGraphQLWebService extends GraphQLWebService {
+        final Map<String, Object> headers = new LinkedHashMap<>();
+
+        @Override
+        protected Map<String, String> getParams() {
+            return Map.of();
+        }
+
+        @Override
+        protected Map<String, Object> getHeaders() {
+            return headers;
+        }
+
+        /** 同步执行 graphql 请求体（走 runGraphQL 完整管道，含多播 logger）。 */
+        public GraphQLResponseBean execute(String body) {
+            return FutureHelper.syncGet(runGraphQL(body, (res, ctx) -> res));
+        }
+    }
+
+    static class FakeWsSession implements IWebSocketSession {
+        public final List<String> outbound = new CopyOnWriteArrayList<>();
+
+        @Override
+        public synchronized void sendMessage(String text) {
+            outbound.add(text);
+            notifyAll();
+        }
+
+        @Override
+        public void close(short code, String reason) {
+        }
+
+        @Override
+        public boolean isClosed() {
+            return false;
+        }
+
+        public String lastMessage() {
+            return outbound.get(outbound.size() - 1);
+        }
+    }
+
+    static class E2EUserContext implements IUserContext {
+        private final String userId;
+        private final Map<String, Object> attrs = new LinkedHashMap<>();
+
+        E2EUserContext(String userId) {
+            this.userId = userId;
+        }
+
+        @Override
+        public String getSessionId() {
+            return "e2e-session";
+        }
+
+        @Override
+        public String getTenantId() {
+            return "";
+        }
+
+        @Override
+        public String getLocale() {
+            return "zh-CN";
+        }
+
+        @Override
+        public String getTimeZone() {
+            return "Asia/Shanghai";
+        }
+
+        @Override
+        public String getUserId() {
+            return userId;
+        }
+
+        @Override
+        public String getDeptId() {
+            return "";
+        }
+
+        @Override
+        public String getDeptName() {
+            return "";
+        }
+
+        @Override
+        public String getUserName() {
+            return userId;
+        }
+
+        @Override
+        public String getOpenId() {
+            return "";
+        }
+
+        @Override
+        public String getNickName() {
+            return userId;
+        }
+
+        @Override
+        public String getPrimaryRole() {
+            return null;
+        }
+
+        @Override
+        public boolean isUserInRole(String roleId) {
+            return false;
+        }
+
+        @Override
+        public boolean isUserInAnyRole(java.util.Collection<String> roleIds) {
+            return false;
+        }
+
+        @Override
+        public java.util.Set<String> getRoles() {
+            return java.util.Set.of();
+        }
+
+        @Override
+        public void addRole(String roleId) {
+        }
+
+        @Override
+        public void removeRole(String roleId) {
+        }
+
+        @Override
+        public String getAccessToken() {
+            return "";
+        }
+
+        @Override
+        public String getRefreshToken() {
+            return "";
+        }
+
+        @Override
+        public void setAccessToken(String accessToken) {
+        }
+
+        @Override
+        public void setRefreshToken(String refreshToken) {
+        }
+
+        @Override
+        public long getLastAccessTime() {
+            return System.currentTimeMillis();
+        }
+
+        @Override
+        public void setLastAccessTime(long lastAccessTime) {
+        }
+
+        @Override
+        public Map<String, Object> getAttrs() {
+            return attrs;
+        }
+
+        @Override
+        public Object getAttr(String name) {
+            return attrs.get(name);
+        }
+
+        @Override
+        public void setAttr(String name, Object value) {
+            attrs.put(name, value);
+        }
+
+        @Override
+        public boolean dirty() {
+            return false;
+        }
+
+        @Override
+        public void markDirty() {
+        }
+
+        @Override
+        public void clearDirty() {
+        }
+    }
+}

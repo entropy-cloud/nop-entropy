@@ -195,7 +195,7 @@ public class FixtureBundleImporter {
         return all;
     }
 
-    static boolean isSysTable(String entityName) {
+    public static boolean isSysTable(String entityName) {
         return entityName.startsWith("io.nop.sys.") || entityName.startsWith("nop_sys_");
     }
 

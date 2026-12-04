@@ -1,7 +1,7 @@
 # 全栈语义级录制与分层回放测试包设计
 
 **范围**：新增桥接模块 `nop-devtools-recorder`（落位 `nop-dev-tools` 子目录）、`nop-dev-tools/nop-devtools-gateway`、`nop-autotest/nop-autotest-core`、`nop-network/nop-http/nop-http-api`、`nop-network/nop-rpc/nop-rpc-api`、`nop-service-framework/nop-graphql/nop-graphql-core`、`nop-service-framework/nop-biz`、`nop-persistence/nop-orm`、`nop-persistence/nop-dao`；以及跨仓协同面 `nop-chaos-flux`（`packages/nop-debugger`、`packages/flux-test-server`）
-**状态**：草案
+**状态**：active（2026-12-04，plan 2598 Phase 5 端到端全链路闭环绿测达成，契约与实现一致）
 
 > 本档为规范性文档：只描述当前有效目标架构与使用契约；变更历史见 git 与 AI 开发记录区的时效性文档。既有子系统契约以各自 canonical owner 为准，本档只链接不复制。
 

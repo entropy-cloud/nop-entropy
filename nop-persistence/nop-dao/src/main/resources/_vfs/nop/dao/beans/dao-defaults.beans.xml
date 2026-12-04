@@ -20,7 +20,7 @@
         </property>
 
         <property name="txnGroupMapConfig" value="@cfg:nop.dao.config.txn-group-map|"/>
-        <property name="transactionMetrics" ref="nopDaoMetrics"/>
+        <property name="transactionMetrics" ref="nopDaoMetricsChain"/>
     </bean>
 
     <!--
@@ -94,10 +94,19 @@
     <bean id="nopJdbcTemplate" ioc:default="true"
           class="io.nop.dao.jdbc.impl.JdbcTemplateImpl">
         <property name="dialectProvider" ref="nopDialectProvider"/>
-        <property name="daoMetrics" ref="nopDaoMetrics"/>
+        <property name="daoMetrics" ref="nopDaoMetricsChain"/>
     </bean>
 
     <bean id="nopDaoMetrics" class="io.nop.dao.metrics.DaoMetricsImpl" ioc:default="true"/>
+
+    <!-- plan 2598 Phase 1：IDaoMetrics 委托链入口（缺省直接委托 nopDaoMetrics，行为零变化）。
+         nopTransactionManager / nopJdbcTemplate 改为引用本 bean，解除对具体 metrics 实现的
+         直接耦合；录制模块经 ioc:allow-override 覆盖本 bean 挂接 RecordingDaoMetricsWrapper。
+         保留 nopDaoMetrics 原名不动，维持存量业务同名覆盖契约。 -->
+    <bean id="nopDaoMetricsChain" class="io.nop.dao.metrics.DelegatingDaoMetrics"
+          ioc:default="true" ioc:allow-override="true">
+        <property name="target" ref="nopDaoMetrics"/>
+    </bean>
 
     <!--    <bean id="nopDialectProvider" class="io.nop.dao.jdbc.impl.JdbcDialectProvider" ioc:default="true">-->
     <!--        <constructor-arg index="0" ref="nopTransactionTemplate"/>-->

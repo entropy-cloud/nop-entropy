@@ -17,6 +17,10 @@
         </property>
     </bean>
 
+    <!-- plan 2598 Phase 1：出站 trace/录制头透传增强器，经上方 collect-beans 自动装配 -->
+    <bean id="nopHttpClientEnhancer_traceContext"
+          class="io.nop.http.api.support.TraceContextHttpClientEnhancer" ioc:default="true"/>
+
     <ioc:config id="nopHttpClientConfig"
                 class="io.nop.http.api.client.HttpClientConfig" ioc:config-prefix="nop.http.client"/>
 

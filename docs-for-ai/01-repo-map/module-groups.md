@@ -27,6 +27,7 @@ AI 不需要一开始记住所有模块名，但必须知道应该先去哪个�
 | 进程内分析执行层 | `nop-duckdb/` | 数据文件（CSV/Parquet）与本地库场景的 DuckDB 分析执行层（顶层独立单模块组）。业务库写回一律走 nop-dao/ORM（本模块仅分析计算与文件读写）；持久层用开放文件格式，禁用 `.duckdb` 作长期归档。使用文档：`03-modules/nop-duckdb.md` |
 | 报表格式引擎内核 | `nop-format/` | nop-report 的格式内核（tablesaw/office-model/office-doc-model/record-netty 等）。无 03-modules owner doc，执行契约见 `03-modules/nop-report.md` |
 | 开发调试工具 | `nop-dev-tools/` | XLang 在线调试器相关模块组。子模块：`nop-api-debugger`（调试协议接口）、`nop-xlang-debugger`（调试引擎与会话管理）、`nop-xlang-debug-web`（WS 网关与 REPL 服务）、`nop-maven-shaded-plugin`；同目录 `nop-idea-plugin` 为 Gradle 工程，不参与 Maven 构建。使用文档见 `02-core-guides/debugging-and-diagnostics.md`「XLang 在线调试」节；锚点 `04-reference/source-anchors.md` DBG-006 起 |
+| 全栈语义级录制与回放 | `nop-dev-tools/nop-devtools-recorder` | plan 2598 桥接模块：WS `record.*` 控制面 SPI、三层 API 采集（HTTP filter / GraphQL 操作帧 / 多播 IGraphQLLogger 载荷）、事务感知 ORM 前后镜像收集、SQL 轨迹与旁路对账、离线血缘变量化、三层 Recording Bundle 导出与 Mode 2 确定性 H2 回放。使用文档见 `03-modules/nop-devtools-recorder.md`；控制面协议 owner 见 ai-dev 设计区 nop-devtools-gateway design（docs-for-ai 边界规则不直链） |
 | 外围与 IDE/演示/E2E 工具 | `nop-dev-tools/`、`nop-frontend-support/`、`nop-demo/`、`demo/`、`nop-entropy-e2e/` | 外围工具与示例面（`nop-dev-tools` 含 idea-plugin，Gradle 构建隔离；`nop-frontend-support`/`nop-demo`/`demo`/`nop-entropy-e2e` 无并发契约落账）。无 03-modules owner doc |
 
 ### nop-tools 分组明细（9 个子组）

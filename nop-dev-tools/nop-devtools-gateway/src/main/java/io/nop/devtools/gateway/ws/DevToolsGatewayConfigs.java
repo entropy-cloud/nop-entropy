@@ -33,4 +33,12 @@ public interface DevToolsGatewayConfigs {
     @Description("拦截帧默认超时（毫秒）。前端未 resolve 时自动 continue 并标记 degraded")
     IConfigReference<Long> CFG_DEVTOOLS_GATEWAY_INTERCEPT_TIMEOUT_MS = varRef(s_loc,
             "nop.devtools.gateway.intercept-default-timeout-ms", Long.class, 3_000L);
+
+    @Description("是否启用开发态 CORS 过滤器（plan 2598 Phase 2）。默认关闭；仅对白名单 Origin 精确回显")
+    IConfigReference<Boolean> CFG_DEVTOOLS_CORS_ENABLED = varRef(s_loc, "nop.devtools.cors.enabled", Boolean.class,
+            false);
+
+    @Description("CORS Origin 白名单（逗号分隔）。不支持通配 *，与 credentials 组合永不放开")
+    IConfigReference<String> CFG_DEVTOOLS_CORS_ALLOWED_ORIGINS = varRef(s_loc,
+            "nop.devtools.cors.allowed-origins", String.class, "");
 }

@@ -358,6 +358,14 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
     public <T> T executeQuery(@Nonnull SQL sql, LongRangeBean range, @Nonnull Function<? super IDataSet, T> callback) {
         DataSetCacheData cacheData = getCacheData(sql, range);
         if (cacheData != null) {
+            // plan 2598 Phase 1：缓存命中旁路 daoMetrics 常规计量的盲区，经 onQueryCacheHit 观测
+            if (daoMetrics != null) {
+                try {
+                    daoMetrics.onQueryCacheHit(sql, range, getCacheRowCount(cacheData));
+                } catch (Exception e) {
+                    LOG.error("nop.dao.query-cache-hit-metrics-error:{}", e.toString(), e);
+                }
+            }
             return callback.apply(DataSetCacheHelper.toDataSet(cacheData, true));
         }
 
@@ -412,6 +420,12 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
             return sql;
         IPaginationHandler pageHandler = dialect.getPaginationHandler();
         return pageHandler.getPagedSql(range, sql);
+    }
+
+    private long getCacheRowCount(DataSetCacheData cacheData) {
+        if (cacheData.getRecords() != null)
+            return cacheData.getRecords().size();
+        return -1L;
     }
 
     private DataSetCacheData getCacheData(SQL sql, LongRangeBean range) {

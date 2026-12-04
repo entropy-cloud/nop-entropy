@@ -39,7 +39,9 @@ public class ChainedAsyncFunctionInvoker implements IAsyncFunctionInvoker {
         } else if (invokers.size() == 2) {
             return new ChainedAsyncFunctionInvoker(invokers.get(0), invokers.get(1));
         } else {
-            return new ChainedAsyncFunctionInvoker(invokers);
+            // plan 2598 Phase 5 修复：>2 元素时递归收缩子列表；原实现对同长列表重建自身
+            // 导致无限递归（StackOverflowError，Phase 1 录制 invoker 第三槽位首次触发）
+            return new ChainedAsyncFunctionInvoker(invokers.get(0), chain(invokers.subList(1, invokers.size())));
         }
     }
 

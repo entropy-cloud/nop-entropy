@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  plan 2598 Phase 5 端到端录制回放测试模型：主从外键两表。
+  RecMaster：数值主键（平台序列 seq 标签生成，nop_sys_sequence 游标）；
+  RecChild：字符串主键 + 指向 RecMaster 的外键。
+-->
+<orm x:schema="/nop/schema/orm/orm.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <entities>
+        <entity name="e2e.RecMaster" tableName="e2e_rec_master"
+                className="io.nop.orm.support.DynamicOrmEntity">
+            <columns>
+                <column name="id" code="id" propId="1" stdSqlType="BIGINT" primary="true"
+                        tagSet="seq" mandatory="true"/>
+                <column name="name" code="name" propId="2" stdSqlType="VARCHAR" precision="50"/>
+            </columns>
+        </entity>
+
+        <entity name="e2e.RecChild" tableName="e2e_rec_child"
+                className="io.nop.orm.support.DynamicOrmEntity">
+            <columns>
+                <column name="sid" code="sid" propId="1" stdSqlType="VARCHAR" precision="20"
+                        primary="true" mandatory="true"/>
+                <column name="masterId" code="master_id" propId="2" stdSqlType="BIGINT"/>
+                <column name="note" code="note" propId="3" stdSqlType="VARCHAR" precision="50"/>
+            </columns>
+
+            <relations>
+                <to-one displayName="主表" name="master" refEntityName="e2e.RecMaster">
+                    <join>
+                        <on leftProp="masterId" rightProp="id"/>
+                    </join>
+                </to-one>
+            </relations>
+        </entity>
+    </entities>
+</orm>

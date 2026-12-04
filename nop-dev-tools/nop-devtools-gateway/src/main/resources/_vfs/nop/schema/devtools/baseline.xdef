@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  DevTools 视觉基线模型（plan 2598 WI2）。经 VFS 加载、由 ResourceComponentManager 统一缓存，
+  自动获得 x:extends delta 定制与 XML/JSON 格式切换。
+  canonical 契约 = nop-chaos-flux packages/nop-debugger/protocol/visual-baseline.schema.json（v1 冻结，
+  additionalProperties:false）——本 xdef 的字段集合必须与该 schema 严格一致，新增字段须先回上游。
+-->
+<baseline x:schema="/nop/schema/xdef.xdef"
+          xmlns:x="/nop/schema/xdsl.xdef"
+          xdef:bean-package="io.nop.devtools.gateway.model"
+          xdef:name="DevToolsBaselineModel">
+
+    <!-- schemaFingerprint + viewport + step identifier -->
+    <key xdef:mandatory="true"/>
+    <imageRef xdef:mandatory="true"/>
+    <createdAt xdef:mandatory="true">!double</createdAt>
+    <schemaFingerprint/>
+
+    <viewport xdef:name="BaselineViewportModel">
+        <width xdef:mandatory="true">!int</width>
+        <height xdef:mandatory="true">!int</height>
+    </viewport>
+
+    <!-- schema-aware ignore regions（xui:visual-ignore），列表条目即 region 节点 -->
+    <ignoreRegions xdef:body-type="list" xdef:bean-child-name="ignoreRegion">
+        <ignoreRegion xdef:name="BaselineIgnoreRegionModel">
+            <reason xdef:mandatory="true"/>
+            <cid/>
+            <rect xdef:name="BaselineRectModel">
+                <x xdef:mandatory="true">!double</x>
+                <y xdef:mandatory="true">!double</y>
+                <width xdef:mandatory="true">!double</width>
+                <height xdef:mandatory="true">!double</height>
+            </rect>
+        </ignoreRegion>
+    </ignoreRegions>
+</baseline>

@@ -28,12 +28,19 @@ public final class DevToolsPermissions {
     public static final String INTERCEPT_WRITE = "devtools:intercept-write";
     public static final String REPLAY_OTHERS = "devtools:replay-others";
 
+    /** 录制控制面（plan 2598 Phase 2）：record.* 方法族与 capabilities 协商的门控位。 */
+    public static final String RECORD = "devtools:record";
+
+    /** 跨用户录制（可查看/导出他人会话的录制）。 */
+    public static final String RECORD_CROSS_USER = "devtools:record:cross-user";
+
     private DevToolsPermissions() {
     }
 
     /** 校验权限位集合声明（attach 时客户端声明的集合必须落在三值域内）。 */
     public static boolean isKnownPermission(String permission) {
-        return DEBUG.equals(permission) || INTERCEPT_WRITE.equals(permission) || REPLAY_OTHERS.equals(permission);
+        return DEBUG.equals(permission) || INTERCEPT_WRITE.equals(permission) || REPLAY_OTHERS.equals(permission)
+                || RECORD.equals(permission) || RECORD_CROSS_USER.equals(permission);
     }
 
     /** 解析 attach params.permissions；未知权限位返回 null（由调用方裁决）。 */

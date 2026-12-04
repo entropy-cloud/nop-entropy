@@ -204,7 +204,7 @@ public class FixtureBundleExporter {
                 : SNAPSHOTS_DIR + "/" + config.getSnapshotName() + "/" + entityModel.getName() + ".csv";
     }
 
-    static String sha256(File file) {
+    public static String sha256(File file) {
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");

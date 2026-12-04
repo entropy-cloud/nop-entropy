@@ -21,6 +21,7 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.json.JSON;
 import io.nop.api.core.time.CoreMetrics;
 import io.nop.api.core.util.FutureHelper;
+import io.nop.api.core.util.IOrdered;
 import io.nop.commons.functional.IAsyncFunctionInvoker;
 import io.nop.commons.functional.ITriFunction;
 import io.nop.commons.functional.Lazy;
@@ -47,9 +48,12 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
 import java.util.function.BiFunction;
@@ -61,8 +65,22 @@ import static io.nop.graphql.core.GraphQLConfigs.CFG_GRAPHQL_MAKER_CHECKER_ENABL
 public abstract class GraphQLWebService {
     static final Logger LOG = LoggerFactory.getLogger(GraphQLWebService.class);
 
-    protected final Lazy<IGraphQLLogger> graphQLLogger = Lazy.of(() -> {
-        return BeanContainer.instance().tryGetBeanByType(IGraphQLLogger.class);
+    /**
+     * plan 2598 Phase 1：从单 Bean 查找升级为多播——按 {@link IOrdered#order()} 升序
+     * 扇出全部 {@link IGraphQLLogger}（兼容 nop-auth-service 的 GraphQLAuditLogger 与
+     * 录制 RecordingGraphQLLogger 双 Bean 并存，消除 ERR_IOC_MULTIPLE_BEAN_WITH_TYPE）。
+     */
+    protected final Lazy<List<IGraphQLLogger>> graphQLLoggers = Lazy.of(() -> {
+        Map<String, IGraphQLLogger> beans = BeanContainer.instance().getBeansOfType(IGraphQLLogger.class);
+        if (beans == null || beans.isEmpty())
+            return Collections.emptyList();
+        List<IGraphQLLogger> loggers = new ArrayList<>(beans.values());
+        loggers.sort(Comparator.comparingInt(logger -> {
+            if (logger instanceof IOrdered)
+                return ((IOrdered) logger).order();
+            return IOrdered.NORMAL_PRIORITY;
+        }));
+        return loggers;
     });
 
     public GraphQLWebService() {
@@ -108,11 +126,13 @@ public abstract class GraphQLWebService {
                 binder.close();
             });
         } catch (Exception e) {
+            // plan 2598：同步异常路径顺序统一为 log*Result → build*Response → responseBuilder.apply
+            // → finally binder.close()，确保 nop-server-seq 写回发生在响应序列化之前
             try {
+                logGraphQLResult(beginTime, null, e, context);
                 return FutureHelper.success(responseBuilder.apply(engine.buildGraphQLResponse(null, e, context), context));
             } finally {
                 binder.close();
-                logGraphQLResult(beginTime, null, e, context);
             }
         }
     }
@@ -143,15 +163,29 @@ public abstract class GraphQLWebService {
     }
 
     protected void logRpcResult(long beginTime, ApiResponse<?> result, Throwable exception, IGraphQLExecutionContext context) {
-        graphQLLogger.runIfPresent(logger -> {
-            logger.onRpcExecute(context, beginTime, result, exception);
-        });
+        if (context == null)
+            return;
+        List<IGraphQLLogger> loggers = graphQLLoggers.get();
+        for (int i = 0, n = loggers.size(); i < n; i++) {
+            try {
+                loggers.get(i).onRpcExecute(context, beginTime, result, exception);
+            } catch (Exception e) {
+                LOG.error("nop.graphql.log-rpc-error:{}", e.toString(), e);
+            }
+        }
     }
 
     protected void logGraphQLResult(long beginTime, GraphQLResponseBean result, Throwable exception, IGraphQLExecutionContext context) {
-        graphQLLogger.runIfPresent(logger -> {
-            logger.onGraphQLExecute(context, beginTime, result, exception);
-        });
+        if (context == null)
+            return;
+        List<IGraphQLLogger> loggers = graphQLLoggers.get();
+        for (int i = 0, n = loggers.size(); i < n; i++) {
+            try {
+                loggers.get(i).onGraphQLExecute(context, beginTime, result, exception);
+            } catch (Exception e) {
+                LOG.error("nop.graphql.log-graphql-error:{}", e.toString(), e);
+            }
+        }
     }
 
     protected IGraphQLExecutionContext newGraphQLContext(IGraphQLEngine engine) {
@@ -183,47 +217,59 @@ public abstract class GraphQLWebService {
         IGraphQLEngine graphqlEngine = BeanContainer.getBeanByType(IGraphQLEngine.class);
 
         long beginTime = CoreMetrics.currentTimeMillis();
-        ApiRequest<?> request = requestBuilder.get();
 
         ContextBinder binder = new ContextBinder();
-
-        if (LOG.isDebugEnabled()) {
-            LOG.debug("nop.graphql.rpc-proxy:serviceName={}, serviceMethod={},request={}", serviceName,
-                    serviceMethod, JSON.serialize(request, true));
-        }
-
-        IGraphQLExecutionContext ctx = newGraphQLContext(graphqlEngine);
-        ICancelTokenManger cancelTokenManger = graphqlEngine.getCancelTokenManager();
-
-        binder.init(request);
-        IAsyncFunctionInvoker wrapped = cancelTokenManger.buildInvoker(ctx.getServiceContext());
-
+        IGraphQLExecutionContext ctx = null;
         try {
+            // plan 2598：requestBuilder.get() 移入受保护路径，异常时 binder 能被关闭、日志可观测
+            ApiRequest<?> request = requestBuilder.get();
+
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("nop.graphql.rpc-proxy:serviceName={}, serviceMethod={},request={}", serviceName,
+                        serviceMethod, JSON.serialize(request, true));
+            }
+
+            ctx = newGraphQLContext(graphqlEngine);
+            final IGraphQLExecutionContext gctx = ctx;
+            ICancelTokenManger cancelTokenManger = graphqlEngine.getCancelTokenManager();
+
+            // plan 2598：runProxy 场景下将元数据写入 ctx（不改 IGraphQLExecutionContext 公共接口），
+            // 供 IGraphQLLogger（如 GraphQLAuditLogger、RecordingGraphQLLogger）观测
+            if (request.getHeaders() != null)
+                gctx.getServiceContext().setRequestHeaders(request.getHeaders());
+            gctx.getContext().setAttribute(GraphQLConstants.ATTR_RPC_SERVICE_NAME, serviceName);
+            gctx.getContext().setAttribute(GraphQLConstants.ATTR_RPC_SERVICE_METHOD, serviceMethod);
+
+            binder.init(request);
+            IAsyncFunctionInvoker wrapped = cancelTokenManger.buildInvoker(gctx.getServiceContext());
+
             CompletionStage<ApiResponse<?>> future = wrapped.invokeAsync(req -> {
-                return invoker.invokeAsync(serviceName, serviceMethod, req, ctx.getServiceContext());
+                return invoker.invokeAsync(serviceName, serviceMethod, req, gctx.getServiceContext());
             }, request);
 
             return future.thenApply(res -> {
                 LOG.info("nop.graphql.end-rpc-proxy:usedTime={},serviceName={},serviceMethod={},errorCode={},msg={}",
                         CoreMetrics.currentTimeMillis() - beginTime, serviceName, serviceMethod,
                         res.getCode(), res.getMsg());
-                logRpcResult(beginTime, res, null, ctx);
-                return responseBuilder.apply(res, ctx);
+                logRpcResult(beginTime, res, null, gctx);
+                return responseBuilder.apply(res, gctx);
             }).exceptionally(e -> {
                 if (e != null) {
-                    logRpcResult(beginTime, null, e, ctx);
+                    logRpcResult(beginTime, null, e, gctx);
                 }
-                return responseBuilder.apply(graphqlEngine.buildRpcResponse(null, e, ctx), ctx);
+                return responseBuilder.apply(graphqlEngine.buildRpcResponse(null, e, gctx), gctx);
             }).whenComplete((r, e) -> {
                 binder.close();
             });
         } catch (Exception e) {
+            // plan 2598：同步异常路径顺序统一为 log*Result → build*Response → responseBuilder.apply
+            // → finally binder.close()
             try {
+                logRpcResult(beginTime, null, e, ctx);
                 return FutureHelper.success(responseBuilder.apply(
                         graphqlEngine.buildRpcResponse(null, e, ctx), ctx));
             } finally {
                 binder.close();
-                logRpcResult(beginTime, null, e, ctx);
             }
         }
     }
@@ -267,11 +313,12 @@ public abstract class GraphQLWebService {
                 binder.close();
             });
         } catch (Exception e) {
+            // plan 2598：同步异常路径顺序统一修正（见 runProxy 注释）
             try {
+                logRpcResult(beginTime, null, e, context);
                 return FutureHelper.success(responseBuilder.apply(engine.buildRpcResponse(null, e, context), context));
             } finally {
                 binder.close();
-                logRpcResult(beginTime, null, e, context);
             }
         }
     }

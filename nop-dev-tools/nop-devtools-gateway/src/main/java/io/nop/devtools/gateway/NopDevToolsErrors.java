@@ -43,4 +43,29 @@ public interface NopDevToolsErrors {
     ErrorCode ERR_DEVTOOLS_INTERCEPT_NOT_FOUND = define("nop.err.devtools.intercept-not-found", "拦截帧不存在或已超时放行");
 
     ErrorCode ERR_DEVTOOLS_INTERCEPT_PATCH_INVALID = define("nop.err.devtools.intercept-patch-invalid", "JSON Patch 非法或无法应用");
+
+    /**
+     * capture/baseline 存储未装配：需要配置 {@code nop.core.resource.dir-override-vfs}
+     * 作为 VFS 覆盖写入目录（plan 2598 WI2）。显式失败，不静默降级。
+     */
+    ErrorCode ERR_DEVTOOLS_STORE_DISABLED = define("nop.err.devtools.store-disabled",
+            "DevTools 存储未装配：请配置 nop.core.resource.dir-override-vfs");
+
+    ErrorCode ERR_DEVTOOLS_BASELINE_MODEL_TYPE = define("nop.err.devtools.baseline-model-type",
+            "VFS 加载的基线模型类型不符（预期 devtools-baseline.xdef 派生模型）");
+
+    ErrorCode ERR_DEVTOOLS_BASELINE_WRITE_FAILED = define("nop.err.devtools.baseline-write-failed",
+            "视觉基线写入 VFS 覆盖目录失败");
+
+    ErrorCode ERR_DEVTOOLS_MEDIA_WRITE_FAILED = define("nop.err.devtools.media-write-failed",
+            "媒体文件写入 VFS 覆盖目录失败");
+
+    ErrorCode ERR_DEVTOOLS_MEDIA_READ_FAILED = define("nop.err.devtools.media-read-failed",
+            "媒体文件读取失败");
+
+    ErrorCode ERR_DEVTOOLS_MEDIA_INVALID_BASE64 = define("nop.err.devtools.media-invalid-base64",
+            "capture.upload 的 bytes 不是合法 base64");
+
+    ErrorCode ERR_DEVTOOLS_BASELINE_LOAD_FAILED = define("nop.err.devtools.baseline-load-failed",
+            "经 VFS + ResourceComponentManager 加载视觉基线模型失败");
 }

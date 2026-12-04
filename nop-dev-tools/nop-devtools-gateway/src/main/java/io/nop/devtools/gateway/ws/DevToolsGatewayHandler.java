@@ -5,20 +5,25 @@ package io.nop.devtools.gateway.ws;
 
 import io.nop.api.core.auth.IUserContext;
 import io.nop.api.core.exceptions.NopException;
+import io.nop.core.lang.json.JsonTool;
 import io.nop.devtools.gateway.auth.DevToolsPermissions;
 import io.nop.devtools.gateway.protocol.RpcCodec;
+import io.nop.devtools.gateway.spi.IRecordingGatewaySpi;
+import io.nop.devtools.gateway.store.DevToolsVfsStore;
 import io.nop.graphql.core.ws.IWebSocketHandler;
 import io.nop.graphql.core.ws.IWebSocketSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_METHOD_NOT_IMPLEMENTED;
 import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_PROTOCOL_INVALID;
 import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_SESSION_NOT_FOUND;
+import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_STORE_DISABLED;
 import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_UNKNOWN_METHOD;
 
 /**
@@ -103,8 +108,17 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
             case "log.emit" -> logEmit(id, RpcCodec.requireParams(envelope));
             case "intercept.register" -> interceptRegister(id, RpcCodec.requireParams(envelope));
             case "intercept.resolve" -> interceptResolve(id, RpcCodec.requireParams(envelope));
-            case "capture.upload", "baseline.get", "baseline.put" ->
-                    throw new NopException(ERR_DEVTOOLS_METHOD_NOT_IMPLEMENTED).param("method", method);
+            case "capture.upload" -> captureUpload(id, RpcCodec.requireParams(envelope));
+            case "baseline.get" -> baselineGet(id, RpcCodec.requireParams(envelope));
+            case "baseline.put" -> baselinePut(id, RpcCodec.requireParams(envelope));
+            case "correlate.spansQuery" -> correlateSpansQuery(id, RpcCodec.requireParams(envelope));
+            case "intercept.auditQuery" -> interceptAuditQuery(id, RpcCodec.requireParams(envelope));
+            case "record.start" -> recordStart(id, RpcCodec.requireParams(envelope));
+            case "record.mark" -> recordMark(id, RpcCodec.requireParams(envelope));
+            case "record.status" -> recordStatus(id, RpcCodec.requireParams(envelope));
+            case "record.stop" -> recordStop(id, RpcCodec.requireParams(envelope));
+            case "record.export" -> recordExport(id, RpcCodec.requireParams(envelope));
+            case "record.abort" -> recordAbort(id, RpcCodec.requireParams(envelope));
             default -> throw new NopException(ERR_DEVTOOLS_UNKNOWN_METHOD).param("method", method);
         }
     }
@@ -120,7 +134,12 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
         if (boundSession != null && !boundSession.isClosed())
             runtime.dropSession(boundSession.sessionId());
         boundSession = runtime.createSession(sessionId, permissions, userContext, connection);
-        sendResult(id, Map.of("sessionId", boundSession.sessionId(), "leaseTtlMillis", runtime.leaseTtlMillis()));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("sessionId", boundSession.sessionId());
+        result.put("leaseTtlMillis", runtime.leaseTtlMillis());
+        // plan 2598 Phase 2：能力协商——仅在装配录制 SPI 且具备 devtools:record 时回显 recording.v1
+        result.put("capabilities", negotiatedCapabilities(sessionId, userContext));
+        sendResult(id, result);
     }
 
     private void detach(String id) {
@@ -166,6 +185,185 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
         String action = RpcCodec.requireString(params, "action");
         runtime.interceptEngine().resolve(session, eventId, action, params.get("patch"), params.get("response"));
         sendResult(id, Map.of("resolved", action));
+    }
+
+    /**
+     * capture.upload：媒体字节按 base64 解码后落 VFS（mediaId = 内容 SHA-256，天然去重）。
+     * 参数按 M0 methods.schema captureUploadParams 校验（kind/encoding 枚举 + 必填字段）。
+     */
+    private void captureUpload(String id, Map<String, Object> params) {
+        DevToolsSession session = requireSession();
+        DevToolsPermissions.requirePermission(runtime.authChecker(),
+                runtime.sessionUserContext(session), DevToolsPermissions.DEBUG);
+        RpcCodec.requireValid(params, RpcCodec.METHODS, "definitions/captureUploadParams");
+        DevToolsVfsStore store = requireStore();
+        String kind = RpcCodec.requireString(params, "kind");
+        String mime = RpcCodec.requireString(params, "mime");
+        String bytes = RpcCodec.requireString(params, "bytes");
+        DevToolsVfsStore.MediaRef ref = store.putMedia(kind, mime, bytes);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("mediaId", ref.getMediaId());
+        result.put("url", ref.getPath());
+        sendResult(id, result);
+    }
+
+    /**
+     * baseline.get：按 key 经 VFS 定位模型路径，再由 ResourceComponentManager 加载
+     * （自动获得 xdef 校验与 delta 定制）。不存在时按 schema 返回 {@code baseline: null}。
+     */
+    private void baselineGet(String id, Map<String, Object> params) {
+        DevToolsSession session = requireSession();
+        DevToolsPermissions.requirePermission(runtime.authChecker(),
+                runtime.sessionUserContext(session), DevToolsPermissions.DEBUG);
+        RpcCodec.requireValid(params, RpcCodec.METHODS, "definitions/baselineGetParams");
+        String key = RpcCodec.requireString(params, "key");
+        DevToolsVfsStore store = requireStore();
+        Map<String, Object> baseline = store.getBaseline(key);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("baseline", baseline);
+        sendResult(id, result);
+    }
+
+    /** baseline.put：模型落 VFS 覆盖目录并失效缓存。参数按 visual-baseline v1 校验。 */
+    private void baselinePut(String id, Map<String, Object> params) {
+        DevToolsSession session = requireSession();
+        DevToolsPermissions.requirePermission(runtime.authChecker(),
+                runtime.sessionUserContext(session), DevToolsPermissions.DEBUG);
+        RpcCodec.requireValid(params, RpcCodec.METHODS, "definitions/baselinePutParams");
+        Object raw = params.get("baseline");
+        if (!(raw instanceof Map<?, ?>))
+            throw new NopException(ERR_DEVTOOLS_PROTOCOL_INVALID).param("detail", "baseline must be an object");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> contract = (Map<String, Object>) raw;
+        RpcCodec.requireValid(contract, RpcCodec.VISUAL_BASELINE, null);
+        String key = (String) contract.get("key");
+        DevToolsVfsStore store = requireStore();
+        store.putBaseline(key, contract);
+        sendResult(id, Map.of("ok", true));
+    }
+
+    /**
+     * correlate.spansQuery：后端 span 与前端 interaction 的合并时间轴数据面
+     * （设计 §10.3）。{@code interactionId} 缺省时返回全部已保留 span。
+     */
+    private void correlateSpansQuery(String id, Map<String, Object> params) {
+        DevToolsSession session = requireSession();
+        DevToolsPermissions.requirePermission(runtime.authChecker(),
+                runtime.sessionUserContext(session), DevToolsPermissions.DEBUG);
+        RpcCodec.requireValid(params, RpcCodec.METHODS, "definitions/correlateSpansQueryParams");
+        Object interactionId = params.get("interactionId");
+        sendResult(id, runtime.spanCorrelator().query(interactionId == null ? null : interactionId.toString(),
+                MAX_SPAN_QUERY_LIMIT));
+    }
+
+    public static final int MAX_SPAN_QUERY_LIMIT = 1000;
+
+    /**
+     * 能力协商（plan 2598 Phase 2）：仅在装配 {@code IRecordingGatewaySpi} 且会话实际持有
+     * {@code devtools:record} 时回显 {@code recording.v1}。未装配时返回空列表——不声称支持。
+     */
+    private List<String> negotiatedCapabilities(String sessionId, IUserContext userContext) {
+        if (runtime.recordingSpi() == null)
+            return List.of();
+        try {
+            DevToolsPermissions.requirePermission(runtime.authChecker(), userContext,
+                    DevToolsPermissions.RECORD);
+        } catch (NopException e) {
+            return List.of();
+        }
+        return List.of(IRecordingGatewaySpi.CAPABILITY_RECORDING_V1);
+    }
+
+    private IRecordingGatewaySpi requireRecordingSpi() {
+        IRecordingGatewaySpi spi = runtime.recordingSpi();
+        if (spi == null)
+            throw new NopException(ERR_DEVTOOLS_METHOD_NOT_IMPLEMENTED).param("method", "record.*");
+        return spi;
+    }
+
+    private void requireRecordPermission() {
+        DevToolsSession session = requireSession();
+        DevToolsPermissions.requirePermission(runtime.authChecker(),
+                runtime.sessionUserContext(session), DevToolsPermissions.RECORD);
+    }
+
+    private void recordStart(String id, Map<String, Object> params) {
+        requireRecordPermission();
+        IRecordingGatewaySpi spi = requireRecordingSpi();
+        String sessionId = boundSession.sessionId();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> options = params.get("options") instanceof Map<?, ?> m
+                ? new LinkedHashMap<>((Map<String, Object>) m) : Map.of();
+        String recordingSessionId = spi.start(sessionId, ownerUserId(), options);
+        sendResult(id, Map.of("recordingSessionId", recordingSessionId,
+                "currentSeq", 0,
+                "limits", Map.of()));
+    }
+
+    private void recordMark(String id, Map<String, Object> params) {
+        requireRecordPermission();
+        IRecordingGatewaySpi spi = requireRecordingSpi();
+        String recordingSessionId = RpcCodec.requireString(params, "recordingSessionId");
+        String label = RpcCodec.requireString(params, "label");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> payload = params.get("payload") instanceof Map<?, ?> m
+                ? new LinkedHashMap<>((Map<String, Object>) m) : Map.of();
+        spi.mark(recordingSessionId, label, payload);
+        sendResult(id, Map.of("marked", true));
+    }
+
+    private void recordStatus(String id, Map<String, Object> params) {
+        requireRecordPermission();
+        IRecordingGatewaySpi spi = requireRecordingSpi();
+        sendResult(id, spi.status(RpcCodec.requireString(params, "recordingSessionId")));
+    }
+
+    private void recordStop(String id, Map<String, Object> params) {
+        requireRecordPermission();
+        IRecordingGatewaySpi spi = requireRecordingSpi();
+        sendResult(id, spi.stop(RpcCodec.requireString(params, "recordingSessionId")));
+    }
+
+    private void recordExport(String id, Map<String, Object> params) {
+        requireRecordPermission();
+        IRecordingGatewaySpi spi = requireRecordingSpi();
+        String recordingSessionId = RpcCodec.requireString(params, "recordingSessionId");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> options = params.get("options") instanceof Map<?, ?> m
+                ? new LinkedHashMap<>((Map<String, Object>) m) : Map.of();
+        sendResult(id, spi.export(recordingSessionId, options));
+    }
+
+    private void recordAbort(String id, Map<String, Object> params) {
+        requireRecordPermission();
+        IRecordingGatewaySpi spi = requireRecordingSpi();
+        String reason = params.get("reason") instanceof String s ? s : "client-abort";
+        spi.abort(RpcCodec.requireString(params, "recordingSessionId"), reason);
+        sendResult(id, Map.of("aborted", true));
+    }
+
+    /** 录制归属用户；无用户上下文时为空串（SPI 侧按无主会话处理）。 */
+    private String ownerUserId() {
+        if (boundSession == null)
+            return "";
+        IUserContext user = runtime.sessionUserContext(boundSession);
+        return user == null || user.getUserId() == null ? "" : user.getUserId();
+    }
+
+    /** intercept.auditQuery：拦截判定审计（有界日志，超限丢弃数如实上报）。 */
+    private void interceptAuditQuery(String id, Map<String, Object> params) {
+        DevToolsSession session = requireSession();
+        DevToolsPermissions.requirePermission(runtime.authChecker(),
+                runtime.sessionUserContext(session), DevToolsPermissions.DEBUG);
+        RpcCodec.requireValid(params, RpcCodec.METHODS, "definitions/interceptAuditQueryParams");
+        sendResult(id, runtime.interceptEngine().auditLog().query(MAX_SPAN_QUERY_LIMIT));
+    }
+
+    private DevToolsVfsStore requireStore() {
+        DevToolsVfsStore store = runtime.store();
+        if (store == null)
+            throw new NopException(ERR_DEVTOOLS_STORE_DISABLED);
+        return store;
     }
 
     private DevToolsSession requireSession() {

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  nop-devtools-recorder 默认 bean 装配（plan 2598 Phase 3）。
+  开关门 nop.devtools.recorder.enabled 默认 false；装配后由网关 runtime 注入录制 SPI。
+
+  装配状态（plan 2598 Phase 1 接线完成后更新）：
+  - RecordingGraphQLLogger 已注册为 IGraphQLLogger bean：GraphQLWebService 已升级为
+    多播 getBeansOfType 扇出（Phase 1），与 nop-auth-service GraphQLAuditLogger 双 Bean 并存安全。
+  - RecordingDaoMetricsWrapper 已接线：经 ioc:allow-override 覆盖 Phase 1 引入的
+    dao-defaults nopDaoMetricsChain（enabled=false 门控时不覆盖，保持缺省链零变化）。
+-->
+<beans xmlns:x="/nop/schema/xdsl.xdef" xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+        http://www.springframework.org/schema/beans/spring-beans-2.5.xsd"
+       xmlns:ioc="ioc" x:validated="true" x:schema="/nop/schema/beans.xdef">
+
+    <bean id="nopDevToolsRecordingSessionManager" class="io.nop.devtools.recorder.RecordingSessionManager">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+    </bean>
+
+    <!-- plan 2598 Phase 5：平台 ORM 元模型 → 血缘实体元数据视图适配器 -->
+    <bean id="nopRecordingLineageMetaProvider"
+          class="io.nop.devtools.recorder.lineage.OrmLineageEntityMetaProvider">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopOrmSessionFactory"/>
+    </bean>
+
+    <bean id="nopRecordingBundleAssembler" class="io.nop.devtools.recorder.export.RecordingBundleAssembler">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+    </bean>
+
+    <bean id="nopRecordingBundleExporter" class="io.nop.devtools.recorder.export.RecordingBundleExporter">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopRecordingLineageMetaProvider"/>
+    </bean>
+
+    <bean id="nopDevToolsRecordingGatewaySpi" class="io.nop.devtools.recorder.RecordingGatewaySpi">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopDevToolsRecordingSessionManager"/>
+        <constructor-arg index="1" ref="nopRecordingBundleExporter"/>
+        <constructor-arg index="2" ref="nopRecordingBundleAssembler"/>
+    </bean>
+
+    <!-- HTTP 入口过滤器：Spring/Quarkus 按类型收集 IHttpServerFilter；order() = NORMAL_PRIORITY - 50 -->
+    <bean id="nopRecordingHttpServerFilter" class="io.nop.devtools.recorder.RecordingHttpServerFilter">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopDevToolsRecordingSessionManager"/>
+    </bean>
+
+    <!-- GraphQL 语义操作帧采集：经 biz-defaults.beans.xml nopGraphQLOperationInvoker 可选槽位织入 -->
+    <bean id="nopRecordingOperationInvoker" class="io.nop.devtools.recorder.RecordingOperationInvoker">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopDevToolsRecordingSessionManager"/>
+    </bean>
+
+    <!-- 事务感知 ORM 收集：orm-defaults.beans.xml 既有 ioc:collect-beans by-type=IOrmInterceptor 自动注册 -->
+    <bean id="nopRecordingOrmCollector" class="io.nop.devtools.recorder.RecordingOrmCollector">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <!-- ioc:lazy-property 断开 ormTemplate→ormSessionFactory→interceptors→collector→ormTemplate 装配环 -->
+        <property name="transactionTemplate" ref="nopTransactionTemplate" ioc:lazy-property="true"/>
+    </bean>
+
+    <!-- VarCollector 录制桥接：init 注册全局实例并记住先前实例，destroy 恢复 -->
+    <bean id="nopRecordingVarCollector" class="io.nop.devtools.recorder.RecordingVarCollector"
+          init-method="install" destroy-method="restore">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopDevToolsRecordingSessionManager"/>
+    </bean>
+    <!-- GraphQL/RPC 完成语采集（plan 2598 Phase 1 多播接线）：经 GraphQLWebService
+         getBeansOfType(IGraphQLLogger) 自动扇出，无需显式织入点 -->
+    <bean id="nopRecordingGraphQLLogger" class="io.nop.devtools.recorder.RecordingGraphQLLogger">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopDevToolsRecordingSessionManager"/>
+    </bean>
+
+    <!-- SQL 轨迹装饰链（plan 2598 Phase 1 接线）：覆盖 dao-defaults 的 nopDaoMetricsChain，
+         缺省链（DelegatingDaoMetrics→nopDaoMetrics）行为零变化 -->
+    <bean id="nopDaoMetricsChain" class="io.nop.devtools.recorder.RecordingDaoMetricsWrapper"
+          ioc:allow-override="true">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopDaoMetrics"/>
+        <constructor-arg index="1" ref="nopDevToolsRecordingSessionManager"/>
+    </bean>
+</beans>

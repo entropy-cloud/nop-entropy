@@ -58,6 +58,26 @@ public interface ApiConstants extends FilterBeanConstants {
     String HEADER_TRACE = "nop-trace";
 
     /**
+     * 语义级录制会话id（plan 2598）：客户端声称的录制会话，服务端须核验归属
+     */
+    String HEADER_RECORD_SESSION = "nop-record-session";
+
+    /**
+     * 录制交互id（plan 2598）：一次用户交互触发的请求链标识
+     */
+    String HEADER_INTERACTION_ID = "nop-interaction-id";
+
+    /**
+     * 录制客户端序（plan 2598）：同一交互内由客户端分配的单调序号
+     */
+    String HEADER_CLIENT_SEQ = "nop-client-seq";
+
+    /**
+     * 录制服务端完成序（plan 2598）：服务端在响应头回写的单调序号
+     */
+    String HEADER_SERVER_SEQ = "nop-server-seq";
+
+    /**
      * 内部使用的header名前缀，一般情况下它们用于保存本地使用的临时变量，不会被发送到远端
      */
     String TEMP_HEADER_PREFIX = "__";
@@ -250,6 +270,17 @@ public interface ApiConstants extends FilterBeanConstants {
     String PARAM_PROP_NAME = "propName";
 
     String ATTR_SERVICE_CONTEXT = "serviceContext";
+
+    /**
+     * IContext 属性槽键：语义级录制上下文（plan 2598）。值为录制模块定义的
+     * RecordingContext 对象，平台层仅做常量键拷贝，不反向依赖录制模块。
+     */
+    String ATTR_RECORDING_CONTEXT = "nop.devtools.recording";
+
+    /**
+     * IContext 属性槽键：录制缓存守卫（plan 2598），值为 {@code IRecordingCacheGuard} 实现
+     */
+    String ATTR_RECORDING_CACHE_GUARD = "nop.devtools.recording.cacheGuard";
 
 
     String CONFIG_BEAN_ID = "@bean:id";
