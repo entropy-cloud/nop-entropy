@@ -92,11 +92,11 @@ Exit Criteria:
 - [x] 所有 Phase Exit Criteria 全部勾选
 - [x] 无 in-scope live defect / contract drift 被降级（真实容器 Proof 为 scope change 移入 FT4/宿主 WI，见 Deferred 节）
 - [x] 受影响 owner docs 已同步
-- [ ] 独立子代理 closure-audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：rpc-proxy 回放路径运行时真实可达（E2E 分派断言），无空方法体/静默跳过
+- [x] 独立子代理 closure-audit 完成并记录证据（见 Closure 节）
+- [x] **Anti-Hollow Check**：独立审计确认 rpc-proxy 链运行时真实可达（runProxy setAttribute → logger 捕获 → 装配器合并+路径解析 → player 分派 → executeRpcProxy，E2E `testRpcProxyRecordReplay` matched 断言）；无空方法体/静默跳过（所有捕获路径均落账，防御性 catch 属 owner doc 明示故障隔离纪律）
 - [x] 模块级编译 + 测试退出码 0（graphql-core 209 + recorder 124 + gateway 48；nop-ib 降级说明见 12-05 日志）
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-devtools-recorder --severity high` 退出码 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` 退出码 0（0 findings；路径修正为仓相对模块路径）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
@@ -114,12 +114,19 @@ Exit Criteria:
 
 ## Closure
 
-Status Note:
-Completed:
+Status Note: FT2.1/FT2.2/FT2.3 全部落地且验证：runProxy 请求体捕获（加性观测面 + 脱敏）、http-raw 能力探测式捕获（不可消费流红线保持）、rpc-proxy 录制→回放分派链路端到端绿（graphql-core 209 + recorder 124 + gateway 48）。真实容器 Proof 经裁定移入 FT4/宿主集成 WI（scope change，见 Deferred 节）。
+Completed: 2026-12-05
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子代理（fresh session，未参与实现），audit 于 2026-12-05 完成
 - Evidence:
+  - Phase 1/2 Exit Criteria 逐条 PASS：rpc-proxy 导出步骤完整（TestRecordingFullChainE2E:461-468）、脱敏双断言、captureFailureDegradesWithoutBreakingBusiness（:275-297）、owner doc 与代码一致（配置键/探测机制/gap 字段）
+  - 关键行为抽查：运行时可达链逐 file:line 确认（GraphQLWebService:243 → RecordingGraphQLLogger:169-177 → RecordingBundleAssembler:65-69,237 → RecordingBundlePlayer:221-223 → ReplayEngineAdapter:52-62）；http-raw 红线（RecordingHttpServerFilter:207-212 探测不命中不触流）；Deferred 诚实性独立核实（全仓无 Vert.x HTTP server 测试宿主）
+  - `scan-hollow-implementations --severity high` exit=0（0 findings）；`check-plan-checklist --strict` exit 0
+  - Anti-Hollow：无空方法体/静默跳过；所有捕获路径均落账（成功/未捕获/故障/截断四态各有断言）
+  - 结论：**approved-closure**（无必修项；收口随记：plan gate 命令路径字面量已修正、owner doc L36 gap 字段措辞已同步修正）
 
 Follow-up:
+
+- owner doc L36 `blocking-for-h2` 措辞精确化（kind=http-raw-step + severity=blocking-for-h2）——收口同任务完成

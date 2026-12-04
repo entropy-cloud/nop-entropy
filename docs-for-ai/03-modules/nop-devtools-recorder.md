@@ -33,7 +33,7 @@
 ## 已知边界（诚实登记）
 
 - WS 网络传输层与前端 DevSession 合并：控制面协议由 `nop-devtools-gateway` 测试覆盖，e2e 经 `DevToolsGatewayHandler` 直驱同一 handler 代码路径；`record.export` 的 zip-base64 形态与 `capture.upload(kind="session")` 前端载荷合并未实现（显式 fail-fast / deferred）。
-- `http-raw` 协议步骤无法离线确定性回放（显式 `blocking-for-h2` captureGap，gap 含 `bodyCaptured` 标记）；非 JSON/二进制 body 不做结构化捕获（截断登记）。
+- `http-raw` 协议步骤无法离线确定性回放（`kind=http-raw-step` + `severity=blocking-for-h2` captureGap，gap 含 `bodyCaptured` 标记）；非 JSON/二进制 body 不做结构化捕获（截断登记）。
 - `/px/*` 代理请求体已捕获（plan 2604）：runProxy 把原始 ApiRequest 写入 ctx 属性（`nop.rpc.request`），logger 脱敏（`RecordingPayloadMask` 敏感字段掩码）后入条目 `requestBody`，装配器合并为 rpc-proxy 步骤的 `request.data` 并从 `/px/{svc}/{op}` 路径解析 `serviceName/serviceMethod`，回放经 `IRpcServiceInvoker` 分派（本地分派 invoker 由应用装配——平台不预定义 `nopProxyRpcServiceInvoker`）。
 - http-raw 请求体捕获（plan 2604）：三态配置 `nop.devtools.recorder.http-raw-body-capture`=auto/on/off（默认 auto——按实现类名探测 Vert.x 等缓冲体容器；探测不命中**绝不读取**一次性流）+ 截断上限 `nop.devtools.recorder.http-raw-body-max-chars`（默认 64K，截断登记 `http-raw-body-truncated`）。捕获结果随入口条目落账：`requestBody`（JSON 体按字段脱敏）或 `requestBodyCaptureGap` 说明字段。
 - 平台序列游标实体（`NopSysSequence`）的取号推进为再生性状态，装配器排除出期望/夹具层，由回放序列管理器推进。
