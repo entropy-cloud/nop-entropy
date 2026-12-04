@@ -189,6 +189,18 @@ public class NopIbMain {
                         if (!p.isBlank())
                             positional.add(p.trim());
                 }
+            } else if (arg.startsWith("--")) {
+                // audit m6 (plan 2602): unknown flags must not masquerade as source
+                // paths — a typo like --jsno silently compiled a wrong scope. serve
+                // pass-through options (--http/--port) stay positional by contract.
+                boolean servePassThrough = "serve".equals(cmd)
+                        && (arg.equals("--http") || arg.equals("--port")
+                            || (arg.startsWith("--port=") && arg.length() > "--port=".length()));
+                if (!servePassThrough) {
+                    err.println("usage error: unknown flag '" + arg + "' for command '" + cmd + "'");
+                    return 3;
+                }
+                positional.add(arg);
             } else {
                 positional.add(arg);
             }

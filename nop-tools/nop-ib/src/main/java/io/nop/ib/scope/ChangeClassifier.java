@@ -21,12 +21,27 @@ public final class ChangeClassifier {
 
     public Kind classify(String relPath, boolean inMainSourceDir, boolean inTestSourceDir,
                          boolean inMainResourceDir, boolean inTestResourceDir) {
+        return classify(relPath, inMainSourceDir, inTestSourceDir, inMainResourceDir,
+                inTestResourceDir, false);
+    }
+
+    /**
+     * plan 2602 companion overload (completes the in-flight ownsBeforeCompileTask
+     * routing): a module that owns a before-compile codegen task regenerates its
+     * {@code _gen} java itself, so such files classify GEN_OR_MODEL (task rerun +
+     * Maven parity); without task ownership the same file is a plain source.
+     */
+    public Kind classify(String relPath, boolean inMainSourceDir, boolean inTestSourceDir,
+                         boolean inMainResourceDir, boolean inTestResourceDir,
+                         boolean moduleOwnsCodeGenTask) {
         String lower = relPath.toLowerCase(Locale.ROOT);
         String name = relPath.substring(relPath.lastIndexOf('/') + 1);
 
         if (name.equals("pom.xml"))
             return Kind.POM;
-        if (lower.endsWith(".java") && !((lower.contains("/_gen/") || lower.startsWith("_gen/")) || lower.startsWith("_gen/")))
+        if (lower.endsWith(".java") && moduleOwnsCodeGenTask && (lower.contains("/_gen/") || lower.startsWith("_gen/")))
+            return Kind.GEN_OR_MODEL; // owning before-compile task regenerates it
+        if (lower.endsWith(".java") && !(lower.contains("/_gen/") || lower.startsWith("_gen/")))
             return inTestSourceDir ? Kind.TEST_JAVA : Kind.MAIN_JAVA;
         if (lower.endsWith(".java") && (lower.contains("/_gen/") || lower.startsWith("_gen/")))
             return Kind.GEN_OR_MODEL;

@@ -1,6 +1,8 @@
 # nop-ib 独立深度审计（2026-12-04 06:58）
 
 > Status: open（发现待修复；修复走 plan `ai-dev/plans/2602-nop-ib-audit-remediation-perf.md`）
+>
+> **修订（2026-12-04 draft review R1 实核）**：IB-A-005 与 IB-A-009 经 live code 复核裁定为**审计误报**——IB-A-005（ScopePlanner isWidenedModule 顺序敏感）：唯一调用点在 `for (moduleId : testModules)` 内，`testModules.contains(moduleId)` 恒真，两 return 恒返 true，顺序无关；降级为 Minor 冗余条件清理。IB-A-009（TaskRunner xscript 前缀比较）：`resolvedScript` 是 `Path`，`startsWith` 为组件级 Path.startsWith，`/repo-evil` 实际不通过；残余风险仅 symlink 逃逸（normalize 不解析），改为 toRealPath 加固项。
 > 方法：4 个独立并行子代理按分区审计（engine/compile/scope、service/runtime、index/model/tasks/util、junit/cli/缓存），均未读取既有 nop-ib 审计记录；辅以 JFR 负载采样（status/plan/check/test --force）与 GC 后堆直方图（`_tmp/nop-ib-jfr/idle-recording.jfr`）。
 > 分级：P0=Blocker（假绿/安全），P1=Major（正确性/资源/显著性能），P2=Minor，P3=Watch。
 
@@ -33,11 +35,11 @@
 | IB-A-002 | worker 池路径缺 exit-2 缺类重试，missingClasses 静默 0 测试判绿（与单 fork 路径不一致） | `cli/TestCommand.java:1343`、`junit/JUnitWorkerPool.java:341` |
 | IB-A-003 | worker 模式把 tag-excluded 类误报为 missing（无单 fork 的 found 兜底判定） | `JUnitWorkerPool.java:295` vs `IbJUnitRunner.java:128-137` |
 | IB-A-004 | exit-2 字节码指纹对拍快照不 resolve repoRoot，依赖进程 cwd：轻则退化为全量重试，重则对拍错误目录 → gate 误放行拼假绿 | `cli/TestCommand.java:1463,1476` |
-| IB-A-005 | `isWidenedModule` 顺序敏感：GEN/TEST_DATA 扩大规则可被字母序先到的 MAIN_JAVA 模块短路 → 测试少选（fake-green 形态） | `scope/ScopePlanner.java:341-352` |
+| ~~IB-A-005~~（误报，见修订注） | isWidenedModule 顺序分支在唯一调用点恒真；仅冗余条件清理 | `scope/ScopePlanner.java:341-352,272` |
 | IB-A-006 | 测试缓存指纹遗漏 surefire `additionalClasspathElements` | `cli/TestCacheStore.java:308-318` |
 | IB-A-007 | 指纹遗漏 `nop-ib.config.json` test.* 配置（resetters/useSingleFork/workerMaxClasses） | `TestCacheStore.java:65-66` |
 | IB-A-008 | Glob `**` 译 `.*` 丢段对齐，`a/**/b` 误匹配 `a/xb` → 任务 inputs/outputs 指纹集合多收/漏收 | `SegmentGlobPathMatcher.java:61-65`（nop-commons） |
-| IB-A-009 | xscript 路径逃逸检查是字符串前缀比较，`/repo-evil` 通过 `/repo` 检查 | `tasks/TaskRunner.java:165` |
+| ~~IB-A-009~~（误报，见修订注） | Path.startsWith 已组件级；残余 symlink 逃逸改 toRealPath 加固 | `tasks/TaskRunner.java:163-168` |
 | IB-A-010 | IbModel FORMAT_VERSION 只写不校验，旧/损坏模型静默接受 | `model/IbModel.java:152,172`、`ModelStore.load:39` |
 
 ### 资源/健壮性

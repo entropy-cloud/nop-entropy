@@ -35,11 +35,11 @@ public final class SurefireClassFilter {
             // mvn's test phase drops excluded classes (**/*IntegrationTests.java
             // runs via failsafe at the integration-test phase instead); dispatching
             // them over-ran mvn by 75 classes / 249 tests
-            if (excludes != null && !excludes.isEmpty() && matchesAnyPattern(simple, excludes))
+            if (excludes != null && !excludes.isEmpty() && matchesAnyPattern(simple, excludes, cls))
                 continue;
             if (matchesDefault(simple) && (includes == null || includes.isEmpty()))
                 out.add(cls);
-            else if (includes != null && !includes.isEmpty() && matchesAnyPattern(simple, includes))
+            else if (includes != null && !includes.isEmpty() && matchesAnyPattern(simple, includes, cls))
                 out.add(cls);
         }
         return out;
@@ -55,17 +55,27 @@ public final class SurefireClassFilter {
 
     /** include patterns like **&#47;SomeName.java, SomeName.java, **&#47;*Test.java —
      *  reduced to their basename stem, then matched with the same prefix/suffix
-     *  /exact rules surefire applies to class names. */
-    private static boolean matchesAnyPattern(String simple, List<String> includes) {
+     *  /exact rules surefire applies to class names. audit m5 (plan 2602): a
+     *  package-anchored pattern ({@code net.foo.Test*}) keeps its package filter —
+     *  the old basename-only reduction widened {@code net.foo.Test*} to every
+     *  {@code Test*} class in any package. */
+    private static boolean matchesAnyPattern(String simple, List<String> includes, String fqcn) {
         for (String include : includes) {
             String base = include;
+            String pkgPrefix = null;
             int slash = base.lastIndexOf('/');
-            if (slash >= 0)
+            if (slash >= 0) {
                 base = base.substring(slash + 1);
+                String pkgPart = include.substring(0, slash);
+                if (!pkgPart.isEmpty() && !pkgPart.endsWith("**"))
+                    pkgPrefix = pkgPart.replace('/', '.');
+            }
             if (base.endsWith(".java") || base.endsWith(".class"))
                 base = base.substring(0, base.length() - 5);
             if (base.isEmpty())
                 continue;
+            if (pkgPrefix != null && !fqcn.startsWith(pkgPrefix + "."))
+                continue; // anchored to another package: not this class
             if (base.equals(simple))
                 return true;
             if (base.startsWith("*") && simple.endsWith(base.substring(1)))

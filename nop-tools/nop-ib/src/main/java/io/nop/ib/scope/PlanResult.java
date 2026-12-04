@@ -89,7 +89,14 @@ public class PlanResult {
     }
 
     public void setFallbackReason(String fallbackReason) {
-        this.fallbackReason = fallbackReason;
+        // audit IB-A-035 (plan 2602): multiple modules can trip different fallback
+        // rules in one plan — join instead of silently keeping only the last one
+        // (the javadoc promises per-module reasons stay visible)
+        if (this.fallbackReason == null || this.fallbackReason.isBlank()) {
+            this.fallbackReason = fallbackReason;
+        } else if (!this.fallbackReason.contains(fallbackReason)) {
+            this.fallbackReason = this.fallbackReason + "; " + fallbackReason;
+        }
     }
 
     public List<String> getChanged() {
