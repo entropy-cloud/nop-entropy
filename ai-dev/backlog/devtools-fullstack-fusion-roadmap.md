@@ -1,0 +1,108 @@
+# 全栈 DevTools 融合路线图：录制-回放-时间轴闭环（plan 2598 后继）
+
+> 最后更新：2026-12-04（v1 — 承接 plan 2598 completed 后的全部显式 deferred，经执行会话按 live repo 证据编制）
+> 上游：plan `ai-dev/plans/2598-fullstack-semantic-recording-replay.md`（completed，独立 closure audit approved-closure）· 设计 `ai-dev/design/fullstack-recording-replay-design.md` · 网关 owner doc `ai-dev/design/nop-devtools-gateway/design.md`
+> 前端对应物：nop-chaos-flux 仓库 `packages/nop-debugger`（M0 协议 canonical，已含 record.* 17 方法）· flux debugger roadmap `docs/research/2026-11-17-flux-debugger-roadmap.md`（M4–M7 与 B1 未竟）
+> 协议红线：`record.*`/`intercept.*` 协议变更必须先改上游 `packages/nop-debugger/protocol/methods.schema.json` 并两端逐字节同步（cmp 验证），再动实现。
+
+## 目的
+
+plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的录制-回放骨架（端到端绿测 TestRecordingFullChainE2E），但有六组能力显式 deferred。本路线图把它们组织为可独立交付、可独立验证的工作项，最终达成设计目标的完整形态：**前后端实时合并时间轴 + 全栈确定性回放**。
+
+## 现状基线（2026-12-04 实测）
+
+- 录制：三层采集器（HTTP filter / OperationInvoker / GraphQLLogger）+ 事务感知 ORM 收集 + SQL 轨迹 + VarCollector，graphql 入口载荷捕获已通；`runProxy` 请求体与 `http-raw` body 未捕获。
+- 回放：H2 preserve-pk + 序列游标推进 + 血缘变量化 + nop-match 校验，E2E 绿。
+- 关联：`SpanCorrelator`（interactionId → 后端 span）数据面就绪，`onServiceBoundary` 引擎就绪，**织入点未接**；`nop-trace` 链路透传已通。
+- 合并：Bundle 导出时经 `frontendSessionRef` 静态合并已实现；**WS 实时通道未通**。
+- 面板：前端时间轴双泳道、并行分支折叠展示未做（flux 侧 M4 语义 Why 面板同样未做）。
+
+## Work Item Status
+
+### FT1 — 服务边界织入：span 自动归集（合并时间轴的后端半边）
+
+| # | Work Item | Status | Owner Doc | Deps |
+|---|-----------|--------|-----------|------|
+| FT1.1 | `InterceptFrameEngine.onServiceBoundary` 织入点：在 nop-rpc 服务调用边界（`ContextBinder` 同层）挂接 span 采集（service/耗时/异常摘要 → SpanCorrelator.record(interactionId, span)）；`intercepted`/`manual-intercept-applied` 上下文标记位写入 | planned | `ai-dev/design/nop-devtools-gateway/design.md` | — |
+| FT1.2 | 前端 `correlate.spansQuery` 消费：flux 面板 Timeline 双泳道渲染（前端 action/api 段 + 后端 span 段），点击互跳 | planned | flux `docs/research/2026-11-17-flux-devtools-design.md` §10.3 | FT1.1 |
+| FT1.3 | Proof：多步并行请求的 span 归集测试（同 interactionId 并发 3 请求 → spans 按提交序返回、droppedSpanCount 如实） | planned | — | FT1.1 |
+
+### FT2 — 录制载荷补全：runProxy 与 http-raw
+
+| # | Work Item | Status | Owner Doc | Deps |
+|---|-----------|--------|-----------|------|
+| FT2.1 | `GraphQLWebService.runProxy` 请求体捕获（requestHeaders/serviceName/serviceMethod 已入 ctx 属性键，补 body 捕获入条目；`/px/*` 代理调用结果归档） | planned | plan 2598 Phase 1 deferred ② | — |
+| FT2.2 | `http-raw` 入口 body 捕获（RecordingHttpServerFilter 读请求流需缓冲转发——注意不可消费流，用 tee 或容器 BufferingFilter 先例）；回放器 `http-raw` 拒绝逻辑保留但登记更精确的 captureGap（含已捕获体） | planned | — | FT2.1 |
+| FT2.3 | Proof：proxy 步骤录制→回放分派（rpc-proxy 经 IRpcServiceInvoker）绿测 | planned | — | FT2.1 |
+
+### FT3 — 并发与事务专项（Phase 5 deferred 验证矩阵）
+
+| # | Work Item | Status | Owner Doc | Deps |
+|---|-----------|--------|-----------|------|
+| FT3.1 | `REQUIRES_NEW` 独立事务录制：内外事务分别晋升/丢弃，回放按事务边界分组重放 | planned | plan 2598 Phase 3 deferred | — |
+| FT3.2 | 事务回滚路径 E2E：回滚后 Before-Image 不入库、expected CSV 反映净效果 | planned | — | — |
+| FT3.3 | 懒加载专项：`onPostLoad` 触发的懒加载 SQL 不重复计数、不污染 readSet | planned | — | — |
+| FT3.4 | `partial-before-image` 与序列表过滤：封存期读集缺列补全告警、`nop_sys_sequence` 等序列表从录制集排除 | planned | — | — |
+| FT3.5 | 并发干扰矩阵：同会话并发 10 请求 + 跨会话并发录制，断言 serverSeq 全局单调、无串线 | planned | — | — |
+| FT3.6 | 裸 JDBC 联动：DaoMetricsWrapper 接线后的 raw-jdbc-write/read captureGap 在含 JDBC 混用的业务流中实测 | planned | plan 2598 Phase 1 | — |
+
+### FT4 — WS 实时通道与前端会话合并
+
+| # | Work Item | Status | Owner Doc | Deps |
+|---|-----------|--------|-----------|------|
+| FT4.1 | 前端 WS 客户端接入 `/ws/devtools-gateway`（flux 侧 DevToolsHost 面板挂线，session.attach + capabilities 协商 + record.* 调用面） | planned | flux `nop-debugger-ai.md` 面板 seam | — |
+| FT4.2 | `capture.upload` `kind="session"` 委派 `ICaptureMediaStoreSpi` 接线（网关侧已有路由，SPI 默认实现归 recorder） | planned | plan 2598 Phase 2 `[~]` 项 | FT4.1 |
+| FT4.3 | DevSession 实时合并：前端录制条目经 WS 上行 → recorder 会话合并（`frontendSessionRef` 从静态 Bundle 合并升级为实时追加） | planned | fullstack-recording-replay-design §前端 | FT4.1 |
+| FT4.4 | 断连宽限独立窗口（当前 detach 即终结）：15s 配置化宽限 + `onSessionEnded(grace-expired)`，重连恢复会话 | planned | plan 2598 Phase 2 `[~]` 项 | FT4.1 |
+| FT4.5 | Proof：前端录制 → WS 上行 → export → H2 回放全链路绿测（含断连重连恢复） | planned | — | FT4.3 |
+
+### FT5 — 观测面板与时间旅行整合（flux 侧）
+
+| # | Work Item | Status | Owner Doc | Deps |
+|---|-----------|--------|-----------|------|
+| FT5.1 | Timeline 双泳道 + 并行分支折叠（同操作多请求聚合展示，clientSeq/serverSeq 对齐） | planned | flux devtools design §5/§10.3 | FT1.2 |
+| FT5.2 | Why 面板接入后端 span：`explainNodeFailure` 归因链延伸到服务端异常摘要（经 interactionId 关联） | planned | flux devtools design §7 | FT1.2 |
+| FT5.3 | 录制回放入口整合进 Test Console（flux 侧 Console v2 的历史 run/诊断页挂 DevSession/Bundle） | planned | flux E4 Console v2 | FT4.5 |
+
+### FT6 — 导出形态与协议完备
+
+| # | Work Item | Status | Owner Doc | Deps |
+|---|-----------|--------|-----------|------|
+| FT6.1 | `bundle-zip-base64` 导出形态（SHA-256 复用 FixtureBundleExporter.sha256；大 zip 分块上行协议若超出 WSS 帧预算则走 capture.upload session 通道） | planned | plan 2598 Phase 4 | — |
+| FT6.2 | 跨仓协议符合性独立成测：上游 flux `protocol-conformance.test.ts` 语料 ↔ 下游 Java `ProtocolSchemaValidator` 双向对账（同一 fixtures.json 两端跑） | planned | — | — |
+| FT6.3 | 协议 v1.1 评估：`record.event`（录制事件实时推送）与 `intercept.auditQuery` 过滤参数——先回上游 schema 再两端实现 | planned | — | FT6.2 |
+
+## 里程碑
+
+| 里程碑 | 内容 | 达成判据 |
+|--------|------|----------|
+| MR1（后端自洽） | FT1.1 + FT2 + FT3 | 服务边界 span 归集 + 载荷全捕获 + 并发/事务矩阵全绿；recorder 测试 ≥120 用例 |
+| MR2（通道贯通） | FT4 | 前端 WS 直连、实时合并、断连恢复绿测 |
+| MR3（面板呈现） | FT1.2/FT5 | 时间轴双泳道 + Why 面板延伸到后端 + Console 整合 |
+| MR4（终态） | FT6 + B1 | zip 形态 + 双向协议对账；flux B1 Cypress 实测对比可启动（本路线图不覆盖 B1） |
+
+## 依赖图
+
+```
+FT1.1 ──▶ FT1.2 ──▶ FT5.1/FT5.2
+  │                    ▲
+  │                    │ FT4.5 ──▶ FT5.3
+FT2 ──▶ FT3.6          │
+FT3（独立，可并行）      │
+FT4.1 ──▶ FT4.2/4.3/4.4 ──▶ FT4.5
+FT6.2 ──▶ FT6.3（FT6.1 独立）
+```
+
+## 横切关注点
+
+- **零开销纪律**：所有新采集点保持 `activeSessionCount()==0` 短路；织入层异常隔离（录制故障绝不中断业务）——每项 Proof 必须含"模拟采集器抛异常业务仍成功"。
+- **协议红线**：FT6.3 任何协议扩展先回上游 flux `methods.schema.json`，两端 cmp 逐字节同步后才能写实现（plan 2598 既定纪律）。
+- **权限位**：FT4 前端接入必须走 `devtools:record` fail-closed；`devtools:record:cross-user` 仅 FT4.3 合并他人会话时校验。
+- **VFS 纪律**：模型/媒体一律经 VFS 解析；写入仅落 `nop.core.resource.dir-override-vfs`。
+- **测试策略**：Must automate（录制/回放/权限均为行为门禁）；每工作项先红后绿；跨模块改动（FT1.1 织入）每改一个核心模块立即跑该模块测试。
+
+## 规则
+
+1. 每个工作项落地时按 `ai-dev/skills/` 对应 prompt 立正式执行计划（本文件不替代）。
+2. Work Item Status 唯一权威 = 本文表格；plan 文件状态随工作项同步。
+3. Closure：每里程碑独立 fresh 子代理 closure audit；全部完成后整体收口审计。

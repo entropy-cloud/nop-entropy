@@ -389,6 +389,8 @@ Exit Criteria:
 
 ## Deferred But Adjudicated
 
+> **Successor 路线图**：全部 deferred 项已组织为 `ai-dev/backlog/devtools-fullstack-fusion-roadmap.md`（FT1–FT6 六组工作项 + MR1–MR4 里程碑），逐项可追溯。
+
 ### `nop-chaos-flux` 前端侧录制开关 UI、`DevSession` 增补与 `.flux-spec.ts` 投影
 
 - Classification: `out-of-scope improvement`
