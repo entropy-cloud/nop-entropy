@@ -118,6 +118,23 @@ public final class SourceSnapshot {
      * converged on {@link #save()}.
      */
     public synchronized Result scan(IbModel model, java.util.Collection<String> moduleIds) {
+        return scan(model, moduleIds, true);
+    }
+
+    /**
+     * Source-only scan for the {@code --paths} compile-coverage expansion
+     * (design 12 §2.2: the expansion is {@code *.java} under declared source
+     * roots). Resource roots are deliberately skipped here: they are neither
+     * compilation units nor part of this run's resource-sync scope, so advancing
+     * their snapshot entries would silently mark them handled while their target
+     * copies stayed stale. Bare/unspecified commands keep using {@link #scan}.
+     */
+    public synchronized Result scanSources(IbModel model, java.util.Collection<String> moduleIds) {
+        return scan(model, moduleIds, false);
+    }
+
+    private synchronized Result scan(IbModel model, java.util.Collection<String> moduleIds,
+                                     boolean includeResources) {
         ensureLoaded();
         long nowMs = System.currentTimeMillis();
         long verifyIntervalMs = verifyIntervalMs();
@@ -134,6 +151,11 @@ public final class SourceSnapshot {
                 javaRoots.add(module.getSourceDir());
             if (module.getTestSourceDir() != null)
                 javaRoots.add(module.getTestSourceDir());
+            // build-helper additional roots are source roots too (design 05 §2:
+            // additionalSourceDirectories); without them a dirty .java there was
+            // invisible to the working-tree expansion.
+            javaRoots.addAll(module.getAdditionalSourceDirs());
+            javaRoots.addAll(module.getAdditionalTestSourceDirs());
             for (String root : javaRoots) {
                 addRootPrefix(scannedRootPrefixes, root);
                 Path dir = model.resolve(root).toPath();
@@ -150,25 +172,27 @@ public final class SourceSnapshot {
                     throw new NopIbException("snapshot IO failure: " + e.getMessage(), e);
                 }
             }
-            List<String> resRoots = new java.util.ArrayList<>();
-            if (module.getResourceDirs() != null)
-                resRoots.addAll(module.getResourceDirs());
-            if (module.getTestResourceDirs() != null)
-                resRoots.addAll(module.getTestResourceDirs());
-            for (String root : resRoots) {
-                addRootPrefix(scannedRootPrefixes, root);
-                Path dir = model.resolve(root).toPath();
-                if (!Files.isDirectory(dir))
-                    continue;
-                try (var stream = Files.walk(dir)) {
-                    stream.filter(Files::isRegularFile).forEach(p -> {
-                        String rel = repoRoot.relativize(p).toString().replace('\\', '/');
-                        seen.add(rel);
-                        if (isDirty(p, rel, nowMs, verifyIntervalMs))
-                            dirty.add(rel);
-                    });
-                } catch (IOException e) {
-                    throw new NopIbException("snapshot IO failure: " + e.getMessage(), e);
+            if (includeResources) {
+                List<String> resRoots = new java.util.ArrayList<>();
+                if (module.getResourceDirs() != null)
+                    resRoots.addAll(module.getResourceDirs());
+                if (module.getTestResourceDirs() != null)
+                    resRoots.addAll(module.getTestResourceDirs());
+                for (String root : resRoots) {
+                    addRootPrefix(scannedRootPrefixes, root);
+                    Path dir = model.resolve(root).toPath();
+                    if (!Files.isDirectory(dir))
+                        continue;
+                    try (var stream = Files.walk(dir)) {
+                        stream.filter(Files::isRegularFile).forEach(p -> {
+                            String rel = repoRoot.relativize(p).toString().replace('\\', '/');
+                            seen.add(rel);
+                            if (isDirty(p, rel, nowMs, verifyIntervalMs))
+                                dirty.add(rel);
+                        });
+                    } catch (IOException e) {
+                        throw new NopIbException("snapshot IO failure: " + e.getMessage(), e);
+                    }
                 }
             }
         }

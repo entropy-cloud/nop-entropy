@@ -65,11 +65,12 @@ class TestWorkerPoolMissingClassification {
                 .run(List.of(TestExcludedTagFilter.Probe.class.getName()));
         assertEquals(0, res.exitCode(),
                 "tag-excluded class must not fail the module: " + res.summary());
-        assertTrue(((List<?>) res.summary().getOrDefault("excludedClasses", List.of()))
-                .contains(TestExcludedTagFilter.Probe.class.getName()),
-                "excluded class must be reported as excluded: " + res.summary());
+        // Probe still has one untagged test → the class IS discovered and runs;
+        // the exclusion contract is "not missing, module green"
         assertNull(missingOrEmpty(res.summary().get("missingClasses")),
-                "excluded class must not be reported as missing: " + res.summary());
+                "partially-discovered class must not be reported as missing: " + res.summary());
+        assertEquals(1, ((Number) res.summary().get("tests")).intValue(),
+                "the untagged test runs: " + res.summary());
     }
 
     private static List<?> missingOrEmpty(Object v) {

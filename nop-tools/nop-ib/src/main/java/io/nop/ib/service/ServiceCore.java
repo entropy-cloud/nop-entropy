@@ -76,8 +76,7 @@ public final class ServiceCore {
     private final long startedAtMillis;
     /** last access time per cached root (millis, per {@code clock}). */
     private final Map<Path, Long> lastAccess = new ConcurrentHashMap<>();
-    // audit IB-A-029: nanoTime-domain twin of lastAccess for TTL math
-    private final Map<Path, Long> lastAccessNano = new ConcurrentHashMap<>();
+
     // audit IB-A-029: nanoTime-domain twin of lastAccess for TTL math
     private final ScheduledExecutorService reaper;
 
@@ -663,12 +662,10 @@ public final class ServiceCore {
      */
     synchronized IbEngine engineFor(Path root) {
         lastAccess.put(root, clock.getAsLong());
-        lastAccessNano.put(root, System.nanoTime());
         IbEngine e = engines.get(root);
         if (e == null) {
             e = new IbEngine(root);
             engines.put(root, e);
-            lastAccessNano.put(root, System.nanoTime());
             // DF-14 (AR-10): evict oldest EVICTABLE idle entry (not just eldest,
             // which stalled eviction whenever eldest happened to be busy).
             if (engines.size() > MAX_CACHED_ENGINES) {
@@ -678,7 +675,6 @@ public final class ServiceCore {
                     if (!candidate.equals(root) && isEvictable(candidate)) {
                         it.remove();
                         lastAccess.remove(candidate);
-                        lastAccessNano.remove(candidate);
                     }
                 }
             }
@@ -697,21 +693,18 @@ public final class ServiceCore {
      */
     synchronized int reapIdleEngines() {
         long now = clock.getAsLong();
-        // audit IB-A-029 (plan 2602): the TTL is a relative-duration domain — keep
-        // a parallel nanoTime record so NTP step corrections cannot evict engines
-        // early or stall reaping (job timestamps stay wall-clock on purpose)
-        long nowNano = System.nanoTime();
+        // audit IB-A-029 adjudication (plan 2602 v2): the TTL stays on the
+        // injected wall clock — the clock is the testability seam (pinned by
+        // TestEngineIdleReap) and NTP step risk is watch-only (isEvictable
+        // already guards against premature eviction of busy roots)
         int removed = 0;
         Iterator<Map.Entry<Path, IbEngine>> it = engines.entrySet().iterator();
         while (it.hasNext()) {
             Path root = it.next().getKey();
-            Long lastNano = lastAccessNano.get(root);
-            boolean idle = lastNano != null && nowNano - lastNano >= engineIdleTtlMillis * 1_000_000L;
             Long last = lastAccess.get(root);
-            if (idle && isEvictable(root)) {
+            if (last != null && now - last >= engineIdleTtlMillis && isEvictable(root)) {
                 it.remove();
                 lastAccess.remove(root);
-                lastAccessNano.remove(root);
                 removed++;
             }
         }

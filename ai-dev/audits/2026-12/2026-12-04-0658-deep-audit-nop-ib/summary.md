@@ -1,6 +1,7 @@
 # nop-ib 独立深度审计（2026-12-04 06:58）
 
-> Status: open（发现待修复；修复走 plan `ai-dev/plans/2602-nop-ib-audit-remediation-perf.md`）
+> Status: remediated-by-plan-2602（2026-12-04；全部 P0/P1 已修复并有 focused 测试，Minor 批已落地，Watch 逐条裁定于 plan 2602 Deferred/Watch 区；JFR 收敛证据 `ai-dev/audits/evidence/nop-ib-2602/`）
+> 修复验证：nop-ib 362 tests / 0 failures / 0 errors（Maven 隔离 reactor）+ nop-ib 服务 `test -pl nop-ib`（见 12-04 日志）；`scan-hollow-implementations --module nop-tools/nop-ib --severity high` 0 发现；doc-link check 触及文件 0 新增错误（仓内既有 9 error 位于 deepwiki/，非本计划范围）
 >
 > **修订（2026-12-04 draft review R1 实核）**：IB-A-005 与 IB-A-009 经 live code 复核裁定为**审计误报**——IB-A-005（ScopePlanner isWidenedModule 顺序敏感）：唯一调用点在 `for (moduleId : testModules)` 内，`testModules.contains(moduleId)` 恒真，两 return 恒返 true，顺序无关；降级为 Minor 冗余条件清理。IB-A-009（TaskRunner xscript 前缀比较）：`resolvedScript` 是 `Path`，`startsWith` 为组件级 Path.startsWith，`/repo-evil` 实际不通过；残余风险仅 symlink 逃逸（normalize 不解析），改为 toRealPath 加固项。
 > 方法：4 个独立并行子代理按分区审计（engine/compile/scope、service/runtime、index/model/tasks/util、junit/cli/缓存），均未读取既有 nop-ib 审计记录；辅以 JFR 负载采样（status/plan/check/test --force）与 GC 后堆直方图（`_tmp/nop-ib-jfr/idle-recording.jfr`）。

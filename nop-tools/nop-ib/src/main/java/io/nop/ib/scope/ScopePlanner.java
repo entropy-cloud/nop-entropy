@@ -83,11 +83,19 @@ public final class ScopePlanner {
     }
 
     private ChangeClassifier.Kind classifyWithin(String relPath, IbModule module) {
-        boolean inTestSrc = module.getTestSourceDir() != null && relPath.startsWith(module.getTestSourceDir() + "/");
-        boolean inMainSrc = module.getSourceDir() != null && relPath.startsWith(module.getSourceDir() + "/");
+        boolean inTestSrc = inAny(relPath, module.getTestSourceDir() == null
+                ? List.of() : List.of(module.getTestSourceDir()))
+                || inAny(relPath, module.getAdditionalTestSourceDirs());
+        boolean inMainSrc = inAny(relPath, module.getSourceDir() == null
+                ? List.of() : List.of(module.getSourceDir()))
+                || inAny(relPath, module.getAdditionalSourceDirs());
         boolean inTestRes = inAny(relPath, module.getTestResourceDirs());
         boolean inMainRes = inAny(relPath, module.getResourceDirs());
-        return new ChangeClassifier().classify(relPath, inMainSrc, inTestSrc, inMainRes, inTestRes);
+        // plan 2602 companion: task ownership routes the module's _gen java to
+        // GEN_OR_MODEL (task rerun + Maven parity) instead of treating it as a
+        // plain source (TestGenProductFastPath pin)
+        return new ChangeClassifier().classify(relPath, inMainSrc, inTestSrc, inMainRes, inTestRes,
+                ownsBeforeCompileTask(module.getArtifactId()));
     }
 
     private boolean inAny(String relPath, List<String> dirs) {
@@ -248,7 +256,8 @@ public final class ScopePlanner {
                 continue;
             }
             for (String source : e.getValue()) {
-                changedClasses.addAll(index.classesOfSource(moduleRelativeSource(e.getKey(), source)));
+                String rel = moduleRelativeSource(e.getKey(), source);
+                changedClasses.addAll(index.classesOfSource(rel));
             }
         }
         Set<String> downstream = new TreeSet<>();

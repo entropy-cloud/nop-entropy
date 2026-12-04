@@ -53,10 +53,10 @@ class TestFastHashXxh64Vectors {
             long v1 = seed + P1 + P2, v2 = seed + P2, v3 = seed, v4 = seed - P1;
             int limit = len - 32;
             do {
-                v1 = Long.rotateLeft(v1 + getLong(data, i) * P1, 31) * P1 + P2;
-                v2 = Long.rotateLeft(v2 + getLong(data, i + 8) * P1, 31) * P1 + P2;
-                v3 = Long.rotateLeft(v3 + getLong(data, i + 16) * P1, 31) * P1 + P2;
-                v4 = Long.rotateLeft(v4 + getLong(data, i + 24) * P1, 31) * P1 + P2;
+                v1 = Long.rotateLeft(v1 + getLong(data, i) * P1, 31) * P2;
+                v2 = Long.rotateLeft(v2 + getLong(data, i + 8) * P1, 31) * P2;
+                v3 = Long.rotateLeft(v3 + getLong(data, i + 16) * P1, 31) * P2;
+                v4 = Long.rotateLeft(v4 + getLong(data, i + 24) * P1, 31) * P2;
                 i += 32;
             } while (i <= limit);
             h = Long.rotateLeft(v1, 1) + Long.rotateLeft(v2, 7)
@@ -89,7 +89,8 @@ class TestFastHashXxh64Vectors {
     }
 
     private static long merge(long acc, long val) {
-        acc ^= Long.rotateLeft(val, 31) * P1;
+        // spec mergeRound: h ^= round(0, v) = rotl(v*P1, 31) * P2; h = h*P1 + P4
+        acc ^= Long.rotateLeft(val * P1, 31) * P2;
         return acc * P1 + P4;
     }
 

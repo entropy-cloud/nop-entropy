@@ -418,7 +418,29 @@ public class IbJUnitRunner {
                 .selectors(DiscoverySelectors.selectClass(cls));
         applyExcludedTagFilter(builder);
         Launcher launcher = launcher();
-        TestPlan plan = launcher.discover(builder.build());
+        TestPlan plan;
+        try {
+            plan = launcher.discover(builder.build());
+        } catch (Throwable discoveryFailure) {
+            // jupiter surfaces an unloadable selected class as a critical
+            // discovery issue — classify it via the classpath fact (missing →
+            // exit-2 retry contract; present → genuine failure doc)
+            try {
+                Class.forName(cls, false, IbJUnitRunner.class.getClassLoader());
+                throw discoveryFailure; // class exists: keep the failure loud
+            } catch (ClassNotFoundException absent) {
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("class", cls);
+                result.put("missing", true);
+                result.put("excluded", false);
+                result.put("tests", 0);
+                result.put("failures", 0);
+                result.put("skipped", 0);
+                result.put("timeMs", 0);
+                result.put("failed", new ArrayList<Map<String, String>>());
+                return result;
+            }
+        }
         List<String> discovered = new ArrayList<>();
         plan.getRoots().forEach(root -> collectClasses(plan, root, discovered));
         boolean found = discovered.stream()
@@ -437,17 +459,29 @@ public class IbJUnitRunner {
             } catch (Throwable ignored) {
                 missing = true;  // genuinely absent from the classpath
             }
+        } else {
+            // plan 2602 Phase 1 refinement: jupiter turns a selected-but-unloadable
+            // class into a container-level DiscoveryIssueException — that is the
+            // exit-2 "missing" contract, not a test failure (the pre-2602 behavior
+            // silently counted it as tests=0 green)
+            try {
+                Class.forName(cls, false, IbJUnitRunner.class.getClassLoader());
+            } catch (Throwable t) {
+                missing = true;
+                excluded = false;
+            }
         }
         long[] counts = new long[3]; // tests, failures, skipped
         List<Map<String, String>> failures = new ArrayList<>();
         long start = System.currentTimeMillis();
+        final boolean missingFinal = missing;
         launcher.execute(builder.build(), new TestExecutionListener() {
             @Override
             public void executionFinished(TestIdentifier id, TestExecutionResult r) {
                 // audit IB-A-001: container FAILED must surface as the class's
                 // failure (same rationale as the single-fork main listener)
                 if (!id.isTest()) {
-                    if (r.getStatus() == TestExecutionResult.Status.FAILED) {
+                    if (r.getStatus() == TestExecutionResult.Status.FAILED && !missingFinal) {
                         synchronized (counts) {
                             counts[1]++;
                             Throwable t = r.getThrowable().orElse(null);

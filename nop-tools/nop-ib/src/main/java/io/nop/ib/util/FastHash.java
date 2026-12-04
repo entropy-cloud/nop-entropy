@@ -123,9 +123,12 @@ public final class FastHash {
     }
 
     private static long round(long acc, long input) {
-        acc += input * P2;
+        // audit IB-A-041 (plan 2602): XXH64 spec is lane * PRIME64_1 then *P2 —
+        // the old code swapped the primes, so every stripe input diverged from
+        // the documented algorithm (same one-time staleness wave as the tail fix)
+        acc += input * P1;
         acc = Long.rotateLeft(acc, 31);
-        acc *= P1;
+        acc *= P2;
         return acc;
     }
 
@@ -135,10 +138,12 @@ public final class FastHash {
     }
 
     private static long getLong(byte[] data, int i) {
+        // audit IB-A-041: the top byte needs & 0xFF too — raw byte sign extension
+        // corrupted every lane whose 8th byte was >= 0x80
         return (data[i] & 0xFFL) | ((data[i + 1] & 0xFFL) << 8)
                 | ((data[i + 2] & 0xFFL) << 16) | ((data[i + 3] & 0xFFL) << 24)
                 | ((data[i + 4] & 0xFFL) << 32) | ((data[i + 5] & 0xFFL) << 40)
-                | ((data[i + 6] & 0xFFL) << 48) | ((long) data[i + 7] << 56);
+                | ((data[i + 6] & 0xFFL) << 48) | ((data[i + 7] & 0xFFL) << 56);
     }
 
     /** bytes of a string in UTF-8, hashed (common case for string fingerprints). */

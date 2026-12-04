@@ -171,6 +171,7 @@ public final class ModelRefresher {
         // 5. parse dump into modules
         EffectivePomParser parser = new EffectivePomParser(repoRoot.toString());
         List<IbModule> modules = parser.parse(dump.toFile());
+        applyPomScanFallbacks(modules);
 
         // 4b. coverage self-check: Maven 3.9's reactor dependency:list buffers the
         // per-module resolved blocks and can print them OUT OF ORDER relative to
@@ -329,6 +330,41 @@ public final class ModelRefresher {
         DependencyListAccumulator acc = new DependencyListAccumulator();
         runMavenStreaming(args, acc::line);
         return acc.result();
+    }
+
+/**
+     * plan-2602-fix-preview-facts (2026-12-04): some modules request
+     * {@code --enable-preview} in a shape the effective-pom dump does not
+     * surface (nop-rg-core FFM precedent: recorded source/target only). The
+     * fast path then replayed the WRONG args and javac rejected the preview
+     * APIs. Scan the raw pom as the authoritative fallback (same pattern as
+     * IncrementalCompileExecutor.moduleDeclaresCodegen's legacy pom scan) —
+     * a module whose pom requests preview but whose facts lack it gets the
+     * flag recorded, so the replay compiles faithfully.
+     */
+    void applyPomScanFallbacks(List<IbModule> modules) {
+        for (IbModule mod : modules) {
+            if (mod.getCompileEnablePreview())
+                continue;
+            String basedir = mod.getBasedir();
+            if (basedir == null)
+                continue;
+            Path pom = repoRoot.resolve(basedir).resolve("pom.xml");
+            if (!Files.isRegularFile(pom))
+                continue;
+            try {
+                String text = Files.readString(pom, StandardCharsets.UTF_8);
+                if (text.contains("--enable-preview")) {
+                    List<IbModule.CompilerExec> execs =
+                            new ArrayList<>(mod.getCompilerExecs());
+                    for (IbModule.CompilerExec e : execs)
+                        e.enablePreview = true;
+                    mod.setCompilerExecs(execs);
+                }
+            } catch (IOException ignored) {
+                // unreadable pom: facts stay as parsed (conservative)
+            }
+        }
     }
 
     static void resolveChunk(List<String> chunk, Map<String, List<String>> resolved,

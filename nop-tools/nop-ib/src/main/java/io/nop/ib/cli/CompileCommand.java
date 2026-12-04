@@ -112,8 +112,12 @@ public final class CompileCommand {
         int added = 0;
         // design 12 §2.1: dirty detection is ib's own stat-prefilter + FastHash
         // snapshot — no git dependency; works identically in non-git directories
+        // design 12 §2.2: the expansion is dirty/deleted *.java under declared
+        // source roots. Resource roots are intentionally out of this scan: they
+        // are neither compilation units nor this run's sync scope, and advancing
+        // their snapshot entries would hide them from a later bare build.
         io.nop.ib.engine.SourceSnapshot.Result result =
-                snapshot.scan(model, modules);
+                snapshot.scanSources(model, modules);
         // review F3: deleted sources must ride the scope too — their orphaned
         // .class products would otherwise survive in target and serve stale types
         // to compiled dependents (silent fake green when ABI-compatible).
@@ -132,6 +136,48 @@ public final class CompileCommand {
         if (added > 0 && log != null)
             log.line("[nop-ib] scope expanded: +" + added + " working-tree file(s) beyond --paths");
         return new ArrayList<>(union);
+    }
+
+    /**
+     * A {@code .java} path is a compilation unit only under a declared source
+     * root (main/test/additional) or a Maven generated-sources root. Resource
+     * fixtures keep the extension but are not sources; they must not trip the
+     * "existing Java source planned to nothing" fake-green guard.
+     */
+    static boolean isCompilationSource(IbModel model, String repoRelPath) {
+        if (repoRelPath == null)
+            return false;
+        String rel = repoRelPath.replace('\\', '/');
+        if (!rel.endsWith(".java"))
+            return false;
+        IbModule owner = model.moduleForPath(rel);
+        if (owner == null)
+            return true;
+        return underRoot(rel, owner.getSourceDir())
+                || underRoot(rel, owner.getTestSourceDir())
+                || underAnyRoot(rel, owner.getAdditionalSourceDirs())
+                || underAnyRoot(rel, owner.getAdditionalTestSourceDirs())
+                || rel.contains("/target/generated-sources/")
+                || rel.startsWith("target/generated-sources/");
+    }
+
+    private static boolean underAnyRoot(String rel, List<String> roots) {
+        if (roots == null)
+            return false;
+        for (String root : roots) {
+            if (underRoot(rel, root))
+                return true;
+        }
+        return false;
+    }
+
+    private static boolean underRoot(String rel, String root) {
+        if (root == null || root.isBlank())
+            return false;
+        String norm = root.replace('\\', '/');
+        while (norm.endsWith("/"))
+            norm = norm.substring(0, norm.length() - 1);
+        return !norm.isEmpty() && rel.startsWith(norm + "/");
     }
 
     static int runCompile(IbEngine engine, List<String> paths, String plModules,
@@ -534,7 +580,7 @@ public final class CompileCommand {
                                                  Map<String, Object> feedback, boolean json,
                                                  PrintWriter out, PrintWriter err, RunLog log) {
         List<String> existingJava = changed.stream()
-                .filter(p -> p.endsWith(".java"))
+                .filter(p -> isCompilationSource(engine.model(), p))
                 .filter(p -> Files.isRegularFile(engine.getRepoRoot().resolve(p)))
                 .toList();
         if (existingJava.isEmpty())

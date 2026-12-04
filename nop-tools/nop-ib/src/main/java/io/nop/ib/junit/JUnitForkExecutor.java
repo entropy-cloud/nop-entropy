@@ -576,7 +576,7 @@ public final class JUnitForkExecutor {
             if (c == '"') {
                 inQuotes = !inQuotes;
                 cur.append(c);
-            } else if ((c == ' ' || c == '\t') && !inQuotes) {
+            } else if (Character.isWhitespace(c) && !inQuotes) {
                 if (cur.length() > 0) {
                     tokens.add(cur.toString());
                     cur.setLength(0);

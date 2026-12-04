@@ -323,6 +323,10 @@ public class IbModule {
         return dependencies;
     }
 
+    public void setCompilerExecs(List<CompilerExec> execs) {
+        this.compilerExecs = execs == null ? new ArrayList<>() : execs;
+    }
+
     public List<CompilerExec> getCompilerExecs() {
         return compilerExecs;
     }
@@ -571,6 +575,10 @@ public class IbModule {
 
         public String getType() {
             return type;
+        }
+
+        public String getClassifier() {
+            return classifier;
         }
 
         public boolean isOptional() {

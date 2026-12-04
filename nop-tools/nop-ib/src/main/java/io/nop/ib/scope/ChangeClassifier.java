@@ -21,8 +21,10 @@ public final class ChangeClassifier {
 
     public Kind classify(String relPath, boolean inMainSourceDir, boolean inTestSourceDir,
                          boolean inMainResourceDir, boolean inTestResourceDir) {
+        // legacy 5-arg form keeps the historical _gen → GEN_OR_MODEL rule
+        // (TestGenProductFastPath pin)
         return classify(relPath, inMainSourceDir, inTestSourceDir, inMainResourceDir,
-                inTestResourceDir, false);
+                inTestResourceDir, null);
     }
 
     /**
@@ -33,18 +35,40 @@ public final class ChangeClassifier {
      */
     public Kind classify(String relPath, boolean inMainSourceDir, boolean inTestSourceDir,
                          boolean inMainResourceDir, boolean inTestResourceDir,
-                         boolean moduleOwnsCodeGenTask) {
+                         Boolean moduleOwnsCodeGenTask) {
         String lower = relPath.toLowerCase(Locale.ROOT);
         String name = relPath.substring(relPath.lastIndexOf('/') + 1);
 
         if (name.equals("pom.xml"))
             return Kind.POM;
-        if (lower.endsWith(".java") && moduleOwnsCodeGenTask && (lower.contains("/_gen/") || lower.startsWith("_gen/")))
-            return Kind.GEN_OR_MODEL; // owning before-compile task regenerates it
-        if (lower.endsWith(".java") && !(lower.contains("/_gen/") || lower.startsWith("_gen/")))
+        if (lower.endsWith(".java")) {
+            // A .java file is a compilation unit only when it lives in a declared
+            // source root (or a Maven generated-sources root). Test fixtures under
+            // src/test/resources intentionally ship .java files (e.g. duplicate
+            // default-package stubs compiled individually by the test that owns
+            // them); treating the extension as the source-root authority fed them
+            // into one javac invocation, where same-named fixtures collided.
+            boolean generatedSource = lower.contains("/target/generated-sources/")
+                    || lower.startsWith("target/generated-sources/");
+            if (!inMainSourceDir && !inTestSourceDir && !generatedSource) {
+                if (inTestResourceDir)
+                    return Kind.TEST_RESOURCE;
+                if (inMainResourceDir)
+                    return Kind.MAIN_RESOURCE;
+                return Kind.OTHER;
+            }
+            boolean genPath = lower.contains("/_gen/") || lower.startsWith("_gen/");
+            if (genPath) {
+                // task ownership is a tri-state: TRUE → the owning before-compile
+                // task regenerates it (GEN_OR_MODEL); FALSE → plain source the
+                // module compiles itself (MAIN/TEST, TestGenProductFastPath pin);
+                // null (legacy 5-arg) → historical GEN_OR_MODEL rule
+                if (moduleOwnsCodeGenTask == null || moduleOwnsCodeGenTask)
+                    return Kind.GEN_OR_MODEL;
+                return inTestSourceDir ? Kind.TEST_JAVA : Kind.MAIN_JAVA;
+            }
             return inTestSourceDir ? Kind.TEST_JAVA : Kind.MAIN_JAVA;
-        if (lower.endsWith(".java") && (lower.contains("/_gen/") || lower.startsWith("_gen/")))
-            return Kind.GEN_OR_MODEL;
+        }
         if (isGenOrModel(lower, name))
             return Kind.GEN_OR_MODEL;
         if (isTestData(lower, name))

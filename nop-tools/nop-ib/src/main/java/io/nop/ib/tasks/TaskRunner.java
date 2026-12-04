@@ -167,7 +167,17 @@ public final class TaskRunner {
             Path resolvedScript;
             Path repoReal;
             try {
-                resolvedScript = moduleDir.resolve(task.exec.script).toAbsolutePath().normalize().toRealPath();
+                Path abs = moduleDir.resolve(task.exec.script).toAbsolutePath().normalize();
+                // the script file may not exist yet (escape-rejection happens
+                // BEFORE execution) — real-resolve the existing parent chain and
+                // append the file name; if even the parent cannot be resolved,
+                // containment still fails via the normalized path check below
+                Path parent = abs.getParent();
+                try {
+                    resolvedScript = parent.toRealPath().resolve(abs.getFileName());
+                } catch (java.io.IOException parentUnresolvable) {
+                    resolvedScript = abs;
+                }
                 repoReal = repoRoot.toAbsolutePath().normalize().toRealPath();
             } catch (java.io.IOException e) {
                 throw new NopIbException("task '" + task.name

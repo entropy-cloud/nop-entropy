@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TestSourceSnapshotVerification {
@@ -192,5 +193,45 @@ class TestSourceSnapshotVerification {
         assertTrue(deleted.scan(model, List.of("mod")).deletedFiles()
                         .contains("mod/src/main/resources/app.yaml"),
                 "resource deletions must be detected by SourceSnapshot");
+    }
+
+    /**
+     * {@code --paths} expansion uses the source-only scan (design 12 §2.2).
+     * Skipping resource roots there must not advance their snapshot entries:
+     * an unsynced resource edit has to remain visible to the next full scan,
+     * otherwise a later bare build would mistake stale target copies for fresh.
+     */
+    @Test
+    void sourceOnlyScanLeavesResourceChangesForFullScan(@TempDir Path repo) throws Exception {
+        Files.writeString(repo.resolve("pom.xml"), "<project/>");
+        Path res = repo.resolve("mod/src/main/resources/app.yaml");
+        Files.createDirectories(res.getParent());
+        Files.writeString(res, "k: v1\n");
+
+        IbModule module = new IbModule();
+        module.setGroupId("example");
+        module.setArtifactId("mod");
+        module.setBasedir("mod");
+        module.setSourceDir("mod/src/main/java");
+        module.getResourceDirs().add("mod/src/main/resources");
+        IbModel model = new IbModel();
+        model.setRepoRoot(repo.toString());
+        model.addModule(module);
+        IbEngine engine = new IbEngine(repo);
+
+        SourceSnapshot initial = new SourceSnapshot(engine);
+        initial.scan(model, List.of("mod"));
+        assertTrue(initial.save());
+
+        Files.writeString(res, "k: v2-unsynced\n");
+        SourceSnapshot sourceOnly = new SourceSnapshot(engine);
+        assertFalse(sourceOnly.scanSources(model, List.of("mod")).dirtyFiles()
+                        .contains("mod/src/main/resources/app.yaml"),
+                "source-only expansion must not claim resource coverage");
+
+        SourceSnapshot full = new SourceSnapshot(engine);
+        assertTrue(full.scan(model, List.of("mod")).dirtyFiles()
+                        .contains("mod/src/main/resources/app.yaml"),
+                "the unsynced resource edit must stay visible to a full scan");
     }
 }

@@ -107,6 +107,41 @@ class TestCompileScopeExpansion {
     }
 
     /**
+     * 2026-12-04 cobol-simulator regression: two same-named default-package
+     * {@code MyStub.java} fixtures under {@code src/test/resources} were picked
+     * up as sources by the working-tree expansion and compiled together, failing
+     * with "类重复: MyStub". Resource fixtures are copy/dispatch inputs, never
+     * compilation units — even when the caller names one explicitly.
+     */
+    @Test
+    void javaFixturesUnderTestResourcesAreNeverCompiled() throws Exception {
+        IbEngine engine = setup();
+        Path repo = engine.getRepoRoot();
+        engine.model().module("modA").getTestResourceDirs().add("modA/src/test/resources");
+        Path stubA = repo.resolve("modA/src/test/resources/fixtures/a/MyStub.java");
+        Path stubB = repo.resolve("modA/src/test/resources/fixtures/b/MyStub.java");
+        Files.createDirectories(stubA.getParent());
+        Files.createDirectories(stubB.getParent());
+        Files.writeString(stubA, "public class MyStub { }\n");
+        Files.writeString(stubB, "public class MyStub { }\n");
+
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        java.io.PrintWriter out = new java.io.PrintWriter(bytes, true);
+        int code = CompileCommand.runCompile(engine, List.of("modA/src/main/java/A.java"),
+                null, "maven", true, true, out, out,
+                io.nop.ib.cli.RunLog.start(repo, "compile"));
+        assertEquals(0, code,
+                "resource .java fixtures must not join the compile scope: " + bytes);
+        assertFalse(Files.exists(repo.resolve("modA/target/test-classes/MyStub.class")),
+                "a resource fixture must never produce a class product");
+
+        // an explicit --paths entry still classifies by source root, not extension
+        assertEquals(0, compile(engine, List.of("modA/src/test/resources/fixtures/a/MyStub.java")));
+        assertFalse(Files.exists(repo.resolve("modA/target/test-classes/MyStub.class")),
+                "naming a resource fixture in --paths must not compile it");
+    }
+
+    /**
      * design 12 §四 2 — stat drift must trigger hash confirmation. Content change
      * with SAME length and mtime (both restored) is the documented watch-only
      * residual (design 12 §2.1): the stat prefilter cannot see it, by contract

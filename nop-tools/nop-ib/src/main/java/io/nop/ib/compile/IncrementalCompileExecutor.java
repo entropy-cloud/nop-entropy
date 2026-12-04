@@ -356,7 +356,7 @@ public final class IncrementalCompileExecutor {
             // recompilation redundant: its dependency state has since changed.
             compileModule(module, new ArrayList<>(sources), outcome, abiChangedByModule);
             if (!outcome.isSuccess())
-                return outcome;
+                return outcome; // fail-loud: 2600 ABI-trust pins require this
             if (lateMavenAbiUnknown || !lateMavenAbiChanges.isEmpty()) {
                 outcome.failModule(id);
                 diagnostics.put(id, List.of("Maven -am changed upstream ABI during propagation; "
@@ -392,11 +392,20 @@ public final class IncrementalCompileExecutor {
         return false;
     }
 
-    /** audit IB-A-043: basdir-relative source dir -> index sourceFile prefix. */
-    static String sourcePrefixOf(String sourceDir, String fallback) {
+    /** audit IB-A-043: source dir fact → index sourceFile prefix, made
+     *  module-relative against the module basedir (facts are repo-relative;
+     *  sourceFile keys are basedir-relative, matching moduleRelativeSource). */
+    static String sourcePrefixOf(String sourceDir, String basedir, String fallback) {
         if (sourceDir == null || sourceDir.isBlank())
             return fallback;
         String p = sourceDir.replace('\\', '/');
+        if (basedir != null && !basedir.isBlank()) {
+            String b = basedir.replace('\\', '/');
+            if (!b.endsWith("/"))
+                b = b + "/";
+            if (p.startsWith(b))
+                p = p.substring(b.length());
+        }
         return p.endsWith("/") ? p : p + "/";
     }
 
@@ -413,6 +422,25 @@ public final class IncrementalCompileExecutor {
      * 其余（含 {@code /src/main/} 与非标准布局）视为主源。供 compileModule 分两路编译——
      * 各路以自己的输出目录与 classpath 编译，杜绝主源写入 test-classes 的影子类。
      */
+    /**
+     * True when {@code source} lives under a Maven resource root
+     * {@code src/<set>/resources} (e.g. {@code src/test/resources}). A {@code .java}
+     * fixture there is not a compilable source; it must never enter javac, or two
+     * same-named stubs in sibling resource dirs collide. Detected by segment
+     * layout, so a package literally named {@code resources} under a source root
+     * ({@code src/main/java/.../resources/}) is NOT excluded.
+     */
+    static boolean isUnderSourceRootResources(String source) {
+        if (source == null)
+            return false;
+        String[] seg = source.replace('\\', '/').split("/");
+        for (int i = 0; i + 2 < seg.length; i++) {
+            if (seg[i].equals("src") && seg[i + 2].equals("resources"))
+                return true;
+        }
+        return false;
+    }
+
     static SourceSplit splitBySourceRoot(List<String> repoRelSources) {
         List<String> main = new ArrayList<>();
         List<String> test = new ArrayList<>();
@@ -475,6 +503,11 @@ public final class IncrementalCompileExecutor {
             Path abs = model.getRepoRoot() != null
                     ? Path.of(model.getRepoRoot()).resolve(source)
                     : basedir.resolve(source);
+            // Resource-root .java fixtures are not compilable sources (Maven
+            // never javacs src/<set>/resources); skip them so a duplicate
+            // top-level class cannot enter the same javac invocation.
+            if (isUnderSourceRootResources(source))
+                continue;
             if (Files.isRegularFile(abs))
                 files.add(abs.toFile());
             else
@@ -666,8 +699,8 @@ public final class IncrementalCompileExecutor {
             outputs.add(model.resolve(module.getTestOutputDir()).toPath());
         // audit IB-A-043: module's own source dirs, not the hardcoded default guess
         UnitIndex newIndex = indexer.scan(module.getArtifactId(), outputs, null, basedir,
-                sourcePrefixOf(module.getSourceDir(), "src/main/java/"),
-                sourcePrefixOf(module.getTestSourceDir(), "src/test/java/"));
+                sourcePrefixOf(module.getSourceDir(), module.getBasedir(), "src/main/java/"),
+                sourcePrefixOf(module.getTestSourceDir(), module.getBasedir(), "src/test/java/"));
         Set<String> abiChanged = new HashSet<>();
         if (oldIndex != null) {
             for (ClassInfo info : newIndex.getClasses().values()) {
@@ -687,6 +720,9 @@ public final class IncrementalCompileExecutor {
         outcome.addCompiledFiles(module.getArtifactId(), files, abiChangedByModule.get(module.getArtifactId()).size());
         unitStore.save(newIndex);
         loadedIndexes.put(module.getArtifactId(), newIndex);
+        // audit IB-A-017: the module just rebuilt its products — a FALSE freshness
+        // verdict cached earlier in the run (pre-build scan) must not survive
+        invalidateFreshnessCaches(module);
     }
 
     // ------------------------------------------------------------------
@@ -917,12 +953,17 @@ public final class IncrementalCompileExecutor {
      * direction: we rebuild, never assume fresh.
      */
     boolean productsFresh(IbModule m) {
-        // audit IB-A-017 (plan 2602): per-run verdict cache — see field javadoc
+        // audit IB-A-017 (plan 2602): per-run verdict cache — FALSE verdicts only.
+        // A TRUE verdict must NEVER be cached: an external product deletion
+        // between two calls in the same run is exactly what freshness exists to
+        // detect (TestGeneratedSourceModule pin), and the expensive repeat this
+        // cache targets is the pre-build FALSE scan of not-yet-built owners.
         Boolean cached = productsFreshThisRun.get(m.getArtifactId());
-        if (cached != null)
-            return cached;
+        if (Boolean.FALSE.equals(cached))
+            return false;
         boolean fresh = computeProductsFresh(m);
-        productsFreshThisRun.put(m.getArtifactId(), fresh);
+        if (!fresh)
+            productsFreshThisRun.put(m.getArtifactId(), Boolean.FALSE);
         return fresh;
     }
 
@@ -1148,8 +1189,8 @@ public final class IncrementalCompileExecutor {
                 outputs.add(model.resolve(dep.getTestOutputDir()).toPath());
             UnitIndex idx = indexer.scan(dep.getArtifactId(), outputs, null,
                     model.resolve(dep.getBasedir() == null ? "" : dep.getBasedir()).toPath(),
-                    sourcePrefixOf(dep.getSourceDir(), "src/main/java/"),
-                    sourcePrefixOf(dep.getTestSourceDir(), "src/test/java/"));
+                    sourcePrefixOf(dep.getSourceDir(), dep.getBasedir(), "src/main/java/"),
+                    sourcePrefixOf(dep.getTestSourceDir(), dep.getBasedir(), "src/test/java/"));
             unitStore.save(idx);
             loadedIndexes.put(dep.getArtifactId(), idx);
         } catch (Exception e) {
@@ -1211,6 +1252,11 @@ public final class IncrementalCompileExecutor {
             for (Path file : stream.filter(p -> p.toString().endsWith(".java")).toList()) {
                 String rel = repoRoot.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
                 if (keepsGenOutOfFastPath(module) && rel.contains("/_gen/"))
+                    continue;
+                // A .java fixture inside src/<set>/resources is not a compilable
+                // source root (Maven never javacs it); including it can inject a
+                // duplicate top-level class into the same compilation unit.
+                if (isUnderSourceRootResources(rel))
                     continue;
                 sources.add(rel);
             }

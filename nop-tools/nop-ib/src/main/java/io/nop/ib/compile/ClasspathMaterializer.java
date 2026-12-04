@@ -138,6 +138,15 @@ public final class ClasspathMaterializer {
         for (IbModule dep : intraClosure(module, test)) {
             if (dep.getOutputDir() != null)
                 seen.add(dep.getOutputDir());
+            // plan 2602 companion fix: an upstream declared with classifier=tests
+            // (nop-message-pulsar → nop-message-core contract tests precedent —
+            // same semantics as type=test-jar) exposes its TEST classes to this
+            // module's test compile/test runtime. Prefer the reactor output dir
+            // over the packaged jar (repo layering: reactor outputs first, the
+            // packaged tests jar stays the fallback resolved above).
+            if (test && declaresTestsArtifact(module, dep) && dep.getTestOutputDir() != null
+                    && !seen.contains(dep.getTestOutputDir()))
+                seen.add(dep.getTestOutputDir());
         }
 
         // reactor directories and external jars become classpath entries in stable order
@@ -159,6 +168,21 @@ public final class ClasspathMaterializer {
      * where CoreInitialization then failed on the unresolvable pulsar client
      * classes that Maven never puts there.
      */
+/** true when the root module declares {@code dep} with a tests classifier or
+     *  test-jar type (direct edge only, matching surefire semantics). */
+    private static boolean declaresTestsArtifact(IbModule module, IbModule dep) {
+        for (IbModule.DepEdge edge : module.getDependencies()) {
+            String[] gaParts = edge.getGa().split(":");
+            if (gaParts.length != 2 || !dep.getGa().equals(edge.getGa()))
+                continue;
+            if ("test-jar".equals(edge.getType()))
+                return true;
+            if (edge.getClassifier() != null && edge.getClassifier().contains("tests"))
+                return true;
+        }
+        return false;
+    }
+
     private List<IbModule> intraClosure(IbModule module, boolean test) {
         List<IbModule> out = new ArrayList<>();
         Set<String> visited = new java.util.HashSet<>();

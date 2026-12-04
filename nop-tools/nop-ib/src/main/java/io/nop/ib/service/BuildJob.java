@@ -118,38 +118,47 @@ public final class BuildJob {
         try (var raf = new java.io.RandomAccessFile(file.toFile(), "r")) {
             long len = raf.length();
             long pos = len;
-            java.util.ArrayList<Byte> collected = new java.util.ArrayList<>();
+            java.io.ByteArrayOutputStream reversed = new java.io.ByteArrayOutputStream();
             int newlines = 0;
             byte[] buf = new byte[TAIL_CHUNK_BYTES];
-            while (pos > 0 && newlines <= maxLines) {
+            // scan backwards, stopping once maxLines+1 newline terminators have
+            // been seen (the extra one bounds the leading partial fragment)
+            scan:
+            while (pos > 0) {
                 int chunk = (int) Math.min(TAIL_CHUNK_BYTES, pos);
                 pos -= chunk;
                 raf.seek(pos);
                 raf.readFully(buf, 0, chunk);
                 for (int i = chunk - 1; i >= 0; i--) {
-                    collected.add(buf[i]);
+                    reversed.write(buf[i]);
                     if (buf[i] == '\n') {
                         newlines++;
-                        if (newlines > maxLines) {
-                            collected.remove(collected.size() - 1);
-                            break;
-                        }
+                        if (newlines >= maxLines + 1)
+                            break scan;
                     }
                 }
             }
-            // collected holds the tail bytes in reverse order
-            byte[] tail = new byte[collected.size()];
-            for (int i = 0; i < tail.length; i++)
-                tail[i] = collected.get(tail.length - 1 - i);
-            java.util.Deque<String> lines = new java.util.ArrayDeque<>(maxLines);
-            for (String line : new String(tail, java.nio.charset.StandardCharsets.UTF_8).split("\n", -1)) {
-                if (line.isEmpty() && lines.isEmpty())
-                    continue; // leading partial line fragment
-                if (lines.size() >= maxLines)
-                    lines.pollFirst();
-                lines.addLast(line);
+            byte[] tail = reversed.toByteArray();
+            for (int i = 0, j = tail.length - 1; i < j; i++, j--) {
+                byte t = tail[i];
+                tail[i] = tail[j];
+                tail[j] = t;
             }
-            return new java.util.ArrayList<>(lines);
+            String text = new String(tail, java.nio.charset.StandardCharsets.UTF_8);
+            String[] parts = text.split("\n", -1);
+            int end = parts.length;
+            if (end > 0 && parts[end - 1].isEmpty())
+                end--; // the final newline terminates the last line, not a new one
+            int from = Math.max(0, end - maxLines);
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            for (int k = from; k < end; k++) {
+                if (parts[k].isEmpty() && lines.isEmpty())
+                    continue; // leading partial line fragment
+                lines.add(parts[k]);
+            }
+            while (lines.size() > maxLines)
+                lines.remove(0);
+            return lines;
         } catch (Exception e) {
             return java.util.List.of();
         }
