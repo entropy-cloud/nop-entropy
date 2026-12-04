@@ -413,6 +413,25 @@ public final class IncrementalCompileExecutor {
      * 其余（含 {@code /src/main/} 与非标准布局）视为主源。供 compileModule 分两路编译——
      * 各路以自己的输出目录与 classpath 编译，杜绝主源写入 test-classes 的影子类。
      */
+    /**
+     * True when {@code source} lives under a Maven resource root
+     * {@code src/<set>/resources} (e.g. {@code src/test/resources}). A {@code .java}
+     * fixture there is not a compilable source; it must never enter javac, or two
+     * same-named stubs in sibling resource dirs collide. Detected by segment
+     * layout, so a package literally named {@code resources} under a source root
+     * ({@code src/main/java/.../resources/}) is NOT excluded.
+     */
+    static boolean isUnderSourceRootResources(String source) {
+        if (source == null)
+            return false;
+        String[] seg = source.replace('\\', '/').split("/");
+        for (int i = 0; i + 2 < seg.length; i++) {
+            if (seg[i].equals("src") && seg[i + 2].equals("resources"))
+                return true;
+        }
+        return false;
+    }
+
     static SourceSplit splitBySourceRoot(List<String> repoRelSources) {
         List<String> main = new ArrayList<>();
         List<String> test = new ArrayList<>();
@@ -475,6 +494,11 @@ public final class IncrementalCompileExecutor {
             Path abs = model.getRepoRoot() != null
                     ? Path.of(model.getRepoRoot()).resolve(source)
                     : basedir.resolve(source);
+            // Resource-root .java fixtures are not compilable sources (Maven
+            // never javacs src/<set>/resources); skip them so a duplicate
+            // top-level class cannot enter the same javac invocation.
+            if (isUnderSourceRootResources(source))
+                continue;
             if (Files.isRegularFile(abs))
                 files.add(abs.toFile());
             else
@@ -1211,6 +1235,11 @@ public final class IncrementalCompileExecutor {
             for (Path file : stream.filter(p -> p.toString().endsWith(".java")).toList()) {
                 String rel = repoRoot.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
                 if (keepsGenOutOfFastPath(module) && rel.contains("/_gen/"))
+                    continue;
+                // A .java fixture inside src/<set>/resources is not a compilable
+                // source root (Maven never javacs it); including it can inject a
+                // duplicate top-level class into the same compilation unit.
+                if (isUnderSourceRootResources(rel))
                     continue;
                 sources.add(rel);
             }
