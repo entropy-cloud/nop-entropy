@@ -58,6 +58,20 @@ public final class UnitIndexer {
      */
     public UnitIndex scan(String moduleArtifactId, List<Path> outputDirs,
                           Path testOutputDir, Path moduleBasedir) {
+        return scan(moduleArtifactId, outputDirs, testOutputDir, moduleBasedir,
+                "src/main/java/", "src/test/java/");
+    }
+
+    /**
+     * audit IB-A-043 (plan 2602): sourceFile mapping prefixes from the module's
+     * OWN source dirs (basdir-relative, trailing '/') instead of the hardcoded
+     * src/main|test/java guess — non-standard layouts (src/it/java et al) used to
+     * map sourceFile wrongly and {@code UnitIndex.testClasses} (src/test/ prefix)
+     * silently dropped the whole module's tests from dispatch.
+     */
+    public UnitIndex scan(String moduleArtifactId, List<Path> outputDirs,
+                          Path testOutputDir, Path moduleBasedir,
+                          String mainSourcePrefix, String testSourcePrefix) {
         UnitIndex index = UnitIndex.empty(moduleArtifactId);
         Path testOutNorm = testOutputDir != null ? testOutputDir.toAbsolutePath().normalize() : null;
         for (Path dir : outputDirs) {
@@ -70,7 +84,8 @@ public final class UnitIndexer {
             for (Path file : files) {
                 try {
                     byte[] bytes = Files.readAllBytes(file);
-                    ClassInfo info = parse(bytes, moduleBasedir, file, isTest);
+                    ClassInfo info = parse(bytes, moduleBasedir, file, isTest,
+                            mainSourcePrefix, testSourcePrefix);
                     index.put(info);
                 } catch (IOException | RuntimeException e) {
                     throw new NopIbException("indexUnhealthy: cannot parse class file " + file, e);
@@ -96,6 +111,11 @@ public final class UnitIndexer {
     }
 
     ClassInfo parse(byte[] bytes, Path moduleBasedir, Path file, Boolean isTestDir) {
+        return parse(bytes, moduleBasedir, file, isTestDir, "src/main/java/", "src/test/java/");
+    }
+
+    ClassInfo parse(byte[] bytes, Path moduleBasedir, Path file, Boolean isTestDir,
+                    String mainSourcePrefix, String testSourcePrefix) {
         ClassReader reader = new ClassReader(bytes);
         RefCollector visitor = new RefCollector();
         reader.accept(visitor, ClassReader.SKIP_FRAMES);
@@ -114,7 +134,7 @@ public final class UnitIndexer {
                 boolean testChannel = isTestDir != null
                         ? isTestDir
                         : moduleBasedir.relativize(file).toString().contains("test-classes");
-                String prefix = testChannel ? "src/test/java/" : "src/main/java/";
+                String prefix = testChannel ? testSourcePrefix : mainSourcePrefix;
                 guessed = prefix + pkg.replace('.', '/') + visitor.sourceFile;
             } else {
                 guessed = pkg.replace('.', '/') + visitor.sourceFile;
@@ -370,11 +390,15 @@ public final class UnitIndexer {
                 collectSignature(signature);
         }
 
+        // audit IB-A-024 (plan 2602): compiled once — a fresh Pattern per generic
+        // signature was a measurable share of the bytecode-scan cost
+        private static final java.util.regex.Pattern SIGNATURE_CLASS_PATTERN =
+                java.util.regex.Pattern.compile("L[a-zA-Z0-9_/$<>;]*;");
+
         private void collectSignature(String signature) {
             // generic signatures name classes with '/' separators; extract lazily:
             // every identifier between non-name characters that contains a '/'
-            java.util.regex.Matcher matcher = java.util.regex.Pattern
-                    .compile("L[a-zA-Z0-9_/$<>;]*;").matcher(signature);
+            java.util.regex.Matcher matcher = SIGNATURE_CLASS_PATTERN.matcher(signature);
             while (matcher.find()) {
                 String raw = matcher.group();
                 String internal = raw.substring(1, raw.length() - 1);

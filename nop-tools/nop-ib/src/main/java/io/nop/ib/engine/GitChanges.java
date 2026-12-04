@@ -39,6 +39,10 @@ public final class GitChanges {
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(repoRoot.toFile());
             pb.redirectErrorStream(false);
+            // audit IB-A-032 (plan 2602): stderr must be consumed — an unread
+            // stderr pipe can fill and deadlock the git child on large-repo
+            // warnings; redirect to the service stderr instead of buffering
+            pb.redirectError(java.lang.ProcessBuilder.Redirect.INHERIT);
             Process process = pb.start();
             byte[] raw;
             try (var in = process.getInputStream()) {

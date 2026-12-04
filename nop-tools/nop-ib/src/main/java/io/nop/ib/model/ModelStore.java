@@ -45,6 +45,12 @@ public final class ModelStore {
             return IbModel.fromMap(JsonIn.asMapOrEmpty(JsonIn.parse(text)));
         } catch (IOException e) {
             throw new NopIbException("failed to read " + file, e);
+        } catch (RuntimeException e) {
+            // audit IB-A-044 (plan 2602): a corrupted/unparseable model.json must
+            // tell the operator how to recover, not surface a bare parser error
+            throw new NopIbException("model.json is corrupt or unreadable ("
+                    + e.getClass().getSimpleName() + ": " + e.getMessage()
+                    + "); run 'nop-ib model refresh' to regenerate", e);
         }
     }
 

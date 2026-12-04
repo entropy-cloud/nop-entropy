@@ -160,9 +160,20 @@ public final class TaskRunner {
         cmd.add(classpath);
         cmd.add(task.exec.mainClass);
         if ("xscript".equals(task.exec.type)) {
-            Path resolvedScript = moduleDir.resolve(task.exec.script).toAbsolutePath().normalize();
-            Path repoNorm = repoRoot.toAbsolutePath().normalize();
-            if (!resolvedScript.startsWith(repoNorm)) {
+            // audit IB-A-009 residual (plan 2602): Path.startsWith already gives
+            // component-level containment; resolve real paths so a symlink (in the
+            // script path or the repo root itself) cannot smuggle an escape past
+            // the check that normalize() alone misses.
+            Path resolvedScript;
+            Path repoReal;
+            try {
+                resolvedScript = moduleDir.resolve(task.exec.script).toAbsolutePath().normalize().toRealPath();
+                repoReal = repoRoot.toAbsolutePath().normalize().toRealPath();
+            } catch (java.io.IOException e) {
+                throw new NopIbException("task '" + task.name
+                        + "' exec.script path cannot be resolved: " + task.exec.script, e);
+            }
+            if (!resolvedScript.startsWith(repoReal)) {
                 throw new NopIbException("task '" + task.name
                         + "' exec.script escapes repo root: " + task.exec.script);
             }
@@ -230,7 +241,14 @@ public final class TaskRunner {
         }
         for (String rel : inputFiles) {
             md.update(rel.getBytes(StandardCharsets.UTF_8));
-            md.update(Files.readAllBytes(moduleDir.resolve(rel)));
+            // audit IB-A-023 (plan 2602): stream the digest instead of reading the
+            // whole file into memory — a generated tree input used to spike the heap
+            try (var in = Files.newInputStream(moduleDir.resolve(rel))) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0)
+                    md.update(buf, 0, n);
+            }
         }
         return HexFormat.of().formatHex(md.digest());
     }

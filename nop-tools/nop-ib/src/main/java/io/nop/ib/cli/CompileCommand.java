@@ -171,15 +171,17 @@ public final class CompileCommand {
                 // target/test-classes silently served old bytecode (fake green)
                 if (module.getTestSourceDir() != null)
                     sourceDirs.add(engine.getRepoRoot().resolve(module.getTestSourceDir()));
+                boolean taskOwnsGen = engine.tasksFor(artifactId).stream()
+                        .anyMatch(t -> "before-compile".equals(t.trigger));
                 for (Path src : sourceDirs) {
                     if (Files.isDirectory(src)) {
                         try (var stream = Files.walk(src)) {
                             stream.filter(p -> p.toString().endsWith(".java"))
                                     .forEach(p -> {
                                         String rel = canonicalSourcePath(engine.getRepoRoot().relativize(p).toString());
-                                        // generated sources (src/main/java/**/_gen) are codegen
-                                        // products: never on the fast path (design 01 §七 L1)
-                                        if (!rel.contains("/_gen/"))
+                                        // task-owning modules: _gen is the task's product (design 01
+                                        // §七 L1); non-task modules: checked-in product, fast-path source
+                                        if (!taskOwnsGen || !rel.contains("/_gen/"))
                                             changed.add(rel);
                                     });
                         } catch (Exception e) {
@@ -313,7 +315,9 @@ public final class CompileCommand {
         if (plan.getCompileFiles().isEmpty() && plan.getDownstreamCandidates().isEmpty()
                 && plan.getCompileModules().isEmpty()) {
             IncrementalCompileExecutor executor = new IncrementalCompileExecutor(
-                    model, engine.getUnitStore(), !"fail".equals(onFallback));
+                    model, engine.getUnitStore(), !"fail".equals(onFallback),
+                    moduleId -> engine.tasksFor(moduleId).stream()
+                            .anyMatch(t -> "before-compile".equals(t.trigger)));
             IncrementalCompileExecutor.CompileOutcome outcome = executor.compile(plan);
             engine.refreshIndexesIfModelChanged();
             if (outcome.isSuccess() && !outcome.getRebuildFailed().isEmpty())
@@ -382,7 +386,9 @@ public final class CompileCommand {
             return taskExit;
 
         IncrementalCompileExecutor executor = new IncrementalCompileExecutor(
-                model, engine.getUnitStore(), !"fail".equals(onFallback));
+                model, engine.getUnitStore(), !"fail".equals(onFallback),
+                moduleId -> engine.tasksFor(moduleId).stream()
+                        .anyMatch(t -> "before-compile".equals(t.trigger)));
         IncrementalCompileExecutor.CompileOutcome outcome = executor.compile(plan);
         // plan 2583 (audit B3 fix): the executor persisted refreshed unit indexes
         // for every compiled module — drop the engine's in-process index cache so

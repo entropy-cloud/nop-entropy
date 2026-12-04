@@ -26,9 +26,9 @@ public final class ChangeClassifier {
 
         if (name.equals("pom.xml"))
             return Kind.POM;
-        if (lower.endsWith(".java") && !lower.contains("/_gen/"))
+        if (lower.endsWith(".java") && !((lower.contains("/_gen/") || lower.startsWith("_gen/")) || lower.startsWith("_gen/")))
             return inTestSourceDir ? Kind.TEST_JAVA : Kind.MAIN_JAVA;
-        if (lower.endsWith(".java") && lower.contains("/_gen/"))
+        if (lower.endsWith(".java") && (lower.contains("/_gen/") || lower.startsWith("_gen/")))
             return Kind.GEN_OR_MODEL;
         if (isGenOrModel(lower, name))
             return Kind.GEN_OR_MODEL;
@@ -45,7 +45,7 @@ public final class ChangeClassifier {
 
     /** design 01 §八 rule set for generated products / XLang models / templates. */
     public static boolean isGenOrModel(String lower, String name) {
-        if (lower.contains("/_gen/"))
+        if ((lower.contains("/_gen/") || lower.startsWith("_gen/")))
             return true;
         if (name.startsWith("gen-") && lower.endsWith(".xgen"))
             return true;

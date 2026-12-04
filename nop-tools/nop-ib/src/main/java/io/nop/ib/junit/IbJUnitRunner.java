@@ -154,8 +154,28 @@ public class IbJUnitRunner {
                 launcher.execute(one.build(), new TestExecutionListener() {
                     @Override
                     public void executionFinished(TestIdentifier id, TestExecutionResult r) {
-                        if (!id.isTest())
+                        // audit IB-A-001: a FAILED container (@BeforeAll / extension /
+                        // @Nested init) used to be dropped here, leaving the class with
+                        // tests=0/failures=0 and fork exit 0 — a fake green. Surefire
+                        // reports such a container failure as an Error, so we count it
+                        // as a failure of the owning class (leaf count unchanged: the
+                        // leaves were skipped, never executed).
+                        if (!id.isTest()) {
+                            if (r.getStatus() == TestExecutionResult.Status.FAILED) {
+                                synchronized (counts) {
+                                    counts[1]++;
+                                    Throwable t = r.getThrowable().orElse(null);
+                                    Map<String, String> f = new LinkedHashMap<>();
+                                    f.put("class", parentClassOf(id));
+                                    f.put("method", id.getDisplayName());
+                                    f.put("type", t == null ? "java.lang.AssertionError" : t.getClass().getName());
+                                    f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
+                                    f.put("stackTrace", stackTraceOf(t));
+                                    failures.add(f);
+                                }
+                            }
                             return;
+                        }
                         synchronized (counts) {
                             counts[0]++;
                             if (r.getStatus() == TestExecutionResult.Status.FAILED) {
@@ -169,6 +189,17 @@ public class IbJUnitRunner {
                                 f.put("stackTrace", stackTraceOf(t));
                                 failures.add(f);
                             } else if (r.getStatus() == TestExecutionResult.Status.ABORTED) {
+                                counts[2]++;
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void executionSkipped(TestIdentifier id, String reason) {
+                        // only leaf skips are counted; a skipped container is
+                        // represented by its skipped children
+                        if (id.isTest()) {
+                            synchronized (counts) {
                                 counts[2]++;
                             }
                         }
@@ -387,15 +418,50 @@ public class IbJUnitRunner {
                 .selectors(DiscoverySelectors.selectClass(cls));
         applyExcludedTagFilter(builder);
         Launcher launcher = launcher();
-        launcher.discover(builder.build());
+        TestPlan plan = launcher.discover(builder.build());
+        List<String> discovered = new ArrayList<>();
+        plan.getRoots().forEach(root -> collectClasses(plan, root, discovered));
+        boolean found = discovered.stream()
+                .anyMatch(d -> d.equals(cls) || d.startsWith(cls + "$") || cls.startsWith(d + "$"));
+        // audit IB-A-003: mirror the single-fork main path (main() :128-137) —
+        // a class filtered out by the tag filter is "excluded", not "missing";
+        // only a class absent from the test classpath is genuinely missing.
+        // The parent pool keys its retry gate on these facts instead of the
+        // ambiguous tests==0 proxy.
+        boolean missing = false;
+        boolean excluded = false;
+        if (!found) {
+            try {
+                Class.forName(cls, false, IbJUnitRunner.class.getClassLoader());
+                excluded = true; // present on classpath, dropped by discovery filters
+            } catch (Throwable ignored) {
+                missing = true;  // genuinely absent from the classpath
+            }
+        }
         long[] counts = new long[3]; // tests, failures, skipped
         List<Map<String, String>> failures = new ArrayList<>();
         long start = System.currentTimeMillis();
         launcher.execute(builder.build(), new TestExecutionListener() {
             @Override
             public void executionFinished(TestIdentifier id, TestExecutionResult r) {
-                if (!id.isTest())
+                // audit IB-A-001: container FAILED must surface as the class's
+                // failure (same rationale as the single-fork main listener)
+                if (!id.isTest()) {
+                    if (r.getStatus() == TestExecutionResult.Status.FAILED) {
+                        synchronized (counts) {
+                            counts[1]++;
+                            Throwable t = r.getThrowable().orElse(null);
+                            Map<String, String> f = new LinkedHashMap<>();
+                            f.put("class", classFromUniqueId(id.getUniqueId().toString()));
+                            f.put("method", id.getDisplayName());
+                            f.put("type", t == null ? "java.lang.AssertionError" : t.getClass().getName());
+                            f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
+                            f.put("stackTrace", stackTraceOf(t));
+                            failures.add(f);
+                        }
+                    }
                     return;
+                }
                 synchronized (counts) {
                     counts[0]++;
                     if (r.getStatus() == TestExecutionResult.Status.FAILED) {
@@ -413,10 +479,23 @@ public class IbJUnitRunner {
                     }
                 }
             }
+
+            @Override
+            public void executionSkipped(TestIdentifier id, String reason) {
+                // only leaf skips are counted; a skipped container is represented
+                // by its skipped children
+                if (id.isTest()) {
+                    synchronized (counts) {
+                        counts[2]++;
+                    }
+                }
+            }
         });
         long elapsed = System.currentTimeMillis() - start;
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("class", cls);
+        result.put("missing", missing);
+        result.put("excluded", excluded);
         result.put("tests", counts[0]);
         result.put("failures", counts[1]);
         result.put("skipped", counts[2]);

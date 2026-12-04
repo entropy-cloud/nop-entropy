@@ -7,6 +7,7 @@ import io.nop.ib.scope.PlanResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -139,5 +140,75 @@ class TestGeneratedSourceModule {
         Files.delete(repo.resolve("mod-a/target/classes/a/Gen.class"));
         assertEquals(false, executor.productsFresh(mod),
                 "missing generated product must count as stale");
+    }
+
+    /**
+     * 2026-12-04 defect (cobol-simulator Cobol85* deletion): generated source
+     * roots used to resolve to the leaf PACKAGE directory while the orphan
+     * sweep treats them as source ROOTS and appends the package path again —
+     * the doubled path never matched, so the second incremental round's sweep
+     * deleted every existing generated product. The sweep must keep them.
+     */
+    @Test
+    void orphanSweepKeepsGeneratedProductsOnSecondRound(@TempDir Path repo) throws Exception {
+        IbModel model = model(repo);
+        IncrementalCompileExecutor executor = new IncrementalCompileExecutor(
+                model, new UnitIndexStore(repo));
+
+        PlanResult plan = new PlanResult();
+        plan.setCompileModules(List.of("mod-a"));
+        plan.getCompileFiles().put("mod-a",
+                List.of("mod-a/src/main/java/a/Use.java"));
+
+        assertTrue(executor.compile(plan).isSuccess());
+        Path genClass = repo.resolve("mod-a/target/classes/a/Gen.class");
+        assertTrue(Files.isRegularFile(genClass), "Gen.class missing after first compile");
+
+        // second round: products exist, sweep runs — generated class must survive
+        IncrementalCompileExecutor.CompileOutcome second = executor.compile(plan);
+        assertTrue(second.isSuccess(), "second round must succeed, diagnostics="
+                + executor.getDiagnostics());
+        assertTrue(Files.isRegularFile(genClass),
+                "orphan sweep deleted the generated product on the second round");
+        assertTrue(second.getDeletedFiles().stream().noneMatch(s -> s.contains("Gen.class")),
+                "deleted list must not contain the generated class: "
+                        + second.getDeletedFiles());
+    }
+
+    /** nested generated classes strip to their top-level source like handwritten ones. */
+    @Test
+    void orphanSweepKeepsNestedGeneratedProducts(@TempDir Path repo) throws Exception {
+        IbModel model = model(repo);
+        // a real nested-named product without a matching nested source: strips
+        // to Gen, whose source is generated — the sweep must keep it
+        Path srcDir = repo.resolve("_tmp-src/a");
+        Files.createDirectories(srcDir);
+        Files.writeString(srcDir.resolve("GenHolder.java"), """
+                package a;
+                public class GenHolder {
+                    public static class Inner {
+                    }
+                }
+                """);
+        Path classes = repo.resolve("mod-a/target/classes");
+        var compiler = javax.tools.ToolProvider.getSystemJavaCompiler();
+        try (var fm = compiler.getStandardFileManager(null, null, null)) {
+            var task = compiler.getTask(null, fm, null,
+                    java.util.List.of("-d", classes.toString()),
+                    null, fm.getJavaFileObjects(srcDir.resolve("GenHolder.java")));
+            assertTrue(task.call(), "GenHolder must compile");
+        }
+        Files.move(classes.resolve("a/GenHolder.class"), classes.resolve("a/Gen$Inner.class"));
+        Path nested = classes.resolve("a/Gen$Inner.class");
+
+        IncrementalCompileExecutor executor = new IncrementalCompileExecutor(
+                model, new UnitIndexStore(repo));
+        PlanResult plan = new PlanResult();
+        plan.setCompileModules(List.of("mod-a"));
+        plan.getCompileFiles().put("mod-a",
+                List.of("mod-a/src/main/java/a/Use.java"));
+        assertTrue(executor.compile(plan).isSuccess());
+        assertTrue(Files.isRegularFile(nested),
+                "nested product of a generated top-level source must survive the sweep");
     }
 }

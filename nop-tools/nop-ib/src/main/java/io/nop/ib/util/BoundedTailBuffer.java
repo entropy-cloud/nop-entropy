@@ -48,10 +48,16 @@ public final class BoundedTailBuffer implements Appendable {
         return this;
     }
 
+    /**
+     * audit IB-A-022 (plan 2602): over the limit, every small append used to
+     * trigger a full O(maxChars) arraycopy ("one drop per append"). Cut down to
+     * a low watermark instead — one bulk drop serves many subsequent appends.
+     * Contract unchanged: {@code toString().length() <= maxChars} always holds.
+     */
     private void trimIfNeeded() {
         if (buf.length() > maxChars) {
-            int drop = buf.length() - maxChars;
-            buf.delete(0, drop);
+            int target = Math.max(1024, maxChars / 2);
+            buf.delete(0, buf.length() - target);
             truncated = true;
         }
     }

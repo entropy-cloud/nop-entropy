@@ -1,5 +1,6 @@
 package io.nop.ib.engine;
 
+import io.nop.ib.NopIbException;
 import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
 import io.nop.ib.model.IbModel;
@@ -7,8 +8,9 @@ import io.nop.ib.model.IbModule;
 import io.nop.ib.util.AtomicFiles;
 import io.nop.ib.util.FastHash;
 
+
 import java.io.IOException;
-import java.io.UncheckedIOException;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -145,7 +147,7 @@ public final class SourceSnapshot {
                             dirty.add(rel);
                     });
                 } catch (IOException e) {
-                    throw new UncheckedIOException(e);
+                    throw new NopIbException("snapshot IO failure: " + e.getMessage(), e);
                 }
             }
             List<String> resRoots = new java.util.ArrayList<>();
@@ -166,7 +168,7 @@ public final class SourceSnapshot {
                             dirty.add(rel);
                     });
                 } catch (IOException e) {
-                    throw new UncheckedIOException(e);
+                    throw new NopIbException("snapshot IO failure: " + e.getMessage(), e);
                 }
             }
         }
@@ -246,7 +248,7 @@ public final class SourceSnapshot {
             dirty = true;
             return true;
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw new NopIbException("snapshot IO failure: " + e.getMessage(), e);
         }
     }
 

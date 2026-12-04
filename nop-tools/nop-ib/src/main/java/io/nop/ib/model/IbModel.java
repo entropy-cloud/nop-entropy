@@ -1,5 +1,7 @@
 package io.nop.ib.model;
 
+import io.nop.ib.NopIbException;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -170,6 +172,13 @@ public class IbModel {
 
     @SuppressWarnings("unchecked")
     public static IbModel fromMap(Map<String, Object> m) {
+        // audit IB-A-010 (plan 2602): formatVersion was written but never checked —
+        // an older or corrupted model was silently accepted (compare UnitIndexStore,
+        // which guards its format). Fail loud with the recovery action.
+        Object version = m.get("formatVersion");
+        if (!FORMAT_VERSION.equals(String.valueOf(version)))
+            throw new NopIbException("model.json formatVersion mismatch: expected "
+                    + FORMAT_VERSION + " got " + version + "; run 'nop-ib model refresh' to regenerate");
         IbModel model = new IbModel();
         model.repoRoot = (String) m.get("repoRoot");
         model.mavenVersion = (String) m.get("mavenVersion");

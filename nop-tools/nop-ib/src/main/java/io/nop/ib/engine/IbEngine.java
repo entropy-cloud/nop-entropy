@@ -22,7 +22,9 @@ public final class IbEngine {
     private final Path repoRoot;
     private final ModelStore modelStore;
     private final UnitIndexStore unitStore;
-    private IbModel model;
+    // audit IB-A-034 (plan 2602): lazy-loaded and reloaded by service paths —
+    // volatile gives readers a happens-before edge on the reload
+    private volatile IbModel model;
     private final Map<String, UnitIndex> indexCache = new ConcurrentHashMap<>();
     private final Map<String, java.util.List<io.nop.ib.tasks.TaskConfig>> taskCache =
             new ConcurrentHashMap<>();

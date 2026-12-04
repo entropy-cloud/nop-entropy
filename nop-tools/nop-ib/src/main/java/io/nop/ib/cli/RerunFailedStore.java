@@ -74,11 +74,13 @@ final class RerunFailedStore {
                     failedClasses = new ArrayList<>(set);
                 } else {
                     IbModule module = engine.model().module(moduleId);
-                    Path reports = engine.getRepoRoot().resolve(module != null && module.getTestOutputDir() != null
-                            ? module.getTestOutputDir().replace("test-classes", "surefire-reports")
-                            : (module != null && module.getBasedir() != null && !module.getBasedir().isEmpty()
-                                    ? module.getBasedir() + "/target/surefire-reports"
-                                    : "target/surefire-reports"));
+                    // audit m3 (plan 2602): derive from basedir like
+                    // SurefireReportParser — the string-replace probe pointed at a
+                    // nonexistent dir on custom testOutputDir layouts and silently
+                    // dropped the failed-class set (rerun-failed ran nothing)
+                    Path reports = engine.getRepoRoot().resolve(module != null && module.getBasedir() != null && !module.getBasedir().isEmpty()
+                            ? module.getBasedir() + "/target/surefire-reports"
+                            : "target/surefire-reports");
                     failedClasses = SurefireReportParser.failedClassesFromReports(reports, err);
                 }
                 if (failedClasses.isEmpty())

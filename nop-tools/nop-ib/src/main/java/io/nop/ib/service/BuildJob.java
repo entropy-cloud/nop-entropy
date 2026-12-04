@@ -102,19 +102,52 @@ public final class BuildJob {
         return m;
     }
 
-    /** last {@code maxLines} lines of the durable job log (empty when absent). */
+    /** logTail reads the file tail in blocks of this many bytes. */
+    private static final int TAIL_CHUNK_BYTES = 8 * 1024;
+
+    /**
+     * last {@code maxLines} lines of the durable job log (empty when absent).
+     * audit IB-A-021 (plan 2602): the log is capped at {@link JobLog#MAX_DISK_BYTES}
+     * but a long build still produces megabytes — the old full-file scan ran on
+     * every poll (up to once a second per waiting agent). Read backwards in
+     * chunks and stop as soon as {@code maxLines} newlines are seen.
+     */
     static java.util.List<String> logTail(java.nio.file.Path file, int maxLines) {
         if (file == null || !java.nio.file.Files.isRegularFile(file))
             return java.util.List.of();
-        try {
-            java.util.Deque<String> lines = new java.util.ArrayDeque<>(maxLines);
-            try (var reader = java.nio.file.Files.newBufferedReader(file)) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (lines.size() >= maxLines)
-                        lines.pollFirst();
-                    lines.addLast(line);
+        try (var raf = new java.io.RandomAccessFile(file.toFile(), "r")) {
+            long len = raf.length();
+            long pos = len;
+            java.util.ArrayList<Byte> collected = new java.util.ArrayList<>();
+            int newlines = 0;
+            byte[] buf = new byte[TAIL_CHUNK_BYTES];
+            while (pos > 0 && newlines <= maxLines) {
+                int chunk = (int) Math.min(TAIL_CHUNK_BYTES, pos);
+                pos -= chunk;
+                raf.seek(pos);
+                raf.readFully(buf, 0, chunk);
+                for (int i = chunk - 1; i >= 0; i--) {
+                    collected.add(buf[i]);
+                    if (buf[i] == '\n') {
+                        newlines++;
+                        if (newlines > maxLines) {
+                            collected.remove(collected.size() - 1);
+                            break;
+                        }
+                    }
                 }
+            }
+            // collected holds the tail bytes in reverse order
+            byte[] tail = new byte[collected.size()];
+            for (int i = 0; i < tail.length; i++)
+                tail[i] = collected.get(tail.length - 1 - i);
+            java.util.Deque<String> lines = new java.util.ArrayDeque<>(maxLines);
+            for (String line : new String(tail, java.nio.charset.StandardCharsets.UTF_8).split("\n", -1)) {
+                if (line.isEmpty() && lines.isEmpty())
+                    continue; // leading partial line fragment
+                if (lines.size() >= maxLines)
+                    lines.pollFirst();
+                lines.addLast(line);
             }
             return new java.util.ArrayList<>(lines);
         } catch (Exception e) {

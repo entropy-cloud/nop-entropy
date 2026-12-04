@@ -66,8 +66,15 @@ public final class FastHash {
             i += 8;
         }
         if (i + 4 <= end) {
-            h ^= (data[i] & 0xFFL) | ((data[i + 1] & 0xFFL) << 8)
+            // audit IB-A-041 (plan 2602): XXH64 tail-4 spec is h ^= u32 * PRIME64_1
+            // before the rotl(23)*P2+P3 step — the multiply was missing, so 4-byte
+            // tails diverged from the documented algorithm (and from other XXH64
+            // tools). NOTE: this changes every hash with len % 32 in [4, 7] — a
+            // one-time staleness wave (fingerprints/snapshots miss once, then
+            // rewrite); the fail-safe direction, no correctness risk.
+            long u32 = (data[i] & 0xFFL) | ((data[i + 1] & 0xFFL) << 8)
                     | ((data[i + 2] & 0xFFL) << 16) | ((data[i + 3] & 0xFFL) << 24);
+            h ^= u32 * P1;
             h = Long.rotateLeft(h, 23) * P2 + P3;
             i += 4;
         }

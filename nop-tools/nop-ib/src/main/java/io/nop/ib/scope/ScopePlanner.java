@@ -341,13 +341,15 @@ public final class ScopePlanner {
         for (String changedModule : changedModuleIds) {
             if (changes.hasAny(changedModule, ChangeClassifier.Kind.GEN_OR_MODEL)
                     || changes.hasAny(changedModule, ChangeClassifier.Kind.TEST_DATA)) {
-                return testModules.contains(moduleId) || changedModule.equals(moduleId);
+                // audit IB-A-005 cleanup (plan 2602): the sole caller iterates
+                // testModules, so the contains() check is always true — removed
+                return true;
             }
             if (!changedModule.equals(moduleId)
                     && (changes.hasAny(changedModule, ChangeClassifier.Kind.MAIN_JAVA)
                     || changes.hasAny(changedModule, ChangeClassifier.Kind.MAIN_RESOURCE)
                     || changes.hasAny(changedModule, ChangeClassifier.Kind.CONFIG_RESOURCE))) {
-                return testModules.contains(moduleId);
+                return true;
             }
         }
         return false;
@@ -484,24 +486,31 @@ public final class ScopePlanner {
         return false;
     }
 
+    /** per-planner capability verdicts (audit IB-A-019, plan 2602): disk walks
+     *  cached per instance; callers in propagation loops hoist one planner
+     *  instead of rebuilding both planner and graph per affected module. */
+    private final Map<String, String> capabilityCache = new HashMap<>();
+
     /** Evidence-based capability level (Wave 0 adjudication): AOP products and templates. */
     public String capabilityLevel(IbModule module) {
-        boolean hasAopArtifacts = module.getOutputDir() != null
-                && Files.isDirectory(model.resolve(module.getOutputDir()).toPath())
-                && hasAopProducts(model.resolve(module.getOutputDir()).toPath());
-        boolean ownsTemplates = module.getBasedir() != null
-                && Files.isDirectory(model.resolve(module.getBasedir()).toPath())
-                && hasXgenTemplates(model.resolve(module.getBasedir()).toPath())
-                // wave 12 (design 08 IB-T5): a declared task set is authoritative
-                // codegen ownership — declaration beats the file-scan heuristic
-                || ownsDeclaredTasks(module);
-        // check-only processors (error-prone et al.) do NOT escalate to L2 anymore:
-        // their annotation-processing ROUNDS have a product side effect (javac
-        // writes package-info.class for annotated package-info sources only during
-        // rounds — spring-batch/@NullMarked), but the fast path now handles that
-        // itself via the RoundTriggerProcessor (IncrementalCompileExecutor), no
-        // Maven fallback needed
-        return module.capabilityLevel(hasAopArtifacts, ownsTemplates);
+        return capabilityCache.computeIfAbsent(module.getArtifactId(), ignored -> {
+            boolean hasAopArtifacts = module.getOutputDir() != null
+                    && Files.isDirectory(model.resolve(module.getOutputDir()).toPath())
+                    && hasAopProducts(model.resolve(module.getOutputDir()).toPath());
+            boolean ownsTemplates = module.getBasedir() != null
+                    && Files.isDirectory(model.resolve(module.getBasedir()).toPath())
+                    && hasXgenTemplates(model.resolve(module.getBasedir()).toPath())
+                    // wave 12 (design 08 IB-T5): a declared task set is authoritative
+                    // codegen ownership — declaration beats the file-scan heuristic
+                    || ownsDeclaredTasks(module);
+            // check-only processors (error-prone et al.) do NOT escalate to L2 anymore:
+            // their annotation-processing ROUNDS have a product side effect (javac
+            // writes package-info.class for annotated package-info sources only during
+            // rounds — spring-batch/@NullMarked), but the fast path now handles that
+            // itself via the RoundTriggerProcessor (IncrementalCompileExecutor), no
+            // Maven fallback needed
+            return module.capabilityLevel(hasAopArtifacts, ownsTemplates);
+        });
     }
 
     private boolean hasAopProducts(Path outputDir) {
@@ -513,14 +522,41 @@ public final class ScopePlanner {
     }
 
     private boolean hasXgenTemplates(Path basedir) {
-        try (var stream = Files.walk(basedir, 5)) {
-            return stream.anyMatch(p -> {
-                String name = p.getFileName().toString();
-                return name.startsWith("gen-") && name.endsWith(".xgen");
+        // audit IB-A-019: walkFileTree + SKIP_SUBTREE so the scan cannot descend
+        // into target/ (products of a previous build) or .git/
+        boolean[] found = {false};
+        try {
+            java.nio.file.Files.walkFileTree(basedir, new java.nio.file.SimpleFileVisitor<>() {
+                @Override
+                public java.nio.file.FileVisitResult preVisitDirectory(java.nio.file.Path dir,
+                                                                       java.nio.file.attribute.BasicFileAttributes attrs) {
+                    String name = dir.getFileName() != null ? dir.getFileName().toString() : "";
+                    if ("target".equals(name) || ".git".equals(name))
+                        return java.nio.file.FileVisitResult.SKIP_SUBTREE;
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult visitFile(java.nio.file.Path file,
+                                                               java.nio.file.attribute.BasicFileAttributes attrs) {
+                    String name = file.getFileName().toString();
+                    if (name.startsWith("gen-") && name.endsWith(".xgen")) {
+                        found[0] = true;
+                        return java.nio.file.FileVisitResult.TERMINATE;
+                    }
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult visitFileFailed(java.nio.file.Path file,
+                                                                     java.io.IOException exc) {
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
             });
         } catch (Exception e) {
             return false;
         }
+        return found[0];
     }
 
     private String moduleRelativeSource(String moduleId, String repoRelPath) {

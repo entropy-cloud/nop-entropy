@@ -36,7 +36,10 @@ public final class TaskFingerprint {
         m.put("formatVersion", "1");
         m.put("inputsHash", inputsHash);
         m.put("outputsPresent", outputsPresent);
-        Files.writeString(f, JsonOut.write(m));
+        // audit IB-A-042 (plan 2602): align with the atomic-write contract used by
+        // every other state file — a crash mid-write must not leave a truncated
+        // fingerprint behind
+        io.nop.ib.util.AtomicFiles.writeString(f, JsonOut.write(m));
     }
 
     /** Returns the stored fingerprint, or null when absent/corrupt (never trust a broken state). */

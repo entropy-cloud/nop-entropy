@@ -37,6 +37,19 @@ class SegmentGlobPathMatcherTest {
     }
 
     @Test
+    void midGlobDoubleStarAlignsOnSegments() {
+        // audit IB-A-008 (plan 2602): a mid-glob "**/" expands to zero or more
+        // WHOLE segments — the old ".*" translation let "a/**/b" match "a/xb"
+        assertTrue(matcher.match("a/**/b", "a/b"));
+        assertTrue(matcher.match("a/**/b", "a/x/b"));
+        assertTrue(matcher.match("a/**/b", "a/x/y/b"));
+        assertFalse(matcher.match("a/**/b", "a/xb"));
+        assertFalse(matcher.match("a/**/b", "xb"));
+        assertFalse(matcher.match("src/**/gen/X.java", "src/genX.java"));
+        assertTrue(matcher.match("src/**/gen/X.java", "src/a/gen/X.java"));
+    }
+
+    @Test
     void questionMarkMatchesOneNonSlashChar() {
         assertTrue(matcher.match("a?c", "abc"));
         assertFalse(matcher.match("a?c", "ac"));

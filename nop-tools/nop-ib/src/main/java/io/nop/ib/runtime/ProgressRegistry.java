@@ -33,8 +33,16 @@ public final class ProgressRegistry {
         if (root == null || monitor == null)
             return;
         List<Object> list = WATCHERS.get(root);
-        if (list != null)
+        if (list != null) {
             list.remove(monitor);
+            // audit IB-A-026 (plan 2602): a root with no remaining watchers must
+            // not retain its last progress snapshot forever in the long-running
+            // service — drop both when the watcher list empties
+            if (list.isEmpty()) {
+                WATCHERS.remove(root, list);
+                PROGRESS.remove(root);
+            }
+        }
     }
 
     /**

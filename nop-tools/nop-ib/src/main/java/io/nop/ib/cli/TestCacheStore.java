@@ -63,7 +63,8 @@ public final class TestCacheStore {
      * mutable seam so pins can simulate a version change (mutation probe).
      */
     static java.util.function.Supplier<String> RUNTIME_DIMS =
-            () -> "ib=" + io.nop.ib.NopIbMain.VERSION + ",jdk=" + Runtime.version().feature();
+            // audit m7 (plan 2602): full version string — same-feature JDK updates can change bytecode/behavior
+            () -> "ib=" + io.nop.ib.NopIbMain.VERSION + ",jdk=" + Runtime.version();
 
     private record CachedJarHash(long size, long mtimeMs, String hash) {
     }
@@ -316,7 +317,41 @@ public final class TestCacheStore {
                 .forEach((k, v) -> sb.append("#sys:").append(k).append('=').append(v).append('\n'));
         module.getSurefireEnvironmentVariables()
                 .forEach((k, v) -> sb.append("#env:").append(k).append('=').append(v).append('\n'));
+        // 4a. surefire additionalClasspathElements (audit IB-A-006): the fork appends
+        // them to the runtime classpath (TestCommand), so a pom change here must
+        // invalidate the cached green
+        module.getSurefireAdditionalClasspathElements()
+                .forEach(a -> sb.append("#acle:").append(a).append('\n'));
+        // 4b. per-project nop-ib.config.json test.* facts (audit IB-A-007): resetters /
+        // workerMaxClasses / useSingleFork / moduleRerunMode change worker reset
+        // strength and execution shape — folded here (NOT into the process-level
+        // RUNTIME_DIMS, which cannot see a repoRoot in a multi-project service)
+        if (repoRoot != null) {
+            String testCfgHash = projectTestConfigHash(repoRoot);
+            if (testCfgHash == null)
+                return null; // unreadable config file: fail-safe miss
+            sb.append("#testCfg:").append(testCfgHash).append('\n');
+        }
         return FastHash.hexOfString(sb.toString());
+    }
+
+    /**
+     * Content hash of the {@code test} sub-object of {@code <repoRoot>/nop-ib.config.json}
+     * ("" when the file is absent — its absence is itself a fingerprint fact), or
+     * null when present but unreadable (fail-safe miss).
+     */
+    static String projectTestConfigHash(Path repoRoot) {
+        Path cfg = repoRoot.resolve("nop-ib.config.json");
+        if (!Files.isRegularFile(cfg))
+            return "";
+        try {
+            String text = Files.readString(cfg, StandardCharsets.UTF_8);
+            int i = text.indexOf("\"test\"");
+            String testPart = i >= 0 ? text.substring(i) : "";
+            return FastHash.hexOfString(testPart.isEmpty() ? "no-test-section" : testPart);
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static String cachedJarHash(Path jar) {

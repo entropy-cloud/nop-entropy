@@ -24,10 +24,19 @@ final class JobLog {
         this.file = file;
     }
 
+    /** audit IB-A-013 (plan 2602): per-job disk log cap — head kept, matching the
+     *  in-memory mirror's head-retention semantics. */
+    static final int MAX_DISK_BYTES = 16 * 1024 * 1024;
+
+    private long writtenBytes;
+    private boolean diskTruncated;
+
     /** Appends one marked line; creates the directory and file on first use. */
     synchronized void line(String marker, String text) {
         if (closed)
             return;
+        if (diskTruncated)
+            return; // cap reached: the payload mirror keeps the head, disk matches
         try {
             if (writer == null) {
                 Files.createDirectories(file.getParent());
@@ -35,12 +44,32 @@ final class JobLog {
                         StandardOpenOption.CREATE, StandardOpenOption.APPEND,
                         StandardOpenOption.WRITE);
             }
-            writer.write(marker);
-            writer.write(text);
-            writer.write("\n");
+            String full = marker + text + "\n";
+            int byteLen = full.getBytes(StandardCharsets.UTF_8).length;
+            if (writtenBytes + byteLen > MAX_DISK_BYTES) {
+                writer.write("[nop-ib] job log truncated at " + MAX_DISK_BYTES
+                        + " bytes (head kept, mirrors the in-memory payload cap)\n");
+                writer.flush();
+                diskTruncated = true;
+                closeWriter();
+                return;
+            }
+            writer.write(full);
+            writtenBytes += byteLen;
             writer.flush();
         } catch (IOException ignored) {
             // best-effort: losing a log line must never fail the build job
+        }
+    }
+
+    private void closeWriter() {
+        if (writer != null) {
+            try {
+                writer.close();
+            } catch (IOException ignored) {
+                // teardown
+            }
+            writer = null;
         }
     }
 
@@ -59,13 +88,6 @@ final class JobLog {
 
     synchronized void close() {
         closed = true;
-        if (writer != null) {
-            try {
-                writer.close();
-            } catch (IOException ignored) {
-                // teardown
-            }
-            writer = null;
-        }
+        closeWriter();
     }
 }

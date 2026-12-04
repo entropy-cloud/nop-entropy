@@ -1012,7 +1012,8 @@ public final class TestCommand {
                     e += s[2];
                     sk += s[3];
                 }
-                boolean indexRecovered = run.warnings.stream().anyMatch(w -> w.contains("recovered"));
+                // audit m9 (plan 2602): explicit fact instead of a warning-text substring probe
+                boolean indexRecovered = run.indexRecovered;
                 String recordFp = (fp != null && !indexRecovered)
                         ? fp : cache.fingerprint(engine, module, classes);
                 cache.record(cacheKey, recordFp, 0, t, f, e, sk);
@@ -1109,6 +1110,8 @@ public final class TestCommand {
         TestConfig cfg = TestConfig.load(engine, err);
         List<String> warnings = new ArrayList<>(cfg.warnings);
         workerCount = Math.min(workerCount, cfg.workerBudgetCap);
+        // audit m9 (plan 2602): explicit fact instead of a warning-text probe
+        boolean idxRecovered = false;
         if (!"junit".equals(runner))
             return runSurefire(engine, module, classes, json, out, err);
         if (!io.nop.ib.scope.ScopePlanner.hasStandardSourceRoots(module)) {
@@ -1141,6 +1144,7 @@ public final class TestCommand {
                     return run;
                 }
                 classes = recovered;
+                idxRecovered = true;
             } else {
                 classes = new ArrayList<>();
                 for (var info : index.testClasses())
@@ -1153,8 +1157,10 @@ public final class TestCommand {
                 classes = SurefireClassFilter.filter(classes, module);
                 if (classes.isEmpty()) {
                     List<String> recovered = recoverMissingTestClasses(engine, module, warnings);
-                    if (recovered != null)
+                    if (recovered != null) {
                         classes = recovered;
+                        idxRecovered = true;
+                    }
                 }
             }
             if (classes.isEmpty()) {
@@ -1350,14 +1356,14 @@ public final class TestCommand {
             // classes' bytecode changed — the gate for re-executing only the missing
             // classes instead of the whole module (fail-safe: any other change falls
             // back to the full-list retry below).
-            Map<String, String> testClassesBefore = snapshotTestClassHashes(module);
+            Map<String, String> testClassesBefore = snapshotTestClassHashes(engine.getRepoRoot(), module);
             int code = fallback.delegate("-pl :" + module.getArtifactId() + " test-compile -q",
                     mout, new StringBuilder());
             if (code == 0) {
                 List<String> missing = missingClassesOf(summary);
                 boolean partialRetry = classes != null && missing != null && !missing.isEmpty()
                         && missing.size() < classes.size()
-                        && testClassesChangedOnlyFor(module, testClassesBefore, missing);
+                        && testClassesChangedOnlyFor(engine.getRepoRoot(), module, testClassesBefore, missing);
                 List<String> retryTargets = partialRetry ? missing : (classes == null ? List.of() : classes);
                 fork = executor.execute(module, cp, retryTargets);
                 Map<String, Object> s2 = fork.summary();
@@ -1380,6 +1386,7 @@ public final class TestCommand {
             return run;
         }
         run.exitCode = fork.exitCode() == 0 && !run.partial ? Commands.EXIT_OK : Commands.EXIT_FAILED;
+        run.indexRecovered = idxRecovered;
         return run;
     }
 
@@ -1454,13 +1461,24 @@ public final class TestCommand {
      * file under the module's test output dir; {@code null} when the module has
      * no test output dir OR the walk fails — either way the gate cannot prove
      * locality and the caller falls back to the full-list retry.
+     *
+     * <p>audit IB-A-004 (plan 2602): module output dirs are repo-relative, so the
+     * caller MUST pass the repo root — the service process cwd is not the project
+     * root, and resolving against it silently degraded the gate to the full-list
+     * retry (or worse, hashed an unrelated same-named directory under cwd). The
+     * single-arg overload keeps the pre-2602 contract for tests whose modules
+     * carry absolute output dirs.
      */
     static Map<String, String> snapshotTestClassHashes(IbModule module) {
+        return snapshotTestClassHashes(null, module);
+    }
+
+    static Map<String, String> snapshotTestClassHashes(Path repoRoot, IbModule module) {
         String dir = module.getTestOutputDir();
         if (dir == null) {
             return null;
         }
-        Path root = Path.of(dir);
+        Path root = resolveAgainstRepoRoot(repoRoot, dir);
         if (!Files.isDirectory(root)) {
             return null;
         }
@@ -1473,12 +1491,17 @@ public final class TestCommand {
         // fork's results just like a changed test class, so the gate must cover it
         String mainDir = module.getOutputDir();
         if (mainDir != null) {
-            Path mainRoot = Path.of(mainDir);
+            Path mainRoot = resolveAgainstRepoRoot(repoRoot, mainDir);
             if (Files.isDirectory(mainRoot) && !collectClassHashes(mainRoot, "main:", hashes)) {
                 return null;
             }
         }
         return hashes;
+    }
+
+    private static Path resolveAgainstRepoRoot(Path repoRoot, String dir) {
+        Path p = Path.of(dir);
+        return p.isAbsolute() || repoRoot == null ? p : repoRoot.resolve(p);
     }
 
     private static boolean collectClassHashes(Path root, String prefix, Map<String, String> hashes) {
@@ -1507,10 +1530,15 @@ public final class TestCommand {
      */
     static boolean testClassesChangedOnlyFor(IbModule module, Map<String, String> before,
                                              List<String> missing) {
+        return testClassesChangedOnlyFor(null, module, before, missing);
+    }
+
+    static boolean testClassesChangedOnlyFor(Path repoRoot, IbModule module, Map<String, String> before,
+                                             List<String> missing) {
         if (before == null || missing == null || missing.isEmpty()) {
             return false;
         }
-        Map<String, String> after = snapshotTestClassHashes(module);
+        Map<String, String> after = snapshotTestClassHashes(repoRoot, module);
         if (after == null) {
             return false;
         }
@@ -1693,6 +1721,8 @@ public final class TestCommand {
         String forkLog;
         boolean partial;
         boolean failFast;
+        // audit m9 (plan 2602): explicit fact replacing the fragile warning-text probe
+        boolean indexRecovered;
         String output = "";
         long durationMs;
 

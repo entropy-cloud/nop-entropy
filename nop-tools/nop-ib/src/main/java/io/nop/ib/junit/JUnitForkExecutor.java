@@ -109,7 +109,7 @@ public final class JUnitForkExecutor {
         // with a per-token warning (they belong to Maven profile machinery)
         String argLine = module.getSurefireArgLine();
         if (argLine != null && !argLine.isBlank()) {
-            for (String token : argLine.trim().split("\\s+")) {
+            for (String token : tokenizeArgLine(argLine)) {
                 // @{...} is surefire late-binding (jacoco argLine) — Maven machinery,
                 // dropped with a warning. ${g:a:type} IS resolvable from the module
                 // classpath (mockito javaagent etc.): substitute and keep the token.
@@ -330,6 +330,16 @@ public final class JUnitForkExecutor {
         } finally {
             if (process != null)
                 io.nop.ib.runtime.ProcessTracker.unregister(forkRoot, process);
+            // audit m1 (plan 2602): resultFile leaked on the watchdog-timeout and
+            // exception paths (only the success path deleted it) — every fork
+            // crash/timeout dropped a stray JSON in the system tmp dir
+            if (resultFile != null) {
+                try {
+                    Files.deleteIfExists(resultFile);
+                } catch (IOException e) {
+                    System.err.println("nop-ib fork result temp cleanup failed: " + e);
+                }
+            }
             if (outFile != null) {
                 try {
                     Files.deleteIfExists(outFile);
@@ -552,7 +562,35 @@ public final class JUnitForkExecutor {
      * substituted, or null when any placeholder is unresolvable (caller drops
      * it with a warning, previous behavior).
      */
-    static String resolveArgLineToken(String token, List<String> cpEntries) {
+/**
+     * audit m4 (plan 2602): quote-aware argLine tokenization — a plain
+     * whitespace split fragmented {@code -javaagent:"/a b/agent.jar"} into two
+     * tokens and the agent never loaded.
+     */
+    static java.util.List<String> tokenizeArgLine(String argLine) {
+        java.util.List<String> tokens = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        boolean inQuotes = false;
+        for (int i = 0; i < argLine.length(); i++) {
+            char c = argLine.charAt(i);
+            if (c == '"') {
+                inQuotes = !inQuotes;
+                cur.append(c);
+            } else if ((c == ' ' || c == '\t') && !inQuotes) {
+                if (cur.length() > 0) {
+                    tokens.add(cur.toString());
+                    cur.setLength(0);
+                }
+            } else {
+                cur.append(c);
+            }
+        }
+        if (cur.length() > 0)
+            tokens.add(cur.toString());
+        return tokens;
+    }
+
+        static String resolveArgLineToken(String token, List<String> cpEntries) {
         java.util.regex.Matcher m = java.util.regex.Pattern
                 .compile("\\$\\{([^}]+)\\}").matcher(token);
         StringBuilder out = new StringBuilder();
@@ -566,7 +604,13 @@ public final class JUnitForkExecutor {
             last = m.end();
         }
         out.append(token.substring(last));
-        String resolved = out.toString().replace("\"", "");
+        // audit m4 (plan 2602): strip ONLY a wrapping quote pair — the old global
+        // strip destroyed embedded quotes, so a jar path with spaces inside
+        // -javaagent:"-Xmx... -javaagent:/a b/agent.jar" fragmented the fork
+        // command line and the agent silently never loaded
+        String resolved = out.toString();
+        if (resolved.length() >= 2 && resolved.startsWith("\"") && resolved.endsWith("\""))
+            resolved = resolved.substring(1, resolved.length() - 1);
         return resolved.isBlank() ? null : resolved;
     }
 

@@ -280,6 +280,7 @@ public final class JUnitWorkerPool {
         int tests = 0, failures = 0, skipped = 0;
         List<Map<String, String>> failed = new ArrayList<>();
         List<String> missing = new ArrayList<>();
+        List<String> excluded = new ArrayList<>();
         List<Object[]> slowAll = new ArrayList<>();
         List<String> slowNames = new ArrayList<>();
         for (Map.Entry<String, Map<String, Object>> e : results.entrySet()) {
@@ -292,8 +293,19 @@ public final class JUnitWorkerPool {
                 totalResetMs += n.longValue();
                 resetSamples++;
             }
-            if (numOf(r.get("tests")) == 0)
+            // audit IB-A-003: the runner document now carries explicit found/missing/
+            // excluded facts; tests==0 alone conflated tag-excluded classes with
+            // genuinely missing ones (which masked them from the parent's exit-2
+            // retry gate). Documents from older runner binaries without the field
+            // keep the legacy proxy, excluding classes that carry failures.
+            if (r.containsKey("missing")) {
+                if (Boolean.TRUE.equals(r.get("missing")))
+                    missing.add(e.getKey());
+                if (Boolean.TRUE.equals(r.get("excluded")))
+                    excluded.add(e.getKey());
+            } else if (numOf(r.get("tests")) == 0 && numOf(r.get("failures")) == 0) {
                 missing.add(e.getKey());
+            }
             if (r.get("failed") instanceof Iterable<?> iter) {
                 for (Object o : iter) {
                     if (o instanceof Map<?, ?> m) {
@@ -324,6 +336,8 @@ public final class JUnitWorkerPool {
         summary.put("skipped", skipped);
         summary.put("failed", failed);
         summary.put("missingClasses", missing);
+        if (!excluded.isEmpty())
+            summary.put("excludedClasses", excluded);
         summary.put("startupMs", startupMs);
         slowAll.sort((a, b) -> Long.compare((long) b[0], (long) a[0]));
         List<String> slowest = new ArrayList<>();
@@ -338,7 +352,18 @@ public final class JUnitWorkerPool {
             summary.put("unrunClasses", new ArrayList<>(unrunClasses));
             warnings.add("fail-fast stopped early: " + unrunClasses.size() + " class(es) not executed");
         }
-        int exit = failures > 0 ? 1 : 0;
+        // audit IB-A-002: mirror the single-fork exit contract — genuinely missing
+        // classes (absent from the test classpath) yield exit 2 so the caller's
+        // Maven test-compile retry fires instead of a silent green. Ruling (plan
+        // 2602 Phase 1): real failures take precedence over a retry, and a
+        // partial/fail-fast run never retries either.
+        int exit;
+        if (failures > 0 || Boolean.TRUE.equals(summary.get("partial")))
+            exit = 1;
+        else if (!missing.isEmpty())
+            exit = 2;
+        else
+            exit = 0;
         return new JUnitForkExecutor.ForkResult(exit, summary, warnings);
     }
 
@@ -587,7 +612,7 @@ public final class JUnitWorkerPool {
         cmd.add(javaHomeBin("java"));
         String argLine = module.getSurefireArgLine();
         if (argLine != null && !argLine.isBlank()) {
-            for (String token : argLine.trim().split("\\s+")) {
+            for (String token : JUnitForkExecutor.tokenizeArgLine(argLine)) {
                 // @{...} late-binding dropped; ${g:a:type} resolved from classpath
                 // (mockito javaagent — Activiti conformance requires it)
                 if (token.contains("@{"))

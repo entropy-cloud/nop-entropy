@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Option assembly for fast-path compilations (design 05 IB-D5): nop-javac file
  * compilation with -implicit:none (explicit: no hidden product writes), default
- * -proc:none (L2 modules never reach this path), per-execution --release from the
+ * proc 通道镜像模型配置（缺省全轮次以保证 package-info 产物 parity） (L2 modules never reach this path), per-execution --release from the
  * model. Structure follows the model's own facts; no hardcoded release.
  */
 public final class JavaCompilerFacade {

@@ -110,6 +110,35 @@ class TestTestCacheStore {
         assertEquals(fp1, store.fingerprint(engine, mod), "restored inputs → original fingerprint");
     }
 
+    /** audit IB-A-006/007 pins (plan 2602 Phase 2): ACLE and project test config
+     *  are runtime facts — changing either must invalidate the cached green. */
+    @Test
+    void fingerprintSensitivityForAcleAndProjectConfig() throws Exception {
+        engine = setup();
+        installIndexFixture();
+        TestCacheStore store = new TestCacheStore(engine);
+        IbModule mod = engine.model().module("fixture");
+        String fp1 = store.fingerprint(engine, mod);
+        assertNotNull(fp1);
+
+        mod.getSurefireAdditionalClasspathElements().add("extra/resources");
+        assertNotEquals(fp1, store.fingerprint(engine, mod),
+                "additionalClasspathElements change → new fingerprint (audit IB-A-006)");
+        mod.getSurefireAdditionalClasspathElements().clear();
+        assertEquals(fp1, store.fingerprint(engine, mod), "restored ACLE → original fingerprint");
+
+        // project nop-ib.config.json test section (audit IB-A-007)
+        Path cfg = engine.getRepoRoot().resolve("nop-ib.config.json");
+        Files.writeString(cfg, "{\"test\":{\"workerMaxClasses\":4}}");
+        String fpWithCfg = store.fingerprint(engine, mod);
+        assertNotEquals(fp1, fpWithCfg, "adding nop-ib.config.json test section → new fingerprint");
+        Files.writeString(cfg, "{\"test\":{\"workerMaxClasses\":1}}");
+        assertNotEquals(fpWithCfg, store.fingerprint(engine, mod),
+                "config test-section change → new fingerprint");
+        Files.delete(cfg);
+        assertEquals(fp1, store.fingerprint(engine, mod), "removing config → original fingerprint");
+    }
+
     @Test
     void upstreamMethodBodyChangeInvalidatesConsumerFingerprint() throws Exception {
         engine = setup();

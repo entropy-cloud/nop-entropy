@@ -117,14 +117,40 @@ public class UnitIndex {
         return out;
     }
 
+    /**
+     * audit IB-A-017 extension (plan 2602): lazy source→classes index — this is a
+     * JFR top-2 hotspot (productsFresh walks every source file and asked this
+     * method per file, a full class-map scan each time, O(F·C)). Built once per
+     * index lifetime; indexes are rebuilt wholesale on refresh, and {@link #put}
+     * invalidates it along with the digest cache.
+     */
+    private volatile Map<String, Set<String>> classesBySource;
+
+    private Map<String, Set<String>> classesBySource() {
+        Map<String, Set<String>> m = classesBySource;
+        if (m == null) {
+            synchronized (this) {
+                if (classesBySource == null) {
+                    Map<String, Set<String>> built = new HashMap<>();
+                    for (ClassInfo info : classes.values()) {
+                        if (info.getSourceFile() != null)
+                            built.computeIfAbsent(info.getSourceFile(), k -> new HashSet<>())
+                                    .add(info.getClassName());
+                    }
+                    classesBySource = built;
+                    m = built;
+                } else {
+                    m = classesBySource;
+                }
+            }
+        }
+        return m;
+    }
+
     /** classes declared by a source file (current snapshot; empty if unknown). */
     public Set<String> classesOfSource(String sourceFile) {
-        Set<String> out = new HashSet<>();
-        for (ClassInfo info : classes.values()) {
-            if (sourceFile.equals(info.getSourceFile()))
-                out.add(info.getClassName());
-        }
-        return out;
+        Set<String> out = classesBySource().get(sourceFile);
+        return out == null ? Set.of() : out;
     }
 
     /**
@@ -165,7 +191,7 @@ public class UnitIndex {
             // (again = +18, 36 vs mvn's 18). Binary-name $ nesting is the
             // class-file-level fact and covers both worlds.
             if ((info.isNested() || hasEnclosingClassInIndex(info.getClassName()))
-                    && coveredByOuterContainer(info.getClassName()))
+                    && coveredByOuterContainer(info.getClassName(), marker))
                 continue;
             out.add(info);
         }
@@ -217,11 +243,11 @@ public class UnitIndex {
     }
 
     /** a $-prefix ancestor in this index is itself dispatchable (it discovers me). */
-    private boolean coveredByOuterContainer(String className) {
+    private boolean coveredByOuterContainer(String className, Map<String, Boolean> memo) {
         int idx = className.indexOf('$');
         while (idx > 0) {
             String outer = className.substring(0, idx);
-            if (isDispatchableTest(outer, new HashMap<>()))
+            if (isDispatchableTest(outer, memo))
                 return true;
             idx = className.indexOf('$', idx + 1);
         }
@@ -237,10 +263,45 @@ public class UnitIndex {
      * Test 12 on zeebe-util; 27 of mvn's 780). The JUnit platform discovers the
      * nested tree from the outer selector, same as Maven.
      */
+    /**
+     * audit IB-A-020 (plan 2602): prefix → member index, built lazily on first
+     * use — {@code ownsDispatchableNested} used to scan every class keySet per
+     * candidate (O(C²) on large test modules).
+     */
+    private volatile Map<String, List<String>> nestedMembers;
+
+    private Map<String, List<String>> nestedMembers() {
+        Map<String, List<String>> m = nestedMembers;
+        if (m == null) {
+            synchronized (this) {
+                if (nestedMembers == null) {
+                    Map<String, List<String>> built = new HashMap<>();
+                    for (String name : classes.keySet()) {
+                        int idx = name.indexOf('$');
+                        // register the name under every outer prefix so any
+                        // ancestor lookup finds it without a full scan
+                        while (idx > 0) {
+                            String outer = name.substring(0, idx);
+                            built.computeIfAbsent(outer, k -> new ArrayList<>()).add(name);
+                            idx = name.indexOf('$', idx + 1);
+                        }
+                    }
+                    nestedMembers = built;
+                    m = built;
+                } else {
+                    m = nestedMembers;
+                }
+            }
+        }
+        return m;
+    }
+
     private boolean ownsDispatchableNested(String className, Map<String, Boolean> memo) {
-        for (String name : classes.keySet()) {
-            if (name.startsWith(className + "$")
-                    && isDispatchableTest(name, memo))
+        List<String> members = nestedMembers().get(className);
+        if (members == null)
+            return false;
+        for (String name : members) {
+            if (isDispatchableTest(name, memo))
                 return true;
         }
         return false;
@@ -255,6 +316,8 @@ public class UnitIndex {
     private void invalidateClassesDigest() {
         classesDigestComputed = false;
         cachedClassesDigest = null;
+        classesBySource = null;
+        nestedMembers = null;
     }
 
     /**

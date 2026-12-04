@@ -69,9 +69,11 @@ public final class ProcessTracker {
             return 0;
         int killed = 0;
         for (Process p : set) {
-            set.remove(p);
+            // audit Watch (02 report, plan 2602): unregister AFTER the kill result —
+            // removing first under-reported liveInfo when destroyForcibly failed
             if (killProcessTree(p))
                 killed++;
+            set.remove(p);
         }
         return killed;
     }

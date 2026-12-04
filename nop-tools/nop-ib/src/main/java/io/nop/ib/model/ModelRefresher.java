@@ -1,6 +1,7 @@
 package io.nop.ib.model;
 
 import io.nop.ib.NopIbException;
+import io.nop.ib.util.BoundedTailBuffer;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -153,9 +154,10 @@ public final class ModelRefresher {
         // resolved — refresh still exits 0, the planner must fall back for them
         List<String> unresolved = new ArrayList<>();
         try {
-            String depListOut = runMaven("-o", "dependency:list", "-DincludeScope=test",
-                    "-Dsort=false");
-            artifactsByModule = parseDependencyList(depListOut);
+            // audit IB-A-014 (plan 2602): stream lines straight into the parser —
+            // a 461-module dependency:list is tens of MB and must never buffer whole
+            artifactsByModule = parseDependencyListStreaming(new String[]{
+                    "-o", "dependency:list", "-DincludeScope=test", "-Dsort=false"});
         } catch (NopIbException e) {
             // diagnostics must not be swallowed: the degraded path poisons the
             // whole reactor downstream — the maven stderr names the real cause
@@ -314,12 +316,19 @@ public final class ModelRefresher {
         int chunk = resolveChunk();
         for (int from = 0; from < todo.size(); from += chunk) {
             List<String> part = todo.subList(from, Math.min(todo.size(), from + chunk));
-            resolveChunk(part, fixed, failures, ids -> parseDependencyList(runMaven(
-                        // offline after the packaging step; same reactor scope
-                        "-o", "dependency:list", "-DincludeScope=test", "-Dsort=false",
-                        "-pl", ":" + String.join(",:", ids))));
+            resolveChunk(part, fixed, failures, ids -> parseDependencyListStreaming(new String[]{
+                    // offline after the packaging step; same reactor scope
+                    "-o", "dependency:list", "-DincludeScope=test", "-Dsort=false",
+                    "-pl", ":" + String.join(",:", ids)}));
         }
         return fixed;
+    }
+
+    /** audit IB-A-014: streams Maven stdout line-by-line into {@link #parseDependencyList}. */
+    Map<String, List<String>> parseDependencyListStreaming(String[] args) {
+        DependencyListAccumulator acc = new DependencyListAccumulator();
+        runMavenStreaming(args, acc::line);
+        return acc.result();
     }
 
     static void resolveChunk(List<String> chunk, Map<String, List<String>> resolved,
@@ -380,15 +389,28 @@ public final class ModelRefresher {
     }
 
     Map<String, List<String>> parseDependencyList(String output) {
-        Map<String, List<String>> byModule = new LinkedHashMap<>();
-        List<String> anchors = new ArrayList<>();
-        List<List<String>> blocks = new ArrayList<>();
-        List<String> currentBlock = null;
-        for (String line : output.split("\n")) {
+        DependencyListAccumulator acc = new DependencyListAccumulator();
+        for (String line : output.split("\n"))
+            acc.line(line);
+        return acc.result();
+    }
+
+    /**
+     * audit IB-A-014 (plan 2602): line-oriented parser core, shared by the
+     * buffered variant above and the streaming path — anchors/blocks pairing
+     * semantics unchanged (index-paired; see the streaming caller).
+     */
+    static final class DependencyListAccumulator {
+        private final Map<String, List<String>> byModule = new LinkedHashMap<>();
+        private final List<String> anchors = new ArrayList<>();
+        private final List<List<String>> blocks = new ArrayList<>();
+        private List<String> currentBlock = null;
+
+        void line(String line) {
             Matcher anchor = MODULE_ANCHOR.matcher(line);
             if (anchor.find() && line.contains(":list (default-cli)")) {
                 anchors.add(anchor.group(1));
-                continue;
+                return;
             }
             if (line.contains("The following files have been resolved")) {
                 // each execution emits exactly one resolved block; blocks and
@@ -398,10 +420,10 @@ public final class ModelRefresher {
                 // are paired with anchors BY INDEX, not adjacency
                 currentBlock = new ArrayList<>();
                 blocks.add(currentBlock);
-                continue;
+                return;
             }
             if (currentBlock == null)
-                continue;
+                return;
             Matcher artifact = ARTIFACT_LINE.matcher(line);
             if (artifact.matches()) {
                 String group = artifact.group(1);
@@ -422,28 +444,32 @@ public final class ModelRefresher {
                 // descriptors, not classpath entries — Maven's own classpath carries
                 // only a .pom reference for them
                 if ("pom".equals(type))
-                    continue;
+                    return;
                 currentBlock.add(group + ":" + name + ":" + type
                         + (classifier != null ? ":" + classifier : "")
                         + ":" + version + ":" + scope);
             }
         }
-        if (anchors.size() == blocks.size()) {
-            for (int i = 0; i < anchors.size(); i++)
-                byModule.put(anchors.get(i), blocks.get(i));
-        } else {
-            // anchor/block counts diverge (aggregator with no deps, plugin
-            // failure): fall back to adjacency, empty lists for the rest
-            for (String a : anchors)
-                byModule.put(a, new ArrayList<>());
-            int idx = 0;
-            for (List<String> block : blocks) {
-                if (idx < anchors.size())
-                    byModule.put(anchors.get(idx), block);
-                idx++;
+
+        Map<String, List<String>> result() {
+            Map<String, List<String>> out = new LinkedHashMap<>(byModule);
+            if (anchors.size() == blocks.size()) {
+                for (int i = 0; i < anchors.size(); i++)
+                    out.put(anchors.get(i), blocks.get(i));
+            } else {
+                // anchor/block counts diverge (aggregator with no deps, plugin
+                // failure): fall back to adjacency, empty lists for the rest
+                for (String a : anchors)
+                    out.put(a, new ArrayList<>());
+                int idx = 0;
+                for (List<String> block : blocks) {
+                    if (idx < anchors.size())
+                        out.put(anchors.get(idx), block);
+                    idx++;
+                }
             }
+            return out;
         }
-        return byModule;
     }
 
     /** Normalize a path to '/' — Windows Maven emits '\' which breaks '/target/' basedir logic. */
@@ -455,7 +481,10 @@ public final class ModelRefresher {
     static String mvnOnPath() {
         // Windows PATH uses ';', Unix ':'; accept both (nop-ib's contract is
         // platform-neutral). Also accept mvn.cmd so no native shim is needed.
-        String[] dirs = System.getenv("PATH").split("[:;]");
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv == null)
+            return null; // audit Watch (04 report): getenv("PATH") can be null
+        String[] dirs = pathEnv.split("[:;]");
         for (String dir : dirs) {
             if (dir.isBlank())
                 continue;
@@ -468,7 +497,31 @@ public final class ModelRefresher {
         return null;
     }
 
+    /** bounded full-capture variant for small outputs (--version, help:evaluate). */
     private String runMaven(String... args) {
+        // audit IB-A-014 (plan 2602): buffered captures now go through the bounded
+        // tail buffer — a runaway Maven stdout can no longer OOM the service JVM.
+        // Large-output callers (dependency:list) must use runMavenStreaming.
+        BoundedTailBuffer out = new BoundedTailBuffer(2 * 1024 * 1024);
+        runMavenCore(args, line -> {
+            // concrete-type calls: Appendable's checked IOException is not thrown
+            // by BoundedTailBuffer, but the interface type still forces handling
+            out.append(line);
+            out.append("\n");
+        });
+        return out.toString();
+    }
+
+    /**
+     * audit IB-A-014 (plan 2602): streaming variant for large outputs — stdout is
+     * fed line-by-line to {@code lineSink} (dependency:list tens of MB are parsed
+     * incrementally, never buffered whole); stderr stays bounded in a tail buffer.
+     */
+    private void runMavenStreaming(String[] args, java.util.function.Consumer<String> lineSink) {
+        runMavenCore(args, lineSink);
+    }
+
+    private void runMavenCore(String[] args, java.util.function.Consumer<String> lineSink) {
         Path mvnw = repoRoot.resolve("mvnw");
         List<String> cmd = new ArrayList<>();
         String configured = System.getProperty("nop.ib.maven");
@@ -486,6 +539,7 @@ public final class ModelRefresher {
         for (String arg : args)
             cmd.add(arg);
 
+        Process process = null;
         try {
             String joined = String.join(" ", args);
             phase("maven subprocess: "
@@ -493,14 +547,17 @@ public final class ModelRefresher {
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(repoRoot.toFile());
             pb.redirectErrorStream(false);
-            Process process = pb.start();
-            StringBuilder out = new StringBuilder();
-            StringBuilder err = new StringBuilder();
-            Thread outThread = drain(process.inputReader(StandardCharsets.UTF_8), out);
+            process = pb.start();
+            // audit IB-A-015 (plan 2602): register with the ProcessTracker so a
+            // service-level cancel reaches this Maven JVM and its children; the
+            // timeout path kills the whole tree, not just the direct child
+            io.nop.ib.runtime.ProcessTracker.register(repoRoot, process);
+            BoundedTailBuffer err = new BoundedTailBuffer(1024 * 1024);
             Thread errThread = drain(process.errorReader(StandardCharsets.UTF_8), err);
+            Thread outThread = drain(process.inputReader(StandardCharsets.UTF_8), lineSink);
             boolean finished = process.waitFor(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
             if (!finished) {
-                process.destroyForcibly();
+                io.nop.ib.runtime.ProcessTracker.killProcessTree(process);
                 throw new NopIbException("maven invocation timed out after " + timeout
                         + ": " + args[0]);
             }
@@ -509,21 +566,35 @@ public final class ModelRefresher {
             if (process.exitValue() != 0)
                 throw new NopIbException("maven invocation failed (exit " + process.exitValue()
                         + "): " + String.join(" ", args) + "\n" + err);
-            return out.toString();
         } catch (IOException e) {
             throw new NopIbException("failed to launch maven: " + String.join(" ", args), e);
         } catch (InterruptedException e) {
+            // audit IB-A-015: an interrupt (service cancel) must also kill the
+            // whole Maven process tree, not orphan it
+            if (process != null)
+                io.nop.ib.runtime.ProcessTracker.killProcessTree(process);
             Thread.currentThread().interrupt();
             throw new NopIbException("interrupted while running maven");
+        } finally {
+            if (process != null)
+                io.nop.ib.runtime.ProcessTracker.unregister(repoRoot, process);
         }
     }
 
     private Thread drain(BufferedReader reader, StringBuilder sink) {
+        return drain(reader, (java.util.function.Consumer<String>) line -> sink.append(line).append('\n'));
+    }
+
+    private Thread drain(BufferedReader reader, BoundedTailBuffer sink) {
+        return drain(reader, (java.util.function.Consumer<String>) sink::append);
+    }
+
+    private Thread drain(BufferedReader reader, java.util.function.Consumer<String> lineSink) {
         Thread t = new Thread(() -> {
             try (BufferedReader r = reader) {
                 String line;
                 while ((line = r.readLine()) != null)
-                    sink.append(line).append('\n');
+                    lineSink.accept(line);
             } catch (IOException ignored) {
                 // stream closed by process teardown
             }

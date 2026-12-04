@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -51,14 +52,44 @@ public final class IncrementalCompileExecutor {
     private boolean lateMavenAbiUnknown;
     private final Set<String> pendingModules = new HashSet<>();
 
+    // audit IB-A-017 (plan 2602): per-run freshness/capability caches — the
+    // propagation loop re-asked the same owner module's freshness (full source
+    // tree walk + pom re-read + gen-root walk) once per downstream compile. The
+    // executor is reused across runs, so every cache is cleared at compile()
+    // entry and invalidated for a module when that module is rebuilt.
+    private final Map<String, Boolean> productsFreshThisRun = new HashMap<>();
+    private final Map<String, Boolean> codegenDeclaredThisRun = new HashMap<>();
+    private final Map<String, List<Path>> generatedJavaFilesCache = new HashMap<>();
+    /** artifactId → module declares a before-compile task (null = legacy: all do). */
+    private final java.util.function.Predicate<String> ownsBeforeCompileTask;
+
     public IncrementalCompileExecutor(IbModel model, UnitIndexStore unitStore) {
         this(model, unitStore, true);
     }
 
     public IncrementalCompileExecutor(IbModel model, UnitIndexStore unitStore, boolean allowMavenFallback) {
+        this(model, unitStore, allowMavenFallback, null);
+    }
+
+    /**
+     * 2026-12-04: modules WITHOUT a before-compile task have no generator in
+     * their Maven build — their {@code _gen} java is a checked-in product that
+     * participates in the fast path exactly like handwritten sources. Legacy
+     * constructors pass {@code null} = every module is treated as task-owning
+     * (historical skip-_gen behavior preserved for existing callers/tests).
+     */
+    public IncrementalCompileExecutor(IbModel model, UnitIndexStore unitStore,
+                                      boolean allowMavenFallback,
+                                      java.util.function.Predicate<String> ownsBeforeCompileTask) {
         this.model = model;
         this.unitStore = unitStore;
         this.allowMavenFallback = allowMavenFallback;
+        this.ownsBeforeCompileTask = ownsBeforeCompileTask;
+    }
+
+    /** true = legacy behavior: _gen java is never on the fast path (task owns it). */
+    private boolean keepsGenOutOfFastPath(IbModule m) {
+        return ownsBeforeCompileTask == null || ownsBeforeCompileTask.test(m.getArtifactId());
     }
 
     public Map<String, List<String>> getDiagnostics() {
@@ -75,6 +106,11 @@ public final class IncrementalCompileExecutor {
         mavenRefreshedThisRun.clear();
         loadedIndexes.clear();
         diagnostics.clear();
+        // audit IB-A-017 (plan 2602): per-run caches must not leak across runs
+        productsFreshThisRun.clear();
+        codegenDeclaredThisRun.clear();
+        generatedJavaFilesCache.clear();
+        generatedSourceRootsCache.clear();
         Set<String> recoverySeeds = readPendingModules();
         pendingModules.clear();
         pendingModules.addAll(recoverySeeds);
@@ -262,6 +298,10 @@ public final class IncrementalCompileExecutor {
         propagating = true;
         lateMavenAbiChanges.clear();
         lateMavenAbiUnknown = false;
+        // audit IB-A-019 (plan 2602): hoist planner+graph out of the loop — they
+        // are immutable views over the model; building both per affected module
+        // was O(V) allocations plus repeated disk walks (now cached in-planner)
+        io.nop.ib.scope.ScopePlanner capabilityPlanner = null;
         for (IbModule module : model.getModules()) {
             String id = module.getArtifactId();
             if (!affectedModules.contains(id) || module.getOutputDir() == null)
@@ -297,12 +337,20 @@ public final class IncrementalCompileExecutor {
             if (outcome.getMavenRebuilt().contains(id) && !bootstrapMavenRebuilt.contains(id)
                     && !hasRecompiledDependency(module, propagatedModules))
                 continue;
+            if (capabilityPlanner == null)
+                capabilityPlanner = new io.nop.ib.scope.ScopePlanner(model,
+                        new io.nop.ib.scope.ModuleGraph(model), this::loadIndex);
             if (!fastPathEligible(module)
-                    || "L3".equals(new io.nop.ib.scope.ScopePlanner(model,
-                            new io.nop.ib.scope.ModuleGraph(model), this::loadIndex).capabilityLevel(module))) {
-                outcome.failModule(id);
-                diagnostics.put(id, List.of("affected module cannot be safely recompiled on the fast path"));
-                return outcome;
+                    || "L3".equals(capabilityPlanner.capabilityLevel(module))) {
+                // plan 2602 (plan-2602-fix-cold-abi-l3): an ABI change in an upstream
+                // (e.g. nop-commons glob fix) can affect an L3/L2 downstream (nop-jpath
+                // precedent) during propagation. The old hard fail dead-ended the
+                // whole build — buildWholeModule already routes ineligible modules
+                // straight to Maven, so delegate instead of failing.
+                if (!buildWholeModule(module, outcome, true))
+                    return outcome;
+                propagatedModules.add(id);
+                continue;
             }
             // An integrity rebuild before the upstream change does not make this
             // recompilation redundant: its dependency state has since changed.
@@ -342,6 +390,14 @@ public final class IncrementalCompileExecutor {
             }
         }
         return false;
+    }
+
+    /** audit IB-A-043: basdir-relative source dir -> index sourceFile prefix. */
+    static String sourcePrefixOf(String sourceDir, String fallback) {
+        if (sourceDir == null || sourceDir.isBlank())
+            return fallback;
+        String p = sourceDir.replace('\\', '/');
+        return p.endsWith("/") ? p : p + "/";
     }
 
     private String moduleRelPath(Path basedir, String repoRelPath) {
@@ -522,7 +578,19 @@ public final class IncrementalCompileExecutor {
         // output tree for class files whose top-level source is gone from every
         // declared source root of this module. Nested classes follow their
         // top-level source (strip at the first '$').
-        deleteOrphanClassProducts(sweepDir, module, testCompile, outcome);
+        // audit IB-A-018 (plan 2602 Decision): the full-tree orphan sweep costs a
+        // walk + per-class source stat on EVERY incremental compile (thousands of
+        // classes on big modules, JFR-visible). Narrow its triggers to the shapes
+        // that can actually produce an orphan invisible to the index sweep:
+        //  (a) this compile had deletion events (merge-arrived deletions), or
+        //  (b) no old index at all (pre-indexing products, externally emptied dir).
+        // A plain incremental compile with an intact old index cannot create an
+        // orphan the index-based sweep above missed: every previously compiled
+        // class of this module is recorded in the old index, so deletions (a) or
+        // index absence (b) are the only shapes that can leave a phantom behind.
+        if (!deletedSources.isEmpty() || oldIndex == null) {
+            deleteOrphanClassProducts(sweepDir, module, testCompile, outcome);
+        }
 
         // wave9 fix (found by the --cache invalidation probe): test sources must
         // compile into target/test-classes — the unconditional main outputDir
@@ -596,7 +664,10 @@ public final class IncrementalCompileExecutor {
         outputs.add(model.resolve(module.getOutputDir()).toPath());
         if (module.getTestOutputDir() != null)
             outputs.add(model.resolve(module.getTestOutputDir()).toPath());
-        UnitIndex newIndex = indexer.scan(module.getArtifactId(), outputs, basedir);
+        // audit IB-A-043: module's own source dirs, not the hardcoded default guess
+        UnitIndex newIndex = indexer.scan(module.getArtifactId(), outputs, null, basedir,
+                sourcePrefixOf(module.getSourceDir(), "src/main/java/"),
+                sourcePrefixOf(module.getTestSourceDir(), "src/test/java/"));
         Set<String> abiChanged = new HashSet<>();
         if (oldIndex != null) {
             for (ClassInfo info : newIndex.getClasses().values()) {
@@ -624,7 +695,18 @@ public final class IncrementalCompileExecutor {
 
     private final Map<String, List<Path>> generatedSourceRootsCache = new HashMap<>();
 
-    /** directories under {@code <basedir>/target/generated-sources} that contain .java files (cached per compile). */
+    /**
+     * Source roots under {@code <basedir>/target/generated-sources} (cached per
+     * compile). 2026-12-04 defect fix: this used to return each .java's direct
+     * parent (the leaf PACKAGE directory) while every consumer treats the value
+     * as a source ROOT and appends the package path again ({@code -sourcepath}
+     * entries, orphan-sweep {@code sourcePresent}) — the doubled path never
+     * resolved, so the orphan sweep classified every generated class (Cobol85*
+     * precedent) as orphaned and deleted its products. The root is derived by
+     * stripping the file's package segments off its parent directory; files
+     * whose layout does not match their package declaration are skipped (the
+     * DF-11 guard then keeps the sweep conservative).
+     */
     List<Path> generatedSourceRoots(IbModule m) {
         if (m.getBasedir() == null)
             return List.of();
@@ -632,30 +714,53 @@ public final class IncrementalCompileExecutor {
             Path gen = model.resolve(m.getBasedir()).toPath().resolve("target/generated-sources");
             if (!Files.isDirectory(gen))
                 return List.of();
-            List<Path> roots = new ArrayList<>();
-            try (Stream<Path> stream = Files.walk(gen, 6)) {
+            Map<Path, Boolean> roots = new LinkedHashMap<>();
+            try (Stream<Path> stream = Files.walk(gen)) {
                 stream.filter(p -> p.toString().endsWith(".java")).forEach(p -> {
-                    Path leaf = p.getParent();
-                    if (leaf != null && !roots.contains(leaf))
-                        roots.add(leaf);
+                    Path root = generatedSourceRootOf(p);
+                    if (root != null && root.startsWith(gen) && !roots.containsKey(root))
+                        roots.put(root, Boolean.TRUE);
                 });
             } catch (IOException e) {
                 return List.of();
             }
-            return roots;
+            return new ArrayList<>(roots.keySet());
         });
     }
 
-    List<Path> generatedJavaFiles(List<Path> genRoots) {
-        List<Path> out = new ArrayList<>();
-        for (Path root : genRoots) {
-            try (Stream<Path> stream = Files.walk(root)) {
-                stream.filter(p -> p.toString().endsWith(".java")).forEach(out::add);
-            } catch (IOException e) {
-                // skip unreadable root
-            }
+    /** source root of a generated .java: its parent dir minus the package segments. */
+    static Path generatedSourceRootOf(Path javaFile) {
+        Path dir = javaFile.getParent();
+        if (dir == null)
+            return null;
+        String pkg = packageOf(javaFile);
+        if (pkg.isEmpty())
+            return dir;
+        String[] segments = pkg.split("\\.");
+        for (int i = segments.length - 1; i >= 0; i--) {
+            if (dir == null || !dir.getFileName().toString().equals(segments[i]))
+                return null; // layout does not match the package declaration
+            dir = dir.getParent();
         }
-        return out;
+        return dir;
+    }
+
+    List<Path> generatedJavaFiles(List<Path> genRoots) {
+        if (genRoots.isEmpty())
+            return List.of();
+        // audit IB-A-017 (plan 2602): walk result cached per run (same roots →
+        // same file set within one build)
+        return generatedJavaFilesCache.computeIfAbsent(genRoots.toString(), ignored -> {
+            List<Path> out = new ArrayList<>();
+            for (Path root : genRoots) {
+                try (Stream<Path> stream = Files.walk(root)) {
+                    stream.filter(p -> p.toString().endsWith(".java")).forEach(out::add);
+                } catch (IOException e) {
+                    // skip unreadable root
+                }
+            }
+            return out;
+        });
     }
 
     /**
@@ -673,6 +778,30 @@ public final class IncrementalCompileExecutor {
         Path classFile = (pkg.isEmpty() ? outDir : outDir.resolve(pkg.replace('.', '/')))
                 .resolve(simple + ".class");
         return Files.isRegularFile(classFile);
+    }
+
+    /**
+     * Top-level binary names ({@code pkg.SimpleName}) of every .java under the
+     * module's {@code target/generated-sources}, package-layout-agnostic.
+     */
+    private Set<String> generatedTopLevelNames(IbModule m) {
+        if (m.getBasedir() == null)
+            return Set.of();
+        Path gen = model.resolve(m.getBasedir()).toPath().resolve("target/generated-sources");
+        if (!Files.isDirectory(gen))
+            return Set.of();
+        Set<String> names = new HashSet<>();
+        try (Stream<Path> stream = Files.walk(gen)) {
+            stream.filter(p -> p.toString().endsWith(".java")).forEach(p -> {
+                String simple = p.getFileName().toString();
+                simple = simple.substring(0, simple.length() - ".java".length());
+                String pkg = packageOf(p);
+                names.add(pkg.isEmpty() ? simple : pkg + "." + simple);
+            });
+        } catch (IOException e) {
+            return Set.of(); // unreadable tree: the sweep stays conservative via sourceRoots
+        }
+        return names;
     }
 
     /** package declaration of a java source, or "" when none/default. */
@@ -701,21 +830,24 @@ public final class IncrementalCompileExecutor {
             return true;
         if (m.getBasedir() == null)
             return false;
-        Path pom = model.resolve(m.getBasedir()).toPath().resolve("pom.xml");
-        if (!Files.isRegularFile(pom))
-            return false;
-        try {
-            String text = Files.readString(pom, StandardCharsets.UTF_8).toLowerCase();
-            return text.contains("generated-sources")
-                    || text.contains("antlr4-maven-plugin")
-                    || text.contains("jaxb2-maven-plugin")
-                    || text.contains("build-helper-maven-plugin")
-                    || text.contains("protobuf-maven-plugin")
-                    || text.contains("javacc-maven-plugin")
-                    || text.contains("maven-plugin-plugin");
-        } catch (IOException e) {
-            return false;
-        }
+        // audit IB-A-017 (plan 2602): pom re-read + scan cached per run
+        return codegenDeclaredThisRun.computeIfAbsent(m.getArtifactId(), ignored -> {
+            Path pom = model.resolve(m.getBasedir()).toPath().resolve("pom.xml");
+            if (!Files.isRegularFile(pom))
+                return false;
+            try {
+                String text = Files.readString(pom, StandardCharsets.UTF_8).toLowerCase();
+                return text.contains("generated-sources")
+                        || text.contains("antlr4-maven-plugin")
+                        || text.contains("jaxb2-maven-plugin")
+                        || text.contains("build-helper-maven-plugin")
+                        || text.contains("protobuf-maven-plugin")
+                        || text.contains("javacc-maven-plugin")
+                        || text.contains("maven-plugin-plugin");
+            } catch (IOException e) {
+                return false;
+            }
+        });
     }
 
     // ------------------------------------------------------------------
@@ -743,8 +875,11 @@ public final class IncrementalCompileExecutor {
             if (builtThisRun.contains(owner.getArtifactId())
                     && outcome.getRebuildFailed().contains(owner.getArtifactId())) {
                 outcome.failModule(owner.getArtifactId());
-                diagnostics.put(owner.getArtifactId(), diagnostics.getOrDefault(owner.getArtifactId() + " #sweep-failed",
-                        List.of("required dependency bootstrap failed")));
+                // audit IB-A-033 (plan 2602): take AND remove the pseudo-key so it
+                // cannot leak into the module-keyed diagnostics contract
+                List<String> sweepDiag = diagnostics.remove(owner.getArtifactId() + " #sweep-failed");
+                diagnostics.put(owner.getArtifactId(),
+                        sweepDiag != null ? sweepDiag : List.of("required dependency bootstrap failed"));
                 return false;
             }
             if (builtThisRun.contains(owner.getArtifactId()))
@@ -782,6 +917,16 @@ public final class IncrementalCompileExecutor {
      * direction: we rebuild, never assume fresh.
      */
     boolean productsFresh(IbModule m) {
+        // audit IB-A-017 (plan 2602): per-run verdict cache — see field javadoc
+        Boolean cached = productsFreshThisRun.get(m.getArtifactId());
+        if (cached != null)
+            return cached;
+        boolean fresh = computeProductsFresh(m);
+        productsFreshThisRun.put(m.getArtifactId(), fresh);
+        return fresh;
+    }
+
+    private boolean computeProductsFresh(IbModule m) {
         if (m.getOutputDir() == null)
             return true;
         Path out = model.resolve(m.getOutputDir()).toPath();
@@ -801,8 +946,12 @@ public final class IncrementalCompileExecutor {
                 String rel = basedir.toAbsolutePath().normalize()
                         .relativize(f.toAbsolutePath().normalize()).toString()
                         .replace(File.separatorChar, '/');
-                if (rel.contains("/_gen/") || rel.startsWith("_gen/"))
-                    continue; // codegen products are never on the fast path
+                // task-owning modules: _gen is the task's product, regenerated
+                // before compile — never on the freshness fast path. Non-task
+                // modules: checked-in product, counts like any source.
+                if (keepsGenOutOfFastPath(m)
+                        && (rel.contains("/_gen/") || rel.startsWith("_gen/")))
+                    continue;
                 if (idx.classesOfSource(rel).isEmpty())
                     return false;
             }
@@ -824,6 +973,14 @@ public final class IncrementalCompileExecutor {
         return true;
     }
 
+    /** audit IB-A-017: invalidate per-run freshness/capability caches after a rebuild. */
+    private void invalidateFreshnessCaches(IbModule m) {
+        productsFreshThisRun.remove(m.getArtifactId());
+        codegenDeclaredThisRun.remove(m.getArtifactId());
+        generatedSourceRootsCache.remove(m.getArtifactId());
+        generatedJavaFilesCache.remove(m.getArtifactId());
+    }
+
     /** fast-path whole-module build eligibility (mirrors the planner §6.5 gates). */
     private boolean fastPathEligible(IbModule m) {
         return !m.isProcessorModule()
@@ -842,6 +999,8 @@ public final class IncrementalCompileExecutor {
     private boolean buildWholeModule(IbModule dep, CompileOutcome outcome, boolean critical) {
         String id = dep.getArtifactId();
         builtThisRun.add(id);
+        // audit IB-A-017: disk state just changed — drop per-run disk verdicts
+        invalidateFreshnessCaches(dep);
         List<String> sources = mainSources(dep);
         if (sources.isEmpty()) {
             // no main sources: the contract is just an existing output dir
@@ -931,8 +1090,24 @@ public final class IncrementalCompileExecutor {
             }
             mavenRefreshedThisRun.add(module.getArtifactId());
             builtThisRun.add(module.getArtifactId());
+            invalidateFreshnessCaches(module);
         }
     }
+
+    /** audit IB-A-037 (plan 2602): ga → modules map, built once per executor run
+     *  lifecycle (model is immutable per engine) — the BFS closures used to scan
+     *  the whole module list per edge (O(V²)). */
+    private Map<String, List<IbModule>> modulesByGa() {
+        if (modulesByGaCache == null) {
+            Map<String, List<IbModule>> built = new HashMap<>();
+            for (IbModule m : model.getModules())
+                built.computeIfAbsent(m.getGa(), k -> new ArrayList<>()).add(m);
+            modulesByGaCache = built;
+        }
+        return modulesByGaCache;
+    }
+
+    private Map<String, List<IbModule>> modulesByGaCache;
 
     private Set<String> mavenReactorClosure(IbModule target) {
         Set<String> closure = new HashSet<>();
@@ -946,9 +1121,11 @@ public final class IncrementalCompileExecutor {
                 upstream.add(edge.getGa());
             if (current.getParentGa() != null)
                 upstream.add(current.getParentGa());
-            for (IbModule candidate : model.getModules()) {
-                if (upstream.contains(candidate.getGa()) && closure.add(candidate.getArtifactId()))
-                    queue.addLast(candidate);
+            for (String ga : upstream) {
+                for (IbModule candidate : modulesByGa().getOrDefault(ga, List.of())) {
+                    if (closure.add(candidate.getArtifactId()))
+                        queue.addLast(candidate);
+                }
             }
         }
         return closure;
@@ -969,8 +1146,10 @@ public final class IncrementalCompileExecutor {
             if (dep.getTestOutputDir() != null
                     && Files.isDirectory(model.resolve(dep.getTestOutputDir()).toPath()))
                 outputs.add(model.resolve(dep.getTestOutputDir()).toPath());
-            UnitIndex idx = indexer.scan(dep.getArtifactId(), outputs,
-                    model.resolve(dep.getBasedir() == null ? "" : dep.getBasedir()).toPath());
+            UnitIndex idx = indexer.scan(dep.getArtifactId(), outputs, null,
+                    model.resolve(dep.getBasedir() == null ? "" : dep.getBasedir()).toPath(),
+                    sourcePrefixOf(dep.getSourceDir(), "src/main/java/"),
+                    sourcePrefixOf(dep.getTestSourceDir(), "src/test/java/"));
             unitStore.save(idx);
             loadedIndexes.put(dep.getArtifactId(), idx);
         } catch (Exception e) {
@@ -997,7 +1176,9 @@ public final class IncrementalCompileExecutor {
             for (Path f : stream.filter(p -> p.toString().endsWith(".java")).toList()) {
                 String rel = repoRoot.relativize(f.toAbsolutePath().normalize()).toString()
                         .replace(File.separatorChar, '/');
-                if (rel.contains("/_gen/"))
+                // see keepsGenOutOfFastPath: task-owning modules exclude _gen
+                // from the whole-module rebuild set; non-task modules include it
+                if (keepsGenOutOfFastPath(m) && rel.contains("/_gen/"))
                     continue;
                 out.add(rel);
             }
@@ -1029,8 +1210,9 @@ public final class IncrementalCompileExecutor {
         try (Stream<Path> stream = Files.walk(root)) {
             for (Path file : stream.filter(p -> p.toString().endsWith(".java")).toList()) {
                 String rel = repoRoot.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
-                if (!rel.contains("/_gen/"))
-                    sources.add(rel);
+                if (keepsGenOutOfFastPath(module) && rel.contains("/_gen/"))
+                    continue;
+                sources.add(rel);
             }
         } catch (IOException e) {
             throw new NopIbException("cannot enumerate test sources of " + module.getArtifactId(), e);
@@ -1083,8 +1265,8 @@ public final class IncrementalCompileExecutor {
             if (module == null)
                 continue;
             for (IbModule.DepEdge edge : module.getDependencies()) {
-                for (IbModule candidate : model.getModules()) {
-                    if (candidate.getGa().equals(edge.getGa()) && scope.add(candidate.getArtifactId()))
+                for (IbModule candidate : modulesByGa().getOrDefault(edge.getGa(), List.of())) {
+                    if (scope.add(candidate.getArtifactId()))
                         queue.addLast(candidate.getArtifactId());
                 }
             }
@@ -1212,6 +1394,13 @@ public final class IncrementalCompileExecutor {
         }
         if (sourceRoots.isEmpty())
             return; // no roots to resolve against — nothing provably orphaned
+        // 2026-12-04 belt-and-suspenders (Cobol85* deletion defect): generated
+        // products are owned by the codegen plugin, never by this sweep — skip
+        // any top-level class whose source exists under target/generated-sources,
+        // independent of source-root resolution above.
+        Set<String> generatedTopLevels = moduleDeclaresCodegen(module)
+                ? generatedTopLevelNames(module)
+                : Set.of();
         try (Stream<Path> stream = Files.walk(outputDir)) {
             for (Path classFile : stream.filter(p -> p.getFileName().toString()
                     .endsWith(".class")).toList()) {
@@ -1225,6 +1414,9 @@ public final class IncrementalCompileExecutor {
                 String topLevel = binary.contains("$")
                         ? binary.substring(0, binary.indexOf('$')) : binary;
                 if (sourcePresent(sourceRoots, topLevel))
+                    continue;
+                if (generatedTopLevels.contains(topLevel)
+                        || generatedTopLevels.contains(binary))
                     continue;
                 try {
                     if (Files.deleteIfExists(classFile))

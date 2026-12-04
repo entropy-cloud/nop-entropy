@@ -195,7 +195,13 @@ public class NopIbMain {
         }
 
         try {
-            IbEngine engine = injectedEngine != null ? injectedEngine : new IbEngine(repoRoot);
+            // 2026-12-04: --http serve is multi-project by design — per-request
+            // projectDirs construct their own engines, so the eager cwd-based
+            // engine here only served to fail startup from a non-Maven cwd.
+            // Defer it: the bare (stdio JSONL) serve keeps engine semantics.
+            boolean httpServe = "serve".equals(cmd) && positional.contains("--http");
+            IbEngine engine = injectedEngine != null ? injectedEngine
+                    : (httpServe ? null : new IbEngine(repoRoot));
             switch (cmd) {
                 case "model":
                     return Commands.model(engine, positional, out, json);

@@ -56,13 +56,19 @@ public class SegmentGlobPathMatcher implements IPathMatcher {
             char c = glob.charAt(i);
             if (c == '*') {
                 if (i + 1 < n && glob.charAt(i + 1) == '*') {
-                    // '**' crosses segments; swallow a following '/' so "a/**" also
-                    // matches "a" itself being a directory boundary
-                    if (i + 2 < n && glob.charAt(i + 2) == '/')
+                    if (i + 2 < n && glob.charAt(i + 2) == '/') {
+                        // audit IB-A-008 (plan 2602): "a/**/b" must align on path
+                        // segments — "a/xb" is NOT a match. A mid-glob "**/" expands
+                        // to zero or more WHOLE segments; the trailing ".*" (below,
+                        // for a trailing "**") keeps its documented boundary rule:
+                        // "src/**" still does NOT match "src" itself (design 08 §二,
+                        // SegmentGlobPathMatcherTest pin).
                         i += 3;
-                    else
+                        sb.append("(?:[^/]*/)*");
+                    } else {
                         i += 2;
-                    sb.append(".*");
+                        sb.append(".*");
+                    }
                 } else {
                     i++;
                     sb.append("[^/]*");

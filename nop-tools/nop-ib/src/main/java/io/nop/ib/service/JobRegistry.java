@@ -81,7 +81,7 @@ public final class JobRegistry {
         for (BuildJob j : jobs.values()) {
             if (j.state != BuildJob.State.QUEUED || !j.repoRoot.equals(repoRoot) || !j.cmd.equals(cmd))
                 continue;
-            if (j.args.equals(args))
+            if (java.util.Objects.equals(j.args, args))
                 return j;
         }
         return null;
@@ -98,13 +98,24 @@ public final class JobRegistry {
      * @return null on success, ALREADY_TERMINAL otherwise.
      */
     public String cancel(BuildJob job) {
+        return cancel(job, true);
+    }
+
+    /**
+     * audit IB-A-028 (plan 2602): a queue-full rejection cancels a job that
+     * never executed — recording it in the RETAINED=100 terminal history lets a
+     * rejection storm evict real results. {@code recordInHistory=false} keeps
+     * the cancel semantics (terminal + notify) without the history pollution.
+     */
+    public String cancel(BuildJob job, boolean recordInHistory) {
         synchronized (job) {
             if (job.state != BuildJob.State.QUEUED)
                 return ALREADY_TERMINAL;
             job.state = BuildJob.State.CANCELLED;
             job.exit = -1;
             job.finishedAt = System.currentTimeMillis();
-            recordTerminal(job);
+            if (recordInHistory)
+                recordTerminal(job);
             // plan 2583: wake await() waiters — a cancelled QUEUED job used to
             // leave them parked until the 60s poll timeout
             job.notifyAll();
@@ -143,6 +154,18 @@ public final class JobRegistry {
 
     public Collection<BuildJob> all() {
         return jobs.values();
+    }
+
+    /**
+     * audit IB-A-013 (plan 2602): job ids the registry still owns (active or
+     * retained) — the orphan-log sweep must not delete a log this incarnation
+     * can still serve.
+     */
+    public java.util.Set<String> knownJobIds() {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (BuildJob j : jobs.values())
+            out.add(j.id);
+        return out;
     }
 
     /**

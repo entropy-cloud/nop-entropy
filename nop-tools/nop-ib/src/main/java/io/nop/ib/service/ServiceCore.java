@@ -61,7 +61,9 @@ public final class ServiceCore {
                 "ServiceCore CliRunner not configured — pass a CliRunner to ServiceCore constructor");
     };
 
-    public CliRunner cli;
+    // audit IB-A-027 (plan 2602): assigned by the launcher thread, read by lane
+    // execution threads — volatile gives the needed happens-before edge
+    public volatile CliRunner cli;
 
     /** shape of {@code cli.run(args, engine, root, out, err, workerBudget)}. */
     public interface CliRunner {
@@ -74,6 +76,9 @@ public final class ServiceCore {
     private final long startedAtMillis;
     /** last access time per cached root (millis, per {@code clock}). */
     private final Map<Path, Long> lastAccess = new ConcurrentHashMap<>();
+    // audit IB-A-029: nanoTime-domain twin of lastAccess for TTL math
+    private final Map<Path, Long> lastAccessNano = new ConcurrentHashMap<>();
+    // audit IB-A-029: nanoTime-domain twin of lastAccess for TTL math
     private final ScheduledExecutorService reaper;
 
     private static final int MAX_CACHED_ENGINES = 8;
@@ -130,6 +135,11 @@ public final class ServiceCore {
         });
         this.reaper.scheduleWithFixedDelay(() -> {
             reapIdleEngines();
+            // audit IB-A-012 (plan 2602): reclaim lanes idle past their TTL —
+            // a multi-project service no longer accumulates one thread per root
+            queue.reapIdleLanes(System.currentTimeMillis());
+            // audit IB-A-013 (plan 2602): prune orphan job logs of tracked roots
+            pruneOrphanJobLogs();
             // plan 2588: terminal jobs and their log files are pruned on the
             // periodic reaper — cleanup never waits for the next submit
             registry.prune();
@@ -195,7 +205,7 @@ public final class ServiceCore {
             boolean accepted = queue.submit(job, () -> execute(job));
             if (!accepted) {
                 ProgressRegistry.unwatch(job.repoRoot, job);
-                registry.cancel(job);
+                registry.cancel(job, false); // never-executed job: no history pollution
                 throw new IllegalStateException("queue full for project " + projectDir
                         + " (limit " + ProjectQueue.MAX_QUEUE + ")");
             }
@@ -209,15 +219,60 @@ public final class ServiceCore {
         return root.resolve(".nop-ib").resolve("jobs").resolve(jobId + ".log");
     }
 
+    /** audit IB-A-013 (plan 2602): job logs of terminal jobs older than this are orphans. */
+    static final long JOB_LOG_TTL_MILLIS = 24 * 60 * 60 * 1000L;
+
+    /**
+     * audit IB-A-013 (plan 2602): the in-memory registry is empty after a service
+     * restart, so {@link JobRegistry#prune()} can never see logs written by the
+     * previous incarnation — they accumulated forever. Sweep the tracked roots'
+     * {@code .nop-ib/jobs/} on the reaper and delete logs past the TTL, skipping
+     * job ids the current registry still knows (active or retained).
+     */
+    void pruneOrphanJobLogs() {
+        long now = System.currentTimeMillis();
+        java.util.Set<String> known = registry.knownJobIds();
+        for (Path root : queue.laneRoots()) {
+            Path dir = root.resolve(".nop-ib").resolve("jobs");
+            if (!java.nio.file.Files.isDirectory(dir))
+                continue;
+            try (var stream = java.nio.file.Files.list(dir)) {
+                for (Path p : stream.filter(f -> f.toString().endsWith(".log")).toList()) {
+                    String name = p.getFileName().toString();
+                    String id = name.substring(0, name.length() - ".log".length());
+                    if (known.contains(id))
+                        continue; // active or retained: owned by JobRegistry.prune()
+                    try {
+                        if (now - java.nio.file.Files.getLastModifiedTime(p).toMillis() >= JOB_LOG_TTL_MILLIS)
+                            java.nio.file.Files.deleteIfExists(p);
+                    } catch (java.io.IOException ignored) {
+                        // best-effort: a log we cannot stat today is retried next pass
+                    }
+                }
+            } catch (java.io.IOException ignored) {
+                // unreadable dir: retry next reaper pass
+            }
+        }
+    }
+
     /** The one execution path: budget -> override -> injected CLI runner on the job root. */
     private void execute(BuildJob job) {
+        // audit IB-A-011 (plan 2602): lane threads are reused across jobs — a prior
+        // cancel's interrupt flag must not poison the next job (budget.acquire
+        // would fail immediately with InterruptedException). Clearing BEFORE the
+        // synchronized(job) block keeps a concurrent cancel (which interrupts this
+        // thread again) observable instead of swallowed.
+        Thread.interrupted();
         synchronized (job) {
             if (job.state != BuildJob.State.QUEUED)
                 return; // cancelled while queued — explicit, not a silent no-op
-            job.state = BuildJob.State.RUNNING;
-            job.startedAt = System.currentTimeMillis();
+            // thread is registered BEFORE acquire so a cancel during the budget
+            // wait can interrupt this thread; the RUNNING transition itself waits
+            // until the budget is actually held (audit IB-A-030: a RUNNING job
+            // that is still blocked on a worker permit reported runMs growth with
+            // no progress/logTail —观测失真)
             job.thread = Thread.currentThread();
-            job.notifyAll(); // plan 2588 wakeup: QUEUED→RUNNING wakes long-poll
+            job.notifyAll();
         }
         // plan 2588: durable per-job log — stdout+stderr tee with stream markers.
         // Job ids recycle after a service restart; a stale log from the previous
@@ -246,6 +301,16 @@ public final class ServiceCore {
         try {
             perJobWorkers = budget.acquire();
             budgetAcquired = true;
+            // audit IB-A-030: RUNNING only once the budget is actually held; a
+            // cancel during the acquire window left the job terminal — bail out
+            // explicitly instead of executing it
+            synchronized (job) {
+                if (job.state != BuildJob.State.QUEUED)
+                    return; // cancelled while waiting for the budget
+                job.state = BuildJob.State.RUNNING;
+                job.startedAt = System.currentTimeMillis();
+                job.notifyAll(); // plan 2588 wakeup: QUEUED→RUNNING wakes long-poll
+            }
             // plan 2583: the per-job worker budget travels as an explicit parameter
             int code = cli.run(allArgs.toArray(new String[0]),
                     engineFor(job.repoRoot), job.repoRoot, out, errOut, perJobWorkers);
@@ -281,6 +346,13 @@ public final class ServiceCore {
             if (!stderrText.isEmpty())
                 job.stderr = stderrText;
             jobLog.close();
+            // audit IB-A-016 (plan 2602): a cancelled job's killAll raced a
+            // snapshot taken before cli.run spawned its last subprocess — the
+            // cancelled job's own execution thread does the final sweep here,
+            // while the lane is still held by THIS job (single-threaded lane, so
+            // no next-job process can be registered yet).
+            if (job.state == BuildJob.State.CANCELLED)
+                ProcessTracker.killAll(job.repoRoot);
             // plan 2588: progress facts are O(roots) and overwritten next build;
             // the job itself leaves the long-poll watcher list
             ProgressRegistry.unwatch(job.repoRoot, job);
@@ -591,10 +663,12 @@ public final class ServiceCore {
      */
     synchronized IbEngine engineFor(Path root) {
         lastAccess.put(root, clock.getAsLong());
+        lastAccessNano.put(root, System.nanoTime());
         IbEngine e = engines.get(root);
         if (e == null) {
             e = new IbEngine(root);
             engines.put(root, e);
+            lastAccessNano.put(root, System.nanoTime());
             // DF-14 (AR-10): evict oldest EVICTABLE idle entry (not just eldest,
             // which stalled eviction whenever eldest happened to be busy).
             if (engines.size() > MAX_CACHED_ENGINES) {
@@ -604,6 +678,7 @@ public final class ServiceCore {
                     if (!candidate.equals(root) && isEvictable(candidate)) {
                         it.remove();
                         lastAccess.remove(candidate);
+                        lastAccessNano.remove(candidate);
                     }
                 }
             }
@@ -622,14 +697,21 @@ public final class ServiceCore {
      */
     synchronized int reapIdleEngines() {
         long now = clock.getAsLong();
+        // audit IB-A-029 (plan 2602): the TTL is a relative-duration domain — keep
+        // a parallel nanoTime record so NTP step corrections cannot evict engines
+        // early or stall reaping (job timestamps stay wall-clock on purpose)
+        long nowNano = System.nanoTime();
         int removed = 0;
         Iterator<Map.Entry<Path, IbEngine>> it = engines.entrySet().iterator();
         while (it.hasNext()) {
             Path root = it.next().getKey();
+            Long lastNano = lastAccessNano.get(root);
+            boolean idle = lastNano != null && nowNano - lastNano >= engineIdleTtlMillis * 1_000_000L;
             Long last = lastAccess.get(root);
-            if (last != null && now - last >= engineIdleTtlMillis && isEvictable(root)) {
+            if (idle && isEvictable(root)) {
                 it.remove();
                 lastAccess.remove(root);
+                lastAccessNano.remove(root);
                 removed++;
             }
         }
