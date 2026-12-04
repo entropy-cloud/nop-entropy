@@ -143,6 +143,9 @@ public class RecordingOrmCollector implements IOrmInterceptor {
         }
     }
 
+    /** 最近一次 ORM 写绑定的事务标识（FT3.1：graphql/rpc 完成语据此关联所属事务）。 */
+    static final String ATTR_LAST_TXN_ID = "orm.lastTxnId";
+
     private void bindTransactionListener(RecordingContext recording, IOrmEntity entity, String op) {
         String querySpace = querySpace(entity);
         Map<String, Object> buffers = recording.attribute(ATTR_TXN_BUFFERS);
@@ -155,6 +158,9 @@ public class RecordingOrmCollector implements IOrmInterceptor {
             // querySpace 未注册等：按无事务处理
             txn = null;
         }
+        // 无事务写 null 会在 ConcurrentHashMap 上抛 NPE，导致整个 bind 被防御性 catch 吞掉
+        recording.setCollectorValue(ATTR_LAST_TXN_ID,
+                txn == null ? "-" : String.valueOf(System.identityHashCode(txn)));
 
         TxnBuffer buffer;
         if (txn == null) {
@@ -262,6 +268,8 @@ public class RecordingOrmCollector implements IOrmInterceptor {
                     RowRecord record = entry.getValue();
                     Map<String, Object> out = new LinkedHashMap<>();
                     out.put("kind", promote ? "orm-change" : "orm-change-discarded");
+                    out.put("serverSeq", recording.session().nextServerSeq());
+                    out.put("txnId", txn == null ? null : String.valueOf(System.identityHashCode(txn)));
                     out.put("recordingSessionId", recording.recordingSessionId());
                     out.put("txnStatus", status.name());
                     out.put("querySpace", querySpace);
@@ -307,6 +315,8 @@ public class RecordingOrmCollector implements IOrmInterceptor {
                 for (Map.Entry<String, RowRecord> entry : rows.entrySet()) {
                     Map<String, Object> out = new LinkedHashMap<>();
                     out.put("kind", "orm-change-discarded");
+                    out.put("serverSeq", recording.session().nextServerSeq());
+                    out.put("txnId", txn == null ? null : String.valueOf(System.identityHashCode(txn)));
                     out.put("recordingSessionId", recording.recordingSessionId());
                     out.put("reason", "txn-missing");
                     out.put("querySpace", querySpace);

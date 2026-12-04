@@ -11,6 +11,8 @@ import io.nop.dao.txn.ITransactionListener;
 import io.nop.dao.txn.ITransactionTemplate;
 import io.nop.api.core.annotations.txn.TransactionPropagation;
 import io.nop.dao.utils.DaoHelper;
+import io.nop.devtools.recorder.export.RecordingBundleAssembler;
+import io.nop.devtools.recorder.export.RecordingBundleData;
 import io.nop.orm.IOrmEntity;
 import io.nop.orm.support.OrmEntity;
 import org.junit.jupiter.api.AfterEach;
@@ -72,8 +74,11 @@ class TestRecordingOrmCollector {
     static class TestOrmEntity extends OrmEntity {
         static final int PROP_ID_SID = 1;
         static final int PROP_ID_NAME = 2;
+        static final int PROP_ID_DETAIL = 3;
         private String sid;
         private String name;
+        /** FT3.3：模拟懒加载列（初始未 inited，懒取后 init）。 */
+        private String detail;
         boolean failOnPropName;
 
         TestOrmEntity(String sid, String name) {
@@ -96,7 +101,7 @@ class TestRecordingOrmCollector {
 
         @Override
         public int orm_propIdBound() {
-            return PROP_ID_NAME + 1;
+            return PROP_ID_DETAIL + 1;
         }
 
         @Override
@@ -105,7 +110,15 @@ class TestRecordingOrmCollector {
                 return sid;
             if (propId == PROP_ID_NAME)
                 return name;
+            if (propId == PROP_ID_DETAIL)
+                return detail;
             return null;
+        }
+
+        /** FT3.3：模拟懒加载列装载完成。 */
+        void lazyLoadDetail(String value) {
+            this.detail = value;
+            onInitProp(PROP_ID_DETAIL);
         }
 
         @Override
@@ -116,6 +129,8 @@ class TestRecordingOrmCollector {
                 return "sid";
             if (propId == PROP_ID_NAME)
                 return "name";
+            if (propId == PROP_ID_DETAIL)
+                return "detail";
             return null;
         }
 
@@ -423,5 +438,54 @@ class TestRecordingOrmCollector {
         collector.postSave(entity);
         collector.postUpdate(entity);
         collector.postDelete(entity);
+    }
+
+    // ==== plan 2605 FT3.3/FT3.4：懒加载与封存期边界 ====
+
+    /**
+     * FT3.3：懒加载二次 postLoad——Before-Image 按列 putIfAbsent 首触值优先（不被懒加载
+     * 值污染）、导出 readSet 按行去重不重复计数。
+     */
+    @Test
+    void lazyLoadDoublePostLoadKeepsFirstBeforeImageAndSingleReadSetRow() throws Exception {
+        LiveRecordingSession session = attachSession("u1");
+        TestOrmEntity entity = new TestOrmEntity("id-1", "alice");
+        collector.postLoad(entity);
+        // 懒加载列装载后二次 postLoad（真实引擎：detail 装载触发重载回调）
+        entity.lazyLoadDetail("lazy-value");
+        collector.postLoad(entity);
+
+        List<Map<String, Object>> reads = kinds(session, "orm-read");
+        assertEquals(2, reads.size(), "两次 postLoad 各产出 orm-read（采集面如实）");
+        Map<String, Object> firstImage = (Map<String, Object>) reads.get(0).get("beforeImage");
+        assertNull(firstImage.get("detail"), "首触 Before-Image 不含懒加载列");
+
+        // 导出面：readSet 按行去重 + before-image 不被懒加载值污染
+        RecordingBundleData data = new RecordingBundleAssembler().assemble(session, null);
+        List<Map<String, Object>> rows = data.readSetRows().get("TestEntity");
+        assertEquals(1, rows == null ? 0 : rows.size(), "readSet 必须按行去重（懒加载 SQL 不重复计数）");
+        assertNull(rows.get(0).get("detail"), "readSet 行不得被懒加载列污染");
+    }
+
+    /** FT3.4：会话内已修改行的 Before-Image 相对 After-Image 缺列 → partial-before-image gap。 */
+    @Test
+    void modifiedRowWithMissingColumnRegistersPartialBeforeImageGap() throws Exception {
+        LiveRecordingSession session = attachSession("u1");
+        TestTransaction txn = new TestTransaction(DaoHelper.normalizeQuerySpace(null));
+        template.registered.put(txn.txnGroup, txn);
+
+        TestOrmEntity entity = new TestOrmEntity("id-1", "alice");
+        collector.postLoad(entity);
+        entity.lazyLoadDetail("lazy-value");
+        entity.markNameDirty("bob");
+        collector.postUpdate(entity);
+        txn.commit();
+
+        RecordingBundleData data = new RecordingBundleAssembler().assemble(session, null);
+        boolean found = data.captureGaps().stream()
+                .anyMatch(g -> "partial-before-image".equals(g.get("kind"))
+                        && "detail".equals(g.get("missingColumn")));
+        assertTrue(found, "缺列修改行必须登记 partial-before-image gap: "
+                + io.nop.core.lang.json.JsonTool.serialize(data.captureGaps(), true));
     }
 }

@@ -24,6 +24,9 @@ public class RecordedStep {
     /** 经 RecordingVarCollector 采集的显式动态变量：name / propName / value */
     private List<Map<String, Object>> explicitVars = new ArrayList<>();
 
+    /** FT3.1（plan 2605）：步骤所属事务标识（写时绑定；orm-change-discarded 匹配回滚面）。 */
+    private String txnId;
+
     public RecordedStep(int index, String requestId, String protocol, String operationName,
                         long clientSeq, long serverSeq) {
         this.index = index;
@@ -32,6 +35,15 @@ public class RecordedStep {
         this.operationName = operationName;
         this.clientSeq = clientSeq;
         this.serverSeq = serverSeq;
+    }
+
+    public String txnId() {
+        return txnId;
+    }
+
+    public RecordedStep setTxnId(String txnId) {
+        this.txnId = txnId;
+        return this;
     }
 
     public int index() {

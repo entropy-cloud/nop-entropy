@@ -151,16 +151,20 @@ public class RecordingDaoMetricsWrapper implements IDaoMetrics {
             entry.put("querySpace", querySpace);
         recording.append(entry);
 
-        // 旁路对账：本请求无任何 ORM 变更/读取帧时登记 captureGap
+        // 旁路对账：本请求无任何 ORM 变更/读取帧时登记 captureGap（FT3.6，plan 2605：
+        // gap 加性扩 requestId/tableHint 归属字段；read 与 write 双侧对称）
         boolean hasOrmFrames = recording.attribute(RecordingOrmCollector.ATTR_TXN_BUFFERS) != null
                 && !recording.attribute(RecordingOrmCollector.ATTR_TXN_BUFFERS).isEmpty();
         boolean rawWrite = "raw-jdbc-write".equals(gapKind);
-        if (rawWrite && !hasOrmFrames) {
+        boolean rawRead = "raw-jdbc-read".equals(gapKind);
+        if ((rawWrite || rawRead) && !hasOrmFrames) {
             Map<String, Object> gap = new LinkedHashMap<>();
             gap.put("kind", "capture-gap");
             gap.put("recordingSessionId", recording.recordingSessionId());
             gap.put("gap", gapKind);
             gap.put("sql", mask(text));
+            gap.put("requestId", recording.requestId());
+            gap.put("tableHint", querySpace);
             recording.append(gap);
         }
     }

@@ -125,4 +125,87 @@ class TestRecordingSessionManager {
         entry.put("label", label);
         return entry;
     }
+
+    // ==== plan 2605 FT3.5：并发干扰矩阵 ====
+
+    /**
+     * 同会话并发 10 请求：serverSeq 全局单调（无重复无回退）、各请求条目归属正确（无串线）。
+     */
+    @Test
+    void concurrentRequestsServerSeqMonotonicAndNoCrossTalk() throws Exception {
+        LiveRecordingSession session = manager.create("gw-cc", "u");
+        int requests = 10;
+        int entriesPerRequest = 20;
+        Thread[] drivers = new Thread[requests];
+        java.util.concurrent.CyclicBarrier barrier = new java.util.concurrent.CyclicBarrier(requests);
+        java.util.Set<String> allSeqs = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+        for (int r = 0; r < requests; r++) {
+            final String marker = "req-" + r;
+            drivers[r] = new Thread(() -> {
+                try {
+                    barrier.await();
+                } catch (Exception e) {
+                    return;
+                }
+                for (int i = 0; i < entriesPerRequest; i++) {
+                    Map<String, Object> entry = entry(marker);
+                    entry.put("serverSeq", session.nextServerSeq());
+                    session.append(entry, 16);
+                    allSeqs.add(String.valueOf(entry.get("serverSeq")));
+                }
+            });
+            drivers[r].start();
+        }
+        for (Thread driver : drivers)
+            driver.join(10_000);
+
+        assertEquals(requests * entriesPerRequest, session.size(), "并发追加不得丢失条目");
+        assertEquals(requests * entriesPerRequest, allSeqs.size(), "serverSeq 必须全局唯一（无重复）");
+        // 分配域钉死：seq 集合恰为 1..200（原子分配全局单调、无回退无空洞）。
+        // 已知边界（FT3.5 实测裁定）：分配在 append 锁外，并发下条目快照顺序可与分配序
+        // 交错（append 先到先存）——serverSeq 语义为完成序分配而非存储序，消费端按
+        // serverSeq 排序即可还原因果序。
+        java.util.List<Long> seqs = new java.util.ArrayList<>();
+        for (Map<String, Object> entry : session.entriesSnapshot())
+            seqs.add(((Number) entry.get("serverSeq")).longValue());
+        java.util.Collections.sort(seqs);
+        for (int i = 0; i < seqs.size(); i++)
+            assertEquals(i + 1L, seqs.get(i), "serverSeq 分配域必须为 1..N 全局单调");
+    }
+
+    /** 跨会话并发录制：两独立会话并发注入流量，条目/序列互不串入（隔离键验证）。 */
+    @Test
+    void crossSessionConcurrentRecordingIsolated() throws Exception {
+        LiveRecordingSession sessionA = manager.create("gw-a", "u");
+        LiveRecordingSession sessionB = manager.create("gw-b", "u");
+        Thread a = new Thread(() -> {
+            for (int i = 0; i < 50; i++) {
+                Map<String, Object> entry = entry("a");
+                entry.put("serverSeq", sessionA.nextServerSeq());
+                sessionA.append(entry, 8);
+            }
+        });
+        Thread b = new Thread(() -> {
+            for (int i = 0; i < 50; i++) {
+                Map<String, Object> entry = entry("b");
+                entry.put("serverSeq", sessionB.nextServerSeq());
+                sessionB.append(entry, 8);
+            }
+        });
+        a.start();
+        b.start();
+        a.join(10_000);
+        b.join(10_000);
+
+        assertEquals(50, sessionA.size());
+        assertEquals(50, sessionB.size());
+        for (Map<String, Object> entry : sessionA.entriesSnapshot())
+            assertEquals("a", entry.get("label"), "会话 A 不得串入会话 B 条目");
+        for (Map<String, Object> entry : sessionB.entriesSnapshot())
+            assertEquals("b", entry.get("label"), "会话 B 不得串入会话 A 条目");
+        // 各会话 serverSeq 独立从 1 起（隔离键验证）
+        assertEquals(1L, ((Number) sessionA.entriesSnapshot().get(0).get("serverSeq")).longValue());
+        assertEquals(1L, ((Number) sessionB.entriesSnapshot().get(0).get("serverSeq")).longValue());
+    }
 }

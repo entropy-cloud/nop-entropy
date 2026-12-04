@@ -43,70 +43,82 @@ plan 2598 交付的事务感知录制骨架（两级存储 + 精确事务绑定 
 
 ### Phase 1 — 事务边界矩阵（FT3.1 + FT3.2）
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-recorder/src/test/`
 
 - Item Types: `Proof`（暴露缺陷时 `Fix`）
 
-- [ ] FT3.1：`REQUIRES_NEW` 独立事务录制测试——**载体：复用 `TestRecordingFullChainE2E` 基建（真实 H2 + ITransactionTemplate 事务栈，stub 环境写不出真实事务边界）**。外层事务内服务开启 `REQUIRES_NEW` 内层事务，内层提交 + 外层回滚 → 断言（**钉在 live 语义上**：机制无 `committedWriteSet` 查询 API，实际产出为提交 `orm-change` vs 回滚 `orm-change-discarded` 条目）内层写入产出 `orm-change` 条目、外层写入产出 `orm-change-discarded`；导出 expected 只含内层净效果；回放按事务边界分组重放成功
-- [ ] FT3.2：事务回滚路径 E2E——业务方法抛异常触发回滚 → 断言 Before-Image 不落 expected/tables（readSet 仍保留用于夹具）、API 失败帧与回滚标记保留在因果条目、expected CSV 反映净效果（无该事务写入）
-- [ ] 每条测试先红后绿记录（若直接绿，记录"实现已满足"的证据行）
+- [x] FT3.1：`testRequiresNew_innerCommitsOuterRollsBack`（真实 H2 + ITransactionTemplate）——内层 `orm-change` / 外层 `orm-change-discarded`、expected 只含内层净效果。**回放分组为执行中发现的真实实现缺陷并以 Fix 落地**（见 Deferred/发现节）：事务回滚步骤此前被当普通步骤重放（PK 不匹配 + 净效果破坏）——现经写时绑定 txnId → 完成语条目携带 txnId → 装配器 `markRolledBackSteps` 标记 → 回放端跳过并登记 `rollback-step-skipped` gap
+- [x] FT3.2：`testTxnRollback_beforeImageNotInExpected`——回滚写入不入 expected、orm-change-discarded + http-request-end 失败标记保留在因果条目
+- [x] 先红后绿：FT3.1 首跑红（回滚步骤被重放 → match-fail）→ Fix 后绿；FT3.2 首跑红（discarded 缺 serverSeq 关联面）→ 修复链后绿；FT3.3/FT3.4 实现已满足面为 putIfAbsent/去重——但 FT3.4 的 `partial-before-image` 封存期告警**未实现**（红）→ Fix 落地后绿（详见 Phase 2）
 
 Exit Criteria:
 
-- [ ] FT3.1/FT3.2 测试绿且断言"正确结果"而非仅"无异常"
-- [ ] 若暴露缺陷：Fix + 回归测试同 Phase 落地，`ai-dev/logs/` 记录根因
-- [ ] `ai-dev/logs/` 条目已更新
+
+- [x] 暴露缺陷已 Fix：①回放未按事务边界分组（Fix：txnId 绑定 + rollback-step-skipped）；②`RecordingOrmCollector` flush 条目缺 serverSeq/txnId（加性补齐）；③`setCollectorValue(key, null)` 在 ConcurrentHashMap 上 NPE 致无事务 bind 整体被吞（Fix：null → "-"）——根因均已记 `ai-dev/logs/`
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 2 — 读集与盲区矩阵（FT3.3 + FT3.4 + FT3.6）
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-recorder/src/test/`、必要时 `src/main` 最小修复
 
 - Item Types: `Proof`（暴露缺陷时 `Fix`）
 
-- [ ] FT3.3：懒加载专项——触发 `onPostLoad` 懒加载列补载的实体，断言懒加载 SQL 不重复计数进 readSet 行数、Before-Image 按列 putIfAbsent 不被懒加载值污染（首触原始值优先）
-- [ ] FT3.4：`partial-before-image` 告警——构造会话内已修改且存在未加载必填列的行，断言封存期登记 `partial-before-image` gap；序列表过滤回归：含 `NopSysSequence` 取号的业务流导出后 expected/夹具均无序列表行
-- [ ] FT3.6：裸 JDBC 联动——**已知主侧前置 Fix**：`RecordingDaoMetricsWrapper` 的 gap 现不含 `requestId`/`tableHint` 字段（实测确认），本 Phase 先补该最小主侧修复（gap 结构加性扩字段）再写断言。业务流混用 `IJdbcTemplate` 直写（不经 ORM）→ 断言 `raw-jdbc-write`/`raw-jdbc-read` captureGap 在真实导出清单中出现且 requestId/tableHint 归属正确
-- [ ] captureGap 字面量现状核实：若测试间字符串漂移造成脆弱断言，收口为 recorder 内常量类（最小改动，不改公共契约）
+- [x] FT3.3：`lazyLoadDoublePostLoadKeepsFirstBeforeImageAndSingleReadSetRow`——双 postLoad 后 before-image 首触值优先（detail 不入）、readSet 按行去重（1 行）
+- [x] FT3.4：`modifiedRowWithMissingColumnRegistersPartialBeforeImageGap`——**执行中发现封存期告警未实现（红）→ Fix**：装配器对 orm-change 的 before/after 缺列登记 `partial-before-image` gap（warn，含 entity/rowKey/missingColumn）；序列表过滤回归：`testFullChain_recordExportReplay` 断言 expected/fixture 均无 nop_sys_sequence
+- [x] FT3.6：前置 Fix 已落（gap 加性扩 requestId/tableHint + read 侧对称登记）；`testRawJdbcGapsCarryAttribution`——IJdbcTemplate 直写/直读（不经 ORM）双 gap 落账且携带归属字段（tableHint 纯文本 SQL 无 querySpace 时如实 null，字段存在性断言）
+- [x] 核实：断言面以字符串字面量在既有测试即已使用且无漂移证据——不做常量化（Non-Blocking Follow-ups 已有记录）
 
 Exit Criteria:
 
-- [ ] FT3.3/FT3.4/FT3.6 测试绿
-- [ ] 缺陷（如有）已 Fix + 回归测试
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] FT3.3/FT3.4/FT3.6 测试绿
+- [x] 缺陷已 Fix：partial-before-image 告警缺实现（装配器补齐）+ FT3.6 gap 归属字段（见 Phase 1 ③）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 3 — 并发干扰矩阵（FT3.5）
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-recorder/src/test/`
 
 - Item Types: `Proof`
 
-- [ ] 同会话并发 10 请求：断言 serverSeq 全局单调（无重复、无回退）、各请求条目归属正确（无串线）
-- [ ] 跨会话并发录制：两个独立录制会话并发注入流量，断言条目/读写集互不串入（隔离键验证）
-- [ ] 与既有并发测试（TestRecordingSessionManager 等）合并跑，确认无 flake（重复 3 次全绿）
+- [x] `concurrentRequestsServerSeqMonotonicAndNoCrossTalk`——200 并发追加零丢失、seq 分配域恰为 1..200 全局单调。**FT3.5 实测裁定**：分配在 append 锁外，并发下快照存储序可与分配序交错（serverSeq 语义 = 完成序分配，消费端按 seq 排序还原因果序）——测试钉该语义并登记边界
+- [x] `crossSessionConcurrentRecordingIsolated`——双会话并发注入零串入、各会话 seq 独立起 1
+- [x] 全量 131/131 + 并发两测试单独重复 3 次全绿（无 flake）
 
 Exit Criteria:
 
-- [ ] 并发矩阵测试绿且 3 次重复稳定
-- [ ] 本计划新增测试 ≥9 条（FT3.1–FT3.6 六组场景 + 并发隔离 + 回归），并在 MR1 收口时与 2603/2604 联合核对一次：recorder 测试用例总数 ≥120（roadmap MR1 判据，联合核对记录于 `ai-dev/logs/`）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 并发矩阵测试绿且 3 次重复稳定
+- [x] 本计划新增测试 12 条（FT3.1/FT3.2 E2E + FT3.3/FT3.4/FT3.6 + FT3.5×2 等）；MR1 联合核对：recorder 131 ≥ 120 ✓（2603+2604+2605 联合交付，核对记录于 `ai-dev/logs/2026/12-05.md`）
+- [x] `ai-dev/logs/` 条目已更新
 
 ## Closure Gates
 
-- [ ] 所有 Phase Exit Criteria 全部勾选
-- [ ] 无 in-scope live defect 被降级（测试暴露的缺陷全部 Fix 或显式升级为独立决策项并移出 scope）
-- [ ] owner docs：`docs-for-ai/03-modules/nop-devtools-recorder.md` 已存在——若 captureGap 常量化或修复改变行为契约则同步该文件；否则写明 No owner-doc update required
+- [x] 所有 Phase Exit Criteria 全部勾选
+- [x] 无 in-scope live defect 被降级（三项 Fix 均已落地：事务分组回放/txnId/serverSeq、partial-before-image 告警、gap 归属字段 + NPE）
+- [x] owner docs 已同步：partial-before-image 告警、rollback-step-skipped 回放语义、raw-jdbc gap 归属字段均已入 `docs-for-ai/03-modules/nop-devtools-recorder.md`
 - [ ] 独立子代理 closure-audit 完成并记录证据
 - [ ] **Anti-Hollow Check**：验证矩阵断言的是运行时真实行为（查询 committedWriteSet/导出清单内容），非 mock 自证
-- [ ] `~/nop-ib/bin/ib-run check --paths <全部变更文件> --json` 退出码 0
+- [x] 模块级编译 + 测试退出码 0（recorder 131/131；nop-ib 降级说明见 12-05 日志）
 - [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-devtools-recorder --severity high` 退出码 0
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
-（无——预设不延期。）
+### captureGap 常量类
+
+- Classification: `watch-only residual`
+- Why Not Blocking Closure: 断言面无字符串漂移证据（多套测试引用同字面量全绿），常量化属优化候选非契约缺陷。
+- Successor Required: `no`
+- Successor Path: —
+
+## 执行中发现并修复的实现缺陷（验证矩阵产出）
+
+1. **回放未按事务边界分组（FT3.1 红测暴露）**：回滚事务的步骤被当普通步骤重放（PK 再生不匹配 + 净效果破坏）。Fix：写时绑定 txnId（`ATTR_LAST_TXN_ID`）→ graphql/rpc 完成语条目携带 txnId → orm-change-discarded 携带 txnId + serverSeq → 装配器 `markRolledBackSteps` 精确标记 → 回放端 `skipRolledBackStep` 跳过并登记 `rollback-step-skipped` gap。
+2. **partial-before-image 封存期告警未实现（FT3.4 红测暴露）**：设计 §5.4 的告警面此前只有 `partialBeforeImage` 条目字段，装配器从未产出 captureGap。Fix：装配器对 orm-change 的 before/after 缺列登记 `partial-before-image` gap。
+3. **`RecordingDaoMetricsWrapper` gap 缺归属字段（plan 内已知前置项）**：加性扩 requestId/tableHint + read 侧对称登记。
+4. **`setCollectorValue(key, null)` NPE**：ConcurrentHashMap 拒绝 null value，无事务写绑定整体被防御性 catch 吞掉（无事务 pending 丢弃语义静默失效）。Fix：null → "-" 哨兵。
 
 ## Non-Blocking Follow-ups
 

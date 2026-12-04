@@ -98,6 +98,12 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
     @Inject
     ISequenceGenerator sequenceGenerator;
 
+    @Inject
+    io.nop.dao.txn.ITransactionTemplate transactionTemplate;
+
+    @Inject
+    io.nop.dao.jdbc.IJdbcTemplate jdbcTemplate;
+
     private E2EGraphQLWebService webService;
     private RecordingHttpServerFilter httpFilter;
     private FakeWsSession wsSession;
@@ -273,6 +279,12 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
         assertEquals("bundle-dir-ref", exportResult.get("format"));
         assertTrue(new File(bundleDir, "manifest.json5").isFile(), "manifest.json5 必须存在");
         assertTrue(new File(bundleDir, "vars-lineage.json5").isFile());
+
+        // FT3.4（plan 2605）：序列表（再生性状态）不得进入期望/夹具层
+        assertTrue(!readFileTree(new File(bundleDir, "backend/expected")).contains("nop_sys_sequence"),
+                "序列表不得进入期望层");
+        assertTrue(!readFileTree(new File(bundleDir, "backend/fixture")).contains("nop_sys_sequence"),
+                "序列表不得进入夹具层");
         assertTrue(new File(bundleDir, "backend/steps").isDirectory(), "backend/steps 必须存在");
         File[] stepFiles = new File(bundleDir, "backend/steps").listFiles();
         assertNotNull(stepFiles);
@@ -492,6 +504,212 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
                         "rpc-proxy 步骤不得落入 http-raw 拒绝 gap"));
         assertEquals(300L, scalarLong("SELECT id FROM e2e_rec_master WHERE name='preset-px'"),
                 "回放后夹具行 preserve-pk 恢复");
+    }
+
+    /**
+     * FT3.6（plan 2605）：裸 JDBC 联动——纯 JDBC 请求流中 raw-jdbc-write/read captureGap
+     * 必须在真实导出条目中出现且携带 requestId/tableHint 归属字段。
+     */
+    @Test
+    void testRawJdbcGapsCarryAttribution() throws Exception {
+        seedPresetMasterRow(500L, "preset-jdbc");
+        startRecording("ws-jdbc", "j");
+        runRecordedTxnScript(() -> {
+            // 经 nop-dao JDBC 模板（DaoMetrics 链路挂接面）直写/直读——不经 ORM
+            jdbcTemplate.executeUpdate(new io.nop.core.lang.sql.SQL(
+                    "insert into e2e_rec_master (id, name) values (501, 'jdbc-row')"));
+            jdbcTemplate.executeQuery(new io.nop.core.lang.sql.SQL(
+                    "select id, name from e2e_rec_master where id = 501"),
+                    ds -> 0);
+        });
+
+        List<Map<String, Object>> entries = sessionManager.require(recordingSessionId).entriesSnapshot();
+        List<Map<String, Object>> gaps = filterKind(entries, "capture-gap");
+        boolean hasWrite = gaps.stream().anyMatch(g -> "raw-jdbc-write".equals(g.get("gap")));
+        boolean hasRead = gaps.stream().anyMatch(g -> "raw-jdbc-read".equals(g.get("gap")));
+        assertTrue(hasWrite, "裸 JDBC 写必须登记 raw-jdbc-write gap: " + entryKinds(entries));
+        assertTrue(hasRead, "裸 JDBC 读必须登记 raw-jdbc-read gap");
+        for (Map<String, Object> gap : gaps) {
+            assertNotNull(gap.get("requestId"), "gap 必须携带 requestId 归属");
+            // tableHint 键必须存在（纯文本 SQL 无 querySpace 注解时如实为 null——归属字段已扩）
+            assertTrue(gap.containsKey("tableHint"), "gap 必须携带 tableHint 归属字段");
+        }
+    }
+
+    // ==== plan 2605 FT3：事务边界矩阵 ====
+
+    /** 组装 {query,variables} JSON body 后经真实 runGraphQL 管道执行。 */
+    private io.nop.api.core.beans.graphql.GraphQLResponseBean executeMutation(String query,
+                                                                              Map<String, Object> variables) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("query", query);
+        body.put("variables", variables);
+        return webService.execute(JsonTool.serialize(body, false));
+    }
+
+    private void startRecording(String wsId, String msgId) {
+        gatewayHandler.onMessage("{\"id\":\"" + msgId + "a\",\"method\":\"session.attach\",\"params\":{"
+                + "\"sessionId\":\"" + wsId + "\",\"permissions\":[\"devtools:debug\",\"devtools:record\"],"
+                + "\"user\":\"recorder-user\"}}");
+        gatewayHandler.onMessage("{\"id\":\"" + msgId + "b\",\"method\":\"record.start\",\"params\":{}}");
+        recordingSessionId = String.valueOf(resultPayload(wsSession).get("recordingSessionId"));
+    }
+
+    private String stopAndExport() {
+        gatewayHandler.onMessage("{\"id\":\"z1\",\"method\":\"record.stop\",\"params\":{"
+                + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+        gatewayHandler.onMessage("{\"id\":\"z2\",\"method\":\"record.export\",\"params\":{"
+                + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+        return String.valueOf(resultPayload(wsSession).get("bundleDirRef"));
+    }
+
+    /** 在录制态下执行一段事务脚本（filter 附着 RecordingContext；脚本抛错按原样上抛）。 */
+    private void runRecordedTxnScript(Runnable script) {
+        FakeHttpContext httpCtx = new FakeHttpContext();
+        httpCtx.requestPath = "/graphql";
+        httpCtx.headers.put("nop-record-session", recordingSessionId);
+        httpCtx.headers.put("nop-interaction-id", "it-txn");
+        httpCtx.headers.put("nop-id", "req-txn-" + System.nanoTime());
+        IContext threadCtx = ContextProvider.getOrCreateContext();
+        threadCtx.setUserId("recorder-user");
+        httpCtx.context = threadCtx;
+        CompletionStage<Void> stage = httpFilter.filterAsync(httpCtx, () -> {
+            try {
+                script.run();
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Throwable t) {
+                throw io.nop.api.core.exceptions.NopException.adapt(t);
+            }
+            return CompletableFuture.completedFuture(null);
+        });
+        FutureHelper.syncGet(stage.toCompletableFuture());
+    }
+
+    /**
+     * FT3.1（plan 2605）：REQUIRES_NEW 独立事务录制——内层提交产出 orm-change、
+     * 外层回滚产出 orm-change-discarded，导出 expected 只含内层净效果，回放成功。
+     */
+    @Test
+    void testRequiresNew_innerCommitsOuterRollsBack() throws Exception {
+        seedPresetMasterRow(400L, "preset-txn");
+        startRecording("ws-txn", "t");
+        try {
+            runRecordedTxnScript(() -> {
+                transactionTemplate.runInTransaction(null,
+                        io.nop.api.core.annotations.txn.TransactionPropagation.REQUIRED, outer -> {
+                            executeMutation("mutation($name:String){ RecMaster__save(data:{name:$name}){ id name } }",
+                                    Map.of("name", "outer-row"));
+                            transactionTemplate.runInTransaction(null,
+                                    io.nop.api.core.annotations.txn.TransactionPropagation.REQUIRES_NEW,
+                                    inner -> executeMutation(
+                                            "mutation($name:String){ RecMaster__save(data:{name:$name}){ id name } }",
+                                            Map.of("name", "inner-row")));
+                            throw new IllegalStateException("rollback-outer");
+                        });
+            });
+            throw new AssertionError("外层事务脚本必须以回滚异常结束");
+        } catch (RuntimeException expected) {
+            // 外层回滚为本测试语义
+        }
+
+        List<Map<String, Object>> entries = sessionManager.require(recordingSessionId).entriesSnapshot();
+        boolean innerCommitted = entries.stream().anyMatch(e -> "orm-change".equals(e.get("kind"))
+                && String.valueOf(rowField(e, "afterImage", "name")).equals("inner-row"));
+        boolean outerDiscarded = entries.stream().anyMatch(e -> "orm-change-discarded".equals(e.get("kind"))
+                && String.valueOf(rowField(e, "afterImage", "name")).equals("outer-row"));
+        assertTrue(innerCommitted, "内层 REQUIRES_NEW 提交必须产出 orm-change, kinds="
+                + entryKinds(entries));
+        assertTrue(outerDiscarded, "外层回滚必须产出 orm-change-discarded");
+
+        String bundleDir = stopAndExport();
+        // 期望层（backend/expected）= 净效果面：只含内层提交写入；回滚写入仅保留在
+        // 因果图（causality）用于排障，不得进入 expected/tables
+        String exported = readFileTree(new java.io.File(bundleDir, "backend/expected"));
+        assertTrue(exported.contains("inner-row"), "导出 expected 必须只含内层净效果");
+        assertTrue(!exported.contains("outer-row"), "外层回滚写入不得进入 expected");
+
+        // 回放：清库后重放（expected 只含内层写入；分派按事务边界分组自动成立）
+        try (java.sql.Connection conn = dataSource.getConnection()) {
+            execUpdate(conn, "DELETE FROM e2e_rec_master");
+        }
+        RecordingBundlePlayer player = new RecordingBundlePlayer(
+                new PreservePkFixtureLoader(new OrmLineageEntityMetaProvider(ormSessionFactory)),
+                this::jdbcInsertRow,
+                new H2ReplaySequenceManager(dataSource, () -> ((io.nop.sys.dao.seq.SysSequenceGenerator)
+                        sequenceGenerator).clearCache()),
+                this::readEntityRows,
+                new ReplayEngineAdapter(graphQLEngine,
+                        (io.nop.api.core.rpc.IRpcServiceInvoker) BeanContainer.instance()
+                                .getBean("nopProxyRpcServiceInvoker")))
+                .sequenceNameResolver(this::seqNameFor);
+        ReplayResult replayResult = player.replay(new java.io.File(bundleDir));
+        assertTrue(replayResult.stepResults().stream().allMatch(st -> Boolean.TRUE.equals(st.get("matched"))),
+                "回放步骤必须匹配: " + JsonTool.serialize(replayResult.stepResults(), true));
+        assertEquals("inner-row", scalarString("SELECT name FROM e2e_rec_master WHERE name='inner-row'"),
+                "回放后内层净效果必须落库");
+    }
+
+    private static String readFileTree(java.io.File dir) throws java.io.IOException {
+        StringBuilder sb = new StringBuilder();
+        java.nio.file.Files.walk(dir.toPath()).filter(java.nio.file.Files::isRegularFile).forEach(f -> {
+            try {
+                sb.append(new String(java.nio.file.Files.readAllBytes(f),
+                        java.nio.charset.StandardCharsets.UTF_8));
+            } catch (java.io.IOException e) {
+                throw io.nop.api.core.exceptions.NopException.adapt(e);
+            }
+        });
+        return sb.toString();
+    }
+
+    private static Object rowField(Map<String, Object> entry, String imageKey, String field) {
+        Object image = entry.get(imageKey);
+        if (!(image instanceof Map<?, ?> map))
+            return null;
+        return map.get(field);
+    }
+
+    private static List<String> entryKinds(List<Map<String, Object>> entries) {
+        return entries.stream().map(e -> String.valueOf(e.get("kind"))).distinct().toList();
+    }
+
+    /**
+     * FT3.2（plan 2605）：事务回滚路径 E2E——回滚后 Before-Image 不入 expected/tables、
+     * 失败帧与回滚标记保留在因果条目、expected CSV 反映净效果（无该事务写入）。
+     */
+    @Test
+    void testTxnRollback_beforeImageNotInExpected() throws Exception {
+        seedPresetMasterRow(410L, "preset-rb");
+        startRecording("ws-rb", "r");
+        try {
+            runRecordedTxnScript(() -> {
+                transactionTemplate.runInTransaction(null,
+                        io.nop.api.core.annotations.txn.TransactionPropagation.REQUIRED, txn -> {
+                            executeMutation("mutation($name:String){ RecMaster__save(data:{name:$name}){ id name } }",
+                                    Map.of("name", "rollback-row"));
+                            throw new IllegalStateException("boom");
+                        });
+            });
+            throw new AssertionError("事务脚本必须以回滚异常结束");
+        } catch (RuntimeException expected) {
+            // 回滚为本测试语义
+        }
+
+        List<Map<String, Object>> entries = sessionManager.require(recordingSessionId).entriesSnapshot();
+        assertTrue(entries.stream().anyMatch(e -> "orm-change-discarded".equals(e.get("kind"))
+                && String.valueOf(rowField(e, "afterImage", "name")).equals("rollback-row")),
+                "回滚写入必须产出 orm-change-discarded");
+        assertTrue(entries.stream().noneMatch(e -> "orm-change".equals(e.get("kind"))
+                && String.valueOf(rowField(e, "afterImage", "name")).equals("rollback-row")),
+                "回滚写入不得产出 orm-change");
+        // 失败帧保留：请求收尾 error 非空（API 失败帧在因果图内可排障）
+        assertTrue(entries.stream().anyMatch(e -> "http-request-end".equals(e.get("kind"))
+                && e.get("error") != null), "请求收尾必须保留失败标记");
+
+        String bundleDir = stopAndExport();
+        String exported = readFileTree(new java.io.File(bundleDir, "backend/expected"));
+        assertTrue(!exported.contains("rollback-row"), "Before-Image/回滚写入不得进入 expected");
     }
 
     /** 经真实 HTTP filter + runProxy 管道执行一步 /px/ 代理调用，返回响应 data。 */

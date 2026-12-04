@@ -96,6 +96,21 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         return result;
     }
 
+    /**
+     * FT3.1（plan 2605）：事务边界分组回放——标记 txnRolledBack 的步骤属于已回滚事务，
+     * 其写入不在确定性净效果路径内：跳过分派与响应匹配，登记 captureGap 供审计。
+     */
+    private boolean skipRolledBackStep(Map<String, Object> request, String requestId, ReplayResult result) {
+        if (!Boolean.TRUE.equals(request.get("txnRolledBack")))
+            return false;
+        Map<String, Object> gap = new LinkedHashMap<>();
+        gap.put("kind", "rollback-step-skipped");
+        gap.put("severity", "info");
+        gap.put("requestId", requestId);
+        result.captureGaps().add(gap);
+        return true;
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> readManifest(File bundleDir) {
         File file = new File(bundleDir, "manifest.json5");
@@ -210,6 +225,9 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
 
         Map<String, Object> request = (Map<String, Object>) requestPayload.get("request");
         resolveVarMarkers(request, lineage, replayScope);
+
+        if (skipRolledBackStep(request, requestId, result))
+            return;
 
         Object actualResponse;
         switch (protocol) {

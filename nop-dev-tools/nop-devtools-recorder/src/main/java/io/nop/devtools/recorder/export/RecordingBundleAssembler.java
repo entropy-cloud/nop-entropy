@@ -53,6 +53,8 @@ public class RecordingBundleAssembler {
                     String path = String.valueOf(entry.get("path"));
                     RecordedStep step = new RecordedStep(index++, String.valueOf(entry.get("serverSeq")),
                             classifyProtocol(path), path, serverSeq, serverSeq);
+                    if (entry.get("txnId") != null)
+                        step.setTxnId(String.valueOf(entry.get("txnId")));
                     Map<String, Object> request = new LinkedHashMap<>();
                     request.put("path", path);
                     request.put("method", entry.get("method"));
@@ -109,6 +111,26 @@ public class RecordingBundleAssembler {
                         readSetRows.computeIfAbsent(entity, k -> new ArrayList<>())
                                 .add(new LinkedHashMap<>(before));
                     }
+                    // FT3.4（plan 2605）：partial-before-image 封存期告警——会话内已修改行
+                    // 的 Before-Image 相对 After-Image 缺列（懒加载/延迟加载列未随首触装载）
+                    // 时，夹具层无法安全复原该行，登记 captureGap（如实边界，不伪造补全）
+                    if (before != null && after instanceof Map<?, ?> afterMap) {
+                        java.util.Set<String> beforeKeys = new java.util.HashSet<>();
+                        for (Object k : before.keySet())
+                            beforeKeys.add(String.valueOf(k));
+                        for (Object keyObj : afterMap.keySet()) {
+                            String key = String.valueOf(keyObj);
+                            if (!beforeKeys.contains(key)) {
+                                Map<String, Object> gap = new LinkedHashMap<>();
+                                gap.put("kind", "partial-before-image");
+                                gap.put("severity", "warn");
+                                gap.put("entity", entity);
+                                gap.put("rowKey", entry.get("rowKey"));
+                                gap.put("missingColumn", key);
+                                captureGaps.add(gap);
+                            }
+                        }
+                    }
                     break;
                 }
                 case "var": {
@@ -160,6 +182,8 @@ public class RecordingBundleAssembler {
             captureGaps.add(0, bodyGap);
         }
 
+        markRolledBackSteps(entries, steps);
+
         String label = options == null ? null : String.valueOf(options.get("label"));
         RecordingBundleData data = new RecordingBundleData(session.recordingSessionId(),
                 label == null || "null".equals(label) ? session.recordingSessionId() : label);
@@ -169,6 +193,28 @@ public class RecordingBundleAssembler {
         data.setSqlTrace(sqlTrace);
         data.setMetadata(session.metadata());
         return data;
+    }
+
+    /**
+     * FT3.1（plan 2605）：事务边界分组——graphql/rpc 完成语条目携带写时绑定的 txnId
+     * （{@code RecordingOrmCollector.ATTR_LAST_TXN_ID}），与 orm-change-discarded 的
+     * txnId 精确匹配后标记该步骤所属事务已回滚；回放端跳过此类步骤（回滚写入不属于
+     * 确定性净效果路径）。
+     */
+    static void markRolledBackSteps(List<Map<String, Object>> entries, List<RecordedStep> steps) {
+        java.util.Set<String> discardedTxnIds = new java.util.HashSet<>();
+        for (Map<String, Object> entry : entries) {
+            if ("orm-change-discarded".equals(entry.get("kind"))
+                    && entry.get("txnId") != null)
+                discardedTxnIds.add(String.valueOf(entry.get("txnId")));
+        }
+        if (discardedTxnIds.isEmpty())
+            return;
+        for (RecordedStep step : steps) {
+            Object stepTxnId = step.txnId();
+            if (stepTxnId != null && discardedTxnIds.contains(String.valueOf(stepTxnId)))
+                step.request().put("txnRolledBack", true);
+        }
     }
 
     String classifyProtocol(String path) {
@@ -203,6 +249,8 @@ public class RecordingBundleAssembler {
             String protocol = rpc ? "rpc-proxy" : "graphql";
             step = new RecordedStep(index, String.valueOf(serverSeq), protocol,
                     rpc ? "rpc-proxy" : "graphql", serverSeq, serverSeq);
+            if (entry.get("txnId") != null)
+                step.setTxnId(String.valueOf(entry.get("txnId")));
             Map<String, Object> request = new LinkedHashMap<>();
             Object path = entry.get("path");
             if (path != null)
@@ -210,6 +258,9 @@ public class RecordingBundleAssembler {
             step.setRequest(request);
             steps.add(step);
         }
+
+        if (step.txnId() == null && entry.get("txnId") != null)
+            step.setTxnId(String.valueOf(entry.get("txnId")));
 
         Object query = entry.get("requestQuery");
         if (query != null && !String.valueOf(query).isEmpty())

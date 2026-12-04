@@ -79,6 +79,7 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
             if (outcome != null)
                 entry.put("intercepted", true);
             putIfNotNull(entry, "interactionId", recording.interactionId());
+            putIfNotNull(entry, "txnId", recording.collectorValue(RecordingOrmCollector.ATTR_LAST_TXN_ID));
             appendPayloads(entry, context, null, response);
             // FT2.1（plan 2604）：代理请求载荷捕获（脱敏后入条目；缺失/失败不中断条目）
             appendRpcRequestBody(entry, context);
@@ -136,6 +137,7 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
             if (outcome != null)
                 entry.put("intercepted", true);
             putIfNotNull(entry, "interactionId", recording.interactionId());
+            putIfNotNull(entry, "txnId", recording.collectorValue(RecordingOrmCollector.ATTR_LAST_TXN_ID));
             appendPayloads(entry, context, response, null);
             recording.append(entry);
 

@@ -63,6 +63,16 @@ public final class RecordingContext {
         return childSeq.incrementAndGet();
     }
 
+    /** 采集器私有状态槽（标量值），按键隔离（FT3.1：最近一次 ORM 写绑定的事务标识）。 */
+    public void setCollectorValue(String key, Object value) {
+        collectorState.put(key, value);
+    }
+
+    /** 读取标量状态槽（与 {@link #attribute} 的 Map 槽分离）。 */
+    public Object collectorValue(String key) {
+        return collectorState.get(key);
+    }
+
     /** 采集器私有状态槽（如事务缓冲），按键隔离。 */
     @SuppressWarnings("unchecked")
     public Map<String, Object> attribute(String key) {
