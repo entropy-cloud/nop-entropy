@@ -23,17 +23,17 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 
 | # | Work Item | Status | Owner Doc | Deps |
 |---|-----------|--------|-----------|------|
-| FT1.1 | `InterceptFrameEngine.onServiceBoundary` 织入点：在 nop-rpc 服务调用边界（`ContextBinder` 同层）挂接 span 采集（service/耗时/异常摘要 → SpanCorrelator.record(interactionId, span)）；`intercepted`/`manual-intercept-applied` 上下文标记位写入 | planned | `ai-dev/design/nop-devtools-gateway/design.md` | — |
+| FT1.1 | `InterceptFrameEngine.onServiceBoundary` 织入点：在 nop-rpc 服务调用边界（`ContextBinder` 同层）挂接 span 采集（service/耗时/异常摘要 → SpanCorrelator.record(interactionId, span)）；`intercepted`/`manual-intercept-applied` 上下文标记位写入 | done（plan 2603，独立 closure audit approved-closure）| `ai-dev/design/nop-devtools-gateway/design.md` | — |
 | FT1.2 | 前端 `correlate.spansQuery` 消费：flux 面板 Timeline 双泳道渲染（前端 action/api 段 + 后端 span 段），点击互跳 | planned | flux `docs/research/2026-11-17-flux-devtools-design.md` §10.3 | FT1.1 |
-| FT1.3 | Proof：多步并行请求的 span 归集测试（同 interactionId 并发 3 请求 → spans 按提交序返回、droppedSpanCount 如实） | planned | — | FT1.1 |
+| FT1.3 | Proof：多步并行请求的 span 归集测试（同 interactionId 并发 3 请求 → spans 按提交序返回、droppedSpanCount 如实） | done（plan 2603）| — | FT1.1 |
 
 ### FT2 — 录制载荷补全：runProxy 与 http-raw
 
 | # | Work Item | Status | Owner Doc | Deps |
 |---|-----------|--------|-----------|------|
-| FT2.1 | `GraphQLWebService.runProxy` 请求体捕获（requestHeaders/serviceName/serviceMethod 已入 ctx 属性键，补 body 捕获入条目；`/px/*` 代理调用结果归档） | planned | plan 2598 Phase 1 deferred ② | — |
-| FT2.2 | `http-raw` 入口 body 捕获（RecordingHttpServerFilter 读请求流需缓冲转发——注意不可消费流，用 tee 或容器 BufferingFilter 先例）；回放器 `http-raw` 拒绝逻辑保留但登记更精确的 captureGap（含已捕获体） | planned | — | FT2.1 |
-| FT2.3 | Proof：proxy 步骤录制→回放分派（rpc-proxy 经 IRpcServiceInvoker）绿测 | planned | — | FT2.1 |
+| FT2.1 | `GraphQLWebService.runProxy` 请求体捕获（requestHeaders/serviceName/serviceMethod 已入 ctx 属性键，补 body 捕获入条目；`/px/*` 代理调用结果归档） | done（plan 2604，approved-closure）| plan 2598 Phase 1 deferred ② | — |
+| FT2.2 | `http-raw` 入口 body 捕获（RecordingHttpServerFilter 读请求流需缓冲转发——注意不可消费流，用 tee 或容器 BufferingFilter 先例）；回放器 `http-raw` 拒绝逻辑保留但登记更精确的 captureGap（含已捕获体） | done（plan 2604；真实容器 Proof 移 FT4/宿主 WI）| — | FT2.1 |
+| FT2.3 | Proof：proxy 步骤录制→回放分派（rpc-proxy 经 IRpcServiceInvoker）绿测 | done（plan 2604 `testRpcProxyRecordReplay`）| — | FT2.1 |
 
 ### FT3 — 并发与事务专项（Phase 5 deferred 验证矩阵）
 

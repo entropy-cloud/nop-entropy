@@ -25,13 +25,8 @@ import static io.nop.devtools.recorder.RecordingConstants.HEADER_NOP_SERVER_SEQ;
  * {@code ApiResponse.setHeader} 写回完成序 {@code nop-server-seq}，并归档外层
  * {@code ApiResponse} / {@code GraphQLResponseBean}。
  *
- * <p><b>装配状态（deferred，诚实标注）</b>：本类当前<b>未注册为 IoC bean</b>。
- * 现网 {@code GraphQLWebService} 仅做单 Bean 查找 {@code tryGetBeanByType(IGraphQLLogger.class)}
- * （nop-graphql-core web/GraphQLWebService.java:64-66），且 nop-ioc 对同类型双 Bean
- * 无 primary 时抛 {@code ERR_IOC_MULTIPLE_BEAN_WITH_TYPE}——直接注册会与
- * nop-auth-service 的 GraphQLAuditLogger 冲突甚至破坏容器启动。多播改造属 plan 2598
- * Phase 1 未勾选项（GraphQLWebService 多 IGraphQLLogger 扇出），待 Phase 1 落地后
- * 再接线装配。类与单测先就绪（见 TestRecordingGraphQLLogger）。
+ * <p>装配：IoC bean {@code nopRecordingGraphQLLogger}（recorder-defaults.beans.xml），
+ * 经 {@code GraphQLWebService} 多播 {@code IGraphQLLogger} 扇出自动调用（plan 2598 Phase 1 接线）。
  *
  * <p>防御性隔离：采集点任何故障只静默丢弃，不影响响应。
  */
