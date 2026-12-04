@@ -26,6 +26,9 @@ public final class BuildJob {
     public final boolean wait;
 
     public volatile State state = State.QUEUED;
+    // cancel intent flag (plan 2602 flake fix): set BEFORE the (slow) process-tree
+    // kill so the executing job cannot win the terminal-state race with FAILED
+    public volatile boolean cancelRequested;
     public volatile int exit = -1;
     /** set when a submission coalesced onto this in-flight job (identical cmd+args). */
     public volatile boolean coalesced;

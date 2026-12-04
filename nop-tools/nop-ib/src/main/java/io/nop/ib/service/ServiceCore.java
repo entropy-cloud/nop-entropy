@@ -316,7 +316,7 @@ public final class ServiceCore {
             // DF-06 (CONC-05): synchronize terminal state transition with markCancelled
             // so a concurrent cancel can never be overwritten with DONE/FAILED.
             synchronized (job) {
-                if (!job.isTerminal()) {
+                if (!job.isTerminal() && !job.cancelRequested) {
                     job.exit = code;
                     job.state = code == IbRuntimeConstants.EXIT_OK ? BuildJob.State.DONE : BuildJob.State.FAILED;
                     job.finishedAt = System.currentTimeMillis();
@@ -325,7 +325,7 @@ public final class ServiceCore {
             }
         } catch (Exception e) {
             synchronized (job) {
-                if (!job.isTerminal()) {
+                if (!job.isTerminal() && !job.cancelRequested) {
                     job.exit = IbRuntimeConstants.EXIT_FAILED;
                     job.error = String.valueOf(e);
                     job.state = BuildJob.State.FAILED;
@@ -526,6 +526,14 @@ public final class ServiceCore {
         if (job == null)
             return "unknown-job";
         if (job.state == BuildJob.State.RUNNING) {
+            // plan 2602 flake fix: publish the cancel intent BEFORE the slow
+            // process-tree kill. Otherwise the killed child can make cli.run
+            // return normally and execute() would write FAILED (job not yet
+            // terminal) before markCancelled ran — CANCELLED overwritten.
+            synchronized (job) {
+                job.cancelRequested = true;
+                job.notifyAll();
+            }
             int killed = ProcessTracker.killAll(job.repoRoot);
             // DF-06: mark CANCELLED under synchronized(job) BEFORE interrupting
             // the lane thread so the interrupted thread always observes
