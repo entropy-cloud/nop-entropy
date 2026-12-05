@@ -98,6 +98,121 @@ public class TestRecordingBundleExporter {
         return io.nop.devtools.recorder.export.IRecordingBundleExporter.FORMAT_DIR_REF;
     }
 
+    // ==== FT6.1（plan 2607）：bundle-zip-base64 形态 ====
+
+    /** zip 往返：解压后逐文件与 dir 形态一致 + bundleSha256 一致。 */
+    @Test
+    public void testExportZipBase64RoundTrip() throws Exception {
+        entity("io.nop.demo.Order", "orderId");
+        RecordedStep step = step(0);
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("orderId", 1001L);
+        Map<String, Object> write = new LinkedHashMap<>();
+        write.put("entity", "io.nop.demo.Order");
+        write.put("rowKey", "Order#1");
+        write.put("op", "insert");
+        write.put("afterData", after);
+        step.setCommittedWrites(List.of(write));
+
+        RecordingBundleData data = new RecordingBundleData("session-zip", "demo-zip");
+        data.setSteps(List.of(step));
+
+        File zipDir = new File(tempDir, "bundle-zip");
+        Map<String, Object> result = new RecordingBundleExporter(provider).export(data, zipDir,
+                io.nop.devtools.recorder.export.IRecordingBundleExporter.FORMAT_ZIP_BASE64);
+
+        assertEquals("bundle-zip-base64", result.get("format"));
+        String base64 = (String) result.get("bundleBase64");
+        assertTrue(base64 != null && !base64.isEmpty());
+        assertEquals(((Number) result.get("sizeBytes")).longValue(),
+                java.util.Base64.getDecoder().decode(base64).length);
+
+        // 解压逐文件比对 dir 形态
+        File roundTripDir = new File(tempDir, "roundtrip");
+        unzip(java.util.Base64.getDecoder().decode(base64), roundTripDir);
+        File dirRef = new File(tempDir, "bundle-dir-ref");
+        new RecordingBundleExporter(provider).export(data, dirRef,
+                io.nop.devtools.recorder.export.IRecordingBundleExporter.FORMAT_DIR_REF);
+
+        List<String> zipFiles = new java.util.ArrayList<>();
+        listRel(roundTripDir, "", zipFiles);
+        List<String> dirFiles = new java.util.ArrayList<>();
+        listRel(dirRef, "", dirFiles);
+        java.util.Collections.sort(zipFiles);
+        java.util.Collections.sort(dirFiles);
+        assertEquals(dirFiles, zipFiles, "zip 往返文件清单必须与 dir 形态一致");
+        for (String rel : dirFiles) {
+            if (rel.equals("manifest.json5")) {
+                // bundleId 为每次导出随机 UUID——manifest 比对剥离 bundleId 行
+                String a = Files.readString(new File(dirRef, rel).toPath())
+                        .replaceAll("\"bundleId\": \"[^\"]*\"", "");
+                String b = Files.readString(new File(roundTripDir, rel).toPath())
+                        .replaceAll("\"bundleId\": \"[^\"]*\"", "");
+                assertEquals(a, b, "manifest（除 bundleId）必须一致");
+                continue;
+            }
+            assertEquals(Files.readString(new File(dirRef, rel).toPath()),
+                    Files.readString(new File(roundTripDir, rel).toPath()), "文件内容必须一致: " + rel);
+        }
+        // SHA-256 与解压字节一致
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+        byte[] hash = digest.digest(java.util.Base64.getDecoder().decode(base64));
+        StringBuilder sb = new StringBuilder();
+        for (byte b : hash)
+            sb.append(String.format("%02x", b));
+        assertEquals(sb.toString(), result.get("bundleSha256"));
+    }
+
+    /** 超帧预算显式失败（不可静默截断）。 */
+    @Test
+    public void testExportZipFrameBudgetExceededFailsExplicitly() throws Exception {
+        entity("io.nop.demo.Order", "orderId");
+        RecordingBundleData data = new RecordingBundleData("session-big", "big");
+        data.setSteps(List.of(step(0)));
+
+        RecordingBundleExporter exporter = new RecordingBundleExporter(provider) {
+            @Override
+            protected int frameBudgetBytes() {
+                return 16; // 人为压低预算
+            }
+        };
+        NopException e = assertThrows(NopException.class,
+                () -> exporter.export(data, new File(tempDir, "bundle-big"),
+                        io.nop.devtools.recorder.export.IRecordingBundleExporter.FORMAT_ZIP_BASE64));
+        assertEquals(io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_EXPORT_FRAME_BUDGET_EXCEEDED
+                .getErrorCode(), e.getErrorCode());
+    }
+
+    private static void listRel(File dir, String prefix, List<String> out) {
+        File[] children = dir.listFiles();
+        if (children == null)
+            return;
+        for (File child : children) {
+            String rel = prefix.isEmpty() ? child.getName() : prefix + "/" + child.getName();
+            if (child.isDirectory())
+                listRel(child, rel, out);
+            else
+                out.add(rel);
+        }
+    }
+
+    private static void unzip(byte[] bytes, File targetDir) throws Exception {
+        try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(
+                new java.io.ByteArrayInputStream(bytes))) {
+            java.util.zip.ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                File out = new File(targetDir, entry.getName());
+                if (entry.isDirectory()) {
+                    out.mkdirs();
+                    continue;
+                }
+                out.getParentFile().mkdirs();
+                java.nio.file.Files.copy(zis, out.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+    }
+
     @Test
     public void testEmptyReadSetSkipsFixtureDirectoryAndValidator() throws Exception {
         entity("io.nop.demo.Order", "orderId");
@@ -178,12 +293,14 @@ public class TestRecordingBundleExporter {
 
     @Test
     public void testZipBase64ExplicitlyUnsupported() {
+        // FT6.1（plan 2607）落地后 zip-base64 已受支持——2598 时代的 deferred 显式失败语义
+        // 由 testExportZipBase64RoundTrip / testExportZipFrameBudgetExceededFailsExplicitly 承接
         RecordingBundleData data = new RecordingBundleData("session-6", "zip");
-        NopException e = assertThrows(NopException.class, () -> new RecordingBundleExporter(provider)
+        Map<String, Object> result = new RecordingBundleExporter(provider)
                 .export(data, new File(tempDir, "bundle6"),
-                        io.nop.devtools.recorder.export.IRecordingBundleExporter.FORMAT_ZIP_BASE64));
-        assertEquals(io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED
-                .getErrorCode(), e.getErrorCode());
+                        io.nop.devtools.recorder.export.IRecordingBundleExporter.FORMAT_ZIP_BASE64);
+        assertEquals("bundle-zip-base64", result.get("format"));
+        assertTrue(result.get("bundleBase64") != null);
     }
 
     @Test

@@ -49,4 +49,12 @@ public interface NopRecorderConfigs {
     @Description("http-raw 请求体捕获的最大字符数，超长截断并登记 captureGap")
     IConfigReference<Integer> CFG_HTTP_RAW_BODY_MAX_CHARS = varRef(s_loc,
             "nop.devtools.recorder.http-raw-body-max-chars", Integer.class, 64 * 1024);
+
+    @Description("bundle-zip-base64 导出的 WSS 帧预算（字节）；超限显式失败（分块通道需上游协议支持）")
+    IConfigReference<Integer> CFG_EXPORT_FRAME_BUDGET_BYTES = varRef(s_loc,
+            "nop.devtools.recorder.export-frame-budget-bytes", Integer.class, 4 * 1024 * 1024);
+
+    @Description("WS detach 后录制会话的宽限期（毫秒），0 = 关闭宽限（立即中止，维持既有行为）")
+    IConfigReference<Long> CFG_DETACH_GRACE_MS = varRef(s_loc,
+            "nop.devtools.recorder.detach-grace-ms", Long.class, 15_000L);
 }

@@ -34,7 +34,11 @@ public interface NopRecorderErrors {
 
     ErrorCode ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED = define(
             "nop.err.devtools.recorder.export-format-unsupported",
-            "不支持的 Bundle 导出形态（当前仅支持 bundle-dir-ref）");
+            "不支持的 Bundle 导出形态");
+
+    ErrorCode ERR_DEVTOOLS_RECORDER_EXPORT_FRAME_BUDGET_EXCEEDED = define(
+            "nop.err.devtools.recorder.export-frame-budget-exceeded",
+            "Bundle 导出超出 WSS 帧预算（bundle-zip-base64 体积超限；分块通道需上游协议支持，禁止静默截断）");
 
     ErrorCode ERR_DEVTOOLS_RECORDER_PROTOCOL_UNSUPPORTED = define(
             "nop.err.devtools.recorder.protocol-unsupported",

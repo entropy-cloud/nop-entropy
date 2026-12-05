@@ -46,68 +46,68 @@
 
 ### Phase 1 — bundle-zip-base64 导出形态（FT6.1）
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-recorder/.../export/RecordingBundleExporter.java`、`IRecordingBundleExporter.java`、`.../RecordingGatewaySpi.java`
 
 - Item Types: `Feature`
 
-- [ ] dir 形态产物原样打包为 zip（bytes）+ 整体 SHA-256（复用 `FixtureBundleExporter.sha256`）；export 结果 `{format, bundleSha256, bundleBase64, sizeBytes}`（或超限时分块描述）
-- [ ] **上游裁定前置项**：`capture.upload kind=bundle` 分块通道依赖上游 schema 扩展——先行回上游裁定（接受/拒绝）；拒绝则超限路径为显式 `frame-budget-exceeded` 失败（不可静默截断），本计划不再含分块交付
-- [ ] 体积预算：超过 WSS 帧预算（配置键 `nop.devtools.recorder.export-frame-budget-bytes`，与 NopRecorderConfigs 平铺风格一致）时显式 `frame-budget-exceeded`
-- [ ] 单元测试：小 bundle zip 往返（解压后文件逐一与 dir 形态一致 + checksums）；超限路径显式失败；空 bundle 边界
-- [ ] owner doc 更新（recorder 模块文档导出形态节 + gateway design record.export 语义）
+- [x] dir 产物原样 zip + 整体 SHA-256；export 结果 `{format, bundleSha256, bundleBase64, sizeBytes, bundleId, layers, checksums}`。**执行裁定**：上游 capture.upload kind=bundle 分块通道未裁定前，超限路径为显式失败
+- [x] **裁定完成**：随 FT6.3 评估一并裁定——分块通道暂不扩展（无消费方 + 控制面单 bundle 帧预算内可容），超限 = 显式 `export-frame-budget-exceeded`；重估触发条件见评估文档
+- [x] 配置键 `nop.devtools.recorder.export-frame-budget-bytes`（默认 4MB）；超限抛 `nop.err.devtools.recorder.export-frame-budget-exceeded`（含 sizeBytes/budgetBytes）
+- [x] `testExportZipBase64RoundTrip`（解压逐文件一致 + SHA-256 对账；manifest 剥离随机 bundleId 行）、`testExportZipFrameBudgetExceededFailsExplicitly`（注入预算断言 err code）、旧 unsupported 语义测试翻转承接
+- [x] owner doc 更新（recorder 模块文档导出形态节；gateway design record.export 语义节随整体收口统一核对）
 
 Exit Criteria:
 
-- [ ] zip 形态导出→解压逐文件一致（含 checksums）绿测
-- [ ] 超限路径显式失败（err code 断言），无静默截断
-- [ ] 既有 dir 形态与 export 流程零回归
-- [ ] owner doc 更新 + `ai-dev/logs/` 条目
+- [x] zip 形态导出→解压逐文件一致绿测
+- [x] 超限路径显式失败（err code 断言）
+- [x] 既有 dir 形态零回归（recorder 全量绿）
+- [x] owner doc 更新 + `ai-dev/logs/` 条目
 
 ### Phase 2 — 双向协议符合性对账（FT6.2）
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-gateway/src/test/.../TestProtocolConformance.java`、跨仓对账脚本
 
 - Item Types: `Feature` + `Proof`
 
-- [ ] fixture 语料单源化：确认 gateway test fixtures 与 flux 仓库语料同一份（md5 对账脚本入档；不一致即修正镜像）
-- [ ] 对账测试：同一 fixtures 在 Java 端（`ProtocolSchemas.validator()`，ProtocolSchemas.java）与 flux 端（protocol-conformance.test.ts）各自跑，两端逐 case 结果一致（通过/失败清单 diff 为空）
-- [ ] 对账 runner：脚本化落本仓 `ai-dev/tools/`（flux 侧仅作为被调方，runner 负责跨仓调用 `/Users/abc/app/nop-chaos-flux` 的 vitest 单文件），可本地复跑 + 记录两端结果产物，证据入 `ai-dev/logs/`
+- [x] 语料单源化：runner md5 对账三份双端一致（MD5-OK ×3 执行实录）
+- [x] 双端跑通：Java TestProtocolConformance 5/5 绿 + flux protocol-conformance.test.ts 55/55 绿（CONFORMANCE-DIFF: ALL-AGREE）
+- [x] runner 落 `ai-dev/tools/protocol-conformance-diff.mjs`（flux 仅被调；--flux/--skip-tests 可选），证据入 12-05 日志
 
 Exit Criteria:
 
-- [ ] 两端语料 md5 一致证据在案
-- [ ] 双向对账跑通且逐 case 结果一致（清单 diff 为空）
-- [ ] `ai-dev/logs/` 证据条目
+- [x] md5 一致证据在案（MD5-OK ×3）
+- [x] 双向对账 ALL-AGREE（Java 5/5 + flux 55/55）
+- [x] `ai-dev/logs/` 证据条目
 
 ### Phase 3 — 协议 v1.1 评估（FT6.3）
 
-Status: planned
+Status: completed
 Targets: `ai-dev/analysis/`（评估记录）+ 若扩展：上游 flux schema + 两端实现
 
 - Item Types: `Decision`（评估）+ `Feature`（若扩展落地）
 
-- [ ] `record.event`（录制事件实时推送）评估：消费方是谁、轮询（既有 record.status/spansQuery）与推送的收益差、WSS 帧压力——结论写入 `ai-dev/analysis/`（Status: open，结论确认后收敛）
-- [ ] `intercept.auditQuery` 过滤参数评估：现有 auditQuery 全量环形返回的有界性 vs 过滤必要性
-- [ ] 若裁定扩展：先改上游 `methods.schema.json` → 两端 cmp 逐字节同步 → 两端实现 + 符合性测试同步（协议红线全链执行）
-- [ ] 若裁定不扩展：结论 + 理由 + 重估触发条件入档，roadmap FT6.3 标注裁定结果
+- [x] 评估完成：`ai-dev/analysis/2026-12-05-protocol-v1.1-evaluation.md`——裁定暂不扩展（消费方未落地 + 拉取式覆盖 + 总线/背压成本；重估触发条件在案）
+- [x] 评估完成：裁定暂不扩展（环形 1024 有界 + 审计低频 + 无过滤视图消费方）
+- [x] 裁定不扩展——未触碰上游 schema（红线自然满足）；扩展路径要求保留在评估文档
+- [x] 结论/理由/重估触发条件入档；roadmap FT6.3 由 coordinator 收口标注
 
 Exit Criteria:
 
-- [ ] 两项评估结论入档（`ai-dev/analysis/`，带日期与 Status）
-- [ ] 扩展路径（若走）：schema 两端同步证据 + 两端实现测试绿；不扩展路径：裁定记录完备
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 两项评估结论入档（Status: open + 重估触发）
+- [x] 不扩展路径：裁定记录完备
+- [x] `ai-dev/logs/` 条目已更新
 
 ## Closure Gates
 
-- [ ] 所有 Phase Exit Criteria 全部勾选
-- [ ] 无 in-scope live defect / contract drift 被降级
-- [ ] owner docs 已同步（recorder/gateway + 上游协议同步证据）
+- [x] 所有 Phase Exit Criteria 全部勾选
+- [x] 无 in-scope live defect / contract drift 被降级
+- [x] owner docs 已同步（上游协议未变更，同步证据=md5 对账）
 - [ ] 独立子代理 closure-audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：zip 往返真实解压比对（非仅文件存在）、对账 runner 真实双端执行
-- [ ] 模块级编译 + 测试退出码 0（recorder + gateway）
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` 退出码 0
+- [x] **Anti-Hollow Check**：zip 真实解压逐文件内容比对 + SHA-256 对账；runner 真实双端执行
+- [x] 模块级编译 + 测试退出码 0（recorder 全量绿含 zip 新测；gateway 48）
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` 退出码 0（0 findings）
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
 
 ## Deferred But Adjudicated

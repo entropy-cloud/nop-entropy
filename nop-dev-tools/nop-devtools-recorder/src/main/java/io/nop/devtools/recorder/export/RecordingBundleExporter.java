@@ -26,6 +26,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED;
+import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_EXPORT_FRAME_BUDGET_EXCEEDED;
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_UNMASKED_SENSITIVE_COLUMN;
 
 /**
@@ -57,7 +58,7 @@ public class RecordingBundleExporter implements IRecordingBundleExporter {
     @Override
     public Map<String, Object> export(RecordingBundleData data, File bundleDir, String format) {
         if (FORMAT_ZIP_BASE64.equals(format))
-            throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED).param("format", format);
+            return exportZipBase64(data, bundleDir);
         if (!FORMAT_DIR_REF.equals(format))
             throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED).param("format", format);
 
@@ -131,6 +132,84 @@ public class RecordingBundleExporter implements IRecordingBundleExporter {
         payload.put("bindings", lineage.bindings());
         payload.put("ambiguityWarnings", lineage.ambiguityWarnings());
         return payload;
+    }
+
+    /**
+     * FT6.1（plan 2607）：bundle-zip-base64 形态——dir 产物原样打包为 zip（bytes）+
+     * 整体 SHA-256，base64 随 export 结果返回。体积超 WSS 帧预算（配置
+     * {@code nop.devtools.recorder.export-frame-budget-bytes}）时显式失败——分块通道
+     * 需上游协议支持（capture.upload kind=bundle 裁定前），禁止静默截断。
+     */
+    private Map<String, Object> exportZipBase64(RecordingBundleData data, File bundleDir) {
+        // 先走既有 dir 形态全流程（checksums/manifest 一致），再整体打包
+        Map<String, Object> dirResult = export(data, bundleDir, FORMAT_DIR_REF);
+        byte[] zip = zipDirectory(bundleDir);
+        int budget = frameBudgetBytes();
+        if (zip.length > budget)
+            throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_FRAME_BUDGET_EXCEEDED)
+                    .param("sizeBytes", zip.length).param("budgetBytes", budget);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("format", FORMAT_ZIP_BASE64);
+        result.put("bundleSha256", sha256Bytes(zip));
+        result.put("bundleBase64", java.util.Base64.getEncoder().encodeToString(zip));
+        result.put("sizeBytes", zip.length);
+        result.put("bundleId", dirResult.get("bundleId"));
+        result.put("layers", dirResult.get("layers"));
+        result.put("checksums", dirResult.get("checksums"));
+        return result;
+    }
+
+    /** 帧预算配置读取点（protected 供测试覆盖）。 */
+    protected int frameBudgetBytes() {
+        return io.nop.devtools.recorder.NopRecorderConfigs.CFG_EXPORT_FRAME_BUDGET_BYTES.get();
+    }
+
+    private static String sha256Bytes(byte[] bytes) {
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(bytes);
+            StringBuilder sb = new StringBuilder(hash.length * 2);
+            for (byte b : hash)
+                sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    /** 目录 → zip bytes（相对路径条目，目录条目以 / 结尾）。 */
+    private static byte[] zipDirectory(File dir) {
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(bos)) {
+            java.util.Deque<File> stack = new java.util.ArrayDeque<>();
+            stack.push(dir);
+            java.util.Map<File, String> relByFile = new java.util.HashMap<>();
+            relByFile.put(dir, "");
+            while (!stack.isEmpty()) {
+                File current = stack.pop();
+                String rel = relByFile.get(current);
+                File[] children = current.listFiles();
+                if (children == null)
+                    continue;
+                for (File child : children) {
+                    String childRel = rel.isEmpty() ? child.getName() : rel + "/" + child.getName();
+                    if (child.isDirectory()) {
+                        zos.putNextEntry(new java.util.zip.ZipEntry(childRel + "/"));
+                        zos.closeEntry();
+                        relByFile.put(child, childRel);
+                        stack.push(child);
+                    } else {
+                        zos.putNextEntry(new java.util.zip.ZipEntry(childRel));
+                        java.nio.file.Files.copy(child.toPath(), zos);
+                        zos.closeEntry();
+                    }
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw io.nop.api.core.exceptions.NopException.adapt(e);
+        }
+        return bos.toByteArray();
     }
 
     private void writeSteps(List<RecordedStep> steps, File bundleDir) {

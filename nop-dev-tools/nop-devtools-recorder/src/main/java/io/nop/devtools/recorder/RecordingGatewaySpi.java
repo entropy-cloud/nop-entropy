@@ -90,8 +90,8 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
 
         String format = options == null || options.get("format") == null
                 ? IRecordingBundleExporter.FORMAT_DIR_REF : String.valueOf(options.get("format"));
-        if (IRecordingBundleExporter.FORMAT_ZIP_BASE64.equals(format))
-            throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED).param("format", format);
+        // FT6.1（plan 2607）：zip-base64 形态由导出器实现（超帧预算显式失败）；
+        // 无导出器时保持既有显式失败语义
         if (exporter == null)
             throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED)
                     .param("format", format).param("reason", "no exporter configured");
