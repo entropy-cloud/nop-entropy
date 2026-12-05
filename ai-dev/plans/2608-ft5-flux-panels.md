@@ -134,3 +134,4 @@ Closure Audit Evidence:
 Follow-up:
 
 - FT5.3 Console v2 Bundle 历史入口（successor：M5 replayer 定稿 + test-server 通道 WI，见 Deferred 节）
+- watch-only（整体收口审计）：flux GatewaySpan.spanId TS 必填 vs Java span map 不产出（类型严于运行时载荷，无运行时影响）——后续收紧 TS 类型或 Java 补 spanId

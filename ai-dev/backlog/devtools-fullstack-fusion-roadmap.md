@@ -1,6 +1,6 @@
 # 全栈 DevTools 融合路线图：录制-回放-时间轴闭环（plan 2598 后继）
 
-> 最后更新：2026-12-04（v1 — 承接 plan 2598 completed 后的全部显式 deferred，经执行会话按 live repo 证据编制）
+> 最后更新：2026-12-05（v2 — 终态：FT1–FT6 全部 done/显式裁定，MR1/MR2/MR3 达成、MR4 的 FT6 部分达成（B1 留 flux 轨道自管）；六份执行 plan（2603–2608）全部 approved-closure + 整体收口审计 approved（2026-12-05，watch-only ×2 见文末）。v1：2026-12-04 承接 plan 2598 completed 后的全部显式 deferred）
 > 上游：plan `ai-dev/plans/2598-fullstack-semantic-recording-replay.md`（completed，独立 closure audit approved-closure）· 设计 `ai-dev/design/fullstack-recording-replay-design.md` · 网关 owner doc `ai-dev/design/nop-devtools-gateway/design.md`
 > 前端对应物：nop-chaos-flux 仓库 `packages/nop-debugger`（M0 协议 canonical，已含 record.* 17 方法）· flux debugger roadmap `docs/research/2026-11-17-flux-debugger-roadmap.md`（M4–M7 与 B1 未竟）
 > 协议红线：`record.*`/`intercept.*` 协议变更必须先改上游 `packages/nop-debugger/protocol/methods.schema.json` 并两端逐字节同步（cmp 验证），再动实现。
@@ -106,3 +106,12 @@ FT6.2 ──▶ FT6.3（FT6.1 独立）
 1. 每个工作项落地时按 `ai-dev/skills/` 对应 prompt 立正式执行计划（本文件不替代）。
 2. Work Item Status 唯一权威 = 本文表格；plan 文件状态随工作项同步。
 3. Closure：每里程碑独立 fresh 子代理 closure audit；全部完成后整体收口审计。
+
+## 整体收口审计（2026-12-05，approved）
+
+- 独立子代理整体审计：六 plan checklist --strict 全绿（6/6 passed）；Work Item Status 与 live 仓库逐项一致、无虚标。
+- 里程碑判据实测：MR1 recorder 143 ≥ 120；MR2 FT4.5 E2E（TestRecordingFullChainE2E:760）+ 143/54 绿；MR3 flux 归因/泳道/折叠组件在位（55/391 绿，HEAD cc2b14be9）；MR4 FT6 三项在位（zip + 对账 runner ALL-AGREE + v1.1 评估入档）。
+- 跨 plan 集成抽查：Java span 产出字段与 flux GatewaySpan 组件读取字段完全对齐；协议 18 方法三端 md5 一致（runner --skip-tests 通过）。
+- 横切关注点保持：零开销短路四个采集点首行在位；故障隔离（防御性 catch + flux 侧静默降级）；权限位（DEBUG / record fail-closed + cross-user）。
+- 未完成面清点（均有 successor/裁定，无静默丢失）：FT5.3 → M5 replayer 定稿 + test-server 通道 WI；真实容器 http-raw Proof → 宿主集成 WI；B1 → flux 轨道自管。
+- watch-only ×2：①flux `GatewaySpan.spanId` TS 必填 vs Java span map 不产出（TS 类型严于运行时载荷，无运行时影响——后续收紧 TS 类型或 Java 补 spanId）；②真实容器 Proof 挂起建议建宿主集成 WI 落正式跟踪。
