@@ -24,7 +24,7 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 | # | Work Item | Status | Owner Doc | Deps |
 |---|-----------|--------|-----------|------|
 | FT1.1 | `InterceptFrameEngine.onServiceBoundary` 织入点：在 nop-rpc 服务调用边界（`ContextBinder` 同层）挂接 span 采集（service/耗时/异常摘要 → SpanCorrelator.record(interactionId, span)）；`intercepted`/`manual-intercept-applied` 上下文标记位写入 | done（plan 2603，独立 closure audit approved-closure）| `ai-dev/design/nop-devtools-gateway/design.md` | — |
-| FT1.2 | 前端 `correlate.spansQuery` 消费：flux 面板 Timeline 双泳道渲染（前端 action/api 段 + 后端 span 段），点击互跳 | in progress（plan 2608；gateway-lanes 基础已在位，互跳/归因执行中）| flux `docs/research/2026-11-17-flux-devtools-design.md` §10.3 | FT1.1 |
+| FT1.2 | 前端 `correlate.spansQuery` 消费：flux 面板 Timeline 双泳道渲染（前端 action/api 段 + 后端 span 段），点击互跳 | done（plan 2608，approved-closure：span 泳道 + 点击互跳 + 归因组件）| flux `docs/research/2026-11-17-flux-devtools-design.md` §10.3 | FT1.1 |
 | FT1.3 | Proof：多步并行请求的 span 归集测试（同 interactionId 并发 3 请求 → spans 按提交序返回、droppedSpanCount 如实） | done（plan 2603）| — | FT1.1 |
 
 ### FT2 — 录制载荷补全：runProxy 与 http-raw
@@ -60,9 +60,9 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 
 | # | Work Item | Status | Owner Doc | Deps |
 |---|-----------|--------|-----------|------|
-| FT5.1 | Timeline 双泳道 + 并行分支折叠（同操作多请求聚合展示，clientSeq/serverSeq 对齐） | planned | flux devtools design §5/§10.3 | FT1.2 |
-| FT5.2 | Why 面板接入后端 span：`explainNodeFailure` 归因链延伸到服务端异常摘要（经 interactionId 关联） | planned | flux devtools design §7 | FT1.2 |
-| FT5.3 | 录制回放入口整合进 Test Console（flux 侧 Console v2 的历史 run/诊断页挂 DevSession/Bundle） | planned | flux E4 Console v2 | FT4.5 |
+| FT5.1 | Timeline 双泳道 + 并行分支折叠（同操作多请求聚合展示，clientSeq/serverSeq 对齐） | done（plan 2608；执行裁定：面板事件模型无 clientSeq/serverSeq，以 attempt+时间戳对齐）| flux devtools design §5/§10.3 | FT1.2 |
+| FT5.2 | Why 面板接入后端 span：`explainNodeFailure` 归因链延伸到服务端异常摘要（经 interactionId 关联） | done（plan 2608；执行裁定：面板侧 GatewayFailureAttribution 异步承载，同步 API 零变更）| flux devtools design §7 | FT1.2 |
+| FT5.3 | 录制回放入口整合进 Test Console（flux 侧 Console v2 的历史 run/诊断页挂 DevSession/Bundle） | 裁定移出（plan 2608；前置=M5 replayer 定稿 + Java→test-server 通道，successor 在案）| flux E4 Console v2 | FT4.5 |
 
 ### FT6 — 导出形态与协议完备
 
@@ -78,7 +78,7 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 |--------|------|----------|
 | MR1（后端自洽） | FT1.1 + FT2 + FT3 | **达成（2026-12-05）**：三 plan 全部 approved-closure，recorder 131 ≥120 |
 | MR2（通道贯通） | FT4 | **达成（2026-12-05）**：plan 2606 approved-closure，FT4.5 全链路 E2E 绿（recorder 143 + gateway 54）|
-| MR3（面板呈现） | FT1.2/FT5 | 时间轴双泳道 + Why 面板延伸到后端 + Console 整合 |
+| MR3（面板呈现） | FT1.2/FT5 | **达成（2026-12-05）**：plan 2608 approved-closure（FT5.3 裁定移出，successor 在案）|
 | MR4（终态） | FT6 + B1 | **FT6 部分达成（2026-12-05）**：plan 2607 approved-closure（zip 形态 + 双向对账 + v1.1 评估）；B1 Cypress 实测对比不在本路线图范围（flux 轨道自管）|
 
 ## 依赖图

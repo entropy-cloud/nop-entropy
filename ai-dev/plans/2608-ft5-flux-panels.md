@@ -1,7 +1,7 @@
 # 2608 FT1.2/FT5 观测面板与时间旅行整合（flux 侧，MR3）
 
-> Plan Status: active
-> Last Reviewed: 2026-12-05（R2 复审通过：Phase 2 字段口径修订（attempt+时间戳，Major）+ FT5.2 interactionId 派生补注；R1：1 Blocker 修订——FT5.2 异步承载改为面板侧 GatewayFailureAttribution 组件（explainNodeFailure 同步 API 零变更）+ 注入/渲染落点更正；M1/M2 落点更正（node-tab 为挂载点、Console v2 实际在 flux-test-server/console））
+> Plan Status: completed
+> Last Reviewed: 2026-12-05（独立 closure audit approved-closure——flux HEAD cc2b14be9 独立复跑 55/391 绿 + tsc 干净；R2 复审通过：Phase 2 字段口径修订（attempt+时间戳，Major）+ FT5.2 interactionId 派生补注；R1：1 Blocker 修订——FT5.2 异步承载改为面板侧 GatewayFailureAttribution 组件（explainNodeFailure 同步 API 零变更）+ 注入/渲染落点更正；M1/M2 落点更正（node-tab 为挂载点、Console v2 实际在 flux-test-server/console））
 > Source: `ai-dev/backlog/devtools-fullstack-fusion-roadmap.md` FT1.2/FT5.1/FT5.2/FT5.3 · flux 设计 `docs/research/2026-11-17-flux-devtools-design.md` §5/§7/§10.3（nop-chaos-flux 仓库）· 后端承接面 plan 2603（spansQuery 数据面）/2606（会话合并）已 approved-closure
 > Related: plan 2606（协议 v1.1 + span 归集后端面已就绪）
 
@@ -98,10 +98,10 @@ Exit Criteria:
 - [x] 所有 Phase Exit Criteria 全部勾选
 - [x] 无 in-scope live defect / contract drift 被降级（FT5.3 为预设出口裁定）
 - [x] roadmap FT1.2/FT5.1/FT5.2 状态由 coordinator 收口（FT5.3 标注裁定）
-- [ ] 独立子代理 closure-audit 完成并记录证据
+- [x] 独立子代理 closure-audit 完成并记录证据（见 Closure 节）
 - [x] **Anti-Hollow Check**：归因/互跳/折叠均为 vitest render 运行时行为断言（真实 DOM 交互/渲染文本）
 - [x] flux nop-debugger 包 vitest 全绿（55 文件/391 测试）
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
@@ -118,12 +118,19 @@ Exit Criteria:
 
 ## Closure
 
-Status Note:
-Completed:
+Status Note: FT5.2（服务端归因组件）、FT1.2（span 点击互跳）、FT5.1（并行分支折叠）全部落地并经 vitest 运行时断言验证；FT5.3 按预设出口裁定移出（successor 在案）——MR3（面板呈现）达成。
+Completed: 2026-12-05
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子代理（fresh session，未参与实现），audit 于 2026-12-05 完成
 - Evidence:
+  - Phase 1/2/3 逐项 PASS：interactionId 派生（node-tab:409-413 + panel:450/475）、归因组件三路径降级（gateway-failure-attribution.tsx:20-36）、互跳作用域核实（timeline-tab state:130 与 article:192 同组件作用域，非跨组件空壳）、折叠聚合（event-groups:137-171 + network-tab:33-57）、FT5.3 Deferred 与 history.tsx:36,272-274 逐字吻合
+  - 独立复跑（flux HEAD cc2b14be9）：vitest 55 文件/391 测试全绿 + tsc --noEmit 干净
+  - 提交核查：两笔 flux commit 均未触碰 apps/playground（其他会话工作面 diff 命中 0）
+  - Anti-Hollow：testing-library 真实 DOM 运行时断言，无类型存在性空壳
+  - 结论：**approved-closure**
 
 Follow-up:
+
+- FT5.3 Console v2 Bundle 历史入口（successor：M5 replayer 定稿 + test-server 通道 WI，见 Deferred 节）
