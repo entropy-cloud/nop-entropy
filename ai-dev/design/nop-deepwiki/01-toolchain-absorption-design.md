@@ -20,7 +20,7 @@
 
 ### 2.1 现状量化（对标基线）
 
-对 `deepwiki/nop-orm/`（10 内容页）按 deepwiki.com 四个 Java 项目（spring-boot/maven/flink/junit5，payload 级基线）同口径实测：
+对 deepwiki `nop-orm` 输出（10 内容页；该模块页面由 nop-deepwiki 生成，本文档不链接到具体产物路径）按 deepwiki.com 四个 Java 项目（spring-boot/maven/flink/junit5，payload 级基线）同口径实测：
 
 | 指标 | 基线（四项目区间） | nop-orm 现状 | 判定 |
 |---|---|---|---|
@@ -159,5 +159,5 @@
 
 - 本文与 [00-overview.md](./00-overview.md) 共同构成 skill 的设计权威：00 管现状基线，01 管下一步行为变更；实施 P0 时同步回改 00 的门禁表（新增代码块密度行、mermaid 真解析行）。
 - **P0 的实施计划已立项为 `ai-dev/plans/367-nop-deepwiki-survey-absorption-and-density-upgrade.md`（active，2026-09-29）**：实施以该计划为载体，但行为决策以本文为准——计划执行中若发现与本文 P0 决策冲突（如 mermaid 可选性的降级路径、密度阈值口径），先修本文再改计划。
-- SKILL.md 是操作协议本体：P0 全部四项落地后，SKILL.md 的派发模板（代码块下限）、Phase 5 序列（fixture eval 必跑）、反模式（新增"不要用合成代码充当摘录"）随之更新，`deepwiki/README.md` 的门禁命令不变。
+- SKILL.md 是操作协议本体：P0 全部四项落地后，SKILL.md 的派发模板（代码块下限）、Phase 5 序列（fixture eval 必跑）、反模式（新增"不要用合成代码充当摘录"）随之更新，deepwiki 输出 README 的门禁命令不变。
 - 平台级约束 `ai-dev/design/self-contained-design.md`（自完备设计）对 P0-2 划定的边界：工具依赖收敛在仓库内既有 pnpm 根 `ai-dev/tools/`，**禁止引用仓库外的工具脚本路径，也禁止另建第二个 pnpm 根**（既有例外仅 mission driver 使用 AGE 模板）；ai-dev/tools/node_modules 缺失时全部门禁仍须可运行（显式跳过 + 轻量回退），校验器缺失不阻断其余检查。

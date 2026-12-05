@@ -2,8 +2,8 @@
 
 > 最后更新：2026-12-05（v2 — 终态：FT1–FT6 全部 done/显式裁定，MR1/MR2/MR3 达成、MR4 的 FT6 部分达成（B1 留 flux 轨道自管）；六份执行 plan（2603–2608）全部 approved-closure + 整体收口审计 approved（2026-12-05，watch-only ×2 见文末）。v1：2026-12-04 承接 plan 2598 completed 后的全部显式 deferred）
 > 上游：plan `ai-dev/plans/2598-fullstack-semantic-recording-replay.md`（completed，独立 closure audit approved-closure）· 设计 `ai-dev/design/fullstack-recording-replay-design.md` · 网关 owner doc `ai-dev/design/nop-devtools-gateway/design.md`
-> 前端对应物：nop-chaos-flux 仓库 `packages/nop-debugger`（M0 协议 canonical，已含 record.* 17 方法）· flux debugger roadmap `docs/research/2026-11-17-flux-debugger-roadmap.md`（M4–M7 与 B1 未竟）
-> 协议红线：`record.*`/`intercept.*` 协议变更必须先改上游 `packages/nop-debugger/protocol/methods.schema.json` 并两端逐字节同步（cmp 验证），再动实现。
+> 前端对应物：nop-chaos-flux 仓库 `nop-chaos-flux/packages/nop-debugger`（M0 协议 canonical，已含 record.* 17 方法）· flux debugger roadmap `nop-chaos-flux/docs/research/2026-11-17-flux-debugger-roadmap.md`（M4–M7 与 B1 未竟）
+> 协议红线：`record.*`/`intercept.*` 协议变更必须先改上游 `nop-chaos-flux/packages/nop-debugger/protocol/methods.schema.json` 并两端逐字节同步（cmp 验证），再动实现。
 
 ## 目的
 
@@ -24,7 +24,7 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 | # | Work Item | Status | Owner Doc | Deps |
 |---|-----------|--------|-----------|------|
 | FT1.1 | `InterceptFrameEngine.onServiceBoundary` 织入点：在 nop-rpc 服务调用边界（`ContextBinder` 同层）挂接 span 采集（service/耗时/异常摘要 → SpanCorrelator.record(interactionId, span)）；`intercepted`/`manual-intercept-applied` 上下文标记位写入 | done（plan 2603，独立 closure audit approved-closure）| `ai-dev/design/nop-devtools-gateway/design.md` | — |
-| FT1.2 | 前端 `correlate.spansQuery` 消费：flux 面板 Timeline 双泳道渲染（前端 action/api 段 + 后端 span 段），点击互跳 | done（plan 2608，approved-closure：span 泳道 + 点击互跳 + 归因组件）| flux `docs/research/2026-11-17-flux-devtools-design.md` §10.3 | FT1.1 |
+| FT1.2 | 前端 `correlate.spansQuery` 消费：flux 面板 Timeline 双泳道渲染（前端 action/api 段 + 后端 span 段），点击互跳 | done（plan 2608，approved-closure：span 泳道 + 点击互跳 + 归因组件）| flux `nop-chaos-flux/docs/research/2026-11-17-flux-devtools-design.md` §10.3 | FT1.1 |
 | FT1.3 | Proof：多步并行请求的 span 归集测试（同 interactionId 并发 3 请求 → spans 按提交序返回、droppedSpanCount 如实） | done（plan 2603）| — | FT1.1 |
 
 ### FT2 — 录制载荷补全：runProxy 与 http-raw
@@ -50,7 +50,7 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 
 | # | Work Item | Status | Owner Doc | Deps |
 |---|-----------|--------|-----------|------|
-| FT4.1 | 前端 WS 客户端接入 `/ws/devtools-gateway`（flux 侧 DevToolsHost 面板挂线，session.attach + capabilities 协商 + record.* 调用面） | done（flux gateway-controller 已实现，2608 勘测确认）| flux `nop-debugger-ai.md` 面板 seam | — |
+| FT4.1 | 前端 WS 客户端接入 `/ws/devtools-gateway`（flux 侧 DevToolsHost 面板挂线，session.attach + capabilities 协商 + record.* 调用面） | done（flux gateway-controller 已实现，2608 勘测确认）| flux `nop-chaos-flux/nop-debugger-ai.md` 面板 seam | — |
 | FT4.2 | `capture.upload` `kind="session"` 委派 `ICaptureMediaStoreSpi` 接线（网关侧已有路由，SPI 默认实现归 recorder） | done（plan 2606，approved-closure；执行裁定按 WS 会话解析，SPI appendClientEntries）| plan 2598 Phase 2 `[~]` 项 | FT4.1 |
 | FT4.3 | DevSession 实时合并：前端录制条目经 WS 上行 → recorder 会话合并（`frontendSessionRef` 从静态 Bundle 合并升级为实时追加） | done（plan 2606；bundle frontend/client-entries.json5）| fullstack-recording-replay-design §前端 | FT4.1 |
 | FT4.4 | 断连宽限独立窗口（当前 detach 即终结）：15s 配置化宽限 + `onSessionEnded(grace-expired)`，重连恢复会话 | done（plan 2606；GRACE 新态 + record.resume 协议 v1.1 上游先行）| plan 2598 Phase 2 `[~]` 项 | FT4.1 |
