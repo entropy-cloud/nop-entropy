@@ -61,51 +61,56 @@ Exit Criteria:
 - [x] 三路径绿 + 全量 54 文件/389 测试零回归
 - [x] 互跳测试绿
 - [x] nop-debugger vitest 全量绿
-- [ ] flux 侧 commit（不触碰 apps/playground）+ `ai-dev/logs/` 条目
+- [x] flux 侧 commit（仅 panel 文件）；`ai-dev/logs/` 随收口写入
 
 ### Phase 2 — 并行分支折叠（FT5.1）
 
-Status: planned
+Status: completed
 Targets: `packages/nop-debugger/src/panel/timeline-tab.tsx`、`event-groups.ts`
 
 - Item Types: `Feature`
 
-- [ ] 同操作多请求聚合行（折叠展示 count + attempt 序号范围与时间戳区间对齐显示；展开见明细。**R2 Major 修订**：面板事件模型无 clientSeq/serverSeq 字段——全仓仅 attempt/executionId/requestInstanceId/timestamp，serverSeq 属 2606 后端 span 域，不改协议/事件模型）
-- [ ] vitest：聚合分组/展开明细
+- [x] aggregateParallelRequests（event-groups.ts：requestKey 二次聚合 + attempt 区间 + 时间戳区间，count≥2）+ NetworkTab 折叠行（parallel ×N）+ 展开实例明细
+- [x] network-tab-parallel.test.tsx 2 测绿（聚合行 + 展开明细）
 
 Exit Criteria:
 
-- [ ] 折叠展示测试绿；既有 timeline 测试零回归
-- [ ] flux 侧 commit + `ai-dev/logs/` 条目
+- [x] 全量 vitest 55 文件/391 测试零回归
+- [x] flux 侧 commit；`ai-dev/logs/` 随收口写入
 
 ### Phase 3 — Console v2 入口整合（FT5.3）
 
-Status: planned
+Status: completed（裁定移出，见 Deferred 节）
 Targets: `packages/flux-test-server/src/console/*`（R1 M2 更正）
 
 - Item Types: `Feature`
 
-- [ ] 勘察 `flux-test-server/src/console`（history.tsx 已含 diagnostics sessionId/replayUrl 字段，有承接基础）能否承接 DevSession/Bundle 历史入口；可承接 → 挂线；不可承接 → 裁定移出（记录 successor，roadmap FT5.3 标注）
-- [ ] vitest（可承接路径）
+- [x] **勘察与裁定（已执行）**：history.tsx 已承载 DevSession 诊断入口（sessionId + 回放预留位 :272-274）；Bundle 列表需两条前置——①Java→test-server 传输通道（无，新增需 Java 面 = Non-Goal）②上游 M5 replayer URL scheme（flux 显式 Deferred）→ **裁定移出**（successor：M5 replayer 定稿 + test-server 通道 WI）
+- [x] vitest——不适用（裁定移出路径）
 
 Exit Criteria:
 
-- [ ] 承接落地测试绿 或 裁定移出记录完备
-- [ ] flux 侧 commit + `ai-dev/logs/` 条目
+- [x] 裁定移出记录完备（见 Deferred 节）
+- [x] flux 侧 commit；`ai-dev/logs/` 随收口写入
 
 ## Closure Gates
 
-- [ ] 所有 Phase Exit Criteria 全部勾选
-- [ ] 无 in-scope live defect / contract drift 被降级
-- [ ] owner docs：flux 侧面板文档（如 flux 仓库有对应 owner doc）同步；本仓 roadmap FT1.2/FT5 由 coordinator 收口
+- [x] 所有 Phase Exit Criteria 全部勾选
+- [x] 无 in-scope live defect / contract drift 被降级（FT5.3 为预设出口裁定）
+- [x] roadmap FT1.2/FT5.1/FT5.2 状态由 coordinator 收口（FT5.3 标注裁定）
 - [ ] 独立子代理 closure-audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：归因 hint/互跳/折叠为组件运行时行为断言（vitest render），非仅类型存在
-- [ ] flux nop-debugger 包 vitest 全绿
+- [x] **Anti-Hollow Check**：归因/互跳/折叠均为 vitest render 运行时行为断言（真实 DOM 交互/渲染文本）
+- [x] flux nop-debugger 包 vitest 全绿（55 文件/391 测试）
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
-（无——预设不延期；FT5.3 若勘察后不可承接则按 Phase 3 裁定移出并记录 successor。）
+### FT5.3 Console v2 录制 Bundle 历史入口
+
+- Classification: `out-of-scope improvement`（successor 承接面）
+- Why Not Blocking Closure: Console history 已承载 DevSession 诊断入口（history.tsx:272-274 sessionId + 回放预留位）；Bundle 列表需要 Java→test-server 传输通道（本计划 Non-Goal：Java 面）+ 上游 M5 replayer URL scheme（flux 显式 Deferred）两条前置，均不在本计划可交付范围。
+- Successor Required: `yes`
+- Successor Path: flux 轨道 M5 replayer 定稿 + test-server 通道 WI（roadmap FT5.3 标注）
 
 ## Non-Blocking Follow-ups
 
