@@ -1,7 +1,7 @@
 # 2608 FT1.2/FT5 观测面板与时间旅行整合（flux 侧，MR3）
 
-> Plan Status: draft
-> Last Reviewed: 2026-12-05（独立对抗审查 R1：1 Blocker 修订——FT5.2 异步承载改为面板侧 GatewayFailureAttribution 组件（explainNodeFailure 同步 API 零变更）+ 注入/渲染落点更正；M1/M2 落点更正（node-tab 为挂载点、Console v2 实际在 flux-test-server/console））
+> Plan Status: active
+> Last Reviewed: 2026-12-05（R2 复审通过：Phase 2 字段口径修订（attempt+时间戳，Major）+ FT5.2 interactionId 派生补注；R1：1 Blocker 修订——FT5.2 异步承载改为面板侧 GatewayFailureAttribution 组件（explainNodeFailure 同步 API 零变更）+ 注入/渲染落点更正；M1/M2 落点更正（node-tab 为挂载点、Console v2 实际在 flux-test-server/console））
 > Source: `ai-dev/backlog/devtools-fullstack-fusion-roadmap.md` FT1.2/FT5.1/FT5.2/FT5.3 · flux 设计 `docs/research/2026-11-17-flux-devtools-design.md` §5/§7/§10.3（nop-chaos-flux 仓库）· 后端承接面 plan 2603（spansQuery 数据面）/2606（会话合并）已 approved-closure
 > Related: plan 2606（协议 v1.1 + span 归集后端面已就绪）
 
@@ -51,6 +51,7 @@ Targets: `packages/nop-debugger/src/panel/gateway-failure-attribution.tsx`（新
 
 - Item Types: `Feature`
 
+- [ ] FT5.2 interactionId 派生（**R2 补充**）：node-tab 无 interactionId prop——从 `nodeDiagnostics.recentEvents`（NopDebugEvent.interactionId?）取节点最近失败 api/abort 事件的 interactionId；gateway 实例经 panel.tsx 新增 prop 传入（TimelineTab 已有 `gateway={props.controller.gateway}` 先例）
 - [ ] FT5.2（**R1 Blocker B1 修订**）：新增 `GatewayFailureAttribution` 面板组件——异步承载（仿 gateway-lanes 的 useEffect + spansQuery 模式），节点详情（node-tab 挂载点，interactionId 存在时）渲染服务端归因（service / errorSummary / durationMs；查询失败静默降级为不渲染）。**不改 `explainNodeFailure` 同步 API**（hints 同步语义与自动化契约零变更—— hints 消费面 nop-debugger-ai 工具不受影响）
 - [ ] FT1.2：点击 span 行高亮/滚动到对应 timeline 事件；点击事件展开/收起其 span 泳道（互跳）
 - [ ] vitest：归因组件三路径（errorSummary 有/无/查询失败）、互跳行为（组件测试，panel.test.tsx 先例）
@@ -69,7 +70,7 @@ Targets: `packages/nop-debugger/src/panel/timeline-tab.tsx`、`event-groups.ts`
 
 - Item Types: `Feature`
 
-- [ ] 同操作多请求聚合行（折叠展示 count + clientSeq/serverSeq 范围对齐显示；展开见明细）
+- [ ] 同操作多请求聚合行（折叠展示 count + attempt 序号范围与时间戳区间对齐显示；展开见明细。**R2 Major 修订**：面板事件模型无 clientSeq/serverSeq 字段——全仓仅 attempt/executionId/requestInstanceId/timestamp，serverSeq 属 2606 后端 span 域，不改协议/事件模型）
 - [ ] vitest：聚合分组/展开明细
 
 Exit Criteria:
