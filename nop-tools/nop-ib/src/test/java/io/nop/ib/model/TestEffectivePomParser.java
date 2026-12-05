@@ -121,6 +121,39 @@ class TestEffectivePomParser {
                 </projects>
                 """;
 
+    /**
+     * 2026-12-05 defect ②: the effective {@code maven.compiler.release} property
+     * must populate {@code release} (it overrides source/target in
+     * maven-compiler-plugin) — nop-rg-core's parent pins 22 over the root's
+     * source/target 21; recording only source/target made the fast path compile
+     * with --release 21 where FFM is preview (real Maven used 22).
+     */
+    @Test
+    void releasePropertyWinsOverSourceTarget() throws Exception {
+        // default-testCompile 的显式 <release>17</release> 移除：模拟 nop-rg-core 形态
+        // （无显式 release，仅属性 maven.compiler.release=22 + 继承 source/target 21）
+        String xml = FIXTURE
+                .replace("<packaging>jar</packaging>", """
+                        <packaging>jar</packaging>
+                            <properties>
+                              <maven.compiler.release>22</maven.compiler.release>
+                              <maven.compiler.source>21</maven.compiler.source>
+                              <maven.compiler.target>21</maven.compiler.target>
+                            </properties>""")
+                .replace("<release>17</release>", "");
+        File tmp = File.createTempFile("ib-effective", ".xml");
+        tmp.deleteOnExit();
+        Files.writeString(tmp.toPath(), xml.replace("/REPO/", tempRepoRoot()), StandardCharsets.UTF_8);
+        List<IbModule> modules = new EffectivePomParser(tempRepoRoot()).parse(tmp);
+        assertEquals(1, modules.size());
+        IbModule mod = modules.get(0);
+        assertEquals(2, mod.getCompilerExecs().size());
+        // per-execution <release>25</release> keeps explicit config precedence
+        assertEquals("25", mod.getCompilerExecs().get(0).release);
+        // no explicit <release> in default-testCompile → property wins over source/target
+        assertEquals("22", mod.getCompilerExecs().get(1).release);
+    }
+
     private IbModule parseFixture() throws Exception {
         File tmp = File.createTempFile("ib-effective", ".xml");
         tmp.deleteOnExit();

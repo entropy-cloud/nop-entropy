@@ -610,6 +610,12 @@ public final class TestCommand {
                 run.warnings.add("maven delegation stderr: " + merr.toString().trim());
             if (bareSnapshot != null && run.exitCode == Commands.EXIT_OK)
                 bareSnapshot.save();
+            // 2026-12-05 defect ①: the whole-reactor recovery fallback (Maven full
+            // test) IS the completed recovery — clear the pending intent on success,
+            // or the recovery gate re-arms on every later run (loop实录见 12-05 日志)
+            if (run.exitCode == Commands.EXIT_OK)
+                io.nop.ib.compile.IncrementalCompileExecutor
+                        .clearPendingCompileImpact(engine.getRepoRoot());
             report(engine, run, json, out, log);
             return run.exitCode;
         }

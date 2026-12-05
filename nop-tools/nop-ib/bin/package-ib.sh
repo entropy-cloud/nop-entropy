@@ -58,6 +58,10 @@ JAVA_EXTRA=()
 if [ -n "${NOP_IB_MAVEN:-}" ]; then
     JAVA_EXTRA+=("-Dnop.ib.maven=$NOP_IB_MAVEN")
 fi
+# Maven 委派超时（分钟；默认 10）——整 reactor 冷路径委派在大仓/慢机需调大
+if [ -n "${NOP_IB_MAVEN_TIMEOUT:-}" ]; then
+    JAVA_EXTRA+=("-Dnop.ib.maven.timeout=$NOP_IB_MAVEN_TIMEOUT")
+fi
 PORT="${NOP_IB_PORT:-8188}"
 PIDFILE="$DIST/nop-ib.pid"
 LOG="$DIST/nop-ib.log"

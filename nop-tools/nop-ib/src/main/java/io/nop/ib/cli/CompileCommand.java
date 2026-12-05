@@ -332,6 +332,13 @@ public final class CompileCommand {
             // early return would discard it and every later scan would misreport.
             if (snapshotRef != null && code == 0)
                 snapshotRef.save();
+            // 2026-12-05 defect ①: plan-level Maven delegation = full mvn parity
+            // (design 12 §2.4) — the pending intent is satisfied; leaving the file
+            // made every later test run fail "pending compile recovery remains
+            // incomplete" forever (loop实录见 12-05 日志)
+            if (code == 0)
+                io.nop.ib.compile.IncrementalCompileExecutor
+                        .clearPendingCompileImpact(engine.getRepoRoot());
             // DF-11 (CORE-10): plan-level Maven delegation rewrote target/classes;
             // refresh delegated modules' unit indexes so follow-up test selection
             // and cache fingerprints never consume stale bytecode facts.

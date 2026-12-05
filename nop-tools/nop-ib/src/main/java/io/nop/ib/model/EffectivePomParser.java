@@ -81,6 +81,14 @@ public final class EffectivePomParser {
             mod.setParentGa(pg + ":" + pa);
         }
 
+        // 2026-12-05 defect ②: the effective `maven.compiler.release` property
+        // (module-parent overridable, e.g. nop-rg pinning 22 over the root's 21)
+        // is the authoritative release for maven-compiler-plugin — when set, the
+        // plugin IGNORES source/target. Recording only source/target made the fast
+        // path compile nop-rg-core with --release 21 where FFM is preview (real
+        // Maven used 22 and succeeded — fast/Maven parity break).
+        String effectiveRelease = effectiveProperty(project, "maven.compiler.release");
+
         XNode build = child(project, "build");
         if (build != null) {
             mod.setSourceDir(rel(text(child(build, "sourceDirectory"))));
@@ -98,7 +106,7 @@ public final class EffectivePomParser {
                     String artifactId = text(child(plugin, "artifactId"));
                     switch (artifactId) {
                         case "maven-compiler-plugin":
-                            parseCompilerPlugin(plugin, mod);
+                            parseCompilerPlugin(plugin, mod, effectiveRelease);
                             break;
                         case "exec-maven-plugin":
                             for (XNode exe : executions(plugin))
@@ -209,7 +217,7 @@ public final class EffectivePomParser {
         return prev == null ? "" : "; also: " + prev;
     }
 
-    private void parseCompilerPlugin(XNode plugin, IbModule mod) {
+    private void parseCompilerPlugin(XNode plugin, IbModule mod, String effectiveRelease) {
         XNode pluginCfg = child(plugin, "configuration");
         List<XNode> execs = executions(plugin);
         boolean anyExecCfg = false;
@@ -224,18 +232,31 @@ public final class EffectivePomParser {
                 XNode cfg = child(exe, "configuration");
                 if (cfg == null)
                     continue;
-                mod.getCompilerExecs().add(compilerExecFrom(exeName(exe), cfg, pluginCfg));
+                mod.getCompilerExecs().add(compilerExecFrom(exeName(exe), cfg, pluginCfg, effectiveRelease));
             }
         } else if (pluginCfg != null) {
             // no execution-level config: the plugin-level config IS the compile config
-            mod.getCompilerExecs().add(compilerExecFrom("default-compile", pluginCfg, null));
+            mod.getCompilerExecs().add(compilerExecFrom("default-compile", pluginCfg, null, effectiveRelease));
         }
     }
 
-    private IbModule.CompilerExec compilerExecFrom(String id, XNode cfg, XNode defaults) {
+    /** Effective property lookup on the project node (interpolated by effective-pom). */
+    private String effectiveProperty(XNode project, String name) {
+        XNode props = child(project, "properties");
+        if (props == null)
+            return null;
+        return text(child(props, name));
+    }
+
+    private IbModule.CompilerExec compilerExecFrom(String id, XNode cfg, XNode defaults,
+                                                    String effectiveRelease) {
         IbModule.CompilerExec exec = new IbModule.CompilerExec();
         exec.id = id;
-        exec.release = firstNonEmpty(text(child(cfg, "release")), text(child(defaults, "release")));
+        // defect ②: the release PROPERTY wins when the plugin config carries no
+        // explicit <release> (maven-compiler-plugin maps `release` to
+        // ${maven.compiler.release} and ignores source/target when set)
+        exec.release = firstNonEmpty(firstNonEmpty(text(child(cfg, "release")),
+                text(child(defaults, "release"))), effectiveRelease);
         exec.proc = firstNonEmpty(text(child(cfg, "proc")), text(child(defaults, "proc")));
         XNode app = child(cfg, "annotationProcessorPaths");
         if (app == null && defaults != null)

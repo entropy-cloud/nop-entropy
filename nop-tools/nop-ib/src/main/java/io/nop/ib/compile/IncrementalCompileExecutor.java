@@ -1319,6 +1319,22 @@ public final class IncrementalCompileExecutor {
         }
     }
 
+    /**
+     * 2026-12-05 缺陷修复（defect ①，loop-killer）：全生命周期 Maven 委派成功即满足
+     * pending intent——计划级 fallback（CompileCommand/TestCommand）不走执行器的
+     * {@code clearPendingModules()} 成功路径，委托成功后必须显式清除，否则
+     * {@code pendingRecovery} 恒真、后续所有 test 命令卡死在
+     * "pending compile recovery remains incomplete"（12-05 现场实录：一次
+     * pom-change 全 reactor 冷路径委派成功后，88 模块 pending 文件永不消退）。
+     */
+    public static void clearPendingCompileImpact(Path repoRoot) {
+        try {
+            Files.deleteIfExists(repoRoot.resolve(".nop-ib").resolve("pending-compile-impact.json"));
+        } catch (IOException e) {
+            throw new NopIbException("cannot clear pending compile impact after Maven delegation", e);
+        }
+    }
+
     private Path pendingFile() {
         return Path.of(model.getRepoRoot()).resolve(".nop-ib").resolve("pending-compile-impact.json");
     }
