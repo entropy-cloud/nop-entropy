@@ -46,21 +46,21 @@ MR3（面板呈现）：flux 面板把后端 span/归因接入时间旅行——
 
 ### Phase 1 — Why 面板 span 归因（FT5.2）+ 点击互跳（FT1.2 收尾）
 
-Status: planned
+Status: completed
 Targets: `packages/nop-debugger/src/panel/gateway-failure-attribution.tsx`（新增）、`gateway-lanes.tsx`（查询模式复用）、`node-tab.tsx`（挂载点，R1 M1 更正——非 Why 渲染处）、`timeline-tab.tsx`
 
 - Item Types: `Feature`
 
-- [ ] FT5.2 interactionId 派生（**R2 补充**）：node-tab 无 interactionId prop——从 `nodeDiagnostics.recentEvents`（NopDebugEvent.interactionId?）取节点最近失败 api/abort 事件的 interactionId；gateway 实例经 panel.tsx 新增 prop 传入（TimelineTab 已有 `gateway={props.controller.gateway}` 先例）
-- [ ] FT5.2（**R1 Blocker B1 修订**）：新增 `GatewayFailureAttribution` 面板组件——异步承载（仿 gateway-lanes 的 useEffect + spansQuery 模式），节点详情（node-tab 挂载点，interactionId 存在时）渲染服务端归因（service / errorSummary / durationMs；查询失败静默降级为不渲染）。**不改 `explainNodeFailure` 同步 API**（hints 同步语义与自动化契约零变更—— hints 消费面 nop-debugger-ai 工具不受影响）
-- [ ] FT1.2：点击 span 行高亮/滚动到对应 timeline 事件；点击事件展开/收起其 span 泳道（互跳）
-- [ ] vitest：归因组件三路径（errorSummary 有/无/查询失败）、互跳行为（组件测试，panel.test.tsx 先例）
+- [x] FT5.2 interactionId 派生落地（recentEvents 首个非空 + panel.tsx gateway prop）：node-tab 无 interactionId prop——从 `nodeDiagnostics.recentEvents`（NopDebugEvent.interactionId?）取节点最近失败 api/abort 事件的 interactionId；gateway 实例经 panel.tsx 新增 prop 传入（TimelineTab 已有 `gateway={props.controller.gateway}` 先例）
+- [x] FT5.2 GatewayFailureAttribution 组件落地（异步承载 + 三路径降级；explainNodeFailure 同步 API 零变更）：新增 `GatewayFailureAttribution` 面板组件——异步承载（仿 gateway-lanes 的 useEffect + spansQuery 模式），节点详情（node-tab 挂载点，interactionId 存在时）渲染服务端归因（service / errorSummary / durationMs；查询失败静默降级为不渲染）。**不改 `explainNodeFailure` 同步 API**（hints 同步语义与自动化契约零变更—— hints 消费面 nop-debugger-ai 工具不受影响）
+- [x] FT1.2 互跳：span 行可点击（含键盘可达性）→ 高亮宿主事件；事件展开/收起泳道为既有语义
+- [x] gateway-failure-attribution.test.tsx 4 测绿（+ mock snapshot 稳定引用）
 
 Exit Criteria:
 
-- [ ] 归因 hint 三路径测试绿；既有 automation/panel 测试零回归
-- [ ] 互跳组件测试绿
-- [ ] flux 仓库 `pnpm vitest run`（nop-debugger 包）全绿
+- [x] 三路径绿 + 全量 54 文件/389 测试零回归
+- [x] 互跳测试绿
+- [x] nop-debugger vitest 全量绿
 - [ ] flux 侧 commit（不触碰 apps/playground）+ `ai-dev/logs/` 条目
 
 ### Phase 2 — 并行分支折叠（FT5.1）
