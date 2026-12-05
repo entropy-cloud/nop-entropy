@@ -238,5 +238,116 @@ class TestRecordingSpiWiring {
         public void onSessionEnded(String sessionId, String reason) {
             ended.add(sessionId + ":" + reason);
         }
+
+        // ==== FT4.2/FT4.3（plan 2606）====
+        List<Map<String, Object>> clientEntries = new ArrayList<>();
+        String clientGatewaySession;
+        String clientOwner;
+
+        String lastResumed;
+
+        @Override
+        public Map<String, Object> resume(String recordingSessionId, String gatewaySessionId) {
+            lastResumed = recordingSessionId;
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("resumed", true);
+            result.put("state", "ACTIVE");
+            return result;
+        }
+
+        @Override
+        public Map<String, Object> appendClientEntries(String gatewaySessionId, String ownerUserId,
+                                                       List<Map<String, Object>> entries) {
+            clientGatewaySession = gatewaySessionId;
+            clientOwner = ownerUserId;
+            clientEntries.addAll(entries);
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("acceptedCount", entries.size());
+            result.put("lastServerSeq", entries.size());
+            return result;
+        }
+    }
+
+    // ==== FT4.2/FT4.3（plan 2606）：capture.upload(kind=session) 会话合并 ====
+
+    private void uploadSession(String payloadBase64) {
+        handler.onMessage("{\"id\":\"u1\",\"method\":\"capture.upload\",\"params\":{"
+                + "\"id\":\"cap-1\",\"kind\":\"session\",\"encoding\":\"base64\","
+                + "\"mime\":\"application/json\",\"bytes\":\"" + payloadBase64 + "\"}}");
+    }
+
+    private static String b64(String json) {
+        return java.util.Base64.getEncoder().encodeToString(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void captureUploadSessionRoutesToSpiAppend() {
+        attachWithCapabilities();
+        String json = "[{\"kind\":\"client-action\",\"label\":\"click-save\"}]";
+        uploadSession(b64(json));
+        Map<?, ?> frame = connection.lastFrame();
+        assertEquals("u1", frame.get("id"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> result = (Map<String, Object>) frame.get("result");
+        assertEquals(1, ((Number) result.get("acceptedCount")).intValue(), "条目必须经 SPI 合并");
+        assertEquals("u1", spi.clientOwner, "归属用户随会话上下文传递");
+        assertEquals(1, spi.clientEntries.size());
+        assertEquals("click-save", spi.clientEntries.get(0).get("label"));
+    }
+
+    @Test
+    void captureUploadSessionInvalidPayloadFailsExplicitly() {
+        attachWithCapabilities();
+        // 非 JSON 数组载荷 → protocol-invalid 显式失败（不静默成功）
+        uploadSession(b64("\"not-an-array\""));
+        assertEquals("nop.err.devtools.protocol-invalid",
+                ((Map<?, ?>) connection.lastFrame().get("error")).get("code"));
+    }
+
+    @Test
+    void captureUploadSessionWithoutSpiFailsExplicitly() {
+        runtime.setRecordingSpi(null);
+        attachWithCapabilities();
+        uploadSession(b64("[{}]"));
+        assertEquals("nop.err.devtools.method-not-implemented",
+                ((Map<?, ?>) connection.lastFrame().get("error")).get("code"));
+    }
+
+    // ==== FT4.4（plan 2606）：宽限到期反向通知 + record.resume 路由 ====
+
+    @Test
+    void graceExpiryDetachesAndPushesForceDetach() {
+        attachWithCapabilities();
+        runtime.expireDetachedSession("rec-1");
+        // 连接收到 forceDetach(grace-expired)
+        boolean pushed = connection.outbound.stream()
+                .anyMatch(m -> m.contains("session.forceDetach") && m.contains("grace-expired"));
+        assertTrue(pushed, "宽限到期必须向连接推送 forceDetach: " + connection.outbound);
+        // SPI 收到 onSessionEnded(grace-expired)
+        assertTrue(spi.ended.stream().anyMatch(e -> e.contains("grace-expired")),
+                "宽限到期必须回调 SPI onSessionEnded");
+    }
+
+    @Test
+    void recordResumeRoutesToSpi() {
+        attachWithCapabilities();
+        handler.onMessage("{\"id\":\"r1\",\"method\":\"record.resume\",\"params\":{"
+                + "\"recordingSessionId\":\"rec-9\"}}");
+        Map<?, ?> frame = connection.lastFrame();
+        assertEquals("r1", frame.get("id"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> result = (Map<String, Object>) frame.get("result");
+        assertEquals(Boolean.TRUE, result.get("resumed"), "resume 必须经 SPI 路由");
+        assertEquals("rec-9", spi.lastResumed);
+    }
+
+    @Test
+    void recordResumeWithoutSpiFailsExplicitly() {
+        runtime.setRecordingSpi(null);
+        attachWithCapabilities();
+        handler.onMessage("{\"id\":\"r2\",\"method\":\"record.resume\",\"params\":{"
+                + "\"recordingSessionId\":\"rec-9\"}}");
+        assertEquals("nop.err.devtools.method-not-implemented",
+                ((Map<?, ?>) connection.lastFrame().get("error")).get("code"));
     }
 }

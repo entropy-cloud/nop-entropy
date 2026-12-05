@@ -126,6 +126,97 @@ class TestRecordingSessionManager {
         return entry;
     }
 
+    // ==== plan 2606 FT4.4：断连宽限（GRACE）====
+
+    static class GraceManager extends RecordingSessionManager {
+        @Override
+        protected long graceMs() {
+            return 60;
+        }
+    }
+
+    @Test
+    void detachMovesActiveToGraceAndResumeRestores() throws Exception {
+        GraceManager graceManager = new GraceManager();
+        java.util.List<String> expired = new java.util.concurrent.CopyOnWriteArrayList<>();
+        graceManager.setGraceExpiryCallback(expired::add);
+        LiveRecordingSession session = graceManager.create("gw-g", "u");
+        session.append(entry("e"), 8);
+
+        graceManager.onGatewaySessionEnded("gw-g", "detached");
+        assertEquals(RecordingState.GRACE, session.state(), "detach 必须转 GRACE（非立即中止）");
+        assertEquals(1, graceManager.activeSessionCount(), "GRACE 不减配额");
+        assertEquals(1, session.size(), "GRACE 期间条目保留");
+
+        // 宽限内 resume → ACTIVE（条目连续）
+        LiveRecordingSession resumed = graceManager.resume(session.recordingSessionId(), "gw-g-2");
+        assertEquals(RecordingState.ACTIVE, resumed.state());
+        resumed.append(entry("e2"), 8);
+        assertEquals(2, resumed.size(), "resume 后条目连续（serverSeq 不重置）");
+        Thread.sleep(120);
+        assertTrue(expired.isEmpty(), "resume 后宽限到期不得中止 ACTIVE 会话");
+        graceManager.shutdown();
+    }
+
+    @Test
+    void graceExpiryAbortsAndNotifies() throws Exception {
+        GraceManager graceManager = new GraceManager();
+        java.util.List<String> expired = new java.util.concurrent.CopyOnWriteArrayList<>();
+        graceManager.setGraceExpiryCallback(expired::add);
+        LiveRecordingSession session = graceManager.create("gw-g2", "u");
+
+        graceManager.onGatewaySessionEnded("gw-g2", "detached");
+        assertEquals(RecordingState.GRACE, session.state());
+        Thread.sleep(200);
+        assertEquals(RecordingState.ABORTED, session.state(), "宽限到期必须中止");
+        assertEquals(0, graceManager.activeSessionCount(), "中止必须递减配额（TOO_MANY_SESSIONS 不泄漏）");
+        assertEquals(java.util.List.of("gw-g2"), expired, "到期必须回调 gateway 通知面");
+        graceManager.shutdown();
+    }
+
+    @Test
+    void graceZeroKeepsLegacyImmediateAbort() {
+        RecordingSessionManager legacy = new RecordingSessionManager() {
+            @Override
+            protected long graceMs() {
+                return 0;
+            }
+        };
+        legacy.setGraceExpiryCallback(id -> { throw new IllegalStateException("must not fire"); });
+        LiveRecordingSession session = legacy.create("gw-l", "u");
+        legacy.onGatewaySessionEnded("gw-l", "detached");
+        assertEquals(RecordingState.ABORTED, session.state(), "grace=0 保持既有立即中止语义");
+        assertEquals(0, legacy.activeSessionCount());
+        legacy.shutdown();
+    }
+
+    @Test
+    void stopFromGraceUsesDrainPathAndResumeOnNonGraceFails() throws Exception {
+        GraceManager graceManager = new GraceManager();
+        graceManager.setGraceExpiryCallback(id -> {});
+        LiveRecordingSession session = graceManager.create("gw-g3", "u");
+        graceManager.onGatewaySessionEnded("gw-g3", "detached");
+        // GRACE → DRAINING（显式 stop 走既有 drain 语义，R2 Minor-① 转移边）
+        LiveRecordingSession sealed = graceManager.stop(session.recordingSessionId());
+        assertEquals(RecordingState.SEALED, sealed.state());
+
+        // 非 GRACE resume 显式失败
+        assertThrows(NopException.class,
+                () -> graceManager.resume(session.recordingSessionId(), "gw-g-2"));
+        graceManager.shutdown();
+    }
+
+    @Test
+    void appendAllowedDuringGrace() {
+        GraceManager graceManager = new GraceManager();
+        graceManager.setGraceExpiryCallback(id -> {});
+        LiveRecordingSession session = graceManager.create("gw-g4", "u");
+        graceManager.onGatewaySessionEnded("gw-g4", "detached");
+        session.append(entry("in-grace"), 8);
+        assertEquals(1, session.size(), "GRACE 期间在途采集不中断（R2 Minor-② append 守卫）");
+        graceManager.shutdown();
+    }
+
     // ==== plan 2605 FT3.5：并发干扰矩阵 ====
 
     /**

@@ -173,6 +173,31 @@ public class DevToolsGatewayRuntime {
         notifySessionEnded(sessionId, reason);
     }
 
+    /**
+     * FT4.4（plan 2606）：录制宽限到期反向通知——摘除 WS 会话（租约/绑定）并向连接
+     * 推送 forceDetach(grace-expired)。recorder 宽限定时器回调入口；连接已死时推送
+     * 失败为预期路径（会话已清理）。
+     */
+    public void expireDetachedSession(String sessionId) {
+        sessionManager.detach(sessionId);
+        boundContexts.remove(sessionId);
+        io.nop.graphql.core.ws.IWebSocketSession wsSession = boundConnections.remove(sessionId);
+        notifySessionEnded(sessionId, "grace-expired");
+        if (wsSession != null) {
+            Map<String, Object> payload = new java.util.LinkedHashMap<>();
+            payload.put("sessionId", sessionId);
+            payload.put("reason", "grace-expired");
+            try {
+                synchronized (wsSession) {
+                    wsSession.sendMessage(RpcCodecHelper.event("session.forceDetach", payload));
+                }
+            } catch (Exception e) {
+                org.slf4j.LoggerFactory.getLogger(DevToolsGatewayRuntime.class)
+                        .debug("nop.devtools.gateway.grace-detach-send-fail", e);
+            }
+        }
+    }
+
     /** 连接终结通知；SPI 缺失或抛错均不影响会话清理（录制故障绝不中断业务）。 */
     private void notifySessionEnded(String sessionId, String reason) {
         IRecordingGatewaySpi spi = recordingSpi;

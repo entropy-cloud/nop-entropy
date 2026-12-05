@@ -6,7 +6,13 @@
   "type": "object",
   "definitions": {
     "devLogEntry": {
-      "required": ["id", "kind", "label", "status", "startedAt"],
+      "required": [
+        "id",
+        "kind",
+        "label",
+        "status",
+        "startedAt"
+      ],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -36,7 +42,12 @@
         },
         "status": {
           "type": "string",
-          "enum": ["pending", "passed", "failed", "skipped"]
+          "enum": [
+            "pending",
+            "passed",
+            "failed",
+            "skipped"
+          ]
         },
         "startedAt": {
           "type": "number"
@@ -121,7 +132,9 @@
     },
     "sessionAttachResult": {
       "type": "object",
-      "required": ["sessionId"],
+      "required": [
+        "sessionId"
+      ],
       "additionalProperties": false,
       "properties": {
         "sessionId": {
@@ -141,7 +154,9 @@
     },
     "sessionDetachParams": {
       "type": "object",
-      "required": ["sessionId"],
+      "required": [
+        "sessionId"
+      ],
       "additionalProperties": false,
       "properties": {
         "sessionId": {
@@ -155,7 +170,10 @@
     },
     "sessionHeartbeatParams": {
       "type": "object",
-      "required": ["sessionId", "ts"],
+      "required": [
+        "sessionId",
+        "ts"
+      ],
       "additionalProperties": false,
       "properties": {
         "sessionId": {
@@ -169,7 +187,10 @@
     },
     "sessionHeartbeatResult": {
       "type": "object",
-      "required": ["ok", "ts"],
+      "required": [
+        "ok",
+        "ts"
+      ],
       "additionalProperties": false,
       "properties": {
         "ok": {
@@ -182,7 +203,9 @@
     },
     "logEmitParams": {
       "type": "object",
-      "required": ["log"],
+      "required": [
+        "log"
+      ],
       "additionalProperties": false,
       "properties": {
         "log": {
@@ -192,7 +215,9 @@
     },
     "logEmitResult": {
       "type": "object",
-      "required": ["ok"],
+      "required": [
+        "ok"
+      ],
       "additionalProperties": false,
       "properties": {
         "ok": {
@@ -202,7 +227,10 @@
     },
     "interceptRegisterParams": {
       "type": "object",
-      "required": ["eventId", "matcher"],
+      "required": [
+        "eventId",
+        "matcher"
+      ],
       "additionalProperties": false,
       "properties": {
         "eventId": {
@@ -216,7 +244,9 @@
     },
     "interceptRegisterResult": {
       "type": "object",
-      "required": ["registered"],
+      "required": [
+        "registered"
+      ],
       "additionalProperties": false,
       "properties": {
         "registered": {
@@ -226,7 +256,10 @@
     },
     "interceptResolveParams": {
       "type": "object",
-      "required": ["eventId", "action"],
+      "required": [
+        "eventId",
+        "action"
+      ],
       "additionalProperties": false,
       "properties": {
         "eventId": {
@@ -235,7 +268,11 @@
         },
         "action": {
           "type": "string",
-          "enum": ["continue", "modify", "shortCircuit"]
+          "enum": [
+            "continue",
+            "modify",
+            "shortCircuit"
+          ]
         },
         "patch": {
           "description": "JSON Patch (RFC 6902) — only with action=modify",
@@ -251,7 +288,9 @@
     },
     "interceptResolveResult": {
       "type": "object",
-      "required": ["ok"],
+      "required": [
+        "ok"
+      ],
       "additionalProperties": false,
       "properties": {
         "ok": {
@@ -261,7 +300,13 @@
     },
     "captureUploadParams": {
       "type": "object",
-      "required": ["id", "kind", "encoding", "bytes", "mime"],
+      "required": [
+        "id",
+        "kind",
+        "encoding",
+        "bytes",
+        "mime"
+      ],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -270,7 +315,11 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["screenshot", "video", "session"]
+          "enum": [
+            "screenshot",
+            "video",
+            "session"
+          ]
         },
         "encoding": {
           "const": "base64"
@@ -321,7 +370,10 @@
     },
     "captureUploadResult": {
       "type": "object",
-      "required": ["mediaId", "url"],
+      "required": [
+        "mediaId",
+        "url"
+      ],
       "additionalProperties": false,
       "properties": {
         "mediaId": {
@@ -336,7 +388,9 @@
     },
     "baselineGetParams": {
       "type": "object",
-      "required": ["key"],
+      "required": [
+        "key"
+      ],
       "additionalProperties": false,
       "properties": {
         "key": {
@@ -347,7 +401,9 @@
     },
     "baselineGetResult": {
       "type": "object",
-      "required": ["baseline"],
+      "required": [
+        "baseline"
+      ],
       "additionalProperties": false,
       "properties": {
         "baseline": {
@@ -364,7 +420,9 @@
     },
     "baselinePutParams": {
       "type": "object",
-      "required": ["baseline"],
+      "required": [
+        "baseline"
+      ],
       "additionalProperties": false,
       "properties": {
         "baseline": {
@@ -374,7 +432,9 @@
     },
     "baselinePutResult": {
       "type": "object",
-      "required": ["ok"],
+      "required": [
+        "ok"
+      ],
       "additionalProperties": false,
       "properties": {
         "ok": {
@@ -389,7 +449,10 @@
     },
     "interceptAuditQueryResult": {
       "type": "object",
-      "required": ["entries", "droppedAuditCount"],
+      "required": [
+        "entries",
+        "droppedAuditCount"
+      ],
       "additionalProperties": false,
       "properties": {
         "entries": {
@@ -415,7 +478,10 @@
     },
     "correlateSpansQueryResult": {
       "type": "object",
-      "required": ["spans", "droppedSpanCount"],
+      "required": [
+        "spans",
+        "droppedSpanCount"
+      ],
       "additionalProperties": false,
       "properties": {
         "spans": {
@@ -458,7 +524,11 @@
     },
     "recordStartResult": {
       "type": "object",
-      "required": ["recordingSessionId", "currentSeq", "limits"],
+      "required": [
+        "recordingSessionId",
+        "currentSeq",
+        "limits"
+      ],
       "additionalProperties": false,
       "properties": {
         "recordingSessionId": {
@@ -476,7 +546,10 @@
     },
     "recordMarkParams": {
       "type": "object",
-      "required": ["recordingSessionId", "label"],
+      "required": [
+        "recordingSessionId",
+        "label"
+      ],
       "additionalProperties": false,
       "properties": {
         "recordingSessionId": {
@@ -495,7 +568,9 @@
     },
     "recordMarkResult": {
       "type": "object",
-      "required": ["marked"],
+      "required": [
+        "marked"
+      ],
       "additionalProperties": false,
       "properties": {
         "marked": {
@@ -505,7 +580,9 @@
     },
     "recordStatusParams": {
       "type": "object",
-      "required": ["recordingSessionId"],
+      "required": [
+        "recordingSessionId"
+      ],
       "additionalProperties": false,
       "properties": {
         "recordingSessionId": {
@@ -536,7 +613,14 @@
         },
         "state": {
           "type": "string",
-          "enum": ["ACTIVE", "DRAINING", "SEALED", "EXPORTED", "ABORTED", "EXPIRED"]
+          "enum": [
+            "ACTIVE",
+            "DRAINING",
+            "SEALED",
+            "EXPORTED",
+            "ABORTED",
+            "EXPIRED"
+          ]
         },
         "currentSeq": {
           "type": "number"
@@ -566,7 +650,9 @@
     },
     "recordStopParams": {
       "type": "object",
-      "required": ["recordingSessionId"],
+      "required": [
+        "recordingSessionId"
+      ],
       "additionalProperties": false,
       "properties": {
         "recordingSessionId": {
@@ -577,7 +663,12 @@
     },
     "recordStopResult": {
       "type": "object",
-      "required": ["recordingSessionId", "state", "currentSeq", "droppedCount"],
+      "required": [
+        "recordingSessionId",
+        "state",
+        "currentSeq",
+        "droppedCount"
+      ],
       "additionalProperties": false,
       "properties": {
         "recordingSessionId": {
@@ -586,7 +677,14 @@
         },
         "state": {
           "type": "string",
-          "enum": ["ACTIVE", "DRAINING", "SEALED", "EXPORTED", "ABORTED", "EXPIRED"]
+          "enum": [
+            "ACTIVE",
+            "DRAINING",
+            "SEALED",
+            "EXPORTED",
+            "ABORTED",
+            "EXPIRED"
+          ]
         },
         "currentSeq": {
           "type": "number"
@@ -598,7 +696,9 @@
     },
     "recordExportParams": {
       "type": "object",
-      "required": ["recordingSessionId"],
+      "required": [
+        "recordingSessionId"
+      ],
       "additionalProperties": false,
       "properties": {
         "recordingSessionId": {
@@ -633,19 +733,27 @@
       },
       "oneOf": [
         {
-          "required": ["bundleRef"]
+          "required": [
+            "bundleRef"
+          ]
         },
         {
-          "required": ["bundleDir"]
+          "required": [
+            "bundleDir"
+          ]
         },
         {
-          "required": ["bundleZipBase64"]
+          "required": [
+            "bundleZipBase64"
+          ]
         }
       ]
     },
     "recordAbortParams": {
       "type": "object",
-      "required": ["recordingSessionId"],
+      "required": [
+        "recordingSessionId"
+      ],
       "additionalProperties": false,
       "properties": {
         "recordingSessionId": {
@@ -659,16 +767,50 @@
     },
     "recordAbortResult": {
       "type": "object",
-      "required": ["aborted"],
+      "required": [
+        "aborted"
+      ],
       "additionalProperties": false,
       "properties": {
         "aborted": {
           "const": true
         }
       }
+    },
+    "recordResumeParams": {
+      "type": "object",
+      "required": [
+        "recordingSessionId"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "recordingSessionId": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "recordResumeResult": {
+      "type": "object",
+      "required": [
+        "resumed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "resumed": {
+          "const": true
+        },
+        "state": {
+          "type": "string"
+        }
+      }
     }
   },
-  "required": ["protocol", "version", "methods"],
+  "required": [
+    "protocol",
+    "version",
+    "methods"
+  ],
   "additionalProperties": false,
   "properties": {
     "protocol": {
@@ -679,7 +821,7 @@
     },
     "methods": {
       "type": "array",
-      "minItems": 17,
+      "minItems": 18,
       "uniqueItems": true,
       "items": {
         "type": "string",
@@ -700,7 +842,8 @@
           "record.status",
           "record.stop",
           "record.export",
-          "record.abort"
+          "record.abort",
+          "record.resume"
         ]
       }
     }

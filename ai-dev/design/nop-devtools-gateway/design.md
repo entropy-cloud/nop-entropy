@@ -39,6 +39,7 @@
 | baseline.get / put | **已实现** | WI2：经 VFS 读写，写入落 `nop.core.resource.dir-override-vfs` |
 | correlate.spansQuery | **已实现** | WI3：后端 span 关联表（按 interactionId 有界保留 + droppedSpanCount） |
 | intercept.auditQuery | **已实现** | WI3：拦截判定审计日志（有界环形 + droppedAuditCount） |
+| record.resume | **已实现** | FT4.4（plan 2606，协议 v1.1，上游 schema 已扩展 17→18 方法）：断连宽限内录制恢复（GRACE→ACTIVE，条目连续，重绑发起 WS 会话） |
 
 ### VFS 承载纪律（WI2）
 
@@ -57,7 +58,8 @@
 
 ### 窄 SPI 与能力协商（Phase 2 补齐）
 
-- `IRecordingGatewaySpi`：`start`/`mark`/`status`/`stop`/`export`/`abort`/`onSessionEnded`。
+- `IRecordingGatewaySpi`：`start`/`mark`/`status`/`stop`/`resume`（FT4.4）/`export`/`abort`/`appendClientEntries`（FT4.2/4.3：capture.upload kind=session 前端条目上行合并，bytes=base64(JSON entries)，按发起 WS 会话解析活跃录制会话，条目 `source=frontend` + 会话内单调 serverSeq，归属 fail-closed）/`onSessionEnded`。
+- **断连宽限（FT4.4，plan 2606 落地）**：detach 后录制会话经 recorder 侧宽限（`nop.devtools.recorder.detach-grace-ms`，默认 15s，0=关闭保持既有立即中止）转 GRACE；宽限内 `record.resume` 恢复（条目连续 + 重绑 WS 会话）；到期 recorder 定时器经 `DevToolsGatewayRuntime.expireDetachedSession` 反向通知——摘除 WS 会话并推送 `session.forceDetach(grace-expired)`。
   未装配时 `record.*` 一律 `nop.err.devtools.method-not-implemented`——禁止静默成功。
 - `ICaptureMediaStoreSpi`：录制侧媒体归档（`kind="session"` 等），未装配时显式失败。
 - **能力协商**：`session.attach` 响应含 `capabilities`；仅在装配录制 SPI **且**会话实际持有

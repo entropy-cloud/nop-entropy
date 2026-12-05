@@ -97,6 +97,14 @@ public class RecordingBundleExporter implements IRecordingBundleExporter {
 
         writeSqlTrace(data, bundleDir);
 
+        // FT4.3（plan 2606）：前端实时条目落 bundle frontend 层
+        if (!data.clientEntries().isEmpty()) {
+            File clientFile = new File(bundleDir, "frontend/client-entries.json5");
+            clientFile.getParentFile().mkdirs();
+            writeText(clientFile, JsonTool.serialize(data.clientEntries(), true));
+            checksums.put("frontend/client-entries.json5", FixtureBundleExporter.sha256(clientFile));
+        }
+
         Map<String, Object> manifest = buildManifest(data, backendFixture, checksums, maskedFieldCount,
                 maskedTableColumns, expectedCsvRelPaths);
         File manifestFile = new File(bundleDir, "manifest.json5");

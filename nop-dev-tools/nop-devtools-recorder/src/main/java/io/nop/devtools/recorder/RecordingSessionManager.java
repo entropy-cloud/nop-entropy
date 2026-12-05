@@ -88,8 +88,12 @@ public class RecordingSessionManager {
         return session;
     }
 
-    /** 连接终结回调（孤儿会话）：未封存的直接 ABORTED。 */
+    /** 连接终结回调（孤儿会话）：grace=0 时未封存的直接 ABORTED（既有语义）；宽限开启时转 GRACE（FT4.4）。 */
     public void onGatewaySessionEnded(String gatewaySessionId, String reason) {
+        if ("detached".equals(reason) && graceExpiryCallback != null) {
+            detachToGrace(gatewaySessionId);
+            return;
+        }
         for (LiveRecordingSession session : sessions.values()) {
             if (!gatewaySessionId.equals(session.gatewaySessionId()))
                 continue;
@@ -99,6 +103,60 @@ public class RecordingSessionManager {
             }
         }
     }
+
+    /**
+     * FT4.4（plan 2606）：detach 宽限——ACTIVE 会话转 GRACE 并调度宽限到期中止；
+     * 到期回调（{@code graceExpiryCallback}，gateway 侧通知面）触发后走 abort
+     * （同步递减 activeSessionCount，TOO_MANY_SESSIONS 配额不泄漏）。
+     */
+    protected long graceMs() {
+        return NopRecorderConfigs.CFG_DETACH_GRACE_MS.get();
+    }
+
+    private void detachToGrace(String gatewaySessionId) {
+        long graceMs = graceMs();
+        for (LiveRecordingSession session : sessions.values()) {
+            if (!gatewaySessionId.equals(session.gatewaySessionId()))
+                continue;
+            if (session.state() != RecordingState.ACTIVE)
+                continue;
+            if (graceMs <= 0) {
+                session.transitionTo(RecordingState.ABORTED);
+                activeSessionCount.updateAndGet(current -> current > 0 ? current - 1 : 0);
+                continue;
+            }
+            session.transitionTo(RecordingState.GRACE);
+            ensureReaper();
+            reaper.schedule(() -> {
+                if (session.state() == RecordingState.GRACE) {
+                    session.transitionTo(RecordingState.ABORTED);
+                    activeSessionCount.updateAndGet(current -> current > 0 ? current - 1 : 0);
+                    if (graceExpiryCallback != null) {
+                        try {
+                            graceExpiryCallback.accept(gatewaySessionId);
+                        } catch (Throwable e) {
+                            // 通知失败不影响中止语义
+                        }
+                    }
+                }
+            }, graceMs, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /** FT4.4：宽限内恢复（GRACE → ACTIVE，条目连续；重绑发起 WS 会话；非 GRACE 显式失败）。 */
+    public LiveRecordingSession resume(String recordingSessionId, String newGatewaySessionId) {
+        LiveRecordingSession session = require(recordingSessionId);
+        session.transitionTo(RecordingState.ACTIVE);
+        session.rebindGateway(newGatewaySessionId);
+        return session;
+    }
+
+    /** FT4.4：宽限到期通知面（gateway 侧注入；null 时 detach 保持既有立即中止语义）。 */
+    public void setGraceExpiryCallback(java.util.function.Consumer<String> callback) {
+        this.graceExpiryCallback = callback;
+    }
+
+    private volatile java.util.function.Consumer<String> graceExpiryCallback;
 
     /** 手工中止。 */
     public void abort(String recordingSessionId, String reason) {

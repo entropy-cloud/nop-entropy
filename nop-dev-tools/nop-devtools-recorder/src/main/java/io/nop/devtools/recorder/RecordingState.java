@@ -10,7 +10,10 @@ package io.nop.devtools.recorder;
  *   ACTIVE ──stop──▶ DRAINING ──drain 完成/超期──▶ SEALED ──export──▶ EXPORTED
  *     │                   │                          │
  *     ├──abort────────────┴──────────────────────────┴──▶ ABORTED
- *     └──onSessionEnded（孤儿）──────────────────────────▶ ABORTED / SEALED
+ *     ├──onSessionEnded（孤儿，grace=0）─────────────────▶ ABORTED / SEALED
+ *     └──detach（FT4.4 宽限开启）──▶ GRACE ──resume──▶ ACTIVE
+ *                                      ├──宽限到期──▶ ABORTED（grace-expired）
+ *                                      └──stop──▶ DRAINING（既有 drain 语义）
  *   SEALED ──sealedRetentionMs 超期──▶ EXPIRED
  * </pre>
  *
@@ -19,6 +22,8 @@ package io.nop.devtools.recorder;
  */
 public enum RecordingState {
     ACTIVE,
+    /** FT4.4（plan 2606）：断连宽限——WS detach 后宽限内可 resume 回 ACTIVE。 */
+    GRACE,
     DRAINING,
     SEALED,
     EXPORTED,
@@ -32,7 +37,10 @@ public enum RecordingState {
     public boolean canTransitionTo(RecordingState target) {
         switch (this) {
             case ACTIVE:
-                return target == DRAINING || target == ABORTED || target == SEALED;
+                return target == DRAINING || target == ABORTED || target == SEALED || target == GRACE;
+            case GRACE:
+                // FT4.4：resume 回 ACTIVE；宽限到期 ABORTED；显式 stop 走既有 DRAINING drain
+                return target == ACTIVE || target == ABORTED || target == DRAINING || target == SEALED;
             case DRAINING:
                 return target == SEALED || target == ABORTED;
             case SEALED:

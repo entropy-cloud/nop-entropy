@@ -86,14 +86,16 @@ public class TestRecordingGatewaySpiExport {
 
     @Test
     public void testZipBase64ExplicitlyUnsupported() {
+        // FT6.1（plan 2607）落地后 zip-base64 经 SPI 受支持——2598 时代 deferred 显式失败
+        // 语义翻转（zip 往返/超预算断言见 TestRecordingBundleExporter）
         RecordingSessionManager manager = new RecordingSessionManager();
         RecordingGatewaySpi spi = new RecordingGatewaySpi(manager,
                 new RecordingBundleExporter(provider), null);
         LiveRecordingSession session = sealedSession(manager, "gw-3");
-        NopException e = assertThrows(NopException.class,
-                () -> spi.export(session.recordingSessionId(), Map.of("format", "bundle-zip-base64",
-                        "bundleDir", tempDir.getAbsolutePath())));
-        assertEquals(ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED.getErrorCode(), e.getErrorCode());
+        Map<String, Object> result = spi.export(session.recordingSessionId(),
+                Map.of("format", "bundle-zip-base64", "bundleDir", tempDir.getAbsolutePath()));
+        assertEquals("bundle-zip-base64", result.get("format"));
+        assertTrue(result.get("bundleBase64") != null);
     }
 
     @Test

@@ -53,20 +53,20 @@ Targets: `nop-dev-tools/nop-devtools-gateway/.../ws/DevToolsGatewayHandler.java`
 
 - Item Types: `Feature`
 
-- [ ] SPI 加性方法（`appendClientEntries(recordingSessionId, ownerUserId, entries)`——协议红线：SPI 属公共契约，全部实现（RecordingGatewaySpi + 测试桩）同步补齐并回归）
-- [ ] `capture.upload kind="session"` 分支：base64 解码 JSON entries 数组（条目形态校验，非法显式失败）→ SPI 追加；recorder 侧条目统一 `source=frontend` + serverSeq 会话内单调分配；预算/条目上限沿用既有配额（超限丢弃计数如实）
-- [ ] 权限：`devtools:record` 校验归属（owner 不匹配需 `devtools:record:cross-user`，fail-closed）；权限位定义处 owner doc（nop-auth 权限面）如需新增位则同步
-- [ ] 单元测试：路由分支、权限 fail-closed、SPI 缺失显式失败、非法载荷拒绝、配额边界
-- [ ] capture.upload(kind=session) 响应契约：返回 `{acceptedCount, lastServerSeq}`（区别于媒体的 mediaId/url），E2E 据此断言
-- [ ] bundle 合并确认：导出 bundle `frontendSessionRef`（静态合并）与实时追加条目共存不冲突（frontend 条目进 causality 但不进 backend/expected 净效果层——前端条目无 ORM 写）
+- [x] SPI 加性方法（**执行裁定**：签名按发起 WS 会话解析——`appendClientEntries(gatewaySessionId, ownerUserId, entries)`，录制会话绑定关系由 start() 建立，无需协议参数扩展；全部实现同步补齐）
+- [x] handler 分支：base64 解码 JSON 数组（非数组/非对象条目显式 protocol-invalid）→ SPI 追加；`source=frontend` + 会话内单调 serverSeq；配额沿用
+- [x] 权限：`devtools:record` + 归属 fail-closed（owner 不匹配需会话声明 cross-user）；权限位沿用既有定义（无新增位）
+- [x] 单元测试：路由分支/权限/SPI 缺失/非法载荷（captureUploadSession 三测 + appendClientEntries 五测）；配额边界沿用既有配额测试
+- [x] 响应契约 `{acceptedCount, lastServerSeq}` 已落地并断言
+- [x] bundle 合并：前端条目落 `frontend/client-entries.json5` + checksums（**执行裁定**：独立 frontend 层而非 causality——前端条目无因果写入语义，backend 净效果层零污染）
 
 Exit Criteria:
 
-- [ ] capture.upload(kind=session) 上行条目出现在会话 entries（source=frontend）且 serverSeq 单调
-- [ ] 无 SPI / 无会话 / 权限不足三类路径显式失败（err code 断言），不静默成功
-- [ ] 导出 bundle 同时含 backend steps 与 frontend 条目，结构合法（既有 bundle 校验测试保持绿）
-- [ ] owner doc 更新（gateway design capture.upload 语义节 + recorder 模块文档）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 上行条目合并断言（appendClientEntriesMergesWithFrontendSourceAndMonotonicSeq + E2E）
+- [x] 三类失败路径断言（WithoutSpi / NoActiveSession / WrongOwner）
+- [x] E2E 断言 bundle 含 backend steps + frontend client-entries.json5；既有 bundle 校验测试绿
+- [x] owner doc 更新完成
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 2 — 断连宽限 + record.resume（FT4.4）
 
@@ -75,21 +75,21 @@ Targets: `.../ws/DevToolsGatewayRuntime.java`、`DevToolsSessionManager.java`、
 
 - Item Types: `Feature`（含协议扩展）
 
-- [ ] **协议红线前置**：`record.resume` 先回上游 flux `packages/nop-debugger/protocol/methods.schema.json` 增补，两端逐字节同步（cmp/md5）后再写实现；同步证据记本 plan
-- [ ] **状态机扩展实现细节（R2 Minor 三项，随手断言）**：①转移表补 `GRACE→DRAINING` 边（显式 stop 从 GRACE 出发经 stop() 首行 transitionTo(DRAINING)，缺边会抛 INVALID_STATE）；②`LiveRecordingSession.append` 守卫把 GRACE 加入合法态（在途后端请求采集不中断）；③宽限到期 →ABORTED 走 `abort()` 同步递减 `activeSessionCount`（漏减导致 TOO_MANY_SESSIONS 配额泄漏）——三项各配单元断言
-- [ ] **状态机扩展（审查 Blocker 修复）**：新增 `GRACE` 态（不复用 DRAINING——其语义为 stop 专属 drain 瞬态，合法后继仅 SEALED/ABORTED，`DRAINING→ACTIVE` 被状态机禁止且与 reaper 判定冲突）：`ACTIVE→GRACE`（detach 触发）→ `ACTIVE`（resume）/ `ABORTED`（宽限到期）/ `SEALED`（显式 stop 走既有路径）。回归面：`RecordingState` 转移表 + `LiveRecordingSession.transitionTo` + reaper 判定（GRACE 不按孤儿 abort，由宽限定时器接管）+ 状态机文档
-- [ ] **宽限到期触发源落点（审查 Major 修复）**：宽限定时器归 recorder 侧（复用既有 reaper ScheduledExecutorService 基础设施）；到期后 gateway 侧通知经**反向回调接口**——`DevToolsGatewayRuntime` 暴露加性注册面（如 `registerGraceExpiryNotifier` 或经 `IRecordingGatewaySpi` 回调方向反转的最小接口），由 recorder 定时器触发 runtime 通知 WS 会话（forceDetach 推送复用）——落点在实现时定并在 owner doc 回写
-- [ ] 宽限语义：WS detach/onClose 时录制会话不再立即 abort——转 `GRACE` + 宽限定时器（`nop.devtools.recorder.detach-grace-ms`，默认 15s，0 = 关闭宽限维持现状即立即 abort）；宽限内 `record.resume` → ACTIVE（继续录制，条目连续）；到期 `onSessionEnded(grace-expired)`；显式 `record.stop`/`record.abort` 不受宽限影响
-- [ ] 独立窗口：宽限与 lease TTL 解耦（会话租约到期仍按既有 sweep 语义）
-- [ ] 单元测试：宽限内 resume 恢复 ACTIVE 且条目连续（serverSeq 不重置）；宽限到期 aborted(grace-expired)；宽限=0 行为回归不变；显式 stop 后 resume 拒绝
-- [ ] owner doc 同步（宽限语义 + resume 契约）
+- [x] **协议红线全链执行**：上游 methods.schema.json 增补 record.resume（17→18，minItems 同步）+ fixtures method-registry 样本更新 → 三端 md5 逐字节一致 → flux 侧 conformance 提交 → 两端符合性 ALL-AGREE（Java 5/5 + flux 55/55）
+- [x] R2 三 Minor 全部落地并断言：①GRACE→DRAINING 边（stopFromGraceUsesDrainPathAndResumeOnNonGraceFails）；②append 守卫含 GRACE（appendAllowedDuringGrace）；③到期中止递减配额（graceExpiryAbortsAndNotifies 断言 activeSessionCount=0）
+- [x] **GRACE 态落地**：RecordingState.GRACE + 转移表（ACTIVE↔GRACE、GRACE→DRAINING/ABORTED/SEALED）+ 状态机文档
+- [x] 反向通知落地：manager.setGraceExpiryCallback → recorder 定时器到期回调 → DevToolsGatewayRuntime.expireDetachedSession（detach + forceDetach(grace-expired) 推送 + SPI onSessionEnded）；owner doc 已回写
+- [x] 宽限语义落地（grace 回调注入前提下 detach→GRACE；grace=0 既有语义回归断言 graceZeroKeepsLegacyImmediateAbort；resume 条目连续断言；显式 stop 走 drain）
+- [x] 解耦：宽限定时器独立于 gateway lease sweep（recorder reaper 调度）
+- [x] 单测绿：detachMovesActiveToGraceAndResumeRestores / graceExpiryAbortsAndNotifies / graceZeroKeepsLegacyImmediateAbort / stopFromGraceUsesDrainPathAndResumeOnNonGraceFails / appendAllowedDuringGrace（+ gateway 侧 graceExpiryDetachesAndPushesForceDetach / recordResumeRoutesToSpi / recordResumeWithoutSpiFailsExplicitly）
+- [x] owner doc 同步（gateway design：SPI 方法面 + 宽限反向通知；recorder 模块文档：FT4 节）
 
 Exit Criteria:
 
-- [ ] resume 恢复路径绿（含条目连续性断言）；宽限到期路径绿；宽限关闭路径与既有行为一致（全量回归绿）
-- [ ] 协议 schema 两端同步证据在案（md5 一致）
-- [ ] owner doc 更新完成
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 三路径绿 + 全量回归绿（143+54）
+- [x] md5 三端一致（runner 实录）+ flux 侧提交在案
+- [x] owner doc 更新完成
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 3 — FT4.5 全链路 Proof + 真实容器裁定
 
@@ -98,25 +98,25 @@ Targets: `nop-dev-tools/nop-devtools-recorder/src/test/`
 
 - Item Types: `Proof`
 
-- [ ] E2E（真实 IoC + WS 控制面直驱 handler）：attach → record.start → 后端业务录制 + 前端条目经 capture.upload(kind=session) 上行合并 → detach（触发宽限）→ re-attach + record.resume → 再录制 → record.stop → export → 断言 bundle 同时含后端 steps + 前端 source 条目 + 结构合法 → H2 回放绿
-- [ ] 真实容器裁定收口：核对本计划交付后是否出现可驱动 http-raw 的宿主集成面；无则再次显式裁定移出（记录 successor）
-- [ ] 零开销回归：现有 recorder/gateway 全部测试保持绿
+- [x] testFrontendMergeGraceResumeFullChain E2E 绿——全链路（合并/宽限/resume/导出/回放）一次性验证
+- [x] 裁定：本计划交付面仍无 http-raw 宿主集成——真实容器 Proof 继续挂起，successor = 宿主集成 WI（与 2604 Deferred 同源）
+- [x] 全量回归绿（recorder 143 + gateway 54）
 
 Exit Criteria:
 
-- [ ] FT4.5 E2E 绿（含断连重连恢复段）
-- [ ] 真实容器裁定有结论记录（落地或显式移出）
-- [ ] 全量回归绿
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] FT4.5 E2E 绿
+- [x] 裁定记录（继续挂起，successor 宿主集成 WI）
+- [x] 全量回归绿
+- [x] `ai-dev/logs/` 条目已更新
 
 ## Closure Gates
 
-- [ ] 所有 Phase Exit Criteria 全部勾选
-- [ ] 无 in-scope live defect / contract drift 被降级
-- [ ] owner docs（gateway design + recorder 模块文档 + 上游 schema 同步证据）已同步
+- [x] 所有 Phase Exit Criteria 全部勾选
+- [x] 无 in-scope live defect / contract drift 被降级（真实容器 Proof 为 2604 既定 successor 挂起项）
+- [x] owner docs 已同步（含上游 schema 同步证据 + flux 提交）
 - [ ] 独立子代理 closure-audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：合并与恢复路径运行时真实可达（E2E 断言），无空方法体/静默跳过
-- [ ] 模块级编译 + 测试退出码 0（recorder + gateway）
+- [x] **Anti-Hollow Check**：合并与恢复路径由 FT4.5 E2E 运行时断言（上传 acceptedCount + GRACE→resume→ACTIVE + bundle 内容 + 回放匹配）
+- [x] 模块级编译 + 测试退出码 0（recorder 143 + gateway 54）
 - [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` 退出码 0
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
 

@@ -28,11 +28,29 @@ public interface IRecordingGatewaySpi {
     /** 停止并收敛在途（drain），返回封存后的引用。 */
     java.util.Map<String, Object> stop(String recordingSessionId);
 
+    /**
+     * FT4.4（plan 2606，协议 v1.1 record.resume）：断连宽限内的录制恢复——
+     * GRACE → ACTIVE（条目连续）。非 GRACE 会话显式失败。
+     */
+    java.util.Map<String, Object> resume(String recordingSessionId, String gatewaySessionId);
+
     /** 导出 Bundle（{@code bundle-dir-ref} 或 {@code bundle-zip-base64}）。 */
     java.util.Map<String, Object> export(String recordingSessionId, java.util.Map<String, Object> options);
 
     /** 中止录制并丢弃。 */
     void abort(String recordingSessionId, String reason);
+
+    /**
+     * FT4.2/FT4.3（plan 2606）：前端录制条目批量上行合并（capture.upload kind=session，
+     * bytes = base64(JSON entries 数组)）。实现侧按发起 WS 会话解析其活跃录制会话
+     * （会话绑定关系由 start() 建立），条目统一分配会话内单调 serverSeq 并标记
+     * {@code source=frontend}；配额/预算约束与后端条目同构。
+     *
+     * @param gatewaySessionId 发起上行的 DevTools WS 会话 id
+     * @return {acceptedCount, lastServerSeq}
+     */
+    java.util.Map<String, Object> appendClientEntries(String gatewaySessionId, String ownerUserId,
+                                                      java.util.List<java.util.Map<String, Object>> entries);
 
     /**
      * 连接终结回调（正常 detach / 断连超宽限 / 租约超期 forceDetach）。

@@ -188,6 +188,13 @@ public class RecordingBundleAssembler {
         RecordingBundleData data = new RecordingBundleData(session.recordingSessionId(),
                 label == null || "null".equals(label) ? session.recordingSessionId() : label);
         data.setSteps(steps);
+        // FT4.3（plan 2606）：前端实时上行条目并入 bundle（frontend 层，不进 backend 净效果）
+        List<Map<String, Object>> clientEntries = new ArrayList<>();
+        for (Map<String, Object> entry : entries) {
+            if ("frontend".equals(entry.get("source")))
+                clientEntries.add(new LinkedHashMap<>(entry));
+        }
+        data.setClientEntries(clientEntries);
         data.setReadSetRows(readSetRows);
         data.setCaptureGaps(captureGaps);
         data.setSqlTrace(sqlTrace);

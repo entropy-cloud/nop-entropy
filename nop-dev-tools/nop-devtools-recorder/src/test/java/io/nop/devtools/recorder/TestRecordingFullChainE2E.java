@@ -750,6 +750,118 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
         throw new AssertionError("intercept frame 未出站: " + eventId);
     }
 
+    /**
+     * FT4.5（plan 2606）全链路 Proof：attach → record.start → 后端录制 + 前端条目经
+     * capture.upload(kind=session) 实时合并 → detach（宽限 GRACE）→ re-attach +
+     * record.resume → 再录制 → stop → export（bundle 同时含后端 steps 与 frontend
+     * source 条目）→ H2 回放绿。
+     */
+    @Test
+    void testFrontendMergeGraceResumeFullChain() throws Exception {
+        seedSequenceRow(100L);
+        seedPresetMasterRow(600L, "preset-ft45");
+
+        io.nop.devtools.gateway.ws.DevToolsGatewayRuntime previous =
+                io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.instance();
+        io.nop.devtools.gateway.ws.DevToolsGatewayRuntime runtime =
+                new io.nop.devtools.gateway.ws.DevToolsGatewayRuntime(
+                        headers -> new E2EUserContext(String.valueOf(
+                                headers.getOrDefault("user", "recorder-user"))),
+                        (permission, context) -> true, 60_000L, 256, 5_000L);
+        runtime.setRecordingSpi(recordingGatewaySpi);
+        io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.installSingleton(runtime);
+        try {
+            DevToolsGatewayHandler ftHandler = new DevToolsGatewayHandler(runtime, wsSession);
+            ftHandler.onMessage("{\"id\":\"f1\",\"method\":\"session.attach\",\"params\":{"
+                    + "\"sessionId\":\"ws-ft45\",\"permissions\":[\"devtools:debug\","
+                    + "\"devtools:record\"],\"user\":\"recorder-user\"}}");
+            ftHandler.onMessage("{\"id\":\"f2\",\"method\":\"record.start\",\"params\":{}}");
+            recordingSessionId = String.valueOf(resultPayload(wsSession).get("recordingSessionId"));
+
+            // ① 后端录制：一步真实业务（RecordingContext 因果键贯穿）
+            executeRecordedStepWithKeys("/graphql", Map.of("id", 600L),
+                    "query($id:Long){ RecMaster__get(id:$id){ id name } }",
+                    "it-ft45", "req-ft45-" + System.nanoTime());
+
+            // ② 前端条目实时上行合并（capture.upload kind=session）
+            String clientJson = "[{\"kind\":\"client-action\",\"label\":\"click-save\","
+                    + "\"interactionId\":\"it-ft45\"}]";
+            String bytes = java.util.Base64.getEncoder()
+                    .encodeToString(clientJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            ftHandler.onMessage("{\"id\":\"f3\",\"method\":\"capture.upload\",\"params\":{"
+                    + "\"id\":\"cap-1\",\"kind\":\"session\",\"encoding\":\"base64\","
+                    + "\"mime\":\"application/json\",\"bytes\":\"" + bytes + "\"}}");
+            Map<String, Object> uploadResult = resultPayload(wsSession);
+            assertEquals(1, ((Number) uploadResult.get("acceptedCount")).intValue(),
+                    "前端条目必须实时合并");
+
+            // ③ detach → 宽限（GRACE，非中止）
+            runtime.dropSession("ws-ft45", "detached");
+            assertEquals("GRACE",
+                    sessionManager.require(recordingSessionId).state().name(),
+                    "detach 后录制会话必须进入宽限");
+
+            // ④ re-attach + record.resume → ACTIVE
+            ftHandler.onMessage("{\"id\":\"f4\",\"method\":\"session.attach\",\"params\":{"
+                    + "\"sessionId\":\"ws-ft45-2\",\"permissions\":[\"devtools:debug\","
+                    + "\"devtools:record\"],\"user\":\"recorder-user\"}}");
+            ftHandler.onMessage("{\"id\":\"f5\",\"method\":\"record.resume\",\"params\":{"
+                    + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+            assertEquals("ACTIVE", sessionManager.require(recordingSessionId).state().name(),
+                    "宽限内 resume 必须恢复 ACTIVE");
+
+            // ⑤ 再录制（后端一步 + 前端一条）
+            executeRecordedStepWithKeys("/graphql", Map.of("id", 600L),
+                    "query($id:Long){ RecMaster__get(id:$id){ id name } }",
+                    "it-ft45", "req-ft45-2-" + System.nanoTime());
+            String clientJson2 = "[{\"kind\":\"client-action\",\"label\":\"click-replay\"}]";
+            String bytes2 = java.util.Base64.getEncoder()
+                    .encodeToString(clientJson2.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            ftHandler.onMessage("{\"id\":\"f6\",\"method\":\"capture.upload\",\"params\":{"
+                    + "\"id\":\"cap-2\",\"kind\":\"session\",\"encoding\":\"base64\","
+                    + "\"mime\":\"application/json\",\"bytes\":\"" + bytes2 + "\"}}");
+
+            // ⑥ stop → export
+            ftHandler.onMessage("{\"id\":\"f7\",\"method\":\"record.stop\",\"params\":{"
+                    + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+            ftHandler.onMessage("{\"id\":\"f8\",\"method\":\"record.export\",\"params\":{"
+                    + "\"recordingSessionId\":\"" + recordingSessionId + "\",\"options\":{"
+                    + "\"format\":\"bundle-dir-ref\",\"bundleDir\":\"target/recording-e2e-ft45\"}}}");
+            String bundleDir = String.valueOf(resultPayload(wsSession).get("bundleDirRef"));
+
+            // 断言：bundle 同时含后端 steps 与 frontend source 条目（合并导出）
+            RecordingBundleData bundleData = new RecordingBundleAssembler()
+                    .assemble(sessionManager.require(recordingSessionId), null);
+            assertTrue(bundleData.steps().size() >= 2, "后端步骤必须存在");
+            String exported = readFileTree(new java.io.File(bundleDir));
+            assertTrue(exported.contains("click-save") && exported.contains("click-replay"),
+                    "前端条目必须进 bundle（实时合并）");
+
+            // ⑦ H2 回放（后端步骤确定性重放）
+            try (java.sql.Connection conn = dataSource.getConnection()) {
+                execUpdate(conn, "DELETE FROM e2e_rec_master");
+            }
+            RecordingBundlePlayer player = new RecordingBundlePlayer(
+                    new PreservePkFixtureLoader(new OrmLineageEntityMetaProvider(ormSessionFactory)),
+                    this::jdbcInsertRow,
+                    new H2ReplaySequenceManager(dataSource, () -> ((io.nop.sys.dao.seq.SysSequenceGenerator)
+                            sequenceGenerator).clearCache()),
+                    this::readEntityRows,
+                    new ReplayEngineAdapter(graphQLEngine,
+                            (io.nop.api.core.rpc.IRpcServiceInvoker) BeanContainer.instance()
+                                    .getBean("nopProxyRpcServiceInvoker")))
+                    .sequenceNameResolver(this::seqNameFor);
+            ReplayResult replayResult = player.replay(new java.io.File(bundleDir));
+            assertTrue(replayResult.stepResults().stream()
+                    .allMatch(st -> Boolean.TRUE.equals(st.get("matched"))),
+                    "后端步骤必须回放匹配: " + JsonTool.serialize(replayResult.stepResults(), true));
+        } finally {
+            io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.installSingleton(previous);
+            recordingSessionId = null;
+            runtime.shutdown();
+        }
+    }
+
     // ==================== 基础设施 ====================
 
     /** 经真实 HTTP filter + GraphQLWebService 管道执行一步业务请求，返回 save 场景的生成主键。 */

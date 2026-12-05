@@ -26,6 +26,8 @@ public class RecordingBundleData {
     private Map<String, Object> metadata = new LinkedHashMap<>();
     /** 前端 DevSession 文件引用；非空时合并进 <bundle>/frontend/session.json */
     private String frontendSessionRef;
+    /** FT4.3（plan 2606）：实时上行合并的前端条目（source=frontend），导出为 frontend/client-entries.json5。 */
+    private List<Map<String, Object>> clientEntries = new ArrayList<>();
 
     public RecordingBundleData(String recordingSessionId, String bundleLabel) {
         this.recordingSessionId = recordingSessionId;
@@ -110,6 +112,14 @@ public class RecordingBundleData {
     public RecordingBundleData setMetadata(Map<String, Object> metadata) {
         this.metadata = metadata == null ? new LinkedHashMap<>() : metadata;
         return this;
+    }
+
+    public List<Map<String, Object>> clientEntries() {
+        return clientEntries;
+    }
+
+    public void setClientEntries(List<Map<String, Object>> clientEntries) {
+        this.clientEntries = clientEntries;
     }
 
     public String frontendSessionRef() {

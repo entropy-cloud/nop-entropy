@@ -37,6 +37,14 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
         this.sessionManager = sessionManager;
         this.exporter = exporter;
         this.assembler = assembler == null ? new RecordingBundleAssembler() : assembler;
+        // FT4.4：宽限到期经 runtime 反向通知（detach ws 会话 + forceDetach 推送）；
+        // runtime 未装配（单测直驱）时通知面为空，中止语义不受影响
+        sessionManager.setGraceExpiryCallback(gatewaySessionId -> {
+            io.nop.devtools.gateway.ws.DevToolsGatewayRuntime runtime =
+                    io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.instance();
+            if (runtime != null)
+                runtime.expireDetachedSession(gatewaySessionId);
+        });
     }
 
     @Override
@@ -106,8 +114,72 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
     }
 
     @Override
+    public Map<String, Object> resume(String recordingSessionId, String gatewaySessionId) {
+        LiveRecordingSession session = sessionManager.resume(recordingSessionId, gatewaySessionId);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("resumed", true);
+        result.put("state", session.state().name());
+        return result;
+    }
+
+    @Override
     public void abort(String recordingSessionId, String reason) {
         sessionManager.abort(recordingSessionId, reason);
+    }
+
+    @Override
+    public Map<String, Object> appendClientEntries(String gatewaySessionId, String ownerUserId,
+                                                   List<Map<String, Object>> entries) {
+        LiveRecordingSession session = findActiveByGatewaySession(gatewaySessionId);
+        if (session == null)
+            throw new NopException(ERR_DEVTOOLS_RECORDER_SESSION_NOT_FOUND)
+                    .param("gatewaySessionId", gatewaySessionId);
+        if (session.state() != RecordingState.ACTIVE)
+            throw new NopException(ERR_DEVTOOLS_RECORDER_INVALID_STATE)
+                    .param("recordingSessionId", session.recordingSessionId())
+                    .param("state", session.state().name());
+        // FT4.3：归属 fail-closed——非 owner 需会话声明 cross-user（权限位在网关侧已校验）
+        boolean ownerMatched = ownerUserId != null && ownerUserId.equals(session.ownerUserId());
+        boolean crossUserAllowed = Boolean.parseBoolean(
+                String.valueOf(session.metadata().get(RecordingConstants.META_ALLOW_CROSS_USER)));
+        if (!ownerMatched && !crossUserAllowed)
+            throw new NopException(ERR_DEVTOOLS_RECORDER_INVALID_STATE)
+                    .param("gatewaySessionId", gatewaySessionId)
+                    .param("ownerUserId", ownerUserId);
+
+        if (entries == null || entries.isEmpty())
+            throw new NopException(ERR_DEVTOOLS_RECORDER_INVALID_STATE).param("entries", "empty");
+
+        int accepted = 0;
+        long lastSeq = session.currentSeq();
+        for (Map<String, Object> entry : entries) {
+            if (entry == null || entry.isEmpty())
+                continue;
+            Map<String, Object> merged = new LinkedHashMap<>(entry);
+            merged.put("source", "frontend");
+            merged.put("serverSeq", session.nextServerSeq());
+            session.append(merged, 64);
+            accepted++;
+            lastSeq = session.currentSeq();
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("acceptedCount", accepted);
+        result.put("lastServerSeq", lastSeq);
+        return result;
+    }
+
+    /** FT4.3：按发起 WS 会话解析活跃录制会话（start() 时绑定 gatewaySessionId；同一 WS 会话可多次录制，取最新 ACTIVE）。 */
+    private LiveRecordingSession findActiveByGatewaySession(String gatewaySessionId) {
+        LiveRecordingSession latest = null;
+        for (Object id : sessionManager.snapshot().keySet()) {
+            LiveRecordingSession candidate = sessionManager.find(String.valueOf(id));
+            if (candidate == null || !gatewaySessionId.equals(candidate.gatewaySessionId()))
+                continue;
+            if (candidate.state() == RecordingState.ACTIVE
+                    && (latest == null || candidate.createdAt() >= latest.createdAt()))
+                latest = candidate;
+        }
+        return latest;
     }
 
     @Override

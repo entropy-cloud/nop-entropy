@@ -24,7 +24,7 @@ import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_I
  */
 public class LiveRecordingSession {
     private final String recordingSessionId;
-    private final String gatewaySessionId;
+    private volatile String gatewaySessionId;
     private final String ownerUserId;
     private final long memoryBudgetBytes;
     private final int maxEntries;
@@ -61,6 +61,15 @@ public class LiveRecordingSession {
 
     public String ownerUserId() {
         return ownerUserId;
+    }
+
+    /** FT4.4：宽限内 resume 后重绑发起 WS 会话（后续 capture.upload/通知按新会话解析）。 */
+    public void rebindGateway(String newGatewaySessionId) {
+        this.gatewaySessionId = newGatewaySessionId;
+    }
+
+    public long createdAt() {
+        return createdAt;
     }
 
     public RecordingState state() {
@@ -113,7 +122,8 @@ public class LiveRecordingSession {
      * 超内存预算 80% 置 {@code limitWarning}，100% 自动封存并置 {@code truncated}。
      */
     public synchronized void append(Map<String, Object> entry, long estimatedSize) {
-        if (state != RecordingState.ACTIVE && state != RecordingState.DRAINING)
+        if (state != RecordingState.ACTIVE && state != RecordingState.DRAINING
+                && state != RecordingState.GRACE)
             throw new NopException(ERR_DEVTOOLS_RECORDER_INVALID_STATE)
                     .param("recordingSessionId", recordingSessionId).param("state", state.name());
 

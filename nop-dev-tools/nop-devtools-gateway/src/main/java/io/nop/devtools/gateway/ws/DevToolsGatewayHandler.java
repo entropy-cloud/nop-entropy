@@ -119,6 +119,7 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
             case "record.stop" -> recordStop(id, RpcCodec.requireParams(envelope));
             case "record.export" -> recordExport(id, RpcCodec.requireParams(envelope));
             case "record.abort" -> recordAbort(id, RpcCodec.requireParams(envelope));
+            case "record.resume" -> recordResume(id, RpcCodec.requireParams(envelope));
             default -> throw new NopException(ERR_DEVTOOLS_UNKNOWN_METHOD).param("method", method);
         }
     }
@@ -191,13 +192,60 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
      * capture.upload：媒体字节按 base64 解码后落 VFS（mediaId = 内容 SHA-256，天然去重）。
      * 参数按 M0 methods.schema captureUploadParams 校验（kind/encoding 枚举 + 必填字段）。
      */
+    /**
+     * FT4.4（plan 2606，协议 v1.1）：record.resume——断连宽限内的录制恢复。
+     */
+    private void recordResume(String id, Map<String, Object> params) {
+        requireSession();
+        if (runtime.recordingSpi() == null)
+            throw new NopException(ERR_DEVTOOLS_METHOD_NOT_IMPLEMENTED).param("method", "record.resume");
+        RpcCodec.requireValid(params, RpcCodec.METHODS, "definitions/recordResumeParams");
+        String recordingSessionId = RpcCodec.requireString(params, "recordingSessionId");
+        Map<String, Object> result = runtime.recordingSpi()
+                .resume(recordingSessionId, requireSession().sessionId());
+        sendResult(id, result);
+    }
+
     private void captureUpload(String id, Map<String, Object> params) {
         DevToolsSession session = requireSession();
         DevToolsPermissions.requirePermission(runtime.authChecker(),
                 runtime.sessionUserContext(session), DevToolsPermissions.DEBUG);
         RpcCodec.requireValid(params, RpcCodec.METHODS, "definitions/captureUploadParams");
-        DevToolsVfsStore store = requireStore();
         String kind = RpcCodec.requireString(params, "kind");
+        // FT4.2/FT4.3（plan 2606）：kind=session 为前端录制条目上行（bytes = base64(JSON
+        // entries 数组)）——委派 recorder SPI 按 WS 会话合并（source=frontend + 会话内
+        // 单调 serverSeq），与媒体存储分道
+        if ("session".equals(kind)) {
+            DevToolsPermissions.requirePermission(runtime.authChecker(),
+                    runtime.sessionUserContext(session), DevToolsPermissions.RECORD);
+            io.nop.devtools.gateway.spi.IRecordingGatewaySpi spi = runtime.recordingSpi();
+            if (spi == null)
+                throw new NopException(io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_METHOD_NOT_IMPLEMENTED)
+                        .param("method", "capture.upload(kind=session)");
+            String mime = RpcCodec.requireString(params, "mime");
+            String bytes = RpcCodec.requireString(params, "bytes");
+            Object parsed = io.nop.core.lang.json.JsonTool.parseNonStrict(
+                    new String(java.util.Base64.getDecoder().decode(bytes),
+                            java.nio.charset.StandardCharsets.UTF_8));
+            if (!(parsed instanceof java.util.List) || ((java.util.List<?>) parsed).isEmpty())
+                throw new NopException(io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_PROTOCOL_INVALID)
+                        .param("method", "capture.upload(kind=session)").param("reason", "entries-not-array");
+            java.util.List<java.util.Map<String, Object>> entries = new java.util.ArrayList<>();
+            for (Object item : (java.util.List<?>) parsed) {
+                if (!(item instanceof java.util.Map))
+                    throw new NopException(io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_PROTOCOL_INVALID)
+                            .param("method", "capture.upload(kind=session)").param("reason", "entry-not-object");
+                @SuppressWarnings("unchecked")
+                java.util.Map<String, Object> entry = (java.util.Map<String, Object>) item;
+                entries.add(entry);
+            }
+            String ownerUserId = runtime.sessionUserContext(session) == null
+                    ? null : runtime.sessionUserContext(session).getUserId();
+            Map<String, Object> result = spi.appendClientEntries(session.sessionId(), ownerUserId, entries);
+            sendResult(id, result);
+            return;
+        }
+        DevToolsVfsStore store = requireStore();
         String mime = RpcCodec.requireString(params, "mime");
         String bytes = RpcCodec.requireString(params, "bytes");
         DevToolsVfsStore.MediaRef ref = store.putMedia(kind, mime, bytes);
