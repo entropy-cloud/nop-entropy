@@ -24,7 +24,7 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 | # | Work Item | Status | Owner Doc | Deps |
 |---|-----------|--------|-----------|------|
 | FT1.1 | `InterceptFrameEngine.onServiceBoundary` 织入点：在 nop-rpc 服务调用边界（`ContextBinder` 同层）挂接 span 采集（service/耗时/异常摘要 → SpanCorrelator.record(interactionId, span)）；`intercepted`/`manual-intercept-applied` 上下文标记位写入 | done（plan 2603，独立 closure audit approved-closure）| `ai-dev/design/nop-devtools-gateway/design.md` | — |
-| FT1.2 | 前端 `correlate.spansQuery` 消费：flux 面板 Timeline 双泳道渲染（前端 action/api 段 + 后端 span 段），点击互跳 | planned | flux `docs/research/2026-11-17-flux-devtools-design.md` §10.3 | FT1.1 |
+| FT1.2 | 前端 `correlate.spansQuery` 消费：flux 面板 Timeline 双泳道渲染（前端 action/api 段 + 后端 span 段），点击互跳 | in progress（plan 2608；gateway-lanes 基础已在位，互跳/归因执行中）| flux `docs/research/2026-11-17-flux-devtools-design.md` §10.3 | FT1.1 |
 | FT1.3 | Proof：多步并行请求的 span 归集测试（同 interactionId 并发 3 请求 → spans 按提交序返回、droppedSpanCount 如实） | done（plan 2603）| — | FT1.1 |
 
 ### FT2 — 录制载荷补全：runProxy 与 http-raw
@@ -50,11 +50,11 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 
 | # | Work Item | Status | Owner Doc | Deps |
 |---|-----------|--------|-----------|------|
-| FT4.1 | 前端 WS 客户端接入 `/ws/devtools-gateway`（flux 侧 DevToolsHost 面板挂线，session.attach + capabilities 协商 + record.* 调用面） | planned | flux `nop-debugger-ai.md` 面板 seam | — |
-| FT4.2 | `capture.upload` `kind="session"` 委派 `ICaptureMediaStoreSpi` 接线（网关侧已有路由，SPI 默认实现归 recorder） | planned | plan 2598 Phase 2 `[~]` 项 | FT4.1 |
-| FT4.3 | DevSession 实时合并：前端录制条目经 WS 上行 → recorder 会话合并（`frontendSessionRef` 从静态 Bundle 合并升级为实时追加） | planned | fullstack-recording-replay-design §前端 | FT4.1 |
-| FT4.4 | 断连宽限独立窗口（当前 detach 即终结）：15s 配置化宽限 + `onSessionEnded(grace-expired)`，重连恢复会话 | planned | plan 2598 Phase 2 `[~]` 项 | FT4.1 |
-| FT4.5 | Proof：前端录制 → WS 上行 → export → H2 回放全链路绿测（含断连重连恢复） | planned | — | FT4.3 |
+| FT4.1 | 前端 WS 客户端接入 `/ws/devtools-gateway`（flux 侧 DevToolsHost 面板挂线，session.attach + capabilities 协商 + record.* 调用面） | done（flux gateway-controller 已实现，2608 勘测确认）| flux `nop-debugger-ai.md` 面板 seam | — |
+| FT4.2 | `capture.upload` `kind="session"` 委派 `ICaptureMediaStoreSpi` 接线（网关侧已有路由，SPI 默认实现归 recorder） | done（plan 2606，approved-closure；执行裁定按 WS 会话解析，SPI appendClientEntries）| plan 2598 Phase 2 `[~]` 项 | FT4.1 |
+| FT4.3 | DevSession 实时合并：前端录制条目经 WS 上行 → recorder 会话合并（`frontendSessionRef` 从静态 Bundle 合并升级为实时追加） | done（plan 2606；bundle frontend/client-entries.json5）| fullstack-recording-replay-design §前端 | FT4.1 |
+| FT4.4 | 断连宽限独立窗口（当前 detach 即终结）：15s 配置化宽限 + `onSessionEnded(grace-expired)`，重连恢复会话 | done（plan 2606；GRACE 新态 + record.resume 协议 v1.1 上游先行）| plan 2598 Phase 2 `[~]` 项 | FT4.1 |
+| FT4.5 | Proof：前端录制 → WS 上行 → export → H2 回放全链路绿测（含断连重连恢复） | done（plan 2606 testFrontendMergeGraceResumeFullChain）| — | FT4.3 |
 
 ### FT5 — 观测面板与时间旅行整合（flux 侧）
 
@@ -68,18 +68,18 @@ plan 2598 交付了"单请求贯穿、多请求因果排序、并行隔离"的�
 
 | # | Work Item | Status | Owner Doc | Deps |
 |---|-----------|--------|-----------|------|
-| FT6.1 | `bundle-zip-base64` 导出形态（SHA-256 复用 FixtureBundleExporter.sha256；大 zip 分块上行协议若超出 WSS 帧预算则走 capture.upload session 通道） | planned | plan 2598 Phase 4 | — |
-| FT6.2 | 跨仓协议符合性独立成测：上游 flux `protocol-conformance.test.ts` 语料 ↔ 下游 Java `ProtocolSchemaValidator` 双向对账（同一 fixtures.json 两端跑） | planned | — | — |
-| FT6.3 | 协议 v1.1 评估：`record.event`（录制事件实时推送）与 `intercept.auditQuery` 过滤参数——先回上游 schema 再两端实现 | planned | — | FT6.2 |
+| FT6.1 | `bundle-zip-base64` 导出形态（SHA-256 复用 FixtureBundleExporter.sha256；大 zip 分块上行协议若超出 WSS 帧预算则走 capture.upload session 通道） | done（plan 2607，approved-closure；超预算显式失败，分块通道经 FT6.3 裁定暂不扩展）| plan 2598 Phase 4 | — |
+| FT6.2 | 跨仓协议符合性独立成测：上游 flux `protocol-conformance.test.ts` 语料 ↔ 下游 Java `ProtocolSchemaValidator` 双向对账（同一 fixtures.json 两端跑） | done（plan 2607；runner ALL-AGREE）| — | — |
+| FT6.3 | 协议 v1.1 评估：`record.event`（录制事件实时推送）与 `intercept.auditQuery` 过滤参数——先回上游 schema 再两端实现 | done（plan 2607；评估入档裁定暂不扩展；record.resume 已随 FT4.4 走全链扩展）| — | FT6.2 |
 
 ## 里程碑
 
 | 里程碑 | 内容 | 达成判据 |
 |--------|------|----------|
 | MR1（后端自洽） | FT1.1 + FT2 + FT3 | **达成（2026-12-05）**：三 plan 全部 approved-closure，recorder 131 ≥120 |
-| MR2（通道贯通） | FT4 | 前端 WS 直连、实时合并、断连恢复绿测 |
+| MR2（通道贯通） | FT4 | **达成（2026-12-05）**：plan 2606 approved-closure，FT4.5 全链路 E2E 绿（recorder 143 + gateway 54）|
 | MR3（面板呈现） | FT1.2/FT5 | 时间轴双泳道 + Why 面板延伸到后端 + Console 整合 |
-| MR4（终态） | FT6 + B1 | zip 形态 + 双向协议对账；flux B1 Cypress 实测对比可启动（本路线图不覆盖 B1） |
+| MR4（终态） | FT6 + B1 | **FT6 部分达成（2026-12-05）**：plan 2607 approved-closure（zip 形态 + 双向对账 + v1.1 评估）；B1 Cypress 实测对比不在本路线图范围（flux 轨道自管）|
 
 ## 依赖图
 

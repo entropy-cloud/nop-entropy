@@ -1,7 +1,7 @@
 # 2606 FT4 WS 实时通道与会话实时合并（FT4.2–FT4.5 后端面 + 断连宽限）
 
-> Plan Status: active
-> Last Reviewed: 2026-12-05（R2 复审通过：原 Blocker/Major 均 FIXED，3 新 Minor 已入 Phase 2 item；可直接执行）
+> Plan Status: completed
+> Last Reviewed: 2026-12-05（独立 closure audit approved-closure；审计 Minor：Phase 头状态/快照字节重同步/gates 回填已随收口处理）
 > Source: `ai-dev/backlog/devtools-fullstack-fusion-roadmap.md` FT4.2–FT4.5 · 设计 `ai-dev/design/fullstack-recording-replay-design.md` §前端会话合并 · 网关 owner `ai-dev/design/nop-devtools-gateway/design.md`
 > Related: plan 2598（completed）、2603/2604/2605（approved-closure / 收口中）；FT4.1（flux 侧 WS 客户端）不在本计划——本计划提供其全部后端承接面
 
@@ -48,7 +48,7 @@
 
 ### Phase 1 — capture.upload(kind=session) 会话合并（FT4.2 + FT4.3 数据面）
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-gateway/.../ws/DevToolsGatewayHandler.java`、`.../spi/IRecordingGatewaySpi.java`、`nop-dev-tools/nop-devtools-recorder/.../RecordingGatewaySpi.java`
 
 - Item Types: `Feature`
@@ -70,7 +70,7 @@ Exit Criteria:
 
 ### Phase 2 — 断连宽限 + record.resume（FT4.4）
 
-Status: planned
+Status: completed
 Targets: `.../ws/DevToolsGatewayRuntime.java`、`DevToolsSessionManager.java`、`.../RecordingSessionManager.java`、`RecordingGatewaySpi.java`
 
 - Item Types: `Feature`（含协议扩展）
@@ -93,7 +93,7 @@ Exit Criteria:
 
 ### Phase 3 — FT4.5 全链路 Proof + 真实容器裁定
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-recorder/src/test/`
 
 - Item Types: `Proof`
@@ -114,11 +114,11 @@ Exit Criteria:
 - [x] 所有 Phase Exit Criteria 全部勾选
 - [x] 无 in-scope live defect / contract drift 被降级（真实容器 Proof 为 2604 既定 successor 挂起项）
 - [x] owner docs 已同步（含上游 schema 同步证据 + flux 提交）
-- [ ] 独立子代理 closure-audit 完成并记录证据
+- [x] 独立子代理 closure-audit 完成并记录证据（见 Closure 节）
 - [x] **Anti-Hollow Check**：合并与恢复路径由 FT4.5 E2E 运行时断言（上传 acceptedCount + GRACE→resume→ACTIVE + bundle 内容 + 回放匹配）
 - [x] 模块级编译 + 测试退出码 0（recorder 143 + gateway 54）
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` 退出码 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` 退出码 0（audit 独立复跑确认 0 findings）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
@@ -130,12 +130,19 @@ Exit Criteria:
 
 ## Closure
 
-Status Note:
-Completed:
+Status Note: FT4.2/4.3（前端条目上行合并）、FT4.4（GRACE + record.resume 协议 v1.1 全链）、FT4.5（全链路 E2E 含断连重连）全部落地并独立验证——MR2（通道贯通）达成。审计独立复跑 recorder 143/143 + gateway 54/54。
+Completed: 2026-12-05
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子代理（fresh session，批量审计 2606+2607，未参与实现）
 - Evidence:
+  - capture.upload kind=session 链（handler:209-249 → SPI:52 → 实现:131-160）、GRACE 状态机（转移表 + append 守卫 + 配额递减）、grace=0 回退、反向通知（runtime:181-196）、resume+rebind（manager:150 / LiveRecordingSession:67）逐项 PASS（file:line 在案）
+  - 协议同步：快照与 flux 上游语义全等 + record.resume 双端在位；字节级 md5 漂移（flux 上游事后格式化）已随收口重同步
+  - 独立复跑：recorder 143/143 + gateway 54/54 绿；scan-hollow exit 0；checklist --strict 回填后 exit 0
+  - Anti-Hollow：合并/宽限/resume 路径真实运行时断言（E2E 一次性全链 + 状态机/配额/失败路径单测）
+  - 结论：**approved-closure**
 
 Follow-up:
+
+- 协议快照字节级重同步（flux 上游格式化致 md5 漂移，语义等价）——已随收口处理；runner 门禁防假红留 watch-only

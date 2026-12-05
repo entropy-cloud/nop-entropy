@@ -144,11 +144,7 @@
           "sample": {
             "protocol": "devtools",
             "version": 1,
-            "methods": [
-              "session.attach",
-              "intercept.auditQuery",
-              "correlate.spansQuery"
-            ]
+            "methods": ["session.attach", "intercept.auditQuery", "correlate.spansQuery"]
           },
           "reason": "required methods missing"
         },
@@ -210,9 +206,7 @@
             "memoryBudgetBytes": 33554432,
             "maxEntries": 5000
           },
-          "capabilities": [
-            "recording.v1"
-          ]
+          "capabilities": ["recording.v1"]
         },
         {}
       ],
@@ -625,9 +619,7 @@
             "tag": "why:disabled"
           },
           "degraded": {
-            "reasons": [
-              "cross-origin image replaced"
-            ]
+            "reasons": ["cross-origin image replaced"]
           }
         }
       ],

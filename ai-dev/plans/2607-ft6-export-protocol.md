@@ -1,7 +1,7 @@
 # 2607 FT6 导出形态与协议完备（bundle-zip-base64 + 双向协议对账 + v1.1 评估）
 
-> Plan Status: active
-> Last Reviewed: 2026-12-05（独立对抗审查 R1：0 Blocker/0 Major，4 Minor 已修——ProtocolSchemas 类名更正、分块上游裁定前置化、runner 归属仓钉死、帧预算键名预声明）
+> Plan Status: completed
+> Last Reviewed: 2026-12-05（独立 closure audit approved-closure；gate 中 gateway 48→54 为 2606 增补后实际数量，复跑 54 绿为准）
 > Source: `ai-dev/backlog/devtools-fullstack-fusion-roadmap.md` FT6.1–FT6.3 · 网关 owner `ai-dev/design/nop-devtools-gateway/design.md` · flux 协议 canonical `packages/nop-debugger/protocol/`
 > Related: plan 2598（completed）、2606（FT4，文件集不相交可并行）
 
@@ -104,11 +104,11 @@ Exit Criteria:
 - [x] 所有 Phase Exit Criteria 全部勾选
 - [x] 无 in-scope live defect / contract drift 被降级
 - [x] owner docs 已同步（上游协议未变更，同步证据=md5 对账）
-- [ ] 独立子代理 closure-audit 完成并记录证据
+- [x] 独立子代理 closure-audit 完成并记录证据（见 Closure 节）
 - [x] **Anti-Hollow Check**：zip 真实解压逐文件内容比对 + SHA-256 对账；runner 真实双端执行
 - [x] 模块级编译 + 测试退出码 0（recorder 全量绿含 zip 新测；gateway 48）
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` 退出码 0（0 findings）
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
@@ -121,12 +121,19 @@ Exit Criteria:
 
 ## Closure
 
-Status Note:
-Completed:
+Status Note: FT6.1（zip-base64 导出 + 超预算显式失败）、FT6.2（双向协议对账 runner ALL-AGREE）、FT6.3（v1.1 两项评估裁定暂不扩展）全部落地并独立验证——MR4 的 FT6 部分达成（B1 实测对比不在本 roadmap 范围）。
+Completed: 2026-12-05
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子代理（fresh session，批量审计 2606+2607，未参与实现）
 - Evidence:
+  - zip 导出链（exporter:60-61,151,190 + 预算键 configs:55 + 超限 err code）+ 往返/预算测试在位（TestRecordingBundleExporter 9/9 绿）
+  - conformance runner 真实双端执行在案；Java TestProtocolConformance 5/5 复跑绿；v1.1 评估文档结论完备（Status: open + 重估触发条件）
+  - 独立复跑 gateway 54/54 绿；hollow scan exit 0（audit 复跑验证）
+  - Anti-Hollow：zip 真实解压逐文件比对 + SHA-256 对账；runner 真实 spawn 双端
+  - 结论：**approved-closure**
 
 Follow-up:
+
+- 压缩级别配置化、对账 runner 接入 CI 门禁（见 Non-Blocking Follow-ups）
