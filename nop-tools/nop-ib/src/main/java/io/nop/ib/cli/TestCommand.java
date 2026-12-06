@@ -587,8 +587,16 @@ public final class TestCommand {
                     fallbackModules = allReactorModuleIds(model);
                 }
             }
-            StringBuilder mout = new StringBuilder();
-            StringBuilder merr = new StringBuilder();
+            // IB-FIX-2 (2026-12-06): bounded tail buffers instead of unbounded StringBuilders.
+            // MavenFallback pumps the full child stdout into the Appendable; with a chatty or
+            // hung build this grew to ~2 GB and died in a single append:
+            //   "Exception in thread \"nop-ib-maven-pump\" java.lang.OutOfMemoryError:
+            //    Required array length 2147483638 + 158 is too large
+            //    at io.nop.ib.compile.MavenFallback.lambda$delegate$0(MavenFallback.java:119)"
+            // That OOM in turn killed the lane thread (see ServiceCore catch-Throwable fix).
+            // BoundedTailBuffer already backs MvnCommand and SurefireBridge; this path missed it.
+            io.nop.ib.util.BoundedTailBuffer mout = new io.nop.ib.util.BoundedTailBuffer(512 * 1024);
+            io.nop.ib.util.BoundedTailBuffer merr = new io.nop.ib.util.BoundedTailBuffer(256 * 1024);
             String fallbackArgs = wholeReactorFallback ? "test -q -T 1C"
                     : "-pl " + MavenFallback.plSelectors(fallbackModules) + " -am test -q -T 1C";
             int code = fallback.delegate(fallbackArgs, mout, merr);
@@ -606,8 +614,9 @@ public final class TestCommand {
                 }
             }
             run.output = mout.toString();
-            if (merr.length() > 0)
-                run.warnings.add("maven delegation stderr: " + merr.toString().trim());
+            String merrText = merr.toString();
+            if (!merrText.isEmpty())
+                run.warnings.add("maven delegation stderr: " + merrText.trim());
             if (bareSnapshot != null && run.exitCode == Commands.EXIT_OK)
                 bareSnapshot.save();
             // 2026-12-05 defect ①: the whole-reactor recovery fallback (Maven full

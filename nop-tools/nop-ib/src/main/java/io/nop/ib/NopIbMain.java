@@ -201,6 +201,19 @@ public class NopIbMain {
                     return 3;
                 }
                 positional.add(arg);
+            } else if (arg.startsWith("-") && arg.length() > 1) {
+                // IB-FIX-4 (2026-12-06): single-dash flags must not become source paths.
+                // `-Dtest=A,B` used to fall through to positional.add(arg), which made `paths`
+                // non-empty, which skipped TestCommand's -pl full-suite branch
+                // (TestCommand.java:356 requires empty paths) — the run then selected zero
+                // tests and still exited 0 (`{"ok":true,"tests":{...,"run":0,"selected":0}}`).
+                // Reject with a hint instead of silently building the wrong scope.
+                err.println("usage error: unsupported JVM-style flag '" + arg + "' for command '"
+                        + cmd + "'");
+                err.println("hint: select test classes with --class <SimpleName,...>;");
+                err.println("      to pass raw Maven flags use: ib mvn -pl :<module>"
+                        + " surefire:test -Dtest='A,B' -DjacocoArgLine=");
+                return 3;
             } else {
                 positional.add(arg);
             }

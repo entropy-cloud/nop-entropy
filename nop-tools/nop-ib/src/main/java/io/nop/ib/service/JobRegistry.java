@@ -40,6 +40,18 @@ public final class JobRegistry {
     private final Map<String, BuildJob> idempotent = new ConcurrentHashMap<>();
     private final AtomicLong seq = new AtomicLong();
 
+    /**
+     * IB-FIX-5 (2026-12-06): service-incarnation nonce for job ids. Ids used to be plain
+     * {@code "job-" + seq}, with {@code seq} an in-memory counter reset on every restart
+     * (the service log records 132 restarts). A client that kept polling an old id after a
+     * restart therefore read whatever the new incarnation had allocated to that number —
+     * possibly another project's job, with that project's logPath. Observed live: a poller
+     * for job-3 received a job whose logPath was under a different project root.
+     * <p>The nonce is derived once per process; it does not change the id grammar for the
+     * current incarnation, it only makes ids from different incarnations distinguishable.
+     */
+    private static final String INCARNATION = Long.toString(System.currentTimeMillis(), 36);
+
     public BuildJob create(String projectDir, String cmd, java.nio.file.Path repoRoot,
                            java.util.List<String> args, boolean wait) {
         return create(projectDir, cmd, repoRoot, args, wait, null);
@@ -48,7 +60,7 @@ public final class JobRegistry {
     /** plan 2588 overload with the optional idempotency key (old signature kept). */
     public BuildJob create(String projectDir, String cmd, java.nio.file.Path repoRoot,
                            java.util.List<String> args, boolean wait, String clientRequestId) {
-        String id = "job-" + seq.incrementAndGet();
+        String id = "job-" + INCARNATION + "-" + seq.incrementAndGet();
         BuildJob job = new BuildJob(id, projectDir, cmd, repoRoot, args, wait);
         if (clientRequestId != null) {
             job.idemKey = idemKey(repoRoot, clientRequestId);

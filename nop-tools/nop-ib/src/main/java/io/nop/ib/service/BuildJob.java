@@ -47,6 +47,13 @@ public final class BuildJob {
     String idemKey;
     /** plan 2588: submit-response marker — true when an existing job was returned. */
     public volatile boolean replayed;
+    /**
+     * IB-FIX-6 (2026-12-06): nanoTime of the last observed sign of life — job start, or the
+     * last byte the CLI wrote to this job's log. The watchdog compares against
+     * {@code System.nanoTime()}: nanoTime, not the wall clock, because an NTP step must not
+     * make a live job look stalled (same reasoning as the engine idle TTL, audit IB-A-029).
+     */
+    public volatile long lastActivityNanos;
 
     BuildJob(String id, String projectDir, String cmd, java.nio.file.Path repoRoot,
              java.util.List<String> args, boolean wait) {

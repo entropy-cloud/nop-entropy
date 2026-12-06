@@ -62,6 +62,10 @@ fi
 if [ -n "${NOP_IB_MAVEN_TIMEOUT:-}" ]; then
     JAVA_EXTRA+=("-Dnop.ib.maven.timeout=$NOP_IB_MAVEN_TIMEOUT")
 fi
+# IB-FIX-6：RUNNING 任务超过该毫秒数无任何输出即判死（默认 30 分钟，与 ib-run 超时对齐）
+if [ -n "${NOP_IB_JOB_STALL_TIMEOUT_MS:-}" ]; then
+    JAVA_EXTRA+=("-Dnop.ib.jobStallTimeoutMillis=$NOP_IB_JOB_STALL_TIMEOUT_MS")
+fi
 PORT="${NOP_IB_PORT:-8188}"
 PIDFILE="$DIST/nop-ib.pid"
 LOG="$DIST/nop-ib.log"

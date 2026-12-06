@@ -38,6 +38,28 @@ final class SurefireBridge {
         return mavenCode == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
     }
 
+    /**
+     * True when the module's {@code src/test/java} contains at least one
+     * {@code .java} file (any depth). Used by the fake-green guard in
+     * {@link #runMavenModuleTest}: a module with test sources must produce a
+     * surefire summary, otherwise the delegation result is not trustworthy.
+     */
+    static boolean moduleHasTestSources(IbModule module) {
+        if (module == null || module.getBasedir() == null)
+            return false;
+        Path dir = Path.of(module.getBasedir()).resolve("src/test/java");
+        if (!Files.isDirectory(dir))
+            return false;
+        try (var walk = Files.walk(dir)) {
+            return walk.anyMatch(p -> p.getFileName() != null
+                    && p.getFileName().toString().endsWith(".java"));
+        } catch (IOException e) {
+            // Unreadable test tree: be conservative and treat as "has sources"
+            // so the caller fails loudly rather than silently green.
+            return true;
+        }
+    }
+
     static JUnitForkExecutor.ForkResult mergeBatches(List<JUnitForkExecutor.ForkResult> batches) {
         int tests = 0, failures = 0, skipped = 0;
         List<Map<String, String>> failed = new ArrayList<>();
@@ -174,11 +196,25 @@ final class SurefireBridge {
         if (run.summary.isEmpty() && code == 0) {
             int[] reported = SurefireReportParser.surefireReportsSummary(
                     engine.model(), List.of(module.getArtifactId()), err);
-            if (reported != null)
+            if (reported != null) {
                 run.summary.add(reported);
-            else
+            } else if (moduleHasTestSources(module)) {
+                // Fake-green guard (2026-12-05): the module HAS test sources but
+                // neither the Maven output nor target/surefire-reports yielded a
+                // summary. This used to only add a warning while still reporting
+                // exit 0 / "run=0 failed=0" -- indistinguishable from a genuine
+                // all-green run, so a quiet or broken delegation passed as green
+                // (observed: rpg-engine with 1018 tests reported run=0 after the
+                // .nop-ib model went stale). With test sources present an
+                // unreadable summary is a hard failure, never a silent zero.
+                run.exitCode = Commands.EXIT_FAILED;
+                run.warnings.add("maven delegation succeeded but produced no surefire summary "
+                        + "while test sources exist; test counts unknown -> treated as failure"
+                        + " (zero fake green)");
+            } else {
                 run.warnings.add("maven delegation produced no surefire summary "
-                        + "(quiet run or nothing to execute); test counts unknown, not a green zero");
+                        + "(module has no test sources); test counts unknown, not a green zero");
+            }
         }
         if (!json && !moutStr.isEmpty())
             err.println(moutStr);

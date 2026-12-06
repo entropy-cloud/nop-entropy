@@ -39,6 +39,22 @@ public final class ServiceCore {
     public static final long DEFAULT_ENGINE_IDLE_TTL_MILLIS = 30 * 60 * 1000L;
     /** reap cadence for the background sweeper. */
     static final long REAP_PERIOD_MILLIS = 60_000L;
+    /**
+     * IB-FIX-6 (2026-12-06): a RUNNING job whose lane thread has stopped writing its
+     * log for this long is declared FAILED by the watchdog.
+     *
+     * <p>Why: the {@code catch (Throwable)} added by IB-FIX-1 only covers the case where
+     * the lane thread dies by <em>throwing</em>. Observed live, a job can hang with the
+     * lane thread alive-or-gone but the build never progressing: a {@code test} job sat
+     * at {@code stage=compile} for 1,398 s while {@code ps} showed <em>zero</em>
+     * Maven/surefire processes — nothing would ever have killed it, and the lane slot
+     * stayed occupied so every later submit queued behind a corpse.
+     *
+     * <p>Default 30 min matches {@code ib-run}'s client timeout, so a client giving up
+     * and the server declaring the job dead agree. Deliberately generous: a healthy
+     * Maven module build writes progress far more often than this.
+     */
+    public static final long DEFAULT_JOB_STALL_TIMEOUT_MILLIS = 30 * 60 * 1000L;
     public static final Set<String> ALLOWED_CMDS =
             Set.of("status", "plan", "explain", "compile", "test", "check", "model", "clean",
                     // wave 11 item 2: whitelisted real-Maven passthrough —
@@ -73,6 +89,8 @@ public final class ServiceCore {
     /** injectable clock for the TTL pins; millis since epoch. */
     private final LongSupplier clock;
     private final long engineIdleTtlMillis;
+    /** IB-FIX-6: RUNNING jobs silent for longer than this are declared stalled. */
+    private final long jobStallTimeoutMillis;
     private final long startedAtMillis;
     /** last access time per cached root (millis, per {@code clock}). */
     private final Map<Path, Long> lastAccess = new ConcurrentHashMap<>();
@@ -126,6 +144,7 @@ public final class ServiceCore {
         this.cli = cli != null ? cli : UNCONFIGURED_CLI;
         this.budget = JobBudget.fromSystem(cores);
         this.engineIdleTtlMillis = ttlFromSystem();
+        this.jobStallTimeoutMillis = jobStallTimeoutFromSystem();
         this.startedAtMillis = clock.getAsLong();
         this.reaper = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "nop-ib-engine-reaper");
@@ -142,12 +161,85 @@ public final class ServiceCore {
             // plan 2588: terminal jobs and their log files are pruned on the
             // periodic reaper — cleanup never waits for the next submit
             registry.prune();
+            // IB-FIX-6 (2026-12-06): a RUNNING job that stopped producing output is
+            // declared dead — otherwise it holds its lane slot forever and every later
+            // submit queues behind a corpse. Runs AFTER the reaps so a job about to be
+            // reaped is not double-handled.
+            reapStalledJobs();
         }, REAP_PERIOD_MILLIS, REAP_PERIOD_MILLIS, TimeUnit.MILLISECONDS);
     }
 
     private static long ttlFromSystem() {
         long v = Long.getLong("nop.ib.engineIdleTtlMillis", DEFAULT_ENGINE_IDLE_TTL_MILLIS);
         return v > 0 ? v : DEFAULT_ENGINE_IDLE_TTL_MILLIS;
+    }
+
+    private static long jobStallTimeoutFromSystem() {
+        long v = Long.getLong("nop.ib.jobStallTimeoutMillis", DEFAULT_JOB_STALL_TIMEOUT_MILLIS);
+        return v > 0 ? v : DEFAULT_JOB_STALL_TIMEOUT_MILLIS;
+    }
+
+    /**
+     * IB-FIX-6 (2026-12-06): declares RUNNING jobs that stopped producing output as
+     * FAILED, so they release their lane slot.
+     *
+     * <p>The evidence this exists for: a {@code test} job sat at {@code stage=compile}
+     * for 1,398 s with zero Maven/surefire processes alive. {@code catch (Throwable)}
+     * (IB-FIX-1) cannot see that shape — nothing threw, the lane thread simply stopped
+     * making progress, and {@code finally} never ran.
+     *
+     * <p>Liveness signal = the job's own log file length, not the process table: the
+     * lane may legitimately run a long Maven build whose child processes are named
+     * anything, while every real build writes to its log continuously.
+     *
+     * <p>Deliberately conservative: a job is only reclaimed after {@code
+     * nop.ib.jobStallTimeoutMillis} (default 30 min) of <em>no log growth at all</em>.
+     * A false positive would kill a genuinely slow build, which is worse than a slow
+     * reclaim — so the timeout is long and the signal is required to be truly silent.
+     *
+     * @return the number of jobs declared stalled. Package-private for pins.
+     */
+    synchronized int reapStalledJobs() {
+        long timeoutNanos = TimeUnit.MILLISECONDS.toNanos(jobStallTimeoutMillis);
+        long now = System.nanoTime();
+        int stalled = 0;
+        for (BuildJob job : registry.all()) {
+            if (job.isTerminal() || job.state != BuildJob.State.RUNNING || job.cancelRequested)
+                continue;
+            // A job that never reached its first log write is judged by start time.
+            long last = job.lastActivityNanos != 0L ? job.lastActivityNanos : jobStartNanos(job);
+            if (last == 0L) {
+                continue; // not started yet (RUNNING is only set with startedAt, defensive)
+            }
+            if (now - last < timeoutNanos)
+                continue;
+            synchronized (job) {
+                if (job.isTerminal() || job.cancelRequested)
+                    continue;
+                job.exit = IbRuntimeConstants.EXIT_MAVEN_TIMEOUT;
+                job.error = "job declared stalled: no output for "
+                        + TimeUnit.NANOSECONDS.toSeconds(now - last) + "s (IB-FIX-6)"
+                        + " — the lane thread stopped making progress; see .nop-ib/jobs/"
+                        + job.id + ".log";
+                job.state = BuildJob.State.FAILED;
+                job.finishedAt = System.currentTimeMillis();
+                job.notifyAll();
+            }
+            // Kill whatever is left of its process tree before releasing the lane, so a
+            // half-dead build cannot keep writing into the next job's results.
+            ProcessTracker.killAll(job.repoRoot);
+            stalled++;
+        }
+        return stalled;
+    }
+
+    /** Start-time fallback in the nanoTime domain (lastActivityNanos is 0 until first write). */
+    private static long jobStartNanos(BuildJob job) {
+        // startedAt is wall clock; only used to seed liveness for a job that produced no
+        // output yet, so a coarse conversion is fine and still monotone in practice.
+        return job.startedAt == 0L
+                ? 0L
+                : System.nanoTime() - TimeUnit.MILLISECONDS.toNanos(System.currentTimeMillis() - job.startedAt);
     }
 
     /**
@@ -283,11 +375,11 @@ public final class ServiceCore {
         }
         JobLog jobLog = new JobLog(job.logFile);
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        LineTee outTee = new LineTee(buf, jobLog, "[out] ", MAX_PAYLOAD_BYTES);
+        LineTee outTee = new LineTee(buf, jobLog, "[out] ", MAX_PAYLOAD_BYTES, job);
         PrintStream out = new PrintStream(outTee, true, StandardCharsets.UTF_8);
         // stdout carries the --json payload; stderr diagnostics are captured separately
         ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
-        LineTee errTee = new LineTee(errBuf, jobLog, "[err] ", MAX_PAYLOAD_BYTES);
+        LineTee errTee = new LineTee(errBuf, jobLog, "[err] ", MAX_PAYLOAD_BYTES, job);
         PrintStream errOut = new PrintStream(errTee, true, StandardCharsets.UTF_8);
         List<String> allArgs = new ArrayList<>();
         allArgs.add(job.cmd);
@@ -308,6 +400,8 @@ public final class ServiceCore {
                     return; // cancelled while waiting for the budget
                 job.state = BuildJob.State.RUNNING;
                 job.startedAt = System.currentTimeMillis();
+                // IB-FIX-6: seed the watchdog clock at the moment execution begins
+                job.lastActivityNanos = System.nanoTime();
                 job.notifyAll(); // plan 2588 wakeup: QUEUED→RUNNING wakes long-poll
             }
             // plan 2583: the per-job worker budget travels as an explicit parameter
@@ -323,7 +417,13 @@ public final class ServiceCore {
                     recordedByExecute = true;
                 }
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            // IB-FIX-1 (2026-12-06): catch Throwable, not Exception. An Error raised on the
+            // lane thread (notably OutOfMemoryError from an unbounded Maven-output buffer)
+            // escaped this handler; the finally block stamped finishedAt but left state
+            // RUNNING, so /v1/job/{id} reported "running" forever with a frozen progress and
+            // a growing runMs. Observed live: thread "nop-ib-build-<root>" dying with
+            // "java.lang.OutOfMemoryError: Java heap space" while the job stayed RUNNING.
             synchronized (job) {
                 if (!job.isTerminal() && !job.cancelRequested) {
                     job.exit = IbRuntimeConstants.EXIT_FAILED;
@@ -332,6 +432,11 @@ public final class ServiceCore {
                     job.finishedAt = System.currentTimeMillis();
                     recordedByExecute = true;
                 }
+            }
+            if (e instanceof Error) {
+                // Let the caller's uncaught-error handling still see a fatal Error, but only
+                // after the job is terminal — otherwise the hang reappears.
+                throw (Error) e;
             }
         } finally {
             if (budgetAcquired)
@@ -375,12 +480,20 @@ public final class ServiceCore {
         private final int maxMirrorBytes;
         private final ByteArrayOutputStream line = new ByteArrayOutputStream();
         private boolean truncated;
+        /** IB-FIX-6: the job this tee belongs to, so every write refreshes its liveness. */
+        private final BuildJob job;
 
         LineTee(ByteArrayOutputStream mirror, JobLog log, String marker, int maxMirrorBytes) {
+            this(mirror, log, marker, maxMirrorBytes, null);
+        }
+
+        LineTee(ByteArrayOutputStream mirror, JobLog log, String marker, int maxMirrorBytes,
+                BuildJob job) {
             this.mirror = mirror;
             this.log = log;
             this.marker = marker;
             this.maxMirrorBytes = maxMirrorBytes;
+            this.job = job;
         }
 
         boolean isTruncated() {
@@ -389,6 +502,9 @@ public final class ServiceCore {
 
         @Override
         public void write(int b) {
+            // IB-FIX-6: any byte from the build is proof of life for the watchdog
+            if (job != null)
+                job.lastActivityNanos = System.nanoTime();
             if (mirror.size() < maxMirrorBytes)
                 mirror.write(b);
             else
@@ -496,10 +612,23 @@ public final class ServiceCore {
         return job.pendingSnapshot(queueAhead, aheadIds, runningJobId, waitedMs);
     }
 
-    /** lane order tie-break: queuedAt can tie within one millisecond. */
-    private static long seqOf(BuildJob job) {
+    /**
+     * lane order tie-break: queuedAt can tie within one millisecond.
+     *
+     * <p>IB-FIX-5 (2026-12-06): ids are now {@code job-<incarnation>-<seq>}, so the sequence is
+     * the <em>last</em> dash-separated segment, not everything after {@code "job-"}. Parsing
+     * the old way would throw for every id anddegrade the tie-break to MAX_VALUE, silently
+     * destroying queue ordering. Both shapes are accepted so a persisted/legacy id still
+     * orders correctly.
+     */
+    // package-private so TestJobIdIncarnation can pin both id shapes (IB-FIX-5 guard)
+    static long seqOf(BuildJob job) {
+        String id = job.id == null ? "" : job.id;
+        int dash = id.lastIndexOf('-');
+        if (dash < 0)
+            return Long.MAX_VALUE;
         try {
-            return Long.parseLong(job.id.substring("job-".length()));
+            return Long.parseLong(id.substring(dash + 1));
         } catch (NumberFormatException e) {
             return Long.MAX_VALUE;
         }
