@@ -534,6 +534,33 @@ public final class IncrementalCompileExecutor {
         if (!ensureReactorDeps(module, cp, outcome))
             return;
 
+        // IB-FIX-7 (cobol-simulator toolkit-contract, 2026-12-06): an upstream
+        // reactor dir can still be MISSING after the freshness gate — e.g. the
+        // sibling is main-fresh (dir exists, index covers sources) while its
+        // test-jar fallback target/test-classes was never created because no
+        // test compile ran in this worktree yet. javac itself silently ignores
+        // missing classpath dirs, but nop-javac pre-validation is the honest
+        // guard and hard-fails with invalid-option-value (displayed as
+        // 非法的编译选项取值:-classpath=<dir>). Maven semantics for a reactor dir
+        // that has no products yet is an EMPTY classpath segment, so mirror the
+        // self-output-dir treatment above: materialize every reactor output-dir
+        // entry before javac runs. Non-reactor dirs are left untouched.
+        Path cpRepoRoot = Path.of(model.getRepoRoot());
+        for (String entry : cp.entries()) {
+            Path p = Path.of(entry);
+            if (!p.isAbsolute())
+                p = cpRepoRoot.resolve(entry);
+            if (p.toString().endsWith(".jar"))
+                continue;
+            if (moduleForDir(p) == null)
+                continue;
+            try {
+                Files.createDirectories(p);
+            } catch (IOException e) {
+                throw new NopIbException("cannot create reactor classpath dir " + p, e);
+            }
+        }
+
         // 2026-11-22 defect 3: Maven codegen source roots (antlr4 et al under
         // target/generated-sources) are source roots with mvn add-source-root
         // semantics. Generated .java on disk join the compile source set (their
