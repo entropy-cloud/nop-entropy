@@ -116,6 +116,14 @@ public final class CleanCommand {
             TestCacheStore cache = new TestCacheStore(engine);
             int dropped = cache.dropModules(cleaned);
             cache.save();
+            // IB-FIX-10 (2026-12-06): a full-reactor clean wipes every product —
+            // any pending compile-impact intent is meaningless afterwards and a
+            // stale one (crashed prior run) must not force conservative
+            // propagation. Scoped cleans (-pl/--paths) keep the intent.
+            if (!hasPl && !hasPaths) {
+                io.nop.ib.compile.IncrementalCompileExecutor.clearPendingCompileImpact(
+                        engine.getRepoRoot());
+            }
             if (!json) {
                 out.println("cleaned " + cleaned.size() + " module(s), freed "
                         + (freed / 1024) + " KiB, test-cache entries dropped: " + dropped);

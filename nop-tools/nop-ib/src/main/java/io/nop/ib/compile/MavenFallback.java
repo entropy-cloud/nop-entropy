@@ -40,6 +40,19 @@ public final class MavenFallback {
         return MAVEN_GATE.availablePermits();
     }
 
+    /** IB-FIX-8 pin seam: drain every gate permit; @return how many were taken. */
+    static int gateDrainForTest() throws InterruptedException {
+        int taken = 0;
+        while (MAVEN_GATE.tryAcquire(50, TimeUnit.MILLISECONDS))
+            taken++;
+        return taken;
+    }
+
+    /** IB-FIX-8 pin seam: give back permits taken by {@link #gateDrainForTest()}. */
+    static void gateReleaseForTest(int n) {
+        MAVEN_GATE.release(n);
+    }
+
     public Duration getTimeout() {
         return timeout;
     }
@@ -64,6 +77,56 @@ public final class MavenFallback {
      */
     public int delegate(List<String> mavenArgs, Appendable out, Appendable err) {
         return delegate(String.join(" ", mavenArgs), out, err);
+    }
+
+    /**
+     * IB-FIX-8 (2026-12-06): bounded, interruptible acquisition of the in-process
+     * Maven gate. The old {@code MAVEN_GATE.acquire()} was an UNBOUNDED block on
+     * the service lane thread: if a permit ever leaked or was held by a wedged
+     * delegation, the waiting job sat silent forever with zero child processes and
+     * no log writes — exactly the 1,398-second zombie of 2026-12-06 (job stuck at
+     * {@code stage=compile}, {@code ps} showing no Maven/surefire processes,
+     * nothing thrown, {@code catch (Throwable)} never firing). A semaphore wait
+     * also swallows no interrupt but never wakes on one unless thrown, so the
+     * IB-FIX-6 log-liveness watchdog was the only backstop — a mitigation, not a
+     * bound.
+     *
+     * <p>Now the wait is bounded ({@code nop.ib.mavenGateTimeoutMillis}, default
+     * delegation timeout + 60s slack), polls in 500ms slices so an interrupt is
+     * honored promptly, publishes a {@code maven-gate-wait} progress phase so the
+     * wait is visible over GET /v1/job/{id}, and fails LOUDLY (NopIbException)
+     * on starvation — the lane is freed and the cause is in the job's error
+     * field, never a silent corpse.
+     */
+    private void acquireGate(String mavenArgs, Appendable err)
+            throws IOException, InterruptedException {
+        long gateTimeoutMs = Long.getLong("nop.ib.mavenGateTimeoutMillis",
+                timeout.toMillis() + 60_000L);
+        long deadlineNanos = System.nanoTime()
+                + TimeUnit.MILLISECONDS.toNanos(Math.max(1_000L, gateTimeoutMs));
+        long lastProgress = 0L;
+        while (!MAVEN_GATE.tryAcquire(500, TimeUnit.MILLISECONDS)) {
+            if (Thread.currentThread().isInterrupted())
+                throw new InterruptedException("interrupted while waiting for the maven gate");
+            long now = System.nanoTime();
+            if (now - lastProgress >= TimeUnit.SECONDS.toNanos(10)) {
+                lastProgress = now;
+                io.nop.ib.runtime.ProgressRegistry.update(repoRoot, java.util.Map.of(
+                        "phase", "maven-gate-wait",
+                        "cmd", mavenArgs.length() > 120
+                                ? mavenArgs.substring(0, 120) + "..." : mavenArgs));
+                err.append("waiting for maven gate (free permits: ")
+                        .append(String.valueOf(gateAvailablePermits()))
+                        .append(")\n");
+            }
+            if (now - deadlineNanos >= 0) {
+                throw new NopIbException(
+                        "maven delegation gate starved: no permit within " + gateTimeoutMs
+                                + "ms for: " + mavenArgs
+                                + " (nop.ib.mavenGateTimeoutMillis; a prior delegation"
+                                + " never released its permit — IB-FIX-8 fail-loud)");
+            }
+        }
     }
 
     public int delegate(String mavenArgs, Appendable out, Appendable err) {
@@ -94,7 +157,7 @@ public final class MavenFallback {
         boolean gateAcquired = false;
         Process process = null;
         try {
-            MAVEN_GATE.acquire();
+            acquireGate(mavenArgs, err);
             gateAcquired = true;
             // progress surface: a multi-minute delegation that reports nothing is
             // indistinguishable from a hang over GET /v1/job/{id} — publish the

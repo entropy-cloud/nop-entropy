@@ -239,13 +239,13 @@ final class SurefireBridge {
                 }
             }
         }
-        StringBuilder mout = new StringBuilder();
+        io.nop.ib.util.BoundedTailBuffer mout = new io.nop.ib.util.BoundedTailBuffer(512 * 1024); // IB-FIX-8: bounded, not an unbounded StringBuilder
         try {
             String args = SurefireReportParser.surefireFallbackArgs(module, testClasses, includesFile);
             MavenFallback fallback = new MavenFallback(engine.getRepoRoot());
-            StringBuilder merr = new StringBuilder();
+            io.nop.ib.util.BoundedTailBuffer merr = new io.nop.ib.util.BoundedTailBuffer(256 * 1024); // IB-FIX-8: bounded
             int code = fallback.delegate(args, mout, merr);
-            if (merr.length() > 0)
+            if (merr.toString().length() > 0) // IB-FIX-8: BoundedTailBuffer
                 run.warnings.add("maven delegation stderr: " + merr.toString().trim());
             run.output = mout.toString();
             run.exitCode = exitCodeFromMaven(code);
@@ -259,7 +259,7 @@ final class SurefireBridge {
             }
         }
         run.summary = SurefireReportParser.extractSummaries(mout.toString());
-        if (!json && !mout.isEmpty())
+        if (!json && !mout.toString().isEmpty()) // IB-FIX-8: BoundedTailBuffer
             err.println(mout);
         return run;
     }

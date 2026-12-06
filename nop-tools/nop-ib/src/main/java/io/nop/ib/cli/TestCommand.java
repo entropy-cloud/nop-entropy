@@ -1063,9 +1063,9 @@ public final class TestCommand {
             return null;
         io.nop.ib.compile.MavenFallback fallback =
                 new io.nop.ib.compile.MavenFallback(engine.getRepoRoot());
-        StringBuilder mout = new StringBuilder();
+        io.nop.ib.util.BoundedTailBuffer mout = new io.nop.ib.util.BoundedTailBuffer(256 * 1024); // IB-FIX-8: bounded, not an unbounded StringBuilder
         int code = fallback.delegate("-pl :" + module.getArtifactId()
-                + " test-compile -q", mout, new StringBuilder());
+                + " test-compile -q", mout, new io.nop.ib.util.BoundedTailBuffer(64 * 1024));
         if (code != 0)
             return null;
         io.nop.ib.index.UnitIndexStore unitStore = engine.getUnitStore();
@@ -1365,7 +1365,7 @@ public final class TestCommand {
             // missing classes: one test-compile retry via Maven, then re-execute ONLY missingClasses
             io.nop.ib.compile.MavenFallback fallback =
                     new io.nop.ib.compile.MavenFallback(engine.getRepoRoot());
-            StringBuilder mout = new StringBuilder();
+            io.nop.ib.util.BoundedTailBuffer mout = new io.nop.ib.util.BoundedTailBuffer(256 * 1024); // IB-FIX-8: bounded, not an unbounded StringBuilder
             // plan 2601 Phase 4 (Wave7 E1 follow-up): snapshot test-classes BEFORE
             // the Maven test-compile so the retry can prove nothing but the missing
             // classes' bytecode changed — the gate for re-executing only the missing
@@ -1373,7 +1373,7 @@ public final class TestCommand {
             // back to the full-list retry below).
             Map<String, String> testClassesBefore = snapshotTestClassHashes(engine.getRepoRoot(), module);
             int code = fallback.delegate("-pl :" + module.getArtifactId() + " test-compile -q",
-                    mout, new StringBuilder());
+                    mout, new io.nop.ib.util.BoundedTailBuffer(64 * 1024));
             if (code == 0) {
                 List<String> missing = missingClassesOf(summary);
                 boolean partialRetry = classes != null && missing != null && !missing.isEmpty()

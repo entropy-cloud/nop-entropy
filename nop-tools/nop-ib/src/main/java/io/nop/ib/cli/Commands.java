@@ -43,6 +43,12 @@ public final class Commands {
             case "index": {
                 IbModel model = engine.model();
                 int indexed = refreshUnitIndexes(engine, model);
+                // IB-FIX-10 (2026-12-06): a fresh index invalidates any pending
+                // compile-impact intent — a stale marker (crashed prior run) must
+                // not keep forcing conservative full-rebuild propagation with no
+                // escape; `model index` is the documented reset.
+                io.nop.ib.compile.IncrementalCompileExecutor.clearPendingCompileImpact(
+                        engine.getRepoRoot());
                 out.println("unit indexes rebuilt: " + indexed + " modules");
                 return EXIT_OK;
             }

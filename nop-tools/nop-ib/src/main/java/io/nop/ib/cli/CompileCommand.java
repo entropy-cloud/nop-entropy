@@ -284,8 +284,12 @@ public final class CompileCommand {
                 return Commands.EXIT_FALLBACK_REJECTED;
             }
             MavenFallback fallback = new MavenFallback(engine.getRepoRoot());
-            StringBuilder mout = new StringBuilder();
-            StringBuilder merr = new StringBuilder();
+            // IB-FIX-8 (2026-12-06): bounded tail buffers instead of unbounded
+            // StringBuilders — same exposure IB-FIX-2 closed in TestCommand: a chatty
+            // or hung delegation pumped by the daemon pump thread grew the buffer
+            // without limit and could OOM the lane thread mid-append.
+            io.nop.ib.util.BoundedTailBuffer mout = new io.nop.ib.util.BoundedTailBuffer(512 * 1024);
+            io.nop.ib.util.BoundedTailBuffer merr = new io.nop.ib.util.BoundedTailBuffer(256 * 1024);
             // 2026-11-22: an unchanged-source fallback (e.g. model-stale) with only
             // non-source paths in scope has no owning module — the old
             // owningModuleOf(changed.get(0)) crashed with exit 3; delegate a plain
@@ -317,7 +321,7 @@ public final class CompileCommand {
             // was discarded entirely — an AI seeing exit 1 with no output could
             // not self-correct (its compile error only surfaced via the mvn
             // passthrough). Always carry a tail; stderr gets priority.
-            fb.put("mvnOutputTail", outputTail(merr.length() > 0 ? merr.toString() : mout.toString()));
+            fb.put("mvnOutputTail", outputTail(!merr.toString().isEmpty() ? merr.toString() : mout.toString()));
             feedback.put("fallback", fb);
             feedback.put("ok", code == 0);
             feedback.put("timings", Map.of("totalMs", 0));
@@ -325,7 +329,7 @@ public final class CompileCommand {
                     : "delegated to Maven: exit " + code + "\n" + mout;
             out.println(line);
             log.line(line);
-            if (!merr.isEmpty())
+            if (!merr.toString().isEmpty())
                 log.line("[mvn stderr] " + merr);
             // design 12 §2.4: a successful Maven delegation made every dirty file
             // in scope clean — persist the scan-refreshed snapshot here too, or the
@@ -717,8 +721,9 @@ public final class CompileCommand {
                                        Map<String, Object> feedback, boolean json, PrintWriter out,
                                        PrintWriter err, String reason) {
         MavenFallback fallback = new MavenFallback(engine.getRepoRoot());
-        StringBuilder mout = new StringBuilder();
-        StringBuilder merr = new StringBuilder();
+        // IB-FIX-8 (2026-12-06): bounded tail buffers (see the plan-fallback block)
+        io.nop.ib.util.BoundedTailBuffer mout = new io.nop.ib.util.BoundedTailBuffer(512 * 1024);
+        io.nop.ib.util.BoundedTailBuffer merr = new io.nop.ib.util.BoundedTailBuffer(256 * 1024);
         int code = fallback.compileModules(moduleIds, mout, merr);
         logTaskFallback(feedback, reason);
         feedback.put("ok", code == 0);

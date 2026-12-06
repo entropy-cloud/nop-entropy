@@ -141,9 +141,12 @@ cat > "$DEST/bin/ib-run" <<'IBRUN'
 #   ib-run --dir /path/to/repo test --plans X    # explicit project dir
 #   ib-run model refresh
 #   ib-run status
+#   ib-run wait <jobId>                          # re-attach to a running job
 #
-# It infers projectDir from the enclosing git root, POSTs /v1/run with
-# wait=true, prints exit/fallback summary, and propagates the build exit code.
+# It infers projectDir from the enclosing git root, POSTs /v1/run, prints
+# periodic progress (job id + phase + runMs), and propagates the build exit
+# code. If the client-side wait times out the SERVER job keeps running —
+# re-attach with `ib-run wait <jobId>` (the timeout message prints both).
 set -euo pipefail
 
 PORT="${IB_PORT:-8188}"
@@ -157,7 +160,7 @@ fi
 
 if [[ $# -lt 1 ]]; then
   echo "usage: ib-run [--dir <projectDir>] <cmd> [args...]" >&2
-  echo "  cmd: status|plan|compile|test|check|model|clean|mvn|classpath" >&2
+  echo "  cmd: status|plan|compile|test|check|model|clean|mvn|classpath|wait <jobId>" >&2
   exit 3
 fi
 
@@ -190,28 +193,16 @@ if ! curl -sf "$BASE/v1/health" >/dev/null 2>&1; then
   exit 75
 fi
 
-if (( ${#ARGS[@]} > 0 )); then
-  PAYLOAD="$(CMD="$CMD" PROJECT_DIR="$PROJECT_DIR" python3 - "${ARGS[@]}" <<'PY'
-import json, os, sys
-print(json.dumps({
-    "projectDir": os.environ["PROJECT_DIR"],
-    "cmd": os.environ["CMD"],
-    "args": sys.argv[1:],
-    "wait": False,
-}))
-PY
-)"
-else
-  PAYLOAD="$(CMD="$CMD" PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
-import json, os
-print(json.dumps({
-    "projectDir": os.environ["PROJECT_DIR"],
-    "cmd": os.environ["CMD"],
-    "args": [],
-    "wait": False,
-}))
-PY
-)"
+# IB-FIX-9 (2026-12-06): `ib-run wait <jobId>` re-attaches to a job that is
+# already known to the server — the caller of a timed-out `ib-run test` (or
+# any detached submit) resumes waiting WITHOUT resubmitting the build.
+ATTACH_JID=""
+if [[ "$CMD" == "wait" ]]; then
+  ATTACH_JID="${ARGS[0]:-}"
+  if [[ -z "$ATTACH_JID" ]]; then
+    echo "usage: ib-run wait <jobId>   (job id is printed by timed-out runs and submit responses)" >&2
+    exit 3
+  fi
 fi
 
 WANT_JSON=0
@@ -221,24 +212,52 @@ if (( ${#ARGS[@]} > 0 )); then
   done
 fi
 
-HTTP="$(curl -s -X POST "$BASE/v1/run" -d "$PAYLOAD" -w "\n%{http_code}")"
-CODE="$(printf '%s' "$HTTP" | tail -1)"
-RESP="$(printf '%s' "$HTTP" | sed '$d')"
-
-# 2026-11-26 defect (E2BIG #1): the submit response can embed a full job
-# snapshot (coalesce/replay carries the payload — up to megabytes of mvn
-# output). Passing it as an ENV assignment overflows exec the same way argv
-# does (env+argv share ~1MB) — the poll loop never started and the client
-# reported "Argument list too long" while the server-side job ran fine.
-# Hand the submit response over via a temp file.
 RESP_FILE="$(mktemp "${TMPDIR:-/tmp}/ib-run-resp.XXXXXX")"
 trap 'rm -f "$RESP_FILE"' EXIT
-printf '%s' "$RESP" > "$RESP_FILE"
+
+if [[ -z "$ATTACH_JID" ]]; then
+  if (( ${#ARGS[@]} > 0 )); then
+    PAYLOAD="$(CMD="$CMD" PROJECT_DIR="$PROJECT_DIR" python3 - "${ARGS[@]}" <<'PY'
+import json, os, sys
+print(json.dumps({
+    "projectDir": os.environ["PROJECT_DIR"],
+    "cmd": os.environ["CMD"],
+    "args": sys.argv[1:],
+    "wait": False,
+}))
+PY
+)"
+  else
+    PAYLOAD="$(CMD="$CMD" PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
+import json, os
+print(json.dumps({
+    "projectDir": os.environ["PROJECT_DIR"],
+    "cmd": os.environ["CMD"],
+    "args": [],
+    "wait": False,
+}))
+PY
+)"
+  fi
+
+  HTTP="$(curl -s -X POST "$BASE/v1/run" -d "$PAYLOAD" -w "\n%{http_code}")"
+  CODE="$(printf '%s' "$HTTP" | tail -1)"
+  RESP="$(printf '%s' "$HTTP" | sed '$d')"
+
+  # 2026-11-26 defect (E2BIG #1): the submit response can embed a full job
+  # snapshot (coalesce/replay carries the payload — up to megabytes of mvn
+  # output). Passing it as an ENV assignment overflows exec the same way argv
+  # does (env+argv share ~1MB) — the poll loop never started and the client
+  # reported "Argument list too long" while the server-side job ran fine.
+  # Hand the submit response over via a temp file.
+  printf '%s' "$RESP" > "$RESP_FILE"
+fi
 
 # Submit is async; we poll so a queued agent gets explicit progress on stderr
 # ("queued: N ahead — waiting") instead of a silent blocking curl. --quiet
 # suppresses the progress channel (result summary still prints).
-FINAL="$(QUIET=$QUIET WANT_JSON=$WANT_JSON BASE="$BASE" CODE="$CODE" RESP_FILE="$RESP_FILE" python3 - <<'PY'
+FINAL="$(QUIET=$QUIET WANT_JSON=$WANT_JSON BASE="$BASE" CODE="${CODE:-0}" \
+  RESP_FILE="$RESP_FILE" ATTACH_JID="$ATTACH_JID" python3 - <<'PY'
 import json, os, subprocess, sys, time
 
 def say(msg):
@@ -246,36 +265,47 @@ def say(msg):
         print(msg, file=sys.stderr)
 
 base = os.environ["BASE"]
-with open(os.environ["RESP_FILE"], encoding="utf-8") as _f:
-    _resp_text = _f.read()
-try:
-    d = json.loads(_resp_text)
-except Exception:
-    print(_resp_text, file=sys.stderr)
-    sys.exit(3)
-if str(d.get("error") or ""):
-    print(f"error ({os.environ['CODE']}): {d['error']}", file=sys.stderr)
-    sys.exit(3)
-
-job = d.get("job") or d
-jid = job.get("id") or d.get("id")
-if not jid:
-    print(f"error: no job id in response: {d}", file=sys.stderr)
-    sys.exit(3)
+attach_jid = os.environ.get("ATTACH_JID") or ""
+if attach_jid:
+    jid = attach_jid
+    say(f"re-attaching to job {jid} (no resubmit — the server-side job keeps running)")
+else:
+    with open(os.environ["RESP_FILE"], encoding="utf-8") as _f:
+        _resp_text = _f.read()
+    try:
+        d = json.loads(_resp_text)
+    except Exception:
+        print(_resp_text, file=sys.stderr)
+        sys.exit(3)
+    if str(d.get("error") or ""):
+        print(f"error ({os.environ['CODE']}): {d['error']}", file=sys.stderr)
+        sys.exit(3)
+    job = d.get("job") or d
+    jid = job.get("id") or d.get("id")
+    if not jid:
+        print(f"error: no job id in response: {d}", file=sys.stderr)
+        sys.exit(3)
 
 last_state = None
 last_ahead = -1
 last_line = ""
 last_queued_print = 0.0
-import time as _t
+last_running_print = 0.0
 
 # Bounded wait: an unknown state or a permanently failing poll must never spin
 # forever (default 30 min; IB_RUN_TIMEOUT overrides, in seconds).
-deadline = _t.monotonic() + float(os.environ.get("IB_RUN_TIMEOUT", "1800"))
+deadline = time.monotonic() + float(os.environ.get("IB_RUN_TIMEOUT", "1800"))
 last_error_print = 0.0
 while True:
-    if _t.monotonic() > deadline:
-        print(f"error: timed out waiting for job {jid} (IB_RUN_TIMEOUT)", file=sys.stderr)
+    if time.monotonic() > deadline:
+        # IB-FIX-9 (2026-12-06): the client giving up must not dead-end the
+        # caller — the SERVER job keeps running, so print the re-attach hint.
+        print(f"error: timed out waiting for job {jid} "
+              f"(IB_RUN_TIMEOUT={os.environ.get('IB_RUN_TIMEOUT', '1800')}s) "
+              f"— the server-side job KEEPS RUNNING", file=sys.stderr)
+        print(f"hint: re-attach with: ib-run wait {jid}", file=sys.stderr)
+        print(f"hint: or poll: GET {base}/v1/job/{jid}?waitMs=60000 "
+              f"(cancel: DELETE {base}/v1/job/{jid})", file=sys.stderr)
         sys.exit(75)
     try:
         r = subprocess.run(
@@ -287,7 +317,7 @@ while True:
         out = r.stdout.decode("utf-8", errors="replace")
         d = json.loads(out)
     except Exception as e:
-        now = _t.time()
+        now = time.time()
         if now - last_error_print >= 10:
             say(f"poll failed ({type(e).__name__}: {e}); retrying — job {jid}")
             last_error_print = now
@@ -299,7 +329,7 @@ while True:
         ahead_ids = d.get("queueAheadIds") or []
         running = d.get("runningJobId") or "-"
         wait_ms = d.get("queueWaitMs", 0)
-        now = _t.time()
+        now = time.time()
         line = (f"queued: {ahead} job(s) ahead (running: {running}) — waiting, "
                 f"{wait_ms/1000:.0f}s so far | log: {d.get('logPath') or '-'} "
                 f"(poll GET {base}/v1/job/{jid}?waitMs=0)")
@@ -312,8 +342,12 @@ while True:
         phase = prog.get("phase") or prog.get("cmd") or "executing"
         run_ms = d.get("runMs", 0)
         line = f"running: {phase} ({run_ms/1000:.0f}s) | log: {d.get('logPath') or '-'}"
-        if state != last_state or line != last_line:
+        now = time.time()
+        # IB-FIX-9: throttle to one line per 10s — runMs changes every poll, so
+        # printing on every change spammed stderr every 2s without adding facts.
+        if state != last_state or line != last_line or now - last_running_print >= 10:
             say(line)
+            last_running_print = now
         last_state, last_line = state, line
     elif state in ("done", "failed", "cancelled"):
         # always emit the terminal snapshot on stdout — the caller (bash) needs
@@ -325,7 +359,13 @@ while True:
     time.sleep(2)
 
 PY
-)"
+)" || RC=$?
+RC=${RC:-0}
+if [[ "$RC" == "75" ]]; then
+  # IB-FIX-9: timed out but the job survives server-side — surface the id and
+  # the re-attach path as the command's last words, then exit 75.
+  exit 75
+fi
 
 CODE=0
 RESP="$FINAL"

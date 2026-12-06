@@ -150,7 +150,15 @@ public class NopIbMain {
                 // now equals `-pl a,b` — matching mvn's multi-flag semantics
                 plModules = plModules == null ? args[++i] : plModules + "," + args[++i];
             } else if ("--class".equals(arg) && i + 1 < args.length) {
-                explicitClasses.add(args[++i]);
+                // IB-FIX-9 (2026-12-06): `--class A,B,C` used to be treated as ONE
+                // class simple-name and failed with "cannot resolve module for test
+                // class: A,B,C". Split on commas (parity with --paths below); a
+                // whitespace form `--class A B` stays unsupported because the value
+                // is a single argv token by contract — repeated --class flags also
+                // accumulate (same semantics as repeated -pl).
+                for (String c : args[++i].split(","))
+                    if (!c.isBlank())
+                        explicitClasses.add(c.trim());
             } else if ("--affected".equals(arg)) {
                 // default selection mode; explicit for readability
             } else if ("--rerun-failed".equals(arg)) {

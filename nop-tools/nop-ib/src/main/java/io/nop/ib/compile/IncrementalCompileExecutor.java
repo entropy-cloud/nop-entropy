@@ -14,6 +14,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.concurrent.TimeUnit;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -583,8 +584,8 @@ public final class IncrementalCompileExecutor {
             }
             recordMavenIntent(module);
             outcome.recordFallback(reason);
-            StringBuilder mout = new StringBuilder();
-            StringBuilder merr = new StringBuilder();
+            io.nop.ib.util.BoundedTailBuffer mout = new io.nop.ib.util.BoundedTailBuffer(512 * 1024); // IB-FIX-8: bounded, not an unbounded StringBuilder
+            io.nop.ib.util.BoundedTailBuffer merr = new io.nop.ib.util.BoundedTailBuffer(256 * 1024);
             int code = new MavenFallback(Path.of(model.getRepoRoot()))
                     .compileModules(List.of(module.getArtifactId()), mout, merr);
             if (code == 0) {
@@ -594,7 +595,7 @@ public final class IncrementalCompileExecutor {
                 refreshMavenReactorOutputs(module);
                 return;
             }
-            String tail = (merr.length() > 0 ? merr.toString() : mout.toString());
+            String tail = (!merr.toString().isEmpty() ? merr.toString() : mout.toString()); // IB-FIX-8: BoundedTailBuffer
             tail = tail.length() > 4000 ? tail.substring(tail.length() - 4000) : tail;
             outcome.failModule(module.getArtifactId());
             diagnostics.put(module.getArtifactId(), List.of(
@@ -1099,8 +1100,8 @@ public final class IncrementalCompileExecutor {
         }
         recordMavenIntent(dep);
         outcome.recordFallback(reason);
-        StringBuilder mout = new StringBuilder();
-        StringBuilder merr = new StringBuilder();
+        io.nop.ib.util.BoundedTailBuffer mout = new io.nop.ib.util.BoundedTailBuffer(512 * 1024); // IB-FIX-8: bounded, not an unbounded StringBuilder
+        io.nop.ib.util.BoundedTailBuffer merr = new io.nop.ib.util.BoundedTailBuffer(256 * 1024);
         int code = new MavenFallback(Path.of(model.getRepoRoot()))
                 .compileModules(List.of(id), mout, merr);
         if (code == 0) {
@@ -1110,7 +1111,7 @@ public final class IncrementalCompileExecutor {
             refreshMavenReactorOutputs(dep);
             return true;
         }
-        String tail = (merr.length() > 0 ? merr.toString() : mout.toString());
+        String tail = (!merr.toString().isEmpty() ? merr.toString() : mout.toString()); // IB-FIX-8: BoundedTailBuffer
         tail = tail.length() > 4000 ? tail.substring(tail.length() - 4000) : tail;
         List<String> diags = new ArrayList<>(diagnostics.getOrDefault(id, List.of()));
         diags.add("fast-path and Maven rebuild both failed (mvn exit " + code + "):\n" + tail);
@@ -1366,6 +1367,18 @@ public final class IncrementalCompileExecutor {
         return Path.of(model.getRepoRoot()).resolve(".nop-ib").resolve("pending-compile-impact.json");
     }
 
+    /**
+     * IB-FIX-10 (2026-12-06): a pending-impact file older than this TTL is stale —
+     * discarded (clean recompute) instead of seeding a conservative propagation.
+     * Default 24h; overridable with {@code nop.ib.pendingImpactTtlMillis}.
+     */
+    static final long DEFAULT_PENDING_IMPACT_TTL_MILLIS = 24 * 60 * 60 * 1000L;
+
+    static long pendingImpactTtlMillis() {
+        long v = Long.getLong("nop.ib.pendingImpactTtlMillis", DEFAULT_PENDING_IMPACT_TTL_MILLIS);
+        return v > 0 ? v : DEFAULT_PENDING_IMPACT_TTL_MILLIS;
+    }
+
     private Set<String> readPendingModules() {
         Path file = pendingFile();
         if (Files.notExists(file))
@@ -1377,6 +1390,27 @@ public final class IncrementalCompileExecutor {
             Object value = data.get("modules");
             if (!"1".equals(String.valueOf(data.get("formatVersion"))) || !(value instanceof List<?> list))
                 throw new IllegalArgumentException("invalid pending impact format");
+            // IB-FIX-10: TTL — one crashed run used to poison all successors: the
+            // file was only cleared on success, so a stale (or even untimestamped,
+            // i.e. pre-TTL-format) entry forced conservative full-rebuild propagation
+            // forever and any propagation failure re-trusted the poisoned closure.
+            // Entries older than nop.ib.pendingImpactTtlMillis (default 24h) are
+            // DISCARDED — the next build recomputes impact from actual changes
+            // instead of inheriting a day-old intent.
+            Object ts = data.get("writtenAt");
+            long writtenAt = ts instanceof Number n ? n.longValue()
+                    : parseEpochMillis(String.valueOf(ts));
+            // writtenAt <= 0 = legacy pre-TTL format: age is unknowable, so the
+            // entry stays honored (existing pins write this shape); it is cleared
+            // on the next success and `model index`/`clean` are explicit resets.
+            if (writtenAt > 0L) {
+                long age = System.currentTimeMillis() - writtenAt;
+                if (age > pendingImpactTtlMillis()) {
+                    discardPendingFile(file, "age "
+                            + TimeUnit.MILLISECONDS.toHours(Math.max(0, age)) + "h exceeds TTL");
+                    return Set.of();
+                }
+            }
             Set<String> modules = new HashSet<>();
             for (Object item : list) {
                 if (!(item instanceof String id) || model.module(id) == null)
@@ -1398,6 +1432,26 @@ public final class IncrementalCompileExecutor {
         }
     }
 
+    /** Legacy formats carried no {@code writtenAt}; accept bare epoch-millis strings. */
+    private static long parseEpochMillis(String raw) {
+        try {
+            return Long.parseLong(raw);
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    /** IB-FIX-10: best-effort removal of a stale pending file so it cannot re-poison. */
+    private static void discardPendingFile(Path file, String reason) {
+        try {
+            Files.deleteIfExists(file);
+            System.err.println("[nop-ib] discarded stale pending-compile-impact.json ("
+                    + reason + ") — clean impact recompute");
+        } catch (IOException ignored) {
+            // unreadable/unremovable: the TTL check fires again on the next run
+        }
+    }
+
     private void writePendingModules() {
         if (pendingModules.isEmpty())
             return;
@@ -1405,6 +1459,10 @@ public final class IncrementalCompileExecutor {
         try {
             Map<String, Object> data = new java.util.LinkedHashMap<>();
             data.put("formatVersion", "1");
+            // IB-FIX-10: the TTL consumer — a crash here can no longer leave a
+            // half-trusted marker forever (write is atomic via AtomicFiles; the
+            // timestamp bounds how long any state survives a poisoned run)
+            data.put("writtenAt", System.currentTimeMillis());
             data.put("modules", new ArrayList<>(new java.util.TreeSet<>(pendingModules)));
             io.nop.ib.util.AtomicFiles.writeString(file, io.nop.ib.json.JsonOut.write(data));
         } catch (IOException e) {
