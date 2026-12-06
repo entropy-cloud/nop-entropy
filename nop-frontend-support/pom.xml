@@ -26,6 +26,8 @@
         <module>nop-web-site</module>
         <module>nop-web-site-legacy</module>
         <module>nop-web-page</module>
+        <module>nop-flux-debugger</module>
+        <module>nop-flux-test-support</module>
     </modules>
 
 </project>
