@@ -58,6 +58,24 @@ final class TestReporter {
             errors += s[2];
             skipped += s[3];
         }
+        // 2026-12-07 defect pin (coblab-tal rm27-WI1 field report): the Maven
+        // fallback (`ib test` -> MavenFallback.delegate) can fail without any
+        // parseable surefire counts — a compilation failure emits no "Tests run"
+        // summary line and no TEST-*.xml reports, and a forked-JVM crash
+        // (e.g. UnsupportedClassVersionError) can leave the parsed counts at all
+        // zeros. The reporter then printed "run=0 failed=0" on a red run and the
+        // reporting surface contradicted the exit code: agents keying on the
+        // stdout summary misread the failure as green. Rule: a failed run must
+        // never report failed=0 — when the counts cannot be attributed, report
+        // them as unknown (failed=-1 / "failed=unknown" + countsUnknown) and let
+        // the nonzero exit carry the verdict.
+        boolean countsUnknown = run.exitCode != Commands.EXIT_OK && (failed + errors) == 0;
+        if (countsUnknown) {
+            failed = -1;
+            run.warnings.add("test counts unknown: the run failed without parseable surefire "
+                    + "counts (compile failure or forked-JVM crash?); failed is reported as "
+                    + "unknown (-1), never as a fake 0");
+        }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("ok", run.exitCode == Commands.EXIT_OK);
         m.put("module", run.module);
@@ -76,6 +94,8 @@ final class TestReporter {
         m.put("failed", failed);
         m.put("errors", errors);
         m.put("skipped", skipped);
+        if (countsUnknown)
+            m.put("countsUnknown", true);
         if (run.durationMs > 0)
             m.put("durationMs", run.durationMs);
 
@@ -110,9 +130,10 @@ final class TestReporter {
         }
         if (run.exitCode == Commands.EXIT_MAVEN_TIMEOUT)
             m.put("lockTimeout", true);
+        String failedText = countsUnknown ? "unknown" : String.valueOf(failed);
         String human = json ? JsonOut.write(m)
-                : String.format("[nop-ib] %s (%s) tests: run=%d failed=%d errors=%d skipped=%d%s%s%s",
-                        run.module, run.kind, total, failed, errors, skipped,
+                : String.format("[nop-ib] %s (%s) tests: run=%d failed=%s errors=%d skipped=%d%s%s%s",
+                        run.module, run.kind, total, failedText, errors, skipped,
                         run.selectedClasses != null ? " (selected=" + run.selectedClasses.size() + ")" : " (full)",
                         run.partial ? " [partial/fail-fast]" : "",
                         run.warnings.isEmpty() ? "" : " warn=" + run.warnings);
