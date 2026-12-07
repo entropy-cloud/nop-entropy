@@ -116,6 +116,18 @@ interface DataSourceErrors extends NopMetadataArgs {
             ErrorCode.define("nop.err.metadata.datasource-test-connect-failed",
                     "DataSource test connection failed: datasourceType={datasourceType} -- {error}",
                     ARG_DATASOURCE_TYPE, ARG_ERROR);
+    /**
+     * Retired define, kept only as a compile-time constant for callers still holding it.
+     *
+     * <p>SecurityManager was removed as a supported mechanism (deprecated JDK 17+, disabled by
+     * default since JDK 24), so no production path reaches a "security check skipped" branch
+     * any more: the catch that produced this code is gone and nothing in {@code src/main}
+     * references it. The remaining reference is the invariant mirror in
+     * {@code TestSilentSwallowFormalization}, which asserts the code is well-formed.
+     */
+    @Deprecated
+    // invariant-ok: retired SecurityManager-era define; producer catch removed with
+    // SecurityManager, test-only reference keeps the constant's format pinned
     ErrorCode ERR_DATASOURCE_SECURITY_CHECK_SKIPPED =
             ErrorCode.define("nop.err.metadata.datasource-security-check-skipped",
                     "DataSource security check skipped (SecurityManager denied, per-edge accepted): {error}",
