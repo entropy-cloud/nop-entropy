@@ -43,7 +43,7 @@ public final class GitChanges {
             // stderr pipe can fill and deadlock the git child on large-repo
             // warnings; redirect to the service stderr instead of buffering
             pb.redirectError(java.lang.ProcessBuilder.Redirect.INHERIT);
-            Process process = pb.start();
+            Process process = io.nop.ib.runtime.ChildProc.startWithEofStdin(pb);
             byte[] raw;
             try (var in = process.getInputStream()) {
                 raw = in.readAllBytes();

@@ -101,7 +101,7 @@ public final class TaskRunner {
         pb.directory(moduleDir.toFile());
         pb.redirectErrorStream(false);
         pb.redirectOutput(ProcessBuilder.Redirect.DISCARD); // stdout is not part of the contract; stderr is
-        Process process = pb.start();
+        Process process = io.nop.ib.runtime.ChildProc.startWithEofStdin(pb);
         io.nop.ib.runtime.ProcessTracker.register(repoRoot, process);
         ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
         Thread errPump = new Thread(() -> {

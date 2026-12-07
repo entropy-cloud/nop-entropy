@@ -583,7 +583,7 @@ public final class ModelRefresher {
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(repoRoot.toFile());
             pb.redirectErrorStream(false);
-            process = pb.start();
+            process = io.nop.ib.runtime.ChildProc.startWithEofStdin(pb);
             // audit IB-A-015 (plan 2602): register with the ProcessTracker so a
             // service-level cancel reaches this Maven JVM and its children; the
             // timeout path kills the whole tree, not just the direct child

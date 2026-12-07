@@ -7,6 +7,7 @@ import io.nop.ib.model.IbModel;
 import io.nop.ib.model.IbModule;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -243,6 +244,9 @@ public final class JUnitForkExecutor {
         Process process = null;
         java.nio.file.Path outFile = null;
         try {
+            // IB-FIX-11b: 通道型 fork —— stdin 是 surefire 协议控制通道，父端须持写端驱动；
+            // 不得做 EOF stdin（IB-FIX-11 第一版误伤：fork 通道立收 EOF → Stream Closed）。
+            // 放弃/超时路径的兜底关闭见 finally（IB-FIX-11c）。
             process = pb.start();
             final Process fork = process; // effectively-final view for the pumps
             io.nop.ib.runtime.ProcessTracker.register(forkRoot, fork);
@@ -330,6 +334,17 @@ public final class JUnitForkExecutor {
         } finally {
             if (process != null)
                 io.nop.ib.runtime.ProcessTracker.unregister(forkRoot, process);
+            // IB-FIX-11c（2026-12-07）：放弃路径兜底——fork 仍在跑而执行线程已离开
+            // （cancel/异常/上层放弃）时，通道写端无人持有即孤儿挂起（实证：测试 JVM 在
+            // System.in.read 挂 4.5h）。关闭父端写端 = fork 通道收 EOF = 协议层正常终止；
+            // 对已退出进程是 no-op。守护重启导致 ProcessTracker 失忆的孤儿由此不再产生。
+            if (process != null && process.isAlive()) {
+                try (OutputStream stdinEof = process.getOutputStream()) {
+                    // close-only：通知 fork 控制通道 EOF
+                } catch (IOException ignored) {
+                    // fork 已自行退出
+                }
+            }
             // audit m1 (plan 2602): resultFile leaked on the watchdog-timeout and
             // exception paths (only the success path deleted it) — every fork
             // crash/timeout dropped a stray JSON in the system tmp dir

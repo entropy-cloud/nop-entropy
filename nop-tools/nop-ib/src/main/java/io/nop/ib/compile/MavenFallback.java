@@ -169,7 +169,7 @@ public final class MavenFallback {
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(repoRoot.toFile());
             pb.redirectErrorStream(true);
-            process = pb.start();
+            process = io.nop.ib.runtime.ChildProc.startWithEofStdin(pb);
             final Process proc = process;
             // plan 2588: registered while alive so a running-cancel can tree-
             // kill the delegation (mvn forks its own children)

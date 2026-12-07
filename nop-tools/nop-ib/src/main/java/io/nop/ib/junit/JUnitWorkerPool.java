@@ -404,6 +404,7 @@ public final class JUnitWorkerPool {
                 pb.directory(model.resolve(module.getBasedir())); // cwd = module basedir
                 JUnitForkExecutor.applySurefireEnvironment(pb, module);
                 pb.redirectErrorStream(false);
+                // IB-FIX-11b: 常驻 worker 同为通道型 fork；stdin 由 kill() 关闭（既有）。
                 process = pb.start();
                 // plan 2588: registered while alive so a running-cancel can
                 // tree-kill the resident worker JVM (teardown goes through
