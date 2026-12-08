@@ -212,7 +212,9 @@ public final class ServeHttp {
                 "model", "one serial lane per project (same project FIFO-queues) + "
                         + "cross-project parallelism within a global worker budget (cores/2)",
                 "capacity", "max 32 queued jobs per project lane; overflow answers HTTP 429 (new submissions "
-                + "are rejected, queued ones are NEVER dropped — waiting agents must not see their job vanish)",
+                + "are rejected, queued ones are NEVER dropped — waiting agents must not see their job vanish). "
+                + "The 429 body carries queueDepth/queueLimit (plan 2609 W5): back off, then retry "
+                + "with the SAME clientRequestId so the retry is idempotent",
                 "agentEtiquette", "a queued job's snapshot shows queueAhead/queueAheadIds/"
                         + "runningJobId — keep polling GET /v1/job/{id}?waitMs=N until terminal; "
                         + "do NOT resubmit (use clientRequestId to make retries idempotent)",
@@ -286,6 +288,11 @@ public final class ServeHttp {
         } catch (NopIbUsageException | IllegalArgumentException e) {
             reply(ex, 400, Map.of("error", String.valueOf(e)));
             return;
+        } catch (io.nop.ib.service.QueueFullException e) {
+            // plan 2609 W5: observable backpressure — depth/limit in the body
+            reply(ex, 429, Map.of("error", String.valueOf(e),
+                    "queueDepth", e.getQueueDepth(), "queueLimit", e.getQueueLimit()));
+            return;
         } catch (IllegalStateException e) {
             reply(ex, 429, Map.of("error", String.valueOf(e)));
             return;
@@ -340,6 +347,11 @@ public final class ServeHttp {
             job = core.submit(projectDir, cmd, args, wait, clientRequestId);
         } catch (NopIbUsageException | IllegalArgumentException e) {
             replyAndClose(ex, 400, Map.of("error", String.valueOf(e)));
+            return;
+        } catch (io.nop.ib.service.QueueFullException e) {
+            // plan 2609 W5: observable backpressure — depth/limit in the body
+            replyAndClose(ex, 429, Map.of("error", String.valueOf(e),
+                    "queueDepth", e.getQueueDepth(), "queueLimit", e.getQueueLimit()));
             return;
         } catch (IllegalStateException e) {
             replyAndClose(ex, 429, Map.of("error", String.valueOf(e)));

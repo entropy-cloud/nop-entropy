@@ -145,7 +145,7 @@ final class SurefireBridge {
         if (widenedSelectors.size() <= 1)
             return;
         MavenFallback batchFallback = new MavenFallback(engine.getRepoRoot(),
-                Duration.ofMinutes(Long.getLong("nop.ib.maven.batchTimeout", 30)));
+                io.nop.ib.runtime.IbTimeouts.mavenBatchTimeout());
         io.nop.ib.util.BoundedTailBuffer bmout = new io.nop.ib.util.BoundedTailBuffer(512 * 1024);
         io.nop.ib.util.BoundedTailBuffer bmerr = new io.nop.ib.util.BoundedTailBuffer(256 * 1024);
         int bcode = batchFallback.delegate("-pl " + String.join(",", widenedSelectors)

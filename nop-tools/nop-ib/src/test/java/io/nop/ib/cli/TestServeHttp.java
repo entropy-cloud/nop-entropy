@@ -92,7 +92,7 @@ class TestServeHttp {
     @Test
     void syncRunReturnsCliIsomorphicPayload() throws Exception {
         HttpResponse<String> res = post("/v1/run",
-                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":true}");
+                "{\"projectDir\":\"" + jsonDir() + "\",\"cmd\":\"status\",\"wait\":true}");
         assertEquals(200, res.statusCode());
         Map<String, Object> body = io.nop.ib.json.JsonIn.readAsMap(res.body());
         assertEquals(0, ((Number) body.get("exit")).intValue(), "status job exits OK");
@@ -124,7 +124,7 @@ class TestServeHttp {
     @Test
     void asyncJobLifecycleObservable() throws Exception {
         HttpResponse<String> res = post("/v1/run",
-                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":false}");
+                "{\"projectDir\":\"" + jsonDir() + "\",\"cmd\":\"status\",\"wait\":false}");
         assertEquals(200, res.statusCode());
         Map<String, Object> body = io.nop.ib.json.JsonIn.readAsMap(res.body());
         String id = (String) body.get("id");
@@ -177,7 +177,7 @@ class TestServeHttp {
     @SuppressWarnings("unchecked")
     void jobsEndpointReturnsSummariesWithLimit() throws Exception {
         // ensure at least one finished job exists (earlier tests submitted some)
-        post("/v1/run", "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":true}");
+        post("/v1/run", "{\"projectDir\":\"" + jsonDir() + "\",\"cmd\":\"status\",\"wait\":true}");
         HttpResponse<String> res = get("/v1/jobs");
         assertEquals(200, res.statusCode());
         Map<String, Object> body = io.nop.ib.json.JsonIn.readAsMap(res.body());
@@ -234,7 +234,7 @@ class TestServeHttp {
     void queueEndpointExposesLaneDepthAndRunningCmd() throws Exception {
         // ensure the fixture lane exists even when this test method runs standalone
         HttpResponse<String> seed = post("/v1/run",
-                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"args\":[],\"wait\":true}");
+                "{\"projectDir\":\"" + jsonDir() + "\",\"cmd\":\"status\",\"args\":[],\"wait\":true}");
         assertEquals(200, seed.statusCode());
         HttpResponse<String> res = get("/v1/queue");
         assertEquals(200, res.statusCode());
@@ -286,7 +286,7 @@ class TestServeHttp {
             HttpResponse<String> head = HTTP.send(HttpRequest.newBuilder(
                             URI.create("http://127.0.0.1:" + localPort + "/v1/run"))
                     .POST(HttpRequest.BodyPublishers.ofString(
-                            "{\"projectDir\":\"" + isolatedRepo + "\",\"cmd\":\"status\",\"args\":[\"head\"],\"wait\":false}"))
+                            "{\"projectDir\":\"" + jsonDirOf(isolatedRepo) + "\",\"cmd\":\"status\",\"args\":[\"head\"],\"wait\":false}"))
                     .build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, head.statusCode());
             assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS));
@@ -295,7 +295,7 @@ class TestServeHttp {
             HttpResponse<String> q1 = HTTP.send(HttpRequest.newBuilder(
                             URI.create("http://127.0.0.1:" + localPort + "/v1/run"))
                     .POST(HttpRequest.BodyPublishers.ofString(
-                            "{\"projectDir\":\"" + isolatedRepo + "\",\"cmd\":\"status\",\"args\":[\"q-cancel\"],\"wait\":false}"))
+                            "{\"projectDir\":\"" + jsonDirOf(isolatedRepo) + "\",\"cmd\":\"status\",\"args\":[\"q-cancel\"],\"wait\":false}"))
                     .build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, q1.statusCode());
             String cancelId = String.valueOf(io.nop.ib.json.JsonIn.readAsMap(q1.body()).get("id"));
@@ -305,21 +305,38 @@ class TestServeHttp {
             assertEquals(200, del.statusCode(), "DELETE on QUEUED job must return 200: " + del.body());
 
             // 2. Fill the remaining lane capacity (MAX_QUEUE=32) and verify overflow -> HTTP 429
-            int status429 = 0;
+            //    with observable queueDepth/queueLimit in the body (plan 2609 W5)
+            Map<String, Object> body429 = null;
             for (int i = 0; i < 40; i++) {
                 HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(
                                 URI.create("http://127.0.0.1:" + localPort + "/v1/run"))
                         .POST(HttpRequest.BodyPublishers.ofString(
-                                "{\"projectDir\":\"" + isolatedRepo + "\",\"cmd\":\"status\",\"args\":[\"fill-" + i + "\"],\"wait\":false}"))
+                                "{\"projectDir\":\"" + jsonDirOf(isolatedRepo) + "\",\"cmd\":\"status\",\"args\":[\"fill-" + i + "\"],\"wait\":false}"))
                         .build(), HttpResponse.BodyHandlers.ofString());
                 if (r.statusCode() == 429) {
-                    status429 = 429;
+                    body429 = io.nop.ib.json.JsonIn.readAsMap(r.body());
                     break;
                 }
             }
-            assertEquals(429, status429, "exceeding per-project MAX_QUEUE must return HTTP 429");
+            assertNotNull(body429, "exceeding per-project MAX_QUEUE must return HTTP 429");
+            assertTrue(((Number) body429.get("queueLimit")).intValue() == 32,
+                    "429 body must carry queueLimit: " + body429);
+            assertTrue(((Number) body429.get("queueDepth")).intValue() >= 0,
+                    "429 body must carry live queueDepth: " + body429);
+            assertTrue(String.valueOf(body429.get("error")).contains("queue full"),
+                    "429 error must describe queue-full: " + body429);
         } finally {
             release.countDown();
         }
     }
+
+    /** Windows paths contain backslashes — illegal JSON escapes. Normalize to '/'. */
+    private static String jsonDir() {
+        return jsonDirOf(repo);
+    }
+
+    private static String jsonDirOf(Path p) {
+        return p.toString().replace('\\', '/');
+    }
+
 }

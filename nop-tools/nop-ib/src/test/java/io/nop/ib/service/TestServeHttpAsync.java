@@ -35,6 +35,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @org.junit.jupiter.api.Timeout(value = 60, unit = java.util.concurrent.TimeUnit.SECONDS)
 class TestServeHttpAsync {
 
+    /** Windows backslashes are illegal JSON escapes — normalize to '/'. */
+    private static String jrepo() {
+        return repo.toString().replace('\\', '/');
+    }
+
+
     private static Path repo;
     private static ServiceCore core;
     private static int port;
@@ -125,18 +131,18 @@ class TestServeHttpAsync {
         String id;
         try {
             HttpResponse<String> head = post("/v1/run",
-                    "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":false,\"clientRequestId\":\"lp-head\"}");
+                    "{\"projectDir\":\"" + jrepo() + "\",\"cmd\":\"status\",\"wait\":false,\"clientRequestId\":\"lp-head\"}");
             assertEquals(200, head.statusCode());
             long t0 = System.currentTimeMillis();
             HttpResponse<String> res = post("/v1/run",
-                    "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":false,\"clientRequestId\":\"lp-1\"}");
+                    "{\"projectDir\":\"" + jrepo() + "\",\"cmd\":\"status\",\"wait\":false,\"clientRequestId\":\"lp-1\"}");
             assertTrue(System.currentTimeMillis() - t0 < 1000, "async submit returns in <1s");
             assertEquals(200, res.statusCode());
             Map<String, Object> body = io.nop.ib.json.JsonIn.readAsMap(res.body());
             id = (String) body.get("id");
             assertNotNull(id);
             HttpResponse<String> res2 = post("/v1/run",
-                    "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"args\":[\"--json\"],\"wait\":false,\"clientRequestId\":\"lp-2\"}");
+                    "{\"projectDir\":\"" + jrepo() + "\",\"cmd\":\"status\",\"args\":[\"--json\"],\"wait\":false,\"clientRequestId\":\"lp-2\"}");
             String id2 = (String) io.nop.ib.json.JsonIn.readAsMap(res2.body()).get("id");
 
             long pollStart = System.currentTimeMillis();
@@ -166,7 +172,7 @@ class TestServeHttpAsync {
         assertNotNull(done.get("payload"), "terminal payload retrievable after disconnect+poll");
         // idempotency across the HTTP surface
         HttpResponse<String> again = post("/v1/run",
-                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":false,\"clientRequestId\":\"lp-1\"}");
+                "{\"projectDir\":\"" + jrepo() + "\",\"cmd\":\"status\",\"wait\":false,\"clientRequestId\":\"lp-1\"}");
         Map<String, Object> replay = io.nop.ib.json.JsonIn.readAsMap(again.body());
         assertEquals(id, replay.get("id"), "same clientRequestId returns the same job id");
         assertEquals(true, replay.get("replayed"));
@@ -177,7 +183,7 @@ class TestServeHttpAsync {
     void jobLogReachableViaLogTail() throws Exception {
         holdLane(false); // self-sufficient: jobs must be able to finish
         HttpResponse<String> res = post("/v1/run",
-                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"wait\":true}");
+                "{\"projectDir\":\"" + jrepo() + "\",\"cmd\":\"status\",\"wait\":true}");
         assertEquals(200, res.statusCode());
         Map<String, Object> body = io.nop.ib.json.JsonIn.readAsMap(res.body());
         String id = (String) body.get("id");
@@ -207,7 +213,7 @@ class TestServeHttpAsync {
                 Thread t = new Thread(() -> {
                     try {
                         HttpResponse<String> r = post("/v1/run",
-                                "{\"projectDir\":\"" + repo + "\",\"cmd\":\"status\",\"args\":[\"--sat-" + n + "\"],\"wait\":false,"
+                                "{\"projectDir\":\"" + jrepo() + "\",\"cmd\":\"status\",\"args\":[\"--sat-" + n + "\"],\"wait\":false,"
                                         + "\"clientRequestId\":\"sat-" + n + "\"}");
                         String id = String.valueOf(io.nop.ib.json.JsonIn.readAsMap(r.body()).get("id"));
                         get("/v1/job/" + id + "?waitMs=3000");

@@ -680,7 +680,7 @@ public final class JUnitWorkerPool {
     private volatile JUnitForkExecutor rerunExecutor;
 
     private static java.time.Duration defaultForkTimeout() {
-        return java.time.Duration.ofSeconds(Long.getLong("nop.ib.forkTimeoutSeconds", 300));
+        return io.nop.ib.runtime.IbTimeouts.forkTimeout();
     }
 
     /** worker must say hello within this window or spawn fails (crash at boot) */

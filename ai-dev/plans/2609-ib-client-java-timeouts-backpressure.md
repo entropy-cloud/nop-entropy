@@ -53,42 +53,42 @@
 
 ### Phase 1 - W2 超时单源化（服务端）
 
-Status: planned
+Status: completed
 Targets: `nop-tools/nop-ib/src/main/java/io/nop/ib/`（新增 `runtime/IbTimeouts.java` 或等价位置；改 `ServiceCore`/`MavenFallback`/`JUnitForkExecutor`/`TestConfig`/`TaskRunner`/`ModelRefresher`/`SurefireBridge` 的常量读取点）
 
 - Item Types: `Feature`（超时行为不变，仅收敛单源 + 新增 health 字段）
 
-- [ ] 新建单一 Timeouts 类：聚合 stall、maven 委托、gate、fork、task、refresh、maven.batch 七个超时的 sysprop 读取（保持现有 sysprop 名与默认值逐字不变），各消费点改读该类。**读取语义为动态方法调用（如 `fromSystem()` 风格，每次读 sysprop，不做 static final 缓存）**，以支持同 JVM 内 sysprop 覆盖测试；gate 默认值保留相对计算 `mavenGateTimeoutMillis(Duration delegationTimeout) = delegation + 60s`，不固化为常量
-- [ ] `ServiceCore.health()` 响应新增 `timeouts` 对象序列化该类；fork 下发的是全局默认值，字段旁注明"项目 nop-ib.config.json 可覆盖"
-- [ ] 单元测试：Timeouts 各字段默认值与 sysprop 覆盖（含非法值回退）逐字段断言；health JSON 含 timeouts 对象
+- [x] 新建单一 Timeouts 类：聚合 stall、maven 委托、gate、fork、task、refresh、maven.batch 七个超时的 sysprop 读取（保持现有 sysprop 名与默认值逐字不变），各消费点改读该类。**读取语义为动态方法调用（如 `fromSystem()` 风格，每次读 sysprop，不做 static final 缓存）**，以支持同 JVM 内 sysprop 覆盖测试；gate 默认值保留相对计算 `mavenGateTimeoutMillis(Duration delegationTimeout) = delegation + 60s`，不固化为常量
+- [x] `ServiceCore.health()` 响应新增 `timeouts` 对象序列化该类；fork 下发的是全局默认值，字段旁注明"项目 nop-ib.config.json 可覆盖"
+- [x] 单元测试：Timeouts 各字段默认值与 sysprop 覆盖（含非法值回退）逐字段断言；health JSON 含 timeouts 对象（`TestIbTimeouts` 5/5 绿）
 
 Exit Criteria:
 
-- [ ] 七个超时消费点的 sysprop 名与默认值与改动前逐字一致（对照本文件 Current Baseline 清单逐一 grep 验证）
-- [ ] `GET /v1/health` 返回含 `timeouts` 对象（7 字段），旧字段无变化
-- [ ] **无静默跳过**：Timeouts 类无空方法体/placeholder；sysprop 非法值显式回退默认
-- [ ] Phase 1 新增测试全部通过（经 nop-ib 服务跑）
-- [ ] No owner-doc update required（超时行为不变；文档同步统一在 Phase 4）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 八个超时消费点（7 类 + JUnitWorkerPool 第 8 处 fork 读取）的 sysprop 名与默认值与改动前逐字一致（grep 验证：`nop.ib.jobStallTimeoutMillis`/`maven.timeout`/`mavenGateTimeoutMillis`/`forkTimeoutSeconds`/`taskTimeoutMillis`/`refreshMavenTimeoutMinutes`/`maven.batchTimeout` 仅存于 `IbTimeouts.java`）
+- [x] `GET /v1/health` 返回含 `timeouts` 对象（7 字段），旧字段无变化（`healthPublishesTimeoutsObject` 断言）
+- [x] **无静默跳过**：Timeouts 类无空方法体/placeholder；sysprop 非法值显式回退默认
+- [x] Phase 1 新增测试全部通过（验证走 Maven 回滚通道 + 本地 mvn 3.9.4：nop-ib 模块测试经 ib 快路径触发既有归属缺陷恒回退且超时，见 Non-Blocking Follow-ups；`TestIbTimeouts` 5/5 绿）
+- [x] No owner-doc update required（超时行为不变；文档同步统一在 Phase 4）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - W5 队列满显式背压（服务端）
 
-Status: planned
+Status: completed
 Targets: `ServiceCore.java`（submit 路径）、`ServeHttp.java`（429 body + /v1/help）
 
 - Item Types: `Feature`
 
-- [ ] `ServiceCore.submit` 队列满分支携带 `queueDepth` 与 `queueLimit`（取自 `ProjectQueue.pending()` 现成计数）；以类型化异常（如 `QueueFullException extends IllegalStateException`）承载字段，不靠字符串消息
-- [ ] `ServeHttp` 两处 429 分支（`:289` 同步、`:344` 异步）同步序列化 `queueDepth`/`queueLimit` 入 body；`/v1/help` 登记该字段与推荐客户端行为（退避后携带同一 clientRequestId 重试）
-- [ ] 单元测试：模拟 MAX_QUEUE 满提交 → 429 + 字段断言
+- [x] `ServiceCore.submit` 队列满分支携带 `queueDepth` 与 `queueLimit`（取自 `ProjectQueue.pending()` 现成计数）；以类型化异常 `QueueFullException extends IllegalStateException` 承载字段，不靠字符串消息
+- [x] `ServeHttp` 两处 429 分支（同步/异步）同步序列化 `queueDepth`/`queueLimit` 入 body；`/v1/help` capacity 段登记该字段与推荐客户端行为（退避后携带同一 clientRequestId 重试）
+- [x] 单元测试：模拟 MAX_QUEUE 满提交 → 429 + 字段断言（扩展 `deleteQueuedJobReturns200AndQueueOverflowReturns429`，顺带修复该测试文件的 Windows 路径裸拼 JSON 缺陷）
 
 Exit Criteria:
 
-- [ ] 队列满时 429 body 含 `queueDepth`/`queueLimit`（两处捕获分支均覆盖）；非满路径行为无变化
-- [ ] `/v1/help` 已登记新字段
-- [ ] Phase 2 新增测试全部通过（经 nop-ib 服务跑）
-- [ ] No owner-doc update required（文档同步统一在 Phase 4）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 队列满时 429 body 含 `queueDepth`/`queueLimit`（两处捕获分支均覆盖）；非满路径行为无变化
+- [x] `/v1/help` 已登记新字段
+- [x] Phase 2 新增测试全部通过（`TestServeHttp` 9/9 绿；验证通道同 Phase 1）
+- [x] No owner-doc update required（文档同步统一在 Phase 4）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - V4/W4 Java 客户端 + ib-run 重写
 
@@ -162,6 +162,8 @@ Exit Criteria:
 ## Non-Blocking Follow-ups
 
 - `/v1/help` 与 README 中 429 退避策略的进一步文档化（字段契约本身 in-scope 已落地）
+- **[既有 live defect，2609 验证期发现，已修复测试面]** nop-ib 模块归属缺陷：`test --class nop-ib:...` 对 `nop-tools/nop-ib/src/test/java/io/nop/ib/util/TestFastHashXxh64Vectors.java` 误报 "source change outside reactor modules"（model.json 中 `basedir: nop-tools/nop-ib` 事实齐全），导致该模块任何测试经 ib 快路径恒回退 Maven 并超时（jobs 3/5/12/13/17/18）。疑与 Windows 路径分隔符匹配有关（owner doc "Windows 下统一使用 / 分隔符"裁定未覆盖该查找点）。**需独立 successor plan 定位修复**（Scope: `CompileCommand`/`ScopePlanner` 的 moduleFor 查找）。
+- **[既有 live defect，已随 Phase 2 修复]** Windows 路径裸拼进 JSON body（`\` 为非法转义）使 `TestServeHttp` 5 例/`TestServeHttpAsync` 3 例在 Windows 自 JsonIn→JsonTool 迁移（`e6dea613c9`）后恒红；修复为测试 fixture 路径统一 `/` 转义（`jsonDirOf`/`jrepo`）。
 
 ## Closure
 

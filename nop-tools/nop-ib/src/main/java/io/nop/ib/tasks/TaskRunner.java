@@ -29,9 +29,8 @@ import java.util.concurrent.TimeUnit;
  * (IB-T6).
  */
 public final class TaskRunner {
-    /** task watchdog (design 08 §三); generous default, sysprop overridable */
-    private static final Duration DEFAULT_TIMEOUT = Duration.ofMillis(
-            Long.getLong("nop.ib.taskTimeoutMillis", 300_000));
+    /** task watchdog (design 08 §三); generous default, sysprop overridable (plan 2609 W2: read via IbTimeouts) */
+    private static final Duration DEFAULT_TIMEOUT = io.nop.ib.runtime.IbTimeouts.taskTimeout();
     private static final int MAX_STDERR_BYTES = 256 * 1024;
 
     private final IbModel model;

@@ -61,8 +61,8 @@ public final class MavenFallback {
         // 2026-11-20 governance: 60min default let a lock-starved delegation hold a
         // service lane unobservably for an hour (nop-rg-vector E2E observation).
         // 10min default, overridable via nop.ib.maven.timeout (minutes).
-        this(repoRoot, Duration.ofMinutes(
-                Long.getLong("nop.ib.maven.timeout", 10)));
+        // plan 2609 W2: sysprop read centralized in IbTimeouts.
+        this(repoRoot, io.nop.ib.runtime.IbTimeouts.mavenDelegationTimeout());
     }
 
     public MavenFallback(Path repoRoot, Duration timeout) {
@@ -100,8 +100,7 @@ public final class MavenFallback {
      */
     private void acquireGate(String mavenArgs, Appendable err)
             throws IOException, InterruptedException {
-        long gateTimeoutMs = Long.getLong("nop.ib.mavenGateTimeoutMillis",
-                timeout.toMillis() + 60_000L);
+        long gateTimeoutMs = io.nop.ib.runtime.IbTimeouts.mavenGateTimeoutMillis(timeout);
         long deadlineNanos = System.nanoTime()
                 + TimeUnit.MILLISECONDS.toNanos(Math.max(1_000L, gateTimeoutMs));
         long lastProgress = 0L;

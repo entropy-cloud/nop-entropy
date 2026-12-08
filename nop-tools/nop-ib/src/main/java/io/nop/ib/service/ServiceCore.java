@@ -54,7 +54,8 @@ public final class ServiceCore {
      * and the server declaring the job dead agree. Deliberately generous: a healthy
      * Maven module build writes progress far more often than this.
      */
-    public static final long DEFAULT_JOB_STALL_TIMEOUT_MILLIS = 30 * 60 * 1000L;
+    public static final long DEFAULT_JOB_STALL_TIMEOUT_MILLIS =
+            io.nop.ib.runtime.IbTimeouts.DEFAULT_JOB_STALL_TIMEOUT_MILLIS;
     public static final Set<String> ALLOWED_CMDS =
             Set.of("status", "plan", "explain", "compile", "test", "check", "model", "clean",
                     // wave 11 item 2: whitelisted real-Maven passthrough —
@@ -175,8 +176,7 @@ public final class ServiceCore {
     }
 
     private static long jobStallTimeoutFromSystem() {
-        long v = Long.getLong("nop.ib.jobStallTimeoutMillis", DEFAULT_JOB_STALL_TIMEOUT_MILLIS);
-        return v > 0 ? v : DEFAULT_JOB_STALL_TIMEOUT_MILLIS;
+        return io.nop.ib.runtime.IbTimeouts.jobStallTimeoutMillis();
     }
 
     /**
@@ -297,8 +297,9 @@ public final class ServiceCore {
             if (!accepted) {
                 ProgressRegistry.unwatch(job.repoRoot, job);
                 registry.cancel(job, false); // never-executed job: no history pollution
-                throw new IllegalStateException("queue full for project " + projectDir
-                        + " (limit " + ProjectQueue.MAX_QUEUE + ")");
+                // plan 2609 W5: typed rejection carries live lane depth for the 429 body
+                throw new QueueFullException(projectDir, queue.pending(root),
+                        ProjectQueue.MAX_QUEUE);
             }
             registry.prune();
             return job;
@@ -881,6 +882,8 @@ public final class ServiceCore {
         if (load >= 0)
             resources.put("systemLoadAverage", load);
         m.put("resources", resources);
+        // plan 2609 W2: single-source timeouts, published for the ib-run client
+        m.put("timeouts", io.nop.ib.runtime.IbTimeouts.toMap());
         // per-lane live facts (root / runningCmd / runningJobId / depth / pending)
         m.put("lanes", lanes);
         return m;

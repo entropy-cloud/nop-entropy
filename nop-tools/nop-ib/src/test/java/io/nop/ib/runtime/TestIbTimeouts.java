@@ -1,0 +1,101 @@
+package io.nop.ib.runtime;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Plan 2609 W2 pins: the IbTimeouts single source keeps every sysprop name and
+ * default byte-identical to the pre-refactor inline reads, supports same-JVM
+ * sysprop overrides (dynamic reads, no static-final caching), falls back to the
+ * default on invalid values, and is published via {@code ServiceCore.health()}.
+ */
+class TestIbTimeouts {
+
+    private static final String[] ALL_PROPS = {
+            "nop.ib.jobStallTimeoutMillis", "nop.ib.maven.timeout",
+            "nop.ib.mavenGateTimeoutMillis", "nop.ib.forkTimeoutSeconds",
+            "nop.ib.taskTimeoutMillis", "nop.ib.refreshMavenTimeoutMinutes",
+            "nop.ib.maven.batchTimeout"
+    };
+
+    @AfterEach
+    void clearProps() {
+        for (String p : ALL_PROPS)
+            System.clearProperty(p);
+    }
+
+    @Test
+    void defaultsMatchPreRefactorInlineValues() {
+        assertEquals(Duration.ofMinutes(10), IbTimeouts.mavenDelegationTimeout());
+        assertEquals(Duration.ofSeconds(300), IbTimeouts.forkTimeout());
+        assertEquals(Duration.ofMillis(300_000), IbTimeouts.taskTimeout());
+        assertEquals(Duration.ofMinutes(30), IbTimeouts.refreshMavenTimeout());
+        assertEquals(Duration.ofMinutes(30), IbTimeouts.mavenBatchTimeout());
+        assertEquals(30 * 60 * 1000L, IbTimeouts.jobStallTimeoutMillis());
+        // gate default is RELATIVE: delegation + 60s slack
+        assertEquals(Duration.ofMinutes(10).toMillis() + 60_000L,
+                IbTimeouts.mavenGateTimeoutMillis(Duration.ofMinutes(10)));
+    }
+
+    @Test
+    void syspropOverridesApplyDynamically() {
+        System.setProperty("nop.ib.maven.timeout", "3");
+        assertEquals(Duration.ofMinutes(3), IbTimeouts.mavenDelegationTimeout());
+        System.setProperty("nop.ib.forkTimeoutSeconds", "7");
+        assertEquals(Duration.ofSeconds(7), IbTimeouts.forkTimeout());
+        System.setProperty("nop.ib.jobStallTimeoutMillis", "12345");
+        assertEquals(12345L, IbTimeouts.jobStallTimeoutMillis());
+        System.setProperty("nop.ib.mavenGateTimeoutMillis", "999");
+        assertEquals(999L, IbTimeouts.mavenGateTimeoutMillis(Duration.ofMinutes(10)));
+    }
+
+    @Test
+    void invalidValuesFallBackToDefaults() {
+        System.setProperty("nop.ib.jobStallTimeoutMillis", "0");
+        assertEquals(IbTimeouts.DEFAULT_JOB_STALL_TIMEOUT_MILLIS,
+                IbTimeouts.jobStallTimeoutMillis());
+        System.setProperty("nop.ib.jobStallTimeoutMillis", "-5");
+        assertEquals(IbTimeouts.DEFAULT_JOB_STALL_TIMEOUT_MILLIS,
+                IbTimeouts.jobStallTimeoutMillis());
+        // non-numeric sysprop: Long.getLong returns null → default
+        System.setProperty("nop.ib.maven.timeout", "not-a-number");
+        assertEquals(Duration.ofMinutes(10), IbTimeouts.mavenDelegationTimeout());
+    }
+
+    @Test
+    void toMapExposesAllSevenTimeouts() {
+        Map<String, Object> m = IbTimeouts.toMap();
+        assertEquals(7, m.size());
+        assertEquals(IbTimeouts.jobStallTimeoutMillis(), m.get("jobStallTimeoutMillis"));
+        assertEquals(IbTimeouts.mavenDelegationTimeout().toMillis(),
+                m.get("mavenDelegationTimeoutMillis"));
+        assertEquals(IbTimeouts.mavenGateTimeoutMillis(IbTimeouts.mavenDelegationTimeout()),
+                m.get("mavenGateTimeoutMillis"));
+        assertEquals(IbTimeouts.forkTimeout().toMillis(), m.get("forkTimeoutMillis"));
+        assertEquals(IbTimeouts.taskTimeout().toMillis(), m.get("taskTimeoutMillis"));
+        assertEquals(IbTimeouts.refreshMavenTimeout().toMillis(),
+                m.get("refreshMavenTimeoutMillis"));
+        assertEquals(IbTimeouts.mavenBatchTimeout().toMillis(),
+                m.get("mavenBatchTimeoutMillis"));
+    }
+
+    @Test
+    void healthPublishesTimeoutsObject() throws Exception {
+        java.nio.file.Path repo = java.nio.file.Files.createTempDirectory("ib-tmo");
+        java.nio.file.Files.createDirectories(repo.resolve(".nop-ib"));
+        io.nop.ib.service.ServiceCore core =
+                new io.nop.ib.service.ServiceCore(2, (args, engine, root, out, err, budget) -> 0);
+        Object timeouts = core.health().get("timeouts");
+        assertNotNull(timeouts, "health must publish the timeouts object (plan 2609 W2)");
+        assertEquals(7, ((Map<?, ?>) timeouts).size());
+        assertTrue(((Map<?, ?>) timeouts).containsKey("forkTimeoutMillis"));
+    }
+}

@@ -54,7 +54,7 @@ final class TestConfig {
         int batchSize = Integer.getInteger("nop.ib.rerunBatchSize", 0);
         boolean useSingleFork = false;
         int workerBudgetCap = Integer.MAX_VALUE;
-        long forkTimeoutMs = Long.getLong("nop.ib.forkTimeoutSeconds", 300) * 1000L;
+        long forkTimeoutMs = io.nop.ib.runtime.IbTimeouts.forkTimeout().toMillis();
         int workerMaxClasses = DEFAULT_WORKER_MAX_CLASSES;
         String moduleRerunMode = DEFAULT_MODULE_RERUN_MODE;
         List<String> warnings = new ArrayList<>();

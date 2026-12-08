@@ -79,8 +79,7 @@ public final class ModelRefresher {
         // chunk retry times out too — refresh "succeeds" with ~175 poisoned
         // modules and the whole reactor drops to Maven fallback. Configurable
         // and raised: nop.ib.refreshMavenTimeoutMinutes (default 30).
-        this(repoRoot, Duration.ofMinutes(
-                Long.getLong("nop.ib.refreshMavenTimeoutMinutes", 30)));
+        this(repoRoot, io.nop.ib.runtime.IbTimeouts.refreshMavenTimeout());
     }
 
     public ModelRefresher(Path repoRoot, Duration timeout) {
