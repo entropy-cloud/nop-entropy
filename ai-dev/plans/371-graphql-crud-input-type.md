@@ -153,4 +153,4 @@ Closure Audit Evidence:
 
 Follow-up:
 
-- nop-biz 全量测试存在测试间状态污染（biz-object-cache 重复注册、datasource 配置缺失），单独运行可复现为绿；与本计划无关，建议后续单独治理。
+- ~~nop-biz 全量测试存在测试间状态污染~~ 已修复：`BizObjectManager.init` 的全局 cache 注册改为幂等（同一实例重复 init 跳过，同名不同实例仍 fail-fast）；`TestNoServicePublish` 关闭 `autoRegisterGlobalCache`；`TestDynamicCrudBizModel` / `TestEntityGraphQLInputTypeBuilder` 补 `@NopTestConfig(localDb=true)`。nop-biz 151/151、nop-graphql-core 209/209 全绿。
