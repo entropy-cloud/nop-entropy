@@ -1,9 +1,9 @@
 # nop-ib 提升百倍速度与稳定性：结构性改进点分析
 
-> Status: open
+> Status: resolved
 > Date: 2026-12-08
 > Scope: `nop-tools/nop-ib`（服务架构 / 编译管线 / 测试执行 / 缓存 / Maven 回退）
-> Conclusion: （open）"快 100 倍"只在热路径上可实现（noop 0.8s→<0.1s、check 4.5s→<0.5s、model refresh 分钟级→秒级、缓存命中路径→毫秒级）；瓶颈不在 javac 本身，而在**每轮重扫/重算的 O(全仓) 固定成本、串行 lane、进程 spawn 风暴、ib-run 2s 轮询**。"稳 100 倍"的方向是**状态持久化、事件驱动变更检测、单源超时常量、可移植客户端**。
+> Conclusion: 已裁定并部分落地。近期共识项 W2（超时单源化）/ V4+W4（ib-run sh+Java 客户端）/ W5（队列 429 背压可观测）已由 plan 2609 落地（`ai-dev/plans/2609-ib-client-java-timeouts-backpressure.md`）；V1/V2/V3/V5/V6/W1/W3/W6/W7 按推荐路线另立 successor。瓶颈判断不变：**每轮重扫/重算的 O(全仓) 固定成本、串行 lane、进程 spawn 风暴、客户端固定延迟**；稳定方向：状态持久化、事件驱动变更检测、单源超时常量、可移植客户端。
 
 ## Context
 

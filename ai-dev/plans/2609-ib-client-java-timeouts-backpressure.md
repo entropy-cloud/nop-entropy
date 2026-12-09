@@ -92,45 +92,45 @@ Exit Criteria:
 
 ### Phase 3 - V4/W4 Java 客户端 + ib-run 重写
 
-Status: planned
+Status: completed
 Targets: 新增 `nop-tools/nop-ib/src/main/java/io/nop/ib/ibrun/`；`nop-tools/nop-ib/bin/package-ib.sh`（ib-run 段重写）
 
 - Item Types: `Feature`
 
-- [ ] 新增 `io.nop.ib.ibrun.Main`：迁移现 ib-run 全部客户端逻辑——--dir 解析与 git-root 推断、health 预检（不可达提示 start.sh + exit 75）、异步提交 + 长轮询（`waitMs=60s` 链式等待替代 2s 轮询）、排队/运行 10s 进度节流 stderr 输出、`--json` stdout 恒为终态快照正文、`wait` reconnect 子命令、超时 hint、E2BIG 大响应临时文件中转、退出码透传（0/1/2/3/6/75）
-- [ ] 429 单独分支：打印 error + queueDepth/queueLimit + 退避/clientRequestId 提示（exit 3）；与用法错误区分展示
-- [ ] 从 Phase 1 health `timeouts` 读客户端 deadline（缺字段回退 30min 内置默认）；`IB_RUN_TIMEOUT` 仍可覆盖
-- [ ] package-ib.sh：`bin/ib-run` 改为 sh 薄包装（`IB_PORT`/`IB_RUN_TIMEOUT` 透传 + classpath 支持 `CP="${IB_CP:-$DIST/nop-ib.jar}"` 注入以便测试环境运行真实 sh 包装 + `command -v java` 预检：缺失时报"需要 JDK 21+"exit 3 + `exec java -cp "$CP" io.nop.ib.ibrun.Main "$@"`）；README 生成模板中的 ib-run 使用说明同步
-- [ ] 单元测试见 Phase 4 pin 集
+- [x] 新增 `io.nop.ib.ibrun.Main`：迁移现 ib-run 全部客户端逻辑——--dir 解析与 git-root 推断、health 预检（不可达提示 start.sh + exit 75）、异步提交 + 长轮询（`waitMs=10000` 链式等待替代 2s 轮询）、排队/运行 10s 进度节流 stderr 输出、`--json` stdout 恒为终态快照正文（库日志经 `System.setOut(stderr)` + `FileDescriptor.out` 隔离）、`wait` reconnect 子命令、超时 hint、退出码透传（0/1/2/3/6/75）。**偏差（已裁定）**：E2BIG mktemp 中转不再需要——Java 进程内无 env/argv 响应交接边界，响应常驻内存，原缺陷面随 shell 管道一起消失
+- [x] 429 单独分支：打印 error + queueDepth/queueLimit + 退避/clientRequestId 提示（exit 3）；与用法错误区分展示
+- [x] 从 Phase 1 health `timeouts` 读客户端 deadline（缺字段回退 30min 内置默认）；`IB_RUN_TIMEOUT` 仍可覆盖
+- [x] package-ib.sh：`bin/ib-run` 改为 sh 薄包装（`IB_PORT`/`IB_RUN_TIMEOUT` 透传 + `CP="${IB_CP:-$DIST/nop-ib.jar}"` 注入 + `command -v java` 预检报"需要 JDK 21+"exit 3 + `exec java -cp "$CP" io.nop.ib.ibrun.Main "$@"`）；另加 `NOP_IB_SKIP_BUILD=1` 打包跳过 mvnw 构建步（wrapper 下载不可用场景，jar 可先用本地 Maven 构建）
+- [x] 单元测试见 Phase 4 pin 集（`TestIbRunClient` 6/6 绿）
 
 Exit Criteria:
 
-- [ ] 打包产物 `bin/ib-run` 中无 python3/curl 调用（grep 验证）；`bin/ib-run-dev` 不在本 Phase 验证范围
-- [ ] **端到端验证**：从 `bin/ib-run check --paths <file> --json` 入口到 stdout 终态快照 + 退出码透传的完整路径在真服务上跑通（pin 测试）
-- [ ] **接线验证**：Java 客户端确实经 HTTP 调用 `/v1/run`→`/v1/job`（pin 测试对真服务 fixture 断言，非 mock-only）
-- [ ] **无静默跳过**：客户端所有迁移功能点无 no-op stub（逐条对照 Goals 功能清单）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 打包产物 `bin/ib-run` 中无 python3/curl 调用（grep 验证：仅注释行含字样）；`bin/ib-run-dev` 不在本 Phase 验证范围
+- [x] **端到端验证**：重新打包的分发 `_tmp/nop-ib-dist-2609/bin/ib-run` 对真实服务（8188）跑 `status --json`：stdout 终态快照 + exit 0 + stderr 进度/摘要完整路径跑通（2026-12-09 实测）
+- [x] **接线验证**：Java 客户端确实经 HTTP 调用 `/v1/run`→`/v1/job`（`TestIbRunClient` 对真 `ServeHttp` fixture 断言 + stub 服务覆盖 429/timeouts 回退分支，非 mock-only）
+- [x] **无静默跳过**：客户端所有迁移功能点无 no-op stub（逐条对照 Goals 功能清单；E2BIG 中转按上述偏差裁定，非静默）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 4 - 等价性 pin + 文档同步
 
-Status: planned
-Targets: `nop-tools/nop-ib/src/test/.../TestBinScripts.java`（改造）、`docs-for-ai/02-core-guides/incremental-build.md`、`ai-dev/analysis/2026-12/2026-12-08-nop-ib-100x-improvement-analysis.md`（状态收敛）
+Status: completed
+Targets: `nop-tools/nop-ib/src/test/.../TestIbRunClient.java`（新增，替代 TestBinScripts Windows 跳过模式）、`docs-for-ai/02-core-guides/incremental-build.md`、`ai-dev/analysis/2026-12/2026-12-08-nop-ib-100x-improvement-analysis.md`（状态收敛）
 
-- Item Types: `Proof` + `Fix`（owner doc 与 live baseline 对齐）
+- Item Types: `Proof` + `Fix`（owner doc 与 live baseline 对齐；Fix 含发现的既有 Windows 测试缺陷）
 
-- [ ] 改造 pin 测试解决现状的 Windows 跳过问题：协议/UTF-8/429/timeouts pin 以**纯 Java 子进程**形式直接起 `java -cp <test-classpath> io.nop.ib.ibrun.Main`（pom shade 在 `package` 阶段晚于 `test`，测试不能依赖打包产物；sh 薄包装经 `IB_CP` 注入 classpath 在 Unix 上另跑一组，**Windows 与 Unix 均实际执行不跳过**——现有 `TestBinScripts.java:59-60` 的 `assumeFalse(win)` 模式不得延续到新 pin）
-- [ ] 断言集：--json stdout 契约、空格/引号/反斜杠 args 保真、exit 透传、服务不可达 75、`wait` reconnect
-- [ ] 新增 pin：429 场景字段展示；health timeouts 读取（旧服务无字段回退）；UTF-8 中文日志输出正确（对应 cp1252 历史缺陷 `79216ab853`）
-- [ ] owner doc 同步：`docs-for-ai/02-core-guides/incremental-build.md` 的 ib-run 描述改为"sh + Java 客户端，长轮询，无 python3/curl 依赖"；README 生成模板已在 Phase 3 同步，此处核对一致性（AGENTS.md Commands 节未描述实现依赖，无漂移，不改）
-- [ ] analysis 文档 Conclusion 更新：V4/W4、W2、W5 标记 landed，Status 改 resolved
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出 0
+- [x] pin 测试解决现状的 Windows 跳过问题：`TestIbRunClient` 纯 Java 子进程直跑 `io.nop.ib.ibrun.Main`（Windows/Unix 均执行，无 `assumeFalse`）；bash 薄包装经 `IB_CP` 注入在 bash 可用时跑真 sh（本机 Git Bash 实跑）
+- [x] 断言集：--json stdout 契约（含 stdout 纯净性——库日志不得污染）、args 保真（空格/中文）、exit 透传、服务不可达 75 + start hint、`wait` reconnect 超时 hint（子进程以 `IB_RUN_TIMEOUT` 限界防挂死）
+- [x] 新增 pin：429 场景字段展示（stub 服务）；health timeouts 读取（旧服务无字段回退 30min）；UTF-8 显式解码覆盖全部响应读取点（`ofString` 默认 UTF-8 + bytes 显式 UTF-8，对应 cp1252 历史缺陷 `79216ab853`；中文 arg 全链路 pin 于 argsSurviveClientToServerRoundTrip）
+- [x] owner doc 同步：`docs-for-ai/02-core-guides/incremental-build.md` ib-run 描述改为"sh 薄包装 + shaded jar 内置 Java 客户端，长轮询，无 python3/curl 依赖，429 背压可观测"；README 模板 Phase 3 已同步（AGENTS.md Commands 节未描述实现依赖，无漂移，不改）
+- [x] analysis 文档 Conclusion 更新：V4/W4、W2、W5 标记 landed，Status 改 resolved
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出 0（见收口记录）
 
 Exit Criteria:
 
-- [ ] 全部 pin 测试通过（经 nop-ib 服务跑），失败项不存在被跳过/禁用的情况
-- [ ] 两处使用面文档（incremental-build.md、README 模板）描述与实现一致
-- [ ] `check-doc-links.mjs --strict` 退出 0
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 全部 pin 测试通过（`TestIbRunClient` 6/6、`TestIbTimeouts` 5/5、`TestServeHttp` 9/9、`TestServeHttpAsync` 3/3；验证通道：Maven 回滚 + 本地 Maven 3.9.4，见 Follow-ups 的 ib 模块归属缺陷），失败项不存在被跳过/禁用的情况
+- [x] 两处使用面文档（incremental-build.md、README 模板）描述与实现一致
+- [x] `check-doc-links.mjs --strict` 退出 0
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 

@@ -17,7 +17,7 @@
 ~/nop-ib/bin/ib-run model refresh
 ```
 
-它内部完成：health 预检（不可达时提示 `start.sh`）→ JSON 组装（通过 `sys.argv[1:]` 直传参数，保留含空格/引号/反斜杠路径）→ 异步 `POST /v1/run wait=false` + 轮询 `GET /v1/job/{id}?waitMs=0` 并在 stderr 实时输出排队/运行进度 → 摘要输出 `exit=`/`fallback=`/`log:` 并透传构建退出码（`--json` 时 stdout 输出终态 JSON 快照正文）；失败时附带 stderr 尾部。端口可用 `IB_PORT` 覆盖。脚本不随仓库分发（由 `package-ib.sh` 打包到 `~/nop-ib/bin/`），故优先使用它而非手拼 curl；等价的原始 HTTP 契约见下文命令面。
+它内部完成：health 预检（不可达时提示 `start.sh`）→ JSON 组装（参数直传，保留含空格/引号/反斜杠路径）→ 异步 `POST /v1/run wait=false` + **长轮询链** `GET /v1/job/{id}?waitMs=10000` 并在 stderr 实时输出排队/运行进度（10s 节流）→ 摘要输出 `exit=`/`fallback=`/`log:` 并透传构建退出码（`--json` 时 stdout 输出终态 JSON 快照正文）；失败时附带 stderr 尾部；队列满 429 时显式展示 `queueDepth`/`queueLimit` 与重试提示。客户端 deadline 默认取 `/v1/health` 下发的 `timeouts.jobStallTimeoutMillis`（旧服务回退内置 30min），`IB_RUN_TIMEOUT` 秒数可覆盖。实现为 **sh 薄包装 + shaded jar 内置 Java 客户端**（`io.nop.ib.ibrun.Main`，plan 2609）——无 python3/curl 依赖，需 PATH 上有 JDK 21+ 的 `java`。端口可用 `IB_PORT` 覆盖。脚本不随仓库分发（由 `package-ib.sh` 打包到 `~/nop-ib/bin/`），故优先使用它而非手拼 curl；等价的原始 HTTP 契约见下文命令面。
 
 `nop-tools/nop-ib/bin/ib` 不是调用方入口：CLI 子命令与服务共享同一套 Command 实现，`bin/ib serve` 仅用于启动服务本身；调用方（AI/脚本）一律走上面的 HTTP 接口，不要再直接执行 `ib check/test/compile/model refresh` 等——CLI 路径绕过服务队列与并发治理（无跨进程锁，`model refresh` 与服务并发时曾出现长时间静默阻塞），已于 2026-11-21 从使用面收敛移除。
 
