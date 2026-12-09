@@ -1,6 +1,6 @@
 # 371 GraphQL CRUD 实体 Input 类型
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-08
 > Source: `ai-dev/design/crud/graphql-crud-input-type-design.md`
 > Related: 无活跃前序计划
@@ -137,13 +137,19 @@ Completed: 2026-12-09
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: pending independent closure audit
+- Reviewer / Agent: 独立子 agent（未参与实现的 fresh session）
 - Evidence:
   - Phase 1：`TestEntityGraphQLInputTypeBuilder` 4/4 通过（字段过滤/关系物化/自引用/命名冲突 fail-fast）
   - Phase 1：宽松灌入锚点 `testUpdateLenientMapPayloadWithDynamicKeys` 通过（_chgType 动态键仍被接受）
   - Phase 2：`TestGraphQLCrudSemantics` 18/18 通过，含 `testCrudInputTypeExposedInSdl`（save/update/batchUpdate 的 data、batchModify 的 common 均物化为 TestIndexInput，data 为 List<TestIndexInput>）
   - Phase 3：nop-graphql-core 全量测试 BUILD SUCCESS；nop-biz 单独运行 TestDynamicCrudBizModel / TestNoServicePublish 全绿（全量并行时的 5 个 error 为测试间 cache 重复注册污染，非本改动引入）
   - owner doc：`docs-for-ai/02-core-guides/api-and-graphql.md` 已新增「GraphQL SDL 中的 CRUD 实体 Input 类型」节
+  - Anti-Hollow：审计追踪 `BizObjectBuilder.buildOperations` → 后处理(`BizObjectBuilder.java:176`) → `EntityGraphQLInputTypeBuilder.buildInputType` 注册 → `argDef.setType` → GraphQLDocument，链路连通；无空方法体/静默 return null 伪实现
+  - `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-service-framework/nop-biz --severity high` 退出码 0（Critical 0 / High 0）
+  - `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/371-graphql-crud-input-type.md --strict` 退出码 0
+  - 调试残留检查：nop-biz main 源码 grep `DBG`/`System.out.println` 无命中
+  - 生成文件纪律：15 个改动文件均为源文件，无 `_*.java`/`_gen/` 手改
+  - 测试真实性：字段集断言 `Set.of("sid","name","parentId","unit","value")`、List 包装断言、`assertThrows` 均可失败（非恒真）
 
 Follow-up:
 
