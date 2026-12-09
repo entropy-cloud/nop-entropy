@@ -107,6 +107,7 @@ public class ReflectionGraphQLTypeFactory {
                 argDef.setName(arg.getName());
                 argDef.setType(type);
                 argDef.setMandatory(mandatory);
+                argDef.setJavaType(arg.getType());
                 Description description = arg.getAnnotation(Description.class);
                 if (description != null)
                     argDef.setDescription(description.value());
