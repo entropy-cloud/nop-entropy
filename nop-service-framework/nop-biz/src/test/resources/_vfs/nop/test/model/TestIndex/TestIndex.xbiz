@@ -12,5 +12,17 @@
         <biz-gen:DefaultBizPostExtends xpl:lib="/nop/core/xlib/biz-gen.xlib"/>
     </x:post-extends>
 
-    <actions/>
+    <actions>
+        <!-- plan 371：无 schema bizObjName 声明的手写 Map 动作——保持 Map 标量（对照场景） -->
+        <mutation name="customPatch">
+            <arg name="data" type="Map&lt;String,Object>"/>
+            <arg name="svcCtx" type="io.nop.core.context.IServiceContext" kind="ServiceContext"/>
+            <return type="void"/>
+            <source>
+                <c:script><![CDATA[
+                    // 语义占位：仅用于验证 SDL 中未声明 bizObjName 的 Map arg 保持标量
+                ]]></c:script>
+            </source>
+        </mutation>
+    </actions>
 </biz>

@@ -29,6 +29,7 @@ import io.nop.graphql.core.ast.GraphQLDefinition;
 import io.nop.graphql.core.ast.GraphQLFieldDefinition;
 import io.nop.graphql.core.ast.GraphQLInputDefinition;
 import io.nop.graphql.core.ast.GraphQLInputFieldDefinition;
+import io.nop.graphql.core.ast.GraphQLListType;
 import io.nop.graphql.core.ast.GraphQLNamedType;
 import io.nop.graphql.core.ast.GraphQLObjectDefinition;
 import io.nop.graphql.core.ast.GraphQLType;
@@ -42,6 +43,7 @@ import io.nop.graphql.core.schema.TypeRegistry;
 import io.nop.graphql.core.schema.meta.ObjMetaToGraphQLDefinition;
 import io.nop.graphql.core.utils.GraphQLNameHelper;
 import io.nop.graphql.core.utils.GraphQLTypeHelper;
+import io.nop.xlang.xmeta.IObjMeta;
 import io.nop.xlang.xmeta.ISchema;
 import io.nop.xlang.xmeta.reflect.ReflectObjMetaParser;
 
@@ -49,6 +51,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -67,6 +70,13 @@ public class BizModelToGraphQLDefinition {
     public GraphQLFieldDefinition toOperationDefinition(String bizObjName, BizActionModel actionModel,
                                                         TypeRegistry typeRegistry, List<IActionDecoratorCollector> collectors,
                                                         IServiceActionArgBuilder thisObjBuilder) {
+        return toOperationDefinition(bizObjName, actionModel, typeRegistry, collectors, thisObjBuilder, null, null);
+    }
+
+    public GraphQLFieldDefinition toOperationDefinition(String bizObjName, BizActionModel actionModel,
+                                                        TypeRegistry typeRegistry, List<IActionDecoratorCollector> collectors,
+                                                        IServiceActionArgBuilder thisObjBuilder, IObjMeta objMeta,
+                                                        Function<String, IObjMeta> objMetaResolver) {
 
         GraphQLFieldDefinition field = new GraphQLFieldDefinition();
         field.setLocation(actionModel.getLocation());
@@ -79,7 +89,7 @@ public class BizModelToGraphQLDefinition {
         field.setOperationType(actionModel.getOperationType());
         field.setAuth(actionModel.getAuth());
         List<GraphQLArgumentDefinition> args = getArgs(bizObjName, actionModel.getName(), actionModel.getArgs(),
-                typeRegistry);
+                typeRegistry, objMeta, objMetaResolver);
         if (args != null)
             field.setArguments(args);
 
@@ -217,8 +227,16 @@ public class BizModelToGraphQLDefinition {
 
     List<GraphQLArgumentDefinition> getArgs(String thisObjName, String actionName, List<BizActionArgModel> bizArgs,
                                             TypeRegistry typeRegistry) {
+        return getArgs(thisObjName, actionName, bizArgs, typeRegistry, null, null);
+    }
+
+    List<GraphQLArgumentDefinition> getArgs(String thisObjName, String actionName, List<BizActionArgModel> bizArgs,
+                                            TypeRegistry typeRegistry, IObjMeta objMeta,
+                                            Function<String, IObjMeta> objMetaResolver) {
         if (bizArgs == null || bizArgs.isEmpty())
             return null;
+
+        EntityGraphQLInputTypeBuilder inputTypeBuilder = buildInputTypeBuilder(typeRegistry, objMetaResolver);
 
         List<GraphQLArgumentDefinition> args = new ArrayList<>(bizArgs.size());
         for (BizActionArgModel bizArg : bizArgs) {
@@ -226,7 +244,7 @@ public class BizModelToGraphQLDefinition {
             if (kind == BizActionArgKind.RequestBean) {
                 return getRequestBeanArgTypes(thisObjName, actionName, bizArg, typeRegistry);
             } else if (kind == null) {
-                GraphQLType type = getArgType(thisObjName, bizArg, typeRegistry);
+                GraphQLType type = getArgType(thisObjName, bizArg, typeRegistry, inputTypeBuilder, objMeta);
                 GraphQLArgumentDefinition argDef = new GraphQLArgumentDefinition();
                 argDef.setName(bizArg.getName());
                 argDef.setType(type);
@@ -237,6 +255,13 @@ public class BizModelToGraphQLDefinition {
             }
         }
         return args;
+    }
+
+    private EntityGraphQLInputTypeBuilder buildInputTypeBuilder(TypeRegistry typeRegistry,
+                                                                Function<String, IObjMeta> objMetaResolver) {
+        if (objMetaResolver == null)
+            return null;
+        return new EntityGraphQLInputTypeBuilder(typeRegistry, objMetaResolver);
     }
 
     private List<GraphQLArgumentDefinition> getRequestBeanArgTypes(String thisObjName, String actionName,
@@ -374,6 +399,11 @@ public class BizModelToGraphQLDefinition {
     }
 
     GraphQLType getArgType(String thisObjName, BizActionArgModel argModel, TypeRegistry registry) {
+        return getArgType(thisObjName, argModel, registry, null, null);
+    }
+
+    GraphQLType getArgType(String thisObjName, BizActionArgModel argModel, TypeRegistry registry,
+                           EntityGraphQLInputTypeBuilder inputTypeBuilder, IObjMeta objMeta) {
         GraphQLType type = GraphQLTypeHelper.parseType(argModel.getLocation(),
                 (String) argModel.prop_get(GraphQLConstants.ATTR_GRAPHQL_TYPE), registry);
         if (type != null) {
@@ -386,6 +416,118 @@ public class BizModelToGraphQLDefinition {
         ISchema schema = argModel.getSchema();
         if (schema == null)
             return null;
+
+        // 实体 patch 输入判定：arg 声明了 bizObjName（list schema 从 itemSchema 取）且 Java/type 为
+        // Map/List<Map> 时，Map 标量替换为按需物化的 {BizObjName}Input（见
+        // ai-dev/design/crud/graphql-crud-input-type-design.md）。javaType 保持 Map，运行时宽松灌入不变。
+        if (inputTypeBuilder != null && isMapLikeType(argModel.getType())
+                && isEntityPatchArg(argModel, schema)) {
+            GraphQLType entityType = getEntityInputType(thisObjName, schema, inputTypeBuilder, objMeta);
+            if (entityType != null) {
+                if (argModel.isMandatory()) {
+                    entityType = GraphQLTypeHelper.nonNullType(entityType);
+                }
+                return entityType;
+            }
+        }
+
         return ObjMetaToGraphQLDefinition.INSTANCE.toGraphQLType(thisObjName, schema, argModel.isMandatory(), registry, true);
+    }
+
+    /**
+     * arg schema 的 bizObjName 判定：根 schema 优先，list schema 回退 itemSchema（覆盖 List&lt;Map&gt; 形态）。
+     */
+    private String getArgBizObjName(ISchema schema) {
+        if (!StringHelper.isEmpty(schema.getBizObjName()))
+            return schema.getBizObjName();
+        ISchema itemSchema = schema.getItemSchema();
+        if (itemSchema != null && !StringHelper.isEmpty(itemSchema.getBizObjName()))
+            return itemSchema.getBizObjName();
+        return null;
+    }
+
+    /**
+     * 实体 patch 输入参数判定：显式声明 schema bizObjName，或参数名属于 CRUD patch 语义
+     * （data/common）。明文白名单避免把任意 Map 参数误判为实体输入。
+     */
+    static final Set<String> ENTITY_PATCH_ARG_NAMES = Set.of("data", "common");
+
+    private boolean isEntityPatchArg(BizActionArgModel argModel, ISchema schema) {
+        if (!StringHelper.isEmpty(getArgBizObjName(schema)))
+            return true;
+        return ENTITY_PATCH_ARG_NAMES.contains(argModel.getName());
+    }
+
+    /**
+     * 显式声明（schema bizObjName）优先；未声明时按本设计缺省规则推演：
+     * arg 为 Map 且所属 bizObj 存在 objMeta（实体 bizObj）→ 物化为该实体的 {Obj}Input。
+     * 非实体 bizObj（无 objMeta）或自定义动作语义不明的场景仍保持 Map 标量。
+     */
+    private GraphQLType getEntityInputType(String thisObjName, ISchema schema,
+                                           EntityGraphQLInputTypeBuilder inputTypeBuilder, IObjMeta objMeta) {
+        if (objMeta == null)
+            return null;
+
+        String bizObjName = getArgBizObjName(schema);
+        if (StringHelper.isEmpty(bizObjName)) {
+            bizObjName = thisObjName;
+        } else if (GraphQLConstants.BIZ_OBJ_NAME_THIS_OBJ.equals(bizObjName)) {
+            bizObjName = thisObjName;
+        }
+        return inputTypeBuilder.buildInputType(bizObjName, objMeta);
+    }
+
+    /**
+     * 反射路径入口：把已构建的 action 字段中 patch 类 Map arg 替换为实体 {Obj}Input。
+     * 与 xbiz 路径共用同一判定（Map like + 参数名白名单 + 所属 bizObj 有 objMeta）。
+     */
+    public static void applyEntityInputTypes(GraphQLFieldDefinition field, String bizObjName, IObjMeta objMeta,
+                                             Function<String, IObjMeta> objMetaResolver, TypeRegistry typeRegistry) {
+        if (field == null || objMeta == null || field.getArguments() == null)
+            return;
+        TypeRegistry registry = typeRegistry == null ? new TypeRegistry() : typeRegistry;
+        EntityGraphQLInputTypeBuilder builder = new EntityGraphQLInputTypeBuilder(registry, objMetaResolver);
+        for (GraphQLArgumentDefinition arg : field.getArguments()) {
+            if (!ENTITY_PATCH_ARG_NAMES.contains(arg.getName()))
+                continue;
+            if (!isMapArtifactArg(arg))
+                continue;
+            GraphQLType entityType = builder.buildInputType(bizObjName, objMeta);
+            if (entityType != null)
+                arg.setType(entityType);
+        }
+    }
+
+    /**
+     * 反射路径的 arg 不携带 javaType：Map 判定回退到 GraphQL 标量名（Map / List<Map>）。
+     */
+    private static boolean isMapArtifactArg(GraphQLArgumentDefinition arg) {
+        if (isMapLikeType(arg.getJavaType()))
+            return true;
+        GraphQLType type = arg.getType() == null ? null : arg.getType().getNullableType();
+        if (type instanceof GraphQLListType) {
+            GraphQLType item = ((GraphQLListType) type).getType();
+            if (item != null)
+                type = item.getNullableType();
+        }
+        return type instanceof GraphQLNamedType
+                && ((GraphQLNamedType) type).getScalarType() == GraphQLScalarType.Map;
+    }
+
+    static boolean isMapLikeType(IGenericType type) {
+        if (type == null)
+            return false;
+        if (isMapRawType(type))
+            return true;
+        if (type.isCollectionLike() || type.isArray()) {
+            IGenericType component = type.getComponentType();
+            return component != null && isMapRawType(component);
+        }
+        return false;
+    }
+
+    private static boolean isMapRawType(IGenericType type) {
+        Class<?> rawClass = type.getRawClass();
+        return rawClass != null && Map.class.isAssignableFrom(rawClass);
     }
 }

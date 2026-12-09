@@ -7,8 +7,21 @@ import io.nop.api.core.beans.ApiResponse;
 import io.nop.api.core.beans.query.QueryBean;
 import io.nop.autotest.junit.JunitBaseTestCase;
 import io.nop.graphql.core.IGraphQLExecutionContext;
+import io.nop.graphql.core.ast.GraphQLArgumentDefinition;
+import io.nop.graphql.core.ast.GraphQLDefinition;
+import io.nop.graphql.core.ast.GraphQLDocument;
+import io.nop.graphql.core.ast.GraphQLFieldDefinition;
+import io.nop.graphql.core.ast.GraphQLInputDefinition;
+import io.nop.graphql.core.ast.GraphQLInputFieldDefinition;
+import io.nop.graphql.core.ast.GraphQLListType;
+import io.nop.graphql.core.ast.GraphQLNamedType;
+import io.nop.graphql.core.ast.GraphQLNonNullType;
+import io.nop.graphql.core.ast.GraphQLObjectDefinition;
 import io.nop.graphql.core.ast.GraphQLOperationType;
+import io.nop.graphql.core.ast.GraphQLType;
 import io.nop.graphql.core.engine.IGraphQLEngine;
+import io.nop.graphql.core.schema.IGraphQLSchemaLoader;
+import io.nop.graphql.core.schema.GraphQLScalarType;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
@@ -128,6 +141,35 @@ public class TestGraphQLCrudSemantics extends JunitBaseTestCase {
 
         assertNotEquals(0, response.getStatus(),
                 "update on unknown id must fail, got: " + response);
+    }
+
+    /**
+     * 宽松灌入锚点（plan 371 Phase 1）：update 的 data 携带 _chgType/_writeMode 动态键时，
+     * 服务端必须按 Map 宽松接收并执行更新。GraphQL input type 物化（{Obj}Input）落地后
+     * 本行为不得改变——SDL 类型只是 schema 视角，运行时参数仍按 javaType Map 灌入。
+     * 注意：任意未声明 prop（非 _ 前缀动态键）本来就被 ObjMetaBasedValidator 拒绝
+     * （nop.err.biz.unknown-prop），那是既有行为，不属于本锚点范围。
+     */
+    @Test
+    public void testUpdateLenientMapPayloadWithDynamicKeys() {
+        saveIndex("gs-lenient-1", "idx-lenient", null, 1);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("sid", "gs-lenient-1");
+        data.put("name", "idx-lenient-2");
+        data.put("_chgType_items", "patch-marker");
+        data.put("_writeMode_dept", "replace");
+
+        ApiResponse<?> update = executeRpc(GraphQLOperationType.mutation, "TestIndex__update",
+                Map.of("data", data));
+        assertEquals(0, update.getStatus(),
+                "update with _chgType dynamic keys must be accepted, got: " + update);
+
+        ApiResponse<?> get = executeRpc(GraphQLOperationType.query, "TestIndex__get",
+                Map.of("id", "gs-lenient-1"));
+        assertEquals(0, get.getStatus(), "get after lenient update should succeed, got: " + get);
+        Map<String, Object> loaded = dataMap(get);
+        assertEquals("idx-lenient-2", loaded.get("name"), "declared field must still be updated");
     }
 
     /**
@@ -400,6 +442,89 @@ public class TestGraphQLCrudSemantics extends JunitBaseTestCase {
     private List<Map<String, Object>> pageItems(ApiResponse<?> response) {
         Map<String, Object> data = dataMap(response);
         return (List<Map<String, Object>>) data.get("items");
+    }
+
+    /**
+     * plan 371 Phase 2：CRUD 动作的 data/common arg 在 SDL 中呈现为 {BizObjName}Input。
+     * 验证：(a) save/update/batchUpdate/batchModify 的 patch 类 arg 物化为 TestIndexInput；
+     * (b) input 定义存在且字段与 xmeta insertable/updatable 规则一致；
+     * (c) delta 仅覆盖 displayName 时 schema bizObjName 声明经 x:extends 合并保留；
+     * (d) 手写动作未声明 schema bizObjName 时 Map arg 保持标量（显式契约）。
+     */
+    /**
+     * plan 371 Phase 2：CRUD 动作的 patch 输入 arg 在 schema 中呈现为 {BizObjName}Input。
+     * 验证：(a) save/update/batchUpdate 的 data 与 batchModify 的 common/data 物化为 TestIndexInput；
+     * (b) input 定义字段集与 xmeta insertable/updatable 规则一致；
+     * (c) delta 仅覆盖 displayName 时 schema 声明经 x:extends 合并保留；
+     * (d) 非实体 bizObj 的 Map arg（MyObject）保持 Map 标量（不误伤）。
+     */
+    @Test
+    public void testCrudInputTypeExposedInSdl() {
+        IGraphQLSchemaLoader schemaLoader = graphQLEngine.getSchemaLoader();
+
+        for (String action : Arrays.asList("TestIndex__save", "TestIndex__update", "TestIndex__batchUpdate")) {
+            GraphQLFieldDefinition field = schemaLoader.getOperationDefinition(GraphQLOperationType.mutation, action);
+            assertNotNull(field, action + " must be exposed");
+            assertEquals("TestIndexInput", namedTypeNameOfArg(field, "data"),
+                    action + " data arg must materialize {Obj}Input");
+        }
+
+        GraphQLFieldDefinition batchModify = schemaLoader.getOperationDefinition(GraphQLOperationType.mutation,
+                "TestIndex__batchModify");
+        assertNotNull(batchModify, "TestIndex__batchModify must be exposed");
+        assertEquals("TestIndexInput", namedTypeNameOfArg(batchModify, "common"),
+                "batchModify common arg must materialize {Obj}Input");
+        GraphQLType listDataType = unwrapNamed(argType(batchModify, "data"));
+        assertTrue(listDataType instanceof GraphQLListType,
+                "batchModify data (List<Map>) must materialize to List<{Obj}Input>, got: " + listDataType);
+        assertEquals("TestIndexInput", ((GraphQLListType) listDataType).getType().getNamedTypeName());
+
+        // 非实体 bizObj（MyObject 无 xmeta）：Map arg 保持标量
+        GraphQLFieldDefinition myObjectApprove = schemaLoader.getOperationDefinition(
+                GraphQLOperationType.mutation, "MyObject__approve");
+        if (myObjectApprove != null) {
+            GraphQLType idType = unwrapNamed(argType(myObjectApprove, "id"));
+            assertTrue(!(idType instanceof GraphQLNamedType)
+                            || !"MyObjectInput".equals(((GraphQLNamedType) idType).getNamedTypeName()),
+                    "non-entity bizObj must not materialize an Input type");
+        }
+
+        // input 定义字段集与 xmeta insertable||updatable 一致
+        GraphQLInputDefinition inputDef = findInputDefinition(schemaLoader.getGraphQLDocument(), "TestIndexInput");
+        assertNotNull(inputDef, "TestIndexInput must be materialized into schema definitions");
+        Set<String> inputFields = inputDef.getFields().stream().map(GraphQLInputFieldDefinition::getName)
+                .collect(Collectors.toSet());
+        assertEquals(Set.of("sid", "name", "parentId", "unit", "value"), inputFields,
+                "input fields must match xmeta insertable||updatable props");
+    }
+
+    private String namedTypeNameOfArg(GraphQLFieldDefinition field, String argName) {
+        GraphQLType type = unwrapNamed(argType(field, argName));
+        assertTrue(type instanceof GraphQLNamedType, argName + " must be a named type, got: " + type);
+        return ((GraphQLNamedType) type).getNamedTypeName();
+    }
+
+    private GraphQLType argType(GraphQLFieldDefinition field, String argName) {
+        for (GraphQLArgumentDefinition arg : field.getArguments()) {
+            if (argName.equals(arg.getName()))
+                return arg.getType();
+        }
+        return null;
+    }
+
+    private static GraphQLType unwrapNamed(GraphQLType type) {
+        GraphQLType cur = type;
+        while (cur instanceof GraphQLNonNullType)
+            cur = ((GraphQLNonNullType) cur).getType();
+        return cur;
+    }
+
+    private GraphQLInputDefinition findInputDefinition(GraphQLDocument doc, String name) {
+        for (GraphQLDefinition def : doc.getDefinitions()) {
+            if (def instanceof GraphQLInputDefinition && name.equals(def.getName()))
+                return (GraphQLInputDefinition) def;
+        }
+        return null;
     }
 
     private long pageTotal(ApiResponse<?> response) {

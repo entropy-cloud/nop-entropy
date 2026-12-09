@@ -19,6 +19,9 @@ import io.nop.graphql.core.biz.IGraphQLBizObject;
 import io.nop.graphql.core.fetcher.BeanMethodAction;
 import io.nop.graphql.core.fetcher.ServiceActionFetcher;
 import io.nop.graphql.core.reflection.GraphQLBizModel;
+import io.nop.xlang.xmeta.IObjMeta;
+
+import java.util.function.Function;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,13 +29,25 @@ import java.util.List;
 
 public class BizObjectBuildHelper {
 
-    public static void addDefaultAction(IGraphQLBizObject bizObj, GraphQLBizModel bizModel, List<IActionDecoratorCollector> collectors) {
+    public static void addDefaultAction(IGraphQLBizObject bizObj, GraphQLBizModel bizModel,
+                                        List<IActionDecoratorCollector> collectors) {
+        addDefaultAction(bizObj, bizModel, collectors, null, null);
+    }
+
+    /**
+     * Java 反射路径（CrudBizModel 的 save/update/batchUpdate/batchModify）同样需要实体 Input
+     * 类型：这些动作在 xbiz 生成层不总是可用，实际 schema 常由反射构建的 GraphQLBizModel 提供。
+     * objMeta/objMetaResolver 非空时，把 patch 类 Map arg 物化为 {Obj}Input。
+     */
+    public static void addDefaultAction(IGraphQLBizObject bizObj, GraphQLBizModel bizModel,
+                                        List<IActionDecoratorCollector> collectors, IObjMeta objMeta,
+                                        Function<String, IObjMeta> objMetaResolver) {
         bizModel.getMutationActions().forEach((name, action) -> {
-            mergeBizModel(bizObj, name, action, collectors);
+            mergeBizModel(bizObj, name, action, collectors, objMeta, objMetaResolver);
         });
 
         bizModel.getQueryActions().forEach((name, action) -> {
-            mergeBizModel(bizObj, name, action, collectors);
+            mergeBizModel(bizObj, name, action, collectors, objMeta, objMetaResolver);
         });
 
         bizModel.getBizActions().forEach((name, action) -> {
@@ -43,10 +58,19 @@ public class BizObjectBuildHelper {
         });
     }
 
-    private static void mergeBizModel(IGraphQLBizObject bizObj, String name, GraphQLFieldDefinition action, List<IActionDecoratorCollector> collectors){
+    private static void mergeBizModel(IGraphQLBizObject bizObj, String name, GraphQLFieldDefinition action,
+                                     List<IActionDecoratorCollector> collectors) {
+        mergeBizModel(bizObj, name, action, collectors, null, null);
+    }
+
+    private static void mergeBizModel(IGraphQLBizObject bizObj, String name, GraphQLFieldDefinition action,
+                                     List<IActionDecoratorCollector> collectors, IObjMeta objMeta,
+                                     Function<String, IObjMeta> objMetaResolver) {
         buildFetcher(action, collectors);
         // 如果xbiz文件中已经定义，则忽略java类上的定义
         if (bizObj.isAllowInheritAction(name)) {
+            BizModelToGraphQLDefinition.applyEntityInputTypes(action, bizObj.getBizObjName(), objMeta,
+                    objMetaResolver, null);
             GraphQLFieldDefinition op = bizObj.getOperations().get(name);
             if (op == null) {
                 bizObj.addOperation(name, action);

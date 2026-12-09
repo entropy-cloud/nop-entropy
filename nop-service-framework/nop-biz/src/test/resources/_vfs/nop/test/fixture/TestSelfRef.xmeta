@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<meta x:schema="/nop/schema/xmeta.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+      displayName="Test SelfRef Input Meta">
+
+    <entityName>test.TestSelfRef</entityName>
+
+    <primaryKey>sid</primaryKey>
+
+    <props>
+        <prop name="sid" displayName="ID" propId="1" mandatory="true"
+              insertable="true" updatable="false">
+            <schema type="java.lang.String" precision="20"/>
+        </prop>
+
+        <prop name="name" displayName="名称" propId="2"
+              insertable="true" updatable="true">
+            <schema type="java.lang.String" precision="20"/>
+        </prop>
+
+        <!-- insertable=false 且 updatable=false：不得进入 Input 类型 -->
+        <prop name="frozen" displayName="冻结字段" propId="3"
+              insertable="false" updatable="false">
+            <schema type="java.lang.String" precision="20"/>
+        </prop>
+
+        <!-- ORM component 类型：不得进入 Input 类型 -->
+        <prop name="extData" displayName="组件字段" propId="4"
+              insertable="true" updatable="true">
+            <schema type="io.nop.orm.component.JsonOrmComponent"/>
+        </prop>
+
+        <!-- 自引用 to-one：input 递归物化占位 -->
+        <prop name="parent" displayName="父对象" propId="5"
+              insertable="true" updatable="true">
+            <schema bizObjName="TestSelfRef"/>
+        </prop>
+
+        <!-- 自引用 to-many -->
+        <prop name="children" displayName="子对象列表" propId="6"
+              insertable="true" updatable="true">
+            <schema>
+                <item bizObjName="TestSelfRef"/>
+            </schema>
+        </prop>
+
+        <!-- 跨实体 to-one：TestIndex 的 Input 类型随之物化 -->
+        <prop name="refIndex" displayName="关联指标" propId="7"
+              insertable="true" updatable="true">
+            <schema bizObjName="TestIndex"/>
+        </prop>
+    </props>
+</meta>

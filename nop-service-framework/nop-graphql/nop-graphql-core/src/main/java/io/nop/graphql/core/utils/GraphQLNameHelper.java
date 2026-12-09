@@ -35,6 +35,13 @@ public class GraphQLNameHelper {
         return getGraphQLTypeName(clazz, true);
     }
 
+    /**
+     * 实体 bizObj 对应的 GraphQL input type 缺省命名（SSOT）：{BizObjName}Input。
+     */
+    public static String getInputTypeName(String bizObjName) {
+        return bizObjName + "Input";
+    }
+
     public static boolean isBizObject(Class<?> clazz) {
         return clazz.isAnnotationPresent(BizObjName.class);
     }

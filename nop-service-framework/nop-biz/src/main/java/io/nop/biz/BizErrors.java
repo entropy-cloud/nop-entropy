@@ -18,6 +18,8 @@ public interface BizErrors {
 
     String ARG_META_PATH = "metaPath";
 
+    String ARG_TYPE_NAME = "typeName";
+
     String ARG_ACTION_NAME = "actionName";
 
     String ARG_CLASS_NAME = "className";
@@ -275,4 +277,9 @@ public interface BizErrors {
             define("nop.err.biz.async-invocation-no-context",
                     "异步调用业务对象[{bizObjName}]的函数[{actionName}]时当前线程没有绑定IContext，无法解析服务上下文。请在提交异步任务时传播调用方上下文",
                     ARG_BIZ_OBJ_NAME, ARG_ACTION_NAME);
+
+    ErrorCode ERR_BIZ_GRAPHQL_INPUT_TYPE_NAME_CONFLICT =
+            define("nop.err.biz.graphql-input-type-name-conflict",
+                    "为实体[{bizObjName}]推演GraphQL input type时发现类型名[{typeName}]已被非input定义占用，存在命名冲突",
+                    ARG_BIZ_OBJ_NAME, ARG_TYPE_NAME);
 }

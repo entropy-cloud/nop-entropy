@@ -331,13 +331,31 @@ public class BizObjectBuilder {
         bizObj.setOperations(operations);
 
         if (gqlBizModel != null) {
-            BizObjectBuildHelper.addDefaultAction(bizObj, gqlBizModel, collectors);
+            BizObjectBuildHelper.addDefaultAction(bizObj, gqlBizModel, collectors,
+                    bizObj.getObjMeta(), this::resolveObjMeta);
         }
     }
 
     GraphQLFieldDefinition buildActionOperation(BizObjectImpl bizObj, BizActionModel actionModel) {
         return BizModelToGraphQLDefinition.INSTANCE.toOperationDefinition(bizObj.getBizObjName(), actionModel,
-                typeRegistry, collectors, (req, sel, ctx) -> bizObj);
+                typeRegistry, collectors, (req, sel, ctx) -> bizObj, bizObj.getObjMeta(), this::resolveObjMeta);
+    }
+
+    /**
+     * 实体 Input 类型推演时的关系引用解析：优先复用已构建的 bizObj 元模型。
+     */
+    private IObjMeta resolveObjMeta(String bizObjName) {
+        if (bizObjectManager.containsBizObject(bizObjName)) {
+            try {
+                IBizObject refObj = bizObjectManager.getBizObject(bizObjName);
+                return refObj == null ? null : refObj.getObjMeta();
+            } catch (NopException e) {
+                LOG.warn("nop.biz.ignore-entity-input-ref-load-failure:bizObjName={},err={}", bizObjName,
+                        e.getErrorCode());
+                return null;
+            }
+        }
+        return null;
     }
 
     IServiceAction buildServiceAction(BizObjectImpl bizObj, BizActionModel actionModel) {

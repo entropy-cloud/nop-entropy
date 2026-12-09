@@ -186,7 +186,9 @@
                         </mutation>
 
                         <mutation name="save" xdsl:abstract="true">
-                            <arg name="data" type="Map&lt;String,Object>"/>
+                            <arg name="data" type="Map&lt;String,Object>">
+                                <schema bizObjName="${entityName.$simpleClassName()}"/>
+                            </arg>
 
                             <arg name="selection" type="io.nop.api.core.beans.FieldSelectionBean"
                                  kind="FieldSelection"/>
@@ -199,7 +201,9 @@
                         </mutation>
 
                         <mutation name="update" xdsl:abstract="true">
-                            <arg name="data" type="Map&lt;String,Object>"/>
+                            <arg name="data" type="Map&lt;String,Object>">
+                                <schema bizObjName="${entityName.$simpleClassName()}"/>
+                            </arg>
 
                             <arg name="selection" type="io.nop.api.core.beans.FieldSelectionBean"
                                  kind="FieldSelection"/>
@@ -209,6 +213,36 @@
                             <return type="${entityName}">
                                 <schema bizObjName="${entityName.$simpleClassName()}"/>
                             </return>
+                        </mutation>
+
+                        <mutation name="batchUpdate" xdsl:abstract="true">
+                            <arg name="ids" type="Set&lt;String>" mandatory="true"/>
+
+                            <arg name="data" type="Map&lt;String,Object>" mandatory="true">
+                                <schema bizObjName="${entityName.$simpleClassName()}"/>
+                            </arg>
+
+                            <arg name="ignoreUnknown" type="boolean"/>
+
+                            <arg name="svcCtx" type="io.nop.core.context.IServiceContext" kind="ServiceContext"/>
+
+                            <return type="void"/>
+                        </mutation>
+
+                        <mutation name="batchModify" xdsl:abstract="true">
+                            <arg name="data" type="List&lt;Map&lt;String,Object>>" mandatory="true">
+                                <schema bizObjName="${entityName.$simpleClassName()}"/>
+                            </arg>
+
+                            <arg name="common" type="Map&lt;String,Object>">
+                                <schema bizObjName="${entityName.$simpleClassName()}"/>
+                            </arg>
+
+                            <arg name="delIds" type="Set&lt;String>"/>
+
+                            <arg name="svcCtx" type="io.nop.core.context.IServiceContext" kind="ServiceContext"/>
+
+                            <return type="void"/>
                         </mutation>
                     </actions>
                 </biz>
