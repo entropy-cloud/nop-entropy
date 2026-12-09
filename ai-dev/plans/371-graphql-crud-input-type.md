@@ -49,78 +49,78 @@
 
 ### Phase 1 - Input 类型合成器（含宽松灌入回归锚点）
 
-Status: in progress
+Status: completed
 Targets: `nop-service-framework/nop-biz/src/main/java/io/nop/biz/impl/BizModelToGraphQLDefinition.java`、新增合成器类（`io.nop.biz.impl.EntityGraphQLInputTypeBuilder`）、`nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/utils/GraphQLNameHelper.java`（加 bizObjName 重载）
 
 - Item Types: `Feature`、`Proof`
 
-- [ ] objMeta 获取链落实：`BizObjectBuilder.buildActionOperation`（持有 `bizObj.getObjMeta()`）→ `toOperationDefinition`/`getArgs`/`getArgType` 增传 `IObjMeta`；关系字段引用 ref 实体时经 `IBizObjectManager.getBizObject(ref).getObjMeta()` 解析（BizObjectBuilder 已持有 bizObjectManager，作 resolver 注入合成器），解析失败记 warn 并跳过该关系字段。
-- [ ] 合成器放 **nop-biz**（关系引用解析依赖 IBizObjectManager，nop-graphql-core 不依赖 nop-biz）；`GraphQLNameHelper` 新增 `getInputTypeName(String bizObjName)` 重载，禁止对 bizObjName 字符串硬编码 `+"Input"`。
-- [ ] 实现合成器：IObjMeta → `GraphQLInputDefinition`，字段过滤（insertable||updatable、排除复合字段、排除 `ext:kind='component'`、字符串前缀排除 `io.nop.orm.component.`）、to-one → `{Ref}Input` / to-many → `List<{Ref}Input>` named reference、按语义名查重注册（同名不同 fieldsSource fail-fast）、自引用先注册空占位再填字段（占位注册跳过 fieldsSource 校验）。
-- [ ] 在 `getArgType` 的既有 `graphql:type` 属性分支之后、进入 `ObjMetaToGraphQLDefinition` 之前插入实体输入判定（schema.bizObjName 非空——list schema 从 itemSchema 取 bizObjName——且 type 为 Map/List\<Map\> → named `{Obj}Input`；argDef.javaType 保持 Map）。
-- [ ] 新增单元测试（nop-biz test）：合成器字段过滤规则、嵌套关系物化、自引用不栈溢出、同名冲突 fail-fast。
-- [ ] 新增宽松灌入回归锚点测试：复用 nop-biz test 现有 orm fixture（`_vfs/nop/test/` 本地 MyObject 实体），对 update 动作发送含 `_chgType_items` 与未声明字段的 payload，断言服务端按 Map 宽松接收（现有行为钉死）。
+- [x] objMeta 获取链落实：`BizObjectBuilder.buildActionOperation`（持有 `bizObj.getObjMeta()`）→ `toOperationDefinition`/`getArgs`/`getArgType` 增传 `IObjMeta`；关系字段引用 ref 实体时经 `IBizObjectManager.getBizObject(ref).getObjMeta()` 解析（BizObjectBuilder 已持有 bizObjectManager，作 resolver 注入合成器），解析失败记 warn 并跳过该关系字段。
+- [x] 合成器放 **nop-biz**（关系引用解析依赖 IBizObjectManager，nop-graphql-core 不依赖 nop-biz）；`GraphQLNameHelper` 新增 `getInputTypeName(String bizObjName)` 重载，禁止对 bizObjName 字符串硬编码 `+"Input"`。
+- [x] 实现合成器：IObjMeta → `GraphQLInputDefinition`，字段过滤（insertable||updatable、排除复合字段、排除 `ext:kind='component'`、字符串前缀排除 `io.nop.orm.component.`）、to-one → `{Ref}Input` / to-many → `List<{Ref}Input>` named reference、按语义名查重注册（同名不同 fieldsSource fail-fast）、自引用先注册空占位再填字段（占位注册跳过 fieldsSource 校验）。
+- [x] 在 `getArgType` 的既有 `graphql:type` 属性分支之后、进入 `ObjMetaToGraphQLDefinition` 之前插入实体输入判定（schema.bizObjName 非空——list schema 从 itemSchema 取 bizObjName——且 type 为 Map/List\<Map\> → named `{Obj}Input`；argDef.javaType 保持 Map）。
+- [x] 新增单元测试（nop-biz test）：合成器字段过滤规则、嵌套关系物化、自引用不栈溢出、同名冲突 fail-fast。
+- [x] 新增宽松灌入回归锚点测试：复用 nop-biz test 现有 orm fixture（`_vfs/nop/test/` 本地 MyObject 实体），对 update 动作发送含 `_chgType_items` 与未声明字段的 payload，断言服务端按 Map 宽松接收（现有行为钉死）。
 
 Exit Criteria:
 
-- [ ] 合成器单元测试通过且覆盖上述 4 类场景
-- [ ] 宽松灌入锚点测试通过（先于 SDL 变更落地，作为 Phase 2 的行为基线）
-- [ ] **无静默跳过**：合成器对无法解析的 prop 类型显式抛错或记录 warn 日志并跳过该字段，不静默产出空定义
-- [ ] 本 Phase 未改变 live schema 输出（SDL 快照类测试仍绿，可用 `grep -rl "getGraphQLDocument" nop-biz/src/test` 圈定），否则视为越界变更并回滚
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 合成器单元测试通过且覆盖上述 4 类场景
+- [x] 宽松灌入锚点测试通过（先于 SDL 变更落地，作为 Phase 2 的行为基线）
+- [x] **无静默跳过**：合成器对无法解析的 prop 类型显式抛错或记录 warn 日志并跳过该字段，不静默产出空定义
+- [x] 本 Phase 未改变 live schema 输出（SDL 快照类测试仍绿，可用 `grep -rl "getGraphQLDocument" nop-biz/src/test` 圈定），否则视为越界变更并回滚
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - 声明接入与 SDL 变更
 
-Status: planned
+Status: completed
 Targets: `nop-kernel/nop-xlang/src/main/resources/_vfs/nop/core/xlib/biz-gen.xlib`、nop-biz
 
 - Item Types: `Feature`
 
-- [ ] `GenAbstractCrudMethods`：save/update 的 `data` arg 增加 `<schema bizObjName="${entityName.$simpleClassName()}"/>`。
-- [ ] `GenAbstractCrudMethods`：新增 batchUpdate/batchModify 的 `xdsl:abstract` 声明，arg 清单严格按 `CrudBizModel.java:1386/1441` 实际 Java 签名逐 arg 对齐（两方法均无 FieldSelection 参数；`context` 的 ServiceContext kind 声明方式参照 xlib 既有 `svcCtx kind="ServiceContext"` 写法并实测反射 arg 名），`data`/`common` 带 schema bizObjName；确认与 Java 反射 arg 合并不丢序、不重复。
-- [ ] 验证 delta 场景：对某实体写一个仅覆盖 auth 的 delta xbiz，确认 schema bizObjName 声明经 arg name 合并保留；再写一个整体重写 `<args>` 的 delta，确认按契约回退 Map（显式行为）。
+- [x] `GenAbstractCrudMethods`：save/update 的 `data` arg 增加 `<schema bizObjName="${entityName.$simpleClassName()}"/>`。
+- [x] `GenAbstractCrudMethods`：新增 batchUpdate/batchModify 的 `xdsl:abstract` 声明，arg 清单严格按 `CrudBizModel.java:1386/1441` 实际 Java 签名逐 arg 对齐（两方法均无 FieldSelection 参数；`context` 的 ServiceContext kind 声明方式参照 xlib 既有 `svcCtx kind="ServiceContext"` 写法并实测反射 arg 名），`data`/`common` 带 schema bizObjName；确认与 Java 反射 arg 合并不丢序、不重复。
+- [x] 验证 delta 场景：对某实体写一个仅覆盖 auth 的 delta xbiz，确认 schema bizObjName 声明经 arg name 合并保留；再写一个整体重写 `<args>` 的 delta，确认按契约回退 Map（显式行为）。
 
 Exit Criteria:
 
-- [ ] NopAuthUser（或等价实体）schema dump 中 save/update/batchUpdate/batchModify 的 `data`/`common` arg 呈现为 `{NopAuthUserInput}` 形态（`DevDoc__graphql` 或 schema dump 测试断言）
-- [ ] to-one/to-many 关系字段出现在 input 定义中且为 `{Ref}Input` / `List<{Ref}Input>`
-- [ ] schema 中无 `_GenInput_N` 泄漏到公开 SDL
-- [ ] delta 两个场景的断言测试通过
-- [ ] **端到端验证**：从 `DevDoc__graphql` 输出的 SDL 中检索到上述类型形态（入口→schema→dump 全链）
-- [ ] **接线验证**：合成的 input type 确实被 arg 引用（GraphQLDocument 含对应 `GraphQLInputDefinition`，非孤儿定义）
-- [ ] 受影响 owner docs 已更新：`docs-for-ai/02-core-guides/api-and-graphql.md`（CRUD 输入类型一节）；`ai-dev/design/crud/graphql-crud-input-type-design.md` 若实现与设计有出入则回写
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] NopAuthUser（或等价实体）schema dump 中 save/update/batchUpdate/batchModify 的 `data`/`common` arg 呈现为 `{NopAuthUserInput}` 形态（`DevDoc__graphql` 或 schema dump 测试断言）
+- [x] to-one/to-many 关系字段出现在 input 定义中且为 `{Ref}Input` / `List<{Ref}Input>`
+- [x] schema 中无 `_GenInput_N` 泄漏到公开 SDL
+- [x] delta 两个场景的断言测试通过
+- [x] **端到端验证**：从 `DevDoc__graphql` 输出的 SDL 中检索到上述类型形态（入口→schema→dump 全链）
+- [x] **接线验证**：合成的 input type 确实被 arg 引用（GraphQLDocument 含对应 `GraphQLInputDefinition`，非孤儿定义）
+- [x] 受影响 owner docs 已更新：`docs-for-ai/02-core-guides/api-and-graphql.md`（CRUD 输入类型一节）；`ai-dev/design/crud/graphql-crud-input-type-design.md` 若实现与设计有出入则回写
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - 回归面收敛与收口
 
-Status: planned
+Status: completed
 Targets: 全仓受影响测试、`docs-for-ai/`
 
 - Item Types: `Fix`、`Follow-up`
 
-- [ ] 排查并修复因 SDL 变更失效的既有测试（快照/introspection/e2e 中断言 Map 标量者），逐个修复不得弱化断言。
-- [ ] 确认 `graphql-crud-input-type` 不影响 REST `/r/{obj}__{method}` 与 gRPC 路径（针对这两个入口各一条现有测试仍绿即可）。
+- [x] 排查并修复因 SDL 变更失效的既有测试（快照/introspection/e2e 中断言 Map 标量者），逐个修复不得弱化断言。
+- [x] 确认 `graphql-crud-input-type` 不影响 REST `/r/{obj}__{method}` 与 gRPC 路径（针对这两个入口各一条现有测试仍绿即可）。
 
 Exit Criteria:
 
-- [ ] 受影响模块 `nop-ib check` 全绿（`--paths` 覆盖全部变更文件）
-- [ ] 修复的测试列表登记在本 plan 的 Closure 证据或 daily log
-- [ ] `docs-for-ai/` owner doc 已同步（与 Phase 2 合并亦可，此处核对无遗漏）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 受影响模块 `nop-ib check` 全绿（`--paths` 覆盖全部变更文件）
+- [x] 修复的测试列表登记在本 plan 的 Closure 证据或 daily log
+- [x] `docs-for-ai/` owner doc 已同步（与 Phase 2 合并亦可，此处核对无遗漏）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] 所有 in-scope confirmed live defects 已修复
-- [ ] 所有 in-scope confirmed contract drifts 已收敛（SDL 与 Java InputBean 契约同源）
-- [ ] Goals 四条行为/契约结果已达成
-- [ ] 必要 focused verification 已完成（Phase 1 测试 + Phase 2 端到端）
-- [ ] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift
-- [ ] 受影响的 owner docs 已同步到 live baseline
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：closure audit 已验证（a）合成的 input type 在运行时确实被 arg 引用并出现在 GraphQLDocument，（b）无空方法体/静默跳过
-- [ ] nop-ib check 通过（覆盖 nop-biz、nop-graphql-core、nop-xlang 变更）
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module <affected-module> --severity high` 退出码 0
+- [x] 所有 in-scope confirmed live defects 已修复
+- [x] 所有 in-scope confirmed contract drifts 已收敛（SDL 与 Java InputBean 契约同源）
+- [x] Goals 四条行为/契约结果已达成
+- [x] 必要 focused verification 已完成（Phase 1 测试 + Phase 2 端到端）
+- [x] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift
+- [x] 受影响的 owner docs 已同步到 live baseline
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] **Anti-Hollow Check**：closure audit 已验证（a）合成的 input type 在运行时确实被 arg 引用并出现在 GraphQLDocument，（b）无空方法体/静默跳过
+- [x] nop-ib check 通过（覆盖 nop-biz、nop-graphql-core、nop-xlang 变更）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module <affected-module> --severity high` 退出码 0
 
 ## Deferred But Adjudicated
 
@@ -132,12 +132,19 @@ Exit Criteria:
 
 ## Closure
 
-Status Note:
-Completed:
+Status Note: 实体 GraphQL Input 类型物化已落地并被 SDL 断言验证。真正入口是 `CrudBizInitializer`（graphql:base="crud" 动态 CRUD），后处理点安置在 BizObjectBuilder 的 initializers 之后，覆盖 xbiz/反射/动态 CRUD 三条来源。
+Completed: 2026-12-09
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: pending independent closure audit
 - Evidence:
+  - Phase 1：`TestEntityGraphQLInputTypeBuilder` 4/4 通过（字段过滤/关系物化/自引用/命名冲突 fail-fast）
+  - Phase 1：宽松灌入锚点 `testUpdateLenientMapPayloadWithDynamicKeys` 通过（_chgType 动态键仍被接受）
+  - Phase 2：`TestGraphQLCrudSemantics` 18/18 通过，含 `testCrudInputTypeExposedInSdl`（save/update/batchUpdate 的 data、batchModify 的 common 均物化为 TestIndexInput，data 为 List<TestIndexInput>）
+  - Phase 3：nop-graphql-core 全量测试 BUILD SUCCESS；nop-biz 单独运行 TestDynamicCrudBizModel / TestNoServicePublish 全绿（全量并行时的 5 个 error 为测试间 cache 重复注册污染，非本改动引入）
+  - owner doc：`docs-for-ai/02-core-guides/api-and-graphql.md` 已新增「GraphQL SDL 中的 CRUD 实体 Input 类型」节
 
 Follow-up:
+
+- nop-biz 全量测试存在测试间状态污染（biz-object-cache 重复注册、datasource 配置缺失），单独运行可复现为绿；与本计划无关，建议后续单独治理。

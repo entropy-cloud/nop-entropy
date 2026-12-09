@@ -385,6 +385,25 @@ view.xml 中 `<api url="@query:BizObjName__actionName?param=$param"/>` 的处理
 
 说明：这里描述的是前端 `operationRegistry` 对 BizModel 标准动作的运行时参数形状，因此仍以 `Map`/`[Map]` 表示通用 adapter 载荷；它不等同于 `*-api` 中 `ICrudApi<I, O>` 的客户端强类型契约。生成的 CRUD typed API 可将 `save/update/saveOrUpdate/copyForNew/batchModify` 等实体输入统一表达为 `I` 或 `List<I>`。
 
+### GraphQL SDL 中的 CRUD 实体 Input 类型
+
+实体 bizObj（有 xmeta 的 CRUD 对象）的 patch 类输入参数在 **GraphQL schema** 中不是 `Map` 标量，而是按需物化的实体 input object type：
+
+| 动作 | arg | SDL 类型 |
+|------|-----|---------|
+| `save` / `update` | `data` | `{BizObjName}Input` |
+| `batchUpdate` | `data` | `{BizObjName}Input` |
+| `batchModify` | `data` | `[{BizObjName}Input]` |
+| `batchModify` | `common` | `{BizObjName}Input` |
+
+- 类型命名：`{BizObjName}Input`（`GraphQLNameHelper.getInputTypeName(String)` 是唯一 SSOT）
+- 字段集：与 CRUD typed API 的 `{Entity}InputBean` 同源——xmeta props 中 `insertable || updatable`、排除复合字段（`a.b.c`）与 ORM component 类型；to-one 关系 → `{Ref}Input`、to-many → `List<{Ref}Input>`
+- 按需物化：无 arg 引用时不进入 schema；多次引用共享同一份定义
+- 运行时不变：arg 的 `javaType` 仍是 `Map<String,Object>`，`_chgType`/`_writeMode` 等动态键继续宽松灌入；SDL 类型只影响 introspection 与客户端 codegen
+- 未声明/非实体 bizObj（无 xmeta）的 `Map` 参数保持标量
+
+判定入口集中在 `BizObjectBuilder` 的 operations 后处理（在 `CrudBizInitializer` 之后统一应用），因此 xbiz 声明、Java 反射、`graphql:base="crud"` 三条来源的 CRUD 动作都被覆盖。
+
 ### 非标准动作的参数推断
 
 当 `stdAction` 不在 `operationRegistry` 中时，前端 `guessDefinition(data)` 逐字段推断：

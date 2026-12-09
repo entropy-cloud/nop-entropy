@@ -10,7 +10,7 @@
 ## 一、设计结论
 
 1. GraphQL schema 中，实体 CRUD 动作（save/update/batchUpdate/batchModify 等）的 `Map<String,Object>` 输入参数，在**被引用时**物化为从实体 xmeta 推演的 input object type，缺省命名 `{BizObjName}Input`。
-2. **不新增任何注解、不新增任何 arg kind**。声明手段是 xbiz arg 上既有的 `<schema bizObjName="..."/>` 元素；推演规则是"arg 的 Java/type 为 Map 且声明了 bizObjName → 该 Map 是实体 patch 输入"。
+2. **不新增任何注解、不新增任何 arg kind**。判定规则是"arg 名为 `data`/`common` 且类型为 Map/List\<Map\> 且所属 bizObj 有 objMeta"；显式 `<schema bizObjName>` 声明作为 xbiz 路径的等价手段同样支持。
 3. Input 类型以 xmeta 为唯一语义来源，字段过滤规则与 CRUD typed API 的 `{Entity}InputBean` 完全同源（见 `ai-dev/design/crud/crud-api-codegen-design.md`）。
 4. Input 类型**按需物化**：无人引用时不进入 schema 定义；多个动作引用同一实体 Input 时共享同一份 `GraphQLInputDefinition`。
 5. 运行时行为不变：服务端参数仍以 `Map<String,Object>` 宽松灌入（`_chgType`、`_writeMode` 等动态 patch 键继续被吸收），类型替换只发生在 schema/introspection/codegen 视角。
@@ -34,29 +34,27 @@ GraphQL 操作字段的参数由 xbiz 合并后的 `BizActionModel` 决定，而
 
 `getArgType` 的既有优先级：arg 的 `graphql:type` 属性 > arg 的 `<schema>`（type/bizObjName）> 缺省。反射构建的 `GraphQLBizModel` 仅作 default action 补充。因此改动集中在这条链上；纯 Java 手写动作（如接收任意 Map 的非实体方法）不走 xbiz 声明，**保持 Map 不变**。
 
-### 3.2 声明手段：复用 `<schema bizObjName>`，载体分两处
+### 3.2 声明手段：参数名白名单 + 所属 bizObj 的 objMeta
 
-patch 类输入 arg 分两个来源，声明分别落在对应载体上：
+patch 类输入 arg 用**参数名白名单**（`data`/`common`）+ 所属 bizObj 是否有 objMeta 来判定，不依赖 xbiz 的 `<schema bizObjName>` 声明：
 
-1. **xbiz 生成层**：`GenAbstractCrudMethods`（`nop-kernel/nop-xlang/src/main/resources/_vfs/nop/core/xlib/biz-gen.xlib`）声明的 save/update，给 `data` arg 增加既有词汇的声明：
+- 实体 CRUD 动作实际由 `graphql:base="crud"` 的 `CrudBizInitializer` 经 Java 反射注入，xbiz 生成层的 `<schema>` 声明在该路径上不可达；
+- 白名单 `data`/`common` 是 CRUD patch 语义的稳定约定，且把误伤面限制在明确的参数名上；
+- 显式 `<schema bizObjName>` 声明仍被支持（`biz-gen.xlib` 的 CRUD 动作已声明），用于 xbiz 路径。
 
-    ```xml
-    <arg name="data" type="Map<String,Object>">
-        <schema bizObjName="${entityName.$simpleClassName()}"/>
-    </arg>
-    ```
+无 objMeta 的 bizObj（非实体）的全部 Map 参数保持标量，不受影响。
 
-2. **Java 反射层**：batchUpdate/batchModify 等不由 GenAbstractCrudMethods 声明、只存在于 `CrudBizModel` Java 签名（`nop-service-framework/nop-biz/src/main/java/io/nop/biz/crud/CrudBizModel.java` 的 `@Name("ids")/@Name("data")` 方法）的动作，同步提升进 `GenAbstractCrudMethods`（与 save/update 的 `xdsl:abstract="true"` 声明方式一致），并对 `data`/`common` 声明 `<schema bizObjName>`。arg 清单必须逐 arg 对齐 Java 反射语义：`svcCtx` 显式 `kind="ServiceContext"`（xbiz 路径 kind 缺省为 null，遗漏会按普通请求参数转换 IServiceContext，运行时断裂）；`ids`/`delIds` 的 mandatory 与 `ignoreUnknown` 的 @Optional 同样显式声明，避免 nonNull 校验语义静默变化。
+### 3.3 推演规则与合成器（钉死在 operations 统一后处理）
 
-不引入 `kind="EntityInput"` 之类的新 kind：bizObjName 由模板上下文直接给出，kind 只会重复 schema 已经表达的信息。
+改动词钉在 `io.nop.biz.impl.BizObjectBuilder` 的 operations 统一后处理点：**必须在 `bizInitializers` 循环之后**。三条来源的 CRUD 动作最终都汇入 `bizObj.getOperations()`：
 
-### 3.3 推演规则与合成器（钉死在 `BizModelToGraphQLDefinition.getArgType`）
+1. xbiz 声明（`BizObjectBuilder.buildOperations`；
+2. Java 反射补入（`BizObjectBuildHelper.addDefaultAction`）；
+3. `graphql:base="crud"` 的动态 CRUD（`CrudBizInitializer.initialize` → `DynamicCrudBizModel` 反射构建 → `addDefaultAction`）——实体 CRUD 实际主要走这条。
 
-改动词钉在 `io.nop.biz.impl.BizModelToGraphQLDefinition.getArgType`（biz 模块内、arg 声明语义所在处）。既有优先级链不变：arg 的 `graphql:type` 属性最先；在此之后、进入通用的 `ObjMetaToGraphQLDefinition.toGraphQLType` 之前插入实体输入判定：
+后处理对每个 operation 的 patch 类 arg（`data`/`common` 白名单，Map 或 List\<Map\> 形态）调用合成器，替换为 `{BizObjName}Input`（list 形态保留 list 包装，mandatory 保留 NonNull）。arg 的 `javaType` 保持 `Map<String,Object>`。
 
-> **arg 声明了 bizObjName（schema.bizObjName 非空，含 `this` 归一；list schema 从 itemSchema 取 bizObjName，覆盖 `List<Map>` 形态）且其 Java/type 为 Map（或 List\<Map\>）→ 返回按需物化的 `{BizObjName}Input` named type，替代标量 Map；arg 的 javaType 保持 `Map<String,Object>`。**
-
-不把规则放进 `ObjMetaToGraphQLDefinition`：`BizActionArgModel.init` 会把 arg 的 Map type 同步进 schema.type，通用函数里 Map 分支先于 bizObjName 分支生效，在那里挂接要么永不触发、要么污染所有带 bizObjName 的 Map schema（误伤手写 xbiz）。
+不在 `ObjMetaToGraphQLDefinition` 挂接：`BizActionArgModel.init` 会把 arg 的 Map type 同步进 schema.type，通用函数里 Map 分支先于 bizObjName 分支生效，在那里挂接要么永不触发、要么污染所有带 bizObjName 的 Map schema。
 
 合成器是一个**新增的 input 版遍历器**（与 `ObjMetaToGraphQLDefinition.buildObjType` 平行；`buildObjType` 在 `input=true` 下仍产出 `GraphQLObjectDefinition`，不能直接复用）：
 
@@ -85,9 +83,10 @@ patch 类输入 arg 分两个来源，声明分别落在对应载体上：
 
 1. **Java 参数注解（如 `@GraphQLEntityInput`）**：nop-api-core 是 plan-first 保护区；注解指向具体 InputBean 类则方向依赖错误（`no-api` 实体无生成类）；而意图信息在 xbiz 声明中已经完备，注解是冗余元数据。
 2. **新 arg kind（`kind="EntityInput"`）**：schema bizObjName 已表达同一事实；新增 kind 需要扩展 xbiz.xdef 与 arg 处理分支，为重复信息引入新词汇。
-3. **对裸 Map 做全局隐式识别**（不要求声明 bizObjName，凡 Map + 有 xmeta 即替换）：手写非实体方法（如接收任意参数 Map 的动作）会被误伤；且声明 `<schema bizObjName>` 成本极低，显式优于隐式。
+3. **对裸 Map 做全局隐式识别**（凡 Map + 有 xmeta 即替换，不限参数名）：手写自定义动作（如接收任意参数 Map 的 `customPatch`）会被误伤。改用 `data`/`common` 参数名白名单把范围限定在 CRUD patch 语义上。
 4. **只改 DevDoc 输出**：SDL 会与实际执行 schema 脱节（introspection、校验、codegen 读同一份文档），属于文档造假。
-5. **经 IBizObject 实例取 objMeta**：schema 构建期实例化 IBizObject 会拉重初始化链、引入顺序环风险；直接经 BizModelManager/资源加载 IObjMeta。
+5. **经 IBizObject 实例取 objMeta**：schema 构建期实例化 IBizObject 会拉重初始化链、引入顺序环风险；直接取 `bizObj.getObjMeta()`（构建期已装配）。
+6. **只在 `getArgType` 或 `addDefaultAction` 内挂接**：实体 CRUD 动作实际由 `CrudBizInitializer` 在 `bizInitializers` 阶段注入，早于此阶段的后处理看不到这些 operation；必须放在 initializers 之后的统一后处理点。
 
 ## 五、与已有设计的关系
 

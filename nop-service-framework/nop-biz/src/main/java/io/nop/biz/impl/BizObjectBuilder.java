@@ -168,6 +168,16 @@ public class BizObjectBuilder {
             }
         }
 
+        // 统一后处理：xbiz 声明、Java 反射补入、CrudBizInitializer 的 base=crud 动态动作，
+        // 三条来源的 patch 类 Map arg 统一替换为实体 {Obj}Input（必须在 initializers 之后，
+        // 因为 CrudBizInitializer 会追加 save/update/batchUpdate/batchModify）。
+        if (bizObj.getObjMeta() != null) {
+            for (GraphQLFieldDefinition op : bizObj.getOperations().values()) {
+                BizModelToGraphQLDefinition.applyEntityInputTypes(op, bizObj.getBizObjName(),
+                        bizObj.getObjMeta(), this::resolveObjMeta, typeRegistry);
+            }
+        }
+
         ObjectDefinitionExtProcessor.provideFetchers(objDef);
         ObjectDefinitionExtProcessor.initMakerChecker(bizObj, makerCheckerProvider);
 
@@ -334,6 +344,7 @@ public class BizObjectBuilder {
             BizObjectBuildHelper.addDefaultAction(bizObj, gqlBizModel, collectors,
                     bizObj.getObjMeta(), this::resolveObjMeta);
         }
+
     }
 
     GraphQLFieldDefinition buildActionOperation(BizObjectImpl bizObj, BizActionModel actionModel) {

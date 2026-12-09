@@ -493,8 +493,14 @@ public class BizModelToGraphQLDefinition {
             if (!isMapArtifactArg(arg))
                 continue;
             GraphQLType entityType = builder.buildInputType(bizObjName, objMeta);
-            if (entityType != null)
+            if (entityType != null) {
+                // List<Map> 形态（batchModify.data）必须保留 list 包装
+                if (isListArgType(arg))
+                    entityType = GraphQLTypeHelper.listType(entityType);
+                if (arg.isMandatory())
+                    entityType = GraphQLTypeHelper.nonNullType(entityType);
                 arg.setType(entityType);
+            }
         }
     }
 
@@ -512,6 +518,14 @@ public class BizModelToGraphQLDefinition {
         }
         return type instanceof GraphQLNamedType
                 && ((GraphQLNamedType) type).getScalarType() == GraphQLScalarType.Map;
+    }
+
+    private static boolean isListArgType(GraphQLArgumentDefinition arg) {
+        IGenericType javaType = arg.getJavaType();
+        if (javaType != null && (javaType.isCollectionLike() || javaType.isArray()))
+            return true;
+        GraphQLType type = arg.getType() == null ? null : arg.getType().getNullableType();
+        return type instanceof GraphQLListType;
     }
 
     static boolean isMapLikeType(IGenericType type) {
