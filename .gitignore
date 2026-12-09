@@ -147,3 +147,7 @@ MULTI_JVM_GATE
 # JVM crash dumps from OOM/test runs (never commit)
 hs_err_pid*.log
 replay_pid*.log
+
+# H2 runtime artifacts from local demo/test runs (never commit)
+*.mv.db
+*.trace.db

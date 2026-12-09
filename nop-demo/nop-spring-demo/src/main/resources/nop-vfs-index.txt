@@ -544,6 +544,7 @@
 /nop/schema/db/jdbc-connection.xdef
 /nop/schema/db/table-field.xdef
 /nop/schema/designer/graph-designer.xdef
+/nop/schema/devtools/baseline.xdef
 /nop/schema/errors.xdef
 /nop/schema/excel/anchor.xdef
 /nop/schema/excel/chart.xdef
@@ -935,6 +936,7 @@
 /nop/templates/orm-web/src/main/resources/_vfs/{moduleId}/pages/{metaInfo.objName}/{metaInfo.objName}.view.xml.xgen
 /nop/templates/orm/.dockerignore
 /nop/templates/orm/.gitattributes
+/nop/templates/orm/.gitignore
 /nop/templates/orm/@init.xrun
 /nop/templates/orm/deploy/sql/{dialect}/_add_tenant_{appName}.sql.xgen
 /nop/templates/orm/deploy/sql/{dialect}/_create_{appName}.sql.xgen

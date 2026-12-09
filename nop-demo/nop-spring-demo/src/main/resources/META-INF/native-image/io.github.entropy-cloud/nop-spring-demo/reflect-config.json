@@ -33470,6 +33470,16 @@
     "allPublicMethods": true,
     "fields": [],
     "methods": [],
+    "name": "io.nop.dao.metrics.DelegatingDaoMetrics"
+  },
+  {
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allPublicConstructors": true,
+    "allPublicFields": true,
+    "allPublicMethods": true,
+    "fields": [],
+    "methods": [],
     "name": "io.nop.dao.metrics.IDaoMetrics"
   },
   {
@@ -33920,6 +33930,16 @@
     "fields": [],
     "methods": [],
     "name": "io.nop.dataset.binder.IDataParameterBinder"
+  },
+  {
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allPublicConstructors": true,
+    "allPublicFields": true,
+    "allPublicMethods": true,
+    "fields": [],
+    "methods": [],
+    "name": "io.nop.devtools.gateway.ws.DevToolsGatewayConfig"
   },
   {
     "allDeclaredConstructors": true,
@@ -37409,6 +37429,16 @@
     "allPublicConstructors": true,
     "allPublicFields": true,
     "allPublicMethods": true,
+    "fields": [],
+    "methods": [],
+    "name": "io.nop.http.api.client.IHttpClientEnhancer"
+  },
+  {
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allPublicConstructors": true,
+    "allPublicFields": true,
+    "allPublicMethods": true,
     "fields": [
       {
         "name": "LOG"
@@ -37491,6 +37521,16 @@
     "fields": [],
     "methods": [],
     "name": "io.nop.http.api.support.IHttpClientFactory"
+  },
+  {
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allPublicConstructors": true,
+    "allPublicFields": true,
+    "allPublicMethods": true,
+    "fields": [],
+    "methods": [],
+    "name": "io.nop.http.api.support.TraceContextHttpClientEnhancer"
   },
   {
     "allDeclaredConstructors": true,
