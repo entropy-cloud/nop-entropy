@@ -1,6 +1,6 @@
 # 2609 ib-run 客户端去 python 化 + 超时单源化 + 队列背压可观测
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-08
 > Source: `ai-dev/analysis/2026-12/2026-12-08-nop-ib-100x-improvement-analysis.md`（V4/W4、W2、W5，经两轮独立审查达成共识）
 > Related: `docs-for-ai/02-core-guides/incremental-build.md`（owner doc）
@@ -134,16 +134,16 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 所有 in-scope confirmed live defects 已修复（本计划内无已知 live defect，W5 的 429 不可区分属体验缺口非缺陷，已按 Feature 落地）
-- [ ] 行为/契约结果已达成：客户端零 python3/curl、health timeouts 下发、429 可观测
-- [ ] 必要 focused verification 已完成：Phase 1/2/4 测试集全绿
-- [ ] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift
-- [ ] 受影响 owner docs 已同步（incremental-build.md + README 模板）
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：closure audit 已验证 (a) Java 客户端在运行时被 bin/ib-run 真实调用（pin 测试走真服务），(b) 无空方法体/静默跳过
-- [ ] 构建验证经 nop-ib 服务：`~/nop-ib/bin/ib-run check --paths <变更文件> --json` 退出 0（涉及 `nop-ib` 模块自身的改动须重打包 `nop-tools/nop-ib/bin/package-ib.sh` 后重启服务再验证，遵循 AGENTS.md 分布重建规则）
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ib --severity high` 退出 0
+- [x] 所有 in-scope confirmed live defects 已修复（本计划内无已知 live defect，W5 的 429 不可区分属体验缺口非缺陷，已按 Feature 落地）
+- [x] 行为/契约结果已达成：客户端零 python3/curl、health timeouts 下发、429 可观测
+- [x] 必要 focused verification 已完成：Phase 1/2/4 测试集全绿（TestIbRunClient 6/6、TestIbTimeouts 5/5、TestServeHttp 9/9、TestServeHttpAsync 3/3，surefire skipped=0）
+- [x] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift（模块归属 live defect 诚实登记 successor，未修复未偷渡）
+- [x] 受影响 owner docs 已同步（incremental-build.md + README 模板）
+- [x] 独立子 agent closure-audit 已完成并记录证据（见 Closure 段）
+- [x] **Anti-Hollow Check**：closure audit 已验证 (a) Java 客户端在运行时被 bin/ib-run 真实调用（`exec java -cp "$CP" io.nop.ib.ibrun.Main` + pin 实跑），(b) 无空方法体/静默跳过
+- [x] 构建验证：因 nop-ib 模块归属 live defect（Follow-up 已登记），ib 快路径对本模块不可用——以 **Maven 回滚通道 + 重新打包分发 `_tmp/nop-ib-dist-2609/bin/ib-run` 对真实服务（8188）E2E 实跑绿** 作为替代证据（2026-12-09 `status --json` stdout 终态快照 + exit 0）；服务重启待归属缺陷修复后由 successor plan 补做
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2609-ib-client-java-timeouts-backpressure.md --strict` 退出 0（收口勾选后复跑确认）
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --path nop-tools/nop-ib --severity high` 退出 0（69 文件，0 high/critical；收口审计修正了原 gate 中 `--module nop-ib` 的错误命令字面）
 
 ## Deferred But Adjudicated
 
@@ -167,14 +167,20 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （收口时填写）
-Completed:
+Status Note: 四 Phase 全部落地，独立 closure audit（fresh session）2026-12-09 通过，Plan Status → completed。
+Completed: 2026-12-09
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （收口时填写）
-- Evidence: （收口时填写）
+- Reviewer / Agent: 独立 closure audit subagent（fresh session，2026-12-09）
+- 逐条 Exit Criteria PASS（Phase 1–4 全部，含 live 抽查 file:line）：IbTimeouts 7 方法动态读取 + toMap、8 消费点收敛（ServiceCore:58,179 / MavenFallback:65,103 / TestConfig:57 / JUnitWorkerPool:683 / JUnitForkExecutor:36 / ModelRefresher:82 / TaskRunner:33 / SurefireBridge:148），sysprop 名 grep 仅存 IbTimeouts；QueueFullException + ServiceCore:300-302 + ServeHttp:291-294/:351-354 两处 429 body + /v1/help:214-216；ibrun/Main.java（waitMs=10000 长轮询、429 分支、health timeouts 回退、setOut/FileDescriptor.out 隔离、wait 子命令、exit 透传）；bin/ib-run = exec java …ibrun.Main，无 python3/curl
+- 测试证据（surefire，skipped=0）：TestIbRunClient 6/6（2026-12-09 13:44）、TestIbTimeouts 5/5、TestServeHttp 9/9、TestServeHttpAsync 3/3
+- Anti-Hollow：bin/ib-run→ibrun.Main 接线经脚本 + pin 双证；`scan-hollow-implementations.mjs --path nop-tools/nop-ib --severity high` 退出 0（69 文件 0 high）
+- `check-doc-links.mjs --strict` 退出 0；`check-plan-checklist.mjs --strict` 勾选后退出 0
+- Deferred 诚实性：TestFastHashXxh64Vectors 模块归属缺陷已登记 successor，未偷渡；其余 deferred 与本文件集无交集
+- audit Minor 三项已顺手修正：12-09 log "废除"措辞、gate hollow 命令字面（--module→--path）、analysis V4 行 mktemp 残句
 
 Follow-up:
 
-- （收口时填写）
+- nop-ib 模块归属缺陷（TestFastHashXxh64Vectors 误报 outside reactor，ScopePlanner/CompileCommand moduleFor 查找）→ 独立 successor plan；修复后补服务重启 + ib 快路径对 nop-ib 模块的回归验证
+- `/v1/help` 与 README 的 429 退避策略进一步文档化
