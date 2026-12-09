@@ -245,13 +245,15 @@ public class NopIbMain {
                 case "compile":
                     return CompileCommand.compile(engine, positional, plModules, onFallback,
                             allowPartial, json,
-                            new java.io.PrintWriter(out, true), new java.io.PrintWriter(err, true));
+                            new java.io.PrintWriter(out, true), new java.io.PrintWriter(err, true),
+                            java.util.Arrays.asList(args));
                 case "test":
                 case "check":
                     return TestCommand.test(engine, positional, plModules, explicitClasses,
                             allowPartial, json, "check".equals(cmd), onFallback, rerunFailed, runner,
                             useCache, forceRun, noCompile, failFast, testWorkerBudgetOverride,
-                            new java.io.PrintWriter(out, true), new java.io.PrintWriter(err, true));
+                            new java.io.PrintWriter(out, true), new java.io.PrintWriter(err, true),
+                            java.util.Arrays.asList(args));
                 case "serve":
                     return ServeCommand.serve(engine, positional, out, err);
                 case "bench":

@@ -35,6 +35,13 @@ public final class CompileCommand {
     public static int compile(IbEngine engine, List<String> paths, String plModules,
                               String onFallback, boolean allowPartial, boolean json,
                               PrintWriter out, PrintWriter err) {
+        return compile(engine, paths, plModules, onFallback, allowPartial, json, out, err, List.of());
+    }
+
+    /** CLI entry that also records the invocation args in the telemetry record. */
+    public static int compile(IbEngine engine, List<String> paths, String plModules,
+                              String onFallback, boolean allowPartial, boolean json,
+                              PrintWriter out, PrintWriter err, List<String> invocationArgs) {
         RunLog log = RunLog.start(engine.getRepoRoot(), "compile");
         try {
             int code = runCompile(engine, paths, plModules, onFallback, allowPartial, json,
@@ -43,6 +50,7 @@ public final class CompileCommand {
             return code;
         } finally {
             log.close();
+            RunTelemetryBridge.append(engine.getRepoRoot(), log, invocationArgs);
             RunLog.announce(out, log);
         }
     }
@@ -274,6 +282,9 @@ public final class CompileCommand {
             feedback.put("scopeExpanded", changed.size() - paths.size());
 
         if (plan.requiresMavenFallback()) {
+            // telemetry: the whole run lost the fast path; record the reason so the
+            // efficiency audit can count it as a fallback, not an ib fast path
+            log.fallback(plan.getFallbackReason());
             if ("fail".equals(onFallback)) {
                 feedback.put("ok", false);
                 feedback.put("fallback", Map.of("required", true, "reason", plan.getFallbackReason()));
@@ -456,8 +467,13 @@ public final class CompileCommand {
         Map<String, Object> fallbackInfo = new LinkedHashMap<>();
         fallbackInfo.put("required", outcome.getFallbackReason() != null);
         fallbackInfo.put("reason", outcome.getFallbackReason());
-        if (outcome.getFallbackReason() != null)
+        if (outcome.getFallbackReason() != null) {
             fallbackInfo.put("delegated", !outcome.isFallbackRejected());
+            // telemetry: the executor itself needed Maven (L2/L3/codegen rebuilds)
+            // — a per-stage delegation even when the plan did not require it
+            if (!outcome.isFallbackRejected())
+                log.fallback(outcome.getFallbackReason());
+        }
         feedback.put("fallback", fallbackInfo);
         feedback.put("ok", outcome.isSuccess());
         feedback.put("compile", outcome.toMap());

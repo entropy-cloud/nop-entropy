@@ -25,6 +25,7 @@
 POST /v1/run          {"projectDir": "...", "cmd": "status|plan|explain|compile|test|check|model|clean|mvn|classpath", "args": [...], "wait": true|false}
 GET  /v1/job/{id}     → {"id", "state": queued|running|done|failed|cancelled, "exit", "payload", "queuedAt", "startedAt", "finishedAt"}
 GET  /v1/jobs         → 最近终态/活跃 job 摘要（支持 limit/state/projectDir 过滤）
+GET  /v1/telemetry    → {projectDir=P, limit=N} 该项目持久执行遥测：最近 N 条运行记录 + 效率汇总（见 §2.1.2）
 GET  /v1/queue        → 每项目运行中/排队中的 job 计数（可观测）
 GET  /v1/health       → {"version", "cores", "workerBudget", "activeJobs", "pendingTotal", "engines", "resources", "lanes"}
 DELETE /v1/job/{id}   → 取消排队中或运行中的 job（RUNNING 走协作式树终止，见 §2.1.1）
@@ -42,6 +43,29 @@ DELETE /v1/job/{id}   → 取消排队中或运行中的 job（RUNNING 走协作
 
 - 回复 payload 与 CLI `--json` 输出同构（同一 RunLog 契约）：CLI stdout 是 NDJSON 序列且字符串可含换行——服务端按 JSON 序列解析（单文档 → 对象，多文档 → 数组），`[nop-ib]` 进度行过滤，stderr 诊断单独放 `stderr` 字段（不混入 payload）；解析失败回退原始字符串并如实标注；payload 超 8MB 截断并附 `truncated:true`（2026-11-21：8MB 上限同时前移到 `/v1/run` 读取侧——`readNBytes(limit+1)` 限读，超限直接 413，防无界 `readAllBytes` OOM）；
 - HTTP 状态码只表达传输层结果（队列满 = 429）；构建成败看 `exit` 字段（与 CLI 退出码同表：0 成功 / 1 失败 / 6 partial / 75 Maven 委托超时）。
+
+### 2.1.2 执行遥测（effectiveness telemetry）
+
+**问题**：`/v1/jobs` 是内存态、重启即丢，且只覆盖服务提交；直接 `java -jar nop-ib.jar` 的 CLI 运行完全没有记录。要回答「ib 是否真的有效」需要跨重启、跨 direct-CLI/service 的**持久**执行账本。
+
+**落盘**：`{repoRoot}/.nop-ib/telemetry/jobs-NNNN.jsonl`，每次运行追加一行 JSON（JSONL）。分段滚动 `NNNN`（最低号=当前）：单段达 `nop.ib.telemetry.segmentBytes`（默认 2MB）即切下一段；窗口保留最多 `nop.ib.telemetry.maxSegments`（默认 8）段或 `maxAgeMillis`（默认 30 天），超出按最旧优先删除。磁盘占用有界，读取只读新段。
+
+**一条记录字段**（一次运行一行；service 记录在 CLI 记录基础上叠加 job 上下文）：
+
+| 字段 | 含义 | 诊断用途 |
+|---|---|---|
+| `projectDir` / `cmd` / `args` | 哪个项目、哪条命令 | 定位是哪个项目、哪种任务 |
+| `startedAt` / `durationMs` / `queueWaitMs` / `totalMs` | 何时开始、执行多久、排队多久、总耗时 | 判断耗时与排队是否浪费 |
+| `exitCode` / `ok` / `state` / `cancelled` | 是否失败、是否取消 | 失败率 / 取消率 |
+| `outcome` | `fast-path` \| `maven-delegation` \| `fallback` | **核心**：ib 是否自己完成；`fallback`=整轮丢快路径 |
+| `fallbackReason` | 回退原因（model-stale / L2/L3 / codegen 等） | 回退归因 |
+| `modulesFast` / `modulesDelegated` / `modulesNoWork` / `modulesTotal` / `failedModules` | 模块级分类计数 | 快路径覆盖率 |
+| `jobId` / `coalesced` / `workers` | 服务侧：job 身份、是否合并、worker 预算 | 盘点并行/合并利用 |
+| `logPath` | 人类可读运行日志 | 深入诊断 |
+
+**outcome 判定**（`ExecImpact`）：`fallback` ⟸ 整轮 plan 级回退或 `mvn` 直通；否则有任一模块走 Maven（compile 的 `mavenRebuilt`、test 的 `maven-*` kind）→ `maven-delegation`；否则 → `fast-path`。
+
+**读取**：`GET /v1/telemetry?projectDir=P&limit=N` 返回 `{records:[最新 N 条], summary:{total, byOutcome, byCmd, failures, fallbacks, avgDurationMs, maxDurationMs, segments, currentSegment}}`。CLI 直接运行同样写入该账本（`source=cli`），服务运行写 `source=service`（单条，含 job 上下文；服务线程内 CLI 侧写入被抑制）。
 
 ### 2.2 项目身份与排队语义
 

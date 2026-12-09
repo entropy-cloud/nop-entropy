@@ -89,6 +89,7 @@ public final class ServeHttp {
             }
         });
         server.createContext("/v1/jobs", ex -> safe(ex, err, () -> handleJobs(core, ex)));
+        server.createContext("/v1/telemetry", ex -> safe(ex, err, () -> handleTelemetry(core, ex)));
         server.createContext("/v1/queue", ex -> safe(ex, err, () -> handleQueue(core, ex)));
         server.createContext("/v1/health", ex -> safe(ex, err, () -> handleHealth(core, ex)));
         server.createContext("/v1/job", ex -> {
@@ -194,6 +195,12 @@ public final class ServeHttp {
                 "GET /v1/queue", "per-project lanes: {root, depth, runningCmd, runningJobId, "
                         + "pending}; depth = QUEUED-only count (excludes the running job); "
                         + "pending = running + queued total; runningJobId links to /v1/job/{id}",
+                "GET /v1/telemetry?projectDir=P&limit=N", "DURABLE per-project execution record "
+                        + "(survives restart): newest N run records {projectDir, cmd, args, "
+                        + "durationMs, queueWaitMs, exitCode, outcome:fast-path|maven-delegation|fallback, "
+                        + "fallbackReason, modulesFast/modulesDelegated, jobId, workers, coalesced, logPath} "
+                        + "plus summary {total, byOutcome, byCmd, failures, fallbacks, avgDurationMs, "
+                        + "maxDurationMs} — the endpoint to answer \"was ib effective?\"",
                 "GET /v1/health", "service vitals + resources (workerPermitsInUse/Free, "
                         + "lanesRunning, jobsQueuedTotal, serviceThreads, heapMaxMb, "
                         + "systemLoadAverage) + per-lane live facts",
@@ -635,6 +642,51 @@ public final class ServeHttp {
             return;
         }
         reply(ex, 200, core.health());
+    }
+
+    /**
+     * GET /v1/telemetry?projectDir=P&limit=N — the durable, restart-surviving
+     * execution record for one project root: the newest {@code limit} run records
+     * plus an effectiveness summary (outcome counts, fail/fallback counts, mean
+     * duration). This is the endpoint an audit hits to answer "was ib effective?".
+     */
+    static void handleTelemetry(ServiceCore core, HttpExchange ex) throws IOException {
+        if (!"GET".equalsIgnoreCase(ex.getRequestMethod())) {
+            reply(ex, 405, Map.of("error", "GET only"));
+            return;
+        }
+        int limit = ServiceCore.DEFAULT_JOBS_LIMIT;
+        String projectDir = null;
+        String query = ex.getRequestURI().getRawQuery();
+        if (query != null)
+            for (String pair : query.split("&")) {
+                if (pair.startsWith("limit=")) {
+                    try {
+                        limit = Integer.parseInt(pair.substring("limit=".length()));
+                    } catch (NumberFormatException e) {
+                        reply(ex, 400, Map.of("error", "limit must be an integer"));
+                        return;
+                    }
+                } else if (pair.startsWith("projectDir=")) {
+                    projectDir = URLDecoder.decode(pair.substring("projectDir=".length()), StandardCharsets.UTF_8);
+                } else if (!pair.isEmpty()) {
+                    reply(ex, 400, Map.of("error", "unsupported query parameter: "
+                            + pair + " (supported: limit, projectDir)"));
+                    return;
+                }
+            }
+        if (projectDir == null || projectDir.isBlank()) {
+            reply(ex, 400, Map.of("error", "projectDir is required (the repo root to report on)"));
+            return;
+        }
+        java.nio.file.Path root;
+        try {
+            root = io.nop.ib.engine.IbEngine.discoverRepoRoot(java.nio.file.Paths.get(projectDir)).toRealPath();
+        } catch (Exception e) {
+            reply(ex, 400, Map.of("error", "not a Maven project: " + projectDir));
+            return;
+        }
+        reply(ex, 200, core.telemetry(root, limit));
     }
 
     // ---- helpers ---------------------------------------------------------

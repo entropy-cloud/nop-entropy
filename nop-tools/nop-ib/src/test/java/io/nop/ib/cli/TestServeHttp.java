@@ -217,7 +217,7 @@ class TestServeHttp {
                 "/v1/help cmd whitelist must include explain: " + runBody.get("cmd"));
         Map<String, Object> endpoints = (Map<String, Object>) body.get("endpoints");
         for (String ep : List.of("GET /v1/job/{id}", "GET /v1/jobs?limit=N&state=S&projectDir=P", "GET /v1/queue",
-                "GET /v1/health", "DELETE /v1/job/{id}"))
+                "GET /v1/health", "DELETE /v1/job/{id}", "GET /v1/telemetry?projectDir=P&limit=N"))
             assertTrue(endpoints.containsKey(ep), "endpoint documented: " + ep);
         Map<String, Object> tasks = (Map<String, Object>) body.get("tasksDeclaration");
         assertTrue(String.valueOf(tasks.get("file")).startsWith("nop-ib.tasks.json"),
@@ -258,6 +258,36 @@ class TestServeHttp {
             }
         }
         assertTrue(fixtureLaneSeen, "fixture root lane present");
+    }
+
+    /** execution telemetry: GET /v1/telemetry?projectDir=P returns recorded runs + summary. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void telemetryEndpointReturnsRecordsAndSummary() throws Exception {
+        // seed one durable record for this root (the CLI/service write paths have
+        // their own unit tests; this pins the HTTP read plumbing)
+        java.util.Map<String, Object> rec = new java.util.LinkedHashMap<>();
+        rec.put("projectDir", repo.toRealPath().toString());
+        rec.put("cmd", "check");
+        rec.put("exitCode", 0);
+        rec.put("outcome", "fast-path");
+        rec.put("durationMs", 42);
+        new io.nop.ib.service.RunTelemetry(repo.toRealPath()).append(rec);
+
+        HttpResponse<String> res = get("/v1/telemetry?projectDir=" + repo.toRealPath());
+        assertEquals(200, res.statusCode(), res.body());
+        Map<String, Object> body = io.nop.ib.json.JsonIn.readAsMap(res.body());
+        List<Map<String, Object>> records = (List<Map<String, Object>>) body.get("records");
+        assertNotNull(records);
+        assertFalse(records.isEmpty(), "the seeded record is returned");
+        assertEquals("fast-path", records.get(0).get("outcome"));
+        assertTrue(body.containsKey("summary"), "summary present");
+        Map<String, Object> summary = (Map<String, Object>) body.get("summary");
+        assertTrue(((Number) summary.get("total")).longValue() >= 1);
+        // missing projectDir is a 400; unknown root is a 400
+        assertEquals(400, get("/v1/telemetry").statusCode(), "projectDir required");
+        assertEquals(400, get("/v1/telemetry?projectDir=/no/such/project").statusCode(),
+                "non-Maven root is a 400");
     }
 
     /** DF-13b (TEST-12): DELETE /v1/job/{id} cancels a QUEUED job with HTTP 200; lane overflow returns HTTP 429. */

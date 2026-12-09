@@ -389,6 +389,9 @@ public final class ServiceCore {
         int perJobWorkers = 0;
         boolean budgetAcquired = false;
         boolean recordedByExecute = false;
+        // telemetry: the CLI verdict (outcome/fallback facts) captured during the
+        // service-owned execution, merged into the single service record
+        Map<String, Object> cliVerdict = null;
         try {
             perJobWorkers = budget.acquire();
             budgetAcquired = true;
@@ -404,9 +407,18 @@ public final class ServiceCore {
                 job.lastActivityNanos = System.nanoTime();
                 job.notifyAll(); // plan 2588 wakeup: QUEUED→RUNNING wakes long-poll
             }
-            // plan 2583: the per-job worker budget travels as an explicit parameter
-            int code = cli.run(allArgs.toArray(new String[0]),
-                    engineFor(job.repoRoot), job.repoRoot, out, errOut, perJobWorkers);
+            // plan 2583: the per-job worker budget travels as an explicit parameter.
+            // telemetry: mark this thread as service-owned so the CLI bridge hands
+            // its verdict here instead of writing a second record.
+            io.nop.ib.cli.RunTelemetryBridge.enterServiceJob();
+            int code;
+            try {
+                code = cli.run(allArgs.toArray(new String[0]),
+                        engineFor(job.repoRoot), job.repoRoot, out, errOut, perJobWorkers);
+                cliVerdict = io.nop.ib.cli.RunTelemetryBridge.takeServiceJobVerdict();
+            } finally {
+                io.nop.ib.cli.RunTelemetryBridge.exitServiceJob();
+            }
             // DF-06 (CONC-05): synchronize terminal state transition with markCancelled
             // so a concurrent cancel can never be overwritten with DONE/FAILED.
             synchronized (job) {
@@ -462,9 +474,54 @@ public final class ServiceCore {
             ProgressRegistry.unwatch(job.repoRoot, job);
             if (recordedByExecute)
                 registry.recordTerminal(job);
+            // service-level telemetry: the CLI already wrote a bare record (source=cli);
+            // this adds the job context a service audit needs — id, lane position,
+            // worker budget, coalesce, cancel — while sharing one rolling segment.
+            recordServiceTelemetry(job, perJobWorkers, cliVerdict);
             synchronized (job) {
                 job.notifyAll();
             }
+        }
+    }
+
+    /**
+     * Service-overlay telemetry: one record per completed job, appended to the
+     * job's rolling segment. Carries what the CLI cannot know — the job id, queue
+     * wait, worker budget and coalesce/cancel facts — so a service-effectiveness
+     * audit can answer "did queueing/budgeting waste capacity on this project?".
+     * Best-effort: telemetry never fails a job.
+     */
+    private void recordServiceTelemetry(BuildJob job, int workers, Map<String, Object> cliVerdict) {
+        try {
+            // start from the CLI verdict (outcome/fallback/exit from the actual run)
+            // so the service record answers "did it go to Maven" too; the job fields
+            // below overwrite with authoritative service facts
+            Map<String, Object> r = cliVerdict != null ? new LinkedHashMap<>(cliVerdict)
+                    : new LinkedHashMap<>();
+            r.put("source", "service");
+            r.put("jobId", job.id);
+            r.put("projectDir", job.repoRoot.toString());
+            r.put("cmd", job.cmd);
+            r.put("args", job.args == null ? List.of() : job.args);
+            r.put("state", job.state.name().toLowerCase(java.util.Locale.ROOT));
+            r.put("exitCode", job.exit);
+            r.put("ok", job.state == BuildJob.State.DONE);
+            r.put("cancelled", job.state == BuildJob.State.CANCELLED);
+            r.put("coalesced", job.coalesced);
+            r.put("workers", workers);
+            r.put("queueWaitMs", job.startedAt > 0 ? job.startedAt - job.queuedAt : 0);
+            r.put("durationMs", job.startedAt > 0 && job.finishedAt > 0
+                    ? job.finishedAt - job.startedAt : 0);
+            r.put("totalMs", job.finishedAt > 0 ? job.finishedAt - job.queuedAt : 0);
+            r.put("startedAt", job.startedAt > 0
+                    ? java.time.Instant.ofEpochMilli(job.startedAt).toString() : null);
+            if (job.error != null)
+                r.put("error", job.error);
+            if (job.logFile != null)
+                r.put("logPath", job.logFile.toString());
+            new RunTelemetry(job.repoRoot).append(r);
+        } catch (RuntimeException ignored) {
+            // best-effort: telemetry must never fail a job
         }
     }
 
@@ -790,6 +847,22 @@ public final class ServiceCore {
     /** Old signature kept: no state filter. */
     public List<Map<String, Object>> recentJobs(int limit) {
         return recentJobs(limit, null);
+    }
+
+    /**
+     * Execution telemetry for one project root (the rolling durable record): the
+     * newest {@code limit} records plus an effectiveness summary. Unlike
+     * {@link #recentJobs} (in-memory, lost on restart), this survives restarts
+     * because it reads the on-disk segments. {@code null} root returns the
+     * summary shape empty.
+     */
+    public Map<String, Object> telemetry(Path root, int limit) {
+        RunTelemetry telemetry = new RunTelemetry(root);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("projectDir", root.toString());
+        out.put("records", telemetry.tail(limit <= 0 ? DEFAULT_JOBS_LIMIT : Math.min(limit, MAX_JOBS_LIMIT)));
+        out.put("summary", telemetry.summary());
+        return out;
     }
 
     /**
