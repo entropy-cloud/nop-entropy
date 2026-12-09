@@ -38,6 +38,9 @@ public class TestNoServicePublish extends JunitBaseTestCase {
     @BeforeEach
     public void setUp() {
         bizObjManager = new BizObjectManager();
+        // 本类每个用例都新建 manager；与同 fork 的其他测试类共享 JVM 时全局
+        // biz-object-cache 可能仍被上一次注册占用，这里不需要全局缓存，直接关闭自动注册。
+        bizObjManager.setAutoRegisterGlobalCache(false);
         bizObjManager.setBizModelBeans(Arrays.asList(new MyObjectBizModel(), new NoServiceObjectBizModel()));
         bizObjManager.init();
     }

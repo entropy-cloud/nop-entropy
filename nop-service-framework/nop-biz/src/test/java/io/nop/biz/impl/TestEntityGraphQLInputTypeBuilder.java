@@ -1,14 +1,16 @@
 package io.nop.biz.impl;
 
+import io.nop.api.core.annotations.autotest.NopTestConfig;
+import io.nop.api.core.annotations.core.OptionalBoolean;
 import io.nop.api.core.exceptions.NopException;
+import io.nop.core.resource.IResource;
+import io.nop.core.resource.VirtualFileSystem;
 import io.nop.graphql.core.ast.GraphQLInputDefinition;
 import io.nop.graphql.core.ast.GraphQLInputFieldDefinition;
 import io.nop.graphql.core.ast.GraphQLListType;
 import io.nop.graphql.core.ast.GraphQLNamedType;
 import io.nop.graphql.core.ast.GraphQLObjectDefinition;
 import io.nop.graphql.core.ast.GraphQLTypeDefinition;
-import io.nop.core.resource.IResource;
-import io.nop.core.resource.VirtualFileSystem;
 import io.nop.graphql.core.schema.TypeRegistry;
 import io.nop.xlang.xdsl.DslModelParser;
 import io.nop.xlang.xmeta.IObjMeta;
@@ -30,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * fixture：_vfs/nop/test/fixture/TestSelfRef.xmeta（不走 model/ 目录，避免模块扫描注册）。
  * 依赖平台引导（VFS/类型系统），继承 JunitBaseTestCase。
  */
+@NopTestConfig(localDb = true, initDatabaseSchema = OptionalBoolean.TRUE)
 public class TestEntityGraphQLInputTypeBuilder extends io.nop.autotest.junit.JunitBaseTestCase {
 
     static IObjMeta loadSelfRefMeta() {

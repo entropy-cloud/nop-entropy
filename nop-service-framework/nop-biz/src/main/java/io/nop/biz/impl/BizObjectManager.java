@@ -126,10 +126,14 @@ public class BizObjectManager implements IBizObjectManager, IGraphQLSchemaLoader
         cancellable = new Cancellable();
 
         if (autoRegisterGlobalCache) {
-            GlobalCacheRegistry.instance().register(bizObjCache);
-            cancellable.appendOnCancelTask(() -> {
-                GlobalCacheRegistry.instance().unregister(bizObjCache);
-            });
+            // 幂等注册：同一实例重复 init（如容器重入/测试复用）时，全局缓存里已是
+            // 本实例的 cache，直接跳过即可；同名但不同实例仍由 registry fail-fast 暴露冲突。
+            if (GlobalCacheRegistry.instance().getCache(bizObjCache.getName()) != bizObjCache) {
+                GlobalCacheRegistry.instance().register(bizObjCache);
+                cancellable.appendOnCancelTask(() -> {
+                    GlobalCacheRegistry.instance().unregister(bizObjCache);
+                });
+            }
         }
 
         if (schemaInitializers != null) {
