@@ -70,12 +70,17 @@ public final class ScopePlanner {
     public ModuleChanges classifyAll(List<String> changedPaths) {
         ModuleChanges changes = new ModuleChanges();
         for (String relPath : changedPaths) {
-            IbModule module = model.moduleForPath(relPath);
+            // canonical '/' form: Windows callers leak '\' via Path.toString and
+            // BOTH module attribution and the startsWith dir classifiers below
+            // are '/'-based (plan 2609 follow-up: backslash paths misrouted a
+            // whole module to "outside reactor" → forced Maven fallback)
+            String norm = relPath.replace('\\', '/');
+            IbModule module = model.moduleForPath(norm);
             ChangeClassifier.Kind kind;
             if (module == null) {
                 kind = ChangeClassifier.Kind.OTHER;
             } else {
-                kind = classifyWithin(relPath, module);
+                kind = classifyWithin(norm, module);
             }
             changes.add(module != null ? module.getArtifactId() : null, kind, relPath);
         }

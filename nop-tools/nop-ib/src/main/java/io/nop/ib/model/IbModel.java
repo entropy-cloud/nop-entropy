@@ -208,12 +208,18 @@ public class IbModel {
      *  An empty basedir (single-module repo-root project) matches any path; the
      *  longest-prefix rule still prefers a deeper nested module fact. */
     public IbModule moduleForPath(String relPath) {
+        // Windows callers (git/working-tree enumeration via Path.toString) leak
+        // backslashes into "repo-relative" paths; model facts always use '/'.
+        // Normalize here — single choke point so attribution cannot silently miss
+        // and misroute a whole module to "outside reactor" (live defect found by
+        // plan 2609 verification: nop-tools\nop-ib\... never matched nop-tools/nop-ib).
+        String norm = relPath.replace('\\', '/');
         IbModule best = null;
         for (IbModule m : modules) {
             String b = m.getBasedir();
             if (b == null)
                 continue;
-            if (b.isEmpty() || relPath.equals(b) || relPath.startsWith(b + "/")) {
+            if (b.isEmpty() || norm.equals(b) || norm.startsWith(b + "/")) {
                 if (best == null || b.length() > best.getBasedir().length())
                     best = m;
             }

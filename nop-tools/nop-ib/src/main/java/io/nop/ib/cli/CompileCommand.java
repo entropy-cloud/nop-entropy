@@ -83,7 +83,9 @@ public final class CompileCommand {
             String rel = raw;
             try {
                 java.nio.file.Path abs = engine.getRepoRoot().resolve(raw).normalize();
-                rel = engine.getRepoRoot().relativize(abs).toString();
+                // canonical '/' form — Path.relativize().toString() leaks '\' on
+                // Windows and moduleForPath would miss (plan 2609 follow-up fix)
+                rel = canonicalSourcePath(engine.getRepoRoot().relativize(abs).toString());
             } catch (Exception e) {
                 // keep the raw form; moduleForPath will miss and skip it
             }
