@@ -61,6 +61,42 @@ public final class IncrementalCompileExecutor {
     private final Map<String, Boolean> productsFreshThisRun = new HashMap<>();
     private final Map<String, Boolean> codegenDeclaredThisRun = new HashMap<>();
     private final Map<String, List<Path>> generatedJavaFilesCache = new HashMap<>();
+    /**
+     * 2026-12-14 codegen gate seam: how the stale-generator regeneration is
+     * delegated. Default = real Maven {@code generate-sources} for the module
+     * (the generator plugin's classpath is Maven's to resolve — ib never
+     * assembles generator toolchains itself).
+     */
+    interface MavenRunner {
+        int run(List<String> args, Appendable out, Appendable err);
+    }
+
+    private MavenRunner mavenRunner;
+
+    /** test seam: intercept regeneration delegation. */
+    void setMavenRunnerForTest(MavenRunner runner) {
+        this.mavenRunner = runner;
+    }
+
+    /** test seam: intercept tool-jar resolution for the in-ib antlr channel. */
+    void setCodegenToolResolverForTest(CodegenRegenerator.ToolJarResolver resolver) {
+        this.codegenToolResolver = resolver;
+    }
+
+    private CodegenRegenerator.ToolJarResolver codegenToolResolver =
+            CodegenRegenerator.LOCAL_REPO_RESOLVER;
+
+    /** per-run record of which regeneration channel a module used. */
+    private final Map<String, String> codegenChannelThisRun = new HashMap<>();
+
+    private void recordCodegenIntent(IbModule m, String channel) {
+        codegenChannelThisRun.put(m.getArtifactId(), channel);
+    }
+
+    /** channel used for the latest regeneration of the module this run (test/receipt). */
+    String codegenChannelOf(String artifactId) {
+        return codegenChannelThisRun.get(artifactId);
+    }
     /** artifactId → module declares a before-compile task (null = legacy: all do). */
     private final java.util.function.Predicate<String> ownsBeforeCompileTask;
 
@@ -86,6 +122,8 @@ public final class IncrementalCompileExecutor {
         this.unitStore = unitStore;
         this.allowMavenFallback = allowMavenFallback;
         this.ownsBeforeCompileTask = ownsBeforeCompileTask;
+        this.mavenRunner = (args, out, err) ->
+                new MavenFallback(Path.of(model.getRepoRoot())).delegate(args, out, err);
     }
 
     /** true = legacy behavior: _gen java is never on the fast path (task owns it). */
@@ -112,6 +150,7 @@ public final class IncrementalCompileExecutor {
         codegenDeclaredThisRun.clear();
         generatedJavaFilesCache.clear();
         generatedSourceRootsCache.clear();
+        codegenChannelThisRun.clear();
         Set<String> recoverySeeds = readPendingModules();
         pendingModules.clear();
         pendingModules.addAll(recoverySeeds);
@@ -559,6 +598,95 @@ public final class IncrementalCompileExecutor {
                 Files.createDirectories(p);
             } catch (IOException e) {
                 throw new NopIbException("cannot create reactor classpath dir " + p, e);
+            }
+        }
+
+        // 2026-12-14 codegen-input freshness gate: a declared antlr4 generator
+        // whose products EXIST but whose inputs (grammars / plugin configuration /
+        // generator coordinates) changed since the fingerprint was saved must
+        // regenerate BEFORE the fast path compiles the stale products. The
+        // legacy paths below only cover "products missing entirely"; the stale
+        // middle state compiled old contexts and failed 找不到符号 on new
+        // grammar rules (coblab cobol-parser STOP-RUN-GIVING merge precedent).
+        //
+        // Owner adjudication (2026-12-14): regeneration runs on IB'S OWN
+        // mechanism — the antlr Tool CLI replicated from the mojo bytecode —
+        // NOT through Maven. The Maven generate-sources delegation survives
+        // ONLY as the fail-closed fallback for configurations the replicator
+        // cannot guarantee (unsupported config keys, undeclared plugin
+        // version, missing tool jar); every fallback records its channel.
+        if (!testCompile && !generatedSourceRoots(module).isEmpty()
+                && moduleDeclaresCodegen(module)) {
+            String stale = CodegenFreshness.staleReason(module, model,
+                    generatedJavaFiles(generatedSourceRoots(module)));
+            if (stale != null) {
+                String reason = "codegen inputs stale for " + module.getArtifactId()
+                        + ": " + stale;
+                if (!allowMavenFallback) {
+                    outcome.rejectFallback(module.getArtifactId(), reason);
+                    return;
+                }
+                CodegenFreshness.Spec spec = CodegenFreshness.extractAntlr4(module, model);
+                String channel;
+                int code;
+                String detail;
+                if (spec != null) {
+                    long timeout = Long.getLong("nop.ib.codegen.timeout", 120_000L);
+                    CodegenRegenerator.Result r;
+                    try {
+                        r = CodegenRegenerator.regenerate(
+                                module, model, spec, spec.pluginVersion(),
+                                codegenToolResolver, timeout);
+                    } catch (IOException e) {
+                        r = CodegenRegenerator.Result.fail(-1,
+                                "antlr-tool regeneration I/O failure: " + e);
+                    }
+                    if (r.fallback()) {
+                        // refusal (undeclared version / missing tool jar):
+                        // degrade to the Maven-owned generator, recorded
+                        recordCodegenIntent(module, "maven-fallback");
+                        outcome.recordFallback(reason + " [channel=antlr-tool→maven: "
+                                + r.detail() + "]");
+                        io.nop.ib.util.BoundedTailBuffer gout2 = new io.nop.ib.util.BoundedTailBuffer(512 * 1024);
+                        io.nop.ib.util.BoundedTailBuffer gerr2 = new io.nop.ib.util.BoundedTailBuffer(256 * 1024);
+                        code = mavenRunner.run(List.of("-q", "-pl", ":" + module.getArtifactId(),
+                                "generate-sources"), gout2, gerr2);
+                        detail = (!gerr2.toString().isEmpty() ? gerr2.toString() : gout2.toString());
+                        channel = "maven-generate-sources";
+                    } else {
+                        recordCodegenIntent(module, "antlr-tool");
+                        outcome.recordFallback(reason + " [channel=antlr-tool]");
+                        code = r.exit();
+                        detail = r.detail();
+                        channel = "antlr-tool";
+                    }
+                } else {
+                    recordCodegenIntent(module, "maven");
+                    outcome.recordFallback(reason + " [channel=maven-generate-sources]");
+                    io.nop.ib.util.BoundedTailBuffer gout = new io.nop.ib.util.BoundedTailBuffer(512 * 1024);
+                    io.nop.ib.util.BoundedTailBuffer gerr = new io.nop.ib.util.BoundedTailBuffer(256 * 1024);
+                    code = mavenRunner.run(List.of("-q", "-pl", ":" + module.getArtifactId(),
+                            "generate-sources"), gout, gerr);
+                    detail = (!gerr.toString().isEmpty() ? gerr.toString() : gout.toString());
+                    channel = "maven-generate-sources";
+                }
+                if (code == 0) {
+                    // regeneration may have produced different/new generated
+                    // files: drop the per-run source-root and file caches so
+                    // the product scan below sees the fresh set
+                    generatedSourceRootsCache.remove(module.getArtifactId());
+                    generatedJavaFilesCache.clear();
+                    CodegenFreshness.saveFingerprint(module, model,
+                            generatedJavaFiles(generatedSourceRoots(module)));
+                } else {
+                    String tail = detail == null ? "" : detail;
+                    tail = tail.length() > 4000 ? tail.substring(tail.length() - 4000) : tail;
+                    outcome.failModule(module.getArtifactId());
+                    diagnostics.put(module.getArtifactId(), List.of(
+                            "codegen regeneration failed (channel=" + channel + ", exit " + code
+                                    + "):\n" + tail));
+                    return;
+                }
             }
         }
 

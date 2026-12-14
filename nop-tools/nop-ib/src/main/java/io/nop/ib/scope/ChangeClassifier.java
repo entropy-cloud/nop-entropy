@@ -86,6 +86,14 @@ public final class ChangeClassifier {
     public static boolean isGenOrModel(String lower, String name) {
         if ((lower.contains("/_gen/") || lower.startsWith("_gen/")))
             return true;
+        // 2026-12-14 codegen-freshness companion: Maven generator inputs are
+        // generator-owned surfaces, not plain resources — a grammar change must
+        // route GEN_OR_MODEL (whole-build Maven parity when the module owns no
+        // before-compile task) instead of silently compiling stale generated
+        // products. Everything under the antlr4 source directory is a generator
+        // input: grammars, imported fragments, token vocab payloads alike.
+        if (lower.contains("/src/main/antlr4/"))
+            return true;
         if (name.startsWith("gen-") && lower.endsWith(".xgen"))
             return true;
         if (name.startsWith("_") && !name.startsWith("__"))
