@@ -154,6 +154,33 @@ class TestEffectivePomParser {
         assertEquals("22", mod.getCompilerExecs().get(1).release);
     }
 
+    /**
+     * ENV-003 (2026-12-15): maven-compiler-plugin declared with NO <configuration>
+     * and no execution config, while the effective {@code maven.compiler.release}
+     * property is set. Previously compilerExecs stayed empty → getCompileRelease()
+     * returned null → fast-path javac omitted --release and produced the build
+     * JDK's class version (JaCoCo rejected major 70). The property must still
+     * yield a synthetic default-compile entry.
+     */
+    @Test
+    void releasePropertyStillAppliesWithoutPluginConfiguration() throws Exception {
+        String xml = FIXTURE
+                .replace("<packaging>jar</packaging>", """
+                        <packaging>jar</packaging>
+                            <properties>
+                              <maven.compiler.release>21</maven.compiler.release>
+                            </properties>""")
+                // strip every <configuration> block under maven-compiler-plugin
+                .replaceAll("(?s)<configuration>.*?</configuration>", "");
+        File tmp = File.createTempFile("ib-effective", ".xml");
+        tmp.deleteOnExit();
+        Files.writeString(tmp.toPath(), xml.replace("/REPO/", tempRepoRoot()), StandardCharsets.UTF_8);
+        List<IbModule> modules = new EffectivePomParser(tempRepoRoot()).parse(tmp);
+        IbModule mod = modules.get(0);
+        assertEquals("21", mod.getCompileRelease(),
+                "effective maven.compiler.release must populate compile release without plugin <configuration>");
+    }
+
     private IbModule parseFixture() throws Exception {
         File tmp = File.createTempFile("ib-effective", ".xml");
         tmp.deleteOnExit();

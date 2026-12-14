@@ -237,6 +237,16 @@ public final class EffectivePomParser {
         } else if (pluginCfg != null) {
             // no execution-level config: the plugin-level config IS the compile config
             mod.getCompilerExecs().add(compilerExecFrom("default-compile", pluginCfg, null, effectiveRelease));
+        } else if (effectiveRelease != null && !effectiveRelease.isBlank()) {
+            // ENV-003: the plugin declaration carries neither <configuration> nor
+            // execution config, but the effective `maven.compiler.release` property
+            // still governs maven-compiler-plugin. Without a synthetic default-compile
+            // entry the model's getCompileRelease() returns null and fast-path javac
+            // omits --release (produces the build JDK's class version; JaCoCo then
+            // rejects it). Maven's own semantics: the property is honoured even with
+            // an empty plugin config.
+            XNode empty = XNode.make("configuration");
+            mod.getCompilerExecs().add(compilerExecFrom("default-compile", empty, null, effectiveRelease));
         }
     }
 
