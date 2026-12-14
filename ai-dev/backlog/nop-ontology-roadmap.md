@@ -93,7 +93,7 @@ audit-rounds: 0
 ### M4 — 消费面与 AI
 
 - [ ] WI13 对象注册表与 ObjectSet：运行时注册表 GraphQL 查询（类型/属性/链接/动作/接口/函数/成熟度）+ ObjectSet 原语（filter/orderBy/take/searchAround/aggregate）一等 API（Deliverable: 实现 + 测试; deps: WI9）
-- [ ] WI14 MCP/LLM 工具暴露：复用 `GraphQLToolSetFactoryBean` + nop-ai-mcp-server，把本体资源（对象查询/动作/白名单函数）暴露为 LLM 工具（Deliverable: 实现 + 测试; deps: WI13; Owner: `nop-ai/nop-ai-tools/src/main/java/io/nop/ai/tools/graphql/GraphQLToolSetFactoryBean.java`）
+- [ ] WI14 MCP/LLM 工具暴露：复用 `GraphQLToolCallbackProvider` + nop-spring-mcp-server，把本体资源（对象查询/动作/白名单函数）暴露为 LLM 工具（Deliverable: 实现 + 测试; deps: WI13; Owner: `nop-ai/nop-spring-mcp-server/src/main/java/io/nop/spring/mcp/server/GraphQLToolCallbackProvider.java`）
 - [ ] WI15 OAG 上下文包：问题 → 相关对象类型 + 链接邻域 + 术语/标签 + 血缘/质量摘要的受控上下文组装器（Deliverable: 设计 + 实现; deps: WI13）
 - [ ] WI16 AI 建议通道：AI 推导链接边（provenance=DERIVED）与建议标注统一走审批流确认，provenance 记录模型/prompt 版本；AI 无特权写入路径（Deliverable: 实现 + 测试; deps: WI11, WI15）
 
