@@ -174,15 +174,24 @@ public final class TSNode {
 
     private TSPoint point(int byteOffset) {
         byte[] source = tree.source();
-        int row = 0;
-        int lineStart = 0;
-        for (int i = 0; i < byteOffset && i < source.length; i++) {
-            if (source[i] == '\n') {
-                row++;
-                lineStart = i + 1;
+        if (byteOffset > source.length) {
+            byteOffset = source.length;
+        }
+        // Identical semantics to the previous linear scan (row = number of
+        // '\n' bytes before byteOffset; column = byteOffset - lineStart,
+        // byte-based), located by binary search over the cached line table.
+        int[] lineStarts = tree.lineIndex();
+        int lo = 0;
+        int hi = lineStarts.length - 1;
+        while (lo < hi) {
+            int mid = (lo + hi + 1) >>> 1;
+            if (lineStarts[mid] <= byteOffset) {
+                lo = mid;
+            } else {
+                hi = mid - 1;
             }
         }
-        return new TSPoint(row, byteOffset - lineStart);
+        return new TSPoint(lo, byteOffset - lineStarts[lo]);
     }
 
     private TSNode wrapOrNull(io.nop.treesitter.TSNode inner) {

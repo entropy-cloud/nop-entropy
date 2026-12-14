@@ -307,3 +307,42 @@ triggers a full ~3.6 MB doubling copy — worse expected value). The dominant
 remaining parse allocation is the tree's own retained memory (arena columns +
 Subtree record cache, ≈6.7 MB/op for json-100k) — recyclable only via the
 per-subtree refcount + tree-release successor design.
+
+## Post-walk navigation caches (2026-12-14): count-cached navigator landed
+
+Driver: nop-code's language analyzers (TS corpus 353 files) spent 80% + 18%
+of execution samples (JFR `jdk.ExecutionSample`) in `TreeNavigator.locateInto`
+and `visibleChildCount`: `locateChild` rescans children from slot 0 per call,
+so analyzer-style `childCount()` + `child(i)` walks are quadratic per node —
+worst on chain-container overflow nodes whose flattened fan-out reaches
+thousands. Landed, both verified byte-exact against the 612-test corpus
+(walk traces + corpus round-trips unchanged):
+
+1. **Per-tree flattened-child table** (`TSTree.childTables`, layout
+   `[childId, structuralIndex, extra, alias, cumulativeVisibleCount]` per
+   slot, threshold `CACHE_MIN_SLOTS = 16`): `TreeNavigator.locateChild`
+   serves wide nodes from the table (O(1) per slot, identical
+   `found*` semantics — `buildFlattenTable` replicates the locate scan's
+   ordering/alias/extra bookkeeping exactly); small nodes keep the direct
+   scan, and the slot-count gate runs *before* the map lookup so the
+   common small-node path pays no boxing/CHM cost.
+2. **Hidden-node count memoization** (`TSTree.hiddenCounts`, layout
+   `[visible, named]`): counts are cached only for hidden (invisible,
+   unaliased) descendants — the recursion drivers that repeated
+   `gotoChild` descents re-walked whole; idempotent `compute` fill, values
+   are pure functions of the immutable tree.
+3. **compat line index** (`compat.TSTree.lineIndex` + binary-search
+   `compat.TSNode.point`): replaces the per-point O(source) '\n' scan with
+   a lazily built line-start table; byte-identical row/byte-column
+   semantics, shared by all compat-based language analyzers.
+
+Measured on nop-code's own analyzer benchmark (single JVM, sequential,
+real corpora; before numbers from the same harness pre-change):
+TypeScript corpus (codegraph's own 353-file `src/`) 786.5 s → 20.2 s
+(~39x); Python corpus (pydantic-ai, 246 files) 120.6 s → 5.0 s (~24x);
+Go corpus (pi-go, 1073 files) 33.9 s → 11.3 s (~3x). Post-change JFR
+shows no residual quadratic term: samples spread flat across the linear
+walks (`locateInto` on <16-slot nodes only, `logicalParent`/`resetTo`
+from per-symbol `getParent`). Remaining candidates: compat node access
+still cursor-mediated per accessor (constant-factor); `logicalParent`
+chain walks could memoize per node if a consumer profile ever pins it.

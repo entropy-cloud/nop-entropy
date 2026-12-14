@@ -32,11 +32,57 @@ public final class TSTree {
     private final int rootId;
     private final byte[] source;
 
+    /**
+     * Lazily built flattened-child tables for high-fanout nodes, keyed by
+     * arena node id (see {@link io.nop.treesitter.cursor.TreeNavigator}). The
+     * tree is immutable once published, and table contents are a pure function
+     * of (arena, language), so a concurrent-safe map with idempotent
+     * (identical-value) fills is a correct cache. Entries are capped by a
+     * child-count threshold on the navigator side, so this stays bounded by
+     * the few wide nodes a tree actually has.
+     */
+    private volatile java.util.concurrent.ConcurrentHashMap<Integer, int[]> childTables;
+
+    /**
+     * Cached visible/named child counts for hidden (invisible, unaliased)
+     * nodes — the recursion drivers in count queries. Same idempotency
+     * argument as {@link #childTables}; layout is {@code [visible, named]}.
+     */
+    private volatile java.util.concurrent.ConcurrentHashMap<Integer, int[]> hiddenCounts;
+
     private TSTree(Language language, SubtreeArena arena, int rootId, byte[] source) {
         this.language = language;
         this.arena = arena;
         this.rootId = rootId;
         this.source = source;
+    }
+
+    public java.util.concurrent.ConcurrentHashMap<Integer, int[]> childTables() {
+        java.util.concurrent.ConcurrentHashMap<Integer, int[]> tables = childTables;
+        if (tables == null) {
+            synchronized (this) {
+                tables = childTables;
+                if (tables == null) {
+                    tables = new java.util.concurrent.ConcurrentHashMap<>();
+                    childTables = tables;
+                }
+            }
+        }
+        return tables;
+    }
+
+    public java.util.concurrent.ConcurrentHashMap<Integer, int[]> hiddenCounts() {
+        java.util.concurrent.ConcurrentHashMap<Integer, int[]> counts = hiddenCounts;
+        if (counts == null) {
+            synchronized (this) {
+                counts = hiddenCounts;
+                if (counts == null) {
+                    counts = new java.util.concurrent.ConcurrentHashMap<>();
+                    hiddenCounts = counts;
+                }
+            }
+        }
+        return counts;
     }
 
     /**

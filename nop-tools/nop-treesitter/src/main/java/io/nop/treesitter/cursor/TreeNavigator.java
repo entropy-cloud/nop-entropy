@@ -138,7 +138,96 @@ final class TreeNavigator {
     private int foundExtra;
     private int foundAlias;
 
+    /**
+     * Flattened-child tables are cached per tree (see {@code TSTree#childTables})
+     * for nodes whose flattened slot count reaches this threshold; smaller
+     * nodes scan cheaply and gain nothing from a cached array.
+     */
+    private static final int CACHE_MIN_SLOTS = 16;
+
+    /**
+     * Returns the cached flattened-child table for {@code contextId}, building
+     * and caching it when the node is wide enough to justify the memory, or
+     * {@code null} when the node should keep the direct-scan path. Table layout
+     * is 5 ints per flattened slot: {@code [childId, structuralIndex, extra,
+     * alias, cumulativeVisibleCount]} — exactly the {@code found*} sequence
+     * repeated {@link #locateChild(int, int)} calls would produce.
+     */
+    private int[] flattenTable(int contextId) {
+        // Slot-count gate first: small nodes are the common case, and this
+        // avoids a boxed CHM lookup per locate call on the legacy path.
+        if (flattenedChildCount(contextId) < CACHE_MIN_SLOTS) {
+            return null;
+        }
+        java.util.concurrent.ConcurrentHashMap<Integer, int[]> tables = tree.childTables();
+        int[] cached = tables.get(contextId);
+        if (cached != null) {
+            return cached;
+        }
+        int[] built = buildFlattenTable(contextId);
+        tables.putIfAbsent(contextId, built);
+        return built;
+    }
+
+    /**
+     * Builds the flattened-child table by walking the arena child lists in the
+     * same order and with the same alias/extra/structural-index bookkeeping the
+     * locate scan applies, so both paths stay interchangeable.
+     */
+    private int[] buildFlattenTable(int contextId) {
+        int slots = flattenedChildCount(contextId);
+        int[] table = new int[slots * 5];
+        int productionId = productionId(contextId);
+        int[] fill = {0, 0}; // slot index, structural index
+        fillFlatten(contextId, contextId, table, fill, productionId);
+        return table;
+    }
+
+    private void fillFlatten(int contextId, int nodeId, int[] table, int[] fill, int productionId) {
+        Subtree n = arena.get(nodeId);
+        for (int i = 0; i < n.childCount(); i++) {
+            int childId = n.child(i);
+            if (isChain(childId)) {
+                fillFlatten(contextId, childId, table, fill, productionId);
+                continue;
+            }
+            int slot = fill[0];
+            boolean extra = arena.get(childId).extra() != 0;
+            int alias = 0;
+            if (!extra && productionId != 0) {
+                alias = language.aliasAt(productionId, fill[1]);
+            }
+            int symbol = symbolOf(childId);
+            boolean stepVisible = extra
+                    ? language.symbolVisibleOrBuiltin(symbol)
+                    : (alias != 0 || language.symbolVisibleOrBuiltin(symbol));
+            int base = slot * 5;
+            table[base] = childId;
+            table[base + 1] = fill[1];
+            table[base + 2] = extra ? 1 : 0;
+            table[base + 3] = alias;
+            table[base + 4] = (slot > 0 ? table[base - 1] : 0) + (stepVisible ? 1 : 0);
+            if (!extra) {
+                fill[1]++;
+            }
+            fill[0]++;
+        }
+    }
+
     boolean locateChild(int contextId, int target) {
+        int[] table = flattenTable(contextId);
+        if (table != null) {
+            int slot = target;
+            if (slot < 0 || (slot + 1) * 5 > table.length) {
+                return false;
+            }
+            int base = slot * 5;
+            foundId = table[base];
+            foundStructuralIndex = table[base + 1];
+            foundExtra = table[base + 2];
+            foundAlias = table[base + 3];
+            return true;
+        }
         scanState0 = 0;
         scanState1 = 0;
         return locateInto(contextId, contextId, target);
@@ -224,8 +313,19 @@ final class TreeNavigator {
      * descendants the way the C runtime's stored {@code visible_child_count}
      * does: a non-extra child with an alias counts as one, else a child with a
      * visible symbol counts as one, else its own visible count is added.
+     *
+     * <p>The count of a hidden descendant is memoized in the owning tree (see
+     * {@code TSTree#hiddenCounts}, layout {@code [visible, named]}, {@code -1}
+     * = not computed): repeated {@code gotoChild} descents re-query the same
+     * hidden subtrees, and recomputing them re-walks the whole subtree. The
+     * value is a pure function of the immutable tree, and only hidden nodes —
+     * the recursion drivers — are written, so the map stays small.</p>
      */
     int visibleChildCount(int nodeId) {
+        int[] cached = tree.hiddenCounts().get(nodeId);
+        if (cached != null && cached[0] >= 0) {
+            return cached[0];
+        }
         int count = 0;
         int k = 0;
         while (locateChild(nodeId, k)) {
@@ -235,7 +335,9 @@ final class TreeNavigator {
             } else if (language.symbolVisibleOrBuiltin(symbolOf(id))) {
                 count++;
             } else {
-                count += visibleChildCount(id);
+                int grandchildCount = visibleChildCount(id);
+                count += grandchildCount;
+                cacheHiddenCount(id, 0, grandchildCount);
             }
             k++;
         }
@@ -244,9 +346,14 @@ final class TreeNavigator {
 
     /**
      * Number of named children of {@code nodeId}, mirroring the C runtime's
-     * {@code named_child_count} (alias-aware, hidden descent included).
+     * {@code named_child_count} (alias-aware, hidden descent included); see
+     * {@link #visibleChildCount(int)} for the hidden-node count memoization.
      */
     int namedChildCount(int nodeId) {
+        int[] cached = tree.hiddenCounts().get(nodeId);
+        if (cached != null && cached[1] >= 0) {
+            return cached[1];
+        }
         int count = 0;
         int k = 0;
         while (locateChild(nodeId, k)) {
@@ -260,10 +367,30 @@ final class TreeNavigator {
                     count++;
                 }
             } else {
-                count += namedChildCount(id);
+                int grandchildCount = namedChildCount(id);
+                count += grandchildCount;
+                cacheHiddenCount(id, 1, grandchildCount);
             }
             k++;
         }
         return count;
+    }
+
+    /**
+     * Memoizes one hidden node's count into the tree-level cache. Idempotent
+     * fill (the value is a pure function of the immutable tree), merged into
+     * the shared {@code [visible, named]} slot so the two count queries can
+     * cache independently.
+     */
+    private void cacheHiddenCount(int nodeId, int slot, int count) {
+        tree.hiddenCounts().compute(nodeId, (ignored, arr) -> {
+            if (arr == null) {
+                int[] fresh = {-1, -1};
+                fresh[slot] = count;
+                return fresh;
+            }
+            arr[slot] = count;
+            return arr;
+        });
     }
 }
