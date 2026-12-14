@@ -8,7 +8,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -82,10 +87,46 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
 
     private final LanguageAdapterRegistry registry;
     /**
-     * Reserved for future parallel analysis. Currently unused.
+     * Optional analysis parallelism (C5 tuning knob; package-visible setter, production default 1 =
+     * sequential — zero production diff). When &gt; 1 and an executor is injected, the per-file
+     * analyze step runs on the executor with one fresh analyzer per task and an ordered merge
+     * that replays results in discovery order (identical to the sequential path including
+     * last-wins symbol-table semantics and file order). Per-file failure isolation and the
+     * input-envelope guards stay identical: read/size/count checks remain on the scan loop,
+     * task exceptions are logged and skipped exactly like the sequential catch.
+     */
+    static final int DEFAULT_ANALYSIS_PARALLELISM = 1;
+
+    private int analysisParallelism = DEFAULT_ANALYSIS_PARALLELISM;
+
+    /**
+     * The injected executor (constructor injection). Null = no executor supplied; parallelism
+     * stays at 1 regardless of setAnalysisParallelism (no silent thread creation — the caller
+     * owns the pool lifecycle, matching the existing ProjectAnalyzer(registry, executor) ctor).
      */
     private final ExecutorService executor;
     private final int batchSize;
+
+    /**
+     * C5 tuning seam: opt-in analysis parallelism. Package-visible by design (ProjectAnalyzer
+     * is direct-new assembled, never an IoC bean). Values &lt;= 1 keep the sequential path.
+     */
+    void setAnalysisParallelism(int analysisParallelism) {
+        if (analysisParallelism < 1)
+            throw new IllegalArgumentException("analysisParallelism must be >= 1, got: " + analysisParallelism);
+        this.analysisParallelism = analysisParallelism;
+    }
+
+    int getAnalysisParallelism() {
+        return analysisParallelism;
+    }
+
+    /**
+     * Effective parallelism for one run: the knob when an executor was injected, else 1.
+     */
+    int effectiveParallelism() {
+        return executor == null ? 1 : analysisParallelism;
+    }
 
     public ProjectAnalyzer(LanguageAdapterRegistry registry) {
         this.registry = registry;
@@ -143,6 +184,106 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
         return analyzeProject(VirtualFileSystem.instance(), projectRoot, (String) null);
     }
 
+    private static String relativePath(IResource resource, String vfsPath) {
+        String relativePath = resource.getStdPath();
+        if (relativePath.startsWith(vfsPath)) {
+            relativePath = relativePath.substring(vfsPath.length());
+            if (relativePath.startsWith("/")) relativePath = relativePath.substring(1);
+        }
+        return relativePath;
+    }
+
+    /**
+     * Parallel scan: the discovery loop stays single-threaded (it is cheap, owns the ordered
+     * iterator, and keeps the input-envelope guard single-threaded with the sequential path —
+     * same file-count cap, same oversized skip, same relativePath). Only the expensive
+     * per-file {@code analyze()} runs on the injected executor. Results are merged back in
+     * discovery order via an indexed completion array, then replayed sequentially through the
+     * BatchQueue in that order, so fileResults order, symbol-table last-wins winners, batch
+     * callback boundaries, and per-file failure isolation are identical to the sequential
+     * path. Each task obtains its own analyzer instance from the registry (adapters are
+     * already per-call-new), so no analyzer state is shared.
+     */
+    private void runParallelScan(BatchQueue<CodeFileAnalysisResult> batchQueue,
+                                 IterableIterator<IResource> it, String vfsPath, int[] fileCount,
+                                 InputEnvelopeState envelope) {
+        CompletionService<IndexedResult> completion = new ExecutorCompletionService<>(executor);
+        List<Future<IndexedResult>> submitted = new ArrayList<>();
+        AtomicInteger seq = new AtomicInteger();
+
+        while (it.hasNext()) {
+            IResource resource = it.next();
+            if (resource.isDirectory()) continue;
+
+            String relPath = relativePath(resource, vfsPath);
+            if (registry.getAnalyzer(relPath) == null) continue;
+
+            if (fileCountCapReached(fileCount[0], envelope, "project-scan")) {
+                break;
+            }
+
+            String sourceCode;
+            try {
+                sourceCode = readSourceChecked(resource, relPath, envelope);
+                if (sourceCode == null) continue;
+            } catch (Exception e) {
+                LOG.warn("Failed to analyze resource: {}", relPath, e);
+                continue;
+            }
+
+            final int slot = seq.getAndIncrement();
+            submitted.add(completion.submit(() -> {
+                ICodeFileAnalyzer analyzer = registry.getAnalyzer(relPath);
+                if (analyzer == null) return null;
+                try {
+                    return new IndexedResult(slot, analyzer.analyze(relPath, sourceCode));
+                } catch (Exception e) {
+                    LOG.warn("Failed to analyze resource: {}", relPath, e);
+                    return null;
+                }
+            }));
+        }
+
+        // Merge in discovery order: collect results into a slot array, then replay sequentially.
+        IndexedResult[] results = new IndexedResult[submitted.size()];
+        int completed = 0;
+        while (completed < results.length) {
+            try {
+                IndexedResult r = completion.take().get();
+                if (r != null) {
+                    results[r.seq] = r;
+                }
+                completed++;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                LOG.warn("Parallel analysis interrupted; cancelling pending tasks");
+                for (Future<IndexedResult> f : submitted) {
+                    f.cancel(true);
+                }
+                break;
+            } catch (ExecutionException e) {
+                LOG.warn("Parallel analysis task failed", e.getCause());
+                completed++;
+            }
+        }
+
+        for (IndexedResult r : results) {
+            if (r == null || r.result == null) continue;
+            batchQueue.add(r.result);
+            fileCount[0]++;
+        }
+    }
+
+    private static final class IndexedResult {
+        final int seq;
+        final CodeFileAnalysisResult result;
+
+        IndexedResult(int seq, CodeFileAnalysisResult result) {
+            this.seq = seq;
+            this.result = result;
+        }
+    }
+
     /**
      * 基于 VFS 资源加载器的项目分析。depthIterator 惰性遍历文件系统；BatchQueue 仅缓冲符号注册
      * 节奏（满 batchSize 个文件后注册到全局符号表），分析结果本身仍全量累积。输入面包络由
@@ -188,35 +329,35 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
             return false;
         });
 
-        while (it.hasNext()) {
-            IResource resource = it.next();
-            if (resource.isDirectory()) continue;
+        if (effectiveParallelism() > 1) {
+            runParallelScan(batchQueue, it, vfsPath, fileCount, envelope);
+        } else {
+            while (it.hasNext()) {
+                IResource resource = it.next();
+                if (resource.isDirectory()) continue;
 
-            String relativePath = resource.getStdPath();
-            if (relativePath.startsWith(vfsPath)) {
-                relativePath = relativePath.substring(vfsPath.length());
-                if (relativePath.startsWith("/")) relativePath = relativePath.substring(1);
-            }
+                String relativePath = relativePath(resource, vfsPath);
 
-            ICodeFileAnalyzer fileAnalyzer = registry.getAnalyzer(relativePath);
-            if (fileAnalyzer == null) continue;
+                ICodeFileAnalyzer fileAnalyzer = registry.getAnalyzer(relativePath);
+                if (fileAnalyzer == null) continue;
 
-            if (fileCountCapReached(fileCount[0], envelope, "project-scan")) {
-                break;
-            }
-
-            try {
-                String sourceCode = readSourceChecked(resource, relativePath, envelope);
-                if (sourceCode == null) {
-                    continue; // oversized skip — explicit WARN emitted inside the read checkpoint
+                if (fileCountCapReached(fileCount[0], envelope, "project-scan")) {
+                    break;
                 }
-                CodeFileAnalysisResult result = fileAnalyzer.analyze(relativePath, sourceCode);
-                if (result != null) {
-                    batchQueue.add(result);
-                    fileCount[0]++;
+
+                try {
+                    String sourceCode = readSourceChecked(resource, relativePath, envelope);
+                    if (sourceCode == null) {
+                        continue; // oversized skip — explicit WARN emitted inside the read checkpoint
+                    }
+                    CodeFileAnalysisResult result = fileAnalyzer.analyze(relativePath, sourceCode);
+                    if (result != null) {
+                        batchQueue.add(result);
+                        fileCount[0]++;
+                    }
+                } catch (Exception e) {
+                    LOG.warn("Failed to analyze resource: {}", relativePath, e);
                 }
-            } catch (Exception e) {
-                LOG.warn("Failed to analyze resource: {}", relativePath, e);
             }
         }
         batchQueue.flush();
@@ -282,35 +423,35 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
             return false;
         });
 
-        while (it.hasNext()) {
-            IResource resource = it.next();
-            if (resource.isDirectory()) continue;
+        if (effectiveParallelism() > 1) {
+            runParallelScan(batchQueue, it, vfsPath, fileCount, envelope);
+        } else {
+            while (it.hasNext()) {
+                IResource resource = it.next();
+                if (resource.isDirectory()) continue;
 
-            String relativePath = resource.getStdPath();
-            if (relativePath.startsWith(vfsPath)) {
-                relativePath = relativePath.substring(vfsPath.length());
-                if (relativePath.startsWith("/")) relativePath = relativePath.substring(1);
-            }
+                String relativePath = relativePath(resource, vfsPath);
 
-            ICodeFileAnalyzer fileAnalyzer = registry.getAnalyzer(relativePath);
-            if (fileAnalyzer == null) continue;
+                ICodeFileAnalyzer fileAnalyzer = registry.getAnalyzer(relativePath);
+                if (fileAnalyzer == null) continue;
 
-            if (fileCountCapReached(fileCount[0], envelope, "streaming-scan")) {
-                break;
-            }
-
-            try {
-                String sourceCode = readSourceChecked(resource, relativePath, envelope);
-                if (sourceCode == null) {
-                    continue; // oversized skip — explicit WARN emitted inside the read checkpoint
+                if (fileCountCapReached(fileCount[0], envelope, "streaming-scan")) {
+                    break;
                 }
-                CodeFileAnalysisResult result = fileAnalyzer.analyze(relativePath, sourceCode);
-                if (result != null) {
-                    batchQueue.add(result);
-                    fileCount[0]++;
+
+                try {
+                    String sourceCode = readSourceChecked(resource, relativePath, envelope);
+                    if (sourceCode == null) {
+                        continue; // oversized skip — explicit WARN emitted inside the read checkpoint
+                    }
+                    CodeFileAnalysisResult result = fileAnalyzer.analyze(relativePath, sourceCode);
+                    if (result != null) {
+                        batchQueue.add(result);
+                        fileCount[0]++;
+                    }
+                } catch (Exception e) {
+                    LOG.warn("Failed to analyze resource: {}", relativePath, e);
                 }
-            } catch (Exception e) {
-                LOG.warn("Failed to analyze resource: {}", relativePath, e);
             }
         }
         batchQueue.flush();
