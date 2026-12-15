@@ -1,0 +1,21 @@
+{
+  "id": "",
+  "indexId": "",
+  "fromSymbolId": "",
+  "fileId": "",
+  "referenceName": "",
+  "referenceKind": "",
+  "referenceKind_label": "",
+  "line": 0,
+  "column": 0,
+  "candidates": "",
+  "status": "",
+  "status_label": "",
+  "resolvedTargetId": "",
+  "attemptCount": 0,
+  "lastAttemptAt": "2000-01-01 14:00:00",
+  "index": null,
+  "file": null,
+  "file.filePath": "",
+  "candidatesComponent": null
+}

@@ -37,4 +37,7 @@
 
     <bean id="io.nop.code.flow.ChangeAnalyzer" ioc:default="true"
           class="io.nop.code.flow.ChangeAnalyzer"/>
+
+    <bean id="io.nop.code.service.impl.graph.CodeIndexExporter" ioc:default="true"
+          class="io.nop.code.service.impl.graph.CodeIndexExporter"/>
 </beans>

@@ -41,7 +41,7 @@ options:
     value: 90
     description: 
   
-  - label: 类型引用
+  - label: 变量类型
     value: 100
     description: 
   
@@ -55,5 +55,13 @@ options:
   
   - label: 引用
     value: 130
+    description: 
+  
+  - label: 返回类型
+    value: 140
+    description: 
+  
+  - label: 路由跳转
+    value: 150
     description: 
   

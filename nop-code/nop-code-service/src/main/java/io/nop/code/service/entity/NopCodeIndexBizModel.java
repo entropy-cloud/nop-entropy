@@ -343,6 +343,23 @@ public class NopCodeIndexBizModel extends CrudBizModel<NopCodeIndex> implements 
 
     @BizQuery
     @Auth(permissions = "NopCodeIndex:query")
+    public io.nop.code.api.dto.ExportResultDTO exportIndex(
+            @Name("indexId") String indexId,
+            @Name("options") @Optional io.nop.code.api.dto.ExportOptions options) {
+        return codeIndexService.exportIndex(indexId, options);
+    }
+
+    @BizQuery
+    @Auth(permissions = "NopCodeIndex:query")
+    public io.nop.code.api.dto.UnresolvedRefListDTO getUnresolvedRefs(
+            @Name("indexId") String indexId,
+            @Name("status") @Optional String status,
+            @Name("topN") @Optional Integer topN) {
+        return codeIndexService.getUnresolvedRefs(indexId, status, topN);
+    }
+
+    @BizQuery
+    @Auth(permissions = "NopCodeIndex:query")
     public GraphDiffDTO diffGraph(
             @Name("baselineIndexId") String baselineIndexId,
             @Name("targetIndexId") String targetIndexId) {

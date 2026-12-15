@@ -119,5 +119,17 @@
                 <item bizObjName="NopCodeSemanticEdge"/>
             </schema>
         </prop>
+        <prop name="unresolvedRefs" displayName="未解析引用" ext:kind="to-many" internal="true" ext:joinLeftProp="id"
+              ext:joinRightProp="indexId" lazy="true" published="false">
+            <schema>
+                <item bizObjName="NopCodeUnresolvedRef"/>
+            </schema>
+        </prop>
+        <prop name="dataFlows" displayName="数据流" ext:kind="to-many" internal="true" ext:joinLeftProp="id"
+              ext:joinRightProp="indexId" lazy="true" published="false">
+            <schema>
+                <item bizObjName="NopCodeDataFlow"/>
+            </schema>
+        </prop>
     </props>
 </meta>

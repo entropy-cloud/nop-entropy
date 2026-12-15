@@ -52,4 +52,18 @@ public interface NopCodeErrors {
 
     ErrorCode ERR_CODE_REBUILD_INVALID_GIT_REF =
             define("nop.err.code.rebuild-invalid-git-ref", "Invalid git ref: {gitRef}", "gitRef");
+    ErrorCode ERR_CODE_INDEX_NOT_FOUND =
+            define("nop.err.code.index-not-found", "Code index not found: {indexId}", ARG_INDEX_ID);
+
+    ErrorCode ERR_CODE_EXPORT_UNKNOWN_COLLECTION =
+            define("nop.err.code.export-unknown-collection",
+                    "Unknown export collection: {collection}", "collection");
+
+    ErrorCode ERR_CODE_EXPORT_PAYLOAD_TOO_LARGE =
+            define("nop.err.code.export-payload-too-large",
+                    "Single-file export exceeds size limit, use split mode: indexId={indexId}, bytes={bytes}",
+                    ARG_INDEX_ID, "bytes");
+    ErrorCode ERR_CODE_EXPORT_ARTIFACT_ROOT_MISSING =
+            define("nop.err.code.export-artifact-root-missing",
+                    "Export artifact root is not configured: set cfg nop.code.export.artifact-root to use split mode");
 }

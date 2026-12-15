@@ -1,0 +1,19 @@
+# __XGEN_FORCE_OVERRIDE__
+label: 未解析引用状态
+locale: zh-CN
+valueType: string
+description: 未解析引用的重解析状态
+options:
+
+  - label: 待重解析
+    value: 10
+    description: 
+  
+  - label: 已解析
+    value: 20
+    description: 
+  
+  - label: 已放弃
+    value: 30
+    description: 
+  

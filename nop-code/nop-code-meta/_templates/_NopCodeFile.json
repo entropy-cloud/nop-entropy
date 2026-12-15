@@ -14,5 +14,7 @@
   "symbols": null,
   "usages": null,
   "calls": null,
+  "unresolvedRefs": null,
+  "dataFlows": null,
   "importsComponent": null
 }

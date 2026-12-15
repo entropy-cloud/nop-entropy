@@ -29,6 +29,9 @@
   "rawFieldType": "",
   "filePath": "",
   "language": "",
+  "isExported": false,
+  "isAsync": false,
+  "typeParameters": "",
   "index": null,
   "file": null,
   "file.filePath": "",
@@ -48,5 +51,6 @@
   "subTypes": null,
   "enclosingUsages": null,
   "annotationUsages": null,
+  "dataFlows": null,
   "extDataComponent": null
 }

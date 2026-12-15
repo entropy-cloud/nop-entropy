@@ -89,6 +89,18 @@
                 <item bizObjName="NopCodeCall"/>
             </schema>
         </prop>
+        <prop name="unresolvedRefs" displayName="未解析引用" ext:kind="to-many" internal="true" ext:joinLeftProp="id"
+              ext:joinRightProp="fileId" lazy="true" published="false">
+            <schema>
+                <item bizObjName="NopCodeUnresolvedRef"/>
+            </schema>
+        </prop>
+        <prop name="dataFlows" displayName="数据流" ext:kind="to-many" internal="true" ext:joinLeftProp="id"
+              ext:joinRightProp="fileId" lazy="true" published="false">
+            <schema>
+                <item bizObjName="NopCodeDataFlow"/>
+            </schema>
+        </prop>
         <prop name="importsComponent" tagSet="json,pub,edit" ext:kind="component" internal="true" insertable="true"
               updatable="true" lazy="true">
             <schema type="io.nop.orm.component.JsonOrmComponent"/>

@@ -1,0 +1,23 @@
+# __XGEN_FORCE_OVERRIDE__
+label: 数据流类型
+locale: zh-CN
+valueType: string
+description: 过程内数据流边类型
+options:
+
+  - label: 赋值
+    value: 10
+    description: 
+  
+  - label: 参数传递
+    value: 20
+    description: 
+  
+  - label: 返回
+    value: 30
+    description: 
+  
+  - label: 字段访问
+    value: 40
+    description: 
+  

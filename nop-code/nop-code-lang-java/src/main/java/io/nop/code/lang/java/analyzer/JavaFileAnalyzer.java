@@ -1,5 +1,6 @@
 package io.nop.code.lang.java.analyzer;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -25,6 +26,8 @@ import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.RecordDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
 import com.github.javaparser.ast.body.VariableDeclarator;
+import com.github.javaparser.ast.expr.AssignExpr;
+import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.comments.JavadocComment;
 import com.github.javaparser.ast.expr.AnnotationExpr;
 import com.github.javaparser.ast.expr.Expression;
@@ -55,6 +58,9 @@ import io.nop.code.core.model.CodeMethodCall;
 import io.nop.code.core.model.CodeRelationType;
 import io.nop.code.core.model.CodeRouteInfo;
 import io.nop.code.core.model.CodeSymbol;
+import io.nop.code.core.model.CodeUsage;
+import io.nop.code.core.model.CodeUsageKind;
+import io.nop.code.core.model.CodeUnresolvedRef;
 import io.nop.code.core.model.CodeSymbolKind;
 import io.nop.core.lang.json.JsonTool;
 /**
@@ -221,6 +227,76 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
             return symbolMap;
         }
 
+        // ===== 过程内数据流收集（Phase 4，model-extensions §3.4）=====
+        private final Map<String, String> paramNameToType = new HashMap<>();
+        private final Map<String, String> fieldNames = new HashMap<>();
+        private final List<String[]> flowDefs = new ArrayList<>();   // [varName, defSiteKind, defSymbolId, line, column]
+        private final List<String[]> flowUses = new ArrayList<>();   // [varName, line, column]
+        private static final int MAX_FLOWS_PER_METHOD = 1000;
+
+        private void resetFlowState() {
+            paramNameToType.clear();
+            fieldNames.clear();
+            flowDefs.clear();
+            flowUses.clear();
+        }
+
+        private void recordDef(String varName, String siteKind, String symbolId, Integer line, Integer column) {
+            if (flowDefs.size() + flowUses.size() >= MAX_FLOWS_PER_METHOD)
+                return;
+            flowDefs.add(new String[]{varName, siteKind, symbolId,
+                    line == null ? "0" : line.toString(), column == null ? "0" : column.toString()});
+        }
+
+        private void recordUse(String varName, Integer line, Integer column) {
+            if (flowDefs.size() + flowUses.size() >= MAX_FLOWS_PER_METHOD)
+                return;
+            flowUses.add(new String[]{varName, line == null ? "0" : line.toString(),
+                    column == null ? "0" : column.toString()});
+        }
+
+        /**
+         * 方法结束：同方法体内 varName 的最近定义 → 后续使用配成 ASSIGN/PARAMETER/FIELD_ACCESS 流。
+         * RETURN 流需要精确的 return 位置归属，Phase 4 不产出（宁缺毋错）。
+         */
+        private void flushDataFlows(CodeSymbol methodSymbol) {
+            if (methodSymbol == null)
+                return;
+            // varName -> 最近一次 def 的下标
+            Map<String, Integer> lastDef = new HashMap<>();
+            for (int i = 0; i < flowDefs.size(); i++) {
+                lastDef.put(flowDefs.get(i)[0], i);
+                // 定义本身登记（供 use 配对）：先清 use 配对需要按行序，简单线性配对即可
+            }
+            int emitted = 0;
+            for (String[] use : flowUses) {
+                if (emitted >= MAX_FLOWS_PER_METHOD)
+                    break;
+                Integer defIdx = lastDef.get(use[0]);
+                if (defIdx == null)
+                    continue;
+                String[] def = flowDefs.get(defIdx);
+                io.nop.code.core.model.CodeDataFlow flow = new io.nop.code.core.model.CodeDataFlow();
+                flow.setId(UUID.randomUUID().toString());
+                flow.setEnclosingSymbolId(methodSymbol.getId());
+                flow.setVarName(use[0]);
+                flow.setDefSiteKind(def[1] == null ? null
+                        : io.nop.code.core.model.CodeDataFlow.DefSiteKind.valueOf(def[1]));
+                flow.setDefSymbolId(def[2]);
+                flow.setDefLine(Integer.parseInt(def[3]));
+                flow.setDefColumn(Integer.parseInt(def[4]));
+                flow.setUseSymbolId(def[2]); // use 端符号 ID：仅在定义端解析到已索引符号时同源可填
+                flow.setUseLine(Integer.parseInt(use[1]));
+                flow.setUseColumn(Integer.parseInt(use[2]));
+                flow.setFlowKind("PARAMETER".equals(def[1])
+                        ? io.nop.code.core.model.CodeDataFlow.FlowKind.PARAMETER
+                        : io.nop.code.core.model.CodeDataFlow.FlowKind.ASSIGN);
+                flow.setProvenance(EdgeProvenance.AST_EXTRACTION);
+                result.getDataFlows().add(flow);
+                emitted++;
+            }
+        }
+
         private CodeInheritance createInheritance(String subTypeId, String superTypeName, CodeRelationType relationType) {
             CodeInheritance inh = new CodeInheritance();
             inh.setId(UUID.randomUUID().toString());
@@ -229,6 +305,119 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
             inh.setRelationType(relationType);
             inh.setProvenance(EdgeProvenance.AST_EXTRACTION);
             return inh;
+        }
+
+        /**
+         * 类型引用型 usage（RETURNS / TYPE_OF 等）：解析到符号 → usage 边；否则登记 unresolvedRef（带原始名候选）。
+         */
+        private void addTypeUsage(CodeSymbol source, String typeName, CodeUsageKind kind,
+                                  com.github.javaparser.ast.nodeTypes.NodeWithRange<?> node) {
+            if (typeName == null || typeName.isEmpty())
+                return;
+            String shortName = extractShortTypeName(typeName);
+            CodeSymbol target = findSymbolByShortName(shortName);
+            if (target != null) {
+                CodeUsage usage = new CodeUsage();
+                usage.setId(UUID.randomUUID().toString());
+                usage.setSourceSymbolId(source.getId());
+                usage.setKind(kind);
+                usage.setTargetQualifiedName(typeName);
+                usage.setResolvedTargetId(target.getId());
+                usage.setProvenance(EdgeProvenance.AST_EXTRACTION);
+                node.getRange().ifPresent(range -> {
+                    usage.setLine(range.begin.line);
+                    usage.setColumn(range.begin.column);
+                });
+                result.getUsages().add(usage);
+            } else {
+                CodeUnresolvedRef ref = new CodeUnresolvedRef();
+                ref.setId(UUID.randomUUID().toString());
+                ref.setFromSymbolId(source.getId());
+                ref.setReferenceName(typeName);
+                ref.setReferenceKind(kind);
+                node.getRange().ifPresent(range -> {
+                    ref.setLine(range.begin.line);
+                    ref.setColumn(range.begin.column);
+                });
+                ref.setCandidates(java.util.Collections.singletonList(shortName));
+                ref.setStatus(CodeUnresolvedRef.UnresolvedRefStatus.PENDING);
+                result.getUnresolvedRefs().add(ref);
+            }
+        }
+
+        /**
+         * OVERRIDES：@Override 方法 → 目标为各祖先类型（父类 + 接口）的同名方法。
+         * 祖先符号不在本文件时带候选 unresolvedRef，交由重解析管线回填。
+         */
+        private void addOverridesUsage(CodeSymbol method, com.github.javaparser.ast.body.MethodDeclaration decl) {
+            java.util.List<String> candidateQns = new java.util.ArrayList<>();
+            if (currentTypeSymbol != null) {
+                if (currentTypeSymbol.getSuperClassName() != null) {
+                    candidateQns.add(currentTypeSymbol.getSuperClassName() + "." + decl.getNameAsString());
+                }
+                // 接口祖先：从继承边收集（EXTENDS 对接口、IMPLEMENTS 对类）
+                for (CodeInheritance inh : result.getInheritances()) {
+                    if (method.getDeclaringSymbolId() != null
+                            && method.getDeclaringSymbolId().equals(inh.getSubTypeId())) {
+                        candidateQns.add(inh.getSuperTypeQualifiedName() + "." + decl.getNameAsString());
+                    }
+                }
+            }
+            if (candidateQns.isEmpty())
+                candidateQns.add(decl.getNameAsString());
+
+            CodeSymbol resolvedFinal = null;
+            for (String qn : candidateQns) {
+                CodeSymbol cand = symbolMap.get(qn);
+                if (cand != null) {
+                    resolvedFinal = cand;
+                    break;
+                }
+            }
+            final CodeSymbol resolved = resolvedFinal;
+
+            decl.getRange().ifPresent(range -> {
+                if (resolved != null) {
+                    CodeUsage usage = new CodeUsage();
+                    usage.setId(UUID.randomUUID().toString());
+                    usage.setSourceSymbolId(method.getId());
+                    usage.setKind(CodeUsageKind.OVERRIDES);
+                    usage.setTargetQualifiedName(resolved.getQualifiedName());
+                    usage.setResolvedTargetId(resolved.getId());
+                    usage.setProvenance(EdgeProvenance.AST_EXTRACTION);
+                    usage.setLine(range.begin.line);
+                    usage.setColumn(range.begin.column);
+                    result.getUsages().add(usage);
+                } else {
+                    CodeUnresolvedRef ref = new CodeUnresolvedRef();
+                    ref.setId(UUID.randomUUID().toString());
+                    ref.setFromSymbolId(method.getId());
+                    ref.setReferenceName(decl.getNameAsString());
+                    ref.setReferenceKind(CodeUsageKind.OVERRIDES);
+                    ref.setLine(range.begin.line);
+                    ref.setColumn(range.begin.column);
+                    ref.setCandidates(candidateQns);
+                    ref.setStatus(CodeUnresolvedRef.UnresolvedRefStatus.PENDING);
+                    result.getUnresolvedRefs().add(ref);
+                }
+            });
+        }
+
+        /**
+         * 提取类型名的短名（去泛型与包前缀），供同文件符号匹配。
+         */
+        private String extractShortTypeName(String typeName) {
+            String t = typeName;
+            int lt = t.indexOf('<');
+            if (lt >= 0)
+                t = t.substring(0, lt);
+            int dot = t.lastIndexOf('.');
+            if (dot >= 0)
+                t = t.substring(dot + 1);
+            int bracket = t.indexOf('[');
+            if (bracket >= 0)
+                t = t.substring(0, bracket);
+            return t;
         }
 
         @Override
@@ -390,6 +579,30 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
             CodeAccessModifier methodAccess = getAccessModifier(decl.getModifiers());
             symbol.setExportedFlag(methodAccess == CodeAccessModifier.PUBLIC || methodAccess == CodeAccessModifier.PROTECTED);
 
+            // 异步判定（保守）：返回类型为 Future/CompletableFuture 族
+            String retSimple = decl.getType().asString();
+            if (retSimple.contains("CompletableFuture") || retSimple.endsWith("Future") || retSimple.endsWith("Mono")
+                    || retSimple.endsWith("Flux")) {
+                symbol.setAsyncFlag(true);
+            }
+
+            // 泛型参数一等提取
+            if (decl.getTypeParameters().isNonEmpty()) {
+                String tps = decl.getTypeParameters().stream()
+                        .map(tp -> {
+                            String b = tp.getNameAsString();
+                            if (tp.getTypeBound().isNonEmpty()) {
+                                b += " extends " + tp.getTypeBound().stream()
+                                        .map(com.github.javaparser.ast.Node::toString)
+                                        .reduce((a, c) -> a + " & " + c).orElse("");
+                            }
+                            return b;
+                        })
+                        .reduce((a, b) -> a + ", " + b)
+                        .orElse("");
+                symbol.setTypeParameters("<" + tps + ">");
+            }
+
             // 设置所属类型
             if (currentTypeSymbol != null) {
                 symbol.setDeclaringSymbolId(currentTypeSymbol.getId());
@@ -426,10 +639,72 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
                 }
             }
 
+            // RETURNS：返回类型引用（解析到同文件符号 → usage 边；否则登记 unresolvedRef）
+            addTypeUsage(symbol, retSimple, CodeUsageKind.RETURNS, decl);
+
+            // OVERRIDES：@Override 注解是确定性重写信号；目标超类/接口方法解析不到时带候选登记 unresolvedRef
+            if (decl.getAnnotationByName("Override").isPresent()) {
+                addOverridesUsage(symbol, decl);
+            }
+
+            // 数据流状态初始化：参数登记为 PARAMETER 定义点
+            resetFlowState();
+            for (com.github.javaparser.ast.body.Parameter param : decl.getParameters()) {
+                paramNameToType.put(param.getNameAsString(), param.getType().asString());
+                CodeSymbol paramSym = findSymbolByShortName(param.getType().asString());
+                recordDef(param.getNameAsString(), "PARAMETER", paramSym != null ? paramSym.getId() : null,
+                        decl.getRange().map(r -> r.begin.line).orElse(0),
+                        decl.getRange().map(r -> r.begin.column).orElse(0));
+            }
+
             CodeSymbol parentMethod = currentMethodSymbol;
             currentMethodSymbol = symbol;
             super.visit(decl, arg);
             currentMethodSymbol = parentMethod;
+            flushDataFlows(symbol);
+        }
+
+        @Override
+        public void visit(VariableDeclarator decl, Void arg) {
+            if (currentMethodSymbol != null && currentTypeSymbol != null) {
+                // 仅方法体内的局部声明（字段声明由 visit(FieldDeclaration) 处理）
+                if (!decl.getParentNode().filter(n -> n instanceof FieldDeclaration).isPresent()) {
+                    CodeSymbol fieldSym = findSymbolByShortName(
+                            extractShortTypeName(decl.getType().asString()));
+                    recordDef(decl.getNameAsString(), "LOCAL",
+                            fieldSym != null ? fieldSym.getId() : null,
+                            decl.getRange().map(r -> r.begin.line).orElse(0),
+                            decl.getRange().map(r -> r.begin.column).orElse(0));
+                }
+            }
+            super.visit(decl, arg);
+        }
+
+        @Override
+        public void visit(AssignExpr expr, Void arg) {
+            if (currentMethodSymbol != null && expr.getTarget() instanceof NameExpr) {
+                String name = ((NameExpr) expr.getTarget()).getNameAsString();
+                String siteKind = paramNameToType.containsKey(name) ? "PARAMETER"
+                        : (fieldNames.containsKey(name) ? "FIELD" : "LOCAL");
+                recordDef(name, siteKind, fieldNames.get(name),
+                        expr.getRange().map(r -> r.begin.line).orElse(0),
+                        expr.getRange().map(r -> r.begin.column).orElse(0));
+            }
+            super.visit(expr, arg);
+        }
+
+        @Override
+        public void visit(NameExpr expr, Void arg) {
+            if (currentMethodSymbol != null) {
+                String name = expr.getNameAsString();
+                boolean isDefTarget = expr.getParentNode()
+                        .filter(n -> n instanceof AssignExpr && ((AssignExpr) n).getTarget() == expr)
+                        .isPresent();
+                if (!isDefTarget) {
+                    expr.getRange().ifPresent(range -> recordUse(name, range.begin.line, range.begin.column));
+                }
+            }
+            super.visit(expr, arg);
         }
 
         @Override
@@ -513,6 +788,9 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
                 } else {
                     symbol.setQualifiedName(var.getNameAsString());
                 }
+
+                // 数据流登记：字段定义点（FIELD），符号 ID = 字段符号
+                fieldNames.put(var.getNameAsString(), symbol.getId());
 
                 // 处理注解
                 processAnnotations(decl, symbol);

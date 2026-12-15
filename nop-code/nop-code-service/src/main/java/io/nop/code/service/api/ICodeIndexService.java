@@ -121,6 +121,22 @@ public interface ICodeIndexService {
 
     String exportGraph(String indexId, String format, boolean communityView);
 
+    /**
+     * 整索引导出（契约见 ai-dev/design/nop-code/index-export-design.md）。
+     */
+    io.nop.code.api.dto.ExportResultDTO exportIndex(String indexId, io.nop.code.api.dto.ExportOptions options);
+
+    /**
+     * 查询未解析引用（可按状态过滤）；refTablePopulated=false 表示该索引尚未回填未解析引用表。
+     */
+    io.nop.code.api.dto.UnresolvedRefListDTO getUnresolvedRefs(String indexId, String status, Integer topN);
+
+    /**
+     * 查询符号的过程内数据流（def/use 链）。
+     */
+    java.util.List<io.nop.code.api.dto.DataFlowDTO> getDataFlows(String indexId, String symbolId, Integer topN);
+
+
     GraphDiffDTO diffGraph(String baselineIndexId, String targetIndexId);
 
     // ==================== Dependency Graph ====================

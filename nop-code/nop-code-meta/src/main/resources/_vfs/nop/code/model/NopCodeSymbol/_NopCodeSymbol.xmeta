@@ -125,6 +125,18 @@
               updatable="true">
             <schema domain="language" type="java.lang.String" precision="20"/>
         </prop>
+        <prop name="isExported" displayName="是否导出" propId="27" queryable="true" sortable="true" insertable="true"
+              updatable="true">
+            <schema type="java.lang.Boolean"/>
+        </prop>
+        <prop name="isAsync" displayName="是否异步" propId="28" queryable="true" sortable="true" insertable="true"
+              updatable="true">
+            <schema type="java.lang.Boolean"/>
+        </prop>
+        <prop name="typeParameters" displayName="泛型参数" propId="29" queryable="true" sortable="true" insertable="true"
+              updatable="true">
+            <schema type="java.lang.String" precision="500"/>
+        </prop>
         <prop name="index" tagSet="pub" ext:kind="to-one" internal="true" queryable="true" ext:joinLeftProp="indexId"
               ext:joinRightProp="id" insertable="false" updatable="false" mandatory="true" lazy="true">
             <schema bizObjName="NopCodeIndex"/>
@@ -222,6 +234,12 @@
               ext:joinRightProp="annotationTypeId" lazy="true" published="false">
             <schema>
                 <item bizObjName="NopCodeAnnotationUsage"/>
+            </schema>
+        </prop>
+        <prop name="dataFlows" displayName="数据流" ext:kind="to-many" internal="true" ext:joinLeftProp="id"
+              ext:joinRightProp="enclosingSymbolId" lazy="true" published="false">
+            <schema>
+                <item bizObjName="NopCodeDataFlow"/>
             </schema>
         </prop>
         <prop name="extDataComponent" tagSet="json,pub,edit" ext:kind="component" internal="true" insertable="true"

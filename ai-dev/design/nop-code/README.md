@@ -79,6 +79,18 @@
   - nop-search 集成方案（索引同步、查询改造、降级策略）
   - 向量嵌入（依赖 nop-ai）
 
+- `model-extensions-design.md`
+  - 边种类扩展（CodeUsage kind：OVERRIDES/TYPE_OF/INSTANTIATES 生产者补齐 + RETURNS/NAVIGATES 新增）
+  - 符号属性扩展（isExported / isAsync / typeParameters 一等列，extData 同名键 SSOT 收敛）
+  - 调用边置信度持久化（nop_code_call.confidence）
+  - 未解析引用一等实体（NopCodeUnresolvedRef：候选/状态/重解析）
+  - 数据流分析两阶段（过程内持久化 + 过程间查询期推导）
+
+- `index-export-design.md`
+  - 整索引导出 API（`NopCodeIndex__exportIndex`：JSON 单文件 / NDJSON split 两档）
+  - 按实体集合导出、字段显式白名单（逐列锚定 ORM，剔除解析中间产物）
+  - formatVersion 版本兼容契约、确定性导出、产物写 artifact 不写被索引仓库
+
 ## 验收层
 
 - `ai-e2e-acceptance-design.md`
@@ -103,7 +115,9 @@
 6. `flow-analysis-design.md` — 执行流、变更分析、死代码检测
 7. `semantic-edge-design.md` — 语义边模型和提取器
 8. `search-integration-design.md` — nop-search 集成
-9. `ai-e2e-acceptance-design.md` — AI 端到端验收（压轴）
+9. `model-extensions-design.md` — 模型扩展（边种类/符号属性/未解析引用/数据流）
+10. `index-export-design.md` — 整索引导出契约（依赖 9）
+11. `ai-e2e-acceptance-design.md` — AI 端到端验收（压轴）
 
 ---
 

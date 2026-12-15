@@ -81,6 +81,12 @@ public class _NopCodeFile extends DynamicOrmEntity{
     /* relation: 调用 */
     public static final String PROP_NAME_calls = "calls";
     
+    /* relation: 未解析引用 */
+    public static final String PROP_NAME_unresolvedRefs = "unresolvedRefs";
+    
+    /* relation: 数据流 */
+    public static final String PROP_NAME_dataFlows = "dataFlows";
+    
     /* component:  */
     public static final String PROP_NAME_importsComponent = "importsComponent";
     
@@ -741,6 +747,26 @@ public class _NopCodeFile extends DynamicOrmEntity{
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeCall> getCalls(){
        return _calls;
+    }
+       
+    private final OrmEntitySet<io.nop.code.dao.entity.NopCodeUnresolvedRef> _unresolvedRefs = new OrmEntitySet<>(this, PROP_NAME_unresolvedRefs,
+        io.nop.code.dao.entity.NopCodeUnresolvedRef.PROP_NAME_file, null,io.nop.code.dao.entity.NopCodeUnresolvedRef.class);
+
+    /**
+     * 未解析引用。 refPropName: file, keyProp: {rel.keyProp}
+     */
+    public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeUnresolvedRef> getUnresolvedRefs(){
+       return _unresolvedRefs;
+    }
+       
+    private final OrmEntitySet<io.nop.code.dao.entity.NopCodeDataFlow> _dataFlows = new OrmEntitySet<>(this, PROP_NAME_dataFlows,
+        io.nop.code.dao.entity.NopCodeDataFlow.PROP_NAME_file, null,io.nop.code.dao.entity.NopCodeDataFlow.class);
+
+    /**
+     * 数据流。 refPropName: file, keyProp: {rel.keyProp}
+     */
+    public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeDataFlow> getDataFlows(){
+       return _dataFlows;
     }
        
    private io.nop.orm.component.JsonOrmComponent _importsComponent;

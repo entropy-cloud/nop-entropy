@@ -1,6 +1,7 @@
 package io.nop.code.lang.typescript.analyzer;
 
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,6 +27,10 @@ import io.nop.code.core.model.CodeMethodCall;
 import io.nop.code.core.model.CodeRelationType;
 import io.nop.code.core.model.CodeSymbol;
 import io.nop.code.core.model.CodeSymbolKind;
+import io.nop.code.core.model.CodeDataFlow;
+import io.nop.code.core.model.CodeUsage;
+import io.nop.code.core.model.CodeUsageKind;
+import io.nop.code.core.model.CodeUnresolvedRef;
 import io.nop.code.core.model.CodeSymbolKind;
 import io.nop.code.core.model.EdgeProvenance;
 /**
@@ -238,11 +243,13 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
             qualifiedName = qualifiedPrefix + "." + symbol.getName();
         }
         symbol.setQualifiedName(qualifiedName);
+        enrichCallableSymbol(node, source, sourceBytes, result, symbol);
 
         result.getSymbols().add(symbol);
 
         processDecorators(node, source, sourceBytes, result, symbol);
         walkNodeForCalls(node, source, sourceBytes, symbol, result);
+        collectDataFlows(node, sourceBytes, symbol, result);
     }
 
     private void handleMethodDefinition(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
@@ -266,11 +273,13 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
             qualifiedName = qualifiedPrefix + "." + symbol.getName();
         }
         symbol.setQualifiedName(qualifiedName);
+        enrichCallableSymbol(node, source, sourceBytes, result, symbol);
 
         result.getSymbols().add(symbol);
 
         processDecorators(node, source, sourceBytes, result, symbol);
         walkNodeForCalls(node, source, sourceBytes, symbol, result);
+        collectDataFlows(node, sourceBytes, symbol, result);
     }
 
     private void handleMethodSignature(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
@@ -291,6 +300,7 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
             qualifiedName = qualifiedPrefix + "." + symbol.getName();
         }
         symbol.setQualifiedName(qualifiedName);
+        enrichCallableSymbol(node, source, sourceBytes, result, symbol);
 
         result.getSymbols().add(symbol);
     }
@@ -438,6 +448,187 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
         result.getAnnotationUsages().add(usage);
     }
 
+    /**
+     * getChildByFieldName 对语言中不存在的字段名会抛 TreeSitterException；
+     * 泛走代码对任意节点类型查字段时必须经此兜底。
+     */
+    private TSNode safeChild(TSNode node, String field) {
+        try {
+            TSNode c = node.getChildByFieldName(field);
+            return (c == null || c.isNull()) ? null : c;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String nodeText(TSNode node, byte[] sourceBytes) {
+        if (node == null || node.isNull()) return "";
+        int start = node.getStartByte();
+        int end = node.getEndByte();
+        if (start < 0 || end > sourceBytes.length || start > end) return "";
+        return new String(sourceBytes, start, end - start, StandardCharsets.UTF_8);
+    }
+
+    // ===== 过程内数据流（Phase 4，model-extensions §3.4）：单函数 def-use 配对 =====
+    private static final int MAX_FLOWS_PER_FUNCTION = 1000;
+
+    private void collectDataFlows(TSNode functionNode, byte[] sourceBytes, CodeSymbol functionSymbol,
+                                  CodeFileAnalysisResult result) {
+        if (functionNode == null || functionNode.isNull() || functionSymbol == null)
+            return;
+        List<String[]> defs = new ArrayList<>();  // [varName, defSiteKind, line, column]
+        List<String[]> uses = new ArrayList<>();  // [varName, line, column]
+        // 参数在 body 之外：先收集参数定义点
+        TSNode paramsNode = safeChild(functionNode, "parameters");
+        if (paramsNode != null) {
+            collectParameterDefs(paramsNode, sourceBytes, defs, 0);
+        }
+        TSNode bodyNode = safeChild(functionNode, "body");
+        if (bodyNode != null) {
+            collectDefsUses(bodyNode, sourceBytes, defs, uses, 0);
+        }
+        Map<String, Integer> lastDef = new HashMap<>();
+        for (int i = 0; i < defs.size(); i++) {
+            lastDef.put(defs.get(i)[0], i);
+        }
+        int emitted = 0;
+        for (String[] use : uses) {
+            if (emitted >= MAX_FLOWS_PER_FUNCTION)
+                break;
+            Integer defIdx = lastDef.get(use[0]);
+            if (defIdx == null)
+                continue;
+            String[] def = defs.get(defIdx);
+            CodeDataFlow flow = new CodeDataFlow();
+            flow.setId(UUID.randomUUID().toString());
+            flow.setEnclosingSymbolId(functionSymbol.getId());
+            flow.setVarName(use[0]);
+            try {
+                flow.setDefSiteKind(CodeDataFlow.DefSiteKind.valueOf(def[1]));
+            } catch (IllegalArgumentException e) {
+                flow.setDefSiteKind(CodeDataFlow.DefSiteKind.LOCAL);
+            }
+            flow.setDefLine(Integer.parseInt(def[2]));
+            flow.setDefColumn(Integer.parseInt(def[3]));
+            flow.setUseLine(Integer.parseInt(use[1]));
+            flow.setUseColumn(Integer.parseInt(use[2]));
+            flow.setFlowKind("PARAMETER".equals(def[1])
+                    ? CodeDataFlow.FlowKind.PARAMETER
+                    : CodeDataFlow.FlowKind.ASSIGN);
+            flow.setProvenance(EdgeProvenance.AST_EXTRACTION);
+            result.getDataFlows().add(flow);
+            emitted++;
+        }
+    }
+
+    private void collectDefsUses(TSNode node, byte[] sourceBytes, List<String[]> defs, List<String[]> uses,
+                                 int depth) {
+        if (depth > 400 || defs.size() + uses.size() >= MAX_FLOWS_PER_FUNCTION)
+            return;
+        String type = node.getType();
+
+        if ("variable_declarator".equals(type)) {
+            TSNode nameNode = safeChild(node, "name");
+            TSNode valueNode = safeChild(node, "value");
+            if (nameNode != null && "identifier".equals(nameNode.getType())) {
+                String name = new String(sourceBytes, nameNode.getStartByte(),
+                        nameNode.getEndByte() - nameNode.getStartByte(), StandardCharsets.UTF_8);
+                defs.add(new String[]{name, "LOCAL",
+                        String.valueOf(node.getStartPoint().getRow() + 1),
+                        String.valueOf(node.getStartPoint().getColumn())});
+            }
+            if (valueNode != null) {
+                collectUsesOnly(valueNode, sourceBytes, uses, depth + 1, 0);
+            }
+            return;
+        }
+
+        if ("assignment_expression".equals(type)) {
+            TSNode leftNode = safeChild(node, "left");
+            TSNode rightNode = safeChild(node, "right");
+            if (leftNode != null && "identifier".equals(leftNode.getType())) {
+                String name = new String(sourceBytes, leftNode.getStartByte(),
+                        leftNode.getEndByte() - leftNode.getStartByte(), StandardCharsets.UTF_8);
+                defs.add(new String[]{name, "LOCAL",
+                        String.valueOf(node.getStartPoint().getRow() + 1),
+                        String.valueOf(node.getStartPoint().getColumn())});
+            }
+            if (rightNode != null) {
+                collectUsesOnly(rightNode, sourceBytes, uses, depth + 1, 0);
+            }
+            return;
+        }
+
+        // 常规标识符使用（跳过属性访问的名字、方法名、属性键）
+        if ("identifier".equals(type)) {
+            TSNode parent = node.getParent();
+            boolean isUse = parent.isNull()
+                    || !("member_expression".equals(parent.getType())
+                            && parent.getChildByFieldName("property") == node)
+                    && !("property_identifier".equals(type));
+            if (isUse) {
+                uses.add(new String[]{new String(sourceBytes, node.getStartByte(),
+                        node.getEndByte() - node.getStartByte(), StandardCharsets.UTF_8),
+                        String.valueOf(node.getStartPoint().getRow() + 1),
+                        String.valueOf(node.getStartPoint().getColumn())});
+            }
+            return;
+        }
+
+        for (int i = 0; i < node.getChildCount(); i++) {
+            collectDefsUses(node.getChild(i), sourceBytes, defs, uses, depth + 1);
+        }
+    }
+
+    /**
+     * 从 formal_parameters / required_parameter / optional_parameter 子树收集参数定义点。
+     */
+    private void collectParameterDefs(TSNode node, byte[] sourceBytes, List<String[]> defs, int depth) {
+        if (depth > 100 || defs.size() >= MAX_FLOWS_PER_FUNCTION)
+            return;
+        String type = node.getType();
+        if ("formal_parameters".equals(type)) {
+            for (int i = 0; i < node.getChildCount(); i++) {
+                collectParameterDefs(node.getChild(i), sourceBytes, defs, depth + 1);
+            }
+            return;
+        }
+        if ("required_parameter".equals(type) || "optional_parameter".equals(type)) {
+            TSNode nameNode = safeChild(node, "pattern");
+            if (nameNode == null) {
+                nameNode = safeChild(node, "name");
+            }
+            if (nameNode != null && "identifier".equals(nameNode.getType())) {
+                defs.add(new String[]{nodeText(nameNode, sourceBytes), "PARAMETER",
+                        String.valueOf(node.getStartPoint().getRow() + 1),
+                        String.valueOf(node.getStartPoint().getColumn())});
+            }
+            return;
+        }
+        // 装饰器等子树不再深入
+    }
+
+    private void collectUsesOnly(TSNode node, byte[] sourceBytes, List<String[]> uses, int depth, int width) {
+        if (depth > 400 || width > 200 || uses.size() >= MAX_FLOWS_PER_FUNCTION)
+            return;
+        String type = node.getType();
+        if ("identifier".equals(type)) {
+            TSNode parent = node.getParent();
+            boolean isProp = !parent.isNull() && "member_expression".equals(parent.getType())
+                    && parent.getChildByFieldName("property") == node;
+            if (!isProp) {
+                uses.add(new String[]{new String(sourceBytes, node.getStartByte(),
+                        node.getEndByte() - node.getStartByte(), StandardCharsets.UTF_8),
+                        String.valueOf(node.getStartPoint().getRow() + 1),
+                        String.valueOf(node.getStartPoint().getColumn())});
+            }
+            return;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            collectUsesOnly(node.getChild(i), sourceBytes, uses, depth + 1, i);
+        }
+    }
+
     private void walkNodeForCalls(TSNode node, String source, byte[] sourceBytes,
                                   CodeSymbol callerSymbol, CodeFileAnalysisResult result) {
         String type = node.getType();
@@ -519,6 +710,72 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
             endByte = sourceBytes.length;
         }
         return new String(sourceBytes, startByte, endByte - startByte, StandardCharsets.UTF_8);
+    }
+
+
+    /**
+     * 函数/方法符号的补充提取：export 可见性、返回类型 usage、泛型参数。
+     * export 判定：tree-sitter 中 export 声明将声明包在 export_statement 内。
+     */
+    private void enrichCallableSymbol(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
+                                      CodeSymbol symbol) {
+        TSNode parent = node.getParent();
+        if (!parent.isNull() && "export_statement".equals(parent.getType())) {
+            symbol.setExportedFlag(true);
+        }
+
+        TSNode returnTypeNode = safeChild(node, "return_type");
+        if (returnTypeNode != null) {
+            String returnType = getNodeText(returnTypeNode, sourceBytes);
+            if (returnType != null && !returnType.isEmpty()) {
+                String shortName = returnType;
+                int lt = shortName.indexOf('<');
+                if (lt >= 0) shortName = shortName.substring(0, lt);
+                int dot = shortName.lastIndexOf('.');
+                if (dot >= 0) shortName = shortName.substring(dot + 1);
+                CodeSymbol target = findSymbolByShortNameInResult(result, shortName);
+                if (target != null) {
+                    CodeUsage usage = new CodeUsage();
+                    usage.setId(UUID.randomUUID().toString());
+                    usage.setSourceSymbolId(symbol.getId());
+                    usage.setKind(CodeUsageKind.RETURNS);
+                    usage.setTargetQualifiedName(returnType);
+                    usage.setResolvedTargetId(target.getId());
+                    usage.setProvenance(EdgeProvenance.AST_EXTRACTION);
+                    usage.setLine(returnTypeNode.getStartPoint().getRow() + 1);
+                    usage.setColumn(returnTypeNode.getStartPoint().getColumn());
+                    result.getUsages().add(usage);
+                } else {
+                    CodeUnresolvedRef ref = new CodeUnresolvedRef();
+                    ref.setId(UUID.randomUUID().toString());
+                    ref.setFromSymbolId(symbol.getId());
+                    ref.setReferenceName(returnType);
+                    ref.setReferenceKind(CodeUsageKind.RETURNS);
+                    ref.setLine(returnTypeNode.getStartPoint().getRow() + 1);
+                    ref.setColumn(returnTypeNode.getStartPoint().getColumn());
+                    ref.setCandidates(java.util.Collections.singletonList(shortName));
+                    ref.setStatus(CodeUnresolvedRef.UnresolvedRefStatus.PENDING);
+                    result.getUnresolvedRefs().add(ref);
+                }
+            }
+        }
+
+        TSNode typeParamsNode = safeChild(node, "type_parameters");
+        if (typeParamsNode != null) {
+            String tp = getNodeText(typeParamsNode, sourceBytes);
+            if (tp != null && !tp.isEmpty()) {
+                symbol.setTypeParameters(tp);
+            }
+        }
+    }
+
+    private CodeSymbol findSymbolByShortNameInResult(CodeFileAnalysisResult result, String shortName) {
+        for (CodeSymbol s : result.getSymbols()) {
+            if (s.getName() != null && s.getName().equals(shortName)) {
+                return s;
+            }
+        }
+        return null;
     }
 
     private String getName(TSNode node, String source, byte[] sourceBytes) {

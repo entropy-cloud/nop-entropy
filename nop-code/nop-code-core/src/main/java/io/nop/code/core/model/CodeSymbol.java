@@ -38,6 +38,9 @@ public class CodeSymbol {
     private String rawFieldType;
     private String filePath;
     private String language;
+    private Boolean isExported;
+    private Boolean isAsync;
+    private String typeParameters;
 
     public String getId() {
         return id;
@@ -313,5 +316,29 @@ public class CodeSymbol {
 
     public void setLanguage(String language) {
         this.language = language;
+    }
+
+    public Boolean getIsExported() {
+        return isExported;
+    }
+
+    public void setIsExported(Boolean isExported) {
+        this.isExported = isExported;
+    }
+
+    public Boolean getIsAsync() {
+        return isAsync;
+    }
+
+    public void setIsAsync(Boolean isAsync) {
+        this.isAsync = isAsync;
+    }
+
+    public String getTypeParameters() {
+        return typeParameters;
+    }
+
+    public void setTypeParameters(String typeParameters) {
+        this.typeParameters = typeParameters;
     }
 }

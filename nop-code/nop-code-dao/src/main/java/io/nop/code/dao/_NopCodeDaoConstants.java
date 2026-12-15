@@ -169,7 +169,7 @@ public interface _NopCodeDaoConstants {
     String REFERENCE_KIND_OVERRIDES = "90";
                     
     /**
-     * 引用类型: 类型引用 
+     * 引用类型: 变量类型 
      */
     String REFERENCE_KIND_TYPE_OF = "100";
                     
@@ -187,6 +187,71 @@ public interface _NopCodeDaoConstants {
      * 引用类型: 引用 
      */
     String REFERENCE_KIND_REFERENCES = "130";
+                    
+    /**
+     * 引用类型: 返回类型 
+     */
+    String REFERENCE_KIND_RETURNS = "140";
+                    
+    /**
+     * 引用类型: 路由跳转 
+     */
+    String REFERENCE_KIND_NAVIGATES = "150";
+                    
+    /**
+     * 未解析引用状态: 待重解析 
+     */
+    String UNRESOLVED_REF_STATUS_PENDING = "10";
+                    
+    /**
+     * 未解析引用状态: 已解析 
+     */
+    String UNRESOLVED_REF_STATUS_RESOLVED = "20";
+                    
+    /**
+     * 未解析引用状态: 已放弃 
+     */
+    String UNRESOLVED_REF_STATUS_DROPPED = "30";
+                    
+    /**
+     * 数据流类型: 赋值 
+     */
+    String DATAFLOW_KIND_ASSIGN = "10";
+                    
+    /**
+     * 数据流类型: 参数传递 
+     */
+    String DATAFLOW_KIND_PARAMETER = "20";
+                    
+    /**
+     * 数据流类型: 返回 
+     */
+    String DATAFLOW_KIND_RETURN = "30";
+                    
+    /**
+     * 数据流类型: 字段访问 
+     */
+    String DATAFLOW_KIND_FIELD_ACCESS = "40";
+                    
+    /**
+     * 定义点类型: 字面量 
+     */
+    String DEF_SITE_KIND_LITERAL = "10";
+                    
+    /**
+     * 定义点类型: 参数 
+     */
+    String DEF_SITE_KIND_PARAMETER = "20";
+                    
+    /**
+     * 定义点类型: 字段 
+     */
+    String DEF_SITE_KIND_FIELD = "30";
+                    
+    /**
+     * 定义点类型: 局部变量 
+     */
+    String DEF_SITE_KIND_LOCAL = "40";
                     
     /**
      * 索引状态: 已创建 
@@ -267,6 +332,11 @@ public interface _NopCodeDaoConstants {
      * 继承关系类型: 实现 
      */
     String RELATION_TYPE_IMPLEMENTS = "20";
+                    
+    /**
+     * 继承关系类型: 混入 
+     */
+    String RELATION_TYPE_MIXIN = "30";
                     
     /**
      * 语义关系类型: 语义相似 

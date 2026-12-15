@@ -120,6 +120,15 @@ public class NopCodeSymbolBizModel extends CrudBizModel<NopCodeSymbol> implement
                 .collect(Collectors.toList());
     }
 
+    @BizQuery
+    @Auth(permissions = "NopCodeSymbol:query")
+    public List<io.nop.code.api.dto.DataFlowDTO> getDataFlows(
+            @Name("indexId") String indexId,
+            @Name("symbolId") String symbolId,
+            @Name("topN") @Optional Integer topN) {
+        return codeIndexService.getDataFlows(indexId, symbolId, topN);
+    }
+
     @BizLoader(forType = SymbolDTO.class)
     @Auth(permissions = "NopCodeSymbol:query")
     public String sourceCode(

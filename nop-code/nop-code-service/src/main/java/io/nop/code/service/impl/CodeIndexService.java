@@ -157,6 +157,9 @@ public class CodeIndexService implements ICodeIndexService {
     protected IOrmTemplate ormTemplate;
 
     @Inject
+    protected io.nop.code.service.graph.ICodeIndexExporter codeIndexExporter;
+
+    @Inject
     protected ITransactionTemplate transactionTemplate;
 
     private final java.util.concurrent.ConcurrentHashMap<String, Long> rebuildDebounceMap =
@@ -167,6 +170,13 @@ public class CodeIndexService implements ICodeIndexService {
             new java.util.concurrent.ConcurrentHashMap<>();
 
     private long debounceMillis = 30_000L;
+
+    @InjectValue("@cfg:nop.code.unresolved.max-retry|3")
+    protected int unresolvedMaxRetry;
+
+    protected static final int UNRESOLVED_RETRY_BATCH = 5000;
+
+    protected static final int MAX_DATA_FLOWS_PER_FILE = 5000;
 
     @InjectValue("@cfg:nop.code.rebuild.debounce-millis|30000")
     public void setDebounceMillis(long debounceMillis) {
@@ -1230,6 +1240,9 @@ public class CodeIndexService implements ICodeIndexService {
                         changes.getUnchangedFiles().size());
 
                 if (changedFiles.isEmpty() && deletedFiles.isEmpty()) {
+                    // no-op incremental: keep caches/metrics, but still retry pending
+                    // unresolved refs (old-index backfill per model-extensions §3.3)
+                    resolveUnresolvedRefs(indexId, session);
                     return 0;
                 }
 
@@ -1339,6 +1352,9 @@ public class CodeIndexService implements ICodeIndexService {
 
                 // N3.1-s: dependent edges re-targeted onto the new symbols once they are persisted
                 restoreDependentCalls(indexId, session, dependentCalls, oldQnBySymbolId, reanalyzedSymbols);
+
+                // Phase 3: retry pending unresolved refs against the refreshed symbol table
+                resolveUnresolvedRefs(indexId, session);
 
                 List<FileFingerprint> newFingerprints = detector.computeResourceFingerprints(mappedResources);
                 if (!failedFiles.isEmpty()) {
@@ -1999,6 +2015,10 @@ public class CodeIndexService implements ICodeIndexService {
                 symEntity.setExtData(fitColumn(NopCodeSymbol.class.getName(), "extData", sym.getExtData()));
                 symEntity.setFilePath(fitColumn(NopCodeSymbol.class.getName(), "filePath", file.getFilePath()));
                 symEntity.setLanguage(fitColumn(NopCodeSymbol.class.getName(), "language", fileLanguage));
+                // 一等列：从位标志/泛型串映射（设计 model-extensions §3.2）
+                symEntity.setIsExported(sym.isExportedFlag());
+                symEntity.setIsAsync(sym.isAsyncFlag());
+                symEntity.setTypeParameters(fitColumn(NopCodeSymbol.class.getName(), "typeParameters", sym.getTypeParameters()));
                 saveReplacingExisting(session, symEntity);
             }
 
@@ -2071,6 +2091,8 @@ public class CodeIndexService implements ICodeIndexService {
                 callEntity.setProvenance(fitColumn(NopCodeCall.class.getName(), "provenance",
                         call.getProvenance() != null ? call.getProvenance().name() : null));
                 callEntity.setMetadata(fitColumn(NopCodeCall.class.getName(), "metadata", call.getMetadata()));
+                callEntity.setConfidence(fitColumn(NopCodeCall.class.getName(), "confidence",
+                        call.getConfidence() != null ? call.getConfidence().name() : null));
                 saveReplacingExisting(session, callEntity);
             }
         }
@@ -2139,7 +2161,10 @@ public class CodeIndexService implements ICodeIndexService {
             for (CodeMethodCall call : file.getCalls()) {
                 if (call.getCallerId() == null)
                     continue;
-                String usageKind = "CALL";
+                // metadata.referenceKind 存在时（TYPE_OF/INSTANTIATES 等）覆盖默认 CALL kind
+                String usageKind = extractReferenceKind(call.getMetadata());
+                if (usageKind == null)
+                    usageKind = "CALL";
                 String usageId = DigestHelper.sha256Hex(
                         (indexId + ":" + usageKind + ":" + call.getCallerId() + ":" + fileEntityId + ":" + call.getLine())
                                 .getBytes(StandardCharsets.UTF_8)).substring(0, 36);
@@ -2152,9 +2177,91 @@ public class CodeIndexService implements ICodeIndexService {
                 usageEntity.setLine(call.getLine());
                 usageEntity.setColumn(call.getColumn());
                 usageEntity.setEnclosingSymbolId(call.getCallerId());
+                usageEntity.setMetadata(fitColumn(NopCodeUsage.class.getName(), "metadata", call.getMetadata()));
                 saveReplacingExisting(session, usageEntity);
             }
         }
+
+        // 结构型 usage 家族（RETURNS / OVERRIDES / ...）：适配器产内存模型，此处统一落库
+        if (file.getUsages() != null) {
+            for (io.nop.code.core.model.CodeUsage usage : file.getUsages()) {
+                if (usage.getSourceSymbolId() == null || usage.getKind() == null)
+                    continue;
+                String usageKind = usage.getKind().name();
+                String usageId = DigestHelper.sha256Hex(
+                        (indexId + ":" + usageKind + ":" + usage.getSourceSymbolId() + ":" + fileEntityId + ":"
+                                + usage.getLine() + ":" + usage.getColumn() + ":"
+                                + usage.getTargetQualifiedName())
+                                .getBytes(StandardCharsets.UTF_8)).substring(0, 36);
+                NopCodeUsage usageEntity = (NopCodeUsage) ormTemplate.newEntity(NopCodeUsage.class.getName());
+                usageEntity.setId(usageId);
+                usageEntity.setIndexId(indexId);
+                usageEntity.setSymbolId(usage.getSourceSymbolId());
+                usageEntity.setFileId(fileEntityId);
+                usageEntity.setKind(usageKind);
+                usageEntity.setLine(usage.getLine());
+                usageEntity.setColumn(usage.getColumn());
+                usageEntity.setEnclosingSymbolId(usage.getSourceSymbolId());
+                usageEntity.setProvenance(usage.getProvenance() != null ? usage.getProvenance().name() : null);
+                Map<String, Object> usageMeta = new LinkedHashMap<>();
+                if (usage.getTargetQualifiedName() != null) {
+                    usageMeta.put("targetQualifiedName", usage.getTargetQualifiedName());
+                }
+                if (usage.getResolvedTargetId() != null) {
+                    usageMeta.put("resolvedTargetId", usage.getResolvedTargetId());
+                }
+                if (!usageMeta.isEmpty()) {
+                    usageEntity.setMetadata(fitColumn(NopCodeUsage.class.getName(), "metadata", JsonTool.stringify(usageMeta)));
+                }
+                saveReplacingExisting(session, usageEntity);
+            }
+        }
+
+        // 未解析引用：适配器产内存模型，此处落库（PENDING；重解析见 resolveUnresolvedRefs）
+        if (file.getUnresolvedRefs() != null) {
+            for (io.nop.code.core.model.CodeUnresolvedRef ref : file.getUnresolvedRefs()) {
+                if (ref.getReferenceName() == null)
+                    continue;
+                persistUnresolvedRef(session, indexId, fileEntityId, ref);
+            }
+        }
+
+        // 过程内数据流：适配器产内存模型，此处落库（单文件上限保护，超出截断标记进 LOG）
+        if (file.getDataFlows() != null) {
+            int emitted = 0;
+            for (io.nop.code.core.model.CodeDataFlow flow : file.getDataFlows()) {
+                if (emitted >= MAX_DATA_FLOWS_PER_FILE) {
+                    LOG.warn("Data-flow rows truncated for file {}: limit={}", file.getFilePath(),
+                            MAX_DATA_FLOWS_PER_FILE);
+                    break;
+                }
+                if (flow.getEnclosingSymbolId() == null || flow.getVarName() == null || flow.getFlowKind() == null)
+                    continue;
+                String flowId = DigestHelper.sha256Hex((indexId + ":" + flow.getEnclosingSymbolId() + ":"
+                        + flow.getVarName() + ":" + flow.getFlowKind() + ":" + flow.getDefLine() + ":"
+                        + flow.getDefColumn() + ":" + flow.getUseLine() + ":" + flow.getUseColumn())
+                        .getBytes(StandardCharsets.UTF_8)).substring(0, 36);
+                io.nop.code.dao.entity.NopCodeDataFlow entity = (io.nop.code.dao.entity.NopCodeDataFlow) ormTemplate
+                        .newEntity(io.nop.code.dao.entity.NopCodeDataFlow.class.getName());
+                entity.setId(flowId);
+                entity.setIndexId(indexId);
+                entity.setEnclosingSymbolId(flow.getEnclosingSymbolId());
+                entity.setFileId(fileEntityId);
+                entity.setVarName(flow.getVarName());
+                entity.setDefSiteKind(flow.getDefSiteKind() != null ? flow.getDefSiteKind().name() : null);
+                entity.setDefSymbolId(flow.getDefSymbolId());
+                entity.setDefLine(flow.getDefLine());
+                entity.setDefColumn(flow.getDefColumn());
+                entity.setUseSymbolId(flow.getUseSymbolId());
+                entity.setUseLine(flow.getUseLine());
+                entity.setUseColumn(flow.getUseColumn());
+                entity.setFlowKind(flow.getFlowKind().name());
+                entity.setProvenance(flow.getProvenance() != null ? flow.getProvenance().name() : null);
+                saveReplacingExisting(session, entity);
+                emitted++;
+            }
+        }
+
 
         if (file.getAnnotationUsages() != null) {
             for (CodeAnnotationUsage annot : file.getAnnotationUsages()) {
@@ -2266,6 +2373,230 @@ public class CodeIndexService implements ICodeIndexService {
         }
     }
 
+    @Override
+    public io.nop.code.api.dto.ExportResultDTO exportIndex(String indexId, io.nop.code.api.dto.ExportOptions options) {
+        checkReadAccess(indexId);
+        return codeIndexExporter.exportIndex(indexId, options);
+    }
+
+    @Override
+    public io.nop.code.api.dto.UnresolvedRefListDTO getUnresolvedRefs(String indexId, String status, Integer topN) {
+        IEntityDao<io.nop.code.dao.entity.NopCodeIndex> indexDao = daoProvider
+                .daoFor(io.nop.code.dao.entity.NopCodeIndex.class);
+        io.nop.code.dao.entity.NopCodeIndex indexEntity = indexDao.getEntityById(indexId);
+        if (indexEntity == null) {
+            throw new NopException(ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);
+        }
+        IEntityDao<io.nop.code.dao.entity.NopCodeUnresolvedRef> dao = daoProvider
+                .daoFor(io.nop.code.dao.entity.NopCodeUnresolvedRef.class);
+        QueryBean query = new QueryBean();
+        if (status != null && !status.isEmpty()) {
+            query.addFilter(FilterBeans.and(
+                    FilterBeans.eq("indexId", indexId),
+                    FilterBeans.eq("status", status)));
+        } else {
+            query.addFilter(FilterBeans.eq("indexId", indexId));
+        }
+        query.setLimit(topN != null && topN > 0 ? Math.min(topN, 1000) : 200);
+        List<io.nop.code.dao.entity.NopCodeUnresolvedRef> rows = dao.findAllByQuery(query);
+
+        io.nop.code.api.dto.UnresolvedRefListDTO out = new io.nop.code.api.dto.UnresolvedRefListDTO();
+        out.setIndexId(indexId);
+        List<io.nop.code.api.dto.UnresolvedRefDTO> refs = new ArrayList<>();
+        for (io.nop.code.dao.entity.NopCodeUnresolvedRef row : rows) {
+            io.nop.code.api.dto.UnresolvedRefDTO dto = new io.nop.code.api.dto.UnresolvedRefDTO();
+            dto.setId(row.getId());
+            dto.setFromSymbolId(row.getFromSymbolId());
+            dto.setReferenceName(row.getReferenceName());
+            dto.setReferenceKind(row.getReferenceKind());
+            dto.setLine(row.getLine());
+            dto.setColumn(row.getColumn());
+            dto.setCandidates(parseCandidates(row.getCandidates()));
+            dto.setStatus(row.getStatus());
+            dto.setResolvedTargetId(row.getResolvedTargetId());
+            refs.add(dto);
+        }
+        out.setRefs(refs);
+        // 回填判定：索引存在但表无任何行（含任何状态）视为未回填
+        QueryBean countQuery = new QueryBean();
+        countQuery.addFilter(FilterBeans.eq("indexId", indexId));
+        countQuery.setLimit(1);
+        out.setRefTablePopulated(!dao.findAllByQuery(countQuery).isEmpty());
+        return out;
+    }
+
+    private List<String> parseCandidates(String candidatesJson) {
+        if (candidatesJson == null || candidatesJson.isEmpty())
+            return java.util.Collections.emptyList();
+        try {
+            Object parsed = JsonTool.parse(candidatesJson);
+            if (parsed instanceof List) {
+                return (List<String>) parsed;
+            }
+            return java.util.Collections.emptyList();
+        } catch (Exception e) {
+            return java.util.Collections.emptyList();
+        }
+    }
+
+    @Override
+    public java.util.List<io.nop.code.api.dto.DataFlowDTO> getDataFlows(String indexId, String symbolId, Integer topN) {
+        IEntityDao<io.nop.code.dao.entity.NopCodeDataFlow> dao = daoProvider
+                .daoFor(io.nop.code.dao.entity.NopCodeDataFlow.class);
+        QueryBean query = new QueryBean();
+        query.addFilter(FilterBeans.and(
+                FilterBeans.eq("indexId", indexId),
+                FilterBeans.eq("enclosingSymbolId", symbolId)));
+        query.setLimit(topN != null && topN > 0 ? Math.min(topN, 1000) : 200);
+        List<io.nop.code.dao.entity.NopCodeDataFlow> rows = dao.findAllByQuery(query);
+        List<io.nop.code.api.dto.DataFlowDTO> out = new ArrayList<>();
+        for (io.nop.code.dao.entity.NopCodeDataFlow row : rows) {
+            io.nop.code.api.dto.DataFlowDTO dto = new io.nop.code.api.dto.DataFlowDTO();
+            dto.setId(row.getId());
+            dto.setEnclosingSymbolId(row.getEnclosingSymbolId());
+            dto.setVarName(row.getVarName());
+            dto.setDefSiteKind(row.getDefSiteKind());
+            dto.setDefSymbolId(row.getDefSymbolId());
+            dto.setDefLine(row.getDefLine());
+            dto.setDefColumn(row.getDefColumn());
+            dto.setUseSymbolId(row.getUseSymbolId());
+            dto.setUseLine(row.getUseLine());
+            dto.setUseColumn(row.getUseColumn());
+            dto.setFlowKind(row.getFlowKind());
+            out.add(dto);
+        }
+        return out;
+    }
+
+    /**
+     * 未解析引用重解析：对 PENDING 引用做候选消解。
+     * 恰好 1 个候选命中现符号表 → RESOLVED + 回填 resolvedTargetId + 补建 NopCodeUsage 边；
+     * 否则 attemptCount++，超过 max-retry 置 DROPPED（保留审计轨迹）。
+     */
+    protected void resolveUnresolvedRefs(String indexId, io.nop.orm.IOrmSession session) {
+        IEntityDao<io.nop.code.dao.entity.NopCodeUnresolvedRef> dao = daoProvider
+                .daoFor(io.nop.code.dao.entity.NopCodeUnresolvedRef.class);
+        QueryBean query = new QueryBean();
+        query.addFilter(FilterBeans.and(
+                FilterBeans.eq("indexId", indexId),
+                FilterBeans.eq("status", "PENDING")));
+        query.setLimit(UNRESOLVED_RETRY_BATCH);
+        List<io.nop.code.dao.entity.NopCodeUnresolvedRef> pending = dao.findAllByQuery(query);
+        if (pending.isEmpty())
+            return;
+
+        int maxRetry = unresolvedMaxRetry;
+        long now = System.currentTimeMillis();
+        int resolvedCount = 0;
+        for (io.nop.code.dao.entity.NopCodeUnresolvedRef ref : pending) {
+            List<String> candidates = parseCandidates(ref.getCandidates());
+            java.util.LinkedHashSet<String> hits = new java.util.LinkedHashSet<>();
+            for (String candidate : candidates) {
+                if (candidate == null || candidate.isEmpty())
+                    continue;
+                if (symbolExistsByQualifiedName(indexId, candidate)) {
+                    hits.add(candidate);
+                }
+            }
+            if (hits.size() == 1) {
+                String targetQn = hits.iterator().next();
+                String targetId = findSymbolIdByQualifiedName(indexId, targetQn);
+                ref.setStatus("RESOLVED");
+                ref.setResolvedTargetId(targetId);
+                ref.setLastAttemptAt(new java.sql.Timestamp(now));
+                dao.saveOrUpdateEntity(ref);
+                resolvedCount++;
+                // 补建 usage 边（kind=referenceKind；source=fromSymbolId，目标记入 metadata）
+                if (ref.getFromSymbolId() != null && targetId != null) {
+                    String usageKind = ref.getReferenceKind() != null ? ref.getReferenceKind() : "REFERENCES";
+                    String usageId = DigestHelper.sha256Hex((indexId + ":" + usageKind + ":" + ref.getFromSymbolId()
+                            + ":" + ref.getFileId() + ":" + ref.getLine() + ":" + targetQn)
+                            .getBytes(StandardCharsets.UTF_8)).substring(0, 36);
+                    NopCodeUsage usageEntity = (NopCodeUsage) ormTemplate.newEntity(NopCodeUsage.class.getName());
+                    usageEntity.setId(usageId);
+                    usageEntity.setIndexId(indexId);
+                    usageEntity.setSymbolId(ref.getFromSymbolId());
+                    usageEntity.setFileId(ref.getFileId());
+                    usageEntity.setKind(usageKind);
+                    usageEntity.setLine(ref.getLine());
+                    usageEntity.setColumn(ref.getColumn());
+                    usageEntity.setEnclosingSymbolId(ref.getFromSymbolId());
+                    usageEntity.setMetadata(fitColumn(NopCodeUsage.class.getName(), "metadata",
+                            JsonTool.stringify(java.util.Map.of("targetQualifiedName", targetQn,
+                                    "resolvedTargetId", targetId, "resolvedBy", "unresolved-retry"))));
+                    saveReplacingExisting(session, usageEntity);
+                }
+            } else {
+                int attempts = (ref.getAttemptCount() == null ? 0 : ref.getAttemptCount()) + 1;
+                ref.setAttemptCount(attempts);
+                ref.setLastAttemptAt(new java.sql.Timestamp(now));
+                if (attempts >= maxRetry) {
+                    ref.setStatus("DROPPED");
+                }
+                dao.saveOrUpdateEntity(ref);
+            }
+        }
+        if (resolvedCount > 0) {
+            LOG.info("Unresolved-ref retry for {}: {} resolved", indexId, resolvedCount);
+        }
+    }
+
+    private boolean symbolExistsByQualifiedName(String indexId, String qualifiedName) {
+        return findSymbolIdByQualifiedName(indexId, qualifiedName) != null;
+    }
+
+    private String findSymbolIdByQualifiedName(String indexId, String qualifiedName) {
+        IEntityDao<NopCodeSymbol> dao = daoProvider.daoFor(NopCodeSymbol.class);
+        QueryBean query = new QueryBean();
+        query.addFilter(FilterBeans.and(
+                FilterBeans.eq("indexId", indexId),
+                FilterBeans.eq("qualifiedName", qualifiedName)));
+        query.setLimit(2);
+        List<NopCodeSymbol> rows = dao.findAllByQuery(query);
+        return rows.size() == 1 ? rows.get(0).getId() : null;
+    }
+
+    /**
+     * 从调用边 metadata JSON 中提取 referenceKind 覆盖值；无该键返回 null（默认 CALL）。
+     */
+    private String extractReferenceKind(String metadata) {
+        if (metadata == null || metadata.isEmpty())
+            return null;
+        try {
+            Map<String, Object> parsed = JsonTool.parseMap(metadata);
+            if (parsed == null)
+                return null;
+            Object kind = parsed.get("referenceKind");
+            return kind instanceof String ? (String) kind : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * 未解析引用落库：确定性 ID（同位置同名引用幂等覆盖），状态恒 PENDING 起步。
+     */
+    private void persistUnresolvedRef(io.nop.orm.IOrmSession session, String indexId, String fileEntityId,
+                                      io.nop.code.core.model.CodeUnresolvedRef ref) {
+        String refId = DigestHelper.sha256Hex((indexId + ":" + fileEntityId + ":" + ref.getReferenceKind() + ":"
+                + ref.getReferenceName() + ":" + ref.getLine() + ":" + ref.getColumn())
+                .getBytes(StandardCharsets.UTF_8)).substring(0, 36);
+        io.nop.code.dao.entity.NopCodeUnresolvedRef entity = (io.nop.code.dao.entity.NopCodeUnresolvedRef) ormTemplate
+                .newEntity(io.nop.code.dao.entity.NopCodeUnresolvedRef.class.getName());
+        entity.setId(refId);
+        entity.setIndexId(indexId);
+        entity.setFileId(fileEntityId);
+        entity.setFromSymbolId(ref.getFromSymbolId());
+        entity.setReferenceName(fitColumn(io.nop.code.dao.entity.NopCodeUnresolvedRef.class.getName(), "referenceName",
+                ref.getReferenceName()));
+        entity.setReferenceKind(ref.getReferenceKind() != null ? ref.getReferenceKind().name() : null);
+        entity.setLine(ref.getLine());
+        entity.setColumn(ref.getColumn());
+        entity.setCandidates(ref.getCandidates() != null ? JsonTool.stringify(ref.getCandidates()) : null);
+        entity.setStatus("PENDING");
+        entity.setAttemptCount(0);
+        saveReplacingExisting(session, entity);
+    }
     // ====== Incremental Indexing Helpers ======
 
     static final int RESOLVE_QUERY_CHUNK = 500;

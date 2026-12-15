@@ -1,0 +1,157 @@
+# 34 nop-code 整索引导出 API（JSON / NDJSON）
+
+> Plan Status: active
+> Last Reviewed: 2026-12-15
+> Source: `ai-dev/design/nop-code/index-export-design.md`（两轮独立审查后定稿）
+> Related: `ai-dev/plans/nop-code/33-n10-model-extensions.md`（白名单 `*`/`**` 字段的前置）
+
+## Purpose
+
+把 `index-export-design.md` 定稿落地为 `NopCodeIndex__exportIndex` mutation：12 个实体集合、字段显式白名单、单 JSON 与 NDJSON split 两档、确定性输出、artifact 落盘。完成后任意索引的分析成果可整体带走并被外部消费者（图工具、AI 代理、离线分析）稳定依赖。
+
+## Current Baseline
+
+- 既有导出仅图拓扑：`exportGraph(indexId, format, communityView)`（`ICodeIndexService.java:122`）→ `GraphExporter`（GRAPHML/MERMAID/JSON）；另有 `exportGraphWiki`（`CodeGraphService.java:399`）。
+- 无整索引导出 API；`ProjectAnalyzer`/`ICodeIndexService` 无 bulk export/import。
+- 导出读取源现状：查询期走 `CodeRelationGraph`（受 50 万边缓存口径约束，`CodeCacheManager.java:46`）；本计划导出**直读 DAO**。
+- routes 以 `symbols[kind=ROUTE].extData` 持久化（`CodeIndexService.java:2112-2134`），无独立实体。
+- 白名单中的 `*`（isExported/isAsync/typeParameters）与 `**`（NopCodeCall.confidence）依赖计划 33；33 未完成前导出器按能力集裁剪这些字段。
+- GraphQL 归属惯例：索引级操作挂 `NopCodeIndex` 聚合根（`query-api-design.md`），鉴权 `NopCodeIndex:query`。
+
+## Goals
+
+- `NopCodeIndex__exportIndex(indexId, options)` mutation：默认单 JSON 返回字符串；`split=true` 写 artifact 目录 NDJSON + manifest。
+- 12 集合 × 字段白名单严格按 design §3.3（含 `‡` join 派生列：superTypeQualifiedName / annotationTypeQualifiedName / handlerQualifiedName）。
+- 确定性：同 indexId 无变更两次导出字节级一致（集合内稳定排序）。
+- 集合名参数校验：未知集合名报错并列出合法值。
+
+## Non-Goals
+
+- `importIndex` 导入回放（schema 兼容责任在本计划锁定，实现为 successor）。
+- CSV/Parquet 等其他格式。
+- 图拓扑导出（`exportGraph`）与 Wiki 导出的任何改动。
+
+## Scope
+
+### In Scope
+
+- `nop-code-api`：ExportOptions/ExportResultDTO/ExportStatsDTO
+- `nop-code-service`：`ICodeIndexExporter` 接口归 `service/graph/`、实现归 `service/impl/graph/`（与 GraphWikiExporter 同层）+ `NopCodeIndexBizModel` mutation + DAO 流式读取
+- `docs-for-ai/03-modules/nop-code.md`：导出契约章节
+
+### Out Of Scope
+
+- 前端/nop-code-web 展示
+- 语义边的 LLM 重提取（`includeSemanticEdges=false` 只是跳过导出）
+
+## Execution Plan
+
+### Phase 1 - 导出器核心（白名单序列化 + 单 JSON）
+
+Status: in progress
+Targets: `nop-code-api`、`nop-code-service/.../graph/`
+
+- Item Types: `Feature`
+
+- [ ] DTO：ExportOptions（collections/split/debug/includeSemanticEdges，均带默认值）+ ExportResultDTO（formatVersion=1/singleJson/artifactDir/stats）
+- [ ] `ICodeIndexExporter.exportIndex(indexId, options)`：DAO 流式遍历 12 集合，按 design §3.3 白名单逐字段映射；debug=true 才附 raw/modifiers/extData/sourceCode 等
+- [ ] `‡` join 派生：superTypeQualifiedName/annotationTypeQualifiedName/handlerQualifiedName 经 symbols 表解析，miss 输出 null（可空降级）
+- [ ] routes 派生集合：专用解析函数读 symbols[kind=ROUTE].extData（httpMethod/routePath/handlerSymbolId）
+- [ ] 白名单按能力集裁剪：计划 33 未落地的 `*`/`**` 字段不导出（不导恒 null 列）
+- [ ] 集合名校验：未知值抛 `NopException` + 错误码（错误消息英文，param 列出合法集合）
+- [ ] 稳定排序：symbols 按 qualifiedName、各边按 source,target,line（确定性前提）
+
+Exit Criteria:
+
+- [ ] 白名单单测：每集合至少 1 测试断言导出字段=白名单（无多余字段——反射断言 key 集合）
+- [ ] join 派生 miss → null 的降级测试
+- [ ] routes extData 解析测试（fixture 与 CodeIndexService 写入格式一致）
+- [ ] 未知集合名错误测试
+- [ ] nop-ib `check` 全绿；`ai-dev/logs/` 条目已更新
+
+### Phase 2 - GraphQL 暴露 + NDJSON split + artifact 落盘
+
+Status: in progress
+Targets: `nop-code-service/.../entity/NopCodeIndexBizModel.java`、artifact 写入
+
+- Item Types: `Feature`
+
+- [ ] `NopCodeIndex__exportIndex` mutation，鉴权 `NopCodeIndex:query`；`NopCodeIndexBizModel` 已注册于生成物 `_service.beans.xml`（**不得手改生成文件**）；新增 `ICodeIndexExporter` 实现类 bean 注册到手写的 `beans/app-service.beans.xml`（Nop IoC 显式 bean 定义）
+- [ ] split=true：manifest.json（元信息+stats+每集合文件名/行数）+ `<collection>.ndjson` 逐行流式写 artifact 目录（服务端配置根，绝不写 projectPath）
+- [ ] 大集合流式：DAO 遍历 + 逐行写，不全量驻留内存
+- [ ] 单 JSON 模式内存保护：结果超可配阈值（`@cfg`，默认如 256MB 序列化上限估算）时拒绝并抛 `NopException` + 错误码，提示改用 split 模式（不静默 OOM）
+- [ ] 确定性验证：同 indexId 连续两次导出 byte-equal 测试
+
+Exit Criteria:
+
+- [ ] 接线验证：BizModel mutation 运行时真实调到 exporter（端到端断言，非仅 bean 存在）
+- [ ] split 模式测试：manifest 行数与 ndjson 行数一致；文件名与 manifest 声明一致
+- [ ] 确定性 byte-equal 测试通过
+- [ ] artifact 目录不落 projectPath 的断言（配置校验或测试）
+- [ ] 内存保护阈值拒绝路径有测试（超阈值抛错含合法提示，非静默）
+- [ ] nop-ib `check` 全绿；`ai-dev/logs/` 条目已更新
+
+### Phase 3 - 端到端收口 + owner docs
+
+Status: planned
+Targets: `nop-code-service` 测试、`docs-for-ai/03-modules/nop-code.md`
+
+- Item Types: `Proof` + `Feature`
+
+- [ ] 端到端：对样例项目（nop-code 自测 fixture 或 nop-entropy 子集）indexDirectory → exportIndex（单 JSON + split 两模式）→ 消费者视角校验（symbols/calls/usages 可按 id/fileId join，无悬空 fileId）
+- [ ] 与计划 33 的联调：33 已落地时验证 `*`/`**` 字段出现在导出物中
+- [ ] `docs-for-ai/03-modules/nop-code.md` 新增导出契约节（集合/白名单/formatVersion/确定性约定）；`docs-for-ai/04-reference/source-anchors.md` 若有锚点变化同步
+- [ ] daily log 收口条目
+
+Exit Criteria:
+
+- [ ] 端到端测试绿（两模式）；join 完整性断言（无悬空引用）通过
+- [ ] docs 已更新且 `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
+- [ ] `ai-dev/logs/` 条目已更新
+
+## Closure Gates
+
+- [ ] 所有 Phase Exit Criteria 勾选完成
+- [ ] 白名单与 design §3.3 一致（closure audit 逐集合抽查）
+- [ ] 无 in-scope live defect 降级
+- [ ] owner docs 同步（Phase 3 项）
+- [ ] 独立子 agent closure audit 完成并记录证据
+- [ ] Anti-Hollow Check：mutation→exporter→DAO 链路运行时连通；无静默跳过
+- [ ] nop-ib `check` / `test`（nop-code 相关模块）退出码 0
+- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
+- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-code-service --severity high` 退出码 0
+
+## Deferred But Adjudicated
+
+### importIndex 导入回放
+
+- Classification: `out-of-scope improvement`
+- Why Not Blocking Closure: 导出契约（formatVersion）已锁定兼容责任，导入是独立消费方向，无当前调用方
+- Successor Required: `yes`
+- Successor Path: 首个真实导入用例出现时立 successor plan
+
+### 语义边导出的向量/嵌入元数据
+
+- Classification: `watch-only residual`
+- Why Not Blocking Closure: 当前语义边模型无嵌入列；待 nop-search 向量路径生产化后再评估
+- Successor Required: `no`
+
+## Non-Blocking Follow-ups
+
+- GraphExporter（nop-graph）JSON 格式与本导出的字段对齐评估
+
+## Closure
+
+Status Note: （关闭时填写）
+Completed:
+
+Closure Audit Evidence:
+- Reviewer / Agent:
+- Evidence:
+
+## Optional Sections
+
+## Risks And Rollback
+
+- 大索引导出内存峰值：流式写为默认路径，单 JSON 模式对超大索引可能 OOM——文档标注 split 推荐；回滚 = mutation 参数默认值保持 split=false 但记录风险
+- extData 解析格式漂移：routes 解析函数以 CodeIndexService 写入处为锚，格式变更必须同步该函数（测试双向锚定）

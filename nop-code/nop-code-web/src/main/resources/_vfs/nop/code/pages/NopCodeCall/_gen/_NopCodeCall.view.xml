@@ -47,6 +47,9 @@
 
                 <!--元数据-->
                 <col id="metadata" sortable="true"/>
+
+                <!--置信度-->
+                <col id="confidence" sortable="true"/>
             </cols>
         </grid>
         <grid id="pick-list" x:prototype="list" x:abstract="true"/>
@@ -60,6 +63,7 @@
  line[行号] column[列号]
  callType[调用类型] context[上下文]
  provenance[来源] metadata[元数据]
+ confidence[置信度] 
 </layout>
         </form>
         <form id="add" editMode="add" title="新增-方法调用" i18n-en:title="Add Method Call" x:prototype="edit"/>
@@ -70,6 +74,7 @@
  line[行号] column[列号]
  callType[调用类型] context[上下文]
  provenance[来源] metadata[元数据]
+ confidence[置信度] 
 </layout>
         </form>
         <form id="query" editMode="query" title="查询条件" i18n-en:title="Query Condition" x:abstract="true"/>

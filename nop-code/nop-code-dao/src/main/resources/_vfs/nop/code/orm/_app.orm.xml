@@ -56,10 +56,32 @@
             <option code="ANNOTATES" label="注解" value="70"/>
             <option code="IMPORTS" label="导入" value="80"/>
             <option code="OVERRIDES" label="重写" value="90"/>
-            <option code="TYPE_OF" label="类型引用" value="100"/>
+            <option code="TYPE_OF" label="变量类型" value="100"/>
             <option code="INSTANTIATES" label="实例化" value="110"/>
             <option code="TESTED_BY" label="被测试" value="120"/>
             <option code="REFERENCES" label="引用" value="130"/>
+            <option code="RETURNS" label="返回类型" value="140"/>
+            <option code="NAVIGATES" label="路由跳转" value="150"/>
+        </dict>
+        <dict label="未解析引用状态" name="code/unresolved_ref_status" valueType="string">
+            <description>未解析引用的重解析状态</description>
+            <option code="PENDING" label="待重解析" value="10"/>
+            <option code="RESOLVED" label="已解析" value="20"/>
+            <option code="DROPPED" label="已放弃" value="30"/>
+        </dict>
+        <dict label="数据流类型" name="code/dataflow_kind" valueType="string">
+            <description>过程内数据流边类型</description>
+            <option code="ASSIGN" label="赋值" value="10"/>
+            <option code="PARAMETER" label="参数传递" value="20"/>
+            <option code="RETURN" label="返回" value="30"/>
+            <option code="FIELD_ACCESS" label="字段访问" value="40"/>
+        </dict>
+        <dict label="定义点类型" name="code/def_site_kind" valueType="string">
+            <description>数据流定义点类别</description>
+            <option code="LITERAL" label="字面量" value="10"/>
+            <option code="PARAMETER" label="参数" value="20"/>
+            <option code="FIELD" label="字段" value="30"/>
+            <option code="LOCAL" label="局部变量" value="40"/>
         </dict>
         <dict label="索引状态" name="code/index_status" valueType="string">
             <description>索引状态</description>
@@ -88,6 +110,7 @@
             <description>类型继承关系</description>
             <option code="EXTENDS" label="继承" value="10"/>
             <option code="IMPLEMENTS" label="实现" value="20"/>
+            <option code="MIXIN" label="混入" value="30"/>
         </dict>
         <dict label="语义关系类型" name="code/semantic_relation_type" valueType="string">
             <description>符号间语义关系类型</description>
@@ -225,6 +248,18 @@
                         <on leftProp="id" rightProp="indexId"/>
                     </join>
                 </to-many>
+                <to-many cascadeDelete="true" displayName="未解析引用" name="unresolvedRefs"
+                         refEntityName="io.nop.code.dao.entity.NopCodeUnresolvedRef" refPropName="index">
+                    <join>
+                        <on leftProp="id" rightProp="indexId"/>
+                    </join>
+                </to-many>
+                <to-many cascadeDelete="true" displayName="数据流" name="dataFlows"
+                         refEntityName="io.nop.code.dao.entity.NopCodeDataFlow" refPropName="index">
+                    <join>
+                        <on leftProp="id" rightProp="indexId"/>
+                    </join>
+                </to-many>
             </relations>
             <unique-keys>
                 <unique-key columns="name" name="uk_nop_code_index_name"/>
@@ -279,6 +314,18 @@
                 </to-many>
                 <to-many displayName="调用" name="calls" refEntityName="io.nop.code.dao.entity.NopCodeCall"
                          refPropName="file">
+                    <join>
+                        <on leftProp="id" rightProp="fileId"/>
+                    </join>
+                </to-many>
+                <to-many displayName="未解析引用" name="unresolvedRefs"
+                         refEntityName="io.nop.code.dao.entity.NopCodeUnresolvedRef" refPropName="file" tagSet="">
+                    <join>
+                        <on leftProp="id" rightProp="fileId"/>
+                    </join>
+                </to-many>
+                <to-many displayName="数据流" name="dataFlows" refEntityName="io.nop.code.dao.entity.NopCodeDataFlow"
+                         refPropName="file" tagSet="">
                     <join>
                         <on leftProp="id" rightProp="fileId"/>
                     </join>
@@ -344,6 +391,12 @@
                         propId="25" stdDataType="string" stdSqlType="VARCHAR"/>
                 <column code="LANGUAGE" displayName="语言(反规范化)" domain="language" name="language" precision="20"
                         propId="26" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="IS_EXPORTED" displayName="是否导出" name="isExported" propId="27" stdDataType="boolean"
+                        stdSqlType="BOOLEAN"/>
+                <column code="IS_ASYNC" displayName="是否异步" name="isAsync" propId="28" stdDataType="boolean"
+                        stdSqlType="BOOLEAN"/>
+                <column code="TYPE_PARAMETERS" displayName="泛型参数" name="typeParameters" precision="500" propId="29"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
             </columns>
             <comment>
                 符号统一表。modifiers存储位掩码修饰符：
@@ -353,7 +406,7 @@
                 - 类/接口: {typeParameters:[], interfaces:[], innerClasses:[]}
                 - 枚举: {constants:[{name,line,documentation,annotations[]}], interfaces:[]}
                 - 注解类型: {attributes:[], isRepeatable, targets, retention}
-                - 方法: {parameters:[], exceptions:[], typeParameters:[], overrides:[]}
+                - 方法: {parameters:[], exceptions:[], typeParameters:[](迁移期遗留副本，一等问题见 typeParameters 列), overrides:[]}
                 - 构造器: {parameters:[], exceptions:[]}
                 - 字段: {defaultValue, annotations:[]}
             </comment>
@@ -482,6 +535,12 @@
                         <on leftProp="id" rightProp="annotationTypeId"/>
                     </join>
                 </to-many>
+                <to-many displayName="数据流" name="dataFlows" refEntityName="io.nop.code.dao.entity.NopCodeDataFlow"
+                         refPropName="enclosingSymbol" tagSet="">
+                    <join>
+                        <on leftProp="id" rightProp="enclosingSymbolId"/>
+                    </join>
+                </to-many>
             </relations>
         </entity>
         <entity className="io.nop.code.dao.entity.NopCodeUsage" displayName="符号引用"
@@ -583,6 +642,8 @@
                         stdDataType="string" stdSqlType="VARCHAR"/>
                 <column code="METADATA" displayName="元数据" domain="jsonContent" name="metadata" precision="4096"
                         propId="11" stdDataType="string" stdDomain="json" stdSqlType="VARCHAR" ui:control="textarea"/>
+                <column code="CONFIDENCE" displayName="置信度" name="confidence" precision="20" propId="12"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
             </columns>
             <comment>方法调用关系</comment>
             <indexes>
@@ -789,6 +850,138 @@
             </relations>
             <unique-keys>
                 <unique-key columns="indexId,dependencyKeyHash" name="uk_dependency_unique"/>
+            </unique-keys>
+        </entity>
+        <entity className="io.nop.code.dao.entity.NopCodeUnresolvedRef" displayName="未解析引用"
+                name="io.nop.code.dao.entity.NopCodeUnresolvedRef" registerShortName="true"
+                tableName="nop_code_unresolved_ref" i18n-en:displayName="Unresolved Reference" ext:icon="search-code">
+            <columns>
+                <column code="ID" displayName="ID" domain="codeId" mandatory="true" name="id" precision="36"
+                        primary="true" propId="1" stdDataType="string" stdSqlType="VARCHAR" tagSet="seq" ui:show="X"/>
+                <column code="INDEX_ID" displayName="索引ID" domain="codeId" mandatory="true" name="indexId"
+                        precision="36" propId="2" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="FROM_SYMBOL_ID" displayName="来源符号ID" domain="codeId" name="fromSymbolId" precision="36"
+                        propId="3" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="FILE_ID" displayName="文件ID" domain="codeId" mandatory="true" name="fileId" precision="36"
+                        propId="4" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="REFERENCE_NAME" displayName="引用名称" mandatory="true" name="referenceName" precision="500"
+                        propId="5" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="REFERENCE_KIND" displayName="引用类型" mandatory="true" name="referenceKind" precision="20"
+                        propId="6" stdDataType="string" stdSqlType="VARCHAR" ext:dict="code/reference_kind"/>
+                <column code="LINE" displayName="行号" domain="lineNumber" mandatory="true" name="line" propId="7"
+                        stdDataType="int" stdSqlType="INTEGER"/>
+                <column code="COLUMN" displayName="列号" domain="columnNumber" name="column" propId="8" stdDataType="int"
+                        stdSqlType="INTEGER"/>
+                <column code="CANDIDATES" displayName="候选列表" domain="jsonContent" name="candidates" precision="4096"
+                        propId="9" stdDataType="string" stdDomain="json" stdSqlType="VARCHAR" ui:control="textarea"/>
+                <column code="STATUS" displayName="状态" mandatory="true" name="status" precision="20" propId="10"
+                        stdDataType="string" stdSqlType="VARCHAR" ext:dict="code/unresolved_ref_status"/>
+                <column code="RESOLVED_TARGET_ID" displayName="解析目标ID" domain="codeId" name="resolvedTargetId"
+                        precision="36" propId="11" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="ATTEMPT_COUNT" displayName="重试次数" name="attemptCount" propId="12" stdDataType="int"
+                        stdSqlType="INTEGER"/>
+                <column code="LAST_ATTEMPT_AT" displayName="最后尝试时间" name="lastAttemptAt" propId="13"
+                        stdDataType="timestamp" stdSqlType="DATETIME"/>
+            </columns>
+            <comment>索引期解析失败的符号引用；重解析成功后补建对应 Usage/Call 边并置 RESOLVED，超限置 DROPPED 保留审计轨迹</comment>
+            <indexes>
+                <index name="ix_nop_code_unresolved_ref_index_status">
+                    <column name="indexId"/>
+                    <column name="status"/>
+                </index>
+                <index name="ix_nop_code_unresolved_ref_index_kind">
+                    <column name="indexId"/>
+                    <column name="referenceKind"/>
+                </index>
+                <index name="ix_nop_code_unresolved_ref_file_id">
+                    <column name="fileId"/>
+                </index>
+            </indexes>
+            <relations>
+                <to-one name="index" refDisplayName="未解析引用" refEntityName="io.nop.code.dao.entity.NopCodeIndex"
+                        refPropName="unresolvedRefs" tagSet="pub">
+                    <join>
+                        <on leftProp="indexId" rightProp="id"/>
+                    </join>
+                </to-one>
+                <to-one name="file" refDisplayName="未解析引用" refEntityName="io.nop.code.dao.entity.NopCodeFile"
+                        refPropName="unresolvedRefs" tagSet="pub">
+                    <join>
+                        <on leftProp="fileId" rightProp="id"/>
+                    </join>
+                </to-one>
+            </relations>
+            <unique-keys>
+                <unique-key columns="indexId,fileId,referenceKind,referenceName,line,column"
+                            name="uk_unresolved_ref_unique"/>
+            </unique-keys>
+        </entity>
+        <entity className="io.nop.code.dao.entity.NopCodeDataFlow" displayName="数据流"
+                name="io.nop.code.dao.entity.NopCodeDataFlow" registerShortName="true" tableName="nop_code_data_flow"
+                i18n-en:displayName="Data Flow" ext:icon="git-commit-horizontal">
+            <columns>
+                <column code="ID" displayName="ID" domain="codeId" mandatory="true" name="id" precision="36"
+                        primary="true" propId="1" stdDataType="string" stdSqlType="VARCHAR" tagSet="seq" ui:show="X"/>
+                <column code="INDEX_ID" displayName="索引ID" domain="codeId" mandatory="true" name="indexId"
+                        precision="36" propId="2" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="ENCLOSING_SYMBOL_ID" displayName="所在符号ID" domain="codeId" mandatory="true"
+                        name="enclosingSymbolId" precision="36" propId="3" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="FILE_ID" displayName="文件ID" domain="codeId" mandatory="true" name="fileId" precision="36"
+                        propId="4" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="VAR_NAME" displayName="变量名" mandatory="true" name="varName" precision="200" propId="5"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="DEF_SITE_KIND" displayName="定义点类型" name="defSiteKind" precision="20" propId="6"
+                        stdDataType="string" stdSqlType="VARCHAR" ext:dict="code/def_site_kind"/>
+                <column code="DEF_SYMBOL_ID" displayName="定义点符号ID" domain="codeId" name="defSymbolId" precision="36"
+                        propId="7" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="DEF_LINE" displayName="定义行" domain="lineNumber" name="defLine" propId="8"
+                        stdDataType="int" stdSqlType="INTEGER"/>
+                <column code="DEF_COLUMN" displayName="定义列" domain="columnNumber" name="defColumn" propId="9"
+                        stdDataType="int" stdSqlType="INTEGER"/>
+                <column code="USE_SYMBOL_ID" displayName="消费点符号ID" domain="codeId" name="useSymbolId" precision="36"
+                        propId="10" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="USE_LINE" displayName="消费行" domain="lineNumber" mandatory="true" name="useLine"
+                        propId="11" stdDataType="int" stdSqlType="INTEGER"/>
+                <column code="USE_COLUMN" displayName="消费列" domain="columnNumber" name="useColumn" propId="12"
+                        stdDataType="int" stdSqlType="INTEGER"/>
+                <column code="FLOW_KIND" displayName="流类型" mandatory="true" name="flowKind" precision="20" propId="13"
+                        stdDataType="string" stdSqlType="VARCHAR" ext:dict="code/dataflow_kind"/>
+                <column code="PROVENANCE" displayName="来源" name="provenance" precision="20" propId="14"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
+            </columns>
+            <comment>过程内（单方法体）定义-使用链；端点锚点为 varName+line/column，符号 ID 仅在 AST 节点解析到已索引符号时填充。过程间流由查询期沿调用边推导，不落库</comment>
+            <indexes>
+                <index name="ix_nop_code_data_flow_index_enclosing">
+                    <column name="indexId"/>
+                    <column name="enclosingSymbolId"/>
+                </index>
+                <index name="ix_nop_code_data_flow_file_id">
+                    <column name="fileId"/>
+                </index>
+            </indexes>
+            <relations>
+                <to-one name="index" refDisplayName="数据流" refEntityName="io.nop.code.dao.entity.NopCodeIndex"
+                        refPropName="dataFlows" tagSet="pub">
+                    <join>
+                        <on leftProp="indexId" rightProp="id"/>
+                    </join>
+                </to-one>
+                <to-one name="file" refDisplayName="数据流" refEntityName="io.nop.code.dao.entity.NopCodeFile"
+                        refPropName="dataFlows" tagSet="pub">
+                    <join>
+                        <on leftProp="fileId" rightProp="id"/>
+                    </join>
+                </to-one>
+                <to-one name="enclosingSymbol" refDisplayName="数据流" refEntityName="io.nop.code.dao.entity.NopCodeSymbol"
+                        refPropName="dataFlows" tagSet="pub">
+                    <join>
+                        <on leftProp="enclosingSymbolId" rightProp="id"/>
+                    </join>
+                </to-one>
+            </relations>
+            <unique-keys>
+                <unique-key columns="indexId,enclosingSymbolId,varName,flowKind,defLine,defColumn,useLine,useColumn"
+                            name="uk_data_flow_unique"/>
             </unique-keys>
         </entity>
         <entity className="io.nop.code.dao.entity.NopCodeFlow" displayName="执行流"

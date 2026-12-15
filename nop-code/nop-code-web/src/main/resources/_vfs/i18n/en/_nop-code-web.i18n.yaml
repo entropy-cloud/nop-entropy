@@ -8,6 +8,10 @@ site:
       displayName: Modify Method Call
     FNPT:NopCodeCall:query:
       displayName: Query Method Call
+    FNPT:NopCodeDataFlow:mutation:
+      displayName: Modify Data Flow
+    FNPT:NopCodeDataFlow:query:
+      displayName: Query Data Flow
     FNPT:NopCodeDependency:mutation:
       displayName: Modify File Dependency
     FNPT:NopCodeDependency:query:
@@ -48,6 +52,10 @@ site:
       displayName: Modify Symbols
     FNPT:NopCodeSymbol:query:
       displayName: Query Symbols
+    FNPT:NopCodeUnresolvedRef:mutation:
+      displayName: Modify Unresolved Reference
+    FNPT:NopCodeUnresolvedRef:query:
+      displayName: Query Unresolved Reference
     FNPT:NopCodeUsage:mutation:
       displayName: Modify Symbol Usage
     FNPT:NopCodeUsage:query:
@@ -64,6 +72,8 @@ site:
       displayName: Annotation Usage
     NopCodeCall-main:
       displayName: Method Call
+    NopCodeDataFlow-main:
+      displayName: Data Flow
     NopCodeDependency-main:
       displayName: File Dependency
     NopCodeFile-main:
@@ -84,6 +94,8 @@ site:
       displayName: Shard Ledger
     NopCodeSymbol-main:
       displayName: Symbol Search
+    NopCodeUnresolvedRef-main:
+      displayName: Unresolved Reference
     NopCodeUsage-main:
       displayName: Symbol Usage
     call-hierarchy-main:

@@ -124,6 +124,7 @@ public class TestNopCodeIndexIdempotencyInvariant extends JunitAutoTestCase {
             "getSymbolUsages", "getSymbolSourceCode", "showSymbolSource", "searchCode",
             "getTypeOutline", "batchGetTypeOutlines", "getTypeHierarchy", "getCallHierarchy",
             "findReferencedBy", "detectCommunities", "getGraphAnalysis", "getImpactAnalysis",
+            "exportIndex", "getUnresolvedRefs", "getDataFlows",
             "getCriticalNodes", "getKnowledgeGaps", "exportGraph", "diffGraph",
             "getDeps", "getReverseDeps", "findCycles", "getDepGraph",
             "detectFlows", "listFlows", "getFlow", "getAffectedFlows",

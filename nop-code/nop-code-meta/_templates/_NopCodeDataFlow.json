@@ -1,0 +1,23 @@
+{
+  "id": "",
+  "indexId": "",
+  "enclosingSymbolId": "",
+  "fileId": "",
+  "varName": "",
+  "defSiteKind": "",
+  "defSiteKind_label": "",
+  "defSymbolId": "",
+  "defLine": 0,
+  "defColumn": 0,
+  "useSymbolId": "",
+  "useLine": 0,
+  "useColumn": 0,
+  "flowKind": "",
+  "flowKind_label": "",
+  "provenance": "",
+  "index": null,
+  "file": null,
+  "file.filePath": "",
+  "enclosingSymbol": null,
+  "enclosingSymbol.name": ""
+}

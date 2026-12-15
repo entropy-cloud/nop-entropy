@@ -2,6 +2,7 @@ entity:
   label:
     NopCodeAnnotationUsage: 注解使用
     NopCodeCall: 方法调用
+    NopCodeDataFlow: 数据流
     NopCodeDependency: 文件依赖
     NopCodeFile: 代码文件
     NopCodeFlow: 执行流
@@ -12,6 +13,7 @@ entity:
     NopCodeSemanticEdge: 语义边
     NopCodeShardLedger: 分片构建登记
     NopCodeSymbol: 符号
+    NopCodeUnresolvedRef: 未解析引用
     NopCodeUsage: 符号引用
 prop:
   label:
@@ -40,6 +42,7 @@ prop:
       caller.name: null
       callerId: 调用方ID
       column: 列号
+      confidence: 置信度
       context: 上下文
       file: null
       file.filePath: null
@@ -51,6 +54,28 @@ prop:
       metadata: 元数据
       metadataComponent: null
       provenance: 来源
+    NopCodeDataFlow:
+      defColumn: 定义列
+      defLine: 定义行
+      defSiteKind: 定义点类型
+      defSiteKind_label: 定义点类型
+      defSymbolId: 定义点符号ID
+      enclosingSymbol: null
+      enclosingSymbol.name: null
+      enclosingSymbolId: 所在符号ID
+      file: null
+      file.filePath: null
+      fileId: 文件ID
+      flowKind: 流类型
+      flowKind_label: 流类型
+      id: ID
+      index: null
+      indexId: 索引ID
+      provenance: 来源
+      useColumn: 消费列
+      useLine: 消费行
+      useSymbolId: 消费点符号ID
+      varName: 变量名
     NopCodeDependency:
       dependencyKeyHash: 依赖键哈希
       id: 依赖ID
@@ -62,6 +87,7 @@ prop:
       targetFilePath: 目标文件路径
     NopCodeFile:
       calls: 调用
+      dataFlows: 数据流
       fileHash: 文件内容哈希
       filePath: 文件路径
       fileSize: 文件大小
@@ -76,6 +102,7 @@ prop:
       packageName: 包名
       sourceCode: 源代码
       symbols: 符号列表
+      unresolvedRefs: 未解析引用
       usages: 引用
     NopCodeFlow:
       createTime: 创建时间
@@ -135,6 +162,7 @@ prop:
       annotationUsages: 注解使用
       calls: 调用
       createTime: 创建时间
+      dataFlows: 数据流
       dependencies: 依赖列表
       fileCount: 文件数量
       files: 文件列表
@@ -151,6 +179,7 @@ prop:
       status_label: 状态
       symbolCount: 符号数量
       symbols: 符号列表
+      unresolvedRefs: 未解析引用
       updateTime: 更新时间
       usages: 引用
     NopCodeInheritance:
@@ -205,6 +234,7 @@ prop:
       callers: 调用
       children: 子符号
       column: 起始列
+      dataFlows: 数据流
       declaringSymbol: null
       declaringSymbol.name: null
       declaringSymbolId: 所属类型ID
@@ -225,6 +255,8 @@ prop:
       id: 符号ID
       index: null
       indexId: 索引ID
+      isAsync: 是否异步
+      isExported: 是否导出
       kind: 符号类型
       kind_label: 符号类型
       language: 语言(反规范化)
@@ -245,8 +277,29 @@ prop:
       subTypes: 子类型
       superClassName: 父类名
       superTypes: 父类型
+      typeParameters: 泛型参数
       usageCount: 使用次数
       usages: 引用
+    NopCodeUnresolvedRef:
+      attemptCount: 重试次数
+      candidates: 候选列表
+      candidatesComponent: null
+      column: 列号
+      file: null
+      file.filePath: null
+      fileId: 文件ID
+      fromSymbolId: 来源符号ID
+      id: ID
+      index: null
+      indexId: 索引ID
+      lastAttemptAt: 最后尝试时间
+      line: 行号
+      referenceKind: 引用类型
+      referenceKind_label: 引用类型
+      referenceName: 引用名称
+      resolvedTargetId: 解析目标ID
+      status: 状态
+      status_label: 状态
     NopCodeUsage:
       column: 列号
       context: 上下文

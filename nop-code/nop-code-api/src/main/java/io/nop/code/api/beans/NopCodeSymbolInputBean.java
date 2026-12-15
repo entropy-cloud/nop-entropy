@@ -376,4 +376,46 @@
         }
 
 
+        private Boolean _isExported;
+
+    
+        @PropMeta(propId=27)
+    
+        public Boolean getIsExported(){
+            return _isExported;
+        }
+
+        public void setIsExported(Boolean value){
+            this._isExported = value;
+        }
+
+
+        private Boolean _isAsync;
+
+    
+        @PropMeta(propId=28)
+    
+        public Boolean getIsAsync(){
+            return _isAsync;
+        }
+
+        public void setIsAsync(Boolean value){
+            this._isAsync = value;
+        }
+
+
+        private String _typeParameters;
+
+    
+        @PropMeta(propId=29)
+    
+        public String getTypeParameters(){
+            return _typeParameters;
+        }
+
+        public void setTypeParameters(String value){
+            this._typeParameters = value;
+        }
+
+
     }

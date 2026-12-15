@@ -50,6 +50,14 @@
         <property name="bizObjName" value="NopCodeSymbol"/>
     </bean>
 
+    <bean id="io.nop.code.service.entity.NopCodeUnresolvedRefBizModel" ioc:type="@bean:id" ioc:default="true"/>
+
+    <bean id="biz_NopCodeUnresolvedRef" class="io.nop.biz.proxy.BizProxyFactoryBean"
+          ioc:type="io.nop.code.biz.INopCodeUnresolvedRefBiz" ioc:force-lazy-property="true" lazy-init="true"
+          primary="true">
+        <property name="bizObjName" value="NopCodeUnresolvedRef"/>
+    </bean>
+
     <bean id="io.nop.code.service.entity.NopCodeUsageBizModel" ioc:type="@bean:id" ioc:default="true"/>
 
     <bean id="biz_NopCodeUsage" class="io.nop.biz.proxy.BizProxyFactoryBean" ioc:type="io.nop.code.biz.INopCodeUsageBiz"
@@ -78,6 +86,13 @@
           ioc:type="io.nop.code.biz.INopCodeAnnotationUsageBiz" ioc:force-lazy-property="true" lazy-init="true"
           primary="true">
         <property name="bizObjName" value="NopCodeAnnotationUsage"/>
+    </bean>
+
+    <bean id="io.nop.code.service.entity.NopCodeDataFlowBizModel" ioc:type="@bean:id" ioc:default="true"/>
+
+    <bean id="biz_NopCodeDataFlow" class="io.nop.biz.proxy.BizProxyFactoryBean"
+          ioc:type="io.nop.code.biz.INopCodeDataFlowBiz" ioc:force-lazy-property="true" lazy-init="true" primary="true">
+        <property name="bizObjName" value="NopCodeDataFlow"/>
     </bean>
 
     <bean id="io.nop.code.service.entity.NopCodeFlowBizModel" ioc:type="@bean:id" ioc:default="true"/>

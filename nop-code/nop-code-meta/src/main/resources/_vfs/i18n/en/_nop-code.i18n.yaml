@@ -2,6 +2,7 @@ entity:
   label:
     NopCodeAnnotationUsage: Annotation Usage
     NopCodeCall: Method Call
+    NopCodeDataFlow: Data Flow
     NopCodeDependency: File Dependency
     NopCodeFile: Code File
     NopCodeFlow: Execution Flow
@@ -12,6 +13,7 @@ entity:
     NopCodeSemanticEdge: Semantic Edge
     NopCodeShardLedger: Shard Ledger
     NopCodeSymbol: Symbol
+    NopCodeUnresolvedRef: Unresolved Reference
     NopCodeUsage: Symbol Usage
 prop:
   label:
@@ -43,6 +45,7 @@ prop:
       context: null
       provenance: null
       metadata: null
+      confidence: null
       index: null
       caller: null
       caller.name: null
@@ -51,6 +54,28 @@ prop:
       file: null
       file.filePath: null
       metadataComponent: null
+    NopCodeDataFlow:
+      id: null
+      indexId: null
+      enclosingSymbolId: null
+      fileId: null
+      varName: null
+      defSiteKind: null
+      defSiteKind_label: null
+      defSymbolId: null
+      defLine: null
+      defColumn: null
+      useSymbolId: null
+      useLine: null
+      useColumn: null
+      flowKind: null
+      flowKind_label: null
+      provenance: null
+      index: null
+      file: null
+      file.filePath: null
+      enclosingSymbol: null
+      enclosingSymbol.name: null
     NopCodeDependency:
       id: null
       indexId: null
@@ -76,6 +101,8 @@ prop:
       symbols: null
       usages: null
       calls: null
+      unresolvedRefs: null
+      dataFlows: null
       importsComponent: null
     NopCodeFlow:
       id: null
@@ -153,6 +180,8 @@ prop:
       inheritances: null
       annotationUsages: null
       semanticEdges: null
+      unresolvedRefs: null
+      dataFlows: null
     NopCodeInheritance:
       id: null
       indexId: null
@@ -227,6 +256,9 @@ prop:
       rawFieldType: null
       filePath: null
       language: null
+      isExported: null
+      isAsync: null
+      typeParameters: null
       index: null
       file: null
       file.filePath: null
@@ -246,7 +278,28 @@ prop:
       subTypes: null
       enclosingUsages: null
       annotationUsages: null
+      dataFlows: null
       extDataComponent: null
+    NopCodeUnresolvedRef:
+      id: null
+      indexId: null
+      fromSymbolId: null
+      fileId: null
+      referenceName: null
+      referenceKind: null
+      referenceKind_label: null
+      line: null
+      column: null
+      candidates: null
+      status: null
+      status_label: null
+      resolvedTargetId: null
+      attemptCount: null
+      lastAttemptAt: null
+      index: null
+      file: null
+      file.filePath: null
+      candidatesComponent: null
     NopCodeUsage:
       id: null
       indexId: null

@@ -19,5 +19,7 @@
   "calls": null,
   "inheritances": null,
   "annotationUsages": null,
-  "semanticEdges": null
+  "semanticEdges": null,
+  "unresolvedRefs": null,
+  "dataFlows": null
 }

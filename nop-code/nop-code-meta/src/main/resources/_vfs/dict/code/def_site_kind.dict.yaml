@@ -1,0 +1,23 @@
+# __XGEN_FORCE_OVERRIDE__
+label: 定义点类型
+locale: zh-CN
+valueType: string
+description: 数据流定义点类别
+options:
+
+  - label: 字面量
+    value: 10
+    description: 
+  
+  - label: 参数
+    value: 20
+    description: 
+  
+  - label: 字段
+    value: 30
+    description: 
+  
+  - label: 局部变量
+    value: 40
+    description: 
+  

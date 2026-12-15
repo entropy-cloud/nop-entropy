@@ -22,6 +22,9 @@ public class CodeFileAnalysisResult {
     private List<CodeAnnotationUsage> annotationUsages = new ArrayList<>();
     private List<CodeSemanticEdge> semanticEdges = new ArrayList<>();
     private List<CodeRouteInfo> routes = new ArrayList<>();
+    private List<CodeUnresolvedRef> unresolvedRefs = new ArrayList<>();
+    private List<CodeDataFlow> dataFlows = new ArrayList<>();
+    private List<CodeUsage> usages = new ArrayList<>();
 
     public String getFilePath() {
         return filePath;
@@ -117,5 +120,29 @@ public class CodeFileAnalysisResult {
 
     public void setRoutes(List<CodeRouteInfo> routes) {
         this.routes = routes != null ? routes : new ArrayList<>();
+    }
+
+    public List<CodeUnresolvedRef> getUnresolvedRefs() {
+        return unresolvedRefs;
+    }
+
+    public void setUnresolvedRefs(List<CodeUnresolvedRef> unresolvedRefs) {
+        this.unresolvedRefs = unresolvedRefs == null ? new ArrayList<>() : unresolvedRefs;
+    }
+
+    public List<CodeDataFlow> getDataFlows() {
+        return dataFlows;
+    }
+
+    public void setDataFlows(List<CodeDataFlow> dataFlows) {
+        this.dataFlows = dataFlows == null ? new ArrayList<>() : dataFlows;
+    }
+
+    public List<CodeUsage> getUsages() {
+        return usages;
+    }
+
+    public void setUsages(List<CodeUsage> usages) {
+        this.usages = usages == null ? new ArrayList<>() : usages;
     }
 }

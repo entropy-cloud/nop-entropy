@@ -65,8 +65,12 @@ public class _NopCodeCall extends DynamicOrmEntity{
     public static final String PROP_NAME_metadata = "metadata";
     public static final int PROP_ID_metadata = 11;
     
+    /* 置信度: CONFIDENCE VARCHAR */
+    public static final String PROP_NAME_confidence = "confidence";
+    public static final int PROP_ID_confidence = 12;
+    
 
-    private static int _PROP_ID_BOUND = 12;
+    private static int _PROP_ID_BOUND = 13;
 
     
     /* relation:  */
@@ -88,7 +92,7 @@ public class _NopCodeCall extends DynamicOrmEntity{
     protected static final List<String> PK_PROP_NAMES = Arrays.asList(PROP_NAME_id);
     protected static final int[] PK_PROP_IDS = new int[]{PROP_ID_id};
 
-    private static final String[] PROP_ID_TO_NAME = new String[12];
+    private static final String[] PROP_ID_TO_NAME = new String[13];
     private static final Map<String,Integer> PROP_NAME_TO_ID = new HashMap<>();
     static{
       
@@ -125,6 +129,9 @@ public class _NopCodeCall extends DynamicOrmEntity{
           PROP_ID_TO_NAME[PROP_ID_metadata] = PROP_NAME_metadata;
           PROP_NAME_TO_ID.put(PROP_NAME_metadata, PROP_ID_metadata);
       
+          PROP_ID_TO_NAME[PROP_ID_confidence] = PROP_NAME_confidence;
+          PROP_NAME_TO_ID.put(PROP_NAME_confidence, PROP_ID_confidence);
+      
     }
 
     
@@ -160,6 +167,9 @@ public class _NopCodeCall extends DynamicOrmEntity{
     
     /* 元数据: METADATA */
     private java.lang.String _metadata;
+    
+    /* 置信度: CONFIDENCE */
+    private java.lang.String _confidence;
     
 
     public _NopCodeCall(){
@@ -267,6 +277,9 @@ public class _NopCodeCall extends DynamicOrmEntity{
         
             case PROP_ID_metadata:
                return getMetadata();
+        
+            case PROP_ID_confidence:
+               return getConfidence();
         
            default:
               return super.orm_propValue(propId);
@@ -389,6 +402,16 @@ public class _NopCodeCall extends DynamicOrmEntity{
                break;
             }
         
+            case PROP_ID_confidence:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_confidence));
+               }
+               setConfidence(typedValue);
+               break;
+            }
+        
            default:
               super.orm_propValue(propId,value);
         }
@@ -471,6 +494,13 @@ public class _NopCodeCall extends DynamicOrmEntity{
             case PROP_ID_metadata:{
                onInitProp(propId);
                this._metadata = (java.lang.String)value;
+               
+               break;
+            }
+        
+            case PROP_ID_confidence:{
+               onInitProp(propId);
+               this._confidence = (java.lang.String)value;
                
                break;
             }
@@ -686,6 +716,25 @@ public class _NopCodeCall extends DynamicOrmEntity{
         if(onPropSet(PROP_ID_metadata,value)){
             this._metadata = value;
             internalClearRefs(PROP_ID_metadata);
+            
+        }
+    }
+    
+    /**
+     * 置信度: CONFIDENCE
+     */
+    public final java.lang.String getConfidence(){
+         onPropGet(PROP_ID_confidence);
+         return _confidence;
+    }
+
+    /**
+     * 置信度: CONFIDENCE
+     */
+    public final void setConfidence(java.lang.String value){
+        if(onPropSet(PROP_ID_confidence,value)){
+            this._confidence = value;
+            internalClearRefs(PROP_ID_confidence);
             
         }
     }

@@ -95,6 +95,15 @@
 
                 <!--语言(反规范化)-->
                 <col id="language" sortable="true"/>
+
+                <!--是否导出-->
+                <col id="isExported" sortable="true"/>
+
+                <!--是否异步-->
+                <col id="isAsync" sortable="true"/>
+
+                <!--泛型参数-->
+                <col id="typeParameters" sortable="true"/>
             </cols>
         </grid>
         <grid id="pick-list" x:prototype="list" x:abstract="true"/>
@@ -116,6 +125,8 @@
  fieldType[字段类型] extData[扩展数据]
  rawReturnType[原始返回类型] rawFieldType[原始字段类型]
  filePath[文件路径(反规范化)] language[语言(反规范化)]
+ isExported[是否导出] isAsync[是否异步]
+ typeParameters[泛型参数] 
 </layout>
         </form>
         <form id="add" editMode="add" title="新增-符号" i18n-en:title="Add Symbol" x:prototype="edit"/>
@@ -133,6 +144,8 @@
  fieldType[字段类型] extData[扩展数据]
  rawReturnType[原始返回类型] rawFieldType[原始字段类型]
  filePath[文件路径(反规范化)] language[语言(反规范化)]
+ isExported[是否导出] isAsync[是否异步]
+ typeParameters[泛型参数] 
 </layout>
         </form>
         <form id="query" editMode="query" title="查询条件" i18n-en:title="Query Condition" x:abstract="true"/>

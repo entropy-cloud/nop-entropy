@@ -121,8 +121,20 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
     public static final String PROP_NAME_language = "language";
     public static final int PROP_ID_language = 26;
     
+    /* 是否导出: IS_EXPORTED BOOLEAN */
+    public static final String PROP_NAME_isExported = "isExported";
+    public static final int PROP_ID_isExported = 27;
+    
+    /* 是否异步: IS_ASYNC BOOLEAN */
+    public static final String PROP_NAME_isAsync = "isAsync";
+    public static final int PROP_ID_isAsync = 28;
+    
+    /* 泛型参数: TYPE_PARAMETERS VARCHAR */
+    public static final String PROP_NAME_typeParameters = "typeParameters";
+    public static final int PROP_ID_typeParameters = 29;
+    
 
-    private static int _PROP_ID_BOUND = 27;
+    private static int _PROP_ID_BOUND = 30;
 
     
     /* relation:  */
@@ -173,6 +185,9 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
     /* relation: 注解使用 */
     public static final String PROP_NAME_annotationUsages = "annotationUsages";
     
+    /* relation: 数据流 */
+    public static final String PROP_NAME_dataFlows = "dataFlows";
+    
     /* component:  */
     public static final String PROP_NAME_extDataComponent = "extDataComponent";
     
@@ -180,7 +195,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
     protected static final List<String> PK_PROP_NAMES = Arrays.asList(PROP_NAME_id);
     protected static final int[] PK_PROP_IDS = new int[]{PROP_ID_id};
 
-    private static final String[] PROP_ID_TO_NAME = new String[27];
+    private static final String[] PROP_ID_TO_NAME = new String[30];
     private static final Map<String,Integer> PROP_NAME_TO_ID = new HashMap<>();
     static{
       
@@ -259,6 +274,15 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
           PROP_ID_TO_NAME[PROP_ID_language] = PROP_NAME_language;
           PROP_NAME_TO_ID.put(PROP_NAME_language, PROP_ID_language);
       
+          PROP_ID_TO_NAME[PROP_ID_isExported] = PROP_NAME_isExported;
+          PROP_NAME_TO_ID.put(PROP_NAME_isExported, PROP_ID_isExported);
+      
+          PROP_ID_TO_NAME[PROP_ID_isAsync] = PROP_NAME_isAsync;
+          PROP_NAME_TO_ID.put(PROP_NAME_isAsync, PROP_ID_isAsync);
+      
+          PROP_ID_TO_NAME[PROP_ID_typeParameters] = PROP_NAME_typeParameters;
+          PROP_NAME_TO_ID.put(PROP_NAME_typeParameters, PROP_ID_typeParameters);
+      
     }
 
     
@@ -336,6 +360,15 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
     
     /* 语言(反规范化): LANGUAGE */
     private java.lang.String _language;
+    
+    /* 是否导出: IS_EXPORTED */
+    private java.lang.Boolean _isExported;
+    
+    /* 是否异步: IS_ASYNC */
+    private java.lang.Boolean _isAsync;
+    
+    /* 泛型参数: TYPE_PARAMETERS */
+    private java.lang.String _typeParameters;
     
 
     public _NopCodeSymbol(){
@@ -485,6 +518,15 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         
             case PROP_ID_language:
                return getLanguage();
+        
+            case PROP_ID_isExported:
+               return getIsExported();
+        
+            case PROP_ID_isAsync:
+               return getIsAsync();
+        
+            case PROP_ID_typeParameters:
+               return getTypeParameters();
         
            default:
               return super.orm_propValue(propId);
@@ -747,6 +789,36 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
                break;
             }
         
+            case PROP_ID_isExported:{
+               java.lang.Boolean typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toBoolean(value,
+                       err-> newTypeConversionError(PROP_NAME_isExported));
+               }
+               setIsExported(typedValue);
+               break;
+            }
+        
+            case PROP_ID_isAsync:{
+               java.lang.Boolean typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toBoolean(value,
+                       err-> newTypeConversionError(PROP_NAME_isAsync));
+               }
+               setIsAsync(typedValue);
+               break;
+            }
+        
+            case PROP_ID_typeParameters:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_typeParameters));
+               }
+               setTypeParameters(typedValue);
+               break;
+            }
+        
            default:
               super.orm_propValue(propId,value);
         }
@@ -927,6 +999,27 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
             case PROP_ID_language:{
                onInitProp(propId);
                this._language = (java.lang.String)value;
+               
+               break;
+            }
+        
+            case PROP_ID_isExported:{
+               onInitProp(propId);
+               this._isExported = (java.lang.Boolean)value;
+               
+               break;
+            }
+        
+            case PROP_ID_isAsync:{
+               onInitProp(propId);
+               this._isAsync = (java.lang.Boolean)value;
+               
+               break;
+            }
+        
+            case PROP_ID_typeParameters:{
+               onInitProp(propId);
+               this._typeParameters = (java.lang.String)value;
                
                break;
             }
@@ -1413,6 +1506,63 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
     }
     
     /**
+     * 是否导出: IS_EXPORTED
+     */
+    public final java.lang.Boolean getIsExported(){
+         onPropGet(PROP_ID_isExported);
+         return _isExported;
+    }
+
+    /**
+     * 是否导出: IS_EXPORTED
+     */
+    public final void setIsExported(java.lang.Boolean value){
+        if(onPropSet(PROP_ID_isExported,value)){
+            this._isExported = value;
+            internalClearRefs(PROP_ID_isExported);
+            
+        }
+    }
+    
+    /**
+     * 是否异步: IS_ASYNC
+     */
+    public final java.lang.Boolean getIsAsync(){
+         onPropGet(PROP_ID_isAsync);
+         return _isAsync;
+    }
+
+    /**
+     * 是否异步: IS_ASYNC
+     */
+    public final void setIsAsync(java.lang.Boolean value){
+        if(onPropSet(PROP_ID_isAsync,value)){
+            this._isAsync = value;
+            internalClearRefs(PROP_ID_isAsync);
+            
+        }
+    }
+    
+    /**
+     * 泛型参数: TYPE_PARAMETERS
+     */
+    public final java.lang.String getTypeParameters(){
+         onPropGet(PROP_ID_typeParameters);
+         return _typeParameters;
+    }
+
+    /**
+     * 泛型参数: TYPE_PARAMETERS
+     */
+    public final void setTypeParameters(java.lang.String value){
+        if(onPropSet(PROP_ID_typeParameters,value)){
+            this._typeParameters = value;
+            internalClearRefs(PROP_ID_typeParameters);
+            
+        }
+    }
+    
+    /**
      * 
      */
     public final io.nop.code.dao.entity.NopCodeIndex getIndex(){
@@ -1622,6 +1772,16 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeAnnotationUsage> getAnnotationUsages(){
        return _annotationUsages;
+    }
+       
+    private final OrmEntitySet<io.nop.code.dao.entity.NopCodeDataFlow> _dataFlows = new OrmEntitySet<>(this, PROP_NAME_dataFlows,
+        io.nop.code.dao.entity.NopCodeDataFlow.PROP_NAME_enclosingSymbol, null,io.nop.code.dao.entity.NopCodeDataFlow.class);
+
+    /**
+     * 数据流。 refPropName: enclosingSymbol, keyProp: {rel.keyProp}
+     */
+    public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeDataFlow> getDataFlows(){
+       return _dataFlows;
     }
        
    private io.nop.orm.component.JsonOrmComponent _extDataComponent;

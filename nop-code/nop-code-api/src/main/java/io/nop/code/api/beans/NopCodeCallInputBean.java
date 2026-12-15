@@ -166,4 +166,18 @@
         }
 
 
+        private String _confidence;
+
+    
+        @PropMeta(propId=12)
+    
+        public String getConfidence(){
+            return _confidence;
+        }
+
+        public void setConfidence(String value){
+            this._confidence = value;
+        }
+
+
     }

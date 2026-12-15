@@ -16,5 +16,7 @@ public enum CodeUsageKind {
     TYPE_OF,
     INSTANTIATES,
     TESTED_BY,
-    REFERENCES
+    REFERENCES,
+    RETURNS,
+    NAVIGATES
 }
