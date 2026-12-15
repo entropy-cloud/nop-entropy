@@ -23,11 +23,6 @@
             </exclusions>
         </dependency>
 
-        <!--        <dependency>-->
-        <!--            <groupId>org.antlr</groupId>-->
-        <!--            <artifactId>antlr4-maven-plugin</artifactId>-->
-        <!--            <version>${antlr.plugin.version}</version>-->
-        <!--        </dependency>-->
     </dependencies>
 
 </project>

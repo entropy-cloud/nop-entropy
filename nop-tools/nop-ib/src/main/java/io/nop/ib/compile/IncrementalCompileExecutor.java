@@ -1028,7 +1028,11 @@ public final class IncrementalCompileExecutor {
             if (!Files.isRegularFile(pom))
                 return false;
             try {
-                String text = Files.readString(pom, StandardCharsets.UTF_8).toLowerCase();
+                // plan 35: strip XML comments first — a COMMENTED-OUT plugin
+                // declaration (e.g. nop-antlr4-tool) must not count as codegen
+                String text = Files.readString(pom, StandardCharsets.UTF_8)
+                        .replaceAll("<!--[\\s\\S]*?-->", " ")
+                        .toLowerCase();
                 return text.contains("generated-sources")
                         || text.contains("antlr4-maven-plugin")
                         || text.contains("jaxb2-maven-plugin")

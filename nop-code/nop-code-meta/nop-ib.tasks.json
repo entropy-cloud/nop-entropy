@@ -1,0 +1,50 @@
+[
+  {
+    "name": "meta-precompile",
+    "trigger": "before-compile",
+    "inputs": [
+      "precompile/*.xgen",
+      "_templates/**",
+      "../model/nop-code.orm.xml"
+    ],
+    "outputs": [
+      "src/main/resources/_vfs/nop/code/model/**",
+      "src/main/resources/_vfs/dict/**",
+      "src/main/resources/_vfs/i18n/**",
+      "src/main/java/**/_gen/**"
+    ],
+    "exec": {
+      "type": "java",
+      "mainClass": "io.nop.codegen.task.CodeGenTask",
+      "arguments": [
+        ".",
+        "precompile"
+      ],
+      "classpathScope": "test"
+    }
+  },
+  {
+    "name": "meta-crud-api",
+    "trigger": "before-compile",
+    "inputs": [
+      "postcompile/*.xgen",
+      "src/main/resources/_vfs/nop/code/orm/_app.orm.xml",
+      "../model/nop-code.orm.xml"
+    ],
+    "outputs": [
+      "../nop-code-api/src/main/java/**",
+      "../nop-code-service/src/main/java/**/_gen/**",
+      "src/main/resources/_vfs/nop/**",
+      "../nop-code-web/src/main/resources/_vfs/**"
+    ],
+    "exec": {
+      "type": "java",
+      "mainClass": "io.nop.codegen.task.CodeGenTask",
+      "arguments": [
+        ".",
+        "postcompile"
+      ],
+      "classpathScope": "test"
+    }
+  }
+]

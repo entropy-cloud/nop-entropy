@@ -454,12 +454,36 @@ public final class CompileCommand {
         // the whole build to Maven with the task failure as the explicit reason.
         io.nop.ib.tasks.TaskRunner taskRunner =
                 new io.nop.ib.tasks.TaskRunner(model, engine.getRepoRoot());
+        List<String> generatedOutputs = new ArrayList<>();
         int taskExit = runTriggerTasks(engine, model, plan.getCompileModules(),
-                "before-compile", taskRunner, feedback, onFallback, json, out, err);
+                "before-compile", taskRunner, generatedOutputs, feedback, onFallback, json, out, err);
         if (taskExit == TASK_FALLBACK_SUCCEEDED)
             return Commands.EXIT_OK;
         if (taskExit != Commands.EXIT_OK)
             return taskExit;
+        // plan 35: codegen tasks wrote generated sources into OTHER modules —
+        // feed them back as compile files and extend the compile scope with the
+        // downstream closure, so the fast path recompiles dao/api/service without
+        // a whole-build Maven fallback.
+        if (!generatedOutputs.isEmpty()) {
+            java.util.List<String> seeds = new ArrayList<>();
+            for (String repoRel : generatedOutputs) {
+                io.nop.ib.model.IbModule owner = model.moduleForPath(repoRel);
+                if (owner == null)
+                    continue;
+                seeds.add(owner.getArtifactId());
+                plan.getCompileFiles().computeIfAbsent(owner.getArtifactId(),
+                        k -> new ArrayList<>()).add(repoRel);
+            }
+            if (!seeds.isEmpty()) {
+                io.nop.ib.scope.ModuleGraph closureGraph = new io.nop.ib.scope.ModuleGraph(model);
+                for (String m : closureGraph.reverseClosure(seeds)) {
+                    if (!plan.getCompileModules().contains(m)) {
+                        plan.getCompileModules().add(m);
+                    }
+                }
+            }
+        }
 
         IncrementalCompileExecutor executor = new IncrementalCompileExecutor(
                 model, engine.getUnitStore(), !"fail".equals(onFallback),
@@ -509,7 +533,7 @@ public final class CompileCommand {
             return outcome.isFallbackRejected() ? Commands.EXIT_FALLBACK_REJECTED : Commands.EXIT_FAILED;
         }
         taskExit = runTriggerTasks(engine, model, plan.getCompileModules(),
-                "after-compile", taskRunner, feedback, onFallback, json, out, err);
+                "after-compile", taskRunner, new ArrayList<>(), feedback, onFallback, json, out, err);
         if (taskExit == TASK_FALLBACK_SUCCEEDED)
             return Commands.EXIT_OK;
         if (taskExit != Commands.EXIT_OK)
@@ -649,16 +673,33 @@ public final class CompileCommand {
      */
     private static int runTriggerTasks(IbEngine engine, IbModel model, List<String> moduleIds,
                                        String trigger, io.nop.ib.tasks.TaskRunner runner,
+                                       List<String> collectedOutputs,
                                        Map<String, Object> feedback, String onFallback, boolean json,
                                        PrintWriter out, PrintWriter err) {
         boolean any = false;
+        java.nio.file.Path repoRoot = java.nio.file.Path.of(model.getRepoRoot())
+                .toAbsolutePath().normalize();
         for (String moduleId : moduleIds) {
+            IbModule ownerModule = model.module(moduleId);
+            java.nio.file.Path ownerDir = repoRoot
+                    .resolve(ownerModule == null || ownerModule.getBasedir() == null ? ""
+                            : ownerModule.getBasedir())
+                    .toAbsolutePath().normalize();
             for (io.nop.ib.tasks.TaskConfig task : engine.tasksFor(moduleId)) {
                 if (!trigger.equals(task.trigger))
                     continue;
                 any = true;
                 IbModule module = model.module(moduleId);
-                io.nop.ib.tasks.TaskRunner.TaskResult result = runner.run(module, task);
+                io.nop.ib.tasks.TaskRunner.TaskRunOutcome outcome = runner.runWithOutputs(module, task);
+                io.nop.ib.tasks.TaskRunner.TaskResult result = outcome.result();
+                if (outcome.ok() && outcome.outputFiles() != null) {
+                    // outputs may live OUTSIDE the owner module ("../" globs) —
+                    // normalize to repo-relative before module mapping (plan 35)
+                    for (String rel : outcome.outputFiles()) {
+                        java.nio.file.Path abs = ownerDir.resolve(rel).toAbsolutePath().normalize();
+                        collectedOutputs.add(repoRoot.relativize(abs).toString().replace('\\', '/'));
+                    }
+                }
                 if (!result.ok()) {
                     err.println("task failed: " + result.reason()
                             + (result.stderrTail() != null ? "\n" + result.stderrTail() : ""));

@@ -1252,5 +1252,6 @@
                 <unique-key columns="indexId,shardId" name="uk_shard_ledger_unique"/>
             </unique-keys>
         </entity>
-    </entities>
+        <!-- plan35 e2e probe v7 -->
+</entities>
 </orm>

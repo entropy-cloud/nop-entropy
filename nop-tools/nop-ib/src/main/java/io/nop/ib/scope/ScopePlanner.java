@@ -61,6 +61,53 @@ public final class ScopePlanner {
         return false;
     }
 
+    /**
+     * plan 35: finds a module whose before-compile task input globs cover any
+     * GEN_OR_MODEL changed path of {@code moduleId} (paths may live outside the
+     * owner basedir — e.g. an aggregator's model dir). Returns the owner's
+     * artifactId, or null when no declared task covers the change.
+     */
+    private java.util.List<String> taskOwnersCovering(String moduleId, ModuleChanges changes) {
+        java.util.List<String> owners = new ArrayList<>();
+        if (taskLoader == null)
+            return owners;
+        List<String> modelPaths = changes.pathsOf(moduleId, ChangeClassifier.Kind.GEN_OR_MODEL);
+        if (modelPaths.isEmpty())
+            return owners;
+        io.nop.ib.tasks.TaskRunner runnerHelper = new io.nop.ib.tasks.TaskRunner(model, repoRoot());
+        Path repo = java.nio.file.Path.of(model.getRepoRoot()).toAbsolutePath().normalize();
+        for (IbModule owner : model.getModules()) {
+            java.nio.file.Path ownerDir = repo.resolve(owner.getBasedir() == null ? "" : owner.getBasedir())
+                    .normalize();
+            for (io.nop.ib.tasks.TaskConfig t : taskLoader.apply(owner.getArtifactId())) {
+                if (!"before-compile".equals(t.trigger))
+                    continue;
+                for (String changed : modelPaths) {
+                    java.nio.file.Path changedAbs = repo.resolve(changed).normalize();
+                    for (String glob : t.inputs) {
+                        java.nio.file.Path base;
+                        try {
+                            base = runnerHelper.walkBase(ownerDir, glob).toAbsolutePath().normalize();
+                        } catch (Exception e) {
+                            continue; // escaping glob: not a covering input
+                        }
+                        if (changedAbs.startsWith(base)) {
+                            if (!owners.contains(owner.getArtifactId())) {
+                                owners.add(owner.getArtifactId());
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        return owners;
+    }
+
+    private java.nio.file.Path repoRoot() {
+        return java.nio.file.Path.of(model.getRepoRoot());
+    }
+
     private boolean ownsDeclaredTasks(IbModule module) {
         if (taskLoader == null || module == null)
             return false;
@@ -163,12 +210,26 @@ public final class ScopePlanner {
             if (changes.hasAny(moduleId, ChangeClassifier.Kind.GEN_OR_MODEL)
                     && !"L0".equals(level)
                     && !ownsBeforeCompileTask(moduleId)) {
-                // L1 generated-product/model change, L2/L3 any model change -> Maven.
-                // wave 12 (design 08): a module that declares a before-compile task
-                // owns its generation — the change is handled by the task execution
-                // path in compile, NOT by a whole-build Maven fallback.
-                plan.setFallbackReason("fallback-maven module " + moduleId
-                        + ": xlang model/template change in " + level + " module (design 01 §七)");
+                // plan 35: a model file may live in an aggregator-less owner (e.g.
+                // nop-code/model/nop-code.orm.xml maps to the packaging-pom module)
+                // while the codegen task that consumes it is declared on another
+                // module. If some module's before-compile task INPUT covers the
+                // changed path, that module owns the generation — suppress the
+                // whole-build Maven fallback and seed the owner into the change set
+                // so its tasks run and the compile closure includes it.
+                java.util.List<String> coveringOwners = taskOwnersCovering(moduleId, changes);
+                if (!coveringOwners.isEmpty()) {
+                    // seed every covering owner so ALL their tasks run and the
+                    // compile closure includes their downstream generated modules
+                    changedModuleIds.addAll(coveringOwners);
+                } else {
+                    // L1 generated-product/model change, L2/L3 any model change -> Maven.
+                    // wave 12 (design 08): a module that declares a before-compile task
+                    // owns its generation — the change is handled by the task execution
+                    // path in compile, NOT by a whole-build Maven fallback.
+                    plan.setFallbackReason("fallback-maven module " + moduleId
+                            + ": xlang model/template change in " + level + " module (design 01 §七)");
+                }
             }
             if (changes.hasAny(moduleId, ChangeClassifier.Kind.MAIN_JAVA)) {
                 switch (level) {

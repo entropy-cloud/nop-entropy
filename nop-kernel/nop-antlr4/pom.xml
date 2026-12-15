@@ -44,24 +44,10 @@
 
     <build>
         <plugins>
-            <plugin>
-                <groupId>org.antlr</groupId>
-                <artifactId>antlr4-maven-plugin</artifactId>
-                <version>${antlr.plugin.version}</version>
-                <executions>
-                    <execution>
-                        <id>antlr</id>
-                        <configuration>
-                            <!--                <libDirectory>src/main/antlr4/imports/mysql/</libDirectory> -->
-                            <listener>true</listener>
-                            <visitor>true</visitor>
-                        </configuration>
-                        <goals>
-                            <goal>antlr4</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
+            <!-- antlr4-maven-plugin 已移除：模块树内无 src/main/antlr4 语法文件（.g4 仅存在于
+                 nop-antlr4-tool 的 test resources，其主解析器由 xgen 生成于 target/xgen）。
+                 保留空声明会让 nop-ib 的 moduleDeclaresCodegen 文本扫描误判
+                 "generated sources missing" 而每次整轮回退（plan 35）。 -->
         </plugins>
     </build>
 

@@ -1,0 +1,24 @@
+[
+  {
+    "name": "orm-render",
+    "trigger": "before-compile",
+    "inputs": [
+      "postcompile/gen-orm.xgen",
+      "../model/nop-code.orm.xml"
+    ],
+    "outputs": [
+      "../nop-code-dao/src/main/java/io/nop/code/dao/entity/**",
+      "../nop-code-dao/src/main/java/io/nop/code/biz/**",
+      "../nop-code-dao/src/main/resources/_vfs/nop/code/orm/_app.orm.xml"
+    ],
+    "exec": {
+      "type": "java",
+      "mainClass": "io.nop.codegen.task.CodeGenTask",
+      "arguments": [
+        ".",
+        "postcompile"
+      ],
+      "classpathScope": "test"
+    }
+  }
+]
