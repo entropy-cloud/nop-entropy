@@ -32,10 +32,12 @@ class TestTaskHookIntegration {
             import java.nio.file.Files;
             import java.nio.file.Path;
             public class GenHelper {
+                // plan 35: the generated artifact must be VALID Java; the
+                // compile-scope feedback feeds task outputs into javac.
                 public static void main(String[] args) throws Exception {
                     Path out = Path.of(args[0]);
                     Files.createDirectories(out.getParent());
-                    Files.writeString(out, "generated");
+                    Files.writeString(out, "public class Gen {}");
                 }
             }
             """;
@@ -256,8 +258,11 @@ class TestTaskHookIntegration {
         var compiler = ToolProvider.getSystemJavaCompiler();
         try (StandardJavaFileManager fm = compiler.getStandardFileManager(null, null, null)) {
             Iterable<? extends JavaFileObject> objs = fm.getJavaFileObjectsFromStrings(List.of(src.toString()));
-            var task = compiler.getTask(null, null, null, List.of("-d", classes.toString()), null, objs);
-            assertTrue(task.call(), "helper compiled");
+            var sw = new java.io.StringWriter();
+            var task = compiler.getTask(null, null, d -> sw.write(d + "\n"),
+                    List.of("-d", classes.toString()), null, objs);
+            boolean ok = task.call();
+            assertTrue(ok, "helper compiled; diagnostics:\n" + sw + "\nsource:\n" + HELPER);
         }
         helperClasses = classes;
     }

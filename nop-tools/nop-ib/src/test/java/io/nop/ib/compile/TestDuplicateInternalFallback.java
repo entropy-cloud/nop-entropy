@@ -51,7 +51,7 @@ class TestDuplicateInternalFallback {
         Files.writeString(test, "package example; public class Helper { public Consumer consumer; }");
         String cp = String.join(java.io.File.pathSeparator, outputs.stream().map(Path::toString).toList());
         assertEquals(0, compiler.run(null, null, null, "-cp", cp, "-d", testOut.toString(), test.toString()));
-        Files.writeString(repo.resolve("consumer/pom.xml"), "<project><!-- generated-sources --></project>");
+        Files.writeString(repo.resolve("consumer/pom.xml"), "<project><build><generated-sources/></build></project>");
 
         IbModel model = new IbModel();
         model.setRepoRoot(repo.toString());
@@ -124,7 +124,7 @@ class TestDuplicateInternalFallback {
         Path testClasses = repo.resolve("module/target/test-classes");
         for (Path dir : List.of(main.getParent(), test.getParent(), classes, testClasses))
             Files.createDirectories(dir);
-        Files.writeString(repo.resolve("module/pom.xml"), "<project><!-- generated-sources --></project>");
+        Files.writeString(repo.resolve("module/pom.xml"), "<project><build><generated-sources/></build></project>");
         Files.writeString(main, "package example; public class Source { public int value() { return 1; } }");
         Files.writeString(test, "package example; public class Helper { public int get(Source s) { return s.value(); } }");
         var compiler = ToolProvider.getSystemJavaCompiler();
@@ -189,7 +189,7 @@ class TestDuplicateInternalFallback {
         Path testClasses = repo.resolve("module/target/test-classes");
         for (Path dir : List.of(main.getParent(), test.getParent(), classes, testClasses))
             Files.createDirectories(dir);
-        Files.writeString(repo.resolve("module/pom.xml"), "<project><!-- generated-sources --></project>");
+        Files.writeString(repo.resolve("module/pom.xml"), "<project><build><generated-sources/></build></project>");
         Files.writeString(main, "package example; public class Source { }");
         Files.writeString(test, "package example; public class Helper { }");
         var javac = ToolProvider.getSystemJavaCompiler();

@@ -29,7 +29,7 @@ class TestInternalFallbackPolicy {
         Path output = repo.resolve("module/target/classes");
         Files.createDirectories(source.getParent());
         Files.createDirectories(output);
-        Files.writeString(repo.resolve("module/pom.xml"), "<project><!-- generated-sources --></project>");
+        Files.writeString(repo.resolve("module/pom.xml"), "<project><build><generated-sources/></build></project>");
         Files.writeString(source, "package example; public class Source { }");
         assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null,
                 "-d", output.toString(), source.toString()));

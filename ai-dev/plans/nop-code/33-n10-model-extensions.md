@@ -152,7 +152,7 @@ Exit Criteria:
 - Classification: `optimization candidate`
 - Why Not Blocking Closure: 两轮实施（tasks.json 产出 glob 与 gen-orm 实际写入路径不匹配 → 停滞 IB-FIX-6）证伪当前形态；Maven 回退链是既有且验证可用的 codegen 路径，功能不受影响——此钩子只是快路径优化
 - Successor Required: `yes`
-- Successor Path: 需先核对 nop-ib tasks.json 输出 glob 契约（参照 `ai-dev/design/nop-incremental-build/08-codegen-task-hooks-design.md` 的 inputs/outputs 语义与 gen-orm 实际产物清单），再立 successor
+- Successor Path: 已由 plan 35（`ai-dev/plans/nop-code/35-n10-orm-fastpath-codegen.md`）承接并实现——跨模块 glob、覆盖豁免、产出回灌已落地 nop-ib，ORM 变更零回退（e2e 证据见 plan 35 Closure）
 
 ### nop-ib 测试 worker reset 偶发失败（TestIndexNopEntropyProject 单例）
 

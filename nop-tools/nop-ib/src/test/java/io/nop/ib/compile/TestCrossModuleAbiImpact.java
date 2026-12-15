@@ -47,7 +47,7 @@ class TestCrossModuleAbiImpact {
             sources.add(source);
             outputs.add(output);
         }
-        Files.writeString(repo.resolve("middle/pom.xml"), "<project><!-- generated-sources --></project>");
+        Files.writeString(repo.resolve("middle/pom.xml"), "<project><build><generated-sources/></build></project>");
         IbModel model = new IbModel();
         model.setRepoRoot(repo.toString());
         model.setLocalRepo(repo.resolve("local-repo").toString());
@@ -122,7 +122,7 @@ class TestCrossModuleAbiImpact {
             sources.add(source);
             outputs.add(output);
         }
-        Files.writeString(repo.resolve("selected/pom.xml"), "<project><!-- generated-sources --></project>");
+        Files.writeString(repo.resolve("selected/pom.xml"), "<project><build><generated-sources/></build></project>");
         IbModel model = new IbModel();
         model.setRepoRoot(repo.toString());
         model.setLocalRepo(repo.resolve("local-repo").toString());
@@ -168,7 +168,7 @@ class TestCrossModuleAbiImpact {
     @Test
     void downstreamCompileReusesUpstreamMavenRebuild(@TempDir Path repo) throws Exception {
         Fixture f = new Fixture(repo);
-        Files.writeString(repo.resolve("upstream/pom.xml"), "<project><!-- generated-sources --></project>");
+        Files.writeString(repo.resolve("upstream/pom.xml"), "<project><build><generated-sources/></build></project>");
         Files.writeString(f.api, "package example; public class Api { public int value() { return 1; } public void added() { } }");
         boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
         Path marker = repo.resolve("maven-calls.txt");

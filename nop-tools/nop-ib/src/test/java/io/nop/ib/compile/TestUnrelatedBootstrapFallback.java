@@ -70,7 +70,7 @@ class TestUnrelatedBootstrapFallback {
         Path unrelated = repo.resolve("unrelated/src/main/java/example/Unrelated.java");
         Files.createDirectories(unrelated.getParent());
         Files.writeString(unrelated, "package example; public class Unrelated { }");
-        Files.writeString(repo.resolve("unrelated/pom.xml"), "<project><!-- generated-sources --></project>");
+        Files.writeString(repo.resolve("unrelated/pom.xml"), "<project><build><generated-sources/></build></project>");
         IbModel model = new IbModel();
         model.setRepoRoot(repo.toString());
         model.setLocalRepo(repo.resolve("local-repo").toString());

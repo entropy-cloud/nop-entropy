@@ -67,7 +67,7 @@ Exit Criteria:
 
 ### Phase 2 - 任务声明 + 重打包 + 端到端验证
 
-Status: completed（路由与任务执行已验证；编译范围收敛见 Phase 4）
+Status: completed
 Targets: `nop-code/nop-code-meta/nop-ib.tasks.json`、`nop-code/nop-code-codegen/nop-ib.tasks.json`、`~/nop-ib`
 
 - Item Types: `Feature` + `Proof`

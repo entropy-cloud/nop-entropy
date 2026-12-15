@@ -1,6 +1,8 @@
 package io.nop.ib.compile;
 
 import io.nop.ib.NopIbException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import io.nop.ib.index.ClassInfo;
 import io.nop.ib.index.UnitIndex;
 import io.nop.ib.index.UnitIndexer;
@@ -14,6 +16,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.concurrent.TimeUnit;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -38,6 +41,7 @@ import java.util.stream.Stream;
  * plan without a Maven fallback requirement.
  */
 public final class IncrementalCompileExecutor {
+    private static final Logger LOG = LoggerFactory.getLogger(IncrementalCompileExecutor.class);
     private final IbModel model;
     private final UnitIndexStore unitStore;
     private final boolean allowMavenFallback;
@@ -1131,18 +1135,24 @@ public final class IncrementalCompileExecutor {
         if (m.getOutputDir() == null)
             return true;
         Path out = model.resolve(m.getOutputDir()).toPath();
-        if (!Files.isDirectory(out))
+        if (!Files.isDirectory(out)) {
+            LOG.info("nop.ib.products-stale:module={}, cause=output-dir-missing", m.getArtifactId());
             return false;
+        }
         if (m.getSourceDir() == null)
             return true; // no sources: dir existence is the whole contract
         Path srcRoot = model.resolve(m.getSourceDir()).toPath();
         if (!Files.isDirectory(srcRoot))
             return true;
         UnitIndex idx = loadIndex(m.getArtifactId());
-        if (idx == null)
+        if (idx == null) {
+            LOG.info("nop.ib.products-stale:module={}, cause=index-null", m.getArtifactId());
             return false;
+        }
         Path basedir = model.resolve(m.getBasedir() == null ? "" : m.getBasedir()).toPath();
+        Path outAbs = out.toAbsolutePath().normalize();
         try (Stream<Path> stream = Files.walk(srcRoot)) {
+            List<String> uncovered = new ArrayList<>(5);
             for (Path f : stream.filter(p -> p.toString().endsWith(".java")).toList()) {
                 String rel = basedir.toAbsolutePath().normalize()
                         .relativize(f.toAbsolutePath().normalize()).toString()
@@ -1153,8 +1163,30 @@ public final class IncrementalCompileExecutor {
                 if (keepsGenOutOfFastPath(m)
                         && (rel.contains("/_gen/") || rel.startsWith("_gen/")))
                     continue;
-                if (idx.classesOfSource(rel).isEmpty())
-                    return false;
+                if (idx.classesOfSource(rel).isEmpty()) {
+                    // plan 35: a fully inert source (e.g. entirely commented out,
+                    // like nop-xlang ConditionalExpression.java) produces no class
+                    // and never did — its absence from the index is not staleness
+                    // evidence. Drift probe at the PACKAGE path derived from the
+                    // source relative path (src-root segment stripped, .java ->
+                    // .class): a product there means the source DOES compile to a
+                    // class the index missed — real drift, keep stale. No product
+                    // at the package path means javac never emitted anything from
+                    // this source (inert) — skip.
+                    String relSrc = srcRoot.toAbsolutePath().normalize()
+                            .relativize(f.toAbsolutePath().normalize()).toString()
+                            .replace(File.separatorChar, '/');
+                    Path expected = expectedProductForSource(relSrc, srcRoot, outAbs);
+                    if (!Files.exists(expected))
+                        continue;
+                    if (uncovered.size() < 5)
+                        uncovered.add(rel);
+                }
+            }
+            if (!uncovered.isEmpty()) {
+                LOG.info("nop.ib.products-stale:module={}, uncoveredSources={}",
+                        m.getArtifactId(), uncovered);
+                return false;
             }
         } catch (IOException e) {
             return false; // unreadable tree: fail safe, rebuild
@@ -1165,8 +1197,11 @@ public final class IncrementalCompileExecutor {
         List<Path> genRoots = generatedSourceRoots(m);
         if (!genRoots.isEmpty()) {
             for (Path genJava : generatedJavaFiles(genRoots)) {
-                if (!generatedProductPresent(m, genJava))
+                if (!generatedProductPresent(m, genJava)) {
+                    LOG.info("nop.ib.products-stale:module={}, cause=generated-product-missing, gen={}",
+                            m.getArtifactId(), genJava);
                     return false;
+                }
             }
         } else if (moduleDeclaresCodegen(m)) {
             return false; // codegen declared but no generated sources on disk
@@ -1255,6 +1290,25 @@ public final class IncrementalCompileExecutor {
             diagnostics.put(id + " #sweep-failed", diags);
         }
         return outcome.isSuccess();
+    }
+
+    /**
+     * plan 35: expected compiled product path for a source file — source-root
+     * segment stripped from the basedir-relative path, .java replaced by .class,
+     * resolved under the module output dir. Null when the rel path does not live
+     * under the known source root (caller decides).
+     */
+    static Path expectedProductForSource(String rel, Path srcRoot, Path outputDir) {
+        Path srcRootAbs = srcRoot.toAbsolutePath().normalize();
+        Path srcAbs = srcRootAbs.resolve(rel);
+        if (!srcAbs.normalize().startsWith(srcRootAbs))
+            return null;
+        String pkgRel = srcRootAbs.relativize(srcAbs.normalize()).toString()
+                .replace(File.separatorChar, '/');
+        if (!pkgRel.endsWith(".java"))
+            return null;
+        String cls = pkgRel.substring(0, pkgRel.length() - ".java".length()) + ".class";
+        return outputDir.toAbsolutePath().normalize().resolve(cls);
     }
 
     /** Maven -am also rebuilds reactor prerequisites, not only the selected module. */

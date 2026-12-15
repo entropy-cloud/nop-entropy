@@ -80,3 +80,11 @@ runTasks(module, trigger, ctx):
 - **05 引擎设计**：L1 分级与回退矩阵的扩展面——任务声明是 L1 判定的声明式来源（IB-T5），`_gen` 排除通道复用不变；classpath 物化器复用（IB-T2）。
 - **07 服务模式**：任务执行发生在 per-project lane 内的 job 路径中，并发模型零改动。
 - **roadmap 硬约束**：零假绿（IB-T6）、不替换构建系统（任务失败回退 Maven）、模块边界（不内嵌 XLang）全部继续成立。
+
+## 六、实现增补（plan 35，2026-12-15 落地口径）
+
+- **跨模块 glob**：inputs/outputs 允许 `../` 前缀指向兄弟模块——展开基目录 = glob 常量前缀（无通配符段）相对 owner basedir 解析，**必须落在 repo root 内**（逃逸显式拒绝）；指纹展开与 planner 覆盖判定共用同一 walkBase 语义（`TaskRunner.walkBase`，planner 侧实例化 TaskRunner 复用）。
+- **任务覆盖豁免的归属扩展**：GEN_OR_MODEL 变更归属模块 M 自身无 before-compile 任务时（典型：模型文件在 packaging-pom 聚合模块，如 `nop-code/model/nop-code.orm.xml` → `nop-code`），扫全部模块的 before-compile 任务——**变更路径落在任务输入的 walkBase 基目录内即视为覆盖**——豁免整体回退，并把全部覆盖 owner 并入变更集（种子进 reverseClosure）。
+- **产出回灌编译范围**：before-compile 任务成功后，输出文件（owner 相对路径归一化为 repo 相对路径后）按 `moduleForPath` 映射归属模块，写入 plan.compileFiles，并以 `ModuleGraph.reverseClosure(ownerModules)` 扩展 compileModules——生成源在快路径内重编译，无需整体回退。
+- **freshness 惰性源语义**：`computeProductsFresh` 的「每源必有已索引类」检查对**全惰性源**（整个文件被注释、历史上一致无产物——判定代理：输出目录无同名 .class）豁免；「index 判零类而包路径上存在同名 .class 产物」仍判 stale（真实漂移；探针=源根剥离后的包路径精确探测，非输出根同名匹配）。未覆盖源（前 5 个）以 `nop.ib.products-stale` INFO 可观测。
+- **moduleDeclaresCodegen 文本扫描**：pom 文本先剥离 XML 注释再匹配——被注释掉的插件声明（如 nop-antlr4-tool）不构成 codegen 事实。
