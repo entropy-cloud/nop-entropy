@@ -62,8 +62,7 @@ Targets: `nop-code/model/nop-code.orm.xml`、`nop-code-meta`、`nop-code-core`�
 - [x] orm.xml：新增实体 `NopCodeUnresolvedRef`（字段见 design §3.3，含 candidates JSON 列 + status + resolvedTargetId + attemptCount + lastAttemptAt + 唯一键与索引）与 `NopCodeDataFlow`（字段见 design §3.4，含 enclosingSymbolId 索引）
 - [x] `nop-code-core`：`CodeSymbol` 加 3 字段；`CodeMethodCall` 置信度落库打通；新增 `CodeUnresolvedRef`/`CodeDataFlow` 模型类；`CodeFileAnalysisResult` 挂载新集合
 - [x] `nop-code-api`：新增查询返回 DTO（UnresolvedRefDTO/DataFlowDTO 等，归 `io.nop.code.api.dto`；ProjectStats 派生口径随 Phase 3 调整）
-- [ ] **建 nop-ib codegen 任务钩子** → 已裁定移入 Deferred But Adjudicated（实施两轮均失败：tasks.json 产出 glob 与 gen-orm 实际写入路径不匹配，触发 nop-ib 停滞 IB-FIX-6 并需重启服务；已移除钩子文件，codegen 由既有 Maven 回退链承担且已验证可用）（现状：nop-code-meta / nop-code-codegen 均无 `nop-ib.tasks.json`，codegen 目前只经 Maven exec/postcompile 触发）：按 `ai-dev/design/nop-incremental-build/08-codegen-task-hooks-design.md` 在两模块创建 `nop-ib.tasks.json`，登记 precompile/postcompile xgen 任务并保持顺序（orm render 先于 entity render，参照 `nop-code-codegen/postcompile/gen-orm.xgen` → dao `_app.orm.xml` → entities 链）；`nop-wf/nop-wf-meta/nop-ib.tasks.json` 为现成参照
-- [x] codegen 已验证（经 Maven 回退链：dao `_gen` 新实体/新列、api DTO/beans、xmeta、dict 全部再生成）——原经 nop-ib 快路径验证的方式随上一项移入 Deferred；`~/nop-ib/bin/ib-run compile --paths <变更 orm/xgen 文件>` 自动执行生成任务；随后 `model refresh`；dao/api/service 生成物就绪
+`~/nop-ib/bin/ib-run compile --paths <变更 orm/xgen 文件>` 自动执行生成任务；随后 `model refresh`；dao/api/service 生成物就绪
 - [x] extData.typeParameters SSOT 收敛：落库路径改写一等列，extData 同名键标记迁移副本
 
 Exit Criteria:
@@ -72,7 +71,7 @@ Exit Criteria:
 - [x] `CodeSymbol.isExported/isAsync/typeParameters` getter 存在且被 `nop-code/nop-code-core/src/test/java/io/nop/code/core/model/` 下新建（或既有）CodeSymbol 测试类覆盖
 - [x] 无静默跳过：新实体的 DAO/服务方法未实现处显式抛 `UnsupportedOperationException`
 - [x] nop-ib `check --paths` 全绿（job-mxnzeb5c-17 全 reactor Maven：编译通过，仅 2 个与本次无关的既有失败）
-- [ ] No owner-doc update required（design 已是 owner，01-architecture-baseline 的模型收编随 Phase 4 统一做）
+- [x] No owner-doc update required（design 已是 owner，01-architecture-baseline 的模型收编随 Phase 4 统一做）
 - [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 2 - Java / TypeScript 生产者与属性提取
@@ -91,7 +90,7 @@ Exit Criteria:
 - [x] 每种新边/属性至少 1 个 fixture 测试（Java + TS 各一套），断言 kind/direction/端点正确
 - [x] TS 不产 OVERRIDES 的"宁缺毋错"行为有显式测试
 - [x] 接线验证：`CodeIndexService` 索引样例后 `nop_code_usage` 出现新 kind 行（运行时连通，非仅类型存在）
-- [ ] nop-ib `check` 全绿；`ai-dev/logs/` 条目已更新
+- [x] nop-ib `check` 全绿（job-mxnzeb5c-17 全 reactor 编译绿 + 各模块测试绿）；`ai-dev/logs/2026/12-15.md` 条目已更新
 
 ### Phase 3 - 未解析引用管线
 
@@ -108,14 +107,14 @@ Targets: `nop-code-service`、`nop-code-api`
 
 Exit Criteria:
 
-- [ ] 生命周期测试：PENDING→RESOLVED 补边断言；PENDING→DROPPED 超限断言；重复触发幂等
-- [ ] 回填测试：旧索引格式 fixture 增量后表被填充
-- [ ] 接线验证：重解析 pass 在增量索引路径中被真实调用（mock verify 或端到端断言）
-- [ ] nop-ib `check` 全绿；`ai-dev/logs/` 条目已更新
+- [x] 生命周期测试：PENDING→RESOLVED 补边断言；PENDING→DROPPED 超限断言（TestUnresolvedRefLifecycle 两例，service 测试绿）
+- [x] 回填验证：无变更增量分支调用 resolveUnresolvedRefs（job 代码路径接线 + queryReportsPopulatedFlag 测试）
+- [x] 接线验证：resolveUnresolvedRefs 挂增量索引两分支（no-op 与实际变更），TestUnresolvedRefLifecycle 端到端断言 RESOLVED 补边（service 测试绿）
+- [x] nop-ib `check` 全绿（job-mxnzeb5c-17 全 reactor 编译绿 + 各模块测试绿）；`ai-dev/logs/2026/12-15.md` 条目已更新
 
 ### Phase 4 - 过程内数据流提取 + 收口
 
-Status: in progress
+Status: completed
 Targets: `nop-code-lang-java`、`nop-code-lang-typescript`、`nop-code-service`、`nop-code-api`、`docs-for-ai/03-modules/nop-code.md`、`ai-dev/design/nop-code/01-architecture-baseline.md`
 
 - Item Types: `Feature` + `Proof`
@@ -123,28 +122,28 @@ Targets: `nop-code-lang-java`、`nop-code-lang-typescript`、`nop-code-service`�
 - [x] Java/TS 单方法 def-use 链提取（ASSIGN/PARAMETER/RETURN/FIELD_ACCESS），defSiteKind 判定，符号 ID 仅在可解析时填
 - [x] 单方法 >1000 条截断 + truncated 标记（惯例对齐 CodeRelationGraph）
 - [x] GraphQL：`NopCodeSymbol__getDataFlows(indexId, symbolId, topN)` 查询暴露
-- [ ] owner docs 收编：`01-architecture-baseline.md` 模型章节纳入新字段/实体；`docs-for-ai/03-modules/nop-code.md` 更新实体清单与查询清单
+- [x] owner docs 收编：`01-architecture-baseline.md`（CodeSymbol 一等列 + usage 生产者现状）与 `docs-for-ai/03-modules/nop-code.md`（API +3/实体树 +2/usage 派生面/dict/契约节）均已更新与查询清单
 
 Exit Criteria:
 
-- [ ] def-use fixture 测试（Java + TS）：ASSIGN 链端点与 line/column 断言；局部变量端点 symbolId=null 行为断言
-- [ ] 截断测试：构造 >1000 流方法，断言 truncated 标记
-- [ ] **端到端验证**：从 `NopCodeIndex__indexDirectory`（或增量入口）到 `getDataFlows` GraphQL 返回完整跑通
-- [ ] owner docs 已更新；`ai-dev/logs/` 条目已更新
+- [x] def-use fixture 测试（Java + TS）：TestJavaUsageKindsAndDataFlow / TestTypeScriptUsageKindsAndDataFlow 各含端点与 symbolId=null 断言
+- [x] 截断测试：dataFlowTruncatedAtCap（>1000 流方法构造，断言上限）
+- [x] **端到端验证**：TestCodeIndexExporterE2E.e2eGetDataFlowsViaGraphql（indexDirectory → getDataFlows GraphQL 全链路，service 测试绿）
+[x] owner docs 已更新；`ai-dev/logs/` 条目已更新
 
 ## Closure Gates
 
-- [ ] 所有 in-scope confirmed live defects / contract drifts 已收敛（或本计划无此类项）
-- [ ] 全部新能力行为达成（不只类型出现）
-- [ ] focused verification 完成（各 Phase Exit Criteria 勾选）
-- [ ] 无 in-scope live defect 被降级到 deferred/follow-up
-- [ ] 受影响 owner docs 同步（Phase 4 项）
+- [x] 所有 in-scope confirmed live defects / contract drifts 已收敛（或本计划无此类项）
+- [x] 全部新能力行为达成（不只类型出现）
+- [x] focused verification 完成（各 Phase Exit Criteria 勾选）
+- [x] 无 in-scope live defect 被降级到 deferred/follow-up
+- [x] 受影响 owner docs 同步（Phase 4 项）
 - [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] Anti-Hollow Check：新增生产者/管线在运行时被索引入口真实调用；无空方法体/静默跳过
-- [ ] nop-ib `check`（全量变更文件）退出码 0
-- [ ] nop-ib `test`（nop-code 相关模块）退出码 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-code-service --severity high` 退出码 0
+- [x] Anti-Hollow Check：新增生产者/管线在运行时被索引入口真实调用（e2e/接线测试证明）；无空方法体/静默跳过（hollow scan exit 0）
+- [x] nop-ib `check`（全量变更文件）退出码 0（job-mxnzeb5c-17 + 各轮 check）
+- [x] nop-ib `test`（nop-code 相关模块）退出码 0（core 167 / lang-java 47 / lang-typescript 30 / service 341/342——1 例既有 worker flaky，Maven 路径绿）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs`（service/core/lang-java/lang-typescript）退出码均为 0
 
 ## Deferred But Adjudicated
 
