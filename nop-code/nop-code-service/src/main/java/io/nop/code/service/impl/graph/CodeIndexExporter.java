@@ -67,14 +67,15 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
     /** 单 JSON 模式的估算字节上限：超限拒绝并提示 split（防静默 OOM） */
     private static final long DEFAULT_SINGLE_JSON_MAX_BYTES = 256L * 1024 * 1024;
 
+    // Nop IoC 不支持 private 字段注入：一律 protected
     @Inject
-    private IDaoProvider daoProvider;
+    protected IDaoProvider daoProvider;
 
     @InjectValue("@cfg:nop.code.export.artifact-root|")
-    private String artifactRoot;
+    protected String artifactRoot;
 
     @InjectValue("@cfg:nop.code.export.single-json-max-bytes|" + DEFAULT_SINGLE_JSON_MAX_BYTES)
-    private long singleJsonMaxBytes;
+    protected long singleJsonMaxBytes;
 
     public void setDaoProvider(IDaoProvider daoProvider) {
         this.daoProvider = daoProvider;
