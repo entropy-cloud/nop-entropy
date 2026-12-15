@@ -217,4 +217,28 @@ public class TestCodeIndexExporterE2E extends JunitAutoTestCase {
         // exporter 以 ioc:default 注册；@Inject 拿到的即该实例
         return (io.nop.code.service.impl.graph.CodeIndexExporter) exporter;
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void e2eGetDataFlowsViaGraphql() {
+        String indexId = "exp-df";
+        indexTestProject(indexId);
+        // 端到端：indexDirectory 落库后，GraphQL 查询过程内数据流（fixture 含局部变量赋值链）
+        // 用导出物取 METHOD 符号
+        ExportResultDTO result = exporter.exportIndex(indexId, options("symbols"));
+        Map<String, Object> root = parse(result.getSingleJson());
+        List<Map<String, Object>> symbols = (List<Map<String, Object>>) root.get("symbols");
+        boolean queried = false;
+        for (Map<String, Object> sym : symbols) {
+            if (!"METHOD".equals(sym.get("kind"))) continue;
+            Map<String, Object> dq = new HashMap<>();
+            dq.put("indexId", indexId);
+            dq.put("symbolId", sym.get("id"));
+            ApiResponse<?> resp = rpc("NopCodeSymbol__getDataFlows", GraphQLOperationType.query, dq);
+            assertTrue(resp.isOk(), "getDataFlows should succeed: " + resp.getMsg());
+            queried = true;
+            break;
+        }
+        assertTrue(queried, "at least one METHOD symbol should exist in fixture");
+    }
 }

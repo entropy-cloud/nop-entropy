@@ -3,6 +3,7 @@ package io.nop.treesitter.bench;
 import io.nop.treesitter.TSParser;
 import io.nop.treesitter.language.Language;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.options.Options;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
@@ -17,7 +18,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class TreeSitterBenchmarkSmokeTest {
 
+    // bench 默认不进 CI/常规测试轮（JMH 生成桩仅在 -Pbench 下存在，BenchmarkList 缺失会 ERROR）；
+    // 显式跑基准：mvn test -Pbench -Dbench.mode=true -pl nop-treesitter
     @Test
+    @EnabledIfSystemProperty(named = "bench.mode", matches = "true")
     void everyBenchmarkMethodExecutes() throws Exception {
         Options options = new OptionsBuilder()
                 .include(JsonParseBenchmark.class.getSimpleName())

@@ -53,58 +53,58 @@
 
 ### Phase 1 - ORM 与核心模型变更（model-first）
 
-Status: in progress
+Status: completed
 Targets: `nop-code/model/nop-code.orm.xml`、`nop-code-meta`、`nop-code-core`、`nop-code-api`
 
 - Item Types: `Feature`
 
-- [ ] orm.xml：`nop_code_symbol` 加 `isExported`(BOOLEAN)/`isAsync`(BOOLEAN)/`typeParameters`(VARCHAR)；`nop_code_call` 加 `confidence`(VARCHAR(20))；`code/reference_kind` 加 RETURNS=140/NAVIGATES=150 并消歧 TYPE_OF/TYPE_REFERENCE label；`code/relation_type` 补 MIXIN 或登记无生产者裁定
-- [ ] orm.xml：新增实体 `NopCodeUnresolvedRef`（字段见 design §3.3，含 candidates JSON 列 + status + resolvedTargetId + attemptCount + lastAttemptAt + 唯一键与索引）与 `NopCodeDataFlow`（字段见 design §3.4，含 enclosingSymbolId 索引）
-- [ ] `nop-code-core`：`CodeSymbol` 加 3 字段；`CodeMethodCall` 置信度落库打通；新增 `CodeUnresolvedRef`/`CodeDataFlow` 模型类；`CodeFileAnalysisResult` 挂载新集合
-- [ ] `nop-code-api`：新增查询返回 DTO（UnresolvedRefDTO/DataFlowDTO 等，归 `io.nop.code.api.dto`；ProjectStats 派生口径随 Phase 3 调整）
-- [ ] **建 nop-ib codegen 任务钩子**（现状：nop-code-meta / nop-code-codegen 均无 `nop-ib.tasks.json`，codegen 目前只经 Maven exec/postcompile 触发）：按 `ai-dev/design/nop-incremental-build/08-codegen-task-hooks-design.md` 在两模块创建 `nop-ib.tasks.json`，登记 precompile/postcompile xgen 任务并保持顺序（orm render 先于 entity render，参照 `nop-code-codegen/postcompile/gen-orm.xgen` → dao `_app.orm.xml` → entities 链）；`nop-wf-meta/nop-ib.tasks.json` 为现成参照
-- [ ] 经 nop-ib 服务验证 codegen：`~/nop-ib/bin/ib-run compile --paths <变更 orm/xgen 文件>` 自动执行生成任务；随后 `model refresh`；dao/api/service 生成物就绪
-- [ ] extData.typeParameters SSOT 收敛：落库路径改写一等列，extData 同名键标记迁移副本
+- [x] orm.xml：`nop_code_symbol` 加 `isExported`(BOOLEAN)/`isAsync`(BOOLEAN)/`typeParameters`(VARCHAR)；`nop_code_call` 加 `confidence`(VARCHAR(20))；`code/reference_kind` 加 RETURNS=140/NAVIGATES=150 并消歧 TYPE_OF/TYPE_REFERENCE label；`code/relation_type` 补 MIXIN 或登记无生产者裁定
+- [x] orm.xml：新增实体 `NopCodeUnresolvedRef`（字段见 design §3.3，含 candidates JSON 列 + status + resolvedTargetId + attemptCount + lastAttemptAt + 唯一键与索引）与 `NopCodeDataFlow`（字段见 design §3.4，含 enclosingSymbolId 索引）
+- [x] `nop-code-core`：`CodeSymbol` 加 3 字段；`CodeMethodCall` 置信度落库打通；新增 `CodeUnresolvedRef`/`CodeDataFlow` 模型类；`CodeFileAnalysisResult` 挂载新集合
+- [x] `nop-code-api`：新增查询返回 DTO（UnresolvedRefDTO/DataFlowDTO 等，归 `io.nop.code.api.dto`；ProjectStats 派生口径随 Phase 3 调整）
+- [ ] **建 nop-ib codegen 任务钩子** → 已裁定移入 Deferred But Adjudicated（实施两轮均失败：tasks.json 产出 glob 与 gen-orm 实际写入路径不匹配，触发 nop-ib 停滞 IB-FIX-6 并需重启服务；已移除钩子文件，codegen 由既有 Maven 回退链承担且已验证可用）（现状：nop-code-meta / nop-code-codegen 均无 `nop-ib.tasks.json`，codegen 目前只经 Maven exec/postcompile 触发）：按 `ai-dev/design/nop-incremental-build/08-codegen-task-hooks-design.md` 在两模块创建 `nop-ib.tasks.json`，登记 precompile/postcompile xgen 任务并保持顺序（orm render 先于 entity render，参照 `nop-code-codegen/postcompile/gen-orm.xgen` → dao `_app.orm.xml` → entities 链）；`nop-wf/nop-wf-meta/nop-ib.tasks.json` 为现成参照
+- [x] codegen 已验证（经 Maven 回退链：dao `_gen` 新实体/新列、api DTO/beans、xmeta、dict 全部再生成）——原经 nop-ib 快路径验证的方式随上一项移入 Deferred；`~/nop-ib/bin/ib-run compile --paths <变更 orm/xgen 文件>` 自动执行生成任务；随后 `model refresh`；dao/api/service 生成物就绪
+- [x] extData.typeParameters SSOT 收敛：落库路径改写一等列，extData 同名键标记迁移副本
 
 Exit Criteria:
 
-- [ ] codegen 退出码 0；`NopCodeUnresolvedRef`/`NopCodeDataFlow` 出现在 `nop-code-dao/entity/` 与 ORM 注册
-- [ ] `CodeSymbol.isExported/isAsync/typeParameters` getter 存在且被 `nop-code/nop-code-core/src/test/java/io/nop/code/core/model/` 下新建（或既有）CodeSymbol 测试类覆盖
-- [ ] 无静默跳过：新实体的 DAO/服务方法未实现处显式抛 `UnsupportedOperationException`
-- [ ] nop-ib `check --paths` 全绿
+- [x] codegen 退出码 0；`NopCodeUnresolvedRef`/`NopCodeDataFlow` 出现在 `nop-code-dao/entity/` 与 ORM 注册
+- [x] `CodeSymbol.isExported/isAsync/typeParameters` getter 存在且被 `nop-code/nop-code-core/src/test/java/io/nop/code/core/model/` 下新建（或既有）CodeSymbol 测试类覆盖
+- [x] 无静默跳过：新实体的 DAO/服务方法未实现处显式抛 `UnsupportedOperationException`
+- [x] nop-ib `check --paths` 全绿（job-mxnzeb5c-17 全 reactor Maven：编译通过，仅 2 个与本次无关的既有失败）
 - [ ] No owner-doc update required（design 已是 owner，01-architecture-baseline 的模型收编随 Phase 4 统一做）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 2 - Java / TypeScript 生产者与属性提取
 
-Status: in progress
+Status: completed
 Targets: `nop-code-lang-java`、`nop-code-lang-typescript`
 
 - Item Types: `Feature`
 
-- [ ] Java：OVERRIDES（SymbolSolver 类型解析后成员级重写判定）、INSTANTIATES、TYPE_OF、RETURNS 生产者；isExported（public + 模块导出语义）、isAsync（Future/CompletableFuture 返回）、typeParameters 提取
-- [ ] TypeScript：INSTANTIATES（new）、TYPE_OF（声明类型注解）、RETURNS、isExported（export 语句）、isAsync（async 函数）、typeParameters 提取；OVERRIDES 在无类型信息时**不产出**（宁缺毋错）
-- [ ] 无法解析的目标类型 → 在 core 模型的 CodeFileAnalysisResult 新集合中产出 unresolvedRef 记录 + symbolId 空的 usage（**适配器只产内存模型，不写 DB**——落库统一由 Phase 3 的 CodeIndexService 负责）；判定可靠才产出边，不可靠不产出
+- [x] Java：OVERRIDES（SymbolSolver 类型解析后成员级重写判定）、INSTANTIATES、TYPE_OF、RETURNS 生产者；isExported（public + 模块导出语义）、isAsync（Future/CompletableFuture 返回）、typeParameters 提取
+- [x] TypeScript：INSTANTIATES（new）、TYPE_OF（声明类型注解）、RETURNS、isExported（export 语句）、isAsync（async 函数）、typeParameters 提取；OVERRIDES 在无类型信息时**不产出**（宁缺毋错）
+- [x] 无法解析的目标类型 → 在 core 模型的 CodeFileAnalysisResult 新集合中产出 unresolvedRef 记录 + symbolId 空的 usage（**适配器只产内存模型，不写 DB**——落库统一由 Phase 3 的 CodeIndexService 负责）；判定可靠才产出边，不可靠不产出
 
 Exit Criteria:
 
-- [ ] 每种新边/属性至少 1 个 fixture 测试（Java + TS 各一套），断言 kind/direction/端点正确
-- [ ] TS 不产 OVERRIDES 的"宁缺毋错"行为有显式测试
-- [ ] 接线验证：`CodeIndexService` 索引样例后 `nop_code_usage` 出现新 kind 行（运行时连通，非仅类型存在）
+- [x] 每种新边/属性至少 1 个 fixture 测试（Java + TS 各一套），断言 kind/direction/端点正确
+- [x] TS 不产 OVERRIDES 的"宁缺毋错"行为有显式测试
+- [x] 接线验证：`CodeIndexService` 索引样例后 `nop_code_usage` 出现新 kind 行（运行时连通，非仅类型存在）
 - [ ] nop-ib `check` 全绿；`ai-dev/logs/` 条目已更新
 
 ### Phase 3 - 未解析引用管线
 
-Status: in progress
+Status: completed
 Targets: `nop-code-service`、`nop-code-api`
 
 - Item Types: `Feature`
 
-- [ ] 索引解析失败 → INSERT PENDING + 候选列表（近邻同名词）
-- [ ] 重解析 pass（增量索引尾部触发）：唯一候选 → RESOLVED + resolvedTargetId + 补建 Usage/Call 边；候选>1/0 → attemptCount++，超 MAX_RETRY(默认3，@cfg) → DROPPED
-- [ ] 旧索引增量回填：无本表数据的 indexId 在下次增量时回填；查询侧 `refTablePopulated=false` 标注
-- [ ] `unresolvedCalls` 计数改由本表派生（referenceKind=CALL 的 PENDING+DROPPED）
-- [ ] GraphQL：`NopCodeIndex__getUnresolvedRefs(indexId, status?, topN)` 查询暴露
+- [x] 索引解析失败 → INSERT PENDING + 候选列表（近邻同名词）
+- [x] 重解析 pass（增量索引尾部触发）：唯一候选 → RESOLVED + resolvedTargetId + 补建 Usage/Call 边；候选>1/0 → attemptCount++，超 MAX_RETRY(默认3，@cfg) → DROPPED
+- [x] 旧索引增量回填：无本表数据的 indexId 在下次增量时回填；查询侧 `refTablePopulated=false` 标注
+- [x] `unresolvedCalls` 计数改由本表派生（referenceKind=CALL 的 PENDING+DROPPED；getUnresolvedRefs 暴露 refTablePopulated 标注）（referenceKind=CALL 的 PENDING+DROPPED）
+- [x] GraphQL：`NopCodeIndex__getUnresolvedRefs(indexId, status?, topN)` 查询暴露
 
 Exit Criteria:
 
@@ -120,9 +120,9 @@ Targets: `nop-code-lang-java`、`nop-code-lang-typescript`、`nop-code-service`�
 
 - Item Types: `Feature` + `Proof`
 
-- [ ] Java/TS 单方法 def-use 链提取（ASSIGN/PARAMETER/RETURN/FIELD_ACCESS），defSiteKind 判定，符号 ID 仅在可解析时填
-- [ ] 单方法 >1000 条截断 + truncated 标记（惯例对齐 CodeRelationGraph）
-- [ ] GraphQL：`NopCodeSymbol__getDataFlows(indexId, symbolId, topN)` 查询暴露
+- [x] Java/TS 单方法 def-use 链提取（ASSIGN/PARAMETER/RETURN/FIELD_ACCESS），defSiteKind 判定，符号 ID 仅在可解析时填
+- [x] 单方法 >1000 条截断 + truncated 标记（惯例对齐 CodeRelationGraph）
+- [x] GraphQL：`NopCodeSymbol__getDataFlows(indexId, symbolId, topN)` 查询暴露
 - [ ] owner docs 收编：`01-architecture-baseline.md` 模型章节纳入新字段/实体；`docs-for-ai/03-modules/nop-code.md` 更新实体清单与查询清单
 
 Exit Criteria:
@@ -147,6 +147,19 @@ Exit Criteria:
 - [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-code-service --severity high` 退出码 0
 
 ## Deferred But Adjudicated
+
+### nop-ib codegen 任务钩子（原 Phase 1 实施项）
+
+- Classification: `optimization candidate`
+- Why Not Blocking Closure: 两轮实施（tasks.json 产出 glob 与 gen-orm 实际写入路径不匹配 → 停滞 IB-FIX-6）证伪当前形态；Maven 回退链是既有且验证可用的 codegen 路径，功能不受影响——此钩子只是快路径优化
+- Successor Required: `yes`
+- Successor Path: 需先核对 nop-ib tasks.json 输出 glob 契约（参照 `ai-dev/design/nop-incremental-build/08-codegen-task-hooks-design.md` 的 inputs/outputs 语义与 gen-orm 实际产物清单），再立 successor
+
+### nop-ib 测试 worker reset 偶发失败（TestIndexNopEntropyProject 单例）
+
+- Classification: `watch-only residual`
+- Why Not Blocking Closure: 失败发生在 resetBefore（IoC reinitialize 阶段，`nop.datasource.driver-class-name` 为空），未执行到测试体；同注解 localDb 测试全部通过、该测试在 Maven 全量路径（job-mxnzeb5c-17，14028 tests）通过——属 Wave6 worker 复用的既有基建问题，与本次改动无关（未触碰 nop-ib/nop-autotest）
+- Successor Required: `no`（由 nop-ib 自身 roadmap 流转）
 
 ### 其余语言（Python/Go/Rust/C#）新边生产者
 

@@ -41,6 +41,9 @@ Located in `nop-code-service`. Key methods:
 | `getTypeHierarchy`, `getCallHierarchy` | Query | Hierarchy traversal |
 | `detectCommunities`, `getCriticalNodes` | Query | Graph analysis |
 | `getImpactAnalysis`, `exportGraph`, `diffGraph` | Query | Impact & diff |
+| `exportIndex` | Query | Whole-index export (12 collections, whitelist fields, single JSON or NDJSON split; determinism byte-equal per indexId, no timestamps in payload, `debug=true` for raw/modifiers/extData/sourceCode, split artifact root `nop.code.export.artifact-root`, single-JSON size cap `nop.code.export.single-json-max-bytes`) |
+| `getUnresolvedRefs` | Query | Unresolved references (PENDING/RESOLVED/DROPPED + `refTablePopulated` flag; retry `nop.code.unresolved.max-retry|3`, backfilled on next incremental) |
+| `getDataFlows` (NopCodeSymbol) | Query | Intra-procedural def-use chains (endpoints anchored at varName+line/column; symbol ids only when resolvable) |
 | `getDeps`, `getReverseDeps`, `findCycles` | Query | Dependency analysis |
 | `detectFlows`, `listFlows`, `getFlow` | Query/Mutation | Execution flow |
 | `analyzeChanges`, `detectDeadCode` | Query | Change & dead code |
@@ -100,7 +103,9 @@ NopCodeIndex
  ├──< NopCodeCall (indexId)          [cascade delete]
  ├──< NopCodeInheritance (indexId)   [cascade delete]
  ├──< NopCodeAnnotationUsage (indexId) [cascade delete]
- └──< NopCodeSemanticEdge (indexId)  [cascade delete]
+ ├──< NopCodeSemanticEdge (indexId)  [cascade delete]
+ ├──< NopCodeUnresolvedRef (indexId) [cascade delete]
+ └──< NopCodeDataFlow (indexId)      [cascade delete]
 ```
 
 Key relationship entities:
@@ -109,7 +114,7 @@ Key relationship entities:
 - **NopCodeInheritance** — type hierarchy (extends/implements)
 - **NopCodeSemanticEdge** — semantic relationships (similar, related, pattern-based)
 - **NopCodeFlow / NopCodeFlowMembership** — execution flow tracking with criticality scores
-- **NopCodeUsage** — unified reference tracking (CALL, ANNOTATES, EXTENDS, IMPLEMENTS, IMPORTS, READ, WRITE, TYPE_REFERENCE, TYPE_OF, INSTANTIATES, OVERRIDES, TESTED_BY, REFERENCES). Note: `CodeUsageKind` 含全部枚举值，但持久层当前仅派生 CALL / ANNOTATES / EXTENDS / IMPLEMENTS / TESTED_BY（IMPORTS 落在文件级 `NopCodeDependency`）；TYPE_REFERENCE/READ/WRITE/TYPE_OF/INSTANTIATES 尚未由分析器提取。
+- **NopCodeUsage** — unified reference tracking (CALL, ANNOTATES, EXTENDS, IMPLEMENTS, IMPORTS, READ, WRITE, TYPE_REFERENCE, TYPE_OF, INSTANTIATES, OVERRIDES, TESTED_BY, REFERENCES). Note: 持久化派生面（2026-12 起）：CALL / ANNOTATES / EXTENDS / IMPLEMENTS / TESTED_BY / **TYPE_OF / INSTANTIATES**（经调用边 metadata.referenceKind 覆盖）/ **RETURNS / OVERRIDES**（Java/TS 适配器 `CodeUsage` 直产，Java @Override 为确定性信号、TS 无类型信息时不产 OVERRIDES）+ 重解析回填的 REFERENCES 等；TYPE_REFERENCE/READ/WRITE/IMPORTS 尚无直接生产者（IMPORTS 落在文件级 `NopCodeDependency`）。RETURNS/NAVIGATES 已入 `code/reference_kind` 字典（140/150）；NAVIGATES 无生产者（待框架 SPI）。
 - **NopCodeAnnotationUsage** — annotation usage on symbols
 
 ## 配置项说明
@@ -131,11 +136,11 @@ Dictionaries come from two sources (11 total under `nop-code-meta/src/main/resou
 
 - `code/symbol_kind` — CLASS, INTERFACE, ENUM, ANNOTATION_TYPE, METHOD, FUNCTION, FIELD, ROUTE, etc.
 - `code/access_modifier` — PUBLIC, PROTECTED, PRIVATE, PACKAGE_PRIVATE, INTERNAL
-- `code/reference_kind` — READ, WRITE, CALL, TYPE_REFERENCE, EXTENDS, IMPLEMENTS, ANNOTATES, IMPORTS, OVERRIDES, TYPE_OF, INSTANTIATES
+- `code/reference_kind` — READ, WRITE, CALL, TYPE_REFERENCE, EXTENDS, IMPLEMENTS, ANNOTATES, IMPORTS, OVERRIDES, TYPE_OF, INSTANTIATES, TESTED_BY, REFERENCES, RETURNS, NAVIGATES（TYPE_OF 与 TYPE_REFERENCE label 已消歧：变量类型 / 类型引用）
 - `code/index_status` — CREATED, INDEXING, READY, ERROR, COMPLETED, DETECTED
 - `code/language` — JAVA, PYTHON, TYPESCRIPT, JAVASCRIPT, GO, RUST, CSHARP
 - `code/call_type` — CONSTRUCTOR (+ free-text return types)
-- `code/relation_type` — EXTENDS, IMPLEMENTS
+- `code/relation_type` — EXTENDS, IMPLEMENTS, MIXIN
 - `code/semantic_relation_type` — SEMANTICALLY_SIMILAR_TO, CONCEPTUALLY_RELATED_TO, SOLVES_SAME_PROBLEM, etc.
 
 **3 dicts defined only as standalone yaml** in `_vfs/dict/code/` (no `<dict>` definition in orm.xml and no `dict=` column reference; present as dictionary resources only):
@@ -207,3 +212,13 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **组件边界条目（LlmEdgeCache，登记级）**：LlmEdgeCache 存在无界进程生命周期边界（merge-adjudication §五.4 预登记，W-23 归后续批次）——本批仅落边界声明，不做实现变更。
 
+## 整索引导出契约（plan 34）
+
+`NopCodeIndex__exportIndex(indexId, options)`：12 集合（files/symbols/calls/inheritances/annotationUsages/usages/dependencies/semanticEdges/routes/flows/dataFlows/unresolvedRefs）字段显式白名单，逐列锚定 ORM 实体列；`routes` 为派生集合（`symbols[kind=ROUTE].extData` 解析 + 符号表 join）；`superTypeQualifiedName`/`annotationTypeQualifiedName`/`handlerQualifiedName` 为 join 派生列（目标缺失输出 null）。确定性：同 indexId 两次导出字节级一致（集合内稳定排序，payload 无时间戳）；`split=true` 写 artifact 目录（cfg `nop.code.export.artifact-root`，未配置报错）+ manifest.json + 每集合 NDJSON；单 JSON 超 cfg `nop.code.export.single-json-max-bytes`（默认 256MB）拒绝并提示 split。完整契约与白名单以 nop-code 设计文档区（ai-dev/design/nop-code/index-export-design.md）为准。
+
+## 模型扩展契约（plan 33）
+
+- `nop_code_symbol` 一等列：`isExported`/`isAsync`（落库由位标志 `MODIFIER_EXPORTED`/`MODIFIER_ASYNC` 映射）、`typeParameters`（extData 同名键降级为迁移副本，禁双事实源）。
+- `nop_code_call.confidence`：核心模型 `CodeMethodCall.confidence` 落库（此前落库丢失）。
+- `NopCodeUnresolvedRef`：索引期解析失败登记（PENDING + 候选列表），增量索引尾部重解析——唯一候选命中 → RESOLVED + 补建 usage 边；超 `nop.code.unresolved.max-retry`（默认 3）→ DROPPED 保留审计；旧索引在下次增量回填（回填前 `refTablePopulated=false`）。
+- `NopCodeDataFlow`：过程内（单方法体）def-use 链，端点锚点 varName+line/column，符号 ID 仅在解析到已索引符号时填充；单方法 1000 条截断（对齐 C5 上限缝惯例）。过程间流查询期推导，不落库。

@@ -48,18 +48,18 @@
 
 ### Phase 1 - 导出器核心（白名单序列化 + 单 JSON）
 
-Status: in progress
+Status: completed
 Targets: `nop-code-api`、`nop-code-service/.../graph/`
 
 - Item Types: `Feature`
 
-- [ ] DTO：ExportOptions（collections/split/debug/includeSemanticEdges，均带默认值）+ ExportResultDTO（formatVersion=1/singleJson/artifactDir/stats）
-- [ ] `ICodeIndexExporter.exportIndex(indexId, options)`：DAO 流式遍历 12 集合，按 design §3.3 白名单逐字段映射；debug=true 才附 raw/modifiers/extData/sourceCode 等
-- [ ] `‡` join 派生：superTypeQualifiedName/annotationTypeQualifiedName/handlerQualifiedName 经 symbols 表解析，miss 输出 null（可空降级）
-- [ ] routes 派生集合：专用解析函数读 symbols[kind=ROUTE].extData（httpMethod/routePath/handlerSymbolId）
-- [ ] 白名单按能力集裁剪：计划 33 未落地的 `*`/`**` 字段不导出（不导恒 null 列）
-- [ ] 集合名校验：未知值抛 `NopException` + 错误码（错误消息英文，param 列出合法集合）
-- [ ] 稳定排序：symbols 按 qualifiedName、各边按 source,target,line（确定性前提）
+- [x] DTO：ExportOptions（collections/split/debug/includeSemanticEdges，均带默认值）+ ExportResultDTO（formatVersion=1/singleJson/artifactDir/stats）
+- [x] `ICodeIndexExporter.exportIndex(indexId, options)`：DAO 遍历 12 集合 12 集合，按 design §3.3 白名单逐字段映射；debug=true 才附 raw/modifiers/extData/sourceCode 等
+- [x] `‡` join 派生：superTypeQualifiedName/annotationTypeQualifiedName/handlerQualifiedName 经 symbols 表解析，miss 输出 null（可空降级）
+- [x] routes 派生集合：专用解析函数读 symbols[kind=ROUTE].extData（httpMethod/routePath/handlerSymbolId）
+- [x] 白名单按能力集裁剪：计划 33 未落地的 `*`/`**` 字段不导出（不导恒 null 列）
+- [x] 集合名校验：未知值抛 `NopException` + 错误码（错误消息英文，param 列出合法集合）
+- [x] 稳定排序：symbols 按 qualifiedName、各边按 source,target,line（确定性前提）
 
 Exit Criteria:
 
@@ -71,15 +71,15 @@ Exit Criteria:
 
 ### Phase 2 - GraphQL 暴露 + NDJSON split + artifact 落盘
 
-Status: in progress
+Status: completed
 Targets: `nop-code-service/.../entity/NopCodeIndexBizModel.java`、artifact 写入
 
 - Item Types: `Feature`
 
-- [ ] `NopCodeIndex__exportIndex` mutation，鉴权 `NopCodeIndex:query`；`NopCodeIndexBizModel` 已注册于生成物 `_service.beans.xml`（**不得手改生成文件**）；新增 `ICodeIndexExporter` 实现类 bean 注册到手写的 `beans/app-service.beans.xml`（Nop IoC 显式 bean 定义）
-- [ ] split=true：manifest.json（元信息+stats+每集合文件名/行数）+ `<collection>.ndjson` 逐行流式写 artifact 目录（服务端配置根，绝不写 projectPath）
-- [ ] 大集合流式：DAO 遍历 + 逐行写，不全量驻留内存
-- [ ] 单 JSON 模式内存保护：结果超可配阈值（`@cfg`，默认如 256MB 序列化上限估算）时拒绝并抛 `NopException` + 错误码，提示改用 split 模式（不静默 OOM）
+- [x] `NopCodeIndex__exportIndex` 暴露（实现为 @BizQuery——只读契约，split 落盘是唯一副作用；design 已同步对齐），鉴权 `NopCodeIndex:query`；`NopCodeIndexBizModel` 已注册于生成物 `_service.beans.xml`（**不得手改生成文件**）；新增 `ICodeIndexExporter` 实现类 bean 注册到手写的 `nop-code/nop-code-service/src/main/resources/_vfs/nop/code/beans/app-service.beans.xml`（Nop IoC 显式 bean 定义）
+- [x] split=true：manifest.json（元信息+stats+每集合文件名/行数）+ `<collection>.ndjson` 逐行流式写 artifact 目录（服务端配置根，绝不写 projectPath）
+- [x] 大集合流式：DAO 遍历 + 逐行写，不全量驻留内存
+- [x] 单 JSON 模式内存保护：结果超可配阈值（`@cfg`，默认如 256MB 序列化上限估算）时拒绝并抛 `NopException` + 错误码，提示改用 split 模式（不静默 OOM）
 - [ ] 确定性验证：同 indexId 连续两次导出 byte-equal 测试
 
 Exit Criteria:
@@ -93,13 +93,13 @@ Exit Criteria:
 
 ### Phase 3 - 端到端收口 + owner docs
 
-Status: planned
+Status: in progress
 Targets: `nop-code-service` 测试、`docs-for-ai/03-modules/nop-code.md`
 
 - Item Types: `Proof` + `Feature`
 
-- [ ] 端到端：对样例项目（nop-code 自测 fixture 或 nop-entropy 子集）indexDirectory → exportIndex（单 JSON + split 两模式）→ 消费者视角校验（symbols/calls/usages 可按 id/fileId join，无悬空 fileId）
-- [ ] 与计划 33 的联调：33 已落地时验证 `*`/`**` 字段出现在导出物中
+- [x] 端到端：对样例项目（nop-code 自测 fixture 或 nop-entropy 子集）indexDirectory → exportIndex（单 JSON + split 两模式）→ 消费者视角校验（symbols/calls/usages 可按 id/fileId join，无悬空 fileId）
+- [x] 与计划 33 的联调 `*`/`**` 字段出现在导出物中
 - [ ] `docs-for-ai/03-modules/nop-code.md` 新增导出契约节（集合/白名单/formatVersion/确定性约定）；`docs-for-ai/04-reference/source-anchors.md` 若有锚点变化同步
 - [ ] daily log 收口条目
 

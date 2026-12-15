@@ -95,10 +95,39 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
-        <!-- shadow 'argLine' so the TS/TSX corpus tests get a larger heap than
-             the parent default; the parent's jacoco line is preserved -->
-      <profiles>
+    <build>
+        <plugins>
+            <!-- bench 包（io.nop.treesitter.bench，JMH 基准）默认不参与 test 编译与 surefire：
+                 使本模块对 nop-ib 保持非 L2（快路径可用）。
+                 跑基准：mvn test -Pbench -pl nop-treesitter -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <testExcludes>
+                        <testExclude>io/nop/treesitter/bench/**</testExclude>
+                    </testExcludes>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>**/bench/**</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+    <!-- shadow 'argLine' so the TS/TSX corpus tests get a larger heap than
+         the parent default; the parent's jacoco line is preserved -->
+    <profiles>
     <profile>
+            <!-- 默认激活：语料测试堆配置。不含 JMH 注解处理器——
+                 bench 包（io.nop.treesitter.bench）默认不参与 test 编译与 surefire，
+                 使本模块对 nop-ib 保持非 L2（快路径可用）。
+                 跑基准：mvn test -Pbench -pl nop-tools/nop-treesitter -->
             <id>corpus-heap</id>
             <activation>
                 <activeByDefault>true</activeByDefault>
@@ -107,8 +136,32 @@
                 <plugins>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <argLine>
+                                ${jacocoArgLine}
+                                -Xmx2G
+                                -Xms256m
+                                -XX:MaxMetaspaceSize=256m
+                                -XX:+UseG1GC
+                                -XX:+UseStringDeduplication
+                            </argLine>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <!-- 手工基准：JMH 注解处理器在此启用（非默认）；
+                 bench 包编译排除与 surefire 排除在此被覆盖解除 -->
+            <id>bench</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-compiler-plugin</artifactId>
                         <configuration>
+                            <testExcludes combine.self="override"/>
                             <annotationProcessorPaths>
                                 <path>
                                     <groupId>org.openjdk.jmh</groupId>
@@ -130,6 +183,7 @@
                                 -XX:+UseG1GC
                                 -XX:+UseStringDeduplication
                             </argLine>
+                            <excludes combine.self="override"/>
                         </configuration>
                     </plugin>
                 </plugins>

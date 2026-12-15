@@ -151,6 +151,7 @@ nop-code-app           ← 依赖 web
 | 方法 | signature, returnType, staticFlag, asyncFlag | METHOD/FUNCTION 相关 |
 | 字段 | fieldType, readonlyFlag | FIELD 相关 |
 | 扩展 | extData | JSON：Java(synchronized/native/...)、Python(classmethod/...)、TS(arrow/...) |
+| 导出/异步/泛型（一等列） | isExported, isAsync, typeParameters | 落库由位标志（MODIFIER_EXPORTED/MODIFIER_ASYNC）与泛型串映射；extData 同名键为迁移副本，禁双事实源（详见 model-extensions-design.md §3.2） |
 
 ### 3.4 CodeLanguage（语言枚举）
 
@@ -275,6 +276,8 @@ GraphExporter.export(...) / GraphDiffer.diff(...)
 | **REFERENCES** | `nop_code_usage`（`kind=REFERENCES`） | 通用引用，增强影响分析。✅ 枚举/dict 已扩展（2026-09-27，N3.2） |
 
 **决策**：不新增独立边表。TESTED_BY 和 REFERENCES 复用 `nop_code_usage.kind` 枚举扩展。
+
+**usage 家族生产者现状（2026-12，plan 33）**：CALL / ANNOTATES / EXTENDS / IMPLEMENTS / TESTED_BY 既有；TYPE_OF / INSTANTIATES 经调用边 metadata.referenceKind 覆盖持久化；RETURNS（dict=140）/ OVERRIDES 由 Java/TS 适配器 `CodeUsage` 直产（Java 以 @Override 为确定性信号；TS 无类型信息时不产 OVERRIDES——宁缺毋错）；NAVIGATES（dict=150）无生产者（待框架 SPI，约束 9）。生产状态详见 `model-extensions-design.md` §3.1。
 
 **框架特定边**（如 Spring DI 接口→实现）：通过 `CodeAnnotationUsage` + `IImportResolver` 组合推导，不新增边类型。
 
