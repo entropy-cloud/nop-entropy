@@ -728,6 +728,11 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
         if (returnTypeNode != null) {
             String returnType = getNodeText(returnTypeNode, sourceBytes);
             if (returnType != null && !returnType.isEmpty()) {
+                // return_type 字段文本形如 ": Bar"——去掉前导冒号与空白
+                returnType = returnType.trim();
+                if (returnType.startsWith(":")) {
+                    returnType = returnType.substring(1).trim();
+                }
                 String shortName = returnType;
                 int lt = shortName.indexOf('<');
                 if (lt >= 0) shortName = shortName.substring(0, lt);
