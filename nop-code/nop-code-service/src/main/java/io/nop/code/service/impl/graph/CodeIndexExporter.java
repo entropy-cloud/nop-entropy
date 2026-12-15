@@ -158,7 +158,7 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
         root.put("format", FORMAT_NAME);
         root.put("formatVersion", FORMAT_VERSION);
         root.put("indexId", indexId);
-        root.put("exportedAt", java.time.Instant.ofEpochMilli(System.currentTimeMillis()).toString());
+        // exportedAt 不入导出体：确定性契约（同 indexId 两次导出字节级一致）
         for (Map.Entry<String, List<Map<String, Object>>> entry : data.entrySet()) {
             root.put(entry.getKey(), entry.getValue());
         }
@@ -172,7 +172,7 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
             manifest.put("format", FORMAT_NAME);
             manifest.put("formatVersion", FORMAT_VERSION);
             manifest.put("indexId", indexId);
-            manifest.put("exportedAt", java.time.Instant.ofEpochMilli(System.currentTimeMillis()).toString());
+            // manifest 同样不含时间戳，保证 split 模式确定性
             Map<String, Object> filesInfo = new LinkedHashMap<>();
             for (Map.Entry<String, List<Map<String, Object>>> entry : data.entrySet()) {
                 String fileName = entry.getKey() + ".ndjson";
@@ -199,7 +199,28 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
 
     // ===== 集合加载（每集合：白名单映射 + 稳定排序）=====
 
+    /** 当前导出范围内 symbols 的 id→qualifiedName 映射，供 `‡` join 派生列使用（可空降级） */
+    private Map<String, String> symbolQnById = Collections.emptyMap();
+
+    private Map<String, String> loadSymbolQnMap(String indexId) {
+        IEntityDao<NopCodeSymbol> dao = daoProvider.daoFor(NopCodeSymbol.class);
+        QueryBean query = new QueryBean();
+        query.addFilter(FilterBeans.eq("indexId", indexId));
+        Map<String, String> out = new LinkedHashMap<>();
+        for (NopCodeSymbol row : dao.findAllByQuery(query)) {
+            if (row.getQualifiedName() != null) {
+                out.put(row.getId(), row.getQualifiedName());
+            }
+        }
+        return out;
+    }
+
     private List<Map<String, Object>> loadCollection(String indexId, String collection, boolean debug) {
+        if ("inheritances".equals(collection) || "annotationUsages".equals(collection) || "routes".equals(collection)) {
+            symbolQnById = loadSymbolQnMap(indexId);
+        } else {
+            symbolQnById = Collections.emptyMap();
+        }
         switch (collection) {
             case "files":
                 return loadEntities(NopCodeFile.class, indexId, "filePath", e -> fileRow(e, debug));
@@ -319,6 +340,7 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
         row.put("id", e.getId());
         row.put("subTypeId", e.getSubTypeId());
         row.put("superTypeId", e.getSuperTypeId());
+        row.put("superTypeQualifiedName", symbolQnById.get(e.getSuperTypeId()));
         row.put("relationType", e.getRelationType());
         row.put("provenance", e.getProvenance());
         return row;
@@ -328,6 +350,7 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
         Map<String, Object> row = base();
         row.put("id", e.getId());
         row.put("annotationTypeId", e.getAnnotationTypeId());
+        row.put("annotationTypeQualifiedName", symbolQnById.get(e.getAnnotationTypeId()));
         row.put("annotatedSymbolId", e.getAnnotatedSymbolId());
         row.put("attributes", e.getAttributes());
         row.put("line", e.getLine());
@@ -461,7 +484,7 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
             r.put("routePath", ext.get("routePath"));
             Object handlerId = ext.get("handlerSymbolId");
             r.put("handlerSymbolId", handlerId);
-            r.put("handlerQualifiedName", qualifiedNameOf(handlerId, idByQn));
+            r.put("handlerQualifiedName", handlerId instanceof String ? symbolQnById.get(handlerId) : null);
             out.add(r);
         }
         return out;

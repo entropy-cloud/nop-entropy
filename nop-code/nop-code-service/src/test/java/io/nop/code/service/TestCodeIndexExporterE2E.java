@@ -196,7 +196,7 @@ public class TestCodeIndexExporterE2E extends JunitAutoTestCase {
                 "annotationUsages", "usages", "dependencies", "semanticEdges", "routes", "flows",
                 "dataFlows", "unresolvedRefs"));
         data.put("options", options);
-        ApiResponse<?> resp = rpc("NopCodeIndex__exportIndex", GraphQLOperationType.mutation, data);
+        ApiResponse<?> resp = rpc("NopCodeIndex__exportIndex", GraphQLOperationType.query, data);
         assertTrue(resp.isOk(), "exportIndex mutation should succeed: " + resp.getMsg());
         Map<String, Object> result = (Map<String, Object>) resp.getData();
         assertEquals(1, ((Number) result.get("formatVersion")).intValue());

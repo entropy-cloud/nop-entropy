@@ -29,7 +29,7 @@
 ### 3.1 API 契约
 
 ```
-mutation NopCodeIndex__exportIndex(indexId, options: ExportOptions) : ExportResultDTO
+query NopCodeIndex__exportIndex(indexId, options: ExportOptions) : ExportResultDTO（只读契约；split 模式的 artifact 落盘是唯一副作用）
 ExportOptions {
   collections: [String]      # 缺省 = 全集合
   split: Boolean = false     # true → NDJSON 多文件 artifact
