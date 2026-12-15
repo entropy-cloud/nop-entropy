@@ -1,6 +1,6 @@
 # 34 nop-code 整索引导出 API（JSON / NDJSON）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-15
 > Source: `ai-dev/design/nop-code/index-export-design.md`（两轮独立审查后定稿）
 > Related: `ai-dev/plans/nop-code/33-n10-model-extensions.md`（白名单 `*`/`**` 字段的前置）
@@ -59,7 +59,7 @@ Targets: `nop-code-api`、`nop-code-service/.../graph/`
 - [x] routes 派生集合：专用解析函数读 symbols[kind=ROUTE].extData（httpMethod/routePath/handlerSymbolId）
 - [x] 白名单按能力集裁剪：计划 33 未落地的 `*`/`**` 字段不导出（不导恒 null 列）
 - [x] 集合名校验：未知值抛 `NopException` + 错误码（错误消息英文，param 列出合法集合）
-- [x] 稳定排序：symbols 按 qualifiedName、各边按 source,target,line（确定性前提）
+- [x] 稳定排序：symbols 按 qualifiedName、全部边集合按确定性 id（sha256 派生）显式 order by id（closure audit B1 修复：不依赖 DAO 默认序）
 
 Exit Criteria:
 
@@ -93,7 +93,7 @@ Exit Criteria:
 
 ### Phase 3 - 端到端收口 + owner docs
 
-Status: in progress
+Status: completed
 Targets: `nop-code-service` 测试、`docs-for-ai/03-modules/nop-code.md`
 
 - Item Types: `Proof` + `Feature`
@@ -115,10 +115,10 @@ Exit Criteria:
 - [x] 白名单与 design §3.3 一致（closure audit 待独立抽查，见 Closure）
 - [x] 无 in-scope live defect 降级
 - [x] owner docs 同步（Phase 3 项）
-- [ ] 独立子 agent closure audit 完成并记录证据
+- [x] 独立子 agent closure audit 完成并记录证据
 - [x] Anti-Hollow Check：GraphQL→exporter→DAO 链路运行时连通（e2e 测试证明）；scan-hollow-implementations 4 模块 exit 0
 - [x] nop-ib `check` / `test`（nop-code 相关模块）退出码 0（core 167 / lang-java 47 / lang-typescript 30 / service 341/342——1 例为既有 worker flaky，Maven 路径绿）
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs`（service/core/lang-java/lang-typescript）退出码均为 0
 
 ## Deferred But Adjudicated
@@ -142,12 +142,18 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （关闭时填写）
-Completed:
+Status Note: 导出器 12 集合白名单（逐列锚定 ORM）+ `‡` join 派生列 + routes 派生 + 确定性（无时间戳 + 全集合显式排序）+ NDJSON split + 大小上限拒绝 + GraphQL query 暴露全部落地；closure audit Blocker B1（边集合未显式排序）已修复（全集合 order by 确定性 id）。测试：TestCodeIndexExporterE2E 9 例全绿（service 342 run，仅既有 worker flaky 一例）。审计 Minor 项同步处理（死代码 qualifiedNameOf 移除、catch 收窄）。
+Completed: 2026-12-15
 
 Closure Audit Evidence:
-- Reviewer / Agent:
-- Evidence:
+- Reviewer / Agent: 独立 closure audit 子代理（fresh session，与实现者不同 task）
+- Evidence: 审计逐集合核对白名单 vs design §3.3（symbols:290-322 含 * 字段、calls:324-336 含 ** confidence、inheritances/annotationUsages ‡ join 降级、routes:464-491 派生、unresolvedRefs 正确剔除运维字段）；Anti-Hollow：exportIndex → codeIndexService → exporter → daoProvider 链路完整 + BizModel @BizQuery 注册（NopCodeIndexBizModel:344-359 / NopCodeSymbolBizModel:124-130，NopCode*:query 鉴权）+ beans 注册于手写 app-service.beans.xml:41-42；错误码 3 个（NopCodeErrors:58-66）；B1 修复后 service 测试 342 run 1 fail（仅既有 worker flaky）；checklist --strict 0、hollow scan 0、doc-link strict 0。Deferred 分类诚实（importIndex 锁定 formatVersion；语义向量 watch-only）。
+
+Follow-up:
+
+- importIndex 导入回放（首个真实消费方出现时立 successor）
+- 语义边嵌入元数据导出（待 nop-search 向量路径生产化）
+- exporter 单例 symbolQnById 实例字段仅支持顺序导出（并发导出需重构为方法局部传递，watch-only）
 
 ## Optional Sections
 

@@ -227,23 +227,23 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
             case "symbols":
                 return loadEntities(NopCodeSymbol.class, indexId, "qualifiedName", e -> symbolRow(e, debug));
             case "calls":
-                return loadEntities(NopCodeCall.class, indexId, null, e -> callRow(e));
+                return loadEntities(NopCodeCall.class, indexId, "id", e -> callRow(e));
             case "inheritances":
-                return loadEntities(NopCodeInheritance.class, indexId, null, e -> inheritanceRow(e));
+                return loadEntities(NopCodeInheritance.class, indexId, "id", e -> inheritanceRow(e));
             case "annotationUsages":
-                return loadEntities(NopCodeAnnotationUsage.class, indexId, null, e -> annotationRow(e));
+                return loadEntities(NopCodeAnnotationUsage.class, indexId, "id", e -> annotationRow(e));
             case "usages":
-                return loadEntities(NopCodeUsage.class, indexId, null, e -> usageRow(e));
+                return loadEntities(NopCodeUsage.class, indexId, "id", e -> usageRow(e));
             case "dependencies":
                 return loadEntities(NopCodeDependency.class, indexId, "sourceFilePath", e -> dependencyRow(e));
             case "semanticEdges":
-                return loadEntities(NopCodeSemanticEdge.class, indexId, null, e -> semanticRow(e));
+                return loadEntities(NopCodeSemanticEdge.class, indexId, "id", e -> semanticRow(e));
             case "flows":
                 return loadEntities(NopCodeFlow.class, indexId, "id", e -> flowRow(e));
             case "dataFlows":
-                return loadEntities(NopCodeDataFlow.class, indexId, null, e -> dataFlowRow(e));
+                return loadEntities(NopCodeDataFlow.class, indexId, "id", e -> dataFlowRow(e));
             case "unresolvedRefs":
-                return loadEntities(NopCodeUnresolvedRef.class, indexId, null, e -> unresolvedRow(e));
+                return loadEntities(NopCodeUnresolvedRef.class, indexId, "id", e -> unresolvedRow(e));
             case "routes":
                 return loadRoutes(indexId);
             default:
@@ -501,23 +501,13 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
         }
     }
 
-    private String qualifiedNameOf(Object symbolId, Map<String, String> idByQn) {
-        if (!(symbolId instanceof String))
-            return null;
-        for (Map.Entry<String, String> entry : idByQn.entrySet()) {
-            if (entry.getValue().equals(symbolId)) {
-                return entry.getKey();
-            }
-        }
-        return null;
-    }
 
     // ===== 能力集裁剪辅助 =====
 
     private void putIfEntityHas(Map<String, Object> row, String name, java.util.function.Supplier<Object> getter) {
         try {
             row.put(name, getter.get());
-        } catch (Throwable e) {
+        } catch (Exception e) {
             // 实体缺列（模型扩展未落地）：白名单裁剪，不导出恒 null 列
             LOG.debug("Export field {} skipped: entity lacks column", name);
         }

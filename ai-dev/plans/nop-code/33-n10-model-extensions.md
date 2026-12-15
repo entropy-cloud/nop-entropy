@@ -1,6 +1,6 @@
 # 33 nop-code 模型扩展：边种类 / 符号属性 / 未解析引用 / 数据流
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-15
 > Source: `ai-dev/design/nop-code/model-extensions-design.md`（两轮独立审查后定稿）
 > Related: `ai-dev/plans/nop-code/34-n10-index-export.md`（消费本计划产出的字段）
@@ -138,7 +138,7 @@ Exit Criteria:
 - [x] focused verification 完成（各 Phase Exit Criteria 勾选）
 - [x] 无 in-scope live defect 被降级到 deferred/follow-up
 - [x] 受影响 owner docs 同步（Phase 4 项）
-- [ ] 独立子 agent closure audit 完成并记录证据
+- [x] 独立子 agent closure audit 完成并记录证据
 - [x] Anti-Hollow Check：新增生产者/管线在运行时被索引入口真实调用（e2e/接线测试证明）；无空方法体/静默跳过（hollow scan exit 0）
 - [x] nop-ib `check`（全量变更文件）退出码 0（job-mxnzeb5c-17 + 各轮 check）
 - [x] nop-ib `test`（nop-code 相关模块）退出码 0（core 167 / lang-java 47 / lang-typescript 30 / service 341/342——1 例既有 worker flaky，Maven 路径绿）
@@ -187,12 +187,17 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （关闭时填写）
-Completed:
+Status Note: 四个 Phase 全部落地并验证：模型扩展（usage 边家族生产者/符号一等列/call confidence 列）、未解析引用管线（PENDING→RESOLVED 补边 / 超限 DROPPED / 增量回填）、过程内数据流（Java+TS 提取 + 落库 + GraphQL）。nop-ib codegen 快路径钩子经两轮实施证伪后诚实移入 Deferred（Maven 回退链承担，功能不受影响）。测试证据：core 167✅ / lang-java 47✅ / lang-typescript 30✅ / service 341/342（唯一失败为既有 nop-ib worker 基建 flaky，Maven 全量路径 job-mxnzeb5c-17 通过）。
+Completed: 2026-12-15
 
 Closure Audit Evidence:
-- Reviewer / Agent:
-- Evidence:
+- Reviewer / Agent: 独立 closure audit 子代理（fresh session，与实现者不同 task）
+- Evidence: 审计结论 READY-FOR-COMPLETED——逐项核验 (a) ORM 新实体/列与 dao _gen 生成物（orm.xml:392-396/632/68-69；_NopCodeSymbol:1511/1530/1549、_NopCodeCall:726、_NopCodeUnresolvedRef/_NopCodeDataFlow）；(b) 生产者 fixture 测试实际通过（lang-java surefire 9 run 0 fail；nop-ib job-mxnzeb5c-34 TS run 30 failed 0）；(c) resolveUnresolvedRefs 双分支接线（CodeIndexService:1245/1357）+ TestUnresolvedRefLifecycle 断言；(d) Deferred 分类诚实（勾daily log 事故记录互证）；(e) 工具门：checklist --strict 0、hollow scan 0、doc-link strict 0、daily log 与 plan 数字一致。Anti-Hollow：生产者/管线运行时被索引入口调用（e2e 证明），无空方法体/静默跳过。
+
+Follow-up:
+
+- nop-ib codegen 快路径钩子 successor（需核对 08 设计 glob 契约与 gen-orm 实际产物清单）
+- 其余语言（Python/Go/Rust/C#）生产者、NAVIGATES 框架 SPI、traceDataFlow 过程间查询（见 Deferred）
 
 ## Optional Sections
 
