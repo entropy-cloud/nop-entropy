@@ -6,6 +6,8 @@ import io.nop.ai.core.model.ModelClassCandidate;
 import io.nop.ai.core.reliability.CircuitState;
 import io.nop.ai.core.reliability.ThresholdBreaker;
 import io.nop.autotest.junit.JunitBaseTestCase;
+import io.nop.api.core.time.CoreMetrics;
+import io.nop.commons.test.time.ManualClock;
 import io.nop.rule.core.IRuleManager;
 import io.nop.rule.core.execute.RuleManager;
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,21 @@ class TestSelectionAllowCallRecheck_C7_005 extends JunitBaseTestCase {
     private final ConcurrencyRegistry registry = new ConcurrencyRegistry();
     private final IModelClassHealth health = new CandidateHealthProvider(breaker, registry);
 
+    // 时间确定化（plan 2509 WI-4 同源模式）：breaker 判定走 CoreMetrics.nanoTime，
+    // ManualClock 同源驱动冷却推进——wall-clock sleep 在满载下 20ms 余量可被反转
+    private ManualClock clock;
+
+    @org.junit.jupiter.api.BeforeEach
+    void registerVirtualClock() {
+        clock = ManualClock.startingNow();
+        CoreMetrics.registerClock(clock);
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void restoreDefaultClock() {
+        CoreMetrics.registerClock(CoreMetrics.defaultClock());
+    }
+
     private static ModelClassCandidate candidate(String provider, String model) {
         return new ModelClassCandidate(provider, model, null, null, null);
     }
@@ -55,7 +72,7 @@ class TestSelectionAllowCallRecheck_C7_005 extends JunitBaseTestCase {
         breaker.recordFailure(a.getModelKey()); // 阈值 1 → OPEN
         assertEquals(CircuitState.OPEN, breaker.getState(a.getModelKey()));
 
-        Thread.sleep(80); // 冷却（60ms）期满
+        clock.advance(80); // 冷却（60ms）期满（虚拟时钟，无 wall-clock 等待）
 
         // 红形态：OPEN 候选被永久跳过 → null（容量流失不可自愈）。
         ModelClassCandidate selected = new DefaultSelectionStrategy()
@@ -87,7 +104,7 @@ class TestSelectionAllowCallRecheck_C7_005 extends JunitBaseTestCase {
     void halfOpenProbeInFlightGateRejectsSecondCaller() throws Exception {
         ModelClassCandidate a = candidate("p", "m");
         breaker.recordFailure(a.getModelKey());
-        Thread.sleep(80);
+        clock.advance(80);
         // 单探针：第一次权威 allowCall 占用 probe 槽（HALF_OPEN）。
         assertTrue(new DefaultSelectionStrategy()
                 .select(request("p", "m"), List.of(a), health, Set.of()) != null);
@@ -109,7 +126,7 @@ class TestSelectionAllowCallRecheck_C7_005 extends JunitBaseTestCase {
         assertNull(new DefaultSelectionStrategy().select(request("p", "m"), List.of(a), health, Set.of(a)),
                 "request 1: OPEN inside cooldown must be unreachable");
 
-        Thread.sleep(80); // 冷却期满
+        clock.advance(80); // 冷却期满
 
         // 请求 2：新请求新 attempted 集 → 经冷却复查恢复可达（无 remove/revisit 簿记）。
         ModelClassCandidate selected = new DefaultSelectionStrategy()
@@ -139,7 +156,7 @@ class TestSelectionAllowCallRecheck_C7_005 extends JunitBaseTestCase {
         // 腿 2（OPEN 冷却期满）：投影 true → 规则命中；权威 allowCall（选中后唯一调用点）
         // 放行 → HALF_OPEN 探针。
         breaker.recordFailure(a.getModelKey());
-        Thread.sleep(80);
+        clock.advance(80);
         selected = strategy.select(request("p", "m"), List.of(a), health, Set.of());
         assertNotNull(selected, "rule-selected candidate with elapsed cooldown must pass the "
                 + "authoritative allowCall recheck");
