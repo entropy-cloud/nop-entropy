@@ -128,7 +128,6 @@
             "baseline.get",
             "baseline.put",
             "intercept.auditQuery",
-<<<<<<< HEAD
             "correlate.spansQuery",
             "record.start",
             "record.mark",
@@ -137,9 +136,6 @@
             "record.export",
             "record.abort",
             "record.resume"
-=======
-            "correlate.spansQuery"
->>>>>>> 2eeb031da2 (feat(devtools): WI2 服务边界织入 + 全栈关联 + 改参审计环 (devtools-gateway-wi2, plan 2597))
           ]
         }
       ],
@@ -148,15 +144,7 @@
           "sample": {
             "protocol": "devtools",
             "version": 1,
-<<<<<<< HEAD
             "methods": ["session.attach", "intercept.auditQuery", "correlate.spansQuery"]
-=======
-            "methods": [
-              "session.attach",
-              "intercept.auditQuery",
-              "correlate.spansQuery"
-            ]
->>>>>>> 2eeb031da2 (feat(devtools): WI2 服务边界织入 + 全栈关联 + 改参审计环 (devtools-gateway-wi2, plan 2597))
           },
           "reason": "required methods missing"
         },
@@ -196,7 +184,6 @@
               "baseline.get",
               "baseline.put",
               "intercept.auditQuery",
-<<<<<<< HEAD
               "correlate.spansQuery",
               "record.start",
               "record.mark",
@@ -204,9 +191,6 @@
               "record.stop",
               "record.export",
               "record.abort"
-=======
-              "correlate.spansQuery"
->>>>>>> 2eeb031da2 (feat(devtools): WI2 服务边界织入 + 全栈关联 + 改参审计环 (devtools-gateway-wi2, plan 2597))
             ]
           },
           "reason": "version must be 1"
@@ -635,13 +619,7 @@
             "tag": "why:disabled"
           },
           "degraded": {
-<<<<<<< HEAD
             "reasons": ["cross-origin image replaced"]
-=======
-            "reasons": [
-              "cross-origin image replaced"
-            ]
->>>>>>> 2eeb031da2 (feat(devtools): WI2 服务边界织入 + 全栈关联 + 改参审计环 (devtools-gateway-wi2, plan 2597))
           }
         }
       ],

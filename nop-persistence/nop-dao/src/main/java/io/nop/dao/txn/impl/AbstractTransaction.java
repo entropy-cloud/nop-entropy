@@ -221,13 +221,9 @@ public abstract class AbstractTransaction implements ITransaction {
     public void rollback(Throwable error) {
         LOG.info("nop.dao.txn.rollback:txn={}", this);
 
-        // 2.3-C2-016：状态门控——仅 OPEN 可进入 rollback；非 OPEN（已提交/已关闭）语义是"已结束"
-        // 而非"重复启动"，改用 ERR_TXN_ALREADY_FINISHED
+        // 2.3-C2-016：状态门控——仅 OPEN 可进入 rollback
         if (!state.compareAndSet(TxnState.OPEN, TxnState.ROLLING_BACK))
-<<<<<<< HEAD
             // plan 2587：终态后 rollback 属「已结束」误用，不再误报「已启动」
-=======
->>>>>>> e213941c25 (fix(merge-review): R1 全量分片审查（13 独立子代理，0B/14M/40+minor）→ 4 聚类修复子代理 14 项 Major 全部核实为真实缺陷并修复 + R2 共识轮复审 16 项全 PASS（agent_dd9f0f58）——Kafka restoredOffsets ConcurrentSkipListMap+drain 不复活 running+probe 独立 transactionalId/CachingTableLookup 调度环容错/AbstractTransaction COMMITTING 卡死修复+rollback 语义码/WfEngine and-join reject 二次门/ShardAlgorithms interval 锚定同源/CheckpointJournal 字节超限排空修复/TeamTaskFlowOrchestrator drain 观测+currentRun per-run 化/DslToolImpl 路径围栏两面/SandboxProcessCleanup CharsetDecoder 跨 chunk/JobLedgerCleaner 排序 asc/IncrementalJobManager 冲突五段式收口/LettucePubSub stopped 门/GraphQLSubscriptionManager null NPE/ChatServiceImpl offer 自旋/Feishu client 惰性重建；新增回归钉 8+（含 修复前红 推演留证）；受影响模块逐模块全绿)
             throw newError(ERR_TXN_ALREADY_FINISHED).param("state", state.get().name());
 
         beforeRollback(error);
@@ -372,8 +368,9 @@ public abstract class AbstractTransaction implements ITransaction {
             beforeCommit();
             beforeCompletion();
         } catch (Exception e) {
-            // 状态机收口：before* 抛错若只留 COMMITTING，rollback 的 CAS(OPEN→ROLLING_BACK) 必败，
-            // 事务永久卡死无法回滚——与 doCommit 失败同形，尽力终态 ROLLED_BACK + UNKNOWN 通知后透传
+            // 状态机收口（concurrency-audit R1）：before* 抛错若只留 COMMITTING，
+            // rollback 的 CAS(OPEN→ROLLING_BACK) 必败，事务永久卡死无法回滚——
+            // 与 doCommit 失败同形，尽力终态 ROLLED_BACK + UNKNOWN 通知后透传
             state.set(TxnState.ROLLED_BACK);
             afterCompletion(CompleteStatus.UNKNOWN);
             throw newError(ERR_TXN_COMMIT_FAIL).cause(e).forWrap();

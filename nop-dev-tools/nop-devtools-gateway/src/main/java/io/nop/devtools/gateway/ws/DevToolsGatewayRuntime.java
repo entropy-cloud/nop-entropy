@@ -7,7 +7,6 @@ import io.nop.api.core.auth.IActionAuthChecker;
 import io.nop.api.core.auth.IUserContext;
 import io.nop.api.core.auth.IUserContextExtractor;
 import io.nop.devtools.gateway.auth.DevToolsPermissions;
-<<<<<<< HEAD
 import io.nop.devtools.gateway.correlate.SpanCorrelator;
 import io.nop.devtools.gateway.intercept.InterceptAuditLog;
 import io.nop.devtools.gateway.intercept.InterceptFrameEngine;
@@ -15,14 +14,6 @@ import io.nop.devtools.gateway.intercept.InterceptRegistry;
 import io.nop.devtools.gateway.spi.ICaptureMediaStoreSpi;
 import io.nop.devtools.gateway.spi.IRecordingGatewaySpi;
 import io.nop.devtools.gateway.store.DevToolsVfsStore;
-=======
-import io.nop.devtools.gateway.correlate.TraceCorrelator;
-import io.nop.devtools.gateway.intercept.DevToolsServiceBoundary;
-import io.nop.devtools.gateway.intercept.InterceptAuditRing;
-import io.nop.devtools.gateway.intercept.InterceptFrameEngine;
-import io.nop.devtools.gateway.intercept.InterceptRegistry;
-import io.nop.devtools.gateway.intercept.ValueSnapshotGuard;
->>>>>>> 2eeb031da2 (feat(devtools): WI2 服务边界织入 + 全栈关联 + 改参审计环 (devtools-gateway-wi2, plan 2597))
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -39,9 +30,6 @@ public class DevToolsGatewayRuntime {
     private final DevToolsSessionManager sessionManager;
     private final InterceptRegistry interceptRegistry = new InterceptRegistry();
     private final InterceptFrameEngine interceptEngine;
-    private final InterceptAuditRing auditRing;
-    private final TraceCorrelator correlator;
-    private final DevToolsServiceBoundary serviceBoundary;
     private final IUserContextExtractor userContextExtractor;
     private final IActionAuthChecker authChecker;
     private final long leaseTtlMillis;
@@ -69,7 +57,6 @@ public class DevToolsGatewayRuntime {
         this.sessionManager = new DevToolsSessionManager(leaseTtlMillis, logCapacity);
         this.interceptEngine = new InterceptFrameEngine(interceptRegistry, interceptTimeoutMs,
                 session -> DevToolsPermissions.requirePermission(authChecker,
-<<<<<<< HEAD
                         sessionUserContext(session), DevToolsPermissions.INTERCEPT_WRITE),
                 new InterceptAuditLog(DEFAULT_MAX_AUDIT_ENTRIES));
         this.sessionManager.setExpiryListener(this::onSessionsExpired);
@@ -117,14 +104,6 @@ public class DevToolsGatewayRuntime {
     /** 停止租约定时器（装配销毁时调用；幂等，重复调用安全）。 */
     public void shutdown() {
         sessionManager.stopSweepTimer();
-=======
-                        sessionUserContext(session), DevToolsPermissions.INTERCEPT_WRITE));
-        this.auditRing = new InterceptAuditRing(logCapacity);
-        this.correlator = new TraceCorrelator(logCapacity);
-        // plan 2597 N2：织入单目标 = 最近 attach 会话；快照守卫默认 depth 8 / string 64k / entries 100
-        this.serviceBoundary = new DevToolsServiceBoundary(interceptEngine,
-                sessionManager::latestAttached, new ValueSnapshotGuard(8, 64_000, 100), auditRing, correlator);
->>>>>>> 2eeb031da2 (feat(devtools): WI2 服务边界织入 + 全栈关联 + 改参审计环 (devtools-gateway-wi2, plan 2597))
     }
 
     /** 端点适配器与测试取用的静态单例（装配后 install，销毁时 uninstall）。 */
@@ -146,19 +125,6 @@ public class DevToolsGatewayRuntime {
 
     public InterceptFrameEngine interceptEngine() {
         return interceptEngine;
-    }
-
-    /** 服务边界织入通道（plan 2597）：装饰器宿主接线的取用面。 */
-    public DevToolsServiceBoundary serviceBoundary() {
-        return serviceBoundary;
-    }
-
-    public InterceptAuditRing auditRing() {
-        return auditRing;
-    }
-
-    public TraceCorrelator correlator() {
-        return correlator;
     }
 
     public long leaseTtlMillis() {

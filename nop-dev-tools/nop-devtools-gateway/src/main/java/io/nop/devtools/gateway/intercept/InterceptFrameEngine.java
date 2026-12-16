@@ -31,30 +31,6 @@ public class InterceptFrameEngine {
     /** 服务边界触发结果：WI1 帧引擎的裁决面（织入层消费）。 */
     public enum Outcome {CONTINUE, MODIFIED, SHORT_CIRCUIT}
 
-    /**
-     * plan 2597：完整裁决值——WI2 织入层消费面。shortCircuit 的 response 值（WI1
-     * {@code onServiceBoundary} 仅返回 enum、response 丢弃）与超时 degraded 标记在此透出。
-     */
-    public static final class BoundaryDecision {
-        private final Outcome outcome;
-        private final Object response;
-        private final boolean degraded;
-
-        BoundaryDecision(Outcome outcome, Object response, boolean degraded) {
-            this.outcome = outcome;
-            this.response = response;
-            this.degraded = degraded;
-        }
-
-        public Outcome outcome() { return outcome; }
-
-        /** 仅 SHORT_CIRCUIT 时非 null：前端 resolve 携带的短路响应值。 */
-        public Object response() { return response; }
-
-        /** true = resolve 超时未达，引擎已自动 continue 并出站 intercept.degraded。 */
-        public boolean degraded() { return degraded; }
-    }
-
     public static final String EVENT_INTERCEPT_FRAME = "intercept.frame";
     public static final String EVENT_INTERCEPT_DEGRADED = "intercept.degraded";
 
@@ -87,42 +63,14 @@ public class InterceptFrameEngine {
     }
 
     /**
-     * 服务边界触发面（单载荷形态：显示与 patch 目标为同一对象，WI1 语义不变）。
-     * 返回裁决：CONTINUE（原样放行）/ MODIFIED（result/args 被 patch 后的最终载荷）/
-     * SHORT_CIRCUIT（payload 即短路响应）。
+     * 服务边界触发面。返回裁决：CONTINUE（原样放行）/ MODIFIED（result/args 被 patch
+     * 后的最终载荷）/ SHORT_CIRCUIT（payload 即短路响应）。
      */
     public Outcome onServiceBoundary(DevToolsSession session, String phase, String service, String requestId,
                                      String interactionId, Object payloadValue, Long durationMs) {
-<<<<<<< HEAD
         return onServiceBoundaryDetailed(session, phase, service, requestId, interactionId,
                 payloadValue, durationMs).outcome();
     }
-=======
-        return onServiceBoundary(session, phase, service, requestId, interactionId,
-                payloadValue, payloadValue, durationMs);
-    }
-
-    /**
-     * 服务边界触发面（plan 2597 B1 裁定：显示快照与 patch 目标分离）——帧内出站与前端
-     * 显示走 {@code displayValue}（装饰器传入的截断快照副本），resolve=modify 的 patch
-     * 应用与 MODIFIED 返回走 {@code patchTarget}（真实对象）：截断不影响 modify 生效、
-     * 业务返回值不被快照污染。SHORT_CIRCUIT 时 patchTarget 不被改动。
-     */
-    public Outcome onServiceBoundary(DevToolsSession session, String phase, String service, String requestId,
-                                     String interactionId, Object displayValue, Object patchTarget, Long durationMs) {
-        return decide(session, phase, service, requestId, interactionId, displayValue, patchTarget, durationMs)
-                .outcome();
-    }
-
-    /**
-     * plan 2597 织入层入口：与 {@code onServiceBoundary} 同语义，返回完整
-     * {@link BoundaryDecision}（shortCircuit response + degraded 标记）。
-     */
-    public BoundaryDecision decide(DevToolsSession session, String phase, String service, String requestId,
-                                   String interactionId, Object displayValue, Object patchTarget, Long durationMs) {
-        if (!registry.matches(service))
-            return new BoundaryDecision(Outcome.CONTINUE, null, false);
->>>>>>> 2eeb031da2 (feat(devtools): WI2 服务边界织入 + 全栈关联 + 改参审计环 (devtools-gateway-wi2, plan 2597))
 
     /**
      * 裁决 + 降级标记（plan 2603 Phase 2 加性读取面）：超时/中断自动 continue 时
@@ -147,9 +95,9 @@ public class InterceptFrameEngine {
         if (interactionId != null)
             payload.put("interactionId", interactionId);
         if ("before:handler".equals(phase)) {
-            payload.put("args", displayValue);
+            payload.put("args", payloadValue);
         } else {
-            payload.put("result", displayValue);
+            payload.put("result", payloadValue);
             if (durationMs != null)
                 payload.put("durationMs", durationMs);
         }
@@ -173,7 +121,6 @@ public class InterceptFrameEngine {
             }
             if (resolve == null) {
                 emitDegraded(session, payload);
-<<<<<<< HEAD
                 auditLog.record(session.sessionId(), eventId, service, phase, "continue", "timeout-degraded",
                         System.currentTimeMillis() - startedAt);
                 return new BoundaryVerdict(Outcome.CONTINUE, true);
@@ -188,15 +135,6 @@ public class InterceptFrameEngine {
             auditLog.record(session.sessionId(), eventId, service, phase, "continue", "interrupted",
                     System.currentTimeMillis() - startedAt);
             return new BoundaryVerdict(Outcome.CONTINUE, true);
-=======
-                return new BoundaryDecision(Outcome.CONTINUE, null, true);
-            }
-            return applyDecision(resolve, patchTarget);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            emitDegraded(session, payload);
-            return new BoundaryDecision(Outcome.CONTINUE, null, true);
->>>>>>> 2eeb031da2 (feat(devtools): WI2 服务边界织入 + 全栈关联 + 改参审计环 (devtools-gateway-wi2, plan 2597))
         } finally {
             pendingByEventId.remove(eventId);
         }
@@ -249,15 +187,15 @@ public class InterceptFrameEngine {
         session.sendEvent(EVENT_INTERCEPT_DEGRADED, payload);
     }
 
-    private BoundaryDecision applyDecision(Map<String, Object> resolve, Object patchTarget) {
+    private Outcome applyResolve(Map<String, Object> resolve, Object payloadValue) {
         String action = String.valueOf(resolve.get("action"));
         return switch (action) {
-            case "continue" -> new BoundaryDecision(Outcome.CONTINUE, null, false);
+            case "continue" -> Outcome.CONTINUE;
             case "modify" -> {
-                applyPatch(patchTarget, resolve.get("patch"));
-                yield new BoundaryDecision(Outcome.MODIFIED, null, false);
+                applyPatch(payloadValue, resolve.get("patch"));
+                yield Outcome.MODIFIED;
             }
-            case "shortCircuit" -> new BoundaryDecision(Outcome.SHORT_CIRCUIT, resolve.get("response"), false);
+            case "shortCircuit" -> Outcome.SHORT_CIRCUIT;
             default -> throw new NopException(ERR_DEVTOOLS_INTERCEPT_PATCH_INVALID).param("action", action);
         };
     }

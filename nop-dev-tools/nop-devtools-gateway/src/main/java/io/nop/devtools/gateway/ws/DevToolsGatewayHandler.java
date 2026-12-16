@@ -108,7 +108,6 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
             case "log.emit" -> logEmit(id, RpcCodec.requireParams(envelope));
             case "intercept.register" -> interceptRegister(id, RpcCodec.requireParams(envelope));
             case "intercept.resolve" -> interceptResolve(id, RpcCodec.requireParams(envelope));
-<<<<<<< HEAD
             case "capture.upload" -> captureUpload(id, RpcCodec.requireParams(envelope));
             case "baseline.get" -> baselineGet(id, RpcCodec.requireParams(envelope));
             case "baseline.put" -> baselinePut(id, RpcCodec.requireParams(envelope));
@@ -121,20 +120,6 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
             case "record.export" -> recordExport(id, RpcCodec.requireParams(envelope));
             case "record.abort" -> recordAbort(id, RpcCodec.requireParams(envelope));
             case "record.resume" -> recordResume(id, RpcCodec.requireParams(envelope));
-=======
-            case "intercept.auditQuery" -> {
-                RpcCodec.requireValid(RpcCodec.requireParams(envelope), RpcCodec.METHODS,
-                        "definitions/interceptAuditQueryParams");
-                auditQuery(id);
-            }
-            case "correlate.spansQuery" -> {
-                Map<String, Object> spansParams = RpcCodec.requireParams(envelope);
-                RpcCodec.requireValid(spansParams, RpcCodec.METHODS, "definitions/correlateSpansQueryParams");
-                spansQuery(id, spansParams);
-            }
-            case "capture.upload", "baseline.get", "baseline.put" ->
-                    throw new NopException(ERR_DEVTOOLS_METHOD_NOT_IMPLEMENTED).param("method", method);
->>>>>>> 2eeb031da2 (feat(devtools): WI2 服务边界织入 + 全栈关联 + 改参审计环 (devtools-gateway-wi2, plan 2597))
             default -> throw new NopException(ERR_DEVTOOLS_UNKNOWN_METHOD).param("method", method);
         }
     }
@@ -203,7 +188,6 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
         sendResult(id, Map.of("resolved", action));
     }
 
-<<<<<<< HEAD
     /**
      * capture.upload：媒体字节按 base64 解码后落 VFS（mediaId = 内容 SHA-256，天然去重）。
      * 参数按 M0 methods.schema captureUploadParams 校验（kind/encoding 枚举 + 必填字段）。
@@ -428,23 +412,6 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
         if (store == null)
             throw new NopException(ERR_DEVTOOLS_STORE_DISABLED);
         return store;
-=======
-    /** plan 2597：改参审计环查询（devtools:debug gating；会话必需——审计面仅对已 attach 会话开放）。 */
-    private void auditQuery(String id) {
-        DevToolsSession session = requireSession();
-        DevToolsPermissions.requirePermission(runtime.authChecker(),
-                runtime.sessionUserContext(session), DevToolsPermissions.DEBUG);
-        sendResult(id, runtime.auditRing().snapshot());
-    }
-
-    /** plan 2597：span 关联查询（interactionId 过滤可选）。 */
-    private void spansQuery(String id, Map<String, Object> params) {
-        DevToolsSession session = requireSession();
-        DevToolsPermissions.requirePermission(runtime.authChecker(),
-                runtime.sessionUserContext(session), DevToolsPermissions.DEBUG);
-        String interactionId = params.get("interactionId") instanceof String s && !s.isBlank() ? s : null;
-        sendResult(id, runtime.correlator().snapshot(interactionId));
->>>>>>> 2eeb031da2 (feat(devtools): WI2 服务边界织入 + 全栈关联 + 改参审计环 (devtools-gateway-wi2, plan 2597))
     }
 
     private DevToolsSession requireSession() {
