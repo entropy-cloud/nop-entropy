@@ -77,6 +77,10 @@
                 <configuration>
                     <systemPropertyVariables>
                         <nop.retry.scanner.scan-interval-ms>3600000</nop.retry.scanner.scan-interval-ms>
+                        <!-- 首轮扫描同样推远：scheduleWithFixedDelay 初始延迟缺省 0，
+                             每个测试方法的新容器启动即扫共享 DB 中此前容器遗留、租约
+                             已过期的 PENDING 记录，污染新 mock 的副作用计数。 -->
+                        <nop.retry.scanner.initial-delay-ms>3600000</nop.retry.scanner.initial-delay-ms>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>

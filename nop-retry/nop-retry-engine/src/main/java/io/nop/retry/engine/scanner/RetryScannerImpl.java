@@ -41,6 +41,12 @@ public class RetryScannerImpl implements IRetryScanner {
     private IRetryRecordStore recordStore;
     private final PartitionResolver partitionResolver = new PartitionResolver();
     private int scanIntervalMs = 5000;
+    /**
+     * 首轮扫描延迟（毫秒）。缺省 0 = 容器启动即扫（既有行为）。测试环境下共享 DB 中
+     * 此前容器遗留、租约已过期的 PENDING 记录会被新容器的首轮扫描立即执行，干扰
+     * 后续测试的副作用计数——测试装配可将该值与 scan-interval-ms 一并推远。
+     */
+    private long initialDelayMs = 0;
     private int batchSize = 100;
     private long retryingTimeoutMs = NopRetryConstants.DEFAULT_RETRYING_TIMEOUT_MS;
 
@@ -88,6 +94,17 @@ public class RetryScannerImpl implements IRetryScanner {
                     .param(ARG_CONFIG_VALUE, scanIntervalMs);
         }
         this.scanIntervalMs = scanIntervalMs;
+    }
+
+    @InjectValue("@cfg:nop.retry.scanner.initial-delay-ms|0")
+    public void setInitialDelayMs(long initialDelayMs) {
+        // 负值语义不明（过去时刻 = 立即扫描 vs 配置错误），装配期 fail-fast。
+        if (initialDelayMs < 0) {
+            throw new NopException(ERR_RETRY_SCANNER_CONFIG_INVALID)
+                    .param(ARG_CONFIG_KEY, "nop.retry.scanner.initial-delay-ms")
+                    .param(ARG_CONFIG_VALUE, initialDelayMs);
+        }
+        this.initialDelayMs = initialDelayMs;
     }
 
     @InjectValue("@cfg:nop.retry.scanner.batch-size|100")
@@ -189,7 +206,7 @@ public class RetryScannerImpl implements IRetryScanner {
         // 表积压无界」由此闭合；设施级拒绝（提交失败，链真死且不复活）时 running 状态真实化为 false。
         scanFuture = getExecutor().scheduleWithFixedDelay(
                 () -> doScan(processor),
-                0,
+                initialDelayMs,
                 scanIntervalMs,
                 TimeUnit.MILLISECONDS,
                 "nop-retry-scanner",
