@@ -20,7 +20,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -53,7 +55,9 @@ class TestProjectAnalyzerParallel {
         final AtomicInteger newAnalyzerCount = new AtomicInteger();
         final AtomicInteger concurrentInAnalyze = new AtomicInteger();
         final AtomicInteger maxConcurrentInAnalyze = new AtomicInteger();
-        volatile long delayMillis = 0;
+                /** deterministic overlap gate: first 2 analyze() entrants wait for each other instead of sleeping */
+        final CountDownLatch overlapGate = new CountDownLatch(2);
+        volatile boolean gateEnabled = false;
 
         @Override
         public CodeLanguage getLanguage() {
@@ -79,8 +83,9 @@ class TestProjectAnalyzerParallel {
                     int now = concurrentInAnalyze.incrementAndGet();
                     maxConcurrentInAnalyze.accumulateAndGet(now, Math::max);
                     try {
-                        if (delayMillis > 0) {
-                            Thread.sleep(delayMillis);
+                        if (gateEnabled) {
+                            overlapGate.countDown();
+                            overlapGate.await(5, TimeUnit.SECONDS);
                         }
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
@@ -165,7 +170,7 @@ class TestProjectAnalyzerParallel {
             Files.writeString(tempDir.resolve("F" + i + ".java"), "public class SameName {}");
         }
         CountingAdapter adapter = new CountingAdapter();
-        adapter.delayMillis = 30;
+        adapter.gateEnabled = true;
         LanguageAdapterRegistry registry = new LanguageAdapterRegistry();
         registry.registerAdapter(adapter);
 

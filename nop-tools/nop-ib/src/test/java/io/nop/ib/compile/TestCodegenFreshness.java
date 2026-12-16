@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -144,9 +145,10 @@ class TestCodegenFreshness {
         String before = CodegenFreshness.inputsHash(spec, basedir);
 
         // grammar content edit is a generator-input change
-        Thread.sleep(5); // mtime granularity guard
         Files.writeString(repo.resolve("mod-a/src/main/antlr4/a/G.g4"),
                 "grammar G;\nstart: 'y' ;\n");
+        // deterministic mtime granularity guard (no wall-clock wait)
+        bumpMtime(repo.resolve("mod-a/src/main/antlr4/a/G.g4"));
         CodegenFreshness.Spec afterEdit = CodegenFreshness.extractAntlr4(mod, model);
         assertNotEquals(before, CodegenFreshness.inputsHash(afterEdit, basedir),
                 "grammar content edit must change the input hash");
@@ -188,9 +190,9 @@ class TestCodegenFreshness {
                 "unchanged inputs + matching fingerprint must be fresh");
 
         // state 2: grammar edit → stale with the input-change reason
-        Thread.sleep(5);
         Files.writeString(repo.resolve("mod-a/src/main/antlr4/a/G.g4"),
                 "grammar G;\nstart: 'z' ;\n");
+        bumpMtime(repo.resolve("mod-a/src/main/antlr4/a/G.g4"));
         String r2 = CodegenFreshness.staleReason(mod, model, outputs);
         assertNotNull(r2);
         assertTrue(r2.contains("generator inputs changed"), r2);
@@ -201,6 +203,13 @@ class TestCodegenFreshness {
         String r3 = CodegenFreshness.staleReason(mod, model, List.of());
         assertNotNull(r3);
         assertTrue(r3.contains("product set drifted"), r3);
+    }
+
+    /** Deterministic mtime granularity guard: pushes the file mtime 1 minute forward
+     *  without any wall-clock wait, so mtime-sensitive hashes observe the edit. */
+    private static void bumpMtime(Path p) throws java.io.IOException {
+        Files.setLastModifiedTime(p,
+                FileTime.fromMillis(Files.getLastModifiedTime(p).toMillis() + 60_000L));
     }
 
     private static void assertNotEquals(Object a, Object b, String msg) {

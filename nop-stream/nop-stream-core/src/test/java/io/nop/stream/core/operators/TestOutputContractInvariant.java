@@ -60,7 +60,8 @@ import static org.junit.jupiter.api.Assertions.fail;
  * Output-contract family invariant gate (Cycle 2 / I1, invariant #6, PD-15): every main
  * {@link Output} implementation class's {@code collect(OutputTag, X)} behavior must match the
  * classification in {@code ai-dev/audits/nop-stream-invariants/output-contract-registry.json}
- * (classification vocabulary: {@code forward} / {@code fail-fast} / {@code pinned-known-violation}).
+ * (classification vocabulary: {@code forward} / {@code fail-fast} / {@code pinned-known-violation} /
+ * {@code no-op} — REG-8 headless-source declared boundary).
  *
  * <p>The registry is the single source of truth (mirroring the {@code InvariantTableCompleteness}
  * precedent of reading the ai-dev gate tables): a classification migration (e.g. Cycle 2 / I4
@@ -158,9 +159,12 @@ public class TestOutputContractInvariant {
             case "pinned-known-violation":
                 assertPinnedNoOpBehavior(fqcn);
                 break;
+            case "no-op":
+                assertDeclaredNoOpBehavior(fqcn);
+                break;
             default:
                 fail("unknown registry classification '" + classification + "' for " + fqcn
-                        + "; vocabulary = {forward, fail-fast, pinned-known-violation}");
+                        + "; vocabulary = {forward, fail-fast, pinned-known-violation, no-op}");
         }
     }
 
@@ -259,6 +263,34 @@ public class TestOutputContractInvariant {
             default:
                 fail("no fail-fast harness for " + fqcn
                         + "; a new fail-fast-classified implementation class needs a harness here (no silent skip)");
+        }
+    }
+
+    /**
+     * REG-8 declared-boundary harness (V1 registry backfill 2026-12-07): the headless-source
+     * DiscardingOutput is the adjudicated no-op semantics — BOTH collect forms absorb the record
+     * without throwing, and no downstream consumer exists. Throwing here = the boundary regressed
+     * into a fail-fast (would kill legitimate headless source-only runs).
+     */
+    private void assertDeclaredNoOpBehavior(String fqcn) throws Exception {
+        switch (fqcn) {
+            case "io.nop.stream.core.execution.task.StreamTaskInvokable$DiscardingOutput": {
+                Class<?> clazz = Class.forName(fqcn);
+                java.lang.reflect.Field f = clazz.getDeclaredField("INSTANCE");
+                f.setAccessible(true);
+                Object instance = f.get(null);
+                // collect(OutputTag, record): absorbed, no throw (invokeCollectOutputTag wraps
+                // any throwable as IllegalStateException, which fails the test)
+                invokeCollectOutputTag(instance, fqcn, new StreamRecord<>("v", 10));
+                // collect(record): absorbed, no throw
+                java.lang.reflect.Method collect = clazz.getDeclaredMethod("collect", StreamRecord.class);
+                collect.setAccessible(true);
+                collect.invoke(instance, new StreamRecord<>("v", 10));
+                break;
+            }
+            default:
+                fail("no declared-no-op harness for " + fqcn
+                        + "; a new no-op-classified implementation class needs a harness here (no silent skip)");
         }
     }
 

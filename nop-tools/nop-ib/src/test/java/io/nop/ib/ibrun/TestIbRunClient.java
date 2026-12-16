@@ -102,9 +102,8 @@ class TestIbRunClient {
 
     /** Wait for exit (files absorb output — no pipe-buffer deadlock), then read. */
     private static String[] waitAndRead(Process p, long timeoutMs) throws Exception {
-        long deadline = System.currentTimeMillis() + timeoutMs;
-        while (p.isAlive() && System.currentTimeMillis() < deadline)
-            Thread.sleep(100);
+        // bounded deterministic wait (no poll-sleep loop)
+        p.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         String errB = new String(p.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
         if (p.isAlive())
