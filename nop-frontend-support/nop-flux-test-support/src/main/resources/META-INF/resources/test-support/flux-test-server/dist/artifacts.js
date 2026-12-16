@@ -70,7 +70,7 @@ const VIDEO_EVERY_NTH_FRAME = 4;
 /** Short CDP timeout for the failure screenshot so a hung compositor cannot
  * stall the failure path. */
 const SCREENSHOT_TIMEOUT_MS = 2_500;
-function sanitizeSpecBase(specName) {
+export function sanitizeSpecBase(specName) {
     return (specName.replace(/\.flux-spec\.ts$/, '') || 'spec').replace(/[^A-Za-z0-9._-]+/g, '-');
 }
 export function createSpecCapture(specName, dir) {

@@ -6,6 +6,7 @@ import { type TestGateway } from './gateway.js';
 import type { BrowserHandle, PageHandle } from './launcher.js';
 import { type ProbeSnapshotSeeds } from './probe.js';
 import type { KernelEventCounts } from './spec-replay.js';
+import type { VisualRunConfig } from './visual-snapshot.js';
 import { type SpecEventWindow } from './spec-window.js';
 export interface SpecExecutionContext {
     targetId: string;
@@ -15,6 +16,7 @@ export interface SpecExecutionContext {
     capture: SpecCapture;
     bridgeState: BridgeState;
     bridgeContext: BridgeSpecContext;
+    exportScreenshots: boolean;
     wt9Ref: {
         current?: DomCaptureHandle;
     };
@@ -33,6 +35,8 @@ interface CreateSpecContextOptions {
     capture: SpecCapture;
     bridgeState: BridgeState;
     window?: SpecEventWindow;
+    exportScreenshots?: boolean;
+    visual?: VisualRunConfig;
 }
 export declare function createSpecEventWindow(specName: string): SpecEventWindow;
 export declare function createSpecContext(options: CreateSpecContextOptions): SpecExecutionContext;

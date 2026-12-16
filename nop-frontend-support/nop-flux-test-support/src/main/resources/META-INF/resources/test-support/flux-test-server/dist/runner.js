@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createSpecCapture, wireSpecCapture, } from './artifacts.js';
 import { createDomCapture } from './dom-capture.js';
@@ -66,15 +67,22 @@ export async function runSpecs(options) {
     shardedPlan.inputOrder.forEach((entry, idx) => outputSlotByOriginalIndex.set(entry.originalIndex, idx));
     const orderedResults = new Array(shardedPlan.inputOrder.length);
     const bundleCache = options.overrides?.bundleCache;
+    const driverEntryPath = options.driverEntryPath;
     const bundleFn = options.overrides?.bundleSpec ??
-        (bundleCache ? (specPath) => bundleCache.bundleSpec(specPath) : bundleSpec);
+        (bundleCache
+            ? (specPath) => bundleCache.bundleSpec(specPath, driverEntryPath)
+            : driverEntryPath
+                ? (specPath) => bundleSpec(specPath, driverEntryPath)
+                : bundleSpec);
     const standaloneFn = bundleCache
         ? (entryPath, globalName) => bundleCache.bundleStandalone(entryPath, globalName)
         : bundleStandalone;
     const [driverCode, preBundled] = await Promise.all([
-        options.driverEntryPath
-            ? standaloneFn(options.driverEntryPath, 'flux_test_driver').then((b) => b.code)
-            : Promise.resolve(undefined),
+        options.driverBundlePath
+            ? readFile(options.driverBundlePath, 'utf8')
+            : options.driverEntryPath
+                ? standaloneFn(options.driverEntryPath, 'flux_test_driver').then((b) => b.code)
+                : Promise.resolve(undefined),
         preBundleSpecs(dispatchEntries, effectiveWorkers, bundleFn),
     ]);
     const createBrowserFn = options.overrides?.createBrowser ??
@@ -176,6 +184,8 @@ export async function runSpecs(options) {
                 capture,
                 window,
                 screenshotMode,
+                ...(options.exportScreenshots ? { exportScreenshots: true } : {}),
+                ...(options.visual && options.visual.mode !== 'none' ? { visual: options.visual } : {}),
                 video,
                 unattributed,
                 ...(options.consoleBaseUrl ? { consoleBaseUrl: options.consoleBaseUrl } : {}),
@@ -235,7 +245,8 @@ export async function runSpecs(options) {
             capture.artifacts.session ||
             capture.artifacts.frames ||
             capture.artifacts.domSnapshots ||
-            capture.artifacts.probe) {
+            capture.artifacts.probe ||
+            capture.artifacts.visualDiff) {
             result.artifacts = capture.artifacts;
         }
         return result;
@@ -321,6 +332,8 @@ async function runSingleSpec(options) {
         capture: options.capture,
         bridgeState: slot.bridgeState,
         window: options.window,
+        exportScreenshots: options.exportScreenshots === true,
+        ...(options.visual ? { visual: options.visual } : {}),
     });
     ctxMap.set(page.targetId, ctx);
     slot.bridgeState.downloadRouter.registerPage(page);
@@ -368,11 +381,17 @@ async function runSingleSpec(options) {
     let succeeded = false;
     let armed = false;
     let specTimer;
+    const visualGlobals = options.visual && options.visual.mode !== 'none'
+        ? ` window.__FLUX_TEST_VISUAL__ = ${JSON.stringify({
+            mode: options.visual.mode,
+            threshold: options.visual.threshold,
+        })};`
+        : '';
     try {
         await Promise.race([
             page.evaluate(`window.__FLUX_TEST_GATEWAY_PORT__ = ${gatewayPort}; window.__FLUX_TEST_TARGET_ID__ = ${JSON.stringify(page.targetId)};${options.gatewayToken
                 ? ` window.__FLUX_TEST_GATEWAY_TOKEN__ = ${JSON.stringify(options.gatewayToken)};`
-                : ''} true`),
+                : ''} window.__FLUX_TEST_EXPORT_SCREENSHOTS__ = ${options.exportScreenshots === true ? 'true' : 'false'};${visualGlobals} true`),
             abortPromise,
         ]);
         if (options.driverCode) {

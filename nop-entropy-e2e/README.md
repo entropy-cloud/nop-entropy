@@ -18,7 +18,7 @@ nop-entropy-e2e/
     auth-login / auth-dept / auth-role / auth-user / auth-resource.flux-spec.ts
   scripts/
     e2e-server.sh           # backend lifecycle (nop-ib dev launcher preferred)
-    run-flux-test.sh        # flux-test CLI wrapper (JAR-resident bundle)
+    run-flux-test.sh        # flux-test CLI wrapper (JAR-resident CLI + prebuilt IIFE driver)
     run-all-flux.sh         # full regression across the four backends
   packages/e2e-shared/      # FROZEN (excluded from workspace install)
 ```
@@ -49,7 +49,7 @@ scripts/e2e-server.sh auth start   # start one backend manually
 
 Debug a single spec: start the backend, then
 `BASE_URL=http://127.0.0.1:8080 pnpm test:flux -- --spec tests/e2e/flux/<spec>`.
-Console UI: `<base-url>/__flux_test__`. Run history: `_tmp/ft/_tmp/flux-runs/`.
+Console UI: `<base-url>/__flux_test__`. Run history: `_tmp/flux-runs/` (under the test-support dir when run straight from the CLI resources: `_tmp/flux-runs/` is resolved relative to the CLI's own tree).
 
 Key conventions (see roadmap `ai-dev/backlog/flux-test-e2e-migration-roadmap.md`
 §执行经验): fragment-only navigation inside specs, idempotent RPC login, no

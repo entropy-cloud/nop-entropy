@@ -3,12 +3,17 @@ function stringifyArg(arg) {
         return arg;
     if (arg instanceof Error)
         return `${arg.name}: ${arg.message}`;
-    try {
-        return JSON.stringify(arg) ?? String(arg);
-    }
-    catch {
-        return String(arg);
-    }
+    // Circular-safe stringify: never throws on self-referencing payloads.
+    const seen = new WeakSet();
+    const json = JSON.stringify(arg, (_key, value) => {
+        if (typeof value === 'object' && value !== null) {
+            if (seen.has(value))
+                return '[Circular]';
+            seen.add(value);
+        }
+        return value;
+    });
+    return json ?? String(arg);
 }
 export function installErrorRecorder(target = window) {
     if (typeof target === 'undefined' || target.__FLUX_TEST_ERRORS_INSTALLED__) {

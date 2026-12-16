@@ -16,6 +16,8 @@ export interface ConsoleServerOptions {
     historyRetentionDays?: number;
     /** Failure screenshot mode passed through to the runner (default viewport). */
     screenshot?: ScreenshotMode;
+    /** Export tagged ft.screenshot() calls as real CDP PNGs into the run dir. */
+    exportScreenshots?: boolean;
     /** Per-spec screencast keyframes recording (default off). */
     video?: boolean;
     /** WT9: DOM snapshot/AXTree anchor capture (default off). */

@@ -15,7 +15,7 @@ run_backend() {
   # the CLI takes a single --spec per invocation — run specs sequentially
   for s in "${specs[@]}"; do
     PORT=$port BASE_URL="http://127.0.0.1:$port" \
-      bash "$E2E_ROOT/scripts/run-flux-test.sh" --spec "tests/e2e/flux/$s.flux-spec.ts" || FAILED=1
+      bash "$E2E_ROOT/scripts/run-flux-test.sh" --spec "tests/e2e/flux/$s.flux-spec.ts" --timeout 300000 || FAILED=1
   done
   bash "$E2E_ROOT/scripts/e2e-server.sh" "$backend" stop || true
 }

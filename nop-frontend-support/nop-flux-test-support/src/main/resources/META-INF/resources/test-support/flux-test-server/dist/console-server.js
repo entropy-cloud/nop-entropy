@@ -424,6 +424,7 @@ export async function startConsoleServer(options) {
         driverEntryPath: options.driverEntryPath,
         reportPath: options.reportPath,
         screenshot: options.screenshot,
+        ...(options.exportScreenshots ? { exportScreenshots: true } : {}),
         video: options.video,
         artifactsDir: options.artifactsDir,
         runsDir: options.runsDir,

@@ -16,7 +16,8 @@
     "jsdom": "^26.0.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node build-iife.mjs",
+    "build:iife": "node build-iife.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "lint": "eslint src --ext .ts --cache --cache-location node_modules/.cache/eslint"

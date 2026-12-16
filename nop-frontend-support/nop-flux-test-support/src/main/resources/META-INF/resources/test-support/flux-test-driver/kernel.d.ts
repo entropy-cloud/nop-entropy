@@ -6,6 +6,7 @@ declare global {
         __FLUX_TEST_GATEWAY_PORT__?: number;
         __FLUX_TEST_TARGET_ID__?: string;
         __FLUX_TEST_GATEWAY_TOKEN__?: string;
+        __FLUX_TEST_EXPORT_SCREENSHOTS__?: boolean;
     }
 }
 export interface KernelAttachResult {

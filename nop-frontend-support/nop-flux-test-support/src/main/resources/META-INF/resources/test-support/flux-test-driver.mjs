@@ -1421,7 +1421,70 @@ ${expression}
       const kernel = requireKernel(api);
       if (!kernel.screenshot)
         throw new Error("kernel-not-attached: capture channel not wired");
-      return kernel.screenshot(options);
+      const result = await kernel.screenshot(options);
+      const exportEnabled = globalThis.__FLUX_TEST_EXPORT_SCREENSHOTS__ === true;
+      const tag = typeof options?.tag === "string" ? options.tag : void 0;
+      if (exportEnabled && tag !== void 0) {
+        const captureId = result && typeof result === "object" && "id" in result && typeof result.id === "string" ? result.id : void 0;
+        await requireRealInputBridge("screenshot")("bridge.saveScreenshot", {
+          tag,
+          ...captureId ? { id: captureId } : {},
+          ...options?.fullPage === true ? { fullPage: true } : {}
+        });
+      }
+      return result;
+    },
+    async expectVisualSnapshot(tag, options) {
+      const visual = globalThis.__FLUX_TEST_VISUAL__;
+      const mode = visual?.mode;
+      if (mode !== "write" && mode !== "compare") {
+        const skipped = {
+          passed: true,
+          kind: "expectVisualSnapshot",
+          actual: "skipped",
+          expected: tag,
+          because: "visual mode none \u2014 no capture IO"
+        };
+        notifyAssertSafe(skipped);
+        return skipped;
+      }
+      const started = monotonicNow();
+      let thrown;
+      let result;
+      try {
+        result = await requireRealInputBridge("expectVisualSnapshot")("bridge.visualExpect", {
+          tag,
+          ...options?.fullPage === true ? { fullPage: true } : {},
+          ...options?.threshold !== void 0 ? { threshold: options.threshold } : {},
+          ...options?.maxDiffRatio !== void 0 ? { maxDiffRatio: options.maxDiffRatio } : {},
+          ...options?.ignoreRegions?.length ? { ignoreRegions: options.ignoreRegions } : {}
+        });
+      } catch (err) {
+        thrown = err instanceof Error ? err : new Error(String(err), { cause: err });
+      }
+      const durationMs = monotonicNow() - started;
+      if (thrown) {
+        const message = thrown instanceof Error ? thrown.message : String(thrown);
+        const failed = {
+          passed: false,
+          kind: "expectVisualSnapshot",
+          actual: mode === "write" ? "write-failed" : `diffRatio>max (mode=compare)`,
+          expected: tag,
+          because: message,
+          durationMs
+        };
+        notifyAssertSafe(failed);
+        throw new Error(`expectVisualSnapshot(${tag}) failed: ${message}`);
+      }
+      const check = {
+        passed: true,
+        kind: "expectVisualSnapshot",
+        actual: mode === "write" ? `baseline written: ${String(result?.path ?? "")}` : `diffRatio=${String(result?.diffRatio ?? "0")}`,
+        expected: tag,
+        durationMs
+      };
+      notifyAssertSafe(check);
+      return check;
     },
     expect: createExpect(getApi, notifyAssertSafe),
     expectWeb: createWebExpect(notifyAssertSafe),
@@ -1579,11 +1642,16 @@ function stringifyArg(arg) {
     return arg;
   if (arg instanceof Error)
     return `${arg.name}: ${arg.message}`;
-  try {
-    return JSON.stringify(arg) ?? String(arg);
-  } catch {
-    return String(arg);
-  }
+  const seen = /* @__PURE__ */ new WeakSet();
+  const json = JSON.stringify(arg, (_key, value) => {
+    if (typeof value === "object" && value !== null) {
+      if (seen.has(value))
+        return "[Circular]";
+      seen.add(value);
+    }
+    return value;
+  });
+  return json ?? String(arg);
 }
 function installErrorRecorder(target = window) {
   if (typeof target === "undefined" || target.__FLUX_TEST_ERRORS_INSTALLED__) {

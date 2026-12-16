@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { type RunHistoryMode } from './run-history.js';
 import type { ScreenshotMode } from './artifacts.js';
+import { type VisualMode } from './visual-snapshot.js';
 import { type ShardOptions } from './worker-plan.js';
 export interface CliArgs {
     spec?: string;
@@ -11,10 +12,17 @@ export interface CliArgs {
     reporter?: string;
     expectedFailures: string[];
     noDriver?: boolean;
+    /** Explicit flux-test-driver source entry (TS or JS); overrides the upstream dev-repo layout. Env: FLUX_TEST_DRIVER_ENTRY. */
+    driverEntry?: string;
+    /** Prebuilt driver IIFE bundle to inject as-is (skips driver esbuild). Env: FLUX_TEST_DRIVER_BUNDLE. */
+    driverBundle?: string;
     open?: boolean;
     watch?: boolean;
     malformed?: boolean;
     screenshot: ScreenshotMode;
+    visual?: VisualMode;
+    visualThreshold?: number;
+    visualBaselineDir?: string;
     artifactsDir?: string;
     video?: boolean;
     captureDomSnapshots?: boolean;
@@ -40,12 +48,22 @@ export interface CliArgs {
     daemonInstanceKey?: string;
 }
 export { collectSpecFiles } from './spec-discovery.js';
+/**
+ * Resolve the flux-test-driver source entry used to bundle the injected driver
+ * (and the spec-import alias): explicit `--driver-entry` / FLUX_TEST_DRIVER_ENTRY
+ * wins; otherwise the upstream dev-repo layout
+ * packages/flux-test-server/dist/cli.js → packages/flux-test-driver/src/index.ts.
+ */
+export declare function resolveDriverEntryPath(explicit?: string): string;
 export declare function deriveRunMode(args: Pick<CliArgs, 'spec' | 'dir'>): RunHistoryMode;
 export declare function parseArgs(argv: string[]): CliArgs;
 export declare function sharedRunOptions(args: CliArgs): {
     reportPath: string | undefined;
     driverEntryPath: string | undefined;
+    driverBundlePath: string | undefined;
     screenshot: ScreenshotMode;
+    exportScreenshots?: boolean | undefined;
+    visual?: import("./visual-snapshot.js").VisualRunConfig | undefined;
     video: boolean | undefined;
     artifactsDir: string | undefined;
     captureDomSnapshots?: boolean | undefined;

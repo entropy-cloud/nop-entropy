@@ -1,54 +1,42 @@
 #!/usr/bin/env bash
 # Run flux-test specs against an already-started backend (scripts/e2e-server.sh).
-# The flux-test CLI ships inside the nop-flux-test-support JAR resources; the
-# only external dep is esbuild (see roadmap W2.2: distribution = packaged
-# artifact, not an npm registry package).
+#
+# The flux-test CLI runs STRAIGHT from the nop-flux-test-support JAR resources
+# (extracted under src/main/resources/META-INF/resources/test-support). No
+# staging/copy:
+#   - the in-page driver is the PREBUILT IIFE bundle `flux-test-driver.iife.js`
+#     (global flux_test_driver) injected as-is via `--driver-bundle` — zero
+#     driver esbuild per run;
+#   - specs are still bundled per run (they are TS sources); the CLI resolves
+#     its only external npm dep (esbuild) from this e2e workspace's
+#     node_modules via its lazy loader.
 #
 # Usage:
 #   scripts/run-flux-test.sh --spec path/to/x.flux-spec.ts [extra flux-test args]
 #   scripts/run-flux-test.sh --dir tests/e2e/flux [extra flux-test args]
 # Env:
-#   BASE_URL   target backend (default http://127.0.0.1:8080)
-#   FLUX_TEST  override CLI path
+#   BASE_URL           target backend (default http://127.0.0.1:8080)
+#   FLUX_TEST_SUPPORT  override test-support dir (default: the JAR resources)
+#   FLUX_TEST_ESBUILD  override the esbuild entry (default: resolved from cwd)
 set -euo pipefail
 
 E2E_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BASE_URL="${BASE_URL:-http://127.0.0.1:8080}"
-# stage the whole test-support tree: flux-test-server/cli.js + the sibling
-# flux-test-driver/ sources the runner bundles into the injected script
-TEST_SUPPORT_SRC="${FLUX_TEST:-$E2E_ROOT/../nop-frontend-support/nop-flux-test-support/src/main/resources/META-INF/resources/test-support}"
+TEST_SUPPORT_DIR="${FLUX_TEST_SUPPORT:-$E2E_ROOT/../nop-frontend-support/nop-flux-test-support/src/main/resources/META-INF/resources/test-support}"
+CLI="$TEST_SUPPORT_DIR/flux-test-server/cli.js"
+DRIVER_BUNDLE="$TEST_SUPPORT_DIR/flux-test-driver.iife.js"
 
-if [[ ! -f "$TEST_SUPPORT_SRC/flux-test-server/cli.js" ]]; then
-  echo "flux-test CLI missing at $TEST_SUPPORT_SRC/flux-test-server/cli.js" >&2
+if [[ ! -f "$CLI" ]]; then
+  echo "flux-test CLI missing at $CLI" >&2
   echo "run nop-chaos-next scripts/sync-site.sh first" >&2
   exit 1
 fi
-
-# The runner resolves the driver as dirname(cli)/../../flux-test-driver —
-# upstream layout packages/flux-test-server/dist/cli.js → packages/flux-test-driver.
-# Reproduce that depth: stage/ft/pkgs/flux-test-server/cli.js + stage/ft/flux-test-driver.
-# The driver must be the TS source tree (src/index.ts) — the JAR ships only the
-# compiled copy; sources come from the nop-chaos-next sync chain
-# (apps/main/dist/flux-test-driver, the same tree nop-chaos-next's own
-# `test:flux` resolves).
-STAGE="$E2E_ROOT/_tmp/ft"
-NEXT_DIST="${NEXT_DIST:-/Users/abc/app/nop-chaos-next/apps/main/dist}"
-DRIVER_SRC="$NEXT_DIST/flux-test-driver"
-if [[ ! -f "$STAGE/pkgs/flux-test-server/cli.js" || "$TEST_SUPPORT_SRC/flux-test-server/cli.js" -nt "$STAGE/pkgs/flux-test-server/cli.js" || ! -f "$STAGE/flux-test-driver/src/index.ts" ]]; then
-  rm -rf "$STAGE"
-  mkdir -p "$STAGE/pkgs"
-  cp -R "$TEST_SUPPORT_SRC/flux-test-server" "$STAGE/pkgs/"
-  if [[ -f "$DRIVER_SRC/src/index.ts" ]]; then
-    cp -R "$DRIVER_SRC" "$STAGE/flux-test-driver"
-  else
-    echo "warning: $DRIVER_SRC/src/index.ts missing; falling back to compiled JAR driver copy" >&2
-    cp -R "$TEST_SUPPORT_SRC/flux-test-driver" "$STAGE/flux-test-driver"
-  fi
-  ln -sfn "$E2E_ROOT/node_modules" "$STAGE/pkgs/flux-test-server/node_modules"
+if [[ ! -f "$DRIVER_BUNDLE" ]]; then
+  echo "prebuilt driver bundle missing at $DRIVER_BUNDLE" >&2
+  echo "run nop-chaos-next scripts/pack-flux-extras.mjs + scripts/sync-site.sh first" >&2
+  exit 1
 fi
 
-# Runner resolves the driver relative to cwd — run from the staged dir and
-# pass absolute spec paths.
 SPEC_ARGS=("$@")
 if [[ ${#SPEC_ARGS[@]} -eq 0 ]]; then
   SPEC_ARGS=(--dir "$E2E_ROOT/tests/e2e/flux")
@@ -63,5 +51,7 @@ else
   done
 fi
 
-cd "$STAGE"
-exec node "$STAGE/pkgs/flux-test-server/cli.js" --base-url "$BASE_URL" "${SPEC_ARGS[@]}"
+# Run from the e2e workspace so the CLI's lazy esbuild loader resolves esbuild
+# from this project's node_modules (no symlink / copy into the JAR resources).
+cd "$E2E_ROOT"
+exec node "$CLI" --driver-bundle "$DRIVER_BUNDLE" --base-url "$BASE_URL" "${SPEC_ARGS[@]}"

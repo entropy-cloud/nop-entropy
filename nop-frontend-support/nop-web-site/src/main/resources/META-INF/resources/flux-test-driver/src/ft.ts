@@ -4,6 +4,7 @@ import type {
   AssertCheck,
   DebuggerApiView,
   FtGlobal,
+  ScreenshotOptions,
   TestCasePayload,
   WaitForPredicate,
   WaitForResult,
@@ -152,10 +153,86 @@ export function buildFtGlobal(getApi: () => DebuggerApiView | undefined): FtGlob
         return compile(`return (() => {\n${expression}\n})();`)();
       }
     },
-    async screenshot(options?: unknown) {
+    async screenshot(options?: ScreenshotOptions) {
       const kernel = requireKernel(api);
       if (!kernel.screenshot) throw new Error('kernel-not-attached: capture channel not wired');
-      return kernel.screenshot(options);
+      const result = await kernel.screenshot(options);
+      const exportEnabled =
+        (globalThis as { __FLUX_TEST_EXPORT_SCREENSHOTS__?: boolean })
+          .__FLUX_TEST_EXPORT_SCREENSHOTS__ === true;
+      const tag = typeof options?.tag === 'string' ? options.tag : undefined;
+      if (exportEnabled && tag !== undefined) {
+        const captureId =
+          result &&
+          typeof result === 'object' &&
+          'id' in result &&
+          typeof (result as { id?: unknown }).id === 'string'
+            ? (result as { id: string }).id
+            : undefined;
+        await requireRealInputBridge('screenshot')('bridge.saveScreenshot', {
+          tag,
+          ...(captureId ? { id: captureId } : {}),
+          ...(options?.fullPage === true ? { fullPage: true } : {}),
+        });
+      }
+      return result;
+    },
+    async expectVisualSnapshot(tag, options) {
+      const visual = (
+        globalThis as { __FLUX_TEST_VISUAL__?: { mode?: string; threshold?: number } }
+      ).__FLUX_TEST_VISUAL__;
+      const mode = visual?.mode;
+      if (mode !== 'write' && mode !== 'compare') {
+        const skipped: AssertCheck = {
+          passed: true,
+          kind: 'expectVisualSnapshot',
+          actual: 'skipped',
+          expected: tag,
+          because: 'visual mode none — no capture IO',
+        };
+        notifyAssertSafe(skipped);
+        return skipped;
+      }
+      const started = monotonicNow();
+      let thrown: unknown;
+      let result: Record<string, unknown> | undefined;
+      try {
+        result = (await requireRealInputBridge('expectVisualSnapshot')('bridge.visualExpect', {
+          tag,
+          ...(options?.fullPage === true ? { fullPage: true } : {}),
+          ...(options?.threshold !== undefined ? { threshold: options.threshold } : {}),
+          ...(options?.maxDiffRatio !== undefined ? { maxDiffRatio: options.maxDiffRatio } : {}),
+          ...(options?.ignoreRegions?.length ? { ignoreRegions: options.ignoreRegions } : {}),
+        })) as Record<string, unknown>;
+      } catch (err) {
+        thrown = err instanceof Error ? err : new Error(String(err), { cause: err });
+      }
+      const durationMs = monotonicNow() - started;
+      if (thrown) {
+        const message = thrown instanceof Error ? thrown.message : String(thrown);
+        const failed: AssertCheck = {
+          passed: false,
+          kind: 'expectVisualSnapshot',
+          actual: mode === 'write' ? 'write-failed' : `diffRatio>max (mode=compare)`,
+          expected: tag,
+          because: message,
+          durationMs,
+        };
+        notifyAssertSafe(failed);
+        throw new Error(`expectVisualSnapshot(${tag}) failed: ${message}`);
+      }
+      const check: AssertCheck = {
+        passed: true,
+        kind: 'expectVisualSnapshot',
+        actual:
+          mode === 'write'
+            ? `baseline written: ${String(result?.path ?? '')}`
+            : `diffRatio=${String(result?.diffRatio ?? '0')}`,
+        expected: tag,
+        durationMs,
+      };
+      notifyAssertSafe(check);
+      return check;
     },
     expect: createExpect(getApi, notifyAssertSafe),
     expectWeb: createWebExpect(notifyAssertSafe),

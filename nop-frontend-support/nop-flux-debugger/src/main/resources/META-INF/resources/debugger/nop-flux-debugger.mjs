@@ -6644,17 +6644,23 @@ function computeDomSignature(root) {
   const walk = (element) => {
     const cid = element.getAttribute("data-cid") ?? "";
     const classes = element.getAttribute("class") ?? "";
-    let textLength = 0;
+    let ownText = "";
     for (const child of element.childNodes) {
       if (child.nodeType === 3)
-        textLength += (child.textContent ?? "").trim().length;
+        ownText += (child.textContent ?? "").trim();
     }
-    parts.push(`${element.tagName}.${cid}.${classes}#${textLength}`);
+    parts.push(`${element.tagName}.${cid}.${classes}#${hashString(ownText)}`);
     if (element.children.length > 0)
       Array.from(element.children).forEach(walk);
   };
   walk(root);
   return parts.join("|");
+}
+function hashString(text) {
+  let hash = 5381;
+  for (let i = 0; i < text.length; i += 1)
+    hash = (hash * 33 ^ text.charCodeAt(i)) >>> 0;
+  return `${hash.toString(36)}:${text.length}`;
 }
 async function digestHash(bytes) {
   if (typeof crypto !== "undefined" && crypto.subtle) {
@@ -6762,7 +6768,8 @@ function createIncrementalCapturer() {
   return {
     state,
     async capture(input) {
-      const signature = computeDomSignature(input.root);
+      const captureOptionsSignature = `${input.scale ?? ""}.${input.format ?? ""}.${input.refs?.epoch ?? ""}`;
+      const signature = `${computeDomSignature(input.root)}@${captureOptionsSignature}`;
       if (state.lastSignature === signature && state.lastResult) {
         return { result: state.lastResult, reused: true };
       }
@@ -8161,12 +8168,12 @@ function computeWrittenPathHashes(snapshot, writtenPaths) {
       const current = getPathValue(scopeData, path);
       if (current === void 0)
         continue;
-      pathHashes[`${normalized}::${path}`] = hashString(stableStringify(current));
+      pathHashes[`${normalized}::${path}`] = hashString2(stableStringify(current));
     }
   }
   return pathHashes;
 }
-function hashString(input) {
+function hashString2(input) {
   let hash = 5381;
   for (let i = 0; i < input.length; i++)
     hash = (hash << 5) + hash + input.charCodeAt(i) | 0;
@@ -8175,7 +8182,7 @@ function hashString(input) {
 function computeCheckpointHashes(snapshot) {
   const pathHashes = {};
   for (const [scopeId, scopeData] of Object.entries(snapshot.scopes)) {
-    pathHashes[normalizeScopeKey(scopeId)] = hashString(stableStringify(scopeData));
+    pathHashes[normalizeScopeKey(scopeId)] = hashString2(stableStringify(scopeData));
   }
   return pathHashes;
 }
@@ -15420,7 +15427,7 @@ function TabsContent({ className, keepMounted = true, ...props }) {
     index_parts_exports.Panel,
     {
       "data-slot": "tabs-content",
-      className: cn("flex-1 text-sm outline-none", className),
+      className: cn("flex-1 min-h-0 text-sm outline-none", className),
       keepMounted,
       ...props
     }
@@ -19021,6 +19028,7 @@ var zhCN = {
       connectorMissing: "\u672A\u914D\u7F6E AI \u8FDE\u63A5\u5668\u3002",
       requestFailed: "AI \u8BF7\u6C42\u5931\u8D25",
       requestAborted: "\u5DF2\u505C\u6B62\u751F\u6210",
+      stoppedBadge: "\u5DF2\u505C\u6B62",
       toolLoopMaxReached: "\u5DF2\u8FBE\u5DE5\u5177\u8C03\u7528\u5FAA\u73AF\u4E0A\u9650\u3002",
       copy: "\u590D\u5236",
       copied: "\u5DF2\u590D\u5236",
@@ -19067,6 +19075,7 @@ var zhCN = {
       tokenNoUsage: "\u7528\u91CF\u672A\u4E0A\u62A5",
       suggestionsTitle: "\u5EFA\u8BAE",
       selectConversation: "\u8BF7\u9009\u62E9\u6216\u65B0\u5EFA\u4F1A\u8BDD\u5F00\u59CB\u5BF9\u8BDD\u3002",
+      toolStatusPreparing: "\u51C6\u5907\u4E2D",
       toolStatusRunning: "\u6267\u884C\u4E2D",
       toolStatusSuccess: "\u6210\u529F",
       toolStatusFailed: "\u5931\u8D25",
@@ -19081,6 +19090,17 @@ var zhCN = {
       mentions: "\u63D0\u53CA",
       slashCommands: "\u659C\u6760\u547D\u4EE4",
       closeSuggestions: "\u5173\u95ED\u5EFA\u8BAE",
+      statusTurnError: "\u672C\u8F6E\u8BF7\u6C42\u5931\u8D25\uFF1A{{message}}",
+      statusTurnErrorTitle: "\u672C\u8F6E\u8BF7\u6C42\u5931\u8D25",
+      statusTurnErrorDetail: "{{message}}",
+      statusMaxTokens: "\u56DE\u590D\u5DF2\u8FBE token \u4E0A\u9650",
+      statusMaxTokensTitle: "\u56DE\u590D\u5DF2\u8FBE token \u4E0A\u9650",
+      statusMaxTokensHint: "\u8F93\u51FA\u88AB\u622A\u65AD\uFF0C\u53EF\u63D0\u9AD8 max_tokens \u6216\u7CBE\u7B80\u4E0A\u4E0B\u6587\u540E\u91CD\u8BD5",
+      elapsedSeconds: "\u7528\u65F6 {{seconds}} \u79D2",
+      inheritedHistory: "\u7EE7\u627F\u81EA\u66F4\u65E9\u7684\u4F1A\u8BDD",
+      exitCode: "\u9000\u51FA\u7801 {{code}}",
+      questionReply: "\u56DE\u590D",
+      questionDismiss: "\u5FFD\u7565",
       insertTemplate: "\u63D2\u5165\u6A21\u677F"
     },
     three: {
@@ -19195,7 +19215,9 @@ var zhCN = {
       copyUnsupported: "\u526A\u8D34\u677F\u5728\u5F53\u524D\u73AF\u5883\u4E0D\u53EF\u7528",
       copyFailed: "\u590D\u5236\u5931\u8D25",
       copySuccess: "\u5DF2\u590D\u5236",
-      downloadFailed: "\u4E0B\u8F7D\u5931\u8D25"
+      downloadFailed: "\u4E0B\u8F7D\u5931\u8D25",
+      completed: "\u64CD\u4F5C\u5DF2\u5B8C\u6210",
+      confirmPrompt: "\u786E\u5B9A\u6267\u884C\u6B64\u64CD\u4F5C\u5417\uFF1F"
     },
     form: {
       required: "\u5FC5\u586B",
@@ -19209,6 +19231,10 @@ var zhCN = {
       remove: "\u5220\u9664",
       rowActions: "\u884C\u64CD\u4F5C",
       addItem: "\u6DFB\u52A0\u9879",
+      moveUpTarget: "\u4E0A\u79FB {{noun}} {{index}}",
+      moveDownTarget: "\u4E0B\u79FB {{noun}} {{index}}",
+      removeTarget: "\u5220\u9664 {{noun}} {{index}}",
+      cancelUploadNamed: "\u53D6\u6D88\u4E0A\u4F20 {{name}}",
       maxItemsReached: "\u5DF2\u8FBE\u6700\u5927\u6761\u76EE\u6570\uFF08{{count}}/{{max}}\uFF09",
       checkboxMaxSelected: "\u6700\u591A\u53EF\u9009 {{max}} \u9879",
       checkboxMinSelected: "\u81F3\u5C11\u9700\u9009 {{min}} \u9879",
@@ -20157,16 +20183,16 @@ var zhCN = {
       diagnostic: {
         PRINT_ELEMENTS_INVALID: "\u5143\u7D20\u5217\u8868\u65E0\u6548",
         PRINT_ID_REQUIRED: "\u5143\u7D20\u7F3A\u5C11 id",
-        PRINT_ID_DUPLICATE: "\u5143\u7D20 id \u91CD\u590D",
-        PRINT_KIND_INVALID: "\u6A21\u677F kind \u65E0\u6548",
+        PRINT_ID_DUPLICATE: "\u5143\u7D20 id \u91CD\u590D\uFF1A{{id}}",
+        PRINT_KIND_INVALID: "\u6A21\u677F kind \u5FC5\u987B\u4E3A 'print-template'\uFF0C\u5B9E\u9645\u4E3A {{actual}}",
         PRINT_PAGE_MISSING: "\u7F3A\u5C11\u9875\u9762\u5B9A\u4E49",
-        PRINT_PAPER_UNKNOWN: "\u672A\u77E5\u7EB8\u5F20\u89C4\u683C",
-        PRINT_TYPE_UNKNOWN: "\u672A\u77E5\u5143\u7D20\u7C7B\u578B",
+        PRINT_PAPER_UNKNOWN: "\u672A\u77E5\u7EB8\u5F20\u9884\u8BBE\uFF1A{{name}}",
+        PRINT_TYPE_UNKNOWN: "\u672A\u77E5\u5143\u7D20\u7C7B\u578B\uFF1A{{type}}",
         PRINT_REGION_INVALID: "\u5143\u7D20\u533A\u57DF\u65E0\u6548",
-        PRINT_REGION_OVERFLOW: "\u5143\u7D20\u8D85\u51FA\u9875\u9762\u8FB9\u754C",
+        PRINT_REGION_OVERFLOW: "\u5143\u7D20\u8D85\u51FA {{region}} \u533A\u57DF\u8FB9\u754C",
         PRINT_SOURCE_REQUIRED: "\u6570\u636E\u6E90\u5FC5\u586B",
-        PRINT_FIELD_REQUIRED: "\u7F3A\u5C11\u5FC5\u586B\u5B57\u6BB5",
-        PRINT_FIELD_INVALID: "\u5B57\u6BB5\u53D6\u503C\u65E0\u6548",
+        PRINT_FIELD_REQUIRED: "\u7F3A\u5C11\u5FC5\u586B\u5B57\u6BB5\uFF1A{{detail}}",
+        PRINT_FIELD_INVALID: "\u4E0D\u652F\u6301\u7684\u53D6\u503C\uFF1A{{value}}",
         PRINT_BIND_SYNTAX: "\u7ED1\u5B9A\u8868\u8FBE\u5F0F\u8BED\u6CD5\u9519\u8BEF",
         PRINT_BIND_EVAL: "\u7ED1\u5B9A\u8868\u8FBE\u5F0F\u6C42\u503C\u5931\u8D25",
         PRINT_BIND_PATH_MISSING: "\u7ED1\u5B9A\u8DEF\u5F84\u5728\u6570\u636E\u6E90\u4E2D\u4E0D\u5B58\u5728",
@@ -20654,6 +20680,9 @@ var zhCN = {
       },
       actionSheet: {
         cancel: "\u53D6\u6D88"
+      },
+      floatingBubble: {
+        label: "\u5FEB\u6377\u52A8\u4F5C"
       },
       wheelPicker: {
         confirm: "\u786E\u8BA4",
@@ -21152,6 +21181,7 @@ var enUS = {
       connectorMissing: "AI connector is not configured.",
       requestFailed: "AI request failed",
       requestAborted: "Generation stopped",
+      stoppedBadge: "Stopped",
       toolLoopMaxReached: "Reached the tool call loop limit.",
       copy: "Copy",
       copied: "Copied",
@@ -21198,6 +21228,7 @@ var enUS = {
       tokenNoUsage: "Usage not reported",
       suggestionsTitle: "Suggestions",
       selectConversation: "Select or create a conversation to start.",
+      toolStatusPreparing: "Preparing",
       toolStatusRunning: "Running",
       toolStatusSuccess: "Succeeded",
       toolStatusFailed: "Failed",
@@ -21212,6 +21243,17 @@ var enUS = {
       mentions: "Mentions",
       slashCommands: "Slash commands",
       closeSuggestions: "Close suggestions",
+      statusTurnError: "Turn failed: {{message}}",
+      statusTurnErrorTitle: "Turn failed",
+      statusTurnErrorDetail: "{{message}}",
+      statusMaxTokens: "Response reached the token limit",
+      statusMaxTokensTitle: "Reached the token limit",
+      statusMaxTokensHint: "Output truncated \u2014 raise max_tokens or shorten the context and retry",
+      elapsedSeconds: "after {{seconds}}s",
+      inheritedHistory: "Inherited from earlier conversation",
+      exitCode: "Exit code {{code}}",
+      questionReply: "Reply",
+      questionDismiss: "Dismiss",
       insertTemplate: "Insert template"
     },
     three: {
@@ -21326,7 +21368,9 @@ var enUS = {
       copyUnsupported: "Clipboard is not available in this environment",
       copyFailed: "Copy failed",
       copySuccess: "Copied",
-      downloadFailed: "Download failed"
+      downloadFailed: "Download failed",
+      completed: "Action completed",
+      confirmPrompt: "Are you sure?"
     },
     form: {
       required: "Required",
@@ -21340,6 +21384,10 @@ var enUS = {
       remove: "Remove",
       rowActions: "Row actions",
       addItem: "Add item",
+      moveUpTarget: "Move up {{noun}} {{index}}",
+      moveDownTarget: "Move down {{noun}} {{index}}",
+      removeTarget: "Remove {{noun}} {{index}}",
+      cancelUploadNamed: "Cancel {{name}}",
       maxItemsReached: "Maximum items reached ({{count}}/{{max}})",
       checkboxMaxSelected: "Up to {{max}} options can be selected",
       checkboxMinSelected: "At least {{min}} options must be selected",
@@ -22288,16 +22336,16 @@ var enUS = {
       diagnostic: {
         PRINT_ELEMENTS_INVALID: "Element list is invalid",
         PRINT_ID_REQUIRED: "Element is missing an id",
-        PRINT_ID_DUPLICATE: "Duplicate element id",
-        PRINT_KIND_INVALID: "Invalid template kind",
+        PRINT_ID_DUPLICATE: "Duplicate element id: {{id}}",
+        PRINT_KIND_INVALID: "Template kind must be 'print-template', got {{actual}}",
         PRINT_PAGE_MISSING: "Missing page definition",
-        PRINT_PAPER_UNKNOWN: "Unknown paper size",
-        PRINT_TYPE_UNKNOWN: "Unknown element type",
+        PRINT_PAPER_UNKNOWN: "Unknown paper preset: {{name}}",
+        PRINT_TYPE_UNKNOWN: "Unknown element type: {{type}}",
         PRINT_REGION_INVALID: "Invalid element region",
-        PRINT_REGION_OVERFLOW: "Element overflows the page bounds",
+        PRINT_REGION_OVERFLOW: "Element overflows the {{region}} region bounds",
         PRINT_SOURCE_REQUIRED: "Data source is required",
-        PRINT_FIELD_REQUIRED: "Missing required field",
-        PRINT_FIELD_INVALID: "Invalid field value",
+        PRINT_FIELD_REQUIRED: "Missing required field: {{detail}}",
+        PRINT_FIELD_INVALID: "Unsupported value: {{value}}",
         PRINT_BIND_SYNTAX: "Binding expression syntax error",
         PRINT_BIND_EVAL: "Binding expression evaluation failed",
         PRINT_BIND_PATH_MISSING: "Binding path not found in data source",
@@ -22785,6 +22833,9 @@ var enUS = {
       },
       actionSheet: {
         cancel: "Cancel"
+      },
+      floatingBubble: {
+        label: "Quick actions"
       },
       wheelPicker: {
         confirm: "Confirm",
@@ -30079,6 +30130,8 @@ function evaluateOnce(predicate, deps) {
   }
 }
 function logRetry(deps, attempts, label, detail) {
+  if (attempts !== 1 && attempts % 8 !== 0)
+    return;
   deps.log.append({
     kind: "assertion",
     group: "assertion",

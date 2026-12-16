@@ -1,11 +1,19 @@
 import type { CdpClient } from './cdp-client.js';
 import type { PageHandle } from './launcher.js';
 import { type DownloadRouter } from './download-router.js';
+import { type VisualRunConfig } from './visual-snapshot.js';
 /** Per-spec mutable bridge context owned by SpecExecutionContext. */
 export interface BridgeSpecContext {
     axeInjected: boolean;
+    specName: string;
     downloadDir?: string;
     uploadBatchDirs?: string[];
+    captureDir?: string;
+    exportScreenshots?: boolean;
+    /** Opt-in visual snapshot config (mode none/absent = zero visual IO). */
+    visual?: VisualRunConfig;
+    /** Failure-boundary registration for visual compare artifacts (actual/diff PNGs). */
+    registerVisualArtifact?: (name: string) => void;
 }
 export interface BridgeState {
     client: CdpClient;

@@ -43,6 +43,13 @@
 - reporter：`list|json|junit|github|html` 组合；Console 在 `/__flux_test__`；历史/flake 用 `--runs-dir` / `--flake-summary`；并发 `--workers/--shard/--retries`。
 - mock 替代：`page.route` 无直译——宿主 mock 层 / **gateway intercept（本仓 `nop-devtools-gateway` 已实现 M0 `intercept.*`，这是 entropy 侧的天然优势）** / `ft.addInitScript` 三选一，需在试点阶段定案。
 
+## 2026-12-16 追加（彻底修复：driver 预构建 IIFE，零暂存）
+
+- 上游 nop-chaos-flux 做了三处小改动：`flux-test-driver` 新增 `build-iife.mjs`（`build` 顺带产出 `dist/index.iife.js`，`format:iife`、`globalName:flux_test_driver`、target chrome120）；`flux-test-server` 加 `--driver-bundle <path>` / `FLUX_TEST_DRIVER_BUNDLE`（`RunnerOptions.driverBundlePath`，runner 直接 `readFile` 注入，跳过 driver esbuild）；spec-loader 的 esbuild 改为懒加载（从 CLI 位置 → cwd → `FLUX_TEST_ESBUILD` 依次解析，CLI 放进无关目录也能跑）。
+- `nop-chaos-next/scripts/pack-flux-extras.mjs` 把 `flux-test-driver.iife.js` 复制进 `test-support/`；JAR 不再携带 `flux-test-driver/src`（仅剩编译产物与预构建 IIFE）。
+- `nop-entropy-e2e/scripts/run-flux-test.sh` 直接 `node <resources>/test-support/flux-test-server/cli.js --driver-bundle <resources>/test-support/flux-test-driver.iife.js`，不再有任何 `_tmp/ft` 暂存或 node_modules 软链；`run-all-flux.sh` 显式传 `--timeout 300000`（fault-tolerance 约 44s，默认 30s 会超时）。
+- 验证：全量 `pnpm test` = 11/11 passed, 0 failed（exit 0，`_tmp/full-run4.log`）；上游 flux-test-server 450 tests / typecheck 通过。
+
 ## 硬约束（继承中游裁定，不再重开）
 
 1. **打包与启用分离**：debugger + test support 产物必须存在于 dist/JAR；是否启用由运行时参数控制（风格同既有 `nop.debug` / `nop.web.render-mode` / `__FLUX_DEVTOOLS__`）。
@@ -72,7 +79,7 @@
 |---|-----------|--------|-----------|------|
 | W2.1 | 后端启动包装：把 Playwright `webServer` 的 Quarkus 自启逻辑抽为仓库脚本，**nop-ib dev launcher 优先**（对齐 nop-app-erp `start-e2e-server.sh` 的 `ib-run-dev` 优先 + `java -jar` 回退先例；提供 start/stop/status 生命周期；dev 模式下改 yaml 即刻生效、免打包；保留 JDWP/端口/串行约束语义，四后端并跑时的隔离方式需在执行 plan 中定案） | done（2026-12-16：脚本落地并经全部 11 spec × 4 后端真实启动/停止验证；隔离采用串行 + per-backend 端口/JDWP 约定，`run-all-flux.sh` 编排） | `nop-entropy-e2e/README.md` | — |
 | W2.2 | flux-test 依赖引入：`@nop-chaos/flux-test-server` + `@nop-chaos/flux-test-driver` 安装路径定案（npm registry 或上游 tarball，与 nop-chaos-next 的 libs 消费方式对齐，不双轨） | done（2026-12-16 裁定：分发 = `nop-flux-test-support` JAR 内自带的 `test-support/flux-test-server/cli.js` 自包含 bundle，与 nop-chaos-next `test:flux = node apps/main/dist/test-support/flux-test-server/cli.js` 同构；唯一外部依赖 `esbuild` 已入 `nop-entropy-e2e` devDeps（`pnpm.onlyBuiltDependencies` 批准）；wrapper = `nop-entropy-e2e/scripts/run-flux-test.sh`） | — | — |
-| W2.3 | `test:flux` 脚本 + reporter 配置（`list,junit=…,html=…`、`--runs-dir`）+ CI job；串行约束迁移为 runner 编排而非 pnpm workspace-concurrency | done（2026-12-16：`pnpm test:flux` = `scripts/run-flux-test.sh`（JAR 内 CLI 暂存布局 + esbuild 链接），`--spec/--dir/--reporter/--runs-dir` 透传；kernel-attach spec 实测绿（exit 0 + reporter 输出）。CI job 随 W4.2 一并落） | — | W2.1, W2.2 |
+| W2.3 | `test:flux` 脚本 + reporter 配置（`list,junit=…,html=…`、`--runs-dir`）+ CI job；串行约束迁移为 runner 编排而非 pnpm workspace-concurrency | done（2026-12-16：`pnpm test:flux` = `scripts/run-flux-test.sh`（JAR 内 CLI 直跑 + `--driver-bundle` 预构建 driver IIFE + spec 每次 esbuild），`--spec/--dir/--reporter/--runs-dir` 透传；kernel-attach spec 实测绿（exit 0 + reporter 输出）。CI job 随 W4.2 一并落） | — | W2.1, W2.2 |
 | W2.4 | mock 策略定案并落 owner doc：优先 `nop-devtools-gateway` `intercept.*`，宿主 mock 层次之；禁止把 Playwright mock 语义静默降级 | done（2026-12-16 裁定：现有 10 个 spec 无一处 `page.route`/`context.route`（grep 实证）；`e2e-shared/MockAuthAdapter` 的 route mock 在 entropy 侧无消费者。目标策略 = 断言真实后端（nop-ib dev 后端 + yaml 即改即生效）；未来若需拦截，用 `nop-devtools-gateway` `intercept.*`（M0 协议，protocol 变更须上游先行）。已落 W5 owner doc） | `docs-for-ai/02-core-guides/e2e-testing.md` | W1.4 |
 
 ### W3 — 试点：3 个 spec 迁移（owner: nop-entropy）

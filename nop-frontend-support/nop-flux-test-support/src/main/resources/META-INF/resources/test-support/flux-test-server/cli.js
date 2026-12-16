@@ -155,15 +155,15 @@ function diffAdjacentCheckpoints(checkpoints) {
     const prev = checkpoints[i - 1].pathHashes ?? {};
     const next = checkpoints[i].pathHashes ?? {};
     const changes = [];
-    for (const path21 of Object.keys(next)) {
-      if (!(path21 in prev))
-        changes.push({ path: path21, kind: "added" });
-      else if (prev[path21] !== next[path21])
-        changes.push({ path: path21, kind: "changed" });
+    for (const path22 of Object.keys(next)) {
+      if (!(path22 in prev))
+        changes.push({ path: path22, kind: "added" });
+      else if (prev[path22] !== next[path22])
+        changes.push({ path: path22, kind: "changed" });
     }
-    for (const path21 of Object.keys(prev)) {
-      if (!(path21 in next))
-        changes.push({ path: path21, kind: "removed" });
+    for (const path22 of Object.keys(prev)) {
+      if (!(path22 in next))
+        changes.push({ path: path22, kind: "removed" });
     }
     transitions.push({ fromStep: checkpoints[i - 1].step, toStep: checkpoints[i].step, changes });
   }
@@ -3593,9 +3593,9 @@ var require_websocket = __commonJS({
         emitErrorAndClose(websocket, err);
       });
       req.on("response", (res) => {
-        const location = res.headers.location;
+        const location2 = res.headers.location;
         const statusCode = res.statusCode;
-        if (location && opts.followRedirects && statusCode >= 300 && statusCode < 400) {
+        if (location2 && opts.followRedirects && statusCode >= 300 && statusCode < 400) {
           if (++websocket._redirects > opts.maxRedirects) {
             abortHandshake(websocket, req, "Maximum redirects exceeded");
             return;
@@ -3603,9 +3603,9 @@ var require_websocket = __commonJS({
           req.abort();
           let addr;
           try {
-            addr = new URL2(location, address);
+            addr = new URL2(location2, address);
           } catch (e) {
-            const err = new SyntaxError(`Invalid URL: ${location}`);
+            const err = new SyntaxError(`Invalid URL: ${location2}`);
             emitErrorAndClose(websocket, err);
             return;
           }
@@ -5088,9 +5088,9 @@ import { existsSync as existsSync2 } from "node:fs";
 import http from "node:http";
 function discoverBrowserExecutable(explicit) {
   const candidates = explicit ? [explicit] : [...process.env.CHROME_PATH ? [process.env.CHROME_PATH] : [], ...CANDIDATE_PATHS];
-  for (const path21 of candidates) {
-    if (existsSync2(path21))
-      return path21;
+  for (const path22 of candidates) {
+    if (existsSync2(path22))
+      return path22;
   }
   throw new FluxTestError("browser-not-found", "no Chrome/Chromium executable found", {
     hint: "set CHROME_PATH or pass --browser <path>",
@@ -5872,14 +5872,273 @@ var init_download_router = __esm({
   }
 });
 
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/src/capture/screenshot.ts
+var CaptureError;
+var init_screenshot = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/src/capture/screenshot.ts"() {
+    "use strict";
+    CaptureError = class extends Error {
+      code;
+      constructor(code, message) {
+        super(message);
+        this.name = "CaptureError";
+        this.code = code;
+      }
+    };
+  }
+});
+
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/src/capture/visual-diff.ts
+function yiqPixelDiffWithSize(a, b, width, height, options = {}) {
+  const threshold = options.threshold ?? 0.1;
+  if (a.length !== b.length) {
+    throw new CaptureError("size-mismatch", `image buffers differ: ${a.length} vs ${b.length}`);
+  }
+  const pixelCount = width * height;
+  const diffMask = new Uint8Array(pixelCount);
+  const ignoreRects = options.ignoreRects ?? [];
+  let diffPixels = 0;
+  for (let i = 0; i < pixelCount; i++) {
+    const offset4 = i * 4;
+    const r2 = a[offset4] - b[offset4];
+    const g = a[offset4 + 1] - b[offset4 + 1];
+    const bl = a[offset4 + 2] - b[offset4 + 2];
+    const y = 0.29889531 * r2 + 0.58661147 * g + 0.11448223 * bl;
+    const diff = (0.80485 * y + 0.19615 * (0.5 * (r2 + g) - bl)) / 255 * 100;
+    const x = i % width;
+    const yCoord = Math.floor(i / width);
+    const ignored = ignoreRects.some(
+      (rect) => x >= rect.x && x < rect.x + rect.width && yCoord >= rect.y && yCoord < rect.y + rect.height
+    );
+    if (!ignored && Math.abs(diff) > threshold) {
+      diffMask[i] = 1;
+      diffPixels += 1;
+    }
+  }
+  return { diffRatio: pixelCount === 0 ? 0 : diffPixels / pixelCount, diffMask };
+}
+var init_visual_diff = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/src/capture/visual-diff.ts"() {
+    "use strict";
+    init_screenshot();
+  }
+});
+
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/visual-snapshot.js
+import { existsSync as existsSync3, mkdirSync as mkdirSync3, readFileSync as readFileSync3, writeFileSync as writeFileSync4 } from "node:fs";
+import path7 from "node:path";
+function resolveVisualConfig(input = {}) {
+  const env = input.env ?? {};
+  const envRaw = env.FTS_VISUAL;
+  const envMode = envRaw === "none" || envRaw === "write" || envRaw === "compare" ? envRaw : "none";
+  const mode = input.flag ?? envMode;
+  const rawThreshold = input.thresholdFlag ?? parseEnvNumber(env.FTS_VISUAL_THRESHOLD) ?? DEFAULT_VISUAL_THRESHOLD;
+  const threshold = Number.isFinite(rawThreshold) && rawThreshold >= 0 ? rawThreshold : DEFAULT_VISUAL_THRESHOLD;
+  const baselineDir = path7.resolve(input.baselineDirFlag ?? env.FTS_VISUAL_BASELINE_DIR ?? DEFAULT_VISUAL_BASELINE_DIR);
+  return { mode, threshold, baselineDir };
+}
+function parseEnvNumber(raw) {
+  if (raw === void 0 || raw === "")
+    return void 0;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : void 0;
+}
+function baselineFilePath(baselineDir, specName, tag) {
+  return path7.join(baselineDir, sanitizeSpecBase(specName), `${sanitizeVisualTag(tag)}.png`);
+}
+function sanitizeVisualTag(raw) {
+  const clean = raw.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^\.+/, "");
+  if (!clean)
+    throw new FluxTestError("bridge-invalid-params", "visual snapshot tag resolves to empty");
+  return clean;
+}
+function parseIgnoreRects(raw) {
+  if (!Array.isArray(raw))
+    return [];
+  const rects = [];
+  for (const entry of raw) {
+    const x = Number(entry?.x);
+    const y = Number(entry?.y);
+    const width = Number(entry?.width);
+    const height = Number(entry?.height);
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+      rects.push({ x, y, width, height });
+    }
+  }
+  return rects;
+}
+function buildVisualDecodeExpression(imagesBase64) {
+  return `(() => {
+  const decodeOne = (b64) => new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d');
+        if (!context) { reject(new Error('canvas-unavailable: 2d context unavailable')); return; }
+        context.drawImage(image, 0, 0);
+        const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < data.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, data.subarray(i, i + chunk));
+        }
+        resolve({ width: canvas.width, height: canvas.height, rgba: btoa(binary) });
+      } catch (error) { reject(new Error('visual-decode-failed', { cause: error })); }
+    };
+    image.onerror = () => reject(new Error('decode-failed: image failed to decode'));
+    image.src = 'data:image/png;base64,' + b64;
+  });
+  return Promise.all(${JSON.stringify(imagesBase64)}.map(decodeOne));
+})()`;
+}
+function buildDiffRenderExpression(input) {
+  return `(() => {
+  const bytesFromBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const base = bytesFromBase64(${JSON.stringify(input.baseRgbaBase64)});
+  const mask = bytesFromBase64(${JSON.stringify(input.maskBase64)});
+  const canvas = document.createElement('canvas');
+  canvas.width = ${input.width};
+  canvas.height = ${input.height};
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('canvas-unavailable: 2d context unavailable');
+  const imageData = context.createImageData(${input.width}, ${input.height});
+  imageData.data.set(base);
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    const offset = i * 4;
+    imageData.data[offset] = 255;
+    imageData.data[offset + 1] = 0;
+    imageData.data[offset + 2] = 0;
+    imageData.data[offset + 3] = 255;
+  }
+  context.putImageData(imageData, 0, 0);
+  const dataUrl = canvas.toDataURL('image/png');
+  return dataUrl.slice(dataUrl.indexOf(',') + 1);
+})()`;
+}
+function rgbaFromBase64(raw) {
+  return Uint8ClampedArray.from(Buffer.from(raw, "base64"));
+}
+function maskToBase64(mask) {
+  return Buffer.from(mask).toString("base64");
+}
+async function handleVisualExpect(page, params, specContext) {
+  const visual = specContext.visual;
+  if (!visual || visual.mode === "none") {
+    return { ok: true, skipped: true };
+  }
+  if (typeof params.tag !== "string" || !params.tag.trim()) {
+    throw new FluxTestError("bridge-invalid-params", "bridge.visualExpect requires a tag string");
+  }
+  const tag = sanitizeVisualTag(params.tag.trim());
+  const png = await page.screenshot({
+    ...params.fullPage === true ? { fullPage: true } : {},
+    timeoutMs: VISUAL_SHOT_TIMEOUT_MS
+  });
+  if (visual.mode === "write") {
+    const file = baselineFilePath(visual.baselineDir, specContext.specName, tag);
+    mkdirSync3(path7.dirname(file), { recursive: true });
+    writeFileSync4(file, png);
+    return { ok: true, mode: "write", path: file, bytes: png.length };
+  }
+  const baselinePath = baselineFilePath(visual.baselineDir, specContext.specName, tag);
+  if (!existsSync3(baselinePath)) {
+    throw new FluxTestError("bridge-invalid-params", `visual baseline missing: ${baselinePath} \u2014 re-record with flux-test --visual write (baselines are explicit: compare never auto-writes)`);
+  }
+  const baselineBytes = readFileSync3(baselinePath);
+  const decoded = await page.evaluate(buildVisualDecodeExpression([baselineBytes.toString("base64"), png.toString("base64")]), VISUAL_EVAL_TIMEOUT_MS);
+  if (!Array.isArray(decoded) || decoded.length !== 2) {
+    throw new FluxTestError("bridge-invalid-params", "visual decode returned unexpected shape");
+  }
+  const [baselineDecoded, currentDecoded] = decoded;
+  if (!baselineDecoded || !currentDecoded || baselineDecoded.width !== currentDecoded.width || baselineDecoded.height !== currentDecoded.height) {
+    throw new FluxTestError("bridge-invalid-params", `visual size mismatch: baseline ${baselineDecoded?.width}x${baselineDecoded?.height} vs current ${currentDecoded?.width}x${currentDecoded?.height} (keep viewport constant between write and compare)`);
+  }
+  const width = currentDecoded.width;
+  const height = currentDecoded.height;
+  const threshold = Number.isFinite(Number(params.threshold)) ? Number(params.threshold) : visual.threshold;
+  const maxDiffRatioRaw = Number(params.maxDiffRatio);
+  const maxDiffRatio = Number.isFinite(maxDiffRatioRaw) && maxDiffRatioRaw >= 0 ? maxDiffRatioRaw : 0;
+  const ignoreRects = parseIgnoreRects(params.ignoreRegions);
+  const { diffRatio, diffMask } = yiqPixelDiffWithSize(rgbaFromBase64(currentDecoded.rgba), rgbaFromBase64(baselineDecoded.rgba), width, height, { threshold, ignoreRects });
+  if (diffRatio > maxDiffRatio) {
+    const artifactDir = specContext.captureDir;
+    if (!artifactDir) {
+      throw new FluxTestError("bridge-invalid-params", `visual snapshot mismatch: spec=${specContext.specName} tag=${tag} diffRatio=${diffRatio.toFixed(6)} > maxDiffRatio=${maxDiffRatio} (no captureDir for artifacts)`);
+    }
+    let diffBase64 = "";
+    let diffRenderFailure;
+    try {
+      diffBase64 = await page.evaluate(buildDiffRenderExpression({
+        width,
+        height,
+        baseRgbaBase64: baselineDecoded.rgba,
+        maskBase64: maskToBase64(diffMask)
+      }), VISUAL_EVAL_TIMEOUT_MS);
+    } catch (error2) {
+      diffRenderFailure = { cause: error2 instanceof Error ? error2.message : String(error2) };
+    }
+    let artifactFailure;
+    const actualName = `${sanitizeSpecBase(specContext.specName)}.visual-${tag}.actual.png`;
+    const diffName = `${sanitizeSpecBase(specContext.specName)}.visual-${tag}.diff.png`;
+    try {
+      mkdirSync3(artifactDir, { recursive: true });
+      writeFileSync4(path7.join(artifactDir, actualName), png);
+      if (diffBase64)
+        writeFileSync4(path7.join(artifactDir, diffName), Buffer.from(diffBase64, "base64"));
+      specContext.registerVisualArtifact?.(actualName);
+      if (diffBase64)
+        specContext.registerVisualArtifact?.(diffName);
+    } catch (writeError) {
+      artifactFailure = { cause: writeError instanceof Error ? writeError.message : String(writeError) };
+    }
+    throw new FluxTestError("bridge-invalid-params", `visual snapshot mismatch: spec=${specContext.specName} tag=${tag} diffRatio=${diffRatio.toFixed(6)} > maxDiffRatio=${maxDiffRatio} baseline=${baselinePath}; actual/diff artifacts in ${artifactDir} \u2014 update the baseline with --visual write if the change is intentional`, {
+      ...diffRenderFailure ?? {},
+      ...artifactFailure ?? {}
+    });
+  }
+  return { ok: true, mode: "compare", pass: true, diffRatio, baselinePath, threshold };
+}
+var DEFAULT_VISUAL_THRESHOLD, DEFAULT_VISUAL_BASELINE_DIR, VISUAL_MODES, VISUAL_SHOT_TIMEOUT_MS, VISUAL_EVAL_TIMEOUT_MS;
+var init_visual_snapshot = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/visual-snapshot.js"() {
+    "use strict";
+    init_errors();
+    init_artifacts();
+    init_visual_diff();
+    DEFAULT_VISUAL_THRESHOLD = 0.1;
+    DEFAULT_VISUAL_BASELINE_DIR = "tests/e2e/__snapshots__/visual";
+    VISUAL_MODES = ["none", "write", "compare"];
+    VISUAL_SHOT_TIMEOUT_MS = 1e4;
+    VISUAL_EVAL_TIMEOUT_MS = 3e4;
+  }
+});
+
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/bridges.js
 import { randomBytes as randomBytes2 } from "node:crypto";
 import { rmSync as rmSync3 } from "node:fs";
 import { mkdir, mkdtemp as mkdtemp2, writeFile } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
-import path7 from "node:path";
+import path8 from "node:path";
+function sanitizeTagSegment(raw) {
+  if (typeof raw !== "string")
+    return "";
+  return raw.trim().replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^\.+/, "");
+}
+function resolveScreenshotFilename(tag, fallbackId) {
+  const fromTag = sanitizeTagSegment(tag);
+  if (fromTag)
+    return fromTag;
+  const fromId = sanitizeTagSegment(fallbackId);
+  if (fromId)
+    return fromId;
+  return `screenshot-${Date.now()}`;
+}
 async function createBridgeState(client) {
-  const uploadDir = await mkdtemp2(path7.join(tmpdir3(), "flux-test-uploads-"));
+  const uploadDir = await mkdtemp2(path8.join(tmpdir3(), "flux-test-uploads-"));
   return {
     client,
     uploadDir,
@@ -5941,13 +6200,13 @@ async function handleBridgeRequest(state2, page, method, params = {}, specContex
       const seq = ++state2.uploadSeq;
       const nonce = randomBytes2(4).toString("hex");
       const safeTarget = page.targetId.replace(/[^a-zA-Z0-9_-]/g, "_");
-      const batchDir = path7.join(state2.uploadDir, `${safeTarget}-${seq}-${nonce}`);
+      const batchDir = path8.join(state2.uploadDir, `${safeTarget}-${seq}-${nonce}`);
       await mkdir(batchDir, { recursive: true });
       if (specContext)
         (specContext.uploadBatchDirs ??= []).push(batchDir);
       for (const [index2, file] of raw.entries()) {
         const name = String(file.name ?? `upload-${index2}`);
-        const target = path7.join(batchDir, path7.basename(name) || `upload-${index2}`);
+        const target = path8.join(batchDir, path8.basename(name) || `upload-${index2}`);
         await writeFile(target, Buffer.from(base64Of(file), "base64"));
         files.push(target);
       }
@@ -5995,6 +6254,30 @@ async function handleBridgeRequest(state2, page, method, params = {}, specContex
     case "bridge.clockRestore": {
       return await page.evaluate(buildClockRestoreSource());
     }
+    case "bridge.visualExpect": {
+      return handleVisualExpect(page, params, {
+        specName: specContext?.specName ?? "unknown-spec",
+        ...specContext?.captureDir ? { captureDir: specContext.captureDir } : {},
+        ...specContext?.visual ? { visual: specContext.visual } : {},
+        ...specContext?.registerVisualArtifact ? { registerVisualArtifact: specContext.registerVisualArtifact } : {}
+      });
+    }
+    case "bridge.saveScreenshot": {
+      if (!specContext?.exportScreenshots) {
+        return { ok: true, skipped: true };
+      }
+      const captureDir = specContext.captureDir;
+      if (!captureDir) {
+        throw new FluxTestError("bridge-invalid-params", "bridge.saveScreenshot requires captureDir on specContext");
+      }
+      const tag = resolveScreenshotFilename(params.tag, params.id);
+      const fullPage = params.fullPage === true;
+      const bytes = await page.screenshot({ fullPage });
+      await mkdir(captureDir, { recursive: true });
+      const filePath = path8.join(captureDir, `${tag}.png`);
+      await writeFile(filePath, bytes);
+      return { ok: true, path: filePath, tag, bytes: bytes.length };
+    }
     default:
       throw new FluxTestError("bridge-unknown", `unknown bridge method ${method}`);
   }
@@ -6015,6 +6298,7 @@ var init_bridges = __esm({
     init_clipboard_shim();
     init_clock_shim();
     init_download_router();
+    init_visual_snapshot();
     PERMISSION_MAP = {
       "clipboard-read": "clipboardReadWrite",
       "clipboard-write": "clipboardSanitizedWrite"
@@ -6108,8 +6392,8 @@ async function captureProbeSnapshot(page, seeds) {
   for (const cid of seeds.cids.slice(0, 3)) {
     await probe("why", { cid }, () => handleProbeRequest({ getPage: () => page }, "probe.why", { cid }));
   }
-  for (const path21 of seeds.paths.slice(0, 3)) {
-    await probe("dependencyImpact", { path: path21 }, () => handleProbeRequest({ getPage: () => page }, "probe.dependencyImpact", { path: path21 }));
+  for (const path22 of seeds.paths.slice(0, 3)) {
+    await probe("dependencyImpact", { path: path22 }, () => handleProbeRequest({ getPage: () => page }, "probe.dependencyImpact", { path: path22 }));
   }
   return { at: Date.now(), entries };
 }
@@ -6322,6 +6606,13 @@ function createSpecContext(options) {
     emitted: window2.commandEntries.length,
     dropped: window2.dropped
   });
+  const exportScreenshots = options.exportScreenshots === true;
+  const visual = options.visual && options.visual.mode !== "none" ? options.visual : void 0;
+  const registerVisualArtifact = (name) => {
+    const list = options.capture.artifacts.visualDiff ?? (options.capture.artifacts.visualDiff = []);
+    if (!list.includes(name))
+      list.push(name);
+  };
   return {
     targetId: options.page.targetId,
     specName: options.specName,
@@ -6329,7 +6620,15 @@ function createSpecContext(options) {
     window: window2,
     capture: options.capture,
     bridgeState: options.bridgeState,
-    bridgeContext: { axeInjected: false },
+    exportScreenshots,
+    bridgeContext: {
+      axeInjected: false,
+      specName: options.specName,
+      captureDir: options.capture.dir,
+      exportScreenshots,
+      ...visual ? { visual } : {},
+      registerVisualArtifact
+    },
     wt9Ref: {},
     lastMouse: null,
     createdAt: Date.now(),
@@ -6792,8 +7091,8 @@ var init_spec_replay = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/spec-diagnostics.js
-import { writeFileSync as writeFileSync4 } from "node:fs";
-import path8 from "node:path";
+import { writeFileSync as writeFileSync5 } from "node:fs";
+import path9 from "node:path";
 async function finalizeSpecDiagnostics(options) {
   const { ctx, wt9, succeeded, armed } = options;
   const { page, capture } = ctx;
@@ -6846,7 +7145,7 @@ async function finalizeSpecDiagnostics(options) {
           return inner !== null && typeof inner === "object";
         })) {
           const probeName = `${capture.base}.probe.json`;
-          writeFileSync4(path8.join(capture.dir, probeName), JSON.stringify({
+          writeFileSync5(path9.join(capture.dir, probeName), JSON.stringify({
             ...snapshot,
             note: "collected runner-side at spec settle (window closed); kernel absent seeds record per-entry errors"
           }, null, 2));
@@ -6882,7 +7181,7 @@ async function finalizeSpecDiagnostics(options) {
             ...wt9Final.forcedTruncated ? { forcedTruncated: true } : {}
           } : {}
         };
-        writeFileSync4(path8.join(capture.dir, name), JSON.stringify(payload, null, 2));
+        writeFileSync5(path9.join(capture.dir, name), JSON.stringify(payload, null, 2));
         capture.artifacts.session = name;
       } catch (err) {
         captureFailure = `trace payload write failed: ${err instanceof Error ? err.message : String(err)}`;
@@ -6909,13 +7208,49 @@ var init_spec_diagnostics = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/spec-loader.js
-import { build } from "esbuild";
-import { statSync } from "node:fs";
+import { statSync, existsSync as existsSync4 } from "node:fs";
 import { readFile } from "node:fs/promises";
-import path9 from "node:path";
+import path10 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
+import { createRequire as createRequire2 } from "node:module";
+async function loadEsbuild() {
+  if (!esbuildPromise) {
+    esbuildPromise = (async () => {
+      const candidates = [
+        () => import("esbuild"),
+        () => {
+          const resolved = createRequire2(path10.join(process.cwd(), "package.json")).resolve("esbuild");
+          return import(`file://${resolved}`);
+        },
+        () => {
+          let entry = process.env.FLUX_TEST_ESBUILD;
+          if (!entry)
+            throw new Error("FLUX_TEST_ESBUILD is not set");
+          if (!existsSync4(entry))
+            throw new Error(`FLUX_TEST_ESBUILD not found: ${entry}`);
+          try {
+            entry = createRequire2(entry).resolve("esbuild");
+          } catch {
+          }
+          return import(`file://${entry}`);
+        }
+      ];
+      let lastError;
+      for (const candidate of candidates) {
+        try {
+          return await candidate();
+        } catch (error2) {
+          lastError = error2;
+        }
+      }
+      throw new FluxTestError("cdp-request-failed", `esbuild is required to bundle flux-test specs but could not be resolved from the CLI, the current directory, or FLUX_TEST_ESBUILD: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+    })();
+  }
+  return esbuildPromise;
+}
 async function buildWithMetafile(options) {
-  return await build({ ...options, metafile: true });
+  const esbuild = await loadEsbuild();
+  return await esbuild.build({ ...options, metafile: true });
 }
 function statStamp(filePath) {
   try {
@@ -6928,13 +7263,13 @@ function statStamp(filePath) {
 function fingerprintInputs(inputs, extraFiles) {
   const fingerprints = /* @__PURE__ */ new Map();
   for (const extra of extraFiles) {
-    const abs = path9.resolve(extra);
+    const abs = path10.resolve(extra);
     fingerprints.set(abs, statStamp(abs));
   }
   if (!inputs)
     return fingerprints;
   for (const inputPath of Object.keys(inputs)) {
-    const abs = path9.isAbsolute(inputPath) ? inputPath : path9.resolve(process.cwd(), inputPath);
+    const abs = path10.isAbsolute(inputPath) ? inputPath : path10.resolve(process.cwd(), inputPath);
     if (!fingerprints.has(abs)) {
       fingerprints.set(abs, statStamp(abs));
     }
@@ -6970,9 +7305,15 @@ async function buildStandaloneBundle(entryPath, globalName) {
   });
   return { code: extractBundleCode(result, entryPath), metafile: result.metafile };
 }
-async function buildSpecBundle(specPath, resolveDir) {
+function defaultDriverEntry() {
+  return path10.resolve(path10.dirname(fileURLToPath2(import.meta.url)), "../../flux-test-driver/src/index.ts");
+}
+function resolveDriverEntry(driverEntry) {
+  return driverEntry ? path10.resolve(driverEntry) : defaultDriverEntryOverride ?? defaultDriverEntry();
+}
+async function buildSpecBundle(specPath, resolveDir, driverEntry) {
   const entry = await readFile(specPath, "utf8");
-  const driverEntry = path9.resolve(path9.dirname(fileURLToPath2(import.meta.url)), "../../flux-test-driver/src/index.ts");
+  const resolvedDriver = resolveDriverEntry(driverEntry);
   const result = await buildWithMetafile({
     logLevel: "silent",
     stdin: {
@@ -6982,7 +7323,7 @@ async function buildSpecBundle(specPath, resolveDir) {
       loader: "ts"
     },
     alias: {
-      "@nop-chaos/flux-test-driver": driverEntry
+      "@nop-chaos/flux-test-driver": resolvedDriver
     },
     bundle: true,
     write: false,
@@ -6997,8 +7338,8 @@ async function bundleStandalone(entryPath, globalName) {
   const { code } = await buildStandaloneBundle(entryPath, globalName);
   return { code };
 }
-async function bundleSpec(specPath) {
-  const { code } = await buildSpecBundle(specPath, specPath.replace(/[/\\][^/\\]+$/, ""));
+async function bundleSpec(specPath, driverEntry) {
+  const { code } = await buildSpecBundle(specPath, specPath.replace(/[/\\][^/\\]+$/, ""), driverEntry);
   return { code };
 }
 function specEvaluateExpression(bundled) {
@@ -7026,23 +7367,24 @@ function createBundleCache() {
   const standaloneCache = /* @__PURE__ */ new Map();
   const statsCounter = { hits: 0, misses: 0 };
   return {
-    async bundleSpec(specPath) {
-      const absSpec = path9.resolve(specPath);
-      const cached = specCache.get(absSpec);
+    async bundleSpec(specPath, driverEntry) {
+      const absSpec = path10.resolve(specPath);
+      const cacheKey = driverEntry ? `${absSpec}::${path10.resolve(driverEntry)}` : absSpec;
+      const cached = specCache.get(cacheKey);
       if (cached && isCacheEntryValid(cached)) {
         statsCounter.hits += 1;
         return { code: cached.code };
       }
       statsCounter.misses += 1;
-      const { code, metafile } = await buildSpecBundle(absSpec, path9.dirname(absSpec));
-      specCache.set(absSpec, {
+      const { code, metafile } = await buildSpecBundle(absSpec, path10.dirname(absSpec), driverEntry);
+      specCache.set(cacheKey, {
         code,
         fingerprints: fingerprintInputs(metafile?.inputs, [absSpec])
       });
       return { code };
     },
     async bundleStandalone(entryPath, globalName) {
-      const absEntry = path9.resolve(entryPath);
+      const absEntry = path10.resolve(entryPath);
       const key = `${absEntry}::${globalName}`;
       const cached = standaloneCache.get(key);
       if (cached && isCacheEntryValid(cached)) {
@@ -7062,6 +7404,7 @@ function createBundleCache() {
     }
   };
 }
+var esbuildPromise, defaultDriverEntryOverride;
 var init_spec_loader = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/spec-loader.js"() {
     "use strict";
@@ -7070,8 +7413,8 @@ var init_spec_loader = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/run-history.js
-import { existsSync as existsSync3, mkdirSync as mkdirSync3, readFileSync as readFileSync3, readdirSync as readdirSync2, renameSync, rmSync as rmSync5, writeFileSync as writeFileSync5 } from "node:fs";
-import path10 from "node:path";
+import { existsSync as existsSync5, mkdirSync as mkdirSync4, readFileSync as readFileSync4, readdirSync as readdirSync2, renameSync, rmSync as rmSync5, writeFileSync as writeFileSync6 } from "node:fs";
+import path11 from "node:path";
 function resolveBranch(explicit, env = process.env) {
   const candidates = [explicit, env.GITHUB_HEAD_REF, env.GITHUB_REF_NAME];
   for (const raw of candidates) {
@@ -7134,16 +7477,16 @@ function isValidIndexEntry(entry) {
   return typeof e.runId === "string" && isSafeRunId(e.runId) && typeof e.startedAt === "string" && typeof e.durationMs === "number" && typeof e.baseUrl === "string" && typeof e.passed === "number" && typeof e.failed === "number" && typeof e.total === "number";
 }
 function readJsonFileOrNull(filePath) {
-  if (!existsSync3(filePath))
+  if (!existsSync5(filePath))
     return null;
   try {
-    return JSON.parse(readFileSync3(filePath, "utf8"));
+    return JSON.parse(readFileSync4(filePath, "utf8"));
   } catch {
     return null;
   }
 }
 function readRunsIndex(runsDir) {
-  const parsed = readJsonFileOrNull(path10.join(runsDir, RUNS_INDEX_FILE));
+  const parsed = readJsonFileOrNull(path11.join(runsDir, RUNS_INDEX_FILE));
   if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.entries))
     return null;
   if (!parsed.entries.every(isValidIndexEntry))
@@ -7151,16 +7494,16 @@ function readRunsIndex(runsDir) {
   return parsed.entries;
 }
 function writeRunsIndexAtomic(runsDir, entries, now = () => /* @__PURE__ */ new Date()) {
-  mkdirSync3(runsDir, { recursive: true });
+  mkdirSync4(runsDir, { recursive: true });
   const payload = {
     version: 1,
     updatedAt: now().toISOString(),
     entries: sortEntriesNewestFirst(entries)
   };
-  const indexPath = path10.join(runsDir, RUNS_INDEX_FILE);
+  const indexPath = path11.join(runsDir, RUNS_INDEX_FILE);
   tempWriteCounter += 1;
-  const tmpPath = path10.join(runsDir, `.${RUNS_INDEX_FILE}.${process.pid}.${tempWriteCounter}.tmp`);
-  writeFileSync5(tmpPath, JSON.stringify(payload, null, 2));
+  const tmpPath = path11.join(runsDir, `.${RUNS_INDEX_FILE}.${process.pid}.${tempWriteCounter}.tmp`);
+  writeFileSync6(tmpPath, JSON.stringify(payload, null, 2));
   renameSync(tmpPath, indexPath);
 }
 function scanEligibleRunNames(runsDir) {
@@ -7168,7 +7511,7 @@ function scanEligibleRunNames(runsDir) {
   for (const name of readdirSync2(runsDir)) {
     if (!isSafeRunId(name))
       continue;
-    if (existsSync3(path10.join(runsDir, name, "results.json")))
+    if (existsSync5(path11.join(runsDir, name, "results.json")))
       names.add(name);
   }
   return names;
@@ -7177,7 +7520,7 @@ function scanRunHistoryEntries(runsDir, candidateNames) {
   const names = candidateNames ?? scanEligibleRunNames(runsDir);
   const entries = [];
   for (const name of names) {
-    const record = readJsonFileOrNull(path10.join(runsDir, name, "results.json"));
+    const record = readJsonFileOrNull(path11.join(runsDir, name, "results.json"));
     if (record && typeof record.runId === "string" && typeof record.startedAt === "string") {
       entries.push(toHistoryEntry(record));
     }
@@ -7190,8 +7533,8 @@ function persistRunHistory(options) {
   const stamp = startedAt.replace(/[:.]/g, "-");
   const runId = options.runId ?? `${stamp}-${slugFromSpecs(options.summary.results)}`;
   const runsDir = options.runsDir ?? defaultRunsDir();
-  const dir = path10.join(runsDir, runId);
-  mkdirSync3(dir, { recursive: true });
+  const dir = path11.join(runsDir, runId);
+  mkdirSync4(dir, { recursive: true });
   const branch = options.branch?.trim() || void 0;
   const record = {
     runId,
@@ -7211,7 +7554,7 @@ function persistRunHistory(options) {
       ...result.diagnostics ? { diagnostics: result.diagnostics } : {}
     }))
   };
-  writeFileSync5(path10.join(dir, "results.json"), JSON.stringify(record, null, 2));
+  writeFileSync6(path11.join(dir, "results.json"), JSON.stringify(record, null, 2));
   const existing = readRunsIndex(runsDir);
   const nextEntries = existing ? [...existing.filter((e) => e.runId !== runId), toHistoryEntry(record)] : scanRunHistoryEntries(runsDir);
   writeRunsIndexAtomic(runsDir, nextEntries, now);
@@ -7219,7 +7562,7 @@ function persistRunHistory(options) {
 }
 function listRunHistory(runsDir) {
   const dir = runsDir ?? defaultRunsDir();
-  if (!existsSync3(dir))
+  if (!existsSync5(dir))
     return [];
   const candidates = scanEligibleRunNames(dir);
   const indexed = readRunsIndex(dir);
@@ -7235,7 +7578,7 @@ function listRunHistory(runsDir) {
 }
 function applyRetention(runsDir, options = {}) {
   const dir = runsDir ?? defaultRunsDir();
-  if (!existsSync3(dir))
+  if (!existsSync5(dir))
     return { deleted: [], kept: 0, skipped: 0 };
   const maxEntries = options.maxEntries === void 0 ? DEFAULT_HISTORY_RETENTION_MAX : options.maxEntries;
   const maxAgeDays = options.maxAgeDays ?? 0;
@@ -7269,13 +7612,13 @@ function applyRetention(runsDir, options = {}) {
       keptManaged.push(entry);
     }
   }
-  const resolvedRoot = path10.resolve(dir);
+  const resolvedRoot = path11.resolve(dir);
   const deleted = [];
   for (const entry of toDelete) {
     if (!isRetentionManagedRunId(entry.runId))
       continue;
-    const target = path10.resolve(dir, entry.runId);
-    if (!target.startsWith(`${resolvedRoot}${path10.sep}`))
+    const target = path11.resolve(dir, entry.runId);
+    if (!target.startsWith(`${resolvedRoot}${path11.sep}`))
       continue;
     rmSync5(target, { recursive: true, force: true });
     deleted.push(entry.runId);
@@ -7290,7 +7633,7 @@ function applyRetention(runsDir, options = {}) {
 function readRunHistory(runId, runsDir) {
   if (!isSafeRunId(runId))
     return null;
-  return readJsonFileOrNull(path10.join(runsDir ?? defaultRunsDir(), runId, "results.json"));
+  return readJsonFileOrNull(path11.join(runsDir ?? defaultRunsDir(), runId, "results.json"));
 }
 function loadRecentRunRecords(runsDir, window2 = 20) {
   const entries = listRunHistory(runsDir);
@@ -7307,9 +7650,9 @@ function loadRecentRunRecords(runsDir, window2 = 20) {
 function resolveRunArtifact(runId, fileName, runsDir) {
   if (!isSafeRunId(runId) || !/^[A-Za-z0-9._-]+$/.test(fileName) || fileName.includes(".."))
     return null;
-  const dir = path10.join(runsDir ?? defaultRunsDir(), runId);
-  const file = path10.join(dir, fileName);
-  return file.startsWith(dir) && existsSync3(file) ? file : null;
+  const dir = path11.join(runsDir ?? defaultRunsDir(), runId);
+  const file = path11.join(dir, fileName);
+  return file.startsWith(dir) && existsSync5(file) ? file : null;
 }
 var DEFAULT_HISTORY_RETENTION_MAX, RUNS_INDEX_FILE, RUN_ID_DIR_PATTERN, tempWriteCounter;
 var init_run_history = __esm({
@@ -7326,7 +7669,7 @@ var init_run_history = __esm({
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/worker-plan.js
 import { statSync as statSync2 } from "node:fs";
 import os from "node:os";
-import path11 from "node:path";
+import path12 from "node:path";
 function parseShardOption(raw) {
   if (!raw || raw.startsWith("--"))
     return null;
@@ -7405,7 +7748,7 @@ function defaultGetFileSize(specPath) {
 function lookupHistoricalDuration(historicalDurations, specPath) {
   if (!historicalDurations)
     return void 0;
-  const base = path11.basename(specPath);
+  const base = path12.basename(specPath);
   const val = historicalDurations instanceof Map ? historicalDurations.get(base) ?? historicalDurations.get(specPath) : historicalDurations[base] ?? historicalDurations[specPath];
   return typeof val === "number" && Number.isFinite(val) && val > 0 ? val : void 0;
 }
@@ -7466,8 +7809,9 @@ var init_worker_plan = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/runner.js
 import { randomBytes as randomBytes3 } from "node:crypto";
-import { mkdirSync as mkdirSync4, writeFileSync as writeFileSync6 } from "node:fs";
-import path12 from "node:path";
+import { mkdirSync as mkdirSync5, writeFileSync as writeFileSync7 } from "node:fs";
+import { readFile as readFile2 } from "node:fs/promises";
+import path13 from "node:path";
 async function preBundleSpecs(entries, concurrency, bundleFn) {
   const outcomes = /* @__PURE__ */ new Map();
   const uniquePaths = [...new Set(entries.map((e) => e.specPath))];
@@ -7503,7 +7847,7 @@ async function runSpecs(options) {
   });
   const run = createRunDir({
     runsDir: options.runsDir,
-    specName: options.specPaths[0] ? path12.basename(options.specPaths[0]) : void 0
+    specName: options.specPaths[0] ? path13.basename(options.specPaths[0]) : void 0
   });
   const artifactsDir = options.artifactsDir ?? run.dir;
   const unattributed = [];
@@ -7521,10 +7865,11 @@ async function runSpecs(options) {
   shardedPlan.inputOrder.forEach((entry, idx) => outputSlotByOriginalIndex.set(entry.originalIndex, idx));
   const orderedResults = new Array(shardedPlan.inputOrder.length);
   const bundleCache = options.overrides?.bundleCache;
-  const bundleFn = options.overrides?.bundleSpec ?? (bundleCache ? (specPath) => bundleCache.bundleSpec(specPath) : bundleSpec);
+  const driverEntryPath = options.driverEntryPath;
+  const bundleFn = options.overrides?.bundleSpec ?? (bundleCache ? (specPath) => bundleCache.bundleSpec(specPath, driverEntryPath) : driverEntryPath ? (specPath) => bundleSpec(specPath, driverEntryPath) : bundleSpec);
   const standaloneFn = bundleCache ? (entryPath, globalName) => bundleCache.bundleStandalone(entryPath, globalName) : bundleStandalone;
   const [driverCode, preBundled] = await Promise.all([
-    options.driverEntryPath ? standaloneFn(options.driverEntryPath, "flux_test_driver").then((b) => b.code) : Promise.resolve(void 0),
+    options.driverBundlePath ? readFile2(options.driverBundlePath, "utf8") : options.driverEntryPath ? standaloneFn(options.driverEntryPath, "flux_test_driver").then((b) => b.code) : Promise.resolve(void 0),
     preBundleSpecs(dispatchEntries, effectiveWorkers, bundleFn)
   ]);
   const createBrowserFn = options.overrides?.createBrowser ?? (options.overrides?.browser ? async () => options.overrides.browser : () => launchBrowser(options.launcher));
@@ -7614,6 +7959,8 @@ async function runSpecs(options) {
         capture,
         window: window2,
         screenshotMode,
+        ...options.exportScreenshots ? { exportScreenshots: true } : {},
+        ...options.visual && options.visual.mode !== "none" ? { visual: options.visual } : {},
         video,
         unattributed,
         ...options.consoleBaseUrl ? { consoleBaseUrl: options.consoleBaseUrl } : {},
@@ -7661,7 +8008,7 @@ async function runSpecs(options) {
       gatewayConnected: window2.kernelAttach?.gatewayConnected ?? false,
       dropped: window2.dropped
     };
-    if (capture.artifacts.screenshot || capture.artifacts.console || capture.artifacts.network || capture.artifacts.video || capture.artifacts.session || capture.artifacts.frames || capture.artifacts.domSnapshots || capture.artifacts.probe) {
+    if (capture.artifacts.screenshot || capture.artifacts.console || capture.artifacts.network || capture.artifacts.video || capture.artifacts.session || capture.artifacts.frames || capture.artifacts.domSnapshots || capture.artifacts.probe || capture.artifacts.visualDiff) {
       result.artifacts = capture.artifacts;
     }
     return result;
@@ -7670,7 +8017,7 @@ async function runSpecs(options) {
     await Promise.all(Array.from({ length: effectiveWorkers }, async () => {
       while (!stopDispatching && cursor < dispatchEntries.length) {
         const entry = dispatchEntries[cursor++];
-        const specName = path12.basename(entry.specPath);
+        const specName = path13.basename(entry.specPath);
         const expectFail = expected.has(specName.replace(/\.flux-spec\.ts$/, "")) || expected.has(specName);
         const bundleOutcome = preBundled.get(entry.specPath);
         let finalResult;
@@ -7720,8 +8067,8 @@ async function runSpecs(options) {
   const results = orderedResults.filter((r2) => r2 !== void 0);
   const failed = results.filter((r2) => r2.status === "failed" || r2.status === "timeout").length;
   if (options.reportPath) {
-    mkdirSync4(path12.dirname(options.reportPath), { recursive: true });
-    writeFileSync6(options.reportPath, JSON.stringify({ results, failed, total: results.length }, null, 2));
+    mkdirSync5(path13.dirname(options.reportPath), { recursive: true });
+    writeFileSync7(options.reportPath, JSON.stringify({ results, failed, total: results.length }, null, 2));
   }
   return {
     results,
@@ -7742,7 +8089,9 @@ async function runSingleSpec(options) {
     page,
     capture: options.capture,
     bridgeState: slot.bridgeState,
-    window: options.window
+    window: options.window,
+    exportScreenshots: options.exportScreenshots === true,
+    ...options.visual ? { visual: options.visual } : {}
   });
   ctxMap.set(page.targetId, ctx);
   slot.bridgeState.downloadRouter.registerPage(page);
@@ -7782,9 +8131,13 @@ async function runSingleSpec(options) {
   let succeeded = false;
   let armed = false;
   let specTimer;
+  const visualGlobals = options.visual && options.visual.mode !== "none" ? ` window.__FLUX_TEST_VISUAL__ = ${JSON.stringify({
+    mode: options.visual.mode,
+    threshold: options.visual.threshold
+  })};` : "";
   try {
     await Promise.race([
-      page.evaluate(`window.__FLUX_TEST_GATEWAY_PORT__ = ${gatewayPort}; window.__FLUX_TEST_TARGET_ID__ = ${JSON.stringify(page.targetId)};${options.gatewayToken ? ` window.__FLUX_TEST_GATEWAY_TOKEN__ = ${JSON.stringify(options.gatewayToken)};` : ""} true`),
+      page.evaluate(`window.__FLUX_TEST_GATEWAY_PORT__ = ${gatewayPort}; window.__FLUX_TEST_TARGET_ID__ = ${JSON.stringify(page.targetId)};${options.gatewayToken ? ` window.__FLUX_TEST_GATEWAY_TOKEN__ = ${JSON.stringify(options.gatewayToken)};` : ""} window.__FLUX_TEST_EXPORT_SCREENSHOTS__ = ${options.exportScreenshots === true ? "true" : "false"};${visualGlobals} true`),
       abortPromise
     ]);
     if (options.driverCode) {
@@ -7866,15 +8219,15 @@ var init_runner = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/spec-discovery.js
 import { readdirSync as readdirSync3, statSync as statSync3 } from "node:fs";
-import path13 from "node:path";
+import path14 from "node:path";
 function collectSpecFiles(args) {
   if (args.spec)
-    return [path13.resolve(args.spec)];
-  const dir = path13.resolve(args.dir ?? "tests/e2e/flux");
+    return [path14.resolve(args.spec)];
+  const dir = path14.resolve(args.dir ?? "tests/e2e/flux");
   const out = [];
   const walk = (d) => {
     for (const name of readdirSync3(d)) {
-      const full = path13.join(d, name);
+      const full = path14.join(d, name);
       if (statSync3(full).isDirectory())
         walk(full);
       else if (name.endsWith(".flux-spec.ts"))
@@ -9211,14 +9564,14 @@ var require_util = __commonJS({
         }
         const port = url.port != null ? url.port : url.protocol === "https:" ? 443 : 80;
         let origin = url.origin != null ? url.origin : `${url.protocol || ""}//${url.hostname || ""}:${port}`;
-        let path21 = url.path != null ? url.path : `${url.pathname || ""}${url.search || ""}`;
+        let path22 = url.path != null ? url.path : `${url.pathname || ""}${url.search || ""}`;
         if (origin[origin.length - 1] === "/") {
           origin = origin.slice(0, origin.length - 1);
         }
-        if (path21 && path21[0] !== "/") {
-          path21 = `/${path21}`;
+        if (path22 && path22[0] !== "/") {
+          path22 = `/${path22}`;
         }
-        return new URL(`${origin}${path21}`);
+        return new URL(`${origin}${path22}`);
       }
       if (!isHttpOrHttpsPrefixed(url.origin || url.protocol)) {
         throw new InvalidArgumentError("Invalid URL protocol: the URL must start with `http:` or `https:`.");
@@ -10039,9 +10392,9 @@ var require_diagnostics = __commonJS({
         "undici:client:sendHeaders",
         (evt) => {
           const {
-            request: { method, path: path21, origin }
+            request: { method, path: path22, origin }
           } = evt;
-          debugLog("sending request to %s %s%s", method, origin, path21);
+          debugLog("sending request to %s %s%s", method, origin, path22);
         }
       );
     }
@@ -10059,14 +10412,14 @@ var require_diagnostics = __commonJS({
         "undici:request:headers",
         (evt) => {
           const {
-            request: { method, path: path21, origin },
+            request: { method, path: path22, origin },
             response: { statusCode }
           } = evt;
           debugLog(
             "received response to %s %s%s - HTTP %d",
             method,
             origin,
-            path21,
+            path22,
             statusCode
           );
         }
@@ -10075,23 +10428,23 @@ var require_diagnostics = __commonJS({
         "undici:request:trailers",
         (evt) => {
           const {
-            request: { method, path: path21, origin }
+            request: { method, path: path22, origin }
           } = evt;
-          debugLog("trailers received from %s %s%s", method, origin, path21);
+          debugLog("trailers received from %s %s%s", method, origin, path22);
         }
       );
       diagnosticsChannel.subscribe(
         "undici:request:error",
         (evt) => {
           const {
-            request: { method, path: path21, origin },
+            request: { method, path: path22, origin },
             error: error2
           } = evt;
           debugLog(
             "request to %s %s%s errored - %s",
             method,
             origin,
-            path21,
+            path22,
             error2.message
           );
         }
@@ -10206,7 +10559,7 @@ var require_request = __commonJS({
     var kHandler = /* @__PURE__ */ Symbol("handler");
     var Request = class {
       constructor(origin, {
-        path: path21,
+        path: path22,
         method,
         body,
         headers,
@@ -10223,11 +10576,11 @@ var require_request = __commonJS({
         maxRedirections,
         typeOfService
       }, handler) {
-        if (typeof path21 !== "string") {
+        if (typeof path22 !== "string") {
           throw new InvalidArgumentError("path must be a string");
-        } else if (path21[0] !== "/" && !(path21.startsWith("http://") || path21.startsWith("https://")) && method !== "CONNECT") {
+        } else if (path22[0] !== "/" && !(path22.startsWith("http://") || path22.startsWith("https://")) && method !== "CONNECT") {
           throw new InvalidArgumentError("path must be an absolute URL or start with a slash");
-        } else if (invalidPathRegex.test(path21)) {
+        } else if (invalidPathRegex.test(path22)) {
           throw new InvalidArgumentError("invalid request path");
         }
         if (typeof method !== "string") {
@@ -10302,7 +10655,7 @@ var require_request = __commonJS({
         this.completed = false;
         this.aborted = false;
         this.upgrade = upgrade || null;
-        this.path = query ? serializePathWithQuery(path21, query) : path21;
+        this.path = query ? serializePathWithQuery(path22, query) : path22;
         this.origin = origin;
         this.protocol = getProtocolFromUrlString(origin);
         this.idempotent = idempotent == null ? method === "HEAD" || method === "GET" : idempotent;
@@ -13096,17 +13449,17 @@ var require_util2 = __commonJS({
       if (!redirectStatusSet.has(response.status)) {
         return null;
       }
-      let location = response.headersList.get("location", true);
-      if (location !== null && isValidHeaderValue(location)) {
-        if (!isValidEncodedURL(location)) {
-          location = normalizeBinaryStringToUtf8(location);
+      let location2 = response.headersList.get("location", true);
+      if (location2 !== null && isValidHeaderValue(location2)) {
+        if (!isValidEncodedURL(location2)) {
+          location2 = normalizeBinaryStringToUtf8(location2);
         }
-        location = new URL(location, responseURL(response));
+        location2 = new URL(location2, responseURL(response));
       }
-      if (location && !location.hash) {
-        location.hash = requestFragment;
+      if (location2 && !location2.hash) {
+        location2.hash = requestFragment;
       }
-      return location;
+      return location2;
     }
     function isValidEncodedURL(url) {
       for (let i = 0; i < url.length; ++i) {
@@ -15477,7 +15830,7 @@ var require_client_h1 = __commonJS({
       return method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && method !== "TRACE" && method !== "CONNECT";
     }
     function writeH1(client, request) {
-      const { method, path: path21, host, upgrade, blocking, reset } = request;
+      const { method, path: path22, host, upgrade, blocking, reset } = request;
       let { body, headers, contentLength } = request;
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH" || method === "QUERY" || method === "PROPFIND" || method === "PROPPATCH";
       if (util.isFormDataLike(body)) {
@@ -15547,7 +15900,7 @@ var require_client_h1 = __commonJS({
       if (socket.setTypeOfService) {
         socket.setTypeOfService(request.typeOfService);
       }
-      let header = `${method} ${path21} HTTP/1.1\r
+      let header = `${method} ${path22} HTTP/1.1\r
 `;
       if (typeof host === "string") {
         header += `host: ${host}\r
@@ -16200,7 +16553,7 @@ var require_client_h2 = __commonJS({
     function writeH2(client, request) {
       const requestTimeout = request.bodyTimeout ?? client[kBodyTimeout];
       const session = client[kHTTP2Session];
-      const { method, path: path21, host, upgrade, expectContinue, signal, protocol, headers: reqHeaders } = request;
+      const { method, path: path22, host, upgrade, expectContinue, signal, protocol, headers: reqHeaders } = request;
       let { body } = request;
       if (upgrade != null && upgrade !== "websocket") {
         util.errorRequest(client, request, new InvalidArgumentError(`Custom upgrade "${upgrade}" not supported over HTTP/2`));
@@ -16268,7 +16621,7 @@ var require_client_h2 = __commonJS({
           }
           headers[HTTP2_HEADER_METHOD] = "CONNECT";
           headers[HTTP2_HEADER_PROTOCOL] = "websocket";
-          headers[HTTP2_HEADER_PATH] = path21;
+          headers[HTTP2_HEADER_PATH] = path22;
           if (protocol === "ws:" || protocol === "wss:") {
             headers[HTTP2_HEADER_SCHEME] = protocol === "ws:" ? "http" : "https";
           } else {
@@ -16309,7 +16662,7 @@ var require_client_h2 = __commonJS({
         stream.setTimeout(requestTimeout);
         return true;
       }
-      headers[HTTP2_HEADER_PATH] = path21;
+      headers[HTTP2_HEADER_PATH] = path22;
       headers[HTTP2_HEADER_SCHEME] = protocol === "http:" ? "http" : "https";
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH";
       if (body && typeof body.read === "function") {
@@ -18652,10 +19005,10 @@ var require_proxy_agent = __commonJS({
         };
         const {
           origin,
-          path: path21 = "/",
+          path: path22 = "/",
           headers = {}
         } = opts;
-        opts.path = origin + path21;
+        opts.path = origin + path22;
         if (!("host" in headers) && !("Host" in headers)) {
           const { host } = new URL(origin);
           headers.host = host;
@@ -20719,20 +21072,20 @@ var require_mock_utils = __commonJS({
       }
       return normalizedQp;
     }
-    function safeUrl(path21) {
-      if (typeof path21 !== "string") {
-        return path21;
+    function safeUrl(path22) {
+      if (typeof path22 !== "string") {
+        return path22;
       }
-      const pathSegments = path21.split("?", 3);
+      const pathSegments = path22.split("?", 3);
       if (pathSegments.length !== 2) {
-        return path21;
+        return path22;
       }
       const qp = new URLSearchParams(pathSegments.pop());
       qp.sort();
       return [...pathSegments, qp.toString()].join("?");
     }
-    function matchKey(mockDispatch2, { path: path21, method, body, headers }) {
-      const pathMatch = matchValue(mockDispatch2.path, path21);
+    function matchKey(mockDispatch2, { path: path22, method, body, headers }) {
+      const pathMatch = matchValue(mockDispatch2.path, path22);
       const methodMatch = matchValue(mockDispatch2.method, method);
       const bodyMatch = typeof mockDispatch2.body !== "undefined" ? matchValue(mockDispatch2.body, body) : true;
       const headersMatch = matchHeaders(mockDispatch2, headers);
@@ -20757,8 +21110,8 @@ var require_mock_utils = __commonJS({
       const basePath = key.query ? serializePathWithQuery(key.path, key.query) : key.path;
       const resolvedPath = typeof basePath === "string" ? safeUrl(basePath) : basePath;
       const resolvedPathWithoutTrailingSlash = removeTrailingSlash(resolvedPath);
-      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path21, ignoreTrailingSlash }) => {
-        return ignoreTrailingSlash ? matchValue(removeTrailingSlash(safeUrl(path21)), resolvedPathWithoutTrailingSlash) : matchValue(safeUrl(path21), resolvedPath);
+      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path22, ignoreTrailingSlash }) => {
+        return ignoreTrailingSlash ? matchValue(removeTrailingSlash(safeUrl(path22)), resolvedPathWithoutTrailingSlash) : matchValue(safeUrl(path22), resolvedPath);
       });
       if (matchedMockDispatches.length === 0) {
         throw new MockNotMatchedError(`Mock dispatch not matched for path '${resolvedPath}'`);
@@ -20797,19 +21150,19 @@ var require_mock_utils = __commonJS({
         mockDispatches.splice(index2, 1);
       }
     }
-    function removeTrailingSlash(path21) {
-      while (path21.endsWith("/")) {
-        path21 = path21.slice(0, -1);
+    function removeTrailingSlash(path22) {
+      while (path22.endsWith("/")) {
+        path22 = path22.slice(0, -1);
       }
-      if (path21.length === 0) {
-        path21 = "/";
+      if (path22.length === 0) {
+        path22 = "/";
       }
-      return path21;
+      return path22;
     }
     function buildKey(opts) {
-      const { path: path21, method, body, headers, query } = opts;
+      const { path: path22, method, body, headers, query } = opts;
       return {
-        path: path21,
+        path: path22,
         method,
         body,
         headers,
@@ -21499,10 +21852,10 @@ var require_pending_interceptors_formatter = __commonJS({
       }
       format(pendingInterceptors) {
         const withPrettyHeaders = pendingInterceptors.map(
-          ({ method, path: path21, data: { statusCode }, persist, times, timesInvoked, origin }) => ({
+          ({ method, path: path22, data: { statusCode }, persist, times, timesInvoked, origin }) => ({
             Method: method,
             Origin: origin,
-            Path: path21,
+            Path: path22,
             "Status code": statusCode,
             Persistent: persist ? PERSISTENT : NOT_PERSISTENT,
             Invocations: timesInvoked,
@@ -21584,9 +21937,9 @@ var require_mock_agent = __commonJS({
         const acceptNonStandardSearchParameters = this[kMockAgentAcceptsNonStandardSearchParameters];
         const dispatchOpts = { ...opts };
         if (acceptNonStandardSearchParameters && dispatchOpts.path) {
-          const [path21, searchParams] = dispatchOpts.path.split("?");
+          const [path22, searchParams] = dispatchOpts.path.split("?");
           const normalizedSearchParams = normalizeSearchParams(searchParams, acceptNonStandardSearchParameters);
-          dispatchOpts.path = `${path21}?${normalizedSearchParams}`;
+          dispatchOpts.path = `${path22}?${normalizedSearchParams}`;
         }
         return this[kAgent].dispatch(dispatchOpts, handler);
       }
@@ -21714,8 +22067,8 @@ var require_snapshot_utils = __commonJS({
         match: new Set(matchHeaders.map((header) => caseSensitive ? header : header.toLowerCase()))
       };
     }
-    var crypto = runtimeFeatures.has("crypto") ? __require("node:crypto") : null;
-    var hashId = crypto?.hash ? (value) => crypto.hash("sha256", value, "base64url") : (value) => Buffer.from(value).toString("base64url");
+    var crypto2 = runtimeFeatures.has("crypto") ? __require("node:crypto") : null;
+    var hashId = crypto2?.hash ? (value) => crypto2.hash("sha256", value, "base64url") : (value) => Buffer.from(value).toString("base64url");
     function isUndiciHeaders(headers) {
       return Array.isArray(headers) && (headers.length & 1) === 0;
     }
@@ -21790,7 +22143,7 @@ var require_snapshot_utils = __commonJS({
 var require_snapshot_recorder = __commonJS({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/undici@7.28.0/node_modules/undici/lib/mock/snapshot-recorder.js"(exports, module) {
     "use strict";
-    var { writeFile: writeFile2, readFile: readFile2, mkdir: mkdir2 } = __require("node:fs/promises");
+    var { writeFile: writeFile2, readFile: readFile3, mkdir: mkdir2 } = __require("node:fs/promises");
     var { dirname, resolve } = __require("node:path");
     var { setTimeout: setTimeout2, clearTimeout: clearTimeout2 } = __require("node:timers");
     var { InvalidArgumentError, UndiciError } = require_errors();
@@ -21987,12 +22340,12 @@ var require_snapshot_recorder = __commonJS({
        * @return {Promise<void>} - Resolves when snapshots are loaded
        */
       async loadSnapshots(filePath) {
-        const path21 = filePath || this.#snapshotPath;
-        if (!path21) {
+        const path22 = filePath || this.#snapshotPath;
+        if (!path22) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
         try {
-          const data = await readFile2(resolve(path21), "utf8");
+          const data = await readFile3(resolve(path22), "utf8");
           const parsed = JSON.parse(data);
           if (Array.isArray(parsed)) {
             this.#snapshots.clear();
@@ -22006,7 +22359,7 @@ var require_snapshot_recorder = __commonJS({
           if (error2.code === "ENOENT") {
             this.#snapshots.clear();
           } else {
-            throw new UndiciError(`Failed to load snapshots from ${path21}`, { cause: error2 });
+            throw new UndiciError(`Failed to load snapshots from ${path22}`, { cause: error2 });
           }
         }
       }
@@ -22017,11 +22370,11 @@ var require_snapshot_recorder = __commonJS({
        * @returns {Promise<void>} - Resolves when snapshots are saved
        */
       async saveSnapshots(filePath) {
-        const path21 = filePath || this.#snapshotPath;
-        if (!path21) {
+        const path22 = filePath || this.#snapshotPath;
+        if (!path22) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
-        const resolvedPath = resolve(path21);
+        const resolvedPath = resolve(path22);
         await mkdir2(dirname(resolvedPath), { recursive: true });
         const data = Array.from(this.#snapshots.entries()).map(([hash, snapshot]) => ({
           hash,
@@ -22653,15 +23006,15 @@ var require_redirect_handler = __commonJS({
           return;
         }
         const { origin, pathname, search } = util.parseURL(new URL(this.location, this.opts.origin && new URL(this.opts.path, this.opts.origin)));
-        const path21 = search ? `${pathname}${search}` : pathname;
-        const redirectUrlString = `${origin}${path21}`;
+        const path22 = search ? `${pathname}${search}` : pathname;
+        const redirectUrlString = `${origin}${path22}`;
         for (const historyUrl of this.history) {
           if (historyUrl.toString() === redirectUrlString) {
             throw new InvalidArgumentError(`Redirect loop detected. Cannot redirect to ${origin}. This typically happens when using a Client or Pool with cross-origin redirects. Use an Agent for cross-origin redirects.`);
           }
         }
         this.opts.headers = cleanRequestHeaders(this.opts.headers, statusCode === 303, this.opts.origin !== origin);
-        this.opts.path = path21;
+        this.opts.path = path22;
         this.opts.origin = origin;
         this.opts.query = null;
       }
@@ -27783,10 +28136,10 @@ var require_subresource_integrity = __commonJS({
     var assert = __require("node:assert");
     var { runtimeFeatures } = require_runtime_features();
     var validSRIHashAlgorithmTokenSet = /* @__PURE__ */ new Map([["sha256", 0], ["sha384", 1], ["sha512", 2]]);
-    var crypto;
+    var crypto2;
     if (runtimeFeatures.has("crypto")) {
-      crypto = __require("node:crypto");
-      const cryptoHashes = crypto.getHashes();
+      crypto2 = __require("node:crypto");
+      const cryptoHashes = crypto2.getHashes();
       if (cryptoHashes.length === 0) {
         validSRIHashAlgorithmTokenSet.clear();
       }
@@ -27876,7 +28229,7 @@ var require_subresource_integrity = __commonJS({
       return result;
     }
     var applyAlgorithmToBytes = (algorithm, bytes) => {
-      return crypto.hash(algorithm, bytes, "base64");
+      return crypto2.hash(algorithm, bytes, "base64");
     };
     function caseSensitiveMatch(actualValue, expectedValue) {
       let actualValueLength = actualValue.length;
@@ -28871,11 +29224,11 @@ var require_fetch = __commonJS({
       function dispatch({ body }) {
         const url = requestCurrentURL(request);
         const agent = fetchParams.controller.dispatcher;
-        const path21 = url.pathname + url.search;
+        const path22 = url.pathname + url.search;
         const hasTrailingQuestionMark = url.search.length === 0 && url.href[url.href.length - url.hash.length - 1] === "?";
         return new Promise((resolve, reject) => agent.dispatch(
           {
-            path: hasTrailingQuestionMark ? `${path21}?` : path21,
+            path: hasTrailingQuestionMark ? `${path22}?` : path22,
             origin: url.origin,
             method: request.method,
             body: agent.isMockActive ? request.body && (request.body.source || request.body.stream) : body,
@@ -28916,9 +29269,9 @@ var require_fetch = __commonJS({
                   headersList.append(nameStr, value.toString("latin1"), true);
                 }
               }
-              const location = headersList.get("location", true);
+              const location2 = headersList.get("location", true);
               this.body = new Readable({ read: resume });
-              const willFollow = location && request.redirect === "follow" && redirectStatusSet.has(status);
+              const willFollow = location2 && request.redirect === "follow" && redirectStatusSet.has(status);
               const decoders = [];
               if (request.method !== "HEAD" && request.method !== "CONNECT" && !nullBodyStatus.includes(status) && !willFollow) {
                 const contentEncoding = headersList.get("content-encoding", true);
@@ -29822,9 +30175,9 @@ var require_util4 = __commonJS({
         }
       }
     }
-    function validateCookiePath(path21) {
-      for (let i = 0; i < path21.length; ++i) {
-        const code = path21.charCodeAt(i);
+    function validateCookiePath(path22) {
+      for (let i = 0; i < path22.length; ++i) {
+        const code = path22.charCodeAt(i);
         if (code < 32 || // exclude CTLs (0-31)
         code === 127 || // DEL
         code === 59) {
@@ -30821,7 +31174,7 @@ var require_connection = __commonJS({
     var { WebsocketFrameSend } = require_frame();
     var assert = __require("node:assert");
     var { runtimeFeatures } = require_runtime_features();
-    var crypto = runtimeFeatures.has("crypto") ? __require("node:crypto") : null;
+    var crypto2 = runtimeFeatures.has("crypto") ? __require("node:crypto") : null;
     var warningEmitted = false;
     function establishWebSocketConnection(url, protocols, client, handler, options) {
       const requestURL = url;
@@ -30841,7 +31194,7 @@ var require_connection = __commonJS({
         const headersList = getHeadersList(new Headers2(options.headers));
         request.headersList = headersList;
       }
-      const keyValue = crypto.randomBytes(16).toString("base64");
+      const keyValue = crypto2.randomBytes(16).toString("base64");
       request.headersList.append("sec-websocket-key", keyValue, true);
       request.headersList.append("sec-websocket-version", "13", true);
       for (const protocol of protocols) {
@@ -30881,7 +31234,7 @@ var require_connection = __commonJS({
             return;
           }
           const secWSAccept = response.headersList.get("Sec-WebSocket-Accept");
-          const digest = crypto.hash("sha1", keyValue + uid, "base64");
+          const digest = crypto2.hash("sha1", keyValue + uid, "base64");
           if (secWSAccept !== digest) {
             failWebsocketConnection(handler, 1002, "Incorrect hash received in Sec-WebSocket-Accept header.");
             return;
@@ -33023,11 +33376,11 @@ var require_undici = __commonJS({
           if (typeof opts.path !== "string") {
             throw new InvalidArgumentError("invalid opts.path");
           }
-          let path21 = opts.path;
+          let path22 = opts.path;
           if (!opts.path.startsWith("/")) {
-            path21 = `/${path21}`;
+            path22 = `/${path22}`;
           }
-          url = new URL(util.parseOrigin(url).origin + path21);
+          url = new URL(util.parseOrigin(url).origin + path22);
         } else {
           if (!opts) {
             opts = typeof url === "object" ? url : {};
@@ -33142,8 +33495,8 @@ __export(console_server_exports, {
   startConsoleServer: () => startConsoleServer
 });
 import { createServer } from "node:http";
-import { existsSync as existsSync5, readdirSync as readdirSync4, readFileSync as readFileSync5, statSync as statSync5 } from "node:fs";
-import path17 from "node:path";
+import { existsSync as existsSync7, readdirSync as readdirSync4, readFileSync as readFileSync6, statSync as statSync5 } from "node:fs";
+import path18 from "node:path";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 function safeDecodeURIComponent(raw) {
   try {
@@ -33191,9 +33544,9 @@ async function startConsoleServer(options) {
       return;
     }
     if (url.pathname === "/__flux_test__/console-bundle.js") {
-      const bundlePath = path17.resolve(path17.dirname(fileURLToPath5(import.meta.url)), "console-bundle.js");
+      const bundlePath = path18.resolve(path18.dirname(fileURLToPath5(import.meta.url)), "console-bundle.js");
       try {
-        const js = readFileSync5(bundlePath, "utf8");
+        const js = readFileSync6(bundlePath, "utf8");
         res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
         res.end(js);
       } catch {
@@ -33203,20 +33556,20 @@ async function startConsoleServer(options) {
       return;
     }
     if (url.pathname === "/__flux_test__/console.css") {
-      const moduleDir = path17.dirname(fileURLToPath5(import.meta.url));
-      const cssPath = [path17.resolve(moduleDir, "console.css"), path17.resolve(moduleDir, "../dist/console.css")].find((candidate) => existsSync5(candidate));
+      const moduleDir = path18.dirname(fileURLToPath5(import.meta.url));
+      const cssPath = [path18.resolve(moduleDir, "console.css"), path18.resolve(moduleDir, "../dist/console.css")].find((candidate) => existsSync7(candidate));
       if (!cssPath) {
         res.writeHead(500);
         res.end("console css missing \u2014 run `pnpm --filter @nop-chaos/flux-test-server build:console` first");
         return;
       }
       res.writeHead(200, { "content-type": "text/css; charset=utf-8" });
-      res.end(readFileSync5(cssPath, "utf8"));
+      res.end(readFileSync6(cssPath, "utf8"));
       return;
     }
     if (url.pathname === "/__flux_test__/api/specs" && req.method === "GET") {
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ specs: collectSpecFiles({ dir: options.specsDir }).map((full) => path17.basename(full)) }));
+      res.end(JSON.stringify({ specs: collectSpecFiles({ dir: options.specsDir }).map((full) => path18.basename(full)) }));
       return;
     }
     if (url.pathname === "/__flux_test__/api/run" && req.method === "POST") {
@@ -33230,9 +33583,9 @@ async function startConsoleServer(options) {
           return;
         }
         const { spec } = parsed;
-        const specsRoot = path17.resolve(options.specsDir);
-        const full = path17.resolve(specsRoot, spec ?? "");
-        if (!spec || spec !== path17.basename(spec) || !full.startsWith(`${specsRoot}${path17.sep}`)) {
+        const specsRoot = path18.resolve(options.specsDir);
+        const full = path18.resolve(specsRoot, spec ?? "");
+        if (!spec || spec !== path18.basename(spec) || !full.startsWith(`${specsRoot}${path18.sep}`)) {
           res.writeHead(400, { "content-type": "application/json" });
           res.end(JSON.stringify({ error: "bad-spec" }));
           return;
@@ -33244,7 +33597,7 @@ async function startConsoleServer(options) {
         }
         res.writeHead(202, { "content-type": "application/json" });
         res.end(JSON.stringify({ started: true }));
-        void startRun(full).catch((err) => reportRunFailure(path17.basename(full), err));
+        void startRun(full).catch((err) => reportRunFailure(path18.basename(full), err));
       });
       return;
     }
@@ -33252,16 +33605,16 @@ async function startConsoleServer(options) {
       const spec = url.searchParams.get("spec") ?? "";
       const line = Number(url.searchParams.get("line") ?? "0");
       const context = Number(url.searchParams.get("context") ?? "4");
-      const specsRoot = path17.resolve(options.specsDir);
-      const full = path17.resolve(specsRoot, spec);
-      if (!spec || spec !== path17.basename(spec) || !full.startsWith(`${specsRoot}${path17.sep}`) || !Number.isFinite(line) || line <= 0) {
+      const specsRoot = path18.resolve(options.specsDir);
+      const full = path18.resolve(specsRoot, spec);
+      if (!spec || spec !== path18.basename(spec) || !full.startsWith(`${specsRoot}${path18.sep}`) || !Number.isFinite(line) || line <= 0) {
         res.writeHead(400, { "content-type": "application/json" });
         res.end(JSON.stringify({ error: "bad-source-request" }));
         return;
       }
       let text;
       try {
-        text = readFileSync5(full, "utf8");
+        text = readFileSync6(full, "utf8");
       } catch {
         res.writeHead(404, { "content-type": "application/json" });
         res.end(JSON.stringify({ error: "source-not-found" }));
@@ -33335,10 +33688,10 @@ async function startConsoleServer(options) {
         sendJson2(res, 404, { error: "artifact-not-found" });
         return;
       }
-      const ext = path17.extname(file).toLowerCase();
+      const ext = path18.extname(file).toLowerCase();
       const type = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : ext === ".json" ? "application/json" : "application/octet-stream";
       res.writeHead(200, { "content-type": type });
-      res.end(readFileSync5(file));
+      res.end(readFileSync6(file));
       return;
     }
     if (url.pathname === "/__flux_test__/report" && req.method === "GET") {
@@ -33346,13 +33699,13 @@ async function startConsoleServer(options) {
         sendJson2(res, 404, { error: "report-not-configured" });
         return;
       }
-      const indexFile = path17.join(options.reportDir, "index.html");
-      if (!existsSync5(indexFile)) {
+      const indexFile = path18.join(options.reportDir, "index.html");
+      if (!existsSync7(indexFile)) {
         sendJson2(res, 404, { error: "report-not-generated" });
         return;
       }
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      res.end(readFileSync5(indexFile));
+      res.end(readFileSync6(indexFile));
       return;
     }
     const reportArtifactMatch = url.pathname.match(/^\/__flux_test__\/report\/artifacts\/([^/]+)$/);
@@ -33363,15 +33716,15 @@ async function startConsoleServer(options) {
         return;
       }
       const safe = /^[A-Za-z0-9._-]+$/.test(file) && !file.includes("..");
-      const artifactFile = safe && options.reportDir ? path17.join(options.reportDir, "artifacts", file) : null;
-      if (!artifactFile || !artifactFile.startsWith(path17.join(options.reportDir ?? "", "artifacts")) || !existsSync5(artifactFile)) {
+      const artifactFile = safe && options.reportDir ? path18.join(options.reportDir, "artifacts", file) : null;
+      if (!artifactFile || !artifactFile.startsWith(path18.join(options.reportDir ?? "", "artifacts")) || !existsSync7(artifactFile)) {
         sendJson2(res, 404, { error: "artifact-not-found" });
         return;
       }
-      const ext = path17.extname(artifactFile).toLowerCase();
+      const ext = path18.extname(artifactFile).toLowerCase();
       const type = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : ext === ".json" ? "application/json" : "application/octet-stream";
       res.writeHead(200, { "content-type": type });
-      res.end(readFileSync5(artifactFile));
+      res.end(readFileSync6(artifactFile));
       return;
     }
     if (url.pathname === "/__flux_test__/api/watch" && req.method === "POST") {
@@ -33416,7 +33769,7 @@ async function startConsoleServer(options) {
       if (!entry.endsWith(".flux-spec.ts"))
         continue;
       try {
-        const mtimeMs = statSync5(path17.join(options.specsDir, entry)).mtimeMs;
+        const mtimeMs = statSync5(path18.join(options.specsDir, entry)).mtimeMs;
         if (!latest || mtimeMs > latest.mtimeMs)
           latest = { file: entry, mtimeMs };
       } catch {
@@ -33441,7 +33794,7 @@ async function startConsoleServer(options) {
           watchDebounce = null;
           if (running)
             return;
-          void startRun(path17.resolve(options.specsDir, changed.file)).catch((err) => reportRunFailure(changed.file, err));
+          void startRun(path18.resolve(options.specsDir, changed.file)).catch((err) => reportRunFailure(changed.file, err));
         }, WATCH_DEBOUNCE_MS);
       } catch {
       }
@@ -33467,9 +33820,9 @@ async function startConsoleServer(options) {
       throw new Error("console.command is reserved for the console peer");
     if (method === "console.command.rerun") {
       const spec = String(params.spec ?? "");
-      const specsRoot = path17.resolve(options.specsDir);
-      const full = path17.resolve(specsRoot, spec);
-      if (!spec || spec !== path17.basename(spec) || !full.startsWith(`${specsRoot}${path17.sep}`)) {
+      const specsRoot = path18.resolve(options.specsDir);
+      const full = path18.resolve(specsRoot, spec);
+      if (!spec || spec !== path18.basename(spec) || !full.startsWith(`${specsRoot}${path18.sep}`)) {
         throw new Error("bad-spec");
       }
       if (running)
@@ -33497,6 +33850,7 @@ async function startConsoleServer(options) {
     driverEntryPath: options.driverEntryPath,
     reportPath: options.reportPath,
     screenshot: options.screenshot,
+    ...options.exportScreenshots ? { exportScreenshots: true } : {},
     video: options.video,
     artifactsDir: options.artifactsDir,
     runsDir: options.runsDir,
@@ -33510,9 +33864,9 @@ async function startConsoleServer(options) {
   }));
   const startRun = (specFullPath) => {
     running = true;
-    runningSpec = path17.basename(specFullPath);
+    runningSpec = path18.basename(specFullPath);
     const startedAt = (/* @__PURE__ */ new Date()).toISOString();
-    gateway.notifyConsole("console.run.started", { spec: path17.basename(specFullPath) });
+    gateway.notifyConsole("console.run.started", { spec: path18.basename(specFullPath) });
     return runOne(specFullPath).then((summary) => {
       const typed = summary;
       const results = typed.results ?? [];
@@ -33520,7 +33874,7 @@ async function startConsoleServer(options) {
       let runId;
       try {
         const runnerRunId = typed.runId;
-        const runsParentDir = options.runsDir ?? (typed.runsDir ? path17.dirname(typed.runsDir) : void 0);
+        const runsParentDir = options.runsDir ?? (typed.runsDir ? path18.dirname(typed.runsDir) : void 0);
         const branch = resolveBranch(options.branch);
         runId = persistRunHistory({
           summary: {
@@ -33547,7 +33901,7 @@ async function startConsoleServer(options) {
         });
       } catch {
       }
-      gateway.notifyConsole("console.run.finished", { spec: path17.basename(specFullPath), runId, summary: { results, exitCode: typed.exitCode ?? 0 } });
+      gateway.notifyConsole("console.run.finished", { spec: path18.basename(specFullPath), runId, summary: { results, exitCode: typed.exitCode ?? 0 } });
     }).finally(() => {
       running = false;
       runningSpec = null;
@@ -33587,14 +33941,14 @@ var init_console_server = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/github.js
-import { existsSync as existsSync6, readdirSync as readdirSync5 } from "node:fs";
-import path18 from "node:path";
+import { existsSync as existsSync8, readdirSync as readdirSync5 } from "node:fs";
+import path19 from "node:path";
 function findRepoRoot(from) {
-  let dir = path18.resolve(from);
+  let dir = path19.resolve(from);
   while (true) {
-    if (existsSync6(path18.join(dir, ".git")))
+    if (existsSync8(path19.join(dir, ".git")))
       return dir;
-    const parent = path18.dirname(dir);
+    const parent = path19.dirname(dir);
     if (parent === dir)
       return null;
     dir = parent;
@@ -33604,11 +33958,11 @@ function findByName(root, name) {
   const stack = [root];
   while (stack.length > 0) {
     const dir = stack.pop();
-    if (!existsSync6(dir))
+    if (!existsSync8(dir))
       continue;
     const entries = readdirSync5(dir, { withFileTypes: true });
     for (const entry of entries) {
-      const full = path18.join(dir, entry.name);
+      const full = path19.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name))
           stack.push(full);
@@ -33624,7 +33978,7 @@ function repoRelativeSpecPath(spec, cwd = process.cwd()) {
   if (!root)
     return spec;
   const found = findByName(root, spec);
-  return found ? path18.relative(root, found) : spec;
+  return found ? path19.relative(root, found) : spec;
 }
 function directive(result, cwd) {
   const file = repoRelativeSpecPath(result.spec, cwd);
@@ -37940,7 +38294,7 @@ var require_react_dom_server_legacy_node_production = __commonJS({
       );
       return [workInProgressHook.memoizedState, reducer];
     }
-    function useMemo62(nextCreate, deps) {
+    function useMemo63(nextCreate, deps) {
       currentlyRenderingComponent = resolveCurrentlyRenderingComponent();
       workInProgressHook = createWorkInProgressHook();
       deps = void 0 === deps ? null : deps;
@@ -38056,7 +38410,7 @@ var require_react_dom_server_legacy_node_production = __commonJS({
         resolveCurrentlyRenderingComponent();
         return context._currentValue2;
       },
-      useMemo: useMemo62,
+      useMemo: useMemo63,
       useReducer,
       useRef: function(initialValue) {
         currentlyRenderingComponent = resolveCurrentlyRenderingComponent();
@@ -38070,7 +38424,7 @@ var require_react_dom_server_legacy_node_production = __commonJS({
       useInsertionEffect: noop4,
       useLayoutEffect: noop4,
       useCallback: function(callback, deps) {
-        return useMemo62(function() {
+        return useMemo63(function() {
           return callback;
         }, deps);
       },
@@ -38266,8 +38620,8 @@ var require_react_dom_server_legacy_node_production = __commonJS({
           a: {
             payload = type.name;
             lazyComponent = type.env;
-            var location = type.debugLocation;
-            if (null != location && (type = Error.prepareStackTrace, Error.prepareStackTrace = void 0, location = location.stack, Error.prepareStackTrace = type, location.startsWith("Error: react-stack-top-frame\n") && (location = location.slice(29)), type = location.indexOf("\n"), -1 !== type && (location = location.slice(type + 1)), type = location.indexOf("react_stack_bottom_frame"), -1 !== type && (type = location.lastIndexOf("\n", type)), type = -1 !== type ? location = location.slice(0, type) : "", location = type.lastIndexOf("\n"), type = -1 === location ? type : type.slice(location + 1), -1 !== type.indexOf(payload))) {
+            var location2 = type.debugLocation;
+            if (null != location2 && (type = Error.prepareStackTrace, Error.prepareStackTrace = void 0, location2 = location2.stack, Error.prepareStackTrace = type, location2.startsWith("Error: react-stack-top-frame\n") && (location2 = location2.slice(29)), type = location2.indexOf("\n"), -1 !== type && (location2 = location2.slice(type + 1)), type = location2.indexOf("react_stack_bottom_frame"), -1 !== type && (type = location2.lastIndexOf("\n", type)), type = -1 !== type ? location2 = location2.slice(0, type) : "", location2 = type.lastIndexOf("\n"), type = -1 === location2 ? type : type.slice(location2 + 1), -1 !== type.indexOf(payload))) {
               payload = "\n" + type;
               break a;
             }
@@ -40438,7 +40792,7 @@ var require_react_dom_server_node_production = __commonJS({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-dom@19.2.4_react@19.2.4/node_modules/react-dom/cjs/react-dom-server.node.production.js"(exports) {
     "use strict";
     var util = __require("util");
-    var crypto = __require("crypto");
+    var crypto2 = __require("crypto");
     var async_hooks = __require("async_hooks");
     var React181 = require_react();
     var ReactDOM14 = require_react_dom();
@@ -43139,7 +43493,7 @@ var require_react_dom_server_node_production = __commonJS({
       );
       return [workInProgressHook.memoizedState, reducer];
     }
-    function useMemo62(nextCreate, deps) {
+    function useMemo63(nextCreate, deps) {
       currentlyRenderingComponent = resolveCurrentlyRenderingComponent();
       workInProgressHook = createWorkInProgressHook();
       deps = void 0 === deps ? null : deps;
@@ -43190,7 +43544,7 @@ var require_react_dom_server_node_production = __commonJS({
     function createPostbackActionStateKey(permalink, componentKeyPath, hookIndex) {
       if (void 0 !== permalink) return "p" + permalink;
       permalink = JSON.stringify([componentKeyPath, null, hookIndex]);
-      componentKeyPath = crypto.createHash("md5");
+      componentKeyPath = crypto2.createHash("md5");
       componentKeyPath.update(permalink);
       return "k" + componentKeyPath.digest("hex");
     }
@@ -43259,7 +43613,7 @@ var require_react_dom_server_node_production = __commonJS({
         resolveCurrentlyRenderingComponent();
         return context._currentValue;
       },
-      useMemo: useMemo62,
+      useMemo: useMemo63,
       useReducer,
       useRef: function(initialValue) {
         currentlyRenderingComponent = resolveCurrentlyRenderingComponent();
@@ -43273,7 +43627,7 @@ var require_react_dom_server_node_production = __commonJS({
       useInsertionEffect: noop4,
       useLayoutEffect: noop4,
       useCallback: function(callback, deps) {
-        return useMemo62(function() {
+        return useMemo63(function() {
           return callback;
         }, deps);
       },
@@ -43475,8 +43829,8 @@ var require_react_dom_server_node_production = __commonJS({
           a: {
             payload = type.name;
             lazyComponent = type.env;
-            var location = type.debugLocation;
-            if (null != location && (type = Error.prepareStackTrace, Error.prepareStackTrace = prepareStackTrace, location = location.stack, Error.prepareStackTrace = type, location.startsWith("Error: react-stack-top-frame\n") && (location = location.slice(29)), type = location.indexOf("\n"), -1 !== type && (location = location.slice(type + 1)), type = location.indexOf("react_stack_bottom_frame"), -1 !== type && (type = location.lastIndexOf("\n", type)), type = -1 !== type ? location = location.slice(0, type) : "", location = type.lastIndexOf("\n"), type = -1 === location ? type : type.slice(location + 1), -1 !== type.indexOf(payload))) {
+            var location2 = type.debugLocation;
+            if (null != location2 && (type = Error.prepareStackTrace, Error.prepareStackTrace = prepareStackTrace, location2 = location2.stack, Error.prepareStackTrace = type, location2.startsWith("Error: react-stack-top-frame\n") && (location2 = location2.slice(29)), type = location2.indexOf("\n"), -1 !== type && (location2 = location2.slice(type + 1)), type = location2.indexOf("react_stack_bottom_frame"), -1 !== type && (type = location2.lastIndexOf("\n", type)), type = -1 !== type ? location2 = location2.slice(0, type) : "", location2 = type.lastIndexOf("\n"), type = -1 === location2 ? type : type.slice(location2 + 1), -1 !== type.indexOf(payload))) {
               payload = "\n" + type;
               break a;
             }
@@ -49186,7 +49540,7 @@ var require_react_dom_server_legacy_node_development = __commonJS({
         );
         return [workInProgressHook.memoizedState, reducer];
       }
-      function useMemo62(nextCreate, deps) {
+      function useMemo63(nextCreate, deps) {
         currentlyRenderingComponent = resolveCurrentlyRenderingComponent();
         workInProgressHook = createWorkInProgressHook();
         deps = void 0 === deps ? null : deps;
@@ -53254,7 +53608,7 @@ var require_react_dom_server_legacy_node_development = __commonJS({
           resolveCurrentlyRenderingComponent();
           return context._currentValue2;
         },
-        useMemo: useMemo62,
+        useMemo: useMemo63,
         useReducer,
         useRef: function(initialValue) {
           currentlyRenderingComponent = resolveCurrentlyRenderingComponent();
@@ -53269,7 +53623,7 @@ var require_react_dom_server_legacy_node_development = __commonJS({
         useInsertionEffect: noop4,
         useLayoutEffect: noop4,
         useCallback: function(callback, deps) {
-          return useMemo62(function() {
+          return useMemo63(function() {
             return callback;
           }, deps);
         },
@@ -56342,7 +56696,7 @@ var require_react_dom_server_node_development = __commonJS({
         );
         return [workInProgressHook.memoizedState, reducer];
       }
-      function useMemo62(nextCreate, deps) {
+      function useMemo63(nextCreate, deps) {
         currentlyRenderingComponent = resolveCurrentlyRenderingComponent();
         workInProgressHook = createWorkInProgressHook();
         deps = void 0 === deps ? null : deps;
@@ -56407,7 +56761,7 @@ var require_react_dom_server_node_development = __commonJS({
       function createPostbackActionStateKey(permalink, componentKeyPath, hookIndex) {
         if (void 0 !== permalink) return "p" + permalink;
         permalink = JSON.stringify([componentKeyPath, null, hookIndex]);
-        componentKeyPath = crypto.createHash("md5");
+        componentKeyPath = crypto2.createHash("md5");
         componentKeyPath.update(permalink);
         return "k" + componentKeyPath.digest("hex");
       }
@@ -59766,7 +60120,7 @@ var require_react_dom_server_node_development = __commonJS({
           }
         };
       }
-      var util = __require("util"), crypto = __require("crypto"), async_hooks = __require("async_hooks"), React181 = require_react(), ReactDOM14 = require_react_dom(), stream = __require("stream"), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE2 = /* @__PURE__ */ Symbol.for("react.lazy"), REACT_SCOPE_TYPE = /* @__PURE__ */ Symbol.for("react.scope"), REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_LEGACY_HIDDEN_TYPE = /* @__PURE__ */ Symbol.for("react.legacy_hidden"), REACT_MEMO_CACHE_SENTINEL = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel"), REACT_VIEW_TRANSITION_TYPE = /* @__PURE__ */ Symbol.for("react.view_transition"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator, isArrayImpl = Array.isArray, jsxPropsParents = /* @__PURE__ */ new WeakMap(), jsxChildrenParents = /* @__PURE__ */ new WeakMap(), CLIENT_REFERENCE_TAG = /* @__PURE__ */ Symbol.for("react.client.reference"), scheduleMicrotask = queueMicrotask, currentView = null, writtenBytes = 0, destinationHasCapacity$1 = true, textEncoder = new util.TextEncoder(), assign = Object.assign, hasOwnProperty = Object.prototype.hasOwnProperty, VALID_ATTRIBUTE_NAME_REGEX = RegExp(
+      var util = __require("util"), crypto2 = __require("crypto"), async_hooks = __require("async_hooks"), React181 = require_react(), ReactDOM14 = require_react_dom(), stream = __require("stream"), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE2 = /* @__PURE__ */ Symbol.for("react.lazy"), REACT_SCOPE_TYPE = /* @__PURE__ */ Symbol.for("react.scope"), REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_LEGACY_HIDDEN_TYPE = /* @__PURE__ */ Symbol.for("react.legacy_hidden"), REACT_MEMO_CACHE_SENTINEL = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel"), REACT_VIEW_TRANSITION_TYPE = /* @__PURE__ */ Symbol.for("react.view_transition"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator, isArrayImpl = Array.isArray, jsxPropsParents = /* @__PURE__ */ new WeakMap(), jsxChildrenParents = /* @__PURE__ */ new WeakMap(), CLIENT_REFERENCE_TAG = /* @__PURE__ */ Symbol.for("react.client.reference"), scheduleMicrotask = queueMicrotask, currentView = null, writtenBytes = 0, destinationHasCapacity$1 = true, textEncoder = new util.TextEncoder(), assign = Object.assign, hasOwnProperty = Object.prototype.hasOwnProperty, VALID_ATTRIBUTE_NAME_REGEX = RegExp(
         "^[:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD][:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$"
       ), illegalAttributeNameCache = {}, validatedAttributeNameCache = {}, unitlessNumbers = new Set(
         "animationIterationCount aspectRatio borderImageOutset borderImageSlice borderImageWidth boxFlex boxFlexGroup boxOrdinalGroup columnCount columns flex flexGrow flexPositive flexShrink flexNegative flexOrder gridArea gridRow gridRowEnd gridRowSpan gridRowStart gridColumn gridColumnEnd gridColumnSpan gridColumnStart fontWeight lineClamp lineHeight opacity order orphans scale tabSize widows zIndex zoom fillOpacity floodOpacity stopOpacity strokeDasharray strokeDashoffset strokeMiterlimit strokeOpacity strokeWidth MozAnimationIterationCount MozBoxFlex MozBoxFlexGroup MozLineClamp msAnimationIterationCount msFlex msZoom msFlexGrow msFlexNegative msFlexOrder msFlexPositive msFlexShrink msGridColumn msGridColumnSpan msGridRow msGridRowSpan WebkitAnimationIterationCount WebkitBoxFlex WebKitBoxFlexGroup WebkitBoxOrdinalGroup WebkitColumnCount WebkitColumns WebkitFlex WebkitFlexGrow WebkitFlexPositive WebkitFlexShrink WebkitLineClamp".split(
@@ -60733,7 +61087,7 @@ var require_react_dom_server_node_development = __commonJS({
           resolveCurrentlyRenderingComponent();
           return context._currentValue;
         },
-        useMemo: useMemo62,
+        useMemo: useMemo63,
         useReducer,
         useRef: function(initialValue) {
           currentlyRenderingComponent = resolveCurrentlyRenderingComponent();
@@ -60748,7 +61102,7 @@ var require_react_dom_server_node_development = __commonJS({
         useInsertionEffect: noop4,
         useLayoutEffect: noop4,
         useCallback: function(callback, deps) {
-          return useMemo62(function() {
+          return useMemo63(function() {
             return callback;
           }, deps);
         },
@@ -65357,9 +65711,9 @@ var init_bundle_mjs = __esm({
         processClassesRecursively(value, getPart(classPartObject, key), classGroupId, theme);
       }
     };
-    getPart = (classPartObject, path21) => {
+    getPart = (classPartObject, path22) => {
       let current = classPartObject;
-      const parts = path21.split(CLASS_PART_SEPARATOR);
+      const parts = path22.split(CLASS_PART_SEPARATOR);
       const len = parts.length;
       for (let i = 0; i < len; i++) {
         const part = parts[i];
@@ -76945,7 +77299,7 @@ var require_lucide_react = __commonJS({
       ["circle", { cx: "9", cy: "9", r: "2", key: "af1f0g" }],
       ["path", { d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21", key: "1xmnt7" }]
     ];
-    var Image = createLucideIcon("image", __iconNode$dO);
+    var Image2 = createLucideIcon("image", __iconNode$dO);
     var __iconNode$dN = [
       ["path", { d: "m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16", key: "9kzy35" }],
       ["path", { d: "M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2", key: "1t0f0t" }],
@@ -86463,7 +86817,7 @@ var require_lucide_react = __commonJS({
       IceCreamCone,
       IdCard,
       IdCardLanyard,
-      Image,
+      Image: Image2,
       ImageDown,
       ImageMinus,
       ImageOff,
@@ -89273,10 +89627,10 @@ var require_lucide_react = __commonJS({
     exports.IdCardIcon = IdCard;
     exports.IdCardLanyard = IdCardLanyard;
     exports.IdCardLanyardIcon = IdCardLanyard;
-    exports.Image = Image;
+    exports.Image = Image2;
     exports.ImageDown = ImageDown;
     exports.ImageDownIcon = ImageDown;
-    exports.ImageIcon = Image;
+    exports.ImageIcon = Image2;
     exports.ImageMinus = ImageMinus;
     exports.ImageMinusIcon = ImageMinus;
     exports.ImageOff = ImageOff;
@@ -90470,7 +90824,7 @@ var require_lucide_react = __commonJS({
     exports.LucideIceCreamCone = IceCreamCone;
     exports.LucideIdCard = IdCard;
     exports.LucideIdCardLanyard = IdCardLanyard;
-    exports.LucideImage = Image;
+    exports.LucideImage = Image2;
     exports.LucideImageDown = ImageDown;
     exports.LucideImageMinus = ImageMinus;
     exports.LucideImageOff = ImageOff;
@@ -97699,7 +98053,7 @@ var require_with_selector_production = __commonJS({
     var useSyncExternalStore2 = shim.useSyncExternalStore;
     var useRef64 = React181.useRef;
     var useEffect36 = React181.useEffect;
-    var useMemo62 = React181.useMemo;
+    var useMemo63 = React181.useMemo;
     var useDebugValue2 = React181.useDebugValue;
     exports.useSyncExternalStoreWithSelector = function(subscribe, getSnapshot, getServerSnapshot, selector, isEqual) {
       var instRef = useRef64(null);
@@ -97707,7 +98061,7 @@ var require_with_selector_production = __commonJS({
         var inst = { hasValue: false, value: null };
         instRef.current = inst;
       } else inst = instRef.current;
-      instRef = useMemo62(
+      instRef = useMemo63(
         function() {
           function memoizedSelector(nextSnapshot) {
             if (!hasMemo) {
@@ -97764,14 +98118,14 @@ var require_with_selector_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React181 = require_react(), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is, useSyncExternalStore2 = shim.useSyncExternalStore, useRef64 = React181.useRef, useEffect36 = React181.useEffect, useMemo62 = React181.useMemo, useDebugValue2 = React181.useDebugValue;
+      var React181 = require_react(), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is, useSyncExternalStore2 = shim.useSyncExternalStore, useRef64 = React181.useRef, useEffect36 = React181.useEffect, useMemo63 = React181.useMemo, useDebugValue2 = React181.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe, getSnapshot, getServerSnapshot, selector, isEqual) {
         var instRef = useRef64(null);
         if (null === instRef.current) {
           var inst = { hasValue: false, value: null };
           instRef.current = inst;
         } else inst = instRef.current;
-        instRef = useMemo62(
+        instRef = useMemo63(
           function() {
             function memoizedSelector(nextSnapshot) {
               if (!hasMemo) {
@@ -114299,17 +114653,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path21) {
-      const ctrl = callVisitor(key, node, visitor, path21);
+    function visit_(key, node, visitor, path22) {
+      const ctrl = callVisitor(key, node, visitor, path22);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path21, ctrl);
-        return visit_(key, ctrl, visitor, path21);
+        replaceNode(key, path22, ctrl);
+        return visit_(key, ctrl, visitor, path22);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path21 = Object.freeze(path21.concat(node));
+          path22 = Object.freeze(path22.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path21);
+            const ci = visit_(i, node.items[i], visitor, path22);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -114320,13 +114674,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path21 = Object.freeze(path21.concat(node));
-          const ck = visit_("key", node.key, visitor, path21);
+          path22 = Object.freeze(path22.concat(node));
+          const ck = visit_("key", node.key, visitor, path22);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path21);
+          const cv = visit_("value", node.value, visitor, path22);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -114347,17 +114701,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path21) {
-      const ctrl = await callVisitor(key, node, visitor, path21);
+    async function visitAsync_(key, node, visitor, path22) {
+      const ctrl = await callVisitor(key, node, visitor, path22);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path21, ctrl);
-        return visitAsync_(key, ctrl, visitor, path21);
+        replaceNode(key, path22, ctrl);
+        return visitAsync_(key, ctrl, visitor, path22);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path21 = Object.freeze(path21.concat(node));
+          path22 = Object.freeze(path22.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path21);
+            const ci = await visitAsync_(i, node.items[i], visitor, path22);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -114368,13 +114722,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path21 = Object.freeze(path21.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path21);
+          path22 = Object.freeze(path22.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path22);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path21);
+          const cv = await visitAsync_("value", node.value, visitor, path22);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -114401,23 +114755,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path21) {
+    function callVisitor(key, node, visitor, path22) {
       if (typeof visitor === "function")
-        return visitor(key, node, path21);
+        return visitor(key, node, path22);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path21);
+        return visitor.Map?.(key, node, path22);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path21);
+        return visitor.Seq?.(key, node, path22);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path21);
+        return visitor.Pair?.(key, node, path22);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path21);
+        return visitor.Scalar?.(key, node, path22);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path21);
+        return visitor.Alias?.(key, node, path22);
       return void 0;
     }
-    function replaceNode(key, path21, node) {
-      const parent = path21[path21.length - 1];
+    function replaceNode(key, path22, node) {
+      const parent = path22[path22.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -115025,10 +115379,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node2 = require_Node();
-    function collectionFromPath(schema, path21, value) {
+    function collectionFromPath(schema, path22, value) {
       let v = value;
-      for (let i = path21.length - 1; i >= 0; --i) {
-        const k = path21[i];
+      for (let i = path22.length - 1; i >= 0; --i) {
+        const k = path22[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -115047,7 +115401,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path21) => path21 == null || typeof path21 === "object" && !!path21[Symbol.iterator]().next().done;
+    var isEmptyPath = (path22) => path22 == null || typeof path22 === "object" && !!path22[Symbol.iterator]().next().done;
     var Collection = class extends Node2.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -115077,11 +115431,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path21, value) {
-        if (isEmptyPath(path21))
+      addIn(path22, value) {
+        if (isEmptyPath(path22))
           this.add(value);
         else {
-          const [key, ...rest] = path21;
+          const [key, ...rest] = path22;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -115095,8 +115449,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path21) {
-        const [key, ...rest] = path21;
+      deleteIn(path22) {
+        const [key, ...rest] = path22;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -115110,8 +115464,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path21, keepScalar) {
-        const [key, ...rest] = path21;
+      getIn(path22, keepScalar) {
+        const [key, ...rest] = path22;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -115129,8 +115483,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path21) {
-        const [key, ...rest] = path21;
+      hasIn(path22) {
+        const [key, ...rest] = path22;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -115140,8 +115494,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path21, value) {
-        const [key, ...rest] = path21;
+      setIn(path22, value) {
+        const [key, ...rest] = path22;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -117653,9 +118007,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path21, value) {
+      addIn(path22, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path21, value);
+          this.contents.addIn(path22, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -117730,14 +118084,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path21) {
-        if (Collection.isEmptyPath(path21)) {
+      deleteIn(path22) {
+        if (Collection.isEmptyPath(path22)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path21) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path22) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -117752,10 +118106,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path21, keepScalar) {
-        if (Collection.isEmptyPath(path21))
+      getIn(path22, keepScalar) {
+        if (Collection.isEmptyPath(path22))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path21, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path22, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -117766,10 +118120,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path21) {
-        if (Collection.isEmptyPath(path21))
+      hasIn(path22) {
+        if (Collection.isEmptyPath(path22))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path21) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path22) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -117786,13 +118140,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path21, value) {
-        if (Collection.isEmptyPath(path21)) {
+      setIn(path22, value) {
+        if (Collection.isEmptyPath(path22)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path21), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path22), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path21, value);
+          this.contents.setIn(path22, value);
         }
       }
       /**
@@ -119749,9 +120103,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path21) => {
+    visit.itemAtPath = (cst, path22) => {
       let item = cst;
-      for (const [field, index2] of path21) {
+      for (const [field, index2] of path22) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index2];
@@ -119760,23 +120114,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path21) => {
-      const parent = visit.itemAtPath(cst, path21.slice(0, -1));
-      const field = path21[path21.length - 1][0];
+    visit.parentCollection = (cst, path22) => {
+      const parent = visit.itemAtPath(cst, path22.slice(0, -1));
+      const field = path22[path22.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path21, item, visitor) {
-      let ctrl = visitor(item, path21);
+    function _visit(path22, item, visitor) {
+      let ctrl = visitor(item, path22);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path21.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path22.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -119787,10 +120141,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path21);
+            ctrl = ctrl(item, path22);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path21) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path22) : ctrl;
     }
     exports.visit = visit;
   }
@@ -121575,7 +121929,7 @@ function TabsContent({ className, keepMounted = true, ...props }) {
     index_parts_exports25.Panel,
     {
       "data-slot": "tabs-content",
-      className: cn("flex-1 text-sm outline-none", className),
+      className: cn("flex-1 min-h-0 text-sm outline-none", className),
       keepMounted,
       ...props
     }
@@ -124008,13 +124362,13 @@ function revisionChanges(checkpoints, fromStep, toStep) {
   if (!prev || !next)
     return [];
   const changes = [];
-  for (const path21 of Object.keys(next)) {
-    const before = prev[path21];
-    const after = next[path21];
+  for (const path22 of Object.keys(next)) {
+    const before = prev[path22];
+    const after = next[path22];
     if (before !== void 0 && before !== after)
-      changes.push({ path: path21, from: before, to: after });
+      changes.push({ path: path22, from: before, to: after });
     else if (before === void 0)
-      changes.push({ path: path21, from: 0, to: after });
+      changes.push({ path: path22, from: 0, to: after });
   }
   return changes;
 }
@@ -124660,8 +125014,8 @@ function Sparkline({ series }) {
     failed: (point.failed ?? 0) > 0,
     runId: point.runId
   }));
-  const path21 = points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
-  return (0, import_jsx_runtime114.jsxs)("svg", { width: WIDTH, height: HEIGHT, viewBox: `0 0 ${WIDTH} ${HEIGHT}`, "data-testid": "trend-sparkline", role: "img", "aria-label": "\u65F6\u957F\u8D8B\u52BF\u8FF7\u4F60\u56FE", children: [(0, import_jsx_runtime114.jsx)("polyline", { points: path21, fill: "none", stroke: "currentColor", strokeWidth: "1.5", className: "text-primary" }), points.map((point) => (0, import_jsx_runtime114.jsx)("circle", { cx: point.x, cy: point.y, r: 2.5, className: "fill-primary", "data-testid": "sparkline-point", children: (0, import_jsx_runtime114.jsx)("title", { children: `${point.runId}: ${series.find((entry) => entry.runId === point.runId)?.durationMs}ms` }) }, point.runId))] });
+  const path22 = points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
+  return (0, import_jsx_runtime114.jsxs)("svg", { width: WIDTH, height: HEIGHT, viewBox: `0 0 ${WIDTH} ${HEIGHT}`, "data-testid": "trend-sparkline", role: "img", "aria-label": "\u65F6\u957F\u8D8B\u52BF\u8FF7\u4F60\u56FE", children: [(0, import_jsx_runtime114.jsx)("polyline", { points: path22, fill: "none", stroke: "currentColor", strokeWidth: "1.5", className: "text-primary" }), points.map((point) => (0, import_jsx_runtime114.jsx)("circle", { cx: point.x, cy: point.y, r: 2.5, className: "fill-primary", "data-testid": "sparkline-point", children: (0, import_jsx_runtime114.jsx)("title", { children: `${point.runId}: ${series.find((entry) => entry.runId === point.runId)?.durationMs}ms` }) }, point.runId))] });
 }
 var import_jsx_runtime114, WIDTH, HEIGHT, PAD;
 var init_sparkline = __esm({
@@ -124850,8 +125204,8 @@ var init_trace_view = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/html.js
-import { existsSync as existsSync7, mkdirSync as mkdirSync7, readFileSync as readFileSync6, writeFileSync as writeFileSync9 } from "node:fs";
-import path19 from "node:path";
+import { existsSync as existsSync9, mkdirSync as mkdirSync8, readFileSync as readFileSync7, writeFileSync as writeFileSync10 } from "node:fs";
+import path20 from "node:path";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
 function toViewerTest(test) {
   return {
@@ -124893,8 +125247,8 @@ function toViewerTest(test) {
 function buildCodeFrame(specName, error2, specsDir) {
   if (!error2?.stack || !specsDir)
     return void 0;
-  const sourcePath = path19.join(specsDir, specName);
-  if (!existsSync7(sourcePath))
+  const sourcePath = path20.join(specsDir, specName);
+  if (!existsSync9(sourcePath))
     return void 0;
   const match = error2.stack.match(new RegExp(`${specName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:([0-9]+):`));
   if (!match)
@@ -124902,7 +125256,7 @@ function buildCodeFrame(specName, error2, specsDir) {
   const errorLine = Number(match[1]);
   let lines;
   try {
-    lines = readFileSync6(sourcePath, "utf8").split("\n");
+    lines = readFileSync7(sourcePath, "utf8").split("\n");
   } catch {
     return void 0;
   }
@@ -124916,11 +125270,11 @@ function buildCodeFrame(specName, error2, specsDir) {
 function readJsonArtifact(file, sourceDir) {
   if (!file || !sourceDir)
     return null;
-  const full = path19.join(sourceDir, file);
-  if (!existsSync7(full))
+  const full = path20.join(sourceDir, file);
+  if (!existsSync9(full))
     return null;
   try {
-    const parsed = JSON.parse(readFileSync6(full, "utf8"));
+    const parsed = JSON.parse(readFileSync7(full, "utf8"));
     return { entries: Array.isArray(parsed.entries) ? parsed.entries : [], truncated: parsed.truncated === true };
   } catch {
     return null;
@@ -124929,19 +125283,19 @@ function readJsonArtifact(file, sourceDir) {
 function artifactPayload(file, sourceDir) {
   if (!file || !sourceDir)
     return void 0;
-  const full = path19.join(sourceDir, file);
-  if (!existsSync7(full))
+  const full = path20.join(sourceDir, file);
+  if (!existsSync9(full))
     return void 0;
-  return JSON.parse(readFileSync6(full, "utf8"));
+  return JSON.parse(readFileSync7(full, "utf8"));
 }
 function readProbeSnapshot(file, sourceDir) {
   if (!file || !sourceDir)
     return void 0;
-  const full = path19.join(sourceDir, file);
-  if (!existsSync7(full))
+  const full = path20.join(sourceDir, file);
+  if (!existsSync9(full))
     return void 0;
   try {
-    const parsed = JSON.parse(readFileSync6(full, "utf8"));
+    const parsed = JSON.parse(readFileSync7(full, "utf8"));
     if (!Array.isArray(parsed.entries))
       return void 0;
     return parsed.entries.filter((entry) => entry !== null && typeof entry === "object").slice(0, INLINE_PROBE_CAP).map((entry) => ({
@@ -124973,7 +125327,7 @@ function readTraceView(file, sourceDir, status) {
 function toViewerSpec(result, runsDir, specsDir, flakeStat) {
   const artifacts = result.artifacts ?? {};
   const missingArtifacts = [];
-  const hasArtifactFile = (file) => file !== void 0 && existsSync7(path19.join(runsDir ?? "", file));
+  const hasArtifactFile = (file) => file !== void 0 && existsSync9(path20.join(runsDir ?? "", file));
   const panelConsole = readJsonArtifact(artifacts.console, runsDir);
   const panelNetwork = readJsonArtifact(artifacts.network, runsDir);
   const consoleEntries = (panelConsole?.entries ?? []).slice(0, INLINE_CONSOLE_CAP);
@@ -125019,7 +125373,7 @@ function buildViewerReport(summary, options = {}) {
       continue;
     const spec = specs[i];
     for (const file of [artifacts.screenshot, artifacts.console, artifacts.network, artifacts.video, artifacts.session, artifacts.probe, ...artifacts.frames ?? [], ...artifacts.domSnapshots ?? [], ...artifacts.axTrees ?? [], ...artifacts.mutationFrames ?? [], ...artifacts.forcedFrames ?? []]) {
-      if (file && !existsSync7(path19.join(summary.runsDir ?? "", file)))
+      if (file && !existsSync9(path20.join(summary.runsDir ?? "", file)))
         spec.missingArtifacts.push(file);
     }
   }
@@ -125047,13 +125401,13 @@ function sanitizeEmbeddedJson(json) {
   return json.replace(/</g, "\\u003c");
 }
 function readViewerBundle(distDir) {
-  const base = distDir ?? path19.join(path19.dirname(fileURLToPath6(import.meta.url)), "..", "..", "dist");
-  const bundlePath = path19.join(base, "report-viewer-bundle.js");
-  const cssPath = path19.join(base, "report-viewer.css");
-  if (!existsSync7(bundlePath) || !existsSync7(cssPath)) {
+  const base = distDir ?? path20.join(path20.dirname(fileURLToPath6(import.meta.url)), "..", "..", "dist");
+  const bundlePath = path20.join(base, "report-viewer-bundle.js");
+  const cssPath = path20.join(base, "report-viewer.css");
+  if (!existsSync9(bundlePath) || !existsSync9(cssPath)) {
     throw new Error("flux-test html reporter: viewer bundle missing \u2014 run `pnpm --filter @nop-chaos/flux-test-server build` first");
   }
-  return { bundle: readFileSync6(bundlePath, "utf8"), css: readFileSync6(cssPath, "utf8") };
+  return { bundle: readFileSync7(bundlePath, "utf8"), css: readFileSync7(cssPath, "utf8") };
 }
 function sanitizeInlineBundle(bundle) {
   return bundle.replace(/<\/script/gi, "<\\/script");
@@ -125094,24 +125448,24 @@ function createHtmlReporter(options) {
       const assets = readViewerBundle(options.distDir);
       const indexHtml = renderIndexHtml(report, assets);
       const outDir = options.dir;
-      mkdirSync7(path19.join(outDir, "artifacts"), { recursive: true });
-      writeFileSync9(path19.join(outDir, "index.html"), indexHtml);
+      mkdirSync8(path20.join(outDir, "artifacts"), { recursive: true });
+      writeFileSync10(path20.join(outDir, "index.html"), indexHtml);
       let copied = 0;
       for (const result of summary.results) {
         for (const file of [result.artifacts?.screenshot, result.artifacts?.console, result.artifacts?.network, result.artifacts?.video, result.artifacts?.session, result.artifacts?.probe, ...result.artifacts?.frames ?? [], ...result.artifacts?.domSnapshots ?? [], ...result.artifacts?.axTrees ?? [], ...result.artifacts?.mutationFrames ?? [], ...result.artifacts?.forcedFrames ?? []]) {
           if (!file || !summary.runsDir)
             continue;
-          const source = path19.join(summary.runsDir, file);
-          if (!existsSync7(source))
+          const source = path20.join(summary.runsDir, file);
+          if (!existsSync9(source))
             continue;
-          const bytes = readFileSync6(source);
-          writeFileSync9(path19.join(outDir, "artifacts", path19.basename(file)), bytes);
+          const bytes = readFileSync7(source);
+          writeFileSync10(path20.join(outDir, "artifacts", path20.basename(file)), bytes);
           copied += 1;
         }
       }
       const elapsed = Date.now() - started;
       return {
-        stdout: `local-only html report: ${path19.resolve(outDir)} (${summary.results.length} specs, ${copied} artifacts, ${elapsed}ms)`
+        stdout: `local-only html report: ${path20.resolve(outDir)} (${summary.results.length} specs, ${copied} artifacts, ${elapsed}ms)`
       };
     }
   };
@@ -125254,8 +125608,8 @@ function createJunitReporter(options = {}) {
     name: "junit",
     report: (summary) => {
       const content = renderJunitXml(summary);
-      const path21 = options.path ?? "junit-report.xml";
-      return { files: [{ path: path21, content }] };
+      const path22 = options.path ?? "junit-report.xml";
+      return { files: [{ path: path22, content }] };
     }
   };
 }
@@ -125394,34 +125748,35 @@ init_runner();
 init_spec_discovery();
 init_run_history();
 init_flake_stats();
+init_visual_snapshot();
 init_worker_plan();
-import path20 from "node:path";
+import path21 from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
-import { mkdirSync as mkdirSync8, writeFileSync as writeFileSync10 } from "node:fs";
+import { mkdirSync as mkdirSync9, writeFileSync as writeFileSync11 } from "node:fs";
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/daemon-client.js
 import { spawn as spawn2 } from "node:child_process";
 import { tmpdir as tmpdir5 } from "node:os";
-import path15 from "node:path";
+import path16 from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/daemon-protocol.js
 import { createHash, randomBytes as randomBytes4 } from "node:crypto";
-import { chmodSync, existsSync as existsSync4, mkdirSync as mkdirSync5, readFileSync as readFileSync4, renameSync as renameSync2, rmSync as rmSync6, statSync as statSync4, writeFileSync as writeFileSync7 } from "node:fs";
+import { chmodSync, existsSync as existsSync6, mkdirSync as mkdirSync6, readFileSync as readFileSync5, renameSync as renameSync2, rmSync as rmSync6, statSync as statSync4, writeFileSync as writeFileSync8 } from "node:fs";
 import { tmpdir as tmpdir4 } from "node:os";
-import path14 from "node:path";
+import path15 from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var DAEMON_ROOT_DIRNAME = "flux-test-daemon";
 var DEFAULT_DAEMON_IDLE_MS = 12e4;
 var STALE_LOCK_MS = 15e3;
 function getDaemonRoot(baseTmpDir = tmpdir4()) {
-  return path14.join(baseTmpDir, DAEMON_ROOT_DIRNAME);
+  return path15.join(baseTmpDir, DAEMON_ROOT_DIRNAME);
 }
 function getDaemonStatePath(instanceKey, baseTmpDir = tmpdir4()) {
-  return path14.join(getDaemonRoot(baseTmpDir), `${instanceKey}.json`);
+  return path15.join(getDaemonRoot(baseTmpDir), `${instanceKey}.json`);
 }
 function getDaemonLockPath(instanceKey, baseTmpDir = tmpdir4()) {
-  return path14.join(getDaemonRoot(baseTmpDir), `${instanceKey}.lock`);
+  return path15.join(getDaemonRoot(baseTmpDir), `${instanceKey}.lock`);
 }
 function computeDaemonInstanceKey(executablePath, headless, additionalArgs = []) {
   const sortedArgs = [...additionalArgs].sort();
@@ -125433,21 +125788,21 @@ function computeDaemonInstanceKey(executablePath, headless, additionalArgs = [])
   return createHash("sha256").update(payload).digest("hex");
 }
 function computeDaemonVersionHash() {
-  const here = path14.dirname(fileURLToPath3(import.meta.url));
-  const pkgPath = path14.resolve(here, "../package.json");
+  const here = path15.dirname(fileURLToPath3(import.meta.url));
+  const pkgPath = path15.resolve(here, "../package.json");
   const hash = createHash("sha256");
   try {
-    hash.update(readFileSync4(pkgPath, "utf8"));
+    hash.update(readFileSync5(pkgPath, "utf8"));
   } catch {
     hash.update("flux-test-server-unknown");
   }
   for (const file of ["daemon-server.js", "daemon-protocol.js", "runner.js"]) {
-    const full = path14.join(here, file);
+    const full = path15.join(here, file);
     try {
       const st = statSync4(full);
       hash.update(`${file}:${st.mtimeMs}:${st.size}`);
     } catch {
-      const tsFull = path14.join(here, file.replace(/\.js$/, ".ts"));
+      const tsFull = path15.join(here, file.replace(/\.js$/, ".ts"));
       try {
         const st = statSync4(tsFull);
         hash.update(`${file}:${st.mtimeMs}:${st.size}`);
@@ -125475,10 +125830,10 @@ function resolveDaemonIdleTimeoutMs(override) {
 }
 function writeDaemonState(instanceKey, record, baseTmpDir = tmpdir4()) {
   const root = getDaemonRoot(baseTmpDir);
-  mkdirSync5(root, { recursive: true, mode: 448 });
+  mkdirSync6(root, { recursive: true, mode: 448 });
   const target = getDaemonStatePath(instanceKey, baseTmpDir);
   const tmp = `${target}.${process.pid}.${randomBytes4(4).toString("hex")}.tmp`;
-  writeFileSync7(tmp, JSON.stringify(record, null, 2), { mode: 384 });
+  writeFileSync8(tmp, JSON.stringify(record, null, 2), { mode: 384 });
   try {
     chmodSync(tmp, 384);
   } catch {
@@ -125488,10 +125843,10 @@ function writeDaemonState(instanceKey, record, baseTmpDir = tmpdir4()) {
 }
 function readDaemonState(instanceKey, baseTmpDir = tmpdir4()) {
   const target = getDaemonStatePath(instanceKey, baseTmpDir);
-  if (!existsSync4(target))
+  if (!existsSync6(target))
     return null;
   try {
-    const raw = readFileSync4(target, "utf8");
+    const raw = readFileSync5(target, "utf8");
     const parsed = JSON.parse(raw);
     if (typeof parsed.pid !== "number" || typeof parsed.port !== "number" || typeof parsed.token !== "string" || typeof parsed.versionHash !== "string") {
       return null;
@@ -125524,12 +125879,12 @@ function removeDaemonState(instanceKey, baseTmpDir = tmpdir4(), owner) {
 }
 async function acquireDaemonLock(instanceKey, baseTmpDir = tmpdir4(), timeoutMs = 1e4) {
   const root = getDaemonRoot(baseTmpDir);
-  mkdirSync5(root, { recursive: true, mode: 448 });
+  mkdirSync6(root, { recursive: true, mode: 448 });
   const lockPath = getDaemonLockPath(instanceKey, baseTmpDir);
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      mkdirSync5(lockPath, { mode: 448 });
+      mkdirSync6(lockPath, { mode: 448 });
       return lockPath;
     } catch (err) {
       const code = err?.code;
@@ -125623,8 +125978,8 @@ async function probeDaemonHealth(state2, timeoutMs = 500) {
   }
 }
 async function defaultSpawnDaemon(instanceKey, options) {
-  const here = path15.dirname(fileURLToPath4(import.meta.url));
-  const cliEntry = path15.join(here, "cli.js");
+  const here = path16.dirname(fileURLToPath4(import.meta.url));
+  const cliEntry = path16.join(here, "cli.js");
   const args = [cliEntry, "--daemon-serve", "--daemon-instance-key", instanceKey];
   if (options.executablePath) {
     args.push("--browser", options.executablePath);
@@ -125979,8 +126334,8 @@ async function startDaemonServer(options) {
 init_launcher();
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/run-share.js
-import { lstatSync, mkdirSync as mkdirSync6, realpathSync as realpathSync2, writeFileSync as writeFileSync8 } from "node:fs";
-import path16 from "node:path";
+import { lstatSync, mkdirSync as mkdirSync7, realpathSync as realpathSync2, writeFileSync as writeFileSync9 } from "node:fs";
+import path17 from "node:path";
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/src/share-evidence.ts
 var SHARE_FORMAT = "flux-share-evidence";
@@ -126171,23 +126526,23 @@ function physicalPath(filename) {
     } catch (missing) {
       if (missing.code !== "ENOENT")
         throw missing;
-      const parent = path16.dirname(filename);
+      const parent = path17.dirname(filename);
       if (parent !== filename)
-        return path16.join(physicalPath(parent), path16.basename(filename));
+        return path17.join(physicalPath(parent), path17.basename(filename));
     }
     throw new Error("share-directory");
   }
 }
 function contains(parent, child) {
-  const rel = path16.relative(parent, child);
-  return rel === "" || rel !== ".." && !rel.startsWith(`..${path16.sep}`) && !path16.isAbsolute(rel);
+  const rel = path17.relative(parent, child);
+  return rel === "" || rel !== ".." && !rel.startsWith(`..${path17.sep}`) && !path17.isAbsolute(rel);
 }
 function createShareRunOutput(shareOut, localRuns) {
-  const directory = physicalPath(path16.resolve(shareOut));
-  const local = physicalPath(path16.resolve(localRuns));
+  const directory = physicalPath(path17.resolve(shareOut));
+  const local = physicalPath(path17.resolve(localRuns));
   if (contains(directory, local) || contains(local, directory))
     throw new Error("share-directory");
-  mkdirSync6(directory, { mode: 448 });
+  mkdirSync7(directory, { mode: 448 });
   const packages = /* @__PURE__ */ new Map();
   return {
     collect(text) {
@@ -126202,16 +126557,16 @@ function createShareRunOutput(shareOut, localRuns) {
     },
     finish(exitCode, passed, failed) {
       const accepted = exitCode === 0 ? [] : [...packages.values()].slice(0, failed);
-      const build2 = () => ({ format: "flux-share-run", version: 1, status: state(exitCode, accepted.length), exitCode, passed, failed, packages: accepted });
-      let payload = build2();
+      const build = () => ({ format: "flux-share-run", version: 1, status: state(exitCode, accepted.length), exitCode, passed, failed, packages: accepted });
+      let payload = build();
       let text = JSON.stringify(payload);
       while (Buffer.byteLength(text) > MAX_SHARE_RUN_BYTES && accepted.length) {
         accepted.pop();
-        payload = build2();
+        payload = build();
         text = JSON.stringify(payload);
       }
       readShareRun(text);
-      writeFileSync8(path16.join(directory, SHARE_RUN_FILE), text, { flag: "wx", mode: 384 });
+      writeFileSync9(path17.join(directory, SHARE_RUN_FILE), text, { flag: "wx", mode: 384 });
       return payload.status;
     }
   };
@@ -126220,6 +126575,11 @@ function createShareRunOutput(shareOut, localRuns) {
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/cli.js
 init_spec_discovery();
 var SCREENSHOT_MODES = ["off", "viewport", "fullPage"];
+function resolveDriverEntryPath(explicit) {
+  if (explicit)
+    return path21.resolve(explicit);
+  return path21.resolve(path21.dirname(fileURLToPath7(import.meta.url)), "../../flux-test-driver/src/index.ts");
+}
 function deriveRunMode(args) {
   if (args.spec)
     return "spec";
@@ -126318,6 +126678,25 @@ function parseArgs(argv) {
       }
     } else if (arg === "--no-screenshot")
       args.screenshot = "off";
+    else if (arg === "--visual") {
+      const value = argv[++i];
+      if (!value || !VISUAL_MODES.includes(value)) {
+        console.error("flux-test: --visual requires one of none|write|compare");
+        args.malformed = true;
+      } else {
+        args.visual = value;
+      }
+    } else if (arg === "--visual-threshold") {
+      const raw = argv[++i];
+      const parsed = raw && !raw.startsWith("--") ? Number(raw) : NaN;
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        console.error("flux-test: --visual-threshold requires a non-negative number");
+        args.malformed = true;
+      } else {
+        args.visualThreshold = parsed;
+      }
+    } else if (arg === "--visual-baseline-dir")
+      args.visualBaselineDir = argv[++i];
     else if (arg === "--artifacts-dir")
       args.artifactsDir = argv[++i];
     else if (arg === "--video")
@@ -126350,7 +126729,23 @@ function parseArgs(argv) {
       }
     } else if (arg === "--no-driver")
       args.noDriver = true;
-    else if (arg === "--workers") {
+    else if (arg === "--driver-entry") {
+      const value = argv[++i];
+      if (!value || value.startsWith("--")) {
+        console.error("flux-test: --driver-entry requires a path argument");
+        args.malformed = true;
+      } else {
+        args.driverEntry = value;
+      }
+    } else if (arg === "--driver-bundle") {
+      const value = argv[++i];
+      if (!value || value.startsWith("--")) {
+        console.error("flux-test: --driver-bundle requires a path argument");
+        args.malformed = true;
+      } else {
+        args.driverBundle = value;
+      }
+    } else if (arg === "--workers") {
       const raw = argv[++i];
       const parsed = raw && !raw.startsWith("--") ? Number(raw) : NaN;
       if (!Number.isInteger(parsed) || parsed < 1) {
@@ -126414,13 +126809,25 @@ function htmlReporterDir(reporterSpec) {
   return void 0;
 }
 function sharedRunOptions(args) {
+  const visual = resolveVisualConfig({
+    ...args.visual ? { flag: args.visual } : {},
+    ...args.visualThreshold !== void 0 ? { thresholdFlag: args.visualThreshold } : {},
+    ...args.visualBaselineDir ? { baselineDirFlag: args.visualBaselineDir } : {},
+    env: process.env
+  });
   return {
     // unified reporting: no unconditional default file — a report file exists
     // only when `--report`/`--reporter json=path` names one (the runner's
     // legacy reportPath write stays available for direct runner consumers).
     reportPath: args.report,
-    driverEntryPath: args.noDriver ? void 0 : path20.resolve(path20.dirname(fileURLToPath7(import.meta.url)), "../../flux-test-driver/src/index.ts"),
+    driverEntryPath: args.noDriver ? void 0 : resolveDriverEntryPath(args.driverEntry ?? process.env.FLUX_TEST_DRIVER_ENTRY),
+    driverBundlePath: args.noDriver ? void 0 : (() => {
+      const bundle = args.driverBundle ?? process.env.FLUX_TEST_DRIVER_BUNDLE;
+      return bundle ? path21.resolve(bundle) : void 0;
+    })(),
     screenshot: args.screenshot,
+    ...process.env.FTS_EXPORT_SCREENSHOTS === "1" ? { exportScreenshots: true } : {},
+    ...visual.mode !== "none" ? { visual } : {},
     video: args.video,
     artifactsDir: args.artifactsDir,
     ...args.captureDomSnapshots ? { captureDomSnapshots: true } : {},
@@ -126485,14 +126892,14 @@ async function runCli(argv) {
     const reportDir = htmlReporterDir(args.reporter);
     const branch = resolveBranch(args.branch);
     const console_ = await startConsoleServer2({
-      specsDir: path20.resolve(args.dir ?? "tests/e2e/flux"),
+      specsDir: path21.resolve(args.dir ?? "tests/e2e/flux"),
       baseUrl: args.baseUrl,
       timeoutMs: args.timeoutMs,
-      ...args.runsDir ? { runsDir: path20.resolve(args.runsDir) } : {},
+      ...args.runsDir ? { runsDir: path21.resolve(args.runsDir) } : {},
       ...branch ? { branch } : {},
       ...args.historyRetentionMax !== void 0 ? { historyRetentionMax: args.historyRetentionMax } : {},
       ...args.historyRetentionDays !== void 0 ? { historyRetentionDays: args.historyRetentionDays } : {},
-      ...reportDir ? { reportDir: path20.resolve(reportDir) } : {},
+      ...reportDir ? { reportDir: path21.resolve(reportDir) } : {},
       ...sharedRunOptions(args)
     });
     if (args.watch) {
@@ -126505,7 +126912,7 @@ async function runCli(argv) {
     }
     console.log(`flux-test console: http://127.0.0.1:${console_.port}/__flux_test__`);
     if (reportDir) {
-      process.stdout.write(`flux-test report (read-only): http://127.0.0.1:${console_.port}/__flux_test__/report (from ${path20.resolve(reportDir)})
+      process.stdout.write(`flux-test report (read-only): http://127.0.0.1:${console_.port}/__flux_test__/report (from ${path21.resolve(reportDir)})
 `);
     }
     return await new Promise((resolve) => {
@@ -126523,10 +126930,10 @@ async function runCli(argv) {
     console.error("flux-test: no *.flux-spec.ts found");
     return 2;
   }
-  const conventionFailures = specs.filter((specPath) => path20.basename(specPath).includes("-must-fail.flux-spec.ts")).map((specPath) => path20.basename(specPath).replace(/\.flux-spec\.ts$/, ""));
+  const conventionFailures = specs.filter((specPath) => path21.basename(specPath).includes("-must-fail.flux-spec.ts")).map((specPath) => path21.basename(specPath).replace(/\.flux-spec\.ts$/, ""));
   const specTimeouts = {};
   for (const specPath of specs) {
-    const name = path20.basename(specPath);
+    const name = path21.basename(specPath);
     if (name.endsWith("-perf.flux-spec.ts"))
       specTimeouts[name] = 2e5;
     if (name === "pivot-table-demo.flux-spec.ts")
@@ -126542,6 +126949,8 @@ async function runCli(argv) {
     if (name === "ai-widgets-demo.flux-spec.ts")
       specTimeouts[name] = 18e4;
     if (name === "ai-widgets-fixture.flux-spec.ts")
+      specTimeouts[name] = 24e4;
+    if (name === "ai-capability-m2.flux-spec.ts")
       specTimeouts[name] = 24e4;
     if (name === "table-interaction-maturity.flux-spec.ts")
       specTimeouts[name] = 12e4;
@@ -126576,6 +126985,8 @@ async function runCli(argv) {
     if (name === "scheduling-visual-tokens.flux-spec.ts")
       specTimeouts[name] = 12e4;
     if (name === "performance-table.flux-spec.ts")
+      specTimeouts[name] = 12e4;
+    if (name === "performance-table-locality.flux-spec.ts")
       specTimeouts[name] = 12e4;
     if (name === "spreadsheet-demo.flux-spec.ts")
       specTimeouts[name] = 3e5;
@@ -126628,7 +127039,7 @@ async function runCli(argv) {
     if (name === "text-icon-visual-fields.flux-spec.ts")
       specTimeouts[name] = 12e4;
   }
-  const resolvedRunsDir = args.runsDir ? path20.resolve(args.runsDir) : void 0;
+  const resolvedRunsDir = args.runsDir ? path21.resolve(args.runsDir) : void 0;
   const workerPlan = resolveWorkerPlan({
     specCount: specs.length,
     workers: args.workers,
@@ -126663,7 +127074,7 @@ async function runCli(argv) {
   const summary = share ? await run.catch(() => void 0) : await run;
   if (!summary)
     return finishShare(2, 0, 0);
-  const runsParentDir = resolvedRunsDir ?? (summary.runsDir ? path20.dirname(summary.runsDir) : void 0);
+  const runsParentDir = resolvedRunsDir ?? (summary.runsDir ? path21.dirname(summary.runsDir) : void 0);
   try {
     const branch = resolveBranch(args.branch);
     const history = persistRunHistory({
@@ -126716,8 +127127,8 @@ async function runCli(argv) {
   }
   for (const output of outputs) {
     for (const file of output.files ?? []) {
-      mkdirSync8(path20.dirname(file.path), { recursive: true });
-      writeFileSync10(file.path, file.content);
+      mkdirSync9(path21.dirname(file.path), { recursive: true });
+      writeFileSync11(file.path, file.content);
     }
   }
   return summary.exitCode;
@@ -126730,6 +127141,7 @@ export {
   collectSpecFiles,
   deriveRunMode,
   parseArgs,
+  resolveDriverEntryPath,
   runCli,
   sharedRunOptions
 };

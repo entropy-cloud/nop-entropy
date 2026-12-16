@@ -4543,6 +4543,37 @@
       outline-offset: 2px;
     }
   }
+  .\[\&_\[data-slot\=form-actions\]\]\:sticky [data-slot=form-actions] {
+    position: sticky;
+  }
+  .\[\&_\[data-slot\=form-actions\]\]\:bottom-0 [data-slot=form-actions] {
+    bottom: 0px;
+  }
+  .\[\&_\[data-slot\=form-actions\]\]\:z-10 [data-slot=form-actions] {
+    z-index: 10;
+  }
+  .\[\&_\[data-slot\=form-actions\]\]\:-mx-\[var\(--overlay-anatomy-body-padding-x\)\] [data-slot=form-actions] {
+    margin-inline: calc(var(--overlay-anatomy-body-padding-x) * -1);
+  }
+  .\[\&_\[data-slot\=form-actions\]\]\:-mb-4 [data-slot=form-actions] {
+    margin-bottom: calc(var(--spacing) * -4);
+  }
+  .\[\&_\[data-slot\=form-actions\]\]\:border-t [data-slot=form-actions] {
+    border-top-style: var(--tw-border-style);
+    border-top-width: 1px;
+  }
+  .\[\&_\[data-slot\=form-actions\]\]\:bg-background [data-slot=form-actions] {
+    background-color: var(--color-background);
+  }
+  .\[\&_\[data-slot\=form-actions\]\]\:px-\[var\(--overlay-anatomy-body-padding-x\)\] [data-slot=form-actions] {
+    padding-inline: var(--overlay-anatomy-body-padding-x);
+  }
+  .\[\&_\[data-slot\=form-actions\]\]\:pt-3 [data-slot=form-actions] {
+    padding-top: calc(var(--spacing) * 3);
+  }
+  .\[\&_\[data-slot\=form-actions\]\]\:pb-4 [data-slot=form-actions] {
+    padding-bottom: calc(var(--spacing) * 4);
+  }
   .\[\&_a\]\:underline a {
     text-decoration-line: underline;
   }

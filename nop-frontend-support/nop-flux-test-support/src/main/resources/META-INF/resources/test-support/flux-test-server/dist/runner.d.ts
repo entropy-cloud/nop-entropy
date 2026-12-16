@@ -6,6 +6,7 @@ import type { RunSummary, SpecResult } from './runner-types.js';
 export type { RunSummary, SpecResult, TestRecord } from './runner-types.js';
 import { type SharedBrowserRuntime, type SpecExecutionContext } from './spec-context.js';
 import { type BundleCache, type BundledSpec } from './spec-loader.js';
+import type { VisualRunConfig } from './visual-snapshot.js';
 import { type ShardOptions } from './worker-plan.js';
 interface RunnerOverrides {
     browser?: BrowserHandle;
@@ -50,7 +51,16 @@ export interface RunnerOptions {
     onResult?: (result: SpecResult) => void;
     onShareEvidence?: (serialized: string) => void;
     driverEntryPath?: string;
+    /**
+     * Prebuilt driver IIFE bundle (globalName `flux_test_driver`), injected as-is
+     * instead of bundling `driverEntryPath` with esbuild. The packaged JAR ships
+     * this so a run does zero driver compilation (specs are still bundled).
+     */
+    driverBundlePath?: string;
     screenshot?: ScreenshotMode;
+    exportScreenshots?: boolean;
+    /** Opt-in visual snapshot config (mode none/absent keeps the run unchanged). */
+    visual?: VisualRunConfig;
     video?: boolean;
     artifactsDir?: string;
     runsDir?: string;

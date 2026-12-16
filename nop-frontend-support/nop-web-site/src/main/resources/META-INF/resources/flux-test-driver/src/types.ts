@@ -340,6 +340,27 @@ export interface TestCasePayload {
   error?: { message: string; stack?: string };
 }
 
+export interface ScreenshotOptions {
+  tag?: string;
+  cid?: string;
+  format?: 'png' | 'webp';
+  scale?: number;
+  fullPage?: boolean;
+  [key: string]: unknown;
+}
+
+/** Options for `ft.expectVisualSnapshot(tag, options)` (opt-in visual compare). */
+interface VisualSnapshotOptions {
+  /** Per-pixel YIQ delta threshold (default: runner's `--visual-threshold`, itself 0.1). */
+  threshold?: number;
+  /** Maximum accepted differing-pixel ratio; 0 (default) = any YIQ-diff pixel fails. */
+  maxDiffRatio?: number;
+  /** Image-coordinate rects whose pixel differences are ignored. */
+  ignoreRegions?: Array<{ x: number; y: number; width: number; height: number }>;
+  /** Capture beyond the viewport (CDP captureBeyondViewport). */
+  fullPage?: boolean;
+}
+
 export interface FtGlobal {
   goto(url: string): Promise<void>;
   /**
@@ -366,7 +387,16 @@ export interface FtGlobal {
   scope<T = unknown>(path: string): T;
   snapshotAt(epoch: number): unknown;
   evaluate<T = unknown>(expression: string): Promise<T>;
-  screenshot(options?: unknown): Promise<unknown>;
+  screenshot(options?: ScreenshotOptions): Promise<unknown>;
+  /**
+   * Opt-in visual snapshot assertion (three-state `--visual none|write|compare`).
+   * mode=none: no-op — returns a skipped AssertCheck with zero capture IO.
+   * mode=write: runner captures real CDP pixels and writes
+   * `<baseline-dir>/<spec>/<tag>.png`.
+   * mode=compare: runner diffs against the baseline (YIQ, threshold); mismatch
+   * throws (actual/diff artifacts land in the failure-artifact dir).
+   */
+  expectVisualSnapshot(tag: string, options?: VisualSnapshotOptions): Promise<AssertCheck>;
   expect: ExpectApi;
   expectWeb(locator: Locator): WebLocatorExpectation;
   expectBatch(

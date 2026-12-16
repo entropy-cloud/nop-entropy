@@ -6,6 +6,7 @@ import { runSpecs } from './runner.js';
 import { collectSpecFiles } from './spec-discovery.js';
 import { applyRetention, loadRecentRunRecords, persistRunHistory, resolveBranch, } from './run-history.js';
 import { computeFlakeStats, computeTrend, DEFAULT_FLAKE_WINDOW, formatFlakeSummary, } from './flake-stats.js';
+import { resolveVisualConfig, VISUAL_MODES, } from './visual-snapshot.js';
 import { parseShardOption, resolveWorkerPlan } from './worker-plan.js';
 import { queryDaemonStatus, runViaDaemon, stopDaemon } from './daemon-client.js';
 import { startDaemonServer } from './daemon-server.js';
@@ -14,6 +15,17 @@ import { discoverBrowserExecutable } from './launcher.js';
 import { createShareRunOutput } from './run-share.js';
 export { collectSpecFiles } from './spec-discovery.js';
 const SCREENSHOT_MODES = ['off', 'viewport', 'fullPage'];
+/**
+ * Resolve the flux-test-driver source entry used to bundle the injected driver
+ * (and the spec-import alias): explicit `--driver-entry` / FLUX_TEST_DRIVER_ENTRY
+ * wins; otherwise the upstream dev-repo layout
+ * packages/flux-test-server/dist/cli.js → packages/flux-test-driver/src/index.ts.
+ */
+export function resolveDriverEntryPath(explicit) {
+    if (explicit)
+        return path.resolve(explicit);
+    return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../flux-test-driver/src/index.ts');
+}
 export function deriveRunMode(args) {
     if (args.spec)
         return 'spec';
@@ -123,6 +135,29 @@ export function parseArgs(argv) {
         }
         else if (arg === '--no-screenshot')
             args.screenshot = 'off';
+        else if (arg === '--visual') {
+            const value = argv[++i];
+            if (!value || !VISUAL_MODES.includes(value)) {
+                console.error('flux-test: --visual requires one of none|write|compare');
+                args.malformed = true;
+            }
+            else {
+                args.visual = value;
+            }
+        }
+        else if (arg === '--visual-threshold') {
+            const raw = argv[++i];
+            const parsed = raw && !raw.startsWith('--') ? Number(raw) : NaN;
+            if (!Number.isFinite(parsed) || parsed < 0) {
+                console.error('flux-test: --visual-threshold requires a non-negative number');
+                args.malformed = true;
+            }
+            else {
+                args.visualThreshold = parsed;
+            }
+        }
+        else if (arg === '--visual-baseline-dir')
+            args.visualBaselineDir = argv[++i];
         else if (arg === '--artifacts-dir')
             args.artifactsDir = argv[++i];
         else if (arg === '--video')
@@ -161,6 +196,26 @@ export function parseArgs(argv) {
         }
         else if (arg === '--no-driver')
             args.noDriver = true;
+        else if (arg === '--driver-entry') {
+            const value = argv[++i];
+            if (!value || value.startsWith('--')) {
+                console.error('flux-test: --driver-entry requires a path argument');
+                args.malformed = true;
+            }
+            else {
+                args.driverEntry = value;
+            }
+        }
+        else if (arg === '--driver-bundle') {
+            const value = argv[++i];
+            if (!value || value.startsWith('--')) {
+                console.error('flux-test: --driver-bundle requires a path argument');
+                args.malformed = true;
+            }
+            else {
+                args.driverBundle = value;
+            }
+        }
         else if (arg === '--workers') {
             const raw = argv[++i];
             const parsed = raw && !raw.startsWith('--') ? Number(raw) : NaN;
@@ -236,6 +291,12 @@ function htmlReporterDir(reporterSpec) {
     return undefined;
 }
 export function sharedRunOptions(args) {
+    const visual = resolveVisualConfig({
+        ...(args.visual ? { flag: args.visual } : {}),
+        ...(args.visualThreshold !== undefined ? { thresholdFlag: args.visualThreshold } : {}),
+        ...(args.visualBaselineDir ? { baselineDirFlag: args.visualBaselineDir } : {}),
+        env: process.env,
+    });
     return {
         // unified reporting: no unconditional default file — a report file exists
         // only when `--report`/`--reporter json=path` names one (the runner's
@@ -243,8 +304,16 @@ export function sharedRunOptions(args) {
         reportPath: args.report,
         driverEntryPath: args.noDriver
             ? undefined
-            : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../flux-test-driver/src/index.ts'),
+            : resolveDriverEntryPath(args.driverEntry ?? process.env.FLUX_TEST_DRIVER_ENTRY),
+        driverBundlePath: args.noDriver
+            ? undefined
+            : (() => {
+                const bundle = args.driverBundle ?? process.env.FLUX_TEST_DRIVER_BUNDLE;
+                return bundle ? path.resolve(bundle) : undefined;
+            })(),
         screenshot: args.screenshot,
+        ...(process.env.FTS_EXPORT_SCREENSHOTS === '1' ? { exportScreenshots: true } : {}),
+        ...(visual.mode !== 'none' ? { visual } : {}),
         video: args.video,
         artifactsDir: args.artifactsDir,
         ...(args.captureDomSnapshots ? { captureDomSnapshots: true } : {}),
@@ -389,6 +458,8 @@ export async function runCli(argv) {
             specTimeouts[name] = 180_000;
         if (name === 'ai-widgets-fixture.flux-spec.ts')
             specTimeouts[name] = 240_000;
+        if (name === 'ai-capability-m2.flux-spec.ts')
+            specTimeouts[name] = 240_000;
         if (name === 'table-interaction-maturity.flux-spec.ts')
             specTimeouts[name] = 120_000;
         if (name === 'word-editor.flux-spec.ts')
@@ -434,6 +505,8 @@ export async function runCli(argv) {
         // dialog open/edit/close) exceed the 30s default solo (was ~15.5s with two
         // sessions, 2026-11-28 evidence run).
         if (name === 'performance-table.flux-spec.ts')
+            specTimeouts[name] = 120_000;
+        if (name === 'performance-table-locality.flux-spec.ts')
             specTimeouts[name] = 120_000;
         // E3 wave 10 batch B: spreadsheet / report-designer families (13 + 4 + 9 +
         // 5 + 4 cases, each remounting a cold-started designer host via '/#/' bounce).

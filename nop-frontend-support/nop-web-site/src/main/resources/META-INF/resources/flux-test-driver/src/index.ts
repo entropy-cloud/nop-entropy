@@ -41,6 +41,7 @@ export type {
   FluxTestFilePayload,
   InspectResultView,
   SchemaFrameView,
+  ScreenshotOptions,
   Locator,
   LocatorOptions,
   TextLocatorOptions,

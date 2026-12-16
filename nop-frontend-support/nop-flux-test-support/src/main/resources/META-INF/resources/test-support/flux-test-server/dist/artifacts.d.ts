@@ -52,6 +52,8 @@ export interface SpecArtifacts {
     forcedFrames?: string[];
     /** WT11: read-only probe snapshot json (reactions + failing-seed why/dependencyImpact). */
     probe?: string;
+    /** Visual compare failure artifacts (actual/diff PNGs, failure-boundary only). */
+    visualDiff?: string[];
 }
 export interface SpecCapture {
     /** Sanitized spec base used to build flat artifact filenames. */
@@ -81,6 +83,7 @@ interface MaskedHeaders {
  * value carrying the original length so truncation evidence stays honest.
  */
 export declare function maskSensitiveHeaders(headers: Record<string, string>): MaskedHeaders;
+export declare function sanitizeSpecBase(specName: string): string;
 export declare function createSpecCapture(specName: string, dir: string): SpecCapture;
 interface PageLike {
     screenshot(options?: {
