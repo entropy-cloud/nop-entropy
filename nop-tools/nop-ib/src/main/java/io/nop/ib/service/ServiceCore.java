@@ -388,6 +388,10 @@ public final class ServiceCore {
         if (job.args != null)
             allArgs.addAll(job.args);
         int perJobWorkers = 0;
+        // outcome captured in try/catch; the terminal transition happens in the
+        // finally so it publishes atomically with the telemetry record (see below)
+        int exitCode = -1;
+        Throwable failure = null;
         boolean budgetAcquired = false;
         boolean recordedByExecute = false;
         // telemetry: the CLI verdict (outcome/fallback facts) captured during the
@@ -417,18 +421,9 @@ public final class ServiceCore {
                 code = cli.run(allArgs.toArray(new String[0]),
                         engineFor(job.repoRoot), job.repoRoot, out, errOut, perJobWorkers);
                 cliVerdict = io.nop.ib.cli.RunTelemetryBridge.takeServiceJobVerdict();
+                exitCode = code;
             } finally {
                 io.nop.ib.cli.RunTelemetryBridge.exitServiceJob();
-            }
-            // DF-06 (CONC-05): synchronize terminal state transition with markCancelled
-            // so a concurrent cancel can never be overwritten with DONE/FAILED.
-            synchronized (job) {
-                if (!job.isTerminal() && !job.cancelRequested) {
-                    job.exit = code;
-                    job.state = code == IbRuntimeConstants.EXIT_OK ? BuildJob.State.DONE : BuildJob.State.FAILED;
-                    job.finishedAt = System.currentTimeMillis();
-                    recordedByExecute = true;
-                }
             }
         } catch (Throwable e) {
             // IB-FIX-1 (2026-12-06): catch Throwable, not Exception. An Error raised on the
@@ -437,19 +432,11 @@ public final class ServiceCore {
             // RUNNING, so /v1/job/{id} reported "running" forever with a frozen progress and
             // a growing runMs. Observed live: thread "nop-ib-build-<root>" dying with
             // "java.lang.OutOfMemoryError: Java heap space" while the job stayed RUNNING.
-            synchronized (job) {
-                if (!job.isTerminal() && !job.cancelRequested) {
-                    job.exit = IbRuntimeConstants.EXIT_FAILED;
-                    job.error = String.valueOf(e);
-                    job.state = BuildJob.State.FAILED;
-                    job.finishedAt = System.currentTimeMillis();
-                    recordedByExecute = true;
-                }
-            }
+            failure = e;
             if (e instanceof Error) {
-                // Let the caller's uncaught-error handling still see a fatal Error, but only
-                // after the job is terminal — otherwise the hang reappears.
-                throw (Error) e;
+                // Let the caller's uncaught-error handling still see a fatal Error; the
+                // terminal transition below (finally) runs first so the job is not left
+                // RUNNING while the error propagates.
             }
         } finally {
             if (budgetAcquired)
@@ -473,14 +460,34 @@ public final class ServiceCore {
             // plan 2588: progress facts are O(roots) and overwritten next build;
             // the job itself leaves the long-poll watcher list
             ProgressRegistry.unwatch(job.repoRoot, job);
-            if (recordedByExecute)
-                registry.recordTerminal(job);
-            // service-level telemetry: the CLI already wrote a bare record (source=cli);
-            // this adds the job context a service audit needs — id, lane position,
-            // worker budget, coalesce, cancel — while sharing one rolling segment.
-            recordServiceTelemetry(job, perJobWorkers, cliVerdict);
+            // Terminal transition, terminal-history entry and the service telemetry
+            // record are published atomically under the job monitor: a submit→await
+            // fast path must never observe DONE/FAILED without the telemetry record
+            // (reactor-load flake: the lane reached terminal before the caller even
+            // called await, which then returned without ever seeing the append).
+            // DF-06 (CONC-05): same monitor also covers markCancelled, so a
+            // concurrent cancel can never be overwritten with DONE/FAILED.
             synchronized (job) {
+                if (!job.isTerminal() && !job.cancelRequested) {
+                    job.exit = failure != null ? IbRuntimeConstants.EXIT_FAILED : exitCode;
+                    if (failure != null)
+                        job.error = String.valueOf(failure);
+                    job.state = failure == null && exitCode == IbRuntimeConstants.EXIT_OK
+                            ? BuildJob.State.DONE : BuildJob.State.FAILED;
+                    recordedByExecute = true;
+                }
+                if (recordedByExecute)
+                    registry.recordTerminal(job);
+                // service-level telemetry: the CLI already wrote a bare record (source=cli);
+                // this adds the job context a service audit needs — id, lane position,
+                // worker budget, coalesce, cancel — while sharing one rolling segment.
+                recordServiceTelemetry(job, perJobWorkers, cliVerdict);
                 job.notifyAll();
+            }
+            if (failure instanceof Error) {
+                // Let the caller's uncaught-error handling still see a fatal Error, but only
+                // after the job is terminal — otherwise the hang reappears.
+                throw (Error) failure;
             }
         }
     }
