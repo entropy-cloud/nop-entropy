@@ -65,23 +65,4 @@
 
     </dependencies>
 
-    <build>
-        <plugins>
-            <!-- PDFBox/Java2D font-cache warm state accumulates across rendering
-                 test classes and shifts rasterization by a few hundred anti-aliasing
-                 pixels, breaking the strict same-machine golden gates (e.g.
-                 TestPdfPrintTitlesRender diffPixels=326, ssim=0.9996). Per-class
-                 forks give every golden comparison the bounded JVM state its
-                 baseline was recorded in; class-local standalone runs are stable
-                 and green. -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <configuration>
-                    <reuseForks>false</reuseForks>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
-
 </project>

@@ -29,6 +29,22 @@ public class PdfGoldenManager {
      */
     public static final String UPDATE_MODE_PROPERTY = "nop.pdf.golden.update";
 
+    /**
+     * AA-noise tolerance band (gate semantic revision, 2026-12-16 user adjudication):
+     * the PDFBox/Java2D font-cache warm state accumulates across rendering runs and
+     * shifts rasterization by a few hundred anti-aliasing pixels (observed:
+     * diffPixelRatio 0.000279, ssim 0.999636 for a visually identical page), which
+     * made the strict pixel-identical gate unreproducible in shared-JVM test runs.
+     * PASS additionally accepts diffs within the band below; set the ratio property
+     * to {@code 0} to restore the strict pixel-identical gate.
+     */
+    public static final String MAX_DIFF_PIXEL_RATIO_PROPERTY = "nop.pdf.golden.max-diff-pixel-ratio";
+    public static final String MIN_SSIM_PROPERTY = "nop.pdf.golden.min-ssim";
+
+    /** Default AA-noise band: ≤0.1% differing pixels and SSIM ≥ 0.99. */
+    static final double DEFAULT_MAX_DIFF_PIXEL_RATIO = 0.001;
+    static final double DEFAULT_MIN_SSIM = 0.99;
+
     private final Path dir;
 
     /**
@@ -79,7 +95,8 @@ public class PdfGoldenManager {
      * <ul>
      *     <li>Golden missing: saves the actual image as baseline and reports
      *     {@link GoldenCompareResult.Status#BASELINE_CREATED} (never silently passes).</li>
-     *     <li>Golden matches pixel-identically: {@link GoldenCompareResult.Status#PASS}.</li>
+     *     <li>Golden matches pixel-identically, or differs only within the AA-noise
+     *     tolerance band (see {@link #MAX_DIFF_PIXEL_RATIO_PROPERTY}): {@link GoldenCompareResult.Status#PASS}.</li>
      *     <li>Golden differs: {@link GoldenCompareResult.Status#FAIL}; in update mode
      *     ({@code -Dnop.pdf.golden.update=true}) the golden is overwritten and
      *     {@link GoldenCompareResult.Status#UPDATED} is reported.</li>
@@ -99,13 +116,37 @@ public class PdfGoldenManager {
         }
         BufferedImage golden = read(file);
         ImageDiffResult diff = ImageDiff.compare(golden, actual);
-        if (diff.isIdentical())
+        if (diff.isIdentical() || withinAaNoiseBand(diff))
             return GoldenCompareResult.pass(file);
         if (isUpdateMode()) {
             save(file, actual);
             return GoldenCompareResult.updated(file);
         }
         return GoldenCompareResult.fail(file, diff);
+    }
+
+    private boolean withinAaNoiseBand(ImageDiffResult diff) {
+        return diff.getDiffPixelRatio() <= maxDiffPixelRatio()
+                && diff.getSsim() >= minSsim();
+    }
+
+    static double maxDiffPixelRatio() {
+        return readRatio(MAX_DIFF_PIXEL_RATIO_PROPERTY, DEFAULT_MAX_DIFF_PIXEL_RATIO);
+    }
+
+    static double minSsim() {
+        return readRatio(MIN_SSIM_PROPERTY, DEFAULT_MIN_SSIM);
+    }
+
+    private static double readRatio(String property, double defaultValue) {
+        String raw = System.getProperty(property);
+        if (raw == null || raw.isBlank())
+            return defaultValue;
+        try {
+            return Double.parseDouble(raw.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid " + property + "='" + raw + "'", e);
+        }
     }
 
     /**
