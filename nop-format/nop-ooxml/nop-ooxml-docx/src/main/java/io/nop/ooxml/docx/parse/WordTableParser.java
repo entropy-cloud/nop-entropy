@@ -276,11 +276,11 @@ public class WordTableParser {
                 // XML 子节点索引在前置 gridSpan 存在时不等于网格列，会导致合并范围错位
                 // （plan 2443 grid-col vMerge 算法，整合进 master 2522 parseCell 签名；
                 //   colIndex 即网格列号——由调用方按 mergeAcross 跨度推进）
-                int rowIndex = indexOfTr(tblNode, row) + 1;
-                while (rowIndex < tblNode.getChildCount()) {
-                    XNode nextRow = tblNode.child(rowIndex);
+                int nextRowIndex = indexOfTr(tblNode, row) + 1;
+                while (nextRowIndex < tblNode.getChildCount()) {
+                    XNode nextRow = tblNode.child(nextRowIndex);
                     if (!"w:tr".equals(nextRow.getTagName())) {
-                        rowIndex++;
+                        nextRowIndex++;
                         continue;
                     }
 
@@ -310,7 +310,7 @@ public class WordTableParser {
                     }
 
                     mergeDown++;
-                    rowIndex++;
+                    nextRowIndex++;
                 }
 
                 cell.setMergeDown(mergeDown);
