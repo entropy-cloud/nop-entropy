@@ -116,8 +116,13 @@ jobs:
         java-version: '25'
         distribution: 'temurin'
         cache: maven
-    - name: Build e2e backend modules
-      run: mvn -B package -DskipTests -pl nop-auth/nop-auth-app,nop-code/nop-code-app,nop-job/nop-job-app -am --file pom.xml
+    # `mvn quarkus:dev` (Playwright webServer) resolves intra-reactor SNAPSHOT
+    # dependencies from the local repository, not from the reactor — `package`
+    # alone leaves them unresolvable in a fresh runner ("Could not find artifact
+    # io.github.entropy-cloud:nop-auth-sso:jar:2.0.0-SNAPSHOT"). nop-entropy-e2e/README.md
+    # documents `clean install -DskipTests` as the prerequisite for the same reason.
+    - name: Install e2e backend modules
+      run: mvn -B install -DskipTests -pl nop-auth/nop-auth-app,nop-code/nop-code-app,nop-job/nop-job-app,nop-demo/nop-quarkus-demo -am --file pom.xml
     - uses: pnpm/action-setup@v4
       with:
         version: 10

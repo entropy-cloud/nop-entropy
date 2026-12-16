@@ -39,6 +39,17 @@ const LAMBDA_HEAD = /->\s*\{|\bpublic void run\(\)|\bpublic \w+ call\(\)|\bvoid 
 
 const SKIP_DIRS = new Set(['target', 'node_modules', '.git', '_tmp', '_gen']);
 
+// `_tmp/` 是仓库级临时目录（AGENTS.md），其中常有各会话留下的整树快照副本
+// （`_tmp/bundle-test/...`、`_tmp/nopib-mine/...` 等）。这些副本里的
+// `src/test/*.java` 不是该模块的真实源，若计入扫描就会把快照里的旧代码
+// 当成"新增时间等待"报红。walker 已对进入的目录按 SKIP_DIRS 剪枝，这里再加一道
+// 显式路径过滤（与 check-bean-naming 对 `_tmp` 的处理同口径），避免将来 walker
+// 改动时快照被静默重新纳入。真实模块树都在 `_tmp/` 之外，干净检出不受影响。
+function isScratchSnapshot(absPath) {
+    const rel = path.relative(ROOT, absPath).split(path.sep).join('/');
+    return rel === '_tmp' || rel.startsWith('_tmp/');
+}
+
 function parseArgs(argv) {
     const opts = { mode: 'check', update: false, json: false, module: null };
     for (let i = 0; i < argv.length; i++) {
@@ -85,6 +96,7 @@ function walkJavaTestFiles(dir, out) {
 }
 
 function isTestSource(absPath) {
+    if (isScratchSnapshot(absPath)) return false;
     const rel = path.relative(ROOT, absPath).split(path.sep).join('/');
     return rel.includes('/src/test/');
 }

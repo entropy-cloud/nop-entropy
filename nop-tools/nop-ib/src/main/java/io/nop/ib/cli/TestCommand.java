@@ -174,6 +174,18 @@ public final class TestCommand {
                            boolean includeCompile, String onFallback, boolean rerunFailed,
                            String runner, boolean useCache, boolean forceRun, boolean noCompile,
                            boolean failFast, int budgetOverride, PrintWriter out, PrintWriter err) {
+        return test(engine, paths, plModules, explicitClasses, allowPartial, json, includeCompile,
+                onFallback, rerunFailed, runner, useCache, forceRun, noCompile, failFast,
+                budgetOverride, out, err, List.of());
+    }
+
+    /** CLI entry that also records the invocation args in the telemetry record. */
+    public static int test(IbEngine engine, List<String> paths, String plModules,
+                           List<String> explicitClasses, boolean allowPartial, boolean json,
+                           boolean includeCompile, String onFallback, boolean rerunFailed,
+                           String runner, boolean useCache, boolean forceRun, boolean noCompile,
+                           boolean failFast, int budgetOverride, PrintWriter out, PrintWriter err,
+                           List<String> invocationArgs) {
         RunLog log = RunLog.start(engine.getRepoRoot(), includeCompile ? "check" : "test");
         TestCacheStore cache = useCache ? new TestCacheStore(engine) : null;
         try {
@@ -186,6 +198,7 @@ public final class TestCommand {
             return code;
         } finally {
             log.close();
+            RunTelemetryBridge.append(engine.getRepoRoot(), log, invocationArgs);
             RunLog.announce(out, log);
         }
     }
@@ -562,6 +575,9 @@ public final class TestCommand {
         }
 
         if (plan.requiresMavenFallback()) {
+            // telemetry: whole-run fallback (evaluated after the index recovery, which
+            // is also relative to the previous compile's products)
+            log.fallback(plan.getFallbackReason());
             // guard (wave6 audit F7): an empty change set with a fallback
             // requirement used to crash on changed.get(0) — with nothing changed
             // there is nothing to select, so report the honest empty verdict

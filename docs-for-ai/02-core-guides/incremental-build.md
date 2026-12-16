@@ -105,12 +105,13 @@ PID、日志、argfile、端口记录落 `<仓库根>/_tmp/nop-ib/dev/<module>/`
 
 ## 运行记录（mvn 输出等价物）
 
-每次 `ib compile/test/check` 自动生成两个持久记录（进程退出后仍可读，AI 会话与事后审计的证据面）:
+每次 `ib compile/test/check` 自动生成三个持久记录（进程退出后仍可读，AI 会话与事后审计的证据面）:
 
 - **`_tmp/nop-ib/<cmd>-<时间戳>.log`** — 人类可读运行日志（仓库统一临时目录 `_tmp/`）: 每模块结果行 + 缩进的失败明细（类/方法/异常类型/消息，等价 surefire 报告内容）+ javac 编译诊断块 + Maven 回退输出。
 - **`.nop-ib/last-run.json`** — 机器可读状态（与 `last-failed.json` 同类的 `.nop-ib/` 状态文件，非临时产物）: cmd/exitCode/modules[]（ok/kind/run/failed/failedDetail/durationMs/warnings/diagnostics）。
+- **`.nop-ib/telemetry/jobs-NNNN.jsonl`** — 持久执行遥测账本（跨重启、覆盖 direct-CLI 与服务提交）：每次运行追加一行，记录 **哪个项目/哪条命令/耗时（durationMs/queueWaitMs）/是否失败（exitCode/ok）/是否走 Maven（outcome: fast-path\|maven-delegation\|fallback + fallbackReason）/模块分类计数/服务 job 上下文**。判定规则：整轮 plan 级回退或 `mvn` 直通 → `fallback`；否则有任一模块走 Maven（compile 的 `mavenRebuilt`、test 的 `maven-*` kind）→ `maven-delegation`；否则 `fast-path`。分段滚动（默认 2MB/段），窗口保留最多 8 段或 30 天，磁盘有界。`GET /v1/telemetry?projectDir=P&limit=N` 读最近 N 条 + 效率汇总（byOutcome/byCmd/failures/fallbacks/avgDurationMs）。**这是判断 ib 是否有效的权威账本**。
 
-编译报错与测试报错的完整信息（含 javac file:line:col 诊断、断言消息、worker stderr 尾部、污染事件）都在这两个文件里; console 只保留汇总行。历史日志按时间戳累积在 `_tmp/nop-ib/`（临时目录，可随 `_tmp` 一起清理）。
+编译报错与测试报错的完整信息（含 javac file:line:col 诊断、断言消息、worker stderr 尾部、污染事件）都在这些文件里; console 只保留汇总行。历史日志按时间戳累积在 `_tmp/nop-ib/`（临时目录，可随 `_tmp` 一起清理）。
 
 ## 正确性语义（调用方须知）
 

@@ -188,7 +188,11 @@ public final class MvnCommand {
         }
         io.nop.ib.util.BoundedTailBuffer buf = new io.nop.ib.util.BoundedTailBuffer(512 * 1024);
         io.nop.ib.util.BoundedTailBuffer errBuf = new io.nop.ib.util.BoundedTailBuffer(256 * 1024);
+        long startNanos = System.nanoTime();
         int exit = runner.run(repoRoot, mvnArgs, buf, errBuf);
+        // telemetry: an mvn passthrough is by definition a Maven run, never the ib
+        // fast path — record it so the efficiency audit sees it as a fallback
+        recordMvnTelemetry(repoRoot, mvnArgs, exit, startNanos);
         List<String> tail = buf.tailLines(TAIL_LINES);
         if (json) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -205,6 +209,27 @@ public final class MvnCommand {
                 err.println(stderrText);
         }
         return exit;
+    }
+
+    /** Best-effort telemetry for a passthrough run; never throws. */
+    private static void recordMvnTelemetry(Path repoRoot, List<String> mvnArgs, int exit, long startNanos) {
+        try {
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("projectDir", repoRoot.toString());
+            r.put("cmd", "mvn");
+            r.put("args", mvnArgs);
+            r.put("source", "cli");
+            r.put("startedAt", java.time.LocalDateTime.now().toString());
+            r.put("durationMs", java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(
+                    System.nanoTime() - startNanos));
+            r.put("exitCode", exit);
+            r.put("ok", exit == 0);
+            r.put("outcome", "fallback");
+            r.put("fallbackReason", "mvn passthrough");
+            new io.nop.ib.service.RunTelemetry(repoRoot).append(r);
+        } catch (RuntimeException ignored) {
+            // best-effort: telemetry must never fail a run
+        }
     }
 
     static List<String> tailLines(String text, int n) {

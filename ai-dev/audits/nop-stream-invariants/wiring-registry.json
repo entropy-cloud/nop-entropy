@@ -15,9 +15,9 @@
       "wiringPoints": [
         {
           "file": "nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java",
-          "line": 741,
+          "line": 797,
           "injectionTiming": "constructor (setupProcessingTimeServices, called by all 4 constructors :176/:189/:203/:218 - injected BEFORE any operatorChain.open())",
-          "note": "re-pinned plan 2436 2026-10-11 (line drift after WI7/WI8/WI10 refactor wave; injection semantics unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged)"
+          "note": "re-pinned plan 2436 2026-10-11 (line drift after WI7/WI8/WI10 refactor wave; injection semantics unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged) re-pinned 2026-12-07 (line drift from plan 2599 dual-path baseline 2cea8b67c1 + REG-8 headless-source DiscardingOutput wiring 5fe38dfa68 + plan 2601 nop-ib/perf batches; injection semantics unchanged)"
         }
       ],
       "consumers": [
@@ -37,9 +37,9 @@
       "wiringPoints": [
         {
           "file": "nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java",
-          "line": 742,
+          "line": 798,
           "injectionTiming": "constructor (setupProcessingTimeServices, same path as PTS)",
-          "note": "re-pinned plan 2436 2026-10-11 (line drift after WI7/WI8/WI10 refactor wave; injection semantics unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged)"
+          "note": "re-pinned plan 2436 2026-10-11 (line drift after WI7/WI8/WI10 refactor wave; injection semantics unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged) re-pinned 2026-12-07 (line drift from plan 2599 dual-path baseline 2cea8b67c1 + REG-8 headless-source DiscardingOutput wiring 5fe38dfa68 + plan 2601 nop-ib/perf batches; injection semantics unchanged)"
         }
       ],
       "consumers": [
@@ -59,45 +59,45 @@
       "wiringPoints": [
         {
           "file": "nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java",
-          "line": 430,
+          "line": 491,
           "injectionTiming": "wiring (chainInnerOperators -> ChainingOutput, chain-internal edge)",
-          "note": "re-pinned plan 2436 2026-10-11 (line drift; pre-WI22 duplicate pin :266/:304 described the same chain-internal ChainingOutput call site — consolidated to the single live line per V5 dedup precedent) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged)"
+          "note": "re-pinned plan 2436 2026-10-11 (line drift; pre-WI22 duplicate pin :266/:304 described the same chain-internal ChainingOutput call site — consolidated to the single live line per V5 dedup precedent) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged) re-pinned 2026-12-07 (line drift from plan 2599 dual-path baseline 2cea8b67c1 + REG-8 headless-source DiscardingOutput wiring 5fe38dfa68 + plan 2601 nop-ib/perf batches; injection semantics unchanged)"
         },
         {
           "file": "nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java",
-          "line": 391,
+          "line": 452,
           "injectionTiming": "wiring (fan-out tail -> RecordWriterOutput, single writer)",
-          "note": "re-pinned plan 2436 2026-10-11 (line drift; statement moved inline into wireOperators tag-less path; semantics unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged)"
+          "note": "re-pinned plan 2436 2026-10-11 (line drift; statement moved inline into wireOperators tag-less path; semantics unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged) re-pinned 2026-12-07 (line drift from plan 2599 dual-path baseline 2cea8b67c1 + REG-8 headless-source DiscardingOutput wiring 5fe38dfa68 + plan 2601 nop-ib/perf batches; injection semantics unchanged)"
         },
         {
           "file": "nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java",
-          "line": 397,
+          "line": 458,
           "injectionTiming": "wiring (fan-out tail -> BroadcastingRecordWriterOutput, 2+ writers)",
-          "note": "re-pinned plan 2436 2026-10-11 (line drift; semantics unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged)"
+          "note": "re-pinned plan 2436 2026-10-11 (line drift; semantics unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged) re-pinned 2026-12-07 (line drift from plan 2599 dual-path baseline 2cea8b67c1 + REG-8 headless-source DiscardingOutput wiring 5fe38dfa68 + plan 2601 nop-ib/perf batches; injection semantics unchanged)"
         },
         {
           "file": "nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java",
-          "line": 705,
+          "line": 761,
           "injectionTiming": "wiring (wireTailToRecordWriter -> RecordWriterOutput)",
-          "note": "re-pinned plan 2436 2026-10-11 (line drift; semantics unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged)"
+          "note": "re-pinned plan 2436 2026-10-11 (line drift; semantics unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged) re-pinned 2026-12-07 (line drift from plan 2599 dual-path baseline 2cea8b67c1 + REG-8 headless-source DiscardingOutput wiring 5fe38dfa68 + plan 2601 nop-ib/perf batches; injection semantics unchanged)"
         },
         {
           "file": "nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java",
-          "line": 356,
+          "line": 417,
           "injectionTiming": "wiring (wireTailOperatorOutput -> tag-aware tail output, WI8 Phase 2 helper)",
-          "note": "registered plan 2436 2026-10-11; point introduced by plan 2332 (commit cdcda8ad45 sideOutput graph routing), registry backfill re-pinned 2026-11-25 (post-merge line drift; semantics unchanged)"
+          "note": "registered plan 2436 2026-10-11; point introduced by plan 2332 (commit cdcda8ad45 sideOutput graph routing), registry backfill re-pinned 2026-11-25 (post-merge line drift; semantics unchanged) re-pinned 2026-12-07 (line drift from plan 2599 dual-path baseline 2cea8b67c1 + REG-8 headless-source DiscardingOutput wiring 5fe38dfa68 + plan 2601 nop-ib/perf batches; injection semantics unchanged)"
         },
         {
           "file": "nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java",
-          "line": 384,
+          "line": 445,
           "injectionTiming": "wiring (tag-edge vertex, single EdgeWriterOutput)",
-          "note": "registered plan 2436 2026-10-11; point introduced by plan 2332 (commit cdcda8ad45), registry backfill re-pinned 2026-11-25 (post-merge line drift; semantics unchanged)"
+          "note": "registered plan 2436 2026-10-11; point introduced by plan 2332 (commit cdcda8ad45), registry backfill re-pinned 2026-11-25 (post-merge line drift; semantics unchanged) re-pinned 2026-12-07 (line drift from plan 2599 dual-path baseline 2cea8b67c1 + REG-8 headless-source DiscardingOutput wiring 5fe38dfa68 + plan 2601 nop-ib/perf batches; injection semantics unchanged)"
         },
         {
           "file": "nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java",
-          "line": 386,
+          "line": 447,
           "injectionTiming": "wiring (tag-edge vertex, BroadcastingRecordWriterOutput over EdgeWriterOutput)",
-          "note": "registered plan 2436 2026-10-11; point introduced by plan 2332 (commit cdcda8ad45), registry backfill re-pinned 2026-11-25 (post-merge line drift; semantics unchanged)"
+          "note": "registered plan 2436 2026-10-11; point introduced by plan 2332 (commit cdcda8ad45), registry backfill re-pinned 2026-11-25 (post-merge line drift; semantics unchanged) re-pinned 2026-12-07 (line drift from plan 2599 dual-path baseline 2cea8b67c1 + REG-8 headless-source DiscardingOutput wiring 5fe38dfa68 + plan 2601 nop-ib/perf batches; injection semantics unchanged)"
         }
       ],
       "consumers": [],
@@ -134,9 +134,9 @@
       "wiringPoints": [
         {
           "file": "nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/task/StreamTaskInvokable.java",
-          "line": 714,
+          "line": 770,
           "injectionTiming": "snapshot wiring (setupSnapshotCallbacks, per-operator acknowledgeOperator callback)",
-          "note": "re-pinned plan 2436 2026-10-11 (line drift after WI7/WI8/WI10; setupSnapshotCallbacks call site unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged)"
+          "note": "re-pinned plan 2436 2026-10-11 (line drift after WI7/WI8/WI10; setupSnapshotCallbacks call site unchanged) re-pinned 2026-11-25 (post-merge line drift; semantics unchanged) re-pinned 2026-12-07 (line drift from plan 2599 dual-path baseline 2cea8b67c1 + REG-8 headless-source DiscardingOutput wiring 5fe38dfa68 + plan 2601 nop-ib/perf batches; injection semantics unchanged)"
         }
       ],
       "consumers": [],

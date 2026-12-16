@@ -98,4 +98,44 @@ class TestRunLog {
                 Files.readString(tmp.resolve(".nop-ib/last-run.json"))));
         assertEquals(8, ((List<?>) state.get("modules")).size(), "every concurrent module report kept");
     }
+
+    @Test
+    void verdictCarriesOutcomeAndEfficiencyFacts(@TempDir Path tmp) {
+        RunLog log = RunLog.start(tmp, "compile");
+        Map<String, Object> ok = new LinkedHashMap<>();
+        ok.put("module", "a");
+        ok.put("ok", true);
+        log.module(ok, "[nop-ib] a ok");
+        Map<String, Object> fail = new LinkedHashMap<>();
+        fail.put("module", "b");
+        fail.put("ok", false);
+        log.module(fail, "[nop-ib] b failed");
+        log.exitCode(1);
+        log.close();
+
+        Map<String, Object> v = log.getTelemetryVerdict();
+        assertTrue(v != null, "verdict is built on close");
+        assertEquals("compile", v.get("cmd"));
+        assertEquals(1L, ((Number) v.get("exitCode")).longValue());
+        assertEquals(Boolean.FALSE, v.get("ok"));
+        assertEquals("fast-path", v.get("outcome"));
+        assertEquals(2, ((Number) v.get("modulesTotal")).intValue());
+        assertEquals(1, ((Number) v.get("failedModules")).intValue());
+        assertTrue(((String) v.get("logPath")).endsWith(".log"));
+        // no run fallback recorded yet
+        assertTrue(!v.containsKey("fallbackReason"));
+    }
+
+    @Test
+    void fallbackMarksTheRunAsFallbackOutcome(@TempDir Path tmp) {
+        RunLog log = RunLog.start(tmp, "compile");
+        log.fallback("model-stale: jdk changed");
+        log.exitCode(0);
+        log.close();
+
+        Map<String, Object> v = log.getTelemetryVerdict();
+        assertEquals("fallback", v.get("outcome"));
+        assertEquals("model-stale: jdk changed", v.get("fallbackReason"));
+        assertTrue(log.hasRunFallback());
+    }
 }
