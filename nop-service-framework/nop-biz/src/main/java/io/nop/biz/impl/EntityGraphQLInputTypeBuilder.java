@@ -152,7 +152,9 @@ public class EntityGraphQLInputTypeBuilder {
     }
 
     private GraphQLType buildFieldType(String thisObjName, IObjPropMeta propMeta) {
-        if (propMeta.isListSchema()) {
+        // props without a declared schema (plain typed fields) must fall through to
+        // the simple-type path — isListSchema() would NPE on the null schema
+        if (propMeta.getSchema() != null && propMeta.isListSchema()) {
             GraphQLType itemType = buildItemFieldType(thisObjName, propMeta);
             if (itemType == null)
                 return null;
