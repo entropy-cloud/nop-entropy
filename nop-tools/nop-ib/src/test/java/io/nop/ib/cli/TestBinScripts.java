@@ -71,6 +71,12 @@ class TestBinScripts {
         ibRun.toFile().setExecutable(true);
         ibRunDev.toFile().setExecutable(true);
 
+        // Plan 2609 wrapper loads io.nop.ib.ibrun.Main from the shaded jar by
+        // default; a clean reactor test run has no jar yet — reuse this test JVM
+        // classpath (main classes + deps) so the extracted wrapper exercises the
+        // same code.
+        String ibCp = System.getProperty("java.class.path");
+
         Path repo = tmp.resolve("proj");
         Files.createDirectories(repo);
         Files.writeString(repo.resolve("pom.xml"), "<project/>");
@@ -93,6 +99,7 @@ class TestBinScripts {
                     "--dir", repo.toString(),
                     "status", "--paths", "dir with spaces/Foo'Bar.java", "--json", "--quiet");
             pb.environment().put("IB_PORT", String.valueOf(port));
+            pb.environment().put("IB_CP", ibCp);
             Process proc = pb.start();
             String stdout = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             String stderr = new String(proc.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
