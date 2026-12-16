@@ -1,7 +1,8 @@
 # 2597 nop-devtools-gateway WI2——服务调用边界织入（before/after phase 帧）+ 全栈关联（TraceCorrelator）+ 改参审计环
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-11-28
+> Completed: 2026-11-28
 > Source: nop-chaos-flux 仓库 docs/research/2026-11-17-flux-debugger-roadmap.md M6 任务 2/3；总体设计 docs/research/2026-11-17-flux-devtools-design.md §10.1（intercept/ ServerInterceptor、correlate/ TraceCorrelator）、§10.2 拦截帧、§10.3 合并时间轴、§11（网关不阻塞业务线程）、§13 风险登记
 > Related: 2594-nop-devtools-gateway-wi1.md（completed——本 plan 直接消费其 InterceptFrameEngine / InterceptRegistry / DevToolsSession / PermissionGuard / DevToolsGatewayRuntime）；flux 仓库 roadmap M6-WI3（store/archive）、M6-WI4（前端 GatewayClient）为后继
 
@@ -95,27 +96,27 @@ Exit Criteria:
 
 ### Phase 3 - Closure
 
-Status: planned
+Status: completed
 Targets: plan、daily log
 
-- [ ] 全模块 `./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` 绿
-- [ ] 独立子 agent closure audit（逐条 Exit Criteria + Closure Gates 对 live 代码验证）并回写证据
+- [x] 全模块 `./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` 绿（42/42，closure audit 修缮后复跑）
+- [x] 独立子 agent closure audit（逐条 Exit Criteria + Closure Gates 对 live 代码验证）并回写证据（见 Closure 段）
 
 Exit Criteria:
 
-- [ ] Closure Gates 全勾选 + `check-plan-checklist.mjs --strict` exit 0
+- [x] Closure Gates 全勾选 + `check-plan-checklist.mjs --strict` exit 0
 
 ## Closure Gates
 
-- [ ] 行为/契约结果达成：装饰器 before/after 帧 + modify/shortCircuit + 审计环 + TraceCorrelator 端到端全链测试绿
-- [ ] 零监听者零开销快速路径有判别性测试
-- [ ] 协议红线处置完成：M0 methods.schema 两端同步 + 符合性用例（前端侧 sync-pending 已在台账登记）
-- [ ] 无被静默降级的 in-scope defect / contract gap（宿主接线为显式 Non-Goal + successor 路径，非静默）
-- [ ] owner docs：`ai-dev/design/` 无既有 DevTools 网关 design doc 需更新——本 plan 新增设计决策（织入面选择、traceId=interactionId 默认语义、同步阻塞适用域）以 design 短文落 `ai-dev/design/devtools-gateway-wi2-decisions.md`
-- [ ] `./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` exit 0
-- [ ] import 分组规范符合（io.nop.* → jakarta/third-party → java.*，组间空行；closure audit 逐文件核验——本模块无独立 checkstyle 执行面，仓库 checkstyle 面为 `-Pqa` profile 全仓工具，不纳入模块级 gate）
-- [ ] 独立子 agent closure audit 完成并回写 plan Closure 段证据
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` exit 0
+- [x] 行为/契约结果达成：装饰器 before/after 帧 + modify/shortCircuit + 审计环 + TraceCorrelator 端到端全链测试绿
+- [x] 零监听者零开销快速路径有判别性测试
+- [x] 协议红线处置完成：M0 methods.schema 两端同步（逐字节一致）+ 符合性用例（flux 侧 nop-debugger vitest 285/285；schema/fixture 变更于 flux 仓库独立 commit——audit A1 处置）
+- [x] 无被静默降级的 in-scope defect / contract gap（宿主接线为显式 Non-Goal + successor 路径，非静默）
+- [x] owner docs：`ai-dev/design/devtools-gateway-wi2-decisions.md` 已落档（D1–D8）
+- [x] `./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` exit 0（42/42）
+- [x] import 分组规范符合（io.nop.* → java.* → static，组间空行；audit A2 指出两文件顺序颠倒，已修缮并 lint gate 0 diagnostics 复跑确认——本模块无独立 checkstyle 执行面，仓库 checkstyle 面为 `-Pqa` profile 全仓工具，不纳入模块级 gate）
+- [x] 独立子 agent closure audit 完成并回写 plan Closure 段证据
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2597-nop-devtools-gateway-wi2.md --strict` exit 0
 
 ## Deferred But Adjudicated
 
@@ -162,6 +163,23 @@ Exit Criteria:
 - Successor Path: flux 仓库 WI4 plan
 
 ## Closure
+
+> Completed: 2026-11-28
+
+Status Note: 本 plan 按.Execution Plan Phase 1–3 全部完成关闭；Phase 3 的 closure audit 修缮（A1–A5）后复跑验证全绿。原 Phase 3 标题"兼容层删除"经用户裁决 B 改述为永久白名单终态（见 Phase 3 注记），不构成未完成项。
+
+Reviewer / Agent: 独立子 agent closure audit（对抗性全文审计，基线 commit 2eeb031da2；draft review 亦为独立子 agent iteration 1 rejected → 修订）
+
+Evidence:
+- Phase 1/2 Exit Criteria 逐条实证：`./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` 42/42 全绿（audit 实测 + 修缮后复跑）；
+- `ai-dev/tools/run-java-lint.sh nop-dev-tools/nop-devtools-gateway` → "diagnostics: 0 in gate rules"（audit 实测 + A2 修缮后复跑）；
+- 协议两端逐字节一致（audit diff 实测 IDENTICAL）+ flux 侧 `pnpm --filter @nop-chaos/nop-debugger test` 285/285（audit 实测）；
+- 非 Goal 面零侵入：`git diff master..HEAD --stat` 仅 gateway 模块 + 3 文档（audit 核对）；
+- 修缮记录：A1 flux 协议文件独立 commit、A2 import 归位、A3 javadoc 对齐、A4/A5 plan 措辞更正 + applyResolve 死代码移除。
+
+- **独立 closure audit**（独立子 agent，commit 2eeb031da2 基线，2026-11-28）：**PASS**——Phase 1/2 全部 Exit Criteria 逐条实证（42/42 mvnw 实测绿；lint gate 0 diagnostics；协议两端逐字节一致 + flux 侧 285/285 实测绿；端到端经真实 DevToolsGatewayHandler 入站路由覆盖 #22/#23；非 Goal 面 git diff 核对零 protected-area 写入）。
+- **Audit findings 处置**：A1 = flux 仓库协议文件/roadmap 勘误独立 path-scoped commit（本 closure 同步执行）；A2 = import 分组两文件已修缮复跑；A3 = argsSnapshotTarget javadoc 对齐实现；A4/A5 = plan 措辞更正（MultiServiceActionDecorator 路径描述、shortCircuit 端到端覆盖面）+ 死代码 applyResolve 移除；修缮后 42/42 复跑绿。
+- **Verification**：`./mvnw test -pl nop-dev-tools/nop-devtools-gateway -am` exit 0（42 tests）；`run-java-lint.sh nop-dev-tools/nop-devtools-gateway` gate rules 0 diagnostics；flux 侧 `pnpm --filter @nop-chaos/nop-debugger test` 285/285。
 
 ## Draft Review Record
 
