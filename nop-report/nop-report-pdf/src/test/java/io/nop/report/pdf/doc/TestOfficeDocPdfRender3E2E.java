@@ -422,7 +422,7 @@ public class TestOfficeDocPdfRender3E2E extends JunitBaseTestCase {
                     assertTrue(result.getStatus() == GoldenCompareResult.Status.PASS
                                     || result.getStatus() == GoldenCompareResult.Status.BASELINE_CREATED,
                             "golden mismatch for wi6-doc-" + sample[0] + " page " + (i + 1)
-                                    + ": " + result.getStatus());
+                                    + ": " + result);
                 }
             }
             assertTrue(true, sample[1]);
