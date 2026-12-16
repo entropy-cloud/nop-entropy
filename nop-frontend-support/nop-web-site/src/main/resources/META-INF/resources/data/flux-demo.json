@@ -13,7 +13,6 @@
       "type": "crud",
       "id": "flux-demo-crud",
       "name": "fluxDemoCrud",
-      "rowKey": "id",
       "selection": {},
       "autoClearSelectionOnRefresh": true,
       "source": [
@@ -194,15 +193,15 @@
                   "body": [
                     {
                       "type": "text",
-                      "text": "User: ${$slot.record.name}"
+                      "text": "User: ${name}"
                     },
                     {
                       "type": "text",
-                      "text": "Owner: ${$slot.record.owner}"
+                      "text": "Owner: ${owner}"
                     },
                     {
                       "type": "text",
-                      "text": "Summary: ${$slot.record.summary}"
+                      "text": "Summary: ${summary}"
                     }
                   ]
                 }
@@ -219,14 +218,14 @@
                     {
                       "type": "form",
                       "data": {
-                        "name": "${$slot.record.name}",
-                        "status": "${$slot.record.status}",
-                        "notes": "${$slot.record.summary}"
+                        "name": "${name}",
+                        "status": "${status}",
+                        "notes": "${summary}"
                       },
                       "submitAction": {
                         "action": "ajax",
                         "args": {
-                          "url": "/api/flux-demo/${$slot.record.id}",
+                          "url": "/api/flux-demo/${id}",
                           "method": "put"
                         }
                       },
@@ -284,7 +283,6 @@
       "type": "button",
       "id": "open-real-resp",
       "label": "Edit (real resp)",
-      "level": "primary",
       "onClick": {
         "action": "openDialog",
         "args": {
@@ -346,28 +344,32 @@
               {
                 "type": "button",
                 "label": "OK",
-                "level": "primary",
                 "onClick": {
                   "action": "submitForm",
                   "then": {
                     "action": "closeSurface"
                   }
-                }
+                },
+                "variant": "primary"
               }
             ],
-            "api": {
-              "data": {
-                "roleId": "${roleId}",
-                "roleName": "${roleName}",
-                "isPrimary": "${isPrimary}",
-                "remark": "${remark}"
-              },
-              "url": "@mutation:NopAuthRole__update/id?id=${id}",
-              "withFormData": true
+            "initAction": {
+              "action": "ajax",
+              "args": {
+                "data": {
+                  "roleId": "${roleId}",
+                  "roleName": "${roleName}",
+                  "isPrimary": "${isPrimary}",
+                  "remark": "${remark}"
+                },
+                "url": "@mutation:NopAuthRole__update/id?id=${id}",
+                "withFormData": true
+              }
             }
           }
         }
-      }
+      },
+      "variant": "primary"
     }
   ],
   "data": {

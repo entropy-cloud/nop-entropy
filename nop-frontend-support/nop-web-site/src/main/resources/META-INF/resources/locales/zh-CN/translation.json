@@ -81,10 +81,10 @@
     "bootstrapFailed": "无法恢复当前登录会话。"
   },
   "login": {
-    "heroTitle": "一个面向 dashboard、CRUD 与插件扩展的通用管理前端模板。",
-    "heroDescription": "基于 React 最佳实践、主题 Token、动态菜单和可复用工作区布局构建。",
-    "cardDescription": "使用演示账号进入控制台。",
-    "demoHint": "演示账号：admin / 123456",
+    "heroTitle": "mall 优选，天天低价好物。",
+    "heroDescription": "品牌特卖 · 限时秒杀 · 新人专享优惠。",
+    "cardDescription": "登录 mall 优选，开始购物。",
+    "demoHint": "",
     "feature": {
       "layout": {
         "title": "自适应布局",

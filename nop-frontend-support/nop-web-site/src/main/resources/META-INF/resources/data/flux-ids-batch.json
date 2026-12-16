@@ -9,12 +9,25 @@
       "type": "crud",
       "id": "ids-batch-crud",
       "name": "ids-batch-crud",
-      "rowKey": "id",
-      "selection": { "type": "checkbox" },
+      "selection": {
+        "type": "checkbox"
+      },
       "source": [
-        { "id": "1", "name": "Alice", "dept": "Sales" },
-        { "id": "2", "name": "Bob", "dept": "IT" },
-        { "id": "3", "name": "Carol", "dept": "HR" }
+        {
+          "id": "1",
+          "name": "Alice",
+          "dept": "Sales"
+        },
+        {
+          "id": "2",
+          "name": "Bob",
+          "dept": "IT"
+        },
+        {
+          "id": "3",
+          "name": "Carol",
+          "dept": "HR"
+        }
       ],
       "listActions": [
         {
@@ -32,9 +45,19 @@
         }
       ],
       "columns": [
-        { "name": "id", "label": "ID", "width": 60 },
-        { "name": "name", "label": "姓名" },
-        { "name": "dept", "label": "部门" }
+        {
+          "name": "id",
+          "label": "ID",
+          "width": 60
+        },
+        {
+          "name": "name",
+          "label": "姓名"
+        },
+        {
+          "name": "dept",
+          "label": "部门"
+        }
       ]
     }
   ]

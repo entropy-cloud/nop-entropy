@@ -1,0 +1,1 @@
+{"version":3,"file":"probe-snapshot.d.ts","sourceRoot":"","sources":["../../../src/reporters/viewer/probe-snapshot.tsx"],"names":[],"mappings":"AAAA,OAAO,KAAK,MAAM,OAAO,CAAC;AAG1B,OAAO,KAAK,EAAE,gBAAgB,EAAE,MAAM,YAAY,CAAC;AA0BnD,wBAAgB,kBAAkB,CAAC,EAAE,IAAI,EAAE,EAAE;IAAE,IAAI,EAAE;QAAE,aAAa,CAAC,EAAE,gBAAgB,EAAE,CAAA;KAAE,CAAA;CAAE,GAAG,KAAK,CAAC,YAAY,CAuCjH"}

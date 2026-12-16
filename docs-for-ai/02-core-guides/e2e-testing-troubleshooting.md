@@ -1,3 +1,6 @@
+> **运行面迁移提示（2026-12-16）**：平台 e2e 已从 Playwright 迁移到上游 flux-test 运行器（`nop-entropy-e2e/tests/e2e/flux/`）。本文的 Playwright 专属排错条目仅适用于历史套件/冻结的 `e2e-shared` 副本；flux-test 专属排错（`kernel-not-attached`、页内导航 reload 重跑、mock 兜底登录）见 `02-core-guides/e2e-testing.md` 末节与 roadmap `ai-dev/backlog/flux-test-e2e-migration-roadmap.md` §执行经验。
+
+
 # E2E 测试排障指南
 
 > **受众**：基于 Nop 平台编写 E2E 测试的开发者与 AI。列出常见失败模式、根因和修复方向。

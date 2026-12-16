@@ -1,0 +1,14 @@
+{
+  "artifact": "nop-flux-test-support",
+  "sourcePackages": [
+    "@nop-chaos/flux-test-driver",
+    "@nop-chaos/flux-test-server"
+  ],
+  "mandatory": true,
+  "runtimeGated": true,
+  "mayDependOnPackagedFluxEngine": true,
+  "separateJar": true,
+  "jar": "nop-entropy/nop-frontend-support/nop-flux-test-support",
+  "cli": "flux-test",
+  "output": "apps/main/dist/test-support"
+}

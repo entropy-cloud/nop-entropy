@@ -1,0 +1,49 @@
+{
+  "name": "@nop-chaos/flux-test-server",
+  "version": "0.1.0",
+  "private": true,
+  "sideEffects": false,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "default": "./dist/cli.js"
+    }
+  },
+  "bin": {
+    "flux-test": "./dist/cli.js"
+  },
+  "dependencies": {
+    "@nop-chaos/nop-debugger": "workspace:*",
+    "esbuild": "^0.27.0",
+    "fflate": "^0.8.3",
+    "undici": "^7.28.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@nop-chaos/flux-test-driver": "workspace:*",
+    "@nop-chaos/ui": "workspace:*",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.18.0",
+    "axe-core": "^4.11.4",
+    "jsdom": "^29.1.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && pnpm build:console && pnpm build:report-viewer",
+    "build:console": "node build-console.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "eslint src --ext .ts --cache --cache-location node_modules/.cache/eslint",
+    "build:report-viewer": "node build-report-viewer.mjs"
+  },
+  "description": "Self-hosted e2e test backend for Flux: bare-CDP launcher, local gateway, runner, reporter"
+}

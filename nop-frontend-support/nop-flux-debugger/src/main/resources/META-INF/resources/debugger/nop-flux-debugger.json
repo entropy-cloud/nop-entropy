@@ -1,0 +1,18 @@
+{
+  "artifact": "nop-flux-debugger",
+  "sourcePackage": "@nop-chaos/nop-debugger",
+  "mandatory": true,
+  "runtimeGated": true,
+  "enableFlags": [
+    "nop.debug",
+    "__FLUX_DEVTOOLS__",
+    "exposeAutomationApi"
+  ],
+  "exposes": [
+    "__NOP_DEBUGGER_API__",
+    "__NOP_DEBUGGER_HUB__",
+    "__NOP_DEBUGGER__"
+  ],
+  "output": "apps/main/dist/debugger",
+  "nopEntropyTarget": "nop-entropy/nop-frontend-support/nop-flux-debugger"
+}

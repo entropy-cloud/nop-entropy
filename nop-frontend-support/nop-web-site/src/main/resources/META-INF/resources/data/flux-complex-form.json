@@ -19,12 +19,19 @@
           "type": "crud",
           "id": "complex-crud",
           "name": "complexCrud",
-          "rowKey": "id",
           "selection": {},
           "autoClearSelectionOnRefresh": true,
           "source": [
-            { "id": 1, "name": "Item A", "status": "active" },
-            { "id": 2, "name": "Item B", "status": "draft" }
+            {
+              "id": 1,
+              "name": "Item A",
+              "status": "active"
+            },
+            {
+              "id": 2,
+              "name": "Item B",
+              "status": "draft"
+            }
           ],
           "toolbar": [
             {
@@ -36,17 +43,35 @@
                   "title": "Simple Form",
                   "body": {
                     "type": "form",
-                    "data": { "name": "", "featured": false, "notes": "" },
+                    "data": {
+                      "name": "",
+                      "featured": false,
+                      "notes": ""
+                    },
                     "body": [
-                      { "type": "input-text", "name": "name", "label": "Name" },
-                      { "type": "switch", "name": "featured", "label": "Featured" },
-                      { "type": "textarea", "name": "notes", "label": "Notes" }
+                      {
+                        "type": "input-text",
+                        "name": "name",
+                        "label": "Name"
+                      },
+                      {
+                        "type": "switch",
+                        "name": "featured",
+                        "label": "Featured"
+                      },
+                      {
+                        "type": "textarea",
+                        "name": "notes",
+                        "label": "Notes"
+                      }
                     ],
                     "actions": [
                       {
                         "type": "button",
                         "label": "Submit",
-                        "onClick": { "action": "submitForm" }
+                        "onClick": {
+                          "action": "submitForm"
+                        }
                       }
                     ]
                   }
@@ -55,8 +80,14 @@
             }
           ],
           "columns": [
-            { "name": "name", "label": "Name" },
-            { "name": "status", "label": "Status" }
+            {
+              "name": "name",
+              "label": "Name"
+            },
+            {
+              "name": "status",
+              "label": "Status"
+            }
           ]
         }
       },
@@ -66,14 +97,27 @@
           "type": "crud",
           "id": "dashboard-crud",
           "name": "dashboardCrud",
-          "rowKey": "id",
           "source": [
-            { "id": 1, "metric": "Revenue", "value": "100K" },
-            { "id": 2, "metric": "Users", "value": "2K" }
+            {
+              "id": 1,
+              "metric": "Revenue",
+              "value": "100K"
+            },
+            {
+              "id": 2,
+              "metric": "Users",
+              "value": "2K"
+            }
           ],
           "columns": [
-            { "name": "metric", "label": "Metric" },
-            { "name": "value", "label": "Value" }
+            {
+              "name": "metric",
+              "label": "Metric"
+            },
+            {
+              "name": "value",
+              "label": "Value"
+            }
           ]
         }
       }

@@ -56,6 +56,19 @@
             <artifactId>nop-web-site</artifactId>
         </dependency>
 
+        <!-- e2e: flux debugger kernel (static assets), separate JAR, not merged into nop-web-site -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-flux-debugger</artifactId>
+        </dependency>
+
+        <!-- e2e: in-page ft driver for flux-test; packaged but not runtime-enabled -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-flux-test-support</artifactId>
+        </dependency>
+
+
         <!-- e2e/演示用：提供 /f/upload 的本地文件存储实现（图片/附件上传） -->
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>

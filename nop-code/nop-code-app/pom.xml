@@ -44,6 +44,19 @@
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-web-site</artifactId>
         </dependency>
+
+        <!-- e2e: flux debugger kernel (static assets), separate JAR, not merged into nop-web-site -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-flux-debugger</artifactId>
+        </dependency>
+
+        <!-- e2e: in-page ft driver for flux-test; packaged but not runtime-enabled -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-flux-test-support</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-search-api</artifactId>

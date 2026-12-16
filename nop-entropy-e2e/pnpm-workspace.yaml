@@ -1,2 +1,7 @@
 packages:
   - "packages/*"
+  # e2e-shared is a FROZEN vendored source copy (Playwright-era, kept as the
+  # sync source for nop-app-erp / historical reference) — excluded from
+  # workspace install so @playwright/test deps are not installed. The active
+  # e2e suite is tests/e2e/flux (flux-test runner).
+  - "!packages/e2e-shared"

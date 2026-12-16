@@ -6,14 +6,12 @@
       "type": "form",
       "target": "crud-grid",
       "name": "aside",
-      "submitOnChange": true,
       "className": " erp-form",
       "mode": "horizontal",
       "body": [
         {
           "type": "fieldset",
           "id": "dept",
-          "collapsable": false,
           "collapsed": false,
           "title": "部门",
           "body": {
@@ -24,12 +22,7 @@
               "name": "filter_deptId",
               "placeholder": "所属部门",
               "label": "",
-              "hiddenFieldPolicy": {
-                "clearValueWhenHidden": false
-              },
-              "submitOnChange": true,
-              "type": "input-tree",
-              "source": "@query:NopAuthDept__findList/value:id,label:deptName,children%20@TreeChildren(max:5)?filter_parentId=__null"
+              "type": "input-tree"
             }
           }
         }
@@ -131,10 +124,7 @@
                               "name": "deptId",
                               "label": "所属部门",
                               "type": "tree-select",
-                              "clearable": true,
-                              "source": {
-                                "url": "@query:NopAuthDept__findList/value:id,label:deptName,%0A%20children%20@TreeChildren(max:5)?filter_parentId=__null"
-                              }
+                              "clearable": true
                             }
                           ]
                         },
@@ -146,9 +136,7 @@
                             "name": "avatar",
                             "label": "头像",
                             "type": "input-file",
-                            "accept": "image/*",
-                            "receiver": "/f/upload?bizObjName=NopAuthUser&fieldName=avatar",
-                            "useChunk": false
+                            "accept": "image/*"
                           }
                         },
                         {
@@ -187,16 +175,12 @@
                               "name": "password",
                               "label": "密码",
                               "required": true,
-                              "type": "input-password",
-                              "showRevealToggle": true
+                              "type": "input-password"
                             },
                             {
                               "name": "__password2",
                               "label": "重复密码",
                               "required": true,
-                              "hiddenFieldPolicy": {
-                                "clearValueWhenHidden": false
-                              },
                               "type": "input-password"
                             }
                           ]
@@ -211,8 +195,7 @@
                               "label": "邮件",
                               "type": "input-text",
                               "clearable": true,
-                              "maxLength": 100,
-                              "format": "email"
+                              "maxLength": 100
                             },
                             {
                               "name": "phone",
@@ -231,8 +214,7 @@
                             {
                               "name": "expireAt",
                               "label": "用户过期时间",
-                              "type": "input-datetime",
-                              "format": "YYYY-MM-DD HH:mm:ss"
+                              "type": "input-datetime"
                             },
                             {
                               "name": "changePwdAtLogin",
@@ -251,9 +233,6 @@
                           "body": {
                             "name": "tenantId",
                             "label": "租户ID",
-                            "hiddenFieldPolicy": {
-                              "clearValueWhenHidden": false
-                            },
                             "type": "select",
                             "searchable": true,
                             "clearable": true,
@@ -297,8 +276,7 @@
                             {
                               "name": "birthday",
                               "label": "生日",
-                              "type": "input-date",
-                              "format": "YYYY-MM-DD"
+                              "type": "input-date"
                             },
                             {
                               "name": "workNo",
@@ -329,7 +307,6 @@
                                 "headerClassName": "erp-crud-header",
                                 "bodyClassName": "erp-crud-body p-none",
                                 "type": "crud",
-                                "rowKey": "id",
                                 "selectionOwnership": "scope",
                                 "selectionStatePath": "$_picker.selection",
                                 "dataStatePath": "$_picker.rows",
@@ -382,10 +359,6 @@
                               },
                               "name": "positionId",
                               "label": "职务",
-                              "source": {
-                                "valueField": "positionId",
-                                "labelField": "name"
-                              },
                               "joinValues": false,
                               "extractValue": true,
                               "multiple": false
@@ -448,7 +421,6 @@
       {
         "type": "button",
         "id": "batch-delete-button",
-        "batch": true,
         "label": "批量删除",
         "onClick": {
           "action": "ajax",
@@ -677,7 +649,6 @@
                     {
                       "type": "fieldset",
                       "id": "baseInfo",
-                      "collapsable": true,
                       "collapsed": false,
                       "title": "基本信息",
                       "body": [
@@ -725,8 +696,7 @@
                           "body": {
                             "name": "avatar",
                             "label": "头像",
-                            "type": "image",
-                            "enlargeAble": true
+                            "type": "image"
                           }
                         },
                         {
@@ -816,7 +786,6 @@
                     {
                       "type": "fieldset",
                       "id": "extInfo",
-                      "collapsable": true,
                       "collapsed": false,
                       "title": "扩展信息",
                       "body": [
@@ -956,7 +925,7 @@
             "type": "dropdown-button",
             "id": "row-more-button",
             "label": "更多",
-            "variant": "primary",
+            "variant": "default",
             "items": [
               {
                 "id": "row-update-button",
@@ -1066,10 +1035,7 @@
                                       "name": "deptId",
                                       "label": "所属部门",
                                       "type": "tree-select",
-                                      "clearable": true,
-                                      "source": {
-                                        "url": "@query:NopAuthDept__findList/value:id,label:deptName,%0A%20children%20@TreeChildren(max:5)?filter_parentId=__null"
-                                      }
+                                      "clearable": true
                                     }
                                   ]
                                 },
@@ -1081,9 +1047,7 @@
                                     "name": "avatar",
                                     "label": "头像",
                                     "type": "input-file",
-                                    "accept": "image/*",
-                                    "receiver": "/f/upload?bizObjName=NopAuthUser&fieldName=avatar",
-                                    "useChunk": false
+                                    "accept": "image/*"
                                   }
                                 },
                                 {
@@ -1123,8 +1087,7 @@
                                       "label": "邮件",
                                       "type": "input-text",
                                       "clearable": true,
-                                      "maxLength": 100,
-                                      "format": "email"
+                                      "maxLength": 100
                                     },
                                     {
                                       "name": "phone",
@@ -1143,8 +1106,7 @@
                                     {
                                       "name": "expireAt",
                                       "label": "用户过期时间",
-                                      "type": "input-datetime",
-                                      "format": "YYYY-MM-DD HH:mm:ss"
+                                      "type": "input-datetime"
                                     },
                                     {
                                       "name": "changePwdAtLogin",
@@ -1191,8 +1153,7 @@
                                     {
                                       "name": "birthday",
                                       "label": "生日",
-                                      "type": "input-date",
-                                      "format": "YYYY-MM-DD"
+                                      "type": "input-date"
                                     },
                                     {
                                       "name": "workNo",
@@ -1223,7 +1184,6 @@
                                         "headerClassName": "erp-crud-header",
                                         "bodyClassName": "erp-crud-body p-none",
                                         "type": "crud",
-                                        "rowKey": "id",
                                         "selectionOwnership": "scope",
                                         "selectionStatePath": "$_picker.selection",
                                         "dataStatePath": "$_picker.rows",
@@ -1276,10 +1236,6 @@
                                       },
                                       "name": "positionId",
                                       "label": "职务",
-                                      "source": {
-                                        "valueField": "positionId",
-                                        "labelField": "name"
-                                      },
                                       "joinValues": false,
                                       "extractValue": true,
                                       "multiple": false
@@ -1409,11 +1365,7 @@
                             "name": "password",
                             "label": "密码",
                             "required": true,
-                            "hiddenFieldPolicy": {
-                              "clearValueWhenHidden": false
-                            },
-                            "type": "input-password",
-                            "showRevealToggle": true
+                            "type": "input-password"
                           }
                         }
                       ]

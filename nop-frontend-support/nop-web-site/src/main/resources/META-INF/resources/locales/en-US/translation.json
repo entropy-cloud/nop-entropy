@@ -81,10 +81,10 @@
     "bootstrapFailed": "Unable to restore your session."
   },
   "login": {
-    "heroTitle": "A polished admin shell for dashboards, CRUD, and extensible workflows.",
-    "heroDescription": "Built around React best practices, theme tokens, a dynamic menu model, and a reusable workspace layout.",
-    "cardDescription": "Use the demo account to enter the operations workspace.",
-    "demoHint": "Demo credentials: admin / 123456",
+    "heroTitle": "Mall Picks — great deals every day.",
+    "heroDescription": "Brand sales · Flash deals · Newcomer offers.",
+    "cardDescription": "Sign in to Mall Picks to start shopping.",
+    "demoHint": "",
     "feature": {
       "layout": {
         "title": "Adaptive layout",

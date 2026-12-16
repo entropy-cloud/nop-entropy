@@ -1,0 +1,1 @@
+{"version":3,"file":"text-locator.d.ts","sourceRoot":"","sources":["../src/text-locator.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,eAAe,EAAE,OAAO,EAAE,kBAAkB,EAAE,MAAM,YAAY,CAAC;AAG/E,KAAK,SAAS,GAAG,MAAM,QAAQ,CAAC;AAqEhC,wBAAgB,iBAAiB,CAC/B,MAAM,EAAE,SAAS,EACjB,IAAI,EAAE,MAAM,GAAG,MAAM,EACrB,OAAO,GAAE,kBAAuB,EAChC,MAAM,GAAE,MAAM,eAAe,GAAG,SAA2B,GAC1D,OAAO,CAOT"}
