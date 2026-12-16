@@ -63,6 +63,23 @@
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
             </plugin>
+            <!-- Cross-container scanner leak: RetryScannerImpl schedules on the shared
+                 nop-global-timer and reads scan-interval-ms at container start. Classes
+                 without the 1h guard (static block only covers TestRetryEngineImpl)
+                 create 5s scanners that survive their container and re-execute PENDING
+                 records of later classes in the same JVM (shared jdbc:h2:mem:test),
+                 inflating rpcInvoker counts nondeterministically. Pin the interval
+                 module-wide; scanner-specific tests drive scans directly and are
+                 unaffected. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <nop.retry.scanner.scan-interval-ms>3600000</nop.retry.scanner.scan-interval-ms>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>
