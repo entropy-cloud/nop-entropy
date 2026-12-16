@@ -298,7 +298,10 @@ public class ChatServiceImpl implements IChatService {
                             AtomicBoolean overflow = new AtomicBoolean();
                             publisher.offer(chunk, (sub, dropped) -> {
                                 overflow.set(true);
-                                return true; // 溢出项由 closeExceptionally 的错误终态承载，不静默降级
+                                // return false = drop the overflow item; returning true would
+                                // make offer retry/spin forever on a full buffer. The dropped
+                                // item is carried by the closeExceptionally error terminal below.
+                                return false;
                             });
                             if (overflow.get()) {
                                 upstream.cancel();

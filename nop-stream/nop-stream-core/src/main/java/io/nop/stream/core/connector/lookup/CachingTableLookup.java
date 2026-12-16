@@ -324,8 +324,15 @@ public class CachingTableLookup implements ITableLookup, AutoCloseable {
                     droppedDispatchCount.incrementAndGet();
                     warnDropThrottled(key, rex);
                 } catch (RuntimeException rex) {
+                    // must NOT rethrow: scanAndDispatch is the body of a
+                    // scheduleWithFixedDelay task — an escaping exception silently
+                    // cancels all future scan rounds (refresh stops forever). Log and
+                    // continue; the key stays aged and is re-dispatched by the next round.
                     inFlight.remove(key);
-                    throw rex;
+                    droppedDispatchCount.incrementAndGet();
+                    LOG.error("CachingTableLookup refresh dispatch failed for key {}; the key stays "
+                            + "aged and will be re-dispatched by a later scan round; dropped so far: {}",
+                            key, droppedDispatchCount.get(), rex);
                 }
             }
         }

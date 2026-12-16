@@ -101,7 +101,11 @@ public class DslToolImpl implements IDslTool {
     }
 
     private File resolveFile(String path) {
-        if (path.contains("..") || path.contains(":")) {
+        // Segment-wise ".." check: a substring contains("..") wrongly rejects
+        // legal file names like "my..data.xml"; per-segment equals("..") still
+        // blocks parent traversal (symlink escapes remain covered by the
+        // canonical containment check below).
+        if (containsParentSegment(path) || path.contains(":")) {
             throw new NopException(ERR_FILE_INVALID_PATH)
                     .param("path", path);
         }
@@ -109,7 +113,11 @@ public class DslToolImpl implements IDslTool {
         try {
             String resolvedCanonical = resolved.getCanonicalPath();
             String baseCanonical = baseDir.getCanonicalPath();
-            if (!resolvedCanonical.startsWith(baseCanonical)) {
+            // Containment with a trailing separator: a bare startsWith(base)
+            // would let a sibling directory whose name extends the base
+            // (e.g. base "/a/b" vs target "/a/bc") pass the fence.
+            if (!resolvedCanonical.equals(baseCanonical)
+                    && !resolvedCanonical.startsWith(baseCanonical + File.separator)) {
                 throw new NopException(ERR_FILE_INVALID_PATH)
                         .param("path", path);
             }
@@ -118,5 +126,14 @@ public class DslToolImpl implements IDslTool {
                     .param("path", path);
         }
         return resolved;
+    }
+
+    private static boolean containsParentSegment(String path) {
+        for (String segment : path.split("[/\\\\]")) {
+            if ("..".equals(segment)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

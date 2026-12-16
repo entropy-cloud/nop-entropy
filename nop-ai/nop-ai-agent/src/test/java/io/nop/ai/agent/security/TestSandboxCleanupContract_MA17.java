@@ -99,6 +99,28 @@ public class TestSandboxCleanupContract_MA17 {
     }
 
     /**
+     * Regression: drainStream must decode multi-byte UTF-8 sequences that
+     * straddle the internal 4096-byte read-chunk boundary without corruption
+     * (stateful CharsetDecoder; the old fixed-chunk new String(buf, ...) split
+     * sequences and produced replacement chars).
+     */
+    @Test
+    @Timeout(30)
+    void drainStreamDecodesChunkBoundaryUtf8WithoutCorruption() throws Exception {
+        // 3-byte char "中" x2000 = 6000 bytes: chunk boundary (4096) falls
+        // inside a multi-byte sequence.
+        String expected = "中".repeat(2000);
+        byte[] bytes = expected.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        java.io.InputStream in = new java.io.ByteArrayInputStream(bytes);
+        AtomicReference<StringBuilder> ref = new AtomicReference<>();
+
+        SandboxProcessCleanup.drainStream(in, 65536, ref);
+
+        assertEquals(expected, SandboxProcessCleanup.capturedToString(ref),
+                "multi-byte UTF-8 sequence split across read chunks must decode intact");
+    }
+
+    /**
      * NoOp success 路径孙进程持管道 E2E（3.1-C10-011 共享层形态）：{@code cmd &}
      * 孙进程持有 stdout 写端时 execute 必须有界返回、输出完整交付、reader 预算内
      * 终止（不泄漏线程）；settled reader ⇒ {@code outputIncomplete=false}。

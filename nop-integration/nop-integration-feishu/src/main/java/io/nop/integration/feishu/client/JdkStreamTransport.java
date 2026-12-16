@@ -27,7 +27,11 @@ class JdkStreamTransport implements IStreamTransport {
 
     static final Logger LOG = LoggerFactory.getLogger(JdkStreamTransport.class);
 
-    private final HttpClient httpClient;
+    /**
+     * 4.3-C1-011：close 置 null 后按需惰性重建（消除 stop→start 半启动死态——
+     * JDK HttpClient close 后不可复用，固定 final 字段会让重启路径必败）。
+     */
+    private volatile HttpClient httpClient;
     private volatile WebSocket webSocket;
     private volatile IStreamListener listener;
 
@@ -44,6 +48,23 @@ class JdkStreamTransport implements IStreamTransport {
 
     JdkStreamTransport() {
         this.httpClient = HttpClient.newHttpClient();
+    }
+
+    /**
+     * C1-011（plan 2560 裁定 M 同族）：close 后惰性重建自持 HttpClient——
+     * 支持 FeishuClient stop→start 重启路径（close 语义保持：已关闭实例即释放）。
+     */
+    private HttpClient client() {
+        HttpClient client = httpClient;
+        if (client == null) {
+            synchronized (this) {
+                if (httpClient == null)
+                    httpClient = client = HttpClient.newHttpClient();
+                else
+                    client = httpClient;
+            }
+        }
+        return client;
     }
 
     @Override
@@ -98,7 +119,7 @@ class JdkStreamTransport implements IStreamTransport {
             }
         };
         try {
-            this.webSocket = httpClient.newWebSocketBuilder()
+            this.webSocket = client().newWebSocketBuilder()
                     .connectTimeout(Duration.ofSeconds(15))
                     .buildAsync(uri, wsListener)
                     .join();
@@ -162,7 +183,7 @@ class JdkStreamTransport implements IStreamTransport {
                 }
             }
         };
-        return httpClient.newWebSocketBuilder()
+        return client().newWebSocketBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
                 .buildAsync(uri, wsListener)
                 .whenComplete((ws, err) -> {
@@ -209,11 +230,16 @@ class JdkStreamTransport implements IStreamTransport {
             this.webSocket = null;
         }
         // 4.3-MA-16+C6-025（plan 2560 裁定 I）：stop 收敛清单补 transport 自持 JDK
-        // HttpClient 的 close——此前 close 只关 WS，HttpClient selector 线程滞留
-        try {
-            this.httpClient.close();
-        } catch (Exception e) {
-            LOG.debug("feishu stream transport http client close ignored error", e);
+        // HttpClient 的 close——此前 close 只关 WS，HttpClient selector 线程滞留；
+        // C1-011：close 后置 null，下次 connect 经 client() 惰性重建（stop→start 可重启）
+        HttpClient client = this.httpClient;
+        this.httpClient = null;
+        if (client != null) {
+            try {
+                client.close();
+            } catch (Exception e) {
+                LOG.debug("feishu stream transport http client close ignored error", e);
+            }
         }
         this.listener = null;
     }

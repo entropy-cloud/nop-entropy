@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -73,6 +74,43 @@ public class TestLettucePubSubConcurrency {
     // ------------------------------------------------------------------
     // 红①：并发订阅管理压力（C10-022）
     // ------------------------------------------------------------------
+
+    /**
+     * 停机门回归钉：doStop 后迟到的 cancel/removeListener 不得经 getOrCreateLink 重建
+     * 一条永不关闭的连接（注册表清空后 link 必须保持 null 直到 start）。
+     */
+    @Test
+    public void testLateCancelAfterStopDoesNotRebuildLink() {
+        AtomicInteger linkCreations = new AtomicInteger();
+        LettucePubSubService svc = new LettucePubSubService(null) {
+            @Override
+            protected PubSubLink createLink() {
+                linkCreations.incrementAndGet();
+                return new RecordingPubSubLink();
+            }
+        };
+        svc.start();
+        IMessageSubscription sub = svc.subscribe("late-cancel-topic", (t, m, c) -> null,
+                new MessageSubscribeOptions());
+        svc.stop();
+        int creationsAfterStop = linkCreations.get();
+
+        // late cancel after stop must not rebuild a connection
+        sub.cancel();
+        assertEquals(creationsAfterStop, linkCreations.get(),
+                "late cancel after stop must not rebuild the pub/sub link");
+
+        // subscribe after stop is rejected (no silent dead subscription)
+        assertThrows(IllegalStateException.class,
+                () -> svc.subscribe("after-stop-topic", (t, m, c) -> null, new MessageSubscribeOptions()));
+
+        // restart rebuilds the link lazily on the next subscribe — exactly once more
+        svc.start();
+        svc.subscribe("after-restart-topic", (t, m, c) -> null, new MessageSubscribeOptions());
+        assertEquals(creationsAfterStop + 1, linkCreations.get(),
+                "restart must rebuild the link via getOrCreateLink");
+        svc.stop();
+    }
 
     @Test
     public void testConcurrentSubscribeCancelSuspendResume_NoOrphanNoLeak() throws Exception {

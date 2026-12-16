@@ -165,14 +165,15 @@ public class ShardAlgorithms {
             switch (stepUnit) {
                 case 'd':
                     return lower.plusDays((days / stepCount) * stepCount);
+                // M/y 分支与 shardNames() 枚举同源锚定（直接自 lower 递推）：
+                // 原自然月/年首日锚定在 lower 非首日时，路由落点不在枚举出的 DDL 分片全集内
                 case 'M': {
-                    long months = java.time.temporal.ChronoUnit.MONTHS.between(lower.withDayOfMonth(1),
-                            date.withDayOfMonth(1));
-                    return lower.withDayOfMonth(1).plusMonths((months / stepCount) * stepCount);
+                    long months = java.time.temporal.ChronoUnit.MONTHS.between(lower, date);
+                    return lower.plusMonths((months / stepCount) * stepCount);
                 }
                 case 'y': {
-                    long years = (long) date.getYear() - lower.getYear();
-                    return lower.withDayOfYear(1).plusYears((years / stepCount) * stepCount);
+                    long years = java.time.temporal.ChronoUnit.YEARS.between(lower, date);
+                    return lower.plusYears((years / stepCount) * stepCount);
                 }
                 default:
                     throw shardConfigInvalid("unsupported interval step unit: " + stepUnit);

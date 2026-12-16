@@ -275,8 +275,20 @@ public class IncrementalJobManager {
         // 裁定⑦：putIfAbsent fail-fast——同名重入显式拒绝并回收本次已建资源（禁静默顶替旧句柄）
         RunningChainJob previous = runningJobs.putIfAbsent(jobName, running);
         if (previous != null) {
+            // 裁定⑦冲突路径 + 裁定④五段式收口：先 cancel source（latch 生效，线程启动即退），
+            // 再启动线程并做有界 join + 超时 interrupt——否则 env.execute 链成为未注册孤儿写链
+            // （runningJobs 无句柄，stopAll 不可达，与类 javadoc 停止契约矛盾）
+            source.cancel();
             thread.start();
-            thread.interrupt();
+            try {
+                thread.join(chainStopJoinTimeoutMs);
+                if (thread.isAlive()) {
+                    thread.interrupt();
+                    thread.join(CHAIN_STOP_GRACE_JOIN_MS);
+                }
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
             throw new NopException(ERR_MIG_CHAIN_JOB_CONFLICT)
                     .param(ARG_JOB_ID, jobId)
                     .param(ARG_REASON, "duplicate incremental chain job name (querySpace identity"

@@ -272,11 +272,15 @@ public class KafkaTwoPhaseCommitSink<T> extends TwoPhaseCommitSinkFunction<T>
      * checkpoint interval). Package-visible for the module test's white-box assertion.
      */
     Map<String, Object> buildProducerProps() {
+        return buildProducerProps(transactionalId);
+    }
+
+    private Map<String, Object> buildProducerProps(String id) {
         Map<String, Object> props = new LinkedHashMap<>();
         props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
         props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class.getName());
-        props.put(ProducerConfig.TRANSACTIONAL_ID_CONFIG, transactionalId);
+        props.put(ProducerConfig.TRANSACTIONAL_ID_CONFIG, id);
         props.putAll(producerProps);
         // C8-006: the Kafka client types transaction.timeout.ms as a 32-bit INT — the
         // value must be handed over as an Integer or ConfigDef.parseType rejects the
@@ -285,11 +289,11 @@ public class KafkaTwoPhaseCommitSink<T> extends TwoPhaseCommitSinkFunction<T>
         // value must be handed over as an Integer or ConfigDef rejects the
         // whole producer config (Long fails "Expected value to be a 32-bit integer")
         props.put(ProducerConfig.TRANSACTION_TIMEOUT_CONFIG, (int) transactionTimeoutMs);
-        if (!transactionalId.equals(props.get(ProducerConfig.TRANSACTIONAL_ID_CONFIG))) {
+        if (!id.equals(props.get(ProducerConfig.TRANSACTIONAL_ID_CONFIG))) {
             throw new StreamException(ERR_STREAM_INVALID_ARG)
                     .param(ARG_ARG_NAME, "producerProps")
                     .param(ARG_DETAIL, "transactional.id must not be overridden in producerProps: the stable "
-                            + "identity " + transactionalId + " is what makes recovery fencing work");
+                            + "identity " + id + " is what makes recovery fencing work");
         }
         return props;
     }
@@ -456,10 +460,16 @@ public class KafkaTwoPhaseCommitSink<T> extends TwoPhaseCommitSinkFunction<T>
     /**
      * Pre-submit probe: exercises the transactional producer lifecycle (init/begin/abort)
      * without sending any record. Never leaves a committed transaction behind.
+     *
+     * <p>The probe producer uses a DEDICATED transactional.id ({@code <id>-probe}):
+     * reusing the sink's own identity would run {@code initTransactions()} on it and
+     * fence the live sink producer (every subsequent send would fail with
+     * ProducerFencedException). The probe identity is only ever touched here, so it
+     * cannot fence anything.
      */
     @Override
     public void checkConnection() throws Exception {
-        try (Producer<String, byte[]> probe = newProducer()) {
+        try (Producer<String, byte[]> probe = new KafkaProducer<>(buildProducerProps(transactionalId + "-probe"))) {
             probe.initTransactions();
             probe.beginTransaction();
             probe.abortTransaction();

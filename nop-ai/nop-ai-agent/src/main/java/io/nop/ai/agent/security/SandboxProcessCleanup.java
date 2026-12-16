@@ -151,6 +151,19 @@ final class SandboxProcessCleanup {
         StringBuilder captured = new StringBuilder(Math.min(maxBytes, 8192));
         byte[] buf = new byte[4096];
         boolean truncated = false;
+        // Stateful decoder: decoding fixed-size read chunks with
+        // new String(buf, ...) splits multi-byte UTF-8 sequences at chunk (or
+        // cap) boundaries and corrupts them. The decoder carries the pending
+        // partial sequence across chunks; end-of-input flushes the remainder.
+        java.nio.charset.CharsetDecoder decoder =
+                java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
+                        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE);
+        char[] chars = new char[4096];
+        // Leftover input the decoder could not consume (a partial multi-byte
+        // sequence at a chunk boundary) stays in the caller's ByteBuffer per
+        // CharsetDecoder contract — carry it into the next chunk.
+        java.nio.ByteBuffer pending = java.nio.ByteBuffer.allocate(4);
         try {
             int n;
             while ((n = in.read(buf)) != -1) {
@@ -159,16 +172,33 @@ final class SandboxProcessCleanup {
                     // does not block on a full pipe.
                     continue;
                 }
-                int remaining = maxBytes - captured.length();
-                if (remaining <= 0) {
-                    truncated = true;
-                    continue;
+                // A 4096-char output buffer can never overflow on <=4096
+                // input bytes (UTF-8 yields at most 1 char per byte), so a
+                // single decode call per chunk suffices. Append is capped at
+                // the byte budget (same char-count cap semantics as the
+                // pre-decoder implementation).
+                java.nio.ByteBuffer inBuf = java.nio.ByteBuffer.allocate(pending.remaining() + n);
+                inBuf.put(pending.flip());
+                pending.clear();
+                inBuf.put(buf, 0, n);
+                inBuf.flip();
+                java.nio.CharBuffer out = java.nio.CharBuffer.wrap(chars);
+                decoder.decode(inBuf, out, false);
+                appendCapped(captured, chars, out.position(), maxBytes);
+                if (inBuf.hasRemaining()) {
+                    pending.put(inBuf);
                 }
-                int take = Math.min(n, remaining);
-                captured.append(new String(buf, 0, take, StandardCharsets.UTF_8));
-                if (take < n) {
+                if (captured.length() >= maxBytes) {
                     truncated = true;
                 }
+            }
+            if (!truncated) {
+                // Flush any pending partial sequence at end-of-input.
+                java.nio.ByteBuffer inBuf = java.nio.ByteBuffer.allocate(pending.remaining());
+                inBuf.put(pending.flip()).flip();
+                java.nio.CharBuffer out = java.nio.CharBuffer.wrap(chars);
+                decoder.decode(inBuf, out, true);
+                appendCapped(captured, chars, out.position(), maxBytes);
             }
         } catch (IOException e) {
             // Stream closed unexpectedly (exit compensation / process death) —
@@ -178,6 +208,12 @@ final class SandboxProcessCleanup {
             capturedRef.set(new StringBuilder(captured));
             IoHelper.safeClose(in);
         }
+    }
+
+    private static void appendCapped(StringBuilder captured, char[] chars, int len, int maxBytes) {
+        int remaining = maxBytes - captured.length();
+        int take = Math.min(len, Math.max(remaining, 0));
+        captured.append(chars, 0, take);
     }
 
     static String capturedToString(AtomicReference<StringBuilder> ref) {

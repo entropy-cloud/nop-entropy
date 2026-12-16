@@ -73,7 +73,9 @@ public class JobLedgerCleaner {
     private int cleanupTaskLogs(long cutoff) {
         IOrmEntityDao<NopJobTaskLog> dao = (IOrmEntityDao<NopJobTaskLog>) daoProvider.daoFor(NopJobTaskLog.class);
         QueryBean query = new QueryBean();
-        query.addOrderField("logTime", true);
+        // asc (addOrderField's second arg is desc=true) — oldest first so the break
+        // below terminates at the retention boundary
+        query.addOrderField("logTime", false);
         query.setLimit(deleteBatchSize);
         int count = 0;
         for (NopJobTaskLog log : (List<NopJobTaskLog>) dao.findAllByQuery(query)) {
@@ -89,7 +91,7 @@ public class JobLedgerCleaner {
     private int cleanupTasks(long cutoff) {
         IOrmEntityDao<NopJobTask> dao = (IOrmEntityDao<NopJobTask>) daoProvider.daoFor(NopJobTask.class);
         QueryBean query = new QueryBean();
-        query.addOrderField("endTime", true);
+        query.addOrderField("endTime", false); // asc — oldest first
         query.setLimit(deleteBatchSize);
         int count = 0;
         for (NopJobTask task : (List<NopJobTask>) dao.findAllByQuery(query)) {
@@ -106,7 +108,7 @@ public class JobLedgerCleaner {
     private int cleanupFires(long cutoff) {
         IOrmEntityDao<NopJobFire> dao = (IOrmEntityDao<NopJobFire>) daoProvider.daoFor(NopJobFire.class);
         QueryBean query = new QueryBean();
-        query.addOrderField("endTime", true);
+        query.addOrderField("endTime", false); // asc — oldest first
         query.setLimit(deleteBatchSize);
         int count = 0;
         for (NopJobFire fire : (List<NopJobFire>) dao.findAllByQuery(query)) {

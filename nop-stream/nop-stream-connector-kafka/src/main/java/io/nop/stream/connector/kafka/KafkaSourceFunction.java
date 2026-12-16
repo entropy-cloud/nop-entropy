@@ -14,7 +14,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.Function;
 
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -123,8 +125,14 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
      */
     private volatile KafkaConsumer<String, byte[]> consumer;
 
-    /** Partition -> next offset to consume; String keys survive the JSON checkpoint round-trip. */
-    private volatile TreeMap<Integer, Long> restoredOffsets;
+    /**
+     * Partition -> next offset to consume; String keys survive the JSON checkpoint
+     * round-trip. ConcurrentSkipListMap: written by the run thread ({@code markConsumed})
+     * and traversed by the checkpoint thread ({@code snapshotState}) — a TreeMap would
+     * be a torn/CME-prone snapshot. Sorted: {@code snapshotState} builds the JSON-safe
+     * map in partition order for deterministic checkpoint payloads.
+     */
+    private volatile NavigableMap<Integer, Long> restoredOffsets;
 
     public KafkaSourceFunction(String bootstrapServers, String topic, Function<byte[], T> valueDeserializer) {
         this(bootstrapServers, topic, null, valueDeserializer, START_EARLIEST, 1, 0);
@@ -287,7 +295,7 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
             List<TopicPartition> shard = shardOf(partitions);
             consumer.assign(shard);
 
-            TreeMap<Integer, Long> offsets = restoredOffsets;
+            NavigableMap<Integer, Long> offsets = restoredOffsets;
             if (offsets != null) {
                 seekRestored(consumer, shard, offsets);
             } else if (START_EARLIEST.equals(startFrom)) {
@@ -344,12 +352,13 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
 
     @Override
     public void truncateForDrain() {
+        // must not resurrect a cancelled source: drain only stops after the in-flight
+        // batch, it never re-arms the run loop (this.running stays owned by run()/cancel())
         this.drainRequested = true;
-        this.running = true;
     }
 
     private void seekRestored(KafkaConsumer<String, byte[]> consumer, List<TopicPartition> shard,
-                              TreeMap<Integer, Long> offsets) {
+                              NavigableMap<Integer, Long> offsets) {
         for (TopicPartition tp : shard) {
             Long offset = offsets.get(tp.partition());
             if (offset != null) {
@@ -368,7 +377,7 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
 
     private void markConsumed(int partition, long offset) {
         if (restoredOffsets == null) {
-            restoredOffsets = new TreeMap<>();
+            restoredOffsets = new ConcurrentSkipListMap<>();
         }
         restoredOffsets.put(partition, offset + 1L);
     }
@@ -397,7 +406,8 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
     public OperatorSnapshotResult snapshotState(long checkpointId) {
         OperatorSnapshotResult result = new OperatorSnapshotResult();
         result.setCheckpointId(checkpointId);
-        TreeMap<Integer, Long> offsets = restoredOffsets == null ? new TreeMap<>() : restoredOffsets;
+        NavigableMap<Integer, Long> offsets = restoredOffsets == null
+                ? Collections.emptyNavigableMap() : restoredOffsets;
         Map<String, Long> jsonSafe = new TreeMap<>();
         for (Map.Entry<Integer, Long> e : offsets.entrySet()) {
             jsonSafe.put(String.valueOf(e.getKey()), e.getValue());
@@ -419,7 +429,7 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
                     .param(ARG_DETAIL, "checkpointed state under key " + KAFKA_OFFSETS_KEY
                             + " is not a map, got: " + (raw == null ? "null" : raw.getClass().getName()));
         }
-        TreeMap<Integer, Long> offsets = new TreeMap<>();
+        NavigableMap<Integer, Long> offsets = new ConcurrentSkipListMap<>();
         for (Map.Entry<?, ?> e : ((Map<Object, Object>) raw).entrySet()) {
             offsets.put(Integer.parseInt(String.valueOf(e.getKey())),
                     ((Number) e.getValue()).longValue());
@@ -445,7 +455,7 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
 
     /** Test/ops visibility: the currently consumed position (partition -> next offset). */
     public Map<Integer, Long> currentOffsets() {
-        TreeMap<Integer, Long> offsets = restoredOffsets;
+        NavigableMap<Integer, Long> offsets = restoredOffsets;
         return offsets == null ? Collections.emptyMap() : new TreeMap<>(offsets);
     }
 
@@ -462,7 +472,7 @@ public class KafkaSourceFunction<T> implements SubtaskShardedSourceFunction<T>,
     }
 
     /** Test hook: seed the restored position as if initializeState had run. */
-    void restoreForTest(TreeMap<Integer, Long> offsets) {
+    void restoreForTest(NavigableMap<Integer, Long> offsets) {
         this.restoredOffsets = offsets;
     }
 

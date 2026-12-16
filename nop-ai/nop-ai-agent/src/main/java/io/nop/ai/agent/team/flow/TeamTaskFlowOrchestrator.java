@@ -462,20 +462,31 @@ public class TeamTaskFlowOrchestrator {
             ownedSpawnExecutor.shutdown();
             try {
                 if (!ownedSpawnExecutor.awaitTermination(2, TimeUnit.SECONDS)) {
-                    ownedSpawnExecutor.shutdownNow();
+                    // Timeout path: the shutdownNow return value IS the
+                    // never-started queue — record it here. A second
+                    // shutdownNow() would return an empty list, making the
+                    // discard observation structurally unreachable (rule 24).
+                    java.util.List<Runnable> neverRan = ownedSpawnExecutor.shutdownNow();
+                    recordSpawnDrainDiscard(neverRan);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                ownedSpawnExecutor.shutdownNow();
-            }
-            java.util.List<Runnable> neverRan = ownedSpawnExecutor.shutdownNow();
-            if (!neverRan.isEmpty()) {
-                SPAWN_DRAIN_DISCARD_COUNT.addAndGet(neverRan.size());
-                LOG.warn("nop.ai.agent.spawn-drain-discard: {} queued spawn task(s) discarded at "
-                        + "orchestrator close (bounded drain exhausted; dispatch futures settle "
-                        + "through the drain point — never a silent discard)", neverRan.size());
+                recordSpawnDrainDiscard(ownedSpawnExecutor.shutdownNow());
             }
             ownedSpawnExecutor = null;
+        }
+    }
+
+    /**
+     * Plan 2519 (裁定④): record never-started queued runnables discarded at
+     * close — WARN + counter, never a silent discard (rule 24).
+     */
+    private static void recordSpawnDrainDiscard(java.util.List<Runnable> neverRan) {
+        if (neverRan != null && !neverRan.isEmpty()) {
+            SPAWN_DRAIN_DISCARD_COUNT.addAndGet(neverRan.size());
+            LOG.warn("nop.ai.agent.spawn-drain-discard: {} queued spawn task(s) discarded at "
+                    + "orchestrator close (bounded drain exhausted; dispatch futures settle "
+                    + "through the drain point — never a silent discard)", neverRan.size());
         }
     }
 
@@ -620,7 +631,6 @@ public class TeamTaskFlowOrchestrator {
         // on structural fast-failures (null teamId / no tasks / unknown team
         // / cyclic blockedBy), identical to the pre-241 execute().
         BuiltGraph built = buildGraphForExecution(teamId);
-        this.currentRun = built;
 
         ITaskRuntime taskRt = taskFlowManager.newTaskRuntime(built.task, false, null);
 
@@ -706,7 +716,7 @@ public class TeamTaskFlowOrchestrator {
                         // the spawn steps at dispatch time) and cancelSession
                         // each member (forced). Single-member failure never
                         // interrupts the sweep (per-member explicit record).
-                        cancelFlowMemberSessions(teamId);
+                        cancelFlowMemberSessions(built, teamId);
                         LOG.warn("TeamTaskFlowOrchestrator: team flow exceeded overall deadline of {}ms "
                                         + "(maxDepth={}, memberExecTimeoutMs={}) for teamId={} — underlying "
                                         + "graph cancelled, reporting honest failure",
@@ -730,8 +740,7 @@ public class TeamTaskFlowOrchestrator {
      * the sweep (rule 24); a benign already-terminal outcome (evicted/terminal
      * session) is skipped silently (the engine returns a completed future).
      */
-    private void cancelFlowMemberSessions(String teamId) {
-        BuiltGraph run = currentRun;
+    private void cancelFlowMemberSessions(BuiltGraph run, String teamId) {
         if (run == null) {
             return;
         }
@@ -748,12 +757,6 @@ public class TeamTaskFlowOrchestrator {
         }
     }
 
-    /**
-     * Plan 2519 (裁定⑤): the in-flight run's graph holder — set at
-     * executeAsync entry so the deadline branch can reach the run's recorder
-     * (per-flow member-session registry owner = orchestrator, built stage).
-     */
-    private volatile BuiltGraph currentRun;
 
     /**
      * Shared graph-build path used by both {@link #execute(String)} (via

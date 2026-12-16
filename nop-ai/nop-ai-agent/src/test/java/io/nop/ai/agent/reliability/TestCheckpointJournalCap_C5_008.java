@@ -120,6 +120,31 @@ public class TestCheckpointJournalCap_C5_008 {
     }
 
     /**
+     * Regression (concurrency-audit fix): the byte-cap rotation must be a
+     * bounded truncation — the loop re-estimates bytes per removed entry and
+     * always retains the newest checkpoint. Defect state (fixed stale
+     * Files.size probe inside the while loop: the file only shrinks after
+     * rewriteJournal, so the condition never turns false): the loop drains
+     * the ENTIRE checkpoint list — even the latest entry — violating the
+     * "latest checkpoints restorable" contract. RED carrier: rotation drains
+     * the single-entry list → getCheckpoint("wm-0") returns null.
+     */
+    @Test
+    void byteOverCapNeverDrainsLatestCheckpoint() {
+        Path root = tempDir.resolve("byte-keep-latest");
+        FileBackedCheckpointManager mgr = new FileBackedCheckpointManager(root, 1000);
+        mgr.setJournalMaxBytes(256);
+
+        // One fat entry, already over the byte cap by itself.
+        mgr.saveCheckpoint(cp("sess", "wm-0", 0, "x".repeat(2000)));
+
+        assertNotNull(mgr.getCheckpoint("wm-0"),
+                "a byte over-cap must never drain the latest (only) checkpoint "
+                        + "— bounded truncation keeps at least the newest entry");
+        assertEquals("wm-0", mgr.getLatestCheckpoint("sess").getWatermark());
+    }
+
+    /**
      * Compaction-completed session eviction (裁定⑥ 增量面 — NOT the pre-existing
      * remove()): entries BEFORE the latest COMPACTION baseline are evicted
      * session-level; the baseline and everything after stays resolvable.

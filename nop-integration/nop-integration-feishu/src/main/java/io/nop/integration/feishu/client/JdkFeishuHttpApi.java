@@ -25,13 +25,32 @@ class JdkFeishuHttpApi implements IFeishuHttpApi {
 
     static final String DEFAULT_BASE_URL = "https://open.feishu.cn";
 
-    private final HttpClient httpClient;
+    /**
+     * 4.3-C1-011：close 置 null 后按需惰性重建（消除 stop→start 半启动死态——
+     * JDK HttpClient close 后不可复用，固定 final 字段会让重启路径必败）。
+     */
+    private volatile HttpClient httpClient;
     private String baseUrl = DEFAULT_BASE_URL;
 
     JdkFeishuHttpApi() {
-        this.httpClient = HttpClient.newBuilder()
+        this.httpClient = buildClient();
+    }
+
+    private static HttpClient buildClient() {
+        return HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
                 .build();
+    }
+
+    /**
+     * C1-011（plan 2560 裁定 M 同族）：close 后惰性重建自持 HttpClient——
+     * 支持 FeishuClient stop→start 重启路径（close 语义保持：已关闭实例即释放）。
+     */
+    private synchronized HttpClient client() {
+        HttpClient client = httpClient;
+        if (client == null)
+            httpClient = client = buildClient();
+        return client;
     }
 
     void setBaseUrl(String baseUrl) {
@@ -41,7 +60,10 @@ class JdkFeishuHttpApi implements IFeishuHttpApi {
     /** 4.3-MA-16+C6-025（plan 2560 裁定 I）：stop 收敛——释放自持 JDK HttpClient。 */
     @Override
     public void close() {
-        httpClient.close();
+        HttpClient client = this.httpClient;
+        this.httpClient = null;
+        if (client != null)
+            client.close();
     }
 
     @Override
@@ -123,7 +145,7 @@ class JdkFeishuHttpApi implements IFeishuHttpApi {
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
         try {
-            HttpResponse<String> resp = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> resp = client().send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() / 100 != 2) {
                 throw new NopFeishuException("Feishu API " + url + " returned status " + resp.statusCode() + ": " + resp.body());
             }
@@ -144,7 +166,7 @@ class JdkFeishuHttpApi implements IFeishuHttpApi {
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
         try {
-            HttpResponse<String> resp = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> resp = client().send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() / 100 != 2) {
                 throw new NopFeishuException("Feishu API " + url + " returned status " + resp.statusCode() + ": " + resp.body());
             }
@@ -164,7 +186,7 @@ class JdkFeishuHttpApi implements IFeishuHttpApi {
                 .GET()
                 .build();
         try {
-            HttpResponse<String> resp = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> resp = client().send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() / 100 != 2) {
                 throw new NopFeishuException("Feishu API " + url + " returned status " + resp.statusCode() + ": " + resp.body());
             }

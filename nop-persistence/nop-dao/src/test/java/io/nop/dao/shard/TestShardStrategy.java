@@ -162,6 +162,29 @@ public class TestShardStrategy extends BaseTestCase {
     }
 
     @Test
+    public void testIntervalSelectShardAnchorsToEnumeration() {
+        // 回归钉：lower 非自然月/年首日时，selectShard 锚点必须与 shardNames() 枚举同源
+        //（自 lower 递推），路由落点必须落在 DDL 分片全集内（原自然月首日锚定会路由到
+        // 不存在的分片名，如 20260101/20260201）
+        ShardStrategy month = strategy("interval",
+                ",\"interval-step\":\"1M\",\"datetime-lower\":\"2026-01-15\",\"datetime-upper\":\"2026-03-20\"");
+        assertEquals(Arrays.asList("20260115", "20260215", "20260315"), month.shardNames());
+        assertEquals("20260115", month.selectShard("sid", LocalDate.parse("2026-01-15")).getShardName());
+        assertEquals("20260115", month.selectShard("sid", LocalDate.parse("2026-02-14")).getShardName());
+        assertEquals("20260215", month.selectShard("sid", LocalDate.parse("2026-02-15")).getShardName());
+        assertEquals("20260315", month.selectShard("sid", LocalDate.parse("2026-03-20")).getShardName());
+
+        ShardStrategy year = strategy("interval",
+                ",\"interval-step\":\"1y\",\"datetime-lower\":\"2025-03-15\",\"datetime-upper\":\"2027-06-01\"");
+        assertEquals(Arrays.asList("20250315", "20260315", "20270315"), year.shardNames());
+        assertEquals("20250315", year.selectShard("sid", LocalDate.parse("2025-03-15")).getShardName());
+        assertEquals("20250315", year.selectShard("sid", LocalDate.parse("2026-03-14")).getShardName());
+        assertEquals("20260315", year.selectShard("sid", LocalDate.parse("2026-03-15")).getShardName());
+        assertEquals("20260315", year.selectShard("sid", LocalDate.parse("2027-01-01")).getShardName());
+        assertEquals("20270315", year.selectShard("sid", LocalDate.parse("2027-06-01")).getShardName());
+    }
+
+    @Test
     public void testIntervalRequiresLower() {
         assertConfigError(() -> strategy("interval", ",\"interval-step\":\"1d\""));
         assertConfigError(() -> strategy("interval", ",\"datetime-lower\":\"not-a-date\""));

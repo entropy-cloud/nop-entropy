@@ -323,25 +323,15 @@ public class FileBackedCheckpointManager implements ICheckpointManager {
         }
         synchronized (rotateLock) {
             boolean truncated = false;
+            long estimatedBytes;
             try {
-                while (list.size() > journalMaxEntries
-                        || (Files.exists(journalFile)
-                            && Files.size(journalFile) > journalMaxBytes)) {
-                    Checkpoint oldest;
-                    synchronized (list) {
-                        if (list.isEmpty()) {
-                            break;
-                        }
-                        oldest = list.remove(0);
-                    }
-                    byWatermark.remove(oldest.getWatermark());
-                    truncated = true;
-                }
+                estimatedBytes = Files.exists(journalFile) ? Files.size(journalFile) : 0L;
             } catch (IOException ioEx) {
                 LOG.warn("nop.ai.agent.checkpoint-journal-rotate: size probe failed during rotation "
                         + "check: sessionId={}", sessionId, ioEx);
                 return;
             }
+<<<<<<< HEAD
             if (truncated) {
                 // Plan 2584 Phase 1 (audit nop-ai Major 3): the rewrite lives in
                 // CheckpointJournalWriter and takes the SAME ioLock as append —
@@ -353,6 +343,38 @@ public class FileBackedCheckpointManager implements ICheckpointManager {
                 LOG.info("nop.ai.agent.checkpoint-journal-rotate: journal rotated (ring-truncated "
                         + "oldest; cap entries={}, bytes={}): sessionId={}",
                         journalMaxEntries, journalMaxBytes, sessionId);
+=======
+            try {
+                // Byte-over-budget truncation must be bounded: the journal file
+                // size only changes after rewriteJournal (below), so a naive
+                // `while (Files.size(...) > maxBytes)` loop would never see the
+                // cap satisfied and would drain the whole checkpoint list.
+                // Instead, subtract each removed entry's serialized size from an
+                // in-loop byte estimate, and always keep the newest entry
+                // (recovery degrades to "latest checkpoint restorable" — the
+                // full-loss contract break is impossible).
+                while (list.size() > 1
+                        && (list.size() > journalMaxEntries
+                            || estimatedBytes > journalMaxBytes)) {
+                    Checkpoint oldest;
+                    synchronized (list) {
+                        if (list.size() <= 1) {
+                            break;
+                        }
+                        oldest = list.remove(0);
+                    }
+                    byWatermark.remove(oldest.getWatermark());
+                    estimatedBytes -= estimatedSectionBytes(oldest);
+                    truncated = true;
+                }
+            } finally {
+                if (truncated) {
+                    rewriteJournal(journalFile, sessionId, list);
+                    LOG.info("nop.ai.agent.checkpoint-journal-rotate: journal rotated (ring-truncated "
+                            + "oldest; cap entries={}, bytes={}; newest entry always retained): sessionId={}",
+                            journalMaxEntries, journalMaxBytes, sessionId);
+                }
+>>>>>>> e213941c25 (fix(merge-review): R1 全量分片审查（13 独立子代理，0B/14M/40+minor）→ 4 聚类修复子代理 14 项 Major 全部核实为真实缺陷并修复 + R2 共识轮复审 16 项全 PASS（agent_dd9f0f58）——Kafka restoredOffsets ConcurrentSkipListMap+drain 不复活 running+probe 独立 transactionalId/CachingTableLookup 调度环容错/AbstractTransaction COMMITTING 卡死修复+rollback 语义码/WfEngine and-join reject 二次门/ShardAlgorithms interval 锚定同源/CheckpointJournal 字节超限排空修复/TeamTaskFlowOrchestrator drain 观测+currentRun per-run 化/DslToolImpl 路径围栏两面/SandboxProcessCleanup CharsetDecoder 跨 chunk/JobLedgerCleaner 排序 asc/IncrementalJobManager 冲突五段式收口/LettucePubSub stopped 门/GraphQLSubscriptionManager null NPE/ChatServiceImpl offer 自旋/Feishu client 惰性重建；新增回归钉 8+（含 修复前红 推演留证）；受影响模块逐模块全绿)
             }
         }
     }
@@ -360,6 +382,39 @@ public class FileBackedCheckpointManager implements ICheckpointManager {
     private static final org.slf4j.Logger LOG =
             org.slf4j.LoggerFactory.getLogger(FileBackedCheckpointManager.class);
 
+<<<<<<< HEAD
+=======
+    /**
+     * Approximate journal-file bytes occupied by one checkpoint (its
+     * serialized section; the fixed header is negligible and only makes the
+     * estimate conservative). Used to shrink the byte budget in-loop during
+     * rotation instead of re-probing the not-yet-rewritten file.
+     */
+    private static int estimatedSectionBytes(Checkpoint cp) {
+        return CheckpointJournalWriter.serializeSection(cp).length();
+    }
+
+    /** Rewrite the journal file with only the retained checkpoints. */
+    private void rewriteJournal(Path journalFile, String sessionId, List<Checkpoint> retained) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            sb.append("# Checkpoint Journal - ").append(sessionId).append("\n\n");
+            synchronized (retained) {
+                for (Checkpoint cp : retained) {
+                    sb.append(CheckpointJournalWriter.serializeSection(cp));
+                }
+            }
+            Files.writeString(journalFile, sb.toString());
+        } catch (IOException e) {
+            // Rotation is a retention measure — a failed rewrite must not
+            // break the checkpoint write path. The file keeps its old content
+            // (superset); the in-memory truncation already bounded the heap.
+            LOG.warn("nop.ai.agent.checkpoint-journal-rotate: journal rewrite failed "
+                    + "(in-memory truncation retained): sessionId={}", sessionId, e);
+        }
+    }
+
+>>>>>>> e213941c25 (fix(merge-review): R1 全量分片审查（13 独立子代理，0B/14M/40+minor）→ 4 聚类修复子代理 14 项 Major 全部核实为真实缺陷并修复 + R2 共识轮复审 16 项全 PASS（agent_dd9f0f58）——Kafka restoredOffsets ConcurrentSkipListMap+drain 不复活 running+probe 独立 transactionalId/CachingTableLookup 调度环容错/AbstractTransaction COMMITTING 卡死修复+rollback 语义码/WfEngine and-join reject 二次门/ShardAlgorithms interval 锚定同源/CheckpointJournal 字节超限排空修复/TeamTaskFlowOrchestrator drain 观测+currentRun per-run 化/DslToolImpl 路径围栏两面/SandboxProcessCleanup CharsetDecoder 跨 chunk/JobLedgerCleaner 排序 asc/IncrementalJobManager 冲突五段式收口/LettucePubSub stopped 门/GraphQLSubscriptionManager null NPE/ChatServiceImpl offer 自旋/Feishu client 惰性重建；新增回归钉 8+（含 修复前红 推演留证）；受影响模块逐模块全绿)
     /**
      * Plan 2519 (裁定⑥ 增量面): compaction-completed session eviction — for a
      * session that completed compaction but is NOT yet terminal, the

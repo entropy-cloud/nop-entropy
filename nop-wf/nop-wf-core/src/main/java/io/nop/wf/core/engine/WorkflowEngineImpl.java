@@ -1416,7 +1416,10 @@ public class WorkflowEngineImpl extends WfActorAssignSupport implements IWorkflo
             // 第二到达者的 source 已执行一次但迁移被终检拒绝，ERR_WF_NOT_ALLOW_ACTION_IN_CURRENT_STEP_STATUS 兜底复用。
             withWfLock(step.getWorkflow(), () -> {
                 refreshSnapshotsUnderLock(step, true);
-                requireStepStatusForAction(step, actionModel, wfRt);
+                // reject/withdraw 已在 runXpl 前迁移状态/改变拓扑（如 and-join reject → WAITING），
+                // 迁移段跳过步骤状态维度复检，否则驳回已持久化后半途失败（残留半提交态）
+                requireStepStatusForAction(step, actionModel, wfRt,
+                        actionModel.isForReject() || actionModel.isForWithdraw());
 
                 doActionMigration(actionModel, step, wfRt);
                 return null;
@@ -1447,7 +1450,12 @@ public class WorkflowEngineImpl extends WfActorAssignSupport implements IWorkflo
      */
     private void requireStepStatusForAction(IWorkflowStepImplementor step, WfActionModel actionModel,
                                             WfRuntime wfRt) {
-        if (!isForStatus(step, actionModel)) {
+        requireStepStatusForAction(step, actionModel, wfRt, false);
+    }
+
+    private void requireStepStatusForAction(IWorkflowStepImplementor step, WfActionModel actionModel,
+                                            WfRuntime wfRt, boolean skipStepStatus) {
+        if (!isForStatus(step, actionModel, skipStepStatus)) {
             throw wfRt.newError(ERR_WF_NOT_ALLOW_ACTION_IN_CURRENT_STEP_STATUS)
                     .param(ARG_STEP_NAME, step.getStepName())
                     .param(ARG_STEP_ID, step.getStepId())
@@ -2017,6 +2025,10 @@ public class WorkflowEngineImpl extends WfActorAssignSupport implements IWorkflo
     }
 
     private boolean isForStatus(IWorkflowStepImplementor step, WfActionModel actionModel) {
+        return isForStatus(step, actionModel, false);
+    }
+
+    private boolean isForStatus(IWorkflowStepImplementor step, WfActionModel actionModel, boolean skipStepStatus) {
         // 如果流程被挂起，则暂停所有action的执行
         if (step.getWorkflow().isSuspended()) {
             LOG.info("nop.wf.workflow-is-suspended:wfName={},wfId={}", step.getWfName(), step.getWfId());
@@ -2028,6 +2040,11 @@ public class WorkflowEngineImpl extends WfActorAssignSupport implements IWorkflo
             if (!actionModel.isForFlowEnded())
                 return false;
         }
+
+        // reject/withdraw 迁移段复检跳过步骤状态维度（等待/活动/历史）：前置 doReject/doWithdraw
+        // 已迁移状态（如 and-join reject → WAITING），状态维度复检会误拒半途失败
+        if (skipStepStatus)
+            return true;
 
         // 分成三种情况：等待/活动/历史
         if (step.isActivated()) {

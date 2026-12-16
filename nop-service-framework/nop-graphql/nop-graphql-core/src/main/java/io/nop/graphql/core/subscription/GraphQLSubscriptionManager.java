@@ -216,9 +216,13 @@ public class GraphQLSubscriptionManager {
     protected void pushToClient(SubscriptionInfo subscription, String topic, Object message) {
         IWebSocketSession session = subscription.getSession();
         if (session == null || session.isClosed()) {
+<<<<<<< HEAD
             // A3（plan 2573，2026-11-14 独立评审）：session==null 分支不得进入
             // sendPumps.remove(null)——ConcurrentHashMap 的 null 键直接 NPE，沿消息分发线程上抛
             // 中断本 topic 后续推送；null 会话只需注销订阅
+=======
+            // CHM.remove(null) throws NPE — skip pump cleanup when session was never assigned
+>>>>>>> e213941c25 (fix(merge-review): R1 全量分片审查（13 独立子代理，0B/14M/40+minor）→ 4 聚类修复子代理 14 项 Major 全部核实为真实缺陷并修复 + R2 共识轮复审 16 项全 PASS（agent_dd9f0f58）——Kafka restoredOffsets ConcurrentSkipListMap+drain 不复活 running+probe 独立 transactionalId/CachingTableLookup 调度环容错/AbstractTransaction COMMITTING 卡死修复+rollback 语义码/WfEngine and-join reject 二次门/ShardAlgorithms interval 锚定同源/CheckpointJournal 字节超限排空修复/TeamTaskFlowOrchestrator drain 观测+currentRun per-run 化/DslToolImpl 路径围栏两面/SandboxProcessCleanup CharsetDecoder 跨 chunk/JobLedgerCleaner 排序 asc/IncrementalJobManager 冲突五段式收口/LettucePubSub stopped 门/GraphQLSubscriptionManager null NPE/ChatServiceImpl offer 自旋/Feishu client 惰性重建；新增回归钉 8+（含 修复前红 推演留证）；受影响模块逐模块全绿)
             if (session != null)
                 sendPumps.remove(session);
             unregisterSubscription(subscription.getOperationId());

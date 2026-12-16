@@ -119,7 +119,14 @@ public class LettucePubSubService extends LifeCycleSupport implements IMessageSe
         return new LettucePubSubLink(connectionProvider.createPubSubConnection());
     }
 
+    /**
+     * 返回共享 PubSubLink；服务已停（doStop 完成）时返回 null——迟到的 cancel/removeListener
+     * 不得重建一条永不关闭的连接（与 {@link #getOrCreateDeliveryExecutor()} 的 stopped 门同族）。
+     * 消费点必须判空。
+     */
     private PubSubLink getOrCreateLink() {
+        if (stopped)
+            return null;
         PubSubLink l = link;
         if (l == null) {
             synchronized (this) {
@@ -147,6 +154,8 @@ public class LettucePubSubService extends LifeCycleSupport implements IMessageSe
                                                        MessageSubscribeOptions options) {
         MessageOptionsValidator.validateSubscribe(CAPABILITIES, options, "lettuce", WARN_ONCE);
         PubSubLink l = getOrCreateLink();
+        if (l == null)
+            throw new IllegalStateException("lettuce pubsub service already stopped");
         SubscriptionEntry entry = subscriptions.get(topic);
         if (entry == null) {
             entry = new SubscriptionEntry(topic);
@@ -180,6 +189,9 @@ public class LettucePubSubService extends LifeCycleSupport implements IMessageSe
      */
     @Override
     protected void doStop() {
+        // 先置 stopped：与 link=null 同段生效，堵住停机窗口内迟到 cancel/removeListener
+        // 经 getOrCreateLink 重建一条永不关闭的连接（stopped 门在此后恒拒）
+        stopped = true;
         List<SubscriptionEntry> entries;
         PubSubLink l;
         synchronized (this) {
@@ -453,8 +465,11 @@ public class LettucePubSubService extends LifeCycleSupport implements IMessageSe
         void addListener(IMessageConsumer consumer) {
             listeners.put(consumer, Boolean.TRUE);
             if (listeners.size() == 1) {
-                // 锁内空判复查：并发 addListener×removeListener 交错下 size==1 门由监视器串行化
-                getOrCreateLink().addMessageListener(this);
+                // 锁内空判复查：并发 addListener×removeListener 交错下 size==1 门由监视器串行化；
+                // 服务已停（getOrCreateLink()==null）时不重建连接，迟到的挂载随停机消失
+                PubSubLink l = getOrCreateLink();
+                if (l != null)
+                    l.addMessageListener(this);
             }
         }
 
@@ -462,7 +477,10 @@ public class LettucePubSubService extends LifeCycleSupport implements IMessageSe
         void removeListener(IMessageConsumer consumer) {
             listeners.remove(consumer);
             if (listeners.isEmpty()) {
-                getOrCreateLink().removeMessageListener(this);
+                // 服务已停时不重建连接（doStop 已逐 topic 摘除 listener 并关闭 link）
+                PubSubLink l = getOrCreateLink();
+                if (l != null)
+                    l.removeMessageListener(this);
             }
         }
 
@@ -523,11 +541,13 @@ public class LettucePubSubService extends LifeCycleSupport implements IMessageSe
                 // 才退订一次（最后一个属主 cancel 触发；已注册条目被新订阅替换后不再重复退订）
                 if (entry.isEmpty() && subscriptions.remove(topic, entry)) {
                     PubSubLink l = getOrCreateLink();
-                    try {
-                        l.unsubscribe(topic);
-                    } catch (RuntimeException e) {
-                        // 退订失败不阻断注销（注册表=SSOT）；Redis 侧残留由停机对账/重连确认面收敛
-                        LOG.warn("nop.lettuce.pubsub.unsubscribe-failed:topic={}", topic, e);
+                    if (l != null) {
+                        try {
+                            l.unsubscribe(topic);
+                        } catch (RuntimeException e) {
+                            // 退订失败不阻断注销（注册表=SSOT）；Redis 侧残留由停机对账/重连确认面收敛
+                            LOG.warn("nop.lettuce.pubsub.unsubscribe-failed:topic={}", topic, e);
+                        }
                     }
                 }
             }

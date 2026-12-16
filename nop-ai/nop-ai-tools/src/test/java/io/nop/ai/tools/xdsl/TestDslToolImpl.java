@@ -43,4 +43,29 @@ public class TestDslToolImpl extends JunitBaseTestCase {
 
         assertThrows(Exception.class, () -> tool.loadDslFile("bad.xml", "xml"));
     }
+
+    // Regression: resolveFile path fence must not let a sibling directory
+    // whose name extends the base escape containment (bare startsWith), and
+    // must not reject legal file names containing ".." as a substring.
+    @Test
+    public void testSiblingDirectoryEscapeIsRejected() throws Exception {
+        File base = new File(tempDir, "base");
+        File sibling = new File(tempDir, "base-escape");
+        base.mkdirs();
+        sibling.mkdirs();
+        Files.write(new File(sibling, "secret.txt").toPath(), "x".getBytes(StandardCharsets.UTF_8));
+
+        DslToolImpl tool = DslToolImpl.createForDir(base);
+        assertThrows(Exception.class, () -> tool.getResource("../base-escape/secret.txt"));
+    }
+
+    @Test
+    public void testFileNameContainingDotDotIsAccepted() throws Exception {
+        DslToolImpl tool = DslToolImpl.createForDir(tempDir);
+        Files.write(new File(tempDir, "my..data.xml").toPath(),
+                "<orm/>".getBytes(StandardCharsets.UTF_8));
+
+        assertTrue(tool.getResource("my..data.xml").exists(),
+                "a legal file name containing '..' as a substring must not be rejected");
+    }
 }
