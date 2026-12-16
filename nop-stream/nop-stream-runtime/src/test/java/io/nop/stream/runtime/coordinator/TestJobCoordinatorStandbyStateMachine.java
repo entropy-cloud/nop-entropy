@@ -409,7 +409,11 @@ class TestJobCoordinatorStandbyStateMachine {
             }, 5000), "ACTIVE leader must be able to trigger checkpoints (activation settled)");
             PendingCheckpoint activePending = activeRef.get();
             assertNotNull(activePending, "ACTIVE leader must be able to trigger checkpoints");
-            assertNotNull(rpcA.getLastBarrier(), "ACTIVE leader must send the barrier");
+            // barrier 下发与 checkpoint 触发异步（assignment fan-out 线程）——满载下
+            // 断言可能早于投递，有界等待与上方激活窗口同一模式
+            assertTrue(io.nop.api.core.util.FutureHelper.waitUntil(
+                    () -> rpcA.getLastBarrier() != null, 5000),
+                    "ACTIVE leader must send the barrier (async delivery settled)");
             assertEquals(coordinator.getFencingEpoch(), rpcA.getLastFencingEpoch());
         } finally {
             coordinator.stop();
