@@ -1,12 +1,12 @@
 {
   "formatVersion": 1,
   "generator": "ai-dev/tools/check-test-time-waits.mjs --update",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-16",
   "totals": {
     "OTHER": 147,
     "POLL_LOOP": 185,
     "SIMULATED_WORK": 15,
-    "SLEEP_THEN_ASSERT": 93
+    "SLEEP_THEN_ASSERT": 89
   },
   "entries": {
     "nop-ai/nop-ai-agent/src/test/java/io/nop/ai/agent/engine/TestCancelDuringAssembly.java": {
@@ -104,9 +104,6 @@
     },
     "nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/failover/TestFailoverStreamWindowClock_C7_002.java": {
       "OTHER": 1
-    },
-    "nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/routing/TestSelectionAllowCallRecheck_C7_005.java": {
-      "SLEEP_THEN_ASSERT": 4
     },
     "nop-ai/nop-ai-shell/src/test/java/io/nop/ai/shell/executor/TestShellPipelineDeadlockFamily_C4_003.java": {
       "POLL_LOOP": 2
