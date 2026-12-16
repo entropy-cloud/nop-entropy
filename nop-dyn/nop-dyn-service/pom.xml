@@ -124,6 +124,19 @@
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
             </plugin>
+            <!-- Deterministic test order: the codegen tests regenerate entity models
+                 from metadata rows living in a shared in-mem DB with no per-class
+                 cleanup; the default filesystem order is nondeterministic and
+                 intermittently feeds TestDynCodeGenRelation a RoleEntity model
+                 missing the o2m collection field (undefined-field roleUsers).
+                 Alphabetical order runs green and reproducibly. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <runOrder>alphabetical</runOrder>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>
