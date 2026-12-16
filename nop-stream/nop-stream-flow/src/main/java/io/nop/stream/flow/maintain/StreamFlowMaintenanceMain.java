@@ -91,6 +91,6 @@ public final class StreamFlowMaintenanceMain {
                   sample file=<path> ...                  sample data probing
 
                 exit codes: 0 = passed, 1 = validation failed, 2 = usage error
-                (lint: 0 = no FAIL, 1 = FAIL present); see command help for details""";
+                  lint: 0 = no failed finding, 1 = failed finding, 2 = usage error; see command help for details""";
     }
 }
