@@ -202,6 +202,13 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <!-- Deterministic test order: this module's classes share the
+                         jdbc:h2:mem:test schema lifecycle; the default filesystem
+                         order is nondeterministic and intermittently leaves config
+                         tests (TestConfigProperties etc.) facing a DB whose
+                         NOP_SYS_SEQUENCE was dropped by another class's init.
+                         Alphabetical order runs green and reproducibly. -->
+                    <runOrder>alphabetical</runOrder>
                     <systemPropertyVariables>
                         <nop.ioc.auto-config.skip-pattern>nop-ai-gateway</nop.ioc.auto-config.skip-pattern>
                     </systemPropertyVariables>
