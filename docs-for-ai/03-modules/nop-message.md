@@ -52,7 +52,7 @@ beans.xml + `ioc:default="true"` 同 id 覆盖。例：切换到 Kafka：
 | TerminateConsume(reason) | 毒消息终结（不再重投） |
 | PartialCommit(k) | 批量前缀提交信号 |
 
-## concurrency 语义（WI28 / design 3.11）
+## concurrency 语义（design 3.11）
 
 | 后端 | concurrency 语义 | 多 JVM |
 | --- | --- | --- |
@@ -76,11 +76,11 @@ beans.xml + `ioc:default="true"` 同 id 覆盖。例：切换到 Kafka：
 - **毒事件两极同禁**：畸形事件/订阅者异常**不得炸流**（存活极性——异常逃逸进 `engine.run()` 即 CDC 流终态死亡、`isStarted` 撒谎），也**不得吞后静默推进 offset**（投递极性——事件对该订阅者永久丢失）。行为终裁 = **(a) 案四步**：跳过（不重抛进引擎线程）+ 计数 + 上报 + `ConsumeFailure` 派发（该事件 at-most-once，可见性保底）。裁定文本 = backend-semantics-design.md §3.3.3（D12，位于 ai-dev/design/nop-message/ 目录，按 docs-for-ai 边界规则不直接链接），本节为其使用知识投影。
 - **毒事件 endpoint**：wrapper 屏障（`handleDebeziumEvent`，convert 与 consumer 调用统一纳入）与 `dispatchEvent` 订阅者分发失败分支共用**同一 endpoint**（禁分叉）；观测面 = WARN 键 `nop.message.debezium.poison-event`（topic/location/attempt/total）+ 失败计数 `getPoisonEventCount()`；convert 阶段 attempt 固定 0（M-1 裁定），订阅者粒度 attempt 连续失败计数、成功清零。
 - **subscribe 失败回调重载**：`subscribe(action, failureHandler)` 接收 per-subscription 失败回调（毒事件第三通道）；`failureHandler=null` 为显式声明的两通道退化（WARN 键 `nop.message.debezium.poison-event.no-failure-handler` + 计数，不静默）；回调自身抛异常被守卫（`poison-event.failure-callback-throw` WARN），不反噬投递循环。
-- **订阅生命周期（MA-05 三面归一 + WI23 注销身份）**：注册移至引擎启动成功之后（启动失败无幽灵订阅残留——异常上抛且无条目留存）；subscribe/cancel/stop 复合操作统一在 source monitor 内；stop 之后 subscribe typed 拒绝（`ERR_DEBEZIUM_ENGINE_START_FAILED` 族，不复活引擎）。订阅表为 **Subscription 身份集**（`Set<Subscription>`）——同一 action 引用重复订阅 = 两条独立订阅，各自 cancel 各自生效，cancel 旧句柄不影响现任订阅（不回退到按 consumer 身份查找）。
+- **订阅生命周期（MA-05 三面归一 + 注销身份）**：注册移至引擎启动成功之后（启动失败无幽灵订阅残留——异常上抛且无条目留存）；subscribe/cancel/stop 复合操作统一在 source monitor 内；stop 之后 subscribe typed 拒绝（`ERR_DEBEZIUM_ENGINE_START_FAILED` 族，不复活引擎）。订阅表为 **Subscription 身份集**（`Set<Subscription>`）——同一 action 引用重复订阅 = 两条独立订阅，各自 cancel 各自生效，cancel 旧句柄不影响现任订阅（不回退到按 consumer 身份查找）。
 - **isStarted 诚实 + 终止可观测**：引擎终态死亡经实例级失败回调翻转 `started` 并可达注册的失败监听（静态 `FAILURE_LISTENERS` 连接器名单槽协议零触碰——实例回调不覆写宿主任务注册）；`isEngineTerminated()` / 停止契约「已终止」语义见 `03-modules/nop-stream-connectors.md`「Debezium 停止契约终止性」节。
 
 
-## Offset REGISTRY 生命周期契约（plan 2558 / 裁定 B，registry-lifecycle-contract.md 投影）
+## Offset REGISTRY 生命周期契约（裁定 B，registry-lifecycle-contract.md 投影）
 
 - **stop 配对释放单点**：`DebeziumEngineWrapper.stop()` finally 承担 REGISTRY 桶释放 + 失败监听器 remove-by-name 兜底（终止校验失败/closeFailure typed 抛出时亦释放）；`DebeziumMessageSource.stop()` 不释放（无双计）。
 - **条件移除 + 绑定代**：`clearConnector` 仅在无活绑定时移除——活绑定 typed 拒绝；桶 holder 携带绑定代与恢复声明窗（任一绑定 start 即封窗），窗外 `setOffsets` typed 拒绝（REPLACE 契约窗内维持）；孤儿写入/读取全数据路径 typed 拒绝（fresh generation 独立空桶，stale-resume 废除）。
@@ -88,7 +88,7 @@ beans.xml + `ioc:default="true"` 同 id 覆盖。例：切换到 Kafka：
 - **驻留可观测**：`residencySnapshot()` 驻留诊断指标。
 - **静态表纪律**：FAILURE_LISTENERS 类静态表必须有 stop 配对回收——注册 REPLACE 覆盖存活不同实例时 WARN 留痕；条件两参移除拒绝他者句柄。
 
-## 消费等待与生命周期窗口契约（plan 2558 / 裁定 A·D·H·I·K·L）
+## 消费等待与生命周期窗口契约（裁定 A·D·H·I·K·L）
 
 **consumeAwaitTimeoutMs（裁定 A）**：Kafka/Pulsar 消费等待点对 handler 返回的 future 有界等待（键 `KafkaConsumerConfig.consumeAwaitTimeoutMs` 缺省 60000、`PulsarConsumerConfig.consumeAwaitTimeoutMs` 缺省 30000，javadoc 对齐各后端 maxPollIntervalMs/ackTimeout 自洽指引）。等待对象须 `CompletableFuture`——非 CF 形态 typed `ERR_KAFKA/PULSAR_CONSUME_AWAIT_NOT_ASYNC`，不静默降级为无界等待。超时 = 专用分支（Kafka seek 重投 / Pulsar nack + WARN），**attempt=0 语义：不参与 maxConsumeAttempts/poison 预算**（挂死 handler 无限重投为显式接受的可观测面，DLQ 预算保留给真实 handler 失败）。
 
@@ -122,11 +122,11 @@ Pulsar：INIT_SEEK 系经 `SubscriptionInitialPosition`，ALWAYS_SEEK_TO_END/see
 
 `nop.err.message.kafka.*` / `nop.err.message.pulsar.*` / `nop.err.message.core.*`。
 
-## 指标（WI30）
+## 指标
 
 Micrometer 口径：`nop.message.{backend}.sent/consumed/failed` + `nop.message.{backend}.send.duration`。通过 `setMetricRegistry(MeterRegistry)` 注入（null = no-op）。
 
-## 真实 broker E2E（WI33）
+## 真实 broker E2E
 
 `KafkaBrokerE2ETest` / `PulsarBrokerE2ETest` 经 **Testcontainers 自起真实 broker**（`apache/kafka:4.3.1` KRaft + kafka-clients 4.3.1、`apachepulsar/pulsar:4.0.14` standalone + pulsar-client 4.0.14——Pulsar 跟随 4.0 LTS 补丁线，Kafka 跟随支持线最新），门控语义：
 

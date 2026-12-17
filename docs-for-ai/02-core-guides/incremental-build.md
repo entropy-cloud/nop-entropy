@@ -17,7 +17,7 @@
 ~/nop-ib/bin/ib-run model refresh
 ```
 
-它内部完成：health 预检（不可达时提示 `start.sh`）→ JSON 组装（参数直传，保留含空格/引号/反斜杠路径）→ 异步 `POST /v1/run wait=false` + **长轮询链** `GET /v1/job/{id}?waitMs=10000` 并在 stderr 实时输出排队/运行进度（10s 节流）→ 摘要输出 `exit=`/`fallback=`/`log:` 并透传构建退出码（`--json` 时 stdout 输出终态 JSON 快照正文）；失败时附带 stderr 尾部；队列满 429 时显式展示 `queueDepth`/`queueLimit` 与重试提示。客户端 deadline 默认取 `/v1/health` 下发的 `timeouts.jobStallTimeoutMillis`（旧服务回退内置 30min），`IB_RUN_TIMEOUT` 秒数可覆盖。实现为 **sh 薄包装 + shaded jar 内置 Java 客户端**（`io.nop.ib.ibrun.Main`，plan 2609）——无 python3/curl 依赖，需 PATH 上有 JDK 21+ 的 `java`。端口可用 `IB_PORT` 覆盖。脚本不随仓库分发（由 `package-ib.sh` 打包到 `~/nop-ib/bin/`），故优先使用它而非手拼 curl；等价的原始 HTTP 契约见下文命令面。
+它内部完成：health 预检（不可达时提示 `start.sh`）→ JSON 组装（参数直传，保留含空格/引号/反斜杠路径）→ 异步 `POST /v1/run wait=false` + **长轮询链** `GET /v1/job/{id}?waitMs=10000` 并在 stderr 实时输出排队/运行进度（10s 节流）→ 摘要输出 `exit=`/`fallback=`/`log:` 并透传构建退出码（`--json` 时 stdout 输出终态 JSON 快照正文）；失败时附带 stderr 尾部；队列满 429 时显式展示 `queueDepth`/`queueLimit` 与重试提示。客户端 deadline 默认取 `/v1/health` 下发的 `timeouts.jobStallTimeoutMillis`（旧服务回退内置 30min），`IB_RUN_TIMEOUT` 秒数可覆盖。实现为 **sh 薄包装 + shaded jar 内置 Java 客户端**（`io.nop.ib.ibrun.Main`）——无 python3/curl 依赖，需 PATH 上有 JDK 21+ 的 `java`。端口可用 `IB_PORT` 覆盖。脚本不随仓库分发（由 `package-ib.sh` 打包到 `~/nop-ib/bin/`），故优先使用它而非手拼 curl；等价的原始 HTTP 契约见下文命令面。
 
 `nop-tools/nop-ib/bin/ib` 不是调用方入口：CLI 子命令与服务共享同一套 Command 实现，`bin/ib serve` 仅用于启动服务本身；调用方（AI/脚本）一律走上面的 HTTP 接口，不要再直接执行 `ib check/test/compile/model refresh` 等——CLI 路径绕过服务队列与并发治理（无跨进程锁，`model refresh` 与服务并发时曾出现长时间静默阻塞），已于 2026-11-21 从使用面收敛移除。
 
@@ -37,7 +37,7 @@ curl -s -X POST http://127.0.0.1:8188/v1/run -d '{"projectDir":"<仓库根>","cm
 **上游依赖与产物缺失是自动处理的（与 mvn 心智一致）**：clean 状态（无任何 target 目录产物）下在仓根发起 `compile` / `test` / `check` 一条命令即可，无需按依赖序手工 bootstrap。ib 编译任何模块前校验其上游 classpath 产物目录存在且指纹新鲜，缺失/陈旧上游按依赖拓扑序自动先编译（单模块全源集；生成源/注解处理器模块自动委派真 Maven）；外部删除 target/classes 产物目录后重跑会判定 stale 并自动重建，测试缓存（cached-up-to-date）同样要求产物在磁盘上真实存在。
 
 **作业诊断契约（2026-11-21 收敛）**：
-- `GET /v1/job/{id}` **缺省 `waitMs=60s` 是长轮询**（plan 2588 裁定）：作业未终态时请求阻塞至状态变化或 60s；**只想要即时快照必须带 `?waitMs=0`**。非终态快照含 `phase`/`elapsedMs`（当前执行阶段，来自 ProgressRegistry）与 `logTail`（持久日志 `.nop-ib/jobs/{id}.log` 尾部 20 行）——长时间 Maven 子进程（refresh 的分块 dependency:list、maven-delegate 回退）不再是无信息的"假死"。
+- `GET /v1/job/{id}` **缺省 `waitMs=60s` 是长轮询**：作业未终态时请求阻塞至状态变化或 60s；**只想要即时快照必须带 `?waitMs=0`**。非终态快照含 `phase`/`elapsedMs`（当前执行阶段，来自 ProgressRegistry）与 `logTail`（持久日志 `.nop-ib/jobs/{id}.log` 尾部 20 行）——长时间 Maven 子进程（refresh 的分块 dependency:list、maven-delegate 回退）不再是无信息的"假死"。
 - Maven 4 特性注记：`help:evaluate -DforceStdout` 与其他 goal 同命令连跑时吞输出——`model refresh` 的 localRepository 解析必须独立成次调用（2026-11-21 实测裁定）。
 - 变更检测 hash 统一为 XXH64（`io.nop.ib.util.FastHash`，16 位 hex；旧 SHA-256 记录 64 位 hex，混存只触发一次性 staleness → refresh 重写）。指纹类 hash 不承载完整性语义，1/10 性能预算机器上 SHA-256 常数开销不可接受。
 - Maven 回退的 test 汇总以各模块 target 目录下的 surefire XML 报告为权威源：`-q` 会吞掉 console 的 `Tests run:` 行，console 解析为兜底（修复"回退跑完却报 run=0"）。

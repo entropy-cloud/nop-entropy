@@ -255,7 +255,7 @@ codegen 生成的 `_*.action-auth.xml` 会带一个测试用的 TOPM 根（id �
 
 ### 严格模式（fail-closed 收敛）
 
-平台的显式声明模型存在三处 fail-open 判定点（`GraphQLActionAuthChecker`）+ 一处同族点（`ObjMetaBasedValidator`），`require-auth-checker` / `strict-action-auth` 两个 opt-in 配置键（P1-2.6 修复族，plan 2378）对其逐点收敛。默认全部 `false`，默认部署行为零变化：
+平台的显式声明模型存在三处 fail-open 判定点（`GraphQLActionAuthChecker`）+ 一处同族点（`ObjMetaBasedValidator`），`require-auth-checker` / `strict-action-auth` 两个 opt-in 配置键（P1-2.6 修复族）对其逐点收敛。默认全部 `false`，默认部署行为零变化：
 
 | 判定点 | 默认行为（fail-open） | require-auth-checker=true | strict-action-auth=true |
 |--------|----------------------|--------------------------|------------------------|

@@ -53,31 +53,31 @@
 
 nop-wf 是独立工作流引擎，不依赖 nop-task。
 
-## 并发与扫描契约（plan 2514 R2-11）
+## 并发与扫描契约
 
 ### wf 实例条带锁（五站点判定-迁移原子化）
 
-同一 wf 实例的「组完成判定 → 组迁移 → 落盘」段经 **wfInstanceId 级进程内条带锁**（64 槽，`IWorkflowStore.withWfLock` 接口暴露、`DaoWorkflowStore` 实现）串行化，锁内经 store 重读兄弟步骤最新已提交状态（每请求 `WorkflowImpl` 步骤快照互不可见的竞态由此闭合）。覆盖五站点：组迁移、流程自动终结（checkEnd）、join 实例查建、用户 action（锁段收窄：`runXpl` 本体不持锁、执行前锁内状态双检 + 迁移段重取锁终检，状态已迁移即以 `ERR_WF_NOT_ALLOW_ACTION_IN_CURRENT_STEP_STATUS` 拒绝第二到达者）、子流结束回滚重放。**全局锁序不变式（plan 2585 Phase 1，子→父单向）**：跨 wf 条带锁嵌套仅允许「持子锁 → 取父锁」方向（子流程终结通知 `notifySubFlowEnd` 的父侧段；TO_END 内联 checkEnd 为合法残余），禁止「持父锁 → 取子锁」反向嵌套——`startSubFlow` 启动的新子流程 `wfId` 为 null，`withWfLock` 直通不取子锁，父→子嵌套结构性不存在。流程终结三段式：锁内预留终态（`reserveEndWorkflowLocked`，先落盘 ended 状态防双跑）→ 锁外执行用户 end 脚本与子流程通知（`endSubFlow` 同步触发父侧通知，取父锁时不持子锁）→ 锁外 AFTER_END 收尾；end 脚本慢执行不阻塞同 stripe 其他操作。**跨进程残留边界**：条带锁只覆盖单 JVM；多节点部署下跨请求互斥退化为 DB 乐观锁，多节点 + 关键审批流场景的幂等要求由应用层承接（DB 级 `SELECT FOR UPDATE` 为未启用的备选）。**实例线程封闭**：`WorkflowImpl`/`WorkflowStepImpl` 为每请求新建、不保证实例级线程安全，禁止跨请求/跨线程持有。
+同一 wf 实例的「组完成判定 → 组迁移 → 落盘」段经 **wfInstanceId 级进程内条带锁**（64 槽，`IWorkflowStore.withWfLock` 接口暴露、`DaoWorkflowStore` 实现）串行化，锁内经 store 重读兄弟步骤最新已提交状态（每请求 `WorkflowImpl` 步骤快照互不可见的竞态由此闭合）。覆盖五站点：组迁移、流程自动终结（checkEnd）、join 实例查建、用户 action（锁段收窄：`runXpl` 本体不持锁、执行前锁内状态双检 + 迁移段重取锁终检，状态已迁移即以 `ERR_WF_NOT_ALLOW_ACTION_IN_CURRENT_STEP_STATUS` 拒绝第二到达者）、子流结束回滚重放。**全局锁序不变式（子→父单向）**：跨 wf 条带锁嵌套仅允许「持子锁 → 取父锁」方向（子流程终结通知 `notifySubFlowEnd` 的父侧段；TO_END 内联 checkEnd 为合法残余），禁止「持父锁 → 取子锁」反向嵌套——`startSubFlow` 启动的新子流程 `wfId` 为 null，`withWfLock` 直通不取子锁，父→子嵌套结构性不存在。流程终结三段式：锁内预留终态（`reserveEndWorkflowLocked`，先落盘 ended 状态防双跑）→ 锁外执行用户 end 脚本与子流程通知（`endSubFlow` 同步触发父侧通知，取父锁时不持子锁）→ 锁外 AFTER_END 收尾；end 脚本慢执行不阻塞同 stripe 其他操作。**跨进程残留边界**：条带锁只覆盖单 JVM；多节点部署下跨请求互斥退化为 DB 乐观锁，多节点 + 关键审批流场景的幂等要求由应用层承接（DB 级 `SELECT FOR UPDATE` 为未启用的备选）。**实例线程封闭**：`WorkflowImpl`/`WorkflowStepImpl` 为每请求新建、不保证实例级线程安全，禁止跨请求/跨线程持有。
 
 ### WfTaskScanner fencing（R12 族平台语义权威）
 
-due/remind 扫描以 **DB 条件 UPDATE 抢占**为事前 fencing：`NopWfStepInstance` 新增 `scanHolderId`（`nodeId:UUID`）+ `scanLeaseTime` 两列（ORM 源模型 + 迁移脚本 `nop-wf/deploy/sql/postgresql/2026-10-add-wf-step-scan-fencing.sql`；两列只经直发 UPDATE 读写，不经实体逐字段落盘）。抢占 `rowsAffected==1` 即单飞赢家，==0 以 skip INFO 跳过；租约键 `nop.wf.scheduler.scan-lease-ms`（缺省 120000，崩溃节点到期后他节点可重入）；`remindCount` 为 DB 原子自增（不再读-改-写）。引擎 `ERR_WF_NOT_ALLOW_ACTION_IN_CURRENT_STEP_STATUS` status 守卫保留为事中兜底，两层并存。nop-job `LocalJobScheduler` 无集群锁的部署形态下，fencing 使多节点 cron 重叠无害化（不引入 nop-cluster 依赖）。**本节为 R12 族平台 fencing 语义的权威声明；后续批（如 1.7 RUNNING 死区）引用对齐，不重建第二套 fencing。**设计裁定权威为 AI 开发记录区 concurrency 设计集设计文档 wf-task-scanner-fencing-and-task-wf-concurrency（plan 2514，按边界规则此处不直接链接，以该设计文档为准）。
+due/remind 扫描以 **DB 条件 UPDATE 抢占**为事前 fencing：`NopWfStepInstance` 新增 `scanHolderId`（`nodeId:UUID`）+ `scanLeaseTime` 两列（ORM 源模型 + 迁移脚本 `nop-wf/deploy/sql/postgresql/2026-10-add-wf-step-scan-fencing.sql`；两列只经直发 UPDATE 读写，不经实体逐字段落盘）。抢占 `rowsAffected==1` 即单飞赢家，==0 以 skip INFO 跳过；租约键 `nop.wf.scheduler.scan-lease-ms`（缺省 120000，崩溃节点到期后他节点可重入）；`remindCount` 为 DB 原子自增（不再读-改-写）。引擎 `ERR_WF_NOT_ALLOW_ACTION_IN_CURRENT_STEP_STATUS` status 守卫保留为事中兜底，两层并存。nop-job `LocalJobScheduler` 无集群锁的部署形态下，fencing 使多节点 cron 重叠无害化（不引入 nop-cluster 依赖）。**本节为 R12 族平台 fencing 语义的权威声明；后续批（如 1.7 RUNNING 死区）引用对齐，不重建第二套 fencing。**设计裁定权威为 AI 开发记录区 concurrency 设计集设计文档 wf-task-scanner-fencing-and-task-wf-concurrency（按边界规则此处不直接链接，以该设计文档为准）。
 
 ### 扫描分批与毒步骤收敛
 
-due/remind 查询为 `limit(batchSize)` + `orderBy(dueTime asc, stepId asc)` 分页游标推进（plan 2585 Phase 2：(dueTime, stepId) 二元组游标，谓词 `((eq dueTime and gt stepId) or gt dueTime)`——同毫秒 dueTime 超批不再整批跳过；无全量载入），单轮扫描受时间预算约束；键 `nop.wf.scheduler.scan-batch-size`（缺省 500，`<=0` 装配期 fail-fast）、`nop.wf.scheduler.scan-time-budget-ms`（缺省 30000，`<0` fail-fast，`0`=单批即止）。due action 执行失败的毒步骤按指数退避推进 dueTime（`now + min(60s × 2^n, 1h)`）退出本轮扫描集，扫描集有界收敛；**`dueTime` 兼作「下次重试时间」字段（退避记账载体）**。
+due/remind 查询为 `limit(batchSize)` + `orderBy(dueTime asc, stepId asc)` 分页游标推进（(dueTime, stepId) 二元组游标，谓词 `((eq dueTime and gt stepId) or gt dueTime)`——同毫秒 dueTime 超批不再整批跳过；无全量载入），单轮扫描受时间预算约束；键 `nop.wf.scheduler.scan-batch-size`（缺省 500，`<=0` 装配期 fail-fast）、`nop.wf.scheduler.scan-time-budget-ms`（缺省 30000，`<0` fail-fast，`0`=单批即止）。due action 执行失败的毒步骤按指数退避推进 dueTime（`now + min(60s × 2^n, 1h)`）退出本轮扫描集，扫描集有界收敛；**`dueTime` 兼作「下次重试时间」字段（退避记账载体）**。
 
-**remind 半区退避与扫描观测（plan 2541 W-01，MA-06 残留面裁定 E）**：remind listener 执行失败同样按指数退避推进 `remindTime`（`now + min(60s × 2^n, 1h)`，直发限定列集 UPDATE）**持久化退出工作集**（与 due 半区收敛语义等价）；`remindTime` 的引擎侧唯一写入点=scanner 退避推进（业务侧写入仍可注入扫描集）。due 扫描观测：gauge `nop.wf.scheduler.due-scan-scanned`（最近一轮消费条数）/`nop.wf.scheduler.due-scan-failures`（最近一轮失败条数）。`dueTimeExpr` 配置存在而 `dueAction` 缺失的步骤在扫描期 WARN 显式化（每轮一次——部署盲区/VFS 热更新漂移可见；不做模型加载期硬失败）。测试锚点：`nop-wf-scheduler` `TestCraR408ScannerRemindBackoff`。
+**remind 半区退避与扫描观测（MA-06 残留面裁定 E）**：remind listener 执行失败同样按指数退避推进 `remindTime`（`now + min(60s × 2^n, 1h)`，直发限定列集 UPDATE）**持久化退出工作集**（与 due 半区收敛语义等价）；`remindTime` 的引擎侧唯一写入点=scanner 退避推进（业务侧写入仍可注入扫描集）。due 扫描观测：gauge `nop.wf.scheduler.due-scan-scanned`（最近一轮消费条数）/`nop.wf.scheduler.due-scan-failures`（最近一轮失败条数）。`dueTimeExpr` 配置存在而 `dueAction` 缺失的步骤在扫描期 WARN 显式化（每轮一次——部署盲区/VFS 热更新漂移可见；不做模型加载期硬失败）。测试锚点：`nop-wf-scheduler` `TestCraR408ScannerRemindBackoff`。
 
-**批量转办请求级上界（plan 2541 W-02，MA-07 裁定 D）**：`transferActors` 按批取 `maxBatch+1` 条发现超限即 typed 拒绝（`ERR_WF_TRANSFER_BATCH_EXCEED`，不静默截断）——键 `nop.wf.transfer.max-batch`（缺省 200，`<=0` typed 配置错误）；查询走 `findActivatedStepsByOwner` 四参游标分页重载（stepId 升序 + 游标谓词；三参全量形态保留兼容）。部分成功语义（`successCount`+`failedItems`）保留。测试锚点：`nop-wf-core` `TestCraR408TransferAndRetry`。
+**批量转办请求级上界（MA-07 裁定 D）**：`transferActors` 按批取 `maxBatch+1` 条发现超限即 typed 拒绝（`ERR_WF_TRANSFER_BATCH_EXCEED`，不静默截断）——键 `nop.wf.transfer.max-batch`（缺省 200，`<=0` typed 配置错误）；查询走 `findActivatedStepsByOwner` 四参游标分页重载（stepId 升序 + 游标谓词；三参全量形态保留兼容）。部分成功语义（`successCount`+`failedItems`）保留。测试锚点：`nop-wf-core` `TestCraR408TransferAndRetry`。
 
-**wf step retry 语义（plan 2541 W-12，MA-22 裁定 F）**：`computeRetryDelay` 对固定 delay 与 exponential 两分支统一应用 `maxRetryDelay` 封顶（对齐 task 侧 RetryPolicy）；`maxRetryDelay<=0` 维持不封顶（未配置语义，存量长退避零变更）。**活动事务上下文中延迟等待降级不重试**——事务内 sleep 持连接/行锁为更劣形态，检测到已开启事务时显式 WARN（`nop.wf.retry-degraded-in-transaction`）后抛原业务异常（事务检测经 `IWorkflowStore.hasOpenedTransaction` 接口投影，DaoWorkflowStore 以 ORM querySpace 实测）；升级注记：存量依赖事务内重试的模型升级后该场景改为显式失败。测试锚点：`TestCraR408TransferAndRetry`（封顶两分支 + 事务降级 execCount 断言）。
+**wf step retry 语义（MA-22 裁定 F）**：`computeRetryDelay` 对固定 delay 与 exponential 两分支统一应用 `maxRetryDelay` 封顶（对齐 task 侧 RetryPolicy）；`maxRetryDelay<=0` 维持不封顶（未配置语义，存量长退避零变更）。**活动事务上下文中延迟等待降级不重试**——事务内 sleep 持连接/行锁为更劣形态，检测到已开启事务时显式 WARN（`nop.wf.retry-degraded-in-transaction`）后抛原业务异常（事务检测经 `IWorkflowStore.hasOpenedTransaction` 接口投影，DaoWorkflowStore 以 ORM querySpace 实测）；升级注记：存量依赖事务内重试的模型升级后该场景改为显式失败。测试锚点：`TestCraR408TransferAndRetry`（封顶两分支 + 事务降级 execCount 断言）。
 
-### 扫描时钟双缝（plan 2566 R4-32，1.5-C7-006）
+### 扫描时钟双缝（1.5-C7-006）
 
 `WfTaskScanner` 暴露两个 protected 时钟缝：`nowMillis()`（默认 `CoreMetrics::currentTimeMillis`，绝对域——`leaseUntil`/`dueTime`/`remindTime` 写值与 DB 可比，保留 epoch 语义；墙钟回拨=租约相对变长，自愈型有界）与 `nowNanos()`（默认 `CoreMetrics::nanoTime`，纯相对预算域——due/remind 两半区扫描时间预算 deadline，毫秒预算类内 `TimeUnit.MILLISECONDS.toNanos` 换算）。消费方按语义选缝，禁止缝外直连 `System.currentTimeMillis`。测试锚点：`TestWfScannerClockSeams_C7_006`（预算确定性耗尽钉 + 绝对域墙钟缝钉）。
 
-### 扫描 job 装配与韧性（plan 2542 R4-09，CRA 8.49）
+### 扫描 job 装配与韧性（CRA 8.49）
 
 **invoker bean 装配（W-04，1.5-C4-003）**：`wf-due-task-scan.job.yaml` / `wf-remind-task-scan.job.yaml` 的 `invoker.bean` 必须为容器内实际 bean id **`nopWfTaskScanner`**（`app-scheduler.beans.xml` 定义）。修复前两文件写 `wfTaskScanner`（全仓零命中）——一旦启用 `nop.job.wf-*-task-scan.enabled=true`，每次 fire 在 `requireBean` 处同步抛 `ERR_JOB_BEAN_NOT_FOUND` → job FAILED 永久停摆，到期升级与提醒能力 100% 失效。**已部署环境若持有外部覆盖副本（delta/自定义 conf），须同步改名**。测试锚点：`TestWfScanJobWiringR409`（C10-010 装配三腿：yaml 解析 → bean id 集 → method 反射）。
 
@@ -104,7 +104,7 @@ due/remind 查询为 `limit(batchSize)` + `orderBy(dueTime asc, stepId asc)` 分
 
 内置归档 job（含保留期键、缺省关闭）为优化轮候选，本批不提供。
 
-****扫描 job 部署盲区声明（plan 2541 W-01(d)）**：due/remind 扫描由调度 job 驱动，**该 job 缺省 disabled**——未启用扫描 job 的部署中 due/remind 扫描零执行（毒步骤退避/gauge/自动 dueAction 均不生效）。启用扫描 job 为运维动作；部署时若依赖到期自动推进，须确认扫描 job 已按 cron 配置启用。
+****扫描 job 部署盲区声明**：due/remind 扫描由调度 job 驱动，**该 job 缺省 disabled**——未启用扫描 job 的部署中 due/remind 扫描零执行（毒步骤退避/gauge/自动 dueAction 均不生效）。启用扫描 job 为运维动作；部署时若依赖到期自动推进，须确认扫描 job 已按 cron 配置启用。
 
 ## 源码锚点
 

@@ -166,7 +166,7 @@ Unique key: `uk_usage_unique(indexId, symbolId, fileId, kind, line, column)`.
 
 The `column` column is nullable (`mandatory` not set, defaults to nullable). In standard SQL, NULL ≠ NULL, so two rows with identical values but both having `column = NULL` would **not** violate the unique constraint. In practice, the Java analyzer always sets `column` from `expr.getRange()`, which may be absent for some AST nodes. To guarantee deduplication, application-level dedup is applied via deterministic ID generation (SHA-256 hash of indexId + kind + callerId + fileId + line).
 
-## 变更分析 / 增量索引契约（P1-6.7-009/010/011，plan 2401）
+## 变更分析 / 增量索引契约（P1-6.7-009/010/011）
 
 - **`analyzeChanges` 的工作目录**：`NopCodeIndex.rootPath` 以 vfs 形态（`file:/abs/path`）持久化；`analyzeChanges` 在交给 `ChangeAnalyzer` 之前剥去 `file:` 前缀（Windows 下并还原 `C:/...`），使 git 进程以本地绝对路径为工作目录。git 失败不再静默折叠为「无变更」——工作目录不存在/非目录、非零退出、IOException 均使 `ChangeAnalysisResult.isTruncated()==true`。
 - **增量索引失败文件语义**：`triggerIncrementalIndex` 先对全部 changed 文件做分析、再删除并写回；无法分析的文件（无 analyzer / 资源缺失 / 分析抛异常 / 分析返回 null）不删除旧记录、不写新指纹（旧 `NopCodeFile` 指纹行保留），因此下一次增量会重新检出并重试。返回值为**成功持久化**的文件数；失败以 WARN 可观测。
@@ -194,7 +194,7 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 - **row5 有界陈旧性（triggerFullIndex 面）**：`triggerFullIndex` → `materializeGraphMetrics` 在门竞争下 skip 时，本次触发的重算不执行——陈旧指标保留至下一次索引变更（invalidate 删行后下一次读自愈重算）；与既有失败吞没语义同 blast radius。
 - **row6 最终一致收敛界（shard 发布面）**：`ShardBuildCoordinator` 发布路径（completeShard → finalizeIfAllCompleted → materialize）在门被占用时 skip：发布事务原子性不变（status 翻转照常提交），「published ⇒ fully scored」在该竞争窗口退化为**最终一致**——收敛上界 = 在途物化的剩余时长；在途物化失败时 = 失败冷却窗 + 下一次读触发。发布侧 skip 可观测（`reason=in-progress` WARN）。ShardBuildCoordinator 内既有代码注释（published 即 fully scored）零改动，本条为准。
 
-## 读路径/删除链/外部进程并发契约（plan 2565 R4-31 十四工单）
+## 读路径/删除链/外部进程并发契约
 
 裁定权威 = AI 开发记录区 concurrency 设计集 code-index-readpath-batch.md（按文档边界规则此处不直接链接）；实现锚点见 `../04-reference/source-anchors.md` 的 `CODEINDEX-RT-001`/`CODEINDEX-RT-002`/`CODEINDEX-RT-003`。
 
@@ -212,11 +212,11 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **组件边界条目（LlmEdgeCache，登记级）**：LlmEdgeCache 存在无界进程生命周期边界（merge-adjudication §五.4 预登记，W-23 归后续批次）——本批仅落边界声明，不做实现变更。
 
-## 整索引导出契约（plan 34）
+## 整索引导出契约
 
 `NopCodeIndex__exportIndex(indexId, options)`：12 集合（files/symbols/calls/inheritances/annotationUsages/usages/dependencies/semanticEdges/routes/flows/dataFlows/unresolvedRefs）字段显式白名单，逐列锚定 ORM 实体列；`routes` 为派生集合（`symbols[kind=ROUTE].extData` 解析 + 符号表 join）；`superTypeQualifiedName`/`annotationTypeQualifiedName`/`handlerQualifiedName` 为 join 派生列（目标缺失输出 null）。确定性：同 indexId 两次导出字节级一致（集合内稳定排序，payload 无时间戳）；`split=true` 写 artifact 目录（cfg `nop.code.export.artifact-root`，未配置报错）+ manifest.json + 每集合 NDJSON；单 JSON 超 cfg `nop.code.export.single-json-max-bytes`（默认 256MB）拒绝并提示 split。完整契约与白名单以 nop-code 设计文档区（ai-dev/design/nop-code/index-export-design.md）为准。
 
-## 模型扩展契约（plan 33）
+## 模型扩展契约
 
 - `nop_code_symbol` 一等列：`isExported`/`isAsync`（落库由位标志 `MODIFIER_EXPORTED`/`MODIFIER_ASYNC` 映射）、`typeParameters`（extData 同名键降级为迁移副本，禁双事实源）。
 - `nop_code_call.confidence`：核心模型 `CodeMethodCall.confidence` 落库（此前落库丢失）。

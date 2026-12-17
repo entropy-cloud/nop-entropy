@@ -224,7 +224,7 @@ Java BizModel 方法不标注 `@Auth` 时平台自动派生缺省权限（`obj:o
 </mutation>
 ```
 
-要点（P1-2.6-005/006 修复后确立，plan 2378）：
+要点（P1-2.6-005/006 修复后确立）：
 
 - **每动作单独声明自身权限，禁止跨动作权限串连写**。`permissions` 中 `|` 是 OR 组分隔符（组内逗号 AND、任一组全满足即放行），`publish|unpublish` 连写会互相提权。
 - **`<auth>` 必须是 action 的第一个子元素**（`xbiz.xdef` BizActionModel 的元素顺序：auth → txn → arg → return → source）。
@@ -332,7 +332,7 @@ loader（GraphQL 字段装载器）的权限声明有两条等价路径（P1-2.6
 
 仓库里确实存在直接 `dao()`、`updateEntityDirectly()`、`REQUIRES_NEW` 的实现，例如调度 store 层或个别历史 BizModel。它们可以作为“边界场景参考”，但不要当普通业务层模板复制。
 
-## GraphQL WS 订阅推送的执行载体（nop-service-framework，2.3-C8-001，plan 2498）
+## GraphQL WS 订阅推送的执行载体（nop-service-framework，2.3-C8-001）
 
 服务层方法（BizModel action / subscription publisher）向 WS 会话推送时，**阻塞 socket send 不在调用线程或共享定时器线程执行**（单慢客户端 TCP 零窗口曾可钉死全平台 globalTimer，ρ=N·L/40 钉死面已消除）：
 
@@ -340,7 +340,7 @@ loader（GraphQL 字段装载器）的权限声明有两条等价路径（P1-2.6
 - **keepalive 扇出 O(1)**：JVM 单条共享周期扫描链（`globalTimer().executeOn(globalWorker())` 遍历连接注册表），非每连接一条 timer 周期任务。
 - **边界**：WS 适配器层写超时（`getBasicRemote`→`getAsyncRemote` 族）为 Deferred，successor=R4-16/R4-17。测试锚点：`nop-graphql-core` `TestJsonRpcWsSendOffload_C8_001`/`TestSubscriptionPushOffload_C8_001`。
 
-## 异步 biz action 的上下文传播契约（nop-service-framework，C3-002/C3-007 同族，plan 2499）
+## 异步 biz action 的上下文传播契约（nop-service-framework，C3-002/C3-007 同族）
 
 BizModel 异步 action（`callActionAsync` 及其执行链）的线程上下文契约——**异步续段不允许脱离请求 `IContext` 执行**（tenant/locale/trace/ORM 会话均按线程上下文解析，脱窗即读空或读残留）：
 
@@ -350,7 +350,7 @@ BizModel 异步 action（`callActionAsync` 及其执行链）的线程上下文�
 
 测试锚点：`nop-graphql-core` `TestGraphQLExecutorContextPump_C3_002`/`TestTccContextInvokerFailFast_C3_008`、`nop-biz` `TestBizActionServiceManagedSubmit_C3_007`、`nop-graphql-orm` `TestAsyncBizActionOrmChain_P3_E2E`。
 
-## SSO token 刷新的异步化契约（nop-auth-sso，2.3-C4-007，plan 2508）
+## SSO token 刷新的异步化契约（nop-auth-sso，2.3-C4-007）
 
 认证过滤器对 SSO token 的半衰期刷新**不得在载体线程同步执行**（brownout 下 IdP HTTP 挂起按 RTT 钉满全局 worker 载体、全站确定性吞吐停摆面已消除；实现锚点见 `../04-reference/source-anchors.md` `AUTH-005`）：
 
@@ -359,7 +359,7 @@ BizModel 异步 action（`callActionAsync` 及其执行链）的线程上下文�
 - **链序与执行介质**：过滤器刷新终态（成功/error→null 降级/异常三路一致）后，设头/cookie 与下游 `next.get()` 续段**经 `runOnContext` 再入上下文任务队列执行**——不在 HTTP 客户端回调线程直执（下游 `currentContext()` ThreadLocal 依赖任务队列绑定）。
 - **降级语义**：刷新失败沿用既有 stale-serve（error→null）——fail-closed 不在本契约（如需按 ask-first 另行走查）。
 
-## 网关上游调用的准入上界契约（nop-gateway，2.3-C8-002，plan 2508）
+## 网关上游调用的准入上界契约（nop-gateway，2.3-C8-002）
 
 网关对上游 HTTP 的在途调用数**有并发上界**（429 重试 ×7 加法放大 + 90s 挂起窗的 OOM 轨迹已消除；实现锚点见 `../04-reference/source-anchors.md` `GW-001`）：
 
@@ -367,7 +367,7 @@ BizModel 异步 action（`callActionAsync` 及其执行链）的线程上下文�
 - **许可纪律**：获取在同步抛出点之后；全出口 finally/whenComplete 释放；重试挂起窗（内存持有窗）**不释放**许可。
 - **时间整形**：429 Retry-After 钳制后施加 equal jitter（delay/2 + U(0, delay/2)）——保留 ≥delay/2 上游恢复窗并打破同值 Retry-After 的同步重试波；`parseRetryAfter` 与 30s 钳制语义零变化。XPL/RPC/流式路由不入池。
 
-## 共享可变状态原子化与断连传播契约（nop-service-framework，2.3-C1/C2/C3 束，plan 2550）
+## 共享可变状态原子化与断连传播契约（nop-service-framework，2.3-C1/C2/C3 束）
 
 并发审计 12 工单束（R4-16）落定的服务层并发契约，修复面按唯一形态收敛：
 
@@ -383,7 +383,7 @@ BizModel 异步 action（`callActionAsync` 及其执行链）的线程上下文�
 
 测试锚点：`nop-biz-auth-core` `TestUserContextRoles`/`TestMfaChallengeVisibility`/`TestSessionFlushFailure`；`nop-graphql-core` `TestGraphQLContextRequest`/`TestDispatchAllSnapshot`/`TestSubscriptionContextComplete`/`TestJsonRpcSubscriptionRegister`/`TestWsErrorSemantics`；`nop-biz` `TestBizObjHelperDoubleCheck`；`nop-gateway` `TestStreamResubscribeBound`/`TestClientAbortPropagation`。
 
-## 异步 action 执行器治理与 WS 活性面契约（nop-service-framework，2.3-C4/C8/C9 束 b，plan 2551）
+## 异步 action 执行器治理与 WS 活性面契约（nop-service-framework，2.3-C4/C8/C9 束 b）
 
 并发审计 12 工单束（R4-17）落定的执行器/资源卫生/热路径契约：
 
@@ -393,7 +393,7 @@ BizModel 异步 action（`callActionAsync` 及其执行链）的线程上下文�
 - **JWKS 定位器**（`JWKPublicKeyLocator`）：kid 未命中走**单飞共享拉取**（在飞 future，monitor 不跨 IdP RTT）+ 显式超时（5s 缺省）；失败 grace——保留旧钥、不占速率窗（`lastRequestTime` 仅成功推进），无旧钥才 fail。
 - **流式聚合上界**（`OpenAiDeltaAccumulator`）：content 与每个 tool-call arguments 缓冲分别受字节上界（键 `nop.gateway.streaming.accumulate-max-bytes`，缺省 2MB），超限截断 + 一次性 WARN + 截断标记；`onStreamError` 清理 accumulator 引用。
 - **WS 订阅准入**（`JsonRpcWebSocketHandler`）：单连接上界配置化（键 `nop.graphql.ws.max-active-operations`，缺省 1000）+ 跨连接全局闸 `HighWatermarkSemaphore`（键 `nop.graphql.ws.global-max-subscriptions`，缺省 10000，≤0=不设上界档）——validSubscription 前 tryAcquire、终止清理点 release。
-- **WS 会话活性**：连续 3 次发送失败即复用 onClose 清理路径断连；活性记账（`lastInboundAt`，plan 2585 Phase 2 更名自 `lastPongAt`：任意入站帧续期，idle 判定不再以自定义 pong 为唯一依据，标准 graphql-ws 客户端不被误杀）+ idle 超时断开（键 `nop.graphql.ws.idle-timeout`，缺省 120s，≤0=关档）；`onThrowable` 补订阅清理。
+- **WS 会话活性**：连续 3 次发送失败即复用 onClose 清理路径断连；活性记账（`lastInboundAt`）+ idle 超时断开（键 `nop.graphql.ws.idle-timeout`，缺省 120s，≤0=关档）；`onThrowable` 补订阅清理。
 - **流控分桶**（`DefaultFlowControlRunner`）：按 `resourceType:resource` 分桶的 IRateLimiter（原语零换型）——invoker/fetcher 双消耗站点不再共享同桶（1+K 稀释消除）；setter 置新速率重建全部桶。
 - **JWT 密钥热路径**（`JwtAuthTokenProvider`）：`keySnapshot` volatile 不可变快照（整表替换发布，`legacyKey` 并入快照）+ 锁外快检 DCL——每认证请求不再串行过单例监视器。
 - **SSE 透传快径**（`StreamingProcessor`）：无流元素变换档（`hasStreamElementTransform()==false`——拦截器无 onStreamElement 覆写且路由无映射）下 String 元素免 parse/再 serialize 往返，线缆字节与上游一致；带变换路由维持现路径。

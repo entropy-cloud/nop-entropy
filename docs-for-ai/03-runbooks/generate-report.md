@@ -184,7 +184,7 @@ ITemplateOutput output = reportEngine.getRendererForXptModel(wb, "xlsx");
 
 - 调用方传参：`scope.setLocalValue(null, "param", Map.of("pname", 值))`；引擎做 required/类型校验、默认值回填后以规范化 Map 注入。
 - 必填缺失或类型不符：抛 `nop.err.report.param.*`（missing-required / type-error / unknown）。
-- 平台接口：`NopReportForm__getReportFormSchema(reportPath)` 生成 AMIS 查询表单 schema（amis 渲染已 deprecated，见 `../04-reference/amis-legacy-deprecation.md`）；`NopReportForm__getReportParamOptions(reportPath, paramName, dependsValues)` 取候选 [{label,value}]。两接口均先过报表级授权（WI1）。
+- 平台接口：`NopReportForm__getReportFormSchema(reportPath)` 生成 AMIS 查询表单 schema（amis 渲染已 deprecated，见 `../04-reference/amis-legacy-deprecation.md`）；`NopReportForm__getReportParamOptions(reportPath, paramName, dependsValues)` 取候选 [{label,value}]。两接口均先过报表级授权。
 
 ## 报表模板放哪里（VFS 路径）
 

@@ -34,7 +34,7 @@ nop-pdf 是基于 Apache PDFBox 3.0.8 的通用 PDF 工具箱，能力覆盖三�
 | 合并（多 PDF → 一，COS 深拷贝） | ✅ | PdfDoc.merge |
 | 追加页（append） | ✅ | PdfDoc.append |
 | 拆分导出（exportPages，先校验后委托） | ✅ | PdfDoc.exportPages |
-| 页选取（selectPages/selectPageRange/selectPage，COS 深拷贝语义） | ✅ | PdfDoc（plan 2586：appendDocument 整体深拷后移除未选中页；源文档关闭后派生文档仍可保存/盖章） |
+| 页选取（selectPages/selectPageRange/selectPage，COS 深拷贝语义） | ✅ | PdfDoc（appendDocument 整体深拷后移除未选中页；源文档关闭后派生文档仍可保存/盖章） |
 | 盖章（文本/图片，指定页指定位置，旋转/透明度） | ✅ | PdfDoc.stampText/stampImage |
 | 水印（文字/图片，全页缺省 45°/0.25） | ✅ | PdfDoc.watermarkText/watermarkImage |
 | 追加页码（{page}/{pages} 占位符） | ✅ | PdfDoc.appendPageNumbers |
@@ -60,7 +60,7 @@ nop-pdf 是基于 Apache PDFBox 3.0.8 的通用 PDF 工具箱，能力覆盖三�
 ## 已知限制
 
 - 图表渲染引擎（ECharts 服务端静态渲染）属 echarts-server-render roadmap，nop-report-pdf 仅消费图片 provider。
-- 纯定位间隙目录行在 toc-regex 路径系统性漏检（PDFTextStripper 词间只写单分隔符）——WI16 layout 模式为 owner。
+- 纯定位间隙目录行在 toc-regex 路径系统性漏检（PDFTextStripper 词间只写单分隔符）——layout 模式为 owner。
 - 数字签名、PDF/A 转换：后续增强（见 pdf-metadata-protection.md D3）。
 - 富文本 + wrapText 逐 run 折行、旋转文本折行：后续增强。
 - inline image（BI/ID/EI）普查：Deferred。

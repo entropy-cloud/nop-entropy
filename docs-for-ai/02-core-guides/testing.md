@@ -20,7 +20,7 @@
 
 1. 每个测试方法的断言目标必须是**本模块 SUT**（如 `StringHelper.*`），不是等价的 JDK API。
 2. 测试方法若无断言（仅打印/仅构造对象），必须补断言或删除；打印不是验证。
-3. 若 SUT 与某 JDK API 存在**刻意的语义分歧**，用 pinning 测试锚定分歧点并在注释写明「勿改为代理 JDK」，例如 `StringHelper.isWhitespace` 采用 XML 6 字符集 `{' ','\n','\r','\t','\f','\b'}`：认 `\b`、拒 VT `\u000B` 与 `\u001C-\u001F`（`Character.isWhitespace` 恰好相反，双向分歧）。锚定见 `TestStringHelper.testWhitespace`（plan 2407 / P2-4.2-009）。
+3. 若 SUT 与某 JDK API 存在**刻意的语义分歧**，用 pinning 测试锚定分歧点并在注释写明「勿改为代理 JDK」，例如 `StringHelper.isWhitespace` 采用 XML 6 字符集 `{' ','\n','\r','\t','\f','\b'}`：认 `\b`、拒 VT `\u000B` 与 `\u001C-\u001F`（`Character.isWhitespace` 恰好相反，双向分歧）。锚定见 `TestStringHelper.testWhitespace`（P2-4.2-009）。
 
 ## 何时选哪种基类
 
@@ -573,7 +573,7 @@ nop-metadata 模块现在包含以下测试基础设施：
 - **MockHttpClient 实例级状态**：mock 客户端使用实例字段而非 static 字段，支持并行执行（`-DforkCount=2`）无串扰。
 - **所有 BizModel 测试使用 `I*Biz` 接口注入**：通过 `@Inject INopMetaEntityBiz` / `INopMetaLineageEdgeBiz` 等接口，搭配 `ServiceContextImpl` 传入上下文。
 
-## 双实现 HTTP 适配层契约测试（plan 2406，P1-4.2-001/002）
+## 双实现 HTTP 适配层契约测试（P1-4.2-001/002）
 
 同一接口的多个部署形态实现（如 `IHttpServerContext` 的 servlet/vertx 两份适配）应各有一份**直接行为测试**，且用例集按方法逐一镜像：
 
@@ -592,11 +592,11 @@ nop-metadata 模块现在包含以下测试基础设施：
 - `../03-runbooks/add-test-mock-bean.md`
 - `e2e-testing.md`（E2E 测试模式）
 
-## 测试数据目录契约（P1-6.8-003/005/006，plan 2393）
+## 测试数据目录契约（P1-6.8-003/005/006）
 
 录制/回放的测试数据目录遵循单一定义：表产物落 `<caseDir>/input|output/tables/<table>.csv`（TestCaseJsonDataSplitter 产物与 AutoTestCaseData 消费契约对齐）；variant（@EnableVariants）路径统一为 `variants/<variant>/…`（列表访问器与单文件访问器、Saver 写入面、ResultChecker 校验面一致）；`input/tables/` 下的 default 基础表是手写维护资产，录制流程不会自动删除（仅删除 variant 局部表文件）。
 
-## 评测测试口径：真实链路优先（plan 2402，P1-7.4-002）
+## 评测测试口径：真实链路优先（P1-7.4-002）
 
 评测类测试（搜索质量 MRR、影响分析 F1 等）的指标必须来自**生产代码链路**，否则只能标注为 smoke，不得作为质量证据：
 

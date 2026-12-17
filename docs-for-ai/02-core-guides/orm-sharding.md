@@ -45,7 +45,7 @@ Nop 的分片是 **ORM 执行层的分片路由**：实体声明 `useShard` + `s
 
 **写路径**（既有）：`EntityPersisterImpl`/`CollectionPersisterImpl` 从实体属性直取分片值调 `selectShard`。
 
-**读路径**（plan 2320）：EQL/QueryBean 编译时定位 shardProp **等值条件**（参数或字面量形态），将参数序号/字面量作为静态信息写入 TABLE marker；执行期 `GenSqlTransformer` 从当次 paramValues 取值路由，改写表名后缀并切换 querySpace。与查询计划缓存兼容：编译产物静态、路由动态（N 分片 → N 个 PreparedStatement 缓存条目）。
+**读路径**：EQL/QueryBean 编译时定位 shardProp **等值条件**（参数或字面量形态），将参数序号/字面量作为静态信息写入 TABLE marker；执行期 `GenSqlTransformer` 从当次 paramValues 取值路由，改写表名后缀并切换 querySpace。与查询计划缓存兼容：编译产物静态、路由动态（N 分片 → N 个 PreparedStatement 缓存条目）。
 
 租户作为分片键（database-per-tenant / schema-per-tenant）的用法见 `tenant-model.md` 的「库/模式级租户」；本页只描述路由机制。
 
@@ -70,7 +70,7 @@ Nop 的分片是 **ORM 执行层的分片路由**：实体声明 `useShard` + `s
 
 绑定策略的 useShard 实体建表/升级时按分片名全集展开为 N 张物理表，覆盖三个调用点：启动建表（`DataBaseSchemaInitializer`）、auto-upgrade（`OrmDbDiffer`/`DataBaseUpgrader`，对 N 张物理表逐一列 diff，不加列到不存在的逻辑基表）、autotest 建表（`AutoTestCaseDataBaseInitializer`）。DDL 定向经 `DdlSqlCreator` 的显式物理表名重载（模板 `shardTableName ?? table.tableName` 回退，不传时输出与既有方法逐字节一致）。
 
-## 执行引擎（fan-out 与归并，plan 2321）
+## 执行引擎（fan-out 与归并）
 
 `missing-shard-policy: fanout` 的 useShard 实体在缺分片值时，SELECT 查询由执行引擎按分片全集**串行**执行 N 份物理 SQL 并归并出唯一结果集（接管点在 `JdbcQueryExecutor` 查询入口、transform 之前；每分片经强制 selector 骑既有 default-shard 回落分支产出物理 SQL，`GenSqlTransformer` 路由链不变）。
 

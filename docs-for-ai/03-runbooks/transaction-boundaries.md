@@ -68,7 +68,7 @@ txn().afterCommit(null, () -> {
 2. 在普通 BizModel 中复制 store 层的 `REQUIRES_NEW` 模式
 3. 把 after-commit 副作用直接塞进事务体主体里处理
 
-## 事务对象状态机语义（2.3-C2-016，plan 2553 裁定 D）
+## 事务对象状态机语义（2.3-C2-016）
 
 直接持有 `ITransaction`（非 BizModel 场景 / 自管事务模板）时，以下语义为当前契约：
 
@@ -76,11 +76,11 @@ txn().afterCommit(null, () -> {
 - **二次 commit = no-op + WARN**（`nop.warn.dao.txn-commit-after-committed`）——不再重复触发 afterCommit/afterCompletion 监听器（原形态的监听器重复通知缺陷已消除）。
 - **commit 的 doCommit 抛错**：监听器仍收 `afterCompletion(UNKNOWN)`，事务尽力置 ROLLED_BACK 后抛 `ERR_TXN_COMMIT_FAIL`（原始异常在 cause）。
 - **提交快照开始后 addSubTransaction 显式拒绝**（`nop.err.dao.txn.late-sub-transaction`）——提交期迟到的子事务注册不再静默丢写。
-- **状态机误用错误码 = `ERR_TXN_ALREADY_FINISHED`**（plan 2587）：终态（COMMITTED/ROLLED_BACK/CLOSED）后再 `commit()`/`rollback()` 抛该码并附 `state` 参数；`open()` 双开仍为 `ERR_TXN_ALREADY_STARTED`。
-- **`close()` 任意状态 CAS 到 CLOSED，双 close no-op**（plan 2587）——第二次 `close()` 不重复触发 onClose 监听器、不重跑 `doClose`；任何状态下调用都不抛异常（`close` 经 `IoHelper.safeClose` 在 finally 调用）。
+- **状态机误用错误码 = `ERR_TXN_ALREADY_FINISHED`**：终态（COMMITTED/ROLLED_BACK/CLOSED）后再 `commit()`/`rollback()` 抛该码并附 `state` 参数；`open()` 双开仍为 `ERR_TXN_ALREADY_STARTED`。
+- **`close()` 任意状态 CAS 到 CLOSED，双 close no-op**——第二次 `close()` 不重复触发 onClose 监听器、不重跑 `doClose`；任何状态下调用都不抛异常（`close` 经 `IoHelper.safeClose` 在 finally 调用）。
 - **`FutureHelper.bindCancel(promise, future)` 收紧**：仅当 promise 以 `CancellationException` 终结时才 cancel 关联 future；正常/异常完结不再连带取消（原「任意完结即取消」的误取消面已修复——依赖旧行为清理排队任务的调用方需自行取消）。
 
-## 锁租约/超时对象的时间语义（R4-32，plan 2566）
+## 锁租约/超时对象的时间语义（R4-32）
 
 `IResourceLockState.getExpireTime()` / `TimeOut.getExpireTime()` 在本地实现（LocalResourceLockManager 等）下返回**单调时钟相对值（纳秒）**——仅可与同进程 `CoreMetrics.nanoTime()` 比较或相减求剩余，不得持久化、不得与 `currentTimeMillis`/epoch 比较、不得跨进程传输。其他实现（如 DB 锁）语义以实现方为准。
 

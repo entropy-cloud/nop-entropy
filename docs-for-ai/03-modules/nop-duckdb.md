@@ -45,7 +45,7 @@ nop-duckdb 以 [DuckDB](https://duckdb.org)（进程内列存分析引擎，`duc
 - `writeCsv(conn, sql, params, csvPath)` / `writeParquet(...)`：结果导出（CSV 带 HEADER；返回行数）
 - `readXlsx(conn, xlsxPath, tableName)`：xlsx 入口桥（复用 nop-tablesaw XlsxReader，经内部临时 CSV 中转；临时 CSV 成功/失败路径均在 finally 中删除，不注册 `deleteOnExit`——见「并发与资源契约」节）
 
-类型语义实测（WI2）：空字段→NULL；前导零串保持 VARCHAR、纯数字串重推断 BIGINT（桥的类型漂移边界）；空串经 CSV 回读坍缩 NULL。**表生命周期 = 连接生命周期**（内存库跨连接不可见表；持久库跨连接可见表但 ATTACH 等实例态随实例销毁——步骤间需锚定连接，见 task step 节）。
+类型语义实测：空字段→NULL；前导零串保持 VARCHAR、纯数字串重推断 BIGINT（桥的类型漂移边界）；空串经 CSV 回读坍缩 NULL。**表生命周期 = 连接生命周期**（内存库跨连接不可见表；持久库跨连接可见表但 ATTACH 等实例态随实例销毁——步骤间需锚定连接，见 task step 节）。
 
 ### 连接生命周期与账本释放
 
@@ -79,8 +79,8 @@ bizFatal 判定原则：重试无法改变的错误（配置/资源/输入）不
 - 输入（step 局部 scope）：`sql`（必填；参数经 PreparedStatement `?` 绑定防注入）、`params`、`ingestCsvPath`/`ingestParquetPath` + `ingestTable`、`exportPath` + `exportFormat(csv|parquet)`、`resultTable`（与 exportPath 互斥）、`dbPath`（缺省 = 私有内存库；**多步管线必须传同一 dbPath**）
 - 输出摘要：`rowCount`/`rowsIngested`/`rowsExported`/`outputPath`（+ `outputTable`）；**步骤间只传路径/表名，不传数据**
 - retry/timeout 用 nop-task 一等公民 `<retry>` 子节点 + timeout 属性；bizFatal 错误不被重试
-- **跨步骤 ATTACH 等实例态**：步骤间连接顺序开闭，实例仅在连接存活期重叠时共享——需要挂载态时在任务执行期间持一条同 dbPath 锚定连接（WI6 实测）
-- **跨重启续跑**：duckdb 步骤参与的任务经 nop-task suspend/ITaskStateStore 机制续跑（步骤状态持久化 + 任务重放启动输入）；`.duckdb` 工作集文件跨"重启"数据一致，resume 需重新打开同 dbPath（WI4 实测语义）。**重放幂等例外**：caller-SQL 不具重放幂等性时，步内提交窗口的 kill/重放将永久失败（表象为 io-failed，掩盖首因）；模块自带样例含非幂等 caller SQL（`CREATE TABLE res AS SELECT ...`），照抄样例组织持久任务须自查幂等性；`resultTable` 路径不受此例外约束（模块侧守卫拒绝重放，见「并发与资源契约」节）
+- **跨步骤 ATTACH 等实例态**：步骤间连接顺序开闭，实例仅在连接存活期重叠时共享——需要挂载态时在任务执行期间持一条同 dbPath 锚定连接（实测）
+- **跨重启续跑**：duckdb 步骤参与的任务经 nop-task suspend/ITaskStateStore 机制续跑（步骤状态持久化 + 任务重放启动输入）；`.duckdb` 工作集文件跨"重启"数据一致，resume 需重新打开同 dbPath（实测语义）。**重放幂等例外**：caller-SQL 不具重放幂等性时，步内提交窗口的 kill/重放将永久失败（表象为 io-failed，掩盖首因）；模块自带样例含非幂等 caller SQL（`CREATE TABLE res AS SELECT ...`），照抄样例组织持久任务须自查幂等性；`resultTable` 路径不受此例外约束（模块侧守卫拒绝重放，见「并发与资源契约」节）
 
 ## 并发与资源契约
 
@@ -101,13 +101,13 @@ bizFatal 判定原则：重试无法改变的错误（配置/资源/输入）不
 ## 硬约束
 
 1. **单写者**：同一 `.duckdb` 文件跨进程并行写必然 `file-locked`（bizFatal、可读、不假装可并行）；同 JVM 多连接安全
-2. **内存预算**：DuckDB 默认按系统内存比例占用——生产必须经三配置键压低并配 `temp-directory`；测试含低限外存档先例（WI4/WI6）
+2. **内存预算**：DuckDB 默认按系统内存比例占用——生产必须经三配置键压低并配 `temp-directory`；测试含低限外存档先例
 3. **写边界**：业务表写回一律走 ORM；本模块只做分析计算与文件读写
 4. **归档格式**：持久层用开放文件（CSV/Parquet），禁用 `.duckdb` 作长期归档
 
 ## 分析侧接入（第二数据源路由）
 
-DuckDB 作为分析数据源与业务 H2/MySQL 并存（WI5 实测先例）：
+DuckDB 作为分析数据源与业务 H2/MySQL 并存（实测先例）：
 
 1. 命名数据源 bean：`nopDataSource_<space>`（如 `nopDataSource_duck`，Hikari + `org.duckdb.DuckDBDriver`，**maxPoolSize=1** 对齐单写者）
 2. 方言映射：`nop.dao.config.query-space-to-dialect=duck=duckdb`
@@ -116,7 +116,7 @@ DuckDB 作为分析数据源与业务 H2/MySQL 并存（WI5 实测先例）：
 
 ## 方言说明（nop-dao 内置）
 
-- 生效函数集 50 个（WI8 全量验证：50/50 在真实 DuckDB 执行通过）；`rand`→`random`、`instr`→`strpos`、`current_timestamp`→`current_localtimestamp()`、`year` 覆盖、`uuid`/`uuidv7`/`cosh`/`sinh` 为 duckdb 层定义
+- 生效函数集 50 个（全量验证：50/50 在真实 DuckDB 执行通过）；`rand`→`random`、`instr`→`strpos`、`current_timestamp`→`current_localtimestamp()`、`year` 覆盖、`uuid`/`uuidv7`/`cosh`/`sinh` 为 duckdb 层定义
 - ST_* 空间函数**不在**生效集（原生 DuckDB 不可用，属 spatial 扩展能力；原生可用的 st_astext/st_asbinary 保留）——如需空间能力另行建立 duckdb-spatial 方言变体
 - 无锁支持：forUpdate/lockHint 置空、`supportReturningForUpdate=false`——依赖悲观锁 / UPDATE...RETURNING 的路径不适用
 - 错误码翻译：catalog "Table with name X does not exist" → `nop.err.dao.sql.bad-sql-grammar`

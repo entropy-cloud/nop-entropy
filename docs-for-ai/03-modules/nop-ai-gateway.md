@@ -237,7 +237,7 @@ bean 已在 `nop-ai-gateway` 的 `ai-gateway-defaults.beans.xml` 注册（经 `/
 
 ## 规则选择策略（可选）
 
-选择策略 = `ISelectionStrategy` 接口（nop-ai-gateway `io.nop.ai.gateway.routing`——plan 2424/WI5 自 nop-ai-core 迁入；模型类配置类型与解析 helper 仍留守 nop-ai-core）。默认策略 = `DefaultSelectionStrategy`（健康度 + 并发感知 + 声明序），无需配置。规则策略 `RuleBasedSelectionStrategy` 为可插拔替换实现（XLang 规则 DSL）。
+选择策略 = `ISelectionStrategy` 接口（nop-ai-gateway `io.nop.ai.gateway.routing`——自 nop-ai-core 迁入；模型类配置类型与解析 helper 仍留守 nop-ai-core）。默认策略 = `DefaultSelectionStrategy`（健康度 + 并发感知 + 声明序），无需配置。规则策略 `RuleBasedSelectionStrategy` 为可插拔替换实现（XLang 规则 DSL）。
 
 ### IoC 绑定
 
@@ -286,7 +286,7 @@ bean 已在 `nop-ai-gateway` 的 `ai-gateway-defaults.beans.xml` 注册（经 `/
 
 维度约定：`provider`/`model`/`account`（主账号 accountKey null → 空串维度）/`model-class`/`to-state`/`type`/`outcome`。
 
-## 流式 failover 缓冲与并发契约（plan 2509，2.3-C3-003 同族）
+## 流式 failover 缓冲与并发契约（2.3-C3-003 同族）
 
 `FailoverStreamFlow` 的缓冲/需求/终态语义（实现锚点见 `../04-reference/source-anchors.md` `FGW-001`；选型与语义权威 = AI 开发记录区 concurrency 设计集 stream-buffer-unification-and-failover-flow-concurrency.md，此处不直接链接）：
 
@@ -307,7 +307,7 @@ bean 已在 `nop-ai-gateway` 的 `ai-gateway-defaults.beans.xml` 注册（经 `/
 | 重执行回调 / 生命周期监听器 | `GatewayStreamingRetryCallback.java` / `GatewayStreamingLifecycleListener.java` |
 | 指标 | `IFailoverMetrics.java` / `FailoverMetricsImpl.java` |
 | 缓冲/重订阅层（nop-gateway） | `nop-service-framework/nop-gateway/src/main/java/io/nop/gateway/core/executor/BufferedStreamingPublisher.java` |
-| 模型类路由组 / 选择策略（nop-ai-gateway，plan 2424/WI5 迁入） | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/ModelClassRouter.java` / `ISelectionStrategy.java` / `RuleBasedSelectionStrategy.java` |
+| 模型类路由组 / 选择策略（nop-ai-gateway） | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/ModelClassRouter.java` / `ISelectionStrategy.java` / `RuleBasedSelectionStrategy.java` |
 | 熔断/错误分类（nop-ai-core） | `nop-ai/nop-ai-core/src/main/java/io/nop/ai/core/reliability/ThresholdBreaker.java` / `LlmErrorClassifier.java` |
 | 配置面 xdef | `nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/ai/model-class.xdef` / `llm.xdef` / `gateway.xdef` |
 | 传输层桥接抽象 | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/channel/IChannelConnector.java` / `ChannelConnectorManager.java` / `ChannelConnectorContext.java` |
@@ -317,7 +317,7 @@ bean 已在 `nop-ai-gateway` 的 `ai-gateway-defaults.beans.xml` 注册（经 `/
 | 扫码登录端点 | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/login/ChannelLoginApiBizModel.java` |
 | 扫码登录编排 / 错误码 | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/login/ChannelLoginScanProcessor.java` / `NopAiGatewayErrors.java` |
 
-## 时钟口径（plan 2566 R4-32，2.3-C8-005 + 3.3-C7-002）
+## 时钟口径（2.3-C8-005 + 3.3-C7-002）
 
 - **本地令牌桶**（`AiRateLimitGatewayInterceptor.TokenBucket`，nop-gateway 拦截器形态）：回填计时整域换源 `CoreMetrics.nanoTime()`（墙钟回拨不再冻结桶、前跳不再集中回填；`Math.min(capacity,...)` 钳制保留）。测试锚点：`TestAiRateLimitTokenBucket_C8_005`。
 - **failover 窗口时长**（`FailoverStreamFlow`）：`windowStart` 与 `onRequestSuccess/onRequestFailure` 时长消费成对同源换源 `CoreMetrics.nanoTime()`（差值域=单调纳秒，metrics 契约 `durationMs` 经 `CoreMetrics.nanoToMillis` 换算）。测试锚点：`TestFailoverStreamWindowClock_C7_002`。

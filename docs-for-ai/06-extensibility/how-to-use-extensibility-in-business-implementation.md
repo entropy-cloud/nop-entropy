@@ -155,7 +155,7 @@ Delta 机制对 `_vfs` 下**任意模型文件类型**生效，包括 xlib 标�
 
 - **加载顺序保证覆盖**：VFS 按 Tenant → Delta → Base 分层解析（见 `vfs-and-resource-resolution.md`），Delta 同名路径优先。
 - **`x:extends="super"` 是继承而非替换**：tag 级 merge——delta 里写了的 tag 覆盖基线同名 tag，没写的照常从 super 取。不要把整份基线复制进 delta（那会失去平台升级时的自动跟随能力）。
-- **真实样例**：nop-app-erp `_vfs/_delta/default/nop/web/xlib/flux-control.xlib` 重写 5 个 picker tag 输出 Flux picker 契约（plan 2026-08-24-1147-1），其余 73 个 tag 零复制。
+- **真实样例**：nop-app-erp `_vfs/_delta/default/nop/web/xlib/flux-control.xlib` 重写 5 个 picker tag 输出 Flux picker 契约，其余 73 个 tag 零复制。
 
 ## 场景 3：页面/控件行为调整
 

@@ -1,7 +1,6 @@
 # Observability Defaults（Micrometer Prometheus v1 / OTel）
 
 > Status: active
-> Source: JDK25+SB4+Q4 升级路线 WI15（2026-10-12，plan 2449；过程记录见 `ai-dev/` 内部档案）
 
 本 doc 记录平台在 JDK25 + Spring Boot 4.1 + Quarkus 4.0.Beta1 基线（roadmap ★ 里程碑）上**有意识采纳**的可观测默认，以及"不回钉"政策。任何改动这些默认的提议都必须先修订本 doc。
 
@@ -21,8 +20,8 @@
 
 ## OpenTelemetry：Q4 默认 + 不回钉政策
 
-- **现状**：全仓无任何 opentelemetry 依赖（零消费方）；application 配置全面无 OTLP exporter/sampler 覆盖（plan 2449 实测 grep 零命中）。
-- **采纳的默认（Decisions 已裁决，no pin-back）**：Q4 的 OTLP exporter `http/protobuf` / port **4318** 默认与 **10%** trace sampling 默认。未来引入 `quarkus-opentelemetry` 时（WI16 GA 后按需求驱动引入，非 WI16 交付面），**不得**配置回 grpc/4317 或调整 sampling 以"还原旧行为"。
+- **现状**：全仓无任何 opentelemetry 依赖（零消费方）；application 配置全面无 OTLP exporter/sampler 覆盖（实测 grep 零命中）。
+- **采纳的默认（Decisions 已裁决，no pin-back）**：Q4 的 OTLP exporter `http/protobuf` / port **4318** 默认与 **10%** trace sampling 默认。未来引入 `quarkus-opentelemetry` 时（GA 后按需求驱动引入，非既定交付面），**不得**配置回 grpc/4317 或调整 sampling 以"还原旧行为"。
 - 若某环境确需覆盖 endpoint，只允许覆盖 `quarkus.otel.exporter.otlp.*` 的 endpoint 值本身，协议与端口默认不动。
 
 ## ORM/DAO 观测现状与缺口

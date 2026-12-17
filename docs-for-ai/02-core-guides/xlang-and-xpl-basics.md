@@ -122,7 +122,7 @@ XLang 表达式支持 `===`/`!==` 严格相等运算符，语义与 `==`/`!=` �
 
 ### XScript 的 try/catch/finally（支持，JS 语义）
 
-XScript 支持 `try {} catch(e) {} finally {}`（JS 兼容语法，plan 2258 落地）。语义：
+XScript 支持 `try {} catch(e) {} finally {}`（JS 兼容语法）。语义：
 
 - `catch(e)` 把异常对象绑定到变量 `e`；**catch 体正常执行完成后吞掉异常，继续执行后续代码**（JS 语义）；需要重抛时在 catch 体内显式 `throw e`；
 - `finally` 块可选，**无论是否抛异常都执行**；
@@ -146,7 +146,7 @@ XScript 支持 `try {} catch(e) {} finally {}`（JS 兼容语法，plan 2258 落
 
 ### 删除属性（`delete`）
 
-XScript 中可使用 JavaScript 风格的 `delete` 一元表达式（plan 2259 落地）：
+XScript 中可使用 JavaScript 风格的 `delete` 一元表达式：
 
 ```js
 let m = {a: 1, b: 2};

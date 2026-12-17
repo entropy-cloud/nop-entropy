@@ -80,9 +80,9 @@ function collectNormative() {
 
 const PATTERNS = [
   { id: 'status-token', re: /^[-*> ]*(状态|Status)\s*[:：]\s*(done|todo|planned|in progress|completed|blocked|done\b|landed)/i },
-  { id: 'time-marker', re: /(Last updated|更新于|Created:|Created on|创建于|变更记录|更新记录|Change ?log|历史版本)/i },
+  { id: 'time-marker', re: /(Last updated|更新于|Created:|Created on|创建于|变更记录|更新记录|(?<![A-Za-z_.])Change ?[Ll]og(?![A-Za-z_])|历史版本)/i },
   { id: 'plan-ref', re: /\bplan \d{3,4}\b/i },
-  { id: 'wi-ref', re: /\bWI ?\d+\b/ },
+  { id: 'wi-ref', re: /\bWI ?\d+[a-z]?\b/ },
 ];
 
 function scan() {
@@ -228,9 +228,11 @@ function runSelfTest() {
     ['status-token', '- WI3 试点收敛: `done`', false], // roadmap 合法状态行形态
     ['time-marker', '> Last updated: 2026-12-17', true],
     ['time-marker', '维护清理路线图见 backlog。', false],
+    ['time-marker', '拦截器 `OrmEntityChangeLogInterceptor` 内置', false], // 类名子串不是文档变更标记（误报回归）
     ['plan-ref', '（plan 2541 W-01，裁定 E）', true],
     ['plan-ref', 'plan X 为占位符', false],
     ['wi-ref', '自 WI14 起替代 JavaxCache', true],
+    ['wi-ref', 'WI10b 裁定：勿接第二道门', true], // 字母后缀变体（盲区回归）
     ['wi-ref', '我们以大局为重', false],
   ];
   let fail = 0;

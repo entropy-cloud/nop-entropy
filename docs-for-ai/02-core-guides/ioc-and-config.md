@@ -307,7 +307,7 @@ IoC 容器 `concurrent-start` 启动图的失败传导、bean 创建/初始化�
 - 编排器 `runVerify`/`confirmSwitch` 在关键窗口复核门态：窗口内门被翻开（含 fail-open）→ 迁移状态行记 `gateFailed` + 类型化失败，不静默继续。多实例操作顺序：先在全部实例观察到 closed（配置源刷新到位）再进入 VERIFY；`completeSwitch`/`abort` 开门经配置源传播。
 
 
-## 平台并发原语纪律（plan 2547 R4-13）
+## 平台并发原语纪律
 
 本平台并发原语（`nop-commons` 的锁 / 调度 / 池 / 缓存）遵循以下纪律；触及这些原语时须遵守。
 
@@ -325,7 +325,7 @@ IoC 容器 `concurrent-start` 启动图的失败传导、bean 创建/初始化�
   `LocalCache` 无 loader / `MapCache` / `ISyncCache` 的默认实现（如 `EhcacheCache`/`HazelcastCache`）：**仅返回已缓存条目**（缺席 map）。
   需要「miss 即加载」用 `computeIfAbsentAsync`/`getAsync`；只要已缓存条目且不希望触发任何加载，**优先用 `getAllPresent`**（语义最明确）。
 
-## 平台销毁链纪律（plan 2548 R4-14）
+## 平台销毁链纪律
 
 平台设施在「销毁/驱逐/等待」动作上的对称性纪律；触及以下原语时须遵守。
 
@@ -337,7 +337,7 @@ IoC 容器 `concurrent-start` 启动图的失败传导、bean 创建/初始化�
 - **监听器生命周期**：`NioFileWatchService` watcher 线程 daemon 化 + `doStop` 有界 `awaitTermination(5s)`（JVM 退出不再等待 watcher）；递归 `unwatch` 回写摘除父 `subEntries`；同路径重复 `watch` 幂等复用同一 entry。
 - **`scheduleAtFixedRate` 补偿语义**（Decision）：任务超周期后按 JDK 原生 fixed-rate 语义立即补跑（可能突发）；不接受补偿节奏的调用方用 `scheduleWithFixedDelay`。`CycleSynchronizer` 推进者死亡时 `processing` 卡死**无自动超时**，解除入口是外部 `restart()`。
 
-## IoC 生命周期 / 配置刷新链纪律（plan 2549 R4-15）
+## IoC 生命周期 / 配置刷新链纪律
 
 - **容器生命周期互斥 + 代际令牌**：`BeanContainerImpl.start/stop/restart` 为 `synchronized`（不嵌套 2506 的 lifecycleLock——锁序契约：容器公开入口不得再入 lifecycleLock）；`singletonScope` volatile。`startGeneration` 代际令牌：**`handleStartError` 的代际校验必须先于 `startFailed` 置位**（顺序颠倒会让旧代失败污染新代终态——`whenComplete` 的 `!startFailed` 分支被跳过，`started` 永不翻转，E-2549-3 由载体 pin1b 抓获）；`joinStart` 侧快照取 `startFuture` 配对代际。
 - **stop 顺序 = 先销毁后清状态**：`BeanContainerImpl.stop` 先执行 scope close + `onContainerStop` 回调，再清 `running/started`；`IocCoreInitializer.destroy` 先 `stop` 后 `registerInstance(parent)`（销毁期解析不落死容器/新建孤儿）。

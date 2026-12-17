@@ -91,7 +91,7 @@
 | `nop.auth.ledger.cleanup-interval` | `1h` | 账本清理触发周期；下限 60s，低于下限启动期 fail-fast |
 | `nop.auth.ledger.delete-batch-size` | `1000` | 账本单轮单表删除上限（有界拾取 + IN 批删）；非正数启动期 fail-fast |
 
-## 账本保留策略（5.1-MA-01，plan 2502）
+## 账本保留策略（5.1-MA-01）
 
 认证六族账本表由 `NopAuthLedgerCleaner` 生命周期链周期清扫（IoC 单例 bean `nopAuthLedgerCleaner` → `LifeCycleSupport` `@PostConstruct start()` → 周期调度，taskName=`nop-auth-ledger-cleanup`）。参数语义 SSOT = 仓库 ai-dev/design/concurrency/ledger-retention-policy.md（R01 族级保留策略，平台内部文档——按 docs-for-ai 边界规则不直接链接），模块配置键：
 
@@ -101,11 +101,11 @@
 | `nop.auth.ledger.cleanup-interval` | 1h | 清理触发周期；下限 60s，低于下限启动期 fail-fast |
 | `nop.auth.ledger.delete-batch-size` | 1000 | 单轮单表删除上限（有界拾取 + IN 批删）；非正数启动期 fail-fast |
 
-清理谓词与保留语义（七族一处实现、处置一致；5.1 第七面随 plan 2569 并入）：
+清理谓词与保留语义（七族一处实现、处置一致；5.1 第七面并入）：
 
 - **NopAuthSession**：锚列 `lastAccessTime`（主锚）+ `logoutTime` 判别（已终结行），超期整行删除——行删除即令牌载荷（accessToken/refreshToken/cacheData）清除。
 - **五族短 TTL 临时行**（mfa_challenge / sms_code / email_code / rate_limit_counter / login_attempt）：锚列 `expireAt`（epoch 毫秒），谓词 `expireAt < now − retention`——过期后滞留超过保留窗才清扫（宁长勿短）；跨键批量清扫，不再依赖键复访触发惰性删除。
-- **trusted-device 过期行清扫（第七族，plan 2569 并入）**：`NopAuthMfaTrustedDevice` 锚列 `expireAt`（Timestamp/DATETIME 语义列，独立 Timestamp 变体通道，谓词绑定同 session 族形态）——过期行随周期清扫，未过期行保留（max-count 口径不受影响）。plan 2502 R1 摘除（Deferred/R3-01 successor）随 2026-11-13 ask-first 授权兑现。
+- **trusted-device 过期行清扫（第七族）**：`NopAuthMfaTrustedDevice` 锚列 `expireAt`（Timestamp/DATETIME 语义列，独立 Timestamp 变体通道，谓词绑定同 session 族形态）——过期行随周期清扫，未过期行保留（max-count 口径不受影响）。摘除裁定（successor 随 2026-11-13 ask-first 授权兑现。
 - 清理失败显式可见：失败轮 ERROR（`nop.auth.ledger.cleanup-fail`）+ 失败计数，周期链由绝缘层保障不断链；错配置（负保留期/非正批删上限/周期低于 60s）启动期 fail-fast（`nop.err.auth.ledger-config-invalid`）。
 
 ## 认证路径规则
@@ -185,14 +185,13 @@ nop-auth 提供完整的两阶段登录（第一因子 → challenge → 第二�
 
 ### 集群部署（多实例）
 
-> plan 2274 落地。
 
 | 关注点 | 配置/装配 | 集群取值 | 未配置时集群后果 |
 |---|---|---|---|
 | 会话持久化 | `nop.auth.login.use-dao-user-context-cache` | `true` | 会话仅存单节点内存，跨节点请求 401 |
 | MFA/验证码 store | `nop.auth.mfa.store-type` | `redis`（性能优选；默认 `db` 已集群安全） | 误配 `local` 时挑战/验证码跨节点不可见 |
-| 发码限流 | `nop.auth.rate-limit.store-type` | `redis` 或 `db`（无 Redis 部署取 `db`，表 `nop_auth_rate_limit_counter`，plan 2275） | 阈值被节点数稀释（默认 `local`） |
-| 登录失败计数 | `nop.auth.login-attempt.store-type` | `redis` 或 `db`（无 Redis 部署取 `db`，表 `nop_auth_login_attempt`，plan 2275） | 锁号阈值被节点数稀释（默认 `local`） |
+| 发码限流 | `nop.auth.rate-limit.store-type` | `redis` 或 `db`（无 Redis 部署取 `db`，表 `nop_auth_rate_limit_counter`） | 阈值被节点数稀释（默认 `local`） |
+| 登录失败计数 | `nop.auth.login-attempt.store-type` | `redis` 或 `db`（无 Redis 部署取 `db`，表 `nop_auth_login_attempt`） | 锁号阈值被节点数稀释（默认 `local`） |
 | 图形验证码缓存 | `verifyCodeCache` 注入满足 **TTL 保持契约**（写入带 `verify-code-timeout` TTL）的分布式 `ICache`（如基于 `putExAsync` 的适配实现） | 适配实现（不可直接注入 `NosqlCache`——其 put 无 TTL，验证码将永不过期） | LB 轮询下验证码必失败（或用粘滞会话） |
 | JWT 签名 | `nop.auth.jwt.enc-key` | **必须显式配置** | 未配置时按 JVM 随机派生密钥，token 跨节点/重启不可验 |
 
@@ -202,7 +201,7 @@ nop-auth 提供完整的两阶段登录（第一因子 → challenge → 第二�
 - 发码限流组件 `ISendCodeRateLimiter`：scope=login（`sendSmsCode`/`sendMfaCode` 共用）与 scope=bind（`bindSms`/`bindEmail`/channel-proof 共用）组内共享、组间隔离；三层语义 = 同目标间隔 + 同目标日配额 + 同 IP 日配额；错误 param 统一脱敏（email 维度经 `channel` 键）。Redis 实现单键原子（INCRBY/SETNX+PX），跨键复合存在有界竞态漂移（已裁定可接受）。
 - 登录失败计数 `ILoginAttemptStore.incrementLoginFailCount` 为接口级原子递增（Local 临界区 / Redis INCRBY），集群下锁号阈值不再被节点数稀释。
 - 本地只读缓存（集群可接受，无需配置）：`SiteMapProviderImpl`（DB 读穿透）、`JWKPublicKeyLocator`（IdP 公钥 TTL 刷新）——跨节点仅存在陈旧窗口，数据源仍为 DB/IdP。
-- `JWKPublicKeyLocator` 拉取节流双门（A1，plan 2573）：成功后按 `minTimeBetweenJwksRequests`（缺省 60s）速率窗节流；**拉取失败后进入短退避窗**（`minTimeBetweenJwksRequests/10`，缺省 6s，下限 1s）——失败不占满速率窗（IdP 恢复后无需等满 60s 即可重试），但退避窗内不再对未知 `kid` 逐请求发起拉取（封住 JWKS 故障期间攻击者用随机 kid JWT 制造的 IdP 请求放大）；失败期间有旧钥 grace 返回旧钥、无旧钥返回 null。
+- `JWKPublicKeyLocator` 拉取节流双门（A1）：成功后按 `minTimeBetweenJwksRequests`（缺省 60s）速率窗节流；**拉取失败后进入短退避窗**（`minTimeBetweenJwksRequests/10`，缺省 6s，下限 1s）——失败不占满速率窗（IdP 恢复后无需等满 60s 即可重试），但退避窗内不再对未知 `kid` 逐请求发起拉取（封住 JWKS 故障期间攻击者用随机 kid JWT 制造的 IdP 请求放大）；失败期间有旧钥 grace 返回旧钥、无旧钥返回 null。
 
 ### 用户自助 / 管理员 MFA API
 
@@ -437,15 +436,15 @@ MFA 敏感表**禁止通用 CRUD 写**：八张表的 BizModel（共同基类 `M
 
 **联系方式变更治理（A2-followup-1 W12 路由项 3）**：`NopAuthUser` 的 phone/email 经通用 CRUD（save/update preparer 路径，ORM 脏属性判定）修改被分级：非 admin 登录调用方（含修改本人行）→ `ERR_AUTH_CONTACT_CHANGE_NOT_ALLOWED`（联系方式变更需管理员或专用流程）；admin → 放行 + `user:contact-changed` 审计事件（改人留痕，不落明文新旧值）；无登录态内部调用（批量导入/数据准备）→ 放行。非联系字段（nickname 类）通用修改行为不变。用户自助 changePhone/changeEmail 专用正门（含 proof/MFA ceremony）未提供——需变更联系方式的用户联系管理员。租户变体面 `NopAuthUser_tenant` 复用同一 BizModel，同口径覆盖。
 
-**Redis 账本键 TTL 附着补偿语义（5.1-MA-02，plan 2569）**：Redis 族账本键（login-fail / send-code 限流 / mfa-challenge / sms-code / email-code 失败计数）的 `INCRBY`+`PEXPIRE` 附着失败（瞬时网络故障曾使键以无 TTL 形态残留——attempt 锁号键永不清理需人工 DEL）经统一通道 `RedisTtlGuard.attachTtl` 收敛：附着失败 → 补偿删除键 + ERROR（`nop.auth.redis-ttl-attach-fail-compensate-delete`）后原样上抛。按族语义声明：attempt 族计数丢失无害（登录本已失败，下次递增重设 TTL）；limiter 族当日配额重置（劣于毒键锁死配额，日键有界）；code 族重取验证码（无害）。键不以无 TTL 形态残留。
+**Redis 账本键 TTL 附着补偿语义（5.1-MA-02）**：Redis 族账本键（login-fail / send-code 限流 / mfa-challenge / sms-code / email-code 失败计数）的 `INCRBY`+`PEXPIRE` 附着失败（瞬时网络故障曾使键以无 TTL 形态残留——attempt 锁号键永不清理需人工 DEL）经统一通道 `RedisTtlGuard.attachTtl` 收敛：附着失败 → 补偿删除键 + ERROR（`nop.auth.redis-ttl-attach-fail-compensate-delete`）后原样上抛。按族语义声明：attempt 族计数丢失无害（登录本已失败，下次递增重设 TTL）；limiter 族当日配额重置（劣于毒键锁死配额，日键有界）；code 族重取验证码（无害）。键不以无 TTL 形态残留。
 
-**可信设备并发纪律（5.1-MA-04，plan 2569）**：`register` 新行路径以 per-user 锁串行化（`IResourceLockManager`，ref `nopAuthSessionFlushLockManager`；原 check-then-insert 并发不同 deviceHash 曾双双越过 max-count → 越界行）；`isExempted` 的 lastUsedAt 更新为条件 UPDATE（`where sid=? and expireAt > now`，并发删除后 update-on-deleted 曾抛 `ERR_ORM_UPDATE_ENTITY_NOT_FOUND` 500，现 affected=0 静默 false）。时点语义声明：因子撤销后至多毫秒~秒级窗口内，已读入豁免判定的在途登录仍可豁免（豁免判定与撤销矩阵无跨请求事务互斥，fail-safe 由同 hash UK 与固定窗口承载）。
+**可信设备并发纪律（5.1-MA-04）**：`register` 新行路径以 per-user 锁串行化（`IResourceLockManager`，ref `nopAuthSessionFlushLockManager`；原 check-then-insert 并发不同 deviceHash 曾双双越过 max-count → 越界行）；`isExempted` 的 lastUsedAt 更新为条件 UPDATE（`where sid=? and expireAt > now`，并发删除后 update-on-deleted 曾抛 `ERR_ORM_UPDATE_ENTITY_NOT_FOUND` 500，现 affected=0 静默 false）。时点语义声明：因子撤销后至多毫秒~秒级窗口内，已读入豁免判定的在途登录仍可豁免（豁免判定与撤销矩阵无跨请求事务互斥，fail-safe 由同 hash UK 与固定窗口承载）。
 
-**账本清扫第七族（5.1 第七面，plan 2569/2502 移交兑现）**：`NopAuthLedgerCleaner` 由六族扩为七族——`NopAuthMfaTrustedDevice` 过期行（expireAt 为 Timestamp 列，独立 Timestamp 变体通道）随周期清扫；未过期行保留（max-count 口径不受影响）。
+**账本清扫第七族（5.1 第七面）**：`NopAuthLedgerCleaner` 由六族扩为七族——`NopAuthMfaTrustedDevice` 过期行（expireAt 为 Timestamp 列，独立 Timestamp 变体通道）随周期清扫；未过期行保留（max-count 口径不受影响）。
 
-**SSO 登出 IdP 聚合（5.1-I-06，plan 2569）**：`OAuthLoginServiceImpl.doLogout`（非 SSO_CALLBACK 分支）IdP 登出外呼纳入 `waitAll` 聚合 + 失败 ERROR（`nop.err.auth.sso-logout-idp-fail`）+ 随聚合 future 传播——**对外行为变化声明**：IdP 外呼失败时本地登出已成功但整体 logout future 失败（原形态半成功不可见；实施期深化发现原顺序下上下文读取晚于本地移除，IdP 登出请求从未发出）；客户端重试登出幂等无害（已吊销 token parseAuthToken 返回 null → success）。
+**SSO 登出 IdP 聚合（5.1-I-06）**：`OAuthLoginServiceImpl.doLogout`（非 SSO_CALLBACK 分支）IdP 登出外呼纳入 `waitAll` 聚合 + 失败 ERROR（`nop.err.auth.sso-logout-idp-fail`）+ 随聚合 future 传播——**对外行为变化声明**：IdP 外呼失败时本地登出已成功但整体 logout future 失败（原形态半成功不可见；实施期深化发现原顺序下上下文读取晚于本地移除，IdP 登出请求从未发出）；客户端重试登出幂等无害（已吊销 token parseAuthToken 返回 null → success）。
 
-**Dao-cache 会话 flush 契约（2.3-C1-010，plan 2568）**：`nop.auth.login.use-dao-user-context-cache` 部署下，`DaoUserContextCache.saveUserContextAsync` 为 per-session 单飞（`IResourceLockManager`，bean `nopAuthSessionFlushLockManager` 缺省本地实现，可换分布式实现）内的**基线条件 UPDATE**：乐观条件 = `getUserContextAsync` 读时捕获的 DB 行基线（refreshToken + lastAccessTime）+ `logoutType=0` 守卫。affected=0 且行存在 → 副本过期（token 已被其他副本旋转/行已登出），**放弃写入**并 WARN（`nop.auth.session-flush-stale-abandoned`）——本请求内非 token 字段修改（nickName/roles 等 cacheData 内容）不落库；副本 request-scoped、下请求重读 DB，丢失窗口为单请求内变更，fail-safe（DB 中 token 权威）优先于 last-writer-wins。affected=0 且行不存在 → 登录路径同会话 insert 待 flush，回退实体改写（行未提交前对其他写者不可见）。仅落库成功后 `clearDirty`；flush 异常 ERROR（`nop.auth.session-flush-fail`）——`AuthHttpServerFilter` 丢弃 flush 返回值，日志为唯一观测面。checkExpired 过期标记同为显式条件 UPDATE（仅未登出行）。回归钉：`TestDaoUserContextCacheConditionalFlush`（红① 过期副本不回滚旋转 token / 红④ 并发过期副本 flush / 绿① logout 后放弃 / 绿② 全字段落库 / 基线字段不进 cacheData 白名单钉）。
+**Dao-cache 会话 flush 契约（2.3-C1-010）**：`nop.auth.login.use-dao-user-context-cache` 部署下，`DaoUserContextCache.saveUserContextAsync` 为 per-session 单飞（`IResourceLockManager`，bean `nopAuthSessionFlushLockManager` 缺省本地实现，可换分布式实现）内的**基线条件 UPDATE**：乐观条件 = `getUserContextAsync` 读时捕获的 DB 行基线（refreshToken + lastAccessTime）+ `logoutType=0` 守卫。affected=0 且行存在 → 副本过期（token 已被其他副本旋转/行已登出），**放弃写入**并 WARN（`nop.auth.session-flush-stale-abandoned`）——本请求内非 token 字段修改（nickName/roles 等 cacheData 内容）不落库；副本 request-scoped、下请求重读 DB，丢失窗口为单请求内变更，fail-safe（DB 中 token 权威）优先于 last-writer-wins。affected=0 且行不存在 → 登录路径同会话 insert 待 flush，回退实体改写（行未提交前对其他写者不可见）。仅落库成功后 `clearDirty`；flush 异常 ERROR（`nop.auth.session-flush-fail`）——`AuthHttpServerFilter` 丢弃 flush 返回值，日志为唯一观测面。checkExpired 过期标记同为显式条件 UPDATE（仅未登出行）。回归钉：`TestDaoUserContextCacheConditionalFlush`（红① 过期副本不回滚旋转 token / 红④ 并发过期副本 flush / 绿① logout 后放弃 / 绿② 全字段落库 / 基线字段不进 cacheData 白名单钉）。
 
 ## 相关文档
 

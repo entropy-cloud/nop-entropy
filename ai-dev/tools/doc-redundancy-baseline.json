@@ -1,2700 +1,9 @@
 {
-  "generatedAt": "2026-12-17T22:53:48.795Z",
+  "owner": "ai-dev/backlog/doc-system-ssot-roadmap.md (WI7)",
+  "policy": "只减不增（only-reduction）：新增命中使门禁转红；清理后用 --update 原地收缩基线；模式变更（正则扩窄）需全量重建本文件",
+  "note": "机械命中基线；2026-12-18 第二轮全量重建：wi-ref 扩字母后缀变体、time-marker 修 ChangeLog/配置键误报；docs-for-ai 全域 plan/WI/状态 token/时间标记清零后重建",
+  "generatedAt": "2026-12-17T23:01:33.142Z",
   "findings": [
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/00-start-here/truth-and-precedence.md",
-      "line": 34,
-      "excerpt": "| **时效性（Time-Sensitive）** | AI 开发记录区的 analysis/logs/plans/audits/bugs/testing/backlog/discussions | **必须带日期/时间戳**（analysis 还要 Status；roadmap 带 Last updated） | 记"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/00-start-here/truth-and-precedence.md",
-      "line": 38,
-      "excerpt": "1. **Normative 不写历史**：不得出现“Updated/更新于/历史版本/Stage N/plan NNN/WI N/第 N 轮审计”等时间演化叙述；变更历史由 git 与时效性文档承担。"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/01-repo-map/module-groups.md",
-      "line": 30,
-      "excerpt": "| 全栈语义级录制与回放 | `nop-dev-tools/nop-devtools-recorder` | plan 2598 桥接模块：WS `record.*` 控制面 SPI、三层 API 采集（HTTP filter / GraphQL 操作帧 / 多播 IGraphQLLogger 载荷）、事务感知 ORM"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/api-model-and-codegen.md",
-      "line": 330,
-      "excerpt": "- 逐模块登记：nop-ai-api 66 个生成物（22 Api + 44 Bean）2026-09-15 曾裁定\"保留为生成面 + 显式登记\"；**WI14/plan 2446（2026-10-12）推翻该裁定并删除**——零消费者五形态普查确证死代码，22 实体 xmeta 已打 `tagSet=\"no-api\""
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/02-core-guides/api-model-and-codegen.md",
-      "line": 330,
-      "excerpt": "- 逐模块登记：nop-ai-api 66 个生成物（22 Api + 44 Bean）2026-09-15 曾裁定\"保留为生成面 + 显式登记\"；**WI14/plan 2446（2026-10-12）推翻该裁定并删除**——零消费者五形态普查确证死代码，22 实体 xmeta 已打 `tagSet=\"no-api\""
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/auth-and-permissions.md",
-      "line": 258,
-      "excerpt": "平台的显式声明模型存在三处 fail-open 判定点（`GraphQLActionAuthChecker`）+ 一处同族点（`ObjMetaBasedValidator`），`require-auth-checker` / `strict-action-auth` 两个 opt-in 配置键（P1-2.6 修复族，p"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/chart-static-render.md",
-      "line": 22,
-      "excerpt": "1. **option JSON 直通**：`io.nop.chart.echarts.render.EChartsRenderer.renderPng(optionJson, width, height[, timeoutMs])` / `renderSvg(...[, timeoutMs])`。入口即 EChart"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/chart-static-render.md",
-      "line": 33,
-      "excerpt": "- 超时不再有全局可变入口（`configureTimeout` 已移除，plan 2586）：请求级超时经 `renderPng/renderSvg/renderCanvas/renderSvg` 的 `timeoutMs` 参数传递；引擎挂 JVM shutdown hook 关闭全部存活 Context 与超时调"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/error-handling.md",
-      "line": 120,
-      "excerpt": "- **例外/先例（全量英文模块族）**：`nop-ai` 模块族的 `ErrorCode.define(...)` 描述统一使用**英文**（含各 `*Errors` 容器与模块内联 `define(...)`），不再区分转换类/业务类来源。英文描述保证 `getMessage()` / `getDescriptio"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/02-core-guides/error-handling.md",
-      "line": 120,
-      "excerpt": "- **例外/先例（全量英文模块族）**：`nop-ai` 模块族的 `ErrorCode.define(...)` 描述统一使用**英文**（含各 `*Errors` 容器与模块内联 `define(...)`），不再区分转换类/业务类来源。英文描述保证 `getMessage()` / `getDescriptio"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/error-handling.md",
-      "line": 121,
-      "excerpt": "- **边界演进（为什么是全模块族）**：该例外最初仅覆盖\"由历史裸异常转换、逐字保留历史消息\"的转换类错误码（来源驱动分界，起源：plan 2026-07-31-2248-2 scan-hollow 基线清零的 UOE 转换、2026-08-01-0936-1/2/3 与 2026-07-31-1834-3 的 IA"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/02-core-guides/error-handling.md",
-      "line": 121,
-      "excerpt": "- **边界演进（为什么是全模块族）**：该例外最初仅覆盖\"由历史裸异常转换、逐字保留历史消息\"的转换类错误码（来源驱动分界，起源：plan 2026-07-31-2248-2 scan-hollow 基线清零的 UOE 转换、2026-08-01-0936-1/2/3 与 2026-07-31-1834-3 的 IA"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/error-handling.md",
-      "line": 122,
-      "excerpt": "- **ID 命名空间跨模块为有意为之（W2 下沉修订，plan 2026-08-15-0604-2）**：`ERR_AI_AGENT_INVALID_ARG`（`invalid argument: {msg}`）随 LLM 可靠性子集下沉从 `NopAiAgentErrors` 并入 `NopAiCoreErrors"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/flux-rendering.md",
-      "line": 552,
-      "excerpt": "真实样例：nop-app-erp `app-erp-all/src/main/resources/_vfs/_delta/default/nop/web/xlib/flux-control.xlib`（plan 2026-08-24-1147-1，含完整 bizObjName 派生链与 5 tag 重写）。"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/incremental-build.md",
-      "line": 20,
-      "excerpt": "它内部完成：health 预检（不可达时提示 `start.sh`）→ JSON 组装（参数直传，保留含空格/引号/反斜杠路径）→ 异步 `POST /v1/run wait=false` + **长轮询链** `GET /v1/job/{id}?waitMs=10000` 并在 stderr 实时输出排队/运行进度（"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/incremental-build.md",
-      "line": 40,
-      "excerpt": "- `GET /v1/job/{id}` **缺省 `waitMs=60s` 是长轮询**（plan 2588 裁定）：作业未终态时请求阻塞至状态变化或 60s；**只想要即时快照必须带 `?waitMs=0`**。非终态快照含 `phase`/`elapsedMs`（当前执行阶段，来自 ProgressRegistr"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/invariant-guards.md",
-      "line": 72,
-      "excerpt": "`.github/workflows/maven.yml` 的 `invariant-gate` job（`needs: build`）在 `build` 成功后运行聚合入口。4 条 Node 扫描器依赖 `pnpm` + Node 22（工具目录的 pnpm-lock.yaml）；limit 测试依赖 JDK 25（"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/02-core-guides/invariant-guards.md",
-      "line": 72,
-      "excerpt": "`.github/workflows/maven.yml` 的 `invariant-gate` job（`needs: build`）在 `build` 成功后运行聚合入口。4 条 Node 扫描器依赖 `pnpm` + Node 22（工具目录的 pnpm-lock.yaml）；limit 测试依赖 JDK 25（"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/ioc-and-config.md",
-      "line": 310,
-      "excerpt": "## 平台并发原语纪律（plan 2547 R4-13）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/ioc-and-config.md",
-      "line": 328,
-      "excerpt": "## 平台销毁链纪律（plan 2548 R4-14）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/ioc-and-config.md",
-      "line": 340,
-      "excerpt": "## IoC 生命周期 / 配置刷新链纪律（plan 2549 R4-15）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/model-first-development.md",
-      "line": 579,
-      "excerpt": "判定规则见下；完整保留/收敛清单与逐点裁定记录在 `ai-dev` 的调研文档（plan 2255 落档）。"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/model-first-development.md",
-      "line": 612,
-      "excerpt": "- **EQL 运算符优先级（2026-08-23 已修复，plan 2256/2257）**：历史缺陷两处——①算术：`sqlExpr_bit` 文法备选顺序曾与标准相反（`|` 最紧、`/` 接近最松），多个 `/` 夹 `+`/`-` 的表达式被静默重排（`A/B + C/D` 编译为 `(A/B+C)/D`）且"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/model-first-development.md",
-      "line": 648,
-      "excerpt": "### 事务状态机与批队列契约（2.4 切片束 b，plan 2553）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/model-first-development.md",
-      "line": 661,
-      "excerpt": "- **驱动层批写 chunk 化（2.5 切片，plan 2554）**：tdengine 按「行数 × 子表声明 × 估算字节」三因子切分（`nop.orm.td.batch-max-rows`/`-bytes`），同子表 TAGS 分歧显式 WARN（首行 wins 行为保持）；rpc 按 `nop.orm.rp"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/model-first-development.md",
-      "line": 716,
-      "excerpt": "### Redis 原子性与重启契约（2.5 切片，plan 2554）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/model-first-development.md",
-      "line": 724,
-      "excerpt": "## ORM 模型运行期可见性与发布安全契约（plan 2552，R4-18）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/model-first-development.md",
-      "line": 753,
-      "excerpt": "## 跨节点时钟口径（plan 2566 R4-32，2.5-C7-013）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/observability-defaults.md",
-      "line": 4,
-      "excerpt": "> Source: JDK25+SB4+Q4 升级路线 WI15（2026-10-12，plan 2449；过程记录见 `ai-dev/` 内部档案）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/02-core-guides/observability-defaults.md",
-      "line": 4,
-      "excerpt": "> Source: JDK25+SB4+Q4 升级路线 WI15（2026-10-12，plan 2449；过程记录见 `ai-dev/` 内部档案）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/observability-defaults.md",
-      "line": 24,
-      "excerpt": "- **现状**：全仓无任何 opentelemetry 依赖（零消费方）；application 配置全面无 OTLP exporter/sampler 覆盖（plan 2449 实测 grep 零命中）。"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/02-core-guides/observability-defaults.md",
-      "line": 25,
-      "excerpt": "- **采纳的默认（Decisions 已裁决，no pin-back）**：Q4 的 OTLP exporter `http/protobuf` / port **4318** 默认与 **10%** trace sampling 默认。未来引入 `quarkus-opentelemetry` 时（WI16 GA 后"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/02-core-guides/orm-model-design.md",
-      "line": 354,
-      "excerpt": "| `audit` | column | 记录字段级变更日志到 `NopSysChangeLog` |"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/orm-sharding.md",
-      "line": 48,
-      "excerpt": "**读路径**（plan 2320）：EQL/QueryBean 编译时定位 shardProp **等值条件**（参数或字面量形态），将参数序号/字面量作为静态信息写入 TABLE marker；执行期 `GenSqlTransformer` 从当次 paramValues 取值路由，改写表名后缀并切换 queryS"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/orm-sharding.md",
-      "line": 73,
-      "excerpt": "## 执行引擎（fan-out 与归并，plan 2321）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/service-layer.md",
-      "line": 227,
-      "excerpt": "要点（P1-2.6-005/006 修复后确立，plan 2378）："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/service-layer.md",
-      "line": 335,
-      "excerpt": "## GraphQL WS 订阅推送的执行载体（nop-service-framework，2.3-C8-001，plan 2498）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/service-layer.md",
-      "line": 343,
-      "excerpt": "## 异步 biz action 的上下文传播契约（nop-service-framework，C3-002/C3-007 同族，plan 2499）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/service-layer.md",
-      "line": 353,
-      "excerpt": "## SSO token 刷新的异步化契约（nop-auth-sso，2.3-C4-007，plan 2508）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/service-layer.md",
-      "line": 362,
-      "excerpt": "## 网关上游调用的准入上界契约（nop-gateway，2.3-C8-002，plan 2508）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/service-layer.md",
-      "line": 370,
-      "excerpt": "## 共享可变状态原子化与断连传播契约（nop-service-framework，2.3-C1/C2/C3 束，plan 2550）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/service-layer.md",
-      "line": 386,
-      "excerpt": "## 异步 action 执行器治理与 WS 活性面契约（nop-service-framework，2.3-C4/C8/C9 束 b，plan 2551）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/service-layer.md",
-      "line": 396,
-      "excerpt": "- **WS 会话活性**：连续 3 次发送失败即复用 onClose 清理路径断连；活性记账（`lastInboundAt`，plan 2585 Phase 2 更名自 `lastPongAt`：任意入站帧续期，idle 判定不再以自定义 pong 为唯一依据，标准 graphql-ws 客户端不被误杀）+ idle"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/testing.md",
-      "line": 23,
-      "excerpt": "3. 若 SUT 与某 JDK API 存在**刻意的语义分歧**，用 pinning 测试锚定分歧点并在注释写明「勿改为代理 JDK」，例如 `StringHelper.isWhitespace` 采用 XML 6 字符集 `{' ','\\n','\\r','\\t','\\f','\\b'}`：认 `\\b`、拒 VT `\\"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/testing.md",
-      "line": 576,
-      "excerpt": "## 双实现 HTTP 适配层契约测试（plan 2406，P1-4.2-001/002）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/testing.md",
-      "line": 595,
-      "excerpt": "## 测试数据目录契约（P1-6.8-003/005/006，plan 2393）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/testing.md",
-      "line": 599,
-      "excerpt": "## 评测测试口径：真实链路优先（plan 2402，P1-7.4-002）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/workflow-configuration.md",
-      "line": 445,
-      "excerpt": "`/nop/wf/base/approval-support.xbiz` 提供的五个审批 mutation（submitForApproval/withdrawApproval/approve/reject/reverseApprove）按「引擎路由 gate + 引擎回调标记」分层（P1-3.1-001，plan 2"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/workflow-configuration.md",
-      "line": 478,
-      "excerpt": "- **多节点部署语义（plan 2514）**：扫描经 DB 条件 UPDATE 抢占（holderId+租约）实现单飞，多节点/重叠 cron 下 dueAction 副作用恰好一次；扫描分批与失败退避契约见 `../03-modules/nop-wf.md`「并发与扫描契约」。"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/workflow-configuration.md",
-      "line": 479,
-      "excerpt": "- **dueAction 缺失部署盲区（plan 2541 W-01，裁定 E）**：步骤配置了 `dueTimeExpr` 而未配置 `dueAction` 时该步骤永不被自动驱动——扫描期以周期性 WARN 显式提示（`nop.wf.scheduler.skip-due-task-without-due-acti"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/xlang-and-xpl-basics.md",
-      "line": 125,
-      "excerpt": "XScript 支持 `try {} catch(e) {} finally {}`（JS 兼容语法，plan 2258 落地）。语义："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/02-core-guides/xlang-and-xpl-basics.md",
-      "line": 149,
-      "excerpt": "XScript 中可使用 JavaScript 风格的 `delete` 一元表达式（plan 2259 落地）："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-ai-gateway.md",
-      "line": 240,
-      "excerpt": "选择策略 = `ISelectionStrategy` 接口（nop-ai-gateway `io.nop.ai.gateway.routing`——plan 2424/WI5 自 nop-ai-core 迁入；模型类配置类型与解析 helper 仍留守 nop-ai-core）。默认策略 = `DefaultSele"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-ai-gateway.md",
-      "line": 240,
-      "excerpt": "选择策略 = `ISelectionStrategy` 接口（nop-ai-gateway `io.nop.ai.gateway.routing`——plan 2424/WI5 自 nop-ai-core 迁入；模型类配置类型与解析 helper 仍留守 nop-ai-core）。默认策略 = `DefaultSele"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-ai-gateway.md",
-      "line": 289,
-      "excerpt": "## 流式 failover 缓冲与并发契约（plan 2509，2.3-C3-003 同族）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-ai-gateway.md",
-      "line": 310,
-      "excerpt": "| 模型类路由组 / 选择策略（nop-ai-gateway，plan 2424/WI5 迁入） | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/ModelClassRouter.java` / `ISelectionStrategy.j"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-ai-gateway.md",
-      "line": 310,
-      "excerpt": "| 模型类路由组 / 选择策略（nop-ai-gateway，plan 2424/WI5 迁入） | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/ModelClassRouter.java` / `ISelectionStrategy.j"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-ai-gateway.md",
-      "line": 320,
-      "excerpt": "## 时钟口径（plan 2566 R4-32，2.3-C8-005 + 3.3-C7-002）"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-ai.md",
-      "line": 27,
-      "excerpt": "| NopAiRequirementHistory | `nop_ai_requirement_history` | 需求历史版本 |"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-ai.md",
-      "line": 30,
-      "excerpt": "| NopAiPromptTemplateHistory | `nop_ai_prompt_template_history` | Prompt 模板历史版本 |"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-ai.md",
-      "line": 34,
-      "excerpt": "| NopAiGenFileHistory | `nop_ai_gen_file_history` | 生成文件历史版本 |"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 94,
-      "excerpt": "## 账本保留策略（5.1-MA-01，plan 2502）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 104,
-      "excerpt": "清理谓词与保留语义（七族一处实现、处置一致；5.1 第七面随 plan 2569 并入）："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 108,
-      "excerpt": "- **trusted-device 过期行清扫（第七族，plan 2569 并入）**：`NopAuthMfaTrustedDevice` 锚列 `expireAt`（Timestamp/DATETIME 语义列，独立 Timestamp 变体通道，谓词绑定同 session 族形态）——过期行随周期清扫，未过期行保"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 188,
-      "excerpt": "> plan 2274 落地。"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 194,
-      "excerpt": "| 发码限流 | `nop.auth.rate-limit.store-type` | `redis` 或 `db`（无 Redis 部署取 `db`，表 `nop_auth_rate_limit_counter`，plan 2275） | 阈值被节点数稀释（默认 `local`） |"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 195,
-      "excerpt": "| 登录失败计数 | `nop.auth.login-attempt.store-type` | `redis` 或 `db`（无 Redis 部署取 `db`，表 `nop_auth_login_attempt`，plan 2275） | 锁号阈值被节点数稀释（默认 `local`） |"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 205,
-      "excerpt": "- `JWKPublicKeyLocator` 拉取节流双门（A1，plan 2573）：成功后按 `minTimeBetweenJwksRequests`（缺省 60s）速率窗节流；**拉取失败后进入短退避窗**（`minTimeBetweenJwksRequests/10`，缺省 6s，下限 1s）——失败不占满速"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 440,
-      "excerpt": "**Redis 账本键 TTL 附着补偿语义（5.1-MA-02，plan 2569）**：Redis 族账本键（login-fail / send-code 限流 / mfa-challenge / sms-code / email-code 失败计数）的 `INCRBY`+`PEXPIRE` 附着失败（瞬时网络故障"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 442,
-      "excerpt": "**可信设备并发纪律（5.1-MA-04，plan 2569）**：`register` 新行路径以 per-user 锁串行化（`IResourceLockManager`，ref `nopAuthSessionFlushLockManager`；原 check-then-insert 并发不同 deviceHash"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 444,
-      "excerpt": "**账本清扫第七族（5.1 第七面，plan 2569/2502 移交兑现）**：`NopAuthLedgerCleaner` 由六族扩为七族——`NopAuthMfaTrustedDevice` 过期行（expireAt 为 Timestamp 列，独立 Timestamp 变体通道）随周期清扫；未过期行保留（max"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 446,
-      "excerpt": "**SSO 登出 IdP 聚合（5.1-I-06，plan 2569）**：`OAuthLoginServiceImpl.doLogout`（非 SSO_CALLBACK 分支）IdP 登出外呼纳入 `waitAll` 聚合 + 失败 ERROR（`nop.err.auth.sso-logout-idp-fail`）+"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-auth.md",
-      "line": 448,
-      "excerpt": "**Dao-cache 会话 flush 契约（2.3-C1-010，plan 2568）**：`nop.auth.login.use-dao-user-context-cache` 部署下，`DaoUserContextCache.saveUserContextAsync` 为 per-session 单飞（`IRe"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-batch.md",
-      "line": 162,
-      "excerpt": "> （filter/orderBy）。历史版本的 `<eql>` 节点因引擎从未接线（声明后被静默丢弃→全表扫描）已从"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-bytecode.md",
-      "line": 16,
-      "excerpt": "- 退出码（**report-only，与 nop-lint findings=1 哲学不同**）：`0` = 运行完成（有无 findings 均 0）；`2` = 失败（usage 错误 / 缺失输入 / 损坏产物 / 分析异常），fail-fast 不输出部分报告。分析层异常（含截断 class 深解析失败）经 "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-bytecode.md",
-      "line": 17,
-      "excerpt": "- 运行时限（R1.4 / plan 2367）：`--max-runtime-seconds <n>`（默认 600，合法域 ≥0，`0` = 立即超时）。deadline 检查在 `ForwardSolver.solve()` worklist 循环内——可中断单方法内 in-flight 的不收敛求解；超限以 `"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-bytecode.md",
-      "line": 18,
-      "excerpt": "- read-back 单开契约（plan 2564 W-14）：分析读回阶段对每个 jar 输入经 `run(args, out, err, jarOpener)` 注入式 seam 至多打开 1 次 `JarFile`（per-input try-with-resources，镜像 `ClassArtifactCo"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-code.md",
-      "line": 169,
-      "excerpt": "## 变更分析 / 增量索引契约（P1-6.7-009/010/011，plan 2401）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-code.md",
-      "line": 197,
-      "excerpt": "## 读路径/删除链/外部进程并发契约（plan 2565 R4-31 十四工单）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-commons-cache-contract.md",
-      "line": 23,
-      "excerpt": "| `EhcacheCache`（WI14 起替代 `JavaxCache`） | 覆写：Ehcache `cache.putIfAbsent` 返回前值 `==null` 判定（原子） | 不覆写：走 `ICache` 锁化 default（Ehcache 无原子 computeIfAbsent） | **恒返回 `"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-commons-cache-contract.md",
-      "line": 24,
-      "excerpt": "| `HazelcastCache` | 覆写：IMap `putIfAbsent`（原子） | 覆写：`IMap.computeIfAbsent`（**服务端原子**） | **恒返回 `null`** | **有明确语义的空实现** | 包装 Hazelcast 原生 `IMap`（WI14 起脱离 JCache "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-commons-cache-contract.md",
-      "line": 26,
-      "excerpt": "**`EhcacheCache.getAndSet` 的语义裁定（WI14 plan 2448）**：Ehcache 3 无原子 `getAndPut`，`getAndSet` 走 `ICache` 竞态 default（get+put 非原子）——并发场景不保证单一胜者；需要原子 getAndSet 时使用 Haze"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-commons-cache-contract.md",
-      "line": 26,
-      "excerpt": "**`EhcacheCache.getAndSet` 的语义裁定（WI14 plan 2448）**：Ehcache 3 无原子 `getAndPut`，`getAndSet` 走 `ICache` 竞态 default（get+put 非原子）——并发场景不保证单一胜者；需要原子 getAndSet 时使用 Haze"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-credential.md",
-      "line": 148,
-      "excerpt": "- **创建规则**（`saveCredential` 可选输入 `scope`/`ownerId`，空串视同未传）：建 system 级限管理员（无登录态的内部调用按一期行为放行）；建 user 级必填 ownerId——普通用户强制等于当前登录用户（传入他人也被强制为本人），管理员可代建指定他人 owner（审计载"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-credential.md",
-      "line": 204,
-      "excerpt": "- `NopCredentialAuth`：credentialId + roleId（(credentialId, roleId) 唯一约束）+ createTime/createdBy 审计列；**物理删除、无软删除列**（revoke→re-grant 循环靠物理删除与唯一约束天然成立）；授权变更审计走平台 Ch"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-devtools-recorder.md",
-      "line": 1,
-      "excerpt": "# nop-devtools-recorder — 全栈语义级录制与分层回放（plan 2598）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-devtools-recorder.md",
-      "line": 20,
-      "excerpt": "- **前端会话实时合并与断连宽限（FT4，plan 2606）**：`capture.upload(kind=session)` 上行条目（base64 JSON 数组）按发起 WS 会话合并进录制会话（`source=frontend` + 会话内单调 serverSeq，归属 fail-closed）；WS de"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-devtools-recorder.md",
-      "line": 40,
-      "excerpt": "- `/px/*` 代理请求体已捕获（plan 2604）：runProxy 把原始 ApiRequest 写入 ctx 属性（`nop.rpc.request`），logger 脱敏（`RecordingPayloadMask` 敏感字段掩码）后入条目 `requestBody`，装配器合并为 rpc-proxy 步"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-devtools-recorder.md",
-      "line": 41,
-      "excerpt": "- http-raw 请求体捕获（plan 2604）：三态配置 `nop.devtools.recorder.http-raw-body-capture`=auto/on/off（默认 auto——按实现类名探测 Vert.x 等缓冲体容器；探测不命中**绝不读取**一次性流）+ 截断上限 `nop.devtools"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-devtools-recorder.md",
-      "line": 46,
-      "excerpt": "- 承载计划与设计基线：见 ai-dev 计划/设计区（plan 2598 与 fullstack-recording-replay-design，docs-for-ai 边界规则不直链）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-duckdb.md",
-      "line": 48,
-      "excerpt": "类型语义实测（WI2）：空字段→NULL；前导零串保持 VARCHAR、纯数字串重推断 BIGINT（桥的类型漂移边界）；空串经 CSV 回读坍缩 NULL。**表生命周期 = 连接生命周期**（内存库跨连接不可见表；持久库跨连接可见表但 ATTACH 等实例态随实例销毁——步骤间需锚定连接，见 task step 节"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-duckdb.md",
-      "line": 82,
-      "excerpt": "- **跨步骤 ATTACH 等实例态**：步骤间连接顺序开闭，实例仅在连接存活期重叠时共享——需要挂载态时在任务执行期间持一条同 dbPath 锚定连接（WI6 实测）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-duckdb.md",
-      "line": 83,
-      "excerpt": "- **跨重启续跑**：duckdb 步骤参与的任务经 nop-task suspend/ITaskStateStore 机制续跑（步骤状态持久化 + 任务重放启动输入）；`.duckdb` 工作集文件跨\"重启\"数据一致，resume 需重新打开同 dbPath（WI4 实测语义）。**重放幂等例外**：caller-"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-duckdb.md",
-      "line": 104,
-      "excerpt": "2. **内存预算**：DuckDB 默认按系统内存比例占用——生产必须经三配置键压低并配 `temp-directory`；测试含低限外存档先例（WI4/WI6）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-duckdb.md",
-      "line": 110,
-      "excerpt": "DuckDB 作为分析数据源与业务 H2/MySQL 并存（WI5 实测先例）："
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-duckdb.md",
-      "line": 119,
-      "excerpt": "- 生效函数集 50 个（WI8 全量验证：50/50 在真实 DuckDB 执行通过）；`rand`→`random`、`instr`→`strpos`、`current_timestamp`→`current_localtimestamp()`、`year` 覆盖、`uuid`/`uuidv7`/`cosh`/`s"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-dyn.md",
-      "line": 17,
-      "excerpt": "动态模块 `moduleName` **不得**使用 `nop-` 保留前缀，也**不得**与已注册静态平台模块同名（ moduleId = moduleName 中 `-`→`/`，如 `nop-auth` → `nop/auth`）：动态模块资源经 VFS in-memory 第一优先层加载，与静态模块同路径会整体"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-dyn.md",
-      "line": 19,
-      "excerpt": "## 动态模型生成与缓存并发契约（SYS-CC/DYN-CC，plan 2525）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-file.md",
-      "line": 230,
-      "excerpt": "### 记录权限与保护列（P1-3.8-001/002，plan 2386）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-file.md",
-      "line": 238,
-      "excerpt": "## 文件去重延迟清理并发契约（FILE-CC-001，plan 2526）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-file.md",
-      "line": 240,
-      "excerpt": "`DaoResourceFileStore` 的文件去重删除为**两段式延迟清理**（裁定①，plan 2526）：判-删竞态窗口（isUniqueRef 判定唯一引用后、删除文件前，新引用并发挂接）以「宽限间隔（600s）后复验引用计数、计数归零才真删除」窄化——**残余窗口声明**：极慢提交（引用方事务提交晚于复验"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-git.md",
-      "line": 46,
-      "excerpt": "- 选项归一化在评估前（`-f`→`--force` 等，`-d` 按命令定表）；force 语义归一单点在 `GitRequests`（plan 2582）：refspec `+` 前缀、`--force-with-lease[=ref]` 均归一出 `--force`；通配 refspec 目标记 `*` 按受保护"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-git.md",
-      "line": 58,
-      "excerpt": "浏览器 GET 返回 404 属正常（只服务智能协议）。默认只绑定 loopback；`GitServerConfig.of(port, root, token)` 启用 bearer token 访问控制（请求须带 `Authorization: Bearer <token>`，git 客户端用 `-c http.e"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-message.md",
-      "line": 55,
-      "excerpt": "## concurrency 语义（WI28 / design 3.11）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-message.md",
-      "line": 79,
-      "excerpt": "- **订阅生命周期（MA-05 三面归一 + WI23 注销身份）**：注册移至引擎启动成功之后（启动失败无幽灵订阅残留——异常上抛且无条目留存）；subscribe/cancel/stop 复合操作统一在 source monitor 内；stop 之后 subscribe typed 拒绝（`ERR_DEBEZI"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-message.md",
-      "line": 83,
-      "excerpt": "## Offset REGISTRY 生命周期契约（plan 2558 / 裁定 B，registry-lifecycle-contract.md 投影）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-message.md",
-      "line": 91,
-      "excerpt": "## 消费等待与生命周期窗口契约（plan 2558 / 裁定 A·D·H·I·K·L）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-message.md",
-      "line": 125,
-      "excerpt": "## 指标（WI30）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-message.md",
-      "line": 129,
-      "excerpt": "## 真实 broker E2E（WI33）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 24,
-      "excerpt": "| NopMetaEntity | `nop_meta_entity` | 统一元数据实体行（entityKind: PHYSICAL/SQL_VIEW/EXTERNAL；PHYSICAL 为 ORM 实体，与 NopMetaOrmModel 关联；plan 2261 将原逻辑表概念并入本实体） |"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 112,
-      "excerpt": "**返回字段语义（P1-3，plan 2026-08-15-1913-2；plan 2261 将源表集合/实体 ID 参数更名为 sourceEntitys/metaEntityId）**：`sourceEntitys` = **已解析**源实体的 **metaEntityId** 集（去重保序；表级/列级为目录命中的"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 131,
-      "excerpt": "**executeCheckpoint 返回值字段清单（P2-20 裁决，plan 2026-08-16-0549-2）**：`CheckpointExecutionResultDTO` 终态字段 = `checkpointId / runId / totalRuleCount / executedRuleCount "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 143,
-      "excerpt": "## 多 schema 支持（R4.2 能力保持，机制随 plan 2261 实体归一更替）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 149,
-      "excerpt": "- **UK**：`NopMetaEntity` 唯一键 `UK_NOP_META_ENTITY_MODEL_NAME = (ormModelId, entityName)`（`nop-metadata.orm.xml` unique-key，plan 2261 移除 isDelta/dbSchema 维度；delta"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 152,
-      "excerpt": "## 语义层 FQN 唯一性与 NULL-distinct 守卫（plan 2026-08-16-0920-1）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 160,
-      "excerpt": "## 实体方法注册表（M1，plan 2026-10-26-2047-1 Phase 1）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 164,
-      "excerpt": "## 实体方法执行器与 SQL 沙箱（M3，plan 2026-10-26-2047-1 Phase 3）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 168,
-      "excerpt": "## 计算属性与别名字段（M2，plan 2026-10-26-2047-1 Phase 2）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 172,
-      "excerpt": "## 标准 CRUD 标签与目录合成入口（M4，plan 2026-10-26-2047-1 Phase 4）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 176,
-      "excerpt": "## 状态机字段写路径分层契约（plan 2026-08-16-0920-2）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 192,
-      "excerpt": "## 查询分页契约（AR-09 裁定，plan 2026-08-06-0553-3）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 199,
-      "excerpt": "## 导入失败路径语义（AR-08 裁定，plan 2026-08-06-0553-3）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 211,
-      "excerpt": "**`selection` 参数显式 no-op（F4，plan 2026-08-14-0707-2）**：`queryData` / `queryJoinData` / `queryAggregation` 声明的 `FieldSelectionBean selection` 参数由 GraphQL 引擎（`Refl"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 213,
-      "excerpt": "**@RequestBean 参数数例外裁定（P2-25，plan 2026-08-16-0226-3）**：`queryJoinData`（6 个 `@Name` 参数）/ `queryAggregation`（10 个 `@Name` 参数）超出 `docs-for-ai/02-core-guides/servic"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 215,
-      "excerpt": "**SLA 契约：分数 amount 与非法值语义（AR-01/AR-02，plan 2026-08-14-0707-2）**：`MetaContractChecker.toDurationMillis` 把 SLA `{interval/value, unit}` 结构归一为毫秒——"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 219,
-      "excerpt": "**cross-DB 内存聚合 group-key 语义（AR-03，plan 2026-08-14-0707-2）**：`AggregationHelper.memoryGroupBy`（cross-DB 内存聚合）用**结构性 key**（值级 `equals`/`hashCode` 的 `List<Object>"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 221,
-      "excerpt": "**cross-DB 内存聚合数值精度语义（AR-10，plan 2026-08-14-1133-2；比较路径对齐：Cycle 2 E1/E2，plan 2026-08-15-0820-3）**：`AggregationHelper.toBigDecimal`（`SumAcc`/`AvgAcc` 累加时的统一数值归一）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 223,
-      "excerpt": "**lineage/manifest/reconciliation 正确性语义（AR-07/08/09/11/12/13，plan 2026-08-14-1133-3）**："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 229,
-      "excerpt": "- **INV-LOCALE 机器比较语义全量 locale-insensitive（Cycle 2 / I4'，plan 2026-08-15-0820-3）**：模块内全部机器比较用途的 case-mapping（registry/集合键归一化、白名单/blocklist token 比对、类型/方言分类、配置 t"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 232,
-      "excerpt": "全部 14 个非空 I*Biz 接口（plan 2026-07-19-1250-3 Phase 1 补齐 9 个；P1-2（plan 2026-08-15-1913-2）补齐其余 5 个——与 `nop-metadata-dao` `io.nop.metadata.biz` 包 live 接口逐一核对；P2-17（pl"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 249,
-      "excerpt": "**DataProduct 挂链语义（P1-4/P1-5，plan 2026-08-15-1913-2）**：`linkAsset`/`unlinkAsset` 入口对 `dataProductId` 做 `requireEntity` 聚合根校验——不存在/伪造 ID 抛 `nop.err.dao.unknown-e"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 294,
-      "excerpt": "**`OrmModelImporter` 驻留 dao 裁定（P2-03，plan 2026-08-16-0549-3 Phase 3）**：`nop-metadata-dao` 的 `dao/model/OrmModelImporter`（ORM 模型 → 元数据行的映射器）**维持 dao 驻留**。依赖方向论据："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 298,
-      "excerpt": "nop-metadata 严格遵循\"无静默跳过\"原则（plan 2026-07-19-1250-3 Phase 2 维度09-07）："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 305,
-      "excerpt": "- **错误消息识别性参数一致性（INV-ERROR-PARAM，plan 2026-08-15-1913-3 + 2026-08-16-0226-2）**：throw 点所用 ErrorCode 描述声明的识别性占位符 `{xxx}` 必须有对应 `.param()` 键（字面量或 `NopMetadataError"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 311,
-      "excerpt": "- **HAVING SQL 注入防御（F1，plan 2026-08-14-0707-1）**：`MetaAggregationExecutor.preprocessHavingArithmetic` 在递归入口对每个 having 叶子**清除**客户端可伪造的 `havingExprResolved` 标记（`T"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 312,
-      "excerpt": "- **JDBC URL 主机校验 / SSRF 防御（F2，plan 2026-08-14-0707-1；F2 再审计补全，plan 2026-08-15-1913-1）**：`MetaDataSourceConnectionProcessor.validateJdbcUrl` 对 URL 中**每一**主机（含逗号"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 315,
-      "excerpt": "- **JDBC URL 危险参数 blocklist 完备（F5，plan 2026-08-14-1133-1）**：`MetaDataSourceConnectionProcessor.DANGEROUS_URL_TOKENS` 在 AR-02 原 13 个 token 之上补全触发反射类加载的参数族（RCE-ch"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 316,
-      "excerpt": "- **凭证脱敏含 `@` 口令不再泄漏（F6，plan 2026-08-14-1133-1）**：`redactJdbcUrl` 改为与 `extractHosts` 一致——定位 authority 段（`://` 后到首个 `/` 或 `?`）后用 `lastIndexOf('@')` 找 userinfo 边界"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 317,
-      "excerpt": "- **驱动异常消息进 error param 前经 URL 脱敏（P2-08，plan 2026-08-16-0226-1）**：驱动/底层异常消息可回显完整 JDBC URL（userinfo 形态含口令），原样入 param 会击穿 F6 对 jdbcUrl 参数的脱敏。`MetaDataSourceConnec"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 318,
-      "excerpt": "- **空/畸形主机 enforced fail-closed（F7，plan 2026-08-14-1133-1）**：`validateJdbcUrl` 在主机校验循环中对每个 `extractHosts` 产出做 `isPlausibleHostShape` 形状校验——空串（`jdbc:mysql:///db`"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 319,
-      "excerpt": "- **webhook 主机形状校验 fail-closed（P2-06，plan 2026-08-16-0226-1，对齐 F7 先例）**：`CheckpointActionDispatcher.validateWebhookUrl` 对 `extractWebhookHost` 提取结果做形状校验——null/空"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 320,
-      "excerpt": "- **IPv6 字面量判定不触发 DNS（F8，plan 2026-08-14-1133-1）**：`HostSecurityUtil.isInternalIpv6Literal` 入口增加 charset 前置过滤——仅\"字符集 ⊆ [0-9a-fA-F:.] 且 ≥2 冒号\"的输入才调用 `InetAddress"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 321,
-      "excerpt": "- **custom_sql blocklist PG 关键字补全（F9，plan 2026-08-14-1133-1）**：`MetaQualityRuleExecutor.CUSTOM_SQL_FORBIDDEN_WORDS` 补全 PG 脚本执行/时序攻击/系统目录族——`DO`（执行匿名 PL/pgSQL 代码"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 322,
-      "excerpt": "- **custom_sql blocklist 补裸 INTO 与 PG_TERMINATE_BACKEND（G8-13-01，plan 2283）**：`MetaQualityRuleExecutor.CUSTOM_SQL_FORBIDDEN_WORDS` 在 F9 之上增补两个单 token 条目（形态照抄 `E"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 323,
-      "excerpt": "- **事件快照脱敏契约（AR-04/AR-07，plan 2026-08-14-0707-1）**：`MetaModelChangedEventPublisher.buildEntitySnapshot(Object entity)` 三分支（ORM / Map / POJO）对同一敏感 key 产出一致脱敏——敏感"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 324,
-      "excerpt": "- **connectionConfig 受控写路径与读脱敏（P1-1，plan 2026-08-15-1913-2）**：`NopMetaDataSource.connectionConfig` 持有明文 JDBC 凭据，契约分两面——**读出口脱敏**：`published=\"false\"` 使该字段不在 Grap"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-metadata.md",
-      "line": 325,
-      "excerpt": "- **`testConnection` 注解语义与兼容性影响（P2-18，plan 2026-08-16-0226-3）**：`testConnection` 为只读探测（requireEntity + 建连读 `DatabaseMetaData`，无任何写操作），注解自 `@BizMutation` 修正为 `@B"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 64,
-      "excerpt": "## SMS areaCode 与 Feishu ACK 契约（P1-6.8-002/004，plan 2392）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 92,
-      "excerpt": "- **构造期会话回收（C6-018，plan 2523 落地）**：`channel.connect` 失败路径 `session.disconnect()` 后原样再抛——构造抛错调用方引用不可得，会话必须就地回收。R2-19 的 connect(ms) 超时路径即本回收面的触发前提。"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 96,
-      "excerpt": "## Kafka 消费生命周期语义（P1-4.4-M01..M03，plan 2396）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 100,
-      "excerpt": "## nop-cluster 语义（P1-4.4-C1..C4，plan 2395）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 104,
-      "excerpt": "**升级行为变更登记（plan 2573 B 类，2026-11-14 独立评审补录）**："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 110,
-      "excerpt": "## nop-search 引擎语义（P1-4.4-S-02..06，plan 2394）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 114,
-      "excerpt": "## JDK client 503 响应语义（P1-check-netrpc-24，plan 2391）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 118,
-      "excerpt": "## 网关 HTTP 过滤语义（P1-check-gw-49/86，plan 2390）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 122,
-      "excerpt": "## 响应体阶段取消与读超时契约（4.3-C3-002 族 / 4.3-C6-004，plan 2505）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 134,
-      "excerpt": "## 交付同步抛契约与生命周期窗口（plan 2560 / 裁定 A-N）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-network.md",
-      "line": 147,
-      "excerpt": "## 交付生命周期束 b 契约（plan 2561 / 裁定 A-N）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-pdf.md",
-      "line": 37,
-      "excerpt": "| 页选取（selectPages/selectPageRange/selectPage，COS 深拷贝语义） | ✅ | PdfDoc（plan 2586：appendDocument 整体深拷后移除未选中页；源文档关闭后派生文档仍可保存/盖章） |"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-pdf.md",
-      "line": 63,
-      "excerpt": "- 纯定位间隙目录行在 toc-regex 路径系统性漏检（PDFTextStripper 词间只写单分隔符）——WI16 layout 模式为 owner。"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-refactor.md",
-      "line": 68,
-      "excerpt": "## 复杂度预算（WI13 审计）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-refactor.md",
-      "line": 70,
-      "excerpt": "nop-refactor 三模块 main Java **4,010 行 / 33 文件**（core 1,848 + java 1,619 + graphql 543），对照 nop-lint 族锚点 21,927 行——预算余量 ~82%。能力归属上游增量（WI3–WI7 对 nop-lint 净 +399）单列归"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-retry.md",
-      "line": 34,
-      "excerpt": "- **OVERWRITE 输家分流（plan 2543 W-01）**：原子替换失败后按「异常类型 × 重读行身份」四分支处置——(a) UK 冲突且重读行 sid 不同（键已被对端合法替换）→ 让步返回成功、**不造死信**；(b) UK 冲突且重读为同一行（事务已回滚、旧行真实存活）→ 死信快照 + `ERR_R"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-retry.md",
-      "line": 40,
-      "excerpt": "**回调链环护栏（plan 2543 W-09）**：回调记录的策略是 `callbackPolicyId`，其终态又在同一策略下孵化下一条回调记录、idempotentId 逐环追加 `_callback`——若策略链成环（A→A 或 A→B→A），每环真实调用一次业务且记录数无界增长。孵化前统计 idempoten"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-retry.md",
-      "line": 42,
-      "excerpt": "## 配置边界（plan 2543 W-12/W-14）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-retry.md",
-      "line": 103,
-      "excerpt": "## 并发与租约契约（plan 2515 R2-12）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-retry.md",
-      "line": 119,
-      "excerpt": "- **单轮上界（plan 2543 W-12）**：`doScan` 的排水式 `do-while` 原先无上界——单轮时长 = 批次数 × 最慢批耗时（下游批量超时时可达小时级），期间扫描心跳不推进、租约语义被间接破坏。现加**批次数与时长双上界**（先到先断）：达 `max-batches-per-round`（"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-retry.md",
-      "line": 120,
-      "excerpt": "- **批内 per-record 隔离（plan 2543 W-11）**：批处理由惰性 `stream().map(...).toArray()` 改为显式循环 + 单条 try/catch——原形态下第 k 条记录同步抛出即中断整个 `toArray`，第 k+1..N 条的 future 根本不会创建，且这些记"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-retry.md",
-      "line": 123,
-      "excerpt": "## 账本保留策略（1.6-C7-001，plan 2502）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-retry.md",
-      "line": 161,
-      "excerpt": "| 并发契约（plan 2515 R2-12 + plan 2543 R4-10） | `nop-retry/nop-retry-engine/src/main/java/io/nop/retry/engine/impl/RetryEngineImpl.java`（续租+被抢中止 `executeImmediateRe"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-retry.md",
-      "line": 163,
-      "excerpt": "## 时钟口径（plan 2566 R4-32，1.6-C7-011）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-retry.md",
-      "line": 165,
-      "excerpt": "首提租约写值（`RetryRecordStoreImpl.newRecord` 的 `nextTriggerTime` 起点）、续租写值（`renewLease`）与诊断读值统一经 `getCurrentTime()` = DB 估计钟 **max 侧**（`getDbEstimatedClock().getMaxCu"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-rule.md",
-      "line": 308,
-      "excerpt": "- **配置键**（平台侧，非本模块）：`nop.core.component.resource-cache.change-grace-period`（缺省 2s，0=关闭档）、`nop.orm.dao-resource-check-interval`（缺省 5000ms，检查周期）、`nop.core.compone"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-cdc-cookbook.md",
-      "line": 33,
-      "excerpt": "4. **恢复分配差集（每表恰一桶，plan 2503 修复后契约）**：恢复路径把全部 unassigned 表预置进单一 reader 份额桶的旧形态已废除——`restoreState` 只登记恢复态 unassigned 表，`start` 的全表 `i % parallelism` 重算是**唯一登记来源**"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 27,
-      "excerpt": "| source | `message` | `MessageSource`（FLIP-27 split，WI2 plan 2343；legacy `MessageSourceFunction` 保留程序化 API 不再由工厂生产） | `io.nop.stream.connector.MessageSourceCon"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 27,
-      "excerpt": "| source | `message` | `MessageSource`（FLIP-27 split，WI2 plan 2343；legacy `MessageSourceFunction` 保留程序化 API 不再由工厂生产） | `io.nop.stream.connector.MessageSourceCon"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 28,
-      "excerpt": "| source | `debezium-cdc` | `DebeziumCdcSource`（FLIP-27 split，WI2 plan 2343；表=split 承接 B 层路由，legacy `DebeziumCdcSourceFunction` 保留程序化 API 不再由工厂生产） | `io.nop.str"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 28,
-      "excerpt": "| source | `debezium-cdc` | `DebeziumCdcSource`（FLIP-27 split，WI2 plan 2343；表=split 承接 B 层路由，legacy `DebeziumCdcSourceFunction` 保留程序化 API 不再由工厂生产） | `io.nop.str"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 29,
-      "excerpt": "| source | `batch-loader` | `BatchLoaderSource`（FLIP-27 split，WI2 plan 2343；legacy `BatchLoaderSourceFunction` 保留程序化 API 不再由工厂生产） | `io.nop.stream.connector.bat"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 29,
-      "excerpt": "| source | `batch-loader` | `BatchLoaderSource`（FLIP-27 split，WI2 plan 2343；legacy `BatchLoaderSourceFunction` 保留程序化 API 不再由工厂生产） | `io.nop.stream.connector.bat"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 35,
-      "excerpt": "| sink | `kafka-2pc` | `KafkaTwoPhaseCommitSink` | `io.nop.stream.connector.kafka.KafkaTwoPhaseCommitSinkConnectorFactory` | `connector-kafka.beans.xml`（透传语义 si"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 37,
-      "excerpt": "**限速与倾斜感知分配（WI5，2026-10-07，plan 2330）**：`file` source 参数面新增 `rateLimitRowsPerSecond` / `rateLimitBytesPerSecond`（INT optional，缺省 = 0 = 不限速；显式 <= 0 工厂期 typed 拒绝—"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 37,
-      "excerpt": "**限速与倾斜感知分配（WI5，2026-10-07，plan 2330）**：`file` source 参数面新增 `rateLimitRowsPerSecond` / `rateLimitBytesPerSecond`（INT optional，缺省 = 0 = 不限速；显式 <= 0 工厂期 typed 拒绝—"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 39,
-      "excerpt": "**成熟度分级（WI4，2026-10-07，plan 2329）**：每个描述符携带 `maturity`（`PRODUCTION` / `EXPERIMENTAL`，默认 EXPERIMENTAL——PRODUCTION 须工厂显式声明）。分级判据 = **语义强度**：交付/恢复语义由平台引擎内建兑现（check"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 39,
-      "excerpt": "**成熟度分级（WI4，2026-10-07，plan 2329）**：每个描述符携带 `maturity`（`PRODUCTION` / `EXPERIMENTAL`，默认 EXPERIMENTAL——PRODUCTION 须工厂显式声明）。分级判据 = **语义强度**：交付/恢复语义由平台引擎内建兑现（check"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 41,
-      "excerpt": "**数据采样（WI4，`sample` 命令）**：`SampleableSource` 契约 + `StreamDataSampler` 驱动，经 `StreamMaintenanceMain sample type=<typeName> param=value... [limit=<n>]` 使用（connecto"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 70,
-      "excerpt": "## Source API 冻结政策（plan 369 Phase 5）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 72,
-      "excerpt": "**两代归一（WI2 plan 2343，2026-10-08 完成）**：三个 legacy source（`MessageSourceFunction`/`DebeziumCdcSourceFunction`/`BatchLoaderSourceFunction`）的工厂面已全量迁 FLIP-27（`Message"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 72,
-      "excerpt": "**两代归一（WI2 plan 2343，2026-10-08 完成）**：三个 legacy source（`MessageSourceFunction`/`DebeziumCdcSourceFunction`/`BatchLoaderSourceFunction`）的工厂面已全量迁 FLIP-27（`Message"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 74,
-      "excerpt": "## 维表本地物化缓存层（WI11/plan 2338）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 74,
-      "excerpt": "## 维表本地物化缓存层（WI11/plan 2338）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 76,
-      "excerpt": "`io.nop.stream.core.connector.lookup.CachingTableLookup`（实现 `ITableLookup` + AutoCloseable）是既有维表 lookup 桥接（WI14 基线）之上的本地物化层——per-record 处理保持同步（裁定 R5：不新增异步算子），异步"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 82,
-      "excerpt": "- **close 契约**：幂等（重复调用安全）；close 后 lookup typed 拒绝（`ERR_STREAM_INVALID_STATE`）而非静默回落 DB 查询。**生产调用落点** = 宿主函数 close() override——WI17 已在 `DimLookupEnrichFunction` "
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 87,
-      "excerpt": "## Kafka 原生连接器与平台消息通道边界（WI3 R1，2026-10-07）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 111,
-      "excerpt": "## 格式层（Avro / Schema Registry，WI18）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 119,
-      "excerpt": "- **生命周期（W-03）**：`AvroSchemaRegistryClient`/`AvroWireFormat` 实现 `AutoCloseable`，wire-format `close()` 透传 client——**调用方义务**（当前生产装配零构造点；挂接归 multi-engine WI18，宿主接线"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 150,
-      "excerpt": "- **迁移边界**：通用算子的 `copyForSubtask` 已删除；CEP 当前仍使用上述 Provider 内部专用 helper，其向 `PerSubtaskFactory` 或可证明不可变形态的收敛归产品 WI24，不把现状描述成已完成。"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 178,
-      "excerpt": "| `FileSourceReader` | source reader | 同 `FileSource`（字节精确光标：`currentOffset` = 下一读取字节位，按 LF/CRLF/CR 精确计字节，跨平台一致） | 随 source | 恢复后 `openSplit` seek 到 checkpoint "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 180,
-      "excerpt": "| `MessageSource`（SPI `message` source，FLIP-27 split；WI2 plan 2343 自 legacy `MessageSourceFunction` 迁移——push 订阅经有界队列转 pull，首错 typed 失败不假成功） | source（无界） | **AT_"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 180,
-      "excerpt": "| `MessageSource`（SPI `message` source，FLIP-27 split；WI2 plan 2343 自 legacy `MessageSourceFunction` 迁移——push 订阅经有界队列转 pull，首错 typed 失败不假成功） | source（无界） | **AT_"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 184,
-      "excerpt": "| `DebeziumCdcSource`（SPI `debezium-cdc` source，FLIP-27 split；WI2 plan 2343 自 legacy `DebeziumCdcSourceFunction` 迁移；Debezium **3.7.x.Final** 嵌入式引擎，connectorType"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 184,
-      "excerpt": "| `DebeziumCdcSource`（SPI `debezium-cdc` source，FLIP-27 split；WI2 plan 2343 自 legacy `DebeziumCdcSourceFunction` 迁移；Debezium **3.7.x.Final** 嵌入式引擎，connectorType"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 185,
-      "excerpt": "| `KafkaSourceFunction`（SPI `kafka` source，WI3/plan 2335，nop-stream-connector-kafka） | source（Kafka topic，无界 + 可 DRAIN） | **REPLAYABLE（offset checkpoint，可重放）**："
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 185,
-      "excerpt": "| `KafkaSourceFunction`（SPI `kafka` source，WI3/plan 2335，nop-stream-connector-kafka） | source（Kafka topic，无界 + 可 DRAIN） | **REPLAYABLE（offset checkpoint，可重放）**："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 186,
-      "excerpt": "| `KafkaTwoPhaseCommitSink`（SPI `kafka-2pc` sink，WI3/plan 2335） | sink（Kafka topic） | **两阶段提交（commit-at-barrier epoch 事务，EXPERIMENTAL——见成熟度豁免说明）**：transactional"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 186,
-      "excerpt": "| `KafkaTwoPhaseCommitSink`（SPI `kafka-2pc` sink，WI3/plan 2335） | sink（Kafka topic） | **两阶段提交（commit-at-barrier epoch 事务，EXPERIMENTAL——见成熟度豁免说明）**：transactional"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 187,
-      "excerpt": "| `BatchLoaderSource`（SPI `batch-loader` source，FLIP-27 split；WI2 plan 2343 自 legacy `BatchLoaderSourceFunction` 迁移——offset/seek/单写入者契约原样承接） | source（有界，nop-bat"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 187,
-      "excerpt": "| `BatchLoaderSource`（SPI `batch-loader` source，FLIP-27 split；WI2 plan 2343 自 legacy `BatchLoaderSourceFunction` 迁移——offset/seek/单写入者契约原样承接） | source（有界，nop-bat"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 190,
-      "excerpt": "## Debezium 引擎线程模型与终结预算（1.2-C4-004，plan 2498）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 196,
-      "excerpt": "- **边界（已续作闭合，1.2-C3-014，plan 2503）**：stop 终结 latch 契约与启动守卫已由 R1-08 同文件续作落地——停止契约终止性见下节；本专用载体即其 `shutdownNow` 升级形态的载体前提（形态零改动）。"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-connectors.md",
-      "line": 199,
-      "excerpt": "## Debezium 停止契约终止性（1.2-C3-014，plan 2503）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-migration-guide.md",
-      "line": 17,
-      "excerpt": "- **manifest/body checksum 已落地（Stage 51 + F-10b）**：epoch manifest 的 `stateFormatVersion` 与 canonical `checksum`（Stage 51，roadmap item 25）及 `.checkpoint` body 的 "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-migration-guide.md",
-      "line": 70,
-      "excerpt": "### 原生反序列化白名单（F-10a，plan 2026-09-04-1326-3）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-migration-guide.md",
-      "line": 78,
-      "excerpt": "### JDBC 2PC 台账 schema（v2 命名空间键，plan 368 Phase 4 / R5-CON-01）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 4,
-      "excerpt": "> 覆盖：`nop-stream/nop-stream-sql` 模块的 `<sql>` 声明式 SQL 接口（WI17/WI18 交付）。"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 31,
-      "excerpt": "- **canonical 展开机制与边界**：`IrStreamLauncher` 在 normalize 前调用 `SqlIrExpander.expand`，经 `ISqlStreamCompiler` SPI 把声明编译为 XNode，再由 `StreamModelNormalizer` 产出 GraphIR；"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 35,
-      "excerpt": "**纳入**：SELECT 投影、WHERE、五聚合（sum/count/avg/min/max，COUNT(*) 无参形态）、DISTINCT 聚合（WI17：参数值域精确去重，merge 重放保证恰一次；COUNT(*) DISTINCT 以整记录为去重域；精确去重内存代价 = 每组去重值数量——窗口聚合随窗清除，"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 37,
-      "excerpt": "**不支持**——多数项构建期显式 fail-fast：全局 ORDER BY/LIMIT（`nop.err.eql.dialect-not-support-feature`）；非等值/范围 join；DATE/TIMESTAMP/DECIMAL 列绑定；SELECT DISTINCT 非聚合 dedup 与 UNIO"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 42,
-      "excerpt": "- **流时间窗口伪表函数（D4 形态全集，WI26 补全）**：`TUMBLE(t, INTERVAL)`（尺寸窗口）/ `HOP(t, slide, size)`（Flink TVF 参数序的滑动窗口）/ `SESSION(t, gap)`（会话窗口，引擎 merge 管线）。时间列 t 用 **bigint ep"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 45,
-      "excerpt": "## 3a. 标量 UDF（WI30）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 71,
-      "excerpt": "- **D11 emit 两档**（WI0a 裁定 + WI37 实施，2026-10-08）：`<sql emit=\"UPDATE|CLOSE\">` 顶层属性——UPDATE 逐记录发射窗口当前聚合值（Kafka Streams ON_WINDOW_UPDATE 语义，隐含强制 ACCUMULATING；无 GROU"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 72,
-      "excerpt": "- **WI25 时间列 lateness**（Q1 裁定=列级形态，2026-10-08）：`<schemas><field name=\"ts\" type=\"bigint\" lateness=\"20000\"/>` ——仅伪表函数（TUMBLE/HOP/SESSION）时间列生效（非时间列声明、负值、无窗口聚合路径声明"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 73,
-      "excerpt": "- **D9 allowedLateness 放行**（WI10）：`<window>` 与 `<strategy>` 的 allowedLateness 自本 roadmap 起按语义消费（窗口关闭点推迟至 watermark 越过 lateness 界）。"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 74,
-      "excerpt": "- **D10 accumulationMode 接线放行**（WI0a 裁定 + WI38 修复，2026-10-08）：`<strategy accumulationMode=\"DISCARDING|ACCUMULATING\">` 声明值真实到达窗口算子——DISCARDING 在窗口 fire 后清空内容（eve"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 76,
-      "excerpt": "- **W2/T1 边界（WI20）**：`TUMBLE` 查询仅流目标可执行；SQL 通道按原样回显 `TUMBLE(...)` 语法（该文本在真实 RDBMS 解析即失败——预期边界而非缺陷）。"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 80,
-      "excerpt": "- `io.nop.stream.sql.compile.StreamSqlCompiler.compileSqlNode(...)` / `compileTransformNode(...)`：SQL 文本 → 声明节点 XNode，分别供 `SqlIrExpander` 展开 `<sql>` / `<sqlTran"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 82,
-      "excerpt": "- 求值原语（WI9）：`io.nop.stream.sql.eval.StreamSqlExprCompiler`（标量子集 → StreamRecordEvaluator）、`StreamSqlAggregations`（五聚合 id 目录）。"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 84,
-      "excerpt": "## 7. WI17 SQL 窄补强（plan 2342，2026-10-08 supersede）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 84,
-      "excerpt": "## 7. WI17 SQL 窄补强（plan 2342，2026-10-08 supersede）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-sql.md",
-      "line": 89,
-      "excerpt": "- **lookup 缓存接线**（WI11 交接口径）：`DimLookupEnrichFunction` 样例持有 `CachingTableLookup`（per-key ValueState 快路径之上叠加跨 key TTL/后台刷新物化层），`close()` override 传播——close 后 cac"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 65,
-      "excerpt": "| `assignTimestampsAndWatermarks(WatermarkStrategy<T>, long watermarkInterval)` | 同上 + **节点级水位节奏**（plan 1326-2，F-04）：`0` = 逐事件发射、`>0` = 限频 + 周期 timer；XDSL `<tim"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 69,
-      "excerpt": "**水位 idleness（plan 1326-2，AR-9）**：`WatermarkStrategyWithIdleness`（`withIdleness(Duration)`）与 `SourceContext.markAsTemporarilyIdle()` 的 idle 状态**跨任务生效**——`Waterm"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 75,
-      "excerpt": "能力边界（build 期 fail-fast，不静默降级）——三分口径：① `union` 全支持：Java API `DataStream.union(DataStream...)`（WI6，`UnionTransformation` 进执行图）与 XDSL `<union>` 元素均已落地（锚点 `TestUnio"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 75,
-      "excerpt": "能力边界（build 期 fail-fast，不静默降级）——三分口径：① `union` 全支持：Java API `DataStream.union(DataStream...)`（WI6，`UnionTransformation` 进执行图）与 XDSL `<union>` 元素均已落地（锚点 `TestUnio"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 77,
-      "excerpt": "### 窗口生命周期事件与 maxDelay 兜底出数（WI8/plan 2332）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 77,
-      "excerpt": "### 窗口生命周期事件与 maxDelay 兜底出数（WI8/plan 2332）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 83,
-      "excerpt": "### XDSL sideOutput 图级路由（WI8/plan 2332）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 83,
-      "excerpt": "### XDSL sideOutput 图级路由（WI8/plan 2332）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 110,
-      "excerpt": "### 范围重算与回补作业形态（WI10/plan 2334）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 110,
-      "excerpt": "### 范围重算与回补作业形态（WI10/plan 2334）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 133,
-      "excerpt": "与 WI9 SKIP_GAP 的交互：SKIP_GAP 按**具体 source 类型**分派（仅 `CollectionReplayableSource` 支持），wrapper 包装后一律 typed 拒绝。RECALCULATE 是全新有界作业，正常不触发该路径。"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 155,
-      "excerpt": "<!-- 参数化窗口（WI10）：<strategy strategyId=\"tx2\" windowFnId=\"tumbling-event-time\" duration=\"2s\"/> -->"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 173,
-      "excerpt": "**参数化窗口声明（WI10）**：`windowFnId=\"tumbling-event-time\"` 搭配 `duration` 属性声明任意时长的 tumbling event-time 窗口（如 `duration=\"2s\"`、`duration=\"500ms\"`）。旧白名单 id（`tumbling-even"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 175,
-      "excerpt": "**allowedLateness 声明（WI10/D9）**：strategy 级属性或 window 节点级子元素均可声明。allowedLateness > 0 时，迟到记录在 cleanup 时点（window end + allowedLateness）前被接受并重新触发窗口（fire-then-update"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 177,
-      "excerpt": "**sideInputs 有限维表注入（WI11/plan 2357，WI0(c) 裁定语义）**：`<sideInputs><sideInput id=\"dict\" from=\"dictSupplier\" to=\"enrich\" broadcast=\"true\"/></sideInputs>` 声明构建期物化的有限维"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 177,
-      "excerpt": "**sideInputs 有限维表注入（WI11/plan 2357，WI0(c) 裁定语义）**：`<sideInputs><sideInput id=\"dict\" from=\"dictSupplier\" to=\"enrich\" broadcast=\"true\"/></sideInputs>` 声明构建期物化的有限维"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 180,
-      "excerpt": "**持续源与回补声明形态（WI19/plan 2365，WI0 默认分支）**：file tailing 持续源**不做**（WI0 裁定——连续流模型由 connector 工厂面承载持续源；触发条件=真实 tailing 数据源诉求出现，届时按 connector 工厂扩展而非 DSL 内核）。回补作业声明形态：`"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 180,
-      "excerpt": "**持续源与回补声明形态（WI19/plan 2365，WI0 默认分支）**：file tailing 持续源**不做**（WI0 裁定——连续流模型由 connector 工厂面承载持续源；触发条件=真实 tailing 数据源诉求出现，届时按 connector 工厂扩展而非 DSL 内核）。回补作业声明形态：`"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 182,
-      "excerpt": "**验收门禁（WI27/plan 2373）**：E1-E12 场景套件与四条释放面回归钉（WI12 注册表族=TestWi12RegistryFamilies/WI13 生命周期=lifecycleCallbacksFailsFast/WI14 边级流控=TestStreamModelEdgeContract/WI1"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 182,
-      "excerpt": "**验收门禁（WI27/plan 2373）**：E1-E12 场景套件与四条释放面回归钉（WI12 注册表族=TestWi12RegistryFamilies/WI13 生命周期=lifecycleCallbacksFailsFast/WI14 边级流控=TestStreamModelEdgeContract/WI1"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 184,
-      "excerpt": "**E11/E12 场景验收套件（WI26/plan 2372）**：E11 Enrichment 降级形态——CEP within 钉（patterns+pattern within+keyBy+cep bean 选择函数；`TestXdslScenarioE11` build 钉）+ 维表富化（WI14 looku"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 184,
-      "excerpt": "**E11/E12 场景验收套件（WI26/plan 2372）**：E11 Enrichment 降级形态——CEP within 钉（patterns+pattern within+keyBy+cep bean 选择函数；`TestXdslScenarioE11` build 钉）+ 维表富化（WI14 looku"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 186,
-      "excerpt": "**E9/E10 场景验收套件（WI25/plan 2371）**：E9 TDengine 降级形态——sliding（5s/2.5s）+earlyResultsPeriod=10s+ACCUMULATING（重叠面=n≥2 多元素 pane 出现；回补引用 multi-engine WI10）——`xdsl-e9-t"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 186,
-      "excerpt": "**E9/E10 场景验收套件（WI25/plan 2371）**：E9 TDengine 降级形态——sliding（5s/2.5s）+earlyResultsPeriod=10s+ACCUMULATING（重叠面=n≥2 多元素 pane 出现；回补引用 multi-engine WI10）——`xdsl-e9-t"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 188,
-      "excerpt": "**E7/E8 场景验收套件（WI24/plan 2370）**：E7 Table API 降级形态——TUMBLE 窗口聚合终值（DISCARDING+emit=CLOSE；`xdsl-e7-tablesql.stream.xml`+`TestXdslScenarioE7`：alice=25/bob=7 每 key "
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 188,
-      "excerpt": "**E7/E8 场景验收套件（WI24/plan 2370）**：E7 Table API 降级形态——TUMBLE 窗口聚合终值（DISCARDING+emit=CLOSE；`xdsl-e7-tablesql.stream.xml`+`TestXdslScenarioE7`：alice=25/bob=7 每 key "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 190,
-      "excerpt": "**E5/E6 场景验收套件（WI23/plan 2369）**：E5 NewsTimer 降级形态（逻辑落 bean）——process bean 承载 per-key 点击缓冲+首击注册事件时间 timer（first-ts+1h horizon）+flush 计数，水位由源 emitWatermark 逐记录推进"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 190,
-      "excerpt": "**E5/E6 场景验收套件（WI23/plan 2369）**：E5 NewsTimer 降级形态（逻辑落 bean）——process bean 承载 per-key 点击缓冲+首击注册事件时间 timer（first-ts+1h horizon）+flush 计数，水位由源 emitWatermark 逐记录推进"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 192,
-      "excerpt": "**E1/E2 场景验收套件（WI21/plan 2367）**：E1 StateMachineExample 降级形态（per-key DFA process bean+checkpoint+双 sink filter 分流，限速=bean 内自限速降级）——`xdsl-e1-statemachine.stream."
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 192,
-      "excerpt": "**E1/E2 场景验收套件（WI21/plan 2367）**：E1 StateMachineExample 降级形态（per-key DFA process bean+checkpoint+双 sink filter 分流，限速=bean 内自限速降级）——`xdsl-e1-statemachine.stream."
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 194,
-      "excerpt": "**多表流声明式降级形态（WI20/plan 2366，WI0 默认分支）**：多表/tableId 的 DSL 声明面**不新增**（引擎级 record 元数据 `StreamRecord.tableId`/`withChangeMetadata(RowKind, tableId)` 是连接器层职责——CDC 连接"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 194,
-      "excerpt": "**多表流声明式降级形态（WI20/plan 2366，WI0 默认分支）**：多表/tableId 的 DSL 声明面**不新增**（引擎级 record 元数据 `StreamRecord.tableId`/`withChangeMetadata(RowKind, tableId)` 是连接器层职责——CDC 连接"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 196,
-      "excerpt": "**BETWEEN 区间谓词变通形态（WI18/plan 2364，WI0(b) 默认分支）**：区间/非等值 join 维持 §四排除项；`BETWEEN` 语义的声明式变通=**分流拆段 + 分段等值 join + union + 谓词过滤**——区间表离散化为分段行（半开区间 [low,high) 铺瓦不重叠），"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 196,
-      "excerpt": "**BETWEEN 区间谓词变通形态（WI18/plan 2364，WI0(b) 默认分支）**：区间/非等值 join 维持 §四排除项；`BETWEEN` 语义的声明式变通=**分流拆段 + 分段等值 join + union + 谓词过滤**——区间表离散化为分段行（半开区间 [low,high) 铺瓦不重叠），"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 198,
-      "excerpt": "**异步算子同步替代裁定（WI17/plan 2363，WI0(a) 默认分支）**：通用异步算子维持 §四 Non-Goal；异步 I/O 场景走**同步替代声明形态**——`<process>` bean 承载外部调用的四要素契约：①外部调用封装（客户端为 bean 成员/IoC 注入）；②**有界容量**（信号量"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 198,
-      "excerpt": "**异步算子同步替代裁定（WI17/plan 2363，WI0(a) 默认分支）**：通用异步算子维持 §四 Non-Goal；异步 I/O 场景走**同步替代声明形态**——`<process>` bean 承载外部调用的四要素契约：①外部调用封装（客户端为 bean 成员/IoC 注入）；②**有界容量**（信号量"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 200,
-      "excerpt": "**SQL 声明面（WI9 GraphIR 通路）**：`<sql>` 的顶层唯一约束不放宽——它是 model generator，必须为模型唯一内容，产物含 sink 并替换声明内容；与 transforms/edges/`<sqlTransform>` 并存应 fail-fast。`<sqlTransform>`"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 213,
-      "excerpt": "- **canonical 编译路径**：`IrStreamLauncher` 在 normalize 前调用 `SqlIrExpander.expand`。`<sql>` 已由 `ISqlStreamCompiler.compileSqlNode` 生成声明节点并执行到 sink。`<sqlTransform>` 的"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 219,
-      "excerpt": "**作业级限速声明面（deferred-unlock U3/plan 2376，2026-10-10）**：`<source rateLimitRowsPerSecond=\"...\" rateLimitBytesPerSecond=\"...\">`（毫秒令牌桶，`SourceRateLimiter` 引擎面 multi-"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 219,
-      "excerpt": "**作业级限速声明面（deferred-unlock U3/plan 2376，2026-10-10）**：`<source rateLimitRowsPerSecond=\"...\" rateLimitBytesPerSecond=\"...\">`（毫秒令牌桶，`SourceRateLimiter` 引擎面 multi-"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 221,
-      "excerpt": "**源 tableId 声明面（deferred-unlock U4/plan 2377，2026-10-10）**：`<source tableId=\"...\">`（可选；空/缺省=未声明）——该源全部记录在发射点被盖 `withChangeMetadata(INSERT, tableId)`（WI7 引擎 reco"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 221,
-      "excerpt": "**源 tableId 声明面（deferred-unlock U4/plan 2377，2026-10-10）**：`<source tableId=\"...\">`（可选；空/缺省=未声明）——该源全部记录在发射点被盖 `withChangeMetadata(INSERT, tableId)`（WI7 引擎 reco"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 223,
-      "excerpt": "**端点属性裁定（WI15/plan 2361）**：`consistencyCapability` **接线为声明保真度校验**——非 AT_LEAST_ONCE 声明（xdef 默认经 parse 强制注入，豁免按值判定而非「属性存在性」）须与解析 bean 的实际 `getSourceConsistency()/"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 223,
-      "excerpt": "**端点属性裁定（WI15/plan 2361）**：`consistencyCapability` **接线为声明保真度校验**——非 AT_LEAST_ONCE 声明（xdef 默认经 parse 强制注入，豁免按值判定而非「属性存在性」）须与解析 bean 的实际 `getSourceConsistency()/"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 225,
-      "excerpt": "**边级流控四属性裁定（WI14/plan 2360）**：边 `flowControlPolicy`/`queueCapacity`/`receiveWindow`/`packetSize` **维持 typed 拒绝**（`nop.err.stream.edge-attr-unsupported`）。裁定依据（对抗"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 225,
-      "excerpt": "**边级流控四属性裁定（WI14/plan 2360）**：边 `flowControlPolicy`/`queueCapacity`/`receiveWindow`/`packetSize` **维持 typed 拒绝**（`nop.err.stream.edge-attr-unsupported`）。裁定依据（对抗"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 227,
-      "excerpt": "**生命周期回调裁定（WI13/plan 2359）**：`onStart`/`onEnd`/`onError` 三回调**显式记为 Java-only**——runtime 已有 job 事件总线（`StreamJobEventBus`，JOB_STARTED/JOB_FINISHED/JOB_FAILED 从真实协"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 227,
-      "excerpt": "**生命周期回调裁定（WI13/plan 2359）**：`onStart`/`onEnd`/`onError` 三回调**显式记为 Java-only**——runtime 已有 job 事件总线（`StreamJobEventBus`，JOB_STARTED/JOB_FINISHED/JOB_FAILED 从真实协"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 229,
-      "excerpt": "**五注册表族裁定（WI12/plan 2358）**：`<streams>` **已从 schema 移除**（命名流引用无任何消费点，遗留声明由 xdef parse 层拒绝）；`<environments>` **接线**——恰一环境档直接应用其 `deploymentMode`（属性缺省保持 LOCAL 默认）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 229,
-      "excerpt": "**五注册表族裁定（WI12/plan 2358）**：`<streams>` **已从 schema 移除**（命名流引用无任何消费点，遗留声明由 xdef parse 层拒绝）；`<environments>` **接线**——恰一环境档直接应用其 `deploymentMode`（属性缺省保持 LOCAL 默认）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 231,
-      "excerpt": "**lateData 迟到数据侧输出（WI10/plan 2356）**：`<window strategyRef=\"...\" lateData=\"late-tag\"/>` 把窗口算子丢弃面（skipped 且 `ts + allowedLateness <= watermark` 的记录，`isElementLate"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 231,
-      "excerpt": "**lateData 迟到数据侧输出（WI10/plan 2356）**：`<window strategyRef=\"...\" lateData=\"late-tag\"/>` 把窗口算子丢弃面（skipped 且 `ts + allowedLateness <= watermark` 的记录，`isElementLate"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 233,
-      "excerpt": "可用 transform 类型：`source`、`timestampsAndWatermarks`、`map`、`flatMap`、`filter`、`keyBy`（`keyExpr`）、`window`（`strategyRef`、`lateData`）、顶层 `<sideInputs>` 注册表（WI11，见下）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 235,
-      "excerpt": "**WI27 非对称窗口 join timeout（2026-10-08）**：`<joins>/<joinSpec>` 支持对称 `timeout` 或非对称 `leftTimeout`/`rightTimeout`（duration 格式，恰一或双声明，与 timeout 互斥，未声明侧缺省 0=窗口末即完成）。语"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 298,
-      "excerpt": "### 声明面支持矩阵（WI1 契约基线，2026-10-09）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 309,
-      "excerpt": "| 窗口触发器（WI5） | `triggerId`（strategy 属性 / window 节点子元素，节点覆盖 strategy）：bean 名优先 → 目录 `event-time`/`processing-time`/`count:N`/`continuous-event-time:<dur>`/`conti"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 310,
-      "excerpt": "| 早出结果（WI8） | `earlyResultsPeriod`（strategy 属性 / window 节点子元素，节点覆盖 strategy）：duration → ContinuousEventTimeTrigger（事件时间轴——水位先行一格（wm 过网格边界即以当时全量 pane fire，首 fire"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 311,
-      "excerpt": "| 窗口驱逐器（WI6） | `evictorId`（strategy 属性 / window 节点子元素，节点覆盖 strategy）：bean 名优先 → 目录 `count:N`（保留最新 N 条）/`time:<dur>`（逐出 ts ≤ pane 内元素最大事件时间 − dur，含等号；无时间戳不逐出）→ 未"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 312,
-      "excerpt": "| 聚合 | `aggregate`（bean 与 `aggregatorRef` 恰一；内建目录 sum/count/avg/min/max + WI9 扩充 `maxBy`（保留最大整记录）/`distinct`（窗口内精确 dedup 计数——与 SQL 面差异为作用域非精度）/`composite`（expr="
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 316,
-      "excerpt": "| 窗口迟到数据侧输出（WI10） | `<window lateData=\"tag\">` 声明面：迟到记录（skipped 且 ts+allowedLateness≤wm）经 tag 通道发往宿主顶点的下游 transform；tag 全局唯一/宿主恰一/消费边恰一/from=宿主 校验全部前移 validateDa"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 317,
-      "excerpt": "| sideInputs 有限维表注入（WI11） | `<sideInputs><sideInput id from to broadcast=\"true\"/>`：from=Supplier bean id（构建期 get() 一次物化只读快照并冻结——CRA 8.45 R4-05 W-01 起为机制强制：递归拷贝+"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 323,
-      "excerpt": "| transform 级 SQL | `<sqlTransform>`（图中单入多出顶点；SQL 子集同顶层，JOIN/UNION 不支持；片段拼接入图） | 当前可用：legacy `StreamModelDslBuilder.expandSqlTransforms`；canonical 目标为 `SqlIrExp"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 325,
-      "excerpt": "| 源 tableId | `<source tableId>`（可选；空/缺省=未声明；发射点盖 `(INSERT, tableId)`，值级 `ChangeSemanticView` 优先；FLIP-27 路径不适用） | canonical：normalize → `GraphSourceSpec.params."
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 332,
-      "excerpt": "| `accumulationMode=ACCUMULATING_AND_RETRACTING` | 同上 | `TestWindowAccumulationModeDeclaration` | 保持拒绝（D10 spec-only，WI38） |"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 333,
-      "excerpt": "| 白名单外 `windowFnId`（bean 外未知 id） | `AdvancedTransforms.resolveWindowAssigner` default 分支 | `TestWindowAssignerBranches.unknownWindowFnIdFailsFast` | WI7 |"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 334,
-      "excerpt": "| `<streams>`/`<environments>`/`<requirements>`/`<checkpointParticipants>`/`<coders>` 注册表 | 同上 | `TestStreamModelDslBuilderFailFast`（streams/environments/requir"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 335,
-      "excerpt": "| `onStart`/`onEnd`/`onError` 生命周期回调 | `StreamModelDslBuilder.failFastOnUnsupportedRegistries` | `TestStreamModelDslBuilderFailFast.lifecycleCallbacksFailsFast`"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 335,
-      "excerpt": "| `onStart`/`onEnd`/`onError` 生命周期回调 | `StreamModelDslBuilder.failFastOnUnsupportedRegistries` | `TestStreamModelDslBuilderFailFast.lifecycleCallbacksFailsFast`"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 336,
-      "excerpt": "| 边级流控四属性（flowControlPolicy/queueCapacity/receiveWindow/packetSize） | `StreamModelDslBuilder.validateEdgeDeclarations`（firstDeclaredFlowControlAttr） | `TestStre"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 336,
-      "excerpt": "| 边级流控四属性（flowControlPolicy/queueCapacity/receiveWindow/packetSize） | `StreamModelDslBuilder.validateEdgeDeclarations`（firstDeclaredFlowControlAttr） | `TestStre"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 337,
-      "excerpt": "| source/sink 端点 params/maxParallelism/outputType·inputType | `StreamModelDslBuilder.failFastOnUnsupportedSourceConfig` / `failFastOnUnsupportedSinkConfig` | `T"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 337,
-      "excerpt": "| source/sink 端点 params/maxParallelism/outputType·inputType | `StreamModelDslBuilder.failFastOnUnsupportedSourceConfig` / `failFastOnUnsupportedSinkConfig` | `T"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 338,
-      "excerpt": "| source/sink consistencyCapability | `buildSource`/`buildSink` 声明保真度校验（声明 vs bean 实际 `getSourceConsistency`/`getSinkConsistency`，按值豁免 AT_LEAST_ONCE） | `TestWi1"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 338,
-      "excerpt": "| source/sink consistencyCapability | `buildSource`/`buildSink` 声明保真度校验（声明 vs bean 实际 `getSourceConsistency`/`getSinkConsistency`，按值豁免 AT_LEAST_ONCE） | `TestWi1"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 339,
-      "excerpt": "| `<custom>` 的 `<params>` 与 `<source>` 体 | `AdvancedTransforms.buildCustom` | `TestAdvancedTransforms.customWithSourceBodyFailsFastInsteadOfSilentDrop` | 保持拒绝（W"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 339,
-      "excerpt": "| `<custom>` 的 `<params>` 与 `<source>` 体 | `AdvancedTransforms.buildCustom` | `TestAdvancedTransforms.customWithSourceBodyFailsFastInsteadOfSilentDrop` | 保持拒绝（W"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 342,
-      "excerpt": "| `<sql>` 与 transforms/edges 并存（顶层唯一约束） | canonical `SqlIrExpander.expandSqlModel`；legacy `StreamModelDslBuilder.expandSqlModel` | `TestSqlModelExpansion`（legac"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 344,
-      "excerpt": "**L1 静态规则映射（WI2，2026-10-09，全部 warning 上线）**：nop-lint XML 规则集 `nop-xdsl-*` 与本矩阵同源——`nop-xdsl-watermark-required`（R5：window/cep 无水位供给）、`nop-xdsl-credential-plaint"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 346,
-      "excerpt": "**消号台账（WI4 门禁接线，2026-10-09）**：两层门禁 + 两份机器台账——"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 348,
-      "excerpt": "- **L2**：`nop-stream-flow` 的 `TestXdslCorpusLintGate` 仓扫门禁（mvn test 通道）：WARNING 逐站点白名单（R4 存量 7 模型补 `<schemas>` 即消号、R5 存量 1（test-param-agg）补水位即消号、R12 存量 2（WI12/W"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 359,
-      "excerpt": "- **模型感知 lint**（xdsl roadmap WI3）：`StreamMaintenanceMain lint file=<stream.xml> [--connect]`——最佳实践预检（无消费方声明一次报齐为 WARNING + 类型/水位/声明式优先提示，R6/R13/R14 显式 SKIP 注记），"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 377,
-      "excerpt": "3. **当前兼容路径**：作业拓扑经 `pipelineFactoryClass`（`ClusterPipelineFactory`）在 coordinator 进程重建；XDSL 的 `RemotePipelineResolver` 仍在 TM 侧使用 `DslModelParser → StreamModelDs"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 380,
-      "excerpt": "### 并发与资源包络运维要点（plan 2510 R2-07）"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 391,
-      "excerpt": "### 入口类现状（WI1 后：main-scope 生产入口）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 393,
-      "excerpt": "独立进程入口类 `JobCoordinatorMain` / `TaskManagerMain` 及其支撑类（`SharedJdbcInfrastructure`/`PollingJdbcMessageService`）自 2026-10（plan 2328 / WI1）起位于 `nop-stream-runtime`"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 393,
-      "excerpt": "独立进程入口类 `JobCoordinatorMain` / `TaskManagerMain` 及其支撑类（`SharedJdbcInfrastructure`/`PollingJdbcMessageService`）自 2026-10（plan 2328 / WI1）起位于 `nop-stream-runtime`"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 450,
-      "excerpt": "**Evictor 驱逐语义（plan 1326-2，AR-2/AR-3 对齐 Flink）**：evictor 的驱逐**物理生效**——被逐元素从窗口状态永久移除（不随下次 fire 重返），元素时间戳按**元素自身事件时间**持久化（`TimeEvictor` 按元素时间而非当前水位驱逐），`GlobalWind"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 452,
-      "excerpt": "**窗口 ListState 元素类型（plan 1326-2，F-05）**：`WindowedStream` 的 apply/aggregate/reduce/process 从流入 `TypeInformation` 推断 IN 元素类型写入状态描述符——bean 元素在 RocksDB 后端与 Memory-J"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 458,
-      "excerpt": "| keyed state 只读端点（WI14/plan 2340） | TM 自托管 ops server 可用：`GET /jobs/{jobId}/vertices/{vertexId}/subtasks/{idx}/state` 返回该 subtask 的 keyed stateData 快照（只读，零写回；J"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 458,
-      "excerpt": "| keyed state 只读端点（WI14/plan 2340） | TM 自托管 ops server 可用：`GET /jobs/{jobId}/vertices/{vertexId}/subtasks/{idx}/state` 返回该 subtask 的 keyed stateData 快照（只读，零写回；J"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 459,
-      "excerpt": "| `CheckpointConfig` 配置项族 | 周期状态持久化（= 「autocheckpoint 间隔」等价物）：`checkpointInterval`（默认 60000ms）、`checkpointTimeout`（600000）、`barrierAlignmentTimeout`（30000）、`min"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 459,
-      "excerpt": "| `CheckpointConfig` 配置项族 | 周期状态持久化（= 「autocheckpoint 间隔」等价物）：`checkpointInterval`（默认 60000ms）、`checkpointTimeout`（600000）、`barrierAlignmentTimeout`（30000）、`min"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream-user-guide.md",
-      "line": 478,
-      "excerpt": "> **DISTINCT 双口径裁定（WI0(d)，2026-10-09；WI9 修正措辞）**：COUNT(DISTINCT) 的**精确口径**在 `<sql>` SQL 面（见 `03-modules/nop-stream-sql.md`，参数值域精确去重）；XDSL 声明面聚合目录的 `distinct` 聚合"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream.md",
-      "line": 17,
-      "excerpt": "**normalize 编译器**：`io.nop.stream.flow.normalize.StreamModelNormalizer`（nop-stream-flow）是 DSL → IR 的唯一编译入口——纯函数，输入为 stream.xml 的声明树（XNode；bean 层的 xpl-fn 已编译、声明文本"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream.md",
-      "line": 19,
-      "excerpt": "**需求与状态声明契约（WI2 重开契约落地）**：`GraphIR.requirements` 是运行需求的唯一 canonical 集合——纯枚举 `GraphRequirement`（20 值，与 `StreamRequirement` 全枚举一一镜像，反射钉死）；去重 + 枚举声明顺序规范化，未知枚举名（字符串"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream.md",
-      "line": 21,
-      "excerpt": "**唯一装配点与 Provider 契约（WI5 落地）**：`io.nop.stream.core.assembly` 是装配契约包——`StreamJobBuilder` 消费 GraphIR + `AssemblyContext`（bean/xpl 解引经 `FunctionResolver` SPI，nop-s"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream.md",
-      "line": 27,
-      "excerpt": "1. **durable state 框架声明已接通、用户 UDF 声明面未接通**：`GraphIRRuntimeFace.derive` 已为框架自有 durable state（source enumerator/reader、window/aggregate/join keyed、cep pattern、par"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream.md",
-      "line": 28,
-      "excerpt": "2. **恢复指纹面（WI4 已落地，`ir-fp-4`）**：`GraphIRFingerprint` 已投影规范化 patterns、`JoinSpec`、稳定排序状态名引用、requirements、source/sink 一致性能力与连接器按 kind 白名单/结构参数（`StructuralParamClas"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream.md",
-      "line": 29,
-      "excerpt": "3. **checkpoint 声明兼容发现路径的回退面**：IR 顶点（携带 `irNodeIds`）的 participant/commit/state 语义已派生自 GraphIR 声明（`CheckpointPlanBuilder.build(+GraphIR)`，live 发现降级为双向校验、差异 fail-"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream.md",
-      "line": 30,
-      "excerpt": "4. **分布式 retained-savepoint 入口未完成**：最新 durable checkpoint 的 LOCAL/多 JVM 恢复不能替代「任一保留 durable epoch 的分布式显式恢复」。后者的互斥恢复语义、manifest/IR 指纹门与多 TaskManager 证据是产品 WI13/W"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream.md",
-      "line": 31,
-      "excerpt": "5. **CEP 专用复制隔离尚未验收**：通用 `copyForSubtask`/`SerializationRoundTripCopy` 已删除，但 `CepOperator.provider()` 仍保留专用 Java 序列化 helper 与 `SHAREABLE_LEAF_POOL`。产品 WI24 必须证明"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-modules/nop-stream.md",
-      "line": 32,
-      "excerpt": "6. **requirements 消费门已接 runtime、全枚举矩阵未收口**：`GraphModelCheckpointExecutor.gateTwoPhaseRequiresConfig` 在全部 runtime checkpoint 协调入口消费 `GraphIR.requirements`（STRICT"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-sys.md",
-      "line": 18,
-      "excerpt": "- **字段级变更日志**：`NopSysChangeLog` + `OrmEntityChangeLogInterceptor`，实体加 `tagSet=\"audit\"` 自动记录字段级 old→new，默认启用"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-sys.md",
-      "line": 39,
-      "excerpt": "| NopSysChangeLog | `nop_sys_change_log` | 字段级变更日志（每 dirty 字段一行：propName/oldValue/newValue/operatorId 等） |"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-sys.md",
-      "line": 52,
-      "excerpt": "| **字段级变更日志（ChangeLog）** | 实体加 `tagSet=\"audit\"` → 自动记字段级 old→new 到 `NopSysChangeLog`；列加 `tagSet=\"no-audit\"` 排除 | **`../03-runbooks/audit-field-changes.md`**（声明式"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-sys.md",
-      "line": 120,
-      "excerpt": "nop-sys 内置字段级变更日志（`NopSysChangeLog` + `OrmEntityChangeLogInterceptor`），并基于通用 `IOrmInterceptor` / `orm-interceptor.xml` 提供应用层 trigger 机制。两者均为高频任务，完整用法（声明式开关、查询历史"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-sys.md",
-      "line": 134,
-      "excerpt": "| `nop.sys.ledger.changelog.retention-days` | 90 | 审计留痕保留期（天，全平台缺省最长——审计宁长勿短）；**`0`=永久保留的显式 opt-in**（合规场景）；负值启动期 fail-fast |"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-modules/nop-sys.md",
-      "line": 141,
-      "excerpt": "- **sys_change_log（留存语义裁定⑤）**：锚列 `createTime`。平台不裁定审计留痕为「永久有意保留」——缺省保留 90 天（宁长勿短全域上限）；合规场景需要长期保留时以 `nop.sys.ledger.changelog.retention-days=0` **显式声明**永久保留（opt-"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-tcc.md",
-      "line": 44,
-      "excerpt": "## 执行表访问权限（P1-3.8-003，plan 2386）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-tcc.md",
-      "line": 50,
-      "excerpt": "## 崩溃恢复语义（P1-3.8-004，plan 2388）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-tcc.md",
-      "line": 59,
-      "excerpt": "## 多跳 TCC 上下文传播（P1-3.8-005，plan 2388）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-tcc.md",
-      "line": 69,
-      "excerpt": "## 并发与账本卫生契约（plan 2515 R2-12）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-tcc.md",
-      "line": 85,
-      "excerpt": "## 补偿链韧性与收尾方向（plan 2543 R4-10）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-tcc.md",
-      "line": 106,
-      "excerpt": "| 并发契约（plan 2515 R2-12） | `nop-tcc/nop-tcc-dao/src/main/java/io/nop/tcc/dao/store/TccRecordStore.java`（全局/分支 CAS 异常完成、afterCommit 配对、耗尽终态化 `killExhaustedRecords"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-treesitter.md",
-      "line": 329,
-      "excerpt": "模块遵循 `docs-for-ai/02-core-guides/error-handling.md` 的两档策略，以下为本模块的裁定与边界（2026-09-20，plan 2272）："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-wf.md",
-      "line": 56,
-      "excerpt": "## 并发与扫描契约（plan 2514 R2-11）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-wf.md",
-      "line": 60,
-      "excerpt": "同一 wf 实例的「组完成判定 → 组迁移 → 落盘」段经 **wfInstanceId 级进程内条带锁**（64 槽，`IWorkflowStore.withWfLock` 接口暴露、`DaoWorkflowStore` 实现）串行化，锁内经 store 重读兄弟步骤最新已提交状态（每请求 `WorkflowImpl"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-wf.md",
-      "line": 64,
-      "excerpt": "due/remind 扫描以 **DB 条件 UPDATE 抢占**为事前 fencing：`NopWfStepInstance` 新增 `scanHolderId`（`nodeId:UUID`）+ `scanLeaseTime` 两列（ORM 源模型 + 迁移脚本 `nop-wf/deploy/sql/postgre"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-wf.md",
-      "line": 68,
-      "excerpt": "due/remind 查询为 `limit(batchSize)` + `orderBy(dueTime asc, stepId asc)` 分页游标推进（plan 2585 Phase 2：(dueTime, stepId) 二元组游标，谓词 `((eq dueTime and gt stepId) or gt du"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-wf.md",
-      "line": 70,
-      "excerpt": "**remind 半区退避与扫描观测（plan 2541 W-01，MA-06 残留面裁定 E）**：remind listener 执行失败同样按指数退避推进 `remindTime`（`now + min(60s × 2^n, 1h)`，直发限定列集 UPDATE）**持久化退出工作集**（与 due 半区收敛语义"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-wf.md",
-      "line": 72,
-      "excerpt": "**批量转办请求级上界（plan 2541 W-02，MA-07 裁定 D）**：`transferActors` 按批取 `maxBatch+1` 条发现超限即 typed 拒绝（`ERR_WF_TRANSFER_BATCH_EXCEED`，不静默截断）——键 `nop.wf.transfer.max-batch`（"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-wf.md",
-      "line": 74,
-      "excerpt": "**wf step retry 语义（plan 2541 W-12，MA-22 裁定 F）**：`computeRetryDelay` 对固定 delay 与 exponential 两分支统一应用 `maxRetryDelay` 封顶（对齐 task 侧 RetryPolicy）；`maxRetryDelay<=0`"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-wf.md",
-      "line": 76,
-      "excerpt": "### 扫描时钟双缝（plan 2566 R4-32，1.5-C7-006）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-wf.md",
-      "line": 80,
-      "excerpt": "### 扫描 job 装配与韧性（plan 2542 R4-09，CRA 8.49）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-modules/nop-wf.md",
-      "line": 107,
-      "excerpt": "****扫描 job 部署盲区声明（plan 2541 W-01(d)）**：due/remind 扫描由调度 job 驱动，**该 job 缺省 disabled**——未启用扫描 job 的部署中 due/remind 扫描零执行（毒步骤退避/gauge/自动 dueAction 均不生效）。启用扫描 job 为运"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 1,
-      "excerpt": "# 记录字段级变更日志（ChangeLog）"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 10,
-      "excerpt": "- 平台已内置字段级变更日志（`nop-sys` 的 `NopSysChangeLog` + `OrmEntityChangeLogInterceptor`），**不要自建日志表或在 BizModel 钩子里手写 diff**。"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 15,
-      "excerpt": "### 存储：NopSysChangeLog"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 32,
-      "excerpt": "> old/new 统一存字符串（参考 iDempiere `AD_ChangeLog` 设计，便于跨字段类型统一查询）。比 iDempiere 多了 `bizKey`/`approverId`/`operationName` 业务上下文。"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 34,
-      "excerpt": "### 拦截：OrmEntityChangeLogInterceptor"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 75,
-      "excerpt": "IEntityDao<NopSysChangeLog> dao;"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 77,
-      "excerpt": "List<NopSysChangeLog> history = dao.findListByExample("
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 78,
-      "excerpt": "QueryBean.of(NopSysChangeLog.class)"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 86,
-      "excerpt": "平台**未内置** ChangeLog TTL 清理（与 iDempiere/Metasfresh `AD_ChangeLog_Delete_Old` 的 `keepDays` Job 不同）。`nop_sys_change_log` 会无限增长，应用层应按保留期用 nop-job 定期清理："
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 90,
-      "excerpt": "SQL sql = SQL.begin().sql(\"delete from NopSysChangeLog where changeTime < ?\", expireDate).end();"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 96,
-      "excerpt": "- ❌ 在 `afterEntityChange` 里手写 diff + 自建日志表——平台 `OrmEntityChangeLogInterceptor` 已在 ORM 层兜底所有写路径，手写会重复且漏覆盖（直接 DAO 写不走 BizModel）。"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 102,
-      "excerpt": "- 拦截器：`nop-sys/nop-sys-dao/src/main/java/io/nop/sys/dao/log/OrmEntityChangeLogInterceptor.java`"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 103,
-      "excerpt": "- 实体：`nop-sys/model/nop-sys.orm.xml`（`NopSysChangeLog`）"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 104,
-      "excerpt": "- Bean 注册：`nop-sys/nop-sys-dao/src/main/resources/_vfs/nop/sys/beans/app-dao.beans.xml`（`nopOrmEntityChangeLogInterceptor`，`feature:on`）"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/audit-field-changes.md",
-      "line": 109,
-      "excerpt": "- `orm-interceptor-trigger.md` — ChangeLog 的底层机制（通用 ORM 拦截器，应用层 trigger）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-runbooks/bootstrap-new-application.md",
-      "line": 15,
-      "excerpt": "| JDK | 25+（与 CI 一致，plan 2428 WI3 起） |"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-runbooks/bootstrap-new-application.md",
-      "line": 15,
-      "excerpt": "| JDK | 25+（与 CI 一致，plan 2428 WI3 起） |"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-runbooks/generate-report.md",
-      "line": 187,
-      "excerpt": "- 平台接口：`NopReportForm__getReportFormSchema(reportPath)` 生成 AMIS 查询表单 schema（amis 渲染已 deprecated，见 `../04-reference/amis-legacy-deprecation.md`）；`NopReportForm__"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-runbooks/nop-cli-and-lint-gate.md",
-      "line": 205,
-      "excerpt": "自 JDK 25 统一(plan 2425 WI1)与 CI 迁移(plan 2428 WI3)后,`.github/workflows/maven.yml` 的 build job 在 JDK 25 下全 reactor `mvn -B package` 构建(含 `nop-cli` uber-jar,release"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/03-runbooks/nop-cli-and-lint-gate.md",
-      "line": 205,
-      "excerpt": "自 JDK 25 统一(plan 2425 WI1)与 CI 迁移(plan 2428 WI3)后,`.github/workflows/maven.yml` 的 build job 在 JDK 25 下全 reactor `mvn -B package` 构建(含 `nop-cli` uber-jar,release"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/orm-interceptor-trigger.md",
-      "line": 11,
-      "excerpt": "- **字段级审计**不要自己写拦截器——直接用平台内置的 `OrmEntityChangeLogInterceptor`（实体加 `tagSet=\"audit\"`，见 `audit-field-changes.md`）。只有内置满足不了的横切逻辑才自己写。"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/orm-interceptor-trigger.md",
-      "line": 63,
-      "excerpt": "平台内置的 `OrmEntityChangeLogInterceptor`（字段级审计，见 `audit-field-changes.md`）就是这种方式。"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/orm-interceptor-trigger.md",
-      "line": 78,
-      "excerpt": "3. 字段级审计 → 直接用内置 `OrmEntityChangeLogInterceptor`（加 `tagSet=\"audit\"`），**不要自己写**。"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/orm-interceptor-trigger.md",
-      "line": 85,
-      "excerpt": "- 内置拦截器（字段审计）：`nop-sys/nop-sys-dao/src/main/java/io/nop/sys/dao/log/OrmEntityChangeLogInterceptor.java`"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/03-runbooks/orm-interceptor-trigger.md",
-      "line": 91,
-      "excerpt": "- ❌ 字段级审计自己写拦截器——用内置的 `OrmEntityChangeLogInterceptor`（`tagSet=\"audit\"`）。"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-runbooks/transaction-boundaries.md",
-      "line": 71,
-      "excerpt": "## 事务对象状态机语义（2.3-C2-016，plan 2553 裁定 D）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-runbooks/transaction-boundaries.md",
-      "line": 79,
-      "excerpt": "- **状态机误用错误码 = `ERR_TXN_ALREADY_FINISHED`**（plan 2587）：终态（COMMITTED/ROLLED_BACK/CLOSED）后再 `commit()`/`rollback()` 抛该码并附 `state` 参数；`open()` 双开仍为 `ERR_TXN_ALREAD"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-runbooks/transaction-boundaries.md",
-      "line": 80,
-      "excerpt": "- **`close()` 任意状态 CAS 到 CLOSED，双 close no-op**（plan 2587）——第二次 `close()` 不重复触发 onClose 监听器、不重跑 `doClose`；任何状态下调用都不抛异常（`close` 经 `IoHelper.safeClose` 在 finally "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/03-runbooks/transaction-boundaries.md",
-      "line": 83,
-      "excerpt": "## 锁租约/超时对象的时间语义（R4-32，plan 2566）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 114,
-      "excerpt": "| `CLUSTER-CC-002` | `nop-cluster/nop-cluster-nacos/.../NacosNamingService.java`（destroyed 标志+三段式锁外装载+per-key load mutex+putIfAbsent 败者/异常路径退订+LocalCache 容量淘汰+w"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 117,
-      "excerpt": "| `NETWORK-CC-003` | `nop-network/nop-netty/.../ssl/NettySslEngineFactory.java`（synchronized 惰性块+SslConfig volatile，plan 2561 裁定 A）+ `nop-network/nop-socket/..."
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 119,
-      "excerpt": "| `HOST-CC-002` | `nop-spring/nop-spring-web-starter/.../filter/ServletHttpServerContext.java`（错误路径 asyncCtx.complete 三处移除+startAsyncWithTimeout setTimeout+Asyn"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 141,
-      "excerpt": "| `ORM-ORCH-002` | `nop-persistence/nop-orm-migration/.../migration/ConsistencyVerifier.java`（keyset 流式归并 compare，2554 裁定 A）+ `.../FullCopyBatchJob.java`（taskKe"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 142,
-      "excerpt": "| `ORM-PERI-001` | `nop-persistence/nop-orm-drivers/nop-orm-tdengine/.../driver/TdEntityPersistDriver.java`（三因子 ChunkAccumulator+tag 分歧 WARN+同步完成 future，2554 裁定"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 148,
-      "excerpt": "| `AUDIT-001` | `nop-sys/nop-sys-dao/src/main/java/io/nop/sys/dao/log/OrmEntityChangeLogInterceptor.java` + `nop-sys/model/nop-sys.orm.xml`（`NopSysChangeLog` 实体"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 166,
-      "excerpt": "| `BATCH-003` | `nop-batch/nop-batch-dao/src/main/java/io/nop/batch/dao/store/DaoBatchStateStore.java`（闸门守卫+staleCutoff :133-161、租约判定 `isLiveLease` :252-256、单飞判"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 173,
-      "excerpt": "| `WF-007` | `nop-wf/nop-wf-core/src/main/java/io/nop/wf/core/store/IWorkflowStore.java`（`withWfLock` :168 default 契约 / `findActivatedStepsByOwner` 四参游标分页重载 :12"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 177,
-      "excerpt": "| `RETRY-001` | `nop-retry/nop-retry-engine/src/main/java/io/nop/retry/engine/impl/RetryEngineImpl.java`（续租+被抢中止 `executeImmediateRetry` :457/:465-469 / 代际+DB 行"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 178,
-      "excerpt": "| `TCC-001` | `nop-tcc/nop-tcc-dao/src/main/java/io/nop/tcc/dao/store/TccRecordStore.java`（全局/分支 CAS 异常完成 `ERR_TCC_STATUS_CAS_CONFLICT` :238/:333 / afterCommit "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 187,
-      "excerpt": "| `XLANG-009` | `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/expr/IExecutableExprCompiler.java` + `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/expr/XLan"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 192,
-      "excerpt": "| `ORM-A` | `nop-persistence` 2.4 切片束 a+b（plan 2552/2553）：`nop-orm/.../factory/LoadedOrmModel.java`（四侧同监视器+tryIncRefIfOpen）+`SessionFactoryImpl.java`（volatile i"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 193,
-      "excerpt": "| `GW-003` | `nop-service-framework` 2.3 束 b（plan 2551）：`nop-biz/.../service/DefaultWorkExecutor.java`+`BizActionService.validateExecutors`（缺省执行器 bean+启动期类型校验）、"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 194,
-      "excerpt": "| `GW-002` | `nop-service-framework` 2.3 并发束（plan 2550）：`nop-biz-auth-core/.../login/UserContextImpl.java`（roles 并发 Set + setRoles 拷贝）、`nop-graphql-core/.../eng"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 197,
-      "excerpt": "| `AUTH-MFA-001` | `nop-auth/nop-auth-service/src/main/java/io/nop/auth/service/login/LoginServiceImpl.java` (`loginAsync:352` / `createSessionForUserAsync:465`"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 200,
-      "excerpt": "| `AUTH-MFA-004` | `nop-auth/nop-auth-service/src/main/java/io/nop/auth/service/mfa/RoleMfaPolicyEvaluator.java`（factorLevel 强度表 sms/email=1、totp=2、webauthn=3、未"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 201,
-      "excerpt": "| `AUTH-MFA-006` | `nop-service-framework/nop-biz-auth-core/src/main/java/io/nop/auth/core/mfa/store/EmailCodeStore.java` + `LocalEmailCodeStore.java` + `nop-au"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 202,
-      "excerpt": "| `AUTH-MFA-007` | `nop-auth/nop-auth-service/src/main/java/io/nop/auth/service/mfa/MfaTrustedDeviceManager.java`（`fingerprint` 三输入 SHA-256 + `isExempted` 固定窗口 "
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 232,
-      "excerpt": "| `DB-005` | `nop-persistence/nop-dao/src/main/java/io/nop/dao/jdbc/UpsertStatements.java` + `UpsertPolicy.java` + `UpsertStyle.java` + `UpsertExecutors.java` +"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 259,
-      "excerpt": "| `AIREL-001` | `nop-ai/nop-ai-agent/src/main/java/io/nop/ai/agent/engine/DefaultAgentEngine.java` (`agentExecutor` / `callAgentTimeoutMs` / `llmTimeoutMs` / `t"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 262,
-      "excerpt": "| `META-003` | `nop-metadata/nop-metadata-service/src/main/java/io/nop/metadata/service/quality/MetaQualityRuleExecutor.java` (`judge` + `evalExpectPassWhen`) |"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 265,
-      "excerpt": "| `PERSIST-001` | `nop-sys/nop-sys-dao/src/main/java/io/nop/sys/dao/lock/SysDaoResourceLockManager.java` (`tryResetLease` / `releaseLock`) + `nop-auth/nop-auth-"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 267,
-      "excerpt": "## 平台并发原语锚点（plan 2547 R4-13）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 286,
-      "excerpt": "## 周期任务异常绝缘锚点（plan 2496 R1-01）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 315,
-      "excerpt": "## 平台池设施锚点（plan 2497 R1-02）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 321,
-      "excerpt": "| `EXEC-003` | `nop-kernel/nop-commons/src/main/java/io/nop/commons/concurrent/lock/impl/LocalResourceLockManager.java`（`checkTimeout` 周期任务 + `setCleanupTimer` "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 323,
-      "excerpt": "## api-core 取消与上下文原语锚点（plan 2499 R1-04）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 331,
-      "excerpt": "| `CACHE-001` | `nop-kernel/nop-core/src/main/java/io/nop/core/resource/deps/DefaultResourceChangeChecker.java`（判据载体：`checkChanged` stat 型入口 + `isLoadMismatch` "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 333,
-      "excerpt": "## 退役代际与模型装载锁纪律锚点（plan 2504 R2-01）"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 341,
-      "excerpt": "| `LOCK-003` | `nop-kernel/nop-xlang/src/test/java/io/nop/xlang/xdef/TestXDefRef.java`（`testLoop` :73-79，断言 `nop.err.core.component.resource-cache.load-reentran"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 352,
-      "excerpt": "| `AIGW-006` | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/ModelClassRouter.java` + `ISelectionStrategy.java` + `RuleBasedSelectionStrategy.j"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 352,
-      "excerpt": "| `AIGW-006` | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/ModelClassRouter.java` + `ISelectionStrategy.java` + `RuleBasedSelectionStrategy.j"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 415,
-      "excerpt": "| `STRM-002` | `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/model/graph/GraphIRFingerprint.java` | SHA-256(canonicalJson(hashFace))；当前 `ir-fp-2`"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 419,
-      "excerpt": "| `STRM-SQL-002` | `nop-stream/nop-stream-sql/src/main/java/io/nop/stream/sql/eval/StreamSqlExprCompiler.java` | WI9：标量子集表达式 → StreamRecordEvaluator |"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 421,
-      "excerpt": "| `STRM-SQL-003` | `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/join/EquiJoinOperator.java` | WI13：双流等值 join 算子（hash/window 双形态，keyed "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 436,
-      "excerpt": "| `STRM-019` | `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/IWindowOperatorFactory.java` | 窗口算子工厂接口——WI8（plan 2420）后为 WindowSpec 单一契约："
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 436,
-      "excerpt": "| `STRM-019` | `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/IWindowOperatorFactory.java` | 窗口算子工厂接口——WI8（plan 2420）后为 WindowSpec 单一契约："
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 473,
-      "excerpt": "| `STRM-056` | `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/source/coordinator/LocalSourceCoordinator.java`（`enumeratorLock:59`、addReader :192、h"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 474,
-      "excerpt": "| `STRM-057` | `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/environment/StreamExecutionEnvironment.java`（`LOCAL_AWAIT_TIMEOUT_CONFIG:85`、runLoca"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 475,
-      "excerpt": "| `STRM-058` | `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/coordinator/JobCoordinator.java`（`deactivateToStandby` 主动 abort 在途 persist）+ `"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 476,
-      "excerpt": "| `STRM-059` | `nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/ledger/LedgerRetentionConfig.java` + `.../launch/PollingJdbcMessageService.jav"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 477,
-      "excerpt": "| `STRM-060` | `nop-message/nop-message-core/src/main/java/io/nop/message/core/channel/ChannelBacklogProbe.java` + `nop-stream/nop-stream-runtime/src/main/java/"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 478,
-      "excerpt": "| `STRM-061` | `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/materialization/InMemoryMaterializationPoint.java`（`STORE_MAX_ENTRIES_CONF"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 479,
-      "excerpt": "| `STRM-062` | `nop-stream/nop-stream-rocksdb/src/main/java/io/nop/stream/rocksdb/metrics/RocksDBMetricsRecorder.java`（`readCurrent:99`，gauge 闭包 `:87`） | gauge "
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 480,
-      "excerpt": "| `STRM-063` | `nop-stream/nop-stream-cep/src/main/java/io/nop/stream/cep/operator/CepOperator.java`（`provider():350` + setup 内 NFA/userFunction 私有化） | CEP subt"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 481,
-      "excerpt": "| `STRM-064` | `nop-stream/nop-stream-format-avro/src/main/java/io/nop/stream/format/avro/AvroSchemaRegistryClient.java`（`DEFAULT_REQUEST_TIMEOUT:43`、请求级 `.time"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 482,
-      "excerpt": "| `STRM-065` | `nop-stream/nop-stream-connector-jdbc/src/main/java/io/nop/stream/connector/jdbc/JdbcEpochLedgerCleaner.java` + `EpochLedgerConfigs.java`（face `e"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 483,
-      "excerpt": "| `STRM-066` | `nop-stream/nop-stream-rocksdb/src/main/java/io/nop/stream/rocksdb/RocksDBKeyedStateBackend.java`（`incrementalCheckpointEnabled` 缺省 true `:125`、阈"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 484,
-      "excerpt": "| `STRM-067` | `nop-stream/nop-stream-connector-debezium/src/main/java/io/nop/stream/connector/debezium/LastEmittedOffsetTracker.java` + `DebeziumCdcSourceReade"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 485,
-      "excerpt": "| `STRM-068` | `nop-stream/nop-stream-connector-kafka/src/main/java/io/nop/stream/connector/kafka/KafkaTwoPhaseCommitSink.java`（`DEFAULT_TRANSACTION_TIMEOUT_MS:"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 486,
-      "excerpt": "| `STRM-069` | `nop-stream/nop-stream-sql/src/main/java/io/nop/stream/sql/eval/StreamScalarFunctionResolver.java`（`setDefault` 换绑 WARN `:54-65`、日志键 `nop.stream."
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 487,
-      "excerpt": "| `STRM-070` | `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/ProcessOperator.java`（`provider():57` fail-closed RichFunction 门）+ `nop-st"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 487,
-      "excerpt": "| `STRM-070` | `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/operators/ProcessOperator.java`（`provider():57` fail-closed RichFunction 门）+ `nop-st"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 488,
-      "excerpt": "| `STRM-071` | `nop-stream/nop-stream-fraud-example/src/test/java/io/nop/stream/fraud/scenario/DirectoryFileSourceFunction.java`（run 入口 CAS `:114` + `cancelled`"
-    },
-    {
-      "type": "wi-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 492,
-      "excerpt": "| `STRM-075` | `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/environment/ApiIrGraph.java` | Java DataStream API → GraphIR 累加器与函数绑定面；当前 occurrence"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 513,
-      "excerpt": "| R4-29-A | `nop-search/nop-search-lucene/src/main/java/io/nop/search/lucene/LuceneSearchEngine.java`（三 CHM 协调设施：per-topic RW 锁读 span 六站点/addDocs·removeDocs·rem"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 514,
-      "excerpt": "| R4-29-B | `nop-runner/nop-cli-core/src/main/java/io/nop/cli/commands/CliWatchCommand.java`（WatcherHandle + call() finally 无条件 null 守卫 `registration.cancel()` "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 515,
-      "excerpt": "| R4-29-C | `nop-autotest/nop-autotest-core/src/main/java/io/nop/autotest/core/mock/MockScheduledExecutor.java` + `MockTask.java`（虚拟时钟 = nanoTime 基点 + `expireTa"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 516,
-      "excerpt": "| R4-29-D | `nop-runner/nop-cli-core/src/main/java/io/nop/cli/commands/CliWatchZipCommand.java`（`scheduleZipUpdate` 包私有测试缝 + `zipping`/`zipDirty` in-flight 守卫 +"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 517,
-      "excerpt": "| R4-30-A | `nop-tools/nop-rg/nop-rg-core/src/main/java/io/nop/rg/core/coordinator/SearchCoordinator.java`（`search` 返回 `SearchOutcome(results, errors)` + `FileE"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 518,
-      "excerpt": "| R4-30-B | `nop-tools/nop-rg/nop-rg-core/src/main/java/io/nop/rg/core/io/MappedFileReader.java`（类 javadoc 外部截断边界声明） | plan 2564 W-03：映射存活期内文件被外部截断行为未定义（POSIX f"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 519,
-      "excerpt": "| R4-30-C | `nop-tools/nop-bytecode/src/main/java/io/nop/bytecode/cli/NopBytecodeMain.java`（`run` 重载收 `Function<Path, JarFile> jarOpener` 注入式 seam + 包私有 `ClassB"
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/04-reference/source-anchors.md",
-      "line": 521,
-      "excerpt": "| R4-32 单调时钟设施 | `nop-kernel/nop-api-core/src/main/java/io/nop/api/core/time/IClock.java`（default `nanoTime()` 单调契约：与 System.nanoTime 语义一致、不与 currentTimeMillis "
-    },
-    {
-      "type": "plan-ref",
-      "file": "docs-for-ai/06-extensibility/how-to-use-extensibility-in-business-implementation.md",
-      "line": 158,
-      "excerpt": "- **真实样例**：nop-app-erp `_vfs/_delta/default/nop/web/xlib/flux-control.xlib` 重写 5 个 picker tag 输出 Flux picker 契约（plan 2026-08-24-1147-1），其余 73 个 tag 零复制。"
-    },
-    {
-      "type": "time-marker",
-      "file": "docs-for-ai/INDEX.md",
-      "line": 214,
-      "excerpt": "| **记录字段级变更日志 / 字段级审计** | **`03-runbooks/audit-field-changes.md`**（实体加 `tagSet=\"audit\"` 自动记 old→new 到 `NopSysChangeLog`，默认启用） |"
-    },
     {
       "type": "time-marker",
       "file": "ai-dev/design/00-design-writing-guide.md",
@@ -4330,20 +1639,8 @@
     {
       "type": "time-marker",
       "file": "ai-dev/design/concurrency/ledger-retention-policy.md",
-      "line": 5,
-      "excerpt": "> 实现锚（分批落地）：nop-retry `RetryRecordStoreImpl`/`RetryEngineImpl`；nop-batch `nop-batch-dao` 清理组件；nop-auth 六族 store + `NopAuthConfigs`；nop-metadata 六表清理载体；nop-duckd"
-    },
-    {
-      "type": "time-marker",
-      "file": "ai-dev/design/concurrency/ledger-retention-policy.md",
       "line": 14,
       "excerpt": "5. **裁定⑤（5.2-MA-04 留存语义条款）**：sys_change_log **不裁定为「永久有意保留」**。缺省保留期 90 天（全平台缺省中最长——审计留痕宁长勿短）；`nop.sys.ledger.changelog.retention-days=0` 为「永久保留」的**显式声明形态**（合规场景 "
-    },
-    {
-      "type": "time-marker",
-      "file": "ai-dev/design/concurrency/ledger-retention-policy.md",
-      "line": 47,
-      "excerpt": "| nop-sys-dao | 既有 `NopSysDaoConfigs` | 双 face 段：`nop.sys.ledger.lock.retention-days`（7）/ `nop.sys.ledger.changelog.retention-days`（90，`0`=永久保留显式 opt-in）/ 共用 `n"
     },
     {
       "type": "time-marker",
@@ -6058,6 +3355,12 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
+      "line": 4,
+      "excerpt": "**范围**：EQL 跨库兼容性 roadmap（`ai-dev/backlog/eql-cross-db-compat-roadmap.md`，下称 roadmap）前置决策门 G-1..G-4；影响面涉及 `nop-persistence/nop-dao`（方言 XML / selector）、`nop-persi"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
       "line": 14,
       "excerpt": "| G-1 最低支持版本 | **采纳** roadmap 已确认门为承诺基线；全部 unverified 边界维持 unverified 纪律（不计入覆盖率） | WI1、WI2（仅 BUG-8）、WI3（仅 2 项版本门）、WI7、WI8、WI9a/WI9b、WI10a | 各 WI 的版本门提交，逐个 git r"
     },
@@ -6066,6 +3369,12 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
       "line": 15,
       "excerpt": "| G-2 `GREATEST`/`LEAST` NULL 策略 | **维持 open** —— 不阻塞任何 WI（仅 ledger 项）；successor = G-2 裁决后进 WI6 同批 | 无任何 WI；仅「明确延后项」ledger 首行 | 不适用（未裁决即未实施） |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
+      "line": 16,
+      "excerpt": "| G-3 类型别名影响面 | **接受** `TEXT→CLOB` / `NUMBER→NUMERIC` / `BOOL→BOOLEAN` 进 WI9a；真实数据实证零既有模型受影响 | WI9a；WI9b 不受别名影响但共享回归门 | WI9a 的 `stdNameMap` 别名单独提交，git revert |"
     },
     {
       "type": "wi-ref",
@@ -6114,6 +3423,48 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
       "line": 85,
       "excerpt": "- **回滚**：不适用（未裁决即未实施）。若产品侧后续裁决，按 ledger successor 路径进 WI6 同批，届时本目录追加 G-2 修订裁决并同步 ledger 行。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
+      "line": 97,
+      "excerpt": "**接受**给 `StdSqlType.fromStdName` 的 `stdNameMap` 加 `TEXT→CLOB` / `NUMBER→NUMERIC` / `BOOL→BOOLEAN` 三条别名，进入 **WI9a** 实施。影响分析用全仓真实数据实证（见下），结论是**纯增量、零既有模型受影响**。WI9b"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
+      "line": 119,
+      "excerpt": "3. 实施位置：`nop-kernel/nop-commons/src/main/java/io/nop/commons/type/StdSqlType.java` 的 `stdNameMap`（声明 `:146`，static 块灌值 `:152-161`）—— WI9a 按既有惯例在此加三条 put。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
+      "line": 121,
+      "excerpt": "**落地门**：WI9a 落地别名时必须通过 114 个 orm.xml 全量回归（`./mvnw clean install -T 1C`），并把\"加别名会改变哪些既有模型解析结果\"的影响清单列入 WI9a 交付（本裁决的实证结果 = 空清单，落地时须重跑同一统计核对仍为 0 命中后归档）。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
+      "line": 125,
+      "excerpt": "- roadmap Gate 表 G-3 行（`:67`）与 WI9a 节（`:318-324`）：`stdNameMap` 双重角色、两处闸门锚点、114/8332 口径。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
+      "line": 130,
+      "excerpt": "- **影响**：本裁决只授权 WI9a 实施，不改任何现有行为（实证 0 命中）。对既有用户唯一可见的变化发生在 WI9a 落地后：原先报 `ERR_EQL_INVALID_SQL_TYPE` / `ERR_XDEF_ILLEGAL_PROP_VALUE_FOR_STD_DOMAIN` 的三种拼写变为接受。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
+      "line": 131,
+      "excerpt": "- **回滚**：WI9a 的 `stdNameMap` 别名改动**单独提交**，回滚 = `git revert` 该提交；别名删除后，使用新拼写的模型将恢复\"解析期报错\"，属可发现的响亮失败，无静默数据风险。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md",
+      "line": 135,
+      "excerpt": "平台负责人（用户），经 2026-10-03 执行指令授权。AI 代拟的关键判断是\"纯增量\"由全量 grep 实证背书，而非由\"看起来无害\"背书；若未来统计口径变化（如新增模块带入 `TEXT` 取值的 orm.xml），WI9a 落地时重跑统计即可发现，不依赖本裁决过期。"
     },
     {
       "type": "wi-ref",
@@ -6250,8 +3601,62 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 1,
+      "excerpt": "# EQL `IN` 列表长度上限策略设计（WI10a）"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 4,
+      "excerpt": "**范围**：`nop-persistence/nop-orm-eql`（`SqlInValuesExpr` 编译/打印路径）、`nop-kernel/nop-core`（`SQL.SqlBuilder` 集合展开路径）、`nop-persistence/nop-dao`（方言扩展点先例）；策略实现归属 WI10b"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 5,
+      "excerpt": "**状态**：active（定稿）—— 2026-10-03 经独立子 agent 对抗性审查 **approve-with-nits**（核心五项决策全部成立、代码事实 22 处零失真），审查发现的 2 Major + 6 Minor 已于同日定稿轮全部处置；作为 WI10b 实现的约束基准"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 6,
+      "excerpt": "**来源**：roadmap WI10a（`ai-dev/backlog/eql-cross-db-compat-roadmap.md`「WI10a / WI10b」节）；G-1 已裁决（`2026-10-03-wi0-gate-adjudications.md`，unverified 边界维持 unverified "
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
       "line": 14,
       "excerpt": "3. **检查点在编译/构建管线，不在打印机**：`toSqlString()` 等回显路径保持\"忠实转储、零截断\"不动——门禁不得引入非预期的回显变更（WI1/WI2 对回显的有意修正走语料基线再生成，与本门禁无关）；同时回显必须保持可用，让用户能 dump 出触发门禁的完整 SQL 用于诊断。门禁加在决定\"这条 S"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 24,
+      "excerpt": "- **零截断**：`AstToEqlGenerator.visitSqlInValuesExpr`（`nop-persistence/nop-orm-eql/src/main/java/io/nop/orm/eql/sql/AstToEqlGenerator.java:802-819`）把 `node.getValu"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 35,
+      "excerpt": "| Oracle | `IN` 表达式列表 1000（`ORA-01795`） | **硬依据**（roadmap WI10a 节已裁决的唯一硬锚点；一手出处为 Oracle Database Error Messages 的 ORA-01795 条目） | 阈值取值来源 |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 63,
+      "excerpt": "**owner doc 同步清单（WI10b 落地时必含的迁移说明项，对齐 WI9b 的迁移姿态要求——\"显式给出迁移说明或显式裁定 No migration required 并写明理由，不接受留空\"）**："
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 82,
+      "excerpt": "- **MSSQL 2100 案例何时回来、约束哪个维度**：本门禁约束的是**单个 IN 列表的元素个数**（阈值 1000）；**语句级参数总数**（一条 SQL 中全部 `?` 的合计个数）**不受本门禁约束**——多个各含 ≤1000 元素的 IN 列表足以让语句级总数超过任何参数上限。MSSQL 的 2100"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 89,
+      "excerpt": "- **SqlBuilder 集合展开路径**：在集合展开入口计数并报同一契约的错误（错误码归属 `nop-core` 的 `CoreErrors`——模块边界决定错误码归属，两处不允许共用一个模块的码）。落点（`SqlBuilder.spreadParams` 全局拦 vs `FilterBeanToSQLTrans"
     },
     {
       "type": "wi-ref",
@@ -6264,6 +3669,48 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
       "line": 112,
       "excerpt": "- 本仓已确立的纪律：没有第二个消费者的 `nop-dao` public 接口不进 API 面（`IUpsertHandler`/`MysqlUpsertHandler` 2026-08-22 删除先例，roadmap WI11 行引用的 `ai-dev/audits/check/nop-dao.md:415`）。新"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 114,
+      "excerpt": "**决策**：v1 把检查实现为编译/构建管线内的**单一覆写点**（不新增公共接口），阈值经全局配置暴露。**配置载体的模块约束**：必须落 `nop-core`（`CoreConfigs`）或 `nop-commons`——依赖方向是 `nop-orm-eql` → `nop-core`（nop-core 不能反向"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 126,
+      "excerpt": "结论：以上 5 条使临时表成为本策略中**成本最高、风险最集中**的形态，而它解决的问题是\"应用侧不分批地传超大列表\"——这个需求本身应先被产品层拒绝。被拒不移除登记：若将来重提，按本节清单逐条取证（全部当前 unverified），并作为新的设计文档评审，不在 WI10b 范围内。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 140,
+      "excerpt": "- **上游**：roadmap「WI10a / WI10b」节（问题定义与零截断实测）与 G-1 裁决（`2026-10-03-wi0-gate-adjudications.md`）——unverified 纪律与\"低于版本门编译期报错为默认形态\"的原则由 G-1 确立，本设计的报错形态与 unverified 标注"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 142,
+      "excerpt": "- **下游**：WI10b（按策略实现 + BUG-13 死标志三档处置）是本策略的唯一实现 owner。本设计裁决的是策略与契约；方法级落点（编译管线内具体挂载点、`spreadParams` vs `FilterBeanToSQLTransformer` 的取舍、错误码最终命名）由 WI10b plan 在本设计"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 143,
+      "excerpt": "- **定稿动作（已完成）**：同步修订 roadmap `ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI10b Exit Criteria ② 的措辞——原稿\"阈值内正常 / 超阈值改写 / 超阈值且方言不支持时报错\"与本设计\"报错-无改写-方言无关\"的结论矛盾；2"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 144,
+      "excerpt": "- **owner doc 同步清单（WI10b 落地时）**：`docs-for-ai/02-core-guides/eql-and-database-compatibility.md` 写入阈值契约表、各方言上限证据等级列、以及 §3.2 定义的迁移说明必含项（破坏性变更裁定 + 阈值调高出口 + 升级前评估步骤；"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md",
+      "line": 145,
+      "excerpt": "- **依赖约束**：roadmap 红线——本设计所有 unverified 标注不得支撑覆盖率或\"已修正\"结论；MSSQL 绑定参数路径取证、其余方言上限取证均为 WI10b 及其后的真库取证项，不是本设计的阻塞项。"
     },
     {
       "type": "wi-ref",
@@ -6306,6 +3753,12 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi2-class-b-adjudications.md",
       "line": 40,
       "excerpt": "- `left outer join` 回显丢 `OUTER`、`inner join` 回显丢 `INNER` 为既有 BUG-4 族形态，本 plan 不扩scope（WI1 `TestEqlCrossJoinParse.testLegacyJoinFormsUnchanged` 已按现状锁定；`full oute"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi2-class-b-adjudications.md",
+      "line": 51,
+      "excerpt": "- **方言 XML**：`mysql.dialect.xml` 显式 `supportFullJoin=\"false\"`；`mariadb.dialect.xml` 显式 `supportFullJoin=\"false\"`（裁定见第五节）。`default.dialect.xml:23` 的 `true` 不动（TD"
     },
     {
       "type": "wi-ref",
@@ -6360,6 +3813,12 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-03-wi2-class-b-adjudications.md",
       "line": 130,
       "excerpt": "- Phase 1 的 BC 判据按第二节第 4 条结论执行：**不重生成快照**，以 WI0 快照为逐字基准。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 1,
+      "excerpt": "# WI10b Phase 0 裁定 — IN 列表门禁落点 + BUG-13 死标志三档终裁"
     },
     {
       "type": "wi-ref",
@@ -6448,6 +3907,72 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 49,
+      "excerpt": "| `supportUpdateFromJoin` | WI10b Phase 0 裁定 | 行为不存在：`nop-persistence/nop-orm-eql/model/antlr/DMLStatement.g4` `sqlUpdate` 无 FROM 子句（文法级实测） | **§2.2 终裁：改档（档 2 契"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 50,
+      "excerpt": "| `supportTruncateTable` | WI10b Phase 0 裁定 | 行为不存在；roadmap「明确延后项」ledger 对 TRUNCATE 进 EQL 永久否决 | **§2.3 终裁：改档（档 2 能力声明）** |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 51,
+      "excerpt": "| `supportDeleteFromJoin` | WI10b Phase 0 裁定 | 行为不存在：`sqlDelete` 单表 | **§2.4 终裁：改档（档 2 契约登记）** |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 52,
+      "excerpt": "| `supportRightJoin` | WI10b（接线档） | 行为存在且无条件输出（`SqlJoinType.RIGHT_JOIN` 可解析、`AstToEqlGenerator` 打印、`EqlTransformVisitor#markMainSource :531` 已处理）；accessor 不存在；全"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 53,
+      "excerpt": "| `supportUpdateTableAlias` | WI10b Phase 0 两向终裁 | 半存在：别名可解析 + transform 期真实消费（`visitSqlUpdate :1564` `makeTableAlias`）+ 打印被抑制（`AstToEqlGenerator#visitSqlUpdate"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 54,
+      "excerpt": "| `supportDeleteTableAlias` | WI10b Phase 0 两向终裁 | 同上（`visitSqlDelete :1623` / `AstToEqlGenerator#visitSqlDelete :376`） | **§3.1 终裁：改档（档 2）** |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 55,
+      "excerpt": "| `supportRowValueConstructor` | WI10b（接线档，形态 Phase 0 裁定） | 部分存在：`SqlMultiValueExpr` 三形态文法可达且无条件打印（§2.6 实测） | **§2.6 终裁：接线（EqlTransformVisitor 覆写门）** |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 56,
+      "excerpt": "| `supportOutputForUpdate` | WI10b（档 2） | 无消费者；mssql 唯一 true 载体（`mssql.dialect.xml:104`）；xdef javadoc「Update语句支持output子句」 | **§2.7 终裁：候选 B** |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 57,
+      "excerpt": "| `supportSavePoint` | WI10b（软弃用） | 零调用方 | 软弃用（xdef javadoc `@deprecated`） |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 58,
+      "excerpt": "| `supportTransaction` | WI10b（软弃用） | 零调用方 | 软弃用（同上） |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 59,
+      "excerpt": "| `supportSequence` | WI10b（软弃用） | `isSupportSequence` 唯一调用方 `TestDialect:148`（测试保留） | 软弃用（同上） |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
       "line": 61,
       "excerpt": "**档位汇总**：接线 2（`supportRightJoin`、`supportRowValueConstructor`）；补 accessor+测试证明 1（`supportOutputForUpdate`）；改档 5（`supportILike`/`supportUpdateFromJoin`/`supportT"
     },
@@ -6480,6 +4005,12 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
       "line": 164,
       "excerpt": "⚠️ **执行期偏差登记（对 plan 原文的显式偏离）**：plan Phase 0 写「错误消息英文（AGENTS.md 错误处理规约）」。owner doc `docs-for-ai/02-core-guides/error-handling.md:120` 的现行裁定是：**存量中文模块的新增业务错误码延续中文"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi10b-phase0-adjudications.md",
+      "line": 170,
+      "excerpt": "- 两条检查路径同读这一个键（`IConfigReference.get()`：未配置回落默认 1000）——契约「默认阈值同一配置项」满足。不再新增任何其他配置键（一个键的授权记录 = WI10a 设计 2026-10-03 定稿 §3.1/§3.5）。"
     },
     {
       "type": "wi-ref",
@@ -6760,6 +4291,12 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi6-phase0-adjudications.md",
+      "line": 124,
+      "excerpt": "> `dateAdd` 的 interval 算术替代写法（`o.createTime + interval 1 day`）的逐方言渲染唯一 owner = **WI7b**（BUG-5 sqlIntervalLiteral 模板）；本 plan 不抢（plan Non-Goals 明文）。ledger 行注明该 su"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi6-phase0-adjudications.md",
       "line": 128,
       "excerpt": "1. **按单位拆函数名族**（`dateAddDays`/`dateAddMonths`/`dateTruncMonths`… 逐一注册）：**拒绝**。理由：(a) 改变 roadmap WI6 节钉死的归一化调用面 `dateAdd(unit,n,d)`/`dateDiff(unit,d1,d2)`/`dateT"
     },
@@ -6934,6 +4471,18 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi7b-phase0-adjudications.md",
+      "line": 1,
+      "excerpt": "# WI7b Phase 0 裁定（plan 37 — 分析型四件套）"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi7b-phase0-adjudications.md",
+      "line": 4,
+      "excerpt": "> Source: `ai-dev/plans/37-eql-wi7b-analytic-features.md` Phase 0 checklist；`ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI7b 节 + 约束 1-4 + 红线（v7.2）"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi7b-phase0-adjudications.md",
       "line": 11,
       "excerpt": "- plan 03（WI1）`Plan Status: completed` ✓（`ai-dev/plans/03-eql-wi1-class-a-defects.md` 头部）"
     },
@@ -7024,6 +4573,18 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi8-phase0-adjudications.md",
+      "line": 24,
+      "excerpt": "| `EqlParser.java` 行数 | 10927 | **11558**（路径 `nop-persistence/nop-orm-eql/src/main/java/io/nop/orm/eql/parse/antlr/EqlParser.java`；WI7b SqlGroupingOp 备选推进） |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi8-phase0-adjudications.md",
+      "line": 26,
+      "excerpt": "| `ast/_gen/` 文件数 | 77 | **78**（`_SqlGroupingOp.java` 由 WI7b 新增；plan 27 的\"零 diff\"红线改为\"**不新增不删除文件、既有 78 文件零 diff**\"） |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi8-phase0-adjudications.md",
       "line": 30,
       "excerpt": "| owner doc「AST 改写管线」小节 | `:326` 起 / WI8 消费指引 `:345` | **`:433` 起 / `:452`**（WI5-WI7b 小节推进；符号定位命中） |"
     },
@@ -7096,6 +4657,12 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi8-phase0-adjudications.md",
+      "line": 248,
+      "excerpt": "- **错误码**：复用既有 `nop.err.eql.dialect-not-support-feature`（`OrmEqlErrors.java:200`，`[dialect]/[feature]` 参数），**不新增错误码**。feature 取值：渲染分支 = `is[not] distinct from`；"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi8-phase0-adjudications.md",
       "line": 275,
       "excerpt": "### 9.2 altLabel 三约束逐条落实（WI1 interval / WI5 position / WI7b rollup 先例）"
     },
@@ -7104,6 +4671,18 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi8-phase0-adjudications.md",
       "line": 280,
       "excerpt": "4. **手写 visit 覆盖范围**：Phase 1 两备选 + Phase 2 的 `SqlAndExpr_isTrue`/`SqlNotExpr_isNotTrue`/`SqlAndExpr_isFalse`/`SqlNotExpr_isNotFalse` 共 6 个方法**完全重写、不调 super**（生成"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 1,
+      "excerpt": "# EQL 跨数据库兼容性：WI9a Phase 0 前置裁定"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 6,
+      "excerpt": "**授权模式**：同 G-3 模式（`ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md` §裁决人注记）——平台负责人（用户）经 2026-10-04 对 WI9a plan 的执行指令授权、AI 基于证据链代拟、**人可推翻*"
     },
     {
       "type": "wi-ref",
@@ -7174,8 +4753,38 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 83,
+      "excerpt": "- **原裁决**：接受 `TEXT→CLOB` / `NUMBER→NUMERIC` / `BOOL→BOOLEAN` 三别名进 WI9a（`2026-10-03-wi0-gate-adjudications.md` §四）。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 85,
+      "excerpt": "- **修订理由**：G-3 裁决论证的是\"别名落既有闭集成员、零既有模型受影响\"（该论证对 DECIMAL 同样成立——本裁定 §一重跑 0 命中），但未核验目标成员的方言映射覆盖。WI9a 起草实测（plan 差异登记第 1 条）+ 本裁定 2.2 节逐方言复核证实：**std NUMERIC 无任何方言映射**（"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 89,
+      "excerpt": "- **roadmap 同步**：G-3 行（`:67`）已原地追加带日期注记（不翻原描述）；roadmap Work Item Status 的 WI9a 行保持 `planned` 不动。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 99,
+      "excerpt": "| (c) 移出 WI9a | 拒绝 | roadmap WI9a 节明文包含 UUID，移出属 roadmap 范围变更，需显式裁决 + successor；在候选 (a) 成本可控（4 个 XML 条目 + 1 个枚举常量）且证据齐备时移出是不必要的范围收缩 |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
       "line": 109,
       "excerpt": "3. **方言 XML 新增条目（4 个文件，逐条独立提交，每条可单独 `git revert`）**——授权依据 = roadmap WI9a EC ① 原文（WI2 差异登记 #2 的授权形态先例）+ 本裁定显式 Decision 项 + §四裁决人注记；G-4 批准范围仅 WI3 的 11 项、不含本项，故**必"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 122,
+      "excerpt": "4. **裁决人注记（ask-first 级授权形态，同 G-3 模式）**：`StdSqlType` 位于 `nop-kernel/nop-commons`，模型层行为变更（`stdNameMap` 双重角色：DDL 映射 + 8 个 xdef 的 `std-sql-type` 域合法取值闸门），按 roadmap "
     },
     {
       "type": "wi-ref",
@@ -7186,8 +4795,32 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 130,
+      "excerpt": "- **`DOUBLE` 拼写缺口登记（新发现，不顺手修）**：`DOUBLE` 是枚举成员但其唯一可解析拼写 `DOUBLE PRECISION` 属本次删除的 14 个必拒项——删除后 `DOUBLE` 家族完全无拼写入口（今天 `cast(x as double)` 本就解析失败，`DOUBLE` 是关键字 to"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 134,
+      "excerpt": "列结构：`被移除的拒绝项 | 收窄前行为（错误码字面值） | 收窄后行为（错误码字面值，候选 A） | 现在接受的等价拼写 → 载体方言生成 SQL | 备注（WI9b 边界/等价性登记）`。"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
       "line": 151,
       "excerpt": "| 12 | `INTERVAL` | 同上 | `nop.err.antlr.common.parse-fail`（offending=interval） | 无（INTERVAL 走 WI1 的 interval 字面量语法，不是 cast 目标类型） | 与 `sqlIntervalExpr`/`sqlIdent"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 152,
+      "excerpt": "| 13 | `TIME WITH TIME ZONE` | 同上 | `nop.err.antlr.common.parse-fail`（offending=with） | 无 | **WI9b 边界注记**：`… WITH LOCAL TIME ZONE` 拼写归 WI9b，与本删除项是两个名字集 |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 153,
+      "excerpt": "| 14 | `TIMESTAMP WITH TIME ZONE` | 同上 | `nop.err.antlr.common.parse-fail`（offending=with） | 无 | **WI9b 边界注记**：同上（方言 XML native 名 `TIMESTAMP WITH TIME ZONE` 属另一"
     },
     {
       "type": "wi-ref",
@@ -7200,6 +4833,18 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
       "line": 169,
       "excerpt": "| `bool`→BOOLEAN | h2 | `cast(o.SID as BOOLEAN)`（WI2 用例口径扩展） | 手工最小方言（WI2 先例复用） | 同上错误码 |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 189,
+      "excerpt": "## 八、WI9b 边界确认（防 scope creep）"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md",
+      "line": 192,
+      "excerpt": "- 删除的 `TIME WITH TIME ZONE`/`TIMESTAMP WITH TIME ZONE`（非 LOCAL）与 WI9b 将引入的 `… WITH LOCAL TIME ZONE` 是两个名字集，互不替。"
     },
     {
       "type": "wi-ref",
@@ -7222,6 +4867,18 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi11-phase0-adjudications.md",
+      "line": 16,
+      "excerpt": "- `ERR_SQL_DUPLICATE_KEY`（`nop.err.dao.sql.duplicate-key`）定义于 `DaoErrors`，`DialectSQLExceptionTranslator` static 块注册；8 个方言 XML duplicate-key 登记面逐一复核（值行：h2 `2300"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi11-phase0-adjudications.md",
+      "line": 18,
+      "excerpt": "- `dialect.xdef:32` `<upsertHandler>` 元素在位；同文件 javadoc 块已有 WI10b 落的软弃用/行为注记先例（`@supportSavePoint`/`@supportTransaction` 的 `@deprecated` 注记 + `supportUpdateTable"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi11-phase0-adjudications.md",
       "line": 27,
       "excerpt": "| 门禁 | 「AI Must Ask Before」第 1 条（新增 `nop-dao` public API；roadmap 门控矩阵 WI11 行明文 ask-first。`nop-dao` 非 AGENTS.md 字面 Protected Area，按更严自定门禁处理） |"
     },
@@ -7240,6 +4897,12 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi11-phase0-adjudications.md",
+      "line": 47,
+      "excerpt": "- **候选 (c) 恢复 dialect 模型 `upsertHandler` handler 挂载形态**：维持起草预判，**书面否决**——① 空壳前科（唯一实现 `MysqlUpsertHandler` 恒返回 null、全仓零调用方，2026-08-22 删除注记在案）；② `nop-dao` 无 codeg"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi11-phase0-adjudications.md",
       "line": 64,
       "excerpt": "被拒备选：全局单一行为（只响亮或只回落）——必迫使某一消费方在原语之外保留私有分流（重复实现收不拢，违背 WI11 EC ②）；策略默认值——默认值即隐式行为，违反\"不允许静默\"。"
     },
@@ -7248,6 +4911,18 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi11-phase0-adjudications.md",
       "line": 137,
       "excerpt": "db2 方言模型（WI3 第 12 项修复后可实例化）+ 合成 `SQLException(vendorCode=-803, sqlState=23505)` 经 `DialectSQLExceptionTranslator` 断言译出 `ERR_SQL_DUPLICATE_KEY`。这证明登记映射 + 翻译链成立；*"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi11-phase0-adjudications.md",
+      "line": 158,
+      "excerpt": "**终裁：候选 (a) —— javadoc 注记（WI10b 软弃用先例，同文件同手法）。**"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi11-phase0-adjudications.md",
+      "line": 174,
+      "excerpt": "- **`UPDATE..FROM` 半行**：与 WI10b 改档结论衔接（`supportUpdateFromJoin` 已改档为契约登记 + 文法响亮失败），本 WI 不重开；ledger 回写文本中该半行注记指向 WI10b 终裁文档。"
     },
     {
       "type": "wi-ref",
@@ -7300,6 +4975,12 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi12-phase0-adjudications.md",
+      "line": 46,
+      "excerpt": "| `supportSavePoint` accessor | IDialect.java:75 / DialectImpl.java:262-263 | **漂移（WI10b 后形态）**：`IDialect`/`DialectImpl` 中 **0 命中**（accessor 不存在=软弃用「无消费点」口径）；存活"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi12-phase0-adjudications.md",
       "line": 67,
       "excerpt": "1. **AST 面**：`SqlQuerySelect.nowait`（既有 boolean，`EqlAST.xjava:167`）承载 NOWAIT；**新增 `boolean skipLocked` 字段**（既有类加字段，`EqlASTKind` ordinal 零变动——roadmap WI7 收口注记口径）"
     },
@@ -7312,6 +4993,12 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi12-phase0-adjudications.md",
+      "line": 72,
+      "excerpt": "**被拒 (b) `forUpdate_` 子树备选 + 手写整体覆写 `visitSqlQuerySelect`**：生成的 `SqlQuerySelect_forUpdate(ParseTree)` 只返回 boolean，子树内的 NOWAIT/SKIP LOCKED 变体信息无通道到达 `ret`——覆写体必须"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi12-phase0-adjudications.md",
       "line": 74,
       "excerpt": "5. **互斥与矛盾输入处置（裁定）**：解析层 `( NOWAIT | SKIP LOCKED )?` 单选备选天然互斥（`for update nowait skip locked` 解析响亮失败）。程序化构造的矛盾输入（`nowait && skipLocked` 同真；`forUpdate=false && ("
     },
@@ -7320,6 +5007,12 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi12-phase0-adjudications.md",
       "line": 89,
       "excerpt": "| duckdb | **显式空覆盖**（继承自 postgresql 后必须关断） | [文档] DuckDB 无悲观锁；WI1 已置空 `<forUpdate>`（:44），**负向用例方言** |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi12-phase0-adjudications.md",
+      "line": 101,
+      "excerpt": "3. `supportSavePoint` 已被 WI10b **软弃用**并明令「勿新增消费依赖」（owner doc 死标志台账实位 **:754**，锚点漂移已登记 §0）——落地 EQL SAVEPOINT 语法即新增消费依赖，直接冲突；"
     },
     {
       "type": "wi-ref",
@@ -7338,6 +5031,12 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi12-phase0-adjudications.md",
       "line": 114,
       "excerpt": "`<!-- ⚠️ 2026-10-04 WI12 收口注记（原地注记，裁定正文 = ai-dev/design/eql-cross-db-compat/2026-10-05-wi12-phase0-adjudications.md §3）：SAVEPOINT/ROLLBACK TO 显式移出 EQL 语法层。五条证据链"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi12-phase0-adjudications.md",
+      "line": 129,
+      "excerpt": "- 新 AST 类 **`SqlValuesTableSource extends SqlTableSource`**，落 `EqlAST.xjava` **尾部**（WI7b 教训）：`EqlASTKind` diff = 尾部 +1 行（ordinal 68），`ast/_gen/` 78→79。字段 = `Lis"
     },
     {
       "type": "wi-ref",
@@ -7383,6 +5082,24 @@
     },
     {
       "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi12-phase0-adjudications.md",
+      "line": 162,
+      "excerpt": "| golden | `nop-persistence/nop-orm-eql/src/test/java/io/nop/orm/eql/compile/TestDialectWindowSqlSnapshot.java` + `src/test/resources/__snapshot/{dm,duckdb,h2gi"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 1,
+      "excerpt": "# EQL 跨数据库兼容性：WI9b Phase 0 前置裁定"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 6,
+      "excerpt": "**授权模式**：同 WI9a UUID 形态（`ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md` 授权模式节）——平台负责人（用户）经 2026-10-05 对 WI9b plan（plan 32）的执行指令授权、AI"
+    },
+    {
+      "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
       "line": 14,
       "excerpt": "| WI0 产物 1：语料基线快照 | **未回退**。`TestEqlCorpusBaseline` 1/1 PASS（surefire 报告 `Tests run: 1, Failures: 0`，mtime 2026-10-04 18:46；HEAD `8be89b0bc8`（2026-10-04 18:54）为"
@@ -7402,6 +5119,12 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 17,
+      "excerpt": "| roadmap WI9b 行状态 | `planned`（`:92`，执行前流转已发生）——依赖图 `WI9a --> WI9b` 已解锁 | roadmap Work Item Status |"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
       "line": 18,
       "excerpt": "| **并行 `.g4` 重生成债核验（plan Phase 2 开工前置项提前执行）** | **债已清零**：WI7b 的重生成产物已随 `7048cf1474` 提交（commit message 明示\"parser/ast 全量重生成\"）；WI8 两个文法提交（`777e2ec494`/`a2dab64b70`"
     },
@@ -7414,14 +5137,74 @@
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 27,
+      "excerpt": "| 口径 ② 扩展：全仓 `WITH LOCAL TIME ZONE`（带空格拼写）命中 | ——（起草未单列） | **9 个文件，全部为文档/注释/native 别名，零模型使用**：7 个 `ai-dev/` 与 `docs-for-ai/` 文档、BaseRule.g4 的 WI9a 边界注释、oracle.d"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
       "line": 45,
       "excerpt": "**结论**：H2 2.x **已移除** LOCAL 时区类型（1.4.x 存在的历史类型，2.x 重构日期时间类型时删除）。两种 LOCAL 拼写在 CI 唯一真库（H2）上**无建表载体**，plan Current Baseline 的 H2 支持度 `[未取证]` 标注**已消除并改判为不可建**（一手证据等"
     },
     {
       "type": "wi-ref",
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 101,
+      "excerpt": "- `TIME_WITH_LOCAL_TIME_ZONE → StdDataType.TIME`：LOCAL 语义 = 无偏移存储、会话时区渲染，值域与 `LocalTime` 同族（`StdDataType.TIME(15, LocalTime.class)`）；convert/binder 通路复用 TIME 家族"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 125,
+      "excerpt": "`values()` 序依赖核验：全部消费方 = `stdNameMap/jdbcTypeMap/stdTypeMap` 三 map（序敏感，已由重钉策略覆盖）+ `SingleColumnExprMeta.s_meta`（HashMap 按常量键，序无关，`SingleColumnExprMeta.java:63-7"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 129,
+      "excerpt": "`StdSqlType` 位于 `nop-kernel/nop-commons`，本裁定落两个活枚举成员 + 三 map 重钉，属**模型层行为变更**（`stdNameMap` 双重角色：DDL 类型映射 + 8 个 xdef 的 `std-sql-type` 域合法取值闸门，`SimpleStdDomainHand"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 150,
+      "excerpt": "- **文法备选形态 = bare 多词备选**（在 `dataTypeName_` 显式备选区新增 `| TIME WITH LOCAL TIME ZONE` 与 `| TIMESTAMP WITH LOCAL TIME ZONE` 两序列备选，置于 `sqlIdentifier_` 兜底之前）。**接受 `sqlT"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 156,
+      "excerpt": "**终裁 = 不恢复** `TIME WITH TIME ZONE` / `TIMESTAMP WITH TIME ZONE` 的文法备选（与 plan 倾向一致）。理由：(1) `StdSqlType` 从未有这两个非 LOCAL 成员（注释态也没有，2026-10-05 复核），恢复文法备选即复活 BUG-11\"解"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 160,
+      "excerpt": "**发现（2026-10-05 实测）**：手写闸门 A `EqlASTBuildVisitor.SqlTypeExpr_name`（`EqlASTBuildVisitor.java:683-689`）以 `text(node).toUpperCase(Locale.ROOT)` 提取名称，而 `text` = `Pa"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
       "line": 162,
       "excerpt": "**裁定**：修改**手写** `EqlASTBuildVisitor.SqlTypeExpr_name`（`parse/` 层手写文件，WI5/WI7b/WI8 多次修改先例，非生成物、非 Protected Area）：当 `dataTypeName_` 上下文跨多 token 时，从 token span 重建含"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 164,
+      "excerpt": "**被拒备选**：(i) 在 `stdNameMap` 增设带空格键（`\"TIME WITH LOCAL TIME ZONE\"`）——会连带扩闸门 B 的 orm.xml 属性接受集与 `ARG_ALLOWED_NAMES` 错误消息，属性面拼写应收敛为枚举名，拒绝；(ii) 拼接名白名单（`\"TIMEWITHLOCA"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 178,
+      "excerpt": "| （非 LOCAL 变体注记行）`time with time zone` / `timestamp with time zone` | 解析失败（WI9a 收窄后形态，`nop.err.antlr.common.parse-fail`，offending=with——WI9a §五对照表行 13/14 实测终稿） "
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 188,
+      "excerpt": "- **撞名核对**：§2.4——零撞名，纯新增键；**逐条独立提交**、携带该方言正向用例自洽可绿（WI9a UUID 四方言先例）。"
     },
     {
       "type": "wi-ref",
@@ -7434,6 +5217,18 @@
       "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
       "line": 232,
       "excerpt": "**重生成 diff 审计口径**（Phase 2 用，WI2/WI9a/WI7 同款）：仅 `EqlParser.java`/`Eql.interp` ATN 变化；token 表零增删（`EqlLexer*`/`*.tokens` 预期零 diff——若非零逐 token 解释）；`ast/_gen`/`EqlAS"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 234,
+      "excerpt": "## 八、WI9a 裁定文档 §九 键集计数的勘误移交（plan Phase 0 EC 第 1 条）"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/2026-10-05-wi9b-phase0-adjudications.md",
+      "line": 236,
+      "excerpt": "- **事实**：`2026-10-04-wi9a-phase0-adjudications.md` §九记载\"现值（30 键）→ Phase 1 后（34 键）\"，其中 Phase 1 后值 34 系**算术误记**（25 活成员误按 30 计）。2026-10-05 实测（`_tmp/wi9b/stdnames-p"
     },
     {
       "type": "wi-ref",
@@ -7490,6 +5285,12 @@
       "excerpt": "| `2026-10-03-wi0-gate-adjudications.md` | Decision（前置决策门裁决） | WI0 四门 G-1..G-4 的结论 / 证据引用 / 影响与回滚 / 裁决人注记；G-1/G-3/G-4 已裁决，G-2 维持 open | active |"
     },
     {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/README.md",
+      "line": 10,
+      "excerpt": "| `2026-10-03-wi10a-in-list-length-policy.md` | Decision（策略裁决） | WI10a `IN` 列表长度上限策略：阈值来源（Oracle 1000 唯一硬依据 / MSSQL 2100 不适用论证 / 其余 unverified）、字面量 vs 参数化取舍、超阈值"
+    },
+    {
       "type": "plan-ref",
       "file": "ai-dev/design/eql-cross-db-compat/README.md",
       "line": 11,
@@ -7500,6 +5301,12 @@
       "file": "ai-dev/design/eql-cross-db-compat/README.md",
       "line": 13,
       "excerpt": "必读路径：先读 roadmap「前置决策门（Gate）」节了解四门问题是什么，再读裁决文档看结论；`upsert` / `returning` 语法契约读 `2026-10-10-eql-upsert-and-returning-design.md`；实施细节由对应 WI 的 plan（WI3 / WI9a / WI9"
+    },
+    {
+      "type": "wi-ref",
+      "file": "ai-dev/design/eql-cross-db-compat/README.md",
+      "line": 18,
+      "excerpt": "- 后续 WI 产生的新裁决（如 G-2 的产品侧裁决、WI10a 的 IN 列表策略）追加到本目录，并在上表登记。"
     },
     {
       "type": "plan-ref",

@@ -24,14 +24,14 @@
 | NopAiProjectConfig | `nop_ai_project_config` | 项目配置（模型/Agent 绑定） |
 | NopAiModel | `nop_ai_model` | AI 模型注册（provider, modelName, baseUrl, apiKey, credentialId） |
 | NopAiRequirement | `nop_ai_requirement` | 需求管理 |
-| NopAiRequirementHistory | `nop_ai_requirement_history` | 需求历史版本 |
+| NopAiRequirementHistory | `nop_ai_requirement_history` | 需求历史记录 |
 | NopAiKnowledge | `nop_ai_knowledge` | 知识库（裸 CRUD 实体已废弃；公司业务文档知识库归 `nop-app-kms`） |
 | NopAiPromptTemplate | `nop_ai_prompt_template` | Prompt 模板 |
-| NopAiPromptTemplateHistory | `nop_ai_prompt_template_history` | Prompt 模板历史版本 |
+| NopAiPromptTemplateHistory | `nop_ai_prompt_template_history` | Prompt 模板历史记录 |
 | NopAiChatRequest | `nop_ai_chat_request` | 聊天请求 |
 | NopAiChatResponse | `nop_ai_chat_response` | 聊天响应（含评分） |
 | NopAiGenFile | `nop_ai_gen_file` | AI 生成文件 |
-| NopAiGenFileHistory | `nop_ai_gen_file_history` | 生成文件历史版本 |
+| NopAiGenFileHistory | `nop_ai_gen_file_history` | 生成文件历史记录 |
 | NopAiTestCase | `nop_ai_test_case` | 测试用例 |
 | NopAiTestResult | `nop_ai_test_result` | 测试执行结果 |
 | NopAiSession | `nop_ai_session` | 聊天会话 |

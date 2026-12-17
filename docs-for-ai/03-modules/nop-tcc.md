@@ -41,13 +41,13 @@ TCC（Try-Confirm-Cancel）分布式事务协调器。
 | `nop-tcc-web` | Web 层与管理页面 |
 | `nop-tcc-integration` | 集成适配 |
 
-## 执行表访问权限（P1-3.8-003，plan 2386）
+## 执行表访问权限（P1-3.8-003）
 
 `NopTccRecord` / `NopTccBranchRecord` 的 xbiz 覆写 `save/update/delete/saveAll/deleteAll` mutations，声明 `<auth roles="admin"/>`——表内 `serviceName`/`requestPayload`/`confirmMethod` 等字段即执行凭据，不向普通用户开放写入口。该声明为 opt-in enforcement（`enable-action-auth=false` 默认部署行为不变，见 `service-layer.md`）。TccEngine 等引擎内部对执行表走 dao 直写，不受 biz 层 auth 约束。
 
 Retry 侧（`NopRetryRecord`/`NopRetryPolicy`/`NopRetryAttempt`/`NopRetryDeadLetter`）同批采用相同收敛，见 `nop-retry` 模块。
 
-## 崩溃恢复语义（P1-3.8-004，plan 2388）
+## 崩溃恢复语义（P1-3.8-004）
 
 超时扫描恢复（`checkExpiredTransactions` → `endAsync(true,null,null)`）对补偿中间态**对称续跑**：
 
@@ -56,7 +56,7 @@ Retry 侧（`NopRetryRecord`/`NopRetryPolicy`/`NopRetryAttempt`/`NopRetryDeadLet
 
 修复前 CANCELLING 在「分支无回滚证据」组合下无转移出口（被 doConfirmAsync 守卫静默 no-op），每轮被扫描器重拾、分支补偿计数耗尽 `nop.tcc.default-max-retry-times`（默认 100）后被扫描窗口永久排除、参与方预留资源悬挂。恢复续跑打 `nop.tcc.resume-cancel` 日志（可观测点）；恢复入口固定 `timeout=true`，分支终态为 `TIMEOUT_SUCCESS`，全局经聚合折叠为 `CANCEL_SUCCESS`。
 
-## 多跳 TCC 上下文传播（P1-3.8-005，plan 2388）
+## 多跳 TCC 上下文传播（P1-3.8-005）
 
 TCC 链路的多跳传播机制分三层：
 
@@ -66,7 +66,7 @@ TCC 链路的多跳传播机制分三层：
 
 `TccContextInvoker`（nop-graphql-core，`IAsyncFunctionInvoker` 装饰器）为可选装配点，非框架默认机制——多跳桥接由 `TccRpcServiceInterceptor` 承载。
 
-## 并发与账本卫生契约（plan 2515 R2-12）
+## 并发与账本卫生契约
 
 - **CAS 冲突传播（裁定①③）**：全局/分支状态 CAS 失败（0 行或异常）一律**异常完成**（错误码 `nop.err.tcc.status-cas-conflict`，0 行保留 WARN 留痕后转异常，废除「WARN 后正常返回」的静默吞形态）。异常经 `thenCompose` 链结构性短路——doCancelAsync/doConfirmAsync 的分支驱动与 runBranchConfirmAsync/runBranchCancelAsync 的补偿 RPC 在 CAS 失败时不再照发，双驱动对撞败方零 RPC；聚合挂点补 err==null 显式门控：驱动链（含首跳 CAS）异常完成时不折叠终态，全局保持 CANCELLING/CONFIRMING 交恢复扫描续跑——**分支零驱动不可直写全局终态**，异常向调用方传播（调用方可感知）。
 - **聚合读 DB 权威（裁定②）**：分支状态聚合的输入为聚合前经 store 按 txnId **重载的分支行权威状态**（内存副本仅作调度判定）；全局终态 CAS 前按分支 DB 状态终裁，「全局误报终态 × DB 分支失败」不可达。store CAS 的调用方可见 future 在**事务 afterCommit 完成**（rollback/commit-fail 分支以异常完成配对）——聚合重载必见本链 CAS 后状态，无提交可见性竞态。
@@ -82,7 +82,7 @@ TCC 链路的多跳传播机制分三层：
 - **恢复扫描/清理索引（裁定⑧）**：`nop_tcc_record` 两索引——`(expire_time, status, retry_times)` 复合索引（恢复扫描谓词）与 `begin_time` 索引（清理排序）。新装环境由 orm 源模型 `<indexes>` 段经生成链建索引；存量库升级执行迁移脚本 `nop-tcc/deploy/sql/postgresql/2026-10-add-tcc-record-indexes.sql`（PostgreSQL 幂等方言 `CREATE INDEX IF NOT EXISTS`，可重复执行；其他方言按语义等价转写）。
 - **崩溃恢复与耗尽排除边界**：超时扫描对称续跑语义（上节）零回退；分支补偿计数耗尽（默认 100）的记录此前被扫描窗永久排除——现经每轮清理前置终态化为 KILLED 后进入保留期清理（保留审计窗内可观测；耗尽行的观测/干预工具本体归后续批次）。
 
-## 补偿链韧性与收尾方向（plan 2543 R4-10）
+## 补偿链韧性与收尾方向
 
 - **超时恢复默认回滚（W-07）**：`endAsync(true, null, null)` 在记录处于**未定向态**（`TRYING`/`TRY_SUCCESS`/`CREATED`/`null`）时一律走 cancel 方向。原缺省是「既无回滚证据也无失败响应 → confirm」，会把一条没跑完的业务链以**确认方向**释放参与方预留资源——这是最严重的错误方向。进入 confirm/cancel 半区后仍走上节的对称续跑路由（`CONFIRMING`/`CONFIRM_FAILED` → confirm，`CANCELLING`/`CANCEL_FAILED` → cancel，零改动）。记录仍为未定向态时不存在「confirm 已经开始」的证据，故不违反 TCC「confirm 开始后不可回滚」。
 - **首跳标记落库有限重试（W-07）**：`CANCELLING`/`CONFIRMING` 标记写是「业务失败/补偿方向」的唯一持久化证据。原实现一次失败即短路 → 记录滞留 TRYING 且无方向证据 → 后续恢复按缺省方向收敛。现对**非 CAS 冲突**错误最多重试 3 次（CAS 冲突是语义冲突，重试必然再失败），耗尽后 ERROR（`nop.tcc.status-write-retry-exhausted`）并显式失败。
@@ -103,7 +103,7 @@ TCC 链路的多跳传播机制分三层：
 | 组件 | 路径 |
 |------|------|
 | ORM 模型 | `nop-tcc/model/nop-tcc.orm.xml` |
-| 并发契约（plan 2515 R2-12） | `nop-tcc/nop-tcc-dao/src/main/java/io/nop/tcc/dao/store/TccRecordStore.java`（全局/分支 CAS 异常完成、afterCommit 配对、耗尽终态化 `killExhaustedRecords` :422、有界批删三参 `removeCompletedRecords(long,boolean,int)` :463、**时钟双 seam** `nowForRead`/`nowForWrite` :386-405、**两参清理内部分页** :392-431）；`nop-tcc/nop-tcc-core/src/main/java/io/nop/tcc/core/impl/TccEngine.java`（生命周期链 `doStart`/`startLedgerCleanup` :136/:158、**守卫 DB 复核** `runBranchTransactionAsync` :443、**恢复轮预算/熔断/纪元** `checkExpiredTransactions` :466 / `checkExpiredAsync` :500 / `beginDriving`/`isActiveDriving`/`endDriving`）；`TccTransaction`（impl/）（挂点 err==null 门控 `doCancelAsync`/`doConfirmAsync` :100/:122、**孤儿收敛** `convergeAndAggregate` :149+、**探测器写点闸** + `retryStatusWrite`）；`TccRunner`（impl/）（DB 权威聚合 :178/:198、**逐分支隔离** :133/:164、**三通道 future 兜底** :40/:72/:98）；`TccTransactionRegistry`（impl/）（**原子身份 + 条件恢复** :18-60）；错误码 `nop-tcc/nop-tcc-core/src/main/java/io/nop/tcc/core/TccCoreErrors.java`（`ERR_TCC_BRANCH_GUARD_CHECK_FAILED`/`ERR_TCC_BRANCH_CONVERGENCE_EXHAUSTED`/`ERR_TCC_DRIVING_ABANDONED`）+ `nop-tcc-api` 的 `TccErrors`（`ERR_TCC_STATUS_CAS_CONFLICT`）；清理参数 `TccEngineConfigs`（`nop.tcc.ledger.*` + `nop.tcc.recovery.*`）；索引迁移脚本 `nop-tcc/deploy/sql/postgresql/2026-10-add-tcc-record-indexes.sql` |
+| 并发契约 | `nop-tcc/nop-tcc-dao/src/main/java/io/nop/tcc/dao/store/TccRecordStore.java`（全局/分支 CAS 异常完成、afterCommit 配对、耗尽终态化 `killExhaustedRecords` :422、有界批删三参 `removeCompletedRecords(long,boolean,int)` :463、**时钟双 seam** `nowForRead`/`nowForWrite` :386-405、**两参清理内部分页** :392-431）；`nop-tcc/nop-tcc-core/src/main/java/io/nop/tcc/core/impl/TccEngine.java`（生命周期链 `doStart`/`startLedgerCleanup` :136/:158、**守卫 DB 复核** `runBranchTransactionAsync` :443、**恢复轮预算/熔断/纪元** `checkExpiredTransactions` :466 / `checkExpiredAsync` :500 / `beginDriving`/`isActiveDriving`/`endDriving`）；`TccTransaction`（impl/）（挂点 err==null 门控 `doCancelAsync`/`doConfirmAsync` :100/:122、**孤儿收敛** `convergeAndAggregate` :149+、**探测器写点闸** + `retryStatusWrite`）；`TccRunner`（impl/）（DB 权威聚合 :178/:198、**逐分支隔离** :133/:164、**三通道 future 兜底** :40/:72/:98）；`TccTransactionRegistry`（impl/）（**原子身份 + 条件恢复** :18-60）；错误码 `nop-tcc/nop-tcc-core/src/main/java/io/nop/tcc/core/TccCoreErrors.java`（`ERR_TCC_BRANCH_GUARD_CHECK_FAILED`/`ERR_TCC_BRANCH_CONVERGENCE_EXHAUSTED`/`ERR_TCC_DRIVING_ABANDONED`）+ `nop-tcc-api` 的 `TccErrors`（`ERR_TCC_STATUS_CAS_CONFLICT`）；清理参数 `TccEngineConfigs`（`nop.tcc.ledger.*` + `nop.tcc.recovery.*`）；索引迁移脚本 `nop-tcc/deploy/sql/postgresql/2026-10-add-tcc-record-indexes.sql` |
 
 ## 相关文档
 

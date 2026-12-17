@@ -31,11 +31,11 @@
 | 类别 | 目录/文档 | 时间属性 | 内容约束 | 过时处理 |
 |---|---|---|---|---|
 | **规范性（Normative）** | `AGENTS.md`、`docs-for-ai/**`、`ai-dev/design/**`、`ai-dev/*/00-*-guide.md`、各 subsystem README/owner doc | **无时间演化**；不写创建/更新日期、不写变更历史/Stage/plan/WI/审计轮次 | 只描述**当前有效**的结论、契约、约束与“在什么情况下选什么、为什么”；理由以条件/取舍表达，不以时间顺序表达 | 内容变化时**原地更新为最新**；旧结论不保留在 normative 文档中 |
-| **时效性（Time-Sensitive）** | AI 开发记录区的 analysis/logs/plans/audits/bugs/testing/backlog/discussions | **必须带日期/时间戳**（analysis 还要 Status；roadmap 带 Last updated） | 记录“发生了什么、当时为什么、证据是什么”；可以包含演进叙事与旧结论 | 可以过时；不作为当前行为/契约的权威来源 |
+| **时效性（Time-Sensitive）** | AI 开发记录区的 analysis/logs/plans/audits/bugs/testing/backlog/discussions | **必须带日期/时间戳**（analysis 还要 Status；roadmap 带更新时间标注） | 记录“发生了什么、当时为什么、证据是什么”；可以包含演进叙事与旧结论 | 可以过时；不作为当前行为/契约的权威来源 |
 
 **硬规则**：
 
-1. **Normative 不写历史**：不得出现“Updated/更新于/历史版本/Stage N/plan NNN/WI N/第 N 轮审计”等时间演化叙述；变更历史由 git 与时效性文档承担。
+1. **Normative 不写历史**：不得出现“Updated/更新标注/历史沿革/Stage N/交付编号/第 N 轮审计”等时间演化叙述；变更历史由 git 与时效性文档承担。
 2. **Normative 的理由是情境化的**：写“当输入可重放且 sink 支持 2PC 时选 STRICT_EXACTLY_ONCE，因为……”，不写“最初是 AT_LEAST_ONCE，后来改成 STRICT”。
 3. **时效性文档必须可判龄**：没有日期/Status 的过程记录视为不规范；结论一旦确认，必须收敛进 normative owner，时效性文档保留为证据（可标 superseded/stale）。
 4. **引用方向**：normative 可以链接时效性文档作为证据，但不得复制其时间性内容；时效性文档可以引用 normative，但不得声称替代它。

@@ -549,7 +549,7 @@ if (!bizObjName) {
 </lib>
 ```
 
-真实样例：nop-app-erp `app-erp-all/src/main/resources/_vfs/_delta/default/nop/web/xlib/flux-control.xlib`（plan 2026-08-24-1147-1，含完整 bizObjName 派生链与 5 tag 重写）。
+真实样例：nop-app-erp `app-erp-all/src/main/resources/_vfs/_delta/default/nop/web/xlib/flux-control.xlib`（含完整 bizObjName 派生链与 5 tag 重写）。
 
 ### 手写 `<gen-control>` AMIS 残留的清理决策树
 

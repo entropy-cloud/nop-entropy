@@ -145,7 +145,7 @@ keyId 密文按一期语义 fail-closed（`getKey` 抛错）。
 - `NopCredential.scope`（VARCHAR 20，取值 `system | user`）与 `ownerId`（VARCHAR 50，user 级归属用户 userId 字符串软引用，无外键；system 级恒空）。
 - **存量 NULL 视同 system**：新列不设 DDL 默认值，存量行 NULL 由校验/过滤侧视同 system（语义等价）；新写入恒显式值。既有调用不传 scope = system，一期行为零迁移。
 - **归属不可变**：update 路径 scope/ownerId 缺省不传 = 保持不变；显式传入与存量不符即拒（`nop.err.credential.ownership-immutable`）。"转让"语义 = 删除旧凭证 + 新建（引用计数删除拦截天然保护消费方）。
-- **创建规则**（`saveCredential` 可选输入 `scope`/`ownerId`，空串视同未传）：建 system 级限管理员（无登录态的内部调用按一期行为放行）；建 user 级必填 ownerId——普通用户强制等于当前登录用户（传入他人也被强制为本人），管理员可代建指定他人 owner（审计载体 = 行内 `createdBy ≠ ownerId` 自证 + 平台 ChangeLog，注意 ChangeLog 对插入需 `audit-save` tag）；`scope=user` 无 ownerId / `scope=system` 带 ownerId / scope 域外值均显式拒绝。
+- **创建规则**（`saveCredential` 可选输入 `scope`/`ownerId`，空串视同未传）：建 system 级限管理员（无登录态的内部调用按一期行为放行）；建 user 级必填 ownerId——普通用户强制等于当前登录用户（传入他人也被强制为本人），管理员可代建指定他人 owner（审计载体 = 行内 `createdBy ≠ ownerId` 自证 + 平台字段级变更日志（插入侧需 `audit-save` tag）；`scope=user` 无 ownerId / `scope=system` 带 ownerId / scope 域外值均显式拒绝。
 - **owner 消亡为显式接受后果**：owner 用户删除/停用后其 user 级凭证明文永久不可取（fail-closed），仅管理员可见（列表）/可删。
 
 ### 消费侧归属校验（provider 层 per-method 矩阵）
@@ -201,7 +201,7 @@ keyId 密文按一期语义 fail-closed（`getKey` 抛错）。
 
 ### 授权数据模型与幂等契约
 
-- `NopCredentialAuth`：credentialId + roleId（(credentialId, roleId) 唯一约束）+ createTime/createdBy 审计列；**物理删除、无软删除列**（revoke→re-grant 循环靠物理删除与唯一约束天然成立）；授权变更审计走平台 ChangeLog（`tagSet="audit"`）。
+- `NopCredentialAuth`：credentialId + roleId（(credentialId, roleId) 唯一约束）+ createTime/createdBy 审计列；**物理删除、无软删除列**（revoke→re-grant 循环靠物理删除与唯一约束天然成立）；授权变更审计走平台字段级变更日志（`tagSet="audit"`）。
 - **幂等契约**（对齐 `registerUsage`/`unregisterUsage` 先例）：grant 已存在的 (credentialId, roleId) = no-op 成功（唯一约束兜底并发竞态）；revoke 不存在的记录 = no-op 成功。
 - **入参校验**：grant 拒绝 scope≠system 的凭证（user 级不叠加角色授权——owner 唯一明文出口，不产生永不生效的授权记录，`auth-not-system-scope`）；凭证不存在/已删归一 NOT_FOUND/DELETED；roleId 仅非空校验（**不做存在性校验**——跨模块校验破坏 nop-credential 对 nop-auth 的依赖边界；死 roleId 求交永不命中，无害，管理面原样展示）。
 

@@ -159,7 +159,7 @@ orm-reader entityName="ErpMdMaterial":
 ```
 
 > **查询模型说明**：`orm-reader` 仅支持 `<query>` 结构化查询模型
-> （filter/orderBy）。历史版本的 `<eql>` 节点因引擎从未接线（声明后被静默丢弃→全表扫描）已从
+> （filter/orderBy）。早期 `<eql>` 节点因引擎从未接线（声明后被静默丢弃→全表扫描）已从
 > DSL 移除；`dao:FindFirst` 等标签的 body 直接是 EQL 文本，与此处无关。orm-reader 未声明
 > `<query>` 时会全表加载（运行时打 `nop.batch.orm-reader-no-query` WARN）。
 

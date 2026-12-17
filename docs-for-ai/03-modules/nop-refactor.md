@@ -65,9 +65,9 @@
 
 `--cache` 结果缓存的 load→save 全程读改写临界区由同目录 sibling 锁文件上的文件锁圈定（`LocalFileLock` 使用面引用）：跨进程并发 run 有界轮询后串行化，超时/获取失败 fail-closed 抛错（禁静默降级跳过保存）；同 JVM 的第二个并发持有者立即 fail-closed（运行自身线程嵌套 load→save 可重入）。锁生命周期全部在缓存类内：load 入口获锁、load 失败路径显式释放（失败不毒化后续 run）、save finally 释放；load 与 save 之间中途中止的放弃语义 = CLI 进程域（每 run 一进程，进程退出由 OS 释放文件锁）。BaselineFile 写入走同一 temp+原子替换形态，读路径 fail-closed 语义不变。
 
-## 复杂度预算（WI13 审计）
+## 复杂度预算
 
-nop-refactor 三模块 main Java **4,010 行 / 33 文件**（core 1,848 + java 1,619 + graphql 543），对照 nop-lint 族锚点 21,927 行——预算余量 ~82%。能力归属上游增量（WI3–WI7 对 nop-lint 净 +399）单列归属——明细见平台 AI 开发记录区的 WI13 预算审计。
+nop-refactor 三模块 main Java **4,010 行 / 33 文件**（core 1,848 + java 1,619 + graphql 543），对照 nop-lint 族锚点 21,927 行——预算余量 ~82%。能力归属上游增量（对 nop-lint 净 +399）单列归属——明细见平台 AI 开发记录区的预算审计。
 
 ## Runbook 指针
 

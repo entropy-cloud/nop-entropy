@@ -1,4 +1,4 @@
-# 记录字段级变更日志（ChangeLog）
+# 记录字段级变更日志
 
 ## 适用场景
 
@@ -83,7 +83,7 @@ List<NopSysChangeLog> history = dao.findListByExample(
 
 ## TTL 清理（应用层补）
 
-平台**未内置** ChangeLog TTL 清理（与 iDempiere/Metasfresh `AD_ChangeLog_Delete_Old` 的 `keepDays` Job 不同）。`nop_sys_change_log` 会无限增长，应用层应按保留期用 nop-job 定期清理：
+平台**未内置**字段级变更日志 TTL 清理（与 iDempiere/Metasfresh `AD_ChangeLog_Delete_Old` 的 `keepDays` Job 不同）。`nop_sys_change_log` 会无限增长，应用层应按保留期用 nop-job 定期清理：
 
 ```java
 // 定时任务：删除超过保留期的变更日志
@@ -106,7 +106,7 @@ ormTemplate.execute(sql);
 
 ## 相关文档
 
-- `orm-interceptor-trigger.md` — ChangeLog 的底层机制（通用 ORM 拦截器，应用层 trigger）
+- `orm-interceptor-trigger.md` — 字段级变更日志的底层机制（通用 ORM 拦截器，应用层 trigger）
 - `../02-core-guides/orm-model-design.md`（`tagSet`、`orm:bizKeyProp`）
 - `../03-modules/nop-sys.md`（nop-sys 模块概览）
 - `../04-reference/source-anchors.md`（`AUDIT-001`）

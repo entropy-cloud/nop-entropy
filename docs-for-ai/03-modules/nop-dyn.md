@@ -14,9 +14,9 @@
 
 ## 动态模块命名约束（P1-3.7-001）
 
-动态模块 `moduleName` **不得**使用 `nop-` 保留前缀，也**不得**与已注册静态平台模块同名（ moduleId = moduleName 中 `-`→`/`，如 `nop-auth` → `nop/auth`）：动态模块资源经 VFS in-memory 第一优先层加载，与静态模块同路径会整体遮蔽静态 xbiz/xmeta/orm（导致口令哈希直读、XPL 注入、ORM 定义替换）。`generateByAI`/`importExcel`/`save` 三个入口均强制校验，违反抛 `nop.err.dyn.module-id-conflict`（plan 2385）。
+动态模块 `moduleName` **不得**使用 `nop-` 保留前缀，也**不得**与已注册静态平台模块同名（ moduleId = moduleName 中 `-`→`/`，如 `nop-auth` → `nop/auth`）：动态模块资源经 VFS in-memory 第一优先层加载，与静态模块同路径会整体遮蔽静态 xbiz/xmeta/orm（导致口令哈希直读、XPL 注入、ORM 定义替换）。`generateByAI`/`importExcel`/`save` 三个入口均强制校验，违反抛 `nop.err.dyn.module-id-conflict`。
 
-## 动态模型生成与缓存并发契约（SYS-CC/DYN-CC，plan 2525）
+## 动态模型生成与缓存并发契约（SYS-CC/DYN-CC）
 
 ### 生成锁语义（MA-02）
 
