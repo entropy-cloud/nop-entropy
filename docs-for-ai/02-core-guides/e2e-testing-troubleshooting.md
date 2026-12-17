@@ -158,6 +158,50 @@ check(data.get('data',{}), 'root')
 - **不得用无错误守卫的调试 spec 宣称收口**——flux-test 下用 `ft.errors()` + 内核 `queryEvents({ kind: 'error' })` 重建 console/error 门禁（`_shared.ts` 提供通道）；bundle 重复注册、运行时错误都可能造成假绿。
 - **页面范式重写批（如 page.yaml → flux 原生）必须同步扫描消费旧页面契约的 spec**（等待谓词/断言 token）——"页面改了、测试谓词没跟"是迁移期高发回归形态。
 
+## 同账号并行登录互踢（roles=[] no-permission）
+
+- **症状**：多 worker 并行跑 e2e 时，部分用例的 `__save`/`__submit` 等 mutation 间歇报 `nop.err.auth.no-permission` 且 `roles=[]`；同一 spec 串行跑则全绿。
+- **根因**：`nop.auth.login.allow-multiple-sessions-same-user` 默认 `false`——同一账号每次登录会挤下线（RELOGIN logout）该账号既有会话，旧 token 的 session 被 stamp 后，其请求解析出的用户上下文 roles 为空。并行 worker 各自以同一账号（如 `nop`）登录时互相踢，时序竞态决定哪个 worker 的 token 失效。
+- **修复**：e2e 场景开启 `nop.auth.login.allow-multiple-sessions-same-user=true`（`LoginServiceImpl.allowMultipleSessionsSameUser`）。最简注入方式是 JVM 系统属性（如批跑脚本的 jvm-args 文件加一行 `nop.auth.login.allow-multiple-sessions-same-user=true`，Quarkus 对 `-D` 的优先级高于打包内 application.yaml，且不触发增强重建门槛）。开启后复验：同账号连续多次登录的 token 均可独立通过权限检查。
+- **注意**：开启后是"多会话并存"，不是免登录——每个 worker 仍需各自登录拿到自己的 token。生产/安全姿态默认值保持 false 不受影响（仅测试 profile 或 e2e 启动参数开启）。
+
+## 多 spec 批跑只跑了第一个 spec
+
+- **症状**：并行/串行批跑脚本给 CLI 传多个 `--spec A --spec B --spec C`，结果每个 worker 只跑了第一个 spec 就退出，脚本却报批完成。
+- **根因**：flux-test CLI 的 `collectSpecFiles` 只认**第一个** `--spec` 参数（`--dir` 才是多文件入口）。重复 `--spec` 被静默忽略。
+- **修复**：批跑脚本逐 spec 调用一次 CLI（每 spec 一个进程、日志追加到 worker 文件）；或单 worker 多文件场景改用 `--dir`。
+
+## 批跑/复跑前必须 `daemon stop`
+
+- **症状**：改了 `_shared.ts` 等 helper 或 fixture 后复跑，行为仍是旧代码。
+- **根因**：daemon 复用缓存的 spec bundle；helper 文件变更不改变 spec 文件 mtime，daemon 判定无变化而回喂旧 bundle。
+- **修复**：每次修改 helper/fixture/启动参数后、批跑前执行 `cli.js daemon stop`（或对 `--no-reuse-browser` 零 daemon 模式确认无残留 driver 进程）。另注意 CLI 多实例并行会互抢同一 daemon，启动前确认无残留 driver 进程。
+
+## 绝对值断言因共享 DB 漂移失败（fresh-DB 依赖）
+
+- **症状**：对种子基线做绝对值断言的 spec（如库存移动的移动平均成本 6401=1200、dashboard KPI 总数）在批跑中失败，单独 fresh-DB 重启后复跑即绿。
+- **根因**：其他 spec 在共享 DB 里创建/消耗同仓库同物料的单据，移动平均成本、计数等基线随之漂移。
+- **修复**：绝对值断言 spec 属"严格值 spec"，运行前必须以 fresh DB 重启后端（H2：删 db 文件重启即可）；或把断言改为相对口径（如读取清理后的余额平均成本动态计算期望值，仍锚定公式而非任意数）。
+- **另类漂移**：固定日期窗口的业务守卫（如休假日期重叠校验）会被此前**失败运行遗留**的同窗口单据拒绝重跑——严格值/状态机类 spec 需在创建前按业务键+窗口预清理遗留行，且清理必须能覆盖"用例中途失败跳过尾部 cleanup"的路径。
+
+## Playwright 兼容 shim 常见缺口（下游迁移高发）
+
+下游业务项目（如 nop-app-erp）为迁移 Playwright spec 会在 `tests/e2e/flux/` 内置 Playwright-Locator 形态的兼容 shim（`pw-page.ts`）。迁移期反复踩到的缺口形态——**spec 用 Playwright API 形态调用、shim 只实现了子集**，错误常表现为 `xxx is not a function` 或 CDP `Invalid parameters`。已修清单（供其他项目迁移时对照自查）：
+
+- `setViewportSize({width,height})` 对象形态——只实现 `(w,h)` 位置形态时，对象被当作 width、height=undefined，Chrome 回 `Invalid parameters`（且被 shim 构造器的 `.catch(()=>{})` 吞掉，桌面用例无感、移动用例爆雷）。
+- `getByPlaceholder`（placeholder 属性匹配）、`getByRole('spinbutton')`、`getByRole(name, { exact: true })` 精确语义。
+- `locator(sel, { hasText })` 的 opts 转发（丢弃后 `hasText` 过滤失效，确认按钮等定位落空）。
+- `locator.or()` 真**并集**（简单回退首个选择器会丢弃备选分支——确认按钮文案是「确认」时「确定」分支落空）。
+- `locator.clear()`；`waitForResponse` 响应体的 `ok()` **方法**（Playwright Response.ok 是方法不是布尔属性）。
+- Playwright 选择器链后缀 `>> visible=true`（非合法 CSS，querySelectorAll 抛错被吞后表现为空 candidates 超时）——shim 需在 normalize 阶段剥离。
+- 页内 shim 无 `process`——`process.pid` 等改用 `Date.now()+Math.random`。
+
+## 改 application.yaml 触发 quarkus baseline stale
+
+- **症状**：nop-ib dev launcher 拒绝启动：`quarkus baseline stale (newer: .../application.yaml) — rerun augmentation`。
+- **根因**：增量启动器按文件 mtime 对比 `target/quarkus-app/quarkus/quarkus-application.dat` 判定增强基线是否过期；`git checkout`/touch 让 yaml mtime 变新即触发（即使内容无变化）。
+- **修复**：优先用 JVM 系统属性（`-D`，见上文多会话开关）替代改 application.yaml；确需改 yaml 则重新跑一次打包/增强。`touch` 基线 dat 文件绕过检查仅在确认内容未变时可用。
+
 ## 历史 Playwright 套件（已退役）
 
 - 上游 nop-chaos-flux 已于 E4 删除 Playwright，平台 e2e 唯一运行器是 flux-test。历史 Playwright 工作区归档于 `nop-entropy-e2e/_tmp/playwright-archive/`（gitignored）；`nop-entropy-e2e/packages/e2e-shared` 是冻结源副本（见其 `FROZEN.md`），仅供下游（nop-app-erp）同步与历史对照。

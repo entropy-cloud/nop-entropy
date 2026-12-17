@@ -66,3 +66,5 @@ const json = await result.json();
 - **页内导航规则**：`ft.goto` 目标与当前 URL 差异超过 fragment 会触发整页 reload，runner 会重注入并重跑 spec——spec 必须幂等（登录用「RPC 登录 + localStorage token + 一次 reload + 提前 return」模式）；路由切换只用 fragment-only 的 goto。
 - **不要用登录表单**：会落入 shell 的 mock 兜底会话；一律页内 `fetch('/r/LoginApi__login')`。
 - **mock 策略**：断言真实后端（nop-ib dev 模式改 yaml 即生效）；如需拦截，用 `nop-devtools-gateway` 的 M0 `intercept.*`（协议变更须上游先行）。
+- **多 worker 并行与会话**：同一账号重复登录默认会挤下线该账号既有会话（单会话策略）——并行 worker 互踢导致间歇 `roles=[]` no-permission。e2e 并行执行需开启 `nop.auth.login.allow-multiple-sessions-same-user=true`（JVM `-D` 注入优先）；详见排障指南「同账号并行登录互踢」。
+- **CLI `--spec` 单值语义**：CLI 只认第一个 `--spec` 参数；多文件批跑用 `--dir`，或批跑脚本逐 spec 调用一次 CLI。批跑/复跑前先 `daemon stop`（helper 变更不改 spec mtime，daemon 会回喂旧 bundle）。
