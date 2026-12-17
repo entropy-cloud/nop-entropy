@@ -82,7 +82,7 @@
 
 | 文档 | 任务场景 |
 |------|---------|
-| `../02-core-guides/e2e-testing.md` | E2E 测试模式（Playwright、RPC 调用、浏览器测试） |
+| `../02-core-guides/e2e-testing.md` | E2E 测试模式（flux-test 运行器、RPC 调用、浏览器测试） |
 
 ## 默认规则
 

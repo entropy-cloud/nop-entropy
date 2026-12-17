@@ -30,7 +30,7 @@ cd /path/to/nop-entropy
 
 ## nop-cli：获取与三种用法
 
-`nop-cli` 是一个 uber-jar，来自 `nop-entropy/nop-runner/nop-cli/`，提供 21 个子命令（本手册只用其中 `gen` / `convert` / `validate` 三个）。**外部应用只有在「首次生成项目骨架」和「ORM 模型 orm.xml↔xlsx 互转」时才需要它**；日常迭代不需要。
+`nop-cli` 是一个 uber-jar，来自 `nop-entropy/nop-runner/nop-cli/`，提供 23 个子命令（本手册只用其中 `gen` / `convert` / `validate` 三个）。**外部应用只有在「首次生成项目骨架」和「ORM 模型 orm.xml↔xlsx 互转」时才需要它**；日常迭代不需要。
 
 ### 获取 nop-cli
 

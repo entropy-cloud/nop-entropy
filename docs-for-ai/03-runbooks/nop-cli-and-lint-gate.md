@@ -9,7 +9,7 @@
 
 | 能力 | 命令 | 实测结果 |
 |------|------|---------|
-| 版本/帮助 | `nop-cli --version` / `--help` | 正常，列出全部 21 个子命令 |
+| 版本/帮助 | `nop-cli --version` / `--help` | 正常，列出全部 23 个子命令 |
 | 代码生成 | `nop-cli gen -t=/nop/templates/orm -o=<dir> <model>` | 正常，`demo-ddd.orm.xml` 生成 92 个文件 |
 | 模型校验 | `nop-cli validate <model>` | 正常 |
 | 模型格式转换 | `nop-cli convert -o=<out.xlsx> <model>` | 正常 |
@@ -196,9 +196,9 @@ usage: nop-lint check <path>... [--profile fast|standard|deep] [--fix|--fix-dry-
 
 `echo '[1,2,3]' | nop-cli jq 'map(.*2)'` 输出 `[2.0,4.0,6.0]` 而非 `[2,4,6]`。管道下游若做精确数值比较需注意。
 
-### `diff` 子命令未注册
+### `diff` 子命令（已注册，慎用旧版语义）
 
-`CliDiffCommand` 已实现但没有加入 `MainCommand` 的 `subcommands`，因此 `nop-cli diff` 不可用；且其 `loadModel` 有恒定加载 `newModelPath` 的缺陷（diff 结果恒为空）。已知 P2 缺陷，修复前不要依赖。
+`CliDiffCommand` 已加入 `MainCommand` 的 `subcommands`，`loadModel` 恒定加载 `newModelPath` 的缺陷已修（oldModel 走 `loadModel(oldModelPath)`）。它对比的是**模型对象**而非任意文件，使用前先确认两个模型路径可被同一 loader 加载。
 
 ### CI lint 门禁(maven.yml build job)
 

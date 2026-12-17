@@ -259,7 +259,7 @@
 - 业务模块普遍遵循 `model -> codegen -> dao -> meta -> service -> web -> app -> api` 的骨架。
 - `nop-auth`、`nop-job`、`nop-task`、`nop-wf`、`nop-ai` 是最适合用来理解这套骨架的代表模块。
 - `nop-kernel`、`nop-core-framework`、`nop-persistence`、`nop-service-framework` 是框架主干。
-- `nop-runner/` 是 CLI / runner 入口（`nop-cli` uber-jar 构建产物在 `nop-runner/nop-cli/` 模块的 target/ 目录，提供 `gen`/`validate`/`convert`/`rg`/`lint`/`refactor`/`jq` 等 21 个子命令；全局安装用 `bash tools/install-cli.sh`，用法与 Java lint 门禁见 `03-runbooks/nop-cli-and-lint-gate.md`，外部项目里的用法见 `03-runbooks/bootstrap-new-application.md`）；`nop-demo/` 和 `demo/` 是示例入口。
+- `nop-runner/` 是 CLI / runner 入口（`nop-cli` uber-jar 构建产物在 `nop-runner/nop-cli/` 模块的 target/ 目录，提供 `gen`/`validate`/`convert`/`rg`/`lint`/`refactor`/`jq`/`diff` 等 23 个子命令；全局安装用 `bash tools/install-cli.sh`，用法与 Java lint 门禁见 `03-runbooks/nop-cli-and-lint-gate.md`，外部项目里的用法见 `03-runbooks/bootstrap-new-application.md`）；`nop-demo/` 和 `demo/` 是示例入口。
 - `docs/theory/` 下的论文与技术报告属于研究/论证材料，不是开发 AI 的默认规范入口；出现解释歧义时，不要把其中术语直接当作 `docs-for-ai/` 级别的开发规则。
 - `nop-stream/` 是流处理引擎子模块组（13 个子模块，与 `nop-stream/pom.xml` `<modules>` 一一对应），权威口径见 `01-repo-map/module-groups.md` nop-stream 条目。
 

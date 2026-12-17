@@ -49,7 +49,7 @@
 - `nop-service-framework/nop-biz/.../TestReadOnlyCrudBizModel.java` — 新增 `testNoContainerIsWritableAndEmptyDataStillFallsToBaseError`：无容器时 `isReadOnly()` 不得 NPE，且 `save(null)` 仍落 `nop.err.biz.empty-data-for-save`。
 - `nop-metadata/.../TestSaveOverrideNullDataGuard.java` — 未改动，作为 A 的既有回归面（10 个 BizModel × null/empty）。
 - `nop-frontend-support/nop-web/.../TestFluxWebCrudPage.java` — 11 例（树形 rowChildrenField + 非树负例）保护 B 的改写。
-- `nop-entropy-e2e/packages/e2e-shared/src/FluxAdapter.ts`、`nop-entropy-e2e/packages/e2e-shared/src/CrudListPage.ts` + `nop-entropy-e2e/packages/nop-auth-e2e/tests/auth-user.spec.ts` — 保护 C；auth 的「恢复已删除用户」补 `waitForRow` 前置等待，消除表格已渲染但数据未到导致的行查找竞态。
+- `nop-entropy-e2e/packages/e2e-shared/src/FluxAdapter.ts`、`nop-entropy-e2e/packages/e2e-shared/src/CrudListPage.ts` + `nop-entropy-e2e/_tmp/playwright-archive/nop-auth-e2e/tests/auth-user.spec.ts`（原位于 `packages/nop-auth-e2e/`，已随 Playwright 工作区退役归档）— 保护 C；auth 的「恢复已删除用户」补 `waitForRow` 前置等待，消除表格已渲染但数据未到导致的行查找竞态。
 
 ## Affected Files
 
@@ -60,7 +60,7 @@
 - `nop-service-framework/nop-biz/src/test/java/io/nop/biz/crud/TestReadOnlyCrudBizModel.java`
 - `nop-entropy-e2e/packages/e2e-shared/src/FluxAdapter.ts`
 - `nop-entropy-e2e/packages/e2e-shared/src/CrudListPage.ts`
-- `nop-entropy-e2e/packages/nop-auth-e2e/tests/auth-user.spec.ts`
+- `nop-entropy-e2e/_tmp/playwright-archive/nop-auth-e2e/tests/auth-user.spec.ts`（原 `packages/nop-auth-e2e/`，已随 Playwright 工作区退役归档）
 
 ## Notes For Future Refactors
 

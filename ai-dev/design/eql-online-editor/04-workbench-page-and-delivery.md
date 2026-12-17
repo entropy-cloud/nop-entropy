@@ -95,9 +95,9 @@ sequenceDiagram
 
 ### 5.3 端到端（demo 应用）
 
-- Playwright 场景（主路径）：登录（E2E 登录夹具）→ 打开页面（`eql-console-root`）→ 展开实体树（`eql-console-entity-tree`）→ 补全并插入路径 → 执行合法 EQL 断言结果 → 执行非法 EQL 断言诊断（code + 定位或 `no-location`）→ 只读模式执行 DML 断言被拒（断言响应体 code）→ 切换标签状态保持。E2E webServer 需带 `-Dnop.auth.enable-action-auth=true`。
+- E2E 场景（flux-test 运行器，主路径）：登录（E2E 登录夹具）→ 打开页面（`eql-console-root`）→ 展开实体树（`eql-console-entity-tree`）→ 补全并插入路径 → 执行合法 EQL 断言结果 → 执行非法 EQL 断言诊断（code + 定位或 `no-location`）→ 只读模式执行 DML 断言被拒（断言响应体 code）→ 切换标签状态保持。E2E 后端需带 `-Dnop.auth.enable-action-auth=true`。
 - 增强能力（格式化/复制导出/历史/写开关二次确认/元数据加载失败态）由前端单测与页面验收覆盖；不作为 E2E 必过项。标签状态保持属于主路径，纳入 E2E。
-- E2E 使用 `nop-entropy-e2e/packages/nop-web-e2e` 的 flux 模式 webServer 配置；测试串行执行。
+- E2E 以 flux-spec 形态落 `nop-entropy-e2e/tests/e2e/flux/`；后端由 `nop-entropy-e2e/scripts/e2e-server.sh` 以 flux 模式启动（`nop-demo/nop-quarkus-demo`，8083）；测试串行执行。
 
 ### 5.4 文档
 

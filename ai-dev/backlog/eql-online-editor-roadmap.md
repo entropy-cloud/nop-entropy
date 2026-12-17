@@ -97,7 +97,7 @@
 - flux 打包：`nop-chaos-next:scripts/import-flux-to-libs.sh`（在 flux 执行 `pnpm --filter @nop-chaos/ui build && pnpm pack:flux-bundle`，tgz 进 `nop-chaos-next/libs/`）。
 - flux 刷新：`nop-chaos-next:scripts/repack-flux-and-refresh.sh`；一键刷新+构建：`nop-chaos-next:scripts/rebuild-flux-and-build.sh`（`pnpm rebuild:flux:build`）。
 - 同步到 entropy：`nop-chaos-next:scripts/sync-site.sh` 把 `apps/main/dist` 拷到 `nop-entropy/nop-frontend-support/nop-web-site/src/main/resources/META-INF/resources/`（大文件 gzip，校验 `nop-shared-import-map`）。
-- E2E：`nop-entropy-e2e/packages/nop-web-e2e` 自动以 flux 模式启动 `nop-demo/nop-quarkus-demo`（默认 8083，`playwright.config.ts` 的 webServer 参数含 `-Dnop.web.render-mode=flux`），现有 `extension-demo.spec.ts` 可作新 spec 范式。
+- E2E：flux-test 运行器（`nop-entropy-e2e/tests/e2e/flux/`）；`nop-entropy-e2e/scripts/e2e-server.sh` 以 flux 模式启动 `nop-demo/nop-quarkus-demo`（默认 8083，`-Dnop.web.render-mode=flux`），现有 `extension-demo.flux-spec.ts` 可作新 spec 范式。
 
 ## 关键决策索引（详细结论以 design 为准）
 
@@ -186,7 +186,7 @@ Vision 阶段与里程碑**不是一一映射**：
 - WI-22 工作台交互完善: `todo`
 - WI-23 三仓构建同步链路: `todo`
 - WI-24 demo 前后端联调: `todo`
-- WI-25 Playwright E2E: `todo`
+- WI-25 flux-test E2E: `todo`
 - WI-26 文档与日志: `todo`
 - WI-27 独立 closure audit: `todo`
 - WI-28 可选增强裁定: `todo`
@@ -333,10 +333,10 @@ Vision 阶段与里程碑**不是一一映射**：
 - 验收：三类 API 返回符合契约；页面手工验收清单全过；问题记录在 `ai-dev/testing/` 或直接修复。
 - 依赖：WI-23。
 
-**WI-25 Playwright E2E**
-- 改动面：`nop-entropy-e2e/packages/nop-web-e2e/playwright.config.ts` 的 webServer 命令增加 `-Dnop.auth.enable-action-auth=true`（并复用登录夹具）。
-- 内容：nop-entropy-e2e/packages/nop-web-e2e/tests/eql-console.spec.ts：登录夹具 → 打开页面（`eql-console-root`）→ 展开实体树（`eql-console-entity-tree`）→ 补全/插入 → 执行合法 EQL → 断言结果行 → 执行错误 EQL → 断言诊断定位 → 只读模式下执行 DML 被拒（断言响应体 code）→ 切换标签状态保持。E2E webServer 参数需含 `-Dnop.auth.enable-action-auth=true`；格式化/导出/历史/写开关等增强能力由前端单测/页面验收覆盖。
-- 验收：`cd nop-entropy-e2e && pnpm test:web` 通过（串行；webServer 配置含 action-auth 参数）；失败截图/trace 可定位；marker 使用 design 04 §2 冻结的 `data-testid` 清单。
+**WI-25 flux-test E2E**
+- 改动面：新增 eql-console flux spec（`nop-entropy-e2e/tests/e2e/flux/` 下，命名 `eql-console.flux-spec.ts`）；后端经 `nop-entropy-e2e/scripts/e2e-server.sh`（web 后端 = `nop-demo/nop-quarkus-demo`，8083）启动，需带 `-Dnop.auth.enable-action-auth=true`（并复用登录夹具）。
+- 内容：eql-console.flux-spec.ts：登录夹具 → 打开页面（`eql-console-root`）→ 展开实体树（`eql-console-entity-tree`）→ 补全/插入 → 执行合法 EQL → 断言结果行 → 执行错误 EQL → 断言诊断定位 → 只读模式下执行 DML 被拒（断言响应体 code）→ 切换标签状态保持。E2E 后端参数需含 `-Dnop.auth.enable-action-auth=true`；格式化/导出/历史/写开关等增强能力由前端单测/页面验收覆盖。
+- 验收：`cd nop-entropy-e2e && pnpm test:flux -- --spec tests/e2e/flux/eql-console.flux-spec.ts` 通过；失败经 runner 报告与 `_tmp/flux-runs/` 历史定位；marker 使用 design 04 §2 冻结的 `data-testid` 清单。
 - 依赖：WI-24。
 
 **WI-26 文档与日志**
@@ -478,4 +478,4 @@ node ai-dev/tools/check-doc-links.mjs --strict
 - DevDoc/DevTool 调试宿主范式：`nop-service-framework/nop-biz/src/main/java/io/nop/biz/dev/DevToolBizModel.java:20-42`、`nop-service-framework/nop-biz/src/main/resources/_vfs/nop/biz/beans/biz-defaults.beans.xml:134-142`
 - 手写 flux 页面范式：`nop-wf/nop-wf-web/src/main/resources/_vfs/nop/wf/designer/designer.flux.yaml`
 - 三仓脚本：`nop-chaos-next:scripts/import-flux-to-libs.sh`、`nop-chaos-next:scripts/repack-flux-and-refresh.sh`、`nop-chaos-next:scripts/rebuild-flux-and-build.sh`、`nop-chaos-next:scripts/sync-site.sh`
-- E2E 基础设施：`nop-entropy-e2e/README.md`、`nop-entropy-e2e/packages/nop-web-e2e/playwright.config.ts`
+- E2E 基础设施：`nop-entropy-e2e/README.md`、`nop-entropy-e2e/tests/e2e/flux/`、`nop-entropy-e2e/scripts/e2e-server.sh`

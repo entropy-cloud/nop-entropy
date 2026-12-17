@@ -1,6 +1,6 @@
 # nop-entropy E2E Tests
 
-> **定位**：nop-entropy 平台自身的端到端测试基础设施。面向平台开发者。如果你在使用 Nop 构建业务应用，e2e 测试模式参见 `docs-for-ai/02-core-guides/testing.md`。
+> **定位**：nop-entropy 平台自身的端到端测试基础设施。面向平台开发者。如果你在使用 Nop 构建业务应用，e2e 测试模式参见 `docs-for-ai/02-core-guides/e2e-testing.md`。
 
 End-to-end tests running on the **flux-test runner** (upstream `nop-chaos-flux`
 E4 removed Playwright). The historical Playwright workspace is archived under

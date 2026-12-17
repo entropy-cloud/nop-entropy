@@ -28,10 +28,10 @@
 | 文档 | 场景 |
 |------|------|
 | `02-core-guides/e2e-testing.md` → 浏览器 E2E 测试要点 | 登录、页面路由、表单交互、字段名映射 |
-| `02-core-guides/e2e-testing-troubleshooting.md` | 「500 模块渲染失败」、`waitForMenuLoaded` 引擎选择器、`ensureDefaultSite` duplicate-key、测试间状态泄漏、Playwright context 生命周期 |
+| `02-core-guides/e2e-testing-troubleshooting.md` | 「500 模块渲染失败」（SiteMapApi `children: null`）、render-mode=flux 不匹配、`ensureDefaultSite` duplicate-key、RPC `status` 判定与吞错、测试间状态泄漏 |
 
 ### 平台内部参考
 
 | 文档 | 场景 |
 |------|------|
-| `nop-entropy-e2e/README.md` | 平台内部共享库、Page Objects、Flux selectors（仅平台开发者） |
+| `nop-entropy-e2e/README.md` | 平台内部 flux-test 参考实现：`*.flux-spec.ts`、`_shared.ts` RPC/登录 helpers、`_crud.ts` CRUD helper、后端启动与运行脚本（仅平台开发者） |

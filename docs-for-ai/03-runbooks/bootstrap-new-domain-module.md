@@ -131,7 +131,7 @@ mvn clean install -DskipTests
 
 ### 第 9 步：E2E（可 deferred）
 
-基础设施未建立时标注 deferred，不阻塞域闭合。建立后：Playwright + 页面断言走 REST `/r/`（禁断言 GraphQL），flux 页面先过 `validate:flux` 门禁。见 `e2e-testing.md`。
+基础设施未建立时标注 deferred，不阻塞域闭合。建立后：E2E 用 flux-test（`*.flux-spec.ts`）+ 页面断言走 REST `/r/`（禁断言 GraphQL），flux 页面先过 `validate:flux` 门禁。见 `e2e-testing.md`。
 
 ## 常见坑
 

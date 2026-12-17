@@ -49,11 +49,11 @@ const json = await result.json();
 
 ## 在业务项目中搭建 E2E 测试
 
-创建 `*.flux-spec.ts` 测试（`default async function (ft)` 形态），按上述 RPC 调用模式编写即可。后端 URL 格式与上面描述一致（`/r/{EntityName}__{action}`）。运行器与页内 driver 随 `nop-frontend-support/nop-flux-test-support` JAR 分发（参见平台参考实现的 `scripts/run-flux-test.sh`）；后端启动用 nop-ib dev launcher（改 yaml 即刻生效、免打包）。
+创建 `*.flux-spec.ts` 测试（`default async function (ft)` 形态），按上述 RPC 调用模式编写即可。后端 URL 格式与上面描述一致（`/r/{EntityName}__{action}`）。运行器与页内 driver 随 `nop-frontend-support/nop-flux-test-support` JAR 分发（参见平台参考实现的 `nop-entropy-e2e/scripts/run-flux-test.sh`）；后端启动用 nop-ib dev launcher（改 yaml 即刻生效、免打包）。
 
 ## 平台内部参考
 
-平台自身在 `nop-entropy-e2e/` 中有完整的 flux-test 参考实现（`_shared.ts` RPC/登录 helpers、`_crud.ts` ft 版 CRUD page helper、10 个 `*.flux-spec.ts`、`scripts/e2e-server.sh` nop-ib 启动包装、`scripts/run-flux-test.sh` 运行器包装）。详见 `nop-entropy-e2e/README.md`。**注意**：该文档面向平台开发者，路径和模块结构是 nop-entropy 仓库特有的。
+平台自身在 `nop-entropy-e2e/` 中有完整的 flux-test 参考实现（`_shared.ts` RPC/登录 helpers、`_crud.ts` ft 版 CRUD page helper、11 个 `*.flux-spec.ts`、`nop-entropy-e2e/scripts/e2e-server.sh` nop-ib 启动包装、`nop-entropy-e2e/scripts/run-flux-test.sh` 运行器包装）。详见 `nop-entropy-e2e/README.md`。**注意**：该文档面向平台开发者，路径和模块结构是 nop-entropy 仓库特有的。
 
 ## 相关文档
 

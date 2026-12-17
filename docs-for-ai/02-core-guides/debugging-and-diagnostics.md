@@ -154,7 +154,7 @@ view.xml 到 JSON 的翻译由 `nop-web` 模块的 xpl 模板完成：
 | --- | --- | --- |
 | 1. 配置层 | `*.view.xml` / `*.orm.xml`（应用仓库） | 读 XML 对照业务意图 |
 | 2. 生成层 | nop-entropy `nop-web` 的 `flux-web.xlib` 模板 | `POST /r/PageProvider__getPage {path}` 抓最终 JSON 对照 view.xml |
-| 3. 渲染层 | nop-chaos-flux 渲染器 + nop-chaos-next 宿主 | `window.__FLUX_DEBUG__` / monitor / Playwright 探针（详见 nop-chaos-flux 仓库的 flux-guide 第 17 节 debugging） |
+| 3. 渲染层 | nop-chaos-flux 渲染器 + nop-chaos-next 宿主 | `window.__FLUX_DEBUG__` / monitor / 运行器探针（详见 nop-chaos-flux 仓库的 flux-guide 第 17 节 debugging） |
 
 - JSON 缺东西 → 问题在配置层或生成层（上面「页面生成链路与单元测试」）
 - JSON 有但 DOM 无 → 问题在渲染层，去 nop-chaos-flux 侧调试（其仓库自带 debug 文档与测试规范）
@@ -431,22 +431,16 @@ if (result.getStatus() != 0) {
 
 surefire 的 stdout 输出在 `{module}/target/surefire-reports/{TestClass}-output.txt`。
 
-### Playwright E2E 调试铁则
+### E2E（flux-test）调试铁则
 
-**不要猜选择器为什么失效。第一步永远是 `page.content()` 看页面实际 DOM。**
+**不要猜断言为什么失效。第一步永远是取浏览器侧证据看页面实际渲染状态。**
 
-Playwright 超时（`waitForSelector`、`toBeVisible` 等）时，用 `page.content()` 抓取完整 DOM 确认当前渲染状态：
-
-```typescript
-const html = await page.content();
-require('fs').writeFileSync('/tmp/page-debug.html', html);
-// 然后检查 /tmp/page-debug.html 中的实际 DOM 内容
-```
-
-**常见陷阱**：
-- 侧边栏加载成功 ≠ 主内容区渲染完成。必须检查 `main-content` 区域是否有 error boundary。
-- React error boundary 的文字信息直接出现在 DOM 中，`page.content()` 可精确捕获当前页面内容。
-- 不要依赖控制台无报错来判断页面正常——Playwright 默认不监听 console 事件，需显式 `page.on('console', msg => ...)`。
+- flux-test 下用 `nop-entropy-e2e/tests/e2e/flux/_shared.ts` 的 `retryEvalTrue` / `safeEvaluate` 轮询页面状态；console/error 门禁用 `ft.errors()` + 内核 `queryEvents({ kind: 'error' })` 重建（运行历史：`<base-url>/__flux_test__`）。
+- **常见陷阱**：
+  - 侧边栏加载成功 ≠ 主内容区渲染完成。必须检查主内容区是否有 error boundary。
+  - React error boundary 的文字信息直接出现在 DOM 中，页内读取 DOM 可精确捕获当前页面内容。
+  - 不要依赖控制台无报错来判断页面正常——必须显式经错误通道断言，无守卫的调试 spec 会假绿。
+- 详细排错条目见 `e2e-testing-troubleshooting.md`；flux-test 运行面约定见 `e2e-testing.md` 末节。
 
 ### CrudBizModel 方法调用必须传 context
 
