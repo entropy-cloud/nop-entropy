@@ -426,14 +426,17 @@ CREATED (0)
   → WAITING (20)     [等待前置条件/signals/join 就绪]
   → ACTIVATED (30)   [等待用户处理]
     → COMPLETED (40)   [正常完成]
+    → EXPIRED (50)     [超时]
+    → FAILED (60)      [执行失败]
+    → KILLED (70)      [强制终止]
+    → SKIPPED (80)     [跳过]
     → REJECTED (90)    [退回]
     → WITHDRAWN (100)  [撤回]
     → CANCELLED (110)  [取消]
     → TRANSFERRED (120) [转交]
-    → KILLED (70)      [强制终止]
-    → SKIPPED (50)     [跳过]
-    → EXPIRED (60)     [超时]
 ```
+
+> 状态全集以引擎常量为准（`nop-wf/nop-wf-core/src/main/java/io/nop/wf/core/_NopWfCoreConstants.java`）：另有两个中间态 SUSPENDED (10) 挂起与 EXECUTED (35) 已执行；上图为活跃路径示意，非完整迁移表。
 
 ---
 

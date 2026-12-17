@@ -249,7 +249,7 @@ affectedTests(M)    := { t ∈ dispatchableTests(M) | forwardClosure(M, t) ∩ e
 
 - **测试失败（`failures`）**：内联输出精简结构化数组，每项 `{module, class, method, type, message(≤500), topStackFrames(≤8，剥离模块前缀后优先过滤 JUnit/JDK 反射帧保留用户帧)}`；单模块最多内联 **20 条**（超限附 `failuresTruncated: true`、`failuresTotal`）；`failedDetail` 内联上限 **8KB**（超限附 `failedDetailTruncated: true`），同时附 `logFile`（`_tmp/nop-ib/<cmd>-<ts>.log`，恒保留 100% 完整输出）与 `forkLog`（若有）。
 - **编译诊断（`diagnostics`）**：按模块内联上限 **30 条**（超限附 `diagnosticsTruncated: true`、`diagnosticsTotal` 与 `logFile`）；`RunLog` 与 stderr 恒保留完整诊断。
-- **退出码**：`0` 成功；`1` 编译或测试失败（含 `--fail-fast` 触发失败早停）；`2` 回退被 `--on-fallback=fail` 拒绝；`3` 用法/配置错误；`6` 结果不完整（`--allow-partial`）；`75` Maven 委托超时（`EXIT_MAVEN_TIMEOUT`）。
+- **退出码**：六值语义（`0` 成功 / `1` 失败 / `2` 回退拒绝 / `3` 用法错误 / `6` 不完整 / `75` Maven 委托超时），权威定义以 `docs-for-ai/02-core-guides/incremental-build.md` 的退出码行为准。
 
 ## 十、正确性门
 

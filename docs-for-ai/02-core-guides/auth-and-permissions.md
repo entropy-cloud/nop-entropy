@@ -18,7 +18,7 @@ Nop 平台的认证和权限控制分为三层：HTTP 路径认证、操作权�
 1. 匹配 `publicPaths` → 公开
 2. 匹配 `loginUrl` → 公开
 3. 匹配 `authPaths` → 需要认证
-4. 都没匹配 → 取 `defaultPublic` 值（默认 `true`）
+4. 都没匹配 → 取 `defaultPublic` 值（默认 `true`；配置键全集与默认值表以 `03-modules/nop-auth.md` 为准）
 
 **关键**：`defaultPublic=true` 意味着所有不在 `authPaths` 中的路径都公开访问。这是为了让静态资源（前端 js/css/html/images 等）无需登录即可加载。
 

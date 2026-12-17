@@ -42,7 +42,7 @@ DELETE /v1/job/{id}   → 取消排队中或运行中的 job（RUNNING 走协作
 - 长轮询独立 4 线程小池 + 有界拒绝：超界立即返回纯快照（waitedMs=0），读端点不被饿死。
 
 - 回复 payload 与 CLI `--json` 输出同构（同一 RunLog 契约）：CLI stdout 是 NDJSON 序列且字符串可含换行——服务端按 JSON 序列解析（单文档 → 对象，多文档 → 数组），`[nop-ib]` 进度行过滤，stderr 诊断单独放 `stderr` 字段（不混入 payload）；解析失败回退原始字符串并如实标注；payload 超 8MB 截断并附 `truncated:true`（2026-11-21：8MB 上限同时前移到 `/v1/run` 读取侧——`readNBytes(limit+1)` 限读，超限直接 413，防无界 `readAllBytes` OOM）；
-- HTTP 状态码只表达传输层结果（队列满 = 429）；构建成败看 `exit` 字段（与 CLI 退出码同表：0 成功 / 1 失败 / 6 partial / 75 Maven 委托超时）。
+- HTTP 状态码只表达传输层结果（队列满 = 429）；构建成败看 `exit` 字段（退出码全集以 `docs-for-ai/02-core-guides/incremental-build.md` 退出码行为准）。
 
 ### 2.1.2 执行遥测（effectiveness telemetry）
 
