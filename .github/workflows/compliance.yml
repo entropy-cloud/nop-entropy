@@ -12,6 +12,30 @@ on:
     branches: ["master"]
 
 jobs:
+  # doc-system-ssot-roadmap WI7: docs gates without a Maven build.
+  # 1. link checker must be 0-error (AGENTS.md mandate, previously only run locally)
+  # 2. redundancy ratchet 只减不增 against ai-dev/tools/doc-redundancy-baseline.json:
+  #    new plan/WI refs, status tokens, time markers or nav docs without the
+  #    derived-view marker in normative docs turn the gate red; fixes prune the
+  #    baseline in the same change via `scan-doc-redundancy.mjs --update`.
+  # Positive control (self-test) runs first so a scanner that silently stopped
+  # detecting fails the job instead of passing vacuously.
+  doc-gates:
+    name: Doc gates (links + SSOT redundancy ratchet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Redundancy scanner self-test (scanner must prove it can go red)
+        run: node ai-dev/tools/scan-doc-redundancy.mjs self-test
+      - name: Doc link check (0 errors required)
+        run: node ai-dev/tools/check-doc-links.mjs --strict
+      - name: Doc redundancy baseline check (exit 0 required)
+        run: node ai-dev/tools/scan-doc-redundancy.mjs --baseline ai-dev/tools/doc-redundancy-baseline.json --strict
+
   bean-naming:
     name: Bean naming convention (nop prefix)
     runs-on: ubuntu-latest

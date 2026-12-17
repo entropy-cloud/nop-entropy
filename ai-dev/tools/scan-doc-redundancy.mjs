@@ -16,8 +16,10 @@
  * 用法：
  *   node ai-dev/tools/scan-doc-redundancy.mjs                # 人类可读报告
  *   node ai-dev/tools/scan-doc-redundancy.mjs --json         # JSON 输出（供门禁消费）
+ *   node ai-dev/tools/scan-doc-redundancy.mjs self-test      # 正反例自检（防扫描器静默失效）
  *   node ai-dev/tools/scan-doc-redundancy.mjs --baseline <allowlist.json> --strict
  *       # 与基线比对：不允许出现基线之外的新命中；--strict 时命中数超过基线即退出码 1
+ *   node ai-dev/tools/scan-doc-redundancy.mjs --update       # 清理命中后原地收缩基线（只减不增）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -124,7 +126,28 @@ function scan() {
     }
   }
 
+  // 导航文档派生视图标记（SSOT 硬规则 4：派生视图必须可辨）
+  for (const rel of collectNavDocs()) {
+    let content;
+    try { content = fs.readFileSync(path.join(REPO, rel), 'utf8'); } catch { continue; }
+    if (!content.includes('派生视图')) {
+      findings.push({ type: 'nav-missing-derived-marker', file: rel, line: 1, excerpt: 'nav doc without 派生视图 marker' });
+    }
+  }
+
   return { generatedAt: new Date().toISOString(), findings, duplicateLongLines: dups, normativeDocCount: normative.length };
+}
+
+function collectNavDocs() {
+  const nav = ['docs-for-ai/INDEX.md'];
+  const dir = path.join(REPO, 'docs-for-ai');
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.isDirectory()) {
+      const readme = path.join('docs-for-ai', e.name, 'README.md');
+      if (fs.existsSync(path.join(REPO, readme))) nav.push(readme);
+    }
+  }
+  return nav;
 }
 
 function main() {
@@ -132,13 +155,30 @@ function main() {
   const jsonOut = args.includes('--json');
   const baselineIdx = args.indexOf('--baseline');
   const strict = args.includes('--strict');
+  const update = args.includes('--update');
+
+  if (args.includes('self-test')) { runSelfTest(); return; }
+
   const result = scan();
 
   if (baselineIdx >= 0) {
-    const baseline = JSON.parse(fs.readFileSync(args[baselineIdx + 1], 'utf8'));
-    const baseCount = baseline.totalFindings;
+    const baselinePath = args[baselineIdx + 1];
+    const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+    // --json 输出不含 totalFindings，一律从 findings 派生（旧字段兼容保留）
+    const baseCount = baseline.totalFindings ?? (baseline.findings || []).length;
     const now = result.findings.length;
     const newHits = countNewHits(baseline, result);
+    if (update) {
+      if (newHits > 0) {
+        console.error(`REFUSE --update: ${newHits} new hit(s) vs baseline ${baseCount} — fix the hits first (only-reduction policy)`);
+        printNewHits(baseline, result);
+        process.exit(1);
+      }
+      result.generatedAt = new Date().toISOString();
+      fs.writeFileSync(baselinePath, JSON.stringify(result, null, 2) + '\n');
+      console.log(`baseline updated: ${baseCount} -> ${now} (${baselinePath})`);
+      return;
+    }
     if (strict && now > baseCount) {
       console.error(`FAIL: findings ${now} > baseline ${baseCount} (new hits: ${newHits})`);
       printNewHits(baseline, result);
@@ -176,6 +216,40 @@ function printNewHits(baseline, result) {
   for (const f of result.findings.filter(f => !base.has(keyOf(f)))) {
     console.error(`  [${f.type}] ${f.file}:${f.line} :: ${f.excerpt}`);
   }
+}
+
+// 正反例自检：证明模式仍能命中（防空转绿）+ 棘轮数学正确。
+// 失败即退出码 1（CI 正向控制先于基线检查运行）。
+function runSelfTest() {
+  const cases = [
+    // [patternId, sample, expectHit]
+    ['status-token', '- 状态: done', true],
+    ['status-token', '> Status: completed', true],
+    ['status-token', '- WI3 试点收敛: `done`', false], // roadmap 合法状态行形态
+    ['time-marker', '> Last updated: 2026-12-17', true],
+    ['time-marker', '维护清理路线图见 backlog。', false],
+    ['plan-ref', '（plan 2541 W-01，裁定 E）', true],
+    ['plan-ref', 'plan X 为占位符', false],
+    ['wi-ref', '自 WI14 起替代 JavaxCache', true],
+    ['wi-ref', '我们以大局为重', false],
+  ];
+  let fail = 0;
+  for (const [id, sample, expect] of cases) {
+    const p = PATTERNS.find(p => p.id === id);
+    const hit = p.re.test(sample);
+    if (hit !== expect) {
+      console.error(`SELF-TEST FAIL [${id}] sample=${JSON.stringify(sample)} hit=${hit} expect=${expect}`);
+      fail++;
+    }
+  }
+  // 棘轮数学：基线 1 条命中；现状 = 基线 + 1 新 → newHits=1；现状 = 基线 - 1 → newHits=0
+  const b = { findings: [{ type: 'plan-ref', file: 'a.md', line: 1, excerpt: 'plan 1234 x' }] };
+  const plus = { findings: [...b.findings, { type: 'wi-ref', file: 'b.md', line: 2, excerpt: 'WI9 y' }] };
+  const minus = { findings: [] };
+  if (countNewHits(b, plus) !== 1) { console.error('SELF-TEST FAIL ratchet: expected newHits=1'); fail++; }
+  if (countNewHits(b, minus) !== 0) { console.error('SELF-TEST FAIL ratchet: expected newHits=0 on prune'); fail++; }
+  if (fail) { process.exit(1); }
+  console.log(`self-test OK (${cases.length} pattern cases + ratchet math)`);
 }
 
 main();

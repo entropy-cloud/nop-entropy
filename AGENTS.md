@@ -105,6 +105,7 @@ After completing any significant **CODE CHANGE**, you MUST:
    node ai-dev/tools/check-doc-links.mjs --strict
    ```
    Must exit with code 0 (0 errors). Fix any broken links before finishing the task.
+5. **Do not add new SSOT violations to normative docs**（plan/WI 编号引用、状态 token、时间演化标记）——CI `doc-gates` job 以 `ai-dev/tools/doc-redundancy-baseline.json` 棘轮门禁（只减不增）。清理命中后同变更内跑 `node ai-dev/tools/scan-doc-redundancy.mjs --update` 收缩基线，否则门禁红。
 
 ### `ai-dev/` Directory Roles
 
