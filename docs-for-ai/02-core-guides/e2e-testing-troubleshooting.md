@@ -168,8 +168,8 @@ check(data.get('data',{}), 'root')
 ## 多 spec 批跑只跑了第一个 spec
 
 - **症状**：并行/串行批跑脚本给 CLI 传多个 `--spec A --spec B --spec C`，结果每个 worker 只跑了第一个 spec 就退出，脚本却报批完成。
-- **根因**：flux-test CLI 的 `collectSpecFiles` 只认**第一个** `--spec` 参数（`--dir` 才是多文件入口）。重复 `--spec` 被静默忽略。
-- **修复**：批跑脚本逐 spec 调用一次 CLI（每 spec 一个进程、日志追加到 worker 文件）；或单 worker 多文件场景改用 `--dir`。
+- **根因**：flux-test CLI 2026-12-18 前的 `collectSpecFiles` 只认**第一个** `--spec` 参数（`--dir` 才是多文件入口）。重复 `--spec` 被静默忽略。
+- **修复**：2026-12-18 起 CLI 支持可重复 `--spec`（`--spec A --spec B` 收集为多文件批，去重排序，`--workers N` 可叠加并行）；旧部署（JAR 构建早于该日期）仍需逐 spec 调用一次 CLI 或用 `--dir`。
 
 ## 批跑/复跑前必须 `daemon stop`
 
