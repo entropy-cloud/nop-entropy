@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<meta x:schema="/nop/schema/xmeta.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- WI1 资源依赖索引测试夹具：被 child.xmeta 经相对 x:extends 继承的 base 模型 -->
+    <props>
+        <prop name="baseField" displayName="Base Field" propId="1" type="String"/>
+    </props>
+</meta>

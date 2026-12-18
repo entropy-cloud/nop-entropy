@@ -11,9 +11,15 @@ public interface NopCodeErrors {
     String ARG_FILE_COUNT = "fileCount";
     String ARG_TOTAL_BYTES = "totalBytes";
     String ARG_LIMIT = "limit";
+    String ARG_EDGE_COUNT = "edgeCount";
 
     ErrorCode ERR_NO_ANALYZER_FOR_FILE =
             define("nop.err.code.no-analyzer-for-file", "No analyzer registered for file: {filePath}", ARG_FILE_PATH);
+
+    ErrorCode ERR_CODE_RESOURCE_EDGE_COUNT_EXCEEDED =
+            define("nop.err.code.resource-edge-count-exceeded",
+                    "Resource dependency index exceeds edge limit (fail-fast, no silent truncation): indexId={indexId}, edgeCount={edgeCount}, limit={limit}",
+                    ARG_INDEX_ID, ARG_EDGE_COUNT, ARG_LIMIT);
 
     ErrorCode ERR_INCREMENTAL_FAILED =
             define("nop.err.code.incremental-failed", "Incremental indexing failed");

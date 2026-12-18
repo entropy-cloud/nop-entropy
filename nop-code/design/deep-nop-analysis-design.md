@@ -66,13 +66,15 @@ Related: `nop-code/design/ai-code-index-graphql-design.md`
 
 `nop-code.orm.xml` 新增（index-scoped：含 mandatory `indexId` + to-one `index`，
 对齐全部既有 nop-code 实体的索引生命周期惯例——deleteIndex/exportIndex/增量均按 indexId 驱动；
-"全仓图" = 单个 index 承载一次全仓索引运行的资源依赖）：
+"全仓图" = 单个 index 承载一次全仓索引运行的资源依赖。不启用租户（对齐 nop-code
+模块全部既有实体的惯例；代码索引是租户无关的平台内部分析数据，曾试 `useTenant="true"`
+在无租户上下文落库报 missing-tenant-id，2026-12-18 裁定移除））：
 
 ```
 NopResourceDependency
-  id, indexId, tenantId, fromPath, toPath, edgeType, deltaLayer, layerPriority,
-  moduleId, resolved(bool), heuristic(bool), extractorId, version,
-  createTime, updateTime
+  id, indexId, fromPath, toPath,
+  edgeType, deltaLayer, layerPriority, moduleId, resolved(bool), heuristic(bool),
+  extractorId, version, createTime, updateTime
 ```
 
 - **唯一键** `indexId,fromPath,toPath,edgeType,deltaLayer`；toPath 列 NOT NULL。
@@ -114,12 +116,11 @@ edgeType 字典（新增 `code/edge-type` 字典，orm.xml 内嵌 `<dict>` 块�
 同时覆盖 Base 路径与 `_delta/{layer}/` 下同 suffix 路径：
 
 for each resource:
-  1. 以 ResourceDependsManager.collectDepends(resource, task) 包裹
-     ResourceComponentManager.loadComponentModel(path) —— 依赖收集不是
-     loadComponentModel 的自动副作用，必须显式包裹（thread-local
-     ResourceDependsStack）；加载后经 dependencySet.getDepends()/
-     getDependPaths() 读取。组件命中缓存时不重新遍历，改走
-     getResourceDepends(path) 取既有依赖集。
+  1. ResourceComponentManager.loadComponentModel(path) 加载；依赖事实
+     已由模型缓存自身记录到条目依赖集（ResourceCacheEntry 以
+     collectDependsTo 包裹加载），加载后经 getModelDepends(path) 读取
+     （外层再包裹 collectDependsTo 拿不到内层集——不向外传播，实证见
+     plan 2610 决策 2）。
   2. 依赖集只产出**路径集合**，不区分 edgeType —— x-extends/include/
      biz-ref 等边类型由各提取器（§4.2/§4.3）自行解析补齐。
   3. Delta 层归属：由 `_delta/{layer}/` 路径前缀 + `x:extends` 属性推导
@@ -131,7 +132,7 @@ for each resource:
 要点：
 
 - **加载即分析**：不写新解析器，模型加载器本身产出依赖事实；这保证与运行时行为一致（loader 怎么找文件，图就怎么连边）。
-- **租户**：`ResourceDependsManager` 的依赖缓存按租户隔离（TenantAwareDependencyManager），索引必须在明确 tenant 上下文中执行并逐租户落边。
+- **租户**：不启用租户（nop-code 全模块实体无租户惯例；§4.1 原逐租户落边表述不适用）。
 
 ### 4.2 nop-model 适配器（WI4）
 

@@ -1,0 +1,367 @@
+package io.nop.code.service.impl;
+
+import io.nop.api.core.beans.FilterBeans;
+import io.nop.api.core.beans.TreeBean;
+import io.nop.api.core.beans.query.QueryBean;
+import io.nop.api.core.annotations.ioc.InjectValue;
+import io.nop.api.core.annotations.txn.TransactionPropagation;
+import io.nop.api.core.exceptions.NopException;
+import io.nop.api.core.time.CoreMetrics;
+import io.nop.code.dao.entity.NopResourceDependency;
+import io.nop.code.service.NopCodeErrors;
+import io.nop.code.service.api.IResourceDependencyIndexService;
+import io.nop.commons.collections.IterableIterator;
+import io.nop.core.resource.IResource;
+import io.nop.core.resource.IResourceLoader;
+import io.nop.core.resource.VirtualFileSystem;
+import io.nop.core.resource.component.ComponentModelConfig;
+import io.nop.core.resource.component.IResourceComponentManager;
+import io.nop.core.resource.component.ResourceComponentManager;
+import io.nop.core.resource.deps.ResourceDependencySet;
+import io.nop.dao.api.IDaoProvider;
+import io.nop.dao.api.IEntityDao;
+import io.nop.dao.txn.ITransactionTemplate;
+import io.nop.orm.IOrmSession;
+import io.nop.orm.IOrmTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import jakarta.inject.Inject;
+
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static io.nop.code.service.NopCodeErrors.ARG_EDGE_COUNT;
+import static io.nop.code.service.NopCodeErrors.ARG_INDEX_ID;
+import static io.nop.code.service.NopCodeErrors.ARG_LIMIT;
+import static io.nop.code.service.NopCodeErrors.ERR_CODE_RESOURCE_EDGE_COUNT_EXCEEDED;
+
+/**
+ * 资源依赖索引服务（roadmap WI1，设计见 nop-code/design/deep-nop-analysis-design.md §4.1）。
+ *
+ * 加载即分析：不写新解析器，依赖事实由模型加载器本身产出——对每个已注册模型资源，
+ * 以 collectDepends 包裹 loadComponentModel，加载后读取依赖集路径聚合为
+ * NopResourceDependency 边（edgeType=LOADER_REF）。加载失败记 self-edge
+ * （toPath=fromPath, resolved=false），不中断全仓索引；边数超限 fail-fast 抛错，
+ * 不静默截断（有意偏离既有提取器 WARN+截断惯例，见设计 §3.2）。
+ */
+public class ResourceDependencyIndexService implements IResourceDependencyIndexService {
+    static final Logger LOG = LoggerFactory.getLogger(ResourceDependencyIndexService.class);
+
+    static final String EDGE_TYPE_LOADER_REF = "LOADER_REF";
+    static final String LAYER_BASE = "base";
+    static final String EXTRACTOR_ID = "resource-dep-index-v1";
+    static final String EXTRACTOR_ID_LOAD_FAILURE = "load-failure";
+    private static final Pattern DELTA_LAYER_PATTERN = Pattern.compile("/_delta/([^/]+)/");
+    private static final Pattern LAYER_ORDER_PATTERN = Pattern.compile("^L(\\d+)$");
+    private static final int EDGE_SAVE_BATCH = 500;
+
+    /** 全仓资源图超限 fail-fast（不截断），可用配置覆盖 */
+    @InjectValue("@cfg:nop.code.resource-index.max-edges|1000000")
+    protected int maxEdges;
+
+    @Inject
+    protected IDaoProvider daoProvider;
+
+    @Inject
+    protected IOrmTemplate ormTemplate;
+
+    @Inject
+    protected ITransactionTemplate transactionTemplate;
+
+    @Override
+    public int indexResourceDependencies(String indexId, String vfsPath) {
+        List<IResource> resources = collectModelResources(vfsPath);
+        return collectAndPersist(indexId, resources);
+    }
+
+    @Override
+    public int rebuildEdgesForChangedPaths(String indexId, Collection<String> changedVfsPaths) {
+        if (changedVfsPaths == null || changedVfsPaths.isEmpty())
+            return 0;
+
+        // 查询+删除须在同一 session/事务内（batchDeleteEntities 要求实体属于当前 session）
+        List<String> reverseFromPaths = transactionTemplate.runInTransaction(null, TransactionPropagation.REQUIRED, txn ->
+                ormTemplate.runInSession(session -> {
+                    IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+                    // 变更路径作为 fromPath 的资源直接重收集；作为 toPath 命中的旧边，
+                    // 其 fromPath 资源也须重收集（反向依赖修复：A→R 的边住在 A 的行上，只删不重建会静默丢边）
+                    QueryBean touching = new QueryBean();
+                    touching.addFilter(FilterBeans.eq("indexId", indexId));
+                    List<TreeBean> orFilters = new ArrayList<>();
+                    for (String path : changedVfsPaths) {
+                        orFilters.add(FilterBeans.eq("fromPath", path));
+                        orFilters.add(FilterBeans.eq("toPath", path));
+                    }
+                    touching.addFilter(FilterBeans.or(orFilters));
+
+                    List<NopResourceDependency> stale = dao.findAllByQuery(touching);
+                    List<String> reverse = new ArrayList<>();
+                    for (NopResourceDependency edge : stale) {
+                        String from = edge.getFromPath();
+                        if (!changedVfsPaths.contains(from))
+                            reverse.add(from);
+                    }
+                    if (!stale.isEmpty())
+                        dao.batchDeleteEntities(stale);
+                    return reverse;
+                }));
+
+        Set<String> toRecollect = new LinkedHashSet<>(changedVfsPaths);
+        toRecollect.addAll(reverseFromPaths);
+
+        IResourceLoader vfs = VirtualFileSystem.instance();
+        List<IResource> resources = new ArrayList<>(toRecollect.size());
+        for (String path : toRecollect) {
+            IResource res = vfs.getResource(path);
+            if (res != null && res.exists())
+                resources.add(res);
+        }
+        return collectAndPersist(indexId, resources);
+    }
+
+    // ---- internal ----
+
+    private List<IResource> collectModelResources(String vfsPath) {
+        Set<String> suffixes = collectRegisteredSuffixes();
+        if (suffixes.isEmpty()) {
+            LOG.warn("nop.warn.code.resource-index.no-model-configs:vfsPath={}", vfsPath);
+            return new ArrayList<>();
+        }
+
+        IResourceLoader vfs = VirtualFileSystem.instance();
+        List<IResource> result = new ArrayList<>();
+        // 物理路径须归一为 file: 协议（与 CodeIndexService.resolveVfsPath 同一语义），
+        // 否则落入根存储导致枚举为空
+        String root = normalizeVfsPath(vfsPath);
+        // depthIterator 的 filter 需放行目录以便下钻（与 CodeIndexService.collectResourcesFromVfs 约定一致）
+        IterableIterator<IResource> it = vfs.depthIterator(root, false, resource -> {
+            if (resource.isDirectory())
+                return true;
+            String name = resource.getName();
+            for (String suffix : suffixes) {
+                if (name.endsWith(suffix))
+                    return true;
+            }
+            return false;
+        });
+        while (it.hasNext()) {
+            IResource res = it.next();
+            if (!res.isDirectory())
+                result.add(res);
+        }
+
+        if (result.isEmpty() && root.startsWith("file:")) {
+            // dev VFS 可能未挂载 "/" 存储（getResource 可解析但 depthIterator 不可枚举），
+            // 此时对存在的本地目录显式回退到 NIO 列目录（WARN 标记，非静默）
+            java.io.File dir = new java.io.File(root.substring("file:".length()));
+            if (dir.isDirectory()) {
+                LOG.warn("nop.warn.code.resource-index.vfs-enumeration-fallback:root={}", root);
+                try (java.util.stream.Stream<java.nio.file.Path> stream = java.nio.file.Files.walk(dir.toPath())) {
+                    stream.filter(java.nio.file.Files::isRegularFile).forEach(p -> {
+                        String name = p.getFileName().toString();
+                        for (String suffix : suffixes) {
+                            if (name.endsWith(suffix)) {
+                                IResource res = vfs.getResource("file:" + p.toString().replace('\\', '/'));
+                                if (res != null && res.exists())
+                                    result.add(res);
+                                break;
+                            }
+                        }
+                    });
+                } catch (java.io.IOException e) {
+                    throw new NopException(NopCodeErrors.ERR_CODE_INVALID_PATH)
+                            .param(NopCodeErrors.ARG_PATH, root)
+                            .param("walkError", String.valueOf(e.getMessage()));
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 物理目录/绝对路径归一为 file: 协议路径（镜像 CodeIndexService.resolveVfsPath 语义）
+     */
+    public static String normalizeVfsPath(String path) {
+        if (path == null || path.isEmpty())
+            return path;
+        if (path.startsWith("file:"))
+            return path;
+        if (path.startsWith("/"))
+            return "file:" + path;
+        String absPath = new java.io.File(path).getAbsolutePath().replace('\\', '/');
+        return "file:" + absPath;
+    }
+
+    /**
+     * suffix 过滤源：ResourceComponentManager 注册的全部模型 fileType（loader key）
+     */
+    public static Set<String> collectRegisteredSuffixes() {
+        Set<String> suffixes = new LinkedHashSet<>();
+        for (ComponentModelConfig config : ResourceComponentManager.instance().getAllModelConfigs().values()) {
+            if (config.getLoaders() != null)
+                suffixes.addAll(config.getLoaders().keySet());
+        }
+        return suffixes;
+    }
+
+    private int collectAndPersist(String indexId, List<IResource> resources) {
+        IResourceComponentManager cm = ResourceComponentManager.instance();
+
+        // 先收集全部 delta 层名，保证 layerPriority 映射确定（plan 2610 决策 4）
+        Set<String> layerNames = new TreeSet<>();
+        for (IResource res : resources) {
+            String layer = extractDeltaLayer(res.getPath());
+            if (layer != null)
+                layerNames.add(layer);
+        }
+        Map<String, Integer> layerPriorities = buildLayerPriorities(layerNames);
+
+        List<NopResourceDependency> edges = new ArrayList<>();
+        Set<String> edgeKeys = new LinkedHashSet<>();
+
+        for (IResource res : resources) {
+            String path = res.getPath();
+            int priority = layerPriorityOf(path, layerPriorities);
+            try {
+                // 模型缓存自身在加载时已将依赖记录到缓存条目依赖集（ResourceCacheEntry 经
+                // collectDependsTo 包裹加载，见 ResourceComponentManager ModelLoader 链路）；
+                // 外层再包裹 collectDependsTo 拿不到内层集（不向外传播），必须经 getModelDepends 读取
+                cm.loadComponentModel(path);
+            } catch (Exception e) {
+                // 加载失败：self-edge 承载未解析事实，不中断全仓索引（plan 2610 决策 3/6）
+                LOG.warn("nop.warn.code.resource-index.load-failed:path={}", path, e);
+                addEdge(indexId, edges, edgeKeys, path, path, EXTRACTOR_ID_LOAD_FAILURE, false, priority);
+                continue;
+            }
+
+            ResourceDependencySet deps = cm.getModelDepends(path);
+            if (deps == null) {
+                // 加载成功但无缓存条目依赖集（无依赖资源）：不产边
+                continue;
+            }
+            for (String dependPath : deps.getDependPaths()) {
+                if (dependPath.equals(path))
+                    continue;
+                addEdge(indexId, edges, edgeKeys, path, dependPath, EXTRACTOR_ID, true, priority);
+            }
+        }
+
+        persistEdges(indexId, edges);
+        return edges.size();
+    }
+
+    private int layerPriorityOf(String path, Map<String, Integer> layerPriorities) {
+        String layer = extractDeltaLayer(path);
+        if (layer == null)
+            return layerPriorities.get(LAYER_BASE);
+        Integer p = layerPriorities.get(layer);
+        return p != null ? p : layerPriorities.get(LAYER_BASE);
+    }
+
+    public static String extractDeltaLayer(String path) {
+        Matcher m = DELTA_LAYER_PATTERN.matcher(path);
+        if (m.find())
+            return m.group(1);
+        return null;
+    }
+
+    /**
+     * 层序映射：L\\d+ 层按数字升序，其余按名字典序在前，Base = 最大层序 + 1（plan 2610 决策 4）
+     */
+    public static Map<String, Integer> buildLayerPriorities(Set<String> layerNames) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        List<String> sorted = new ArrayList<>(layerNames);
+        sorted.sort(Comparator.comparingInt(ResourceDependencyIndexService::layerOrderKey)
+                .thenComparing(Comparator.naturalOrder()));
+        int i = 1;
+        for (String layer : sorted) {
+            result.put(layer, i++);
+        }
+        result.put(LAYER_BASE, i);
+        return result;
+    }
+
+    private static int layerOrderKey(String layer) {
+        Matcher m = LAYER_ORDER_PATTERN.matcher(layer);
+        if (m.matches())
+            return Integer.parseInt(m.group(1));
+        return Integer.MAX_VALUE;
+    }
+
+    private void addEdge(String indexId, List<NopResourceDependency> edges, Set<String> edgeKeys,
+                         String fromPath, String toPath, String extractorId, boolean resolved, int layerPriority) {
+        String deltaLayer = extractDeltaLayer(fromPath);
+        if (deltaLayer == null)
+            deltaLayer = LAYER_BASE;
+        String key = String.join("\u0001", indexId, fromPath, toPath, EDGE_TYPE_LOADER_REF, deltaLayer);
+        if (!edgeKeys.add(key))
+            return;
+
+        if (edges.size() >= maxEdges) {
+            throw new NopException(ERR_CODE_RESOURCE_EDGE_COUNT_EXCEEDED)
+                    .param(ARG_INDEX_ID, indexId)
+                    .param(ARG_EDGE_COUNT, edges.size())
+                    .param(ARG_LIMIT, maxEdges);
+        }
+
+        NopResourceDependency edge = (NopResourceDependency) ormTemplate.newEntity(NopResourceDependency.class.getName());
+        edge.setIndexId(indexId);
+        edge.setFromPath(fromPath);
+        edge.setToPath(toPath);
+        edge.setEdgeType(EDGE_TYPE_LOADER_REF);
+        edge.setDeltaLayer(deltaLayer);
+        edge.setLayerPriority(layerPriority);
+        edge.setModuleId(resolveModuleId(fromPath));
+        edge.setResolved(resolved);
+        edge.setHeuristic(false);
+        edge.setExtractorId(extractorId);
+        edge.setVersion(1);
+        // 租户 ID 由框架自动填充（实体声明 useTenant="true"，见 docs-for-ai/02-core-guides/tenant-model.md），
+        // 业务代码不显式处理租户
+        Timestamp now = new Timestamp(CoreMetrics.currentTimeMillis());
+        edge.setCreateTime(now);
+        edge.setUpdateTime(now);
+        edges.add(edge);
+    }
+
+    /**
+     * moduleId：路径首个段（确定性规则；根路径本身或单段路径为 null）
+     */
+    public static String resolveModuleId(String path) {
+        if (path == null || path.isEmpty() || !path.startsWith("/"))
+            return null;
+        int end = path.indexOf('/', 1);
+        if (end < 0)
+            return null;
+        return path.substring(1, end);
+    }
+
+    private void persistEdges(String indexId, List<NopResourceDependency> edges) {
+        transactionTemplate.runInTransaction(null, TransactionPropagation.REQUIRED, txn ->
+                ormTemplate.runInSession(session -> {
+                    IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+                    int saved = 0;
+                    for (NopResourceDependency edge : edges) {
+                        dao.saveEntity(edge);
+                        saved++;
+                        if (saved % EDGE_SAVE_BATCH == 0) {
+                            session.flush();
+                            session.evictAll(NopResourceDependency.class.getName());
+                        }
+                    }
+                    session.flush();
+                    return saved;
+                }));
+    }
+}

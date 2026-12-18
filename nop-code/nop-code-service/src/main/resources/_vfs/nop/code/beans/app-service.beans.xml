@@ -20,6 +20,8 @@
 
     <bean id="io.nop.code.service.impl.CodeIndexService" ioc:default="true"
           class="io.nop.code.service.impl.CodeIndexService"/>
+    <bean id="io.nop.code.service.impl.ResourceDependencyIndexService" ioc:default="true"
+          class="io.nop.code.service.impl.ResourceDependencyIndexService"/>
 
     <bean id="io.nop.code.flow.FlowDetector" ioc:default="true"
           class="io.nop.code.flow.FlowDetector">

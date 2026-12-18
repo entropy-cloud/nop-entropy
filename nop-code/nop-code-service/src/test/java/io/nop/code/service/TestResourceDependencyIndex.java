@@ -1,0 +1,154 @@
+package io.nop.code.service;
+
+import io.nop.api.core.beans.FilterBeans;
+import io.nop.api.core.beans.query.QueryBean;
+import io.nop.code.dao.entity.NopCodeIndex;
+import io.nop.code.dao.entity.NopResourceDependency;
+import io.nop.code.service.api.IResourceDependencyIndexService;
+import io.nop.code.service.impl.ResourceDependencyIndexService;
+import io.nop.dao.api.IDaoProvider;
+import io.nop.dao.api.IEntityDao;
+import io.nop.autotest.junit.JunitAutoTestCase;
+import io.nop.api.core.annotations.autotest.NopTestConfig;
+import io.nop.api.core.annotations.core.OptionalBoolean;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * WI1 资源依赖索引单元测试（plan 2610 Phase 2）：
+ * 断言 (a) 依赖集被消费为边且非空（接线验证）；(b) deltaLayer/layerPriority 映射正确（静态映射单测）；
+ * (c) 损坏模型 → self-edge（resolved=false, extractorId=load-failure），遍历不中断；
+ * (d) 不可解析引用 → resolved=false 边存在（诚实信封）。
+ *
+ * 遍历走物理目录（与 CodeIndexService.indexDirectory 既有测试同一模式；
+ * 测试 VFS 的 classpath 挂载目录不支持 depthIterator 枚举）。
+ */
+@NopTestConfig(localDb = true, initDatabaseSchema = OptionalBoolean.TRUE,
+        enableActionAuth = OptionalBoolean.FALSE)
+public class TestResourceDependencyIndex extends JunitAutoTestCase {
+
+    private static final String INDEX_ID = "test-res-dep-index";
+    private static final String VFS_BASE_PATH = "/resdep-models/base.xmeta";
+
+    @Inject
+    IResourceDependencyIndexService resourceDependencyIndexService;
+
+    @Inject
+    IDaoProvider daoProvider;
+
+    private String fixtureDir() {
+        return Path.of("src/test/resources/resdep-models").toAbsolutePath().normalize().toString();
+    }
+
+    private void ensureIndexEntity() {
+        IEntityDao<NopCodeIndex> dao = daoProvider.daoFor(NopCodeIndex.class);
+        if (dao.getEntityById(INDEX_ID) == null) {
+            NopCodeIndex index = new NopCodeIndex();
+            index.setId(INDEX_ID);
+            index.setName(INDEX_ID);
+            index.setRootPath(fixtureDir());
+            index.setLanguage("MIXED");
+            index.setStatus("INDEXING");
+            dao.saveEntity(index);
+        }
+    }
+
+    private List<NopResourceDependency> findEdges(String field, String value) {
+        QueryBean query = new QueryBean();
+        query.addFilter(FilterBeans.eq("indexId", INDEX_ID));
+        query.addFilter(FilterBeans.eq(field, value));
+        return daoProvider.daoFor(NopResourceDependency.class).findAllByQuery(query);
+    }
+
+    private boolean endsWith(NopResourceDependency e, String field, String suffix) {
+        String v = "fromPath".equals(field) ? e.getFromPath() : e.getToPath();
+        return v != null && v.endsWith(suffix);
+    }
+
+    @Test
+    public void testResourceDependencyIndexing() {
+        ensureIndexEntity();
+
+        int edgeCount = resourceDependencyIndexService.indexResourceDependencies(INDEX_ID, fixtureDir());
+        assertTrue(edgeCount > 0, "依赖集应被消费为非空边集合（接线验证），实际 edgeCount=" + edgeCount);
+
+        List<NopResourceDependency> all = daoProvider.daoFor(NopResourceDependency.class)
+                .findAllByQuery(new QueryBean().addFilter(FilterBeans.eq("indexId", INDEX_ID)));
+
+        // (a) child 相对 x:extends base → LOADER_REF 边，resolved=true
+        assertTrue(all.stream().anyMatch(e ->
+                        endsWith(e, "fromPath", "child.xmeta")
+                                && endsWith(e, "toPath", "base.xmeta")
+                                && "LOADER_REF".equals(e.getEdgeType())
+                                && Boolean.TRUE.equals(e.getResolved())),
+                "应存在 child→base 的 LOADER_REF resolved 边，实际全部边: " + dumpEdges(all));
+
+        // (c)(d) 损坏模型：x:extends 指向不存在资源 → 加载失败 → self-edge resolved=false（诚实信封）
+        assertTrue(all.stream().anyMatch(e ->
+                        endsWith(e, "fromPath", "broken.xmeta")
+                                && endsWith(e, "toPath", "broken.xmeta")
+                                && Boolean.FALSE.equals(e.getResolved())
+                                && "load-failure".equals(e.getExtractorId())),
+                "应存在 broken 的 self-edge（resolved=false, extractorId=load-failure），实际: " + dumpEdges(all));
+
+        // 所有边 deltaLayer 属性非空（非 Delta 资源记 base）
+        assertTrue(all.stream().allMatch(e -> e.getDeltaLayer() != null && !e.getDeltaLayer().isEmpty()));
+
+        // 增量重建：变更 child → 其出边先删后重建，仍指向 base
+        String childPath = all.stream().filter(e -> endsWith(e, "fromPath", "child.xmeta"))
+                .findFirst().orElseThrow().getFromPath();
+        int rebuilt = resourceDependencyIndexService.rebuildEdgesForChangedPaths(INDEX_ID, List.of(childPath));
+        assertTrue(rebuilt > 0, "增量重建应重新产出 child 的出边");
+        assertTrue(daoProvider.daoFor(NopResourceDependency.class)
+                        .findAllByQuery(new QueryBean().addFilter(FilterBeans.eq("indexId", INDEX_ID)))
+                        .stream().anyMatch(e -> endsWith(e, "fromPath", "child.xmeta")
+                                && endsWith(e, "toPath", "base.xmeta") && Boolean.TRUE.equals(e.getResolved())),
+                "重建后 child→base 边应存在");
+    }
+
+    private String dumpEdges(List<NopResourceDependency> edges) {
+        return edges.stream()
+                .map(e -> e.getFromPath() + " -> " + e.getToPath()
+                        + " [" + e.getEdgeType() + "/" + e.getDeltaLayer() + "/resolved=" + e.getResolved() + "]")
+                .toList().toString();
+    }
+
+    @Test
+    public void testDeltaLayerExtraction() {
+        assertEquals(null, ResourceDependencyIndexService.extractDeltaLayer("/nop/test/resdep/base.beans.xml"));
+        assertEquals("L001", ResourceDependencyIndexService.extractDeltaLayer("/_delta/L001/nop/test/x.beans.xml"));
+        assertEquals("dev", ResourceDependencyIndexService.extractDeltaLayer("/_delta/dev/a/b.orm.xml"));
+    }
+
+    @Test
+    public void testLayerPriorityMapping() {
+        // L\d+ 层按数字升序在前，非 L 层按字典序其后，Base = 最大层序 + 1
+        Map<String, Integer> priorities = ResourceDependencyIndexService.buildLayerPriorities(
+                Set.of("L002", "L010", "L001", "dev"));
+        assertEquals(1, priorities.get("L001"));
+        assertEquals(2, priorities.get("L002"));
+        assertEquals(3, priorities.get("L010"));
+        assertEquals(4, priorities.get("dev"));
+        assertEquals(5, priorities.get("base"));
+
+        // 无 Delta 层时 Base 层序为 1
+        Map<String, Integer> onlyBase = ResourceDependencyIndexService.buildLayerPriorities(Set.of());
+        assertEquals(1, onlyBase.get("base"));
+    }
+
+    @Test
+    public void testModuleIdResolution() {
+        assertEquals("nop", ResourceDependencyIndexService.resolveModuleId("/nop/test/resdep/base.beans.xml"));
+        assertEquals(null, ResourceDependencyIndexService.resolveModuleId("/root.xml"));
+        assertEquals(null, ResourceDependencyIndexService.resolveModuleId("relative/path.xml"));
+    }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<meta x:schema="/nop/schema/xmeta.xdef" x:extends="base.xmeta" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- WI1 资源依赖索引测试夹具（物理目录遍历用）：x:extends 引用 VFS 中的 base.xmeta，
+         加载期依赖集应记录该 VFS 路径，聚合为 child→base 的 LOADER_REF 边 -->
+    <props>
+        <prop name="childField" displayName="Child Field" propId="2" type="String"/>
+    </props>
+</meta>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<meta x:schema="/nop/schema/xmeta.xdef" x:extends="missing-base.xmeta" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- WI1 资源依赖索引测试夹具（物理目录遍历用）：故意损坏——x:extends 指向不存在的资源，
+         加载必须失败，索引进而记 resolved=false 的 self-edge（诚实信封，不静默丢弃） -->
+    <props/>
+</meta>

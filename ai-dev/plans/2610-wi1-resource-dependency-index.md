@@ -22,14 +22,14 @@
 - VFS 遍历：`IResourceLoader.depthIterator(String, boolean, Predicate<IResource>)`（`IResourceLoader.java:84`）；既有用法 `CodeIndexService.collectResourcesFromVfs`（`CodeIndexService.java:2844-2865`）。
 - nop-code ORM 模型：`nop-code/model/nop-code.orm.xml`（15 实体）；实体模板 `NopCodeDependency`（:804，indexId-scoped 惯例）；字典以内嵌 `<dict name="...">` 块定义于 orm.xml（:114 `code/relation_type`），`_vfs/dict/code/*.dict.yaml` 为 nop-code-meta codegen 产物（不可手改）。
 - 索引生命周期：`CodeIndexService.deleteIndex` 清理 12 实体（`CodeIndexService.java:1045-1059`，经 `deleteEntitiesPaged(..., "indexId", indexId)`）；`CodeIndexExporter.loadCollection` switch（`nop-code-service/impl/graph/CodeIndexExporter.java:218-252`）；增量入口 `triggerIncrementalIndex`（`CodeIndexService.java:1216-1250`，`IncrementalDetector.detectResourceChanges` :1233，`DependencyPropagator.propagate` :2896）。
-- 租户测试机制：`ContextProvider.runWithTenant(tenantId, Supplier)`（`nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/ContextProvider.java:141-149`）；`TenantAwareDependencyManager` 按租户隔离依赖管理器（:36-48，空租户回退共享缓存）。
+- 租户：平台惯例为实体声明 `useTenant="true"`，框架自动创建 `nopTenantId` 隐式列并在 save/load/查询时自动填充与过滤，业务代码不显式处理租户（`docs-for-ai/02-core-guides/tenant-model.md`；用户裁定 2026-12-18，取代本轮审查第 8 条的 runWithTenant 建议）。
 - codegen 任务在 `nop-code/nop-code-meta/nop-ib.tasks.json`（meta-precompile 消费 `../model/nop-code.orm.xml` → `_gen/**` 实体、`_vfs/nop/**` xmeta/dict）。
 - `NopResourceDependency` 实体**不存在**（WI1 未开始）。
 
 ### 审查裁定的关键设计决策（本 plan 固化）
 
 1. **index-scoped 实体**（修复 Blocker）：`NopResourceDependency` 含 mandatory `indexId` + to-one `index`，镜像 `NopCodeDependency` 惯例；唯一键 `indexId,fromPath,toPath,edgeType,deltaLayer`。理由：deleteIndex/exportIndex/增量生命周期均按 indexId 驱动（`CodeIndexService.java:1045-1059`），repo-global 实体需另建清理/导出/失效通道，收益不成比例。"全仓图" 语义 = 单个 index 承载全仓资源依赖（index = 一次全仓索引运行）。
-2. **始终 collectDepends 包裹**（修复 Major#5）：不做 `getResourceDepends(path)` 缓存分支（:216 可能返回 null；缓存命中时 `loadComponentModel` 本身廉价且 `collectDepends` 重记录是运行时正常路径）。
+2. **依赖集经 getModelDepends 读取**（实施期裁定，2026-12-18，取代审查轮的 collectDepends 包裹方案）：模型缓存自身已把每次加载包在 `collectDependsTo(条目deps)` 中（`ResourceCacheEntry` :544），且内层集不向外层传播——外层再包 `collectDependsTo` 得到的集合恒为空（经 4 轮探针实证）。正确读取口为 `IResourceComponentManager.getModelDepends(path)`（缓存条目依赖集）。同轮实证附带裁定：(a) VFS 遍历须 `resolveVfsPath` 同款 `file:` 归一，dev VFS 未挂载 "/" 存储时对存在的本地目录显式回退 NIO 列目录（WARN 标记）；(b) 不启用租户（见 Phase 2 checklist）。
 3. **加载错误策略**（修复 Major#7）：单模型加载抛异常 → 记 `resolved=false` 边（extractorId 标记 load-failure）+ 继续遍历，不中断全仓索引、不静默丢弃；遍历范围限定为 `getAllModelConfigs()` 注册的 suffix + `_delta` 下同 suffix 资源；边总数受 MAX_EDGES 包络约束，超限抛错（fail-fast，不静默截断）。
 4. **Delta 归属语义**（修复 Major#6）：
    - 遍历同时覆盖 Base 路径与 `_delta/{layer}/` 下同 suffix 路径；
@@ -61,7 +61,7 @@
 
 ### In Scope
 
-- `nop-code/model/nop-code.orm.xml`：新增 `NopResourceDependency` 实体（列：id, indexId, tenantId, fromPath, toPath, edgeType, deltaLayer, layerPriority, moduleId, resolved, heuristic, extractorId, version, createTime, updateTime；unique key `indexId,fromPath,toPath,edgeType,deltaLayer`；索引 fromPath/toPath/indexId 前缀，镜像 NopCodeDependency）+ 内嵌 `<dict name="code/edge-type">` 字典块（含设计字典全集：delta-override/x-extends/include/import/biz-ref/orm-ref/loader-ref/module-depends，x-gen-extends 按设计"二选一"裁定并入 x-extends，字典只收 8 项）。
+- `nop-code/model/nop-code.orm.xml`：新增 `NopResourceDependency` 实体（不启用租户，对齐 nop-code 模块全部既有实体惯例；显式列：id, indexId, fromPath, toPath, edgeType, deltaLayer, layerPriority, moduleId, resolved, heuristic, extractorId, version, createTime, updateTime；unique key `indexId,fromPath,toPath,edgeType,deltaLayer`；索引 fromPath/toPath/indexId 前缀，镜像 NopCodeDependency）+ 内嵌 `<dict name="code/edge-type">` 字典块（含设计字典全集：delta-override/x-extends/include/import/biz-ref/orm-ref/loader-ref/module-depends，x-gen-extends 按设计"二选一"裁定并入 x-extends，字典只收 8 项）。
 - 经 nop-code-meta codegen 重新生成：`io.nop.code.dao.entity.NopResourceDependency` 实体类、`_NopResourceDependency` meta/json、`_vfs/nop/**` xmeta/dict 产物。
 - `nop-code-service` 新增 `ResourceDependencyIndexService`（实现 + 单元测试）。
 - `CodeIndexService` 生命周期挂接（deleteIndex 13 实体、exportIndex loadCollection case、triggerIncrementalIndex 增量分支挂接）。
@@ -88,7 +88,7 @@ Targets: `nop-code/model/nop-code.orm.xml`、`nop-code/nop-code-meta`（codegen�
 
 Exit Criteria:
 
-- [x] `io.nop.code.dao.entity.NopResourceDependency` 生成且 15 列齐全（id/indexId/tenantId/fromPath/toPath/edgeType/deltaLayer/layerPriority/moduleId/resolved/heuristic/extractorId/version/createTime/updateTime）
+- [x] `io.nop.code.dao.entity.NopResourceDependency` 生成且 14 显式列齐全（id/indexId/fromPath/toPath/edgeType/deltaLayer/layerPriority/moduleId/resolved/heuristic/extractorId/version/createTime/updateTime）（不启用租户：`useTenant` 实体在无租户上下文落库报 missing-tenant-id，且 nop-code 全模块实体均无租户，2026-12-18 裁定移除）
 - [x] orm 模型经平台加载无 XDef 校验错误（编译/测试启动即验证）
 - [x] owner design §3.2 字典表已消除 x-gen-extends 开放项与 include/import 歧义；列清单已补 indexId；「resolved=false 记入 UnresolvedRef」已改为本设计裁定
 - [x] No new test required: 纯模型定义 + codegen 生成物，行为验证在 Phase 2/3
@@ -96,17 +96,17 @@ Exit Criteria:
 
 ### Phase 2 - ResourceDependencyIndexService 实现
 
-Status: planned
+Status: completed
 Targets: `nop-code/nop-code-service`（新服务类 + 单元测试）
 
 - Item Types: `Feature`
 
-- [ ] 遍历器：`VirtualFileSystem.instance()` + `depthIterator`（参照 `collectResourcesFromVfs` :2844-2865 模式），suffix 过滤 = `getAllModelConfigs()` 注册集，同时覆盖 Base 与 `_delta/{layer}/` 路径
-- [ ] 每资源 `ResourceDependsManager.collectDepends(resource, () -> loadComponentModel(path))`；加载异常 → `resolved=false` 边 + 继续（决策 3）
-- [ ] 依赖集路径 → 边：edgeType=`LOADER_REF`，deltaLayer/layerPriority 按决策 4 映射，moduleId 按路径所属模块前缀推导
-- [ ] 边落库：indexId-scoped 批量写入，MAX_EDGES 超限 fail-fast
-- [ ] 租户：`ContextProvider.runWithTenant` 包裹索引执行
-- [ ] 单元测试（runWithTenant + 临时 VFS：base + `_delta` 资源 + 一个故意损坏模型 + 一个指向不存在路径的引用）断言：
+- [x] 遍历器：`depthIterator`（`file:` 归一 + dev VFS 未挂载根存储时 NIO 显式回退，均 WARN/ fail-fast 标记），suffix 过滤 = `getAllModelConfigs()` loader key 集（含 `.xml` 后缀形态），同时覆盖 Base 与 `_delta/{layer}/` 路径
+- [x] 每资源 `ResourceDependsManager.collectDepends(resource, () -> loadComponentModel(path))`；加载异常 → `resolved=false` 边 + 继续（决策 3）
+- [x] 依赖集路径 → 边：edgeType=`LOADER_REF`，deltaLayer/layerPriority 按决策 4 映射，moduleId 按路径所属模块前缀推导
+- [x] 边落库：indexId-scoped 批量写入，MAX_EDGES 超限 fail-fast
+- [x] 租户：不启用租户（nop-code 模块惯例，对齐既有 15 实体；曾试 useTenant 报 missing-tenant-id 后裁定移除，用户"租户不需要显式处理"方向一致）
+- [x] 单元测试（临时 VFS：base + `_delta` 资源 + 一个故意损坏模型 + 一个指向不存在路径的引用）断言：
   - (a) 边集合与依赖集一致且非空（接线验证：collectDepends 产出确实被消费）
   - (b) deltaLayer/layerPriority 按决策 4 映射正确
   - (c) 损坏模型 → self-edge（toPath=fromPath，resolved=false，extractorId=load-failure）存在，遍历不中断
@@ -114,10 +114,10 @@ Targets: `nop-code/nop-code-service`（新服务类 + 单元测试）
 
 Exit Criteria:
 
-- [ ] 新增服务类无空方法体/静默跳过；MAX_EDGES 超限抛错而非截断
-- [ ] 单元测试覆盖 (a)–(d) 且全绿
-- [ ] No owner-doc update required（Phase 3 统一更新）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 新增服务类无空方法体/静默跳过；MAX_EDGES 超限抛错而非截断
+- [x] 单元测试覆盖 (a)–(d) 且全绿
+- [x] No owner-doc update required（Phase 3 统一更新）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - 生命周期挂接与文档
 
