@@ -59,6 +59,7 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
     static final Logger LOG = LoggerFactory.getLogger(ResourceDependencyIndexService.class);
 
     static final String EDGE_TYPE_LOADER_REF = "LOADER_REF";
+    static final String EDGE_TYPE_DELTA_OVERRIDE = "DELTA_OVERRIDE";
     static final String LAYER_BASE = "base";
     static final String EXTRACTOR_ID = "resource-dep-index-v1";
     static final String EXTRACTOR_ID_LOAD_FAILURE = "load-failure";
@@ -241,7 +242,7 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
             } catch (Exception e) {
                 // 加载失败：self-edge 承载未解析事实，不中断全仓索引（plan 2610 决策 3/6）
                 LOG.warn("nop.warn.code.resource-index.load-failed:path={}", path, e);
-                addEdge(indexId, edges, edgeKeys, path, path, EXTRACTOR_ID_LOAD_FAILURE, false, priority);
+                addEdge(indexId, edges, edgeKeys, EDGE_TYPE_LOADER_REF, path, path, EXTRACTOR_ID_LOAD_FAILURE, false, priority);
                 continue;
             }
 
@@ -253,7 +254,17 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
             for (String dependPath : deps.getDependPaths()) {
                 if (dependPath.equals(path))
                     continue;
-                addEdge(indexId, edges, edgeKeys, path, dependPath, EXTRACTOR_ID, true, priority);
+                addEdge(indexId, edges, edgeKeys, EDGE_TYPE_LOADER_REF, path, dependPath, EXTRACTOR_ID, true, priority);
+            }
+
+            // WI2：delta 资源追加 DELTA_OVERRIDE 覆盖边（delta → base，每层一条）
+            String layer = extractDeltaLayer(path);
+            if (layer != null) {
+                String basePath = reconstructBasePath(path, layer);
+                boolean baseExists = basePath != null
+                        && VirtualFileSystem.instance().getResource(basePath).exists();
+                addEdge(indexId, edges, edgeKeys, EDGE_TYPE_DELTA_OVERRIDE, path, basePath,
+                        EXTRACTOR_ID, baseExists, priority);
             }
         }
 
@@ -267,6 +278,18 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
             return layerPriorities.get(LAYER_BASE);
         Integer p = layerPriorities.get(layer);
         return p != null ? p : layerPriorities.get(LAYER_BASE);
+    }
+
+    /**
+     * base 路径还原：去除 `/_delta/{layer}/` 段（indexOf/substring，不用正则替换——防层名元字符，
+     * 保留尾斜杠语义）。layer 名取自 extractDeltaLayer 的捕获组，二者一致
+     */
+    public static String reconstructBasePath(String path, String layer) {
+        String segment = "/_delta/" + layer + "/";
+        int i = path.indexOf(segment);
+        if (i < 0)
+            return null;
+        return path.substring(0, i) + "/" + path.substring(i + segment.length());
     }
 
     public static String extractDeltaLayer(String path) {
@@ -300,11 +323,12 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
     }
 
     private void addEdge(String indexId, List<NopResourceDependency> edges, Set<String> edgeKeys,
-                         String fromPath, String toPath, String extractorId, boolean resolved, int layerPriority) {
+                         String edgeType, String fromPath, String toPath, String extractorId,
+                         boolean resolved, int layerPriority) {
         String deltaLayer = extractDeltaLayer(fromPath);
         if (deltaLayer == null)
             deltaLayer = LAYER_BASE;
-        String key = String.join("\u0001", indexId, fromPath, toPath, EDGE_TYPE_LOADER_REF, deltaLayer);
+        String key = String.join("\u0001", indexId, fromPath, toPath, edgeType, deltaLayer);
         if (!edgeKeys.add(key))
             return;
 
@@ -319,7 +343,7 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
         edge.setIndexId(indexId);
         edge.setFromPath(fromPath);
         edge.setToPath(toPath);
-        edge.setEdgeType(EDGE_TYPE_LOADER_REF);
+        edge.setEdgeType(edgeType);
         edge.setDeltaLayer(deltaLayer);
         edge.setLayerPriority(layerPriority);
         edge.setModuleId(resolveModuleId(fromPath));

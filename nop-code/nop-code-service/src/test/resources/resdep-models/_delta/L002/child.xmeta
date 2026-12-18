@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<meta x:schema="/nop/schema/xmeta.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- WI2 测试夹具：独立加载的 delta 覆盖资源（L002 多层覆盖场景） -->
+    <props>
+        <prop name="deltaL002Field" displayName="Delta L002 Field" propId="1" type="String"/>
+    </props>
+</meta>

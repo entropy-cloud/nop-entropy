@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<meta x:schema="/nop/schema/xmeta.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- WI2 测试夹具：孤儿 delta 资源（无对应 base 的 `_delta/L001/orphan.xmeta`），
+         应产 DELTA_OVERRIDE 边且 resolved=false（诚实信封） -->
+    <props>
+        <prop name="orphanField" displayName="Orphan Field" propId="1" type="String"/>
+    </props>
+</meta>

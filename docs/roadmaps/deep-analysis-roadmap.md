@@ -30,7 +30,7 @@
 ### M1 — 资源级依赖索引底座（最大缺口）
 
 - [x] WI1 资源依赖索引服务：遍历 VFS 加载全部 XDSL 模型，以 `ResourceDependsManager.collectDepends` 包裹加载、聚合依赖集为全仓静态资源依赖图，落库新实体 `NopResourceDependency`（from-path / to-path / edge-type / delta-layer）（Owner: `nop-code/design/deep-nop-analysis-design.md`；deps: 无）
-- [ ] WI2 Delta 覆盖关系建模：`_delta/{layer}` + `x:extends="super"` 覆盖链入图，支持"哪个 Delta 层覆盖哪个 Base 模型"查询（deps: WI1）
+- [x] WI2 Delta 覆盖关系建模：`_delta/{layer}` + `x:extends="super"` 覆盖链入图，支持"哪个 Delta 层覆盖哪个 Base 模型"查询（deps: WI1）
 - [ ] WI3 GraphQL 查询面扩展：资源依赖图暴露 `getResourceDeps/getReverseResourceDeps/getDeltaOverrides`（deps: WI1）
 
 ### M2 — nop 框架语义层适配器

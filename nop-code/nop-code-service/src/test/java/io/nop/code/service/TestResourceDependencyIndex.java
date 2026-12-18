@@ -224,4 +224,56 @@ public class TestResourceDependencyIndex extends JunitAutoTestCase {
                 endsWith(e, "fromPath", "base.xmeta") && Boolean.FALSE.equals(e.getResolved())),
                 "base 正常加载不应有 resolved=false 残留");
     }
+
+    @Test
+    public void testDeltaOverrideEdges() {
+        ensureIndexEntity();
+        int edgeCount = resourceDependencyIndexService.indexResourceDependencies(INDEX_ID, fixtureDir());
+        assertTrue(edgeCount > 0);
+
+        List<NopResourceDependency> all = daoProvider.daoFor(NopResourceDependency.class)
+                .findAllByQuery(new QueryBean().addFilter(FilterBeans.eq("indexId", INDEX_ID)));
+        String dump = dumpEdges(all);
+
+        // (a) L001/L002 各一条 delta child → base child 边，layerPriority 按层序（L001=1, L002=2）
+        for (String layer : new String[]{"L001", "L002"}) {
+            final String ly = layer;
+            assertTrue(all.stream().anyMatch(e ->
+                            "DELTA_OVERRIDE".equals(e.getEdgeType())
+                                    && endsWith(e, "fromPath", "_delta/" + ly + "/child.xmeta")
+                                    && endsWith(e, "toPath", "/resdep-models/child.xmeta")
+                                    && ly.equals(e.getDeltaLayer())
+                                    && Boolean.TRUE.equals(e.getResolved())),
+                    "应存在 " + ly + " 的 delta child→base 覆盖边，实际: " + dump);
+        }
+        assertTrue(all.stream().anyMatch(e ->
+                        "DELTA_OVERRIDE".equals(e.getEdgeType())
+                                && endsWith(e, "fromPath", "_delta/L001/child.xmeta")
+                                && Integer.valueOf(1).equals(e.getLayerPriority())));
+        assertTrue(all.stream().anyMatch(e ->
+                        "DELTA_OVERRIDE".equals(e.getEdgeType())
+                                && endsWith(e, "fromPath", "_delta/L002/child.xmeta")
+                                && Integer.valueOf(2).equals(e.getLayerPriority())));
+
+        // (b) 孤儿 delta（base 不存在）→ DELTA_OVERRIDE resolved=false（诚实信封，不静默丢弃）
+        assertTrue(all.stream().anyMatch(e ->
+                        "DELTA_OVERRIDE".equals(e.getEdgeType())
+                                && endsWith(e, "fromPath", "_delta/L001/orphan.xmeta")
+                                && Boolean.FALSE.equals(e.getResolved())),
+                "孤儿 delta 应记 resolved=false 的 DELTA_OVERRIDE 边，实际: " + dump);
+
+        // (c) L001/L002 两条覆盖边并存（fromPath 天然不同，唯一键不冲突）
+        assertEquals(2, all.stream().filter(e ->
+                "DELTA_OVERRIDE".equals(e.getEdgeType())
+                        && endsWith(e, "fromPath", "child.xmeta")
+                        && endsWith(e, "toPath", "/resdep-models/child.xmeta")).count(),
+                "L001/L002 两条覆盖边应并存");
+
+        // (d) 既有 LOADER_REF 断言零回退：child.xmeta 的 LOADER_REF 边仍在
+        assertTrue(all.stream().anyMatch(e ->
+                "LOADER_REF".equals(e.getEdgeType())
+                        && endsWith(e, "fromPath", "/resdep-models/child.xmeta")
+                        && endsWith(e, "toPath", "base.xmeta")),
+                "泛化 addEdge 后 LOADER_REF 边不受影响，实际: " + dump);
+    }
 }
