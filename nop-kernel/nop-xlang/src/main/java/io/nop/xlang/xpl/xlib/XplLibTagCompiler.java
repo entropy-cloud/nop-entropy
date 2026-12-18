@@ -748,9 +748,10 @@ public class XplLibTagCompiler implements IXplLibTagCompiler {
          * 等待图）做环检测，检测竞态漏检窗由有界等待兜底（CFG_COMPONENT_RESOURCE_LOAD_WAIT_TIMEOUT，
          * ≤0=不设上界）；环命中/超时抛类型化错误（CoreErrors，机制单点），无永久悬挂路径。
          * <p>
-         * 编译期重入（同线程）：与既有语义一致立即返回（compiled 已置位）——自递归标签（Nested 型，
-         * 嵌套调用点经 CallExpression 引用本函数）是合法编译形态，重入返回后由运行期 compiledFn
-         * 就绪状态决定 invoke 行为（未就绪时 ERR_XPL_TAG_FUNC_IS_COMPILING 契约保持）。
+         * 编译期重入（同线程）：由 compilingThread 判定并立即返回（`compiled` 只在编译完成后置位，
+         * 不再表示「已开始」）——自递归标签（Nested 型，嵌套调用点经 CallExpression 引用本函数）
+         * 是合法编译形态，重入返回后由运行期 compiledFn 就绪状态决定 invoke 行为
+         * （未就绪时 ERR_XPL_TAG_FUNC_IS_COMPILING 契约保持）。
          */
         public void compile() {
             boolean owner = false;
@@ -772,7 +773,6 @@ public class XplLibTagCompiler implements IXplLibTagCompiler {
                     return;
                 }
 
-                compiled = true;
                 compiling = true;
                 compilingThread = Thread.currentThread();
                 owner = true;
@@ -800,8 +800,8 @@ public class XplLibTagCompiler implements IXplLibTagCompiler {
                     });
                 } catch (Exception e) {
                     // 内层 catch 已设置 compileException 时原样重抛；否则是依赖收集机制自身失败。
-                    // 不记录的话 compiled=true 且产物为 null，后续 compile() 静默返回、
-                    // invoke() 永远抛 ERR_XPL_TAG_FUNC_IS_COMPILING，进入不可恢复状态
+                    // 必须记录为 compileException：否则 compiled 保持 false（compiledFn 为 null），
+                    // 后续调用会反复重试同一失败；记录后按异常契约快速失败。
                     if (compileException == null) {
                         compileException = NopException.adapt(e);
                         throw compileException;
@@ -814,6 +814,12 @@ public class XplLibTagCompiler implements IXplLibTagCompiler {
                 synchronized (this) {
                     compiling = false;
                     compilingThread = null;
+                    // `compiled` means "compilation finished", not "started": a
+                    // reentrant same-thread call must not leave a permanently
+                    // poisoned state (compiled=true, compiledFn=null).
+                    if (compiledFn != null || compileException != null) {
+                        compiled = true;
+                    }
                     notifyAll();
                 }
             }

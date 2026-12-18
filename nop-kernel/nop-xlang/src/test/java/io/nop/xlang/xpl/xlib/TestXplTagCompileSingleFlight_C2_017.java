@@ -7,15 +7,19 @@
  */
 package io.nop.xlang.xpl.xlib;
 
+import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.util.SourceLocation;
 import io.nop.core.context.IEvalContext;
 import io.nop.core.context.ServiceContextImpl;
 import io.nop.core.initialize.CoreInitialization;
+import io.nop.core.lang.eval.IEvalFunction;
 import io.nop.core.reflect.IFunctionModel;
+import io.nop.core.reflect.impl.FunctionModel;
 import io.nop.core.unittest.BaseTestCase;
 import io.nop.xlang.api.ExprEvalAction;
 import io.nop.xlang.api.XLang;
 import io.nop.xlang.api.XLangCompileTool;
+import io.nop.xlang.ast.ArrowFunctionExpression;
 import io.nop.xlang.ast.XLangOutputMode;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -31,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 2.1-C2-017 回归（plan 2504 Phase 2，与 C2-001 同变更集）：LazyCompiledFunction compile 单飞化。
@@ -127,6 +132,89 @@ public class TestXplTagCompileSingleFlight_C2_017 extends BaseTestCase {
         // 编译产物可再取（编译完成后 compile() 幂等返回）
         IFunctionModel again = compiler.getFunctionModel(XLangOutputMode.text);
         assertSame(model, again);
+    }
+
+    /**
+     * 跨线程重入：A 线程正在编译（compileFunction 阻塞），B 线程此时调用
+     * getCompiledFn()。旧语义在编译入口就置 compiled=true，B 直接返回 null；
+     * 修复后 compiled 只在完成后置位，B 进入跨线程等待并获得已编译函数。
+     */
+    @Test
+    public void testCrossThreadReentrantCompileReturnsFunction_C2_017() throws Exception {
+        XplLibTagCompiler compiler = compilerFor("/test/my.xlib", "Nested");
+        XplTagLib lib = (XplTagLib) XplLibHelper.loadLib("/test/my.xlib");
+        XplTag tag = (XplTag) lib.getTag("Nested");
+
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        XLangCompileTool plainTool = XLang.newCompileTool();
+        plainTool.getScope().setCurrentLib(lib);
+        plainTool.getScope().setCurrentTag(tag);
+        plainTool.outputMode(XLangOutputMode.text);
+        XLangCompileTool slowTool = new XLangCompileTool(plainTool.getScope()) {
+            @Override
+            public IEvalFunction compileFunction(ArrowFunctionExpression lambda) {
+                entered.countDown();
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw NopException.adapt(e);
+                }
+                return (thisObj, args, scope) -> "ok";
+            }
+        };
+
+        XplLibTagCompiler.CompiledTag compiledTag = new XplLibTagCompiler.CompiledTag();
+        compiledTag.functionModel = new FunctionModel();
+
+        XplLibTagCompiler.LazyCompiledFunction lazy =
+                compiler.new LazyCompiledFunction(slowTool, compiledTag, null);
+
+        AtomicReference<IEvalFunction> ownerResult = new AtomicReference<>();
+        AtomicReference<Throwable> ownerError = new AtomicReference<>();
+        Thread owner = new Thread(() -> {
+            try {
+                ownerResult.set(lazy.getCompiledFn());
+            } catch (Throwable e) {
+                ownerError.set(e);
+            }
+        }, "c2-017-reentrant-owner");
+        owner.setDaemon(true);
+        owner.start();
+        assertTrue(entered.await(5, TimeUnit.SECONDS), "owner thread should enter compileFunction: " + ownerError.get());
+
+        AtomicReference<IEvalFunction> waiterResult = new AtomicReference<>();
+        AtomicReference<Throwable> waiterError = new AtomicReference<>();
+        Thread waiter = new Thread(() -> {
+            try {
+                waiterResult.set(lazy.getCompiledFn());
+            } catch (Throwable e) {
+                waiterError.set(e);
+            }
+        }, "c2-017-reentrant-waiter");
+        waiter.setDaemon(true);
+        waiter.start();
+
+        // Prove the waiter is actually parked in awaitCompiledByOther before
+        // releasing the owner. Without the fix the waiter returns immediately
+        // (null) and this state assertion fails by construction.
+        long deadline = System.currentTimeMillis() + 5_000;
+        Thread.State state = waiter.getState();
+        while ((state == Thread.State.NEW || state == Thread.State.RUNNABLE || state == Thread.State.BLOCKED)
+                && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+            state = waiter.getState();
+        }
+        assertTrue(state == Thread.State.WAITING || state == Thread.State.TIMED_WAITING,
+                "waiter should block in awaitCompiledByOther, state=" + state + ", error=" + waiterError.get());
+
+        release.countDown();
+        owner.join(10_000);
+        waiter.join(10_000);
+
+        assertNotNull(ownerResult.get(), "owner obtains the compiled function");
+        assertNotNull(waiterResult.get(), "waiter must wait for the in-flight compile instead of returning null: " + waiterError.get());
     }
 
     /**
