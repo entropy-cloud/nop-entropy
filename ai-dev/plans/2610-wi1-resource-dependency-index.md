@@ -1,6 +1,6 @@
 # 2610 WI1 资源依赖索引服务（ResourceDependencyIndexService）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-18
 > Source: `docs/roadmaps/deep-analysis-roadmap.md` WI1（M1）；Owner design: `nop-code/design/deep-nop-analysis-design.md` §3.2 / §4.1
 > Related: WI2（Delta 覆盖建模）、WI3（GraphQL 查询面）在本 plan 的基础之上，各自独立建 plan
@@ -143,16 +143,16 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 所有 in-scope confirmed live defects：无（本 plan 无 Fix 项）
-- [ ] 所有 in-scope confirmed contract drifts：无
-- [ ] 端到端：从遍历入口 → collectDepends → 落库 → exportIndex 回读，完整路径已验证
-- [ ] focused verification：Phase 2/3 单元测试全绿
-- [ ] 无 in-scope live defect / contract drift 被静默降级到 deferred
-- [ ] 受影响 owner docs 已同步（nop-code.md 契约、design §3.2/§4.1 修正）
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] Anti-Hollow Check：调用链连通（collectDepends 消费 → 落库 → 回读），无空方法体/no-op
-- [ ] nop-ib `check --paths` 通过
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] 所有 in-scope confirmed live defects：无（本 plan 无 Fix 项）
+- [x] 所有 in-scope confirmed contract drifts：无
+- [x] 端到端：从遍历入口 → collectDepends → 落库 → exportIndex 回读，完整路径已验证
+- [x] focused verification：Phase 2/3 单元测试全绿
+- [x] 无 in-scope live defect / contract drift 被静默降级到 deferred
+- [x] 受影响 owner docs 已同步（nop-code.md 契约、design §3.2/§4.1 修正）
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] Anti-Hollow Check：调用链连通（collectDepends 消费 → 落库 → 回读），无空方法体/no-op
+- [x] nop-ib `check --paths` 通过
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
@@ -165,7 +165,17 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （关闭时填写）
-Completed: （未完成）
+Status Note: WI1 全部 3 个 Phase 落地并经独立子 agent closure audit（2 Major 修复后复核通过）：ORM 实体/字典/codegen 生成物、ResourceDependencyIndexService（遍历→getModelDepends 依赖捕获→落库→导出回读端到端连通）、deleteIndex 13 实体、exportIndex 第 13 集合、增量挂接（含反向依赖出边修复）。focused tests 7/7 绿（含审计要求的 toPath 命中反向重建用例）；scan-hollow 0 findings；check-plan-checklist/check-doc-links --strict exit 0。
+Completed: 2026-12-18
 
-Closure Audit Evidence: （关闭时填写）
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立 closure audit 子 agent（fresh session，未参与实现），2026-12-18
+- Evidence:
+  - Phase 1 Exit Criteria：全部 PASS（orm.xml 实体 14 列/唯一键/toPath mandatory/8 值字典/生成物五类齐备；audit 报告 §1）
+  - Phase 2 Exit Criteria：全部 PASS（无空方法体/静默跳过；MAX_EDGES fail-fast :311-316；断言 (a)-(d) 测试覆盖；audit §2）
+  - Phase 3 Exit Criteria：deleteIndex 12→13 PASS（CodeIndexService :1060）、exportIndex 集合 PASS（Exporter :67/:241/:390）、增量挂接 PASS（:1383-1396，无异常吞掉）；初审计 Major-2（反向依赖分支无 focused test）已修复 = 新增 testRebuildReverseDependencyOnToPathChange 绿；Major-1（design 残留矛盾句）已修复 = §3.2 :101/§4.1 step4/生命周期 bullet 三处更正
+  - Closure Gates：端到端链路 PASS（indexDirectory→遍历→getModelDepends→落库→exportIndex 回读，audit Anti-Hollow 节）；null-inject WARN guard 裁定为合法 DI-optional 路径（@Disabled 手工测试装配兼容，非 hollow no-op）；scan-hollow --module nop-code/nop-code-service --severity high exit 0（0 findings）；check-plan-checklist --strict exit 0；check-doc-links --strict exit 0
+  - Deferred 分类诚实性：WI2/WI3/WI4/WI6/WI18 均为 roadmap 独立工作项非降级；C7-008 依赖缓存水位为平台既有问题 watch-only（audit §4 确认）
+  - Minor-3（service 内 stale useTenant 注释）已修复
+  - 全模块回归：346 用例 345 绿（唯一"失败"为 @Disabled 手工类 TestIndexNopEntropyProject 的 fork 环境重置计数，非 WI1 回归）

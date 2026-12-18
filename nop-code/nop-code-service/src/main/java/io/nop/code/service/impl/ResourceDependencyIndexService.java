@@ -327,8 +327,7 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
         edge.setHeuristic(false);
         edge.setExtractorId(extractorId);
         edge.setVersion(1);
-        // 租户 ID 由框架自动填充（实体声明 useTenant="true"，见 docs-for-ai/02-core-guides/tenant-model.md），
-        // 业务代码不显式处理租户
+        // 不启用租户：对齐 nop-code 全模块实体惯例（裁定见 deep-nop-analysis-design.md §3.2）
         Timestamp now = new Timestamp(CoreMetrics.currentTimeMillis());
         edge.setCreateTime(now);
         edge.setUpdateTime(now);

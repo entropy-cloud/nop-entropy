@@ -198,4 +198,30 @@ public class TestResourceDependencyIndex extends JunitAutoTestCase {
                         && "LOADER_REF".equals(r.get("edgeType"))),
                 "导出行应含 child→base 边，实际: " + rows);
     }
+
+    @Test
+    public void testRebuildReverseDependencyOnToPathChange() {
+        ensureIndexEntity();
+        resourceDependencyIndexService.indexResourceDependencies(INDEX_ID, fixtureDir());
+
+        IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+        // child→base 的边住在 child 的行上：变更 base（toPath 命中）必须触发 child 出边的删除+重建
+        List<NopResourceDependency> all = dao.findAllByQuery(new QueryBean().addFilter(FilterBeans.eq("indexId", INDEX_ID)));
+        String basePath = all.stream().filter(e -> endsWith(e, "fromPath", "base.xmeta"))
+                .findFirst().orElseThrow().getFromPath();
+
+        int rebuilt = resourceDependencyIndexService.rebuildEdgesForChangedPaths(INDEX_ID, List.of(basePath));
+        assertTrue(rebuilt > 0, "以变更路径为 toPath 的旧边所在 fromPath 资源应被重收集重建");
+
+        List<NopResourceDependency> after = dao.findAllByQuery(new QueryBean().addFilter(FilterBeans.eq("indexId", INDEX_ID)));
+        assertTrue(after.stream().anyMatch(e ->
+                        endsWith(e, "fromPath", "child.xmeta")
+                                && endsWith(e, "toPath", "base.xmeta")
+                                && Boolean.TRUE.equals(e.getResolved())),
+                "child→base 边应在 base 变更后被重建（反向依赖修复，不只断言 base 自身行）");
+        // base 自身加载失败的旧 self-edge 不应残留（base 加载正常时）
+        assertTrue(after.stream().noneMatch(e ->
+                endsWith(e, "fromPath", "base.xmeta") && Boolean.FALSE.equals(e.getResolved())),
+                "base 正常加载不应有 resolved=false 残留");
+    }
 }

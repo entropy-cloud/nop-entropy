@@ -82,7 +82,7 @@ NopResourceDependency
 - **层归属推导规则**：加载产物是合并后模型，`ResourceComponentManager` 不暴露参与合并的层；归属由 `_delta/{layer}/` 路径前缀（DeltaResourceStore）+ 资源 `x:extends` 属性推导，见 §4.1。
 - **加载失败边**：单模型加载抛异常时记 self-edge（toPath = fromPath 自身，resolved=false，extractorId=load-failure），遍历不中断。
 - **未解析归属（WI1 范围裁定）**：`resolved=false` 的事实记入本实体行本身，不写 `NopCodeUnresolvedRef`（§3.3 的 UnresolvedRef 规则针对符号级引用，资源级边不适用）。
-- **生命周期契约集成**（对齐 `docs-for-ai/03-modules/nop-code.md` 既有契约）：`deleteIndex` 的 12 实体清理清单加入本实体；`exportIndex` 集合白名单加入对应导出；边数上限采用 fail-fast 抛错（有意偏离既有提取器 WARN+截断惯例——静默截断会使"全仓图"失真）；增量失效由 `DependencyPropagator` 路径驱动回填，变更路径为 toPath 时须重建被删边 fromPath 资源的出边（反向依赖修复）。
+- **生命周期契约集成**（对齐 `docs-for-ai/03-modules/nop-code.md` 既有契约）：`deleteIndex` 的 12 实体清理清单加入本实体；`exportIndex` 集合白名单加入对应导出；边数上限采用 fail-fast 抛错（有意偏离既有提取器 WARN+截断惯例——静默截断会使"全仓图"失真）；增量失效挂接 `triggerIncrementalIndex`（指纹保存后 `rebuildEdgesForChangedPaths`），变更路径为 toPath 时须重建被删边 fromPath 资源的出边（反向依赖修复）；失败随事务回滚。
 
 edgeType 字典（新增 `code/edge-type` 字典，orm.xml 内嵌 `<dict>` 块定义、经 nop-code-meta codegen 产出 yaml；字典 code 用 UPPER_SNAKE，如 `LOADER_REF`）：
 
@@ -98,7 +98,6 @@ edgeType 字典（新增 `code/edge-type` 字典，orm.xml 内嵌 `<dict>` 块�
 | `module-depends` | app.module.yaml dependsOn | ModuleManager |
 | `x-gen-extends` | ~~开放项~~ 已裁定：并入 `x-extends`（编译期继承链与运行期差量继承统一记 `X_EXTENDS`） | XDSL 解析 |
 
-`resolved=false` 的边记入 `UnresolvedRef`，作为诚实信封的一部分。
 
 ### 3.3 与现有实体关系
 
@@ -125,7 +124,7 @@ for each resource:
      biz-ref 等边类型由各提取器（§4.2/§4.3）自行解析补齐。
   3. Delta 层归属：由 `_delta/{layer}/` 路径前缀 + `x:extends` 属性推导
      （合并产物不含层信息），生成 delta-override 边（每层一条 + layerPriority）。
-  4. 写入 ORM（tenant 上下文内逐租户建边）；未解析引用 → UnresolvedRef。
+  4. 写入 ORM；加载失败 → self-edge（resolved=false，诚实信封，不写 UnresolvedRef——见 §3.2 归属裁定）。
 增量: FileFingerprint 复用；依赖集版本号驱动失效（现有 IResourceChangeChecker 语义）
 ```
 
