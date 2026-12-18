@@ -17,9 +17,19 @@
 
     <bean id="io.nop.code.core.adapter.LanguageAdapterRegistry"
           class="io.nop.code.core.adapter.LanguageAdapterRegistry" ioc:default="true"/>
+    <bean id="io.nop.code.core.adapter.ModelAdapterRegistry"
+          class="io.nop.code.core.adapter.ModelAdapterRegistry" ioc:default="true"/>
+    <bean id="io.nop.code.service.adapter.XMetaModelAdapter"
+          class="io.nop.code.service.adapter.XMetaModelAdapter"/>
+    <bean id="io.nop.code.service.adapter.XBizModelAdapter"
+          class="io.nop.code.service.adapter.XBizModelAdapter"/>
+    <bean id="io.nop.code.service.adapter.OrmModelAdapter"
+          class="io.nop.code.service.adapter.OrmModelAdapter"/>
 
     <bean id="io.nop.code.service.impl.CodeIndexService" ioc:default="true"
           class="io.nop.code.service.impl.CodeIndexService"/>
+    <!-- WI3 资源依赖图查询面（纯查询 BizModel 无 xbiz；_service.beans.xml 为 codegen 产物不可手放） -->
+    <bean id="io.nop.code.service.graph.NopCodeResourceGraphBizModel" ioc:type="@bean:id" ioc:default="true"/>
     <bean id="io.nop.code.service.impl.ResourceDependencyIndexService" ioc:default="true"
           class="io.nop.code.service.impl.ResourceDependencyIndexService"/>
 

@@ -40,6 +40,15 @@
             <option code="TYPE_PARAMETER" label="类型参数" value="97"/>
             <option code="IMPORT" label="导入" value="98"/>
             <option code="ROUTE" label="路由" value="100"/>
+            <option code="RESOURCE" label="资源" value="101"/>
+            <option code="XDSL_VIEW" label="页面模型" value="102"/>
+            <option code="XDSL_BIZ" label="业务模型" value="103"/>
+            <option code="XDSL_META" label="实体元模型" value="104"/>
+            <option code="ORM_ENTITY" label="ORM实体" value="105"/>
+            <option code="ORM_FIELD" label="ORM字段" value="106"/>
+            <option code="FLUX_PAGE" label="Flux页面" value="107"/>
+            <option code="XLIB_TAG" label="标签库标签" value="108"/>
+            <option code="BIZ_METHOD" label="业务方法" value="109"/>
         </dict>
         <dict label="访问修饰符" name="code/access_modifier" valueType="string">
             <description>符号的访问级别</description>

@@ -21,7 +21,17 @@ public enum CodeSymbolKind {
     LOCAL_VARIABLE(96, "局部变量"),
     TYPE_PARAMETER(97, "类型参数"),
     IMPORT(98, "导入"),
-    ROUTE(100, "路由");
+    ROUTE(100, "路由"),
+    // WI4（roadmap deep-analysis）：平台模型符号（设计 §3.1，kind 以 name() 持久化）
+    RESOURCE(101, "资源"),
+    XDSL_VIEW(102, "页面模型"),
+    XDSL_BIZ(103, "业务模型"),
+    XDSL_META(104, "实体元模型"),
+    ORM_ENTITY(105, "ORM实体"),
+    ORM_FIELD(106, "ORM字段"),
+    FLUX_PAGE(107, "Flux页面"),
+    XLIB_TAG(108, "标签库标签"),
+    BIZ_METHOD(109, "业务方法");
 
     private final int value;
     private final String label;

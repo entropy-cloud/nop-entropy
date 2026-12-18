@@ -222,6 +222,20 @@
                         </resource>
                     </children>
                 </resource>
+                <resource id="NopResourceDependency-main" displayName="资源依赖" orderNo="10046"
+                          i18n-en:displayName="Resource Dependency" icon="network" component="AMIS" resourceType="SUBM"
+                          url="/nop/code/pages/NopResourceDependency/main.page.yaml">
+                    <children>
+                        <resource id="FNPT:NopResourceDependency:query" displayName="查询资源依赖"
+                                  i18n-en:displayName="Query Resource Dependency" orderNo="10047" resourceType="FNPT">
+                            <permissions>NopResourceDependency:query</permissions>
+                        </resource>
+                        <resource id="FNPT:NopResourceDependency:mutation" displayName="修改资源依赖"
+                                  i18n-en:displayName="Modify Resource Dependency" orderNo="10048" resourceType="FNPT">
+                            <permissions>NopResourceDependency:mutation</permissions>
+                        </resource>
+                    </children>
+                </resource>
             </children>
         </resource>
     </site>

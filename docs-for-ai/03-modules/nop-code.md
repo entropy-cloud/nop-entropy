@@ -202,6 +202,8 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **SymbolTable 并发契约（F3，CODEINDEX-RT-003）**：两索引 map 为 ConcurrentHashMap、`truncated` volatile——点读（getByQualifiedName/getById/size/isTruncated）与 findAllByQualifiedNamePrefix 无需外部同步（CHM 弱一致）；**判重必须用 `putIfAbsent(CodeSymbol)`**（get-then-add check-then-act 非原子，禁回退）；null qualifiedName/id 有守卫（CHM putIfAbsent(null,…) NPE）；**`getAll()` 保留 synchronized 防御快照为冻结契约**（WP-5 AR-155/158 强隔离，CHM 弱一致迭代不满足）。
 
+**模型符号适配（WI4）**：SPI `INopModelAdapter`（nop-code-core adapter 包）+ `ModelAdapterRegistry`（按文件后缀路由，遍历集 = 组件模型注册集 ∪ 适配器声明集）。`CodeSymbolKind` 扩展 9 个模型 kind（RESOURCE/XDSL_VIEW/XDSL_BIZ/XDSL_META/ORM_ENTITY/ORM_FIELD/FLUX_PAGE/XLIB_TAG/BIZ_METHOD，值 101–109，kind 以 name() 持久化）。已落地适配器：xmeta（XDSL_META+FIELD）、xbiz（XDSL_BIZ+BIZ_METHOD；xbiz 未注册为组件模型，适配器经 DslModelParser 自加载——禁止为其添加全局组件注册）、orm.xml（ORM_ENTITY+ORM_FIELD，per-file 模型无合并重复）。适配器产出的符号 id 置空、parentId 填父 qualifiedName，落库方（`NopCodeModelSymbolStore`）按 sha256(indexId:filePath[:qualifiedName]) 前 36 位赋确定性 id（二次索引幂等）；合成 NopCodeFile 行 language="MODEL"，随 deleteIndex 既有清理自动 swept。view/page 适配与 biz-ref/orm-ref 类型化边分别属 WI6/WI5。
+
 **资源依赖图查询面（WI3）**：`NopCodeResourceGraph__getResourceDeps/getReverseResourceDeps/getDeltaOverrides(indexId, path, limit)`——正向依赖（fromPath 命中，按 toPath 排序）/反向被依赖（toPath 命中，按 fromPath 排序）/Delta 覆盖（edgeType=DELTA_OVERRIDE 且 path 命中，按 layerPriority 排序）；limit 缺省 100、硬上限 `nop.code.resource-index.query-limit`（缺省 1000），超限 fail-fast 抛 `nop.err.code.query-limit-exceeded` 不截断；`@Auth(roles="admin")`；不复用 exportGraph 截断通道。
 
 **资源依赖边增量重建（WI1）**：`triggerIncrementalIndex` 增量分支在指纹保存后调用 `ResourceDependencyIndexService.rebuildEdgesForChangedPaths`——变更资源重收集，以变更路径为 toPath 的旧边所在 fromPath 资源同步重建（反向依赖修复）；失败随事务回滚。

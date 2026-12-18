@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<view x:schema="/nop/schema/xui/xview.xdef" bizObjName="NopResourceDependency" xmlns:i18n-en="i18n-en"
+      xmlns:x="/nop/schema/xdsl.xdef" xmlns:j="j" xmlns:c="c" xmlns:gql="gql" xmlns:view-gen="view-gen" xmlns:xpl="xpl">
+
+    <objMeta>/nop/code/model/NopResourceDependency/NopResourceDependency.xmeta</objMeta>
+
+    <controlLib>/nop/web/xlib/control.xlib</controlLib>
+
+    <x:gen-extends>
+        <view-gen:DefaultViewGenExtends xpl:lib="/nop/web/xlib/view-gen.xlib"/>
+    </x:gen-extends>
+
+    <x:post-extends>
+        <view-gen:DefaultViewPostExtends xpl:lib="/nop/web/xlib/view-gen.xlib"/>
+    </x:post-extends>
+
+    <grids>
+        <grid id="list" x:abstract="true">
+            <cols>
+
+                <!--索引ID-->
+                <col id="indexId" mandatory="true" sortable="true"/>
+
+                <!--源资源路径-->
+                <col id="fromPath" mandatory="true" sortable="true"/>
+
+                <!--目标资源路径-->
+                <col id="toPath" mandatory="true" sortable="true"/>
+
+                <!--边类型-->
+                <col id="edgeType" mandatory="true" sortable="true"/>
+
+                <!--Delta层-->
+                <col id="deltaLayer" mandatory="true" sortable="true"/>
+
+                <!--层序-->
+                <col id="layerPriority" ui:number="true" sortable="true"/>
+
+                <!--所属模块-->
+                <col id="moduleId" sortable="true"/>
+
+                <!--是否已解析-->
+                <col id="resolved" sortable="true"/>
+
+                <!--是否启发式-->
+                <col id="heuristic" sortable="true"/>
+
+                <!--提取器标识-->
+                <col id="extractorId" sortable="true"/>
+
+                <!--版本-->
+                <col id="version" ui:number="true" sortable="true"/>
+
+                <!--创建时间-->
+                <col id="createTime" sortable="true"/>
+
+                <!--更新时间-->
+                <col id="updateTime" sortable="true"/>
+            </cols>
+        </grid>
+        <grid id="pick-list" x:prototype="list" x:abstract="true"/>
+    </grids>
+
+    <forms>
+        <form id="view" editMode="view" title="查看-资源依赖" i18n-en:title="View Resource Dependency">
+            <layout>
+ indexId[索引ID] fromPath[源资源路径]
+ toPath[目标资源路径] edgeType[边类型]
+ deltaLayer[Delta层] layerPriority[层序]
+ moduleId[所属模块] resolved[是否已解析]
+ heuristic[是否启发式] extractorId[提取器标识]
+ version[版本] createTime[创建时间]
+ updateTime[更新时间] 
+</layout>
+        </form>
+        <form id="add" editMode="add" title="新增-资源依赖" i18n-en:title="Add Resource Dependency" x:prototype="edit"/>
+        <form id="edit" editMode="edit" title="编辑-资源依赖" i18n-en:title="Edit Resource Dependency">
+            <layout>
+ indexId[索引ID] fromPath[源资源路径]
+ toPath[目标资源路径] edgeType[边类型]
+ deltaLayer[Delta层] layerPriority[层序]
+ moduleId[所属模块] resolved[是否已解析]
+ heuristic[是否启发式] extractorId[提取器标识]
+ version[版本] createTime[创建时间]
+ updateTime[更新时间] 
+</layout>
+        </form>
+        <form id="query" editMode="query" title="查询条件" i18n-en:title="Query Condition" x:abstract="true"/>
+        <form id="asideFilter" editMode="query" x:abstract="true" submitOnChange="true"/>
+        <form id="batchUpdate" editMode="edit" x:abstract="true" title="修改-资源依赖"
+              i18n-en:title="Update Resource Dependency"/>
+    </forms>
+
+    <pages>
+        <crud name="view-list" grid="list" asideFilterForm="asideFilter" filterForm="query" x:abstract="true">
+            <table autoFillHeight="true">
+                <api url="@query:NopResourceDependency__findPage" gql:selection="{@pageSelection}"/>
+            </table>
+        </crud>
+        <crud name="main" grid="list" asideFilterForm="asideFilter" filterForm="query" x:abstract="true">
+            <table autoFillHeight="true">
+                <api url="@query:NopResourceDependency__findPage" gql:selection="{@pageSelection}"/>
+            </table>
+            <listActions>
+                <action id="batch-delete-button" label="@i18n:common.batchDelete" batch="true">
+                    <api url="@mutation:NopResourceDependency__batchDelete?ids=${ids}"/>
+                    <confirmText>@i18n:common.confirmBatchDelete</confirmText>
+                </action>
+                <action id="add-button" level="primary" label="@i18n:common.add" icon="fa fa-plus pull-left">
+                    <dialog page="add"/>
+                </action>
+            </listActions>
+            <rowActions>
+                <action id="row-view-button" level="primary" label="@i18n:common.view">
+                    <dialog page="view"/>
+                </action>
+                <action id="row-update-button" level="primary" label="@i18n:common.edit" x:abstract="true">
+                    <dialog page="update"/>
+                </action>
+                <action id="row-delete-button" level="danger" label="@i18n:common.delete" x:abstract="true">
+                    <api url="@mutation:NopResourceDependency__delete?id=${id}"/>
+                    <confirmText>@i18n:common.confirmDelete</confirmText>
+                </action>
+                <actionGroup id="row-more-button" label="@i18n:common.more" level="primary">
+                    <action id="row-update-button" label="@i18n:common.edit">
+                        <dialog page="update"/>
+                    </action>
+                    <action id="row-delete-button" label="@i18n:common.delete">
+                        <api url="@mutation:NopResourceDependency__delete?id=${id}"/>
+                        <confirmText>@i18n:common.confirmDelete</confirmText>
+                    </action>
+                </actionGroup>
+            </rowActions>
+        </crud>
+        <picker name="picker" grid="pick-list" asideFilterForm="asideFilter" filterForm="query" x:abstract="true">
+            <table noOperations="true">
+                <api url="@query:NopResourceDependency__findPage" gql:selection="{@pageSelection}"/>
+            </table>
+        </picker>
+        <simple name="add" form="add">
+            <api url="@mutation:NopResourceDependency__save/id"/>
+        </simple>
+        <simple name="view" form="view">
+            <initApi url="@query:NopResourceDependency__get?id=${id}" gql:selection="{@formSelection}"/>
+        </simple>
+        <simple name="update" form="edit">
+            <initApi url="@query:NopResourceDependency__get?id=${id}" gql:selection="{@formSelection}"/>
+            <api url="@mutation:NopResourceDependency__update/id?id=${id}" withFormData="true"/>
+        </simple>
+    </pages>
+</view>

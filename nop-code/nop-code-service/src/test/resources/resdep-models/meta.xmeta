@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<meta x:schema="/nop/schema/xmeta.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- WI4 测试夹具：xmeta 模型（XDSL_META + FIELD 子节点） -->
+    <props>
+        <prop name="metaFieldA" displayName="Meta Field A" propId="1" type="String"/>
+        <prop name="metaFieldB" displayName="Meta Field B" propId="2" type="String"/>
+    </props>
+</meta>

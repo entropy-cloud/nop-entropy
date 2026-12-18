@@ -60,6 +60,10 @@ site:
       displayName: Modify Symbol Usage
     FNPT:NopCodeUsage:query:
       displayName: Query Symbol Usage
+    FNPT:NopResourceDependency:mutation:
+      displayName: Modify Resource Dependency
+    FNPT:NopResourceDependency:query:
+      displayName: Query Resource Dependency
     FNPT:call-hierarchy:query:
       displayName: Query Call Hierarchy
     FNPT:code-browser:query:
@@ -98,6 +102,8 @@ site:
       displayName: Unresolved Reference
     NopCodeUsage-main:
       displayName: Symbol Usage
+    NopResourceDependency-main:
+      displayName: Resource Dependency
     call-hierarchy-main:
       displayName: Call Hierarchy
     code-browser-main:

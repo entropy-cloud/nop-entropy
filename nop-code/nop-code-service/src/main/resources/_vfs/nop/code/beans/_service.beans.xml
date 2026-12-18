@@ -6,7 +6,6 @@
         http://www.springframework.org/schema/beans/spring-beans-2.5.xsd">
 
     <bean id="io.nop.code.service.entity.NopCodeIndexBizModel" ioc:type="@bean:id" ioc:default="true"/>
-    <bean id="io.nop.code.service.graph.NopCodeResourceGraphBizModel" ioc:type="@bean:id" ioc:default="true"/>
 
     <bean id="biz_NopCodeIndex" class="io.nop.biz.proxy.BizProxyFactoryBean" ioc:type="io.nop.code.biz.INopCodeIndexBiz"
           ioc:force-lazy-property="true" lazy-init="true" primary="true">

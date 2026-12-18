@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<biz x:schema="/nop/schema/biz/xbiz.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- WI4 测试夹具：xbiz 模型（XDSL_BIZ + BIZ_METHOD 子节点，适配器 DslModelParser 自加载）。
+         action 标签为 mutation/query（biz:kind 语义），arg 为 action 直接子元素 -->
+    <actions>
+        <mutation name="demoAction">
+            <arg name="arg0" displayName="arg0" type="String" mandatory="true"/>
+        </mutation>
+        <query name="demoQuery"/>
+    </actions>
+    <loaders>
+        <loader name="demoLoader"/>
+    </loaders>
+</biz>

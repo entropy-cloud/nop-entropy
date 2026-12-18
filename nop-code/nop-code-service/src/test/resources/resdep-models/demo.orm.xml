@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<orm x:schema="/nop/schema/orm/orm.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- WI4 测试夹具：orm 模型（ORM_ENTITY + ORM_FIELD 子节点） -->
+    <entities>
+        <entity className="io.nop.code.test.DemoEntity" displayName="DemoEntity"
+                name="io.nop.code.test.DemoEntity" tableName="demo_entity">
+            <columns>
+                <column code="ID" displayName="ID" mandatory="true" name="id" primary="true"
+                        propId="1" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="NAME" displayName="Name" name="name"
+                        propId="2" stdDataType="string" stdSqlType="VARCHAR"/>
+            </columns>
+        </entity>
+    </entities>
+</orm>

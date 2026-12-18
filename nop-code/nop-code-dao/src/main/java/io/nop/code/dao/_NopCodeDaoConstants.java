@@ -94,6 +94,51 @@ public interface _NopCodeDaoConstants {
     String SYMBOL_KIND_ROUTE = "100";
                     
     /**
+     * 符号类型: 资源 
+     */
+    String SYMBOL_KIND_RESOURCE = "101";
+                    
+    /**
+     * 符号类型: 页面模型 
+     */
+    String SYMBOL_KIND_XDSL_VIEW = "102";
+                    
+    /**
+     * 符号类型: 业务模型 
+     */
+    String SYMBOL_KIND_XDSL_BIZ = "103";
+                    
+    /**
+     * 符号类型: 实体元模型 
+     */
+    String SYMBOL_KIND_XDSL_META = "104";
+                    
+    /**
+     * 符号类型: ORM实体 
+     */
+    String SYMBOL_KIND_ORM_ENTITY = "105";
+                    
+    /**
+     * 符号类型: ORM字段 
+     */
+    String SYMBOL_KIND_ORM_FIELD = "106";
+                    
+    /**
+     * 符号类型: Flux页面 
+     */
+    String SYMBOL_KIND_FLUX_PAGE = "107";
+                    
+    /**
+     * 符号类型: 标签库标签 
+     */
+    String SYMBOL_KIND_XLIB_TAG = "108";
+                    
+    /**
+     * 符号类型: 业务方法 
+     */
+    String SYMBOL_KIND_BIZ_METHOD = "109";
+                    
+    /**
      * 访问修饰符: 公开 
      */
     String ACCESS_MODIFIER_PUBLIC = "10";

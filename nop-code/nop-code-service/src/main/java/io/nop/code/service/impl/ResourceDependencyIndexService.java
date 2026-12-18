@@ -8,7 +8,10 @@ import io.nop.api.core.annotations.txn.TransactionPropagation;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.time.CoreMetrics;
 import io.nop.code.dao.entity.NopResourceDependency;
+import io.nop.code.core.adapter.INopModelAdapter;
+import io.nop.code.core.adapter.ModelAdapterRegistry;
 import io.nop.code.service.NopCodeErrors;
+import io.nop.code.service.adapter.NopCodeModelSymbolStore;
 import io.nop.code.service.api.IResourceDependencyIndexService;
 import io.nop.commons.collections.IterableIterator;
 import io.nop.core.resource.IResource;
@@ -80,6 +83,39 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
     @Inject
     protected ITransactionTemplate transactionTemplate;
 
+    // WI4：模型适配注册表（bean 注入；手工构造该服务时为 null，适配跳过并 WARN）
+    protected ModelAdapterRegistry modelAdapterRegistry;
+
+    private volatile NopCodeModelSymbolStore modelSymbolStore;
+    private volatile boolean adaptersCollected;
+
+    @Inject
+    public void setModelAdapterRegistry(ModelAdapterRegistry registry) {
+        this.modelAdapterRegistry = registry;
+    }
+
+    /**
+     * 适配器收集必须惰性：装配期访问 BeanContainer 会与容器启动竞争
+     * （曾致全模块 fork 中后续 bean 未注册），首次使用时容器已就绪
+     */
+    private void collectAdaptersIfNeeded() {
+        if (modelAdapterRegistry == null || adaptersCollected)
+            return;
+        synchronized (this) {
+            if (adaptersCollected)
+                return;
+            modelAdapterRegistry.setAdapters(io.nop.api.core.ioc.BeanContainer.instance()
+                    .getBeansOfType(INopModelAdapter.class).values());
+            adaptersCollected = true;
+        }
+    }
+
+    private NopCodeModelSymbolStore modelSymbolStore() {
+        if (modelSymbolStore == null)
+            modelSymbolStore = new NopCodeModelSymbolStore(daoProvider, ormTemplate);
+        return modelSymbolStore;
+    }
+
     @Override
     public int indexResourceDependencies(String indexId, String vfsPath) {
         List<IResource> resources = collectModelResources(vfsPath);
@@ -135,6 +171,10 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
 
     private List<IResource> collectModelResources(String vfsPath) {
         Set<String> suffixes = collectRegisteredSuffixes();
+        if (modelAdapterRegistry != null) {
+            collectAdaptersIfNeeded();
+            suffixes.addAll(modelAdapterRegistry.getAllSupportedFileTypes());
+        }
         if (suffixes.isEmpty()) {
             LOG.warn("nop.warn.code.resource-index.no-model-configs:vfsPath={}", vfsPath);
             return new ArrayList<>();
@@ -204,6 +244,21 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
         return "file:" + absPath;
     }
 
+    private INopModelAdapter findAdapter(String path) {
+        if (modelAdapterRegistry == null)
+            return null;
+        collectAdaptersIfNeeded();
+        String name = path;
+        int slash = name.lastIndexOf('/');
+        if (slash >= 0)
+            name = name.substring(slash + 1);
+        for (String fileType : modelAdapterRegistry.getAllSupportedFileTypes()) {
+            if (name.endsWith(fileType))
+                return modelAdapterRegistry.getAdapter(fileType);
+        }
+        return null;
+    }
+
     /**
      * suffix 过滤源：ResourceComponentManager 注册的全部模型 fileType（loader key）
      */
@@ -234,27 +289,54 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
         for (IResource res : resources) {
             String path = res.getPath();
             int priority = layerPriorityOf(path, layerPriorities);
-            try {
-                // 模型缓存自身在加载时已将依赖记录到缓存条目依赖集（ResourceCacheEntry 经
-                // collectDependsTo 包裹加载，见 ResourceComponentManager ModelLoader 链路）；
-                // 外层再包裹 collectDependsTo 拿不到内层集（不向外传播），必须经 getModelDepends 读取
-                cm.loadComponentModel(path);
-            } catch (Exception e) {
-                // 加载失败：self-edge 承载未解析事实，不中断全仓索引（plan 2610 决策 3/6）
-                LOG.warn("nop.warn.code.resource-index.load-failed:path={}", path, e);
-                addEdge(indexId, edges, edgeKeys, EDGE_TYPE_LOADER_REF, path, path, EXTRACTOR_ID_LOAD_FAILURE, false, priority);
-                continue;
+
+            // WI4：未注册为组件模型但被适配器声明的类型（如 xbiz）→ 跳过组件加载，
+            // 直接走适配器自加载分支（不产 load-failure 边）
+            INopModelAdapter adapter = findAdapter(path);
+            boolean componentRegistered = cm.getModelConfigByModelPath(path) != null;
+            Object model = null;
+            if (componentRegistered) {
+                try {
+                    // 模型缓存自身在加载时已将依赖记录到缓存条目依赖集（ResourceCacheEntry 经
+                    // collectDependsTo 包裹加载，见 ResourceComponentManager ModelLoader 链路）；
+                    // 外层再包裹 collectDependsTo 拿不到内层集（不向外传播），必须经 getModelDepends 读取
+                    model = cm.loadComponentModel(path);
+                } catch (Exception e) {
+                    // 加载失败：self-edge 承载未解析事实，不中断全仓索引（plan 2610 决策 3/6）
+                    LOG.warn("nop.warn.code.resource-index.load-failed:path={}", path, e);
+                    addEdge(indexId, edges, edgeKeys, EDGE_TYPE_LOADER_REF, path, path, EXTRACTOR_ID_LOAD_FAILURE, false, priority);
+                    continue;
+                }
             }
 
-            ResourceDependencySet deps = cm.getModelDepends(path);
-            if (deps == null) {
-                // 加载成功但无缓存条目依赖集（无依赖资源）：不产边
-                continue;
+            // WI4：模型符号适配（分立面故障隔离——失败 WARN + 继续，不影响边索引）
+            if (adapter != null) {
+                try {
+                    List<io.nop.code.core.model.CodeSymbol> symbols = adapter.adaptSymbols(res, model);
+                    if (!symbols.isEmpty())
+                        modelSymbolStore().persist(indexId, res, symbols);
+                } catch (Exception e) {
+                    LOG.warn("nop.warn.code.resource-index.adapt-failed:path={}", path, e);
+                }
             }
-            for (String dependPath : deps.getDependPaths()) {
-                if (dependPath.equals(path))
+
+            if (!componentRegistered) {
+                // 适配器自加载类型无依赖集：不产 LOADER_REF 边（WI2 的 DELTA_OVERRIDE 分支仍适用）
+                if (extractDeltaLayer(path) == null)
                     continue;
-                addEdge(indexId, edges, edgeKeys, EDGE_TYPE_LOADER_REF, path, dependPath, EXTRACTOR_ID, true, priority);
+            } else {
+                ResourceDependencySet deps = cm.getModelDepends(path);
+                if (deps == null) {
+                    // 加载成功但无缓存条目依赖集（无依赖资源）：不产边
+                    if (extractDeltaLayer(path) == null)
+                        continue;
+                } else {
+                    for (String dependPath : deps.getDependPaths()) {
+                        if (dependPath.equals(path))
+                            continue;
+                        addEdge(indexId, edges, edgeKeys, EDGE_TYPE_LOADER_REF, path, dependPath, EXTRACTOR_ID, true, priority);
+                    }
+                }
             }
 
             // WI2：delta 资源追加 DELTA_OVERRIDE 覆盖边（delta → base，每层一条）

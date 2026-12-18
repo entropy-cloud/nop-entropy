@@ -77,3 +77,39 @@ options:
     value: 100
     description: 
   
+  - label: 资源
+    value: 101
+    description: 
+  
+  - label: 页面模型
+    value: 102
+    description: 
+  
+  - label: 业务模型
+    value: 103
+    description: 
+  
+  - label: 实体元模型
+    value: 104
+    description: 
+  
+  - label: ORM实体
+    value: 105
+    description: 
+  
+  - label: ORM字段
+    value: 106
+    description: 
+  
+  - label: Flux页面
+    value: 107
+    description: 
+  
+  - label: 标签库标签
+    value: 108
+    description: 
+  
+  - label: 业务方法
+    value: 109
+    description: 
+  
