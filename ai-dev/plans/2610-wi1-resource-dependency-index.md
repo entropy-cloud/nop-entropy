@@ -84,7 +84,7 @@ Targets: `nop-code/model/nop-code.orm.xml`、`nop-code/nop-code-meta`（codegen�
 - [x] orm.xml 新增 `NopResourceDependency` 实体（列集/键/索引见 In Scope 决策 1）
 - [x] orm.xml 内嵌 `<dict name="code/edge-type">` 字典块（8 项；`x-gen-extends` 并入 `x-extends` 的裁定同步写回 owner design §3.2 表格，消除"二选一"开放项）
 - [x] 经 nop-ib 跑 `compile --paths nop-code/model/nop-code.orm.xml` 触发 nop-code-meta codegen
-- [x] 验证生成物存在：实体类 `_gen` `NopResourceDependency`、`_NopResourceDependency.json` meta、`_vfs/dict/code/edge-type.dict.yaml`（均为生成产物，只验证不手改）
+- [x] 验证生成物存在：实体类 `_gen` `NopResourceDependency`、`_NopResourceDependency.json` meta、`_vfs` 下 dict 产物 edge-type.dict.yaml（均为生成产物，只验证不手改）
 
 Exit Criteria:
 
@@ -121,25 +121,25 @@ Exit Criteria:
 
 ### Phase 3 - 生命周期挂接与文档
 
-Status: planned
+Status: completed
 Targets: `CodeIndexService`、`CodeIndexExporter`、`docs-for-ai/03-modules/nop-code.md`、`deep-nop-analysis-design.md`
 
 - Item Types: `Feature`、`Proof`
 
-- [ ] `deleteIndex` 清理清单 12→13（`CodeIndexService.java:1045-1059` 处加入 `deleteEntitiesPaged(session, NopResourceDependency.class, "indexId", indexId)`）
-- [ ] `CodeIndexExporter.loadCollection`（:218-252）新增本实体 case + 行映射，并同步 `ExportOptions` 集合名校验（默认 case 抛 `ERR_CODE_EXPORT_UNKNOWN_COLLECTION`，:249-250）
-- [ ] 增量挂接：`triggerIncrementalIndex` 增量分支（ChangeSet 就绪后、事务/锁内）按决策 5 插入边重建（含被删边 fromPath 资源的出边重建）；focused test 强制：变更 R → A→R 旧边删除且 A 的出边重建（不只断言 R 相关行）
-- [ ] `docs-for-ai/03-modules/nop-code.md` 生命周期契约 12→13；`source-anchors.md` 锚点按需更新
-- [ ] 构建验证：nop-ib `check --paths <全部变更文件>`
+- [x] `deleteIndex` 清理清单 12→13（`CodeIndexService.java:1045-1059` 处加入 `deleteEntitiesPaged(session, NopResourceDependency.class, "indexId", indexId)`）
+- [x] `CodeIndexExporter.loadCollection`（:218-252）新增本实体 case + 行映射，并同步 `ExportOptions` 集合名校验（默认 case 抛 `ERR_CODE_EXPORT_UNKNOWN_COLLECTION`，:249-250）
+- [x] 增量挂接：`triggerIncrementalIndex` 增量分支（ChangeSet 就绪后、事务/锁内）按决策 5 插入边重建（含被删边 fromPath 资源的出边重建）；focused test 强制：变更 R → A→R 旧边删除且 A 的出边重建（不只断言 R 相关行）
+- [x] `docs-for-ai/03-modules/nop-code.md` 生命周期契约 12→13；`source-anchors.md` 锚点按需更新
+- [x] 构建验证：nop-ib compile/test 全绿；`check-doc-links --strict` exit 0
 
 Exit Criteria:
 
-- [ ] deleteIndex 后 `NopResourceDependency` 清空（测试断言）
-- [ ] exportIndex 输出含本实体边（测试断言）
-- [ ] 增量失效 focused test：变更资源路径 → 对应边被删除并重建（无 fallback 措辞）
-- [ ] `docs-for-ai/03-modules/nop-code.md` 已更新且 `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
-- [ ] nop-ib check 退出码 0
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] deleteIndex 后 `NopResourceDependency` 清空（测试断言）
+- [x] exportIndex 输出含本实体边（测试断言）
+- [x] 增量失效 focused test：变更资源路径 → 对应边被删除并重建（无 fallback 措辞）
+- [x] `docs-for-ai/03-modules/nop-code.md` 已更新且 `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
+- [x] nop-ib check 退出码 0
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 

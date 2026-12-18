@@ -4,6 +4,10 @@ import io.nop.api.core.beans.FilterBeans;
 import io.nop.api.core.beans.query.QueryBean;
 import io.nop.code.dao.entity.NopCodeIndex;
 import io.nop.code.dao.entity.NopResourceDependency;
+import io.nop.code.api.dto.ExportOptions;
+import io.nop.code.api.dto.ExportResultDTO;
+import io.nop.code.service.graph.ICodeIndexExporter;
+import io.nop.code.service.api.ICodeIndexService;
 import io.nop.code.service.api.IResourceDependencyIndexService;
 import io.nop.code.service.impl.ResourceDependencyIndexService;
 import io.nop.dao.api.IDaoProvider;
@@ -20,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,6 +49,12 @@ public class TestResourceDependencyIndex extends JunitAutoTestCase {
 
     @Inject
     IDaoProvider daoProvider;
+
+    @Inject
+    ICodeIndexService codeIndexService;
+
+    @Inject
+    ICodeIndexExporter codeIndexExporter;
 
     private String fixtureDir() {
         return Path.of("src/test/resources/resdep-models").toAbsolutePath().normalize().toString();
@@ -150,5 +161,41 @@ public class TestResourceDependencyIndex extends JunitAutoTestCase {
         assertEquals("nop", ResourceDependencyIndexService.resolveModuleId("/nop/test/resdep/base.beans.xml"));
         assertEquals(null, ResourceDependencyIndexService.resolveModuleId("/root.xml"));
         assertEquals(null, ResourceDependencyIndexService.resolveModuleId("relative/path.xml"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testDeleteIndexCleansResourceDependencies() {
+        ensureIndexEntity();
+        int edgeCount = resourceDependencyIndexService.indexResourceDependencies(INDEX_ID, fixtureDir());
+        assertTrue(edgeCount > 0);
+
+        codeIndexService.deleteIndex(INDEX_ID);
+
+        assertTrue(daoProvider.daoFor(NopResourceDependency.class)
+                .findAllByQuery(new QueryBean().addFilter(FilterBeans.eq("indexId", INDEX_ID))).isEmpty(),
+                "deleteIndex 后资源依赖边应清空（12→13 实体生命周期契约）");
+        assertTrue(daoProvider.daoFor(NopCodeIndex.class).getEntityById(INDEX_ID) == null);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testExportIndexContainsResourceDependencies() {
+        ensureIndexEntity();
+        resourceDependencyIndexService.indexResourceDependencies(INDEX_ID, fixtureDir());
+
+        ExportOptions options = new ExportOptions();
+        options.setCollections(java.util.Arrays.asList("resourceDependencies"));
+        ExportResultDTO result = codeIndexExporter.exportIndex(INDEX_ID, options);
+        assertNotNull(result.getSingleJson());
+
+        Map<String, Object> root = (Map<String, Object>) io.nop.core.lang.json.JsonTool.parse(result.getSingleJson());
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) root.get("resourceDependencies");
+        assertFalse(rows == null || rows.isEmpty(), "exportIndex 应导出 resourceDependencies 集合");
+        assertTrue(rows.stream().anyMatch(r ->
+                String.valueOf(r.get("fromPath")).endsWith("child.xmeta")
+                        && String.valueOf(r.get("toPath")).endsWith("base.xmeta")
+                        && "LOADER_REF".equals(r.get("edgeType"))),
+                "导出行应含 child→base 边，实际: " + rows);
     }
 }

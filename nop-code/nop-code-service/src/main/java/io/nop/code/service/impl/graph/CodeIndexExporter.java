@@ -34,6 +34,7 @@ import io.nop.code.dao.entity.NopCodeSemanticEdge;
 import io.nop.code.dao.entity.NopCodeSymbol;
 import io.nop.code.dao.entity.NopCodeUnresolvedRef;
 import io.nop.code.dao.entity.NopCodeUsage;
+import io.nop.code.dao.entity.NopResourceDependency;
 import io.nop.core.lang.json.JsonTool;
 import io.nop.dao.api.IDaoProvider;
 import io.nop.dao.api.IEntityDao;
@@ -62,7 +63,8 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
 
     public static final Set<String> ALL_COLLECTIONS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
             "files", "symbols", "calls", "inheritances", "annotationUsages", "usages",
-            "dependencies", "semanticEdges", "routes", "flows", "dataFlows", "unresolvedRefs")));
+            "dependencies", "semanticEdges", "routes", "flows", "dataFlows", "unresolvedRefs",
+            "resourceDependencies")));
 
     /** 单 JSON 模式的估算字节上限：超限拒绝并提示 split（防静默 OOM） */
     private static final long DEFAULT_SINGLE_JSON_MAX_BYTES = 256L * 1024 * 1024;
@@ -236,6 +238,9 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
                 return loadEntities(NopCodeUsage.class, indexId, "id", e -> usageRow(e));
             case "dependencies":
                 return loadEntities(NopCodeDependency.class, indexId, "sourceFilePath", e -> dependencyRow(e));
+            case "resourceDependencies":
+                // WI1 (roadmap deep-analysis): 资源依赖边导出（fromPath 排序保证稳定输出）
+                return loadEntities(NopResourceDependency.class, indexId, "fromPath", e -> resourceDependencyRow(e));
             case "semanticEdges":
                 return loadEntities(NopCodeSemanticEdge.class, indexId, "id", e -> semanticRow(e));
             case "flows":
@@ -379,6 +384,21 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
         row.put("targetFilePath", e.getTargetFilePath());
         row.put("importStatement", e.getImportStatement());
         row.put("resolved", e.getResolved());
+        return row;
+    }
+
+    private Map<String, Object> resourceDependencyRow(NopResourceDependency e) {
+        Map<String, Object> row = base();
+        row.put("id", e.getId());
+        row.put("fromPath", e.getFromPath());
+        row.put("toPath", e.getToPath());
+        row.put("edgeType", e.getEdgeType());
+        row.put("deltaLayer", e.getDeltaLayer());
+        row.put("layerPriority", e.getLayerPriority());
+        row.put("moduleId", e.getModuleId());
+        row.put("resolved", e.getResolved());
+        row.put("heuristic", e.getHeuristic());
+        row.put("extractorId", e.getExtractorId());
         return row;
     }
 

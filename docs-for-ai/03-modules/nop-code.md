@@ -41,7 +41,7 @@ Located in `nop-code-service`. Key methods:
 | `getTypeHierarchy`, `getCallHierarchy` | Query | Hierarchy traversal |
 | `detectCommunities`, `getCriticalNodes` | Query | Graph analysis |
 | `getImpactAnalysis`, `exportGraph`, `diffGraph` | Query | Impact & diff |
-| `exportIndex` | Query | Whole-index export (12 collections, whitelist fields, single JSON or NDJSON split; determinism byte-equal per indexId, no timestamps in payload, `debug=true` for raw/modifiers/extData/sourceCode, split artifact root `nop.code.export.artifact-root`, single-JSON size cap `nop.code.export.single-json-max-bytes`) |
+| `exportIndex` | Query | Whole-index export (13 collections, whitelist fields, single JSON or NDJSON split; determinism byte-equal per indexId, no timestamps in payload, `debug=true` for raw/modifiers/extData/sourceCode, split artifact root `nop.code.export.artifact-root`, single-JSON size cap `nop.code.export.single-json-max-bytes`) |
 | `getUnresolvedRefs` | Query | Unresolved references (PENDING/RESOLVED/DROPPED + `refTablePopulated` flag; retry `nop.code.unresolved.max-retry|3`, backfilled on next incremental) |
 | `getDataFlows` (NopCodeSymbol) | Query | Intra-procedural def-use chains (endpoints anchored at varName+line/column; symbol ids only when resolvable) |
 | `getDeps`, `getReverseDeps`, `findCycles` | Query | Dependency analysis |
@@ -202,11 +202,13 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **SymbolTable 并发契约（F3，CODEINDEX-RT-003）**：两索引 map 为 ConcurrentHashMap、`truncated` volatile——点读（getByQualifiedName/getById/size/isTruncated）与 findAllByQualifiedNamePrefix 无需外部同步（CHM 弱一致）；**判重必须用 `putIfAbsent(CodeSymbol)`**（get-then-add check-then-act 非原子，禁回退）；null qualifiedName/id 有守卫（CHM putIfAbsent(null,…) NPE）；**`getAll()` 保留 synchronized 防御快照为冻结契约**（WP-5 AR-155/158 强隔离，CHM 弱一致迭代不满足）。
 
+**资源依赖边增量重建（WI1）**：`triggerIncrementalIndex` 增量分支在指纹保存后调用 `ResourceDependencyIndexService.rebuildEdgesForChangedPaths`——变更资源重收集，以变更路径为 toPath 的旧边所在 fromPath 资源同步重建（反向依赖修复）；失败随事务回滚。
+
 **失效点提交点语义（W-12）**：indexDirectory / indexFileSet / deleteIndex / batchDeleteFileRecords 四站点的分析缓存失效经 `CodeIndexAfterCommit.run` 在 **runInTransaction 事务体首行**注册、提交点执行——回滚不误杀、并发回填窗被提交点失效闭合；`CodeIndexAfterCommit` 无打开事务直调抛 `ERR_TXN_NOT_IN_TRANSACTION`（注册须在已开事务上，静默 no-op 即缺陷形态）；indexFile / triggerIncrementalIndex 两站点锁内事务后直调为正确对照，**冻结不改**。
 
 **搜索双写 afterCommit 边界声明（W-08，CODEINDEX-RT-002）**：搜索引擎是 DB 派生 **best-effort 投影**——addDoc / removeDocs / removeStaleSymbolDocsForFile 三站点的引擎写在提交点执行（回调携提交前物化 POJO，禁触 entity/session），回滚不再污染引擎；提交后写失败仅结构化 WARN（`nop.code.search-sync-failed-after-commit:topic=…`），发散自愈归下次重索引 / removeStaleSymbolDocsForFile，无对账路径；deleteIndex removeTopic（锁内事务外站点）不在本契约内。
 
-**删除链完备性（W-06/W-07/W-09）**：`deleteIndex` 事务体内 12 实体清理清单 = Usage/FlowMembership/Flow/AnnotationUsage/Inheritance/Call/Symbol/File/Dependency/SemanticEdge/GraphMetric/**NopCodeShardLedger**（残留 ledger 行会被重建 indexId 的 completeShard 击穿：旧行命中→finalize→旧 index not found 或早发布）；`findSymbolIdsByFileId` 分页穷尽（缝 `symbolIdPageSize`，缺省=MAX_QUERY_RESULTS）；`deleteFileRecords` 对 Dependency 双侧清理（sourceFilePath + **targetFilePath**，均 indexId scoping——P1-6.7-011 契约扩展至双侧）。
+**删除链完备性（W-06/W-07/W-09）**：`deleteIndex` 事务体内 13 实体清理清单 = Usage/FlowMembership/Flow/AnnotationUsage/Inheritance/Call/Symbol/File/Dependency/**NopResourceDependency**（WI1 资源依赖边，roadmap deep-analysis）/SemanticEdge/GraphMetric/**NopCodeShardLedger**（残留 ledger 行会被重建 indexId 的 completeShard 击穿：旧行命中→finalize→旧 index not found 或早发布）；`findSymbolIdsByFileId` 分页穷尽（缝 `symbolIdPageSize`，缺省=MAX_QUERY_RESULTS）；`deleteFileRecords` 对 Dependency 双侧清理（sourceFilePath + **targetFilePath**，均 indexId scoping——P1-6.7-011 契约扩展至双侧）。
 
 **C5 上限缝惯例（F2，W-13~W-19）**：本模块「上限=常量单源 + 实例字段 + 包内 setter（缺省=编译期常量，生产零 diff）+ 截断 WARN + 可观测标志」为统一惯例，新增上限不得发明第二形态；巨事务内逐条 `session.save` 一律 BatchQueue(500) 或 chunk+flush+evict/clear（同方法既有范式为 oracle）；标量投影查询走 `selectFieldsByQuery`。落地成员：提取器输出 MAX_EDGES=50000×2、装配实体面 MAX_ASSEMBLY_SYMBOLS=10000（单源交叉引用 GraphMetricStore finder 行帽声明，不复制其值）、deps 缓存 MAX_CACHE_DEPENDENCIES=2×10⁵、publicSurfaceCap=MAX_QUERY_RESULTS、replaceRows 插入侧切片=DELETE_BATCH_SIZE、fileTree 投影变体 `getFilesProjected`（getFiles 实体本体冻结保留）。
 
@@ -214,7 +216,7 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 ## 整索引导出契约
 
-`NopCodeIndex__exportIndex(indexId, options)`：12 集合（files/symbols/calls/inheritances/annotationUsages/usages/dependencies/semanticEdges/routes/flows/dataFlows/unresolvedRefs）字段显式白名单，逐列锚定 ORM 实体列；`routes` 为派生集合（`symbols[kind=ROUTE].extData` 解析 + 符号表 join）；`superTypeQualifiedName`/`annotationTypeQualifiedName`/`handlerQualifiedName` 为 join 派生列（目标缺失输出 null）。确定性：同 indexId 两次导出字节级一致（集合内稳定排序，payload 无时间戳）；`split=true` 写 artifact 目录（cfg `nop.code.export.artifact-root`，未配置报错）+ manifest.json + 每集合 NDJSON；单 JSON 超 cfg `nop.code.export.single-json-max-bytes`（默认 256MB）拒绝并提示 split。完整契约与白名单以 nop-code 设计文档区（ai-dev/design/nop-code/index-export-design.md）为准。
+`NopCodeIndex__exportIndex(indexId, options)`：13 集合（files/symbols/calls/inheritances/annotationUsages/usages/dependencies/**resourceDependencies**（WI1 资源依赖边）/semanticEdges/routes/flows/dataFlows/unresolvedRefs）字段显式白名单，逐列锚定 ORM 实体列；`routes` 为派生集合（`symbols[kind=ROUTE].extData` 解析 + 符号表 join）；`superTypeQualifiedName`/`annotationTypeQualifiedName`/`handlerQualifiedName` 为 join 派生列（目标缺失输出 null）。确定性：同 indexId 两次导出字节级一致（集合内稳定排序，payload 无时间戳）；`split=true` 写 artifact 目录（cfg `nop.code.export.artifact-root`，未配置报错）+ manifest.json + 每集合 NDJSON；单 JSON 超 cfg `nop.code.export.single-json-max-bytes`（默认 256MB）拒绝并提示 split。完整契约与白名单以 nop-code 设计文档区（ai-dev/design/nop-code/index-export-design.md）为准。
 
 ## 模型扩展契约
 

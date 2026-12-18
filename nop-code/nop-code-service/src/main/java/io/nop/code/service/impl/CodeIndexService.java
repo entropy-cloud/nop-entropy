@@ -72,6 +72,8 @@ import io.nop.code.dao.entity.NopCodeSemanticEdge;
 import io.nop.code.dao.entity.NopCodeShardLedger;
 import io.nop.code.dao.entity.NopCodeSymbol;
 import io.nop.code.dao.entity.NopCodeUsage;
+import io.nop.code.dao.entity.NopResourceDependency;
+import io.nop.code.service.api.IResourceDependencyIndexService;
 import io.nop.code.flow.ChangeAnalysisResult;
 import io.nop.code.flow.ChangeAnalyzer;
 import io.nop.code.flow.DeadCodeReport;
@@ -161,6 +163,10 @@ public class CodeIndexService implements ICodeIndexService {
 
     @Inject
     protected ITransactionTemplate transactionTemplate;
+
+    // WI1 (roadmap deep-analysis): 资源依赖索引服务（可空：手工构造该服务时资源依赖增量重建跳过并 WARN）
+    @Inject
+    protected IResourceDependencyIndexService resourceDependencyIndexService;
 
     private final java.util.concurrent.ConcurrentHashMap<String, Long> rebuildDebounceMap =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -1051,6 +1057,8 @@ public class CodeIndexService implements ICodeIndexService {
                         deleteEntitiesPaged(session, NopCodeSymbol.class, "indexId", indexId);
                         deleteEntitiesPaged(session, NopCodeFile.class, "indexId", indexId);
                         deleteEntitiesPaged(session, NopCodeDependency.class, "indexId", indexId);
+                        // WI1 (roadmap deep-analysis): 资源依赖边随索引生命周期清理（12→13 实体）
+                        deleteEntitiesPaged(session, NopResourceDependency.class, "indexId", indexId);
                         deleteEntitiesPaged(session, NopCodeSemanticEdge.class, "indexId", indexId);
                         deleteEntitiesPaged(session, NopCodeGraphMetric.class, "indexId", indexId);
                         // W-06 (plan 2565, adjudication D): 12th entity — leftover shard-ledger
@@ -1368,6 +1376,25 @@ public class CodeIndexService implements ICodeIndexService {
                 updateIndexStats(indexId);
 
                 store.saveFingerprints(indexId, newFingerprints);
+
+                // WI1 (roadmap deep-analysis): 资源依赖边增量重建——变更资源重收集，
+                // 以变更路径为 toPath 的旧边所在 fromPath 资源同步重建（反向依赖修复）。
+                // 失败随事务回滚，不静默吞掉
+                if (resourceDependencyIndexService != null) {
+                    List<String> changedResourcePaths = new ArrayList<>();
+                    for (String f : changedFiles) {
+                        IResource r = resourceByPath.get(f);
+                        if (r != null)
+                            changedResourcePaths.add(r.getPath());
+                    }
+                    String prefix = vfsPath.endsWith("/") ? vfsPath : vfsPath + "/";
+                    for (String f : deletedFiles) {
+                        changedResourcePaths.add(f.startsWith("file:") ? f : prefix + f);
+                    }
+                    resourceDependencyIndexService.rebuildEdgesForChangedPaths(indexId, changedResourcePaths);
+                } else {
+                    LOG.warn("ResourceDependencyIndexService not injected; skipping resource-dependency incremental rebuild for {}", indexId);
+                }
 
                 // Actual changes invalidate at the branch end: earlier invalidation would be
                 // undone by persistSingleFileInSession re-creating cache entries mid-flight.
