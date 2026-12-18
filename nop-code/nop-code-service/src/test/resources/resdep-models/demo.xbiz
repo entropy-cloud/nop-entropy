@@ -1,15 +1,40 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <biz x:schema="/nop/schema/biz/xbiz.xdef" xmlns:x="/nop/schema/xdsl.xdef">
 
-    <!-- WI4 测试夹具：xbiz 模型（XDSL_BIZ + BIZ_METHOD 子节点，适配器 DslModelParser 自加载）。
-         action 标签为 mutation/query（biz:kind 语义），arg 为 action 直接子元素 -->
+    <!-- WI4/WI5 测试夹具：
+         - mutation/query/loader 基本形态（WI4 符号断言）
+         - refLoader：schema bizObjName="refObj" → ORM_REF slot 边到 ref.xmeta（WI5 (a)）
+         - refLoader 内 prop schema bizObjName="meta" → 跨对象 slot 边到 meta.xmeta（WI5 (b)）
+         - thisObjLoader：schema bizObjName="THIS_OBJ" → resolved=false 诚实信封（WI5 (c)）
+         - sourceLoader：纯 source 无静态字段事实 → 不产 ORM_REF 边（WI5 (d)） -->
     <actions>
         <mutation name="demoAction">
-            <arg name="arg0" displayName="arg0" type="String" mandatory="true"/>
+            <arg name="arg0" type="String" mandatory="true"/>
         </mutation>
         <query name="demoQuery"/>
     </actions>
     <loaders>
         <loader name="demoLoader"/>
+        <loader name="refLoader">
+            <return>
+                <schema bizObjName="refObj">
+                    <props>
+                        <prop name="data" type="String">
+                            <schema bizObjName="meta"/>
+                        </prop>
+                        <prop name="plain" type="String"/>
+                    </props>
+                </schema>
+            </return>
+        </loader>
+        <loader name="thisObjLoader">
+            <return>
+                <schema bizObjName="THIS_OBJ"/>
+            </return>
+        </loader>
+        <loader name="sourceLoader">
+            <return graphql:type="String"/>
+            <source>return 'ok'</source>
+        </loader>
     </loaders>
 </biz>

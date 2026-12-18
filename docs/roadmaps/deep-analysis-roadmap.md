@@ -36,7 +36,7 @@
 ### M2 — nop 框架语义层适配器
 
 - [x] WI4 "nop-model" 适配 SPI `INopModelAdapter`（独立于文本驱动的 `ILanguageAdapter` 管线）：view.xml / xbiz / xmeta / orm.xml / page.yaml 解析为 `CodeSymbol` 树，与 Java 符号进入同一张图（deps: WI1）
-- [ ] WI5 ORM 实体字段级血缘：`OrmModel` 实体/字段节点 + xbiz `@BizLoader` 属性读写连边（对标 cobol 字段全息卡）（deps: WI4）
+- [x] WI5 ORM 实体字段级血缘：`OrmModel` 实体/字段节点 + xbiz `@BizLoader` 属性读写连边（对标 cobol 字段全息卡）（deps: WI4）
 - [ ] WI6 Flux JSON 语义边提取器：新增 `IResourceEdgeExtractor` 扩展点（独立于符号级 `ISemanticEdgeExtractor`），从 Flux JSON Schema / `*.flux.yaml` 抽取 页面→view.xml→@BizQuery/@BizMethod→ORM 实体→表 的全链路边；ActionSchema `action+args+then` DAG 以 flow 边入图（deps: WI4）
 - [ ] WI7 XLang 模板/xlib 引用边：XPL 模板调用标签库、`x:gen-extends` 链入图（deps: WI4）
 

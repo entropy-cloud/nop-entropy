@@ -206,6 +206,8 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **资源依赖图查询面（WI3）**：`NopCodeResourceGraph__getResourceDeps/getReverseResourceDeps/getDeltaOverrides(indexId, path, limit)`——正向依赖（fromPath 命中，按 toPath 排序）/反向被依赖（toPath 命中，按 fromPath 排序）/Delta 覆盖（edgeType=DELTA_OVERRIDE 且 path 命中，按 layerPriority 排序）；limit 缺省 100、硬上限 `nop.code.resource-index.query-limit`（缺省 1000），超限 fail-fast 抛 `nop.err.code.query-limit-exceeded` 不截断；`@Auth(roles="admin")`；不复用 exportGraph 截断通道。
 
+**ORM 字段级血缘（WI5）**：`OrmRefEdgeExtractor` 从 xbiz action/loader 的 return/arg schema 提取实体字段引用 → `ORM_REF` 边（slot 级：toPath=`目标xmeta路径#propName`，fragment 参与唯一键）。解析规则：schema/prop 的 `bizObjName` 解析到已索引 xmeta（路径后缀 `/{bizObjName}.xmeta` + VFS 存在性）→ resolved=true slot 边（prop 自带 bizObjName 跨对象引用优先）；THIS_OBJ/未索引 → schema 级 resolved=false（诚实信封）；纯 `<source>`/`graphql:type` 无静态事实不产边；递归深度 1 层。增量失效：toPath 带 fragment 的边随目标 xmeta 变更删除重建（`rebuildEdgesForChangedPaths` like 前缀匹配）。
+
 **资源依赖边增量重建（WI1）**：`triggerIncrementalIndex` 增量分支在指纹保存后调用 `ResourceDependencyIndexService.rebuildEdgesForChangedPaths`——变更资源重收集，以变更路径为 toPath 的旧边所在 fromPath 资源同步重建（反向依赖修复）；失败随事务回滚。
 
 **失效点提交点语义（W-12）**：indexDirectory / indexFileSet / deleteIndex / batchDeleteFileRecords 四站点的分析缓存失效经 `CodeIndexAfterCommit.run` 在 **runInTransaction 事务体首行**注册、提交点执行——回滚不误杀、并发回填窗被提交点失效闭合；`CodeIndexAfterCommit` 无打开事务直调抛 `ERR_TXN_NOT_IN_TRANSACTION`（注册须在已开事务上，静默 no-op 即缺陷形态）；indexFile / triggerIncrementalIndex 两站点锁内事务后直调为正确对照，**冻结不改**。

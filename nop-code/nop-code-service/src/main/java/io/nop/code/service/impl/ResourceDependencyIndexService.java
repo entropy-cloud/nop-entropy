@@ -119,7 +119,10 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
     @Override
     public int indexResourceDependencies(String indexId, String vfsPath) {
         List<IResource> resources = collectModelResources(vfsPath);
-        return collectAndPersist(indexId, resources);
+        java.util.Set<String> paths = new java.util.LinkedHashSet<>();
+        for (IResource r : resources)
+            paths.add(r.getPath());
+        return collectAndPersist(indexId, resources, paths);
     }
 
     @Override
@@ -139,6 +142,8 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
                     for (String path : changedVfsPaths) {
                         orFilters.add(FilterBeans.eq("fromPath", path));
                         orFilters.add(FilterBeans.eq("toPath", path));
+                        // WI5：slot fragment 边（toPath=path#prop）随目标变更失效
+                        orFilters.add(FilterBeans.like("toPath", path + "#"));
                     }
                     touching.addFilter(FilterBeans.or(orFilters));
 
@@ -164,7 +169,8 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
             if (res != null && res.exists())
                 resources.add(res);
         }
-        return collectAndPersist(indexId, resources);
+        // WI5：增量重收集为小集合，orm-ref 解析以 VFS 存在性兜底（plan F5 裁定）
+        return collectAndPersist(indexId, resources, toRecollect);
     }
 
     // ---- internal ----
@@ -271,7 +277,7 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
         return suffixes;
     }
 
-    private int collectAndPersist(String indexId, List<IResource> resources) {
+    private int collectAndPersist(String indexId, List<IResource> resources, java.util.Collection<String> collectedPaths) {
         IResourceComponentManager cm = ResourceComponentManager.instance();
 
         // 先收集全部 delta 层名，保证 layerPriority 映射确定（plan 2610 决策 4）
@@ -317,6 +323,20 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
                         modelSymbolStore().persist(indexId, res, symbols);
                 } catch (Exception e) {
                     LOG.warn("nop.warn.code.resource-index.adapt-failed:path={}", path, e);
+                }
+            }
+
+            // WI5：xbiz 的 orm-ref 血缘边（schema 确定性事实 + 诚实信封；异常 WARN 隔离）
+            if (adapter instanceof io.nop.code.service.adapter.XBizModelAdapter && collectedPaths != null) {
+                try {
+                    List<io.nop.code.service.adapter.OrmRefEdgeExtractor.OrmRefEdge> refEdges =
+                            new io.nop.code.service.adapter.OrmRefEdgeExtractor().extract(res, collectedPaths);
+                    for (io.nop.code.service.adapter.OrmRefEdgeExtractor.OrmRefEdge ref : refEdges) {
+                        addEdge(indexId, edges, edgeKeys, io.nop.code.service.adapter.OrmRefEdgeExtractor.EDGE_TYPE_ORM_REF,
+                                path, ref.toPath, ref.extractorId, ref.resolved, priority);
+                    }
+                } catch (Exception e) {
+                    LOG.warn("nop.warn.code.resource-index.orm-ref-failed:path={}", path, e);
                 }
             }
 
