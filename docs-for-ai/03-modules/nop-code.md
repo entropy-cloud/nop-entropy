@@ -202,6 +202,8 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **SymbolTable 并发契约（F3，CODEINDEX-RT-003）**：两索引 map 为 ConcurrentHashMap、`truncated` volatile——点读（getByQualifiedName/getById/size/isTruncated）与 findAllByQualifiedNamePrefix 无需外部同步（CHM 弱一致）；**判重必须用 `putIfAbsent(CodeSymbol)`**（get-then-add check-then-act 非原子，禁回退）；null qualifiedName/id 有守卫（CHM putIfAbsent(null,…) NPE）；**`getAll()` 保留 synchronized 防御快照为冻结契约**（WP-5 AR-155/158 强隔离，CHM 弱一致迭代不满足）。
 
+**资源依赖图查询面（WI3）**：`NopCodeResourceGraph__getResourceDeps/getReverseResourceDeps/getDeltaOverrides(indexId, path, limit)`——正向依赖（fromPath 命中，按 toPath 排序）/反向被依赖（toPath 命中，按 fromPath 排序）/Delta 覆盖（edgeType=DELTA_OVERRIDE 且 path 命中，按 layerPriority 排序）；limit 缺省 100、硬上限 `nop.code.resource-index.query-limit`（缺省 1000），超限 fail-fast 抛 `nop.err.code.query-limit-exceeded` 不截断；`@Auth(roles="admin")`；不复用 exportGraph 截断通道。
+
 **资源依赖边增量重建（WI1）**：`triggerIncrementalIndex` 增量分支在指纹保存后调用 `ResourceDependencyIndexService.rebuildEdgesForChangedPaths`——变更资源重收集，以变更路径为 toPath 的旧边所在 fromPath 资源同步重建（反向依赖修复）；失败随事务回滚。
 
 **失效点提交点语义（W-12）**：indexDirectory / indexFileSet / deleteIndex / batchDeleteFileRecords 四站点的分析缓存失效经 `CodeIndexAfterCommit.run` 在 **runInTransaction 事务体首行**注册、提交点执行——回滚不误杀、并发回填窗被提交点失效闭合；`CodeIndexAfterCommit` 无打开事务直调抛 `ERR_TXN_NOT_IN_TRANSACTION`（注册须在已开事务上，静默 no-op 即缺陷形态）；indexFile / triggerIncrementalIndex 两站点锁内事务后直调为正确对照，**冻结不改**。

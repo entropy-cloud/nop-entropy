@@ -16,6 +16,11 @@ public interface NopCodeErrors {
     ErrorCode ERR_NO_ANALYZER_FOR_FILE =
             define("nop.err.code.no-analyzer-for-file", "No analyzer registered for file: {filePath}", ARG_FILE_PATH);
 
+    ErrorCode ERR_CODE_QUERY_LIMIT_EXCEEDED =
+            define("nop.err.code.query-limit-exceeded",
+                    "Query limit exceeds configured maximum (fail-fast, no truncation): limit={limit}, maxLimit={maxLimit}",
+                    ARG_LIMIT, "maxLimit");
+
     ErrorCode ERR_CODE_RESOURCE_EDGE_COUNT_EXCEEDED =
             define("nop.err.code.resource-edge-count-exceeded",
                     "Resource dependency index exceeds edge limit (fail-fast, no silent truncation): indexId={indexId}, edgeCount={edgeCount}, limit={limit}",
