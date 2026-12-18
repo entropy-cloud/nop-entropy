@@ -1,0 +1,18 @@
+{
+  "id": "",
+  "indexId": "",
+  "fromPath": "",
+  "toPath": "",
+  "edgeType": "",
+  "edgeType_label": "",
+  "deltaLayer": "",
+  "layerPriority": 0,
+  "moduleId": "",
+  "resolved": false,
+  "heuristic": false,
+  "extractorId": "",
+  "version": 0,
+  "createTime": "2000-01-01 14:00:00",
+  "updateTime": "2000-01-01 14:00:00",
+  "index": null
+}

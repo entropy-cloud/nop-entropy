@@ -15,6 +15,7 @@ entity:
     NopCodeSymbol: Symbol
     NopCodeUnresolvedRef: Unresolved Reference
     NopCodeUsage: Symbol Usage
+    NopResourceDependency: Resource Dependency
 prop:
   label:
     NopCodeAnnotationUsage:
@@ -174,6 +175,7 @@ prop:
       files: null
       symbols: null
       dependencies: null
+      resourceDependencies: null
       flows: null
       usages: null
       calls: null
@@ -321,3 +323,20 @@ prop:
       enclosingSymbol: null
       enclosingSymbol.name: null
       metadataComponent: null
+    NopResourceDependency:
+      id: null
+      indexId: null
+      fromPath: null
+      toPath: null
+      edgeType: null
+      edgeType_label: null
+      deltaLayer: null
+      layerPriority: null
+      moduleId: null
+      resolved: null
+      heuristic: null
+      extractorId: null
+      version: null
+      createTime: null
+      updateTime: null
+      index: null

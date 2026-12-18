@@ -112,6 +112,17 @@
             <option code="IMPLEMENTS" label="实现" value="20"/>
             <option code="MIXIN" label="混入" value="30"/>
         </dict>
+        <dict label="资源依赖边类型" name="code/edge-type" valueType="string">
+            <description>资源级依赖边的类型（NopResourceDependency.edgeType）。delta-override: Delta 层覆盖 Base 模型；x-extends: x:extends 差量继承（含 x:gen-extends 编译期继承链）；include: XPL c:include 引用；import: xlib 等导入引用；biz-ref: view/flux 调用 @BizQuery/@BizMethod；orm-ref: xbiz/@BizLoader 触达 orm 实体/字段；loader-ref: 模型加载期显式加载的路径依赖；module-depends: app.module.yaml dependsOn</description>
+            <option code="DELTA_OVERRIDE" label="Delta覆盖" value="10"/>
+            <option code="X_EXTENDS" label="差量继承" value="20"/>
+            <option code="INCLUDE" label="包含引用" value="30"/>
+            <option code="IMPORT" label="导入引用" value="40"/>
+            <option code="BIZ_REF" label="业务引用" value="50"/>
+            <option code="ORM_REF" label="ORM字段引用" value="60"/>
+            <option code="LOADER_REF" label="加载依赖" value="70"/>
+            <option code="MODULE_DEPENDS" label="模块依赖" value="80"/>
+        </dict>
         <dict label="语义关系类型" name="code/semantic_relation_type" valueType="string">
             <description>符号间语义关系类型</description>
             <option code="SEMANTICALLY_SIMILAR_TO" label="语义相似" value="10"/>
@@ -208,6 +219,12 @@
                 </to-many>
                 <to-many cascadeDelete="true" displayName="依赖列表" name="dependencies"
                          refEntityName="io.nop.code.dao.entity.NopCodeDependency" refPropName="index">
+                    <join>
+                        <on leftProp="id" rightProp="indexId"/>
+                    </join>
+                </to-many>
+                <to-many cascadeDelete="true" displayName="资源依赖列表" name="resourceDependencies"
+                         refEntityName="io.nop.code.dao.entity.NopResourceDependency" refPropName="index">
                     <join>
                         <on leftProp="id" rightProp="indexId"/>
                     </join>
@@ -850,6 +867,67 @@
             </relations>
             <unique-keys>
                 <unique-key columns="indexId,dependencyKeyHash" name="uk_dependency_unique"/>
+            </unique-keys>
+        </entity>
+        <entity className="io.nop.code.dao.entity.NopResourceDependency" displayName="资源依赖"
+                name="io.nop.code.dao.entity.NopResourceDependency" registerShortName="true"
+                tableName="nop_code_resource_dependency" i18n-en:displayName="Resource Dependency" ext:icon="network">
+            <columns>
+                <column code="ID" displayName="依赖ID" domain="codeId" mandatory="true" name="id" precision="36"
+                        primary="true" propId="1" stdDataType="string" stdSqlType="VARCHAR" tagSet="seq" ui:show="X"/>
+                <column code="INDEX_ID" displayName="索引ID" domain="codeId" mandatory="true" name="indexId"
+                        precision="36" propId="2" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="FROM_PATH" displayName="源资源路径" domain="filePath" mandatory="true" name="fromPath"
+                        precision="500" propId="3" stdDataType="string" stdSqlType="VARCHAR" tagSet="disp"/>
+                <column code="TO_PATH" displayName="目标资源路径" domain="filePath" mandatory="true" name="toPath"
+                        precision="500" propId="4" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="EDGE_TYPE" displayName="边类型" mandatory="true" name="edgeType" precision="30" propId="5"
+                        stdDataType="string" stdSqlType="VARCHAR" ext:dict="code/edge-type"/>
+                <column code="DELTA_LAYER" displayName="Delta层" mandatory="true" name="deltaLayer" propId="6"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="LAYER_PRIORITY" displayName="层序" name="layerPriority" propId="7" stdDataType="int"
+                        stdSqlType="INTEGER"/>
+                <column code="MODULE_ID" displayName="所属模块" name="moduleId" propId="8" stdDataType="string"
+                        stdSqlType="VARCHAR"/>
+                <column code="RESOLVED" displayName="是否已解析" name="resolved" propId="9" stdDataType="boolean"
+                        stdSqlType="BOOLEAN"/>
+                <column code="HEURISTIC" displayName="是否启发式" name="heuristic" propId="10" stdDataType="boolean"
+                        stdSqlType="BOOLEAN"/>
+                <column code="EXTRACTOR_ID" displayName="提取器标识" name="extractorId" propId="11" stdDataType="string"
+                        stdSqlType="VARCHAR"/>
+                <column code="VERSION" displayName="版本" name="version" propId="12" stdDataType="int"
+                        stdSqlType="INTEGER"/>
+                <column code="CREATE_TIME" displayName="创建时间" name="createTime" propId="13" stdDataType="timestamp"
+                        stdSqlType="TIMESTAMP"/>
+                <column code="UPDATE_TIME" displayName="更新时间" name="updateTime" propId="14" stdDataType="timestamp"
+                        stdSqlType="TIMESTAMP"/>
+            </columns>
+            <comment>资源级静态依赖边：VFS 模型加载期依赖集聚合（from 资源引用 to 资源）。toPath 为 fromPath 自身时表示加载失败的未解析边</comment>
+            <indexes>
+                <index name="ix_nop_code_res_dep_index_id_from_path">
+                    <column name="indexId"/>
+                    <column name="fromPath"/>
+                </index>
+                <index name="ix_nop_code_res_dep_index_id_to_path">
+                    <column name="indexId"/>
+                    <column name="toPath"/>
+                </index>
+                <index name="ix_nop_code_res_dep_index_id_from_to">
+                    <column name="indexId"/>
+                    <column name="fromPath"/>
+                    <column name="toPath"/>
+                </index>
+            </indexes>
+            <relations>
+                <to-one name="index" refDisplayName="资源依赖" refEntityName="io.nop.code.dao.entity.NopCodeIndex"
+                        refPropName="resourceDependencies" tagSet="pub">
+                    <join>
+                        <on leftProp="indexId" rightProp="id"/>
+                    </join>
+                </to-one>
+            </relations>
+            <unique-keys>
+                <unique-key columns="indexId,fromPath,toPath,edgeType,deltaLayer" name="uk_res_dep_unique"/>
             </unique-keys>
         </entity>
         <entity className="io.nop.code.dao.entity.NopCodeUnresolvedRef" displayName="未解析引用"

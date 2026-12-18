@@ -339,6 +339,46 @@ public interface _NopCodeDaoConstants {
     String RELATION_TYPE_MIXIN = "30";
                     
     /**
+     * 资源依赖边类型: Delta覆盖 
+     */
+    String EDGE_TYPE_DELTA_OVERRIDE = "10";
+                    
+    /**
+     * 资源依赖边类型: 差量继承 
+     */
+    String EDGE_TYPE_X_EXTENDS = "20";
+                    
+    /**
+     * 资源依赖边类型: 包含引用 
+     */
+    String EDGE_TYPE_INCLUDE = "30";
+                    
+    /**
+     * 资源依赖边类型: 导入引用 
+     */
+    String EDGE_TYPE_IMPORT = "40";
+                    
+    /**
+     * 资源依赖边类型: 业务引用 
+     */
+    String EDGE_TYPE_BIZ_REF = "50";
+                    
+    /**
+     * 资源依赖边类型: ORM字段引用 
+     */
+    String EDGE_TYPE_ORM_REF = "60";
+                    
+    /**
+     * 资源依赖边类型: 加载依赖 
+     */
+    String EDGE_TYPE_LOADER_REF = "70";
+                    
+    /**
+     * 资源依赖边类型: 模块依赖 
+     */
+    String EDGE_TYPE_MODULE_DEPENDS = "80";
+                    
+    /**
      * 语义关系类型: 语义相似 
      */
     String SEMANTIC_RELATION_TYPE_SEMANTICALLY_SIMILAR_TO = "10";

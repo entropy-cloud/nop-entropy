@@ -83,6 +83,12 @@
                 <item bizObjName="NopCodeDependency"/>
             </schema>
         </prop>
+        <prop name="resourceDependencies" displayName="资源依赖列表" ext:kind="to-many" internal="true" ext:joinLeftProp="id"
+              ext:joinRightProp="indexId" ext:joinRightDisplayProp="fromPath" lazy="true" published="false">
+            <schema>
+                <item bizObjName="NopResourceDependency"/>
+            </schema>
+        </prop>
         <prop name="flows" displayName="执行流" ext:kind="to-many" internal="true" ext:joinLeftProp="id"
               ext:joinRightProp="indexId" ext:joinRightDisplayProp="name" lazy="true" published="false">
             <schema>

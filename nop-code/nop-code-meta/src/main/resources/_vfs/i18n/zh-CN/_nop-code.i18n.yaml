@@ -15,6 +15,7 @@ entity:
     NopCodeSymbol: 符号
     NopCodeUnresolvedRef: 未解析引用
     NopCodeUsage: 符号引用
+    NopResourceDependency: 资源依赖
 prop:
   label:
     NopCodeAnnotationUsage:
@@ -173,6 +174,7 @@ prop:
       language: 编程语言
       lastIndexed: 最后索引时间
       name: 索引名称
+      resourceDependencies: 资源依赖列表
       rootPath: 根路径
       semanticEdges: 语义边
       status: 状态
@@ -321,3 +323,20 @@ prop:
       symbol: null
       symbol.name: null
       symbolId: 被引用符号ID
+    NopResourceDependency:
+      createTime: 创建时间
+      deltaLayer: Delta层
+      edgeType: 边类型
+      edgeType_label: 边类型
+      extractorId: 提取器标识
+      fromPath: 源资源路径
+      heuristic: 是否启发式
+      id: 依赖ID
+      index: null
+      indexId: 索引ID
+      layerPriority: 层序
+      moduleId: 所属模块
+      resolved: 是否已解析
+      toPath: 目标资源路径
+      updateTime: 更新时间
+      version: 版本

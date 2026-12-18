@@ -1,0 +1,39 @@
+# __XGEN_FORCE_OVERRIDE__
+label: 资源依赖边类型
+locale: zh-CN
+valueType: string
+description: 资源级依赖边的类型（NopResourceDependency.edgeType）。delta-override: Delta 层覆盖 Base 模型；x-extends: x:extends 差量继承（含 x:gen-extends 编译期继承链）；include: XPL c:include 引用；import: xlib 等导入引用；biz-ref: view/flux 调用 @BizQuery/@BizMethod；orm-ref: xbiz/@BizLoader 触达 orm 实体/字段；loader-ref: 模型加载期显式加载的路径依赖；module-depends: app.module.yaml dependsOn
+options:
+
+  - label: Delta覆盖
+    value: 10
+    description: 
+  
+  - label: 差量继承
+    value: 20
+    description: 
+  
+  - label: 包含引用
+    value: 30
+    description: 
+  
+  - label: 导入引用
+    value: 40
+    description: 
+  
+  - label: 业务引用
+    value: 50
+    description: 
+  
+  - label: ORM字段引用
+    value: 60
+    description: 
+  
+  - label: 加载依赖
+    value: 70
+    description: 
+  
+  - label: 模块依赖
+    value: 80
+    description: 
+  

@@ -78,6 +78,9 @@ public class _NopCodeIndex extends DynamicOrmEntity{
     /* relation: 依赖列表 */
     public static final String PROP_NAME_dependencies = "dependencies";
     
+    /* relation: 资源依赖列表 */
+    public static final String PROP_NAME_resourceDependencies = "resourceDependencies";
+    
     /* relation: 执行流 */
     public static final String PROP_NAME_flows = "flows";
     
@@ -736,6 +739,16 @@ public class _NopCodeIndex extends DynamicOrmEntity{
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeDependency> getDependencies(){
        return _dependencies;
+    }
+       
+    private final OrmEntitySet<io.nop.code.dao.entity.NopResourceDependency> _resourceDependencies = new OrmEntitySet<>(this, PROP_NAME_resourceDependencies,
+        io.nop.code.dao.entity.NopResourceDependency.PROP_NAME_index, null,io.nop.code.dao.entity.NopResourceDependency.class);
+
+    /**
+     * 资源依赖列表。 refPropName: index, keyProp: {rel.keyProp}
+     */
+    public final IOrmEntitySet<io.nop.code.dao.entity.NopResourceDependency> getResourceDependencies(){
+       return _resourceDependencies;
     }
        
     private final OrmEntitySet<io.nop.code.dao.entity.NopCodeFlow> _flows = new OrmEntitySet<>(this, PROP_NAME_flows,
