@@ -135,6 +135,10 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
 
     @Override
     public int indexResourceDependencies(String indexId, String vfsPath) {
+        // 全量索引语义（plan 2635 Fix，2026-12-19）：重索引前清空该 index 旧边集——
+        // 否则重复全量索引对同一唯一键累积重复行，被 WI10 全集指纹暴露为内容不稳定
+        daoProvider.daoFor(NopResourceDependency.class)
+                .deleteByQuery(new QueryBean().addFilter(FilterBeans.eq("indexId", indexId)));
         List<IResource> resources = collectModelResources(vfsPath);
         java.util.Set<String> paths = new java.util.LinkedHashSet<>();
         for (IResource r : resources)
@@ -186,8 +190,18 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
             if (res != null && res.exists())
                 resources.add(res);
         }
-        // WI5：增量重收集为小集合，orm-ref 解析以 VFS 存在性兜底（plan F5 裁定）
-        return collectAndPersist(indexId, resources, toRecollect);
+        // 解析上下文（plan 2635 Fix，2026-12-19）：orm-ref 等提取器按 collectedPaths
+        // 成员解析目标路径——只传变更子集会把本可解析的边重收集成 resolved=false，
+        // 全集指纹随之漂移（TestGraphFingerprint (b) 复现）。故传入全 index 的
+        // distinct fromPath 作为解析上下文，重收集仍只做变更子集。
+        Set<String> resolutionPaths = new LinkedHashSet<>(toRecollect);
+        QueryBean allPathsQuery = new QueryBean();
+        allPathsQuery.addFilter(FilterBeans.eq("indexId", indexId));
+        allPathsQuery.addField(io.nop.api.core.beans.query.QueryFieldBean.forField("fromPath"));
+        allPathsQuery.setDistinct(true);
+        for (NopResourceDependency row : daoProvider.daoFor(NopResourceDependency.class).findAllByQuery(allPathsQuery))
+            resolutionPaths.add(row.getFromPath());
+        return collectAndPersist(indexId, resources, resolutionPaths);
     }
 
     // ---- internal ----
@@ -437,39 +451,49 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
             }
         }
 
-        // WI10/plan 2619：从内存边列表计算指纹（persistEdges 前——避免 evict 后实体状态不可靠）
-        List<io.nop.code.dao.entity.NopResourceDependency> resolvedEdges = new ArrayList<>();
-        Set<String> extractors = new java.util.TreeSet<>();
-        for (io.nop.code.dao.entity.NopResourceDependency edge : edges) {
-            if (Boolean.TRUE.equals(edge.getResolved())) {
-                resolvedEdges.add(edge);
-                extractors.add(edge.getExtractorId() + ":" + edge.getVersion());
-            }
-        }
-        String fingerprint = null;
-        if (!resolvedEdges.isEmpty()) {
-            resolvedEdges.sort(java.util.Comparator
-                    .comparing(io.nop.code.dao.entity.NopResourceDependency::getFromPath)
-                    .thenComparing(io.nop.code.dao.entity.NopResourceDependency::getToPath)
-                    .thenComparing(io.nop.code.dao.entity.NopResourceDependency::getEdgeType)
-                    .thenComparing(io.nop.code.dao.entity.NopResourceDependency::getDeltaLayer));
-            StringBuilder fp = new StringBuilder();
-            for (io.nop.code.dao.entity.NopResourceDependency edge : resolvedEdges) {
-                fp.append(edge.getFromPath()).append('\n')
-                  .append(edge.getToPath()).append('\n')
-                  .append(edge.getEdgeType()).append('\n')
-                  .append(edge.getDeltaLayer()).append('\n');
-            }
-            fingerprint = io.nop.code.core.util.DigestHelper.sha256Hex(
-                    fp.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 64);
-        }
-        String extractorsAgg = String.join(",", extractors);
-
         persistEdges(indexId, edges);
+
+        // WI10/plan 2619 修正（plan 2635 Fix，2026-12-19）：指纹必须覆盖全图边集而非本次增量子集——
+        // 增量重收集时按子集哈希回写会以部分哈希覆盖全图指纹（TestGraphFingerprint (b) 场景下
+        // 子集无 resolved 边时更是直接把指纹清成 null）。persistEdges 提交后按 DB 全量 resolved 边重算。
+        String[] fpResult = computeFullGraphFingerprint(indexId);
+        String fingerprint = fpResult[0];
+        String extractorsAgg = fpResult[1];
 
         // 回写图指纹到 NopCodeIndex（漂移检测）
         updateGraphFingerprint(indexId, fingerprint, extractorsAgg);
         return edges.size();
+    }
+
+    /**
+     * 全图指纹（content determinism）：对 index 下全部 resolved 边按
+     * fromPath/toPath/edgeType/deltaLayer 排序哈希；extractors 为全量去重聚合。
+     * 空图返回 fingerprint=null（无事实可指纹）。
+     */
+    private String[] computeFullGraphFingerprint(String indexId) {
+        IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+        QueryBean query = new QueryBean();
+        query.addFilter(FilterBeans.eq("indexId", indexId));
+        query.addFilter(FilterBeans.eq("resolved", true));
+        query.addOrderField("fromPath", true);
+        query.addOrderField("toPath", true);
+        query.addOrderField("edgeType", true);
+        query.addOrderField("deltaLayer", true);
+        List<NopResourceDependency> resolvedEdges = dao.findAllByQuery(query);
+        if (resolvedEdges.isEmpty())
+            return new String[]{null, ""};
+        Set<String> extractors = new java.util.TreeSet<>();
+        StringBuilder fp = new StringBuilder();
+        for (NopResourceDependency edge : resolvedEdges) {
+            fp.append(edge.getFromPath()).append('\n')
+              .append(edge.getToPath()).append('\n')
+              .append(edge.getEdgeType()).append('\n')
+              .append(edge.getDeltaLayer()).append('\n');
+            extractors.add(edge.getExtractorId() + ":" + edge.getVersion());
+        }
+        String fingerprint = io.nop.code.core.util.DigestHelper.sha256Hex(
+                fp.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 64);
+        return new String[]{fingerprint, String.join(",", extractors)};
     }
 
     private int layerPriorityOf(String path, Map<String, Integer> layerPriorities) {
@@ -559,10 +583,16 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
     }
 
     /**
-     * moduleId：路径首个段（确定性规则；根路径本身或单段路径为 null）
+     * moduleId：路径首个段（确定性规则；根路径本身或单段路径为 null）。
+     * file: URI（文件系统根索引）先剥离 scheme，否则其分区全部塌缩进 `(root)`
+     * （WI12/plan 2635：分区键对两类索引根都成立）。
      */
     public static String resolveModuleId(String path) {
-        if (path == null || path.isEmpty() || !path.startsWith("/"))
+        if (path == null || path.isEmpty())
+            return null;
+        if (path.startsWith("file:"))
+            path = path.substring("file:".length());
+        if (!path.startsWith("/"))
             return null;
         int end = path.indexOf('/', 1);
         if (end < 0)

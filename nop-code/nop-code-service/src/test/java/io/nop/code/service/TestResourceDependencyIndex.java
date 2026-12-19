@@ -159,6 +159,8 @@ public class TestResourceDependencyIndex extends JunitAutoTestCase {
     @Test
     public void testModuleIdResolution() {
         assertEquals("nop", ResourceDependencyIndexService.resolveModuleId("/nop/test/resdep/base.beans.xml"));
+        // WI12/plan 2635：file: URI 先剥离 scheme，分区键对文件系统根索引同样成立
+        assertEquals("nop", ResourceDependencyIndexService.resolveModuleId("file:/nop/test/resdep/base.beans.xml"));
         assertEquals(null, ResourceDependencyIndexService.resolveModuleId("/root.xml"));
         assertEquals(null, ResourceDependencyIndexService.resolveModuleId("relative/path.xml"));
     }

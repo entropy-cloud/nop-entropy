@@ -6,7 +6,7 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.autotest.junit.JunitAutoTestCase;
 import io.nop.api.core.annotations.autotest.NopTestConfig;
 import io.nop.api.core.annotations.core.OptionalBoolean;
-import io.nop.code.api.dto.ResourceDependencyEdgeDto;
+import io.nop.code.service.graph.ResourceDependencyEdgeDto;
 import io.nop.code.service.api.IResourceDependencyIndexService;
 import io.nop.code.service.graph.NopCodeResourceGraphBizModel;
 import io.nop.dao.api.IDaoProvider;

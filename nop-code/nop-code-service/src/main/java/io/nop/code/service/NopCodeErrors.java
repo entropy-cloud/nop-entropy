@@ -12,6 +12,7 @@ public interface NopCodeErrors {
     String ARG_TOTAL_BYTES = "totalBytes";
     String ARG_LIMIT = "limit";
     String ARG_EDGE_COUNT = "edgeCount";
+    String ARG_MODULE_ID = "moduleId";
 
     ErrorCode ERR_NO_ANALYZER_FOR_FILE =
             define("nop.err.code.no-analyzer-for-file", "No analyzer registered for file: {filePath}", ARG_FILE_PATH);
@@ -77,4 +78,10 @@ public interface NopCodeErrors {
     ErrorCode ERR_CODE_EXPORT_ARTIFACT_ROOT_MISSING =
             define("nop.err.code.export-artifact-root-missing",
                     "Export artifact root is not configured: set cfg nop.code.export.artifact-root to use split mode");
+
+    ErrorCode ERR_CODE_MODULE_REQUIRED =
+            define("nop.err.code.module-required",
+                    "Partitioned graph query requires moduleId (fail-fast, no unpartitioned full fetch): indexId={indexId}. "
+                            + "Call getResourceGraphModules to list partitions; root-level rows use the synthetic partition '(root)'",
+                    ARG_INDEX_ID);
 }

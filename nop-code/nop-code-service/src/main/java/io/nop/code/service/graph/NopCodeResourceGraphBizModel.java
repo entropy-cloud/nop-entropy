@@ -6,7 +6,7 @@ import io.nop.api.core.annotations.biz.BizQuery;
 import io.nop.api.core.annotations.ioc.InjectValue;
 import io.nop.api.core.beans.FilterBeans;
 import io.nop.api.core.exceptions.NopException;
-import io.nop.code.api.dto.ResourceDependencyEdgeDto;
+import io.nop.code.service.graph.ResourceDependencyEdgeDto;
 import io.nop.code.dao.entity.NopResourceDependency;
 import io.nop.code.service.NopCodeErrors;
 import io.nop.graph.algorithm.ImpactPropagator;
@@ -271,6 +271,134 @@ public class NopCodeResourceGraphBizModel {
         out.put("heuristicEdges", heuristicList);
         out.put("summary", summary);
         return out;
+    }
+
+    /**
+     * WI12 合成 `(root)` 分区（plan 2635，审查 M-a 裁定）：resolveModuleId 对根/单段路径
+     * 返回 null 的行由此分区承载，避免不可达。
+     */
+    public static final String ROOT_PARTITION = "(root)";
+
+    /**
+     * WI12 分区枚举（plan 2635 Phase 1，审查 M-b）：distinct moduleId（null 计为 `(root)`），
+     * 工作台分区选择器的数据源。index 不存在 fail-fast。
+     */
+    @BizQuery
+    @Auth(roles = "admin")
+    public List<String> getResourceGraphModules(@io.nop.api.core.annotations.core.Name("indexId") String indexId) {
+        requireIndex(indexId);
+        IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+        QueryBean query = new QueryBean();
+        query.addFilter(FilterBeans.eq("indexId", indexId));
+        query.addField(io.nop.api.core.beans.query.QueryFieldBean.forField("moduleId"));
+        query.setDistinct(true);
+        List<NopResourceDependency> rows = dao.findAllByQuery(query);
+        List<String> modules = new ArrayList<>();
+        for (NopResourceDependency row : rows) {
+            modules.add(row.getModuleId() == null ? ROOT_PARTITION : row.getModuleId());
+        }
+        java.util.Collections.sort(modules);
+        return modules;
+    }
+
+    /**
+     * WI12 按模块分区的有界资源图出口（plan 2635 Phase 1，设计 §5 包络约束）：
+     * 单模块一页节点（出边 + 跨模块入边），nextCursor 按 fromPath 序推进。
+     * moduleId 缺失 fail-fast（新增 ERR_CODE_MODULE_REQUIRED）——分区是本出口存在的理由，
+     * 不提供无分区全量拉取；limit 包络与 getResourceDeps 一致，越界 fail-fast 不截断。
+     */
+    @BizQuery
+    @Auth(roles = "admin")
+    public ResourceGraphPageDto getResourceGraphPage(@io.nop.api.core.annotations.core.Name("indexId") String indexId,
+                                                     @io.nop.api.core.annotations.core.Name("moduleId") String moduleId,
+                                                     @io.nop.api.core.annotations.core.Name("cursor") String cursor,
+                                                     @io.nop.api.core.annotations.core.Name("limit") Integer limit) {
+        requireIndex(indexId);
+        if (moduleId == null || moduleId.isEmpty())
+            throw new NopException(NopCodeErrors.ERR_CODE_MODULE_REQUIRED).param(NopCodeErrors.ARG_INDEX_ID, indexId);
+        int effective = limit == null ? DEFAULT_LIMIT : limit;
+        if (effective > maxLimit)
+            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
+                    .param(ARG_LIMIT, effective).param("maxLimit", maxLimit);
+
+        IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+        QueryBean query = new QueryBean();
+        query.addFilter(FilterBeans.eq("indexId", indexId));
+        if (ROOT_PARTITION.equals(moduleId)) {
+            query.addFilter(FilterBeans.isNull("moduleId"));
+        } else {
+            query.addFilter(FilterBeans.eq("moduleId", moduleId));
+        }
+        if (cursor != null && !cursor.isEmpty())
+            query.addFilter(FilterBeans.gt("fromPath", cursor));
+        query.addOrderField("fromPath", true);
+        query.setLimit(effective);
+        List<NopResourceDependency> rows = dao.findAllByQuery(query);
+
+        // 按 fromPath 聚合出边；重复 fromPath 的多条边归入同一节点（不占额外节点配额）
+        java.util.LinkedHashMap<String, ResourceGraphNodeDto> nodes = new java.util.LinkedHashMap<>();
+        String lastFromPath = null;
+        for (NopResourceDependency row : rows) {
+            ResourceGraphNodeDto node = nodes.get(row.getFromPath());
+            if (node == null) {
+                node = new ResourceGraphNodeDto();
+                node.setNodeId(row.getFromPath());
+                node.setModuleId(row.getModuleId());
+                node.setOutEdges(new ArrayList<>());
+                node.setInEdges(new ArrayList<>());
+                nodes.put(row.getFromPath(), node);
+            }
+            node.getOutEdges().add(mapRow(row));
+            lastFromPath = row.getFromPath();
+        }
+
+        // 跨模块入边：toPath 落在本页节点上的边（有界：复用同一 limit 包络）
+        if (!nodes.isEmpty()) {
+            QueryBean inQuery = new QueryBean();
+            inQuery.addFilter(FilterBeans.eq("indexId", indexId));
+            inQuery.addFilter(FilterBeans.in("toPath", new ArrayList<>(nodes.keySet())));
+            // 只补跨分区入边：排除属于本分区（moduleId 相同 / root 分区排除非 null）的行。
+            // SQL 三值逻辑：not(eq(...)) 对 null moduleId 恒 UNKNOWN，必须显式 or(isNull,...)
+            inQuery.addFilter(ROOT_PARTITION.equals(moduleId)
+                    ? FilterBeans.not(FilterBeans.isNull("moduleId"))
+                    : FilterBeans.or(
+                            FilterBeans.isNull("moduleId"),
+                            FilterBeans.not(FilterBeans.eq("moduleId", moduleId))));
+            inQuery.addOrderField("fromPath", true);
+            inQuery.setLimit(effective);
+            for (NopResourceDependency row : dao.findAllByQuery(inQuery)) {
+                ResourceGraphNodeDto node = nodes.get(row.getToPath());
+                if (node != null)
+                    node.getInEdges().add(mapRow(row));
+            }
+        }
+
+        ResourceGraphPageDto page = new ResourceGraphPageDto();
+        page.setModuleId(moduleId);
+        page.setNodes(new ArrayList<>(nodes.values()));
+        // 满页且最后一条边即最后节点时可能仍有下一页；游标推进按 fromPath 序
+        page.setNextCursor(rows.size() >= effective && lastFromPath != null ? lastFromPath : null);
+        return page;
+    }
+
+    private void requireIndex(String indexId) {
+        if (indexId == null || indexId.isEmpty())
+            throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);
+        if (daoProvider.daoFor(io.nop.code.dao.entity.NopCodeIndex.class).getEntityById(indexId) == null)
+            throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);
+    }
+
+    private ResourceDependencyEdgeDto mapRow(NopResourceDependency row) {
+        ResourceDependencyEdgeDto dto = new ResourceDependencyEdgeDto();
+        dto.setFromPath(row.getFromPath());
+        dto.setToPath(row.getToPath());
+        dto.setEdgeType(row.getEdgeType());
+        dto.setDeltaLayer(row.getDeltaLayer());
+        dto.setLayerPriority(row.getLayerPriority());
+        dto.setResolved(row.getResolved());
+        dto.setHeuristic(row.getHeuristic());
+        dto.setExtractorId(row.getExtractorId());
+        return dto;
     }
 
     private QueryBean baseQuery(String indexId, String path, Integer limit) {
