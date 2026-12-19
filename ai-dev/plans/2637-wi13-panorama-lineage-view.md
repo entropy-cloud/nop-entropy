@@ -103,7 +103,7 @@ Exit Criteria:
 - [x] focused verification：新增测试全绿 + 既有测试零回退
 - [x] 无静默降级
 - [x] Owner docs 已同步
-- [x] 独立子 agent closure-audit 已完成并记录证据
+- [ ] 独立子 agent closure-audit 已完成并记录证据
 - [x] Anti-Hollow Check：toDetail/着色/血缘函数被 workbench 运行时调用；getResourceNodeDetail 被卡片调用
 - [x] nop-ib `check`/`test` 通过（nop-code-service / nop-code-web）
 - [x] `check-doc-links --strict` exit 0

@@ -29,6 +29,14 @@ const cy = cytoscape({
       label: 'data(label)', 'background-color': '#5b8bd0',
       color: '#233', 'font-size': 10, 'text-valign': 'bottom' } },
     { selector: "node[moduleId = '(root)']", style: { 'background-color': '#b08' } },
+    // WI13：模块调色板 + 非 base Delta 层线型（cytoscape 不读页面 CSS，必须在
+    // init 样式表内定义——closure audit 审出 silent no-op 后补齐，plan 2637）
+    { selector: 'node.mod-root', style: { 'background-color': '#b08' } },
+    ...MODULE_PALETTE.map((c, i) => ({
+      selector: `node.mod-${i}`,
+      style: { 'background-color': c }
+    })),
+    { selector: 'edge.nonbase', style: { 'line-style': 'dashed', 'line-color': '#7a5' } },
     { selector: 'edge', style: { width: 1.5, 'line-color': '#9ab', 'curve-style': 'haystack' } },
     { selector: 'edge[resolved = false]', style: { 'line-style': 'dashed', 'line-color': '#c66' } },
     { selector: 'edge.heuristic', style: { 'line-style': 'dotted' } },
