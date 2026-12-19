@@ -207,6 +207,8 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **资源依赖图查询面（WI3）**：`NopCodeResourceGraph__getResourceDeps/getReverseResourceDeps/getDeltaOverrides(indexId, path, limit)`——正向依赖（fromPath 命中，按 toPath 排序）/反向被依赖（toPath 命中，按 fromPath 排序）/Delta 覆盖（edgeType=DELTA_OVERRIDE 且 path 命中，按 layerPriority 排序）；limit 缺省 100、硬上限 `nop.code.resource-index.query-limit`（缺省 1000），超限 fail-fast 抛 `nop.err.code.query-limit-exceeded` 不截断；`@Auth(roles="admin")`；不复用 exportGraph 截断通道。
 
+**知识缺口看板数据面（WI11）**：`NopCodeResourceGraph__getGraphGaps(indexId)` 返回结构化诚实信封：`unresolvedEdges`（resolved=false 边含 load-failure self-edge / unresolvable bizObjName / THIS_OBJ）/ `heuristicEdges`（heuristic=true 近似边）/ `summary`（各计数 + `provenComplete=false` 固定字段）。index 不存在 fail-fast `ERR_CODE_INDEX_NOT_FOUND`。外部消费方（UI/导出）不得省略 gaps 字段。coverage/precision gap 自动检测属 WI8 follow-up。
+
 **图指纹 manifest（WI10）**：`NopCodeIndex` 新增 `graphFingerprint`（VARCHAR 64，resolved 边按 fromPath/toPath/edgeType/deltaLayer 四键排序后 sha256）与 `graphExtractors`（VARCHAR 500，`extractorId:version` 去重排序聚合）列；`ResourceDependencyIndexService` 索引末尾回写；`NopCodeResourceGraph__getGraphFingerprint(indexId)` 查询返回 `{fingerprint, extractors}`（index 不存在 fail-fast `ERR_CODE_INDEX_NOT_FOUND`）。漂移检测语义：同内容二次索引 fingerprint 稳定；边集变更 fingerprint 变化；删除边不重建 → fingerprint 变化。
 
 **跨层影响分析（WI9）**：`NopCodeResourceGraph__getTraceImpact(indexId, path, direction, maxHops)`——`ImpactPropagator` 双向传播（ImpactConfig.maxDepth=maxHops、maxNodes=10_000）后按方向选择：边方向为 consumer→dependency，`down`（字段→页面找被影响者）= upstream 列表，`up` = downstream 列表；direction 非法值 fail-fast；riskLevel 为双向计算（DTO 附注）；maxHops 超硬上限 fail-fast。

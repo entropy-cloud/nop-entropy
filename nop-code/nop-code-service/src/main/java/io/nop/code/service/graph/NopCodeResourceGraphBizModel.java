@@ -4,6 +4,7 @@ import io.nop.api.core.annotations.directive.Auth;
 import io.nop.api.core.annotations.biz.BizModel;
 import io.nop.api.core.annotations.biz.BizQuery;
 import io.nop.api.core.annotations.ioc.InjectValue;
+import io.nop.api.core.beans.FilterBeans;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.code.api.dto.ResourceDependencyEdgeDto;
 import io.nop.code.dao.entity.NopResourceDependency;
@@ -211,6 +212,64 @@ public class NopCodeResourceGraphBizModel {
         Map<String, Object> out = new HashMap<>();
         out.put("fingerprint", index.getGraphFingerprint());
         out.put("extractors", index.getGraphExtractors());
+        return out;
+    }
+
+    /**
+     * WI11 知识缺口看板数据面（plan 2620，设计 §4.5）：资源依赖图的诚实信封查询。
+     * 返回三类结构化缺口：unresolved 边 / heuristic 近似边 / 固定 provenComplete=false。
+     * 外部消费方（UI/导出）不得省略 gaps 字段。
+     */
+    @BizQuery
+    @Auth(roles = "admin")
+    public Map<String, Object> getGraphGaps(@io.nop.api.core.annotations.core.Name("indexId") String indexId) {
+        if (indexId == null || indexId.isEmpty())
+            throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);
+        io.nop.code.dao.entity.NopCodeIndex index =
+                daoProvider.daoFor(io.nop.code.dao.entity.NopCodeIndex.class).getEntityById(indexId);
+        if (index == null)
+            throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);
+
+        IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+        QueryBean query = new QueryBean();
+        query.addFilter(FilterBeans.eq("indexId", indexId));
+        query.addFilter(FilterBeans.eq("resolved", false));
+        List<NopResourceDependency> unresolved = dao.findAllByQuery(query);
+
+        QueryBean hQuery = new QueryBean();
+        hQuery.addFilter(FilterBeans.eq("indexId", indexId));
+        hQuery.addFilter(FilterBeans.eq("heuristic", true));
+        List<NopResourceDependency> heuristic = dao.findAllByQuery(hQuery);
+
+        List<Map<String, Object>> unresolvedList = new ArrayList<>();
+        for (NopResourceDependency e : unresolved) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("fromPath", e.getFromPath());
+            item.put("toPath", e.getToPath());
+            item.put("edgeType", e.getEdgeType());
+            item.put("extractorId", e.getExtractorId());
+            item.put("deltaLayer", e.getDeltaLayer());
+            unresolvedList.add(item);
+        }
+
+        List<Map<String, Object>> heuristicList = new ArrayList<>();
+        for (NopResourceDependency e : heuristic) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("fromPath", e.getFromPath());
+            item.put("toPath", e.getToPath());
+            item.put("extractorId", e.getExtractorId());
+            heuristicList.add(item);
+        }
+
+        Map<String, Object> summary = new HashMap<>();
+        summary.put("unresolvedCount", unresolvedList.size());
+        summary.put("heuristicCount", heuristicList.size());
+        summary.put("provenComplete", false);
+
+        Map<String, Object> out = new HashMap<>();
+        out.put("unresolvedEdges", unresolvedList);
+        out.put("heuristicEdges", heuristicList);
+        out.put("summary", summary);
         return out;
     }
 

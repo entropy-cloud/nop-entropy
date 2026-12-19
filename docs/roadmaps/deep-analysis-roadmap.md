@@ -45,7 +45,7 @@
 - [x] WI8 全链路路径查询：页面→biz→实体→表的 k 路径查询（复用 `PathQueryExecutor`），对标外部 legacy 分析仓的跨层血缘查询（deps: WI5, WI6）
 - [x] WI9 影响分析融合：`getImpactAnalysis` 支持跨 Java/模型/资源三层传播（deps: WI8）
 - [x] WI10 图指纹 manifest：类比 cobol `factsFingerprint`，为全图绑定分析事实指纹，防索引漂移（deps: WI8）
-- [ ] WI11 知识缺口看板数据面：`UnresolvedRef` + `KnowledgeGapAnalyzer` 输出结构化"诚实信封"（显式声明盲区，不宣称 proven+complete）（deps: WI4）
+- [x] WI11 知识缺口看板数据面：`UnresolvedRef` + `KnowledgeGapAnalyzer` 输出结构化"诚实信封"（显式声明盲区，不宣称 proven+complete）（deps: WI4）
 
 ### M4 — CodeGraph 式图工作台
 
