@@ -27,8 +27,8 @@
 - 自动埋点：优先利用 Quarkus 扩展 / JDBC instrumentation 的自动埋点
   （Javaagent 为部署期可选增强，与 SDK 方式互斥，见设计 §3.2），
   平台只补框架特有边界（XDSL 加载、biz 方法、GraphQL）
-- 现有传播链改造而非替换：线上传播统一为标准 W3C `traceparent`/`baggage` 头（出站不再发送私有头）；
-  旧私有头 `nop-trace` 仅保留一个版本周期的**入站**兼容读取与响应回写双写（出站请求头不再发送）
+- 现有传播链改造而非替换：线上传播统一为标准 W3C `traceparent`/`baggage` 头；
+  旧私有头 `nop-trace` 直接移除，**不做兼容期**（调用方均为平台可控内部系统，随本版本同步升级）
 - 统计与诊断面：`GlobalStatManager`/`JdbcSqlStat`、`DevStat`、`DevDoc` 的 BizModel+`@Auth` 范式
 - 录制器：`nop-devtools-recorder` 的 RecordingServiceBoundaryCollector + `nop-devtools-gateway` 的 SpanCorrelator 作为开发期深录制的补充通道
 
@@ -36,9 +36,9 @@
 
 ### M1 — 标准底座（OTel 门面与双运行时适配）
 
-- [ ] WI1 内部 trace 门面：在 nop-api-core 定义 `ITraceSpan`/`TraceScope` 薄门面 + no-op 默认实现（no-op 路径行为不低于现状：traceId 生成/传播/MDC 等同现有路径，见设计 §9.5），核心模块（nop-core/nop-xlang/nop-orm/nop-biz）只依赖门面，不出现 OTel import（Owner: `nop-kernel/nop-api-core/design/trace-observability-design.md`；deps: 无）
+- [x] WI1 内部 trace 门面：在 nop-api-core 定义 `ITraceSpan`/`TraceScope` 薄门面 + no-op 默认实现（本地 traceId 生成/读取 API 单测证明；no-op 路径行为不低于现状的**运行时 parity 验收归 WI3**，Plan 2616 裁定，见设计 §9.5），核心模块（nop-core/nop-xlang/nop-orm/nop-biz）只依赖门面，不出现 OTel import（Plan: `ai-dev/plans/2616-wi1-trace-facade.md`；Owner: `ai-dev/design/nop-api-core/trace-observability-design.md`；deps: 无）
 - [ ] WI2 OTel 适配模块：新增顶层模块 `nop-observability`（运行时组件，不放入 nop-dev-tools 开发期工具面）提供 OTel-backed 实现——Quarkus 运行时桥接 `quarkus-opentelemetry`，Spring 运行时桥接 `micrometer-tracing-bridge-otel`；采样策略可配（默认 parent-based sampling）（deps: WI1）
-- [ ] WI3 传播协议规范化：线上传播统一为 W3C `traceparent`/`baggage`（出站 baggage 键白名单 + 总长上限）；旧私有头 `nop-trace` 入站兼容读取 + 响应头双写一个版本周期（deprecated，此后移除），出站请求头不再发送；`IContext.traceId` 改为 OTel Context 只读视图（`setTraceId` 存量调用方清单迁移：BatchTask/ContextProvider/DelegateContext/ContextHttpServerFilter/ContextBinder；`ApiConstants.HEADER_TRACE` 与 `ApiHeaders.setTrace/getTrace` 加 `@Deprecated` 且内部调用点清零，仅保留兼容读取一处）；MDC 键对齐 micrometer-tracing 惯例（`traceId`/`spanId`，桥接期与旧键 `nop-trace` 双写一个版本，`AuthMDCHelper` 等写入点同步迁移），tenant/session/user 键保留 `nop-` 前缀（deps: WI2）
+- [ ] WI3 传播协议规范化：线上传播统一为 W3C `traceparent`/`baggage`（出站 baggage 键白名单 + 总长上限）；旧私有头 `nop-trace` **直接移除，不做兼容期**——删除 `ApiConstants.HEADER_TRACE`/`MDC_NOP_TRACE` 常量与 `ApiHeaders.setTrace/getTrace`，`ContextHttpServerFilter` 改为标准协议（入站仅识别 `traceparent`，响应回写 `traceparent`）；`IContext.traceId` 改为 OTel Context 只读视图（`setTraceId` 存量调用方清单迁移：BatchTask/ContextProvider/DelegateContext/ContextHttpServerFilter/ContextBinder）；MDC 键直接改用 micrometer-tracing 标准键 `traceId`/`spanId`（`AuthMDCHelper` 等写入点同步迁移），tenant/session/user 键保留 `nop-` 前缀；破坏性变更在发布说明列明（deps: WI2）
 
 ### M2 — 关键路径埋点补齐
 
@@ -82,7 +82,7 @@ graph TD
 
 ## 跨领域关注点
 
-- **标准优先**：一切协议（传播头、span 模型、exporter）以 OTel/W3C 为准；自研只保留内部门面与兼容头。
+- **标准优先**：一切协议（传播头、span 模型、exporter）以 OTel/W3C 为准；自研只保留内部门面，无任何私有协议头。
 - **零依赖原则**：nop-kernel 核心模块不得新增 OTel 编译依赖，只依赖 WI1 门面。
 - **性能**：span 创建需走采样开关；默认采样率保守（如 parent-based 1.0 开发期、生产可配），环形缓冲有界防内存膨胀。
 - **响应式兼容**：context 传播必须覆盖 reactive 路径（OTel context-propagation 集成），不得只挂 ThreadLocal。
