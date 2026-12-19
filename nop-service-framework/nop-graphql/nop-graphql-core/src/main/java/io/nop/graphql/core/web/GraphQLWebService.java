@@ -20,6 +20,8 @@ import io.nop.api.core.ioc.BeanContainer;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.json.JSON;
 import io.nop.api.core.time.CoreMetrics;
+import io.nop.api.core.trace.TraceFacadeProvider;
+import io.nop.api.core.trace.TraceScope;
 import io.nop.api.core.util.FutureHelper;
 import io.nop.api.core.util.IOrdered;
 import io.nop.commons.functional.IAsyncFunctionInvoker;
@@ -94,6 +96,9 @@ public abstract class GraphQLWebService {
 
         ContextBinder binder = new ContextBinder();
         IGraphQLExecutionContext context = null;
+        // observability WI4（Plan 2622）：operation 级 span（request 解析成功后开启；
+        // 同步异常路径经 null 守卫标注）
+        final TraceScope[] spanHolder = new TraceScope[1];
         try {
 
             GraphQLRequestBean request = (GraphQLRequestBean) JSON.parseToBean(null, body, GraphQLRequestBean.class);
@@ -111,6 +116,11 @@ public abstract class GraphQLWebService {
             binder.init(req);
 
             IGraphQLExecutionContext ctx = context;
+            // observability WI4（Plan 2622）：GraphQL 请求边界 operation 级 span。
+            // span 对象持有引用，end 放最终 whenComplete——不改变 2598 的 log→build→
+            // responseBuilder→binder.close 顺序约束；recordError 标注异常/错误码路径
+            spanHolder[0] = TraceFacadeProvider.instance().startSpan("graphql.operation",
+                    Map.of("operationName", String.valueOf(request.getOperationName())));
             return engine.executeGraphQLAsync(context).thenApply(res -> {
                 LOG.info("nop.graphql.end-graphql-request:usedTime={},query={},errorCode={},msg={}",
                         CoreMetrics.currentTimeMillis() - beginTime, request.getQuery(), res.getErrorCode(),
@@ -123,6 +133,11 @@ public abstract class GraphQLWebService {
                 }
                 return responseBuilder.apply(engine.buildGraphQLResponse(null, e, ctx), ctx);
             }).whenComplete((v, e) -> {
+                if (spanHolder[0] != null) {
+                    if (e != null)
+                        spanHolder[0].getSpan().recordError(e);
+                    spanHolder[0].close();
+                }
                 binder.close();
             });
         } catch (Exception e) {
@@ -130,6 +145,10 @@ public abstract class GraphQLWebService {
             // → finally binder.close()，确保 nop-server-seq 写回发生在响应序列化之前
             try {
                 logGraphQLResult(beginTime, null, e, context);
+                if (spanHolder[0] != null) {
+                    spanHolder[0].getSpan().recordError(e);
+                    spanHolder[0].close();
+                }
                 return FutureHelper.success(responseBuilder.apply(engine.buildGraphQLResponse(null, e, context), context));
             } finally {
                 binder.close();
