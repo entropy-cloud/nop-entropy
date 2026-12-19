@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  nop-log 默认 logback 模板（observability WI7，Plan 2625）。
+  生效机制：logback 原生 classpath 探测（logback-test.xml > logback.xml）。
+  应用自带 logback.xml / logback-test.xml 时本文件不生效（应用配置优先）。
+  pattern 含 micrometer-tracing 标准 MDC 键 traceId/spanId（nop 平台 WI3 写入）
+  与业务键 nop-tenant/nop-user。
+  注意：若类路径同时存在 log4j2.xml（nop-log-log4j2），SLF4J provider 选择由
+  类路径顺序决定，二者不应同时作为生效后端。
+-->
+<configuration scan="true">
+
+    <!-- 控制台输出：pattern 显式携带 traceId/spanId（WI3 MDC 标准键）与业务键 -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder charset="UTF-8">
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-}/%X{spanId:-}] [tenant=%X{nop-tenant:-} user=%X{nop-user:-}] %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE" />
+    </root>
+
+</configuration>

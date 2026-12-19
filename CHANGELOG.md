@@ -1,5 +1,10 @@
 # 更新日志
 
+## 特性 2026-12-19（observability WI7，plan 2625：默认日志模板）
+* `nop-log-logback` / `nop-log-log4j2` 各新增默认日志配置模板（`logback.xml` / `log4j2.xml`，console + root INFO），pattern 携带 MDC 标准键 `traceId`/`spanId` 与业务键 `nop-tenant`/`nop-user`（observability WI3 写入）
+  - **行为变更**：应用未自带 `logback.xml`/`log4j2.xml` 时，默认控制台日志格式变为含 traceId/spanId/tenant/user 的格式（此前为日志框架 basic 格式）；应用自带配置不受影响（classpath 原生探测，应用配置优先）
+  - Quarkus 运行时不受影响（nop-quarkus-* starter 不含 nop-log-logback/log4j2 依赖，既有 exclusions 保持）
+
 ## 破坏性变更 2026-12-19（observability WI3，plan 2621：传播协议规范化为 W3C Trace Context，无兼容期）
 * **私有头 `nop-trace` 移除**：`ApiConstants.HEADER_TRACE`/`MDC_NOP_TRACE` 常量、`ApiHeaders.setTrace/getTrace` 一并删除；出站注入与入站解析统一为 W3C `traceparent`（+白名单 `baggage`：键白名单 `nop.trace.baggage.allowed-keys` 缺省 `tenantId,userId`，总长上限 4KiB）。调用方为平台可控内部系统，随本版本同步升级。
 * **`IContext.traceId` 改为门面只读视图**：`IContext.setTraceId` 删除（traceId 由传播作用域隐式建立）；`getTraceId()` 返回 `TraceFacadeProvider.instance().currentTraceId()`（OTel 有效值 → 局部生成器后备）。跨线程分发（`runOnContext`/`executeWithContext`）已内建视图恢复；脱离 `IContext` 调度机制的裸线程读取需自行经门面传播。

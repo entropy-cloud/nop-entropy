@@ -48,7 +48,7 @@
 
 ### M3 — 日志与 trace 关联
 
-- [ ] WI7 默认日志模板：nop-log 提供默认 logback/log4j2 配置模板，pattern 含 `%X{traceId}`/`%X{spanId}`（micrometer-tracing 标准 MDC 键）及 tenant/user，应用未自定义时自动生效（deps: WI3）
+- [x] WI7 默认日志模板：nop-log 提供默认 logback/log4j2 配置模板，pattern 含 `%X{traceId}`/`%X{spanId}`（micrometer-tracing 标准 MDC 键）及 tenant/user，应用未自定义时自动生效（Plan: `ai-dev/plans/2625-wi7-default-log-templates.md`；deps: WI3；log4j2 运行时端到端验证裁定 watch-only——仓内无 log4j2 应用测试台）
 - [ ] WI8 结构化日志补 traceId 字段：`nop.jdbc.run`、`nop.graphql.end-graphql-request`、RPC 拦截器日志增加 traceId/spanId 键值（deps: WI3）
 - [ ] WI9 moduleId 入 MDC：核心 biz/orm 组件在日志点携带所属模块（deps: WI7）
 

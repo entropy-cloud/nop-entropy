@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  nop-log 默认 log4j2 模板（observability WI7，Plan 2625）。
+  生效机制：log4j2 原生 classpath 探测（log4j2.xml）。应用自带配置时本文件不生效。
+  pattern 含 micrometer-tracing 标准 MDC 键 traceId/spanId（nop 平台 WI3 写入，
+  log4j2 经 %X 读取 SLF4J MDC）与业务键 nop-tenant/nop-user。
+-->
+<Configuration status="WARN">
+    <Appenders>
+        <Console name="CONSOLE" target="SYSTEM_OUT">
+            <PatternLayout pattern="%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %-5level [%X{traceId:-}/%X{spanId:-}] [tenant=%X{nop-tenant:-} user=%X{nop-user:-}] %logger{36} - %msg%n"/>
+        </Console>
+    </Appenders>
+    <Loggers>
+        <Root level="INFO">
+            <AppenderRef ref="CONSOLE"/>
+        </Root>
+    </Loggers>
+</Configuration>
