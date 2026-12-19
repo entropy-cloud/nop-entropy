@@ -28,7 +28,7 @@ observability-trace-roadmap（15/15 已交付）落地了 APM 级 trace 底座�
 ### M1 — 底座欠账与采集补齐
 
 - [x] WI1 零依赖门禁入 CI：`scan-otel-imports.mjs` 接入 `.github/workflows/compliance.yml`（新增 `otel-import-scan` job，与 `duplicate-error-codes` 同构），核心模块 OTel import 出现即失败（Owner: `ai-dev/design/nop-api-core/trace-observability-design.md` §3.2；deps: 无）
-- [ ] WI2 biz action 级触达 span 补齐：经 `BizInterceptorModel` 挂接本地 biz 调用（非 RPC 暴露路径）与 xbiz action 的触达记录，消除现有 watch-only 缺口导致的触达集合假阴性；span 属性沿用 TraceAttributes（bizMethod/moduleId/tenantId）（Owner: `ai-dev/design/nop-api-core/trace-observability-design.md` §5；deps: 无）
+- [x] WI2 biz action 级触达 span 补齐：经 `BizInterceptorModel` 挂接本地 biz 调用（非 RPC 暴露路径）与 xbiz action 的触达记录，消除现有 watch-only 缺口导致的触达集合假阴性；span 属性沿用 TraceAttributes（bizMethod/moduleId/tenantId）（Owner: `ai-dev/design/nop-api-core/trace-observability-design.md` §5；deps: 无）
 
 ### M2 — 测试期全量触达账本
 

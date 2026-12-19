@@ -94,7 +94,7 @@ public class BizModelToGraphQLDefinition {
             field.setArguments(args);
 
         IServiceAction action = buildAction(actionModel, thisObjBuilder);
-        action = BizObjectBuildHelper.decorateAction(action, actionModel, collectors);
+        action = BizObjectBuildHelper.decorateAction(bizObjName, action, actionModel, collectors);
 
         field.setServiceAction(action);
         if (action != null)

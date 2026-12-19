@@ -32,6 +32,13 @@
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-api-core</artifactId>
         </dependency>
+        <!-- observability WI2（Plan 2634）：TraceBizActionDecorator 实现 nop-core 的
+             IServiceActionDecorator。nop-core 不依赖本模块，无环；JDK-only 模块，
+             不影响 otel-import-scan 门禁。 -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-core</artifactId>
+        </dependency>
 
         <!-- OTel API + SDK：sdk 仅用于「无运行时全局 OTel 时自建最小 SDK」的后备路径与测试 -->
         <dependency>

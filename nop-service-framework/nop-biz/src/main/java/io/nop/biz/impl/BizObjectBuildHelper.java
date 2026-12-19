@@ -53,7 +53,7 @@ public class BizObjectBuildHelper {
         bizModel.getBizActions().forEach((name, action) -> {
             // 如果xbiz文件中已经定义，则忽略java类上的定义
             if (bizObj.isAllowInheritAction(name) && !bizObj.getActions().containsKey(name)) {
-                bizObj.addAction(name, buildAction(action, collectors));
+                bizObj.addAction(name, buildAction(bizObj.getBizObjName(), name, action, collectors));
             }
         });
     }
@@ -66,7 +66,7 @@ public class BizObjectBuildHelper {
     private static void mergeBizModel(IGraphQLBizObject bizObj, String name, GraphQLFieldDefinition action,
                                      List<IActionDecoratorCollector> collectors, IObjMeta objMeta,
                                      Function<String, IObjMeta> objMetaResolver) {
-        buildFetcher(action, collectors);
+        buildFetcher(bizObj.getBizObjName(), name, action, collectors);
         // 如果xbiz文件中已经定义，则忽略java类上的定义
         if (bizObj.isAllowInheritAction(name)) {
             BizModelToGraphQLDefinition.applyEntityInputTypes(action, bizObj.getBizObjName(), objMeta,
@@ -102,21 +102,44 @@ public class BizObjectBuildHelper {
         }
     }
 
-    private static void buildFetcher(GraphQLFieldDefinition field, List<IActionDecoratorCollector> collectors) {
+    private static void buildFetcher(String bizObjName, String actionName, GraphQLFieldDefinition field,
+                                     List<IActionDecoratorCollector> collectors) {
         IServiceAction action = field.getServiceAction();
         if (action == null)
             return;
 
-        List<IServiceActionDecorator> decorators = buildDecorators(field.getFunctionModel(), collectors);
+        List<IServiceActionDecorator> decorators = buildDecorators(bizObjName, actionName, field.getFunctionModel(),
+                collectors);
         action = decorateAction(action, decorators);
+        // observability WI2（Plan 2634）：serviceAction 必须同步为装饰后实例——本地
+        // BizObjectImpl.method_invoke / proxy 路径读 getServiceAction()，不同步则本地调用
+        // 永远绕过装饰器（触达假阴性的另一半缺口）。与 toOperationDefinition 的
+        // setServiceAction(decorated) 语义对齐。
+        field.setServiceAction(action);
         field.setFetcher(new ServiceActionFetcher(action));
     }
 
-    private static IServiceAction buildAction(BeanMethodAction action, List<IActionDecoratorCollector> collectors) {
+    private static IServiceAction buildAction(String bizObjName, String actionName, BeanMethodAction action,
+                                              List<IActionDecoratorCollector> collectors) {
         if (action == null || collectors == null)
             return action;
-        List<IServiceActionDecorator> decorators = buildDecorators(action.getFunctionModel(), collectors);
+        List<IServiceActionDecorator> decorators = buildDecorators(bizObjName, actionName, action.getFunctionModel(),
+                collectors);
         return decorateAction(action, decorators);
+    }
+
+    private static List<IServiceActionDecorator> buildDecorators(String bizObjName, String actionName,
+                                                                 IFunctionModel func,
+                                                                 List<IActionDecoratorCollector> collectors) {
+        if (collectors == null)
+            return Collections.emptyList();
+
+        List<IServiceActionDecorator> decorators = new ArrayList<>();
+        for (IActionDecoratorCollector collector : collectors) {
+            collector.collectDecorator(bizObjName, actionName, func, decorators);
+        }
+        decorators.sort(OrderedComparator.instance());
+        return decorators;
     }
 
     private static List<IServiceActionDecorator> buildDecorators(IFunctionModel func, List<IActionDecoratorCollector> collectors) {
@@ -143,6 +166,23 @@ public class BizObjectBuildHelper {
         return decorators;
     }
 
+    /**
+     * 携带 bizObjName 的装饰器构建（observability WI2，Plan 2634）：biz 标识在调用作用域内，
+     * 传给支持该重载的 collector；既有 collector 经 default 方法回退不受影响。
+     */
+    public static List<IServiceActionDecorator> buildDecorators(String bizObjName, BizActionModel func,
+                                                                List<IActionDecoratorCollector> collectors) {
+        if (collectors == null)
+            return Collections.emptyList();
+
+        List<IServiceActionDecorator> decorators = new ArrayList<>();
+        for (IActionDecoratorCollector collector : collectors) {
+            collector.collectDecorator(bizObjName, func, decorators);
+        }
+        decorators.sort(OrderedComparator.instance());
+        return decorators;
+    }
+
     private static IServiceAction decorateAction(IServiceAction action, List<IServiceActionDecorator> decorators) {
         for (IServiceActionDecorator decorator : decorators) {
             action = decorator.decorate(action);
@@ -156,6 +196,18 @@ public class BizObjectBuildHelper {
             return action;
 
         List<IServiceActionDecorator> decorators = buildDecorators(actionModel, collectors);
+        return decorateAction(action, decorators);
+    }
+
+    /**
+     * 携带 bizObjName 的装饰入口（observability WI2，Plan 2634）。
+     */
+    public static IServiceAction decorateAction(String bizObjName, IServiceAction action, BizActionModel actionModel,
+                                                List<IActionDecoratorCollector> collectors) {
+        if (action == null || collectors == null)
+            return action;
+
+        List<IServiceActionDecorator> decorators = buildDecorators(bizObjName, actionModel, collectors);
         return decorateAction(action, decorators);
     }
 }

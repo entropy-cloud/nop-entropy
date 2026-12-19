@@ -22,4 +22,22 @@ public interface IActionDecoratorCollector {
     default void collectDecorator(BizLoaderModel loaderModel, List<IServiceActionDecorator> decorators) {
 
     }
+
+    /**
+     * 携带 bizObjName 的装饰器收集（observability-analysis-fusion WI2，Plan 2634）。
+     * 默认忽略 bizObjName 委托给既有重载，保持既有实现二进制兼容。
+     */
+    default void collectDecorator(String bizObjName, BizActionModel actionModel,
+                                  List<IServiceActionDecorator> decorators) {
+        collectDecorator(actionModel, decorators);
+    }
+
+    /**
+     * 携带 bizObjName/actionName 的装饰器收集（函数模型路径，observability WI2，Plan 2634）。
+     * 默认忽略标识参数委托给既有重载。
+     */
+    default void collectDecorator(String bizObjName, String actionName, IFunctionModel funcModel,
+                                  List<IServiceActionDecorator> decorators) {
+        collectDecorator(funcModel, decorators);
+    }
 }

@@ -41,6 +41,23 @@ public class TestBizDefaultsBeansWiring extends BaseTestCase {
         assertEquals("io.nop.biz.decorator.IActionDecoratorCollector", collect.attrText("by-type"));
     }
 
+    /**
+     * observability-analysis-fusion WI2（Plan 2634）：nopTraceBizActionDecoratorCollector
+     * 必须注册进 biz-defaults 且实现 IActionDecoratorCollector——nopBizObjectManager 按
+     * by-type 收集，类型归属即收集归属；运行期端到端触发由 TestBizObjectImplMethodInvoke
+     * 同型运行时实证（Phase 2）覆盖。
+     */
+    @Test
+    public void testTraceBizCollectorRegistered() {
+        XNode beans = XNode.parseFromResource(new ClassPathResource(
+                "classpath:_vfs/nop/biz/beans/biz-defaults.beans.xml"));
+        assertNotNull(beans, "biz-defaults.beans.xml must be parseable");
+
+        XNode bean = findBean(beans, "nopTraceBizActionDecoratorCollector");
+        assertNotNull(bean, "nopTraceBizActionDecoratorCollector bean must be registered");
+        assertEquals("io.nop.biz.decorator.TraceBizActionDecoratorCollector", bean.attrText("class"));
+    }
+
     private static XNode findBean(XNode beans, String beanId) {
         for (XNode bean : beans.elements("bean")) {
             if (beanId.equals(bean.attrText("id")))

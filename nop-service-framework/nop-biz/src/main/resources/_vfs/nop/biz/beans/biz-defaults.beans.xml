@@ -50,6 +50,11 @@
         <constructor-arg index="0" ref="nopTransactionTemplate"/>
     </bean>
 
+    <!-- observability-analysis-fusion WI2（Plan 2634）：biz action 触达 span 装饰器。
+         TraceFacade/TraceAttributes 静态可用，无 on-bean 守卫需求。 -->
+    <bean id="nopTraceBizActionDecoratorCollector"
+          class="io.nop.biz.decorator.TraceBizActionDecoratorCollector" ioc:default="true"/>
+
     <bean id="nopGraphQLTransactionOperationInvoker"
           class="io.nop.graphql.core.engine.GraphQLTransactionOperationInvoker" ioc:default="true">
         <ioc:condition>

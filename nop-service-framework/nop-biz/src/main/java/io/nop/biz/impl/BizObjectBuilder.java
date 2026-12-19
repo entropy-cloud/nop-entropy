@@ -378,7 +378,8 @@ public class BizObjectBuilder {
         if (action == null)
             return null;
 
-        IServiceAction decorated = BizObjectBuildHelper.decorateAction(action, actionModel, collectors);
+        IServiceAction decorated = BizObjectBuildHelper.decorateAction(bizObj.getBizObjName(), action, actionModel,
+                collectors);
         // observability WI9（Plan 2627）：动作执行期间 MDC 携带所属模块（try/finally 无条件移除本键）
         return wrapModuleScope(bizObj.getModuleId(), decorated);
     }
