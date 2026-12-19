@@ -189,6 +189,10 @@
                         propId="8" stdDataType="long" stdSqlType="BIGINT"/>
                 <column code="INDEX_VERSION" displayName="索引版本" name="indexVersion"
                         propId="9" stdDataType="int" stdSqlType="INTEGER"/>
+                <column code="GRAPH_FINGERPRINT" displayName="图指纹" name="graphFingerprint"
+                        precision="64" propId="12" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="GRAPH_EXTRACTORS" displayName="提取器集合" name="graphExtractors"
+                        precision="500" propId="13" stdDataType="string" stdSqlType="VARCHAR"/>
                 <column code="CREATED_TIME" displayName="创建时间" name="createTime"
                         propId="10" stdDataType="timestamp" stdSqlType="DATETIME"/>
                 <column code="UPDATE_TIME" displayName="更新时间" name="updateTime"

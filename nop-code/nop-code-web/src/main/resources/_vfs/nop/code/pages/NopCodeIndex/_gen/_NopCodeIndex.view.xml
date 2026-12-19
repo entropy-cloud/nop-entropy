@@ -47,6 +47,12 @@
 
                 <!--更新时间-->
                 <col id="updateTime" sortable="true"/>
+
+                <!--图指纹-->
+                <col id="graphFingerprint" sortable="true"/>
+
+                <!--提取器集合-->
+                <col id="graphExtractors" sortable="true"/>
             </cols>
         </grid>
         <grid id="pick-list" x:prototype="list" x:abstract="true"/>
@@ -60,6 +66,7 @@
  fileCount[文件数量] status[状态]
  lastIndexed[最后索引时间] indexVersion[索引版本]
  createTime[创建时间] updateTime[更新时间]
+ graphFingerprint[图指纹] graphExtractors[提取器集合]
 </layout>
         </form>
         <form id="add" editMode="add" title="新增-代码索引" i18n-en:title="Add Code Index" x:prototype="edit"/>
@@ -70,6 +77,7 @@
  fileCount[文件数量] status[状态]
  lastIndexed[最后索引时间] indexVersion[索引版本]
  createTime[创建时间] updateTime[更新时间]
+ graphFingerprint[图指纹] graphExtractors[提取器集合]
 </layout>
         </form>
         <form id="query" editMode="query" title="查询条件" i18n-en:title="Query Condition" x:abstract="true"/>

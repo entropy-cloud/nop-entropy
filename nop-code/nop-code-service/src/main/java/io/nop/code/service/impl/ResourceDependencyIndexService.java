@@ -267,6 +267,21 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
         return "file:" + absPath;
     }
 
+    private void updateGraphFingerprint(String indexId, String fingerprint, String extractors) {
+        ormTemplate.runInSession(session -> {
+            IEntityDao<io.nop.code.dao.entity.NopCodeIndex> dao =
+                    daoProvider.daoFor(io.nop.code.dao.entity.NopCodeIndex.class);
+            io.nop.code.dao.entity.NopCodeIndex index = dao.getEntityById(indexId);
+            if (index == null)
+                return null;
+            // MANAGED 状态实体直接改字段，靠 session flush 落库（saveEntity 对 MANAGED 实体抛错）
+            index.setGraphFingerprint(fingerprint);
+            index.setGraphExtractors(extractors);
+            session.flush();
+            return null;
+        });
+    }
+
     private INopModelAdapter findAdapter(String path) {
         if (modelAdapterRegistry == null)
             return null;
@@ -422,7 +437,38 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
             }
         }
 
+        // WI10/plan 2619：从内存边列表计算指纹（persistEdges 前——避免 evict 后实体状态不可靠）
+        List<io.nop.code.dao.entity.NopResourceDependency> resolvedEdges = new ArrayList<>();
+        Set<String> extractors = new java.util.TreeSet<>();
+        for (io.nop.code.dao.entity.NopResourceDependency edge : edges) {
+            if (Boolean.TRUE.equals(edge.getResolved())) {
+                resolvedEdges.add(edge);
+                extractors.add(edge.getExtractorId() + ":" + edge.getVersion());
+            }
+        }
+        String fingerprint = null;
+        if (!resolvedEdges.isEmpty()) {
+            resolvedEdges.sort(java.util.Comparator
+                    .comparing(io.nop.code.dao.entity.NopResourceDependency::getFromPath)
+                    .thenComparing(io.nop.code.dao.entity.NopResourceDependency::getToPath)
+                    .thenComparing(io.nop.code.dao.entity.NopResourceDependency::getEdgeType)
+                    .thenComparing(io.nop.code.dao.entity.NopResourceDependency::getDeltaLayer));
+            StringBuilder fp = new StringBuilder();
+            for (io.nop.code.dao.entity.NopResourceDependency edge : resolvedEdges) {
+                fp.append(edge.getFromPath()).append('\n')
+                  .append(edge.getToPath()).append('\n')
+                  .append(edge.getEdgeType()).append('\n')
+                  .append(edge.getDeltaLayer()).append('\n');
+            }
+            fingerprint = io.nop.code.core.util.DigestHelper.sha256Hex(
+                    fp.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 64);
+        }
+        String extractorsAgg = String.join(",", extractors);
+
         persistEdges(indexId, edges);
+
+        // 回写图指纹到 NopCodeIndex（漂移检测）
+        updateGraphFingerprint(indexId, fingerprint, extractorsAgg);
         return edges.size();
     }
 

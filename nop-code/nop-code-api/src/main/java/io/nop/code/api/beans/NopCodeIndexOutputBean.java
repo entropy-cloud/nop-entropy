@@ -179,4 +179,32 @@
         }
 
 
+        private String _graphFingerprint;
+
+    
+        @PropMeta(propId=12)
+    
+        public String getGraphFingerprint(){
+            return _graphFingerprint;
+        }
+
+        public void setGraphFingerprint(String value){
+            this._graphFingerprint = value;
+        }
+
+
+        private String _graphExtractors;
+
+    
+        @PropMeta(propId=13)
+    
+        public String getGraphExtractors(){
+            return _graphExtractors;
+        }
+
+        public void setGraphExtractors(String value){
+            this._graphExtractors = value;
+        }
+
+
     }

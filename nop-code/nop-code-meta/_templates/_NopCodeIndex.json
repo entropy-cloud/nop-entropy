@@ -11,6 +11,8 @@
   "indexVersion": 0,
   "createTime": "2000-01-01 14:00:00",
   "updateTime": "2000-01-01 14:00:00",
+  "graphFingerprint": "",
+  "graphExtractors": "",
   "files": null,
   "symbols": null,
   "dependencies": null,

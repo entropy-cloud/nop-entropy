@@ -65,6 +65,14 @@
               updatable="true">
             <schema type="java.sql.Timestamp"/>
         </prop>
+        <prop name="graphFingerprint" displayName="图指纹" propId="12" queryable="true" sortable="true" insertable="true"
+              updatable="true">
+            <schema type="java.lang.String" precision="64"/>
+        </prop>
+        <prop name="graphExtractors" displayName="提取器集合" propId="13" queryable="true" sortable="true" insertable="true"
+              updatable="true">
+            <schema type="java.lang.String" precision="500"/>
+        </prop>
         <prop name="files" displayName="文件列表" ext:kind="to-many" internal="true" ext:joinLeftProp="id"
               ext:joinRightProp="indexId" ext:joinRightDisplayProp="filePath" lazy="true" published="false">
             <schema>

@@ -172,6 +172,8 @@ prop:
       indexVersion: null
       createTime: null
       updateTime: null
+      graphFingerprint: null
+      graphExtractors: null
       files: null
       symbols: null
       dependencies: null

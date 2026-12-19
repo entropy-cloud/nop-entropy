@@ -168,6 +168,8 @@ prop:
       fileCount: 文件数量
       files: 文件列表
       flows: 执行流
+      graphExtractors: 提取器集合
+      graphFingerprint: 图指纹
       id: 索引ID
       indexVersion: 索引版本
       inheritances: 继承

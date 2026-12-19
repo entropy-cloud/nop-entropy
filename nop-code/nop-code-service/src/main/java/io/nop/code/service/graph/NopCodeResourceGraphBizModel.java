@@ -195,6 +195,25 @@ public class NopCodeResourceGraphBizModel {
         return out;
     }
 
+    /**
+     * WI10 图指纹（plan 2619，设计 §4.4）：全图边排序哈希 + 提取器集合，
+     * 外部消费方检测索引漂移。index 不存在 fail-fast。
+     */
+    @BizQuery
+    @Auth(roles = "admin")
+    public Map<String, Object> getGraphFingerprint(@io.nop.api.core.annotations.core.Name("indexId") String indexId) {
+        if (indexId == null || indexId.isEmpty())
+            throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);
+        io.nop.code.dao.entity.NopCodeIndex index =
+                daoProvider.daoFor(io.nop.code.dao.entity.NopCodeIndex.class).getEntityById(indexId);
+        if (index == null)
+            throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);
+        Map<String, Object> out = new HashMap<>();
+        out.put("fingerprint", index.getGraphFingerprint());
+        out.put("extractors", index.getGraphExtractors());
+        return out;
+    }
+
     private QueryBean baseQuery(String indexId, String path, Integer limit) {
         if (indexId == null || indexId.isEmpty())
             throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);

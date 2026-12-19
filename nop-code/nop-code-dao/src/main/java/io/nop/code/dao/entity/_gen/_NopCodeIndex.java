@@ -65,8 +65,16 @@ public class _NopCodeIndex extends DynamicOrmEntity{
     public static final String PROP_NAME_updateTime = "updateTime";
     public static final int PROP_ID_updateTime = 11;
     
+    /* 图指纹: GRAPH_FINGERPRINT VARCHAR */
+    public static final String PROP_NAME_graphFingerprint = "graphFingerprint";
+    public static final int PROP_ID_graphFingerprint = 12;
+    
+    /* 提取器集合: GRAPH_EXTRACTORS VARCHAR */
+    public static final String PROP_NAME_graphExtractors = "graphExtractors";
+    public static final int PROP_ID_graphExtractors = 13;
+    
 
-    private static int _PROP_ID_BOUND = 12;
+    private static int _PROP_ID_BOUND = 14;
 
     
     /* relation: 文件列表 */
@@ -109,7 +117,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
     protected static final List<String> PK_PROP_NAMES = Arrays.asList(PROP_NAME_id);
     protected static final int[] PK_PROP_IDS = new int[]{PROP_ID_id};
 
-    private static final String[] PROP_ID_TO_NAME = new String[12];
+    private static final String[] PROP_ID_TO_NAME = new String[14];
     private static final Map<String,Integer> PROP_NAME_TO_ID = new HashMap<>();
     static{
       
@@ -146,6 +154,12 @@ public class _NopCodeIndex extends DynamicOrmEntity{
           PROP_ID_TO_NAME[PROP_ID_updateTime] = PROP_NAME_updateTime;
           PROP_NAME_TO_ID.put(PROP_NAME_updateTime, PROP_ID_updateTime);
       
+          PROP_ID_TO_NAME[PROP_ID_graphFingerprint] = PROP_NAME_graphFingerprint;
+          PROP_NAME_TO_ID.put(PROP_NAME_graphFingerprint, PROP_ID_graphFingerprint);
+      
+          PROP_ID_TO_NAME[PROP_ID_graphExtractors] = PROP_NAME_graphExtractors;
+          PROP_NAME_TO_ID.put(PROP_NAME_graphExtractors, PROP_ID_graphExtractors);
+      
     }
 
     
@@ -181,6 +195,12 @@ public class _NopCodeIndex extends DynamicOrmEntity{
     
     /* 更新时间: UPDATE_TIME */
     private java.sql.Timestamp _updateTime;
+    
+    /* 图指纹: GRAPH_FINGERPRINT */
+    private java.lang.String _graphFingerprint;
+    
+    /* 提取器集合: GRAPH_EXTRACTORS */
+    private java.lang.String _graphExtractors;
     
 
     public _NopCodeIndex(){
@@ -288,6 +308,12 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         
             case PROP_ID_updateTime:
                return getUpdateTime();
+        
+            case PROP_ID_graphFingerprint:
+               return getGraphFingerprint();
+        
+            case PROP_ID_graphExtractors:
+               return getGraphExtractors();
         
            default:
               return super.orm_propValue(propId);
@@ -410,6 +436,26 @@ public class _NopCodeIndex extends DynamicOrmEntity{
                break;
             }
         
+            case PROP_ID_graphFingerprint:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_graphFingerprint));
+               }
+               setGraphFingerprint(typedValue);
+               break;
+            }
+        
+            case PROP_ID_graphExtractors:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_graphExtractors));
+               }
+               setGraphExtractors(typedValue);
+               break;
+            }
+        
            default:
               super.orm_propValue(propId,value);
         }
@@ -492,6 +538,20 @@ public class _NopCodeIndex extends DynamicOrmEntity{
             case PROP_ID_updateTime:{
                onInitProp(propId);
                this._updateTime = (java.sql.Timestamp)value;
+               
+               break;
+            }
+        
+            case PROP_ID_graphFingerprint:{
+               onInitProp(propId);
+               this._graphFingerprint = (java.lang.String)value;
+               
+               break;
+            }
+        
+            case PROP_ID_graphExtractors:{
+               onInitProp(propId);
+               this._graphExtractors = (java.lang.String)value;
                
                break;
             }
@@ -707,6 +767,44 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         if(onPropSet(PROP_ID_updateTime,value)){
             this._updateTime = value;
             internalClearRefs(PROP_ID_updateTime);
+            
+        }
+    }
+    
+    /**
+     * 图指纹: GRAPH_FINGERPRINT
+     */
+    public final java.lang.String getGraphFingerprint(){
+         onPropGet(PROP_ID_graphFingerprint);
+         return _graphFingerprint;
+    }
+
+    /**
+     * 图指纹: GRAPH_FINGERPRINT
+     */
+    public final void setGraphFingerprint(java.lang.String value){
+        if(onPropSet(PROP_ID_graphFingerprint,value)){
+            this._graphFingerprint = value;
+            internalClearRefs(PROP_ID_graphFingerprint);
+            
+        }
+    }
+    
+    /**
+     * 提取器集合: GRAPH_EXTRACTORS
+     */
+    public final java.lang.String getGraphExtractors(){
+         onPropGet(PROP_ID_graphExtractors);
+         return _graphExtractors;
+    }
+
+    /**
+     * 提取器集合: GRAPH_EXTRACTORS
+     */
+    public final void setGraphExtractors(java.lang.String value){
+        if(onPropSet(PROP_ID_graphExtractors,value)){
+            this._graphExtractors = value;
+            internalClearRefs(PROP_ID_graphExtractors);
             
         }
     }

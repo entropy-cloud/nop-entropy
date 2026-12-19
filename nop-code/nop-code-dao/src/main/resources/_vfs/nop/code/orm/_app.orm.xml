@@ -198,6 +198,10 @@
                         stdSqlType="DATETIME"/>
                 <column code="UPDATE_TIME" displayName="更新时间" name="updateTime" propId="11" stdDataType="timestamp"
                         stdSqlType="DATETIME"/>
+                <column code="GRAPH_FINGERPRINT" displayName="图指纹" name="graphFingerprint" precision="64" propId="12"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="GRAPH_EXTRACTORS" displayName="提取器集合" name="graphExtractors" precision="500" propId="13"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
             </columns>
             <comment>代码索引主表</comment>
             <indexes>

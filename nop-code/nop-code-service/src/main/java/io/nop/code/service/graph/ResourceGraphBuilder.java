@@ -5,10 +5,12 @@ import io.nop.api.core.beans.query.QueryBean;
 import io.nop.code.dao.entity.NopResourceDependency;
 import io.nop.dao.api.IDaoProvider;
 import io.nop.dao.api.IEntityDao;
+import io.nop.code.core.util.DigestHelper;
 import io.nop.graph.api.Edge;
 import io.nop.graph.impl.InMemoryGraph;
 
 import java.util.HashMap;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
@@ -36,10 +38,45 @@ public class ResourceGraphBuilder {
     }
 
     public InMemoryGraph build(String indexId) {
+        return buildWithFingerprint(indexId).graph;
+    }
+
+    /**
+     * 构建图并产出指纹（WI10/plan 2619）：指纹 = DAO 行按
+     * (fromPath,toPath,edgeType,deltaLayer) 四键排序后 sha256（内容决定论，
+     * 不依赖 DB 返回顺序）；extractors = extractorId:version 去重排序聚合。
+     * 注意：指纹基于 resolved 行（与图的 resolved=false 过滤语义一致），但
+     * 不含隐式 fragment 边——两者有意不同（plan 审查裁定）。
+     */
+    public GraphWithFingerprint buildWithFingerprint(String indexId) {
         IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
         QueryBean query = new QueryBean();
         query.addFilter(FilterBeans.eq("indexId", indexId));
         List<NopResourceDependency> rows = dao.findAllByQuery(query);
+
+        // 指纹：resolved 行内容排序哈希
+        List<NopResourceDependency> resolvedRows = new java.util.ArrayList<>();
+        StringBuilder fp = new StringBuilder();
+        Set<String> extractors = new java.util.TreeSet<>();
+        for (NopResourceDependency row : rows) {
+            if (!Boolean.TRUE.equals(row.getResolved()))
+                continue;
+            resolvedRows.add(row);
+            extractors.add(row.getExtractorId() + ":" + row.getVersion());
+        }
+        resolvedRows.sort(java.util.Comparator.comparing(NopResourceDependency::getFromPath)
+                .thenComparing(NopResourceDependency::getToPath)
+                .thenComparing(NopResourceDependency::getEdgeType)
+                .thenComparing(NopResourceDependency::getDeltaLayer));
+        for (NopResourceDependency row : resolvedRows) {
+            fp.append(row.getFromPath()).append('\n')
+              .append(row.getToPath()).append('\n')
+              .append(row.getEdgeType()).append('\n')
+              .append(row.getDeltaLayer()).append('\n');
+        }
+        String fingerprint = resolvedRows.isEmpty() ? null
+                : DigestHelper.sha256Hex(fp.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 64);
+        String extractorsAgg = String.join(",", extractors);
 
         InMemoryGraph graph = new InMemoryGraph();
         for (NopResourceDependency row : rows) {
@@ -68,7 +105,19 @@ public class ResourceGraphBuilder {
                 graph.addEdge(implicit);
             }
         }
-        return graph;
+        return new GraphWithFingerprint(graph, fingerprint, extractorsAgg);
+    }
+
+    public static final class GraphWithFingerprint {
+        public final InMemoryGraph graph;
+        public final String fingerprint;
+        public final String extractors;
+
+        public GraphWithFingerprint(InMemoryGraph graph, String fingerprint, String extractors) {
+            this.graph = graph;
+            this.fingerprint = fingerprint;
+            this.extractors = extractors;
+        }
     }
 
     static double weightFor(String edgeType) {
