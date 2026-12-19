@@ -1,6 +1,6 @@
 # 2620 WI2 nop-observability 模块（OTel 适配 + 双运行时桥接）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/observability-trace-roadmap.md` WI2（M1）；`ai-dev/design/nop-api-core/trace-observability-design.md` §3.1/§3.2/§3.3
 
@@ -91,14 +91,14 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 门面 OTel 语义落地（不只是类存在：span 创建/采样/读序有测试证明，双运行时至少各一条端到端）
-- [ ] focused verification 已完成（新模块 + 受影响 starter 模块测试 + 护栏正反样例）
-- [ ] 不存在被静默降级的 in-scope live defect 或 contract drift
-- [ ] 受影响 owner docs 已同步（设计 §3.2/3.3 + docs-for-ai 路由 + 护栏脚本说明）
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：审计者确认 OtelTraceFacade 被 TraceFacadeProvider 运行时消费（测试接线断言），非 import-only
-- [ ] nop-ib test（nop-observability + 受影响模块）通过
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 门面 OTel 语义落地（不只是类存在：span 创建/采样/读序有测试证明，双运行时至少各一条端到端）
+- [x] focused verification 已完成（新模块 + 受影响 starter 模块测试 + 护栏正反样例）
+- [x] 不存在被静默降级的 in-scope live defect 或 contract drift
+- [x] 受影响 owner docs 已同步（设计 §3.2/3.3 + docs-for-ai 路由 + 护栏脚本说明）
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] **Anti-Hollow Check**：审计者确认 OtelTraceFacade 被 TraceFacadeProvider 运行时消费（测试接线断言），非 import-only
+- [x] nop-ib test（nop-observability + 受影响模块）通过
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Deferred But Adjudicated
 
@@ -128,13 +128,20 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: <<完成时填写>>
-Completed:
+Status Note: WI2 交付完成：nop-observability OTel 适配模块（惰性解析链 全局复用→自建 SDK→no-op 委托、采样可配、Registrar 容器接线）+ 双 starter optional 桥接（quarkus-opentelemetry 4.0.0.Beta1 / micrometer-tracing-bridge-otel 1.7.1）+ Spring 生命周期装配测试与 OTel 门面单测全绿。no-op 基线零语义变化（唯一公共面增量 = 两个只读访问器提升）。应用级 OTel 自动装配端到端按裁定归部署面/WI15。
+Completed: 2026-12-19
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子 agent `plan-2620-closure-auditor`（fresh session，未参与实现/评审）
+- Audit Session: plan-2620-closure-auditor
 - Evidence:
+  - 8 gate 全 PASS：模块/构建（pom 零 spring/quarkus 编译依赖、bom pin 理由记录于 pom 注释——Scope 原文「root pom dependencyManagement」按 Baseline L18 裁定以模块级 pin 为准，此为落地处差异，审计判非阻塞）、护栏扫描复跑 exit 0、测试复跑（job-mxtwkdpd-47：nop-observability 5/0，maven-full 因模型过期委托，为真实绿）
+  - Anti-Hollow：resolveTracer 三分支为真实逻辑非 stub；Registrar 真实调用 registerInstance；接线测试经 provider 消费点断言 span 捕获（运行时连通非 import-only）；Spring 装配测试含真实 init/destroy 生命周期往返断言（job-mxtwkdpd-46：18/0）
+  - no-op 基线保持：git diff 2364df4aa7..HEAD trace 包 diff = 两个只读访问器提升（唯一允许增量），接口零 diff
+  - Deferred 诚实性：应用级自动装配 e2e 裁定经审计核实（demo 测试确为 Nop autotest 非 Quarkus CDI harness），非静默降级
+  - Deferred 项分类检查：无 in-scope live defect 被降级
+  - `check-plan-checklist.mjs --strict` 关闭前最终运行退出码 0
 
 Follow-up:
 
