@@ -1,0 +1,207 @@
+/*
+ * Copyright (c) 2017-2026 Nop Platform. All rights reserved.
+ */
+package io.nop.observability.trace;
+
+import io.nop.api.core.trace.NoopTraceFacade;
+import io.nop.api.core.trace.TraceScope;
+import io.opentelemetry.api.baggage.Baggage;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.common.CompletableResultCode;
+import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * observability WI3（Plan 2621）传播语义验证：W3C traceparent roundtrip、
+ * baggage 白名单与 4KiB 上限、header 大小写/List 解包、no-op 退化路径。
+ */
+public class TestOtelTracePropagation {
+
+    static final class InMemoryExporter implements SpanExporter {
+        final List<SpanData> spans = Collections.synchronizedList(new ArrayList<>());
+
+        @Override
+        public CompletableResultCode export(Collection<SpanData> batch) {
+            spans.addAll(batch);
+            return CompletableResultCode.ofSuccess();
+        }
+
+        @Override
+        public CompletableResultCode flush() {
+            return CompletableResultCode.ofSuccess();
+        }
+
+        @Override
+        public CompletableResultCode shutdown() {
+            return CompletableResultCode.ofSuccess();
+        }
+    }
+
+    private OtelTraceFacade newFacade(InMemoryExporter exporter) {
+        SdkTracerProvider provider = SdkTracerProvider.builder()
+                .addSpanProcessor(SimpleSpanProcessor.create(exporter))
+                .build();
+        OpenTelemetrySdk sdk = OpenTelemetrySdk.builder().setTracerProvider(provider).build();
+        return new OtelTraceFacade(sdk);
+    }
+
+    @AfterEach
+    void clearLocalState() {
+        try (TraceScope ignored = NoopTraceFacade.INSTANCE.startSpan("cleanup")) {
+            // 清理线程局部状态
+        }
+        assertNull(NoopTraceFacade.peekTraceId());
+    }
+
+    /**
+     * Roundtrip：父 scope 产出 traceparent → extractFromHeaders 建立 child →
+     * child 与父同 traceId、parentSpanId 指向父；child span 进入 exporter。
+     */
+    @Test
+    public void testExtractRoundtrip() {
+        InMemoryExporter exporter = new InMemoryExporter();
+        OtelTraceFacade facade = newFacade(exporter);
+
+        String parentTraceparent;
+        String parentSpanId;
+        try (TraceScope parent = facade.startSpan("parent")) {
+            parentTraceparent = facade.currentTraceparent();
+            parentSpanId = parent.getSpan().getSpanId();
+        }
+        assertNotNull(parentTraceparent);
+        assertTrue(parentTraceparent.startsWith("00-"));
+
+        // 模拟独立请求线程：extract 建立远端 parent 的 child
+        Map<String, Object> headers = new HashMap<>();
+        headers.put("traceparent", parentTraceparent);
+        try (TraceScope child = facade.extractFromHeaders(headers)) {
+            assertEquals(parentTraceparent.split("-")[1], child.getTraceId());
+            assertEquals(child.getTraceId(), facade.currentTraceId());
+        }
+        assertEquals(2, exporter.spans.size());
+        SpanData childData = exporter.spans.get(0);
+        assertEquals(parentTraceparent.split("-")[1], childData.getTraceId());
+        assertEquals(parentSpanId, childData.getParentSpanId());
+    }
+
+    /**
+     * header 大小写不敏感 + List 值解包。
+     */
+    @Test
+    public void testHeaderCaseInsensitiveAndListValues() {
+        OtelTraceFacade facade = newFacade(new InMemoryExporter());
+        String parentTraceparent;
+        try (TraceScope parent = facade.startSpan("parent")) {
+            parentTraceparent = facade.currentTraceparent();
+        }
+        Map<String, Object> headers = new HashMap<>();
+        headers.put("TraceParent", java.util.Collections.singletonList(parentTraceparent));
+        try (TraceScope child = facade.extractFromHeaders(headers)) {
+            assertEquals(parentTraceparent.split("-")[1], child.getTraceId());
+        }
+    }
+
+    /**
+     * 多个 traceparent 值 → 按 W3C 规则非法 → 新 root（traceId 与父不同）。
+     */
+    @Test
+    public void testMultipleTraceparentValuesInvalidNewRoot() {
+        OtelTraceFacade facade = newFacade(new InMemoryExporter());
+        String parentTraceparent;
+        try (TraceScope parent = facade.startSpan("parent")) {
+            parentTraceparent = facade.currentTraceparent();
+        }
+        Map<String, Object> headers = new HashMap<>();
+        headers.put("traceparent", List.of(parentTraceparent, parentTraceparent));
+        try (TraceScope child = facade.extractFromHeaders(headers)) {
+            assertNotEquals(parentTraceparent.split("-")[1], child.getTraceId());
+        }
+    }
+
+    /**
+     * 出站注入：traceparent 写入 + baggage 白名单（tenantId 通过、外来键被滤除）。
+     */
+    @Test
+    public void testInjectTraceparentAndBaggageWhitelist() {
+        OtelTraceFacade facade = newFacade(new InMemoryExporter());
+        try (TraceScope scope = facade.startSpan("op")) {
+            Baggage baggage = Baggage.builder()
+                    .put("tenantId", "t1")
+                    .put("foreignSecret", "leak")
+                    .build();
+            Map<String, List<String>> headers = new HashMap<>();
+            try (Scope baggageScope = baggage.storeInContext(Context.current()).makeCurrent()) {
+                facade.injectToHeaders(headers);
+            }
+            List<String> tp = headers.get("traceparent");
+            assertNotNull(tp);
+            assertEquals(scope.getTraceId(), tp.get(0).split("-")[1]);
+            List<String> baggageHeaders = headers.get("baggage");
+            assertNotNull(baggageHeaders);
+            String baggageValue = String.join(",", baggageHeaders);
+            assertTrue(baggageValue.contains("tenantId=t1"));
+            assertFalse(baggageValue.contains("foreignSecret"));
+        }
+    }
+
+    /**
+     * baggage 超过 4KiB 上限：整段丢弃、traceparent 保留。
+     */
+    @Test
+    public void testBaggageSizeCapDropsBaggageKeepsTraceparent() {
+        OtelTraceFacade facade = newFacade(new InMemoryExporter());
+        try (TraceScope scope = facade.startSpan("op")) {
+            io.opentelemetry.api.baggage.BaggageBuilder builder = Baggage.builder();
+            for (int i = 0; i < 40; i++) {
+                builder.put("tenantId", "v".repeat(200) + i);
+            }
+            Baggage baggage = builder.build();
+            Map<String, List<String>> headers = new HashMap<>();
+            try (Scope baggageScope = baggage.storeInContext(Context.current()).makeCurrent()) {
+                facade.injectToHeaders(headers);
+            }
+            assertNotNull(headers.get("traceparent"));
+            assertNull(headers.get("baggage"));
+        }
+    }
+
+    /**
+     * no-op 门面退化路径：extract 产生局部 traceId（视图可读）、inject 空操作、
+     * currentTraceparent 恒 null（不跨进程传播——有意语义，不低于现状：进程内关联保留）。
+     */
+    @Test
+    public void testNoopFacadePropagationFallback() {
+        NoopTraceFacade facade = NoopTraceFacade.INSTANCE;
+        Map<String, Object> headers = Map.of("traceparent", "00-abc-def-01");
+        try (TraceScope scope = facade.extractFromHeaders(headers)) {
+            // 不解析远端头：使用局部生成器 traceId（32-hex）
+            assertEquals(32, scope.getTraceId().length());
+            assertEquals(scope.getTraceId(), facade.currentTraceId());
+            Map<String, List<String>> out = new HashMap<>();
+            facade.injectToHeaders(out);
+            assertTrue(out.isEmpty());
+            assertNull(facade.currentTraceparent());
+        }
+        assertNull(facade.currentTraceId());
+    }
+}

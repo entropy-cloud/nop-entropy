@@ -9,21 +9,32 @@ import io.nop.api.core.trace.TraceFacade;
 import io.nop.api.core.trace.TraceScope;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.baggage.Baggage;
+import io.opentelemetry.api.baggage.BaggageBuilder;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanBuilder;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
+import io.opentelemetry.context.propagation.TextMapGetter;
+import io.opentelemetry.context.propagation.TextMapPropagator;
+import io.opentelemetry.context.propagation.TextMapSetter;
+import io.opentelemetry.context.propagation.W3CBaggagePropagator;
+import io.opentelemetry.context.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.samplers.Sampler;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 门面 {@link TraceFacade} 的 OTel-backed 实现（roadmap WI2，Plan 2620）。
+ * 门面 {@link TraceFacade} 的 OTel-backed 实现（roadmap WI2/WI3，Plan 2620/2621）。
  *
  * <p>tracer 解析顺序（设计 §3.2，惰性一次性）：</p>
  * <ol>
@@ -34,16 +45,24 @@ import java.util.concurrent.atomic.AtomicReference;
  * </ol>
  *
  * <p>traceId 读序：OTel Span current context 有效值 → no-op 门面局部生成器当前值。</p>
+ *
+ * <p>传播（WI3）：入站 {@code extractFromHeaders} 经 W3C propagator 解析 {@code traceparent}
+ * （+{@code baggage}）建 child span current；出站 {@code injectToHeaders} 写 {@code traceparent}
+ * 与白名单内 baggage（{@code nop.trace.baggage.allowed-keys}，总长上限 4KiB，超限保留
+ * traceparent 丢弃 baggage）。header 名大小写不敏感、List 值解包、多 traceparent → 非法 → 新 root。</p>
  */
 public final class OtelTraceFacade implements TraceFacade {
     public static final String INSTRUMENTATION_NAME = "nop-observability";
 
     static final String CFG_SAMPLER = "nop.trace.sampler";
     static final String CFG_SAMPLER_ARG = "nop.trace.sampler.arg";
+    static final String CFG_BAGGAGE_ALLOWED_KEYS = "nop.trace.baggage.allowed-keys";
+    static final String DEFAULT_BAGGAGE_KEYS = "tenantId,userId";
     static final String SAMPLER_PARENT_ALWAYS_ON = "parentbased_always_on";
     static final String SAMPLER_PARENT_RATIO = "parentbased_traceidratio";
+    static final int MAX_PROPAGATION_HEADERS_BYTES = 4 * 1024;
 
-    private final AtomicReference<Tracer> tracerRef = new AtomicReference<>();
+    private final AtomicReference<OpenTelemetry> otelRef = new AtomicReference<>();
     // OTel 完全不可用时的退化实现（与全局 no-op 默认同实例）
     private volatile boolean degradedToNoop;
 
@@ -54,8 +73,98 @@ public final class OtelTraceFacade implements TraceFacade {
      * 仅供同包测试注入确定性 OpenTelemetry 实例（跳过全局探测/自建链路）。非公共契约。
      */
     OtelTraceFacade(OpenTelemetry otel) {
-        tracerRef.set(otel.getTracer(INSTRUMENTATION_NAME));
+        otelRef.set(otel);
     }
+
+    private OpenTelemetry otel() {
+        OpenTelemetry otel = otelRef.get();
+        if (otel != null)
+            return otel;
+        synchronized (this) {
+            if (otelRef.get() != null)
+                return otelRef.get();
+            OpenTelemetry resolved = resolveOtel();
+            if (resolved == null) {
+                degradedToNoop = true;
+                return null;
+            }
+            otelRef.set(resolved);
+            return resolved;
+        }
+    }
+
+    private Tracer tracer() {
+        OpenTelemetry otel = otel();
+        return otel == null ? null : otel.getTracer(INSTRUMENTATION_NAME);
+    }
+
+    /**
+     * 解析顺序见类 javadoc。返回 null 表示 OTel 不可用，需退化 no-op。
+     */
+    private OpenTelemetry resolveOtel() {
+        // 1) 运行时全局 OTel（quarkus 扩展 / bridge-otel 已初始化）
+        try {
+            OpenTelemetry global = GlobalOpenTelemetry.get();
+            if (isRecording(global)) {
+                return global;
+            }
+        } catch (Throwable t) {
+            // GlobalOpenTelemetry 自动装配失败等：走自建路径
+        }
+
+        // 2) 自建最小 SDK（采样可配，无 exporter——exporter 归 WI15）
+        try {
+            SdkTracerProvider provider = SdkTracerProvider.builder()
+                    .setSampler(buildSampler())
+                    .build();
+            return OpenTelemetrySdk.builder()
+                    .setTracerProvider(provider)
+                    .build();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    static boolean isRecording(OpenTelemetry otel) {
+        try {
+            return otel.getTracer(INSTRUMENTATION_NAME)
+                    .spanBuilder("nop-trace-facade-probe")
+                    .startSpan()
+                    .isRecording();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static Sampler buildSampler() {
+        String sampler = AppConfig.var(CFG_SAMPLER, SAMPLER_PARENT_ALWAYS_ON);
+        if (SAMPLER_PARENT_RATIO.equalsIgnoreCase(sampler)) {
+            double ratio = parseRatio(AppConfig.var(CFG_SAMPLER_ARG, "1.0"));
+            return Sampler.parentBased(Sampler.traceIdRatioBased(ratio));
+        }
+        return Sampler.parentBased(Sampler.alwaysOn());
+    }
+
+    /**
+     * W3C Trace Context + Baggage 组合 propagator（设计 §4：线上协议仅 W3C）。
+     * 显式组合而非依赖 SDK 默认（裸 SdkOpenTelemetry 默认 propagator 为 noop）。
+     */
+    static TextMapPropagator propagator() {
+        return TextMapPropagator.composite(
+                W3CTraceContextPropagator.getInstance(),
+                W3CBaggagePropagator.getInstance());
+    }
+
+    static double parseRatio(String raw) {
+        try {
+            double v = Double.parseDouble(raw.trim());
+            return Math.max(0.0, Math.min(1.0, v));
+        } catch (NumberFormatException e) {
+            return 1.0;
+        }
+    }
+
+    // ==================== TraceFacade ====================
 
     @Override
     public TraceScope startSpan(String name, Map<String, Object> attributes) {
@@ -87,80 +196,138 @@ public final class OtelTraceFacade implements TraceFacade {
         return NoopTraceFacade.peekTraceId();
     }
 
-    /**
-     * 惰性解析 tracer（一次性）。探测 span 仅在首次解析时创建，不在热路径。
-     */
-    private Tracer tracer() {
-        Tracer tracer = tracerRef.get();
-        if (tracer != null)
-            return degradedToNoop ? null : tracer;
-        synchronized (this) {
-            if (tracerRef.get() != null)
-                return degradedToNoop ? null : tracerRef.get();
-            Tracer resolved = resolveTracer();
-            if (resolved == null) {
-                degradedToNoop = true;
-                return null;
-            }
-            tracerRef.set(resolved);
-            return resolved;
-        }
+    @Override
+    public TraceScope extractFromHeaders(Map<String, Object> headers) {
+        OpenTelemetry otel = otel();
+        if (otel == null)
+            return NoopTraceFacade.INSTANCE.extractFromHeaders(headers);
+        Tracer tracer = otel.getTracer(INSTRUMENTATION_NAME);
+        Context extracted = propagator().extract(Context.root(), headers, HeadersGetter.INSTANCE);
+        Span span = tracer.spanBuilder("trace-context")
+                .setParent(extracted)
+                .setSpanKind(SpanKind.INTERNAL)
+                .startSpan();
+        // 入站 baggage（propagator 已并入 extracted）随 current context 存续
+        Scope scope = extracted.with(span).makeCurrent();
+        return new OtelTraceScope(new OtelTraceSpan("trace-context", span, null), scope);
     }
 
-    /**
-     * 解析顺序见类 javadoc。返回 null 表示 OTel 不可用，需退化 no-op。
-     */
-    private Tracer resolveTracer() {
-        // 1) 运行时全局 OTel（quarkus 扩展 / bridge-otel 已初始化）
-        try {
-            OpenTelemetry global = GlobalOpenTelemetry.get();
-            if (isRecording(global)) {
-                return global.getTracer(INSTRUMENTATION_NAME);
-            }
-        } catch (Throwable t) {
-            // GlobalOpenTelemetry 自动装配失败等：走自建路径
-        }
-
-        // 2) 自建最小 SDK（采样可配，无 exporter——exporter 归 WI15）
-        try {
-            SdkTracerProvider provider = SdkTracerProvider.builder()
-                    .setSampler(buildSampler())
-                    .build();
-            OpenTelemetrySdk sdk = OpenTelemetrySdk.builder()
-                    .setTracerProvider(provider)
-                    .build();
-            return sdk.getTracer(INSTRUMENTATION_NAME);
-        } catch (Throwable t) {
+    @Override
+    public String currentTraceparent() {
+        Span current = Span.current();
+        io.opentelemetry.api.trace.SpanContext sc = current.getSpanContext();
+        if (!sc.isValid())
             return null;
+        // 显式 W3C 格式（SpanContext.toString 不保证 traceparent 形态）
+        return "00-" + sc.getTraceId() + "-" + sc.getSpanId() + "-" + sc.getTraceFlags().asHex();
+    }
+
+    @Override
+    public void injectToHeaders(Map<String, List<String>> headers) {
+        if (headers == null)
+            return;
+        OpenTelemetry otel = otel();
+        if (otel == null)
+            return; // 有意空操作：no-op 退化不跨进程传播
+        Context current = Context.current();
+        // baggage 白名单过滤 + 4KiB 总长上限（超限保留 traceparent、丢弃 baggage）
+        Context injectContext = filterBaggage(current);
+        propagator().inject(injectContext, headers, HeadersSetter.INSTANCE);
+        // 确定性兜底：propagator 未写入（如运行时自定义 propagator 组合）时按当前 span
+        // 显式补 traceparent，保证「注入后存在可解析 traceparent」契约成立
+        if (!headers.containsKey("traceparent")) {
+            String tp = currentTraceparent();
+            if (tp != null)
+                HeadersSetter.INSTANCE.set(headers, "traceparent", tp);
         }
     }
 
-    static boolean isRecording(OpenTelemetry otel) {
-        try {
-            return otel.getTracer(INSTRUMENTATION_NAME)
-                    .spanBuilder("nop-trace-facade-probe")
-                    .startSpan()
-                    .isRecording();
-        } catch (Throwable t) {
-            return false;
+    /**
+     * 出站 baggage 白名单过滤（设计 §4：仅平台键经显式允许）+ 总长上限。
+     */
+    private Context filterBaggage(Context current) {
+        Baggage baggage = Baggage.fromContext(current);
+        if (baggage.isEmpty())
+            return current;
+        String allowed = AppConfig.var(CFG_BAGGAGE_ALLOWED_KEYS, DEFAULT_BAGGAGE_KEYS);
+        Map<String, Boolean> whitelist = new HashMap<>();
+        for (String key : allowed.split(",")) {
+            String k = key.trim();
+            if (!k.isEmpty())
+                whitelist.put(k, Boolean.TRUE);
+        }
+        if (whitelist.isEmpty())
+            return current;
+        Map<String, String> filtered = new LinkedHashMap<>();
+        int[] total = {0};
+        baggage.forEach((key, entry) -> {
+            if (!whitelist.containsKey(key))
+                return;
+            String value = entry.getValue();
+            int len = key.length() + value.length() + 3; // '=' 与 '; ' 分隔
+            if (total[0] + len > MAX_PROPAGATION_HEADERS_BYTES)
+                return;
+            filtered.put(key, value);
+            total[0] += len;
+        });
+        if (filtered.isEmpty())
+            return current;
+        BaggageBuilder builder = Baggage.builder();
+        filtered.forEach(builder::put);
+        return builder.build().storeInContext(current);
+    }
+
+    /**
+     * {@code Map<String,Object>} 载体访问器：key 大小写不敏感（统一 lower-case 归一），
+     * List 值取第一个；多个 traceparent 值的场景由 OTel propagator 按 W3C 规则判非法。
+     */
+    static final class HeadersGetter implements TextMapGetter<Map<String, Object>> {
+        static final HeadersGetter INSTANCE = new HeadersGetter();
+
+        @Override
+        public Iterable<String> keys(Map<String, Object> carrier) {
+            return carrier.keySet();
+        }
+
+        @Override
+        public String get(Map<String, Object> carrier, String key) {
+            if (carrier == null || key == null)
+                return null;
+            Object value = carrier.get(key);
+            if (value == null) {
+                // 大小写归一兜底
+                for (Map.Entry<String, Object> entry : carrier.entrySet()) {
+                    if (key.equalsIgnoreCase(entry.getKey())) {
+                        value = entry.getValue();
+                        break;
+                    }
+                }
+            }
+            if (value == null)
+                return null;
+            if (value instanceof List) {
+                List<?> list = (List<?>) value;
+                // 多个 traceparent 值 → W3C 规则非法 → 返回 null（等价缺失）→ 提取侧新建 root
+                if (list.size() != 1)
+                    return null;
+                Object first = list.get(0);
+                return first == null ? null : String.valueOf(first);
+            }
+            return String.valueOf(value);
         }
     }
 
-    static Sampler buildSampler() {
-        String sampler = AppConfig.var(CFG_SAMPLER, SAMPLER_PARENT_ALWAYS_ON);
-        if (SAMPLER_PARENT_RATIO.equalsIgnoreCase(sampler)) {
-            double ratio = parseRatio(AppConfig.var(CFG_SAMPLER_ARG, "1.0"));
-            return Sampler.parentBased(Sampler.traceIdRatioBased(ratio));
-        }
-        return Sampler.parentBased(Sampler.alwaysOn());
-    }
+    /**
+     * {@code Map<String,List<String>>} 出站载体写入器。
+     */
+    static final class HeadersSetter implements TextMapSetter<Map<String, List<String>>> {
+        static final HeadersSetter INSTANCE = new HeadersSetter();
 
-    static double parseRatio(String raw) {
-        try {
-            double v = Double.parseDouble(raw.trim());
-            return Math.max(0.0, Math.min(1.0, v));
-        } catch (NumberFormatException e) {
-            return 1.0;
+        @Override
+        public void set(Map<String, List<String>> carrier, String key, String value) {
+            if (carrier == null || key == null || value == null)
+                return;
+            carrier.put(key, java.util.Collections.singletonList(value));
         }
     }
 }

@@ -3,6 +3,7 @@
  */
 package io.nop.api.core.trace;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -35,4 +36,46 @@ public interface TraceFacade {
      * @return 当前线程的有效 traceId；无活动 trace 时返回 null
      */
     String currentTraceId();
+
+    /**
+     * 入站传播提取（W3C Trace Context，observability WI3）：解析 headers 中的
+     * {@code traceparent}（及 {@code baggage}），建立贯穿本次请求的 trace 作用域。
+     *
+     * <p>契约：</p>
+     * <ul>
+     *   <li>返回的 scope 存续期间，{@link #currentTraceId()} 返回本次请求 traceId
+     *       （远端 parent 的 traceId 或新生成 root）；</li>
+     *   <li>实现禁止返回 null；调用方仍按可空处理以容忍异常实现；</li>
+     *   <li>header 名大小写不敏感；值可能为 String 或 List（沿用 {@code ApiHeaders.getHeader}
+     *       解包语义）；多个 {@code traceparent} 值 → 按 W3C 规则视为非法 → 新建 root；</li>
+     *   <li>无协议能力的实现（如 no-op 默认）回落为局部生成器 scope（不跨进程传播，
+     *       {@link #currentTraceparent()} 返回 null）。</li>
+     * </ul>
+     *
+     * <p>默认实现：等价于开启一个局部 trace 作用域（{@code startSpan("trace-context")}）。</p>
+     *
+     * @param headers 请求头（String 或 List 值）
+     */
+    default TraceScope extractFromHeaders(Map<String, Object> headers) {
+        return startSpan("trace-context");
+    }
+
+    /**
+     * 当前上下文的 W3C {@code traceparent} 字符串（{@code 00-<traceId>-<spanId>-<flags>}）。
+     * 无有效 OTel span 时返回 null——no-op 路径不跨进程传播，属有意语义。
+     */
+    default String currentTraceparent() {
+        return null;
+    }
+
+    /**
+     * 出站传播注入：向 headers 写入 {@code traceparent} 与白名单内 {@code baggage}
+     * （键白名单 {@code nop.trace.baggage.allowed-keys}，总长上限 4KiB，超出时保留
+     * traceparent 丢弃 baggage）。no-op 实现为空操作。
+     *
+     * @param headers 出站头载体（值为 List，允许重复键语义）
+     */
+    default void injectToHeaders(Map<String, List<String>> headers) {
+        // 有意空操作：无协议能力的实现不注入任何头
+    }
 }
