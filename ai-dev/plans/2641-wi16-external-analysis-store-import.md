@@ -49,7 +49,7 @@
 ### In Scope
 
 - nop-code-service：`ExternalAnalysisStoreImporter` + BizOp + beans.xml + JUnit（导入/幂等/包络/gaps 联端/findTracePath 贯通）。
-- 测试样例：`src/test/resources/cobol-sample/cobol-graph.json`（nodes/edges/gaps 合成样例，字段按映射表）。
+- 测试样例：`src/test/resources/cobol-sample/cobol-graph.json`（nodes/edges/gaps 合成样例，字段按映射表；edgeType 值长度受列精度约束）。
 - 设计文档落 `ai-dev/design/nop-deep-analysis/`。
 
 ### Out Of Scope
@@ -66,7 +66,7 @@ Targets: `ExternalAnalysisStoreImporter`（新）、BizModel 扩展、beans.xml�
 - Item Types: `Feature`
 
 - [ ] 映射表设计文档（先行）：nodes[].id→fromPath 节点命名（`cobol://<program>/<name>`）、edges[].type→`COBOL_<TYPE>`、provenance→extractorId 后缀、gaps→resolved=false、sourceSystem→deltaLayer=external 统一
-- [ ] `importExternalStore(indexId, jsonPath)` BizOp（@Auth admin）：读 VFS/文件 JSON → 解析（未知字段忽略、缺 edges 数组 fail-fast 新错误码 ERR_CODE_IMPORT_FORMAT）→ 全量替换该 index 的 cobol-import-v1 边（幂等）→ 行数上限 fail-fast
+- [ ] `importExternalStore(indexId, jsonPath)` **@BizAction**（@Auth admin，审查 (b)）：读 VFS/文件 JSON → 解析（未知字段忽略、缺 edges 数组 fail-fast 新错误码 ERR_CODE_IMPORT_FORMAT）→ 幂等替换 deleteByQuery（extractorId eq "cobol-import-v1"，审查 (c)）后全量写；去重按 5 列唯一键、extractorId 固定（审查 (d)）；行数上限 fail-fast 复用 nop.code.resource-index.max-edges 配置键（审查 (e)）
 - [ ] JUnit：(a) 合成样例导入后 findTracePath 跨外部边可达；(b) getGraphGaps 含导入 gaps（resolved=false）；(c) 重复导入幂等（行数不翻倍）；(d) 缺 edges 格式 fail-fast；(e) 超上限 fail-fast；(f) deltaLayer=external 不混叠平台内层
 - [ ] **接线验证**：导入边经 ResourceGraphBuilder 进入 findTracePath 图（DAO→图→查询链路）
 - [ ] **无静默跳过**：格式错/越界抛错
