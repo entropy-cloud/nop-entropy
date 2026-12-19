@@ -144,6 +144,8 @@ export function advanceCursor(page) {
 /** 诚实信封：gaps 汇总（UI 不得省略） */
 export function applyGaps(state, gaps) {
   validateGaps(gaps);
+  // WI15（审查 ②）：保留完整 payload 供看板复用——角标与看板一次请求
+  state.gapsRaw = gaps;
   state.gaps = {
     unresolvedCount: gaps.summary.unresolvedCount,
     heuristicCount: gaps.summary.heuristicCount,
@@ -329,4 +331,35 @@ export function toImpactView(impact, direction) {
 export function checkMaxHops(maxHops) {
   if (maxHops != null && (maxHops < 1 || maxHops > MAX_TRACE_HOPS))
     throw new Error('impact: maxHops exceeds hard cap ' + MAX_TRACE_HOPS + ': ' + maxHops);
+}
+
+/**
+ * getGraphGaps 响应 -> 缺口看板视图模型（WI15/plan 2639）。
+ * 契约：summary.provenComplete 必为 boolean 且恒 false——true 显式抛错（诚实信封
+ * 不允许宣称完整）；unresolved 项 5 keys（from/to/edgeType/extractorId/deltaLayer）；
+ * heuristic 项 3 keys（from/to/extractorId——响应无 edgeType/deltaLayer，审查 ①）。
+ */
+export function toGapBoard(gaps) {
+  validateGaps(gaps);
+  if (gaps.summary.provenComplete === true)
+    throw new Error('getGraphGaps: provenComplete=true violates the honest envelope contract');
+  if (!Array.isArray(gaps.unresolvedEdges) || !Array.isArray(gaps.heuristicEdges))
+    throw new Error('getGraphGaps: missing unresolvedEdges[]/heuristicEdges[]');
+  const unresolved = gaps.unresolvedEdges.map(e => {
+    for (const k of ['fromPath', 'toPath', 'edgeType', 'extractorId'])
+      if (!e || typeof e[k] !== 'string')
+        throw new Error('getGraphGaps: unresolved item missing ' + k);
+    return { fromPath: e.fromPath, toPath: e.toPath, edgeType: e.edgeType,
+      extractorId: e.extractorId, deltaLayer: e.deltaLayer == null ? '(n/a)' : e.deltaLayer };
+  });
+  const heuristic = gaps.heuristicEdges.map(e => {
+    for (const k of ['fromPath', 'toPath', 'extractorId'])
+      if (!e || typeof e[k] !== 'string')
+        throw new Error('getGraphGaps: heuristic item missing ' + k);
+    return { fromPath: e.fromPath, toPath: e.toPath, extractorId: e.extractorId };
+  });
+  return { unresolved, heuristic,
+    summary: { unresolvedCount: gaps.summary.unresolvedCount,
+      heuristicCount: gaps.summary.heuristicCount,
+      provenComplete: gaps.summary.provenComplete } };
 }

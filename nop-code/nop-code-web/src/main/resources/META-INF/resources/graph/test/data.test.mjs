@@ -8,7 +8,7 @@ import {
   toElements, mergeElements, advanceCursor, applyGaps, traceHighlight,
   edgeKey, pageUrl, validatePage, ENDPOINTS, ROOT_PARTITION,
   moduleColorClass, MODULE_PALETTE, toDetail, toFocusElements,
-  toDeltaMatrix, toImpactView, checkMaxHops, MAX_TRACE_HOPS
+  toDeltaMatrix, toImpactView, checkMaxHops, MAX_TRACE_HOPS, toGapBoard
 } from '../lib/data.js';
 
 const EDGE = (from, to, edgeType, resolved = true, extractorId = 'x1', deltaLayer = 'base') =>
@@ -210,4 +210,26 @@ test('checkMaxHops: 前端镜像 fail-fast', () => {
   assert.doesNotThrow(() => checkMaxHops(MAX_TRACE_HOPS));
   assert.throws(() => checkMaxHops(MAX_TRACE_HOPS + 1), /hard cap/);
   assert.throws(() => checkMaxHops(0), /hard cap/);
+});
+
+test('toGapBoard: honest envelope + 列不对称契约', () => {
+  const b = toGapBoard({
+    unresolvedEdges: [{ fromPath: 'a', toPath: 'demoX', edgeType: 'BIZ_REF', extractorId: 'e1', deltaLayer: 'base' }],
+    heuristicEdges: [{ fromPath: 'c', toPath: 'd', extractorId: 'expr-ref-v1' }],
+    summary: { unresolvedCount: 1, heuristicCount: 1, provenComplete: false }
+  });
+  assert.equal(b.unresolved.length, 1);
+  assert.equal(b.heuristic.length, 1);
+  assert.equal(b.heuristic[0].extractorId, 'expr-ref-v1');
+  assert.equal(b.summary.provenComplete, false);
+  // provenComplete=true 违反诚实信封 → 显式抛错
+  assert.throws(() => toGapBoard({
+    unresolvedEdges: [], heuristicEdges: [],
+    summary: { unresolvedCount: 0, heuristicCount: 0, provenComplete: true }
+  }), /honest envelope/);
+  assert.throws(() => toGapBoard({ summary: { provenComplete: false } }), /unresolvedEdges/);
+  assert.throws(() => toGapBoard({
+    unresolvedEdges: [{ fromPath: 'a' }], heuristicEdges: [],
+    summary: { unresolvedCount: 1, heuristicCount: 0, provenComplete: false }
+  }), /toPath/);
 });

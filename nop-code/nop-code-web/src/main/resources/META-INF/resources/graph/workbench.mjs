@@ -8,6 +8,7 @@ import cytoscape from './vendor/cytoscape.esm.min.mjs';
 import {
   ENDPOINTS, ROOT_PARTITION, toElements, mergeElements, advanceCursor,
   applyGaps, traceHighlight, pageUrl, validateGaps, toDetail, toFocusElements,
+  toGapBoard,
   moduleColorClass, MODULE_PALETTE, toDeltaMatrix, toImpactView, checkMaxHops
 } from './lib/data.js';
 
@@ -232,6 +233,48 @@ async function showDetail(nodeId) {
   panel.style.display = 'block';
 }
 
+// ---- WI15：知识缺口看板（诚实信封；复用角标同源 gapsRaw，审查 ②）----
+
+async function loadGapBoard() {
+  let raw = state.gapsRaw;
+  if (!raw) {
+    raw = await doFetch(`${ENDPOINTS.gaps}?indexId=${encodeURIComponent(state.indexId)}`);
+    state.gapsRaw = raw;
+  }
+  const b = toGapBoard(raw);
+  const box = document.getElementById('gap-box');
+  const head = `<div class="detail-sub">信封：unresolved=${b.summary.unresolvedCount} · `
+    + `heuristic=${b.summary.heuristicCount} · `
+    + (b.summary.provenComplete ? '' : '<span class="tag unresolved">provenComplete=false（静态分析盲区，不宣称完整）</span>')
+    + '</div>';
+  const unresTable = b.unresolved.length === 0
+    ? '<div class="empty-note">无未解析引用</div>'
+    : '<table class="fields"><tr><th>from</th><th>to</th><th>edgeType</th><th>extractor</th><th>layer</th></tr>'
+      + b.unresolved.map(u => `<tr class="gap-row" data-from="${u.fromPath}" data-to="${u.toPath}">`
+        + `<td>${u.fromPath}</td><td>${u.toPath}</td><td>${u.edgeType}</td><td>${u.extractorId}</td><td>${u.deltaLayer}</td></tr>`).join('')
+      + '</table>';
+  const heurTable = b.heuristic.length === 0
+    ? '<div class="empty-note">无 heuristic 近似边</div>'
+    : '<table class="fields"><tr><th>from</th><th>to</th><th>extractor</th></tr>'
+      + b.heuristic.map(h2 => `<tr><td>${h2.fromPath}</td><td>${h2.toPath}</td><td>${h2.extractorId}</td></tr>`).join('')
+      + '</table>';
+  box.innerHTML = head + '<div class="detail-sub">未解析引用</div>' + unresTable
+    + '<div class="detail-sub">heuristic 近似边</div>' + heurTable;
+  box.querySelectorAll('.gap-row').forEach(tr => {
+    tr.addEventListener('click', () => {
+      // unresolved 边的 toPath 可能是 bizObjName（非 VFS 路径），不可图上高亮——显式说明
+      cy.elements().removeClass('traced');
+      const from = cy.getElementById(tr.dataset.from);
+      if (from.nonempty()) {
+        from.addClass('traced');
+        showDetail(tr.dataset.from).catch(e => showError(e.message));
+      } else {
+        $status.textContent = `缺口行：${tr.dataset.from} → ${tr.dataset.to}（目标非 VFS 路径或不在当前分区，不可图上高亮）`;
+      }
+    });
+  });
+}
+
 // ---- WI14：Delta 覆盖矩阵面板 + 影响分析面板（可折叠底部抽屉）----
 
 function toggleDrawer() {
@@ -363,7 +406,8 @@ const STUB_IMPACT = {
   riskLevel: 'MEDIUM'
 };
 const STUB_GAPS = {
-  unresolvedEdges: [{ fromPath: 'file:/demo/demo.view.xml', toPath: 'demoX', edgeType: 'BIZ_REF' }],
+  unresolvedEdges: [{ fromPath: 'file:/demo/demo.view.xml', toPath: 'demoX', edgeType: 'BIZ_REF',
+    extractorId: 'flux-view-edge-v1', deltaLayer: 'base' }],
   heuristicEdges: [],
   summary: { unresolvedCount: 1, heuristicCount: 0, provenComplete: false }
 };
@@ -426,6 +470,8 @@ async function init() {
     loadMatrix().catch(e => showError(e.message)));
   document.getElementById('btn-impact').addEventListener('click', () =>
     loadImpact().catch(e => showError(e.message)));
+  document.getElementById('btn-gaps').addEventListener('click', () =>
+    loadGapBoard().catch(e => showError(e.message)));
   cy.on('tap', 'node', evt => {
     showDetail(evt.target.id()).catch(e => showError(e.message));
   });

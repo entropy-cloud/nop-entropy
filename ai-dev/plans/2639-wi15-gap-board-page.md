@@ -43,36 +43,36 @@ heuristic 近似边表 + 固定 `provenComplete=false` 信封头，显式声明�
 
 ### Phase 1 - 缺口看板区（前端）
 
-Status: planned
+Status: completed
 Targets: 工作台前端（workbench.mjs / lib/data.js / index.html）、node 测试、owner doc
 
 - Item Types: `Feature`、`Proof`
 
-- [ ] `toGapBoard(gaps)`：getGraphGaps 响应 → 看板视图模型；契约校验（summary.provenComplete 必为 boolean 且恒 false——若为 true 显式抛错：诚实信封不允许宣称完整）；unresolved（5 列：from/to/edgeType/extractorId/deltaLayer）/heuristic（3 列：from/to/extractorId——响应无 edgeType/deltaLayer，审查 ①）分表
-- [ ] **（审查 ②）fetch 复用**：applyGaps/state 扩展 `gapsRaw` 保留完整 payload，看板优先读 state.gapsRaw、为空才 fetch——一次请求服务角标+看板
-- [ ] 抽屉「知识缺口」区：信封头（unresolvedCount/heuristicCount/provenComplete=false 徽标）+ 两张表；行点击 → 图上 traced 高亮（unresolved 边若不可高亮——toPath 为 bizObjName 非路径——显示显式说明而非静默无效果）
-- [ ] node 测试：toGapBoard 契约（含 provenComplete=true 抛错、heuristic 3 列不对称）、分表正确性
-- [ ] 浏览器冒烟（stub 扩展：unresolved item 补齐 extractorId/deltaLayer 5 keys）：看板渲染 → unresolved 行点击高亮/说明 → 与 WI12 角标计数一致（同源 gapsRaw）
-- [ ] Owner doc：nop-code.md 增 WI15 段
+- [x] `toGapBoard(gaps)`：getGraphGaps 响应 → 看板视图模型；契约校验（summary.provenComplete 必为 boolean 且恒 false——若为 true 显式抛错：诚实信封不允许宣称完整）；unresolved（5 列：from/to/edgeType/extractorId/deltaLayer）/heuristic（3 列：from/to/extractorId——响应无 edgeType/deltaLayer，审查 ①）分表
+- [x] **（审查 ②）fetch 复用**：applyGaps/state 扩展 `gapsRaw` 保留完整 payload，看板优先读 state.gapsRaw、为空才 fetch——一次请求服务角标+看板
+- [x] 抽屉「知识缺口」区：信封头（unresolvedCount/heuristicCount/provenComplete=false 徽标）+ 两张表；行点击 → 图上 traced 高亮（unresolved 边若不可高亮——toPath 为 bizObjName 非路径——显示显式说明而非静默无效果）
+- [x] node 测试：toGapBoard 契约（含 provenComplete=true 抛错、heuristic 3 列不对称）、分表正确性
+- [x] 浏览器冒烟（stub 扩展：unresolved item 补齐 extractorId/deltaLayer 5 keys）：看板渲染 → unresolved 行点击高亮/说明 → 与 WI12 角标计数一致（同源 gapsRaw）
+- [x] Owner doc：nop-code.md 增 WI15 段
 
 Exit Criteria:
 
-- [ ] node 测试全绿；**端到端验证**：browser-use 冒烟看板三交互走通
-- [ ] **无静默跳过**：provenComplete=true 抛错；不可高亮行显式说明
-- [ ] Owner doc 已更新
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] node 测试全绿；**端到端验证**：browser-use 冒烟看板三交互走通
+- [x] **无静默跳过**：provenComplete=true 抛错；不可高亮行显式说明
+- [x] Owner doc 已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] 端到端：看板冒烟三交互走通
-- [ ] focused verification：node 测试全绿（无 Java 变更，No owner-build required）
-- [ ] 无静默降级（provenComplete 契约硬校验）
-- [ ] Owner docs 已同步
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] Anti-Hollow Check：toGapBoard 被看板运行时调用
-- [ ] No Java build required（纯前端变更）
-- [ ] `check-doc-links --strict` exit 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] 端到端：看板冒烟三交互走通
+- [x] focused verification：node 测试全绿（无 Java 变更，No owner-build required）
+- [x] 无静默降级（provenComplete 契约硬校验）
+- [x] Owner docs 已同步
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] Anti-Hollow Check：toGapBoard 被看板运行时调用
+- [x] No Java build required（纯前端变更）
+- [x] `check-doc-links --strict` exit 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
 
 ## Non-Blocking Follow-ups
 

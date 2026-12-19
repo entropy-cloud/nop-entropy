@@ -227,6 +227,8 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **Delta 覆盖矩阵与影响分析面板（WI14）**：`NopCodeResourceGraph__getDeltaMatrix(indexId, limit)`——DELTA_OVERRIDE 边（service 层字面量；禁用生成的 `_NopCodeDaoConstants.EDGE_TYPE_DELTA_OVERRIDE="10"` 陈旧发散值）按 toPath（basePath）聚合行，distinct toPath 有界（order by toPath asc）+ `total`=覆盖边总数（countByQuery）；行内 overrides 按 layerPriority 升序（layer/fromPath/resolved）。工作台底部抽屉两面板：覆盖矩阵（列=Delta 层并集，resolved=false 显 unresolved 标记，行点击高亮图上节点）；影响分析（getTraceImpact，down=被影响者/up=依赖源固定文案，结果行点击开全息卡；前端镜像 maxHops≤12 fail-fast，depth 可选键）。
 
+**知识缺口看板页面（WI15）**：工作台抽屉「知识缺口看板」区——`toGapBoard` 渲染 getGraphGaps 响应：信封头（unresolved/heuristic 计数 + `provenComplete=false` 固定徽标与「静态分析盲区，不宣称完整」文案；toGapBoard 对 provenComplete=true 显式抛错——诚实信封契约硬校验）；未解析引用表 5 列（from/to/edgeType/extractorId/deltaLayer）与 heuristic 近似边表 3 列（from/to/extractorId，响应无 edgeType/deltaLayer）。行点击：fromPath 在图上则 traced 高亮 + 开全息卡；toPath 为 bizObjName（非 VFS 路径）时显式说明不可高亮（不静默）。gaps fetch 复用：角标与看板共享 `state.gapsRaw` 一次请求。
+
 **资源依赖边增量重建（WI1）**：`triggerIncrementalIndex` 增量分支在指纹保存后调用 `ResourceDependencyIndexService.rebuildEdgesForChangedPaths`——变更资源重收集，以变更路径为 toPath 的旧边所在 fromPath 资源同步重建（反向依赖修复）；失败随事务回滚。
 
 **失效点提交点语义（W-12）**：indexDirectory / indexFileSet / deleteIndex / batchDeleteFileRecords 四站点的分析缓存失效经 `CodeIndexAfterCommit.run` 在 **runInTransaction 事务体首行**注册、提交点执行——回滚不误杀、并发回填窗被提交点失效闭合；`CodeIndexAfterCommit` 无打开事务直调抛 `ERR_TXN_NOT_IN_TRANSACTION`（注册须在已开事务上，静默 no-op 即缺陷形态）；indexFile / triggerIncrementalIndex 两站点锁内事务后直调为正确对照，**冻结不改**。
