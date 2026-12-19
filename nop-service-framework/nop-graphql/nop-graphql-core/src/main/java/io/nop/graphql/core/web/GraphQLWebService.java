@@ -121,14 +121,19 @@ public abstract class GraphQLWebService {
             // responseBuilder→binder.close 顺序约束；recordError 标注异常/错误码路径
             Map<String, Object> spanAttrs = new java.util.HashMap<>();
             spanAttrs.put("operationName", String.valueOf(request.getOperationName()));
-            IGraphQLExecutionContext tenantCtx = context;
+            // tenantId 取当前请求上下文（IContext 视图；IGraphQLExecutionContext 不直接暴露 tenantId）
+            io.nop.api.core.context.IContext tenantCtx = io.nop.api.core.context.ContextProvider.currentContext();
             if (tenantCtx != null && tenantCtx.getTenantId() != null)
                 spanAttrs.put("tenantId", tenantCtx.getTenantId());
             spanHolder[0] = TraceFacadeProvider.instance().startSpan("graphql.operation", spanAttrs);
+            // observability WI8（Plan 2626）：结构化日志 trace 字段（入口捕获——thenApply 在完成线程执行）
+            io.nop.api.core.trace.TraceFacade traceFacade = TraceFacadeProvider.instance();
+            String logTraceId = traceFacade.currentTraceId();
+            String logSpanId = traceFacade.currentSpanId();
             return engine.executeGraphQLAsync(context).thenApply(res -> {
-                LOG.info("nop.graphql.end-graphql-request:usedTime={},query={},errorCode={},msg={}",
+                LOG.info("nop.graphql.end-graphql-request:usedTime={},query={},errorCode={},msg={},traceId={},spanId={}",
                         CoreMetrics.currentTimeMillis() - beginTime, request.getQuery(), res.getErrorCode(),
-                        res.getMsg());
+                        res.getMsg(), logTraceId, logSpanId);
                 logGraphQLResult(beginTime, res, null, ctx);
                 return responseBuilder.apply(res, ctx);
             }).exceptionally(e -> {
