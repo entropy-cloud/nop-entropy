@@ -15,6 +15,8 @@
 export const ENDPOINTS = {
   modules: '/r/NopCodeResourceGraph__getResourceGraphModules',
   detail: '/r/NopCodeResourceGraph__getResourceNodeDetail',
+  matrix: '/r/NopCodeResourceGraph__getDeltaMatrix',
+  impact: '/r/NopCodeResourceGraph__getTraceImpact',
   page: '/r/NopCodeResourceGraph__getResourceGraphPage',
   trace: '/r/NopCodeResourceGraph__findTracePath',
   gaps: '/r/NopCodeResourceGraph__getGraphGaps'
@@ -261,4 +263,70 @@ export function toFocusElements(paths) {
     });
   }
   return { elements, nodeIds, edgeIds: hl.edges };
+}
+
+/** getTraceImpact 硬上限镜像（后端 max-trace-hops|12，前端 fail-fast 不等后端） */
+export const MAX_TRACE_HOPS = 12;
+
+/**
+ * getDeltaMatrix 响应 -> 行列模型。
+ * 契约：rows 数组（basePath/overrides）；overrides 内 layer/fromPath/resolved；
+ * total 数字。resolved=false 的覆盖保留（诚实信封，UI 显 unresolved 标记）。
+ */
+export function toDeltaMatrix(matrix) {
+  if (!matrix || typeof matrix !== 'object')
+    throw new Error('getDeltaMatrix: response is not an object');
+  if (!Array.isArray(matrix.rows))
+    throw new Error('getDeltaMatrix: missing rows[]');
+  if (typeof matrix.total !== 'number')
+    throw new Error('getDeltaMatrix: missing total');
+  const layers = [];
+  const viewRows = matrix.rows.map(r => {
+    if (!r || typeof r.basePath !== 'string' || !Array.isArray(r.overrides))
+      throw new Error('getDeltaMatrix: row missing basePath/overrides');
+    const cells = {};
+    for (const ov of r.overrides) {
+      if (!ov || typeof ov.layer !== 'string')
+        throw new Error('getDeltaMatrix: override missing layer');
+      if (!layers.includes(ov.layer))
+        layers.push(ov.layer);
+      cells[ov.layer] = { resolved: ov.resolved !== false, fromPath: ov.fromPath,
+        layerPriority: ov.layerPriority };
+    }
+    return { basePath: r.basePath, cells };
+  });
+  layers.sort();
+  return { rows: viewRows, layers, total: matrix.total };
+}
+
+/**
+ * getTraceImpact 响应 -> 影响面板视图模型。
+ * direction 仅 up|down（非法值显式抛错，对齐后端 fail-fast）；impactedNodes 的
+ * depth 为可选键（后端非 ImpactedNode 回退分支无 depth，审查 ④）。
+ */
+export function toImpactView(impact, direction) {
+  if (direction !== 'up' && direction !== 'down')
+    throw new Error('impact: direction must be up|down, got: ' + direction);
+  if (!impact || typeof impact !== 'object' || !Array.isArray(impact.impactedNodes))
+    throw new Error('getTraceImpact: missing impactedNodes[]');
+  const nodes = impact.impactedNodes.map(n => {
+    if (!n || typeof n.nodeId !== 'string')
+      throw new Error('getTraceImpact: node missing nodeId');
+    return { nodeId: n.nodeId, depth: n.depth == null ? null : n.depth };
+  });
+  return {
+    direction,
+    // down（字段→页面找被影响者）= 后端 upstream 列表（WI9 方向语义）
+    semantics: direction === 'down'
+      ? 'down = 沿依赖方向找被影响者（字段→页面）'
+      : 'up = 反向找依赖源（页面→字段）',
+    nodes,
+    riskLevel: impact.riskLevel == null ? null : impact.riskLevel
+  };
+}
+
+/** 前端镜像 fail-fast：maxHops 超硬上限直接抛错（不等后端） */
+export function checkMaxHops(maxHops) {
+  if (maxHops != null && (maxHops < 1 || maxHops > MAX_TRACE_HOPS))
+    throw new Error('impact: maxHops exceeds hard cap ' + MAX_TRACE_HOPS + ': ' + maxHops);
 }

@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import {
   toElements, mergeElements, advanceCursor, applyGaps, traceHighlight,
   edgeKey, pageUrl, validatePage, ENDPOINTS, ROOT_PARTITION,
-  moduleColorClass, MODULE_PALETTE, toDetail, toFocusElements
+  moduleColorClass, MODULE_PALETTE, toDetail, toFocusElements,
+  toDeltaMatrix, toImpactView, checkMaxHops, MAX_TRACE_HOPS
 } from '../lib/data.js';
 
 const EDGE = (from, to, edgeType, resolved = true, extractorId = 'x1', deltaLayer = 'base') =>
@@ -166,4 +167,47 @@ test('toFocusElements: 首条路径聚焦子图 + 可选 hop 键', () => {
   assert.equal(edges[1].data.deltaLayer, '(n/a)', '可选键缺省显示 (n/a) 不误报');
   assert.throws(() => toFocusElements('x'), /array/i);
   assert.equal(toFocusElements([]).elements.length, 0);
+});
+
+test('toDeltaMatrix: 行列模型 + 层并集升序 + 契约校验', () => {
+  const m = toDeltaMatrix({
+    total: 3,
+    rows: [
+      { basePath: '/b/child.xmeta', overrides: [
+        { layer: 'L002', layerPriority: 2, fromPath: '/x', resolved: true },
+        { layer: 'L001', layerPriority: 1, fromPath: '/y', resolved: false }] },
+      { basePath: '/b/orphan.xmeta', overrides: [
+        { layer: 'L001', layerPriority: 1, fromPath: '/z', resolved: false }] }
+    ]
+  });
+  assert.deepEqual(m.layers, ['L001', 'L002']);
+  assert.equal(m.rows.length, 2);
+  assert.equal(m.rows[0].cells['L001'].resolved, false, 'unresolved 保留（诚实信封）');
+  assert.equal(m.total, 3);
+  assert.throws(() => toDeltaMatrix(null), /not an object/);
+  assert.throws(() => toDeltaMatrix({ rows: 'x', total: 0 }), /rows/);
+  assert.throws(() => toDeltaMatrix({ rows: [], total: 'x' }), /total/);
+  assert.throws(() => toDeltaMatrix({ rows: [{ basePath: 1, overrides: [] }], total: 0 }), /basePath/);
+  assert.throws(() => toDeltaMatrix({ rows: [{ basePath: 'b', overrides: [{}] }], total: 0 }), /layer/);
+});
+
+test('toImpactView: direction 校验 + depth 可选键 + 语义文案', () => {
+  const v = toImpactView({
+    impactedNodes: [{ nodeId: 'a', depth: 1 }, { nodeId: 'b' }],
+    riskLevel: 'HIGH'
+  }, 'down');
+  assert.equal(v.nodes.length, 2);
+  assert.equal(v.nodes[1].depth, null, '非 ImpactedNode 回退分支无 depth 为合法');
+  assert.ok(v.semantics.includes('被影响者'));
+  assert.equal(v.riskLevel, 'HIGH');
+  assert.throws(() => toImpactView({ impactedNodes: [] }, 'sideways'), /up\|down/);
+  assert.throws(() => toImpactView(null, 'up'), /impactedNodes/);
+  assert.throws(() => toImpactView({ impactedNodes: [{}] }, 'up'), /nodeId/);
+});
+
+test('checkMaxHops: 前端镜像 fail-fast', () => {
+  assert.doesNotThrow(() => checkMaxHops(null));
+  assert.doesNotThrow(() => checkMaxHops(MAX_TRACE_HOPS));
+  assert.throws(() => checkMaxHops(MAX_TRACE_HOPS + 1), /hard cap/);
+  assert.throws(() => checkMaxHops(0), /hard cap/);
 });

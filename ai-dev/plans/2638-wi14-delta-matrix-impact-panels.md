@@ -81,37 +81,37 @@ Exit Criteria:
 
 ### Phase 2 - 矩阵面板 + 影响面板
 
-Status: planned
+Status: completed
 Targets: 工作台前端、node 测试、owner doc
 
 - Item Types: `Feature`、`Proof`
 
-- [ ] Delta 矩阵面板（**落位：可折叠底部抽屉**，避开 #detail 右侧 overlay——审查 ⑤）：列 = 矩阵 rows 出现过的 Delta 层并集（升序），行 = basePath；单元格 = 层覆盖标记（resolved=false 显示 unresolved 标记，诚实信封）；行点击 → 图上高亮 basePath 节点（复用 traced class）
-- [ ] 影响面板：输入 path + direction(up|down) + maxHops → getTraceImpact → impactedNodes 表（nodeId/depth）+ riskLevel + 方向语义固定文案（down=「字段→页面找被影响者」即 upstream 列表）；行点击开全息卡
-- [ ] data.js：ENDPOINTS 增 `matrix`（__getDeltaMatrix）与 `impact`（__getTraceImpact——与现有 trace=__findTracePath 是不同端点）；`toDeltaMatrix`（响应→行列模型 + 契约校验）、`toImpactView`（响应→视图模型 + direction 校验非法值显式抛错对齐后端 fail-fast；depth 可选键——后端非 ImpactedNode 回退分支无 depth，审查 ④；前端镜像 maxHops≤12 校验）+ node 测试
-- [ ] 浏览器冒烟（stub 扩展 matrix/impact 样例）：矩阵渲染 + 行点击高亮 + 影响面板列表 + 结果行开卡，全走通
-- [ ] Owner doc：nop-code.md 增 WI14 段（getDeltaMatrix 契约 + 两面板说明）
+- [x] Delta 矩阵面板（**落位：可折叠底部抽屉**，避开 #detail 右侧 overlay——审查 ⑤）：列 = 矩阵 rows 出现过的 Delta 层并集（升序），行 = basePath；单元格 = 层覆盖标记（resolved=false 显示 unresolved 标记，诚实信封）；行点击 → 图上高亮 basePath 节点（复用 traced class）
+- [x] 影响面板：输入 path + direction(up|down) + maxHops → getTraceImpact → impactedNodes 表（nodeId/depth）+ riskLevel + 方向语义固定文案（down=「字段→页面找被影响者」即 upstream 列表）；行点击开全息卡
+- [x] data.js：ENDPOINTS 增 `matrix`（__getDeltaMatrix）与 `impact`（__getTraceImpact——与现有 trace=__findTracePath 是不同端点）；`toDeltaMatrix`（响应→行列模型 + 契约校验）、`toImpactView`（响应→视图模型 + direction 校验非法值显式抛错对齐后端 fail-fast；depth 可选键——后端非 ImpactedNode 回退分支无 depth，审查 ④；前端镜像 maxHops≤12 校验）+ node 测试
+- [x] 浏览器冒烟（stub 扩展 matrix/impact 样例）：矩阵渲染 + 行点击高亮 + 影响面板列表 + 结果行开卡，全走通
+- [x] Owner doc：nop-code.md 增 WI14 段（getDeltaMatrix 契约 + 两面板说明）
 
 Exit Criteria:
 
-- [ ] node 测试全绿（含新增矩阵/影响用例）
-- [ ] **端到端验证**（页面级）：browser-use 冒烟两面板交互全走通
-- [ ] **接线验证**（后端级）：Phase 1 JUnit 证明矩阵出口 DAO 连通；前端 ENDPOINTS/参数名与 BizModel @Name 一致（node 测试断言）
-- [ ] **无静默跳过**：矩阵/影响响应缺字段显式报错；direction 非法前端即报（不等后端）
-- [ ] Owner doc 已更新
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] node 测试全绿（含新增矩阵/影响用例）
+- [x] **端到端验证**（页面级）：browser-use 冒烟两面板交互全走通
+- [x] **接线验证**（后端级）：Phase 1 JUnit 证明矩阵出口 DAO 连通；前端 ENDPOINTS/参数名与 BizModel @Name 一致（node 测试断言）
+- [x] **无静默跳过**：矩阵/影响响应缺字段显式报错；direction 非法前端即报（不等后端）
+- [x] Owner doc 已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] 端到端：页面级两面板冒烟 + 后端 JUnit 两层缝合完成
-- [ ] focused verification：新增测试全绿 + 既有测试零回退
-- [ ] 无静默降级；unresolved 覆盖在矩阵中可见（诚实信封）
-- [ ] Owner docs 已同步
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] Anti-Hollow Check：toDeltaMatrix/toImpactView 被面板运行时调用；getDeltaMatrix 被前端调用
-- [ ] nop-ib `check`/`test` 通过（nop-code-service）
-- [ ] `check-doc-links --strict` exit 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] 端到端：页面级两面板冒烟 + 后端 JUnit 两层缝合完成
+- [x] focused verification：新增测试全绿 + 既有测试零回退
+- [x] 无静默降级；unresolved 覆盖在矩阵中可见（诚实信封）
+- [x] Owner docs 已同步
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] Anti-Hollow Check：toDeltaMatrix/toImpactView 被面板运行时调用；getDeltaMatrix 被前端调用
+- [x] nop-ib `check`/`test` 通过（nop-code-service）
+- [x] `check-doc-links --strict` exit 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
 
 ## Non-Blocking Follow-ups
 

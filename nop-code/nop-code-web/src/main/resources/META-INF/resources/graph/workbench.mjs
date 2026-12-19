@@ -8,7 +8,7 @@ import cytoscape from './vendor/cytoscape.esm.min.mjs';
 import {
   ENDPOINTS, ROOT_PARTITION, toElements, mergeElements, advanceCursor,
   applyGaps, traceHighlight, pageUrl, validateGaps, toDetail, toFocusElements,
-  moduleColorClass, MODULE_PALETTE
+  moduleColorClass, MODULE_PALETTE, toDeltaMatrix, toImpactView, checkMaxHops
 } from './lib/data.js';
 
 const params = new URLSearchParams(location.search);
@@ -232,6 +232,72 @@ async function showDetail(nodeId) {
   panel.style.display = 'block';
 }
 
+// ---- WI14：Delta 覆盖矩阵面板 + 影响分析面板（可折叠底部抽屉）----
+
+function toggleDrawer() {
+  const d = document.getElementById('drawer');
+  d.style.display = d.style.display === 'block' ? 'none' : 'block';
+}
+
+async function loadMatrix() {
+  const url = `${ENDPOINTS.matrix}?indexId=${encodeURIComponent(state.indexId)}&limit=100`;
+  const m = toDeltaMatrix(await doFetch(url));
+  const box = document.getElementById('matrix-box');
+  if (m.rows.length === 0) {
+    box.innerHTML = '<div class="empty-note">无 Delta 覆盖边（该索引未含 _delta 层）</div>';
+    return;
+  }
+  const head = '<tr><th>basePath</th>' + m.layers.map(l => `<th>${l}</th>`).join('') + '</tr>';
+  const body = m.rows.map(r => {
+    let t = `<tr class="matrix-row" data-path="${r.basePath}"><td class="bp">${r.basePath}</td>`;
+    for (const l of m.layers) {
+      const c = r.cells[l];
+      t += c
+        ? `<td>${c.resolved ? '覆盖' : '<span class="tag unresolved">unresolved</span>'}</td>`
+        : '<td>·</td>';
+    }
+    return t + '</tr>';
+  }).join('');
+  box.innerHTML = `<table class="fields matrix">${head}${body}</table>`
+    + `<div class="detail-sub">共 ${m.rows.length} 行 / 覆盖边总数 ${m.total}</div>`;
+  box.querySelectorAll('.matrix-row').forEach(tr => {
+    tr.addEventListener('click', () => {
+      cy.elements().removeClass('traced');
+      const n = cy.getElementById(tr.dataset.path);
+      if (n.nonempty()) {
+        n.addClass('traced');
+        cy.getElementById(n.id()).connectedEdges().addClass('traced');
+      }
+    });
+  });
+}
+
+async function loadImpact() {
+  const path = document.getElementById('impact-path').value.trim();
+  const direction = document.getElementById('impact-dir').value;
+  const maxHops = parseInt(document.getElementById('impact-hops').value, 10) || 6;
+  if (!path)
+    throw new Error('impact: path is required');
+  checkMaxHops(maxHops); // 前端镜像 fail-fast，不等后端
+  const url = `${ENDPOINTS.impact}?indexId=${encodeURIComponent(state.indexId)}`
+    + `&path=${encodeURIComponent(path)}&direction=${direction}&maxHops=${maxHops}`;
+  const v = toImpactView(await doFetch(url), direction);
+  const box = document.getElementById('impact-box');
+  if (v.nodes.length === 0) {
+    box.innerHTML = '<div class="empty-note">无受影响节点（该方向无可达依赖）</div>';
+  } else {
+    box.innerHTML = `<div class="detail-sub">${v.semantics} · riskLevel=${v.riskLevel == null ? '(n/a)' : v.riskLevel}</div>`
+      + '<table class="fields"><tr><th>node</th><th>depth</th></tr>'
+      + v.nodes.map(n => `<tr class="impact-row" data-path="${n.nodeId}"><td>${n.nodeId}</td><td>${n.depth == null ? '(n/a)' : n.depth}</td></tr>`).join('')
+      + '</table>';
+    box.querySelectorAll('.impact-row').forEach(tr => {
+      tr.addEventListener('click', () => {
+        showDetail(tr.dataset.path).catch(e => showError(e.message));
+      });
+    });
+  }
+}
+
 // ---- stub 数据（静态冒烟；字段形状与真实 DTO 一致）----
 const STUB_MODULES = ['demo-mod', ROOT_PARTITION];
 const STUB_PAGE = () => ({
@@ -277,6 +343,25 @@ const STUB_DETAIL = {
     { id: '3', kind: 'FIELD', name: 'name', qualifiedName: 'meta.name', parentId: '1' }
   ]
 };
+const STUB_MATRIX = {
+  total: 3,
+  rows: [
+    { basePath: 'file:/demo/meta.xmeta', overrides: [
+      { layer: 'L001', layerPriority: 1, fromPath: 'file:/demo/_delta/L001/child.xmeta', resolved: true },
+      { layer: 'L002', layerPriority: 2, fromPath: 'file:/demo/_delta/L002/child.xmeta', resolved: true }] },
+    { basePath: 'file:/demo/orphan.xmeta', overrides: [
+      { layer: 'L001', layerPriority: 1, fromPath: 'file:/demo/_delta/L001/orphan.xmeta', resolved: false }] }
+  ]
+};
+const STUB_IMPACT = {
+  direction: 'down',
+  impactedNodes: [
+    { nodeId: 'file:/demo/demo.xbiz', depth: 1 },
+    { nodeId: 'file:/demo/demo.view.xml', depth: 2 },
+    { nodeId: 'file:/demo/demo.page.yaml', depth: 3 }
+  ],
+  riskLevel: 'MEDIUM'
+};
 const STUB_GAPS = {
   unresolvedEdges: [{ fromPath: 'file:/demo/demo.view.xml', toPath: 'demoX', edgeType: 'BIZ_REF' }],
   heuristicEdges: [],
@@ -290,6 +375,11 @@ function stubApi(url) {
     const q = new URLSearchParams(url.split('?')[1]);
     state.cursor = q.get('cursor');
     return STUB_PAGE();
+  }
+  if (url.startsWith(ENDPOINTS.matrix)) return STUB_MATRIX;
+  if (url.startsWith(ENDPOINTS.impact)) {
+    const q = new URLSearchParams(url.split('?')[1]);
+    return { ...STUB_IMPACT, direction: q.get('direction') || 'down' };
   }
   if (url.startsWith(ENDPOINTS.detail)) return STUB_DETAIL;
   if (url.startsWith(ENDPOINTS.trace)) {
@@ -330,6 +420,12 @@ async function init() {
     focusTrace().catch(e => showError(e.message)));
   document.getElementById('btn-unfocus').addEventListener('click', () =>
     unfocus());
+  document.getElementById('btn-drawer').addEventListener('click', () =>
+    toggleDrawer());
+  document.getElementById('btn-matrix').addEventListener('click', () =>
+    loadMatrix().catch(e => showError(e.message)));
+  document.getElementById('btn-impact').addEventListener('click', () =>
+    loadImpact().catch(e => showError(e.message)));
   cy.on('tap', 'node', evt => {
     showDetail(evt.target.id()).catch(e => showError(e.message));
   });

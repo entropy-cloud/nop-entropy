@@ -225,6 +225,8 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **全景/血缘/全息卡视图（WI13）**：`NopCodeResourceGraph__getResourceNodeDetail(indexId, path, limit)`——相邻边（正/反向，各自 limit 包络 fail-fast）+ 该 filePath 的模型符号树（直查 NopCodeSymbol 实体；xmeta→XDSL_META+FIELD、page.yaml→FLUX_PAGE 页面级、orm.xml→ORM_ENTITY+ORM_FIELD，`kind` 以 name() 持久化）。工作台三视图：模块调色板 class 着色（init 预定义 + addClass，`(root)` 品红）+ legend；findTracePath 首条路径聚焦子图（可返回全景）；节点点击全息卡（字段表 = FIELD/ORM_FIELD 符号；无 FIELD 符号显式空态；hops 的 deltaLayer/extractorId 为可选键）。
 
+**Delta 覆盖矩阵与影响分析面板（WI14）**：`NopCodeResourceGraph__getDeltaMatrix(indexId, limit)`——DELTA_OVERRIDE 边（service 层字面量；禁用生成的 `_NopCodeDaoConstants.EDGE_TYPE_DELTA_OVERRIDE="10"` 陈旧发散值）按 toPath（basePath）聚合行，distinct toPath 有界（order by toPath asc）+ `total`=覆盖边总数（countByQuery）；行内 overrides 按 layerPriority 升序（layer/fromPath/resolved）。工作台底部抽屉两面板：覆盖矩阵（列=Delta 层并集，resolved=false 显 unresolved 标记，行点击高亮图上节点）；影响分析（getTraceImpact，down=被影响者/up=依赖源固定文案，结果行点击开全息卡；前端镜像 maxHops≤12 fail-fast，depth 可选键）。
+
 **资源依赖边增量重建（WI1）**：`triggerIncrementalIndex` 增量分支在指纹保存后调用 `ResourceDependencyIndexService.rebuildEdgesForChangedPaths`——变更资源重收集，以变更路径为 toPath 的旧边所在 fromPath 资源同步重建（反向依赖修复）；失败随事务回滚。
 
 **失效点提交点语义（W-12）**：indexDirectory / indexFileSet / deleteIndex / batchDeleteFileRecords 四站点的分析缓存失效经 `CodeIndexAfterCommit.run` 在 **runInTransaction 事务体首行**注册、提交点执行——回滚不误杀、并发回填窗被提交点失效闭合；`CodeIndexAfterCommit` 无打开事务直调抛 `ERR_TXN_NOT_IN_TRANSACTION`（注册须在已开事务上，静默 no-op 即缺陷形态）；indexFile / triggerIncrementalIndex 两站点锁内事务后直调为正确对照，**冻结不改**。

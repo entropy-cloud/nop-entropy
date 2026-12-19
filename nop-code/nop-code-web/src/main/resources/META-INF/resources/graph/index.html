@@ -31,6 +31,14 @@
     .tag.unresolved { background: #fde8e8; color: #902; }
     table.fields { border-collapse: collapse; margin-top: 4px; width: 100%; }
     table.fields th, table.fields td { border: 1px solid #e2e6ee; padding: 2px 8px; text-align: left; }
+    #drawer { display: none; position: absolute; left: 0; right: 0; bottom: 28px; max-height: 42%;
+      overflow: auto; background: #fff; border-top: 2px solid #9ab; padding: 8px 12px; font-size: 12px;
+      z-index: 15; }
+    .drawer-title { font-weight: 600; margin: 6px 0; }
+    .matrix-row { cursor: pointer; } .matrix-row:hover { background: #f2f6ff; }
+    .impact-row { cursor: pointer; } .impact-row:hover { background: #f2f6ff; }
+    .matrix td.bp { word-break: break-all; }
+    .empty-note { color: #678; padding: 6px 0; }
   </style>
 </head>
 <body>
@@ -44,11 +52,27 @@
     <button id="btn-trace">路径高亮</button>
     <span id="gaps-badge"></span>
     <button id="btn-unfocus" style="display:none">返回全景</button>
+    <button id="btn-drawer">分析面板</button>
     <span id="legend"></span>
   </header>
   <div id="error"></div>
   <div id="graph"></div>
   <div id="detail"></div>
+  <div id="drawer">
+    <section>
+      <div class="drawer-title">Delta 覆盖矩阵 <button id="btn-matrix">加载矩阵</button></div>
+      <div id="matrix-box"></div>
+    </section>
+    <section>
+      <div class="drawer-title">影响分析
+        <input id="impact-path" placeholder="节点 path">
+        <select id="impact-dir"><option value="down">down（被影响者）</option><option value="up">up（依赖源）</option></select>
+        <input id="impact-hops" type="number" value="6" min="1" max="12" style="width:56px"> hops
+        <button id="btn-impact">分析</button>
+      </div>
+      <div id="impact-box"></div>
+    </section>
+  </div>
   <div id="status">loading…</div>
   <script type="module" src="./workbench.mjs"></script>
 </body>
