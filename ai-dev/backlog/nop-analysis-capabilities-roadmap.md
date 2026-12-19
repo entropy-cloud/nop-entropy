@@ -48,7 +48,7 @@
 ### M4 — `_dump` 完整性与一致性
 
 - [ ] WI8 `_dump` 清单（manifest）与 owner design：本 WI 先落 owner design（落 ai-dev/design/nop-debug/dump-manifest-design.md，新子系统目录，落地时在 `ai-dev/design/README.md` 注册；不复用 actuator 设计——其 dumpManifest 只是 `dump:` 的只读消费者，不拥有生成契约），定义清单字段、写入时机与 debug 门控的关系；再实现清单生成 + 测试。清单 = 已 dump 文件列表 + 对应源 VFS 路径 + 层归属；层归属不得由逻辑路径直接推断（`getDeltaLayerId` 只对 /_delta/ 路径有效），具体解析机制由该 owner design 定义。不改变 dump 触发条件与 debug 门控（Deliverable: owner design + manifest 生成 + 测试；deps: WI0；Item Type: Feature + Proof）
-- [ ] WI9 GraphQL schema dump 门控一致性：现状代码以 `nop.graphql.dump-schema-enabled` 门控（`BizObjectManager.dumpGraphQLSchema`），owner 文档把该 dump 归因于 `nop.debug`；先裁定 canonical 门控，再同步代码或文档（含 `docs-for-ai/04-reference/source-anchors.md` DBG-005 与 `docs-for-ai/02-core-guides/debugging-and-diagnostics.md`），加回归测试防再次漂移（Deliverable: 裁定 + 修复 + 文档同步；deps: WI0；Item Type: Fix）
+- [x] WI9 GraphQL schema dump 门控一致性：现状代码以 `nop.graphql.dump-schema-enabled` 门控（`BizObjectManager.dumpGraphQLSchema`），owner 文档把该 dump 归因于 `nop.debug`；先裁定 canonical 门控，再同步代码或文档（含 `docs-for-ai/04-reference/source-anchors.md` DBG-005 与 `docs-for-ai/02-core-guides/debugging-and-diagnostics.md`），加回归测试防再次漂移（Deliverable: 裁定 + 修复 + 文档同步；deps: WI0；Item Type: Fix）
 
 ### M5 — nop-code 导出契约硬化
 

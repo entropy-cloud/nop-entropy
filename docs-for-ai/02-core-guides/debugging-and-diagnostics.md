@@ -5,7 +5,7 @@
 ## 默认结论
 
 1. 需要看最终合并结果时，先看 `_dump/`，不要只盯源文件。
-2. 需要看实际启用的 bean、配置变量或 GraphQL schema 时，先确认 `nop.debug=true`。
+2. 需要看实际启用的 bean、配置变量或运行时 GraphQL schema（`DevDoc__graphql`）时，先确认 `nop.debug=true`；需要 `_dump/` 里的 GraphQL schema 文件时，确认 `nop.graphql.dump-schema-enabled=true`（默认 false，与 `nop.debug` 相互独立）。
 3. 新增了 `_vfs` 文件但运行中没生效时，先考虑虚拟文件系统和缓存刷新。
 4. `NopException` 的源码位置和 XLang 执行堆栈通常比表面报错更重要。
 
@@ -26,7 +26,7 @@ nop:
 |---------|---------|
 | Bean 没按预期注入 | `_dump/{appName}/nop/main/beans/merged-app.beans.xml`，以及 `DevDoc__beans` |
 | 配置值不对 | `DevDoc__configVars`，以及 `bootstrap.yaml` / `application.yaml` / `application-{profile}.yaml` |
-| GraphQL schema 或字段不对 | `_dump/{appName}/nop/main/graphql/schema.graphql`（启动时自动 dump）或运行时 `DevDoc__graphql` |
+| GraphQL schema 或字段不对 | `_dump/{appName}/nop/main/graphql/schema.graphql`（仅 `nop.graphql.dump-schema-enabled=true` 时启动 dump）或运行时 `DevDoc__graphql`（需 `nop.debug=true`） |
 | Delta 合并结果不对 | `_dump/{appName}/...` 下对应模型的最终文件 |
 | 新增 `_vfs` 文件不生效 | 刷新 VFS / 清理缓存 |
 | 生成链路结果不对 | `../03-runbooks/debug-codegen-and-generated-files.md` |
@@ -35,13 +35,13 @@ nop:
 
 ## `_dump` 是什么
 
-调试模式下（`nop.debug=true`），平台会把以下内容输出到 `_dump/{appName}/...`：
+平台会把以下内容输出到 `_dump/{appName}/...`：除 GraphQL schema 行外，表中列出的产物在 `nop.debug=true` 时产生；GraphQL schema 由 `nop.graphql.dump-schema-enabled` 单独门控。
 
 | 资源类型 | dump 路径 | 说明 |
 |---------|-----------|------|
 | XDSL 模型合并结果 | `_dump/{appName}/{moduleId}/...`（xmeta/view/orm 等） | 所有 XDSL 模型差量合并后的最终结果（XML + LOC 注释） |
 | IoC bean 配置 | `_dump/{appName}/nop/.../merged-app.beans.xml` | 所有 bean 配置合并后的最终结果 |
-| GraphQL schema | `_dump/{appName}/nop/main/graphql/schema.graphql` | 完整 GraphQL schema（SDL 格式） |
+| GraphQL schema | `_dump/{appName}/nop/main/graphql/schema.graphql` | 完整 GraphQL schema（SDL 格式）；由 `nop.graphql.dump-schema-enabled` 门控（默认 false），不受 `nop.debug` 控制 |
 | i18n 合并结果 | `_dump/{appName}/i18n/...` | 各 locale 的 i18n 合并产物 |
 | **site-map 菜单树** | `_dump/{appName}/nop/main/site/{locale}-menu.yaml` | action-auth.xml + 数据库动态配置合并后的**最终菜单树**（如 `zh-CN-menu.yaml`） |
 
@@ -100,13 +100,13 @@ nop:
 
 ### `_dump` 中的 GraphQL schema
 
-`nop.debug=true` 且应用启动完成后，`_dump/{appName}/nop/main/graphql/schema.graphql` 会包含完整的 GraphQL schema 定义（SDL 格式），包括：
+`nop.graphql.dump-schema-enabled=true` 且应用启动完成后，`_dump/{appName}/nop/main/graphql/schema.graphql` 会包含完整的 GraphQL schema 定义（SDL 格式）。该开关默认关闭，与 `nop.debug` 相互独立：`nop.debug` 只影响下面的运行时 `DevDoc__graphql`，不会产生这个文件。内容包括：
 
 - 所有 Query / Mutation / Subscription 操作
 - 所有 Object / Input / Enum / Interface / Scalar 类型定义
 - 所有类型字段、参数、返回值
 
-这个文件在启动时自动产生，与运行时 `DevDoc__graphql` 返回的内容一致，但无需启动服务即可离线查看。
+这个文件只在 `nop.graphql.dump-schema-enabled=true` 时于启动过程中产生（默认关闭），与运行时 `DevDoc__graphql` 返回的内容一致（后者需要 `nop.debug=true`），但无需启动服务即可离线查看。
 
 **典型用途：**
 1. 确认某个字段/操作是否已注册到 schema 中
@@ -189,13 +189,13 @@ view.xml 到 JSON 的翻译由 `nop-web` 模块的 xpl 模板完成：
 | 机制 | 时机 | 内容格式 | 适用场景 |
 |------|------|---------|---------|
 | `_dump/{appName}/...`（XDSL/beans 模型） | 启动时自动产生 | XML + LOC 注释 | 追踪 Delta 合并来源、属性覆盖层 |
-| `_dump/{appName}/nop/main/graphql/schema.graphql` | 启动时自动产生 | GraphQL SDL 文本 | 查看完整 schema 类型定义、操作列表 |
+| `_dump/{appName}/nop/main/graphql/schema.graphql` | `nop.graphql.dump-schema-enabled=true` 时启动产生 | GraphQL SDL 文本 | 查看完整 schema 类型定义、操作列表 |
 | `DevDoc__graphql` | 运行时按需查询 | GraphQL SDL 文本 | 运行时对比当前 schema、热加载后确认变更 |
 | `DevDoc__beans` | 运行时按需查询 | XML | 运行时确认 bean 定义 |
 
 - `_dump` 是静态快照，适合离线查看和对比。
 - DevDoc 是动态查询，反映当前运行时状态（包括热加载/动态注册的变更）。
-- **如果 `_dump` 中看不到预期内容，先确认 `nop.debug=true` 且应用已完成启动。**
+- **如果 `_dump` 中看不到预期内容，先确认 `nop.debug=true` 且应用已完成启动；GraphQL schema 是例外，需确认 `nop.graphql.dump-schema-enabled=true`。**
 
 ## 常见定位路径
 
