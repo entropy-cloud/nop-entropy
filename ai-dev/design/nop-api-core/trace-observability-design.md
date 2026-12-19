@@ -110,7 +110,7 @@ nop-observability（已落地，Plan 2620）: OTel 适配
 | GraphQL | resolver 级 span（复用 `GraphQLWebService` 请求边界 + operation 名） | graphql.operation，errorCode |
 | biz 方法 | 挂载点为 `IRpcServiceInterceptor` 链新增 span 拦截器（与 `StatRpcServiceInterceptor` 并列），或经 `BizInterceptorModel` 声明式挂接；注意 biz 本地（非 RPC 暴露）调用不被 RPC 链覆盖，此缺口首版如实声明 | biz.method，moduleId，tenantId |
 | SQL | **已落地（Plan 2623）**：`JdbcTemplateImpl.runWithConnection` 单一收口点建 span（开关 `nop.trace.sql-span.enabled`）；OTel JDBC instrumentation（javaagent 面）移交 WI15 部署期裁定 | sql 文本摘要（2KiB 截断）、querySpace、range、name；usedTime 由既有 `nop.jdbc.run` 日志承载、rows 由 DaoMetrics readCount 承载（span 不重复带） |
-| XDSL 资源加载 | `ResourceComponentManager` 正常路径补 debug 耗时日志 + 超过阈值（可配，默认 200ms）warn；首版不建 span（加载发生在编译/启动期，常不在请求 trace 树内） | resource path、duration |
+| XDSL 资源加载 | **已落地（Plan 2624）**：`ResourceComponentManager` 两个叶加载方法 debug 耗时日志（`nop.core.component.load`）+ 超过阈值（`nop.core.component.load-slow-threshold`，缺省 200ms）warn（`nop.core.component.load-slow`）；`loadComponentModelByUrl` 委托叶方法不重复计时；首版不建 span（加载发生在编译/启动期，常不在请求 trace 树内） | resource path、usedTime、threshold |
 | XPL 编译 | 编译器入口整体 span（debug 场景），标签 compiledTagExpr 沿用现日志 | template path |
 
 与 `nop-devtools-recorder` 的关系：recorder 的边界采集改为从门面取数（同一 span 流），SpanCorrelator 继续承担开发期会话式深录制与前端双泳道展示；两者不重复创建 span。
