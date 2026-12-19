@@ -14,6 +14,7 @@
 // 形状 /r/{bizObj}__{method}，参数名与 BizModel @Name 对齐）
 export const ENDPOINTS = {
   modules: '/r/NopCodeResourceGraph__getResourceGraphModules',
+  detail: '/r/NopCodeResourceGraph__getResourceNodeDetail',
   page: '/r/NopCodeResourceGraph__getResourceGraphPage',
   trace: '/r/NopCodeResourceGraph__findTracePath',
   gaps: '/r/NopCodeResourceGraph__getGraphGaps'
@@ -181,4 +182,83 @@ export function pageUrl(indexId, moduleId, cursor, limit) {
   if (cursor) q.set('cursor', cursor);
   if (limit) q.set('limit', String(limit));
   return `${ENDPOINTS.page}?${q.toString()}`;
+}
+
+
+// ---- WI13（plan 2637）：着色 / 血缘聚焦 / 全息卡 ----
+
+/** 模块调色板（确定性：moduleId -> 色号），(root) 固定品红 */
+export const MODULE_PALETTE = ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2',
+  '#edc948', '#af7aa1', '#ff9da7', '#9c755f', '#bab0ac'];
+
+/** moduleId -> 调色板 class 名（mod-0..mod-9；确定性哈希，跨会话稳定） */
+export function moduleColorClass(moduleId) {
+  if (moduleId === ROOT_PARTITION)
+    return 'mod-root';
+  let h = 0;
+  const str = String(moduleId || '');
+  for (let i = 0; i < str.length; i++)
+    h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return 'mod-' + (h % MODULE_PALETTE.length);
+}
+
+/**
+ * 节点全息卡响应（getResourceNodeDetail）-> 卡片视图模型。
+ * 契约：path/outEdges/inEdges/symbols 必填（数组）；字段符号 = kind 含 FIELD 的符号。
+ * 符号树为可选空（无模型符号的资源是合法空态，UI 显式文案）。
+ */
+export function toDetail(detail) {
+  if (!detail || typeof detail !== 'object')
+    throw new Error('getResourceNodeDetail: response is not an object');
+  if (typeof detail.path !== 'string')
+    throw new Error('getResourceNodeDetail: missing path');
+  for (const key of ['outEdges', 'inEdges', 'symbols']) {
+    if (!Array.isArray(detail[key]))
+      throw new Error('getResourceNodeDetail: missing ' + key + '[]');
+  }
+  const fields = detail.symbols.filter(s => s && String(s.kind).includes('FIELD'));
+  const roots = detail.symbols.filter(s => s && !String(s.kind).includes('FIELD'));
+  return {
+    path: detail.path,
+    outEdges: detail.outEdges,
+    inEdges: detail.inEdges,
+    symbols: detail.symbols,
+    fields,
+    roots
+  };
+}
+
+/**
+ * findTracePath 结果 -> 聚焦子图元素（首条路径的节点 + 每跳边）。
+ * hops[].deltaLayer/extractorId 为可选键（后端仅边 attrs 非 null 时携带，审查裁定 ②）。
+ */
+export function toFocusElements(paths) {
+  const hl = traceHighlight(paths);
+  if (hl.nodes.size === 0)
+    return { elements: [], nodeIds: hl.nodes, edgeIds: hl.edges };
+  const best = paths[0];
+  const elements = [];
+  const nodeIds = new Set();
+  for (const id of best.nodeIds) {
+    nodeIds.add(id);
+    elements.push({ data: { id, label: shortName(id), kind: 'node', traced: true } });
+  }
+  for (const hop of best.hops || []) {
+    elements.push({
+      data: {
+        id: edgeKey({ fromPath: hop.from, toPath: hop.to, edgeType: hop.edgeType,
+          deltaLayer: hop.deltaLayer, extractorId: hop.extractorId }),
+        source: hop.from,
+        target: hop.to,
+        edgeType: hop.edgeType,
+        deltaLayer: hop.deltaLayer == null ? '(n/a)' : hop.deltaLayer,
+        extractorId: hop.extractorId == null ? '(n/a)' : hop.extractorId,
+        weight: hop.weight,
+        resolved: hop.resolved !== false,
+        kind: 'edge',
+        traced: true
+      }
+    });
+  }
+  return { elements, nodeIds, edgeIds: hl.edges };
 }

@@ -381,6 +381,64 @@ public class NopCodeResourceGraphBizModel {
         return page;
     }
 
+    /**
+     * WI13 节点全息卡数据（plan 2637 Phase 1，设计 §5「节点字段全息卡」）：
+     * 相邻边（正/反向，各自有界）+ 该 filePath 下的模型符号树（直查 NopCodeSymbol
+     * 实体——store 仅 persist 无查询 API，plan 2637 审查裁定 ①）。包络纪律同 getResourceDeps。
+     */
+    @BizQuery
+    @Auth(roles = "admin")
+    public ResourceNodeDetailDto getResourceNodeDetail(@io.nop.api.core.annotations.core.Name("indexId") String indexId,
+                                                       @io.nop.api.core.annotations.core.Name("path") String path,
+                                                       @io.nop.api.core.annotations.core.Name("limit") Integer limit) {
+        requireIndex(indexId);
+        if (path == null || path.isEmpty())
+            throw new NopException(NopCodeErrors.ERR_CODE_INVALID_PATH)
+                    .param(NopCodeErrors.ARG_PATH, path);
+        int effective = limit == null ? DEFAULT_LIMIT : limit;
+        if (effective > maxLimit)
+            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
+                    .param(ARG_LIMIT, effective).param("maxLimit", maxLimit);
+
+        IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+        QueryBean outQuery = new QueryBean();
+        outQuery.addFilter(FilterBeans.eq("indexId", indexId));
+        outQuery.addFilter(FilterBeans.eq("fromPath", path));
+        outQuery.addOrderField("toPath", true);
+        outQuery.setLimit(effective);
+
+        QueryBean inQuery = new QueryBean();
+        inQuery.addFilter(FilterBeans.eq("indexId", indexId));
+        inQuery.addFilter(FilterBeans.eq("toPath", path));
+        inQuery.addOrderField("fromPath", true);
+        inQuery.setLimit(effective);
+
+        // 模型符号树：XDSL_META 的 FIELD 子节点 / ORM_ENTITY 的 ORM_FIELD 等（WI4 落库）
+        QueryBean symQuery = new QueryBean();
+        symQuery.addFilter(FilterBeans.eq("indexId", indexId));
+        symQuery.addFilter(FilterBeans.eq("filePath", path));
+        symQuery.addOrderField("qualifiedName", true);
+        symQuery.setLimit(effective);
+        List<Map<String, Object>> symbols = new ArrayList<>();
+        for (io.nop.code.dao.entity.NopCodeSymbol sym
+                : daoProvider.daoFor(io.nop.code.dao.entity.NopCodeSymbol.class).findAllByQuery(symQuery)) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", sym.getId());
+            item.put("qualifiedName", sym.getQualifiedName());
+            item.put("kind", sym.getKind());
+            item.put("name", sym.getName());
+            item.put("parentId", sym.getParentId());
+            symbols.add(item);
+        }
+
+        ResourceNodeDetailDto detail = new ResourceNodeDetailDto();
+        detail.setPath(path);
+        detail.setOutEdges(map(dao.findAllByQuery(outQuery)));
+        detail.setInEdges(map(dao.findAllByQuery(inQuery)));
+        detail.setSymbols(symbols);
+        return detail;
+    }
+
     private void requireIndex(String indexId) {
         if (indexId == null || indexId.isEmpty())
             throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);

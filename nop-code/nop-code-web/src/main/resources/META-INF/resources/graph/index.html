@@ -12,6 +12,25 @@
     #gaps-badge { display: none; padding: 2px 8px; background: #fff4e0; border: 1px solid #e8c88a; border-radius: 10px; color: #7a5200; }
     input, select, button { font: inherit; padding: 3px 8px; }
     #trace-from, #trace-to { width: 220px; }
+    #legend { display: flex; gap: 6px; }
+    .legend-item { padding: 1px 8px; border-radius: 8px; color: #fff; font-size: 11px; }
+    .legend-item.mod-root { background: #b08; }
+    .legend-item.mod-0 { background: #4e79a7; } .legend-item.mod-1 { background: #f28e2b; }
+    .legend-item.mod-2 { background: #59a14f; } .legend-item.mod-3 { background: #e15759; }
+    .legend-item.mod-4 { background: #76b7b2; } .legend-item.mod-5 { background: #edc948; color: #333; }
+    .legend-item.mod-6 { background: #af7aa1; } .legend-item.mod-7 { background: #ff9da7; }
+    .legend-item.mod-8 { background: #9c755f; } .legend-item.mod-9 { background: #bab0ac; color: #333; }
+    #detail { display: none; position: absolute; top: 90px; right: 12px; width: 340px; max-height: 60%;
+      overflow: auto; background: #fff; border: 1px solid #d6dae2; border-radius: 6px; padding: 10px 12px;
+      font-size: 12px; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+    .detail-title { font-weight: 600; word-break: break-all; }
+    .detail-sub { margin-top: 8px; font-weight: 600; color: #456; }
+    .tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 8px;
+      background: #eef2f8; color: #456; font-size: 11px; }
+    .tag.delta { background: #eef8ee; color: #373; }
+    .tag.unresolved { background: #fde8e8; color: #902; }
+    table.fields { border-collapse: collapse; margin-top: 4px; width: 100%; }
+    table.fields th, table.fields td { border: 1px solid #e2e6ee; padding: 2px 8px; text-align: left; }
   </style>
 </head>
 <body>
@@ -24,9 +43,12 @@
     <input id="trace-to" placeholder="终点 node id">
     <button id="btn-trace">路径高亮</button>
     <span id="gaps-badge"></span>
+    <button id="btn-unfocus" style="display:none">返回全景</button>
+    <span id="legend"></span>
   </header>
   <div id="error"></div>
   <div id="graph"></div>
+  <div id="detail"></div>
   <div id="status">loading…</div>
   <script type="module" src="./workbench.mjs"></script>
 </body>

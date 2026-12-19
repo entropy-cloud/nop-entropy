@@ -6,7 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   toElements, mergeElements, advanceCursor, applyGaps, traceHighlight,
-  edgeKey, pageUrl, validatePage, ENDPOINTS, ROOT_PARTITION
+  edgeKey, pageUrl, validatePage, ENDPOINTS, ROOT_PARTITION,
+  moduleColorClass, MODULE_PALETTE, toDetail, toFocusElements
 } from '../lib/data.js';
 
 const EDGE = (from, to, edgeType, resolved = true, extractorId = 'x1', deltaLayer = 'base') =>
@@ -117,4 +118,52 @@ test('validatePage: 契约缺字段显式抛错（无静默跳过）', () => {
   assert.throws(() => validatePage({ nodes: [{ outEdges: [] }] }), /nodeId/);
   assert.throws(() => validatePage({ nodes: [{ nodeId: 'x', outEdges: 'y' }] }), /outEdges/);
   assert.doesNotThrow(() => validatePage({ nodes: [{ nodeId: 'x' }] }));
+});
+
+test('moduleColorClass: 确定性哈希 + (root) 固定 class', () => {
+  assert.equal(moduleColorClass('demo-mod'), moduleColorClass('demo-mod'));
+  assert.equal(moduleColorClass(ROOT_PARTITION), 'mod-root');
+  assert.ok(moduleColorClass('a').match(/^mod-\d$/));
+  const classes = new Set(MODULE_PALETTE.map((_, i) => 'mod-' + i));
+  assert.ok(classes.has(moduleColorClass('a')));
+});
+
+test('toDetail: 契约校验 + 字段/根符号分桶', () => {
+  const d = toDetail({
+    path: 'file:/x.xmeta',
+    outEdges: [], inEdges: [],
+    symbols: [
+      { id: '1', kind: 'XDSL_META', name: 'meta', qualifiedName: 'meta', parentId: null },
+      { id: '2', kind: 'FIELD', name: 'data', qualifiedName: 'meta.data', parentId: '1' },
+      { id: '3', kind: 'ORM_FIELD', name: 'col', qualifiedName: 'e.col', parentId: '0' }
+    ]
+  });
+  assert.equal(d.fields.length, 2);
+  assert.equal(d.roots.length, 1);
+  assert.equal(d.path, 'file:/x.xmeta');
+  assert.throws(() => toDetail(null), /not an object/);
+  assert.throws(() => toDetail({ path: 'p' }), /outEdges/);
+  assert.throws(() => toDetail({ path: 'p', outEdges: [], inEdges: [] }), /symbols/);
+  const empty = toDetail({ path: 'p', outEdges: [], inEdges: [], symbols: [] });
+  assert.equal(empty.fields.length, 0);
+});
+
+test('toFocusElements: 首条路径聚焦子图 + 可选 hop 键', () => {
+  const paths = [{
+    nodeIds: ['a', 'b', 'c'],
+    hops: [
+      { from: 'a', to: 'b', edgeType: 'INCLUDE', weight: 2, deltaLayer: 'base', extractorId: 'e1' },
+      { from: 'b', to: 'c', edgeType: 'BIZ_REF', weight: 1 }
+    ],
+    totalWeight: 3
+  }];
+  const focus = toFocusElements(paths);
+  const nodes = focus.elements.filter(e => e.data.kind === 'node');
+  const edges = focus.elements.filter(e => e.data.kind === 'edge');
+  assert.equal(nodes.length, 3);
+  assert.equal(edges.length, 2);
+  assert.ok(nodes.every(n => n.data.traced === true));
+  assert.equal(edges[1].data.deltaLayer, '(n/a)', '可选键缺省显示 (n/a) 不误报');
+  assert.throws(() => toFocusElements('x'), /array/i);
+  assert.equal(toFocusElements([]).elements.length, 0);
 });

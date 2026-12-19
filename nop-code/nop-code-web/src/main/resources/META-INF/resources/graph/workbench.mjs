@@ -7,7 +7,8 @@
 import cytoscape from './vendor/cytoscape.esm.min.mjs';
 import {
   ENDPOINTS, ROOT_PARTITION, toElements, mergeElements, advanceCursor,
-  applyGaps, traceHighlight, pageUrl, validateGaps
+  applyGaps, traceHighlight, pageUrl, validateGaps, toDetail, toFocusElements,
+  moduleColorClass, MODULE_PALETTE
 } from './lib/data.js';
 
 const params = new URLSearchParams(location.search);
@@ -36,6 +37,9 @@ const cy = cytoscape({
   ],
   layout: { name: 'cose', animate: false }
 });
+
+// 诊断/冒烟句柄（browser-use 冒烟驱动节点 tap 用；无行为副作用）
+window.__graph = cy;
 
 const $status = document.getElementById('status');
 const $error = document.getElementById('error');
@@ -77,6 +81,14 @@ async function loadPartition(reset) {
   const page = await doFetch(url);
   const fresh = mergeElements(state.existingKeys, page);
   cy.add(fresh);
+  // WI13：模块着色 + 非 base Delta 层虚线（plan 2637 Phase 2）
+  for (const el of fresh) {
+    const ele = cy.getElementById(el.data.id);
+    if (el.data.kind === 'node' && el.data.moduleId)
+      ele.addClass(moduleColorClass(el.data.moduleId));
+    if (el.data.kind !== 'node' && el.data.deltaLayer && el.data.deltaLayer !== 'base')
+      ele.addClass('nonbase');
+  }
   cy.layout({ name: 'cose', animate: false }).run();
   state.cursor = advanceCursor(page);
   $status.textContent = `${state.moduleId}: ${cy.nodes().length} nodes / ${cy.edges().length} edges`
@@ -130,6 +142,88 @@ async function trace() {
   $status.textContent = `trace: highlighted ${hl.nodes.size} nodes / ${hl.edges.size} edges`;
 }
 
+// ---- WI13：legend / 血缘聚焦 / 全息卡 ----
+
+function renderLegend(moduleIds) {
+  const legend = document.getElementById('legend');
+  legend.innerHTML = '';
+  const mk = (cls, label) => {
+    const span = document.createElement('span');
+    span.className = 'legend-item ' + cls;
+    span.textContent = label;
+    return span;
+  };
+  for (const m of moduleIds)
+    legend.appendChild(mk(moduleColorClass(m), m));
+}
+
+let savedPanorama = null;
+
+async function focusTrace() {
+  const from = document.getElementById('trace-from').value.trim();
+  const to = document.getElementById('trace-to').value.trim();
+  if (!from || !to) {
+    showError('trace: from/to node ids are required');
+    return;
+  }
+  const url = `${ENDPOINTS.trace}?indexId=${encodeURIComponent(state.indexId)}`
+    + `&fromPath=${encodeURIComponent(from)}&toPath=${encodeURIComponent(to)}&k=1&maxHops=8`;
+  const paths = await doFetch(url);
+  const focus = toFocusElements(paths);
+  if (focus.elements.length === 0) {
+    $status.textContent = 'trace: no path found';
+    return;
+  }
+  if (!savedPanorama) {
+    savedPanorama = cy.elements().jsons();
+  }
+  cy.elements().remove();
+  cy.add(focus.elements);
+  cy.layout({ name: 'grid', animate: false }).run();
+  cy.elements().addClass('traced');
+  document.getElementById('btn-unfocus').style.display = 'inline-block';
+  $status.textContent = `血缘聚焦：${focus.nodeIds.size} 节点 / ${focus.edgeIds.size} 边（每跳 provenance 见卡片）`;
+}
+
+function unfocus() {
+  if (savedPanorama) {
+    cy.elements().remove();
+    cy.add(savedPanorama);
+    cy.layout({ name: 'cose', animate: false }).run();
+    cy.fit();
+    savedPanorama = null;
+  }
+  cy.elements().removeClass('traced');
+  document.getElementById('btn-unfocus').style.display = 'none';
+  $status.textContent = 'panorama';
+}
+
+async function showDetail(nodeId) {
+  const url = `${ENDPOINTS.detail}?indexId=${encodeURIComponent(state.indexId)}`
+    + `&path=${encodeURIComponent(nodeId)}&limit=100`;
+  const detail = toDetail(await doFetch(url));
+  const panel = document.getElementById('detail');
+  const rows = [];
+  rows.push(`<div class="detail-title">${nodeId}</div>`);
+  rows.push('<div class="detail-sub">出边 ' + detail.outEdges.length + ' / 入边 ' + detail.inEdges.length + '</div>');
+  for (const e of detail.outEdges)
+    rows.push(`<div>→ ${e.toPath} <span class="tag">${e.edgeType}</span>${e.deltaLayer && e.deltaLayer !== 'base' ? `<span class="tag delta">${e.deltaLayer}</span>` : ''}${e.resolved ? '' : '<span class="tag unresolved">unresolved</span>'}</div>`);
+  for (const e of detail.inEdges)
+    rows.push(`<div>← ${e.fromPath} <span class="tag">${e.edgeType}</span></div>`);
+  if (detail.fields.length > 0) {
+    rows.push('<div class="detail-sub">字段（全息卡）</div>');
+    rows.push('<table class="fields"><tr><th>name</th><th>kind</th></tr>'
+      + detail.fields.map(f => `<tr><td>${f.name}</td><td>${f.kind}</td></tr>`).join('') + '</table>');
+  } else if (detail.roots.length > 0) {
+    rows.push('<div class="detail-sub">模型符号</div>');
+    rows.push(detail.roots.map(r => `<div>${r.kind} ${r.name}</div>`).join(''));
+  } else {
+    rows.push('<div class="detail-sub">无模型符号（该资源未经模型适配器产出符号）</div>');
+  }
+  panel.innerHTML = rows.join('');
+  panel.style.display = 'block';
+}
+
 // ---- stub 数据（静态冒烟；字段形状与真实 DTO 一致）----
 const STUB_MODULES = ['demo-mod', ROOT_PARTITION];
 const STUB_PAGE = () => ({
@@ -162,6 +256,19 @@ const STUB_PAGE = () => ({
     }
   ]
 });
+const STUB_DETAIL = {
+  path: 'file:/demo/meta.xmeta',
+  outEdges: [],
+  inEdges: [{
+    fromPath: 'file:/demo/demo.xbiz', toPath: 'file:/demo/meta.xmeta#data',
+    edgeType: 'ORM_REF', deltaLayer: 'base', resolved: true, extractorId: 'orm-ref-v1'
+  }],
+  symbols: [
+    { id: '1', kind: 'XDSL_META', name: 'meta', qualifiedName: 'meta', parentId: null },
+    { id: '2', kind: 'FIELD', name: 'data', qualifiedName: 'meta.data', parentId: '1' },
+    { id: '3', kind: 'FIELD', name: 'name', qualifiedName: 'meta.name', parentId: '1' }
+  ]
+};
 const STUB_GAPS = {
   unresolvedEdges: [{ fromPath: 'file:/demo/demo.view.xml', toPath: 'demoX', edgeType: 'BIZ_REF' }],
   heuristicEdges: [],
@@ -176,6 +283,7 @@ function stubApi(url) {
     state.cursor = q.get('cursor');
     return STUB_PAGE();
   }
+  if (url.startsWith(ENDPOINTS.detail)) return STUB_DETAIL;
   if (url.startsWith(ENDPOINTS.trace)) {
     return [{
       nodeIds: ['file:/demo/demo.page.yaml', 'file:/demo/demo.view.xml', 'file:/demo/demo.xbiz#demoQuery'],
@@ -209,8 +317,14 @@ async function init() {
   });
   document.getElementById('btn-expand').addEventListener('click', () =>
     expand().catch(e => showError(e.message)));
+  // WI13：路径查询 → 聚焦子图视图（trace() 的就地高亮由聚焦视图覆盖）
   document.getElementById('btn-trace').addEventListener('click', () =>
-    trace().catch(e => showError(e.message)));
+    focusTrace().catch(e => showError(e.message)));
+  document.getElementById('btn-unfocus').addEventListener('click', () =>
+    unfocus());
+  cy.on('tap', 'node', evt => {
+    showDetail(evt.target.id()).catch(e => showError(e.message));
+  });
 
   try {
     const modules = STUB ? await doFetch(ENDPOINTS.modules + '?indexId=stub') : await loadModules();
@@ -224,6 +338,7 @@ async function init() {
       }
     }
     state.moduleId = sel.value;
+    renderLegend(modules);
     if (STUB) {
       state.indexId = 'stub';
       await loadPartition(true);

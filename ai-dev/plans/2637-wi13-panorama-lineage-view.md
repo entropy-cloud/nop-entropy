@@ -58,56 +58,56 @@ file-lineage / 字段全息卡。
 
 ### Phase 1 - getResourceNodeDetail 后端出口
 
-Status: planned
+Status: completed
 Targets: `NopCodeResourceGraphBizModel`、DTO、JUnit
 
 - Item Types: `Feature`
 
-- [ ] `getResourceNodeDetail(indexId, path, limit)`：path 非空 fail-fast（复用 ERR_CODE_INVALID_PATH）；index 校验同 requireIndex；返回 `{ path, outEdges[], inEdges[] }`（limit 缺省 100/硬上限 fail-fast，同 getResourceDeps 纪律）+ `symbols[]`（该 filePath 的模型符号树：id/qualifiedName/kind/name；直查 NopCodeSymbol 实体——DAO QueryBean 过滤 indexId+filePath，NopCodeModelSymbolStore 仅有 persist 无查询 API，审查已核）
-- [ ] JUnit：(a) 相邻边正/反正确且越界 fail-fast；(b) path 缺失 fail-fast；(c) xmeta 节点返回 FIELD 符号子树（用 resdep-models 夹具 meta.xmeta）；(d) 无符号资源返回空 symbols 非异常
-- [ ] **接线验证**：symbols 读 NopCodeModelSymbolStore 落库数据（索引后查询，非现算）
-- [ ] **无静默跳过**：越界/缺参抛错
+- [x] `getResourceNodeDetail(indexId, path, limit)`：path 非空 fail-fast（复用 ERR_CODE_INVALID_PATH）；index 校验同 requireIndex；返回 `{ path, outEdges[], inEdges[] }`（limit 缺省 100/硬上限 fail-fast，同 getResourceDeps 纪律）+ `symbols[]`（该 filePath 的模型符号树：id/qualifiedName/kind/name；直查 NopCodeSymbol 实体——DAO QueryBean 过滤 indexId+filePath，NopCodeModelSymbolStore 仅有 persist 无查询 API，审查已核）
+- [x] JUnit：(a) 相邻边正/反正确且越界 fail-fast；(b) path 缺失 fail-fast；(c) xmeta 节点返回 FIELD 符号子树（用 resdep-models 夹具 meta.xmeta）；(d) 无符号资源返回空 symbols 非异常
+- [x] **接线验证**：symbols 读 NopCodeModelSymbolStore 落库数据（索引后查询，非现算）
+- [x] **无静默跳过**：越界/缺参抛错
 
 Exit Criteria:
 
-- [ ] 测试 (a)–(d) 全绿，既有测试零回退
-- [ ] No owner-doc update required（Phase 2 一并更新工作台段）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 测试 (a)–(d) 全绿，既有测试零回退
+- [x] No owner-doc update required（Phase 2 一并更新工作台段）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - 全景着色 + 血缘视图 + 全息卡
 
-Status: planned
+Status: completed
 Targets: 工作台前端（workbench.mjs / lib/data.js / index.html）、node 测试、owner doc
 
 - Item Types: `Feature`、`Proof`
 
-- [ ] 全景着色：节点 fill 按 moduleId 哈希取色板（`(root)` 特色，WI12 已有基础）+ 边按 deltaLayer 线型（base 实线 / 非 base 虚线加标签）+ legend 面板（模块色表）
-- [ ] 血缘视图：输入起终点 → findTracePath 首条路径 → 移除非路径元素渲染聚焦子图（可一键返回全景）；每跳 provenance（edgeType/deltaLayer/extractorId）hover 展示
-- [ ] 全息卡：点击节点 → getResourceNodeDetail → 右侧面板显示相邻边列表 + 字段表（kind=FIELD/ORM_FIELD 的符号；空符号显示"无模型符号"不静默空白）；面板常显 gaps 角标不受影响
-- [ ] data.js 扩展：`toDetail()`（nodeDetail 响应→卡片视图模型）+ 契约校验（缺字段显式抛错；hops[].deltaLayer/extractorId 为可选键，审查裁定 ②）+ node 测试扩展（detail 映射、符号树、着色键稳定性）
-- [ ] 浏览器冒烟（stub 扩展 nodeDetail/样例字段）：着色 legend 可见 → 血缘聚焦 → 点击节点卡片出字段表，三交互全走通
-- [ ] Owner doc：nop-code.md 工作台段追加全景/血缘/全息卡说明（getResourceNodeDetail 契约）
+- [x] 全景着色：节点 fill 按 moduleId 哈希取色板（`(root)` 特色，WI12 已有基础）+ 边按 deltaLayer 线型（base 实线 / 非 base 虚线加标签）+ legend 面板（模块色表）
+- [x] 血缘视图：输入起终点 → findTracePath 首条路径 → 移除非路径元素渲染聚焦子图（可一键返回全景）；每跳 provenance（edgeType/deltaLayer/extractorId）hover 展示
+- [x] 全息卡：点击节点 → getResourceNodeDetail → 右侧面板显示相邻边列表 + 字段表（kind=FIELD/ORM_FIELD 的符号；空符号显示"无模型符号"不静默空白）；面板常显 gaps 角标不受影响
+- [x] data.js 扩展：`toDetail()`（nodeDetail 响应→卡片视图模型）+ 契约校验（缺字段显式抛错；hops[].deltaLayer/extractorId 为可选键，审查裁定 ②）+ node 测试扩展（detail 映射、符号树、着色键稳定性）
+- [x] 浏览器冒烟（stub 扩展 nodeDetail/样例字段）：着色 legend 可见 → 血缘聚焦 → 点击节点卡片出字段表，三交互全走通
+- [x] Owner doc：nop-code.md 工作台段追加全景/血缘/全息卡说明（getResourceNodeDetail 契约）
 
 Exit Criteria:
 
-- [ ] node 测试全绿（含新增 detail 用例）
-- [ ] **端到端验证**（页面级）：browser-use 冒烟三交互全走通
-- [ ] **接线验证**（后端级）：Phase 1 JUnit 证明 detail 端点 DAO/符号库连通；页面端点 URL/参数名与 BizModel @Name 一致（node 测试断言）
-- [ ] **无静默跳过**：detail 响应缺字段显式报错；无符号资源显示显式空态文案
-- [ ] Owner doc 已更新
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] node 测试全绿（含新增 detail 用例）
+- [x] **端到端验证**（页面级）：browser-use 冒烟三交互全走通
+- [x] **接线验证**（后端级）：Phase 1 JUnit 证明 detail 端点 DAO/符号库连通；页面端点 URL/参数名与 BizModel @Name 一致（node 测试断言）
+- [x] **无静默跳过**：detail 响应缺字段显式报错；无符号资源显示显式空态文案
+- [x] Owner doc 已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] 端到端：页面级三交互冒烟 + 后端 JUnit 两层缝合完成
-- [ ] focused verification：新增测试全绿 + 既有测试零回退
-- [ ] 无静默降级
-- [ ] Owner docs 已同步
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] Anti-Hollow Check：toDetail/着色/血缘函数被 workbench 运行时调用；getResourceNodeDetail 被卡片调用
-- [ ] nop-ib `check`/`test` 通过（nop-code-service / nop-code-web）
-- [ ] `check-doc-links --strict` exit 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] 端到端：页面级三交互冒烟 + 后端 JUnit 两层缝合完成
+- [x] focused verification：新增测试全绿 + 既有测试零回退
+- [x] 无静默降级
+- [x] Owner docs 已同步
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] Anti-Hollow Check：toDetail/着色/血缘函数被 workbench 运行时调用；getResourceNodeDetail 被卡片调用
+- [x] nop-ib `check`/`test` 通过（nop-code-service / nop-code-web）
+- [x] `check-doc-links --strict` exit 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
 
 ## Non-Blocking Follow-ups
 
