@@ -6,6 +6,10 @@
   - 追加（observability WI9，plan 2627）：pattern 增含 `nop-module` 键（biz 组件所属模块，`ApiConstants.MDC_MODULE`，biz 动作执行期间写入）
   - Quarkus 运行时不受影响（nop-quarkus-* starter 不含 nop-log-logback/log4j2 依赖，既有 exclusions 保持）
 
+## 特性 2026-12-19（observability WI12，plan 2629：errorCode→traceId 环形索引）
+* 新增 `TraceIdIndex`（`nop.trace-index.size` 缺省 10⁴ 定长环形缓冲）：`NopException.logIfNotTraced` 与错误聚合同点记录 (errorCode, traceId, spanId, 时间)，供按 errorCode 反查链路
+  - 语义限制：traceId = 打印时上下文 traceId（无 trace 上下文记录为 null）；「最新」按索引写入序排序；`findByErrorCode(null)` 返回空列表
+
 ## 特性 2026-12-19（observability WI11，plan 2628：错误聚合计数）
 * 新增 `io.nop.api.core.errorstats`：`NopException.logIfNotTraced` 统一打印路径挂钩错误聚合计数（count/firstSeq/lastSeq/firstAt/lastAt/lastParams，内存条目上限 4096 LRU-by-lastAt）
   - **默认行为不变**：注册表缺省为内存实现，聚合计数与既有日志双写并存；非 NopException 不计数（显式契约）

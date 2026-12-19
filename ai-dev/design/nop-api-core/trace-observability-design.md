@@ -125,7 +125,7 @@ nop-observability（已落地，Plan 2620）: OTel 适配
 
 - **构建期校验（WI10，已落地 Plan 2617）**：CI 门禁（compliance.yml `duplicate-error-codes` job）扫描全部 `*Errors.java` 的四种 define 形态（literal / static-import / status-overload / 前缀常量折叠）与 `app.errors.yaml` 映射，检测跨平台重复码 ID 与不可解析 code 实参；存量 13 处 copy-paste 重复码已随门禁落地一并修复（第二常量获得语义正确的独立码 ID）。§7 原列的「码与 i18n key 一致、`nop.err.<module>` 前缀与所属模块不符」两项检测不做：与 `docs-for-ai/02-core-guides/error-handling.md`「ID 命名空间跨模块为有意为之」的既有裁定冲突，无正确规则可依（裁定记录见 Plan 2617 Deferred But Adjudicated）。
 - **聚合去重（WI11）已落地（Plan 2628）**：`io.nop.api.core.errorstats`——`IErrorStatsRegistry`（record/snapshot/reset）+ `ErrorStatsRegistryProvider`（两段式注册，缺省即内存实现，无需注册即可计数）+ `InMemoryErrorStatsRegistry`（JDK-only；per-code count/firstSeq/lastSeq/firstAt/lastAt/lastParams + windowStart；entries 上限 `nop.error-stats.max-codes` 缺省 4096，超限 best-effort 单次扫描淘汰最旧 lastAt——诊断损失已声明；`record` synchronized 保证并发计数精确）。挂钩：`NopException.logIfNotTraced` 在 `alreadyTraced` 去重通过后 record——首打计数一次，重复打印经 alreadyTraced 先于计数跳过（「计数在门面处统一累加」语义）；非 NopException 不计数（显式契约）；注册表异常静默（不得阻断打印）。可选同码限流（`nop.error-stats.rate-limit.*`，缺省关闭）：启用后 windowStart 滚动窗口内超 min-count 抑制打印不抑制统计。traceId 索引完全归 WI12（避免双写）。
-- **traceId 索引（WI12）**：异常捕获点写有界环形缓冲 (errorCode, traceId, spanId, timestamp)，容量可配（默认 10⁴ 条），FIFO 淘汰。
+- **traceId 索引（WI12）已落地（Plan 2629）**：`io.nop.api.core.errorstats.TraceIdIndex`（定长数组环形缓冲，容量 `nop.trace-index.size` 缺省 10⁴）+ `TraceIdIndexProvider`（两段式注册，缺省即内存实现）。挂钩与 WI11 同点：`NopException.logIfNotTraced` 在 errorstats record 后并列写 (errorCode, traceId, spanId, 时间)。**语义限制：索引 traceId = 打印时上下文 traceId，非异常创建时**（无 trace 上下文记录为 traceId=null——WI13 查询面不将 null 作为可匹配 traceId）；「最新」排序以索引本地写序号为准（timestamp 可回退不作排序依据）；findByErrorCode(null) 返回空列表。
 
 ## 8. 分析工具（WI13–14）
 
