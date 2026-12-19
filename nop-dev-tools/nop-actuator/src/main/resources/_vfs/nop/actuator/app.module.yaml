@@ -1,0 +1,3 @@
+version: "2.0"
+displayName: Nop Actuator
+description: Opt-in runtime introspection endpoints exposed as the NopActuator BizModel.

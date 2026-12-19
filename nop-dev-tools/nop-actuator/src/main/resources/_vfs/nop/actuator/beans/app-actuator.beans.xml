@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns:ioc="ioc">
+    <!--
+      Actuator beans come in two kinds: the shared runtime bean and one bean per
+      endpoint. The runtime bean is gated by the module switch
+      (nop.actuator.enabled); every endpoint bean is additionally gated by its own
+      endpoint switch and depends on the runtime bean. Missing configuration means
+      disabled. Endpoint beans are registered by each endpoint implementation with
+      an on-bean condition on this runtime plus its own if-property condition.
+    -->
+    <bean id="nopActuatorRuntime" class="io.nop.actuator.support.ActuatorRuntime">
+        <ioc:condition>
+            <if-property name="nop.actuator.enabled"/>
+        </ioc:condition>
+    </bean>
+</beans>

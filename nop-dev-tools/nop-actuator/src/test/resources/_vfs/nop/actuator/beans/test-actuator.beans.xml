@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns:ioc="ioc">
+    <!-- Test-scope fixtures only: a fake authorization checker and two probe endpoints that stand in for
+         real endpoints so the gating matrix, guard chain, rate limit and budget can be verified end to end.
+         Endpoint beans are gated by the runtime bean (L2) and their own switch (L3). -->
+    <bean id="testActionAuthChecker" class="io.nop.actuator.TestActionAuthChecker"/>
+
+    <bean id="testProbeAEndpoint" class="io.nop.actuator.endpoint.TestProbeAEndpoint">
+        <ioc:condition>
+            <on-bean>nopActuatorRuntime</on-bean>
+            <if-property name="nop.actuator.endpoint.test-probe-a.enabled"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopActuatorRuntime"/>
+    </bean>
+
+    <bean id="testProbeBEndpoint" class="io.nop.actuator.endpoint.TestProbeBEndpoint">
+        <ioc:condition>
+            <on-bean>nopActuatorRuntime</on-bean>
+            <if-property name="nop.actuator.endpoint.test-probe-b.enabled"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopActuatorRuntime"/>
+    </bean>
+</beans>
