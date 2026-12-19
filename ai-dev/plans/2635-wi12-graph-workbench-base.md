@@ -1,6 +1,6 @@
 # 2635 WI12 图可视化组件引入（Cytoscape + 分区有界查询出口 + 工作台壳）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI12（M4）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §5（查询包络约束：不复用 exportGraph 50000 边截断通道）
 > Related: 依赖 WI3（2612 completed）；WI13/WI14/WI15 为本 plan 的下游；共享工作流：observability-analysis-fusion-roadmap WI7
@@ -123,7 +123,7 @@ Exit Criteria:
 - [x] focused verification：新增测试全绿 + 既有测试零回退
 - [x] 无静默降级；gaps 不可省略契约在页面层成立
 - [x] Owner docs 已同步（nop-code.md 工作台段）
-- [ ] 独立子 agent closure-audit 已完成并记录证据
+- [x] 独立子 agent closure-audit 已完成并记录证据
 - [x] Anti-Hollow Check：data.js 被工作台运行时 import；getResourceGraphPage 被 data.js 调用（非仅存在）
 - [x] nop-ib `check`/`test` 通过（nop-code-service）
 - [x] `check-doc-links --strict` exit 0
@@ -146,3 +146,21 @@ Exit Criteria:
 ## Optional Sections
 
 （暂无）
+
+## Closure
+
+Status Note: WI12 全链落地——分区有界查询出口（getResourceGraphPage/getResourceGraphModules/(root) 伪分区/新错误码）+ vendored cytoscape 工作台（分区加载/懒展开/路径高亮/gaps 角标）+ 执行期 5 项 In-Plan Fixes（WI10 增量指纹漂移、全量重索引重复行、增量解析上下文缺失、resolveModuleId file: URI、WI3 DTO 包错位）。独立 closure audit 全 6 门 PASS（CLOSURE_APPROVED）。
+Completed: 2026-12-19
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立 closure audit 子 agent（fresh session），2026-12-19
+- Evidence:
+  - G1 后端 API PASS：getResourceGraphPage/getResourceGraphModules @Auth admin（BizModel :286-322）、包络 fail-fast（:40/:43/:320-322）、`nop.err.code.module-required`（NopCodeErrors :82-86）、(root) isNull 分区（:327-328）、跨分区入边 3VL 规避（:360-366）、DTO 在 service.graph
+  - G2 测试 PASS：TestResourceGraphPage (a)–(f) 逐项锚定（:94-162）；TestGraphWorkbenchResource classpath 5 资源
+  - G3 前端 PASS：vendor 版本/license/来源 URL 在案；Anti-Hollow 接线逐函数核（pageUrl :76 / mergeElements :78 / advanceCursor :81 / applyGaps :91 / traceHighlight :117；真实模式 fetch :51/:193，stub 显式测试分支）；ENDPOINTS 与 BizModel 方法名/@Name 参数逐一吻合
+  - G4 验证命令 PASS：node --test exit 0（10 tests）；check-plan-checklist --strict exit 0；check-doc-links --strict exit 0；hollow-scan 0 findings；Java 测试按 nop-ib 服务政策采信日志 exit-0 记录（6 测试类）
+  - G5 Docs/deferred PASS：nop-code.md:224 工作台段（exportGraph 隔离声明 + DevTrace→fusion WI7 successor）；fusion roadmap WI7 未勾选且明文等 WI12——deferred 分类诚实；In-Plan Fixes 抽查 2 项 live 代码确认（computeFullGraphFingerprint 全集重算 :459/:473-490；indexResourceDependencies 先清边 :138-141）
+  - G6 文本一致性 PASS：Plan Status/Phase statuses/closure-audit gate 时序正确；daily log 两阶段条目吻合
+  - 审计发现：Minor 1（plan 文内 `_vfs/i18n/en/` 表述与仓内 define() 内联英文惯例不符——功能等价，无需动作）；Watch 1（真实部署静态服务路径，plan 已披露的 follow-up）
+  - CLOSURE_APPROVED
