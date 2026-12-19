@@ -1,10 +1,10 @@
 # 2637 WI13 全景与全链路视图（模块/Delta 着色 + 血缘视图 + 字段全息卡）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI13（M4）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §5（视图表：资源全景 / 全链路血缘 + 字段全息卡）
 > Related: 依赖 WI12（2635 工作台底座）、WI8（2617 findTracePath）；WI14/WI15 后续
-> Review: 第 1 轮独立对抗性审查完成（2026-12-19）：7 项核对（store 查询面/重复 BizQuery/着色机制/TracePathDto 形状/夹具符号产出/Phase 1 前置/模板合规）全部落证，verdict「executable as-is」。2 处非阻断吸收：①Phase 1 符号来源改为直查 NopCodeSymbol 实体（DAO + indexId/filePath 过滤——NopCodeModelSymbolStore 仅有 persist 无查询 API）；②toDetail 契约校验中 hops[].deltaLayer/extractorId 为可选键（后端仅边 attrs 非 null 时携带），避免过严校验对真实响应误报错。着色方式裁定：调色板 class（mod-N）在 init stylesheet 预定义 + 按 moduleId 哈希 addClass，不运行时改样式表。
+> Review: 第 1 轮独立对抗性审查完成（2026-12-19）：7 项核对（store 查询面/重复 BizQuery/着色机制/TracePathDto 形状/夹具符号产出/Phase 1 前置/模板合规）全部落证，verdict「executable as-is」。2 处非阻断吸收：①Phase 1 符号来源改为直查 NopCodeSymbol 实体（DAO + indexId/filePath 过滤——NopCodeModelSymbolStore 仅有 persist 无查询 API）；②toDetail 契约校验中 hops[].deltaLayer/extractorId 为可选键（后端仅边 attrs 非 null 时携带），避免过严校验对真实响应误报错。着色方式裁定：调色板 class（mod-N）在 **cytoscape init 样式表**预定义（cytoscape 不读页面 CSS——第 1 轮 closure audit 曾因此判 Major silent no-op，修复后此措辞已校正）+ 按 moduleId 哈希 addClass，不运行时改样式表。
 
 ## Purpose
 
@@ -103,7 +103,7 @@ Exit Criteria:
 - [x] focused verification：新增测试全绿 + 既有测试零回退
 - [x] 无静默降级
 - [x] Owner docs 已同步
-- [ ] 独立子 agent closure-audit 已完成并记录证据
+- [x] 独立子 agent closure-audit 已完成并记录证据
 - [x] Anti-Hollow Check：toDetail/着色/血缘函数被 workbench 运行时调用；getResourceNodeDetail 被卡片调用
 - [x] nop-ib `check`/`test` 通过（nop-code-service / nop-code-web）
 - [x] `check-doc-links --strict` exit 0
@@ -116,3 +116,18 @@ Exit Criteria:
 ## Optional Sections
 
 （暂无）
+
+## Closure
+
+Status Note: WI13 全链落地——getResourceNodeDetail（相邻边有界 + NopCodeSymbol 符号树直查）+ 工作台三视图（模块调色板着色+legend / 血缘聚焦子图+全景恢复 / 节点全息卡字段表）。第 1 轮 closure audit CLOSURE_REJECTED（[Major] 画布着色 silent no-op：调色板 selector 误只入页面 CSS，cytoscape 不读页面 CSS），当日修复（commit `5db51a9d46`，init 样式表内 MODULE_PALETTE.map 展开 selector，浏览器实测画布着色生效）后第 2 轮 focused re-audit CLOSURE_APPROVED。
+Completed: 2026-12-19
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立 closure audit 子 agent（fresh session）×2 轮，2026-12-19
+- Evidence:
+  - 第 1 轮：后端/测试/契约/接线/docs/工具 6 门 PASS（BizModel :389-440 逐行核；ENDPOINTS.detail 与 @Name 吻合；toDetail/toFocusElements 可选键契约；hollow-scan 0；checklist/doc-links exit 0），但 [Major] 画布着色 no-op → CLOSURE_REJECTED
+  - 修复验证：5db51a9d46 仅 +8 行样式表内改动；第 2 轮 focused re-audit Gate1/2/4 PASS（selector 在 cytoscape style 数组内、MODULE_PALETTE import、addClass 调用齐全、无其他回归），Gate3 两条 record-keeping Minor 在随后提交（6087132850 的日志条目 + 本 Closure 段）补齐 → CLOSURE_APPROVED
+  - 前端验证：node --test 13/13；浏览器实测画布节点 background-color 按 moduleId 着色（rgb 调色板值 + mod-root 品红）
+  - 后端验证：nop-ib 7 测试类回归 exit 0（含 TestResourceNodeDetail (a)–(d)）
+  - Deferred 分类检查：无 deferred 项；Non-Blocking Follow-ups（字段级血缘递归、布局分簇）均为优化类

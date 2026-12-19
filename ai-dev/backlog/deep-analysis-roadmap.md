@@ -50,7 +50,7 @@
 ### M4 — CodeGraph 式图工作台
 
 - [x] WI12 图可视化组件引入：在 nop-code-web 引入图渲染库（G6 或 Cytoscape），复用 GraphQL BizModel 机制但不复用 `exportGraph` 的 50000 边截断通道——资源/血缘查询单独走按模块分区 + 有界分页出口；同时承载 observability-analysis-fusion-roadmap WI7 的 DevTrace 瀑布图与三态看板（同一前端工作流）（deps: WI3）
-- [ ] WI13 全景与全链路视图：VFS 资源图按模块/Delta 层着色；页面→表血缘视图 + 节点字段全息卡（deps: WI12, WI8）
+- [x] WI13 全景与全链路视图：VFS 资源图按模块/Delta 层着色；页面→表血缘视图 + 节点字段全息卡（deps: WI12, WI8）
 - [ ] WI14 Delta 覆盖矩阵与影响分析面板（对标 cobol data coupling 矩阵 / impact 面板）（deps: WI12, WI9）
 - [ ] WI15 未解析引用/知识缺口看板页面（deps: WI12, WI11）
 
