@@ -207,6 +207,8 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **资源依赖图查询面（WI3）**：`NopCodeResourceGraph__getResourceDeps/getReverseResourceDeps/getDeltaOverrides(indexId, path, limit)`——正向依赖（fromPath 命中，按 toPath 排序）/反向被依赖（toPath 命中，按 fromPath 排序）/Delta 覆盖（edgeType=DELTA_OVERRIDE 且 path 命中，按 layerPriority 排序）；limit 缺省 100、硬上限 `nop.code.resource-index.query-limit`（缺省 1000），超限 fail-fast 抛 `nop.err.code.query-limit-exceeded` 不截断；`@Auth(roles="admin")`；不复用 exportGraph 截断通道。
 
+**跨层影响分析（WI9）**：`NopCodeResourceGraph__getTraceImpact(indexId, path, direction, maxHops)`——`ImpactPropagator` 双向传播（ImpactConfig.maxDepth=maxHops、maxNodes=10_000）后按方向选择：边方向为 consumer→dependency，`down`（字段→页面找被影响者）= upstream 列表，`up` = downstream 列表；direction 非法值 fail-fast；riskLevel 为双向计算（DTO 附注）；maxHops 超硬上限 fail-fast。
+
 **全链路路径查询（WI8）**：`NopCodeResourceGraph__findTracePath(indexId, fromPath, toPath, k, maxHops)`——`ResourceGraphBuilder` 将 NopResourceDependency 行构建为 InMemoryGraph（resolved=false 信封边不入图；fragment 节点 `path#prop` 为合法节点并自动补 fragment→file 零权重隐式边衔接粒度）→ nop-graph `PathQueryExecutor.findKShortestPaths`（惰性最佳优先+路径局部访问+确定性平局决胜；Edge.attrs 载每跳 provenance deltaLayer/extractorId/resolved）；边权 biz-ref/orm-ref=1 其余=2（设计 §4.4）。k 缺省 3/maxHops 缺省 6，硬上限 `nop.code.resource-index.max-trace-k|10`/`max-trace-hops|12` 超限 fail-fast；不可达返回空列表。附注：unresolved 信封边的 toPath 存原始 bizObjName 非 VFS 路径（WI8 消费面预期）。
 
 **xlib 引用边（WI7）**：`XlibRefEdgeExtractor`——`xpl:lib="...xlib"` 属性（XNode 属性扫描，view.xml）与 `c:include src="..."` 文本扫描（page.yaml/flux.yaml/.xlib；真实目标全部是 .xpl，不限定扩展名）→ `INCLUDE` 边；相对路径基于所在目录；目标存在性（collectedPaths + VFS）→ resolved，否则 resolved=false。XLIB_TAG 符号生成 deferred（无消费方，kind/字典已就绪）。

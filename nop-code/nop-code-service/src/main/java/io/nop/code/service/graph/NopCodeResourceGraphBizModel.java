@@ -8,7 +8,9 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.code.api.dto.ResourceDependencyEdgeDto;
 import io.nop.code.dao.entity.NopResourceDependency;
 import io.nop.code.service.NopCodeErrors;
+import io.nop.graph.algorithm.ImpactPropagator;
 import io.nop.graph.algorithm.PathQueryExecutor;
+import io.nop.graph.api.ImpactConfig;
 import io.nop.dao.api.IDaoProvider;
 import io.nop.dao.api.IEntityDao;
 import io.nop.api.core.beans.query.QueryBean;
@@ -141,6 +143,55 @@ public class NopCodeResourceGraphBizModel {
             dto.setTotalWeight(path.totalWeight());
             out.add(dto);
         }
+        return out;
+    }
+
+    /**
+     * WI9 跨层影响分析（plan 2618，设计 §4.4）：资源图双向传播后按方向选择结果列表。
+     * 边方向为 consumer→dependency（page→view→xbiz→meta），故 down（字段→页面）
+     * 对应 propagate 的 upstream 列表；riskLevel 为双向计算（DTO 附注）。
+     */
+    @BizQuery
+    @Auth(roles = "admin")
+    public Map<String, Object> getTraceImpact(@io.nop.api.core.annotations.core.Name("indexId") String indexId,
+                                              @io.nop.api.core.annotations.core.Name("path") String path,
+                                              @io.nop.api.core.annotations.core.Name("direction") String direction,
+                                              @io.nop.api.core.annotations.core.Name("maxHops") Integer maxHops) {
+        if (indexId == null || indexId.isEmpty())
+            throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);
+        if (!"up".equals(direction) && !"down".equals(direction))
+            throw new NopException(NopCodeErrors.ERR_CODE_INVALID_PATH)
+                    .param(NopCodeErrors.ARG_PATH, "direction=" + direction);
+        int depth = maxHops == null ? DEFAULT_TRACE_MAX_HOPS : maxHops;
+        if (depth > maxTraceHops)
+            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
+                    .param(ARG_LIMIT, depth).param("maxLimit", maxTraceHops);
+
+        io.nop.graph.impl.InMemoryGraph graph = new ResourceGraphBuilder(daoProvider).build(indexId);
+        ImpactConfig config = new ImpactConfig();
+        config.setMaxDepth(depth);
+        config.setMaxNodes(10_000);
+        io.nop.graph.api.ImpactResult result = ImpactPropagator.propagate(graph, path, config);
+
+        List<? extends Object> impacted = "down".equals(direction)
+                ? result.getUpstream()
+                : result.getDownstream();
+        List<Map<String, Object>> impactedNodes = new ArrayList<>();
+        for (Object n : impacted) {
+            Map<String, Object> node = new HashMap<>();
+            if (n instanceof io.nop.graph.api.ImpactedNode in) {
+                node.put("nodeId", in.getNodeId());
+                node.put("depth", in.getDepth());
+            } else {
+                node.put("nodeId", String.valueOf(n));
+            }
+            impactedNodes.add(node);
+        }
+        Map<String, Object> out = new HashMap<>();
+        out.put("direction", direction);
+        out.put("impactedNodes", impactedNodes);
+        out.put("riskLevel", result.getRiskLevel());
+        out.put("note", "riskLevel computed over both directions");
         return out;
     }
 
