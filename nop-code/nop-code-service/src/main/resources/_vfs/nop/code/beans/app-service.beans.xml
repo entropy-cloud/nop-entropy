@@ -31,6 +31,8 @@
           class="io.nop.code.service.adapter.PageModelAdapter"/>
     <bean id="io.nop.code.service.adapter.FluxViewEdgeExtractor"
           class="io.nop.code.service.adapter.FluxViewEdgeExtractor"/>
+    <bean id="io.nop.code.service.adapter.XlibRefEdgeExtractor"
+          class="io.nop.code.service.adapter.XlibRefEdgeExtractor"/>
 
     <bean id="io.nop.code.service.impl.CodeIndexService" ioc:default="true"
           class="io.nop.code.service.impl.CodeIndexService"/>

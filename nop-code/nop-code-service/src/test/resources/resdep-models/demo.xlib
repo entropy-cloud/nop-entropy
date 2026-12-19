@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<lib x:schema="/nop/schema/xlib.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+      xmlns:thisLib="thisLib" xmlns:c="c" xmlns:j="j" xmlns:xpl="xpl">
+
+    <!-- WI7 测试夹具：镜像 web.xlib 真实形态（c:include 在 x:post-extends 内） -->
+    <x:post-extends>
+        <c:include src="impl_demo.xpl"/>
+    </x:post-extends>
+
+    <tags>
+        <DemoTag outputMode="html">
+            <attr name="x" mandatory="true" type="String"/>
+        </DemoTag>
+    </tags>
+</lib>

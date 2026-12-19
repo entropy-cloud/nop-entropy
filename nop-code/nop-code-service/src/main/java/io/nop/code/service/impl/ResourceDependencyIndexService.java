@@ -313,6 +313,41 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
             String path = res.getPath();
             int priority = layerPriorityOf(path, layerPriorities);
 
+            // WI6：资源级语义边提取（biz-ref/flow/include；失败 WARN 隔离）
+            {
+                collectEdgeExtractorsIfNeeded();
+                for (IResourceEdgeExtractor extractor : edgeExtractors) {
+                    boolean match = false;
+                    for (String ft : extractor.getSupportedFileTypes()) {
+                        if (path.endsWith(ft)) {
+                            match = true;
+                            break;
+                        }
+                    }
+                    if (!match)
+                        continue;
+                    try {
+                        java.util.Set<String> pathSet = collectedPaths != null
+                                ? (collectedPaths instanceof java.util.Set
+                                        ? (java.util.Set<String>) collectedPaths
+                                        : new java.util.HashSet<>(collectedPaths))
+                                : java.util.Collections.emptySet();
+                        List<io.nop.code.core.resdep.ResourceEdgeFact> facts =
+                                extractor.extract(res, null, pathSet);
+                        for (io.nop.code.core.resdep.ResourceEdgeFact fact : facts) {
+                            String toPath = fact.getToPath();
+                            String extractorId = fact.getExtractorId();
+                            // WI5 信封模式：不可解析的 toPath 非路径（bizObjName/flow 名），保留原值
+                            addEdge(indexId, edges, edgeKeys, fact.getEdgeType(), path, toPath,
+                                    extractorId, fact.isResolved(), priority);
+                        }
+                    } catch (Exception e) {
+                        LOG.warn("nop.warn.code.resource-index.edge-extract-failed:path={}", path, e);
+                    }
+                }
+            }
+
+
             // WI4：未注册为组件模型但被适配器声明的类型（如 xbiz）→ 跳过组件加载，
             // 直接走适配器自加载分支（不产 load-failure 边）
             INopModelAdapter adapter = findAdapter(path);
@@ -340,40 +375,6 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
                         modelSymbolStore().persist(indexId, res, symbols);
                 } catch (Exception e) {
                     LOG.warn("nop.warn.code.resource-index.adapt-failed:path={}", path, e);
-                }
-            }
-
-            // WI6：资源级语义边提取（biz-ref/flow/include；失败 WARN 隔离）
-            {
-                collectEdgeExtractorsIfNeeded();
-                for (IResourceEdgeExtractor extractor : edgeExtractors) {
-                    boolean match = false;
-                    for (String ft : extractor.getSupportedFileTypes()) {
-                        if (path.endsWith(ft)) {
-                            match = true;
-                            break;
-                        }
-                    }
-                    if (!match)
-                        continue;
-                    try {
-                        java.util.Set<String> pathSet = collectedPaths != null
-                                ? (collectedPaths instanceof java.util.Set
-                                        ? (java.util.Set<String>) collectedPaths
-                                        : new java.util.HashSet<>(collectedPaths))
-                                : java.util.Collections.emptySet();
-                        List<io.nop.code.core.resdep.ResourceEdgeFact> facts =
-                                extractor.extract(res, model, pathSet);
-                        for (io.nop.code.core.resdep.ResourceEdgeFact fact : facts) {
-                            String toPath = fact.getToPath();
-                            String extractorId = fact.getExtractorId();
-                            // WI5 信封模式：不可解析的 toPath 非路径（bizObjName/flow 名），保留原值
-                            addEdge(indexId, edges, edgeKeys, fact.getEdgeType(), path, toPath,
-                                    extractorId, fact.isResolved(), priority);
-                        }
-                    } catch (Exception e) {
-                        LOG.warn("nop.warn.code.resource-index.edge-extract-failed:path={}", path, e);
-                    }
                 }
             }
 

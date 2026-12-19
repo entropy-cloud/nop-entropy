@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<view bizObjName="demo" x:schema="/nop/schema/xui/xview.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+<view bizObjName="demo" x:schema="/nop/schema/xui/xview.xdef" xmlns:x="/nop/schema/xdsl.xdef" xmlns:gen="gen" xpl:lib="demo.xlib" xmlns:unused="u">
 
     <!-- WI6 测试夹具：biz-ref 完整/斜杠形式 + flow then 链（无 grids/forms，绕开 post-parse 脚本） -->
-    <api url="@query:demo__demoQuery" gql:selection="{id,name}"/>
+    <api url="@query:demo__demoQuery" gql:selection="{id,name}" xpl:lib="/nop/web/xlib/noSuchLib.xlib"/>
     <!-- WI6 信封断言对象：指向不存在 xbiz 的引用 -->
     <api url="@query:noSuchObj__someMethod"/>
     <grid:DataGrid id="table">
