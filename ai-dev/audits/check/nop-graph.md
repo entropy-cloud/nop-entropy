@@ -42,7 +42,7 @@ public class Edge {
 ---
 > **处置（fix-ai-check 分支，2026-08-22）**: 确认属实，已修复。为 `Edge` 基于身份字段 sourceId/targetId/weight/type 手写实现 `equals`/`hashCode`（mutable 的 attrs 不参与，javadoc 已注明值语义契约），`GraphDiffer` 的 `Set<Edge>` 差分随之恢复值语义；全仓库核查确认无依赖对象身份语义的 Edge 容器/序列化用法。测试：`nop-graph-core` `TestAlgorithms#testGraphDifferIdenticalGraphs`（修复前两个相同拓扑图实例 diff 返回 2 条边全部 added+removed、isEmpty()=false）、`TestAlgorithms#testGraphDifferEdgeChange`（修复前改一条边报告 2 删除 2 新增）。模块全部测试通过（nop-graph 30/30）。
 
-### [P1] PathQueryExecutor.edgeMatches 只检查 start 的直接出边，edgeType 过滤对多跳节点全部错误拒绝
+### [P1→已修复 plan 2617 WI8（D1 edgeMatches 多跳/D2 visited 语义）] PathQueryExecutor.edgeMatches 只检查 start 的直接出边，edgeType 过滤对多跳节点全部错误拒绝
 
 - **文件**: `nop-graph/nop-graph-core/src/main/java/io/nop/graph/algorithm/PathQueryExecutor.java:39-53`
 - **维度**: D1
@@ -180,7 +180,7 @@ for (Edge edge : edges) {
 - **建议**: 修正 javadoc 为纯 BFS 语义，或补齐权重衰减实现；evaluateRisk 阈值提为可配置常量并注释依据。
 - **误报排除**: 已通读全文确认无 weight 引用（grep 验证）。
 
-### [P2] PathQuery.minHops 配置被 PathQueryExecutor 完全忽略
+### [P2→已修复 plan 2617 WI8（D3 minHops 生效）] PathQuery.minHops 配置被 PathQueryExecutor 完全忽略
 
 - **文件**: `nop-graph/nop-graph-core/src/main/java/io/nop/graph/algorithm/PathQueryExecutor.java:28-41`，定义于 `nop-graph/nop-graph-api/src/main/java/io/nop/graph/api/PathQuery.java:13`
 - **维度**: D8

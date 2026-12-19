@@ -8,13 +8,18 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.code.api.dto.ResourceDependencyEdgeDto;
 import io.nop.code.dao.entity.NopResourceDependency;
 import io.nop.code.service.NopCodeErrors;
+import io.nop.graph.algorithm.PathQueryExecutor;
 import io.nop.dao.api.IDaoProvider;
 import io.nop.dao.api.IEntityDao;
 import io.nop.api.core.beans.query.QueryBean;
 import jakarta.inject.Inject;
 
+import io.nop.graph.api.Edge;
+
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static io.nop.code.service.NopCodeErrors.ARG_INDEX_ID;
 import static io.nop.code.service.NopCodeErrors.ARG_LIMIT;
@@ -35,8 +40,21 @@ public class NopCodeResourceGraphBizModel {
     @InjectValue("@cfg:nop.code.resource-index.query-limit|1000")
     protected int maxLimit;
 
+    /** findTracePath k 硬上限（WI8） */
+    @InjectValue("@cfg:nop.code.resource-index.max-trace-k|10")
+    protected int maxTraceK;
+
+    /** findTracePath maxHops 硬上限（WI8） */
+    @InjectValue("@cfg:nop.code.resource-index.max-trace-hops|12")
+    protected int maxTraceHops;
+
     @Inject
     protected IDaoProvider daoProvider;
+
+    /** findTracePath k 缺省（WI8） */
+    private static final int DEFAULT_TRACE_K = 3;
+    /** findTracePath maxHops 缺省（WI8） */
+    private static final int DEFAULT_TRACE_MAX_HOPS = 6;
 
     @BizQuery
     @Auth(roles = "admin")
@@ -72,6 +90,58 @@ public class NopCodeResourceGraphBizModel {
                 io.nop.api.core.beans.FilterBeans.eq("toPath", path)));
         query.addOrderField("layerPriority", false);
         return map(daoProvider.daoFor(NopResourceDependency.class).findAllByQuery(query));
+    }
+
+    /**
+     * WI8 全链路路径查询（plan 2617 Phase 2，设计 §4.4）：资源图 k 最短路，
+     * 节点序列 + 每跳 provenance。管理级索引域构建——每次查询重读全量边（plan F7）。
+     */
+    @BizQuery
+    @Auth(roles = "admin")
+    public List<TracePathDto> findTracePath(@io.nop.api.core.annotations.core.Name("indexId") String indexId,
+                                            @io.nop.api.core.annotations.core.Name("fromPath") String fromPath,
+                                            @io.nop.api.core.annotations.core.Name("toPath") String toPath,
+                                            @io.nop.api.core.annotations.core.Name("k") Integer k,
+                                            @io.nop.api.core.annotations.core.Name("maxHops") Integer maxHops) {
+        if (indexId == null || indexId.isEmpty())
+            throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);
+        int effectiveK = k == null ? DEFAULT_TRACE_K : k;
+        int effectiveMaxHops = maxHops == null ? DEFAULT_TRACE_MAX_HOPS : maxHops;
+        // 包络 fail-fast（plan F5：新建辅助而非复用 baseQuery）
+        if (effectiveK > maxTraceK)
+            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
+                    .param(ARG_LIMIT, effectiveK).param("maxLimit", maxTraceK);
+        if (effectiveMaxHops > maxTraceHops)
+            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
+                    .param(ARG_LIMIT, effectiveMaxHops).param("maxLimit", maxTraceHops);
+
+        io.nop.graph.impl.InMemoryGraph graph = new ResourceGraphBuilder(daoProvider).build(indexId);
+        List<PathQueryExecutor.PathResult> paths =
+                PathQueryExecutor.findKShortestPaths(graph, fromPath, toPath, effectiveK, effectiveMaxHops);
+        List<TracePathDto> out = new ArrayList<>();
+        for (PathQueryExecutor.PathResult path : paths) {
+            TracePathDto dto = new TracePathDto();
+            dto.setNodeIds(path.nodeIds());
+            List<Map<String, Object>> hops = new ArrayList<>();
+            for (Edge edge : path.edges()) {
+                Map<String, Object> hop = new HashMap<>();
+                hop.put("from", edge.getSourceId());
+                hop.put("to", edge.getTargetId());
+                hop.put("edgeType", edge.getType());
+                hop.put("weight", edge.getWeight());
+                if (edge.getAttrs() != null) {
+                    hop.put("deltaLayer", edge.getAttrs().get("deltaLayer"));
+                    hop.put("extractorId", edge.getAttrs().get("extractorId"));
+                    hop.put("resolved", edge.getAttrs().get("resolved"));
+                    hop.put("implicit", edge.getAttrs().get("implicit"));
+                }
+                hops.add(hop);
+            }
+            dto.setHops(hops);
+            dto.setTotalWeight(path.totalWeight());
+            out.add(dto);
+        }
+        return out;
     }
 
     private QueryBean baseQuery(String indexId, String path, Integer limit) {

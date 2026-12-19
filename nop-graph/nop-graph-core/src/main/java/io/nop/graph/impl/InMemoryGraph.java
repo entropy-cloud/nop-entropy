@@ -36,11 +36,17 @@ public class InMemoryGraph implements IGraph {
     }
 
     public synchronized void addEdge(String sourceId, String targetId, double weight, String type) {
-        Edge edge = new Edge(sourceId, targetId, weight, type);
-        nodes.add(sourceId);
-        nodes.add(targetId);
-        outEdges.computeIfAbsent(sourceId, k -> new ArrayList<>()).add(edge);
-        inEdges.computeIfAbsent(targetId, k -> new ArrayList<>()).add(edge);
+        addEdge(new Edge(sourceId, targetId, weight, type));
+    }
+
+    /**
+     * WI8/plan 2617 F2：直接添加含 attrs（provenance）的边
+     */
+    public synchronized void addEdge(Edge edge) {
+        nodes.add(edge.getSourceId());
+        nodes.add(edge.getTargetId());
+        outEdges.computeIfAbsent(edge.getSourceId(), k -> new ArrayList<>()).add(edge);
+        inEdges.computeIfAbsent(edge.getTargetId(), k -> new ArrayList<>()).add(edge);
         allEdges.add(edge);
     }
 
