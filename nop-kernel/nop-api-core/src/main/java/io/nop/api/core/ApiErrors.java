@@ -129,6 +129,10 @@ public interface ApiErrors {
             define("nop.err.api.trace.facade-already-initialized",
                     "TraceFacadeProvider已经初始化，不允许再次初始化");
 
+    ErrorCode ERR_ERROR_STATS_REGISTRY_ALREADY_INITIALIZED =
+            define("nop.err.api.errorstats.registry-already-initialized",
+                    "ErrorStatsRegistryProvider已经初始化，不允许再次初始化");
+
     ErrorCode ERR_IOC_BEAN_CONTAINER_NOT_INITIALIZED =
             define("nop.err.api.ioc.bean-container-not-initialized",
                     "Ioc容器尚未初始化");

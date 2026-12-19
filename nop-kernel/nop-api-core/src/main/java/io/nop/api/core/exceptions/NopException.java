@@ -138,13 +138,23 @@ public class NopException extends RuntimeException implements IException, ISourc
     }
 
     public static void logIfNotTraced(Logger logger, String message, Throwable e) {
+        boolean shouldLog = true;
         if (e instanceof NopException) {
             NopException ne = (NopException) e;
             if (ne.isAlreadyTraced())
                 return;
             ne.setAlreadyTraced(true);
+            // observability WI11（Plan 2628）：统一打印路径错误聚合计数（诊断面，
+            // 异常防御不得阻断打印路径；限流只抑制打印不抑制统计）
+            try {
+                shouldLog = io.nop.api.core.errorstats.ErrorStatsRegistryProvider.instance()
+                        .record(ne.getErrorCode(), ne.getSeq(), ne.getParams());
+            } catch (RuntimeException ex) {
+                // ignore：诊断面异常静默，不影响打印
+            }
         }
-        logger.error(message, e);
+        if (shouldLog)
+            logger.error(message, e);
     }
 
     @Override

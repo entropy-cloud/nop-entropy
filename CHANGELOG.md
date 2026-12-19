@@ -6,6 +6,11 @@
   - 追加（observability WI9，plan 2627）：pattern 增含 `nop-module` 键（biz 组件所属模块，`ApiConstants.MDC_MODULE`，biz 动作执行期间写入）
   - Quarkus 运行时不受影响（nop-quarkus-* starter 不含 nop-log-logback/log4j2 依赖，既有 exclusions 保持）
 
+## 特性 2026-12-19（observability WI11，plan 2628：错误聚合计数）
+* 新增 `io.nop.api.core.errorstats`：`NopException.logIfNotTraced` 统一打印路径挂钩错误聚合计数（count/firstSeq/lastSeq/firstAt/lastAt/lastParams，内存条目上限 4096 LRU-by-lastAt）
+  - **默认行为不变**：注册表缺省为内存实现，聚合计数与既有日志双写并存；非 NopException 不计数（显式契约）
+  - 可选同码限流（`nop.error-stats.rate-limit.*`，缺省关闭）：启用后同 code 超阈值抑制打印不抑制统计；关闭时零行为变更
+
 ## 破坏性变更 2026-12-19（observability WI3，plan 2621：传播协议规范化为 W3C Trace Context，无兼容期）
 * **私有头 `nop-trace` 移除**：`ApiConstants.HEADER_TRACE`/`MDC_NOP_TRACE` 常量、`ApiHeaders.setTrace/getTrace` 一并删除；出站注入与入站解析统一为 W3C `traceparent`（+白名单 `baggage`：键白名单 `nop.trace.baggage.allowed-keys` 缺省 `tenantId,userId`，总长上限 4KiB）。调用方为平台可控内部系统，随本版本同步升级。
 * **`IContext.traceId` 改为门面只读视图**：`IContext.setTraceId` 删除（traceId 由传播作用域隐式建立）；`getTraceId()` 返回 `TraceFacadeProvider.instance().currentTraceId()`（OTel 有效值 → 局部生成器后备）。跨线程分发（`runOnContext`/`executeWithContext`）已内建视图恢复；脱离 `IContext` 调度机制的裸线程读取需自行经门面传播。
