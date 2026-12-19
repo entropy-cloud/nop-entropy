@@ -1,6 +1,6 @@
 # 2622 WI4 边界埋点：RPC/GraphQL 边界 span（tenantId/moduleId/bizMethod 属性）
 
-> Plan Status: completed
+> Plan Status: active
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/observability-trace-roadmap.md` WI4（M2）；`ai-dev/design/nop-api-core/trace-observability-design.md` §5
 > Related: Plan 2616（门面）、Plan 2620（nop-observability）、Plan 2621（W3C 传播）
@@ -47,7 +47,7 @@
 
 ### Phase 1 - RPC 边界 span 拦截器
 
-Status: planned
+Status: completed
 Targets: `nop-observability/`
 
 - Item Types: `Feature`
@@ -65,12 +65,12 @@ Exit Criteria:
 
 ### Phase 2 - GraphQL 边界 span 与集成验证
 
-Status: planned
+Status: completed
 Targets: `nop-service-framework/nop-graphql/nop-graphql-core/`
 
 - Item Types: `Feature`、`Proof`
 
-- [x] `GraphQLWebService`：`executeGraphQLAsync` 链路经门面 span 包裹（span 名 `graphql.operation`，属性 operationName/tenantId；完成回调 `recordError`/`end`——含 exceptionally 路径）
+- [x] `GraphQLWebService`：`executeGraphQLAsync` 链路经门面 span 包裹（span 名 `graphql.operation`，属性 operationName + tenantId（context 可得时）；完成回调 `recordError`/`end`——含 exceptionally 路径；**tenantId 为 closure 前增补**，与设计 §5 对齐）
 - [x] 集成验证（guide 规则 22/23）：参照 `TestRpcServiceOnGraphQL` autotest 模式（nop-graphql-core 既有 autotest 面）断言 RPC-over-GraphQL 调用后内存 exporter 捕获拦截器 span（属性含 bizMethod）。**注**：nop-graphql-core 无既有 GraphQLWebService 直测/JunitBaseTestCase 先例，集成面落在 autotest 模式而非 web service 直测（基建成本如实声明）；GraphQL operation span 以单测覆盖 helper 与包裹逻辑为主，web service 面经 autotest 集成侧验证
 - [x] owner docs：设计 §5 落地态收敛（覆盖面矩阵：HTTP=自动埋点；RPC/GraphQL=平台拦截器；biz 本地调用=声明缺口）
 - [x] focused verification：nop-observability + nop-graphql-core 测试全绿

@@ -119,8 +119,12 @@ public abstract class GraphQLWebService {
             // observability WI4（Plan 2622）：GraphQL 请求边界 operation 级 span。
             // span 对象持有引用，end 放最终 whenComplete——不改变 2598 的 log→build→
             // responseBuilder→binder.close 顺序约束；recordError 标注异常/错误码路径
-            spanHolder[0] = TraceFacadeProvider.instance().startSpan("graphql.operation",
-                    Map.of("operationName", String.valueOf(request.getOperationName())));
+            Map<String, Object> spanAttrs = new java.util.HashMap<>();
+            spanAttrs.put("operationName", String.valueOf(request.getOperationName()));
+            IGraphQLExecutionContext tenantCtx = context;
+            if (tenantCtx != null && tenantCtx.getTenantId() != null)
+                spanAttrs.put("tenantId", tenantCtx.getTenantId());
+            spanHolder[0] = TraceFacadeProvider.instance().startSpan("graphql.operation", spanAttrs);
             return engine.executeGraphQLAsync(context).thenApply(res -> {
                 LOG.info("nop.graphql.end-graphql-request:usedTime={},query={},errorCode={},msg={}",
                         CoreMetrics.currentTimeMillis() - beginTime, request.getQuery(), res.getErrorCode(),
