@@ -50,12 +50,12 @@
 
 - [x] WI7 默认日志模板：nop-log 提供默认 logback/log4j2 配置模板，pattern 含 `%X{traceId}`/`%X{spanId}`（micrometer-tracing 标准 MDC 键）及 tenant/user，应用未自定义时自动生效（Plan: `ai-dev/plans/2625-wi7-default-log-templates.md`；deps: WI3；log4j2 运行时端到端验证裁定 watch-only——仓内无 log4j2 应用测试台）
 - [x] WI8 结构化日志补 traceId 字段：`nop.jdbc.run`、`nop.graphql.end-graphql-request`、RPC 拦截器日志增加 traceId/spanId 键值（Plan: `ai-dev/plans/2626-wi8-structured-log-fields.md`；deps: WI3；TraceFacade.currentSpanId additive API；GraphQL 点无运行断言基建如实声明；**顺带修复 WI4 graphql span tenantId 引用不存在的 getTenantId 导致的 graphql-core 编译红**）
-- [ ] WI9 moduleId 入 MDC：核心 biz/orm 组件在日志点携带所属模块（deps: WI7）
+- [x] WI9 moduleId 入 MDC：核心 biz/orm 组件在日志点携带所属模块（Plan: `ai-dev/plans/2627-wi9-moduleid-mdc.md`；deps: WI7；覆盖 ROOT 入站 actions-map 路径，query-fetcher 与 biz 本地调用不覆盖——plan 裁定；**顺带修复 WI2 缺 `_module` 标记导致模块 beans 未装载的装配缺口**）
 
 ### M4 — 错误编号体系增强
 
 - [x] WI10 构建期重复 errorCode 校验：扫描全部 `XxxErrors.java`/`app.errors.yaml`，检测重复/冲突码并在 CI 门禁失败（Plan: `ai-dev/plans/2617-wi10-duplicate-error-code-gate.md`；含存量 13 处重复码修复；前缀/i18n-key 检测按 owner 约定裁定不做，见该 plan Deferred But Adjudicated）
-- [ ] WI11 错误聚合与去重：按 errorCode 聚合内存/可持久化计数器（首次/最近 seq、发生次数、最近参数），重复异常识别与可选限流——只做聚合计数，traceId 索引归 WI12 避免双写；`NopException.alreadyTraced` 语义贯通（deps: WI1）
+- [x] WI11 错误聚合与去重：按 errorCode 聚合内存/可持久化计数器（首次/最近 seq、发生次数、最近参数），重复异常识别与可选限流——只做聚合计数，traceId 索引归 WI12 避免双写；`NopException.alreadyTraced` 语义贯通（Plan: `ai-dev/plans/2628-wi11-error-stats.md`；deps: WI1；可选限流缺省关闭——`nop.error-stats.rate-limit.*`；非 NopException 不计数为显式契约）
 - [x] WI12 errorCode→traceId 索引：异常发生时记录 (errorCode, traceId, 时间) 环形缓冲，供反查（Plan: `ai-dev/plans/2629-wi12-trace-id-index.md`；deps: WI11, WI3；hook-time traceId 语义限制已声明——设计 §7；spanId 一并记录）
 
 ### M5 — 链路分析工具
