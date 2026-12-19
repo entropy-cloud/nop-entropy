@@ -13,6 +13,5 @@
          id 前缀 nopRpcServiceOnGraphQLInterceptor_ 与 biz-defaults 的
          ioc:collect-beans name-prefix 匹配即自动入拦截器链（该链本计划为首 bean） -->
     <bean id="nopRpcServiceOnGraphQLInterceptor_nopTrace"
-          class="io.nop.observability.trace.TraceRpcServiceOnGraphQLInterceptor"
-          ioc:default="true"/>
+          class="io.nop.observability.trace.TraceRpcServiceOnGraphQLInterceptor"/>
 </beans>

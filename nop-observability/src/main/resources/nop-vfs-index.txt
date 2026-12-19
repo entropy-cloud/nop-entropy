@@ -1,0 +1,1 @@
+/nop/observability/beans/app-observability.beans.xml
