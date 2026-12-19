@@ -25,6 +25,12 @@
           class="io.nop.code.service.adapter.XBizModelAdapter"/>
     <bean id="io.nop.code.service.adapter.OrmModelAdapter"
           class="io.nop.code.service.adapter.OrmModelAdapter"/>
+    <bean id="io.nop.code.service.adapter.ViewModelAdapter"
+          class="io.nop.code.service.adapter.ViewModelAdapter"/>
+    <bean id="io.nop.code.service.adapter.PageModelAdapter"
+          class="io.nop.code.service.adapter.PageModelAdapter"/>
+    <bean id="io.nop.code.service.adapter.FluxViewEdgeExtractor"
+          class="io.nop.code.service.adapter.FluxViewEdgeExtractor"/>
 
     <bean id="io.nop.code.service.impl.CodeIndexService" ioc:default="true"
           class="io.nop.code.service.impl.CodeIndexService"/>

@@ -424,6 +424,11 @@ public interface _NopCodeDaoConstants {
     String EDGE_TYPE_MODULE_DEPENDS = "80";
                     
     /**
+     * 资源依赖边类型: 过程流 
+     */
+    String EDGE_TYPE_FLOW = "90";
+                    
+    /**
      * 语义关系类型: 语义相似 
      */
     String SEMANTIC_RELATION_TYPE_SEMANTICALLY_SIMILAR_TO = "10";

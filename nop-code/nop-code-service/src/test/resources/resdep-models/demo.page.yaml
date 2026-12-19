@@ -1,0 +1,2 @@
+# WI6 测试夹具：page→view include 边
+x:gen-extends: <web:GenPage view="demo.view.xml" page="main" />

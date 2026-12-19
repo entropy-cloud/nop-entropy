@@ -131,6 +131,7 @@
             <option code="ORM_REF" label="ORM字段引用" value="60"/>
             <option code="LOADER_REF" label="加载依赖" value="70"/>
             <option code="MODULE_DEPENDS" label="模块依赖" value="80"/>
+            <option code="FLOW" label="过程流" value="90"/>
         </dict>
         <dict label="语义关系类型" name="code/semantic_relation_type" valueType="string">
             <description>符号间语义关系类型</description>

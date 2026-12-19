@@ -1,0 +1,162 @@
+# nop 平台 Trace 体系完善设计（对齐 OpenTelemetry 标准）
+
+Status: draft
+Roadmap: `docs/roadmaps/observability-trace-roadmap.md`
+Related: `nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.java`（HEADER_TRACE/MDC 常量）、
+`nop-kernel/nop-core/src/main/java/io/nop/core/context/IContext.java`（traceId）、
+`nop-dev-tools/nop-devtools-recorder/`（现有边界 span 采集）
+
+## 1. 目标与非目标
+
+目标：
+
+- 任一 HTTP/RPC/GraphQL 请求可用标准工具（任何 OTel 兼容后端）还原完整调用链
+- 平台框架特有的执行环节（biz 方法、XDSL 资源加载、XPL 编译）纳入同一 trace 树
+- 日志与 trace 双向可关：日志带 traceId，trace 引用关键日志事件
+- 重复异常按 errorCode 可识别（聚合计数 + 最近发生列表 + traceId 索引），构建期防错误码冲突
+- 提供诊断查询面：按 traceId 还原、按 errorCode/耗时反查、慢环节排行
+
+非目标：
+
+- 不自研 span 树协议、传播协议或 exporter——全部采用 OpenTelemetry / W3C 标准
+- 不内置完整 APM 后端：平台侧只做采集 + 有限环形缓冲 + 查询面；长期存储交给外部（OTLP 导出）
+- 首版日志↔trace 关联靠 traceId 字符串（MDC + 结构化日志键），不引入 OTel Logs 信号；metrics exemplar 同样不在首版范围（micrometer 已支持，后续可作为增强项）
+- 不改造 `nop-devtools-recorder` 的录制/回放语义（它继续作为开发期深录制通道）
+- 第一版不做 XLang 表达式级 span（粒度过细），XPL 模板编译以整体 span 为界
+
+## 2. 现状基线（调研事实）
+
+| 已有 | 位置 |
+|---|---|
+| `nop-trace` 头生成/透传（HTTP 入口 UUID、异常路径回写） | `nop-http-api/.../ContextHttpServerFilter.java` |
+| RPC 入口复制 traceId 到 IContext | `nop-rpc-api/.../ContextBinder.java` |
+| 出站 HTTP 透传 | `nop-http-api/.../TraceContextHttpClientEnhancer.java` |
+| MDC 常量与绑定（tenant/session/user/trace） | `ApiConstants.java:301-304`、`AuthMDCHelper`、`ContextHttpServerFilter` |
+| SQL 指标与慢查询参数 | `DaoMetricsImpl`、`GlobalStatManager`/`JdbcSqlStat` |
+| 日志耗时埋点（部分） | `JdbcTemplateImpl`（nop.jdbc.run）、`GraphQLWebService`（end-graphql-request）、RPC 拦截器 |
+| 异常自描述（errorCode+seq+`@_loc`+XPL 栈） | `NopException.java` |
+| 诊断 BizModel 范式 | `DevStatBizModel`/`DevDocBizModel`（`@Auth(roles="admin")`） |
+| 开发期 span 采集 | `nop-devtools-recorder` 的 RecordingServiceBoundaryCollector + `nop-devtools-gateway` 的 SpanCorrelator |
+
+| 缺失 | 后果 |
+|---|---|
+| spanId/parentSpan 树 | 只能按单级 traceId 标记，无法还原调用链 |
+| 标准传播协议 | `nop-trace` 私有头，外部系统无法接续 |
+| 默认日志 pattern 未携带 traceId MDC 值（历史基线为旧键 `%X{nop-trace}`，本设计规范为目标键 `%X{traceId}`；仓库无 logback/log4j2 模板） | traceId 采集了但默认不落盘 |
+| biz 方法、XDSL 加载统一埋点 | 框架核心路径不可观测 |
+| errorCode 聚合去重、构建期重复码校验 | 重复异常不可识别，码冲突靠 review |
+| 按 traceId 的链路还原查询 | DevStat 只有全局聚合 |
+
+## 3. 选型决策：采用 OpenTelemetry 标准 + 内部薄门面
+
+### 3.1 为什么用标准实现
+
+平台是 **Spring/Quarkus 双运行时**（`nop-spring`、`nop-quarkus`，Quarkus platform 4.0.0.Beta1）。两个生态的 trace 标准已经收敛到 OTel：
+
+- Quarkus 官方 trace 方案是 `quarkus-opentelemetry` 扩展（自动覆盖 REST 客户端/服务端、JDBC 等）
+- Spring Boot 3 官方方案是 Micrometer Tracing，通过 `micrometer-tracing-bridge-otel` 落到 OTel
+- `micrometer-core` 已在平台依赖树（nop-commons），metrics 与 trace 同栈
+- 采用标准即免费获得：Javaagent 自动埋点、W3C traceparent 互操作、OTLP/各 APM exporter 生态
+
+自研 span 栈的替代方案被否决：协议无法与两个生态的自动埋点互通，长期维护成本高于适配层。
+
+### 3.2 采集方式取舍与依赖分层（零依赖原则）
+
+**裁决：首选 SDK 方式（Quarkus 扩展 / micrometer-tracing bridge），Javaagent 仅作可选增强、默认排除。** 理由：agent 自注入的 span 与平台门面自建 span 属两条创建路径，agent 接管 `GlobalOpenTelemetry` 后采样/processor 归属与门面取到的实例是否同一套难以保证；SDK 方式下平台与框架 span 天然同一 TracerProvider。Javaagent 可作为部署期增强开关（文档明示与 SDK 方式二选一）。
+
+门面实例获取顺序约定：`TraceFacade` 惰性调用 `GlobalOpenTelemetry.get()`——优先返回运行时（quarkus 扩展 / bridge-otel）已注册的实例，无则适配模块自行初始化 SdkOpenTelemetry，无适配模块则 no-op。
+
+```
+nop-kernel 核心模块（nop-core/nop-xlang/nop-orm/nop-biz/nop-graphql）
+        │  仅依赖 nop-api-core 的门面接口
+        ▼
+nop-api-core: ITraceSpan / TraceScope / TraceFacade（no-op 默认实现，
+        │      内部保留现有 traceId 生成/传播路径作为降级后备，见 §9.5）
+        ▼
+nop-observability（新模块）: OTel 适配
+  ├── OpenTelemetrySdk 初始化（可被运行时注入的 SdkOpenTelemetry 覆盖）
+  ├── Quarkus 运行时: 让位给 quarkus-opentelemetry 的全局 OTel（GlobalOpenTelemetry）
+  └── Spring 运行时: micrometer-tracing-bridge-otel（OTel API 相同，bridge 不同）
+```
+
+- 核心模块的 pom 不出现 `opentelemetry-*` 依赖；违反者以 CI 门禁检查（import 扫描）。
+- Quarkus 运行时优先使用扩展自身初始化的 OTel 实例；适配模块检测已注册的全局实例则不重复初始化。
+- 无适配模块时门面退化为 no-op，但**不得劣于现状**：traceId 生成/传播/MDC 沿用现有路径（见 §9.5）。
+
+### 3.3 采样与性能
+
+- 采样交给 OTel `Sampler`：SDK API 层默认 `ParentBased(alwaysOn())`（开发期），生产建议 `ParentBased(TraceIdRatioBased(ratio))` 可配；对应 `OTEL_TRACES_SAMPLER` 环境值分别为 `parentbased_always_on` / `parentbased_traceidratio`。
+- 平台自建 span 走门面 `TraceFacade.startSpan(name, attributes)`，no-op 路径零分配。
+- span 属性值避免大对象（SQL 只带文本与耗时，不带参数值；参数已有 `lastSlowParameters` 通道）。
+
+## 4. 传播与上下文映射（WI3）
+
+**命名规范化**：线上传播协议完全对齐 W3C Trace Context 规范——仅使用标准 `traceparent`/`baggage` 头；平台不再在出站方向发送任何私有 trace 头。旧私有头 `nop-trace`（`ApiConstants.HEADER_TRACE`）标记 deprecated，仅保留一个版本周期的入站兼容读取（值仅用于日志关联与 `IContext` 展示，**不构造 OTel 上下文**，见下入站条），随后移除。MDC 键同步规范化：对齐 micrometer-tracing 的标准键 **`traceId`/`spanId`**（默认日志模板的 `%X{traceId}` 与之配套），业务维度键 `nop-tenant`/`nop-user`/`nop-session` 保留现有 `nop-` 前缀不变。
+
+- **入站**：优先解析标准 `traceparent`（构造合法远端 SpanContext：traceId+spanId+flags 齐全）；无 `traceparent` 而仅有兼容头 `nop-trace`（deprecated，warn 一次提示对端升级）时，该值**只用于日志关联与 `IContext` 展示，不参与 OTel 上下文构造**（OTel 远端 parent 需要完整 traceId+spanId+flags，仅凭 traceId 无法构造合法 parent；跨系统链路在此场景如实断开）；两者皆无则采样决定新建 root。`ContextHttpServerFilter` 的响应回写：`traceparent` 与旧 `nop-trace` **并写一个版本周期**（现有调用方/前端依赖异常路径 `nop-trace` 头，硬切会当版立即断链；注：`traceparent` 作响应头属 W3C Trace Context Level 2 draft 语义，正式响应头为 `traceresponse`，首版按 Level 2 draft 并写，后续可切换）——之后仅回写 `traceparent`（维持 Level 2 draft 语义，`traceresponse` 规范转正后再切换）。
+- **出站**：HTTP 客户端 enhancer 仅注入 `traceparent`/`baggage`。**baggage 治理**：出站 baggage 键采用白名单（仅平台键：tenant/user 等经显式允许的键），过滤第三方注入的任意键；设总长上限（对齐 W3C 建议的头部大小约束，默认 4KiB 内），多租户下 tenantId 不得经 baggage 外泄到白名单外域名。
+- **IContext 映射**：`IContext.traceId` 保持为只读便捷视图（getter 从当前 OTel Context 取 traceId），写入口废弃，改为创建 span 隐式更新——避免双源冲突。RPC `ContextBinder` 改为绑定 OTel context。
+- **MDC**：适配模块注册 OTel Context 存储 → MDC 桥，键为 `traceId`/`spanId`（标准）+ `nop-tenant`/`nop-user`/`nop-session`（业务），logback pattern 即可消费。**迁移策略与头部对齐**：桥接期**双写**旧键 `nop-trace` 与新键 `traceId` 一个版本周期（存量自建 pattern 用 `%X{nop-trace}` 的不静默失效），下版移除旧键；`ApiConstants` 既有 MDC 常量与 `AuthMDCHelper` 等写入点的同步迁移列入 WI3 验收清单。注意官方事实：OTel Java SDK/Javaagent 均不自动填充 SLF4J MDC（agent 长期已知缺口），官方路径是 micrometer `context-propagation` + `Context.currentContextStorage()`；Spring 侧由 Observation 自动接通，Quarkus/裸 SDK 侧依赖本设计的自建桥——**Javaagent 部署形态下 MDC 可能不被填充**，WI7 验收按运行时×部署方式矩阵覆盖。
+- **响应式路径**：统一经 OTel `ContextPropagationOperators`/micrometer `context-propagation` 注册，确保 reactive 链路不断链（非 ThreadLocal 单通道）。
+
+## 5. 埋点清单（WI4–6）
+
+| 环节 | 方式 | span/属性 |
+|---|---|---|
+| HTTP 入口/出口 | Quarkus 扩展/Javaagent 自动；平台只校验属性补齐 | http.method/status，tenantId |
+| RPC 服务 | `StatRpcServiceInterceptor` 旁新增（或合并）span 创建 | rpc.method，moduleId |
+| GraphQL | resolver 级 span（复用 `GraphQLWebService` 请求边界 + operation 名） | graphql.operation，errorCode |
+| biz 方法 | 挂载点为 `IRpcServiceInterceptor` 链新增 span 拦截器（与 `StatRpcServiceInterceptor` 并列），或经 `BizInterceptorModel` 声明式挂接；注意 biz 本地（非 RPC 暴露）调用不被 RPC 链覆盖，此缺口首版如实声明 | biz.method，moduleId，tenantId |
+| SQL | 优先 OTel JDBC instrumentation；否则 `JdbcTemplateImpl` 建 span（与 `DaoMetricsImpl` 指标并存，指标不迁移） | sql 文本摘要、usedTime |
+| XDSL 资源加载 | `ResourceComponentManager` 正常路径补 debug 耗时日志 + 超过阈值（可配，默认 200ms）warn；首版不建 span（加载发生在编译/启动期，常不在请求 trace 树内） | resource path、duration |
+| XPL 编译 | 编译器入口整体 span（debug 场景），标签 compiledTagExpr 沿用现日志 | template path |
+
+与 `nop-devtools-recorder` 的关系：recorder 的边界采集改为从门面取数（同一 span 流），SpanCorrelator 继续承担开发期会话式深录制与前端双泳道展示；两者不重复创建 span。
+
+## 6. 日志关联（WI7–9）
+
+- nop-log 新增默认模板（logback + log4j2 各一）：pattern 显式含 `%X{traceId}`/`%X{spanId}`（micrometer-tracing 标准 MDC 键）与 `%X{nop-tenant}`；应用自带配置时不覆盖（探测优先级与现有 `LoggerConfigurator` 约定一致）。
+- 结构化日志事件补键：`nop.jdbc.run`、`nop.graphql.end-graphql-request`、RPC 拦截器日志统一追加 `traceId=,spanId=`（值从门面取，非 MDC 二次读取）。
+- moduleId 入 MDC：biz/orm 组件在入口处放置，常量 `MDC_NOP_MODULE`。
+
+## 7. 错误编号增强（WI10–12）
+
+- **构建期校验（WI10）**：新增 codegen/门禁步骤，扫描各模块 `XxxErrors.java` 的 `ErrorCode.define(...)` 与 `app.errors.yaml` 映射，检测：全平台重复码、码与 i18n key 不一致、`nop.err.<module>` 前缀与所属模块不符。CI 门禁失败即阻断。
+- **聚合去重（WI11）**：`ErrorStatsRegistry`（nop-api-core 接口 + 适配实现，诊断数据不入业务 ORM）：key=errorCode，value={count, firstSeq/lastSeq, firstAt/lastAt, lastParams}——只做聚合计数，traceId 索引完全归 WI12（避免两处环形缓冲双写）；打印路径经 `alreadyTraced` 防重复栈，计数在门面处统一累加；可选同码限流（默认关闭，避免吞错）。
+- **traceId 索引（WI12）**：异常捕获点写有界环形缓冲 (errorCode, traceId, spanId, timestamp)，容量可配（默认 10⁴ 条），FIFO 淘汰。
+
+## 8. 分析工具（WI13–14）
+
+`DevTraceBizModel`（沿用 DevStat 的 admin `@Auth` 范式，纯诊断只读）：
+
+- `getTrace(traceId)` → span 树（父子、耗时、属性、error 标注）
+- `findTraces(errorCode?, timeRange?, minDuration?, tenantId?)` → 命中 trace 列表
+- `slowSpans(kind?, orderBy=duration)` → 慢环节排行（SQL/biz/GraphQL）
+- `errorStats(orderBy=count|recent)` → errorCode 聚合视图（对接 WI11）
+
+数据源与缓冲边界：自建一个 **`SpanProcessor.onEnd` 实现**挂到同一 SDK `TracerProvider`——span 结束时仅抽取索引/摘要（traceId/spanId/名称/耗时/errorCode/属性子集）进有界环形缓冲；**全量 span 仍交给 OTel `BatchProcessor`/OTLP 导出，自建缓冲不复制完整 span 对象**（内存双重占用上界 = 摘要条目 × 容量，与 §9.4 风险同层管控）。由此本地 `getTrace` 与 WI15 导出读的是同一 span 流，互不旁路。无适配模块（no-op）时缓冲不存在，查询面如实返回空。WI15 开启 OTLP 后，长期分析由外部后端承担，平台查询面只保证"最近窗口"。
+
+前端页面挂载现有 dev 工具面：链路瀑布图（时长条 + error 高亮）、错误排行表、慢环节表；数据全部来自上述 BizModel 查询。
+
+## 9. 风险与开放问题
+
+1. **双运行时行为差异**：quarkus-opentelemetry 与 micrometer-tracing 的自动埋点覆盖面不同（如 JDBC 自动化在两者间配置方式不同）。对策：WI4 以"平台侧补齐缺口"收敛差异，验收按运行时矩阵分别跑通。
+2. **版本对齐**：Quarkus platform 4.0.0.Beta1 与所选 OTel API 版本的兼容矩阵需在 WI2 落地时锁定（pom dependencyManagement 统一管理 opentelemetry-bom）。
+3. **GlobalOpenTelemetry 冲突**：SDK 方式为首选（§3.2 裁决）；若应用另引入 Javaagent 会与 SDK 双重初始化——文档明示互斥（agent 或 SDK 二选一），适配模块检测已注册全局实例则复用、不重复初始化。
+4. **内存占用**：环形缓冲只存摘要不存全量 span（§8）；no-op 路径零分配作为 CI 可测目标。
+5. **降级路径不得劣于现状**：现状为"UUID traceId 全链传播 + MDC 可落盘"。无适配模块（no-op）时，门面内部保留现有 traceId 生成/传播路径作为后备：`IContext.traceId` 视图 = OTel 有效值，无 OTel 时回退现有值；MDC 与传播行为等同现状（只是无 span 树与标准协议）。WI1 验收标准含此条。
+6. **traceId 双源**：IContext.traceId 改为视图后，存量 `setTraceId` 调用方需迁移（grep 实证清单：BatchTask、ContextProvider、DelegateContext、ContextHttpServerFilter、ContextBinder）——作为 WI3 迁移 checklist；保留 deprecated 写方法一个版本周期并打 warn。`BaseContext.traceId` 普通字段废弃后，其序列化/toString 行为变化需随版本说明。
+7. **滚动升级互操作**：升级窗口内新版实例向旧版实例发 `traceparent`，旧版不识别——跨版本链路在此期间断开，属预期行为；响应头 `nop-trace` 并写期（§4）缓解前端侧影响。发布说明需明示该窗口。
+8. **MDC 键改名**：旧键 `nop-trace` → 新键 `traceId`/`spanId` 为破坏性变更，桥接期双写一个版本（§4）；存量写入点（AuthMDCHelper 等）迁移列入 WI3 验收。
+
+## 10. 里程碑映射
+
+| Roadmap WI | 设计章节 |
+|---|---|
+| WI1–2 | §3.2, §3.3 |
+| WI3 | §4 |
+| WI4–6 | §5 |
+| WI7–9 | §6 |
+| WI10–12 | §7 |
+| WI13–14 | §8 |
+| WI15 | §3.1（exporter 生态）、§8 数据源说明 |

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<view bizObjName="demo" x:schema="/nop/schema/xui/xview.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- WI6 测试夹具：biz-ref 完整/斜杠形式 + flow then 链（无 grids/forms，绕开 post-parse 脚本） -->
+    <api url="@query:demo__demoQuery" gql:selection="{id,name}"/>
+    <!-- WI6 信封断言对象：指向不存在 xbiz 的引用 -->
+    <api url="@query:noSuchObj__someMethod"/>
+    <grid:DataGrid id="table">
+        <operation>
+            <api url="@mutation:demo__demoAction?arg0=${arg0}"/>
+            <api url="@mutation:save/id?id=${id}"/>
+        </operation>
+    </grid:DataGrid>
+    <dialog id="confirmDialog">
+        <action id="confirmDelete" action="confirm">
+            <then>
+                <action id="doDelete" action="ajax">
+                    <args>
+                        <arg name="url" value="@mutation:demo__demoAction"/>
+                    </args>
+                </action>
+            </then>
+        </action>
+    </dialog>
+</view>

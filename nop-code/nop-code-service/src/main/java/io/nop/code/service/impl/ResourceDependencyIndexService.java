@@ -9,6 +9,7 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.time.CoreMetrics;
 import io.nop.code.dao.entity.NopResourceDependency;
 import io.nop.code.core.adapter.INopModelAdapter;
+import io.nop.code.core.resdep.IResourceEdgeExtractor;
 import io.nop.code.core.adapter.ModelAdapterRegistry;
 import io.nop.code.service.NopCodeErrors;
 import io.nop.code.service.adapter.NopCodeModelSymbolStore;
@@ -86,6 +87,10 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
     // WI4：模型适配注册表（bean 注入；手工构造该服务时为 null，适配跳过并 WARN）
     protected ModelAdapterRegistry modelAdapterRegistry;
 
+    // WI6：资源级边提取器（惰性收集，同适配器纪律）
+    protected final List<IResourceEdgeExtractor> edgeExtractors = new ArrayList<>();
+    private volatile boolean edgeExtractorsCollected;
+
     private volatile NopCodeModelSymbolStore modelSymbolStore;
     private volatile boolean adaptersCollected;
 
@@ -98,6 +103,18 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
      * 适配器收集必须惰性：装配期访问 BeanContainer 会与容器启动竞争
      * （曾致全模块 fork 中后续 bean 未注册），首次使用时容器已就绪
      */
+    private void collectEdgeExtractorsIfNeeded() {
+        if (edgeExtractorsCollected)
+            return;
+        synchronized (this) {
+            if (edgeExtractorsCollected)
+                return;
+            edgeExtractors.addAll(io.nop.api.core.ioc.BeanContainer.instance()
+                    .getBeansOfType(IResourceEdgeExtractor.class).values());
+            edgeExtractorsCollected = true;
+        }
+    }
+
     private void collectAdaptersIfNeeded() {
         if (modelAdapterRegistry == null || adaptersCollected)
             return;
@@ -323,6 +340,40 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
                         modelSymbolStore().persist(indexId, res, symbols);
                 } catch (Exception e) {
                     LOG.warn("nop.warn.code.resource-index.adapt-failed:path={}", path, e);
+                }
+            }
+
+            // WI6：资源级语义边提取（biz-ref/flow/include；失败 WARN 隔离）
+            {
+                collectEdgeExtractorsIfNeeded();
+                for (IResourceEdgeExtractor extractor : edgeExtractors) {
+                    boolean match = false;
+                    for (String ft : extractor.getSupportedFileTypes()) {
+                        if (path.endsWith(ft)) {
+                            match = true;
+                            break;
+                        }
+                    }
+                    if (!match)
+                        continue;
+                    try {
+                        java.util.Set<String> pathSet = collectedPaths != null
+                                ? (collectedPaths instanceof java.util.Set
+                                        ? (java.util.Set<String>) collectedPaths
+                                        : new java.util.HashSet<>(collectedPaths))
+                                : java.util.Collections.emptySet();
+                        List<io.nop.code.core.resdep.ResourceEdgeFact> facts =
+                                extractor.extract(res, model, pathSet);
+                        for (io.nop.code.core.resdep.ResourceEdgeFact fact : facts) {
+                            String toPath = fact.getToPath();
+                            String extractorId = fact.getExtractorId();
+                            // WI5 信封模式：不可解析的 toPath 非路径（bizObjName/flow 名），保留原值
+                            addEdge(indexId, edges, edgeKeys, fact.getEdgeType(), path, toPath,
+                                    extractorId, fact.isResolved(), priority);
+                        }
+                    } catch (Exception e) {
+                        LOG.warn("nop.warn.code.resource-index.edge-extract-failed:path={}", path, e);
+                    }
                 }
             }
 

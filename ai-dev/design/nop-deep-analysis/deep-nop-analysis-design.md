@@ -81,6 +81,7 @@ NopResourceDependency
 - **多 Delta 层建模**：delta-override 语义为"每层一条边"，`layerPriority` 记录层序（优先级链 L001→L002→Base；层名匹配 `L\d+` 取数字，否则层名字典序，Base = 最大层序 + 1）；同一 (from,to) 多层覆盖时不合并、不只记最高层，统计时按层可拆分。
 - **层归属推导规则**：加载产物是合并后模型，`ResourceComponentManager` 不暴露参与合并的层；归属由 `_delta/{layer}/` 路径前缀（DeltaResourceStore）+ 资源 `x:extends` 属性推导，见 §4.1。
 - **加载失败边**：单模型加载抛异常时记 self-edge（toPath = fromPath 自身，resolved=false，extractorId=load-failure），遍历不中断。
+- **资源级未解析归属（WI6 补充裁定）**：资源级边的未解析事实一律以边自身 resolved=false 承载，不写 NopCodeUnresolvedRef（该表仅符号级）——§4.3「ActionSchema action 名无法静态绑定的记 UnresolvedRef」按此口径执行。
 - **未解析归属（WI1 范围裁定）**：`resolved=false` 的事实记入本实体行本身，不写 `NopCodeUnresolvedRef`（§3.3 的 UnresolvedRef 规则针对符号级引用，资源级边不适用）。
 - **生命周期契约集成**（对齐 `docs-for-ai/03-modules/nop-code.md` 既有契约）：`deleteIndex` 的 12 实体清理清单加入本实体；`exportIndex` 集合白名单加入对应导出；边数上限采用 fail-fast 抛错（有意偏离既有提取器 WARN+截断惯例——静默截断会使"全仓图"失真）；增量失效挂接 `triggerIncrementalIndex`（指纹保存后 `rebuildEdgesForChangedPaths`），变更路径为 toPath 时须重建被删边 fromPath 资源的出边（反向依赖修复）；失败随事务回滚。
 
@@ -96,6 +97,7 @@ edgeType 字典（新增 `code/edge-type` 字典，orm.xml 内嵌 `<dict>` 块�
 | `orm-ref` | xbiz/@BizLoader 触达 orm 实体/字段 | OrmFieldLineageExtractor |
 | `loader-ref` | DslModelParser 等加载期显式加载 | 依赖集收集（仅路径，类型由提取器判定） |
 | `module-depends` | app.module.yaml dependsOn | ModuleManager |
+| `flow` | ActionSchema `action+args+then` 过程流（父→子 action） | Flux/view 边提取（WI6） |
 | `x-gen-extends` | ~~开放项~~ 已裁定：并入 `x-extends`（编译期继承链与运行期差量继承统一记 `X_EXTENDS`） | XDSL 解析 |
 
 
