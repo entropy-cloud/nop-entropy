@@ -129,12 +129,12 @@ nop-observability（已落地，Plan 2620）: OTel 适配
 
 ## 8. 分析工具（WI13–14）
 
-`DevTraceBizModel`（沿用 DevStat 的 admin `@Auth` 范式，纯诊断只读）：
+`DevTraceBizModel`（沿用 DevStat 的 admin `@Auth` 范式，纯诊断只读）**已落地（Plan 2630）**：
 
-- `getTrace(traceId)` → span 树（父子、耗时、属性、error 标注）
-- `findTraces(errorCode?, timeRange?, minDuration?, tenantId?)` → 命中 trace 列表
-- `slowSpans(kind?, orderBy=duration)` → 慢环节排行（SQL/biz/GraphQL）
-- `errorStats(orderBy=count|recent)` → errorCode 聚合视图（对接 WI11）
+- `errorStats()` → WI11 聚合快照
+- `findTraces(errorCode, limit)` → WI12 环形索引反查（最新优先）
+- `spanSummaries(limit)` → WI4/WI5 span 摘要缓冲（SimpleSpanProcessor onEnd 抽取，自建 SDK 路径）
+- **`getTrace` 完整 span 树归 WI15 部署面**（依赖 OTel SpanProcessor 完整 span 数据通道——global 复用路径归 OTLP/部署面裁定）；`slowSpans` 独立排序由 spanSummaries 客户端等价承载
 
 数据源与缓冲边界：自建一个 **`SpanProcessor.onEnd` 实现**挂到同一 SDK `TracerProvider`——span 结束时仅抽取索引/摘要（traceId/spanId/名称/耗时/errorCode/属性子集）进有界环形缓冲；**全量 span 仍交给 OTel `BatchProcessor`/OTLP 导出，自建缓冲不复制完整 span 对象**（内存双重占用上界 = 摘要条目 × 容量，与 §9.4 风险同层管控）。由此本地 `getTrace` 与 WI15 导出读的是同一 span 流，互不旁路。无适配模块（no-op）时缓冲不存在，查询面如实返回空。WI15 开启 OTLP 后，长期分析由外部后端承担，平台查询面只保证"最近窗口"。
 
