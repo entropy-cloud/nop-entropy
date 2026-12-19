@@ -1,9 +1,10 @@
 # 2642 WI17 分析产物证据存储对齐（内容寻址证据层 + 跨仓 provenance 锚）
 
-> Plan Status: draft
+> Plan Status: active
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI17（M5：与 nop-app-kms 内容寻址 blob 存储打通，跨仓统一 provenance 层）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §4.4（指纹 manifest 供外部锚点协议消费）
 > Related: 依赖 WI16（2641）；上游 WI10（2619 graphFingerprint）
+> Review: 第 1 轮独立对抗性审查完成（2026-12-19，verdict PASS，3 Minor 全吸收）：①subHash 载荷不得复用指纹 4 字段序列化（缺 moduleId/version/resolved——5 列唯一键中同 4 字段的重复对删一不减哈希），payload 含 moduleId+resolved，设计文档钉死；②resolved/unresolved 过滤显式：sources.subHash 仅计 resolved=true 边（load-failure 组 resolved=false 不入 sources，经 getGraphGaps 披露——与指纹口径一致）；③规范化序列化钉死（排序键+UTF-8+无空白），空图 fingerprint=null 时 manifestSha256 对 null-payload 常量哈希不 fail；extractorId 实际值域核对（flux-view-v1 非 flux-view-edge-v1；WI16 cobol-import-v1 未落地前测试 (c) 以 2641 依赖为条件）。
 
 ## Purpose
 
@@ -61,9 +62,9 @@ Targets: `NopCodeResourceGraphBizModel`、JUnit、设计文档
 
 - Item Types: `Feature`、`Decision`
 
-- [ ] `getEvidenceManifest(indexId)`：`{ graphFingerprint, extractors, sources:[{extractorId, edgeCount, subHash}], manifestSha256 }`；payload 规范化序列化（排序键）后 sha256；index 不存在 fail-fast
+- [ ] `getEvidenceManifest(indexId)`：`{ graphFingerprint, extractors, sources:[{extractorId, edgeCount, subHash}], manifestSha256 }`；sources.subHash 载荷 = fromPath/toPath/edgeType/deltaLayer/**moduleId/resolved**（审查 ①：5 列键对齐）且仅 resolved=true 边（审查 ②）；payload 规范化序列化（排序键+UTF-8+无空白，审查 ③）后 sha256；空图（fingerprint=null）不 fail（null-payload 常量哈希）；index 不存在 fail-fast；@Auth(roles="admin") 对齐同族查询
 - [ ] JUnit：(a) manifestSha256 幂等（两次查询一致）；(b) 图边变更 → manifestSha256 变化；(c) WI16 导入边入 sources（extractorId 分组）；(d) 缺 index fail-fast
-- [ ] 设计文档：锚协议 + 三态判定（absent=无锚；matched=锚相等；stale=锚不等）+ nop-app-kms 对接责任边界（外部仓消费本锚）
+- [ ] 设计文档：锚协议 + 三态判定（absent=无锚；matched=锚相等；stale=锚不等）+ subHash 载荷字段清单与规范化序列化规格（钉死跨 JDK 稳定）+ nop-app-kms 对接责任边界（外部仓消费本锚）
 - [ ] Owner doc：nop-code.md WI17 段
 
 Exit Criteria:
