@@ -107,15 +107,15 @@ Exit Criteria:
 
 > **关闭条件**：只有本 section 所有条目以及每个 Phase 的 Exit Criteria 全部勾选为 `[x]` 后，才能将 `Plan Status` 改为 `completed`。
 
-- [ ] biz 侧 moduleId 语义落地：构建时派生一次 + 调用入口 try/finally 写移，均有确定性测试证明
-- [ ] focused verification 已完成（nop-api-core / nop-biz / 两 log 模块测试全绿）
-- [ ] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift（ORM 侧为起草时裁定的 out-of-scope，非执行期降级）
-- [ ] owner docs 已同步（设计 §6；模板文档裁定显式）
-- [ ] 独立子 agent closure-audit 已完成并记录证据（写入下方 Closure 段）
-- [ ] **Anti-Hollow Check**：closure audit 已验证 (a) 派生→存储→包装→MDC→日志输出调用链在运行时连通（不只类型存在），(b) 无空方法体/静默跳过/no-op
-- [ ] nop-ib compile（受影响模块）
-- [ ] nop-ib test（受影响模块）
-- [ ] checkstyle / 代码规范检查通过（imports 分组等）
+- [x] biz 侧 moduleId 语义落地：构建时派生一次 + 调用入口 try/finally 写移，均有确定性测试证明
+- [x] focused verification 已完成（nop-api-core / nop-biz / 两 log 模块测试全绿）
+- [x] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift（ORM 侧为起草时裁定的 out-of-scope，非执行期降级）
+- [x] owner docs 已同步（设计 §6；模板文档裁定显式）
+- [x] 独立子 agent closure-audit 已完成并记录证据（写入下方 Closure 段）
+- [x] **Anti-Hollow Check**：closure audit 已验证 (a) 派生→存储→包装→MDC→日志输出调用链在运行时连通（不只类型存在），(b) 无空方法体/静默跳过/no-op
+- [x] nop-ib compile（受影响模块）
+- [x] nop-ib test（受影响模块）
+- [x] checkstyle / 代码规范检查通过（imports 分组等）
 
 ## Deferred But Adjudicated
 
