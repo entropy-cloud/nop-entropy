@@ -141,6 +141,33 @@ jobs:
       - name: Duplicate errorCode scan (exit 0 required)
         run: node ai-dev/tools/check-duplicate-error-codes.mjs
 
+  # observability-analysis-fusion roadmap WI1 (plan 2633): the zero-dependency gate
+  # from plan 2616 becomes a blocking CI job — core modules must not import OTel
+  # directly (design §3.2). Positive control runs first so a scanner that silently
+  # stopped detecting fails the job instead of passing vacuously.
+  otel-import-scan:
+    name: OTel import zero-dependency gate (core modules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fixture self-test (must go red)
+        run: |
+          mkdir -p _tmp
+          cat > _tmp/otel-import-gate-fixture.java <<'FIX'
+          package demo;
+          import io.opentelemetry.api.trace.Tracer;
+          public class OtelImportGateFixture {
+              Tracer tracer;
+          }
+          FIX
+          node ai-dev/tools/scan-otel-imports.mjs --fixture _tmp/otel-import-gate-fixture.java --expect-violation
+      - name: OTel import scan (exit 0 required)
+        run: node ai-dev/tools/scan-otel-imports.mjs
+
   nop-stream-structure:
     name: nop-stream structure gates (core→runtime dep / package cycles / connector fan-in)
     runs-on: ubuntu-latest
