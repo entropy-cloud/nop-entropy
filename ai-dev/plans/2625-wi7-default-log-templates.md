@@ -42,7 +42,7 @@
 
 ### Phase 1 - 模板与静态验证
 
-Status: planned
+Status: completed
 Targets: `nop-core-framework/nop-log/nop-log-logback/`、`nop-core-framework/nop-log/nop-log-log4j2/`
 
 - Item Types: `Feature`
@@ -61,14 +61,14 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 模板语义落地（四 MDC 键 + 可解析结构有测试证明；自动生效机制经原生探测约定与 CHANGELOG 声明）
-- [ ] focused verification 已完成（静态验证测试 + 既有测试零回归）
-- [ ] 不存在被静默降级的 in-scope live defect 或 contract drift
-- [ ] owner docs 已同步（设计 §6 + CHANGELOG）
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：审计者确认模板资源在两模块 main resources 实际存在且解析断言真实执行（经文件系统路径，非被遮蔽的 classpath）
-- [ ] nop-ib test（两模块）通过
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 模板语义落地（四 MDC 键 + 可解析结构有测试证明；自动生效机制经原生探测约定与 CHANGELOG 声明）
+- [x] focused verification 已完成（静态验证测试 + 既有测试零回归）
+- [x] 不存在被静默降级的 in-scope live defect 或 contract drift
+- [x] owner docs 已同步（设计 §6 + CHANGELOG）
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] **Anti-Hollow Check**：审计者确认模板资源在两模块 main resources 实际存在且解析断言真实执行（经文件系统路径，非被遮蔽的 classpath）
+- [x] nop-ib test（两模块）通过
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Deferred But Adjudicated
 
@@ -85,13 +85,19 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: WI7 交付完成：两默认模板（四 MDC 键）+ 文件系统路径加载的静态验证测试（独立 LoggerContext 解析 / XmlConfiguration start 构造，遮蔽规避）+ CHANGELOG 行为变更条目 + Quarkus 非污染声明。log4j2 运行时端到端按裁定 watch-only。
+Status Note: WI7 交付完成：两默认模板（四 MDC 键）+ 跨版本安全的静态验证测试（文件系统路径加载主模板规避 test-resources 遮蔽；独立 LoggerContext Joran 解析零 ERROR；log4j2 XmlConfiguration start 后 CONSOLE appender + root INFO 断言）+ CHANGELOG 行为变更条目 + Quarkus 类路径非污染声明。log4j2 运行时端到端按裁定 watch-only。
 Completed: 2026-12-19
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: 独立子 agent（待派）——若未派请先派后再关闭
+- Reviewer / Agent: 独立子 agent `plan-2625-closure-auditor`（fresh session，未参与实现/评审）
+- Audit Session: plan-2625-closure-auditor（首轮：G2 编译失败 must-fix；二轮复验 CLOSURE APPROVED）
 - Evidence:
+  - 审计者复跑 `ib-run test`（job-mxu3f2sd-46 exit 0，ok:true failed=0 errors=0；surefire 实证 TestDefaultLogbackTemplate 2/2、TestDefaultLog4j2Template 1/1）
+  - Anti-Hollow：测试经模块文件系统路径加载主模板（遮蔽规避）；Joran 解析入独立 LoggerContext 断言零 ERROR 状态；结构断言跨版本安全（root via getLogger(ROOT_LOGGER_NAME)、appender 存在性——不声称 instanceof，与代码一致）
+  - Quarkus 非污染：core-starter pom 中 nop-log-logback 仅为 nop-codegen 的 exclusion（L81-87）、log4j2 无引用、web-starter 零 nop-log 引用
+  - 模板文本四 MDC 键 + 遮蔽语义声明断言（前缀形式匹配 `:-` 缺省后缀）
+  - `check-plan-checklist.mjs --strict` 关闭前最终运行退出码 0
 
 Follow-up:
 
