@@ -1,6 +1,6 @@
 # 2639 WI15 未解析引用/知识缺口看板页面
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI15（M4，诚实信封看板）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §4.5/§5（缺口看板：UnresolvedRef + gap analyzer 结构化诚实信封）
 > Related: 依赖 WI12（2635 completed）、WI11（2620 completed）；数据面 getGraphGaps 已落地
@@ -81,3 +81,19 @@ Exit Criteria:
 ## Optional Sections
 
 （暂无）
+
+## Closure
+
+Status Note: WI15 落地——toGapBoard（provenComplete=true 显式抛错的诚实信封硬校验 + unresolved 5 列/heuristic 3 列不对称契约）+ 抽屉缺口看板区（信封头徽标/盲区文案/行点击高亮+开卡/不可高亮显式说明）+ gapsRaw fetch 复用。纯前端变更（零 Java）。
+Completed: 2026-12-19
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立 closure audit 子 agent（fresh session），2026-12-19
+- Evidence:
+  - data.js toGapBoard 契约逐项核（data.js:342；validateGaps 先行、true 抛错、5/3 列不对称）；applyGaps state.gapsRaw（:145-148）
+  - workbench.mjs loadGapBoard 先读 state 后 fetch（:238）、行点击两分支、btn-gaps 接线（:473-474）；index.html gap-box 就位
+  - 工具：node --test 17/17 exit 0；checklist --strict exit 0；doc-links --strict exit 0（仅无关 plan 2636 既有 warning）
+  - 零 Java 断言核：fff2f6a9e7 --stat 仅前端/docs/plan 文件
+  - Docs 一致：nop-code.md:230 WI15 段与 live 吻合；daily log 条目吻合
+  - CLOSURE_APPROVED
