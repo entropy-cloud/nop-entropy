@@ -3,6 +3,7 @@
 ## 特性 2026-12-19（observability WI7，plan 2625：默认日志模板）
 * `nop-log-logback` / `nop-log-log4j2` 各新增默认日志配置模板（`logback.xml` / `log4j2.xml`，console + root INFO），pattern 携带 MDC 标准键 `traceId`/`spanId` 与业务键 `nop-tenant`/`nop-user`（observability WI3 写入）
   - **行为变更**：应用未自带 `logback.xml`/`log4j2.xml` 时，默认控制台日志格式变为含 traceId/spanId/tenant/user 的格式（此前为日志框架 basic 格式）；应用自带配置不受影响（classpath 原生探测，应用配置优先）
+  - 追加（observability WI9，plan 2627）：pattern 增含 `nop-module` 键（biz 组件所属模块，`ApiConstants.MDC_MODULE`，biz 动作执行期间写入）
   - Quarkus 运行时不受影响（nop-quarkus-* starter 不含 nop-log-logback/log4j2 依赖，既有 exclusions 保持）
 
 ## 破坏性变更 2026-12-19（observability WI3，plan 2621：传播协议规范化为 W3C Trace Context，无兼容期）

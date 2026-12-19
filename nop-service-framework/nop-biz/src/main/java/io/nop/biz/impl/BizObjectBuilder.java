@@ -22,6 +22,7 @@ import io.nop.biz.model.BizLoaderModel;
 import io.nop.biz.model.BizModel;
 import io.nop.commons.util.StringHelper;
 import io.nop.core.CoreErrors;
+import io.nop.api.core.ApiConstants;
 import io.nop.core.context.action.IServiceAction;
 import io.nop.core.resource.IResource;
 import io.nop.core.resource.VirtualFileSystem;
@@ -102,11 +103,11 @@ public class BizObjectBuilder {
     public IBizObject buildBizObject(String bizObjName) {
         BizObjectImpl bizObj = loadBizObjFromModel(bizObjName);
         GraphQLObjectDefinition objDef;
+        Class<?> bizClass = typeRegistry.getBizObjClass(bizObj.getBizObjName());
         if (bizObj.getObjMeta() != null) {
             objDef = new ObjMetaToGraphQLDefinition().toObjectDefinition(bizObj.getObjMeta(), bizObj.getBizObjName(),
                     typeRegistry);
         } else {
-            Class<?> bizClass = typeRegistry.getBizObjClass(bizObj.getBizObjName());
             if (bizClass != null) {
                 objDef = ReflectionGraphQLTypeFactory.INSTANCE.buildObjectDefinition(bizObj.getBizObjName(), bizClass,
                         typeRegistry);
@@ -115,6 +116,9 @@ public class BizObjectBuilder {
                 objDef.setName(bizObj.getBizObjName());
             }
         }
+
+        // observability WI9（Plan 2627）：模块标识派生一次（VFS 模型路径 → bean 类包名 → null）
+        bizObj.setModuleId(deriveModuleId(bizObj.getLocation(), bizClass));
 
         GraphQLObjectDefinition bizObjDef = null;
         GraphQLBizModel bizModel = null;
@@ -374,6 +378,50 @@ public class BizObjectBuilder {
         if (action == null)
             return null;
 
-        return BizObjectBuildHelper.decorateAction(action, actionModel, collectors);
+        IServiceAction decorated = BizObjectBuildHelper.decorateAction(action, actionModel, collectors);
+        // observability WI9（Plan 2627）：动作执行期间 MDC 携带所属模块（try/finally 无条件移除本键）
+        return wrapModuleScope(bizObj.getModuleId(), decorated);
     }
+
+    /**
+     * observability WI9（Plan 2627）：以 MDC nop-module 包裹动作执行（moduleId null 时原样返回）。
+     * 独立 helper 供确定性单测（动作执行期间 MDC.get 断言）。
+     */
+    static IServiceAction wrapModuleScope(String moduleId, IServiceAction action) {
+        if (moduleId == null)
+            return action;
+        return (req, sel, ctx) -> {
+            org.slf4j.MDC.put(ApiConstants.MDC_MODULE, moduleId);
+            try {
+                return action.invoke(req, sel, ctx);
+            } finally {
+                org.slf4j.MDC.remove(ApiConstants.MDC_MODULE);
+            }
+        };
+    }
+    /**
+     * observability WI9（Plan 2627）：模块标识派生。优先级：biz 模型 VFS 路径第二段
+     * （/nop/&lt;module&gt;/...）→ bean 类包名 io.nop.&lt;module&gt;.* 第一段 → null
+     * （显式契约：动态 biz model 等无来源场景合法空缺；路径解析失败按 null 处理，不抛错）。
+     */
+    static String deriveModuleId(io.nop.api.core.util.SourceLocation location, Class<?> bizClass) {
+        if (location != null && location.getPath() != null) {
+            String[] parts = location.getPath().split("/");
+            for (int i = 0; i < parts.length - 1; i++) {
+                if ("nop".equals(parts[i]) && !parts[i + 1].isEmpty()) {
+                    return parts[i + 1];
+                }
+            }
+        }
+        if (bizClass != null) {
+            String pkg = bizClass.getName();
+            if (pkg.startsWith("io.nop.")) {
+                String[] parts = pkg.split("\\.");
+                if (parts.length > 2 && !parts[2].isEmpty())
+                    return parts[2];
+            }
+        }
+        return null;
+    }
+
 }

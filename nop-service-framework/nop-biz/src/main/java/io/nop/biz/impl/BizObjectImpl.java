@@ -45,6 +45,8 @@ import static io.nop.graphql.core.GraphQLErrors.ERR_GRAPHQL_UNEXPECTED_OPERATION
 
 public class BizObjectImpl implements IBizObject, IMethodMissingHook {
     private SourceLocation location;
+    // observability WI9（Plan 2627）：模块标识（build 时派生一次，构建后不可变）
+    private String moduleId;
     private final String bizObjName;
     private BizModel bizModel;
     private IObjMeta objMeta;
@@ -118,7 +120,14 @@ public class BizObjectImpl implements IBizObject, IMethodMissingHook {
         this.stateMachine = stateMachine;
     }
 
-    @Override
+    public String getModuleId() {
+        return moduleId;
+    }
+
+    public void setModuleId(String moduleId) {
+        this.moduleId = moduleId;
+    }
+
     public SourceLocation getLocation() {
         return location;
     }

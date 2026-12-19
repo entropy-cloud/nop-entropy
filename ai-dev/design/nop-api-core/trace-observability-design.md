@@ -119,7 +119,7 @@ nop-observability（已落地，Plan 2620）: OTel 适配
 
 - nop-log 默认模板 **已落地（Plan 2625）**：nop-log-logback 的 logback.xml + nop-log-log4j2 的 log4j2.xml（console + root INFO），pattern 显式含 `%X{traceId}`/`%X{spanId}`（micrometer-tracing 标准 MDC 键）与 `%X{nop-tenant}`/`%X{nop-user}`；生效机制为日志框架原生 classpath 探测（logback：logback-test.xml > logback.xml；log4j2：log4j2.xml）——应用自带配置时优先，不覆盖。Quarkus starter 不含两绑定 jar（exclusions 维持）。
 - 结构化日志事件补键：`nop.jdbc.run`、`nop.graphql.end-graphql-request`、RPC 拦截器日志统一追加 `traceId=,spanId=`（值从门面取，非 MDC 二次读取）。
-- moduleId 入 MDC：biz/orm 组件在入口处放置，常量 `MDC_NOP_MODULE`。
+- moduleId 入 MDC **已落地（Plan 2627）**：常量 `ApiConstants.MDC_MODULE`（键 `nop-module`），biz 侧单点收口——`BizObjectBuilder` 动作构建时派生模块标识（biz 模型 VFS 路径 → bean 包名 → null 显式契约）写入 BizObjectImpl，动作入口 `MDC.put`/finally `remove`；覆盖 ROOT 入站 actions-map 路径（query-fetcher 动作与 biz 本地调用不覆盖，如实声明）。ORM 侧裁定 deferred（orm 为应用级聚合、entity 无模块 1:1 映射）。
 
 ## 7. 错误编号增强（WI10–12）
 

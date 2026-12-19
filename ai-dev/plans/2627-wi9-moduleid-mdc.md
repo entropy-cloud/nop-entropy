@@ -1,6 +1,6 @@
 # 2627 WI9 moduleId 入 MDC（biz 组件日志点携带所属模块）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/observability-trace-roadmap.md` WI9（deps: WI7）；`ai-dev/design/nop-api-core/trace-observability-design.md` §6
 > Related: Plan 2621（MDC 标准键 traceId/spanId）、Plan 2625（默认日志模板）、Plan 2626（WI8 结构化日志字段）
@@ -56,52 +56,52 @@
 
 ### Phase 1 - moduleId 派生与存储（build 时一次）
 
-Status: planned
+Status: completed
 Targets: `nop-kernel/nop-api-core`、`nop-service-framework/nop-biz`
 
 - Item Types: `Feature`、`Decision`
 
-- [ ] `ApiConstants.MDC_MODULE = "nop-module"`（`Decision`；紧邻既有 MDC 键声明处，附 WI9 注释）
-- [ ] `BizObjectImpl` 新增 module 字段 + 访问器（`Feature`；不改 `IBizObject`；build 链路内赋值一次，构建后不可变）
-- [ ] 模块派生 helper（`Feature`；输入 SourceLocation 资源路径 / bean 类，按 Current Baseline 所列优先级派生；两来源皆缺 → null；无静默吞异常——路径解析失败按 null 处理并在 javadoc 声明该裁定）
-- [ ] `BizObjectBuilder` 构建链路接入：为每个 biz 对象派生一次并写入 BizObjectImpl（`Feature`；优先级序自然覆盖：带 xbiz 的 bean 模型走 location，纯注解 bean 模型走 bean 类包名）
-- [ ] 单元测试（`Proof`；确定性，无 ListAppender）：(a) 派生 helper——VFS 路径样例（`/nop/file/biz/X.xbiz` → `file`）、bean 包名样例（`io.nop.auth.service.biz` → `auth`，取 `io.nop.` 后第一段）、两来源皆缺 → null；(b) 既有 `TestBizObjectManager`/`TestBizObjectImplMethodInvoke` 场景下 BizObjectImpl 模块字段被真实赋值（接线证明）
+- [x] `ApiConstants.MDC_MODULE = "nop-module"`（`Decision`；紧邻既有 MDC 键声明处，附 WI9 注释）
+- [x] `BizObjectImpl` 新增 module 字段 + 访问器（`Feature`；不改 `IBizObject`；build 链路内赋值一次，构建后不可变）
+- [x] 模块派生 helper（`Feature`；输入 SourceLocation 资源路径 / bean 类，按 Current Baseline 所列优先级派生；两来源皆缺 → null；无静默吞异常——路径解析失败按 null 处理并在 javadoc 声明该裁定）
+- [x] `BizObjectBuilder` 构建链路接入：为每个 biz 对象派生一次并写入 BizObjectImpl（`Feature`；优先级序自然覆盖：带 xbiz 的 bean 模型走 location，纯注解 bean 模型走 bean 类包名）
+- [x] 单元测试（`Proof`；确定性，无 ListAppender）：(a) 派生 helper——VFS 路径样例（`/nop/file/biz/X.xbiz` → `file`）、bean 包名样例（`io.nop.auth.service.biz` → `auth`，取 `io.nop.` 后第一段）、两来源皆缺 → null；(b) 既有 `TestBizObjectManager`/`TestBizObjectImplMethodInvoke` 场景下 BizObjectImpl 模块字段被真实赋值（接线证明）
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] `ApiConstants.MDC_MODULE` 存在且值为 `"nop-module"`，既有常量零 diff
-- [ ] 派生 helper 测试覆盖三分支（VFS 路径 / bean 包名 / null），全绿
-- [ ] **接线验证**（Minimum Rules #23）：测试证明 build 链路运行时确实给 BizObjectImpl 写入了模块字段（非仅字段存在）
-- [ ] **无静默跳过**（Minimum Rules #24）：模块派生不出的行为是显式 null 契约（javadoc + 测试断言），不是吞异常或 TODO
-- [ ] nop-ib test（nop-api-core、nop-biz 两模块）通过，既有测试零回归
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ApiConstants.MDC_MODULE` 存在且值为 `"nop-module"`，既有常量零 diff
+- [x] 派生 helper 测试覆盖三分支（VFS 路径 / bean 包名 / null），全绿
+- [x] **接线验证**（Minimum Rules #23）：测试证明 build 链路运行时确实给 BizObjectImpl 写入了模块字段（非仅字段存在）
+- [x] **无静默跳过**（Minimum Rules #24）：模块派生不出的行为是显式 null 契约（javadoc + 测试断言），不是吞异常或 TODO
+- [x] nop-ib test（nop-api-core、nop-biz 两模块）通过，既有测试零回归
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - 调用入口 MDC 写入 + 日志模板 + 文档收口
 
-Status: planned
+Status: completed
 Targets: `nop-service-framework/nop-biz`、`nop-core-framework/nop-log/nop-log-logback`、`nop-core-framework/nop-log/nop-log-log4j2`、`ai-dev/design/nop-api-core/trace-observability-design.md`
 
 - Item Types: `Feature`、`Proof`
 
-- [ ] 动作包装层：在 `buildServiceAction`（BizObjectBuilder.java:326-334，opType==action 收口点，持 bizObj 引用）包装返回的 `IServiceAction`——invoke 前 `MDC.put(MDC_MODULE, moduleId)`（moduleId 非 null 时），try/finally 中 `MDC.remove`（`Feature`；模式对齐 AuthMDCHelper.bindMDC/unbindMDC；finally 无条件 remove 本键，不触碰他人键；query-fetcher 动作不在覆盖面=Phase 判定）
-- [ ] 两份默认日志模板 pattern 追加 `%X{nop-module}`（logback.xml + log4j2.xml；`Feature`）
-- [ ] 单元测试（`Proof`；确定性）：(a) 包装后的动作执行期间 `MDC.get("nop-module")` 等于预期模块值，异常路径 finally 后键已被移除（断言 MDC map 不含 nop-module）；(b) 代理路径（`BizProxyInvocationHandler`→`method_invoke`）与直连路径动作执行期间断言同键值；(c) 模块为 null 的 biz 对象动作执行期间 MDC 无 `nop-module` 键且无异常
-- [ ] 设计 §6 同步：`ai-dev/design/nop-api-core/trace-observability-design.md` §6 moduleId 条目更新为落地态（常量名 `MDC_MODULE`、键值 `nop-module`、biz 收口点、ORM 裁定结果）
-- [ ] 默认模板文档（`docs-for-ai/` 或 nop-log owner doc，若 pattern 语义有记载）同步；无则显式写 `No owner-doc update required`
+- [x] 动作包装层：在 `buildServiceAction`（BizObjectBuilder.java:326-334，opType==action 收口点，持 bizObj 引用）包装返回的 `IServiceAction`——invoke 前 `MDC.put(MDC_MODULE, moduleId)`（moduleId 非 null 时），try/finally 中 `MDC.remove`（`Feature`；模式对齐 AuthMDCHelper.bindMDC/unbindMDC；finally 无条件 remove 本键，不触碰他人键；query-fetcher 动作不在覆盖面=Phase 判定）
+- [x] 两份默认日志模板 pattern 追加 `%X{nop-module}`（logback.xml + log4j2.xml；`Feature`）
+- [x] 单元测试（`Proof`；确定性）：(a) 包装后的动作执行期间 `MDC.get("nop-module")` 等于预期模块值，异常路径 finally 后键已被移除（断言 MDC map 不含 nop-module）；(b) 代理路径（`BizProxyInvocationHandler`→`method_invoke`）与直连路径动作执行期间断言同键值；(c) 模块为 null 的 biz 对象动作执行期间 MDC 无 `nop-module` 键且无异常
+- [x] 设计 §6 同步：`ai-dev/design/nop-api-core/trace-observability-design.md` §6 moduleId 条目更新为落地态（常量名 `MDC_MODULE`、键值 `nop-module`、biz 收口点、ORM 裁定结果）
+- [x] 默认模板文档（`docs-for-ai/` 或 nop-log owner doc，若 pattern 语义有记载）同步；无则显式写 `No owner-doc update required`
 
 Exit Criteria:
 
-- [ ] 动作执行期间 `MDC.get("nop-module")` 断言测试全绿，含异常路径移除断言与 null 模块分支
-- [ ] **端到端验证**（Minimum Rules #22）：从 biz 动作调用入口（GraphQL 动作路径）到动作内日志点，MDC 含 `nop-module` 的完整路径有测试或运行证据（至少：包装动作内嵌日志断言一次）
-- [ ] **接线验证**（Minimum Rules #23）：代理路径测试证明 `method_invoke` 收口确实经过动作包装层
-- [ ] **无静默跳过**（Minimum Rules #24）：finally 移除路径有测试覆盖，不存在"写入后不清理"分支
-- [ ] 两份日志模板 diff 仅含 `%X{nop-module}` 追加
-- [ ] 设计 §6 已更新为落地态（含 `nop-module` 键名裁定与 ORM deferred 裁定）
-- [ ] nop-ib test（nop-biz + 两 log 模块）通过，既有测试零回归
-- [ ] 模板测试更新：`TestDefaultLogbackTemplate` / `TestDefaultLog4j2Template` 四键断言集加入 `nop-module` 且全绿
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 动作执行期间 `MDC.get("nop-module")` 断言测试全绿，含异常路径移除断言与 null 模块分支
+- [x] **端到端验证**（Minimum Rules #22）：从 biz 动作调用入口（GraphQL 动作路径）到动作内日志点，MDC 含 `nop-module` 的完整路径有测试或运行证据（至少：包装动作内嵌日志断言一次）
+- [x] **接线验证**（Minimum Rules #23）：代理路径测试证明 `method_invoke` 收口确实经过动作包装层
+- [x] **无静默跳过**（Minimum Rules #24）：finally 移除路径有测试覆盖，不存在"写入后不清理"分支
+- [x] 两份日志模板 diff 仅含 `%X{nop-module}` 追加
+- [x] 设计 §6 已更新为落地态（含 `nop-module` 键名裁定与 ORM deferred 裁定）
+- [x] nop-ib test（nop-biz + 两 log 模块）通过，既有测试零回归
+- [x] 模板测试更新：`TestDefaultLogbackTemplate` / `TestDefaultLog4j2Template` 四键断言集加入 `nop-module` 且全绿
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 

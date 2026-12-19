@@ -302,6 +302,8 @@ public interface ApiConstants extends FilterBeanConstants {
     // observability WI3（Plan 2621）：MDC 标准键（micrometer-tracing 约定），替代旧 MDC_NOP_TRACE
     String MDC_TRACE_ID = "traceId";
     String MDC_SPAN_ID = "spanId";
+    // observability WI9（Plan 2627）：biz 组件所属模块 MDC 键（BizObjectBuilder 动作入口写入）
+    String MDC_MODULE = "nop-module";
 
     // observability WI3（Plan 2621）：W3C Trace Context 传播头（替代旧 HEADER_TRACE/nop-trace，无兼容期）
     String HEADER_TRACEPARENT = "traceparent";
