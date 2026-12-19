@@ -21,6 +21,8 @@ import io.nop.commons.lang.impl.Cancellable;
 import io.nop.commons.util.CollectionHelper;
 import io.nop.commons.util.StringHelper;
 import io.nop.commons.util.objects.Pair;
+import io.nop.core.CoreConfigs;
+import io.nop.api.core.time.CoreMetrics;
 import io.nop.core.resource.IResource;
 import io.nop.core.resource.IResourceObjectLoader;
 import io.nop.core.resource.ResourceConstants;
@@ -341,42 +343,69 @@ public class ResourceComponentManager implements IResourceComponentManager, ICon
 
     @Override
     public Object loadComponentModel(String resourcePath, String transform) {
-        String modelType = findModelTypeFromPath(resourcePath);
-        IComponentTransformer<Object, Object> transformer = getTransformer(modelType, transform);
-
-        IResourceLoadingCache<ComponentCacheEntry> cache = makeModelCache(modelType, resourcePath);
-        ComponentCacheEntry entry = cache.require(resourcePath);
-        if (StringHelper.isEmpty(transform) || modelType.equals(transform))
-            return entry.model;
-
-        // 1.7-C2-003（plan 2547 裁定 A）：原实现把 transformer.transform（编译级重计算）放在
-        // ConcurrentHashMap.computeIfAbsent 的 mapping function 内执行——CHM bin 锁内重活，且
-        // transformer 若再入同一 map 会触发递归 compute。改为「CompletableFuture 占位 + 锁外构建」。
-        // 判定「是否本次新建」必须用 boolean[]（computeIfAbsent 的返回值区分不出既有/新建，
-        // 见设计 §四.1 / draft review R1 B-4）。
-        final boolean[] created = new boolean[1];
-        CompletableFuture<Object> future = entry.transformed.computeIfAbsent(transform, k -> {
-            created[0] = true;
-            return new CompletableFuture<>();
-        });
-        if (created[0]) {
-            try {
-                Object value = transformer.transform(entry.model);
-                future.complete(value);
-            } catch (Throwable e) {
-                // 1.7-C2-003（closure audit R1 M-1）：失败后**移除占位**——避免把瞬态错误
-                //（类加载器竞态、磁盘抖动）永久固化在缓存里，使后续调用永远拿到同一失败。
-                // 下次调用会重新尝试（与旧 computeIfAbsent 语义一致）。
-                entry.transformed.remove(transform, future);
-                future.completeExceptionally(e);
-            }
-        }
+        long beginTime = CoreMetrics.currentTimeMillis();
         try {
-            return future.join();
-        } catch (CompletionException e) {
-            Throwable cause = e.getCause();
-            throw NopException.adapt(cause == null ? e : cause);
+            String modelType = findModelTypeFromPath(resourcePath);
+            IComponentTransformer<Object, Object> transformer = getTransformer(modelType, transform);
+
+            IResourceLoadingCache<ComponentCacheEntry> cache = makeModelCache(modelType, resourcePath);
+            ComponentCacheEntry entry = cache.require(resourcePath);
+            if (StringHelper.isEmpty(transform) || modelType.equals(transform)) {
+                logLoadUsedTime(resourcePath, beginTime);
+                return entry.model;
+            }
+
+            // 1.7-C2-003（plan 2547 裁定 A）：原实现把 transformer.transform（编译级重计算）放在
+            // ConcurrentHashMap.computeIfAbsent 的 mapping function 内执行——CHM bin 锁内重活，且
+            // transformer 若再入同一 map 会触发递归 compute。改为「CompletableFuture 占位 + 锁外构建」。
+            // 判定「是否本次新建」必须用 boolean[]（computeIfAbsent 的返回值区分不出既有/新建，
+            // 见设计 §四.1 / draft review R1 B-4）。
+            final boolean[] created = new boolean[1];
+            CompletableFuture<Object> future = entry.transformed.computeIfAbsent(transform, k -> {
+                created[0] = true;
+                return new CompletableFuture<>();
+            });
+            if (created[0]) {
+                try {
+                    Object value = transformer.transform(entry.model);
+                    future.complete(value);
+                } catch (Throwable e) {
+                    // 1.7-C2-003（closure audit R1 M-1）：失败后**移除占位**——避免把瞬态错误
+                    //（类加载器竞态、磁盘抖动）永久固化在缓存里，使后续调用永远拿到同一失败。
+                    // 下次调用会重新尝试（与旧 computeIfAbsent 语义一致）。
+                    entry.transformed.remove(transform, future);
+                    future.completeExceptionally(e);
+                }
+            }
+            try {
+                return future.join();
+            } catch (CompletionException e) {
+                Throwable cause = e.getCause();
+                throw NopException.adapt(cause == null ? e : cause);
+            } finally {
+                logLoadUsedTime(resourcePath, beginTime);
+            }
+        } catch (RuntimeException e) {
+            // 加载失败路径同样记录耗时（WI6 观测面完整）
+            logLoadUsedTime(resourcePath, beginTime);
+            throw e;
         }
+    }
+
+    /**
+     * observability WI6（Plan 2624）：XDSL 加载耗时观测——debug 逐次记录，超过
+     * {@code nop.core.component.load-slow-threshold}（缺省 200ms）时 warn。
+     * 仅覆盖正常加载路径（缓存命中/重载均计）；parseComponentModel 的 parse-only
+     * 路径不在此面（Plan 2622/2624 范围裁定）。
+     */
+    private void logLoadUsedTime(String resourcePath, long beginTime) {
+        long usedTime = CoreMetrics.currentTimeMillis() - beginTime;
+        if (LOG.isDebugEnabled())
+            LOG.debug("nop.core.component.load:resource={},usedTime={}", resourcePath, usedTime);
+        int threshold = CoreConfigs.CFG_COMPONENT_LOAD_SLOW_THRESHOLD.get();
+        if (usedTime > threshold)
+            LOG.warn("nop.core.component.load-slow:resource={},usedTime={},threshold={}",
+                    resourcePath, usedTime, threshold);
     }
 
     private IComponentTransformer<Object, Object> getTransformer(String modelType, String transform) {
@@ -420,9 +449,14 @@ public class ResourceComponentManager implements IResourceComponentManager, ICon
 
     @Override
     public Object loadComponentModel(String resourcePath) {
-        String modelType = findModelTypeFromPath(resourcePath);
-        IResourceLoadingCache<ComponentCacheEntry> cache = makeModelCache(modelType, resourcePath);
-        return cache.require(resourcePath).model;
+        long beginTime = CoreMetrics.currentTimeMillis();
+        try {
+            String modelType = findModelTypeFromPath(resourcePath);
+            IResourceLoadingCache<ComponentCacheEntry> cache = makeModelCache(modelType, resourcePath);
+            return cache.require(resourcePath).model;
+        } finally {
+            logLoadUsedTime(resourcePath, beginTime);
+        }
     }
 
     @Override

@@ -45,7 +45,7 @@ public class TestResourceComponentManager extends BaseTestCase {
         }
     }
 
-    private ResourceComponentManager newManager() {
+    protected ResourceComponentManager newManager() {
         ResourceComponentManager mgr = new ResourceComponentManager(false);
 
         ComponentModelConfig config = new ComponentModelConfig();

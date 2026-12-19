@@ -85,6 +85,11 @@ public interface CoreConfigs {
     IConfigReference<Boolean> CFG_COMPONENT_RESOURCE_CACHE_CHECK_CHANGED = varRef(s_loc,
             "nop.core.component.resource-cache.check-changed", Boolean.class, true);
 
+    // observability WI6（Plan 2624）：XDSL 加载慢阈值 warn（debug 逐次耗时日志常开）
+    @Description("组件模型加载超过该阈值（毫秒）时输出慢加载warn日志")
+    IConfigReference<Integer> CFG_COMPONENT_LOAD_SLOW_THRESHOLD = varRef(s_loc,
+            "nop.core.component.load-slow-threshold", Integer.class, 200);
+
     @Description("缺省情况下某种配置文件的缓存大小")
     IConfigReference<Integer> CFG_COMPONENT_RESOURCE_CACHE_PER_TYPE_SIZE = varRef(s_loc,
             "nop.core.component.resource-cache.per-type-size", Integer.class, 10000);

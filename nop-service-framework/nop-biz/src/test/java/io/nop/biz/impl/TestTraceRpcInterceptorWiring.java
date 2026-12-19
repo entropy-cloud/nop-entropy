@@ -52,10 +52,6 @@ public class TestTraceRpcInterceptorWiring extends JunitBaseTestCase {
                 + BeanContainer.instance().containsBean("nopRpcServiceOnGraphQLInterceptor_nopTrace"));
         Object service = BeanContainer.instance().getBean("nopRpcServiceOnGraphQL");
         List<IRpcServiceInterceptor> interceptors = interceptorsOf(service);
-        java.io.PrintStream err = System.err;
-        err.println("WI4-DEBUG registrar-exists=" + BeanContainer.instance().containsBean("nopObservabilityTraceFacadeRegistrar")
-                + " interceptor-bean-exists=" + BeanContainer.instance().containsBean("nopRpcServiceOnGraphQLInterceptor_nopTrace")
-                + " list-size=" + interceptors.size() + " types=" + interceptors);
 
         assertTrue(interceptors.stream().anyMatch(i -> i instanceof TraceRpcServiceOnGraphQLInterceptor),
                 "collect-beans 链必须收集到 WI4 边界 span 拦截器");
