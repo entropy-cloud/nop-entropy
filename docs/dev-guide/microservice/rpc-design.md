@@ -330,7 +330,7 @@ interface MyEntityService{
 |nop-timezone|返回消息中时间类型的字段所对应的时区|
 |nop-txn-id|分布式式事务所对应的事务id|
 |nop-txn-branch-id|分布式事务的分支事务id|
-|nop-trace|入口服务所分配的traceId，用于将一系列相关的RPC调用关联在一起|
+|traceparent|observability WI3（plan 2621）：W3C Trace Context 传播头，由服务端/客户端经门面注入/解析，用于跨服务调用链关联（旧私有头 nop-trace 已删除）|
 |nop-client-addr|客户端的真实ip和端口|
 |nop-timeout|端到端的超时控制所需要的超时时间参数|
 

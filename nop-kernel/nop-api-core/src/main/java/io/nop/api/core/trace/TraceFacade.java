@@ -69,6 +69,29 @@ public interface TraceFacade {
     }
 
     /**
+     * 捕获当前线程 trace 上下文快照（observability WI3）：返回的 scope 在任意线程 open 后，
+     * {@link #currentTraceId()} 恢复为捕获时刻的值。供 {@code IContext.runOnContext /
+     * executeWithContext} 等跨线程分发点恢复视图（设计 §9.6 跨线程可见性契约）。
+     *
+     * <p>无活动 trace 时返回的 scope 行为为空（open/close 均无效果，不产生分配语义承诺外的变化）。</p>
+     */
+    default TraceScope captureScope() {
+        String traceId = currentTraceId();
+        if (traceId == null)
+            return NoopTraceFacade.INSTANCE.captureScope();
+        return attachTraceId(traceId);
+    }
+
+    /**
+     * 以给定 traceId 建立本线程 trace 作用域（跨线程视图恢复的开启侧）。恢复场景
+     * 无原始 spanId——实现允许以合成 spanId 建立远端 parent 形态上下文（traceId
+     * 精确、父链路近似）。默认实现委托 no-op 门面局部状态。
+     */
+    default TraceScope attachTraceId(String traceId) {
+        return NoopTraceFacade.INSTANCE.attachTraceId(traceId);
+    }
+
+    /**
      * 出站传播注入：向 headers 写入 {@code traceparent} 与白名单内 {@code baggage}
      * （键白名单 {@code nop.trace.baggage.allowed-keys}，总长上限 4KiB，超出时保留
      * traceparent 丢弃 baggage）。no-op 实现为空操作。

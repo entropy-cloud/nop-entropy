@@ -9,6 +9,8 @@ package io.nop.api.core.context;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import io.nop.api.core.exceptions.NopException;
+import io.nop.api.core.trace.TraceFacadeProvider;
+import io.nop.api.core.trace.TraceScope;
 import io.nop.api.core.util.FutureHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,7 +33,6 @@ public class BaseContext implements IContext {
 
     private final long seq = s_seq.incrementAndGet();
 
-    private String traceId;
     private String tenantId;
     private String userId;
     private String userName;
@@ -227,6 +228,17 @@ public class BaseContext implements IContext {
     @Override
     public void runOnContext(Runnable task) {
         checkClosed();
+        // observability WI3（Plan 2621）：异步分发跨线程——捕获当前 traceId，
+        // worker 执行时 attachTraceId 恢复门面视图（TraceFacadeProvider 契约）
+        String traceId = TraceFacadeProvider.instance().currentTraceId();
+        if (traceId != null) {
+            Runnable original = task;
+            task = () -> {
+                try (TraceScope scope = TraceFacadeProvider.instance().attachTraceId(traceId)) {
+                    original.run();
+                }
+            };
+        }
         if (!taskQueue.enqueue(task)) {
             IContext oldCtx = BaseContextProvider.contextHolder().get();
             try {
@@ -255,10 +267,16 @@ public class BaseContext implements IContext {
             LOG.warn("nop.warn.context.concurrent-execute-with-same-context:seq={}", seq);
         }
 
-        try {
+        // observability WI3（Plan 2621）：跨线程执行——恢复门面 trace 视图
+        String traceId = TraceFacadeProvider.instance().currentTraceId();
+        TraceScope traceScope = traceId == null ? null
+                : TraceFacadeProvider.instance().attachTraceId(traceId);
+        try (TraceScope ts = traceScope == null ? null : traceScope) {
             LOG.trace("nop.context-enter:seq={},createThread={}", seq, threadName);
             BaseContextProvider.contextHolder().set(this);
             return task.call();
+        } catch (Exception e) {
+            throw e;
         } finally {
             LOG.trace("nop.context-leave:seq={},createThread={}", seq, threadName);
             if (oldCtx != null) {
@@ -332,16 +350,6 @@ public class BaseContext implements IContext {
         }
         this.closed = true;
         this.attributes.clear();
-    }
-
-    @Override
-    public String getTraceId() {
-        return traceId;
-    }
-
-    @Override
-    public void setTraceId(String traceId) {
-        this.traceId = traceId;
     }
 
     @Override

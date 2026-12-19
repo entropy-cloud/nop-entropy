@@ -291,7 +291,6 @@ public class ContextProvider {
         ctx.setTenantId(baseCtx.getTenantId());
         ctx.setLocale(baseCtx.getLocale());
         ctx.setCallIp(baseCtx.getCallIp());
-        ctx.setTraceId(baseCtx.getTraceId());
         ctx.setTimezone(baseCtx.getTimezone());
         ctx.setUserId(baseCtx.getUserId());
         ctx.setUserName(baseCtx.getUserName());

@@ -18,16 +18,6 @@ public class DelegateContext implements IContext {
     }
 
     @Override
-    public String getTraceId() {
-        return context.getTraceId();
-    }
-
-    @Override
-    public void setTraceId(String traceId) {
-        context.setTraceId(traceId);
-    }
-
-    @Override
     public String getTenantId() {
         return context.getTenantId();
     }

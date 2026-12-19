@@ -55,8 +55,6 @@ public interface ApiConstants extends FilterBeanConstants {
      */
     String HEADER_SHARD = "nop-shard";
 
-    String HEADER_TRACE = "nop-trace";
-
     /**
      * 语义级录制会话id（plan 2598）：客户端声称的录制会话，服务端须核验归属
      */
@@ -301,7 +299,13 @@ public interface ApiConstants extends FilterBeanConstants {
     String MDC_NOP_TENANT = "nop-tenant";
     String MDC_NOP_SESSION = "nop-session";
     String MDC_NOP_USER = "nop-user";
-    String MDC_NOP_TRACE = "nop-trace";
+    // observability WI3（Plan 2621）：MDC 标准键（micrometer-tracing 约定），替代旧 MDC_NOP_TRACE
+    String MDC_TRACE_ID = "traceId";
+    String MDC_SPAN_ID = "spanId";
+
+    // observability WI3（Plan 2621）：W3C Trace Context 传播头（替代旧 HEADER_TRACE/nop-trace，无兼容期）
+    String HEADER_TRACEPARENT = "traceparent";
+    String HEADER_BAGGAGE = "baggage";
 
     String YES_VALUE = "1";
     String NO_VALUE = "0";

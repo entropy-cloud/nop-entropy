@@ -14,13 +14,15 @@ import io.nop.api.core.convert.ConvertHelper;
 import io.nop.api.core.time.CoreMetrics;
 import io.nop.api.core.util.ApiHeaders;
 import io.nop.api.core.util.ApiStringHelper;
+import io.nop.api.core.trace.TraceFacade;
+import io.nop.api.core.trace.TraceFacadeProvider;
+import io.nop.api.core.trace.TraceScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
 import java.util.Collection;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 
@@ -44,34 +46,41 @@ public class ContextHttpServerFilter implements IHttpServerFilter {
         context.setContext(ctx);
         initContext(ctx, context);
 
-        // plan 2598：解析/生成的 traceId 必须在 next.get() 之前回写响应头，
-        // 保证同步异常路径下客户端仍能取到 nop-trace
-        context.setResponseHeader(ApiConstants.HEADER_TRACE, ctx.getTraceId());
+        // observability WI3（Plan 2621）：W3C 传播——入站 traceparent 提取贯穿请求作用域
+        //（no-op 门面回落为局部生成器 traceId，不低于现状：进程内关联保留）
+        TraceFacade facade = TraceFacadeProvider.instance();
+        TraceScope traceScope = facade.extractFromHeaders(context.getRequestHeaders());
 
-        // plan 2598：同步阶段保存/恢复原线程 MDC 值，防线程池复用串扰
-        // （原实现 finally 无条件 remove，会清掉线程池复用前遗留的 MDC 值；
-        //  且异步路径 whenComplete 在其他线程执行时也不应被此 finally 提前清除）
-        String prevTraceMdc = MDC.get(ApiConstants.MDC_NOP_TRACE);
-        MDC.put(ApiConstants.MDC_NOP_TRACE, ctx.getTraceId());
+        // plan 2598 语义保留：traceId 在 next.get() 之前回写响应头（协议换为 W3C traceparent；
+        // no-op 路径无 OTel span，不回写——不跨进程传播为有意语义）
+        String traceparent = facade.currentTraceparent();
+        if (traceparent != null)
+            context.setResponseHeader(ApiConstants.HEADER_TRACEPARENT, traceparent);
+
+        // plan 2598：同步阶段保存/恢复原线程 MDC 值，防线程池复用串扰；
+        // MDC 键为 micrometer-tracing 标准键 traceId（WI3 迁移，旧 MDC_NOP_TRACE 删除）
+        String prevTraceMdc = MDC.get(ApiConstants.MDC_TRACE_ID);
+        MDC.put(ApiConstants.MDC_TRACE_ID, ctx.getTraceId());
         try {
             CompletionStage<Void> ret = next.get();
             return ret.whenComplete((r, e) -> {
                 ctx.close();
+                traceScope.close();
             });
         } catch (Exception e) {
             // next.get() 同步抛出时 whenComplete 不会挂上，必须显式关闭 context
             ctx.close();
+            traceScope.close();
             throw e;
         } finally {
             if (prevTraceMdc == null)
-                MDC.remove(ApiConstants.MDC_NOP_TRACE);
+                MDC.remove(ApiConstants.MDC_TRACE_ID);
             else
-                MDC.put(ApiConstants.MDC_NOP_TRACE, prevTraceMdc);
+                MDC.put(ApiConstants.MDC_TRACE_ID, prevTraceMdc);
         }
     }
 
     protected void initContext(IContext ctx, IHttpServerContext context) {
-        String traceId = context.getRequestStringHeader(ApiConstants.MDC_NOP_TRACE);
         String tenantId = context.getRequestStringHeader(ApiConstants.HEADER_TENANT);
 
         String timezone = context.getRequestStringHeader(ApiConstants.HEADER_TIMEZONE);
@@ -86,11 +95,6 @@ public class ContextHttpServerFilter implements IHttpServerFilter {
         ctx.setTenantId(tenantId);
 
         ctx.setPropagateRpcHeaders(getPropagateHeaders(context));
-
-        if (ApiStringHelper.isEmpty(traceId)) {
-            traceId = UUID.randomUUID().toString();
-        }
-        ctx.setTraceId(traceId);
 
         if (timeout > 0)
             ctx.setCallExpireTime(CoreMetrics.currentTimeMillis() + timeout);

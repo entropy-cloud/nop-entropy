@@ -64,7 +64,7 @@ public class TestOtelTraceFacade {
                 .addSpanProcessor(SimpleSpanProcessor.create(exporter))
                 .build();
         OpenTelemetrySdk sdk = OpenTelemetrySdk.builder().setTracerProvider(provider).build();
-        return new OtelTraceFacade(sdk);
+        return OtelTraceFacade.forTesting(sdk);
     }
 
     @AfterEach

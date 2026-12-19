@@ -29,5 +29,12 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- observability WI3（Plan 2621）：HTTP 边界 W3C 传播测试用（test scope） -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-observability</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 </project>

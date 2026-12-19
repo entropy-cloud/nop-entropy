@@ -21,6 +21,8 @@ import static io.nop.api.core.ApiConfigs.CFG_RPC_PROPAGATE_HEADERS;
 public class ContextBinder {
     private final IContext context;
     private final boolean created;
+    // observability WI3：入站 W3C 提取作用域（created=true 时建立，随 close 关闭）
+    private io.nop.api.core.trace.TraceScope traceScope;
 
     public ContextBinder() {
         IContext context = ContextProvider.currentContext();
@@ -52,6 +54,10 @@ public class ContextBinder {
     }
 
     public void close() {
+        if (traceScope != null) {
+            traceScope.close();
+            traceScope = null;
+        }
         if (created) {
             context.close();
         }
@@ -73,10 +79,13 @@ public class ContextBinder {
             context.setCallExpireTime(CoreMetrics.currentTimeMillis() + timeout);
         }
 
-        // plan 2598：复制 nop-trace 到 IContext.traceId，闭合 RPC 入口 trace 断层
-        String traceId = ApiHeaders.getTrace(request);
-        if (traceId != null && !traceId.isEmpty()) {
-            context.setTraceId(traceId);
+        // observability WI3（Plan 2621）：W3C 传播——RPC 入站经门面提取 traceparent
+        // 建立贯穿请求的作用域（随 close() 关闭）；IContext.traceId 为门面只读视图。
+        // 异步分发点的跨线程恢复由 IContext.runOnContext/executeWithContext 承载。
+        if (traceScope == null) {
+            traceScope = io.nop.api.core.trace.TraceFacadeProvider.instance()
+                    .extractFromHeaders(request.getHeaders());
         }
+
     }
 }

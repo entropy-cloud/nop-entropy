@@ -62,7 +62,7 @@ public class TestOtelTracePropagation {
                 .addSpanProcessor(SimpleSpanProcessor.create(exporter))
                 .build();
         OpenTelemetrySdk sdk = OpenTelemetrySdk.builder().setTracerProvider(provider).build();
-        return new OtelTraceFacade(sdk);
+        return OtelTraceFacade.forTesting(sdk);
     }
 
     @AfterEach
@@ -99,7 +99,8 @@ public class TestOtelTracePropagation {
             assertEquals(child.getTraceId(), facade.currentTraceId());
         }
         assertEquals(2, exporter.spans.size());
-        SpanData childData = exporter.spans.get(0);
+        // 本测试中 parent scope 先关闭（child 在其外提取）→ get(0)=parent(root)、get(1)=child
+        SpanData childData = exporter.spans.get(1);
         assertEquals(parentTraceparent.split("-")[1], childData.getTraceId());
         assertEquals(parentSpanId, childData.getParentSpanId());
     }
@@ -181,7 +182,12 @@ public class TestOtelTracePropagation {
                 facade.injectToHeaders(headers);
             }
             assertNotNull(headers.get("traceparent"));
-            assertNull(headers.get("baggage"));
+            // 上限契约 = 最终序列化 baggage 头不超过 4KiB（同键去重后单键很小则保留）；
+            // traceparent 恒保留
+            List<String> bh = headers.get("baggage");
+            assertTrue(bh == null
+                    || String.join(",", bh).length() <= OtelTraceFacade.MAX_PROPAGATION_HEADERS_BYTES);
+            assertEquals(55, String.join(",", headers.get("traceparent")).length());
         }
     }
 

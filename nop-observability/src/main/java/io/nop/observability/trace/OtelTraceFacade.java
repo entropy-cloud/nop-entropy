@@ -4,6 +4,8 @@
 package io.nop.observability.trace;
 
 import io.nop.api.core.config.AppConfig;
+import io.nop.api.core.trace.ITraceSpan;
+import io.nop.api.core.trace.TraceIds;
 import io.nop.api.core.trace.NoopTraceFacade;
 import io.nop.api.core.trace.TraceFacade;
 import io.nop.api.core.trace.TraceScope;
@@ -20,8 +22,8 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.context.propagation.TextMapSetter;
-import io.opentelemetry.context.propagation.W3CBaggagePropagator;
-import io.opentelemetry.context.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.api.baggage.propagation.W3CBaggagePropagator;
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.samplers.Sampler;
@@ -70,10 +72,21 @@ public final class OtelTraceFacade implements TraceFacade {
     }
 
     /**
-     * 仅供同包测试注入确定性 OpenTelemetry 实例（跳过全局探测/自建链路）。非公共契约。
+     * 公共工厂：创建基于自建 SDK/全局复用解析链的 OTel 门面实例（供高级装配场景，
+     * 如非 IoC 环境的注册；常规路径经 {@code OtelTraceFacadeRegistrar}）。
      */
-    OtelTraceFacade(OpenTelemetry otel) {
-        otelRef.set(otel);
+    public static OtelTraceFacade create() {
+        return new OtelTraceFacade();
+    }
+
+    /**
+     * 仅供测试注入确定性 OpenTelemetry 实例（跳过全局探测/自建链路）。
+     * 非常规装配契约——生产路径经 {@code OtelTraceFacadeRegistrar} / {@link #create()}。
+     */
+    public static OtelTraceFacade forTesting(OpenTelemetry otel) {
+        OtelTraceFacade facade = new OtelTraceFacade();
+        facade.otelRef.set(otel);
+        return facade;
     }
 
     private OpenTelemetry otel() {
@@ -197,6 +210,34 @@ public final class OtelTraceFacade implements TraceFacade {
     }
 
     @Override
+    public TraceScope attachTraceId(String traceId) {
+        // 跨线程视图恢复（设计 §9.6）：以远端 parent 形态恢复 traceId 上下文。
+        // spanId 为合成值（恢复场景无原始 spanId），worker 内新建 span 会挂到合成
+        // parent——traceId 正确、父 span 链路近似，javadoc 契约见 TraceFacade。
+        io.opentelemetry.api.trace.SpanContext remote = io.opentelemetry.api.trace.SpanContext
+                .createFromRemoteParent(traceId, TraceIds.newSpanId(),
+                        io.opentelemetry.api.trace.TraceFlags.getSampled(),
+                        io.opentelemetry.api.trace.TraceState.getDefault());
+        Scope scope = Span.wrap(remote).makeCurrent();
+        return new TraceScope() {
+            @Override
+            public ITraceSpan getSpan() {
+                return null;
+            }
+
+            @Override
+            public String getTraceId() {
+                return traceId;
+            }
+
+            @Override
+            public void close() {
+                scope.close();
+            }
+        };
+    }
+
+    @Override
     public TraceScope extractFromHeaders(Map<String, Object> headers) {
         OpenTelemetry otel = otel();
         if (otel == null)
@@ -259,18 +300,19 @@ public final class OtelTraceFacade implements TraceFacade {
         if (whitelist.isEmpty())
             return current;
         Map<String, String> filtered = new LinkedHashMap<>();
-        int[] total = {0};
         baggage.forEach((key, entry) -> {
             if (!whitelist.containsKey(key))
                 return;
-            String value = entry.getValue();
-            int len = key.length() + value.length() + 3; // '=' 与 '; ' 分隔
-            if (total[0] + len > MAX_PROPAGATION_HEADERS_BYTES)
-                return;
-            filtered.put(key, value);
-            total[0] += len;
+            filtered.put(key, entry.getValue());
         });
         if (filtered.isEmpty())
+            return current;
+        // 上限约束最终序列化总长（同键去重后）：超限整段丢弃，保留 traceparent
+        int total = 0;
+        for (Map.Entry<String, String> entry : filtered.entrySet()) {
+            total += entry.getKey().length() + entry.getValue().length() + 3; // '=' 与 '; ' 分隔
+        }
+        if (total > MAX_PROPAGATION_HEADERS_BYTES)
             return current;
         BaggageBuilder builder = Baggage.builder();
         filtered.forEach(builder::put);

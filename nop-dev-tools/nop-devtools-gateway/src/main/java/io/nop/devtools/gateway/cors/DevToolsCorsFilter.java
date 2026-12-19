@@ -33,15 +33,15 @@ import static io.nop.devtools.gateway.ws.DevToolsGatewayConfigs.CFG_DEVTOOLS_COR
  * </ul>
  */
 public class DevToolsCorsFilter implements IHttpServerFilter {
-    /** 录制头透传白名单：前端 ↔ 后端链路关联所需。 */
+    /** 录制头透传白名单：前端 ↔ 后端链路关联所需（observability WI3：W3C traceparent 替代旧 nop-trace）。 */
     static final List<String> ALLOWED_REQUEST_HEADERS = Arrays.asList(
-            ApiConstants.HEADER_TRACE, "nop-id",
+            ApiConstants.HEADER_TRACEPARENT, "nop-id",
             "nop-record-session", "nop-interaction-id", "nop-client-seq",
             "content-type", "authorization");
 
     /** 暴露给前端的响应头：链路追踪与完成序。 */
     static final List<String> EXPOSED_RESPONSE_HEADERS = Arrays.asList(
-            ApiConstants.HEADER_TRACE, "nop-id", "nop-server-seq");
+            ApiConstants.HEADER_TRACEPARENT, "nop-id", "nop-server-seq");
 
     @Override
     public int order() {

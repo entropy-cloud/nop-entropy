@@ -23,10 +23,14 @@ import java.util.function.Supplier;
 public interface IContext extends Executor, AutoCloseable {
     boolean isClosed();
 
-    String getTraceId();
-
-    @NoReflection
-    void setTraceId(String traceId);
+    /**
+     * observability WI3（Plan 2621）：traceId 为门面只读视图——取当前门面的
+     * currentTraceId()（OTel 有效值 → 局部生成器后备）。写入口已随 W3C 传播协议
+     * 迁移删除（traceId 由传播作用域隐式建立，不再手工设置）。
+     */
+    default String getTraceId() {
+        return io.nop.api.core.trace.TraceFacadeProvider.instance().currentTraceId();
+    }
 
     /**
      * SAAS模式下的租户id

@@ -18,6 +18,7 @@ import io.nop.api.core.util.FutureHelper;
 import io.nop.api.core.rpc.IRpcServiceInterceptor;
 import io.nop.api.core.rpc.IRpcServiceInvocation;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
 
@@ -128,7 +129,13 @@ public class ClientContextRpcServiceInterceptor implements IRpcServiceIntercepto
         }
 
         if (transferTrace) {
-            ApiHeaders.setTrace(request, context.getTraceId());
+            // observability WI3（Plan 2621）：W3C 传播注入替代旧 nop-trace 私有头
+            Map<String, List<String>> propagated = new java.util.HashMap<>();
+            io.nop.api.core.trace.TraceFacadeProvider.instance().injectToHeaders(propagated);
+            for (Map.Entry<String, List<String>> entry : propagated.entrySet()) {
+                if (!entry.getValue().isEmpty())
+                    request.setHeader(entry.getKey(), entry.getValue().get(0));
+            }
         }
 
         if (transferTimeout) {

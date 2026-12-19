@@ -332,7 +332,7 @@ By default, the following headers propagate automatically across systems:
 |nop-timezone|Time zone for date/time fields in responses|
 |nop-txn-id|Transaction ID for distributed transactions|
 |nop-txn-branch-id|Branch transaction ID for distributed transactions|
-|nop-trace|traceId assigned by the entry service to correlate related RPC calls|
+|traceparent|observability WI3 (plan 2621): W3C Trace Context propagation header injected/parsed via the trace facade to correlate cross-service calls (legacy private header nop-trace removed)|
 |nop-client-addr|Client’s real IP and port|
 |nop-timeout|Timeout parameter needed for end-to-end timeout control|
 

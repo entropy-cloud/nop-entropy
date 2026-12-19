@@ -11,6 +11,7 @@ import io.nop.http.api.client.HttpRequest;
 import io.nop.http.api.client.IHttpClient;
 import io.nop.http.api.client.IHttpClientEnhancer;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -19,7 +20,8 @@ import java.util.Map;
  * <p>经 {@code http-api.beans.xml} 既有 {@code <ioc:collect-beans
  * name-prefix="nopHttpClientEnhancer_"/>} 自动装配。行为：
  * <ul>
- * <li>请求缺省 {@code nop-trace} 且当前 IContext 有 traceId 时补写；</li>
+ * <li>observability WI3（Plan 2621）：经门面 injectToHeaders 注入 W3C traceparent/baggage
+ * （baggage 白名单与 4KiB 上限由门面承载）；旧 nop-trace 私有头已删除（无兼容期）；</li>
  * <li>活跃录制头（nop-record-session / nop-interaction-id / nop-client-seq）
  * 从 {@code IContext.getPropagateRpcHeaders()} 白名单集合中透传——保持
  * CFG_RPC_PROPAGATE_HEADERS 白名单语义，未配置白名单时不外泄。</li>
@@ -49,10 +51,12 @@ public class TraceContextHttpClientEnhancer implements IHttpClientEnhancer {
             if (ctx == null)
                 return;
 
-            if (request.getHeader(ApiConstants.HEADER_TRACE) == null) {
-                String traceId = ctx.getTraceId();
-                if (traceId != null && !traceId.isEmpty())
-                    request.header(ApiConstants.HEADER_TRACE, traceId);
+            // W3C 传播注入：经门面写 traceparent/baggage（Map<String,Object> 单值语义适配）
+            Map<String, List<String>> propagated = new java.util.HashMap<>();
+            io.nop.api.core.trace.TraceFacadeProvider.instance().injectToHeaders(propagated);
+            for (Map.Entry<String, List<String>> entry : propagated.entrySet()) {
+                if (request.getHeader(entry.getKey()) == null && !entry.getValue().isEmpty())
+                    request.header(entry.getKey(), entry.getValue().get(0));
             }
 
             Map<String, Object> propagateHeaders = ctx.getPropagateRpcHeaders();

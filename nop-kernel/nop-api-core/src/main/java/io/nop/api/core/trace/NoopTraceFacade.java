@@ -38,6 +38,43 @@ public final class NoopTraceFacade implements TraceFacade {
     }
 
     /**
+     * observability WI3（Plan 2621）：捕获当前局部 trace 状态快照（无状态时为空 scope）。
+     */
+    public TraceScope captureScope() {
+        LocalState cur = STATE.get();
+        if (cur == null)
+            return EMPTY_SCOPE;
+        return new LocalTraceScope(cur);
+    }
+
+    /**
+     * observability WI3（Plan 2621）：以给定 traceId 建立局部作用域（跨线程恢复视图用）。
+     */
+    public TraceScope attachTraceId(String traceId) {
+        LocalState cur = STATE.get();
+        LocalState next = new LocalState(traceId, TraceIds.newSpanId(), cur);
+        STATE.set(next);
+        return new LocalTraceScope(cur);
+    }
+
+    private static final TraceScope EMPTY_SCOPE = new TraceScope() {
+        @Override
+        public ITraceSpan getSpan() {
+            return NoopTraceSpan.INSTANCE;
+        }
+
+        @Override
+        public String getTraceId() {
+            return null;
+        }
+
+        @Override
+        public void close() {
+            // 空 scope：无状态需要恢复
+        }
+    };
+
+    /**
      * 只读访问当前线程局部 traceId（无则 null）。public 仅为门面实现族（如 nop-observability 的
      * OTel 实现）共享「OTel 值 → 局部生成器值」读序的后备分支，非一般用途 API。
      */

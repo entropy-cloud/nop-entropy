@@ -390,7 +390,6 @@ public class BatchTask<S> implements IBatchTask {
             ctx.setUserId(null);
             ctx.setCallIp(null);
             ctx.setTimezone(null);
-            ctx.setTraceId(null);
             ctx.setPropagateRpcHeaders(null);
             return;
         }
