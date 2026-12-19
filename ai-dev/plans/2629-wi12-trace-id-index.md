@@ -9,7 +9,7 @@
 
 异常发生时记录 (errorCode, traceId, spanId, 时间) 到有界环形缓冲（容量可配，缺省 10⁴ 条），供按 errorCode 反查链路。挂钩点与 WI11 相同：`NopException.logIfNotTraced` 统一打印路径（alreadyTraced 去重后记录一次）。
 
-## Current Baseline（实证 2026-12-19）
+## Current Baseline（实证 2026-12-19，live @ 599d5704a2）
 
 - WI11 已落地：`io.nop.api.core.errorstats`（注册表/聚合/挂钩）——`NopException.logIfNotTraced` 已有统一挂钩点（alreadyTraced 去重通过后 record），本计划在同一挂钩点并列追加 traceId 索引记录（设计「避免双写」= 错误聚合不含 traceId，traceId 索引独立组件）。
 - 门面：`currentTraceId()`/`currentSpanId()`（Plan 2621/2626）已可取值；无活动 trace 时 null——null traceId 的错误（非请求上下文）如实记录为 traceId=null（索引仍计数）。
@@ -59,14 +59,14 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 索引语义落地（环形覆盖/反查/挂钩接线有测试证明）
-- [ ] focused verification 已完成（全部测试绿）
-- [ ] 不存在被静默降级的 in-scope live defect 或 contract drift
-- [ ] owner docs 已同步（设计 §7 traceId 索引行落地态）
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：审计者确认挂钩在 logIfNotTraced 运行时路径真实写入索引（测试证据）
-- [ ] nop-ib test（nop-api-core）通过
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 索引语义落地（环形覆盖/反查/挂钩接线有测试证明）
+- [x] focused verification 已完成（全部测试绿）
+- [x] 不存在被静默降级的 in-scope live defect 或 contract drift
+- [x] owner docs 已同步（设计 §7 traceId 索引行落地态）
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] **Anti-Hollow Check**：审计者确认挂钩在 logIfNotTraced 运行时路径真实写入索引（测试证据）
+- [x] nop-ib test（nop-api-core）通过
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Deferred But Adjudicated
 
