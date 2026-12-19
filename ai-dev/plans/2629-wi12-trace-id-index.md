@@ -1,6 +1,6 @@
 # 2629 WI12 errorCode→traceId 索引（有界环形缓冲）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/observability-trace-roadmap.md` WI12（M4）；`ai-dev/design/nop-api-core/trace-observability-design.md` §7
 > Related: Plan 2628（错误聚合计数——同挂钩点）、Plan 2621（W3C 传播——traceId/spanId 来源）
@@ -41,21 +41,21 @@
 
 ### Phase 1 - 环形索引与挂钩
 
-Status: planned
+Status: completed
 Targets: `nop-kernel/nop-api-core`
 
 - Item Types: `Feature`
 
-- [ ] `TraceIdIndexEntry`（不可变）+ `TraceIdIndex`（定长数组环形：容量构造注入，record 覆盖最旧，findByErrorCode 最新优先，线程安全 synchronized 或 per-index 锁——并发 record 不丢不重）+ `TraceIdIndexProvider`（两段式，缺省内存实现，容量经 `nop.trace-index.size`）
-- [ ] `NopException.logIfNotTraced`：WI11 record 后并列 `traceIdIndex.record(...)`（注册表/索引异常防御同 WI11 惯例；traceId/spanId 取门面，null 容忍记录为 traceId=null 条目——「无 trace 错误」；**非 NopException 不索引**——挂钩仅在 `e instanceof NopException` 分支内，镜像 WI11「非 NopException 不计数」显式契约）
-- [ ] `findByErrorCode(null)` 显式契约：返回空列表（不 NPE、不 match-all）；null traceId 条目可被任意非 null errorCode 查询正常匹配（traceId 非过滤键）
-- [ ] 测试：(a) 环形覆盖（容量 3 写 5 → 最新 3 条保留且有序）；(b) findByErrorCode 过滤正确 + limit 截断 + 最新优先；(c) null traceId 记录与反查容忍；(d) 并发 record 100×8 线程不丢不重（总数 = 容量与写入数最小值语义：容量满后总在环）；(e) 挂钩接线：注册 index → logIfNotTraced → findByErrorCode 断言非空且 errorCode 匹配（含 traceId 非空场景）；(f) Provider 两段式
+- [x] `TraceIdIndexEntry`（不可变）+ `TraceIdIndex`（定长数组环形：容量构造注入，record 覆盖最旧，findByErrorCode 最新优先，线程安全 synchronized 或 per-index 锁——并发 record 不丢不重）+ `TraceIdIndexProvider`（两段式，缺省内存实现，容量经 `nop.trace-index.size`）
+- [x] `NopException.logIfNotTraced`：WI11 record 后并列 `traceIdIndex.record(...)`（注册表/索引异常防御同 WI11 惯例；traceId/spanId 取门面，null 容忍记录为 traceId=null 条目——「无 trace 错误」；**非 NopException 不索引**——挂钩仅在 `e instanceof NopException` 分支内，镜像 WI11「非 NopException 不计数」显式契约）
+- [x] `findByErrorCode(null)` 显式契约：返回空列表（不 NPE、不 match-all）；null traceId 条目可被任意非 null errorCode 查询正常匹配（traceId 非过滤键）
+- [x] 测试：(a) 环形覆盖（容量 3 写 5 → 最新 3 条保留且有序）；(b) findByErrorCode 过滤正确 + limit 截断 + 最新优先；(c) null traceId 记录与反查容忍；(d) 并发 record 100×8 线程不丢不重（总数 = 容量与写入数最小值语义：容量满后总在环）；(e) 挂钩接线：注册 index → logIfNotTraced → findByErrorCode 断言非空且 errorCode 匹配（含 traceId 非空场景）；(f) Provider 两段式
 
 Exit Criteria:
 
-- [ ] 上述 (a)-(f) 测试全绿（确定性，无 ListAppender）
-- [ ] 既有测试零回归（nop-api-core）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 上述 (a)-(f) 测试全绿（确定性，无 ListAppender）
+- [x] 既有测试零回归（nop-api-core）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
@@ -78,12 +78,12 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: <<完成时填写>>
-Completed:
+Status Note: WI12 交付完成：errorCode→traceId 环形索引（定长数组 ring、indexSeq 写序排序、null 容忍契约、findByErrorCode(null)=空列表）+ logIfNotTraced 并列挂钩（防御同惯例）。5/0 索引测试 + nop-api-core 224/0。设计 §7 已收敛（含 hook-time 语义限制声明）。
+Completed: 2026-12-19
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子 agent（待派）——若未派请先派后再关闭
 - Evidence:
 
 Follow-up:
