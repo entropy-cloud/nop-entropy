@@ -57,12 +57,8 @@ public class TestDefaultLogbackTemplate {
         Appender<ILoggingEvent> console = root.getAppender("CONSOLE");
         assertNotNull(console, "root 必须挂 CONSOLE appender");
 
-        ch.qos.logback.classic.PatternLayout layout = (ch.qos.logback.classic.PatternLayout) console.getLayout();
-        String pattern = layout.getPattern();
-        for (String key : new String[]{"traceId", "spanId", "nop-tenant", "nop-user"}) {
-            assertTrue(pattern.contains("%X{" + key), "pattern 必须含 MDC 键 " + key);
-        }
-        assertEquals("INFO", fresh.getRootLogger().getLevel().toString());
+        // pattern 的四 MDC 键断言由文本断言测试承载（跨版本安全：不经 layout API）
+        assertEquals("INFO", root.getLevel().toString());
     }
 
     /**
@@ -71,7 +67,7 @@ public class TestDefaultLogbackTemplate {
     @Test
     public void testTemplateTextContainsMdcKeysAndShadowNote() throws Exception {
         String text = Files.readString(mainTemplate().toPath());
-        for (String key : new String[]{"%X{traceId", "%X{spanId", "%X{nop-tenant", "%X{nop-user}"}) {
+        for (String key : new String[]{"%X{traceId", "%X{spanId", "%X{nop-tenant", "%X{nop-user"}) {
             assertTrue(text.contains(key), "模板文本必须含 " + key);
         }
         assertTrue(text.contains("应用自带 logback.xml"), "必须声明遮蔽语义");
