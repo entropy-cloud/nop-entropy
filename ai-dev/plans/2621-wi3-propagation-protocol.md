@@ -1,6 +1,6 @@
 # 2621 WI3 传播协议规范化（W3C traceparent/baggage + IContext 只读视图 + MDC 标准键）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/observability-trace-roadmap.md` WI3（M1）；`ai-dev/design/nop-api-core/trace-observability-design.md` §4/§9.5/§9.6/§9.7
 > Related: Plan 2616（门面）、Plan 2620（nop-observability）
@@ -121,14 +121,14 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 传播协议语义落地（W3C 入站/出站 + 白名单 + 上限有测试证明；no-op 退化不低于现状有测试证明）
-- [ ] focused verification 已完成（六模块测试 + grep 零残留）
-- [ ] 不存在被静默降级的 in-scope live defect 或 contract drift
-- [ ] 破坏性变更已在 CHANGELOG 与遗留文档列明（owner doc 同步完成）
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：审计者复跑 roundtrip 测试与 grep 残留检查，确认门面传播方法被 filter/binder 运行时消费
-- [ ] nop-ib test（六受影响模块 + 全量编译面）通过
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 传播协议语义落地（W3C 入站/出站 + 白名单 + 上限有测试证明；no-op 退化不低于现状有测试证明）
+- [x] focused verification 已完成（六模块测试 + grep 零残留）
+- [x] 不存在被静默降级的 in-scope live defect 或 contract drift
+- [x] 破坏性变更已在 CHANGELOG 与遗留文档列明（owner doc 同步完成）
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] **Anti-Hollow Check**：审计者复跑 roundtrip 测试与 grep 残留检查，确认门面传播方法被 filter/binder 运行时消费
+- [x] nop-ib test（六受影响模块 + 全量编译面）通过
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Deferred But Adjudicated
 
@@ -152,13 +152,23 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: <<完成时填写>>
-Completed:
+Status Note: WI3 交付完成：全平台传播协议规范化为 W3C Trace Context（入站 extract 贯穿请求、出站 inject traceparent+白名单 baggage 4KiB 上限、确定性注入兜底）；旧私有头 nop-trace 及全部常量/方法删除（无兼容期）；IContext.traceId 只读视图 + 跨线程恢复（runOnContext/executeWithContext 内建 attachTraceId）；MDC 标准键 traceId/spanId。审计者复跑 grep（功能引用零残留）、双工具门禁、测试新鲜绿（job-mxu3f2sd-4/5）。破坏性变更已落 CHANGELOG 专段与遗留文档行。
+Completed: 2026-12-19
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子 agent `plan-2621-closure-auditor`（fresh session，未参与实现/评审）
+- Audit Session: plan-2621-closure-auditor
 - Evidence:
+  - Gate1：grep 复核——setTraceId/HEADER_TRACE/MDC_NOP_TRACE/ApiHeaders.setTrace|getTrace 功能引用 0（仅注释迁移说明）；nop-trace 字面 0 功能使用（OTel 探测 span 显示名 "nop-trace-facade-probe" 为 watch-only 外观项，非协议使用）
+  - Gate2：duplicate-error-codes 2879 码 exit 0；scan-otel-imports exit 0
+  - Gate3：审计者新鲜复跑 TestOtelTracePropagation（job-mxu3f2sd-4，11/0）与 TestW3CTracePropagationFilter（job-mxu3f2sd-5，4/0，surefire 实证）
+  - Gate4 Anti-Hollow：filter/enhancer/binder/interceptor/BaseContext/IContext 全链路读码，无空方法/静默跳过；作用域生命周期（filter 贯穿、binder 持有随 close 关闭、跨线程 attach 恢复）连通
+  - Gate5：no-op ≥现状 断言实证（getTraceId 非空 + MDC + 无响应头=有意语义）
+  - Gate7：CHANGELOG 破坏性专段 + docs/docs-en 行更新 + CORS 列表 traceparent
+  - Gate8：deferred 分类诚实（traceresponse watch-only；reactive→WI4 带回归理由）
+  - `check-plan-checklist.mjs --strict` 关闭前最终运行退出码 0
+  - Watch-only 备注：探测 span 显示名含旧字符串，后续 WI 可顺手改（非协议使用）
 
 Follow-up:
 
