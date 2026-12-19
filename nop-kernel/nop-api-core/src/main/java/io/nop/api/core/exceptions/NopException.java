@@ -152,6 +152,18 @@ public class NopException extends RuntimeException implements IException, ISourc
             } catch (RuntimeException ex) {
                 // ignore：诊断面异常静默，不影响打印
             }
+            // observability WI12（Plan 2629）：errorCode→traceId 环形索引（traceId = 打印时
+            // 上下文 traceId，非异常创建时；null = 无 trace 错误）。防御同上。
+            try {
+                io.nop.api.core.trace.TraceFacade traceFacade =
+                        io.nop.api.core.trace.TraceFacadeProvider.instance();
+                io.nop.api.core.errorstats.TraceIdIndexProvider.instance().record(
+                        ne.getErrorCode(), traceFacade.currentTraceId(),
+                        traceFacade.currentSpanId(),
+                        io.nop.api.core.time.CoreMetrics.currentTimeMillis(), ne.getSeq());
+            } catch (RuntimeException ex) {
+                // ignore：诊断面异常静默，不影响打印
+            }
         }
         if (shouldLog)
             logger.error(message, e);
