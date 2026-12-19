@@ -62,6 +62,11 @@ public interface DaoConfigs {
     IConfigReference<Boolean> CFG_ORM_ENABLE_DYNAMIC_QUERY_SPACE = varRef(s_loc,
             "nop.orm.enable-dynamic-query-space", Boolean.class, true);
 
+    // observability WI5（Plan 2623）：JDBC 边界 SQL span 开关（span 经 trace 门面，与 DaoMetrics 指标并存）
+    @Description("是否在JDBC执行点创建SQL边界span（observability WI5）")
+    IConfigReference<Boolean> CFG_TRACE_SQL_SPAN_ENABLED = varRef(s_loc,
+            "nop.trace.sql-span.enabled", Boolean.class, true);
+
     @Description("查询空间和数据库方言之间的映射关系")
     IConfigReference<String> CFG_QUERY_SPACE_TO_DIALECT = varRef(s_loc,
             "nop.dao.config.query-space-to-dialect", String.class, null);

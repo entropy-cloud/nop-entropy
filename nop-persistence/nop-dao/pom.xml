@@ -112,7 +112,13 @@
             <scope>test</scope>
         </dependency>
 
-    </dependencies>
+            <!-- observability WI5（Plan 2623）：SQL span 测试用（test scope） -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-observability</artifactId>
+            <scope>test</scope>
+        </dependency>
+</dependencies>
 
     <build>
         <plugins>

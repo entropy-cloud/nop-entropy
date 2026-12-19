@@ -74,6 +74,7 @@ import java.util.function.Function;
 
 import static io.nop.dao.DaoConfigs.CFG_DAO_DB_TIME_CACHE_TIMEOUT;
 import static io.nop.dao.DaoConfigs.CFG_ORM_ENABLE_DYNAMIC_QUERY_SPACE;
+import static io.nop.dao.DaoConfigs.CFG_TRACE_SQL_SPAN_ENABLED;
 import static io.nop.dao.DaoErrors.ARG_QUERY_SPACE;
 import static io.nop.dao.DaoErrors.ARG_TXN;
 import static io.nop.dao.DaoErrors.ERR_DAO_QUERY_SPACE_NOT_JDBC_CONNECTION;
@@ -167,16 +168,43 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
         String querySpace = getQuerySpace(sql);
 
         long beginTime = CoreMetrics.currentTimeMillis();
-        // spring中事务和连接分别管理，导致情况比较复杂。这里的实现方式是扩展事务的概念，ITransaction仅仅代表可打开的事务，
-        // 实际调用ITransaction.open()操作才会打开事务，从而将非事务状态下的Connection统一到Transaction概念下。
-        //
-        // supports级别的事务是仅仅创建transaction对象，但并没有要求一定调用open来打开事务
-        T ret = withTxnForSql(querySpace, sql, callback);
 
-        long diff = CoreMetrics.currentTimeMillis() - beginTime;
-        JdbcHelper.SQL_LOG.info("nop.jdbc.run:usedTime={},querySpace={},range={},name={},sql={}", diff, querySpace, range,
-                sql == null ? null : sql.getName(), sql == null ? null : sql.getText());
-        return ret;
+        // observability WI5（Plan 2623）：SQL 边界 span（单一收口点；与 DaoMetrics 指标并存，
+        // 指标调用在 callback 内部属计数器语义，span 为 duration 语义，不重复计数）。
+        // 开关关闭时零门面调用（no-op 门面的 startSpan 亦有 ThreadLocal 成本）。
+        io.nop.api.core.trace.TraceScope sqlSpan = null;
+        if (CFG_TRACE_SQL_SPAN_ENABLED.get()) {
+            Map<String, Object> spanAttrs = new java.util.HashMap<>();
+            if (sql != null) {
+                String text = sql.getText();
+                spanAttrs.put("db.statement", text == null ? null
+                        : (text.length() > 2000 ? text.substring(0, 2000) : text));
+                if (sql.getName() != null)
+                    spanAttrs.put("db.name", sql.getName());
+            }
+            if (range != null)
+                spanAttrs.put("db.range", String.valueOf(range));
+            spanAttrs.put("db.querySpace", querySpace);
+            sqlSpan = io.nop.api.core.trace.TraceFacadeProvider.instance().startSpan(title, spanAttrs);
+        }
+
+        try {
+            T ret = withTxnForSql(querySpace, sql, callback);
+
+            long diff = CoreMetrics.currentTimeMillis() - beginTime;
+            JdbcHelper.SQL_LOG.info("nop.jdbc.run:usedTime={},querySpace={},range={},name={},sql={}", diff, querySpace, range,
+                    sql == null ? null : sql.getName(), sql == null ? null : sql.getText());
+            return ret;
+        } catch (Exception e) {
+            if (sqlSpan != null) {
+                sqlSpan.getSpan().recordError(e);
+            }
+            throw e;
+        } finally {
+            if (sqlSpan != null) {
+                sqlSpan.close();
+            }
+        }
     }
 
     private <T> T withTxn(String querySpace, Function<Connection, T> callback) {
