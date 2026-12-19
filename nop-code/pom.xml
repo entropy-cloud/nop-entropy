@@ -31,6 +31,7 @@
         <module>nop-code-dao</module>
         <module>nop-code-meta</module>
         <module>nop-code-service</module>
+        <module>nop-code-cli</module>
         <module>nop-code-web</module>
         <module>nop-code-app</module>
         <module>nop-code-api</module>

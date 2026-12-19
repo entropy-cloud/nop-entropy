@@ -1,0 +1,228 @@
+# nop-code 命令行工具（nop-code-cli）设计
+
+**范围**：`nop-code` 模块组中的 `nop-code-cli` 子模块（进程入口、命令面、输出契约、bootstrap）
+**状态**：目标架构
+
+> 本档为规范性文档：只描述当前有效设计；变更历史见 git 与 AI 开发记录区的时效性文档。
+
+---
+
+## 一、设计结论
+
+1. **新增 `nop-code-cli` 子模块**（挂在 `nop-code` 模块组下）：坐标 `io.github.entropy-cloud:nop-code-cli:1.0.0-SNAPSHOT`（继承 `nop-code` 父 pom），包名 `io.nop.code.cli`，入口 `io.nop.code.cli.NopCodeCliMain`，以 shaded uber-jar 交付。不改 `nop-cli-core`，不扩展 `nop-ib`。
+2. **CLI 是薄适配器**：只拥有参数解析、路径与 `indexId` 校验、stdout/stderr 路由、退出码映射；能力全部来自 `ICodeIndexService`、`ICodeIndexExporter` 与 `GraphExporter`，不解析源码、不建图、不改写结果。
+3. **进程契约**：一次调用一个命令、一个 stdout 载荷文档、stderr 只放诊断；退出码 `0` 成功 / `1` 执行失败 / `2` 用法或输入错误。`NopException` 错误码是 stderr 诊断字段，不充当进程退出码。
+4. **一次性进程 + 外部状态**：默认 H2 文件库（`~/.nop-code/db`），可切 H2 内存库或 MySQL；无守护进程、无 HTTP、无后台调度。
+5. **导出契约不重写**：`export` 原样输出 `ExportResultDTO.singleJson`；`--split` 由既有 exporter 写 `manifest.json` + NDJSON。`formatVersion`、集合名与字段白名单是稳定接口。
+
+## 二、背景与动机
+
+`nop-code` 是多语言代码索引与语义分析模块组（子模块清单以 `nop-code` 父 pom 的 `<modules>` 为准），部署形态是 Quarkus Web 应用，消费方通常经 GraphQL 引擎分发的 HTTP 端点访问。AI 代理、知识库构建与 CI 需要一次性进程入口：`ICodeIndexService.indexDirectory(...)`、`ICodeIndexExporter.exportIndex(indexId, options)`、`exportGraph(...)` 与符号查询方法都已在进程内可用，缺的只是进程契约。
+
+## 三、核心设计
+
+### 3.1 模块归属与坐标
+
+**结论：新增 `nop-code-cli`，位于 `nop-code` 模块组内。**
+
+```mermaid
+flowchart LR
+    C["AI / 知识系统 / CI"] -->|"argv + stdout + exit code"| CLI["nop-code-cli"]
+    CLI --> SVC["ICodeIndexService"]
+    CLI --> EXP["ICodeIndexExporter"]
+    SVC --> DB[("H2 file / MySQL")]
+    EXP --> DB
+    SVC --> VFS["VirtualFileSystem<br/>被索引项目"]
+```
+
+- 坐标 `io.github.entropy-cloud:nop-code-cli:1.0.0-SNAPSHOT`，父 pom `nop-code`；入口 `io.nop.code.cli.NopCodeCliMain`，命令名 `nop-code`。
+- 交付物：`maven-shade-plugin` 单 jar（`finalName=nop-code`），`Main-Class` 为入口类；保留 `_vfs/**`，用 `ServicesResourceTransformer` 合并 `META-INF/services/**`。
+- 模块登记：`nop-code` 父 pom 的 `<modules>` 增加一行；根 `pom.xml` 已包含 `nop-code`。
+- 依赖方向：`nop-code-cli → nop-code-service`（运行时含 `nop-code-meta`/`nop-code-dao`）；nop-code 其他模块不反向依赖 CLI。Java 基线沿用 nop-code 的 Java 21 release。
+
+#### 运行时依赖
+
+| 依赖 | 作用 | scope |
+|---|---|---|
+| `nop-code-service`、`nop-code-meta`、`nop-code-dao` | 索引/导出/查询、ORM 模型、BizModel | compile |
+| `nop-boot`、`nop-ioc`、`nop-orm`、`nop-config` | 独立进程启动与容器 | compile |
+| `picocli` | 命令树 | compile |
+| `h2` | 缺省数据源 | runtime |
+| `mysql-connector-j` | `--db jdbc:mysql:` | runtime |
+| `nop-http-client-jdk` | 满足 nop-ai 默认 bean 图的 `nopHttpClient` 条件装配 | runtime |
+| `logback-classic` | SLF4J 绑定，日志落 stderr | runtime |
+
+- H2/MySQL 驱动在 `nop-code-service`（及 `nop-biz`）中只是 test scope，CLI 必须自己声明 runtime，否则 `--db` 在运行期才 `ClassNotFound`。
+- `nop-ai-core` 的 HTTP 客户端依赖是 optional；`nopHttpClient` 以 `nopRawHttpClient` 为条件，缺 `IHttpClient` 实现时容器启动报 `not-find-bean-with-type`。CLI 声明 `nop-http-client-jdk`（与 `nop-code-service` 测试 classpath 的既有做法一致）；部署方提供其他 `IHttpClient` 时可排除它。
+
+#### 打包合并策略
+
+- `application.yaml`、`logback.xml` 是 jar 根资源，不参与 VFS 合并；shade 过滤器从依赖 artifact 中排除同名项，CLI 自身副本唯一。
+- `_vfs/**`：`_module` 是唯一允许重复的资源（零字节）；其他重复路径在 `nop.core.resource.check-duplicate-vfs-resource=true`（平台缺省）下会导致启动失败，而 shade 默认静默 first-wins。CLI 保留运行时重复检测，并增加打包测试：扫描 shaded jar，除 `_module` 外不得有重复 `_vfs` 条目。
+
+### 3.2 进程模型与 Bootstrap
+
+CLI 不启动服务器，只走 `NopApplication`（`nop-boot`）的独立进程启动路径；`CoreInitialization` 完成配置、VFS、IoC 初始化，不使用 Quarkus。销毁由 `NopApplication` 注册的 shutdown hook 完成，CLI 不重复调用 `CoreInitialization.destroy()`。
+
+```
+main(argv):
+    cmd = new CommandLine(new NopCodeRootCommand())
+    try: parse = cmd.parseArgs(argv)
+    catch ParameterException e: err.println(e.message); cmd.usage(err); return 2
+
+    if parse.isUsageHelpRequested() or parse.isVersionHelpRequested():
+        return cmd.execute(argv)                 # 0；不校验 --db、不启动容器
+
+    try: boot = readBootstrapOptions(parse)       # --db / --data-dir / --artifact-root
+         validateBootOptions(boot)               # --db 语法与含密钥拒绝
+    catch NopException e: printDiagnostic(e); return 2   # argv 输入错误
+
+    try: applyBootOptions(boot)                  # 路径规范化、建目录、设系统属性
+    catch NopException e: printDiagnostic(e); return 1   # 环境错误
+
+    try:
+        return new NopApplication().run(argv, () -> cmd.execute(argv))
+    catch Exception e:
+        printDiagnostic(e); return 1              # 容器启动失败
+```
+
+- `--help`/`--version` 在首次解析成功后短路：即使 `--db` 非法也返回 0；解析本身的语法错误（未知选项、`--db` 缺值）仍返回 2。
+
+#### 全局选项与数据源
+
+| 选项 | 取值 | 缺省 |
+|---|---|---|
+| `--db <spec>` | `mem` / 文件路径 / `jdbc:h2:...` / `jdbc:mysql:...` | `jdbc:h2:file:<data-dir>/db` |
+| `--data-dir <dir>` | 目录 | `${user.home}/.nop-code` |
+| `--artifact-root <dir>` | 目录（split 导出根） | `<data-dir>/artifacts` |
+| `--stacktrace` | flag | false |
+
+- 所有路径参数（`--project`、`--db` 路径形式、`--data-dir`、`--artifact-root`、`--out`）相对调用时工作目录解析为绝对路径并 `normalize()`；`--db` 的 `jdbc:` 形式不解析路径。
+- `--db` 的 H2 路径形式拼为 `jdbc:h2:file:<绝对路径>`（`/` 分隔）；`mem` 拼为 `jdbc:h2:mem:nop-code-cli;DB_CLOSE_DELAY=-1`；`jdbc:h2:`/`jdbc:mysql:` 原样使用（未知前缀抛 `nop.err.code.cli.invalid-db-spec`）并按前缀选择 `org.h2.Driver`/`com.mysql.cj.jdbc.Driver`。
+- 用户名/密码不设命令行参数：沿用平台配置链（`NOP_DATASOURCE_USERNAME`/`NOP_DATASOURCE_PASSWORD` 或 `application.yaml`）。`--db` 拒绝含用户信息或 `user`/`username`/`password`/`passwd`/`pwd` 参数（大小写不敏感，覆盖 H2 `;USER=`/`;PASSWORD=` 与 MySQL `user=`/`password=`）的 URL（`nop.err.code.cli.db-url-contains-secret`）。
+- 自带 `application.yaml` 只放稳定默认：H2 驱动、`sa`/空密码、`nop.orm.init-database-schema=true`、关闭 banner、`nop.application.locale=en` 与 VFS 隔离项。表结构由 `DataBaseSchemaInitializer` 逐表 `existsTable` 后建表，可重复运行。数据目录不可创建/不可写抛 `nop.err.code.cli.data-dir-not-writable`（退出码 1）；artifact 根目录不可创建/不可写抛 `nop.err.code.cli.artifact-root-not-writable`（退出码 1，不复用语义不符的 data-dir 码）。
+- **为什么缺省文件库**：一次调用一个命令，`index` 与随后的 `export`/`symbol` 必然跨进程；内存库会让读命令永远找不到索引，`mem` 只用于一次性流水或测试。H2 文件库同一 `data-dir` 单进程（第二个进程启动期文件锁失败，退出码 1）；并发用独立 `--data-dir` 或 MySQL。
+
+#### VFS 与项目目录
+
+- VFS 由 `CoreInitialization` 初始化；模块发现靠各 jar 的 `_vfs/nop/code/_module` 标记。JVM 模式不依赖 `nop-vfs-index.txt`（仅 GraalVM native 必需），CLI 不生成它。
+- `application.yaml` 显式隔离运行目录：`nop.core.resource.include-current-project-resources=false`、`nop.core.resource.dir-override-vfs=`（空值即关闭；平台缺省为 true 与 `./_vfs`）。否则在任意项目目录执行时，他人的 `_vfs` 会混入 CLI 自身的 VFS。
+- `--project <dir>`：`Path.of(raw).toAbsolutePath().normalize()` 后 `toRealPath()`；必须是已存在、可读的目录，符号链接解析为真实路径。规范化路径直接传给 `indexDirectory`，由 `CodeIndexService.resolveVfsPath` 转成 `file:` URI 并持久化为 `rootPath`；CLI 不重复实现 Windows 盘符归一化。不存在/非目录抛 `nop.err.code.cli.project-not-found`/`project-not-directory`（退出码 2）。
+
+### 3.3 命令树（唯一契约表）
+
+`nop-code [global-options] <command>`；`--help`/`--version` 由 picocli 在根命令与每个子命令上提供（stdout，退出码 0）。所有 `--index-id` 须匹配 §3.6 的格式；除 `index` 建索引模式外均为必填。
+
+| 命令 / 子命令 | 位置参数 | 选项（取值域；缺省；必填性） | 互斥 / 依赖 |
+|---|---|---|---|
+| `index` | 无 | `--project <dir>`；`--index-id <id>`（可选，缺省派生）；`--file-pattern <glob>`（可选，缺省=已注册语言扩展名）；`--no-metrics`（flag，false） | 四种模式恰好一种：`--project` / `--list` / `--stats` / `--delete` |
+| `index --list` | 无 | 无 | 与 `--project`、`--index-id`、`--stats`、`--delete` 互斥 |
+| `index --stats` | 无 | `--index-id <id>`（必填） | 与 `--list`、`--delete`、`--project` 互斥 |
+| `index --delete` | 无 | `--index-id <id>`（必填） | 同上 |
+| `export` | 无 | `--index-id <id>`（必填）；`--collections <c,...>`（逗号分隔，缺省=全部）；`--split`（flag）；`--debug`（flag）；`--skip-semantic-edges`（flag）；`--out <file>`；`--force`（flag） | `--split` 与 `--out` 互斥；`--force` 只与 `--out` 同用 |
+| `graph` | 无 | `--index-id <id>`（必填）；`--format json\|graphml\|mermaid`（大小写不敏感，缺省 `json`）；`--community-view`（flag）；`--out <file>`；`--force`（flag） | `--force` 只与 `--out` 同用 |
+| `symbol find` | 无 | `--index-id <id>`（必填）；`--query <q>`；`--kind <k,...>`（`CodeSymbolKind` 枚举名，可重复，缺省=全部）；`--package <p>`；`--offset <n>`（long ≥0，缺省 0）；`--limit <n>`（int >0，缺省 20） | — |
+| `symbol get` | 无 | `--index-id <id>`（必填）；`--id <symbolId>` XOR `--qualified-name <qn>` | 两个选择器恰好一个 |
+| `symbol outline` | 无 | `--index-id <id>`（必填）；`--file <path>`（必填） | — |
+| `symbol source` | 无 | `--index-id <id>`（必填）；`--qualified-name <qn>`（必填）；`--no-body`（flag，false） | — |
+| `symbol refs` | 无 | `--index-id <id>`（必填）；`--qualified-name <qn>`（必填）；`--kind <k>`；`--limit <n>`（int >0，缺省 50） | — |
+| `symbol type-hierarchy` | 无 | `--index-id <id>`（必填）；`--qualified-name <qn>`（必填）；`--direction super\|sub\|both`（缺省 `both`）；`--max-depth <n>`（int >0，缺省 5） | — |
+| `symbol call-hierarchy` | 无 | `--index-id <id>`（必填）；`--qualified-name <qn>`（必填）；`--direction incoming\|outgoing\|both`（缺省 `both`）；`--max-depth <n>`（int >0，缺省 3） | — |
+
+- `index` 的模式冲突/缺失由命令抛 `ParameterException`（退出码 2）；`--stats`/`--delete` 的索引选择器只有 `--index-id`，不存在位置参数 id。
+- 读命令与 `--stats`/`--delete` 在执行前经 `getIndexIds()` 校验索引存在，不存在抛 `nop.err.code.index-not-found`（退出码 1）。
+- `index --delete` 成功输出 `{"indexId":"...","deleted":true}`；不存在即上面的错误，不做静默幂等。删除的并发控制由 `CodeIndexService.deleteIndex` 内部的 per-index 锁承担，CLI 不另加锁。
+- 枚举值大小写不敏感（picocli `setCaseInsensitiveEnumValuesAllowed(true)`）；`--kind` 非法枚举值是用法错误（2）。
+
+### 3.4 输出与退出码契约
+
+**stdout**：每次成功调用恰好一个载荷文档 + 一个换行；不混入日志、进度或警告。`--help`/`--version` 输出文本，其余命令输出 JSON（`graph` 的 GRAPHML/MERMAID 为文本）。
+
+| 命令 | stdout 载荷 |
+|---|---|
+| `index`（建索引） | `{"command":"index","indexId":"...","projectPath":"...","fileCount":N,"metrics":"materialized\|skipped\|failed"}` |
+| `index --list` | `{"indexIds":[...]}`（排序） |
+| `index --stats` | `IndexStatsDTO` 序列化 |
+| `index --delete` | `{"indexId":"...","deleted":true}` |
+| `export`（stdout） | `singleJson` 原文 |
+| `export --out` / `--split` | 回执 `{"indexId":"...","formatVersion":1,"path":"...","bytes":N}`；split 为 `{"indexId":"...","formatVersion":1,"artifactDir":"...","manifestPath":"..."}` |
+| `graph` / `graph --out` | 文档原文；写文件时回执 `{"indexId":"...","format":"...","path":"...","bytes":N}` |
+| `symbol *` | DTO/`PageBean`/列表 JSON；查不到时 `null`，退出 0 |
+
+**stderr**：诊断。`NopException` 一行：`nop-code: error: <message> (code=<errorCode>)`；非 `NopException` 一行摘要，`--stacktrace` 时追加栈。日志经自带 `logback.xml` 固定到 stderr（缺省 WARN）；banner 与启动成功提示关闭（`nop.banner.enabled=false`）。
+
+| 退出码 | 含义 | 判定 |
+|---|---|---|
+| 0 | 成功 | 命令返回正常结果 |
+| 1 | 执行失败 | 容器/数据源/IO/服务调用失败；`NopException`；未预期异常 |
+| 2 | 用法或输入错误 | picocli `ParameterException`；`--db` 语法/含密钥；命令模式冲突；`indexId` 格式非法 |
+| 130 | 中断 | JVM 对 SIGINT 的缺省行为，不由 CLI 定义 |
+
+映射规则：**错误码不参与退出码计算**。`NopException` 一律映射为 1，错误码只写 stderr；不沿用 `NopExitCodeExceptionMapper` 透传 `ErrorBean.status`（nop-code 错误码缺省 `status=-1`，Unix 上会变成 255）。picocli `IExecutionExceptionHandler` 负责映射，`IParameterExceptionHandler` 保留 2。
+
+### 3.5 复用边界与确定性
+
+- 能力映射：`index` → `indexDirectory` + `materializeGraphMetrics`；`export` → `ICodeIndexExporter`（集合清单的唯一事实源是 `CodeIndexExporter.ALL_COLLECTIONS`）；`graph` → `exportGraph`（格式名由 `GraphExporter` 定义）；`symbol *` → `ICodeIndexService` 查询方法。
+- **不直接调用 BizModel**：`INopCodeIndexBiz`/`INopCodeSymbolBiz` 只声明了 `ICrudBiz` 的 CRUD 方法，自定义查询不在 `I*Biz` 契约上；`ICodeIndexService` 才是稳定服务契约。**不启动 GraphQL 引擎**：进程内调用不需要 schema/selection/auth 层。
+- **导出确定性**：`export` 不重新序列化；同一 indexId 两次导出字节级一致（集合按稳定键 + id 排序，manifest 与导出体无时间戳）。artifact 目录名 `<indexId>-<timestamp>` 不在确定性承诺内。`graph`/`symbol` 无字节级确定性承诺，CLI 不重排制造假象。
+
+### 3.6 安全与鲁棒性
+
+- **indexId**：`^[A-Za-z0-9][A-Za-z0-9_-]{0,35}$`（≤36，对齐 ORM `codeId` 的 `VARCHAR(36)`），拒绝 Windows 保留设备名。它同时是主键和 artifact 目录名的第一段，必须是无分隔符单路径段；点号禁用（`..` 不可能），`/`、`\`、空白拒绝（`nop.err.code.cli.invalid-index-id`）。缺省 `code-` + `sha256(规范化项目路径)` 前 16 个十六进制字符。
+- **路径**：只索引 `toRealPath()` 后的绝对目录（`..` 不可能残留，符号链接被解析）；`--out`、`--artifact-root` 同样规范化。产物不写被索引仓库。
+- **有界输出**：单 JSON 由既有 `nop.code.export.single-json-max-bytes`（缺省 256MB）拒绝超限，CLI 捕获 `nop.err.code.export-payload-too-large` 后提示 `--split`，不自动重试；`--split` 的 NDJSON 逐集合写、逐行消费，CLI 不额外聚合。
+- **原子写**：`--out` 同目录临时文件 + 原子移动（`nop-cli-core` 的 `CliJqCommand.writeFileAtomically` 是先例）；已存在且无 `--force` 时拒绝（`nop.err.code.cli.output-exists`）。
+- **不泄漏密钥**：`--db` 的 URL 拒绝凭据参数并做大小写不敏感检查；诊断中的 JDBC URL 脱敏；凭据只走环境变量/配置。导出默认不含源码与解析中间字段（`--debug` 才带）；CLI 不序列化配置或环境变量。
+- **访问策略**：CLI 不注入 `IndexAccessPolicy`（headless 缺省 Permissive）；多租户与 `allowedLocalRoot` 白名单是部署方策略，`--project` 规范化不是它的替代。
+
+### 3.7 测试契约
+
+**单元测试**（不启动容器）：`--db` 规格映射与相对路径解析；含密钥 URL 的大小写变体拒绝；indexId 字符/长度/保留名/缺省派生；项目路径规范化与不存在/非目录；`NopException → 1`（不得 -1/255）、`ParameterException → 2`、成功 → 0、失败时 stdout 为空；`--out` 原子写与覆盖保护；`--help`/`--version` 在非法 `--db` 下仍为 0。
+
+**端到端测试**（`JunitAutoTestCase` + `@NopTestConfig(localDb=true, initDatabaseSchema=TRUE, enableActionAuth=FALSE)`；调用命令层入口，不调 `main`）：`@TempDir` 最小 Java 工程 `index --project ... --index-id ...` → `export --collections symbols,calls`（`formatVersion=1`、白名单字段）；两次导出一致；`--split` 的 manifest rows = NDJSON 行数；未知集合 → 1 + `nop.err.code.export-unknown-collection`；不存在 indexId → 1 + `nop.err.code.index-not-found`；`graph`/`symbol` 最小形状。
+
+**进程级冒烟**（verify 阶段，运行 shaded jar）：`--version`/`--help` 为 0；临时 `--db <file>` 上 `index` + `export` 一次（唯一覆盖 `main` 的测试层）。
+
+**构建/测试命令**（仓库根目录；`mvnw` 为 wrapper）：
+
+```bash
+# 日常快路径（仓库规则：走 nop-ib；pom 变更后先 model refresh）
+~/nop-ib/bin/ib-run check --paths nop-code/nop-code-cli --json
+~/nop-ib/bin/ib-run model refresh
+
+# 模块测试 / 离线 / 单测 / 打包 / verify
+./mvnw -pl nop-code/nop-code-cli -am test
+./mvnw -o -pl nop-code/nop-code-cli -am test
+./mvnw -pl nop-code/nop-code-cli -am -Dtest=TestNopCodeCliExportE2E test
+./mvnw -pl nop-code/nop-code-cli -am package
+./mvnw -pl nop-code/nop-code-cli -am verify
+
+# 既有导出 E2E 回归
+./mvnw -pl nop-code/nop-code-service -am -Dtest=TestCodeIndexExporterE2E test
+```
+
+`-o` 要求本地仓库已缓存依赖。
+
+### 3.8 非目标
+
+服务器模式（HTTP/GraphQL/MCP、Quarkus/Vert.x、端口、`serve`）；新代码分析（语言、边类型、导出白名单）；UI；调度（cron/watch/增量触发，由外部调度器重复调用）；索引导入。
+
+## 四、拒绝了什么
+
+| 方案 | 拒绝理由 |
+|---|---|
+| 在 `nop-cli-core` 增加 `code` 子命令 | JDK 25 source/target + Quarkus 运行时，且当前不依赖 nop-code；加入会把 nop-code-service（连带 nop-ai-rag）拖进通用 CLI，形成 tools → 业务模块依赖，版本线 `1.0.0` 与 `2.0.0` 也不一致。 |
+| 扩展 `nop-ib` | 其 pom 已裁定不依赖 nop-code-service；它是构建/测试引擎而非分析模型与数据库宿主。 |
+| 独立于 nop-code 的顶层 CLI 模块 | 分裂版本线与模块归属；能力、测试、发布都归 nop-code 模块组。 |
+| H2 内存库作为缺省 | 索引无法跨进程复用，读命令永远找不到索引。 |
+
+## 五、与已有设计的关系
+
+| 主题 | 文档 |
+|---|---|
+| 定位、约束、non-goals | [00-vision.md](00-vision.md) |
+| 模块划分与依赖方向 | [01-architecture-baseline.md](01-architecture-baseline.md) |
+| 整索引导出契约 | [index-export-design.md](index-export-design.md) |
+| GraphQL 查询面 | [query-api-design.md](query-api-design.md) |
+| 图分析与图导出 | [graph-analysis-design.md](graph-analysis-design.md) |
+| 模块分组与登记 | [module-groups.md](../../../docs-for-ai/01-repo-map/module-groups.md) |

@@ -1,0 +1,15 @@
+nop:
+  datasource:
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  orm:
+    init-database-schema: true
+  banner:
+    enabled: false
+  application:
+    locale: en
+  core:
+    resource:
+      include-current-project-resources: false
+      dir-override-vfs: ""

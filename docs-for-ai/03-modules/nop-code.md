@@ -15,6 +15,7 @@
 | `nop-code-codegen` | 代码生成层。 |
 | `nop-code-dao` | Generated ORM entities and DAO layer (from `nop-code.orm.xml`). |
 | `nop-code-service` | Business logic. `CodeIndexService` (implements `ICodeIndexService`): full/incremental indexing, persistence, flow/graph orchestration. |
+| `nop-code-cli` | Headless process entry: `NopApplication` bootstrap, global options and datasource resolution, stdout/stderr routing, exit-code mapping. |
 | `nop-code-web` | Web/API layer. |
 | `nop-code-app` | 应用打包层。 |
 | `nop-code-api` | API DTOs: `IndexStatsDTO`, `CodeSearchResultDTO`, `DepGraphDTO`, etc. |
