@@ -90,15 +90,15 @@ Targets: `nop-network/nop-http-api/`
 
 - Item Types: `Fix`、`Feature`
 
-- [ ] `ContextHttpServerFilter`：入站 extract 包裹、响应回写 `traceparent`（有值时）、MDC 标准键迁移、finally 恢复逻辑同构；`BaseContext.runOnContext/executeWithContext` 捕获/恢复门面 scope（F2 跨线程契约的承载点）
-- [ ] `TraceContextHttpClientEnhancer`：改 `injectToHeaders`，删 `nop-trace` 写入
-- [ ] 测试：stub IHttpServerContext（复用模块内既有 FakeContext 测试基建）—— (a) 入站带 `traceparent` → scope 内 `IContext.getTraceId()` 等于远端 traceId、响应含 `traceparent`；(b) 无头 → 新 traceId 生成、MDC `traceId` 落盘；(c) no-op 门面（未注册 OTel）路径不低于现状（`IContext.getTraceId()` 非空 + MDC 落盘 + 响应头缺失为有意语义断言）；(d) **跨线程可见性**：scope 内捕获 IContext，经 `BaseContext.runOnContext/executeWithContext` 在工作线程读取 `getTraceId()`——契约「视图值随门面 scope 走，跨线程读取需 runOnContext/executeWithContext 承载（其实现须捕获/恢复门面 scope，随本 Phase 落地）」
+- [x] `ContextHttpServerFilter`：入站 extract 包裹、响应回写 `traceparent`（有值时）、MDC 标准键迁移、finally 恢复逻辑同构；`BaseContext.runOnContext/executeWithContext` 捕获/恢复门面 scope（F2 跨线程契约的承载点）
+- [x] `TraceContextHttpClientEnhancer`：改 `injectToHeaders`，删 `nop-trace` 写入
+- [x] 测试：stub IHttpServerContext（复用模块内既有 FakeContext 测试基建）—— (a) 入站带 `traceparent` → scope 内 `IContext.getTraceId()` 等于远端 traceId、响应含 `traceparent`；(b) 无头 → 新 traceId 生成、MDC `traceId` 落盘；(c) no-op 门面（未注册 OTel）路径不低于现状（`IContext.getTraceId()` 非空 + MDC 落盘 + 响应头缺失为有意语义断言）；(d) **跨线程可见性**：scope 内捕获 IContext，经 `BaseContext.runOnContext/executeWithContext` 在工作线程读取 `getTraceId()`——契约「视图值随门面 scope 走，跨线程读取需 runOnContext/executeWithContext 承载（其实现须捕获/恢复门面 scope，随本 Phase 落地）」
 
 Exit Criteria:
 
-- [ ] nop-http-api 测试全绿（含既有用例零回归）
-- [ ] `nop-trace` 在 nop-http-api 无残留（grep）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] nop-http-api 测试全绿（含既有用例零回归）
+- [x] `nop-trace` 在 nop-http-api 无残留（grep）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - RPC 边界与 IContext 视图迁移
 
@@ -107,17 +107,17 @@ Targets: `nop-network/nop-rpc-api/`、`nop-network/nop-rpc-core/`、`nop-kernel/
 
 - Item Types: `Fix`
 
-- [ ] `ContextBinder`：入站 `extractFromHeaders`（ApiRequest headers 扁平化 helper），删除 `setTraceId` 复制
-- [ ] `ClientContextRpcServiceInterceptor`：出站 `injectToHeaders`
-- [ ] `IContext.setTraceId` 删除、`getTraceId` 视图化；`BaseContext` 字段删除；`DelegateContext`/`ContextProvider`/`BatchTask` 迁移（编译期暴露全部遗漏点）
-- [ ] 测试：RPC 入站带 `traceparent` → scope 内 `IContext.getTraceId()` 一致；api-core 既有 context 测试零回归（`TestApiCoreSpiSurface` 等如引用 setTraceId 随迁）
+- [x] `ContextBinder`：入站 `extractFromHeaders`（ApiRequest headers 扁平化 helper），删除 `setTraceId` 复制
+- [x] `ClientContextRpcServiceInterceptor`：出站 `injectToHeaders`
+- [x] `IContext.setTraceId` 删除、`getTraceId` 视图化；`BaseContext` 字段删除；`DelegateContext`/`ContextProvider`/`BatchTask` 迁移（编译期暴露全部遗漏点）
+- [x] 测试：RPC 入站带 `traceparent` → scope 内 `IContext.getTraceId()` 一致；api-core 既有 context 测试零回归（`TestApiCoreSpiSurface` 等如引用 setTraceId 随迁）
 
 Exit Criteria:
 
-- [ ] 全仓 `setTraceId(` 引用为 0（grep）；`HEADER_TRACE`/`MDC_NOP_TRACE`/`ApiHeaders.setTrace/getTrace` 零残留
-- [ ] nop-rpc-api/nop-rpc-core/nop-api-core/nop-batch-core/nop-observability/nop-http-api 六模块 nop-ib test 全绿
-- [ ] `CHANGELOG.md` 破坏性变更条目 + docs/docs-en 事实行更新完成
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 全仓 `setTraceId(` 引用为 0（grep）；`HEADER_TRACE`/`MDC_NOP_TRACE`/`ApiHeaders.setTrace/getTrace` 零残留
+- [x] nop-rpc-api/nop-rpc-core/nop-api-core/nop-batch-core/nop-observability/nop-http-api 六模块 nop-ib test 全绿
+- [x] `CHANGELOG.md` 破坏性变更条目 + docs/docs-en 事实行更新完成
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
