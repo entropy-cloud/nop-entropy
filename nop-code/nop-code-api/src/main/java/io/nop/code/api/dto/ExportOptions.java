@@ -8,7 +8,7 @@ import io.nop.api.core.annotations.data.DataBean;
 public class ExportOptions implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    /** 导出集合名；缺省 = 全部 12 个集合 */
+    /** 导出集合名；缺省 = 全部集合（清单见 ai-dev/design/nop-code/index-export-design.md §3.3） */
     private List<String> collections;
     /** true → NDJSON 多文件 artifact；false → 单 JSON 字符串 */
     private boolean split = false;

@@ -52,7 +52,7 @@
 
 ### M5 — nop-code 导出契约硬化
 
-- [ ] WI10 导出契约钉死（owner doc + 版本兼容测试）：以 `ai-dev/design/nop-code/index-export-design.md` 为 owner doc，钉死单 JSON 根、split manifest 与每集合 NDJSON 行格式的 `FORMAT_VERSION` 兼容责任；对账当前实现与设计的漂移（实现为 13 个集合含 resourceDependencies，设计仍写 12 个；设计列出的 exportedAt/projectRoot/stats 根字段实现未输出）；升级规则（加字段兼容、删改语义升版本）由契约测试覆盖。CLI 侧只验证“原样输出”，进程/打包级测试归 WI4（Deliverable: owner doc 更新 + 契约测试；deps: WI0；Item Type: Proof）
+- [x] WI10 导出契约钉死（owner doc + 版本兼容测试）：以 `ai-dev/design/nop-code/index-export-design.md` 为 owner doc，钉死单 JSON 根、split manifest 与每集合 NDJSON 行格式的 `FORMAT_VERSION` 兼容责任；对账当前实现与设计的漂移（实现为 13 个集合含 resourceDependencies，设计仍写 12 个；设计列出的 exportedAt/projectRoot/stats 根字段实现未输出）；升级规则（加字段兼容、删改语义升版本）由契约测试覆盖。CLI 侧只验证“原样输出”，进程/打包级测试归 WI4（Deliverable: owner doc 更新 + 契约测试；deps: WI0；Item Type: Proof）
 - [ ] WI11 资源依赖索引的生产入口（CLI 子命令）：先修订 `ai-dev/design/nop-code/nop-code-cli-design.md` 的全部受影响章节（§一.2 能力来源、§3.3 命令契约表新增独立子命令、§3.4 输出/退出码、§3.5 复用边界、§3.7 测试契约、§3.8 非目标），明确新子命令调用 `IResourceDependencyIndexService`（不是 index 的第五种模式，不违反“四模式恰好一种”规则），设计修订经独立审查落地后才实现；命令是写触发（构建并持久化 `NopResourceDependency` 边），非只读查询；底层索引内容、边类型与图/查询语义不变（owner `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md`，与其 roadmap 协调）（Deliverable: CLI 设计修订（全部受影响章节）+ 子命令实现 + 测试；deps: WI0 + WI2；Item Type: Feature）
 
 ### M6 — 文档与路由收口

@@ -7,11 +7,12 @@ import io.nop.api.core.annotations.data.DataBean;
 public class ExportResultDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    /** 序列化兜底默认值；权威为 ICodeIndexExporter.FORMAT_VERSION，exporter 总会覆盖 */
     private int formatVersion = 1;
     private String indexId;
     /** split=false 时填充：单文件 JSON 字符串 */
     private String singleJson;
-    /** split=true 时填充：相对 artifact 根的目录 */
+    /** split=true 时填充：artifact 目录 <artifactRoot>/<indexId>-<epochMillis> */
     private String artifactDir;
     private ExportStatsDTO stats;
 
