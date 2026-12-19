@@ -57,4 +57,8 @@ public interface NopRecorderConfigs {
     @Description("WS detach 后录制会话的宽限期（毫秒），0 = 关闭宽限（立即中止，维持既有行为）")
     IConfigReference<Long> CFG_DETACH_GRACE_MS = varRef(s_loc,
             "nop.devtools.recorder.detach-grace-ms", Long.class, 15_000L);
+
+    @Description("单会话触达账本条目上限，超限拒绝新键并累计 droppedCount（observability WI3，plan 2636）")
+    IConfigReference<Integer> CFG_TOUCH_LEDGER_MAX_ENTRIES = varRef(s_loc,
+            "nop.devtools.recorder.touch-ledger.max-entries", Integer.class, 10_000);
 }

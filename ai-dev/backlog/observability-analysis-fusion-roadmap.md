@@ -32,7 +32,7 @@ observability-trace-roadmap（15/15 已交付）落地了 APM 级 trace 底座�
 
 ### M2 — 测试期全量触达账本
 
-- [ ] WI3 触达账本采集：扩展 nop-devtools-recorder，录制会话内**绕过采样器**全量记录 biz action / 模型资源触达（不含方法内粒度），落为持久化 union 账本（内存/文件二态，内容寻址可复用 blob 惯例）；生产采样路径不受影响（Owner: 本 roadmap §2；deps: WI2）
+- [x] WI3 触达账本采集：扩展 nop-devtools-recorder，录制会话内**绕过采样器**全量记录 biz action / 模型资源触达（不含方法内粒度），落为持久化 union 账本（内存/文件二态，内容寻址可复用 blob 惯例）；生产采样路径不受影响（Owner: 本 roadmap §2；deps: WI2）
 - [ ] WI4 账本查询面：账本的 GraphQL 查询（touched 集合按 biz/模型维度汇总、按录制会话过滤、union/merge 多会话）（deps: WI3）
 
 ### M3 — 静态↔动态 reconciliation

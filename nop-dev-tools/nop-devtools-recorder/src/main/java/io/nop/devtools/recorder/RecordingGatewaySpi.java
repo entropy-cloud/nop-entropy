@@ -27,6 +27,10 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
     private final RecordingSessionManager sessionManager;
     private final IRecordingBundleExporter exporter;
     private final RecordingBundleAssembler assembler;
+    // observability WI3（Plan 2636）：触达账本挂点（可选装配；未装配时 stop 不产账本
+    // blob，与既有行为兼容）
+    private io.nop.devtools.recorder.ledger.TouchLedgerStore touchLedgerStore;
+    private io.nop.devtools.recorder.ledger.TouchLedgerBlobWriter touchLedgerBlobWriter;
 
     public RecordingGatewaySpi(RecordingSessionManager sessionManager) {
         this(sessionManager, null, null);
@@ -50,6 +54,8 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
     @Override
     public String start(String sessionId, String ownerUserId, Map<String, Object> options) {
         LiveRecordingSession session = sessionManager.create(sessionId, ownerUserId);
+        if (touchLedgerStore != null)
+            touchLedgerStore.registerSession(session.recordingSessionId());
         if (options != null) {
             for (Map.Entry<String, Object> entry : options.entrySet())
                 session.setMetadata(entry.getKey(), entry.getValue());
@@ -82,7 +88,30 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
         result.put("state", session.state().name());
         result.put("currentSeq", session.currentSeq());
         result.put("droppedCount", session.droppedCount());
+        if (touchLedgerStore != null && touchLedgerBlobWriter != null) {
+            // 触达账本持久化：会话 SEALED 时移除内存态并落内容寻址 blob（写失败显式报错）
+            io.nop.devtools.recorder.ledger.TouchLedger ledger =
+                    touchLedgerStore.removeSession(session.recordingSessionId());
+            if (ledger != null) {
+                long captureEnd = System.currentTimeMillis();
+                long captureStart = captureEnd;
+                for (io.nop.devtools.recorder.ledger.TouchLedger.Entry e : ledger.query().values())
+                    captureStart = Math.min(captureStart, e.firstSeen());
+                String ledgerId = touchLedgerBlobWriter.write(ledger, session.recordingSessionId(),
+                        captureStart, captureEnd);
+                result.put("touchLedgerId", ledgerId);
+            }
+        }
         return result;
+    }
+
+    public void setTouchLedgerStore(io.nop.devtools.recorder.ledger.TouchLedgerStore touchLedgerStore) {
+        this.touchLedgerStore = touchLedgerStore;
+    }
+
+    public void setTouchLedgerBlobWriter(
+            io.nop.devtools.recorder.ledger.TouchLedgerBlobWriter touchLedgerBlobWriter) {
+        this.touchLedgerBlobWriter = touchLedgerBlobWriter;
     }
 
     @Override

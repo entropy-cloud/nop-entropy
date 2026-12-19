@@ -34,6 +34,15 @@ public final class RecordingContext {
         this(session, null, null);
     }
 
+    /**
+     * 当前线程的录制上下文（observability-analysis-fusion WI3，Plan 2636）：跨包采集点
+     * （如 ledger 子包）的单一公共访问点，委托包内 {@code RecordingSlots} 属性槽读取。
+     * 无上下文（生产常态）返回 null。
+     */
+    public static RecordingContext current() {
+        return RecordingSlots.currentRecordingContext();
+    }
+
     public RecordingContext(LiveRecordingSession session, String interactionId, String requestId) {
         this.session = session;
         this.interactionId = interactionId;

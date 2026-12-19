@@ -162,6 +162,46 @@ public class DevToolsVfsStore {
         return new MediaRef(mediaId, path, bytes.length);
     }
 
+    /**
+     * 目录参数化的内容寻址写入（observability-analysis-fusion WI3，Plan 2636）：
+     * sha256(content) 为内容 id、同内容去重复用，语义与 {@link #putMedia} 一致但不限定
+     * media 目录、不收 base64。供 touch ledger 落
+     * {@code /nop/devtools/touch-ledger/<ledgerId>.json}（recorder 经既有 compile 依赖调用）。
+     * 已存在同 id 文件时复用不重写。
+     */
+    public MediaRef putContent(String dir, String fileName, byte[] bytes) {
+        String contentId = sha256(bytes);
+        String path = dir + fileName;
+        File target = toFile(path);
+        if (!target.exists()) {
+            try {
+                Files.createDirectories(target.getParentFile().toPath());
+                Files.write(target.toPath(), bytes);
+            } catch (IOException e) {
+                throw new NopException(NopDevToolsErrors.ERR_DEVTOOLS_MEDIA_WRITE_FAILED)
+                        .param("path", path).cause(e);
+            }
+        }
+        return new MediaRef(contentId, path, bytes.length);
+    }
+
+    /**
+     * 按 {@link #putContent} 写入路径反读内容（observability WI3，Plan 2636）；
+     * 不存在返回 {@code null}。
+     */
+    public byte[] getContent(String dir, String fileName) {
+        File target = toFile(dir + fileName);
+        if (target.exists()) {
+            try {
+                return Files.readAllBytes(target.toPath());
+            } catch (IOException e) {
+                throw new NopException(NopDevToolsErrors.ERR_DEVTOOLS_MEDIA_WRITE_FAILED)
+                        .param("path", target.getPath()).cause(e);
+            }
+        }
+        return null;
+    }
+
     /** 按 mediaId 读取媒体字节；不存在返回 {@code null}。 */
     public byte[] getMedia(String mediaId) {
         String base = VFS_MEDIA_DIR + escapeKey(mediaId);

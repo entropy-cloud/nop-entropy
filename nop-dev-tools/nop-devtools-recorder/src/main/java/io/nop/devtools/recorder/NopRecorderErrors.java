@@ -55,4 +55,8 @@ public interface NopRecorderErrors {
     ErrorCode ERR_DEVTOOLS_RECORDER_REPLAY_ENV_MISSING = define(
             "nop.err.devtools.recorder.replay-env-missing",
             "回放环境缺少该协议所需的引擎组件");
+
+    ErrorCode ERR_DEVTOOLS_RECORDER_TOUCH_LEDGER_WRITE_FAIL = define(
+            "nop.err.devtools.recorder.touch-ledger-write-fail",
+            "touch ledger blob write failed");
 }

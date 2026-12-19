@@ -606,6 +606,7 @@ Step 3: 歧义与泛值安全护栏（Anti-Misbinding Guard）
 | `nop.devtools.recorder.disconnect-grace-ms` | `15000` | WS 异常断连后保留活跃录制会话等待重连的宽限时长 |
 | `nop.devtools.recorder.sealed-retention-ms` | `600000`（10 分钟） | 封存后待导出会话的驻留时间，超时自动回收内存 |
 | `nop.devtools.recorder.skip-action-cache` | `true` | 录制请求作用域内在 `CacheActionDecorator` 默认跳过方法级 `@Cache`/xbiz `<cache>` 读缓存以确保读集可观测 |
+| `nop.devtools.recorder.touch-ledger.max-entries` | `10000` | 单会话触达账本条目上限，超限拒绝新键并累计 droppedCount（Plan 2636） |
 
 ### 8.4 故障隔离红线
 
@@ -613,6 +614,16 @@ Step 3: 歧义与泛值安全护栏（Anti-Misbinding Guard）
 - **反过来，业务异常照常透传并如实录制**：业务自身抛出的 `NopException` 必须原样抛给调用方，同时录制为该步骤的期望异常或失败因果节点。
 
 ---
+
+### 8.5 触达账本（observability-analysis-fusion WI3，Plan 2636）
+
+录制会话内**绕过采样器**全量记录 biz action / 模型资源触达的 union 账本（不含方法内粒度）：
+
+- **采集机制**：第二个 `IActionDecoratorCollector`（`TouchLedgerActionDecoratorCollector`）复用 biz-defaults by-type collect 面进入 biz action 装饰链；在 invoke 启动时刻、调用方线程记账（同步与 async action 均确定性落账，触达 ≠ 成功——异常路径同样计入）。模型资源触达经 nop-core `IResourceModelLoadListener` SPI（touch 语义：缓存命中与首次加载同视——模型加载后永久缓存，load-only 会使账本预热后近乎恒空），recorder 侧 `RecordingModelLoadListener` 随首个会话账本创建注册、会话全清后反注册。
+- **门控语义**：生产常态（无录制上下文）一次属性槽查找短路，零分配零记账；数据来源声明为 `full`，区别于经采样器的 trace——「从未触达」类结论只出自本账本（roadmap 语义纪律）。
+- **存储**：内存 `TouchLedgerStore` 按会话路由（有界 `nop.devtools.recorder.touch-ledger.max-entries`，超限如实 droppedCount）；`record.stop`（SEALED）时序列化为 JSON blob（含 kind/touchKey/count/firstSeen/lastSeen/sourceSessions/captureWindow/droppedCount 诚实信封字段），`sha256(content)` 为 ledgerId，经 gateway `DevToolsVfsStore.putContent` 落 `/nop/devtools/touch-ledger/<ledgerId>.json`（同内容去重复用）；`stop` payload 增 `touchLedgerId`。`TouchLedgerBlobWriter.merge(ledgerIds...)` union 合并产出新 blob（保留 per-key 来源会话集，供查询面按会话过滤）。
+- **消费契约（WI4）**：blob JSON 的 `entries[]`（kind/touchKey/count/firstSeen/lastSeen/sourceSessions）即查询面输入；ledgerId 支持跨 blob merge。
+- **边界**：不经 `RecordingHttpServerFilter` 的调用（纯后台任务）不进账本——如实盲区，随 captureWindow 声明，不做全局 thread-local 追踪。
 
 ## 九、拒绝了什么
 

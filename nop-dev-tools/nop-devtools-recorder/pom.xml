@@ -53,7 +53,9 @@
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-biz</artifactId>
-            <scope>test</scope>
+            <!-- observability WI3（Plan 2636）：提升为 compile——TouchLedgerActionDecoratorCollector
+                 实现 nop-biz IActionDecoratorCollector（复用 WI2 by-type collect 面）。
+                 无环：nop-biz 不依赖 recorder/gateway。 -->
         </dependency>
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>

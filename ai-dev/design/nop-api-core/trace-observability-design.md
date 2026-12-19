@@ -150,6 +150,10 @@ nop-observability（已落地，Plan 2620）: OTel 适配
 6. **traceId 双源**：IContext.traceId 改为视图后，存量 `setTraceId` 调用方需迁移（grep 实证清单：BatchTask、ContextProvider、DelegateContext、ContextHttpServerFilter、ContextBinder）——作为 WI3 迁移 checklist；写方法直接删除，调用点编译期即暴露。`BaseContext.traceId` 普通字段废弃后，其序列化/toString 行为变化需随版本说明。
 7. **破坏性变更（有意为之）**：本版本移除 `nop-trace` 请求头/响应头与 `MDC_NOP_TRACE` 键，不做兼容期——旧调用方的 traceId 在升级后不跨进程传递，存量自建日志 pattern 中的 `%X{nop-trace}` 取值为空。调用方全部为平台可控内部系统，随本版本同步升级；发布说明列明此变更及迁移点（HEADER_TRACE/MDC_NOP_TRACE 删除、ApiHeaders.setTrace/getTrace 删除、AuthMDCHelper 改写标准键、RPC 出站 `ClientContextRpcServiceInterceptor` 改注入 traceparent、`DevToolsCorsFilter` 的 CORS allowed/exposed headers 列表移除 `nop-trace`——dev 前端若读取该响应头需同步）。
 
+### 10.1 与触达账本的数据来源区分（observability-analysis-fusion WI3 落地）
+
+本设计的采样 span 体系（门面 → OTel 采样器）与 devtools 触达账本（`nop-devtools-recorder` 的 `TouchLedgerActionDecoratorCollector` + `IResourceModelLoadListener`，见 `fullstack-recording-replay-design.md` §8.5）是两条独立采集通道：账本不经采样链、非 span——「从未触达」类结论只出自账本（`dataSource=full`），采样 trace 不得用于该类结论（未见 ≠ 没发生）。WI2 的 biz action 装饰器层是两者的共享挂接面（span 与账本各自独立产出）。
+
 ## 10. 里程碑映射
 
 | Roadmap WI | 设计章节 |

@@ -50,6 +50,16 @@
         <constructor-arg index="0" ref="nopDevToolsRecordingSessionManager"/>
         <constructor-arg index="1" ref="nopRecordingBundleExporter"/>
         <constructor-arg index="2" ref="nopRecordingBundleAssembler"/>
+        <property name="touchLedgerStore" ref="nopTouchLedgerStore" ioc:lazy-property="true"/>
+        <property name="touchLedgerBlobWriter" ref="nopTouchLedgerBlobWriter" ioc:lazy-property="true"/>
+    </bean>
+
+    <!-- 触达账本 blob 写入器（Plan 2636）：store 惰性解析（runtime 注入优先，缺省
+         VFS 覆盖目录），构造期不触 VFS -->
+    <bean id="nopTouchLedgerBlobWriter" class="io.nop.devtools.recorder.ledger.TouchLedgerBlobWriter">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
     </bean>
 
     <!-- HTTP 入口过滤器：Spring/Quarkus 按类型收集 IHttpServerFilter；order() = NORMAL_PRIORITY - 50 -->
@@ -92,6 +102,31 @@
             <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
         </ioc:condition>
         <constructor-arg index="0" ref="nopDevToolsRecordingSessionManager"/>
+    </bean>
+
+    <!-- observability-analysis-fusion WI3（Plan 2636）：触达账本内存二态核心。
+         collector（TouchLedgerActionDecoratorCollector）经 biz-defaults.beans.xml 两处
+         IActionDecoratorCollector by-type collect 自动进入 biz action 装饰链；
+         invoke-start 记账，仅录制会话内生效，生产常态零分配短路。 -->
+    <bean id="nopTouchLedgerStore" class="io.nop.devtools.recorder.ledger.TouchLedgerStore">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" value="10000"/>
+        <property name="modelLoadListener" ref="nopRecordingModelLoadListener" ioc:lazy-property="true"/>
+    </bean>
+    <bean id="nopRecordingModelLoadListener" class="io.nop.devtools.recorder.ledger.RecordingModelLoadListener">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopTouchLedgerStore"/>
+    </bean>
+    <bean id="nopTouchLedgerActionDecoratorCollector"
+          class="io.nop.devtools.recorder.ledger.TouchLedgerActionDecoratorCollector">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopTouchLedgerStore"/>
     </bean>
 
     <!-- SQL 轨迹装饰链（plan 2598 Phase 1 接线）：覆盖 dao-defaults 的 nopDaoMetricsChain，

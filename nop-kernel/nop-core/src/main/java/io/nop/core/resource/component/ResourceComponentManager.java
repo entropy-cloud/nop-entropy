@@ -47,6 +47,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -78,6 +79,16 @@ public class ResourceComponentManager implements IResourceComponentManager, ICon
         return _instance;
     }
 
+    /**
+     * 具体管理器形态（observability WI3，Plan 2636）：模型触达监听器注册面在具体类上，
+     * 供 devtools 侧注册/反注册。全局实例非本类实现时显式失败（不静默）。
+     */
+    public static ResourceComponentManager instanceAsManager() {
+        if (!(_instance instanceof ResourceComponentManager))
+            throw new UnsupportedOperationException("model load listener requires ResourceComponentManager instance");
+        return (ResourceComponentManager) _instance;
+    }
+
     public static void registerInstance(IResourceComponentManager instance) {
         _instance = instance;
     }
@@ -95,6 +106,19 @@ public class ResourceComponentManager implements IResourceComponentManager, ICon
     private IResourceChangeChecker changeChecker = DefaultResourceChangeChecker.INSTANCE;
 
     private boolean registerCache;
+
+    // observability WI3（Plan 2636）：模型触达监听器（touch 语义——命中与加载同视）。
+    // 列表空时通知路径零开销（生产常态）；JDK-only SPI，无模块依赖。
+    private final CopyOnWriteArrayList<IResourceModelLoadListener> modelLoadListeners = new CopyOnWriteArrayList<>();
+
+    public void addModelLoadListener(IResourceModelLoadListener listener) {
+        Guard.notNull(listener, "listener");
+        modelLoadListeners.add(listener);
+    }
+
+    public void removeModelLoadListener(IResourceModelLoadListener listener) {
+        modelLoadListeners.remove(listener);
+    }
 
     public ResourceComponentManager(boolean registerCache) {
         this.registerCache = registerCache;
@@ -406,6 +430,16 @@ public class ResourceComponentManager implements IResourceComponentManager, ICon
         if (usedTime > threshold)
             LOG.warn("nop.core.component.load-slow:resource={},usedTime={},threshold={}",
                     resourcePath, usedTime, threshold);
+        if (!modelLoadListeners.isEmpty()) {
+            for (IResourceModelLoadListener listener : modelLoadListeners) {
+                try {
+                    listener.onModelLoaded(resourcePath, usedTime);
+                } catch (Throwable e) {
+                    // 监听器故障不中断模型加载（隔离 + WARN 显式记录，不静默吞）
+                    LOG.warn("nop.core.component.load-listener-fail:resource={}", resourcePath, e);
+                }
+            }
+        }
     }
 
     private IComponentTransformer<Object, Object> getTransformer(String modelType, String transform) {
