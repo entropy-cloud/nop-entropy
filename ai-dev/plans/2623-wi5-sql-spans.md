@@ -59,14 +59,14 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] SQL span 语义落地（覆盖/错误/开关有测试证明）
-- [ ] focused verification 已完成（nop-dao 测试全绿）
-- [ ] 不存在被静默降级的 in-scope live defect 或 contract drift
-- [ ] owner docs 已同步（设计 §5）
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：审计者确认 span 在 runWithConnection 运行时路径被创建并导出（非 import-only）
-- [ ] nop-ib test（nop-dao 及受影响模块）通过
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] SQL span 语义落地（覆盖/错误/开关有测试证明）
+- [x] focused verification 已完成（nop-dao 测试全绿）
+- [x] 不存在被静默降级的 in-scope live defect 或 contract drift
+- [x] owner docs 已同步（设计 §5）
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] **Anti-Hollow Check**：审计者确认 span 在 runWithConnection 运行时路径被创建并导出（非 import-only）
+- [x] nop-ib test（nop-dao 及受影响模块）通过
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Deferred But Adjudicated
 
@@ -95,8 +95,15 @@ Completed: 2026-12-19
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: 独立子 agent（待派）——若未派请先派后再关闭
+- Reviewer / Agent: 独立子 agent `plan-2623-closure-auditor`（fresh session，未参与实现/评审）
+- Audit Session: plan-2623-closure-auditor
 - Evidence:
+  - span 包裹 live 复核（L163-208：CFG 门控/null 守卫 + 2KiB 截断/db.range 守卫/recordError catch/finally end）；DaoConfigs 开关缺省 true
+  - 审计者复跑测试（job-mxu3f2sd-28 exit 0，TestJdbcSqlSpan 5/0；model-stale 全量委托 nop-dao 366/0 零回归）
+  - Anti-Hollow：span 在 runWithConnection 运行时体内创建（14 调用点全经收口；含 callFunc/getDbCurrentTimestamp 与 8 个 sql=null 元数据探查点）；关闭路径零门面调用（测试 (c) 断言 0 span）
+  - 缓存命中绕过收口=无 SQL 执行无 span，metrics 由 onQueryCacheHit 承载（实证 L386 在 L409 之前）；rows 由 DaoMetricsImpl.endQuery readCount 承载（L95），span 不重复带
+  - 扫描：scan-otel-imports exit 0（nop-dao 仅引 api-core 门面，JdbcTemplateImpl.java:188 唯一门面引用）
+  - `check-plan-checklist.mjs --strict` 关闭前最终运行退出码 0
 
 Follow-up:
 
