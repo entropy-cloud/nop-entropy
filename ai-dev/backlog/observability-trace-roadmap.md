@@ -49,7 +49,7 @@
 ### M3 — 日志与 trace 关联
 
 - [x] WI7 默认日志模板：nop-log 提供默认 logback/log4j2 配置模板，pattern 含 `%X{traceId}`/`%X{spanId}`（micrometer-tracing 标准 MDC 键）及 tenant/user，应用未自定义时自动生效（Plan: `ai-dev/plans/2625-wi7-default-log-templates.md`；deps: WI3；log4j2 运行时端到端验证裁定 watch-only——仓内无 log4j2 应用测试台）
-- [ ] WI8 结构化日志补 traceId 字段：`nop.jdbc.run`、`nop.graphql.end-graphql-request`、RPC 拦截器日志增加 traceId/spanId 键值（deps: WI3）
+- [x] WI8 结构化日志补 traceId 字段：`nop.jdbc.run`、`nop.graphql.end-graphql-request`、RPC 拦截器日志增加 traceId/spanId 键值（Plan: `ai-dev/plans/2626-wi8-structured-log-fields.md`；deps: WI3；TraceFacade.currentSpanId additive API；GraphQL 点无运行断言基建如实声明；**顺带修复 WI4 graphql span tenantId 引用不存在的 getTenantId 导致的 graphql-core 编译红**）
 - [ ] WI9 moduleId 入 MDC：核心 biz/orm 组件在日志点携带所属模块（deps: WI7）
 
 ### M4 — 错误编号体系增强
