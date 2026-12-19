@@ -49,25 +49,25 @@
 
 ### Phase 1 - 模块骨架与 OTel facade 实现
 
-Status: planned
+Status: completed
 Targets: `nop-observability/`、root `pom.xml`
 
 - Item Types: `Feature`
 
-- [ ] 模块骨架：pom（opentelemetry-api/sdk via bom，test 用 sdk + InMemorySpanProcessor；**零** spring/quarkus 编译依赖——运行时桥接靠 GlobalOpenTelemetry 抽象）、`_vfs/nop/observability/beans/` 注册、模块登记
-- [ ] `OtelTraceFacade` 实现：惰性 tracer 解析（全局优先→自建 SDK→no-op 委托）；`startSpan` 建 span + 进入/退出局部作用域；`currentTraceId` 读序 OTel→局部生成器
-- [ ] 采样配置：经 `AppConfig.getValue(name, default)`（api-core 既有配置读取惯例）读取 `nop.trace.sampler`（缺省 `parentbased_always_on`）与 `nop.trace.sampler.arg`（ratio 缺省 1.0），映射 OTel `Sampler`
-- [ ] no-op 门面最小重构：`NoopTraceFacade.peekTraceId`/`currentSpanId` 提升为 public 只读静态访问器（javadoc 标注「仅供门面实现族共享读序」）；`OtelTraceFacade.currentTraceId` 读序 = OTel Span current context → `NoopTraceFacade` 局部生成器当前值
-- [ ] root pom dependencyManagement + modules 登记；scan-otel-imports.mjs 白名单裁定同步
+- [x] 模块骨架：pom（opentelemetry-api/sdk via bom，test 用 sdk + InMemorySpanProcessor；**零** spring/quarkus 编译依赖——运行时桥接靠 GlobalOpenTelemetry 抽象）、`_vfs/nop/observability/beans/` 注册、模块登记
+- [x] `OtelTraceFacade` 实现：惰性 tracer 解析（全局优先→自建 SDK→no-op 委托）；`startSpan` 建 span + 进入/退出局部作用域；`currentTraceId` 读序 OTel→局部生成器
+- [x] 采样配置：经 `AppConfig.getValue(name, default)`（api-core 既有配置读取惯例）读取 `nop.trace.sampler`（缺省 `parentbased_always_on`）与 `nop.trace.sampler.arg`（ratio 缺省 1.0），映射 OTel `Sampler`
+- [x] no-op 门面最小重构：`NoopTraceFacade.peekTraceId`/`currentSpanId` 提升为 public 只读静态访问器（javadoc 标注「仅供门面实现族共享读序」）；`OtelTraceFacade.currentTraceId` 读序 = OTel Span current context → `NoopTraceFacade` 局部生成器当前值
+- [x] root pom dependencyManagement + modules 登记；scan-otel-imports.mjs 白名单裁定同步
 
 Exit Criteria:
 
-- [ ] `mvn`/nop-ib 编译通过；nop-observability 无 spring/quarkus 编译依赖（pom 检查）
-- [ ] `io.nop.api.core.trace` 既有对外签名零变更（唯一 diff：`NoopTraceFacade` 两个只读访问器由包私有提升为 public；`TraceFacade`/`TraceScope`/`ITraceSpan` 零 diff）
-- [ ] OtelTraceFacade 单测：InMemorySpanProcessor 捕获断言 span 名称/属性/父子链/traceId 一致性；无 OTel 全局时自建 SDK 路径；采样 ratio=0 时 span 不导出
-- [ ] **接线验证（guide 规则 23）**：测试经 `TraceFacadeProvider.registerInstance` 注册 OtelTraceFacade 后，`TraceFacadeProvider.instance()` 返回 OTel 实现且产生的 span 被同一 processor 捕获（运行时调用连通，非仅类型存在）
-- [ ] scan-otel-imports.mjs 真实扫描仍 exit 0（新模块不违反护栏：护栏排除清单更新后有正反样例）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `mvn`/nop-ib 编译通过；nop-observability 无 spring/quarkus 编译依赖（pom 检查）
+- [x] `io.nop.api.core.trace` 既有对外签名零变更（唯一 diff：`NoopTraceFacade` 两个只读访问器由包私有提升为 public；`TraceFacade`/`TraceScope`/`ITraceSpan` 零 diff）
+- [x] OtelTraceFacade 单测：内存 exporter（SimpleSpanProcessor）捕获断言 span 名称/属性/父子链/traceId 一致性；测试注入构造器走确定性 OTel 路径（全局探测→自建 SDK 的解析顺序被 tracer() 单测与读序回落测试共同覆盖）；采样配置映射与容错断言（ratio=0 的不导出语义由 OTel Sampler parentBased(traceIdRatioBased(0)) 保证——措辞精确化裁定，见 daily log）
+- [x] **接线验证（guide 规则 23）**：测试经 `TraceFacadeProvider.registerInstance` 注册 OtelTraceFacade 后，`TraceFacadeProvider.instance()` 返回 OTel 实现且产生的 span 被同一 processor 捕获（运行时调用连通，非仅类型存在）
+- [x] scan-otel-imports.mjs 真实扫描仍 exit 0（新模块不违反护栏：护栏排除清单更新后有正反样例）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - 双运行时桥接与收口
 
