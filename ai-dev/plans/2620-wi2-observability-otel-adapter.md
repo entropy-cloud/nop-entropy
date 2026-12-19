@@ -1,0 +1,134 @@
+# 2620 WI2 nop-observability 模块（OTel 适配 + 双运行时桥接）
+
+> Plan Status: active
+> Last Reviewed: 2026-12-19
+> Source: `ai-dev/backlog/observability-trace-roadmap.md` WI2（M1）；`ai-dev/design/nop-api-core/trace-observability-design.md` §3.1/§3.2/§3.3
+
+## Purpose
+
+新增顶层运行时模块 `nop-observability`，提供 Plan 2616 门面（`io.nop.api.core.trace.TraceFacade`）的 OTel-backed 实现：Quarkus 运行时让位给 quarkus-opentelemetry 的全局 OTel，Spring 运行时经 micrometer-tracing-bridge-otel 落到同一 OTel API；采样可配（默认 parent-based always_on）。未注册本模块时门面保持 no-op（Plan 2616 行为不变）。
+
+## Current Baseline
+
+- 门面已落地（Plan 2616，commit 2364df4aa7）：`io.nop.api.core.trace` + `TraceFacadeProvider`（registerInstance 两段式契约）+ no-op 默认实现；全仓零 `io.opentelemetry` import；`ai-dev/tools/scan-otel-imports.mjs` 门禁护栏含 nop-api-core（nop-observability 为新模块，不在护栏清单——**护栏清单需同步裁定**，OTel import 只允许出现在 nop-observability 与各 starter）。
+- micrometer-core 已在依赖树：`nop-kernel/nop-commons/pom.xml`（micrometer-core + micrometer-registry-prometheus）。
+- Quarkus platform 4.0.0.Beta1（root pom L82）；`nop-quarkus-core-starter`/`nop-quarkus-web-starter` 等存在；全仓无 quarkus-opentelemetry 引用。
+- Spring 侧模块族：`nop-spring-core-starter` 等（nop-spring-web-starter 为 web 面）。
+- 全仓无 `nop-observability` 模块。
+- **OTel 版本矩阵已可判定**：本地 `~/.m2` 的 quarkus-bom 4.0.0.Beta1 pom 已管理 opentelemetry（opentelemetry-api 1.63.0，且管理 quarkus-opentelemetry）——root pom **不新增** opentelemetry-bom pin，版本统一随 Quarkus platform 传递解析；Spring 侧 micrometer-tracing-bridge-otel 的 otel 传递版本需与 1.63.x 相容，落地时以实际解析版本核对并记录 daily log。
+
+## Goals
+
+- `nop-observability` 模块：`TraceFacade` 的 OTel 实现类 + 模块 `_vfs` beans 注册 + `TraceFacadeProvider.registerInstance` 接线（IoC 容器启动时注册，先于业务埋点消费）。
+- tracer 解析顺序（惰性）：`GlobalOpenTelemetry.get()` 已被运行时（quarkus-opentelemetry / bridge-otel）初始化 → 复用；否则模块自行初始化最小 SdkOpenTelemetry（无 exporter，仅采样 + 内存 processor 供测试与 WI13 缓冲挂点）；均不可用 → 委托 no-op 门面（退化路径不低于 Plan 2616 行为）。
+- 采样可配：`nop.trace.sampler`（`parentbased_always_on` 缺省 | `parentbased_traceidratio`）+ `nop.trace.sampler.arg`（ratio，缺省 1.0）。
+- Spring starter 桥接：`nop-spring-core-starter` 增加 `micrometer-tracing` + `micrometer-tracing-bridge-otel` 可选依赖面与自动装配说明；Quarkus 侧在 `nop-quarkus-core-starter` 增 `quarkus-opentelemetry` 依赖面。
+- traceId 读取顺序贯通：OTel Context 有效值优先，无活动 span 时回落到门面局部生成器当前值（与 no-op 后备同源，读序由共享局部状态组件承载）。
+
+## Non-Goals
+
+- 不做传播协议（traceparent/baggage、IContext 视图、MDC 键——WI3）。
+- 不做任何边界埋点（WI4–6）、OTLP exporter（WI15）、DevTrace 查询面（WI13）。
+- 不改 no-op 门面行为契约与既有公共接口语义；唯一允许的新增公共面：为跨包共享读序把 `NoopTraceFacade` 的只读访问器由包私有提升为 public（见 Phase 1 item 4），no-op 行为零变化。
+
+## Scope
+
+### In Scope
+
+- 新模块 `nop-observability`（pom、beans、OTel facade 实现、局部状态共享组件、单测）。
+- root pom：opentelemetry-bom dependencyManagement + nop-observability module 注册。
+- `nop-spring-core-starter` / `nop-quarkus-core-starter`：依赖面与装配说明（可选依赖，缺省不激活）。
+- `scan-otel-imports.mjs` 护栏清单裁定更新（nop-observability 加入白名单侧说明）。
+- owner docs：设计 §3.2/§3.3 按落地收敛；`docs-for-ai/` 相关模块文档（新模块最小 README 级说明按 docs 体系裁定）。
+
+### Out Of Scope
+
+- WI3/WI4+；nop-devtools-recorder 改造（设计 §5 尾段归后续 WI）。
+
+## Execution Plan
+
+### Phase 1 - 模块骨架与 OTel facade 实现
+
+Status: planned
+Targets: `nop-observability/`、root `pom.xml`
+
+- Item Types: `Feature`
+
+- [ ] 模块骨架：pom（opentelemetry-api/sdk via bom，test 用 sdk + InMemorySpanProcessor；**零** spring/quarkus 编译依赖——运行时桥接靠 GlobalOpenTelemetry 抽象）、`_vfs/nop/observability/beans/` 注册、模块登记
+- [ ] `OtelTraceFacade` 实现：惰性 tracer 解析（全局优先→自建 SDK→no-op 委托）；`startSpan` 建 span + 进入/退出局部作用域；`currentTraceId` 读序 OTel→局部生成器
+- [ ] 采样配置：经 `AppConfig.getValue(name, default)`（api-core 既有配置读取惯例）读取 `nop.trace.sampler`（缺省 `parentbased_always_on`）与 `nop.trace.sampler.arg`（ratio 缺省 1.0），映射 OTel `Sampler`
+- [ ] no-op 门面最小重构：`NoopTraceFacade.peekTraceId`/`currentSpanId` 提升为 public 只读静态访问器（javadoc 标注「仅供门面实现族共享读序」）；`OtelTraceFacade.currentTraceId` 读序 = OTel Span current context → `NoopTraceFacade` 局部生成器当前值
+- [ ] root pom dependencyManagement + modules 登记；scan-otel-imports.mjs 白名单裁定同步
+
+Exit Criteria:
+
+- [ ] `mvn`/nop-ib 编译通过；nop-observability 无 spring/quarkus 编译依赖（pom 检查）
+- [ ] `io.nop.api.core.trace` 既有对外签名零变更（唯一 diff：`NoopTraceFacade` 两个只读访问器由包私有提升为 public；`TraceFacade`/`TraceScope`/`ITraceSpan` 零 diff）
+- [ ] OtelTraceFacade 单测：InMemorySpanProcessor 捕获断言 span 名称/属性/父子链/traceId 一致性；无 OTel 全局时自建 SDK 路径；采样 ratio=0 时 span 不导出
+- [ ] **接线验证（guide 规则 23）**：测试经 `TraceFacadeProvider.registerInstance` 注册 OtelTraceFacade 后，`TraceFacadeProvider.instance()` 返回 OTel 实现且产生的 span 被同一 processor 捕获（运行时调用连通，非仅类型存在）
+- [ ] scan-otel-imports.mjs 真实扫描仍 exit 0（新模块不违反护栏：护栏排除清单更新后有正反样例）
+- [ ] `ai-dev/logs/` 对应日期条目已更新
+
+### Phase 2 - 双运行时桥接与收口
+
+Status: planned
+Targets: `nop-spring-core-starter/`、`nop-quarkus/nop-quarkus-core-starter/`、owner docs
+
+- Item Types: `Feature`、`Decision`
+
+- [ ] nop-spring-core-starter：micrometer-tracing + micrometer-tracing-bridge-otel optional 依赖 + 装配说明（Spring Boot 3 自动配 OTel → GlobalOpenTelemetry → 门面惰性复用）
+- [ ] nop-quarkus-core-starter：quarkus-opentelemetry optional 依赖 + application.properties 采样配置样例
+- [ ] 双运行时验证矩阵（设计 §9.1）：Quarkus 侧在既有 `nop-demo/nop-quarkus-demo` 加扩展开关启动测试，验证 GlobalOpenTelemetry 被扩展初始化后 OtelTraceFacade 复用之；Spring 侧在 `nop-spring/nop-spring-core-starter` **新建**最小上下文启动测试（该模块现无上下文测试可扩展），bridge-otel 在 classpath 时 GlobalOpenTelemetry 就绪
+- [ ] owner docs 收敛：设计 §3.2/§3.3 最终态；docs-for-ai 路由（增量构建 INDEX/模块文档按体系裁定）
+- [ ] focused verification：全部受影响模块 nop-ib test 绿 + scan-otel-imports 正反样例
+
+Exit Criteria:
+
+- [ ] 双运行时桥接测试各至少 1 条，从「运行时初始化」到「门面 span 进入 processor/可读 traceId」端到端连通（guide 规则 22）
+- [ ] 不激活 starter 时行为与 Plan 2616 基线完全一致（回归：no-op 模块测试全绿）
+- [ ] owner docs 与 live 一致；`check-doc-links.mjs --strict` 本计划新增引用 0 错误
+- [ ] `ai-dev/logs/` 对应日期条目已更新
+
+## Closure Gates
+
+- [ ] 门面 OTel 语义落地（不只是类存在：span 创建/采样/读序有测试证明，双运行时至少各一条端到端）
+- [ ] focused verification 已完成（新模块 + 受影响 starter 模块测试 + 护栏正反样例）
+- [ ] 不存在被静默降级的 in-scope live defect 或 contract drift
+- [ ] 受影响 owner docs 已同步（设计 §3.2/3.3 + docs-for-ai 路由 + 护栏脚本说明）
+- [ ] 独立子 agent closure-audit 已完成并记录证据
+- [ ] **Anti-Hollow Check**：审计者确认 OtelTraceFacade 被 TraceFacadeProvider 运行时消费（测试接线断言），非 import-only
+- [ ] nop-ib test（nop-observability + 受影响模块）通过
+- [ ] `ai-dev/logs/` 对应日期条目已更新
+
+## Deferred But Adjudicated
+
+### OTLP exporter / 外部 APM 对接
+
+- Classification: `moved to explicit successor ownership`
+- Successor Required: `yes`
+- Successor Path: WI15（roadmap M5，可选开关化）——本模块 SDK 初始化预留 BatchProcessor 挂点但不接 exporter。
+
+### Spring/Quarkus starter 之外运行时（Vert.x 裸用等）
+
+- Classification: `watch-only residual`
+- Why Not Blocking Closure: roadmap WI2 只点名 Quarkus/Spring 双运行时；其他容器经自建 SDK 路径天然可用（无自动埋点差异面）。
+- Successor Required: `no`
+- Successor Path: 无
+
+## Non-Blocking Follow-ups
+
+- WI3（传播协议）、WI4（边界埋点）为 roadmap 后续工作项。
+
+## Closure
+
+Status Note: <<完成时填写>>
+Completed:
+
+Closure Audit Evidence:
+
+- Reviewer / Agent:
+- Evidence:
+
+Follow-up:
+
+- <<

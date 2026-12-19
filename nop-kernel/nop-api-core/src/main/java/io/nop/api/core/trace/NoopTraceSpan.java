@@ -30,7 +30,7 @@ public final class NoopTraceSpan implements ITraceSpan {
 
     @Override
     public String getSpanId() {
-        return NoopTraceFacade.currentSpanId();
+        return NoopTraceFacade.peekSpanId();
     }
 
     @Override

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns="http://www.springframework.org/schema/beans" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+        http://www.springframework.org/schema/beans/spring-beans-2.5.xsd">
+
+    <!-- observability WI2（Plan 2620）：容器启动时把 OTel 门面实现注册到 TraceFacadeProvider -->
+    <bean id="nopObservabilityTraceFacadeRegistrar"
+          class="io.nop.observability.trace.OtelTraceFacadeRegistrar"
+          init-method="init" destroy-method="destroy"/>
+</beans>

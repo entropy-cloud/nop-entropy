@@ -1,0 +1,157 @@
+/*
+ * Copyright (c) 2017-2026 Nop Platform. All rights reserved.
+ */
+package io.nop.observability.trace;
+
+import io.nop.api.core.trace.ITraceSpan;
+import io.nop.api.core.trace.NoopTraceFacade;
+import io.nop.api.core.trace.TraceFacadeProvider;
+import io.nop.api.core.trace.TraceScope;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.common.CompletableResultCode;
+import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import static io.opentelemetry.api.common.AttributeKey.stringKey;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * 接线验证（guide 规则 23）+ span 语义验证：OtelTraceFacade 注册到 TraceFacadeProvider 后，
+ * 门面消费点产生的 span 被同一内存 exporter 捕获（运行时调用连通，非仅类型存在）。
+ */
+public class TestOtelTraceFacade {
+
+    /** 内存采集 exporter：捕获已结束 span，供断言。 */
+    static final class InMemoryExporter implements SpanExporter {
+        final List<SpanData> spans = Collections.synchronizedList(new ArrayList<>());
+
+        @Override
+        public CompletableResultCode export(Collection<SpanData> batch) {
+            spans.addAll(batch);
+            return CompletableResultCode.ofSuccess();
+        }
+
+        @Override
+        public CompletableResultCode flush() {
+            return CompletableResultCode.ofSuccess();
+        }
+
+        @Override
+        public CompletableResultCode shutdown() {
+            return CompletableResultCode.ofSuccess();
+        }
+    }
+
+    /** 构造注入确定性 OTel 实例的 facade（同包测试注入，见 OtelTraceFacade 测试构造器）。 */
+    private OtelTraceFacade newFacade(InMemoryExporter exporter) {
+        SdkTracerProvider provider = SdkTracerProvider.builder()
+                .addSpanProcessor(SimpleSpanProcessor.create(exporter))
+                .build();
+        OpenTelemetrySdk sdk = OpenTelemetrySdk.builder().setTracerProvider(provider).build();
+        return new OtelTraceFacade(sdk);
+    }
+
+    @AfterEach
+    void resetProvider() {
+        TraceFacadeProvider.registerInstance(null);
+    }
+
+    /**
+     * 接线验证（规则 23）：注册 OTel facade 后，经 TraceFacadeProvider.instance() 消费点
+     * 开启的 span 被同一内存 exporter 捕获——运行时调用连通，非仅类型存在。
+     */
+    @Test
+    public void testWiringThroughProviderCapturesSpans() {
+        InMemoryExporter exporter = new InMemoryExporter();
+        OtelTraceFacade facade = newFacade(exporter);
+        TraceFacadeProvider.registerInstance(null);
+        TraceFacadeProvider.registerInstance(facade);
+        assertSame(facade, TraceFacadeProvider.instance());
+
+        try (TraceScope scope = TraceFacadeProvider.instance().startSpan("wired-op", Map.of("tenantId", "t1"))) {
+            assertEquals(32, scope.getTraceId().length());
+            assertEquals(scope.getTraceId(), TraceFacadeProvider.instance().currentTraceId());
+            ITraceSpan span = scope.getSpan();
+            assertEquals("wired-op", span.getName());
+            assertEquals("t1", span.getAttributes().get("tenantId"));
+        }
+        assertEquals(1, exporter.spans.size());
+        SpanData data = exporter.spans.get(0);
+        assertEquals("wired-op", data.getName());
+        assertEquals("t1", data.getAttributes().get(stringKey("tenantId")));
+    }
+
+    /**
+     * 父子链：嵌套 startSpan 的两个 span 共享 traceId、spanId 不同（W3C 语义经 OTel 保证）。
+     */
+    @Test
+    public void testParentChildLinking() {
+        InMemoryExporter exporter = new InMemoryExporter();
+        OtelTraceFacade facade = newFacade(exporter);
+        try (TraceScope outer = facade.startSpan("outer");
+             TraceScope inner = facade.startSpan("inner")) {
+            assertEquals(outer.getTraceId(), inner.getTraceId());
+            assertNotEquals(outer.getSpan().getSpanId(), inner.getSpan().getSpanId());
+        }
+        assertEquals(2, exporter.spans.size());
+        // SimpleSpanProcessor 立即导出：inner（后开先关）先导出
+        SpanData child = exporter.spans.get(0);
+        SpanData parent = exporter.spans.get(1);
+        assertEquals(parent.getSpanId(), child.getParentSpanId());
+        assertEquals(parent.getTraceId(), child.getTraceId());
+    }
+
+    /**
+     * error 标注：recordError 后导出的 span 状态为 ERROR。
+     */
+    @Test
+    public void testRecordErrorMarksSpanError() {
+        InMemoryExporter exporter = new InMemoryExporter();
+        OtelTraceFacade facade = newFacade(exporter);
+        try (TraceScope scope = facade.startSpan("err-op")) {
+            scope.getSpan().recordError(new IllegalStateException("boom"));
+        }
+        assertEquals(1, exporter.spans.size());
+        assertEquals(StatusCode.ERROR, exporter.spans.get(0).getStatus().getStatusCode());
+    }
+
+    /**
+     * 采样配置映射：ratio 解析容错与 sampler 构造。
+     */
+    @Test
+    public void testSamplerConfigMapping() {
+        assertEquals(0.0, OtelTraceFacade.parseRatio("0"), 1e-9);
+        assertEquals(1.0, OtelTraceFacade.parseRatio("1"), 1e-9);
+        assertEquals(1.0, OtelTraceFacade.parseRatio("bogus"), 1e-9);
+        assertTrue(OtelTraceFacade.buildSampler() != null);
+    }
+
+    /**
+     * 读序回落：OTel 无活动 span 时 currentTraceId 读到门面局部生成器当前值（设计 §3.2 读序）。
+     */
+    @Test
+    public void testReadOrderFallsBackToLocalGenerator() {
+        OtelTraceFacade facade = newFacade(new InMemoryExporter());
+        assertNull(facade.currentTraceId());
+        try (TraceScope ignored = NoopTraceFacade.INSTANCE.startSpan("local")) {
+            assertEquals(NoopTraceFacade.peekTraceId(), facade.currentTraceId());
+        }
+        assertNull(facade.currentTraceId());
+    }
+}

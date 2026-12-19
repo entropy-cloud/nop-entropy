@@ -37,12 +37,19 @@ public final class NoopTraceFacade implements TraceFacade {
         return peekTraceId();
     }
 
-    static String peekTraceId() {
+    /**
+     * 只读访问当前线程局部 traceId（无则 null）。public 仅为门面实现族（如 nop-observability 的
+     * OTel 实现）共享「OTel 值 → 局部生成器值」读序的后备分支，非一般用途 API。
+     */
+    public static String peekTraceId() {
         LocalState cur = STATE.get();
         return cur == null ? null : cur.traceId();
     }
 
-    static String currentSpanId() {
+    /**
+     * 只读访问当前线程局部 spanId（无则 null）。共享读序用途同 {@link #peekTraceId()}。
+     */
+    public static String peekSpanId() {
         LocalState cur = STATE.get();
         return cur == null ? null : cur.spanId();
     }

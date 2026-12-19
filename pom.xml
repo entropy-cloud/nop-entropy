@@ -526,6 +526,7 @@
 
     <modules>
         <module>nop-kernel</module>
+        <module>nop-observability</module>
         <module>nop-bom</module>
         <module>nop-tcc</module>
         <module>nop-cluster</module>

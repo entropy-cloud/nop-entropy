@@ -9,6 +9,9 @@
  *
  * Guarded modules (design §3.2 / roadmap "零依赖原则"):
  *   nop-core, nop-xlang, nop-orm, nop-biz, nop-graphql, nop-api-core
+ * OTel allow-zone (NOT guarded): nop-observability (the adapter module) and the
+ * runtime starters (nop-spring-*-starter / nop-quarkus-*-starter) that wire the
+ * OTel runtime — WI2/Plan 2620 adjudication.
  *
  * Usage:
  *   node ai-dev/tools/scan-otel-imports.mjs             # exit 0 = clean, 1 = violations
