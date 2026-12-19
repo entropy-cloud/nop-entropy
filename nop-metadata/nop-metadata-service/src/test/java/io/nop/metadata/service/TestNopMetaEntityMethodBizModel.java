@@ -297,8 +297,9 @@ public class TestNopMetaEntityMethodBizModel extends JunitBaseTestCase {
         GraphQLResponseBean dup = executeWithVars("mutation($data:Map) { NopMetaMethodArg__save(data:$data) "
                 + "{ argId } }", Map.of("data", argB));
         // argName 方法内唯一由 DB UK_NOP_META_METHOD_ARG_NAME 承载（无 NULL-distinct 豁免面，
-        // P2-28 先例：守卫不接管 UK 已覆盖面），平台转译为 entity-already-exists
-        assertEquals("nop.err.biz.entity-already-exists", firstErrorCode(dup),
+        // P2-28 先例：守卫不接管 UK 已覆盖面），平台转译为 entity-with-same-key-already-exists
+        //（WI10 Plan 2617：该错误原与 entity-already-exists 共享码字符串，已拆分独立码）
+        assertEquals("nop.err.biz.entity-with-same-key-already-exists", firstErrorCode(dup),
                 "duplicate argName must be rejected by DB UK");
         assertNull(daoProvider.daoFor(NopMetaMethodArg.class).getEntityById("arg-m1-10b"),
                 "rejected duplicate arg must not persist");

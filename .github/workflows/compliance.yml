@@ -114,6 +114,33 @@ jobs:
   #   runtime-package-acyclicity: WI6 four-package cycles stay broken
   #   connector-test-fan-in:      WI5 disposition (b) — every connector test dep
   #                               keeps a live consumer; unregistered deps fail
+  duplicate-error-codes:
+    name: Duplicate errorCode gate (observability WI10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # observability-trace-roadmap WI10 (plan 2617): positive control first so a
+      # scanner that silently stopped detecting fails instead of passing vacuously.
+      - name: Fixture self-test (must go red)
+        run: |
+          cat > _tmp/dup-gate-fixture.java <<'FIX'
+          package demo;
+          import io.nop.api.core.exceptions.ErrorCode;
+          import static io.nop.api.core.exceptions.ErrorCode.define;
+          public interface DupGateFixtureErrors {
+              ErrorCode ERR_A = define("nop.err.demo.same", "first");
+              ErrorCode ERR_B = define("nop.err.demo.same",
+                      "second");
+          }
+          FIX
+          node ai-dev/tools/check-duplicate-error-codes.mjs --fixture _tmp/dup-gate-fixture.java
+      - name: Duplicate errorCode scan (exit 0 required)
+        run: node ai-dev/tools/check-duplicate-error-codes.mjs
+
   nop-stream-structure:
     name: nop-stream structure gates (core→runtime dep / package cycles / connector fan-in)
     runs-on: ubuntu-latest

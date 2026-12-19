@@ -53,6 +53,8 @@ nop-ai-agent 是 actor runtime。Actor 内部故障应让 actor 失败，由 sup
 
 ## 模式一：ErrorCode（框架/公共 API）
 
+> **构建期重复码门禁**：全平台错误码 ID 唯一性由 CI 门禁保证（compliance.yml 的 `duplicate-error-codes` job，扫描全部 `*Errors.java` 与 `app.errors.yaml` 映射）。新增错误码若与他人冲突，合入前即失败；脚本位于 AI 开发记录区工具集（按边界规则此处不直接链接）。码 ID 命名空间跨模块共享为有意设计（见下方 ID 命名空间条目），门禁只查重复、不查前缀归属。
+
 ### 默认规则
 
 1. 统一定义 `ErrorCode`，不要随手抛 `RuntimeException`。

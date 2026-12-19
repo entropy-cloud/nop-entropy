@@ -38,7 +38,7 @@ public interface RecordMappingErrors {
     ErrorCode ERR_RECORD_FIELD_NOT_COLLECTION_TYPE = define("nop.err.record.field-not-collection-type",
             "字段[{fieldName}]的值不是合法的集合类型", ARG_FIELD_NAME);
 
-    ErrorCode ERR_RECORD_FIELD_IS_MANDATORY = define("nop.err.record.field-is-mandatory",
+    ErrorCode ERR_RECORD_FIELD_IS_MANDATORY = define("nop.err.record.mapping.field-is-mandatory",
             "字段[{fieldName}]的值不允许为空", ARG_FIELD_NAME);
 
     ErrorCode ERR_RECORD_LIST_DUPLICATE_ITEM =
@@ -46,7 +46,7 @@ public interface RecordMappingErrors {
                     ARG_FIELD_NAME, ARG_KEY_PROP, ARG_KEY_VALUE);
 
     ErrorCode ERR_RECORD_UNKNOWN_FIELD =
-            define("nop.err.record.unknown-field", "未知的字段[{fieldName}]", ARG_FIELD_NAME);
+            define("nop.err.record.mapping.unknown-field", "未知的字段[{fieldName}]", ARG_FIELD_NAME);
 
     ErrorCode ERR_RECORD_UNKNOWN_FROM_FIELD =
             define("nop.err.record.unknown-from-field", "未知的字段[{fieldName}]", ARG_FIELD_NAME);

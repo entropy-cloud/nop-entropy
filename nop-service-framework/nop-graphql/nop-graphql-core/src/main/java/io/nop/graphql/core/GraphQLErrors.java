@@ -300,7 +300,7 @@ public interface GraphQLErrors {
             "对象[{bizObjName}]的业务方法[{operationName}]上定义的tryMethod[{tryMethod}]不存在", ARG_OPERATION_NAME, ARG_BIZ_OBJ_NAME,
             ARG_TRY_METHOD);
 
-    ErrorCode ERR_GRAPHQL_UNKNOWN_CANCEL_METHOD = define("nop.err.graphql.unknown-try-method",
+    ErrorCode ERR_GRAPHQL_UNKNOWN_CANCEL_METHOD = define("nop.err.graphql.unknown-cancel-method",
             "对象[{bizObjName}]的业务方法[{operationName}]上定义的tryMethod[{cancelMethod}]不存在", ARG_OPERATION_NAME,
             ARG_BIZ_OBJ_NAME, ARG_CANCEL_METHOD);
 

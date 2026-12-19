@@ -122,7 +122,7 @@ nop-observability（新模块）: OTel 适配
 
 ## 7. 错误编号增强（WI10–12）
 
-- **构建期校验（WI10）**：新增 codegen/门禁步骤，扫描各模块 `XxxErrors.java` 的 `ErrorCode.define(...)` 与 `app.errors.yaml` 映射，检测：全平台重复码、码与 i18n key 不一致、`nop.err.<module>` 前缀与所属模块不符。CI 门禁失败即阻断。
+- **构建期校验（WI10，已落地 Plan 2617）**：CI 门禁（compliance.yml `duplicate-error-codes` job）扫描全部 `*Errors.java` 的四种 define 形态（literal / static-import / status-overload / 前缀常量折叠）与 `app.errors.yaml` 映射，检测跨平台重复码 ID 与不可解析 code 实参；存量 13 处 copy-paste 重复码已随门禁落地一并修复（第二常量获得语义正确的独立码 ID）。§7 原列的「码与 i18n key 一致、`nop.err.<module>` 前缀与所属模块不符」两项检测不做：与 `docs-for-ai/02-core-guides/error-handling.md`「ID 命名空间跨模块为有意为之」的既有裁定冲突，无正确规则可依（裁定记录见 Plan 2617 Deferred But Adjudicated）。
 - **聚合去重（WI11）**：`ErrorStatsRegistry`（nop-api-core 接口 + 适配实现，诊断数据不入业务 ORM）：key=errorCode，value={count, firstSeq/lastSeq, firstAt/lastAt, lastParams}——只做聚合计数，traceId 索引完全归 WI12（避免两处环形缓冲双写）；打印路径经 `alreadyTraced` 防重复栈，计数在门面处统一累加；可选同码限流（默认关闭，避免吞错）。
 - **traceId 索引（WI12）**：异常捕获点写有界环形缓冲 (errorCode, traceId, spanId, timestamp)，容量可配（默认 10⁴ 条），FIFO 淘汰。
 

@@ -514,7 +514,7 @@ public interface CoreErrors {
     ErrorCode ERR_RESOURCE_INVALID_ZIP_ENTRY_NAME = define("nop.err.core.resource.invalid-zip-entry-name",
             "非法的ZipEntry名称:{name}", ARG_NAME);
 
-    ErrorCode ERR_RESOURCE_INVALID_DIR_ZIP_ENTRY_NAME = define("nop.err.core.resource.invalid-zip-entry-name",
+    ErrorCode ERR_RESOURCE_INVALID_DIR_ZIP_ENTRY_NAME = define("nop.err.core.resource.invalid-dir-zip-entry-name",
             "ZipEntry目录名必须以/结尾:{name}", ARG_NAME);
 
     ErrorCode ERR_RESOURCE_DIR_PATH_SHOULD_END_WITH_SLASH = define(
@@ -916,7 +916,7 @@ public interface CoreErrors {
             "nop.err.core.unittest.exception-with-error-code-expected", "测试用例应该抛出异常，期待的异常码为[{errorCode}]",
             ARG_FILE_NAME, ARG_TITLE, ARG_ERROR_CODE);
 
-    ErrorCode ERR_UNITTEST_EXCEPTION_EXPECTED = define("nop.err.core.unittest.exception-with-error-code-expected",
+    ErrorCode ERR_UNITTEST_EXCEPTION_EXPECTED = define("nop.err.core.unittest.exception-expected",
             "测试用例应该抛出异常，期待的异常消息为[{exception}]", ARG_FILE_NAME, ARG_TITLE, ARG_EXCEPTION);
 
     ErrorCode ERR_UNITTEST_RETURN_VALUE_MISMATCH = define("nop.err.core.unittest.return-value-mismatch",

@@ -515,7 +515,7 @@ public interface XLangErrors {
     ErrorCode ERR_XPL_TAG_BODY_NOT_RENDERER = define("nop.err.xlang.xpl.tag-body-not-renderer",
             "标签[{tagName}]的body不是renderer类型", ARG_TAG_NAME, ARG_NODE);
 
-    ErrorCode ERR_XPL_TAG_SLOT_NOT_RENDERER = define("nop.err.xlang.xpl.tag-body-not-renderer",
+    ErrorCode ERR_XPL_TAG_SLOT_NOT_RENDERER = define("nop.err.xlang.xpl.tag-slot-not-renderer",
             "标签[{tagName}]的slot参数[{slotName}]不是renderer类型", ARG_TAG_NAME, ARG_SLOT_NAME, ARG_NODE);
 
     ErrorCode ERR_XPL_ATTRS_EXPR_VALUE_NOT_MAP = define("nop.err.xlang.xpl.attrs-expr-value-not-map",
@@ -527,7 +527,7 @@ public interface XLangErrors {
     ErrorCode ERR_EXEC_GET_PROP_ON_NULL_OBJ = define("nop.err.xlang.exec.get-prop-on-null-obj",
             "对象表达式[{objExpr}]返回null，无法访问属性[{propName}]", ARG_OBJ_EXPR);
 
-    ErrorCode ERR_EXEC_GET_ATTR_ON_NULL_OBJ = define("nop.err.xlang.exec.get-prop-on-null-obj",
+    ErrorCode ERR_EXEC_GET_ATTR_ON_NULL_OBJ = define("nop.err.xlang.exec.get-attr-on-null-obj",
             "对象表达式[{objExpr}]返回null，无法访问属性[{attrExpr}]", ARG_ATTR_EXPR, ARG_OBJ_EXPR);
 
     ErrorCode ERR_EXEC_CLASS_NOT_ALLOW_ATTR_EXPR = define("nop.err.xlang.exec.class-not-allow-attr-expr",
@@ -655,7 +655,7 @@ public interface XLangErrors {
     ErrorCode ERR_EXEC_LOG_MESSAGE_NOT_STATIC = define("nop.err.xlang.exec.log-message-not-static",
             "log函数的第一个参数只能是静态字符串，不能是动态拼接的字符串", ARG_EXPR);
 
-    ErrorCode ERR_EXEC_LOG_MESSAGE_NOT_ALLOW_EMPTY = define("nop.err.xlang.exec.log-message-not-static",
+    ErrorCode ERR_EXEC_LOG_MESSAGE_NOT_ALLOW_EMPTY = define("nop.err.xlang.exec.log-message-not-allow-empty",
             "log函数的第一个参数为消息模板，它不能为空", ARG_EXPR);
 
     ErrorCode ERR_EXEC_TOO_MANY_ARGS = define("nop.err.xlang.exec.too-many-args", "参数个数超过限制：maxArgCount={maxCount}",

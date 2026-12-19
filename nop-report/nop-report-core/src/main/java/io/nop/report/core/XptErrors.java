@@ -41,7 +41,7 @@ public interface XptErrors {
                     ARG_SHEET_NAME, ARG_CELL_POS, ARG_ROW_PARENT);
 
     ErrorCode ERR_XPT_INVALID_COL_PARENT =
-            define("nop.err.xpt.invalid-row-parent",
+            define("nop.err.xpt.invalid-col-parent",
                     "表格[{sheetName}]的单元格[{cellPos}]的列父格[{colParent}]必须配置为列展开",
                     ARG_SHEET_NAME, ARG_CELL_POS, ARG_COL_PARENT);
 
@@ -51,8 +51,8 @@ public interface XptErrors {
                     ARG_SHEET_NAME, ARG_CELL_POS, ARG_ROW_PARENT);
 
     ErrorCode ERR_XPT_COL_PARENT_CONTAINS_LOOP =
-            define("nop.err.xpt.row-parent-contains-loop",
-                    "表格[{sheetName}]的单元格[{cellPos}]的行父格[{colParent}]不能包含循环指向，必须构成树状结构",
+            define("nop.err.xpt.col-parent-contains-loop",
+                    "表格[{sheetName}]的单元格[{cellPos}]的列父格[{colParent}]不能包含循环指向，必须构成树状结构",
                     ARG_SHEET_NAME, ARG_CELL_POS, ARG_COL_PARENT);
 
     ErrorCode ERR_XPT_MISSING_VAR_DS =
@@ -60,7 +60,7 @@ public interface XptErrors {
                     "数据集[{dsName}]不存在", ARG_DS_NAME);
 
     ErrorCode ERR_XPT_MISSING_VAR_CELL =
-            define("nop.err.xpt.missing-var-ds",
+            define("nop.err.xpt.missing-var-cell",
                     "未定义单元格变量cell");
 
     ErrorCode ERR_XPT_UNSUPPORTED_XPT_FILE_TYPE =

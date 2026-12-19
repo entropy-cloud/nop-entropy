@@ -452,8 +452,8 @@ public interface OrmErrors {
     ErrorCode ERR_ORM_ENTITY_NO_UPDATE_TIME_COL = define("nop.err.orm.nop-update-time-col",
             "实体[{entityName}]没有定义修改时间字段", ARG_ENTITY_NAME);
 
-    ErrorCode ERR_ORM_INVALID_DAO_PATH = define("nop.err.orm.nop-update-time-col",
-            "实体[{entityName}]没有定义修改时间字段", ARG_ENTITY_NAME);
+    ErrorCode ERR_ORM_INVALID_DAO_PATH = define("nop.err.orm.invalid-dao-path",
+            "非法的DAO资源路径:[{path}]", ARG_PATH);
 
     ErrorCode ERR_ORM_ENTITY_NO_CONTENT_PROP =
             define("nop.err.orm.entity-no-content-prop",
