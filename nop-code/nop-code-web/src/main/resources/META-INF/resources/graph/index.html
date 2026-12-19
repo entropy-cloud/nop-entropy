@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <title>nop-code 图工作台</title>
+  <style>
+    body { margin: 0; font: 13px/1.5 -apple-system, "PingFang SC", sans-serif; }
+    header { padding: 8px 12px; background: #f2f4f8; border-bottom: 1px solid #d6dae2; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    #graph { position: absolute; top: 48px; bottom: 28px; left: 0; right: 0; }
+    #status { position: absolute; bottom: 4px; left: 12px; color: #556; }
+    #error { display: none; margin: 0 12px; padding: 6px 10px; background: #fde8e8; color: #902; border: 1px solid #e8b4b4; }
+    #gaps-badge { display: none; padding: 2px 8px; background: #fff4e0; border: 1px solid #e8c88a; border-radius: 10px; color: #7a5200; }
+    input, select, button { font: inherit; padding: 3px 8px; }
+    #trace-from, #trace-to { width: 220px; }
+  </style>
+</head>
+<body>
+  <header>
+    <label>indexId <input id="index-id" placeholder="index id" value="default"></label>
+    <label>分区 <select id="module"></select></label>
+    <button id="btn-load">加载分区</button>
+    <button id="btn-expand">展开下一页</button>
+    <input id="trace-from" placeholder="起点 node id（全链路）">
+    <input id="trace-to" placeholder="终点 node id">
+    <button id="btn-trace">路径高亮</button>
+    <span id="gaps-badge"></span>
+  </header>
+  <div id="error"></div>
+  <div id="graph"></div>
+  <div id="status">loading…</div>
+  <script type="module" src="./workbench.mjs"></script>
+</body>
+</html>

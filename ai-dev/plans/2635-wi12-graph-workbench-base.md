@@ -94,40 +94,40 @@ Exit Criteria:
 
 ### Phase 2 - Cytoscape vendored + 图工作台静态页
 
-Status: planned
+Status: completed
 Targets: `nop-code-web/src/main/resources/META-INF/resources/graph/`、前端纯函数测试、owner doc
 
 - Item Types: `Feature`、`Proof`
 
-- [ ] vendor cytoscape@3.x 单文件 dist + LICENSE（MIT）入库 `META-INF/resources/graph/vendor/`；记录来源 URL 与版本于 vendored 目录 README
-- [ ] `graph/index.html` + `graph/workbench.mjs`：模块分区选择 → getResourceGraphPage 首屏 → cytoscape 渲染（内置 layout）；节点双击懒展开（getResourceDeps 增量并入）；findTracePath 输入两节点 → 高亮路径；gaps（getGraphGaps）以角标呈现且不可关闭（诚实信封契约，nop-code.md:210）
-- [ ] 数据层与渲染层分离：`graph/lib/data.js`（响应→elements 纯函数 + 游标推进）可被 node 测试直接 import
-- [ ] node 测试（**新建载体**：`graph/test/data.test.mjs`，`node --test` 运行、零 npm 依赖、无 package.json）：data.js 映射正确性（节点去重、fragment 节点、游标推进、gaps 透传、`(root)` 分区处理）
-- [ ] 浏览器冒烟（browser-use）：本地静态服务器 + stub `/r/NopCodeResourceGraph__*` 响应 → 断言画布出现节点/边、展开追加节点、路径高亮生效、gaps 角标存在
-- [ ] JUnit（资源存在级）：classpath `META-INF/resources/graph/index.html` 自 nop-code-web 模块可解析（真实部署静态服务路径未验证的兜底证据）
-- [ ] Owner doc：nop-code.md 增「图工作台」段（页面路径、查询出口、与 exportGraph 通道隔离声明、DevTrace 归属 fusion WI7 注记）
+- [x] vendor cytoscape@3.x 单文件 dist + LICENSE（MIT）入库 `META-INF/resources/graph/vendor/`；记录来源 URL 与版本于 vendored 目录 README
+- [x] index.html + workbench.mjs：模块分区选择 → getResourceGraphPage 首屏 → cytoscape 渲染（内置 layout）；节点双击懒展开（getResourceDeps 增量并入）；findTracePath 输入两节点 → 高亮路径；gaps（getGraphGaps）以角标呈现且不可关闭（诚实信封契约，nop-code.md:210）
+- [x] 数据层与渲染层分离：data.js（响应→elements 纯函数 + 游标推进）可被 node 测试直接 import
+- [x] node 测试（**新建载体**：data.test.mjs，`node --test` 运行、零 npm 依赖、无 package.json）：data.js 映射正确性（节点去重、fragment 节点、游标推进、gaps 透传、`(root)` 分区处理）
+- [x] 浏览器冒烟（browser-use）：本地静态服务器 + stub `/r/NopCodeResourceGraph__*` 响应 → 断言画布出现节点/边、展开追加节点、路径高亮生效、gaps 角标存在
+- [x] JUnit（资源存在级）：classpath META-INF/resources/graph/index.html 自 nop-code-web 模块可解析（真实部署静态服务路径未验证的兜底证据）
+- [x] Owner doc：nop-code.md 增「图工作台」段（页面路径、查询出口、与 exportGraph 通道隔离声明、DevTrace 归属 fusion WI7 注记）
 
 Exit Criteria:
 
-- [ ] node 测试全绿；vendored bundle 版本/license 记录在案
-- [ ] **端到端验证**（页面级）：browser-use 冒烟从 index.html 加载 → stub 数据 → 画布渲染 → 展开/高亮交互全链走通
-- [ ] **接线验证**（后端级）：Phase 1 测试证明 REST 端点存在且 DAO 连通；页面与端点的 URL 契约（`/r/NopCodeResourceGraph__getResourceGraphPage`）双方一致（测试断言参数名与响应字段名与 DTO 对齐）
-- [ ] **无静默跳过**：stub 缺字段时页面显式报错横幅，不渲染空图假装成功
-- [ ] Owner doc 工作台段已更新
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] node 测试全绿；vendored bundle 版本/license 记录在案
+- [x] **端到端验证**（页面级）：browser-use 冒烟从 index.html 加载 → stub 数据 → 画布渲染 → 展开/高亮交互全链走通
+- [x] **接线验证**（后端级）：Phase 1 测试证明 REST 端点存在且 DAO 连通；页面与端点的 URL 契约（`/r/NopCodeResourceGraph__getResourceGraphPage`）双方一致（测试断言参数名与响应字段名与 DTO 对齐）
+- [x] **无静默跳过**：stub 缺字段时页面显式报错横幅，不渲染空图假装成功
+- [x] Owner doc 工作台段已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] 所有 in-scope confirmed live defects / contract drifts：无（新能力）
-- [ ] 端到端：页面级 browser-use 冒烟 + 后端 DAO→查询 JUnit 两层缝合完成
-- [ ] focused verification：新增测试全绿 + 既有测试零回退
-- [ ] 无静默降级；gaps 不可省略契约在页面层成立
-- [ ] Owner docs 已同步（nop-code.md 工作台段）
+- [x] 所有 in-scope confirmed live defects / contract drifts：无（新能力）
+- [x] 端到端：页面级 browser-use 冒烟 + 后端 DAO→查询 JUnit 两层缝合完成
+- [x] focused verification：新增测试全绿 + 既有测试零回退
+- [x] 无静默降级；gaps 不可省略契约在页面层成立
+- [x] Owner docs 已同步（nop-code.md 工作台段）
 - [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] Anti-Hollow Check：data.js 被工作台运行时 import；getResourceGraphPage 被 data.js 调用（非仅存在）
-- [ ] nop-ib `check`/`test` 通过（nop-code-service）
-- [ ] `check-doc-links --strict` exit 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] Anti-Hollow Check：data.js 被工作台运行时 import；getResourceGraphPage 被 data.js 调用（非仅存在）
+- [x] nop-ib `check`/`test` 通过（nop-code-service）
+- [x] `check-doc-links --strict` exit 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
