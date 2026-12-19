@@ -1,6 +1,6 @@
 # 2638 WI14 Delta 覆盖矩阵与影响分析面板
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI14（M4，对标 cobol data coupling 矩阵 / impact 面板）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §5 视图表
 > Related: 依赖 WI12（2635 completed）、WI9（2618 completed）；下游 WI15
@@ -121,3 +121,21 @@ Exit Criteria:
 ## Optional Sections
 
 （暂无）
+
+## Closure
+
+Status Note: WI14 全链落地——getDeltaMatrix 聚合出口（service 层字面量 + distinct toPath asc 有界 + countByQuery total）+ 工作台底部抽屉两面板（矩阵 unresolved 诚实信封标记/行点击高亮；影响面板方向语义文案/结果行开全息卡/前端镜像 fail-fast）。执行期 Fix：addOrderField desc 语义误用全量改正。
+Completed: 2026-12-19
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立 closure audit 子 agent（fresh session），2026-12-19
+- Evidence:
+  - G1 后端 PASS：getDeltaMatrix :447-530（字面量+发散常量禁用注记、distinct toPath asc、layerPriority asc、total countByQuery、包络 fail-fast）；TestDeltaMatrix 断言逐项核（child L001+L002/orphan unresolved/行序/total/limit/空索引）
+  - G2 前端 PASS：ENDPOINTS matrix/impact 与 trace=findTracePath 区分；参数名与 @Name 全吻合；toDeltaMatrix/toImpactView/checkMaxHops 契约；stub 显式测试分支
+  - G3 工具 PASS：node --test 16/16 exit 0；checklist --strict exit 0；doc-links --strict exit 0；hollow-scan 0 findings
+  - G4 Anti-Hollow PASS：loadMatrix/loadImpact 运行时调用链完整，无死代码
+  - G5 Docs/一致性 PASS：nop-code.md:228 WI14 段与 live 一致；plan/log 两阶段条目吻合
+  - G6 In-Plan Fix PASS：addOrderField ", true)"（desc）在两文件零残留
+  - 审计 Minor：closure-audit 门在审计前预勾选——本报告即证据，审计后一致
+  - CLOSURE_APPROVED
