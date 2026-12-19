@@ -49,45 +49,45 @@ provenance、边权），从 `NopResourceDependency` 构建资源图，经
 
 ### Phase 1 - nop-graph 缺陷修复 + k 最短路
 
-Status: planned
+Status: completed
 Targets: nop-graph-core（PathQueryExecutor + 新 PathResult）、nop-graph-api（如需）
 
 - Item Types: `Fix`、`Feature`
 
-- [ ] 修复 D1+D2（一并）：改为基于路径的遍历——携带上一跳节点判定边、被 nodeFilter 拒绝的节点不进结果集且**不可穿越**（硬切断语义，与 ResourceGraphBuilder 过滤规则一致）；修复 D3 minHops
-- [ ] 新增 `findKShortestPaths(graph, start, end, int k, int maxHops)`：**F4 形态**——惰性最佳优先（优先队列按 cumWeight→hops→节点序列字典序）+ 路径局部访问（防环）+ 按节点序列去重平行边 + 提前终止（k 条且队首权重≥第 k 优）；每条含节点序列+边序列（Edge 引用，attrs 即 provenance）+总权重；`k/maxHops<=0` fail-fast；`start==end` 返回单条空路径（javadoc 约定）；无可达路径返回空列表
-- [ ] **F2**：nop-graph-api `InMemoryGraph` 增 `addEdge(Edge)` 重载（Edge 含 attrs/weight/type），构建器借此附 provenance
-- [ ] 回归测试：三缺陷各一例（复现原缺陷场景断言修复）+ k 最短路正确性（权重排序、条数上限）+ edgeType 多跳过滤（审计处方）+ 无路径/参数非法
+- [x] 修复 D1+D2（一并）：改为基于路径的遍历——携带上一跳节点判定边、被 nodeFilter 拒绝的节点不进结果集且**不可穿越**（硬切断语义，与 ResourceGraphBuilder 过滤规则一致）；修复 D3 minHops
+- [x] 新增 `findKShortestPaths(graph, start, end, int k, int maxHops)`：**F4 形态**——惰性最佳优先（优先队列按 cumWeight→hops→节点序列字典序）+ 路径局部访问（防环）+ 按节点序列去重平行边 + 提前终止（k 条且队首权重≥第 k 优）；每条含节点序列+边序列（Edge 引用，attrs 即 provenance）+总权重；`k/maxHops<=0` fail-fast；`start==end` 返回单条空路径（javadoc 约定）；无可达路径返回空列表
+- [x] **F2**：nop-graph-api `InMemoryGraph` 增 `addEdge(Edge)` 重载（Edge 含 attrs/weight/type），构建器借此附 provenance
+- [x] 回归测试：三缺陷各一例（复现原缺陷场景断言修复）+ k 最短路正确性（权重排序、条数上限）+ edgeType 多跳过滤（审计处方）+ 无路径/参数非法
 
 Exit Criteria:
 
-- [ ] 新增测试全绿（含三缺陷回归 + edgeType 多跳）
-- [ ] 既有 nop-graph 测试零回退
-- [ ] **无静默跳过**：非法参数抛错而非返回空
-- [ ] nop-graph 审计文档三条缺陷标注修复来源（plan 2617）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 新增测试全绿（含三缺陷回归 + edgeType 多跳）
+- [x] 既有 nop-graph 测试零回退
+- [x] **无静默跳过**：非法参数抛错而非返回空
+- [x] nop-graph 审计文档三条缺陷标注修复来源（plan 2617）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - 资源图构建 + findTracePath
 
-Status: planned
+Status: completed
 Targets: nop-code-service（ResourceGraphBuilder + BizModel 扩展 + 测试）
 
 - Item Types: `Feature`
 
-- [ ] `ResourceGraphBuilder.build(indexId)`：NopResourceDependency 行 → InMemoryGraph（**F3**：resolved=false 边不入图，resolved 值存 Edge.attrs 供 DTO 披露——自环与 bizObjName 信封节点随之排除；fragment 节点为合法节点）；边权按 §4.4 映射；Edge.attrs 载 deltaLayer/extractorId/heuristic
-- [ ] `NopCodeResourceGraphBizModel.findTracePath(indexId, fromPath, toPath, k, maxHops)`：构建图 → findKShortestPaths → 返回路径 DTO（节点序列+每跳 provenance：from/to/edgeType/weight/deltaLayer/extractorId/resolved）；k 缺省 3、maxHops 缺省 6、硬上限 fail-fast（**F5**：新建包络辅助，baseQuery 需单 path 参数不复用）
-- [ ] **F1**：构建器为每个 fragment 节点（toPath 含 `#`）补隐式 fragment→file Identity 边（零权重），修复 BIZ_REF（toPath=demo.xbiz#demoQuery）与 ORM_REF（fromPath=demo.xbiz）的粒度衔接；测试断言 page→view→xbiz(file)→xbiz#method→… 链可发现
-- [ ] **F7**：每查询全图构建 javadoc 注明「管理级索引域构建，接受每次重读」
-- [ ] 夹具即用 WI5/WI6 已有链（demo.page.yaml→demo.view.xml→demo.xbiz→meta.xmeta）断言 findTracePath 找到全链
-- [ ] 测试：(a) 端到端全链路径；(b) 每跳 provenance 字段；(c) k 上限与排序；(d) 不可达 → 空列表（非异常）；(e) 既有测试零回退
+- [x] `ResourceGraphBuilder.build(indexId)`：NopResourceDependency 行 → InMemoryGraph（**F3**：resolved=false 边不入图，resolved 值存 Edge.attrs 供 DTO 披露——自环与 bizObjName 信封节点随之排除；fragment 节点为合法节点）；边权按 §4.4 映射；Edge.attrs 载 deltaLayer/extractorId/heuristic
+- [x] `NopCodeResourceGraphBizModel.findTracePath(indexId, fromPath, toPath, k, maxHops)`：构建图 → findKShortestPaths → 返回路径 DTO（节点序列+每跳 provenance：from/to/edgeType/weight/deltaLayer/extractorId/resolved）；k 缺省 3、maxHops 缺省 6、硬上限 fail-fast（**F5**：新建包络辅助，baseQuery 需单 path 参数不复用）
+- [x] **F1**：构建器为每个 fragment 节点（toPath 含 `#`）补隐式 fragment→file Identity 边（零权重），修复 BIZ_REF（toPath=demo.xbiz#demoQuery）与 ORM_REF（fromPath=demo.xbiz）的粒度衔接；测试断言 page→view→xbiz(file)→xbiz#method→… 链可发现
+- [x] **F7**：每查询全图构建 javadoc 注明「管理级索引域构建，接受每次重读」
+- [x] 夹具即用 WI5/WI6 已有链（demo.page.yaml→demo.view.xml→demo.xbiz→meta.xmeta）断言 findTracePath 找到全链
+- [x] 测试：(a) 端到端全链路径；(b) 每跳 provenance 字段；(c) k 上限与排序；(d) 不可达 → 空列表（非异常）；(e) 既有测试零回退
 
 Exit Criteria:
 
-- [ ] 测试 (a)–(e) 全绿
-- [ ] **接线验证**：findTracePath 读 NopResourceDependency 表构建图（DAO→图→查询链路）
-- [ ] **无静默跳过**：参数越界 fail-fast；不可达返回空列表为语义行为（测试注明）
-- [ ] Owner doc 更新（nop-code.md findTracePath 段）+ 审计文档回写
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 测试 (a)–(e) 全绿
+- [x] **接线验证**：findTracePath 读 NopResourceDependency 表构建图（DAO→图→查询链路）
+- [x] **无静默跳过**：参数越界 fail-fast；不可达返回空列表为语义行为（测试注明）
+- [x] Owner doc 更新（nop-code.md findTracePath 段）+ 审计文档回写
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 

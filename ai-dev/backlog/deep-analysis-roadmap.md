@@ -29,7 +29,7 @@
 
 ### M1 — 资源级依赖索引底座（最大缺口）
 
-- [x] WI1 资源依赖索引服务：遍历 VFS 加载全部 XDSL 模型，以 `ResourceDependsManager.collectDepends` 包裹加载、聚合依赖集为全仓静态资源依赖图，落库新实体 `NopResourceDependency`（from-path / to-path / edge-type / delta-layer）（Owner: `nop-code/design/deep-nop-analysis-design.md`；deps: 无）
+- [x] WI1 资源依赖索引服务：遍历 VFS 加载全部 XDSL 模型，以 `ResourceDependsManager.collectDepends` 包裹加载、聚合依赖集为全仓静态资源依赖图，落库新实体 `NopResourceDependency`（from-path / to-path / edge-type / delta-layer）（Owner: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md`；deps: 无）
 - [x] WI2 Delta 覆盖关系建模：`_delta/{layer}` + `x:extends="super"` 覆盖链入图，支持"哪个 Delta 层覆盖哪个 Base 模型"查询（deps: WI1）
 - [x] WI3 GraphQL 查询面扩展：资源依赖图暴露 `getResourceDeps/getReverseResourceDeps/getDeltaOverrides`（deps: WI1）
 
@@ -37,19 +37,19 @@
 
 - [x] WI4 "nop-model" 适配 SPI `INopModelAdapter`（独立于文本驱动的 `ILanguageAdapter` 管线）：view.xml / xbiz / xmeta / orm.xml / page.yaml 解析为 `CodeSymbol` 树，与 Java 符号进入同一张图（deps: WI1）
 - [x] WI5 ORM 实体字段级血缘：`OrmModel` 实体/字段节点 + xbiz `@BizLoader` 属性读写连边（对标 cobol 字段全息卡）（deps: WI4）
-- [ ] WI6 Flux JSON 语义边提取器：新增 `IResourceEdgeExtractor` 扩展点（独立于符号级 `ISemanticEdgeExtractor`），从 Flux JSON Schema / `*.flux.yaml` 抽取 页面→view.xml→@BizQuery/@BizMethod→ORM 实体→表 的全链路边；ActionSchema `action+args+then` DAG 以 flow 边入图（deps: WI4）
-- [ ] WI7 XLang 模板/xlib 引用边：XPL 模板调用标签库、`x:gen-extends` 链入图（deps: WI4）
+- [x] WI6 Flux JSON 语义边提取器：新增 `IResourceEdgeExtractor` 扩展点（独立于符号级 `ISemanticEdgeExtractor`），从 Flux JSON Schema / `*.flux.yaml` 抽取 页面→view.xml→@BizQuery/@BizMethod→ORM 实体→表 的全链路边；ActionSchema `action+args+then` DAG 以 flow 边入图（deps: WI4）
+- [x] WI7 XLang 模板/xlib 引用边：XPL 模板调用标签库、`x:gen-extends` 链入图（deps: WI4）
 
 ### M3 — 跨层查询与事实完整性
 
-- [ ] WI8 全链路路径查询：页面→biz→实体→表的 k 路径查询（复用 `PathQueryExecutor`），对标外部 legacy 分析仓的跨层血缘查询（deps: WI5, WI6）
-- [ ] WI9 影响分析融合：`getImpactAnalysis` 支持跨 Java/模型/资源三层传播（deps: WI8）
-- [ ] WI10 图指纹 manifest：类比 cobol `factsFingerprint`，为全图绑定分析事实指纹，防索引漂移（deps: WI8）
-- [ ] WI11 知识缺口看板数据面：`UnresolvedRef` + `KnowledgeGapAnalyzer` 输出结构化"诚实信封"（显式声明盲区，不宣称 proven+complete）（deps: WI4）
+- [x] WI8 全链路路径查询：页面→biz→实体→表的 k 路径查询（复用 `PathQueryExecutor`），对标外部 legacy 分析仓的跨层血缘查询（deps: WI5, WI6）
+- [x] WI9 影响分析融合：`getImpactAnalysis` 支持跨 Java/模型/资源三层传播（deps: WI8）
+- [x] WI10 图指纹 manifest：类比 cobol `factsFingerprint`，为全图绑定分析事实指纹，防索引漂移（deps: WI8）
+- [x] WI11 知识缺口看板数据面：`UnresolvedRef` + `KnowledgeGapAnalyzer` 输出结构化"诚实信封"（显式声明盲区，不宣称 proven+complete）（deps: WI4）
 
 ### M4 — CodeGraph 式图工作台
 
-- [ ] WI12 图可视化组件引入：在 nop-code-web 引入图渲染库（G6 或 Cytoscape），复用 GraphQL BizModel 机制但不复用 `exportGraph` 的 50000 边截断通道——资源/血缘查询单独走按模块分区 + 有界分页出口（deps: WI3）
+- [ ] WI12 图可视化组件引入：在 nop-code-web 引入图渲染库（G6 或 Cytoscape），复用 GraphQL BizModel 机制但不复用 `exportGraph` 的 50000 边截断通道——资源/血缘查询单独走按模块分区 + 有界分页出口；同时承载 observability-analysis-fusion-roadmap WI7 的 DevTrace 瀑布图与三态看板（同一前端工作流）（deps: WI3）
 - [ ] WI13 全景与全链路视图：VFS 资源图按模块/Delta 层着色；页面→表血缘视图 + 节点字段全息卡（deps: WI12, WI8）
 - [ ] WI14 Delta 覆盖矩阵与影响分析面板（对标 cobol data coupling 矩阵 / impact 面板）（deps: WI12, WI9）
 - [ ] WI15 未解析引用/知识缺口看板页面（deps: WI12, WI11）

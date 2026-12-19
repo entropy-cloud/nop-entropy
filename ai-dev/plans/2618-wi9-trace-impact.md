@@ -1,6 +1,6 @@
 # 2618 WI9 影响分析融合（资源图跨层传播）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `docs/roadmaps/deep-analysis-roadmap.md` WI9（M3）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §4.4（「影响分析：ImpactPropagator，传播方向反转即可——字段→读它的方法→暴露的 biz→页面」）
 > Related: 依赖 WI8（2617 completed——ResourceGraphBuilder/findKShortestPaths 基础设施直接复用）
