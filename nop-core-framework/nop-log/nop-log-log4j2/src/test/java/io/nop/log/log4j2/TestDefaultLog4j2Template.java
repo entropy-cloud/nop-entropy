@@ -36,7 +36,7 @@ public class TestDefaultLog4j2Template {
     public void testMainTemplateValidXmlConfiguration() throws Exception {
         Path template = mainTemplate();
         String text = Files.readString(template);
-        for (String key : new String[]{"%X{traceId", "%X{spanId", "%X{nop-tenant", "%X{nop-user"}) {
+        for (String key : new String[]{"%X{traceId", "%X{spanId", "%X{nop-module", "%X{nop-tenant", "%X{nop-user"}) {
             assertTrue(text.contains(key), "模板文本必须含 " + key);
         }
         assertTrue(text.contains("应用自带配置时本文件不生效"), "必须声明遮蔽语义");

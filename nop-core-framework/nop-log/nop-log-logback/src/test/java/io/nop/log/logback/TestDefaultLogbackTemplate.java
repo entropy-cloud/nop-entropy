@@ -67,7 +67,7 @@ public class TestDefaultLogbackTemplate {
     @Test
     public void testTemplateTextContainsMdcKeysAndShadowNote() throws Exception {
         String text = Files.readString(mainTemplate().toPath());
-        for (String key : new String[]{"%X{traceId", "%X{spanId", "%X{nop-tenant", "%X{nop-user"}) {
+        for (String key : new String[]{"%X{traceId", "%X{spanId", "%X{nop-module", "%X{nop-tenant", "%X{nop-user"}) {
             assertTrue(text.contains(key), "模板文本必须含 " + key);
         }
         assertTrue(text.contains("应用自带 logback.xml"), "必须声明遮蔽语义");
