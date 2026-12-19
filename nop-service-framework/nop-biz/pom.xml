@@ -77,11 +77,10 @@
             <scope>test</scope>
         </dependency>
 
-            <!-- observability WI4（Plan 2622）：拦截器装配验证用（test scope） -->
+            <!-- observability WI4/WI13（Plan 2622/2630）：拦截器 + DevTrace 查询面（compile scope） -->
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-observability</artifactId>
-            <scope>test</scope>
         </dependency>
 </dependencies>
 
