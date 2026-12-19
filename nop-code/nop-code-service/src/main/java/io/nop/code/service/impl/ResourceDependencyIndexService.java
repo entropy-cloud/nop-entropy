@@ -475,10 +475,10 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
         QueryBean query = new QueryBean();
         query.addFilter(FilterBeans.eq("indexId", indexId));
         query.addFilter(FilterBeans.eq("resolved", true));
-        query.addOrderField("fromPath", true);
-        query.addOrderField("toPath", true);
-        query.addOrderField("edgeType", true);
-        query.addOrderField("deltaLayer", true);
+        query.addOrderField("fromPath", false);
+        query.addOrderField("toPath", false);
+        query.addOrderField("edgeType", false);
+        query.addOrderField("deltaLayer", false);
         List<NopResourceDependency> resolvedEdges = dao.findAllByQuery(query);
         if (resolvedEdges.isEmpty())
             return new String[]{null, ""};

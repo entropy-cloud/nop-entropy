@@ -331,7 +331,7 @@ public class NopCodeResourceGraphBizModel {
         }
         if (cursor != null && !cursor.isEmpty())
             query.addFilter(FilterBeans.gt("fromPath", cursor));
-        query.addOrderField("fromPath", true);
+        query.addOrderField("fromPath", false);
         query.setLimit(effective);
         List<NopResourceDependency> rows = dao.findAllByQuery(query);
 
@@ -364,7 +364,7 @@ public class NopCodeResourceGraphBizModel {
                     : FilterBeans.or(
                             FilterBeans.isNull("moduleId"),
                             FilterBeans.not(FilterBeans.eq("moduleId", moduleId))));
-            inQuery.addOrderField("fromPath", true);
+            inQuery.addOrderField("fromPath", false);
             inQuery.setLimit(effective);
             for (NopResourceDependency row : dao.findAllByQuery(inQuery)) {
                 ResourceGraphNodeDto node = nodes.get(row.getToPath());
@@ -404,20 +404,20 @@ public class NopCodeResourceGraphBizModel {
         QueryBean outQuery = new QueryBean();
         outQuery.addFilter(FilterBeans.eq("indexId", indexId));
         outQuery.addFilter(FilterBeans.eq("fromPath", path));
-        outQuery.addOrderField("toPath", true);
+        outQuery.addOrderField("toPath", false);
         outQuery.setLimit(effective);
 
         QueryBean inQuery = new QueryBean();
         inQuery.addFilter(FilterBeans.eq("indexId", indexId));
         inQuery.addFilter(FilterBeans.eq("toPath", path));
-        inQuery.addOrderField("fromPath", true);
+        inQuery.addOrderField("fromPath", false);
         inQuery.setLimit(effective);
 
         // 模型符号树：XDSL_META 的 FIELD 子节点 / ORM_ENTITY 的 ORM_FIELD 等（WI4 落库）
         QueryBean symQuery = new QueryBean();
         symQuery.addFilter(FilterBeans.eq("indexId", indexId));
         symQuery.addFilter(FilterBeans.eq("filePath", path));
-        symQuery.addOrderField("qualifiedName", true);
+        symQuery.addOrderField("qualifiedName", false);
         symQuery.setLimit(effective);
         List<Map<String, Object>> symbols = new ArrayList<>();
         for (io.nop.code.dao.entity.NopCodeSymbol sym
@@ -437,6 +437,85 @@ public class NopCodeResourceGraphBizModel {
         detail.setInEdges(map(dao.findAllByQuery(inQuery)));
         detail.setSymbols(symbols);
         return detail;
+    }
+
+    /**
+     * WI14 Delta 覆盖矩阵（plan 2638 Phase 1，对标 cobol data coupling 矩阵）：
+     * DELTA_OVERRIDE 边按 toPath（basePath）聚合行，order by toPath（行界+total 语义
+     * 确定性，plan 2638 审查 ②）。行界 = distinct toPath ≤ limit；total = 覆盖边总数
+     * （countByQuery，只报数字不吐超出数据）。
+     * 注意：edgeType 用 service 层字面量 "DELTA_OVERRIDE"（与 getDeltaOverrides 一致）；
+     * 禁止引用生成的 _NopCodeDaoConstants.EDGE_TYPE_DELTA_OVERRIDE——陈旧字典发散值 "10"
+     * （plan 2638 审查 ①）。
+     */
+    @BizQuery
+    @Auth(roles = "admin")
+    public Map<String, Object> getDeltaMatrix(@io.nop.api.core.annotations.core.Name("indexId") String indexId,
+                                              @io.nop.api.core.annotations.core.Name("limit") Integer limit) {
+        requireIndex(indexId);
+        int effective = limit == null ? DEFAULT_LIMIT : limit;
+        if (effective > maxLimit)
+            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
+                    .param(ARG_LIMIT, effective).param("maxLimit", maxLimit);
+
+        IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+        QueryBean rawQuery = new QueryBean();
+        rawQuery.addFilter(FilterBeans.eq("indexId", indexId));
+        rawQuery.addFilter(FilterBeans.eq("edgeType", "DELTA_OVERRIDE"));
+        long total = dao.countByQuery(rawQuery);
+
+        // distinct basePath（toPath），有序有界
+        QueryBean pathQuery = new QueryBean();
+        pathQuery.addFilter(FilterBeans.eq("indexId", indexId));
+        pathQuery.addFilter(FilterBeans.eq("edgeType", "DELTA_OVERRIDE"));
+        pathQuery.addField(io.nop.api.core.beans.query.QueryFieldBean.forField("toPath"));
+        pathQuery.setDistinct(true);
+        pathQuery.addOrderField("toPath", false);
+        pathQuery.setLimit(effective);
+        List<String> basePaths = new ArrayList<>();
+        for (NopResourceDependency row : dao.findAllByQuery(pathQuery))
+            basePaths.add(row.getToPath());
+
+        // 行内覆盖明细（层数自然有界，上限仍受 maxLimit 保护）
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (!basePaths.isEmpty()) {
+            QueryBean edgeQuery = new QueryBean();
+            edgeQuery.addFilter(FilterBeans.eq("indexId", indexId));
+            edgeQuery.addFilter(FilterBeans.eq("edgeType", "DELTA_OVERRIDE"));
+            edgeQuery.addFilter(FilterBeans.in("toPath", basePaths));
+            edgeQuery.addOrderField("toPath", false);
+            edgeQuery.addOrderField("layerPriority", false);
+            edgeQuery.setLimit(maxLimit);
+            java.util.LinkedHashMap<String, Map<String, Object>> byPath = new java.util.LinkedHashMap<>();
+            for (NopResourceDependency e : dao.findAllByQuery(edgeQuery)) {
+                Map<String, Object> row = byPath.computeIfAbsent(e.getToPath(), k -> {
+                    Map<String, Object> r = new HashMap<>();
+                    r.put("basePath", k);
+                    r.put("overrides", new ArrayList<Map<String, Object>>());
+                    return r;
+                });
+                Map<String, Object> ov = new HashMap<>();
+                ov.put("layer", e.getDeltaLayer());
+                ov.put("layerPriority", e.getLayerPriority());
+                ov.put("fromPath", e.getFromPath());
+                ov.put("resolved", e.getResolved());
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> list = (List<Map<String, Object>>) row.get("overrides");
+                list.add(ov);
+                byPath.put(e.getToPath(), row);
+            }
+            // 保持 toPath 升序输出
+            for (String p : basePaths) {
+                Map<String, Object> r = byPath.get(p);
+                if (r != null)
+                    rows.add(r);
+            }
+        }
+
+        Map<String, Object> out = new HashMap<>();
+        out.put("rows", rows);
+        out.put("total", total);
+        return out;
     }
 
     private void requireIndex(String indexId) {

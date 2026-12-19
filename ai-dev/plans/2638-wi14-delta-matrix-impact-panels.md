@@ -50,25 +50,34 @@
 
 - 矩阵导出 CSV；面板与全景着色联动布局优化。
 
+## In-Plan Fixes（执行期确认，2026-12-19）
+
+1. **Fix：`addOrderField(name, desc)` 语义误用**——boolean 是 **desc** 而非 asc；WI12/WI13
+   新增查询（getResourceGraphPage 游标序 / getResourceNodeDetail 相邻边与符号序 /
+   computeFullGraphFingerprint 四键序）与本次 getDeltaMatrix 一并改正为 asc。测试锚定：
+   TestDeltaMatrix 断言 layerPriority 升序失败暴露；改后 TestResourceGraphPage（游标无重/终止）、
+   TestGraphFingerprint（稳定性）、TestResourceNodeDetail 等 5 类回归 exit 0。既有指纹哈希值
+   随排序方向变化（仍确定性稳定，漂移检测语义不变）。
+
 ## Execution Plan
 
 ### Phase 1 - getDeltaMatrix 聚合出口
 
-Status: planned
+Status: completed
 Targets: `NopCodeResourceGraphBizModel`、JUnit
 
 - Item Types: `Feature`
 
-- [ ] `getDeltaMatrix(indexId, limit)`：DELTA_OVERRIDE 边（service 层字面量 "DELTA_OVERRIDE"，禁止引用生成的 DAO 常量——发散值 "10"）按 toPath（basePath）聚合行，**order by toPath asc**（行界+total 语义确定性，审查 ②）；行内 overrides 按 layerPriority 升序；行数 ≤ limit（缺省 100、硬上限 fail-fast 同既有纪律）；返回 total（命中行总数，即便超出 limit 也如实报告总数供分页裁定——只报告数字不吐超出数据）
-- [ ] JUnit：(a) 聚合与排序正确（用 resdep-models `_delta` 夹具）；(b) limit 越界 fail-fast；(c) 无 Delta 夹具索引返回空 rows 非异常；(d) total 与行数语义正确
-- [ ] **接线验证**：读 NopResourceDependency DELTA_OVERRIDE 行（同 getDeltaOverrides 数据源）
-- [ ] **无静默跳过**：越界抛错
+- [x] `getDeltaMatrix(indexId, limit)`：DELTA_OVERRIDE 边（service 层字面量 "DELTA_OVERRIDE"，禁止引用生成的 DAO 常量——发散值 "10"）按 toPath（basePath）聚合行，**order by toPath asc**（行界+total 语义确定性，审查 ②）；行内 overrides 按 layerPriority 升序；行数 ≤ limit（缺省 100、硬上限 fail-fast 同既有纪律）；返回 total（命中行总数，即便超出 limit 也如实报告总数供分页裁定——只报告数字不吐超出数据）
+- [x] JUnit：(a) 聚合与排序正确（用 resdep-models `_delta` 夹具）；(b) limit 越界 fail-fast；(c) 无 Delta 夹具索引返回空 rows 非异常；(d) total 与行数语义正确
+- [x] **接线验证**：读 NopResourceDependency DELTA_OVERRIDE 行（同 getDeltaOverrides 数据源）
+- [x] **无静默跳过**：越界抛错
 
 Exit Criteria:
 
-- [ ] 测试 (a)–(d) 全绿，既有测试零回退
-- [ ] No owner-doc update required（Phase 2 一并写）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 测试 (a)–(d) 全绿，既有测试零回退
+- [x] No owner-doc update required（Phase 2 一并写）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - 矩阵面板 + 影响面板
 
