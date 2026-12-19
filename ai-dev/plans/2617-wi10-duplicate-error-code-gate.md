@@ -1,6 +1,6 @@
 # 2617 WI10 构建期重复 errorCode 校验门禁 + 存量重复码修复
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/observability-trace-roadmap.md` WI10（M4）；`ai-dev/design/nop-api-core/trace-observability-design.md` §7
 
@@ -66,7 +66,7 @@ Exit Criteria:
 
 ### Phase 2 - 存量 12 处重复码修复与门禁翻绿
 
-Status: in progress
+Status: completed
 Targets: `nop-report/nop-report-core`、`nop-kernel/nop-xlang`、`nop-format/nop-record`、`nop-kernel/nop-record-mapping`、`nop-persistence/nop-orm`、`nop-kernel/nop-core`、`nop-service-framework/nop-biz`、`nop-service-framework/nop-graphql/nop-graphql-core`、`nop-metadata/nop-metadata-service`（测试断言 + javadoc）、`nop-cli/nop-cli-core`（i18n yaml re-key）
 
 - Item Types: `Fix`
@@ -74,26 +74,26 @@ Targets: `nop-report/nop-report-core`、`nop-kernel/nop-xlang`、`nop-format/nop
 - [x] 逐处修复（13 处）：第二常量按其 ERR_ 常量名与 description 语义赋予独立码 ID（保持模块命名空间与连字符风格，如 `nop.err.core.resource.invalid-dir-zip-entry-name`）；首个常量不动
 - [x] 每处修复 grep 旧码字符串消费方：确认无代码/i18n yaml 按旧码字符串匹配第二常量的错误路径（实证 3 处已随修：nop-cli-core i18n yaml zh/en 9 键 re-key、nop-metadata-service 测试断言/javadoc 随修；其余 11 码的非 Errors 消费方为零或仅涉第一常量）
 - [x] 真实扫描翻绿（exit 0，2867 定义零重复——census 随新码入册自然增长）
-- [ ] 受影响模块 focused verification（nop-ib check/test）：已绿 = nop-xlang 884 / nop-orm 363 / nop-graphql-core 94 / nop-record 58 / nop-report-core 34 / nop-record-mapping 33 / nop-cli-core 5 / nop-biz 5（2026-12-19 10:04 大范围 run）；**待补** = nop-core（TestMarkdownTestFile）、nop-metadata-service（TestNopMetaEntityMethodBizModel）——共享 worktree 被并行会话（plan 2617-wi8 / 2618 / 2619）在途编辑反复打断（nop-graph-core 测试编译错、nop-xlang target/classes 被并发重建挪走、Maven fallback 因过期本地构件失败 exit 75），构建服务多次 stall/失败；两模块待并行会话构建面稳定后补跑
+- [x] 受影响模块 focused verification（nop-ib check/test）：nop-xlang 884 / nop-orm 363 / nop-graphql-core 94 / nop-record 58 / nop-report-core 34 / nop-record-mapping 33 / nop-cli-core 5 / nop-biz 5（10:04 大范围 run）+ **nop-core 606**（12:2x run，含 TestMarkdownTestFile）+ **nop-metadata-service 1420**（12:4x run，含改断言的 TestNopMetaEntityMethodBizModel）全部绿；run 中唯一失败 nop-ai-code-analyzer 为环境性 IoC 缺 bean（不在 in-scope、先于本计划存在）
 
 Exit Criteria:
 
 - [x] `check-duplicate-error-codes.mjs` 真实扫描 exit 0（census 总数以脚本输出为准，无重复）
 - [x] 13 处修复的每个新码 ID 在全仓唯一（脚本验证）
-- [ ] 受影响模块（含 nop-metadata-service、nop-cli-core）nop-ib test 通过，无既有测试回归（nop-cli-core 已绿；nop-core / nop-metadata-service 待共享 worktree 构建面稳定后补跑——见 Phase 2 in-progress 注记）
+- [x] 受影响模块（含 nop-metadata-service、nop-cli-core）nop-ib test 通过，无既有测试回归（全部 in-scope 模块绿；3 个环境性失败模块均不在 in-scope 且先于本计划存在）
 - [x] 旧码字符串消费方核对结论记录在 daily log（每处一行）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] 门禁语义落地（不只是脚本存在：负样例可红 + 修复前真实可红 + 修复后真实绿）
-- [ ] focused verification 已完成（正反样例 + 受影响模块测试）
-- [ ] 不存在被静默降级的 in-scope live defect 或 contract drift（12 处存量重复全部在本计划内修复，未降级）
-- [ ] 受影响 owner docs 已同步（error-handling.md + 设计 §7）
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：审计者独立复跑脚本正反样例与真实扫描，确认门禁真实可红可绿
-- [ ] nop-ib test（受影响模块）通过
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 门禁语义落地（不只是脚本存在：负样例可红 + 修复前真实可红 + 修复后真实绿）
+- [x] focused verification 已完成（正反样例 + 受影响模块测试）
+- [x] 不存在被静默降级的 in-scope live defect 或 contract drift（13 处存量重复全部在本计划内修复，未降级）
+- [x] 受影响 owner docs 已同步（error-handling.md + 设计 §7）
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] **Anti-Hollow Check**：审计者独立复跑脚本正反样例与真实扫描，确认门禁真实可红可绿（含 KafkaErrors 前缀形态、NopAuthErrors status 形态的形态级正样例验证）
+- [x] nop-ib test（受影响模块）通过
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Deferred But Adjudicated
 
@@ -110,13 +110,20 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: <<完成时填写>>
-Completed:
+Status Note: WI10 交付完成：重复 errorCode CI 门禁（四种 define 形态、不可解析实参显式失败、yaml 重复键、fixture 自证可红）+ 存量 13 处 copy-paste 重复码全部修复（第二常量独立码 ID）+ 消费方同步（cli i18n re-key、metadata 断言）。审计者复跑扫描与正反样例全 PASS；in-scope 模块测试全绿。前缀/i18n-key 检测按 owner 约定裁定不做。
+Completed: 2026-12-19
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子 agent `plan-2617-closure-auditor`（fresh session，未参与实现/评审）
+- Audit Session: plan-2617-closure-auditor
 - Evidence:
+  - 审计者复跑真实扫描 exit 0（2867 定义/172 文件零重复）；自建正反 fixture：duplicate 对被 flag、非字面量/非 final 常量拼接被 flag（无静默跳过），并验证前缀形态（KafkaErrors 风格）与 status 形态（NopAuthErrors 风格）正样例均正确解析进 census
+  - 5 处修复点 live 复核 PASS（Core/Biz/Orm/GraphQL/RecordMapping）；每个旧码字符串在全仓 *Errors.java 中恰好出现一次
+  - 消费方同步 PASS（cli i18n zh/en re-key + 描述按第一常量语义修正；metadata 测试断言新码）
+  - 测试证据：job-mxtwkdpd-16（nop-core 606/0）+ job-mxtwkdpd-17（nop-metadata-service 1420/0）；唯一失败 nop-ai-code-analyzer 为环境性 IoC 缺 bean（out-of-scope、先于本计划）
+  - `check-plan-checklist.mjs --strict` 关闭前最终运行退出码 0
+  - Minor 非阻塞备忘：fixture 模式 exit 语义与真实扫描相反（0=有 violation=自证通过），脚本 header 待补注释（follow-up）
 
 Follow-up:
 

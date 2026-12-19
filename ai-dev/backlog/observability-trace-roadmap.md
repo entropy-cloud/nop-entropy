@@ -54,7 +54,7 @@
 
 ### M4 — 错误编号体系增强
 
-- [ ] WI10 构建期重复 errorCode 校验：扫描全部 `XxxErrors.java`/`app.errors.yaml`，检测重复/冲突码并在 CI 门禁失败（deps: 无）
+- [x] WI10 构建期重复 errorCode 校验：扫描全部 `XxxErrors.java`/`app.errors.yaml`，检测重复/冲突码并在 CI 门禁失败（Plan: `ai-dev/plans/2617-wi10-duplicate-error-code-gate.md`；含存量 13 处重复码修复；前缀/i18n-key 检测按 owner 约定裁定不做，见该 plan Deferred But Adjudicated）
 - [ ] WI11 错误聚合与去重：按 errorCode 聚合内存/可持久化计数器（首次/最近 seq、发生次数、最近参数），重复异常识别与可选限流——只做聚合计数，traceId 索引归 WI12 避免双写；`NopException.alreadyTraced` 语义贯通（deps: WI1）
 - [ ] WI12 errorCode→traceId 索引：异常发生时记录 (errorCode, traceId, 时间) 环形缓冲，供反查（deps: WI11, WI3）
 
