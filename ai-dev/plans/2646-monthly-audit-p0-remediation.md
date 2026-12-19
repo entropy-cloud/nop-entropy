@@ -1,0 +1,222 @@
+# 2646 月度审查 P0 缺陷修复（测试先行）
+
+> Plan Status: active
+> Last Reviewed: 2026-12-20
+> Source: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md`（2026-12-20 月度深度审查，1 Blocker / 68 Major）
+> Related: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/findings/`（各 finding 的 file:line 证据）
+
+## Purpose
+
+把月度审查中 **P0 级**（summary §6 第一档）的 1 个 Blocker + 8 个 Major 缺陷收口：每个缺陷先补「红」的复现测试（修复前必须失败），再修复转「绿」，全部经 nop-ib 验证。P1/P2 缺陷不在本计划内（见 Non-Goals 与 Deferred）。
+
+## Current Baseline
+
+以下事实均来自审查报告并在 2026-12-20 对 live repo 复核成立：
+
+- **B-1（Blocker）** `nop-tools/nop-git`：`JGitRepositoryService.open()`（`nop-git-core/.../JGitRepositoryService.java:93-96`）用 `canonicalRoot(workDir)`（`:822-828`，仅 `toRealPath()`，不向上查找仓库根）作为 `DefaultGitPolicyEngine.load()` 的策略根；`GitPolicyLoader.loadLayers`（`policy/GitPolicyLoader.java:48-57`）只查 `<root>/.nop-git/policy.yaml`。从仓库子目录打开服务时项目策略层为空，守卫不拦截、不审计（审查员已实测：根目录 `worktree list` deny，子目录 exit 0 无审计）。
+- **T-2（Major×2）** `ClassModelBuilder.discoverDeclaredFields`（`nop-kernel/nop-core/.../impl/ClassModelBuilder.java:413`）对 private 字段直接 `continue`，因此 `TraceBizActionDecoratorCollector.java:31-32`（`@InjectValue("@cfg:nop.trace.biz-span.enabled|true") private boolean enabled`）与 `TouchLedgerActionDecoratorCollector.java:39-40`（`@InjectValue("@cfg:nop.devtools.recorder.touch-ledger.max-entries|10000") private int maxEntries`）的字段永不被注入，配置键不生效（当前值 = 字段初始化值 / beans.xml 硬编码）。
+- **T-1（Major×3）** 追踪 scope 在请求线程 `makeCurrent`、在 `whenComplete` 完成线程 `close`：`nop-service-framework/nop-graphql` `GraphQLWebService.java:128,144-151`；`nop-service-framework/nop-biz` 经 `TraceBizActionDecorator.java:44-55`（async action）；`nop-observability` `TraceRpcServiceOnGraphQLInterceptor.java:44-48`。OTel 1.58/1.63 `ScopeImpl.close` 跨线程被忽略（字节码已核实），`NoopTraceFacade` 的 ThreadLocal 状态链在请求线程无界增长并污染完成线程。现无任何测试覆盖「close 必须发生在开启线程」。
+- **T-3a（Major）** nop-ib 看门狗：`ServiceCore.java:583-616`（`LineTee.write(int)` 刷新 `lastActivityNanos`）——`PrintStream` 实际走批量 `write(byte[],int,int)`（`:601`，无刷新），持续输出超 30min 的健康 job 会被判 stalled 并 `killAll`。
+- **T-3b（Major）** nop-ib `JsonIn.silentParseSequence`（`nop-tools/nop-ib/.../json/JsonIn.java:65-79`）：迁移平台 `JsonParser` 后多文档序列自第 2 个文档起抛错被 `catch(Exception){return null}` 吞掉（审查员用发布 jar 实测 `{"a":1} {"b":2}` → null）。消费方 `ServeHttp.jobSnapshot/parseCliOutput`（`ServeHttp.java:711-733`）依赖「多行→对象数组」契约。
+- **T-4a（Major）** devtools-gateway 会话劫持：`DevToolsSessionManager.java:96-98` 客户端指定 sessionId 重复 attach 时直接返回现存会话并覆盖用户上下文（`DevToolsGatewayRuntime.java:155`）；错误码 `ERR_DEVTOOLS_SESSION_EXISTS` 已定义（`NopDevToolsErrors.java:36`）但零引用。
+- **T-4b（Major）** devtools-gateway 身份可伪造：`DevToolsGatewayHandler.java:132` 把 attach 消息体 params 当「握手头」传给 `IUserContextExtractor.extractFromHeaders`（`Runtime:140`），attach 是唯一不做 schema 校验的带参方法。
+- **T-4c（Major）** recorder 导出任意目录写：`RecordingGatewaySpi.java:137-140` 的 `bundleDir` 来自 WS 客户端 options，无路径白名单约束，`new File(bundleDir)` 任意目录写固定文件名。
+- **T-4d（Major）** recorder 会话泄漏：`RecordingSessionManager.java:76-90,169` stop→SEALED/EXPORTED/EXPIRED 路径永不递减 `activeSessionCount`，ABORTED/EXPORTED 会话永不从 `sessions` 移除 → 8 次 stop 后永久 `TOO_MANY_SESSIONS`、内存无界。
+
+## Goals
+
+- 上述 9 个缺陷全部修复；每个缺陷在修复前有一条「红」复现测试（证明缺陷存在），修复后同测试转「绿」并入库。
+- 全部构建/测试验证经 nop-ib 服务执行（`~/nop-ib/bin/ib-run check ...`），不留未验证的改动。
+
+## Non-Goals
+
+- P1/P2 缺陷（summary §6 第二、三档，含流引擎 T-5、nop-code T-6、observability T-7、actuator 白名单化 T-4 剩余项、docs SSOT 清理）不在本计划：数量大且多数需要独立设计裁定，将由 successor plan 承接（见 Deferred But Adjudicated）。
+- 不做 `ClassModelBuilder` 对 `@Inject`/`@InjectValue` private 字段的 fail-fast 框架增强（属 `nop-core` 框架核心 Protected Area，需独立设计 + 全平台回归面评估；本计划只修 2 处现存死配置并留框架增强为 follow-up）。
+- 不重构 NoopTraceFacade/OTel facade 的整体 scope API 设计；只收敛「开启线程 ≠ 关闭线程」的调用面缺陷。
+
+## Scope
+
+### In Scope
+
+- `nop-tools/nop-git`（B-1）
+- `nop-kernel/nop-api-core` + `nop-service-framework/nop-graphql` + `nop-service-framework/nop-biz` + `nop-observability`（T-1，涉及 `nop-api-core` TraceFacade 契约：允许新增 API/辅助方法，不删除既有签名）
+- `nop-service-framework/nop-biz`、`nop-dev-tools/nop-devtools-recorder`（T-2 两处字段可见性）
+- `nop-tools/nop-ib`（T-3a、T-3b）
+- `nop-dev-tools/nop-devtools-gateway`（T-4a、T-4b）
+- `nop-dev-tools/nop-devtools-recorder`（T-4c、T-4d）
+
+### Out Of Scope
+
+- 其他全部审查 findings（`findings/` 下未列入 P0 的 59 个 Major、169 Minor、46 Nit）
+- devtools 会话归属校验进 SPI 签名等结构性安全重构（T-4 剩余项）
+
+## Execution Plan
+
+> 执行纪律：每项先写复现测试并在**修复前**跑出失败（记录到 daily log），再修复，同测试转绿。多缺陷共用同一测试类时允许合批提交，但红→绿证据必须逐缺陷记录。
+
+### Phase 1 - nop-git 策略根解析（B-1）
+
+Status: planned
+Targets: `nop-tools/nop-git/nop-git-core/src/main/java/io/nop/git/core/JGitRepositoryService.java`、`nop-git-cli`、`nop-git-ioc`（调用面核对）
+
+- Item Types: `Fix | Proof`
+
+- [ ] 写复现测试：在临时仓库根放置 `.nop-git/policy.yaml`（deny 规则），从**子目录**调用 open/CLI 路径执行被 deny 的操作——修复前断言失败（当前绕过）
+- [ ] 修复策略根解析：`open()/init()` 及 CLI/IoC 入口改为按 JGit 已解析的仓库工作树根（或向上查 `.git`）加载策略，语义为「策略永远来自仓库根」
+- [ ] 保持既有行为：仓库根调用、`policyPath` 显式配置（plan 2582 契约）、user-home 层叠顺序不变
+
+Exit Criteria:
+
+- [ ] Phase 1 的复现测试在修复前失败（红证据记录于 daily log），修复后通过
+- [ ] 新增测试：子目录打开 → 策略生效（deny 拦截 + 审计记录）；仓库根打开行为回归不变；`policyPath` 显式配置仍被尊重
+- [ ] `nop-tools/nop-git` 全模块 check（nop-ib）通过
+- [ ] No owner-doc update required（策略解析语义与 `docs-for-ai/03-modules/nop-git.md` 既有描述一致，若不一致则同步修正）
+- [ ] `ai-dev/logs/` 条目已更新
+
+### Phase 2 - 追踪 scope 同线程关闭（T-1，3 处）
+
+Status: planned
+Targets: `nop-kernel/nop-api-core`（TraceFacade/Scope 契约）、`nop-service-framework/nop-graphql`、`nop-service-framework/nop-biz`、`nop-observability`
+
+- Item Types: `Fix | Proof | Decision`
+
+- [ ] **Decision（硬前置，先裁定再写红测试）**：确定收敛方案（候选：调用点在开启线程捕获 scope 并保证同线程 close；或 facade 提供「线程一致性守卫」），在 plan 中记录裁定与理由。红测试断言点与三处修复点同层：**「请求线程 trace 状态在异步完成后恢复到进入前状态」**（调用面级别断言），不做 OTel 库内部行为（ScopeImpl.close 跨线程忽略）断言
+- [ ] 写复现测试：对 `NoopTraceFacade`（ThreadLocal 语义可断言）在调用面模拟「开启 span → 异步完成回调执行业务 close」——修复前断言失败（请求线程状态未恢复）
+- [ ] 修复 `GraphQLWebService.java:128,144-151`、`TraceBizActionDecorator.java:44-55`、`TraceRpcServiceOnGraphQLInterceptor.java:44-48` 三处调用面
+- [ ] OTel 路径按 Decision 裁定收敛：若引入守卫则守卫有单测；若由调用点修复覆盖则做代码追踪 + Noop 桥等价断言并记录（明确不写 OTel SDK 跨线程 context 断言）
+- [ ] `nop-api-core` TraceFacade 契约变更的回归面 = 全部 3 个实现：`NoopTraceFacade`、`OtelTraceFacade`、nop-api-core 测试 `StubFacade`（逐一确认同步）
+
+Exit Criteria:
+
+- [ ] 复现测试修复前红、修复后绿（两套 facade：Noop 与 OTel 桥）
+- [ ] 三处调用点各有 focused 测试证明：异步完成路径不泄漏请求线程状态（断言请求线程 trace 状态在完成后与进入前一致）
+- [ ] `nop-api-core`、`nop-graphql`、`nop-biz`、`nop-observability` check + focused tests（nop-ib）通过
+- [ ] `nop-api-core` 契约变更（如有新增方法）列出全部实现并确认已同步
+- [ ] 相关 owner doc（`docs-for-ai/` observability/service-layer 若描述了 scope 语义）已核对更新，否则 `No owner-doc update required`
+- [ ] `ai-dev/logs/` 条目已更新
+
+### Phase 3 - IoC private 字段死配置（T-2，2 处）
+
+Status: planned
+Targets: `nop-service-framework/nop-biz/.../TraceBizActionDecoratorCollector.java`、`nop-dev-tools/nop-devtools-recorder/.../TouchLedgerActionDecoratorCollector.java`
+
+- Item Types: `Fix | Proof`
+
+- [ ] 写复现测试：经 IoC 容器按 beans 配置实例化两个 collector，设置对应配置键/beans 属性——修复前断言失败（private 字段值不随配置变化）
+- [ ] 修复两处字段可见性（改为 NopIoC 可注入的可见性），并核对 beans.xml 既有装配不被破坏（`touch-ledger` 的 beans.xml 硬编码 10000 与配置键默认值的优先级语义需保持一致）
+- [ ] 核对全仓无第 3 处同类新增（审查已知仅此 2 处，修复后 grep 门留档）
+
+Exit Criteria:
+
+- [ ] 复现测试修复前红、修复后绿：配置键实际生效（值随配置变化）
+- [ ] `nop-biz`、`nop-devtools-recorder` check + focused tests（nop-ib）通过
+- [ ] No owner-doc update required（不引入新配置键，仅让既有键生效）
+- [ ] `ai-dev/logs/` 条目已更新
+
+### Phase 4 - nop-ib 看门狗活性信号与 JsonIn 多文档（T-3a/T-3b）
+
+Status: planned
+Targets: `nop-tools/nop-ib/.../ServiceCore.java`、`nop-tools/nop-ib/.../json/JsonIn.java`、`ServeHttp.java`（消费面验证）
+
+- Item Types: `Fix | Proof`
+
+- [ ] T-3a 复现测试（可行路径，二选一）：①直接断言批量 `write(byte[],int,int)` 后 `lastActivityNanos` 前进（修复前不前进）；②用可配阈值 `nop.ib.jobStallTimeoutMillis` 调短后做 job 级 stalled 判定测试——**禁止写等待 30min 的真实时长测试**
+- [ ] T-3a 修复：批量 write 路径刷新活性 + 「持续输出」健康 job 不被误杀（补充 stalled 判定的持续性豁免语义）
+- [ ] T-3b 复现测试：`silentParseSequence` 解析 `{"a":1} {"b":2}` 与 `{"a":1}\n{"b":2}`——修复前返回 null；修复后返回 2 元素
+- [ ] T-3b 修复：多文档序列正确累积；解析失败不再静默吞为 null（至少记录日志/可区分错误）
+- [ ] `ServeHttp.jobSnapshot/parseCliOutput` 的「多行→对象数组」契约有测试钉住
+
+Exit Criteria:
+
+- [ ] 两个复现测试修复前红、修复后绿
+- [ ] nop-ib `check`（nop-ib 服务）通过；`JsonIn`、watchdog 路径有 focused 测试
+- [ ] No owner-doc update required
+- [ ] `ai-dev/logs/` 条目已更新
+
+### Phase 5 - devtools-gateway 会话劫持与身份伪造（T-4a/T-4b）
+
+Status: planned
+Targets: `nop-dev-tools/nop-devtools-gateway/.../DevToolsSessionManager.java`、`DevToolsGatewayRuntime.java`、`Handler.java`
+
+- Item Types: `Fix | Proof`
+
+- [ ] T-4a 复现测试：用户 A attach sessionId X 后，用户 B 用同一 X attach——修复前 B 获得他人会话；修复后拒绝（启用既有 `ERR_DEVTOOLS_SESSION_EXISTS`，fail-closed）
+- [ ] T-4a 修复：重复 attach 同一 sessionId 显式失败（`ERR_DEVTOOLS_SESSION_EXISTS`）；同连接重 attach 豁免语义在此落死：仅当现存会话的原连接已 closed/detached 时允许原身份重连恢复，其余一律拒绝（Decision 记录于本 item 完成时的 plan 备注）
+- [ ] T-4b 复现测试：attach 消息体传入伪造身份字段——修复前被当作已认证身份；修复后身份只来自真实握手头（或经 schema 校验 + 显式声明的字段），伪造路径 fail-closed
+- [ ] T-4b 修复：attach 参数走 schema 校验（与其他带参方法一致）；`IUserContextExtractor` 输入来源修正为真实握手头；端点 javadoc 与实现一致
+- [ ] 补充：T-4a 拒绝路径所需的最小会话表清理接线有测试（仅限本修复必需部分）
+
+Exit Criteria:
+
+- [ ] 两个复现测试修复前红、修复后绿
+- [ ] gateway check + focused tests（nop-ib）通过
+- [ ] owner doc（`docs-for-ai/` devtools-gateway 相关描述若声明「握手头提取」）与修正后实现一致，否则同步修正
+- [ ] `ai-dev/logs/` 条目已更新
+
+### Phase 6 - recorder 导出路径约束与会话回收（T-4c/T-4d）
+
+Status: planned
+Targets: `nop-dev-tools/nop-devtools-recorder/.../RecordingGatewaySpi.java`、`RecordingSessionManager.java`
+
+- Item Types: `Fix | Proof`
+
+- [ ] T-4c 复现测试：export 传入仓库外 `bundleDir`——修复前写成功；修复后拒绝（路径白名单：仅允许配置的导出根目录之下，或显式配置项，fail-closed）
+- [ ] T-4c 修复：`bundleDir` 归一化 + 边界校验（拒绝 `..`/绝对路径逃逸/越出白名单根）
+- [ ] T-4d 复现测试：连续 start/stop（SEALED/EXPORTED）≥8 次——修复前第 8 次起永久 `TOO_MANY_SESSIONS`；修复后计数与会话表正确回收，abort 路径同样回收
+- [ ] T-4d 修复：所有终态路径递减 `activeSessionCount` 并从 `sessions` 移除；`TouchLedgerStore` abort 路径 `removeSession` 接线确认
+
+Exit Criteria:
+
+- [ ] 两个复现测试修复前红、修复后绿；回收路径含 EXPORTED/ABORTED/EXPIRED 全分支测试
+- [ ] recorder check + focused tests（nop-ib）通过
+- [ ] No owner-doc update required（白名单若新增配置键，则登记到 owner doc 并在此勾选）
+- [ ] `ai-dev/logs/` 条目已更新
+
+## Closure Gates
+
+- [ ] 全部 6 个 Phase Status: completed，Exit Criteria 全勾
+- [ ] 9 个缺陷全部完成红→绿闭环（红证据在 daily log，绿测试入库）
+- [ ] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect
+- [ ] 受影响 owner docs 已核对同步（各 Phase 已逐条裁定）
+- [ ] 独立子 agent closure-audit 已完成，Evidence 写入本文件 Closure 段
+- [ ] Anti-Hollow Check：closure audit 追踪修复的运行时调用链（如策略加载真实进入 open() 路径、守卫在 WS handler 真实接线），非仅类型存在
+- [ ] 受影响模块 nop-ib `check` 全绿（nop-git、nop-api-core/nop-graphql/nop-biz/nop-observability、nop-ib、nop-devtools-gateway、nop-devtools-recorder）
+- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module <affected> --severity high` 退出码 0
+
+## Deferred But Adjudicated
+
+### P1/P2 缺陷（summary §6 第二、三档）
+
+- Classification: `out-of-scope improvement` → successor ownership
+- Why Not Blocking Closure: 本计划结果面限定为 P0（9 个缺陷）；P1 各项（流引擎 T-5、nop-code T-6、observability T-7、nop-ib 假绿其余 4 条、DLQ PG、baggage、nop-code 权限/limit、actuator 白名单）需要独立设计裁定与更大回归面，混入会破坏单一结果面
+- Successor Required: `yes`
+- Successor Path: 建议按模块拆 successor plan（nop-stream / nop-code / observability / nop-ib-P1 / devtools-P1 / docs-SSOT），入口为 `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md` §6
+
+### ClassModelBuilder 对 @Inject/@InjectValue private 字段 fail-fast（框架增强）
+
+- Classification: `optimization candidate`
+- Why Not Blocking Closure: 属 `nop-core` 框架核心 Protected Area，需设计文档 + 全平台回归面评估；本计划已修复 2 处现存死配置并留 grep 门
+- Successor Required: `yes`
+- Successor Path: 独立 framework plan
+
+### devtools 拦截面跨会话注册表无界增长（审查 gw-F03 Minor 部分）
+
+- Classification: `out-of-scope improvement`
+- Why Not Blocking Closure: 属 devtools 拦截面结构性重构（InterceptRegistry 按会话隔离 + 生命周期清理），超出「会话劫持/身份伪造」最小修复面；已归入 devtools-P1 successor
+- Successor Required: `yes`
+- Successor Path: devtools-P1 successor plan（见 Deferred 第一条 successor 说法）
+
+## Non-Blocking Follow-ups
+
+- 修复过程中若发现同族未列入审查的第 3 处 `@InjectValue` private，按同 Phase 模式顺带修复并记录
+
+## Closure
+
+Status Note: （待关闭时填写）
+Completed: （待填写）
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: （待独立 closure audit 后填写）
+- Evidence: （待填写）
