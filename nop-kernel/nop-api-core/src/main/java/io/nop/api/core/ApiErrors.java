@@ -125,6 +125,10 @@ public interface ApiErrors {
     ErrorCode ERR_CONTEXT_ALREADY_CLOSED =
             define("nop.err.api.context-already-closed", "上下文对象已经被关闭，不允许再更新：seq={seq}", ARG_SEQ);
 
+    ErrorCode ERR_TRACE_FACADE_ALREADY_INITIALIZED =
+            define("nop.err.api.trace.facade-already-initialized",
+                    "TraceFacadeProvider已经初始化，不允许再次初始化");
+
     ErrorCode ERR_IOC_BEAN_CONTAINER_NOT_INITIALIZED =
             define("nop.err.api.ioc.bean-container-not-initialized",
                     "Ioc容器尚未初始化");
