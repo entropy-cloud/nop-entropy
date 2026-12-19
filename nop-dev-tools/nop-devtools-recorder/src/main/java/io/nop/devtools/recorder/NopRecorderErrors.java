@@ -59,4 +59,16 @@ public interface NopRecorderErrors {
     ErrorCode ERR_DEVTOOLS_RECORDER_TOUCH_LEDGER_WRITE_FAIL = define(
             "nop.err.devtools.recorder.touch-ledger-write-fail",
             "touch ledger blob write failed");
+
+    ErrorCode ERR_DEVTOOLS_RECORDER_TOUCH_LEDGER_NOT_FOUND = define(
+            "nop.err.devtools.recorder.touch-ledger-not-found",
+            "touch ledger blob not found for the given ledgerId");
+
+    ErrorCode ERR_DEVTOOLS_RECORDER_TOUCH_LEDGER_PARSE_FAIL = define(
+            "nop.err.devtools.recorder.touch-ledger-parse-fail",
+            "touch ledger blob parse failed");
+
+    ErrorCode ERR_DEVTOOLS_RECORDER_TOUCH_LEDGER_MERGE_ARGS_EMPTY = define(
+            "nop.err.devtools.recorder.touch-ledger-merge-args-empty",
+            "touch ledger merge requires at least one ledgerId");
 }

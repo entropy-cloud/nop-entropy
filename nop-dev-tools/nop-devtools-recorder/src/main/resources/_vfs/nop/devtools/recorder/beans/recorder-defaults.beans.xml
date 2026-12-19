@@ -54,6 +54,14 @@
         <property name="touchLedgerBlobWriter" ref="nopTouchLedgerBlobWriter" ioc:lazy-property="true"/>
     </bean>
 
+    <!-- 触达账本查询面（observability-analysis-fusion WI4，Plan 2637）：经
+         biz-defaults by-annotation=BizModel collect 进入 biz 对象管理器，admin 权限。 -->
+    <bean id="nopTouchLedgerQueryBizModel" class="io.nop.devtools.recorder.ledger.TouchLedgerQueryBizModel">
+        <ioc:condition>
+            <if-property name="nop.devtools.recorder.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+    </bean>
+
     <!-- 触达账本 blob 写入器（Plan 2636）：store 惰性解析（runtime 注入优先，缺省
          VFS 覆盖目录），构造期不触 VFS -->
     <bean id="nopTouchLedgerBlobWriter" class="io.nop.devtools.recorder.ledger.TouchLedgerBlobWriter">
