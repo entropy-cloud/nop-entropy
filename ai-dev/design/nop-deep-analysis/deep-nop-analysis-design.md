@@ -1,7 +1,7 @@
 # nop 平台深度分析设计（Java 代码 + 框架知识统一图）
 
 Status: draft
-Roadmap: `docs/roadmaps/deep-analysis-roadmap.md`
+Roadmap: `ai-dev/backlog/deep-analysis-roadmap.md`
 Related: `nop-code/design/ai-code-index-graphql-design.md`
 
 ## 1. 目标与非目标
@@ -210,3 +210,15 @@ IResourceEdgeExtractor {
 | WI12–15 | §5 |
 | WI16–17 | 外部仓导入，另行设计文档（analysis-store JSON → 本图节点/边映射） |
 | WI18 | §6 风险 1（表达式字面量启发式扫描） |
+
+
+## 与触达账本的静态↔动态对拍（observability-analysis-fusion WI5，Plan 2644）
+
+`DeadSurfaceBizModel`（`@BizModel("DevDeadSurface")`，nop-code-service `reconcile/` 包，admin）：
+`reconcile(ledgerId, sessionId?, indexId?)` 将 WI3 全量触达账本 blob（dataSource=full）
+⋈ 本图静态清单，输出三态——touched / untouched（零触达且入边 0）/ deadWithInbound
+（零触达但入边 >0，死方法/死模型动态实证）+ unresolved 双通道（账本幽灵键、静态不可解析
+名，各带 reason）+ 诚实信封（dataSource/captureWindow/ledgerId/joinMismatchRate，分母 0
+时为 null）。joinKey 归一规则与入边计数规则（排除 self/LOADER_REF，BIZ_REF 才计 bizAction
+入边）见 `DeadSurfaceStaticInventory` javadoc（代码级 SSOT）。采样 trace 不参与对拍
+（语义纪律：未见≠没发生）。

@@ -37,7 +37,7 @@ observability-trace-roadmap（15/15 已交付）落地了 APM 级 trace 底座�
 
 ### M3 — 静态↔动态 reconciliation
 
-- [ ] WI5 DeadSurfaceBizModel：span 触达集合（SpanSummaryBuffer 扩展为可持久化）⋈ deep-analysis 静态图 biz/模型节点全集，输出三态——touched / untouched / **静态有入边但运行期零触达**（死方法/死模型动态实证）；name-join 失配（bizMethod 与静态节点对不上）如实落 unresolved 通道，不猜测（Owner: 本 roadmap §3；deps: WI4）
+- [x] WI5 DeadSurfaceBizModel：WI3 全量触达账本（dataSource=full，采样通道经语义纪律裁定排除——未见≠没发生）⋈ deep-analysis 静态图 biz/模型节点全集，输出三态——touched / untouched / **静态有入边但运行期零触达**（死方法/死模型动态实证）；name-join 失配（bizMethod 与静态节点对不上）如实落 unresolved 通道，不猜测（Owner: 本 roadmap §3；deps: WI4）
 - [ ] WI6 缺口报告：三态结果 + 未解析 join 清单封装为结构化 finding（对齐诚实信封纪律：显式声明采集窗口、采样配置、join 失配率），可作为 KMS 侧 analysis-finding 对象导入（deps: WI5）
 
 ### M4 — 展示与后续（裁定挂起项）

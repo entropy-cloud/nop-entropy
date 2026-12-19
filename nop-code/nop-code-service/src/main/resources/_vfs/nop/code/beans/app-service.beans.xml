@@ -33,6 +33,12 @@
           class="io.nop.code.service.adapter.FluxViewEdgeExtractor"/>
     <bean id="io.nop.code.service.adapter.XlibRefEdgeExtractor"
           class="io.nop.code.service.adapter.XlibRefEdgeExtractor"/>
+    <bean id="io.nop.code.service.adapter.ExprLiteralEdgeExtractor"
+          class="io.nop.code.service.adapter.ExprLiteralEdgeExtractor"/>
+    <bean id="io.nop.code.service.impl.ExternalAnalysisStoreImporter"
+          class="io.nop.code.service.impl.ExternalAnalysisStoreImporter"/>
+    <bean id="io.nop.code.service.graph.NopCodeExternalStoreBizModel"
+          class="io.nop.code.service.graph.NopCodeExternalStoreBizModel"/>
 
     <bean id="io.nop.code.service.impl.CodeIndexService" ioc:default="true"
           class="io.nop.code.service.impl.CodeIndexService"/>
@@ -60,4 +66,10 @@
 
     <bean id="io.nop.code.service.impl.graph.CodeIndexExporter" ioc:default="true"
           class="io.nop.code.service.impl.graph.CodeIndexExporter"/>
+
+    <!-- observability-analysis-fusion WI5（Plan 2644）：死面动态实证查询面
+         （@BizModel("DevDeadSurface")，admin；经 by-annotation collect 进入
+         biz 对象管理器）。store 惰性解析（runtime → override 目录）。 -->
+    <bean id="nopDeadSurfaceBizModel" class="io.nop.code.service.reconcile.DeadSurfaceBizModel"
+          ioc:default="true"/>
 </beans>

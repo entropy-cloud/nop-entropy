@@ -79,9 +79,16 @@ public interface NopCodeErrors {
             define("nop.err.code.export-artifact-root-missing",
                     "Export artifact root is not configured: set cfg nop.code.export.artifact-root to use split mode");
 
+    ErrorCode ERR_CODE_IMPORT_FORMAT =
+            define("nop.err.code.import-format",
+                    "External analysis store import requires edges[] array: path={path}", ARG_FILE_PATH);
+
     ErrorCode ERR_CODE_MODULE_REQUIRED =
             define("nop.err.code.module-required",
                     "Partitioned graph query requires moduleId (fail-fast, no unpartitioned full fetch): indexId={indexId}. "
                             + "Call getResourceGraphModules to list partitions; root-level rows use the synthetic partition '(root)'",
                     ARG_INDEX_ID);
+    ErrorCode ERR_CODE_INDEX_AMBIGUOUS = define(
+            "nop.err.code.index-ambiguous",
+            "indexId is required when zero or multiple dependency indexes exist");
 }

@@ -18,6 +18,22 @@
             <groupId>io.github.entropy-cloud</groupId>
             <version>${project.version}</version>
         </dependency>
+        <!-- observability-analysis-fusion WI5（Plan 2644）：DeadSurface 读触达账本 blob
+             的单一访问点（DevToolsVfsStore.getContent）。gateway 零 ORM/DB 且不依赖
+             nop-code-*，无环。 -->
+        <!-- WI5 端到端测试（真实录制链：RecordingGatewaySpi + TouchLedgerBlobWriter）；
+             test scope，recorder 不依赖 nop-code-*，无环 -->
+        <dependency>
+            <artifactId>nop-devtools-gateway</artifactId>
+            <groupId>io.github.entropy-cloud</groupId>
+            <version>2.0.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <artifactId>nop-devtools-recorder</artifactId>
+            <groupId>io.github.entropy-cloud</groupId>
+            <version>2.0.0-SNAPSHOT</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <artifactId>nop-code-dao</artifactId>
             <groupId>io.github.entropy-cloud</groupId>
