@@ -42,7 +42,7 @@
 
 ### M2 — 关键路径埋点补齐
 
-- [ ] WI4 HTTP/RPC/GraphQL 边界 span：确认自动 instrumentation 覆盖面，平台侧补齐缺失边界（GraphQL resolver、RPC 服务拦截器改造为 span 创建点），span 属性统一携带 tenantId/moduleId/bizMethod（deps: WI2）
+- [x] WI4 HTTP/RPC/GraphQL 边界 span：确认自动 instrumentation 覆盖面，平台侧补齐缺失边界（GraphQL resolver、RPC 服务拦截器改造为 span 创建点），span 属性统一携带 tenantId/moduleId/bizMethod（Plan: `ai-dev/plans/2622-wi4-boundary-spans.md`；deps: WI2；ROOT 入站面拦截器 + GraphQL operation span；makeRpcProxy 路径与 biz 本地调用覆盖面裁定见该 plan；**顺带修复 WI2 模块 `_module` 标记缺失装配缺口**）
 - [ ] WI5 SQL span 与耗时：JDBC 层接入 OTel JDBC instrumentation 或在 `JdbcTemplateImpl` 建 span（sql 文本、usedTime、rows），与 `DaoMetricsImpl` 并存不重复计数（deps: WI4）
 - [ ] WI6 biz 方法与 XDSL 加载埋点：biz 方法统一耗时——挂载点为 `IRpcServiceInterceptor` 链新增 span 拦截器（与 `StatRpcServiceInterceptor` 并列）或 `BizInterceptorModel` 声明式挂接（非 RPC 暴露的本地 biz 调用缺口如实声明）；`ResourceComponentManager` 正常加载路径补耗时日志（debug 级 + 慢加载阈值 warn），支撑"加载即分析"链路观测（deps: WI4）
 

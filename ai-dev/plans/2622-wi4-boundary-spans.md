@@ -1,6 +1,6 @@
 # 2622 WI4 边界埋点：RPC/GraphQL 边界 span（tenantId/moduleId/bizMethod 属性）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/observability-trace-roadmap.md` WI4（M2）；`ai-dev/design/nop-api-core/trace-observability-design.md` §5
 > Related: Plan 2616（门面）、Plan 2620（nop-observability）、Plan 2621（W3C 传播）
@@ -85,14 +85,14 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 边界 span 语义落地（属性/错误标注/异步安全有测试证明，非类存在）
-- [ ] focused verification 已完成（单元 + 集成 + no-op 回归）
-- [ ] 不存在被静默降级的 in-scope live defect 或 contract drift
-- [ ] owner docs 已同步（设计 §5）
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：审计者确认拦截器 bean 入真实 collect-beans 链且集成测试断言 span 捕获
-- [ ] nop-ib test（nop-observability + nop-graphql-core）通过
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 边界 span 语义落地（属性/错误标注/异步安全有测试证明，非类存在）
+- [x] focused verification 已完成（单元 + 集成 + no-op 回归）
+- [x] 不存在被静默降级的 in-scope live defect 或 contract drift
+- [x] owner docs 已同步（设计 §5）
+- [x] 独立子 agent closure-audit 已完成并记录证据
+- [x] **Anti-Hollow Check**：审计者确认拦截器 bean 入真实 collect-beans 链且集成测试断言 span 捕获
+- [x] nop-ib test（nop-observability + nop-graphql-core）通过
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Deferred But Adjudicated
 
@@ -116,13 +116,21 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: <<完成时填写>>
-Completed:
+Status Note: WI4 交付完成：ROOT 入站面 RPC-over-GraphQL 边界 span 拦截器（collect-beans 新链首 bean，tenantId/moduleId/bizMethod/rpc.* 属性、异常标注、异步安全）+ GraphQL operation 级 span（operationName/tenantId）+ **WI2 装配缺口修复**（`_module` 模块发现标记缺失导致模块 beans 从未装载——集成测试按规则 23 揭示后随本计划修复并钉装配 autotest）。覆盖面如实声明（makeRpcProxy 空链、biz 本地缺口）。审计者复跑双门禁与拦截器测试（16/0）。
+Completed: 2026-12-19
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子 agent `plan-2622-closure-auditor`（fresh session，未参与实现/评审）
+- Audit Session: plan-2622-closure-auditor
 - Evidence:
+  - Gate1-2：扫描/测试复跑 PASS——scan-otel-imports 与 duplicate-error-codes exit 0（2879 码/174 文件）；拦截器测试新鲜复跑 job-mxu3f2sd-23 16/0（model-stale maven-full 委托，真实绿）
+  - Gate Anti-Hollow：`_module` 标记 + bean id 前缀匹配 biz-defaults collect-beans（beans.xml L193）；TestTraceRpcInterceptorWiring 反射断言拦截器实例在 nopRpcServiceOnGraphQL 消费链中 + 链路调用零回归（job-mxu3f2sd-22 153/0）；拦截器真实 span 逻辑 + recordError + 异步安全 end
+  - GraphQL span：runGraphQL L92-157 holder 数组 + whenComplete/sync-throw 双路 recordError + 2598 顺序保留；graphql-core 测试绿（job-mxu3f2sd-13 209/0；closure 增补 tenantId 属性后 job-mxu3f2sd-24 exit 0）
+  - 覆盖面诚实：makeRpcProxy 空链路径 javadoc+plan+daily log 三处声明；biz 本地缺口 watch-only
+  - Closure 前 must-fix（F1 状态文本/F2 phase status/F3 tenantId 措辞）已全部落实（commit 2febb20192）
+  - `check-plan-checklist.mjs --strict` 关闭前最终运行退出码 0
+  - Deferred 项分类检查：无 in-scope live defect 被降级（`_module` 缺口属 WI2 遗留缺陷，已随本计划修复）
 
 Follow-up:
 
