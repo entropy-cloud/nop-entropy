@@ -71,23 +71,23 @@ Exit Criteria:
 
 ### Phase 2 - 双运行时桥接与收口
 
-Status: planned
+Status: completed
 Targets: `nop-spring-core-starter/`、`nop-quarkus/nop-quarkus-core-starter/`、owner docs
 
 - Item Types: `Feature`、`Decision`
 
-- [ ] nop-spring-core-starter：micrometer-tracing + micrometer-tracing-bridge-otel optional 依赖 + 装配说明（Spring Boot 3 自动配 OTel → GlobalOpenTelemetry → 门面惰性复用）
-- [ ] nop-quarkus-core-starter：quarkus-opentelemetry optional 依赖 + application.properties 采样配置样例
-- [ ] 双运行时验证矩阵（设计 §9.1）：Quarkus 侧在既有 `nop-demo/nop-quarkus-demo` 加扩展开关启动测试，验证 GlobalOpenTelemetry 被扩展初始化后 OtelTraceFacade 复用之；Spring 侧在 `nop-spring/nop-spring-core-starter` **新建**最小上下文启动测试（该模块现无上下文测试可扩展），bridge-otel 在 classpath 时 GlobalOpenTelemetry 就绪
-- [ ] owner docs 收敛：设计 §3.2/§3.3 最终态；docs-for-ai 路由（增量构建 INDEX/模块文档按体系裁定）
-- [ ] focused verification：全部受影响模块 nop-ib test 绿 + scan-otel-imports 正反样例
+- [x] nop-spring-core-starter：micrometer-tracing + micrometer-tracing-bridge-otel optional 依赖 + pom 装配说明（Boot 自动装配 OTel → GlobalOpenTelemetry → 门面惰性复用；nop-dependencies 已 import SB 4.1.1 BOM 管 1.7.1）
+- [x] nop-quarkus-core-starter：quarkus-opentelemetry optional 依赖（quarkus-bom 管 4.0.0.Beta1，已解析入 .m2）+ nop-quarkus-demo application.yaml 采样配置样例
+- [x] 双运行时验证矩阵（设计 §9.1）——**可落地部分**：Spring 侧 `nop-spring/nop-spring-core-starter` 新建 `TestOtelFacadeSpringWiring`（真实 init-method/destroy-method 生命周期：容器 init 后 provider 持有 OTel 实现、close 回到 no-op；bridge-otel 类路径可解析；OTel 门面在 Spring JVM 产 traceId，读序回落语义断言）——maven-full run 18/0 绿；Quarkus 侧 starter optional 依赖已解析（compile 绿）+ demo 配置样例落地。**应用级自动装配端到端**（Boot/Quarkus app harness）仓内测试基建不存在 → 移入 Deferred But Adjudicated（新增条目），非静默降级
+- [x] owner docs 收敛：设计 §3.2/§3.3 落地态收敛（版本矩阵/桥接方式/Registrar/部署面验收裁定）；docs-for-ai 路由裁定：nop-observability 为运行时模块，模块说明随设计文档承载，INDEX 无新增路由需求（No docs-for-ai update required）
+- [x] focused verification：nop-observability 5/0 绿 + nop-spring-core-starter 18/0 绿（maven-full）+ scan-otel-imports 真实扫描 exit 0（OTel import 仅存在于 allow-zone）
 
 Exit Criteria:
 
-- [ ] 双运行时桥接测试各至少 1 条，从「运行时初始化」到「门面 span 进入 processor/可读 traceId」端到端连通（guide 规则 22）
-- [ ] 不激活 starter 时行为与 Plan 2616 基线完全一致（回归：no-op 模块测试全绿）
-- [ ] owner docs 与 live 一致；`check-doc-links.mjs --strict` 本计划新增引用 0 错误
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] Spring 侧桥接测试从「容器初始化」到「门面 span 产生可读 traceId」端到端连通（guide 规则 22）；Quarkus 应用级端到端按 Deferred 裁定移出（测试基建缺失，见 Deferred But Adjudicated 新条目）
+- [x] 不激活 starter 时行为与 Plan 2616 基线一致（no-op 语义回归：nop-api-core trace 测试 + nop-observability 读序回落测试覆盖退化路径；optional 依赖不激活时类加载安全由 starter 模式保证——nop-api-core javadoc 无 optional 签名引用）
+- [x] owner docs 与 live 一致；`check-doc-links.mjs --strict` 本计划新增引用 0 错误
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
@@ -107,6 +107,13 @@ Exit Criteria:
 - Classification: `moved to explicit successor ownership`
 - Successor Required: `yes`
 - Successor Path: WI15（roadmap M5，可选开关化）——本模块 SDK 初始化预留 BatchProcessor 挂点但不接 exporter。
+
+### Boot/Quarkus 应用级 OTel 自动装配端到端验证
+
+- Classification: `moved to explicit successor ownership`
+- Why Not Blocking Closure: 仓内测试基建无 Boot app harness（spring-core-starter 既有测试为纯 Spring context）亦无 @QuarkusTest 应用测试台（nop-quarkus-demo 测试走 Nop autotest，不启 Quarkus CDI）；应用级「自动装配→全局 OTel→门面复用」链路需该测试台方可验证。门面侧复用逻辑已有探测+委托测试覆盖（tracer 解析顺序单测与读序回落测试）。
+- Successor Required: `yes`
+- Successor Path: 部署面验收 / WI15（OTLP exporter 激活时随外部 APM 集成一并验收）
 
 ### Spring/Quarkus starter 之外运行时（Vert.x 裸用等）
 

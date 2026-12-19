@@ -73,7 +73,7 @@ nop-kernel 核心模块（nop-core/nop-xlang/nop-orm/nop-biz/nop-graphql）
 nop-api-core: ITraceSpan / TraceScope / TraceFacade（no-op 默认实现，
         │      内部保留本地 traceId 生成路径作为降级后备，见 §9.5）
         ▼
-nop-observability（新模块）: OTel 适配
+nop-observability（已落地，Plan 2620）: OTel 适配
   ├── OpenTelemetrySdk 初始化（可被运行时注入的 SdkOpenTelemetry 覆盖）
   ├── Quarkus 运行时: 让位给 quarkus-opentelemetry 的全局 OTel（GlobalOpenTelemetry）
   └── Spring 运行时: micrometer-tracing-bridge-otel（OTel API 相同，bridge 不同）
@@ -83,6 +83,7 @@ nop-observability（新模块）: OTel 适配
 - **门面落地契约（已实现，Plan 2616）**：接口集 `io.nop.api.core.trace`（TraceFacade/TraceScope/ITraceSpan）；持有器 `TraceFacadeProvider` 注册契约与 `ContextProvider` 一致（重复注册非 null 抛错、两段式替换）；默认 no-op 实现——无锁、无 I/O，span 为共享无状态单例，局部 traceId 生成器（SecureRandom，W3C 形状 32-hex traceId / 16-hex spanId），作用域 close 恢复进入前局部状态；traceId 读取顺序「当前 trace 上下文有效值 → 局部生成器当前值」的 OTel 分支点由 WI2 适配实现注入，WI1 门面为 JDK-only、无 OTel 分支。采样语义不在门面接口定义（归 WI2 适配层的 OTel Sampler）。运行时 parity（「no-op 路径不低于现状」）在 WI3 接线 `IContext` 视图/MDC/HTTP 入口后按 WI3 验收。
 - Quarkus 运行时优先使用扩展自身初始化的 OTel 实例；适配模块检测已注册的全局实例则不重复初始化。
 - 无适配模块时门面退化为 no-op，但**不得劣于现状**：本地 traceId 生成/MDC 沿用现有路径（见 §9.5；跨进程传播头已由 §4 规范为标准协议，无兼容分支）。
+- **落地态（Plan 2620）**：模块 pin opentelemetry-bom 1.58.0 供自建 SDK 后备路径（Quarkus platform 仅管 api 1.63.0）；门面只编译/调用 otel api（向后兼容），运行时由 quarkus-opentelemetry（starter optional）或 micrometer-tracing-bridge-otel（SB 4.1.1 BOM 管 1.7.1）初始化全局 OTel 后被惰性复用；采样经 `nop.trace.sampler`/`nop.trace.sampler.arg` 配置；`OtelTraceFacadeRegistrar` bean 在容器启动时两段式注册门面。Boot/Quarkus 应用级自动装配端到端验证需应用运行时测试台（仓内测试基建无 Boot/Quarkus app harness），归部署面验收（裁定见 Plan 2620）。
 
 ### 3.3 采样与性能
 

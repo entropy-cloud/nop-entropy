@@ -40,6 +40,13 @@
                 <version>${nop-entropy.version}</version>
             </dependency>
 
+            <!-- observability WI2（Plan 2620）：OTel 适配模块 -->
+            <dependency>
+                <groupId>io.github.entropy-cloud</groupId>
+                <artifactId>nop-observability</artifactId>
+                <version>${nop-entropy.version}</version>
+            </dependency>
+
             <dependency>
                 <groupId>io.github.entropy-cloud</groupId>
                 <artifactId>nop-commons-java21</artifactId>

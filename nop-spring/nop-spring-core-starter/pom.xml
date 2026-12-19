@@ -54,6 +54,19 @@
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
 
+        <!-- observability WI2（Plan 2620）：可选 micrometer-tracing OTel 桥；Boot 自动装配
+             初始化全局 OTel 后由 nop-observability 门面惰性复用 -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+            <optional>true</optional>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>
@@ -63,6 +76,13 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- observability WI2（Plan 2620）：Spring 装配验证用（test scope） -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-observability</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

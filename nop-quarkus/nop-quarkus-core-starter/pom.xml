@@ -20,6 +20,14 @@
             <artifactId>quarkus-caffeine</artifactId>
         </dependency>
 
+        <!-- observability WI2（Plan 2620）：可选 OTel 运行时；激活后其 quarkus-opentelemetry
+             初始化全局 OTel，nop-observability 门面惰性复用。不引入时门面走自建 SDK / no-op -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-opentelemetry</artifactId>
+            <optional>true</optional>
+        </dependency>
+
 
         <!--
         quarkus不使用logback

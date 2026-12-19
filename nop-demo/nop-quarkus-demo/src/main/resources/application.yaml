@@ -111,6 +111,16 @@ quarkus:
   devservices:
     enabled: false
 
+  # observability WI2（Plan 2620）/WI15：激活 quarkus-opentelemetry 扩展时启用（示例配置）。
+  # otel.enabled=true 后扩展初始化全局 OTel，nop-observability 门面惰性复用；
+  # 采样生产建议 parentbased_traceidratio + ratio 配置（见 trace-observability-design §3.3）。
+  # otel:
+  #   enabled: true
+  #   tracer:
+  #     sampler:
+  #       sampler-name: parentbased_traceidratio
+  #       sampler-arg: "1.0"
+
 
   vertx-graphql:
     ui:
