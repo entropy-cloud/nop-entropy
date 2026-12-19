@@ -190,6 +190,18 @@ public interface ICodeIndexService {
 
     List<String> getIndexIds();
 
+    /**
+     * Returns the persisted root path of the index (a VFS path such as {@code file:/...}),
+     * or null when the index does not exist.
+     */
+    String getIndexRootPath(String indexId);
+
+    /**
+     * Returns the persisted graph fingerprint of the index, or null when the index does not
+     * exist or no resolved graph has been fingerprinted.
+     */
+    String getGraphFingerprint(String indexId);
+
     void deleteIndex(String indexId);
 
     /**

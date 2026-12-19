@@ -872,6 +872,22 @@ public class CodeIndexService implements ICodeIndexService {
                 .collect(Collectors.toList());
     }
 
+    @Override
+    public String getIndexRootPath(String indexId) {
+        checkReadAccess(indexId);
+        if (daoProvider == null) return null;
+        NopCodeIndex indexEntity = daoProvider.daoFor(NopCodeIndex.class).getEntityById(indexId);
+        return indexEntity == null ? null : indexEntity.getRootPath();
+    }
+
+    @Override
+    public String getGraphFingerprint(String indexId) {
+        checkReadAccess(indexId);
+        if (daoProvider == null) return null;
+        NopCodeIndex indexEntity = daoProvider.daoFor(NopCodeIndex.class).getEntityById(indexId);
+        return indexEntity == null ? null : indexEntity.getGraphFingerprint();
+    }
+
     private static final int DELETE_BATCH_SIZE = 500;
 
     @Override

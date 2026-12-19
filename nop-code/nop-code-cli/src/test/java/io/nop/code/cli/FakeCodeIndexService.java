@@ -16,6 +16,8 @@ final class FakeCodeIndexService extends CodeIndexService {
     final AtomicInteger materializeCalls = new AtomicInteger();
     final AtomicInteger statsCalls = new AtomicInteger();
     final AtomicInteger deleteCalls = new AtomicInteger();
+    final AtomicInteger rootPathCalls = new AtomicInteger();
+    final AtomicInteger fingerprintCalls = new AtomicInteger();
     final List<String> deletedIds = new ArrayList<>();
 
     String lastIndexId;
@@ -28,6 +30,8 @@ final class FakeCodeIndexService extends CodeIndexService {
 
     List<String> indexIds = new ArrayList<>();
     IndexStatsDTO stats;
+    String rootPath;
+    String graphFingerprint;
 
     @Override
     public int indexDirectory(String indexId, String vfsPath, String filePattern) {
@@ -58,6 +62,18 @@ final class FakeCodeIndexService extends CodeIndexService {
     public IndexStatsDTO getIndexStats(String indexId) {
         statsCalls.incrementAndGet();
         return stats;
+    }
+
+    @Override
+    public String getIndexRootPath(String indexId) {
+        rootPathCalls.incrementAndGet();
+        return rootPath;
+    }
+
+    @Override
+    public String getGraphFingerprint(String indexId) {
+        fingerprintCalls.incrementAndGet();
+        return graphFingerprint;
     }
 
     @Override

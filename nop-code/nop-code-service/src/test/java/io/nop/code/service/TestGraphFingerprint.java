@@ -4,6 +4,7 @@ import io.nop.api.core.beans.FilterBeans;
 import io.nop.api.core.beans.query.QueryBean;
 import io.nop.code.dao.entity.NopCodeIndex;
 import io.nop.code.service.api.IResourceDependencyIndexService;
+import io.nop.code.service.api.ICodeIndexService;
 import io.nop.code.service.graph.NopCodeResourceGraphBizModel;
 import io.nop.dao.api.IDaoProvider;
 import io.nop.dao.api.IEntityDao;
@@ -21,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -43,6 +45,9 @@ public class TestGraphFingerprint extends JunitAutoTestCase {
 
     @Inject
     IDaoProvider daoProvider;
+
+    @Inject
+    ICodeIndexService codeIndexService;
 
     private String fixtureDir() {
         return Path.of("src/test/resources/resdep-models").toAbsolutePath().normalize().toString();
@@ -112,5 +117,13 @@ public class TestGraphFingerprint extends JunitAutoTestCase {
         } catch (io.nop.api.core.exceptions.NopException e) {
             assertEquals("nop.err.code.index-not-found", e.getErrorCode());
         }
+
+        // (e) CLI-facing read-only accessors: same persisted facts, null for a missing index
+        assertEquals(index.getRootPath(), codeIndexService.getIndexRootPath(INDEX_ID),
+                "getIndexRootPath 应回读落库值");
+        assertEquals(index.getGraphFingerprint(), codeIndexService.getGraphFingerprint(INDEX_ID),
+                "getGraphFingerprint 应回读落库值");
+        assertNull(codeIndexService.getIndexRootPath("no-such-index"));
+        assertNull(codeIndexService.getGraphFingerprint("no-such-index"));
     }
 }

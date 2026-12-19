@@ -42,4 +42,14 @@ public interface NopCodeCliErrors {
     ErrorCode ERR_CLI_OUTPUT_NOT_WRITABLE = ErrorCode.define(
             "nop.err.code.cli.output-not-writable",
             "Output file is not writable: {path}", "path");
+
+    ErrorCode ERR_CLI_INDEX_ROOT_INVALID = ErrorCode.define(
+            "nop.err.code.cli.index-root-invalid",
+            "Index resource root is missing or not a readable directory: {path}", "path");
+
+    ErrorCode ERR_CLI_EMPTY_RESOURCE_GRAPH = ErrorCode.define(
+            "nop.err.code.cli.empty-resource-graph",
+            "Rebuild produced no resolved resource edges for index {indexId} ({edgeCount} edges); "
+                    + "the previous resource graph may have been cleared (use --force to accept)",
+            "indexId", "edgeCount");
 }

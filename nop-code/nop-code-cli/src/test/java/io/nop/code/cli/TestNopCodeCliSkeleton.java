@@ -76,6 +76,19 @@ class TestNopCodeCliSkeleton {
         assertTrue(result.stderr.contains("--index-id"), result.stderr);
     }
 
+    @Test
+    void resourceDepsIsAKnownSubcommand() {
+        RunResult help = run("--help");
+        assertTrue(help.stdout.contains("resource-deps"), help.stdout);
+
+        RunResult result = runWithDataDir("resource-deps");
+
+        assertEquals(2, result.exitCode, result.stderr);
+        assertEquals("", result.stdout);
+        assertFalse(result.stderr.contains("Unmatched argument"), result.stderr);
+        assertTrue(result.stderr.contains("--index-id"), result.stderr);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"graph", "symbol"})
     void remainingBusinessCommandsAreUnknownSubcommands(String name) {

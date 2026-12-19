@@ -10,7 +10,7 @@
 ## 一、设计结论
 
 1. **新增 `nop-code-cli` 子模块**（挂在 `nop-code` 模块组下）：坐标 `io.github.entropy-cloud:nop-code-cli:1.0.0-SNAPSHOT`（继承 `nop-code` 父 pom），包名 `io.nop.code.cli`，入口 `io.nop.code.cli.NopCodeCliMain`，以 shaded uber-jar 交付。不改 `nop-cli-core`，不扩展 `nop-ib`。
-2. **CLI 是薄适配器**：只拥有参数解析、路径与 `indexId` 校验、stdout/stderr 路由、退出码映射；能力全部来自 `ICodeIndexService`、`ICodeIndexExporter` 与 `GraphExporter`，不解析源码、不建图、不改写结果。
+2. **CLI 是薄适配器**：只拥有参数解析、路径与 `indexId` 校验、stdout/stderr 路由、退出码映射；能力全部来自 `ICodeIndexService`、`ICodeIndexExporter`、`GraphExporter` 与 `IResourceDependencyIndexService`，不解析源码、不建图、不改写结果。
 3. **进程契约**：一次调用一个命令、一个 stdout 载荷文档、stderr 只放诊断；退出码 `0` 成功 / `1` 执行失败 / `2` 用法或输入错误。`NopException` 错误码是 stderr 诊断字段，不充当进程退出码。
 4. **一次性进程 + 外部状态**：默认 H2 文件库（`~/.nop-code/db`），可切 H2 内存库或 MySQL；无守护进程、无 HTTP、无后台调度。
 5. **导出契约不重写**：`export` 原样输出 `ExportResultDTO.singleJson`；`--split` 由既有 exporter 写 `manifest.json` + NDJSON。`formatVersion`、集合名与字段白名单是稳定接口。
@@ -120,6 +120,7 @@ main(argv):
 | `index --stats` | 无 | `--index-id <id>`（必填） | 与 `--list`、`--delete`、`--project` 互斥 |
 | `index --delete` | 无 | `--index-id <id>`（必填） | 同上 |
 | `export` | 无 | `--index-id <id>`（必填）；`--collections <c,...>`（逗号分隔，缺省=全部）；`--split`（flag）；`--debug`（flag）；`--skip-semantic-edges`（flag）；`--out <file>`；`--force`（flag） | `--split` 与 `--out` 互斥；`--force` 只与 `--out` 同用 |
+| `resource-deps` | 无 | `--index-id <id>`（必填）；`--force`（flag，false） | 依赖索引已存在；资源根取自该索引行的 `rootPath`，不接受 `--project` |
 | `graph` | 无 | `--index-id <id>`（必填）；`--format json\|graphml\|mermaid`（大小写不敏感，缺省 `json`）；`--community-view`（flag）；`--out <file>`；`--force`（flag） | `--force` 只与 `--out` 同用 |
 | `symbol find` | 无 | `--index-id <id>`（必填）；`--query <q>`；`--kind <k,...>`（`CodeSymbolKind` 枚举名，可重复，缺省=全部）；`--package <p>`；`--offset <n>`（long ≥0，缺省 0）；`--limit <n>`（int >0，缺省 20） | — |
 | `symbol get` | 无 | `--index-id <id>`（必填）；`--id <symbolId>` XOR `--qualified-name <qn>` | 两个选择器恰好一个 |
@@ -134,6 +135,12 @@ main(argv):
 - `index --delete` 成功输出 `{"indexId":"...","deleted":true}`；不存在即上面的错误，不做静默幂等。删除的并发控制由 `CodeIndexService.deleteIndex` 内部的 per-index 锁承担，CLI 不另加锁。
 - 枚举值大小写不敏感（picocli `setCaseInsensitiveEnumValuesAllowed(true)`）；`--kind` 非法枚举值是用法错误（2）。
 
+- `resource-deps` 是独立顶层命令，不是 `index` 的第五种模式：`index` 仍然恰好是 `--project` / `--list` / `--stats` / `--delete` 四种模式之一，四模式规则不因该命令改变。
+- `resource-deps` 是写触发而非只读查询：调用 `IResourceDependencyIndexService.indexResourceDependencies(indexId, rootPath)` 构建并持久化 `NopResourceDependency` 边，并回写索引的图指纹与提取器聚合。
+- 资源根不来自命令行：它取该索引行持久化的 `rootPath`（`ICodeIndexService` 的加性只读访问器），与索引同源，同一 indexId 的索引与资源图因此不会指向不同目录。根不可用（缺失、作为“无根”哨兵的 `/`、非目录、不可读）抛 `nop.err.code.cli.index-root-invalid`（退出码 1）。
+- 执行前经 `getIndexIds()` 校验索引存在：资源根与图指纹都住在该索引行，服务对不存在的索引会静默跳过指纹回写；不存在抛 `nop.err.code.index-not-found`（退出码 1）。
+- `--force` 只放宽 §3.4 的零边守卫，不放宽索引存在、资源根或服务失败校验。
+
 ### 3.4 输出与退出码契约
 
 **stdout**：每次成功调用恰好一个载荷文档 + 一个换行；不混入日志、进度或警告。`--help`/`--version` 输出文本，其余命令输出 JSON（`graph` 的 GRAPHML/MERMAID 为文本）。
@@ -146,6 +153,7 @@ main(argv):
 | `index --delete` | `{"indexId":"...","deleted":true}` |
 | `export`（stdout） | `singleJson` 原文 |
 | `export --out` / `--split` | 回执 `{"indexId":"...","formatVersion":1,"path":"...","bytes":N}`；split 为 `{"indexId":"...","formatVersion":1,"artifactDir":"...","manifestPath":"..."}` |
+| `resource-deps` | `{"command":"resource-deps","indexId":"...","rootPath":"...","edgeCount":N,"graphFingerprint":"..."\|null}` |
 | `graph` / `graph --out` | 文档原文；写文件时回执 `{"indexId":"...","format":"...","path":"...","bytes":N}` |
 | `symbol *` | DTO/`PageBean`/列表 JSON；查不到时 `null`，退出 0 |
 
@@ -162,17 +170,24 @@ main(argv):
 
 - **`index` 建索引的两段式语义**：`ICodeIndexService.indexDirectory` 是命令主结果，其失败（含 `NopException`）按上表退出 1；随后的 `ICodeIndexService.materializeGraphMetrics` 是后置增强，不改变主结果。载荷 `metrics` 三值：`skipped`（`--no-metrics`，未调用）、`materialized`（调用正常返回）、`failed`（调用抛出异常）。`failed` 时 CLI 在 stderr 输出一行显式警告并照常写出载荷，**退出码保持 0**：索引已成功落库，且 `ICodeIndexService.materializeGraphMetrics` 的契约声明 metric 失败不影响索引本身；把后置增强失败升级为命令失败会让调用方误判索引不可用。该路径不重试，警告恒为一行（不带栈）。
 
+- **`resource-deps` 的写触发语义**：退出码 0 表示该 index 的旧资源依赖边已被清除、新边已落库，且 `NopCodeIndex.graphFingerprint`/`graphExtractors` 已按落库后的全量 resolved 边重写（没有 resolved 边时指纹为 null）。载荷的 `edgeCount` 是本次落库边数（含未解析边），`graphFingerprint` 是回写后的索引指纹。重复执行是整图替换而不是追加，不产生重复边。该服务先删除该 index 的全部旧边、再收集并在独立事务中落库，因此**调用一旦开始，任何失败都可能留下已清除或不完整的资源图**。
+- **零边守卫（钉死事后分支）**：服务返回后，若 `edgeCount == 0` 或索引图指纹为 null，命令退出 1，stdout 不写成功载荷。stderr 缺省固定两行、顺序固定：先一行警告 `nop-code: warning: the resource graph of index '<id>' may have been cleared; rerun with --force to accept an empty result`，随后一行 `nop-code: error: <message> (code=nop.err.code.cli.empty-resource-graph)`。警告由命令写出、错误行由统一异常处理器写出，故顺序恒定。`--force` 接受该结果（退出 0、照常输出载荷），但同一警告仍写入 stderr；没有 `--force` 时不得接受。
+- **调用后异常的守卫**：`indexResourceDependencies` 抛出任何异常时，命令先在 stderr 写恰好一行警告 `nop-code: warning: the resource graph of index '<id>' may have been cleared or left incomplete by the failed rebuild`，再重抛由统一异常处理器写标准错误行（`NopException` 一行 `<message> (code=<errorCode>)`，其他异常为单行摘要）；退出 1。`--force` 不接受服务失败（§3.3）。索引存在性、资源根与服务 bean 解析发生在调用之前，这些失败不输出数据损失警告。
+- 不采用前置拒绝的理由：判定“是否存在可解析模型”必须重复服务的模型发现与加载（CLI 不得复制），且“全部加载失败”只有加载后可知；只查后缀的前置启发式既覆盖不了该情形，又会把“哪些文件可索引”变成第二事实源。`--force` 是显式逃生口，不是缺省路径。
+
 ### 3.5 复用边界与确定性
 
 - 能力映射：`index` → `indexDirectory` + `materializeGraphMetrics`；`export` → `ICodeIndexExporter`（集合清单的唯一事实源是 `CodeIndexExporter.ALL_COLLECTIONS`）；`graph` → `exportGraph`（格式名由 `GraphExporter` 定义）；`symbol *` → `ICodeIndexService` 查询方法。
+- `resource-deps` → `IResourceDependencyIndexService.indexResourceDependencies(indexId, rootPath)`（写触发）。资源根与图指纹经 `ICodeIndexService` 的加性只读访问器取得；CLI 只校验参数与索引状态、路由输出、映射退出码，遍历、加载、边提取、落库与指纹计算都属于该服务。底层索引内容、边类型、图模型与查询语义的 owner 是 [deep-nop-analysis-design.md](../nop-deep-analysis/deep-nop-analysis-design.md)，此处只链接不复制。
+- 图指纹不经 `NopCodeResourceGraphBizModel.getGraphFingerprint` 或 `IndexStatsDTO` 取得：前者是 BizModel 直调（本节禁止），后者不携带该字段且不扩展。
 - **`index` 的两段式能力映射**：`index --project` = `indexDirectory`（主结果；参数为规范化绝对路径与可选 file pattern，未给 pattern 时传 null，由语言适配器注册表过滤）→ 除非 `--no-metrics` 否则 `materializeGraphMetrics`（后置增强，语义见 §3.4）。CLI 不复制语言注册表、不重试、不吞掉索引本身的错误。
-- **不直接调用 BizModel**：`INopCodeIndexBiz`/`INopCodeSymbolBiz` 只声明了 `ICrudBiz` 的 CRUD 方法，自定义查询不在 `I*Biz` 契约上；`ICodeIndexService` 才是稳定服务契约。**不启动 GraphQL 引擎**：进程内调用不需要 schema/selection/auth 层。
+- **不直接调用 BizModel**：`INopCodeIndexBiz`/`INopCodeSymbolBiz` 只声明了 `ICrudBiz` 的 CRUD 方法，自定义查询不在 `I*Biz` 契约上；`ICodeIndexService` 才是稳定服务契约。**不启动 GraphQL 引擎**：进程内调用不需要 schema/selection/auth 层。`resource-deps` 同理：资源根与图指纹来自服务访问器，不调用 `NopCodeIndexBiz`/`NopCodeResourceGraphBizModel`。
 - **导出确定性**：`export` 不重新序列化；同一 indexId 两次导出字节级一致（集合按稳定键 + id 排序，manifest 与导出体无时间戳）。artifact 目录名 `<indexId>-<timestamp>` 不在确定性承诺内。`graph`/`symbol` 无字节级确定性承诺，CLI 不重排制造假象。
 
 ### 3.6 安全与鲁棒性
 
 - **indexId**：`^[A-Za-z0-9][A-Za-z0-9_-]{0,35}$`（≤36，对齐 ORM `codeId` 的 `VARCHAR(36)`），拒绝 Windows 保留设备名。它同时是主键和 artifact 目录名的第一段，必须是无分隔符单路径段；点号禁用（`..` 不可能），`/`、`\`、空白拒绝（`nop.err.code.cli.invalid-index-id`）。缺省 `code-` + `sha256(规范化项目路径)` 前 16 个十六进制字符：哈希输入是该绝对路径的 UTF-8 字节，路径以 `/` 分隔且不带末尾分隔符（Windows 形如 `C:/work/x`），同一目录的不同分隔符/相对写法经规范化后派生同一 id。
-- **路径**：只索引 `toRealPath()` 后的绝对目录（`..` 不可能残留，符号链接被解析）；`--out`、`--artifact-root` 同样规范化。产物不写被索引仓库。
+- **路径**：只索引 `toRealPath()` 后的绝对目录（`..` 不可能残留，符号链接被解析）；`--out`、`--artifact-root` 同样规范化。产物不写被索引仓库。`resource-deps` 的资源根不是命令行路径：它取自索引行的 `rootPath`，CLI 不重新归一化、也不调用 `normalizeVfsPath`（存储值已由索引侧归一），只用平台 VFS 解析校验其存在且为目录，且不得是表示“无根”的 `/`；不满足抛 `nop.err.code.cli.index-root-invalid`（退出码 1）。
 - **有界输出**：单 JSON 由既有 `nop.code.export.single-json-max-bytes`（缺省 256MB）拒绝超限，CLI 捕获 `nop.err.code.export-payload-too-large` 后提示 `--split`，不自动重试；`--split` 的 NDJSON 逐集合写、逐行消费，CLI 不额外聚合。
 - **原子写**：`--out` 同目录临时文件 + 原子移动（`nop-cli-core` 的 `CliJqCommand.writeFileAtomically` 是先例）；已存在且无 `--force` 时拒绝（`nop.err.code.cli.output-exists`，退出码 1）；父目录不存在/不可写或原子移动失败 → `nop.err.code.cli.output-not-writable`（退出码 1，`path` 参数），失败不得留下半写文件。
 - **不泄漏密钥**：`--db` 的 URL 拒绝凭据参数并做大小写不敏感检查；诊断中的 JDBC URL 脱敏；凭据只走环境变量/配置。导出默认不含源码与解析中间字段（`--debug` 才带）；CLI 不序列化配置或环境变量。
@@ -184,7 +199,11 @@ main(argv):
 
 **端到端测试**（`JunitAutoTestCase` + `@NopTestConfig(localDb=true, initDatabaseSchema=TRUE, enableActionAuth=FALSE)`；调用命令层入口，不调 `main`）：`@TempDir` 最小 Java 工程 `index --project ... --index-id ...` → `export --collections symbols,calls`（`formatVersion=1`、白名单字段）；两次导出一致；`--split` 的 manifest rows = NDJSON 行数；未知集合 → 1 + `nop.err.code.export-unknown-collection`；不存在 indexId → 1 + `nop.err.code.index-not-found`；`graph`/`symbol` 最小形状。
 
-**进程级冒烟**（verify 阶段，运行 shaded jar）：`--version`/`--help` 为 0；临时 `--db <file>` 上 `index` + `export` 一次（唯一覆盖 `main` 的测试层）。
+**资源依赖命令的单元测试**（不启动容器，fake `ICodeIndexService` 与 `IResourceDependencyIndexService`）：`--index-id` 必填与格式（退出 2）；索引不存在（1 + `nop.err.code.index-not-found` + stdout 为空）；资源根缺失、`/`、非目录或不可读（1 + `nop.err.code.cli.index-root-invalid` + stdout 为空）；服务 bean 缺失（1，无数据损失警告）；服务调用抛出（fake 在删除后抛 `NopException` 或运行时异常：1、stderr 恰有一行数据损失警告 + 标准错误行、stdout 为空）；`edgeCount == 0` 或指纹为 null 时无 `--force` 退出 1（错误行 `nop.err.code.cli.empty-resource-graph` + 警告行）、有 `--force` 退出 0（警告仍在）且 stdout 只在后者有载荷；成功载荷字段与单文档单换行规则。
+
+**资源依赖命令的端到端测试**（`JunitAutoTestCase` + `@NopTestConfig(localDb=true, initDatabaseSchema=TRUE, enableActionAuth=FALSE)`；容器内真实服务，CLI 自带最小 XDSL 夹具）：先经 `index` 在夹具目录上建立索引（`rootPath` 落库），再执行 `resource-deps --index-id`，断言精确边（`child.xmeta → base.xmeta` 为 `LOADER_REF`、resolved、base 层；`_delta/L001/child.xmeta → child.xmeta` 为 `DELTA_OVERRIDE`、resolved、L001 层；`broken.xmeta` 的 self-edge 为 `LOADER_REF`、unresolved、load-failure 提取器）、行数 > 0、图指纹非空；同一索引重复执行行数不变；经 `ICodeIndexExporter` 的 `resourceDependencies` 集合读回同一批边。守卫路径：空目录、仅 Java 目录、全部加载失败的目录各用独立 indexId，先用 `index --project <该目录>` 建立索引根（CLI 唯一写 `rootPath` 的入口），再由测试夹具直接调用真实 `IResourceDependencyIndexService`、以 XDSL 夹具目录播种既有边与图指纹（不改 `rootPath`、不新增 CLI 入口），最后执行 `resource-deps --index-id`：断言退出 1、stderr 恰有一行数据损失警告 + 标准错误行、stdout 无成功载荷；`--force` 时退出 0、载荷照常且警告仍在。查询面不在 CLI 重测（`TestResourceGraphQueries` 已拥有其 rpc 形态）。
+
+**进程级冒烟**（verify 阶段，运行 shaded jar）：`--version`/`--help` 为 0；临时 `--db <file>` 上 `index` + `export` 一次（唯一覆盖 `main` 的测试层）。`resource-deps` 不加入冒烟：其写触发语义由容器级 E2E 覆盖，冒烟层只保留进程契约与一次索引/导出往返，不重复。
 
 **构建/测试命令**（仓库根目录；`mvnw` 为 wrapper）：
 
@@ -208,7 +227,7 @@ main(argv):
 
 ### 3.8 非目标
 
-服务器模式（HTTP/GraphQL/MCP、Quarkus/Vert.x、端口、`serve`）；新代码分析（语言、边类型、导出白名单）；UI；调度（cron/watch/增量触发，由外部调度器重复调用）；索引导入。
+服务器模式（HTTP/GraphQL/MCP、Quarkus/Vert.x、端口、`serve`）；新代码分析（语言、边类型、导出白名单）；UI；调度（cron/watch/增量触发，由外部调度器重复调用）；索引导入；`resource-deps` 的只读查询与增量重建模式；资源依赖边类型、提取器、分析语言、图算法或查询语义的扩展（owner 为 deep-nop-analysis-design）；重写资源依赖服务的遍历、加载、落库或指纹逻辑。
 
 ## 四、拒绝了什么
 
@@ -218,6 +237,12 @@ main(argv):
 | 扩展 `nop-ib` | 其 pom 已裁定不依赖 nop-code-service；它是构建/测试引擎而非分析模型与数据库宿主。 |
 | 独立于 nop-code 的顶层 CLI 模块 | 分裂版本线与模块归属；能力、测试、发布都归 nop-code 模块组。 |
 | H2 内存库作为缺省 | 索引无法跨进程复用，读命令永远找不到索引。 |
+| 把资源依赖全量构建作为 `index` 的第五种模式 | 破坏“四模式恰好一种”的既有契约；它是另一服务上的写触发，与 `index` 的参数适用矩阵和两段式指标语义都不同，混入会让模式判定与帮助文本失真。 |
+| 以 `--project` 显式传入资源根 | 资源根是索引行已持久化的事实；再开一个命令行入口会允许同一 indexId 的索引与资源图指向不同目录，形成第二事实源与不可检测的漂移。 |
+| 经 CRUD BizModel（`NopCodeIndexOutputBean.getRootPath`）读取资源根 | CLI 不直接调用 BizModel（§3.5）；为一个字段启动业务/GraphQL 层违背薄适配器边界。 |
+| 复用 `ResourceDependencyIndexService.normalizeVfsPath` 静态方法取得根路径 | 实现类静态方法是内部细节，不是稳定服务契约；服务入口自身已做同样的归一化。 |
+| 提供资源依赖的只读查询命令 | 查询面归 GraphQL BizModel（deep-analysis owner design）；CLI 复用它就得启动 GraphQL 引擎或直调 BizModel，均被 §3.5 拒绝；导出面已提供 `resourceDependencies` 集合。 |
+| 经 `NopCodeResourceGraphBizModel.getGraphFingerprint` 或扩展 `IndexStatsDTO` 读取图指纹 | BizModel 直调被 §3.5 禁止；`IndexStatsDTO` 是 nop-code-api 公共契约且不携带指纹，扩展它超出本命令范围。 |
 
 ## 五、与已有设计的关系
 
@@ -228,4 +253,5 @@ main(argv):
 | 整索引导出契约 | [index-export-design.md](index-export-design.md) |
 | GraphQL 查询面 | [query-api-design.md](query-api-design.md) |
 | 图分析与图导出 | [graph-analysis-design.md](graph-analysis-design.md) |
+| 资源依赖索引内容、边类型与图/查询语义 | [deep-nop-analysis-design.md](../nop-deep-analysis/deep-nop-analysis-design.md) |
 | 模块分组与登记 | [module-groups.md](../../../docs-for-ai/01-repo-map/module-groups.md) |
