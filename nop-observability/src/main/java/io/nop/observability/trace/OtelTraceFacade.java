@@ -7,6 +7,7 @@ import io.nop.api.core.config.AppConfig;
 import io.nop.api.core.trace.ITraceSpan;
 import io.nop.api.core.trace.TraceIds;
 import io.nop.api.core.trace.NoopTraceFacade;
+import io.nop.api.core.util.SourceLocation;
 import io.nop.api.core.trace.TraceFacade;
 import io.nop.api.core.trace.TraceScope;
 import io.opentelemetry.api.GlobalOpenTelemetry;
@@ -24,8 +25,10 @@ import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.context.propagation.TextMapSetter;
 import io.opentelemetry.api.baggage.propagation.W3CBaggagePropagator;
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
+import io.opentelemetry.exporter.otlp.OtlpGrpcSpanExporter;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import io.opentelemetry.sdk.trace.samplers.Sampler;
 
 import java.nio.charset.StandardCharsets;
@@ -54,6 +57,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * traceparent 丢弃 baggage）。header 名大小写不敏感、List 值解包、多 traceparent → 非法 → 新 root。</p>
  */
 public final class OtelTraceFacade implements TraceFacade {
+    static final SourceLocation s_loc = SourceLocation.fromClass(OtelTraceFacade.class);
     public static final String INSTRUMENTATION_NAME = "nop-observability";
 
     static final String CFG_SAMPLER = "nop.trace.sampler";
@@ -62,6 +66,9 @@ public final class OtelTraceFacade implements TraceFacade {
     static final String DEFAULT_BAGGAGE_KEYS = "tenantId,userId";
     static final String SAMPLER_PARENT_ALWAYS_ON = "parentbased_always_on";
     static final String SAMPLER_PARENT_RATIO = "parentbased_traceidratio";
+    static final String CFG_OTLP_ENABLED = "nop.trace.otlp.enabled";
+    static final String CFG_OTLP_ENDPOINT = "nop.trace.otlp.endpoint";
+    static final String DEFAULT_OTLP_ENDPOINT = "http://localhost:4317";
     static final int MAX_PROPAGATION_HEADERS_BYTES = 4 * 1024;
 
     private final AtomicReference<OpenTelemetry> otelRef = new AtomicReference<>();
@@ -127,9 +134,16 @@ public final class OtelTraceFacade implements TraceFacade {
 
         // 2) 自建最小 SDK（采样可配，无 exporter——exporter 归 WI15）
         try {
-            SdkTracerProvider provider = SdkTracerProvider.builder()
+            var providerBuilder = SdkTracerProvider.builder()
                     .setSampler(buildSampler())
-                    .build();
+                    .addSpanProcessor(SimpleSpanProcessor.create(SpanSummaryBuffer.instance()));
+            // observability WI15（Plan 2631）：OTLP exporter 开关化配置（部署面）
+            if (AppConfig.varRef(s_loc, CFG_OTLP_ENABLED, Boolean.class, false).get()) {
+                String endpoint = AppConfig.var(CFG_OTLP_ENDPOINT, DEFAULT_OTLP_ENDPOINT);
+                providerBuilder.addSpanProcessor(SimpleSpanProcessor.create(
+                        OtlpGrpcSpanExporter.builder().setEndpoint(endpoint).build()));
+            }
+            SdkTracerProvider provider = providerBuilder.build();
             return OpenTelemetrySdk.builder()
                     .setTracerProvider(provider)
                     .build();
