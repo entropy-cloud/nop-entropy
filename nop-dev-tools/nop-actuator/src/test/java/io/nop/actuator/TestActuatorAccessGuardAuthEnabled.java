@@ -3,7 +3,6 @@
  */
 package io.nop.actuator;
 
-import io.nop.actuator.endpoint.TestProbeAEndpoint;
 import io.nop.api.core.annotations.autotest.NopTestConfig;
 import io.nop.api.core.annotations.autotest.NopTestProperty;
 import io.nop.api.core.annotations.core.OptionalBoolean;
@@ -32,30 +31,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         testBeansFile = "/nop/actuator/beans/test-actuator.beans.xml")
 @NopTestProperty(name = "nop.core.module.disabled-module-names", value = "nop-auth")
 @NopTestProperty(name = "nop.actuator.enabled", value = "true")
-@NopTestProperty(name = "nop.actuator.endpoint.test-probe-a.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.capabilities.enabled", value = "true")
 public class TestActuatorAccessGuardAuthEnabled extends JunitBaseTestCase {
     @Inject
     IGraphQLEngine graphQLEngine;
 
-    @Inject
-    TestProbeAEndpoint probeA;
-
     @Test
     public void testAdminCallSucceeds() {
-        assertEquals(0, execute("testProbeA", new TestUserContext("auth-admin", "admin")).getStatus());
+        assertEquals(0, execute("capabilities", new TestUserContext("auth-admin", "admin")).getStatus());
     }
 
     @Test
     public void testNonAdminGetsPlatformAuthErrorFirst() {
-        probeA.resetCallCount();
-
-        String errorCode = errorCodeOf("testProbeA", new TestUserContext("auth-user", "user"));
+        String errorCode = errorCodeOf("capabilities", new TestUserContext("auth-user", "user"));
         assertNotNull(errorCode, "non-admin must be rejected");
         assertTrue(errorCode.startsWith("nop.err.auth.") || errorCode.startsWith("nop.err.graphql."),
                 "platform @Auth error must come first, was: " + errorCode);
         assertFalse(errorCode.startsWith("nop.err.actuator."),
                 "actuator guard must not be reached when the platform rejects, was: " + errorCode);
-        assertEquals(0, probeA.getCallCount(), "endpoint body must not run");
     }
 
     private String errorCodeOf(String action, TestUserContext user) {

@@ -39,7 +39,7 @@ public class TestActuatorGatingL2Only extends JunitBaseTestCase {
         assertFalse(graphQLEngine.getSchemaLoader().getBizObjNames().contains("NopActuator"),
                 "L3: no endpoint is enabled, so NopActuator must not exist");
 
-        String errorCode = errorCodeOf("testProbeA");
+        String errorCode = errorCodeOf("capabilities");
         assertNotNull(errorCode, "gated-off probe must fail");
         assertFalse(errorCode.startsWith("nop.err.actuator."), "must fail before actuator code: " + errorCode);
     }

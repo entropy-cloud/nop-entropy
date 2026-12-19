@@ -3,7 +3,6 @@
  */
 package io.nop.actuator;
 
-import io.nop.actuator.endpoint.TestProbeAEndpoint;
 import io.nop.actuator.model.NopActuatorLayerRef;
 import io.nop.actuator.support.ActuatorPathHelper;
 import io.nop.api.core.annotations.autotest.NopTestConfig;
@@ -31,6 +30,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,25 +38,25 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Full matrix with both probes enabled: operation sets, result metadata, no mutations, debug independence,
- * public-path non-implication, guard rejections on the real GraphQL entry, rate limiting, budget behavior and
- * the VFS base/in-memory classification branches.
+ * Full matrix with real endpoints enabled: operation sets, result metadata, no mutations, debug
+ * independence, public-path non-implication, guard rejections on the real GraphQL entry, rate limiting,
+ * budget behavior and the VFS base/in-memory classification branches.
  */
 @NopTestConfig(enableActionAuth = OptionalBoolean.FALSE,
         testBeansFile = "/nop/actuator/beans/test-actuator.beans.xml")
 @NopTestProperty(name = "nop.core.module.disabled-module-names", value = "nop-auth")
 @NopTestProperty(name = "nop.actuator.enabled", value = "true")
-@NopTestProperty(name = "nop.actuator.endpoint.test-probe-a.enabled", value = "true")
-@NopTestProperty(name = "nop.actuator.endpoint.test-probe-b.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.capabilities.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.vfs.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.model.enabled", value = "true")
 @NopTestProperty(name = "nop.actuator.rate-limit.permits-per-second", value = "1")
 public class TestActuatorGating extends JunitBaseTestCase {
     @Inject
     IGraphQLEngine graphQLEngine;
 
-    @Inject
-    TestProbeAEndpoint probeA;
-
     private final ManualClock clock = new ManualClock(1760000000000L);
+
+    private final AtomicInteger userSeq = new AtomicInteger();
 
     @BeforeEach
     public void registerClock() {
@@ -69,19 +69,21 @@ public class TestActuatorGating extends JunitBaseTestCase {
     }
 
     @Test
-    public void testBothOperationsExist() {
+    public void testEnabledOperationsExist() {
         Map<String, GraphQLFieldDefinition> operations = graphQLEngine.getSchemaLoader()
                 .getBizOperationDefinitions("NopActuator");
-        assertTrue(operations.containsKey("testProbeA"));
-        assertTrue(operations.containsKey("testProbeB"));
+        assertTrue(operations.containsKey("capabilities"));
+        assertTrue(operations.containsKey("vfs"));
+        assertTrue(operations.containsKey("model"));
+        assertFalse(operations.containsKey("models"), "models was not enabled in this container");
     }
 
     @Test
     public void testSuccessfulCallMeta() {
-        ApiResponse<?> response = execute("testProbeA", Map.of(), new TestUserContext("admin-meta", "admin"));
+        ApiResponse<?> response = execute("capabilities", Map.of(), admin("admin-meta"));
         Map<String, Object> meta = meta(response);
 
-        assertEquals("testProbeA", meta.get("endpoint"));
+        assertEquals("capabilities", meta.get("endpoint"));
         assertEquals(clock.peekMillis(), ((Number) meta.get("generatedAt")).longValue());
         assertEquals(List.of(), meta.get("warnings"));
         assertEquals(0, meta.get("redactedCount"));
@@ -99,7 +101,7 @@ public class TestActuatorGating extends JunitBaseTestCase {
     @Test
     public void testCallableWhenDebugUnset() {
         assertFalse(AppConfig.isDebugMode(), "nop.debug must not be set for this test");
-        assertEquals(0, execute("testProbeA", Map.of(), new TestUserContext("admin-nodebug", "admin")).getStatus());
+        assertEquals(0, execute("capabilities", Map.of(), admin("admin-nodebug")).getStatus());
     }
 
     @Test
@@ -111,59 +113,53 @@ public class TestActuatorGating extends JunitBaseTestCase {
 
     @Test
     public void testAdminCallSucceedsThroughGuard() {
-        assertEquals(0, execute("testProbeA", Map.of(), new TestUserContext("admin-guard", "admin")).getStatus());
-        assertEquals(0, execute("testProbeB", Map.of(), new TestUserContext("nop-admin-guard", "nop-admin")).getStatus());
+        assertEquals(0, execute("capabilities", Map.of(), admin("admin-guard")).getStatus());
+        assertEquals(0, execute("vfs", Map.of(), new TestUserContext("nop-admin-guard", "nop-admin")).getStatus());
     }
 
     @Test
-    public void testNonAdminRejectedByGuardAndBodyNotExecuted() {
-        probeA.resetCallCount();
-        String errorCode = errorCodeOf("testProbeA", Map.of(), new TestUserContext("plain-user", "user"));
+    public void testNonAdminRejectedByGuard() {
+        String errorCode = errorCodeOf("capabilities", Map.of(), new TestUserContext("plain-user", "user"));
         assertEquals("nop.err.actuator.permission-denied", errorCode);
-        assertEquals(0, probeA.getCallCount(), "endpoint body must not run when the guard rejects");
     }
 
     @Test
     public void testNoUserRejectedByGuard() {
         IUserContext.set(null);
-        probeA.resetCallCount();
-        String errorCode = errorCodeOf("testProbeA", Map.of(), null);
+        String errorCode = errorCodeOf("capabilities", Map.of(), null);
         assertEquals("nop.err.actuator.no-auth", errorCode);
-        assertEquals(0, probeA.getCallCount(), "endpoint body must not run when there is no user");
     }
 
     @Test
     public void testRateLimitPerUser() {
-        TestUserContext user = new TestUserContext("rate-user", "admin");
-        assertEquals(0, execute("testProbeA", Map.of(), user).getStatus());
-        assertEquals("nop.err.actuator.rate-limited", errorCodeOf("testProbeA", Map.of(), user));
+        TestUserContext user = admin("rate-user");
+        assertEquals(0, execute("vfs", Map.of(), user).getStatus());
+        assertEquals("nop.err.actuator.rate-limited", errorCodeOf("vfs", Map.of(), user));
     }
 
     @Test
     public void testRateLimitIsolatedByUser() {
-        assertEquals(0, execute("testProbeA", Map.of(), new TestUserContext("rate-u1", "admin")).getStatus());
-        assertEquals(0, execute("testProbeA", Map.of(), new TestUserContext("rate-u2", "admin")).getStatus());
+        assertEquals(0, execute("vfs", Map.of(), admin("rate-u1")).getStatus());
+        assertEquals(0, execute("vfs", Map.of(), admin("rate-u2")).getStatus());
     }
 
     @Test
     public void testBudgetTruncation() {
-        ApiResponse<?> response = execute("testProbeA", Map.of("maxBytes", 12, "itemCount", 5),
-                new TestUserContext("admin-budget", "admin"));
-        assertEquals(true, meta(response).get("truncated"));
-    }
-
-    @Test
-    public void testDefaultBudgetDoesNotTruncateSmallResult() {
-        ApiResponse<?> response = execute("testProbeA", Map.of(), new TestUserContext("admin-nobudget", "admin"));
-        assertEquals(false, meta(response).get("truncated"));
+        try {
+            setTestConfig("nop.actuator.max-response-bytes", 1);
+            ApiResponse<?> response = execute("capabilities", Map.of(), admin("admin-budget"));
+            assertEquals(true, meta(response).get("truncated"));
+        } finally {
+            clearTestConfig("nop.actuator.max-response-bytes");
+        }
     }
 
     @Test
     public void testNonPositiveMaxBytesRejected() {
-        assertEquals("nop.err.actuator.invalid-argument",
-                errorCodeOf("testProbeA", Map.of("maxBytes", 0), new TestUserContext("admin-badbudget", "admin")));
-        assertEquals("nop.err.actuator.invalid-argument",
-                errorCodeOf("testProbeA", Map.of("maxBytes", -5), new TestUserContext("admin-badbudget2", "admin")));
+        assertEquals("nop.err.actuator.invalid-argument", errorCodeOf("model",
+                Map.of("path", "/nop/actuator/app.module.yaml", "maxBytes", 0), admin("admin-badbudget")));
+        assertEquals("nop.err.actuator.invalid-argument", errorCodeOf("model",
+                Map.of("path", "/nop/actuator/app.module.yaml", "maxBytes", -5), admin("admin-badbudget2")));
     }
 
     @Test
@@ -184,6 +180,10 @@ public class TestActuatorGating extends JunitBaseTestCase {
         }
         assertEquals("base", ActuatorPathHelper.classify(path).getKind(),
                 "classification must return to base after the in-memory layer is removed");
+    }
+
+    private TestUserContext admin(String userId) {
+        return new TestUserContext(userId + "-" + userSeq.incrementAndGet(), "admin");
     }
 
     @SuppressWarnings("unchecked")

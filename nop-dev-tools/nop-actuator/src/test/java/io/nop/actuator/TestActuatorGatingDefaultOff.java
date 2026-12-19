@@ -46,7 +46,7 @@ public class TestActuatorGatingDefaultOff extends JunitBaseTestCase {
                 "L2: runtime bean must be absent when nop.actuator.enabled is missing");
         assertFalse(graphQLEngine.getSchemaLoader().getBizObjNames().contains("NopActuator"),
                 "no NopActuator BizObject may exist by default");
-        String errorCode = errorCodeOf("testProbeA", Map.of(), null);
+        String errorCode = errorCodeOf("capabilities", Map.of(), null);
         assertNotNull(errorCode, "calling a gated-off operation must fail");
         assertTrue(errorCode.startsWith("nop.err.biz.") || errorCode.startsWith("nop.err.graphql."),
                 "must be a platform unknown-operation error, was: " + errorCode);

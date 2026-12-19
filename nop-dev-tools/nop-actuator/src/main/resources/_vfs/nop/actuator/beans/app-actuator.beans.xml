@@ -14,4 +14,71 @@
             <if-property name="nop.actuator.enabled"/>
         </ioc:condition>
     </bean>
+
+    <bean id="nopActuatorCapabilitiesEndpoint"
+          class="io.nop.actuator.endpoint.NopActuatorCapabilitiesEndpoint">
+        <ioc:condition>
+            <on-bean>nopActuatorRuntime</on-bean>
+            <if-property name="nop.actuator.endpoint.capabilities.enabled"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopActuatorRuntime"/>
+    </bean>
+
+    <bean id="nopActuatorModelsEndpoint" class="io.nop.actuator.endpoint.NopActuatorModelsEndpoint">
+        <ioc:condition>
+            <on-bean>nopActuatorRuntime</on-bean>
+            <if-property name="nop.actuator.endpoint.models.enabled"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopActuatorRuntime"/>
+    </bean>
+
+    <bean id="nopActuatorModelEndpoint" class="io.nop.actuator.endpoint.NopActuatorModelEndpoint">
+        <ioc:condition>
+            <on-bean>nopActuatorRuntime</on-bean>
+            <if-property name="nop.actuator.endpoint.model.enabled"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopActuatorRuntime"/>
+    </bean>
+
+    <bean id="nopActuatorBeansEndpoint" class="io.nop.actuator.endpoint.NopActuatorBeansEndpoint">
+        <ioc:condition>
+            <on-bean>nopActuatorRuntime</on-bean>
+            <if-property name="nop.actuator.endpoint.beans.enabled"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopActuatorRuntime"/>
+    </bean>
+
+    <bean id="nopActuatorConfigEndpoint" class="io.nop.actuator.endpoint.NopActuatorConfigEndpoint">
+        <ioc:condition>
+            <on-bean>nopActuatorRuntime</on-bean>
+            <if-property name="nop.actuator.endpoint.config.enabled"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopActuatorRuntime"/>
+    </bean>
+
+    <bean id="nopActuatorGraphQLSchemaEndpoint"
+          class="io.nop.actuator.endpoint.NopActuatorGraphQLSchemaEndpoint">
+        <ioc:condition>
+            <on-bean>nopActuatorRuntime</on-bean>
+            <if-property name="nop.actuator.endpoint.graphql-schema.enabled"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopActuatorRuntime"/>
+    </bean>
+
+    <bean id="nopActuatorGraphQLOperationsEndpoint"
+          class="io.nop.actuator.endpoint.NopActuatorGraphQLOperationsEndpoint">
+        <ioc:condition>
+            <on-bean>nopActuatorRuntime</on-bean>
+            <if-property name="nop.actuator.endpoint.graphql-operations.enabled"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopActuatorRuntime"/>
+    </bean>
+
+    <bean id="nopActuatorVfsEndpoint" class="io.nop.actuator.endpoint.NopActuatorVfsEndpoint">
+        <ioc:condition>
+            <on-bean>nopActuatorRuntime</on-bean>
+            <if-property name="nop.actuator.endpoint.vfs.enabled"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopActuatorRuntime"/>
+    </bean>
 </beans>

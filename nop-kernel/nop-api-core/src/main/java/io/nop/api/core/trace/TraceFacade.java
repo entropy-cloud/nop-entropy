@@ -38,6 +38,14 @@ public interface TraceFacade {
     String currentTraceId();
 
     /**
+     * 当前线程的有效 spanId（observability WI8，结构化日志字段）。无活动 trace 时
+     * 返回 null。默认委托 no-op 门面局部状态。
+     */
+    default String currentSpanId() {
+        return NoopTraceFacade.peekSpanId();
+    }
+
+    /**
      * 入站传播提取（W3C Trace Context，observability WI3）：解析 headers 中的
      * {@code traceparent}（及 {@code baggage}），建立贯穿本次请求的 trace 作用域。
      *

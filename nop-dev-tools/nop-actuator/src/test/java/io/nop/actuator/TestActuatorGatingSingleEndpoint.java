@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @NopTestConfig(testBeansFile = "/nop/actuator/beans/test-actuator.beans.xml")
 @NopTestProperty(name = "nop.core.module.disabled-module-names", value = "nop-auth")
 @NopTestProperty(name = "nop.actuator.enabled", value = "true")
-@NopTestProperty(name = "nop.actuator.endpoint.test-probe-a.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.capabilities.enabled", value = "true")
 public class TestActuatorGatingSingleEndpoint extends JunitBaseTestCase {
     @Inject
     IGraphQLEngine graphQLEngine;
@@ -36,17 +36,18 @@ public class TestActuatorGatingSingleEndpoint extends JunitBaseTestCase {
     public void testOnlyEnabledEndpointAppears() {
         Map<String, ?> operations = graphQLEngine.getSchemaLoader().getBizOperationDefinitions("NopActuator");
         assertNotNull(operations);
-        assertTrue(operations.containsKey("testProbeA"), "enabled endpoint A must be exposed: " + operations.keySet());
-        assertFalse(operations.containsKey("testProbeB"), "disabled endpoint B must not be exposed");
+        assertTrue(operations.containsKey("capabilities"),
+                "enabled endpoint must be exposed: " + operations.keySet());
+        assertFalse(operations.containsKey("models"), "disabled endpoint must not be exposed");
 
-        ApiResponse<?> response = execute("testProbeA", Map.of(), new TestUserContext("admin-single", "admin"));
-        assertEquals(0, response.getStatus(), "enabled probe must succeed: " + response);
+        ApiResponse<?> response = execute("capabilities", Map.of(), new TestUserContext("admin-single", "admin"));
+        assertEquals(0, response.getStatus(), "enabled endpoint must succeed: " + response);
 
         @SuppressWarnings("unchecked")
         Map<String, Object> data = (Map<String, Object>) response.getData();
         @SuppressWarnings("unchecked")
         Map<String, Object> meta = (Map<String, Object>) data.get("meta");
-        assertEquals("testProbeA", meta.get("endpoint"));
+        assertEquals("capabilities", meta.get("endpoint"));
     }
 
     private ApiResponse<?> execute(String action, Map<String, Object> args, TestUserContext user) {

@@ -39,7 +39,7 @@
 ### M2 — nop-actuator P0（opt-in 内省面）
 
 - [x] WI5 nop-actuator 模块骨架与安全基座：按设计新建 nop-actuator 库模块（`nop-dev-tools/pom.xml` 的 modules 登记、`nop-bom/pom.xml` 依赖管理条目、模块元数据、bean 装配、L1/L2/L3 三层门控、admin fail-closed 守卫、结构化脱敏、输出预算/分页/游标/限流、错误码、公共信封与共享类型），全部端点开关默认关闭，不新增公开路径（Deliverable: 模块 + 基座测试；deps: WI0；Item Type: Feature）
-- [ ] WI6 P0 端点（8 个）：capabilities/models/model/beans/config/graphqlSchema/graphqlOperations/vfs 按设计契约交付，含空数据、越界/非法参数、脱敏、预算与分页用例；capabilities 的 vfs.deltaLayerIdsSupported/deltaLayerCount 由 WI7 的 getter 提供；断言只读面无 mutation 且不在 publicPaths。M2 标题在 M3 之前只是主题分组，本 WI 实际等待 WI7（Deliverable: 8 个端点 + 测试；deps: WI5 + WI7；Item Type: Feature）
+- [x] WI6 P0 端点（8 个）：capabilities/models/model/beans/config/graphqlSchema/graphqlOperations/vfs 按设计契约交付，含空数据、越界/非法参数、脱敏、预算与分页用例；capabilities 的 vfs.deltaLayerIdsSupported/deltaLayerCount 由 WI7 的 getter 提供；断言只读面无 mutation 且不在 publicPaths。M2 标题在 M3 之前只是主题分组，本 WI 实际等待 WI7（Deliverable: 8 个端点 + 测试；deps: WI5 + WI7；Item Type: Feature）
 
 ### M3 — 差量层公开 getter
 

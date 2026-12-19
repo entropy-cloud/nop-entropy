@@ -238,6 +238,16 @@ public final class OtelTraceFacade implements TraceFacade {
     }
 
     @Override
+    public String currentSpanId() {
+        if (degradedToNoop)
+            return NoopTraceFacade.peekSpanId();
+        Span current = Span.current();
+        if (current.getSpanContext().isValid())
+            return current.getSpanContext().getSpanId();
+        return NoopTraceFacade.peekSpanId();
+    }
+
+    @Override
     public TraceScope extractFromHeaders(Map<String, Object> headers) {
         OpenTelemetry otel = otel();
         if (otel == null)

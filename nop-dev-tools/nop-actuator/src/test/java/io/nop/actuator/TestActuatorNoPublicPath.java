@@ -24,7 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class TestActuatorNoPublicPath {
     private static final String RESOURCE = "_vfs/nop/auth/beans/auth-service.beans.xml";
 
-    private static final String ACTUATOR_PATH = "/r/NopActuator__models";
+    private static final List<String> ACTUATOR_PATHS = List.of(
+            "/r/NopActuator__capabilities", "/r/NopActuator__models", "/r/NopActuator__model",
+            "/r/NopActuator__beans", "/r/NopActuator__config", "/r/NopActuator__graphqlSchema",
+            "/r/NopActuator__graphqlOperations", "/r/NopActuator__vfs");
 
     @Test
     public void testNoActuatorPathIsPublic() throws Exception {
@@ -49,11 +52,14 @@ public class TestActuatorNoPublicPath {
         config.setServicePaths(servicePaths);
         config.setDefaultPublic(defaultPublic);
 
-        for (String publicPath : publicPaths) {
-            assertFalse(publicPath.toLowerCase().contains("actuator"),
-                    "public path must not mention actuator: " + publicPath);
-            assertFalse(StringHelper.matchSimplePattern(ACTUATOR_PATH, publicPath),
-                    "public path must not match an actuator path: " + publicPath);
+        for (String actuatorPath : ACTUATOR_PATHS) {
+            for (String publicPath : publicPaths) {
+                assertFalse(publicPath.toLowerCase().contains("actuator"),
+                        "public path must not mention actuator: " + publicPath);
+                assertFalse(StringHelper.matchSimplePattern(actuatorPath, publicPath),
+                        "public path must not match " + actuatorPath + ": " + publicPath);
+            }
+            assertFalse(config.isPublicPath(actuatorPath), "actuator REST path must not be public: " + actuatorPath);
         }
 
         assertTrue(authPaths.contains("/r/*"), "auth paths must protect /r/*: " + authPaths);
@@ -61,7 +67,6 @@ public class TestActuatorNoPublicPath {
         assertTrue(servicePaths.contains("/r/*"), "service paths must protect /r/*: " + servicePaths);
         assertTrue(servicePaths.contains("/graphql*"), "service paths must protect /graphql*: " + servicePaths);
 
-        assertFalse(config.isPublicPath(ACTUATOR_PATH), "actuator REST path must not be public");
         assertFalse(config.isPublicPath("/graphql"), "graphql must not be public");
     }
 

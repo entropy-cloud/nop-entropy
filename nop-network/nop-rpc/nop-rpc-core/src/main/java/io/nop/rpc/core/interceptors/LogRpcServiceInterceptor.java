@@ -24,17 +24,30 @@ public class LogRpcServiceInterceptor implements IRpcServiceInterceptor {
 
     @Override
     public CompletionStage<ApiResponse<?>> interceptAsync(IRpcServiceInvocation inv) {
+        // observability WI8（Plan 2626）：trace 字段入口捕获（whenComplete 在完成线程执行，
+        // 届时读取门面会得 null/串值）
+        io.nop.api.core.trace.TraceFacade traceFacade = io.nop.api.core.trace.TraceFacadeProvider.instance();
+        String logTraceId = traceFacade.currentTraceId();
+        String logSpanId = traceFacade.currentSpanId();
+        String traceSuffix = traceSuffix(logTraceId, logSpanId);
         if (LOG.isInfoEnabled()) {
-            LOG.info("nop.rpc.invoke:request={}", JSON.serialize(inv.getRequest(), true));
+            LOG.info("nop.rpc.invoke:request={},{}", JSON.serialize(inv.getRequest(), true), traceSuffix);
         }
         return inv.proceedAsync().whenComplete((res, err) -> {
             if (err != null) {
                 String reqId = ApiHeaders.getId(inv.getRequest());
-                LOG.error("nop.err.rpc.invoke-error:serviceName={},serviceMethod={},reqId={}", inv.getServiceName(),
-                        inv.getServiceMethod(), reqId, err);
+                LOG.error("nop.err.rpc.invoke-error:serviceName={},serviceMethod={},reqId={},{}", inv.getServiceName(),
+                        inv.getServiceMethod(), reqId, traceSuffix, err);
             } else if (LOG.isInfoEnabled()) {
-                LOG.info("nop.rpc.return-result:response={}", JSON.serialize(res, true));
+                LOG.info("nop.rpc.return-result:response={},{}", JSON.serialize(res, true), traceSuffix);
             }
         });
+    }
+
+    /**
+     * observability WI8（Plan 2626）：结构化日志 trace 后缀（确定性可测）。
+     */
+    static String traceSuffix(String traceId, String spanId) {
+        return "traceId=" + traceId + ",spanId=" + spanId;
     }
 }

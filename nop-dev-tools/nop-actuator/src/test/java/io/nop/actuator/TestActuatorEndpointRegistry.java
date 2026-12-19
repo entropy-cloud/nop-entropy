@@ -3,12 +3,22 @@
  */
 package io.nop.actuator;
 
+import io.nop.api.core.annotations.autotest.NopTestConfig;
+import io.nop.api.core.annotations.autotest.NopTestProperty;
+import io.nop.api.core.annotations.biz.BizModel;
+import io.nop.api.core.annotations.biz.BizMutation;
+import io.nop.api.core.annotations.biz.BizQuery;
+import io.nop.api.core.annotations.core.OptionalBoolean;
+import io.nop.api.core.annotations.directive.Auth;
 import io.nop.api.core.exceptions.NopException;
+import io.nop.api.core.ioc.BeanContainer;
 import io.nop.actuator.endpoint.IActuatorEndpoint;
 import io.nop.core.lang.xml.XNode;
+import io.nop.autotest.junit.JunitBaseTestCase;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -34,7 +44,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Anti-drift test of the endpoint registry against design §6.3 and §4.5, plus negative proofs that the
  * validation method is not a no-op.
  */
-public class TestActuatorEndpointRegistry {
+@NopTestConfig(enableActionAuth = OptionalBoolean.FALSE,
+        testBeansFile = "/nop/actuator/beans/test-actuator.beans.xml")
+@NopTestProperty(name = "nop.core.module.disabled-module-names", value = "nop-auth")
+@NopTestProperty(name = "nop.actuator.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.capabilities.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.models.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.model.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.beans.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.config.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.graphql-schema.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.graphql-operations.enabled", value = "true")
+@NopTestProperty(name = "nop.actuator.endpoint.vfs.enabled", value = "true")
+public class TestActuatorEndpointRegistry extends JunitBaseTestCase {
     private static final String BEANS_FILE = "_vfs/nop/actuator/beans/app-actuator.beans.xml";
 
     @Test
@@ -177,18 +199,90 @@ public class TestActuatorEndpointRegistry {
     }
 
     @Test
-    public void testProductionBeansFileHasNoEndpointBean() throws Exception {
+    public void testProductionEndpointBeansAreOneToOne() throws Exception {
+        Map<String, IActuatorEndpoint> endpointBeans =
+                BeanContainer.instance().getBeansOfType(IActuatorEndpoint.class);
+        assertEquals(8, endpointBeans.size(), "exactly the 8 P0 endpoints must be instantiated");
+
+        Set<String> p0Ids = new HashSet<>();
+        for (ActuatorEndpointDescriptor descriptor : ActuatorEndpointRegistry.all()) {
+            if (descriptor.getLayer() == P0)
+                p0Ids.add(descriptor.getId());
+        }
+        assertEquals(8, p0Ids.size());
+
+        Map<String, Integer> seen = new LinkedHashMap<>();
+        for (Map.Entry<String, IActuatorEndpoint> entry : endpointBeans.entrySet()) {
+            String endpointId = entry.getValue().getEndpointId();
+            assertTrue(p0Ids.contains(endpointId),
+                    "no P1/P2 endpoint may be instantiated, found: " + endpointId);
+            seen.merge(endpointId, 1, Integer::sum);
+
+            Class<?> clazz = BeanContainer.instance().getBeanClass(entry.getKey());
+            assertTrue(IActuatorEndpoint.class.isAssignableFrom(clazz));
+            BizModel bizModel = clazz.getAnnotation(BizModel.class);
+            assertNotNull(bizModel, "endpoint class must be a BizModel: " + clazz.getName());
+            assertEquals("NopActuator", bizModel.value());
+
+            int queries = 0;
+            int mutations = 0;
+            for (Method method : clazz.getDeclaredMethods()) {
+                if (method.getAnnotation(BizQuery.class) != null) {
+                    queries++;
+                    assertEquals(endpointId, method.getName(), "the query name must be the endpoint id");
+                    Auth auth = method.getAnnotation(Auth.class);
+                    assertNotNull(auth, "endpoint query must declare @Auth");
+                    assertEquals("admin,nop-admin", auth.roles());
+                }
+                if (method.getAnnotation(BizMutation.class) != null)
+                    mutations++;
+            }
+            assertEquals(1, queries, "exactly one @BizQuery named after the endpoint id");
+            assertEquals(0, mutations, "actuator endpoints are read only");
+        }
+        for (String id : p0Ids) {
+            assertEquals(1, seen.getOrDefault(id, 0), "each P0 id must have exactly one bean: " + id);
+        }
+    }
+
+    @Test
+    public void testProductionBeansFileConditions() throws Exception {
         XNode beans = XNode.parse(readBeansFile());
+
         int endpointBeans = 0;
         for (XNode bean : beans.childrenByTag("bean")) {
             String className = bean.attrText("class");
             if (className == null)
                 continue;
             Class<?> clazz = Class.forName(className, false, getClass().getClassLoader());
-            if (IActuatorEndpoint.class.isAssignableFrom(clazz))
-                endpointBeans++;
+            if (!IActuatorEndpoint.class.isAssignableFrom(clazz))
+                continue;
+            endpointBeans++;
+
+            String beanId = bean.attrText("id");
+            String endpointId = null;
+            for (Method method : clazz.getDeclaredMethods()) {
+                if (method.getAnnotation(BizQuery.class) != null)
+                    endpointId = method.getName();
+            }
+            assertNotNull(endpointId, "endpoint class must declare one @BizQuery: " + className);
+            ActuatorEndpointDescriptor descriptor = ActuatorEndpointRegistry.get(endpointId);
+            assertNotNull(descriptor, "unknown endpoint: " + endpointId);
+            assertEquals(P0, descriptor.getLayer());
+            assertTrue(beanId.startsWith("nopActuator"), "bean id convention: " + beanId);
+
+            XNode condition = bean.childByTag("ioc:condition");
+            assertNotNull(condition, "endpoint bean must be L2+L3 gated: " + beanId);
+            XNode onBean = condition.childByTag("on-bean");
+            assertNotNull(onBean);
+            assertEquals("nopActuatorRuntime", onBean.contentText());
+            XNode ifProperty = condition.childByTag("if-property");
+            assertNotNull(ifProperty);
+            assertEquals(descriptor.getConfigKey(), ifProperty.attrText("name"));
+            assertFalse(ifProperty.attrBoolean("enableIfMissing"),
+                    "missing configuration must mean disabled");
         }
-        assertEquals(0, endpointBeans, "production beans file must define no IActuatorEndpoint bean");
+        assertEquals(8, endpointBeans);
     }
 
     @Test
