@@ -60,7 +60,7 @@
 
 ### M5 — 链路分析工具
 
-- [ ] WI13 DevTrace BizModel：`getTrace(traceId)` 还原 span 树、`findTraces(errorCode, timeRange, minDuration)` 反查、`slowSpans(orderBy)` 慢环节排行——复用 `DevStat` 的 `@Auth(roles="admin")` 范式；数据源为内存环形缓冲 + 可选导出（deps: WI4, WI12）
+- [x] WI13 DevTrace BizModel：`getTrace(traceId)` 还原 span 树、`findTraces(errorCode, timeRange, minDuration)` 反查、`slowSpans(orderBy)` 慢环节排行——复用 `DevStat` 的 `@Auth(roles="admin")` 范式；数据源为内存环形缓冲 + 可选导出（deps: WI4, WI12）（Plan: `ai-dev/plans/2630-wi13-devtrace-query-surface.md`）
 - [ ] WI14 分析控制台页面：链路瀑布图 + 错误排行 + 慢 SQL/RPC 视图，挂载到现有 dev 工具面（deps: WI13）
 - [ ] WI15 导出集成（可选）：OTLP exporter 开关化配置，对接外部 APM（deps: WI2）
 
