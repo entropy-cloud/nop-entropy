@@ -68,6 +68,11 @@ public class DefaultVirtualFileSystem implements IVirtualFileSystem, IRefreshabl
     }
 
     @Override
+    public List<String> getDeltaLayerIds() {
+        return deltaResourceStore.getDeltaLayerIds();
+    }
+
+    @Override
     public synchronized void refresh(boolean refreshDepends) {
         // 退役代际契约（plan 2504 裁定①⑤，C1-014）：先构建并发布新store，再对旧代zipFiles做退役登记
         // （延迟关闭）。发布动作保护后发读者；宽限期保护发布前已捕获旧store引用的在飞读者——

@@ -86,6 +86,12 @@ Base 层自身也是一个多层合并结构，优先级从高到低：
 
 **关键规则**：同层内优先发现的资源生效（first wins），不同层之间高优先级覆盖低优先级。
 
+### 差量层清单（公开 getter）
+
+`IVirtualFileSystem.getDeltaLayerIds()` 返回当前生效的差量层 id，按查找优先级排列（index 0 最高）。`null` 表示该实现不支持报告层信息，空列表表示支持但当前没有差量层；列表不含 tenant 层、内存覆盖层与基础层。返回不可变快照，VFS refresh 后必须重新读取。
+
+开发者权威契约见仓库 ai-dev/design/nop-actuator-design.md 第十章 §10.3。
+
 ## 模块无关性
 
 VFS 的路径空间是**全局平坦**的，不依赖调用方所在的模块：
@@ -309,6 +315,25 @@ DevTool.refreshVirtualFileSystem();
 IResource resource = VirtualFileSystem.instance().getResource("/nop/core/a.xml", true);
 if (resource != null && resource.exists()) { ... }
 ```
+
+### 读取差量层清单
+
+```java
+List<String> layerIds = VirtualFileSystem.instance().getDeltaLayerIds();
+if (layerIds == null) {
+    // 该实现不支持报告层信息（例如 IDE 插件的 VFS 实现）
+} else if (layerIds.isEmpty()) {
+    // 支持报告，但当前没有配置差量层
+} else {
+    String highestPriorityLayer = layerIds.get(0);
+}
+
+// VFS refresh 之后必须重新读取，不能缓存 refresh 前的列表
+((IRefreshable) VirtualFileSystem.instance()).refresh(true);
+layerIds = VirtualFileSystem.instance().getDeltaLayerIds();
+```
+
+返回列表不可变，且不包含 tenant 层、内存覆盖层与基础层。
 
 ## 常见坑
 

@@ -43,7 +43,7 @@
 
 ### M3 — 差量层公开 getter
 
-- [ ] WI7 差量层公开 getter（nop-core）：`IVirtualFileSystem`/`IDeltaResourceStore` 增加加性只读 default `getDeltaLayerIds()`，`DefaultVirtualFileSystem` 委托、`DeltaResourceStore` 规范化快照；契约测试覆盖顺序、空列表、null 语义、不可变与 refresh 后可见性；若 actuator 设计修订删除该依赖，本 WI 随 WI0 裁定取消，并同步把 WI6 的 capabilities 差量层字段按设计降级（Deliverable: getter 契约 + 测试；deps: WI0；Item Type: Feature）
+- [x] WI7 差量层公开 getter（nop-core）：`IVirtualFileSystem`/`IDeltaResourceStore` 增加加性只读 default `getDeltaLayerIds()`，`DefaultVirtualFileSystem` 委托、`DeltaResourceStore` 规范化快照；契约测试覆盖顺序、空列表、null 语义、不可变与 refresh 后可见性；若 actuator 设计修订删除该依赖，本 WI 随 WI0 裁定取消，并同步把 WI6 的 capabilities 差量层字段按设计降级（Deliverable: getter 契约 + 测试；deps: WI0；Item Type: Feature）
 
 ### M4 — `_dump` 完整性与一致性
 

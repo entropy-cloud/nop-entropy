@@ -67,8 +67,11 @@ public class DeltaResourceStore implements IDeltaResourceStore {
         this.store = store;
     }
 
+    @Override
     public List<String> getDeltaLayerIds() {
-        return deltaLayerIds;
+        if (deltaLayerIds == null)
+            return List.of();
+        return List.copyOf(deltaLayerIds);
     }
 
     public void setDeltaLayerIds(List<String> deltaLayerIds) {
