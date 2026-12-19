@@ -8,8 +8,7 @@
 ## Purpose
 
 把外部分析仓（cobol-simulator CodeGraph v2 / FactStore）的 JSON 事实仓导入统一图：
-节点/边/provenance/gaps 保留，遗产系统与平台模型在同一查询面可查（findTracePath /
-getTraceImpact / getGraphGaps 直接消费导入边）。
+节点/边/provenance/gaps 保留；resolved 边进入路径查询（findTracePath/getTraceImpact），gap 边（resolved=false）仅经 getGraphGaps 披露（审查 (a)）。
 
 ## Current Baseline
 
