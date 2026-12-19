@@ -17,7 +17,15 @@ final class NopCodeCliExceptionHandler implements CommandLine.IExecutionExceptio
     @Override
     public int handleExecutionException(Exception ex, CommandLine commandLine,
                                         CommandLine.ParseResult parseResult) {
-        NopCodeCliDiagnostics.print(ex, stacktrace);
+        if (ex instanceof CommandLine.ParameterException) {
+            // Cross-option validation (mode matrix, indexId format, ...) runs inside the command
+            // and reports usage errors with exit code 2 (design §3.4).
+            CommandLine.ParameterException parameterException = (CommandLine.ParameterException) ex;
+            commandLine.getErr().println(parameterException.getMessage());
+            commandLine.usage(commandLine.getErr());
+            return NopCodeCliMain.EXIT_USAGE;
+        }
+        NopCodeCliDiagnostics.print(ex, stacktrace, commandLine.getErr());
         return NopCodeCliMain.EXIT_FAILURE;
     }
 }

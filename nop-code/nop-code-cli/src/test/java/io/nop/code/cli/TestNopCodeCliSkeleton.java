@@ -1,6 +1,7 @@
 package io.nop.code.cli;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import picocli.CommandLine;
@@ -8,15 +9,23 @@ import picocli.CommandLine;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Phase 1 skeleton contract: the root command exists, help/version short-circuit to stdout with
- * exit code 0, and the not-yet-implemented business command names are unknown subcommands.
+ * Root command contract: the root command exists, help/version short-circuit to stdout with exit
+ * code 0, registered business commands are known subcommands, and the not-yet-implemented ones are
+ * still unknown.
  */
 class TestNopCodeCliSkeleton {
+    @TempDir
+    Path tempDir;
 
     @Test
     void rootCommandNameIsNopCode() {
@@ -42,9 +51,34 @@ class TestNopCodeCliSkeleton {
         assertEquals("", result.stderr);
     }
 
+    @Test
+    void indexIsAKnownSubcommand() {
+        RunResult help = run("--help");
+        assertTrue(help.stdout.contains("index"), help.stdout);
+
+        RunResult result = runWithDataDir("index");
+
+        assertEquals(2, result.exitCode, result.stderr);
+        assertEquals("", result.stdout);
+        assertFalse(result.stderr.contains("Unmatched argument"), result.stderr);
+    }
+
+    @Test
+    void exportIsAKnownSubcommand() {
+        RunResult help = run("--help");
+        assertTrue(help.stdout.contains("export"), help.stdout);
+
+        RunResult result = runWithDataDir("export");
+
+        assertEquals(2, result.exitCode, result.stderr);
+        assertEquals("", result.stdout);
+        assertFalse(result.stderr.contains("Unmatched argument"), result.stderr);
+        assertTrue(result.stderr.contains("--index-id"), result.stderr);
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"index", "export", "graph", "symbol"})
-    void businessCommandIsUnknownSubcommand(String name) {
+    @ValueSource(strings = {"graph", "symbol"})
+    void remainingBusinessCommandsAreUnknownSubcommands(String name) {
         RunResult result = run(name);
 
         assertEquals(2, result.exitCode);
@@ -53,6 +87,19 @@ class TestNopCodeCliSkeleton {
     }
 
     private RunResult run(String... argv) {
+        return run(new ArrayList<>(Arrays.asList(argv)));
+    }
+
+    /** Known-subcommand invocations reach bootstrap option handling, so they use a temp data dir. */
+    private RunResult runWithDataDir(String... argv) {
+        List<String> args = new ArrayList<>();
+        args.add("--data-dir");
+        args.add(tempDir.resolve("data").toString());
+        args.addAll(Arrays.asList(argv));
+        return run(args);
+    }
+
+    private RunResult run(List<String> argv) {
         PrintStream oldOut = System.out;
         PrintStream oldErr = System.err;
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -60,7 +107,9 @@ class TestNopCodeCliSkeleton {
         try {
             System.setOut(new PrintStream(out, true, StandardCharsets.UTF_8));
             System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
-            int exitCode = NopCodeCliMain.run(argv);
+            // Fake boot runner: no container is started; the command layer still runs.
+            int exitCode = NopCodeCliMain.run(argv.toArray(new String[0]),
+                    new CommandLine(new NopCodeRootCommand()), (args, task) -> task.getAsInt());
             return new RunResult(exitCode, out.toString(StandardCharsets.UTF_8),
                     err.toString(StandardCharsets.UTF_8));
         } finally {

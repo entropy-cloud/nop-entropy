@@ -22,4 +22,24 @@ public interface NopCodeCliErrors {
     ErrorCode ERR_CLI_ARTIFACT_ROOT_NOT_WRITABLE = ErrorCode.define(
             "nop.err.code.cli.artifact-root-not-writable",
             "Artifact root is not creatable or writable: {path}", "path");
+
+    ErrorCode ERR_CLI_INVALID_INDEX_ID = ErrorCode.define(
+            "nop.err.code.cli.invalid-index-id",
+            "Invalid index id: {indexId}", "indexId");
+
+    ErrorCode ERR_CLI_PROJECT_NOT_FOUND = ErrorCode.define(
+            "nop.err.code.cli.project-not-found",
+            "Project directory does not exist or is not readable: {path}", "path");
+
+    ErrorCode ERR_CLI_PROJECT_NOT_DIRECTORY = ErrorCode.define(
+            "nop.err.code.cli.project-not-directory",
+            "Project path is not a directory: {path}", "path");
+
+    ErrorCode ERR_CLI_OUTPUT_EXISTS = ErrorCode.define(
+            "nop.err.code.cli.output-exists",
+            "Output file already exists: {path} (use --force to overwrite)", "path");
+
+    ErrorCode ERR_CLI_OUTPUT_NOT_WRITABLE = ErrorCode.define(
+            "nop.err.code.cli.output-not-writable",
+            "Output file is not writable: {path}", "path");
 }

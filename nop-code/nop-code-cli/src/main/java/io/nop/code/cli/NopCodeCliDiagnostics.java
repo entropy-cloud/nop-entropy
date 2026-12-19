@@ -4,6 +4,7 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.util.ApiStringHelper;
 
 import java.io.PrintStream;
+import java.io.PrintWriter;
 
 /**
  * stderr-only diagnostics. stdout is reserved for the single payload document.
@@ -13,7 +14,10 @@ final class NopCodeCliDiagnostics {
     }
 
     static void print(Exception ex, boolean stacktrace) {
-        PrintStream err = System.err;
+        print(ex, stacktrace, System.err);
+    }
+
+    static void print(Exception ex, boolean stacktrace, PrintWriter err) {
         if (ex instanceof NopException) {
             NopException nop = (NopException) ex;
             err.println("nop-code: error: " + message(nop) + " (code=" + nop.getErrorCode() + ")");
@@ -25,6 +29,11 @@ final class NopCodeCliDiagnostics {
         if (stacktrace) {
             ex.printStackTrace(err);
         }
+        err.flush();
+    }
+
+    static void print(Exception ex, boolean stacktrace, PrintStream err) {
+        print(ex, stacktrace, new PrintWriter(err));
     }
 
     private static String message(NopException ex) {

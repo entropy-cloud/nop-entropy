@@ -160,18 +160,21 @@ main(argv):
 
 映射规则：**错误码不参与退出码计算**。`NopException` 一律映射为 1，错误码只写 stderr；不沿用 `NopExitCodeExceptionMapper` 透传 `ErrorBean.status`（nop-code 错误码缺省 `status=-1`，Unix 上会变成 255）。picocli `IExecutionExceptionHandler` 负责映射，`IParameterExceptionHandler` 保留 2。
 
+- **`index` 建索引的两段式语义**：`ICodeIndexService.indexDirectory` 是命令主结果，其失败（含 `NopException`）按上表退出 1；随后的 `ICodeIndexService.materializeGraphMetrics` 是后置增强，不改变主结果。载荷 `metrics` 三值：`skipped`（`--no-metrics`，未调用）、`materialized`（调用正常返回）、`failed`（调用抛出异常）。`failed` 时 CLI 在 stderr 输出一行显式警告并照常写出载荷，**退出码保持 0**：索引已成功落库，且 `ICodeIndexService.materializeGraphMetrics` 的契约声明 metric 失败不影响索引本身；把后置增强失败升级为命令失败会让调用方误判索引不可用。该路径不重试，警告恒为一行（不带栈）。
+
 ### 3.5 复用边界与确定性
 
 - 能力映射：`index` → `indexDirectory` + `materializeGraphMetrics`；`export` → `ICodeIndexExporter`（集合清单的唯一事实源是 `CodeIndexExporter.ALL_COLLECTIONS`）；`graph` → `exportGraph`（格式名由 `GraphExporter` 定义）；`symbol *` → `ICodeIndexService` 查询方法。
+- **`index` 的两段式能力映射**：`index --project` = `indexDirectory`（主结果；参数为规范化绝对路径与可选 file pattern，未给 pattern 时传 null，由语言适配器注册表过滤）→ 除非 `--no-metrics` 否则 `materializeGraphMetrics`（后置增强，语义见 §3.4）。CLI 不复制语言注册表、不重试、不吞掉索引本身的错误。
 - **不直接调用 BizModel**：`INopCodeIndexBiz`/`INopCodeSymbolBiz` 只声明了 `ICrudBiz` 的 CRUD 方法，自定义查询不在 `I*Biz` 契约上；`ICodeIndexService` 才是稳定服务契约。**不启动 GraphQL 引擎**：进程内调用不需要 schema/selection/auth 层。
 - **导出确定性**：`export` 不重新序列化；同一 indexId 两次导出字节级一致（集合按稳定键 + id 排序，manifest 与导出体无时间戳）。artifact 目录名 `<indexId>-<timestamp>` 不在确定性承诺内。`graph`/`symbol` 无字节级确定性承诺，CLI 不重排制造假象。
 
 ### 3.6 安全与鲁棒性
 
-- **indexId**：`^[A-Za-z0-9][A-Za-z0-9_-]{0,35}$`（≤36，对齐 ORM `codeId` 的 `VARCHAR(36)`），拒绝 Windows 保留设备名。它同时是主键和 artifact 目录名的第一段，必须是无分隔符单路径段；点号禁用（`..` 不可能），`/`、`\`、空白拒绝（`nop.err.code.cli.invalid-index-id`）。缺省 `code-` + `sha256(规范化项目路径)` 前 16 个十六进制字符。
+- **indexId**：`^[A-Za-z0-9][A-Za-z0-9_-]{0,35}$`（≤36，对齐 ORM `codeId` 的 `VARCHAR(36)`），拒绝 Windows 保留设备名。它同时是主键和 artifact 目录名的第一段，必须是无分隔符单路径段；点号禁用（`..` 不可能），`/`、`\`、空白拒绝（`nop.err.code.cli.invalid-index-id`）。缺省 `code-` + `sha256(规范化项目路径)` 前 16 个十六进制字符：哈希输入是该绝对路径的 UTF-8 字节，路径以 `/` 分隔且不带末尾分隔符（Windows 形如 `C:/work/x`），同一目录的不同分隔符/相对写法经规范化后派生同一 id。
 - **路径**：只索引 `toRealPath()` 后的绝对目录（`..` 不可能残留，符号链接被解析）；`--out`、`--artifact-root` 同样规范化。产物不写被索引仓库。
 - **有界输出**：单 JSON 由既有 `nop.code.export.single-json-max-bytes`（缺省 256MB）拒绝超限，CLI 捕获 `nop.err.code.export-payload-too-large` 后提示 `--split`，不自动重试；`--split` 的 NDJSON 逐集合写、逐行消费，CLI 不额外聚合。
-- **原子写**：`--out` 同目录临时文件 + 原子移动（`nop-cli-core` 的 `CliJqCommand.writeFileAtomically` 是先例）；已存在且无 `--force` 时拒绝（`nop.err.code.cli.output-exists`）。
+- **原子写**：`--out` 同目录临时文件 + 原子移动（`nop-cli-core` 的 `CliJqCommand.writeFileAtomically` 是先例）；已存在且无 `--force` 时拒绝（`nop.err.code.cli.output-exists`，退出码 1）；父目录不存在/不可写或原子移动失败 → `nop.err.code.cli.output-not-writable`（退出码 1，`path` 参数），失败不得留下半写文件。
 - **不泄漏密钥**：`--db` 的 URL 拒绝凭据参数并做大小写不敏感检查；诊断中的 JDBC URL 脱敏；凭据只走环境变量/配置。导出默认不含源码与解析中间字段（`--debug` 才带）；CLI 不序列化配置或环境变量。
 - **访问策略**：CLI 不注入 `IndexAccessPolicy`（headless 缺省 Permissive）；多租户与 `allowedLocalRoot` 白名单是部署方策略，`--project` 规范化不是它的替代。
 

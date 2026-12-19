@@ -32,7 +32,7 @@
 ### M1 — nop-code-cli（headless 进程入口）
 
 - [x] WI1 nop-code-cli 模块骨架与进程契约：按已接受设计新建 nop-code-cli 子模块（nop-code 父 pom 的 modules 登记、`NopApplication` bootstrap、全局选项与数据源解析、stdout/stderr 路由、退出码映射、H2 文件库缺省、VFS 隔离），不扩展 nop-cli-core/nop-ib（Deliverable: 模块 + 单元测试；deps: WI0；Item Type: Feature）
-- [ ] WI2 index/export 命令面与 JSON 载荷契约：index 四模式（project/list/stats/delete）与 export（stdout/split/out、集合选择、force）按设计输出单一载荷文档；导出原样复用 `ICodeIndexExporter`，不重写集合清单或序列化；split 的 manifest/NDJSON 由既有 exporter 产出（Deliverable: 命令实现 + E2E 导出测试；deps: WI1；Item Type: Feature）
+- [x] WI2 index/export 命令面与 JSON 载荷契约：index 四模式（project/list/stats/delete）与 export（stdout/split/out、集合选择、force）按设计输出单一载荷文档；导出原样复用 `ICodeIndexExporter`，不重写集合清单或序列化；split 的 manifest/NDJSON 由既有 exporter 产出（Deliverable: 命令实现 + E2E 导出测试；deps: WI1；Item Type: Feature）
 - [ ] WI3 graph/symbol 命令面：graph（json/graphml/mermaid、community-view、out/force）与 symbol 子命令（find/get/outline/source/refs/type-hierarchy/call-hierarchy）复用 `GraphExporter` 与 `ICodeIndexService` 查询方法，不启动 GraphQL 引擎（Deliverable: 命令实现 + 测试；deps: WI1；Item Type: Feature）
 - [ ] WI4 shaded jar 交付与进程级测试：maven-shade 单 jar（入口类、`_vfs/**` 保留、`META-INF/services` 合并、重复 `_vfs` 打包检查）+ 单元测试 + 进程级冒烟（shaded jar 的 version/help 与一次 index+export 往返）；导出格式契约的断言归 WI10（Deliverable: 可运行 jar + 测试；deps: WI2 + WI3；Item Type: Feature + Proof）
 
