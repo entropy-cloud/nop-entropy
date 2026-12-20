@@ -57,8 +57,8 @@
 ### M5 — 外部分析仓接入（COBOL 等遗产系统）
 
 - [ ] WI16 外部 analysis-store 适配器：把 cobol-simulator 的 CodeGraph v2 JSON 事实仓映射导入统一图（节点/边/provenance/gaps 保留），实现遗产系统与平台模型在同一查询面（deps: WI8）
-- [ ] WI17 分析产物证据存储对齐：与 nop-app-kms 的内容寻址 blob 存储打通，作为跨仓统一 provenance 层（deps: WI16）
-- [ ] WI18 表达式字面量启发式扫描：对 XLang 表达式内字符串引用（动态 biz 名等依赖集覆盖不到的引用）做补充提取，产出的边标记 `heuristic=true`（deps: WI1）
+- [x] WI17 分析产物证据存储对齐：与 nop-app-kms 的内容寻址 blob 存储打通，作为跨仓统一 provenance 层（deps: WI16）
+- [x] WI18 表达式字面量启发式扫描：对 XLang 表达式内字符串引用（动态 biz 名等依赖集覆盖不到的引用）做补充提取，产出的边标记 `heuristic=true`（deps: WI1）
 
 ## 依赖图
 

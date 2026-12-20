@@ -1,6 +1,6 @@
 # 2642 WI17 分析产物证据存储对齐（内容寻址证据层 + 跨仓 provenance 锚）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI17（M5：与 nop-app-kms 内容寻址 blob 存储打通，跨仓统一 provenance 层）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §4.4（指纹 manifest 供外部锚点协议消费）
 > Related: 依赖 WI16（2641）；上游 WI10（2619 graphFingerprint）
@@ -78,7 +78,7 @@ Exit Criteria:
 - [x] focused verification：新增测试全绿 + 既有测试零回退
 - [x] 无静默降级；锚协议三态判定成文
 - [x] Owner docs 已同步
-- [ ] 独立子 agent closure-audit 已完成并记录证据
+- [x] 独立子 agent closure-audit 已完成并记录证据
 - [x] Anti-Hollow Check：getEvidenceManifest 被查询面暴露且 sources 覆盖 WI16 导入边
 - [x] nop-ib `check`/`test` 通过（nop-code-service）
 - [x] `check-doc-links --strict` exit 0
@@ -100,3 +100,19 @@ Exit Criteria:
 ## Optional Sections
 
 （暂无）
+
+## Closure
+
+Status Note: WI17 落地——getEvidenceManifest 内容寻址证据清单（subHash 载荷含 moduleId/resolved、仅 resolved=true、规范化序列化钉死、空图常量锚）+ 锚协议设计文档（三态判定 + nop-app-kms successor boundary）。独立 closure audit 全门 PASS（CLOSURE_APPROVED）。
+Completed: 2026-12-20
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立 closure audit 子 agent（fresh session），2026-12-20
+- Evidence:
+  - 代码门 PASS：getEvidenceManifest :537-601 逐项核（Auth/requireIndex/TreeMap 分组/subHash 六字段载荷/仅 resolved=true/空图安全）
+  - 测试门 PASS：TestEvidenceManifest (a) 幂等 (b) 变更敏感 (c) 分组含 expr-ref-v1 (d) fail-fast
+  - 工具门 PASS：checklist --strict exit 0；doc-links --strict exit 0；hollow-scan 0 findings
+  - Docs/Deferred PASS：nop-code.md:236 吻合；设计文档记录载荷字段/三态/责任边界；唯一 deferred（nop-app-kms 对接）为真实外部仓缺失的 successor ownership（nop-credential.md:18 澄清佐证）
+  - 审计 Minor：addOrderField 全 false（asc）与 plan 2638 裁定一致，幂等测试证实稳定
+  - CLOSURE_APPROVED

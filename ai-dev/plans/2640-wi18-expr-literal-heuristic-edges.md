@@ -1,6 +1,6 @@
 # 2640 WI18 表达式字面量启发式扫描（heuristic 边提取器）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI18（M5）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §6 风险 1（依赖集覆盖不到的 XLang 表达式内字符串引用 → 补充提取器，边标 `heuristic=true`）
 > Related: 依赖 WI1（2610 completed）；与 WI6/WI7 提取器同 SPI 管线
@@ -79,7 +79,7 @@ Exit Criteria:
 - [x] focused verification：新增测试全绿 + 既有测试零回退
 - [x] 无静默降级；heuristic 语义（近似边显式标记）成立
 - [x] Owner docs 已同步
-- [ ] 独立子 agent closure-audit 已完成并记录证据
+- [x] 独立子 agent closure-audit 已完成并记录证据
 - [x] Anti-Hollow Check：ExprLiteralEdgeExtractor bean 被运行时收集并调用（计数/边断言）
 - [x] nop-ib `check`/`test` 通过（nop-code-service）
 - [x] `check-doc-links --strict` exit 0
@@ -92,3 +92,18 @@ Exit Criteria:
 ## Optional Sections
 
 （暂无）
+
+## Closure
+
+Status Note: WI18 落地——ExprLiteralEdgeExtractor（三类字面量 → EXPR_REF heuristic=true，宁漏勿噪）+ heuristic 管线透传（仅提取器 fact）+ 两个执行期 live defect 修复（反向依赖重收集重复行、@: 正则空段）。独立 closure audit 全门 PASS（CLOSURE_APPROVED）。bug 笔记见 ai-dev/bugs/2026-12-20-resdep-rebuild-duplicate-rows.md。
+Completed: 2026-12-20
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立 closure audit 子 agent（fresh session），2026-12-20
+- Evidence:
+  - 代码门 PASS：三类规则/类型集/解析/heuristic 标记逐行核（:39-54/:104-133）；bean 注册（beans.xml:36-37）+ BeanContainer 收集路径；管线传播面核（提取器 :366-367 vs 其余 4 点 :390/:412-413/:434/:445 默认 false，注释 :517-520）；反向依赖整删修复（:181-189，含 diag 引注）
+  - 测试门 PASS：TestExprLiteralEdges 六类断言锚定；9 测试类回归 exit 0（日志 :5-11）
+  - 工具门 PASS：checklist --strict exit 0；doc-links --strict exit 0；hollow-scan 0 findings
+  - Docs/一致性 PASS：nop-code.md:234 与 live 吻合；daily log 吻合；bug 笔记已落
+  - CLOSURE_APPROVED
