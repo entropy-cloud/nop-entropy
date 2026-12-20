@@ -64,4 +64,62 @@ class TestNopCodeCliHelpShortCircuit {
         assertEquals("", result.stderr());
         assertEquals(0, bootCalls.get(), "version must not start the boot runner");
     }
+
+    @Test
+    void subcommandHelpAndVersionShortCircuitToo() {
+        AtomicInteger bootCalls = new AtomicInteger();
+        Path dataDir = tempDir.resolve("data");
+
+        CliTestSupport.Result graphHelp = runCounting(bootCalls,
+                "--data-dir", dataDir.toString(), "graph", "--help");
+        assertEquals(0, graphHelp.exitCode());
+        assertTrue(graphHelp.stdout().contains("Usage:"), graphHelp.stdout());
+        assertFalse(Files.exists(dataDir), "subcommand help must not create the data directory");
+
+        CliTestSupport.Result exportHelp = runCounting(bootCalls,
+                "--data-dir", dataDir.toString(), "export", "--help");
+        assertEquals(0, exportHelp.exitCode());
+        assertTrue(exportHelp.stdout().contains("Usage:"), exportHelp.stdout());
+
+        CliTestSupport.Result graphVersion = runCounting(bootCalls,
+                "--data-dir", dataDir.toString(), "graph", "--version");
+        assertEquals(0, graphVersion.exitCode());
+        assertTrue(graphVersion.stdout().contains("nop-code"), graphVersion.stdout());
+
+        CliTestSupport.Result exportVersion = runCounting(bootCalls,
+                "--data-dir", dataDir.toString(), "export", "--version");
+        assertEquals(0, exportVersion.exitCode());
+        assertTrue(exportVersion.stdout().contains("nop-code"), exportVersion.stdout());
+
+        assertEquals(0, bootCalls.get(), "help/version at any level must not start the boot runner");
+        assertFalse(Files.exists(dataDir), "help/version must not create the data directory");
+    }
+
+    @Test
+    void subcommandHelpWinsOverInvalidDb() {
+        AtomicInteger bootCalls = new AtomicInteger();
+
+        CliTestSupport.Result result = runCounting(bootCalls,
+                "--db", "jdbc:postgresql://host/db", "graph", "--help");
+
+        assertEquals(0, result.exitCode());
+        assertTrue(result.stdout().contains("Usage:"), result.stdout());
+        assertEquals(0, bootCalls.get());
+    }
+
+    @Test
+    void realParseErrorsAreNotMaskedByHelp() {
+        AtomicInteger bootCalls = new AtomicInteger();
+
+        CliTestSupport.Result unknownOption = runCounting(bootCalls, "--bad", "graph", "--help");
+        assertEquals(2, unknownOption.exitCode(), "an unknown root option is still a parse error");
+
+        CliTestSupport.Result badEnum = runCounting(bootCalls, "graph", "--help", "--format", "yaml");
+        assertEquals(2, badEnum.exitCode(), "an invalid enum value is still a parse error");
+
+        CliTestSupport.Result missingValue = runCounting(bootCalls, "graph", "--index-id", "--help");
+        assertEquals(2, missingValue.exitCode(), "a missing option value is still a parse error");
+
+        assertEquals(0, bootCalls.get());
+    }
 }

@@ -86,7 +86,7 @@ main(argv):
         printDiagnostic(e); return 1              # 容器启动失败
 ```
 
-- `--help`/`--version` 在首次解析成功后短路：即使 `--db` 非法也返回 0；解析本身的语法错误（未知选项、`--db` 缺值）仍返回 2。
+- `--help`/`--version` 在首次解析成功后短路，判定沿解析结果链（根命令到最深匹配子命令）任一层请求即成立：即使 `--db` 非法也返回 0，且不校验 `--db`、不创建数据目录、不启动容器。根命令与每个子命令都提供 `--help`/`--version`，`--version` 输出与根命令相同的版本行。解析本身的语法错误（未知选项、选项缺值、非法枚举值）仍返回 2，help 不掩盖它们。
 
 #### 全局选项与数据源
 
@@ -124,7 +124,7 @@ main(argv):
 | `graph` | 无 | `--index-id <id>`（必填）；`--format json\|graphml\|mermaid`（大小写不敏感，缺省 `json`）；`--community-view`（flag）；`--out <file>`；`--force`（flag） | `--force` 只与 `--out` 同用 |
 | `symbol find` | 无 | `--index-id <id>`（必填）；`--query <q>`；`--kind <k,...>`（`CodeSymbolKind` 枚举名，可重复，缺省=全部）；`--package <p>`；`--offset <n>`（long ≥0，缺省 0）；`--limit <n>`（int >0，缺省 20） | — |
 | `symbol get` | 无 | `--index-id <id>`（必填）；`--id <symbolId>` XOR `--qualified-name <qn>` | 两个选择器恰好一个 |
-| `symbol outline` | 无 | `--index-id <id>`（必填）；`--file <path>`（必填） | — |
+| `symbol outline` | 无 | `--index-id <id>`（必填）；`--file <path>`（必填；索引内已存路径原文，不做绝对化或前缀匹配） | — |
 | `symbol source` | 无 | `--index-id <id>`（必填）；`--qualified-name <qn>`（必填）；`--no-body`（flag，false） | — |
 | `symbol refs` | 无 | `--index-id <id>`（必填）；`--qualified-name <qn>`（必填）；`--kind <k>`；`--limit <n>`（int >0，缺省 50） | — |
 | `symbol type-hierarchy` | 无 | `--index-id <id>`（必填）；`--qualified-name <qn>`（必填）；`--direction super\|sub\|both`（缺省 `both`）；`--max-depth <n>`（int >0，缺省 5） | — |
@@ -134,6 +134,7 @@ main(argv):
 - 读命令与 `--stats`/`--delete` 在执行前经 `getIndexIds()` 校验索引存在，不存在抛 `nop.err.code.index-not-found`（退出码 1）。
 - `index --delete` 成功输出 `{"indexId":"...","deleted":true}`；不存在即上面的错误，不做静默幂等。删除的并发控制由 `CodeIndexService.deleteIndex` 内部的 per-index 锁承担，CLI 不另加锁。
 - 枚举值大小写不敏感（picocli `setCaseInsensitiveEnumValuesAllowed(true)`）；`--kind` 非法枚举值是用法错误（2）。
+- `symbol type-hierarchy` / `symbol call-hierarchy` 的 `--direction` 同样大小写不敏感，CLI 传给服务的是规范化小写值（服务按小写字符串比较）；`--max-depth` 必须 >0，缺省分别为 5 / 3，服务内部的 50 上限钳制属服务语义，CLI 不复制。
 
 - `resource-deps` 是独立顶层命令，不是 `index` 的第五种模式：`index` 仍然恰好是 `--project` / `--list` / `--stats` / `--delete` 四种模式之一，四模式规则不因该命令改变。
 - `resource-deps` 是写触发而非只读查询：调用 `IResourceDependencyIndexService.indexResourceDependencies(indexId, rootPath)` 构建并持久化 `NopResourceDependency` 边，并回写索引的图指纹与提取器聚合。
@@ -144,6 +145,12 @@ main(argv):
 ### 3.4 输出与退出码契约
 
 **stdout**：每次成功调用恰好一个载荷文档 + 一个换行；不混入日志、进度或警告。`--help`/`--version` 输出文本，其余命令输出 JSON（`graph` 的 GRAPHML/MERMAID 为文本）。
+
+- **`graph` 的文档通道**：服务返回的文档先去掉尾部换行、再写恰好一个 `\n`（正文不改写）；`--out` 写原文档字节、不追加换行，回执 `bytes` 是写盘内容的 UTF-8 字节数。
+- **`graph` 的格式取值分两层**：传给服务的是 `GraphExporter` 的规范大写名（`JSON`/`GRAPHML`/`MERMAID`），`--out` 回执的 `format` 是规范化小写标识（`json`/`graphml`/`mermaid`），不随输入大小写变化。
+- **`graph` 的 null 与空图**：`exportGraph` 返回 null 不是成功载荷——命令以执行失败退出（1），stderr 一行诊断，stdout 不写 `null`；空调用图是合法文档（JSON 的 `nodes`/`edges` 为空数组，mermaid 只有 `graph LR` 头），退出 0。
+- **`symbol *` 的载荷**：服务返回值的直接 JSON 序列化（DTO/`PageBean`/列表），不增删字段、不包装信封；服务返回 null 时写 `null` 并退出 0，空列表写 `[]`；`find` 恒为 `PageBean`（即使无命中）。`find --kind` 是 `CodeSymbolKind` 枚举（逗号分隔、可重复、大小写不敏感、去重），`refs --kind` 是不透明的 usage kind 字符串（服务做等值过滤，CLI 只拒绝空值）；`--offset` 必须 ≥0、`--limit` 必须 >0，越界在调用服务前以用法错误（2）拒绝。
+- **层级命令的未知符号**：`getTypeHierarchy` 对未知 qualifiedName 返回 null，`getCallHierarchy` 返回只有根节点的 DTO，这是服务既有语义；CLI 不添加自己的符号存在性判定、不强行统一，两者都原样输出并退出 0。
 
 | 命令 | stdout 载荷 |
 |---|---|
@@ -189,7 +196,7 @@ main(argv):
 - **indexId**：`^[A-Za-z0-9][A-Za-z0-9_-]{0,35}$`（≤36，对齐 ORM `codeId` 的 `VARCHAR(36)`），拒绝 Windows 保留设备名。它同时是主键和 artifact 目录名的第一段，必须是无分隔符单路径段；点号禁用（`..` 不可能），`/`、`\`、空白拒绝（`nop.err.code.cli.invalid-index-id`）。缺省 `code-` + `sha256(规范化项目路径)` 前 16 个十六进制字符：哈希输入是该绝对路径的 UTF-8 字节，路径以 `/` 分隔且不带末尾分隔符（Windows 形如 `C:/work/x`），同一目录的不同分隔符/相对写法经规范化后派生同一 id。
 - **路径**：只索引 `toRealPath()` 后的绝对目录（`..` 不可能残留，符号链接被解析）；`--out`、`--artifact-root` 同样规范化。产物不写被索引仓库。`resource-deps` 的资源根不是命令行路径：它取自索引行的 `rootPath`，CLI 不重新归一化、也不调用 `normalizeVfsPath`（存储值已由索引侧归一），只用平台 VFS 解析校验其存在且为目录，且不得是表示“无根”的 `/`；不满足抛 `nop.err.code.cli.index-root-invalid`（退出码 1）。
 - **有界输出**：单 JSON 由既有 `nop.code.export.single-json-max-bytes`（缺省 256MB）拒绝超限，CLI 捕获 `nop.err.code.export-payload-too-large` 后提示 `--split`，不自动重试；`--split` 的 NDJSON 逐集合写、逐行消费，CLI 不额外聚合。
-- **原子写**：`--out` 同目录临时文件 + 原子移动（`nop-cli-core` 的 `CliJqCommand.writeFileAtomically` 是先例）；已存在且无 `--force` 时拒绝（`nop.err.code.cli.output-exists`，退出码 1）；父目录不存在/不可写或原子移动失败 → `nop.err.code.cli.output-not-writable`（退出码 1，`path` 参数），失败不得留下半写文件。
+- **原子写**：`--out` 同目录临时文件 + 原子移动（`nop-cli-core` 的 `CliJqCommand.writeFileAtomically` 是先例）；已存在且无 `--force` 时拒绝（`nop.err.code.cli.output-exists`，退出码 1）；父目录不存在/不可写或原子移动失败 → `nop.err.code.cli.output-not-writable`（退出码 1，`path` 参数），失败不得留下半写文件。写盘内容与 stdout 规范化各自独立（§3.4）：文件保留服务原文档，规范化只作用于文档通道。
 - **不泄漏密钥**：`--db` 的 URL 拒绝凭据参数并做大小写不敏感检查；诊断中的 JDBC URL 脱敏；凭据只走环境变量/配置。导出默认不含源码与解析中间字段（`--debug` 才带）；CLI 不序列化配置或环境变量。
 - **访问策略**：CLI 不注入 `IndexAccessPolicy`（headless 缺省 Permissive）；多租户与 `allowedLocalRoot` 白名单是部署方策略，`--project` 规范化不是它的替代。
 

@@ -11,12 +11,9 @@ import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 
-import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +28,7 @@ import static io.nop.code.service.NopCodeErrors.ERR_CODE_EXPORT_PAYLOAD_TOO_LARG
  * the CLI only parses options, validates input, routes stdout/stderr and maps exit codes.
  */
 @Command(name = "export", mixinStandardHelpOptions = true,
+        versionProvider = NopCodeCliVersionProvider.class,
         description = "Export a code index as a single JSON document, split NDJSON artifacts, or a file.")
 public class ExportCommand implements Callable<Integer> {
     @Spec
@@ -189,10 +187,7 @@ public class ExportCommand implements Callable<Integer> {
         }
         Path target = Path.of(out).toAbsolutePath().normalize();
         byte[] bytes = singleJson.getBytes(StandardCharsets.UTF_8);
-        if (Files.exists(target) && !force) {
-            throw new NopException(NopCodeCliErrors.ERR_CLI_OUTPUT_EXISTS).param("path", target);
-        }
-        writeAtomically(target, bytes);
+        CliCommandSupport.writeOutputFile(target, bytes, force);
 
         Map<String, Object> receipt = new LinkedHashMap<>();
         receipt.put("indexId", indexId);
@@ -200,33 +195,5 @@ public class ExportCommand implements Callable<Integer> {
         receipt.put("path", target.toString());
         receipt.put("bytes", bytes.length);
         CliCommandSupport.writePayload(spec, receipt);
-    }
-
-    /** Same-directory temporary file + atomic move; a failure never leaves a half-written file. */
-    private void writeAtomically(Path target, byte[] bytes) {
-        Path parent = target.getParent();
-        if (parent == null || !Files.isDirectory(parent) || !Files.isWritable(parent)) {
-            throw new NopException(NopCodeCliErrors.ERR_CLI_OUTPUT_NOT_WRITABLE).param("path", target);
-        }
-        Path temp = null;
-        try {
-            temp = Files.createTempFile(parent, target.getFileName() + ".", ".tmp");
-            Files.write(temp, bytes);
-            if (force) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } else {
-                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
-            }
-            temp = null;
-        } catch (IOException e) {
-            if (temp != null) {
-                try {
-                    Files.deleteIfExists(temp);
-                } catch (IOException cleanup) {
-                    e.addSuppressed(cleanup);
-                }
-            }
-            throw new NopException(NopCodeCliErrors.ERR_CLI_OUTPUT_NOT_WRITABLE, e).param("path", target);
-        }
     }
 }

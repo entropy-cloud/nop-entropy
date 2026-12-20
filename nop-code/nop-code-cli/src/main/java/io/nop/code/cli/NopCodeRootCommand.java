@@ -7,7 +7,8 @@ import picocli.CommandLine.Spec;
 
 @CommandLine.Command(name = "nop-code", mixinStandardHelpOptions = true,
         versionProvider = NopCodeCliVersionProvider.class,
-        subcommands = {IndexCommand.class, ExportCommand.class, ResourceDepsCommand.class},
+        subcommands = {IndexCommand.class, ExportCommand.class, ResourceDepsCommand.class,
+                GraphCommand.class, SymbolCommand.class},
         description = "Headless command line entry for the nop-code index.")
 public class NopCodeRootCommand implements Runnable {
     @Spec

@@ -59,9 +59,10 @@ public class NopCodeCliMain {
             return renderUsageError(cmd, e);
         }
 
-        if (parse.isUsageHelpRequested() || parse.isVersionHelpRequested()) {
-            // --help/--version short-circuit after a successful parse: an invalid --db is not
-            // validated and the container is not started.
+        if (isHelpOrVersionRequested(parse)) {
+            // --help/--version short-circuit after a successful parse at any command level (the
+            // root or the deepest matched subcommand): an invalid --db is not validated and the
+            // container is not started (design §3.2).
             return cmd.execute(argv);
         }
 
@@ -92,5 +93,15 @@ public class NopCodeCliMain {
             NopCodeCliDiagnostics.print(e, options.isStacktrace());
             return EXIT_FAILURE;
         }
+    }
+
+    /** True when the parse result chain (root to the deepest matched subcommand) requests help/version. */
+    private static boolean isHelpOrVersionRequested(ParseResult parse) {
+        for (ParseResult level = parse; level != null; level = level.subcommand()) {
+            if (level.isUsageHelpRequested() || level.isVersionHelpRequested()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

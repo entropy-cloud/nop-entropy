@@ -67,6 +67,66 @@ final class CodeCliTestSupport {
         return root;
     }
 
+    /**
+     * Minimal Java project with a resolved same-class call edge (a bare call is linked to the
+     * enclosing type by the analyzer, unlike a field-scoped call). Used by the graph tests that
+     * need a non-empty call graph; {@link #createJavaProject} is left unchanged for the existing
+     * export tests.
+     */
+    static Path createCallProject(Path root) throws IOException {
+        Path src = root.resolve("src/main/java/com/example");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("Calculator.java"), """
+                package com.example;
+
+                public class Calculator {
+                    public int add(int a, int b) {
+                        return a + b;
+                    }
+
+                    public int twice(int a) {
+                        return add(a, a);
+                    }
+                }
+                """);
+        return root;
+    }
+
+    /**
+     * Minimal Java project with one inheritance edge and same-class call edges: {@code Derived
+     * extends Base}, {@code Derived.derived()} calls {@code helper()} and {@code caller()} calls
+     * {@code derived()}. Only added; the existing fixtures are not changed.
+     */
+    static Path createInheritanceProject(Path root) throws IOException {
+        Path src = root.resolve("src/main/java/com/example");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("Base.java"), """
+                package com.example;
+
+                public class Base {
+                    public void base() {
+                    }
+                }
+                """);
+        Files.writeString(src.resolve("Derived.java"), """
+                package com.example;
+
+                public class Derived extends Base {
+                    public void derived() {
+                        helper();
+                    }
+
+                    private void helper() {
+                    }
+
+                    public void caller() {
+                        derived();
+                    }
+                }
+                """);
+        return root;
+    }
+
     @SuppressWarnings("unchecked")
     static Map<String, Object> parse(String json) {
         return (Map<String, Object>) JsonTool.parse(json);

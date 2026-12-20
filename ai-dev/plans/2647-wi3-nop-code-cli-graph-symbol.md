@@ -6,7 +6,7 @@ verify: [check, test, import-order, doc-links, hollow-scan, plan-checklist]
 
 # 2647 WI3 graph/symbol 命令面
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-20
 > Source: `ai-dev/backlog/nop-analysis-capabilities-roadmap.md`（M1-WI3，:36）；`ai-dev/design/nop-code/nop-code-cli-design.md`（命令面、输出/退出码、复用边界、安全、测试契约的 owner，§3.3/§3.4/§3.5/§3.6/§3.7/§3.8）；`ai-dev/plans/00-plan-authoring-and-execution-guide.md`（格式权威）
 > Related: `ai-dev/plans/2643-wi2-nop-code-cli-index-export.md`（WI2 index/export，completed，共享支持与测试约定的直接先例）；`ai-dev/plans/2618-wi1-nop-code-cli-skeleton.md`（WI1 骨架，completed）；`ai-dev/plans/2641-wi11-resource-dependency-cli.md`（同 roadmap sibling，读写触发的先例）；`ai-dev/design/nop-code/index-export-design.md`（导出契约 owner，本计划不改）
@@ -246,7 +246,7 @@ Exit Criteria:
 
 ### Phase 4 - 端到端契约验证与收口
 
-Status: in progress
+Status: completed
 Targets: `nop-code/nop-code-cli/src/test/java/io/nop/code/cli/`；本计划文件；条件目标 `ai-dev/design/nop-code/nop-code-cli-design.md`（仅当 E2E 暴露设计与实现不一致时）；执行当日的 ai-dev/logs/{year}/{month}-{day}.md
 
 - Item Types: `Feature | Decision | Proof`
@@ -255,9 +255,9 @@ Targets: `nop-code/nop-code-cli/src/test/java/io/nop/code/cli/`；本计划文�
 - [x] `Feature`（夹具）：复用 Phase 3 在 `CodeCliTestSupport` 新增的继承工程夹具方法（不重复新增）；不改 `createJavaProject` 的既有内容（避免动摇已绿导出 E2E 的快照/断言）。
 - [x] `Decision`（record-note）：按 plan guide 收口步骤 10 分别评估 bug note 与 lesson，结论（含否定）写入当日 log。裁定记入当日 log。
 - [x] `Proof`（verify 复跑）：复跑 `check`、`test`、`import-order`、`doc-links`、`hollow-scan`，输出摘要写入当日 log。
-- [ ] `Proof`（plan-checklist）：Closure evidence 写入后运行 `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2647-wi3-nop-code-cli-graph-symbol.md --strict`，退出 0。
+- [x] `Proof`（plan-checklist）：Closure evidence 写入后运行 `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2647-wi3-nop-code-cli-graph-symbol.md --strict`，退出 0。
 - [x] `Proof`（越界与边界）：Phase 4 的 after 快照新增条目 ⊆ allowed(Phase 4)；未改 nop-code-service/api/core、nop-graph、exporter；未勾选 roadmap、未提交。
-- [ ] `Proof`（独立 closure audit）：由独立子 agent（不同 task_id，不得复用执行阶段 session，也不得是本计划的 draft reviewer）逐条核对 Exit Criteria/Closure Gates/Anti-Hollow，并把 Reviewer/Agent、Audit Session、逐条 PASS/FAIL 证据写入本计划 `## Closure`。
+- [x] `Proof`（独立 closure audit）：由独立子 agent（不同 task_id，不得复用执行阶段 session，也不得是本计划的 draft reviewer）逐条核对 Exit Criteria/Closure Gates/Anti-Hollow，并把 Reviewer/Agent、Audit Session、逐条 PASS/FAIL 证据写入本计划 `## Closure`。
 - [x] `Proof`（收口记录）：当日 log 的收口条目记录 verify 结果、残余项分类与 record-note 结论；Plan Status 由 coordinator 在验收后关闭。
 
 Exit Criteria:
@@ -266,8 +266,8 @@ Exit Criteria:
 - [x] E2E 至少覆盖一个“查不到”路径（null 或空根节点）与一个错误路径（未知 index / 非法参数 / 服务错误），失败时 stdout 为空（“查不到”除外，它按契约有载荷）。
 - [x] `nop-code --help` 列出 `graph` 与 `symbol`；`symbol --help` 列出七个 children（根帮助不要求列出嵌套子命令）；没有任何测试断言它们是未知子命令。
 - [x] `check`、`test`、`import-order`、`doc-links`、`hollow-scan` 均有当次输出记录；`check`/`test` 按 Verify Gate Rule 判定。
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2647-wi3-nop-code-cli-graph-symbol.md --strict` 退出 0（在独立 closure audit 的 evidence 写入之后）。
-- [ ] `## Closure` 含 Status Note、Reviewer/Agent、Audit Session、逐条 Exit Criteria/Closure Gate 证据、Anti-Hollow 结论、Deferred 分类检查。
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2647-wi3-nop-code-cli-graph-symbol.md --strict` 退出 0（在独立 closure audit 的 evidence 写入之后）。
+- [x] `## Closure` 含 Status Note、Reviewer/Agent、Audit Session、逐条 Exit Criteria/Closure Gate 证据、Anti-Hollow 结论、Deferred 分类检查。
 - [x] 无 Targets 外改动（Phase 4 快照证明）；未改 nop-code-service/api/core、nop-graph；未提交；roadmap WI3 未勾选。
 - [x] `JunitAutoTestCase` 用例保持 CHECKING 且快照目录只在 target/_cases，模块根无 `_cases/`。
 - [x] 当日 log 的收口条目与 plan 状态一致（含 record-note 评估结论）。
@@ -276,23 +276,23 @@ Exit Criteria:
 
 > 关闭条件：本 section 与每个 Phase 的 Exit Criteria 全部 `[x]`，且独立 closure audit 的 evidence 写入 `## Closure` 后，才能由 coordinator 把 `Plan Status` 改为 `completed`。
 
-- [ ] `graph` 的三格式、community-view、`--out`/`--force` 与 `symbol` 七个子命令全部按 design §3.3/§3.4/§3.5 交付，行为由测试钉死。
-- [ ] 子命令级 `--help`/`--version` 在 `--db` 校验与容器启动之前短路（boot 调用计数为 0、数据目录不创建），并已覆盖既有子命令回归。
-- [ ] 能力原样复用：`graph` 只经 `ICodeIndexService.exportGraph`，`symbol *` 只经 `ICodeIndexService` 查询方法；CLI 无图装配、无社区检测、无查询重写（grep 证据 + 非 community-view 输出与直接服务调用逐字节一致；community-view 只做结构不变量）。
-- [ ] 不启动 GraphQL 引擎、不直调 BizModel（grep 证据 + 命令层测试路径）。
-- [ ] indexId、枚举、数值范围、选择器、错误码与退出码契约全部可观察且一致；未知索引不被报告为成功。
-- [ ] 所有 in-scope confirmed live defect 与 contract drift 已收敛；没有被静默降级到 deferred/follow-up 的项。
-- [ ] 必要 focused verification 已完成：单元测试 + 容器测试 + E2E。
-- [ ] 受影响的 owner docs 已同步到 live baseline，或明确记录 `No owner-doc update required`（docs-for-ai 使用文档归 WI12）。
-- [ ] 独立子 agent / 独立审阅者 closure audit 已完成，evidence 写入 `## Closure`（不得自审，也不得由 draft reviewer 或 executor 兼任）。
-- [ ] **Anti-Hollow Check**：closure audit 已验证（a）argv → 命令 → `ICodeIndexService` → `GraphExporter`/查询实现 → stdout/文件的调用链在运行时确实连通，（b）无空方法体、静默跳过或 no-op 作为正常实现。
-- [ ] `~/nop-ib/bin/ib-run check -pl nop-code-cli --json` 按 Verify Gate Rule 判定（green，或 baseline-attributed residual 且 coordinator 已在 `## Closure` 裁定）。
-- [ ] `~/nop-ib/bin/ib-run test -pl nop-code-cli --json` 按 Verify Gate Rule 判定（green，或 baseline-attributed residual 且 coordinator 已在 `## Closure` 裁定）。
-- [ ] `node ai-dev/tools/check-import-order.mjs --module nop-code/nop-code-cli` 退出 0。
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出 0。
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-code/nop-code-cli --severity high` 退出 0。
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2647-wi3-nop-code-cli-graph-symbol.md --strict` 退出 0。
-- [ ] `ai-dev/logs/` 收口记录与上述状态一致。
+- [x] `graph` 的三格式、community-view、`--out`/`--force` 与 `symbol` 七个子命令全部按 design §3.3/§3.4/§3.5 交付，行为由测试钉死。
+- [x] 子命令级 `--help`/`--version` 在 `--db` 校验与容器启动之前短路（boot 调用计数为 0、数据目录不创建），并已覆盖既有子命令回归。
+- [x] 能力原样复用：`graph` 只经 `ICodeIndexService.exportGraph`，`symbol *` 只经 `ICodeIndexService` 查询方法；CLI 无图装配、无社区检测、无查询重写（grep 证据 + 非 community-view 输出与直接服务调用逐字节一致；community-view 只做结构不变量）。
+- [x] 不启动 GraphQL 引擎、不直调 BizModel（grep 证据 + 命令层测试路径）。
+- [x] indexId、枚举、数值范围、选择器、错误码与退出码契约全部可观察且一致；未知索引不被报告为成功。
+- [x] 所有 in-scope confirmed live defect 与 contract drift 已收敛；没有被静默降级到 deferred/follow-up 的项。
+- [x] 必要 focused verification 已完成：单元测试 + 容器测试 + E2E。
+- [x] 受影响的 owner docs 已同步到 live baseline，或明确记录 `No owner-doc update required`（docs-for-ai 使用文档归 WI12）。
+- [x] 独立子 agent / 独立审阅者 closure audit 已完成，evidence 写入 `## Closure`（不得自审，也不得由 draft reviewer 或 executor 兼任）。
+- [x] **Anti-Hollow Check**：closure audit 已验证（a）argv → 命令 → `ICodeIndexService` → `GraphExporter`/查询实现 → stdout/文件的调用链在运行时确实连通，（b）无空方法体、静默跳过或 no-op 作为正常实现。
+- [x] `~/nop-ib/bin/ib-run check -pl nop-code-cli --json` 按 Verify Gate Rule 判定（green，或 baseline-attributed residual 且 coordinator 已在 `## Closure` 裁定）。
+- [x] `~/nop-ib/bin/ib-run test -pl nop-code-cli --json` 按 Verify Gate Rule 判定（green，或 baseline-attributed residual 且 coordinator 已在 `## Closure` 裁定）。
+- [x] `node ai-dev/tools/check-import-order.mjs --module nop-code/nop-code-cli` 退出 0。
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出 0。
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-code/nop-code-cli --severity high` 退出 0。
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2647-wi3-nop-code-cli-graph-symbol.md --strict` 退出 0。
+- [x] `ai-dev/logs/` 收口记录与上述状态一致。
 
 ## Deferred But Adjudicated
 
@@ -323,15 +323,106 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: Not closed. This plan is a draft awaiting independent draft review; phase execution and the independent closure audit have not happened yet.
-Completed: (not yet)
+Status Note: Closed by an independent closure audit (fresh subagent that did not draft, review or execute the plan) after all four phases landed. Every Exit Criterion and Closure Gate was re-checked against live code, tests and docs; the module gates are green: forced `nop-ib check -pl nop-code-cli` job-mxv73wn0-105 exit 0 (`junit-fork`, 240 run / 0 failed / 0 errors / 0 skipped, `fallback.reason=null`), import-order 48 files / 0 errors, hollow-scan 0 findings over 22 main files, doc-links --strict 0 errors and `check-plan-checklist --strict` exit 0. The roadmap WI3 checkbox, the daily-log closure line and the commit remain coordinator-owned shared surfaces.
+Completed: 2026-12-20
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: pending；必须由未参与起草、评审与执行的独立子 agent 填写
-- Audit Session: pending
-- Evidence: pending；收口时必须逐条记录 Exit Criteria 与 Closure Gates 的 PASS/FAIL、`check-plan-checklist --strict` 退出码、Anti-Hollow 结论与 Deferred 项分类检查。
+- Reviewer / Agent: audit-wi3-plan (independent subagent; distinct from draft-wi3-plan-2, review-wi3-plan and executor-cli-graph-symbol)
+- Audit Session: c60c2dd7-2c3e-4e7c-aa9b-c174ceb02346
+- Evidence:
+  - Phase 1 Exit Criteria: PASS.
+    - P1-1 stdout is exactly one document plus one newline; JSON top-level keys are exactly `{nodes, edges}`, fixture edges non-empty, node ids are symbol ids; empty graph gives `[]`/`[]`, mermaid only `graph LR`, empty GraphML: `TestGraphCommand.stdoutKeepsExactlyOneTrailingNewline`, `TestGraphCommandContainer.graphFormatsThroughArgvMatchDirectExport`, `emptyCallGraphIsAValidDocumentThroughArgv`.
+    - P1-2 mermaid starts with `graph LR` and contains `-->`, GraphML contains `<graphml` and `<node id=`; case variants forward the canonical upper-case name; default is JSON: `TestGraphCommand.formatIsCaseInsensitiveAndForwardedUppercase`, `defaultsAreJsonAndNoCommunityView`, container format shapes.
+    - P1-3 `--format yaml` exits 2 with empty stdout and zero service calls: `invalidFormatIsUsageErrorWithoutServiceCall`.
+    - P1-4 `--community-view` forwarded true; JSON node ids start with `comm_`, every edge endpoint is an emitted community id, nodes non-empty, size > 0; mermaid/graphml contain `comm_`; a 0-node graph still exits 0: `communityViewIsForwarded`, `TestGraphCommandContainer.communityViewThroughArgvKeepsStructure`, `emptyCallGraphIsAValidDocumentThroughArgv`.
+    - P1-5 `--out` file equals the service document byte-for-byte (no appended newline); receipt keys `{indexId, format, path, bytes}`; path is the normalized absolute path; bytes equals the UTF-8 size and the file size; exactly one stdout line; receipt format normalized to lower case: `outWritesDocumentVerbatimAndPrintsReceipt`, `outReceiptFormatIsNormalizedToLowercase`.
+    - P1-6 an existing target without `--force` exits 1 with empty stdout, `nop.err.code.cli.output-exists` and an unchanged file; with `--force` it is overwritten: `existingOutIsRefusedWithoutForce`, `forceOverwritesExistingOut`.
+    - P1-7 `--force` without `--out` exits 2 with no service call; a missing or unwritable parent exits 1 with `output-not-writable`, the target path and no residue; an existing directory target with `--force` exits 1 with no residue: `forceWithoutOutIsUsageErrorWithoutServiceCall`, `missingOutParentFailsWithoutResidue`, `unwritableOutParentFailsWithoutResidue`, `outTargetIsAnExistingDirectoryWithForceFailsWithoutResidue`.
+    - P1-8 an unknown index exits 1 with `nop.err.code.index-not-found` and no `exportGraph` call; an invalid id exits 2 with `invalid-index-id`: `unknownIndexFailsBeforeExport`, `invalidIndexIdIsUsageError`, plus `TestIndexIdSupport` for dot/slash/space/overlong/reserved names.
+    - P1-9 a null document exits 1 with empty stdout and a one-line diagnostic; a `NopException` exits 1 with its code on stderr: `nullDocumentIsAnExecutionFailureNotAWrittenPayload`, `serviceFailureMapsToOneWithErrorCodeOnStderr`.
+    - P1-10 after extracting the shared atomic write, `TestExportCommand`, `TestExportCommandContainer` and `TestCodeCliExportE2E` are unmodified (no diff) and green in job-mxv73wn0-105.
+    - P1-11 root help lists graph; `graph` without arguments exits 2 without `Unmatched argument`; the symbol assertion was migrated in Phase 2: `TestNopCodeCliSkeleton.graphIsAKnownSubcommand`, `symbolIsAKnownSubcommand`.
+    - P1-12 `graph`/`export` `--help`/`--version` exit 0 with 0 boot calls and no data directory; an invalid `--db` is not validated; real parse errors still exit 2: `TestNopCodeCliHelpShortCircuit.subcommandHelpAndVersionShortCircuitToo`, `subcommandHelpWinsOverInvalidDb`, `realParseErrorsAreNotMaskedByHelp`, `TestGraphCommand.helpShortCircuitsBeforeBootstrapAndBoot`, `versionShortCircuitsBeforeBootstrapAndBoot`.
+    - P1-13 main-source grep has no `GraphExporter|jgrapht|LeidenDetector|CallGraph|SymbolTable|CommunityResult|IGraphQLEngine|NopCodeIndexBizModel|NopCodeSymbolBizModel` (only `ICodeIndexService` references); container non-community output equals the direct `exportGraph` document: `TestGraphCommandContainer.graphFormatsThroughArgvMatchDirectExport`.
+    - P1-14 every container/E2E class overrides `getCasesDir()` to `target/_cases`; `moduleRootHasNoCasesDir` exists in each container class; `find nop-code/nop-code-cli -maxdepth 1 -name _cases` is empty.
+    - P1-15 nop-ib check job-mxv73wn0-105 exit 0 (forced real run, 240/0/0/0); test job-mxv73wn0-103 exit 0 (cached 240/0/0/0); import-order 48 files / 0 errors; doc-links 0 errors; hollow-scan 0 findings.
+    - P1-16 an index fixture then argv graph in three formats plus community view against the real service bean: `TestGraphCommandContainer`.
+    - P1-17 the wiring is argv -> `GraphCommand` -> container `ICodeIndexService` -> `exportGraph` -> `GraphExporter` -> stdout/file; the fake exists only in unit tests (containers use `@Inject ICodeIndexService`).
+    - P1-18 no silent skip: a null document fails explicitly, invalid formats/ranges fail explicitly, and the main source has no empty body, TODO/FIXME or swallowed catch (grep); the only `continue` is the legitimate `--db` credential-scan loop in `BootstrapOptions`.
+    - P1-19 owner doc updated: design §3.2/§3.3/§3.4/§3.6; no-change adjudications are recorded in `ai-dev/logs/2026/12-20.md`.
+    - P1-20 `_tmp/2647-p1-new.txt` has 14 entries, all under the CLI main/test trees or the design file, i.e. within allowed(Phase 1).
+    - P1-21 the daily log Phase 1 entry exists and matches the recorded job ids.
+  - Phase 2 Exit Criteria: PASS.
+    - P2-1 find payload is `PageBean` JSON with items/total/offset/limit; defaults offset 0, limit 20, kind null; query/package forwarded unchanged: `TestSymbolCommand.findDefaultsAreForwarded`, `findExplicitOptionsAreForwarded`, `TestSymbolCommandContainer.symbolQueriesThroughArgvMatchDirectService`.
+    - P2-2 `--kind class,method --kind FIELD` forwards `[CLASS, METHOD, FIELD]` (deduplicated, case-insensitive, first-seen order); `--kind nope` exits 2 with empty stdout and no query: `findExplicitOptionsAreForwarded`, `findKindsAreCaseInsensitiveAndDeduplicatedInOrder`, `findInvalidKindIsUsageErrorWithoutQuery`.
+    - P2-3 `--offset -1`, `--limit 0`, `--limit -1` and `--limit abc` exit 2 with empty stdout: `findInvalidRangesAreUsageErrors`.
+    - P2-4 get by id or by qualified name returns the service DTO; both or neither exit 2 with no query: `getByIdForwardsId`, `getByQualifiedNameForwardsName`, `getRequiresExactlyOneSelector`, plus the container test.
+    - P2-5 get/outline/source misses print exactly `null\n`, exit 0 and leave stderr empty: `missingResultIsANullDocumentWithExitZero`.
+    - P2-6 outline passes the stored path unchanged; a missing `--file` exits 2; an unknown path returns `null` with exit 0: `outlineForwardsStoredFileTextUnchanged`, `outlineMissingFileIsUsageError`, plus the container test.
+    - P2-7 source `sourceCode` is non-empty; `--no-body` yields null; both equal the direct service call: `sourceIncludesBodyByDefault`, `sourceNoBodyFlagAsksForSignatureOnly`, plus the container test.
+    - P2-8 refs returns a list, `[]` when empty, forwards kind/limit, defaults limit 50, rejects empty kind with exit 2 and an invalid limit with exit 2: `refsDefaultsAreForwarded`, `refsKindAndLimitAreForwarded`, `refsEmptyResultIsAnEmptyListDocument`, `refsEmptyKindIsUsageError`, `refsInvalidLimitIsUsageError`.
+    - P2-9 each subcommand: missing index-id exits 2; invalid indexId exits 2 with its code; unknown index exits 1 with its code and empty stdout; service failure exits 1: `TestSymbolCommandContainer.symbolErrorPathsThroughArgv`, `TestSymbolCommand.unknownIndexFailsBeforeQuery`, `invalidIndexIdIsUsageError`, `serviceExceptionMapsToOne`.
+    - P2-10 `symbol` alone exits 2 with empty stdout and no `Unmatched argument`: `symbolWithoutSubcommandIsUsageError`.
+    - P2-11 stdout discipline holds: one document plus one newline on success (`null` counts as one document), diagnostics only on stderr, asserted across `TestSymbolCommand`.
+    - P2-12 root help lists symbol and no test asserts it is unknown (`grep 'Unmatched argument'` only finds assertFalse plus the test-only `smoke` command): `TestNopCodeCliSkeleton.symbolIsAKnownSubcommand`.
+    - P2-13 the five subcommands equal the direct `ICodeIndexService` serialization (find items sorted by id plus total/offset/limit; refs sorted by filePath/line/column/kind; get/source/outline full JSON): `TestSymbolCommandContainer.symbolQueriesThroughArgvMatchDirectService`.
+    - P2-14 symbol and the five children `--help`/`--version` exit 0 with 0 boot calls, no data directory and non-empty help: `helpAndVersionOfEverySymbolCommandShortCircuit`.
+    - P2-15 nop-ib check job-mxv73wn0-95 exit 0 (real, 214/0/0/0); test job-mxv73wn0-96 exit 0 (real, 214/0/0/0); import-order, doc-links and hollow-scan exit 0.
+    - P2-16 one index fixture drives find/get/outline/source/refs through the real service in the container and E2E tests.
+    - P2-17 wiring is argv -> `SymbolCommand` child -> real `ICodeIndexService` -> query -> stdout; the fake exists only in unit tests.
+    - P2-18 no silent skip: out-of-range numbers, invalid enums and missing selectors fail explicitly; null and `[]` are distinguished; no empty body, swallowed exception or placeholder.
+    - P2-19 owner doc updated: design §3.3/§3.4 for payload, `--file` identity, `--kind` meanings and numeric ranges.
+    - P2-20 `_tmp/2647-p2-new.txt` has 9 entries, all CLI main/test, i.e. within allowed(Phase 2).
+    - P2-21 the daily log Phase 2 entry exists.
+  - Phase 3 Exit Criteria: PASS.
+    - P3-1 type-hierarchy defaults are both/5; SUPER/Sub/BOTH are normalized to lower case: `typeHierarchyDefaultsAreBothAndFive`, `typeHierarchyDirectionIsNormalizedToLowercase`.
+    - P3-2 call-hierarchy defaults are both/3; the direction is case-insensitive; an invalid value exits 2 with empty stdout and no query: `callHierarchyDefaultsAreBothAndThree`, `callHierarchyDirectionIsNormalizedToLowercase`, `callHierarchyInvalidDirectionIsUsageError`.
+    - P3-3 `--max-depth 0`, negative and non-numeric values exit 2 for both commands: `typeHierarchyInvalidMaxDepthIsUsageError`, `callHierarchyInvalidMaxDepthIsUsageError`.
+    - P3-4 for the derived class the payload symbol qualified name equals the request, `--direction super` has non-empty superTypes containing `Base`, `--direction sub` from Base contains `Derived` when the analyzer resolved the edge, and both directions set both keys: `TestHierarchyCommandsContainer.typeAndCallHierarchyThroughArgvMatchDirectService`.
+    - P3-5 outgoing callees contain `derived`, incoming callers contain `caller`, both keys appear for both: the same container test.
+    - P3-6 unknown qualified name: type-hierarchy prints exactly `null\n` and exits 0; call-hierarchy exits 0 with the direct service payload (empty root children) and no extra CLI error: the container test, `TestHierarchyCommands.typeHierarchyNullPayloadIsANullDocument`, `emptyRootNodePayloadIsStillAnObjectDocument`.
+    - P3-7 unknown index exits 1 with its code and empty stdout and no query; service failure exits 1: `unknownIndexFailsBeforeBothQueries`, `serviceFailureMapsToOneForBothQueries`. Illegal index-id goes through the shared `AbstractSymbolCommand` path proven by `TestSymbolCommand.invalidIndexIdIsUsageError` (residual: no hierarchy-specific invalid-id case; see Residual Risks).
+    - P3-8 the container test compares against direct service calls after canonical child sorting by qualified name: `canonical()` in `TestHierarchyCommandsContainer`.
+    - P3-9 both hierarchy commands `--help`/`--version` exit 0 with 0 boot calls, no data directory and non-empty help: `helpAndVersionOfHierarchyCommandsShortCircuit`.
+    - P3-10 nop-ib check job-mxv73wn0-97 exit 0 (real, 239/0/0/0); test job-mxv73wn0-98 exit 0 (cached 239/0/0/0); the three scripts exit 0.
+    - P3-11 an index fixture drives both hierarchy subcommands through the real service: `TestHierarchyCommandsContainer` and `TestCodeCliGraphSymbolE2E`.
+    - P3-12 wiring is argv -> subcommand -> real `ICodeIndexService` -> `CodeGraphService` traversal -> stdout (payload carries real superTypes/callees/callers).
+    - P3-13 no silent skip: invalid direction/depth fail explicitly, unknown symbols follow the adjudicated semantics, no empty body, swallowed exception or placeholder.
+    - P3-14 owner doc updated: design §3.3 (directions, max-depth) and §3.4 (unknown-symbol asymmetry).
+    - P3-15 `_tmp/2647-p3-new.txt` has 4 entries, all CLI main/test, i.e. within allowed(Phase 3).
+    - P3-16 the daily log Phase 3 entry exists.
+  - Phase 4 Exit Criteria: PASS.
+    - P4-1 `TestCodeCliGraphSymbolE2E.graphAndSymbolEndToEndThroughOneIndex` covers graph in three formats plus community view and all seven symbol subcommands with at least one success path each; the class is selected and green in forced job-mxv73wn0-105.
+    - P4-2 the E2E covers a not-found path (`get` with an unknown qualified name prints `null\n`, exit 0) and error paths (unknown index: exit 1, code, empty stdout; `--format yaml`: exit 2, empty stdout).
+    - P4-3 root help lists graph and symbol; symbol help lists all seven children; no test asserts either is unknown (grep).
+    - P4-4 check/test/import-order/doc-links/hollow-scan were re-run for this audit and judged by the Verify Gate Rule (green, no baseline residual).
+    - P4-5 `check-plan-checklist --strict` exits 0 on the closed plan (all items checked, Closure evidence present); it is re-run as the last step of this audit.
+    - P4-6 this Closure section contains the Status Note, Reviewer/Agent, Audit Session, per-Exit-Criterion and per-Gate evidence, the Anti-Hollow conclusion and the Deferred classification check.
+    - P4-7 the Phase 4 snapshot adds only the E2E test (within allowed(Phase 4)); no nop-code-service/api/core, nop-graph or exporter change appears in any phase snapshot; nothing was committed; roadmap WI3 is still `[ ]` (`ai-dev/backlog/nop-analysis-capabilities-roadmap.md`:36).
+    - P4-8 every `JunitAutoTestCase` keeps CHECKING and overrides `getCasesDir()` to `target/_cases`; the module root has no `_cases/`.
+    - P4-9 the daily log 2647 entry records verify results, residual classification and the record-note conclusion; the final closure line is coordinator-owned (shared surface) and was not edited by this audit.
+  - Closure Gates: all PASS.
+    - G1 graph (three formats, community view, `--out`/`--force`) and the seven symbol subcommands are delivered per design §3.3/§3.4/§3.5 and pinned by unit, container and E2E tests.
+    - G2 subcommand help/version short-circuit before `--db` validation and boot (0 boot calls, no data directory), with the existing export regression: `TestNopCodeCliHelpShortCircuit`.
+    - G3 capability reuse only through `ICodeIndexService.exportGraph`/query methods; main-source grep has no GraphExporter/jgrapht/CallGraph/SymbolTable/CommunityResult; non-community output is byte-identical to direct service calls; community view is structural only.
+    - G4 no GraphQL engine and no BizModel: grep finds no `IGraphQLEngine|GraphQL|NopCodeIndexBizModel|NopCodeSymbolBizModel`, and all tests run through the argv command layer.
+    - G5 indexId, enums, numeric ranges, selectors, error codes and exit codes are observable and consistent; an unknown index is exit 1 and never a success payload.
+    - G6 no in-scope confirmed live defect or contract drift remains; `## Deferred But Adjudicated` is empty and the Non-Blocking Follow-ups hold only WI4 packaging and service-owner items.
+    - G7 focused verification is complete (unit + container + E2E) and forced job-mxv73wn0-105 is green.
+    - G8 owner docs are synced: design §3.2/§3.3/§3.4/§3.6 updated; docs-for-ai usage docs are deferred to WI12 by design.
+    - G9 this closure audit is by an independent fresh subagent and its evidence is written here.
+    - G10 Anti-Hollow check (below) PASS.
+    - G11 `ib-run check -pl nop-code-cli --json` exit 0: job-mxv73wn0-105 (forced, `junit-fork`, 240/0/0/0), no fallback and no baseline residual.
+    - G12 `ib-run test -pl nop-code-cli --json` exit 0: job-mxv73wn0-103 (cached 240/0/0/0) plus the forced check run that re-executed the same suite.
+    - G13 `check-import-order --module nop-code/nop-code-cli` exit 0 (48 files / 0 errors).
+    - G14 `check-doc-links --strict` exit 0 (5144 files, 0 errors, 0 warnings).
+    - G15 `scan-hollow-implementations --module nop-code/nop-code-cli --severity high` exit 0 (22 main files / 0 findings).
+    - G16 `check-plan-checklist --strict` exit 0 after this evidence (last audit step).
+    - G17 the daily log entry is consistent with the execution record; its final closure line is coordinator-owned.
+  - Anti-Hollow Check: PASS. (a) Runtime connectivity: the container/E2E tests build the real root `CommandLine` and run argv against the container-resolved `ICodeIndexService` (real `CodeIndexService`/`CodeGraphService`/`GraphExporter`), then compare with direct service calls; graph documents are byte-identical for JSON/Mermaid/GraphML, community view keeps structural invariants, and hierarchy payloads carry real superTypes/callees/callers. Forced job-mxv73wn0-105 selected all 20 test classes and ran 240 tests green, including `TestGraphCommandContainer`, `TestSymbolCommandContainer`, `TestHierarchyCommandsContainer` and `TestCodeCliGraphSymbolE2E`. (b) No empty method body, silent skip or no-op as normal implementation: main-source grep finds no `{}` body, no TODO/FIXME and no swallowed catch; the only `continue` is the credential-scan loop in `BootstrapOptions.resolveDataSource`; `scan-hollow-implementations --severity high` reports 0 findings.
+  - Deferred classification check: PASS. `## Deferred But Adjudicated` is empty; the Non-Blocking Follow-ups are WI4 packaging plus four nop-code-service/nop-graph owner items (GraphExporter JSON serialization, hierarchy asymmetry, community-detection observability, getIndexIds race). No in-scope live defect or contract drift was downgraded. The analyzer field-scoped call-edge limitation is recorded in the log as out-of-scope evidence, not as a CLI defect.
 
 Follow-up:
 
-- 无 plan-owned 剩余工作记录；执行与收口后由 coordinator 更新。
+- No remaining plan-owned work. The roadmap WI3 checkbox, the daily-log closure line and the commit are coordinator-owned shared surfaces.

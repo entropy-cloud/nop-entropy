@@ -2,8 +2,6 @@ package io.nop.code.cli;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import picocli.CommandLine;
 
 import java.io.ByteArrayOutputStream;
@@ -20,8 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Root command contract: the root command exists, help/version short-circuit to stdout with exit
- * code 0, registered business commands are known subcommands, and the not-yet-implemented ones are
- * still unknown.
+ * code 0, and every registered business command is a known subcommand.
  */
 class TestNopCodeCliSkeleton {
     @TempDir
@@ -89,14 +86,29 @@ class TestNopCodeCliSkeleton {
         assertTrue(result.stderr.contains("--index-id"), result.stderr);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"graph", "symbol"})
-    void remainingBusinessCommandsAreUnknownSubcommands(String name) {
-        RunResult result = run(name);
+    @Test
+    void graphIsAKnownSubcommand() {
+        RunResult help = run("--help");
+        assertTrue(help.stdout.contains("graph"), help.stdout);
 
-        assertEquals(2, result.exitCode);
+        RunResult result = runWithDataDir("graph");
+
+        assertEquals(2, result.exitCode, result.stderr);
         assertEquals("", result.stdout);
-        assertTrue(result.stderr.contains("Unmatched argument"), result.stderr);
+        assertFalse(result.stderr.contains("Unmatched argument"), result.stderr);
+        assertTrue(result.stderr.contains("--index-id"), result.stderr);
+    }
+
+    @Test
+    void symbolIsAKnownSubcommand() {
+        RunResult help = run("--help");
+        assertTrue(help.stdout.contains("symbol"), help.stdout);
+
+        RunResult result = runWithDataDir("symbol");
+
+        assertEquals(2, result.exitCode, result.stderr);
+        assertEquals("", result.stdout);
+        assertFalse(result.stderr.contains("Unmatched argument"), result.stderr);
     }
 
     private RunResult run(String... argv) {

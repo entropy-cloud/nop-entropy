@@ -7,7 +7,11 @@ import io.nop.core.lang.json.JsonTool;
 import picocli.CommandLine;
 import picocli.CommandLine.Model.CommandSpec;
 
+import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_INVALID_INDEX_ID;
@@ -24,7 +28,7 @@ final class CliCommandSupport {
 
     static void writePayload(CommandSpec spec, Object payload) {
         PrintWriter out = spec.commandLine().getOut();
-        out.println(JsonTool.stringify(payload));
+        out.println(payload == null ? "null" : JsonTool.stringify(payload));
         out.flush();
     }
 
@@ -34,6 +38,64 @@ final class CliCommandSupport {
         out.print(document);
         out.print('\n');
         out.flush();
+    }
+
+    /**
+     * Writes a service document as exactly one payload document plus one newline: trailing line
+     * breaks are removed first, the document body is never rewritten (design §3.4).
+     */
+    static void writeDocumentLine(CommandSpec spec, String document) {
+        PrintWriter out = spec.commandLine().getOut();
+        out.print(stripTrailingNewlines(document));
+        out.print('\n');
+        out.flush();
+    }
+
+    static String stripTrailingNewlines(String document) {
+        int end = document.length();
+        while (end > 0) {
+            char c = document.charAt(end - 1);
+            if (c != '\n' && c != '\r') {
+                break;
+            }
+            end--;
+        }
+        return document.substring(0, end);
+    }
+
+    /**
+     * Shared {@code --out} writer (design §3.6): refuses an existing target without {@code --force},
+     * writes through a same-directory temporary file and an atomic move, and never leaves a
+     * half-written file behind.
+     */
+    static void writeOutputFile(Path target, byte[] bytes, boolean force) {
+        if (Files.exists(target) && !force) {
+            throw new NopException(NopCodeCliErrors.ERR_CLI_OUTPUT_EXISTS).param("path", target);
+        }
+        Path parent = target.getParent();
+        if (parent == null || !Files.isDirectory(parent) || !Files.isWritable(parent)) {
+            throw new NopException(NopCodeCliErrors.ERR_CLI_OUTPUT_NOT_WRITABLE).param("path", target);
+        }
+        Path temp = null;
+        try {
+            temp = Files.createTempFile(parent, target.getFileName() + ".", ".tmp");
+            Files.write(temp, bytes);
+            if (force) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } else {
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
+            }
+            temp = null;
+        } catch (IOException e) {
+            if (temp != null) {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException cleanup) {
+                    e.addSuppressed(cleanup);
+                }
+            }
+            throw new NopException(NopCodeCliErrors.ERR_CLI_OUTPUT_NOT_WRITABLE, e).param("path", target);
+        }
     }
 
     static CommandLine.ParameterException usage(CommandSpec spec, String message) {

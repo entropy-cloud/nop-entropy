@@ -28,6 +28,7 @@ import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_INDEX_ROOT_INVALID;
  * read-only {@link ICodeIndexService} accessors.
  */
 @Command(name = "resource-deps", mixinStandardHelpOptions = true,
+        versionProvider = NopCodeCliVersionProvider.class,
         description = "Build and persist the resource dependency graph for an index.")
 public class ResourceDepsCommand implements Callable<Integer> {
     @Spec

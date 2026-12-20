@@ -28,6 +28,7 @@ import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_PROJECT_NOT_FOUND;
  * path and indexId checks, stdout/stderr routing and exit-code mapping.
  */
 @Command(name = "index", mixinStandardHelpOptions = true,
+        versionProvider = NopCodeCliVersionProvider.class,
         description = "Build, list, inspect or delete a code index.")
 public class IndexCommand implements Callable<Integer> {
     @Spec
