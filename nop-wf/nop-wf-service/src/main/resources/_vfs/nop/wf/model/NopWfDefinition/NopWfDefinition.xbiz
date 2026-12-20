@@ -17,14 +17,14 @@
 
     <state-machine initial="unpublished" stateProp="status">
         <state id="unpublished" stateValue="#{NopWfCoreConstants.WF_DEF_STATUS_UNPUBLISHED}">
-            <transition event="publish" target="published"/>
+            <transition id="publish_published" event="publish" target="published"/>
         </state>
 
         <state id="published" stateValue="#{NopWfCoreConstants.WF_DEF_STATUS_PUBLISHED}">
             <on-entry>
 
             </on-entry>
-            <transition event="unpublish" target="unpublished"/>
+            <transition id="unpublish_unpublished" event="unpublish" target="unpublished"/>
         </state>
 
     </state-machine>
