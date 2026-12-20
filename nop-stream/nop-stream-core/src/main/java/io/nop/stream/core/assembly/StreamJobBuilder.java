@@ -319,8 +319,11 @@ public class StreamJobBuilder {
                 // the IR params on this branch.
                 final io.nop.stream.core.common.functions.source.SourceFunction<Object> limitedFn =
                         wrapRateLimitDeclaration(spec, fn);
-                return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(limitedFn,
-                        declaredTableId);
+                // Plan 2648 Phase 1 (F-nop-stream-core-part1-01): the per-subtask
+                // SubtaskShardedSourceFunction contract is owned by the operator's own
+                // provider() — assembly must not re-create the shared template path.
+                return new io.nop.stream.core.operators.StreamSourceOperator<>(limitedFn,
+                        declaredTableId).provider();
             }
             if (resolved instanceof io.nop.stream.core.source.Source) {
                 io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?> src =
@@ -373,8 +376,10 @@ public class StreamJobBuilder {
             // absent); a connector that stamps its own tableId keeps the declared value.
             Object tableId = spec.getParams().get("declaredTableId");
             final String declaredTableId = tableId != null ? String.valueOf(tableId) : null;
-            return fnCtx -> new io.nop.stream.core.operators.StreamSourceOperator<>(fn,
-                    declaredTableId);
+            // Plan 2648 Phase 1: same delegation as the bean branch — the connector
+            // function path must honor forSubtaskIndex for sharded sources.
+            return new io.nop.stream.core.operators.StreamSourceOperator<>(fn,
+                    declaredTableId).provider();
         }
         if (endpoint instanceof io.nop.stream.core.source.Source) {
             io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?> src =

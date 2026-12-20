@@ -27,7 +27,8 @@ import java.io.Serializable;
  * still apply). Declared {@code rateLimitRowsPerSecond}/{@code rateLimitBytesPerSecond}
  * of 0 (the xdef default) never constructs this wrapper.
  */
-public class RateLimitedSourceFunction<T> implements SourceFunction<T> {
+public class RateLimitedSourceFunction<T>
+        implements io.nop.stream.core.common.functions.source.SubtaskShardedSourceFunction<T> {
 
     private static final long serialVersionUID = 1L;
 
@@ -45,6 +46,33 @@ public class RateLimitedSourceFunction<T> implements SourceFunction<T> {
 
     public SourceRateLimiter getLimiter() {
         return limiter;
+    }
+
+    /**
+     * Plan 2648 Phase 1: the rate-limit declaration must not strip the shard contract —
+     * a wrapped sharded source still validates and copies per subtask (throttling is
+     * per-instance state, so each copy keeps its own limiter). A non-sharded delegate
+     * makes {@code forSubtaskIndex} an identity function, preserving the legacy
+     * shared-instance semantics the wrapping operator's provider falls back to.
+     */
+    @Override
+    public void validateParallelism(int parallelism) {
+        if (delegate instanceof io.nop.stream.core.common.functions.source.ParallelismCheckable) {
+            ((io.nop.stream.core.common.functions.source.ParallelismCheckable) delegate)
+                    .validateParallelism(parallelism);
+        }
+    }
+
+    @Override
+    public io.nop.stream.core.common.functions.source.SubtaskShardedSourceFunction<T> forSubtaskIndex(
+            int subtaskIndex) {
+        if (!(delegate instanceof io.nop.stream.core.common.functions.source.SubtaskShardedSourceFunction)) {
+            return this;
+        }
+        return new RateLimitedSourceFunction<>(
+                ((io.nop.stream.core.common.functions.source.SubtaskShardedSourceFunction<T>) delegate)
+                        .forSubtaskIndex(subtaskIndex),
+                limiter);
     }
 
     @Override

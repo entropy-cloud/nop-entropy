@@ -35,22 +35,27 @@
 
 ### Phase 1 - source 并行度正确性（forSubtaskIndex）
 
-Status: planned
+Status: completed
 Targets: `nop-stream/nop-stream-core`（StreamJobBuilder 装配 + provider 委托）
 
 - Item Types: `Fix | Proof`
 
-- [ ] 红测试：IR 路径装配 parallelism=2 的测试 source（**实现 `SubtaskShardedSourceFunction`**，按 subtaskIndex 投影分区——普通 source 无 shard 语义，断言不可观测），断言两个 subtask 实例 distinct 且产出分区集合互斥并覆盖全集——修复前共享模板函数失败；普通 source 路径只验证不重复实例化
-- [ ] 修复：装配统一委托 `operator.provider()`（与 StreamSourceOperator.provider 一致），删除共享模板函数路径
-- [ ] 裁定：`:329,382` 的 SourceReaderOperator 两处创建点是否在 scope（`SubtaskShardedSourceFunction` 仅 extends SourceFunction，split Source 无 shard 语义）——结论写入本 item 备注，不得静默跳过
-- [ ] 端到端验证：`env.addSource(SubtaskSharded 测试 source, parallelism=2) → sink` 完整跑通且两 subtask 分区互斥、无重复（Anti-Hollow 规则 #22）
+- [x] 红测试：IR 路径装配 parallelism=2 的测试 source（**实现 `SubtaskShardedSourceFunction`**，按 subtaskIndex 投影分区——普通 source 无 shard 语义，断言不可观测），断言两个 subtask 实例 distinct 且产出分区集合互斥并覆盖全集——修复前共享模板函数失败；普通 source 路径只验证不重复实例化
+  - Evidence: `assembly/TestSourceProviderSubtaskShard` + fixture `integration/ShardedTestSource`；红 job-mxv73wn0-110（assertNotSame 失败：两 subtask 拿到同一模板实例）→ 绿 job-mxv73wn0-113
+- [x] 修复：装配统一委托 `operator.provider()`（与 StreamSourceOperator.provider 一致），删除共享模板函数路径
+  - Evidence: `StreamJobBuilder.sourceProvider` 两处（bean/pre-resolved 分支与 connector-function 分支）均改为 `new StreamSourceOperator<>(fn, declaredTableId).provider()`；另修 `RateLimitedSourceFunction` 传播 shard 契约（rateLimit 包装不再剥离 forSubtaskIndex）
+- [x] 裁定：`:329,382` 的 SourceReaderOperator 两处创建点是否在 scope（`SubtaskShardedSourceFunction` 仅 extends SourceFunction，split Source 无 shard 语义）——结论写入本 item 备注，不得静默跳过
+  - 裁定结论：**不在 scope，保持原状**。`SubtaskShardedSourceFunction` 仅 extends `SourceFunction`；split-Source 契约（`io.nop.stream.core.source.Source`）的并行正确性由 SourceReaderOperator 内部 split 分配承担，无 per-subtask shard 函数可投影，shard 化不适用。
+- [x] 端到端验证：`env.addSource(SubtaskSharded 测试 source, parallelism=2) → sink` 完整跑通且两 subtask 分区互斥、无重复（Anti-Hollow 规则 #22）
+  - Evidence: `integration/TestShardedSourceParallelismE2E`；红 job-mxv73wn0-111（6 分区每分区投递 2 次、subtask1 分区饿死）→ 绿 job-mxv73wn0-114（每分区恰 1 次 + seenInstanceCount=2）
 
 Exit Criteria:
 
-- [ ] 红→绿证据记录；nop-stream-core focused tests 全绿（nop-ib）
-- [ ] **端到端验证**完成（入口 addSource → sink 输出）
-- [ ] No owner-doc update required
-- [ ] daily log 条目已更新
+- [x] 红→绿证据记录；nop-stream-core focused tests 全绿（nop-ib）
+  - Evidence: `test -pl nop-stream-core` job-mxv73wn0-116：run=2086 failed=0；`check --paths`（两变更 main 文件）exit=0
+- [x] **端到端验证**完成（入口 addSource → sink 输出）
+- [x] No owner-doc update required（装配面行为对齐既有 `SubtaskShardedSourceFunction` 契约，无新约定）
+- [x] daily log 条目已更新（`ai-dev/logs/2026-12-20.md` 顶部）
 
 ### Phase 2 - JdbcClusterRegistry 升级迁移
 
