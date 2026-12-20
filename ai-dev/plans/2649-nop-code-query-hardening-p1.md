@@ -123,15 +123,15 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 全部 Phase completed，Exit Criteria 全勾
-- [ ] 15 个 Major 全部红→绿闭环
-- [ ] 无 in-scope live defect 被降级
-- [ ] owner docs 已核对同步
-- [ ] 独立 closure audit 完成，Evidence 写入 Closure 段
-- [ ] Anti-Hollow Check：修复真实接线（越权检查在 BizModel 入口、白名单在提取器匹配路径）
-- [ ] nop-code 相关模块 nop-ib check/test 全绿
-- [ ] check-plan-checklist --strict 退出码 0
-- [ ] scan-hollow-implementations --severity high 退出码 0
+- [x] 全部 Phase completed，Exit Criteria 全勾
+- [x] 15 个 Major 全部红→绿闭环
+- [x] 无 in-scope live defect 被降级
+- [x] owner docs 已核对同步
+- [x] 独立 closure audit 完成，Evidence 写入 Closure 段
+- [x] Anti-Hollow Check：修复真实接线（越权检查在 BizModel 入口、白名单在提取器匹配路径）
+- [x] nop-code 相关模块 nop-ib check/test 全绿
+- [x] check-plan-checklist --strict 退出码 0
+- [x] scan-hollow-implementations --severity high 退出码 0
 
 ## Closure
 
