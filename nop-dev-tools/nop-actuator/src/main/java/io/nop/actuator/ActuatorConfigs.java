@@ -89,4 +89,9 @@ public interface ActuatorConfigs {
     @Description("Allow the deltaOverrides endpoint to return per-layer raw content.")
     IConfigReference<Boolean> CFG_ACTUATOR_DELTA_OVERRIDES_CONTENT_ENABLED = varRef(s_loc,
             "nop.actuator.endpoint.delta-overrides.content-enabled", Boolean.class, false);
+
+    @Description("Expose physical filesystem/jar paths in vfs/models/beans responses. Default off: "
+            + "resolvedPath/location are returned as <classpath>/<jar> placeholders.")
+    IConfigReference<Boolean> CFG_ACTUATOR_EXPOSE_RESOLVED_PATH = varRef(s_loc,
+            "nop.actuator.expose-resolved-path", Boolean.class, false);
 }

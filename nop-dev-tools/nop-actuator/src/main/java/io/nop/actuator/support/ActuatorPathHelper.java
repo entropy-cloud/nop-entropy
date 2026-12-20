@@ -115,8 +115,43 @@ public final class ActuatorPathHelper {
         return new NopActuatorLayerRef(LAYER_KIND_BASE, null);
     }
 
-    private static String tenantId(String path) {
-        String rest = path.substring(ResourceConstants.TENANT_PATH_PREFIX.length());
+    /**
+     * plan 2650 (F-nop-actuator-02): physical locations ({@code file:/...}, {@code jar:...}) leak the
+     * server directory structure. By default they are replaced by a {@code <classpath>}/{@code <jar>}
+     * placeholder; {@code nop.actuator.expose-resolved-path=true} restores the raw value for debugging.
+     * Values that are already VFS-relative (bean locations like {@code app.beans.xml:12}) pass through.
+     */
+    public static String maskResolvedPath(String physical) {
+        if (physical == null || physical.isEmpty())
+            return physical;
+        if (io.nop.actuator.ActuatorConfigs.CFG_ACTUATOR_EXPOSE_RESOLVED_PATH.get())
+            return physical;
+        // keep a trailing ":line" suffix so locations stay diagnosable
+        String lineSuffix = null;
+        int idx = physical.lastIndexOf(':');
+        if (idx > 0 && isAllDigits(physical.substring(idx + 1))) {
+            lineSuffix = physical.substring(idx);
+            physical = physical.substring(0, idx);
+        }
+        if (physical.startsWith("jar:"))
+            return "<jar>" + (lineSuffix == null ? "" : lineSuffix);
+        if (physical.startsWith("file:"))
+            return "<classpath>" + (lineSuffix == null ? "" : lineSuffix);
+        // already VFS-relative: pass the ORIGINAL value through untouched
+        return physical + (lineSuffix == null ? "" : lineSuffix);
+    }
+
+    private static boolean isAllDigits(String value) {
+        if (value == null || value.isEmpty())
+            return false;
+        for (int i = 0; i < value.length(); i++) {
+            if (!Character.isDigit(value.charAt(i)))
+                return false;
+        }
+        return true;
+    }
+
+    private static String tenantId(String path) {        String rest = path.substring(ResourceConstants.TENANT_PATH_PREFIX.length());
         int pos = rest.indexOf('/');
         return pos < 0 ? rest : rest.substring(0, pos);
     }

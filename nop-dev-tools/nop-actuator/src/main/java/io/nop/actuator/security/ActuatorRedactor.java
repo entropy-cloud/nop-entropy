@@ -39,8 +39,8 @@ public class ActuatorRedactor {
             "salt", "jwt", "cookie", "authorization", "sessionid", "connectionstring", "dsn",
             "keystore", "keypassword")));
 
-    private static final Pattern PEM_PRIVATE_KEY = Pattern.compile(
-            "-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\\z)");
+    private static final Pattern PEM_BLOCK = Pattern.compile(
+            "-----BEGIN [A-Z ]*-----[\\s\\S]*?(?:-----END [A-Z ]*-----|\\z)");
 
     private static final Pattern JWT = Pattern.compile(
             "^eyJ[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$");
@@ -119,7 +119,7 @@ public class ActuatorRedactor {
         if (value == null || value.isEmpty())
             return value;
 
-        String result = PEM_PRIVATE_KEY.matcher(value).replaceAll(MASK);
+        String result = PEM_BLOCK.matcher(value).replaceAll(MASK);
 
         String trimmed = result.trim();
         if (JWT.matcher(trimmed).matches())
@@ -165,13 +165,84 @@ public class ActuatorRedactor {
     }
 
     /**
-     * Best-effort redaction of unstructured text: only the value-shape rules apply.
+     * Best-effort redaction of unstructured text: the value-shape rules plus plan 2650
+     * line rules — {@code key: value} / {@code KEY=value} lines whose key names secret
+     * material, and standalone indented value lines under a secret key (YAML block
+     * scalars, {@code .env} assignments). Over-masking by design.
      */
     public RedactionResult<String> redactText(String text) {
         if (text == null)
             return new RedactionResult<>(null, 0, MODE_NONE);
         String redacted = redactValue(text);
+        redacted = redactSecretLines(redacted);
         return new RedactionResult<>(redacted, Objects.equals(redacted, text) ? 0 : 1, MODE_BEST_EFFORT_TEXT);
+    }
+
+    /**
+     * plan 2650 (findings nop-actuator F-01): the inline {@code key=value} shape misses
+     * YAML/properties colon forms ({@code accessKey: AKIA...}), {@code .env} assignments
+     * whose key has separators ({@code DB_PASSWORD=...}) and standalone value lines under
+     * a secret key ({@code password:\n    hunter2}). Mask those deterministically.
+     */
+    private String redactSecretLines(String text) {
+        String[] lines = text.split("\n", -1);
+        StringBuilder sb = new StringBuilder(text.length());
+        int count = 0;
+        boolean changed = false;
+        int blockIndent = -1; // when >= 0: masking an indented block under a secret key line
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            if (blockIndent >= 0) {
+                int indent = leadingSpaces(line);
+                if (!line.trim().isEmpty() && indent > blockIndent) {
+                    sb.append(replaceNonComment(line)).append(i == lines.length - 1 ? "" : "\n");
+                    changed = true;
+                    continue;
+                }
+                blockIndent = -1;
+            }
+            Matcher m = SECRET_KEY_LINE.matcher(line);
+            if (m.matches() && matchesSecretName(m.group(2))) {
+                String value = m.group(4);
+                if (value == null || value.isEmpty()) {
+                    // YAML block: the value is the following, more-indented lines
+                    blockIndent = leadingSpaces(line);
+                    sb.append(line).append(i == lines.length - 1 ? "" : "\n");
+                } else {
+                    // keep trailing comments intact
+                    int comment = value.indexOf(" #");
+                    String tail = comment >= 0 ? value.substring(comment) : "";
+                    String head = comment >= 0 ? value.substring(0, comment) : value;
+                    sb.append(line, 0, m.start(4)).append(MASK).append(tail)
+                            .append(i == lines.length - 1 ? "" : "\n");
+                    count++;
+                }
+                changed = true;
+                continue;
+            }
+            sb.append(line).append(i == lines.length - 1 ? "" : "\n");
+        }
+        return changed ? sb.toString() : text;
+    }
+
+    private static final java.util.regex.Pattern SECRET_KEY_LINE = java.util.regex.Pattern.compile(
+            "^([ \\t]*(?:-[ \\t]+)?)([A-Za-z][A-Za-z0-9_.-]*)(\\s*:\\s*|\\s*=\\s*|:\\s*)(.*?)(\\s*)$");
+
+    private static int leadingSpaces(String line) {
+        int i = 0;
+        while (i < line.length() && (line.charAt(i) == ' ' || line.charAt(i) == '\t'))
+            i++;
+        return i;
+    }
+
+    private static String replaceNonComment(String line) {
+        String trimmed = line.trim();
+        if (trimmed.startsWith("#"))
+            return line;
+        int comment = line.indexOf(" #");
+        if (comment >= 0)
+            return line.substring(0, comment) + MASK + line.substring(comment);
+        return line.substring(0, leadingSpaces(line)) + MASK;
     }
 
     private Object redactJsonNode(Object value, Counter counter) {

@@ -47,7 +47,9 @@
 ## 四、全局行为约定
 
 - **退出码**：0 成功；1 一般失败（含策略 deny）；128 致命错误（对齐原生 `fatal:` 语义）；未实现子命令 1。
-- **错误消息**：`fatal:` / `error:` / `warning:` 前缀 + 英文消息，格式对齐原生；不输出 Java 堆栈。
+- **错误消息**：`fatal:` / `error:` / `warning:` 前缀 + 英文消息，格式对齐原生；不输出 Java 堆栈。兜底 catch 属对外契约的一部分（plan 2650 / findings F-nop-git-05）：命令分发层捕获一切逃逸 `RuntimeException`，输出单行 `fatal: internal error: <类型>: <消息>` 并退出 128；`-n` 非数字等用法错误退 129。bare 仓库（本模块 `init --bare` 与 nop-git-server 存储）必须得到同样的单行 fatal，而非 `NoWorkTreeException` 堆栈。
+- **不支持的 pathspec 显式拒绝**（F-nop-git-02）：`git add` 对 glob（`*`/`?`/`[`）与绝对路径 pathspec 输出 `fatal: unsupported pathspec '<p>': glob patterns and absolute paths are not supported; use a repository-relative path, a directory, or '.'` 并退 128——JGit 按前缀暂存，这两种形式曾静默不暂存，宁可报错也不假成功。
+- **`git mv` 仓库边界与原子性**（F-nop-git-03）：源/目标越出仓库根输出 `mv failed: path is outside the repository: '<p>'`；目标是已存在目录时拼 `dir/fileName`（原生语义）；文件已移动而索引更新失败时回滚文件移动，保证工作区与索引一致。
 - **无颜色**：等同原生 `--no-color`；不接受/忽略 `--pretty=tformat:…` 之外的 ANSI 生成路径。
 - **JDK 门槛**：main 入口首先校验 `Runtime.version().feature() >= 17`，不满足输出中文提示并退出。
 - **`--nop-git-internal` 隐藏命名空间**：以该前缀开头的选项走平台内部通道（如审计开关、策略覆盖路径），不会与 git 选项冲突；AI 工具不会生成它们。

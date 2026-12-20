@@ -44,6 +44,12 @@ L2、L3 默认关闭（未配置即关闭）。端点开关是**装配期**条�
 
 端点的参数、返回字段与边界语义以 nop-actuator 设计为准；本页只保留使用面。
 
+### model 内容白名单与 resolvedPath 占位（脱敏契约）
+
+- `model` 端点的内容返回是**白名单**而非黑名单（`/_` 黑名单只挡内部路径，不构成放行依据）：仅**已注册模型类型**的路径与纯文本文档（`.txt`/`.md`/`.log`/`.adoc`）返回内容；配置/密钥形态一律拒绝（`omittedReason=path-not-allowed`）——文件名以 `application.`/`bootstrap.`/`nop-config.` 开头，或后缀为 `.yaml`/`.yml`/`.properties`/`*.beans.xml`/`.env`/`.pem`/`.key`/`.p12`/`.pfx`/`.jks`/`.keystore`/`.crt`/`.cer`。
+- `redactText`（best-effort 模式）除 value-shape 规则外还覆盖：独立缩进值行（YAML 块 `password:` 下一行的值）、冒号形态键（`accessKey: AKIA...`）、`.env` 赋值（`DB_PASSWORD=...`）与任意 `-----BEGIN ...-----` PEM 块体（over-masking 取向）。
+- `vfs`/`models`/`beans` 返回的物理位置（`file:`/`jar:` 形态）默认替换为 `<classpath>`/`<jar>` 占位（`location` 保留 `:行号` 后缀）；设 `nop.actuator.expose-resolved-path=true`（默认关）才返回物理路径，仅用于调试。
+
 ## 调用方式
 
 GraphQL 字段为 `NopActuator__<id>`，REST 为 `POST /r/NopActuator__<id>`（例如 `NopActuator__capabilities` / `POST /r/NopActuator__capabilities`）。错误以 `nop.err.actuator.*` 表达，例如 `nop.err.actuator.no-auth`（无用户上下文）、`nop.err.actuator.permission-denied`（非管理员）、`nop.err.actuator.feature-disabled`（子能力未开放）；完整错误表见设计 §4.8。

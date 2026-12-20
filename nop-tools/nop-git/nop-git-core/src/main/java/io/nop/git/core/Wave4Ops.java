@@ -124,16 +124,44 @@ final class Wave4Ops {
     }
 
     static void mv(Repository repository, String oldPath, String newPath) {
+        // plan 2650 (F-nop-git-03): enforce the repository boundary, accept a
+        // directory target like native git, move atomically and roll the
+        // worktree move back if the index update fails.
+        Path root = repository.getWorkTree().toPath().toAbsolutePath().normalize();
+        Path src = root.resolve(oldPath).normalize();
+        Path dst = root.resolve(newPath).normalize();
+        if (!src.startsWith(root) || !dst.startsWith(root))
+            throw new NopGitException("mv failed: path is outside the repository: '"
+                    + (!src.startsWith(root) ? oldPath : newPath) + "'");
+        if (Files.isDirectory(dst))
+            dst = dst.resolve(src.getFileName());
+        boolean moved = false;
         try (Git git = new Git(repository)) {
             // JGit has no move command: relocate the file, then update the
             // index like native git mv does (add new + drop old)
-            Files.move(repository.getWorkTree().toPath().resolve(oldPath),
-                    repository.getWorkTree().toPath().resolve(newPath));
-            git.add().addFilepattern(newPath).call();
-            git.rm().addFilepattern(oldPath).setCached(true).call();
+            try {
+                Files.move(src, dst, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                moved = true;
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(src, dst);
+                moved = true;
+            }
+            git.add().addFilepattern(rel(root, dst)).call();
+            git.rm().addFilepattern(rel(root, src)).setCached(true).call();
         } catch (Exception e) {
+            if (moved && !Files.exists(src) && Files.exists(dst)) {
+                try {
+                    Files.move(dst, src);
+                } catch (IOException rollback) {
+                    e.addSuppressed(rollback);
+                }
+            }
             throw new NopGitException("mv failed: " + e.getMessage(), e);
         }
+    }
+
+    private static String rel(Path root, Path path) {
+        return root.relativize(path).toString().replace('\\', '/');
     }
 
     static String stashPush(Repository repository) {

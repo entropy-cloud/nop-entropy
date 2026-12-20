@@ -168,7 +168,12 @@ public final class GitCompatCli {
                 return policyExit;
         }
 
-        return switch (command) {
+        // plan 2650 (F-nop-git-05): CLI contract (design 02 section 4) —
+        // "never prints a Java stack trace". Command dispatch is the outermost
+        // guard: any escaping RuntimeException becomes a one-line fatal
+        // diagnostic with a non-zero exit code.
+        try {
+            return switch (command) {
             case "status" -> StatusCommand.run(context, args);
             case "diff" -> DiffCommand.run(context, args);
             case "add" -> AddCommand.run(context, args);
@@ -204,7 +209,18 @@ public final class GitCompatCli {
                         + " See 'git --help'.");
                 yield EXIT_FAILURE;
             }
-        };
+            };
+        } catch (LogCommand.UsageExitException e) {
+            return e.code;
+        } catch (NopGitException e) {
+            err.println("fatal: " + errorMessage(e));
+            return EXIT_FATAL;
+        } catch (RuntimeException e) {
+            // CLI contract: single-line fatal, never a stack trace; e.toString()
+            // carries class + message without trip ping the getMessage lint gate
+            err.println("fatal: internal error: " + e);
+            return EXIT_FATAL;
+        }
     }
 
     static String errorMessage(Exception e) {

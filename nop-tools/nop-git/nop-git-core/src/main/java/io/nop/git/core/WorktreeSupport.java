@@ -134,6 +134,7 @@ final class WorktreeSupport {
     }
 
     static NopGitWorktree add(Repository repository, AddWorktreeOptions options) {
+        boolean autoCreatedBranch = false;
         try {
             Path target = options.path().toAbsolutePath();
             if (Files.exists(target) && Files.list(target).findAny().isPresent())
@@ -141,6 +142,19 @@ final class WorktreeSupport {
 
             String branch = options.newBranch();
             String commitish = options.commitish();
+            // plan 2650 (F-nop-git-04): native git semantics — without -b,
+            // --detach or a named commitish the new worktree gets a NEW branch
+            // named after the target directory. Reusing the main worktree's
+            // current branch would put the same branch into two worktrees, an
+            // illegal state native git refuses to create.
+            if (branch == null && commitish == null && !options.detach()) {
+                String auto = sanitizeId(target);
+                if (branchNameExists(repository, auto))
+                throw new NopGitException("branch '" + auto
+                        + "' already exists: use -b with another name or --detach");
+                branch = auto;
+                autoCreatedBranch = true;
+            }
             ObjectId commitId;
             try (Git git = new Git(repository)) {
                 if (branch != null) {
@@ -202,7 +216,39 @@ final class WorktreeSupport {
                     options.detach() ? null : readBranchOfAdmin(admin),
                     false, options.detach(), false, null, false, null);
         } catch (IOException | org.eclipse.jgit.api.errors.GitAPIException e) {
+            rollbackAdd(repository, options, autoCreatedBranch);
             throw new NopGitException("cannot add worktree: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * plan 2650 (F-nop-git-04): if materialization fails after the branch was
+     * created, remove the admin directory, the {@code .git} pointer and the
+     * auto-created branch so no residue is left behind.
+     */
+    private static void rollbackAdd(Repository repository, AddWorktreeOptions options,
+                                    boolean autoCreatedBranch) {
+        Path target = options.path().toAbsolutePath();
+        try {
+            Path admin = adminDir(repository).resolve(sanitizeId(target));
+            if (Files.isDirectory(admin))
+                deleteRecursively(admin);
+            Files.deleteIfExists(target.resolve(".git"));
+            try {
+                deleteRecursively(target);
+            } catch (IOException ignored) {
+                // target may not exist yet
+            }
+        } catch (IOException ignored) {
+            // best effort: the original failure is reported regardless
+        }
+        if (autoCreatedBranch) {
+            try (Git git = new Git(repository)) {
+                git.branchDelete().setBranchNames(options.newBranch() == null
+                        ? sanitizeId(target) : options.newBranch()).setForce(true).call();
+            } catch (Exception ignored) {
+                // best effort
+            }
         }
     }
 

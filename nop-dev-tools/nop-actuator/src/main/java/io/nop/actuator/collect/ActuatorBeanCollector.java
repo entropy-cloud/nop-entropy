@@ -123,7 +123,8 @@ public class ActuatorBeanCollector {
         summary.setBeanTypes(types);
 
         SourceLocation location = definition.getLocation();
-        summary.setLocation(location == null ? null : text(budget, location.toString()));
+        summary.setLocation(location == null ? null
+                : text(budget, io.nop.actuator.support.ActuatorPathHelper.maskResolvedPath(location.toString())));
         return summary;
     }
 

@@ -149,7 +149,7 @@ public class ActuatorModelCollector {
         result.setXdefPath(config == null ? null : config.getXdefPath());
 
         if (exists) {
-            result.setResolvedPath(resource.getPath());
+            result.setResolvedPath(ActuatorPathHelper.maskResolvedPath(resource.getPath()));
             result.setSize(resource.length());
             result.setLastModified(resource.lastModified());
         }
@@ -179,6 +179,16 @@ public class ActuatorModelCollector {
 
         if (!contentEnabled) {
             content.setOmittedReason(OMIT_CONTENT_DISABLED);
+            content.setRedactionMode(ActuatorRedactor.MODE_NONE);
+            return result;
+        }
+
+        // plan 2650 (F-nop-actuator-01): the /_ blacklist is not a whitelist. Content is only
+        // served for registered model types and plain-text docs; configuration/secret shapes
+        // (application/bootstrap config, *.yaml/*.yml/*.properties/*.beans.xml/*.env and
+        // key material) are refused explicitly.
+        if (!contentAllowed(normalizedPath, config)) {
+            content.setOmittedReason("path-not-allowed");
             content.setRedactionMode(ActuatorRedactor.MODE_NONE);
             return result;
         }
@@ -353,11 +363,39 @@ public class ActuatorModelCollector {
         return info;
     }
 
+    private static final java.util.Set<String> TEXT_DOC_SUFFIXES =
+            java.util.Set.of("txt", "md", "log", "adoc");
+
+    private static final java.util.Set<String> DENIED_SUFFIXES =
+            java.util.Set.of("yaml", "yml", "properties", "beans.xml", "env",
+                    "pem", "key", "p12", "pfx", "jks", "keystore", "crt", "cer");
+
+    /**
+     * plan 2650 (F-nop-actuator-01): whitelist, not blacklist — a path is content-readable
+     * when it is a registered model type or a plain-text doc, and never when it matches a
+     * configuration/secret shape (segment starting with application./bootstrap./nop-config.,
+     * or a denied suffix such as *.beans.xml / *.pem / *.env).
+     */
+    static boolean contentAllowed(String path, ComponentModelConfig config) {
+        String lower = path.toLowerCase(java.util.Locale.ROOT);
+        String fileName = lower.substring(lower.lastIndexOf('/') + 1);
+        if (fileName.startsWith("application.") || fileName.startsWith("bootstrap.")
+                || fileName.startsWith("nop-config."))
+            return false;
+        int dot = fileName.lastIndexOf('.');
+        String suffix = dot >= 0 ? fileName.substring(dot + 1) : "";
+        if (DENIED_SUFFIXES.contains(suffix))
+            return false;
+        if (config != null)
+            return true;
+        return TEXT_DOC_SUFFIXES.contains(suffix);
+    }
+
     private NopActuatorModelEntry toEntry(OutputBudget budget, String path, IResource resource,
                                           IResourceComponentManager componentManager) {
         NopActuatorModelEntry entry = new NopActuatorModelEntry();
         entry.setPath(path);
-        entry.setResolvedPath(text(budget, resource.getPath()));
+        entry.setResolvedPath(text(budget, ActuatorPathHelper.maskResolvedPath(resource.getPath())));
         entry.setLayer(ActuatorPathHelper.classify(resource.getPath()));
         ComponentModelConfig config = componentManager.getModelConfigByModelPath(path);
         entry.setModelType(config == null ? null : text(budget, config.getModelType()));

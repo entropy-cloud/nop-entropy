@@ -41,7 +41,7 @@ public class ActuatorVfsCollector {
         if (!exists)
             return result;
 
-        result.setResolvedPath(text(budget, root.getPath()));
+        result.setResolvedPath(text(budget, ActuatorPathHelper.maskResolvedPath(root.getPath())));
         if (!root.isDirectory())
             return result;
 
@@ -86,7 +86,7 @@ public class ActuatorVfsCollector {
         entry.setPath(path);
         entry.setExists(true);
         entry.setDirectory(resource.isDirectory());
-        entry.setResolvedPath(text(budget, resource.getPath()));
+        entry.setResolvedPath(text(budget, ActuatorPathHelper.maskResolvedPath(resource.getPath())));
         entry.setLayer(ActuatorPathHelper.classify(resource.getPath()));
         if (stat) {
             entry.setSize(resource.length());

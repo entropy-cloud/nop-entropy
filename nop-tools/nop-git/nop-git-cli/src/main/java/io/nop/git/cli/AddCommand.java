@@ -40,6 +40,15 @@ final class AddCommand {
 
         try (var svc = ctx.openRepo()) {
             for (String pattern : patterns) {
+                // plan 2650 (F-nop-git-02): JGit stages by pathspec prefix only. Glob
+                // patterns and absolute paths would silently stage nothing, so they
+                // are rejected up front instead of skipping the match check.
+                if (isUnsupportedPathspec(pattern)) {
+                    ctx.err().println("fatal: unsupported pathspec '" + pattern
+                            + "': glob patterns and absolute paths are not supported;"
+                            + " use a repository-relative path, a directory, or '.'");
+                    return GitCompatCli.EXIT_FATAL;
+                }
                 if (failsPathspecCheck(ctx, svc, pattern)) {
                     ctx.err().println("fatal: pathspec '" + pattern + "' did not match any files");
                     return GitCompatCli.EXIT_FATAL;
@@ -78,6 +87,12 @@ final class AddCommand {
                 return false;
         }
         return true;
+    }
+
+    private static boolean isUnsupportedPathspec(String pattern) {
+        if (pattern.contains("*") || pattern.contains("?") || pattern.contains("["))
+            return true;
+        return pattern.startsWith("/") || pattern.matches("[A-Za-z]:.*");
     }
 
     private static String strip(String arg) {

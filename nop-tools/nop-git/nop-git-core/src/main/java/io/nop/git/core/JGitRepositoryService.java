@@ -813,6 +813,8 @@ public final class JGitRepositoryService implements IGitRepositoryService {
 
     private String repoPath() {
         try {
+            if (repository.isBare()) // plan 2650 (F-nop-git-05): no work tree
+                return repository.getDirectory().toPath().toRealPath().toString();
             return repository.getWorkTree().toPath().toRealPath().toString();
         } catch (IOException e) {
             return repository.getWorkTree().getAbsolutePath();
@@ -842,6 +844,12 @@ public final class JGitRepositoryService implements IGitRepositoryService {
             builder.findGitDir(workDir);
             if (builder.getGitDir() != null) {
                 try (Repository repository = builder.build()) {
+                    // plan 2650 (F-nop-git-05): a bare repository (our own
+                    // `init --bare`, nop-git-server storage) throws
+                    // NoWorkTreeException here — a RuntimeException the
+                    // IOException catch below never saw.
+                    if (repository.isBare())
+                        return new File(canonicalRoot(workDir));
                     File workTree = repository.getWorkTree();
                     if (workTree != null)
                         return workTree.getCanonicalFile();

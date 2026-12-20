@@ -41,6 +41,7 @@ remove 语义：校验目标在 `worktrees/` 注册表内 → 拒绝删除主 wo
 - **逐字节兼容双向契约**（见结论 3）；`git worktree list` 的 porcelain 输出格式对齐原生。
 - **多 worktree 并发写安全**：同一仓库的多个 worktree 各有独立 index/HEAD，但共享 refs——写操作（add/branch/commit 落在共享 refs 上）由调用方串行化，与 Repository 生命周期约束一致。
 - **策略引擎覆盖**：`worktree add/remove` 作为操作纳入 `operations` 配置维度；`remove` 默认进 `review`（删除工作目录不可逆），`add` 默认 allow。
+- **无 `-b` 的 add 对齐原生语义**（plan 2650 / findings F-nop-git-04）：不带 `-b`/`--detach`/具名 commitish 时，按目标目录名自动建**新**分支（分支已存在则报错，提示用 `-b` 或 `--detach`）；不得把主 worktree 的当前分支写进新 worktree 的 admin HEAD——同一分支检出在两个 worktree 是原生 git 拒绝创建的非法状态。分支创建之后物化失败时回滚（删 admin 目录、`.git` 指针与新建分支），不留残留。
 - 自建实现收敛在适配层（`JGitRepositoryService` 及其内部 helper），不向外暴露元数据文件格式细节；架构支柱测试不变（包外仍禁 import JGit，且 worktree 自建代码不额外引入 JGit 以外依赖）。
 
 ## 四、拒绝了什么

@@ -35,9 +35,9 @@ final class LogCommand {
                         ctx.err().println("error: switch `n' requires a value");
                         return GitCompatCli.EXIT_USAGE;
                     }
-                    maxCount = Integer.parseInt(args.get(++i));
+                    maxCount = parseMaxCount(ctx, args.get(++i));
                 } else {
-                    maxCount = Integer.parseInt(arg.substring("--max-count=".length()));
+                    maxCount = parseMaxCount(ctx, arg.substring("--max-count=".length()));
                 }
             } else if (arg.startsWith("-")) {
                 ctx.err().println("error: unknown option `"
@@ -71,6 +71,32 @@ final class LogCommand {
             return EXIT_OK;
         } catch (NopGitException e) {
             return GitCompatCli.nativeFatal(ctx, e);
+        }
+    }
+
+    // plan 2650 (F-nop-git-05): native git exits 129 on a non-numeric
+    // max-count instead of leaking a NumberFormatException stack trace
+    private static int parseMaxCount(CliContext ctx, String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            ctx.err().println("fatal: invalid number of commits: '" + value + "'");
+            throw new UsageExitException(GitCompatCli.EXIT_USAGE);
+        }
+    }
+
+    /**
+     * Signals a usage exit code from option parsing; the {@link GitCompatCli#run}
+     * dispatcher catches it and propagates the code without printing a stack.
+     */
+    static final class UsageExitException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        final int code;
+
+        UsageExitException(int code) {
+            super("usage exit " + code);
+            this.code = code;
         }
     }
 }
