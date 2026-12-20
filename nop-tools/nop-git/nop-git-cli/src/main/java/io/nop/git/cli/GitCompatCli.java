@@ -217,7 +217,7 @@ public final class GitCompatCli {
             return EXIT_FATAL;
         } catch (RuntimeException e) {
             // CLI contract: single-line fatal, never a stack trace; e.toString()
-            // carries class + message without trip ping the getMessage lint gate
+            // carries class + message without tripping the getMessage lint gate
             err.println("fatal: internal error: " + e);
             return EXIT_FATAL;
         }
