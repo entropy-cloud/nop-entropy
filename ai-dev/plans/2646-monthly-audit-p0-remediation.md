@@ -1,6 +1,6 @@
 # 2646 月度审查 P0 缺陷修复（测试先行）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-20
 > Source: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md`（2026-12-20 月度深度审查，1 Blocker / 68 Major）
 > Related: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/findings/`（各 finding 的 file:line 证据）
@@ -174,15 +174,15 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 全部 6 个 Phase Status: completed，Exit Criteria 全勾
-- [ ] 9 个缺陷全部完成红→绿闭环（红证据在 daily log，绿测试入库）
-- [ ] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect
-- [ ] 受影响 owner docs 已核对同步（各 Phase 已逐条裁定）
-- [ ] 独立子 agent closure-audit 已完成，Evidence 写入本文件 Closure 段
-- [ ] Anti-Hollow Check：closure audit 追踪修复的运行时调用链（如策略加载真实进入 open() 路径、守卫在 WS handler 真实接线），非仅类型存在
-- [ ] 受影响模块 nop-ib `check` 全绿（nop-git、nop-api-core/nop-graphql/nop-biz/nop-observability、nop-ib、nop-devtools-gateway、nop-devtools-recorder）
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module <affected> --severity high` 退出码 0
+- [x] 全部 6 个 Phase Status: completed，Exit Criteria 全勾
+- [x] 9 个缺陷全部完成红→绿闭环（红证据在 daily log，绿测试入库）
+- [x] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect
+- [x] 受影响 owner docs 已核对同步（各 Phase 已逐条裁定）
+- [x] 独立子 agent closure-audit 已完成，Evidence 写入本文件 Closure 段
+- [x] Anti-Hollow Check：closure audit 追踪修复的运行时调用链（如策略加载真实进入 open() 路径、守卫在 WS handler 真实接线），非仅类型存在
+- [x] 受影响模块 nop-ib `check` 全绿（nop-git、nop-api-core/nop-graphql/nop-biz/nop-observability、nop-ib、nop-devtools-gateway、nop-devtools-recorder）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module <affected> --severity high` 退出码 0
 
 ## Deferred But Adjudicated
 
@@ -213,10 +213,29 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待关闭时填写）
-Completed: （待填写）
+Status Note: 9 个 P0 缺陷（1 Blocker + 8 Major）全部红→绿修复收口；独立 closure audit 全 PASS（Anti-Hollow 四链连通、双扫描 0 findings、无 live defect 被降级）。P1/P2 缺陷由 successor plans 承接（入口见 Deferred 段）。
+Completed: 2026-12-20
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待独立 closure audit 后填写）
-- Evidence: （待填写）
+- Reviewer / Agent: audit-2646（独立 fresh-session closure auditor）
+- Audit Session: audit-2646（2026-12-20）；详报 `_tmp/plan-2646/closure-audit.md`
+- Evidence:
+  - P1 (B-1, f845c9524d) PASS：`resolvePolicyRoot` 真实进入 open()/init()/CLI（`JGitRepositoryService.java:95,115`、`GitCompatCli.java:161`）；`GitPolicySubdirOpenTest` 断言子目录打开策略 deny 拦截 + 审计。
+  - P2 (T-1, 915e2241c5) PASS：detach 挂在 `GraphQLWebService.java:157-158`、`TraceBizActionDecorator.java:51`、`TraceRpcServiceOnGraphQLInterceptor.java:46`；三个异步完成恢复断言测试；Noop/OTel 双 facade detach 实现非空。
+  - P3 (T-2, b8dc8d8372) PASS：两 collector 字段 protected（`TraceBizActionDecoratorCollector.java:34`）；`TestTraceCollectorCfgInjectValueWiring`/`TestTouchLedgerCollectorCfgInjectValueWiring` 经真实 IoC 容器断言配置键生效（红 job-mxv73wn0-37/38 → 绿 -39/40）。
+  - P4 (T-3a/b, fa2a6dcd11 + 9f4aac9197) PASS：`ServiceCore.LineTee.write(byte[],int,int)` 刷新 lastActivityNanos、`JsonIn` 每文档新建 parser；`TestJobStallWatchdog.printlnKeepsTheJobAlive` + `TestServeHttpPayloadContract`（5 用例）钉住契约。
+  - P5 (T-4a/b, 4a9db6684a) PASS：`DevToolsSessionManager.attach:101-111` compute 原子归属判定，跨身份/存活连接抛 `ERR_DEVTOOLS_SESSION_EXISTS`；身份仅来自 token→Authorization fail-closed；`TestAttachOwnershipAndIdentity` 8 用例。
+  - P6 (T-4c/d, 1b998fbd72) PASS：export 主路径 `RecordingGatewaySpi:146` 调 `resolveBundleDir:240` 白名单 + canonical 归一化；`RecordingSessionManager` 全部终态路径递减 + 摘表（:92/107/131/140/173）；`TestRecordingGatewaySpiExport` 越界拒绝与配额回收断言真实。
+  - Anti-Hollow：四条调用链（B-1 open/CLI、T-1 三处 detach、T-4a attach 路径、T-4c export 调用方 grep 唯一命中 export）全部运行时连通；无空方法体/静默跳过/no-op。
+  - 门禁：`check-plan-checklist.mjs ... --strict` exit 0；`scan-hollow-implementations.mjs --module nop-devtools-gateway --severity high` exit 0；同扫描 recorder exit 0。
+  - 文本一致性：各 Phase Status completed、Exit Criteria 全 [x]，与 `ai-dev/logs/2026/12-20.md` job id/叙述一致。
+  - Deferred 检查：P1/P2 successor、ClassModelBuilder fail-fast 框架增强、gw-F03 拦截面重构均属 out-of-scope/框架增强，无 in-scope live defect 被降级。
+  - 红证据抽查（3 处）：phase1-red.md（job-mxuv807i-45）、phase3-red.md（-37/38）、phase4-red.md（-48）job id 格式合规、失败模式与叙述一致。
+  - Minor（watch-only）：P1 红 job 前缀为另一队列 session（mxuv807i）；P4 红采用逐字复刻 `fa2a6dcd11^` 的临时测试（共享 worktree 不可回退生产源，处置已留档）。均不阻塞 closure。
+
+Follow-up:
+
+- DaoResourceFileStore.ormTemplate 冗余 `@Inject` 注解清理（Phase 3 grep 检出，功能无影响）
+- P1/P2 审查缺陷的 successor plans（入口：`ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md` §6）
+- nop-rpc-api 其余调用面（runProxy/runRest/runJsonRpc binder.close 在 whenComplete）同族遗留，随 observability successor 处理
