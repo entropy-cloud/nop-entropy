@@ -55,4 +55,48 @@ class TestSurefireReportsSummary {
     void nullWhenNoReports() throws Exception {
         assertNull(TestCommand.surefireReportsSummary(modelWithModule(), List.of("demo")));
     }
+
+    @Test
+    void malformedNumericAttributeExcludesWholeXmlFile() throws Exception {
+        IbModel model = modelWithModule();
+        Path reports = repo.resolve("demo/target/surefire-reports");
+        Files.createDirectories(reports);
+        Files.writeString(reports.resolve("TEST-io.demo.Bad.xml"),
+                "<?xml version=\"1.0\"?>\n<testsuite name=\"io.demo.Bad\""
+                        + " tests=\"5\" errors=\"0\" skipped=\"0\" failures=\"not-a-number\"/>");
+
+        assertNull(TestCommand.surefireReportsSummary(model, List.of("demo")),
+                "a malformed attribute must exclude the XML, not under-count it");
+    }
+
+    @Test
+    void doctypeBasedXxeReportIsRejected() throws Exception {
+        IbModel model = modelWithModule();
+        Path reports = repo.resolve("demo/target/surefire-reports");
+        Files.createDirectories(reports);
+        Files.writeString(reports.resolve("TEST-io.demo.Xxe.xml"),
+                "<?xml version=\"1.0\"?>\n"
+                        + "<!DOCTYPE testsuite [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]>\n"
+                        + "<testsuite name=\"io.demo.Xxe\" tests=\"&xxe;\""
+                        + " errors=\"0\" skipped=\"0\" failures=\"0\"/>");
+
+        assertNull(TestCommand.surefireReportsSummary(model, List.of("demo")),
+                "DOCTYPE/external-entity reports must be rejected, not parsed");
+    }
+
+    @Test
+    void malformedXmlSkippedWhileValidXmlStillAggregates() throws Exception {
+        IbModel model = modelWithModule();
+        Path reports = repo.resolve("demo/target/surefire-reports");
+        Files.createDirectories(reports);
+        Files.writeString(reports.resolve("TEST-io.demo.Bad.xml"),
+                "<?xml version=\"1.0\"?>\n<testsuite name=\"io.demo.Bad\""
+                        + " tests=\"5\" errors=\"0\" skipped=\"0\" failures=\"oops\"/>");
+        Files.writeString(reports.resolve("TEST-io.demo.Good.xml"),
+                "<?xml version=\"1.0\"?>\n<testsuite name=\"io.demo.Good\""
+                        + " tests=\"7\" errors=\"1\" skipped=\"0\" failures=\"2\"/>");
+
+        assertArrayEquals(new int[]{7, 2, 1, 0},
+                TestCommand.surefireReportsSummary(model, List.of("demo")));
+    }
 }

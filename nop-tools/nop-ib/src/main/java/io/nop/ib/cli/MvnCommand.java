@@ -128,12 +128,17 @@ public final class MvnCommand {
             if (arg.startsWith(f + "="))
                 return true;
         }
-        // short attached forms: -f/tmp/pom.xml, -s/tmp/settings.xml, -t/tmp/tc.xml
-        return (arg.startsWith("-f") && arg.length() > 2 && !arg.startsWith("-fail"))
-                || (arg.startsWith("-s") && arg.length() > 2)
-                || (arg.startsWith("-gs") && arg.length() > 3)
-                || (arg.startsWith("-t") && arg.length() > 2)
-                || (arg.startsWith("-gt") && arg.length() > 3);
+        if (arg.startsWith("--"))
+            return false;
+        // only explicit attached-value shapes; pure flags (-fae/-ff/-fn) must
+        // not be misread as attached pom/settings overrides (audit F-part1-01)
+        return attachedForm(arg, "-f") || attachedForm(arg, "-s")
+                || attachedForm(arg, "-gs") || attachedForm(arg, "-t")
+                || attachedForm(arg, "-gt");
+    }
+
+    private static boolean attachedForm(String arg, String flag) {
+        return arg.startsWith(flag + "/") || arg.startsWith(flag + ".");
     }
 
     public static int mvn(Path repoRoot, List<String> mvnArgs, boolean json,

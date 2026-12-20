@@ -24,8 +24,10 @@ import java.util.regex.Pattern;
  * batch dump + per-module dependency:list + localRepository discovery). Before
  * facts collection, a reactor-wide {@code mvn package -DskipTests} builds every
  * artifact so the subsequent dependency resolution runs OFFLINE; Maven location:
- * {@code nop.ib.maven} > project mvnw > PATH mvn (no mvnq). Read-only
- * with respect to build products — no build lock required.
+ * {@code nop.ib.maven} > project mvnw > PATH mvn (no mvnq). Refresh executes
+ * {@code mvn package} and therefore writes build products (target/): it MUST be
+ * serialized through the project lane and MUST NOT run concurrently with
+ * compilation.
  */
 public final class ModelRefresher {
     /** [INFO] --- maven-dependency-plugin:...:list ... @ <artifactId> --- */

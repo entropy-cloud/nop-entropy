@@ -369,4 +369,106 @@ class TestServeHttp {
         return p.toString().replace('\\', '/');
     }
 
+    /** audit F-part1-06: malformed percent-encoding answers 400, never 500+stack. */
+    @Test
+    void malformedProjectDirEncodingIsABadRequest() throws Exception {
+        assertNull(ServeHttp.urlDecode("%zz"), "decoder reports malformed encoding as null");
+        assertEquals("/tmp/x", ServeHttp.urlDecode("%2Ftmp%2Fx"), "valid escapes still decode");
+        for (String path : List.of("/v1/jobs?projectDir=%zz", "/v1/telemetry?projectDir=%2Fno%2Fsuch%20dir%22")) {
+            String raw = rawGet(path);
+            // the JDK HttpServer rejects invalid escapes before the handlers run;
+            // the handler-level guard (JSON 400 body) covers direct decode paths
+            assertTrue(raw.startsWith("HTTP/1.1 400"), path + " -> 400, got: " + firstLine(raw));
+            assertFalse(raw.startsWith("HTTP/1.1 500"), path + " must never 500: " + firstLine(raw));
+        }
+    }
+
+    private static String firstLine(String raw) {
+        return raw.split("\r?\n", 2)[0];
+    }
+
+    /** raw socket GET: java.net.HTTPClient quotes invalid escapes, so hand-roll the line. */
+    private static String rawGet(String pathAndQuery) throws Exception {
+        try (java.net.Socket s = new java.net.Socket("127.0.0.1", port)) {
+            s.setSoTimeout(10_000);
+            s.getOutputStream().write(("GET " + pathAndQuery + " HTTP/1.1\r\n"
+                    + "Host: 127.0.0.1\r\nConnection: close\r\n\r\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] chunk = new byte[4096];
+            int n;
+            while ((n = s.getInputStream().read(chunk)) >= 0)
+                buf.write(chunk, 0, n);
+            return buf.toString(StandardCharsets.UTF_8);
+        }
+    }
+
+    /** audit F-part1-04: the 33rd concurrent wait=true caller gets an immediate pending snapshot instead of hanging forever. */
+    @Test
+    void runWaitSaturationAnswersPendingSnapshotInsteadOfHanging() throws Exception {
+        int lanes = ServeHttp.RUN_WAIT_THREADS + 1;
+        Path[] dirs = new Path[lanes];
+        for (int i = 0; i < lanes; i++) {
+            dirs[i] = Files.createTempDirectory("ib-rw-sat-" + i);
+            Files.writeString(dirs[i].resolve("pom.xml"), "<project/>");
+        }
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        ServiceCore localCore = new ServiceCore(8, (args, engine, root, out, err, budget) -> {
+            try {
+                release.await(20, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+            return 0;
+        });
+        int localPort;
+        try (ServerSocket probe = new ServerSocket(0)) {
+            localPort = probe.getLocalPort();
+        }
+        java.io.PrintStream sink = new java.io.PrintStream(new ByteArrayOutputStream(), true,
+                StandardCharsets.UTF_8);
+        try (AutoCloseable ignored = ServeHttp.start(localCore, localPort, sink, sink)) {
+            List<java.util.concurrent.CompletableFuture<HttpResponse<String>>> futures =
+                    new java.util.ArrayList<>();
+            for (Path dir : dirs) {
+                futures.add(HTTP.sendAsync(HttpRequest.newBuilder()
+                                .uri(URI.create("http://127.0.0.1:" + localPort + "/v1/run"))
+                                .header("Content-Type", "application/json")
+                                .POST(HttpRequest.BodyPublishers.ofString(
+                                        "{\"projectDir\":\"" + jsonDirOf(dir)
+                                                + "\",\"cmd\":\"status\",\"wait\":true}"))
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString()));
+            }
+            int done = 0;
+            long deadline = System.currentTimeMillis() + 15_000;
+            while (System.currentTimeMillis() < deadline) {
+                done = 0;
+                for (var f : futures)
+                    if (f.isDone())
+                        done++;
+                if (done >= 1)
+                    break;
+                Thread.sleep(50);
+            }
+            assertEquals(1, done,
+                    "exactly the over-permit wait=true caller answers before the blocked jobs finish");
+            HttpResponse<String> immediate = futures.stream()
+                    .filter(java.util.concurrent.CompletableFuture::isDone)
+                    .findFirst().orElseThrow().get();
+            assertEquals(200, immediate.statusCode());
+            Map<String, Object> body = io.nop.ib.json.JsonIn.readAsMap(immediate.body());
+            assertTrue(body.containsKey("state"), "pending snapshot carries state: " + body);
+            assertFalse(body.containsKey("exit"),
+                    "no fabricated terminal exit: " + body);
+            release.countDown();
+            for (var f : futures) {
+                HttpResponse<String> r = f.get(20, java.util.concurrent.TimeUnit.SECONDS);
+                assertEquals(200, r.statusCode());
+            }
+        } finally {
+            release.countDown();
+        }
+    }
+
 }

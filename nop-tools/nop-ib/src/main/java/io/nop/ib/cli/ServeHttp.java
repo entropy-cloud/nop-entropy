@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 
 /**
  * Wave 10 HTTP access (design 07 IB-S2/S5): loopback-only JDK HttpServer.
@@ -74,9 +75,10 @@ public final class ServeHttp {
             return t;
         });
         java.util.concurrent.Semaphore longPollPermits = new java.util.concurrent.Semaphore(LONG_POLL_THREADS);
+        Semaphore runWaitPermits = new Semaphore(RUN_WAIT_THREADS);
         server.createContext("/v1/run", ex -> {
             try {
-                handleRunAsync(core, ex, runWait, err);
+                handleRunAsync(core, ex, runWait, runWaitPermits, err);
             } catch (Exception e) {
                 err.println("http handler error: " + e);
                 e.printStackTrace(err);
@@ -249,73 +251,13 @@ public final class ServeHttp {
         reply(ex, 200, m);
     }
 
-    static void handleRun(ServiceCore core, HttpExchange ex) throws IOException {
-        if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
-            reply(ex, 405, Map.of("error", "POST only"));
-            return;
-        }
-        String body;
-        try {
-            // plan 2583: read-side cap — readAllBytes on an unbounded body let a
-            // single request OOM the service before any size check ran
-            body = readBodyLimited(ex, ServiceCore.MAX_PAYLOAD_BYTES);
-        } catch (IOException e) {
-            // the exception text (message + class) IS the 413 diagnostic
-            // payload — this handler has no logger parameter; the safe()
-            // wrapper prints full traces for handler-level errors
-            reply(ex, 413, Map.of("error", String.valueOf(e)));
-            return;
-        }
-        Map<String, Object> req;
-        try {
-            req = JsonIn.readAsMap(body);
-        } catch (Exception e) {
-            reply(ex, 400, Map.of("error", "unparseable JSON body"));
-            return;
-        }
-        String projectDir = str(req.get("projectDir"));
-        String cmd = str(req.get("cmd"));
-        if (projectDir == null || cmd == null) {
-            reply(ex, 400, Map.of("error", "projectDir and cmd are required"));
-            return;
-        }
-        List<String> args = new ArrayList<>();
-        Object rawArgs = req.get("args");
-        if (rawArgs instanceof List<?> l)
-            for (Object o : l)
-                args.add(String.valueOf(o));
-        boolean wait = !Boolean.FALSE.equals(req.get("wait"));
-        // plan 2588: optional idempotency key — AI-side timeout retries with the
-        // same key hit the existing job instead of queueing a duplicate build
-        String clientRequestId = str(req.get("clientRequestId"));
-
-        BuildJob job;
-        try {
-            job = core.submit(projectDir, cmd, args, wait, clientRequestId);
-        } catch (NopIbUsageException | IllegalArgumentException e) {
-            reply(ex, 400, Map.of("error", String.valueOf(e)));
-            return;
-        } catch (io.nop.ib.service.QueueFullException e) {
-            // plan 2609 W5: observable backpressure — depth/limit in the body
-            reply(ex, 429, Map.of("error", String.valueOf(e),
-                    "queueDepth", e.getQueueDepth(), "queueLimit", e.getQueueLimit()));
-            return;
-        } catch (IllegalStateException e) {
-            reply(ex, 429, Map.of("error", String.valueOf(e)));
-            return;
-        }
-        if (wait)
-            core.await(job);
-        writeRunResponse(core, ex, job);
-    }
-
     /**
      * DF-14 (AR-11/CONC-11): offloads blocking {@code wait=true} awaits from the
      * main HTTP handler pool onto {@code runWait} so read/health/cancel endpoints
      * are never starved during concurrent builds.
      */
     private static void handleRunAsync(ServiceCore core, HttpExchange ex, ExecutorService runWait,
-                                       java.io.PrintStream err) throws IOException {
+                                       Semaphore runWaitPermits, java.io.PrintStream err) throws IOException {
         if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
             replyAndClose(ex, 405, Map.of("error", "POST only"));
             return;
@@ -372,6 +314,15 @@ public final class ServeHttp {
             }
             return;
         }
+        // audit F-part1-04: bounded wait pool — the 33rd concurrent wait=true
+        // caller used to sit forever in an unbounded queue; like the /v1/job
+        // long poll, saturation answers the immediate pending snapshot (HTTP
+        // 200, non-terminal state) instead of queueing silently. The job itself
+        // stays queued and reachable via GET /v1/job/{id}.
+        if (!runWaitPermits.tryAcquire()) {
+            replyAndClose(ex, 200, core.pendingSnapshot(job, 0));
+            return;
+        }
         runWait.submit(() -> {
             try {
                 core.await(job);
@@ -384,6 +335,7 @@ public final class ServeHttp {
                     // client closed
                 }
             } finally {
+                runWaitPermits.release();
                 ex.close();
             }
         });
@@ -401,7 +353,7 @@ public final class ServeHttp {
     /**
      * plan 2583: bounded body read — reads at most {@code limit + 1} bytes and
      * rejects with an explicit error when the limit is exceeded (HTTP caller
-     * gets 413 from the handleRun guard).
+     * gets 413 from the /v1/run guard).
      */
     static String readBodyLimited(HttpExchange ex, int limit) throws IOException {
         byte[] bytes = ex.getRequestBody().readNBytes(limit + 1);
@@ -638,7 +590,11 @@ public final class ServeHttp {
                         return;
                     }
                 } else if (pair.startsWith("projectDir=")) {
-                    projectDir = URLDecoder.decode(pair.substring("projectDir=".length()), StandardCharsets.UTF_8);
+                    projectDir = urlDecode(pair.substring("projectDir=".length()));
+                    if (projectDir == null) {
+                        reply(ex, 400, Map.of("error", "projectDir is not valid URL encoding"));
+                        return;
+                    }
                 } else if (!pair.isEmpty()) {
                     reply(ex, 400, Map.of("error", "unsupported query parameter: "
                             + pair + " (supported: limit, state, projectDir)"));
@@ -680,7 +636,11 @@ public final class ServeHttp {
                         return;
                     }
                 } else if (pair.startsWith("projectDir=")) {
-                    projectDir = URLDecoder.decode(pair.substring("projectDir=".length()), StandardCharsets.UTF_8);
+                    projectDir = urlDecode(pair.substring("projectDir=".length()));
+                    if (projectDir == null) {
+                        reply(ex, 400, Map.of("error", "projectDir is not valid URL encoding"));
+                        return;
+                    }
                 } else if (!pair.isEmpty()) {
                     reply(ex, 400, Map.of("error", "unsupported query parameter: "
                             + pair + " (supported: limit, projectDir)"));
@@ -734,6 +694,15 @@ public final class ServeHttp {
 
     private static String str(Object o) {
         return o == null ? null : String.valueOf(o);
+    }
+
+    /** null when {@code raw} is malformed percent-encoding (caller answers 400). */
+    static String urlDecode(String raw) {
+        try {
+            return URLDecoder.decode(raw, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static void reply(HttpExchange ex, int code, Map<String, Object> body) throws IOException {

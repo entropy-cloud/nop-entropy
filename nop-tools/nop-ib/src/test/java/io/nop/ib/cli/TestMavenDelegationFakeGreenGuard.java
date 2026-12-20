@@ -30,12 +30,16 @@ class TestMavenDelegationFakeGreenGuard {
         return IbModule.fromMap(Map.of("artifactId", "probe", "basedir", basedir.toString()));
     }
 
+    private static IbModule moduleWithRelativeBasedir(String basedir) {
+        return IbModule.fromMap(Map.of("artifactId", "probe", "basedir", basedir));
+    }
+
     @Test
     void moduleWithoutTestTreeHasNoTestSources() throws Exception {
         Path root = Files.createTempDirectory("ib-fakegreen-none-");
         try {
             Files.createDirectories(root.resolve("src/main/java"));
-            assertFalse(SurefireBridge.moduleHasTestSources(moduleAt(root)));
+            assertFalse(SurefireBridge.moduleHasTestSources(root, moduleAt(root)));
         } finally {
             deleteTree(root);
         }
@@ -48,7 +52,7 @@ class TestMavenDelegationFakeGreenGuard {
             Path pkg = root.resolve("src/test/java/demo");
             Files.createDirectories(pkg);
             Files.writeString(pkg.resolve("ProbeTest.java"), "class ProbeTest {}\n");
-            assertTrue(SurefireBridge.moduleHasTestSources(moduleAt(root)));
+            assertTrue(SurefireBridge.moduleHasTestSources(root, moduleAt(root)));
         } finally {
             deleteTree(root);
         }
@@ -59,7 +63,7 @@ class TestMavenDelegationFakeGreenGuard {
         Path root = Files.createTempDirectory("ib-fakegreen-empty-");
         try {
             Files.createDirectories(root.resolve("src/test/java"));
-            assertFalse(SurefireBridge.moduleHasTestSources(moduleAt(root)));
+            assertFalse(SurefireBridge.moduleHasTestSources(root, moduleAt(root)));
         } finally {
             deleteTree(root);
         }
@@ -67,7 +71,35 @@ class TestMavenDelegationFakeGreenGuard {
 
     @Test
     void nullModuleIsSafe() {
-        assertFalse(SurefireBridge.moduleHasTestSources(null));
+        assertFalse(SurefireBridge.moduleHasTestSources(Path.of("."), null));
+    }
+
+    @Test
+    void relativeBasedirResolvesAgainstRepoRootNotProcessCwd() throws Exception {
+        Path root = Files.createTempDirectory("ib-fakegreen-rel-");
+        try {
+            Path pkg = root.resolve("demo/src/test/java/demo");
+            Files.createDirectories(pkg);
+            Files.writeString(pkg.resolve("ProbeTest.java"), "class ProbeTest {}\n");
+            IbModule module = moduleWithRelativeBasedir("demo");
+            assertTrue(SurefireBridge.moduleHasTestSources(root, module),
+                    "relative basedir must resolve against repoRoot, not the process CWD");
+            assertFalse(SurefireBridge.moduleHasTestSources(root, moduleWithRelativeBasedir("no-such-module")),
+                    "unknown relative basedir must not report test sources");
+        } finally {
+            deleteTree(root);
+        }
+    }
+
+    @Test
+    void relativeBasedirEmptyTestTreeIsNoTestSources() throws Exception {
+        Path root = Files.createTempDirectory("ib-fakegreen-rel-empty-");
+        try {
+            Files.createDirectories(root.resolve("demo/src/test/java"));
+            assertFalse(SurefireBridge.moduleHasTestSources(root, moduleWithRelativeBasedir("demo")));
+        } finally {
+            deleteTree(root);
+        }
     }
 
     private static void deleteTree(Path root) throws Exception {

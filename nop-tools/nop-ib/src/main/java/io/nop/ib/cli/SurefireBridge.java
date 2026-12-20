@@ -44,10 +44,10 @@ final class SurefireBridge {
      * {@link #runMavenModuleTest}: a module with test sources must produce a
      * surefire summary, otherwise the delegation result is not trustworthy.
      */
-    static boolean moduleHasTestSources(IbModule module) {
+    static boolean moduleHasTestSources(Path repoRoot, IbModule module) {
         if (module == null || module.getBasedir() == null)
             return false;
-        Path dir = Path.of(module.getBasedir()).resolve("src/test/java");
+        Path dir = repoRoot.resolve(module.getBasedir()).resolve("src/test/java");
         if (!Files.isDirectory(dir))
             return false;
         try (var walk = Files.walk(dir)) {
@@ -198,7 +198,7 @@ final class SurefireBridge {
                     engine.model(), List.of(module.getArtifactId()), err);
             if (reported != null) {
                 run.summary.add(reported);
-            } else if (moduleHasTestSources(module)) {
+            } else if (moduleHasTestSources(engine.getRepoRoot(), module)) {
                 // Fake-green guard (2026-12-05): the module HAS test sources but
                 // neither the Maven output nor target/surefire-reports yielded a
                 // summary. This used to only add a warning while still reporting
