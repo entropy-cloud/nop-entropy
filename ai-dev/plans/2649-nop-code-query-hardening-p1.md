@@ -1,6 +1,6 @@
 # 2649 nop-code 查询面与分析器加固（P1 successor）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-20
 > Source: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md` §4 T-6 及 findings/nop-code-service.md / nop-code-dao-api-core.md
 > Related: `ai-dev/plans/2646-monthly-audit-p0-remediation.md`（P0，已完成）
@@ -82,7 +82,7 @@ Exit Criteria:
 
 - [x] 红→绿证据；并发与失败回滚测试通过（红 239/240/241 → 绿 237；F-07 红不可复现，裁定见上）
 - [x] focused tests 全绿（TestIndexLifecycleHardening 4/0 + ExportContract 12/0 + ResourceDependencyIndex 8/0 + GraphFingerprint/DependencyPersistence/IncrementalCalleeResolution 回归绿）
-- [ ] No owner-doc update required
+- [x] No owner-doc update required
 - [x] daily log 条目已更新（`ai-dev/logs/2026/12-20.md` 顶部，与 Phase 1 同条）
 
 ### Phase 3 - 边缘提取器与分析器状态机
@@ -135,10 +135,14 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待关闭时填写）
-Completed: （待填写）
+Status Note: 15 个 T-6 Major 缺陷全部红→绿修复收口（F-07 红不可复现已诚实裁定：ORM cascadeDelete 覆盖 + 显式清理保留为纵深防御）；独立 closure audit 全 PASS（Anti-Hollow：checkReadAccess 57 处入口首行、KnownTypeFilter 守两语言 PENDING 路径、SLASH 收窄在真实产边路径）。
+Completed: 2026-12-20
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待填写）
-- Evidence: （待填写）
+- Reviewer / Agent: audit-2649（独立 fresh-session closure auditor；2026-12-20）
+- Evidence: 审计全文 `_tmp/plan-2649/closure-audit.md`。P1 TestQuerySurfaceBounded L98-115 limit<=0×8 出口 invalid-limit、TestIndexAccessPolicyEnforcement L158-166 越权 SecurityException×2；P2 TestIndexLifecycleHardening L282-294 回滚旧边保留、TestCodeIndexExportConcurrencyAndSize L161-185 字节断言 + 查询计数≤6；P3 TestEdgeExtractorHardening L57-76/L111-119、TestProjectAnalyzerParallelFileCountCap L109-125、TestJavaFieldFlowAndKnownReturnTypes L86-100、TestTypeScriptKnownReturnTypes L40-56。Anti-Hollow：CodeIndexService 57 处 checkReadAccess（getUnresolvedRefs:2432/getDataFlows:2493 入口首行）、JavaFileAnalyzer:673 与 TypeScriptCodeFileAnalyzer:753 KnownTypeFilter 守 PENDING 路径、FluxViewEdgeExtractor:38-39,112 SLASH 收窄真实产边路径。门禁：check-plan-checklist --strict exit 0；scan-hollow nop-code-service high exit 0。红证据：job-mxv73wn0-239→235、242→243。Deferred：F-07 与导出流式 fork 判据均 non-blocking 合理。
+
+Follow-up:
+
+- 导出流式写出 + 受限堆 fork 判据（增强项，watch-only）
