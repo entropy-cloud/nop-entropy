@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns="http://www.springframework.org/schema/beans" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+        http://www.springframework.org/schema/beans/spring-beans-2.5.xsd">
+
+    <!-- plan 2646 Phase 3（T-2）：TouchLedgerActionDecoratorCollector 经 IoC 容器装配。
+         与生产 recorder-defaults.beans.xml 装配形态一致：collector bean 对 max-entries
+         无任何 property，@InjectValue("@cfg:...") 是唯一注入路径；
+         10000 硬编码位于 nopTouchLedgerStore 的 constructor-arg（另一个 bean 的容量），
+         与 collector 的配置键默认值数值巧合、语义独立。 -->
+    <bean id="testTouchLedgerStore" class="io.nop.devtools.recorder.ledger.TouchLedgerStore">
+        <constructor-arg index="0" value="10000"/>
+    </bean>
+    <bean id="testTouchLedgerActionDecoratorCollector"
+          class="io.nop.devtools.recorder.ledger.TouchLedgerActionDecoratorCollector">
+        <constructor-arg index="0" ref="testTouchLedgerStore"/>
+    </bean>
+</beans>

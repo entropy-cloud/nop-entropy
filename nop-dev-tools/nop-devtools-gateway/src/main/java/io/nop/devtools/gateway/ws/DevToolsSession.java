@@ -22,6 +22,7 @@ import java.util.Set;
 public class DevToolsSession {
     private final String sessionId;
     private final Set<String> permissions;
+    private final String ownerKey;
     private final long leaseTtlMillis;
     private final int logCapacity;
     private final io.nop.graphql.core.ws.IWebSocketSession wsSession;
@@ -32,8 +33,14 @@ public class DevToolsSession {
 
     public DevToolsSession(String sessionId, Set<String> permissions, long leaseTtlMillis, int logCapacity,
                            io.nop.graphql.core.ws.IWebSocketSession wsSession) {
+        this(sessionId, permissions, "", leaseTtlMillis, logCapacity, wsSession);
+    }
+
+    public DevToolsSession(String sessionId, Set<String> permissions, String ownerKey, long leaseTtlMillis,
+                           int logCapacity, io.nop.graphql.core.ws.IWebSocketSession wsSession) {
         this.sessionId = sessionId;
         this.permissions = permissions;
+        this.ownerKey = ownerKey;
         this.leaseTtlMillis = leaseTtlMillis;
         this.logCapacity = logCapacity;
         this.wsSession = wsSession;
@@ -47,6 +54,11 @@ public class DevToolsSession {
 
     public Set<String> permissions() {
         return permissions;
+    }
+
+    /** 会话归属身份键（attach 用户的 userId）；重连恢复与占用判定依据（plan 2646 T-4a）。 */
+    public String ownerKey() {
+        return ownerKey;
     }
 
     public io.nop.graphql.core.ws.IWebSocketSession wsSession() {

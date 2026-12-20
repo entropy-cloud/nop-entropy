@@ -119,7 +119,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
 
         // WS 控制面：真实 DevToolsGatewayHandler + 内存会话（网络传输层由 gateway 模块测试覆盖）
         DevToolsGatewayRuntime runtime = new DevToolsGatewayRuntime(
-                headers -> new E2EUserContext(String.valueOf(headers.getOrDefault("user", "recorder-user"))),
+                E2E_IDENTITY_EXTRACTOR,
                 (permission, context) -> true,
                 60_000L, 256, 3_000L);
         runtime.setRecordingSpi(recordingGatewaySpi);
@@ -176,7 +176,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
         // 1. WS attach + record.start
         gatewayHandler.onMessage("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{"
                 + "\"sessionId\":\"ws-e2e\",\"permissions\":[\"devtools:debug\",\"devtools:record\"],"
-                + "\"user\":\"recorder-user\"}}");
+                + "\"token\":\"recorder-user\"}}");
         Map<String, Object> attachResult = resultPayload(wsSession);
         assertTrue(((List<?>) attachResult.get("capabilities")).contains("recording.v1"),
                 "attach 必须协商出 recording.v1 能力");
@@ -367,8 +367,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
                 io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.instance();
         io.nop.devtools.gateway.ws.DevToolsGatewayRuntime runtime =
                 new io.nop.devtools.gateway.ws.DevToolsGatewayRuntime(
-                        headers -> new E2EUserContext(String.valueOf(
-                                headers.getOrDefault("user", "recorder-user"))),
+                        E2E_IDENTITY_EXTRACTOR,
                         (permission, context) -> true, 60_000L, 256, 5_000L);
         runtime.setRecordingSpi(recordingGatewaySpi);
         io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.installSingleton(runtime);
@@ -376,7 +375,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
             DevToolsGatewayHandler itHandler = new DevToolsGatewayHandler(runtime, wsSession);
             itHandler.onMessage("{\"id\":\"b1\",\"method\":\"session.attach\",\"params\":{"
                     + "\"sessionId\":\"ws-intercept\",\"permissions\":[\"devtools:debug\","
-                    + "\"devtools:record\",\"devtools:intercept-write\"],\"user\":\"recorder-user\"}}");
+                    + "\"devtools:record\",\"devtools:intercept-write\"],\"token\":\"recorder-user\"}}");
             itHandler.onMessage("{\"id\":\"b2\",\"method\":\"record.start\",\"params\":{\"label\":\"it\"}}");
             recordingSessionId = String.valueOf(resultPayload(wsSession).get("recordingSessionId"));
 
@@ -454,7 +453,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
 
         gatewayHandler.onMessage("{\"id\":\"c1\",\"method\":\"session.attach\",\"params\":{"
                 + "\"sessionId\":\"ws-px\",\"permissions\":[\"devtools:debug\",\"devtools:record\"],"
-                + "\"user\":\"recorder-user\"}}");
+                + "\"token\":\"recorder-user\"}}");
         gatewayHandler.onMessage("{\"id\":\"c2\",\"method\":\"record.start\",\"params\":{\"label\":\"px\"}}");
         recordingSessionId = String.valueOf(resultPayload(wsSession).get("recordingSessionId"));
 
@@ -550,7 +549,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
     private void startRecording(String wsId, String msgId) {
         gatewayHandler.onMessage("{\"id\":\"" + msgId + "a\",\"method\":\"session.attach\",\"params\":{"
                 + "\"sessionId\":\"" + wsId + "\",\"permissions\":[\"devtools:debug\",\"devtools:record\"],"
-                + "\"user\":\"recorder-user\"}}");
+                + "\"token\":\"recorder-user\"}}");
         gatewayHandler.onMessage("{\"id\":\"" + msgId + "b\",\"method\":\"record.start\",\"params\":{}}");
         recordingSessionId = String.valueOf(resultPayload(wsSession).get("recordingSessionId"));
     }
@@ -765,8 +764,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
                 io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.instance();
         io.nop.devtools.gateway.ws.DevToolsGatewayRuntime runtime =
                 new io.nop.devtools.gateway.ws.DevToolsGatewayRuntime(
-                        headers -> new E2EUserContext(String.valueOf(
-                                headers.getOrDefault("user", "recorder-user"))),
+                        E2E_IDENTITY_EXTRACTOR,
                         (permission, context) -> true, 60_000L, 256, 5_000L);
         runtime.setRecordingSpi(recordingGatewaySpi);
         io.nop.devtools.gateway.ws.DevToolsGatewayRuntime.installSingleton(runtime);
@@ -774,7 +772,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
             DevToolsGatewayHandler ftHandler = new DevToolsGatewayHandler(runtime, wsSession);
             ftHandler.onMessage("{\"id\":\"f1\",\"method\":\"session.attach\",\"params\":{"
                     + "\"sessionId\":\"ws-ft45\",\"permissions\":[\"devtools:debug\","
-                    + "\"devtools:record\"],\"user\":\"recorder-user\"}}");
+                    + "\"devtools:record\"],\"token\":\"recorder-user\"}}");
             ftHandler.onMessage("{\"id\":\"f2\",\"method\":\"record.start\",\"params\":{}}");
             recordingSessionId = String.valueOf(resultPayload(wsSession).get("recordingSessionId"));
 
@@ -804,7 +802,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
             // ④ re-attach + record.resume → ACTIVE
             ftHandler.onMessage("{\"id\":\"f4\",\"method\":\"session.attach\",\"params\":{"
                     + "\"sessionId\":\"ws-ft45-2\",\"permissions\":[\"devtools:debug\","
-                    + "\"devtools:record\"],\"user\":\"recorder-user\"}}");
+                    + "\"devtools:record\"],\"token\":\"recorder-user\"}}");
             ftHandler.onMessage("{\"id\":\"f5\",\"method\":\"record.resume\",\"params\":{"
                     + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
             assertEquals("ACTIVE", sessionManager.require(recordingSessionId).state().name(),
@@ -1159,6 +1157,15 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
             return outbound.get(outbound.size() - 1);
         }
     }
+
+    /**
+     * plan 2646 Phase 5（T-4b）：attach 身份只来自 token 映射的 Authorization Bearer 头。
+     */
+    static final io.nop.api.core.auth.IUserContextExtractor E2E_IDENTITY_EXTRACTOR = headers -> {
+        Object auth = headers.get("Authorization");
+        String token = auth == null ? "" : String.valueOf(auth).substring("Bearer ".length());
+        return new E2EUserContext(token.isEmpty() ? "recorder-user" : token);
+    };
 
     static class E2EUserContext implements IUserContext {
         private final String userId;

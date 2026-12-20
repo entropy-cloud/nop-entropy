@@ -24,8 +24,9 @@ import java.io.IOException;
  * {@code ServerEndpointExporter} 机制；业务全部在
  * {@link DevToolsGatewayHandler}，本类只做容器会话适配与生命周期转发。
  *
- * <p>鉴权：会话 attach 时由网关 runtime 的 {@code IUserContextExtractor} 从握手头
- * 提取用户上下文，缺失即 fail-closed 拒绝。端点本身不额外鉴权。
+ * <p>鉴权：会话 attach 时由网关 runtime 的 {@code IUserContextExtractor} 从 attach
+ * 消息体显式声明的 {@code token} 字段（映射为 {@code Authorization: Bearer}，浏览器
+ * WS 不能自定义握手头）提取用户上下文，缺失即 fail-closed 拒绝。端点本身不额外鉴权。
  */
 @Component
 @ServerEndpoint(value = "/ws/devtools-gateway")

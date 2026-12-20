@@ -3,6 +3,8 @@
  */
 package io.nop.devtools.gateway.ws;
 
+import io.nop.api.core.exceptions.NopException;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,6 +15,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+
+import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_SESSION_EXISTS;
 
 /**
  * 会话表（plan 2594 Phase 2）：attach/detach/heartbeat + 租约清扫。清扫在每次
@@ -87,14 +91,25 @@ public class DevToolsSessionManager {
         return expired.size();
     }
 
-    public DevToolsSession attach(String sessionId, Set<String> permissions,
+    /**
+     * attach（plan 2646 Phase 5 / T-4a 裁定）：sessionId 由客户端指定，归属语义
+     * fail-closed——空闲 id（无会话或已关闭）才允许创建；现存会话**原连接已断开**
+     * （{@code isClosed()}）且请求者为**原身份**（ownerKey 相同）时允许重连恢复；
+     * 其余（跨身份、原连接仍存活）一律抛 {@code ERR_DEVTOOLS_SESSION_EXISTS}。
+     * 经 {@code compute} 原子判定，并发 attach 同一 id 不会互相覆盖。
+     */
+    public DevToolsSession attach(String sessionId, Set<String> permissions, String ownerKey,
                                   io.nop.graphql.core.ws.IWebSocketSession wsSession) {
         sweepExpiredAndNotify();
-        DevToolsSession created = new DevToolsSession(sessionId, permissions, leaseTtlMillis, logCapacity, wsSession);
-        DevToolsSession existing = sessions.putIfAbsent(sessionId, created);
-        if (existing != null && !existing.isClosed())
-            return existing;
-        sessions.put(sessionId, created);
+        DevToolsSession created = new DevToolsSession(sessionId, permissions, ownerKey,
+                leaseTtlMillis, logCapacity, wsSession);
+        sessions.compute(sessionId, (id, existing) -> {
+            if (existing == null || existing.isClosed())
+                return created;
+            if (ownerKey.equals(existing.ownerKey()) && existing.wsSession().isClosed())
+                return created; // 原身份重连恢复（原连接已 closed）
+            throw new NopException(ERR_DEVTOOLS_SESSION_EXISTS).param("sessionId", sessionId);
+        });
         return created;
     }
 
@@ -121,7 +136,7 @@ public class DevToolsSessionManager {
         for (DevToolsSession session : sessions.values()) {
             if (session.isExpired(now) && !session.isClosed()) {
                 session.markClosed();
-                sessions.remove(session.sessionId());
+                sessions.remove(session.sessionId(), session);
                 expired.add(session);
             }
         }

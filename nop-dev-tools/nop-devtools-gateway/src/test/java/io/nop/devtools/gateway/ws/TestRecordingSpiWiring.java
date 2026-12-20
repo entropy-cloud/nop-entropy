@@ -38,7 +38,7 @@ class TestRecordingSpiWiring {
     void setUp() {
         spi = new FakeRecordingSpi();
         runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG, DevToolsPermissions.RECORD)),
                 60_000L, 10, 3_000L);
         runtime.setRecordingSpi(spi);
@@ -55,7 +55,7 @@ class TestRecordingSpiWiring {
     private void attachWithCapabilities() {
         handler.onMessage("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"rec-1\","
                 + "\"permissions\":[\"devtools:debug\",\"devtools:record\"],\"capabilities\":[\"recording.v1\"],"
-                + "\"user\":\"u1\"}}");
+                + "\"token\":\"u1\"}}");
     }
 
     @Test
@@ -122,7 +122,7 @@ class TestRecordingSpiWiring {
     @Test
     void leaseExpiryNotifiesSpi() throws Exception {
         DevToolsGatewayRuntime shortLease = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG, DevToolsPermissions.RECORD)),
                 1L, 10, 3_000L);
         FakeRecordingSpi leaseSpi = new FakeRecordingSpi();
@@ -131,7 +131,7 @@ class TestRecordingSpiWiring {
             MockWsSession conn = new MockWsSession();
             DevToolsGatewayHandler h = new DevToolsGatewayHandler(shortLease, conn);
             h.onMessage("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"lease-1\","
-                    + "\"permissions\":[\"devtools:debug\",\"devtools:record\"],\"user\":\"u1\"}}");
+                    + "\"permissions\":[\"devtools:debug\",\"devtools:record\"],\"token\":\"u1\"}}");
             boolean notified = false;
             for (int i = 0; i < 100 && !notified; i++) {
                 notified = leaseSpi.ended.stream().anyMatch(r -> r.startsWith("lease-1:lease-expired"));
@@ -157,14 +157,14 @@ class TestRecordingSpiWiring {
     @Test
     void recordingMethodsRequireRecordPermission() {
         runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u2"),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG)),
                 60_000L, 10, 3_000L);
         runtime.setRecordingSpi(spi);
         MockWsSession conn = new MockWsSession();
         DevToolsGatewayHandler h = new DevToolsGatewayHandler(runtime, conn);
         h.onMessage("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"p-1\","
-                + "\"permissions\":[\"devtools:debug\"],\"user\":\"u2\"}}");
+                + "\"permissions\":[\"devtools:debug\"],\"token\":\"u2\"}}");
         // 无 devtools:record：不协商能力
         @SuppressWarnings("unchecked")
         Map<String, Object> attachResult = (Map<String, Object>) conn.lastFrame().get("result");

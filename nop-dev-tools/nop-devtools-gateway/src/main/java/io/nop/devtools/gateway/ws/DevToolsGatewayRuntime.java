@@ -131,7 +131,13 @@ public class DevToolsGatewayRuntime {
         return leaseTtlMillis;
     }
 
-    /** attach 时从连接头提取用户上下文；extractor 缺失或提取失败返回 null（fail-closed）。 */
+    /**
+     * attach 时提取用户上下文（plan 2646 Phase 5 / T-4b）：输入只允许**显式声明的
+     * 身份凭据载体**——attach 消息体的 {@code token} 字段映射出的
+     * {@code Authorization: Bearer} 头（浏览器 WS 不能自定义握手头），或宿主端点
+     * 传入的真实握手头；不得传入消息体其余键。extractor 缺失或提取失败返回
+     * null（fail-closed）。
+     */
     public IUserContext extractUserContext(Map<String, Object> headers) {
         if (userContextExtractor == null)
             return null;
@@ -154,11 +160,24 @@ public class DevToolsGatewayRuntime {
     /** 创建会话并绑定用户上下文与连接（handler 专用；权限位集合已通过 DevToolsPermissions 校验）。 */
     public DevToolsSession createSession(String sessionId, java.util.Set<String> permissions,
                                          IUserContext userContext, io.nop.graphql.core.ws.IWebSocketSession wsSession) {
-        DevToolsSession session = sessionManager.attach(sessionId, permissions, wsSession);
+        return createSession(sessionId, permissions, ownerKey(userContext), userContext, wsSession);
+    }
+
+    /**
+     * 创建会话并绑定用户上下文与连接，带显式归属身份键（plan 2646 T-4a）：
+     * attach 归属校验失败抛 {@code ERR_DEVTOOLS_SESSION_EXISTS}，此时不写任何绑定表。
+     */
+    public DevToolsSession createSession(String sessionId, java.util.Set<String> permissions, String ownerKey,
+                                         IUserContext userContext, io.nop.graphql.core.ws.IWebSocketSession wsSession) {
+        DevToolsSession session = sessionManager.attach(sessionId, permissions, ownerKey, wsSession);
         if (userContext != null)
             boundContexts.put(sessionId, userContext);
         boundConnections.put(sessionId, wsSession);
         return session;
+    }
+
+    private static String ownerKey(IUserContext userContext) {
+        return userContext == null || userContext.getUserId() == null ? "" : userContext.getUserId();
     }
 
     public void dropSession(String sessionId) {

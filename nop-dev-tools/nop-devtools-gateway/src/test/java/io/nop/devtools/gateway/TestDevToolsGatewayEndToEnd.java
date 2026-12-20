@@ -29,7 +29,7 @@ class TestDevToolsGatewayEndToEnd {
     @SuppressWarnings("unchecked")
     void fullChainAttachToDetach() throws Exception {
         DevToolsGatewayRuntime runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG, DevToolsPermissions.INTERCEPT_WRITE)),
                 30_000L, 10, 1_000L);
         MockWsSession ws = new MockWsSession();
@@ -37,7 +37,7 @@ class TestDevToolsGatewayEndToEnd {
 
         // 1. attach
         handler.onMessage("{\"id\":\"1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"e2e\","
-                + "\"permissions\":[\"devtools:debug\",\"devtools:intercept-write\"],\"user\":\"u1\"}}");
+                + "\"permissions\":[\"devtools:debug\",\"devtools:intercept-write\"],\"token\":\"u1\"}}");
         assertEquals("e2e", ((Map<String, Object>) lastResult(ws)).get("sessionId"));
 
         // 2. heartbeat

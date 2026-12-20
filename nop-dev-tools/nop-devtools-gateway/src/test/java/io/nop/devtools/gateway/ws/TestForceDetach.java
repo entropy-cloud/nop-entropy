@@ -26,13 +26,13 @@ class TestForceDetach {
     @SuppressWarnings("unchecked")
     void expiredSessionGetsForceDetachPushOnNextInboundMessage() throws Exception {
         DevToolsGatewayRuntime runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG)),
                 1L, 10, 3_000L);
         MockWsSession sessionA = new MockWsSession();
         DevToolsGatewayHandler handlerA = new DevToolsGatewayHandler(runtime, sessionA);
         handlerA.onMessage("{\"id\":\"1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"fd-1\","
-                + "\"permissions\":[\"devtools:debug\"],\"user\":\"u1\"}}");
+                + "\"permissions\":[\"devtools:debug\"],\"token\":\"u1\"}}");
         assertEquals("fd-1", ((Map<String, Object>) sessionA.lastFrame().get("result")).get("sessionId"));
 
         Thread.sleep(5); // 租约过期
@@ -41,7 +41,7 @@ class TestForceDetach {
         MockWsSession sessionB = new MockWsSession();
         DevToolsGatewayHandler handlerB = new DevToolsGatewayHandler(runtime, sessionB);
         handlerB.onMessage("{\"id\":\"2\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"fd-2\","
-                + "\"permissions\":[\"devtools:debug\"],\"user\":\"u1\"}}");
+                + "\"permissions\":[\"devtools:debug\"],\"token\":\"u1\"}}");
 
         // A 连接收到 session.forceDetach 事件帧（定时器与惰性清扫都可能成为触发源，轮询等待）
         boolean pushed = false;

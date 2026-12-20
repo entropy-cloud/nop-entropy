@@ -8,6 +8,7 @@
 package io.nop.devtools.gateway.ws;
 
 import io.nop.api.core.auth.IUserContext;
+import io.nop.api.core.auth.IUserContextExtractor;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -17,6 +18,17 @@ import java.util.Set;
 
 /** 测试用户上下文桩（固定字段，仅 userId 有区分度）。 */
 public class TestUserContext implements IUserContext {
+    /**
+     * plan 2646 Phase 5（T-4b）后的 attach 身份契约：身份只来自 token 映射出的
+     * {@code Authorization: Bearer} 头。测试 extractor 按同一契约解析 userId。
+     */
+    public static final IUserContextExtractor TOKEN_EXTRACTOR = headers -> {
+        Object auth = headers.get("Authorization");
+        if (auth == null || String.valueOf(auth).length() <= "Bearer ".length())
+            return null; // 无凭据 → 无身份（fail-closed，对齐生产 extractor）
+        return new TestUserContext(String.valueOf(auth).substring("Bearer ".length()));
+    };
+
     private final String userId;
     private final Set<String> roles = new HashSet<>();
 

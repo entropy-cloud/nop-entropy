@@ -59,14 +59,14 @@ class TestCaptureAndBaselineMethods {
             initializer.initialize();
         SpanCorrelator correlator = new SpanCorrelator(8, 16);
         runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG)),
                 60_000L, 10, 3_000L, correlator,
                 new DevToolsVfsStore(tempDir.toFile()));
         connection = new MockWsSession();
         handler = new DevToolsGatewayHandler(runtime, connection);
         handler.onMessage("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"cap-1\","
-                + "\"permissions\":[\"devtools:debug\"],\"user\":\"u1\"}}");
+                + "\"permissions\":[\"devtools:debug\"],\"token\":\"u1\"}}");
     }
 
     @AfterEach
@@ -204,7 +204,7 @@ class TestCaptureAndBaselineMethods {
     @Test
     void methodsRequireDebugPermission() {
         DevToolsGatewayRuntime strict = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u2"),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(Set.of()),
                 60_000L, 10, 3_000L, new SpanCorrelator(8, 16),
                 new DevToolsVfsStore(tempDir.toFile()));
@@ -212,7 +212,7 @@ class TestCaptureAndBaselineMethods {
             MockWsSession conn = new MockWsSession();
             DevToolsGatewayHandler h = new DevToolsGatewayHandler(strict, conn);
             h.onMessage("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s\","
-                    + "\"user\":\"u2\"}}");
+                    + "\"token\":\"u2\"}}");
             @SuppressWarnings("unchecked")
             Map<String, Object> error = (Map<String, Object>) conn.lastFrame().get("error");
             assertEquals("nop.err.devtools.permission-denied", error.get("code"));
@@ -225,14 +225,14 @@ class TestCaptureAndBaselineMethods {
     @Test
     void storeDisabledFailsExplicitly() {
         DevToolsGatewayRuntime noStore = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG)),
                 60_000L, 10, 3_000L);
         try {
             MockWsSession conn = new MockWsSession();
             DevToolsGatewayHandler h = new DevToolsGatewayHandler(noStore, conn);
             h.onMessage("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s\","
-                    + "\"permissions\":[\"devtools:debug\"],\"user\":\"u1\"}}");
+                    + "\"permissions\":[\"devtools:debug\"],\"token\":\"u1\"}}");
             h.onMessage("{\"id\":\"g1\",\"method\":\"baseline.get\",\"params\":{\"key\":\"k\"}}");
             @SuppressWarnings("unchecked")
             Map<String, Object> error = (Map<String, Object>) conn.lastFrame().get("error");

@@ -125,22 +125,37 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
     }
 
     private void attach(String id, Map<String, Object> params) {
+        // plan 2646 Phase 5（T-4b）：attach 与其他带参方法一致按 sessionAttachParams
+        // schema 校验（additionalProperties:false）——伪造身份字段在此被拒；身份只取
+        // 显式声明的 token 字段映射出的 Authorization 头，不消费消息体其余键
+        RpcCodec.requireValid(params, RpcCodec.METHODS, "definitions/sessionAttachParams");
         String sessionId = RpcCodec.requireString(params, "sessionId");
         Set<String> permissions = DevToolsPermissions.parseDeclared(params.get("permissions"));
         if (permissions == null)
             permissions = Set.of(DevToolsPermissions.DEBUG);
-        IUserContext userContext = runtime.extractUserContext(params);
+        IUserContext userContext = runtime.extractUserContext(authHeaders(params.get("token")));
         // fail-closed：extractor/checker 缺失或无 devtools:debug 位 → 拒绝（"无鉴权不开放"）
         DevToolsPermissions.requirePermission(runtime.authChecker(), userContext, DevToolsPermissions.DEBUG);
         if (boundSession != null && !boundSession.isClosed())
             runtime.dropSession(boundSession.sessionId());
-        boundSession = runtime.createSession(sessionId, permissions, userContext, connection);
+        boundSession = runtime.createSession(sessionId, permissions, ownerKey(userContext), userContext, connection);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("sessionId", boundSession.sessionId());
         result.put("leaseTtlMillis", runtime.leaseTtlMillis());
         // plan 2598 Phase 2：能力协商——仅在装配录制 SPI 且具备 devtools:record 时回显 recording.v1
         result.put("capabilities", negotiatedCapabilities(sessionId, userContext));
         sendResult(id, result);
+    }
+
+    /** attach 身份凭据载体：单一白名单 {@code token} → {@code Authorization: Bearer}（对齐 DebugAuthenticator）。 */
+    private static Map<String, Object> authHeaders(Object token) {
+        if (!(token instanceof String str) || str.isEmpty())
+            return Map.of();
+        return Map.of("Authorization", "Bearer " + str);
+    }
+
+    private static String ownerKey(IUserContext userContext) {
+        return userContext == null || userContext.getUserId() == null ? "" : userContext.getUserId();
     }
 
     private void detach(String id) {

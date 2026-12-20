@@ -135,23 +135,23 @@ Exit Criteria:
 
 ### Phase 5 - devtools-gateway 会话劫持与身份伪造（T-4a/T-4b）
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-gateway/.../DevToolsSessionManager.java`、`DevToolsGatewayRuntime.java`、`Handler.java`
 
 - Item Types: `Fix | Proof`
 
-- [ ] T-4a 复现测试：用户 A attach sessionId X 后，用户 B 用同一 X attach——修复前 B 获得他人会话；修复后拒绝（启用既有 `ERR_DEVTOOLS_SESSION_EXISTS`，fail-closed）
-- [ ] T-4a 修复：重复 attach 同一 sessionId 显式失败（`ERR_DEVTOOLS_SESSION_EXISTS`）；同连接重 attach 豁免语义在此落死：仅当现存会话的原连接已 closed/detached 时允许原身份重连恢复，其余一律拒绝（Decision 记录于本 item 完成时的 plan 备注）
-- [ ] T-4b 复现测试：attach 消息体传入伪造身份字段——修复前被当作已认证身份；修复后身份只来自真实握手头（或经 schema 校验 + 显式声明的字段），伪造路径 fail-closed
-- [ ] T-4b 修复：attach 参数走 schema 校验（与其他带参方法一致）；`IUserContextExtractor` 输入来源修正为真实握手头；端点 javadoc 与实现一致
-- [ ] 补充：T-4a 拒绝路径所需的最小会话表清理接线有测试（仅限本修复必需部分）
+- [x] T-4a 复现测试：用户 A attach sessionId X 后，用户 B 用同一 X attach——修复前 B 获得他人会话；修复后拒绝（启用既有 `ERR_DEVTOOLS_SESSION_EXISTS`，fail-closed）（`TestAttachOwnershipAndIdentity.crossUserAttachSameSessionIdRejected`，红 job-mxv73wn0-55 exit 1 → 绿 job-mxv73wn0-60 exit 0）
+- [x] T-4a 修复：重复 attach 同一 sessionId 显式失败（`ERR_DEVTOOLS_SESSION_EXISTS`）；同连接重 attach 豁免语义在此落死（Decision 备注：`DevToolsSessionManager.attach` 经 `compute` 原子判定——空闲 id（无会话/已关闭）才创建；现存会话**原连接已 closed** 且请求者为**原身份**（ownerKey=userId 相同）才允许重连恢复；其余（跨身份、原连接存活）一律抛 `ERR_DEVTOOLS_SESSION_EXISTS`；同连接重 attach 同 id 实际走 handler 预 detach → 新建路径，豁免面仅覆盖「连接已死未清理」竞态窗口）
+- [x] T-4b 复现测试：attach 消息体传入伪造身份字段——修复前被当作已认证身份；修复后身份只来自显式声明的 `token` 字段映射出的 `Authorization: Bearer`（浏览器 WS 不能自定义握手头，对齐 DebugAuthenticator），伪造路径 fail-closed（`forgedIdentityFieldInBodyRejectedBySchema` / `identityComesOnlyFromTokenMappedAuthorizationHeader`，同上红/绿 jobs）
+- [x] T-4b 修复：attach 参数走 schema 校验（`sessionAttachParams` 增补 `permissions`/`token` 声明 + `RpcCodec.requireValid`，additionalProperties:false 拒绝伪造字段）；`IUserContextExtractor` 输入来源修正为 token 映射的 Authorization 头（不再透传消息体整包）；端点 javadoc 与实现一致（Spring 端点「握手头提取」表述已修正；Quarkus 端点无该声明；`DevToolsGatewayRuntime.extractUserContext` javadoc 同步）
+- [x] 补充：T-4a 拒绝路径所需的最小会话表清理接线有测试（sweep 改两参 `remove(id, session)` 防误删同 id 新会话；`expiredSessionEntryCleanedSoIdReusable` 钉住「过期摘除后 id 可复用」）
 
 Exit Criteria:
 
-- [ ] 两个复现测试修复前红、修复后绿
-- [ ] gateway check + focused tests（nop-ib）通过
-- [ ] owner doc（`docs-for-ai/` devtools-gateway 相关描述若声明「握手头提取」）与修正后实现一致，否则同步修正
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 两个复现测试修复前红、修复后绿（红 job-mxv73wn0-55 exit 1：6/8 失败含跨用户劫持放行、伪造字段放行、extractor 收到消息体整包；绿 job-mxv73wn0-60 exit 0：8/8 通过）
+- [x] gateway check + focused tests（nop-ib）通过（`test --class` 8 类全绿 job-mxv73wn0-59/60；`check --paths` job-mxv73wn0-65 ok:true/exit 0，覆盖 gateway+两宿主端点；既有 gateway 测试 5 文件随新 attach 契约迁移到 token 形态）
+- [x] owner doc（`docs-for-ai/` devtools-gateway 相关描述若声明「握手头提取」）与修正后实现一致，否则同步修正（grep 全 `docs-for-ai/` 无 devtools-gateway「握手头提取」声明 → `No owner-doc update required`）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 6 - recorder 导出路径约束与会话回收（T-4c/T-4d）
 

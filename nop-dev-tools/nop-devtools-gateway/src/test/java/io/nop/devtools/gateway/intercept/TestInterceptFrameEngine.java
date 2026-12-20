@@ -36,13 +36,13 @@ class TestInterceptFrameEngine {
     @BeforeEach
     void setUp() {
         runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG, DevToolsPermissions.INTERCEPT_WRITE)),
                 30_000L, 10, 30_000L);
         wsSession = new MockWsSession();
         handler = new DevToolsGatewayHandler(runtime, wsSession);
         handler.onMessage("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-1\","
-                + "\"permissions\":[\"devtools:debug\",\"devtools:intercept-write\"],\"user\":\"u1\"}}");
+                + "\"permissions\":[\"devtools:debug\",\"devtools:intercept-write\"],\"token\":\"u1\"}}");
         session = handler.boundSession();
     }
 
@@ -128,13 +128,13 @@ class TestInterceptFrameEngine {
     @Test
     void timeoutAutoContinuesWithDegradedEvent() {
         runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(Set.of(DevToolsPermissions.DEBUG, DevToolsPermissions.INTERCEPT_WRITE)),
                 30_000L, 10, 80L);
         wsSession = new MockWsSession();
         handler = new DevToolsGatewayHandler(runtime, wsSession);
         handler.onMessage("{\"id\":\"a2\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-2\","
-                + "\"permissions\":[\"devtools:debug\",\"devtools:intercept-write\"],\"user\":\"u1\"}}");
+                + "\"permissions\":[\"devtools:debug\",\"devtools:intercept-write\"],\"token\":\"u1\"}}");
         session = handler.boundSession();
         runtime.interceptRegistry().register("user/query", Map.of());
 
@@ -178,12 +178,12 @@ class TestInterceptFrameEngine {
     @Test
     void modifyRequiresInterceptWritePermission() throws Exception {
         runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"), new AllowChecker(Set.of(DevToolsPermissions.DEBUG)),
+                TestUserContext.TOKEN_EXTRACTOR, new AllowChecker(Set.of(DevToolsPermissions.DEBUG)),
                 30_000L, 10, 30_000L);
         wsSession = new MockWsSession();
         handler = new DevToolsGatewayHandler(runtime, wsSession);
         handler.onMessage("{\"id\":\"a3\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-3\","
-                + "\"permissions\":[\"devtools:debug\"],\"user\":\"u1\"}}");
+                + "\"permissions\":[\"devtools:debug\"],\"token\":\"u1\"}}");
         session = handler.boundSession();
         runtime.interceptRegistry().register("user/query", Map.of());
         // 后台线程触发边界（会阻塞等待 resolve），主线程 resolve 无权限 → 拒绝 → 帧引擎超时前未 complete

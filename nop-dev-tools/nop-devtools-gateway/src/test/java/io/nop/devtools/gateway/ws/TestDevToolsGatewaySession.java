@@ -38,7 +38,7 @@ class TestDevToolsGatewaySession {
 
     private void reset(long leaseTtl, int logCapacity, Set<String> allowed) {
         runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext(String.valueOf(headers.get("user"))),
+                TestUserContext.TOKEN_EXTRACTOR,
                 new AllowChecker(allowed), leaseTtl, logCapacity, 3_000L);
         wsSession = new MockWsSession();
         handler = new DevToolsGatewayHandler(runtime, wsSession);
@@ -60,7 +60,7 @@ class TestDevToolsGatewaySession {
     private Map<String, Object> attach(String sessionId, String... permissions) {
         String perms = String.join(",", "\"" + String.join("\",\"", permissions) + "\"");
         return send("{\"id\":\"a1\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"" + sessionId
-                + "\",\"permissions\":[" + perms + "],\"user\":\"u1\"}}");
+                + "\",\"permissions\":[" + perms + "],\"token\":\"u1\"}}");
     }
 
     @Test
@@ -76,17 +76,17 @@ class TestDevToolsGatewaySession {
         // checker 白名单无 devtools:debug → 权限拒绝
         reset(30_000L, 10, Set.of());
         Map<String, Object> response = send(
-                "{\"id\":\"a2\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-2\",\"user\":\"u1\"}}");
+                "{\"id\":\"a2\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-2\",\"token\":\"u1\"}}");
         assertEquals("nop.err.devtools.permission-denied", errorField(response, "code"));
     }
 
     @Test
     void attachWithoutCheckerFailClosed() {
         runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"), null, 30_000L, 10, 3_000L);
+                TestUserContext.TOKEN_EXTRACTOR, null, 30_000L, 10, 3_000L);
         handler = new DevToolsGatewayHandler(runtime, wsSession);
         Map<String, Object> response = send(
-                "{\"id\":\"a3\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-3\",\"user\":\"u1\"}}");
+                "{\"id\":\"a3\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-3\",\"token\":\"u1\"}}");
         assertEquals("nop.err.devtools.no-auth", errorField(response, "code"));
     }
 
@@ -96,7 +96,7 @@ class TestDevToolsGatewaySession {
                 headers -> null, new AllowChecker(Set.of(DEBUG)), 30_000L, 10, 3_000L);
         handler = new DevToolsGatewayHandler(runtime, wsSession);
         Map<String, Object> response = send(
-                "{\"id\":\"a4\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-4\",\"user\":\"ghost\"}}");
+                "{\"id\":\"a4\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-4\",\"token\":\"ghost\"}}");
         assertEquals("nop.err.devtools.no-auth", errorField(response, "code"));
     }
 
@@ -116,7 +116,7 @@ class TestDevToolsGatewaySession {
     @Test
     void leaseExpirySweepsSession() throws Exception {
         runtime = new DevToolsGatewayRuntime(
-                headers -> new TestUserContext("u1"), new AllowChecker(Set.of(DEBUG)),
+                TestUserContext.TOKEN_EXTRACTOR, new AllowChecker(Set.of(DEBUG)),
                 1L, 10, 3_000L);
         handler = new DevToolsGatewayHandler(runtime, wsSession);
         attach("s-6", DEBUG);
