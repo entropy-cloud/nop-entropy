@@ -5,6 +5,7 @@ package io.nop.observability.trace;
 
 import io.nop.api.core.config.AppConfig;
 import io.nop.api.core.util.SourceLocation;
+import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
@@ -84,14 +85,15 @@ public class SpanSummaryBuffer implements SpanExporter {
             String[] errorCode = new String[1];
             String[] moduleId = new String[1];
             String[] bizMethod = new String[1];
-            span.getAttributes().forEach((key, value) -> {
+            var attributes = span.getAttributes();
+            attributes.forEach((key, value) -> {
                 String k = key.getKey();
                 if ("errorCode".equals(k))
-                    errorCode[0] = String.valueOf(value);
+                    errorCode[0] = attributes.get(AttributeKey.stringKey(k));
                 else if ("moduleId".equals(k))
-                    moduleId[0] = String.valueOf(value);
+                    moduleId[0] = attributes.get(AttributeKey.stringKey(k));
                 else if ("bizMethod".equals(k))
-                    bizMethod[0] = String.valueOf(value);
+                    bizMethod[0] = attributes.get(AttributeKey.stringKey(k));
             });
             record(new SpanSummary(span.getName(), durationMs,
                     span.getStatus().getStatusCode() == io.opentelemetry.api.trace.StatusCode.ERROR,

@@ -23,6 +23,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -181,5 +183,84 @@ public class TestOtelTraceFacade {
             assertEquals(NoopTraceFacade.peekTraceId(), facade.currentTraceId());
         }
         assertNull(facade.currentTraceId());
+    }
+
+    /**
+     * 失败隔离（plan 2651 Phase 1，F-02）：OTLP exporter 阻塞（collector 不可达）时
+     * 业务 span end 必须在宽上限（2s）内返回——BatchSpanProcessor 异步化后 end 不在
+     * 业务线程同步 export。修复前 SimpleSpanProcessor 在调用线程同步 export，阻塞
+     * 直到 exporter 放行 → 红。
+     */
+    @Test
+    public void testBlockingExporterDoesNotBlockBusinessSpanEnd() throws Exception {
+        BlockingExporter exporter = new BlockingExporter();
+        OtelTraceFacade facade = newFacade(exporter);
+        try {
+            long begin = System.nanoTime();
+            try (TraceScope scope = facade.startSpan("blocked-op")) {
+                // 业务线程仅结束 span，不等待远端导出
+            }
+            long elapsedMs = (System.nanoTime() - begin) / 1_000_000;
+            assertTrue(elapsedMs < 2000, "span end 被导出阻塞 " + elapsedMs + "ms（超出宽上限）");
+            // 异步批处理最终到达 exporter（关闭门面触发 flush/shutdown）
+            facade.close();
+            assertTrue(exporter.exportStarted.await(10, TimeUnit.SECONDS), "导出批次未到达 exporter");
+        } finally {
+            exporter.block.countDown();
+        }
+    }
+
+    /**
+     * destroy 语义（plan 2651 Phase 1，F-02）：自建 SDK 的门面 close() 时 shutdown
+     * provider/exporter（Exporter.shutdown 被调用），不泄漏 gRPC/批处理线程。
+     */
+    @Test
+    public void testCloseShutsDownOwnedProviderAndExporter() throws Exception {
+        BlockingExporter exporter = new BlockingExporter();
+        OtelTraceFacade facade = newFacade(exporter);
+        try (TraceScope ignored = facade.startSpan("close-op")) {
+            // 产生一个待导出 span
+        }
+        // 提前放行，让 shutdown flush 顺利完成
+        exporter.block.countDown();
+        facade.close();
+        assertTrue(exporter.exportStarted.await(10, TimeUnit.SECONDS), "导出批次未到达 exporter");
+        assertTrue(exporter.shutdownCalled.await(10, TimeUnit.SECONDS), "close 后 exporter 未 shutdown");
+    }
+
+    /** 自建 SDK 路径（含测试注入 exporter）：close() 必须 shutdown provider/exporter。 */
+    private static OtelTraceFacade newFacade(SpanExporter otlpExporter) {
+        OtelTraceFacade facade = new OtelTraceFacade();
+        facade.buildSdkForTesting(otlpExporter);
+        return facade;
+    }
+
+    /** 测试假 exporter：export 阻塞在 latch 上，记录 shutdown 调用。 */
+    static final class BlockingExporter implements SpanExporter {
+        final CountDownLatch exportStarted = new CountDownLatch(1);
+        final CountDownLatch block = new CountDownLatch(1);
+        final CountDownLatch shutdownCalled = new CountDownLatch(1);
+
+        @Override
+        public CompletableResultCode export(Collection<SpanData> batch) {
+            exportStarted.countDown();
+            try {
+                block.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return CompletableResultCode.ofSuccess();
+        }
+
+        @Override
+        public CompletableResultCode flush() {
+            return CompletableResultCode.ofSuccess();
+        }
+
+        @Override
+        public CompletableResultCode shutdown() {
+            shutdownCalled.countDown();
+            return CompletableResultCode.ofSuccess();
+        }
     }
 }

@@ -29,7 +29,7 @@ public final class TraceFacadeProvider {
      *
      * @param facade 新的facade；传null表示注销当前实现并回到no-op默认
      */
-    public static void registerInstance(TraceFacade facade) {
+    public static synchronized void registerInstance(TraceFacade facade) {
         if (_instance != NoopTraceFacade.INSTANCE && facade != null)
             throw new NopException(ERR_TRACE_FACADE_ALREADY_INITIALIZED);
         _instance = facade != null ? facade : NoopTraceFacade.INSTANCE;

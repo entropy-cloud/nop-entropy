@@ -28,10 +28,13 @@ import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator;
 import io.opentelemetry.exporter.otlp.trace.OtlpGrpcSpanExporter;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.export.BatchSpanProcessor;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 import io.opentelemetry.sdk.trace.samplers.Sampler;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,12 +71,16 @@ public final class OtelTraceFacade implements TraceFacade {
     static final String SAMPLER_PARENT_RATIO = "parentbased_traceidratio";
     static final String CFG_OTLP_ENABLED = "nop.trace.otlp.enabled";
     static final String CFG_OTLP_ENDPOINT = "nop.trace.otlp.endpoint";
+    static final String CFG_OTLP_EXPORT_TIMEOUT = "nop.trace.otlp.export-timeout";
     static final String DEFAULT_OTLP_ENDPOINT = "http://localhost:4317";
+    static final long DEFAULT_OTLP_EXPORT_TIMEOUT_MS = 2000;
     static final int MAX_PROPAGATION_HEADERS_BYTES = 4 * 1024;
 
     private final AtomicReference<OpenTelemetry> otelRef = new AtomicReference<>();
     // OTel 完全不可用时的退化实现（与全局 no-op 默认同实例）
     private volatile boolean degradedToNoop;
+    // 仅自建 SDK 路径持有的 provider：close() 时 shutdown（复用全局 OTel 时不拥有，不 shutdown）
+    private volatile SdkTracerProvider ownedProvider;
 
     OtelTraceFacade() {
     }
@@ -132,24 +139,63 @@ public final class OtelTraceFacade implements TraceFacade {
             // GlobalOpenTelemetry 自动装配失败等：走自建路径
         }
 
-        // 2) 自建最小 SDK（采样可配，无 exporter——exporter 归 WI15）
+        // 2) 自建最小 SDK（采样可配；OTLP exporter 开关化配置，异步批处理导出）
         try {
-            var providerBuilder = SdkTracerProvider.builder()
-                    .setSampler(buildSampler())
-                    .addSpanProcessor(SimpleSpanProcessor.create(SpanSummaryBuffer.instance()));
-            // observability WI15（Plan 2631）：OTLP exporter 开关化配置（部署面）
-            if (AppConfig.varRef(s_loc, CFG_OTLP_ENABLED, Boolean.class, false).get()) {
-                String endpoint = AppConfig.var(CFG_OTLP_ENDPOINT, DEFAULT_OTLP_ENDPOINT);
-                providerBuilder.addSpanProcessor(SimpleSpanProcessor.create(
-                        OtlpGrpcSpanExporter.builder().setEndpoint(endpoint).build()));
-            }
-            SdkTracerProvider provider = providerBuilder.build();
-            return OpenTelemetrySdk.builder()
-                    .setTracerProvider(provider)
-                    .build();
+            return buildSdkForTesting(otlpExporter());
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    private SpanExporter otlpExporter() {
+        // observability WI15（Plan 2631）：OTLP exporter 开关化配置（部署面）
+        if (!AppConfig.varRef(s_loc, CFG_OTLP_ENABLED, Boolean.class, false).get())
+            return null;
+        String endpoint = AppConfig.var(CFG_OTLP_ENDPOINT, DEFAULT_OTLP_ENDPOINT);
+        long timeoutMs = AppConfig.varRef(s_loc, CFG_OTLP_EXPORT_TIMEOUT, Long.class,
+                DEFAULT_OTLP_EXPORT_TIMEOUT_MS).get();
+        return OtlpGrpcSpanExporter.builder()
+                .setEndpoint(endpoint)
+                .setTimeout(Duration.ofMillis(timeoutMs))
+                .build();
+    }
+
+    /**
+     * 释放自建 SDK 资源（SdkTracerProvider shutdown，仅自建实例）。
+     * 容器 destroy（{@code OtelTraceFacadeRegistrar}）与高级装配场景调用；
+     * 复用运行时全局 OTel 时本门面不拥有 provider，close 为空操作。
+     */
+    public void close() {
+        SdkTracerProvider provider = ownedProvider;
+        ownedProvider = null;
+        if (provider != null)
+            provider.shutdown();
+    }
+
+    /**
+     * 测试注入接缝（plan 2651 Phase 1）：以给定 OTLP exporter 构建自建 SDK
+     * 并接线到本 facade（生产路径 exporter 由 {@link #otlpExporter()} 按配置构造）。
+     *
+     * <p>失败隔离契约（F-02）：OTLP 导出经 {@link BatchSpanProcessor} 异步批处理，
+     * span end 不在业务线程同步 export；exporter 阻塞/不可达不影响业务线程。
+     */
+    OpenTelemetrySdk buildSdkForTesting(SpanExporter otlpExporter) {
+        var providerBuilder = SdkTracerProvider.builder()
+                .setSampler(buildSampler())
+                .addSpanProcessor(SimpleSpanProcessor.create(SpanSummaryBuffer.instance()));
+        if (otlpExporter != null) {
+            providerBuilder.addSpanProcessor(BatchSpanProcessor.builder(otlpExporter)
+                    .setExporterTimeout(Duration.ofMillis(AppConfig.varRef(s_loc,
+                            CFG_OTLP_EXPORT_TIMEOUT, Long.class, DEFAULT_OTLP_EXPORT_TIMEOUT_MS).get()))
+                    .build());
+        }
+        SdkTracerProvider provider = providerBuilder.build();
+        ownedProvider = provider;
+        OpenTelemetrySdk sdk = OpenTelemetrySdk.builder()
+                .setTracerProvider(provider)
+                .build();
+        otelRef.set(sdk);
+        return sdk;
     }
 
     static boolean isRecording(OpenTelemetry otel) {
@@ -321,23 +367,26 @@ public final class OtelTraceFacade implements TraceFacade {
             if (!k.isEmpty())
                 whitelist.put(k, Boolean.TRUE);
         }
+        // 契约裁定（plan 2651）：空白名单 = 不允许任何键出站 → 不注入 baggage（保留 traceparent）
         if (whitelist.isEmpty())
-            return current;
+            return Baggage.empty().storeInContext(current);
         Map<String, String> filtered = new LinkedHashMap<>();
         baggage.forEach((key, entry) -> {
             if (!whitelist.containsKey(key))
                 return;
             filtered.put(key, entry.getValue());
         });
+        // 契约裁定（plan 2651）：合规集为空 → 不注入 baggage
         if (filtered.isEmpty())
-            return current;
+            return Baggage.empty().storeInContext(current);
         // 上限约束最终序列化总长（同键去重后）：超限整段丢弃，保留 traceparent
         int total = 0;
         for (Map.Entry<String, String> entry : filtered.entrySet()) {
             total += entry.getKey().length() + entry.getValue().length() + 3; // '=' 与 '; ' 分隔
         }
+        // 契约裁定（plan 2651）：超限整段丢弃 baggage、保留 traceparent
         if (total > MAX_PROPAGATION_HEADERS_BYTES)
-            return current;
+            return Baggage.empty().storeInContext(current);
         BaggageBuilder builder = Baggage.builder();
         filtered.forEach(builder::put);
         return builder.build().storeInContext(current);

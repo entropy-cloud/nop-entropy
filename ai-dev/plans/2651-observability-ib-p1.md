@@ -35,16 +35,18 @@ Targets: `nop-observability`（OtelTraceFacade、OtelTraceFacadeRegistrar）
 
 - Item Types: `Fix | Proof`
 
-- [ ] **契约裁定先落死**（空白名单/过滤后空/超限三分支各自语义：拒绝注入或仅注入合规键）再写绿侧断言；红测试经公开入口构造（AppConfig 设置 + `Baggage.builder()...storeInContext(Context.root())`；`filterBaggage` 为 private 不直测）——修复前全量注入断言失败
-- [ ] 修复三兜底分支；baggage 契约测试钉死
-- [ ] SimpleSpanProcessor → BatchSpanProcessor（或等效异步化，exporter 当前 facade 内硬编码、需补测试注入接缝）+ destroy 时 provider/exporter shutdown；失败隔离测试：fake exporter 用 latch 阻塞 + 业务 span end 在宽上限（~2s，非毫秒级，避免 flaky）内返回
+- [x] **契约裁定先落死**（空白名单/过滤后空/超限三分支各自语义：拒绝注入或仅注入合规键）再写绿侧断言；红测试经公开入口构造（AppConfig 设置 + `Baggage.builder()...storeInContext(Context.root())`；`filterBaggage` 为 private 不直测）——修复前全量注入断言失败
+  - **裁定（2026-12-20，三分支统一为「仅注入合规键」）**：①空白名单（`nop.trace.baggage.allowed-keys` 为空）= 不允许任何键出站 → 不注入 baggage 头（保留 traceparent）；②过滤后为空（baggage 不含白名单键）= 合规集为空 → 不注入 baggage 头；③合计超 4KiB = 整段丢弃 baggage、保留 traceparent。三者均实现为 `Baggage.empty().storeInContext(current)`，即「拒绝注入非合规 baggage」，与 javadoc/`TraceFacade.injectToHeaders` 契约（超限保留 traceparent 丢弃 baggage）一致
+- [x] 修复三兜底分支；baggage 契约测试钉死
+- [x] SimpleSpanProcessor → BatchSpanProcessor（或等效异步化，exporter 当前 facade 内硬编码、需补测试注入接缝）+ destroy 时 provider/exporter shutdown；失败隔离测试：fake exporter 用 latch 阻塞 + 业务 span end 在宽上限（~2s，非毫秒级，避免 flaky）内返回
+  - 实现注记：OTLP 经 `BatchSpanProcessor`（exporter timeout `nop.trace.otlp.export-timeout` 缺省 2000ms，`OtlpGrpcSpanExporter.setTimeout` 同步收紧）；`SpanSummaryBuffer` 保留 SimpleSpanProcessor（本地内存缓冲非阻塞，避免 dev-trace 摘要被批处理延迟拖慢）；测试接缝 = 包私有 `OtelTraceFacade.buildSdkForTesting(exporter)`（自建 provider 记入 `ownedProvider`，`close()` shutdown）；`OtelTraceFacadeRegistrar.destroy()` 追加 `facade.close()`
 
 Exit Criteria:
 
-- [ ] 红→绿证据；baggage/导出 focused tests 绿
-- [ ] 业务线程不受导出阻塞有测试证明
-- [ ] owner doc（observability 文档 baggage/OTLP 描述）核对同步
-- [ ] daily log 条目已更新
+- [x] 红→绿证据；baggage/导出 focused tests 绿（红 job-mxv73wn0-349/351 → 绿 357/361）
+- [x] 业务线程不受导出阻塞有测试证明（`TestOtelTraceFacade#testBlockingExporterDoesNotBlockBusinessSpanEnd`，latch 阻塞 exporter 下 span end < 2s）
+- [x] owner doc（observability 文档 baggage/OTLP 描述）核对同步（裁定：`docs-for-ai/02-core-guides/observability-defaults.md` 只描述 quarkus-opentelemetry 默认值，不含 facade baggage/OTLP/Provider 描述，无需同步；`ai-dev/design/nop-api-core/trace-observability-design.md` §99 白名单语义、§139 BatchProcessor 导出与修复后行为一致——实现原本落后于设计，文档无需改动）
+- [x] daily log 条目已更新
 
 ### Phase 2 - SpanSummaryBuffer 与 Provider 家族
 
@@ -53,18 +55,22 @@ Targets: `nop-observability`（SpanSummaryBuffer）、`nop-api-core`（TraceIdIn
 
 - Item Types: `Fix | Proof`
 
-- [ ] 红测试：摘要属性当前带 `ValueString{}` 前缀——修复后取裸值；补该类首个单测
-- [ ] 修复属性取值（首选 `get(AttributeKey.stringKey(...))` 直接取 String，无需手动解包；测试用 TestSpanData + Attributes.builder）
-- [ ] 红测试：TraceIdIndexProvider 当前裸 IllegalStateException + 并发 register 丢失——修复后 NopException+ErrorCode、原子注册
-- [ ] 修复并核对三个 Provider 同族统一；原子化保留 `registerInstance(null)` 重置语义
-- [ ] `nop-api-core` 契约变更回归面 = 全部实现（Noop/Otel/StubFacade + Provider 实现）逐一确认
-- [ ] owner-doc 裁定：grep `docs-for-ai` observability 文档 Provider/baggage/OTLP 描述并同步，结论记录（不做一刀切 No owner-doc）
+- [x] 红测试：摘要属性当前带 `ValueString{}` 前缀——修复后取裸值；补该类首个单测
+- [x] 修复属性取值（首选 `get(AttributeKey.stringKey(...))` 直接取 String，无需手动解包；测试用 TestSpanData + Attributes.builder）
+  - **裁定（F-04 不可复现，防御性加固）**：OTel 1.58.0/1.63.0 实测 `Attributes.forEach` 的 value 实现即 `java.lang.String`（toString 无 `ValueString{}` 包装），审查前提在当前版本矩阵不成立——红不可复现。仍按审查修订改为 `get(AttributeKey.stringKey(...))`（跨版本鲁棒：若未来版本 value 包装为 Value 则裸取不再失真），`TestSpanSummaryBuffer` 首个单测钉死裸值契约
+- [x] 红测试：TraceIdIndexProvider 当前裸 IllegalStateException + 并发 register 丢失——修复后 NopException+ErrorCode、原子注册
+  - 红注记：`ERR_TRACE_ID_INDEX_ALREADY_INITIALIZED` 常量属修复面（先落常量使测试可编译），红证据 = assertThrows(NopException) 收到裸 IllegalStateException（job-mxv73wn0-352）
+- [x] 修复并核对三个 Provider 同族统一；原子化保留 `registerInstance(null)` 重置语义
+  - TraceIdIndexProvider/ErrorStatsRegistryProvider/TraceFacadeProvider 三者 `registerInstance` 统一 `synchronized`（check-then-set 原子）；null 重置语义与既有两段式用法不变
+- [x] `nop-api-core` 契约变更回归面 = 全部实现（Noop/Otel/StubFacade + Provider 实现）逐一确认
+  - 逐一确认结论：`TraceFacade` 实现全集 = {NoopTraceFacade（api-core，未触碰）、OtelTraceFacade（observability，本次修改，模块回归 32/0 绿）}；**StubFacade 不存在**（grep 全仓无该类，plan 表述与 live 不符，以 live 为准）；`TraceFacadeProvider`/`ErrorStatsRegistryProvider`/`TraceIdIndexProvider` 仅签名级 synchronized（无行为变化），api-core 模块回归 228/0 绿
+- [x] owner-doc 裁定：grep `docs-for-ai` observability 文档 Provider/baggage/OTLP 描述并同步，结论记录（不做一刀切 No owner-doc）
 
 Exit Criteria:
 
-- [ ] 红→绿证据；focused tests 绿
-- [ ] Provider 家族原子性测试通过
-- [ ] daily log 条目已更新
+- [x] 红→绿证据；focused tests 绿（Provider 面：红 job-mxv73wn0-352 → 绿 job-mxv73wn0-360；SummaryBuffer 面：红不可复现（job-mxv73wn0-350 run=2 failed=0，F-04 裁定见上），guard 测试 job-mxv73wn0-358 绿）
+- [x] Provider 家族原子性测试通过（`TestTraceIdIndexProvider#testConcurrentRegisterExactlyOneWinner`，4 线程 × 200 轮）
+- [x] daily log 条目已更新
 
 ### Phase 3 - nop-ib 假绿残留复核（SurefireBridge / delegateToMaven）
 

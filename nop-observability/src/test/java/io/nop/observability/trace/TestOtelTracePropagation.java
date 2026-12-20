@@ -3,6 +3,7 @@
  */
 package io.nop.observability.trace;
 
+import io.nop.api.core.config.AppConfig;
 import io.nop.api.core.trace.NoopTraceFacade;
 import io.nop.api.core.trace.TraceScope;
 import io.opentelemetry.api.baggage.Baggage;
@@ -187,6 +188,75 @@ public class TestOtelTracePropagation {
             List<String> bh = headers.get("baggage");
             assertTrue(bh == null
                     || String.join(",", bh).length() <= OtelTraceFacade.MAX_PROPAGATION_HEADERS_BYTES);
+            assertEquals(55, String.join(",", headers.get("traceparent")).length());
+        }
+    }
+
+    /**
+     * 契约裁定（plan 2651 Phase 1）：纯外来键（白名单外）baggage → 出站不注入任何
+     * baggage 头（仅保留 traceparent）。修复前兜底分支 return current 全量注入 → 红。
+     */
+    @Test
+    public void testForeignKeysOnlyNoBaggageInjected() {
+        OtelTraceFacade facade = newFacade(new InMemoryExporter());
+        try (TraceScope scope = facade.startSpan("op")) {
+            Baggage baggage = Baggage.builder()
+                    .put("foreignSecret", "leak")
+                    .put("sessionToken", "abc")
+                    .build();
+            Map<String, List<String>> headers = new HashMap<>();
+            try (Scope baggageScope = baggage.storeInContext(Context.current()).makeCurrent()) {
+                facade.injectToHeaders(headers);
+            }
+            assertNotNull(headers.get("traceparent"));
+            assertNull(headers.get("baggage"), "白名单外 baggage 不得注入出站头");
+        }
+    }
+
+    /**
+     * 契约裁定（plan 2651 Phase 1）：白名单配置为空 = 不允许任何键出站 → 不注入
+     * baggage 头（非「空白名单放行全部」）。修复前 return current 全量注入 → 红。
+     */
+    @Test
+    public void testEmptyAllowedKeysNoBaggageInjected() {
+        OtelTraceFacade facade = newFacade(new InMemoryExporter());
+        AppConfig.getConfigProvider().assignConfigValue(OtelTraceFacade.CFG_BAGGAGE_ALLOWED_KEYS, "");
+        try {
+            try (TraceScope scope = facade.startSpan("op")) {
+                Baggage baggage = Baggage.builder()
+                        .put("tenantId", "t1")
+                        .put("userId", "u1")
+                        .build();
+                Map<String, List<String>> headers = new HashMap<>();
+                try (Scope baggageScope = baggage.storeInContext(Context.current()).makeCurrent()) {
+                    facade.injectToHeaders(headers);
+                }
+                assertNotNull(headers.get("traceparent"));
+                assertNull(headers.get("baggage"), "空白名单 = 拒绝注入全部 baggage");
+            }
+        } finally {
+            AppConfig.getConfigProvider().assignConfigValue(OtelTraceFacade.CFG_BAGGAGE_ALLOWED_KEYS, null);
+        }
+    }
+
+    /**
+     * 契约裁定（plan 2651 Phase 1）：白名单内键合计超 4KiB 上限 → 整段丢弃 baggage、
+     * 保留 traceparent（非「超限原样保留」）。修复前 return current 全量注入 → 红。
+     */
+    @Test
+    public void testOverCapDropsBaggageKeepsTraceparent() {
+        OtelTraceFacade facade = newFacade(new InMemoryExporter());
+        try (TraceScope scope = facade.startSpan("op")) {
+            Baggage baggage = Baggage.builder()
+                    .put("tenantId", "t".repeat(3000))
+                    .put("userId", "u".repeat(3000))
+                    .build();
+            Map<String, List<String>> headers = new HashMap<>();
+            try (Scope baggageScope = baggage.storeInContext(Context.current()).makeCurrent()) {
+                facade.injectToHeaders(headers);
+            }
+            assertNotNull(headers.get("traceparent"));
+            assertNull(headers.get("baggage"), "超限 baggage 必须整段丢弃");
             assertEquals(55, String.join(",", headers.get("traceparent")).length());
         }
     }

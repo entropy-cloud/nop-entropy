@@ -27,7 +27,7 @@ public final class ErrorStatsRegistryProvider {
      * 注册自定义 registry。重复注册非 null 抛
      * {@code ERR_ERROR_STATS_REGISTRY_ALREADY_INITIALIZED}；传 null 回到缺省内存实现。
      */
-    public static void registerInstance(IErrorStatsRegistry registry) {
+    public static synchronized void registerInstance(IErrorStatsRegistry registry) {
         if (instance != null && !(instance instanceof InMemoryErrorStatsRegistry)
                 && registry != null)
             throw new NopException(ERR_ERROR_STATS_REGISTRY_ALREADY_INITIALIZED);

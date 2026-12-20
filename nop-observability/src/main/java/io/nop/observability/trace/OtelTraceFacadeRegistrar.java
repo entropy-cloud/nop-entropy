@@ -28,9 +28,11 @@ public class OtelTraceFacadeRegistrar {
 
     /**
      * 容器销毁时回到 no-op 默认，保证销毁顺序上的读取安全。
+     * 自建 SDK 的 provider/exporter 一并 shutdown，不泄漏 gRPC/批处理线程（plan 2651 F-02）。
      */
     public void destroy() {
         TraceFacadeProvider.registerInstance(null);
+        facade.close();
     }
 
     /**
