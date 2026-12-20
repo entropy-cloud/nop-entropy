@@ -56,22 +56,22 @@
 
 ### Phase 1 - nop-git 策略根解析（B-1）
 
-Status: planned
+Status: completed
 Targets: `nop-tools/nop-git/nop-git-core/src/main/java/io/nop/git/core/JGitRepositoryService.java`、`nop-git-cli`、`nop-git-ioc`（调用面核对）
 
 - Item Types: `Fix | Proof`
 
-- [ ] 写复现测试：在临时仓库根放置 `.nop-git/policy.yaml`（deny 规则），从**子目录**调用 open/CLI 路径执行被 deny 的操作——修复前断言失败（当前绕过）
-- [ ] 修复策略根解析：`open()/init()` 及 CLI/IoC 入口改为按 JGit 已解析的仓库工作树根（或向上查 `.git`）加载策略，语义为「策略永远来自仓库根」
-- [ ] 保持既有行为：仓库根调用、`policyPath` 显式配置（plan 2582 契约）、user-home 层叠顺序不变
+- [x] 写复现测试：在临时仓库根放置 `.nop-git/policy.yaml`（deny 规则），从**子目录**调用 open/CLI 路径执行被 deny 的操作——修复前断言失败（当前绕过）
+- [x] 修复策略根解析：`open()/init()` 及 CLI/IoC 入口改为按 JGit 已解析的仓库工作树根（或向上查 `.git`）加载策略，语义为「策略永远来自仓库根」
+- [x] 保持既有行为：仓库根调用、`policyPath` 显式配置（plan 2582 契约）、user-home 层叠顺序不变
 
 Exit Criteria:
 
-- [ ] Phase 1 的复现测试在修复前失败（红证据记录于 daily log），修复后通过
-- [ ] 新增测试：子目录打开 → 策略生效（deny 拦截 + 审计记录）；仓库根打开行为回归不变；`policyPath` 显式配置仍被尊重
-- [ ] `nop-tools/nop-git` 全模块 check（nop-ib）通过
-- [ ] No owner-doc update required（策略解析语义与 `docs-for-ai/03-modules/nop-git.md` 既有描述一致，若不一致则同步修正）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] Phase 1 的复现测试在修复前失败（红证据记录于 daily log），修复后通过
+- [x] 新增测试：子目录打开 → 策略生效（deny 拦截 + 审计记录）；仓库根打开行为回归不变；`policyPath` 显式配置仍被尊重
+- [x] `nop-tools/nop-git` 全模块 check（nop-ib）通过
+- [x] No owner-doc update required（策略解析语义与 `docs-for-ai/03-modules/nop-git.md` 既有描述一致，若不一致则同步修正）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 2 - 追踪 scope 同线程关闭（T-1，3 处）
 

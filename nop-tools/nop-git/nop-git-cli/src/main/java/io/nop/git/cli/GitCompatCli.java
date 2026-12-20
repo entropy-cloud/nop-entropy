@@ -157,7 +157,8 @@ public final class GitCompatCli {
         // facade call; the facade re-checks with the same engine instance
         io.nop.git.policy.IGitPolicyEngine engine =
                 io.nop.git.policy.DefaultGitPolicyEngine.load(
-                        java.nio.file.Path.of(io.nop.git.policy.GitRequests.canonicalPath(workDir)),
+                        io.nop.git.core.JGitRepositoryService
+                                .resolvePolicyRoot(workDir).toPath(),
                         err);
         CliContext context = new CliContext(out, err, workDir, engine);
 

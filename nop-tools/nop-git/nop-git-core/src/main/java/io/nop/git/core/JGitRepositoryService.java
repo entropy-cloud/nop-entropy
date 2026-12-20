@@ -92,7 +92,7 @@ public final class JGitRepositoryService implements IGitRepositoryService {
 
     public static JGitRepositoryService open(File workDir) {
         return open(workDir, io.nop.git.policy.DefaultGitPolicyEngine.load(
-                Path.of(canonicalRoot(workDir))));
+                resolvePolicyRoot(workDir).toPath()));
     }
 
     public static JGitRepositoryService open(File workDir, IGitPolicyEngine policy) {
@@ -112,7 +112,7 @@ public final class JGitRepositoryService implements IGitRepositoryService {
 
     public static JGitRepositoryService init(File workDir, String defaultBranch) {
         return init(workDir, defaultBranch, io.nop.git.policy.DefaultGitPolicyEngine.load(
-                Path.of(canonicalRoot(workDir))));
+                resolvePolicyRoot(workDir).toPath()));
     }
 
     /**
@@ -825,6 +825,32 @@ public final class JGitRepositoryService implements IGitRepositoryService {
         } catch (IOException e) {
             return workDir.getAbsolutePath();
         }
+    }
+
+    /**
+     * The policy root is always the repository work-tree root (plan 2646,
+     * audit B-1): opening the service from a subdirectory must still load
+     * {@code <repo-root>/.nop-git/policy.yaml}, otherwise enforce rules are
+     * silently bypassed with no audit. Resolves the root via JGit's own
+     * {@code findGitDir} walk and falls back to the canonicalized argument
+     * when the directory is not inside a work-tree repository (e.g. the
+     * target of a fresh {@code init}).
+     */
+    public static File resolvePolicyRoot(File workDir) {
+        RepositoryBuilder builder = new RepositoryBuilder();
+        try {
+            builder.findGitDir(workDir);
+            if (builder.getGitDir() != null) {
+                try (Repository repository = builder.build()) {
+                    File workTree = repository.getWorkTree();
+                    if (workTree != null)
+                        return workTree.getCanonicalFile();
+                }
+            }
+        } catch (IOException e) {
+            // fall through to the canonicalized argument
+        }
+        return new File(canonicalRoot(workDir));
     }
 
     /**
