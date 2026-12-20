@@ -10,6 +10,8 @@ package io.nop.xlang.xdef.domain;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.util.SourceLocation;
 import io.nop.api.core.validate.IValidationErrorCollector;
+import io.nop.commons.text.CDataText;
+import io.nop.core.lang.json.JsonTool;
 import io.nop.core.lang.xml.XNode;
 import io.nop.core.type.IGenericType;
 import io.nop.core.type.PredefinedGenericTypes;
@@ -39,6 +41,18 @@ public class XJsonDomainHandler implements IStdDomainHandler {
 
     @Override
     public Object parseXmlChild(String options, XNode body, XLangCompileTool cp) {
+        // 兼容识别：AI 生成 xdsl 时经常将 xjson 域写成 JSON 字符串文本（如 <meta>{"a":1}</meta>）。
+        // 无属性、无子元素且文本以 { 或 [ 开头时按 JSON 解析（与 decodeJsonValue 的 #{} 表达式路径对齐），
+        // 其余情况保持 XML 形式的 toXJson 行为不变。
+        if (!body.hasChild() && body.attrValueLocs().isEmpty()) {
+            Object content = body.getContentValue();
+            if (content instanceof String || content instanceof CDataText) {
+                String text = content.toString().trim();
+                if (text.startsWith("{") || text.startsWith("[")) {
+                    return JsonTool.parseNonStrict(body.content().getLocation(), text);
+                }
+            }
+        }
         return body.toXJson();
     }
 

@@ -10,6 +10,8 @@ package io.nop.xlang.xdef.domain;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.util.SourceLocation;
 import io.nop.api.core.validate.IValidationErrorCollector;
+import io.nop.commons.text.CDataText;
+import io.nop.core.lang.json.JsonTool;
 import io.nop.core.lang.xml.XNode;
 import io.nop.core.lang.xml.handler.CollectJObjectHandler;
 import io.nop.core.type.IGenericType;
@@ -41,9 +43,19 @@ public class XJsonListDomainHandler implements IStdDomainHandler {
 
     @Override
     public Object parseXmlChild(String options, XNode body, XLangCompileTool cp) {
-        if (body.hasContent())
+        // 兼容识别：AI 生成时经常将 xjson-list 写成 JSON 数组文本（如 <meta>[1,2,3]</meta>），
+        // 与 XJsonDomainHandler 的 JSON 文本兼容行为保持一致；XML 子节点形式不受影响。
+        if (!body.hasChild() && body.hasContent()) {
+            Object content = body.getContentValue();
+            if (content instanceof String || content instanceof CDataText) {
+                String text = content.toString().trim();
+                if (text.startsWith("[") || text.startsWith("{")) {
+                    return JsonTool.parseNonStrict(body.content().getLocation(), text);
+                }
+            }
             throw new NopException(ERR_XDEF_STD_DOMAIN_NOT_ALLOW_NODE_CONTENT).loc(body.getLocation())
                     .param(ARG_STD_DOMAIN, getName());
+        }
         if (!body.hasChild())
             return null;
 
