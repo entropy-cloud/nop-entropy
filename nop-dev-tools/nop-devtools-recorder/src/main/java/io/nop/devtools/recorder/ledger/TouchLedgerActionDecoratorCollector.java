@@ -36,8 +36,11 @@ public class TouchLedgerActionDecoratorCollector implements IActionDecoratorColl
 
     private final TouchLedgerStore store;
 
+    // plan 2646 Phase 3（T-2）：NopIoC 不注入 private 字段，可见性必须 ≥ protected，
+    // 否则 @InjectValue 为死配置。生产 recorder-defaults.beans.xml 对本 bean 无 max-entries
+    // property，@InjectValue 配置键是唯一注入路径。
     @InjectValue("@cfg:nop.devtools.recorder.touch-ledger.max-entries|10000")
-    private int maxEntries = 10_000;
+    protected int maxEntries = 10_000;
 
     public TouchLedgerActionDecoratorCollector(TouchLedgerStore store) {
         this.store = store;

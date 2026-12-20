@@ -97,21 +97,21 @@ Exit Criteria:
 
 ### Phase 3 - IoC private 字段死配置（T-2，2 处）
 
-Status: planned
+Status: completed
 Targets: `nop-service-framework/nop-biz/.../TraceBizActionDecoratorCollector.java`、`nop-dev-tools/nop-devtools-recorder/.../TouchLedgerActionDecoratorCollector.java`
 
 - Item Types: `Fix | Proof`
 
-- [ ] 写复现测试：经 IoC 容器按 beans 配置实例化两个 collector，设置对应配置键/beans 属性——修复前断言失败（private 字段值不随配置变化）
-- [ ] 修复两处字段可见性（改为 NopIoC 可注入的可见性），并核对 beans.xml 既有装配不被破坏（`touch-ledger` 的 beans.xml 硬编码 10000 与配置键默认值的优先级语义需保持一致）
-- [ ] 核对全仓无第 3 处同类新增（审查已知仅此 2 处，修复后 grep 门留档）
+- [x] 写复现测试：经 IoC 容器按 beans 配置实例化两个 collector，设置对应配置键/beans 属性——修复前断言失败（private 字段值不随配置变化）（`TestTraceCollectorCfgInjectValueWiring` / `TestTouchLedgerCollectorCfgInjectValueWiring`，红 job-mxv73wn0-37/38，证据 `_tmp/plan-2646/phase3-red.md`）
+- [x] 修复两处字段可见性（private → protected，两处类均无子类、既有测试走 public setter 不受影响），并核对 beans.xml 既有装配不被破坏（裁定：recorder-defaults.beans.xml 对 collector 的 max-entries **无任何 property**，`@InjectValue` 是唯一注入路径，不存在 property vs 配置键优先级冲突；beans.xml 里的 10000 是 nopTouchLedgerStore 的 constructor-arg——另一个 bean 的每会话容量，与本配置键数值巧合、语义独立，测试已按同形态装配钉住）
+- [x] 核对全仓无第 3 处同类新增（审查已知仅此 2 处，修复后 grep 门留档 `_tmp/plan-2646/phase3-grep.txt`；唯一候选 DaoResourceFileStore.ormTemplate 为死注解但 beans.xml property setter 注入功能完整，留 follow-up 清理）
 
 Exit Criteria:
 
-- [ ] 复现测试修复前红、修复后绿：配置键实际生效（值随配置变化）
-- [ ] `nop-biz`、`nop-devtools-recorder` check + focused tests（nop-ib）通过
-- [ ] No owner-doc update required（不引入新配置键，仅让既有键生效）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 复现测试修复前红、修复后绿：配置键实际生效（值随配置变化）（绿 job-mxv73wn0-39/40，exit 0）
+- [x] `nop-biz`、`nop-devtools-recorder` check + focused tests（nop-ib）通过（--class focused：两新测试 + 既有 `TestTraceBizActionDecoratorCollector` / `TestTouchLedgerActionDecoratorCollector` 回归全绿；nop-biz 全量套件 datasource 环境性遗留见 Phase 2 daily log，与本改动无关）
+- [x] No owner-doc update required（不引入新配置键，仅让既有键生效）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 4 - nop-ib 看门狗活性信号与 JsonIn 多文档（T-3a/T-3b）
 

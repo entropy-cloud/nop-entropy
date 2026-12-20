@@ -28,8 +28,10 @@ import java.util.List;
  */
 public class TraceBizActionDecoratorCollector implements IActionDecoratorCollector {
 
+    // plan 2646 Phase 3（T-2）：NopIoC 不注入 private 字段（ClassModelBuilder.discoverDeclaredFields
+    // 对 private 直接 continue），可见性必须 ≥ protected，否则 @InjectValue 为死配置（plan 2646）。
     @InjectValue("@cfg:nop.trace.biz-span.enabled|true")
-    private boolean enabled = true;
+    protected boolean enabled = true;
 
     public boolean isEnabled() {
         return enabled;
