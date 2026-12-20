@@ -89,13 +89,17 @@ final class SurefireReportParser {
                     if (tAttr == null || tAttr.isEmpty())
                         continue;
                     try {
-                        tests += Integer.parseInt(tAttr);
-                        failed += parseIntAttr(root, "failures");
-                        errors += parseIntAttr(root, "errors");
-                        skipped += parseIntAttr(root, "skipped");
+                        int t = Integer.parseInt(tAttr.trim());
+                        int f = parseIntAttr(root, "failures");
+                        int e = parseIntAttr(root, "errors");
+                        int sk = parseIntAttr(root, "skipped");
+                        tests += t;
+                        failed += f;
+                        errors += e;
+                        skipped += sk;
                         any = true;
-                    } catch (NumberFormatException e) {
-                        warn(err, "malformed numeric attribute in surefire XML " + xml + ": " + e);
+                    } catch (NumberFormatException ex) {
+                        warn(err, "malformed numeric attribute in surefire XML " + xml + ": " + ex);
                     }
                 }
             } catch (Exception e) {
@@ -198,11 +202,23 @@ final class SurefireReportParser {
             dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
             try {
                 dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            } catch (Exception ignored) {
-                // fallback if parser implementation lacks feature
+            } catch (Exception e) {
+                System.err.println("[nop-ib] warn: parser does not support disallow-doctype-decl: " + e);
             }
             dbf.setXIncludeAware(false);
             dbf.setExpandEntityReferences(false);
+            try {
+                dbf.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+                dbf.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            } catch (IllegalArgumentException e) {
+                System.err.println("[nop-ib] warn: parser rejected external-access restriction: " + e);
+            }
+            try {
+                dbf.setFeature("http://xml.org/sax/features/external-general-entities", false);
+                dbf.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            } catch (Exception e) {
+                System.err.println("[nop-ib] warn: parser does not support external-entity features: " + e);
+            }
             DocumentBuilder builder = dbf.newDocumentBuilder();
             builder.setErrorHandler(null);
             Document doc = builder.parse(new ByteArrayInputStream(bytes));

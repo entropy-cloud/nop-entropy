@@ -1,11 +1,16 @@
 package io.nop.ib.service;
 
+import io.nop.ib.NopIbException;
 import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.TimeUnit;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -126,6 +131,121 @@ class TestJobStallWatchdog {
         assertEquals(1, core.reapStalledJobs(),
                 "a job that never produced output is judged by when it started");
         assertTrue(job.isTerminal(), "and it is reclaimed: " + job.state);
+    }
+
+    /**
+     * F-part5-01 guard: real output goes through the PrintStream bulk write path
+     * ({@code write(byte[],int,int)}), so it must refresh the watchdog clock
+     * exactly like {@code write(int)} does — otherwise a job that prints
+     * continuously is still declared stalled after 30 minutes of silence that
+     * never happened.
+     */
+    @Test
+    void printlnKeepsTheJobAlive() throws Exception {
+        Path root = fixtureProject();
+        AtomicReference<BuildJob> jobRef = new AtomicReference<>();
+        CountDownLatch go = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ServiceCore core = new ServiceCore(4, new ProjectQueue(),
+                (args, engine, r, out, err, workerBudget) -> {
+                    try {
+                        go.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new NopIbException("runner interrupted while waiting for go latch", e);
+                    }
+                    BuildJob running = jobRef.get();
+                    // Simulate the stale stamp a long-silent stretch would leave,
+                    // then let the build output overwrite it via println — the
+                    // path every real PrintStream write takes.
+                    synchronized (running) {
+                        running.lastActivityNanos = System.nanoTime()
+                                - TimeUnit.MILLISECONDS.toNanos(
+                                        ServiceCore.DEFAULT_JOB_STALL_TIMEOUT_MILLIS + 60_000);
+                    }
+                    out.println("compiling module-a ...");
+                    out.flush();
+                    try {
+                        release.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return 0;
+                });
+        BuildJob job = core.submit(root.toString(), "status", List.of(), false);
+        jobRef.set(job);
+        go.countDown();
+        assertTrue(outputWritten(job), "the runner printed through the bulk write path");
+
+        assertEquals(0, core.reapStalledJobs(),
+                "a job that is printing via PrintStream.println is alive");
+        assertFalse(job.isTerminal(), "the live job must stay RUNNING: " + job.state);
+
+        release.countDown();
+        core.await(job);
+        assertTrue(job.isTerminal(), "the runner finished normally");
+    }
+
+    /** The println must already be visible in the tee's refreshed liveness stamp. */
+    private static boolean outputWritten(BuildJob job) {
+        for (int i = 0; i < 100; i++) {
+            long last;
+            synchronized (job) {
+                last = job.lastActivityNanos;
+            }
+            long before = System.nanoTime()
+                    - TimeUnit.MILLISECONDS.toNanos(
+                            ServiceCore.DEFAULT_JOB_STALL_TIMEOUT_MILLIS + 60_000);
+            if (last > before)
+                return true;
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * F-part5-02 guard: declaring a job stalled must also interrupt its lane
+     * thread (same as cancel()), or the lane slot stays occupied by a job the
+     * watchdog already declared dead.
+     */
+    @Test
+    void stalledJobInterruptsItsLaneThread() throws Exception {
+        Path root = fixtureProject();
+        ServiceCore core = new ServiceCore(4, new ProjectQueue(), System::currentTimeMillis);
+        JobRegistry registry = core.registry();
+        BuildJob job = registry.create(root.toString(), "test", root, List.of(), false);
+
+        CountDownLatch laneParked = new CountDownLatch(1);
+        AtomicBoolean interrupted = new AtomicBoolean(false);
+        Thread lane = new Thread(() -> {
+            laneParked.countDown();
+            try {
+                Thread.sleep(60_000);
+            } catch (InterruptedException e) {
+                interrupted.set(true);
+            }
+        });
+        lane.start();
+        assertTrue(laneParked.await(10, TimeUnit.SECONDS));
+        synchronized (job) {
+            job.state = BuildJob.State.RUNNING;
+            job.startedAt = System.currentTimeMillis();
+            job.thread = lane;
+            job.lastActivityNanos = System.nanoTime()
+                    - TimeUnit.MILLISECONDS.toNanos(
+                            ServiceCore.DEFAULT_JOB_STALL_TIMEOUT_MILLIS + 1000);
+        }
+
+        assertEquals(1, core.reapStalledJobs());
+        lane.join(10_000);
+        assertFalse(lane.isAlive(),
+                "the lane thread must be interrupted so the slot is released");
+        assertTrue(interrupted.get(), "wakeup was the watchdog's interrupt");
     }
 
     private Path fixtureProject() throws Exception {

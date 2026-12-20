@@ -228,6 +228,11 @@ public final class ServiceCore {
             // Kill whatever is left of its process tree before releasing the lane, so a
             // half-dead build cannot keep writing into the next job's results.
             ProcessTracker.killAll(job.repoRoot);
+            // F-part5-02: same reclamation as cancel() — the lane thread must be
+            // interrupted too, or it holds the slot until it dies on its own.
+            Thread t = job.thread;
+            if (t != null)
+                t.interrupt();
             stalled++;
         }
         return stalled;
@@ -581,6 +586,10 @@ public final class ServiceCore {
 
         @Override
         public void write(byte[] src, int off, int len) {
+            // F-part5-01: PrintStream routes real output through this bulk path —
+            // it must refresh liveness exactly like write(int) does.
+            if (job != null)
+                job.lastActivityNanos = System.nanoTime();
             int rem = maxMirrorBytes - mirror.size();
             if (rem > 0) {
                 int take = Math.min(len, rem);
@@ -829,16 +838,25 @@ public final class ServiceCore {
                     : String.valueOf(b.get("id")).compareTo(String.valueOf(a.get("id")));
         });
         List<Map<String, Object>> out = new ArrayList<>();
-        String dirSuffix = projectDir == null ? null
-                : (projectDir.endsWith("/") ? projectDir : projectDir + "/");
+        // F-part5-03: normalize like submit() so symlink/relative queries match the
+        // canonical repo root the jobs are recorded under; an unresolvable dir
+        // cannot match any job.
+        Path filterRoot = null;
+        if (projectDir != null && !projectDir.isBlank()) {
+            try {
+                filterRoot = IbEngine.discoverRepoRoot(Path.of(projectDir)).toRealPath();
+            } catch (Exception e) {
+                return List.of();
+            }
+        }
         for (Map<String, Object> j : sorted) {
             if (stateFilter != null
                     && !stateFilter.equals(j.get("state")))
                 continue;
-            if (dirSuffix != null) {
+            if (filterRoot != null) {
                 Object pd = j.get("projectDir");
                 String pds = pd == null ? "" : pd.toString();
-                if (!pds.equals(projectDir) && !pds.equals(dirSuffix))
+                if (!filterRoot.toString().equals(pds))
                     continue;
             }
             if (out.size() >= limit)

@@ -109,8 +109,10 @@ public final class CodegenRegenerator {
                     + "version " + pluginVersion + " — delegating to Maven");
 
         Path basedir = model.resolve(module.getBasedir()).toPath();
+        Path repoRoot = Path.of(model.getRepoRoot()).toAbsolutePath().normalize();
         List<String> javaCmd = new ArrayList<>();
-        javaCmd.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        javaCmd.add(System.getProperty("nop.ib.codegen.java",
+                Path.of(System.getProperty("java.home"), "bin", "java").toString()));
         javaCmd.add("-cp");
         javaCmd.add(toolClasspath(toolJar, pluginVersion.trim()));
         javaCmd.add("org.antlr.v4.Tool");
@@ -124,20 +126,14 @@ public final class CodegenRegenerator {
             // lexer include listed first is processed before the parser root
             // (in-memory tokenVocab within one Tool run)
             Path sourceDir = spec.sourceDir();
-            List<String> selected = new ArrayList<>();
-            Set<String> seen = new HashSet<>();
-            for (String pattern : exec.includes()) {
-                for (Path input : spec.inputFiles()) {
-                    String relToSource = sourceDir.relativize(input).toString().replace('\\', '/');
-                    if (!seen.add(relToSource) || !matches(pattern, relToSource))
-                        continue;
-                    if (excluded(exec.excludes(), relToSource))
-                        continue;
-                    selected.add(relToSource);
-                }
-            }
-            if (selected.isEmpty())
+            List<String> selected = selectGrammars(exec, sourceDir, spec.inputFiles());
+            if (selected.isEmpty()) {
+                if (!spec.inputFiles().isEmpty())
+                    return Result.fail(-1, "antlr4 include patterns " + exec.includes()
+                            + " matched none of " + spec.inputFiles().size()
+                            + " input files under " + sourceDir);
                 continue;
+            }
 
             // group by package dir; one Tool invocation per package with
             // cwd = the package's grammar dir and simple file names — the
@@ -186,36 +182,81 @@ public final class CodegenRegenerator {
                         .redirectErrorStream(true)
                         .start();
                 StringBuilder out = new StringBuilder();
-                byte[] buf = new byte[4096];
-                try (var is = proc.getInputStream()) {
-                    int n;
-                    while ((n = is.read(buf)) != -1) {
-                        if (out.length() < 16_000)
-                            out.append(new String(buf, 0, n, java.nio.charset.StandardCharsets.UTF_8));
-                    }
-                }
-                boolean done;
+                io.nop.ib.runtime.ProcessTracker.register(repoRoot, proc);
                 try {
-                    done = proc.waitFor(timeoutMillis, TimeUnit.MILLISECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    proc.destroyForcibly();
-                    return Result.fail(-1, "antlr-tool regeneration interrupted");
-                }
-                if (!done) {
-                    proc.destroyForcibly();
-                    return Result.fail(-1, "antlr Tool timed out after " + timeoutMillis + "ms");
-                }
-                if (proc.exitValue() != 0) {
-                    String detail = out.toString();
-                    detail = "[cmd=" + args + "]\n" + detail;
-                    if (detail.length() > 4000)
-                        detail = detail.substring(detail.length() - 4000);
-                    return Result.fail(proc.exitValue(), detail);
+                    Thread pump = new Thread(() -> {
+                        byte[] buf = new byte[4096];
+                        try (var is = proc.getInputStream()) {
+                            int n;
+                            while ((n = is.read(buf)) != -1) {
+                                if (out.length() < 16_000)
+                                    out.append(new String(buf, 0, n,
+                                            java.nio.charset.StandardCharsets.UTF_8));
+                            }
+                        } catch (IOException ignored) {
+                            // stream torn down with the process (timeout/cancel destroy)
+                        }
+                    }, "nop-ib-codegen-pump");
+                    pump.setDaemon(true);
+                    pump.start();
+                    boolean done;
+                    try {
+                        done = proc.waitFor(timeoutMillis, TimeUnit.MILLISECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        io.nop.ib.runtime.ProcessTracker.killProcessTree(proc);
+                        return Result.fail(-1, "antlr-tool regeneration interrupted");
+                    }
+                    if (!done) {
+                        io.nop.ib.runtime.ProcessTracker.killProcessTree(proc);
+                        joinPump(pump);
+                        return Result.fail(-1, "antlr Tool timed out after " + timeoutMillis + "ms");
+                    }
+                    joinPump(pump);
+                    if (proc.exitValue() != 0) {
+                        String detail = out.toString();
+                        detail = "[cmd=" + args + "]\n" + detail;
+                        if (detail.length() > 4000)
+                            detail = detail.substring(detail.length() - 4000);
+                        return Result.fail(proc.exitValue(), detail);
+                    }
+                } finally {
+                    io.nop.ib.runtime.ProcessTracker.unregister(repoRoot, proc);
                 }
             }
         }
         return new Result(0, "ok", false);
+    }
+
+    private static void joinPump(Thread pump) {
+        try {
+            pump.join(5_000L);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** include patterns in declared order; a file is selected by the first
+     * matching include (deduped), excludes filtered last. */
+    static List<String> selectGrammars(CodegenFreshness.ExecConf exec, Path sourceDir,
+                                       List<Path> inputFiles) {
+        List<String> selected = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        List<java.util.regex.Pattern> includes = new ArrayList<>();
+        for (String pattern : exec.includes())
+            includes.add(io.nop.ib.tasks.GlobMatcher.compile(pattern));
+        for (java.util.regex.Pattern include : includes) {
+            for (Path input : inputFiles) {
+                String relToSource = sourceDir.relativize(input).toString().replace('\\', '/');
+                if (seen.contains(relToSource) || !io.nop.ib.tasks.GlobMatcher.matches(include, relToSource))
+                    continue;
+                if (excluded(exec.excludes(), relToSource))
+                    continue;
+                seen.add(relToSource);
+                selected.add(relToSource);
+            }
+        }
+        return selected;
     }
 
     /**
@@ -257,10 +298,7 @@ public final class CodegenRegenerator {
 
     /** glob parity for the mojo's SimpleScanManager-style ** /* patterns. */
     static boolean matches(String pattern, String rel) {
-        // covers **/*.g4, **/cobol/Cobol.g4, *.g4 and literal names
-        var m = java.util.regex.Pattern
-                .compile(globToRegex(pattern)).matcher(rel);
-        return m.matches();
+        return io.nop.ib.tasks.GlobMatcher.matches(io.nop.ib.tasks.GlobMatcher.compile(pattern), rel);
     }
 
     private static boolean excluded(List<String> excludes, String rel) {
@@ -268,26 +306,6 @@ public final class CodegenRegenerator {
             if (matches(pattern, rel))
                 return true;
         return false;
-    }
-
-    private static String globToRegex(String glob) {
-        StringBuilder re = new StringBuilder();
-        for (int i = 0; i < glob.length(); i++) {
-            char c = glob.charAt(i);
-            if (c == '*') {
-                if (i + 1 < glob.length() && glob.charAt(i + 1) == '*') {
-                    re.append(".*");
-                    i++;
-                } else {
-                    re.append("[^/]*");
-                }
-            } else if (c == '?') {
-                re.append("[^/]");
-            } else {
-                re.append(java.util.regex.Pattern.quote(String.valueOf(c)));
-            }
-        }
-        return re.toString();
     }
 
     /** module-scoped list of generated .java (repo for cache-free re-scan). */

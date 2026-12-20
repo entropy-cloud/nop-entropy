@@ -57,23 +57,27 @@ public final class JsonIn {
 
     /**
      * Wave 10 service payload: CLI output is a whitespace-separated sequence of
-     * JSON documents (NDJSON whose strings may contain newlines). Parses all
+     * JSON documents (NDJSON as emitted by JsonOut, strings escape-encoding newlines). Parses all
      * consecutive values via the platform JsonParser (checkEndAfterParse=false,
-     * one scanner reused across values); returns a single value when one, a
-     * list otherwise, null when any segment is malformed.
+     * one scanner reused across values, a fresh parser per document —
+     * parser/handler reuse corrupts the second document); returns a single
+     * value when one, a list otherwise, null when any segment is malformed.
      */
     public static Object silentParseSequence(String text) {
         try {
             TextScanner sc = TextScanner.fromString(SourceLocation.UNKNOWN, text);
-            JsonParser parser = new JsonParser().checkEndAfterParse(false);
             List<Object> values = new ArrayList<>();
             while (!sc.isEnd()) {
-                values.add(parser.parseJsonDoc(sc));
+                // a fresh parser/handler per document: reusing one across
+                // documents makes the second parseJsonDoc throw and the
+                // whole sequence collapse to null (audit F-part3-01)
+                values.add(new JsonParser().checkEndAfterParse(false).parseJsonDoc(sc));
             }
             if (values.isEmpty())
                 return null;
             return values.size() == 1 ? values.get(0) : values;
         } catch (Exception e) {
+            System.err.println("JsonIn.silentParseSequence failed: " + e);
             return null;
         }
     }

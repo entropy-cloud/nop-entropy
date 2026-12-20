@@ -344,24 +344,8 @@ public final class CompileCommand {
             log.line(line);
             if (!merr.toString().isEmpty())
                 log.line("[mvn stderr] " + merr);
-            // design 12 §2.4: a successful Maven delegation made every dirty file
-            // in scope clean — persist the scan-refreshed snapshot here too, or the
-            // early return would discard it and every later scan would misreport.
-            if (snapshotRef != null && code == 0)
-                snapshotRef.save();
-            // 2026-12-05 defect ①: plan-level Maven delegation = full mvn parity
-            // (design 12 §2.4) — the pending intent is satisfied; leaving the file
-            // made every later test run fail "pending compile recovery remains
-            // incomplete" forever (loop实录见 12-05 日志)
             if (code == 0)
-                io.nop.ib.compile.IncrementalCompileExecutor
-                        .clearPendingCompileImpact(engine.getRepoRoot());
-            // DF-11 (CORE-10): plan-level Maven delegation rewrote target/classes;
-            // refresh delegated modules' unit indexes so follow-up test selection
-            // and cache fingerprints never consume stale bytecode facts.
-            if (code == 0 && !delegateModules.isEmpty()) {
-                refreshDelegatedIndexes(engine, model, delegateModules);
-            }
+                afterDelegationSuccess(engine, model, delegateModules, snapshotRef);
             if (code == MavenFallback.EXIT_LOCK_TIMEOUT)
                 return Commands.EXIT_LOCK_TIMEOUT;
             return code == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
@@ -455,7 +439,7 @@ public final class CompileCommand {
         io.nop.ib.tasks.TaskRunner taskRunner =
                 new io.nop.ib.tasks.TaskRunner(model, engine.getRepoRoot());
         List<String> generatedOutputs = new ArrayList<>();
-        int taskExit = runTriggerTasks(engine, model, plan.getCompileModules(),
+        int taskExit = runTriggerTasks(engine, model, plan.getCompileModules(), snapshotRef,
                 "before-compile", taskRunner, generatedOutputs, feedback, onFallback, json, out, err);
         if (taskExit == TASK_FALLBACK_SUCCEEDED)
             return Commands.EXIT_OK;
@@ -532,7 +516,7 @@ public final class CompileCommand {
             emitDiagnostics(executor, json, err, log);
             return outcome.isFallbackRejected() ? Commands.EXIT_FALLBACK_REJECTED : Commands.EXIT_FAILED;
         }
-        taskExit = runTriggerTasks(engine, model, plan.getCompileModules(),
+        taskExit = runTriggerTasks(engine, model, plan.getCompileModules(), snapshotRef,
                 "after-compile", taskRunner, new ArrayList<>(), feedback, onFallback, json, out, err);
         if (taskExit == TASK_FALLBACK_SUCCEEDED)
             return Commands.EXIT_OK;
@@ -672,6 +656,7 @@ public final class CompileCommand {
      * entries) stays visible in the feedback JSON either way.
      */
     private static int runTriggerTasks(IbEngine engine, IbModel model, List<String> moduleIds,
+                                       io.nop.ib.engine.SourceSnapshot snapshotRef,
                                        String trigger, io.nop.ib.tasks.TaskRunner runner,
                                        List<String> collectedOutputs,
                                        Map<String, Object> feedback, String onFallback, boolean json,
@@ -717,8 +702,8 @@ public final class CompileCommand {
                     }
                     feedback.put("tasks", runner.getRecord());
                     logTaskFallback(feedback, result.reason());
-                    int code = delegateToMaven(engine, model, moduleIds, feedback, json, out, err,
-                            result.reason());
+                    int code = delegateToMaven(engine, model, moduleIds, snapshotRef,
+                            feedback, json, out, err, result.reason());
                     return code == Commands.EXIT_OK ? TASK_FALLBACK_SUCCEEDED : code;
                 }
             }
@@ -781,8 +766,30 @@ public final class CompileCommand {
         return t.length() > 4000 ? t.substring(t.length() - 4000) : t;
     }
 
+    /**
+     * design 12 §2.4: post-success bookkeeping shared by BOTH Maven delegation
+     * paths (plan-level fallback and codegen task-failure delegation). A
+     * successful delegation made every dirty file in scope clean and rewrote
+     * target/classes: persist the scan-refreshed snapshot, satisfy the pending
+     * compile-impact intent (leaving the file made every later test run fail
+     * "pending compile recovery remains incomplete"), and refresh the delegated
+     * modules' unit indexes so test selection never consumes stale bytecode
+     * facts.
+     */
+    static void afterDelegationSuccess(IbEngine engine, IbModel model,
+                                       List<String> delegateModules,
+                                       io.nop.ib.engine.SourceSnapshot snapshotRef) {
+        if (snapshotRef != null)
+            snapshotRef.save();
+        io.nop.ib.compile.IncrementalCompileExecutor
+                .clearPendingCompileImpact(engine.getRepoRoot());
+        if (!delegateModules.isEmpty())
+            refreshDelegatedIndexes(engine, model, delegateModules);
+    }
+
     /** shared Maven delegation used by the task-failure path (mirrors the plan fallback block) */
     private static int delegateToMaven(IbEngine engine, IbModel model, List<String> moduleIds,
+                                       io.nop.ib.engine.SourceSnapshot snapshotRef,
                                        Map<String, Object> feedback, boolean json, PrintWriter out,
                                        PrintWriter err, String reason) {
         MavenFallback fallback = new MavenFallback(engine.getRepoRoot());
@@ -796,6 +803,8 @@ public final class CompileCommand {
         String line = json ? JsonOut.write(feedback)
                 : "delegated to Maven after task failure: " + reason + "\n" + mout;
         out.println(line);
+        if (code == 0)
+            afterDelegationSuccess(engine, model, moduleIds, snapshotRef);
         return code == MavenFallback.EXIT_LOCK_TIMEOUT ? Commands.EXIT_LOCK_TIMEOUT
                 : code == 0 ? Commands.EXIT_OK : Commands.EXIT_FAILED;
     }
