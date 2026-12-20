@@ -59,41 +59,57 @@ Exit Criteria:
 
 ### Phase 2 - JdbcClusterRegistry 升级迁移
 
-Status: planned
+Status: completed
 Targets: `nop-stream-runtime`（JdbcClusterRegistry ensureTables/迁移）
 
 - Item Types: `Fix | Proof`
 
-- [ ] 红测试：预置「缺 instance_id 列」的存量表 schema——修复前 SELECT/registerNode 报错；修复后补列成功
-- [ ] 修复：迁移 DDL 移出提前返回路径；方言化（MySQL 用条件判断 ALTER，H2/PG 可用 IF NOT EXISTS）；失败不再被 DEBUG 吞（warn + 明确错误）
-- [ ] 方言回归：H2 与 MySQL 方言各一测试（MySQL 可用方言 mock/兼容层，不强依赖真实 MySQL）
+- [x] 红测试：预置「缺 instance_id 列」的存量表 schema——修复前 SELECT/registerNode 报错；修复后补列成功
+  - Evidence: `TestJdbcClusterRegistry#testLegacySchemaWithoutInstanceIdColumnUpgrades` + `testLegacyNodeTableRenewLeaseAfterUpgrade`；红 job-mxv73wn0-139（run=24 failed=2，`Column "INSTANCE_ID" not found`，变异探针：临时禁用 `migrateNodeTableInstanceIdColumn()` 调用，恢复后 diff 断言字节一致）→ 绿 job-mxv73wn0-140（run=24 failed=0）
+- [x] 修复：迁移 DDL 移出提前返回路径；方言化（MySQL 用条件判断 ALTER，H2/PG 可用 IF NOT EXISTS）；失败不再被 DEBUG 吞（warn + 明确错误）
+  - Evidence: `ensureTables()` 重构为「建表条件分支 + 无条件 `migrateNodeTableInstanceIdColumn()`」；`buildAddInstanceIdColumnSql(IDialect,table)` 按 `DialectManager` 名字分流（mysql/mariadb/oracle/mssql/tdengine → 探测后裸 ALTER，其余 → `ADD COLUMN IF NOT EXISTS`）；列探测用 `IJdbcTemplate.existsColumn`（JDBC metadata）；迁移失败 WARN 带完整异常与 DDL
+- [x] 方言回归：H2 与 MySQL 方言各一测试（MySQL 可用方言 mock/兼容层，不强依赖真实 MySQL）
+  - Evidence: `TestJdbcClusterRegistry#testDialectSpecificAddInstanceIdColumnSql`（mysql/mariadb 无 IF NOT EXISTS、h2/postgresql 有），含于绿 run job-mxv73wn0-140
 
 Exit Criteria:
 
-- [ ] 红→绿证据；存量库升级路径 focused test 绿
-- [ ] 方言行为测试通过
-- [ ] owner-doc 裁定已落死：`grep -rn "instance_id\|JdbcClusterRegistry" docs-for-ai/` 无部署章节命中 → No owner-doc update required（结论记录）
-- [ ] No owner-doc update required（升级注意如 owner doc 有部署章节则补一行，否则 No owner-doc）
-- [ ] daily log 条目已更新
+- [x] 红→绿证据；存量库升级路径 focused test 绿
+  - Evidence: 红 job-mxv73wn0-139 / 绿 job-mxv73wn0-140（`test --class TestJdbcClusterRegistry`，24/24 全绿）
+- [x] 方言行为测试通过
+  - Evidence: 同上 job-mxv73wn0-140（`testDialectSpecificAddInstanceIdColumnSql` 全绿）
+- [x] owner-doc 裁定已落死：`grep -rn "instance_id\|JdbcClusterRegistry" docs-for-ai/` 无部署章节命中 → No owner-doc update required（结论记录）
+  - Evidence: `grep -rn "instance_id" docs-for-ai/` 0 命中（exit=1，存档 `_tmp/plan-2648/2648-ownerdoc-grep.txt`）；`JdbcClusterRegistry` 仅命中 `04-reference/source-anchors.md:479`（账本保留锚点，无部署章节）与 `03-modules/nop-stream-user-guide.md:369`（集群注册一句话，无升级/部署章节）→ No owner-doc update required
+- [x] No owner-doc update required（升级注意如 owner doc 有部署章节则补一行，否则 No owner-doc）
+  - Evidence: 结论同上——docs-for-ai 无 nop-stream 部署/升级章节，No owner-doc update required
+- [x] daily log 条目已更新
+  - Evidence: `ai-dev/logs/2026/12-20.md` 顶部 plan 2648 Phase 2/3 条目
 
 ### Phase 3 - RemoteInputChannel 反编译治理与消费游标
 
-Status: planned
+Status: completed
 Targets: `nop-stream-runtime`（RemoteInputChannel）
 
 - Item Types: `Fix | Proof`
 
-- [ ] 以干净基线（`git show 4263ca31b2^:<path>`，备选 5ed212ea0a）为参照逐段重写混合态文件为可读源码，保留现行为语义（fencing/liveness/overflow）；删除 `this.` 前缀、`(Object)` 强转、反编译变量名
-- [ ] 红测试：注入 epoch 不匹配消息（fence 丢弃路径，id 已在 :437 入队）+ 一条正常消息，消费 1 条后断言 `lastConsumedDispatchId` 等于正常消息 id（修复前会等于孤儿小 id）；queue.offer 失败路径留档裁定
-- [ ] 修复 onDispatch 入队时机（fence 判定后）与「一元素弹一 id」配对逻辑
-- [ ] 恢复 fencing/liveness/overflow Javadoc 至干净基线水平（`4263ca31b2^` 约 189 行；现混态仅 71 行）
+- [x] 以干净基线（`git show 4263ca31b2^:<path>`，备选 5ed212ea0a）为参照逐段重写混合态文件为可读源码，保留现行为语义（fencing/liveness/overflow）；删除 `this.` 前缀、`(Object)` 强转、反编译变量名
+  - Evidence: 以 `4263ca31b2^` 基线（908 行）为参照重写，合并现行为语义（volatile expectedEpochId+advanceExpectedEpoch、recoveryReplayMode 门控、非破坏性 captureInFlightData、staleEpochDrops 计数、可配 enqueueOfferTimeoutMs）；`(Object)` 强转/`\u2014` 转义/`boolean bl` 同包 import 全部清除（grep 0 命中）；基线快照存 `_tmp/plan-2648/ric-baseline.java`
+- [x] 红测试：注入 epoch 不匹配消息（fence 丢弃路径，id 已在 :437 入队）+ 一条正常消息，消费 1 条后断言 `lastConsumedDispatchId` 等于正常消息 id（修复前会等于孤儿小 id）；queue.offer 失败路径留档裁定
+  - Evidence: `TestRemoteInputChannelConsumptionCursor`（fake IMessageService 按 PollingJdbcMessageService 契约同步驱动 onDispatch(id)+onMessage；LocalMessageService 不调 onDispatch，故不得用作注入面）；红 job-mxv73wn0-152（run=2 failed=2，`expected: <2> but was: <1>`——游标配到孤儿小 id）→ 绿 job-mxv73wn0-150/-165（run=2 failed=0）。queue.offer 失败裁定：元素未入队即回撤 staged id（不产生孤儿），且通道 fail typed（ERR_STREAM_CHANNEL_OVERFLOW）阻断 checkpoint——配对不变式在所有可产出元素的路径上成立（测试类 Javadoc + 代码注释留档）
+- [x] 修复 onDispatch 入队时机（fence 判定后）与「一元素弹一 id」配对逻辑
+  - Evidence: `onDispatch` 仅 stage 单个 `volatile long stagedDispatchId`；`onMessage` 在 fence/控制面/decode 之后、queue.offer 之前才把 id 入 `pendingDispatchIds`（id 先于元素，读线程 take 后 poll 天然无竞态）；fenced/non-envelope/EOS 路径不再留孤儿 id
+- [x] 恢复 fencing/liveness/overflow Javadoc 至干净基线水平（`4263ca31b2^` 约 189 行；现混态仅 71 行）
+  - Evidence: 重写后类级 Javadoc 覆盖 fencing（含 advanceExpectedEpoch 单调语义）、recovery-replay 门控、liveness（wrong-epoch 不刷新 liveness）、overflow（bounded offer + typed failure）契约；字段/方法级 Javadoc 恢复至基线粒度
 
 Exit Criteria:
 
-- [ ] 红→绿证据；checkpoint 游标正确性 focused test 绿
-- [ ] 文件不再含反编译痕迹（人工核查记录）
-- [ ] No owner-doc update required
-- [ ] daily log 条目已更新
+- [x] 红→绿证据；checkpoint 游标正确性 focused test 绿
+  - Evidence: 红 job-mxv73wn0-152 / 绿 job-mxv73wn0-150、job-mxv73wn0-165
+- [x] 文件不再含反编译痕迹（人工核查记录）
+  - Evidence: 人工核查 `RemoteInputChannel.java`（重写后 660 行）：`(Object)`、`\u2014` 字面转义、`boolean bl = x = y` 无用变量、同包 `ChannelQueueGauges` 自导入均 0 命中；`this.` 仅保留构造器赋值（与基线一致）；import 按组分组（io.nop.* → org.slf4j → java.* → static）
+- [x] No owner-doc update required
+  - Evidence: 行为语义不变（fencing/liveness/overflow/游标修复均为审查指出的缺陷面，无新对外契约）；`RemoteInputChannel` 在 docs-for-ai 仅出现于 source-anchors 锚点行号引用，无契约描述 → No owner-doc update required
+- [x] daily log 条目已更新
+  - Evidence: `ai-dev/logs/2026/12-20.md` 顶部 plan 2648 Phase 2/3 条目
 
 ### Phase 4 - IR 语义一致性（SupervisionLoop / SSOT / join / sqlTransform / normalizer / SPI）
 

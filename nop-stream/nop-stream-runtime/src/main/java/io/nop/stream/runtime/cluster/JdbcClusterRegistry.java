@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import io.nop.api.core.annotations.core.Internal;
 import io.nop.api.core.annotations.txn.TransactionPropagation;
 import io.nop.core.lang.sql.SQL;
+import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.dataset.IDataRow;
 import io.nop.dataset.IDataSet;
@@ -447,17 +448,23 @@ public class JdbcClusterRegistry implements ClusterRegistry {
                 return;
             }
 
-            if (coordinatorTableExists() && nodeTableExists() && taskAssignmentTableExists()) {
-                tablesInitialized = true;
-                return;
+            // Create missing tables. NOTE: an existing database takes this
+            // branch too (e.g. only the node table predates WI6), so the
+            // instance_id upgrade migration below must run OUTSIDE the
+            // early-return path — it is not part of createNodeTable().
+            if (!coordinatorTableExists() || !nodeTableExists() || !taskAssignmentTableExists()) {
+                jdbcTemplate.txn().runInTransaction(querySpace, TransactionPropagation.REQUIRED, txn -> {
+                    createCoordinatorTable();
+                    createNodeTable();
+                    createTaskAssignmentTable();
+                    return null;
+                });
             }
 
-            jdbcTemplate.txn().runInTransaction(querySpace, TransactionPropagation.REQUIRED, txn -> {
-                createCoordinatorTable();
-                createNodeTable();
-                createTaskAssignmentTable();
-                return null;
-            });
+            // F-nop-stream-runtime-01: upgrade migration for a pre-WI6 node
+            // table (no instance_id column). Runs on EVERY ensureTables pass,
+            // including the legacy-database path that skips table creation.
+            migrateNodeTableInstanceIdColumn();
 
             tablesInitialized = true;
         }
@@ -515,17 +522,70 @@ public class JdbcClusterRegistry implements ClusterRegistry {
             LOG.debug("Index idx_node_lease_expire may already exist, ignoring", e);
         }
 
-        // WI6 节点替换恢复：存量库补列（H2 支持 ADD COLUMN IF NOT EXISTS）
+        LOG.info("Created table {}", NODE_TABLE);
+    }
+
+    /**
+     * WI6 node-replacement recovery upgrade migration: adds the instance_id
+     * column to a {@code nop_stream_node} table created before WI6. Must be
+     * idempotent and run even when the table already exists (the legacy
+     * database path), otherwise the first {@code getActiveNodes()} /
+     * {@code registerNode()} / {@code renewLease()} after an upgrade fails on
+     * the missing column (F-nop-stream-runtime-01).
+     *
+     * <p>Dialect-aware DDL: H2 / PostgreSQL accept
+     * {@code ADD COLUMN IF NOT EXISTS}; MySQL-family dialects do not, so the
+     * column existence is probed first (JDBC metadata via
+     * {@link IJdbcTemplate#existsColumn}) and a plain {@code ADD COLUMN} is
+     * emitted only when the column is missing. A migration failure is logged
+     * at WARN with the full cause — never silently swallowed at DEBUG.
+     */
+    private void migrateNodeTableInstanceIdColumn() {
+        if (!nodeTableExists()) {
+            // createNodeTable() creates the table with the column included.
+            return;
+        }
         try {
-            SQL alterSql = SQL.begin().name("alterNodeTableInstanceId").querySpace(querySpace)
-                    .sql("ALTER TABLE " + NODE_TABLE + " ADD COLUMN IF NOT EXISTS instance_id VARCHAR(64) DEFAULT ''")
-                    .end();
-            jdbcTemplate.executeUpdate(alterSql);
+            if (jdbcTemplate.existsColumn(querySpace, null, NODE_TABLE, "instance_id")) {
+                return;
+            }
         } catch (Exception e) {
-            LOG.debug("instance_id column may already exist, ignoring", e);
+            LOG.warn("Upgrade migration: failed to probe the instance_id column on {} "
+                    + "- attempting the dialect ALTER anyway", NODE_TABLE, e);
         }
 
-        LOG.info("Created table {}", NODE_TABLE);
+        IDialect dialect = jdbcTemplate.getDialectForQuerySpace(querySpace);
+        String ddl = buildAddInstanceIdColumnSql(dialect, NODE_TABLE);
+        try {
+            SQL alterSql = SQL.begin().name("alterNodeTableInstanceId").querySpace(querySpace)
+                    .sql(ddl).end();
+            jdbcTemplate.executeUpdate(alterSql);
+            LOG.info("Upgrade migration applied: added instance_id column to {} (dialect={})",
+                    NODE_TABLE, dialect.getName());
+        } catch (Exception e) {
+            // Loud, actionable failure: without the column every node query/write fails.
+            LOG.warn("Upgrade migration FAILED: could not add the missing instance_id column to {} "
+                    + "(dialect={}, ddl={}) - getActiveNodes/registerNode/renewLease will keep failing "
+                    + "until the column exists", NODE_TABLE, dialect.getName(), ddl, e);
+        }
+    }
+
+    /**
+     * Builds the dialect-specific {@code ALTER TABLE ... ADD COLUMN instance_id}
+     * DDL. Dialects that support {@code IF NOT EXISTS} (H2, PostgreSQL, ...)
+     * get the conditional form; MySQL-family dialects get the plain form and
+     * rely on the caller's column-existence probe.
+     */
+    static String buildAddInstanceIdColumnSql(IDialect dialect, String tableName) {
+        String name = dialect == null || dialect.getName() == null
+                ? "" : dialect.getName().toLowerCase();
+        boolean supportsIfNotExists = !(name.contains("mysql") || name.contains("mariadb")
+                || name.contains("oracle") || name.contains("mssql")
+                || name.contains("sqlserver") || name.contains("tdengine"));
+        if (supportsIfNotExists) {
+            return "ALTER TABLE " + tableName + " ADD COLUMN IF NOT EXISTS instance_id VARCHAR(64) DEFAULT ''";
+        }
+        return "ALTER TABLE " + tableName + " ADD COLUMN instance_id VARCHAR(64) DEFAULT ''";
     }
 
     private void createTaskAssignmentTable() {

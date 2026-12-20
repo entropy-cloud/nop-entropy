@@ -10,6 +10,8 @@ package io.nop.stream.runtime.cluster;
 import io.nop.commons.util.StringHelper;
 import io.nop.core.initialize.CoreInitialization;
 import io.nop.core.lang.sql.SQL;
+import io.nop.dao.dialect.DialectManager;
+import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.dao.jdbc.impl.JdbcFactory;
 
@@ -349,5 +351,86 @@ class TestJdbcClusterRegistry {
         CoordinatorInfo newCoord = registry.getActiveCoordinator("job-e2e");
         assertNotNull(newCoord);
         assertEquals("coord-e2e-new", newCoord.getCoordinatorId());
+    }
+
+    // ---- F-nop-stream-runtime-01: upgrade migration of a legacy node table ----
+
+    private void createLegacySchemaTables() {
+        jdbcTemplate.executeUpdate(SQL.begin().name("createLegacyNodeTable")
+                .sql("CREATE TABLE nop_stream_node (" +
+                        "node_id VARCHAR(255) NOT NULL, " +
+                        "endpoint VARCHAR(512) NOT NULL, " +
+                        "capacity INT NOT NULL DEFAULT 1, " +
+                        "registered_at BIGINT NOT NULL, " +
+                        "last_heartbeat_at BIGINT NOT NULL, " +
+                        "lease_expire_at BIGINT NOT NULL DEFAULT 0, " +
+                        "PRIMARY KEY (node_id))").end());
+        jdbcTemplate.executeUpdate(SQL.begin().name("createLegacyCoordinatorTable")
+                .sql("CREATE TABLE nop_stream_coordinator (" +
+                        "job_id VARCHAR(255) NOT NULL, " +
+                        "coordinator_id VARCHAR(255) NOT NULL, " +
+                        "fencing_token VARCHAR(255) NOT NULL, " +
+                        "registered_at BIGINT NOT NULL, " +
+                        "PRIMARY KEY (job_id))").end());
+        jdbcTemplate.executeUpdate(SQL.begin().name("createLegacyTaskAssignmentTable")
+                .sql("CREATE TABLE nop_stream_task_assignment (" +
+                        "job_id VARCHAR(255) NOT NULL, " +
+                        "vertex_id VARCHAR(255) NOT NULL, " +
+                        "subtask_index INT NOT NULL, " +
+                        "node_id VARCHAR(255) NOT NULL, " +
+                        "attempt_id VARCHAR(255) NOT NULL, " +
+                        "fencing_token VARCHAR(255) NOT NULL, " +
+                        "assigned_at BIGINT NOT NULL, " +
+                        "PRIMARY KEY (job_id, vertex_id, subtask_index))").end());
+    }
+
+    @Test
+    void testLegacySchemaWithoutInstanceIdColumnUpgrades() {
+        // Preset a pre-WI6 database: all three tables exist, node has NO instance_id
+        // column. Before the fix ensureTables() early-returned and the first
+        // registerNode/getActiveNodes failed on the missing column.
+        createLegacySchemaTables();
+        assertFalse(jdbcTemplate.existsColumn("default", null, "nop_stream_node", "instance_id"));
+
+        JdbcClusterRegistry legacyRegistry = new JdbcClusterRegistry(jdbcTemplate);
+        legacyRegistry.registerNode("node-legacy", "10.0.0.9:8080", 2, "inst-legacy-1");
+
+        assertTrue(jdbcTemplate.existsColumn("default", null, "nop_stream_node", "instance_id"),
+                "upgrade migration must add the missing instance_id column");
+        List<NodeInfo> nodes = legacyRegistry.getActiveNodes();
+        assertEquals(1, nodes.size());
+        assertEquals("node-legacy", nodes.get(0).getNodeId());
+        assertEquals("inst-legacy-1", nodes.get(0).getInstanceId());
+    }
+
+    @Test
+    void testLegacyNodeTableRenewLeaseAfterUpgrade() {
+        createLegacySchemaTables();
+        JdbcClusterRegistry legacyRegistry = new JdbcClusterRegistry(jdbcTemplate);
+        legacyRegistry.registerNode("node-legacy", "10.0.0.9:8080", 2, "inst-legacy-1");
+        assertTrue(legacyRegistry.renewLease("node-legacy", 30000L, "inst-legacy-1"));
+    }
+
+    // ---- Dialect-specific migration DDL (plan 2648 Phase 2: no real MySQL required) ----
+
+    @Test
+    void testDialectSpecificAddInstanceIdColumnSql() {
+        IDialect mysql = DialectManager.instance().getDialect("mysql");
+        IDialect mariadb = DialectManager.instance().getDialect("mariadb");
+        IDialect h2 = DialectManager.instance().getDialect("h2");
+        IDialect postgres = DialectManager.instance().getDialect("postgresql");
+
+        // MySQL family: no ADD COLUMN IF NOT EXISTS - caller probes first, then plain ALTER.
+        String mysqlSql = JdbcClusterRegistry.buildAddInstanceIdColumnSql(mysql, "nop_stream_node");
+        assertFalse(mysqlSql.contains("IF NOT EXISTS"));
+        assertTrue(mysqlSql.startsWith("ALTER TABLE nop_stream_node ADD COLUMN instance_id"));
+        String mariadbSql = JdbcClusterRegistry.buildAddInstanceIdColumnSql(mariadb, "nop_stream_node");
+        assertFalse(mariadbSql.contains("IF NOT EXISTS"));
+
+        // H2 / PostgreSQL: conditional form is allowed.
+        assertTrue(JdbcClusterRegistry.buildAddInstanceIdColumnSql(h2, "nop_stream_node")
+                .contains("ADD COLUMN IF NOT EXISTS instance_id"));
+        assertTrue(JdbcClusterRegistry.buildAddInstanceIdColumnSql(postgres, "nop_stream_node")
+                .contains("ADD COLUMN IF NOT EXISTS instance_id"));
     }
 }
