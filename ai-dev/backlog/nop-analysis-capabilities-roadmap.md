@@ -57,7 +57,7 @@
 
 ### M6 — 文档与路由收口
 
-- [ ] WI12 文档与路由收口：更新 `docs-for-ai/03-modules/nop-code.md`（CLI 使用面）、新增或扩展 actuator owner doc（落 03-modules 或 `docs-for-ai/02-core-guides/debugging-and-diagnostics.md`，由 WI0 裁定）、`docs-for-ai/INDEX.md` 路由、`docs-for-ai/04-reference/source-anchors.md` 锚点、`docs-for-ai/01-repo-map/module-groups.md` 的 nop-code-cli/nop-actuator 登记；边界说明只在本文件维护，不修改 deep-analysis-roadmap（其 owner 另行协调）（Deliverable: 文档 + 路由更新；deps: WI4 + WI6 + WI8 + WI9 + WI10 + WI11（传递覆盖 WI1–WI11；完成或显式延期裁定）；Item Type: Proof）
+- [x] WI12 文档与路由收口：更新 `docs-for-ai/03-modules/nop-code.md`（CLI 使用面）、新增或扩展 actuator owner doc（落 03-modules 或 `docs-for-ai/02-core-guides/debugging-and-diagnostics.md`，由 WI0 裁定）、`docs-for-ai/INDEX.md` 路由、`docs-for-ai/04-reference/source-anchors.md` 锚点、`docs-for-ai/01-repo-map/module-groups.md` 的 nop-code-cli/nop-actuator 登记；边界说明只在本文件维护，不修改 deep-analysis-roadmap（其 owner 另行协调）（Deliverable: 文档 + 路由更新；deps: WI4 + WI6 + WI8 + WI9 + WI10 + WI11（传递覆盖 WI1–WI11；完成或显式延期裁定）；Item Type: Proof）
 
 ## Current Baseline（2026-12-19 起草时核对；WI0 以正式盘点记录收口）
 

@@ -90,3 +90,4 @@
 | 文档 | 场景 |
 |------|------|
 | `04-reference/common-java-helpers.md` | CoreMetrics、StringHelper、JsonTool 等 helper 速查 |
+| `03-modules/nop-actuator.md` | 运行时内省端点的启用 / 调用 / 门控 / 脱敏边界 |

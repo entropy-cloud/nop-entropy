@@ -123,6 +123,7 @@
 | 查外部应用页面 DSL 示例代码片段 | `02-core-guides/external-app-examples.md` |
 | 理解认证与权限控制 | `02-core-guides/auth-and-permissions.md` |
 | 调试与排障 | `02-core-guides/debugging-and-diagnostics.md` |
+| **启用/调用运行时内省端点（actuator：门控、授权、脱敏、端点发现）** | **`03-modules/nop-actuator.md`** |
 | 理解 VFS 路径解析与资源加载 | `02-core-guides/vfs-and-resource-resolution.md` |
 | 做 Delta 定制 | `02-core-guides/delta-customization.md` |
 | 编写 XDef / XDSL 文件 | `02-core-guides/xdef-and-xdsl.md` |
@@ -232,6 +233,7 @@
 | 理解 nop-tcc（TCC 分布式事务） | `03-modules/nop-tcc.md` |
 | 理解 nop-metadata（联邦式元数据 / BI 语义层 / 血缘 / 质量 / 对账） | `03-modules/nop-metadata.md`（含 I*Biz 接口契约 + 5 大功能场景 + 失败路径显式化原则） |
 | 理解 nop-code 模块（代码索引与分析） | `03-modules/nop-code.md` |
+| **运行 nop-code CLI（headless 索引/导出/图/符号/资源依赖）** | **`03-modules/nop-code.md`** |
 | **理解 nop-plugin（plugin 框架：单层六态生命周期/插件级依赖/coeffect/兼容双轨/getService 代理/定义级命令路由/HMR/SHA256 校验）** | **`03-modules/nop-plugin.md`** |
 | **使用 nop-network（IHttpClient 文件上传双模式/断点续传下载/摘要校验；MQTT 下行推送/订阅路由/IMessageService 桥接）** | **`03-modules/nop-network.md`** |
 | 查实现锚点 / 符号定义 | `04-reference/source-anchors.md` |

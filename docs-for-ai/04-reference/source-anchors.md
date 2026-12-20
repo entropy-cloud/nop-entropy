@@ -266,6 +266,9 @@
 | `META-005` | `nop-metadata/nop-metadata-service/src/main/java/io/nop/metadata/service/quality/MetaQualityCheckpointScheduler.java` (`init` + `registerCheckpoint` + `executeScheduledCheckpoint`) | cron 调度器：启动 scanner 全量注册 ACTIVE 检查点的 cron job（D4）；运行时增量（save/delete override 调用 register/unregister）；BeanMethodJobInvoker 反射调用 `executeScheduledCheckpoint` 委托 raw impl `NopMetaQualityCheckpointBizModel.executeCheckpoint`（D3 path b，绕过 BizProxy 事务隔离问题） |
 | `PERSIST-001` | `nop-sys/nop-sys-dao/src/main/java/io/nop/sys/dao/lock/SysDaoResourceLockManager.java` (`tryResetLease` / `releaseLock`) + `nop-auth/nop-auth-service/src/main/java/io/nop/auth/service/mfa/store/DbMfaChallengeStore.java` + `nop-persistence/nop-orm/src/main/java/io/nop/orm/loader/JdbcQueryExecutor.java`（`eql.isAllowUnderscoreName()`） | **直接 SQL 使用边界的规范锚点**：EQL 条件更新/删除规范样例（实体名 + `session.executeUpdate` 返回 affected rows，带 version/holderId 条件）；raw SQL 豁免样例（单语句原子计数/一次性消费/绕过会话缓存读）；`orm()` 执行的文本一律按 EQL 编译（物理表名需 `allowUnderscoreName`，否则 `ERR_EQL_UNKNOWN_ENTITY_NAME`）。判定规则见 `../02-core-guides/model-first-development.md`「直接 SQL 的使用边界」 |
 
+| `NOPCLI-001` | `nop-code/nop-code-cli/src/main/java/io/nop/code/cli/NopCodeCliMain.java`（:18 入口类、:34 main、:19-21 退出码）+ `.../NopCodeRootCommand.java`（:10-11 子命令注册、:13-34 全局选项）+ `.../NopCodeCliExceptionHandler.java`（:10 执行异常映射）+ `.../BootstrapOptions.java`（:23-26 选项名） | 进程契约锚点：一次调用一个命令、stdout 单载荷、stderr 诊断、退出码 0/1/2。完整契约见 AI 开发记录区的 nop-code CLI 设计（docs-for-ai 边界规则不直链） |
+| `ACTUATOR-001` | `nop-dev-tools/nop-actuator/src/main/java/io/nop/actuator/security/ActuatorAccessGuard.java`（:22 类、:26 requireAdmin）+ `.../ActuatorConfigs.java`（:22 起模块开关与上限）+ `.../ActuatorEndpointRegistry.java`（:30 注册表）+ `nop-dev-tools/nop-actuator/src/main/resources/_vfs/nop/actuator/beans/app-actuator.beans.xml`（:12-82 装配与端点条件） | 门控/守卫/注册表锚点：三层门控、fail-closed 管理员守卫、端点开关由注册表 id 派生。完整契约见 AI 开发记录区的 nop-actuator 设计与 `../03-modules/nop-actuator.md` |
+
 ## 平台并发原语锚点
 
 | Anchor | 载体 | 契约 |

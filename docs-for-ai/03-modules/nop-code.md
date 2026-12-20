@@ -23,6 +23,39 @@
 
 > 图分析能力（community detection/Leiden、critical-node scoring、impact analysis、graph diff、dependency cycles）不在本模块，而在**独立的顶层模块 `nop-graph/`**（`nop-graph-api` + `nop-graph-core`），见 `../01-repo-map/module-groups.md`。`nop-code` 的子模块清单中**没有** `nop-code-graph`。`nop-code` 通过 `io.nop.graph.api.IGraph` 抽象消费该库（`CodeCallGraph` 是适配器）。
 
+## nop-code CLI（headless 进程入口）
+
+`nop-code-cli` 是 headless 一次性进程入口与薄适配器：只拥有参数解析、路径与 indexId 校验、stdout/stderr 路由和退出码映射；能力来自 `ICodeIndexService`、`ICodeIndexExporter`、`GraphExporter` 与 `IResourceDependencyIndexService`，不解析源码、不建图、不改写导出结果。
+
+命令族：
+
+- `index`：建索引 / `--list` / `--stats` / `--delete`，四种模式恰好一种。
+- `export`：整索引导出（`--split`、`--out` 等），原样复用 `ICodeIndexExporter`。
+- `graph`：导出调用图（JSON / GraphML / Mermaid）。
+- `symbol`：符号查询族，子命令 `find`、`get`、`outline`、`source`、`refs`、`type-hierarchy`、`call-hierarchy`。
+- `resource-deps`：对已有索引构建并持久化资源依赖边（**写触发**，不是 `index` 的第五种模式；`index` 的四模式规则不因它改变）。
+
+取得与运行：
+
+```bash
+./mvnw -pl nop-code/nop-code-cli -am package
+java -jar nop-code/nop-code-cli/target/nop-code.jar [global options] <command>
+```
+
+全局选项：`--db`、`--data-dir`、`--artifact-root`、`--stacktrace`。缺省是 H2 文件库（`~/.nop-code/db`）；`mem` 只用于一次性流水或测试。完整取值域与数据源规则以 AI 开发记录区的 nop-code CLI 设计 §3.2 为准（纯文本引用，不直链）。
+
+输出与退出码：成功命令的 stdout 恰好一个载荷文档 + 换行；`--help` / `--version` 向 stdout 输出文本；stderr 只放诊断。退出码 `0` 成功 / `1` 执行失败 / `2` 用法或输入错误（`130` 是 JVM 对 SIGINT 的缺省行为，不由 CLI 定义）。
+
+最小示例：
+
+```bash
+java -jar nop-code/nop-code-cli/target/nop-code.jar index --project /path/to/project --index-id demo
+java -jar nop-code/nop-code-cli/target/nop-code.jar export --index-id demo --collections symbols,calls
+java -jar nop-code/nop-code-cli/target/nop-code.jar symbol find --index-id demo --query User
+```
+
+完整命令、选项与载荷表以 AI 开发记录区的 nop-code CLI 设计 §3.3 / §3.4 为准（纯文本引用，不直链）；导出格式契约见本页「整索引导出契约」节，其 owner design 是 AI 开发记录区的 index-export 设计（docs-for-ai 边界规则不直链）。
+
 ## 核心 API 清单
 
 ### ICodeIndexService (main service interface)
