@@ -46,6 +46,7 @@ import java.util.List;
 
 import static io.nop.core.type.PredefinedGenericTypes.X_NODE_TYPE;
 import static io.nop.xlang.XLangErrors.ARG_EXPR;
+import static io.nop.xlang.XLangErrors.ARG_EXPECTED;
 import static io.nop.xlang.XLangErrors.ARG_NODE;
 import static io.nop.xlang.XLangErrors.ARG_STD_DOMAIN;
 import static io.nop.xlang.XLangErrors.ERR_EXEC_NOT_LITERAL_VALUE;
@@ -332,10 +333,21 @@ public class XLangCompileTool implements IStdDomainRegistry {
         }
 
         if (coreExpr instanceof ArrowFunctionExpression) {
+            // 兼容 JS/AI 习惯的完整 lambda 形式：body 为单个箭头函数且参数个数与声明一致时，
+            // 直接以该 lambda 作为函数实现（参数名是本地实现细节，签名约束来自 xdef 的个数/类型）。
+            // 原语义中"函数体唯一语句是 lambda"是无副作用的死代码（创建后丢弃），此处为严格增强：
+            // 所有原本合法的程序行为不变。
+            ArrowFunctionExpression fnExpr = (ArrowFunctionExpression) coreExpr;
+            if (fnExpr.getParams().size() == functionType.getFuncArgCount()) {
+                fnExpr.setLocation(node.getLocation());
+                fnExpr.setFuncName("<" + node.getTagName() + ">");
+                return compileFunction(fnExpr);
+            }
             throw new NopException(ERR_XPL_FN_BODY_IS_FUNCTION)
                     .source(node)
                     .param(ARG_STD_DOMAIN, "xpl:fn")
-                    .param(ARG_NODE, node);
+                    .param(ARG_NODE, node)
+                    .param(ARG_EXPECTED, functionType.getFuncArgNames());
         }
 
         ArrowFunctionExpression func = new ArrowFunctionExpression();
