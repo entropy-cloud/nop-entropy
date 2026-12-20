@@ -84,6 +84,7 @@ NopResourceDependency
 - **资源级未解析归属（WI6 补充裁定）**：资源级边的未解析事实一律以边自身 resolved=false 承载，不写 NopCodeUnresolvedRef（该表仅符号级）——§4.3「ActionSchema action 名无法静态绑定的记 UnresolvedRef」按此口径执行。
 - **未解析归属（WI1 范围裁定）**：`resolved=false` 的事实记入本实体行本身，不写 `NopCodeUnresolvedRef`（§3.3 的 UnresolvedRef 规则针对符号级引用，资源级边不适用）。
 - **生命周期契约集成**（对齐 `docs-for-ai/03-modules/nop-code.md` 既有契约）：`deleteIndex` 的 12 实体清理清单加入本实体；`exportIndex` 集合白名单加入对应导出；边数上限采用 fail-fast 抛错（有意偏离既有提取器 WARN+截断惯例——静默截断会使"全仓图"失真）；增量失效挂接 `triggerIncrementalIndex`（指纹保存后 `rebuildEdgesForChangedPaths`），变更路径为 toPath 时须重建被删边 fromPath 资源的出边（反向依赖修复）；失败随事务回滚。
+- **外部事实元数据**：`extData`（jsonContent，4096）承载外部 analysis store 导入的原始元数据（原始边类型、provenance、端点类型、formatVersion、sourceSystem、sourcePath、gapReason）。外部事实以独立 `external` 层写入（`deltaLayer=external`、`layerPriority=0` 哨兵、`moduleId=external/<sourceSystem>`），不参与平台 Delta 层序。节点身份、桥接、上限与格式契约见 `external-store-import-design.md`。
 
 edgeType 字典（新增 `code/edge-type` 字典，orm.xml 内嵌 `<dict>` 块定义、经 nop-code-meta codegen 产出 yaml；字典 code 用 UPPER_SNAKE，如 `LOADER_REF`）：
 
@@ -208,7 +209,7 @@ IResourceEdgeExtractor {
 | WI7 | §4.2（xlib 边属 loader-ref/include） |
 | WI8–11 | §4.4, §4.5 |
 | WI12–15 | §5 |
-| WI16–17 | 外部仓导入，另行设计文档（analysis-store JSON → 本图节点/边映射） |
+| WI16–17 | 外部仓导入：`external-store-import-design.md`（analysis-store JSON → 本图节点/边映射；本档 §3.2 外部事实元数据列） |
 | WI18 | §6 风险 1（表达式字面量启发式扫描） |
 
 
@@ -222,3 +223,6 @@ IResourceEdgeExtractor {
 时为 null）。joinKey 归一规则与入边计数规则（排除 self/LOADER_REF，BIZ_REF 才计 bizAction
 入边）见 `DeadSurfaceStaticInventory` javadoc（代码级 SSOT）。采样 trace 不参与对拍
 （语义纪律：未见≠没发生）。
+
+ finding 导出契约（observability-analysis-fusion WI6，Plan 2645）：`DeadSurfaceBizModel.exportFinding(ledgerId, sessionId?, indexId?)`（admin）输出结构化 analysis finding——findingId 确定性（`dead-surface-<ledgerId>[#indexId]`，可复算对账）、type=`dead-surface-reconcile`、producer=`nop-entropy/dead-surface`、createdAt，payload 复用 reconcile 组装（states/unresolved/envelope 同源），诚实信封字段（captureWindow/dataSource=full/join 失配率）缺失显式抛 `nop.err.code.finding-envelope-missing`（不产无信封 finding）。序列化形态（JsonTool.stringify 可 round-trip）即「可导入 JSON 形态」的本仓验证口径；KMS 侧 analysis-finding 导入协议归 kms 仓 roadmap M3，本仓不实现。
+
