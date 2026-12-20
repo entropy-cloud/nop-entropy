@@ -46,6 +46,14 @@
         <activities>csv-set</activities>
 
         <!--
+            XPL域选用规则（本模型统一约定）：
+            - xpl-predicate：布尔守卫表达式，无参数，从IEvalScope读状态机变量。编译到IEvalPredicate
+              （FilterBeanExpressionCompiler），可降级为结构化filter bean，保持守卫可分析/可翻译。用于 when。
+            - xpl：无值动作（语句序列），编译到IEvalAction。用于 invoke、on-entry、on-exit。
+            - xpl-fn:(参数)=>返回类型：带签名函数，编译到IEvalFunction，按声明签名注入实参。
+              用于 handle-error、invoke-action、message-type-getter 等需要参数的回调。
+            不要把三者混用：守卫统一为xpl-fn会失去谓词的结构化编译路径；无参动作写xpl-fn是纯仪式。
+
             @event 事件的名称。规定了如下特殊的名称：always表示自动触发，不需要收到事件。 *表示任意事件都导致触发。
 
             event类型为任意字符串（非标识符域）：它是运行时的匹配值而非delta键，且经常由message-type-getter
