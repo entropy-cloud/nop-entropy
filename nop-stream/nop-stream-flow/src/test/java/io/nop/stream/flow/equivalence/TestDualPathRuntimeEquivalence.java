@@ -512,8 +512,8 @@ class TestDualPathRuntimeEquivalence {
                         + "<sink id=\"out\" bean=\"joinSink\"/>"
                         + "</transforms>"
                         + "<edges>"
-                        + "<edge id=\"eL\" from=\"sL\" to=\"jn\"/>"
-                        + "<edge id=\"eR\" from=\"sR\" to=\"jn\"/>"
+                        + "<edge id=\"eL\" from=\"sL\" to=\"jn\" side=\"left\"/>"
+                        + "<edge id=\"eR\" from=\"sR\" to=\"jn\" side=\"right\"/>"
                         + "<edge id=\"eOut\" from=\"jn\" to=\"out\"/>"
                         + "</edges>");
         List<Map<String, Object>> left = List.of(

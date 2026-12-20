@@ -19,6 +19,10 @@ import io.nop.stream.core.model.graph.GraphStateDecl;
 import io.nop.stream.core.model.graph.GraphStream;
 import io.nop.stream.core.model.graph.KeyingSpec;
 import io.nop.stream.core.model.graph.WindowSpec;
+import io.nop.stream.core.exceptions.NopStreamErrors;
+import io.nop.stream.core.exceptions.StreamException;
+
+import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -83,10 +87,10 @@ public final class StreamModelNormalizer {
      */
     public static GraphIR normalize(XNode streamNode) {
         if (streamNode == null)
-            throw new IllegalArgumentException("normalize: stream node is null");
+            throw invalidArg("normalize: stream node is null");
 
         if (streamNode.childByTag("sql") != null)
-            throw new UnsupportedOperationException(
+            throw unsupported(
                     "normalize: top-level <sql> is a model generator whose compilation "
                             + "produces a stream model, not IR entries — SQL-to-IR direct "
                             + "compilation arrives with WI9; not silently skipped");
@@ -121,9 +125,9 @@ public final class StreamModelNormalizer {
         java.util.Set<String> patternIds = new java.util.HashSet<>();
         for (io.nop.stream.core.model.graph.GraphPatternSpec p : ctx.patterns) {
             if (!patternIds.add(p.getId()))
-                throw new IllegalArgumentException("normalize: duplicate pattern spec id "
-                        + p.getId() + " — single-pattern patternRef 与多 pattern 展开共享"
-                        + "一个 id 空间，必须全局唯一");
+                throw invalidArg("normalize: duplicate pattern spec id "
+                        + p.getId() + " — single-pattern patternRef and the multi-pattern"
+                        + " expansion share one id space, which must be globally unique");
         }
         io.nop.stream.core.model.graph.GraphIRRuntimeFace.derive(ir);
         io.nop.stream.core.model.GraphIRContracts.validateStateDecls(ir);
@@ -158,6 +162,8 @@ public final class StreamModelNormalizer {
         final Map<String, String[]> resolvedEdges = new LinkedHashMap<>();
         /** 摊平边 id → HASH keyExpr（仅 keyBy 摊平产生的边有值）。 */
         final Map<String, String> resolvedKeyExprs = new LinkedHashMap<>();
+        /** Plan 2648: 摊平边 id → join side 声明（left/right，仅声明在指向 join 的边上有值）。 */
+        final Map<String, String> resolvedJoinSides = new LinkedHashMap<>();
         /** 摊平边 id → 承载其边级元数据的声明边 XNode（WI6 canonical：派生边继承
          * X→keyBy 物理边的元数据）。 */
         final Map<String, XNode> resolvedEdgeMeta = new LinkedHashMap<>();
@@ -199,14 +205,14 @@ public final class StreamModelNormalizer {
             for (XNode e : edges.getChildren()) {
                 String id = e.attrText("id");
                 if (ctx.edges.putIfAbsent(id, e) != null)
-                    throw new IllegalArgumentException("normalize: duplicate edge id " + id);
+                    throw invalidArg("normalize: duplicate edge id " + id);
                 // FDP-6（WI14 keep-reject 对齐）：边 flow-control 四属性在路径 A 是
                 // typed reject（无执行载体），IR 面同样拒绝——绝不静默接受后 canonical
                 // 化死数据
                 for (String attr : new String[]{"flowControlPolicy", "queueCapacity",
                         "receiveWindow", "packetSize"}) {
                     if (e.attrText(attr) != null)
-                        throw new IllegalArgumentException("normalize: edge " + id
+                        throw invalidArg("normalize: edge " + id
                                 + " declares flow-control attribute '" + attr
                                 + "' — the declarative wiring has no execution carrier on"
                                 + " either build path (WI14 adjudicated keep-reject)");
@@ -233,20 +239,20 @@ public final class StreamModelNormalizer {
                 continue;
             String prodTag = ctx.transformTags.get(en.getKey());
             if ("keyBy".equals(prodTag))
-                throw new IllegalArgumentException("normalize: keyBy " + en.getKey()
+                throw invalidArg("normalize: keyBy " + en.getKey()
                         + " cannot declare as= — keyBy flattens into edge partitioning");
             // E3 R1 m2 (WI8)：sink 无输出流，as= 无语义
             if ("sink".equals(prodTag))
-                throw new IllegalArgumentException("normalize: sink " + en.getKey()
+                throw invalidArg("normalize: sink " + en.getKey()
                         + " cannot declare as= — a sink has no output stream");
             // E3 R1 m3 (WI8)：通道名不得别名 transform id
             if (ctx.transforms.containsKey(as))
-                throw new IllegalArgumentException("normalize: named stream channel '" + as
+                throw invalidArg("normalize: named stream channel '" + as
                         + "' collides with a transform id — channel identity must not "
                         + "alias a node identity");
             String prev = channelProducer.putIfAbsent(as, en.getKey());
             if (prev != null)
-                throw new IllegalArgumentException("normalize: named stream channel '" + as
+                throw invalidArg("normalize: named stream channel '" + as
                         + "' has duplicate producers (" + prev + ", " + en.getKey() + ")");
         }
         // WI8 multi-pattern cep：每个 <pattern as=...> 子声明是 cep 节点的输出通道
@@ -262,12 +268,12 @@ public final class StreamModelNormalizer {
                     continue;
                 // E3 R2 M1 (WI8)：子级通道别名 transform id 立即拒绝
                 if (ctx.transforms.containsKey(as))
-                    throw new IllegalArgumentException("normalize: named stream channel '"
+                    throw invalidArg("normalize: named stream channel '"
                             + as + "' collides with a transform id — channel identity "
                             + "must not alias a node identity");
                 String prev = channelProducer.putIfAbsent(as, en.getKey());
                 if (prev != null)
-                    throw new IllegalArgumentException("normalize: named stream channel '" + as
+                    throw invalidArg("normalize: named stream channel '" + as
                             + "' has duplicate producers (" + prev + ", " + en.getKey() + ")");
             }
         }
@@ -278,29 +284,29 @@ public final class StreamModelNormalizer {
                 continue;
             String tag = ctx.transformTags.get(nodeId);
             if ("keyBy".equals(tag))
-                throw new IllegalArgumentException("normalize: keyBy " + nodeId
+                throw invalidArg("normalize: keyBy " + nodeId
                         + " cannot declare input= — keyBy flattens into edge partitioning");
             // E3 R1 m1 (WI8)：source 是拓扑根——入边（含 input= 绑定派生的合成边）
             // 是文法错误，builder 面同样拒绝
             if ("source".equals(tag))
-                throw new IllegalArgumentException("normalize: source " + nodeId
+                throw invalidArg("normalize: source " + nodeId
                         + " cannot declare input= — a source has no upstream");
             String producer = channelProducer.get(input);
             if (producer == null)
-                throw new IllegalArgumentException("normalize: <" + tag + " id=" + nodeId
+                throw invalidArg("normalize: <" + tag + " id=" + nodeId
                         + "> binds input='" + input + "' but no producer declares as='"
                         + input + "'");
             // 显式入边与 input 绑定并存 = 歧义绑定
             boolean hasExplicitIncoming = ctx.edges.values().stream()
                     .anyMatch(e -> nodeId.equals(e.attrText("to")));
             if (hasExplicitIncoming)
-                throw new IllegalArgumentException("normalize: <" + tag + " id=" + nodeId
+                throw invalidArg("normalize: <" + tag + " id=" + nodeId
                         + "> declares both an explicit incoming edge and input='" + input
                         + "' — use one binding style");
             // 合成边：首个消费者用通道名，后续按 channel@consumer 派生
             String edgeId = ctx.edges.containsKey(input) ? input + "@" + nodeId : input;
             if (ctx.edges.containsKey(edgeId))
-                throw new IllegalArgumentException("normalize: derived named-binding edge id "
+                throw invalidArg("normalize: derived named-binding edge id "
                         + edgeId + " collides with an existing edge");
             io.nop.core.lang.xml.XNode synthetic = io.nop.core.lang.xml.XNode.make("edge");
             synthetic.setAttr("id", edgeId);
@@ -308,6 +314,28 @@ public final class StreamModelNormalizer {
             synthetic.setAttr("to", nodeId);
             ctx.edges.put(edgeId, synthetic);
         }
+    }
+
+
+    // ==================== typed failure helpers (plan 2648, F-flow-04) ====================
+
+    /**
+     * Plan 2648 (F-flow-04): boundary (declared-input) validation failures throw the
+     * module-level typed exception with the detail param — never a bare JDK
+     * {@link IllegalArgumentException}. Internal programming invariants keep JDK
+     * exceptions. All messages are English.
+     */
+    private static StreamException invalidArg(String detail) {
+        StreamException ex = new StreamException(ERR_STREAM_INVALID_ARG);
+        ex.param(NopStreamErrors.ARG_DETAIL, detail);
+        return ex;
+    }
+
+    /** Plan 2648 (F-flow-04): typed reject for unsupported declared SQL surfaces. */
+    private static StreamException unsupported(String detail) {
+        StreamException ex = new StreamException(ERR_STREAM_INVALID_ARG);
+        ex.param(NopStreamErrors.ARG_DETAIL, detail);
+        return ex;
     }
 
     private static void collectTransforms(NormalizeCtx ctx) {
@@ -318,15 +346,15 @@ public final class StreamModelNormalizer {
             String id = t.attrText("id");
             String tag = t.getTagName();
             if (!TRANSFORM_KINDS.contains(tag))
-                throw new IllegalArgumentException(
+                throw invalidArg(
                         "normalize: unknown transform kind <" + tag + "> (id=" + id + ")");
             if (ctx.transforms.putIfAbsent(id, t) != null)
-                throw new IllegalArgumentException("normalize: duplicate transform id " + id);
+                throw invalidArg("normalize: duplicate transform id " + id);
             ctx.transformTags.put(id, tag);
             if ("keyBy".equals(tag)) {
                 String keyExpr = t.attrText("keyExpr");
                 if (keyExpr == null || keyExpr.isEmpty())
-                    throw new IllegalArgumentException(
+                    throw invalidArg(
                             "normalize: <keyBy id=" + id + "> missing keyExpr");
                 ctx.keyByExprs.put(id, keyExpr);
             }
@@ -339,7 +367,7 @@ public final class StreamModelNormalizer {
                 // 存在的 transform——拼错的 id 在路径 A 是 typed reject，IR 面不得静默
                 // 通过（bean instanceof 深校验在 launcher 面有 compiledModel 时补齐）
                 if (!ctx.transforms.containsKey(value))
-                    throw new IllegalArgumentException("normalize: checkpointParticipant '"
+                    throw invalidArg("normalize: checkpointParticipant '"
                             + value + "' does not reference an existing transform");
                 ctx.participants.add(value);
             }
@@ -394,14 +422,14 @@ public final class StreamModelNormalizer {
             // 首边保留原 id，派生 id 冲突 fail-fast）
             java.util.TreeSet<String> downs = keyByDownstream.get(to);
             if (downs == null || downs.isEmpty())
-                throw new IllegalArgumentException("normalize: keyBy " + to
+                throw invalidArg("normalize: keyBy " + to
                         + " has no outgoing edge");
             String keyExpr = ctx.keyByExprs.get(to);
             int i = 0;
             for (String down : downs) {
                 String edgeId = i == 0 ? id : id + "@" + down;
                 if (i > 0 && ctx.edges.containsKey(edgeId))
-                    throw new IllegalArgumentException("normalize: derived edge id "
+                    throw invalidArg("normalize: derived edge id "
                             + edgeId + " collides with an existing edge");
                 ctx.resolvedEdges.put(edgeId, new String[]{from, down});
                 ctx.resolvedKeyExprs.put(edgeId, keyExpr);
@@ -419,20 +447,20 @@ public final class StreamModelNormalizer {
             // 非 FORWARD 分区会被静默丢弃——typed reject，绝不静默降级
             String declared = e.attrText("partition", "FORWARD");
             if (!"FORWARD".equalsIgnoreCase(declared)) {
-                throw new IllegalArgumentException("normalize: edge " + id
+                throw invalidArg("normalize: edge " + id
                         + " (" + from + " -> " + to + ") declares partition=" + declared
-                        + " on a keyBy→consumer edge — keyBy 摊平强制 HASH+keyExpr，"
-                        + "声明的分区被静默丢弃属文法错误");
+                        + " on a keyBy-to-consumer edge — keyBy flattening enforces HASH+keyExpr;"
+                        + " silently dropping a declared partitioning is a grammar error");
             }
             // WI6 canonical 契约：keyBy→consumer 边上的边级元数据在扇出中无法唯一
             // 归属（N 条派生边共享同一声明即歧义）——typed reject，不静默丢弃
             for (String meta : new String[]{"outputTag", "flowControlPolicy",
                     "queueCapacity", "receiveWindow", "packetSize"}) {
                 if (e.attrText(meta) != null) {
-                    throw new IllegalArgumentException("normalize: edge " + id
+                    throw invalidArg("normalize: edge " + id
                             + " (" + from + " -> " + to + ") declares " + meta
-                            + " on a keyBy→consumer edge — fan-out 展开为 N 条 HASH 派生边，"
-                            + "边级元数据无法唯一归属；请声明在 X→keyBy 物理边上");
+                            + " on a keyBy-to-consumer edge — fan-out expands to N derived HASH edges"
+                            + " where per-edge metadata cannot be uniquely attributed; declare it on the X-to-keyBy physical edge instead");
                 }
             }
         }
@@ -460,18 +488,18 @@ public final class StreamModelNormalizer {
             XNode winNode = ctx.transforms.get(winId);
             List<String> outs = ctx.outgoing(winId);
             if (outs.size() != 1)
-                throw new IllegalArgumentException("normalize: window " + winId
+                throw invalidArg("normalize: window " + winId
                         + " must feed exactly one aggregate/reduce consumer, found "
                         + outs.size());
             String consumer = ctx.resolvedEdges.get(outs.get(0))[1];
             String consumerTag = ctx.transformTags.get(consumer);
             if (!"aggregate".equals(consumerTag) && !"reduce".equals(consumerTag))
-                throw new IllegalArgumentException("normalize: window " + winId
+                throw invalidArg("normalize: window " + winId
                         + " must feed an <aggregate>/<reduce> consumer, found <"
                         + consumerTag + " id=" + consumer + ">");
             List<String> ins = ctx.incoming(winId);
             if (ins.size() != 1)
-                throw new IllegalArgumentException("normalize: window " + winId
+                throw invalidArg("normalize: window " + winId
                         + " must have exactly one input, found " + ins.size());
             // WindowSpec 内联绑定到消费者
             ctx.virtualWindowSpecs.put(consumer,
@@ -514,6 +542,21 @@ public final class StreamModelNormalizer {
             s.setQueueCapacity(attrIntOrNull(e, "queueCapacity"));
             s.setReceiveWindow(attrIntOrNull(e, "receiveWindow"));
             s.setPacketSize(attrIntOrNull(e, "packetSize"));
+            // Plan 2648 (F-flow-01): explicit join side binding — the declared
+            // edge side (left/right) is the join side contract; IR streams are
+            // canonically id-sorted, so declaration order cannot carry it.
+            String joinSide = e.attrText("side");
+            if (joinSide != null) {
+                String normalizedSide = joinSide.trim().toLowerCase(java.util.Locale.ROOT);
+                if (!"left".equals(normalizedSide) && !"right".equals(normalizedSide)) {
+                    throw new StreamException(ERR_STREAM_INVALID_ARG)
+                            .param(NopStreamErrors.ARG_DETAIL,
+                                    "normalize: edge " + id + " (" + e.attrText("from") + " -> "
+                                            + e.attrText("to") + ") declares side='" + joinSide
+                                            + "' — only 'left'/'right' are valid join sides");
+                }
+                ctx.resolvedJoinSides.put(id, normalizedSide);
+            }
             ctx.streams.add(s);
         });
     }
@@ -532,7 +575,7 @@ public final class StreamModelNormalizer {
                 continue;
             String toTag = ctx.transformTags.get(s.getToOperator());
             if ("union".equals(toTag) || "join".equals(toTag))
-                throw new IllegalArgumentException("normalize: stream " + s.getId()
+                throw invalidArg("normalize: stream " + s.getId()
                         + " declares HASH partitioning into <" + toTag + " id="
                         + s.getToOperator() + "> — a HASH edge into a multi-input node is"
                         + " redundant: union carries no keyBy and a join's keys are owned"
@@ -547,7 +590,7 @@ public final class StreamModelNormalizer {
                     || "window".equals(tag))
                 return; // source/sink 进独立数组；keyBy 已摊平；window 是虚拟构建点
             if ("sqlTransform".equals(tag))
-                throw new UnsupportedOperationException(
+                throw unsupported(
                         "normalize: <sqlTransform id=" + id + "> requires SQL-to-IR "
                                 + "direct compilation (WI9); not silently skipped");
 
@@ -567,7 +610,7 @@ public final class StreamModelNormalizer {
                     // FDP-13: <params> on <custom> has no execution consumer (Path A
                     // AdvancedTransforms typed-rejects; Path B must not silently drop).
                     if (hasDeclaredParams(t)) {
-                        throw new IllegalArgumentException("normalize: <custom id=" + id
+                        throw invalidArg("normalize: <custom id=" + id
                                 + "> declares <params> — <params> has no execution consumer; "
                                 + "configure the custom operator bean instead");
                     }
@@ -603,7 +646,7 @@ public final class StreamModelNormalizer {
             io.nop.stream.core.model.graph.WindowSpec virtual = ctx.virtualWindowSpecs.get(id);
             if (virtual != null) {
                 if (n.getWindow() != null)
-                    throw new IllegalArgumentException("normalize: node " + id
+                    throw invalidArg("normalize: node " + id
                             + " inherits a virtual window but already carries an inline window");
                 n.setWindow(virtual);
             }
@@ -615,7 +658,7 @@ public final class StreamModelNormalizer {
                 for (XNode si : sideInputs.getChildren()) {
                     if (id.equals(si.attrText("to"))) {
                         if (!"true".equals(si.attrText("broadcast", "false")))
-                            throw new IllegalArgumentException("normalize: sideInput "
+                            throw invalidArg("normalize: sideInput "
                                     + si.attrText("id") + " broadcast=false is not supported "
                                     + "(snapshot injection is broadcast-only)");
                         Map<String, Object> one = new TreeMap<>();
@@ -647,7 +690,7 @@ public final class StreamModelNormalizer {
             String sourceBody = childText(t, "source");
             String scriptBody = childText(t, "script");
             if (sourceBody != null && scriptBody != null && !sourceBody.isBlank() && !scriptBody.isBlank()) {
-                throw new IllegalArgumentException("normalize: <source id=" + id
+                throw invalidArg("normalize: <source id=" + id
                         + "> declares both <source> and <script> connector bodies — "
                         + "DSL v2 renames the body to <script>; declare exactly one");
             }
@@ -656,7 +699,7 @@ public final class StreamModelNormalizer {
             // outputType 无 IR 消费面——声明即 typed fail，不静默忽略
             String outputType = genericTypeText(t, "outputType");
             if (outputType != null) {
-                throw new IllegalArgumentException("normalize: <source id=" + id
+                throw invalidArg("normalize: <source id=" + id
                         + "> declares outputType — it has no IR execution consumer "
                         + "(declaration would be silently dropped)");
             }
@@ -664,7 +707,7 @@ public final class StreamModelNormalizer {
             // bean/xpl form (Path A StreamModelDslBuilder.failFastOnUnsupportedSourceConfig
             // typed-rejects; Path B previously copied dead data into IR params).
             if (hasDeclaredParams(t)) {
-                throw new IllegalArgumentException("normalize: <source id=" + id
+                throw invalidArg("normalize: <source id=" + id
                         + "> declares <params> — <params> has no execution consumer; "
                         + "configure the source bean constructor/xpl body instead");
             }
@@ -676,7 +719,7 @@ public final class StreamModelNormalizer {
                     t.attrText("rateLimitBytesPerSecond", "0"));
             // WI6 声明契约对齐：负 rateLimit 与 legacy builder 同为 typed fail
             if (rateLimitRows < 0 || rateLimitBytes < 0) {
-                throw new IllegalArgumentException("normalize: <source id=" + id
+                throw invalidArg("normalize: <source id=" + id
                         + "> declares a negative rateLimit (rows=" + rateLimitRows
                         + ", bytes=" + rateLimitBytes + ") — rate limits must be >= 0");
             }
@@ -709,7 +752,7 @@ public final class StreamModelNormalizer {
             // inputType 无 IR 消费面——声明即 typed fail，不静默忽略
             String inputType = genericTypeText(t, "inputType");
             if (inputType != null) {
-                throw new IllegalArgumentException("normalize: <sink id=" + id
+                throw invalidArg("normalize: <sink id=" + id
                         + "> declares inputType — it has no IR execution consumer "
                         + "(declaration would be silently dropped)");
             }
@@ -717,7 +760,7 @@ public final class StreamModelNormalizer {
             // bean/xpl form (Path A StreamModelDslBuilder.failFastOnUnsupportedSinkConfig
             // typed-rejects; Path B previously copied dead data into IR params).
             if (hasDeclaredParams(t)) {
-                throw new IllegalArgumentException("normalize: <sink id=" + id
+                throw invalidArg("normalize: <sink id=" + id
                         + "> declares <params> — <params> has no execution consumer; "
                         + "configure the sink bean constructor/xpl body instead");
             }
@@ -729,7 +772,7 @@ public final class StreamModelNormalizer {
             s.setCommitProtocol(commitProtocol(capability));
             List<String> in = ctx.incoming(id);
             if (in.size() != 1)
-                throw new IllegalArgumentException("normalize: sink " + id
+                throw invalidArg("normalize: sink " + id
                         + " must have exactly one incoming edge, got " + in.size());
             s.setInput(in.get(0));
             ctx.sinks.add(s);
@@ -747,7 +790,7 @@ public final class StreamModelNormalizer {
             if (patternChildren != null && !patternChildren.getChildren().isEmpty()) {
                 String patternRef = t.attrText("patternRef");
                 if (patternRef != null && !patternRef.isEmpty())
-                    throw new IllegalArgumentException("normalize: cep " + id
+                    throw invalidArg("normalize: cep " + id
                             + " declares both patternRef and <pattern> children — "
                             + "mutually exclusive shapes");
                 for (XNode child : patternChildren.getChildren()) {
@@ -759,7 +802,7 @@ public final class StreamModelNormalizer {
                             if (name.equals(p.attrText("name")))
                                 patternNode = p;
                     if (patternNode == null)
-                        throw new IllegalArgumentException("normalize: cep " + id
+                        throw invalidArg("normalize: cep " + id
                                 + " references unknown pattern " + name);
                     GraphPatternSpec spec = new GraphPatternSpec();
                     spec.setId(id + "@" + name);
@@ -783,7 +826,7 @@ public final class StreamModelNormalizer {
                     if (patternRef.equals(p.attrText("name")))
                         patternNode = p;
             if (patternNode == null)
-                throw new IllegalArgumentException("normalize: cep " + id
+                throw invalidArg("normalize: cep " + id
                         + " references unknown pattern " + patternRef);
             GraphPatternSpec spec = new GraphPatternSpec();
             spec.setId(patternRef);
@@ -820,7 +863,7 @@ public final class StreamModelNormalizer {
                 if (strategyRef.equals(s.attrText("strategyId")))
                     strategy = s;
         if (strategy == null)
-            throw new IllegalArgumentException("normalize: window " + windowNode.attrText("id")
+            throw invalidArg("normalize: window " + windowNode.attrText("id")
                     + " references unknown strategy " + strategyRef);
 
         WindowSpec w = new WindowSpec();
@@ -860,7 +903,7 @@ public final class StreamModelNormalizer {
                     if (aggregatorRef.equals(a.attrText("aggregatorId")))
                         agg = a;
             if (agg == null)
-                throw new IllegalArgumentException("normalize: aggregate " + t.attrText("id")
+                throw invalidArg("normalize: aggregate " + t.attrText("id")
                         + " references unknown aggregator " + aggregatorRef);
             putIfNotNull(params, "fnId", agg.attrText("fnId"));
             putIfNotNull(params, "expr", agg.attrText("expr"));
@@ -879,7 +922,7 @@ public final class StreamModelNormalizer {
                 if (joinRef.equals(j.attrText("joinId")))
                     join = j;
         if (join == null)
-            throw new IllegalArgumentException("normalize: join " + t.attrText("id")
+            throw invalidArg("normalize: join " + t.attrText("id")
                     + " references unknown joinSpec " + joinRef);
         // FDP-5（Phase 3 裁定）：join 声明校验对齐路径 A validateJoinDeclarations——
         // joinType 必填、key 非空 + arity 相等、window join 仅 INNER/LEFT、timeout 须
@@ -887,33 +930,33 @@ public final class StreamModelNormalizer {
         // joinType 不得静默 INNER，key 缺省不得静默按整记录当 key。
         String joinType = join.attrText("joinType");
         if (joinType == null || joinType.isEmpty())
-            throw new IllegalArgumentException("normalize: join spec '" + joinRef
+            throw invalidArg("normalize: join spec '" + joinRef
                     + "' must declare joinType (INNER/LEFT/RIGHT/FULL)");
         int leftKeys = countKeyExprs(join.attrText("leftKeyExprs"));
         int rightKeys = countKeyExprs(join.attrText("rightKeyExprs"));
         if (leftKeys == 0 || rightKeys == 0)
-            throw new IllegalArgumentException("normalize: join spec '" + joinRef
+            throw invalidArg("normalize: join spec '" + joinRef
                     + "' requires non-empty leftKeyExprs and rightKeyExprs (equi-join)");
         if (leftKeys != rightKeys)
-            throw new IllegalArgumentException("normalize: join spec '" + joinRef
+            throw invalidArg("normalize: join spec '" + joinRef
                     + "' key count mismatch: leftKeyExprs has " + leftKeys
                     + ", rightKeyExprs has " + rightKeys
                     + " (equi-join requires equal arity)");
         String wsRef = join.attrText("windowStrategyRef");
         boolean windowed = wsRef != null && !wsRef.isEmpty();
         if (windowed && !"INNER".equals(joinType) && !"LEFT".equals(joinType))
-            throw new IllegalArgumentException("normalize: window join '" + joinRef
+            throw invalidArg("normalize: window join '" + joinRef
                     + "' supports joinType INNER/LEFT only; " + joinType
                     + " window completion is a WI13 evaluation item");
         boolean symmetric = join.attrText("timeout") != null;
         boolean asymmetric = join.attrText("leftTimeout") != null
                 || join.attrText("rightTimeout") != null;
         if (windowed && symmetric && asymmetric)
-            throw new IllegalArgumentException("normalize: join spec '" + joinRef
+            throw invalidArg("normalize: join spec '" + joinRef
                     + "' declares timeout together with leftTimeout/rightTimeout; use the"
                     + " symmetric timeout or the per-side pair, not both");
         if (!windowed && (symmetric || asymmetric))
-            throw new IllegalArgumentException("normalize: join spec '" + joinRef
+            throw invalidArg("normalize: join spec '" + joinRef
                     + "' declares a timeout but no windowStrategyRef; timeouts only apply"
                     + " to window joins");
         if (symmetric)
@@ -925,6 +968,43 @@ public final class StreamModelNormalizer {
         params.put("joinType", joinType);
         putIfNotNull(params, "leftKeyExprs", join.attrText("leftKeyExprs"));
         putIfNotNull(params, "rightKeyExprs", join.attrText("rightKeyExprs"));
+        // Plan 2648 (F-flow-01): the join side contract is the explicit edge side
+        // declaration, NOT declaration order — IR streams are canonically id-sorted
+        // and launch-face order-based dispatch silently swaps LEFT join sides when
+        // id order disagrees with declaration order. Both incoming edges must
+        // declare exactly one left and one right side.
+        String nodeId = t.attrText("id");
+        List<String> inEdges = ctx.incoming(nodeId);
+        if (inEdges.size() != 2)
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(NopStreamErrors.ARG_DETAIL,
+                    "normalize: join " + nodeId + " requires exactly two incoming edges, found "
+                            + inEdges.size());
+        String leftEdge = null;
+        String rightEdge = null;
+        for (String edgeId : inEdges) {
+            String side = ctx.resolvedJoinSides.get(edgeId);
+            if (side == null)
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(NopStreamErrors.ARG_DETAIL,
+                        "normalize: join " + nodeId + " edge " + edgeId + " does not declare"
+                                + " side=\"left|right\" — the join side contract is the explicit"
+                                + " edge side binding (declaration order is not preserved in the"
+                                + " canonically id-sorted IR)");
+            if ("left".equals(side)) {
+                if (leftEdge != null)
+                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(NopStreamErrors.ARG_DETAIL,
+                            "normalize: join " + nodeId + " declares side='left' on both edges "
+                                    + leftEdge + " and " + edgeId);
+                leftEdge = edgeId;
+            } else {
+                if (rightEdge != null)
+                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(NopStreamErrors.ARG_DETAIL,
+                            "normalize: join " + nodeId + " declares side='right' on both edges "
+                                    + rightEdge + " and " + edgeId);
+                rightEdge = edgeId;
+            }
+        }
+        params.put("leftInput", leftEdge);
+        params.put("rightInput", rightEdge);
         putIfNotNull(params, "timeout", join.attrText("timeout"));
         putIfNotNull(params, "leftTimeout", join.attrText("leftTimeout"));
         putIfNotNull(params, "rightTimeout", join.attrText("rightTimeout"));
@@ -942,8 +1022,9 @@ public final class StreamModelNormalizer {
         try {
             return io.nop.stream.flow.builder.WindowTriggerCatalog.parseDurationMillis(raw);
         } catch (RuntimeException e) {
-            throw new IllegalArgumentException("normalize: join spec '" + joinId
-                    + "' attribute " + attr + "='" + raw + "' is not a valid duration", e);
+            throw new StreamException(ERR_STREAM_INVALID_ARG, e).param(NopStreamErrors.ARG_DETAIL,
+                    "normalize: join spec '" + joinId
+                    + "' attribute " + attr + "='" + raw + "' is not a valid duration");
         }
     }
 
@@ -1011,9 +1092,10 @@ public final class StreamModelNormalizer {
         try {
             return Long.parseLong(raw.trim());
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("normalize: attribute " + attr + "='" + raw
+            throw new StreamException(ERR_STREAM_INVALID_ARG, e).param(NopStreamErrors.ARG_DETAIL,
+                    "normalize: attribute " + attr + "='" + raw
                     + "' of <" + node.getTagName() + "> at " + node.getLocation()
-                    + " is not a valid long", e);
+                    + " is not a valid long");
         }
     }
 
@@ -1021,9 +1103,10 @@ public final class StreamModelNormalizer {
         try {
             return Integer.parseInt(raw.trim());
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("normalize: attribute " + attr + "='" + raw
+            throw new StreamException(ERR_STREAM_INVALID_ARG, e).param(NopStreamErrors.ARG_DETAIL,
+                    "normalize: attribute " + attr + "='" + raw
                     + "' of <" + node.getTagName() + "> at " + node.getLocation()
-                    + " is not a valid int", e);
+                    + " is not a valid int");
         }
     }
 
@@ -1035,7 +1118,7 @@ public final class StreamModelNormalizer {
     private static int endpointMaxParallelism(String id, XNode t) {
         int maxParallelism = parseIntAttr(t, "maxParallelism", t.attrText("maxParallelism", "0"));
         if (maxParallelism > 0) {
-            throw new IllegalArgumentException("normalize: endpoint id=" + id
+            throw invalidArg("normalize: endpoint id=" + id
                     + " declares maxParallelism=" + maxParallelism
                     + " — endpoint maxParallelism has no IR execution consumer "
                     + "(declaration would be silently dropped)");

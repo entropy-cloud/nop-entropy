@@ -76,7 +76,11 @@ public final class StructuralParamClassification {
             // join 键表达式改变匹配语义与缓冲状态 keying（DSL leftKey/rightKey 暂留形态）
             "leftKeyExprs", "rightKeyExprs", "leftKey", "rightKey",
             // 双侧超时（DSL inlineJoin 归一产物）——匹配语义与缓冲状态边界
-            "leftTimeout", "rightTimeout");
+            "leftTimeout", "rightTimeout",
+            // Plan 2648: 显式 side 绑定（指向入边 id 的引用面）——join side 分派契约
+            // 是声明结构面；引用的边 id 变化即拓扑/语义变化，必须入指纹投影。
+            // （分类为 structural：改绑 left/right 输入改变匹配与缓冲语义。）
+            "leftInput", "rightInput");
 
     /** keyBy / 窗口 / CEP 节点：布局键已由 typed spec 承载，params 侧仅排除引用面。 */
     private static final Set<String> STATEFUL_EXCLUDED = Set.of(

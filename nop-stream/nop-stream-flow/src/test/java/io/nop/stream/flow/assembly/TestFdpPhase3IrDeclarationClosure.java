@@ -343,8 +343,10 @@ class TestFdpPhase3IrDeclarationClosure {
                         + "</transforms>"
                         + "<joins><joinSpec joinId=\"j1\" " + joinSpecAttrs + "/></joins>",
                 "<edges>"
-                        + "<edge id=\"el\" from=\"sl\" to=\"jn\"/>"
-                        + "<edge id=\"er\" from=\"sr\" to=\"jn\"/>"
+                        // plan 2648: explicit join side binding (id order el<er
+                        // agrees here, but the binding is the contract)
+                        + "<edge id=\"el\" from=\"sl\" to=\"jn\" side=\"left\"/>"
+                        + "<edge id=\"er\" from=\"sr\" to=\"jn\" side=\"right\"/>"
                         + "<edge id=\"eo\" from=\"jn\" to=\"o\"/>"
                         + "</edges>"
                         + "<windowingStrategies>"
@@ -428,6 +430,9 @@ class TestFdpPhase3IrDeclarationClosure {
         b.operator("jn", "join", n -> {
             n.getParams().put("joinType", "INNER");
             n.getParams().put("leftKeyExprs", "event");
+            // plan 2648: explicit side binding (side keys checked after binding)
+            n.getParams().put("leftInput", "el");
+            n.getParams().put("rightInput", "er");
         });
         b.source("sl", s -> {
             s.getParams().put("bean", "leftSrc");
@@ -462,7 +467,7 @@ class TestFdpPhase3IrDeclarationClosure {
                         + "<sink id=\"o\" bean=\"sink\"/>"
                         + "</transforms>",
                 "<edges><edge id=\"e1\" from=\"s1\" to=\"o\" queueCapacity=\"100\"/></edges>");
-        var ex = assertThrows(IllegalArgumentException.class,
+        var ex = assertThrows(StreamException.class,
                 () -> compileIr(xml, new HashMap<>()));
         assertTrue(ex.getMessage().contains("queueCapacity"),
                 "FDP-6: the IR path applies the same WI14 keep-reject as path A");
@@ -484,14 +489,14 @@ class TestFdpPhase3IrDeclarationClosure {
                         + "<edge id=\"e2\" from=\"s2\" to=\"u1\"/>"
                         + "<edge id=\"e3\" from=\"u1\" to=\"o\"/>"
                         + "</edges>");
-        var ex = assertThrows(IllegalArgumentException.class,
+        var ex = assertThrows(StreamException.class,
                 () -> compileIr(unionXml, new HashMap<>()));
         assertTrue(ex.getMessage().contains("HASH"),
                 "FDP-8: a HASH edge into a union is a typed reject (path A parity)");
         String joinXml = joinBody("joinType=\"INNER\" leftKeyExprs=\"event\" rightKeyExprs=\"event\"")
-                .replace("<edge id=\"el\" from=\"sl\" to=\"jn\"/>",
+                .replace("<edge id=\"el\" from=\"sl\" to=\"jn\" side=\"left\"/>",
                         "<edge id=\"el\" from=\"sl\" to=\"jn\" partition=\"HASH\" keyExpr=\"event\"/>");
-        var ex2 = assertThrows(IllegalArgumentException.class,
+        var ex2 = assertThrows(StreamException.class,
                 () -> compileIr(joinXml, new HashMap<>(JOIN_BINDINGS)));
         assertTrue(ex2.getMessage().contains("<join"),
                 "FDP-8: a HASH edge into a join is a typed reject (the joinSpec owns "
@@ -510,7 +515,7 @@ class TestFdpPhase3IrDeclarationClosure {
                         + "</transforms>"
                         + "<checkpointParticipants><participant value=\"ghost\"/></checkpointParticipants>",
                 "<edges><edge id=\"e1\" from=\"s1\" to=\"o\"/></edges>");
-        var ex = assertThrows(IllegalArgumentException.class,
+        var ex = assertThrows(StreamException.class,
                 () -> compileIr(unknown, new HashMap<>()));
         assertTrue(ex.getMessage().contains("ghost"),
                 "FDP-9: a participant id without a transform is a typed reject");

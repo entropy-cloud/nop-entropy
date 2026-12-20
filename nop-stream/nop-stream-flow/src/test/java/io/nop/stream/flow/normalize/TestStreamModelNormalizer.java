@@ -7,6 +7,7 @@ import io.nop.core.resource.VirtualFileSystem;
 import io.nop.stream.core.model.graph.GraphIR;
 import io.nop.stream.core.model.graph.GraphNode;
 import io.nop.stream.core.model.graph.GraphStream;
+import io.nop.stream.core.exceptions.StreamException;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
@@ -156,7 +157,7 @@ class TestStreamModelNormalizer {
         String ambiguous = fanOutXml.replace(
                 "<edge id=\"e2\" from=\"k1\" to=\"mB\"/>",
                 "<edge id=\"e2\" from=\"k1\" to=\"mB\" outputTag=\"7\"/>");
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+        StreamException ex = assertThrows(StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(ambiguous)));
         assertTrue(ex.getMessage().contains("outputTag"));
     }
@@ -355,7 +356,8 @@ class TestStreamModelNormalizer {
                   <sql sinkBean="sinkBean"><source>SELECT 1</source></sql>
                 </stream>
                 """;
-        UnsupportedOperationException e1 = assertThrows(UnsupportedOperationException.class,
+        // plan 2648 (F-flow-04): typed StreamException instead of bare UOE
+        io.nop.stream.core.exceptions.StreamException e1 = assertThrows(io.nop.stream.core.exceptions.StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(sqlModel)));
         assertTrue(e1.getMessage().contains("WI9"));
 
@@ -366,7 +368,7 @@ class TestStreamModelNormalizer {
                   </transforms>
                 </stream>
                 """;
-        UnsupportedOperationException e2 = assertThrows(UnsupportedOperationException.class,
+        io.nop.stream.core.exceptions.StreamException e2 = assertThrows(io.nop.stream.core.exceptions.StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(sqlTransformModel)));
         assertTrue(e2.getMessage().contains("WI9"));
     }
@@ -389,7 +391,7 @@ class TestStreamModelNormalizer {
                   <edges><edge id="e1" from="src" to="out"/></edges>
                 </stream>
                 """;
-        IllegalArgumentException e1 = assertThrows(IllegalArgumentException.class,
+        StreamException e1 = assertThrows(StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(outputTypeModel)));
         assertTrue(e1.getMessage().contains("outputType"));
 
@@ -407,7 +409,7 @@ class TestStreamModelNormalizer {
                   <edges><edge id="e1" from="src" to="out"/></edges>
                 </stream>
                 """;
-        IllegalArgumentException e2 = assertThrows(IllegalArgumentException.class,
+        StreamException e2 = assertThrows(StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(sinkInputTypeModel)));
         assertTrue(e2.getMessage().contains("inputType"));
 
@@ -424,7 +426,7 @@ class TestStreamModelNormalizer {
                   <edges><edge id="e1" from="src" to="out"/></edges>
                 </stream>
                 """;
-        IllegalArgumentException e3 = assertThrows(IllegalArgumentException.class,
+        StreamException e3 = assertThrows(StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(maxParallelismModel)));
         assertTrue(e3.getMessage().contains("maxParallelism"));
 
@@ -441,7 +443,7 @@ class TestStreamModelNormalizer {
                   <edges><edge id="e1" from="src" to="out"/></edges>
                 </stream>
                 """;
-        IllegalArgumentException e4 = assertThrows(IllegalArgumentException.class,
+        StreamException e4 = assertThrows(StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(negativeRateModel)));
         assertTrue(e4.getMessage().contains("rateLimit"));
     }
@@ -507,7 +509,7 @@ class TestStreamModelNormalizer {
         String xml = KEYBY_VERTEX_FORM.replace(
                 "<source id=\"src\" parallelism=\"1\">",
                 "<source id=\"src\" parallelism=\"1\" rateLimitRowsPerSecond=\"oops\">");
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+        StreamException ex = assertThrows(StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(xml)));
         String msg = ex.getMessage();
         assertTrue(msg.contains("rateLimitRowsPerSecond"), "message names the attribute: " + msg);
@@ -539,7 +541,7 @@ class TestStreamModelNormalizer {
                 "<source id=\"s1\" name=\"S1\" bean=\"b\">"
                         + "<params><param name=\"topic\" defaultValue=\"demo\"/></params>"
                         + "</source>");
-        IllegalArgumentException exSource = assertThrows(IllegalArgumentException.class,
+        StreamException exSource = assertThrows(StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(sourceParams)));
         assertTrue(exSource.getMessage().contains("<source id=s1>")
                 && exSource.getMessage().contains("<params>"),
@@ -550,7 +552,7 @@ class TestStreamModelNormalizer {
                 "<sink id=\"o\" name=\"O\" bean=\"k\">"
                         + "<params><param name=\"x\" defaultValue=\"1\"/></params>"
                         + "</sink>");
-        IllegalArgumentException exSink = assertThrows(IllegalArgumentException.class,
+        StreamException exSink = assertThrows(StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(sinkParams)));
         assertTrue(exSink.getMessage().contains("<sink id=o>")
                 && exSink.getMessage().contains("<params>"),
@@ -566,7 +568,7 @@ class TestStreamModelNormalizer {
                 + "<edge id=\"e0\" from=\"s1\" to=\"c1\"/>"
                 + "<edge id=\"e1\" from=\"c1\" to=\"o\"/>"
                 + "</edges></stream>";
-        IllegalArgumentException exCustom = assertThrows(IllegalArgumentException.class,
+        StreamException exCustom = assertThrows(StreamException.class,
                 () -> StreamModelNormalizer.normalize(parseXml(customParams)));
         assertTrue(exCustom.getMessage().contains("<custom id=c1>")
                 && exCustom.getMessage().contains("<params>"),

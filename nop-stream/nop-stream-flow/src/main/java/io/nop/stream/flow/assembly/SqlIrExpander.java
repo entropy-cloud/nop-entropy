@@ -39,35 +39,53 @@ public final class SqlIrExpander {
      */
     public static XNode expand(XNode streamNode) {
         XNode sql = streamNode.childByTag("sql");
-        List<XNode> sqlTransforms = new ArrayList<>();
-        // WI9 (BLK-03): declared <sqlTransform> vertices live inside the
-        // <transforms> section — the direct-children-only scan missed them and
-        // the model fell through to the normalize fail-fast. Scan BOTH the
-        // transforms section and (defensively) direct children.
-        if (streamNode.getChildren() != null) {
-            for (XNode c : streamNode.getChildren()) {
-                if ("sqlTransform".equals(c.getTagName())) {
-                    sqlTransforms.add(c);
-                } else if ("transforms".equals(c.getTagName()) && c.getChildren() != null) {
-                    for (XNode t : c.getChildren()) {
-                        if ("sqlTransform".equals(t.getTagName())) {
-                            sqlTransforms.add(t);
-                        }
-                    }
-                }
+        if (sql == null) {
+            List<XNode> declared = collectSqlTransforms(streamNode);
+            if (declared.isEmpty()) {
+                return streamNode;
             }
-        }
-        if (sql == null && sqlTransforms.isEmpty()) {
-            return streamNode;
         }
         ISqlStreamCompiler compiler = provider();
         if (sql != null) {
             expandSqlModel(streamNode, sql, compiler);
         }
-        for (XNode v : sqlTransforms) {
+        // Plan 2648 (F-flow-02): scan the CURRENT tree AFTER the model-level <sql>
+        // replacement. The pre-replacement nodes are detached by expandSqlModel
+        // (B4: the generator's product replaces the declared content) — splicing
+        // against them silently looked up upstream edges in the replaced tree and
+        // threw "must have exactly one upstream edge, found 0" for every combined
+        // declaration. Top-level-generator priority: only <sqlTransform> vertices
+        // present in the post-replacement model (declared in the adopted product)
+        // are expanded, mirroring the legacy builder's expandSqlModel →
+        // expandSqlTransforms order.
+        for (XNode v : collectSqlTransforms(streamNode)) {
             expandSqlTransformVertex(streamNode, v, compiler);
         }
         return streamNode;
+    }
+
+    /**
+     * WI9 (BLK-03): declared {@code <sqlTransform>} vertices live inside the
+     * {@code <transforms>} section — scan BOTH the transforms section and
+     * (defensively) direct children of the CURRENT model tree.
+     */
+    private static List<XNode> collectSqlTransforms(XNode streamNode) {
+        List<XNode> sqlTransforms = new ArrayList<>();
+        if (streamNode.getChildren() == null) {
+            return sqlTransforms;
+        }
+        for (XNode c : streamNode.getChildren()) {
+            if ("sqlTransform".equals(c.getTagName())) {
+                sqlTransforms.add(c);
+            } else if ("transforms".equals(c.getTagName()) && c.getChildren() != null) {
+                for (XNode t : c.getChildren()) {
+                    if ("sqlTransform".equals(t.getTagName())) {
+                        sqlTransforms.add(t);
+                    }
+                }
+            }
+        }
+        return sqlTransforms;
     }
 
     private static ISqlStreamCompiler provider() {

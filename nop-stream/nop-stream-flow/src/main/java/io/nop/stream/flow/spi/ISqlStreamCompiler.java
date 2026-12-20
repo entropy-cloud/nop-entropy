@@ -83,4 +83,34 @@ public interface ISqlStreamCompiler {
     default String compileSql(String sql, Map<String, String> schema, String sinkBean, StreamEmitMode emit) {
         return compileSqlNode(sql, schema, sinkBean, emit, java.util.Collections.emptyMap()).xml();
     }
+
+    /**
+     * Plan 2648 (F-flow-05) SPI-compat restoration: the pre-WI9 String-returning
+     * overload. Restored as a default method delegating to
+     * {@link #compileTransformNode} so existing third-party implementations (source
+     * and binary) keep compiling and running — the WI9 face removed the abstract
+     * method and added abstract replacements, a breaking change for the SPI.
+     *
+     * @deprecated implement/override {@link #compileTransformNode}; this String
+     * form is a compatibility face, not a second canonical product.
+     */
+    @Deprecated
+    default String compileTransform(String sql, Map<String, String> schema, StreamEmitMode emit,
+                                    Map<String, Long> fieldLateness) {
+        return compileTransformNode(sql, schema, emit, fieldLateness).xml();
+    }
+
+    /**
+     * Plan 2648 (F-flow-05) SPI-compat restoration: the pre-WI9 String-returning
+     * 5-arg overload. Default-delegates to {@link #compileSqlNode} (see
+     * {@link #compileTransform} for the compatibility rationale).
+     *
+     * @deprecated implement/override {@link #compileSqlNode}; this String form is a
+     * compatibility face, not a second canonical product.
+     */
+    @Deprecated
+    default String compileSql(String sql, Map<String, String> schema, String sinkBean,
+                              StreamEmitMode emit, Map<String, Long> fieldLateness) {
+        return compileSqlNode(sql, schema, sinkBean, emit, fieldLateness).xml();
+    }
 }

@@ -113,24 +113,34 @@ Exit Criteria:
 
 ### Phase 4 - IR 语义一致性（SupervisionLoop / SSOT / join / sqlTransform / normalizer / SPI）
 
-Status: planned
+Status: completed
 Targets: `nop-stream-runtime`（SupervisionLoop、CheckpointExecutor）、`nop-stream-flow`（FlowKindResolvers、SqlIrExpander、StreamModelNormalizer、ISqlStreamCompiler）
 
 - Item Types: `Fix | Proof | Decision`
 
-- [ ] SupervisionLoop：provider-held 顶点空链分支（对齐 RemoteGraphExecutionPlanBuilder:339 先例）+ 红测试
-- [ ] Decision + 修复：STRICT_EXACTLY_ONCE/DURABLE_CHECKPOINT 判定收敛单源（SSOT），两调用点引用同一实现；红测试钉判定与文案
-- [ ] join side 语义修复（Targets 含 StreamModelNormalizer/DslBuilder）：normalizer 已按 id 排序、IR 层声明序已丢失——在 `<join>` 声明面引入显式 side 绑定（edge side 属性或 leftInput/rightInput），normalizer 写入 IR param，`rewriteJoin` 按 side 指派、缺 side typed fail；删除无效 `replaceRef(join.getInputs(), …+"-feed"…)` 语句；红测试断言 LEFT join left/right 遵循声明序；javadoc「不改输入」如实修正；`getPartitioning()` 判空
-- [ ] 红测试：`<sql>` 组合声明（含 sqlTransform + transforms/edges）展开成功（SqlIrExpander 双面扫描）；user-guide 与代码矛盾同步修正（`docs-for-ai/03-modules/nop-stream-user-guide.md`）
-- [ ] StreamModelNormalizer：边界抛出点改 `StreamException` + 英文消息（内部纯编程错误可保留 JDK 异常，裁定写入 plan 备注）；抽查 ≥10 处红→绿
-- [ ] ISqlStreamCompiler SPI：Decision——恢复被删方法为 default（委托新方法）或登记 CHANGELOG 升级注意；裁定理由记录
+- [x] SupervisionLoop：provider-held 顶点空链分支（对齐 RemoteGraphExecutionPlanBuilder:339 先例）+ 红测试
+  - Evidence: `SupervisionLoop.rebuildTask` 改为 `hasChainProvider()/链空 → getChainProvider().setup(ctx)` 分支（先例对齐）；红测试 `TestSupervisionLoopProviderHeldRegionRestart`（provider-held 双顶点 + materialization 边 region restart）：红 job-mxv73wn0-173（`SupervisionLoop.java:846` IndexOutOfBoundsException: Index 0 out of bounds for length 0）→ 绿 job-mxv73wn0-177
+- [x] Decision + 修复：STRICT_EXACTLY_ONCE/DURABLE_CHECKPOINT 判定收敛单源（SSOT），两调用点引用同一实现；红测试钉判定与文案
+  - Evidence: 裁定=删除 `gateTwoPhaseRequiresConfig` 内的 guarantee/DURABLE 段（gate 收缩为 2PC-only），判定单源收敛到 `GraphRequirementsConsumptionMatrix.validate`（三个 runtime 入口 gate 后紧接 validate，无重复执行语义损失——validate 语义更宽：guarantee 未显式配置时按 fail 处理，默认配置 STRICT 兼容）；红测试 `TestIrRequirementsRuntimeGate#gateDoesNotDuplicateRequirementVerdicts` 红 job-mxv73wn0-178 → 绿 job-mxv73wn0-179；判定与错误文案 exact-pin 于 validate canonical 文本
+- [x] join side 语义修复（Targets 含 StreamModelNormalizer/DslBuilder）：normalizer 已按 id 排序、IR 层声明序已丢失——在 `<join>` 声明面引入显式 side 绑定（edge side 属性或 leftInput/rightInput），normalizer 写入 IR param，`rewriteJoin` 按 side 指派、缺 side typed fail；删除无效 `replaceRef(join.getInputs(), …+"-feed"…)` 语句；红测试断言 LEFT join left/right 遵循声明序；javadoc「不改输入」如实修正；`getPartitioning()` 判空
+  - Evidence: 落地方案=edge `side="left|right"` 属性（stream.xdef `StreamEdgeModel` 新增可选 `side`，`nop-ib compile --paths precompile/gen-stream-xdsl.xgen` 重生成 `_gen/_StreamEdgeModel.java` 同批提交）；normalizer `buildStreams` 校验 side 值 + `inlineJoin` 写 join params `leftInput/rightInput`（缺/重复/未知 side typed fail）；`rewriteJoin` 按 binding 指派 + 调用面 IR 全拷贝（上游 outputs/stream from/partitioning 均改副本，fingerprint/reuse 不被污染）+ `getPartitioning()` 判空 + 删除无效 replaceRef + javadoc 如实修正；`leftInput/rightInput` 入 `StructuralParamClassification` JOIN_STRUCTURAL（指纹投影覆盖新结构面）；红测试 `TestIrJoinSideBinding`（声明序与 id 序相反的 LEFT join + no-mutation + 缺 side typed）红 job-mxv73wn0-182（3 失败：params null / ISE 期待 / from-operator 被改写）→ 绿 job-mxv73wn0-184；既有 join 测试/夹具补 side 绑定后全绿（corpus 基线 4 个 join 夹具摘要漂移已再生成并复核——IR join 节点 canonical JSON 新增 leftInput/rightInput，语义指纹面扩展，记录于 daily log）
+- [x] 红测试：`<sql>` 组合声明（含 sqlTransform + transforms/edges）展开成功（SqlIrExpander 双面扫描）；user-guide 与代码矛盾同步修正（`docs-for-ai/03-modules/nop-stream-user-guide.md`）
+  - Evidence: `expand` 改为 `<sql>` 展开替换声明内容后对当前树重扫收集 `<sqlTransform>`（语义=顶层生成器优先，与 legacy `expandSqlModel→expandSqlTransforms` 顺序一致——替换前收集的 detached 节点是 "found 0" 根因）；红测试 `TestSqlCombinedDeclarationExpansion`（nop-stream-sql，`<sql>`+`<sqlTransform>`+transforms/edges 组合 + standalone 片段 sanity）：红 job-mxv73wn0-187（`must have exactly one upstream edge, found 0`）→ 绿 job-mxv73wn0-191；user-guide 三处矛盾段（IR 发现缺口/legacy-only/typed fail 清单）已按 `nop-stream.md`「已收口」口径修正（doc-links --strict exit=0）
+- [x] StreamModelNormalizer：边界抛出点改 `StreamException` + 英文消息（内部纯编程错误可保留 JDK 异常，裁定写入 plan 备注）；抽查 ≥10 处红→绿
+  - Evidence: 清单与裁定 `_tmp/plan-2648/phase4-normalizer.md`（56 处 throw：55 处边界校验 → `invalidArg`/`unsupported` helper（ERR_STREAM_INVALID_ARG+ARG_DETAIL）或带 cause 的 `StreamException(ERR_STREAM_INVALID_ARG, e)`（3 处 parse），1 处纯编程错误（buildOperators window 不可达不变式）保留 IllegalStateException；中文消息 3 处译英文）；既有测试适配（`TestStreamModelNormalizer`/`TestWi8DslV2Vocabulary`/`TestFdpPhase3IrDeclarationClosure` 断言改 StreamException——`getMessage()` 经 `{detail}` 插值 contains 断言不变；`TestStreamCorpusNormalizeBaseline` catch 合并；CorpusBaselineGenerator catch 同步）；抽查红→绿：`testDAF5aNumericAttrParseFailsTypedWithAnchor`（typed+cause 链）、`declaredParamsTypedRejectOnSourceSinkCustom`、`joinWithoutSideDeclarationFailsTyped`、FDP-5/6/8/9 族随 job-mxv73wn0-202 全绿
+- [x] ISqlStreamCompiler SPI：Decision——恢复被删方法为 default（委托新方法）或登记 CHANGELOG 升级注意；裁定理由记录
+  - Evidence: 裁定=default 恢复（推荐项，向后兼容）：`compileTransform(4参)`/`compileSql(5参)` 恢复为 `@Deprecated default`，委托 `compileTransformNode`/`compileSqlNode`（`.xml()` 文本化）——仓内唯一实现 StreamSqlCompiler 已在 node 面，第三方源码+二进制实现无需改动即恢复编译运行；javadoc 标明 String 形态是兼容面非第二 canonical 产物
 
 Exit Criteria:
 
-- [ ] 各项红→绿证据；nop-stream-runtime/flow focused tests 全绿
-- [ ] SPI 裁定落死（default 恢复或 CHANGELOG 登记二者其一完成）
-- [ ] `docs-for-ai/03-modules/nop-stream-user-guide.md` sqlTransform 描述与代码一致
-- [ ] daily log 条目已更新
+- [x] 各项红→绿证据；nop-stream-runtime/flow focused tests 全绿
+  - Evidence: 红 173/178/182/187 → 绿 177/179/184/191；`test -pl nop-stream-runtime` job-mxv73wn0-203（run=1292 failed=0 skipped=3）；flow 受影响 9 测试类 job-mxv73wn0-202 exit=0；`test -pl nop-stream-core` job-mxv73wn0-204（run=2086 failed=0——StructuralParamClassification 回归面）；`test --class` sql 组合声明 job-mxv73wn0-191
+- [x] SPI 裁定落死（default 恢复或 CHANGELOG 登记二者其一完成）
+  - Evidence: default 恢复已实施（`ISqlStreamCompiler.java`），理由见上项
+- [x] `docs-for-ai/03-modules/nop-stream-user-guide.md` sqlTransform 描述与代码一致
+  - Evidence: 三处段落修正为「双面扫描+生成器优先、已收口」口径，与 `nop-stream.md`/`nop-stream-sql.md` owner 表述一致；`node ai-dev/tools/check-doc-links.mjs --strict` exit=0（0 errors）
+- [x] daily log 条目已更新
+  - Evidence: `ai-dev/logs/2026/12-20.md` 顶部 plan 2648 Phase 4 条目（含 corpus 基线漂移裁定）
 
 ## Closure Gates
 

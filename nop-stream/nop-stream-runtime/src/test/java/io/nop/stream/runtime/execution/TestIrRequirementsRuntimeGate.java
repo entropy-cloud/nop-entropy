@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -19,6 +20,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * WI6 声明消费门（runtime 侧）：GraphIR.requirements 是 canonical 需求面——
  * 严格 exactly-once 语义与 durable checkpoint 要求被直接消费，并与实际
  * runtime 配置双向校验：声明强于实际 = typed fail，绝不静默降级。
+ *
+ * <p>Plan 2648 Phase 4 (F-nop-stream-runtime-05): the STRICT_EXACTLY_ONCE /
+ * DURABLE_CHECKPOINT verdict lives in ONE implementation —
+ * {@link GraphRequirementsConsumptionMatrix#validate}. The runtime gate
+ * ({@code gateTwoPhaseRequiresConfig}) is 2PC-only and must not carry its own
+ * copy of the guarantee/durable verdicts (no drift, one error text).
  */
 public class TestIrRequirementsRuntimeGate {
 
@@ -37,35 +44,47 @@ public class TestIrRequirementsRuntimeGate {
         return config;
     }
 
-    /** 正例：STRICT 要求 + STRICT 配置通过。 */
+    /** 正例：STRICT 要求 + STRICT 配置通过（单源判定 = 消费矩阵）。 */
     @Test
     public void strictRequirementWithMatchingConfigPasses() {
         JobGraph jobGraph = graphWithRequirements(
                 GraphRequirement.STRICT_EXACTLY_ONCE, GraphRequirement.DURABLE_CHECKPOINT);
-        assertDoesNotThrow(() -> GraphModelCheckpointExecutor.gateTwoPhaseRequiresConfig(
-                jobGraph, config(ProcessingGuarantee.STRICT_EXACTLY_ONCE, true)));
+        assertDoesNotThrow(() -> GraphRequirementsConsumptionMatrix.validate(
+                jobGraph.getGraphIR(), config(ProcessingGuarantee.STRICT_EXACTLY_ONCE, true), "req-gate-job"));
     }
 
-    /** 反例：STRICT 要求 + AT_LEAST_ONCE 配置 = 声明强于实际，typed fail。 */
+    /** 反例：STRICT 要求 + AT_LEAST_ONCE 配置 = 声明强于实际，typed fail
+     * （判定与错误文案单源钉在消费矩阵的 canonical 文本）。 */
     @Test
     public void strictRequirementWithWeakerConfigFailsTyped() {
         JobGraph jobGraph = graphWithRequirements(GraphRequirement.STRICT_EXACTLY_ONCE);
         StreamException ex = assertThrows(StreamException.class,
-                () -> GraphModelCheckpointExecutor.gateTwoPhaseRequiresConfig(
-                        jobGraph, config(ProcessingGuarantee.AT_LEAST_ONCE, true)));
-        assertTrue(String.valueOf(ex.getParams().get("detail")).contains("STRICT_EXACTLY_ONCE"),
-                () -> "typed detail expected, got: " + ex.getParams().get("detail"));
+                () -> GraphRequirementsConsumptionMatrix.validate(
+                        jobGraph.getGraphIR(), config(ProcessingGuarantee.AT_LEAST_ONCE, true), "req-gate-job"));
+        assertEquals("requirements consumption matrix: declared requirement STRICT_EXACTLY_ONCE "
+                        + "is stronger than the configured processing guarantee AT_LEAST_ONCE (job req-gate-job)",
+                String.valueOf(ex.getParams().get("detail")));
     }
 
-    /** 反例：DURABLE_CHECKPOINT 要求 + checkpointing 关闭，typed fail。 */
+    /** 反例：DURABLE_CHECKPOINT 要求 + checkpointing 关闭，typed fail（同一单源实现）。 */
     @Test
     public void durableRequirementWithCheckpointingDisabledFailsTyped() {
         JobGraph jobGraph = graphWithRequirements(GraphRequirement.DURABLE_CHECKPOINT);
         StreamException ex = assertThrows(StreamException.class,
-                () -> GraphModelCheckpointExecutor.gateTwoPhaseRequiresConfig(
-                        jobGraph, config(ProcessingGuarantee.STRICT_EXACTLY_ONCE, false)));
-        assertTrue(String.valueOf(ex.getParams().get("detail")).contains("DURABLE_CHECKPOINT"),
-                () -> "typed detail expected, got: " + ex.getParams().get("detail"));
+                () -> GraphRequirementsConsumptionMatrix.validate(
+                        jobGraph.getGraphIR(), config(ProcessingGuarantee.STRICT_EXACTLY_ONCE, false), "req-gate-job"));
+        assertEquals("requirements consumption matrix: declared requirement DURABLE_CHECKPOINT "
+                        + "requires checkpointing to be enabled (job req-gate-job)",
+                String.valueOf(ex.getParams().get("detail")));
+    }
+
+    /** Plan 2648 F-runtime-05: the gate is 2PC-only — a guarantee/durable verdict
+     * must NOT fire from the gate's own copy (single source = consumption matrix). */
+    @Test
+    public void gateDoesNotDuplicateRequirementVerdicts() {
+        JobGraph jobGraph = graphWithRequirements(GraphRequirement.STRICT_EXACTLY_ONCE);
+        assertDoesNotThrow(() -> GraphModelCheckpointExecutor.gateTwoPhaseRequiresConfig(
+                jobGraph, config(ProcessingGuarantee.AT_LEAST_ONCE, true)));
     }
 
     /** 无 IR（legacy 路径）不触发本门——2PC 门保持既有语义。 */

@@ -189,9 +189,9 @@ class TestDualPathRuntimeE2E {
                         + "<edges>"
                         + "<edge id=\"eL1\" from=\"srcOrders\" to=\"fltOrders\"/>"
                         + "<edge id=\"eL2\" from=\"fltOrders\" to=\"tsL\"/>"
-                        + "<edge id=\"eL3\" from=\"tsL\" to=\"jn\"/>"
+                        + "<edge id=\"eL3\" from=\"tsL\" to=\"jn\" side=\"left\"/>"
                         + "<edge id=\"eR1\" from=\"srcPays\" to=\"tsR\"/>"
-                        + "<edge id=\"eR2\" from=\"tsR\" to=\"jn\"/>"
+                        + "<edge id=\"eR2\" from=\"tsR\" to=\"jn\" side=\"right\"/>"
                         + "<edge id=\"eOut\" from=\"jn\" to=\"out\"/>"
                         + "</edges>");
 

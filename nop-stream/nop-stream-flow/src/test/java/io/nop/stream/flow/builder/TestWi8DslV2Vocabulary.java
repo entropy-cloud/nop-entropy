@@ -9,6 +9,7 @@ import io.nop.stream.flow.model.StreamModel;
 import io.nop.stream.flow.testing.CollectingSinkFunction;
 import io.nop.stream.flow.testing.TestSourceFunction;
 import org.junit.jupiter.api.BeforeAll;
+import io.nop.stream.core.exceptions.StreamException;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -120,7 +121,7 @@ public class TestWi8DslV2Vocabulary {
                         + "<sink id=\"out\" input=\"chan\" bean=\"sinkFn\"/>"
                         + "</transforms>"
                         + "<edges/>");
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+        StreamException ex = assertThrows(StreamException.class,
                 () -> io.nop.stream.flow.normalize.StreamModelNormalizer.normalize(
                         XNode.parse(wrapBody(
                                 "<transforms>"
@@ -135,7 +136,7 @@ public class TestWi8DslV2Vocabulary {
     /** 悬空 input（无生产者）typed fail。 */
     @Test
     public void danglingInputFailsTyped() {
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+        StreamException ex = assertThrows(StreamException.class,
                 () -> io.nop.stream.flow.normalize.StreamModelNormalizer.normalize(
                         XNode.parse(wrapBody(
                                 "<transforms>"
@@ -149,7 +150,7 @@ public class TestWi8DslV2Vocabulary {
     /** 显式入边与 input 绑定并存 = 歧义，typed fail。 */
     @Test
     public void explicitEdgePlusInputBindingFailsTyped() {
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+        StreamException ex = assertThrows(StreamException.class,
                 () -> io.nop.stream.flow.normalize.StreamModelNormalizer.normalize(
                         XNode.parse(wrapBody(
                                 "<transforms>"
@@ -380,7 +381,7 @@ public class TestWi8DslV2Vocabulary {
     @Test
     public void builderRejectsKeyByAndSinkNamedBindings() {
         // normalize 面（同名裁定）
-        IllegalArgumentException ex1 = assertThrows(IllegalArgumentException.class,
+        StreamException ex1 = assertThrows(StreamException.class,
                 () -> normalizeBody(keyByAsTransformsXml()));
         assertTrue(ex1.getMessage().contains("cannot declare input="), ex1::getMessage);
         // builder 面
@@ -422,7 +423,7 @@ public class TestWi8DslV2Vocabulary {
                 + "<sink id=\"out\" input=\"dup\" bean=\"sinkFn\"/>"
                 + "</transforms>"
                 + "<edges><edge id=\"e0\" from=\"dup\" to=\"out\"/></edges>";
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+        StreamException ex = assertThrows(StreamException.class,
                 () -> normalizeBody(body));
         assertTrue(ex.getMessage().contains("collides with a transform id"), ex::getMessage);
         StreamModel model = parseInline(body);

@@ -843,8 +843,20 @@ public class SupervisionLoop {
         if (copyLocation == null) {
             copyLocation = new TaskLocation("", "pipeline-0", vertexId, taskIndex);
         }
-        OperatorChain newChain = jobVertex.getOperatorChains().get(0).toProvider()
-                .setup(new io.nop.stream.core.assembly.SubtaskCtx(copyLocation));
+        // WI6 S-E2: IR-compiled vertices are provider-held (template chains empty)
+        // — assemble per-subtask via the chain provider, mirroring
+        // RemoteGraphExecutionPlanBuilder's restart face. Legacy invokable-held
+        // vertices keep the template-chain face. Without the branch a region
+        // restart on an IR-compiled job would throw a bare IndexOutOfBoundsException
+        // before resolveConsistentCutEpochAndRestoreOperators runs.
+        OperatorChain newChain;
+        if (jobVertex.hasChainProvider() || jobVertex.getOperatorChains().isEmpty()) {
+            newChain = jobVertex.getChainProvider()
+                    .setup(new io.nop.stream.core.assembly.SubtaskCtx(copyLocation));
+        } else {
+            newChain = jobVertex.getOperatorChains().get(0).toProvider()
+                    .setup(new io.nop.stream.core.assembly.SubtaskCtx(copyLocation));
+        }
 
         long consistentCutEpoch = resolveConsistentCutEpochAndRestoreOperators(
                 newChain, coordinator, checkpointPlan, taskLocation, regionId, vertexId, taskIndex);

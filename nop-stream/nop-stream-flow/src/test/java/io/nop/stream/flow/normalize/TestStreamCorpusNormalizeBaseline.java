@@ -116,12 +116,11 @@ class TestStreamCorpusNormalizeBaseline {
             assertEquals(canonical, again.toCanonicalJson(),
                     "normalize must be deterministic for " + file);
             return sha256(canonical);
-        } catch (UnsupportedOperationException e) {
+        } catch (io.nop.stream.core.exceptions.StreamException e) {
+            // plan 2648 (F-flow-04): boundary rejects are typed StreamException now
             if (e.getMessage() != null && e.getMessage().contains("WI9"))
                 return "pending-wi9";
-            throw e;
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage() != null && e.getMessage().startsWith("normalize:"))
+            if (e.getMessage() != null && e.getMessage().contains("normalize:"))
                 return "invalid-fixture";
             throw e;
         }

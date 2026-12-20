@@ -9,7 +9,7 @@ nop-stream 的 canonical 模型是 **GraphIR**：只包含可序列化的算子�
 
 1. **XDSL + Delta**（`.stream.xml`，xdef 合同 `/nop/schema/stream/stream.xdef`；`x:extends` / `_delta` 合成）——声明式主入口。
 2. **Java DataStream API**——编程入口，不保留另一套 Transformation canonical 模型。
-3. **SQL**——`<sql>` 在 normalize 前展开为声明节点并走 GraphIR 通路；`<sqlTransform>` 的 IR 展开仍有一处发现路径缺口，当前只可用于 legacy builder 路径。
+3. **SQL**——`<sql>` 与 `<sqlTransform>` 均在 normalize 前经 `SqlIrExpander` 展开为声明节点并走 GraphIR 通路（`<sqlTransform>` IR 展开已收口，E2E 见 `TestSqlTransformIrLaunchE2E`；与顶层 `<sql>` 并存时生成器优先、由展开后模型重扫发现，以 `03-modules/nop-stream-sql.md` 为准）。
 
 canonical 装配管线为 **GraphIR → StreamJobBuilder → JobGraph/Provider → PartitionedPlan → DeploymentPlan**；`PartitionedPlan` 是派生执行视图，不是独立语义源。LOCAL 经 `GraphExecutionPlan` + `TaskExecutor` 执行；DISTRIBUTED 经 `IStreamExecutionDispatcher` 调度。`StreamModelDslBuilder` 的 Transformation 路径只保留迁移兼容用途，`StreamGraphGenerator` / `JobGraphGenerator` 已退役，不得作为新功能的 canonical 路线。
 
@@ -210,10 +210,10 @@ xdef 合同：`/nop/schema/stream/stream.xdef`（根元素 `<stream>`，模型�
 </sqlTransform>
 ```
 
-- **canonical 编译路径**：`IrStreamLauncher` 在 normalize 前调用 `SqlIrExpander.expand`。`<sql>` 已由 `ISqlStreamCompiler.compileSqlNode` 生成声明节点并执行到 sink。`<sqlTransform>` 的 `compileTransformNode` 与片段拼接代码已存在，但展开器当前只扫描 `<stream>` 直接子节点，未发现 `<transforms>` 内的该顶点，IR launch 仍会 typed fail；修复与端到端证据归 GraphIR。
+- **canonical 编译路径**：`IrStreamLauncher` 在 normalize 前调用 `SqlIrExpander.expand`（双面扫描 `<stream>` 直接子节点与 `<transforms>` 段；`<sql>` 展开替换声明内容后按展开后模型重扫发现 `<sqlTransform>`——顶层生成器优先，与 legacy builder 的 `expandSqlModel → expandSqlTransforms` 顺序一致）。`<sql>` 与 `<sqlTransform>` 的 IR 展开均已收口，IR launch E2E 见 `TestSqlTransformIrLaunchE2E`；展开器语义以 `03-modules/nop-stream-sql.md` 为准。
 - **片段拼接语义**：FROM 表 source 顶点 id 恒为保留常量 `sqlTransformEntry`、无 sink；展开器剥离 entry、以顶点 id 为前缀改名去重（transforms/edges/registries 及 strategyRef/aggregatorRef/joinRef/schemaId 引用同步重写）后原位拼接，片段终点接入全部下游边。
 - **与顶层 `<sql>` 的边界**：顶层产物替换模型内容；`<sqlTransform>` 只承载一个变换子链，可与既有 transforms/registries 共存。SQL 子集、emit 与 lateness 语义一致（UPDATE 仅窗口聚合查询合法）。
-- **typed fail-fast 面**：无 provider（缺 nop-stream-sql 依赖）、无入边/多入边、入边 HASH 或带 outputTag、无出边、JOIN/UNION 多 source 片段、`<sql>` 与其他内容并存、片段终点不唯一。未展开的 SQL 面直接传给 `StreamModelNormalizer` 也会 typed 拒绝；必须先经 `SqlIrExpander`。
+- **typed fail-fast 面**：无 provider（缺 nop-stream-sql 依赖）、无入边/多入边、入边 HASH 或带 outputTag、无出边、JOIN/UNION 多 source 片段、片段终点不唯一。`<sql>` 与声明内容并存不 fail：顶层生成器优先，产物替换声明内容（plan 2648 收口；legacy builder 面仍保持并存 fail-fast）。未展开的 SQL 面直接传给 `StreamModelNormalizer` 也会 typed 拒绝；必须先经 `SqlIrExpander`。
 - **锚点**：已完成的 `<sql>` IR 路径为 `SqlIrExpander` + `StreamSqlCompiler.compileSqlNode`，执行由 `TestSqlIrLaunchE2E` 覆盖；`<sqlTransform>` 的现有 `TestSqlTransformExpansion`、`TestSqlTransformFragmentCompile`、`TestSqlTransformE2E` 只证明 legacy builder 路径，不能作为 IR 完成证据。String 返回重载只作迁移 wrapper，不构成第二 canonical 产物。
 
 **作业级限速声明面**：`<source rateLimitRowsPerSecond="..." rateLimitBytesPerSecond="...">`（毫秒令牌桶，`SourceRateLimiter` 引擎面的 DSL 直达；xdef 默认 0=不限、不包装；负值构建期 `nop.err.stream.invalid-arg`）。三面关系：①**connector 参数面**（kafka/file 的同名 conf 参数，connector 专属）；②**本声明面**（任意 bean/xpl 源可达——builder 以 `RateLimitedSourceFunction` 包装解析后的 `SourceFunction`，consistencyCapability 保真校验针对委托 bean 不受影响）；③**bean 内自限速**（E1 降级形态，仍合法）。限速即背压：源线程在 token 获取上阻塞（`MAX_SLEEP_SLICE_MS=100` 切片保证 cancel 延迟有界）；watermark/idle/处理时间钟不节流。锚点：`applyRateLimitDeclaration`、`TestSourceRateLimitDeclaration`（决策钉）、`TestSourceRateLimitE2E.lowRateDeclarationActuallyThrottlesExecutedPipeline`（接线钉——1 rps 下执行墙钟 ≥1.5s）。「限速降级 bean 内自限速」Deferred 项由本面收口。
@@ -320,7 +320,7 @@ StreamExecutionEnvironment env = StreamModelDslBuilder.of(model, resolver)
 | 类型 | `<schemas>` 受管九类型（string/int/bigint/smallint/tinyint/float/double/boolean/bytes） | `StreamSchemaRegistry.resolveSchemas` |
 | checkpoint 配置族 | enabled/interval/timeout/minPause/processingGuarantee/barrierAlignmentTimeout/maxConsecutiveCheckpointFailures/storageType(+s3)/storageConfig/jobId/pipelineId/jobTerminationMode | `StreamModelDslBuilder.applyCheckpointConfig` |
 | 顶层 SQL | `<sql>`（顶层唯一内容；SELECT/WHERE/五聚合+DISTINCT 聚合/HAVING/GROUP BY/TUMBLE/HOP/SESSION/等值 join/UNION ALL/CASE/CAST/全局聚合） | canonical：`SqlIrExpander.expand` → `ISqlStreamCompiler.compileSqlNode` → `StreamModelNormalizer`；legacy：`StreamModelDslBuilder.expandSqlModel` |
-| transform 级 SQL | `<sqlTransform>`（图中单入多出顶点；SQL 子集同顶层，JOIN/UNION 不支持；片段拼接入图） | 当前可用：legacy `StreamModelDslBuilder.expandSqlTransforms`；canonical 目标为 `SqlIrExpander` 发现 `<transforms>` 内声明 → `ISqlStreamCompiler.compileTransformNode` → `StreamModelNormalizer`（GraphIR 未完成） |
+| transform 级 SQL | `<sqlTransform>`（图中单入多出顶点；SQL 子集同顶层，JOIN/UNION 不支持；片段拼接入图） | canonical：`SqlIrExpander` 双面扫描 `<transforms>` 内声明 → `ISqlStreamCompiler.compileTransformNode` → 片段拼接 → `StreamModelNormalizer`（已收口，E2E `TestSqlTransformIrLaunchE2E`）；legacy：`StreamModelDslBuilder.expandSqlTransforms` |
 | 源限速 | `<source rateLimitRowsPerSecond/rateLimitBytesPerSecond>`（0=不限；负值 typed reject；与 connector 参数面独立） | `StreamModelDslBuilder.applyRateLimitDeclaration`（`RateLimitedSourceFunction` 包装，deferred-unlock U3） |
 | 源 tableId | `<source tableId>`（可选；空/缺省=未声明；发射点盖 `(INSERT, tableId)`，值级 `ChangeSemanticView` 优先；FLIP-27 路径不适用） | canonical：normalize → `GraphSourceSpec.params.tableId` → Provider；legacy：`StreamModelDslBuilder.applyDeclaredTableId` → `SourceTransformation.declaredTableId` → `StreamSourceOperator.applyChangeMetadata` |
 | Delta | `x:extends` 显式路径 + 分层 Delta | `TestStreamModelDeltaExtends` |

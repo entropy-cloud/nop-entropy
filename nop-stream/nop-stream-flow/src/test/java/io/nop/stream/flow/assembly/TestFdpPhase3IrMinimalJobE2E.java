@@ -63,8 +63,8 @@ class TestFdpPhase3IrMinimalJobE2E {
             + "  <edge id=\"e2\" from=\"k1\" to=\"w1\"/>"
             + "  <edge id=\"e3\" from=\"w1\" to=\"agg\"/>"
             + "  <edge id=\"e4\" from=\"agg\" to=\"outA\"/>"
-            + "  <edge id=\"eL\" from=\"srcL\" to=\"jn\"/>"
-            + "  <edge id=\"eR\" from=\"srcR\" to=\"jn\"/>"
+            + "  <edge id=\"eL\" from=\"srcL\" to=\"jn\" side=\"left\"/>"
+            + "  <edge id=\"eR\" from=\"srcR\" to=\"jn\" side=\"right\"/>"
             + "  <edge id=\"eJ\" from=\"jn\" to=\"outJ\"/>"
             + "</edges>"
             + "</stream>";

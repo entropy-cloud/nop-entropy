@@ -67,8 +67,9 @@ public class CorpusBaselineGenerator {
                 StringBuilder sb = new StringBuilder();
                 for (byte b : dg) sb.append(String.format("%02x", b));
                 out.put(rel, sb.toString());
-            } catch (IllegalArgumentException e) {
-                if (String.valueOf(e.getMessage()).startsWith("normalize:"))
+            } catch (io.nop.stream.core.exceptions.StreamException e) {
+                // plan 2648 (F-flow-04): boundary rejects are typed StreamException now
+                if (String.valueOf(e.getMessage()).contains("normalize:"))
                     out.put(rel, "invalid-fixture");
                 else throw e;
             }

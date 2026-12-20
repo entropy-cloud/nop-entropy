@@ -136,6 +136,9 @@ class TestIrPathJoinEquivalence {
             n.getParams().put("joinType", "INNER");
             n.getParams().put("leftKeyExprs", "event");
             n.getParams().put("rightKeyExprs", "event");
+            // Plan 2648: explicit side binding — the launch face dispatches by it
+            n.getParams().put("leftInput", "l1");
+            n.getParams().put("rightInput", "r1");
         });
         b.source("ls", s -> {
             s.getParams().put("bean", "leftSource");

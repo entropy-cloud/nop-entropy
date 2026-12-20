@@ -1889,17 +1889,16 @@ public class GraphModelCheckpointExecutor {
 
 
     /**
-     * WI21 gate B fallback: vertex-chain scan for a 2PC sink (same discovery rule
-     * as {@code CheckpointPlanBuilder}'s operator marking) — used when the job
-     * graph carries no attached StreamModel.
-     */
-    /**
-     * WI21 gate B (§八 12): runtime-side requirement re-validation — the
+     * WI21 gate B (§八 12): runtime-side TWO_PHASE_COMMIT_SINK gate — the
      * requirements ride the job graph's attached model (JobGraphGenerator
      * population); if absent (JobGraph-only entry), fall back to scanning the
      * vertex chain for a TwoPhaseCommitSinkFunction (same discovery rule as
      * CheckpointPlanBuilder's 2PC marking). Every runtime checkpoint-coordinated
      * entry (execute / savepoint) calls this BEFORE any config dereference.
+     *
+     * <p>Plan 2648 (F-runtime-05): the guarantee/durable requirement verdicts are
+     * owned solely by {@link GraphRequirementsConsumptionMatrix#validate}, which
+     * every entry runs right after this gate — one implementation, one error text.
      */
     static void gateTwoPhaseRequiresConfig(JobGraph jobGraph, CheckpointConfig checkpointConfig) {
         // WI6 声明消费门（2PC 探测消费 sink 声明，不依赖模板链）：IR requirements
@@ -1931,30 +1930,12 @@ public class GraphModelCheckpointExecutor {
                             + "checkpoint path without a CheckpointConfig — 2PC prepare/commit cannot "
                             + "run without checkpointing");
         }
-        // WI6 声明消费门：GraphIR.requirements 是 canonical 需求面——runtime 侧
-        // 直接消费并与实际 processing guarantee / checkpointing 配置双向校验。
-        // （jobGraph.getStreamModel() 的 legacy 需求面在 IR 编译路径为 null，不再是
-        // 第二校验源。）
-        if (ir == null || ir.getRequirements() == null || checkpointConfig == null) {
-            return;
-        }
-        java.util.List<io.nop.stream.core.model.graph.GraphRequirement> reqs = ir.getRequirements();
-        if (reqs.contains(io.nop.stream.core.model.graph.GraphRequirement.STRICT_EXACTLY_ONCE)
-                && checkpointConfig.getProcessingGuarantee() != null
-                && checkpointConfig.getProcessingGuarantee() != ProcessingGuarantee.STRICT_EXACTLY_ONCE) {
-            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
-                    "IR declares requirement STRICT_EXACTLY_ONCE but the runtime "
-                            + "checkpoint config runs " + checkpointConfig.getProcessingGuarantee()
-                            + " — a declared guarantee weaker than the actual semantics would "
-                            + "silently lose exactly-once; align the config or the declaration");
-        }
-        if (reqs.contains(io.nop.stream.core.model.graph.GraphRequirement.DURABLE_CHECKPOINT)
-                && !checkpointConfig.isCheckpointEnabled()) {
-            throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
-                    "IR declares requirement DURABLE_CHECKPOINT but checkpointing is "
-                            + "disabled in the runtime config — durable epoch manifests would "
-                            + "never be written");
-        }
+        // Plan 2648 (F-runtime-05 SSOT): this gate is 2PC-only. The
+        // STRICT_EXACTLY_ONCE / DURABLE_CHECKPOINT verdicts live in ONE
+        // implementation — GraphRequirementsConsumptionMatrix.validate — which
+        // every checkpoint-coordinated entry runs immediately after this gate.
+        // A duplicated copy here drifted from the matrix (narrower `!=` compare,
+        // different error text); it was removed rather than synchronized.
     }
 
     private static boolean hasTwoPhaseCommitSinkOnGraph(JobGraph jobGraph) {

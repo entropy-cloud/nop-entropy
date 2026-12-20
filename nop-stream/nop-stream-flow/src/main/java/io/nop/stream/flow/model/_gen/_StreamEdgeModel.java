@@ -101,6 +101,13 @@ public abstract class _StreamEdgeModel extends io.nop.core.resource.component.Ab
     
     /**
      *  
+     * xml name: side
+     * 
+     */
+    private java.lang.String _side ;
+    
+    /**
+     *  
      * xml name: to
      * 
      */
@@ -317,6 +324,25 @@ public abstract class _StreamEdgeModel extends io.nop.core.resource.component.Ab
     
     /**
      * 
+     * xml name: side
+     *  
+     */
+    
+    public java.lang.String getSide(){
+      return _side;
+    }
+
+    
+    public void setSide(java.lang.String value){
+        checkAllowChange();
+        
+        this._side = value;
+           
+    }
+
+    
+    /**
+     * 
      * xml name: to
      *  
      */
@@ -360,6 +386,7 @@ public abstract class _StreamEdgeModel extends io.nop.core.resource.component.Ab
         out.putNotNull("queueCapacity",this.getQueueCapacity());
         out.putNotNull("receiveWindow",this.getReceiveWindow());
         out.putNotNull("schema",this.getSchema());
+        out.putNotNull("side",this.getSide());
         out.putNotNull("to",this.getTo());
     }
 
@@ -383,6 +410,7 @@ public abstract class _StreamEdgeModel extends io.nop.core.resource.component.Ab
         instance.setQueueCapacity(this.getQueueCapacity());
         instance.setReceiveWindow(this.getReceiveWindow());
         instance.setSchema(this.getSchema());
+        instance.setSide(this.getSide());
         instance.setTo(this.getTo());
     }
 

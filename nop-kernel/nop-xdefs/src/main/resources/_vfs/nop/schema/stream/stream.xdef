@@ -308,12 +308,20 @@ StreamModel → StreamGraph → JobGraph → PartitionedPlan → DeploymentPlan
         <edge id="!string" from="!string" to="!string"
               partition="!enum:io.nop.stream.core.execution.plan.PartitionPolicy=FORWARD"
               keyExpr="expr"
+              side="string"
               outputTag="string"
               schema="string"
               flowControlPolicy="enum:io.nop.stream.core.execution.flow.FlowControlPolicy"
               queueCapacity="int" receiveWindow="int" packetSize="int"
               xdef:name="StreamEdgeModel">
             <name>string</name>
+            <!-- Plan 2648: join side binding — on an edge whose `to` is a <join>
+                 node, `side` explicitly binds the edge as the join's left/right
+                 input (leftKeyExprs/rightKeyExprs follow this binding). Required
+                 on both edges into a join; the normalizer writes it into the IR
+                 join params (leftInput/rightInput) and rewriteJoin dispatches by
+                 it. Declaration order is NOT the join side contract (IR streams
+                 are canonically id-sorted). -->
         </edge>
     </edges>
 
