@@ -93,6 +93,14 @@
             <artifactId>nop-auth-web</artifactId>
         </dependency>
 
+        <!-- WI17/plan 2635 验收（deep-analysis）：demo 承载 nop-code-web 静态图工作台，
+             验证 META-INF/resources/graph/ 真实容器 serve（ai-dev/testing 一次性验收记录） -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-code-web</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-rule-web</artifactId>
