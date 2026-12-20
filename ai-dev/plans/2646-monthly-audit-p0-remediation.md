@@ -115,23 +115,23 @@ Exit Criteria:
 
 ### Phase 4 - nop-ib 看门狗活性信号与 JsonIn 多文档（T-3a/T-3b）
 
-Status: planned
+Status: completed
 Targets: `nop-tools/nop-ib/.../ServiceCore.java`、`nop-tools/nop-ib/.../json/JsonIn.java`、`ServeHttp.java`（消费面验证）
 
 - Item Types: `Fix | Proof`
 
-- [ ] T-3a 复现测试（可行路径，二选一）：①直接断言批量 `write(byte[],int,int)` 后 `lastActivityNanos` 前进（修复前不前进）；②用可配阈值 `nop.ib.jobStallTimeoutMillis` 调短后做 job 级 stalled 判定测试——**禁止写等待 30min 的真实时长测试**
-- [ ] T-3a 修复：批量 write 路径刷新活性 + 「持续输出」健康 job 不被误杀（补充 stalled 判定的持续性豁免语义）
-- [ ] T-3b 复现测试：`silentParseSequence` 解析 `{"a":1} {"b":2}` 与 `{"a":1}\n{"b":2}`——修复前返回 null；修复后返回 2 元素
-- [ ] T-3b 修复：多文档序列正确累积；解析失败不再静默吞为 null（至少记录日志/可区分错误）
-- [ ] `ServeHttp.jobSnapshot/parseCliOutput` 的「多行→对象数组」契约有测试钉住
+- [x] T-3a 复现测试（可行路径，二选一）：①直接断言批量 `write(byte[],int,int)` 后 `lastActivityNanos` 前进（修复前不前进）；②用可配阈值 `nop.ib.jobStallTimeoutMillis` 调短后做 job 级 stalled 判定测试——**禁止写等待 30min 的真实时长测试**（采用路径①：临时红测试 `TestPhase4PrefixRed` 逐字复刻 `fa2a6dcd11^` 的批量写路径断言活性前进，红 job-mxv73wn0-48 exit 1；入库的 `TestJobStallWatchdog.printlnKeepsTheJobAlive` 以 PrintStream.println 批量路径端到端钉住同一契约。生产修复已在共享 worktree HEAD `fa2a6dcd11` 落地且 ServiceCore 有并行会话未提交改动，故未回退生产源演示红——证据 `_tmp/plan-2646/phase4-red.md`，红跑后临时测试删除）
+- [x] T-3a 修复：批量 write 路径刷新活性 + 「持续输出」健康 job 不被误杀（补充 stalled 判定的持续性豁免语义）（已在 `fa2a6dcd11` 落地：`write(byte[],int,int)` 开头刷新 `lastActivityNanos`；活性信号正确后「持续输出的健康 job 不被误杀」语义自然成立，无额外豁免判定；附带 stalled 后 interrupt lane 线程，见 `TestJobStallWatchdog.stalledJobInterruptsItsLaneThread`）
+- [x] T-3b 复现测试：`silentParseSequence` 解析 `{"a":1} {"b":2}` 与 `{"a":1}\n{"b":2}`——修复前返回 null；修复后返回 2 元素（红 job-mxv73wn0-48 临时复刻单 JsonParser 复用版断言失败；绿 `TestJsonIn` 空格/换行分隔两形态均返回多元素数组，job-mxv73wn0-50 exit 0）
+- [x] T-3b 修复：多文档序列正确累积；解析失败不再静默吞为 null（至少记录日志/可区分错误）（已在 `fa2a6dcd11` 落地：每文档新建 JsonParser + catch 记录原因。裁定：保持「失败返回 null」契约——消费方 `ServeHttp.jobSnapshot/parseCliOutput` 按 null 回退 raw 字符串设计，抛 NopIbException 会破坏该降级路径；可观测性由日志补足）
+- [x] `ServeHttp.jobSnapshot/parseCliOutput` 的「多行→对象数组」契约有测试钉住（新增 `TestServeHttpPayloadContract`：多文档→数组、单文档→对象、`[nop-ib]` 进度行剔除、转义换行不分裂、不可解析→raw、null payload 不写入）
 
 Exit Criteria:
 
-- [ ] 两个复现测试修复前红、修复后绿
-- [ ] nop-ib `check`（nop-ib 服务）通过；`JsonIn`、watchdog 路径有 focused 测试
-- [ ] No owner-doc update required
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 两个复现测试修复前红、修复后绿（红 job-mxv73wn0-48 exit 1；绿 focused job-mxv73wn0-50 exit 0）
+- [x] nop-ib `check`（nop-ib 服务）通过；`JsonIn`、watchdog 路径有 focused 测试（`check --paths` job-mxv73wn0-54 exit 0；`TestJsonIn` 7 用例 + `TestJobStallWatchdog` 6 用例 + `TestServeHttpPayloadContract` 5 用例）
+- [x] No owner-doc update required（看门狗/NDJSON 契约为 nop-ib 内部行为，`docs-for-ai/02-core-guides/incremental-build.md` 不描述该层细节，无需同步）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 5 - devtools-gateway 会话劫持与身份伪造（T-4a/T-4b）
 
