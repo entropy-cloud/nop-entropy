@@ -10,7 +10,7 @@ Nop 平台用**可执行不变式门禁**取代"修实例不修类别"的反应�
 
 | 门禁 | 不变式 | 形式 | 扫描/穷举面 | 命中即红的语义 |
 |------|--------|------|-------------|----------------|
-| `check-silent-swallow.mjs` | INV-SILENT-SWALLOW | Node 静态扫描（注释剥离） | 125 catch 块 / 45 文件（2026-08-15 live） | catch 块未 rethrow、未构造带 ErrorCode 的诊断信息（空 catch / 仅 getMessage / 静默降级返回默认值且无日志） |
+| `check-silent-swallow.mjs` | INV-SILENT-SWALLOW | Node 静态扫描（注释剥离） | 125 catch 块 / 45 文件（live 快照） | catch 块未 rethrow、未构造带 ErrorCode 的诊断信息（空 catch / 仅 getMessage / 静默降级返回默认值且无日志） |
 | `check-orm-unique-key-constraint.mjs` | INV-UK | XML-aware 静态扫描 | 37 `<unique-key>` / 39 entity | `<unique-key>` 缺 `constraint=` 或 `columns=`（DDL 静默跳过唯一约束） |
 | `check-sensitive-literal-leak.mjs` | INV-SENSITIVE | Node 静态扫描 | `.param(...)` / `LOG.*(...)` 字面量入参 | error/log message 含 raw JDBC URL（`jdbc:` + `@`）/ 内嵌 SQL 原文 / 已知凭据哨兵 |
 | `TestLimitNegativeValueInvariant` | INV-LIMIT | JUnit 5 `@ParameterizedTest` + `@MethodSource` | 4 limit-taking public 入口方法 | 接受 `limit` 入参的 public 方法未显式拒绝负值（`limit = -1` 必须抛带 ErrorCode 的异常） |
@@ -58,7 +58,7 @@ node ai-dev/tools/check-silent-wrong-result.mjs --fixture
 
 ### 模式 b（baseline 快照对账）语义
 
-silent-wrong-result 门禁初始 red list 非空（2026-08-15 快照 67 命中 / 61 键），采用**快照对账**接入而非立即阻断：
+silent-wrong-result 门禁初始 red list 基线快照 67 命中 / 61 键），采用**快照对账**接入而非立即阻断：
 
 - **对账键** = 文件路径 + 子族标签 + 命中行文本归一化（去首尾空白）；**不用行号**（无关编辑导致的行号漂移不误伤对账）。
 - **对账语义 = 计数版子集（⊆）**：对每个键，当前出现次数 ≤ baseline 记录次数 → 绿；任何键超计数或出现 baseline 外新键 → 红。命中数**少于** baseline 为绿（渐进修复期间 CI 保持绿，无需每笔修复同步收缩 baseline）。
@@ -69,7 +69,7 @@ silent-wrong-result 门禁初始 red list 非空（2026-08-15 快照 67 命中 /
 
 ### CI
 
-`.github/workflows/maven.yml` 的 `invariant-gate` job（`needs: build`）在 `build` 成功后运行聚合入口。4 条 Node 扫描器依赖 `pnpm` + Node 22（工具目录的 pnpm-lock.yaml）；limit 测试依赖 JDK 25（CI 与本仓编译基线一致）。**非零即红**——不得用 `continue-on-error` 或 `|| true` 静默放行。门禁 5 由聚合入口以 `--baseline` 形式调用（模式 b）。
+`.github/workflows/maven.yml` 的 `invariant-gate` job（`needs: build`）在 `build` 成功后运行聚合入口。4 条 Node 扫描器依赖 `pnpm` + Node 22（工具目录的 pnpm-lock.yaml）；limit 测试依赖 JDK 25 工具链（CI 运行时工具链；本仓编译基线为 JDK 21，见 `00-start-here/project-context.md`）。**非零即红**——不得用 `continue-on-error` 或 `|| true` 静默放行。门禁 5 由聚合入口以 `--baseline` 形式调用（模式 b）。
 
 > INV-LIMIT 的 `TestLimitNegativeValueInvariant` 采用**双重运行（defense-in-depth）**：① 默认 surefire（本地 `./mvnw test -pl nop-metadata -am` 即覆盖，底层 limit 缺陷已修复，该测试全绿）；② CI `invariant-gate` job 经聚合入口 `run-nop-metadata-invariants.sh` step 4 显式 fail-fast 复跑（第二层，任一重新引入 `limit<0?0:limit` / `Math.abs(limit)` 的改动在本地默认测试与 CI 两处均变红）。表完备性由 `TestLimitTargetSetCompleteness`（默认 surefire，常驻 PASS）守护——新增 limit-taking 入口方法不入方法表即该测试变红。
 

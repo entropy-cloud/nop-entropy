@@ -255,7 +255,7 @@ codegen 生成的 `_*.action-auth.xml` 会带一个测试用的 TOPM 根（id �
 
 ### 严格模式（fail-closed 收敛）
 
-平台的显式声明模型存在三处 fail-open 判定点（`GraphQLActionAuthChecker`）+ 一处同族点（`ObjMetaBasedValidator`），`require-auth-checker` / `strict-action-auth` 两个 opt-in 配置键（P1-2.6 修复族）对其逐点收敛。默认全部 `false`，默认部署行为零变化：
+平台的显式声明模型存在三处 fail-open 判定点（`GraphQLActionAuthChecker`）+ 一处同族点（`ObjMetaBasedValidator`），`require-auth-checker` / `strict-action-auth` 两个 opt-in 配置键对其逐点收敛。默认全部 `false`，默认部署行为零变化：
 
 | 判定点 | 默认行为（fail-open） | require-auth-checker=true | strict-action-auth=true |
 |--------|----------------------|--------------------------|------------------------|
@@ -267,7 +267,7 @@ codegen 生成的 `_*.action-auth.xml` 会带一个测试用的 TOPM 根（id �
 **开启前置**：
 
 - `require-auth-checker=true` 的部署要求：目标部署必须装配 `IActionAuthChecker` bean（nop-auth-service 的 `nopActionAuthChecker`）——否则所有经过 enable-action-auth 引擎的请求都会失败。
-- `strict-action-auth=true` 的开启前置 = 公开面 auth 声明盘点完成（P1-2.6-005/006 已收口：approval-support 五 mutation、NopWfDefinition/NopDynModule publish/unpublish、NopAuthUser/NopDynModule active_findPage、NopMetaDataContract/NopMetaTagLabel approve/reject、NopRuleDefinition.getOutputFieldsEditSchema）**且**无声明 loader 群体已登记——loader 不补缺省权限（见 `./service-layer.md` 的 loader auth 章节），当前已知无 @Auth 生产 loader：`NopAuthRoleBizModel.roleUsers`/`roleResourceIds`、`NopDynEntityMetaBizModel.allProps`、`NopRuleNodeBizModel.predicateLabel`（demo 模块 2 个不计）。开启 strict 后这些字段将按 deny 处理，需要逐个补声明或确认可拒绝。
+- `strict-action-auth=true` 的开启前置 = 公开面 auth 声明盘点完成（已收口：approval-support 五 mutation、NopWfDefinition/NopDynModule publish/unpublish、NopAuthUser/NopDynModule active_findPage、NopMetaDataContract/NopMetaTagLabel approve/reject、NopRuleDefinition.getOutputFieldsEditSchema）**且**无声明 loader 群体已登记——loader 不补缺省权限（见 `./service-layer.md` 的 loader auth 章节），当前已知无 @Auth 生产 loader：`NopAuthRoleBizModel.roleUsers`/`roleResourceIds`、`NopDynEntityMetaBizModel.allProps`、`NopRuleNodeBizModel.predicateLabel`（demo 模块 2 个不计）。开启 strict 后这些字段将按 deny 处理，需要逐个补声明或确认可拒绝。
 
 ### site-map 加载时机与调试 dump
 

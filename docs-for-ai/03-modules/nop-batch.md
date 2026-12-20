@@ -8,10 +8,10 @@
 - **文件输入/输出**：支持 CSV/Excel 文件作为数据源或输出
 - **ORM/JDBC 读写**：内建 `orm-reader`/`orm-writer`、`jdbc-reader`/`jdbc-writer`
 - **断点续传**：通过 `completedIndex` 记录进度，中断后可恢复；语义为 at-least-once（失败 chunk 的行会重新投递，业务方需自带幂等）
-- **记录级幂等**：`historyStore` 把成功记录写入 `NopBatchRecordResult`（`resultStatus=0`，mandatory 三列 retryCount=0/batchSize=filtered.size()/handleStatus=0 由 saveProcessed 显式赋值——P1-3.4-002），`filterProcessed` 按 `recordKey` 跳过已处理记录；`saveProcessed` 与业务 consume 同事务提交（`consume` scope + history 时 `BatchTaskBuilder` 自动提升为 process 级事务包装，详见 `../02-core-guides/batch-dsl.md` 的 transactionScope 一节）
+- **记录级幂等**：`historyStore` 把成功记录写入 `NopBatchRecordResult`（`resultStatus=0`，mandatory 三列 retryCount=0/batchSize=filtered.size()/handleStatus=0 由 saveProcessed 显式赋值），`filterProcessed` 按 `recordKey` 跳过已处理记录；`saveProcessed` 与业务 consume 同事务提交（`consume` scope + history 时 `BatchTaskBuilder` 自动提升为 process 级事务包装，详见 `../02-core-guides/batch-dsl.md` 的 transactionScope 一节）
 - **重试/跳过**：`retryPolicy` + `skipPolicy` 内建支持
 - **`snapshotBuilder="orm-entity"` 用法**：映射到 `OrmBatchRecordSnapshotBuilder`（魔法治具值经 `BatchConstants.SNAPSHOT_BUILDER_ORM_ENTITY`；也可 `snapshotBuilder="beanName"` 指向自定义 `IBatchRecordSnapshotBuilder`）。语义：ORM 实体在 processor 链前后做快照/恢复——`restore` 返回**恢复后的完整记录列表**并回写 retry 集；未配置时 retry 消费方拿不到恢复记录（失败 chunk 记录会静默丢弃），使用 ORM 实体 + 重试语义的任务应配置它。
-- **并发处理**：`concurrency` 控制 chunk 循环并行度，`executor` 指定承载线程池（Bean 名称）。配置 `executor` 时 chunk 任务提交到该池执行；**未配置时兜底提交到平台共享 cached 线程池执行（并非串行）**——该池有全局上界（配置项 `nop.commons.concurrent.cached-pool.maxPoolSize`，缺省 200）与达界熔断（超界提交报错 `nop.err.commons.concurrent.cached-pool-saturated`）。`concurrency` 与 `dispatcher` 的 `fetchThreadCount` 受装配期护栏约束：超过 `nop.batch.max-concurrency-cap`（缺省 200）在任务装配期报错 `nop.err.batch.concurrency-exceeds-cap`（fail-fast，不进入线程创建路径）。兜底池形态裁定（1.7-C8-003）：维持共享 cached 池兜底 + 上界熔断基线声明，不迁移 globalWorker（chunk 循环为长任务体，不得常驻平台共享 worker）
+- **并发处理**：`concurrency` 控制 chunk 循环并行度，`executor` 指定承载线程池（Bean 名称）。配置 `executor` 时 chunk 任务提交到该池执行；**未配置时兜底提交到平台共享 cached 线程池执行（并非串行）**——该池有全局上界（配置项 `nop.commons.concurrent.cached-pool.maxPoolSize`，缺省 200）与达界熔断（超界提交报错 `nop.err.commons.concurrent.cached-pool-saturated`）。`concurrency` 与 `dispatcher` 的 `fetchThreadCount` 受装配期护栏约束：超过 `nop.batch.max-concurrency-cap`（缺省 200）在任务装配期报错 `nop.err.batch.concurrency-exceeds-cap`（fail-fast，不进入线程创建路径）。兜底池形态裁定：维持共享 cached 池兜底 + 上界熔断基线声明，不迁移 globalWorker（chunk 循环为长任务体，不得常驻平台共享 worker）
 - **分区处理**：`dispatcher` + `partitionIndexField` 按字段分区并行
 - **生命周期 Listener**：12 种回调（onTaskBegin/End, onChunkBegin/End 等）
 
@@ -144,7 +144,7 @@ processor name="queryData":
 
 ### orm-reader 的传参
 
-orm-reader 仅支持 `<query>` 结构化查询模型（P1-3.3-001 修复后；历史 `<eql>` 节点已移除，见下方查询模型说明）：
+orm-reader 仅支持 `<query>` 结构化查询模型（ 修复后；历史 `<eql>` 节点已移除，见下方查询模型说明）：
 
 **方式 1：query 查询模型（推荐简单场景）**
 
@@ -175,7 +175,7 @@ orm-reader entityName="ErpMdMaterial":
 | loader 类型 | 用途 | 关键配置 |
 |-------------|------|----------|
 | `file-reader` | CSV/Excel 文件读取 | `filePath`、`fileModelPath`、`headers` |
-| `orm-reader` | ORM 查询读取 | `entityName` + `<query>`（结构化查询模型；`<eql>` 已移除，P1-3.3-001） |
+| `orm-reader` | ORM 查询读取 | `entityName` + `<query>`（结构化查询模型；`<eql>` 已移除，） |
 | `jdbc-reader` | 原生 SQL 读取 | `sqlName` + `<sql>`（原生 SQL）或 `<query>`（结构化查询模型） |
 | `provider` | 自定义加载器 | 返回 `IBatchLoader` 或 `List` |
 
@@ -262,7 +262,7 @@ task steps:
 ## dispatch 容量与 batchSize 护栏契约
 
 - **dispatch 容量**（`BatchTaskBuilder.buildLoader` 装配期 fail-fast）：`loadBatchSize <= 0` 抛 `ERR_BATCH_DISPATCH_LOAD_BATCH_SIZE_INVALID`（param 携 loadBatchSize 与 capacity 公式 `loadBatchSize × loadBatchMultiplyFactor` 上下文）——Semaphore(0) 永久挂死/静默空任务在装配期即被拒绝，orm-reader 路径期望终态为 fail-fast 而非挂死。
-- **Export/Import 守卫对称**（1.7-C8-002）：`ExportDbTool` 与 `ImportDbTool` 同持 `batchSize > 0` 守卫——缺省 0 不再进入 `adjustBatchSize` 钳位路径（守卫落缺省后使用 builder 缺省 batchSize=100），消除「每行一 chunk」写放大。`adjustBatchSize` 的 `<=0→1` 钳位保留并补每任务一次 WARN（`nop.warn.batch.batch-size-clamped-to-one`），静默兜底可观测。xdef `batchSize` 缺省值维持现状（缺省改 1000 的备选未启用）。
+- **Export/Import 守卫对称**：`ExportDbTool` 与 `ImportDbTool` 同持 `batchSize > 0` 守卫——缺省 0 不再进入 `adjustBatchSize` 钳位路径（守卫落缺省后使用 builder 缺省 batchSize=100），消除「每行一 chunk」写放大。`adjustBatchSize` 的 `<=0→1` 钳位保留并补每任务一次 WARN（`nop.warn.batch.batch-size-clamped-to-one`），静默兜底可观测。xdef `batchSize` 缺省值维持现状（缺省改 1000 的备选未启用）。
 
 ## excel-reader 规模边界与 maxCount 契约
 
@@ -278,7 +278,7 @@ sys-event 普通事件触发链（`non-broadcast-consumer.batch.xml`）已配置
 
 ## 账本保留策略
 
-`nop_batch_task` / `nop_batch_task_var` / `nop_batch_record_result`（及级联面 `nop_batch_file`）由 nop-batch-dao 的 `DaoBatchLedgerCleaner` 周期清理（容器装配单例 bean → `LifeCycleSupport` 生命周期链 → `timer.executeOn(worker)` 绝缘调度，taskName=`nop-batch-ledger-cleanup`）。**与 nop-retry 1.6-C7-001 账本表清理同设计同参（批次对齐声明：batch-proposal §四「1.7 C7-003 与 1.6 C7-001 账本保留族批次对齐」；参数 SSOT = 仓库 ai-dev/design/concurrency/ledger-retention-policy.md §3.2/§3.4，平台内部文档——按 docs-for-ai 边界规则不直接链接；保留策略语义见 [nop-retry.md](nop-retry.md)「账本保留策略」节）**。模块配置键：
+`nop_batch_task` / `nop_batch_task_var` / `nop_batch_record_result`（及级联面 `nop_batch_file`）由 nop-batch-dao 的 `DaoBatchLedgerCleaner` 周期清理（容器装配单例 bean → `LifeCycleSupport` 生命周期链 → `timer.executeOn(worker)` 绝缘调度，taskName=`nop-batch-ledger-cleanup`）。**与 nop-retry 账本表清理同设计同参（批次对齐声明与参数 SSOT = 仓库 ai-dev/design/concurrency/ledger-retention-policy.md，平台内部文档——按 docs-for-ai 边界规则不直接链接；保留策略语义见 [nop-retry.md](nop-retry.md)「账本保留策略」节）**。模块配置键：
 
 | 配置键 | 缺省 | 语义 |
 |--------|------|------|
@@ -302,13 +302,13 @@ sys-event 普通事件触发链（`non-broadcast-consumer.batch.xml`）已配置
 | DSL Schema | `nop-kernel/nop-xdefs/.../nop/schema/task/batch.xdef` |
 | 运行时标签库 | `nop-batch/nop-batch-dsl/.../nop/batch/xlib/batch.xlib` |
 | 批处理任务执行体（异常终态守卫） | `nop-batch/nop-batch-core/src/main/java/io/nop/batch/core/impl/BatchTask.java` |
-| 状态存储（stale 接管/租约 fencing，1.7-C7-001） | `nop-batch/nop-batch-dao/src/main/java/io/nop/batch/dao/store/DaoBatchStateStore.java`（闸门守卫+staleCutoff :133-161、单飞判据 `tryMarkTaskRunning`/`isLiveLease` :227-256、checkpoint 续租与 execCount 条件 UPDATE :314-356） |
-| dispatch 容量护栏（1.7-C8-001） | `nop-batch/nop-batch-core/src/main/java/io/nop/batch/core/BatchTaskBuilder.java`（`buildLoader` fail-fast :345-352）+ `BatchErrors.java`（`ERR_BATCH_DISPATCH_LOAD_BATCH_SIZE_INVALID` :66） |
-| batchSize 钳位 WARN（1.7-C8-002） | `nop-batch/nop-batch-core/src/main/java/io/nop/batch/core/processor/BatchChunkProcessor.java`（:101）+ `nop-batch/nop-batch-exp/src/main/java/io/nop/batch/exp/ExportDbTool.java`（守卫 :279-282） |
+| 状态存储（stale 接管/租约 fencing） | `nop-batch/nop-batch-dao/src/main/java/io/nop/batch/dao/store/DaoBatchStateStore.java`（闸门守卫+staleCutoff :133-161、单飞判据 `tryMarkTaskRunning`/`isLiveLease` :227-256、checkpoint 续租与 execCount 条件 UPDATE :314-356） |
+| dispatch 容量护栏 | `nop-batch/nop-batch-core/src/main/java/io/nop/batch/core/BatchTaskBuilder.java`（`buildLoader` fail-fast :345-352）+ `BatchErrors.java`（`ERR_BATCH_DISPATCH_LOAD_BATCH_SIZE_INVALID` :66） |
+| batchSize 钳位 WARN | `nop-batch/nop-batch-core/src/main/java/io/nop/batch/core/processor/BatchChunkProcessor.java`（:101）+ `nop-batch/nop-batch-exp/src/main/java/io/nop/batch/exp/ExportDbTool.java`（守卫 :279-282） |
 | excel-reader maxCount 接线（1.7-C5-001） | `nop-batch/nop-batch-dsl/src/main/java/io/nop/batch/dsl/manager/FileBatchSupport.java`（`newExcelReader` :150-155） |
 | jdbc-reader fetchSize 兜底（1.7-C5-002） | `nop-batch/nop-batch-jdbc/src/main/java/io/nop/batch/jdbc/loader/JdbcBatchLoaderProvider.java`（:248-258） |
-| sys-event 触发链守卫接线（1.7-C7-011） | `nop-batch/nop-batch-sys/src/main/resources/_vfs/nop/batch-task/sys-event/non-broadcast-consumer.batch.xml`（saveState/taskKeyExpr/allowStartIfComplete） |
-| 账本保留期清理（1.7-C7-003） | `nop-batch/nop-batch-dao/src/main/java/io/nop/batch/dao/cleanup/DaoBatchLedgerCleaner.java` |
+| sys-event 触发链守卫接线 | `nop-batch/nop-batch-sys/src/main/resources/_vfs/nop/batch-task/sys-event/non-broadcast-consumer.batch.xml`（saveState/taskKeyExpr/allowStartIfComplete） |
+| 账本保留期清理 | `nop-batch/nop-batch-dao/src/main/java/io/nop/batch/dao/cleanup/DaoBatchLedgerCleaner.java` |
 | 批处理任务文档 | `docs/dev-guide/batch/batch-task.md` |
 | 设计理念 | `docs/theory/why-springbatch-is-bad.md` |
 
@@ -332,17 +332,17 @@ sys-event 普通事件触发链（`non-broadcast-consumer.batch.xml`）已配置
 
 ## 读侧语义与过载可观测契约
 
-- **断点续传的适用范围（1.7-C7-006）**：`completedIndex` 的推进点全仓仅在 **file/excel reader**（`ResourceRecordLoaderProvider`，且需 `saveState=true`）与 exp 自有 `EtlTaskStateStore`。**jdbc/orm/generator reader 的 `saveState` 只持久化任务级计数与终态，不推进 `completedIndex`——重启会全量重跑**（正确性由 at-least-once + `historyStore` 幂等承接）。任务级 `saveState=true` 配非 file/excel reader 时，装配期打 `nop.warn.batch.save-state-unsupported-reader`。
-- **orm-reader keyset 契约（1.7-C7-007）**：游标锚点是**排序键值快照**（orderBy 列 + 主键，取自 `dao.getPkColumnNames()` 的 prop 名），不是上一页的活实体引用——因此本任务就地修改 orderBy 列**不会**导致游标漂移。反向约束：orderBy 列在任务运行期应保持不可变（若变更，快照仍按变更前值继续，语义正确但可能重复读变更行，由 historyStore 去重）；排序列为 NULL 时平台 keyset 契约抛 `ERR_ORM_CURSOR_SORT_VALUE_NULL`（任务确定性失败，需通过过滤或列约束规避）。
-- **jdbc-reader 两形态（1.7-C7-008/C7-009）**：`<jdbc-reader>` 页模式以 **offset 翻页**——每页扫描代价随进度线性增长（全任务 O(N²/2B)），且并发删除源表行会导致区间前移**跳行**；仅适用于静态快照表（首次 load 打 `nop.warn.batch.jdbc-page-offset-paging`）。流式模式（`streaming=true`）整任务持有**单条物理连接**，故任务时长必须 ≤ 数据库最大空闲/存活时长；连接级失效（SQLState `08` 前缀、`SQLRecoverableException`/`SQL*ConnectionException`，或方言 `transient-connection-fail`/`recoverable-data-access`）会把 loader 置为 broken 并**重抛**，后续 load 不再返回空列表（避免把故障静默成 EOF）。
-- **跳过语义（1.7-C7-005）**：`skipPolicy.maxSkipCount` 的 **0 = 显式不设上限**（负值装配期 fail-fast）；被跳过的记录**不进** `completedItems`、也**不进** `historyStore`，故任务终态打 `nop.warn.batch.task-skipped-items` 汇总规模。**跳过条目没有死信账本**（属已知边界，见 backlog successor）。
-- **KILLED 撤离门（1.7-C7-012）**：`cancel()` 缺省 reason 为 `kill` → 任务行进入 KILLED 且此后无法重启动。程序化 API 可设 `allowRestartIfKilled=true`（`BatchTaskBuilder.allowRestartIfKilled` / `IBatchTaskContext.setAllowRestartIfKilled`）旁路该拒绝，重启由 `execCount` fencing 承接（旧实例的状态写被丢弃并 ERROR 留痕）。**DSL 键面尚未暴露**（需 nop-xdefs 变更）。
-- **过载可观测（1.7-C8-004/C8-007/C8-008）**：
+- **断点续传的适用范围**：`completedIndex` 的推进点全仓仅在 **file/excel reader**（`ResourceRecordLoaderProvider`，且需 `saveState=true`）与 exp 自有 `EtlTaskStateStore`。**jdbc/orm/generator reader 的 `saveState` 只持久化任务级计数与终态，不推进 `completedIndex`——重启会全量重跑**（正确性由 at-least-once + `historyStore` 幂等承接）。任务级 `saveState=true` 配非 file/excel reader 时，装配期打 `nop.warn.batch.save-state-unsupported-reader`。
+- **orm-reader keyset 契约**：游标锚点是**排序键值快照**（orderBy 列 + 主键，取自 `dao.getPkColumnNames()` 的 prop 名），不是上一页的活实体引用——因此本任务就地修改 orderBy 列**不会**导致游标漂移。反向约束：orderBy 列在任务运行期应保持不可变（若变更，快照仍按变更前值继续，语义正确但可能重复读变更行，由 historyStore 去重）；排序列为 NULL 时平台 keyset 契约抛 `ERR_ORM_CURSOR_SORT_VALUE_NULL`（任务确定性失败，需通过过滤或列约束规避）。
+- **jdbc-reader 两形态**：`<jdbc-reader>` 页模式以 **offset 翻页**——每页扫描代价随进度线性增长（全任务 O(N²/2B)），且并发删除源表行会导致区间前移**跳行**；仅适用于静态快照表（首次 load 打 `nop.warn.batch.jdbc-page-offset-paging`）。流式模式（`streaming=true`）整任务持有**单条物理连接**，故任务时长必须 ≤ 数据库最大空闲/存活时长；连接级失效（SQLState `08` 前缀、`SQLRecoverableException`/`SQL*ConnectionException`，或方言 `transient-connection-fail`/`recoverable-data-access`）会把 loader 置为 broken 并**重抛**，后续 load 不再返回空列表（避免把故障静默成 EOF）。
+- **跳过语义**：`skipPolicy.maxSkipCount` 的 **0 = 显式不设上限**（负值装配期 fail-fast）；被跳过的记录**不进** `completedItems`、也**不进** `historyStore`，故任务终态打 `nop.warn.batch.task-skipped-items` 汇总规模。**跳过条目没有死信账本**（属已知边界，见 backlog successor）。
+- **KILLED 撤离门**：`cancel()` 缺省 reason 为 `kill` → 任务行进入 KILLED 且此后无法重启动。程序化 API 可设 `allowRestartIfKilled=true`（`BatchTaskBuilder.allowRestartIfKilled` / `IBatchTaskContext.setAllowRestartIfKilled`）旁路该拒绝，重启由 `execCount` fencing 承接（旧实例的状态写被丢弃并 ERROR 留痕）。**DSL 键面尚未暴露**（需 nop-xdefs 变更）。
+- **过载可观测**：
   - **任务级 metrics**：`BatchTask.executeAsync` 在 `setTaskName` 之后自动装配 `BatchTaskMetricsImpl`（`nop.batch.metrics.enabled` 缺省 true；外部已 `context.setMetrics(...)` 时不覆盖）。meter 名 `nop.batch.task`/`nop.batch.chunk`/`nop.batch.load`/`nop.batch.item.*` 等 14 个（10 Timer + 4 Counter），tags = `job.name`/`task.name`(+`status`)。基数上界 = 不同 taskName 数 × 14。
   - **重试与装载计数**：`RetryConsumeHelper` 每次重试调 `metrics.retry(1)`（此前恒 0）；`getLoadItemCount()` 返回**条目数**（此前返回 Timer 采样次数=chunk 次数，错几个数量级）。注意 `getProcessItemCount()` 仍是同型错源（返回 process Timer 次数），已登记 residual。
   - **dispatch 水位**：`PartitionDispatchQueue` 提供 `getCount()`/`getAvailablePermits()`/`getPartitionCount()`；异步 fetch 派发注册 Gauge `nop.batch.dispatch.backlog`（积压条数）与 `nop.batch.dispatch.available-permits`，tags = `task.name` + `exec.id`（`exec.id` 取 taskId → taskKey → `anon-<identityHashCode>`，保证唯一且不因 taskId 为 null 而失败），任务结束精确注销。capacity 只作 description。
-- **dispatch 流控旋钮（1.7-C8-009）**：`BatchDispatchConfig.loadBatchMultiplyFactor`（队列容量倍数，缺省 30）与 `maxLockQueueCountPerThread`（单次 take 最大认领分区数，缺省 100）现可通过程序化 API 配置：**0 = 未配置（保留缺省）**，负值 fail-fast，正值透传；两个 Provider 的 setter 另有 `>=1` 守卫。**DSL（xdef）尚未暴露**。
-- **两套 executor 形态与护栏（1.7-C8-010）**：`biz` 导出链为**有界 + 双向钳制**（`concurrency`/`batchSize` 超上界截断、`<=0` 归一到 1/maxBatchSize）；`core`/`exp` 链兜底平台共享 cached 池（上界 `nop.commons.concurrent.cached-pool.maxPoolSize` 缺省 200 + 达界熔断），exp 自建池另加 `threadCount × concurrencyPerTable <= nop.batch.max-concurrency-cap`（缺省 200）装配期校验（`threadCount<=1` 走同步池，短路）。dispatch 队列内存面积 = `loadBatchSize × loadBatchMultiplyFactor`（缺省 30×）。
+- **dispatch 流控旋钮**：`BatchDispatchConfig.loadBatchMultiplyFactor`（队列容量倍数，缺省 30）与 `maxLockQueueCountPerThread`（单次 take 最大认领分区数，缺省 100）现可通过程序化 API 配置：**0 = 未配置（保留缺省）**，负值 fail-fast，正值透传；两个 Provider 的 setter 另有 `>=1` 守卫。**DSL（xdef）尚未暴露**。
+- **两套 executor 形态与护栏**：`biz` 导出链为**有界 + 双向钳制**（`concurrency`/`batchSize` 超上界截断、`<=0` 归一到 1/maxBatchSize）；`core`/`exp` 链兜底平台共享 cached 池（上界 `nop.commons.concurrent.cached-pool.maxPoolSize` 缺省 200 + 达界熔断），exp 自建池另加 `threadCount × concurrencyPerTable <= nop.batch.max-concurrency-cap`（缺省 200）装配期校验（`threadCount<=1` 走同步池，短路）。dispatch 队列内存面积 = `loadBatchSize × loadBatchMultiplyFactor`（缺省 30×）。
 
 ## 生成器并发与生命周期契约
 
@@ -353,4 +353,4 @@ sys-event 普通事件触发链（`non-broadcast-consumer.batch.xml`）已配置
 - **provider 返回 List 的常驻包络（1.7-C5-004）**：`ListBatchLoader` 持有该 List 直至任务结束（常驻时长 = 任务全程，内存 = 整表）。规模达 `nop.batch.list-loader.warn-size` 即 WARN（只告警不拒绝——拒绝会破坏既有合法大表导出）。大表场景应改用分页 loader。
 - **exp 工具资源窗与优雅停机（1.7-C6-003/C6-004/C6-007）**：`ExportDbTool`/`ImportDbTool` 的 executor 创建、`beforeExport`/`beforeImport`、`syncConfigWithDb` 全部纳入 try——任一抛出都能到达 finally 的释放段（Import 侧的 HikariDataSource 不再泄漏）。`finally` 在 `destroy()` 后做**有界等待**（stats 活跃/队列双零即视为已停，上限 30s，超时 WARN），使「`execute()` 返回即已停」成立，避免返回后兄弟表任务仍并发续写状态文件。
 - **chunk 压实 loader + 异步 fetch 派发组合不受支持（1.7-C6-008）**：判定轴是 **loader 的 chunk 压实能力**（`IBatchLoaderProvider.hasChunkCompaction()`），而非 task 级 `stateStore`。`saveState` 有两条独立轴：任务级（`stateStore`，只存计数/终态）与 loader 级（`<loader saveState="true">` → `ResourceRecordLoaderProvider.saveState`，在 chunk 级 afterComplete 压实 `processingItems` 并推进 `completedIndex`）。只要 loader 声明了 chunk 压实且 `dispatcher.fetchThreadCount>0`，装配期即抛 `nop.err.batch.save-state-with-dispatcher-unsupported`。根因：分区派发下 load 与 consume 在时间/线程上解耦，压实回调只能附着到 fetch 线程自建的一次性 chunk context，而 `getChunkItems()` 仅由消费线程的 `BatchChunkProcessor.loadItems` 写入——fetch ctx 恒为 null，压实必然空转，`completedIndex` 永不推进，任务 100% 以 `ERR_BATCH_PROCESSING_ITEMS_NOT_EMPTY` 失败。**修复形态**：不实现「假压实」（对空 ctx 调 `complete()` 只会掩盖语义缺口；若为 fetch ctx 填入 chunkItems 又会在数据未消费时推进 `completedIndex`，把 at-least-once 降级为 at-most-once），改为装配期响亮失败。需要断点续传时请去掉 dispatcher 改用 `concurrency`；同步派发（`fetchThreadCount<=0`）下 fetcher 闭包捕获消费线程 ctx，压实正常。**不承担 chunk 压实的 loader（jdbc/orm/列表等）** 在 task 级 `saveState` + 异步派发下仍合法，不被本守卫拒绝。
-- **重试语义边界（1.7-C7-004）**：`maxRetryCount` 负值在 `RetryPolicy` 中语义为「无限重试」（与多数框架 `-1=禁用` 惯例相反），属配置陷阱——现于 `BatchRetryPolicyModel` 装配期显式失败。同时移除 `AbstractRetryBatchConsumer` 入口处的 `checkRetry(e, 0)` 预检查（它只 sleep 并消耗一次计数却不消费，使实到尝试次数比声明多 2 次且与加载链计数不一致）；重试次数统一由 `retryConsume` 循环承载。
+- **重试语义边界**：`maxRetryCount` 负值在 `RetryPolicy` 中语义为「无限重试」（与多数框架 `-1=禁用` 惯例相反），属配置陷阱——现于 `BatchRetryPolicyModel` 装配期显式失败。同时移除 `AbstractRetryBatchConsumer` 入口处的 `checkRetry(e, 0)` 预检查（它只 sleep 并消耗一次计数却不消费，使实到尝试次数比声明多 2 次且与加载链计数不一致）；重试次数统一由 `retryConsume` 循环承载。

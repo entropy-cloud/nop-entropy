@@ -227,7 +227,7 @@ Bean ID：`nopFileStore`（同时 alias 为 `nopOrmEntityFileStore`）。
 - `originFileId` — 原始文件 ID（跟踪复制来源）
 - `isPublic` — 是否公开访问
 
-### 记录权限与保护列（P1-3.8-001/002）
+### 记录权限与保护列（/002）
 
 `NopFileRecord` 的写入口有两层收敛：
 

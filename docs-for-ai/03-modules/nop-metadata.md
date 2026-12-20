@@ -359,7 +359,7 @@ live xmeta 将 connectionConfig 整列设为不可读写——管理动作是 cr
 - **admin 判定**：`nop.metadata.credential-admin-roles`（CSV，缺省 `admin,nop-admin`）经 `IUserContext.isUserInAnyRole`；无登录态（内部调用）放行——生产 GraphQL 入口另由 action-auth 管角色（第二层）。
 - **审计**：`MetaModelChangedEventPublisher` 行级事件（changeSource=`credential-bind`，快照脱敏自动覆盖 connectionConfig）+ 凭证侧审计（registerUsage/unregisterUsage）；不引入 IAuditService。
 
-### nop-rule 不适配裁定（2026-09-13，审计 MD-6）
+### nop-rule 不适配裁定
 
 质量规则需对外部库做方言感知 SQL 检查（not_null/unique/regex/volume/custom_sql，`MetaQualityRuleExecutor`），nop-rule 的决策模型不适配，代码内判定为正解；`AutoClassificationProcessor` 的标签自动分类为代码内规则，同等裁定。后续复读无需重新评估。
 

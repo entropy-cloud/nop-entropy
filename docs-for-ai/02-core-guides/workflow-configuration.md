@@ -442,11 +442,11 @@ CREATED (0)
 
 ## 审批落点契约（approval-support 双事实源收口）
 
-`/nop/wf/base/approval-support.xbiz` 提供的五个审批 mutation（submitForApproval/withdrawApproval/approve/reject/reverseApprove）按「引擎路由 gate + 引擎回调标记」分层（P1-3.1-001）：
+`/nop/wf/base/approval-support.xbiz` 提供的五个审批 mutation（submitForApproval/withdrawApproval/approve/reject/reverseApprove）按「引擎路由 gate + 引擎回调标记」分层：
 
 | 场景 | 行为 |
 |------|------|
-| 实体未绑定审批流（无 `wf:wfName` / 未写 flowId / 流程已结束） | 直调窗口保持（DIRECT 模式），受 `nop.auth.enable-action-auth` 与 `<auth roles="admin"/>`（R1.12）约束 |
+| 实体未绑定审批流（无 `wf:wfName` / 未写 flowId / 流程已结束） | 直调窗口保持（DIRECT 模式），受 `nop.auth.enable-action-auth` 与 `<auth roles="admin"/>`约束 |
 | 绑定的审批流活跃（未结束）期间直调 approve/reject | 拒绝：`nop.err.wf.approval-flow-active-lock` |
 | 活跃期间直调 withdrawApproval/reverseApprove | 无条件拒绝（引擎从不回调这两个动作，标记也不放行） |
 | 活跃期间 submitForApproval 重提交 | 拒绝（同错误码）——封死第二活跃实例/孤儿步骤；REJECTED 且旧流程已结束的正常重提交不受影响 |
@@ -466,10 +466,10 @@ try {
 }
 ```
 
-- 本地覆盖 approval-support 动作的实体（如 NopMetaDataContract/NopMetaTagLabel 的 approve/reject 自带 source）必须在**本地文件**同步 gate 判定（沿 R1.12 同一注意点：x:extends 本地覆盖不受 base 脚本改动影响）。
+- 本地覆盖 approval-support 动作的实体（如 NopMetaDataContract/NopMetaTagLabel 的 approve/reject 自带 source）必须在**本地文件**同步 gate 判定（沿  同一注意点：x:extends 本地覆盖不受 base 脚本改动影响）。
 - `wf-approval.xlib` 的 `<notifyResult>` 标签为 deprecated 死标签（无消费方），新流程禁止使用。
 
-## 步骤超时 dueAction 的系统触发（P1-3.1-002）
+## 步骤超时 dueAction 的系统触发
 
 `<step>` 的 `dueAction` 超时自动触发由 `WfTaskScanner`（nop-wf-scheduler）扫描执行。触发主体是系统而非用户：scanner 构造的 context 携带固定虚拟身份 `wf-scheduler` **和** 服务端内部标记 `NopWfCoreConstants.ATTR_WF_SYSTEM_ACTION_TRIGGER`，引擎 `allowCallByUser` 见标记放行（步骤动作名来自流程定义，非用户输入）。标记仅服务端内部可达——RPC 入口的 context 由框架构建，用户请求不可伪造。
 
@@ -551,4 +551,3 @@ Nop 平台集成了基于 flux `designer-page` renderer 的**通用工作流设�
 ### 前端 bundle 前置
 
 设计器渲染依赖 flux bundle 包含 `designer-page` renderer。bundle 由 nop-chaos-next 仓构建（三仓链路：flux tgz → nop-chaos-next apps/main → nop-web-site assets）。若 bundle 未含 `designer-page`，集成链路需先推进 bundle 升级。
-

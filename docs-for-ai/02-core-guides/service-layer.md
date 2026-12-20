@@ -63,7 +63,7 @@ public class OrderBizModel extends CrudBizModel<Order> implements IOrderBiz {
 如果修改入口最终走 `CrudBizModel.copyToEntity()` / `OrmEntityCopier`，则 xmeta 中的 `autoExpr` 会在实体拷贝阶段执行。
 对 inline 主子表关系，子实体的 `autoExpr` 可以依赖已绑定的主实体反向 relation（例如 `refPropName` 对应的 owner 属性）；不要假设必须等到整棵对象图挂载完成后才可读取主表字段。
 
-注意：`txn().afterCommit(...)` 只有在当前已经处于事务中时才能注册。普通 `@BizMutation` 场景满足这个前提（R1.10 起 mutation 默认事务装饰器对后台直调亦生效）；`@BizQuery` 和其他无事务场景下不要直接套用。
+注意：`txn().afterCommit(...)` 只有在当前已经处于事务中时才能注册。普通 `@BizMutation` 场景满足这个前提（mutation 默认事务装饰器对后台直调亦生效）；`@BizQuery` 和其他无事务场景下不要直接套用。
 
 ### 参数与返回值
 
@@ -224,7 +224,7 @@ Java BizModel 方法不标注 `@Auth` 时平台自动派生缺省权限（`obj:o
 </mutation>
 ```
 
-要点（P1-2.6-005/006 修复后确立）：
+要点：
 
 - **每动作单独声明自身权限，禁止跨动作权限串连写**。`permissions` 中 `|` 是 OR 组分隔符（组内逗号 AND、任一组全满足即放行），`publish|unpublish` 连写会互相提权。
 - **`<auth>` 必须是 action 的第一个子元素**（`xbiz.xdef` BizActionModel 的元素顺序：auth → txn → arg → return → source）。
@@ -233,7 +233,7 @@ Java BizModel 方法不标注 `@Auth` 时平台自动派生缺省权限（`obj:o
 
 ## @BizLoader 的 auth 声明（两条路径）
 
-loader（GraphQL 字段装载器）的权限声明有两条等价路径（P1-2.6-007 修复前 `@Auth` 是死注解、xbiz loader 无 auth 元素，均已收敛）：
+loader（GraphQL 字段装载器）的权限声明有两条等价路径（两条路径此前曾退化为仅其一生效，均已收敛）：
 
 | 路径 | 写法 | 装配点 |
 |------|------|--------|
@@ -307,7 +307,7 @@ loader（GraphQL 字段装载器）的权限声明有两条等价路径（P1-2.6
 | `dao().getEntityById(id)` 作为默认模板 | 绕过 `CrudBizModel` 的统一流程 |
 | `dao().findAllByQuery(query)` 作为默认模板 | 绕过 query 预处理与权限过滤 |
 | `dao().saveEntity(entity)` 作为默认模板 | 绕过上层封装与默认行为 |
-| `@BizMutation @Transactional`，或在 BizModel 方法上叠 `@SingleSession` | BizModel 管道已自动包事务并提供 ORM Session（R1.10 起 mutation **默认**包事务——含无 `<txn>` 声明与后台直调路径）：`@Transactional` 是重复事务包裹（冗余非禁止，由 dao 层 AOP 切点消费），`@SingleSession` 是 **non-BizModel** 场景注解（定时任务、独立 service bean，见 `../03-runbooks/non-bizmodel-orm-access.md`），BizModel 上不需要 |
+| `@BizMutation @Transactional`，或在 BizModel 方法上叠 `@SingleSession` | BizModel 管道已自动包事务并提供 ORM Session（mutation **默认**包事务——含无 `<txn>` 声明与后台直调路径）：`@Transactional` 是重复事务包裹（冗余非禁止，由 dao 层 AOP 切点消费），`@SingleSession` 是 **non-BizModel** 场景注解（定时任务、独立 service bean，见 `../03-runbooks/non-bizmodel-orm-access.md`），BizModel 上不需要 |
 | BizModel/`I*Biz` 自定义方法签名缺 `IServiceContext context` 末参 | 对齐基类 `ICrudBiz` 契约（其所有方法末参均为 `IServiceContext context`）。`context` 承载 `IUserContext`（用户身份/数据权限）、缓存与事务上下文；跨服务调用（A 域注入并调用 B 域 `I*Biz`）必须把 `context` 透传给下游，否则下游拿不到身份、静默跳过数据权限、丢失缓存。查询带 `FieldSelectionBean` 时，`context` 仍是最后参数。在 xbiz `<source>` 脚本中，该上下文以内置变量 `svcCtx` 提供（详见 `./xlang-and-xpl-basics.md` 的"xbiz action source 内置变量"章节） |
 | 直接注入其他 BizModel 实现类 | 降低跨模块可替换性 |
 | 创建无 xmeta 的伪 BizModel | GraphQL 无法识别，浏览器页面报"未定义的对象" |
@@ -332,13 +332,13 @@ loader（GraphQL 字段装载器）的权限声明有两条等价路径（P1-2.6
 
 仓库里确实存在直接 `dao()`、`updateEntityDirectly()`、`REQUIRES_NEW` 的实现，例如调度 store 层或个别历史 BizModel。它们可以作为“边界场景参考”，但不要当普通业务层模板复制。
 
-## GraphQL WS 订阅推送的执行载体（nop-service-framework，2.3-C8-001）
+## GraphQL WS 订阅推送的执行载体（nop-service-framework）
 
 服务层方法（BizModel action / subscription publisher）向 WS 会话推送时，**阻塞 socket send 不在调用线程或共享定时器线程执行**（单慢客户端 TCP 零窗口曾可钉死全平台 globalTimer，ρ=N·L/40 钉死面已消除）：
 
 - **会话级有界发送泵**：`JsonRpcWebSocketHandler`/`GraphQLSubscriptionManager` 的推送经 `WebSocketSendPump`（容量 128 有界队列、满则 DROP_NEWEST 并断开该会话 `close(1011)`）卸载至平台 `globalWorker` 池——序列化留在调用线程，仅阻塞写卸载；队列满 = 慢消费者会话被断开，不反压全局。
 - **keepalive 扇出 O(1)**：JVM 单条共享周期扫描链（`globalTimer().executeOn(globalWorker())` 遍历连接注册表），非每连接一条 timer 周期任务。
-- **边界**：WS 适配器层写超时（`getBasicRemote`→`getAsyncRemote` 族）为 Deferred，successor=R4-16/R4-17。测试锚点：`nop-graphql-core` `TestJsonRpcWsSendOffload_C8_001`/`TestSubscriptionPushOffload_C8_001`。
+- **边界**：WS 适配器层写超时（`getBasicRemote`→`getAsyncRemote` 族）为 Deferred（successor 见 ai-dev/backlog 并发治理 roadmap）。测试锚点：`nop-graphql-core` `TestJsonRpcWsSendOffload_C8_001`/`TestSubscriptionPushOffload_C8_001`。
 
 ## 异步 biz action 的上下文传播契约（nop-service-framework，C3-002/C3-007 同族）
 
@@ -359,7 +359,7 @@ BizModel 异步 action（`callActionAsync` 及其执行链）的线程上下文�
 - **链序与执行介质**：过滤器刷新终态（成功/error→null 降级/异常三路一致）后，设头/cookie 与下游 `next.get()` 续段**经 `runOnContext` 再入上下文任务队列执行**——不在 HTTP 客户端回调线程直执（下游 `currentContext()` ThreadLocal 依赖任务队列绑定）。
 - **降级语义**：刷新失败沿用既有 stale-serve（error→null）——fail-closed 不在本契约（如需按 ask-first 另行走查）。
 
-## 网关上游调用的准入上界契约（nop-gateway，2.3-C8-002）
+## 网关上游调用的准入上界契约（nop-gateway）
 
 网关对上游 HTTP 的在途调用数**有并发上界**（429 重试 ×7 加法放大 + 90s 挂起窗的 OOM 轨迹已消除；实现锚点见 `../04-reference/source-anchors.md` `GW-001`）：
 
@@ -369,7 +369,7 @@ BizModel 异步 action（`callActionAsync` 及其执行链）的线程上下文�
 
 ## 共享可变状态原子化与断连传播契约（nop-service-framework，2.3-C1/C2/C3 束）
 
-并发审计 12 工单束（R4-16）落定的服务层并发契约，修复面按唯一形态收敛：
+服务层并发契约（按唯一修复形态收敛）：
 
 - **用户角色集**（`UserContextImpl.roles`）：角色集必须为并发 Set（`ConcurrentHashMap.newKeySet()`）；`setRoles` 入参**拷贝进并发 Set**（外部裸 HashSet 不得透传——惰性初始化不会转换非并发集合）。读侧（`isUserInRole`/`getRoles`/serialize）无锁一致视图。
 - **GraphQL 上下文**：`GraphQLExecutionContext.setRequest` 与 `getRequest` 同监视器（读写对称）；`dispatchAll` 的 loader dispatch（DB I/O）**必须在上下文监视器外**——synchronized 域内仅做快照+清空，快照后新注册的 loader 归下一轮。
@@ -385,7 +385,7 @@ BizModel 异步 action（`callActionAsync` 及其执行链）的线程上下文�
 
 ## 异步 action 执行器治理与 WS 活性面契约（nop-service-framework，2.3-C4/C8/C9 束 b）
 
-并发审计 12 工单束（R4-17）落定的执行器/资源卫生/热路径契约：
+执行器/资源卫生/热路径并发契约：
 
 - **xbiz 异步 action 执行器**（`BizActionService`）：缺省执行器 bean `defaultWorkExecutor` 必须存在（`DefaultWorkExecutor` 薄包装委托平台 `globalWorker`，不新建线程池）；`validateExecutors` 启动期类型校验——executor 名不可解析或 `bizSequential` 动作绑定非 `IPartitionedExecutor` 执行器均 fail-fast（列全违例动作名）。
 - **上游重试时间面**（`InvokeProcessor`）：重试延迟经平台 `globalTimer().executeOn(globalWorker())`（完成回调不落 timer 线程）；上游 fetch 显式超时（键 `nop.gateway.upstream-request-timeout`，缺省 30s）——挂起窗双重上界（Retry-After 30s 钳制 × 请求超时）。

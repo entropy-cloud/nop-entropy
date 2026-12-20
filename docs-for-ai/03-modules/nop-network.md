@@ -61,7 +61,7 @@ options.setMode(UploadMode.BASE64_FORM);
 - **上行订阅**：`MqttServerMessageService.subscribe("cmd/#", listener)` 注册进程内监听；设备上行 publish 按同一通配语义分发，`data` 为 payload 的 UTF-8 文本；二进制场景直接实现 `IMqttHandler`。
 - 会话接管（同 clientId 新连接踢旧连接）、断连清理（连接与订阅登记）由 `MqttSessionManager` 维护。
 
-## SMS areaCode 与 Feishu ACK 契约（P1-6.8-002/004）
+## SMS areaCode 与 Feishu ACK 契约（/004）
 
 - **SMS areaCode 语义（Yunpian，Tencent parity）**：areaCode null/空（平台主链路 MfaCodeSender 不设置——国内短信常态）时仅用裸 mobile 号；非空时剥离 "+" 前缀后拼接。杜绝 null 拼接出 "null138…" 数据损坏形态。
 - **Feishu Stream DATA→ACK 契约**：DATA 帧处理后回发 ACK 帧（headers 原样复制——携带 message_id/log_id 等回执定位信息；requestId 沿用）；FeishuInboundMessage.headers 透传帧头供下游回执。零 ACK 回发会导致服务端重复投递/反复断连。
@@ -93,7 +93,7 @@ options.setMode(UploadMode.BASE64_FORM);
 - **边界注记**：构造期「session 已连、channel 未开」失败回收面归 R2-20（本批 connect(ms) 抛超时路径即其触发前提）。
 - 无连接级 keep-alive/重连语义——`SftpClientFactory.newClient` 每操作新建客户端（构造即建连）。
 
-## Kafka 消费生命周期语义（P1-4.4-M01..M03）
+## Kafka 消费生命周期语义
 
 三条契约：①**suspend/resume = 期望态标志**（线程安全 setter）——消费循环每轮对当前分配分区应用 pause/resume，rebalance listener 对新分配分区按标志补应用（调用线程不再直操 consumer，rebalance 后暂停不失效）；②**seek = onPartitionsAssigned 驱动**——ALWAYS_SEEK_TO_END 每次 assigned 执行，INIT_SEEK_TO_BEGIN/END 与 seekToTime 仅首次 assigned 执行（ALWAYS 语义下 seekToTime 随 ALWAYS 每次），seekToMessage fail-loud；③**cancel 顺序 = 先停线程后 close**——task.stop()（wakeup）→ executor.shutdown/awaitTermination → consumer.close()（消费线程退出后才关闭，杜绝 CME 吞异常导致的 consumer 泄漏）。
 

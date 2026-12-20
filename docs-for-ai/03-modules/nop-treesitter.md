@@ -326,7 +326,7 @@ java-single **2.76x**，四基准全部在 ≤3x 目标内；纯 Java 101.4 ops/
 
 ## 异常处理约定
 
-模块遵循 `docs-for-ai/02-core-guides/error-handling.md` 的两档策略，以下为本模块的裁定与边界（2026-09-20）：
+模块遵循 `docs-for-ai/02-core-guides/error-handling.md` 的两档策略，以下为本模块的裁定与边界：
 
 - **业务/公共 API 路径**：模块异常类 `TreeSitterException`（继承 `NopException`，英文自由文本消息）与 GraphQL 门面的 `NopException + ErrorCode + .param(...)`（`TreeSitterErrors`）。
 - **`IllegalStateException` / `IllegalArgumentException` 允许使用**（用户裁定）：用于 blob/lexer/scanner 程序格式校验、GLR/arena 不变式防护、`codegen` 提取工具（`ParserCExtractor`/`BlobWriter`/`Ts2Java`）的 fail-fast。不要求转换为模块异常类。

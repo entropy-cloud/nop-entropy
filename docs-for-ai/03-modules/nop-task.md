@@ -70,7 +70,7 @@
 - 挂起传播：sequential/selector（同步与异步）、loop/loop-n、fork/fork-n、parallel、graph 中的分支挂起都会向上传播 SUSPEND，不会被当作成功聚合项或静默跳过。
 - 恢复：`ITaskFlowManager.getTaskRuntime(taskInstanceId, ...)` → 重新 `execute`。
 
-  **loop/fork items 不持久化**：`loop`/`fork` 的 items 集合已移出持久化面——stateBean 只承载游标（loop `index` / fork `itemCount`），items 在一次执行内经 task attribute 进程内持有、跨 resume 由 `itemsExpr`（loop）/ `producer`（fork）**重算**。收益：每迭代 `saveState` 的 stateBean 序列化量 O(1)（修复前含全量 items = 单请求 O(N) 驻留 + 累计 O(N²) 序列化）。**契约要求：`itemsExpr`/`producer` 必须是确定性/纯函数**，否则断点续跑恢复出的集合与原集合不一致（语义漂移）。旧持久化行（wrapper 内含 items 键）由只写兼容 setter 吸收，可正常读回、零迁移。`persistVars` 声明的变量、stateBean（循环下标/分支决策/suspend first 标记）、outputs 导出变量、动态 nextStepName 随 `saveState` 持久化（`DaoTaskStateStore` 经 `stateBeanData` 版本化 wrapper 持久化，向后兼容旧格式）。
+ **loop/fork items 不持久化**：`loop`/`fork` 的 items 集合已移出持久化面——stateBean 只承载游标（loop `index` / fork `itemCount`），items 在一次执行内经 task attribute 进程内持有、跨 resume 由 `itemsExpr`（loop）/ `producer`（fork）**重算**。收益：每迭代 `saveState` 的 stateBean 序列化量 O(1)（修复前含全量 items = 单请求 O(N) 驻留 + 累计 O(N²) 序列化）。**契约要求：`itemsExpr`/`producer` 必须是确定性/纯函数**，否则断点续跑恢复出的集合与原集合不一致（语义漂移）。旧持久化行（wrapper 内含 items 键）由只写兼容 setter 吸收，可正常读回、零迁移。`persistVars` 声明的变量、stateBean（循环下标/分支决策/suspend first 标记）、outputs 导出变量、动态 nextStepName 随 `saveState` 持久化（`DaoTaskStateStore` 经 `stateBeanData` 版本化 wrapper 持久化，向后兼容旧格式）。
 - 挂起任务的 kill：`cancel()` 对处于 `SUSPENDED`（无驱动在飞）的任务直接驱动 KILLED 终态并落盘，不再等待 resume；执行中（ACTIVE）任务的取消仍走 cancel token → step driver 路径。
 - **SUSPENDED 转移原子化**：执行线程的 SUSPENDED 写入与落盘纳入 `synchronized(taskState)` 监视器（与四个终态 driver 同一监视器），块内做终态前置检查——任务已终态（如 cancel 先驱动 KILLED）则拒绝 SUSPENDED 裸覆写，**KILLED 不会被挂起转移复活**；cancel 判定块对「刚转入 SUSPENDED 尚在保存中」的任务同样即时驱动 KILLED。挂起任务被 timeout-cancel 归类记 **KILLED 非 TIMEOUT**（TIMEOUT 语义保留给在飞步骤的 step-timeout）。resume 在非终态确认后显式重置 ACTIVE 并落盘，终态任务 resume 显式拒绝。
 
@@ -119,7 +119,7 @@ task flow 的权威定义文件是 `*.task.xml`，由 `nop/schema/task/task.xdef
 
 NopTaskFlow **默认复用外部环境中的事务**，不自带事务边界：
 
-- task flow 作为 xbiz 的 action 直接定义（见下文"用法一"），或在某个 action（`@BizMutation`）内被调用时，整条流程跑在该 action 所开启的**同一个事务**内，零额外配置（action 的事务由入口层决定：R1.10 起 `@BizMutation` 经 action 装饰器默认开启，经 GraphQL mutation 入口另有 operation 层事务；见 `../03-runbooks/transaction-boundaries.md` 入口矩阵）。
+- task flow 作为 xbiz 的 action 直接定义（见下文"用法一"），或在某个 action（`@BizMutation`）内被调用时，整条流程跑在该 action 所开启的**同一个事务**内，零额外配置（action 的事务由入口层决定： 起 `@BizMutation` 经 action 装饰器默认开启，经 GraphQL mutation 入口另有 operation 层事务；见 `../03-runbooks/transaction-boundaries.md` 入口矩阵）。
 - 需要对某个步骤做更细粒度控制时（子流程独立事务、某步失败不回滚前置步骤），在对应 `<step>` 上配置 `<decorator bean="..." >`，使用 `nop-task-ext` 提供的 `TransactionTaskStepDecorator`，指定 `txnGroup` 与 `propagation`（`REQUIRES_NEW` 等）。
 - 对应还有 `OrmSessionTaskStepDecorator`（管理 ORM 会话）等，都在 `nop-task-ext`。
 
@@ -135,7 +135,7 @@ xbiz schema 原生支持把一个 BizModel action 直接绑定到 task flow 定�
 <mutation name="approveOrder" task:name="approve-order" task:version="1"/>
 ```
 
-绑定后，`<arg>` 和 `<return>` 由 task flow 的 `<input>` / `<output>` 定义**自动生成**（实现见 `BizActionGenHelper.buildBizActionFromActionModel`），不需要手写。task 的 input name/type/mandatory/schema 直接映射为 xbiz 的 arg 属性。该 action 的执行体就是这个 task flow。事务由 action 的 `<txn>` 显式声明或 `@BizMutation` 默认（R1.10 起 action 装饰器）开启，task flow 内部所有 step 默认复用。
+绑定后，`<arg>` 和 `<return>` 由 task flow 的 `<input>` / `<output>` 定义**自动生成**（实现见 `BizActionGenHelper.buildBizActionFromActionModel`），不需要手写。task 的 input name/type/mandatory/schema 直接映射为 xbiz 的 arg 属性。该 action 的执行体就是这个 task flow。事务由 action 的 `<txn>` 显式声明或 `@BizMutation` 默认（action 装饰器）开启，task flow 内部所有 step 默认复用。
 
 ### 用法二：在 BizModel/Processor Java 内调用 task flow（命令式）
 
@@ -144,19 +144,19 @@ xbiz schema 原生支持把一个 BizModel action 直接绑定到 task flow 定�
 ```java
 @BizModel("ErpSalOrder")
 public class ErpSalOrderBizModel extends CrudBizModel<ErpSalOrder> {
-    @Inject
-    protected ITaskFlowManager taskFlowManager;
+  @Inject
+  protected ITaskFlowManager taskFlowManager;
 
-    @BizMutation
-    public ApproveResult approveOrder(@RequestBean ApproveRequest req, IServiceContext ctx) {
-        // 1. 事务由 @BizMutation 经 action 装饰器默认开启（R1.10 起）；状态真相源的写回留在 Java
-        // 2. 内部编排交给 task flow（复用本事务）
-        ITask task = taskFlowManager.getTask("sal-approve-order", 1);
-        ITaskRuntime taskRt = taskFlowManager.newTaskRuntime(task, false, ctx);
-        TaskStepReturn ret = task.execute(taskRt);
-        // 3. 状态权威写回 + post-commit 事件留在 Java
-        return buildResult(ret);
-    }
+  @BizMutation
+  public ApproveResult approveOrder(@RequestBean ApproveRequest req, IServiceContext ctx) {
+    // 1. 事务由 @BizMutation 经 action 装饰器默认开启；状态真相源的写回留在 Java
+    // 2. 内部编排交给 task flow（复用本事务）
+    ITask task = taskFlowManager.getTask("sal-approve-order", 1);
+    ITaskRuntime taskRt = taskFlowManager.newTaskRuntime(task, false, ctx);
+    TaskStepReturn ret = task.execute(taskRt);
+    // 3. 状态权威写回 + post-commit 事件留在 Java
+    return buildResult(ret);
+  }
 }
 ```
 
@@ -204,20 +204,20 @@ Java step bean 的最小实现（实现 `ITaskStep`，或继承 `AbstractTaskSte
 ```java
 @BizBean
 public class DeductStockStep extends AbstractTaskStep {
-    @Inject
-    protected IErpInvStockMoveBiz stockMoveBiz;
+  @Inject
+  protected IErpInvStockMoveBiz stockMoveBiz;
 
-    @Nonnull
-    @Override
-    public TaskStepReturn execute(ITaskStepRuntime stepRt) {
-        // 从 step input 取参数
-        ErpSalDelivery delivery = (ErpSalDelivery) stepRt.getValue("delivery");
-        // 通过 I*Biz 安全能力执行，不直接 dao()
-        stockMoveBiz.deductForOutgoing(delivery, stepRt.getServiceContext());
-        // 输出到 step output
-        stepRt.setValue("moveOrderId", ...);
-        return TaskStepReturn.EMPTY;
-    }
+  @Nonnull
+  @Override
+  public TaskStepReturn execute(ITaskStepRuntime stepRt) {
+    // 从 step input 取参数
+    ErpSalDelivery delivery = (ErpSalDelivery) stepRt.getValue("delivery");
+    // 通过 I*Biz 安全能力执行，不直接 dao()
+    stockMoveBiz.deductForOutgoing(delivery, stepRt.getServiceContext());
+    // 输出到 step output
+    stepRt.setValue("moveOrderId", ...);
+    return TaskStepReturn.EMPTY;
+  }
 }
 ```
 
@@ -241,10 +241,10 @@ step 的 input/output 在 XML 里声明，`persist="true"` 的变量随 `saveSta
 
 ```xml
 <step name="calcDiscount" customType="rule:Execute"
-      rule:ruleModelPath="/nop/demo/rule/discount.rule.xlsx"
-      rule:inputs="${{order: order}}">
-    <input name="order"/>
-    <output name="discount"/>
+   rule:ruleModelPath="/nop/demo/rule/discount.rule.xlsx"
+   rule:inputs="${{order: order}}">
+  <input name="order"/>
+  <output name="discount"/>
 </step>
 ```
 
@@ -252,14 +252,14 @@ step 的 input/output 在 XML 里声明，`persist="true"` 的变量随 `saveSta
 
 ```xml
 <step name="calcDiscount">
-    <input name="order"/>
-    <output name="discount"/>
-    <source>
-        <rule:Execute ruleModelPath="/nop/demo/rule/discount.rule.xlsx"
-                      inputs="${{order: order}}"
-                      order="${order}"
-                      xpl:lib="/nop/rule/xlib/rule.xlib"/>
-    </source>
+  <input name="order"/>
+  <output name="discount"/>
+  <source>
+    <rule:Execute ruleModelPath="/nop/demo/rule/discount.rule.xlsx"
+           inputs="${{order: order}}"
+           order="${order}"
+           xpl:lib="/nop/rule/xlib/rule.xlib"/>
+  </source>
 </step>
 ```
 

@@ -67,7 +67,7 @@ Nop ORM 的列类型系统有两个独立维度：
 | `BOOL` | BOOLEAN | boolean |
 | `UUID` | UUID（枚举成员，非别名） | string |
 
-- `NUMBER` 的映射目标是 `DECIMAL`（2026-10-04 G-3 增补裁决：std NUMERIC 无任何方言映射且其 native 名已被 DECIMAL 条目占用，裁定见平台开发过程档案的 Phase 0 裁定记录）。
+- `NUMBER` 的映射目标是 `DECIMAL`（G-3 增补裁决：std NUMERIC 无任何方言映射且其 native 名已被 DECIMAL 条目占用，裁定见平台开发过程档案的 Phase 0 裁定记录）。
 - `UUID` 是新增枚举成员（`stdDataType=string` 家族）。方言 DDL 映射：h2/postgresql/duckdb 原生 `UUID`、mssql `UNIQUEIDENTIFIER`；**无映射方言（mysql/oracle 等）生成 DDL/cast 时响亮报错**，不静默降级为 VARCHAR。
 - EQL `cast(x as text/number/bool/uuid)` 全链可用（解析 → 方言映射渲染）；方言渲染文本按 `stdToNativeSqlType` 链路推导（如 h2 上 `number` 渲染 `NUMERIC`、oracle 上渲染 `NUMBER`），详见 `eql-and-database-compatibility.md` 的「CAST 目标类型」节。
 
@@ -77,7 +77,7 @@ Nop ORM 的列类型系统有两个独立维度：
 
 - **方言 DDL 映射（支持面逐成员精确）**：`TIMESTAMP_WITH_LOCAL_TIME_ZONE` 唯一宿主 = **oracle**（原生 `TIMESTAMP WITH LOCAL TIME ZONE`，存储按数据库时区归一化、读取按会话时区；Oracle 23ai SQL Language Reference）。`TIME_WITH_LOCAL_TIME_ZONE` **全方言无宿主**（H2 2.x 实测不支持 LOCAL 形态建表、Oracle 无任何 TIME-only 类型），不落映射。**无映射方言生成 DDL/cast 时响亮报错**（`nop.err.dao.dialect.std-data-type-not-supported`），不静默降级。
 - **EQL 拼写**：`cast(x as timestamp with local time zone)` / 下划线拼写 `timestamp_with_local_time_zone` 全链可用（oracle 渲染 `TIMESTAMP WITH LOCAL TIME ZONE`）；非 LOCAL 的 `time/timestamp with time zone` 拼写维持删除态。详见 `eql-and-database-compatibility.md` 的「LOCAL 时区拼写」小节。
-- **迁移裁定（EC ②）：`No migration required`** —— 全仓 114 个 orm.xml 与资源对两个时区 std 类型 0 引用（2026-10-05 三口径实测），本次扩展纯增量、既有反查零翻转。**升级指引**：既有部署若以 `VARCHAR`/`TIMESTAMP` 近似存储时区数据，无需迁移；新部署在 oracle 上可用 `stdSqlType="TIMESTAMP_WITH_LOCAL_TIME_ZONE"` 获得原生 LOCAL 时区列，其余方言会生成期响亮报错（请先确认目标库有原生宿主）。
+- **迁移裁定（EC ②）：`No migration required`** —— 全仓 114 个 orm.xml 与资源对两个时区 std 类型 0 引用（三口径实测），本次扩展纯增量、既有反查零翻转。**升级指引**：既有部署若以 `VARCHAR`/`TIMESTAMP` 近似存储时区数据，无需迁移；新部署在 oracle 上可用 `stdSqlType="TIMESTAMP_WITH_LOCAL_TIME_ZONE"` 获得原生 LOCAL 时区列，其余方言会生成期响亮报错（请先确认目标库有原生宿主）。
 - 真实 Oracle 引擎建表往返 `[未取证]`（CI 真库仅 H2）；替代证据 = 方言模型渲染/反查断言（`TestEqlCastTimezoneOracleDialect`）+ H2 不可建一手探测。
 
 ### ORM 常用 stdDataType 速查
@@ -234,7 +234,7 @@ ORM 初始化时 `OrmModelInitializer.syncDomains()` 按以下规则把 domain �
 >
 > **注意（PostgreSQL）**：更早版本的过滤参数只按 Java 类型绑定，PostgreSQL 上 BIGINT 列的 QueryBean/EQL 过滤会报 42883（`bigint = character varying` 无算子）；平台已在 `SqlParamTypeResolver` 修复（比较谓词 / IN / BETWEEN / UPDATE SET），回归见 `nop-orm` 的 `TestBigIntStringFilter*`。数值列上的 LIKE 等字符串谓词仍按 String 绑定，不支持。
 >
-> **落地实证注记（2026-08-23）**：方案 B 已在 nop-app-erp 参考应用 **19 个业务域全量落地**——全部主键/外键共 1662 列按本方案声明（Java 层 String / DB 层 BIGINT 保持，`tagSet="seq-default"` 序列生成不变），前端/GraphQL 全程 String 无精度截断。迁移工程证据链见 nop-app-erp 仓 `nop-app-erp/docs/backlog/id-string-migration-roadmap.md`（id-string-migration mission，M1-M4 全 done）。过滤参数绑定缺陷的 PostgreSQL 修复与三库回归见上文「注意」及 `nop-orm` 的 `TestBigIntStringFilter*`。
+> **落地实证注记**：方案 B 已在 nop-app-erp 参考应用 **19 个业务域全量落地**——全部主键/外键共 1662 列按本方案声明（Java 层 String / DB 层 BIGINT 保持，`tagSet="seq-default"` 序列生成不变），前端/GraphQL 全程 String 无精度截断。迁移工程证据链见 nop-app-erp 仓 `nop-app-erp/docs/backlog/id-string-migration-roadmap.md`（id-string-migration mission，M1-M4 全 done）。过滤参数绑定缺陷的 PostgreSQL 修复与三库回归见上文「注意」及 `nop-orm` 的 `TestBigIntStringFilter*`。
 
 ### 选择建议
 
@@ -1077,12 +1077,12 @@ javadoc 明确写"保存一些**临时**属性，实现类似缓存的作用"，
 真正会"改了集合但无 SQL"的形态只有一个：`<to-many>` 的 `<join>` 为空集（既无 `leftProp` 也无 `rightProp`），此时无从确定写入哪个外键列，框架不做任何事且不报错。这类结构必须补全 `<join>`，或建模为显式连接实体自己管理写入。
 
 以上裁定为框架设计层面的确定性决策，变更需先修改设计决策本身，不可按 JPA 直觉直接引入。
-## 唯一约束与索引的 DDL 物化规则（R1.9 / 平台工单-2.5）
+## 唯一约束与索引的 DDL 物化规则（ / 平台工单-2.5）
 
 1. **unique-key 必须显式声明 `constraint` 属性**：`<unique-key name="UK_X" columns="..." constraint="UK_X"/>`。
    无 `constraint` 属性的 unique-key 在任何 DDL 路径（deploy 生成 / 运行时自动建表）都**不会物化**——
-   这是全仓 16 个 UK 零物化缺陷（P1-2.5-002/003/004）的根因。
-2. **`<index>`（含 `unique="true"`）自 R1.9 起在两条路径物化**：deploy `createTables` 模板
+   这是全仓 UK 唯一键零物化缺陷族的根因。
+2. **`<index>`（含 `unique="true"`）自  起在两条路径物化**：deploy `createTables` 模板
    （`ddl.xlib` CreateTable 后逐 index 输出 `create [unique] index`）与运行时
    `DataBaseSchemaInitializer` 自动建表。此前 index 块一概丢失。
 3. **字段 precision 声明**：显式列级 `precision` 会静默覆盖 `domain` 声明（syncDomains 列优先）——

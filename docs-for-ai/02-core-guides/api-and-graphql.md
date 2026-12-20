@@ -17,25 +17,25 @@
 **核心原理：Nop 平台的所有 HTTP 入口都是同一个 `IGraphQLEngine` 的薄适配层。** 无论前端通过哪种路径调用，最终都由 GraphQL 引擎按 operationName 路由到同一个 BizModel 方法。BizModel 方法不需要关心调用来源。
 
 ```text
-          POST /graphql          ┌──────────────────┐
-       (GraphQL query string)    │                  │     ┌───────────┐
-  ┌─────────────────────────────▶│                  │     │ BizModel  │
-  │                              │                  │────▶│ 方法       │
-  │   GET|POST /r/{opName}       │                  │     │ @BizQuery │
-  ├─────────────────────────────▶│  IGraphQLEngine  │     │ @BizMutation
-  │   (REST, 返回 JSON)           │                  │     └───────────┘
-  │                              │  (统一分发引擎)    │
-  │   GET|POST /p/{opName}/path  │                  │
-  ├─────────────────────────────▶│  按 operationName │
-  │   (内容感知, 支持二进制响应)    │  路由到 BizAction │
-  │                              │                  │
-  │   POST /px/{svc}/{method}    │                  │
-  ├─────────────────────────────▶│  (代理 RPC)       │
-  │   (分布式服务代理)             │                  │
-  │                              │                  │
-  │   POST /jsonrpc              │                  │
-  └─────────────────────────────▶│  (JSON-RPC 2.0)  │
-                                 └──────────────────┘
+     POST /graphql     ┌──────────────────┐
+    (GraphQL query string)  │         │   ┌───────────┐
+ ┌─────────────────────────────▶│         │   │ BizModel │
+ │               │         │────▶│ 方法    │
+ │  GET|POST /r/{opName}    │         │   │ @BizQuery │
+ ├─────────────────────────────▶│ IGraphQLEngine │   │ @BizMutation
+ │  (REST, 返回 JSON)      │         │   └───────────┘
+ │               │ (统一分发引擎)  │
+ │  GET|POST /p/{opName}/path │         │
+ ├─────────────────────────────▶│ 按 operationName │
+ │  (内容感知, 支持二进制响应)  │ 路由到 BizAction │
+ │               │         │
+ │  POST /px/{svc}/{method}  │         │
+ ├─────────────────────────────▶│ (代理 RPC)    │
+ │  (分布式服务代理)       │         │
+ │               │         │
+ │  POST /jsonrpc       │         │
+ └─────────────────────────────▶│ (JSON-RPC 2.0) │
+                 └──────────────────┘
 ```
 
 ### operationName 命名约定
@@ -105,12 +105,12 @@
 2. `@BizMutation` 走 `POST /r/{operationName}`。
 3. `POST` 默认使用 JSON body。
 4. **RPC JSON body 格式：参数直接平铺，不包裹 `data` 字段。**
-   ```bash
-   # 正确
-   curl -X POST /r/NopAuthUser__findPage -d '{"query":{"userName_like":"admin"},"offset":0,"limit":10}'
-   # 错误（不要包裹 data）
-   curl -X POST /r/NopAuthUser__findPage -d '{"data":{"query":{...}}}'
-   ```
+  ```bash
+  # 正确
+  curl -X POST /r/NopAuthUser__findPage -d '{"query":{"userName_like":"admin"},"offset":0,"limit":10}'
+  # 错误（不要包裹 data）
+  curl -X POST /r/NopAuthUser__findPage -d '{"data":{"query":{...}}}'
+  ```
 5. `GET` 场景会通过 `@args` 和普通 query 参数做特殊处理。
 6. 可通过 `?selection=field1,field2{subField}` 指定字段选择。
 
@@ -136,8 +136,8 @@
 **响应示例**：
 ```json
 {
-  "status": "APPROVED",
-  "status_label": "已审核"
+ "status": "APPROVED",
+ "status_label": "已审核"
 }
 ```
 
@@ -181,7 +181,7 @@ BizModel 方法通过返回 `WebContentBean` 或包含 `contentType` + `content`
 - `requireEntity()` / `save()` / `updateEntity()`
 - 必要时 `txn().afterCommit(...)`
 
-注意：`txn().afterCommit(...)` 依赖当前已有事务。普通 `@BizMutation` 默认有事务（R1.10 起 action 级装饰器默认化，后台直调写动作亦生效）；query 场景不要把它当作无条件可用模板。
+注意：`txn().afterCommit(...)` 依赖当前已有事务。普通 `@BizMutation` 默认有事务（action 级装饰器默认化后，后台直调写动作亦生效）；query 场景不要把它当作无条件可用模板。
 
 ## 返回值建议
 
@@ -201,7 +201,7 @@ BizModel 方法的返回值是 `ApiResponse.data`，即**成功场景下的业�
 2. 给已有 API 增加新字段但不改基础代码：Delta + `@BizLoader(autoCreateField = true)`。
 3. 昂贵字段默认配合 `@LazyLoad`，只在 selection 请求时计算。
 
-**批量 loader 的 dispatch 时机**：DataLoader 的调度完全由 GraphQLExecutor 统一驱动，fetcher 只负责「注册 + `load()`」（P1-2.6-004）。调度点有三处：①operation 发起时点名（同步路径的游走内联发生在该点之前，等效回合出口）；②每个游走回合出口（operation 结果回调与嵌套异步字段的续行回合，游走完毕、上游等待之前）；③上一批完成后的递归兜底。因此无论 operation body 是同步还是异步、批量字段在第几层，注册都会被最近的回合出口承接；回合内同 loader 的多次 load 聚合为一批。手写调用方无需（也不应）自行调用 `dispatchAll` 来驱动批量字段；在引擎游走之外直接向 context 注册 loader 并 await 其结果的用法不受支持。
+**批量 loader 的 dispatch 时机**：DataLoader 的调度完全由 GraphQLExecutor 统一驱动，fetcher 只负责「注册 + `load()`」。调度点有三处：①operation 发起时点名（同步路径的游走内联发生在该点之前，等效回合出口）；②每个游走回合出口（operation 结果回调与嵌套异步字段的续行回合，游走完毕、上游等待之前）；③上一批完成后的递归兜底。因此无论 operation body 是同步还是异步、批量字段在第几层，注册都会被最近的回合出口承接；回合内同 loader 的多次 load 聚合为一批。手写调用方无需（也不应）自行调用 `dispatchAll` 来驱动批量字段；在引擎游走之外直接向 context 注册 loader 并 await 其结果的用法不受支持。
 
 ## XMeta 中可配置的 `graphql:*` 属性完整参考
 
@@ -249,23 +249,23 @@ BizModel 方法的返回值是 `ApiResponse.data`，即**成功场景下的业�
 
 ```xml
 <prop name="resourcesList" displayName="资源列表"
-      graphql:queryMethod="findList" lazy="true">
-    <schema bizObjName="NopAuthResource"/>
-    <graphql:filter>
-        <eq name="siteId" value="@prop-ref:siteId"/>
-    </graphql:filter>
-    <graphql:orderBy>
-        <field name="orderNo" desc="false"/>
-    </graphql:orderBy>
+   graphql:queryMethod="findList" lazy="true">
+  <schema bizObjName="NopAuthResource"/>
+  <graphql:filter>
+    <eq name="siteId" value="@prop-ref:siteId"/>
+  </graphql:filter>
+  <graphql:orderBy>
+    <field name="orderNo" desc="false"/>
+  </graphql:orderBy>
 </prop>
 ```
 
 ```xml
 <!-- 使用 connectionProp 自动读取 ORM 关联配置，不需手写 filter -->
 <prop name="resourcesConnection" displayName="资源列表"
-      graphql:queryMethod="findPage"
-      graphql:connectionProp="resources">
-    <schema bizObjName="NopAuthResource"/>
+   graphql:queryMethod="findPage"
+   graphql:connectionProp="resources">
+  <schema bizObjName="NopAuthResource"/>
 </prop>
 ```
 
@@ -285,16 +285,16 @@ BizModel 方法的返回值是 `ApiResponse.data`，即**成功场景下的业�
 
 ```xml
 <prop name="myCustomFilter" queryable="true">
-    <graphql:transFilter>
-        <and xpl:outputMode="node">
-            <alwaysTrue/>
-            <filter:sql xpl:lib="/nop/core/xlib/filter.xlib">
-                exists(select o2 from NopAuthResource o2
-                       where o2.siteId = o.id
-                       and o2.status >= ${filter.getAttr('value')})
-            </filter:sql>
-        </and>
-    </graphql:transFilter>
+  <graphql:transFilter>
+    <and xpl:outputMode="node">
+      <alwaysTrue/>
+      <filter:sql xpl:lib="/nop/core/xlib/filter.xlib">
+        exists(select o2 from NopAuthResource o2
+            where o2.siteId = o.id
+            and o2.status >= ${filter.getAttr('value')})
+      </filter:sql>
+    </and>
+  </graphql:transFilter>
 </prop>
 ```
 
@@ -324,8 +324,8 @@ GraphQL 返回的 `Timestamp`/`LocalDateTime` 默认**只到秒级精度**——
 
 ```yaml
 nop:
-  graphql:
-    ignore-millis-in-timestamp: false
+ graphql:
+  ignore-millis-in-timestamp: false
 ```
 
 **测试陷阱**：同一秒内连续两次调用返回的时间戳值相同（毫秒被吞掉）。E2E/集成测试若断言「后值 > 前值」，可能因两次调用落在同一秒而 flaky（后值 == 前值）——需要跨秒边界的确定性等待（sleep ≥1100ms，如 `_shared.ts` 的 `settle(1100)`），或在响应中额外断言业务可区分字段。
@@ -334,11 +334,11 @@ nop:
 
 ```
 xmeta <prop graphql:*>
-  → GraphQLObjMetaHelper (读取 queryMethod/type/authObjName)
-  → OrmFetcherBuilder (构建 connection fetcher, 合并 filter/orderBy)
-  → OrmEntityPropConnectionFetcher (运行时: filter合并 + orderBy + 分页)
-  → DictLabelFetcherProvider (dictName → DictLabelFetcher)
-  → XuiViewAnalyzer (jsonComponentProp/labelProp → selection)
+ → GraphQLObjMetaHelper (读取 queryMethod/type/authObjName)
+ → OrmFetcherBuilder (构建 connection fetcher, 合并 filter/orderBy)
+ → OrmEntityPropConnectionFetcher (运行时: filter合并 + orderBy + 分页)
+ → DictLabelFetcherProvider (dictName → DictLabelFetcher)
+ → XuiViewAnalyzer (jsonComponentProp/labelProp → selection)
 ```
 
 实现锚点见 `04-reference/source-anchors.md` 的 `GQL-001` 和 `DQL-006`。
@@ -358,9 +358,9 @@ view.xml 中 `<api url="@query:BizObjName__actionName?param=$param"/>` 的处理
 
 1. **后端**（`WebPageHelper.fixPage`）：仅转义空格/换行，`@query:` 原样输出到前端框架 JSON
 2. **前端**（`nop-chaos/packages/nop-core/src/core/graphql.ts`）：
-   - 解析 URL，取最后一个 `_` 后的方法名后缀作为 `stdAction`
-   - `stdAction` 匹配 `operationRegistry` → 使用预定义参数签名和参数构建器
-   - `stdAction` 不匹配 → 调用 `guessDefinition(data)` 从表单数据自动推断参数类型
+  - 解析 URL，取最后一个 `_` 后的方法名后缀作为 `stdAction`
+  - `stdAction` 匹配 `operationRegistry` → 使用预定义参数签名和参数构建器
+  - `stdAction` 不匹配 → 调用 `guessDefinition(data)` 从表单数据自动推断参数类型
 3. **生成 GraphQL 查询**：POST 到 `/graphql`，参数从表单数据映射
 
 ### 前端 `operationRegistry` 标准动作签名

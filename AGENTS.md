@@ -261,7 +261,7 @@ curl -s -X POST http://127.0.0.1:8188/v1/run -d \
 
 使用要点：
 
-- **调用契约**：`cmd` 白名单 `status|plan|compile|test|check|model|clean`；`projectDir` 可为仓库根/子模块目录/symlink（服务自动归一到同一 reactor 队列）；回复 `exit` 字段即构建结果（0 成功 / 1 失败 / 2 回退被 `--on-fallback=fail` 拒绝 / 3 用法错误 / 6 partial / 75 回退 Maven 超时）；`fallback.reason` 非 null 表示该轮走了 Maven 回退及其原因。
+- **调用契约**：`cmd` 白名单 `status|plan|explain|compile|test|check|model|clean|mvn|classpath`；`projectDir` 可为仓库根/子模块目录/symlink（服务自动归一到同一 reactor 队列）；回复 `exit` 字段即构建结果（0 成功 / 1 失败 / 2 回退被 `--on-fallback=fail` 拒绝 / 3 用法错误 / 6 partial / 75 回退 Maven 超时）；`fallback.reason` 非 null 表示该轮走了 Maven 回退及其原因。
 - **代码生成**：模块目录可放 `nop-ib.tasks.json` 声明 codegen 任务（如 nop-wf-meta 的 xgen precompile）——改模板后经服务跑 `compile --paths <模板>` 会自动执行生成任务，不再整体回退 Maven；契约见 `ai-dev/design/nop-incremental-build/08-codegen-task-hooks-design.md`。
 - **模型过期**（改了 pom）时服务会自动回退真 Maven 并给出原因；跑一次 `model refresh` 即恢复快路径。
 - **分布重建**：`nop-tools/nop-ib/bin/package-ib.sh` 重新打包到 `~/nop-ib`（改了 nop-ib 本身之后必须重打包再重启服务）。

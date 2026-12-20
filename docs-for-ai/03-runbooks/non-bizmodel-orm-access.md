@@ -149,7 +149,7 @@ void process() {
 - 强制隔离没有事务收益（见上节：事务归属与 session 正交）；
 - 会让 store 内部的实体状态与调用方上下文脱节——同一实体在外层 session 中留下过期副本，flush 期回调场景下还会绕开引擎的 flush 中变更机制（`addChangeDuringFlush` / `flushChanged`）。
 
-典型案例：`DaoResourceFileStore.attachFile/detachFile`（P1-3.8-002 修订，2026-10-10 作者裁定）。
+典型案例：`DaoResourceFileStore.attachFile/detachFile`（ 修订，2026-10-10 作者裁定）。
 
 ## 批量处理 — 分页流式
 

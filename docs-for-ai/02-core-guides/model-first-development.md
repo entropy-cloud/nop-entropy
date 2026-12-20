@@ -609,11 +609,11 @@ codegen 生成的 XMeta 中会自动设置两个关键属性：
 
 ### EQL 书写注意（易踩坑）
 
-- **EQL 运算符优先级（2026-08-23 已修复）**：历史缺陷两处——①算术：`sqlExpr_bit` 文法备选顺序曾与标准相反（`|` 最紧、`/` 接近最松），多个 `/` 夹 `+`/`-` 的表达式被静默重排（`A/B + C/D` 编译为 `(A/B+C)/D`）且 `+` 错误紧于 `-`；②逻辑：NOT 备选曾排在 AND/OR 之后（最松），`not a=1 and b='x'` 解析为 `not(a=1 and b='x')`。修复后为标准语义：算术六级左结合（`^` > `* / %` > `+ -` > `<< >>` > `&` > `|`，与 MySQL 一致）、逻辑 `NOT > AND > OR`。回归测试 `TestEqlArithmeticPrecedence` / `TestEqlLogicalPrecedence`（nop-orm）固化。**升级注意**：从旧版本迁移时，此前"歪打正着"依赖错误分组的无括号表达式（含 `not` 前缀无括号 where）语义会变化；混合算术加显式括号仍是推荐写法（无害且自文档化）。
+- **EQL 运算符优先级**：历史缺陷两处（已修复）——①算术：`sqlExpr_bit` 文法备选顺序曾与标准相反（`|` 最紧、`/` 接近最松），多个 `/` 夹 `+`/`-` 的表达式被静默重排（`A/B + C/D` 编译为 `(A/B+C)/D`）且 `+` 错误紧于 `-`；②逻辑：NOT 备选曾排在 AND/OR 之后（最松），`not a=1 and b='x'` 解析为 `not(a=1 and b='x')`。修复后为标准语义：算术六级左结合（`^` > `* / %` > `+ -` > `<< >>` > `&` > `|`，与 MySQL 一致）、逻辑 `NOT > AND > OR`。回归测试 `TestEqlArithmeticPrecedence` / `TestEqlLogicalPrecedence`（nop-orm）固化。**升级注意**：从旧版本迁移时，此前"歪打正着"依赖错误分组的无括号表达式（含 `not` 前缀无括号 where）语义会变化；混合算术加显式括号仍是推荐写法（无害且自文档化）。
 - **投影别名与行映射（两种组合二选一）**：EQL 结果集字段名大小写敏感且别名原样保留。(a) `BeanRowMapper.of(clazz, true)`（camelCase 模式）时投影别名必须 snake_case——该模式先整体小写化 key（`as totalPromptTokens` 会变成 `totalprompttokens` 而 miss 属性）；(b) `BeanRowMapper.of(clazz, false)`（缺省模式，key 原样精确匹配）时 camelCase 别名可直接命中同名属性。无别名的裸列名字段名即属性名原样。
 - 条件更新/删除可用 `SQL.begin().update(实体名).set()...where()...` + `orm().executeUpdate`，affected rows 原样返回；`update o set o.x = o.x + 1` 自引用算术与 `where ... is null` 条件守卫均支持（探针实证，记录见 ai-dev 调研文档）。结构化 EQL 管理优先用 `sql-lib.xml`（`eql` 类型 item 走同一编译链，debug 模式自动语法校验，经 mapper 接口调用）。
 
-## detach 与 evict 的会话契约（R1.5 / P1-2.1-001）
+## detach 与 evict 的会话契约
 
 `IOrmSession` 上有两个「移出会话」入口，缓存语义相同：
 
@@ -721,7 +721,7 @@ Redis Pub/Sub 为 fire-and-forget 传输（无消费组、无持久化），lett
 
 本节契约的完整裁定（锁序总表、残余窗登记、被拒方案）见 AI 开发记录区 concurrency 设计集 pubsub-link-lifecycle-and-chain-orchestration-fencing.md（平台内部文档——按 docs-for-ai 边界规则不直接链接），本节为其使用知识投影，以该文档为权威。
 
-## ORM 模型运行期可见性与发布安全契约（R4-18）
+## ORM 模型运行期可见性与发布安全契约
 
 并发审计 C1 束 a（15 工单）落定的模型运行期契约（实现锚点见 `../04-reference/source-anchors.md` `ORM-A`）：
 
@@ -750,7 +750,7 @@ Redis Pub/Sub 为 fire-and-forget 传输（无消费组、无持久化），lett
 5. 只改 orm.xml 的包名，没有同步迁移 Java 源文件目录和 package 声明。
 6. 手动编辑 `_gen/` 里的包名，而不是删除后让 codegen 重新生成。
 
-## 跨节点时钟口径（2.5-C7-013）
+## 跨节点时钟口径
 
 Redis 侧限流（`LettuceRateLimiter` + `nop/redis/rate_limit.lua`）时间戳在 Redis 侧跨节点比较存储——**禁用客户端本地钟**（客户端墙钟跨节点共享即缺陷本体）。脚本时间源 = Redis 服务器 `TIME`（秒针，存量键同为 epoch 秒）；Lua 内调 TIME 为非确定性命令，脚本首行显式 `redis.replicate_commands()`（<5.0 必需，≥5.0 兼容）；客户端 `now` 参数已移除。存量键混存（客户端 epoch 秒 vs 服务器 epoch 秒）经 `delta=max(0,...)` 下界与 `min(capacity,...)` 上界钳制，错域影响有界。测试锚点：`TestRedisRateLimitServerClock_C7_013`（结构钉）；`TestRedisRateLimitServerClockDocker_C7_013`（testcontainers 行为钉，`-Dnop.test.docker.enabled=true` 门控，先例 `TestLettuceHashTtlAtomic`）。
 

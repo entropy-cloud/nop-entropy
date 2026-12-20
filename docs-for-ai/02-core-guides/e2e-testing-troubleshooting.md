@@ -168,8 +168,8 @@ check(data.get('data',{}), 'root')
 ## 多 spec 批跑只跑了第一个 spec
 
 - **症状**：并行/串行批跑脚本给 CLI 传多个 `--spec A --spec B --spec C`，结果每个 worker 只跑了第一个 spec 就退出，脚本却报批完成。
-- **根因**：flux-test CLI 2026-12-18 前的 `collectSpecFiles` 只认**第一个** `--spec` 参数（`--dir` 才是多文件入口）。重复 `--spec` 被静默忽略。
-- **修复**：2026-12-18 起 CLI 支持可重复 `--spec`（`--spec A --spec B` 收集为多文件批，去重排序，`--workers N` 可叠加并行）；旧部署（JAR 构建早于该日期）仍需逐 spec 调用一次 CLI 或用 `--dir`。
+- **根因**：旧版 flux-test CLI 的 `collectSpecFiles` 只认**第一个** `--spec` 参数（`--dir` 才是多文件入口）。重复 `--spec` 被静默忽略。
+- **修复**：CLI 支持可重复 `--spec`（`--spec A --spec B` 收集为多文件批，去重排序，`--workers N` 可叠加并行）；旧部署（旧 JAR 构建）仍需逐 spec 调用一次 CLI 或用 `--dir`。
 
 ## 批跑/复跑前必须 `daemon stop`
 
@@ -186,7 +186,7 @@ check(data.get('data',{}), 'root')
 
 ## Playwright 兼容 shim 常见缺口（下游迁移高发）
 
-下游业务项目（如 nop-app-erp）为迁移 Playwright spec 会在 `tests/e2e/flux/` 内置 Playwright-Locator 形态的兼容 shim（`pw-page.ts`）。迁移期反复踩到的缺口形态——**spec 用 Playwright API 形态调用、shim 只实现了子集**，错误常表现为 `xxx is not a function` 或 CDP `Invalid parameters`。已修清单（供其他项目迁移时对照自查）：
+下游业务项目（如 nop-app-erp）为迁移 Playwright spec 会在 tests/e2e/flux 目录内置 Playwright-Locator 形态的兼容 shim（`pw-page.ts`）。迁移期反复踩到的缺口形态——**spec 用 Playwright API 形态调用、shim 只实现了子集**，错误常表现为 `xxx is not a function` 或 CDP `Invalid parameters`。已修清单（供其他项目迁移时对照自查）：
 
 - `setViewportSize({width,height})` 对象形态——只实现 `(w,h)` 位置形态时，对象被当作 width、height=undefined，Chrome 回 `Invalid parameters`（且被 shim 构造器的 `.catch(()=>{})` 吞掉，桌面用例无感、移动用例爆雷）。
 - `getByPlaceholder`（placeholder 属性匹配）、`getByRole('spinbutton')`、`getByRole(name, { exact: true })` 精确语义。
@@ -199,7 +199,7 @@ check(data.get('data',{}), 'root')
 ## 改 application.yaml 触发 quarkus baseline stale
 
 - **症状**：nop-ib dev launcher 拒绝启动：`quarkus baseline stale (newer: .../application.yaml) — rerun augmentation`。
-- **根因**：增量启动器按文件 mtime 对比 `target/quarkus-app/quarkus/quarkus-application.dat` 判定增强基线是否过期；`git checkout`/touch 让 yaml mtime 变新即触发（即使内容无变化）。
+- **根因**：增量启动器按文件 mtime 对比 target/quarkus-app/quarkus/quarkus-application.dat 文件判定增强基线是否过期；`git checkout`/touch 让 yaml mtime 变新即触发（即使内容无变化）。
 - **修复**：优先用 JVM 系统属性（`-D`，见上文多会话开关）替代改 application.yaml；确需改 yaml 则重新跑一次打包/增强。`touch` 基线 dat 文件绕过检查仅在确认内容未变时可用。
 
 ## 历史 Playwright 套件（已退役）

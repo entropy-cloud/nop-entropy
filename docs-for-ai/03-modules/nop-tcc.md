@@ -41,13 +41,13 @@ TCC（Try-Confirm-Cancel）分布式事务协调器。
 | `nop-tcc-web` | Web 层与管理页面 |
 | `nop-tcc-integration` | 集成适配 |
 
-## 执行表访问权限（P1-3.8-003）
+## 执行表访问权限
 
 `NopTccRecord` / `NopTccBranchRecord` 的 xbiz 覆写 `save/update/delete/saveAll/deleteAll` mutations，声明 `<auth roles="admin"/>`——表内 `serviceName`/`requestPayload`/`confirmMethod` 等字段即执行凭据，不向普通用户开放写入口。该声明为 opt-in enforcement（`enable-action-auth=false` 默认部署行为不变，见 `service-layer.md`）。TccEngine 等引擎内部对执行表走 dao 直写，不受 biz 层 auth 约束。
 
 Retry 侧（`NopRetryRecord`/`NopRetryPolicy`/`NopRetryAttempt`/`NopRetryDeadLetter`）同批采用相同收敛，见 `nop-retry` 模块。
 
-## 崩溃恢复语义（P1-3.8-004）
+## 崩溃恢复语义
 
 超时扫描恢复（`checkExpiredTransactions` → `endAsync(true,null,null)`）对补偿中间态**对称续跑**：
 
@@ -56,7 +56,7 @@ Retry 侧（`NopRetryRecord`/`NopRetryPolicy`/`NopRetryAttempt`/`NopRetryDeadLet
 
 修复前 CANCELLING 在「分支无回滚证据」组合下无转移出口（被 doConfirmAsync 守卫静默 no-op），每轮被扫描器重拾、分支补偿计数耗尽 `nop.tcc.default-max-retry-times`（默认 100）后被扫描窗口永久排除、参与方预留资源悬挂。恢复续跑打 `nop.tcc.resume-cancel` 日志（可观测点）；恢复入口固定 `timeout=true`，分支终态为 `TIMEOUT_SUCCESS`，全局经聚合折叠为 `CANCEL_SUCCESS`。
 
-## 多跳 TCC 上下文传播（P1-3.8-005）
+## 多跳 TCC 上下文传播
 
 TCC 链路的多跳传播机制分三层：
 

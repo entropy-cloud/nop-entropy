@@ -200,7 +200,7 @@ Unique key: `uk_usage_unique(indexId, symbolId, fileId, kind, line, column)`.
 
 The `column` column is nullable (`mandatory` not set, defaults to nullable). In standard SQL, NULL ≠ NULL, so two rows with identical values but both having `column = NULL` would **not** violate the unique constraint. In practice, the Java analyzer always sets `column` from `expr.getRange()`, which may be absent for some AST nodes. To guarantee deduplication, application-level dedup is applied via deterministic ID generation (SHA-256 hash of indexId + kind + callerId + fileId + line).
 
-## 变更分析 / 增量索引契约（P1-6.7-009/010/011）
+## 变更分析 / 增量索引契约（/010/011）
 
 - **`analyzeChanges` 的工作目录**：`NopCodeIndex.rootPath` 以 vfs 形态（`file:/abs/path`）持久化；`analyzeChanges` 在交给 `ChangeAnalyzer` 之前剥去 `file:` 前缀（Windows 下并还原 `C:/...`），使 git 进程以本地绝对路径为工作目录。git 失败不再静默折叠为「无变更」——工作目录不存在/非目录、非零退出、IOException 均使 `ChangeAnalysisResult.isTruncated()==true`。
 - **增量索引失败文件语义**：`triggerIncrementalIndex` 先对全部 changed 文件做分析、再删除并写回；无法分析的文件（无 analyzer / 资源缺失 / 分析抛异常 / 分析返回 null）不删除旧记录、不写新指纹（旧 `NopCodeFile` 指纹行保留），因此下一次增量会重新检出并重试。返回值为**成功持久化**的文件数；失败以 WARN 可观测。
@@ -274,7 +274,7 @@ The `column` column is nullable (`mandatory` not set, defaults to nullable). In 
 
 **搜索双写 afterCommit 边界声明（W-08，CODEINDEX-RT-002）**：搜索引擎是 DB 派生 **best-effort 投影**——addDoc / removeDocs / removeStaleSymbolDocsForFile 三站点的引擎写在提交点执行（回调携提交前物化 POJO，禁触 entity/session），回滚不再污染引擎；提交后写失败仅结构化 WARN（`nop.code.search-sync-failed-after-commit:topic=…`），发散自愈归下次重索引 / removeStaleSymbolDocsForFile，无对账路径；deleteIndex removeTopic（锁内事务外站点）不在本契约内。
 
-**删除链完备性（W-06/W-07/W-09）**：`deleteIndex` 事务体内 13 实体清理清单 = Usage/FlowMembership/Flow/AnnotationUsage/Inheritance/Call/Symbol/File/Dependency/**NopResourceDependency**（WI1 资源依赖边，roadmap deep-analysis）/SemanticEdge/GraphMetric/**NopCodeShardLedger**（残留 ledger 行会被重建 indexId 的 completeShard 击穿：旧行命中→finalize→旧 index not found 或早发布）；`findSymbolIdsByFileId` 分页穷尽（缝 `symbolIdPageSize`，缺省=MAX_QUERY_RESULTS）；`deleteFileRecords` 对 Dependency 双侧清理（sourceFilePath + **targetFilePath**，均 indexId scoping——P1-6.7-011 契约扩展至双侧）。
+**删除链完备性（W-06/W-07/W-09）**：`deleteIndex` 事务体内 13 实体清理清单 = Usage/FlowMembership/Flow/AnnotationUsage/Inheritance/Call/Symbol/File/Dependency/**NopResourceDependency**（WI1 资源依赖边，roadmap deep-analysis）/SemanticEdge/GraphMetric/**NopCodeShardLedger**（残留 ledger 行会被重建 indexId 的 completeShard 击穿：旧行命中→finalize→旧 index not found 或早发布）；`findSymbolIdsByFileId` 分页穷尽（缝 `symbolIdPageSize`，缺省=MAX_QUERY_RESULTS）；`deleteFileRecords` 对 Dependency 双侧清理（sourceFilePath + **targetFilePath**，均 indexId scoping—— 契约扩展至双侧）。
 
 **C5 上限缝惯例（F2，W-13~W-19）**：本模块「上限=常量单源 + 实例字段 + 包内 setter（缺省=编译期常量，生产零 diff）+ 截断 WARN + 可观测标志」为统一惯例，新增上限不得发明第二形态；巨事务内逐条 `session.save` 一律 BatchQueue(500) 或 chunk+flush+evict/clear（同方法既有范式为 oracle）；标量投影查询走 `selectFieldsByQuery`。落地成员：提取器输出 MAX_EDGES=50000×2、装配实体面 MAX_ASSEMBLY_SYMBOLS=10000（单源交叉引用 GraphMetricStore finder 行帽声明，不复制其值）、deps 缓存 MAX_CACHE_DEPENDENCIES=2×10⁵、publicSurfaceCap=MAX_QUERY_RESULTS、replaceRows 插入侧切片=DELETE_BATCH_SIZE、fileTree 投影变体 `getFilesProjected`（getFiles 实体本体冻结保留）。
 

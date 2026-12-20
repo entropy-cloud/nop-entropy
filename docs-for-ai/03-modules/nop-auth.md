@@ -105,7 +105,7 @@
 
 - **NopAuthSession**：锚列 `lastAccessTime`（主锚）+ `logoutTime` 判别（已终结行），超期整行删除——行删除即令牌载荷（accessToken/refreshToken/cacheData）清除。
 - **五族短 TTL 临时行**（mfa_challenge / sms_code / email_code / rate_limit_counter / login_attempt）：锚列 `expireAt`（epoch 毫秒），谓词 `expireAt < now − retention`——过期后滞留超过保留窗才清扫（宁长勿短）；跨键批量清扫，不再依赖键复访触发惰性删除。
-- **trusted-device 过期行清扫（第七族）**：`NopAuthMfaTrustedDevice` 锚列 `expireAt`（Timestamp/DATETIME 语义列，独立 Timestamp 变体通道，谓词绑定同 session 族形态）——过期行随周期清扫，未过期行保留（max-count 口径不受影响）。摘除裁定（successor 随 2026-11-13 ask-first 授权兑现。
+- **trusted-device 过期行清扫（第七族）**：`NopAuthMfaTrustedDevice` 锚列 `expireAt`（Timestamp/DATETIME 语义列，独立 Timestamp 变体通道，谓词绑定同 session 族形态）——过期行随周期清扫，未过期行保留（max-count 口径不受影响）；摘除裁定已由 successor 仓库承接兑现。
 - 清理失败显式可见：失败轮 ERROR（`nop.auth.ledger.cleanup-fail`）+ 失败计数，周期链由绝缘层保障不断链；错配置（负保留期/非正批删上限/周期低于 60s）启动期 fail-fast（`nop.err.auth.ledger-config-invalid`）。
 
 ## 认证路径规则
