@@ -32,8 +32,11 @@ public class FluxViewEdgeExtractor implements IResourceEdgeExtractor {
     public static final String EXTRACTOR_ID = "flux-view-v1";
     private static final Pattern BIZ_REF_PATTERN =
             Pattern.compile("@(query|mutation|subscription):([A-Za-z0-9_]+)__([A-Za-z0-9_]+)");
+    // plan 2649 Phase 3 收窄：组内不允许连续下划线（`__` 是完整 method 形态 `Biz__method`
+    // 的分隔符），否则完整形态属性值会经本分支产出 verb=Biz__method 伪边；真斜杠形式
+    // `@mutation:save/id`（含单个下划线的方法名）不受影响。
     private static final Pattern SLASH_REF_PATTERN =
-            Pattern.compile("@(query|mutation|subscription):([A-Za-z0-9_]+)(?:\\?|/|$)");
+            Pattern.compile("@(query|mutation|subscription):([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*)(?:\\?|/|$)");
     private static final Pattern VIEW_REF_PATTERN =
             Pattern.compile("view=\"([A-Za-z0-9_./-]+\\.view\\.xml)\"");
 

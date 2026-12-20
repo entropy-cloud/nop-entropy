@@ -222,6 +222,11 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
                 break;
             }
 
+            // plan 2649 F-01：发现循环内实时自增——归并阶段才自增会让本守卫在并行路径恒不
+            // 命中（maxFileCount 被绕过、truncated 不置位）。与串行路径的微小差异：分析失败
+            // 的文件也计入信封（保守方向，信封语义优先）。
+            fileCount[0]++;
+
             String sourceCode;
             try {
                 sourceCode = readSourceChecked(resource, relPath, envelope);
@@ -270,7 +275,6 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
         for (IndexedResult r : results) {
             if (r == null || r.result == null) continue;
             batchQueue.add(r.result);
-            fileCount[0]++;
         }
     }
 

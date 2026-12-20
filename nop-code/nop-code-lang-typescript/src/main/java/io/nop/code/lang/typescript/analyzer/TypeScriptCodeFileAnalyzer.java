@@ -750,7 +750,9 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
                     usage.setLine(returnTypeNode.getStartPoint().getRow() + 1);
                     usage.setColumn(returnTypeNode.getStartPoint().getColumn());
                     result.getUsages().add(usage);
-                } else {
+                } else if (!io.nop.code.core.analyzer.KnownTypeFilter
+                        .isKnownTypeScriptType(shortName)) {
+                    // plan 2649 F-03 白名单裁定：TS 内建返回类型不登记 PENDING（永不可回填）
                     CodeUnresolvedRef ref = new CodeUnresolvedRef();
                     ref.setId(UUID.randomUUID().toString());
                     ref.setFromSymbolId(symbol.getId());

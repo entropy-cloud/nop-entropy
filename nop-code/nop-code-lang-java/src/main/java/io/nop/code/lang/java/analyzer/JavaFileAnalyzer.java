@@ -48,6 +48,7 @@ import org.slf4j.LoggerFactory;
 
 import io.nop.api.core.util.SourceLocation;
 import io.nop.code.core.analyzer.ICodeFileAnalyzer;
+import io.nop.code.core.analyzer.KnownTypeFilter;
 import io.nop.code.core.model.CodeAccessModifier;
 import io.nop.code.core.model.CodeAnnotationUsage;
 import io.nop.code.core.model.EdgeProvenance;
@@ -236,9 +237,23 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
 
         private void resetFlowState() {
             paramNameToType.clear();
-            fieldNames.clear();
             flowDefs.clear();
             flowUses.clear();
+        }
+
+        /**
+         * plan 2649 F-02：fieldNames 是类级信息，随类型声明压栈/出栈（内嵌类不串层），
+         * 不再随方法重置——否则首个方法进入即清空，FIELD/FIELD_ACCESS 永不产生。
+         */
+        private java.util.Map<String, String> pushTypeFieldScope() {
+            java.util.Map<String, String> parent = new java.util.HashMap<>(fieldNames);
+            fieldNames.clear();
+            return parent;
+        }
+
+        private void popTypeFieldScope(java.util.Map<String, String> parent) {
+            fieldNames.clear();
+            fieldNames.putAll(parent);
         }
 
         private void recordDef(String varName, String siteKind, String symbolId, Integer line, Integer column) {
@@ -290,7 +305,9 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
                 flow.setUseColumn(Integer.parseInt(use[2]));
                 flow.setFlowKind("PARAMETER".equals(def[1])
                         ? io.nop.code.core.model.CodeDataFlow.FlowKind.PARAMETER
-                        : io.nop.code.core.model.CodeDataFlow.FlowKind.ASSIGN);
+                        : "FIELD".equals(def[1])
+                                ? io.nop.code.core.model.CodeDataFlow.FlowKind.FIELD_ACCESS
+                                : io.nop.code.core.model.CodeDataFlow.FlowKind.ASSIGN);
                 flow.setProvenance(EdgeProvenance.AST_EXTRACTION);
                 result.getDataFlows().add(flow);
                 emitted++;
@@ -468,9 +485,11 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
             }
 
             CodeSymbol parentType = currentTypeSymbol;
+            java.util.Map<String, String> parentFields = pushTypeFieldScope();
             currentTypeSymbol = symbol;
             super.visit(decl, arg);
             currentTypeSymbol = parentType;
+            popTypeFieldScope(parentFields);
 
             extractSpringRoutes(decl);
         }
@@ -489,9 +508,11 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
             processAnnotations(decl, symbol);
 
             CodeSymbol parentType = currentTypeSymbol;
+            java.util.Map<String, String> parentFields = pushTypeFieldScope();
             currentTypeSymbol = symbol;
             super.visit(decl, arg);
             currentTypeSymbol = parentType;
+            popTypeFieldScope(parentFields);
         }
 
         @Override
@@ -502,9 +523,11 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
             processAnnotations(decl, symbol);
 
             CodeSymbol parentType = currentTypeSymbol;
+            java.util.Map<String, String> parentFields = pushTypeFieldScope();
             currentTypeSymbol = symbol;
             super.visit(decl, arg);
             currentTypeSymbol = parentType;
+            popTypeFieldScope(parentFields);
         }
 
         @Override
@@ -535,6 +558,7 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
             symbolMap.put(qualifiedName, symbol);
 
             CodeSymbol parentType = currentTypeSymbol;
+            java.util.Map<String, String> parentFields = pushTypeFieldScope();
             currentTypeSymbol = symbol;
 
             for (ClassOrInterfaceType implType : decl.getImplementedTypes()) {
@@ -546,6 +570,7 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
 
             super.visit(decl, arg);
             currentTypeSymbol = parentType;
+            popTypeFieldScope(parentFields);
         }
 
         @Override
@@ -639,8 +664,15 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
                 }
             }
 
-            // RETURNS：返回类型引用（解析到同文件符号 → usage 边；否则登记 unresolvedRef）
-            addTypeUsage(symbol, retSimple, CodeUsageKind.RETURNS, decl);
+            // RETURNS：返回类型引用（解析到同文件符号 → usage 边；否则登记 unresolvedRef）。
+            // plan 2649 F-03 白名单裁定：void/原始类型/已知 JDK 类型/本方法类型变量不登记
+            // PENDING（永不可回填，登记只污染 unresolved 表）。
+            String retShort = extractShortTypeName(retSimple);
+            boolean retIsTypeVar = decl.getTypeParameters().stream()
+                    .anyMatch(tp -> tp.getNameAsString().equals(retSimple));
+            if (!KnownTypeFilter.isKnownJavaType(retShort) && !retIsTypeVar) {
+                addTypeUsage(symbol, retSimple, CodeUsageKind.RETURNS, decl);
+            }
 
             // OVERRIDES：@Override 注解是确定性重写信号；目标超类/接口方法解析不到时带候选登记 unresolvedRef
             if (decl.getAnnotationByName("Override").isPresent()) {

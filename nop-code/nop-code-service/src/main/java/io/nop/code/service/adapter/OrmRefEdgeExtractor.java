@@ -142,16 +142,23 @@ public class OrmRefEdgeExtractor {
 
     /**
      * 解析基准（plan 2614 F5）：路径集成员 **且** VFS 存在性兜底——增量重收集小集合
-     * 模式下仍可靠
+     * 模式下仍可靠。plan 2649 Phase 3：排除 _delta 副本（delta 不是解析基准，命中会导致
+     * 指纹随 collectedPaths 内容漂移），多候选按字典序取第一（与迭代顺序无关的确定性）。
      */
     private String resolveXmeta(String bizObjName, Set<String> paths) {
         if (bizObjName == null || bizObjName.isEmpty())
             return null;
         String suffix = "/" + bizObjName + ".xmeta";
+        List<String> candidates = new ArrayList<>();
         for (String p : paths) {
+            if (p.contains("/_delta/"))
+                continue;
             if (p.endsWith(suffix) && VirtualFileSystem.instance().getResource(p).exists())
-                return p;
+                candidates.add(p);
         }
-        return null;
+        if (candidates.isEmpty())
+            return null;
+        candidates.sort(String::compareTo);
+        return candidates.get(0);
     }
 }

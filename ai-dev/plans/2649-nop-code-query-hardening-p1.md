@@ -87,23 +87,28 @@ Exit Criteria:
 
 ### Phase 3 - 边缘提取器与分析器状态机
 
-Status: planned
+Status: completed
 Targets: `nop-code-service`（FluxViewEdgeExtractor、OrmRefEdgeExtractor）、`nop-code-dao`（ProjectAnalyzer、JavaFileAnalyzer）、`nop-code-lang-typescript`（TypeScriptCodeFileAnalyzer）
 
 - Item Types: `Fix | Proof`
 
-- [ ] SLASH_REF_PATTERN 收窄（排除 `@query:` 等 method 形态——`scanBizRef` 按属性值命中 `$` 分支产 verb=`Biz__method` 伪边）+ 伪边消除测试
-- [ ] resolveXmeta 排除 _delta（或确定性选择）+ 指纹稳定测试
-- [ ] 并行扫描 fileCount 实时自增 + maxFileCount/truncated 测试
-- [ ] resetFlowState 保留类级 fieldNames（方法级重置范围修正）+ FIELD/FIELD_ACCESS 边缘产生测试
-- [ ] JDK 已知返回类型不再登记 PENDING（已知类型白名单 vs 解析判定，裁定记录）+ unresolved 表洁净测试
+- [x] SLASH_REF_PATTERN 收窄（排除 `@query:` 等 method 形态——`scanBizRef` 按属性值命中 `$` 分支产 verb=`Biz__method` 伪边）+ 伪边消除测试
+  - 裁定：正则组内禁止连续下划线（`[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*`）——`__` 是完整 method 形态分隔符；真斜杠形式（含单下划线方法名）不受影响。红 job-mxv73wn0-254（`demo__demo__demoQuery`/`demo__demo__demoAction` 伪边复现）→ 绿 job-mxv73wn0-255（伪边消除 + `demo__save` 斜杠真边保留，`TestEdgeExtractorHardening#testSlashRefNoBizMethodPseudoEdge`）
+- [x] resolveXmeta 排除 _delta（或确定性选择）+ 指纹稳定测试
+  - 裁定：排除 `/_delta/` 路径 + 多候选拼音序取第一（与迭代顺序无关）。红 job-mxv73wn0-254（命中 `_delta/L001/child.xmeta#f`）→ 绿 255（base 命中 + 双序提取结果逐条相等，`testResolveXmetaExcludesDeltaAndIsDeterministic`）
+- [x] 并行扫描 fileCount 实时自增 + maxFileCount/truncated 测试
+  - 发现循环内实时自增（归并期自增使守卫恒不命中），归并期自增删除；分析失败文件计入信封（保守方向）。红 job-mxv73wn0-251（maxFileCount=5 并行 12 文件 truncated=false）→ 绿 job-mxv73wn0-255（`TestProjectAnalyzerParallelFileCountCap` 2/0，串行守卫回归绿）
+- [x] resetFlowState 保留类级 fieldNames（方法级重置范围修正）+ FIELD/FIELD_ACCESS 边缘产生测试
+  - fieldNames 随类型声明压栈/出栈（内嵌类不串层）；flushDataFlows FIELD→FlowKind.FIELD_ACCESS。红 job-mxv73wn0-252（字段赋值 total/LOCAL/ASSIGN）→ 绿 job-mxv73wn0-268（`TestJavaFieldFlowAndKnownReturnTypes` 3/0；夹具教训：字段流需方法内 use 点才发射，测试源补读点）
+- [x] JDK 已知返回类型不再登记 PENDING（已知类型白名单 vs 解析判定，裁定记录）+ unresolved 表洁净测试
+  - 裁定=已知类型白名单前置过滤（非解析判定）：确定性零成本、两语言共用 `KnownTypeFilter`（nop-code-core）避免各写一份；解析判定（import/类路径探测）引入成本与误判面，违背「宁缺毋错」。Java 侧 RETURNS 过滤 void/原始类型/常见 JDK 类型/方法类型变量；TS 侧过滤内建类型。红 job-mxv73wn0-252（String/int/boolean/void/T 全 PENDING）+ job-mxv73wn0-253（TS 7 条内建污染）→ 绿 255/268（`Mystery` 仍 PENDING；既有 `unknownReturnTypeGoesToUnresolvedRefs` 不回退）
 
 Exit Criteria:
 
-- [ ] 红→绿证据；分析器 focused tests 全绿
-- [ ] nop-code 全链（索引→查询）抽测一次通过
-- [ ] No owner-doc update required
-- [ ] daily log 条目已更新
+- [x] 红→绿证据；分析器 focused tests 全绿（红 251/252/253/254 → 绿 255/268）
+- [x] nop-code 全链（索引→查询）抽测一次通过（job-mxv73wn0-255：nop-code-core 169/0、nop-code-lang-typescript 31/0、nop-code-service 424/1——唯一失败 `TestIndexNopEntropyProject` 为 `nop.datasource.*` 环境配置缺失（Phase 1 日志已归因同面），`TestEdgeExtractorHardening`/`TestFluxViewEdges`/`TestOrmRefLineage` 绿；`check --paths` exit=1 仅由该环境测试与他人未提交 nop-quarkus-demo 改动（demo xbiz transition id 空）所致，非本 diff 引入；lang-java focused job-mxv73wn0-268 3/0）
+- [x] No owner-doc update required
+- [x] daily log 条目已更新（`ai-dev/logs/2026/12-20.md` 顶部）
 
 ## Scope
 
