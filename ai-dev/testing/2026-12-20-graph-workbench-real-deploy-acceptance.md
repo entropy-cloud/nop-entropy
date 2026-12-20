@@ -21,10 +21,10 @@
 scope 修复后（recorder 升 compile scope，install/打包全绿），demo 重新打包成功：
 `quarkus-app/lib/main/io.github.entropy-cloud.nop-code-web-1.0.0-SNAPSHOT.jar` 内已确认
 `META-INF/resources/graph/**` 资源在包。但应用启动仍失败——**全新 H2**（空工作目录）建表期报
-`Duplicate column name "NOP_TENANT_ID"`（111 处 Caused by）。签名指向当日实体模板变更
-（`nop-code-meta/_templates/_NopResourceDependency.json` + `_NopResourceDependency.xmeta`
-被修改）注入了与基线约定重复的租户列。非本验收变更引入（该 demo 此前未含 nop-code-web，
-模板变更影响全局 DDL）。另注：demo 须在**非项目目录**启动（nop.resource.use-current-project-resources
+`Duplicate column name "NOP_TENANT_ID"`（111 处 Caused by）。精确签名：失败语句为
+`alter table NOP_AI_PROJECT add NOP_TENANT_ID VARCHAR(32) DEFAULT '0' NOT NULL`——建表 DDL
+已含该列、租户迁移 alter 重复添加（nop-ai 模块租户列变更，当日并发会话在途面，与
+deep-analysis 验收变更无关）。另注：demo 须在**非项目目录**启动（nop.resource.use-current-project-resources
 会把 src/_vfs 注入 VFS 造成 duplicate-vfs-resource）。
 
 ## 复核口径（阻断解除后）
