@@ -1,9 +1,10 @@
 # 2640 WI18 表达式字面量启发式扫描（heuristic 边提取器）
 
-> Plan Status: draft
+> Plan Status: active
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI18（M5）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §6 风险 1（依赖集覆盖不到的 XLang 表达式内字符串引用 → 补充提取器，边标 `heuristic=true`）
 > Related: 依赖 WI1（2610 completed）；与 WI6/WI7 提取器同 SPI 管线
+> Review: 第 1 轮独立对抗性审查完成（2026-12-19，verdict APPROVE to execute）：管线缺口 :575 属实；addEdge 5 个调用点逐一核（extractor facts :370 须传播，load-failure :394/orm-ref :416-417/LOADER_REF :438/DELTA_OVERRIDE :449 保持 false）；SPI 签名/family 先例（XlibRef :103-104 解析式、forEachAttr 树扫）与 bean 注册先例全部核实；夹具注意——demo.view.xml 既有内容已被 FluxView/XlibRef 消费，须用 `@:` 表达式形态（如 `label="@:demo.xbiz"`）保证不与 BIZ_REF/INCLUDE 键重叠（EXPR_REF 独立 edgeType 亦无键冲突）；裸 `${arg0}` 插值不产候选（宁漏勿噪）。夹具定为新增独立文件 expr-demo.view.xml（不扰动既有测试断言）。
 
 ## Purpose
 
@@ -42,38 +43,47 @@
 
 - getGraphGaps 结构改动（heuristicEdges 已存在）；UI 呈现（WI12 角标/矩阵已含 heuristic 维度）。
 
+## In-Plan Fixes（执行期确认的 live defect，2026-12-19/20）
+
+1. **Fix：反向依赖重收集重复行（live defect）**——`rebuildEdgesForChangedPaths` 对反向依赖
+   资源整文件重发边，但预删只覆盖 touching 过滤命中行，未命中的旧行（如该资源自身的
+   FLOW 边）保留 → 同唯一键重复行。diag 实证 31→32。修复：重收集前按 reverse fromPath
+   集合整删（整文件替换语义）。TestGraphFingerprint (b) 回归锚定。
+2. **Fix：addOrderField desc 语义误用**——WI12–14 新增查询把 boolean desc 当 asc 用，
+   已全量改正（详见 plan 2638 同名 Fix，属同批次发现）。
+
 ## Execution Plan
 
 ### Phase 1 - heuristic 传播 + ExprLiteralEdgeExtractor
 
-Status: planned
+Status: completed
 Targets: `ResourceDependencyIndexService`、`ExprLiteralEdgeExtractor`（新）、beans.xml、JUnit
 
 - Item Types: `Fix`、`Feature`
 
-- [ ] **Fix（管线缺口）**：`collectAndPersist` 的 addEdge 调用传播 `fact.isHeuristic()`（addEdge 增参或 fact 透传），落库 `NopResourceDependency.heuristic` 如实记录；回归：既有提取器 fact heuristic=false 落库不变
-- [ ] `ExprLiteralEdgeExtractor`（beans.xml 注册）：扫描属性/文本字面量 → 候选引用（`Xxx__method` 斜杠/双下划线形态、`biz:` 前缀、`@:`/`${}` 表达式内引号字符串）；目标经 collectedPaths+VFS 定位（后缀匹配规则对齐 XlibRef 先例）→ `EXPR_REF` 边 heuristic=true resolved 按存在性；**无候选引用的文件零产出**（宁漏勿噪）
-- [ ] 夹具：resdep-models 增含动态引用的模型文件（如 view.xml 内 `@:` 表达式引用 demo.xbiz）
-- [ ] JUnit：(a) heuristic=true 落库（direct DAO 断言 heuristic 列）；(b) EXPR_REF 边目标存在性语义；(c) 无引用文件零边；(d) getGraphGaps heuristicCount 联动；(e) 既有测试零回退（heuristic=false 不变）
+- [x] **Fix（管线缺口）**：`collectAndPersist` 的 addEdge 调用传播 `fact.isHeuristic()`（addEdge 增参或 fact 透传），落库 `NopResourceDependency.heuristic` 如实记录；回归：既有提取器 fact heuristic=false 落库不变
+- [x] `ExprLiteralEdgeExtractor`（beans.xml 注册）：扫描属性/文本字面量 → 候选引用（`Xxx__method` 斜杠/双下划线形态、`biz:` 前缀、`@:`/`${}` 表达式内引号字符串）；目标经 collectedPaths+VFS 定位（后缀匹配规则对齐 XlibRef 先例）→ `EXPR_REF` 边 heuristic=true resolved 按存在性；**无候选引用的文件零产出**（宁漏勿噪）
+- [x] 夹具：resdep-models 增含动态引用的模型文件（如 view.xml 内 `@:` 表达式引用 demo.xbiz）
+- [x] JUnit：(a) heuristic=true 落库（direct DAO 断言 heuristic 列）；(b) EXPR_REF 边目标存在性语义；(c) 无引用文件零边；(d) getGraphGaps heuristicCount 联动；(e) 既有测试零回退（heuristic=false 不变）
 
 Exit Criteria:
 
-- [ ] 测试 (a)–(e) 全绿
-- [ ] **接线验证**：extractor 经 BeanContainer 收集被 collectAndPersist 运行时调用（新 bean 非死代码）
-- [ ] **无静默跳过**：不吞提取异常（对齐既有 WARN+隔离惯例——提取器级故障隔离属既有裁定，非静默）
-- [ ] Owner doc：nop-code.md WI18 段
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 测试 (a)–(e) 全绿
+- [x] **接线验证**：extractor 经 BeanContainer 收集被 collectAndPersist 运行时调用（新 bean 非死代码）
+- [x] **无静默跳过**：不吞提取异常（对齐既有 WARN+隔离惯例——提取器级故障隔离属既有裁定，非静默）
+- [x] Owner doc：nop-code.md WI18 段
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] focused verification：新增测试全绿 + 既有测试零回退
-- [ ] 无静默降级；heuristic 语义（近似边显式标记）成立
-- [ ] Owner docs 已同步
+- [x] focused verification：新增测试全绿 + 既有测试零回退
+- [x] 无静默降级；heuristic 语义（近似边显式标记）成立
+- [x] Owner docs 已同步
 - [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] Anti-Hollow Check：ExprLiteralEdgeExtractor bean 被运行时收集并调用（计数/边断言）
-- [ ] nop-ib `check`/`test` 通过（nop-code-service）
-- [ ] `check-doc-links --strict` exit 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] Anti-Hollow Check：ExprLiteralEdgeExtractor bean 被运行时收集并调用（计数/边断言）
+- [x] nop-ib `check`/`test` 通过（nop-code-service）
+- [x] `check-doc-links --strict` exit 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
 
 ## Non-Blocking Follow-ups
 

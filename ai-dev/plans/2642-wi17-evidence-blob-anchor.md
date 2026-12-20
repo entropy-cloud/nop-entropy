@@ -57,32 +57,32 @@
 
 ### Phase 1 - 证据 manifest + 锚协议
 
-Status: planned
+Status: completed
 Targets: `NopCodeResourceGraphBizModel`、JUnit、设计文档
 
 - Item Types: `Feature`、`Decision`
 
-- [ ] `getEvidenceManifest(indexId)`：`{ graphFingerprint, extractors, sources:[{extractorId, edgeCount, subHash}], manifestSha256 }`；sources.subHash 载荷 = fromPath/toPath/edgeType/deltaLayer/**moduleId/resolved**（审查 ①：5 列键对齐）且仅 resolved=true 边（审查 ②）；payload 规范化序列化（排序键+UTF-8+无空白，审查 ③）后 sha256；空图（fingerprint=null）不 fail（null-payload 常量哈希）；index 不存在 fail-fast；@Auth(roles="admin") 对齐同族查询
-- [ ] JUnit：(a) manifestSha256 幂等（两次查询一致）；(b) 图边变更 → manifestSha256 变化；(c) WI16 导入边入 sources（extractorId 分组）；(d) 缺 index fail-fast
-- [ ] 设计文档：锚协议 + 三态判定（absent=无锚；matched=锚相等；stale=锚不等）+ subHash 载荷字段清单与规范化序列化规格（钉死跨 JDK 稳定）+ nop-app-kms 对接责任边界（外部仓消费本锚）
-- [ ] Owner doc：nop-code.md WI17 段
+- [x] `getEvidenceManifest(indexId)`：`{ graphFingerprint, extractors, sources:[{extractorId, edgeCount, subHash}], manifestSha256 }`；sources.subHash 载荷 = fromPath/toPath/edgeType/deltaLayer/**moduleId/resolved**（审查 ①：5 列键对齐）且仅 resolved=true 边（审查 ②）；payload 规范化序列化（排序键+UTF-8+无空白，审查 ③）后 sha256；空图（fingerprint=null）不 fail（null-payload 常量哈希）；index 不存在 fail-fast；@Auth(roles="admin") 对齐同族查询
+- [x] JUnit：(a) manifestSha256 幂等（两次查询一致）；(b) 图边变更 → manifestSha256 变化；(c) WI16 导入边入 sources（extractorId 分组）；(d) 缺 index fail-fast
+- [x] 设计文档：锚协议 + 三态判定（absent=无锚；matched=锚相等；stale=锚不等）+ subHash 载荷字段清单与规范化序列化规格（钉死跨 JDK 稳定）+ nop-app-kms 对接责任边界（外部仓消费本锚）
+- [x] Owner doc：nop-code.md WI17 段
 
 Exit Criteria:
 
-- [ ] 测试 (a)–(d) 全绿，既有测试零回退
-- [ ] 设计文档落 `ai-dev/design/nop-deep-analysis/`
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 测试 (a)–(d) 全绿，既有测试零回退
+- [x] 设计文档落 `ai-dev/design/nop-deep-analysis/`
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] focused verification：新增测试全绿 + 既有测试零回退
-- [ ] 无静默降级；锚协议三态判定成文
-- [ ] Owner docs 已同步
+- [x] focused verification：新增测试全绿 + 既有测试零回退
+- [x] 无静默降级；锚协议三态判定成文
+- [x] Owner docs 已同步
 - [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] Anti-Hollow Check：getEvidenceManifest 被查询面暴露且 sources 覆盖 WI16 导入边
-- [ ] nop-ib `check`/`test` 通过（nop-code-service）
-- [ ] `check-doc-links --strict` exit 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] Anti-Hollow Check：getEvidenceManifest 被查询面暴露且 sources 覆盖 WI16 导入边
+- [x] nop-ib `check`/`test` 通过（nop-code-service）
+- [x] `check-doc-links --strict` exit 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 

@@ -1,0 +1,6 @@
+<view x:schema="/nop/schema/xui/xview.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+    <dialogs>
+        <dialog label="@:'demo.xbiz' 的动态引用" />
+        <dialog label="${ 'demo.orm.xml' }" />
+    </dialogs>
+</view>

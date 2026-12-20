@@ -11,13 +11,12 @@ import io.nop.code.dao.entity.NopResourceDependency;
 import io.nop.code.service.NopCodeErrors;
 import io.nop.graph.algorithm.ImpactPropagator;
 import io.nop.graph.algorithm.PathQueryExecutor;
+import io.nop.graph.api.Edge;
 import io.nop.graph.api.ImpactConfig;
 import io.nop.dao.api.IDaoProvider;
 import io.nop.dao.api.IEntityDao;
 import io.nop.api.core.beans.query.QueryBean;
 import jakarta.inject.Inject;
-
-import io.nop.graph.api.Edge;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -413,23 +412,31 @@ public class NopCodeResourceGraphBizModel {
         inQuery.addOrderField("fromPath", false);
         inQuery.setLimit(effective);
 
-        // 模型符号树：XDSL_META 的 FIELD 子节点 / ORM_ENTITY 的 ORM_FIELD 等（WI4 落库）
+        // 模型符号树：XDSL_META 的 FIELD 子节点 / ORM_ENTITY 的 ORM_FIELD 等（WI4 落库）。
+        // WI16/plan 2641：精确匹配 filePath 或 qualifiedName（不依赖 scheme 前缀；外部节点
+        // 以 qualifiedName=node id 命中），有界、按符号 id 去重，并暴露 fieldType（节点类型）。
         QueryBean symQuery = new QueryBean();
         symQuery.addFilter(FilterBeans.eq("indexId", indexId));
-        symQuery.addFilter(FilterBeans.eq("filePath", path));
+        symQuery.addFilter(FilterBeans.or(
+                FilterBeans.eq("filePath", path),
+                FilterBeans.eq("qualifiedName", path)));
         symQuery.addOrderField("qualifiedName", false);
         symQuery.setLimit(effective);
-        List<Map<String, Object>> symbols = new ArrayList<>();
+        Map<String, Map<String, Object>> symbolById = new java.util.LinkedHashMap<>();
         for (io.nop.code.dao.entity.NopCodeSymbol sym
                 : daoProvider.daoFor(io.nop.code.dao.entity.NopCodeSymbol.class).findAllByQuery(symQuery)) {
+            if (symbolById.containsKey(sym.getId()))
+                continue;
             Map<String, Object> item = new HashMap<>();
             item.put("id", sym.getId());
             item.put("qualifiedName", sym.getQualifiedName());
             item.put("kind", sym.getKind());
             item.put("name", sym.getName());
             item.put("parentId", sym.getParentId());
-            symbols.add(item);
+            item.put("fieldType", sym.getFieldType());
+            symbolById.put(sym.getId(), item);
         }
+        List<Map<String, Object>> symbols = new ArrayList<>(symbolById.values());
 
         ResourceNodeDetailDto detail = new ResourceNodeDetailDto();
         detail.setPath(path);
@@ -515,6 +522,74 @@ public class NopCodeResourceGraphBizModel {
         Map<String, Object> out = new HashMap<>();
         out.put("rows", rows);
         out.put("total", total);
+        return out;
+    }
+
+    /**
+     * WI17 内容寻址证据清单（plan 2642，设计 evidence-blob-alignment-design.md）：
+     * manifestSha256 = 规范化序列化（排序键+UTF-8+无空白，审查 ③钉死跨 JDK 稳定）后哈希；
+     * sources.subHash 按 extractorId 分组，载荷 = fromPath/toPath/edgeType/deltaLayer/
+     * moduleId/resolved（审查 ①：5 列唯一键对齐，防重复对删一不减哈希），仅 resolved=true
+     * 边（审查 ②：load-failure 组 resolved=false 不入 sources，经 getGraphGaps 披露）。
+     * 空图（graphFingerprint=null）不 fail——null-payload 常量哈希。三态判定
+     * absent/matched/stale 由外部锚点消费方（nop-app-kms）实现（successor ownership）。
+     */
+    @BizQuery
+    @Auth(roles = "admin")
+    public Map<String, Object> getEvidenceManifest(@io.nop.api.core.annotations.core.Name("indexId") String indexId) {
+        requireIndex(indexId);
+        io.nop.code.dao.entity.NopCodeIndex index =
+                daoProvider.daoFor(io.nop.code.dao.entity.NopCodeIndex.class).getEntityById(indexId);
+
+        IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+        QueryBean q = new QueryBean();
+        q.addFilter(FilterBeans.eq("indexId", indexId));
+        q.addFilter(FilterBeans.eq("resolved", true));
+        q.addOrderField("extractorId", false);
+        q.addOrderField("fromPath", false);
+        q.addOrderField("toPath", false);
+        q.addOrderField("edgeType", false);
+        q.addOrderField("deltaLayer", false);
+        q.addOrderField("moduleId", false);
+        List<NopResourceDependency> rows = dao.findAllByQuery(q);
+
+        // 按 extractorId 稳定分组（TreeMap 键排序）
+        java.util.TreeMap<String, List<NopResourceDependency>> byExtractor = new java.util.TreeMap<>();
+        for (NopResourceDependency r : rows)
+            byExtractor.computeIfAbsent(r.getExtractorId(), k -> new ArrayList<>()).add(r);
+
+        StringBuilder canonical = new StringBuilder();
+        canonical.append("graphFingerprint=").append(index.getGraphFingerprint()).append('\n');
+        canonical.append("extractors=").append(index.getGraphExtractors()).append('\n');
+        List<Map<String, Object>> sources = new ArrayList<>();
+        for (Map.Entry<String, List<NopResourceDependency>> en : byExtractor.entrySet()) {
+            StringBuilder sub = new StringBuilder();
+            for (NopResourceDependency r : en.getValue()) {
+                sub.append(r.getFromPath()).append('\u0001')
+                   .append(r.getToPath()).append('\u0001')
+                   .append(r.getEdgeType()).append('\u0001')
+                   .append(r.getDeltaLayer()).append('\u0001')
+                   .append(r.getModuleId()).append('\u0001')
+                   .append(r.getResolved()).append('\n');
+            }
+            String subHash = io.nop.code.core.util.DigestHelper.sha256Hex(
+                    sub.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 64);
+            Map<String, Object> src = new java.util.LinkedHashMap<>();
+            src.put("extractorId", en.getKey());
+            src.put("edgeCount", en.getValue().size());
+            src.put("subHash", subHash);
+            sources.add(src);
+            canonical.append("source=").append(en.getKey()).append('\u0001')
+                     .append(en.getValue().size()).append('\u0001').append(subHash).append('\n');
+        }
+        String manifestSha256 = io.nop.code.core.util.DigestHelper.sha256Hex(
+                canonical.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 64);
+
+        Map<String, Object> out = new HashMap<>();
+        out.put("graphFingerprint", index.getGraphFingerprint());
+        out.put("extractors", index.getGraphExtractors());
+        out.put("sources", sources);
+        out.put("manifestSha256", manifestSha256);
         return out;
     }
 

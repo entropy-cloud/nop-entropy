@@ -14,6 +14,7 @@ import io.nop.code.core.adapter.ModelAdapterRegistry;
 import io.nop.code.service.NopCodeErrors;
 import io.nop.code.service.adapter.NopCodeModelSymbolStore;
 import io.nop.code.service.api.IResourceDependencyIndexService;
+import io.nop.code.service.graph.ResourceGraphBuilder;
 import io.nop.commons.collections.IterableIterator;
 import io.nop.core.resource.IResource;
 import io.nop.core.resource.IResourceLoader;
@@ -177,6 +178,15 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
                     }
                     if (!stale.isEmpty())
                         dao.batchDeleteEntities(stale);
+                    // WI18/plan 2640 Fix（2026-12-20）：反向依赖资源重收集为**整文件替换**语义——
+                    // 重收集会重发该资源全部边，若不预删其未命中 touching 过滤的旧行（如
+                    // fromPath=自身的 FLOW 边），将产生同唯一键重复行（diag: 31→32 复现）
+                    if (!reverse.isEmpty()) {
+                        QueryBean reverseDel = new QueryBean();
+                        reverseDel.addFilter(FilterBeans.eq("indexId", indexId));
+                        reverseDel.addFilter(FilterBeans.in("fromPath", reverse));
+                        dao.deleteByQuery(reverseDel);
+                    }
                     return reverse;
                 }));
 
@@ -281,21 +291,6 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
         return "file:" + absPath;
     }
 
-    private void updateGraphFingerprint(String indexId, String fingerprint, String extractors) {
-        ormTemplate.runInSession(session -> {
-            IEntityDao<io.nop.code.dao.entity.NopCodeIndex> dao =
-                    daoProvider.daoFor(io.nop.code.dao.entity.NopCodeIndex.class);
-            io.nop.code.dao.entity.NopCodeIndex index = dao.getEntityById(indexId);
-            if (index == null)
-                return null;
-            // MANAGED 状态实体直接改字段，靠 session flush 落库（saveEntity 对 MANAGED 实体抛错）
-            index.setGraphFingerprint(fingerprint);
-            index.setGraphExtractors(extractors);
-            session.flush();
-            return null;
-        });
-    }
-
     private INopModelAdapter findAdapter(String path) {
         if (modelAdapterRegistry == null)
             return null;
@@ -367,8 +362,9 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
                             String toPath = fact.getToPath();
                             String extractorId = fact.getExtractorId();
                             // WI5 信封模式：不可解析的 toPath 非路径（bizObjName/flow 名），保留原值
+                            // WI18/plan 2640：heuristic 仅从提取器 fact 透传（近似边显式标记）
                             addEdge(indexId, edges, edgeKeys, fact.getEdgeType(), path, toPath,
-                                    extractorId, fact.isResolved(), priority);
+                                    extractorId, fact.isResolved(), priority, fact.isHeuristic());
                         }
                     } catch (Exception e) {
                         LOG.warn("nop.warn.code.resource-index.edge-extract-failed:path={}", path, e);
@@ -456,44 +452,9 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
         // WI10/plan 2619 修正（plan 2635 Fix，2026-12-19）：指纹必须覆盖全图边集而非本次增量子集——
         // 增量重收集时按子集哈希回写会以部分哈希覆盖全图指纹（TestGraphFingerprint (b) 场景下
         // 子集无 resolved 边时更是直接把指纹清成 null）。persistEdges 提交后按 DB 全量 resolved 边重算。
-        String[] fpResult = computeFullGraphFingerprint(indexId);
-        String fingerprint = fpResult[0];
-        String extractorsAgg = fpResult[1];
-
-        // 回写图指纹到 NopCodeIndex（漂移检测）
-        updateGraphFingerprint(indexId, fingerprint, extractorsAgg);
+        // WI16/plan 2641：公式与回写收敛为 ResourceGraphBuilder 单一实现（外部 store 导入器共用同一入口）。
+        ResourceGraphBuilder.refreshIndexFingerprint(daoProvider, ormTemplate, indexId);
         return edges.size();
-    }
-
-    /**
-     * 全图指纹（content determinism）：对 index 下全部 resolved 边按
-     * fromPath/toPath/edgeType/deltaLayer 排序哈希；extractors 为全量去重聚合。
-     * 空图返回 fingerprint=null（无事实可指纹）。
-     */
-    private String[] computeFullGraphFingerprint(String indexId) {
-        IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
-        QueryBean query = new QueryBean();
-        query.addFilter(FilterBeans.eq("indexId", indexId));
-        query.addFilter(FilterBeans.eq("resolved", true));
-        query.addOrderField("fromPath", false);
-        query.addOrderField("toPath", false);
-        query.addOrderField("edgeType", false);
-        query.addOrderField("deltaLayer", false);
-        List<NopResourceDependency> resolvedEdges = dao.findAllByQuery(query);
-        if (resolvedEdges.isEmpty())
-            return new String[]{null, ""};
-        Set<String> extractors = new java.util.TreeSet<>();
-        StringBuilder fp = new StringBuilder();
-        for (NopResourceDependency edge : resolvedEdges) {
-            fp.append(edge.getFromPath()).append('\n')
-              .append(edge.getToPath()).append('\n')
-              .append(edge.getEdgeType()).append('\n')
-              .append(edge.getDeltaLayer()).append('\n');
-            extractors.add(edge.getExtractorId() + ":" + edge.getVersion());
-        }
-        String fingerprint = io.nop.code.core.util.DigestHelper.sha256Hex(
-                fp.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 64);
-        return new String[]{fingerprint, String.join(",", extractors)};
     }
 
     private int layerPriorityOf(String path, Map<String, Integer> layerPriorities) {
@@ -549,6 +510,17 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
     private void addEdge(String indexId, List<NopResourceDependency> edges, Set<String> edgeKeys,
                          String edgeType, String fromPath, String toPath, String extractorId,
                          boolean resolved, int layerPriority) {
+        addEdge(indexId, edges, edgeKeys, edgeType, fromPath, toPath, extractorId,
+                resolved, layerPriority, false);
+    }
+
+    /**
+     * heuristic 仅由提取器 fact 透传（WI18/plan 2640 审查：其余 4 个调用点——load-failure
+     * self-edge / orm-ref / LOADER_REF / DELTA_OVERRIDE——必须保持 false，非提取器事实无近似语义）
+     */
+    private void addEdge(String indexId, List<NopResourceDependency> edges, Set<String> edgeKeys,
+                         String edgeType, String fromPath, String toPath, String extractorId,
+                         boolean resolved, int layerPriority, boolean heuristic) {
         String deltaLayer = extractDeltaLayer(fromPath);
         if (deltaLayer == null)
             deltaLayer = LAYER_BASE;
@@ -572,7 +544,7 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
         edge.setLayerPriority(layerPriority);
         edge.setModuleId(resolveModuleId(fromPath));
         edge.setResolved(resolved);
-        edge.setHeuristic(false);
+        edge.setHeuristic(heuristic);
         edge.setExtractorId(extractorId);
         edge.setVersion(1);
         // 不启用租户：对齐 nop-code 全模块实体惯例（裁定见 deep-nop-analysis-design.md §3.2）
