@@ -13,7 +13,7 @@
 
 - IR 装配共享模板函数未调 `forSubtaskIndex`（`assembly/StreamJobBuilder.java:322,376`），而 `operators/StreamSourceOperator.java:247-249` 的 provider() 正确；raw DataStream API 现只走 IR 路径，Kafka/Debezium source 并行 >1 时各 subtask 消费全部分区。
 - `JdbcClusterRegistry.java:441-453` 存量库提前返回导致 `ALTER TABLE ADD COLUMN instance_id`（:518-527）永不执行；该语法 MySQL 不支持且异常被 DEBUG 吞。
-- `RemoteInputChannel.java` 整文件被反编译产物覆盖（引入提交 675cfa9832）；`:437,245-250,466-478` onDispatch 无条件入队 id + 一元素弹一 id → checkpoint 游标偏小、恢复重复回放。
+- `RemoteInputChannel.java` 为混合态（535 行中部分可读部分反编译）：反编译内容引入于 4263ca31b2（675cfa9832 仅改 31 行），干净基线参照 `4263ca31b2^`（≈01d7234280，无反编译标记）或 `5ed212ea0a`；`:437,245-250,466-478` onDispatch 无条件入队 id + 一元素弹一 id → checkpoint 游标偏小、恢复重复回放。
 - `SupervisionLoop.java:846-847` 对 provider-held 顶点 `getOperatorChains().get(0)` 抛 IOOBE（同族在 `RemoteGraphExecutionPlanBuilder:339` 已分支）。
 - STRICT_EXACTLY_ONCE / DURABLE_CHECKPOINT 判定与错误文案在 `GraphModelCheckpointExecutor.java:1934-1959` 与 `GraphRequirementsConsumptionMatrix.validate`（:143/:206/:347 调用）各写一份。
 - flow：`FlowKindResolvers.java:153-160,189-198,229-232` join left/right 按 stream id 排序、与 DSL 声明序（`AdvancedTransforms.java:698`）不一致 → LEFT join/超时语义互换；javadoc 声称不改输入但原地改写共享 IR；`getPartitioning()` 未判空。
@@ -40,9 +40,10 @@ Targets: `nop-stream/nop-stream-core`（StreamJobBuilder 装配 + provider 委�
 
 - Item Types: `Fix | Proof`
 
-- [ ] 红测试：IR 路径装配 parallelism>1 的 source，断言各 subtask 的 provider 输出（subtaskIndex 分区投影）互斥覆盖全部分区——修复前共享模板函数失败
+- [ ] 红测试：IR 路径装配 parallelism=2 的测试 source（**实现 `SubtaskShardedSourceFunction`**，按 subtaskIndex 投影分区——普通 source 无 shard 语义，断言不可观测），断言两个 subtask 实例 distinct 且产出分区集合互斥并覆盖全集——修复前共享模板函数失败；普通 source 路径只验证不重复实例化
 - [ ] 修复：装配统一委托 `operator.provider()`（与 StreamSourceOperator.provider 一致），删除共享模板函数路径
-- [ ] 端到端验证：`env.addSource(Kafka/memory source, parallelism=2) → sink` 完整跑通且两 subtask 分区互斥、无重复（Anti-Hollow 规则 #22）
+- [ ] 裁定：`:329,382` 的 SourceReaderOperator 两处创建点是否在 scope（`SubtaskShardedSourceFunction` 仅 extends SourceFunction，split Source 无 shard 语义）——结论写入本 item 备注，不得静默跳过
+- [ ] 端到端验证：`env.addSource(SubtaskSharded 测试 source, parallelism=2) → sink` 完整跑通且两 subtask 分区互斥、无重复（Anti-Hollow 规则 #22）
 
 Exit Criteria:
 
@@ -66,6 +67,7 @@ Exit Criteria:
 
 - [ ] 红→绿证据；存量库升级路径 focused test 绿
 - [ ] 方言行为测试通过
+- [ ] owner-doc 裁定已落死：`grep -rn "instance_id\|JdbcClusterRegistry" docs-for-ai/` 无部署章节命中 → No owner-doc update required（结论记录）
 - [ ] No owner-doc update required（升级注意如 owner doc 有部署章节则补一行，否则 No owner-doc）
 - [ ] daily log 条目已更新
 
@@ -76,10 +78,10 @@ Targets: `nop-stream-runtime`（RemoteInputChannel）
 
 - Item Types: `Fix | Proof`
 
-- [ ] 以引入前版本（`git show 675cfa9832^:<path>`）为基准重写可读源码，保留现行为语义（fencing/liveness/overflow）；删除 `this.` 前缀、`(Object)` 强转、反编译变量名
-- [ ] 红测试：消息被丢弃/offer 失败时不留孤儿 dispatch id；任务线程消费游标与实际消费一致（修复前游标偏小）
+- [ ] 以干净基线（`git show 4263ca31b2^:<path>`，备选 5ed212ea0a）为参照逐段重写混合态文件为可读源码，保留现行为语义（fencing/liveness/overflow）；删除 `this.` 前缀、`(Object)` 强转、反编译变量名
+- [ ] 红测试：注入 epoch 不匹配消息（fence 丢弃路径，id 已在 :437 入队）+ 一条正常消息，消费 1 条后断言 `lastConsumedDispatchId` 等于正常消息 id（修复前会等于孤儿小 id）；queue.offer 失败路径留档裁定
 - [ ] 修复 onDispatch 入队时机（fence 判定后）与「一元素弹一 id」配对逻辑
-- [ ] 恢复被删的约 200 行 fencing/liveness/overflow Javadoc（以引入前版本为准）
+- [ ] 恢复 fencing/liveness/overflow Javadoc 至干净基线水平（`4263ca31b2^` 约 189 行；现混态仅 71 行）
 
 Exit Criteria:
 
@@ -97,7 +99,7 @@ Targets: `nop-stream-runtime`（SupervisionLoop、CheckpointExecutor）、`nop-s
 
 - [ ] SupervisionLoop：provider-held 顶点空链分支（对齐 RemoteGraphExecutionPlanBuilder:339 先例）+ 红测试
 - [ ] Decision + 修复：STRICT_EXACTLY_ONCE/DURABLE_CHECKPOINT 判定收敛单源（SSOT），两调用点引用同一实现；红测试钉判定与文案
-- [ ] 红测试：join left/right 遵循声明边序（stream id 排序路径不再互换语义）；修复 FlowKindResolvers 排序来源 + javadoc「不改输入」改为如实描述或改为拷贝改写；`getPartitioning()` 判空
+- [ ] join side 语义修复（Targets 含 StreamModelNormalizer/DslBuilder）：normalizer 已按 id 排序、IR 层声明序已丢失——在 `<join>` 声明面引入显式 side 绑定（edge side 属性或 leftInput/rightInput），normalizer 写入 IR param，`rewriteJoin` 按 side 指派、缺 side typed fail；删除无效 `replaceRef(join.getInputs(), …+"-feed"…)` 语句；红测试断言 LEFT join left/right 遵循声明序；javadoc「不改输入」如实修正；`getPartitioning()` 判空
 - [ ] 红测试：`<sql>` 组合声明（含 sqlTransform + transforms/edges）展开成功（SqlIrExpander 双面扫描）；user-guide 与代码矛盾同步修正（`docs-for-ai/03-modules/nop-stream-user-guide.md`）
 - [ ] StreamModelNormalizer：边界抛出点改 `StreamException` + 英文消息（内部纯编程错误可保留 JDK 异常，裁定写入 plan 备注）；抽查 ≥10 处红→绿
 - [ ] ISqlStreamCompiler SPI：Decision——恢复被删方法为 default（委托新方法）或登记 CHANGELOG 升级注意；裁定理由记录

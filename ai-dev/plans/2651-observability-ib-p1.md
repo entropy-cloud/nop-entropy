@@ -15,8 +15,7 @@
 - `OtelTraceFacade.java:136-145` + `OtelTraceFacadeRegistrar.java:30-34`：OTLP 用 SimpleSpanProcessor 业务线程同步导出（gRPC 默认 10s 超时无失败隔离）；自建 SdkTracerProvider/exporter destroy 时不 shutdown。
 - `SpanSummaryBuffer.java:90-94`：`String.valueOf(AttributeValue)` 产出 `ValueString{...}` 包装前缀，moduleId/bizMethod/errorCode 全部失真；无单测。
 - `TraceIdIndexProvider.java:38-47`：公共 API 抛裸 IllegalStateException；`registerInstance` 非原子 check-then-set（三个 Provider 同族）。
-- nop-ib `SurefireBridge.java:50`：`moduleHasTestSources` 以进程 CWD 解析相对 basedir → HTTP 服务下守卫恒 false → 无 surefire 摘要时静默 run=0 假绿。
-- nop-ib `CompileCommand.java:785`（delegateToMaven）：codegen 失败触发的 Maven 委派成功后未 clearPendingCompileImpact/snapshotRef.save/refreshDelegatedIndexes → 后续 test 永久 "pending compile recovery remains incomplete" exit 1。
+- nop-ib `SurefireBridge.java:50` 与 `CompileCommand` delegateToMaven 两条为审查转述，**draft 审查发现与 live 代码矛盾**（repoRoot 已 normalize、basedir 解析或与 CWD 无关；delegateToMaven 成功路径已调 afterDelegationSuccess）——按 Phase 3 Step 0 live 复现裁定，不可复现即裁误报并移出 scope。
 
 ## Goals
 
@@ -36,9 +35,9 @@ Targets: `nop-observability`（OtelTraceFacade、OtelTraceFacadeRegistrar）
 
 - Item Types: `Fix | Proof`
 
-- [ ] 红测试 ×3：空白名单/过滤后空/超限当前全量注入——修复后按契约（拒绝注入或仅注入合规键，裁定记录）
+- [ ] **契约裁定先落死**（空白名单/过滤后空/超限三分支各自语义：拒绝注入或仅注入合规键）再写绿侧断言；红测试经公开入口构造（AppConfig 设置 + `Baggage.builder()...storeInContext(Context.root())`；`filterBaggage` 为 private 不直测）——修复前全量注入断言失败
 - [ ] 修复三兜底分支；baggage 契约测试钉死
-- [ ] SimpleSpanProcessor → BatchSpanProcessor（或等效异步化）+ destroy 时 provider/exporter shutdown；失败隔离测试（exporter 阻塞不影响业务线程完成）
+- [ ] SimpleSpanProcessor → BatchSpanProcessor（或等效异步化，exporter 当前 facade 内硬编码、需补测试注入接缝）+ destroy 时 provider/exporter shutdown；失败隔离测试：fake exporter 用 latch 阻塞 + 业务 span end 在宽上限（~2s，非毫秒级，避免 flaky）内返回
 
 Exit Criteria:
 
@@ -55,29 +54,28 @@ Targets: `nop-observability`（SpanSummaryBuffer）、`nop-api-core`（TraceIdIn
 - Item Types: `Fix | Proof`
 
 - [ ] 红测试：摘要属性当前带 `ValueString{}` 前缀——修复后取裸值；补该类首个单测
-- [ ] 修复属性取值（按 AttributeValue 类型解包）
+- [ ] 修复属性取值（首选 `get(AttributeKey.stringKey(...))` 直接取 String，无需手动解包；测试用 TestSpanData + Attributes.builder）
 - [ ] 红测试：TraceIdIndexProvider 当前裸 IllegalStateException + 并发 register 丢失——修复后 NopException+ErrorCode、原子注册
-- [ ] 修复并核对三个 Provider 同族统一
+- [ ] 修复并核对三个 Provider 同族统一；原子化保留 `registerInstance(null)` 重置语义
 - [ ] `nop-api-core` 契约变更回归面 = 全部实现（Noop/Otel/StubFacade + Provider 实现）逐一确认
+- [ ] owner-doc 裁定：grep `docs-for-ai` observability 文档 Provider/baggage/OTLP 描述并同步，结论记录（不做一刀切 No owner-doc）
 
 Exit Criteria:
 
 - [ ] 红→绿证据；focused tests 绿
 - [ ] Provider 家族原子性测试通过
-- [ ] No owner-doc update required
 - [ ] daily log 条目已更新
 
-### Phase 3 - nop-ib 假绿残留（SurefireBridge / delegateToMaven）
+### Phase 3 - nop-ib 假绿残留复核（SurefireBridge / delegateToMaven）
 
 Status: planned
 Targets: `nop-tools/nop-ib`（SurefireBridge、CompileCommand）
 
-- Item Types: `Fix | Proof`
+- Item Types: `Proof | Fix | Decision`
 
-- [ ] 红测试：相对 basedir + 非仓库根 CWD——修复前守卫恒 false；修复后按 module.getBasedir 解析（显式 `Path.of(basedir)` 语义，与进程 CWD 无关）
-- [ ] 修复 SurefireBridge 守卫；无摘要时 run=0 假绿路径补告警（warn 日志）
-- [ ] 红测试：codegen 失败 → Maven 委派成功 → 后续 test 当前报 pending incomplete exit 1——修复后一次性恢复
-- [ ] 修复 delegateToMaven 成功路径（clearPendingCompileImpact + snapshotRef.save + refreshDelegatedIndexes 对齐计划级分支 :354-362）
+- [ ] **Step 0 live 复现（硬前置）**：分别构造两条审查场景（①HTTP 服务 CWD≠仓库根下 moduleHasTestSources 判定；②codegen 失败→Maven 委派成功→后续 test 报 pending incomplete exit 1），复现成功才进入修复；**不可复现即裁误报、该项移出 scope 并在 plan 备注**（审查发现：repoRoot 来自 engine.getRepoRoot() 已 toAbsolutePath().normalize()（IbEngine.java:44-45），basedir 解析或与 CWD 无关；delegateToMaven 成功路径 :807 已调 afterDelegationSuccess 含 clearPendingCompileImpact+snapshotRef.save+refreshDelegatedIndexes）
+- [ ] 复现成功者：红测试 → 修复 → 绿测试（修复方向依复现结果裁定，禁用与 live 矛盾的方案）
+- [ ] 裁定结果（误报/修复）写入本 plan 备注与 daily log
 
 Exit Criteria:
 

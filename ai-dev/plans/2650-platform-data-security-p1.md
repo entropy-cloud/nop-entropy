@@ -30,13 +30,14 @@
 ### Phase 1 - DLQ 毒消息（PG 幂等）
 
 Status: planned
-Targets: DLQ 所在模块（以审查 findings 定位的 `DBMessageService` 为准）
+Targets: `nop-ai/nop-ai-agent`（DBMessageService + test 依赖）
 
 - Item Types: `Fix | Proof`
 
-- [ ] 红测试：模拟 PG 唯一约束冲突错误语义（自定义方言/异常映射或 Testcontainers PG，裁定记录）——修复前毒消息停留 PENDING
+- [ ] **红测试构造裁定（硬性）**：H2 不可用（上述结构性原因），二选一：(a) Testcontainers PG（仓内有先例与 assume-skip 契约）；(b) 自定义 Connection 代理注入 SQLException(SQLState=23505) 且后续语句按 PG aborted-transaction 语义失败。裁定后红测试：修复前毒消息停留 PENDING
 - [ ] 修复：幂等判重改为事务内先 SELECT（或方言化 ON CONFLICT/MERGE/savepoint，裁定记录）
-- [ ] PG 语义回归测试入库（不强依赖真实 PG 的方案需说明等效性）
+- [ ] PG 语义回归测试入库（代理连接方案需说明与 pgjdbc aborted-transaction 语义等效性；Testcontainers 方案记录 docker assume-skip 契约）
+- [ ] 引用现存 H2 钉子作对照证据（executor 落地时定位既有 DLQ 测试并记录）
 
 Exit Criteria:
 
@@ -75,8 +76,8 @@ Targets: `nop-tools/nop-git`（AddCommand、Wave4Ops、WorktreeSupport、GitComp
 Exit Criteria:
 
 - [ ] 4 条红→绿证据
-- [ ] nop-git check/test 全绿（含 2646 Phase 1 策略测试回归）
-- [ ] No owner-doc update required
+- [ ] nop-git check/test 全绿（含 2646 Phase 1 策略测试回归；先例 CliParityTest/Wave4CliTest/RealGitRepoBugTest 可复用）
+- [ ] CLI 错误语义为对外契约（design 02 §4）：显式裁定——更新 `ai-dev/design/nop-git` 契约描述或写明不改契约的理由，不得一刀切 No owner-doc
 - [ ] daily log 条目已更新
 
 ### Phase 4 - actuator 白名单与脱敏
@@ -86,7 +87,7 @@ Targets: `nop-dev-tools/nop-actuator`（ActuatorPathHelper、ActuatorModelCollec
 
 - Item Types: `Fix | Proof`
 
-- [ ] 红测试：`/application.yaml`、`*-datasource.beans.xml` 经 `view=text` 当前可读——修复后拒绝；PEM/.env/独立值行 password 当前不被脱敏——修复后脱敏
+- [ ] 红测试（端点启用：先例 `TestActuatorModelEndpoint.java:96` 用 `setTestConfig("nop.actuator.endpoint.model.content-enabled", true)`）：`/application.yaml`、`*-datasource.beans.xml` 经 `view=text` 当前可读——修复后拒绝；PEM/.env/独立值行 password 当前不被脱敏——修复后脱敏
 - [ ] 修复：黑名单改「已注册模型类型白名单」+ 显式拒绝配置/密钥后缀；redactText 覆盖独立值行、无 `=` 键、PEM/p12/.env 形态
 - [ ] 红测试：vfs/models/beans 返回物理路径——修复后默认占位（`<classpath>`/`<jar>`）或子开关控制
 - [ ] 修复 resolvedPath 脱敏（默认占位 + 可选详细模式开关，配置键登记 owner doc）
