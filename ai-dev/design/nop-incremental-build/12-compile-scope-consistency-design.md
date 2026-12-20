@@ -89,7 +89,7 @@ ib 维护一份**源码快照缓存**（`.nop-ib/source-snapshot.json`），以�
    import 行的类型视为被动引用，不拉文件），把同模块内被引用包的源文件整目录纳入
    编译范围，并对新纳入文件做不动点扩展。宁宽勿窄：多编不漏编。
    典型形态：`Storage.java`（已修改）引用同一 narrowed 类族拆分出的
-   `StorageAssembler.java`（`import app.cobol.interp.storage.*`）。
+   `StorageAssembler.java`（`import <external-project>.interp.storage.*`）。
 
 范围观测口径：`scopeExpanded` = `|编译范围| − |--paths|`，服务 payload 与 CLI 运行
 日志同口径；两侧值不一致即视为缺陷（回归钉

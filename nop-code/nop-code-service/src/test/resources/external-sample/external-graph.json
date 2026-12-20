@@ -1,0 +1,17 @@
+{
+  "sourceSystem": "analysis-store",
+  "generatedAt": "2026-12-19T00:00:00Z",
+  "nodes": [
+    {"id": "external://PROG1/MAIN", "type": "PARA"},
+    {"id": "external://PROG1/CALC", "type": "PARA"},
+    {"id": "external://PROG2/ENTRY", "type": "PARA"},
+    {"id": "external://ORPHAN/ONLY", "type": "SECTION"}
+  ],
+  "edges": [
+    {"source": "external://PROG1/MAIN", "target": "external://PROG1/CALC", "type": "PERFORM", "provenance": "static"},
+    {"source": "external://PROG1/CALC", "target": "external://PROG2/ENTRY", "type": "CALL", "provenance": "static"}
+  ],
+  "gaps": [
+    {"source": "external://PROG2/ENTRY", "target": "external://UNKNOWN/DYN", "type": "PERFORM", "reason": "dynamic-call"}
+  ]
+}

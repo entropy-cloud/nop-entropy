@@ -4,7 +4,7 @@
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI17（M5：与 nop-app-kms 内容寻址 blob 存储打通，跨仓统一 provenance 层）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §4.4（指纹 manifest 供外部锚点协议消费）
 > Related: 依赖 WI16（2641）；上游 WI10（2619 graphFingerprint）
-> Review: 第 1 轮独立对抗性审查完成（2026-12-19，verdict PASS，3 Minor 全吸收）：①subHash 载荷不得复用指纹 4 字段序列化（缺 moduleId/version/resolved——5 列唯一键中同 4 字段的重复对删一不减哈希），payload 含 moduleId+resolved，设计文档钉死；②resolved/unresolved 过滤显式：sources.subHash 仅计 resolved=true 边（load-failure 组 resolved=false 不入 sources，经 getGraphGaps 披露——与指纹口径一致）；③规范化序列化钉死（排序键+UTF-8+无空白），空图 fingerprint=null 时 manifestSha256 对 null-payload 常量哈希不 fail；extractorId 实际值域核对（flux-view-v1 非 flux-view-edge-v1；WI16 cobol-import-v1 未落地前测试 (c) 以 2641 依赖为条件）。
+> Review: 第 1 轮独立对抗性审查完成（2026-12-19，verdict PASS，3 Minor 全吸收）：①subHash 载荷不得复用指纹 4 字段序列化（缺 moduleId/version/resolved——5 列唯一键中同 4 字段的重复对删一不减哈希），payload 含 moduleId+resolved，设计文档钉死；②resolved/unresolved 过滤显式：sources.subHash 仅计 resolved=true 边（load-failure 组 resolved=false 不入 sources，经 getGraphGaps 披露——与指纹口径一致）；③规范化序列化钉死（排序键+UTF-8+无空白），空图 fingerprint=null 时 manifestSha256 对 null-payload 常量哈希不 fail；extractorId 实际值域核对（flux-view-v1 非 flux-view-edge-v1；WI16 external-import-v1 未落地前测试 (c) 以 2641 依赖为条件）。
 
 ## Purpose
 
@@ -22,7 +22,7 @@
 - 仓内既有：`NopCodeIndex.graphFingerprint`（WI10 全图 sha256）+ `getGraphFingerprint` 查询
   （fingerprint + extractors）；`DigestHelper.sha256Hex` 惯例（CodeIndexService :1991 等）；
   exportIndex/ExportResultDTO 产物面（CodeIndexService :2404）。
-- WI16（2641）导入边 extractorId=cobol-import-v1——外部分析事实已在图内，证据工件应覆盖
+- WI16（2641）导入边 extractorId=external-import-v1——外部分析事实已在图内，证据工件应覆盖
   导入源摘要。
 
 ## Goals

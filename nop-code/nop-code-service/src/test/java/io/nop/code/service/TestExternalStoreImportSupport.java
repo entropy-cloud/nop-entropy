@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 public abstract class TestExternalStoreImportSupport extends JunitAutoTestCase {
 
     protected static final String EXTERNAL_FILE_PATH = "external-store://analysis";
-    protected static final String EXTRACTOR_ID = "cobol-import-v1";
+    protected static final String EXTRACTOR_ID = "external-import-v1";
 
     private static final AtomicInteger TEMP_SEQ = new AtomicInteger();
 
@@ -67,13 +67,13 @@ public abstract class TestExternalStoreImportSupport extends JunitAutoTestCase {
     }
 
     protected String samplePath(String name) {
-        return Path.of("src/test/resources/cobol-sample", name).toAbsolutePath().normalize().toString();
+        return Path.of("src/test/resources/external-sample", name).toAbsolutePath().normalize().toString();
     }
 
     /** 运行时生成夹具（plan 2641：坏样例/机器路径不写进 checked-in JSON）。 */
     protected String writeJson(String json) {
         try {
-            Path dir = Path.of("target", "cobol-sample-generated").toAbsolutePath();
+            Path dir = Path.of("target", "external-sample-generated").toAbsolutePath();
             Files.createDirectories(dir);
             Path file = dir.resolve("generated-" + TEMP_SEQ.incrementAndGet() + "-"
                     + UUID.randomUUID().toString().substring(0, 8) + ".json");
@@ -336,7 +336,7 @@ public abstract class TestExternalStoreImportSupport extends JunitAutoTestCase {
     }
 
     protected String graph(String nodesJson, String edgesJson, String gapsJson) {
-        return "{\"sourceSystem\":\"cobol-simulator\",\"nodes\":" + nodesJson
+        return "{\"sourceSystem\":\"analysis-store\",\"nodes\":" + nodesJson
                 + ",\"edges\":" + edgesJson
                 + (gapsJson == null ? "" : ",\"gaps\":" + gapsJson) + "}";
     }

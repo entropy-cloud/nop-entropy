@@ -7,7 +7,7 @@
 
 ## Purpose
 
-为资源依赖图绑定分析事实指纹（类比 cobol factsFingerprint）：全图边排序哈希 +
+为资源依赖图绑定分析事实指纹（类比外部分析仓的 `factsFingerprint`）：全图边排序哈希 +
 各提取器版本 + 输入资源指纹，落 `NopCodeIndex` 新列；查询面暴露
 `getGraphFingerprint`，外部消费方检测索引漂移。
 

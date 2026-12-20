@@ -495,7 +495,7 @@ public class NopCodeResourceGraphBizModel {
     }
 
     /**
-     * WI14 Delta 覆盖矩阵（plan 2638 Phase 1，对标 cobol data coupling 矩阵）：
+     * WI14 Delta 覆盖矩阵（plan 2638 Phase 1，对标外部分析仓的数据耦合矩阵）：
      * DELTA_OVERRIDE 边按 toPath（basePath）聚合行，order by toPath（行界+total 语义
      * 确定性，plan 2638 审查 ②）。行界 = distinct toPath ≤ limit；total = 覆盖边总数
      * （countByQuery，只报数字不吐超出数据）。

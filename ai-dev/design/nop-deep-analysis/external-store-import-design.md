@@ -13,15 +13,15 @@
 1. **输入契约是 fixture 派生契约**：真实 CodeGraph v2 producer 不可得，契约以仓内可执行样例钉死，并显式声明未对真实 producer 验证；producer 提供真实样例或规格时按 reopening trigger 一次性对齐。
 2. **不静默丢弃**：节点、边、provenance、gap 全部映射；畸形、冲突、超限一律 fail-fast（`nop.err.code.import-format` 或既有上限错误码），零写入、旧状态不变。
 3. **节点是一等事实**：全部 `nodes[]`（含孤立节点与桥接节点）以 `EXTERNAL_NODE` 符号写入合成 store 文件；桥接是显式检测并回报的跨系统身份重合，不是隐式碰撞。
-4. **单一事实源**：单一 `extractorId`（`cobol-import-v1`）、单一幂等谓词、单一指纹公式（复用 `ResourceGraphBuilder`）。
+4. **单一事实源**：单一 `extractorId`（`external-import-v1`）、单一幂等谓词、单一指纹公式（复用 `ResourceGraphBuilder`）。
 5. **导入是原子有界事务**：删除、写入、节点替换、指纹回写同事务；超上限在写入前判定并回滚。
 
 ## 二、格式来源裁定
 
-- **事实**：cobol-simulator 仓在本机仅暴露 `.idea`，没有可读的 CodeGraph v2 JSON 样例、producer 源码或格式规格；nop-code 的文档与夹具中也没有该格式的规格。唯一可执行的 v2 样例是 `nop-code/nop-code-service/src/test/resources/cobol-sample/cobol-graph.json`。
+- **事实**：外部分析仓在本机仅暴露 `.idea`，没有可读的 CodeGraph v2 JSON 样例、producer 源码或格式规格；nop-code 的文档与夹具中也没有该格式的规格。唯一可执行的 v2 样例是 `nop-code/nop-code-service/src/test/resources/external-sample/external-graph.json`。
 - **裁定**：输入契约按 **fixture 派生 v2 契约**钉死，owner 为本设计文档；样例中的 `nodes/edges/gaps` 形状是可执行契约。任何文档或测试名不得声称「已对真实 CodeGraph v2 验证」。
 - **验证边界**：字段结构、必填、类型、长度、冲突与上限由导入器显式校验；真实 producer 兼容性未验证。
-- **Reopening trigger**：当 cobol-simulator owner 提供真实 CodeGraph v2 JSON 样例或格式规格时，重开本契约并一次性对齐：字段表、夹具、导入器校验与映射测试。
+- **Reopening trigger**：当外部分析仓 owner 提供真实 CodeGraph v2 JSON 样例或格式规格时，重开本契约并一次性对齐：字段表、夹具、导入器校验与映射测试。
 - **不交付 JSON Schema**：仓内 JSON 输入统一走 `JsonTool`，未见 JSON Schema 校验器；且真实格式未验证，先写 schema 会把猜测固化成契约。替代物 = 本档字段表 + 导入器显式结构校验 + 校验矩阵测试。producer 日后提供官方 JSON Schema 时作为 reopening trigger 的对齐输入，不替代仓内校验。
 
 ## 三、输入契约（CodeGraph v2，fixture-derived）
@@ -49,8 +49,8 @@
 
 ### 4.1 节点 → `NopCodeSymbol`
 
-- 每个 index 一个合成 `NopCodeFile`：`filePath = external-store://analysis`，`language = COBOL`。
-- 全部 `nodes[]`（含孤立节点与桥接节点）写为 `NopCodeSymbol`：`kind = EXTERNAL_NODE`（字典值 110）、`qualifiedName = node.id`、`fieldType = node.type`、`filePath = external-store://analysis`、`language = COBOL`。
+- 每个 index 一个合成 `NopCodeFile`：`filePath = external://analysis`，`language = EXTERNAL`。
+- 全部 `nodes[]`（含孤立节点与桥接节点）写为 `NopCodeSymbol`：`kind = EXTERNAL_NODE`（字典值 110）、`qualifiedName = node.id`、`fieldType = node.type`、`filePath = external://analysis`、`language = EXTERNAL`。
 - `name` = node id 最后一个非空路径段（按 `/` 切分）；空或 > 200（`symbolName` 列宽）→ fail-fast。
 - id 确定性规则与 `NopCodeModelSymbolStore` 同一实现：`fileId = sha256(indexId:filePath)` 前 36 位；`symbolId = sha256(indexId:filePath:qualifiedName)` 前 36 位。重导入先按 `fileId` 删除旧符号再写，保证幂等。
 - 节点详情查询按 `filePath = path OR qualifiedName = path` 精确匹配（不依赖 scheme 前缀），有界、按符号 id 去重；符号 map 含 `fieldType`，使外部节点类型可观测。路径图节点仍由边端点承载（`ResourceGraphBuilder` 语义不变），孤立节点不进路径图但进符号图，因此不被丢弃。
@@ -61,13 +61,13 @@
 |---|---|---|
 | `indexId` | 入参 index | 同 |
 | `fromPath` / `toPath` | `source` / `target` | 同 |
-| `edgeType` | `COBOL_` + 规范化 type | 同 |
+| `edgeType` | `EXT_` + 规范化 type | 同 |
 | `deltaLayer` | `external` | 同 |
 | `moduleId` | `external/<normalized sourceSystem>` | 同 |
 | `layerPriority` | `0`（外部层哨兵；平台层序从 1 起，不参与平台 Delta 层序） | 同 |
 | `resolved` | `true` | `false` |
 | `heuristic` | provenance ∈ {HEURISTIC, INFERRED, APPROXIMATE}（大小写不敏感） | `false` |
-| `extractorId` | `cobol-import-v1` | 同 |
+| `extractorId` | `external-import-v1` | 同 |
 | `version` | `1` | 同 |
 | `extData` | §4.3 | §4.3 + `gapReason` |
 
@@ -94,14 +94,14 @@ JSON object，键固定：
 
 1. `toUpperCase(Locale.ROOT)`。
 2. 非 `[A-Z0-9]` 字符归一为 `_`，折叠连续 `_`，去掉首尾 `_`。
-3. 若已带 `COBOL_` 前缀先剥离，再统一加一次 `COBOL_`。
+3. 若已带 `EXT_` 前缀先剥离，再统一加一次 `EXT_`。
 4. 规范化后为空 → fail-fast；总长 > 30（列 precision）→ fail-fast，**绝不截断**。
 5. 原始 type 必须保存在 `extData.edgeTypeRaw`；同一次导入内一个规范化码对应 > 1 个不同原始 type → fail-fast（禁止静默合并）。
-6. `code/edge-type` 字典增补 pin 契约中的 `COBOL_*` 码（`COBOL_PERFORM`、`COBOL_CALL`）；未知 `COBOL_*` 允许但必须 ≤ 30（前向兼容）。
+6. `code/edge-type` 字典增补 pin 契约中的 `EXT_*` 码（`EXT_PERFORM`（外部执行）、`EXT_CALL`（外部调用））；未知 `EXT_*` 允许但必须 ≤ 30（前向兼容）。
 
 ### 4.5 moduleId / layerPriority
 
-`sourceSystem` 归一：`/` 与非 `[A-Za-z0-9._-]` 字符 → `_`，归一后 ≤ 100。`moduleId = external/<normalized sourceSystem>`。**不调用 `resolveModuleId`**：其对非 `/` 起始路径（如 `cobol://...`）返回 null 是既有平台行为，不在本设计内修改；若复用会把外部事实全部塌缩进 `(root)` 分区。
+`sourceSystem` 归一：`/` 与非 `[A-Za-z0-9._-]` 字符 → `_`，归一后 ≤ 100。`moduleId = external/<normalized sourceSystem>`。**不调用 `resolveModuleId`**：其对非 `/` 起始路径（如 `external://...`）返回 null 是既有平台行为，不在本设计内修改；若复用会把外部事实全部塌缩进 `(root)` 分区。
 
 ### 4.6 formatVersion
 
@@ -119,14 +119,14 @@ JSON object，键固定：
 
 - **身份**：node identity = `nodes[].id` 原样字符串（任意字符串，不要求 scheme），在单个 index 内是唯一全局命名空间，不重写。
 - **`nodes[]` 的角色**：对 **edge** 端点是权威集（未声明 → fail-fast）；**gap 端点可以未声明**（gap 本身就是未解析事实）。同 id 重复声明且 type 不一致 → fail-fast；同 id 同 type 去重。
-- **桥接检测**（写前、删旧外部符号之前执行）：同一 index 内的平台 id 来源 = 非 external `NopResourceDependency` 行的 `fromPath ∪ toPath`，加上 `NopCodeSymbol` 的 `filePath ∪ qualifiedName`，并排除本导入器自己的外部符号（`filePath = external-store://analysis`）。该过滤使结果与执行顺序无关（第二次导入不会把全部节点误判为桥接）。
-- **桥接语义**：外部 node id 命中平台 id 集合即为桥接。平台行不被覆盖；桥接节点同样写外部符号（独立 fileId，不覆盖平台符号），外部 type 保留在符号 `fieldType`。结果在 `bridgedNodes[{nodeId, externalType, platformKinds}]`（有界 100 条，按 nodeId 排序）与 `bridgedNodeCount`（全量计数）中回报。`platformKinds` = 满足 `filePath = id OR qualifiedName = id` 且 `filePath ≠ external-store://analysis` 的符号 distinct `kind`（排序；无平台符号时为空列表）。相关边的 `extData.sourceType/targetType` 同样保留。
+- **桥接检测**（写前、删旧外部符号之前执行）：同一 index 内的平台 id 来源 = 非 external `NopResourceDependency` 行的 `fromPath ∪ toPath`，加上 `NopCodeSymbol` 的 `filePath ∪ qualifiedName`，并排除本导入器自己的外部符号（`filePath = external://analysis`）。该过滤使结果与执行顺序无关（第二次导入不会把全部节点误判为桥接）。
+- **桥接语义**：外部 node id 命中平台 id 集合即为桥接。平台行不被覆盖；桥接节点同样写外部符号（独立 fileId，不覆盖平台符号），外部 type 保留在符号 `fieldType`。结果在 `bridgedNodes[{nodeId, externalType, platformKinds}]`（有界 100 条，按 nodeId 排序）与 `bridgedNodeCount`（全量计数）中回报。`platformKinds` = 满足 `filePath = id OR qualifiedName = id` 且 `filePath ≠ external://analysis` 的符号 distinct `kind`（排序；无平台符号时为空列表）。相关边的 `extData.sourceType/targetType` 同样保留。
 - **跨系统 type 词表不同**：不要求 type 相等，也不因 type 不同而失败；平台符号是该节点的平台表示，外部符号是同一路径的第二表示（kind 不同、file 不同）。失败只发生在：外部 `nodes[]` 同 id 不同 type、或同一次导入内 edgeType 规范化冲突。
 - **孤立节点**：不被任何 edge 或 gap 引用的已声明节点计入 `isolatedNodes`；它仍写入符号图。
 
 ## 六、幂等、事务与上限
 
-- **唯一幂等谓词**：`indexId = :indexId AND extractorId = 'cobol-import-v1'`（`NopResourceDependency`）；节点符号按合成 `fileId` 替换。删除、写入、节点替换、指纹回写在同一事务；失败全回滚，无部分行。
+- **唯一幂等谓词**：`indexId = :indexId AND extractorId = 'external-import-v1'`（`NopResourceDependency`）；节点符号按合成 `fileId` 替换。删除、写入、节点替换、指纹回写在同一事务；失败全回滚，无部分行。
 - **v1 作用域**：每个 index 只承载一个外部 store；第二次导入原子替换第一次（同谓词）。多 store 并存是显式 residual。
 - **上限**：复用 `nop.code.resource-index.max-edges`（缺省 1000000）与 `nop.err.code.resource-edge-count-exceeded`。计数 = 去重后的 resolved 边 + gap 行；**写入前**判定（`total > limit` 失败）。字段非 private 可注入；测试经 `FieldAccessor` 设置上限，不新增生产 setter。
 
@@ -177,7 +177,7 @@ gap 端点未声明是合法情形，不得报错。
 - **无增量导入**：每次全量原子替换。
 - **节点-only 导入不改变边指纹**：边指纹载荷不含节点符号。
 - **extData 消费面**：只随标准 CRUD 实体面可见；专用图查询 DTO 与 export 白名单不暴露。
-- **type 直映射**：首版是外部 type → 边类型/符号类型的直映射，不做真实 COBOL 语义（段落/字段 COPY 深度）映射。
+- **type 直映射**：首版是外部 type → 边类型/符号类型的直映射，不做真实源语言语义（段落/字段级）映射。
 - **外部分区粒度**：当前唯一外部分区是 `external/<sourceSystem>`，不按 program 细分。
 
 ## 十、拒绝了什么

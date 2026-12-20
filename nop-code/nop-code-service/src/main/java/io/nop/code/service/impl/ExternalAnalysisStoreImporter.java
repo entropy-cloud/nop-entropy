@@ -62,18 +62,18 @@ import static io.nop.code.service.NopCodeErrors.ERR_CODE_RESOURCE_EDGE_COUNT_EXC
  * 单一 extractorId、extData 保留原始元数据）。任何畸形、冲突或超限输入一律
  * fail-fast，零写入、旧状态不变。
  *
- * <p>幂等谓词（唯一表述）：{@code indexId = :indexId AND extractorId = 'cobol-import-v1'}；
+ * <p>幂等谓词（唯一表述）：{@code indexId = :indexId AND extractorId = 'external-import-v1'}；
  * 删除、写入、节点替换与指纹回写在同一事务内，失败全回滚。
  */
 public class ExternalAnalysisStoreImporter {
 
     private static final Logger LOG = LoggerFactory.getLogger(ExternalAnalysisStoreImporter.class);
 
-    public static final String EXTRACTOR_ID = "cobol-import-v1";
+    public static final String EXTRACTOR_ID = "external-import-v1";
     public static final String DELTA_LAYER_EXTERNAL = "external";
     public static final String EXTERNAL_FILE_PATH = "external-store://analysis";
-    public static final String LANGUAGE_COBOL = "COBOL";
-    public static final String EDGE_TYPE_PREFIX = "COBOL_";
+    public static final String LANGUAGE_EXTERNAL = "EXTERNAL";
+    public static final String EDGE_TYPE_PREFIX = "EXT_";
     public static final String FORMAT_VERSION_IMPLICIT = "2-implicit";
 
     private static final int MAX_PATH_LEN = 500;
@@ -348,7 +348,7 @@ public class ExternalAnalysisStoreImporter {
             file.setId(fileId);
             file.setIndexId(indexId);
             file.setFilePath(EXTERNAL_FILE_PATH);
-            file.setLanguage(LANGUAGE_COBOL);
+            file.setLanguage(LANGUAGE_EXTERNAL);
             fileDao.saveEntity(file);
         }
         QueryBean delSymbols = new QueryBean();
@@ -368,7 +368,7 @@ public class ExternalAnalysisStoreImporter {
             symbol.setQualifiedName(node.getKey());
             symbol.setFieldType(node.getValue());
             symbol.setFilePath(EXTERNAL_FILE_PATH);
-            symbol.setLanguage(LANGUAGE_COBOL);
+            symbol.setLanguage(LANGUAGE_EXTERNAL);
             symDao.saveEntity(symbol);
         }
 

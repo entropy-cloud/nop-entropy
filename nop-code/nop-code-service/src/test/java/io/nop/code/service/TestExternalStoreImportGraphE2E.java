@@ -76,7 +76,7 @@ public class TestExternalStoreImportGraphE2E extends TestExternalStoreImportSupp
         String indexId = newIndex("wiring");
         Map<String, Object> args = new HashMap<>();
         args.put("indexId", indexId);
-        args.put("jsonPath", samplePath("cobol-graph.json"));
+        args.put("jsonPath", samplePath("external-graph.json"));
 
         ApiResponse<?> response = rpc(GraphQLOperationType.mutation, "NopCodeIndex__importExternalStore", args);
         assertTrue(response.isOk(), "rpc failed: " + response);
@@ -89,11 +89,11 @@ public class TestExternalStoreImportGraphE2E extends TestExternalStoreImportSupp
         String indexId = (String) platform[0];
         String bridgedPath = (String) platform[1];
 
-        String json = "{\"sourceSystem\":\"cobol-simulator\",\"nodes\":["
-                + "{\"id\":\"cobol://EXT/CALLER\",\"type\":\"PROGRAM\"},"
+        String json = "{\"sourceSystem\":\"analysis-store\",\"nodes\":["
+                + "{\"id\":\"external://EXT/CALLER\",\"type\":\"PROGRAM\"},"
                 + "{\"id\":\"PROG1/MAIN\",\"type\":\"SECTION\"},"
                 + "{\"id\":\"" + bridgedPath.replace("\\", "\\\\") + "\",\"type\":\"EXTERNAL_PROGRAM\"}],"
-                + "\"edges\":[{\"source\":\"cobol://EXT/CALLER\",\"target\":\""
+                + "\"edges\":[{\"source\":\"external://EXT/CALLER\",\"target\":\""
                 + bridgedPath.replace("\\", "\\\\")
                 + "\",\"type\":\"CALL\",\"provenance\":\"static\"}]}";
         ExternalStoreImportResult result = importer.importStore(indexId, writeJson(json));
@@ -101,10 +101,10 @@ public class TestExternalStoreImportGraphE2E extends TestExternalStoreImportSupp
         assertEquals(bridgedPath, result.getBridgedNodes().get(0).getNodeId());
 
         List<io.nop.code.service.graph.TracePathDto> paths =
-                resourceGraphBizModel.findTracePath(indexId, "cobol://EXT/CALLER", bridgedPath, 3, 8);
+                resourceGraphBizModel.findTracePath(indexId, "external://EXT/CALLER", bridgedPath, 3, 8);
         assertFalse(paths.isEmpty(), "external resolved edge must enter the path graph");
         List<String> pathNodes = paths.get(0).getNodeIds();
-        assertTrue(pathNodes.contains("cobol://EXT/CALLER"));
+        assertTrue(pathNodes.contains("external://EXT/CALLER"));
         assertTrue(pathNodes.contains(bridgedPath), "path crosses system boundary: " + pathNodes);
 
         // deltaLayer 隔离：外部 hop = external；平台 hop = base
@@ -124,18 +124,18 @@ public class TestExternalStoreImportGraphE2E extends TestExternalStoreImportSupp
         String indexId = (String) platform[0];
         String bridgedPath = (String) platform[1];
 
-        String json = "{\"sourceSystem\":\"cobol-simulator\",\"nodes\":["
-                + "{\"id\":\"cobol://EXT/CALLER\",\"type\":\"PROGRAM\"},"
+        String json = "{\"sourceSystem\":\"analysis-store\",\"nodes\":["
+                + "{\"id\":\"external://EXT/CALLER\",\"type\":\"PROGRAM\"},"
                 + "{\"id\":\"" + bridgedPath.replace("\\", "\\\\") + "\",\"type\":\"EXTERNAL_PROGRAM\"}],"
-                + "\"edges\":[{\"source\":\"cobol://EXT/CALLER\",\"target\":\""
+                + "\"edges\":[{\"source\":\"external://EXT/CALLER\",\"target\":\""
                 + bridgedPath.replace("\\", "\\\\")
                 + "\",\"type\":\"CALL\",\"provenance\":\"static\"}]}";
         importer.importStore(indexId, writeJson(json));
 
         Map<String, Object> down = resourceGraphBizModel.getTraceImpact(indexId, bridgedPath, "down", 5);
-        assertTrue(containsNode(impactedNodes(down), "cobol://EXT/CALLER"),
+        assertTrue(containsNode(impactedNodes(down), "external://EXT/CALLER"),
                 "down from target finds external caller: " + down);
-        Map<String, Object> up = resourceGraphBizModel.getTraceImpact(indexId, "cobol://EXT/CALLER", "up", 5);
+        Map<String, Object> up = resourceGraphBizModel.getTraceImpact(indexId, "external://EXT/CALLER", "up", 5);
         assertTrue(containsNode(impactedNodes(up), bridgedPath),
                 "up from caller finds target: " + up);
     }
@@ -147,18 +147,18 @@ public class TestExternalStoreImportGraphE2E extends TestExternalStoreImportSupp
         String bridgedPath = (String) platform[1];
         String platformKind = (String) platform[2];
 
-        String json = "{\"sourceSystem\":\"cobol-simulator\",\"nodes\":["
-                + "{\"id\":\"cobol://EXT/CALLER\",\"type\":\"PROGRAM\"},"
+        String json = "{\"sourceSystem\":\"analysis-store\",\"nodes\":["
+                + "{\"id\":\"external://EXT/CALLER\",\"type\":\"PROGRAM\"},"
                 + "{\"id\":\"PROG1/MAIN\",\"type\":\"SECTION\"},"
                 + "{\"id\":\"" + bridgedPath.replace("\\", "\\\\") + "\",\"type\":\"EXTERNAL_PROGRAM\"}],"
                 + "\"edges\":[]}";
         importer.importStore(indexId, writeJson(json));
 
-        ResourceNodeDetailDto cobolDetail = resourceGraphBizModel.getResourceNodeDetail(
-                indexId, "cobol://EXT/CALLER", 100);
-        Map<String, Object> cobolSymbol = firstSymbol(cobolDetail, "EXTERNAL_NODE");
-        assertEquals("PROGRAM", cobolSymbol.get("fieldType"));
-        assertEquals("CALLER", cobolSymbol.get("name"));
+        ResourceNodeDetailDto externalDetail = resourceGraphBizModel.getResourceNodeDetail(
+                indexId, "external://EXT/CALLER", 100);
+        Map<String, Object> externalSymbol = firstSymbol(externalDetail, "EXTERNAL_NODE");
+        assertEquals("PROGRAM", externalSymbol.get("fieldType"));
+        assertEquals("CALLER", externalSymbol.get("name"));
 
         ResourceNodeDetailDto plainDetail = resourceGraphBizModel.getResourceNodeDetail(indexId, "PROG1/MAIN", 100);
         assertNotNull(firstSymbol(plainDetail, "EXTERNAL_NODE"), "query does not rely on scheme prefix");
@@ -186,8 +186,8 @@ public class TestExternalStoreImportGraphE2E extends TestExternalStoreImportSupp
         savePlatformRow(indexId, "file:/platform/unresolved-from", "file:/platform/unresolved-to",
                 "LOADER_REF", false);
 
-        String json = "{\"sourceSystem\":\"cobol-simulator\",\"nodes\":[],"
-                + "\"edges\":[],\"gaps\":[{\"source\":\"cobol://GAP/A\",\"target\":\"cobol://GAP/B\","
+        String json = "{\"sourceSystem\":\"analysis-store\",\"nodes\":[],"
+                + "\"edges\":[],\"gaps\":[{\"source\":\"external://GAP/A\",\"target\":\"external://GAP/B\","
                 + "\"type\":\"PERFORM\",\"reason\":\"dynamic\"}]}";
         importer.importStore(indexId, writeJson(json));
 
@@ -196,7 +196,7 @@ public class TestExternalStoreImportGraphE2E extends TestExternalStoreImportSupp
         List<Map<String, Object>> unresolved = (List<Map<String, Object>>) gaps.get("unresolvedEdges");
         assertTrue(unresolved.stream().anyMatch(m -> "file:/platform/unresolved-to".equals(m.get("toPath"))),
                 "platform unresolved edge kept: " + unresolved);
-        assertTrue(unresolved.stream().anyMatch(m -> "cobol://GAP/B".equals(m.get("toPath"))),
+        assertTrue(unresolved.stream().anyMatch(m -> "external://GAP/B".equals(m.get("toPath"))),
                 "imported gap disclosed: " + unresolved);
         @SuppressWarnings("unchecked")
         Map<String, Object> summary = (Map<String, Object>) gaps.get("summary");
@@ -208,7 +208,7 @@ public class TestExternalStoreImportGraphE2E extends TestExternalStoreImportSupp
         Object[] platform = preparePlatformIndex("e2e-fp");
         String indexId = (String) platform[0];
         String before = index(indexId).getGraphFingerprint();
-        importer.importStore(indexId, samplePath("cobol-graph.json"));
+        importer.importStore(indexId, samplePath("external-graph.json"));
         String after = index(indexId).getGraphFingerprint();
         assertNotNull(after);
         assertNotEquals(before, after, "external edges change the all-resolved fingerprint");

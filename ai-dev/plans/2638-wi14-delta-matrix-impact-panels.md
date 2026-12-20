@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-12-19
-> Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI14（M4，对标 cobol data coupling 矩阵 / impact 面板）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §5 视图表
+> Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI14（M4，对标外部分析仓的 data coupling 矩阵 / impact 面板）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §5 视图表
 > Related: 依赖 WI12（2635 completed）、WI9（2618 completed）；下游 WI15
 > Review: 第 1 轮独立对抗性审查完成（2026-12-19，verdict executable-as-is，4 处吸收）：①`getDeltaMatrix` 内 DELTA_OVERRIDE 用 service 层字面量（`"DELTA_OVERRIDE"`，与 getDeltaOverrides 查询一致）——禁止引用生成的 `_NopCodeDaoConstants.EDGE_TYPE_DELTA_OVERRIDE="10"`（陈旧字典发散值），代码注明；②矩阵查询必须 `order by toPath`（行界+total 语义确定性）；③ENDPOINTS 增 `matrix`/`impact` 两键（impact=/r/NopCodeResourceGraph__getTraceImpact，注意与现有 trace=findTracePath 不同端点）；④toImpactView 的 depth 为可选键（getTraceImpact 非 ImpactedNode 回退分支无 depth），面板落位定为可折叠底部抽屉（避开 #detail 右侧 overlay），前端对 maxHops≤12/limit≤1000 镜像 fail-fast。夹具核：resdep-models _delta L001/L002 产 2 条 basePath（child 跨两层 resolved、orphan unresolved）足够测试。
 

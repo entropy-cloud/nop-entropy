@@ -51,7 +51,7 @@ public class TestExternalStoreImportAuth extends TestExternalStoreImportSupport 
     private ApiResponse<?> importViaRpc(String indexId) {
         Map<String, Object> args = new HashMap<>();
         args.put("indexId", indexId);
-        args.put("jsonPath", samplePath("cobol-graph.json"));
+        args.put("jsonPath", samplePath("external-graph.json"));
         return rpc(GraphQLOperationType.mutation, "NopCodeIndex__importExternalStore", args);
     }
 

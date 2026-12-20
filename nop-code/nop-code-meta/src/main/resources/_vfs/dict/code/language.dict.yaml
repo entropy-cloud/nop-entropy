@@ -33,7 +33,7 @@ options:
     value: 70
     description: 
   
-  - label: COBOL
+  - label: External
     value: 80
     description: 
   

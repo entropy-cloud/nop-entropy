@@ -111,7 +111,7 @@
             <option code="GO" label="Go" value="50"/>
             <option code="RUST" label="Rust" value="60"/>
             <option code="CSHARP" label="C#" value="70"/>
-            <option code="COBOL" label="COBOL" value="80"/>
+            <option code="EXTERNAL" label="External" value="80"/>
         </dict>
         <dict label="调用类型" name="code/call_type" valueType="string">
             <description>方法调用类型。CONSTRUCTOR 为构造函数调用，其余值为被调用方法的返回类型描述（如 void、String 等），属自由文本</description>
@@ -134,8 +134,8 @@
             <option code="LOADER_REF" label="加载依赖" value="70"/>
             <option code="MODULE_DEPENDS" label="模块依赖" value="80"/>
             <option code="FLOW" label="过程流" value="90"/>
-            <option code="COBOL_PERFORM" label="COBOL执行" value="100"/>
-            <option code="COBOL_CALL" label="COBOL调用" value="110"/>
+            <option code="EXT_PERFORM" label="外部执行" value="100"/>
+            <option code="EXT_CALL" label="外部调用" value="110"/>
         </dict>
         <dict label="语义关系类型" name="code/semantic_relation_type" valueType="string">
             <description>符号间语义关系类型</description>

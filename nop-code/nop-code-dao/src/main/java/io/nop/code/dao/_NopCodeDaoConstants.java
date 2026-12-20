@@ -369,9 +369,9 @@ public interface _NopCodeDaoConstants {
     String LANGUAGE_CSHARP = "70";
                     
     /**
-     * 编程语言: COBOL 
+     * 编程语言: External 
      */
-    String LANGUAGE_COBOL = "80";
+    String LANGUAGE_EXTERNAL = "80";
                     
     /**
      * 调用类型: 构造函数调用 
@@ -439,14 +439,14 @@ public interface _NopCodeDaoConstants {
     String EDGE_TYPE_FLOW = "90";
                     
     /**
-     * 资源依赖边类型: COBOL执行 
+     * 资源依赖边类型: 外部执行 
      */
-    String EDGE_TYPE_COBOL_PERFORM = "100";
+    String EDGE_TYPE_EXT_PERFORM = "100";
                     
     /**
-     * 资源依赖边类型: COBOL调用 
+     * 资源依赖边类型: 外部调用 
      */
-    String EDGE_TYPE_COBOL_CALL = "110";
+    String EDGE_TYPE_EXT_CALL = "110";
                     
     /**
      * 语义关系类型: 语义相似 
