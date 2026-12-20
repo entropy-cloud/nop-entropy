@@ -25,6 +25,11 @@ public interface NopCodeErrors {
                     "Query limit exceeds configured maximum (fail-fast, no truncation): limit={limit}, maxLimit={maxLimit}",
                     ARG_LIMIT, "maxLimit");
 
+    ErrorCode ERR_CODE_INVALID_LIMIT =
+            define("nop.err.code.invalid-limit",
+                    "Query limit must be a positive integer (limit<=0 would bypass the bounded exit and return unbounded rows): limit={limit}",
+                    ARG_LIMIT);
+
     ErrorCode ERR_CODE_RESOURCE_EDGE_COUNT_EXCEEDED =
             define("nop.err.code.resource-edge-count-exceeded",
                     "Resource dependency index exceeds edge limit (fail-fast, no silent truncation): indexId={indexId}, edgeCount={edgeCount}, limit={limit}",

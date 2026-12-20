@@ -46,7 +46,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static io.nop.code.service.NopCodeErrors.ERR_CODE_EXPORT_ARTIFACT_ROOT_MISSING;
-import static io.nop.code.service.NopCodeErrors.ERR_CODE_EXPORT_ARTIFACT_ROOT_MISSING;
 import static io.nop.code.service.NopCodeErrors.ERR_CODE_EXPORT_PAYLOAD_TOO_LARGE;
 import static io.nop.code.service.NopCodeErrors.ERR_CODE_EXPORT_UNKNOWN_COLLECTION;
 
@@ -128,10 +127,13 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
         } else {
             Map<String, Object> root = buildRoot(indexId, data);
             String json = JsonTool.stringify(root);
-            if (json.length() > singleJsonMaxBytes) {
+            // plan 2649 Phase 2（F-nop-code-service-09 裁定）：上限按 UTF-8 字节计
+            // （length() 是 UTF-16 字符数，多字节内容实际字节可达 3 倍；流式写出为后续项）
+            int byteLength = json.getBytes(StandardCharsets.UTF_8).length;
+            if (byteLength > singleJsonMaxBytes) {
                 throw new NopException(ERR_CODE_EXPORT_PAYLOAD_TOO_LARGE)
                         .param("indexId", indexId)
-                        .param("bytes", json.length());
+                        .param("bytes", byteLength);
             }
             out.setSingleJson(json);
         }
@@ -201,9 +203,6 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
 
     // ===== 集合加载（每集合：白名单映射 + 稳定排序）=====
 
-    /** 当前导出范围内 symbols 的 id→qualifiedName 映射，供 `‡` join 派生列使用（可空降级） */
-    private Map<String, String> symbolQnById = Collections.emptyMap();
-
     private Map<String, String> loadSymbolQnMap(String indexId) {
         IEntityDao<NopCodeSymbol> dao = daoProvider.daoFor(NopCodeSymbol.class);
         QueryBean query = new QueryBean();
@@ -218,11 +217,12 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
     }
 
     private List<Map<String, Object>> loadCollection(String indexId, String collection, boolean debug) {
-        if ("inheritances".equals(collection) || "annotationUsages".equals(collection) || "routes".equals(collection)) {
-            symbolQnById = loadSymbolQnMap(indexId);
-        } else {
-            symbolQnById = Collections.emptyMap();
-        }
+        // plan 2649 Phase 2（F-nop-code-service-08）：qn 映射为本次导出调用的局部状态，
+        // 经参数传递——单例 Bean 不得用可变实例字段在并发导出间传递状态
+        Map<String, String> symbolQnById =
+                ("inheritances".equals(collection) || "annotationUsages".equals(collection) || "routes".equals(collection))
+                        ? loadSymbolQnMap(indexId)
+                        : Collections.emptyMap();
         switch (collection) {
             case "files":
                 return loadEntities(NopCodeFile.class, indexId, "filePath", e -> fileRow(e, debug));
@@ -231,9 +231,9 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
             case "calls":
                 return loadEntities(NopCodeCall.class, indexId, "id", e -> callRow(e));
             case "inheritances":
-                return loadEntities(NopCodeInheritance.class, indexId, "id", e -> inheritanceRow(e));
+                return loadEntities(NopCodeInheritance.class, indexId, "id", e -> inheritanceRow(e, symbolQnById));
             case "annotationUsages":
-                return loadEntities(NopCodeAnnotationUsage.class, indexId, "id", e -> annotationRow(e));
+                return loadEntities(NopCodeAnnotationUsage.class, indexId, "id", e -> annotationRow(e, symbolQnById));
             case "usages":
                 return loadEntities(NopCodeUsage.class, indexId, "id", e -> usageRow(e));
             case "dependencies":
@@ -250,7 +250,7 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
             case "unresolvedRefs":
                 return loadEntities(NopCodeUnresolvedRef.class, indexId, "id", e -> unresolvedRow(e));
             case "routes":
-                return loadRoutes(indexId);
+                return loadRoutes(indexId, symbolQnById);
             default:
                 throw new NopException(ERR_CODE_EXPORT_UNKNOWN_COLLECTION).param("collection", collection);
         }
@@ -340,7 +340,7 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
         return row;
     }
 
-    private Map<String, Object> inheritanceRow(NopCodeInheritance e) {
+    private Map<String, Object> inheritanceRow(NopCodeInheritance e, Map<String, String> symbolQnById) {
         Map<String, Object> row = base();
         row.put("id", e.getId());
         row.put("subTypeId", e.getSubTypeId());
@@ -351,7 +351,7 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
         return row;
     }
 
-    private Map<String, Object> annotationRow(NopCodeAnnotationUsage e) {
+    private Map<String, Object> annotationRow(NopCodeAnnotationUsage e, Map<String, String> symbolQnById) {
         Map<String, Object> row = base();
         row.put("id", e.getId());
         row.put("annotationTypeId", e.getAnnotationTypeId());
@@ -481,7 +481,7 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
     /**
      * routes 是派生集合：symbols[kind=ROUTE].extData 持有 httpMethod/routePath/handlerSymbolId。
      */
-    private List<Map<String, Object>> loadRoutes(String indexId) {
+    private List<Map<String, Object>> loadRoutes(String indexId, Map<String, String> symbolQnById) {
         IEntityDao<NopCodeSymbol> dao = daoProvider.daoFor(NopCodeSymbol.class);
         QueryBean query = new QueryBean();
         query.addFilter(FilterBeans.and(

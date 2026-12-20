@@ -25,6 +25,7 @@ import java.util.Map;
 
 import static io.nop.code.service.NopCodeErrors.ARG_INDEX_ID;
 import static io.nop.code.service.NopCodeErrors.ARG_LIMIT;
+import static io.nop.code.service.NopCodeErrors.ERR_CODE_INVALID_LIMIT;
 import static io.nop.code.service.NopCodeErrors.ERR_CODE_QUERY_LIMIT_EXCEEDED;
 
 /**
@@ -49,6 +50,17 @@ public class NopCodeResourceGraphBizModel {
     /** findTracePath maxHops 硬上限（WI8） */
     @InjectValue("@cfg:nop.code.resource-index.max-trace-hops|12")
     protected int maxTraceHops;
+
+    /**
+     * getTraceImpact 传播节点上限（plan 2649 Phase 1 裁定：原硬编码 10_000 提为配置，
+     * 命中上限时响应带 truncated 标志——不静默截断）
+     */
+    @InjectValue("@cfg:nop.code.resource-index.max-impact-nodes|10000")
+    protected int maxImpactNodes;
+
+    public void setMaxImpactNodes(int maxImpactNodes) {
+        this.maxImpactNodes = maxImpactNodes;
+    }
 
     @Inject
     protected IDaoProvider daoProvider;
@@ -109,6 +121,10 @@ public class NopCodeResourceGraphBizModel {
             throw new NopException(NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND).param(ARG_INDEX_ID, indexId);
         int effectiveK = k == null ? DEFAULT_TRACE_K : k;
         int effectiveMaxHops = maxHops == null ? DEFAULT_TRACE_MAX_HOPS : maxHops;
+        if (effectiveK <= 0)
+            throw new NopException(ERR_CODE_INVALID_LIMIT).param(ARG_LIMIT, effectiveK);
+        if (effectiveMaxHops <= 0)
+            throw new NopException(ERR_CODE_INVALID_LIMIT).param(ARG_LIMIT, effectiveMaxHops);
         // 包络 fail-fast（plan F5：新建辅助而非复用 baseQuery）
         if (effectiveK > maxTraceK)
             throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
@@ -163,6 +179,8 @@ public class NopCodeResourceGraphBizModel {
             throw new NopException(NopCodeErrors.ERR_CODE_INVALID_PATH)
                     .param(NopCodeErrors.ARG_PATH, "direction=" + direction);
         int depth = maxHops == null ? DEFAULT_TRACE_MAX_HOPS : maxHops;
+        if (depth <= 0)
+            throw new NopException(ERR_CODE_INVALID_LIMIT).param(ARG_LIMIT, depth);
         if (depth > maxTraceHops)
             throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
                     .param(ARG_LIMIT, depth).param("maxLimit", maxTraceHops);
@@ -170,12 +188,13 @@ public class NopCodeResourceGraphBizModel {
         io.nop.graph.impl.InMemoryGraph graph = new ResourceGraphBuilder(daoProvider).build(indexId);
         ImpactConfig config = new ImpactConfig();
         config.setMaxDepth(depth);
-        config.setMaxNodes(10_000);
+        config.setMaxNodes(maxImpactNodes);
         io.nop.graph.api.ImpactResult result = ImpactPropagator.propagate(graph, path, config);
 
         List<? extends Object> impacted = "down".equals(direction)
                 ? result.getUpstream()
                 : result.getDownstream();
+        boolean truncated = impacted.size() >= maxImpactNodes;
         List<Map<String, Object>> impactedNodes = new ArrayList<>();
         for (Object n : impacted) {
             Map<String, Object> node = new HashMap<>();
@@ -191,6 +210,7 @@ public class NopCodeResourceGraphBizModel {
         out.put("direction", direction);
         out.put("impactedNodes", impactedNodes);
         out.put("riskLevel", result.getRiskLevel());
+        out.put("truncated", truncated);
         out.put("note", "riskLevel computed over both directions");
         return out;
     }
@@ -233,11 +253,21 @@ public class NopCodeResourceGraphBizModel {
         QueryBean query = new QueryBean();
         query.addFilter(FilterBeans.eq("indexId", indexId));
         query.addFilter(FilterBeans.eq("resolved", false));
+        // plan 2649 Phase 1 裁定（F-nop-code-service-03 前半）：gaps 面与其他有界出口同包络——
+        // 计数可全量（summary 只报数字），列表超 maxLimit 即 fail-fast，不无界返回
+        long unresolvedCount = dao.countByQuery(query);
+        if (unresolvedCount > maxLimit)
+            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
+                    .param(ARG_LIMIT, unresolvedCount).param("maxLimit", maxLimit);
         List<NopResourceDependency> unresolved = dao.findAllByQuery(query);
 
         QueryBean hQuery = new QueryBean();
         hQuery.addFilter(FilterBeans.eq("indexId", indexId));
         hQuery.addFilter(FilterBeans.eq("heuristic", true));
+        long heuristicCount = dao.countByQuery(hQuery);
+        if (heuristicCount > maxLimit)
+            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
+                    .param(ARG_LIMIT, heuristicCount).param("maxLimit", maxLimit);
         List<NopResourceDependency> heuristic = dao.findAllByQuery(hQuery);
 
         List<Map<String, Object>> unresolvedList = new ArrayList<>();
@@ -261,8 +291,8 @@ public class NopCodeResourceGraphBizModel {
         }
 
         Map<String, Object> summary = new HashMap<>();
-        summary.put("unresolvedCount", unresolvedList.size());
-        summary.put("heuristicCount", heuristicList.size());
+        summary.put("unresolvedCount", unresolvedCount);
+        summary.put("heuristicCount", heuristicCount);
         summary.put("provenComplete", false);
 
         Map<String, Object> out = new HashMap<>();
@@ -315,10 +345,7 @@ public class NopCodeResourceGraphBizModel {
         requireIndex(indexId);
         if (moduleId == null || moduleId.isEmpty())
             throw new NopException(NopCodeErrors.ERR_CODE_MODULE_REQUIRED).param(NopCodeErrors.ARG_INDEX_ID, indexId);
-        int effective = limit == null ? DEFAULT_LIMIT : limit;
-        if (effective > maxLimit)
-            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
-                    .param(ARG_LIMIT, effective).param("maxLimit", maxLimit);
+        int effective = requirePositiveLimit(limit);
 
         IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
         QueryBean query = new QueryBean();
@@ -330,25 +357,47 @@ public class NopCodeResourceGraphBizModel {
         }
         if (cursor != null && !cursor.isEmpty())
             query.addFilter(FilterBeans.gt("fromPath", cursor));
+        // plan 2649 Phase 1 裁定（F-nop-code-service-02）：游标按节点推进——先取一页
+        // distinct fromPath（limit+1 探测下一页），再取这些节点的全部出边。本页节点
+        // 出边总数超 maxLimit 时 fail-fast，不静默丢弃边界节点的剩余出边
+        query.addField(io.nop.api.core.beans.query.QueryFieldBean.forField("fromPath"));
+        query.setDistinct(true);
         query.addOrderField("fromPath", false);
-        query.setLimit(effective);
-        List<NopResourceDependency> rows = dao.findAllByQuery(query);
+        query.setLimit(effective + 1);
+        List<NopResourceDependency> nodeRows = dao.findAllByQuery(query);
+        boolean hasMore = nodeRows.size() > effective;
+        if (hasMore)
+            nodeRows = nodeRows.subList(0, effective);
+
+        List<String> nodePaths = new ArrayList<>(nodeRows.size());
+        for (NopResourceDependency row : nodeRows)
+            nodePaths.add(row.getFromPath());
 
         // 按 fromPath 聚合出边；重复 fromPath 的多条边归入同一节点（不占额外节点配额）
         java.util.LinkedHashMap<String, ResourceGraphNodeDto> nodes = new java.util.LinkedHashMap<>();
-        String lastFromPath = null;
-        for (NopResourceDependency row : rows) {
-            ResourceGraphNodeDto node = nodes.get(row.getFromPath());
-            if (node == null) {
-                node = new ResourceGraphNodeDto();
-                node.setNodeId(row.getFromPath());
-                node.setModuleId(row.getModuleId());
-                node.setOutEdges(new ArrayList<>());
-                node.setInEdges(new ArrayList<>());
-                nodes.put(row.getFromPath(), node);
+        if (!nodePaths.isEmpty()) {
+            QueryBean edgeQuery = new QueryBean();
+            edgeQuery.addFilter(FilterBeans.eq("indexId", indexId));
+            edgeQuery.addFilter(FilterBeans.in("fromPath", nodePaths));
+            edgeQuery.addOrderField("fromPath", false);
+            edgeQuery.addOrderField("toPath", false);
+            edgeQuery.setLimit(maxLimit + 1);
+            List<NopResourceDependency> rows = dao.findAllByQuery(edgeQuery);
+            if (rows.size() > maxLimit)
+                throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
+                        .param(ARG_LIMIT, rows.size()).param("maxLimit", maxLimit);
+            for (NopResourceDependency row : rows) {
+                ResourceGraphNodeDto node = nodes.get(row.getFromPath());
+                if (node == null) {
+                    node = new ResourceGraphNodeDto();
+                    node.setNodeId(row.getFromPath());
+                    node.setModuleId(row.getModuleId());
+                    node.setOutEdges(new ArrayList<>());
+                    node.setInEdges(new ArrayList<>());
+                    nodes.put(row.getFromPath(), node);
+                }
+                node.getOutEdges().add(mapRow(row));
             }
-            node.getOutEdges().add(mapRow(row));
-            lastFromPath = row.getFromPath();
         }
 
         // 跨模块入边：toPath 落在本页节点上的边（有界：复用同一 limit 包络）
@@ -375,8 +424,10 @@ public class NopCodeResourceGraphBizModel {
         ResourceGraphPageDto page = new ResourceGraphPageDto();
         page.setModuleId(moduleId);
         page.setNodes(new ArrayList<>(nodes.values()));
-        // 满页且最后一条边即最后节点时可能仍有下一页；游标推进按 fromPath 序
-        page.setNextCursor(rows.size() >= effective && lastFromPath != null ? lastFromPath : null);
+        // 游标按节点序推进：本页最后节点的 fromPath（页尾节点全部出边已在本页返回，
+        // gt 推进不丢边——F-nop-code-service-02 修复）
+        page.setNextCursor(hasMore && !nodePaths.isEmpty()
+                ? nodePaths.get(nodePaths.size() - 1) : null);
         return page;
     }
 
@@ -394,10 +445,7 @@ public class NopCodeResourceGraphBizModel {
         if (path == null || path.isEmpty())
             throw new NopException(NopCodeErrors.ERR_CODE_INVALID_PATH)
                     .param(NopCodeErrors.ARG_PATH, path);
-        int effective = limit == null ? DEFAULT_LIMIT : limit;
-        if (effective > maxLimit)
-            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
-                    .param(ARG_LIMIT, effective).param("maxLimit", maxLimit);
+        int effective = requirePositiveLimit(limit);
 
         IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
         QueryBean outQuery = new QueryBean();
@@ -460,10 +508,7 @@ public class NopCodeResourceGraphBizModel {
     public Map<String, Object> getDeltaMatrix(@io.nop.api.core.annotations.core.Name("indexId") String indexId,
                                               @io.nop.api.core.annotations.core.Name("limit") Integer limit) {
         requireIndex(indexId);
-        int effective = limit == null ? DEFAULT_LIMIT : limit;
-        if (effective > maxLimit)
-            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
-                    .param(ARG_LIMIT, effective).param("maxLimit", maxLimit);
+        int effective = requirePositiveLimit(limit);
 
         IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
         QueryBean rawQuery = new QueryBean();
@@ -620,6 +665,8 @@ public class NopCodeResourceGraphBizModel {
             throw new NopException(NopCodeErrors.ERR_CODE_INVALID_PATH)
                     .param(NopCodeErrors.ARG_PATH, path);
         int effective = limit == null ? DEFAULT_LIMIT : limit;
+        if (effective <= 0)
+            throw new NopException(ERR_CODE_INVALID_LIMIT).param(ARG_LIMIT, effective);
         if (effective > maxLimit) {
             throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
                     .param(ARG_LIMIT, effective)
@@ -629,6 +676,20 @@ public class NopCodeResourceGraphBizModel {
         query.addFilter(io.nop.api.core.beans.FilterBeans.eq("indexId", indexId));
         query.setLimit(effective);
         return query;
+    }
+
+    /**
+     * plan 2649 Phase 1（F-nop-code-service-01）：limit<=0 统一显式拒绝——
+     * DAO 分页处理器仅在 limit>0 时追加 LIMIT，0/负值会退化为无界全量返回。
+     */
+    private int requirePositiveLimit(Integer limit) {
+        int effective = limit == null ? DEFAULT_LIMIT : limit;
+        if (effective <= 0)
+            throw new NopException(ERR_CODE_INVALID_LIMIT).param(ARG_LIMIT, effective);
+        if (effective > maxLimit)
+            throw new NopException(ERR_CODE_QUERY_LIMIT_EXCEEDED)
+                    .param(ARG_LIMIT, effective).param("maxLimit", maxLimit);
+        return effective;
     }
 
     private List<ResourceDependencyEdgeDto> map(List<NopResourceDependency> rows) {

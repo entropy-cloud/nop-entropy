@@ -138,13 +138,19 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
     public int indexResourceDependencies(String indexId, String vfsPath) {
         // 全量索引语义（plan 2635 Fix，2026-12-19）：重索引前清空该 index 旧边集——
         // 否则重复全量索引对同一唯一键累积重复行，被 WI10 全集指纹暴露为内容不稳定
-        daoProvider.daoFor(NopResourceDependency.class)
-                .deleteByQuery(new QueryBean().addFilter(FilterBeans.eq("indexId", indexId)));
-        List<IResource> resources = collectModelResources(vfsPath);
-        java.util.Set<String> paths = new java.util.LinkedHashSet<>();
-        for (IResource r : resources)
-            paths.add(r.getPath());
-        return collectAndPersist(indexId, resources, paths);
+        // plan 2649 Phase 2（F-nop-code-service-10）裁定：单事务原子替换——清空 + 收集 +
+        // 持久化同一事务（REQUIRED；persistEdges / 模型符号 store 内层 session/事务均加入
+        // 当前事务），构建中途失败（超 maxEdges / 路径非法 / 任意异常）整体回滚，旧边保留
+        return transactionTemplate.runInTransaction(null, TransactionPropagation.REQUIRED, txn ->
+                ormTemplate.runInSession(session -> {
+                    daoProvider.daoFor(NopResourceDependency.class)
+                            .deleteByQuery(new QueryBean().addFilter(FilterBeans.eq("indexId", indexId)));
+                    List<IResource> resources = collectModelResources(vfsPath);
+                    java.util.Set<String> paths = new java.util.LinkedHashSet<>();
+                    for (IResource r : resources)
+                        paths.add(r.getPath());
+                    return collectAndPersist(indexId, resources, paths);
+                }));
     }
 
     @Override
@@ -321,11 +327,23 @@ public class ResourceDependencyIndexService implements IResourceDependencyIndexS
     private int collectAndPersist(String indexId, List<IResource> resources, java.util.Collection<String> collectedPaths) {
         IResourceComponentManager cm = ResourceComponentManager.instance();
 
-        // 先收集全部 delta 层名，保证 layerPriority 映射确定（plan 2610 决策 4）
+        // 先收集全部 delta 层名，保证 layerPriority 映射确定（plan 2610 决策 4）。
+        // plan 2649 Phase 2（F-nop-code-service-11）裁定：层全集来自 DB 该 index 已落库
+        // deltaLayer 的 distinct 全集 ∪ 本次子集——全量路径表刚清空（同事务内删除可见），
+        // 增量路径的未触碰行仍持有全量层全集，全量/增量行间 layerPriority 一致
         Set<String> layerNames = new TreeSet<>();
         for (IResource res : resources) {
             String layer = extractDeltaLayer(res.getPath());
             if (layer != null)
+                layerNames.add(layer);
+        }
+        QueryBean layerQuery = new QueryBean();
+        layerQuery.addFilter(FilterBeans.eq("indexId", indexId));
+        layerQuery.addField(io.nop.api.core.beans.query.QueryFieldBean.forField("deltaLayer"));
+        layerQuery.setDistinct(true);
+        for (NopResourceDependency row : daoProvider.daoFor(NopResourceDependency.class).findAllByQuery(layerQuery)) {
+            String layer = row.getDeltaLayer();
+            if (layer != null && !LAYER_BASE.equals(layer))
                 layerNames.add(layer);
         }
         Map<String, Integer> layerPriorities = buildLayerPriorities(layerNames);

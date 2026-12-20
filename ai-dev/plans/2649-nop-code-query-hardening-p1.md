@@ -42,42 +42,48 @@
 
 ### Phase 1 - 查询面有界与鉴权契约
 
-Status: planned
+Status: completed
 Targets: `nop-code-service`（BizModel 查询面、LimitOffsetPaginationHandler、CodeIndexService 读取路径）
 
 - Item Types: `Fix | Proof`
 
-- [ ] 红测试：limit=0/负数当前全量返回——修复后有界（统一 hard cap + 显式错误或钳制，裁定记录）；getGraphGaps/getTraceImpact 同面
-- [ ] 修复 checkReadAccess 缺失两入口（`CodeIndexService:2426/:2486`，对照 :363-364 既有 policy）+ 越权红测试（构造：注入/stub `accessPolicy` 使第二 indexId/用户拒绝，service 直调断言拒绝；不依赖 BizModel @Auth 拦截）
-- [ ] 游标推进修复（节点剩余出边不丢）+ 分页连续性测试
+- [x] 红测试：limit=0/负数当前全量返回——修复后有界（统一 hard cap + 显式错误或钳制，裁定记录）；getGraphGaps/getTraceImpact 同面
+  - 红证据 job-mxv73wn0-229（limit=0 `nothing was thrown`）→ 绿 job-mxv73wn0-235。裁定：新错误码 `nop.err.code.invalid-limit` 显式拒绝（不钳制——钳制会掩盖调用方 bug）；getGraphGaps 裁定=列表超 `query-limit` fail-fast、summary 计数保留全量；getTraceImpact 裁定=maxNodes 提为 `nop.code.resource-index.max-impact-nodes` 配置 + 响应 `truncated` 标志
+- [x] 修复 checkReadAccess 缺失两入口（`CodeIndexService:2426/:2486`，对照 :363-364 既有 policy）+ 越权红测试（构造：注入/stub `accessPolicy` 使第二 indexId/用户拒绝，service 直调断言拒绝；不依赖 BizModel @Auth 拦截）
+  - 红证据 job-mxv73wn0-239（SecurityException 断言失败：实际抛 NopException INDEX_NOT_FOUND，即越权检查缺失）→ 绿（checkReadAccess 先于存在性检查）；`TestIndexAccessPolicyEnforcement#testUnresolvedRefsAndDataFlowsEnforceReadAccess`
+- [x] 游标推进修复（节点剩余出边不丢）+ 分页连续性测试
+  - 红证据 job-mxv73wn0-229（limit=3 翻页 5/7 条，丢边界节点 /a-t2、/a-t4）→ 绿。裁定：按节点分页（先一页 distinct fromPath + limit+1 探测，再取这些节点全部出边；页内出边总数超硬上限 fail-fast），不改游标 API 形态
 
 Exit Criteria:
 
-- [ ] 红→绿证据；查询面 focused tests 全绿
-- [ ] 「有界 + 鉴权」契约有 ≥4 个用例钉住
-- [ ] owner doc 裁定落死：grep `docs-for-ai/03-modules/nop-code*.md` 查询面/limit/鉴权描述并同步，结论记录
-- [ ] daily log 条目已更新
+- [x] 红→绿证据；查询面 focused tests 全绿（job-mxv73wn0-229 → 235：TestQuerySurfaceBounded 4/0、TestResourceGraphPage/TestGraphGaps/TestDeltaMatrix/TestIndexAccessPolicyEnforcement 回归绿）
+- [x] 「有界 + 鉴权」契约有 ≥4 个用例钉住（limit×8 出口矩阵 / gaps fail-fast / truncated 标志 / 游标不丢边 / 越权拒绝 ×2 入口 = 7 个用例）
+- [x] owner doc 裁定落死：`docs-for-ai/03-modules/nop-code.md` WI3/WI11/WI9/WI12 四段同步（limit<=0 错误码、gaps 包络、max-impact-nodes+truncated、按节点游标）；doc-links --strict exit 0
+- [x] daily log 条目已更新（`ai-dev/logs/2026/12-20.md` 顶部）
 
 ### Phase 2 - 索引生命周期与并发
 
-Status: planned
+Status: completed
 Targets: `nop-code-service`（CodeIndexService deleteIndex/resolveUnresolvedRefs、CodeIndexExporter、ResourceDependencyIndexService）
 
 - Item Types: `Fix | Proof`
 
-- [ ] deleteIndex 补清新表 + 跨代残留测试
-- [ ] N+1 消除（批量候选解析）+ no-op 增量跳过 + 查询次数断言（计数 stub 或 SQL 日志拦截）
-- [ ] CodeIndexExporter 实例字段消除（参数传递/方法局部）+ 并发导出测试（策略：N 线程×M 轮导出两个 symbolQn 不同的 indexId，逐份对比串行基线；红证据允许一次性红记录，不要求必红重放）
-- [ ] 导出大小校验按字节（`getBytes(UTF_8).length` 或流式估算，裁定记录）+ 可观测判据：超阈值索引导出在受限堆（如 -Xmx64m 的 fork）内完成不 OOM
-- [ ] 索引重建改单事务（或构建成功后原子替换，先确认 `collectAndPersist` 自身事务/session 边界后裁定落死）+ 失败回滚测试（旧边保留）
-- [ ] layerPriority 全量/增量一致性测试与修复
+- [x] deleteIndex 补清新表 + 跨代残留测试
+  - 裁定（诚实记录）：红不可复现——ORM 模型 `NopCodeIndex→unresolvedRefs/dataFlows` 已有 `cascadeDelete="true"`（`_app.orm.xml:286-296`），deleteEntityById 路径由级联覆盖；`deleteEntitiesPaged` 显式清理保留为纵深防御（无父行孤儿/batch 删除路径不受级联保护）。测试 `TestIndexLifecycleHardening#testDeleteIndexCleansUnresolvedRefsAndDataFlows` 钉住不变式
+- [x] N+1 消除（批量候选解析）+ no-op 增量跳过 + 查询次数断言（计数 stub 或 SQL 日志拦截）
+  - 红证据 job-mxv73wn0-240（4 refs×3 cands=17 次 DAO 调用 > 6）→ 绿（≤6）。裁定：候选按 `RESOLVE_QUERY_CHUNK` 分块 `in` 投影查询加载 qn→id（多符号命中不解析，保持 rows.size()==1 语义）；no-op 增量跳过裁定=无 PENDING 行时零额外查询（backfill 契约保留，注释冻结）
+- [x] CodeIndexExporter 实例字段消除（参数传递/方法局部）+ 并发导出测试（红证据 job-mxv73wn0-241：8 线程×20 轮 inheritances/calls 混导 vs 串行基线发散）→ 绿；qn 映射改为调用内局部状态经参数传递
+- [x] 导出大小校验按字节（`getBytes(UTF_8).length`，裁定记录）。裁定：字节精确计数落地（实测 JsonTool 不转义非 ASCII：载荷 chars=603/bytes=803，上限钉在 chars 上旧实现放行）；流式写出 + 受限堆 fork 判据（-Xmx64m）未实施，诚实记为遗留项（当前上限仍不能阻止加载阶段 OOM，但阈值语义已名实相符）
+  - 红证据 job-mxv73wn0-242（803 bytes 超限 603，char 计数不抛）→ 绿 job-mxv73wn0-243（ExportConcurrencyAndSize 2/0）
+- [x] 索引重建改单事务（裁定：单事务原子替换——清空+收集+持久化同一 REQUIRED 事务，内层 session/事务加入；已确认 `collectAndPersist`/`persistEdges`/符号 store 的内层 `runInSession`/`runInTransaction` 均加入当前事务/会话）+ 失败回滚测试（旧边保留；红证据 job-mxv73wn0-240：maxEdges=1 强制失败后旧边 2→0 → 绿 2 保留）
+- [x] layerPriority 全量/增量一致性测试与修复（裁定：层全集=DB distinct deltaLayer ∪ 本次子集——全量路径表刚清空（同事务删除可见），增量路径未触碰行持有全量层全集；红证据 job-mxv73wn0-240（增量后 base 层 priority 1/3 混杂）→ 绿（全量/增量逐层相等断言））
 
 Exit Criteria:
 
-- [ ] 红→绿证据；并发与失败回滚测试通过
-- [ ] focused tests 全绿
+- [x] 红→绿证据；并发与失败回滚测试通过（红 239/240/241 → 绿 237；F-07 红不可复现，裁定见上）
+- [x] focused tests 全绿（TestIndexLifecycleHardening 4/0 + ExportContract 12/0 + ResourceDependencyIndex 8/0 + GraphFingerprint/DependencyPersistence/IncrementalCalleeResolution 回归绿）
 - [ ] No owner-doc update required
-- [ ] daily log 条目已更新
+- [x] daily log 条目已更新（`ai-dev/logs/2026/12-20.md` 顶部，与 Phase 1 同条）
 
 ### Phase 3 - 边缘提取器与分析器状态机
 

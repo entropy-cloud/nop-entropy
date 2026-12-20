@@ -1081,6 +1081,11 @@ public class CodeIndexService implements ICodeIndexService {
                         // rows let completeShard of a rebuilt indexId hit stale COMPLETED rows
                         // and finalizeIfAllCompleted early-publish the new index.
                         deleteEntitiesPaged(session, NopCodeShardLedger.class, "indexId", indexId);
+                        // plan 2649 Phase 2 (F-nop-code-service-07): analyzer rows are also
+                        // keyed by indexId — leaving them behind lets a rebuilt indexId read
+                        // the previous generation's unresolved refs / data flows.
+                        deleteEntitiesPaged(session, io.nop.code.dao.entity.NopCodeUnresolvedRef.class, "indexId", indexId);
+                        deleteEntitiesPaged(session, io.nop.code.dao.entity.NopCodeDataFlow.class, "indexId", indexId);
                         incrementalAffectedFilesMap.remove(indexId);
 
                         daoProvider.daoFor(NopCodeIndex.class).deleteEntityById(indexId);
@@ -2424,6 +2429,7 @@ public class CodeIndexService implements ICodeIndexService {
 
     @Override
     public io.nop.code.api.dto.UnresolvedRefListDTO getUnresolvedRefs(String indexId, String status, Integer topN) {
+        checkReadAccess(indexId);
         IEntityDao<io.nop.code.dao.entity.NopCodeIndex> indexDao = daoProvider
                 .daoFor(io.nop.code.dao.entity.NopCodeIndex.class);
         io.nop.code.dao.entity.NopCodeIndex indexEntity = indexDao.getEntityById(indexId);
@@ -2484,6 +2490,7 @@ public class CodeIndexService implements ICodeIndexService {
 
     @Override
     public java.util.List<io.nop.code.api.dto.DataFlowDTO> getDataFlows(String indexId, String symbolId, Integer topN) {
+        checkReadAccess(indexId);
         IEntityDao<io.nop.code.dao.entity.NopCodeDataFlow> dao = daoProvider
                 .daoFor(io.nop.code.dao.entity.NopCodeDataFlow.class);
         QueryBean query = new QueryBean();
@@ -2515,6 +2522,8 @@ public class CodeIndexService implements ICodeIndexService {
      * 未解析引用重解析：对 PENDING 引用做候选消解。
      * 恰好 1 个候选命中现符号表 → RESOLVED + 回填 resolvedTargetId + 补建 NopCodeUsage 边；
      * 否则 attemptCount++，超过 max-retry 置 DROPPED（保留审计轨迹）。
+     * plan 2649 Phase 2（F-nop-code-service-06）：候选按 chunk 分块 in 查询一次加载
+     * qualifiedName → id 映射，内存消解——不再逐条 × 逐候选 SELECT（N+1 消除）。
      */
     protected void resolveUnresolvedRefs(String indexId, io.nop.orm.IOrmSession session) {
         IEntityDao<io.nop.code.dao.entity.NopCodeUnresolvedRef> dao = daoProvider
@@ -2528,22 +2537,32 @@ public class CodeIndexService implements ICodeIndexService {
         if (pending.isEmpty())
             return;
 
+        // 收集全部 distinct 候选，分块 in 查询符号表（qualifiedName 唯一命中才解析，语义同旧实现）
+        java.util.LinkedHashSet<String> allCandidates = new java.util.LinkedHashSet<>();
+        for (io.nop.code.dao.entity.NopCodeUnresolvedRef ref : pending) {
+            for (String candidate : parseCandidates(ref.getCandidates())) {
+                if (candidate != null && !candidate.isEmpty())
+                    allCandidates.add(candidate);
+            }
+        }
+        // qualifiedName → id；仅当该 qualifiedName 恰好一个符号命中时登记（rows.size()==1 语义）
+        Map<String, String> idByQn = loadUniqueSymbolIdsByQualifiedName(indexId, allCandidates);
+
         int maxRetry = unresolvedMaxRetry;
         long now = System.currentTimeMillis();
         int resolvedCount = 0;
         for (io.nop.code.dao.entity.NopCodeUnresolvedRef ref : pending) {
-            List<String> candidates = parseCandidates(ref.getCandidates());
             java.util.LinkedHashSet<String> hits = new java.util.LinkedHashSet<>();
-            for (String candidate : candidates) {
+            for (String candidate : parseCandidates(ref.getCandidates())) {
                 if (candidate == null || candidate.isEmpty())
                     continue;
-                if (symbolExistsByQualifiedName(indexId, candidate)) {
+                if (idByQn.containsKey(candidate)) {
                     hits.add(candidate);
                 }
             }
             if (hits.size() == 1) {
                 String targetQn = hits.iterator().next();
-                String targetId = findSymbolIdByQualifiedName(indexId, targetQn);
+                String targetId = idByQn.get(targetQn);
                 ref.setStatus("RESOLVED");
                 ref.setResolvedTargetId(targetId);
                 ref.setLastAttemptAt(new java.sql.Timestamp(now));
@@ -2582,6 +2601,43 @@ public class CodeIndexService implements ICodeIndexService {
         if (resolvedCount > 0) {
             LOG.info("Unresolved-ref retry for {}: {} resolved", indexId, resolvedCount);
         }
+    }
+
+    /**
+     * plan 2649 Phase 2（F-nop-code-service-06）：按 RESOLVE_QUERY_CHUNK 分块 in 查询，
+     * 一次加载本批候选的 qualifiedName → id 映射（投影查询，只取两列）。
+     * qualifiedName 恰好一个符号命中才登记（保持旧实现 rows.size()==1 语义）。
+     */
+    private Map<String, String> loadUniqueSymbolIdsByQualifiedName(String indexId, java.util.Collection<String> candidates) {
+        Map<String, String> idByQn = new HashMap<>();
+        if (candidates.isEmpty())
+            return idByQn;
+        IEntityDao<NopCodeSymbol> dao = daoProvider.daoFor(NopCodeSymbol.class);
+        List<String> ordered = new ArrayList<>(candidates);
+        for (int from = 0; from < ordered.size(); from += RESOLVE_QUERY_CHUNK) {
+            List<String> chunk = ordered.subList(from, Math.min(ordered.size(), from + RESOLVE_QUERY_CHUNK));
+            QueryBean query = new QueryBean();
+            query.addFilter(FilterBeans.and(
+                    FilterBeans.eq("indexId", indexId),
+                    FilterBeans.in("qualifiedName", new ArrayList<>(chunk))));
+            query.addField(io.nop.api.core.beans.query.QueryFieldBean.forField("qualifiedName"));
+            query.addField(io.nop.api.core.beans.query.QueryFieldBean.forField("id"));
+            query.setLimit(RESOLVE_QUERY_CHUNK * 2);
+            Map<String, Integer> hitsByQn = new HashMap<>();
+            for (Map<String, Object> row : dao.selectFieldsByQuery(query)) {
+                Object qn = row.get("qualifiedName");
+                Object id = row.get("id");
+                if (qn == null || id == null)
+                    continue;
+                String key = qn.toString();
+                int hits = hitsByQn.merge(key, 1, Integer::sum);
+                if (hits == 1)
+                    idByQn.put(key, id.toString());
+                else
+                    idByQn.remove(key); // 多符号命中：不解析（与旧 rows.size()==1 语义一致）
+            }
+        }
+        return idByQn;
     }
 
     private boolean symbolExistsByQualifiedName(String indexId, String qualifiedName) {

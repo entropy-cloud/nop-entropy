@@ -149,4 +149,23 @@ public class TestIndexAccessPolicyEnforcement extends JunitAutoTestCase {
                 "permissive default must not block indexing");
         codeIndexService.deleteIndex("n65-permissive");
     }
+
+    /**
+     * plan 2649 Phase 1 / F-nop-code-service-12：getUnresolvedRefs / getDataFlows 与其余
+     * 读入口一致，首行必须走 checkReadAccess —— checkReadAccess 先于 index 存在性检查。
+     */
+    @Test
+    void testUnresolvedRefsAndDataFlowsEnforceReadAccess() {
+        impl().setAccessPolicy(new DenyOnePolicy("denied-unresolved-idx"));
+        try {
+            assertThrows(SecurityException.class,
+                    () -> codeIndexService.getUnresolvedRefs("denied-unresolved-idx", null, null),
+                    "getUnresolvedRefs must enforce checkReadAccess before any data access");
+            assertThrows(SecurityException.class,
+                    () -> codeIndexService.getDataFlows("denied-unresolved-idx", "sym-1", null),
+                    "getDataFlows must enforce checkReadAccess before any data access");
+        } finally {
+            impl().setAccessPolicy(null);
+        }
+    }
 }
