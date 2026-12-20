@@ -1,6 +1,6 @@
 # 2648 nop-stream 正确性修复（P1 successor）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-20
 > Source: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md` §4 T-5 及 findings/nop-stream-core-part1.md / nop-stream-runtime.md / nop-stream-flow.md
 > Related: `ai-dev/plans/2646-monthly-audit-p0-remediation.md`（P0，已完成）
@@ -144,15 +144,15 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 全部 Phase completed，Exit Criteria 全勾
-- [ ] 9 个 Major 全部红→绿闭环
-- [ ] 无 in-scope live defect 被降级
-- [ ] owner docs 已同步（user-guide sqlTransform 段）
-- [ ] 独立 closure audit 完成，Evidence 写入 Closure 段
-- [ ] Anti-Hollow Check：source 并行端到端链路真实连通
-- [ ] nop-stream 相关模块 nop-ib check/test 全绿
-- [ ] check-plan-checklist --strict 退出码 0
-- [ ] scan-hollow-implementations --severity high 退出码 0
+- [x] 全部 Phase completed，Exit Criteria 全勾
+- [x] 9 个 Major 全部红→绿闭环
+- [x] 无 in-scope live defect 被降级
+- [x] owner docs 已同步（user-guide sqlTransform 段）
+- [x] 独立 closure audit 完成，Evidence 写入 Closure 段
+- [x] Anti-Hollow Check：source 并行端到端链路真实连通
+- [x] nop-stream 相关模块 nop-ib check/test 全绿
+- [x] check-plan-checklist --strict 退出码 0
+- [x] scan-hollow-implementations --severity high 退出码 0
 
 ## Deferred But Adjudicated
 
@@ -164,10 +164,15 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待关闭时填写）
-Completed: （待填写）
+Status Note: 9 个 T-5 Major 缺陷全部红→绿修复收口；独立 closure audit 全 PASS（Anti-Hollow 端到端分区互斥真实、双模块 scan-hollow 0 findings）。P1 后续 successor（其余审查缺陷）见 plans 2649/2650/2651。
+Completed: 2026-12-20
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待填写）
-- Evidence: （待填写）
+- Reviewer / Agent: audit-2648（独立 closure-audit 子 agent，fresh session，未参与实现；2026-12-20）
+- Evidence: 审计全文 `_tmp/plan-2648/closure-audit.md`。逐 Phase live-code 抽查：P1 `StreamJobBuilder.java:326,382` provider() 委托 + `TestShardedSourceParallelismE2E:46-49` 分区互斥/seenInstanceCount==2 断言；P2 `ensureTables` 无条件 `migrateNodeTableInstanceIdColumn()` + `TestJdbcClusterRegistry` legacy 升级/方言断言；P3 `RemoteInputChannel.java` 反编译痕迹（boolean bl / (Object) / \u 转义 / 同包自导入）grep 0 命中、`stagedDispatchId:162`→fence 后 `pendingDispatchIds.add:791`、`TestRemoteInputChannelConsumptionCursor:125` cursor==2 断言；P4 `stream.xdef:311-323` edge side 属性 → normalizer `:548-556` 校验 → `:1006-1007` leftInput/rightInput → rewriteJoin 按 binding + `getPartitioning()` 判空（`TestIrJoinSideBinding` 含缺 side typed assertThrows）+ `ISqlStreamCompiler.java:97,111` @Deprecated default 恢复 + `_tmp/plan-2648/phase4-normalizer.md`。Anti-Hollow PASS（E2E 断言互斥；scan-hollow runtime/flow high=0）。门禁：check-plan-checklist --strict exit=0；scan-hollow --severity high runtime exit=0、flow exit=0。红证据：`_tmp/plan-2648/2648-p2-red.json`（job-mxv73wn0-139 failed）、`2648-p3-red.json`（job-mxv73wn0-143 failed）、`ric-baseline.java`；daily log 红/绿 job id 与 plan 一致。Deferred「RemoteInputChannel 完全等价证明」watch-only 分类合理。1 Minor（已修）：plan 称重写后 660 行、live 833 行，行数记录已修正。
+
+Follow-up:
+
+- 全仓宽门（check --paths 全路径）需并行会话无关模块失败消解后由 coordinator 复跑（快路径 focused tests 已全绿）
+- `~/.m2` 陈旧 nop-stream-runtime tests jar 需 install 刷新后下游全量 check 才干净
