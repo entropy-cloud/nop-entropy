@@ -29,38 +29,46 @@
 
 ### Phase 1 - DLQ 毒消息（PG 幂等）
 
-Status: planned
+Status: completed
 Targets: `nop-ai/nop-ai-agent`（DBMessageService + test 依赖）
 
 - Item Types: `Fix | Proof`
 
-- [ ] **红测试构造裁定（硬性）**：H2 不可用（上述结构性原因），二选一：(a) Testcontainers PG（仓内有先例与 assume-skip 契约）；(b) 自定义 Connection 代理注入 SQLException(SQLState=23505) 且后续语句按 PG aborted-transaction 语义失败。裁定后红测试：修复前毒消息停留 PENDING
-- [ ] 修复：幂等判重改为事务内先 SELECT（或方言化 ON CONFLICT/MERGE/savepoint，裁定记录）
-- [ ] PG 语义回归测试入库（代理连接方案需说明与 pgjdbc aborted-transaction 语义等效性；Testcontainers 方案记录 docker assume-skip 契约）
-- [ ] 引用现存 H2 钉子作对照证据（executor 落地时定位既有 DLQ 测试并记录）
+- [x] **红测试构造裁定（硬性）**：H2 不可用（上述结构性原因），二选一：(a) Testcontainers PG（仓内有先例与 assume-skip 契约）；(b) 自定义 Connection 代理注入 SQLException(SQLState=23505) 且后续语句按 PG aborted-transaction 语义失败。裁定后红测试：修复前毒消息停留 PENDING
+  - **裁定 = (a) Testcontainers PG**（docker 本机可达，选真实方言而非代理模拟）。理由 + 等效性说明：代理 Connection 只能"声明"aborted 语义，无法证明 pgjdbc 实际行为；已用一次性探针（临时 TestPgDupProbe，证据存 `_tmp/plan-2650/` patch 旁证 + 下方 job 日志）实测 pgjdbc 对 PG 唯一键冲突抛 `org.postgresql.util.PSQLException`（SQLState=23505，`instanceof SQLIntegrityConstraintViolationException == false`）——与 findings F-01 判断一致。测试走 `KafkaBrokerE2ETest` 同款 assume-skip 契约：有界 docker 探测（守护线程 60s 超时）+ `assumeTrue` 可见跳过；镜像经 `docker.m.daocloud.io/` registry 前缀（`-Dnop.test.agent.dlq.registry` 可覆盖），`-Dnop.test.agent.dlq.pg=false` 显式退出。H2 CLOB DDL 与 PG 不兼容由测试内 PG 原生 schema（TEXT）预建、`AiAgentMessageTable` 的 `CREATE TABLE IF NOT EXISTS` 随之 no-op 解决。
+  - 红证据：job-mxv73wn0-290（pre-fix，run=1 failed=1：`expected: <30> but was: <0>`——毒消息停留 PENDING）。
+- [x] 修复：幂等判重改为事务内先 SELECT（或方言化 ON CONFLICT/MERGE/savepoint，裁定记录）
+  - **裁定 = savepoint 方案**：INSERT 前置 `setSavepoint()`，捕获 SQLException 后按方言中立判重（`SQLState=23505` 或 ICVE 子类）`rollback(savepoint)` 再继续 UPDATE。选 savepoint 而非先 SELECT：SELECT 只消历史脏数据路径、不覆盖并发 racer 撞主键的窗口，savepoint 两路都保（回滚到 savepoint 同时清除 PG aborted-transaction 状态，H2 语义等效），且改动最小、不动 SQL 方言层。
+- [x] PG 语义回归测试入库（代理连接方案需说明与 pgjdbc aborted-transaction 语义等效性；Testcontainers 方案记录 docker assume-skip 契约）
+  - `TestDBMessageServiceDeadLetterPostgres_2650`（nop-ai-agent test，Testcontainers PG 16-alpine）；绿证据 job-mxv73wn0-291（run=1 failed=0，status=30 DEAD_LETTER）。
+- [x] 引用现存 H2 钉子作对照证据（executor 落地时定位既有 DLQ 测试并记录）
+  - 既有 H2 钉 = `TestDBMessageServiceAtomicDeadLetter_2584`（H2 抛 ICVE 子类且语句级回滚 → 旧 catch 分支可达、无 aborted 语义，故掩盖 PG 缺陷——对照结构性理由）；修复后该钉 3 用例回归绿（job-mxv73wn0-293，run=3 failed=0）。
 
 Exit Criteria:
 
-- [ ] 红→绿证据；毒消息路径测试绿
-- [ ] 裁定（测试构造与幂等方案）记录于 plan 备注
-- [ ] No owner-doc update required
-- [ ] daily log 条目已更新
+- [x] 红→绿证据；毒消息路径测试绿（红 290 / 绿 291 / H2 对照 293；nop-ai-agent 全模块 3657/0，job-mxv73wn0-292）
+- [x] 裁定（测试构造与幂等方案）记录于 plan 备注（本文件 Phase 1 checklist 内联）
+- [x] No owner-doc update required（模块内部自建 JDBC 表行为修复，无契约/用法变化）
+- [x] daily log 条目已更新（ai-dev/logs/2026/12-20.md 顶部）
 
 ### Phase 2 - 报表缓存 keyLocks 有界
 
-Status: planned
+Status: completed
 Targets: `nop-report`（NopReportResultCache）
 
 - Item Types: `Fix | Proof`
 
-- [ ] 红测试：大量不同 key 后锁表无界增长——修复后有界（弱引用/上限淘汰/单锁分段，裁定记录）
-- [ ] 修复 + 并发正确性测试（同 key 互斥语义不变）
+- [x] 红测试：大量不同 key 后锁表无界增长——修复后有界（弱引用/上限淘汰/单锁分段，裁定记录）
+  - **裁定 = 单锁分段（固定 64 段锁条）**：`keyLocks` 由 `ConcurrentHashMap<String,Object>`（computeIfAbsent 永不清理，键含用户可控参数摘要）改为 `Object[64]` 按 key hash 取段。对比：弱引用锁在持锁期间不可回收（语义陷阱）；上限淘汰需逐出策略且可能破坏持锁中条目；分段表大小恒为常量、零维护成本，代价仅为不同 key 段碰撞时的良性串行化。有界性经 `lockFor`/`lockTableSizeForTest` 包私有 seam 观测。
+  - 红证据：job-mxv73wn0-275（`lock table must be bounded (got 5000 entries for 5000 distinct keys)`）。
+- [x] 修复 + 并发正确性测试（同 key 互斥语义不变）
+  - `TestReportResultCacheLockBounds_2650`：5000 distinct key 有界断言 + 8 线程×200 轮非原子计数互斥断言（计数器零丢失 = 临界区严格串行）。绿证据：job-mxv73wn0-277（exit 0, failed 0）。
 
 Exit Criteria:
 
-- [ ] 红→绿证据；并发回归绿
-- [ ] No owner-doc update required
-- [ ] daily log 条目已更新
+- [x] 红→绿证据；并发回归绿（红 275 / 绿 277；nop-report-service 全模块回归见 daily log）
+- [x] No owner-doc update required（`ai-dev/design/nop-report/result-cache.md` 所述单 JVM 去重锁语义不变，仅实现有界化）
+- [x] daily log 条目已更新（ai-dev/logs/2026/12-20.md 顶部）
 
 ### Phase 3 - nop-git 操作语义
 

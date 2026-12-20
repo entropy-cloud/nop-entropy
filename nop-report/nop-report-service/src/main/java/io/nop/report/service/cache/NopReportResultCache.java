@@ -33,7 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+
 
 /**
  * 报表结果文件缓存（见 ai-dev/design/nop-report/result-cache.md）。
@@ -59,8 +59,22 @@ public class NopReportResultCache {
 
     /**
      * 进程内同 key 并发去重锁（单 JVM 语义；多实例去重需 DB 唯一约束，超出本轮范围）。
+     * Plan 2650 Phase 2（audit format-misc F-02）：键含用户可控参数摘要，原实现
+     * computeIfAbsent 后永不清理 → 锁表无界增长。裁定采用固定分段锁条：表大小恒为
+     * {@link #LOCK_SEGMENTS}，同 key 恒映射到同一段锁（互斥语义不变），
+     * 不同 key 共享段锁仅造成良性串行化。
      */
-    private final ConcurrentHashMap<String, Object> keyLocks = new ConcurrentHashMap<>();
+    static final int LOCK_SEGMENTS = 64;
+
+    private final Object[] keyLocks = buildLockSegments();
+
+    private static Object[] buildLockSegments() {
+        Object[] segments = new Object[LOCK_SEGMENTS];
+        for (int i = 0; i < LOCK_SEGMENTS; i++) {
+            segments[i] = new Object();
+        }
+        return segments;
+    }
 
     /**
      * 测试与 IoC 用：替换引擎（spy 计数渲染次数）。
@@ -98,7 +112,7 @@ public class NopReportResultCache {
         String normalizedParams = JsonTool.stringify(params == null ? Map.of() : params);
 
         // 进程内锁：同 key 并发下载只生成一次（锁内二次查重）
-        Object lock = keyLocks.computeIfAbsent(rptId + ":" + cacheKey, k -> new Object());
+        Object lock = lockFor(rptId + ":" + cacheKey);
         synchronized (lock) {
             NopReportResultFile cached = findDone(rptId, cacheKey);
             if (cached != null)
@@ -106,6 +120,20 @@ public class NopReportResultCache {
 
             return generate(reportPath, rptId, renderType, cacheKey, normalizedParams, bizDate, params);
         }
+    }
+
+    /**
+     * 取 cacheKey 对应的进程内去重锁（plan 2650 Phase 2 有界化 seam，包私有供测试）。
+     */
+    Object lockFor(String fullKey) {
+        return keyLocks[(fullKey.hashCode() & 0x7fffffff) % LOCK_SEGMENTS];
+    }
+
+    /**
+     * 测试可见：当前锁表条目数（plan 2650 Phase 2 有界性观测点）。
+     */
+    int lockTableSizeForTest() {
+        return keyLocks.length;
     }
 
     /**

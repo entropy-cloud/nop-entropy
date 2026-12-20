@@ -76,6 +76,29 @@
             <version>1.5.0</version>
             <scope>test</scope>
         </dependency>
+        <!-- Plan 2650 Phase 1: real-PostgreSQL DLQ poison-message pin (Docker-gated,
+             assume-skip visible; same contract as nop-message-kafka KafkaBrokerE2ETest).
+             Versions managed by nop-dependencies (testcontainers 2.0.5 single line). -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

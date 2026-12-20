@@ -27,6 +27,7 @@ import java.sql.ResultSet;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Savepoint;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -951,26 +952,45 @@ public class DBMessageService implements IMessageService, AutoCloseable {
             // the DLQ primary key, so the redelivery cap never took effect.
             conn.setAutoCommit(false);
             try {
-                try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
-                    ps.setString(1, row.sid);
-                    ps.setString(2, row.topic != null ? row.topic : "unknown");
-                    ps.setString(3, row.messageBody);
-                    ps.setString(4, truncateReason(effectiveReason));
-                    ps.setInt(5, row.deliveryAttempts);
-                    ps.setTimestamp(6, CoreMetrics.currentTimestamp());
-                    if (tenant != null) {
-                        ps.setString(7, tenant);
+                // Plan 2650 Phase 1 (audit ai-small-platform F-01): duplicate-key
+                // dedup via SAVEPOINT, not via catching
+                // SQLIntegrityConstraintViolationException. pgjdbc throws a plain
+                // PSQLException (SQLState 23505) that never maps to that subtype,
+                // and PostgreSQL aborts the whole transaction after a failed
+                // statement — the previously caught-and-continue branch was
+                // unreachable on PG and the following UPDATE always failed
+                // ("current transaction is aborted"), leaving the poison message
+                // PENDING forever. Rolling back to a savepoint clears the PG
+                // aborted state (and is equivalent on H2), so dedup is
+                // dialect-neutral and still covers the concurrent-racer race.
+                Savepoint dlqInsertSp = conn.setSavepoint();
+                try {
+                    try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+                        ps.setString(1, row.sid);
+                        ps.setString(2, row.topic != null ? row.topic : "unknown");
+                        ps.setString(3, row.messageBody);
+                        ps.setString(4, truncateReason(effectiveReason));
+                        ps.setInt(5, row.deliveryAttempts);
+                        ps.setTimestamp(6, CoreMetrics.currentTimestamp());
+                        if (tenant != null) {
+                            ps.setString(7, tenant);
+                        }
+                        ps.executeUpdate();
                     }
-                    ps.executeUpdate();
-                } catch (SQLIntegrityConstraintViolationException dupKey) {
-                    // Idempotent dead-lettering: the DLQ row already exists
-                    // (a dead-letter run that crashed between the legacy
-                    // INSERT and UPDATE, or a concurrent racer). The message
-                    // IS dead-lettered — proceed to advance the main-row
-                    // status instead of retrying forever against the PK.
-                    LOG.warn("nop.ai.message.dlq-duplicate:sid={}, attempts={}, consumerId={}"
-                                    + " — DLQ row already present, advancing main-row status only",
-                            row.sid, row.deliveryAttempts, consumerId);
+                } catch (SQLException dupKey) {
+                    if (isDuplicateKey(dupKey)) {
+                        // Idempotent dead-lettering: the DLQ row already exists
+                        // (a dead-letter run that crashed between the legacy
+                        // INSERT and UPDATE, or a concurrent racer). Roll back
+                        // ONLY the INSERT (clears the PG aborted-transaction
+                        // state) and proceed to advance the main-row status.
+                        conn.rollback(dlqInsertSp);
+                        LOG.warn("nop.ai.message.dlq-duplicate:sid={}, attempts={}, consumerId={}"
+                                        + " — DLQ row already present, advancing main-row status only",
+                                row.sid, row.deliveryAttempts, consumerId);
+                    } else {
+                        throw dupKey;
+                    }
                 }
                 try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
                     ps.setInt(1, AiAgentMessageTable.STATUS_DEAD_LETTER);
@@ -1013,6 +1033,19 @@ public class DBMessageService implements IMessageService, AutoCloseable {
     /** Test hook (plan 2584 Phase 1 regression pins): invoke deadLetter directly. */
     void deadLetterForTest(String sid, String topic, int deliveryAttempts, String reason) {
         deadLetter(new MessageRow(sid, topic, "{\"payload\":\"test\"}", deliveryAttempts), reason);
+    }
+
+    /**
+     * Plan 2650 Phase 1: dialect-neutral duplicate-key detection. pgjdbc
+     * surfaces server unique-violations as PSQLException with SQLState 23505
+     * (NOT as SQLIntegrityConstraintViolationException); H2 raises the JDBC
+     * subtype with the same SQLState.
+     */
+    private static boolean isDuplicateKey(SQLException e) {
+        if (e instanceof SQLIntegrityConstraintViolationException) {
+            return true;
+        }
+        return "23505".equals(e.getSQLState());
     }
 
     private static String truncateReason(String reason) {
