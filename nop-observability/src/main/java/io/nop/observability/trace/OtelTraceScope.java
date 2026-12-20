@@ -14,6 +14,7 @@ final class OtelTraceScope implements TraceScope {
     private final ITraceSpan span;
     private final Scope otelScope;
     private boolean closed;
+    private boolean detached;
 
     OtelTraceScope(ITraceSpan span, Scope otelScope) {
         this.span = span;
@@ -30,6 +31,18 @@ final class OtelTraceScope implements TraceScope {
         return span.getTraceId();
     }
 
+    /**
+     * plan 2646 T-1：解除开启线程的 OTel current-scope（必须在开启线程调用，OTel 1.58/1.63
+     * ScopeImpl.close 跨线程被忽略），但不结束 span；随后 close() 只补 span 结束语义。
+     */
+    @Override
+    public void detach() {
+        if (detached || closed)
+            return;
+        detached = true;
+        otelScope.close();
+    }
+
     @Override
     public void close() {
         if (closed)
@@ -38,7 +51,9 @@ final class OtelTraceScope implements TraceScope {
         try {
             span.end();
         } finally {
-            otelScope.close();
+            // detach 后不再触碰线程 current-scope（完成回调只补 span 结束语义）
+            if (!detached)
+                otelScope.close();
         }
     }
 }

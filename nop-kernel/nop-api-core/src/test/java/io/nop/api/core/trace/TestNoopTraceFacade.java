@@ -38,6 +38,36 @@ public class TestNoopTraceFacade {
     }
 
     /**
+     * plan 2646 T-1 守卫单测：detach 恢复开启线程进入前 trace 状态且不结束 span 语义
+     * （no-op span 无结束效果，断言状态不变）；detach 后 close 幂等、不再改变线程状态；
+     * 嵌套场景 detach 内层仅回退到外层。
+     */
+    @Test
+    public void testDetachRestoresCallerStateWithoutClosingSpan() {
+        assertNull(facade.currentTraceId());
+        TraceScope scope = facade.startSpan("op");
+        scope.detach();
+        // detach 即恢复进入前状态
+        assertNull(facade.currentTraceId(), "detach must restore caller thread state");
+        // detach 后 close 幂等：不改变线程状态（span 已无绑定）
+        scope.close();
+        assertNull(facade.currentTraceId());
+
+        // 嵌套：外层保持，内层 detach 回退到外层
+        try (TraceScope outer = facade.startSpan("outer")) {
+            String outerId = facade.currentTraceId();
+            TraceScope inner = facade.startSpan("inner");
+            assertEquals(outerId, facade.currentTraceId());
+            inner.detach();
+            assertEquals(outerId, facade.currentTraceId(), "inner detach must fall back to outer");
+            inner.close();
+            assertEquals(outerId, facade.currentTraceId(), "close after detach must not change state");
+        }
+        // 外层 close 恢复
+        assertNull(facade.currentTraceId());
+    }
+
+    /**
      * no-op span 为共享无状态单例：多次 startSpan 返回同一实例（Exit Criteria 的 isSameAs 断言）。
      */
     @Test

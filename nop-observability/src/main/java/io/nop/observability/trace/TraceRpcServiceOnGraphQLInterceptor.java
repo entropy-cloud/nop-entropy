@@ -41,6 +41,9 @@ public class TraceRpcServiceOnGraphQLInterceptor implements IRpcServiceIntercept
         put(attributes, TraceAttributes.ATTR_RPC_METHOD, serviceMethod);
 
         TraceScope scope = TraceFacadeProvider.instance().startSpan(serviceMethod, attributes);
+        // plan 2646 T-1：调用线程同步段结束即 detach（恢复线程 trace 状态，span 保持
+        // open）；完成回调只 recordError+close（仅 end span），不跨线程操作线程状态
+        scope.detach();
         return inv.proceedAsync().whenComplete((ret, err) -> {
             if (err != null)
                 scope.getSpan().recordError(err);

@@ -94,6 +94,7 @@ public final class NoopTraceFacade implements TraceFacade {
     private static final class LocalTraceScope implements TraceScope {
         private final LocalState prev;
         private boolean closed;
+        private boolean detached;
 
         LocalTraceScope(LocalState prev) {
             this.prev = prev;
@@ -107,15 +108,32 @@ public final class NoopTraceFacade implements TraceFacade {
         @Override
         public String getTraceId() { return NoopTraceFacade.peekTraceId(); }
 
+        /**
+         * plan 2646 T-1：解除开启线程绑定（恢复 prev）但不结束 span。必须在开启线程调用。
+         */
+        @Override
+        public void detach() {
+            if (detached || closed)
+                return;
+            detached = true;
+            if (prev == null)
+                STATE.remove();
+            else
+                STATE.set(prev);
+        }
+
         @Override
         public void close() {
             if (closed)
                 return;
             closed = true;
-            if (prev == null)
-                STATE.remove();
-            else
-                STATE.set(prev);
+            // detach 后不再触碰线程状态（完成回调只补 span 结束语义）
+            if (!detached) {
+                if (prev == null)
+                    STATE.remove();
+                else
+                    STATE.set(prev);
+            }
         }
     }
 }

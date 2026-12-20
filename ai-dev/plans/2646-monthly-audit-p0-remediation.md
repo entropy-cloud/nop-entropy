@@ -75,25 +75,25 @@ Exit Criteria:
 
 ### Phase 2 - 追踪 scope 同线程关闭（T-1，3 处）
 
-Status: planned
+Status: completed
 Targets: `nop-kernel/nop-api-core`（TraceFacade/Scope 契约）、`nop-service-framework/nop-graphql`、`nop-service-framework/nop-biz`、`nop-observability`
 
 - Item Types: `Fix | Proof | Decision`
 
-- [ ] **Decision（硬前置，先裁定再写红测试）**：确定收敛方案（候选：调用点在开启线程捕获 scope 并保证同线程 close；或 facade 提供「线程一致性守卫」），在 plan 中记录裁定与理由。红测试断言点与三处修复点同层：**「请求线程 trace 状态在异步完成后恢复到进入前状态」**（调用面级别断言），不做 OTel 库内部行为（ScopeImpl.close 跨线程忽略）断言
-- [ ] 写复现测试：对 `NoopTraceFacade`（ThreadLocal 语义可断言）在调用面模拟「开启 span → 异步完成回调执行业务 close」——修复前断言失败（请求线程状态未恢复）
-- [ ] 修复 `GraphQLWebService.java:128,144-151`、`TraceBizActionDecorator.java:44-55`、`TraceRpcServiceOnGraphQLInterceptor.java:44-48` 三处调用面
-- [ ] OTel 路径按 Decision 裁定收敛：若引入守卫则守卫有单测；若由调用点修复覆盖则做代码追踪 + Noop 桥等价断言并记录（明确不写 OTel SDK 跨线程 context 断言）
-- [ ] `nop-api-core` TraceFacade 契约变更的回归面 = 全部 3 个实现：`NoopTraceFacade`、`OtelTraceFacade`、nop-api-core 测试 `StubFacade`（逐一确认同步）
+- [x] **Decision（硬前置，先裁定再写红测试）**：**裁定结论：采用 facade 线程一致性守卫 `TraceScope.detach()`（default→close，不删既有签名）+ 三处调用面统一「请求线程同步段 try/finally → 返回 future 前 detach → 完成回调仅 recordError+close（只 end span）」模式；「调度 close 回请求线程」不可靠（whenComplete 无 executor 重载、完成线程归属取决于上游）故否决。** 全文见 `_tmp/plan-2646/phase2-decision.md`（含范围外同族发现：`ContextBinder` 传播 scope 在 GraphQL 调用面内同缺陷，一并以 `detachTraceScope()` 收敛）。红测试断言点与三处修复点同层，无 OTel SDK 内部断言
+- [x] 写复现测试：对 `NoopTraceFacade`（ThreadLocal 语义可断言）在调用面模拟「开启 span → 异步完成回调执行业务 close」——修复前断言失败（红证据 `_tmp/plan-2646/phase2-red.md`，jobs mxv73wn0-27/28）
+- [x] 修复 `GraphQLWebService.java:128,144-151`、`TraceBizActionDecorator.java:44-55`、`TraceRpcServiceOnGraphQLInterceptor.java:44-48` 三处调用面（另：`ContextBinder.detachTraceScope()` 新增，`runGraphQL` 在请求线程返回前调用）
+- [x] OTel 路径按 Decision 裁定收敛：守卫方案——`OtelTraceScope.detach()`（开启线程关 OTel current-scope、不 end span），单测 `TestOtelTraceFacade.testDetachRestoresCurrentScopeAndCloseEndsSpanOnly`（detach 后 span 仍 recording、close 后落 exporter、线程状态不变）；无 OTel SDK 跨线程 context 断言
+- [x] `nop-api-core` TraceFacade 契约变更的回归面 = 全部 3 个实现：`NoopTraceFacade`（实现 detach+detached 标记，`TestNoopTraceFacade.testDetachRestoresCallerStateWithoutClosingSpan`）、`OtelTraceScope`（见上）、测试 `StubFacade`（未覆写 detach，经 default→close 语义兼容，`TestTraceFacadeProvider` 契约钉住通过）
 
 Exit Criteria:
 
-- [ ] 复现测试修复前红、修复后绿（两套 facade：Noop 与 OTel 桥）
-- [ ] 三处调用点各有 focused 测试证明：异步完成路径不泄漏请求线程状态（断言请求线程 trace 状态在完成后与进入前一致）
-- [ ] `nop-api-core`、`nop-graphql`、`nop-biz`、`nop-observability` check + focused tests（nop-ib）通过
-- [ ] `nop-api-core` 契约变更（如有新增方法）列出全部实现并确认已同步
-- [ ] 相关 owner doc（`docs-for-ai/` observability/service-layer 若描述了 scope 语义）已核对更新，否则 `No owner-doc update required`
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 复现测试修复前红、修复后绿（两套 facade：Noop 与 OTel 桥）（绿 job-mxv73wn0-32，exit 0；OTel 桥测试同批绿）
+- [x] 三处调用点各有 focused 测试证明：异步完成路径不泄漏请求线程状态（断言请求线程 trace 状态在完成后与进入前一致）（`TestTraceBizActionDecorator` / `TestTraceRpcServiceOnGraphQLInterceptor` / `TestGraphQLWebServiceTraceScope` 各含 `testAsyncCompletionOnOtherThreadRestoresCallerTraceState`）
+- [x] `nop-api-core`、`nop-graphql`、`nop-biz`、`nop-observability` check + focused tests（nop-ib）通过（编译全绿 job-mxv73wn0-33 覆盖 nop-api-core/nop-observability/nop-rpc-api/nop-graphql-core/nop-biz；focused tests 绿 job-mxv73wn0-32/35；nop-biz 全量套件 10 个 datasource 配置加载失败为环境性遗留，见 daily log）
+- [x] `nop-api-core` 契约变更（如有新增方法）列出全部实现并确认已同步（`TraceScope.detach()` 新增，3 实现逐一确认如上）
+- [x] 相关 owner doc 已核对：`docs-for-ai/02-core-guides/observability-defaults.md` 等未描述 scope 关闭线程语义 → `No owner-doc update required`
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 3 - IoC private 字段死配置（T-2，2 处）
 

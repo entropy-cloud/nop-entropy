@@ -45,7 +45,10 @@ public class TraceBizActionDecorator implements IServiceActionDecorator {
             try {
                 Object ret = action.invoke(request, selection, context);
                 if (ret instanceof CompletionStage<?> stage) {
-                    // async：span 在完成回调中 end，不阻塞调用线程
+                    // plan 2646 T-1：调用线程同步段结束即解除 scope 绑定（恢复线程 trace
+                    // 状态，span 保持 open）；完成回调只 recordError+close（仅 end span），
+                    // 不再跨线程操作 ThreadLocal/OTel Context
+                    scope.detach();
                     return stage.whenComplete((r, e) -> {
                         if (e != null)
                             scope.getSpan().recordError(e);

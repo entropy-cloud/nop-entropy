@@ -73,6 +73,34 @@ public class TestOtelTraceFacade {
     }
 
     /**
+     * plan 2646 T-1 守卫单测（OTel 路径）：detach 在开启线程解除 current-scope（current
+     * 回到进入前状态）但不结束 span；随后的 close 在任意线程安全（仅 end span、span 落入
+     * exporter），不再触碰 current-scope。
+     */
+    @Test
+    public void testDetachRestoresCurrentScopeAndCloseEndsSpanOnly() {
+        InMemoryExporter exporter = new InMemoryExporter();
+        OtelTraceFacade facade = newFacade(exporter);
+
+        io.opentelemetry.api.trace.Span before = io.opentelemetry.api.trace.Span.current();
+        TraceScope scope = facade.startSpan("detach-op", null);
+        assertEquals(scope.getTraceId(), facade.currentTraceId());
+        // span 保持 recording（detach 不结束 span：尚未导出、current 有效）
+        assertTrue(io.opentelemetry.api.trace.Span.current().getSpanContext().isValid());
+        assertEquals(0, exporter.spans.size());
+
+        scope.detach();
+        // 开启线程 current 已回到进入前（no-op span），trace 状态恢复
+        assertSame(before.getClass(), io.opentelemetry.api.trace.Span.current().getClass());
+
+        scope.close(); // detach 后 close：仅 end span
+        assertEquals(1, exporter.spans.size());
+        assertEquals("detach-op", exporter.spans.get(0).getName());
+        // detach 后 close 不改变线程状态
+        assertSame(before.getClass(), io.opentelemetry.api.trace.Span.current().getClass());
+    }
+
+    /**
      * 接线验证（规则 23）：注册 OTel facade 后，经 TraceFacadeProvider.instance() 消费点
      * 开启的 span 被同一内存 exporter 捕获——运行时调用连通，非仅类型存在。
      */

@@ -26,6 +26,7 @@ import java.util.concurrent.CompletionStage;
 
 import static io.opentelemetry.api.common.AttributeKey.stringKey;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -96,6 +97,66 @@ public class TestTraceRpcServiceOnGraphQLInterceptor {
                 return true;
             }
         };
+    }
+
+    /**
+     * plan 2646 T-1 红测试：异步在另一线程完成时，调用线程（请求线程）的 trace 状态必须
+     * 恢复到进入前状态——close 不得跨线程改写 ThreadLocal（Noop 门面 ThreadLocal 语义）。
+     */
+    @Test
+    public void testAsyncCompletionOnOtherThreadRestoresCallerTraceState() throws Exception {
+        TraceFacadeProvider.registerInstance(null); // no-op 门面
+
+        java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            java.util.concurrent.CompletableFuture<ApiResponse<?>> upstream =
+                    new java.util.concurrent.CompletableFuture<>();
+            IRpcServiceInvocation inv = new IRpcServiceInvocation() {
+                @Override
+                public String getServiceName() {
+                    return "ROOT";
+                }
+
+                @Override
+                public String getServiceMethod() {
+                    return "MyObject__get";
+                }
+
+                @Override
+                public ApiRequest<?> getRequest() {
+                    return new ApiRequest<>();
+                }
+
+                @Override
+                public io.nop.api.core.util.ICancelToken getCancelToken() {
+                    return null;
+                }
+
+                @Override
+                public CompletionStage<ApiResponse<?>> proceedAsync() {
+                    // 先 attach 后完成：由测试在 interceptAsync 返回后再于 worker 完成
+                    return upstream;
+                }
+
+                @Override
+                public boolean isInbound() {
+                    return true;
+                }
+            };
+
+            assertNull(io.nop.api.core.trace.NoopTraceFacade.peekTraceId(),
+                    "precondition: caller thread clean");
+            CompletionStage<ApiResponse<?>> stage = TraceRpcServiceOnGraphQLInterceptor.INSTANCE.interceptAsync(inv);
+            worker.execute(() -> upstream.complete(ApiResponse.success("ok")));
+            stage.toCompletableFuture().get();
+            worker.shutdown();
+            assertTrue(worker.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS));
+
+            assertNull(io.nop.api.core.trace.NoopTraceFacade.peekTraceId(),
+                    "caller thread trace state must be restored after async completion");
+        } finally {
+            worker.shutdownNow();
+        }
     }
 
     @AfterEach

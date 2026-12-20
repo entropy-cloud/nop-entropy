@@ -63,6 +63,19 @@ public class ContextBinder {
         }
     }
 
+    /**
+     * plan 2646 T-1：解除入站 W3C 传播 scope 的线程绑定（须在开启线程调用，恢复线程进入前
+     * trace 状态），但不关闭 scope——其 close 仍可由异步完成回调安全调用（detach 后仅 end
+     * span）。异步调用面在请求线程返回 CompletionStage 前调用，消除「开启线程 ≠ 关闭线程」
+     * 缺陷面（trace scope 在请求线程 extract、在完成线程 close 时请求线程状态不恢复且污染
+     * 完成线程 ThreadLocal）。
+     */
+    public void detachTraceScope() {
+        if (traceScope != null) {
+            traceScope.detach();
+        }
+    }
+
     void initContext(IContext context, ApiRequest<?> request) {
         String timezone = ApiHeaders.getTimeZone(request);
         String locale = ApiHeaders.getLocale(request);

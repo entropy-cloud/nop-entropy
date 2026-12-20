@@ -117,8 +117,10 @@ public abstract class GraphQLWebService {
 
             IGraphQLExecutionContext ctx = context;
             // observability WI4（Plan 2622）：GraphQL 请求边界 operation 级 span。
-            // span 对象持有引用，end 放最终 whenComplete——不改变 2598 的 log→build→
-            // responseBuilder→binder.close 顺序约束；recordError 标注异常/错误码路径
+            // plan 2646 T-1：链挂载完成后在请求线程 detach scope（恢复请求线程 trace
+            // 状态，span 保持 open）；whenComplete 回调只 recordError+close（仅 end
+            // span），不再跨线程操作 ThreadLocal/OTel Context——不改变 2598 的
+            // log→build→responseBuilder→binder.close 顺序约束；recordError 标注异常/错误码路径
             Map<String, Object> spanAttrs = new java.util.HashMap<>();
             spanAttrs.put("operationName", String.valueOf(request.getOperationName()));
             // tenantId 取当前请求上下文（IContext 视图；IGraphQLExecutionContext 不直接暴露 tenantId）
@@ -130,7 +132,7 @@ public abstract class GraphQLWebService {
             io.nop.api.core.trace.TraceFacade traceFacade = TraceFacadeProvider.instance();
             String logTraceId = traceFacade.currentTraceId();
             String logSpanId = traceFacade.currentSpanId();
-            return engine.executeGraphQLAsync(context).thenApply(res -> {
+            CompletionStage<T> future = engine.executeGraphQLAsync(context).thenApply(res -> {
                 LOG.info("nop.graphql.end-graphql-request:usedTime={},query={},errorCode={},msg={},traceId={},spanId={}",
                         CoreMetrics.currentTimeMillis() - beginTime, request.getQuery(), res.getErrorCode(),
                         res.getMsg(), logTraceId, logSpanId);
@@ -149,6 +151,12 @@ public abstract class GraphQLWebService {
                 }
                 binder.close();
             });
+            // plan 2646 T-1：请求线程同步段结束即解除 span 与 binder 传播 scope 的线程绑定
+            //（span 保持 open，完成回调中仅 end）；binder context 关闭语义仍在 whenComplete
+            if (spanHolder[0] != null)
+                spanHolder[0].detach();
+            binder.detachTraceScope();
+            return future;
         } catch (Exception e) {
             // plan 2598：同步异常路径顺序统一为 log*Result → build*Response → responseBuilder.apply
             // → finally binder.close()，确保 nop-server-seq 写回发生在响应序列化之前

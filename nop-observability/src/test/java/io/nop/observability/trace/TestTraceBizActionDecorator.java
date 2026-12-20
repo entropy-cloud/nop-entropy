@@ -3,6 +3,7 @@
  */
 package io.nop.observability.trace;
 
+import io.nop.api.core.trace.NoopTraceFacade;
 import io.nop.api.core.trace.TraceFacadeProvider;
 import io.nop.core.context.action.IServiceAction;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
@@ -173,6 +174,36 @@ public class TestTraceBizActionDecorator {
 
         assertEquals(1, exporter.spans.size());
         assertTrue(exporter.spans.get(0).getEvents().stream().anyMatch(ev -> "exception".equals(ev.getName())));
+    }
+
+    /**
+     * plan 2646 T-1 红测试：异步在另一线程完成时，调用线程（请求线程）的 trace 状态必须
+     * 恢复到进入前状态——close 不得跨线程改写 ThreadLocal（Noop 门面 ThreadLocal 语义）。
+     */
+    @Test
+    public void testAsyncCompletionOnOtherThreadRestoresCallerTraceState() throws Exception {
+        TraceFacadeProvider.registerInstance(null); // no-op 门面（ThreadLocal 语义可断言）
+
+        java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            // 先 attach 后完成：用未完成 future 保证 whenComplete 回调跑在 worker 线程
+            java.util.concurrent.CompletableFuture<Object> upstream = new java.util.concurrent.CompletableFuture<>();
+            IServiceAction asyncAction = (req, sel, ctx) -> upstream;
+            IServiceAction decorated = new TraceBizActionDecorator("MyObject", "load").decorate(asyncAction);
+
+            assertNull(NoopTraceFacade.peekTraceId(), "precondition: caller thread clean");
+            Object ret = decorated.invoke(null, null, null);
+            worker.execute(() -> upstream.complete("async-ok"));
+            assertEquals("async-ok", ((CompletionStage<?>) ret).toCompletableFuture().get());
+            worker.shutdown();
+            assertTrue(worker.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS));
+
+            // 请求线程 trace 状态必须恢复到进入前状态
+            assertNull(NoopTraceFacade.peekTraceId(),
+                    "caller thread trace state must be restored after async completion");
+        } finally {
+            worker.shutdownNow();
+        }
     }
 
     /**
