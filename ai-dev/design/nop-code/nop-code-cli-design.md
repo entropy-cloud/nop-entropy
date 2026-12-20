@@ -58,7 +58,7 @@ flowchart LR
 #### 打包合并策略
 
 - `application.yaml`、`logback.xml` 是 jar 根资源，不参与 VFS 合并；shade 过滤器从依赖 artifact 中排除同名项，CLI 自身副本唯一。
-- `_vfs/**`：`_module` 是唯一允许重复的资源（零字节）；其他重复路径在 `nop.core.resource.check-duplicate-vfs-resource=true`（平台缺省）下会导致启动失败，而 shade 默认静默 first-wins。CLI 保留运行时重复检测，并增加打包测试：扫描 shaded jar，除 `_module` 外不得有重复 `_vfs` 条目。
+- `_vfs/**`：`_module` 是唯一允许重复的资源（零字节）；其他重复路径在 `nop.core.resource.check-duplicate-vfs-resource=true`（平台缺省）下会导致启动失败，而 shade 对未转换资源是静默 first-wins（重复路径只在 DEBUG 日志提示后丢弃），所以“扫描 shaded jar 查重复”在输出侧不可观测。CLI 保留运行时重复检测，并增加打包测试：对 shade 的输入集（模块输出 + runtime artifacts）做路径多重集扫描，非 `_module` 的 `_vfs` 路径必须全局唯一、所有 `_module` 必须零字节；对输出 jar 断言每路径单份，且非 `_module` 的 `_vfs` 路径集合等于输入的唯一集合。
 
 ### 3.2 进程模型与 Bootstrap
 
@@ -211,6 +211,8 @@ main(argv):
 **资源依赖命令的端到端测试**（`JunitAutoTestCase` + `@NopTestConfig(localDb=true, initDatabaseSchema=TRUE, enableActionAuth=FALSE)`；容器内真实服务，CLI 自带最小 XDSL 夹具）：先经 `index` 在夹具目录上建立索引（`rootPath` 落库），再执行 `resource-deps --index-id`，断言精确边（`child.xmeta → base.xmeta` 为 `LOADER_REF`、resolved、base 层；`_delta/L001/child.xmeta → child.xmeta` 为 `DELTA_OVERRIDE`、resolved、L001 层；`broken.xmeta` 的 self-edge 为 `LOADER_REF`、unresolved、load-failure 提取器）、行数 > 0、图指纹非空；同一索引重复执行行数不变；经 `ICodeIndexExporter` 的 `resourceDependencies` 集合读回同一批边。守卫路径：空目录、仅 Java 目录、全部加载失败的目录各用独立 indexId，先用 `index --project <该目录>` 建立索引根（CLI 唯一写 `rootPath` 的入口），再由测试夹具直接调用真实 `IResourceDependencyIndexService`、以 XDSL 夹具目录播种既有边与图指纹（不改 `rootPath`、不新增 CLI 入口），最后执行 `resource-deps --index-id`：断言退出 1、stderr 恰有一行数据损失警告 + 标准错误行、stdout 无成功载荷；`--force` 时退出 0、载荷照常且警告仍在。查询面不在 CLI 重测（`TestResourceGraphQueries` 已拥有其 rpc 形态）。
 
 **进程级冒烟**（verify 阶段，运行 shaded jar）：`--version`/`--help` 为 0；临时 `--db <file>` 上 `index` + `export` 一次（唯一覆盖 `main` 的测试层）。`resource-deps` 不加入冒烟：其写触发语义由容器级 E2E 覆盖，冒烟层只保留进程契约与一次索引/导出往返，不重复。
+
+**打包布局测试**（verify 阶段，运行 shaded jar 与 runtime classpath）：`ShadedJarLayoutIT` 对 shade 输入集（`ib classpath --scope runtime` 的 entries，不用 surefire test classpath）做路径多重集扫描，并对输出 jar 断言 `_vfs` 集合等于输入唯一集合、根 `application.yaml`/`logback.xml` 唯一且等于 CLI 副本、`META-INF/services/**` 为输入并集、无签名文件与重复 ZIP entry；输入或 jar 缺失即失败，不 skip。版本 manifest：shaded jar 的 `Implementation-Version` 是项目版本，`--version` 输出 `nop-code <version>`；无 manifest 的 classpath 运行仍输出 `dev`。
 
 **构建/测试命令**（仓库根目录；`mvnw` 为 wrapper）：
 
