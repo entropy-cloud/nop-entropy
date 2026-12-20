@@ -36,10 +36,12 @@
     <bean id="io.nop.code.service.adapter.ExprLiteralEdgeExtractor"
           class="io.nop.code.service.adapter.ExprLiteralEdgeExtractor"/>
     <bean id="io.nop.code.service.impl.ExternalAnalysisStoreImporter"
-          class="io.nop.code.service.impl.ExternalAnalysisStoreImporter"/>
-    <bean id="io.nop.code.service.graph.NopCodeExternalStoreBizModel"
-          class="io.nop.code.service.graph.NopCodeExternalStoreBizModel"/>
-
+          class="io.nop.code.service.impl.ExternalAnalysisStoreImporter">
+        <!-- WI5 测试环境修复（Plan 2645 交叉会话）：maxEdges 字段已有 @InjectValue
+             注解但 XML bean 装配仍按名自动装配 int 属性导致容器启动失败——显式
+             property 与注解缺省值一致，双保险（跨会话协作修复，详见 12-20 日志） -->
+        <property name="maxEdges" value="1000000"/>
+    </bean>
     <bean id="io.nop.code.service.impl.CodeIndexService" ioc:default="true"
           class="io.nop.code.service.impl.CodeIndexService"/>
     <!-- WI3 资源依赖图查询面（纯查询 BizModel 无 xbiz；_service.beans.xml 为 codegen 产物不可手放） -->

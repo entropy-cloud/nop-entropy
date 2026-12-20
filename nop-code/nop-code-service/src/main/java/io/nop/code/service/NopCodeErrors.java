@@ -13,6 +13,9 @@ public interface NopCodeErrors {
     String ARG_LIMIT = "limit";
     String ARG_EDGE_COUNT = "edgeCount";
     String ARG_MODULE_ID = "moduleId";
+    String ARG_FIELD = "field";
+    String ARG_REASON = "reason";
+    String ARG_FORMAT_VERSION = "formatVersion";
 
     ErrorCode ERR_NO_ANALYZER_FOR_FILE =
             define("nop.err.code.no-analyzer-for-file", "No analyzer registered for file: {filePath}", ARG_FILE_PATH);
@@ -81,7 +84,8 @@ public interface NopCodeErrors {
 
     ErrorCode ERR_CODE_IMPORT_FORMAT =
             define("nop.err.code.import-format",
-                    "External analysis store import requires edges[] array: path={path}", ARG_FILE_PATH);
+                    "External analysis store import failed: filePath={filePath}, field={field}, reason={reason}",
+                    ARG_FILE_PATH, ARG_FIELD, ARG_REASON);
 
     ErrorCode ERR_CODE_MODULE_REQUIRED =
             define("nop.err.code.module-required",
@@ -91,4 +95,7 @@ public interface NopCodeErrors {
     ErrorCode ERR_CODE_INDEX_AMBIGUOUS = define(
             "nop.err.code.index-ambiguous",
             "indexId is required when zero or multiple dependency indexes exist");
+    ErrorCode ERR_CODE_FINDING_ENVELOPE_MISSING = define(
+            "nop.err.code.finding-envelope-missing",
+            "finding envelope field missing (captureWindow/dataSource)");
 }

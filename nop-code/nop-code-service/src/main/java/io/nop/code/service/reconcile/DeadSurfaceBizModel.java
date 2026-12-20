@@ -12,6 +12,7 @@ import io.nop.api.core.annotations.core.Optional;
 import io.nop.api.core.annotations.directive.Auth;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.devtools.gateway.store.DevToolsVfsStore;
+import io.nop.code.service.NopCodeErrors;
 import io.nop.devtools.recorder.NopRecorderErrors;
 import io.nop.devtools.recorder.ledger.TouchLedgerBlobWriter;
 
@@ -83,7 +84,48 @@ public class DeadSurfaceBizModel {
             @Name("ledgerId") @Description("触达账本 blob id") String ledgerId,
             @Name("sessionId") @Optional @Description("按来源录制会话过滤触达") String sessionId,
             @Name("indexId") @Optional @Description("静态依赖索引 id") String indexId) {
+        return reconcileBody(ledgerId, sessionId, indexId);
+    }
 
+    /**
+     * 结构化 finding 导出（observability-analysis-fusion WI6，Plan 2645）：三态 +
+     * unresolved join 清单 + 诚实信封（captureWindow/dataSource/join 失配率）封装为
+     * 可被 KMS 侧 analysis-finding 导入的结构化对象（本仓只产对象/序列化形态，
+     * KMS 导入协议归 kms 仓 roadmap M3）。
+     *
+     * <p>findingId 确定性可复算：{@code dead-surface-<ledgerId>[#indexId]}；
+     * 信封字段（captureWindow/dataSource）缺失显式抛错——不产无信封 finding。</p>
+     */
+    @BizQuery
+    @Auth(roles = "admin")
+    @Description("导出结构化 analysis finding（三态 + unresolved + 诚实信封）")
+    public Map<String, Object> exportFinding(
+            @Name("ledgerId") @Description("触达账本 blob id") String ledgerId,
+            @Name("sessionId") @Optional @Description("按来源录制会话过滤触达") String sessionId,
+            @Name("indexId") @Optional @Description("静态依赖索引 id") String indexId) {
+        Map<String, Object> ret = reconcileBody(ledgerId, sessionId, indexId);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> envelope = (Map<String, Object>) ret.get("envelope");
+        for (String key : new String[]{"captureWindowStartMs", "captureWindowEndMs", "dataSource"}) {
+            if (envelope.get(key) == null)
+                throw new NopException(NopCodeErrors.ERR_CODE_FINDING_ENVELOPE_MISSING)
+                        .param("field", key).param("ledgerId", ledgerId);
+        }
+        String findingId = indexId == null || indexId.isEmpty()
+                ? "dead-surface-" + ledgerId
+                : "dead-surface-" + ledgerId + "#" + indexId;
+        Map<String, Object> finding = new LinkedHashMap<>();
+        finding.put("findingId", findingId);
+        finding.put("type", "dead-surface-reconcile");
+        finding.put("createdAt", System.currentTimeMillis());
+        finding.put("producer", "nop-entropy/dead-surface");
+        finding.put("envelope", envelope);
+        finding.put("payload", ret);
+        return finding;
+    }
+
+    private Map<String, Object> reconcileBody(String ledgerId, String sessionId, String indexId) {
         Map<String, Object> blob = readBlob(ledgerId);
         DeadSurfaceStaticInventory inventory = DeadSurfaceStaticInventory.export(
                 requireDaoProvider(), indexId);
