@@ -1,7 +1,12 @@
 # 深度审查：最近一个月提交（Java 非测试 + docs-for-ai）
 
 - **日期**：2026-12-20
-- **Status**: open（发现未修复；修复建议见 §6，建议按优先级建 plan 跟踪）
+- **Status**: remediation-in-progress（P0 全部修复 + P1 大部修复，见下方 Remediation；P2 与剩余项待 successor）
+- **Remediation (2026-12-20/21)**：
+  - P0 全部 9 项修复完成：plan 2646（completed，独立 closure audit PASS）——B-1、T-1、T-2、T-3a/b、T-4a-d。
+  - P1 修复完成：plan 2648（T-5 全部 9 项）、2649（T-6 全部 15 项）、2650（T-8 全部 7 项 + actuator 白名单）、2651（T-7 全部 4 项修复；nop-ib SurefireBridge/delegateToMaven 两条经 Step 0 live 复现裁误报——修复已在 fa2a6dcd11 等先前提交落地）。四份 plan 均经独立 draft review 与独立 closure audit PASS。
+  - 误报更正：审查 findings 中 nop-ib-part1 F-02/F-03（SurefireBridge CWD、delegateToMaven pending）经 live 复现裁定为误报（代码已在先前提交修复/签名本就参数化）；nop-stream-core-part3 F-01 SpanSummaryBuffer 包装前缀在 1.58/1.63 实测不可复现，已做防御性加固。
+  - 剩余：P2 批量项（169 Minor）与 docs-for-ai SSOT 清理（T-9）仍 open，待 successor plans。
 - **审查区间**：`5af098bf7644d5c37604750950083556cd905dc9..HEAD`（2026-11-20 → 2026-12-20），全仓 513 个提交，其中触及审查范围 280 个
 - **范围过滤**（用户指定）：仅 `*.java`（排除 `src/test`、`*Test.java`/`*Tests.java`/`*TestCase.java`）与 `docs-for-ai/**`：净差异 808 文件，+70,074 / −10,150 行
 - **产物**：diff HTML 导出 `_tmp/review-2026-12-20/html/`（index + 280 逐提交页 + 82 模块净差异页 + raw patch）；分项报告见本目录 `findings/`（23 份，284 条原始 findings）
