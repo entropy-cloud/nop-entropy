@@ -330,6 +330,8 @@ prop:
       deltaLayer: Delta层
       edgeType: 边类型
       edgeType_label: 边类型
+      extData: 扩展数据
+      extDataComponent: null
       extractorId: 提取器标识
       fromPath: 源资源路径
       heuristic: 是否启发式

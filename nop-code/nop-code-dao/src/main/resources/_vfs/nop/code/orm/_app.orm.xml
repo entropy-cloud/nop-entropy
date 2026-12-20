@@ -44,6 +44,7 @@
             <option code="FLUX_PAGE" label="Flux页面" value="107"/>
             <option code="XLIB_TAG" label="标签库标签" value="108"/>
             <option code="BIZ_METHOD" label="业务方法" value="109"/>
+            <option code="EXTERNAL_NODE" label="外部节点" value="110"/>
         </dict>
         <dict label="访问修饰符" name="code/access_modifier" valueType="string">
             <description>符号的访问级别</description>
@@ -110,6 +111,7 @@
             <option code="GO" label="Go" value="50"/>
             <option code="RUST" label="Rust" value="60"/>
             <option code="CSHARP" label="C#" value="70"/>
+            <option code="COBOL" label="COBOL" value="80"/>
         </dict>
         <dict label="调用类型" name="code/call_type" valueType="string">
             <description>方法调用类型。CONSTRUCTOR 为构造函数调用，其余值为被调用方法的返回类型描述（如 void、String 等），属自由文本</description>
@@ -132,6 +134,8 @@
             <option code="LOADER_REF" label="加载依赖" value="70"/>
             <option code="MODULE_DEPENDS" label="模块依赖" value="80"/>
             <option code="FLOW" label="过程流" value="90"/>
+            <option code="COBOL_PERFORM" label="COBOL执行" value="100"/>
+            <option code="COBOL_CALL" label="COBOL调用" value="110"/>
         </dict>
         <dict label="语义关系类型" name="code/semantic_relation_type" valueType="string">
             <description>符号间语义关系类型</description>
@@ -915,6 +919,8 @@
                         stdSqlType="TIMESTAMP"/>
                 <column code="UPDATE_TIME" displayName="更新时间" name="updateTime" propId="14" stdDataType="timestamp"
                         stdSqlType="TIMESTAMP"/>
+                <column code="EXT_DATA" displayName="扩展数据" domain="jsonContent" name="extData" precision="4096"
+                        propId="15" stdDataType="string" stdDomain="json" stdSqlType="VARCHAR" ui:control="textarea"/>
             </columns>
             <comment>资源级静态依赖边：VFS 模型加载期依赖集聚合（from 资源引用 to 资源）。toPath 为 fromPath 自身时表示加载失败的未解析边</comment>
             <indexes>

@@ -2,17 +2,24 @@ package io.nop.code.service.graph;
 
 import io.nop.api.core.beans.FilterBeans;
 import io.nop.api.core.beans.query.QueryBean;
+import io.nop.code.core.util.DigestHelper;
+import io.nop.code.dao.entity.NopCodeIndex;
 import io.nop.code.dao.entity.NopResourceDependency;
 import io.nop.dao.api.IDaoProvider;
 import io.nop.dao.api.IEntityDao;
-import io.nop.code.core.util.DigestHelper;
 import io.nop.graph.api.Edge;
 import io.nop.graph.impl.InMemoryGraph;
+import io.nop.orm.IOrmTemplate;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Set;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * 资源依赖图构建器（WI8/plan 2617 Phase 2，设计 §4.4）：
@@ -31,6 +38,16 @@ public class ResourceGraphBuilder {
 
     public static final String IMPLICIT_FRAGMENT_EDGE_TYPE = "__fragment_file__";
 
+    /**
+     * 指纹行序（WI10/plan 2619，WI16/plan 2641 收敛为唯一实现）：四键内容排序，
+     * 不依赖 DB 返回顺序。
+     */
+    private static final Comparator<NopResourceDependency> FINGERPRINT_ORDER =
+            Comparator.comparing(NopResourceDependency::getFromPath)
+                    .thenComparing(NopResourceDependency::getToPath)
+                    .thenComparing(NopResourceDependency::getEdgeType)
+                    .thenComparing(NopResourceDependency::getDeltaLayer);
+
     private final IDaoProvider daoProvider;
 
     public ResourceGraphBuilder(IDaoProvider daoProvider) {
@@ -42,7 +59,7 @@ public class ResourceGraphBuilder {
     }
 
     /**
-     * 构建图并产出指纹（WI10/plan 2619）：指纹 = DAO 行按
+     * 构建图并产出指纹（WI10/plan 2619）：指纹 = resolved 行按
      * (fromPath,toPath,edgeType,deltaLayer) 四键排序后 sha256（内容决定论，
      * 不依赖 DB 返回顺序）；extractors = extractorId:version 去重排序聚合。
      * 注意：指纹基于 resolved 行（与图的 resolved=false 过滤语义一致），但
@@ -54,29 +71,7 @@ public class ResourceGraphBuilder {
         query.addFilter(FilterBeans.eq("indexId", indexId));
         List<NopResourceDependency> rows = dao.findAllByQuery(query);
 
-        // 指纹：resolved 行内容排序哈希
-        List<NopResourceDependency> resolvedRows = new java.util.ArrayList<>();
-        StringBuilder fp = new StringBuilder();
-        Set<String> extractors = new java.util.TreeSet<>();
-        for (NopResourceDependency row : rows) {
-            if (!Boolean.TRUE.equals(row.getResolved()))
-                continue;
-            resolvedRows.add(row);
-            extractors.add(row.getExtractorId() + ":" + row.getVersion());
-        }
-        resolvedRows.sort(java.util.Comparator.comparing(NopResourceDependency::getFromPath)
-                .thenComparing(NopResourceDependency::getToPath)
-                .thenComparing(NopResourceDependency::getEdgeType)
-                .thenComparing(NopResourceDependency::getDeltaLayer));
-        for (NopResourceDependency row : resolvedRows) {
-            fp.append(row.getFromPath()).append('\n')
-              .append(row.getToPath()).append('\n')
-              .append(row.getEdgeType()).append('\n')
-              .append(row.getDeltaLayer()).append('\n');
-        }
-        String fingerprint = resolvedRows.isEmpty() ? null
-                : DigestHelper.sha256Hex(fp.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 64);
-        String extractorsAgg = String.join(",", extractors);
+        Fingerprint fingerprint = computeFingerprint(rows);
 
         InMemoryGraph graph = new InMemoryGraph();
         for (NopResourceDependency row : rows) {
@@ -105,7 +100,69 @@ public class ResourceGraphBuilder {
                 graph.addEdge(implicit);
             }
         }
-        return new GraphWithFingerprint(graph, fingerprint, extractorsAgg);
+        return new GraphWithFingerprint(graph, fingerprint.fingerprint, fingerprint.extractors);
+    }
+
+    /**
+     * 图指纹唯一实现（WI16/plan 2641）：供资源依赖索引服务与外部 store 导入器共用。
+     * 只统计 resolved 行；空图 fingerprint=null、extractors=""。
+     */
+    public static Fingerprint computeFingerprint(Collection<NopResourceDependency> rows) {
+        List<NopResourceDependency> resolvedRows = new ArrayList<>();
+        Set<String> extractors = new TreeSet<>();
+        for (NopResourceDependency row : rows) {
+            if (!Boolean.TRUE.equals(row.getResolved()))
+                continue;
+            resolvedRows.add(row);
+            extractors.add(row.getExtractorId() + ":" + row.getVersion());
+        }
+        resolvedRows.sort(FINGERPRINT_ORDER);
+
+        StringBuilder fp = new StringBuilder();
+        for (NopResourceDependency row : resolvedRows) {
+            fp.append(row.getFromPath()).append('\n')
+                    .append(row.getToPath()).append('\n')
+                    .append(row.getEdgeType()).append('\n')
+                    .append(row.getDeltaLayer()).append('\n');
+        }
+        String fingerprint = resolvedRows.isEmpty() ? null
+                : DigestHelper.sha256Hex(fp.toString().getBytes(StandardCharsets.UTF_8)).substring(0, 64);
+        return new Fingerprint(fingerprint, String.join(",", extractors));
+    }
+
+    /**
+     * 图指纹回写唯一入口（WI16/plan 2641）：按 index 全量行重算并写
+     * NopCodeIndex.graphFingerprint/graphExtractors。调用方负责事务/会话边界。
+     */
+    public static Fingerprint refreshIndexFingerprint(IDaoProvider daoProvider, IOrmTemplate ormTemplate,
+                                                     String indexId) {
+        IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
+        QueryBean query = new QueryBean();
+        query.addFilter(FilterBeans.eq("indexId", indexId));
+        Fingerprint fingerprint = computeFingerprint(dao.findAllByQuery(query));
+
+        ormTemplate.runInSession(session -> {
+            IEntityDao<NopCodeIndex> indexDao = daoProvider.daoFor(NopCodeIndex.class);
+            NopCodeIndex index = indexDao.getEntityById(indexId);
+            if (index == null)
+                return null;
+            // MANAGED 状态实体直接改字段，靠 session flush 落库（saveEntity 对 MANAGED 实体抛错）
+            index.setGraphFingerprint(fingerprint.fingerprint);
+            index.setGraphExtractors(fingerprint.extractors);
+            session.flush();
+            return null;
+        });
+        return fingerprint;
+    }
+
+    public static final class Fingerprint {
+        public final String fingerprint;
+        public final String extractors;
+
+        public Fingerprint(String fingerprint, String extractors) {
+            this.fingerprint = fingerprint;
+            this.extractors = extractors;
+        }
     }
 
     public static final class GraphWithFingerprint {

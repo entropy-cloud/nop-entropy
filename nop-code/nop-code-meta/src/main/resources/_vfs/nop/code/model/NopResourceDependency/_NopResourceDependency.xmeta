@@ -79,9 +79,17 @@
               updatable="true">
             <schema type="java.sql.Timestamp"/>
         </prop>
+        <prop name="extData" displayName="扩展数据" propId="15" queryable="true" sortable="true" insertable="true"
+              updatable="true" graphql:jsonComponentProp="extDataComponent" ui:control="textarea">
+            <schema stdDomain="json" domain="jsonContent" type="java.lang.String" precision="4096"/>
+        </prop>
         <prop name="index" tagSet="pub" ext:kind="to-one" internal="true" queryable="true" ext:joinLeftProp="indexId"
               ext:joinRightProp="id" insertable="false" updatable="false" mandatory="true" lazy="true">
             <schema bizObjName="NopCodeIndex"/>
+        </prop>
+        <prop name="extDataComponent" tagSet="json,pub,edit" ext:kind="component" internal="true" insertable="true"
+              updatable="true" lazy="true">
+            <schema type="io.nop.orm.component.JsonOrmComponent"/>
         </prop>
     </props>
 </meta>

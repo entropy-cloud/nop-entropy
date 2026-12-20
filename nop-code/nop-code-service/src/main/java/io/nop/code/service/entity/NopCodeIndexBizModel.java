@@ -1,15 +1,5 @@
 package io.nop.code.service.entity;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
-import jakarta.inject.Inject;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import io.nop.api.core.annotations.biz.BizModel;
 import io.nop.api.core.annotations.biz.BizMutation;
 import io.nop.api.core.annotations.biz.BizQuery;
@@ -21,12 +11,25 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.biz.crud.CrudBizModel;
 import io.nop.code.biz.INopCodeIndexBiz;
 import io.nop.code.core.model.CodeFileAnalysisResult;
+import io.nop.code.dao.dto.ExternalStoreImportResult;
 import io.nop.code.dao.entity.NopCodeIndex;
 import io.nop.code.flow.ChangeAnalysisResult;
 import io.nop.code.flow.ExecutionFlow;
 import io.nop.code.service.api.ICodeIndexService;
+import io.nop.code.service.impl.ExternalAnalysisStoreImporter;
 import io.nop.code.api.dto.*;
 import io.nop.code.service.api.dto.FileAnalysisDTO;
+import io.nop.core.context.IServiceContext;
+
+import jakarta.inject.Inject;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import static io.nop.code.service.NopCodeErrors.*;
 @BizModel("NopCodeIndex")
@@ -40,6 +43,9 @@ public class NopCodeIndexBizModel extends CrudBizModel<NopCodeIndex> implements 
 
     @Inject
     protected ICodeIndexService codeIndexService;
+
+    @Inject
+    protected ExternalAnalysisStoreImporter externalAnalysisStoreImporter;
 
     private final Map<String, IncrementalStatus> incrementalStatusMap = Collections.synchronizedMap(
             new LinkedHashMap<String, IncrementalStatus>(16, 0.75f, true) {
@@ -110,6 +116,15 @@ public class NopCodeIndexBizModel extends CrudBizModel<NopCodeIndex> implements 
             incrementalStatusMap.put(indexId, status);
             throw e;
         }
+    }
+
+    @BizMutation
+    @Auth(roles = "admin")
+    public ExternalStoreImportResult importExternalStore(
+            @Name("indexId") String indexId,
+            @Name("jsonPath") String jsonPath,
+            IServiceContext context) {
+        return externalAnalysisStoreImporter.importStore(indexId, jsonPath);
     }
 
     @BizQuery

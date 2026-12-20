@@ -113,3 +113,7 @@ options:
     value: 109
     description: 
   
+  - label: 外部节点
+    value: 110
+    description: 
+  

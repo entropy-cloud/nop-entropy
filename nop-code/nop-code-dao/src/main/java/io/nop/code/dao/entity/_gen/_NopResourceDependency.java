@@ -77,18 +77,25 @@ public class _NopResourceDependency extends DynamicOrmEntity{
     public static final String PROP_NAME_updateTime = "updateTime";
     public static final int PROP_ID_updateTime = 14;
     
+    /* 扩展数据: EXT_DATA VARCHAR */
+    public static final String PROP_NAME_extData = "extData";
+    public static final int PROP_ID_extData = 15;
+    
 
-    private static int _PROP_ID_BOUND = 15;
+    private static int _PROP_ID_BOUND = 16;
 
     
     /* relation:  */
     public static final String PROP_NAME_index = "index";
     
+    /* component:  */
+    public static final String PROP_NAME_extDataComponent = "extDataComponent";
+    
 
     protected static final List<String> PK_PROP_NAMES = Arrays.asList(PROP_NAME_id);
     protected static final int[] PK_PROP_IDS = new int[]{PROP_ID_id};
 
-    private static final String[] PROP_ID_TO_NAME = new String[15];
+    private static final String[] PROP_ID_TO_NAME = new String[16];
     private static final Map<String,Integer> PROP_NAME_TO_ID = new HashMap<>();
     static{
       
@@ -134,6 +141,9 @@ public class _NopResourceDependency extends DynamicOrmEntity{
           PROP_ID_TO_NAME[PROP_ID_updateTime] = PROP_NAME_updateTime;
           PROP_NAME_TO_ID.put(PROP_NAME_updateTime, PROP_ID_updateTime);
       
+          PROP_ID_TO_NAME[PROP_ID_extData] = PROP_NAME_extData;
+          PROP_NAME_TO_ID.put(PROP_NAME_extData, PROP_ID_extData);
+      
     }
 
     
@@ -178,6 +188,9 @@ public class _NopResourceDependency extends DynamicOrmEntity{
     
     /* 更新时间: UPDATE_TIME */
     private java.sql.Timestamp _updateTime;
+    
+    /* 扩展数据: EXT_DATA */
+    private java.lang.String _extData;
     
 
     public _NopResourceDependency(){
@@ -294,6 +307,9 @@ public class _NopResourceDependency extends DynamicOrmEntity{
         
             case PROP_ID_updateTime:
                return getUpdateTime();
+        
+            case PROP_ID_extData:
+               return getExtData();
         
            default:
               return super.orm_propValue(propId);
@@ -446,6 +462,16 @@ public class _NopResourceDependency extends DynamicOrmEntity{
                break;
             }
         
+            case PROP_ID_extData:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_extData));
+               }
+               setExtData(typedValue);
+               break;
+            }
+        
            default:
               super.orm_propValue(propId,value);
         }
@@ -549,6 +575,13 @@ public class _NopResourceDependency extends DynamicOrmEntity{
             case PROP_ID_updateTime:{
                onInitProp(propId);
                this._updateTime = (java.sql.Timestamp)value;
+               
+               break;
+            }
+        
+            case PROP_ID_extData:{
+               onInitProp(propId);
+               this._extData = (java.lang.String)value;
                
                break;
             }
@@ -826,6 +859,25 @@ public class _NopResourceDependency extends DynamicOrmEntity{
     }
     
     /**
+     * 扩展数据: EXT_DATA
+     */
+    public final java.lang.String getExtData(){
+         onPropGet(PROP_ID_extData);
+         return _extData;
+    }
+
+    /**
+     * 扩展数据: EXT_DATA
+     */
+    public final void setExtData(java.lang.String value){
+        if(onPropSet(PROP_ID_extData,value)){
+            this._extData = value;
+            internalClearRefs(PROP_ID_extData);
+            
+        }
+    }
+    
+    /**
      * 
      */
     public final io.nop.code.dao.entity.NopCodeIndex getIndex(){
@@ -848,5 +900,22 @@ public class _NopResourceDependency extends DynamicOrmEntity{
        
     }
        
+   private io.nop.orm.component.JsonOrmComponent _extDataComponent;
+
+   private static Map<String,Integer> COMPONENT_PROP_ID_MAP_extDataComponent = new HashMap<>();
+   static{
+      
+         COMPONENT_PROP_ID_MAP_extDataComponent.put(io.nop.orm.component.JsonOrmComponent.PROP_NAME__jsonText,PROP_ID_extData);
+      
+   }
+
+   public final io.nop.orm.component.JsonOrmComponent getExtDataComponent(){
+      if(_extDataComponent == null){
+          _extDataComponent = new io.nop.orm.component.JsonOrmComponent();
+          _extDataComponent.bindToEntity(this, COMPONENT_PROP_ID_MAP_extDataComponent);
+      }
+      return _extDataComponent;
+   }
+
 }
 // resume CPD analysis - CPD-ON

@@ -30,11 +30,11 @@ public class NopCodeModelSymbolStore {
         this.ormTemplate = ormTemplate;
     }
 
-    static String modelFileId(String indexId, String filePath) {
+    public static String modelFileId(String indexId, String filePath) {
         return DigestHelper.sha256Hex((indexId + ":" + filePath).getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 36);
     }
 
-    static String symbolId(String indexId, String filePath, String qualifiedName) {
+    public static String symbolId(String indexId, String filePath, String qualifiedName) {
         return DigestHelper.sha256Hex((indexId + ":" + filePath + ":" + qualifiedName).getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 36);
     }
 

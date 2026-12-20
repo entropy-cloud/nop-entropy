@@ -41,3 +41,11 @@ options:
     value: 90
     description: 
   
+  - label: COBOL执行
+    value: 100
+    description: 
+  
+  - label: COBOL调用
+    value: 110
+    description: 
+  

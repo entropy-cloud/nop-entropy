@@ -341,4 +341,6 @@ prop:
       version: null
       createTime: null
       updateTime: null
+      extData: null
       index: null
+      extDataComponent: null

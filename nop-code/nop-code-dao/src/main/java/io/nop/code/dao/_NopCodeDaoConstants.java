@@ -139,6 +139,11 @@ public interface _NopCodeDaoConstants {
     String SYMBOL_KIND_BIZ_METHOD = "109";
                     
     /**
+     * 符号类型: 外部节点 
+     */
+    String SYMBOL_KIND_EXTERNAL_NODE = "110";
+                    
+    /**
      * 访问修饰符: 公开 
      */
     String ACCESS_MODIFIER_PUBLIC = "10";
@@ -364,6 +369,11 @@ public interface _NopCodeDaoConstants {
     String LANGUAGE_CSHARP = "70";
                     
     /**
+     * 编程语言: COBOL 
+     */
+    String LANGUAGE_COBOL = "80";
+                    
+    /**
      * 调用类型: 构造函数调用 
      */
     String CALL_TYPE_CONSTRUCTOR = "10";
@@ -427,6 +437,16 @@ public interface _NopCodeDaoConstants {
      * 资源依赖边类型: 过程流 
      */
     String EDGE_TYPE_FLOW = "90";
+                    
+    /**
+     * 资源依赖边类型: COBOL执行 
+     */
+    String EDGE_TYPE_COBOL_PERFORM = "100";
+                    
+    /**
+     * 资源依赖边类型: COBOL调用 
+     */
+    String EDGE_TYPE_COBOL_CALL = "110";
                     
     /**
      * 语义关系类型: 语义相似 

@@ -31,7 +31,9 @@ public enum CodeSymbolKind {
     ORM_FIELD(106, "ORM字段"),
     FLUX_PAGE(107, "Flux页面"),
     XLIB_TAG(108, "标签库标签"),
-    BIZ_METHOD(109, "业务方法");
+    BIZ_METHOD(109, "业务方法"),
+    // WI16（plan 2641）：外部 analysis store 节点（合成 store 文件下的外部符号）
+    EXTERNAL_NODE(110, "外部节点");
 
     private final int value;
     private final String label;

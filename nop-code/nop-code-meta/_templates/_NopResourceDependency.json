@@ -14,5 +14,7 @@
   "version": 0,
   "createTime": "2000-01-01 14:00:00",
   "updateTime": "2000-01-01 14:00:00",
-  "index": null
+  "extData": "",
+  "index": null,
+  "extDataComponent": null
 }

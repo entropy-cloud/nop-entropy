@@ -221,6 +221,20 @@
         }
 
 
+        private String _extData;
+
+    
+        @PropMeta(propId=15)
+    
+        public String getExtData(){
+            return _extData;
+        }
+
+        public void setExtData(String value){
+            this._extData = value;
+        }
+
+
         private Map<String,Object> _index;
 
         public Map<String,Object> getIndex(){
