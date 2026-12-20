@@ -1,6 +1,6 @@
 # 2649 nop-code 查询面与分析器加固（P1 successor）
 
-> Plan Status: draft
+> Plan Status: active
 > Last Reviewed: 2026-12-20
 > Source: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md` §4 T-6 及 findings/nop-code-service.md / nop-code-dao-api-core.md
 > Related: `ai-dev/plans/2646-monthly-audit-p0-remediation.md`（P0，已完成）

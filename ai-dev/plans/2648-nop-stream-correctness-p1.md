@@ -1,6 +1,6 @@
 # 2648 nop-stream 正确性修复（P1 successor）
 
-> Plan Status: draft
+> Plan Status: active
 > Last Reviewed: 2026-12-20
 > Source: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md` §4 T-5 及 findings/nop-stream-core-part1.md / nop-stream-runtime.md / nop-stream-flow.md
 > Related: `ai-dev/plans/2646-monthly-audit-p0-remediation.md`（P0，已完成）

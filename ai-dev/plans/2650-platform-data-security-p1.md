@@ -1,6 +1,6 @@
 # 2650 平台数据与安全 P1（DLQ / 报表缓存 / nop-git 操作语义 / actuator 白名单）
 
-> Plan Status: draft
+> Plan Status: active
 > Last Reviewed: 2026-12-20
 > Source: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md` §4 T-8 及 findings/ai-small-platform.md（F-01）、format-misc.md（F-02）、nop-git.md（F-02~05）、nop-actuator.md（F-01/02）
 > Related: `ai-dev/plans/2646-monthly-audit-p0-remediation.md`（P0，已完成）

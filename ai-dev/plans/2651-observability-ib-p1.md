@@ -1,6 +1,6 @@
 # 2651 observability 健壮性与 nop-ib P1 残留
 
-> Plan Status: draft
+> Plan Status: active
 > Last Reviewed: 2026-12-20
 > Source: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md` §4 T-7 及 findings/kernel-observability.md（F-1~F-5）、nop-ib-part1.md（F-02 SurefireBridge / F-03 delegateToMaven）
 > Related: `ai-dev/plans/2646-monthly-audit-p0-remediation.md`（P0，已完成）
