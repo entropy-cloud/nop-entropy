@@ -101,7 +101,14 @@ public class JavaSourceSnippet {
         String source = readSourceCode(diagnostic);
 
         if (source == null) {
-            LOG.warn("nop.javac.diagnostic-source-unavailable:file={}", diagnostic.getSource());
+            // 源码缺失是**预期形态**而非异常：javac 的模块/选项级诊断（如
+            // "使用 incubating 模块: jdk.incubator.vector"、聚合 summary 注）
+            // 本就不绑定文件，structured 面（kind/file=null/message）已完整承载，
+            // 这里只是可选的 snippet 面不可用。WARN 会在每个此类模块的编译日志
+            // 里制造固定噪音（file=null 无上下文），降为 DEBUG 并带上 kind/code/msg。
+            LOG.debug("nop.javac.diagnostic-source-unavailable:file={} kind={} code={} msg={}",
+                    diagnostic.getSource(), diagnostic.getKind(), diagnostic.getCode(),
+                    diagnostic.getMessage(locale));
             return new JavaSourceSnippet(UNAVAILABLE, false, 0, 0, 0, "", "");
         }
 
