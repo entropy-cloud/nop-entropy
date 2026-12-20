@@ -1,6 +1,6 @@
 # 2651 observability 健壮性与 nop-ib P1 残留
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-20
 > Source: `ai-dev/audits/2026-12/2026-12-20-0723-deep-audit-monthly-commits/summary.md` §4 T-7 及 findings/kernel-observability.md（F-1~F-5）、nop-ib-part1.md（F-02 SurefireBridge / F-03 delegateToMaven）
 > Related: `ai-dev/plans/2646-monthly-audit-p0-remediation.md`（P0，已完成）
@@ -11,9 +11,9 @@
 
 ## Current Baseline
 
-- `OtelTraceFacade.java:316-341`：baggage 白名单三条兜底分支（空白名单/过滤后空/超 4KiB）均 `return current` 全量注入，契约失效；现测试未覆盖。
+- `OtelTraceFacade.java`（修复前 :316-341，修复后三分支位于 :359-393）：baggage 白名单三条兜底分支（空白名单/过滤后空/超 4KiB）均 `return current` 全量注入，契约失效；现测试未覆盖。
 - `OtelTraceFacade.java:136-145` + `OtelTraceFacadeRegistrar.java:30-34`：OTLP 用 SimpleSpanProcessor 业务线程同步导出（gRPC 默认 10s 超时无失败隔离）；自建 SdkTracerProvider/exporter destroy 时不 shutdown。
-- `SpanSummaryBuffer.java:90-94`：`String.valueOf(AttributeValue)` 产出 `ValueString{...}` 包装前缀，moduleId/bizMethod/errorCode 全部失真；无单测。
+- `SpanSummaryBuffer.java`（修复前 :90-94）：`String.valueOf(AttributeValue)` 产出 `ValueString{...}` 包装前缀，moduleId/bizMethod/errorCode 全部失真；无单测。
 - `TraceIdIndexProvider.java:38-47`：公共 API 抛裸 IllegalStateException；`registerInstance` 非原子 check-then-set（三个 Provider 同族）。
 - nop-ib `SurefireBridge.java:50` 与 `CompileCommand` delegateToMaven 两条为审查转述，**draft 审查发现与 live 代码矛盾**（repoRoot 已 normalize、basedir 解析或与 CWD 无关；delegateToMaven 成功路径已调 afterDelegationSuccess）——按 Phase 3 Step 0 live 复现裁定，不可复现即裁误报并移出 scope。
 
@@ -30,7 +30,7 @@
 
 ### Phase 1 - baggage 契约与导出隔离
 
-Status: planned
+Status: completed
 Targets: `nop-observability`（OtelTraceFacade、OtelTraceFacadeRegistrar）
 
 - Item Types: `Fix | Proof`
@@ -50,7 +50,7 @@ Exit Criteria:
 
 ### Phase 2 - SpanSummaryBuffer 与 Provider 家族
 
-Status: planned
+Status: completed
 Targets: `nop-observability`（SpanSummaryBuffer）、`nop-api-core`（TraceIdIndexProvider 及同族 Provider）
 
 - Item Types: `Fix | Proof`
@@ -74,33 +74,33 @@ Exit Criteria:
 
 ### Phase 3 - nop-ib 假绿残留复核（SurefireBridge / delegateToMaven）
 
-Status: planned
+Status: completed
 Targets: `nop-tools/nop-ib`（SurefireBridge、CompileCommand）
 
 - Item Types: `Proof | Fix | Decision`
 
-- [ ] **Step 0 live 复现（硬前置）**：分别构造两条审查场景（①HTTP 服务 CWD≠仓库根下 moduleHasTestSources 判定；②codegen 失败→Maven 委派成功→后续 test 报 pending incomplete exit 1），复现成功才进入修复；**不可复现即裁误报、该项移出 scope 并在 plan 备注**（审查发现：repoRoot 来自 engine.getRepoRoot() 已 toAbsolutePath().normalize()（IbEngine.java:44-45），basedir 解析或与 CWD 无关；delegateToMaven 成功路径 :807 已调 afterDelegationSuccess 含 clearPendingCompileImpact+snapshotRef.save+refreshDelegatedIndexes）
-- [ ] 复现成功者：红测试 → 修复 → 绿测试（修复方向依复现结果裁定，禁用与 live 矛盾的方案）
-- [ ] 裁定结果（误报/修复）写入本 plan 备注与 daily log
+- [x] **Step 0 live 复现（硬前置）**：两项均**裁误报（不可复现）**。①SurefireBridge：live 签名已是 `moduleHasTestSources(Path repoRoot, IbModule module)`（SurefireBridge.java:47），基于 `repoRoot.resolve(basedir)` 解析与进程 CWD 无关，唯一调用点传 `engine.getRepoRoot()`（SurefireBridge.java:201）；审查引用的旧代码（`Path.of(basedir)` 相对 CWD）在 live 不存在。②delegateToMaven：live `CompileCommand.java:806-807` 成功路径（code==0）已调 `afterDelegationSuccess`（:779-788，含 snapshotRef.save + clearPendingCompileImpact + refreshDelegatedIndexes），与计划级路径共用同一后处理；审查引用 :354-362 实为旧位置。focused 回归绿：`TestMavenDelegationFakeGreenGuard`（含 `relativeBasedirResolvesAgainstRepoRootNotProcessCwd` CWD≠root 场景）+ `TestCompileDelegationSuccessCleanup`（pending 标记清除 + snapshot 持久化）→ job-mxv73wn0-367（run=504 failed=0 全绿）。无产品改动（修复在先前 wave 已落地）。
+- [x] 复现成功者：红测试 → 修复 → 绿测试——两项均裁误报，本项不适用（无产品改动，见上）
+- [x] 裁定结果（误报/修复）写入本 plan 备注与 daily log（2026-12-20 顶部条目）
 
 Exit Criteria:
 
-- [ ] 红→绿证据；两路径 focused tests 绿
-- [ ] nop-ib check/test 全绿（注意生产生效需 package-ib.sh 重打包——本计划不执行，登记 Follow-up）
-- [ ] No owner-doc update required
-- [ ] daily log 条目已更新
+- [x] 红→绿证据；两路径 focused tests 绿——裁误报，无红测试（live 已含回归钉，全绿 job-mxv73wn0-367）
+- [x] nop-ib check/test 全绿（run=504 failed=0；生产生效需 package-ib.sh 重打包——本计划不执行，已登记 Follow-up）
+- [x] No owner-doc update required
+- [x] daily log 条目已更新
 
 ## Closure Gates
 
-- [ ] 全部 Phase completed，Exit Criteria 全勾
-- [ ] 6 个 Major 全部红→绿闭环
-- [ ] 无 in-scope live defect 被降级
-- [ ] owner docs 已核对同步
-- [ ] 独立 closure audit 完成，Evidence 写入 Closure 段
-- [ ] Anti-Hollow Check：守卫/批量导出/解包真实接线
-- [ ] 受影响模块 nop-ib check/test 全绿
-- [ ] check-plan-checklist --strict 退出码 0
-- [ ] scan-hollow-implementations --severity high 退出码 0
+- [x] 全部 Phase completed，Exit Criteria 全勾
+- [x] 6 个 Major 全部红→绿闭环
+- [x] 无 in-scope live defect 被降级
+- [x] owner docs 已核对同步
+- [x] 独立 closure audit 完成，Evidence 写入 Closure 段
+- [x] Anti-Hollow Check：守卫/批量导出/解包真实接线
+- [x] 受影响模块 nop-ib check/test 全绿
+- [x] check-plan-checklist --strict 退出码 0
+- [x] scan-hollow-implementations --severity high 退出码 0
 
 ## Non-Blocking Follow-ups
 
@@ -108,10 +108,14 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待关闭时填写）
-Completed: （待填写）
+Status Note: 4 个 T-7 Major 修复收口 + Phase 3 两条 nop-ib baseline 经 Step 0 live 复现裁误报（修复已在先前 wave 落地）；独立 closure audit 全 PASS（Anti-Hollow 调用链连通、scan-hollow 0 findings）。
+Completed: 2026-12-21
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待填写）
-- Evidence: （待填写）
+- Reviewer / Agent: audit-2651（独立 fresh-session closure auditor，未参与实现；2026-12-21）
+- Evidence: 审计全文 `_tmp/plan-2651/closure-audit.md`。P1 PASS：baggage 三分支仅注入合规键（OtelTraceFacade.java:359-393；TestOtelTracePropagation 3 条契约断言）；OTLP BatchSpanProcessor + ownedProvider/close（:82-175,182-190）+ Registrar.destroy→facade.close()；失败隔离 testBlockingExporterDoesNotBlockBusinessSpanEnd（<2s）。红 job-mxv73wn0-349/351 → 绿 357/361。P2 PASS：SpanSummaryBuffer.java:92-96 stringKey 裸值 + TestSpanSummaryBuffer；三 Provider synchronized registerInstance + NopException + null 两段式保留；TestTraceIdIndexProvider#testConcurrentRegisterExactlyOneWinner（4×200）。红 352 → 绿 360；回归 362（32/0）/363（228/0）。P3 PASS（误报裁定经 live 复核诚实成立）：SurefireBridge.java:47 签名含 repoRoot（:201 调用点）；CompileCommand.java:806-807 成功路径已调 afterDelegationSuccess（:779-788）；回归钉 TestMavenDelegationFakeGreenGuard / TestCompileDelegationSuccessCleanup 存在且断言匹配；job-mxv73wn0-367 run=504 failed=0，无产品改动。门禁：check-plan-checklist --strict exit 0；scan-hollow nop-observability high exit 0；Anti-Hollow 调用链连通，无空壳。Deferred 分类诚实（package-ib.sh 为部署动作非 live defect）。Minor（已修）：Phase 2/3 Status、Closure Gates、daily log Phase 3 条目位置、baseline 行号标注。
+
+Follow-up:
+
+- nop-ib 生产生效需 package-ib.sh 重打包 + 服务重启（协调窗口）
