@@ -71,6 +71,34 @@ nop:
 2. 不要把 `_dump/` 当成常规质量修复目标。
 3. 需要修复 `_dump` 中看到的问题时，回到源模型、Delta、保留层文件或模板，再让 debug 输出自动刷新。
 
+### `_dump` 清单（manifest.json）
+
+应用启动序列结束时，若 dump 根目录已存在实际产物，平台会在 `_dump/{appName}/manifest.json`（或 `nop.core.resource.store.dump-root-dir` 对应的根目录）生成机器可读清单，回答“`_dump` 里有哪些文件、每个文件对应的源 VFS 路径是什么、该路径归属哪一层”。清单只读取已有 dump，不触发任何 dump；它不新增调试门控：GraphQL schema 等由其它开关产生的 dump 同样会被列出。没有 dump 时不会创建目录或清单。
+
+字段：
+
+| 字段 | 说明 |
+|---|---|
+| `formatVersion` | 清单格式版本（当前 `1`）；加性字段不升版本 |
+| `entries[]` | dump 文件条目，按 `dumpPath` 升序 |
+| `entries[].dumpPath` | 相对 dump 根目录的路径（以 `/` 起始） |
+| `entries[].sourcePath` | 由 dump 路径逆映射得到的源 VFS 路径（dump 路径把 `:` 写作 `__`；只有前缀是已注册名字空间时才还原） |
+| `entries[].effectivePath` | 层归属解析时实际命中的资源路径；不可解析为 `null` |
+| `entries[].layer` | 差量层 id；非差量来源或不可解析为 `null` |
+| `entries[].layerKind` | `base` / `delta` / `tenant` / `namespace` / `unresolved` / `inconsistent` |
+| `skipped[]` | 被跳过的树节点及原因（`symbolic-link`、`not-regular-file`、`not-exists`、`unreadable`、`children-unreadable`） |
+
+`layerKind` 的解释：
+
+- `delta`：`effectivePath` 来自差量层，`layer` 是按查找优先级命中的第一个层 id。
+- `base`：命中基础层（或不存在差量层）。
+- `tenant`：租户层；它不是差量层，`layer` 恒为 `null`。
+- `namespace`：源路径带非 dump 名字空间（如 `classpath:`），自身就是有效路径。
+- `unresolved`：源路径在当前 VFS 中不存在（合成路径、已删除资源或逆映射歧义）；**不是** base。
+- `inconsistent`：有效路径上的层不在当前差量层快照中（层集合已变化或配置不一致）；`effectivePath` 保留为证据。
+
+清单是**观测时刻的索引**，不是实时状态：启动后懒加载产生的 dump 不会自动进入清单，需要最新结果时重新生成。清单不含时间戳，也不保证跨进程并发写时条目不丢失（最后写者胜）。`manifest.json` 本身不出现在条目中。完整契约以 AI 开发记录区的 `_dump` manifest owner design 为准，本页只保留使用面。
+
 ### 属性来源追踪
 
 `_dump` 输出的核心价值不仅是看"最终长什么样"，更重要的是**通过 XML 注释记录每个节点和属性的实际来源源码位置**。格式如下：
