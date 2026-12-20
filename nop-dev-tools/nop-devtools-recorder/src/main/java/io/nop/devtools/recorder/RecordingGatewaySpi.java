@@ -9,14 +9,17 @@ import io.nop.devtools.recorder.export.IRecordingBundleExporter;
 import io.nop.devtools.recorder.export.RecordingBundleAssembler;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED;
+import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_EXPORT_DIR_OUTSIDE_ROOT;
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_INVALID_STATE;
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_SESSION_NOT_FOUND;
+import static io.nop.devtools.recorder.NopRecorderConfigs.CFG_RECORDER_EXPORT_ROOT_DIR;
 
 /**
  * 网关录制 SPI 的默认实现（plan 2598 Phase 3/4）：把 {@code record.*} 控制面接到
@@ -31,6 +34,9 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
     // blob，与既有行为兼容）
     private io.nop.devtools.recorder.ledger.TouchLedgerStore touchLedgerStore;
     private io.nop.devtools.recorder.ledger.TouchLedgerBlobWriter touchLedgerBlobWriter;
+    // T-4c（plan 2646）：导出根目录覆盖（测试/嵌入装配用）；null 时走
+    // CFG_RECORDER_EXPORT_ROOT_DIR 配置（默认 target/recording-bundles）
+    private volatile File exportRootDir;
 
     public RecordingGatewaySpi(RecordingSessionManager sessionManager) {
         this(sessionManager, null, null);
@@ -134,11 +140,14 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
                     .param("format", format).param("reason", "no exporter configured");
 
         io.nop.devtools.recorder.export.RecordingBundleData bundleData = assembler.assemble(session, options);
+        // T-4c：bundleDir 归一化 + 导出根边界校验（fail-closed，拒绝逃逸）
         String bundleDirPath = options == null || options.get("bundleDir") == null
-                ? "target/recording-bundles/" + recordingSessionId
-                : String.valueOf(options.get("bundleDir"));
-        Map<String, Object> result = exporter.export(bundleData, new File(bundleDirPath), format);
+                ? null : String.valueOf(options.get("bundleDir"));
+        File bundleDir = resolveBundleDir(bundleDirPath, recordingSessionId);
+        Map<String, Object> result = exporter.export(bundleData, bundleDir, format);
         session.transitionTo(RecordingState.EXPORTED);
+        // T-4d：EXPORTED 终态从会话表移除（配额已在 stop→SEALED 时回收）
+        sessionManager.discard(recordingSessionId);
         return result;
     }
 
@@ -154,6 +163,9 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
     @Override
     public void abort(String recordingSessionId, String reason) {
         sessionManager.abort(recordingSessionId, reason);
+        // T-4d：abort 终态路径同步回收触达账本内存态（与 stop 路径对称）
+        if (touchLedgerStore != null)
+            touchLedgerStore.removeSession(recordingSessionId);
     }
 
     @Override
@@ -214,6 +226,43 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
     @Override
     public void onSessionEnded(String sessionId, String reason) {
         sessionManager.onGatewaySessionEnded(sessionId, reason);
+    }
+
+    /** T-4c：测试/嵌入装配可显式覆盖导出根目录。 */
+    public void setExportRootDir(File exportRootDir) {
+        this.exportRootDir = exportRootDir;
+    }
+
+    /**
+     * T-4c（plan 2646）：bundleDir 白名单——归一化（canonical，含 {@code ..} 与符号链接
+     * 解析）后必须位于配置的导出根目录之下，fail-closed 拒绝绝对路径逃逸/越界。
+     */
+    private File resolveBundleDir(String bundleDirPath, String recordingSessionId) {
+        File root;
+        try {
+            root = (exportRootDir != null ? exportRootDir
+                    : new File(CFG_RECORDER_EXPORT_ROOT_DIR.get())).getCanonicalFile();
+        } catch (IOException e) {
+            throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_DIR_OUTSIDE_ROOT)
+                    .param("exportRootDir", String.valueOf(exportRootDir))
+                    .param("reason", "export root cannot be canonicalized");
+        }
+        File requested = bundleDirPath == null
+                ? new File(root, recordingSessionId) : new File(bundleDirPath);
+        File requestedCanon;
+        try {
+            requestedCanon = requested.getCanonicalFile();
+        } catch (IOException e) {
+            throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_DIR_OUTSIDE_ROOT)
+                    .param("bundleDir", bundleDirPath)
+                    .param("reason", "bundleDir cannot be canonicalized");
+        }
+        if (!requestedCanon.equals(root)
+                && !requestedCanon.getPath().startsWith(root.getPath() + File.separator))
+            throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_DIR_OUTSIDE_ROOT)
+                    .param("bundleDir", bundleDirPath)
+                    .param("exportRootDir", root.getPath());
+        return requestedCanon;
     }
 
     /** 调试/测试用：列出所有会话状态。 */

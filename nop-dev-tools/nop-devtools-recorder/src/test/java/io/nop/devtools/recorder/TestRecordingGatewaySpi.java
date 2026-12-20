@@ -51,7 +51,9 @@ class TestRecordingGatewaySpi {
     void abortAndSessionEndedDelegate() {
         String id = spi.start("gw-1", "u1", Map.of());
         spi.abort(id, "user");
-        assertEquals(RecordingState.ABORTED, manager.require(id).state());
+        // T-4d：ABORTED 终态从会话表移除（fail-closed：后续 require 显式 not-found）
+        assertThrows(io.nop.api.core.exceptions.NopException.class, () -> manager.require(id));
+        assertEquals(0, manager.activeSessionCount());
     }
 
     // ==== FT4.2/FT4.3（plan 2606）：appendClientEntries 会话合并 ====

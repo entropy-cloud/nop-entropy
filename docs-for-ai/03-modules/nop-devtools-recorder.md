@@ -28,6 +28,7 @@
 - 控制面：`nop.devtools.gateway.enabled=true` 时 `DevToolsGatewayConfig` 初始化从 IoC 按类型发现 `IRecordingGatewaySpi`/`ICaptureMediaStoreSpi`（Phase 5 补缺接线）并挂接 `record.*` 六方法。
 - 装配环注意：`nopRecordingOrmCollector` 对 `nopTransactionTemplate` 使用 `ioc:lazy-property`（orm-defaults collect-beans 在 session factory 装配期收集拦截器，构造期 ref 会形成自等待环，与 `nopDefaultTransactionListener` 同款处理）。
 - 配置项见 `NopRecorderConfigs`（`nop.devtools.recorder.*`：内存预算、条目上限、会话数上限、drain/sealed 超时、http-raw body 捕获模式与截断上限等）。
+- 导出目录白名单（T-4c，plan 2646）：`record.export` 的 `bundleDir` 归一化后必须位于 `nop.devtools.recorder.export-root-dir`（默认 target 下的 recording-bundles 目录，相对进程 cwd）之下，`..`/绝对路径/符号链接逃逸一律 `nop.err.devtools.recorder.export-dir-outside-root` fail-closed 拒绝。会话配额（T-4d）：所有终态（SEALED/ABORTED/EXPORTED/EXPIRED）路径回收 `activeSessionCount` 并按需移除会话表条目；EXPORTED/ABORTED 立即回收，SEALED 由 reaper 按 `sealed-retention-ms` 回收。
 
 ## 端到端闭环测试（回归锚点）
 

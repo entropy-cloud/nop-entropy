@@ -120,6 +120,28 @@ class TestRecordingSessionManager {
         assertEquals("nop.err.devtools.recorder.session-not-found", error.getErrorCode());
     }
 
+    // ==== plan 2646 Phase 6 T-4d：会话配额与表回收 ====
+
+    /** T-4d：连续 start/stop 循环必须回收配额——修复前第 9 次 create 永久 TOO_MANY_SESSIONS。 */
+    @Test
+    void quotaRecoveredAfterRepeatedStartStopCycles() {
+        for (int i = 0; i < 10; i++) {
+            LiveRecordingSession session = manager.create("gw-ss-" + i, "u");
+            manager.stop(session.recordingSessionId());
+        }
+        assertEquals(0, manager.activeSessionCount(), "stop 后配额必须回到 0");
+    }
+
+    /** T-4d：所有终态（ABORTED）必须从会话表移除，内存有界。 */
+    @Test
+    void abortedSessionRemovedFromSessionTable() {
+        LiveRecordingSession session = manager.create("gw-ab", "u");
+        manager.abort(session.recordingSessionId(), "test");
+        assertFalse(manager.snapshot().containsKey(session.recordingSessionId()),
+                "ABORTED 会话必须从会话表移除");
+        assertEquals(0, manager.activeSessionCount());
+    }
+
     private static Map<String, Object> entry(String label) {
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("label", label);

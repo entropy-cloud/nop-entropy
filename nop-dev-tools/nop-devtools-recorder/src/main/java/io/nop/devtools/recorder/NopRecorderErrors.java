@@ -36,6 +36,10 @@ public interface NopRecorderErrors {
             "nop.err.devtools.recorder.export-format-unsupported",
             "不支持的 Bundle 导出形态");
 
+    ErrorCode ERR_DEVTOOLS_RECORDER_EXPORT_DIR_OUTSIDE_ROOT = define(
+            "nop.err.devtools.recorder.export-dir-outside-root",
+            "bundleDir escapes the configured export root directory (fail-closed)");
+
     ErrorCode ERR_DEVTOOLS_RECORDER_EXPORT_FRAME_BUDGET_EXCEEDED = define(
             "nop.err.devtools.recorder.export-frame-budget-exceeded",
             "Bundle 导出超出 WSS 帧预算（bundle-zip-base64 体积超限；分块通道需上游协议支持，禁止静默截断）");

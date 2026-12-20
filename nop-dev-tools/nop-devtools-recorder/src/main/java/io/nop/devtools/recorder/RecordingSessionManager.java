@@ -28,7 +28,10 @@ import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_T
  * 录制会话管理器（plan 2598 Phase 3）：多会话并发隔离、配额、drain、封存回收。
  *
  * <p>零开销短路：{@link #activeSessionCount()} 为 0 时所有采集点直接返回，不做任何分配
- * ——未开启录制时该字段恒为 0。
+ * ——未开启录制时该字段恒为 0。配额语义（plan 2646 T-4d）：计数 = 仍在录制中的会话
+ * （ACTIVE/DRAINING/GRACE）；所有进入终态（SEALED/ABORTED/EXPORTED/EXPIRED）的路径
+ * 必须递减配额并（除 SEALED 外）从 {@code sessions} 表移除——SEALED 保留在表中供
+ * export 读取，由 reaper 按保留期回收或 export→EXPORTED 时移除。
  */
 public class RecordingSessionManager {
     private final Map<String, LiveRecordingSession> sessions = new ConcurrentHashMap<>();
@@ -85,6 +88,8 @@ public class RecordingSessionManager {
             }
         }
         session.transitionTo(RecordingState.SEALED);
+        // T-4d：SEALED 已不在录制中，配额必须回收（会话保留在表中供 export/reaper）
+        activeSessionCount.updateAndGet(current -> current > 0 ? current - 1 : 0);
         return session;
     }
 
@@ -100,6 +105,7 @@ public class RecordingSessionManager {
             if (session.state() == RecordingState.ACTIVE || session.state() == RecordingState.DRAINING) {
                 session.transitionTo(RecordingState.ABORTED);
                 activeSessionCount.updateAndGet(current -> current > 0 ? current - 1 : 0);
+                sessions.remove(session.recordingSessionId(), session);
             }
         }
     }
@@ -123,6 +129,7 @@ public class RecordingSessionManager {
             if (graceMs <= 0) {
                 session.transitionTo(RecordingState.ABORTED);
                 activeSessionCount.updateAndGet(current -> current > 0 ? current - 1 : 0);
+                sessions.remove(session.recordingSessionId(), session);
                 continue;
             }
             session.transitionTo(RecordingState.GRACE);
@@ -131,6 +138,7 @@ public class RecordingSessionManager {
                 if (session.state() == RecordingState.GRACE) {
                     session.transitionTo(RecordingState.ABORTED);
                     activeSessionCount.updateAndGet(current -> current > 0 ? current - 1 : 0);
+                    sessions.remove(session.recordingSessionId(), session);
                     if (graceExpiryCallback != null) {
                         try {
                             graceExpiryCallback.accept(gatewaySessionId);
@@ -163,16 +171,34 @@ public class RecordingSessionManager {
         LiveRecordingSession session = require(recordingSessionId);
         session.transitionTo(RecordingState.ABORTED);
         activeSessionCount.updateAndGet(current -> current > 0 ? current - 1 : 0);
+        sessions.remove(session.recordingSessionId(), session);
     }
 
-    /** 回收过期封存会话（{@code sealed-retention-ms}），释放内存。 */
+    /** 导出完成（EXPORTED）或其它已终结会话的表移除；配额已在进入终态时回收。 */
+    public void discard(String recordingSessionId) {
+        LiveRecordingSession session = sessions.get(recordingSessionId);
+        if (session == null)
+            return;
+        RecordingState state = session.state();
+        if (state == RecordingState.ABORTED || state == RecordingState.EXPORTED
+                || state == RecordingState.EXPIRED || state == RecordingState.SEALED)
+            sessions.remove(recordingSessionId, session);
+    }
+
+    /** 回收过期封存会话（{@code sealed-retention-ms}）及全部残留终态会话，释放内存。 */
     public int reapExpired() {
         long retention = CFG_RECORDER_SEALED_RETENTION_MS.get();
         long now = System.currentTimeMillis();
         List<String> removed = new ArrayList<>();
         for (LiveRecordingSession session : sessions.values()) {
-            if (session.state() == RecordingState.SEALED && now - session.sealedAt() >= retention) {
-                session.transitionTo(RecordingState.EXPIRED);
+            RecordingState state = session.state();
+            boolean terminal = state == RecordingState.ABORTED || state == RecordingState.EXPORTED
+                    || state == RecordingState.EXPIRED;
+            boolean sealedAged = state == RecordingState.SEALED
+                    && now - session.sealedAt() >= retention;
+            if (terminal || sealedAged) {
+                if (sealedAged)
+                    session.transitionTo(RecordingState.EXPIRED);
                 removed.add(session.recordingSessionId());
             }
         }

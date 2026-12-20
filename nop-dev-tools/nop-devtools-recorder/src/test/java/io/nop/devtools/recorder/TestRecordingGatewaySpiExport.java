@@ -14,9 +14,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED;
+import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_EXPORT_DIR_OUTSIDE_ROOT;
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_INVALID_STATE;
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_SESSION_NOT_FOUND;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -54,6 +56,7 @@ public class TestRecordingGatewaySpiExport {
         RecordingSessionManager manager = new RecordingSessionManager();
         RecordingGatewaySpi spi = new RecordingGatewaySpi(manager,
                 new RecordingBundleExporter(provider), null);
+        spi.setExportRootDir(tempDir);
         LiveRecordingSession session = sealedSession(manager, "gw-1");
 
         File bundleDir = new File(tempDir, "gw-bundle");
@@ -67,9 +70,10 @@ public class TestRecordingGatewaySpiExport {
         // 导出后状态机进入 EXPORTED
         assertEquals(RecordingState.EXPORTED, session.state());
 
+        // T-4d：EXPORTED 会话已从表移除——再次 export 显式 session-not-found（fail-closed）
         NopException again = assertThrows(NopException.class,
                 () -> spi.export(session.recordingSessionId(), options));
-        assertEquals(ERR_DEVTOOLS_RECORDER_INVALID_STATE.getErrorCode(), again.getErrorCode());
+        assertEquals(ERR_DEVTOOLS_RECORDER_SESSION_NOT_FOUND.getErrorCode(), again.getErrorCode());
     }
 
     @Test
@@ -91,6 +95,7 @@ public class TestRecordingGatewaySpiExport {
         RecordingSessionManager manager = new RecordingSessionManager();
         RecordingGatewaySpi spi = new RecordingGatewaySpi(manager,
                 new RecordingBundleExporter(provider), null);
+        spi.setExportRootDir(tempDir);
         LiveRecordingSession session = sealedSession(manager, "gw-3");
         Map<String, Object> result = spi.export(session.recordingSessionId(),
                 Map.of("format", "bundle-zip-base64", "bundleDir", tempDir.getAbsolutePath()));
@@ -133,5 +138,72 @@ public class TestRecordingGatewaySpiExport {
                 () -> spi.export(session.recordingSessionId(),
                         Map.of("bundleDir", tempDir.getAbsolutePath())));
         assertEquals(ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED.getErrorCode(), e.getErrorCode());
+    }
+
+    // ==== plan 2646 Phase 6 T-4c：导出目录白名单 ====
+
+    /** T-4c：bundleDir 逃逸到导出根之外（绝对路径）必须 fail-closed 拒绝且不写任何文件。 */
+    @Test
+    public void testExportRejectsBundleDirOutsideExportRoot() throws Exception {
+        RecordingSessionManager manager = new RecordingSessionManager();
+        RecordingGatewaySpi spi = new RecordingGatewaySpi(manager,
+                new RecordingBundleExporter(provider), null);
+        LiveRecordingSession session = sealedSession(manager, "gw-t4c-a");
+        File outside = new File(tempDir, "outside-root");
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("bundleDir", outside.getAbsolutePath());
+        NopException e = assertThrows(NopException.class,
+                () -> spi.export(session.recordingSessionId(), options));
+        assertEquals(ERR_DEVTOOLS_RECORDER_EXPORT_DIR_OUTSIDE_ROOT.getErrorCode(), e.getErrorCode());
+        assertFalse(outside.exists(), "被拒绝的导出路径不得写出任何文件");
+    }
+
+    /** T-4c：`..` 穿越逃逸同样拒绝。 */
+    @Test
+    public void testExportRejectsTraversalEscape() throws Exception {
+        RecordingSessionManager manager = new RecordingSessionManager();
+        File root = new File(tempDir, "bundles-root");
+        RecordingGatewaySpi spi = new RecordingGatewaySpi(manager,
+                new RecordingBundleExporter(provider), null);
+        spi.setExportRootDir(root);
+        LiveRecordingSession session = sealedSession(manager, "gw-t4c-b");
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("bundleDir", new File(root, "sub/../../escape").getPath());
+        NopException e = assertThrows(NopException.class,
+                () -> spi.export(session.recordingSessionId(), options));
+        assertEquals(ERR_DEVTOOLS_RECORDER_EXPORT_DIR_OUTSIDE_ROOT.getErrorCode(), e.getErrorCode());
+        assertFalse(new File(tempDir, "escape").exists(), "穿越逃逸不得写出到根外的文件");
+    }
+
+    /** T-4c：根内的相对子目录导出仍正常工作。 */
+    @Test
+    public void testExportAllowsBundleDirInsideRoot() {
+        RecordingSessionManager manager = new RecordingSessionManager();
+        File root = new File(tempDir, "bundles-root-in");
+        RecordingGatewaySpi spi = new RecordingGatewaySpi(manager,
+                new RecordingBundleExporter(provider), null);
+        spi.setExportRootDir(root);
+        LiveRecordingSession session = sealedSession(manager, "gw-t4c-c");
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("bundleDir", new File(root, "sub/bundle").getPath());
+        Map<String, Object> result = spi.export(session.recordingSessionId(), options);
+        assertEquals("bundle-dir-ref", result.get("format"));
+        assertTrue(new File(root, "sub/bundle/manifest.json5").exists());
+    }
+
+    /** T-4d：export→EXPORTED 后会话从表移除、配额为 0。 */
+    @Test
+    public void testExportRemovesSessionFromTableAndQuota() {
+        RecordingSessionManager manager = new RecordingSessionManager();
+        RecordingGatewaySpi spi = new RecordingGatewaySpi(manager,
+                new RecordingBundleExporter(provider), null);
+        spi.setExportRootDir(tempDir);
+        LiveRecordingSession session = sealedSession(manager, "gw-t4d-a");
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("bundleDir", tempDir.getAbsolutePath());
+        spi.export(session.recordingSessionId(), options);
+        assertEquals(0, manager.activeSessionCount(), "EXPORTED 后配额必须回收");
+        assertFalse(manager.snapshot().containsKey(session.recordingSessionId()),
+                "EXPORTED 会话必须从会话表移除");
     }
 }

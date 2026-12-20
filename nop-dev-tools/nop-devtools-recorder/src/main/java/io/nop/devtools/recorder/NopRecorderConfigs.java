@@ -58,6 +58,10 @@ public interface NopRecorderConfigs {
     IConfigReference<Long> CFG_DETACH_GRACE_MS = varRef(s_loc,
             "nop.devtools.recorder.detach-grace-ms", Long.class, 15_000L);
 
+    @Description("bundle 导出允许写出的根目录（fail-closed：客户端 bundleDir 归一化后必须位于该根之下，拒绝 ../与符号链接逃逸；默认相对进程 cwd 的 target/recording-bundles）")
+    IConfigReference<String> CFG_RECORDER_EXPORT_ROOT_DIR = varRef(s_loc,
+            "nop.devtools.recorder.export-root-dir", String.class, "target/recording-bundles");
+
     @Description("单会话触达账本条目上限，超限拒绝新键并累计 droppedCount（observability WI3，plan 2636）")
     IConfigReference<Integer> CFG_TOUCH_LEDGER_MAX_ENTRIES = varRef(s_loc,
             "nop.devtools.recorder.touch-ledger.max-entries", Integer.class, 10_000);

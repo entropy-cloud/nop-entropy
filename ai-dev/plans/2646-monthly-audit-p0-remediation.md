@@ -155,22 +155,22 @@ Exit Criteria:
 
 ### Phase 6 - recorder 导出路径约束与会话回收（T-4c/T-4d）
 
-Status: planned
+Status: completed
 Targets: `nop-dev-tools/nop-devtools-recorder/.../RecordingGatewaySpi.java`、`RecordingSessionManager.java`
 
 - Item Types: `Fix | Proof`
 
-- [ ] T-4c 复现测试：export 传入仓库外 `bundleDir`——修复前写成功；修复后拒绝（路径白名单：仅允许配置的导出根目录之下，或显式配置项，fail-closed）
-- [ ] T-4c 修复：`bundleDir` 归一化 + 边界校验（拒绝 `..`/绝对路径逃逸/越出白名单根）
-- [ ] T-4d 复现测试：连续 start/stop（SEALED/EXPORTED）≥8 次——修复前第 8 次起永久 `TOO_MANY_SESSIONS`；修复后计数与会话表正确回收，abort 路径同样回收
-- [ ] T-4d 修复：所有终态路径递减 `activeSessionCount` 并从 `sessions` 移除；`TouchLedgerStore` abort 路径 `removeSession` 接线确认
+- [x] T-4c 复现测试：export 传入仓库外 `bundleDir`——修复前写成功；修复后拒绝（路径白名单：仅允许配置的导出根目录之下，或显式配置项，fail-closed）（`testExportRejectsBundleDirOutsideExportRoot`，红 job-mxv73wn0-78 exit 1：越界导出未抛错成功写出；绿 job-mxv73wn0-85 exit 0）
+- [x] T-4c 修复：`bundleDir` 归一化 + 边界校验（拒绝 `..`/绝对路径逃逸/越出白名单根）。导出根裁定：新增 `nop.devtools.recorder.export-root-dir`（默认 `target/recording-bundles` 相对进程 cwd，保持既有默认落点）；未配置时使用安全默认根而非拒绝导出——保持既有部署行为且 fail-closed 面不受影响；canonical 归一化同时覆盖 `..` 与符号链接逃逸；测试可用 `setExportRootDir` 覆盖
+- [x] T-4d 复现测试：连续 start/stop（SEALED/EXPORTED）≥8 次——修复前第 8 次起永久 `TOO_MANY_SESSIONS`；修复后计数与会话表正确回收，abort 路径同样回收（红 job-mxv73wn0-77 exit 1：第 9 次 create 抛 TOO_MANY_SESSIONS + ABORTED 会话残留表内；job-mxv73wn0-78：EXPORTED 后配额未回收；绿 job-mxv73wn0-81/85/86 exit 0）
+- [x] T-4d 修复：所有终态路径递减 `activeSessionCount` 并从 `sessions` 移除；`TouchLedgerStore` abort 路径 `removeSession` 接线确认（`RecordingGatewaySpi.abort` 现调用 `touchLedgerStore.removeSession`，与 stop 路径对称；reaper 扫描全部终态 SEALED 超期/ABORTED/EXPORTED/EXPIRED；EXPORTED 后 export 即 discard）
 
 Exit Criteria:
 
-- [ ] 两个复现测试修复前红、修复后绿；回收路径含 EXPORTED/ABORTED/EXPIRED 全分支测试
-- [ ] recorder check + focused tests（nop-ib）通过
-- [ ] No owner-doc update required（白名单若新增配置键，则登记到 owner doc 并在此勾选）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 两个复现测试修复前红、修复后绿；回收路径含 EXPORTED/ABORTED/EXPIRED 全分支测试（SEALED：stop 递减 + retention 到期 reap→EXPIRED 摘除；ABORTED：abort/onGatewaySessionEnded/detach-grace 到期均递减并摘除；EXPORTED：export 即 discard；EXPIRED：reapExpired 摘除）
+- [x] recorder check + focused tests（nop-ib）通过（`check --paths` job-mxv73wn0-88：recorder 135 tests 仅 8 个既有 TestRecordingFullChainE2E IoC 环境性失败（已核实与本 Phase 无关）；focused `test --class` job-mxv73wn0-81（SessionManager）/85（SpiExport）/86（GatewaySpi）全绿 exit 0）
+- [x] No owner-doc update required（白名单若新增配置键，则登记到 owner doc 并在此勾选）——新增配置键 `nop.devtools.recorder.export-root-dir` 已登记 `docs-for-ai/03-modules/nop-devtools-recorder.md`，doc-links check --strict exit 0
+- [x] `ai-dev/logs/` 条目已更新（2026-12-20 daily log 顶部追加）
 
 ## Closure Gates
 
