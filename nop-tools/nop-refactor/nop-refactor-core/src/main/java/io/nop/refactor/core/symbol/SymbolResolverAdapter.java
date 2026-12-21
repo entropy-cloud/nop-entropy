@@ -2,6 +2,7 @@ package io.nop.refactor.core.symbol;
 
 import io.nop.lint.core.node.SourceRange;
 
+import java.util.Locale;
 import java.util.List;
 import java.util.Objects;
 
@@ -22,6 +23,40 @@ import java.util.Objects;
  * the first implementation module (nop-refactor-java).</p>
  */
 public interface SymbolResolverAdapter {
+
+    /**
+     * The adapter's SPI language identity (plan 2658/WI-R2 adjudication 1):
+     * derived from the implementation class's simple name — the
+     * {@code SymbolResolverAdapter} suffix is stripped and the remainder
+     * decamelized ({@code JavaSymbolResolverAdapter} → {@code java},
+     * {@code OrmSymbolResolverAdapter} → {@code orm}), so an existing
+     * implementation gains its identity with zero code change. This id names
+     * the SPI provider namespace only — it is NOT a lint language id (the
+     * SPI {@code orm} id has no lint binding; the CLI maps SPI ids onto lint
+     * ids explicitly).
+     */
+    default String languageId() {
+        String simple = getClass().getSimpleName();
+        String base = simple.endsWith("SymbolResolverAdapter")
+                ? simple.substring(0, simple.length() - "SymbolResolverAdapter".length())
+                : simple;
+        if (base.isEmpty()) {
+            return simple.toLowerCase(Locale.ROOT);
+        }
+        StringBuilder id = new StringBuilder();
+        for (int i = 0; i < base.length(); i++) {
+            char c = base.charAt(i);
+            if (Character.isUpperCase(c)) {
+                if (i > 0) {
+                    id.append('-');
+                }
+                id.append(Character.toLowerCase(c));
+            } else {
+                id.append(c);
+            }
+        }
+        return id.toString();
+    }
 
     /**
      * Builds the declaration index over one module's source files (the

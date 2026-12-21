@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.entropy-cloud</groupId>
+        <artifactId>nop-refactor</artifactId>
+        <version>2.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>nop-refactor-orm</artifactId>
+
+    <description>
+        The second language adapter of the refactor operation framework
+        (roadmap WI-R2, plan 2658): an ORM SymbolResolverAdapter over the
+        nop-lint-core XmlSourceParser byte-offset facade — the prop-name
+        declaration index (orm.xml column name attributes per entity) and
+        the hand-maintained view.xml token face the rename CLI consumes.
+        Dependency direction is orm → core only, plus nop-lint-core (the
+        XML face authority); the adapter is a text/structure face and never
+        loads the ORM semantic model.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-refactor-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- the XML byte-offset face (XmlSourceParser / SourceRange): the
+             declaration index and attribute-value sub-location authority -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-lint-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

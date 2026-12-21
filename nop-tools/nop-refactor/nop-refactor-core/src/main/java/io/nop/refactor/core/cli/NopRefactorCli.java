@@ -195,27 +195,37 @@ public final class NopRefactorCli {
     }
 
     /**
-     * The rename subcommand's execution chain (WI-R1, adjudication 5): the
-     * face-level preparation sequence mirrors the GraphQL
-     * {@code NopRefactorBizModel.rename()} — resolver resolution (exactly one
-     * SPI provider), the java-only search domain behind the same caps, the
+     * The rename subcommand's execution chain (WI-R1, adjudication 5, evolved
+     * language-driven by plan 2658/WI-R2 adjudications 1/3): the face-level
+     * preparation sequence mirrors the GraphQL
+     * {@code NopRefactorBizModel.rename()} — resolver resolution (the
+     * id-filtered exactly-one rule over the SPI {@code --language} id,
+     * default {@code java}), the mapped-lint-language search domain behind
+     * the same caps, the
      * real-path dedup, the normalized locator, then the WI9 framework's
      * single path through {@link RenameOperation} — the same chain the
      * rename GraphQL actions run on, zero second engine logic.
      */
     static RefactorResult executeRename(RenameCliOptions options, LanguageRegistry registry,
                                         LintProfile profile) throws Exception {
-        SymbolResolverAdapter resolver = RenameCliSupport.resolveResolver();
+        String spiLanguageId = options.language();
+        String lintLanguageId = RenameCliSupport.lintLanguageIdFor(spiLanguageId);
+        if (lintLanguageId == null) {
+            throw new NopRefactorException("unknown --language '" + spiLanguageId
+                    + "' — the known ids are java, orm (fail-closed, never a guessed "
+                    + "language)\n" + RenameCliOptions.usage());
+        }
+        SymbolResolverAdapter resolver = RenameCliSupport.resolveResolver(spiLanguageId);
 
         List<NonApply> nonApplies = new ArrayList<>();
         TargetScanner.ScanResult scan = scanTargets(options.targets(), registry, nonApplies);
-        // the rename face's language filter is java-only (plan 12
-        // adjudication 1): TargetScanner has no per-language filter, so the
-        // CLI narrows the lintable set here — a non-java file is
-        // definitionally outside the rename's symbol domain
+        // the rename face's language filter rides the mapped lint id (plan
+        // 2658 adjudication 3): TargetScanner has no per-language filter, so
+        // the CLI narrows the lintable set here — a file outside the mapped
+        // lint language is definitionally outside the rename's symbol domain
         List<TargetScanner.LintableFile> moduleSet = new ArrayList<>();
         for (TargetScanner.LintableFile lintable : scan.lintable()) {
-            if ("java".equals(lintable.languageId())) {
+            if (lintLanguageId.equals(lintable.languageId())) {
                 moduleSet.add(lintable);
             }
         }
@@ -252,7 +262,8 @@ public final class NopRefactorCli {
 
         LintEngine engine = new LintEngine(registry, profile);
         RenameRequest request = new RenameRequest(target, options.newName(),
-                RenameScope.MODULE, files, resolver, registry.resolve("java"), engine);
+                RenameScope.MODULE, files, resolver, registry.resolve(lintLanguageId),
+                engine);
         return RefactorOperationRunner.INSTANCE.run(RenameOperation.INSTANCE, request,
                 options.mode() == RefactorOptions.Mode.PREVIEW);
     }

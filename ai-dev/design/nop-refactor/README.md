@@ -9,6 +9,7 @@
 |------|------|------|
 | [00-vision.md](./00-vision.md) | **Vision** | AI 一等用户原则、GraphQL-first 非 LSP、机器可核验反馈、自完备能力源、复杂度预算 + 性价比门、按 AI 使用价值收敛的能力范围（P0 codemod / P1 rename，结构变换类 out）、显式 non-goals、成功标准 |
 | [01-architecture-baseline.md](./01-architecture-baseline.md) | **Architecture Baseline** | 读/查/改三件套定位、模块拓扑、GraphQL 契约面、结果反馈载荷契约、复杂度预算与性价比门、复用与依赖边界 |
+| [02-wi-r2-orm-adapter-design-note.md](./02-wi-r2-orm-adapter-design-note.md) | **Design Note** | WI-R2 ORM 语言适配器（plan 2658）：SPI languageId 命名空间与 lint id 映射、XmlSourceParser 结构面声明索引、view token 过覆盖备案、与 WI-R3 迁移域的边界 |
 
 ## 阅读顺序
 

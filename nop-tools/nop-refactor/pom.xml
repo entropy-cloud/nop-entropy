@@ -25,6 +25,7 @@
     <modules>
         <module>nop-refactor-core</module>
         <module>nop-refactor-java</module>
+        <module>nop-refactor-orm</module>
         <module>nop-refactor-graphql</module>
     </modules>
 </project>

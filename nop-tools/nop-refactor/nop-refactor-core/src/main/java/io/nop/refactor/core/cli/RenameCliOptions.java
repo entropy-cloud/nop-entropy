@@ -22,12 +22,17 @@ import java.util.List;
  * @param file    the offset locator's file (requires {@code offset})
  * @param offset  the offset locator's byte offset (requires {@code file})
  * @param newName a valid identifier (the RenameRequest contract)
+ * @param language the SPI language id selecting the resolver adapter
+ *                 (plan 2658/WI-R2 adjudication 1; default {@code java} so
+ *                 the R1 no-flag call form keeps its behavior on a
+ *                 multi-provider classpath)
  * @param json    render the same payload as machine-readable JSON
  * @param targets positional target files or directories — the rename's
  *                search domain (at least one)
  */
 public record RenameCliOptions(RefactorOptions.Mode mode, String fqn, String file, Long offset,
-                               String newName, boolean json, List<String> targets) {
+                               String newName, String language, boolean json,
+                               List<String> targets) {
 
     public RenameCliOptions {
         if (mode == null)
@@ -37,6 +42,15 @@ public record RenameCliOptions(RefactorOptions.Mode mode, String fqn, String fil
             throw new NopRefactorException("at least one target file or directory is required "
                     + "(the module file set is the rename's search domain)\n" + usage());
         targets = List.copyOf(targets);
+        // the --language default keeps the R1 no-flag call form byte-identical
+        // on a multi-provider classpath (plan 2658 adjudication 1); a blank
+        // explicit value is a usage error, never a silent default
+        if (language == null) {
+            language = "java";
+        } else if (language.isBlank()) {
+            throw new NopRefactorException("--language requires a non-blank language id "
+                    + "(fail-closed)\n" + usage());
+        }
         boolean hasFqn = fqn != null && !fqn.isBlank();
         boolean hasFile = file != null && !file.isBlank();
         if (hasFile != (offset != null))
@@ -87,6 +101,7 @@ public record RenameCliOptions(RefactorOptions.Mode mode, String fqn, String fil
         String file = null;
         Long offset = null;
         String newName = null;
+        String language = null;
         boolean json = false;
         List<String> targets = new ArrayList<>();
         for (; i < args.length; i++) {
@@ -104,6 +119,7 @@ public record RenameCliOptions(RefactorOptions.Mode mode, String fqn, String fil
                     }
                 }
                 case "--new-name" -> newName = flagValue(args, i++);
+                case "--language" -> language = flagValue(args, i++);
                 case "--json" -> json = true;
                 default -> {
                     if (arg.startsWith("--"))
@@ -113,7 +129,8 @@ public record RenameCliOptions(RefactorOptions.Mode mode, String fqn, String fil
                 }
             }
         }
-        return new RenameCliOptions(mode, fqn, file, offset, newName, json, targets);
+        return new RenameCliOptions(mode, fqn, file, offset, newName, language, json,
+                targets);
     }
 
     private static String flagValue(String[] args, int index) {
@@ -132,6 +149,6 @@ public record RenameCliOptions(RefactorOptions.Mode mode, String fqn, String fil
 
     public static String usage() {
         return "usage: nop-refactor rename <preview|apply> (--symbol <fqn> | --file <p> "
-                + "--offset <n>) --new-name <id> [--json] <file|dir>...";
+                + "--offset <n>) --new-name <id> [--language <id>] [--json] <file|dir>...";
     }
 }

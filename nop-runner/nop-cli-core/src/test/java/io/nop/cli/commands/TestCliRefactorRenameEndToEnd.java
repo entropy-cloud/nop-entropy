@@ -163,10 +163,16 @@ public class TestCliRefactorRenameEndToEnd {
     public void noProviderAbortsStructurally() {
         // the reverse wiring face: a classpath without any registered
         // SymbolResolverAdapter provider is a structured deployment error,
-        // never a silent empty result (the runFull path maps it to exit 2)
+        // never a silent empty result (the runFull path maps it to exit 2);
+        // the id-filtered selection faces the same empty provider set the
+        // same way (plan 2658 adjudication 1's 0-match face)
         NopRefactorException e = assertThrows(NopRefactorException.class,
                 () -> RenameCliSupport.resolveResolver(List.of()));
         assertTrue(e.getMessage().contains("nop-refactor-java"), e.getMessage());
+        NopRefactorException idFiltered = assertThrows(NopRefactorException.class,
+                () -> RenameCliSupport.resolveResolver(List.of(), "java"));
+        assertTrue(idFiltered.getMessage().contains("nop-refactor-java"),
+                idFiltered.getMessage());
     }
 
     private Path files0(String dir) {
