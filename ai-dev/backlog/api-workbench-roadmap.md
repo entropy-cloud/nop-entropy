@@ -37,7 +37,7 @@
 | # | Work Item | Status | Deps |
 |---|-----------|--------|------|
 | D1 | 设计文档骨架：目录 + 核心决策 + 风险（`ai-dev/design/api-workbench/README.md`，D-01..D-09 + R-1..R-5 + OQ-1/2） | `done`（2026-12-21 基于证据底账 F1..F14/E1..E18 定稿骨架） | R1,R2 |
-| D2 | 设计独立架构审查（≥1 轮，Blocker/Major 修复后复判） | `todo` | D1 |
+| D2 | 设计独立架构审查（≥1 轮，Blocker/Major 修复后复判） | `done`（2026-12-21 两轮：round-1 FAIL 2B/4M → B1/B2/M1-M3 修复；round-2 FAIL 2M/3watch-only → M1 实现路径②（ICoreInitializer 计算缺省）+ R-6 XSS 风险 + 信任集内存态，当轮吸收；预算 ≤2 轮用满，watch-only×3 移交 D3。报告：`ai-dev/audits/api-workbench/2026-12-21-design-review-round-{1,2}.md`） | D1 |
 | D3 | 设计细化定稿：前后端契约（内省 API、代理 API、多连接管理）、UI 信息架构、安全边界（admin 鉴权、代理 SSRF 防护） | `todo` | D2 |
 | D4 | 回填实现 work items（拆 WI 与验收标准） | `todo` | D3 |
 
