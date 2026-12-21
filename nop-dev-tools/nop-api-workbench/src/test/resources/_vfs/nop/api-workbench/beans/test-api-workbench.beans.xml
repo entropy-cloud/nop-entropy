@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns:ioc="ioc">
+    <!-- Test fixture: installing any IActionAuthChecker enables the platform
+         @Auth role check (nop-auth module is disabled in container tests). -->
+    <bean id="testActionAuthChecker" class="io.nop.api.workbench.TestActionAuthChecker"/>
+</beans>

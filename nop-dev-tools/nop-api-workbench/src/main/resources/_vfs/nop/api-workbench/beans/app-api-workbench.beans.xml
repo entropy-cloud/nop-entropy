@@ -12,7 +12,7 @@
         <ioc:condition>
             <if-property name="nop.api-workbench.enabled" value="true"/>
         </ioc:condition>
-        <constructor-arg index="0" value="@cfg:nop.api-workbench.proxy.allowed-hosts"/>
+        <constructor-arg index="0" value="@cfg:nop.api-workbench.proxy.allowed-hosts|localhost,127.0.0.1,::1"/>
         <constructor-arg index="1" value="@cfg:nop.api-workbench.proxy.trust-extension|true"/>
         <constructor-arg index="2" value="@cfg:nop.api-workbench.proxy.trusted-host-limit|20"/>
     </bean>
