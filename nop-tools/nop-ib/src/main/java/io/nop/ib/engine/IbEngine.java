@@ -33,6 +33,13 @@ public final class IbEngine {
         this.repoRoot = discoverRepoRoot(startDir);
         this.modelStore = new ModelStore(repoRoot);
         this.unitStore = new UnitIndexStore(repoRoot);
+        try {
+            // workers that outlived a dead service process are invisible to the
+            // in-memory registry; the ledger file makes them reapable here
+            io.nop.ib.runtime.ProcessTracker.reapOrphans(repoRoot);
+        } catch (Exception ignored) {
+            // best-effort: never block engine construction on janitorial work
+        }
     }
 
     /**
