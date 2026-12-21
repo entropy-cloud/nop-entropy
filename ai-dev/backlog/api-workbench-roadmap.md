@@ -1,0 +1,70 @@
+# API 调试工作台 Roadmap（GraphQL Workbench + REST Workbench）
+
+> Status: active
+> Last updated: 2026-12-21（v1 骨架：承接目标「新增可选模块，实现类 Quarkus GraphQL 调试工作台与类 Swagger UI 的 REST 调试工作台，可输入 URL 访问多个远程 Nop 应用后端」；调研阶段进行中）
+> 上游相关：`ai-dev/backlog/devtools-fullstack-fusion-roadmap.md`（录制回放网关，已有 `nop-devtools-gateway`）· `ai-dev/backlog/eql-online-editor-roadmap.md`（在线编辑器交付链先例）
+> 归属分组：`nop-dev-tools/`（与 nop-actuator、nop-devtools-gateway 同组）
+
+## Purpose
+
+新增一个**可选模块**（引入依赖即可用，不引不影响宿主应用），交付：
+
+1. **GraphQL 调试工作台**：对标 Quarkus GraphQL workbench / GraphiQL / Altair——schema 浏览、查询编辑、变量与 header 配置、执行与结果树、错误定位。
+2. **REST 调试工作台**：对标 Swagger UI——基于 Nop BizModel 内省自动生成服务/方法列表与参数表单，在线调用并展示响应。
+3. **多后端连接**：工作台可输入 URL 指向任意远程 Nop 平台应用（含本机），一套 UI 管理多个连接（保存、切换、鉴权配置），经服务端代理转发避免 CORS/凭据暴露。
+4. **美观集成**：达到业内最高标准的 UI/UX（参考 Swagger UI、Altair、Postman 的信息密度与交互质量），与 Nop 管理端风格一致。
+
+## Non-Goals
+
+- 不做 API 网关 / 环境配置中心（连接列表仅工作台本地持久化 v1）。
+- 不做性能压测、mock server（可作 successor）。
+- 不改动 `nop-api-core` 公共 API（Protected Area）；仅新增模块。
+
+## 阶段状态（唯一动态状态块）
+
+> 状态集：`todo / ready / planned / done`（mission-driver 合法 token）。
+
+### Phase R — 调研（Research）
+
+| # | Work Item | Status | 说明 |
+|---|-----------|--------|------|
+| R1 | 后端底账调研：GraphQL 入口路径/认证、REST 映射、DevDoc 内省、rpc proxy、静态资源伺服、可选模块 opt-in、模块命名、测试惯例 | `done`（2026-12-21 子代理 survey-backend 完成，证据底账 F1..F14 存于 `ai-dev/analysis/2026-12/2026-12-21-api-workbench-backend-capability-survey.md`；关键结论：复用 `/graphql` `/r/*` `/p/*` `/px/*` 端点 + `DevDoc.graphql()` 内省；远端默认无 CORS 头 → 跨应用调试需服务端代理） | 证据底账 F1..F14 |
+| R2 | 前端交付形态调研：仓内 Web UI 资产、静态资源伺服机制、交付链、禁 node 构建约束、UI 设计系统基线 | `done`（2026-12-21 子代理 survey-frontend 完成，证据底账 E1..E18 存于该报告；关键结论：静态资源直放 `META-INF/resources` 零代码伺服（E4/E6）、`/graphql` 与 `/px/{service}/{method}` 既有端点可复用（E9）、单文件 mjs 入库先例（E12）、CI 无前端构建（E14）） | 产出证据底账 E1..E18 + 推荐交付形态 |
+| R3 | 外部对标调研：GraphiQL/Altair/Swagger UI/Quarkus dev-ui 交互与功能拆解，抽出「业内最高标准」清单 | `todo` | 产出对比分析（ai-dev/analysis/） |
+
+### Phase D — 设计（Design）
+
+| # | Work Item | Status | Deps |
+|---|-----------|--------|------|
+| D1 | 设计文档骨架：目录 + 核心决策 + 风险（`ai-dev/design/api-workbench/`） | `todo` | R1,R2 |
+| D2 | 设计独立架构审查（≥1 轮，Blocker/Major 修复后复判） | `todo` | D1 |
+| D3 | 设计细化定稿：前后端契约（内省 API、代理 API、多连接管理）、UI 信息架构、安全边界（admin 鉴权、代理 SSRF 防护） | `todo` | D2 |
+| D4 | 回填实现 work items（拆 WI 与验收标准） | `todo` | D3 |
+
+### Phase I — 开发（Implementation）
+
+> WI 待 D4 回填；以下为预期交付面占位。
+
+| # | Work Item | Status | Deps |
+|---|-----------|--------|------|
+| I-x | 新模块 `nop-dev-tools/nop-api-workbench` 骨架：pom、beans、配置开关、可选装配 | `todo` | D4 |
+| I-x | 后端内省/代理 API（GraphQL schema 获取、Biz 服务列表与参数元数据、通用代理转发多后端） | `todo` | D4 |
+| I-x | GraphQL Workbench 前端（schema 浏览、编辑器、执行、结果/错误面板、连接管理） | `todo` | D4 |
+| I-x | REST Workbench 前端（服务树、参数表单、请求构建、响应展示、连接管理） | `todo` | D4 |
+| I-x | 多后端连接管理（URL 列表、鉴权 token 配置、连通性探测、代理转发） | `todo` | D4 |
+
+### Phase T — 测试（Testing）
+
+| # | Work Item | Status | Deps |
+|---|-----------|--------|------|
+| T1 | 后端单测：内省 API、代理转发、SSRF 防护、鉴权拒绝路径 | `todo` | I-* |
+| T2 | E2E：宿主应用引入模块 → 页面可用 → GraphQL/REST 调试 → 远程第二 Nop 应用联调 | `todo` | I-* |
+| T3 | 手工验收记录（ai-dev/testing/） | `todo` | T2 |
+
+### Phase A — 深度审计（Audit）
+
+| # | Work Item | Status | Deps |
+|---|-----------|--------|------|
+| A1 | 安全审计：代理 SSRF、凭据存储、admin 鉴权覆盖、开发期功能默认关闭 | `todo` | T1 |
+| A2 | 代码审计：独立子代理全量 review（不变式闭环） | `todo` | T1 |
+| A3 | 收口审计 + roadmap 关闭（独立 closure audit） | `todo` | A1,A2,T3 |
