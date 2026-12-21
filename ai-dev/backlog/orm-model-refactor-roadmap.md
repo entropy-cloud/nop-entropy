@@ -1,0 +1,49 @@
+# Roadmap：ORM 模型重构工具（Model Refactor —— rename/迁移一键化）
+
+> 状态约定同 `observability-trace-roadmap.md`：工作项粒度对应一个可独立交付的 plan。
+> **来源**：nop-app-erp feature-traceability-followup WI-T8 后继（2026-12-21）：billingDate→paymentDate
+> 全量改名（erp commit 01e86fc9b，31 文件）暴露的工具缺口——rename 只有 GraphQL 服务面、
+> ORM 列改名无迁移检测、XML/CSV/DDL 面全靠手工 grep。
+
+## 目的
+
+让「改 ORM 模型字段/实体名」成为一键、机器可核验的操作：
+ORM 源 → 生成物（dao/meta/api/web）→ Java 引用 → GraphQL 契约 → DDL 迁移脚本
+全链一致，rename 不再依赖手工 grep + 事后全仓 grep 兜底。
+
+## 现状基线（调研证据，2026-12-21）
+
+- `nop-refactor`（nop-tools）：rename 两档**仅 Java 符号**（nop-refactor-java SPI 唯一实现）；
+  CLI 面只接线 RewriteOperation（`preview|apply --rules`），rename 走 GraphQL 服务面
+  （Refactor__previewRename/applyRename）——CLI 缺 rename 子命令（本次实测缺口）。
+- ORM 源（orm.xml）不在任何 refactor 适配器语言集中；列改名后的 DDL 影响：
+  `OrmDbDiffer`（nop-dbtool-core）diff 只有 add/remove/update，**无 rename 检测**
+  （rename 被差分为 drop+add，「默认只加不 drop」下丢数据）；版本化迁移由
+  `nop-db-migration`（migration.xml）承载，二者文档明示不可混用。
+- erp 实测改名 31 文件：ORM 源 1 + 手工 Java 8 token + view tokens 5 + 生成物 9 类
+  （构建再生成）+ deploy SQL 3 + _cases CSV 4 + e2e 2 + 种子 CSV 1。
+
+## Work Items
+
+- [ ] WI-R1 CLI rename 子命令：`nop-cli refactor rename --symbol <fqn|path:offset> --new-name <n> <paths...>`
+      （与 GraphQL rename 共用 RenameOperation/RefactorOperationRunner，CLI 只加参数面与退出码映射——对齐
+      `nop-refactor.md`「CLI 为同一引擎的批处理形态」定位）。 Owner: `nop-tools/nop-refactor` Deliverable: CLI rename + e2e test
+- [ ] WI-R2 ORM 语言适配器（nop-refactor SPI 第二实现）：SymbolResolverAdapter 解析 orm.xml/xmeta
+      的 column/relation/index 标识符，rename 波及：ORM 源、`_app.orm`、xmeta、i18n yaml 键、
+      api Input/OutputBean、view field tokens（生成物面走 codegen 再生成标记，而非直接改写）。
+      Owner: `nop-tools/nop-refactor` Deliverable: orm 适配器 + fixtures
+- [ ] WI-R3 OrmDbDiffer rename 检测：同表同类型列 add-new/remove-old 配对（候选：名称相似度 + 类型/propId 匹配）
+      → 生成 `ALTER TABLE ... RENAME COLUMN`（三方言）而非 drop+add；与 nop-db-migration 的边界按现有文档裁定
+      （diff 生成迁移脚本条目，不自动执行）。 Owner: `nop-persistence/nop-dbtool-core` Deliverable: rename diff + 三方言 DDL + 测试
+- [ ] WI-R4 端到端样例：以 erp billingDate→paymentDate 为金样例（31 文件基线在案），验证 R1–R3 组合
+      一次操作覆盖 ≥90% 人工改动面；残余（CSV/EQL 字符串）显式列入 nonApplied。 Owner: `docs-for-ai` Deliverable: 验证报告 + runbook
+
+## 非目标
+
+- 不做数据迁移/搬移（nop-orm-migration 域）；不做跨表实体搬移；不做 UI/flux 面 DSL 重构。
+
+## 关联
+
+- `docs-for-ai/03-modules/nop-refactor.md`（能力目录）；`nop-persistence/nop-dbtool-core`（OrmDbDiffer）；
+  `nop-persistence/nop-db-migration`（版本化迁移）。
+- 实证记录：nop-app-erp `docs/logs/2026/12-21.md`（billingDate→paymentDate 31 文件人工改名全过程）。
