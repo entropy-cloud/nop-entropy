@@ -34,7 +34,7 @@ ORM 源 → 生成物（dao/meta/api/web）→ Java 引用 → GraphQL 契约 �
       Owner: `nop-tools/nop-refactor` Deliverable: orm 适配器 + fixtures
 - [ ] WI-R3 OrmDbDiffer rename 检测：同表同类型列 add-new/remove-old 配对（候选：名称相似度 + 类型/propId 匹配）
       → 生成 `ALTER TABLE ... RENAME COLUMN`（三方言）而非 drop+add；与 nop-db-migration 的边界按现有文档裁定
-      （diff 生成迁移脚本条目，不自动执行）。 Owner: `nop-persistence/nop-dbtool-core` Deliverable: rename diff + 三方言 DDL + 测试
+      （diff 生成迁移脚本条目，不自动执行）。 Owner: nop-persistence/nop-dbtool-core Deliverable: rename diff + 三方言 DDL + 测试
 - [ ] WI-R4 端到端样例：以 erp billingDate→paymentDate 为金样例（31 文件基线在案），验证 R1–R3 组合
       一次操作覆盖 ≥90% 人工改动面；残余（CSV/EQL 字符串）显式列入 nonApplied。 Owner: `docs-for-ai` Deliverable: 验证报告 + runbook
 
@@ -44,6 +44,6 @@ ORM 源 → 生成物（dao/meta/api/web）→ Java 引用 → GraphQL 契约 �
 
 ## 关联
 
-- `docs-for-ai/03-modules/nop-refactor.md`（能力目录）；`nop-persistence/nop-dbtool-core`（OrmDbDiffer）；
-  `nop-persistence/nop-db-migration`（版本化迁移）。
-- 实证记录：nop-app-erp `docs/logs/2026/12-21.md`（billingDate→paymentDate 31 文件人工改名全过程）。
+- `docs-for-ai/03-modules/nop-refactor.md`（能力目录）；模块 nop-persistence/nop-dbtool-core（OrmDbDiffer）；
+  模块 nop-persistence/nop-db-migration（版本化迁移）。
+- 实证记录：nop-app-erp 仓 docs/logs/2026/12-21.md（billingDate→paymentDate 31 文件人工改名全过程）。
