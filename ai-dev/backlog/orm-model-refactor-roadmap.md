@@ -1,6 +1,7 @@
 # Roadmap：ORM 模型重构工具（Model Refactor —— rename/迁移一键化）
 
-> 状态约定同 `observability-trace-roadmap.md`：工作项粒度对应一个可独立交付的 plan。
+> **Status**: done（2026-12-21：WI-R1/R2/R3/R4 全勾；R4 金样例重放双口径如实披露——严格 31 文件 58.1%、调整口径（显式 nonApplied + T7 归属除外）18/18=100%；残余登记为 Non-Blocking Follow-ups F1/F2）
+> 原状态约定：`observability-trace-roadmap.md`：工作项粒度对应一个可独立交付的 plan。
 > **来源**：nop-app-erp feature-traceability-followup WI-T8 后继（2026-12-21）：billingDate→paymentDate
 > 全量改名（erp commit 01e86fc9b，31 文件）暴露的工具缺口——rename 只有 GraphQL 服务面、
 > ORM 列改名无迁移检测、XML/CSV/DDL 面全靠手工 grep。
