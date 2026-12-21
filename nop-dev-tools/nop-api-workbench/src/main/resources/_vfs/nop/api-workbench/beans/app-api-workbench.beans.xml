@@ -8,8 +8,31 @@
       explicit configuration always wins. When disabled the BizModel bean is
       absent and the endpoints return 404.
     -->
+    <bean id="nopApiWorkbenchProxyGuard" class="io.nop.api.workbench.security.ProxyGuard">
+        <ioc:condition>
+            <if-property name="nop.api-workbench.enabled" value="true"/>
+        </ioc:condition>
+        <constructor-arg index="0">
+            <value>io.nop.api.core.config.AppConfig.getConfigProvider().getConfigValue('nop.api-workbench.proxy.allowed-hosts', null)</value>
+        </constructor-arg>
+        <constructor-arg index="1">
+            <value>io.nop.api.workbench.ApiWorkbenchConfigs.CFG_PROXY_TRUST_EXTENSION.get()</value>
+        </constructor-arg>
+        <constructor-arg index="2">
+            <value>io.nop.api.workbench.ApiWorkbenchConfigs.CFG_PROXY_TRUSTED_HOST_LIMIT.get()</value>
+        </constructor-arg>
+    </bean>
+
+    <bean id="nopApiWorkbenchProxy" class="io.nop.api.workbench.security.ApiWorkbenchProxy">
+        <ioc:condition>
+            <if-property name="nop.api-workbench.enabled" value="true"/>
+        </ioc:condition>
+        <constructor-arg index="0" ref="nopApiWorkbenchProxyGuard"/>
+    </bean>
+
     <bean id="nopApiWorkbenchBizModel" class="io.nop.api.workbench.biz.ApiWorkbenchBizModel">
         <ioc:condition>
+            <on-bean>nopApiWorkbenchProxy</on-bean>
             <if-property name="nop.api-workbench.enabled" value="true"/>
         </ioc:condition>
     </bean>
