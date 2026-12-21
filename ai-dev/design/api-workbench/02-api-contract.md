@@ -5,7 +5,7 @@
 
 ## 端点契约（本模块新增，均挂 `nop.api-workbench.enabled` 门控）
 
-所有端点除 login 流转外要求 `@Auth(roles = "admin")`（D-07）。**豁免：`ApiWorkbench__capabilities` 为公开探针**（新建远端连接需在登录前探测实例），仅暴露布尔能力与配置化 trust limit，不暴露信任集内容。remoteLogin 远端非 200 时以模块错误码显式失败（不带出远端 body——调试错误原貌由代理端点覆盖）。
+所有端点除 login 流转外要求 `@Auth(roles = "admin")`（D-07）。**豁免：`ApiWorkbench__capabilities` 为公开探针**（仅暴露布尔能力与配置化 trust limit，不暴露信任集内容）。**HTTP 层实测（T2b）**：nop-auth path filter 对 `/r/*` 全量要求登录，探针豁免仅在 @Auth 层生效——未登录调用得 401；前端顺序为 login → capabilities 探测。remoteLogin 远端非 200 时以模块错误码显式失败（不带出远端 body——调试错误原貌由代理端点覆盖）。
 
 | 端点 | 方法 | 请求 | 响应 | 说明 |
 |------|------|------|------|------|

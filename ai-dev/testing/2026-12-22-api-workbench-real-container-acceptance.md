@@ -1,6 +1,19 @@
 # API Workbench 真实容器验收（T2b/T3）— PENDING（环境稳定窗口）
 
-- Date: 2026-12-22 · Status: pending（等共享树稳定窗口执行） · 关联：roadmap `ai-dev/backlog/api-workbench-roadmap.md` T2b/T3
+- Date: 2026-12-22 · Status: **server-side PASS（2026-12-22 实测）· 浏览器交互项 pending（T3）** · 关联：roadmap T2b/T3
+- 环境阻断解除记录：v70 残留类仅 `nop-ioc/target/test-classes/io/nop/ioc/aop/MyClass__aop.class`（并发会话 JDK26 产物），删除后 `mvn -pl :nop-ioc package` BUILD SUCCESS；随后 demo 打包/安装全绿。
+
+## 实测结果（2026-12-22，两实例真机）
+
+- 打包：demo pom 加 `nop-api-workbench` 依赖 → `mvn -pl :nop-quarkus-demo package` BUILD SUCCESS；quarkus-app/lib/main 含 nop-api-workbench jar（29 个 api-workbench 资源）。
+- 启动：`java -Dnop.api-workbench.enabled=true -jar quarkus-run.jar`（工作目录 /tmp/nop-demo-run，H2 全新初始化，**门控关→开**符合 D-02）；第二实例 8081 同法。
+- 步骤 4 `/api-workbench/`：200，CSP meta 在 HTML（Quarkus 静态服务不注入 CSP 头，meta 形式生效）；app.js/tokens.css 200。
+- 步骤 5 capabilities：**HTTP 层 401**（nop-auth path filter 对 /r/* 全量要求登录，契约豁免仅在 @Auth 层生效——已回写 02-api-contract：探针需任意登录态，前端 login→probe 顺序）；带 token 调用 200 且字段正确（proxyEnabled=true, trustedHostLimit=20）。
+- 步骤 6 鉴权：demo 自身 `enable-action-auth: false`（demo 配置），平台级 authz 由容器 E2E（enableActionAuth=TRUE，T1/T2a）覆盖；真实部署启用 action auth 时行为同 E2E。
+- 步骤 7 schema/bizTree：admin/登录态返回全量 SDL + **147 个 BizObj 分组**（覆盖 demo 全部 BizModel，含 ApiWorkbench 自身）。
+- 步骤 8 **跨应用联调 ✅ 核心场景**：实例 8080 经 `/r/ApiWorkbench__proxy` 调 8081 实例 `ApiWorkbench__schema`，取回远端完整 SDL 663KB（含远端自身 ApiWorkbench）——x-access-token 注入链、header allowlist、DNS pin（127.0.0.1 直连）全链路真实生效。
+- 步骤 9 SSRF 抽测 ✅：10.0.0.5 与 100.64.0.1（CGNAT）→ `proxy-internal-denied`；未信任公网 host → `proxy-target-denied`。
+- 步骤 10 深浅色/浏览器交互：**pending（T3）**，需人工浏览器验证。
 - 前例：`2026-12-20-graph-workbench-real-deploy-acceptance.md`（同路径验收，曾被并发会话在途缺陷阻断两轮）
 
 ## 验收步骤（树干净后执行）
