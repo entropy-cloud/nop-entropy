@@ -3,6 +3,7 @@
  */
 package io.nop.devtools.gateway.protocol;
 
+import io.nop.api.core.exceptions.NopException;
 import io.nop.core.lang.json.JsonTool;
 
 import java.util.Map;
@@ -10,9 +11,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * M0 协议 schema 快照加载与 $ref 解析（plan 2594 Phase 1）。canonical 上游 =
- * nop-chaos-flux 仓库 packages/nop-debugger/protocol/（M0 冻结）；本仓测试资源快照
- * {@code src/test/resources/protocol/}，协议变更必须回上游 M0 schema 两端同步
- * （flux roadmap M0 红线）。
+ * nop-chaos-flux 仓库 packages/nop-debugger/protocol/（M0 冻结）；本仓快照唯一存放于
+ * {@code src/main/resources/protocol/}（main/test 共用同一份，P2 triage F-09 删除
+ * test 侧重复副本消除漂移），协议变更必须回上游 M0 schema 两端同步（flux roadmap M0 红线）。
  */
 public final class ProtocolSchemas {
     private static final String RESOURCE_ROOT = "/protocol/";
@@ -26,14 +27,20 @@ public final class ProtocolSchemas {
     }
 
     private static Map<String, Object> loadUncached(String file) {
+        java.io.InputStream in = ProtocolSchemas.class.getResourceAsStream(RESOURCE_ROOT + file);
+        if (in == null)
+            // 资源缺失是可预期失败：显式模块错误码 + 文件名定位（原实现 NPE 且不带文件名，F-09）
+            throw new NopException(io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_PROTOCOL_INVALID)
+                    .param("file", file)
+                    .param("detail", "protocol schema snapshot missing: " + file);
         try {
-            String text = new String(ProtocolSchemas.class.getResourceAsStream(RESOURCE_ROOT + file)
-                    .readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            String text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             // JsonTool 严格解析（重复键拒绝）——上游 methods.schema 根级等值重复 "type"
             // 键已于 2026-11-26 在 M0 上游修正（plan 2594 执行期随批），快照随批同步。
             return JsonTool.parseMap(text);
         } catch (java.io.IOException e) {
-            throw new IllegalStateException("protocol schema snapshot unreadable: " + file, e);
+            throw new NopException(io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_PROTOCOL_INVALID)
+                    .param("file", file).param("detail", "protocol schema snapshot unreadable: " + file).cause(e);
         }
     }
 

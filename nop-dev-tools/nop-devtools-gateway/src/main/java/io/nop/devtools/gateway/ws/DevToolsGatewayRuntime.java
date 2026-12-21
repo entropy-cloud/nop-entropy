@@ -11,7 +11,6 @@ import io.nop.devtools.gateway.correlate.SpanCorrelator;
 import io.nop.devtools.gateway.intercept.InterceptAuditLog;
 import io.nop.devtools.gateway.intercept.InterceptFrameEngine;
 import io.nop.devtools.gateway.intercept.InterceptRegistry;
-import io.nop.devtools.gateway.spi.ICaptureMediaStoreSpi;
 import io.nop.devtools.gateway.spi.IRecordingGatewaySpi;
 import io.nop.devtools.gateway.store.DevToolsVfsStore;
 
@@ -37,7 +36,6 @@ public class DevToolsGatewayRuntime {
     private final SpanCorrelator spanCorrelator;
     private final DevToolsVfsStore store;
     private IRecordingGatewaySpi recordingSpi;
-    private ICaptureMediaStoreSpi mediaStoreSpi;
 
     public DevToolsGatewayRuntime(IUserContextExtractor extractor, IActionAuthChecker authChecker,
                                   long leaseTtlMillis, int logCapacity, long interceptTimeoutMs) {
@@ -77,15 +75,6 @@ public class DevToolsGatewayRuntime {
 
     public void setRecordingSpi(IRecordingGatewaySpi recordingSpi) {
         this.recordingSpi = recordingSpi;
-    }
-
-    /** 媒体存储 SPI；为 {@code null} 时 {@code kind="session"} 上传显式失败。 */
-    public ICaptureMediaStoreSpi mediaStoreSpi() {
-        return mediaStoreSpi;
-    }
-
-    public void setMediaStoreSpi(ICaptureMediaStoreSpi mediaStoreSpi) {
-        this.mediaStoreSpi = mediaStoreSpi;
     }
 
     /** 后端 span 关联表（correlate.spansQuery 的数据面）。 */
@@ -144,6 +133,9 @@ public class DevToolsGatewayRuntime {
         try {
             return userContextExtractor.extractFromHeaders(headers);
         } catch (Exception e) {
+            // P2 triage F-13：鉴权失败不再静默——warn 审计日志（不含 token 本体）
+            org.slf4j.LoggerFactory.getLogger(DevToolsGatewayRuntime.class)
+                    .warn("nop.devtools.gateway.auth-failed", e);
             return null;
         }
     }

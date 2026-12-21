@@ -179,6 +179,40 @@ class TestRecordingSpiWiring {
         assertFalse(spi.marks.contains("started"));
     }
 
+    @Test
+    void recordStartSetsCrossUserOptionOnlyWithPermission() {
+        // P2 triage F-05：devtools:record:cross-user 在 record.start 实际核验并置位
+        attachWithCapabilities();
+        handler.onMessage("{\"id\":\"r1\",\"method\":\"record.start\",\"params\":{\"options\":{}}}");
+        assertTrue(spi.lastStartOptions == null
+                || !spi.lastStartOptions.containsKey(IRecordingGatewaySpi.OPTION_ALLOW_CROSS_USER),
+                "无 cross-user 权限位不得置位 allowCrossUser");
+
+        runtime = new DevToolsGatewayRuntime(
+                TestUserContext.TOKEN_EXTRACTOR,
+                new AllowChecker(Set.of(DevToolsPermissions.DEBUG, DevToolsPermissions.RECORD,
+                        DevToolsPermissions.RECORD_CROSS_USER)),
+                60_000L, 10, 3_000L);
+        runtime.setRecordingSpi(spi);
+        connection = new MockWsSession();
+        handler = new DevToolsGatewayHandler(runtime, connection);
+        attachWithCapabilities();
+        handler.onMessage("{\"id\":\"r2\",\"method\":\"record.start\",\"params\":{\"options\":{}}}");
+        assertEquals(Boolean.TRUE, spi.lastStartOptions.get(IRecordingGatewaySpi.OPTION_ALLOW_CROSS_USER),
+                "持有 cross-user 权限位时 record.start 必须置位 allowCrossUser");
+    }
+
+    @Test
+    void captureUploadSessionInvalidBase64FailsExplicitly() {
+        // P2 triage F-13：kind=session 的 base64 非法显式错误码，不再落入 unhandled gateway error
+        attachWithCapabilities();
+        handler.onMessage("{\"id\":\"c1\",\"method\":\"capture.upload\",\"params\":{"
+                + "\"id\":\"m1\",\"kind\":\"session\",\"encoding\":\"base64\",\"mime\":\"application/json\",\"bytes\":\"!!!not-base64!!!\"}}");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> error = (Map<String, Object>) connection.lastFrame().get("error");
+        assertEquals("nop.err.devtools.media-invalid-base64", error.get("code"));
+    }
+
     private record AllowChecker(Set<String> allowed) implements IActionAuthChecker {
         @Override
         public boolean isPermitted(String permission, ISecurityContext context) {
@@ -189,6 +223,7 @@ class TestRecordingSpiWiring {
     /** 记录调用轨迹的假 SPI。 */
     static class FakeRecordingSpi implements IRecordingGatewaySpi {
         String lastOwner;
+        Map<String, Object> lastStartOptions;
         final List<String> marks = new ArrayList<>();
         final List<String> ended = new ArrayList<>();
         String stopped;
@@ -199,6 +234,7 @@ class TestRecordingSpiWiring {
         @Override
         public String start(String sessionId, String ownerUserId, Map<String, Object> options) {
             lastOwner = ownerUserId;
+            lastStartOptions = options;
             return "rec-" + (++seq);
         }
 

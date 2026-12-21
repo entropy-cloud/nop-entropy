@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -78,6 +79,18 @@ class TestDevToolsGatewaySession {
         Map<String, Object> response = send(
                 "{\"id\":\"a2\",\"method\":\"session.attach\",\"params\":{\"sessionId\":\"s-2\",\"token\":\"u1\"}}");
         assertEquals("nop.err.devtools.permission-denied", errorField(response, "code"));
+        // P2 triage F-08：message 必须是异常描述而非错误码本身（诊断信息不丢）
+        assertNotEquals(errorField(response, "code"), errorField(response, "message"));
+    }
+
+    @Test
+    void captureUploadRejectsOversizedPayload() {
+        // P2 triage F-13：超过 nop.devtools.gateway.max-upload-bytes 显式拒绝（解码前）
+        attach("s-big", DEBUG);
+        String big = "A".repeat(5_000_001);
+        Map<String, Object> response = send("{\"id\":\"c1\",\"method\":\"capture.upload\",\"params\":{"
+                + "\"id\":\"m1\",\"kind\":\"screenshot\",\"encoding\":\"base64\",\"mime\":\"image/png\",\"bytes\":\"" + big + "\"}}");
+        assertEquals("nop.err.devtools.media-too-large", errorField(response, "code"));
     }
 
     @Test

@@ -17,6 +17,7 @@ import java.util.function.Supplier;
 import static io.nop.api.core.util.IOrdered.NORMAL_PRIORITY;
 import static io.nop.devtools.gateway.ws.DevToolsGatewayConfigs.CFG_DEVTOOLS_CORS_ALLOWED_ORIGINS;
 import static io.nop.devtools.gateway.ws.DevToolsGatewayConfigs.CFG_DEVTOOLS_CORS_ENABLED;
+import static io.nop.devtools.gateway.ws.DevToolsGatewayConfigs.CFG_DEVTOOLS_CORS_PATH_PREFIXES;
 
 /**
  * 开发态 CORS 过滤器（plan 2598 Phase 2，容器无关）。
@@ -53,6 +54,12 @@ public class DevToolsCorsFilter implements IHttpServerFilter {
         if (!CFG_DEVTOOLS_CORS_ENABLED.get())
             return next.get();
 
+        // P2 triage F-06：可配置路径前缀作用域（默认空 = 全部路径，保持既有语义；
+        // 生产建议配置到 devtools 前端路径，避免预检短路扩大到业务路径）
+        String path = context.getRequestPath();
+        if (!pathInScope(path))
+            return next.get();
+
         String origin = asString(context.getRequestHeader("Origin"));
         if (origin == null || !allowedOrigins().contains(origin))
             return next.get();
@@ -69,6 +76,18 @@ public class DevToolsCorsFilter implements IHttpServerFilter {
             return java.util.concurrent.CompletableFuture.completedFuture(null);
         }
         return next.get();
+    }
+
+    static boolean pathInScope(String path) {
+        String configured = CFG_DEVTOOLS_CORS_PATH_PREFIXES.get();
+        if (configured.isBlank())
+            return true;
+        for (String prefix : configured.split(",")) {
+            String trimmed = prefix.trim();
+            if (!trimmed.isEmpty() && path.startsWith(trimmed))
+                return true;
+        }
+        return false;
     }
 
     static Set<String> allowedOrigins() {

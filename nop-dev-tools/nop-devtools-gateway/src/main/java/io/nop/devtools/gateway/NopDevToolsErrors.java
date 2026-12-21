@@ -66,6 +66,12 @@ public interface NopDevToolsErrors {
     ErrorCode ERR_DEVTOOLS_MEDIA_INVALID_BASE64 = define("nop.err.devtools.media-invalid-base64",
             "capture.upload 的 bytes 不是合法 base64");
 
+    ErrorCode ERR_DEVTOOLS_MEDIA_TOO_LARGE = define("nop.err.devtools.media-too-large",
+            "capture.upload 的 bytes 超过 nop.devtools.gateway.max-upload-bytes 上限");
+
+    ErrorCode ERR_DEVTOOLS_STORE_PATH_INVALID = define("nop.err.devtools.store-path-invalid",
+            "DevTools 存储文件名必须是单一 VFS 路径段（不得包含 / 或 ..）");
+
     ErrorCode ERR_DEVTOOLS_BASELINE_LOAD_FAILED = define("nop.err.devtools.baseline-load-failed",
             "经 VFS + ResourceComponentManager 加载视觉基线模型失败");
 }

@@ -21,6 +21,8 @@ import java.util.Map;
 import java.util.Set;
 
 import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_METHOD_NOT_IMPLEMENTED;
+import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_MEDIA_INVALID_BASE64;
+import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_MEDIA_TOO_LARGE;
 import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_PROTOCOL_INVALID;
 import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_SESSION_NOT_FOUND;
 import static io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_STORE_DISABLED;
@@ -42,7 +44,9 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
 
     private final DevToolsGatewayRuntime runtime;
     private final IWebSocketSession connection;
-    private DevToolsSession boundSession;
+    // volatile：onMessage（容器消息线程）与 onClose（容器连接线程）可能不同线程，
+    // 需要可见性保证（P2 triage F-nop-devtools-gateway-10）
+    private volatile DevToolsSession boundSession;
 
     public DevToolsGatewayHandler(DevToolsGatewayRuntime runtime, IWebSocketSession connection) {
         this.runtime = runtime;
@@ -227,6 +231,13 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
                 runtime.sessionUserContext(session), DevToolsPermissions.DEBUG);
         RpcCodec.requireValid(params, RpcCodec.METHODS, "definitions/captureUploadParams");
         String kind = RpcCodec.requireString(params, "kind");
+        // P2 triage F-13：上传大小上限（base64 字符串长度），解码前显式拒绝——
+        // 不再仅依赖容器 WS 帧上限
+        String bytes = RpcCodec.requireString(params, "bytes");
+        int maxUploadBytes = DevToolsGatewayConfigs.CFG_DEVTOOLS_GATEWAY_MAX_UPLOAD_BYTES.get();
+        if (bytes.length() > maxUploadBytes)
+            throw new NopException(ERR_DEVTOOLS_MEDIA_TOO_LARGE)
+                    .param("limit", maxUploadBytes).param("actual", bytes.length());
         // FT4.2/FT4.3（plan 2606）：kind=session 为前端录制条目上行（bytes = base64(JSON
         // entries 数组)）——委派 recorder SPI 按 WS 会话合并（source=frontend + 会话内
         // 单调 serverSeq），与媒体存储分道
@@ -238,10 +249,15 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
                 throw new NopException(io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_METHOD_NOT_IMPLEMENTED)
                         .param("method", "capture.upload(kind=session)");
             String mime = RpcCodec.requireString(params, "mime");
-            String bytes = RpcCodec.requireString(params, "bytes");
+            byte[] decoded;
+            try {
+                decoded = java.util.Base64.getDecoder().decode(bytes);
+            } catch (IllegalArgumentException e) {
+                // base64 非法是可预期坏输入：显式错误码而非 unhandled gateway error（F-13）
+                throw new NopException(ERR_DEVTOOLS_MEDIA_INVALID_BASE64);
+            }
             Object parsed = io.nop.core.lang.json.JsonTool.parseNonStrict(
-                    new String(java.util.Base64.getDecoder().decode(bytes),
-                            java.nio.charset.StandardCharsets.UTF_8));
+                    new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
             if (!(parsed instanceof java.util.List) || ((java.util.List<?>) parsed).isEmpty())
                 throw new NopException(io.nop.devtools.gateway.NopDevToolsErrors.ERR_DEVTOOLS_PROTOCOL_INVALID)
                         .param("method", "capture.upload(kind=session)").param("reason", "entries-not-array");
@@ -262,7 +278,6 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
         }
         DevToolsVfsStore store = requireStore();
         String mime = RpcCodec.requireString(params, "mime");
-        String bytes = RpcCodec.requireString(params, "bytes");
         DevToolsVfsStore.MediaRef ref = store.putMedia(kind, mime, bytes);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("mediaId", ref.getMediaId());
@@ -357,6 +372,17 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
         @SuppressWarnings("unchecked")
         Map<String, Object> options = params.get("options") instanceof Map<?, ?> m
                 ? new LinkedHashMap<>((Map<String, Object>) m) : Map.of();
+        // P2 triage F-05：devtools:record:cross-user 在 record.start 实际核验并置位
+        // （recorder 按 allowCrossUser metadata 放行跨用户归属），不再只是声明性常量。
+        try {
+            DevToolsPermissions.requirePermission(runtime.authChecker(),
+                    runtime.sessionUserContext(boundSession), DevToolsPermissions.RECORD_CROSS_USER);
+            if (!(options instanceof LinkedHashMap))
+                options = new LinkedHashMap<>(options);
+            options.put(IRecordingGatewaySpi.OPTION_ALLOW_CROSS_USER, Boolean.TRUE);
+        } catch (NopException e) {
+            // 无跨用户权限位：不置位（fail-closed，非 owner 写入由 recorder 拒绝）
+        }
         String recordingSessionId = spi.start(sessionId, ownerUserId(), options);
         sendResult(id, Map.of("recordingSessionId", recordingSessionId,
                 "currentSeq", 0,
@@ -449,7 +475,31 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
     private void sendError(String id, NopException e) {
         // 协议层错误可能发生在 id 解析前：此时 id 为 null，错误响应以 "-" 占位（schema 要求 minLength 1）
         String responseId = id == null ? "-" : id;
-        send(RpcCodec.responseError(responseId, e.getErrorCode(), e.getErrorCode()));
+        String messageText = e.getMessage() == null ? e.getErrorCode() : e.getMessage();
+        try {
+            // P2 triage F-08：message 取异常默认描述（原实现 code==message，诊断信息全丢）
+            send(RpcCodec.responseError(responseId, e.getErrorCode(), messageText));
+        } catch (Exception ex) {
+            // 兜底：错误响应自身构造/校验失败不得逸出 onMessage——不经 schema 校验直接出站
+            LOG.warn("nop.devtools.gateway.error-response-fail", ex);
+            Map<String, Object> error = new LinkedHashMap<>();
+            error.put("code", e.getErrorCode());
+            error.put("message", messageText);
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("id", responseId);
+            response.put("error", error);
+            sendRaw(JsonTool.stringify(response));
+        }
+    }
+
+    private void sendRaw(String text) {
+        synchronized (connection) {
+            try {
+                connection.sendMessage(text);
+            } catch (Exception e) {
+                LOG.warn("nop.devtools.gateway.send-fail", e);
+            }
+        }
     }
 
     private void send(String text) {

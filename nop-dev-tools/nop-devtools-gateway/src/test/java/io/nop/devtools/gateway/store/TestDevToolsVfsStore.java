@@ -103,8 +103,18 @@ class TestDevToolsVfsStore {
     }
 
     @Test
-    void missingMediaReturnsNull() {
-        assertNull(store.getMedia("0".repeat(64)));
+    void putContentRejectsPathTraversalFileName() {
+        // P2 triage F-12：fileName 可能携带外部输入（ledgerId），含 / 或 .. 显式拒绝
+        assertThrows(NopException.class, () -> store.putContent(
+                "/nop/devtools/touch-ledger/", "../evil.json", "x".getBytes()));
+        assertThrows(NopException.class, () -> store.putContent(
+                "/nop/devtools/touch-ledger/", "a/b.json", "x".getBytes()));
+    }
+
+    @Test
+    void getContentRejectsPathTraversalFileName() {
+        assertThrows(NopException.class, () -> store.getContent(
+                "/nop/devtools/touch-ledger/", "../../etc/passwd"));
     }
 
     @Test

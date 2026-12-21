@@ -22,6 +22,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TestProtocolConformance {
     private final Map<String, Object> fixtures = ProtocolSchemas.load("fixtures.json");
 
+    @Test
+    void missingSchemaResourceFailsExplicitly() {
+        // P2 triage F-09：资源缺失显式模块错误码并携带文件名（原实现 NPE 且不带文件名）
+        NopException error = assertThrows(NopException.class,
+                () -> ProtocolSchemas.load("no-such.schema.json"));
+        assertEquals("no-such.schema.json", error.getParam("file"));
+    }
+
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> samples() {
         return (List<Map<String, Object>>) fixtures.get("samples");

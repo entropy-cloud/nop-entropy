@@ -17,7 +17,6 @@ import io.nop.core.resource.component.ResourceComponentManager;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -170,6 +169,7 @@ public class DevToolsVfsStore {
      * 已存在同 id 文件时复用不重写。
      */
     public MediaRef putContent(String dir, String fileName, byte[] bytes) {
+        fileName = requireSegment(dir, fileName);
         String contentId = sha256(bytes);
         String path = dir + fileName;
         File target = toFile(path);
@@ -190,7 +190,7 @@ public class DevToolsVfsStore {
      * 不存在返回 {@code null}。
      */
     public byte[] getContent(String dir, String fileName) {
-        File target = toFile(dir + fileName);
+        File target = toFile(dir + requireSegment(dir, fileName));
         if (target.exists()) {
             try {
                 return Files.readAllBytes(target.toPath());
@@ -202,32 +202,21 @@ public class DevToolsVfsStore {
         return null;
     }
 
-    /** 按 mediaId 读取媒体字节；不存在返回 {@code null}。 */
-    public byte[] getMedia(String mediaId) {
-        String base = VFS_MEDIA_DIR + escapeKey(mediaId);
-        IResource exact = VirtualFileSystem.instance().getResource(base, true);
-        if (exact != null && exact.exists())
-            return readAll(exact);
-        for (String ext : new String[]{".png", ".jpg", ".webp", ".mp4", ".webm", ".json", ".bin"}) {
-            IResource candidate = VirtualFileSystem.instance().getResource(base + ext, true);
-            if (candidate != null && candidate.exists())
-                return readAll(candidate);
-        }
-        return null;
-    }
-
     // ---- internals ----
 
     private File toFile(String vfsPath) {
         return new File(writeRoot, vfsPath.substring(1));
     }
 
-    private static byte[] readAll(IResource resource) {
-        try (InputStream in = resource.getInputStream()) {
-            return in.readAllBytes();
-        } catch (IOException e) {
-            throw new NopException(NopDevToolsErrors.ERR_DEVTOOLS_MEDIA_READ_FAILED).param("path", resource.getPath()).cause(e);
-        }
+    /**
+     * fileName 必须是单一 VFS 路径段（P2 triage F-12）：dir 来自模块内常量、fileName
+     * 可能携带外部输入（如 ledgerId），含 {@code /} 或 {@code ..} 时显式拒绝路径穿越。
+     */
+    private static String requireSegment(String dir, String fileName) {
+        if (fileName == null || fileName.isBlank() || fileName.indexOf('/') >= 0 || fileName.contains(".."))
+            throw new NopException(NopDevToolsErrors.ERR_DEVTOOLS_STORE_PATH_INVALID)
+                    .param("dir", dir).param("fileName", String.valueOf(fileName));
+        return fileName;
     }
 
     private static byte[] decodeBase64(String value) {

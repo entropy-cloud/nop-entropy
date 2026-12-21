@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  nop-devtools-gateway 默认 bean 装配（P2 triage F-nop-devtools-gateway-06）：
+  DevToolsCorsFilter 此前无任何 IoC 注册，nop.devtools.cors.* 配置不生效。
+  经类型发现（Quarkus/Spring 收集 IHttpServerFilter）接入；开关门
+  nop.devtools.cors.enabled 默认 false，缺省装配零变化。
+-->
+<beans xmlns:x="/nop/schema/xdsl.xdef" xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+        http://www.springframework.org/schema/beans/spring-beans-2.5.xsd"
+       xmlns:ioc="ioc" x:validated="true" x:schema="/nop/schema/beans.xdef">
+
+    <bean id="nopDevToolsCorsFilter" class="io.nop.devtools.gateway.cors.DevToolsCorsFilter">
+        <ioc:condition>
+            <if-property name="nop.devtools.cors.enabled" enableIfMissing="false"/>
+        </ioc:condition>
+    </bean>
+</beans>

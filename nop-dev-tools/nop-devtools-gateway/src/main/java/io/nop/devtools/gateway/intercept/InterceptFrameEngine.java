@@ -10,6 +10,7 @@ import io.nop.devtools.gateway.ws.DevToolsSession;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -38,6 +39,8 @@ public class InterceptFrameEngine {
     private final long defaultTimeoutMs;
     /** 并发安全（FT1.1 织入：并发服务边界同时触发/resolve 不串帧不丢失；plan 2603 Phase 2 Fix）。 */
     private final Map<String, PendingFrame> pendingByEventId = new ConcurrentHashMap<>();
+    /** eventId 冲突时的唯一化后缀序号（P2 triage F-10：同 requestId 重试不覆盖在途 pending）。 */
+    private final AtomicLong pendingSeq = new AtomicLong();
 
     /** 权限校验出口：由 Runtime 注入（checker + 会话 securityContext），保持引擎与鉴权装配解耦。 */
     public interface PermissionGuard {
@@ -108,7 +111,10 @@ public class InterceptFrameEngine {
         CompletableFuture<Map<String, Object>> future = new CompletableFuture<>();
         String eventId = (String) payload.get("eventId");
         PendingFrame pending = new PendingFrame(future, phase);
-        pendingByEventId.put(eventId, pending);
+        // putIfAbsent 原子登记：同 requestId+phase 并发/重试时改用唯一后缀，前一个等待者
+        // 不会被覆盖，其 finally 也不会误删后登记条目（P2 triage F-10）
+        while (pendingByEventId.putIfAbsent(eventId, pending) != null)
+            payload.put("eventId", eventId = eventId + "#" + pendingSeq.incrementAndGet());
         try {
             session.sendEvent(EVENT_INTERCEPT_FRAME, payload);
             Map<String, Object> resolve;
@@ -214,6 +220,11 @@ public class InterceptFrameEngine {
                 throw new NopException(ERR_DEVTOOLS_INTERCEPT_PATCH_INVALID);
             if (path.startsWith("/"))
                 path = path.substring(1);
+            // 含层级的 JSON Pointer 未实现：显式拒绝而非静默当作扁平键（P2 triage F-12）
+            if (path.indexOf('/') >= 0)
+                throw new NopException(ERR_DEVTOOLS_INTERCEPT_PATCH_INVALID)
+                        .param("path", path)
+                        .param("detail", "nested JSON pointer paths are not supported; top-level keys only");
             switch (opName) {
                 case "replace", "add" -> targetMap.put(path, op.get("value"));
                 case "remove" -> targetMap.remove(path);

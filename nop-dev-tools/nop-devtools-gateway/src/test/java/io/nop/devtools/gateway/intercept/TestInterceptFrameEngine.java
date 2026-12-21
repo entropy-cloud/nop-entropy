@@ -116,6 +116,35 @@ class TestInterceptFrameEngine {
         return thread;
     }
 
+    @Test
+    void patchRejectsNestedPointerPathExplicitly() throws Exception {
+        runtime.interceptRegistry().register("user/query", Map.of());
+        Map<String, Object> target = new LinkedHashMap<>(Map.of("v", 1));
+        // P2 triage F-12：含层级的 JSON Pointer path 显式拒绝，不静默当作扁平键。
+        // applyPatch 在裁决线程（future.get 返回后）执行：异常经 ExecutionException 包装
+        // 从 onServiceBoundaryDetailed 逸出到驱动线程，须以 uncaught handler 捕获
+        java.util.concurrent.atomic.AtomicReference<Throwable> uncaught =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Map<String, Object> targetRef = target;
+        Thread driver = new Thread(() -> lastOutcome = runtime.interceptEngine().onServiceBoundary(session,
+                "after:handler", "user/query", "r-nested", null, targetRef, 5L));
+        driver.setUncaughtExceptionHandler((t, e) -> uncaught.set(e));
+        int previousCount = wsSession.outbound.size();
+        driver.start();
+        try {
+            assertTrue(wsSession.awaitMessageAfter(previousCount, 10_000),
+                    "intercept frame must be sent");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        String eventId = (String) lastPayload().get("eventId");
+        runtime.interceptEngine().resolve(session, eventId, "modify",
+                List.of(Map.of("op", "replace", "path", "/a/b", "value", 1)), null);
+        driver.join(2_000);
+        assertTrue(uncaught.get() instanceof NopException,
+                "嵌套 pointer path 必须在裁决线程显式失败，实际: " + uncaught.get());
+    }
+
     private InterceptFrameEngine.Outcome outcomeOf(Thread driver) {
         try {
             driver.join(2_000);

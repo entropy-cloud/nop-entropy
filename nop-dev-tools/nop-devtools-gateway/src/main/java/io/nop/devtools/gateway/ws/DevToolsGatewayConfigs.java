@@ -34,6 +34,10 @@ public interface DevToolsGatewayConfigs {
     IConfigReference<Long> CFG_DEVTOOLS_GATEWAY_INTERCEPT_TIMEOUT_MS = varRef(s_loc,
             "nop.devtools.gateway.intercept-default-timeout-ms", Long.class, 3_000L);
 
+    @Description("capture.upload 单次上传 bytes 字段（base64 字符串）长度上限。超出显式拒绝")
+    IConfigReference<Integer> CFG_DEVTOOLS_GATEWAY_MAX_UPLOAD_BYTES = varRef(s_loc,
+            "nop.devtools.gateway.max-upload-bytes", Integer.class, 5_000_000);
+
     @Description("是否启用开发态 CORS 过滤器（plan 2598 Phase 2）。默认关闭；仅对白名单 Origin 精确回显")
     IConfigReference<Boolean> CFG_DEVTOOLS_CORS_ENABLED = varRef(s_loc, "nop.devtools.cors.enabled", Boolean.class,
             false);
@@ -41,4 +45,8 @@ public interface DevToolsGatewayConfigs {
     @Description("CORS Origin 白名单（逗号分隔）。不支持通配 *，与 credentials 组合永不放开")
     IConfigReference<String> CFG_DEVTOOLS_CORS_ALLOWED_ORIGINS = varRef(s_loc,
             "nop.devtools.cors.allowed-origins", String.class, "");
+
+    @Description("CORS 过滤器作用路径前缀（逗号分隔）。空 = 全部路径；配置后仅命中前缀的请求参与 CORS 处理")
+    IConfigReference<String> CFG_DEVTOOLS_CORS_PATH_PREFIXES = varRef(s_loc,
+            "nop.devtools.cors.path-prefixes", String.class, "");
 }

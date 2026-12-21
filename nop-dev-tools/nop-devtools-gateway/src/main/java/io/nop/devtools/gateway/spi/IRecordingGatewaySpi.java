@@ -16,6 +16,14 @@ public interface IRecordingGatewaySpi {
     /** 能力标识；{@code session.attach} 的 capabilities 协商据此回显。 */
     String CAPABILITY_RECORDING_V1 = "recording.v1";
 
+    /**
+     * record.start options 键：发起者持有 {@code devtools:record:cross-user} 权限位时由
+     * 网关置位（P2 triage F-05）；实现侧据此放行跨用户归属写入。与 recorder 侧
+     * {@code RecordingConstants.META_ALLOW_CROSS_USER} 同名（实现经 options 透传为
+     * 会话 metadata）。
+     */
+    String OPTION_ALLOW_CROSS_USER = "allowCrossUser";
+
     /** 开始录制；返回实现侧会话标识。 */
     String start(String sessionId, String ownerUserId, java.util.Map<String, Object> options);
 

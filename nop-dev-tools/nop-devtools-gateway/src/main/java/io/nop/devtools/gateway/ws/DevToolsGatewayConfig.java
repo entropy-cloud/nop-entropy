@@ -7,7 +7,6 @@ import io.nop.api.core.auth.IActionAuthChecker;
 import io.nop.api.core.auth.IUserContextExtractor;
 import io.nop.api.core.ioc.BeanContainer;
 import io.nop.core.initialize.ICoreInitializer;
-import io.nop.devtools.gateway.spi.ICaptureMediaStoreSpi;
 import io.nop.devtools.gateway.spi.IRecordingGatewaySpi;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,10 +65,6 @@ public class DevToolsGatewayConfig implements ICoreInitializer {
                     .tryGetBeanByType(IRecordingGatewaySpi.class);
             if (recordingSpi != null)
                 runtime.setRecordingSpi(recordingSpi);
-            ICaptureMediaStoreSpi mediaStoreSpi = BeanContainer.instance()
-                    .tryGetBeanByType(ICaptureMediaStoreSpi.class);
-            if (mediaStoreSpi != null)
-                runtime.setMediaStoreSpi(mediaStoreSpi);
         }
         DevToolsGatewayRuntime.installSingleton(runtime);
         LOG.info("nop.devtools.gateway.initialized:leaseTtl={},logCapacity={},interceptTimeout={}",
