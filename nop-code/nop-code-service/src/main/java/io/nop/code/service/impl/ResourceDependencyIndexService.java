@@ -28,10 +28,10 @@ import io.nop.dao.api.IEntityDao;
 import io.nop.dao.txn.ITransactionTemplate;
 import io.nop.orm.IOrmSession;
 import io.nop.orm.IOrmTemplate;
+import jakarta.inject.Inject;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import jakarta.inject.Inject;
 
 import java.sql.Timestamp;
 import java.util.ArrayList;

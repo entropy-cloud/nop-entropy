@@ -62,6 +62,10 @@ public class NopCodeModelSymbolStore {
             }
 
             IEntityDao<NopCodeSymbol> symDao = daoProvider.daoFor(NopCodeSymbol.class);
+            // F-nop-code-service-17：按 fileId 一次性删除旧符号（覆盖字段删除/实体改名后的
+            // 残留行），再批量插入；不再逐符号 get+delete+insert（3 次往返/符号的 N+1）
+            symDao.deleteByQuery(new io.nop.api.core.beans.query.QueryBean()
+                    .addFilter(io.nop.api.core.beans.FilterBeans.eq("fileId", fileId)));
             for (CodeSymbol symbol : symbols) {
                 String symId = symbolId(indexId, filePath, symbol.getQualifiedName());
                 NopCodeSymbol entity = (NopCodeSymbol) ormTemplate.newEntity(NopCodeSymbol.class.getName());
@@ -79,18 +83,11 @@ public class NopCodeModelSymbolStore {
                 entity.setDocumentation(symbol.getDocumentation());
                 entity.setFilePath(filePath);
                 entity.setLanguage("MODEL");
-                saveReplacingExisting(symDao, entity);
+                symDao.saveEntity(entity);
             }
             session.flush();
             return null;
         });
     }
 
-    private void saveReplacingExisting(IEntityDao<NopCodeSymbol> dao, NopCodeSymbol entity) {
-        // 幂等替换：先删旧行再插入（确定性 id 保证二次全量索引不产生重复）
-        NopCodeSymbol old = dao.getEntityById(entity.getId());
-        if (old != null)
-            dao.deleteEntity(old);
-        dao.saveEntity(entity);
-    }
 }

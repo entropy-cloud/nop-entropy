@@ -4,8 +4,6 @@ import io.nop.biz.BizConstants;
 import io.nop.biz.model.BizActionModel;
 import io.nop.biz.model.BizLoaderModel;
 import io.nop.biz.model.BizModel;
-import io.nop.code.core.model.CodeSymbol;
-import io.nop.code.core.model.CodeSymbolKind;
 import io.nop.core.resource.IResource;
 import io.nop.core.resource.VirtualFileSystem;
 import io.nop.xlang.xdsl.DslModelParser;

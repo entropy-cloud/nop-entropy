@@ -181,6 +181,10 @@ public class FluxViewEdgeExtractor implements IResourceEdgeExtractor {
         }
         if (node.getChildren() != null) {
             for (XNode child : node.getChildren()) {
+                // F-nop-code-service-15：`then` 分支已在上方递归过其步骤，此处再递归会使
+                // 深层步骤被访问 2^深度 次（重复 FLOW 事实）——跳过，保证单一递归路径
+                if ("then".equals(child.getTagName()))
+                    continue;
                 collectFlowEdges(child, out);
             }
         }

@@ -1,20 +1,5 @@
 package io.nop.code.service.impl.graph;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
-
 import io.nop.api.core.annotations.ioc.InjectValue;
 import io.nop.api.core.beans.FilterBeans;
 import io.nop.api.core.beans.query.QueryBean;
@@ -44,6 +29,21 @@ import jakarta.inject.Inject;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 
 import static io.nop.code.service.NopCodeErrors.ERR_CODE_EXPORT_ARTIFACT_ROOT_MISSING;
 import static io.nop.code.service.NopCodeErrors.ERR_CODE_EXPORT_PAYLOAD_TOO_LARGE;
@@ -295,6 +295,11 @@ public class CodeIndexExporter implements io.nop.code.service.graph.ICodeIndexEx
     private Map<String, Object> symbolRow(NopCodeSymbol e, boolean debug) {
         Map<String, Object> row = base();
         row.put("id", e.getId());
+        // identity contract for consumers: read these fields, never parse the id
+        row.put("symbolId", e.getId());
+        row.put("indexId", e.getIndexId());
+        row.put("symbolKey", e.getSymbolKey());
+        row.put("keyVersion", e.getSymbolKeyVersion());
         row.put("kind", e.getKind());
         row.put("name", e.getName());
         row.put("qualifiedName", e.getQualifiedName());

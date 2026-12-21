@@ -4,8 +4,8 @@ import io.nop.code.core.adapter.INopModelAdapter;
 import io.nop.code.core.model.CodeSymbol;
 import io.nop.code.core.model.CodeSymbolKind;
 import io.nop.core.lang.json.JObject;
-import io.nop.core.resource.IResource;
 import io.nop.core.lang.json.JsonTool;
+import io.nop.core.resource.IResource;
 
 import java.util.ArrayList;
 import java.util.HashSet;

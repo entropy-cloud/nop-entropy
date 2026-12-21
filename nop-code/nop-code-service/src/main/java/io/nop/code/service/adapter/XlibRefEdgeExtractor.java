@@ -66,20 +66,17 @@ public class XlibRefEdgeExtractor implements IResourceEdgeExtractor {
             }
         }
 
-        // page.yaml/flux.yaml：文本扫描 xpl:lib
-        if (path.endsWith(".page.yaml") || path.endsWith(".flux.yaml")) {
-            String text = readTextSafe(resource);
-            if (text != null) {
-                Matcher lm = XPL_LIB_PATTERN.matcher(text);
-                while (lm.find())
-                    addEdgeFact(baseDir, lm.group(1), collectedPaths, seen, out);
-            }
-        }
         return out;
     }
 
     private void scanXNode(XNode node, String baseDir, Set<String> collectedPaths,
                            Set<String> seen, List<ResourceEdgeFact> out) {
+        // F-nop-code-service-16：view.xml 内 `<c:include src>` 也产 INCLUDE 边（类契约）
+        if ("c:include".equals(node.getTagName())) {
+            String src = node.attrText("src");
+            if (src != null && !src.isEmpty())
+                addEdgeFact(baseDir, src, collectedPaths, seen, out);
+        }
         node.forEachAttr((name, value) -> {
             if (name != null && name.endsWith("xpl:lib") && value != null) {
                 String v = value.asString();

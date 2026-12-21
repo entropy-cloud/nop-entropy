@@ -76,6 +76,43 @@ public class TestEdgeExtractorHardening extends JunitAutoTestCase {
                 "斜杠形式 @mutation:save/id 边必须保留，实际: " + dump);
     }
 
+    /**
+     * F-nop-code-service-15：嵌套 `then` 不得重复遍历——每个父子链只产一条 FLOW 事实，
+     * 无重复项（修复前深层步骤被访问 2^深度 次）。
+     */
+    @Test
+    public void testNestedThenFlowEdgesNoDuplicates() throws Exception {
+        Path tmpDir = Path.of("..", "..", "_tmp", "plan-2649").toAbsolutePath().normalize();
+        Files.createDirectories(tmpDir);
+        Path view = tmpDir.resolve("nested-flow.view.xml");
+        Files.writeString(view, "<view bizObjName=\"demo\" x:schema=\"/nop/schema/xui/xview.xdef\" "
+                + "xmlns:x=\"/nop/schema/xdsl.xdef\">\n"
+                + "  <dialog id=\"d\">\n"
+                + "    <action id=\"a1\" action=\"confirm\">\n"
+                + "      <then>\n"
+                + "        <action id=\"a2\" action=\"ajax\">\n"
+                + "          <then>\n"
+                + "            <action id=\"a3\" action=\"ajax\"/>\n"
+                + "          </then>\n"
+                + "        </action>\n"
+                + "      </then>\n"
+                + "    </action>\n"
+                + "  </dialog>\n"
+                + "</view>\n");
+
+        IResource resource = VirtualFileSystem.instance().getResource(url(view.toString()));
+        List<ResourceEdgeFact> facts = new FluxViewEdgeExtractor()
+                .extract(resource, null, Set.of());
+
+        List<String> flows = facts.stream()
+                .filter(f -> "FLOW".equals(f.getEdgeType()))
+                .map(ResourceEdgeFact::getToPath)
+                .toList();
+
+        assertEquals(List.of("a1#then#a2", "a2#then#a3"), flows,
+                "嵌套 then 链必须恰好各产一条 FLOW 边且顺序稳定，实际: " + flows);
+    }
+
     @Test
     public void testResolveXmetaExcludesDeltaAndIsDeterministic() throws Exception {
         // 合成 xbiz：schema bizObjName="child"（child.xmeta 同时存在 base 与 _delta/L001、L002 副本）

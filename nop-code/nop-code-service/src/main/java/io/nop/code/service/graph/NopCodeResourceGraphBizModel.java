@@ -6,7 +6,6 @@ import io.nop.api.core.annotations.biz.BizQuery;
 import io.nop.api.core.annotations.ioc.InjectValue;
 import io.nop.api.core.beans.FilterBeans;
 import io.nop.api.core.exceptions.NopException;
-import io.nop.code.service.graph.ResourceDependencyEdgeDto;
 import io.nop.code.dao.entity.NopResourceDependency;
 import io.nop.code.service.NopCodeErrors;
 import io.nop.graph.algorithm.ImpactPropagator;
@@ -103,6 +102,9 @@ public class NopCodeResourceGraphBizModel {
                 io.nop.api.core.beans.FilterBeans.eq("fromPath", path),
                 io.nop.api.core.beans.FilterBeans.eq("toPath", path)));
         query.addOrderField("layerPriority", false);
+        // F-nop-code-service-14：补确定性次级排序键——同 layerPriority 行的取舍不再由 DB 决定
+        query.addOrderField("fromPath", false);
+        query.addOrderField("toPath", false);
         return map(daoProvider.daoFor(NopResourceDependency.class).findAllByQuery(query));
     }
 
@@ -530,6 +532,7 @@ public class NopCodeResourceGraphBizModel {
 
         // 行内覆盖明细（层数自然有界，上限仍受 maxLimit 保护）
         List<Map<String, Object>> rows = new ArrayList<>();
+        int returnedEdgeCount = 0;
         if (!basePaths.isEmpty()) {
             QueryBean edgeQuery = new QueryBean();
             edgeQuery.addFilter(FilterBeans.eq("indexId", indexId));
@@ -554,6 +557,7 @@ public class NopCodeResourceGraphBizModel {
                 @SuppressWarnings("unchecked")
                 List<Map<String, Object>> list = (List<Map<String, Object>>) row.get("overrides");
                 list.add(ov);
+                returnedEdgeCount++;
                 byPath.put(e.getToPath(), row);
             }
             // 保持 toPath 升序输出
@@ -567,6 +571,8 @@ public class NopCodeResourceGraphBizModel {
         Map<String, Object> out = new HashMap<>();
         out.put("rows", rows);
         out.put("total", total);
+        // F-nop-code-service-13：明细以 maxLimit 截断时不再静默——显式披露 truncated 标志
+        out.put("truncated", returnedEdgeCount < total);
         return out;
     }
 

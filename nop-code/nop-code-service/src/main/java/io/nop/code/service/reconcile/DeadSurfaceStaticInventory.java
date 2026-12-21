@@ -116,7 +116,11 @@ public final class DeadSurfaceStaticInventory {
 
     private static String resolveSingleIndexId(IDaoProvider daoProvider) {
         IEntityDao<NopResourceDependency> dao = daoProvider.daoFor(NopResourceDependency.class);
-        List<NopResourceDependency> rows = dao.findAllByQuery(new io.nop.api.core.beans.query.QueryBean());
+        // F-nop-code-service-20：只需 distinct indexId，不整表加载
+        io.nop.api.core.beans.query.QueryBean query = new io.nop.api.core.beans.query.QueryBean();
+        query.addField(io.nop.api.core.beans.query.QueryFieldBean.forField("indexId"));
+        query.setDistinct(true);
+        List<NopResourceDependency> rows = dao.findAllByQuery(query);
         Set<String> indexIds = new LinkedHashSet<>();
         for (NopResourceDependency row : rows)
             indexIds.add(row.getIndexId());
