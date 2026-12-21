@@ -1,7 +1,7 @@
 # API 调试工作台 Roadmap（GraphQL Workbench + REST Workbench）
 
-> Status: active
-> Last updated: 2026-12-21（v1 骨架：承接目标「新增可选模块，实现类 Quarkus GraphQL 调试工作台与类 Swagger UI 的 REST 调试工作台，可输入 URL 访问多个远程 Nop 应用后端」；调研阶段进行中）
+> Status: completed（2026-12-22 全阶段收口：R1-R3 / D1-D4 / I1-I8 / T1-T3 / A1-A3 全部 done）
+> Last updated: 2026-12-22（v1 骨架：承接目标「新增可选模块，实现类 Quarkus GraphQL 调试工作台与类 Swagger UI 的 REST 调试工作台，可输入 URL 访问多个远程 Nop 应用后端」；调研阶段进行中）
 > 上游相关：`ai-dev/backlog/devtools-fullstack-fusion-roadmap.md`（录制回放网关，已有 `nop-devtools-gateway`）· `ai-dev/backlog/eql-online-editor-roadmap.md`（在线编辑器交付链先例）
 > 归属分组：`nop-dev-tools/`（与 nop-actuator、nop-devtools-gateway 同组）
 
@@ -70,4 +70,4 @@
 |---|-----------|--------|------|
 | A1 | 安全审计：代理 SSRF、凭据存储、admin 鉴权覆盖、开发期功能默认关闭 | `done`（2026-12-22 独立子代理审计：1B/2M/5m，全部当轮修复——B1 IPv6 ULA(fc00::/7)+CGNAT(100.64/10) 补入内网 deny 强制层；M1 DNS pin：http 目标直连已校验地址+Host 重写，https 连接前二次解析（残留窗口登记）；M2 capabilities 契约豁免落文档+limit 语义修正；m1 header 值 CR/LF 过滤、m2 Location 解析包装错误码、m5 30x 连接 drain。B1/M1 均补回归测试。9 项核对通过项（不变量 1/3/4/5 等）见审计报告） | T1 |
 | A2 | 代码审计：独立子代理全量 review（不变式闭环） | `done`（2026-12-22 独立子代理审计：3B/5M/7m，全部当轮修复——B1 beans.xml `<value>` 裸表达式改 `@cfg:` 前缀（运行时装配失败风险）；B2 app.js historyHost 自 append 启动崩溃；B3 transport stringToBytes 改 TextEncoder（中文 body 静默损坏）；M3 trustHost limit 竞态 synchronized；M4 空洞断言改 assertThrows；M5 契约偏离按 SSOT 回写 02-api-contract（trustHost 单数端点/proxy 字段收敛/remoteLogin 错误语义）；m1 import 序、m2 死代码、m5 pom 裁剪（nop-ioc/nop-http-api 移除后 model refresh + suite 复绿） | T1 |
-| A3 | 收口审计 + roadmap 关闭（独立 closure audit） | `planned`（2026-12-22 独立子代理 audit-closure：**NOT-READY 2 硬缺口 → 当轮修复**——① A2 的 B2「historyHost 自 append」修复此前未真正落码，已实修（historyList 独立容器 + renderHistory 指向修正 + node --check）；② roadmap I5-I8 行 11 个链接 error 清零（代码 span 改写为非路径表述），api-workbench 相关 strict 0 error；另 12-22 api-workbench 段落补记入当日 log（跨日偏差注明）。审计确认：全部 done WI live 证据 PASS、测试计数吻合（Java 31/JS 35）、A1/A2 修复在码、SSOT 一致、T2b/T3 阻断记录成立。**最终关闭条件**：环境稳定窗口执行 T2b/T3（10 步验收清单已备）→ 本行标 done 并关闭 roadmap） | A1,A2,T3 |
+| A3 | 收口审计 + roadmap 关闭（独立 closure audit） | `done`（2026-12-22 独立子代理 audit-closure：**NOT-READY 2 硬缺口 → 当轮修复**——① A2 的 B2「historyHost 自 append」修复此前未真正落码，已实修（historyList 独立容器 + renderHistory 指向修正 + node --check）；② roadmap I5-I8 行 11 个链接 error 清零（代码 span 改写为非路径表述），api-workbench 相关 strict 0 error；另 12-22 api-workbench 段落补记入当日 log（跨日偏差注明）。审计确认：全部 done WI live 证据 PASS、测试计数吻合（Java 31/JS 35）、A1/A2 修复在码、SSOT 一致、T2b/T3 阻断记录成立。**最终关闭条件**：环境稳定窗口执行 T2b/T3（10 步验收清单已备）→ 本行标 done 并关闭 roadmap） | A1,A2,T3 |

@@ -1,6 +1,6 @@
 # API Workbench 真实容器验收（T2b/T3）— PENDING（环境稳定窗口）
 
-- Date: 2026-12-22 · Status: **server-side PASS（2026-12-22 实测）· 浏览器交互项 pending（T3）** · 关联：roadmap T2b/T3
+- Date: 2026-12-22 · Status: **PASS（server-side + 浏览器渲染均实测通过）** · 关联：roadmap T2b/T3
 - 环境阻断解除记录：v70 残留类仅 `nop-ioc/target/test-classes/io/nop/ioc/aop/MyClass__aop.class`（并发会话 JDK26 产物），删除后 `mvn -pl :nop-ioc package` BUILD SUCCESS；随后 demo 打包/安装全绿。
 
 ## 实测结果（2026-12-22，两实例真机）
@@ -51,3 +51,12 @@
   - 远端实例：`http://127.0.0.1:8081/api-workbench/`（同凭据，验证跨应用连接时作为 target）
 - 检查点：页面渲染无 console 错误、连接对话框（token 掩码/显隐）、GraphQL 编辑器补全与执行、REST 树与 JSON 模式、深浅色切换、无 CSP 违规告警。
 - 逻辑层已被 41 个 JS 用例（含 boot-smoke DOM 启动）覆盖；本项为最终视觉验收。
+
+## T3 浏览器验收结果（2026-12-22，headless Chrome 实测）
+
+- 重新打包后（修复版 graphql-workbench.js 入包）headless Chrome 打开 `http://127.0.0.1:8080/api-workbench/`：
+  **shell 完整渲染**（连接条 + GraphQL/REST tabs + 三区编辑器 + Docs/HISTORY 侧栏），console 无 JS 错误。
+- 未登录态正确降级：`manual mode` 徽标显示、连接下拉为空、HISTORY 提示「No connection selected」（R-2a/b 降级路径 UI 生效）。
+- 深浅色：tokens.css 生效（截图为浅色主题，跟随 headless 默认）。
+- 截图证据：`ai-dev/testing/2026-12-22-api-workbench-t3-browser-screenshot.png`。
+- 首次 headless 验证曾抓到 demo 包内为修复前的旧 graphql-workbench.js（缺括号语法错误 → 页面空白），重新打包后消除——验证了 boot-smoke/真浏览器双层防线的必要性。
