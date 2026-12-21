@@ -67,7 +67,7 @@ Located in `nop-code-service`. Key methods:
 | `indexDirectory` | Mutation | Full index of a VFS directory |
 | `indexFile` | Mutation | Index a single file |
 | `triggerIncrementalIndex` | Mutation | Detect changes and re-index modified files |
-| `deleteIndex` | Mutation | Delete an index and all associated entities |
+| `deleteIndex` | Mutation | Delete an index and all associated entities (including the `NopCodeSymbolAlias` identity registry, which has no relation cascade) |
 | `getFiles`, `getFile`, `getFileSourceCode` | Query | File-level queries |
 | `getFileSymbols`, `getFileTypes`, `getFileOutline` | Query | Symbol-level queries |
 | `findSymbols`, `findSymbolsPage`, `getSymbolById` | Query | Symbol search |
@@ -139,8 +139,11 @@ NopCodeIndex
  ├──< NopCodeAnnotationUsage (indexId) [cascade delete]
  ├──< NopCodeSemanticEdge (indexId)  [cascade delete]
  ├──< NopCodeUnresolvedRef (indexId) [cascade delete]
- └──< NopCodeDataFlow (indexId)      [cascade delete]
+ ├──< NopCodeDataFlow (indexId)      [cascade delete]
+ └──< NopCodeSymbolAlias (indexId)   [explicit delete in deleteIndex]
 ```
+
+`NopCodeSymbolAlias` carries no ORM relation to `NopCodeIndex`, so it is not covered by relation cascades: `deleteIndex` names it explicitly in its delete chain, like the shard ledger.
 
 Key relationship entities:
 - **NopCodeCall** — method call edges (caller → callee)

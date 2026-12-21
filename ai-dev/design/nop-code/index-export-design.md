@@ -105,7 +105,7 @@ split（`split=true`）：artifact 目录下 `manifest.json` + 每集合 `<colle
 | 集合（实体） | 导出字段 | `debug=true` 追加 |
 |------|---------|----------------------|
 | `files`（NopCodeFile） | id, filePath, language, lineCount, fileHash, packageName | sourceCode, imports, lastModified, fileSize |
-| `symbols`（NopCodeSymbol） | id, kind, name, qualifiedName, accessModifier, deprecated, documentation, line, column, endLine, endColumn, parentId, declaringSymbolId, superClassName, signature, returnType, fieldType, filePath, language, isExported*, isAsync*, typeParameters*, usageCount* | modifiers, rawReturnType, rawFieldType, extData |
+| `symbols`（NopCodeSymbol） | id, symbolId, indexId, symbolKey, keyVersion, kind, name, qualifiedName, accessModifier, deprecated, documentation, line, column, endLine, endColumn, parentId, declaringSymbolId, superClassName, signature, returnType, fieldType, filePath, language, isExported*, isAsync*, typeParameters*, usageCount* | modifiers, rawReturnType, rawFieldType, extData |
 | `calls`（NopCodeCall） | id, callerId, calleeId, fileId, line, column, callType, provenance, confidence** | — |
 | `inheritances`（NopCodeInheritance） | id, subTypeId, superTypeId, superTypeQualifiedName‡, relationType, provenance | — |
 | `annotationUsages`（NopCodeAnnotationUsage） | id, annotationTypeId, annotationTypeQualifiedName‡, annotatedSymbolId, attributes, line, column, provenance | — |

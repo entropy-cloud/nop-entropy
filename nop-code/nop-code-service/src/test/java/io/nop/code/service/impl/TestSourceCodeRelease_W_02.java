@@ -53,8 +53,8 @@ public class TestSourceCodeRelease_W_02 extends JunitAutoTestCase {
 
         @Override
         public ProjectAnalysisResult analyzeProject(IResourceLoader resourceLoader, String vfsPath,
-                                                    String filePattern) {
-            ProjectAnalysisResult result = super.analyzeProject(resourceLoader, vfsPath, filePattern);
+                                                    String filePattern, String indexId) {
+            ProjectAnalysisResult result = super.analyzeProject(resourceLoader, vfsPath, filePattern, indexId);
             captured.add(result);
             return result;
         }

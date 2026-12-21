@@ -234,13 +234,15 @@ public class TestIncrementalCalleeResolution extends JunitAutoTestCase {
         assertEquals(2, changed);
 
         String newCalleeId = symbolIdByQn(indexId, CALLEE_QN);
-        assertNotEquals(oldCalleeId, newCalleeId, "re-analyzed callee must hold a fresh symbol id");
+        // deterministic identity: the declaration did not change, so re-analysis must keep the id
+        assertEquals(oldCalleeId, newCalleeId, "an unchanged declaration keeps its symbol id");
 
         String checkId = symbolIdByQn(indexId, "app.Caller.check");
         assertTrue(hasEdgeTo(indexId, checkId, newCalleeId),
-                "changed→changed edge must resolve to the callee's new symbol id");
-        assertFalse(hasEdgeTo(indexId, checkId, oldCalleeId),
-                "no edge may point at the deleted old symbol id");
+                "changed→changed edge must resolve to the callee's current symbol id");
+        assertEquals(1, callRowsFrom(indexId, checkId).stream()
+                .filter((row) -> newCalleeId.equals(row.getCalleeId())).count(),
+                "recovery must not duplicate the edge");
 
         codeIndexService.deleteIndex(indexId);
     }
@@ -318,13 +320,14 @@ public class TestIncrementalCalleeResolution extends JunitAutoTestCase {
         codeIndexService.triggerIncrementalIndex(indexId, fileTriggerPath(src), null);
 
         String newCalleeId = symbolIdByQn(indexId, CALLEE_QN);
-        assertNotEquals(oldCalleeId, newCalleeId);
+        assertEquals(oldCalleeId, newCalleeId, "an unchanged declaration keeps its symbol id");
 
         String checkId = symbolIdByQn(indexId, "app.Caller.check");
         assertTrue(hasEdgeTo(indexId, checkId, newCalleeId),
-                "dependent caller edge must be recovered onto the callee's new symbol id");
-        assertFalse(hasEdgeTo(indexId, checkId, oldCalleeId),
-                "no recovered edge may point at the deleted old symbol id");
+                "dependent caller edge must be recovered onto the callee's current symbol id");
+        assertEquals(1, callRowsFrom(indexId, checkId).stream()
+                .filter((row) -> newCalleeId.equals(row.getCalleeId())).count(),
+                "recovery must not duplicate the edge");
         assertTrue(codeIndexService.getLastIncrementalAffectedFiles(indexId).stream()
                         .anyMatch(f -> f.endsWith("Caller.java")),
                 "seeded dependency must surface Caller.java in the affected set");
@@ -371,13 +374,14 @@ public class TestIncrementalCalleeResolution extends JunitAutoTestCase {
         codeIndexService.indexFile(indexId, CALLEE_PATH, CALLEE_V2);
 
         String newCalleeId = symbolIdByQn(indexId, CALLEE_QN);
-        assertNotEquals(oldCalleeId, newCalleeId);
+        assertEquals(oldCalleeId, newCalleeId, "an unchanged declaration keeps its symbol id");
 
         String checkId = symbolIdByQn(indexId, "app.Caller.check");
         assertTrue(hasEdgeTo(indexId, checkId, newCalleeId),
-                "indexFile recovery must re-target the dependent edge to the new symbol id");
-        assertFalse(hasEdgeTo(indexId, checkId, oldCalleeId),
-                "no edge may point at the deleted old symbol id");
+                "indexFile recovery must re-target the dependent edge to the current symbol id");
+        assertEquals(1, callRowsFrom(indexId, checkId).stream()
+                .filter((row) -> newCalleeId.equals(row.getCalleeId())).count(),
+                "recovery must not duplicate the edge");
 
         codeIndexService.deleteIndex(indexId);
     }

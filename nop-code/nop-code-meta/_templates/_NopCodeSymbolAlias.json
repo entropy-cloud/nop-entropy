@@ -1,0 +1,15 @@
+{
+  "id": "",
+  "indexId": "",
+  "oldKey": "",
+  "newKey": "",
+  "reason": "",
+  "status": "",
+  "oldSymbolId": "",
+  "newSymbolId": "",
+  "createdAt": "2000-01-01 14:00:00",
+  "validFrom": "2000-01-01 14:00:00",
+  "validTo": "2000-01-01 14:00:00",
+  "deletedAt": "2000-01-01 14:00:00",
+  "deleteReason": ""
+}

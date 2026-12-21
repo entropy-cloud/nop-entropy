@@ -94,13 +94,21 @@ public class TestUnresolvedRefLifecycle extends JunitAutoTestCase {
         return sym.getId();
     }
 
+    /**
+     * A qualified name owned by exactly one symbol. qualifiedName is explicitly not unique
+     * (overloaded constructors share Type.Type), so picking any symbol made this test depend
+     * on row order; with deterministic symbol ids that latent flake became visible.
+     */
     private String anySymbolQn(String indexId) {
         IEntityDao<io.nop.code.dao.entity.NopCodeSymbol> dao = daoProvider.daoFor(io.nop.code.dao.entity.NopCodeSymbol.class);
-        io.nop.code.dao.entity.NopCodeSymbol sym = dao.findAllByQuery(
-                        new io.nop.api.core.beans.query.QueryBean().addFilter(
-                                io.nop.api.core.beans.FilterBeans.eq("indexId", indexId)).limit(1))
-                .get(0);
-        return sym.getQualifiedName();
+        java.util.Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+        for (io.nop.code.dao.entity.NopCodeSymbol sym : dao.findAllByQuery(
+                new io.nop.api.core.beans.query.QueryBean().addFilter(
+                        io.nop.api.core.beans.FilterBeans.eq("indexId", indexId)).limit(10000))) {
+            counts.merge(String.valueOf(sym.getQualifiedName()), 1, Integer::sum);
+        }
+        return counts.entrySet().stream().filter((entry) -> entry.getValue() == 1).map(java.util.Map.Entry::getKey)
+                .findFirst().orElseThrow(() -> new IllegalStateException("no unique qualified name in " + indexId));
     }
 
     @Test

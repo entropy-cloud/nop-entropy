@@ -13,6 +13,7 @@ entity:
     NopCodeSemanticEdge: 语义边
     NopCodeShardLedger: 分片构建登记
     NopCodeSymbol: 符号
+    NopCodeSymbolAlias: 符号身份别名
     NopCodeUnresolvedRef: 未解析引用
     NopCodeUsage: 符号引用
     NopResourceDependency: 资源依赖
@@ -264,6 +265,7 @@ prop:
       kind: 符号类型
       kind_label: 符号类型
       language: 语言(反规范化)
+      legacyId: 旧符号ID
       line: 起始行
       members: 成员
       modifiers: 修饰符
@@ -281,9 +283,25 @@ prop:
       subTypes: 子类型
       superClassName: 父类名
       superTypes: 父类型
+      symbolKey: 符号自然键
+      symbolKeyVersion: 符号键版本
       typeParameters: 泛型参数
       usageCount: 使用次数
       usages: 引用
+    NopCodeSymbolAlias:
+      createdAt: 创建时间
+      deleteReason: 删除原因
+      deletedAt: 删除时间
+      id: 主键
+      indexId: 索引ID
+      newKey: 新键
+      newSymbolId: 新符号ID
+      oldKey: 旧键
+      oldSymbolId: 旧符号ID
+      reason: 原因
+      status: 状态
+      validFrom: 生效时间
+      validTo: 失效时间
     NopCodeUnresolvedRef:
       attemptCount: 重试次数
       candidates: 候选列表

@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +18,12 @@ import io.nop.treesitter.compat.TSTree;
 import io.nop.treesitter.compat.TreeSitterLanguage;
 import io.nop.treesitter.compat.TreeSitterTypescript;
 
+import io.nop.code.core.analyzer.CodeAnalysisContext;
 import io.nop.code.core.analyzer.ICodeFileAnalyzer;
+import io.nop.code.core.identity.JvmNames;
+import io.nop.code.core.identity.SymbolIds;
+import io.nop.code.core.identity.SymbolKey;
+import io.nop.code.core.identity.SymbolKeyBuilder;
 import io.nop.code.core.model.CodeAccessModifier;
 import io.nop.code.core.model.CodeAnnotationUsage;
 import io.nop.code.core.model.CodeFileAnalysisResult;
@@ -58,7 +64,10 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
     }
 
     @Override
-    public CodeFileAnalysisResult analyze(String filePath, String sourceCode) {
+    public CodeFileAnalysisResult analyze(CodeAnalysisContext context) {
+        String filePath = context.getFilePath();
+        String sourceCode = context.getSourceCode();
+        String indexId = context.getIndexId();
         if (sourceCode == null || sourceCode.isBlank()) {
             return null;
         }
@@ -84,8 +93,9 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         byte[] sourceBytes = sourceCode.getBytes(StandardCharsets.UTF_8);
         String qualifiedPrefix = buildQualifiedPrefix(filePath);
+        Map<String, Integer> keyOccurrences = new HashMap<>();
 
-        walkNode(root, sourceCode, sourceBytes, result, qualifiedPrefix, null);
+        walkNode(root, sourceCode, sourceBytes, result, qualifiedPrefix, null, indexId, keyOccurrences);
 
         // N5.1: collect import statements (whole-statement text, consumed by
         // TypeScriptImportResolver) and build the local-name → module-prefix map.
@@ -99,8 +109,14 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
         return result;
     }
 
+    @Override
+    public CodeFileAnalysisResult analyze(String filePath, String sourceCode) {
+        return analyze(CodeAnalysisContext.of(filePath, sourceCode));
+    }
+
     private void walkNode(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
-                          String qualifiedPrefix, CodeSymbol parentSymbol) {
+                          String qualifiedPrefix, CodeSymbol parentSymbol, String indexId,
+                          Map<String, Integer> keyOccurrences) {
         if (node.isNull()) {
             return;
         }
@@ -110,27 +126,34 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         switch (type) {
             case "class_declaration":
-                handleClassDeclaration(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol);
+                handleClassDeclaration(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol,
+                        indexId, keyOccurrences);
                 return;
             case "interface_declaration":
-                handleInterfaceDeclaration(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol);
+                handleInterfaceDeclaration(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol,
+                        indexId, keyOccurrences);
                 return;
             case "enum_declaration":
-                handleEnumDeclaration(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol);
+                handleEnumDeclaration(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol,
+                        indexId, keyOccurrences);
                 return;
             case "function_declaration":
-                handleFunctionDeclaration(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol);
+                handleFunctionDeclaration(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol,
+                        indexId, keyOccurrences);
                 return;
             case "method_definition":
-                handleMethodDefinition(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol);
+                handleMethodDefinition(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol,
+                        indexId, keyOccurrences);
                 return;
             case "method_signature":
-                handleMethodSignature(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol);
+                handleMethodSignature(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol,
+                        indexId, keyOccurrences);
                 return;
             case "public_field_definition":
             case "property_signature":
             case "property_declaration":
-                handleProperty(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol);
+                handleProperty(node, source, sourceBytes, result, qualifiedPrefix, parentSymbol,
+                        indexId, keyOccurrences);
                 return;
             default:
                 break;
@@ -138,23 +161,26 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         for (int i = 0; i < childCount; i++) {
             TSNode child = node.getChild(i);
-            walkNode(child, source, sourceBytes, result, qualifiedPrefix, parentSymbol);
+            walkNode(child, source, sourceBytes, result, qualifiedPrefix, parentSymbol, indexId, keyOccurrences);
         }
     }
 
     private void handleClassDeclaration(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
-                                        String qualifiedPrefix, CodeSymbol parentSymbol) {
+                                        String qualifiedPrefix, CodeSymbol parentSymbol, String indexId,
+                                        Map<String, Integer> keyOccurrences) {
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(UUID.randomUUID().toString());
         symbol.setKind(CodeSymbolKind.CLASS);
-        symbol.setName(getName(node, source, sourceBytes));
+        String name = getName(node, source, sourceBytes);
+        symbol.setName(name);
         symbol.setAccessModifier(getAccessModifier(node, source, sourceBytes));
         symbol.setAbstractFlag(hasModifier(node, "abstract"));
 
         setLineInfo(symbol, node);
 
-        String qualifiedName = qualifiedPrefix + "." + symbol.getName();
+        String qualifiedName = qualifiedPrefix + "." + name;
         symbol.setQualifiedName(qualifiedName);
+        assignSymbolId(symbol, indexId, keyOccurrences, CodeSymbolKind.CLASS,
+                declaringTypeFqn(parentSymbol, qualifiedPrefix), name, Collections.emptyList());
 
         if (parentSymbol != null) {
             symbol.setParentId(parentSymbol.getId());
@@ -168,22 +194,25 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         TSNode body = node.getChildByFieldName("body");
         if (!body.isNull()) {
-            walkChildren(body, source, sourceBytes, result, qualifiedPrefix, symbol);
+            walkChildren(body, source, sourceBytes, result, qualifiedPrefix, symbol, indexId, keyOccurrences);
         }
     }
 
     private void handleInterfaceDeclaration(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
-                                            String qualifiedPrefix, CodeSymbol parentSymbol) {
+                                            String qualifiedPrefix, CodeSymbol parentSymbol, String indexId,
+                                            Map<String, Integer> keyOccurrences) {
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(UUID.randomUUID().toString());
         symbol.setKind(CodeSymbolKind.INTERFACE);
-        symbol.setName(getName(node, source, sourceBytes));
+        String name = getName(node, source, sourceBytes);
+        symbol.setName(name);
         symbol.setAccessModifier(getAccessModifier(node, source, sourceBytes));
 
         setLineInfo(symbol, node);
 
-        String qualifiedName = qualifiedPrefix + "." + symbol.getName();
+        String qualifiedName = qualifiedPrefix + "." + name;
         symbol.setQualifiedName(qualifiedName);
+        assignSymbolId(symbol, indexId, keyOccurrences, CodeSymbolKind.INTERFACE,
+                declaringTypeFqn(parentSymbol, qualifiedPrefix), name, Collections.emptyList());
 
         if (parentSymbol != null) {
             symbol.setParentId(parentSymbol.getId());
@@ -197,22 +226,25 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         TSNode body = node.getChildByFieldName("body");
         if (!body.isNull()) {
-            walkChildren(body, source, sourceBytes, result, qualifiedPrefix, symbol);
+            walkChildren(body, source, sourceBytes, result, qualifiedPrefix, symbol, indexId, keyOccurrences);
         }
     }
 
     private void handleEnumDeclaration(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
-                                       String qualifiedPrefix, CodeSymbol parentSymbol) {
+                                       String qualifiedPrefix, CodeSymbol parentSymbol, String indexId,
+                                       Map<String, Integer> keyOccurrences) {
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(UUID.randomUUID().toString());
         symbol.setKind(CodeSymbolKind.ENUM);
-        symbol.setName(getName(node, source, sourceBytes));
+        String name = getName(node, source, sourceBytes);
+        symbol.setName(name);
         symbol.setAccessModifier(getAccessModifier(node, source, sourceBytes));
 
         setLineInfo(symbol, node);
 
-        String qualifiedName = qualifiedPrefix + "." + symbol.getName();
+        String qualifiedName = qualifiedPrefix + "." + name;
         symbol.setQualifiedName(qualifiedName);
+        assignSymbolId(symbol, indexId, keyOccurrences, CodeSymbolKind.ENUM,
+                declaringTypeFqn(parentSymbol, qualifiedPrefix), name, Collections.emptyList());
 
         if (parentSymbol != null) {
             symbol.setParentId(parentSymbol.getId());
@@ -225,11 +257,14 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
     }
 
     private void handleFunctionDeclaration(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
-                                           String qualifiedPrefix, CodeSymbol parentSymbol) {
+                                           String qualifiedPrefix, CodeSymbol parentSymbol, String indexId,
+                                           Map<String, Integer> keyOccurrences) {
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(UUID.randomUUID().toString());
-        symbol.setKind(parentSymbol != null && isTypeSymbol(parentSymbol) ? CodeSymbolKind.METHOD : CodeSymbolKind.FUNCTION);
-        symbol.setName(getName(node, source, sourceBytes));
+        CodeSymbolKind kind = parentSymbol != null && isTypeSymbol(parentSymbol)
+                ? CodeSymbolKind.METHOD : CodeSymbolKind.FUNCTION;
+        symbol.setKind(kind);
+        String name = getName(node, source, sourceBytes);
+        symbol.setName(name);
         symbol.setAccessModifier(getAccessModifier(node, source, sourceBytes));
         symbol.setAsyncFlag(hasModifier(node, "async"));
 
@@ -237,12 +272,14 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         String qualifiedName;
         if (parentSymbol != null) {
-            qualifiedName = parentSymbol.getQualifiedName() + "." + symbol.getName();
+            qualifiedName = parentSymbol.getQualifiedName() + "." + name;
             symbol.setDeclaringSymbolId(parentSymbol.getId());
         } else {
-            qualifiedName = qualifiedPrefix + "." + symbol.getName();
+            qualifiedName = qualifiedPrefix + "." + name;
         }
         symbol.setQualifiedName(qualifiedName);
+        assignSymbolId(symbol, indexId, keyOccurrences, kind,
+                declaringTypeFqn(parentSymbol, qualifiedPrefix), name, getParameterTypes(node, sourceBytes));
         enrichCallableSymbol(node, source, sourceBytes, result, symbol);
 
         result.getSymbols().add(symbol);
@@ -253,11 +290,13 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
     }
 
     private void handleMethodDefinition(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
-                                        String qualifiedPrefix, CodeSymbol parentSymbol) {
+                                        String qualifiedPrefix, CodeSymbol parentSymbol, String indexId,
+                                        Map<String, Integer> keyOccurrences) {
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(UUID.randomUUID().toString());
-        symbol.setKind(CodeSymbolKind.METHOD);
-        symbol.setName(getName(node, source, sourceBytes));
+        CodeSymbolKind kind = CodeSymbolKind.METHOD;
+        symbol.setKind(kind);
+        String name = getName(node, source, sourceBytes);
+        symbol.setName(name);
         symbol.setAccessModifier(getAccessModifier(node, source, sourceBytes));
         symbol.setAsyncFlag(hasModifier(node, "async"));
         symbol.setStaticFlag(hasModifier(node, "static"));
@@ -267,12 +306,14 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         String qualifiedName;
         if (parentSymbol != null) {
-            qualifiedName = parentSymbol.getQualifiedName() + "." + symbol.getName();
+            qualifiedName = parentSymbol.getQualifiedName() + "." + name;
             symbol.setDeclaringSymbolId(parentSymbol.getId());
         } else {
-            qualifiedName = qualifiedPrefix + "." + symbol.getName();
+            qualifiedName = qualifiedPrefix + "." + name;
         }
         symbol.setQualifiedName(qualifiedName);
+        assignSymbolId(symbol, indexId, keyOccurrences, kind,
+                declaringTypeFqn(parentSymbol, qualifiedPrefix), name, getParameterTypes(node, sourceBytes));
         enrichCallableSymbol(node, source, sourceBytes, result, symbol);
 
         result.getSymbols().add(symbol);
@@ -283,34 +324,40 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
     }
 
     private void handleMethodSignature(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
-                                        String qualifiedPrefix, CodeSymbol parentSymbol) {
+                                        String qualifiedPrefix, CodeSymbol parentSymbol, String indexId,
+                                        Map<String, Integer> keyOccurrences) {
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(UUID.randomUUID().toString());
-        symbol.setKind(CodeSymbolKind.METHOD);
-        symbol.setName(getName(node, source, sourceBytes));
+        CodeSymbolKind kind = CodeSymbolKind.METHOD;
+        symbol.setKind(kind);
+        String name = getName(node, source, sourceBytes);
+        symbol.setName(name);
         symbol.setAccessModifier(getAccessModifier(node, source, sourceBytes));
 
         setLineInfo(symbol, node);
 
         String qualifiedName;
         if (parentSymbol != null) {
-            qualifiedName = parentSymbol.getQualifiedName() + "." + symbol.getName();
+            qualifiedName = parentSymbol.getQualifiedName() + "." + name;
             symbol.setDeclaringSymbolId(parentSymbol.getId());
         } else {
-            qualifiedName = qualifiedPrefix + "." + symbol.getName();
+            qualifiedName = qualifiedPrefix + "." + name;
         }
         symbol.setQualifiedName(qualifiedName);
+        assignSymbolId(symbol, indexId, keyOccurrences, kind,
+                declaringTypeFqn(parentSymbol, qualifiedPrefix), name, getParameterTypes(node, sourceBytes));
         enrichCallableSymbol(node, source, sourceBytes, result, symbol);
 
         result.getSymbols().add(symbol);
     }
 
     private void handleProperty(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
-                                String qualifiedPrefix, CodeSymbol parentSymbol) {
+                                String qualifiedPrefix, CodeSymbol parentSymbol, String indexId,
+                                Map<String, Integer> keyOccurrences) {
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(UUID.randomUUID().toString());
-        symbol.setKind(CodeSymbolKind.FIELD);
-        symbol.setName(getName(node, source, sourceBytes));
+        CodeSymbolKind kind = CodeSymbolKind.FIELD;
+        symbol.setKind(kind);
+        String name = getName(node, source, sourceBytes);
+        symbol.setName(name);
         symbol.setAccessModifier(getAccessModifier(node, source, sourceBytes));
         symbol.setStaticFlag(hasModifier(node, "static"));
         symbol.setReadonlyFlag(hasModifier(node, "readonly"));
@@ -326,12 +373,14 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         String qualifiedName;
         if (parentSymbol != null) {
-            qualifiedName = parentSymbol.getQualifiedName() + "." + symbol.getName();
+            qualifiedName = parentSymbol.getQualifiedName() + "." + name;
             symbol.setDeclaringSymbolId(parentSymbol.getId());
         } else {
-            qualifiedName = qualifiedPrefix + "." + symbol.getName();
+            qualifiedName = qualifiedPrefix + "." + name;
         }
         symbol.setQualifiedName(qualifiedName);
+        assignSymbolId(symbol, indexId, keyOccurrences, kind,
+                declaringTypeFqn(parentSymbol, qualifiedPrefix), name, Collections.emptyList());
 
         result.getSymbols().add(symbol);
     }
@@ -487,16 +536,26 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
         if (bodyNode != null) {
             collectDefsUses(bodyNode, sourceBytes, defs, uses, 0);
         }
-        Map<String, Integer> lastDef = new HashMap<>();
-        for (int i = 0; i < defs.size(); i++) {
-            lastDef.put(defs.get(i)[0], i);
-        }
         int emitted = 0;
         for (String[] use : uses) {
             if (emitted >= MAX_FLOWS_PER_FUNCTION)
                 break;
-            Integer defIdx = lastDef.get(use[0]);
-            if (defIdx == null)
+            // F-nop-code-dao-api-core-05：只配位于使用点之前的最近定义，按位置线性扫描
+            // （defs/uses 均按遍历序追加，位置有序）。
+            long usePos = Long.parseLong(use[1]) * 10000L + Long.parseLong(use[2]);
+            int defIdx = -1;
+            long defPos = -1;
+            for (int i = 0; i < defs.size(); i++) {
+                String[] d = defs.get(i);
+                if (!d[0].equals(use[0]))
+                    continue;
+                long pos = Long.parseLong(d[2]) * 10000L + Long.parseLong(d[3]);
+                if (pos <= usePos && pos > defPos) {
+                    defIdx = i;
+                    defPos = pos;
+                }
+            }
+            if (defIdx < 0)
                 continue;
             String[] def = defs.get(defIdx);
             CodeDataFlow flow = new CodeDataFlow();
@@ -527,6 +586,13 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
             return;
         String type = node.getType();
 
+        // F-nop-code-dao-api-core-05：嵌套函数是独立的 collectDataFlows 单元（根调用传入的是
+        // statement_block，此处命中的必然是内层函数），停止下钻避免其局部变量/形参并入外层流。
+        if ("function_declaration".equals(type) || "function_expression".equals(type)
+                || "arrow_function".equals(type) || "method_definition".equals(type)) {
+            return;
+        }
+
         if ("variable_declarator".equals(type)) {
             TSNode nameNode = safeChild(node, "name");
             TSNode valueNode = safeChild(node, "value");
@@ -538,7 +604,7 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
                         String.valueOf(node.getStartPoint().getColumn())});
             }
             if (valueNode != null) {
-                collectUsesOnly(valueNode, sourceBytes, uses, depth + 1, 0);
+                collectUsesOnly(valueNode, sourceBytes, uses, depth + 1);
             }
             return;
         }
@@ -554,7 +620,7 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
                         String.valueOf(node.getStartPoint().getColumn())});
             }
             if (rightNode != null) {
-                collectUsesOnly(rightNode, sourceBytes, uses, depth + 1, 0);
+                collectUsesOnly(rightNode, sourceBytes, uses, depth + 1);
             }
             return;
         }
@@ -608,8 +674,10 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
         // 装饰器等子树不再深入
     }
 
-    private void collectUsesOnly(TSNode node, byte[] sourceBytes, List<String[]> uses, int depth, int width) {
-        if (depth > 400 || width > 200 || uses.size() >= MAX_FLOWS_PER_FUNCTION)
+    // F-nop-code-dao-api-core-11：去掉误用的 width（实为子节点下标）阈值，
+    // 深度上限 + MAX_FLOWS_PER_FUNCTION 已兜底，宽字面量的第 201 个子树不再被静默丢弃。
+    private void collectUsesOnly(TSNode node, byte[] sourceBytes, List<String[]> uses, int depth) {
+        if (depth > 400 || uses.size() >= MAX_FLOWS_PER_FUNCTION)
             return;
         String type = node.getType();
         if ("identifier".equals(type)) {
@@ -625,7 +693,7 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
             return;
         }
         for (int i = 0; i < node.getChildCount(); i++) {
-            collectUsesOnly(node.getChild(i), sourceBytes, uses, depth + 1, i);
+            collectUsesOnly(node.getChild(i), sourceBytes, uses, depth + 1);
         }
     }
 
@@ -776,9 +844,14 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
         }
     }
 
+    /**
+     * F-nop-code-dao-api-core-10：与 Java 版对齐——仅类型符号可作为返回类型目标，
+     * 同名方法/变量不再产生错误的 RETURNS usage 边。
+     */
     private CodeSymbol findSymbolByShortNameInResult(CodeFileAnalysisResult result, String shortName) {
         for (CodeSymbol s : result.getSymbols()) {
-            if (s.getName() != null && s.getName().equals(shortName)) {
+            if (CodeSymbolKind.isTypeKind(s.getKind()) && s.getName() != null
+                    && s.getName().equals(shortName)) {
                 return s;
             }
         }
@@ -847,12 +920,136 @@ public class TypeScriptCodeFileAnalyzer implements ICodeFileAnalyzer {
                 || symbol.getKind() == CodeSymbolKind.ENUM;
     }
 
-    private void walkChildren(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
-                              String qualifiedPrefix, CodeSymbol parentSymbol) {
+    /**
+     * Deterministic identity of one symbol: id and symbolKey come from the same final key,
+     * so they can never disagree. The occurrence ordinal is non-zero only when this file
+     * emits the same natural key more than once (deterministic source order).
+     */
+    private void assignSymbolId(CodeSymbol symbol, String indexId, Map<String, Integer> keyOccurrences,
+                                CodeSymbolKind kind, String declaringTypeFqn, String memberName,
+                                List<String> params) {
+        String typeFqn = declaringTypeFqn == null ? "" : declaringTypeFqn;
+        String member = memberName == null ? "" : memberName;
+        int ordinal = nextOrdinal(keyOccurrences, occurrenceKey(kind, typeFqn, member, params));
+        SymbolKey key = SymbolKeyBuilder.create().language(CodeLanguage.TYPESCRIPT)
+                .kind(kind)
+                .declaringTypeFqn(typeFqn)
+                .memberName(member)
+                .params(params)
+                .occurrenceOrdinal(ordinal)
+                .build();
+        symbol.setId(SymbolIds.symbolId(indexId, key));
+        symbol.setSymbolKey(key.encode());
+        symbol.setSymbolKeyVersion(1);
+    }
+
+    private int nextOrdinal(Map<String, Integer> keyOccurrences, String naturalKey) {
+        return keyOccurrences.merge(naturalKey, 1, Integer::sum) - 1;
+    }
+
+    /**
+     * Pre-ordinal occurrence key: the SymbolKey fields joined with NUL. Counting on it lets
+     * the final SymbolKey be built exactly once, with its ordinal already applied.
+     */
+    private String occurrenceKey(CodeSymbolKind kind, String declaringTypeFqn, String memberName,
+                                 List<String> params) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(kind.name()).append('\u0000').append(declaringTypeFqn).append('\u0000').append(memberName);
+        if (params != null) {
+            for (String param : params) {
+                sb.append('\u0000').append(param == null ? "" : param);
+            }
+        }
+        return sb.toString();
+    }
+
+    /** Enclosing symbol's qualified name, or the file/module prefix for a top-level symbol. */
+    private String declaringTypeFqn(CodeSymbol parentSymbol, String qualifiedPrefix) {
+        if (parentSymbol != null && parentSymbol.getQualifiedName() != null) {
+            return parentSymbol.getQualifiedName();
+        }
+        return qualifiedPrefix == null ? "" : qualifiedPrefix;
+    }
+
+    /**
+     * Parameter type texts of a callable, generics stripped, in declaration order.
+     * A parameter without an explicit type annotation contributes its parameter name:
+     * untyped parameters are common in TypeScript, and the name keeps same-arity
+     * signatures distinguishable instead of collapsing them onto one empty type.
+     */
+    private List<String> getParameterTypes(TSNode node, byte[] sourceBytes) {
+        List<String> params = new ArrayList<>();
+        TSNode parameters = safeChild(node, "parameters");
+        if (parameters == null) {
+            return params;
+        }
+        int count = parameters.getChildCount();
+        for (int i = 0; i < count; i++) {
+            TSNode parameter = parameters.getChild(i);
+            if (parameter == null || !parameter.isNamed()) {
+                continue;
+            }
+            String typeText = findTypeAnnotationText(parameter, sourceBytes, 0);
+            if (typeText == null || typeText.isEmpty()) {
+                typeText = parameterName(parameter, sourceBytes);
+            }
+            params.add(JvmNames.stripGenerics(typeText));
+        }
+        return params;
+    }
+
+    private String findTypeAnnotationText(TSNode node, byte[] sourceBytes, int depth) {
+        if (depth > 3) {
+            return null;
+        }
         int count = node.getChildCount();
         for (int i = 0; i < count; i++) {
             TSNode child = node.getChild(i);
-            walkNode(child, source, sourceBytes, result, qualifiedPrefix, parentSymbol);
+            if (child == null) {
+                continue;
+            }
+            if ("initializer".equals(child.getType())) {
+                continue;
+            }
+            if ("type_annotation".equals(child.getType())) {
+                String text = getNodeText(child, sourceBytes).trim();
+                if (text.startsWith(":")) {
+                    text = text.substring(1).trim();
+                }
+                return text;
+            }
+            String nested = findTypeAnnotationText(child, sourceBytes, depth + 1);
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
+    }
+
+    private String parameterName(TSNode parameter, byte[] sourceBytes) {
+        TSNode pattern = safeChild(parameter, "pattern");
+        if (pattern != null) {
+            return getNodeText(pattern, sourceBytes).replace("...", "").trim();
+        }
+        int count = parameter.getChildCount();
+        for (int i = 0; i < count; i++) {
+            TSNode child = parameter.getChild(i);
+            if (child == null || !child.isNamed() || "type_annotation".equals(child.getType())
+                    || "initializer".equals(child.getType())) {
+                continue;
+            }
+            return getNodeText(child, sourceBytes).replace("...", "").trim();
+        }
+        return "";
+    }
+
+    private void walkChildren(TSNode node, String source, byte[] sourceBytes, CodeFileAnalysisResult result,
+                              String qualifiedPrefix, CodeSymbol parentSymbol, String indexId,
+                              Map<String, Integer> keyOccurrences) {
+        int count = node.getChildCount();
+        for (int i = 0; i < count; i++) {
+            TSNode child = node.getChild(i);
+            walkNode(child, source, sourceBytes, result, qualifiedPrefix, parentSymbol, indexId, keyOccurrences);
         }
     }
 

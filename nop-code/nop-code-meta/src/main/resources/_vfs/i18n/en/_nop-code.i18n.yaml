@@ -13,6 +13,7 @@ entity:
     NopCodeSemanticEdge: Semantic Edge
     NopCodeShardLedger: Shard Ledger
     NopCodeSymbol: Symbol
+    NopCodeSymbolAlias: Symbol Alias
     NopCodeUnresolvedRef: Unresolved Reference
     NopCodeUsage: Symbol Usage
     NopResourceDependency: Resource Dependency
@@ -263,6 +264,9 @@ prop:
       isExported: null
       isAsync: null
       typeParameters: null
+      symbolKey: null
+      symbolKeyVersion: null
+      legacyId: null
       index: null
       file: null
       file.filePath: null
@@ -284,6 +288,20 @@ prop:
       annotationUsages: null
       dataFlows: null
       extDataComponent: null
+    NopCodeSymbolAlias:
+      id: null
+      indexId: null
+      oldKey: null
+      newKey: null
+      reason: null
+      status: null
+      oldSymbolId: null
+      newSymbolId: null
+      createdAt: null
+      validFrom: null
+      validTo: null
+      deletedAt: null
+      deleteReason: null
     NopCodeUnresolvedRef:
       id: null
       indexId: null

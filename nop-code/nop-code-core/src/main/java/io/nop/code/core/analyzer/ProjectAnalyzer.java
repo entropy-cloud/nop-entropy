@@ -206,10 +206,14 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
      */
     private void runParallelScan(BatchQueue<CodeFileAnalysisResult> batchQueue,
                                  IterableIterator<IResource> it, String vfsPath, int[] fileCount,
-                                 InputEnvelopeState envelope) {
+                                 InputEnvelopeState envelope, String indexId) {
         CompletionService<IndexedResult> completion = new ExecutorCompletionService<>(executor);
         List<Future<IndexedResult>> submitted = new ArrayList<>();
         AtomicInteger seq = new AtomicInteger();
+        // F-nop-code-dao-api-core-06：在途任务背压——提交前 take、任务内 release，
+        // 源码字符串在途数量被限制在并行度的常数倍内，不再一次性驻留全仓源码。
+        int permits = Math.max(1, effectiveParallelism()) * 2;
+        java.util.concurrent.Semaphore inFlight = new java.util.concurrent.Semaphore(permits);
 
         while (it.hasNext()) {
             IResource resource = it.next();
@@ -237,14 +241,27 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
             }
 
             final int slot = seq.getAndIncrement();
+            try {
+                inFlight.acquire();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                // 与归并阶段的中断分支同语义：登记 truncated，调用方可区分「完整」与「被打断」
+                envelope.truncated = true;
+                LOG.warn("nop.warn.code.parallel-scan-interrupted:context=submit,analyzed={}", fileCount[0]);
+                break;
+            }
             submitted.add(completion.submit(() -> {
-                ICodeFileAnalyzer analyzer = registry.getAnalyzer(relPath);
-                if (analyzer == null) return null;
                 try {
-                    return new IndexedResult(slot, analyzer.analyze(relPath, sourceCode));
-                } catch (Exception e) {
-                    LOG.warn("Failed to analyze resource: {}", relPath, e);
-                    return null;
+                    ICodeFileAnalyzer analyzer = registry.getAnalyzer(relPath);
+                    if (analyzer == null) return null;
+                    try {
+                        return new IndexedResult(slot, analyzer.analyze(new CodeAnalysisContext(indexId, relPath, sourceCode)));
+                    } catch (Exception e) {
+                        LOG.warn("Failed to analyze resource: {}", relPath, e);
+                        return null;
+                    }
+                } finally {
+                    inFlight.release();
                 }
             }));
         }
@@ -261,7 +278,10 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
                 completed++;
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                LOG.warn("Parallel analysis interrupted; cancelling pending tasks");
+                // F-nop-code-dao-api-core-06：中断后返回的是部分结果，必须置 truncated，
+                // 否则调用方无法区分「完整扫描」与「被打断」。
+                envelope.truncated = true;
+                LOG.warn("nop.warn.code.parallel-scan-interrupted:context=merge,analyzed={}", fileCount[0]);
                 for (Future<IndexedResult> f : submitted) {
                     f.cancel(true);
                 }
@@ -294,6 +314,15 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
      * maxFileSizeBytes/maxFileCount 守卫：超限文件 skip、计数超限停止遍历（truncated 标志 + WARN）。
      */
     public ProjectAnalysisResult analyzeProject(IResourceLoader resourceLoader, String vfsPath, String filePattern) {
+        return analyzeProject(resourceLoader, vfsPath, filePattern, (String) null);
+    }
+
+    /**
+     * Same scan with an explicit index scope: symbol ids are hashed with {@code indexId}
+     * so a full rebuild and an incremental update of one project agree.
+     */
+    public ProjectAnalysisResult analyzeProject(IResourceLoader resourceLoader, String vfsPath, String filePattern,
+                                                String indexId) {
         LOG.info("Starting project analysis from VFS: {}", vfsPath);
 
         Set<String> allExtensions = collectExtensions();
@@ -334,7 +363,7 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
         });
 
         if (effectiveParallelism() > 1) {
-            runParallelScan(batchQueue, it, vfsPath, fileCount, envelope);
+            runParallelScan(batchQueue, it, vfsPath, fileCount, envelope, indexId);
         } else {
             while (it.hasNext()) {
                 IResource resource = it.next();
@@ -354,7 +383,8 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
                     if (sourceCode == null) {
                         continue; // oversized skip — explicit WARN emitted inside the read checkpoint
                     }
-                    CodeFileAnalysisResult result = fileAnalyzer.analyze(relativePath, sourceCode);
+                    CodeFileAnalysisResult result = fileAnalyzer.analyze(
+                            new CodeAnalysisContext(indexId, relativePath, sourceCode));
                     if (result != null) {
                         batchQueue.add(result);
                         fileCount[0]++;
@@ -385,6 +415,11 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
 
     public ProjectAnalysisResult analyzeProject(IResourceLoader resourceLoader, String vfsPath,
                                                   String filePattern, BatchCallback batchCallback) {
+        return analyzeProject(resourceLoader, vfsPath, filePattern, batchCallback, null);
+    }
+
+    public ProjectAnalysisResult analyzeProject(IResourceLoader resourceLoader, String vfsPath,
+                                                  String filePattern, BatchCallback batchCallback, String indexId) {
         LOG.info("Starting project analysis from VFS: {} (BatchQueue paces symbol registration;"
                 + " results are fully accumulated)", vfsPath);
 
@@ -428,7 +463,7 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
         });
 
         if (effectiveParallelism() > 1) {
-            runParallelScan(batchQueue, it, vfsPath, fileCount, envelope);
+            runParallelScan(batchQueue, it, vfsPath, fileCount, envelope, indexId);
         } else {
             while (it.hasNext()) {
                 IResource resource = it.next();
@@ -448,7 +483,8 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
                     if (sourceCode == null) {
                         continue; // oversized skip — explicit WARN emitted inside the read checkpoint
                     }
-                    CodeFileAnalysisResult result = fileAnalyzer.analyze(relativePath, sourceCode);
+                    CodeFileAnalysisResult result = fileAnalyzer.analyze(
+                            new CodeAnalysisContext(indexId, relativePath, sourceCode));
                     if (result != null) {
                         batchQueue.add(result);
                         fileCount[0]++;

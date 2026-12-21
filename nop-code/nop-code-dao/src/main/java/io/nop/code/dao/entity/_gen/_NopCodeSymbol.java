@@ -133,8 +133,20 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
     public static final String PROP_NAME_typeParameters = "typeParameters";
     public static final int PROP_ID_typeParameters = 29;
     
+    /* 符号自然键: SYMBOL_KEY VARCHAR */
+    public static final String PROP_NAME_symbolKey = "symbolKey";
+    public static final int PROP_ID_symbolKey = 30;
+    
+    /* 符号键版本: SYMBOL_KEY_VERSION INTEGER */
+    public static final String PROP_NAME_symbolKeyVersion = "symbolKeyVersion";
+    public static final int PROP_ID_symbolKeyVersion = 31;
+    
+    /* 旧符号ID: LEGACY_ID VARCHAR */
+    public static final String PROP_NAME_legacyId = "legacyId";
+    public static final int PROP_ID_legacyId = 32;
+    
 
-    private static int _PROP_ID_BOUND = 30;
+    private static int _PROP_ID_BOUND = 33;
 
     
     /* relation:  */
@@ -195,7 +207,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
     protected static final List<String> PK_PROP_NAMES = Arrays.asList(PROP_NAME_id);
     protected static final int[] PK_PROP_IDS = new int[]{PROP_ID_id};
 
-    private static final String[] PROP_ID_TO_NAME = new String[30];
+    private static final String[] PROP_ID_TO_NAME = new String[33];
     private static final Map<String,Integer> PROP_NAME_TO_ID = new HashMap<>();
     static{
       
@@ -283,6 +295,15 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
           PROP_ID_TO_NAME[PROP_ID_typeParameters] = PROP_NAME_typeParameters;
           PROP_NAME_TO_ID.put(PROP_NAME_typeParameters, PROP_ID_typeParameters);
       
+          PROP_ID_TO_NAME[PROP_ID_symbolKey] = PROP_NAME_symbolKey;
+          PROP_NAME_TO_ID.put(PROP_NAME_symbolKey, PROP_ID_symbolKey);
+      
+          PROP_ID_TO_NAME[PROP_ID_symbolKeyVersion] = PROP_NAME_symbolKeyVersion;
+          PROP_NAME_TO_ID.put(PROP_NAME_symbolKeyVersion, PROP_ID_symbolKeyVersion);
+      
+          PROP_ID_TO_NAME[PROP_ID_legacyId] = PROP_NAME_legacyId;
+          PROP_NAME_TO_ID.put(PROP_NAME_legacyId, PROP_ID_legacyId);
+      
     }
 
     
@@ -369,6 +390,15 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
     
     /* 泛型参数: TYPE_PARAMETERS */
     private java.lang.String _typeParameters;
+    
+    /* 符号自然键: SYMBOL_KEY */
+    private java.lang.String _symbolKey;
+    
+    /* 符号键版本: SYMBOL_KEY_VERSION */
+    private java.lang.Integer _symbolKeyVersion;
+    
+    /* 旧符号ID: LEGACY_ID */
+    private java.lang.String _legacyId;
     
 
     public _NopCodeSymbol(){
@@ -527,6 +557,15 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         
             case PROP_ID_typeParameters:
                return getTypeParameters();
+        
+            case PROP_ID_symbolKey:
+               return getSymbolKey();
+        
+            case PROP_ID_symbolKeyVersion:
+               return getSymbolKeyVersion();
+        
+            case PROP_ID_legacyId:
+               return getLegacyId();
         
            default:
               return super.orm_propValue(propId);
@@ -819,6 +858,36 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
                break;
             }
         
+            case PROP_ID_symbolKey:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_symbolKey));
+               }
+               setSymbolKey(typedValue);
+               break;
+            }
+        
+            case PROP_ID_symbolKeyVersion:{
+               java.lang.Integer typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toInteger(value,
+                       err-> newTypeConversionError(PROP_NAME_symbolKeyVersion));
+               }
+               setSymbolKeyVersion(typedValue);
+               break;
+            }
+        
+            case PROP_ID_legacyId:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_legacyId));
+               }
+               setLegacyId(typedValue);
+               break;
+            }
+        
            default:
               super.orm_propValue(propId,value);
         }
@@ -1020,6 +1089,27 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
             case PROP_ID_typeParameters:{
                onInitProp(propId);
                this._typeParameters = (java.lang.String)value;
+               
+               break;
+            }
+        
+            case PROP_ID_symbolKey:{
+               onInitProp(propId);
+               this._symbolKey = (java.lang.String)value;
+               
+               break;
+            }
+        
+            case PROP_ID_symbolKeyVersion:{
+               onInitProp(propId);
+               this._symbolKeyVersion = (java.lang.Integer)value;
+               
+               break;
+            }
+        
+            case PROP_ID_legacyId:{
+               onInitProp(propId);
+               this._legacyId = (java.lang.String)value;
                
                break;
             }
@@ -1563,6 +1653,63 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
     }
     
     /**
+     * 符号自然键: SYMBOL_KEY
+     */
+    public final java.lang.String getSymbolKey(){
+         onPropGet(PROP_ID_symbolKey);
+         return _symbolKey;
+    }
+
+    /**
+     * 符号自然键: SYMBOL_KEY
+     */
+    public final void setSymbolKey(java.lang.String value){
+        if(onPropSet(PROP_ID_symbolKey,value)){
+            this._symbolKey = value;
+            internalClearRefs(PROP_ID_symbolKey);
+            
+        }
+    }
+    
+    /**
+     * 符号键版本: SYMBOL_KEY_VERSION
+     */
+    public final java.lang.Integer getSymbolKeyVersion(){
+         onPropGet(PROP_ID_symbolKeyVersion);
+         return _symbolKeyVersion;
+    }
+
+    /**
+     * 符号键版本: SYMBOL_KEY_VERSION
+     */
+    public final void setSymbolKeyVersion(java.lang.Integer value){
+        if(onPropSet(PROP_ID_symbolKeyVersion,value)){
+            this._symbolKeyVersion = value;
+            internalClearRefs(PROP_ID_symbolKeyVersion);
+            
+        }
+    }
+    
+    /**
+     * 旧符号ID: LEGACY_ID
+     */
+    public final java.lang.String getLegacyId(){
+         onPropGet(PROP_ID_legacyId);
+         return _legacyId;
+    }
+
+    /**
+     * 旧符号ID: LEGACY_ID
+     */
+    public final void setLegacyId(java.lang.String value){
+        if(onPropSet(PROP_ID_legacyId,value)){
+            this._legacyId = value;
+            internalClearRefs(PROP_ID_legacyId);
+            
+        }
+    }
+    
+    /**
      * 
      */
     public final io.nop.code.dao.entity.NopCodeIndex getIndex(){
@@ -1658,7 +1805,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeSymbol.PROP_NAME_parent, null,io.nop.code.dao.entity.NopCodeSymbol.class);
 
     /**
-     * 子符号。 refPropName: parent, keyProp: {rel.keyProp}
+     * 子符号。 refPropName: parent, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeSymbol> getChildren(){
        return _children;
@@ -1668,7 +1815,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeSymbol.PROP_NAME_declaringSymbol, null,io.nop.code.dao.entity.NopCodeSymbol.class);
 
     /**
-     * 成员。 refPropName: declaringSymbol, keyProp: {rel.keyProp}
+     * 成员。 refPropName: declaringSymbol, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeSymbol> getMembers(){
        return _members;
@@ -1678,7 +1825,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeUsage.PROP_NAME_symbol, null,io.nop.code.dao.entity.NopCodeUsage.class);
 
     /**
-     * 引用。 refPropName: symbol, keyProp: {rel.keyProp}
+     * 引用。 refPropName: symbol, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeUsage> getUsages(){
        return _usages;
@@ -1688,7 +1835,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeAnnotationUsage.PROP_NAME_annotatedSymbol, null,io.nop.code.dao.entity.NopCodeAnnotationUsage.class);
 
     /**
-     * 注解使用。 refPropName: annotatedSymbol, keyProp: {rel.keyProp}
+     * 注解使用。 refPropName: annotatedSymbol, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeAnnotationUsage> getAnnotations(){
        return _annotations;
@@ -1698,7 +1845,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeFlow.PROP_NAME_entryPoint, null,io.nop.code.dao.entity.NopCodeFlow.class);
 
     /**
-     * 入口执行流。 refPropName: entryPoint, keyProp: {rel.keyProp}
+     * 入口执行流。 refPropName: entryPoint, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeFlow> getEntryFlows(){
        return _entryFlows;
@@ -1708,7 +1855,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeFlowMembership.PROP_NAME_symbol, null,io.nop.code.dao.entity.NopCodeFlowMembership.class);
 
     /**
-     * 流成员。 refPropName: symbol, keyProp: {rel.keyProp}
+     * 流成员。 refPropName: symbol, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeFlowMembership> getFlowMemberships(){
        return _flowMemberships;
@@ -1718,7 +1865,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeCall.PROP_NAME_caller, null,io.nop.code.dao.entity.NopCodeCall.class);
 
     /**
-     * 被调用。 refPropName: caller, keyProp: {rel.keyProp}
+     * 被调用。 refPropName: caller, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeCall> getCallees(){
        return _callees;
@@ -1728,7 +1875,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeCall.PROP_NAME_callee, null,io.nop.code.dao.entity.NopCodeCall.class);
 
     /**
-     * 调用。 refPropName: callee, keyProp: {rel.keyProp}
+     * 调用。 refPropName: callee, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeCall> getCallers(){
        return _callers;
@@ -1738,7 +1885,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeInheritance.PROP_NAME_subType, null,io.nop.code.dao.entity.NopCodeInheritance.class);
 
     /**
-     * 父类型。 refPropName: subType, keyProp: {rel.keyProp}
+     * 父类型。 refPropName: subType, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeInheritance> getSuperTypes(){
        return _superTypes;
@@ -1748,7 +1895,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeInheritance.PROP_NAME_superType, null,io.nop.code.dao.entity.NopCodeInheritance.class);
 
     /**
-     * 子类型。 refPropName: superType, keyProp: {rel.keyProp}
+     * 子类型。 refPropName: superType, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeInheritance> getSubTypes(){
        return _subTypes;
@@ -1758,7 +1905,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeUsage.PROP_NAME_enclosingSymbol, null,io.nop.code.dao.entity.NopCodeUsage.class);
 
     /**
-     * 引用。 refPropName: enclosingSymbol, keyProp: {rel.keyProp}
+     * 引用。 refPropName: enclosingSymbol, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeUsage> getEnclosingUsages(){
        return _enclosingUsages;
@@ -1768,7 +1915,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeAnnotationUsage.PROP_NAME_annotationType, null,io.nop.code.dao.entity.NopCodeAnnotationUsage.class);
 
     /**
-     * 注解使用。 refPropName: annotationType, keyProp: {rel.keyProp}
+     * 注解使用。 refPropName: annotationType, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeAnnotationUsage> getAnnotationUsages(){
        return _annotationUsages;
@@ -1778,7 +1925,7 @@ public class _NopCodeSymbol extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeDataFlow.PROP_NAME_enclosingSymbol, null,io.nop.code.dao.entity.NopCodeDataFlow.class);
 
     /**
-     * 数据流。 refPropName: enclosingSymbol, keyProp: {rel.keyProp}
+     * 数据流。 refPropName: enclosingSymbol, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeDataFlow> getDataFlows(){
        return _dataFlows;

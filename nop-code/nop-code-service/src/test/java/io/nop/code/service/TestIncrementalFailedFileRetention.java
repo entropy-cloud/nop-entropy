@@ -53,6 +53,13 @@ public class TestIncrementalFailedFileRetention extends JunitAutoTestCase {
 
         @Override
         public CodeFileAnalysisResult analyze(String filePath, String sourceCode) {
+            return analyze(io.nop.code.core.analyzer.CodeAnalysisContext.of(filePath, sourceCode));
+        }
+
+        @Override
+        public CodeFileAnalysisResult analyze(io.nop.code.core.analyzer.CodeAnalysisContext context) {
+            String filePath = context.getFilePath();
+            String sourceCode = context.getSourceCode();
             if (mode == Mode.THROW) {
                 throw new IllegalStateException("injected analyze failure");
             }

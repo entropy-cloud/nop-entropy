@@ -72,6 +72,35 @@ public class ExtDataHelper {
         return JsonTool.stringify(map);
     }
 
+    public static String getBodyFingerprint(String extData) {
+        return getString(extData, "bodyFingerprint");
+    }
+
+    public static String setBodyFingerprint(String extData, String fingerprint) {
+        if (fingerprint == null || fingerprint.isEmpty()) {
+            return extData;
+        }
+        Map<String, Object> map = parseToMap(extData);
+        map.put("bodyFingerprint", fingerprint);
+        return JsonTool.stringify(map);
+    }
+
+    public static String getString(String extData, String key) {
+        if (extData == null || extData.isEmpty() || !extData.contains(key)) {
+            return null;
+        }
+        try {
+            Object parsed = JsonTool.parseNonStrict(extData);
+            if (parsed instanceof Map) {
+                Object value = ((Map<?, ?>) parsed).get(key);
+                return value == null ? null : value.toString();
+            }
+        } catch (Exception e) {
+            LOG.debug("Failed to parse extData JSON for {}", key, e);
+        }
+        return null;
+    }
+
     public static String setAnnotations(String extData, List<String> annotations) {
         if (annotations == null || annotations.isEmpty()) {
             return extData;

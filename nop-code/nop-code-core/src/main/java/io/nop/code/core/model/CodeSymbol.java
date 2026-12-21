@@ -16,6 +16,14 @@ public class CodeSymbol {
     public static final int MODIFIER_EXPORTED = 1 << 9;
 
     private String id;
+    /** Versioned natural key backing {@link #id}; null for legacy rows that predate the migration. */
+    private String symbolKey;
+    /** Version of {@link #symbolKey} (1 = v1). */
+    private Integer symbolKeyVersion;
+    /** Pre-migration random id, kept for old-to-new mapping. Never reused. */
+    private String legacyId;
+    /** Hash of the normalized source body, used only for rename/move matching. */
+    private String bodyFingerprint;
     private CodeSymbolKind kind;
     private String name;
     private String qualifiedName;
@@ -48,6 +56,38 @@ public class CodeSymbol {
 
     public void setId(String id) {
         this.id = id;
+    }
+
+    public String getSymbolKey() {
+        return symbolKey;
+    }
+
+    public void setSymbolKey(String symbolKey) {
+        this.symbolKey = symbolKey;
+    }
+
+    public Integer getSymbolKeyVersion() {
+        return symbolKeyVersion;
+    }
+
+    public void setSymbolKeyVersion(Integer symbolKeyVersion) {
+        this.symbolKeyVersion = symbolKeyVersion;
+    }
+
+    public String getLegacyId() {
+        return legacyId;
+    }
+
+    public void setLegacyId(String legacyId) {
+        this.legacyId = legacyId;
+    }
+
+    public String getBodyFingerprint() {
+        return bodyFingerprint;
+    }
+
+    public void setBodyFingerprint(String bodyFingerprint) {
+        this.bodyFingerprint = bodyFingerprint;
     }
 
     public CodeSymbolKind getKind() {

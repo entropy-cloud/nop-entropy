@@ -35,7 +35,10 @@ import io.nop.code.core.analyzer.CallReferenceResolver;
 import io.nop.code.core.analyzer.ICodeFileAnalyzer;
 import io.nop.code.core.analyzer.ILanguageAdapter;
 import io.nop.code.core.analyzer.ProjectAnalysisResult;
+import io.nop.code.core.analyzer.CodeAnalysisContext;
 import io.nop.code.core.analyzer.ProjectAnalyzer;
+import io.nop.code.service.identity.SymbolIdentityNormalizer;
+import io.nop.code.service.identity.SymbolIdentityRegistry;
 import io.nop.code.core.graph.CallGraph;
 import io.nop.code.core.graph.SymbolTable;
 import io.nop.code.core.incremental.ChangeSet;
@@ -157,6 +160,9 @@ public class CodeIndexService implements ICodeIndexService {
 
     @Inject
     protected IOrmTemplate ormTemplate;
+
+    protected SymbolIdentityRegistry symbolIdentityRegistry;
+    protected SymbolIdentityNormalizer symbolIdentityNormalizer;
 
     @Inject
     protected io.nop.code.service.graph.ICodeIndexExporter codeIndexExporter;
@@ -302,6 +308,16 @@ public class CodeIndexService implements ICodeIndexService {
         rebuildDebounceMap.clear();
     }
 
+    /** Lazily built: some paths snapshot old symbols before ensureSubServices runs. */
+    private SymbolIdentityRegistry symbolRegistry() {
+        if (symbolIdentityRegistry == null) {
+            if (daoProvider == null || ormTemplate == null)
+                throw new IllegalStateException("symbol identity registry requires daoProvider and ormTemplate");
+            symbolIdentityRegistry = new SymbolIdentityRegistry(daoProvider, ormTemplate);
+        }
+        return symbolIdentityRegistry;
+    }
+
     private synchronized void ensureSubServices() {
         if (searchService == null && daoProvider != null) {
             searchService = new CodeSearchService(daoProvider, searchEngine, cacheManager);
@@ -309,6 +325,9 @@ public class CodeIndexService implements ICodeIndexService {
                     transactionTemplate, ormTemplate);
             graphService = new CodeGraphService(daoProvider, cacheManager, graphMetricMaterializer);
             queryService = new CodeQueryService(daoProvider, cacheManager, ormTemplate);
+        }
+        if (symbolIdentityNormalizer == null) {
+            symbolIdentityNormalizer = new SymbolIdentityNormalizer();
         }
     }
 
@@ -499,7 +518,7 @@ public class CodeIndexService implements ICodeIndexService {
             // callback (batch -> {}), so the streaming pacing had no consumer — the two
             // variants accumulate results identically
             ProjectAnalysisResult result = analyzer.analyzeProject(
-                    VirtualFileSystem.instance(), resolvedPath, filePattern);
+                    VirtualFileSystem.instance(), resolvedPath, filePattern, indexId);
             final ProjectAnalysisResult finalResult = result;
             return transactionTemplate.runInTransaction(null, TransactionPropagation.REQUIRED, txn -> {
                 // W-12: invalidate at commit point (registered inside the transaction; was
@@ -513,6 +532,10 @@ public class CodeIndexService implements ICodeIndexService {
                         // IDs and must be cleared before re-saving; the file row is also cleared and
                         // re-inserted. Mirrors triggerIncrementalIndex's replace-before-save
                         // pattern (which now analyzes first, then deletes successful files only).
+                        java.util.Map<String, List<NopCodeSymbol>> oldSymbolsByFile =
+                                symbolRegistry().snapshotFileSymbols(indexId,
+                                        finalResult.getFileResults().stream()
+                                                .map(CodeFileAnalysisResult::getFilePath).toList());
                         for (CodeFileAnalysisResult fr : finalResult.getFileResults()) {
                             deleteFileRecords(indexId, Collections.singletonList(fr.getFilePath()));
                         }
@@ -521,6 +544,8 @@ public class CodeIndexService implements ICodeIndexService {
                         ensureSubServices();
                         graphMetricMaterializer.deleteByIndex(session, indexId);
                         persistInSession(indexId, resolvedPath, finalResult, session);
+                        symbolRegistry().reconcileFileTransitions(session, indexId, oldSymbolsByFile,
+                                finalResult.getFileResults(), CoreMetrics.currentTimeMillis());
                         return finalResult.getFileResults().size();
                     });
             });
@@ -534,7 +559,8 @@ public class CodeIndexService implements ICodeIndexService {
         if (fileAnalyzer == null) {
             throw new NopException(ERR_NO_ANALYZER_FOR_FILE).param(ARG_INDEX_ID, indexId).param(ARG_FILE_PATH, filePath);
         }
-        CodeFileAnalysisResult result = fileAnalyzer.analyze(filePath, sourceCode);
+        CodeFileAnalysisResult result = fileAnalyzer.analyze(
+                new CodeAnalysisContext(indexId, filePath, sourceCode));
 
         withIndexLock(indexId, () -> {
             transactionTemplate.runInTransaction(null, TransactionPropagation.REQUIRED, txn ->
@@ -550,6 +576,8 @@ public class CodeIndexService implements ICodeIndexService {
                         // Delete existing records for this file so a retry is idempotent: symbols and
                         // other relational rows carry non-deterministic IDs, so they must be cleared
                         // before re-saving (mirrors triggerIncrementalIndex's analyze-then-delete-then-save).
+                        java.util.Map<String, List<NopCodeSymbol>> oldSymbols =
+                                symbolRegistry().snapshotFileSymbols(indexId, Collections.singletonList(filePath));
                         deleteFileRecords(indexId, Collections.singletonList(filePath));
                         // Content change invalidates materialized global metrics; deleteByIndex
                         // contains session.clear() so it must run before the persist below.
@@ -570,6 +598,8 @@ public class CodeIndexService implements ICodeIndexService {
                         resolveReanalyzedCalls(indexId, Collections.singletonList(result), ownSymbols,
                                 Collections.singleton(filePath));
                         persistSingleFileInSession(indexId, result, session);
+                        symbolRegistry().reconcileFileTransitions(session, indexId, oldSymbols,
+                                Collections.singletonList(result), CoreMetrics.currentTimeMillis());
                         restoreDependentCalls(indexId, session, dependentCalls, oldQnBySymbolId, ownSymbols);
                         return null;
                     }));
@@ -620,8 +650,12 @@ public class CodeIndexService implements ICodeIndexService {
                                         continue;
                                     }
                                     String sourceCode = resource.readText();
+                                    java.util.Map<String, List<NopCodeSymbol>> oldFileSymbols =
+                                            symbolRegistry().snapshotFileSymbols(indexId,
+                                                    Collections.singletonList(relativePath));
                                     deleteFileRecords(indexId, Collections.singletonList(relativePath));
-                                    CodeFileAnalysisResult fileResult = fileAnalyzer.analyze(relativePath, sourceCode);
+                                    CodeFileAnalysisResult fileResult = fileAnalyzer.analyze(
+                                            new CodeAnalysisContext(indexId, relativePath, sourceCode));
                                     if (fileResult == null) {
                                         result.getSkippedPaths().add(relativePath);
                                         continue;
@@ -638,6 +672,9 @@ public class CodeIndexService implements ICodeIndexService {
                                     resolveReanalyzedCalls(indexId, Collections.singletonList(fileResult),
                                             ownSymbols, Collections.singleton(relativePath));
                                     persistSingleFileInSession(indexId, fileResult, session);
+                                    symbolRegistry().reconcileFileTransitions(session, indexId, oldFileSymbols,
+                                            Collections.singletonList(fileResult),
+                                            CoreMetrics.currentTimeMillis());
                                     result.setIndexedCount(result.getIndexedCount() + 1);
                                 } catch (Exception e) {
                                     LOG.warn("Failed to index shard file {}", relativePath, e);
@@ -1086,6 +1123,9 @@ public class CodeIndexService implements ICodeIndexService {
                         // the previous generation's unresolved refs / data flows.
                         deleteEntitiesPaged(session, io.nop.code.dao.entity.NopCodeUnresolvedRef.class, "indexId", indexId);
                         deleteEntitiesPaged(session, io.nop.code.dao.entity.NopCodeDataFlow.class, "indexId", indexId);
+                        // identity registry: aliases/tombstones are index-scoped too; no ORM
+                        // relation cascades them, so the delete chain must name the entity
+                        deleteEntitiesPaged(session, io.nop.code.dao.entity.NopCodeSymbolAlias.class, "indexId", indexId);
                         incrementalAffectedFilesMap.remove(indexId);
 
                         daoProvider.daoFor(NopCodeIndex.class).deleteEntityById(indexId);
@@ -1243,7 +1283,8 @@ public class CodeIndexService implements ICodeIndexService {
         // cache and materialized metric rows; the actual-change branch invalidates at its end.
         Function<String, String> pathMapper = buildPathMapper(vfsPath);
 
-        return withIndexLock(indexId, () -> transactionTemplate.runInTransaction(null, TransactionPropagation.REQUIRED, txn ->
+        boolean[] fullRebuildRequired = {false};
+        int indexed = withIndexLock(indexId, () -> transactionTemplate.runInTransaction(null, TransactionPropagation.REQUIRED, txn ->
                 ormTemplate.runInSession(session -> {
             try {
                 IFingerprintStore store = new OrmFingerprintStore(daoProvider, ormTemplate, pathMapper);
@@ -1284,6 +1325,16 @@ public class CodeIndexService implements ICodeIndexService {
                         changedFiles, deletedFiles);
                 incrementalAffectedFilesMap.put(indexId, affectedFiles);
 
+                // Non-call cross-file references (usage/inheritance/semantic edge) are deleted
+                // with the replaced symbols and have no restore path (calls do). Degrading to a
+                // full rebuild is the explicit alternative to silently losing them.
+                if (requiresFullRebuild(indexId, changedFiles, deletedFiles)) {
+                    fullRebuildRequired[0] = true;
+                    LOG.warn("Incremental index for {}: cross-file non-call references depend on the replaced "
+                            + "symbols and cannot be restored; degrading to a full rebuild", indexId);
+                    return 0;
+                }
+
                 Map<String, IResource> resourceByPath = new HashMap<>();
                 for (IResource res : currentResources) {
                     resourceByPath.put(pathMapper.apply(res.getPath()), res);
@@ -1315,7 +1366,8 @@ public class CodeIndexService implements ICodeIndexService {
                             continue;
                         }
                         String sourceCode = resource.readText();
-                        CodeFileAnalysisResult fileResult = fileAnalyzer.analyze(relativePath, sourceCode);
+                        CodeFileAnalysisResult fileResult = fileAnalyzer.analyze(
+                                            new CodeAnalysisContext(indexId, relativePath, sourceCode));
                         if (fileResult != null) {
                             changedResults.add(fileResult);
                             for (CodeSymbol symbol : fileResult.getSymbols()) {
@@ -1358,6 +1410,10 @@ public class CodeIndexService implements ICodeIndexService {
                 List<CallSnapshot> dependentCalls = snapshotDependentCalls(indexId,
                         oldQnBySymbolId.keySet(), excludeFileIds);
 
+                List<String> replacedFilePaths = new ArrayList<>(successfulChangedFiles);
+                replacedFilePaths.addAll(deletedFiles);
+                java.util.Map<String, List<NopCodeSymbol>> oldSymbolsByFile =
+                        symbolRegistry().snapshotFileSymbols(indexId, replacedFilePaths);
                 deleteFileRecords(indexId, deletedFiles);
                 deleteFileRecords(indexId, successfulChangedFiles);
 
@@ -1378,6 +1434,8 @@ public class CodeIndexService implements ICodeIndexService {
                     batchQueue.add(fileResult);
                 }
                 batchQueue.flush();
+                symbolRegistry().reconcileFileTransitions(session, indexId, oldSymbolsByFile,
+                        changedResults, CoreMetrics.currentTimeMillis());
 
                 // N3.1-s: dependent edges re-targeted onto the new symbols once they are persisted
                 restoreDependentCalls(indexId, session, dependentCalls, oldQnBySymbolId, reanalyzedSymbols);
@@ -1430,6 +1488,11 @@ public class CodeIndexService implements ICodeIndexService {
                 throw new NopException(ERR_INCREMENTAL_FAILED).param(ARG_INDEX_ID, indexId).cause(e);
             }
         })));
+
+        if (fullRebuildRequired[0]) {
+            return indexDirectory(indexId, vfsPath, null);
+        }
+        return indexed;
     }
 
     // ====== File Page Query ======
@@ -1489,6 +1552,16 @@ public class CodeIndexService implements ICodeIndexService {
 
         // Persist semantic edges
         if (result.getSemanticEdges() != null && !result.getSemanticEdges().isEmpty()) {
+            // Project-level semantic edges are created after the file results: normalize their
+            // ids here with the same natural-key rules as per-file edges.
+            Map<String, String> symbolKeyById = new HashMap<>();
+            if (result.getGlobalSymbolTable() != null) {
+                for (CodeSymbol symbol : result.getGlobalSymbolTable().getAll()) {
+                    symbolKeyById.put(symbol.getId(), symbol.getSymbolKey() != null
+                            && !symbol.getSymbolKey().isEmpty() ? symbol.getSymbolKey() : symbol.getId());
+                }
+            }
+            symbolIdentityNormalizer.normalizeSemanticEdges(indexId, result.getSemanticEdges(), symbolKeyById);
             // W-13 (plan 2565, adjudication H / F2 form #2): batch save + flush + evict, same
             // oracle as the file/symbol-side BatchQueue(500) above — a giant-transaction
             // per-row save without flush bloated the persistence context O(edges).
@@ -1510,7 +1583,10 @@ public class CodeIndexService implements ICodeIndexService {
                     edgeEntity.setExtData(fitColumn(NopCodeSemanticEdge.class.getName(), "extData", edge.getExtData()));
                     edgeEntity.setProvenance(fitColumn(NopCodeSemanticEdge.class.getName(), "provenance",
                             edge.getProvenance() != null ? edge.getProvenance().name() : null));
-                    session.save(edgeEntity);
+                    // deterministic edge ids make re-persistence idempotent: a raw INSERT
+                    // would collide with a row staged earlier in the same run or with a
+                    // surviving cross-scope row
+                    saveReplacingExisting(session, edgeEntity);
                 }
                 session.flush();
                 session.evictAll(NopCodeSemanticEdge.class.getName());
@@ -1874,7 +1950,7 @@ public class CodeIndexService implements ICodeIndexService {
                 edgeEntity.setExtData(fitColumn(NopCodeSemanticEdge.class.getName(), "extData", edge.getExtData()));
                 edgeEntity.setProvenance(fitColumn(NopCodeSemanticEdge.class.getName(), "provenance",
                         edge.getProvenance() != null ? edge.getProvenance().name() : null));
-                session.save(edgeEntity);
+                saveReplacingExisting(session, edgeEntity);
             }
         }
         SymbolTable fileSymbolTable = buildSymbolTableFromResult(result);
@@ -1990,6 +2066,10 @@ public class CodeIndexService implements ICodeIndexService {
 
     private void saveFileResultInSession(String indexId, CodeFileAnalysisResult file,
                                          IOrmSession session, SymbolTable resolveTable) {
+        // Single choke point for derived-entity ids: every persist path passes through here,
+        // so calls/usages/inheritance/annotations/flows/unresolved refs get their
+        // deterministic edge ids regardless of which language produced them.
+        symbolIdentityNormalizer.normalize(indexId, file);
         Set<String> cachedProjectFilePaths = null;
         String fileEntityId = generateFileId(indexId, file.getFilePath());
 
@@ -2067,6 +2147,10 @@ public class CodeIndexService implements ICodeIndexService {
                 symEntity.setIsExported(sym.isExportedFlag());
                 symEntity.setIsAsync(sym.isAsyncFlag());
                 symEntity.setTypeParameters(fitColumn(NopCodeSymbol.class.getName(), "typeParameters", sym.getTypeParameters()));
+                // natural-key identity: symbolKey is authoritative, id is its deterministic hash
+                symEntity.setSymbolKey(SymbolIdentityRegistry.checkKeyWidth(sym.getSymbolKey()));
+                symEntity.setSymbolKeyVersion(sym.getSymbolKeyVersion());
+                symEntity.setLegacyId(sym.getLegacyId());
                 saveReplacingExisting(session, symEntity);
             }
 
@@ -3042,6 +3126,64 @@ public class CodeIndexService implements ICodeIndexService {
         return rows;
     }
 
+    /**
+     * True when replacing/deleting these files would destroy non-call cross-file references
+     * that the incremental path cannot rebuild (calls are snapshotted and restored separately).
+     */
+    private boolean requiresFullRebuild(String indexId, List<String> changedFiles, List<String> deletedFiles) {
+        List<String> replacedPaths = new ArrayList<>(changedFiles);
+        replacedPaths.addAll(deletedFiles);
+        if (replacedPaths.isEmpty())
+            return false;
+        Set<String> replacedFileIds = new HashSet<>();
+        for (String filePath : replacedPaths) replacedFileIds.add(generateFileId(indexId, filePath));
+        Set<String> replacedSymbolIds = new HashSet<>();
+        for (String fileId : replacedFileIds) replacedSymbolIds.addAll(findSymbolIdsByFileId(fileId));
+        if (replacedSymbolIds.isEmpty())
+            return false;
+
+        List<String> ordered = new ArrayList<>(replacedSymbolIds);
+        for (int from = 0; from < ordered.size(); from += RESOLVE_QUERY_CHUNK) {
+            List<String> chunk = new ArrayList<>(
+                    ordered.subList(from, Math.min(ordered.size(), from + RESOLVE_QUERY_CHUNK)));
+
+            QueryBean usageQuery = new QueryBean();
+            usageQuery.addFilter(FilterBeans.and(FilterBeans.eq("indexId", indexId),
+                    FilterBeans.in("symbolId", chunk)));
+            for (NopCodeUsage usage : daoProvider.daoFor(NopCodeUsage.class).findAllByQuery(usageQuery)) {
+                if (usage.getFileId() == null || !replacedFileIds.contains(usage.getFileId()))
+                    return true;
+            }
+
+            QueryBean inheritanceQuery = new QueryBean();
+            inheritanceQuery.addFilter(FilterBeans.and(FilterBeans.eq("indexId", indexId),
+                    FilterBeans.in("superTypeId", chunk)));
+            for (NopCodeInheritance inheritance : daoProvider.daoFor(NopCodeInheritance.class)
+                    .findAllByQuery(inheritanceQuery)) {
+                if (inheritance.getSubTypeId() == null || !replacedSymbolIds.contains(inheritance.getSubTypeId()))
+                    return true;
+            }
+
+            QueryBean sourceEdgeQuery = new QueryBean();
+            sourceEdgeQuery.addFilter(FilterBeans.and(FilterBeans.eq("indexId", indexId),
+                    FilterBeans.in("sourceSymbolId", chunk)));
+            for (NopCodeSemanticEdge edge : daoProvider.daoFor(NopCodeSemanticEdge.class)
+                    .findAllByQuery(sourceEdgeQuery)) {
+                if (edge.getTargetSymbolId() == null || !replacedSymbolIds.contains(edge.getTargetSymbolId()))
+                    return true;
+            }
+            QueryBean targetEdgeQuery = new QueryBean();
+            targetEdgeQuery.addFilter(FilterBeans.and(FilterBeans.eq("indexId", indexId),
+                    FilterBeans.in("targetSymbolId", chunk)));
+            for (NopCodeSemanticEdge edge : daoProvider.daoFor(NopCodeSemanticEdge.class)
+                    .findAllByQuery(targetEdgeQuery)) {
+                if (edge.getSourceSymbolId() == null || !replacedSymbolIds.contains(edge.getSourceSymbolId()))
+                    return true;
+            }
+        }
+        return false;
+    }
+
     private void deleteFileRecords(String indexId, List<String> filePaths) {
         if (daoProvider == null || filePaths.isEmpty()) return;
 
@@ -3069,6 +3211,9 @@ public class CodeIndexService implements ICodeIndexService {
             deleteEntitiesByFilter(NopCodeCall.class, "fileId", fileId);
             deleteEntitiesByFilter(NopCodeSymbol.class, "fileId", fileId);
             deleteEntitiesByFilter(NopCodeUsage.class, "fileId", fileId);
+            // per-file rows that used to survive a re-index and accumulate as ghosts
+            deleteEntitiesByFilter(io.nop.code.dao.entity.NopCodeDataFlow.class, "fileId", fileId);
+            deleteEntitiesByFilter(io.nop.code.dao.entity.NopCodeUnresolvedRef.class, "fileId", fileId);
             // P1-6.7-011: scope by indexId as well — two indexes may cover the same
             // repository/files; an unscoped delete silently removes the other index's
             // dependency edges. (file rows/call/symbol/usage are already index-scoped
@@ -3187,17 +3332,23 @@ public class CodeIndexService implements ICodeIndexService {
     private <T extends IDaoEntity> void deleteRelationalBySymbolIds(Class<T> entityClass, String field, List<String> symbolIds) {
         if (symbolIds.isEmpty()) return;
         IEntityDao<T> dao = daoProvider.daoFor(entityClass);
-        // Paginated delete to exhaust all matching rows
-        while (true) {
-            QueryBean q = new QueryBean();
-            q.addFilter(FilterBeans.in(field, symbolIds));
-            q.setLimit(DELETE_BATCH_SIZE);
-            List<T> entities = dao.findAllByQuery(q);
-            if (entities.isEmpty()) break;
-            dao.batchDeleteEntities(entities);
-            // Flush staged deletes before the next query, otherwise the re-query keeps finding
-            // the not-yet-flushed rows and the loop never terminates (matches deleteEntitiesPaged).
-            dao.flushSession();
+        // Chunk the IN list: a single file can declare more symbols than the SQL in-list limit
+        // (nop.core.sql.in-list-max-size), and the delete must not fail on large files.
+        for (int from = 0; from < symbolIds.size(); from += RESOLVE_QUERY_CHUNK) {
+            List<String> chunk = new ArrayList<>(
+                    symbolIds.subList(from, Math.min(symbolIds.size(), from + RESOLVE_QUERY_CHUNK)));
+            // Paginated delete to exhaust all matching rows
+            while (true) {
+                QueryBean q = new QueryBean();
+                q.addFilter(FilterBeans.in(field, chunk));
+                q.setLimit(DELETE_BATCH_SIZE);
+                List<T> entities = dao.findAllByQuery(q);
+                if (entities.isEmpty()) break;
+                dao.batchDeleteEntities(entities);
+                // Flush staged deletes before the next query, otherwise the re-query keeps finding
+                // the not-yet-flushed rows and the loop never terminates (matches deleteEntitiesPaged).
+                dao.flushSession();
+            }
         }
     }
 

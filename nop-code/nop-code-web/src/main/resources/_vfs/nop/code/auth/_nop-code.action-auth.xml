@@ -194,44 +194,58 @@
                         </resource>
                     </children>
                 </resource>
-                <resource id="NopCodeUnresolvedRef-main" displayName="未解析引用" orderNo="10040"
+                <resource id="NopCodeSymbolAlias-main" displayName="符号身份别名" orderNo="10040"
+                          i18n-en:displayName="Symbol Alias" icon="arrow-right-left" component="AMIS"
+                          resourceType="SUBM" url="/nop/code/pages/NopCodeSymbolAlias/main.page.yaml">
+                    <children>
+                        <resource id="FNPT:NopCodeSymbolAlias:query" displayName="查询符号身份别名"
+                                  i18n-en:displayName="Query Symbol Alias" orderNo="10041" resourceType="FNPT">
+                            <permissions>NopCodeSymbolAlias:query</permissions>
+                        </resource>
+                        <resource id="FNPT:NopCodeSymbolAlias:mutation" displayName="修改符号身份别名"
+                                  i18n-en:displayName="Modify Symbol Alias" orderNo="10042" resourceType="FNPT">
+                            <permissions>NopCodeSymbolAlias:mutation</permissions>
+                        </resource>
+                    </children>
+                </resource>
+                <resource id="NopCodeUnresolvedRef-main" displayName="未解析引用" orderNo="10043"
                           i18n-en:displayName="Unresolved Reference" icon="search-code" component="AMIS"
                           resourceType="SUBM" url="/nop/code/pages/NopCodeUnresolvedRef/main.page.yaml">
                     <children>
                         <resource id="FNPT:NopCodeUnresolvedRef:query" displayName="查询未解析引用"
-                                  i18n-en:displayName="Query Unresolved Reference" orderNo="10041" resourceType="FNPT">
+                                  i18n-en:displayName="Query Unresolved Reference" orderNo="10044" resourceType="FNPT">
                             <permissions>NopCodeUnresolvedRef:query</permissions>
                         </resource>
                         <resource id="FNPT:NopCodeUnresolvedRef:mutation" displayName="修改未解析引用"
-                                  i18n-en:displayName="Modify Unresolved Reference" orderNo="10042" resourceType="FNPT">
+                                  i18n-en:displayName="Modify Unresolved Reference" orderNo="10045" resourceType="FNPT">
                             <permissions>NopCodeUnresolvedRef:mutation</permissions>
                         </resource>
                     </children>
                 </resource>
-                <resource id="NopCodeUsage-main" displayName="符号引用" orderNo="10043" i18n-en:displayName="Symbol Usage"
+                <resource id="NopCodeUsage-main" displayName="符号引用" orderNo="10046" i18n-en:displayName="Symbol Usage"
                           icon="link-2" component="AMIS" resourceType="SUBM"
                           url="/nop/code/pages/NopCodeUsage/main.page.yaml">
                     <children>
                         <resource id="FNPT:NopCodeUsage:query" displayName="查询符号引用"
-                                  i18n-en:displayName="Query Symbol Usage" orderNo="10044" resourceType="FNPT">
+                                  i18n-en:displayName="Query Symbol Usage" orderNo="10047" resourceType="FNPT">
                             <permissions>NopCodeUsage:query</permissions>
                         </resource>
                         <resource id="FNPT:NopCodeUsage:mutation" displayName="修改符号引用"
-                                  i18n-en:displayName="Modify Symbol Usage" orderNo="10045" resourceType="FNPT">
+                                  i18n-en:displayName="Modify Symbol Usage" orderNo="10048" resourceType="FNPT">
                             <permissions>NopCodeUsage:mutation</permissions>
                         </resource>
                     </children>
                 </resource>
-                <resource id="NopResourceDependency-main" displayName="资源依赖" orderNo="10046"
+                <resource id="NopResourceDependency-main" displayName="资源依赖" orderNo="10049"
                           i18n-en:displayName="Resource Dependency" icon="network" component="AMIS" resourceType="SUBM"
                           url="/nop/code/pages/NopResourceDependency/main.page.yaml">
                     <children>
                         <resource id="FNPT:NopResourceDependency:query" displayName="查询资源依赖"
-                                  i18n-en:displayName="Query Resource Dependency" orderNo="10047" resourceType="FNPT">
+                                  i18n-en:displayName="Query Resource Dependency" orderNo="10050" resourceType="FNPT">
                             <permissions>NopResourceDependency:query</permissions>
                         </resource>
                         <resource id="FNPT:NopResourceDependency:mutation" displayName="修改资源依赖"
-                                  i18n-en:displayName="Modify Resource Dependency" orderNo="10048" resourceType="FNPT">
+                                  i18n-en:displayName="Modify Resource Dependency" orderNo="10051" resourceType="FNPT">
                             <permissions>NopResourceDependency:mutation</permissions>
                         </resource>
                     </children>

@@ -1,7 +1,10 @@
 package io.nop.code.lang.go;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import io.nop.treesitter.compat.TSNode;
@@ -9,7 +12,12 @@ import io.nop.treesitter.compat.TSParser;
 import io.nop.treesitter.compat.TSTree;
 import io.nop.treesitter.compat.TreeSitterGo;
 
+import io.nop.code.core.analyzer.CodeAnalysisContext;
 import io.nop.code.core.analyzer.ICodeFileAnalyzer;
+import io.nop.code.core.identity.JvmNames;
+import io.nop.code.core.identity.SymbolIds;
+import io.nop.code.core.identity.SymbolKey;
+import io.nop.code.core.identity.SymbolKeyBuilder;
 import io.nop.code.core.model.CodeAccessModifier;
 import io.nop.code.core.model.CodeFileAnalysisResult;
 import io.nop.code.core.model.CodeInheritance;
@@ -47,7 +55,10 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
     }
 
     @Override
-    public CodeFileAnalysisResult analyze(String filePath, String sourceCode) {
+    public CodeFileAnalysisResult analyze(CodeAnalysisContext context) {
+        String filePath = context.getFilePath();
+        String sourceCode = context.getSourceCode();
+        String indexId = context.getIndexId();
         if (sourceCode == null || sourceCode.isBlank()) {
             return null;
         }
@@ -70,25 +81,37 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
         String packageName = findPackageName(root, sourceCode);
         result.setPackageName(packageName);
 
-        WalkContext ctx = new WalkContext(sourceCode, packageName, result);
+        WalkContext ctx = new WalkContext(indexId, sourceCode, packageName, result);
         walkNode(root, null, ctx);
 
         tree = null;
         return result;
     }
 
+    @Override
+    public CodeFileAnalysisResult analyze(String filePath, String sourceCode) {
+        return analyze(CodeAnalysisContext.of(filePath, sourceCode));
+    }
+
     // ---- walking ----
 
     private static final class WalkContext {
+        final String indexId;
         final String source;
         final String packageName;
         final CodeFileAnalysisResult result;
+        final Map<String, Integer> keyOccurrences = new HashMap<>();
         CodeSymbol currentType;
 
-        WalkContext(String source, String packageName, CodeFileAnalysisResult result) {
+        WalkContext(String indexId, String source, String packageName, CodeFileAnalysisResult result) {
+            this.indexId = indexId;
             this.source = source;
             this.packageName = packageName;
             this.result = result;
+        }
+
+        String modulePrefix() {
+            return packageName == null ? "" : packageName;
         }
 
         String qn(String name) {
@@ -105,6 +128,93 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
             }
             return packageName + "." + text;
         }
+    }
+
+    // ---- deterministic symbol identity ----
+
+    /**
+     * Deterministic identity of one symbol: id, natural key and key version are written together.
+     * The occurrence ordinal is only non-zero when this analysis emits the same natural key twice,
+     * so source order disambiguates real duplicates. The {@link SymbolKey} is built exactly once.
+     */
+    private void assignSymbolId(CodeSymbol symbol, WalkContext ctx, CodeSymbolKind kind,
+                                String declaringTypeFqn, String memberName, List<String> params) {
+        String fqn = declaringTypeFqn == null ? "" : declaringTypeFqn;
+        String member = memberName == null ? "" : memberName;
+        List<String> erasedParams = params == null ? java.util.Collections.emptyList() : params;
+        int ordinal = nextOrdinal(ctx.keyOccurrences, occurrenceKey(kind, fqn, member, erasedParams));
+        SymbolKey key = SymbolKeyBuilder.create().language(CodeLanguage.GO)
+                .kind(kind)
+                .declaringTypeFqn(fqn)
+                .memberName(member)
+                .params(erasedParams)
+                .occurrenceOrdinal(ordinal)
+                .build();
+        symbol.setId(SymbolIds.symbolId(ctx.indexId, key));
+        symbol.setSymbolKey(key.encode());
+        symbol.setSymbolKeyVersion(1);
+    }
+
+    /** Collision-free base-key text (fields cannot contain NUL) used only for occurrence counting. */
+    private static String occurrenceKey(CodeSymbolKind kind, String fqn, String member,
+                                        List<String> params) {
+        StringBuilder sb = new StringBuilder(kind.name());
+        sb.append('\u0000').append(fqn);
+        sb.append('\u0000').append(member);
+        for (String param : params) {
+            sb.append('\u0000').append(param);
+        }
+        return sb.toString();
+    }
+
+    private static int nextOrdinal(Map<String, Integer> occurrences, String baseKey) {
+        int ordinal = occurrences.getOrDefault(baseKey, 0);
+        occurrences.put(baseKey, ordinal + 1);
+        return ordinal;
+    }
+
+    /** Parameter type texts in declaration order, generics stripped; one entry per parameter. */
+    private void collectParameterTypes(TSNode parametersNode, String source, List<String> out) {
+        if (parametersNode == null || parametersNode.isNull()) {
+            return;
+        }
+        int childCount = parametersNode.getChildCount();
+        for (int i = 0; i < childCount; i++) {
+            TSNode child = parametersNode.getChild(i);
+            if (child == null || child.isNull() || !child.isNamed()) {
+                continue;
+            }
+            String childType = child.getType();
+            boolean variadic = "variadic_parameter_declaration".equals(childType);
+            if (!variadic && !"parameter_declaration".equals(childType)) {
+                continue;
+            }
+            TSNode typeNode = child.getChildByFieldName("type");
+            if (typeNode == null || typeNode.isNull()) {
+                typeNode = lastNamedChild(child);
+            }
+            if (typeNode == null) {
+                continue;
+            }
+            String typeText = JvmNames.stripGenerics(nodeText(typeNode, source).trim());
+            if (variadic) {
+                typeText = "..." + typeText;
+            }
+            int count = Math.max(1, countChildrenOfType(child, "identifier"));
+            for (int j = 0; j < count; j++) {
+                out.add(typeText);
+            }
+        }
+    }
+
+    private List<String> parameterTypes(TSNode declaration, WalkContext ctx) {
+        TSNode parametersNode = declaration.getChildByFieldName("parameters");
+        if (parametersNode == null || parametersNode.isNull()) {
+            parametersNode = firstChildOfType(declaration, "parameter_list");
+        }
+        List<String> params = new ArrayList<>();
+        collectParameterTypes(parametersNode, ctx.source, params);
+        return params;
     }
 
     private void walkNode(TSNode node, CodeSymbol parentSymbol, WalkContext ctx) {
@@ -182,7 +292,8 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
         }
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        assignSymbolId(symbol, ctx, CodeSymbolKind.IMPORT, ctx.modulePrefix(), path,
+                java.util.Collections.emptyList());
         symbol.setKind(CodeSymbolKind.IMPORT);
         symbol.setName(path);
         symbol.setQualifiedName(ctx.qn(path));
@@ -205,7 +316,7 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
         String name = nodeText(nameNode, ctx.source);
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        assignSymbolId(symbol, ctx, CodeSymbolKind.FUNCTION, ctx.modulePrefix(), name, parameterTypes(node, ctx));
         symbol.setKind(CodeSymbolKind.FUNCTION);
         symbol.setName(name);
         symbol.setQualifiedName(ctx.qn(name));
@@ -228,11 +339,13 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
         TSNode receiverNode = node.getChildByFieldName("receiver");
         String receiverType = extractReceiverType(receiverNode, ctx.source);
 
+        String ownerQn = receiverType != null ? ctx.typeQn(receiverType) : ctx.packageName;
+        String declaringType = ownerQn == null || ownerQn.isEmpty() ? ctx.modulePrefix() : ownerQn;
+
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        assignSymbolId(symbol, ctx, CodeSymbolKind.METHOD, declaringType, name, parameterTypes(node, ctx));
         symbol.setKind(CodeSymbolKind.METHOD);
         symbol.setName(name);
-        String ownerQn = receiverType != null ? ctx.typeQn(receiverType) : ctx.packageName;
         symbol.setQualifiedName((ownerQn == null || ownerQn.isEmpty() ? name : ownerQn + "." + name));
         symbol.setAccessModifier(CodeAccessModifier.PACKAGE_PRIVATE);
         symbol.setLine(node.getStartPoint().getRow() + 1);
@@ -272,7 +385,8 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
         }
         String name = nodeText(nameNode, ctx.source);
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        assignSymbolId(symbol, ctx, CodeSymbolKind.TYPE_ALIAS, ctx.modulePrefix(), name,
+                java.util.Collections.emptyList());
         symbol.setKind(CodeSymbolKind.TYPE_ALIAS);
         symbol.setName(name);
         symbol.setQualifiedName(ctx.qn(name));
@@ -313,7 +427,7 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
         }
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        assignSymbolId(symbol, ctx, kind, ctx.modulePrefix(), name, java.util.Collections.emptyList());
         symbol.setKind(kind);
         symbol.setName(name);
         symbol.setQualifiedName(ctx.qn(name));
@@ -360,7 +474,8 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
             // named field: record as FIELD symbol
             String name = nodeText(nameNode, ctx.source);
             CodeSymbol symbol = new CodeSymbol();
-            symbol.setId(newId());
+            assignSymbolId(symbol, ctx, CodeSymbolKind.FIELD, owner.getQualifiedName(), name,
+                    java.util.Collections.emptyList());
             symbol.setKind(CodeSymbolKind.FIELD);
             symbol.setName(name);
             symbol.setQualifiedName(owner.getQualifiedName() + "." + name);
@@ -412,7 +527,8 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
                 if (nameNode != null) {
                     String name = nodeText(nameNode, ctx.source);
                     CodeSymbol symbol = new CodeSymbol();
-                    symbol.setId(newId());
+                    assignSymbolId(symbol, ctx, CodeSymbolKind.METHOD, owner.getQualifiedName(), name,
+                            parameterTypes(child, ctx));
                     symbol.setKind(CodeSymbolKind.METHOD);
                     symbol.setName(name);
                     symbol.setQualifiedName(owner.getQualifiedName() + "." + name);
@@ -434,7 +550,8 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
                 if (nameNode != null) {
                     String name = nodeText(nameNode, ctx.source);
                     CodeSymbol symbol = new CodeSymbol();
-                    symbol.setId(newId());
+                    assignSymbolId(symbol, ctx, CodeSymbolKind.CONSTANT, ctx.modulePrefix(), name,
+                            java.util.Collections.emptyList());
                     symbol.setKind(CodeSymbolKind.CONSTANT);
                     symbol.setName(name);
                     symbol.setQualifiedName(ctx.qn(name));
@@ -582,6 +699,28 @@ public class GoCodeFileAnalyzer implements ICodeFileAnalyzer {
             }
         }
         return null;
+    }
+
+    private static TSNode lastNamedChild(TSNode node) {
+        for (int i = node.getChildCount() - 1; i >= 0; i--) {
+            TSNode child = node.getChild(i);
+            if (child != null && !child.isNull() && child.isNamed()) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    private static int countChildrenOfType(TSNode node, String type) {
+        int count = 0;
+        int childCount = node.getChildCount();
+        for (int i = 0; i < childCount; i++) {
+            TSNode child = node.getChild(i);
+            if (child != null && !child.isNull() && type.equals(child.getType())) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private void walkChildren(TSNode node, CodeSymbol parentSymbol, WalkContext ctx) {

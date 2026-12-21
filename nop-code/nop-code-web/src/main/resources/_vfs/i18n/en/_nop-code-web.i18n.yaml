@@ -52,6 +52,10 @@ site:
       displayName: Modify Symbols
     FNPT:NopCodeSymbol:query:
       displayName: Query Symbols
+    FNPT:NopCodeSymbolAlias:mutation:
+      displayName: Modify Symbol Alias
+    FNPT:NopCodeSymbolAlias:query:
+      displayName: Query Symbol Alias
     FNPT:NopCodeUnresolvedRef:mutation:
       displayName: Modify Unresolved Reference
     FNPT:NopCodeUnresolvedRef:query:
@@ -98,6 +102,8 @@ site:
       displayName: Shard Ledger
     NopCodeSymbol-main:
       displayName: Symbol Search
+    NopCodeSymbolAlias-main:
+      displayName: Symbol Alias
     NopCodeUnresolvedRef-main:
       displayName: Unresolved Reference
     NopCodeUsage-main:

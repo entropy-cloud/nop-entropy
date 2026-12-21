@@ -16,6 +16,10 @@ public interface NopCodeErrors {
     String ARG_FIELD = "field";
     String ARG_REASON = "reason";
     String ARG_FORMAT_VERSION = "formatVersion";
+    String ARG_OLD_KEY = "oldKey";
+    String ARG_TARGETS = "targets";
+    String ARG_LENGTH = "length";
+    String ARG_MAX_LENGTH = "maxLength";
 
     ErrorCode ERR_NO_ANALYZER_FOR_FILE =
             define("nop.err.code.no-analyzer-for-file", "No analyzer registered for file: {filePath}", ARG_FILE_PATH);
@@ -34,6 +38,16 @@ public interface NopCodeErrors {
             define("nop.err.code.resource-edge-count-exceeded",
                     "Resource dependency index exceeds edge limit (fail-fast, no silent truncation): indexId={indexId}, edgeCount={edgeCount}, limit={limit}",
                     ARG_INDEX_ID, ARG_EDGE_COUNT, ARG_LIMIT);
+
+    ErrorCode ERR_CODE_SYMBOL_KEY_TOO_LONG =
+            define("nop.err.code.symbol-key-too-long",
+                    "Symbol key exceeds the persisted column width (no silent truncation): length={length}, maxLength={maxLength}",
+                    ARG_LENGTH, ARG_MAX_LENGTH);
+
+    ErrorCode ERR_CODE_SYMBOL_ALIAS_CONFLICT =
+            define("nop.err.code.symbol-alias-conflict",
+                    "Symbol alias conflict: indexId={indexId}, oldKey={oldKey} resolves to multiple targets: {targets}",
+                    ARG_INDEX_ID, ARG_OLD_KEY, ARG_TARGETS);
 
     ErrorCode ERR_INCREMENTAL_FAILED =
             define("nop.err.code.incremental-failed", "Incremental indexing failed");

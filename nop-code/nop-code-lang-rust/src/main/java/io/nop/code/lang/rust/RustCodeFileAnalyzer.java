@@ -1,7 +1,11 @@
 package io.nop.code.lang.rust;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import io.nop.treesitter.compat.TSNode;
@@ -9,7 +13,12 @@ import io.nop.treesitter.compat.TSParser;
 import io.nop.treesitter.compat.TSTree;
 import io.nop.treesitter.compat.TreeSitterRust;
 
+import io.nop.code.core.analyzer.CodeAnalysisContext;
 import io.nop.code.core.analyzer.ICodeFileAnalyzer;
+import io.nop.code.core.identity.JvmNames;
+import io.nop.code.core.identity.SymbolIds;
+import io.nop.code.core.identity.SymbolKey;
+import io.nop.code.core.identity.SymbolKeyBuilder;
 import io.nop.code.core.model.CodeAccessModifier;
 import io.nop.code.core.model.CodeFileAnalysisResult;
 import io.nop.code.core.model.CodeInheritance;
@@ -45,6 +54,12 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
 
     @Override
     public CodeFileAnalysisResult analyze(String filePath, String sourceCode) {
+        return analyze(CodeAnalysisContext.of(filePath, sourceCode));
+    }
+
+    @Override
+    public CodeFileAnalysisResult analyze(CodeAnalysisContext context) {
+        String sourceCode = context.getSourceCode();
         if (sourceCode == null || sourceCode.isBlank()) {
             return null;
         }
@@ -59,11 +74,12 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         TSNode root = tree.getRootNode();
         CodeFileAnalysisResult result = new CodeFileAnalysisResult();
-        result.setFilePath(filePath);
+        result.setFilePath(context.getFilePath());
         result.setSourceCode(sourceCode);
         result.setLanguage(CodeLanguage.RUST);
 
-        walkNode(root, null, null, result);
+        AnalysisScope scope = new AnalysisScope(context.getIndexId(), modulePrefix(context.getFilePath()));
+        walkNode(root, null, null, result, scope);
 
         tree = null;
         return result;
@@ -76,36 +92,37 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
 
     // ---- walking ----
 
-    private void walkNode(TSNode node, CodeSymbol ownerType, String implTrait, CodeFileAnalysisResult result) {
+    private void walkNode(TSNode node, CodeSymbol ownerType, String implTrait, CodeFileAnalysisResult result,
+                          AnalysisScope scope) {
         String type = node.getType();
 
         switch (type) {
             case "use_declaration":
-                visitUseDeclaration(node, result);
+                visitUseDeclaration(node, result, scope);
                 return;
             case "struct_item":
             case "enum_item":
             case "union_item":
-                visitTypeLikeItem(node, type, result);
+                visitTypeLikeItem(node, type, result, scope);
                 return;
             case "trait_item":
-                visitTraitItem(node, result);
+                visitTraitItem(node, result, scope);
                 return;
             case "type_item":
-                visitTypeAlias(node, result);
+                visitTypeAlias(node, result, scope);
                 return;
             case "const_item":
             case "static_item":
-                visitConstLike(node, result);
+                visitConstLike(node, result, scope);
                 return;
             case "impl_item":
-                visitImplItem(node, result);
+                visitImplItem(node, result, scope);
                 return;
             case "function_item":
-                visitFunctionItem(node, ownerType, implTrait, result);
+                visitFunctionItem(node, ownerType, implTrait, result, scope);
                 return;
             case "function_signature_item":
-                visitFunctionSignatureItem(node, ownerType, result);
+                visitFunctionSignatureItem(node, ownerType, result, scope);
                 return;
             case "call_expression":
                 visitCallExpression(node, result);
@@ -118,12 +135,12 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         for (int i = 0; i < childCount; i++) {
             TSNode child = node.getChild(i);
             if (child != null) {
-                walkNode(child, ownerType, implTrait, result);
+                walkNode(child, ownerType, implTrait, result, scope);
             }
         }
     }
 
-    private void visitUseDeclaration(TSNode node, CodeFileAnalysisResult result) {
+    private void visitUseDeclaration(TSNode node, CodeFileAnalysisResult result, AnalysisScope scope) {
         TSNode pathNode = firstChildOfType(node, "scoped_identifier");
         if (pathNode == null) {
             pathNode = firstChildOfType(node, "identifier");
@@ -134,7 +151,8 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         String path = nodeText(pathNode, result.getSourceCode());
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        applySymbolId(symbol, scope, CodeSymbolKind.IMPORT, scope.modulePrefix, simpleName(path),
+                Collections.emptyList());
         symbol.setKind(CodeSymbolKind.IMPORT);
         symbol.setName(path);
         symbol.setQualifiedName(path);
@@ -146,7 +164,7 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         }
     }
 
-    private void visitTypeLikeItem(TSNode node, String type, CodeFileAnalysisResult result) {
+    private void visitTypeLikeItem(TSNode node, String type, CodeFileAnalysisResult result, AnalysisScope scope) {
         TSNode nameNode = firstChildOfType(node, "type_identifier");
         if (nameNode == null) {
             return;
@@ -154,7 +172,8 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         String name = nodeText(nameNode, result.getSourceCode());
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        applySymbolId(symbol, scope, CodeSymbolKind.CLASS, scope.modulePrefix, name,
+                Collections.emptyList());
         symbol.setKind(CodeSymbolKind.CLASS);
         symbol.setName(name);
         symbol.setQualifiedName(name);
@@ -168,15 +187,16 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         // named fields: struct fields → FIELD symbols
         TSNode fieldList = firstChildOfType(node, "field_declaration_list");
         if (fieldList != null) {
-            visitStructFields(fieldList, symbol, result);
+            visitStructFields(fieldList, symbol, result, scope);
         }
         TSNode variantList = firstChildOfType(node, "enum_variant_list");
         if (variantList != null) {
-            visitEnumVariants(variantList, symbol, result);
+            visitEnumVariants(variantList, symbol, result, scope);
         }
     }
 
-    private void visitStructFields(TSNode fieldList, CodeSymbol owner, CodeFileAnalysisResult result) {
+    private void visitStructFields(TSNode fieldList, CodeSymbol owner, CodeFileAnalysisResult result,
+                                   AnalysisScope scope) {
         int childCount = fieldList.getChildCount();
         for (int i = 0; i < childCount; i++) {
             TSNode child = fieldList.getChild(i);
@@ -189,7 +209,8 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
             }
             String name = nodeText(nameNode, result.getSourceCode());
             CodeSymbol symbol = new CodeSymbol();
-            symbol.setId(newId());
+            applySymbolId(symbol, scope, CodeSymbolKind.FIELD, owner.getQualifiedName(), name,
+                    Collections.emptyList());
             symbol.setKind(CodeSymbolKind.FIELD);
             symbol.setName(name);
             symbol.setQualifiedName(owner.getQualifiedName() + "." + name);
@@ -201,7 +222,8 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         }
     }
 
-    private void visitEnumVariants(TSNode variantList, CodeSymbol owner, CodeFileAnalysisResult result) {
+    private void visitEnumVariants(TSNode variantList, CodeSymbol owner, CodeFileAnalysisResult result,
+                                   AnalysisScope scope) {
         int childCount = variantList.getChildCount();
         for (int i = 0; i < childCount; i++) {
             TSNode child = variantList.getChild(i);
@@ -214,7 +236,8 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
             }
             String name = nodeText(nameNode, result.getSourceCode());
             CodeSymbol symbol = new CodeSymbol();
-            symbol.setId(newId());
+            applySymbolId(symbol, scope, CodeSymbolKind.CONSTANT, owner.getQualifiedName(), name,
+                    Collections.emptyList());
             symbol.setKind(CodeSymbolKind.CONSTANT);
             symbol.setName(name);
             symbol.setQualifiedName(owner.getQualifiedName() + "." + name);
@@ -224,7 +247,7 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         }
     }
 
-    private void visitTraitItem(TSNode node, CodeFileAnalysisResult result) {
+    private void visitTraitItem(TSNode node, CodeFileAnalysisResult result, AnalysisScope scope) {
         TSNode nameNode = firstChildOfType(node, "type_identifier");
         if (nameNode == null) {
             return;
@@ -232,7 +255,8 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         String name = nodeText(nameNode, result.getSourceCode());
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        applySymbolId(symbol, scope, CodeSymbolKind.INTERFACE, scope.modulePrefix, name,
+                Collections.emptyList());
         symbol.setKind(CodeSymbolKind.INTERFACE);
         symbol.setName(name);
         symbol.setQualifiedName(name);
@@ -267,20 +291,21 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
             for (int i = 0; i < itemCount; i++) {
                 TSNode item = body.getChild(i);
                 if (item != null) {
-                    walkNode(item, symbol, null, result);
+                    walkNode(item, symbol, null, result, scope);
                 }
             }
         }
     }
 
-    private void visitTypeAlias(TSNode node, CodeFileAnalysisResult result) {
+    private void visitTypeAlias(TSNode node, CodeFileAnalysisResult result, AnalysisScope scope) {
         TSNode nameNode = firstChildOfType(node, "type_identifier");
         if (nameNode == null) {
             return;
         }
         String name = nodeText(nameNode, result.getSourceCode());
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        applySymbolId(symbol, scope, CodeSymbolKind.TYPE_ALIAS, scope.modulePrefix, name,
+                Collections.emptyList());
         symbol.setKind(CodeSymbolKind.TYPE_ALIAS);
         symbol.setName(name);
         symbol.setQualifiedName(name);
@@ -290,14 +315,15 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         result.getSymbols().add(symbol);
     }
 
-    private void visitConstLike(TSNode node, CodeFileAnalysisResult result) {
+    private void visitConstLike(TSNode node, CodeFileAnalysisResult result, AnalysisScope scope) {
         TSNode nameNode = firstChildOfType(node, "identifier");
         if (nameNode == null) {
             return;
         }
         String name = nodeText(nameNode, result.getSourceCode());
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        applySymbolId(symbol, scope, CodeSymbolKind.CONSTANT, scope.modulePrefix, name,
+                Collections.emptyList());
         symbol.setKind(CodeSymbolKind.CONSTANT);
         symbol.setName(name);
         symbol.setQualifiedName(name);
@@ -307,7 +333,7 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         result.getSymbols().add(symbol);
     }
 
-    private void visitImplItem(TSNode node, CodeFileAnalysisResult result) {
+    private void visitImplItem(TSNode node, CodeFileAnalysisResult result, AnalysisScope scope) {
         // trait = last named child before the anonymous `for`; self type = first
         // named child after `for` (generic impl `impl<T> Super for Pair<T>`:
         // first named child is type_parameters, so scan all children).
@@ -371,7 +397,7 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
                 for (int j = 0; j < listCount; j++) {
                     TSNode item = child.getChild(j);
                     if (item != null) {
-                        walkNode(item, owner, traitName, result);
+                        walkNode(item, owner, traitName, result, scope);
                     }
                 }
             }
@@ -379,17 +405,20 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
     }
 
     private void visitFunctionItem(TSNode node, CodeSymbol ownerType, String implTrait,
-                                   CodeFileAnalysisResult result) {
+                                   CodeFileAnalysisResult result, AnalysisScope scope) {
         TSNode nameNode = firstChildOfType(node, "identifier");
         if (nameNode == null) {
             return;
         }
         String name = nodeText(nameNode, result.getSourceCode());
         boolean isMethod = ownerType != null;
+        CodeSymbolKind kind = isMethod ? CodeSymbolKind.METHOD : CodeSymbolKind.FUNCTION;
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
-        symbol.setKind(isMethod ? CodeSymbolKind.METHOD : CodeSymbolKind.FUNCTION);
+        applySymbolId(symbol, scope, kind,
+                isMethod ? ownerType.getQualifiedName() : scope.modulePrefix, name,
+                parameterTypes(node, result.getSourceCode()));
+        symbol.setKind(kind);
         symbol.setName(name);
         symbol.setQualifiedName(isMethod ? ownerType.getQualifiedName() + "." + name : name);
         symbol.setParentId(isMethod ? ownerType.getId() : null);
@@ -407,13 +436,13 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         for (int i = 0; i < childCount; i++) {
             TSNode child = node.getChild(i);
             if (child != null) {
-                walkNode(child, ownerType, implTrait, result);
+                walkNode(child, ownerType, implTrait, result, scope);
             }
         }
     }
 
     private void visitFunctionSignatureItem(TSNode node, CodeSymbol ownerType,
-                                            CodeFileAnalysisResult result) {
+                                            CodeFileAnalysisResult result, AnalysisScope scope) {
         TSNode nameNode = firstChildOfType(node, "identifier");
         if (nameNode == null) {
             return;
@@ -421,7 +450,9 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         String name = nodeText(nameNode, result.getSourceCode());
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        applySymbolId(symbol, scope, CodeSymbolKind.METHOD,
+                ownerType != null ? ownerType.getQualifiedName() : scope.modulePrefix, name,
+                parameterTypes(node, result.getSourceCode()));
         symbol.setKind(CodeSymbolKind.METHOD);
         symbol.setName(name);
         symbol.setQualifiedName(ownerType != null ? ownerType.getQualifiedName() + "." + name : name);
@@ -496,6 +527,125 @@ public class RustCodeFileAnalyzer implements ICodeFileAnalyzer {
         inheritance.setRelationType(relationType);
         inheritance.setProvenance(EdgeProvenance.AST_EXTRACTION);
         result.getInheritances().add(inheritance);
+    }
+
+    // ---- symbol identity ----
+
+    /**
+     * Per-analysis identity state: the index scope, the module prefix used for items without an
+     * enclosing type, and the occurrence counters that disambiguate repeated natural keys in
+     * source order.
+     */
+    private static final class AnalysisScope {
+        private final String indexId;
+        private final String modulePrefix;
+        private final Map<String, Integer> keyOccurrences = new HashMap<>();
+
+        private AnalysisScope(String indexId, String modulePrefix) {
+            this.indexId = indexId;
+            this.modulePrefix = modulePrefix;
+        }
+    }
+
+    /**
+     * Sets the deterministic id and its natural key on one symbol. The key is built at most twice:
+     * once to detect a repeated base key and, only then, once more with the occurrence ordinal.
+     */
+    private void applySymbolId(CodeSymbol symbol, AnalysisScope scope, CodeSymbolKind kind,
+                               String declaringTypeFqn, String memberName, List<String> params) {
+        SymbolKey base = buildSymbolKey(kind, declaringTypeFqn, memberName, params, 0);
+        int ordinal = nextOrdinal(scope, base.encode());
+        SymbolKey key = ordinal == 0
+                ? base
+                : buildSymbolKey(kind, declaringTypeFqn, memberName, params, ordinal);
+        symbol.setId(SymbolIds.symbolId(scope.indexId, key));
+        symbol.setSymbolKey(key.encode());
+        symbol.setSymbolKeyVersion(1);
+    }
+
+    private static SymbolKey buildSymbolKey(CodeSymbolKind kind, String declaringTypeFqn,
+                                            String memberName, List<String> params,
+                                            int occurrenceOrdinal) {
+        return SymbolKeyBuilder.create().language(CodeLanguage.RUST)
+                .kind(kind)
+                .declaringTypeFqn(declaringTypeFqn == null ? "" : declaringTypeFqn)
+                .memberName(memberName == null ? "" : memberName)
+                .params(params)
+                .occurrenceOrdinal(occurrenceOrdinal)
+                .build();
+    }
+
+    /** Ordinal of a repeated base key; the first occurrence is 0. */
+    private static int nextOrdinal(AnalysisScope scope, String baseKey) {
+        return scope.keyOccurrences.merge(baseKey, 1, Integer::sum) - 1;
+    }
+
+    /**
+     * Module path of the analyzed file, used as the declaring scope of items without an
+     * enclosing type. Only the part below the Rust source root is kept, so the key never
+     * embeds an absolute filesystem path.
+     */
+    private static String modulePrefix(String filePath) {
+        if (filePath == null || filePath.isBlank()) {
+            return "";
+        }
+        String path = filePath.replace('\\', '/');
+        int src = path.lastIndexOf("/src/");
+        if (src >= 0) {
+            path = path.substring(src + "/src/".length());
+        } else if (path.startsWith("src/")) {
+            path = path.substring("src/".length());
+        } else {
+            int slash = path.lastIndexOf('/');
+            if (slash >= 0) {
+                path = path.substring(slash + 1);
+            }
+        }
+        if (path.endsWith(".rs")) {
+            path = path.substring(0, path.length() - 3);
+        }
+        if (path.endsWith("/mod")) {
+            path = path.substring(0, path.length() - "/mod".length());
+        } else if ("mod".equals(path)) {
+            path = "";
+        }
+        if ("lib".equals(path) || "main".equals(path)) {
+            return "";
+        }
+        return path.replace("/", "::");
+    }
+
+    /** Last segment of a Rust path: {@code crate::utils::helper} -> {@code helper}. */
+    private static String simpleName(String path) {
+        int idx = path.lastIndexOf("::");
+        return idx >= 0 ? path.substring(idx + 2) : path;
+    }
+
+    /** Parameter type texts in declaration order, with generic arguments stripped. */
+    private static List<String> parameterTypes(TSNode functionNode, String sourceCode) {
+        TSNode parameters = firstChildOfType(functionNode, "parameters");
+        if (parameters == null) {
+            return Collections.emptyList();
+        }
+        List<String> types = new ArrayList<>();
+        int childCount = parameters.getChildCount();
+        for (int i = 0; i < childCount; i++) {
+            TSNode child = parameters.getChild(i);
+            if (child == null) {
+                continue;
+            }
+            String childType = child.getType();
+            if ("parameter".equals(childType)) {
+                TSNode typeNode = child.getChildByFieldName("type");
+                String text = typeNode != null && !typeNode.isNull()
+                        ? nodeText(typeNode, sourceCode)
+                        : nodeText(child, sourceCode);
+                types.add(JvmNames.stripGenerics(text));
+            } else if ("self_parameter".equals(childType)) {
+                types.add(JvmNames.stripGenerics(nodeText(child, sourceCode)));
+            }
+        }
+        return types;
     }
 
     private static String stripGenericArgs(String typeText) {

@@ -28,6 +28,14 @@
         <property name="bizObjName" value="NopCodeShardLedger"/>
     </bean>
 
+    <bean id="io.nop.code.service.entity.NopCodeSymbolAliasBizModel" ioc:type="@bean:id" ioc:default="true"/>
+
+    <bean id="biz_NopCodeSymbolAlias" class="io.nop.biz.proxy.BizProxyFactoryBean"
+          ioc:type="io.nop.code.biz.INopCodeSymbolAliasBiz" ioc:force-lazy-property="true" lazy-init="true"
+          primary="true">
+        <property name="bizObjName" value="NopCodeSymbolAlias"/>
+    </bean>
+
     <bean id="io.nop.code.service.entity.NopCodeFileBizModel" ioc:type="@bean:id" ioc:default="true"/>
 
     <bean id="biz_NopCodeFile" class="io.nop.biz.proxy.BizProxyFactoryBean" ioc:type="io.nop.code.biz.INopCodeFileBiz"

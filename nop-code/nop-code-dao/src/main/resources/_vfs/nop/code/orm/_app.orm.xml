@@ -429,6 +429,12 @@
                         stdSqlType="BOOLEAN"/>
                 <column code="TYPE_PARAMETERS" displayName="泛型参数" name="typeParameters" precision="500" propId="29"
                         stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="SYMBOL_KEY" displayName="符号自然键" name="symbolKey" precision="2000" propId="30"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="SYMBOL_KEY_VERSION" displayName="符号键版本" name="symbolKeyVersion" propId="31"
+                        stdDataType="int" stdSqlType="INTEGER"/>
+                <column code="LEGACY_ID" displayName="旧符号ID" domain="codeId" name="legacyId" precision="36" propId="32"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
             </columns>
             <comment>
                 符号统一表。modifiers存储位掩码修饰符：
@@ -467,6 +473,13 @@
                 </index>
                 <index name="ix_nop_code_symbol_file_path">
                     <column name="filePath"/>
+                </index>
+                <index name="ix_nop_code_symbol_index_id_symbol_key">
+                    <column name="indexId"/>
+                    <column name="symbolKey"/>
+                </index>
+                <index name="ix_nop_code_symbol_legacy_id">
+                    <column name="legacyId"/>
                 </index>
             </indexes>
             <relations>
@@ -574,6 +587,9 @@
                     </join>
                 </to-many>
             </relations>
+            <unique-keys>
+                <unique-key columns="indexId,symbolKey" constraint="UK_NOP_CODE_SYMBOL_KEY" name="symbolKey"/>
+            </unique-keys>
         </entity>
         <entity className="io.nop.code.dao.entity.NopCodeUsage" displayName="符号引用"
                 name="io.nop.code.dao.entity.NopCodeUsage" registerShortName="true" tableName="nop_code_usage"
@@ -1331,6 +1347,53 @@
             <unique-keys>
                 <unique-key columns="indexId,shardId" name="uk_shard_ledger_unique"/>
             </unique-keys>
+        </entity>
+        <entity className="io.nop.code.dao.entity.NopCodeSymbolAlias" displayName="符号身份别名"
+                name="io.nop.code.dao.entity.NopCodeSymbolAlias" registerShortName="true"
+                tableName="nop_code_symbol_alias" i18n-en:displayName="Symbol Alias" ext:icon="arrow-right-left">
+            <columns>
+                <column code="ID" displayName="主键" domain="codeId" mandatory="true" name="id" precision="36"
+                        primary="true" propId="1" stdDataType="string" stdSqlType="VARCHAR" tagSet="seq" ui:show="X"/>
+                <column code="INDEX_ID" displayName="索引ID" domain="codeId" mandatory="true" name="indexId"
+                        precision="36" propId="2" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="OLD_KEY" displayName="旧键" mandatory="true" name="oldKey" precision="2000" propId="3"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="NEW_KEY" displayName="新键" name="newKey" precision="2000" propId="4" stdDataType="string"
+                        stdSqlType="VARCHAR"/>
+                <column code="REASON" displayName="原因" mandatory="true" name="reason" precision="30" propId="5"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="STATUS" displayName="状态" mandatory="true" name="status" precision="20" propId="6"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="OLD_SYMBOL_ID" displayName="旧符号ID" domain="codeId" name="oldSymbolId" precision="36"
+                        propId="7" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="NEW_SYMBOL_ID" displayName="新符号ID" domain="codeId" name="newSymbolId" precision="36"
+                        propId="8" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="CREATED_AT" displayName="创建时间" name="createdAt" propId="9" stdDataType="timestamp"
+                        stdSqlType="DATETIME"/>
+                <column code="VALID_FROM" displayName="生效时间" name="validFrom" propId="10" stdDataType="timestamp"
+                        stdSqlType="DATETIME"/>
+                <column code="VALID_TO" displayName="失效时间" name="validTo" propId="11" stdDataType="timestamp"
+                        stdSqlType="DATETIME"/>
+                <column code="DELETED_AT" displayName="删除时间" name="deletedAt" propId="12" stdDataType="timestamp"
+                        stdSqlType="DATETIME"/>
+                <column code="DELETE_REASON" displayName="删除原因" name="deleteReason" precision="200" propId="13"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
+            </columns>
+            <comment>
+                身份 registry。oldKey 对旧行是 legacy UUID，对迁移后的行是旧 symbolKey；
+                reason ∈ RENAME/MOVE/MERGE/SPLIT/DELETE/REVIVE；status ∈ ACTIVE/CONFLICT/INVALID/REVIVED。
+                同一 oldKey 指向多个 newKey 即冲突，解析必须 fail-loud 并进人工队列。
+            </comment>
+            <indexes>
+                <index name="ix_nop_code_symbol_alias_index_id_old_key">
+                    <column name="indexId"/>
+                    <column name="oldKey"/>
+                </index>
+                <index name="ix_nop_code_symbol_alias_index_id_new_key">
+                    <column name="indexId"/>
+                    <column name="newKey"/>
+                </index>
+            </indexes>
         </entity>
     </entities>
 </orm>

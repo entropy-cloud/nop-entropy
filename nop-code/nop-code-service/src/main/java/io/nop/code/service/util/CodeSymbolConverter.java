@@ -28,8 +28,12 @@ public class CodeSymbolConverter {
         symbol.setRawReturnType(entity.getRawReturnType());
         symbol.setRawFieldType(entity.getRawFieldType());
         symbol.setExtData(entity.getExtData());
+        symbol.setBodyFingerprint(io.nop.code.core.util.ExtDataHelper.getBodyFingerprint(entity.getExtData()));
         symbol.setFilePath(entity.getFilePath());
         symbol.setLanguage(entity.getLanguage());
+        symbol.setSymbolKey(entity.getSymbolKey());
+        symbol.setSymbolKeyVersion(entity.getSymbolKeyVersion());
+        symbol.setLegacyId(entity.getLegacyId());
         return symbol;
     }
 }

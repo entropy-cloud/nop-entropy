@@ -47,6 +47,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.nop.api.core.util.SourceLocation;
+import io.nop.code.core.analyzer.CodeAnalysisContext;
 import io.nop.code.core.analyzer.ICodeFileAnalyzer;
 import io.nop.code.core.analyzer.KnownTypeFilter;
 import io.nop.code.core.model.CodeAccessModifier;
@@ -61,6 +62,10 @@ import io.nop.code.core.model.CodeRouteInfo;
 import io.nop.code.core.model.CodeSymbol;
 import io.nop.code.core.model.CodeUsage;
 import io.nop.code.core.model.CodeUsageKind;
+import io.nop.code.core.identity.JvmNames;
+import io.nop.code.core.identity.SymbolIds;
+import io.nop.code.core.identity.SymbolKey;
+import io.nop.code.core.identity.SymbolKeyBuilder;
 import io.nop.code.core.model.CodeUnresolvedRef;
 import io.nop.code.core.model.CodeSymbolKind;
 import io.nop.core.lang.json.JsonTool;
@@ -124,7 +129,13 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
 
     @Override
     public CodeFileAnalysisResult analyze(String filePath, String sourceCode) {
-        return analyze(SourceLocation.fromPath(filePath), sourceCode);
+        return analyze(CodeAnalysisContext.of(filePath, sourceCode));
+    }
+
+    @Override
+    public CodeFileAnalysisResult analyze(CodeAnalysisContext context) {
+        return analyze(context.getIndexId(), SourceLocation.fromPath(context.getFilePath()),
+                context.getSourceCode());
     }
 
     @Override
@@ -140,6 +151,10 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
      * @return CodeFileAnalysisResult 包含所有解析出的信息
      */
     public CodeFileAnalysisResult analyze(SourceLocation loc, String sourceCode) {
+        return analyze(null, loc, sourceCode);
+    }
+
+    public CodeFileAnalysisResult analyze(String indexId, SourceLocation loc, String sourceCode) {
         if (sourceCode == null || sourceCode.isBlank()) {
             return null;
         }
@@ -166,7 +181,7 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
         }
 
         // 使用Visitor遍历AST提取符号
-        IndexVisitor visitor = new IndexVisitor(result, methodCallFilter, enableSymbolResolution);
+        IndexVisitor visitor = new IndexVisitor(indexId, result, methodCallFilter, enableSymbolResolution);
         visitor.visit(cu, null);
         resolveImplicitSameClassCalls(visitor, result);
 
@@ -214,14 +229,84 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
         private final CodeFileAnalysisResult result;
         private final MethodCallFilter methodCallFilter;
         private final boolean enableSymbolResolution;
+        private final String indexId;
         private final Map<String, CodeSymbol> symbolMap = new HashMap<>();
+        private final Map<String, Integer> keyOccurrences = new HashMap<>();
         private CodeSymbol currentTypeSymbol;
         private CodeSymbol currentMethodSymbol;
 
-        public IndexVisitor(CodeFileAnalysisResult result, MethodCallFilter methodCallFilter, boolean enableSymbolResolution) {
+        public IndexVisitor(String indexId, CodeFileAnalysisResult result, MethodCallFilter methodCallFilter, boolean enableSymbolResolution) {
+            this.indexId = indexId;
             this.result = result;
             this.methodCallFilter = methodCallFilter;
             this.enableSymbolResolution = enableSymbolResolution;
+        }
+
+        /**
+         * Deterministic id of one symbol. The occurrence ordinal is only non-zero when the same
+         * natural key is emitted twice by this file (source-order disambiguation).
+         */
+        private void applyIdentity(CodeSymbol symbol, SymbolKeyBuilder builder) {
+            SymbolKey base = builder.occurrenceOrdinal(0).build();
+            int ordinal = keyOccurrences.merge(base.encode(), 1, Integer::sum) - 1;
+            SymbolKey key = ordinal == 0 ? base : builder.occurrenceOrdinal(ordinal).build();
+            symbol.setId(SymbolIds.symbolId(indexId, key));
+            symbol.setSymbolKey(key.encode());
+            symbol.setSymbolKeyVersion(1);
+        }
+
+        private String binaryNameOf(TypeDeclaration<?> decl) {
+            java.util.Deque<String> chain = new java.util.ArrayDeque<>();
+            com.github.javaparser.ast.Node cur = decl;
+            while (cur != null) {
+                if (cur instanceof TypeDeclaration<?>) chain.addFirst(((TypeDeclaration<?>) cur).getNameAsString());
+                cur = cur.getParentNode().orElse(null);
+            }
+            return JvmNames.binaryName(result.getPackageName(), new ArrayList<>(chain));
+        }
+
+        private String declaringTypeFqnOf(TypeDeclaration<?> decl) {
+            String binary = binaryNameOf(decl);
+            int idx = binary.lastIndexOf('$');
+            if (idx >= 0) return binary.substring(0, idx);
+            return result.getPackageName() == null ? "" : result.getPackageName();
+        }
+
+        private String enclosingTypeBinaryName(com.github.javaparser.ast.Node node) {
+            com.github.javaparser.ast.Node cur = node;
+            while (cur != null) {
+                if (cur instanceof TypeDeclaration<?>) return binaryNameOf((TypeDeclaration<?>) cur);
+                cur = cur.getParentNode().orElse(null);
+            }
+            return result.getPackageName() == null ? "" : result.getPackageName();
+        }
+
+        private SymbolKeyBuilder typeKeyBuilder(TypeDeclaration<?> decl, CodeSymbolKind kind) {
+            return SymbolKeyBuilder.create().language(CodeLanguage.JAVA).kind(kind)
+                    .declaringTypeFqn(declaringTypeFqnOf(decl)).memberName(decl.getNameAsString());
+        }
+
+        private SymbolKeyBuilder memberKeyBuilder(CodeSymbolKind kind, String memberName,
+                                                  List<com.github.javaparser.ast.body.Parameter> params,
+                                                  com.github.javaparser.ast.Node node) {
+            return SymbolKeyBuilder.create().language(CodeLanguage.JAVA).kind(kind)
+                    .declaringTypeFqn(enclosingTypeBinaryName(node)).memberName(memberName)
+                    .params(erasedParamDescriptors(params));
+        }
+
+        private List<String> erasedParamDescriptors(List<com.github.javaparser.ast.body.Parameter> params) {
+            List<String> out = new ArrayList<>();
+            for (com.github.javaparser.ast.body.Parameter param : params) {
+                String descriptor;
+                try {
+                    descriptor = param.getType().resolve().describe();
+                } catch (Exception e) {
+                    descriptor = JvmNames.descriptorOf(param.getType().asString());
+                }
+                if (param.isVarArgs() && !descriptor.startsWith("[")) descriptor = "[" + descriptor;
+                out.add(descriptor);
+            }
+            return out;
         }
 
         Map<String, CodeSymbol> getSymbolMap() {
@@ -239,6 +324,28 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
             paramNameToType.clear();
             flowDefs.clear();
             flowUses.clear();
+        }
+
+        /**
+         * F-nop-code-dao-api-core-04：数据流状态是方法级状态，方法体内出现匿名类/局部类的方法时
+         * 内层 visit 会 reset——进入方法/构造器前先快照，flush 后恢复，外层收集不丢。
+         */
+        private record FlowStateSnapshot(Map<String, String> paramNameToType,
+                                         List<String[]> flowDefs, List<String[]> flowUses) {
+        }
+
+        private FlowStateSnapshot snapshotFlowState() {
+            return new FlowStateSnapshot(new HashMap<>(paramNameToType),
+                    new ArrayList<>(flowDefs), new ArrayList<>(flowUses));
+        }
+
+        private void restoreFlowState(FlowStateSnapshot snapshot) {
+            paramNameToType.clear();
+            paramNameToType.putAll(snapshot.paramNameToType());
+            flowDefs.clear();
+            flowDefs.addAll(snapshot.flowDefs());
+            flowUses.clear();
+            flowUses.addAll(snapshot.flowUses());
         }
 
         /**
@@ -271,24 +378,21 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
         }
 
         /**
-         * 方法结束：同方法体内 varName 的最近定义 → 后续使用配成 ASSIGN/PARAMETER/FIELD_ACCESS 流。
+         * 方法结束：同方法体内 varName 的最近前序定义 → 后续使用配成 ASSIGN/PARAMETER/FIELD_ACCESS 流。
+         * F-nop-code-dao-api-core-05：按位置配对——只取位于使用点之前的最近定义，
+         * 变量重定义之后的使用才指向新定义（先按遍历序线性扫描即可，位置有序）。
          * RETURN 流需要精确的 return 位置归属，Phase 4 不产出（宁缺毋错）。
          */
         private void flushDataFlows(CodeSymbol methodSymbol) {
             if (methodSymbol == null)
                 return;
-            // varName -> 最近一次 def 的下标
-            Map<String, Integer> lastDef = new HashMap<>();
-            for (int i = 0; i < flowDefs.size(); i++) {
-                lastDef.put(flowDefs.get(i)[0], i);
-                // 定义本身登记（供 use 配对）：先清 use 配对需要按行序，简单线性配对即可
-            }
             int emitted = 0;
             for (String[] use : flowUses) {
                 if (emitted >= MAX_FLOWS_PER_METHOD)
                     break;
-                Integer defIdx = lastDef.get(use[0]);
-                if (defIdx == null)
+                int defIdx = latestDefBefore(use[0],
+                        Long.parseLong(use[1]) * 10000L + Long.parseLong(use[2]));
+                if (defIdx < 0)
                     continue;
                 String[] def = flowDefs.get(defIdx);
                 io.nop.code.core.model.CodeDataFlow flow = new io.nop.code.core.model.CodeDataFlow();
@@ -312,6 +416,23 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
                 result.getDataFlows().add(flow);
                 emitted++;
             }
+        }
+
+        /** def 条目布局：[varName, siteKind, symbolId, line, column]；取 usePos 之前同名的最近定义下标。 */
+        private int latestDefBefore(String varName, long usePos) {
+            int best = -1;
+            long bestPos = -1;
+            for (int i = 0; i < flowDefs.size(); i++) {
+                String[] def = flowDefs.get(i);
+                if (!def[0].equals(varName))
+                    continue;
+                long defPos = Long.parseLong(def[3]) * 10000L + Long.parseLong(def[4]);
+                if (defPos <= usePos && defPos > bestPos) {
+                    best = i;
+                    bestPos = defPos;
+                }
+            }
+            return best;
         }
 
         private CodeInheritance createInheritance(String subTypeId, String superTypeName, CodeRelationType relationType) {
@@ -533,7 +654,7 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
         @Override
         public void visit(RecordDeclaration decl, Void arg) {
             CodeSymbol symbol = new CodeSymbol();
-            symbol.setId(UUID.randomUUID().toString());
+            applyIdentity(symbol, typeKeyBuilder(decl, CodeSymbolKind.CLASS));
             symbol.setName(decl.getNameAsString());
             String qualifiedName = decl.getFullyQualifiedName().orElse(decl.getNameAsString());
             if (currentTypeSymbol != null) {
@@ -576,7 +697,7 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
         @Override
         public void visit(MethodDeclaration decl, Void arg) {
             CodeSymbol symbol = new CodeSymbol();
-            symbol.setId(UUID.randomUUID().toString());
+            applyIdentity(symbol, memberKeyBuilder(CodeSymbolKind.METHOD, decl.getNameAsString(), decl.getParameters(), decl));
             symbol.setKind(CodeSymbolKind.METHOD);
             symbol.setName(decl.getNameAsString());
             symbol.setAccessModifier(getAccessModifier(decl.getModifiers()));
@@ -679,7 +800,8 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
                 addOverridesUsage(symbol, decl);
             }
 
-            // 数据流状态初始化：参数登记为 PARAMETER 定义点
+            // 数据流状态初始化：参数登记为 PARAMETER 定义点（进入前快照外层状态，见 FlowStateSnapshot）
+            FlowStateSnapshot outerFlowState = snapshotFlowState();
             resetFlowState();
             for (com.github.javaparser.ast.body.Parameter param : decl.getParameters()) {
                 paramNameToType.put(param.getNameAsString(), param.getType().asString());
@@ -694,6 +816,7 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
             super.visit(decl, arg);
             currentMethodSymbol = parentMethod;
             flushDataFlows(symbol);
+            restoreFlowState(outerFlowState);
         }
 
         @Override
@@ -742,7 +865,7 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
         @Override
         public void visit(ConstructorDeclaration decl, Void arg) {
             CodeSymbol symbol = new CodeSymbol();
-            symbol.setId(UUID.randomUUID().toString());
+            applyIdentity(symbol, memberKeyBuilder(CodeSymbolKind.CONSTRUCTOR, JvmNames.CONSTRUCTOR, decl.getParameters(), decl));
             symbol.setKind(CodeSymbolKind.CONSTRUCTOR);
             symbol.setName(decl.getNameAsString());
             symbol.setAccessModifier(getAccessModifier(decl.getModifiers()));
@@ -779,15 +902,28 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
 
             CodeSymbol parentMethod = currentMethodSymbol;
             currentMethodSymbol = symbol;
+            // F-nop-code-dao-api-core-04：构造器走与方法相同的数据流 reset/flush 路径，
+            // 否则构造器内收集的使用点会被下一个方法的 reset 静默丢弃。
+            FlowStateSnapshot outerFlowState = snapshotFlowState();
+            resetFlowState();
+            for (com.github.javaparser.ast.body.Parameter param : decl.getParameters()) {
+                paramNameToType.put(param.getNameAsString(), param.getType().asString());
+                CodeSymbol paramSym = findSymbolByShortName(param.getType().asString());
+                recordDef(param.getNameAsString(), "PARAMETER", paramSym != null ? paramSym.getId() : null,
+                        decl.getRange().map(r -> r.begin.line).orElse(0),
+                        decl.getRange().map(r -> r.begin.column).orElse(0));
+            }
             super.visit(decl, arg);
             currentMethodSymbol = parentMethod;
+            flushDataFlows(symbol);
+            restoreFlowState(outerFlowState);
         }
 
         @Override
         public void visit(FieldDeclaration decl, Void arg) {
             for (VariableDeclarator var : decl.getVariables()) {
                 CodeSymbol symbol = new CodeSymbol();
-                symbol.setId(UUID.randomUUID().toString());
+                applyIdentity(symbol, memberKeyBuilder(CodeSymbolKind.FIELD, var.getNameAsString(), java.util.Collections.emptyList(), decl));
                 symbol.setKind(CodeSymbolKind.FIELD);
                 symbol.setName(var.getNameAsString());
             symbol.setAccessModifier(getAccessModifier(decl.getModifiers()));
@@ -836,7 +972,7 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
         @Override
         public void visit(EnumConstantDeclaration decl, Void arg) {
             CodeSymbol symbol = new CodeSymbol();
-            symbol.setId(UUID.randomUUID().toString());
+            applyIdentity(symbol, memberKeyBuilder(CodeSymbolKind.CONSTANT, decl.getNameAsString(), java.util.Collections.emptyList(), decl));
             symbol.setKind(CodeSymbolKind.CONSTANT);
             symbol.setName(decl.getNameAsString());
             symbol.setAccessModifier(CodeAccessModifier.PUBLIC);
@@ -871,7 +1007,7 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
         @Override
         public void visit(AnnotationMemberDeclaration decl, Void arg) {
             CodeSymbol symbol = new CodeSymbol();
-            symbol.setId(UUID.randomUUID().toString());
+            applyIdentity(symbol, memberKeyBuilder(CodeSymbolKind.FIELD, decl.getNameAsString(), java.util.Collections.emptyList(), decl));
             symbol.setKind(CodeSymbolKind.FIELD); // 注解成员作为字段处理
             symbol.setName(decl.getNameAsString());
             symbol.setAccessModifier(CodeAccessModifier.PUBLIC);
@@ -1023,7 +1159,7 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
          */
         private CodeSymbol createSymbolFromTypeDecl(TypeDeclaration<?> decl, CodeSymbolKind kind) {
             CodeSymbol symbol = new CodeSymbol();
-            symbol.setId(UUID.randomUUID().toString());
+            applyIdentity(symbol, typeKeyBuilder(decl, kind));
             symbol.setKind(kind);
             symbol.setName(decl.getNameAsString());
             CodeAccessModifier declAccess = getAccessModifier(decl.getModifiers());

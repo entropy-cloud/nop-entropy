@@ -418,4 +418,46 @@
         }
 
 
+        private String _symbolKey;
+
+    
+        @PropMeta(propId=30)
+    
+        public String getSymbolKey(){
+            return _symbolKey;
+        }
+
+        public void setSymbolKey(String value){
+            this._symbolKey = value;
+        }
+
+
+        private Integer _symbolKeyVersion;
+
+    
+        @PropMeta(propId=31)
+    
+        public Integer getSymbolKeyVersion(){
+            return _symbolKeyVersion;
+        }
+
+        public void setSymbolKeyVersion(Integer value){
+            this._symbolKeyVersion = value;
+        }
+
+
+        private String _legacyId;
+
+    
+        @PropMeta(propId=32)
+    
+        public String getLegacyId(){
+            return _legacyId;
+        }
+
+        public void setLegacyId(String value){
+            this._legacyId = value;
+        }
+
+
     }

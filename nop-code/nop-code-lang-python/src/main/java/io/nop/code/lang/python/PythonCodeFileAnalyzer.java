@@ -1,8 +1,11 @@
 package io.nop.code.lang.python;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import io.nop.treesitter.compat.TSNode;
@@ -10,7 +13,12 @@ import io.nop.treesitter.compat.TSParser;
 import io.nop.treesitter.compat.TSTree;
 import io.nop.treesitter.compat.TreeSitterPython;
 
+import io.nop.code.core.analyzer.CodeAnalysisContext;
 import io.nop.code.core.analyzer.ICodeFileAnalyzer;
+import io.nop.code.core.identity.JvmNames;
+import io.nop.code.core.identity.SymbolIds;
+import io.nop.code.core.identity.SymbolKey;
+import io.nop.code.core.identity.SymbolKeyBuilder;
 import io.nop.code.core.model.CodeAccessModifier;
 import io.nop.code.core.model.CodeAnnotationUsage;
 import io.nop.code.core.model.CodeFileAnalysisResult;
@@ -36,11 +44,19 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
 
     @Override
     public CodeFileAnalysisResult analyze(String filePath, String sourceCode) {
+        return analyze(CodeAnalysisContext.of(filePath, sourceCode));
+    }
+
+    @Override
+    public CodeFileAnalysisResult analyze(CodeAnalysisContext context) {
+        String filePath = context.getFilePath();
+        String sourceCode = context.getSourceCode();
         if (sourceCode == null || sourceCode.isBlank()) {
             return null;
         }
 
         String moduleName = pathToModuleName(filePath);
+        AnalysisScope scope = new AnalysisScope(context.getIndexId());
 
         TSParser parser = new TSParser();
         parser.setLanguage(TS_LANGUAGE);
@@ -57,7 +73,7 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
         result.setLineCount(countLines(sourceCode));
         result.setLanguage(CodeLanguage.PYTHON);
 
-        walkNode(root, sourceCode, moduleName, null, result);
+        walkNode(root, sourceCode, moduleName, null, result, scope);
 
         tree = null;
         return result;
@@ -86,17 +102,17 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
     // ---- tree walking ----
 
     private void walkNode(TSNode node, String source, String modulePrefix,
-                          CodeSymbol parentSymbol, CodeFileAnalysisResult result) {
+                          CodeSymbol parentSymbol, CodeFileAnalysisResult result, AnalysisScope scope) {
         String type = node.getType();
         int childCount = node.getChildCount();
 
         if ("class_definition".equals(type)) {
-            visitClassDefinition(node, source, modulePrefix, parentSymbol, result);
+            visitClassDefinition(node, source, modulePrefix, parentSymbol, result, scope);
             return;
         }
 
         if ("function_definition".equals(type)) {
-            visitFunctionDefinition(node, source, modulePrefix, parentSymbol, result);
+            visitFunctionDefinition(node, source, modulePrefix, parentSymbol, result, scope);
             return;
         }
 
@@ -111,15 +127,15 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
         for (int i = 0; i < childCount; i++) {
             TSNode child = node.getChild(i);
             if (child != null) {
-                walkNode(child, source, modulePrefix, parentSymbol, result);
+                walkNode(child, source, modulePrefix, parentSymbol, result, scope);
             }
         }
     }
 
     private void visitClassDefinition(TSNode node, String source, String modulePrefix,
-                                      CodeSymbol parentSymbol, CodeFileAnalysisResult result) {
+                                      CodeSymbol parentSymbol, CodeFileAnalysisResult result,
+                                      AnalysisScope scope) {
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(UUID.randomUUID().toString());
         symbol.setKind(CodeSymbolKind.CLASS);
 
         String className = getFirstChildByType(node, "identifier")
@@ -128,6 +144,8 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         String qualifiedName = buildQualifiedName(modulePrefix, parentSymbol, className);
         symbol.setQualifiedName(qualifiedName);
+        applySymbolIdentity(symbol, scope, CodeSymbolKind.CLASS,
+                declaringScope(modulePrefix, parentSymbol), className, Collections.emptyList());
 
         symbol.setAccessModifier(inferAccessModifier(className));
 
@@ -162,14 +180,14 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         TSNode block = getFirstChildByType(node, "block").orElse(null);
         if (block != null) {
-            walkBlockChildren(block, source, modulePrefix, symbol, result);
+            walkBlockChildren(block, source, modulePrefix, symbol, result, scope);
         }
     }
 
     private void visitFunctionDefinition(TSNode node, String source, String modulePrefix,
-                                         CodeSymbol parentSymbol, CodeFileAnalysisResult result) {
+                                         CodeSymbol parentSymbol, CodeFileAnalysisResult result,
+                                         AnalysisScope scope) {
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(UUID.randomUUID().toString());
 
         boolean isMethod = parentSymbol != null && parentSymbol.getKind() == CodeSymbolKind.CLASS;
         symbol.setKind(isMethod ? CodeSymbolKind.METHOD : CodeSymbolKind.FUNCTION);
@@ -194,6 +212,8 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
         }
 
         TSNode params = getFirstChildByType(node, "parameters").orElse(null);
+        applySymbolIdentity(symbol, scope, symbol.getKind(),
+                declaringScope(modulePrefix, parentSymbol), funcName, parameterTypeTexts(params, source));
         if (params != null) {
             symbol.setSignature(funcName + nodeText(params, source));
         } else {
@@ -223,7 +243,7 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         TSNode block = getFirstChildByType(node, "block").orElse(null);
         if (block != null) {
-            walkBlockChildren(block, source, modulePrefix, symbol, result);
+            walkBlockChildren(block, source, modulePrefix, symbol, result, scope);
             walkBlockForCalls(block, source, symbol, result);
         }
     }
@@ -337,46 +357,49 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
     }
 
     private void walkBlockChildren(TSNode block, String source, String modulePrefix,
-                                   CodeSymbol parentSymbol, CodeFileAnalysisResult result) {
+                                   CodeSymbol parentSymbol, CodeFileAnalysisResult result,
+                                   AnalysisScope scope) {
         for (int i = 0; i < block.getChildCount(); i++) {
             TSNode child = block.getChild(i);
             if (child == null) continue;
             String type = child.getType();
 
             if ("class_definition".equals(type)) {
-                visitClassDefinition(child, source, modulePrefix, parentSymbol, result);
+                visitClassDefinition(child, source, modulePrefix, parentSymbol, result, scope);
             } else if ("function_definition".equals(type)) {
-                visitFunctionDefinition(child, source, modulePrefix, parentSymbol, result);
+                visitFunctionDefinition(child, source, modulePrefix, parentSymbol, result, scope);
             } else if ("decorator".equals(type)) {
                 // Skip standalone decorators; they're handled by processDecoratorsOnDefinition
             } else if ("expression_statement".equals(type)) {
-                walkExpressionStatement(child, source, modulePrefix, parentSymbol, result);
+                walkExpressionStatement(child, source, modulePrefix, parentSymbol, result, scope);
             } else if ("if_statement".equals(type) || "elif_clause".equals(type) || "else_clause".equals(type)) {
-                walkControlFlowBlocks(child, source, modulePrefix, parentSymbol, result);
+                walkControlFlowBlocks(child, source, modulePrefix, parentSymbol, result, scope);
             } else if ("for_statement".equals(type) || "while_statement".equals(type)) {
-                walkControlFlowBlocks(child, source, modulePrefix, parentSymbol, result);
+                walkControlFlowBlocks(child, source, modulePrefix, parentSymbol, result, scope);
             } else if ("with_statement".equals(type) || "try_statement".equals(type)) {
-                walkControlFlowBlocks(child, source, modulePrefix, parentSymbol, result);
+                walkControlFlowBlocks(child, source, modulePrefix, parentSymbol, result, scope);
             } else if ("except_clause".equals(type) || "finally_clause".equals(type)) {
-                walkControlFlowBlocks(child, source, modulePrefix, parentSymbol, result);
+                walkControlFlowBlocks(child, source, modulePrefix, parentSymbol, result, scope);
             }
         }
     }
 
     private void walkControlFlowBlocks(TSNode node, String source, String modulePrefix,
-                                       CodeSymbol parentSymbol, CodeFileAnalysisResult result) {
+                                       CodeSymbol parentSymbol, CodeFileAnalysisResult result,
+                                       AnalysisScope scope) {
         for (int i = 0; i < node.getChildCount(); i++) {
             TSNode child = node.getChild(i);
             if (child == null) continue;
             String type = child.getType();
             if ("block".equals(type)) {
-                walkBlockChildren(child, source, modulePrefix, parentSymbol, result);
+                walkBlockChildren(child, source, modulePrefix, parentSymbol, result, scope);
             }
         }
     }
 
     private void walkExpressionStatement(TSNode exprStmt, String source, String modulePrefix,
-                                         CodeSymbol parentSymbol, CodeFileAnalysisResult result) {
+                                         CodeSymbol parentSymbol, CodeFileAnalysisResult result,
+                                         AnalysisScope scope) {
         for (int i = 0; i < exprStmt.getChildCount(); i++) {
             TSNode child = exprStmt.getChild(i);
             if (child == null) continue;
@@ -384,11 +407,13 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
                 TSNode lhs = child.getChild(0);
                 if (lhs != null && lhs.isNamed()) {
                     CodeSymbol fieldSymbol = new CodeSymbol();
-                    fieldSymbol.setId(UUID.randomUUID().toString());
                     fieldSymbol.setKind(CodeSymbolKind.FIELD);
-                    fieldSymbol.setName(nodeText(lhs, source));
+                    String fieldName = nodeText(lhs, source);
+                    fieldSymbol.setName(fieldName);
                     String qn = buildQualifiedName(modulePrefix, parentSymbol, fieldSymbol.getName());
                     fieldSymbol.setQualifiedName(qn);
+                    applySymbolIdentity(fieldSymbol, scope, CodeSymbolKind.FIELD,
+                            declaringScope(modulePrefix, parentSymbol), fieldName, Collections.emptyList());
                     fieldSymbol.setAccessModifier(inferAccessModifier(fieldSymbol.getName()));
                     fieldSymbol.setLine(lhs.getStartPoint().getRow() + 1);
                     fieldSymbol.setEndLine(lhs.getEndPoint().getRow() + 1);
@@ -453,6 +478,103 @@ public class PythonCodeFileAnalyzer implements ICodeFileAnalyzer {
                 walkNodeForCalls(child, source, callerSymbol, result);
             }
         }
+    }
+
+    // ---- deterministic symbol identity ----
+
+    /**
+     * Per-analysis identity state. The occurrence map must not outlive one analysis: a reused
+     * analyzer instance would otherwise hand out different ordinals for the same file.
+     */
+    private static final class AnalysisScope {
+        private final String indexId;
+        private final Map<String, Integer> keyOccurrences = new HashMap<>();
+
+        private AnalysisScope(String indexId) {
+            this.indexId = indexId;
+        }
+    }
+
+    /**
+     * Assigns the deterministic id, natural key and key version in one step. The key is built
+     * exactly once, with the occurrence ordinal already resolved, so all three fields agree.
+     */
+    private void applySymbolIdentity(CodeSymbol symbol, AnalysisScope scope, CodeSymbolKind kind,
+                                     String declaringTypeFqn, String memberName, List<String> params) {
+        String owner = declaringTypeFqn == null ? "" : declaringTypeFqn;
+        String name = memberName == null ? "" : memberName;
+        List<String> parameterTypes = params == null ? Collections.emptyList() : params;
+
+        int ordinal = nextOrdinal(scope, occurrenceKey(kind, owner, name, parameterTypes));
+        SymbolKey key = SymbolKeyBuilder.create()
+                .language(CodeLanguage.PYTHON)
+                .kind(kind)
+                .declaringTypeFqn(owner)
+                .memberName(name)
+                .params(parameterTypes)
+                .occurrenceOrdinal(ordinal)
+                .build();
+
+        symbol.setId(SymbolIds.symbolId(scope.indexId, key));
+        symbol.setSymbolKey(key.encode());
+        symbol.setSymbolKeyVersion(1);
+    }
+
+    private String occurrenceKey(CodeSymbolKind kind, String declaringTypeFqn, String memberName,
+                                 List<String> params) {
+        StringBuilder sb = new StringBuilder(kind.name());
+        appendOccurrenceField(sb, declaringTypeFqn);
+        appendOccurrenceField(sb, memberName);
+        sb.append('|').append(params.size());
+        for (String param : params) {
+            appendOccurrenceField(sb, param);
+        }
+        return sb.toString();
+    }
+
+    private static void appendOccurrenceField(StringBuilder sb, String value) {
+        String text = value == null ? "" : value;
+        sb.append('|').append(text.length()).append(':').append(text);
+    }
+
+    private int nextOrdinal(AnalysisScope scope, String baseKey) {
+        return scope.keyOccurrences.merge(baseKey, 1, Integer::sum) - 1;
+    }
+
+    /**
+     * Enclosing scope of a symbol: the parent symbol's qualified name when nested, otherwise the
+     * module prefix derived from the project-relative file path (never the absolute path).
+     */
+    private String declaringScope(String modulePrefix, CodeSymbol parentSymbol) {
+        return parentSymbol != null ? parentSymbol.getQualifiedName() : modulePrefix;
+    }
+
+    /**
+     * Parameter type texts in declaration order, generics erased. Python parameters without an
+     * annotation have an unknown type and contribute an empty entry so arity still matters.
+     */
+    private List<String> parameterTypeTexts(TSNode parameters, String source) {
+        if (parameters == null) {
+            return Collections.emptyList();
+        }
+        List<String> types = new ArrayList<>();
+        for (int i = 0; i < parameters.getChildCount(); i++) {
+            TSNode child = parameters.getChild(i);
+            if (child == null || !child.isNamed()) {
+                continue;
+            }
+            String type = child.getType();
+            if ("typed_parameter".equals(type) || "typed_default_parameter".equals(type)) {
+                TSNode annotation = child.getChildByFieldName("type");
+                types.add(annotation == null ? "" : JvmNames.stripGenerics(nodeText(annotation, source)));
+            } else if ("identifier".equals(type) || "default_parameter".equals(type)
+                    || "list_splat_pattern".equals(type) || "dictionary_splat_pattern".equals(type)
+                    || "tuple_pattern".equals(type)) {
+                types.add("");
+            }
+            // keyword_separator / positional_separator are punctuation, not parameters
+        }
+        return types;
     }
 
     // ---- utility helpers ----

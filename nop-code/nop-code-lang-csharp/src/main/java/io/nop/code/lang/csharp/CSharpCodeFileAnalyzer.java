@@ -2,8 +2,12 @@ package io.nop.code.lang.csharp;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import io.nop.treesitter.compat.TSNode;
@@ -11,7 +15,12 @@ import io.nop.treesitter.compat.TSParser;
 import io.nop.treesitter.compat.TSTree;
 import io.nop.treesitter.compat.TreeSitterCSharp;
 
+import io.nop.code.core.analyzer.CodeAnalysisContext;
 import io.nop.code.core.analyzer.ICodeFileAnalyzer;
+import io.nop.code.core.identity.JvmNames;
+import io.nop.code.core.identity.SymbolIds;
+import io.nop.code.core.identity.SymbolKey;
+import io.nop.code.core.identity.SymbolKeyBuilder;
 import io.nop.code.core.model.CodeAccessModifier;
 import io.nop.code.core.model.CodeFileAnalysisResult;
 import io.nop.code.core.model.CodeInheritance;
@@ -40,6 +49,8 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
 
     private String source;
     private String lastNamespace;
+    private String indexId;
+    private final Map<String, Integer> keyOccurrences = new HashMap<>();
 
     @Override
     public CodeLanguage getLanguage() {
@@ -52,7 +63,8 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
     }
 
     @Override
-    public CodeFileAnalysisResult analyze(String filePath, String sourceCode) {
+    public CodeFileAnalysisResult analyze(CodeAnalysisContext context) {
+        String sourceCode = context.getSourceCode();
         if (sourceCode == null || sourceCode.isBlank()) {
             return null;
         }
@@ -67,8 +79,10 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         TSNode root = tree.getRootNode();
         this.source = sourceCode;
+        this.indexId = context.getIndexId();
+        keyOccurrences.clear();
         CodeFileAnalysisResult result = new CodeFileAnalysisResult();
-        result.setFilePath(filePath);
+        result.setFilePath(context.getFilePath());
         result.setSourceCode(sourceCode);
         result.setLanguage(CodeLanguage.CSHARP);
 
@@ -79,6 +93,11 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
 
         tree = null;
         return result;
+    }
+
+    @Override
+    public CodeFileAnalysisResult analyze(String filePath, String sourceCode) {
+        return analyze(CodeAnalysisContext.of(filePath, sourceCode));
     }
 
     // ---- walking ----
@@ -100,19 +119,19 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
             case "interface_declaration":
             case "struct_declaration":
             case "record_declaration":
-                visitTypeDeclaration(node, type, namespaceStack, result);
+                visitTypeDeclaration(node, type, namespaceStack, ownerType, result);
                 return;
             case "enum_declaration":
-                visitEnumDeclaration(node, namespaceStack, result);
+                visitEnumDeclaration(node, namespaceStack, ownerType, result);
                 return;
             case "method_declaration":
                 visitMethodDeclaration(node, namespaceStack, ownerType, result);
                 return;
             case "property_declaration":
-                visitPropertyDeclaration(node, ownerType, result);
+                visitPropertyDeclaration(node, namespaceStack, ownerType, result);
                 return;
             case "field_declaration":
-                visitFieldDeclaration(node, ownerType, result);
+                visitFieldDeclaration(node, namespaceStack, ownerType, result);
                 return;
             case "invocation_expression":
                 visitInvocationExpression(node, namespaceStack, ownerType, result);
@@ -211,7 +230,8 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
         }
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        assignSymbolId(symbol, CodeSymbolKind.IMPORT, namespacePrefix(namespaceStack),
+                path, Collections.emptyList());
         symbol.setKind(CodeSymbolKind.IMPORT);
         symbol.setName(path);
         symbol.setQualifiedName(prefix(path, namespaceStack));
@@ -223,6 +243,7 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
     }
 
     private void visitTypeDeclaration(TSNode node, String type, Deque<String> namespaceStack,
+                                      CodeSymbol ownerType,
                                       CodeFileAnalysisResult result) {
         String name = typeName(node);
         if (name == null) {
@@ -233,8 +254,10 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
                 || ("record_declaration".equals(type) && hasStructKeyword(node));
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
-        symbol.setKind(isInterface ? CodeSymbolKind.INTERFACE : CodeSymbolKind.CLASS);
+        CodeSymbolKind kind = isInterface ? CodeSymbolKind.INTERFACE : CodeSymbolKind.CLASS;
+        assignSymbolId(symbol, kind, declaringTypeFqn(ownerType, namespaceStack),
+                name, Collections.emptyList());
+        symbol.setKind(kind);
         symbol.setName(name);
         symbol.setQualifiedName(prefix(name, namespaceStack));
         symbol.setAccessModifier(accessModifier(node));
@@ -307,14 +330,15 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
         return null;
     }
 
-    private void visitEnumDeclaration(TSNode node, Deque<String> namespaceStack,
+    private void visitEnumDeclaration(TSNode node, Deque<String> namespaceStack, CodeSymbol ownerType,
                                       CodeFileAnalysisResult result) {
         String name = typeName(node);
         if (name == null) {
             return;
         }
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        assignSymbolId(symbol, CodeSymbolKind.ENUM, declaringTypeFqn(ownerType, namespaceStack),
+                name, Collections.emptyList());
         symbol.setKind(CodeSymbolKind.ENUM);
         symbol.setName(name);
         symbol.setQualifiedName(prefix(name, namespaceStack));
@@ -335,8 +359,10 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
                 : prefix(name, namespaceStack);
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
-        symbol.setKind(isMethod ? CodeSymbolKind.METHOD : CodeSymbolKind.FUNCTION);
+        CodeSymbolKind kind = isMethod ? CodeSymbolKind.METHOD : CodeSymbolKind.FUNCTION;
+        assignSymbolId(symbol, kind, declaringTypeFqn(ownerType, namespaceStack),
+                name, parameterTypes(node));
+        symbol.setKind(kind);
         symbol.setName(name);
         symbol.setQualifiedName(qn);
         symbol.setParentId(isMethod ? ownerType.getId() : null);
@@ -354,7 +380,7 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
         }
     }
 
-    private void visitPropertyDeclaration(TSNode node, CodeSymbol ownerType,
+    private void visitPropertyDeclaration(TSNode node, Deque<String> namespaceStack, CodeSymbol ownerType,
                                           CodeFileAnalysisResult result) {
         // name = last identifier before accessor_list (the preceding identifier
         // is the property type for custom-type properties)
@@ -366,7 +392,8 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
                 : prefix(name, new ArrayDeque<>());
 
         CodeSymbol symbol = new CodeSymbol();
-        symbol.setId(newId());
+        assignSymbolId(symbol, CodeSymbolKind.FIELD, declaringTypeFqn(ownerType, namespaceStack),
+                name, Collections.emptyList());
         symbol.setKind(CodeSymbolKind.FIELD);
         symbol.setName(name);
         symbol.setQualifiedName(qn);
@@ -377,7 +404,7 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
         result.getSymbols().add(symbol);
     }
 
-    private void visitFieldDeclaration(TSNode node, CodeSymbol ownerType,
+    private void visitFieldDeclaration(TSNode node, Deque<String> namespaceStack, CodeSymbol ownerType,
                                        CodeFileAnalysisResult result) {
         boolean isConst = hasConstModifier(node);
         TSNode varDecl = firstChildOfType(node, "variable_declaration");
@@ -399,8 +426,10 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
                     : prefix(name, new ArrayDeque<>());
 
             CodeSymbol symbol = new CodeSymbol();
-            symbol.setId(newId());
-            symbol.setKind(isConst ? CodeSymbolKind.CONSTANT : CodeSymbolKind.FIELD);
+            CodeSymbolKind kind = isConst ? CodeSymbolKind.CONSTANT : CodeSymbolKind.FIELD;
+            assignSymbolId(symbol, kind, declaringTypeFqn(ownerType, namespaceStack),
+                    name, Collections.emptyList());
+            symbol.setKind(kind);
             symbol.setName(name);
             symbol.setQualifiedName(qn);
             symbol.setParentId(ownerType != null ? ownerType.getId() : null);
@@ -587,6 +616,116 @@ public class CSharpCodeFileAnalyzer implements ICodeFileAnalyzer {
             sb.append(part);
         }
         return sb.length() > 0 ? sb + "." + name : name;
+    }
+
+    /**
+     * Namespace part of a qualified name (no trailing dot). Used as the declaring scope of
+     * top-level symbols, so an id never contains an absolute filesystem path.
+     */
+    private static String namespacePrefix(Deque<String> namespaceStack) {
+        if (namespaceStack == null || namespaceStack.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String part : namespaceStack) {
+            if (part == null || part.isEmpty()) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append('.');
+            }
+            sb.append(part);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Declaring scope of a symbol: its enclosing type when there is one, otherwise the
+     * namespace prefix (never an absolute filesystem path).
+     */
+    private static String declaringTypeFqn(CodeSymbol ownerType, Deque<String> namespaceStack) {
+        return ownerType != null ? ownerType.getQualifiedName() : namespacePrefix(namespaceStack);
+    }
+
+    /**
+     * Parameter type texts in declaration order, generic arguments stripped. A parameter whose
+     * type cannot be read is skipped; an unknown parameter list therefore degrades to an empty
+     * list instead of a random id.
+     */
+    private List<String> parameterTypes(TSNode node) {
+        TSNode parameterList = firstChildOfType(node, "parameter_list");
+        if (parameterList == null) {
+            return Collections.emptyList();
+        }
+        List<String> params = new ArrayList<>();
+        int childCount = parameterList.getChildCount();
+        for (int i = 0; i < childCount; i++) {
+            TSNode child = parameterList.getChild(i);
+            if (child == null || !"parameter".equals(child.getType())) {
+                continue;
+            }
+            TSNode typeNode = child.getChildByFieldName("type");
+            if (typeNode == null || typeNode.isNull()) {
+                typeNode = firstTypeChild(child);
+            }
+            if (typeNode != null && !typeNode.isNull()) {
+                params.add(JvmNames.stripGenerics(nodeText(typeNode)));
+            }
+        }
+        return params;
+    }
+
+    private TSNode firstTypeChild(TSNode parameter) {
+        int childCount = parameter.getChildCount();
+        for (int i = 0; i < childCount; i++) {
+            TSNode child = parameter.getChild(i);
+            if (child == null || !child.isNamed() || "identifier".equals(child.getType())
+                    || "modifier".equals(child.getType())) {
+                continue;
+            }
+            return child;
+        }
+        return null;
+    }
+
+    /**
+     * Assigns the deterministic id together with the natural key it was derived from. The
+     * occurrence ordinal only grows when this file emits the same natural key twice, and
+     * disambiguation follows source order; the key is built exactly once with that ordinal.
+     */
+    private void assignSymbolId(CodeSymbol symbol, CodeSymbolKind kind, String declaringTypeFqn,
+                                String memberName, List<String> params) {
+        String scope = declaringTypeFqn == null ? "" : declaringTypeFqn;
+        String member = memberName == null ? "" : memberName;
+        List<String> parameterTypes = params == null ? Collections.emptyList() : params;
+        int ordinal = keyOccurrences.merge(occurrenceKey(kind, scope, member, parameterTypes),
+                1, Integer::sum) - 1;
+        SymbolKey key = SymbolKeyBuilder.create().language(CodeLanguage.CSHARP)
+                .kind(kind)
+                .declaringTypeFqn(scope)
+                .memberName(member)
+                .params(parameterTypes)
+                .occurrenceOrdinal(ordinal)
+                .build();
+        symbol.setId(SymbolIds.symbolId(indexId, key));
+        symbol.setSymbolKey(key.encode());
+        symbol.setSymbolKeyVersion(1);
+    }
+
+    /**
+     * Grouping key for occurrence counting; NUL never appears in a C# identifier or type text.
+     */
+    private static String occurrenceKey(CodeSymbolKind kind, String declaringTypeFqn,
+                                        String memberName, List<String> params) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(kind.name()).append('\u0000')
+                .append(declaringTypeFqn).append('\u0000')
+                .append(memberName).append('\u0000')
+                .append(params.size());
+        for (String param : params) {
+            sb.append('\u0000').append(param);
+        }
+        return sb.toString();
     }
 
     private static TSNode firstChildOfType(TSNode node, String type) {

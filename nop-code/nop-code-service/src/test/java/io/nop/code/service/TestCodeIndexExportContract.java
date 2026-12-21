@@ -621,10 +621,11 @@ public class TestCodeIndexExportContract extends JunitAutoTestCase {
     private static Map<String, Set<String>> defaultRowFields() {
         Map<String, Set<String>> map = new LinkedHashMap<>();
         map.put("files", set("id", "filePath", "language", "lineCount", "fileHash", "packageName"));
-        map.put("symbols", set("id", "kind", "name", "qualifiedName", "accessModifier", "deprecated",
-                "documentation", "line", "column", "endLine", "endColumn", "parentId",
-                "declaringSymbolId", "superClassName", "signature", "returnType", "fieldType",
-                "filePath", "language", "isExported", "isAsync", "typeParameters", "usageCount"));
+        map.put("symbols", set("id", "symbolId", "indexId", "symbolKey", "keyVersion", "kind", "name",
+                "qualifiedName", "accessModifier", "deprecated", "documentation", "line", "column",
+                "endLine", "endColumn", "parentId", "declaringSymbolId", "superClassName", "signature",
+                "returnType", "fieldType", "filePath", "language", "isExported", "isAsync",
+                "typeParameters", "usageCount"));
         map.put("calls", set("id", "callerId", "calleeId", "fileId", "line", "column", "callType",
                 "provenance", "confidence"));
         map.put("inheritances", set("id", "subTypeId", "superTypeId", "superTypeQualifiedName",
