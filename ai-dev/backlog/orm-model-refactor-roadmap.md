@@ -32,9 +32,12 @@ ORM 源 → 生成物（dao/meta/api/web）→ Java 引用 → GraphQL 契约 �
       的 column/relation/index 标识符，rename 波及：ORM 源、`_app.orm`、xmeta、i18n yaml 键、
       api Input/OutputBean、view field tokens（生成物面走 codegen 再生成标记，而非直接改写）。
       Owner: `nop-tools/nop-refactor` Deliverable: orm 适配器 + fixtures
-- [ ] WI-R3 OrmDbDiffer rename 检测：同表同类型列 add-new/remove-old 配对（候选：名称相似度 + 类型/propId 匹配）
-      → 生成 `ALTER TABLE ... RENAME COLUMN`（三方言）而非 drop+add；与 nop-db-migration 的边界按现有文档裁定
-      （diff 生成迁移脚本条目，不自动执行）。 Owner: nop-persistence/nop-dbtool-core Deliverable: rename diff + 三方言 DDL + 测试
+- [x] WI-R3 列 rename 迁移能力（rev 2，2026-12-21 user adjudication 改向：OrmDbDiffer auto-upgrade 面零改动）：nop-db-migration
+      增 RenameColumnChange（xdef/_gen）+ RenameColumnExecutor（mysql8/mariadb/postgresql/oracle/h2/duckdb 走 RENAME COLUMN，
+      mysql5.7/mssql fail-closed 报错）；模型版本 diff 生成迁移条目（`nop-cli gen-migration --old <orm> --new <orm>`），
+      rename 配对用 propId 确定性身份（无名称相似度启发式），未配对落 add/drop；条目人工评审后由迁移工具执行，不自动执行。
+      Owner: nop-persistence/nop-db-migration + nop-dbtool-core（配对核）+ nop-cli-core（CLI 面）
+      Deliverable: renameColumn change 全链 + gen-migration 生成器 + 测试
 - [ ] WI-R4 端到端样例：以 erp billingDate→paymentDate 为金样例（31 文件基线在案），验证 R1–R3 组合
       一次操作覆盖 ≥90% 人工改动面；残余（CSV/EQL 字符串）显式列入 nonApplied。 Owner: `docs-for-ai` Deliverable: 验证报告 + runbook
 

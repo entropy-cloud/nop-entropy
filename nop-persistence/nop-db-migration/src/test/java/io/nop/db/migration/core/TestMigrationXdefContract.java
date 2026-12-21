@@ -39,7 +39,7 @@ class TestMigrationXdefContract {
 
     private static final String[] CHANGE_TAGS = {
         "createTable", "dropTable", "renameTable", "addColumn", "dropColumn",
-        "alterColumn", "createIndex", "dropIndex", "createView", "dropView",
+        "renameColumn", "alterColumn", "createIndex", "dropIndex", "createView", "dropView",
         "sql", "insert", "update", "delete", "customChange", "executeMark", "dbTypeFilter"
     };
 

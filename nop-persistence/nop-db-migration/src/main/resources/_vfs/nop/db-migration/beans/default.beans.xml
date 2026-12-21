@@ -22,6 +22,7 @@
                 <entry key="createTable" value-ref="nopCreateTableExecutor"/>
                 <entry key="dropTable" value-ref="nopDropTableExecutor"/>
                 <entry key="renameTable" value-ref="nopRenameTableExecutor"/>
+                <entry key="renameColumn" value-ref="nopRenameColumnExecutor"/>
                 <entry key="addColumn" value-ref="nopAddColumnExecutor"/>
                 <entry key="dropColumn" value-ref="nopDropColumnExecutor"/>
                 <entry key="alterColumn" value-ref="nopAlterColumnExecutor"/>
@@ -47,6 +48,7 @@
                 <entry key="createTable" value-ref="nopCreateTableExecutor"/>
                 <entry key="dropTable" value-ref="nopDropTableExecutor"/>
                 <entry key="renameTable" value-ref="nopRenameTableExecutor"/>
+                <entry key="renameColumn" value-ref="nopRenameColumnExecutor"/>
                 <entry key="addColumn" value-ref="nopAddColumnExecutor"/>
                 <entry key="dropColumn" value-ref="nopDropColumnExecutor"/>
                 <entry key="alterColumn" value-ref="nopAlterColumnExecutor"/>
@@ -68,6 +70,7 @@
     <bean id="nopCreateTableExecutor" class="io.nop.db.migration.executor.CreateTableExecutor" ioc:auto-inject="true"/>
     <bean id="nopDropTableExecutor" class="io.nop.db.migration.executor.DropTableExecutor" ioc:auto-inject="true"/>
     <bean id="nopRenameTableExecutor" class="io.nop.db.migration.executor.RenameTableExecutor" ioc:auto-inject="true"/>
+    <bean id="nopRenameColumnExecutor" class="io.nop.db.migration.executor.RenameColumnExecutor" ioc:auto-inject="true"/>
     <bean id="nopAddColumnExecutor" class="io.nop.db.migration.executor.AddColumnExecutor" ioc:auto-inject="true"/>
     <bean id="nopDropColumnExecutor" class="io.nop.db.migration.executor.DropColumnExecutor" ioc:auto-inject="true"/>
     <bean id="nopAlterColumnExecutor" class="io.nop.db.migration.executor.AlterColumnExecutor" ioc:auto-inject="true"/>

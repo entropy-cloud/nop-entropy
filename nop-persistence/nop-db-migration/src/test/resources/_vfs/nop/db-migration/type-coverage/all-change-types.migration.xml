@@ -43,6 +43,8 @@
 
     <dropColumn id="cov-drop-column" tableName="cov_table" columnName="extra"/>
 
+    <renameColumn id="cov-rename-column" tableName="cov_table" columnName="extra" newColumnName="extra2"/>
+
     <dropIndex id="cov-drop-index" name="idx_cov_extra" tableName="cov_table"/>
   </changeset>
 

@@ -237,6 +237,21 @@
                      schemaName="string"/>
 
         <!--
+        重命名列
+        @tableName 表名
+        @columnName 旧列名
+        @newColumnName 新列名
+        @schemaName 模式名（可选）
+        -->
+        <renameColumn xdef:name="RenameColumnChange"
+                      xdef:bean-extends-type="io.nop.db.migration.model.DbChangeModel"
+                              id="!string"
+                      tableName="!string"
+                      columnName="!string"
+                      newColumnName="!string"
+                      schemaName="string"/>
+
+        <!--
         添加列
         @tableName 表名
         @schemaName 模式名（可选）
@@ -458,6 +473,7 @@
                 <createTable xdef:ref="CreateTableChange"/>
                 <dropTable xdef:ref="DropTableChange"/>
                 <renameTable xdef:ref="RenameTableChange"/>
+                <renameColumn xdef:ref="RenameColumnChange"/>
                 <addColumn xdef:ref="AddColumnChange"/>
                 <dropColumn xdef:ref="DropColumnChange"/>
                 <alterColumn xdef:ref="AlterColumnChange"/>

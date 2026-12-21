@@ -21,6 +21,8 @@ public interface DbMigrationErrors {
     String ARG_DEFAULT_VALUE = "defaultValue";
     String ARG_PRECONDITION_TYPE = "preconditionType";
     String ARG_LOCK_NAME = "lockName";
+    String ARG_DIALECT_NAME = "dialectName";
+    String ARG_NEW_COLUMN_NAME = "newColumnName";
 
     ErrorCode ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE = ErrorCode.define(
         "nop.err.db-migration.unknown-change-type",
@@ -93,4 +95,11 @@ public interface DbMigrationErrors {
         "Invalid default value [{defaultValue}] for column {columnName} of table {tableName}: "
             + "line breaks, semicolons and SQL comment markers are not allowed",
         ARG_DEFAULT_VALUE, ARG_TABLE_NAME, ARG_COLUMN_NAME);
+
+    ErrorCode ERR_DB_MIGRATION_RENAME_COLUMN_UNSUPPORTED_DIALECT = ErrorCode.define(
+        "nop.err.db-migration.rename-column-unsupported-dialect",
+        "Dialect [{dialectName}] does not support the renameColumn change for table {tableName}: "
+            + "{columnName} -> {newColumnName}. Use manual SQL instead, e.g. for MySQL 5.7: "
+            + "ALTER TABLE t CHANGE old_col new_col <complete-column-type>",
+        ARG_DIALECT_NAME, ARG_TABLE_NAME, ARG_COLUMN_NAME, ARG_NEW_COLUMN_NAME);
 }

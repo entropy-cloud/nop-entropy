@@ -81,6 +81,8 @@ public class MigrationFileScanner {
         map.put(CreateTableChange.class, CreateTableExecutor.CHANGE_TYPE);
         map.put(DropTableChange.class, DropTableExecutor.CHANGE_TYPE);
         map.put(RenameTableChange.class, RenameTableExecutor.CHANGE_TYPE);
+        map.put(io.nop.db.migration.model.RenameColumnChange.class,
+            io.nop.db.migration.executor.RenameColumnExecutor.CHANGE_TYPE);
         map.put(AddColumnChange.class, AddColumnExecutor.CHANGE_TYPE);
         map.put(DropColumnChange.class, DropColumnExecutor.CHANGE_TYPE);
         map.put(AlterColumnChange.class, AlterColumnExecutor.CHANGE_TYPE);

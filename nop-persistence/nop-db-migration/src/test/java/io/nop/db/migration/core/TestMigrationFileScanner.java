@@ -17,6 +17,7 @@ import io.nop.db.migration.executor.CustomChangeExecutor;
 import io.nop.db.migration.executor.DbTypeFilterExecutor;
 import io.nop.db.migration.executor.DeleteDataExecutor;
 import io.nop.db.migration.executor.DropColumnExecutor;
+import io.nop.db.migration.executor.RenameColumnExecutor;
 import io.nop.db.migration.executor.DropIndexExecutor;
 import io.nop.db.migration.executor.DropTableExecutor;
 import io.nop.db.migration.executor.DropViewExecutor;
@@ -105,7 +106,7 @@ class TestMigrationFileScanner extends AbstractMigrationTestCase {
         DbMigrationModel migration = loadCoverageMigration();
 
         List<DbChangeModel> changeset = migration.getChangeset();
-        assertEquals(7, changeset.size());
+        assertEquals(8, changeset.size());
 
         assertChangeType(changeset.get(0), CreateTableExecutor.CHANGE_TYPE, "createTable");
         assertChangeType(changeset.get(1), AddColumnExecutor.CHANGE_TYPE, "addColumn");
@@ -113,7 +114,8 @@ class TestMigrationFileScanner extends AbstractMigrationTestCase {
         assertChangeType(changeset.get(3), UpdateDataExecutor.CHANGE_TYPE, "update");
         assertChangeType(changeset.get(4), DeleteDataExecutor.CHANGE_TYPE, "delete");
         assertChangeType(changeset.get(5), DropColumnExecutor.CHANGE_TYPE, "dropColumn");
-        assertChangeType(changeset.get(6), DropIndexExecutor.CHANGE_TYPE, "dropIndex");
+        assertChangeType(changeset.get(6), RenameColumnExecutor.CHANGE_TYPE, "renameColumn");
+        assertChangeType(changeset.get(7), DropIndexExecutor.CHANGE_TYPE, "dropIndex");
 
         List<DbChangeModel> rollbackChanges = migration.getRollback().getChanges();
         assertEquals(2, rollbackChanges.size());
