@@ -72,8 +72,6 @@ public class ExternalAnalysisStoreImporter {
     public static final String EXTRACTOR_ID = "external-import-v1";
     public static final String DELTA_LAYER_EXTERNAL = "external";
     public static final String EXTERNAL_FILE_PATH = "external-store://analysis";
-    public static final String LANGUAGE_EXTERNAL = "EXTERNAL";
-    public static final String EDGE_TYPE_PREFIX = "EXT_";
     public static final String FORMAT_VERSION_IMPLICIT = "2-implicit";
 
     private static final int MAX_PATH_LEN = 500;
@@ -87,6 +85,14 @@ public class ExternalAnalysisStoreImporter {
     private static final int MAX_BRIDGED_NODES = 100;
     private static final int SAVE_BATCH = 500;
     private static final String KEY_SEP = "\u0001";
+
+    /**
+     * 平台原生 {@code code/edge-type} 码（nop-code.orm.xml）。外部 type 规范化后命中时必须
+     * fail-fast，否则外部事实会被静默并入平台类型；外部来源由 extractorId/deltaLayer 表达。
+     */
+    private static final Set<String> PLATFORM_NATIVE_EDGE_TYPES = Set.of(
+            "DELTA_OVERRIDE", "X_EXTENDS", "INCLUDE", "IMPORT", "BIZ_REF",
+            "ORM_REF", "LOADER_REF", "MODULE_DEPENDS", "FLOW");
 
     @Inject
     protected IDaoProvider daoProvider;
@@ -301,17 +307,16 @@ public class ExternalAnalysisStoreImporter {
         String normalized = sb.toString();
         while (normalized.endsWith("_"))
             normalized = normalized.substring(0, normalized.length() - 1);
-        if (normalized.startsWith(EDGE_TYPE_PREFIX))
-            normalized = normalized.substring(EDGE_TYPE_PREFIX.length());
         if (normalized.isEmpty())
             throw importError(filePath, "edges.type", "empty-after-normalization");
-        String edgeType = EDGE_TYPE_PREFIX + normalized;
-        if (edgeType.length() > MAX_EDGE_TYPE_LEN)
+        if (normalized.length() > MAX_EDGE_TYPE_LEN)
             throw importError(filePath, "edges.type", "edge-type-too-long");
-        String oldRaw = rawByNormalized.putIfAbsent(edgeType, rawType);
+        if (PLATFORM_NATIVE_EDGE_TYPES.contains(normalized))
+            throw importError(filePath, "edges.type", "native-edge-type-collision");
+        String oldRaw = rawByNormalized.putIfAbsent(normalized, rawType);
         if (oldRaw != null && !oldRaw.equals(rawType))
             throw importError(filePath, "edges.type", "normalized-type-conflict");
-        return edgeType;
+        return normalized;
     }
 
     // ---- transactional write ----
@@ -348,7 +353,6 @@ public class ExternalAnalysisStoreImporter {
             file.setId(fileId);
             file.setIndexId(indexId);
             file.setFilePath(EXTERNAL_FILE_PATH);
-            file.setLanguage(LANGUAGE_EXTERNAL);
             fileDao.saveEntity(file);
         }
         QueryBean delSymbols = new QueryBean();
@@ -368,7 +372,6 @@ public class ExternalAnalysisStoreImporter {
             symbol.setQualifiedName(node.getKey());
             symbol.setFieldType(node.getValue());
             symbol.setFilePath(EXTERNAL_FILE_PATH);
-            symbol.setLanguage(LANGUAGE_EXTERNAL);
             symDao.saveEntity(symbol);
         }
 

@@ -48,7 +48,7 @@ public class TestExternalStoreImport extends TestExternalStoreImportSupport {
         assertNull(result.getFormatVersion(), "fixture omits formatVersion -> implicit v2");
 
         NopResourceDependency edge = row(indexId, "external://PROG1/MAIN", "external://PROG1/CALC");
-        assertEquals("EXT_PERFORM", edge.getEdgeType());
+        assertEquals("PERFORM", edge.getEdgeType());
         assertEquals("external", edge.getDeltaLayer());
         assertEquals("external/analysis-store", edge.getModuleId());
         assertEquals(0, edge.getLayerPriority());
@@ -84,7 +84,7 @@ public class TestExternalStoreImport extends TestExternalStoreImportSupport {
         importer.importStore(indexId, samplePath("external-graph.json"));
 
         NopCodeFile file = externalFile(indexId);
-        assertEquals("EXTERNAL", file.getLanguage());
+        assertNull(file.getLanguage(), "external store file carries no language");
         List<NopCodeSymbol> symbols = symbolsOfFile(file.getId());
         assertEquals(4, symbols.size(), "all nodes, including the isolated one");
 
@@ -93,7 +93,7 @@ public class TestExternalStoreImport extends TestExternalStoreImportSupport {
         assertEquals("SECTION", isolated.getFieldType());
         assertEquals("ONLY", isolated.getName());
         assertEquals(EXTERNAL_FILE_PATH, isolated.getFilePath());
-        assertEquals("EXTERNAL", isolated.getLanguage());
+        assertNull(isolated.getLanguage(), "external node symbol carries no language");
         assertEquals(indexId, isolated.getIndexId());
 
         NopCodeSymbol node = symbolOfFile(file.getId(), "external://PROG1/MAIN");
@@ -168,7 +168,7 @@ public class TestExternalStoreImport extends TestExternalStoreImportSupport {
         assertEquals(Boolean.TRUE, edge.getHeuristic());
         assertEquals("HEURISTIC", extDataOf(edge).get("provenance"));
         assertEquals("2.1", extDataOf(edge).get("formatVersion"));
-        assertEquals("EXT_CALL", edge.getEdgeType());
+        assertEquals("CALL", edge.getEdgeType());
 
         Map<String, Object> gaps = resourceGraphBizModel.getGraphGaps(indexId);
         @SuppressWarnings("unchecked")
@@ -191,18 +191,18 @@ public class TestExternalStoreImport extends TestExternalStoreImportSupport {
                 "[{\"id\":\"external://A\",\"type\":\"PARA\"},{\"id\":\"external://B\",\"type\":\"PARA\"}]",
                 "[{\"source\":\"external://A\",\"target\":\"external://B\",\"type\":\"perform  go\"},"
                         + "{\"source\":\"external://A\",\"target\":\"external://B\",\"type\":\"perform  go\"},"
-                        + "{\"source\":\"external://B\",\"target\":\"external://A\",\"type\":\"EXT_CALL\"}]");
+                        + "{\"source\":\"external://B\",\"target\":\"external://A\",\"type\":\"call\"}]");
         ExternalStoreImportResult result = importer.importStore(indexId, writeJson(json));
         assertEquals(2, result.getImported());
         assertEquals(1, result.getDedupedEdges());
 
         NopResourceDependency perform = row(indexId, "external://A", "external://B");
-        assertEquals("EXT_PERFORM_GO", perform.getEdgeType());
+        assertEquals("PERFORM_GO", perform.getEdgeType());
         assertEquals("perform  go", extDataOf(perform).get("edgeTypeRaw"));
         assertTrue(perform.getEdgeType().length() <= 30);
 
         NopResourceDependency call = row(indexId, "external://B", "external://A");
-        assertEquals("EXT_CALL", call.getEdgeType(), "existing EXT_ prefix is not doubled");
+        assertEquals("CALL", call.getEdgeType(), "raw type stored after normalization");
     }
 
     @Test

@@ -41,11 +41,3 @@ options:
     value: 90
     description: 
   
-  - label: 外部执行
-    value: 100
-    description: 
-  
-  - label: 外部调用
-    value: 110
-    description: 
-  

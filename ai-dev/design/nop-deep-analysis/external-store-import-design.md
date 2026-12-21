@@ -1,6 +1,6 @@
 # 外部 analysis-store 导入设计（CodeGraph v2 JSON → 统一图）
 
-**范围**：`nop-code-service` 的外部 store 导入器、`NopCodeIndex` 聚合根上的导入 mutation、`NopResourceDependency.extData` 与 `code/edge-type`/`code/symbol_kind`/`code/language` 字典项、外部节点符号与桥接报告、导入后的图指纹回写。
+**范围**：`nop-code-service` 的外部 store 导入器、`NopCodeIndex` 聚合根上的导入 mutation、`NopResourceDependency.extData` 与 `code/edge-type`/`code/symbol_kind` 字典项、外部节点符号与桥接报告、导入后的图指纹回写。
 **状态**：active
 **相关**：`deep-nop-analysis-design.md` §3.2/§7；`docs-for-ai/03-modules/nop-code.md`
 
@@ -49,8 +49,8 @@
 
 ### 4.1 节点 → `NopCodeSymbol`
 
-- 每个 index 一个合成 `NopCodeFile`：`filePath = external://analysis`，`language = EXTERNAL`。
-- 全部 `nodes[]`（含孤立节点与桥接节点）写为 `NopCodeSymbol`：`kind = EXTERNAL_NODE`（字典值 110）、`qualifiedName = node.id`、`fieldType = node.type`、`filePath = external://analysis`、`language = EXTERNAL`。
+- 每个 index 一个合成 `NopCodeFile`：`filePath = external://analysis`，`language = null`。
+- 全部 `nodes[]`（含孤立节点与桥接节点）写为 `NopCodeSymbol`：`kind = EXTERNAL_NODE`（字典值 110）、`qualifiedName = node.id`、`fieldType = node.type`、`filePath = external://analysis`、`language = null`。载荷不携带真实语言时不填 language；来源由 `deltaLayer = external`、`extractorId` 与 `extData` 表达，language 不是来源标记。
 - `name` = node id 最后一个非空路径段（按 `/` 切分）；空或 > 200（`symbolName` 列宽）→ fail-fast。
 - id 确定性规则与 `NopCodeModelSymbolStore` 同一实现：`fileId = sha256(indexId:filePath)` 前 36 位；`symbolId = sha256(indexId:filePath:qualifiedName)` 前 36 位。重导入先按 `fileId` 删除旧符号再写，保证幂等。
 - 节点详情查询按 `filePath = path OR qualifiedName = path` 精确匹配（不依赖 scheme 前缀），有界、按符号 id 去重；符号 map 含 `fieldType`，使外部节点类型可观测。路径图节点仍由边端点承载（`ResourceGraphBuilder` 语义不变），孤立节点不进路径图但进符号图，因此不被丢弃。
@@ -61,7 +61,7 @@
 |---|---|---|
 | `indexId` | 入参 index | 同 |
 | `fromPath` / `toPath` | `source` / `target` | 同 |
-| `edgeType` | `EXT_` + 规范化 type | 同 |
+| `edgeType` | 规范化 type（见 §4.4，无前缀） | 同 |
 | `deltaLayer` | `external` | 同 |
 | `moduleId` | `external/<normalized sourceSystem>` | 同 |
 | `layerPriority` | `0`（外部层哨兵；平台层序从 1 起，不参与平台 Delta 层序） | 同 |
@@ -94,10 +94,10 @@ JSON object，键固定：
 
 1. `toUpperCase(Locale.ROOT)`。
 2. 非 `[A-Z0-9]` 字符归一为 `_`，折叠连续 `_`，去掉首尾 `_`。
-3. 若已带 `EXT_` 前缀先剥离，再统一加一次 `EXT_`。
-4. 规范化后为空 → fail-fast；总长 > 30（列 precision）→ fail-fast，**绝不截断**。
+3. 规范化后为空 → fail-fast；总长 > 30（列 precision）→ fail-fast，**绝不截断**。
+4. 规范化结果命中平台原生 `code/edge-type` 码（`DELTA_OVERRIDE`、`X_EXTENDS`、`INCLUDE`、`IMPORT`、`BIZ_REF`、`ORM_REF`、`LOADER_REF`、`MODULE_DEPENDS`、`FLOW`）→ fail-fast（reason=`native-edge-type-collision`），**不静默并入平台类型**。外部来源由 `extractorId=external-import-v1` 与 `deltaLayer=external` 表达，不由 edgeType 前缀表达。
 5. 原始 type 必须保存在 `extData.edgeTypeRaw`；同一次导入内一个规范化码对应 > 1 个不同原始 type → fail-fast（禁止静默合并）。
-6. `code/edge-type` 字典增补 pin 契约中的 `EXT_*` 码（`EXT_PERFORM`（外部执行）、`EXT_CALL`（外部调用））；未知 `EXT_*` 允许但必须 ≤ 30（前向兼容）。
+6. 不为具体外部 type 增补字典项（如 `PERFORM`/`CALL`）：未知 type 允许且必须 ≤ 30（前向兼容）；字典只列平台已知码与可展示标签，不承担校验。
 
 ### 4.5 moduleId / layerPriority
 
@@ -167,6 +167,7 @@ JSON object，键固定：
 | 23 | 边/gap 端点 id > 500 | import-format |
 | 24 | `indexId` 缺失或 index 不存在 | index-not-found |
 | 25 | 去重后 resolved + gap > maxEdges | resource-edge-count-exceeded |
+| 26 | 规范化 edgeType 命中平台原生 `code/edge-type` 码 | import-format（reason=native-edge-type-collision） |
 
 gap 端点未声明是合法情形，不得报错。
 

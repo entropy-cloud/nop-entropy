@@ -33,7 +33,3 @@ options:
     value: 70
     description: 
   
-  - label: External
-    value: 80
-    description: 
-  

@@ -134,6 +134,14 @@ public class TestExternalStoreImportValidation extends TestExternalStoreImportSu
     }
 
     @Test
+    public void testNativeEdgeTypeCollisionRejected() {
+        String indexId = preparedIndex("native-collision");
+        assertFormatCase(indexId, minimalGraph(NODES_AB,
+                        "[{\"source\":\"external://A\",\"target\":\"external://B\",\"type\":\"IMPORT\"}]"),
+                "edges.type", "native-edge-type-collision");
+    }
+
+    @Test
     public void testGapsErrors() {
         String indexId = preparedIndex("gaps");
         assertFormatCase(indexId, graph(NODES_AB, "[]", "{}"), "gaps", "not-array");
