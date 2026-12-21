@@ -175,6 +175,53 @@ public class TestCliRefactorRenameEndToEnd {
                 idFiltered.getMessage());
     }
 
+    @Test
+    public void memberOffsetLocatorLandsMallShapeCjkRenameEndToEnd()
+            throws Exception {
+        // plan 2661/WI-F3 e2e: the member face via the --file/--offset
+        // locator, mall-shaped (private method + multiple bare call sites),
+        // CJK comments pinning the byte→char mapping, unequal-length
+        // newName — the span-sort defect used to fail this face closed
+        // before the declaringSpans sort landed.
+        String source = """
+                package a;
+
+                // 短信通知服务（中文注释锁定多字节偏移面）
+                public class MallNotificationService {
+                    private void sendSms(String phone) {
+                    }
+
+                    public void onOrderPaid() {
+                        sendSms("13800000000");
+                    }
+
+                    public void onRefundApproved() {
+                        this.sendSms("13700000000");
+                    }
+                }
+                """;
+        Path service = Path.of("target", "cli-rename-e2e", "member-offset",
+                "a", "MallNotificationService.java");
+        Files.createDirectories(service.getParent());
+        Files.writeString(service, source, StandardCharsets.UTF_8);
+        long offset = source.substring(0,
+                source.indexOf("void sendSms")).getBytes(StandardCharsets.UTF_8).length + 5;
+        Path dir = Path.of("target", "cli-rename-e2e", "member-offset");
+
+        Run run = run("rename", "apply", "--file", service.toString(),
+                "--offset", Long.toString(offset), "--new-name", "dispatchSms",
+                "--language", "java", dir.toString());
+
+        assertEquals(0, run.exitCode(), run.stdout + run.stderr);
+        assertTrue(run.stdout().contains("(written)"), run.stdout());
+        assertTrue(run.stdout().contains("symbolIntact=true"), run.stdout());
+        String landed = Files.readString(service, StandardCharsets.UTF_8);
+        assertFalse(landed.contains("sendSms"),
+                "declaration and every bare/this. call site renamed: " + landed);
+        assertEquals(source.replace("sendSms", "dispatchSms"), landed,
+                "the landed file is the exact per-occurrence rename, CJK intact");
+    }
+
     private Path files0(String dir) {
         return fixtureDir(dir).resolve("a").resolve("Service.java");
     }

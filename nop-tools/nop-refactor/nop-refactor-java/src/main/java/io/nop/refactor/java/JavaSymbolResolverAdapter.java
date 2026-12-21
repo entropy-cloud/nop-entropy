@@ -438,6 +438,12 @@ public final class JavaSymbolResolverAdapter implements SymbolResolverAdapter {
                 declarationPos, isField, newName, excludedCounter));
         List<FileRewrite> rewrites = new ArrayList<>();
         int total = declaringSpans.size();
+        // the declaration span is appended first while the collected uses
+        // ascend after it, so the list is non-monotone in both directions;
+        // the preview splice (memberPreviewSymmetry) only trusts ascending
+        // spans — sort like the typeRename/static-import branches do
+        declaringSpans.sort((a, b) -> Integer.compare(a.range().startByte(),
+                b.range().startByte()));
         rewrites.add(new FileRewrite(declaringFile.path, declaringSpans));
         for (String path : staticImportFiles) {
             ParsedFile f = javaIndex.file(path);

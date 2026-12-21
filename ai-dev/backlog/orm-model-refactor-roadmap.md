@@ -53,7 +53,7 @@ ORM 源 → 生成物（dao/meta/api/web）→ Java 引用 → GraphQL 契约 �
   接收者形态调用（`obj.setX(...)`）按既决行为 CONFLICT 拒绝。replay 中参数面走 first-rung offset 改名成功，访问器/@Name/
   addOrderField 字符串落手工等价。候选方向：orm→java 复合 rename recipe（WI-R2 composite 文档已预告）+ 成员 FQN 定位表。
 - F2（再生成卫生）平台 SNAPSHOT 模板漂移会让无关 `_gen` 文件批量出现 diff（实测 55 文件，javadoc `{rel.keyProp}` 模板变化），
-- F3（rename 保守面）`refactor rename --language java` 对私有成员的同类裸调用点（隐式 this、不可静态绑定 token）按设计 CONFLICT 拒绝（实测 nop-app-mall MallNotificationService.sendSms，3 个裸调用点）——后续可增强同类内私有成员隐式 this 绑定；另：offset 约定为**字节偏移**（UTF-8 中文文件 char≠byte，runbook/nop-refactor.md 已补注）
+- [x] F3（rename 保守面）**已改题关闭（2026-12-21，plan `2661-wi-f3-private-member-bare-call-binding.md`）**：原记载「私有成员同类裸调用点按设计 CONFLICT 拒绝」前提不成立——同类裸调用绑定早已存在；实测 CONFLICT（nop-app-mall MallNotificationService.sendSms）实为 `memberRename` declaring-file span 列表未按 startByte 升序排序的缺陷：新旧名不等长时 preview 拼接坐标错位 → 内容损坏 → fail-closed 假 CONFLICT/parse-fail。已修复（一行升序 sort + `TestRenameMemberSpanOrderFixtures` 回归 + CLI e2e），保守面（overload / receiver-token / static-import 歧义）不变；另：offset 约定为**字节偏移**（UTF-8 中文文件 char≠byte，runbook/nop-refactor.md 已补注）
   replay/审计需逐文件甄别还原；候选方向：codegen 输出稳定性门（无关面零 diff 断言）。
 
 ## 非目标
