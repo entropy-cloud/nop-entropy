@@ -124,9 +124,18 @@ public final class CodegenFreshness {
             dbf.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
             dbf.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
             var doc = dbf.newDocumentBuilder().parse(pom.toFile());
-            var plugins = doc.getElementsByTagName("plugin");
-            for (int i = 0; i < plugins.getLength(); i++) {
-                Element plugin = (Element) plugins.item(i);
+            // review F-nop-ib-part2-04: only direct plugin declarations under
+            // build/plugins run codegen — doc.getElementsByTagName("plugin")
+            // also matched pluginManagement entries, which never execute and
+            // must not produce a Spec (the Javadoc contract above).
+            Element pluginsEl = null;
+            var build = directChild(doc.getDocumentElement(), "build");
+            if (build != null)
+                pluginsEl = directChild(build, "plugins");
+            if (pluginsEl == null)
+                return null;
+            var pluginList = directChildren(pluginsEl, "plugin");
+            for (Element plugin : pluginList) {
                 String artifact = childText(plugin, "artifactId");
                 if (!ANTLR4_PLUGIN.equals(artifact))
                     continue;
@@ -303,6 +312,28 @@ public final class CodegenFreshness {
 
     private static String normalize(String text) {
         return text.replaceAll("\\s+", " ").trim();
+    }
+
+    /** First direct child element with the given tag, or null. */
+    private static Element directChild(Element parent, String tag) {
+        NodeList children = parent.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            Node n = children.item(i);
+            if (n instanceof Element el && tag.equals(el.getTagName()))
+                return el;
+        }
+        return null;
+    }
+
+    private static List<Element> directChildren(Element parent, String tag) {
+        List<Element> out = new ArrayList<>();
+        NodeList children = parent.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            Node n = children.item(i);
+            if (n instanceof Element el && tag.equals(el.getTagName()))
+                out.add(el);
+        }
+        return out;
     }
 
     private static String childText(Element parent, String tag) {

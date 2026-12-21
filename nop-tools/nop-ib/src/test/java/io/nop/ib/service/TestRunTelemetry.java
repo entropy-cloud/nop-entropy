@@ -127,4 +127,34 @@ class TestRunTelemetry {
         // the torn fragment is skipped; the two valid records survive
         assertEquals(2, tail.size());
     }
+
+    @Test
+    void concurrentAppendsFromDistinctInstancesStayPerRootSerialized(@TempDir Path root) throws Exception {
+        // ServiceCore constructs a RunTelemetry per call; the per-directory lock
+        // (not the per-instance monitor) must serialize appends from distinct
+        // instances writing the same repo root, or concurrent jobs could tear lines.
+        int threads = 8, perThread = 50;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+        java.util.List<java.util.concurrent.Callable<Void>> jobs = new java.util.ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            final int id = i;
+            jobs.add(() -> {
+                RunTelemetry t = new RunTelemetry(root); // fresh instance per "call"
+                for (int j = 0; j < perThread; j++)
+                    t.append(record("compile", 0, "fast-path", id * 1000 + j));
+                return null;
+            });
+        }
+        try {
+            for (var f : pool.invokeAll(jobs))
+                f.get();
+        } finally {
+            pool.shutdownNow();
+        }
+        RunTelemetry reader = new RunTelemetry(root);
+        List<String> lines = Files.readAllLines(reader.currentSegment(), StandardCharsets.UTF_8);
+        assertEquals(threads * perThread, lines.size(), "every record must land on its own line");
+        for (String line : lines)
+            assertTrue(JsonIn.silentParse(line) instanceof Map<?, ?>, "torn line: " + line);
+    }
 }

@@ -37,7 +37,8 @@ public final class Commands {
     @Deprecated
     public static final int EXIT_LOCK_TIMEOUT = EXIT_MAVEN_TIMEOUT;
 
-    public static int model(IbEngine engine, List<String> args, PrintStream out, boolean json) {
+    public static int model(IbEngine engine, List<String> args, PrintStream out,
+                            PrintStream err, boolean json) {
         String sub = args.isEmpty() ? "show" : args.get(0);
         switch (sub) {
             case "index": {
@@ -74,7 +75,10 @@ public final class Commands {
                     // warning only degrades the refresh to a planner-widened state
                     java.io.StringWriter sw = new java.io.StringWriter();
                     indexError.printStackTrace(new java.io.PrintWriter(sw));
-                    System.err.println("[nop-ib] warning: model saved but unit indexing failed"
+                    // serve mode: System.err bypasses the job buffer — route the
+                    // warning through the caller's err stream so it lands in
+                    // /v1/job stderr (review F-nop-ib-part1-10)
+                    err.println("[nop-ib] warning: model saved but unit indexing failed"
                             + " — run 'nop-ib model index' to retry\n" + sw);
                 }
                 Map<String, Object> m = refreshReport(model);

@@ -6,7 +6,10 @@ import io.nop.rg.core.search.PreparedLiteral;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
 import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
+import java.nio.charset.CoderResult;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -96,15 +99,16 @@ public class RegexSearcher {
         while (true) {
             int nl = content.indexOf('\n', lineStart);
             int lineEnd = nl < 0 ? len : nl;
-            int lineStartByte = wholeMap.byteOffsetOf(lineStart);
-            if (lineEnd > lineStart) {
-                String line = content.substring(lineStart, lineEnd);
-                CharsetOffsetMap offsets = new CharsetOffsetMap(line, charset);
-                Matcher matcher = pattern.matcher(line);
-                while (matcher.find()) {
-                    spans.add(new ByteSpan(lineStartByte + offsets.byteOffsetOf(matcher.start()),
-                            lineStartByte + offsets.byteOffsetOf(matcher.end())));
-                }
+            // F-part5-05: 空行也是一行（rg 行模式对 ^$ 命中每个空行）；仅跳过尾部换行
+            // 之后的空串——它不构成行。行内偏移复用整文件映射（F-part5-04：不再每行重建）。
+            if (nl < 0 && lineStart >= len) {
+                break;
+            }
+            String line = content.substring(lineStart, lineEnd);
+            Matcher matcher = pattern.matcher(line);
+            while (matcher.find()) {
+                spans.add(new ByteSpan(wholeMap.byteOffsetOf(lineStart + matcher.start()),
+                        wholeMap.byteOffsetOf(lineStart + matcher.end())));
             }
             if (nl < 0) {
                 break;
@@ -207,14 +211,40 @@ public class RegexSearcher {
             this.charToByte = new int[len + 1];
             long bytePos = 0;
             int i = 0;
-            while (i < len) {
-                int cp = content.codePointAt(i);
-                int chars = Character.charCount(cp);
-                for (int k = 0; k < chars; k++) {
-                    charToByte[i + k] = (int) bytePos;
+            if (charset.equals(StandardCharsets.UTF_8)) {
+                while (i < len) {
+                    int cp = content.codePointAt(i);
+                    int chars = Character.charCount(cp);
+                    for (int k = 0; k < chars; k++) {
+                        charToByte[i + k] = (int) bytePos;
+                    }
+                    bytePos += encodedLength(content, i, chars, charset);
+                    i += chars;
                 }
-                bytePos += encodedLength(content, i, chars, charset);
-                i += chars;
+            } else {
+                // F-part5-04: 非 UTF-8 复用单个 CharsetEncoder 与缓冲，避免整文件路径
+                // 逐码点 substring + 新建 encoder 的数个量级退化。
+                CharsetEncoder encoder = charset.newEncoder();
+                ByteBuffer buffer = ByteBuffer.allocate(
+                        2 * (int) Math.ceil(encoder.maxBytesPerChar()));
+                while (i < len) {
+                    int cp = content.codePointAt(i);
+                    int chars = Character.charCount(cp);
+                    for (int k = 0; k < chars; k++) {
+                        charToByte[i + k] = (int) bytePos;
+                    }
+                    buffer.clear();
+                    encoder.reset();
+                    CoderResult result =
+                            encoder.encode(CharBuffer.wrap(content, i, i + chars), buffer, true);
+                    if (result.isOverflow()) {
+                        // 防御性兜底：理论不可达（单码点最长编码远小于缓冲），正确性优先。
+                        bytePos += charset.encode(content.substring(i, i + chars)).remaining();
+                    } else {
+                        bytePos += buffer.position();
+                    }
+                    i += chars;
+                }
             }
             charToByte[len] = (int) bytePos;
         }

@@ -55,8 +55,6 @@ public final class CompileCommand {
         }
     }
 
-    /** shared body; when invoked from {@code check} the caller's run log receives
-     *  the compile section (one durable record per CLI invocation). */
     /** {@code group:artifactId} -> artifactId (null when the form is unexpected). */
     static String artifactIdOfGa(String ga) {
         if (ga == null)
@@ -190,6 +188,8 @@ public final class CompileCommand {
         return !norm.isEmpty() && rel.startsWith(norm + "/");
     }
 
+    /** shared body; when invoked from {@code check} the caller's run log receives
+     *  the compile section (one durable record per CLI invocation). */
     static int runCompile(IbEngine engine, List<String> paths, String plModules,
                           String onFallback, boolean allowPartial, boolean json,
                           PrintWriter out, PrintWriter err, RunLog log) {
@@ -651,9 +651,11 @@ public final class CompileCommand {
     }
 
     /**
-     * Runs the declared tasks of {@code trigger} for the modules in scope (design     * 08 §三). First failure delegates the whole build to Maven with the task
-     * failure as the explicit reason (IB-T6) — the record (executed/skipped/failed
-     * entries) stays visible in the feedback JSON either way.
+     * Runs the declared tasks of {@code trigger} for the modules in scope
+     * (design 08 §三). First failure delegates the whole build to Maven with the
+     * task failure as the explicit reason (IB-T6) — the record
+     * (executed/skipped/failed entries) stays visible in the feedback JSON
+     * either way.
      */
     private static int runTriggerTasks(IbEngine engine, IbModel model, List<String> moduleIds,
                                        io.nop.ib.engine.SourceSnapshot snapshotRef,

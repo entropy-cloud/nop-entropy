@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Opt-in test result cache (roadmap Wave 9): when {@code --cache} is set, a
@@ -69,8 +68,21 @@ public final class TestCacheStore {
     private record CachedJarHash(long size, long mtimeMs, String hash) {
     }
 
-    /** Process-wide (path, size, mtimeMs) -> XXH64 cache for mutable SNAPSHOT / test-jar files. */
-    private static final Map<Path, CachedJarHash> JAR_HASH_CACHE = new ConcurrentHashMap<>();
+    /**
+     * Process-wide (path, size, mtimeMs) -> XXH64 cache for mutable SNAPSHOT /
+     * test-jar files. Access-order LRU capped at 4096 entries: a long-running
+     * shared serve process visits many repos/SNAPSHOT versions, and an unbounded
+     * map would grow linearly with every re-installed artifact
+     * (review F-nop-ib-part1-11).
+     */
+    private static final Map<Path, CachedJarHash> JAR_HASH_CACHE =
+            java.util.Collections.synchronizedMap(
+                    new java.util.LinkedHashMap<>(64, 0.75f, true) {
+                        @Override
+                        protected boolean removeEldestEntry(java.util.Map.Entry<Path, CachedJarHash> eldest) {
+                            return size() > 4096;
+                        }
+                    });
 
     private final Path file;
     private final Map<String, Map<String, Object>> entries = new LinkedHashMap<>();

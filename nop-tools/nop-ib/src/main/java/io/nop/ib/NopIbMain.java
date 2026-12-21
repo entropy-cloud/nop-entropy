@@ -227,6 +227,15 @@ public class NopIbMain {
             }
         }
 
+        // review F-nop-ib-part1-12: classpath-only flags must fail loudly on
+        // other commands instead of being silently ignored (same discipline as
+        // the unknown-flag audit-m6 gate above)
+        if (!"classpath".equals(cmd) && (cpModule != null || cpArgFile != null
+                || !"main".equals(cpScope) || !"raw".equals(cpFormat))) {
+            err.println("usage error: --module/--scope/--format/--out are only valid for the classpath command");
+            return 3;
+        }
+
         try {
             // 2026-12-04: --http serve is multi-project by design — per-request
             // projectDirs construct their own engines, so the eager cwd-based
@@ -237,7 +246,7 @@ public class NopIbMain {
                     : (httpServe ? null : new IbEngine(repoRoot));
             switch (cmd) {
                 case "model":
-                    return Commands.model(engine, positional, out, json);
+                    return Commands.model(engine, positional, out, err, json);
                 case "status":
                     return Commands.status(engine, out, json);
                 case "plan":

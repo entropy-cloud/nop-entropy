@@ -159,6 +159,15 @@ public class GlobMatcher {
         int i = pattern.length() - 1;
         while (i >= 0) {
             char c = pattern.charAt(i);
+            // F-part5-06: ']' 跳回配对的 '['——字符类作为整体不参与字面 run，
+            // 否则 a.[b.c] 会派生出假阴性必要条件 ".c]"。
+            if (c == ']') {
+                int bracket = pattern.lastIndexOf('[', i);
+                if (bracket < 0) {
+                    break; // 未配对的 ']' 按字面量处理，维持原行为
+                }
+                i = bracket;
+            }
             if (c == '*' || c == '?' || c == '[' || c == '{' || c == '\\' || c == '/') {
                 break;
             }

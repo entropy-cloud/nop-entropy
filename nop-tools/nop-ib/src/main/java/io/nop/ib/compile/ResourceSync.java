@@ -4,6 +4,9 @@ import io.nop.ib.NopIbException;
 import io.nop.ib.model.IbModel;
 import io.nop.ib.model.IbModule;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +31,8 @@ import java.util.TreeMap;
  * → stale product deleted), matching mvn's stale-resource purge behavior.
  */
 public final class ResourceSync {
+    private static final Logger LOG = LoggerFactory.getLogger(ResourceSync.class);
+
     private final IbModel model;
     private final List<String> copied = new ArrayList<>();
     private final List<String> deleted = new ArrayList<>();
@@ -113,11 +118,14 @@ public final class ResourceSync {
                         copiedCount++;
                     } catch (IOException e) {
                         failed++;
-                        // The caller determines whether this failure is in scope.
+                        // The caller decides whether the failure is in scope; naming
+                        // the file here keeps the diagnosis actionable either way.
+                        LOG.warn("resource copy failed: {} -> {}: {}", source, target, e.toString());
                     }
                 }
             } catch (IOException e) {
                 failed++;
+                LOG.warn("resource sync walk failed for {}: {}", root, e.toString());
             }
         }
         return new int[]{copiedCount, failed};

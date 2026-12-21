@@ -70,9 +70,13 @@ final class TestReporter {
         // them as unknown (failed=-1 / "failed=unknown" + countsUnknown) and let
         // the nonzero exit carry the verdict.
         boolean countsUnknown = run.exitCode != Commands.EXIT_OK && (failed + errors) == 0;
+        // review F-nop-ib-part2-08: report() must not mutate the caller's TestRun
+        // (a run can be reported more than once; appending here duplicated the
+        // warning on every report). The note goes into the report payload only.
+        List<String> reportWarnings = new ArrayList<>(run.warnings);
         if (countsUnknown) {
             failed = -1;
-            run.warnings.add("test counts unknown: the run failed without parseable surefire "
+            reportWarnings.add("test counts unknown: the run failed without parseable surefire "
                     + "counts (compile failure or forked-JVM crash?); failed is reported as "
                     + "unknown (-1), never as a fake 0");
         }
@@ -88,8 +92,8 @@ final class TestReporter {
             m.put("failFast", true);
         if (!run.unrunClasses.isEmpty())
             m.put("unrunClasses", run.unrunClasses);
-        if (!run.warnings.isEmpty())
-            m.put("warnings", run.warnings);
+        if (!reportWarnings.isEmpty())
+            m.put("warnings", reportWarnings);
         m.put("run", total);
         m.put("failed", failed);
         m.put("errors", errors);

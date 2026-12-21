@@ -86,6 +86,21 @@ public class RegexPrefilterEquivalenceTest {
         assertEquals(16, spans.get(0).byteEnd());
     }
 
+    /**
+     * F-part5-05 对照钉：逐行路径必须对空行执行 matcher（rg 行模式 ^\s*$ 命中每个空行）；
+     * 缺陷态按 lineEnd > lineStart 跳过空行 → 0 命中（红）。尾部换行后的空串不构成行。
+     */
+    @Test
+    public void testEmptyLineMatchesUnderLineScan() {
+        byte[] data = "a\n\nb\n".getBytes(StandardCharsets.UTF_8);
+        RegexSearcher searcher = new RegexSearcher("^\\s*$", false);
+        List<RegexSearcher.ByteSpan> spans = searcher.findAll(seg(data), data.length);
+        assertEquals(1, spans.size(), "空行应命中（缺陷态被长度判断跳过 -> 红）");
+        assertEquals(2, spans.get(0).byteStart());
+        assertEquals(2, spans.get(0).byteEnd());
+        assertTrue(searcher.lineScanCount > 0, "必须走逐行路径");
+    }
+
     @Test
     public void testEquivalenceZeroHits() {
         byte[] data = "alpha beta\ngamma delta\n".getBytes(StandardCharsets.UTF_8);

@@ -137,6 +137,40 @@ class TestCodegenFreshness {
     }
 
     @Test
+    void pluginManagementOnlyPomYieldsNoSpec(@TempDir Path repo) throws Exception {
+        // review F-nop-ib-part2-04: a plugin declared only under
+        // build/pluginManagement never executes codegen — extracting a Spec
+        // from it produced a perpetual "no stored codegen fingerprint" stale
+        // verdict against modules that should never generate anything
+        IbModule mod = new IbModule();
+        mod.setGroupId("g");
+        mod.setArtifactId("mod-a");
+        mod.setVersion("1.0");
+        mod.setPackaging("jar");
+        mod.setBasedir("mod-a");
+        Files.createDirectories(repo.resolve("mod-a"));
+        Files.writeString(repo.resolve("mod-a/pom.xml"), """
+                <project>
+                  <build>
+                    <pluginManagement>
+                      <plugins>
+                        <plugin>
+                          <groupId>org.antlr</groupId>
+                          <artifactId>antlr4-maven-plugin</artifactId>
+                          <version>4.13.2</version>
+                        </plugin>
+                      </plugins>
+                    </pluginManagement>
+                  </build>
+                </project>
+                """);
+        IbModel m = new IbModel();
+        m.setRepoRoot(repo.toString());
+        m.addModule(mod);
+        assertNull(CodegenFreshness.extractAntlr4(mod, m));
+    }
+
+    @Test
     void hashChangesOnGrammarEditAndConfigFlip(@TempDir Path repo) throws Exception {
         IbModule mod = module(repo);
         IbModel model = model(repo, mod, POM);

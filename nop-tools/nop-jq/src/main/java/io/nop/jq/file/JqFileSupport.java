@@ -2,6 +2,7 @@ package io.nop.jq.file;
 
 import io.nop.commons.util.StringHelper;
 import io.nop.core.lang.json.JsonTool;
+import io.nop.jq.runtime.JqRuntimeException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,7 +37,7 @@ public final class JqFileSupport {
             if ("yaml".equals(value) || "yml".equals(value))
                 return YAML;
 
-            throw new IllegalArgumentException("Unsupported data format: " + text);
+            throw new JqRuntimeException("Unsupported data format: " + text);
         }
     }
 
@@ -101,10 +102,10 @@ public final class JqFileSupport {
 
     public static void requireSingleOutput(List<Object> results) {
         if (results == null || results.isEmpty()) {
-            throw new IllegalArgumentException("jq produced no output; refusing to write an empty file");
+            throw new JqRuntimeException("jq produced no output; refusing to write an empty file");
         }
         if (results.size() > 1) {
-            throw new IllegalArgumentException("jq produced " + results.size()
+            throw new JqRuntimeException("jq produced " + results.size()
                     + " outputs; refusing to write multiple documents");
         }
     }

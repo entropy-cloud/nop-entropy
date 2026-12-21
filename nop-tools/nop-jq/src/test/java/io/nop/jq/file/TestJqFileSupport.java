@@ -3,6 +3,7 @@ package io.nop.jq.file;
 import io.nop.jq.IJsonQuery;
 import io.nop.jq.JqEngine;
 import io.nop.jq.file.JqFileSupport.DataFormat;
+import io.nop.jq.runtime.JqRuntimeException;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,7 +27,7 @@ class TestJqFileSupport {
         assertEquals(DataFormat.JSON, DataFormat.fromText("JSON5"));
         assertEquals(DataFormat.YAML, DataFormat.fromText("yaml"));
         assertEquals(DataFormat.YAML, DataFormat.fromText(" yML "));
-        assertThrows(IllegalArgumentException.class, () -> DataFormat.fromText("xml"));
+        assertThrows(JqRuntimeException.class, () -> DataFormat.fromText("xml"));
     }
 
     @Test
@@ -48,7 +49,7 @@ class TestJqFileSupport {
         assertEquals(DataFormat.JSON, JqFileSupport.detectFormat("config.yaml", "json"));
         assertEquals(DataFormat.YAML, JqFileSupport.detectFormat("config.json", "yml"));
         assertEquals(DataFormat.YAML, JqFileSupport.detectFormat(null, "yaml"));
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(JqRuntimeException.class,
                 () -> JqFileSupport.detectFormat("config.json", "xml"));
     }
 
@@ -123,11 +124,11 @@ class TestJqFileSupport {
     void testRequireSingleOutput() {
         JqFileSupport.requireSingleOutput(Arrays.asList((Object) "only"));
 
-        IllegalArgumentException empty = assertThrows(IllegalArgumentException.class,
+        JqRuntimeException empty = assertThrows(JqRuntimeException.class,
                 () -> JqFileSupport.requireSingleOutput(new ArrayList<>()));
         assertEquals("jq produced no output; refusing to write an empty file", empty.getMessage());
 
-        IllegalArgumentException multi = assertThrows(IllegalArgumentException.class,
+        JqRuntimeException multi = assertThrows(JqRuntimeException.class,
                 () -> JqFileSupport.requireSingleOutput(Arrays.asList((Object) 1, 2)));
         assertEquals("jq produced 2 outputs; refusing to write multiple documents", multi.getMessage());
     }

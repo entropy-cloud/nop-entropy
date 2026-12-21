@@ -38,7 +38,7 @@ public final class IbTimeouts {
 
     /** Maven delegation bound; minutes, was 60min → 10min governance (2026-11-20). */
     public static Duration mavenDelegationTimeout() {
-        return Duration.ofMinutes(Long.getLong("nop.ib.maven.timeout", 10));
+        return Duration.ofMinutes(positiveOr("nop.ib.maven.timeout", 10));
     }
 
     /**
@@ -47,28 +47,38 @@ public final class IbTimeouts {
      * is "the gate must not outwait the work it guards".
      */
     public static long mavenGateTimeoutMillis(Duration delegationTimeout) {
-        return Long.getLong("nop.ib.mavenGateTimeoutMillis",
-                delegationTimeout.toMillis() + 60_000L);
+        long dflt = delegationTimeout.toMillis() + 60_000L;
+        return positiveOr("nop.ib.mavenGateTimeoutMillis", dflt);
     }
 
     /** Per-fork JUnit batch watchdog, seconds (design 02 §七). */
     public static Duration forkTimeout() {
-        return Duration.ofSeconds(Long.getLong("nop.ib.forkTimeoutSeconds", 300));
+        return Duration.ofSeconds(positiveOr("nop.ib.forkTimeoutSeconds", 300));
     }
 
     /** Codegen task watchdog, ms (design 08 §三). */
     public static Duration taskTimeout() {
-        return Duration.ofMillis(Long.getLong("nop.ib.taskTimeoutMillis", 300_000));
+        return Duration.ofMillis(positiveOr("nop.ib.taskTimeoutMillis", 300_000));
     }
 
     /** model refresh per-chunk Maven bound, minutes (2026-11-26 calibration). */
     public static Duration refreshMavenTimeout() {
-        return Duration.ofMinutes(Long.getLong("nop.ib.refreshMavenTimeoutMinutes", 30));
+        return Duration.ofMinutes(positiveOr("nop.ib.refreshMavenTimeoutMinutes", 30));
     }
 
     /** batched widened-module surefire delegation bound, minutes. */
     public static Duration mavenBatchTimeout() {
-        return Duration.ofMinutes(Long.getLong("nop.ib.maven.batchTimeout", 30));
+        return Duration.ofMinutes(positiveOr("nop.ib.maven.batchTimeout", 30));
+    }
+
+    /**
+     * Reads a timeout sysprop and falls back to {@code dflt} on non-positive
+     * values (0/negative would make {@code waitFor} fire instantly and surface
+     * as a misleading "timed out" instead of a configuration error).
+     */
+    private static long positiveOr(String prop, long dflt) {
+        long v = Long.getLong(prop, dflt);
+        return v > 0 ? v : dflt;
     }
 
     /**

@@ -46,4 +46,15 @@ class TestNopIbMain {
         assertTrue(r.startsWith("3|"), r);
         assertTrue(r.contains("unknown command"), r);
     }
+
+    @Test
+    void testClasspathOnlyFlagsRejectedOnOtherCommands() {
+        // review F-nop-ib-part1-12: `ib compile --module foo` must not be
+        // silently accepted (the flags only mean something for classpath);
+        // validation runs before any repo/model access
+        String r = run("status", "--module", "foo");
+        assertTrue(r.startsWith("3|"), r);
+        assertTrue(r.contains("only valid for the classpath command"), r);
+        assertTrue(run("compile", "--format", "argfile").startsWith("3|"));
+    }
 }

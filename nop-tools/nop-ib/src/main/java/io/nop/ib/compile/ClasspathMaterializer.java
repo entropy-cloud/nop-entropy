@@ -209,10 +209,12 @@ public final class ClasspathMaterializer {
                         || (test && "test".equals(scope) && atRoot);
                 if (!traversable)
                     continue;
-                if (visited.add(dep.getArtifactId()))
+                // every visited module is recorded exactly once (review
+                // F-nop-ib-part2-09: the former out.contains scan was O(n²))
+                if (visited.add(dep.getArtifactId())) {
                     queue.add(dep);
-                if (!out.contains(dep))
                     out.add(dep);
+                }
             }
         }
         return out;

@@ -71,6 +71,39 @@ class TestIbTimeouts {
     }
 
     @Test
+    void nonPositiveValuesFallBackToDefaultsForEveryTimeout() {
+        // 0/negative would make waitFor fire instantly and surface as a
+        // misleading "timed out" — every timeout clamps to its default instead.
+        String[] props = {"nop.ib.maven.timeout", "nop.ib.forkTimeoutSeconds",
+                "nop.ib.taskTimeoutMillis", "nop.ib.refreshMavenTimeoutMinutes",
+                "nop.ib.maven.batchTimeout"};
+        Duration[] defaults = {
+                Duration.ofMinutes(10), Duration.ofSeconds(300),
+                Duration.ofMillis(300_000), Duration.ofMinutes(30), Duration.ofMinutes(30)};
+        for (int i = 0; i < props.length; i++) {
+            for (String bad : new String[]{"0", "-1"}) {
+                System.setProperty(props[i], bad);
+                if (props[i].equals("nop.ib.taskTimeoutMillis"))
+                    assertEquals(defaults[i], IbTimeouts.taskTimeout(), props[i] + "=" + bad);
+                else if (props[i].equals("nop.ib.forkTimeoutSeconds"))
+                    assertEquals(defaults[i], IbTimeouts.forkTimeout(), props[i] + "=" + bad);
+                else if (props[i].equals("nop.ib.maven.timeout"))
+                    assertEquals(defaults[i], IbTimeouts.mavenDelegationTimeout(), props[i] + "=" + bad);
+                else if (props[i].equals("nop.ib.refreshMavenTimeoutMinutes"))
+                    assertEquals(defaults[i], IbTimeouts.refreshMavenTimeout(), props[i] + "=" + bad);
+                else
+                    assertEquals(defaults[i], IbTimeouts.mavenBatchTimeout(), props[i] + "=" + bad);
+            }
+            System.clearProperty(props[i]);
+        }
+        // gate timeout also clamps when its explicit override is non-positive
+        System.setProperty("nop.ib.mavenGateTimeoutMillis", "0");
+        assertEquals(Duration.ofMinutes(10).toMillis() + 60_000L,
+                IbTimeouts.mavenGateTimeoutMillis(Duration.ofMinutes(10)));
+        System.clearProperty("nop.ib.mavenGateTimeoutMillis");
+    }
+
+    @Test
     void toMapExposesAllSevenTimeouts() {
         Map<String, Object> m = IbTimeouts.toMap();
         assertEquals(7, m.size());

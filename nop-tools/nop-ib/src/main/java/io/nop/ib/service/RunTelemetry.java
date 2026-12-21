@@ -65,6 +65,21 @@ public final class RunTelemetry {
     private final int maxSegments;
     private final long maxAgeMillis;
 
+    /**
+     * Per-directory append/read mutex. Instances are cheap and callers may
+     * construct one per call (ServiceCore does), so instance-level
+     * {@code synchronized} does not serialize concurrent jobs writing the same
+     * repo root — the lock must be shared per directory instead. Cross-process
+     * appends remain best-effort (the supported topology is a single writer per
+     * root); the leading-newline guard still isolates a torn fragment.
+     */
+    private static final java.util.concurrent.ConcurrentHashMap<Path, Object> LOCKS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private Object lock() {
+        return LOCKS.computeIfAbsent(dir.toAbsolutePath().normalize(), k -> new Object());
+    }
+
     public RunTelemetry(Path repoRoot) {
         this.dir = repoRoot.resolve(".nop-ib").resolve(DIR);
         this.maxSegmentBytes = Long.getLong("nop.ib.telemetry.segmentBytes", MAX_SEGMENT_BYTES);
@@ -85,8 +100,9 @@ public final class RunTelemetry {
      * byte cap, then prunes the window. A single record is never split across
      * segments; an oversized record simply lives alone in its segment.
      */
-    public synchronized Path append(Map<String, Object> record) {
-        try {
+    public Path append(Map<String, Object> record) {
+        synchronized (lock()) {
+            try {
             Files.createDirectories(dir);
             Path target = currentSegment();
             if (Files.isRegularFile(target) && Files.size(target) >= maxSegmentBytes) {
@@ -111,10 +127,11 @@ public final class RunTelemetry {
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE);
             prune();
             return target;
-        } catch (IOException e) {
-            // best-effort: telemetry must never fail the build; caller gets the
-            // would-be path so it can still be reported
-            return currentSegment();
+            } catch (IOException e) {
+                // best-effort: telemetry must never fail the build; caller gets the
+                // would-be path so it can still be reported
+                return currentSegment();
+            }
         }
     }
 
@@ -122,25 +139,27 @@ public final class RunTelemetry {
      * Reads the newest {@code limit} records newest-first across segments. A
      * record that fails to parse is skipped, not fatal.
      */
-    public synchronized List<Map<String, Object>> tail(int limit) {
-        List<Path> segs = existingSegments();
-        List<Map<String, Object>> out = new ArrayList<>();
-        if (limit <= 0)
+    public List<Map<String, Object>> tail(int limit) {
+        synchronized (lock()) {
+            List<Path> segs = existingSegments();
+            List<Map<String, Object>> out = new ArrayList<>();
+            if (limit <= 0)
+                return out;
+            for (int i = segs.size() - 1; i >= 0 && out.size() < limit; i--) {
+                List<String> lines;
+                try {
+                    lines = Files.readAllLines(segs.get(i), StandardCharsets.UTF_8);
+                } catch (IOException e) {
+                    continue;
+                }
+                for (int j = lines.size() - 1; j >= 0 && out.size() < limit; j--) {
+                    Map<String, Object> parsed = parse(lines.get(j));
+                    if (parsed != null)
+                        out.add(parsed);
+                }
+            }
             return out;
-        for (int i = segs.size() - 1; i >= 0 && out.size() < limit; i--) {
-            List<String> lines;
-            try {
-                lines = Files.readAllLines(segs.get(i), StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                continue;
-            }
-            for (int j = lines.size() - 1; j >= 0 && out.size() < limit; j--) {
-                Map<String, Object> parsed = parse(lines.get(j));
-                if (parsed != null)
-                    out.add(parsed);
-            }
         }
-        return out;
     }
 
     /**
@@ -148,7 +167,13 @@ public final class RunTelemetry {
      * prints first: per-outcome and per-cmd counts, plus mean/max run duration and
      * a fail count.
      */
-    public synchronized Map<String, Object> summary() {
+    public Map<String, Object> summary() {
+        synchronized (lock()) {
+            return summarize();
+        }
+    }
+
+    private Map<String, Object> summarize() {
         List<Map<String, Object>> records = tail(Integer.MAX_VALUE);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("total", records.size());
@@ -190,7 +215,8 @@ public final class RunTelemetry {
     }
 
     /** Deletes segments outside the count/age window. Oldest are removed first. */
-    synchronized void prune() {
+    void prune() {
+        synchronized (lock()) {
         List<Path> segs = existingSegments();
         long now = System.currentTimeMillis();
         int removable = segs.size();
@@ -206,6 +232,7 @@ public final class RunTelemetry {
                     // best-effort: retried on the next append
                 }
             }
+        }
         }
     }
 

@@ -76,6 +76,15 @@ public class GlobMatcherTest {
     }
 
     @Test
+    public void testCharClassDoesNotPoisonRequiredExtension() {
+        // F-part5-06: 尾部字面 run 不得把 ']' 之后内容当成必要扩展名（假阴性）。
+        // 缺陷态 requiredExtension("a.[b.c]") 派生 ".c]"，"a.b" 被预滤跳过 → 红。
+        assertTrue(match("a.[b.c]", "a.b"));
+        assertTrue(match("a.[b.c]", "a.c"));
+        assertFalse(match("a.[b.c]", "a.x"));
+    }
+
+    @Test
     public void testCharacterClass() {
         assertTrue(match("[abc].txt", "a.txt"));
         assertTrue(match("[abc].txt", "c.txt"));

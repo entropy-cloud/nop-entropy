@@ -38,6 +38,14 @@ public final class ScopePlanner {
     private final Function<String, UnitIndex> indexLoader;
     /** wave 12 (design 08 IB-T5): per-module declared task set; null in legacy direct construction */
     private final Function<String, java.util.List<io.nop.ib.tasks.TaskConfig>> taskLoader;
+    /**
+     * plan-35 owner scan caches: the scan runs per GEN_OR_MODEL-changed module
+     * over every owner × task × glob; walkBase resolution is pure (owner dir +
+     * glob → base path) so caching it keeps the whole scan at one walkBase per
+     * distinct (owner, glob) instead of one per (changed path × owner × glob).
+     */
+    private final Map<String, Path> walkBaseCache = new HashMap<>();
+    private io.nop.ib.tasks.TaskRunner taskRunner;
 
     public ScopePlanner(IbModel model, ModuleGraph graph, Function<String, UnitIndex> indexLoader) {
         this(model, graph, indexLoader, null);
@@ -74,31 +82,50 @@ public final class ScopePlanner {
         List<String> modelPaths = changes.pathsOf(moduleId, ChangeClassifier.Kind.GEN_OR_MODEL);
         if (modelPaths.isEmpty())
             return owners;
-        io.nop.ib.tasks.TaskRunner runnerHelper = new io.nop.ib.tasks.TaskRunner(model, repoRoot());
+        io.nop.ib.tasks.TaskRunner runnerHelper = taskRunner;
+        if (runnerHelper == null) {
+            runnerHelper = new io.nop.ib.tasks.TaskRunner(model, repoRoot());
+            taskRunner = runnerHelper;
+        }
         Path repo = java.nio.file.Path.of(model.getRepoRoot()).toAbsolutePath().normalize();
+        // resolve each changed path once, up front — it is invariant across owners
+        java.util.List<Path> changedAbsPaths = new java.util.ArrayList<>(modelPaths.size());
+        for (String changed : modelPaths)
+            changedAbsPaths.add(repo.resolve(changed).normalize());
         for (IbModule owner : model.getModules()) {
             java.nio.file.Path ownerDir = repo.resolve(owner.getBasedir() == null ? "" : owner.getBasedir())
                     .normalize();
+            boolean ownerMatched = false;
             for (io.nop.ib.tasks.TaskConfig t : taskLoader.apply(owner.getArtifactId())) {
                 if (!"before-compile".equals(t.trigger))
                     continue;
-                for (String changed : modelPaths) {
-                    java.nio.file.Path changedAbs = repo.resolve(changed).normalize();
+                for (Path changedAbs : changedAbsPaths) {
                     for (String glob : t.inputs) {
-                        java.nio.file.Path base;
-                        try {
-                            base = runnerHelper.walkBase(ownerDir, glob).toAbsolutePath().normalize();
-                        } catch (Exception e) {
-                            continue; // escaping glob: not a covering input
+                        String cacheKey = owner.getArtifactId() + '\u0000' + glob;
+                        Path base;
+                        if (walkBaseCache.containsKey(cacheKey)) {
+                            base = walkBaseCache.get(cacheKey); // may be null: escaping glob
+                        } else {
+                            try {
+                                base = runnerHelper.walkBase(ownerDir, glob).toAbsolutePath().normalize();
+                            } catch (Exception e) {
+                                base = null; // escaping glob: not a covering input
+                            }
+                            walkBaseCache.put(cacheKey, base);
                         }
-                        if (changedAbs.startsWith(base)) {
+                        if (base != null && changedAbs.startsWith(base)) {
                             if (!owners.contains(owner.getArtifactId())) {
                                 owners.add(owner.getArtifactId());
                             }
+                            ownerMatched = true;
                             break;
                         }
                     }
+                    if (ownerMatched)
+                        break;
                 }
+                if (ownerMatched)
+                    break;
             }
         }
         return owners;

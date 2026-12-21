@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -70,6 +71,28 @@ class TestFailedCountsNeverFakeZero {
         String line = reportLine(run);
         assertFalse(line.contains("failed=0"), line);
         assertTrue(line.contains("failed=unknown"), line);
+    }
+
+    @Test
+    void reportDoesNotMutateTheTestRun() {
+        // review F-nop-ib-part2-08: report() previously appended the countsUnknown
+        // note to run.warnings — reporting the same run twice duplicated the
+        // warning and the mutation leaked into the run log
+        TestCommand.TestRun run = run(Commands.EXIT_FAILED);
+        reportJson(run);
+        int afterFirst = run.warnings.size();
+        reportJson(run);
+        assertTrue(jsonContainsWarningOnce(run), "report must carry the countsUnknown note");
+        assertEquals(afterFirst, run.warnings.size(),
+                "report() must not mutate run.warnings");
+    }
+
+    private static boolean jsonContainsWarningOnce(TestCommand.TestRun run) {
+        StringWriter sw = new StringWriter();
+        TestReporter.report(run, true, new PrintWriter(sw, true), null);
+        String json = sw.toString();
+        int first = json.indexOf("test counts unknown");
+        return first >= 0 && json.indexOf("test counts unknown", first + 1) < 0;
     }
 
     @Test

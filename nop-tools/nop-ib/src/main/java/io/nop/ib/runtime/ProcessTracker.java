@@ -37,9 +37,17 @@ public final class ProcessTracker {
     }
 
     public static void unregister(Path root, Process process) {
-        Set<Process> set = LIVE.get(canonical(root));
-        if (set != null)
+        Path key = canonical(root);
+        // computeIfPresent is atomic per root: a concurrent register() for the
+        // same root either runs before (its process keeps the set non-empty and
+        // the map entry alive) or after (it re-creates the entry) — a live
+        // process can never end up in a set detached from the map. Recycling the
+        // empty entry keeps the long-lived shared service from accumulating one
+        // map row per project root forever.
+        LIVE.computeIfPresent(key, (k, set) -> {
             set.remove(process);
+            return set.isEmpty() ? null : set;
+        });
     }
 
     /**
