@@ -45,11 +45,15 @@ public class ProxyGuard {
         return Collections.unmodifiableSet(trustedHosts);
     }
 
+    public int getTrustedHostLimit() {
+        return trustedHostLimit;
+    }
+
     /**
      * Explicitly trusts a host at runtime. Fails when the trust mechanism is
      * disabled or the runtime limit is exhausted.
      */
-    public boolean trustHost(String host) {
+    public synchronized boolean trustHost(String host) {
         if (!trustExtensionEnabled)
             throw new NopException(ApiWorkbenchErrors.ERR_API_WORKBENCH_TRUST_DISABLED);
 
@@ -102,8 +106,7 @@ public class ProxyGuard {
                 // allowed set: it must be listed to pass.
                 if (!listedHost)
                     throw deny(ApiWorkbenchErrors.ERR_API_WORKBENCH_PROXY_TARGET_DENIED, host);
-            } else if (address.isSiteLocalAddress() || address.isLinkLocalAddress()
-                    || address.isAnyLocalAddress() || address.isMulticastAddress()) {
+            } else if (isInternalAddress(address)) {
                 // non-loopback internal addresses are always denied; trusted or
                 // explicitly allowed hosts make no difference here.
                 throw deny(ApiWorkbenchErrors.ERR_API_WORKBENCH_PROXY_INTERNAL_DENIED, host);
@@ -114,6 +117,31 @@ public class ProxyGuard {
             throw deny(ApiWorkbenchErrors.ERR_API_WORKBENCH_PROXY_TARGET_DENIED, host);
 
         return addresses;
+    }
+
+    /**
+     * Mandatory internal-address layer (design D-07 layer 1, cannot be
+     * configured off). Covers the JDK site-local/link-local/any-local/multicast
+     * predicates plus IPv6 unique-local (fc00::/7) and the IPv4 CGNAT shared
+     * range (100.64.0.0/10), which the JDK predicates miss.
+     */
+    public static boolean isInternalAddress(InetAddress address) {
+        if (address.isSiteLocalAddress() || address.isLinkLocalAddress()
+                || address.isAnyLocalAddress() || address.isMulticastAddress())
+            return true;
+        byte[] bytes = address.getAddress();
+        if (bytes.length == 16) {
+            // IPv6 unique-local: fc00::/7 → (first byte & 0xFE) == 0xFC
+            if ((bytes[0] & 0xFE) == 0xFC)
+                return true;
+            // IPv4-mapped handled by the JDK normalization; nothing extra here.
+        } else if (bytes.length == 4) {
+            // IPv4 CGNAT shared address space: 100.64.0.0/10
+            if ((bytes[0] & 0xFF) == 100 && (bytes[1] & 0xC0) == 64)
+                return true;
+            // IPv4 link-local block 169.254/16 is covered by isLinkLocalAddress.
+        }
+        return false;
     }
 
     private static NopException deny(ErrorCode err, String host) {

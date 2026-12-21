@@ -5,15 +5,15 @@
 
 ## 端点契约（本模块新增，均挂 `nop.api-workbench.enabled` 门控）
 
-所有端点除 `login` 流转外要求 `@Auth(roles = "admin")`（D-07）。
+所有端点除 login 流转外要求 `@Auth(roles = "admin")`（D-07）。**豁免：`ApiWorkbench__capabilities` 为公开探针**（新建远端连接需在登录前探测实例），仅暴露布尔能力与配置化 trust limit，不暴露信任集内容。remoteLogin 远端非 200 时以模块错误码显式失败（不带出远端 body——调试错误原貌由代理端点覆盖）。
 
 | 端点 | 方法 | 请求 | 响应 | 说明 |
 |------|------|------|------|------|
 | `/r/ApiWorkbench__capabilities` | GET | — | `{ graphqlEnabled, restEnabled, introspectionEnabled, proxyEnabled, trustedHostLimit }` | 连接能力探测；远端实例经代理调用同端点 |
 | `/r/ApiWorkbench__schema` | GET | — | `{ sdl: string }` | 本机：`IGraphQLEngine.getSchemaLoader()` 导出合并 SDL（对齐 `DevDoc.graphql()` 先例，F8）；远程走代理调远端 `DevDoc_graphql` |
 | `/r/ApiWorkbench__bizTree` | GET | — | `[{ bizObj, methods: [{ name, operationId, opType, args: [{name,type,description}], returnType, description }] }]` | REST Workbench 服务树。**本机**实现 = schema loader 的 operation definitions 按 `BizObj__method` 前缀分组（`IGraphQLSchemaLoader.getOperationDefinitions(opType)`）；**远程**不做独立端点——前端用其 SDL 解析器（Docs 浏览器共用）从 `/r/ApiWorkbench__schema` 经代理取到的远端 SDL 构建树（实现裁定：与前端 Docs/补全共用一份 SDL 解析，避免后端重复实现 SDL parser）。DevDoc `methods` loader 是全局变量方法，不适用 Biz 服务内省——OQ-1 判否记录 |
-| `/r/ApiWorkbench__proxy` | POST | `{ target: url, method, path, headers, body, responseType }` | 原样回传远端 `{ status, headers(allowlist), body }` | 通用转发。Header 策略/SSRF 三层防护见 D-05/D-07 |
-| `/r/ApiWorkbench__trustHosts` | GET/POST/DELETE | host | 运行时允许集 | 内存态，重启失效；受 `trusted-host-limit` / `trust-extension` 开关约束 |
+| `/r/ApiWorkbench__proxy` | POST | `{ target: url, method, headers, body }`（实现裁定：`path` 并入 `target`、`responseType` 固定文本；body 为 UTF-8 字节数组） | 原样回传远端 `{ status, headers(全量减 hop-by-hop；经 JSON body 回传不落浏览器 cookie jar，泄漏面=admin 自身调试), body }` | 通用转发。Header 策略/SSRF 三层防护见 D-05/D-07；http 目标 DNS pin 到已校验地址，https 目标连接前二次解析校验（残留窗口登记） |
+| `/r/ApiWorkbench__trustHost` / `/r/ApiWorkbench__trustedHosts` | POST/GET | host | 运行时允许集（单数动词端点；实现裁定以此为准） | 内存态，重启失效；受 `trusted-host-limit` / `trust-extension` 开关约束 |
 | `/r/ApiWorkbench__remoteLogin` | POST | `{ target, username, password, verifyCode? }` | `{ accessToken }` | 经代理调远端 `/r/LoginApi__login`（`@Auth(publicAccess=true)`，`LoginApiBizModel.java:73,119-121`）；MFA 流 v1 不支持，UI 明示（OQ-3 裁定） |
 
 ## 配置键（模块自有，缺省即安全）

@@ -41,6 +41,12 @@ public class ApiWorkbenchBizModel {
     @Inject
     protected ApiWorkbenchProxy proxy;
 
+    /**
+     * Public capability probe: intentionally exempt from the admin role so a
+     * fresh remote connection can probe the instance before login (contract
+     * exemption documented in 02-api-contract). Exposes booleans and the
+     * configured trust limit only — never the trusted host set.
+     */
     @Description("工作台能力探测")
     @BizQuery
     public Map<String, Object> capabilities() {
@@ -48,7 +54,7 @@ public class ApiWorkbenchBizModel {
         ret.put("graphqlEnabled", true);
         ret.put("restEnabled", true);
         ret.put("proxyEnabled", proxy != null);
-        ret.put("trustedHostLimit", proxyGuard == null ? 0 : proxyGuard.getTrustedHosts().size());
+        ret.put("trustedHostLimit", io.nop.api.workbench.ApiWorkbenchConfigs.CFG_PROXY_TRUSTED_HOST_LIMIT.get());
         return ret;
     }
 

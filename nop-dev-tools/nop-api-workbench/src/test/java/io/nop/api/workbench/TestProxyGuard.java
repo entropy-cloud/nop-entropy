@@ -11,6 +11,7 @@ import java.net.InetAddress;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,6 +37,40 @@ class TestProxyGuard {
         // trusted internal host is still denied
         permissive.trustHost("10.0.0.6");
         assertThrows(NopException.class, () -> permissive.checkTarget("http://10.0.0.6/nop"));
+    }
+
+    @Test
+    void ipv6UniqueLocalAlwaysDenied() throws Exception {
+        // fc00::/7 unique-local addresses: JDK site-local (fec0::/10) misses them
+        ProxyGuard permissive = new ProxyGuard(Set.of("fd12::1", "fc00::1"), true, 10);
+        assertThrows(NopException.class, () -> permissive.checkTarget("http://[fd12::1]/nop"));
+        assertThrows(NopException.class, () -> permissive.checkTarget("http://[fc00::1]/nop"));
+        assertThrows(NopException.class, () -> permissive.checkTarget("http://[fdff::dead]/nop"));
+    }
+
+    @Test
+    void cgnatSharedRangeAlwaysDenied() throws Exception {
+        // 100.64.0.0/10 shared address space (CGNAT), e.g. Tailscale-like ranges
+        ProxyGuard permissive = new ProxyGuard(Set.of("100.64.0.1", "100.127.255.255"), true, 10);
+        assertThrows(NopException.class, () -> permissive.checkTarget("http://100.64.0.1/nop"));
+        assertThrows(NopException.class, () -> permissive.checkTarget("http://100.127.255.255/nop"));
+        // outside the /10: 100.128.0.0 and 100.63.255.255 are public
+        ProxyGuard strict = new ProxyGuard(NO_STATIC, true, 10);
+        strict.trustHost("100.128.0.1");
+        assertThrows(NopException.class, () -> strict.checkTarget("http://100.63.255.254/nop"));
+    }
+
+    @Test
+    void isInternalAddressCoversAuditRanges() throws Exception {
+        assertTrue(ProxyGuard.isInternalAddress(InetAddress.getByName("fd00::1")));
+        assertTrue(ProxyGuard.isInternalAddress(InetAddress.getByName("fc00::1")));
+        assertTrue(ProxyGuard.isInternalAddress(InetAddress.getByName("fe80::1")));
+        assertTrue(ProxyGuard.isInternalAddress(InetAddress.getByName("10.0.0.1")));
+        assertTrue(ProxyGuard.isInternalAddress(InetAddress.getByName("100.64.0.1")));
+        assertTrue(ProxyGuard.isInternalAddress(InetAddress.getByName("100.127.255.255")));
+        assertFalse(ProxyGuard.isInternalAddress(InetAddress.getByName("100.128.0.1")));
+        assertFalse(ProxyGuard.isInternalAddress(InetAddress.getByName("8.8.8.8")));
+        assertFalse(ProxyGuard.isInternalAddress(InetAddress.getByName("2606:4700::1111")));
     }
 
     @Test

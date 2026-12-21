@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.URL;
 import java.util.ArrayList;
@@ -54,54 +55,102 @@ public class ApiWorkbenchProxy {
         String currentUrl = target;
         int redirects = 0;
         while (true) {
-            guard.checkTarget(currentUrl);
+            // addresses returned here are pinned into fetchOnce to close the
+            // DNS rebinding TOCTOU window (design invariant 2).
+            InetAddress[] vetted = guard.checkTarget(currentUrl);
 
-            ForwardStep step = fetchOnce(currentUrl, method, headers, body);
-            if (step.redirectLocation == null)
-                return step.result;
+            ForwardStep step;
+            try {
+                step = fetchOnce(currentUrl, method, headers, body, vetted);
+            } catch (NopException e) {
+                throw e;
+            } catch (IOException | RuntimeException e) {
+                throw new NopException(ApiWorkbenchErrors.ERR_API_WORKBENCH_PROXY_REQUEST_FAILED)
+                        .param(ApiWorkbenchErrors.ARG_DETAIL, e.toString());
+            }
+            if (step.redirectLocation() == null)
+                return step.result();
 
             if (++redirects > MAX_REDIRECTS)
                 throw new NopException(ApiWorkbenchErrors.ERR_API_WORKBENCH_PROXY_INVALID_TARGET)
                         .param(ApiWorkbenchErrors.ARG_DETAIL, "too many redirects");
 
-            URI base = URI.create(currentUrl);
-            currentUrl = base.resolve(step.redirectLocation).toString();
+            try {
+                URI base = URI.create(currentUrl);
+                currentUrl = base.resolve(step.redirectLocation()).toString();
+            } catch (IllegalArgumentException e) {
+                throw new NopException(ApiWorkbenchErrors.ERR_API_WORKBENCH_PROXY_REQUEST_FAILED)
+                        .param(ApiWorkbenchErrors.ARG_DETAIL, "invalid redirect location");
+            }
         }
     }
 
-    private ForwardStep fetchOnce(String url, String method, Map<String, List<String>> headers, byte[] body) {
+    private ForwardStep fetchOnce(String url, String method, Map<String, List<String>> headers,
+                                  byte[] body, InetAddress[] vetted) throws IOException {
         String upperMethod = method == null ? "GET" : method.toUpperCase(Locale.ROOT);
         if (!ALLOWED_METHODS.contains(upperMethod))
             throw new NopException(ApiWorkbenchErrors.ERR_API_WORKBENCH_PROXY_INVALID_TARGET)
                     .param(ApiWorkbenchErrors.ARG_DETAIL, "unsupported method");
 
-        try {
-            HttpURLConnection conn = open(url, upperMethod);
-            for (Map.Entry<String, List<String>> entry : filterRequestHeaders(headers).entrySet()) {
-                for (String value : entry.getValue())
-                    conn.addRequestProperty(entry.getKey(), value);
-            }
-
-            if (body != null && body.length > 0 && !"GET".equals(upperMethod) && !"HEAD".equals(upperMethod)) {
-                conn.setDoOutput(true);
-                conn.getOutputStream().write(body);
-            }
-
-            int status = conn.getResponseCode();
-            if (status >= 300 && status < 400) {
-                String location = conn.getHeaderField("Location");
-                if (!StringHelper.isEmpty(location)) {
-                    return new ForwardStep(location, null);
-                }
-            }
-
-            return new ForwardStep(null, readResult(conn, status));
-        } catch (NopException e) {
-            throw e;
-        } catch (IOException | RuntimeException e) {
-            throw new NopException(ApiWorkbenchErrors.ERR_API_WORKBENCH_PROXY_REQUEST_FAILED)
-                    .param(ApiWorkbenchErrors.ARG_DETAIL, e.toString());
+        URI uri = URI.create(url);
+        // DNS pinning: for plain http we connect straight to the vetted address
+        // and rewrite the Host header, so the socket cannot be re-bound to a
+        // different address between checkTarget and connect. https keeps
+        // hostname semantics for TLS/SNI and instead re-verifies the DNS
+        // resolution right before the request (double-check; residual window
+        // documented in the security audit).
+        String effectiveUrl = url;
+        String originalHost = uri.getHost();
+        String pinnedHost = null;
+        if (vetted != null && vetted.length > 0 && "http".equals(uri.getScheme())) {
+            pinnedHost = vetted[0].getHostAddress();
+            if (pinnedHost != null && pinnedHost.contains(":"))
+                pinnedHost = "[" + pinnedHost + "]";
+            int port = uri.getPort();
+            effectiveUrl = uri.getScheme() + "://" + pinnedHost
+                    + (port > 0 ? ":" + port : "") + uri.getRawPath()
+                    + (uri.getRawQuery() != null ? "?" + uri.getRawQuery() : "");
+        } else if (vetted != null && vetted.length > 0 && "https".equals(uri.getScheme())) {
+            // re-check immediately before the request to shrink the TOCTOU window
+            guard.checkTarget(url);
         }
+
+        HttpURLConnection conn = open(effectiveUrl, upperMethod);
+        if (pinnedHost != null) {
+            int port = uri.getPort();
+            String hostHeader = originalHost + (port > 0 ? ":" + port : "");
+            conn.setRequestProperty("Host", hostHeader);
+        }
+        for (Map.Entry<String, List<String>> entry : filterRequestHeaders(headers).entrySet()) {
+            for (String value : entry.getValue())
+                conn.addRequestProperty(entry.getKey(), value);
+        }
+
+        if (body != null && body.length > 0 && !"GET".equals(upperMethod) && !"HEAD".equals(upperMethod)) {
+            conn.setDoOutput(true);
+            conn.getOutputStream().write(body);
+        }
+
+        int status = conn.getResponseCode();
+        if (status >= 300 && status < 400) {
+            String location = conn.getHeaderField("Location");
+            if (!StringHelper.isEmpty(location)) {
+                // release the connection without reading the (unused) body
+                try {
+                    InputStream sink = conn.getInputStream();
+                    byte[] buf = new byte[4096];
+                    while (sink.read(buf) > 0) {
+                        // drain up to stream end
+                    }
+                    sink.close();
+                } catch (IOException ignored) {
+                    conn.disconnect();
+                }
+                return new ForwardStep(location, null);
+            }
+        }
+
+        return new ForwardStep(null, readResult(conn, status));
     }
 
     private HttpURLConnection open(String url, String method) throws IOException {
@@ -157,9 +206,19 @@ public class ApiWorkbenchProxy {
             if (!ALLOWED_REQUEST_HEADERS.contains(name) && !name.startsWith("x-"))
                 continue;
             List<String> values = entry.getValue();
-            if (values == null || values.isEmpty())
+            List<String> safeValues = new ArrayList<>();
+            if (values != null) {
+                for (String value : values) {
+                    if (value == null)
+                        continue;
+                    if (value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0)
+                        continue; // reject header injection attempts in values
+                    safeValues.add(value);
+                }
+            }
+            if (safeValues.isEmpty())
                 continue;
-            ret.put(name, new ArrayList<>(values));
+            ret.put(name, safeValues);
         }
         return ret;
     }

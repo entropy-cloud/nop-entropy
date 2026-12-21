@@ -12,15 +12,9 @@
         <ioc:condition>
             <if-property name="nop.api-workbench.enabled" value="true"/>
         </ioc:condition>
-        <constructor-arg index="0">
-            <value>io.nop.api.core.config.AppConfig.getConfigProvider().getConfigValue('nop.api-workbench.proxy.allowed-hosts', null)</value>
-        </constructor-arg>
-        <constructor-arg index="1">
-            <value>io.nop.api.workbench.ApiWorkbenchConfigs.CFG_PROXY_TRUST_EXTENSION.get()</value>
-        </constructor-arg>
-        <constructor-arg index="2">
-            <value>io.nop.api.workbench.ApiWorkbenchConfigs.CFG_PROXY_TRUSTED_HOST_LIMIT.get()</value>
-        </constructor-arg>
+        <constructor-arg index="0" value="@cfg:nop.api-workbench.proxy.allowed-hosts"/>
+        <constructor-arg index="1" value="@cfg:nop.api-workbench.proxy.trust-extension|true"/>
+        <constructor-arg index="2" value="@cfg:nop.api-workbench.proxy.trusted-host-limit|20"/>
     </bean>
 
     <bean id="nopApiWorkbenchProxy" class="io.nop.api.workbench.security.ApiWorkbenchProxy">

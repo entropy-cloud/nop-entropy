@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TestApiWorkbenchProxy {
@@ -98,11 +99,7 @@ class TestApiWorkbenchProxy {
         // 127.0.0.1 is listed by default; use a strict guard to prove denial path
         redirectHits.set(0);
         ApiWorkbenchProxy strict = new ApiWorkbenchProxy(new ProxyGuard(Set.of(), true, 10));
-        try {
-            strict.forward(base() + "/ok", "GET", null, null);
-        } catch (Exception e) {
-            // expected denial
-        }
+        assertThrows(Exception.class, () -> strict.forward(base() + "/ok", "GET", null, null));
         assertEquals(0, redirectHits.get());
     }
 

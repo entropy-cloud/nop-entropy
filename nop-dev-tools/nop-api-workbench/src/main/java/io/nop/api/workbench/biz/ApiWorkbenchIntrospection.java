@@ -3,7 +3,6 @@
  */
 package io.nop.api.workbench.biz;
 
-import io.nop.api.core.config.AppConfig;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.workbench.ApiWorkbenchErrors;
 import io.nop.graphql.core.ast.GraphQLArgumentDefinition;
@@ -18,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+
 
 /**
  * Introspection over the local application (design D-06): the merged GraphQL SDL
@@ -119,10 +119,5 @@ public class ApiWorkbenchIntrospection {
 
     public static String typeText(io.nop.graphql.core.ast.GraphQLType type) {
         return type == null ? "Any" : type.toSource();
-    }
-
-    int getMaxSchemaBytes() {
-        return AppConfig.getConfigProvider().getConfigValue(
-                "nop.api-workbench.proxy.max-response-bytes", 10 * 1024 * 1024);
     }
 }

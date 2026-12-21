@@ -68,6 +68,6 @@
 
 | # | Work Item | Status | Deps |
 |---|-----------|--------|------|
-| A1 | 安全审计：代理 SSRF、凭据存储、admin 鉴权覆盖、开发期功能默认关闭 | `todo` | T1 |
-| A2 | 代码审计：独立子代理全量 review（不变式闭环） | `todo` | T1 |
+| A1 | 安全审计：代理 SSRF、凭据存储、admin 鉴权覆盖、开发期功能默认关闭 | `done`（2026-12-22 独立子代理审计：1B/2M/5m，全部当轮修复——B1 IPv6 ULA(fc00::/7)+CGNAT(100.64/10) 补入内网 deny 强制层；M1 DNS pin：http 目标直连已校验地址+Host 重写，https 连接前二次解析（残留窗口登记）；M2 capabilities 契约豁免落文档+limit 语义修正；m1 header 值 CR/LF 过滤、m2 Location 解析包装错误码、m5 30x 连接 drain。B1/M1 均补回归测试。9 项核对通过项（不变量 1/3/4/5 等）见审计报告） | T1 |
+| A2 | 代码审计：独立子代理全量 review（不变式闭环） | `done`（2026-12-22 独立子代理审计：3B/5M/7m，全部当轮修复——B1 beans.xml `<value>` 裸表达式改 `@cfg:` 前缀（运行时装配失败风险）；B2 app.js historyHost 自 append 启动崩溃；B3 transport stringToBytes 改 TextEncoder（中文 body 静默损坏）；M3 trustHost limit 竞态 synchronized；M4 空洞断言改 assertThrows；M5 契约偏离按 SSOT 回写 02-api-contract（trustHost 单数端点/proxy 字段收敛/remoteLogin 错误语义）；m1 import 序、m2 死代码、m5 pom 裁剪（nop-ioc/nop-http-api 移除后 model refresh + suite 复绿） | T1 |
 | A3 | 收口审计 + roadmap 关闭（独立 closure audit） | `todo` | A1,A2,T3 |

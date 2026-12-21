@@ -171,3 +171,26 @@ describe('connection helpers', () => {
         assert.equal(normalizeBaseUrl('  http://x  '), 'http://x');
     });
 });
+
+describe('proxy body encoding', () => {
+    test('multi-byte utf-8 content survives the proxy envelope', async () => {
+        const calls = [];
+        const fetchImpl = async (url, init) => {
+            calls.push(init);
+            return {
+                status: 200,
+                json: async () => ({status: 200, headers: {}, body: '{"ok":1}'})
+            };
+        };
+        await executeRest(
+            {url: 'https://remote.example.com', remote: true},
+            {operationId: 'Demo__echo', args: {q: '中文查询', password: '密码123'}}, fetchImpl);
+        const envelope = JSON.parse(calls[0].body);
+        // envelope.body arrives as a JSON number array (Java byte[] transport):
+        // decode UTF-8 to prove multi-byte content round-trips intact.
+        const bytes = Uint8Array.from(envelope.body);
+        const decoded = JSON.parse(new TextDecoder().decode(bytes));
+        assert.ok(decoded.args.q.includes('中文'));
+        assert.ok(decoded.args.password.includes('密码'));
+    });
+});

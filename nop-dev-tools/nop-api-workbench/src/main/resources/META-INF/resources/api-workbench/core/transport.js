@@ -105,8 +105,7 @@ async function normalizeResponse(response) {
 }
 
 function stringToBytes(text) {
-    const bytes = new Uint8Array(text.length);
-    for (let i = 0; i < text.length; i++)
-        bytes[i] = text.charCodeAt(i) & 0xff;
-    return Array.from(bytes);
+    // UTF-8 encode so multi-byte content (Chinese queries, passwords) survives
+    // the JSON array transport into the Java byte[] argument.
+    return Array.from(new TextEncoder().encode(text));
 }
