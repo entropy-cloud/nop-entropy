@@ -168,10 +168,12 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
         String querySpace = getQuerySpace(sql);
 
         long beginTime = CoreMetrics.currentTimeMillis();
-        // observability WI8（Plan 2626）：结构化日志 trace 字段（入口捕获——同线程点，统一惯例）
-        io.nop.api.core.trace.TraceFacade traceFacade = io.nop.api.core.trace.TraceFacadeProvider.instance();
-        String logTraceId = traceFacade.currentTraceId();
-        String logSpanId = traceFacade.currentSpanId();
+        // observability WI8（Plan 2626）：结构化日志 trace 字段（入口捕获——同线程点，统一惯例）。
+        // P2 triage（F-ai-small-platform-02）：traceId/spanId 仅用于 INFO 日志——惰性读取，
+        // INFO 关闭时不再每条 SQL 固定付出 2 次 ThreadLocal 门面读取。
+        String logTraceId = null;
+        String logSpanId = null;
+        boolean logTraceFields = JdbcHelper.SQL_LOG.isInfoEnabled();
 
         // observability WI5（Plan 2623）：SQL 边界 span（单一收口点；与 DaoMetrics 指标并存，
         // 指标调用在 callback 内部属计数器语义，span 为 duration 语义，不重复计数）。
@@ -196,10 +198,17 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
             T ret = withTxnForSql(querySpace, sql, callback);
 
             long diff = CoreMetrics.currentTimeMillis() - beginTime;
+            if (logTraceFields) {
+                io.nop.api.core.trace.TraceFacade traceFacade = io.nop.api.core.trace.TraceFacadeProvider.instance();
+                logTraceId = traceFacade.currentTraceId();
+                logSpanId = traceFacade.currentSpanId();
+            }
             JdbcHelper.SQL_LOG.info("nop.jdbc.run:usedTime={},querySpace={},range={},name={},sql={},traceId={},spanId={}", diff, querySpace, range,
                     sql == null ? null : sql.getName(), sql == null ? null : sql.getText(), logTraceId, logSpanId);
             return ret;
-        } catch (Exception e) {
+        } catch (RuntimeException | Error e) {
+            // P2 triage（F-ai-small-platform-02）：Error 也需 recordError（checked 异常无法自该
+            // 方法逃逸，回调链均为 unchecked），finally 负责关 span。
             if (sqlSpan != null) {
                 sqlSpan.getSpan().recordError(e);
             }

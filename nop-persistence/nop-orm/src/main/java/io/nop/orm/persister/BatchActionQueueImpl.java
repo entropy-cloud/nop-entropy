@@ -142,6 +142,11 @@ public class BatchActionQueueImpl implements IBatchActionQueue {
     }
 
     @Override
+    public boolean hasPendingActions() {
+        return !actionMap.isEmpty() || collectionActions != null || delayTasks != null;
+    }
+
+    @Override
     public CompletionStage<Void> flushAsync() {
         ILoadedOrmModel model = session.getLoadedOrmModel();
         try {

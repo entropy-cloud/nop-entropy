@@ -71,15 +71,6 @@ public abstract class AbstractTransaction implements ITransaction {
 
     enum TxnState { NEW, OPEN, COMMITTING, COMMITTED, ROLLING_BACK, ROLLED_BACK, CLOSED }
 
-    private void requireStateOpen() {
-        TxnState st = state.get();
-        if (st != TxnState.OPEN) {
-            // plan 2587：状态机误用（终态后再操作）语义为「已结束」，复用 ERR_TXN_ALREADY_FINISHED
-            //（open 双开仍属「已启动」，保留 ERR_TXN_ALREADY_STARTED）
-            throw newError(ERR_TXN_ALREADY_FINISHED).param("state", st.name());
-        }
-    }
-
     // listener数量少、写少读多；commitAsync/rollbackAsync路径的listener回调发生在executor线程，
     // 与注册线程并发时ArrayList扩容/遍历存在竞态，故用CopyOnWriteArrayList。
     // 2.3-C2-014（plan 2553 裁定 C，R1-Minor-8）：volatile——invokeListener/getListeners 锁外读

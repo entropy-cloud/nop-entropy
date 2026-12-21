@@ -41,6 +41,8 @@ Nop 的分片是 **ORM 执行层的分片路由**：实体声明 `useShard` + `s
 
 所有配置错误（JSON 非法、未知算法类型、重复绑定实体、unknown default-strategy）启动即抛 `ERR_DAO_SHARD_CONFIG_INVALID`，无静默跳过。
 
+> **interval M/y 锚点迁移提示**：`1M`/`1y` 步长的分片名以 `datetime-lower` 为锚点递推（与 `shardNames()` 枚举同源），**不是**自然月/年首日。既有部署若 `datetime-lower` 非月初/年初且曾按自然周期路由，升级后旧分片名数据将不再命中；建议 `datetime-lower` 取月初/年初，否则启动时会有 `nop.dao.shard-interval-anchor-not-aligned` WARN，需校准 lower 或迁移既有分片数据。
+
 ## 路由语义
 
 **写路径**（既有）：`EntityPersisterImpl`/`CollectionPersisterImpl` 从实体属性直取分片值调 `selectShard`。

@@ -320,7 +320,7 @@ public class _${entityModel.simpleClassName} extends ${entityModel['ext:baseClas
         ${buildRefPropName(rel)}, ${buildRefKeyProp(rel)},${buildRefEntityParam(rel)});
 
     /**
-     * ${rel.displayName}。 refPropName: ${rel.refPropName}, keyProp: {rel.keyProp}
+     * ${rel.displayName}。 refPropName: ${rel.refPropName}, keyProp: ${rel.keyProp}
      */
     public final IOrmEntitySet&lt;${rel.refEntityModel.className}> ${rel.name.$methodGet()}(){
        return _${rel.name};

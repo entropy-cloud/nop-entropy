@@ -117,4 +117,51 @@ public class TestBatchActionQueueSwapCapture extends AbstractOrmTestCase {
             return null;
         });
     }
+
+    /**
+     * P2 triage（F-ai-small-platform-05）红→绿钉：flush 窗口重入 enqueue 的动作留在队列容器
+     * 时，session.flush() 不得无条件清 dirty——否则下一次 flush 被 !dirty 短路，残留动作在
+     * 会话内永远无触发保证（缺陷态：只有显式 queue.flush() 或再有实体变脏才执行）。
+     * 修复后：flush 返回时 hasPendingActions() 为 true → dirty 保持 → 下一次 session.flush()
+     * 直接执行残留动作并持久化。
+     */
+    @Test
+    public void testFlushWindowResidualActionsKeepSessionDirty() {
+        orm().runInSession((IOrmSession session) -> {
+            IEntityDao<SimsCollege> dao = daoProvider().daoFor(SimsCollege.class);
+
+            SimsCollege first = dao.newEntity();
+            first.setCollegeId("221");
+            first.setCollegeName("College221");
+            first.setIntro("intro221");
+            first.setShortName("N221");
+            dao.saveEntity(first);
+
+            IBatchActionQueue queue = ((IOrmSessionImplementor) session).getBatchActionQueue(null);
+
+            queue.addDelayTask("p2-residual-keep-dirty", () -> {
+                // flush 窗口内重入追加，但【不】重入 flush、不再变脏其他实体
+                SimsCollege second = dao.newEntity();
+                second.setCollegeId("222");
+                second.setCollegeName("College222");
+                second.setIntro("intro222");
+                second.setShortName("N222");
+                ((IOrmSessionImplementor) session).flushSave(second);
+            });
+
+            // 第一轮 flush：提交 221，delay task 追加 222 到新容器（flush 返回后队列仍有待处理动作）
+            session.flush();
+            // 第二轮 session.flush()：缺陷态下 dirty 已被无条件清 false → !dirty 短路 → 222 永不落库
+            session.flush();
+            return null;
+        });
+
+        orm().runInSession((IOrmSession session) -> {
+            assertNotNull(daoProvider().daoFor(SimsCollege.class).getEntityById("221"),
+                    "常规动作必须持久化");
+            assertNotNull(daoProvider().daoFor(SimsCollege.class).getEntityById("222"),
+                    "flush 窗口残留动作必须由下一次 session.flush() 执行（缺陷态 dirty 被清后短路丢失 -> 红）");
+            return null;
+        });
+    }
 }

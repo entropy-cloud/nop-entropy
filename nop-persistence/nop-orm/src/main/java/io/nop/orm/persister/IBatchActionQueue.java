@@ -39,6 +39,12 @@ public interface IBatchActionQueue {
 
     boolean isFlushing();
 
+    /**
+     * flush 窗口内重入 enqueue 的动作会留在字段容器中（plan 2587 裁定：不清空、移交下一轮）。
+     * 会话层据此判定本轮 flush 后是否仍有待处理动作（保持 dirty，避免被 !dirty 短路丢失）。
+     */
+    boolean hasPendingActions();
+
     default void flush() {
         FutureHelper.syncGet(flushAsync());
     }

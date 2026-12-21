@@ -103,7 +103,8 @@ public interface DaoErrors {
 
     ErrorCode ERR_TXN_ALREADY_STARTED = define("nop.err.dao.txn.already-started", "事务已经启动，不允许重复启动", ARG_TXN_GROUP);
 
-    ErrorCode ERR_TXN_ALREADY_FINISHED = define("nop.err.dao.txn.already-finished", "事务已经结束，不允许此操作", ARG_TXN_GROUP);
+    ErrorCode ERR_TXN_ALREADY_FINISHED = define("nop.err.dao.txn.already-finished",
+            "事务已经结束，不允许此操作: state={state}", ARG_TXN_GROUP, "state");
 
     ErrorCode ERR_TXN_DUPLICATE_SUB_TRANSACTION = define("nop.err.dao.txn.duplicate-sub-transaction",
             "不允许注册多个txnGroup相同的子事务:{txnGroup}", ARG_TXN_GROUP);

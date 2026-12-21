@@ -223,7 +223,15 @@ public class OrmSessionImpl implements IOrmSessionImplementor {
                 // 批 DML 失败后 dirty 保持 true，重试 flush 不再被 !dirty 短路 no-op——
                 // 捕获-重试编排的「半个成功」残留消除。新钉相位 = batchActionQueue.flush 失败（C10-009）
                 this.batchActionQueue.flush();
-                this.dirty = false;
+                // P2 triage（F-ai-small-platform-05）：flush 窗口内重入 enqueue 的动作留在队列容器
+                //（plan 2587 裁定不移交清空），若仍有待处理动作则保持 dirty=true——否则本轮未执行的
+                // 残留动作会被下一次 flush 的 !dirty 短路，直到再有实体变脏才被处理（无触发保证）。
+                if (this.batchActionQueue.hasPendingActions()) {
+                    LOG.debug("nop.orm.session-flush-residual-actions: pending batch actions remain"
+                            + " after flush (enqueued during flush window), keeping session dirty");
+                } else {
+                    this.dirty = false;
+                }
                 this.cache.clearDirty();
             } catch (Throwable e) {
                 exp = e;

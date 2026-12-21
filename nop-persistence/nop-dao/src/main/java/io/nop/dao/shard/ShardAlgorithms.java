@@ -12,6 +12,9 @@ import io.nop.core.lang.eval.IEvalScope;
 import io.nop.xlang.api.ExprEvalAction;
 import io.nop.xlang.api.XLang;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -134,6 +137,8 @@ public class ShardAlgorithms {
      * 缺省 {@code yyyyMMdd}）格式化的区间起始日期。值超出 {@code datetime-lower/upper} 范围时显式抛错。
      */
     public static class IntervalShardAlgorithm implements IShardAlgorithm {
+        private static final Logger LOG = LoggerFactory.getLogger(IntervalShardAlgorithm.class);
+
         private final java.time.LocalDate lower;
         private final java.time.LocalDate upper;
         private final int stepCount;
@@ -150,6 +155,18 @@ public class ShardAlgorithms {
             this.stepUnit = (char) step[1];
             this.formatter = java.time.format.DateTimeFormatter
                     .ofPattern(format == null || format.isEmpty() ? "yyyyMMdd" : format);
+            // P2 triage（F-ai-small-platform-06）：M/y 分片锚点以 datetime-lower 为准（与 shardNames()
+            // 同源递推）。既有部署若 lower 非月初/年初，旧数据可能按自然月/年分片名写入，升级后不再
+            // 命中——启动期显式 WARN 提示校准 lower。
+            if ((stepUnit == 'M' && this.lower.getDayOfMonth() != 1)
+                    || (stepUnit == 'y' && this.lower.getDayOfYear() != 1)) {
+                LOG.warn("nop.dao.shard-interval-anchor-not-aligned: interval step unit '"
+                        + stepUnit + "' anchors shard names at datetime-lower (not natural "
+                        + (stepUnit == 'M' ? "month" : "year")
+                        + " start); data written under legacy natural-period shard names will not"
+                        + " be routed. datetime-lower=" + this.lower + " — align lower to"
+                        + " the period start or migrate existing shard data");
+            }
         }
 
         @Override

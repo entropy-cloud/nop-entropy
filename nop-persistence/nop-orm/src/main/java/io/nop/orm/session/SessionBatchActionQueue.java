@@ -63,4 +63,17 @@ public class SessionBatchActionQueue {
             return FutureHelper.voidPromise();
         }
     }
+
+    /**
+     * 任一 querySpace 队列仍有待处理动作（flush 窗口重入追加）时为 true。
+     */
+    public synchronized boolean hasPendingActions() {
+        if (queues == null)
+            return false;
+        for (IBatchActionQueue queue : queues.values()) {
+            if (queue.hasPendingActions())
+                return true;
+        }
+        return false;
+    }
 }

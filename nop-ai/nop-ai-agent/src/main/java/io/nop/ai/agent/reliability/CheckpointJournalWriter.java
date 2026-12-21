@@ -80,6 +80,24 @@ public final class CheckpointJournalWriter {
      * @throws NopAiAgentException if an I/O error occurs
      */
     public void appendCheckpoint(Path journalFile, String sessionId, Checkpoint checkpoint) {
+        appendCheckpoint(journalFile, sessionId, checkpoint, null);
+    }
+
+    /**
+     * Append a single checkpoint and run a post-append action inside the SAME
+     * {@code ioLock} critical section. P2 triage (F-ai-small-platform-10): the
+     * caller's in-memory list insertion must not land after the lock is
+     * released — otherwise a concurrent {@link #rewriteJournal} could rewrite
+     * the file from the old list (without the new checkpoint) and the entry
+     * would be lost from the journal until the next rotation. Keeping append +
+     * list-add under one lock (lock order ioLock → list, same as rewrite)
+     * closes the window without changing the on-disk format.
+     *
+     * @param postAppend  action executed inside the lock after a successful
+     *                    append; may be null; must not itself acquire ioLock
+     * @throws NopAiAgentException if an I/O error occurs (postAppend not run)
+     */
+    public void appendCheckpoint(Path journalFile, String sessionId, Checkpoint checkpoint, Runnable postAppend) {
         if (journalFile == null) {
             throw new NopAiAgentException(ERR_AGENT_INTERNAL_DETAIL).param(ARG_DETAIL, "CheckpointJournalWriter.appendCheckpoint: journalFile must not be null");
         }
@@ -97,6 +115,9 @@ public final class CheckpointJournalWriter {
             } catch (IOException e) {
                 throw new NopAiAgentException(ERR_AGENT_INTERNAL_DETAIL, e).param(ARG_DETAIL, "CheckpointJournalWriter.appendCheckpoint: failed to append to " + journalFile
                                 + ": " + e.getMessage());
+            }
+            if (postAppend != null) {
+                postAppend.run();
             }
         }
     }

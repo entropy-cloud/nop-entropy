@@ -142,6 +142,9 @@ public abstract class AbstractPollingLeaderElector extends AbstractLeaderElector
             // and flooding the alarm log until the host thread is exhausted. Deferring the
             // observation to the common pool breaks that re-entrancy while keeping the
             // alarm + backoff re-arm semantics unchanged.
+            // P2 triage（F-ai-small-platform-11）：显式投递到模块 scheduledExecutor（可配置线程池），
+            // 不再落到 ForkJoinPool.commonPool——commonPool 饥饿时会延迟 leader 选举的告警与重臂。
+            // 防递归意图（同步 whenComplete 会 re-enter schedule）不变。
             future.whenCompleteAsync((r, e) -> {
                 if (e != null && !(e instanceof CancellationException)) {
                     reportLoopBroken("round-future-failed", "execution-leg-failed", e);
@@ -149,7 +152,7 @@ public abstract class AbstractPollingLeaderElector extends AbstractLeaderElector
                         rearmAfterBreakdown();
                     }
                 }
-            });
+            }, scheduledExecutor);
         } catch (Throwable e) {
             reportLoopBroken("schedule-rejected", "schedule-call-failed", e);
         }

@@ -202,10 +202,12 @@ public class FileBackedCheckpointManager implements ICheckpointManager {
         if (sid != null) {
             ensureSessionLoaded(sid);
             Path journalFile = sessionJournalPath(sid);
-            journalWriter.appendCheckpoint(journalFile, sid, checkpoint);
-
-            bySession.computeIfAbsent(sid, k -> Collections.synchronizedList(new ArrayList<>()))
-                    .add(checkpoint);
+            // P2 triage（F-ai-small-platform-10）：append 与内存列表插入放入同一 ioLock 段
+            //（appendCheckpoint(..., postAppend)）——旧实现 append 释放锁后、add 前存在窄窗口，
+            // 并发 rotate 的 rewriteJournal 会以不含新 checkpoint 的旧列表重写文件，崩溃恢复丢该条。
+            List<Checkpoint> list = bySession.computeIfAbsent(sid,
+                    k -> Collections.synchronizedList(new ArrayList<>()));
+            journalWriter.appendCheckpoint(journalFile, sid, checkpoint, () -> list.add(checkpoint));
 
             // Plan 2519 (裁定⑥): journal rotation — active segment beyond the
             // entry/byte caps is ring-truncated oldest-first (never the latest

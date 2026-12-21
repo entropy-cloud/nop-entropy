@@ -25,6 +25,12 @@ public class MethodInvocationResultDTO implements Serializable {
     private List<Map<String, Object>> items = new ArrayList<>();
     private int rowCount;
 
+    /**
+     * 结果达到执行器行数上限（MAX_ROWS）被截断时为 true——调用方据此感知拿到的是前缀，
+     * 不再误判为完整结果集。
+     */
+    private boolean truncated;
+
     public String getMethodId() {
         return methodId;
     }
@@ -63,5 +69,13 @@ public class MethodInvocationResultDTO implements Serializable {
 
     public void setRowCount(int rowCount) {
         this.rowCount = rowCount;
+    }
+
+    public boolean isTruncated() {
+        return truncated;
+    }
+
+    public void setTruncated(boolean truncated) {
+        this.truncated = truncated;
     }
 }

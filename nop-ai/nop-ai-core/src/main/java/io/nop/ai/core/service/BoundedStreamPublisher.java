@@ -7,6 +7,9 @@
  */
 package io.nop.ai.core.service;
 
+import io.nop.ai.core.NopAiCoreErrors;
+import io.nop.ai.core.NopAiCoreException;
+
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.List;
@@ -141,6 +144,11 @@ final class BoundedStreamPublisher<T> implements Flow.Publisher<T>, Flow.Subscri
         }
         try {
             executor.execute(this::drainTask);
+            // P2 triage（F-ai-small-platform-08）：成功投递后复位失败计数——只对「连续」失败
+            // fail-loud，历史上彼此独立的瞬时拒绝不再永久终止长生命周期流。
+            synchronized (this) {
+                submissionFailures = 0;
+            }
         } catch (Throwable e) {
             // Plan 2584 Phase 2 (audit Minor): 提交失败不再静默——复位守卫后
             // 首次失败 WARN（缓冲保留，后续 offer/request/close 重试）；持续
@@ -153,9 +161,10 @@ final class BoundedStreamPublisher<T> implements Flow.Publisher<T>, Flow.Subscri
                 failLoud = submissionFailures >= 2;
             }
             if (failLoud) {
-                closeExceptionally(new IllegalStateException(
+                closeExceptionally(new NopAiCoreException(NopAiCoreErrors.ERR_AI_CORE_INVALID_STATE, e)
+                        .param(NopAiCoreErrors.ARG_DETAIL,
                         "BoundedStreamPublisher: executor repeatedly rejected delivery tasks"
-                                + " — failing the stream loudly", e));
+                                + " — failing the stream loudly"));
             } else {
                 LOG.warn("BoundedStreamPublisher: executor rejected the delivery task"
                         + " (buffer retained for retry; sustained rejection fails the stream)", e);
@@ -166,7 +175,7 @@ final class BoundedStreamPublisher<T> implements Flow.Publisher<T>, Flow.Subscri
     private static final org.slf4j.Logger LOG =
             org.slf4j.LoggerFactory.getLogger(BoundedStreamPublisher.class);
 
-    /** 连续 executor 提交失败计数（guard by this；成功投递后不复位——持续失败即 fail-loud）。 */
+    /** 连续 executor 提交失败计数（guard by this；成功投递后复位——持续失败即 fail-loud）。 */
     private int submissionFailures;
 
     /** 投递任务（executor 线程）：持锁取快照 → 出锁投递 → 循环补取（与 flow drain 同型）。 */

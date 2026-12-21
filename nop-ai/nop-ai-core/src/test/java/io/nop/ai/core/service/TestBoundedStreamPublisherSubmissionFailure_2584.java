@@ -86,7 +86,8 @@ public class TestBoundedStreamPublisherSubmissionFailure_2584 {
         assertTrue(publisher.isTerminated(),
                 "sustained submission failure must terminalize the stream");
         assertNotNull(publisher.terminalError());
-        assertTrue(publisher.terminalError() instanceof IllegalStateException);
+        // P2 triage（F-ai-small-platform-08）：裸 IllegalStateException 改为模块级 NopAiCoreException
+        assertTrue(publisher.terminalError() instanceof io.nop.api.core.exceptions.NopException);
         assertTrue(String.valueOf(publisher.terminalError().getMessage())
                         .contains("repeatedly rejected"),
                 "the fail-loud error must name the rejection cause");
@@ -112,5 +113,40 @@ public class TestBoundedStreamPublisherSubmissionFailure_2584 {
                 "the stream must recover and terminate normally after the transient rejection");
         assertEquals(java.util.List.of("a", "b"), sub.items,
                 "no buffered element may be lost across the transient rejection");
+    }
+
+    /**
+     * P2 triage（F-ai-small-platform-08）红→绿钉：失败计数只针对「连续」失败——两次彼此
+     * 独立的瞬时拒绝（中间夹一次成功投递复位）不得永久终止长生命周期流。
+     * 缺陷态：计数成功投递后不复位 → 第二次瞬时拒绝即 fail-loud 终止（本钉红）。
+     */
+    @Test
+    void independentTransientRejectionsDoNotAccumulate() throws Exception {
+        ToggleableRejectingExecutor executor = new ToggleableRejectingExecutor();
+        BoundedStreamPublisher<String> publisher = new BoundedStreamPublisher<>(executor, 10);
+        CollectingSubscriber<String> sub = new CollectingSubscriber<>();
+        publisher.subscribe(sub);
+
+        // 第一轮瞬时拒绝：WARN 保留缓冲
+        executor.rejecting.set(true);
+        publisher.offer("a", null);
+        assertFalse(publisher.isTerminated());
+
+        // 成功投递：计数必须复位
+        executor.rejecting.set(false);
+        publisher.offer("b", null);
+
+        // 第二轮彼此独立的瞬时拒绝：缺陷态下累加到 2 → 流被永久终止（红）
+        executor.rejecting.set(true);
+        publisher.offer("c", null);
+        assertFalse(publisher.isTerminated(),
+                "independent transient rejections separated by a successful delivery"
+                        + " must NOT terminalize the stream");
+
+        executor.rejecting.set(false);
+        publisher.close();
+        assertTrue(sub.terminal.await(10, TimeUnit.SECONDS));
+        assertEquals(java.util.List.of("a", "b", "c"), sub.items,
+                "no buffered element may be lost across independent transient rejections");
     }
 }
