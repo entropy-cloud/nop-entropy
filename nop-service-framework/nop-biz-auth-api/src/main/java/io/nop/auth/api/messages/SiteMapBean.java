@@ -91,6 +91,8 @@ public class SiteMapBean implements IComponentModel, ISourceLocationSetter {
         return ret;
     }
 
+    // resources 是序列化字段；children 只是同一棵树的别名，避免 REST 响应重复整棵树
+    @JsonIgnore
     public List<SiteResourceBean> getChildren() {
         return getResources();
     }

@@ -57,6 +57,17 @@ class TestNopCodeCliExitCodes {
     }
 
     @Test
+    void invalidPathArgumentMapsToUsageExitCode() {
+        // NUL 在任何文件系统上都非合法路径字符：Path.of 抛 InvalidPathException（F-06）
+        CliTestSupport.Result result = run("--data-dir", tempDir + "/bad\0dir", "index", tempDir.toString());
+
+        assertEquals(2, result.exitCode(), "invalid path must map to EXIT_USAGE");
+        assertEquals("", result.stdout());
+        assertEquals(1, result.stderr().lines().count(), result.stderr());
+        assertTrue(result.stderr().contains("nop.err.code.cli.invalid-path"), result.stderr());
+    }
+
+    @Test
     void stacktraceAppendsFramesToStderr() {
         CliTestSupport.Result result = run(withDataDir("--stacktrace", "fail"));
 

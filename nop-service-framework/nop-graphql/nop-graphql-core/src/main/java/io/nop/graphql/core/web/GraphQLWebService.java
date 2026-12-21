@@ -118,9 +118,11 @@ public abstract class GraphQLWebService {
             IGraphQLExecutionContext ctx = context;
             // observability WI4（Plan 2622）：GraphQL 请求边界 operation 级 span。
             // plan 2646 T-1：链挂载完成后在请求线程 detach scope（恢复请求线程 trace
-            // 状态，span 保持 open）；whenComplete 回调只 recordError+close（仅 end
-            // span），不再跨线程操作 ThreadLocal/OTel Context——不改变 2598 的
-            // log→build→responseBuilder→binder.close 顺序约束；recordError 标注异常/错误码路径
+            // 状态，span 保持 open）；不再跨线程操作 ThreadLocal/OTel Context——
+            // 不改变 2598 的 log→build→responseBuilder→binder.close 顺序约束。
+            // recordError 标注：异常路径在 exceptionally、业务错误路径（res.errorCode
+            // 非空）在 thenApply 内完成；whenComplete 只兜底 responseBuilder 自身
+            // 抛错 + close（end span）
             Map<String, Object> spanAttrs = new java.util.HashMap<>();
             spanAttrs.put("operationName", String.valueOf(request.getOperationName()));
             // tenantId 取当前请求上下文（IContext 视图；IGraphQLExecutionContext 不直接暴露 tenantId）
@@ -137,8 +139,15 @@ public abstract class GraphQLWebService {
                         CoreMetrics.currentTimeMillis() - beginTime, request.getQuery(), res.getErrorCode(),
                         res.getMsg(), logTraceId, logSpanId);
                 logGraphQLResult(beginTime, res, null, ctx);
+                // 业务错误（res 含 errorCode/errors）不进 exceptionally：span 必须同样标注失败
+                if (spanHolder[0] != null && !StringHelper.isEmpty(res.getErrorCode()))
+                    spanHolder[0].getSpan().recordError(
+                            new IllegalStateException("graphql-response-error:" + res.getErrorCode()));
                 return responseBuilder.apply(res, ctx);
             }).exceptionally(e -> {
+                if (spanHolder[0] != null && e != null)
+                    // 执行异常路径：span 标注必须在恢复为正常返回值之前完成
+                    spanHolder[0].getSpan().recordError(e);
                 if (e != null) {
                     logGraphQLResult(beginTime, null, e, ctx);
                 }
@@ -199,8 +208,6 @@ public abstract class GraphQLWebService {
     }
 
     protected void logRpcResult(long beginTime, ApiResponse<?> result, Throwable exception, IGraphQLExecutionContext context) {
-        if (context == null)
-            return;
         List<IGraphQLLogger> loggers = graphQLLoggers.get();
         for (int i = 0, n = loggers.size(); i < n; i++) {
             try {
@@ -212,8 +219,6 @@ public abstract class GraphQLWebService {
     }
 
     protected void logGraphQLResult(long beginTime, GraphQLResponseBean result, Throwable exception, IGraphQLExecutionContext context) {
-        if (context == null)
-            return;
         List<IGraphQLLogger> loggers = graphQLLoggers.get();
         for (int i = 0, n = loggers.size(); i < n; i++) {
             try {

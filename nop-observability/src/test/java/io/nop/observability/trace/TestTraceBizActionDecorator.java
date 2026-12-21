@@ -216,6 +216,29 @@ public class TestTraceBizActionDecorator {
         assertEquals("ok", decorated.invoke(null, null, null));
     }
 
+    /**
+     * F-nop-code-cli-biz-graphql-09：门面 startSpan 自身抛异常（如 OTel 构造失败未被
+     * 适配层吞掉）时，业务 action 必须照常执行、结果原样返回——追踪故障不阻断业务。
+     */
+    @Test
+    public void testFacadeFailureDoesNotBlockBusinessAction() throws Exception {
+        TraceFacadeProvider.registerInstance(new io.nop.api.core.trace.TraceFacade() {
+            @Override
+            public io.nop.api.core.trace.TraceScope startSpan(String name, java.util.Map<String, Object> attributes) {
+                throw new IllegalStateException("otel-construction-failed");
+            }
+
+            @Override
+            public String currentTraceId() {
+                return null;
+            }
+        });
+
+        IServiceAction decorated = new TraceBizActionDecorator("MyObject", "get").decorate(okAction());
+        assertEquals("ok", decorated.invoke(null, null, null),
+                "startSpan 抛异常时业务结果必须原样返回");
+    }
+
     private static io.opentelemetry.api.common.AttributeKey<String> stringAttr(String key) {
         return io.opentelemetry.api.common.AttributeKey.stringKey(key);
     }

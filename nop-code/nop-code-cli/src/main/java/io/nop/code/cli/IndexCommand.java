@@ -1,5 +1,6 @@
 package io.nop.code.cli;
 
+import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.ioc.BeanContainer;
 import io.nop.code.api.dto.IndexStatsDTO;
 import io.nop.code.service.api.ICodeIndexService;
@@ -11,6 +12,7 @@ import picocli.CommandLine.Spec;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
+import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_INVALID_PATH;
 import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_PROJECT_NOT_DIRECTORY;
 import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_PROJECT_NOT_FOUND;
 
@@ -205,7 +208,7 @@ public class IndexCommand implements Callable<Integer> {
         if (project == null || project.trim().isEmpty()) {
             throw CliCommandSupport.usage(spec, "Project directory is empty", ERR_CLI_PROJECT_NOT_FOUND);
         }
-        Path raw = Path.of(project).toAbsolutePath().normalize();
+        Path raw = toAbsolutePath(project);
         if (!Files.exists(raw)) {
             throw CliCommandSupport.usage(spec,
                     "Project directory does not exist: " + raw, ERR_CLI_PROJECT_NOT_FOUND);
@@ -223,6 +226,14 @@ public class IndexCommand implements Callable<Integer> {
         } catch (IOException e) {
             throw CliCommandSupport.usage(spec,
                     "Project directory cannot be resolved: " + raw, ERR_CLI_PROJECT_NOT_FOUND);
+        }
+    }
+
+    private static Path toAbsolutePath(String raw) {
+        try {
+            return Path.of(raw).toAbsolutePath().normalize();
+        } catch (InvalidPathException e) {
+            throw new NopException(NopCodeCliErrors.ERR_CLI_INVALID_PATH, e).param("path", raw);
         }
     }
 }

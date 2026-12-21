@@ -11,6 +11,10 @@ public interface NopCodeCliErrors {
             "nop.err.code.cli.invalid-db-spec",
             "Invalid --db value: expected mem, a file path, or a jdbc:h2:/jdbc:mysql: URL");
 
+    ErrorCode ERR_CLI_INVALID_PATH = ErrorCode.define(
+            "nop.err.code.cli.invalid-path",
+            "Invalid path argument: {path}");
+
     ErrorCode ERR_CLI_DB_URL_CONTAINS_SECRET = ErrorCode.define(
             "nop.err.code.cli.db-url-contains-secret",
             "The --db value contains credentials; pass the user name and password through the configuration chain");

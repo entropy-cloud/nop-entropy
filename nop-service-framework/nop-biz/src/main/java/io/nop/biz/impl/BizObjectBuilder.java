@@ -352,8 +352,20 @@ public class BizObjectBuilder {
     }
 
     GraphQLFieldDefinition buildActionOperation(BizObjectImpl bizObj, BizActionModel actionModel) {
-        return BizModelToGraphQLDefinition.INSTANCE.toOperationDefinition(bizObj.getBizObjName(), actionModel,
+        GraphQLFieldDefinition op = BizModelToGraphQLDefinition.INSTANCE.toOperationDefinition(bizObj.getBizObjName(), actionModel,
                 typeRegistry, collectors, (req, sel, ctx) -> bizObj, bizObj.getObjMeta(), this::resolveObjMeta);
+        return wrapOperationModuleScope(bizObj.getModuleId(), op);
+    }
+
+    /**
+     * observability WI9（Plan 2627）：query/mutation 路径的 serviceAction 同样携带 MDC
+     * nop-module（此前仅 action 类型经 buildServiceAction 包裹，远程主路径 module 恒空）。
+     * 独立 helper 供确定性单测钉住包装语义。
+     */
+    static GraphQLFieldDefinition wrapOperationModuleScope(String moduleId, GraphQLFieldDefinition op) {
+        if (op != null && op.getServiceAction() != null)
+            op.setServiceAction(wrapModuleScope(moduleId, op.getServiceAction()));
+        return op;
     }
 
     /**
@@ -392,11 +404,16 @@ public class BizObjectBuilder {
         if (moduleId == null)
             return action;
         return (req, sel, ctx) -> {
+            String prev = org.slf4j.MDC.get(ApiConstants.MDC_MODULE);
             org.slf4j.MDC.put(ApiConstants.MDC_MODULE, moduleId);
             try {
                 return action.invoke(req, sel, ctx);
             } finally {
-                org.slf4j.MDC.remove(ApiConstants.MDC_MODULE);
+                // 嵌套调用（A 模块 action 内调用 B 模块 bizObj）：恢复外层值而非无条件移除
+                if (prev != null)
+                    org.slf4j.MDC.put(ApiConstants.MDC_MODULE, prev);
+                else
+                    org.slf4j.MDC.remove(ApiConstants.MDC_MODULE);
             }
         };
     }

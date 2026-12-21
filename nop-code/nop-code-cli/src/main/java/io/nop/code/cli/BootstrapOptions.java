@@ -6,6 +6,7 @@ import picocli.CommandLine.ParseResult;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Set;
@@ -14,6 +15,7 @@ import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_ARTIFACT_ROOT_NOT_WRITABL
 import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_DATA_DIR_NOT_WRITABLE;
 import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_DB_URL_CONTAINS_SECRET;
 import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_INVALID_DB_SPEC;
+import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_INVALID_PATH;
 
 /**
  * The three global options that must be resolved before the container starts, plus the
@@ -180,7 +182,12 @@ final class BootstrapOptions {
     }
 
     private static Path toAbsolutePath(String raw) {
-        return Path.of(raw).toAbsolutePath().normalize();
+        try {
+            return Path.of(raw).toAbsolutePath().normalize();
+        } catch (InvalidPathException e) {
+            // 非法路径字符（Windows <>:"|?* 等）：转单行诊断，维持「usage 错误 = 退出码 2」契约
+            throw new NopException(NopCodeCliErrors.ERR_CLI_INVALID_PATH, e).param("path", raw);
+        }
     }
 
     private static String defaultDataDir() {

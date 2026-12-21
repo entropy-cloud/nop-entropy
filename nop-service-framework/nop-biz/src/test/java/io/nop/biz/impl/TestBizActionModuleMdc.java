@@ -97,4 +97,41 @@ public class TestBizActionModuleMdc {
             assertEquals("demo|" + expectedTraceId, during);
         }
     }
+
+    /**
+     * (e) 嵌套调用：A 模块 action 内调用 B 模块 bizObj——内层 finally 必须恢复外层值
+     * 而非无条件移除（外层剩余执行期 module 不丢失）。
+     */
+    @Test
+    public void testNestedCallRestoresOuterModuleValue() {
+        IServiceAction innerB = (req, sel, ctx) -> MDC.get(ApiConstants.MDC_MODULE);
+        IServiceAction wrappedB = BizObjectBuilder.wrapModuleScope("B", innerB);
+        IServiceAction outerA = (req, sel, ctx) -> {
+            assertEquals("B", wrappedB.invoke(null, (FieldSelectionBean) null, nullCtx()),
+                    "内层执行期间 MDC 应为 B");
+            return MDC.get(ApiConstants.MDC_MODULE);
+        };
+        IServiceAction wrappedA = BizObjectBuilder.wrapModuleScope("A", outerA);
+
+        assertEquals("A", wrappedA.invoke(null, (FieldSelectionBean) null, nullCtx()),
+                "内层返回后外层剩余执行期 MDC 必须恢复为 A");
+        assertNull(MDC.get(ApiConstants.MDC_MODULE));
+    }
+
+    /**
+     * (f) query/mutation 路径包装（F-nop-code-cli-biz-graphql-05）：field 的 serviceAction
+     * 执行期间 MDC 携带 moduleId，完成后键移除。钉住 buildActionOperation 的接线 helper。
+     */
+    @Test
+    public void testWrapOperationModuleScopeWrapsFieldAction() {
+        io.nop.graphql.core.ast.GraphQLFieldDefinition field = new io.nop.graphql.core.ast.GraphQLFieldDefinition();
+        IServiceAction inner = (req, sel, ctx) -> MDC.get(ApiConstants.MDC_MODULE);
+        field.setServiceAction(inner);
+
+        BizObjectBuilder.wrapOperationModuleScope("demo", field);
+
+        Object during = field.getServiceAction().invoke(null, (FieldSelectionBean) null, nullCtx());
+        assertEquals("demo", during);
+        assertNull(MDC.get(ApiConstants.MDC_MODULE));
+    }
 }

@@ -24,6 +24,7 @@ import static io.nop.code.service.NopCodeErrors.ERR_CODE_EXPORT_PAYLOAD_TOO_LARG
 import static io.nop.code.service.NopCodeErrors.ERR_CODE_EXPORT_UNKNOWN_COLLECTION;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -286,5 +287,33 @@ class TestExportCommand {
     @SuppressWarnings("unchecked")
     private static Map<String, Object> parse(String json) {
         return (Map<String, Object>) JsonTool.parse(json);
+    }
+
+    @Test
+    void moveReplaceNonForceFailsWhenTargetAppears(@TempDir Path dir) throws Exception {
+        Path target = dir.resolve("out.json");
+        Files.writeString(target, "old");
+        Path temp = Files.createTempFile(dir, "out", ".tmp");
+        Files.writeString(temp, "new");
+
+        NopException e = assertThrows(NopException.class,
+                () -> CliCommandSupport.moveReplace(temp, target, false));
+
+        assertEquals("nop.err.code.cli.output-exists", e.getErrorCode().toString());
+        assertEquals("old", Files.readString(target),
+                "non-force move must never silently overwrite an existing target (TOCTOU fix)");
+        Files.deleteIfExists(temp);
+    }
+
+    @Test
+    void moveReplaceForceOverwrites(@TempDir Path dir) throws Exception {
+        Path target = dir.resolve("out.json");
+        Files.writeString(target, "old");
+        Path temp = Files.createTempFile(dir, "out", ".tmp");
+        Files.writeString(temp, "new");
+
+        CliCommandSupport.moveReplace(temp, target, true);
+
+        assertEquals("new", Files.readString(target));
     }
 }

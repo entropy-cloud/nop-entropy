@@ -13,6 +13,7 @@ import picocli.CommandLine.Spec;
 
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 
 import static io.nop.code.service.NopCodeErrors.ERR_CODE_EXPORT_PAYLOAD_TOO_LARGE;
+import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_INVALID_PATH;
 
 /**
  * {@code export} command (design §3.3/§3.4): a thin adapter over {@link ICodeIndexExporter}.
@@ -185,7 +187,12 @@ public class ExportCommand implements Callable<Integer> {
         if (singleJson == null) {
             throw new IllegalStateException("ICodeIndexExporter returned no singleJson for --out");
         }
-        Path target = Path.of(out).toAbsolutePath().normalize();
+        Path target;
+        try {
+            target = Path.of(out).toAbsolutePath().normalize();
+        } catch (InvalidPathException e) {
+            throw new NopException(NopCodeCliErrors.ERR_CLI_INVALID_PATH, e).param("path", out);
+        }
         byte[] bytes = singleJson.getBytes(StandardCharsets.UTF_8);
         CliCommandSupport.writeOutputFile(target, bytes, force);
 

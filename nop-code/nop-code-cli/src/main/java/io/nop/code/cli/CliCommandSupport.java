@@ -9,6 +9,7 @@ import picocli.CommandLine.Model.CommandSpec;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -80,10 +81,12 @@ final class CliCommandSupport {
         try {
             temp = Files.createTempFile(parent, target.getFileName() + ".", ".tmp");
             Files.write(temp, bytes);
-            if (force) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } else {
-                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
+            try {
+                moveReplace(temp, target, force);
+            } catch (NopException e) {
+                // 非 force 竞态下目标已出现：同样回收临时文件
+                deleteTemp(temp, e);
+                throw e;
             }
             temp = null;
         } catch (IOException e) {
@@ -95,6 +98,33 @@ final class CliCommandSupport {
                 }
             }
             throw new NopException(NopCodeCliErrors.ERR_CLI_OUTPUT_NOT_WRITABLE, e).param("path", target);
+        }
+    }
+
+    private static void deleteTemp(Path temp, Exception e) {
+        if (temp == null)
+            return;
+        try {
+            Files.deleteIfExists(temp);
+        } catch (IOException cleanup) {
+            e.addSuppressed(cleanup);
+        }
+    }
+
+    /**
+     * 目标替换：force 走原子替换（REPLACE_EXISTING + ATOMIC_MOVE）；非 force 不带
+     * ATOMIC_MOVE——标准 move 语义下目标已存在即 {@code FileAlreadyExistsException}，
+     * 消除「存在性检查 → move」窗口内既有文件被静默覆盖的 TOCTOU 缺口。
+     */
+    static void moveReplace(Path temp, Path target, boolean force) throws IOException {
+        if (force) {
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return;
+        }
+        try {
+            Files.move(temp, target);
+        } catch (FileAlreadyExistsException e) {
+            throw new NopException(NopCodeCliErrors.ERR_CLI_OUTPUT_EXISTS).param("path", target);
         }
     }
 

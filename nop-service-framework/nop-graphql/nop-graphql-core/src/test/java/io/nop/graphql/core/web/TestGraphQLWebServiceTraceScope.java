@@ -13,10 +13,12 @@ import io.nop.api.core.ioc.BeanContainer;
 import io.nop.api.core.ioc.IBeanContainer;
 import io.nop.api.core.trace.NoopTraceFacade;
 import io.nop.api.core.trace.TraceFacadeProvider;
+import io.nop.api.core.trace.TraceScope;
 import io.nop.auth.api.mfa.IOperationMfaChecker;
 import io.nop.core.context.IServiceContext;
 import io.nop.core.lang.eval.IEvalScope;
 import io.nop.graphql.core.IGraphQLExecutionContext;
+import io.nop.graphql.core.IGraphQLLogger;
 import io.nop.graphql.core.ast.GraphQLOperation;
 import io.nop.graphql.core.engine.IGraphQLEngine;
 import io.nop.graphql.core.engine.ICancelTokenManger;
@@ -36,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * plan 2646 T-1：GraphQL 请求边界 span 的「开启线程 ≠ 关闭线程」缺陷复现。
@@ -70,6 +73,7 @@ public class TestGraphQLWebServiceTraceScope extends GraphQLWebService {
     void resetProviders() {
         TraceFacadeProvider.registerInstance(null);
         BeanContainer.registerInstance(null);
+        StubEngine.PENDING.set(null); // 静态共享 state，防跨测试泄漏
     }
 
     /**
@@ -109,9 +113,181 @@ public class TestGraphQLWebServiceTraceScope extends GraphQLWebService {
         return res;
     }
 
+    /**
+     * F-nop-code-cli-biz-graphql-03（红测试语义）：执行异常路径——exceptionally 已把异常
+     * 恢复为正常返回值，span 的 recordError 必须在 exceptionally 内完成（whenComplete
+     * 收到的 e 为 null），否则执行失败的 span 呈现为成功。
+     */
+    @Test
+    public void testExecutionFailureRecordsErrorOnSpan() throws Exception {
+        RecordingFacade facade = new RecordingFacade();
+        TraceFacadeProvider.registerInstance(facade);
+        io.nop.api.core.json.JSON.registerProvider(io.nop.core.lang.json.JsonTool.instance());
+        BeanContainer.registerInstance(new StubContainer());
+
+        CompletableFuture<GraphQLResponseBean> upstream = new CompletableFuture<>();
+        StubEngine.PENDING.set(upstream);
+        CompletableFuture<Object> future = runGraphQL("{\"query\":\"{ hi }\"}",
+                (GraphQLResponseBean res, IGraphQLExecutionContext ctx) -> res.getData()).toCompletableFuture();
+        java.util.concurrent.ExecutorService worker = Executors.newSingleThreadExecutor();
+        IllegalStateException failure = new IllegalStateException("exec-fail");
+        worker.execute(() -> upstream.completeExceptionally(failure));
+        future.get(10, TimeUnit.SECONDS); // exceptionally 恢复 → future 正常完成
+
+        assertEquals(1, facade.errors.size(), "执行失败必须在 exceptionally 路径标注 span");
+        Throwable recorded = facade.errors.get(0);
+        assertTrue(recorded == failure || recorded.getCause() == failure,
+                "recordError 必须收到执行异常（允许 CompletionException 包装），got: " + recorded);
+        assertTrue(facade.closed, "span 必须 end");
+        worker.shutdown();
+        assertTrue(worker.awaitTermination(10, TimeUnit.SECONDS));
+    }
+
+    /**
+     * F-nop-code-cli-biz-graphql-03：业务错误路径（res.errorCode 非空，不进 exceptionally）
+     * 同样必须 recordError。
+     */
+    @Test
+    public void testBusinessErrorPathRecordsErrorOnSpan() throws Exception {
+        RecordingFacade facade = new RecordingFacade();
+        TraceFacadeProvider.registerInstance(facade);
+        io.nop.api.core.json.JSON.registerProvider(io.nop.core.lang.json.JsonTool.instance());
+        BeanContainer.registerInstance(new StubContainer());
+
+        GraphQLResponseBean errRes = new GraphQLResponseBean();
+        errRes.setData(Collections.singletonMap("hi", "ok"));
+        errRes.setErrorCode("nop.err.test.biz");
+
+        CompletableFuture<GraphQLResponseBean> upstream = new CompletableFuture<>();
+        StubEngine.PENDING.set(upstream);
+        CompletableFuture<Object> future = runGraphQL("{\"query\":\"{ hi }\"}",
+                (GraphQLResponseBean res, IGraphQLExecutionContext ctx) -> res.getData()).toCompletableFuture();
+        java.util.concurrent.ExecutorService worker = Executors.newSingleThreadExecutor();
+        worker.execute(() -> upstream.complete(errRes));
+        assertEquals(errRes.getData(), future.get(10, TimeUnit.SECONDS));
+
+        assertEquals(1, facade.errors.size(), "业务错误（errorCode 非空）必须标注 span");
+        assertTrue(facade.errors.get(0).getMessage().contains("nop.err.test.biz"));
+        assertTrue(facade.closed);
+        worker.shutdown();
+        assertTrue(worker.awaitTermination(10, TimeUnit.SECONDS));
+    }
+
+    /**
+     * F-nop-code-cli-biz-graphql-04（红测试语义）：解析期失败（context 为 null）时
+     * IGraphQLLogger 仍必须被下发（行为回退回归）。
+     */
+    @Test
+    public void testNullContextStillDispatchedToLoggers() {
+        RecordingLogger logger = new RecordingLogger();
+        BeanContainer.registerInstance(new StubContainer() {
+            @Override
+            public <T> Map<String, T> getBeansOfType(Class<T> clazz) {
+                if (clazz == IGraphQLLogger.class)
+                    return Collections.singletonMap("capture", (T) logger);
+                return super.getBeansOfType(clazz);
+            }
+        });
+
+        IllegalStateException failure = new IllegalStateException("parse-fail");
+        super.logGraphQLResult(0L, null, failure, null);
+
+        assertTrue(logger.graphqlCalled, "null context 不得吞掉审计日志下发");
+        assertEquals(failure, logger.lastException);
+        assertNull(logger.lastContext);
+    }
+
     // ==================== stubs ====================
 
-    static final class StubContainer implements IBeanContainer {
+    /** 记录 recordError/close 调用的门面（span 标注路径断言用）。 */
+    static final class RecordingFacade implements io.nop.api.core.trace.TraceFacade {
+        final java.util.List<Throwable> errors = new java.util.ArrayList<>();
+        volatile boolean closed;
+
+        @Override
+        public TraceScope startSpan(String name, Map<String, Object> attributes) {
+            return new TraceScope() {
+                @Override
+                public io.nop.api.core.trace.ITraceSpan getSpan() {
+                    return new io.nop.api.core.trace.ITraceSpan() {
+                        @Override
+                        public String getName() {
+                            return name;
+                        }
+
+                        @Override
+                        public String getTraceId() {
+                            return null;
+                        }
+
+                        @Override
+                        public String getSpanId() {
+                            return null;
+                        }
+
+                        @Override
+                        public Map<String, Object> getAttributes() {
+                            return attributes == null ? Map.of() : attributes;
+                        }
+
+                        @Override
+                        public io.nop.api.core.trace.ITraceSpan setAttribute(String name, Object value) {
+                            return this;
+                        }
+
+                        @Override
+                        public void recordError(Throwable error) {
+                            errors.add(error);
+                        }
+
+                        @Override
+                        public void end() {
+                        }
+                    };
+                }
+
+                @Override
+                public String getTraceId() {
+                    return null;
+                }
+
+                @Override
+                public void close() {
+                    closed = true;
+                }
+            };
+        }
+
+        @Override
+        public String currentTraceId() {
+            return null;
+        }
+    }
+
+    static final class RecordingLogger implements IGraphQLLogger {
+        boolean graphqlCalled;
+        boolean rpcCalled;
+        IGraphQLExecutionContext lastContext;
+        Throwable lastException;
+
+        @Override
+        public void onRpcExecute(IGraphQLExecutionContext context, long beginTime, ApiResponse<?> result,
+                                 Throwable exception) {
+            rpcCalled = true;
+            lastContext = context;
+            lastException = exception;
+        }
+
+        @Override
+        public void onGraphQLExecute(IGraphQLExecutionContext context, long beginTime, GraphQLResponseBean result,
+                                     Throwable exception) {
+            graphqlCalled = true;
+            lastContext = context;
+            lastException = exception;
+        }
+    }
+
+    static class StubContainer implements IBeanContainer {
         @Override
         public String getId() {
             return "stub";

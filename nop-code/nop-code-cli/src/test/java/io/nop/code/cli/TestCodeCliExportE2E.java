@@ -81,7 +81,7 @@ public class TestCodeCliExportE2E extends JunitAutoTestCase {
         assertTrue(root.get("calls") instanceof List, "calls must be a list");
 
         Map<String, Object> first = symbols.get(0);
-        for (String required : List.of("id", "kind", "name", "filePath")) {
+        for (String required : List.of("id", "symbolId", "indexId", "symbolKey", "keyVersion", "kind", "name", "filePath")) {
             assertTrue(first.containsKey(required), "symbol row must contain " + required);
         }
         for (String banned : List.of("modifiers", "rawReturnType", "rawFieldType", "extData")) {
