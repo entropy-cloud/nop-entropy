@@ -77,7 +77,17 @@ public final class JsonIn {
                 return null;
             return values.size() == 1 ? values.get(0) : values;
         } catch (Exception e) {
-            System.err.println("JsonIn.silentParseSequence failed: " + e);
+            // 非契约失败是预期路径：非 --json 的 CLI 输出（人类可读文本）到达
+            // jobSnapshot 时必然解析失败并按 raw string 返回。不区分时每个此类
+            // job 都会在服务日志打一大段 readerState 异常——只在输入看起来像
+            // JSON 却解析失败时记录简短原因。
+            String trimmed = text == null ? "" : text.trim();
+            if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+                String reason = e.toString();
+                if (reason.length() > 200)
+                    reason = reason.substring(0, 200);
+                System.err.println("JsonIn.silentParseSequence failed: " + reason);
+            }
             return null;
         }
     }
