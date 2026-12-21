@@ -1,0 +1,270 @@
+/**
+ * Workbench shell: connection bar, GraphQL/REST workbench tabs, docs & history
+ * sidebars. Bootstraps the state core and wires the panels together.
+ */
+
+import {h, clear} from './components.js';
+import {createDocsPanel} from './docs.js';
+import {createGraphQLWorkbench} from './graphql-workbench.js';
+import {ConnectionStore, HistoryStore} from '../core/connections.js';
+import {EnvStore} from '../core/env.js';
+import {parseSdl} from '../core/sdl.js';
+
+const NAMESPACE = 'nop-api-workbench';
+
+const connections = new ConnectionStore(NAMESPACE);
+const history = new HistoryStore(NAMESPACE);
+const envs = new EnvStore(NAMESPACE);
+
+let schema = parseSdl(null);
+let sdlSource = null;
+
+async function loadSchema(connection) {
+    if (!connection) {
+        schema = parseSdl(null);
+        return;
+    }
+    if (sdlSource && connection.remote === false)
+        return;
+    const base = (connection.url || '').replace(/\/+$/, '');
+    const url = connection.remote
+            ? '/r/ApiWorkbench__proxy'
+            : base + '/r/ApiWorkbench__schema';
+    try {
+        let text;
+        if (connection.remote) {
+            const response = await fetch('/r/ApiWorkbench__proxy', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    target: base + '/r/ApiWorkbench__schema',
+                    method: 'GET',
+                    headers: connection.token ? {'x-access-token': [connection.token]} : {}
+                })
+            });
+            const envelope = await response.json();
+            text = envelope.body ? JSON.parse(envelope.body).sdl : null;
+        } else {
+            const headers = {'Accept': 'application/json'};
+            if (connection.token)
+                headers['x-access-token'] = connection.token;
+            const response = await fetch(url, {headers});
+            const payload = await response.json();
+            text = payload && payload.sdl;
+        }
+        schema = parseSdl(text || null);
+        sdlSource = text || null;
+    } catch (e) {
+        // introspection is optional: the workbench degrades to manual mode (R-2a)
+        schema = parseSdl(null);
+        sdlSource = null;
+    }
+}
+
+function currentConnection() {
+    return connections.current();
+}
+
+function currentEnv() {
+    return envs;
+}
+
+function renderConnectionBar(host) {
+    clear(host);
+    const select = h('select', {class: 'aw-select'},
+            connections.list().map(c => h('option', {
+                value: c.id,
+                selected: c.id === connections.state.currentId
+            }, `${c.name}${c.remote ? ' ↗' : ''} · ${c.url}`))
+    );
+    select.addEventListener('change', async () => {
+        connections.select(select.value);
+        await loadSchema(currentConnection());
+        rerender();
+    });
+
+    host.append(
+            h('span', {class: 'aw-brand'}, 'API Workbench'),
+            select,
+            h('button', {
+                class: 'aw-btn',
+                onclick: () => {
+                    const name = prompt('Connection name:');
+                    if (!name)
+                        return;
+                    const url = prompt('Base URL (e.g. http://127.0.0.1:8080):');
+                    if (!url)
+                        return;
+                    const remote = !url.includes('127.0.0.1') && !url.includes('localhost');
+                    const token = prompt('Access token (stored in browser only):') || '';
+                    connections.add({name, url, token, remote, workbenchToken: ''});
+                }
+            }, '+ Connection'),
+            h('button', {
+                class: 'aw-btn',
+                onclick: async () => {
+                    const connection = currentConnection();
+                    if (!connection)
+                        return;
+                    const username = prompt('Username:');
+                    if (!username)
+                        return;
+                    const password = prompt('Password:');
+                    if (!password)
+                        return;
+                    await remoteLogin(connection, username, password);
+                }
+            }, '⎋ Login'),
+            h('button', {
+                class: 'aw-btn',
+                onclick: async () => {
+                    const connection = currentConnection();
+                    if (!connection || !connection.remote)
+                        return;
+                    const hostName = prompt('Host to trust:', new URL(connection.url).host);
+                    if (!hostName)
+                        return;
+                    try {
+                        await callWorkbench('trustHost', {host: hostName});
+                        alert('Trusted: ' + hostName + ' (memory-only until restart)');
+                    } catch (e) {
+                        alert('Trust failed: ' + e.message);
+                    }
+                }
+            }, '✋ Trust host')
+    );
+}
+
+async function callWorkbench(operation, args) {
+    const connection = currentConnection();
+    const headers = {'Content-Type': 'application/json'};
+    if (connection && connection.workbenchToken)
+        headers['x-access-token'] = connection.workbenchToken;
+    const response = await fetch(`/r/ApiWorkbench__${operation}`, {
+        method: operation === 'trustedHosts' ? 'GET' : 'POST',
+        headers,
+        body: operation === 'trustedHosts' ? undefined : JSON.stringify(args)
+    });
+    if (!response.ok)
+        throw new Error('HTTP ' + response.status);
+    return response.json();
+}
+
+async function remoteLogin(connection, username, password) {
+    const target = (connection.url || '').replace(/\/+$/, '');
+    const headers = {'Content-Type': 'application/json'};
+    if (connection.workbenchToken)
+        headers['x-access-token'] = connection.workbenchToken;
+    const response = await fetch('/r/ApiWorkbench__remoteLogin', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({target, username, password})
+    });
+    const payload = await response.json();
+    try {
+        const body = typeof payload.body === 'string' ? JSON.parse(payload.body) : payload.body;
+        const token = body && body.data && (body.data.access_token || body.data.accessToken);
+        if (token) {
+            connections.update(connection.id, {token});
+            alert('Login ok; token saved in browser storage.');
+        } else {
+            alert('Login response: ' + JSON.stringify(body).slice(0, 300));
+        }
+    } catch (e) {
+        alert('Login response (raw): ' + String(payload.body).slice(0, 300));
+    }
+}
+
+function renderHistory(host) {
+    clear(host);
+    const connection = currentConnection();
+    if (!connection) {
+        host.append(h('div', {class: 'aw-meta'}, 'No connection selected.'));
+        return;
+    }
+    const entries = history.forConnection(connection.id).slice(0, 30);
+    if (entries.length === 0) {
+        host.append(h('div', {class: 'aw-meta'}, 'No history yet.'));
+        return;
+    }
+    host.append(h('div', {class: 'aw-history'},
+            ...entries.map(entry => h('div', {
+                class: 'aw-history__item',
+                onclick: () => replayHistory(entry)
+            }, h('div', {class: 'aw-history__label'}, entry.label || '(untitled)'),
+                    h('div', {class: 'aw-history__meta'}, `${entry.kind} · HTTP ${entry.status ?? '—'} · ${entry.elapsed ?? '?'}ms`)))
+    ));
+}
+
+function replayHistory(entry) {
+    if (entry.kind !== 'graphql')
+        return;
+    const queryEditor = document.querySelector('.aw-gql .aw-editor');
+    if (queryEditor) {
+        queryEditor.value = entry.query || '';
+        const variablesEditors = document.querySelectorAll('.aw-editor--small');
+        if (variablesEditors[0])
+            variablesEditors[0].value = entry.variables || '';
+    }
+}
+
+async function main() {
+    const appRoot = document.getElementById('aw-root');
+    if (!appRoot)
+        return;
+
+    const connectionBar = h('div', {class: 'aw-connection-bar'});
+    const workbenchHost = h('div', {class: 'aw-workbench-host'});
+    const docsHost = h('div', {class: 'aw-side aw-side--left'});
+    const historyHost = h('div', {class: 'aw-side aw-side--right'});
+
+    const docsPanel = createDocsPanel(() => schema);
+    docsHost.append(h('div', {class: 'aw-side__title'}, 'Schema Docs'), docsPanel);
+    historyHost.append(h('div', {class: 'aw-side__title'}, 'History'), historyHost);
+
+    const workbenches = {
+        graphql: createGraphQLWorkbench({
+            getConnection: currentConnection,
+            getEnv: currentEnv,
+            schemaProvider: () => schema,
+            history
+        })
+    };
+
+    function rerender() {
+        renderConnectionBar(connectionBar);
+        clear(workbenchHost);
+        workbenchHost.append(workbenches.graphql);
+        renderHistory(historyHost);
+    }
+
+    const tabs = h('div', {class: 'aw-tabs'},
+            h('button', {class: 'aw-tab aw-tab--active', onclick: e => {
+                e.target.classList.add('aw-tab--active');
+            }}, 'GraphQL'),
+            h('button', {class: 'aw-tab', onclick: e => {
+                e.target.classList.add('aw-tab--active');
+                // REST workbench lands with I6; placeholder pane keeps the IA
+                clear(workbenchHost);
+                workbenchHost.append(h('div', {class: 'aw-meta aw-pad'}, 'REST workbench: coming next (I6).'));
+            }}, 'REST')
+    );
+
+    appRoot.append(
+            h('header', {class: 'aw-header'}, connectionBar, tabs),
+            h('main', {class: 'aw-layout'},
+                    docsHost,
+                    workbenchHost,
+                    historyHost
+            )
+    );
+
+    await loadSchema(currentConnection());
+    rerender();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', main);
+} else {
+    main();
+}

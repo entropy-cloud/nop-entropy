@@ -1,0 +1,135 @@
+/* Layout & components. Text-only rendering upstream; this file only styles. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  font-family: var(--aw-font);
+  color: var(--aw-text);
+  background: var(--aw-bg);
+}
+
+.aw-root { display: flex; flex-direction: column; height: 100vh; }
+
+/* header */
+.aw-header {
+  display: flex; align-items: center; gap: var(--aw-space);
+  padding: calc(var(--aw-space) * 0.75) var(--aw-space);
+  background: var(--aw-bg-elevated);
+  border-bottom: 1px solid var(--aw-border);
+  flex-wrap: wrap;
+}
+.aw-brand { font-weight: 700; letter-spacing: 0.2px; }
+.aw-tabs { display: flex; gap: 4px; margin-left: auto; }
+.aw-tab {
+  border: 1px solid transparent; background: transparent; color: var(--aw-text-dim);
+  padding: 4px 12px; border-radius: var(--aw-radius); cursor: pointer; font-size: 13px;
+}
+.aw-tab--active { color: var(--aw-text); background: var(--aw-bg-inset); border-color: var(--aw-border); }
+
+/* connection bar */
+.aw-connection-bar { display: flex; align-items: center; gap: var(--aw-space); flex: 1; }
+.aw-select {
+  flex: 1; max-width: 420px; padding: 5px 8px; font-size: 13px;
+  background: var(--aw-bg-inset); color: var(--aw-text);
+  border: 1px solid var(--aw-border); border-radius: var(--aw-radius);
+}
+.aw-btn {
+  border: 1px solid var(--aw-border); background: var(--aw-bg-inset); color: var(--aw-text);
+  border-radius: var(--aw-radius); padding: 4px 10px; font-size: 12.5px; cursor: pointer;
+}
+.aw-btn:hover { border-color: var(--aw-accent); }
+.aw-btn--primary { background: var(--aw-accent); color: var(--aw-accent-text); border-color: var(--aw-accent); }
+
+/* layout */
+.aw-layout {
+  display: grid; grid-template-columns: 280px 1fr 260px; gap: 1px;
+  background: var(--aw-border); flex: 1; min-height: 0;
+}
+.aw-side {
+  background: var(--aw-bg-elevated); overflow: auto; padding: var(--aw-space);
+  display: flex; flex-direction: column; gap: var(--aw-space);
+}
+.aw-side__title { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--aw-text-dim); }
+
+/* workbench */
+.aw-workbench-host { background: var(--aw-bg); overflow: auto; min-width: 0; }
+.aw-gql { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(280px, 1fr); gap: 1px; height: 100%; }
+.aw-gql__editors, .aw-gql__result { display: flex; flex-direction: column; gap: 1px; background: var(--aw-border); }
+.aw-pane { background: var(--aw-bg-elevated); display: flex; flex-direction: column; min-height: 160px; flex: 1; }
+.aw-pane__head {
+  display: flex; align-items: center; gap: var(--aw-space);
+  padding: 6px var(--aw-space); border-bottom: 1px solid var(--aw-border);
+}
+.aw-pane__title { font-size: 12px; color: var(--aw-text-dim); text-transform: uppercase; letter-spacing: 1px; }
+.aw-status { font-size: 12px; color: var(--aw-text-dim); margin-left: auto; }
+
+.aw-editor {
+  flex: 1; min-height: 120px; resize: none; border: 0; outline: none;
+  font-family: var(--aw-mono); font-size: 13px; line-height: 1.5;
+  padding: var(--aw-space); color: var(--aw-text); background: var(--aw-bg-elevated);
+}
+.aw-editor--small { min-height: 90px; }
+
+.aw-completions {
+  position: absolute; z-index: 10; background: var(--aw-bg-elevated);
+  border: 1px solid var(--aw-border); border-radius: var(--aw-radius);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15); max-height: 220px; overflow: auto;
+}
+.aw-completions__item {
+  display: flex; justify-content: space-between; gap: 16px;
+  padding: 5px 10px; font-family: var(--aw-mono); font-size: 12.5px; cursor: pointer;
+}
+.aw-completions__item:hover { background: var(--aw-bg-inset); }
+.aw-completions__detail { color: var(--aw-text-dim); }
+
+/* result */
+.aw-result { flex: 1; overflow: auto; padding: var(--aw-space); background: var(--aw-bg-elevated); }
+.aw-pre {
+  font-family: var(--aw-mono); font-size: 12.5px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word; margin: 0;
+}
+.aw-error {
+  background: color-mix(in srgb, var(--aw-danger) 12%, var(--aw-bg-elevated));
+  border: 1px solid var(--aw-danger); border-radius: var(--aw-radius);
+  color: var(--aw-danger); padding: var(--aw-space); font-family: var(--aw-mono); font-size: 12.5px;
+  margin-bottom: var(--aw-space); white-space: pre-wrap;
+}
+
+/* docs tree */
+.aw-tree { list-style: none; margin: 0; padding-left: 0; font-size: 12.5px; }
+.aw-tree .aw-tree { padding-left: 14px; }
+.aw-tree__item { display: flex; align-items: baseline; gap: 4px; padding: 1px 0; }
+.aw-tree__toggle { color: var(--aw-text-dim); width: 12px; cursor: pointer; user-select: none; }
+.aw-tree__toggle--leaf { visibility: hidden; }
+.aw-tree__label { cursor: pointer; font-family: var(--aw-mono); }
+.aw-tree__label:hover { color: var(--aw-accent); }
+.aw-docs__search { display: block; width: 100%; }
+.aw-input {
+  width: 100%; padding: 5px 8px; font-size: 12.5px;
+  background: var(--aw-bg-inset); color: var(--aw-text);
+  border: 1px solid var(--aw-border); border-radius: var(--aw-radius);
+}
+.aw-docs__detail { border-top: 1px solid var(--aw-border); padding-top: var(--aw-space); }
+.aw-docs__title { font-family: var(--aw-mono); font-weight: 700; margin-bottom: 4px; }
+.aw-docs__subtitle { font-size: 11px; text-transform: uppercase; color: var(--aw-text-dim); margin: 8px 0 2px; }
+.aw-docs__desc { color: var(--aw-text-dim); font-size: 12px; margin: 4px 0; }
+.aw-docs__meta { color: var(--aw-text-dim); font-size: 12px; }
+.aw-docs__arg { margin: 2px 0; font-size: 12.5px; }
+.aw-code-inline { font-family: var(--aw-mono); background: var(--aw-bg-inset); padding: 0 4px; border-radius: 4px; }
+
+/* history */
+.aw-history { display: flex; flex-direction: column; gap: 4px; }
+.aw-history__item {
+  border: 1px solid var(--aw-border); border-radius: var(--aw-radius);
+  padding: 6px 8px; cursor: pointer; background: var(--aw-bg-inset);
+}
+.aw-history__item:hover { border-color: var(--aw-accent); }
+.aw-history__label {
+  font-family: var(--aw-mono); font-size: 12px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.aw-history__meta { font-size: 11px; color: var(--aw-text-dim); margin-top: 2px; }
+.aw-meta { color: var(--aw-text-dim); font-size: 12px; }
+.aw-pad { padding: var(--aw-space); }
