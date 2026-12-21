@@ -30,6 +30,7 @@ class TestIbTimeouts {
     void clearProps() {
         for (String p : ALL_PROPS)
             System.clearProperty(p);
+        System.clearProperty("nop.ib.maxForkTimeoutSeconds");
     }
 
     @Test
@@ -104,9 +105,9 @@ class TestIbTimeouts {
     }
 
     @Test
-    void toMapExposesAllSevenTimeouts() {
+    void toMapExposesAllTimeouts() {
         Map<String, Object> m = IbTimeouts.toMap();
-        assertEquals(7, m.size());
+        assertEquals(8, m.size());
         assertEquals(IbTimeouts.jobStallTimeoutMillis(), m.get("jobStallTimeoutMillis"));
         assertEquals(IbTimeouts.mavenDelegationTimeout().toMillis(),
                 m.get("mavenDelegationTimeoutMillis"));
@@ -128,7 +129,31 @@ class TestIbTimeouts {
                 new io.nop.ib.service.ServiceCore(2, (args, engine, root, out, err, budget) -> 0);
         Object timeouts = core.health().get("timeouts");
         assertNotNull(timeouts, "health must publish the timeouts object (plan 2609 W2)");
-        assertEquals(7, ((Map<?, ?>) timeouts).size());
+        assertEquals(8, ((Map<?, ?>) timeouts).size());
         assertTrue(((Map<?, ?>) timeouts).containsKey("forkTimeoutMillis"));
+    }
+
+    @Test
+    void forkTimeoutIsClampedByMaxForkTimeoutCeiling() {
+        // 单测试执行硬上限（缺省 30min）：项目把 forkTimeoutSeconds 提到上限之上
+        // 也被钳回——永不无界
+        System.setProperty("nop.ib.forkTimeoutSeconds", "100000");
+        assertEquals(Duration.ofSeconds(IbTimeouts.maxForkTimeoutSeconds()),
+                IbTimeouts.forkTimeout(), "oversized fork timeout must clamp to the ceiling");
+        assertEquals(1800L, IbTimeouts.maxForkTimeoutSeconds(), "default ceiling is 30min");
+
+        System.setProperty("nop.ib.maxForkTimeoutSeconds", "600");
+        assertEquals(Duration.ofSeconds(600), IbTimeouts.forkTimeout(),
+                "ceiling itself is configurable");
+        System.clearProperty("nop.ib.forkTimeoutSeconds");
+        assertEquals(Duration.ofSeconds(300), IbTimeouts.forkTimeout(),
+                "a modest fork timeout passes unchanged");
+    }
+
+    @Test
+    void healthExposesMaxForkTimeout() {
+        Map<String, Object> m = IbTimeouts.toMap();
+        assertNotNull(m.get("maxForkTimeoutMillis"));
+        assertEquals(IbTimeouts.maxForkTimeoutSeconds() * 1000L, m.get("maxForkTimeoutMillis"));
     }
 }

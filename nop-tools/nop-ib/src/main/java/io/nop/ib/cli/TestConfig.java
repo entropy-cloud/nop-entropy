@@ -104,9 +104,18 @@ final class TestConfig {
                         }
                         Object ft = tm.get("forkTimeoutSeconds");
                         if (ft != null) {
-                            if (ft instanceof Number n)
-                                forkTimeoutMs = Math.max(1L, n.longValue()) * 1000L;
-                            else
+                            if (ft instanceof Number n) {
+                                long requestedSec = Math.max(1L, n.longValue());
+                                long clampedSec = Math.min(requestedSec,
+                                        io.nop.ib.runtime.IbTimeouts.maxForkTimeoutSeconds());
+                                if (clampedSec < requestedSec)
+                                    warn(warnings, err, CONFIG_FILE
+                                            + ": test.forkTimeoutSeconds=" + requestedSec
+                                            + " clamped to nop.ib.maxForkTimeoutSeconds="
+                                            + clampedSec
+                                            + " (a single test class never runs unbounded)");
+                                forkTimeoutMs = clampedSec * 1000L;
+                            } else
                                 warn(warnings, err, CONFIG_FILE + ": test.forkTimeoutSeconds must be a number");
                         }
                         Object wm = tm.get("workerMaxClasses");

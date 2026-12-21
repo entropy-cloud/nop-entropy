@@ -113,6 +113,8 @@ public final class JUnitWorkerPool {
         long totalResetMs = 0;
         int resetSamples = 0;
         boolean[] degrade = new boolean[]{false};
+        java.util.concurrent.atomic.AtomicBoolean anyTimeout =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
 
         Map<String, Map<String, Object>> results = new LinkedHashMap<>();
         java.util.concurrent.ExecutorService pool =
@@ -209,25 +211,40 @@ public final class JUnitWorkerPool {
                     } catch (Throwable t) {
                         if (w != null)
                             w.kill();
-                        if (attempt == 1) {
-                            warnings.add("class " + cls + " failed twice (worker path): " + t);
+                        boolean retryable = !(t instanceof WorkerAbortException)
+                                || ((WorkerAbortException) t).retryable;
+                        if (attempt == 1 || !retryable) {
+                            boolean timeout = t instanceof WorkerTimeoutException;
+                            if (timeout)
+                                anyTimeout.set(true);
+                            warnings.add("class " + cls
+                                    + (timeout ? " timed out (watchdog, not retried)"
+                                    : retryable ? " failed twice (worker path)"
+                                    : " aborted (not retried)")
+                                    + ": " + t);
                             // DF-15 (AR-13): isolate single-class worker failures instead of
                             // aborting the entire module's remaining classes via firstError.
                             Map<String, Object> failSummary = new LinkedHashMap<>();
                             failSummary.put("tests", 0);
                             failSummary.put("failures", 1);
                             failSummary.put("skipped", 0);
+                            if (timeout)
+                                failSummary.put("timedOut", true);
                             Map<String, String> detail = new LinkedHashMap<>();
                             detail.put("class", cls);
-                            detail.put("method", "worker-execution");
+                            detail.put("method", timeout ? "worker-timeout" : "worker-execution");
                             detail.put("type", t.getClass().getName());
                             detail.put("message", String.valueOf(t));
+                            if (timeout)
+                                detail.put("timedOut", "true");
                             failSummary.put("failed", List.of(detail));
                             synchronized (lock) {
                                 results.put(cls, failSummary);
                             }
                             if (failFast)
                                 stopEarly.set(true);
+                            if (!retryable)
+                                return;
                         }
                     }
                 }
@@ -331,6 +348,8 @@ public final class JUnitWorkerPool {
         if (!pollution.isEmpty())
             warnings.add("pollution guard triggered for: " + String.join(",", pollution));
 
+        if (anyTimeout.get())
+            summary.put("timedOut", true);
         summary.put("tests", tests);
         summary.put("failures", failures);
         summary.put("skipped", skipped);
@@ -367,6 +386,26 @@ public final class JUnitWorkerPool {
         return new JUnitForkExecutor.ForkResult(exit, summary, warnings);
     }
 
+    /**
+     * Worker death with a retry verdict: {@code retryable=false} covers the
+     * deterministic causes (watchdog timeout, protocol overflow/nonce failure)
+     * where a second 300s attempt cannot succeed.
+     */
+    static class WorkerAbortException extends IOException {
+        final boolean retryable;
+
+        WorkerAbortException(String message, boolean retryable) {
+            super(message);
+            this.retryable = retryable;
+        }
+    }
+
+    static final class WorkerTimeoutException extends WorkerAbortException {
+        WorkerTimeoutException(String message) {
+            super(message, false);
+        }
+    }
+
     private final class Worker {
         final Process process;
         final java.io.BufferedWriter stdin;
@@ -383,7 +422,19 @@ public final class JUnitWorkerPool {
         /** last bytes of worker stderr: a crashed worker must explain itself */
         private final java.util.concurrent.atomic.AtomicReference<String> stderrTail =
                 new java.util.concurrent.atomic.AtomicReference<>("");
+        /**
+         * Per-worker protocol nonce: test code shares this JVM's stdout, so a
+         * prefix alone is forgeable by accident (leftover partial line) or by
+         * a test writing the prefix. The nonce is echoed by the runner and
+         * checked by the parent; a worker spawned by an OLD parent simply never
+         * receives one (legacy mode on the runner side).
+         */
+        final String nonce = java.util.UUID.randomUUID().toString().replace("-", "");
         volatile boolean dead;
+        /** set by the watchdog task before kill(), so the parent can classify */
+        volatile boolean watchdogFired;
+        /** the stdout-pump failure (bounded-line overflow, IO): classifies death */
+        volatile Throwable pumpFailure;
         int classesRun;
 
         String stderrTail() {
@@ -419,14 +470,21 @@ public final class JUnitWorkerPool {
                 // 64KB pipe fills and the worker blocks forever on System.out.write
                 Thread pump = new Thread(() -> {
                     try {
+                        // bounded: one unterminated multi-MB line must not OOM
+                        // the service; a protocol line over the cap is fatal
+                        io.nop.ib.util.BoundedLines lines =
+                                io.nop.ib.util.BoundedLines.strict(stdout, 16 * 1024 * 1024);
                         String line;
-                        while ((line = stdout.readLine()) != null) {
+                        while ((line = lines.readLine()) != null) {
                             if (line.startsWith(IbJUnitRunner.PROTOCOL_PREFIX))
                                 protocol.offer(line.substring(
                                         IbJUnitRunner.PROTOCOL_PREFIX.length()).trim());
                         }
                         dead = true;
-                    } catch (IOException e) {
+                    } catch (Throwable t) {
+                        // an Error here used to kill the pump silently and every
+                        // later class in this worker stalled a full watchdog
+                        pumpFailure = t;
                         dead = true;
                     }
                 }, "nop-ib-worker-out");
@@ -434,8 +492,10 @@ public final class JUnitWorkerPool {
                 pump.start();
                 Thread t = new Thread(() -> {
                     try (var r = process.errorReader(StandardCharsets.UTF_8)) {
+                        io.nop.ib.util.BoundedLines lines =
+                                io.nop.ib.util.BoundedLines.truncating(r, 64 * 1024);
                         String line;
-                        while ((line = r.readLine()) != null)
+                        while ((line = lines.readLine()) != null)
                             appendStderr(line);
                     } catch (IOException ignored) {
                         // teardown
@@ -476,13 +536,32 @@ public final class JUnitWorkerPool {
         }
 
         Map<String, Object> runClass(String cls) throws Exception {
-            stdin.write("{\"cmd\":\"run\",\"class\":" + JsonOut.write(cls) + "}");
+            stdin.write("{\"cmd\":\"run\",\"class\":" + JsonOut.write(cls)
+                    + ",\"nonce\":" + JsonOut.write(nonce) + "}");
             stdin.newLine();
             stdin.flush();
             // watchdog: a hung class gets its worker killed -> protocol EOF ->
             // differential rerun path; it can never block the module
+            watchdogFired = false;
             java.util.concurrent.ScheduledFuture<?> watchdog = WATCHDOG.schedule(() -> {
-                        System.err.println("nop-ib worker watchdog: killing hung class " + cls);
+                        watchdogFired = true;
+                        System.err.println("nop-ib worker watchdog: killing hung class "
+                                + cls + " after " + forkTimeoutMs + "ms");
+                        // 诊断先于击杀：死锁与无限循环在栈上可区分（BLOCKED 锁环 vs
+                        // RUNNING 同帧），无 dump 的 300s 静默无法定位责任帧
+                        try {
+                            String dump = io.nop.ib.util.ThreadDumps.capture(
+                                    process.pid(), 15_000L);
+                            if (dump != null) {
+                                System.err.println("[nop-ib] thread dump of hung worker (pid "
+                                        + process.pid() + ", class " + cls + "):\n" + dump);
+                            } else {
+                                System.err.println("[nop-ib] thread dump unavailable for hung worker (pid "
+                                        + process.pid() + ", class " + cls + ")");
+                            }
+                        } catch (Throwable tdError) {
+                            System.err.println("[nop-ib] thread dump capture failed: " + tdError);
+                        }
                         kill();
                     }, forkTimeoutMs, TimeUnit.MILLISECONDS);
             try {
@@ -495,27 +574,46 @@ public final class JUnitWorkerPool {
                         break;
                     long leftMs = Math.max(1L, TimeUnit.NANOSECONDS.toMillis(leftNanos));
                     line = protocol.poll(Math.min(500L, leftMs), TimeUnit.MILLISECONDS);
-                    if (line == null && dead) {
-                        throw new IOException("worker died while running " + cls
-                                + " stderr tail:\n" + stderrTail());
-                    }
+                    if (line == null && dead)
+                        throw deathReason(cls);
                 }
                 if (line == null) {
                     dead = true;
-                    throw new IOException("worker timeout/EOF (crashed) on " + cls
-                            + " stderr tail:\n" + stderrTail());
+                    throw deathReason(cls);
                 }
                 Map<String, Object> parsed = JsonIn.asMapOrEmpty(JsonIn.silentParse(line));
                 Object respClass = parsed.get("class");
                 if (respClass != null && !cls.equals(String.valueOf(respClass))) {
                     dead = true;
-                    throw new IOException("worker protocol desync: expected class " + cls
-                            + " but got " + respClass);
+                    throw new WorkerAbortException("worker protocol desync: expected class "
+                            + cls + " but got " + respClass, false);
+                }
+                Object respNonce = parsed.remove("nonce");
+                if (respNonce == null || !nonce.equals(String.valueOf(respNonce))) {
+                    dead = true;
+                    throw new WorkerAbortException("worker protocol nonce mismatch on "
+                            + cls, false);
                 }
                 return parsed;
             } finally {
                 watchdog.cancel(false);
             }
+        }
+
+        /**
+         * Classifies worker death: watchdog timeout and protocol overflow are
+         * deterministic and must not be retried; plain EOF/IO is transient.
+         */
+        private WorkerAbortException deathReason(String cls) {
+            if (watchdogFired)
+                return new WorkerTimeoutException("worker watchdog timeout after "
+                        + forkTimeoutMs + "ms on " + cls);
+            Throwable pf = pumpFailure;
+            if (pf instanceof io.nop.ib.util.BoundedLines.LineTooLongException)
+                return new WorkerAbortException("worker stdout line exceeded cap on "
+                        + cls + ": " + pf.getMessage(), false);
+            return new WorkerAbortException("worker died while running " + cls
+                    + " stderr tail:\n" + stderrTail(), true);
         }
 
         void kill() {
@@ -535,6 +633,22 @@ public final class JUnitWorkerPool {
             }
             if (process == null)
                 return;
+            // test-spawned children must not outlive the worker (they hold
+            // ports/locks and poison the next attempt): snapshot and kill them
+            // before the retry path can spawn a replacement
+            java.util.List<ProcessHandle> descendants = new ArrayList<>();
+            try {
+                process.descendants().forEach(descendants::add);
+            } catch (Exception ignored) {
+                // already dead
+            }
+            for (ProcessHandle h : descendants) {
+                try {
+                    h.destroyForcibly();
+                } catch (Exception ignored) {
+                    // best-effort
+                }
+            }
             // async teardown: closing stdin makes the worker loop exit. Give it a
             // short grace period to flush the already-produced result line before
             // force-killing — an immediate destroyForcibly raced the protocol pump
@@ -548,6 +662,14 @@ public final class JUnitWorkerPool {
                 } catch (InterruptedException e) {
                     process.destroyForcibly();
                     Thread.currentThread().interrupt();
+                }
+                for (ProcessHandle h : descendants) {
+                    try {
+                        if (h.isAlive())
+                            h.destroyForcibly();
+                    } catch (Exception ignored) {
+                        // best-effort
+                    }
                 }
             }, "nop-ib-worker-reaper");
             reaper.setDaemon(true);

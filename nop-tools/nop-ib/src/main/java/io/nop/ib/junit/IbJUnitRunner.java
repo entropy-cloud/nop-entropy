@@ -98,6 +98,10 @@ public class IbJUnitRunner {
             System.err.println("usage: IbJUnitRunner <resultJsonPath> <testClass...>");
             System.exit(3);
         }
+        // the fork's stdin is the surefire-style control channel owned by the
+        // parent: test code must see EOF, never the channel (a test blocked in
+        // System.in.read used to hang the whole fork until the batch watchdog)
+        System.setIn(java.io.InputStream.nullInputStream());
         Path resultFile = Path.of(args[0]);
         List<String> classes = new ArrayList<>();
         for (int i = 1; i < args.length; i++)
@@ -251,36 +255,97 @@ public class IbJUnitRunner {
      * snapshot switches forced off) then the configured resetters via reflection
      * (contract: optional static resetBefore/resetAfter(String testClass)).
      */
+    /**
+     * Worker-side deadlock self-check (2026-12-21): JMX findDeadlockedThreads
+     * names a real lock cycle EARLY — long before the parent watchdog kills the
+     * fork at forkTimeout, and with the guilty frames attached. Reported once
+     * per deadlock signature to the real stderr (the parent's err tee), never
+     * to test-swapped streams.
+     */
+    private static void startDeadlockWatchdog(java.io.PrintStream realErr) {
+        Thread t = new Thread(() -> {
+            java.lang.management.ThreadMXBean mx =
+                    java.lang.management.ManagementFactory.getThreadMXBean();
+            long lastSignature = 0L;
+            while (true) {
+                try {
+                    long[] ids = mx.findDeadlockedThreads();
+                    if (ids != null && ids.length > 0) {
+                        long signature = 0L;
+                        for (long id : ids)
+                            signature = signature * 31L + id;
+                        if (signature != lastSignature) {
+                            lastSignature = signature;
+                            java.lang.management.ThreadInfo[] infos =
+                                    mx.getThreadInfo(ids, true, true);
+                            StringBuilder sb = new StringBuilder(
+                                    "[nop-ib] DEADLOCK detected in test worker ("
+                                            + ids.length + " threads):\n");
+                            for (java.lang.management.ThreadInfo info : infos) {
+                                sb.append(info.toString()).append('\n');
+                            }
+                            realErr.println(sb);
+                            realErr.flush();
+                        }
+                    } else {
+                        lastSignature = 0L;
+                    }
+                } catch (Throwable ignored) {
+                    // diagnostics must never kill the worker
+                }
+                try {
+                    Thread.sleep(20_000L);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        }, "nop-ib-deadlock-watch");
+        t.setDaemon(true);
+        t.start();
+    }
+
     static void runWorker(String resetterCsv) throws Exception {
         List<Class<?>> resetters = loadResetters(resetterCsv);
         java.io.BufferedReader in = new java.io.BufferedReader(
                 new java.io.InputStreamReader(System.in, StandardCharsets.UTF_8));
+        io.nop.ib.util.BoundedLines lines =
+                io.nop.ib.util.BoundedLines.strict(in, 1024 * 1024);
+        // The protocol channel must never be the test-visible System.out: CLI
+        // tests routinely re-point System.out (and a lost protocol line hangs
+        // the parent until its watchdog). Keep the real stream, restore the
+        // standard streams per class, and always frame with a leading newline
+        // in case test output ended without one.
+        java.io.PrintStream protocolOut = System.out;
+        startDeadlockWatchdog(System.err);
         // startup handshake: the parent only enqueues a worker after hello, so a
         // boot-time crash (classpath breakage, static-init failure) is attributed
         // to spawn — never mistaken for a hung class
-        System.out.println(PROTOCOL_PREFIX + toJson(Map.of("cmd", "hello")));
-        System.out.flush();
+        emit(protocolOut, toJson(Map.of("cmd", "hello")));
         String line;
-        while ((line = in.readLine()) != null) {
+        while ((line = lines.readLine()) != null) {
             line = line.trim();
             if (line.isEmpty())
                 continue;
             Map<String, String> req = parseWorkerRequest(line);
             if (req == null) {
-                System.out.println(PROTOCOL_PREFIX + toJson(Map.of("error", "unparseable request")));
-                System.out.flush();
+                emit(protocolOut, toJson(Map.of("error", "unparseable request")));
                 continue;
             }
             if (!"run".equals(req.get("cmd"))) {
                 if ("shutdown".equals(req.get("cmd")))
                     break;
-                System.out.println(PROTOCOL_PREFIX + toJson(Map.of("error", "unknown cmd")));
-                System.out.flush();
+                emit(protocolOut, toJson(Map.of("error", "unknown cmd")));
                 continue;
             }
             String cls = req.get("class");
             Map<String, Object> out;
+            java.io.InputStream savedIn = System.in;
+            java.io.PrintStream savedOut = System.out;
+            java.io.PrintStream savedErr = System.err;
             try {
+                // tests never own the protocol pipe: EOF stdin, and any stream
+                // replacement they leave behind is undone before the next frame
+                System.setIn(java.io.InputStream.nullInputStream());
                 out = runOne(cls, resetters);
             } catch (Throwable t) {
                 // per-class containment: a discovery/execution error (e.g.
@@ -307,11 +372,23 @@ public class IbJUnitRunner {
                 f.put("stackTrace", stackTraceOf(t));
                 fl.add(f);
                 out.put("failed", fl);
+            } finally {
+                System.setIn(savedIn);
+                System.setOut(savedOut);
+                System.setErr(savedErr);
             }
-            // stdout also carries test-code logging; protocol lines MUST be prefixed
-            System.out.println(PROTOCOL_PREFIX + toJson(out));
-            System.out.flush();
+            String nonce = req.get("nonce");
+            if (nonce != null)
+                out.put("nonce", nonce);
+            emit(protocolOut, toJson(out));
         }
+    }
+
+    /** One protocol frame on the saved real stdout, newline-terminated first. */
+    private static void emit(java.io.PrintStream out, String payload) {
+        out.println();
+        out.println(PROTOCOL_PREFIX + payload);
+        out.flush();
     }
 
     /**

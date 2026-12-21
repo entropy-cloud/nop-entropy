@@ -51,9 +51,24 @@ public final class IbTimeouts {
         return positiveOr("nop.ib.mavenGateTimeoutMillis", dflt);
     }
 
-    /** Per-fork JUnit batch watchdog, seconds (design 02 §七). */
+    /** Per-fork JUnit batch watchdog, seconds (design 02 §七). Clamped by maxForkTimeout(). */
     public static Duration forkTimeout() {
-        return Duration.ofSeconds(positiveOr("nop.ib.forkTimeoutSeconds", 300));
+        return clampForkTimeout(positiveOr("nop.ib.forkTimeoutSeconds", 300));
+    }
+
+    /**
+     * Single-test-execution hard ceiling, seconds (2026-12-21): a unit test
+     * class must never run unbounded — the default 30min caps even a project
+     * that raises {@code test.forkTimeoutSeconds} past it. Configurable via
+     * {@code nop.ib.maxForkTimeoutSeconds}.
+     */
+    public static long maxForkTimeoutSeconds() {
+        return positiveOr("nop.ib.maxForkTimeoutSeconds", 1800);
+    }
+
+    static Duration clampForkTimeout(long seconds) {
+        long max = maxForkTimeoutSeconds();
+        return Duration.ofSeconds(Math.min(seconds, max));
     }
 
     /** Codegen task watchdog, ms (design 08 §三). */
@@ -92,6 +107,7 @@ public final class IbTimeouts {
         m.put("mavenDelegationTimeoutMillis", mavenDelegationTimeout().toMillis());
         m.put("mavenGateTimeoutMillis", mavenGateTimeoutMillis(mavenDelegationTimeout()));
         m.put("forkTimeoutMillis", forkTimeout().toMillis());
+        m.put("maxForkTimeoutMillis", maxForkTimeoutSeconds() * 1000L);
         m.put("taskTimeoutMillis", taskTimeout().toMillis());
         m.put("refreshMavenTimeoutMillis", refreshMavenTimeout().toMillis());
         m.put("mavenBatchTimeoutMillis", mavenBatchTimeout().toMillis());
