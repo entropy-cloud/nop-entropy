@@ -26,7 +26,11 @@ public abstract class _StateMachineModel extends io.nop.core.resource.component.
     /**
      *  
      * xml name: ignoreUnknownTransition
-     * 
+     * 权威语义（钉死）：true 时，当前状态下没有任何迁移匹配收到的事件，
+     * StateMachine.doTransit 静默吞没该事件（状态不变）；false 时抛出
+     * ERR_FSM_STATE_NO_TRANSITION_FOR_EVENT。该语义的证明工具链消费契约（E1 守卫完全/E2 死迁移
+     * 在吞没配置下的降级分型）与 nop-app-kms 仓 docs/design/fsm-proof-toolchain.md §6 互引一致，
+     * 两处任一变更必须同步复核另一处。
      */
     private boolean _ignoreUnknownTransition  = false;
     
@@ -61,7 +65,7 @@ public abstract class _StateMachineModel extends io.nop.core.resource.component.
     /**
      *  
      * xml name: meta
-     * 
+     * 根级 meta 与状态级 meta 同约定：保留键 "invariants" 为不变量声明容器（见 StateModel 内注释）。
      */
     private java.util.Map<java.lang.String,java.lang.Object> _meta ;
     
@@ -103,7 +107,13 @@ public abstract class _StateMachineModel extends io.nop.core.resource.component.
     /**
      *  
      * xml name: var
-     * IEvalScope中可以访问的变量
+     * IEvalScope中可以访问的变量。
+     * 值集声明约定（WI16 钉死）：可选属性 valueSet（csv-set，逗号分隔字面量集合）为该变量
+     * 声明有限值集。装载后形态为 Set<String>（StateMachineVarModel.getValueSet()），
+     * 证明工具链（domain-resolver）按此形态把变量识别为有限枚举域并参与守卫可判定性枚举；
+     * fsm 运行时本身不做值集校验（运行时校验如需要，另行立项）。不使用 std-domain enum
+     * 改写 type：enum 域的选项集在 xdef 层静态钉死，无法表达逐实例（逐模型文件）的选项集。
+     * 守卫字面量反推值集不权威，工具链禁用。
      */
     private KeyedList<io.nop.fsm.model.StateMachineVarModel> _vars = KeyedList.emptyList();
     
@@ -129,7 +139,11 @@ public abstract class _StateMachineModel extends io.nop.core.resource.component.
     /**
      * 
      * xml name: ignoreUnknownTransition
-     *  
+     *  权威语义（钉死）：true 时，当前状态下没有任何迁移匹配收到的事件，
+     * StateMachine.doTransit 静默吞没该事件（状态不变）；false 时抛出
+     * ERR_FSM_STATE_NO_TRANSITION_FOR_EVENT。该语义的证明工具链消费契约（E1 守卫完全/E2 死迁移
+     * 在吞没配置下的降级分型）与 nop-app-kms 仓 docs/design/fsm-proof-toolchain.md §6 互引一致，
+     * 两处任一变更必须同步复核另一处。
      */
     
     public boolean isIgnoreUnknownTransition(){
@@ -224,7 +238,7 @@ public abstract class _StateMachineModel extends io.nop.core.resource.component.
     /**
      * 
      * xml name: meta
-     *  
+     *  根级 meta 与状态级 meta 同约定：保留键 "invariants" 为不变量声明容器（见 StateModel 内注释）。
      */
     
     public java.util.Map<java.lang.String,java.lang.Object> getMeta(){
@@ -368,7 +382,13 @@ public abstract class _StateMachineModel extends io.nop.core.resource.component.
     /**
      * 
      * xml name: var
-     *  IEvalScope中可以访问的变量
+     *  IEvalScope中可以访问的变量。
+     * 值集声明约定（WI16 钉死）：可选属性 valueSet（csv-set，逗号分隔字面量集合）为该变量
+     * 声明有限值集。装载后形态为 Set<String>（StateMachineVarModel.getValueSet()），
+     * 证明工具链（domain-resolver）按此形态把变量识别为有限枚举域并参与守卫可判定性枚举；
+     * fsm 运行时本身不做值集校验（运行时校验如需要，另行立项）。不使用 std-domain enum
+     * 改写 type：enum 域的选项集在 xdef 层静态钉死，无法表达逐实例（逐模型文件）的选项集。
+     * 守卫字面量反推值集不权威，工具链禁用。
      */
     
     public java.util.List<io.nop.fsm.model.StateMachineVarModel> getVars(){

@@ -82,7 +82,10 @@ public abstract class _StateModel extends io.nop.core.resource.component.Abstrac
     /**
      *  
      * xml name: meta
-     * 
+     * invariant 登记面约定（WI16 钉死）：meta 保留键 "invariants" 约定为状态/状态机级
+     * 不变量声明容器（xjson-map 内数组字段，逐条含 id/description 与断言表达式）。
+     * 本 schema 不新增 invariant 子元素（零结构变更）；fsm 运行时不消费 meta.invariants，
+     * 其消费方为证明工具链（kms semantics 封闭键扩展，后续 WI）与人工审计。
      */
     private java.util.Map<java.lang.String,java.lang.Object> _meta ;
     
@@ -131,7 +134,13 @@ public abstract class _StateModel extends io.nop.core.resource.component.Abstrac
     /**
      *  
      * xml name: transition
-     * 
+     * XPL域选用规则（本模型统一约定）：
+     * - xpl-predicate：布尔守卫表达式，无参数，从IEvalScope读状态机变量。编译到IEvalPredicate
+     * （FilterBeanExpressionCompiler），可降级为结构化filter bean，保持守卫可分析/可翻译。用于 when。
+     * - xpl：无值动作（语句序列），编译到IEvalAction。用于 invoke、on-entry、on-exit。
+     * - xpl-fn:(参数)=>返回类型：带签名函数，编译到IEvalFunction，按声明签名注入实参。
+     * 用于 handle-error、invoke-action、message-type-getter 等需要参数的回调。
+     * 不要把三者混用：守卫统一为xpl-fn会失去谓词的结构化编译路径；无参动作写xpl-fn是纯仪式。
      */
     private KeyedList<io.nop.fsm.model.StateTransitionModel> _transitions = KeyedList.emptyList();
     
@@ -309,7 +318,10 @@ public abstract class _StateModel extends io.nop.core.resource.component.Abstrac
     /**
      * 
      * xml name: meta
-     *  
+     *  invariant 登记面约定（WI16 钉死）：meta 保留键 "invariants" 约定为状态/状态机级
+     * 不变量声明容器（xjson-map 内数组字段，逐条含 id/description 与断言表达式）。
+     * 本 schema 不新增 invariant 子元素（零结构变更）；fsm 运行时不消费 meta.invariants，
+     * 其消费方为证明工具链（kms semantics 封闭键扩展，后续 WI）与人工审计。
      */
     
     public java.util.Map<java.lang.String,java.lang.Object> getMeta(){
@@ -472,7 +484,13 @@ public abstract class _StateModel extends io.nop.core.resource.component.Abstrac
     /**
      * 
      * xml name: transition
-     *  
+     *  XPL域选用规则（本模型统一约定）：
+     * - xpl-predicate：布尔守卫表达式，无参数，从IEvalScope读状态机变量。编译到IEvalPredicate
+     * （FilterBeanExpressionCompiler），可降级为结构化filter bean，保持守卫可分析/可翻译。用于 when。
+     * - xpl：无值动作（语句序列），编译到IEvalAction。用于 invoke、on-entry、on-exit。
+     * - xpl-fn:(参数)=>返回类型：带签名函数，编译到IEvalFunction，按声明签名注入实参。
+     * 用于 handle-error、invoke-action、message-type-getter 等需要参数的回调。
+     * 不要把三者混用：守卫统一为xpl-fn会失去谓词的结构化编译路径；无参动作写xpl-fn是纯仪式。
      */
     
     public java.util.List<io.nop.fsm.model.StateTransitionModel> getTransitions(){

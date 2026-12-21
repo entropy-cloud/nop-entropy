@@ -4,15 +4,26 @@
 与XState库的概念基本保持一致。为了简化设计，只支持单一状态表示，不支持并行状态和历史状态。这样状态信息可以作为一个字段存放到数据库中。
 @initial 初始状态的id
 @stateProp 实体上的状态属性名
+@ignoreUnknownTransition 权威语义（钉死）：true 时，当前状态下没有任何迁移匹配收到的事件，
+StateMachine.doTransit 静默吞没该事件（状态不变）；false 时抛出
+ERR_FSM_STATE_NO_TRANSITION_FOR_EVENT。该语义的证明工具链消费契约（E1 守卫完全/E2 死迁移
+在吞没配置下的降级分型）与 nop-app-kms 仓 docs/design/fsm-proof-toolchain.md §6 互引一致，
+两处任一变更必须同步复核另一处。
 -->
 <state-machine initial="!var-name" stateProp="string" ignoreUnknownTransition="!boolean=false"
                stateValueType="std-data-type"
                xdef:name="StateMachineModel" xdef:bean-package="io.nop.fsm.model" messageTypeProp="string"
                x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef" xmlns:xdef="/nop/schema/xdef.xdef"
 >
-    <!-- IEvalScope中可以访问的变量 -->
+    <!-- IEvalScope中可以访问的变量。
+         值集声明约定（WI16 钉死）：可选属性 valueSet（csv-set，逗号分隔字面量集合）为该变量
+         声明有限值集。装载后形态为 Set<String>（StateMachineVarModel.getValueSet()），
+         证明工具链（domain-resolver）按此形态把变量识别为有限枚举域并参与守卫可判定性枚举；
+         fsm 运行时本身不做值集校验（运行时校验如需要，另行立项）。不使用 std-domain enum
+         改写 type：enum 域的选项集在 xdef 层静态钉死，无法表达逐实例（逐模型文件）的选项集。
+         守卫字面量反推值集不权威，工具链禁用。 -->
     <var name="!var-name" type="generic-type" displayName="string" xdef:name="StateMachineVarModel"
-         mandatory="!boolean=false" xdef:unique-attr="name">
+         valueSet="csv-set" mandatory="!boolean=false" xdef:unique-attr="name">
         <defaultExpr>xpl</defaultExpr>
         <schema xdef:ref="../schema/schema.xdef"/>
     </var>
@@ -71,6 +82,12 @@
 
             @target 迁移到的目标状态。如果internal为true，则表示迁移到内部状态，不会触发entry/exit。如果target为空，则表示保持当前状态只触发监听器
             target直接写目标状态的全局id（状态id在整个状态机内唯一），不支持../或#等相对路径形式。
+            @after 语义钉死（声明层，不实现）：本 schema 预留"时间迁移"语义——声明形如
+            after="duration" 的迁移表示"进入当前状态后经过指定时长仍未被其他事件迁出，则触发本迁移"
+            （与 XState after / SCXML delay 一致的时间迁移意图）。当前 nop-fsm 运行时不实现 after，
+            schema 亦不声明 after 属性；检查器（proof toolchain）遇到 after 声明一律标 unsupported
+            （不冒充可判定），运行时实现另行立项。后续若立项实现，需先修订本 schema（plan-first）
+            并同步复核 nop-app-kms docs/design/fsm-proof-toolchain.md §10 的对应登记。
             @in 判断当前状态是否为指定状态。格式符合xstate的约定，例如 in="#closed"。 #表示从根路径开始
             @actions 迁移到目标状态之后执行的action的列表
         -->
@@ -90,6 +107,10 @@
         <!-- 子状态 -->
         <state id="!var-name" xdef:unique-attr="id" xdef:ref="StateModel"/>
 
+        <!-- invariant 登记面约定（WI16 钉死）：meta 保留键 "invariants" 约定为状态/状态机级
+             不变量声明容器（xjson-map 内数组字段，逐条含 id/description 与断言表达式）。
+             本 schema 不新增 invariant 子元素（零结构变更）；fsm 运行时不消费 meta.invariants，
+             其消费方为证明工具链（kms semantics 封闭键扩展，后续 WI）与人工审计。 -->
         <meta>xjson-map</meta>
 
         <!-- 进入状态时触发的监听函数 -->
@@ -118,6 +139,7 @@
     -->
     <handle-error>xpl-fn:(err,ctx)=>boolean</handle-error>
 
+    <!-- 根级 meta 与状态级 meta 同约定：保留键 "invariants" 为不变量声明容器（见 StateModel 内注释）。 -->
     <meta>xjson-map</meta>
 
     <invoke-action>xpl-fn:(action)=>any</invoke-action>

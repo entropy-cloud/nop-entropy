@@ -10,7 +10,13 @@ import io.nop.commons.util.ClassHelper;
 // tell cpd to start ignoring code - CPD-OFF
 /**
  * generate from /nop/schema/biz/state-machine.xdef <p>
- * IEvalScope中可以访问的变量
+ * IEvalScope中可以访问的变量。
+ * 值集声明约定（WI16 钉死）：可选属性 valueSet（csv-set，逗号分隔字面量集合）为该变量
+ * 声明有限值集。装载后形态为 Set<String>（StateMachineVarModel.getValueSet()），
+ * 证明工具链（domain-resolver）按此形态把变量识别为有限枚举域并参与守卫可判定性枚举；
+ * fsm 运行时本身不做值集校验（运行时校验如需要，另行立项）。不使用 std-domain enum
+ * 改写 type：enum 域的选项集在 xdef 层静态钉死，无法表达逐实例（逐模型文件）的选项集。
+ * 守卫字面量反推值集不权威，工具链禁用。
  */
 @SuppressWarnings({"PMD.UselessOverridingMethod","PMD.UnusedLocalVariable",
     "PMD.UnnecessaryFullyQualifiedName","PMD.EmptyControlStatement","java:S116","java:S101","java:S1128","java:S1161"})
@@ -58,6 +64,13 @@ public abstract class _StateMachineVarModel extends io.nop.core.resource.compone
      * 
      */
     private io.nop.core.type.IGenericType _type ;
+    
+    /**
+     *  
+     * xml name: valueSet
+     * 
+     */
+    private java.util.Set<java.lang.String> _valueSet ;
     
     /**
      * 
@@ -174,6 +187,25 @@ public abstract class _StateMachineVarModel extends io.nop.core.resource.compone
     }
 
     
+    /**
+     * 
+     * xml name: valueSet
+     *  
+     */
+    
+    public java.util.Set<java.lang.String> getValueSet(){
+      return _valueSet;
+    }
+
+    
+    public void setValueSet(java.util.Set<java.lang.String> value){
+        checkAllowChange();
+        
+        this._valueSet = value;
+           
+    }
+
+    
 
     @Override
     public void freeze(boolean cascade){
@@ -197,6 +229,7 @@ public abstract class _StateMachineVarModel extends io.nop.core.resource.compone
         out.putNotNull("name",this.getName());
         out.putNotNull("schema",this.getSchema());
         out.putNotNull("type",this.getType());
+        out.putNotNull("valueSet",this.getValueSet());
     }
 
     public StateMachineVarModel cloneInstance(){
@@ -214,6 +247,7 @@ public abstract class _StateMachineVarModel extends io.nop.core.resource.compone
         instance.setName(this.getName());
         instance.setSchema(this.getSchema());
         instance.setType(this.getType());
+        instance.setValueSet(this.getValueSet());
     }
 
     protected StateMachineVarModel newInstance(){
