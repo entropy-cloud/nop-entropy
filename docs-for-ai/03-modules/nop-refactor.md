@@ -19,8 +19,8 @@
 |---|---|---|---|
 | 批量 pattern 改写（preview） | `Refactor__previewRewrite` / CLI `nop-refactor preview --rules <prefix> [--json] <files...>` | RewriteInput：rulesetPrefix + paths | RefactorResult（applied=false 不落盘） |
 | 批量 pattern 改写（apply） | `Refactor__applyRewrite` / CLI `apply` | 同上 | RefactorResult（applied=true ⟺ 全部计划文件落盘成功；任一文件写盘失败 fail-loud 抛 `NopRefactorException`，无部分成功结果——见「落盘与并发契约」） |
-| rename（preview） | `Refactor__previewRename` | RenameInput：paths（搜索域，java 文件集）+ fqn 或 path+byteOffset（恰一）+ newName | RefactorResult（跨文件改写计划 + symbolIntact） |
-| rename（apply） | `Refactor__applyRename` | 同上 | RefactorResult（applied=true ⟺ 全部目标文件落盘成功；落盘语义与 fail-loud 边界同上行） |
+| rename（preview） | `Refactor__previewRename` / CLI `nop-cli refactor rename preview (--symbol <fqn> \| --file <p> --offset <n>) --new-name <id> [--json] <files...>` | RenameInput：paths（搜索域，java 文件集）+ fqn 或 path+byteOffset（恰一）+ newName | RefactorResult（跨文件改写计划 + symbolIntact） |
+| rename（apply） | `Refactor__applyRename` / CLI `nop-cli refactor rename apply <同上参数>` | 同上 | RefactorResult（applied=true ⟺ 全部目标文件落盘成功；落盘语义与 fail-loud 边界同上行） |
 
 ### RefactorResult 载荷（字段不缩水）
 
@@ -46,6 +46,7 @@
 - `nop.refactor.graphql.max-source-size`（默认 1MB，字节级前置门 + 读后 backstop）。
 - `nop.refactor.graphql.max-target-files`（默认 512，读取前拒绝）。
 - 退出码（CLI）：0 = 全部应用 / 1 = 存在 nonApplied / 2 = 错误中止。
+- rename 的 CLI 适配器发现：ServiceLoader SPI（`META-INF/services/io.nop.refactor.core.symbol.SymbolResolverAdapter`，nop-refactor-java 注册；nop-cli-core runtime 依赖携带）——恰一 provider 才通过，0/>1 均结构化 fail-closed 错误（WI-R1）。
 
 ## 落盘与并发契约
 

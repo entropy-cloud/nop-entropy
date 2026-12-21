@@ -40,6 +40,17 @@ public class TestCliRefactorCommand extends JunitBaseTestCase {
     }
 
     @Test
+    void testForwardsRenameArgumentsVerbatim() {
+        // the rename subcommand (plan 2655/WI-R1) rides the same verbatim
+        // forwarding: the rename grammar is owned by RenameCliOptions.parse
+        assertArrayEquals(
+                new String[]{"rename", "preview", "--symbol", "a.Service", "--new-name",
+                        "Svc", "src"},
+                commandFor("rename", "preview", "--symbol", "a.Service", "--new-name",
+                        "Svc", "src").toArgv());
+    }
+
+    @Test
     void testMissingRulesFailsClosed() {
         // --rules is the verified safe surface: the engine must reject the run, and that
         // rejection must not be reported as success.

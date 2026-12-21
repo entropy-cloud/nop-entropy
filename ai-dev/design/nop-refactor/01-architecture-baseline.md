@@ -79,6 +79,11 @@ type Mutation {
 > - **守卫回滚归类**：rolledBack 文件（preview dryRun 与 apply 同语义）→ edits 剔除 + 每文件一条 `NonApply(ROLLED_BACK)`（additive 第四枚举 + SkippedBuckets 第四桶，见 §四 增注）。
 > - **profile 钉死**：生产入口固定 STANDARD（FAST 下 transform 通道结构性关闭——关门而非降级，恒不产出）；加载门 = (a) 仅接受 transform 规则（getTransform()==null 即拒绝）+ (b) transform 规则 requires 为空才接受（非空可能在 profile 门被 SKIP/DEGRADE 致改写永不计算）；加载门恒以 STANDARD 判定。
 
+> **落地增注（2026-12-21，WI-R1：CLI rename 子命令，live 以 nop-refactor-core cli 包源码为准）**：
+> - **rename 子命令语法**：`nop-cli refactor rename <preview|apply> (--symbol <fqn> | --file <p> --offset <n>) --new-name <id> [--json] <file|dir>...`——mode token 必填（无静默默认），恰一定位与 GraphQL RenameInput 字段一一对应；`--rules` 不适用（rename 无规则集），rename 分派在规则集加载之前。fail-closed 矩阵（缺 mode/双定位/缺 --new-name/非法标识符/targets 空/未知 flag/缺 --offset 值/非数值 --offset）全部 usage+exit 2。
+> - **适配器发现**：CLI 无容器进程经 java.util.ServiceLoader SPI 取得与 GraphQL 面同一个 `JavaSymbolResolverAdapter`（注册文件在 nop-refactor-java `META-INF/services`，nop-cli-core 以 runtime scope 携带）——恰一 provider 才通过；0 个 → 结构化错误点名缺失的 nop-refactor-java 依赖，>1 个 → 结构化错误列全 provider（fail-closed，禁静默取首个）。core 的零 java 编译依赖红线不变。
+> - **组装序与 GraphQL 面同源**：java-only 目标过滤（TargetScanner 无语言过滤参数，CLI 侧按 languageId 收窄）→ real-path 去重 → cap 双门（沿用 CLI 常量 1MB/512）→ offset 定位先过与目标集相同的 real-path 归一化（不入目标集即结构化 abort）→ `RenameOperation` 经 `RefactorOperationRunner` 单路径——退出码三态与双渲染面原样复用，console 面补 `symbolIntact=` 呈现（呈现补全，非第二载荷）。
+
 > **落地增注（2026-09-25，nop-refactor WI6：Refactor__ GraphQL 契约面，live 以 nop-refactor-graphql 源码为准）**：
 > - **v1 schema 只声明 rewrite 对**（Refactor__previewRewrite / Refactor__applyRewrite）：rename 对随 WI12 无破坏地加入（schema 增字段是非破坏变更；声明恒抛的 action 是对 AI 工具面的虚假广告）。roadmap 原文"RewriteInput：规则集/pattern"为目标面描述，v1 契约收窄为规则集-only（pattern 直给 Non-Goal，未来过性价比门另立项）；glob 目标展开同理不入 v1。
 > - **write 面 path grammar 三分支**（较读面更严）：namespace 前缀拒绝 / `/`-根拒绝（VFS 资源无法供磁盘原子写消费）/ 磁盘路径 toRealPath 工作目录约束（含规范化前置判定 + symlink 重检）。

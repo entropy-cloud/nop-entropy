@@ -25,7 +25,7 @@ ORM 源 → 生成物（dao/meta/api/web）→ Java 引用 → GraphQL 契约 �
 
 ## Work Items
 
-- [ ] WI-R1 CLI rename 子命令：`nop-cli refactor rename --symbol <fqn|path:offset> --new-name <n> <paths...>`
+- [x] WI-R1 CLI rename 子命令：`nop-cli refactor rename --symbol <fqn|path:offset> --new-name <n> <paths...>`
       （与 GraphQL rename 共用 RenameOperation/RefactorOperationRunner，CLI 只加参数面与退出码映射——对齐
       `nop-refactor.md`「CLI 为同一引擎的批处理形态」定位）。 Owner: `nop-tools/nop-refactor` Deliverable: CLI rename + e2e test
 - [ ] WI-R2 ORM 语言适配器（nop-refactor SPI 第二实现）：SymbolResolverAdapter 解析 orm.xml/xmeta

@@ -48,7 +48,14 @@ public final class RefactorRenderers {
         out.append(", parseOk=").append(String.valueOf(result.verification().parseOk()));
         out.append(", errorNodes=").append(String.valueOf(result.verification().errorNodeCount()));
         out.append(", residual=")
-                .append(String.valueOf(result.verification().residualDiagnostics()))
+                .append(String.valueOf(result.verification().residualDiagnostics()));
+        // presentation-only completion (WI-R1 adjudication 6): the console
+        // face shows the same symbolIntact field the JSON face already
+        // carries — null on the rewrite face and every refusal/rollback path
+        out.append(", symbolIntact=")
+                .append(result.verification().symbolIntact() == null
+                        ? "null"
+                        : String.valueOf(result.verification().symbolIntact()))
                 .append('\n');
     }
 
