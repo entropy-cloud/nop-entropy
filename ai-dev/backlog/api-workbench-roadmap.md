@@ -30,13 +30,13 @@
 |---|-----------|--------|------|
 | R1 | 后端底账调研：GraphQL 入口路径/认证、REST 映射、DevDoc 内省、rpc proxy、静态资源伺服、可选模块 opt-in、模块命名、测试惯例 | `done`（2026-12-21 子代理 survey-backend 完成，证据底账 F1..F14 存于 `ai-dev/analysis/2026-12/2026-12-21-api-workbench-backend-capability-survey.md`；关键结论：复用 `/graphql` `/r/*` `/p/*` `/px/*` 端点 + `DevDoc.graphql()` 内省；远端默认无 CORS 头 → 跨应用调试需服务端代理） | 证据底账 F1..F14 |
 | R2 | 前端交付形态调研：仓内 Web UI 资产、静态资源伺服机制、交付链、禁 node 构建约束、UI 设计系统基线 | `done`（2026-12-21 子代理 survey-frontend 完成，证据底账 E1..E18 存于该报告；关键结论：静态资源直放 `META-INF/resources` 零代码伺服（E4/E6）、`/graphql` 与 `/px/{service}/{method}` 既有端点可复用（E9）、单文件 mjs 入库先例（E12）、CI 无前端构建（E14）） | 产出证据底账 E1..E18 + 推荐交付形态 |
-| R3 | 外部对标调研：GraphiQL/Altair/Swagger UI/Quarkus dev-ui 交互与功能拆解，抽出「业内最高标准」清单 | `todo` | 产出对比分析（ai-dev/analysis/） |
+| R3 | 外部对标调研：GraphiQL/Altair/Swagger UI/Quarkus dev-ui 交互与功能拆解，抽出「业内最高标准」清单 | `done`（2026-12-21 完成，报告 `ai-dev/analysis/2026-12/2026-12-21-api-workbench-external-benchmark.md`：P0×10/P1×10/P2×5 验收基准 + 许可证合规裁定（自研 UI 借鉴交互合规）+ Provider/Interface 分层与 spec 驱动表单两条架构建议） | 产出对比分析 |
 
 ### Phase D — 设计（Design）
 
 | # | Work Item | Status | Deps |
 |---|-----------|--------|------|
-| D1 | 设计文档骨架：目录 + 核心决策 + 风险（`ai-dev/design/api-workbench/`） | `todo` | R1,R2 |
+| D1 | 设计文档骨架：目录 + 核心决策 + 风险（`ai-dev/design/api-workbench/README.md`，D-01..D-09 + R-1..R-5 + OQ-1/2） | `done`（2026-12-21 基于证据底账 F1..F14/E1..E18 定稿骨架） | R1,R2 |
 | D2 | 设计独立架构审查（≥1 轮，Blocker/Major 修复后复判） | `todo` | D1 |
 | D3 | 设计细化定稿：前后端契约（内省 API、代理 API、多连接管理）、UI 信息架构、安全边界（admin 鉴权、代理 SSRF 防护） | `todo` | D2 |
 | D4 | 回填实现 work items（拆 WI 与验收标准） | `todo` | D3 |
