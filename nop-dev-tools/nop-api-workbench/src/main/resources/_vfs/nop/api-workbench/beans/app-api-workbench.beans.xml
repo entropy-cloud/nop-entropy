@@ -30,6 +30,12 @@
         </ioc:condition>
     </bean>
 
+    <bean id="nopApiWorkbenchCacheFilter" class="io.nop.api.workbench.ApiWorkbenchCacheFilter">
+        <ioc:condition>
+            <if-property name="nop.api-workbench.enabled" value="true"/>
+        </ioc:condition>
+    </bean>
+
     <bean id="nopApiWorkbenchBizModel" class="io.nop.api.workbench.biz.ApiWorkbenchBizModel">
         <ioc:condition>
             <on-bean>nopApiWorkbenchProxy</on-bean>
