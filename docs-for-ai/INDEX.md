@@ -157,6 +157,7 @@
 | 新增字段或校验 | `03-runbooks/add-field-and-validation.md` |
 | 新增字典或常量 | `03-runbooks/add-dict-and-constants.md` |
 | 模型变更后重新生成 | `03-runbooks/change-model-and-regenerate.md` |
+| 给既有字段全链改名（orm/view/Java/生成物/迁移脚本，nop-cli refactor + gen-migration 四步工作流） | `03-runbooks/rename-field-full-workflow.md` |
 | 调试生成链路或生成文件 | `03-runbooks/debug-codegen-and-generated-files.md` |
 | 排查 `module-meta.json`、页面菜单或 TOPM 图标生成结果 | `03-runbooks/debug-codegen-and-generated-files.md` |
 | 查后台页面开发路线图 | `03-runbooks/admin-page-development-roadmap.md` |

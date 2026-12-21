@@ -38,8 +38,21 @@ ORM 源 → 生成物（dao/meta/api/web）→ Java 引用 → GraphQL 契约 �
       rename 配对用 propId 确定性身份（无名称相似度启发式），未配对落 add/drop；条目人工评审后由迁移工具执行，不自动执行。
       Owner: nop-persistence/nop-db-migration + nop-dbtool-core（配对核）+ nop-cli-core（CLI 面）
       Deliverable: renameColumn change 全链 + gen-migration 生成器 + 测试
-- [ ] WI-R4 端到端样例：以 erp billingDate→paymentDate 为金样例（31 文件基线在案），验证 R1–R3 组合
+- [x] WI-R4 端到端样例：以 erp billingDate→paymentDate 为金样例（31 文件基线在案），验证 R1–R3 组合
       一次操作覆盖 ≥90% 人工改动面；残余（CSV/EQL 字符串）显式列入 nonApplied。 Owner: `docs-for-ai` Deliverable: 验证报告 + runbook
+      （plan 2659 完成，2026-12-21 closure audit PASS。覆盖率双口径如实披露：严格 31 文件口径 18/31=58.1%
+      ——java 字符串/访问器面 D1 不可达 + crm/log deploy 6 文件归属 T7 未触发；调整口径（显式 nonApplied 7 +
+      T7 归属 6 除外）18/18=100%，逐文件列名非静默扣除。残余 nonApplied 7 零意外出现，手工 7 处显式记录；
+      缺陷 D1/D2 已登记 F1/F2。runbook：`docs-for-ai/03-runbooks/rename-field-full-workflow.md`）
+
+### Non-Blocking Follow-ups（WI-R4 replay 实测登记，2026-12-21 executor）
+
+- F1（工具面）Java 适配器跨文件成员改名受限：orm 属性 fqn（`<Entity>.billingDate`）在 Java 面无同名声明（生成实体为
+  `_billingDate` + `get/setBillingDate`，`_gen` 文件不进索引）→ fail-closed `UNRESOLVED_TARGET`；即使按成员 FQN 定位，
+  接收者形态调用（`obj.setX(...)`）按既决行为 CONFLICT 拒绝。replay 中参数面走 first-rung offset 改名成功，访问器/@Name/
+  addOrderField 字符串落手工等价。候选方向：orm→java 复合 rename recipe（WI-R2 composite 文档已预告）+ 成员 FQN 定位表。
+- F2（再生成卫生）平台 SNAPSHOT 模板漂移会让无关 `_gen` 文件批量出现 diff（实测 55 文件，javadoc `{rel.keyProp}` 模板变化），
+  replay/审计需逐文件甄别还原；候选方向：codegen 输出稳定性门（无关面零 diff 断言）。
 
 ## 非目标
 

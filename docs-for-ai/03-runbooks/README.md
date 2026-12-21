@@ -31,6 +31,7 @@
 | `add-dict-and-constants.md` | 新增字典与常量 |
 | `generate-business-code.md` | 生成业务编码 / 单据编号（CodeRule + Sequence） |
 | `change-model-and-regenerate.md` | 模型变更后重新生成 |
+| `rename-field-full-workflow.md` | 字段全链改名（orm→Java→gen-migration→再生成） |
 | `debug-codegen-and-generated-files.md` | 调试生成链路与生成文件 |
 
 ### 服务与业务逻辑
