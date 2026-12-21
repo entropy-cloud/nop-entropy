@@ -170,10 +170,12 @@ public class TestRoundRobinSupplier {
         // 有界交割窗：主线程反复收缩，getter 持续交付
         long deadline = System.currentTimeMillis() + 500;
         int shrinks = 0;
-        while (System.currentTimeMillis() < deadline && deliveries.get() < 2000) {
+        // do-while：负载下 getter 可能在主线程首次调度前就把 deliveries 冲过上限，
+        // while 形态会零收缩退出（flaky）；收缩语义要求至少实际执行一轮
+        do {
             supplier.resize(8);
             shrinks++;
-        }
+        } while (System.currentTimeMillis() < deadline && deliveries.get() < 2000);
         assertTrue(shrinks > 0, "shrink cycles must actually run");
         getters.forEach(Thread::interrupt);
         for (Thread t : getters)

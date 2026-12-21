@@ -4,6 +4,7 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.message.MessageSubscribeOptions;
 import org.apache.pulsar.client.api.PulsarClient;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -109,7 +110,10 @@ class TestDestroyWindowGuards {
     // Group 2: sendAsync × destroy (envelope face under pressure)
     // ---------------------------------------------------------------
 
+    // 死锁回归钉（2026-12-21 doStop 锁序倒置修复）：回归时 60s 内变红，
+    // 而不是把 fork 挂死到看门狗 300s 击杀
     @Test
+    @Timeout(value = 60)
     void concurrentSendAndDestroyNeverProducesRawNonNopFailures() throws Exception {
         GuardTestService service = configuredService();
         service.init();

@@ -75,7 +75,7 @@ public class PulsarMessageService extends LifeCycleSupport implements IMessageSe
     private PulsarProducerConfig defaultProducerConfig;
     private PulsarConsumerConfig defaultConsumerConfig;
     // WI29: package-private for the test subclass access (TestPulsarService.doStart).
-    PulsarClient client;
+    volatile PulsarClient client;
 
     // WI30 (MSG-F-23): metrics — null registry = no-op.
     volatile MessageMetrics metrics = MessageMetrics.noop();
@@ -84,9 +84,11 @@ public class PulsarMessageService extends LifeCycleSupport implements IMessageSe
         this.metrics = MessageMetrics.create(registry, "pulsar");
     }
     private Map<String, Schema<?>> topicSchemas = new ConcurrentHashMap<>();
-    private Map<String, Producer<?>> producers = new ConcurrentHashMap<>();
+    // volatile：doStop 以「整体换引用」的方式排空（见 doStop），发送线程读旧表期间
+    // destroy 换新表必须立即可见。
+    private volatile Map<String, Producer<?>> producers = new ConcurrentHashMap<>();
     // 4.1-C8-007（plan 2558 裁定 L）：in-flight producer creation placeholders（见 getProducer）。
-    private final Map<String, CompletableFuture<Producer<?>>> producerCreations =
+    private volatile Map<String, CompletableFuture<Producer<?>>> producerCreations =
             new ConcurrentHashMap<>();
     // 4.1-MA-06（plan 2558 裁定 D）：producer 创建与 doStop 排空共享的服务级锁 —— 关闭
     // buildProducer 的 client!=null 检查与 client.newProducer 使用之间的 TOCTOU 窗口。
@@ -183,33 +185,47 @@ public class PulsarMessageService extends LifeCycleSupport implements IMessageSe
         }
         subscriptions.clear();
 
-        // 4.1-MA-06（plan 2558 裁定 D）：producer 排空 + client 关闭与 buildProducer 同锁 ——
-        // 二次排空语义：锁内检查后清理，杜绝「检查时 client 非空、使用时已关闭」的 TOCTOU。
+        // 4.1-MA-06（plan 2558 裁定 D）：producer 创建与排空同锁，杜绝「检查时 client
+        // 非空、使用时已关闭」的 TOCTOU。
+        //
+        // 锁序倒置修复（2026-12-21，46h JVM 死锁实证）：本锁内绝不调用任何 CH 方法
+        // （clear/values 遍历要拿 bin 锁），而 getProducer 的 computeIfAbsent lambda
+        // 持 bin 锁等本锁——旧实现「锁内 clear」正是 TestDestroyWindowGuards 死锁的
+        // 环。改为锁内整体换引用（swap），关闭动作全部移到锁外执行。
+        Map<String, Producer<?>> drainedProducers;
+        Map<String, CompletableFuture<Producer<?>>> drainedCreations;
+        PulsarClient clientToClose;
         synchronized (producerLifecycleLock) {
-            for (Producer<?> producer : producers.values()) {
-                try {
-                    producer.close();
-                } catch (Exception e) {
-                    LOG.error("nop.message.pulsar.close-producer-failed", e);
-                }
-            }
-            producers.clear();
-            // 4.1-C8-007: in-flight creation placeholders are cancelled with the service;
-            // a caller parked on one wakes exceptionally (never cached negative).
-            for (CompletableFuture<Producer<?>> pending : producerCreations.values()) {
-                pending.cancel(false);
-            }
-            producerCreations.clear();
+            drainedProducers = producers;
+            drainedCreations = producerCreations;
+            producers = new ConcurrentHashMap<>();
+            producerCreations = new ConcurrentHashMap<>();
+            clientToClose = client;
+            client = null;
+        }
 
-            if (client != null) {
-                try {
-                    client.close();
-                } catch (Exception e) {
-                    LOG.error("nop.message.pulsar.close-client-failed", e);
-                }
-                client = null;
+        // 锁外排空：close 可能长时间阻塞（在途发送），不应再持有生命周期锁
+        for (Producer<?> producer : drainedProducers.values()) {
+            try {
+                producer.close();
+            } catch (Exception e) {
+                LOG.error("nop.message.pulsar.close-producer-failed", e);
             }
         }
+        // 4.1-C8-007: in-flight creation placeholders are cancelled with the service;
+        // a caller parked on one wakes exceptionally (never cached negative).
+        for (CompletableFuture<Producer<?>> pending : drainedCreations.values()) {
+            pending.cancel(false);
+        }
+        if (clientToClose != null) {
+            try {
+                clientToClose.close();
+            } catch (Exception e) {
+                LOG.error("nop.message.pulsar.close-client-failed", e);
+            }
+        }
+        drainedProducers.clear();
+        drainedCreations.clear();
 
         LOG.info("nop.message.pulsar.destroyed");
     }
