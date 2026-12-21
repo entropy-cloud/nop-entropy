@@ -124,8 +124,11 @@ public class TestActuatorRateLimiter {
 
     @SuppressWarnings("unchecked")
     private LocalCache<String, DefaultRateLimiter> cache() throws Exception {
-        Field field = ActuatorRateLimiter.class.getDeclaredField("limiters");
+        Field field = ActuatorRateLimiter.class.getDeclaredField("snapshot");
         field.setAccessible(true);
-        return (LocalCache<String, DefaultRateLimiter>) field.get(limiter);
+        Object snapshot = field.get(limiter);
+        Field cacheField = snapshot.getClass().getDeclaredField("cache");
+        cacheField.setAccessible(true);
+        return (LocalCache<String, DefaultRateLimiter>) cacheField.get(snapshot);
     }
 }

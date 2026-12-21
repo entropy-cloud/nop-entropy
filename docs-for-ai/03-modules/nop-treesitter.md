@@ -318,8 +318,7 @@ tsc 桥接（`NodeTscBridge` + `TscProtocol`，位于 nop-lint-js；nop-lint 族
 
 ## 性能特征
 
-Java vs C（同工作量 parse+serialize，arm64 开发机，JMH vs gcc -O2，2026-09-13
-perf-closure 后）：json-10k **1.20x**、json-100k **1.26x**、json-1m **1.56x**、
+Java vs C（同工作量 parse+serialize，arm64 开发机，JMH vs gcc -O2，perf-closure 后）：json-10k **1.20x**、json-100k **1.26x**、json-1m **1.56x**、
 java-single **2.76x**，四基准全部在 ≤3x 目标内；纯 Java 101.4 ops/s vs JNI 45.2。
 优化史与残余归因见 `nop-tools/nop-treesitter/docs/perf-tuning.md`。
 分配强度 ≈550–600 B/源字节；arena ≈1 节点/2.2 源字节。

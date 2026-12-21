@@ -2,7 +2,7 @@
 
 > 定位：nop-stream 现有连接器族的**逐连接器能力矩阵**（方向 / 交付语义 / 并行度 / 恢复语义）+ **SPI 注册中心类型名清单**（item 19 / P-REQ-28）。
 > 使用指引（语义组合规则、XDSL/Java 接线）见 `03-modules/nop-stream-user-guide.md`「连接器使用指引」；CDC 专项操作手册见 `03-modules/nop-stream-cdc-cookbook.md`。
-> 本表每行语义标注均与 live 代码核对一致（核对锚点 = 行为级测试，2026-09-03 全量复核；SPI 能力声明的代码级单一事实源 = `nop-stream-runtime` 测试 `TestStreamConnectorRegistryDiscovery`，2026-09-03 起）。
+> 本表每行语义标注均与 live 代码核对一致（核对锚点 = 行为级测试，已全量复核；SPI 能力声明的代码级单一事实源 = `nop-stream-runtime` 测试 `TestStreamConnectorRegistryDiscovery`。
 
 ## 模块清单
 
@@ -34,9 +34,9 @@
 | source | `kafka` | `KafkaSourceFunction` | `io.nop.stream.connector.kafka.KafkaSourceConnectorFactory` | `connector-kafka.beans.xml` |
 | sink | `kafka-2pc` | `KafkaTwoPhaseCommitSink` | `io.nop.stream.connector.kafka.KafkaTwoPhaseCommitSinkConnectorFactory` | `connector-kafka.beans.xml`（透传语义 sink：不实现 `CdcChangeAwareSink`——携带非 INSERT 变更元数据的记录在本 sink typed fail-fast；如需 CDC 落 kafka 请在管道内先展开 value） |
 
-**限速与倾斜感知分配（2026-10-07）**：`file` source 参数面新增 `rateLimitRowsPerSecond` / `rateLimitBytesPerSecond`（INT optional，缺省 = 0 = 不限速；显式 <= 0 工厂期 typed 拒绝——descriptor INT kind 只管可解析性，正性是构造契约）与 `splitAssignmentPolicy`（`round-robin` 默认 / `size-aware`）。限速经 core `SourceRateLimiter`（token bucket，起始空桶，monitor 外有界分片睡眠响应中断）在 reader 发射路径消费——限速即背压（poll 阻塞），**代价 = checkpoint/cancel 时延随速率退化**（能力边界，接受）。size-aware 语义裁定：分配函数 = f(剩余未分配集, policy, parallelism) 纯函数，已分配 split 不归因负载（State 无归属字段，零 wire 变更）——投递结果随事件序列变化；倾斜场景下大文件归先注册 reader、剩余集在后续事件间均衡。单写入者/无速率契约的 source（batch-loader/message）描述符**无线速参数**：经校验面配置 = unknown-param typed 错误（程序化构造面不校验未知参数为既有边界，如实声明）；Kafka source 限速已落地（消费 core `SourceRateLimiter`：`rateLimitRowsPerSecond`/`rateLimitBytesPerSecond` poll 批节流，负值 typed 拒绝，限速即背压，随分片拷贝携带——兑现 deferred 承接）。
+**限速与倾斜感知分配**：`file` source 参数面新增 `rateLimitRowsPerSecond` / `rateLimitBytesPerSecond`（INT optional，缺省 = 0 = 不限速；显式 <= 0 工厂期 typed 拒绝——descriptor INT kind 只管可解析性，正性是构造契约）与 `splitAssignmentPolicy`（`round-robin` 默认 / `size-aware`）。限速经 core `SourceRateLimiter`（token bucket，起始空桶，monitor 外有界分片睡眠响应中断）在 reader 发射路径消费——限速即背压（poll 阻塞），**代价 = checkpoint/cancel 时延随速率退化**（能力边界，接受）。size-aware 语义裁定：分配函数 = f(剩余未分配集, policy, parallelism) 纯函数，已分配 split 不归因负载（State 无归属字段，零 wire 变更）——投递结果随事件序列变化；倾斜场景下大文件归先注册 reader、剩余集在后续事件间均衡。单写入者/无速率契约的 source（batch-loader/message）描述符**无线速参数**：经校验面配置 = unknown-param typed 错误（程序化构造面不校验未知参数为既有边界，如实声明）；Kafka source 限速已落地（消费 core `SourceRateLimiter`：`rateLimitRowsPerSecond`/`rateLimitBytesPerSecond` poll 批节流，负值 typed 拒绝，限速即背压，随分片拷贝携带——兑现 deferred 承接）。
 
-**成熟度分级（2026-10-07）**：每个描述符携带 `maturity`（`PRODUCTION` / `EXPERIMENTAL`，默认 EXPERIMENTAL——PRODUCTION 须工厂显式声明）。分级判据 = **语义强度**：交付/恢复语义由平台引擎内建兑现（checkpoint 光标 / offset 进 checkpoint / 两阶段提交）= PRODUCTION；recovery=NONE 或语义由外部后端承载 = EXPERIMENTAL。10 内建端点分级：file source/sink、jdbc-2pc、debezium-cdc、batch-loader、batch-consumer、kafka source = PRODUCTION；message source/sink = EXPERIMENTAL（at-least-once 由后端承载，Local 后端 best-effort）；**kafka-2pc sink = EXPERIMENTAL（豁免说明：commit-at-barrier 事务携带一个文档化残余重复窗口 [barrier commitTransaction, checkpoint durable)——保证尚未完全引擎内建，不满足判据的全称；窗口关闭或被接受后按判据晋级 PRODUCTION；配对的 kafka source 无此窗口，offset 进 checkpoint 完全引擎内建 = PRODUCTION）**。分级展示于 `StreamConnectorCatalog.renderListing`（行尾 `maturity=` 列），逐项钉定于 `TestStreamConnectorRegistryDiscovery.testMaturityGradesMatchSemanticStrengthCriterion`；conf-validate connector 校验模式对 EXPERIMENTAL 端点出非阻断 warning。参数声明支持值级规则（`sensitive` / `allowedValues` / `pattern`，规则缺省 = 显式不校验），由 connector 校验模式消费，sensitive 值在任何报告/异常文本中脱敏。
+**成熟度分级**：每个描述符携带 `maturity`（`PRODUCTION` / `EXPERIMENTAL`，默认 EXPERIMENTAL——PRODUCTION 须工厂显式声明）。分级判据 = **语义强度**：交付/恢复语义由平台引擎内建兑现（checkpoint 光标 / offset 进 checkpoint / 两阶段提交）= PRODUCTION；recovery=NONE 或语义由外部后端承载 = EXPERIMENTAL。10 内建端点分级：file source/sink、jdbc-2pc、debezium-cdc、batch-loader、batch-consumer、kafka source = PRODUCTION；message source/sink = EXPERIMENTAL（at-least-once 由后端承载，Local 后端 best-effort）；**kafka-2pc sink = EXPERIMENTAL（豁免说明：commit-at-barrier 事务携带一个文档化残余重复窗口 [barrier commitTransaction, checkpoint durable)——保证尚未完全引擎内建，不满足判据的全称；窗口关闭或被接受后按判据晋级 PRODUCTION；配对的 kafka source 无此窗口，offset 进 checkpoint 完全引擎内建 = PRODUCTION）**。分级展示于 `StreamConnectorCatalog.renderListing`（行尾 `maturity=` 列），逐项钉定于 `TestStreamConnectorRegistryDiscovery.testMaturityGradesMatchSemanticStrengthCriterion`；conf-validate connector 校验模式对 EXPERIMENTAL 端点出非阻断 warning。参数声明支持值级规则（`sensitive` / `allowedValues` / `pattern`，规则缺省 = 显式不校验），由 connector 校验模式消费，sensitive 值在任何报告/异常文本中脱敏。
 
 **数据采样（`sample` 命令）**：`SampleableSource` 契约 + `StreamDataSampler` 驱动，经 `StreamMaintenanceMain sample type=<typeName> param=value... [limit=<n>]` 使用（connector 校验模式，registry 解析工厂；classpath 上有哪些连接器模块就发现哪些）。副作用预算与探测红线同族：只读扫描——不分配 split（file 延续 H-1）、不创建订阅（message）、不拉嵌入引擎（debezium）、不消费批数据（batch-loader H-3）、sink 全族不采样。封闭分派：`sample` 仅接受 SOURCE 类型——SINK 类型名在 connector 校验模式即 typed direction-mismatch FAIL（exit 1，不进采样分派）；SOURCE 族中实现 `SampleableSource` 的端点返回真实记录（当前内建 = file source，`String` 文本行，limit 为全局上限、无跨文件排序承诺），未实现的三个内建 source（message/debezium-cdc/batch-loader）显式 SKIP（`nop.err.stream.sample-not-supported`），绝不以空列表冒充成功。CLI 运行需 classpath 含 nop-ioc（容器反射装配，缺失时 typed 报错指引）与目标连接器模块 jar。
 
@@ -69,7 +69,7 @@ ConnectorProbeResult result = catalog.probe(ConnectorDirection.SINK, "file",
 
 ## Source API 冻结政策
 
-**两代归一（2026-10-08 完成）**：三个 legacy source（`MessageSourceFunction`/`DebeziumCdcSourceFunction`/`BatchLoaderSourceFunction`）的工厂面已全量迁 FLIP-27（`MessageSource`/`DebeziumCdcSource`/`BatchLoaderSource`，`Source`/`SplitEnumerator`/`SourceReader` 形态）——三个 legacy 类降级为程序化 API（测试/数据迁移编排器直构），工厂不再生产。**B 层表路由例外随迁移完成撤销（2026-10-02 例外 → 2026-10-08 撤销）**：debezium 表路由由 FLIP-27 split 机制自然承接（一表一 split，enumerator 分配即路由），`SubtaskShardedSourceFunction` 不再出现在任何工厂 create 路径。**冻结剩余清单**：`KafkaSourceFunction`（SPI `kafka`）为连接器面唯一剩余 legacy 代 source——其残余窗口 EO 语义钉定在 legacy 检查点契约上，迁移另立 successor（watch-only）。core 内核 `SourceFunction` 函数接口本身属算子 API 面（XPL 桥、集合源、程序化作业仍用它），不在归一范围。
+**两代归一（已完成）**：三个 legacy source（`MessageSourceFunction`/`DebeziumCdcSourceFunction`/`BatchLoaderSourceFunction`）的工厂面已全量迁 FLIP-27（`MessageSource`/`DebeziumCdcSource`/`BatchLoaderSource`，`Source`/`SplitEnumerator`/`SourceReader` 形态）——三个 legacy 类降级为程序化 API（测试/数据迁移编排器直构），工厂不再生产。**B 层表路由例外随迁移完成撤销（早期例外已撤销）**：debezium 表路由由 FLIP-27 split 机制自然承接（一表一 split，enumerator 分配即路由），`SubtaskShardedSourceFunction` 不再出现在任何工厂 create 路径。**冻结剩余清单**：`KafkaSourceFunction`（SPI `kafka`）为连接器面唯一剩余 legacy 代 source——其残余窗口 EO 语义钉定在 legacy 检查点契约上，迁移另立 successor（watch-only）。core 内核 `SourceFunction` 函数接口本身属算子 API 面（XPL 桥、集合源、程序化作业仍用它），不在归一范围。
 
 ## 维表本地物化缓存层
 
@@ -84,7 +84,7 @@ ConnectorProbeResult result = catalog.probe(ConnectorDirection.SINK, "file",
 - 配置：`ttlMs` / `refreshIntervalMs` / `refreshMaxConcurrency`（≥1）/ `maxEntries`（≥1），负值/越下界 typed 拒绝。
 - 测试锚点：`TestCachingTableLookup`（9 用例：TTL/后台刷新/**并发双断言 ≥2 与 ≤池上界**/close 幂等+typed/淘汰 victim/null 防穿透/配置校验/序列化懒重建/刷新失败保留旧值）。
 
-## Kafka 原生连接器与平台消息通道边界（2026-10-07）
+## Kafka 原生连接器与平台消息通道边界
 
 `nop-stream-connector-kafka`（`kafka` source / `kafka-2pc` sink，kafka-clients 4.3.1，与 nop-message-kafka 同版本线）与 `nop-message-kafka` 平台消息通道（`IMessageService` 的 Kafka 后端）是**双模块清晰边界**，替代方案（在 nop-message-kafka 上叠加 EO）已被裁定拒绝（语义边界混淆，双语义单实现面维护成本高于双模块）：
 

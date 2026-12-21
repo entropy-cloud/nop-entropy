@@ -183,6 +183,20 @@ Dictionaries come from two sources (11 total under `nop-code-meta/src/main/resou
 - `code/hierarchy_direction`
 - `code/provenance` — AST_EXTRACTION, SYMBOL_SOLVER, HEURISTIC, FRAMEWORK_INFERENCE, MANUAL
 
+## 符号身份（symbolKey / symbolId / registry）
+
+符号的身份是**带版本的自然键**，不是存储 id；随机 UUID、图数据库 `elementId()` 都不承担身份。
+
+- 键格式：`v1|language|kind|declaringTypeFqn|memberName|erasedParamTypes|occurrenceOrdinal`，字段长度前缀拼接，可无歧义解析（`io.nop.code.core.identity.SymbolKey`/`SymbolKeyBuilder`）。
+- 初始 id：`symbolId = sha256(indexId + ":" + symbolKey)[:36]`（`SymbolIds`），落在既有 `codeId` 36 字符域内。`indexId` 由规范化项目路径确定性派生，同一项目重建不变。
+- 唯一性由 `UK_NOP_CODE_SYMBOL_KEY(indexId, symbolKey)` 保证，不由 hash 保证；`qualifiedName` 只是展示/查询列，且明确不唯一（重载构造器会共享 `Type.Type`）。
+- `NopCodeSymbol.symbolKey`/`symbolKeyVersion`/`legacyId`：旧 UUID 行在迁移时写入 `legacyId`，并通过 `NopCodeSymbolAlias` 转发到新键。
+- registry：`NopCodeSymbolAlias(indexId, oldKey, newKey, reason, status, validFrom, validTo, deletedAt, deleteReason)`；`reason ∈ RENAME/MOVE/MERGE/SPLIT/DELETE/REVIVE/MIGRATION`，`status ∈ ACTIVE/PENDING/CONFLICT/REVIVED/INVALID`。同一 `oldKey` 指向多个 `newKey` 是冲突，解析 fail-loud 并进人工队列（`SymbolIdentityRegistry`/`SymbolAliasGraph`）。
+- 复活窗口默认 30 天：窗口内同键重现复用原 `symbolId`；窗口外提升 `occurrenceOrdinal` 得到新身份并保留谱系。
+- 派生实体（call/usage/inheritance/annotation/flow/unresolved/semantic edge）的 id 由 `EdgeKey`（`v1|edgeKind|fromSymbolKey|toSymbolKey|occurrenceOrdinal`）确定性派生，在持久化唯一入口 `saveFileResultInSession` 由 `SymbolIdentityNormalizer` 统一改写。
+- 导出契约：`symbols` 行包含 `symbolId`、`indexId`、`symbolKey`、`keyVersion`；消费者只读字段，不解析 id 内部结构。CLI 与 GraphQL 服务共用同一 `ICodeIndexExporter`，不各自生成 id。
+- 设计权威：符号身份设计档（开发记录区；按 docs-for-ai 边界规则不在本页链接）。
+
 ## Field Name Mapping (CodeIndexService)
 
 The `ExecutionFlow` domain model and `NopCodeFlow` ORM entity use different field names:

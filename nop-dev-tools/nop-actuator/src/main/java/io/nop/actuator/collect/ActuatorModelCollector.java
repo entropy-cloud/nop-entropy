@@ -209,7 +209,7 @@ public class ActuatorModelCollector {
         try {
             model = componentManager.loadComponentModel(path);
         } catch (Exception e) {
-            result.setLoadError(errorInfo(e));
+            result.setLoadError(errorInfo(e, redactor));
             result.setContent(null);
             return;
         }
@@ -263,7 +263,7 @@ public class ActuatorModelCollector {
         } catch (NopException e) {
             content.setOmittedReason("format-unsupported");
             content.setRedactionMode(ActuatorRedactor.MODE_NONE);
-            result.setLoadError(errorInfo(e));
+            result.setLoadError(errorInfo(e, redactor));
             result.setContent(null);
             return;
         }
@@ -449,10 +449,22 @@ public class ActuatorModelCollector {
         return dot < 0 ? null : name.substring(dot + 1);
     }
 
-    private NopActuatorErrorInfo errorInfo(Exception e) {
+    private static final java.util.regex.Pattern FILE_URI_IN_MESSAGE = java.util.regex.Pattern
+            .compile("(?:jar:)?file:/\\S*");
+
+    static NopActuatorErrorInfo errorInfo(Exception e, ActuatorRedactor redactor) {
         String code = e instanceof NopException ? ((NopException) e).getErrorCode()
                 : "nop.err.actuator.read-failed";
-        String message = e.getMessage() == null ? "" : e.getMessage();
+        String message;
+        if (e instanceof NopException) {
+            // Design §6.4 promises no file content: drop file:/jar:file: URIs and run the message
+            // through the value-shape redactor before it reaches the caller.
+            String raw = e.getMessage() == null ? "" : e.getMessage();
+            message = FILE_URI_IN_MESSAGE.matcher(redactor.redactValue(raw)).replaceAll("");
+        } else {
+            // Arbitrary exception messages may embed I/O details (paths, URIs) — never forward them.
+            message = "Failed to load model";
+        }
         if (message.length() > 200)
             message = message.substring(0, 200);
         return new NopActuatorErrorInfo(code, message);

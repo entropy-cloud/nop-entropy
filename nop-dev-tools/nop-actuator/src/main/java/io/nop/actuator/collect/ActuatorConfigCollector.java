@@ -192,14 +192,16 @@ public class ActuatorConfigCollector {
         return entry;
     }
 
-    private String shapeMask(ActuatorRedactor redactor, String value) {
+    static String shapeMask(ActuatorRedactor redactor, String value) {
         if (value == null || value.isEmpty())
             return null;
         if (Objects.equals(redactor.redactValue(value), value))
             return null;
         if (value.contains("://") && value.indexOf('@') > value.indexOf("://"))
             return MASK_URL_USERINFO;
-        if (value.matches(".*\\b(password|passwd|pwd|secret|token|access[_-]?key|api[_-]?key|credential)\\s*=.*"))
+        // Single source of truth for the inline credential shape: the redactor's own (?i) rule,
+        // so the mask reason can never drift from the masking decision.
+        if (ActuatorRedactor.matchesInlineCredential(value))
             return MASK_EMBEDDED_CREDENTIAL;
         return MASK_SECRET_SHAPE;
     }

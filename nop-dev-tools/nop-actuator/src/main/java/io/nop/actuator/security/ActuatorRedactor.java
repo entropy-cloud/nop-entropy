@@ -49,10 +49,18 @@ public class ActuatorRedactor {
 
     private static final Pattern URL_USER_INFO = Pattern.compile("([a-zA-Z][a-zA-Z0-9+.-]*://)([^/@\\s]+)@");
 
-    private static final Pattern INLINE_CREDENTIAL = Pattern.compile(
+    static final Pattern INLINE_CREDENTIAL = Pattern.compile(
             "(?i)\\b(password|passwd|pwd|secret|token|access[_-]?key|api[_-]?key|credential|"
                     + "client[_-]?secret|encrypt[_-]?key|aes[_-]?key)(\\s*=\\s*)"
                     + "(\"[^\"]*\"|'[^']*'|[^;&\\s]+)");
+
+    /**
+     * Whether the value carries an inline {@code key=value} credential. Single source of truth for
+     * value-shape classification, so mask reasons can never drift from the masking rules.
+     */
+    public static boolean matchesInlineCredential(String value) {
+        return value != null && INLINE_CREDENTIAL.matcher(value).find();
+    }
 
     /**
      * Normalizes a name into lowercase alphanumeric segments, inserting {@code -} at lower→upper,

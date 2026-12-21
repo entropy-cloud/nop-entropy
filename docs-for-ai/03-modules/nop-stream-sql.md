@@ -28,7 +28,7 @@ FROM TUMBLE(orders.ts, INTERVAL 5 SECOND) WHERE amount > 0 GROUP BY item]]></sou
 - **sql 文本**：EQL 语法（与 ORM 同一 parser，单一口径）；CDATA 内嵌。
 - **sinkBean**：产物 sink 绑定的 `SinkFunction` bean 名——应用需在 beans 中注册该 bean。`<sql>` 必须是模型的唯一内容（与其他 transforms/edges 并存即 fail-fast）；查询的 FROM 表名即 source 的 **bean 名**（应用以表名注册数据源 bean）。
 - **顶层唯一约束**：`<sql>` 是 model generator，必须为模型唯一内容，与其他 transforms/edges/`<sqlTransform>` 并存时 fail-fast；这不排除已放行的 `<sqlTransform>` 变换顶点。两类声明最终都必须产出 GraphIR，XML/XNode 只是声明编译产物，不是第二套 canonical 模型。
-- **canonical 展开机制与边界**：`IrStreamLauncher` 在 normalize 前调用 `SqlIrExpander.expand`，经 `ISqlStreamCompiler` SPI 把声明编译为 XNode，再由 `StreamModelNormalizer` 产出 GraphIR；不回读 XML 文本。`<sql>` 与 `<sqlTransform>` 的 IR 通路均已收口（2026-11-29 实测复核）：`SqlIrExpander` 双面扫描 `<stream>` 直接子节点与 `<transforms>` 段内的 `<sqlTransform>` 声明（`SqlIrExpander.java:43-58`），fragment 拼接后走同一 normalize → GraphIR；IR launch E2E 见 `TestSqlTransformIrLaunchE2E` / `TestSqlTransformFragmentCompile` / `TestSqlTransformE2E`。legacy `StreamModelDslBuilder` 路径继续可用。classpath 无 nop-stream-sql 时 fail-fast（`nop.err.stream.invalid-arg`，错误文案点名 nop-stream-sql 模块）。
+- **canonical 展开机制与边界**：`IrStreamLauncher` 在 normalize 前调用 `SqlIrExpander.expand`，经 `ISqlStreamCompiler` SPI 把声明编译为 XNode，再由 `StreamModelNormalizer` 产出 GraphIR；不回读 XML 文本。`<sql>` 与 `<sqlTransform>` 的 IR 通路均已收口（已实测复核）：`SqlIrExpander` 双面扫描 `<stream>` 直接子节点与 `<transforms>` 段内的 `<sqlTransform>` 声明（`SqlIrExpander.java:43-58`），fragment 拼接后走同一 normalize → GraphIR；IR launch E2E 见 `TestSqlTransformIrLaunchE2E` / `TestSqlTransformFragmentCompile` / `TestSqlTransformE2E`。legacy `StreamModelDslBuilder` 路径继续可用。classpath 无 nop-stream-sql 时 fail-fast（`nop.err.stream.invalid-arg`，错误文案点名 nop-stream-sql 模块）。
 
 ## 2. 纳入面与不支持清单
 
@@ -69,7 +69,7 @@ resolver.registerAsDefault();
 - **既有 .stream.xml 模型**：`<sql>` 为纯增量顶层元素——不含 `<sql>` 的既有模型零影响；新增 `<sql>` 时模型必须以 `<sql>` 为唯一内容（不得与既有 transforms/edges 混写），且运行期 classpath 需含 nop-stream-sql（缺失时构建期 `nop.err.stream.invalid-arg` fail-fast，文案点名模块）。
 - **schema 声明**：九受管类型名闭集（见 §1）；DATE/TIMESTAMP/DECIMAL 列绑定构建期 fail-fast（不静默近似）。
 - **D11 emit 两档**：`<sql emit="UPDATE|CLOSE">` 顶层属性——UPDATE 逐记录发射窗口当前聚合值（Kafka Streams ON_WINDOW_UPDATE 语义，隐含强制 ACCUMULATING；无 GROUP BY 的纯管道/连续聚合/join 查询声明 UPDATE 构建期 fail-fast）；CLOSE（缺省）维持窗口末单次发射。产物落 `<strategy emit>`，raw DSL 面亦可直接声明（join 引用的窗口 strategy 声明 UPDATE 时构建期 fail-fast）；triggerId 声明面保持 fail-fast（封闭枚举非自由 trigger）。
-- **时间列 lateness**（Q1 裁定=列级形态，2026-10-08）：`<schemas><field name="ts" type="bigint" lateness="20000"/>` ——仅伪表函数（TUMBLE/HOP/SESSION）时间列生效（非时间列声明、负值、无窗口聚合路径声明均构建期 fail-fast），产物映射 strategy allowedLateness（D9 管线零运行时改动）：迟到记录在窗口 end+lateness 界内更新已 fire 窗口并重发更新值；与 emit=UPDATE 正交可组合。查询级水位延迟声明未纳入（Follow-up FU-E6）。
+- **时间列 lateness**（Q1 裁定=列级形态）：`<schemas><field name="ts" type="bigint" lateness="20000"/>` ——仅伪表函数（TUMBLE/HOP/SESSION）时间列生效（非时间列声明、负值、无窗口聚合路径声明均构建期 fail-fast），产物映射 strategy allowedLateness（D9 管线零运行时改动）：迟到记录在窗口 end+lateness 界内更新已 fire 窗口并重发更新值；与 emit=UPDATE 正交可组合。查询级水位延迟声明未纳入（Follow-up FU-E6）。
 - **D9 allowedLateness 放行**：`<window>` 与 `<strategy>` 的 allowedLateness 自本 roadmap 起按语义消费（窗口关闭点推迟至 watermark 越过 lateness 界）。
 - **D10 accumulationMode 接线放行**：`<strategy accumulationMode="DISCARDING|ACCUMULATING">` 声明值真实到达窗口算子——DISCARDING 在窗口 fire 后清空内容（event-time + allowedLateness>0 时推迟清空以保迟到更新全量重发），ACCUMULATING 保留内容（迟到更新在既有归约上重发）；不声明时按 xdef 默认 DISCARDING。`ACCUMULATING_AND_RETRACTING` 构建期与运行期双层 fail-fast（spec-only）；triggerId 与窗口级 parallelism 仍保持 fail-fast（D11/D12）。
 - **聚合语义（D1）**：SQL 聚合输出为 last-value-wins 终值语义——非 append-only、非 retract；持续聚合逐条 emit 运行值。
@@ -81,7 +81,7 @@ resolver.registerAsDefault();
 - `io.nop.stream.sql.compile.StreamSqlCompiler.compile(...)` 等 String 返回重载仅作迁移 wrapper；不得把其 XML 文本回读后构建的 Transformation 图当作第二 canonical 模型。IR 执行锚点为 `TestSqlIrLaunchE2E`。
 - 求值原语：`io.nop.stream.sql.eval.StreamSqlExprCompiler`（标量子集 → StreamRecordEvaluator）、`StreamSqlAggregations`（五聚合 id 目录）。
 
-## 7. SQL 窄补强（2026-10-08 supersede）
+## 7. SQL 窄补强（supersede 旧节）
 
 - **HAVING 支持**（supersede 原 default-reject 钉码）：GROUP BY + 聚合路径编译为 aggregate 后 filter（windowed + continuous 两路径，AggregateRef 解析 `event[N]` 槽位）；canonical 形态（聚合仅出现在 HAVING）支持；无 GROUP BY 的 HAVING 与 join + HAVING typed 拒绝（`nop.err.stream.invalid-arg`）；全局聚合 + HAVING 维持排除。
 - **DISTINCT 聚合支持**（supersede 4a#6 排除与 `distinctFailsFast` 钉子）：`DistinctAggregateWrapper` 按求值后参数值去重（null 不入集）；reduce 路径 merge 重放对侧未见过的新值，恰一次计数；`AggCall` spec 增 `distinct` 字段（JSON 向后兼容，缺省 false）；snapshot/restore 经 `SqlAccShapeUtil` 形状归一化。COUNT(*) DISTINCT 以整记录为去重域。

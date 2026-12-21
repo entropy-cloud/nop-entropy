@@ -10,6 +10,9 @@ import io.nop.core.unittest.BaseTestCase;
 import io.nop.javaparser.parse.JavaParserParseResult;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 public class TestJavaParseTool extends BaseTestCase {
 
     @Test
@@ -42,9 +45,34 @@ public class TestJavaParseTool extends BaseTestCase {
                     }
                 }
             } catch (Exception e) {
-                System.out.println("解析变量类型时出错: " + variable.getName() + " - " + e.getMessage());
+                System.out.println("解析变量类型时出错: " + variable.getName() + " - " + e);
             }
         });
+    }
+
+    /**
+     * Regression test: the parser language level is JAVA_17, so modern syntax (records,
+     * pattern-matching instanceof) must parse. Before the fix the default language level was
+     * below 14 and this exact source failed to parse.
+     */
+    @Test
+    public void testParseModernJava17Syntax() {
+        String source = ""
+                + "package demo;\n"
+                + "public record Point(int x, int y) {}\n"
+                + "class Box {\n"
+                + "    int sizeOf(Object o) {\n"
+                + "        if (o instanceof String s) {\n"
+                + "            return s.length();\n"
+                + "        }\n"
+                + "        return 0;\n"
+                + "    }\n"
+                + "}\n";
+        JavaParserParseResult result = JavaParseTool.instance().parseJavaSource(null, source);
+        CompilationUnit cu = result.getCompilationUnit();
+        assertEquals(1, cu.findAll(com.github.javaparser.ast.body.RecordDeclaration.class).size(),
+                "record syntax must parse at JAVA_17");
+        assertTrue(cu.getClassByName("Box").isPresent(), "class syntax must parse at JAVA_17");
     }
 
     public void checkMethodCalls(CompilationUnit cu) {
@@ -56,7 +84,7 @@ public class TestJavaParseTool extends BaseTestCase {
             } catch (Exception e) {
                 System.out.println("非法方法调用: " + methodCall +
                         " 在位置 " + methodCall.getRange().orElse(null) +
-                        " - 错误: " + e.getMessage());
+                        " - 错误: " + e);
             }
         });
     }
@@ -68,7 +96,7 @@ public class TestJavaParseTool extends BaseTestCase {
             } catch (Exception e) {
                 System.out.println("非法字段访问: " + fieldAccess +
                         " 在位置 " + fieldAccess.getRange().orElse(null) +
-                        " - 错误: " + e.getMessage());
+                        " - 错误: " + e);
             }
         });
     }
@@ -84,7 +112,7 @@ public class TestJavaParseTool extends BaseTestCase {
                         // 可以添加更详细的泛型类型检查
                     }
                 } catch (Exception e) {
-                    System.out.println("解析泛型类型时出错: " + e.getMessage());
+                    System.out.println("解析泛型类型时出错: " + e);
                 }
             });
         });

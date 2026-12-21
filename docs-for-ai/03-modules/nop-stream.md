@@ -198,7 +198,7 @@ job/cluster/node 指标族视图映射：job 族 = 任一 `jobId` 标签维度�
 
 ### 提交前校验（conf-validate / dry-run）
 
-入口：`io.nop.stream.flow.maintain.StreamFlowMaintenanceMain`（MAINT-CLI-C，2026-12-01 审计：DSL 侧校验命令归属 flow 模块；校验核心逻辑同在 flow validate 包）：
+入口：`io.nop.stream.flow.maintain.StreamFlowMaintenanceMain`（DSL 侧校验命令归属 flow 模块；校验核心逻辑同在 flow validate 包）：
 
 ```bash
 # conf-validate：不启动作业完成层 1+2 校验；--connect 追加层 3 连通性探测

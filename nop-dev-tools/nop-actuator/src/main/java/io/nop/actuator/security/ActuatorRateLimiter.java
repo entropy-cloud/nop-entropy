@@ -27,14 +27,13 @@ import static io.nop.actuator.NopActuatorErrors.ERR_ACTUATOR_RATE_LIMITED;
 public class ActuatorRateLimiter {
     static final Duration DEFAULT_EXPIRE_AFTER_ACCESS = Duration.ofHours(1);
 
-    private volatile LocalCache<String, DefaultRateLimiter> limiters;
-
-    private volatile int cacheMaxKeys;
+    // One immutable snapshot: the cache and the bound it was built for are always read together,
+    // so a concurrent rebuild can never pair a cache with a foreign maxKeys value.
+    private volatile CacheSnapshot snapshot;
 
     public ActuatorRateLimiter() {
         int maxKeys = currentMaxKeys();
-        this.limiters = newCache(maxKeys);
-        this.cacheMaxKeys = maxKeys;
+        this.snapshot = new CacheSnapshot(newCache(maxKeys), maxKeys);
     }
 
     /**
@@ -53,11 +52,14 @@ public class ActuatorRateLimiter {
     }
 
     int cachedKeyCount() {
-        return (int) limiters.estimatedSize();
+        return (int) snapshot.cache.estimatedSize();
     }
 
     public void destroy() {
-        limiters.destroy();
+        // Serialized against cacheFor: a rebuild and a destroy can no longer interleave.
+        synchronized (this) {
+            snapshot.cache.destroy();
+        }
     }
 
     private void applyRate(DefaultRateLimiter limiter, double permitsPerSecond) {
@@ -67,18 +69,18 @@ public class ActuatorRateLimiter {
     }
 
     private LocalCache<String, DefaultRateLimiter> cacheFor(int maxKeys) {
-        LocalCache<String, DefaultRateLimiter> cache = limiters;
-        if (maxKeys == cacheMaxKeys)
-            return cache;
+        CacheSnapshot current = snapshot;
+        if (maxKeys == current.maxKeys)
+            return current.cache;
 
         synchronized (this) {
-            if (maxKeys == cacheMaxKeys)
-                return limiters;
+            current = snapshot;
+            if (maxKeys == current.maxKeys)
+                return current.cache;
 
             LocalCache<String, DefaultRateLimiter> rebuilt = newCache(maxKeys);
-            LocalCache<String, DefaultRateLimiter> old = limiters;
-            limiters = rebuilt;
-            cacheMaxKeys = maxKeys;
+            LocalCache<String, DefaultRateLimiter> old = current.cache;
+            snapshot = new CacheSnapshot(rebuilt, maxKeys);
             // Entries of the old generation are dropped: a changed bound is a configuration change, and
             // keeping both caches would defeat the bound. Concurrent readers of the old cache are safe.
             old.destroy();
@@ -95,6 +97,16 @@ public class ActuatorRateLimiter {
         config.setMaximumSize(maxKeys);
         config.setExpireAfterAccess(DEFAULT_EXPIRE_AFTER_ACCESS);
         return LocalCache.newCache("nop-actuator-rate-limiter", config);
+    }
+
+    private static final class CacheSnapshot {
+        final LocalCache<String, DefaultRateLimiter> cache;
+        final int maxKeys;
+
+        CacheSnapshot(LocalCache<String, DefaultRateLimiter> cache, int maxKeys) {
+            this.cache = cache;
+            this.maxKeys = maxKeys;
+        }
     }
 
     private int currentMaxKeys() {

@@ -13,6 +13,7 @@ import io.nop.api.core.time.CoreMetrics;
 import java.util.ArrayList;
 
 import static io.nop.actuator.ActuatorConfigs.CFG_ACTUATOR_DEFAULT_PAGE_SIZE;
+import static io.nop.actuator.ActuatorConfigs.CFG_ACTUATOR_MAX_MODEL_BYTES;
 import static io.nop.actuator.ActuatorConfigs.CFG_ACTUATOR_MAX_PAGE_SIZE;
 import static io.nop.actuator.ActuatorConfigs.CFG_ACTUATOR_MAX_RESPONSE_BYTES;
 import static io.nop.actuator.ActuatorConstants.WARN_LIMIT_CLAMPED;
@@ -29,6 +30,24 @@ public class ActuatorRuntime {
     private final ActuatorRedactor redactor = new ActuatorRedactor();
 
     private final ActuatorRateLimiter rateLimiter = new ActuatorRateLimiter();
+
+    public ActuatorRuntime() {
+        // Fail fast at startup instead of silently clamping or failing on the first request (design §4.3).
+        requirePositive(CFG_ACTUATOR_MAX_PAGE_SIZE.get(), "nop.actuator.max-page-size");
+        requirePositive(CFG_ACTUATOR_DEFAULT_PAGE_SIZE.get(), "nop.actuator.default-page-size");
+        requirePositive(CFG_ACTUATOR_MAX_RESPONSE_BYTES.get(), "nop.actuator.max-response-bytes");
+        requirePositive(CFG_ACTUATOR_MAX_MODEL_BYTES.get(), "nop.actuator.max-model-bytes");
+        if (CFG_ACTUATOR_DEFAULT_PAGE_SIZE.get() > CFG_ACTUATOR_MAX_PAGE_SIZE.get())
+            throw new NopException(ERR_ACTUATOR_INVALID_ARGUMENT)
+                    .param(ARG_DETAIL, "nop.actuator.default-page-size must be <= nop.actuator.max-page-size: "
+                            + CFG_ACTUATOR_DEFAULT_PAGE_SIZE.get() + " > " + CFG_ACTUATOR_MAX_PAGE_SIZE.get());
+    }
+
+    private static void requirePositive(int value, String name) {
+        if (value <= 0)
+            throw new NopException(ERR_ACTUATOR_INVALID_ARGUMENT)
+                    .param(ARG_DETAIL, name + " must be positive: " + value);
+    }
 
     public ActuatorAccessGuard getAccessGuard() {
         return accessGuard;
