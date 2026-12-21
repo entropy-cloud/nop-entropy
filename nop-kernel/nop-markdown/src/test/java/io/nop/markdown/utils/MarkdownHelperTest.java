@@ -114,4 +114,22 @@ class MarkdownHelperTest {
                 () -> MarkdownHelper.changeLinkUrl(text, list, List.of("only-one")));
         assertEquals("nop.err.markdown.pos-list-size-not-match", e.getErrorCode());
     }
+
+    /**
+     * F-kernel-observability-15 守卫单测：仅转义未被反斜杠保护的 |，已转义的 \| 原样保留
+     * （幂等），换行替换为空格、回车移除。
+     */
+    @Test
+    void testEscapeCell() {
+        assertEquals(" ", MarkdownHelper.escapeCell(null));
+        assertEquals(" ", MarkdownHelper.escapeCell(""));
+        // 裸 | 被转义
+        assertEquals("a\\|b", MarkdownHelper.escapeCell("a|b"));
+        // 幂等：已转义输入不变
+        assertEquals("a\\|b", MarkdownHelper.escapeCell("a\\|b"));
+        // 字面「反斜杠+竖线」（如正则 \|）不被改写
+        assertEquals("\\|", MarkdownHelper.escapeCell("\\|"));
+        // 换行替换为空格、回车移除
+        assertEquals("a b", MarkdownHelper.escapeCell("a\r\nb"));
+    }
 }

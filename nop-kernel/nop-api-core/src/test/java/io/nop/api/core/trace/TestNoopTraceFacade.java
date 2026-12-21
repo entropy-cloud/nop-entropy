@@ -68,6 +68,38 @@ public class TestNoopTraceFacade {
     }
 
     /**
+     * F-kernel-observability-06 守卫单测：captureScope 返回只读快照句柄——
+     * close/detach 不改变任何线程的 trace 状态，getTraceId 返回捕获时刻的值；
+     * attachTraceId(null) 返回空 scope 且不变更线程状态。
+     */
+    @Test
+    public void testCaptureScopeIsReadOnlySnapshot() {
+        try (TraceScope scope = facade.startSpan("op")) {
+            String traceId = facade.currentTraceId();
+            TraceScope snapshot = facade.captureScope();
+            assertEquals(traceId, snapshot.getTraceId());
+            snapshot.close();
+            assertEquals(traceId, facade.currentTraceId(), "snapshot close must not alter thread state");
+            snapshot.detach();
+            assertEquals(traceId, facade.currentTraceId(), "snapshot detach must not alter thread state");
+        }
+        assertNull(facade.currentTraceId());
+
+        // 无活动 trace：空 scope，close/detach 无效果
+        TraceScope empty = facade.captureScope();
+        assertNull(empty.getTraceId());
+        empty.close();
+        empty.detach();
+        assertNull(facade.currentTraceId());
+
+        // attachTraceId(null)：空 scope，不变更线程状态
+        TraceScope nullScope = facade.attachTraceId(null);
+        assertNull(nullScope.getTraceId());
+        nullScope.close();
+        assertNull(facade.currentTraceId());
+    }
+
+    /**
      * no-op span 为共享无状态单例：多次 startSpan 返回同一实例（Exit Criteria 的 isSameAs 断言）。
      */
     @Test

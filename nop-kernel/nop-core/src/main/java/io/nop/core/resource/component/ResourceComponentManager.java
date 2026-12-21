@@ -22,6 +22,7 @@ import io.nop.commons.util.CollectionHelper;
 import io.nop.commons.util.StringHelper;
 import io.nop.commons.util.objects.Pair;
 import io.nop.core.CoreConfigs;
+import io.nop.core.CoreErrors;
 import io.nop.api.core.time.CoreMetrics;
 import io.nop.core.resource.IResource;
 import io.nop.core.resource.IResourceObjectLoader;
@@ -85,7 +86,7 @@ public class ResourceComponentManager implements IResourceComponentManager, ICon
      */
     public static ResourceComponentManager instanceAsManager() {
         if (!(_instance instanceof ResourceComponentManager))
-            throw new UnsupportedOperationException("model load listener requires ResourceComponentManager instance");
+            throw new NopException(CoreErrors.ERR_COMPONENT_MANAGER_NOT_RESOURCE_MANAGER);
         return (ResourceComponentManager) _instance;
     }
 
@@ -375,7 +376,6 @@ public class ResourceComponentManager implements IResourceComponentManager, ICon
             IResourceLoadingCache<ComponentCacheEntry> cache = makeModelCache(modelType, resourcePath);
             ComponentCacheEntry entry = cache.require(resourcePath);
             if (StringHelper.isEmpty(transform) || modelType.equals(transform)) {
-                logLoadUsedTime(resourcePath, beginTime);
                 return entry.model;
             }
 
@@ -406,13 +406,11 @@ public class ResourceComponentManager implements IResourceComponentManager, ICon
             } catch (CompletionException e) {
                 Throwable cause = e.getCause();
                 throw NopException.adapt(cause == null ? e : cause);
-            } finally {
-                logLoadUsedTime(resourcePath, beginTime);
             }
-        } catch (RuntimeException e) {
-            // 加载失败路径同样记录耗时（WI6 观测面完整）
+        } finally {
+            // F-kernel-observability-12：统一由外层 finally 记录耗时（成功/失败各路径恰好一次），
+            // 避免 transform 失败路径内外重复记录——touch 监听器计数翻倍、slow warn 打印两次
             logLoadUsedTime(resourcePath, beginTime);
-            throw e;
         }
     }
 

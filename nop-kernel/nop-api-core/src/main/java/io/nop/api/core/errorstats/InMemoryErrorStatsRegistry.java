@@ -21,7 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>结构：ConcurrentHashMap per-code 聚合（count/firstSeq/lastSeq/firstAt/lastAt/lastParams/
  * windowStart）。entries 上限 {@code nop.error-stats.max-codes}（缺省 4096）：超限 best-effort
- * 单次扫描淘汰最旧 lastAt 条目——无锁热路径，淘汰即丢 count（诊断数据可接受损失）。</p>
+ * 单次扫描淘汰最旧 lastAt 条目——record 全局单锁串行（保证不丢不重），淘汰即丢 count
+ * （诊断数据可接受损失）。</p>
  *
  * <p>限流（Phase 2，缺省关闭）：启用时同 code 在滚动窗口（windowStart 锚点，超窗重置恢复）
  * 内计数达 min-count 后 {@code record} 返回 false——只抑制打印，不抑制统计。</p>
@@ -83,12 +84,10 @@ public class InMemoryErrorStatsRegistry implements IErrorStatsRegistry {
         if (errorCode == null)
             throw new IllegalArgumentException("errorCode is null");
 
-        Entry entry = entries.computeIfAbsent(errorCode, k -> {
-            // 超限防御：条目已达上限时不再新增 code（本次记录仍会执行，仅不入册——
-            // best-effort 单次扫描淘汰最旧 lastAt 条目，无锁热路径）
-            evictIfOverflow();
-            return new Entry();
-        });
+        // F-kernel-observability-07：淘汰放在 computeIfAbsent 之外——CHM 契约禁止
+        // mapping function 内修改本 map（同 bin 并发 compute 会触发 Recursive update）
+        evictIfOverflow();
+        Entry entry = entries.computeIfAbsent(errorCode, k -> new Entry());
 
         long now = CoreMetrics.currentTimeMillis();
         boolean first = (entry.count == 0);

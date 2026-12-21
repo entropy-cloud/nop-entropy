@@ -275,8 +275,6 @@ public class BaseContext implements IContext {
             LOG.trace("nop.context-enter:seq={},createThread={}", seq, threadName);
             BaseContextProvider.contextHolder().set(this);
             return task.call();
-        } catch (Exception e) {
-            throw e;
         } finally {
             LOG.trace("nop.context-leave:seq={},createThread={}", seq, threadName);
             if (oldCtx != null) {

@@ -56,6 +56,7 @@ public interface TraceFacade {
      *   <li>实现禁止返回 null；调用方仍按可空处理以容忍异常实现；</li>
      *   <li>header 名大小写不敏感；值可能为 String 或 List（沿用 {@code ApiHeaders.getHeader}
      *       解包语义）；多个 {@code traceparent} 值 → 按 W3C 规则视为非法 → 新建 root；</li>
+     *   <li>{@code headers} 为 null 视为无头（新建 root trace），实现禁止抛 NPE；</li>
      *   <li>无协议能力的实现（如 no-op 默认）回落为局部生成器 scope（不跨进程传播，
      *       {@link #currentTraceparent()} 返回 null）。</li>
      * </ul>
@@ -77,11 +78,13 @@ public interface TraceFacade {
     }
 
     /**
-     * 捕获当前线程 trace 上下文快照（observability WI3）：返回的 scope 在任意线程 open 后，
-     * {@link #currentTraceId()} 恢复为捕获时刻的值。供 {@code IContext.runOnContext /
-     * executeWithContext} 等跨线程分发点恢复视图（设计 §9.6 跨线程可见性契约）。
+     * 捕获当前线程 trace 上下文只读快照（observability WI3）：返回的 scope 是快照句柄——
+     * close/detach 均不改变任何线程的 trace 状态，{@link TraceScope#getTraceId()} 返回
+     * 捕获时刻的 traceId。跨线程恢复视图必须走 {@link #attachTraceId(String)}（开启侧，
+     * 在目标线程 open、close）。供 {@code IContext.runOnContext / executeWithContext}
+     * 等跨线程分发点读取捕获值（设计 §9.6 跨线程可见性契约）。
      *
-     * <p>无活动 trace 时返回的 scope 行为为空（open/close 均无效果，不产生分配语义承诺外的变化）。</p>
+     * <p>无活动 trace 时返回空 scope（getTraceId 为 null，close/detach 均无效果）。</p>
      */
     default TraceScope captureScope() {
         String traceId = currentTraceId();
@@ -93,7 +96,8 @@ public interface TraceFacade {
     /**
      * 以给定 traceId 建立本线程 trace 作用域（跨线程视图恢复的开启侧）。恢复场景
      * 无原始 spanId——实现允许以合成 spanId 建立远端 parent 形态上下文（traceId
-     * 精确、父链路近似）。默认实现委托 no-op 门面局部状态。
+     * 精确、父链路近似）。traceId 为 null 时实现必须返回空 scope（无状态变更），
+     * 与 no-op 实现行为一致。默认实现委托 no-op 门面局部状态。
      */
     default TraceScope attachTraceId(String traceId) {
         return NoopTraceFacade.INSTANCE.attachTraceId(traceId);

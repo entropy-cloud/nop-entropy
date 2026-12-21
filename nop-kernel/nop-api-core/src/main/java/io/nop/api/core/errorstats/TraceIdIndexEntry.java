@@ -3,10 +3,6 @@
  */
 package io.nop.api.core.errorstats;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-
 /**
  * errorCode→traceId 有界环形索引条目（observability WI12，Plan 2629）。
  *

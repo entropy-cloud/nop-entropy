@@ -37,13 +37,22 @@ public class MarkdownHelper {
 
     public static String escapeCell(String content) {
         if (content == null || content.isEmpty()) return " ";
-        // 幂等转义：上游（如 docx 的 w:t 级 escapeMarkdown）可能已把 | 转义成 \|，
-        // 先还原再统一转义，避免产生 \\| 双重转义
-        return content
-                .replace("\\|", "|")
-                .replace("|", "\\|")  // 转义管道符
-                .replace("\n", " ")   // 替换换行为空格
-                .replace("\r", "");    // 移除回车符
+        // F-kernel-observability-15：按字符扫描，仅转义未被反斜杠保护的 |——已转义的 \|
+        // 原样保留（幂等），字面「反斜杠+竖线」（如正则 \|）不被改写
+        StringBuilder sb = new StringBuilder(content.length() + 8);
+        for (int i = 0, n = content.length(); i < n; i++) {
+            char c = content.charAt(i);
+            if (c == '\r')
+                continue;
+            if (c == '\n') {
+                sb.append(' ');
+                continue;
+            }
+            if (c == '|' && (i == 0 || content.charAt(i - 1) != '\\'))
+                sb.append('\\');
+            sb.append(c);
+        }
+        return sb.toString();
     }
 
 

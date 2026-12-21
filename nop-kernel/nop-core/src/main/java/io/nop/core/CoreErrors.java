@@ -392,6 +392,10 @@ public interface CoreErrors {
             "nop.err.core.component.undefined-component-model-transform",
             "组件模型[{modelType}]没有定义转换类型[{transform}]，无法转换到指定类型", ARG_MODEL_TYPE, ARG_TRANSFORM);
 
+    ErrorCode ERR_COMPONENT_MANAGER_NOT_RESOURCE_MANAGER = define(
+            "nop.err.core.component.manager-not-resource-manager",
+            "模型触达监听器要求全局实例为 ResourceComponentManager");
+
     ErrorCode ERR_COMPONENT_INVALID_MODEL_PATH =
             define("nop.err.core.component.invalid-model-path",
                     "模型路径格式不合法:{resourcePath}", ARG_RESOURCE_PATH);
