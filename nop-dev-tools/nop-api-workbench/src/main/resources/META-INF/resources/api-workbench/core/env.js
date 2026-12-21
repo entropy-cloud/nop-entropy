@@ -24,6 +24,26 @@ export class EnvStore {
         this._store.update(state => ({...state, current: name}));
     }
 
+    deleteEnv(name) {
+        this._store.update(state => {
+            const envs = {...state.envs};
+            delete envs[name];
+            const current = state.current === name ? Object.keys(envs)[0] || null : state.current;
+            return {...state, envs, current};
+        });
+    }
+
+    setVar(envName, key, value) {
+        this._store.update(state => {
+            const vars = {...(state.envs[envName] || {})};
+            if (value === null)
+                delete vars[key];
+            else
+                vars[key] = value;
+            return {...state, envs: {...state.envs, [envName]: vars}};
+        });
+    }
+
     currentVars() {
         const state = this._store.state;
         return state.current ? (state.envs[state.current] || {}) : {};

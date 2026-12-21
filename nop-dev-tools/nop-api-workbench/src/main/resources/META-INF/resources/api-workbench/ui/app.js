@@ -8,6 +8,7 @@ import {createDocsPanel} from './docs.js';
 import {createGraphQLWorkbench} from './graphql-workbench.js';
 import {createRestWorkbench} from './rest-workbench.js';
 import {openConnectionDialog} from './connection-dialog.js';
+import {openEnvDialog} from './env-dialog.js';
 import {ConnectionStore, HistoryStore} from '../core/connections.js';
 import {EnvStore} from '../core/env.js';
 import {parseSdl} from '../core/sdl.js';
@@ -125,6 +126,14 @@ function renderConnectionBar(host) {
         rerender();
     });
 
+    const envManageBtn = h('button', {
+        class: 'aw-btn',
+        title: 'Manage environments',
+        onclick: () => {
+            openEnvDialog({envStore: envs, onChange: () => rerender()});
+        }
+    }, '⚙');
+
     const badge = introspectionOk
             ? h('span', {class: 'aw-badge aw-badge--ok', title: 'Schema introspection available'}, 'introspection ✓')
             : h('span', {class: 'aw-badge aw-badge--warn',
@@ -159,6 +168,7 @@ function renderConnectionBar(host) {
                 }
             }, '+ Connection'),
             envSelect,
+            envManageBtn,
             badge,
             h('button', {
                 class: 'aw-btn',

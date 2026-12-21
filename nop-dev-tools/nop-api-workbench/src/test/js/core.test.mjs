@@ -194,3 +194,27 @@ describe('proxy body encoding', () => {
         assert.ok(decoded.args.password.includes('密码'));
     });
 });
+
+describe('EnvStore management', () => {
+    test('deleteEnv removes and fixes current', () => {
+        const es = new EnvStore('aw-t7', memoryStorage());
+        es.setEnv('dev', {a: 1});
+        es.setEnv('prod', {a: 2});
+        es.select('dev');
+        es.deleteEnv('dev');
+        assert.equal(es.state.current, 'prod');
+        assert.ok(!('dev' in es.state.envs));
+        es.deleteEnv('prod');
+        assert.equal(es.state.current, null);
+    });
+
+    test('setVar adds, updates and removes', () => {
+        const es = new EnvStore('aw-t8', memoryStorage());
+        es.setEnv('dev', {});
+        es.setVar('dev', 'k1', 'v1');
+        es.setVar('dev', 'k1', 'v2');
+        assert.equal(es.currentVars().k1, 'v2');
+        es.setVar('dev', 'k1', null);
+        assert.ok(!('k1' in es.currentVars()));
+    });
+});
