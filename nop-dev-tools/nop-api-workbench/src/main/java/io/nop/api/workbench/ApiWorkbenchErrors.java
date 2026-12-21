@@ -40,4 +40,10 @@ public interface ApiWorkbenchErrors {
 
     ErrorCode ERR_API_WORKBENCH_PROXY_REQUEST_FAILED = define("nop.err.api-workbench.proxy-request-failed",
             "Proxy request failed: {detail}", ARG_DETAIL);
+
+    ErrorCode ERR_API_WORKBENCH_NOT_SUPPORTED = define("nop.err.api-workbench.not-supported",
+            "Api workbench capability is not supported in this deployment");
+
+    ErrorCode ERR_API_WORKBENCH_REMOTE_LOGIN_FAILED = define("nop.err.api-workbench.remote-login-failed",
+            "Remote login failed: {detail}", ARG_DETAIL);
 }
