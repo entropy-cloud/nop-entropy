@@ -9,6 +9,19 @@ import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
 import {writeFileSync, mkdirSync} from 'node:fs';
 
+function collectText(node, out = []) {
+    if (node.nodeType === 3 && node.textContent != null)
+        out.push(String(node.textContent));
+    for (const child of node.children || [])
+        collectText(child, out);
+    return out.join(' ');
+}
+
+function memoryStorage() {
+    const map = new Map();
+    return {getItem: k => map.has(k) ? map.get(k) : null, setItem: (k, v) => map.set(k, String(v))};
+}
+
 function makeElement(tag) {
     const el = {
         nodeType: 1,
@@ -79,6 +92,37 @@ globalThis.document = {
 
 // app.js runs main() at import time when readyState is complete
 await import('../../main/resources/META-INF/resources/api-workbench/ui/app.js');
+const {createRestWorkbench} = await import('../../main/resources/META-INF/resources/api-workbench/ui/rest-workbench.js');
+const {openEnvDialog} = await import('../../main/resources/META-INF/resources/api-workbench/ui/env-dialog.js');
+const {EnvStore} = await import('../../main/resources/META-INF/resources/api-workbench/core/env.js');
+const {HistoryStore} = await import('../../main/resources/META-INF/resources/api-workbench/core/connections.js');
+
+describe('rest workbench and env dialog boot', () => {
+    test('rest workbench renders tree host and manual-mode affordances', () => {
+        const host = document.createElement('div');
+        const panel = createRestWorkbench({
+            getConnection: () => null,
+            getEnv: () => new EnvStore('aw-smoke', memoryStorage()),
+            schemaProvider: () => null,
+            bizTreeProvider: () => [],
+            history: new HistoryStore('aw-smoke', memoryStorage())
+        });
+        host.append(panel);
+        const text = collectText(host);
+        assert.ok(text.includes('Response'), 'response panel rendered');
+        assert.ok(text.includes('JSON mode'), 'manual JSON mode toggle rendered');
+        assert.ok(text.includes('cURL preview'), 'curl echo section rendered');
+    });
+
+    test('env dialog renders create/delete affordances', () => {
+        const envStore = new EnvStore('aw-smoke2', memoryStorage());
+        envStore.setEnv('dev', {baseUrl: 'http://dev'});
+        const dialogs = document.body.children.length;
+        openEnvDialog({envStore, onChange: () => {}});
+        assert.equal(document.body.children.length, dialogs + 1, 'dialog appended to body');
+        document.body.children[document.body.children.length - 1].remove();
+    });
+});
 
 describe('workbench shell boot smoke', () => {
     test('main() builds the shell without throwing (B2 regression)', () => {
