@@ -6,7 +6,8 @@
   - P0 全部 9 项修复完成：plan 2646（completed，独立 closure audit PASS）——B-1、T-1、T-2、T-3a/b、T-4a-d。
   - P1 修复完成：plan 2648（T-5 全部 9 项）、2649（T-6 全部 15 项）、2650（T-8 全部 7 项 + actuator 白名单）、2651（T-7 全部 4 项修复；nop-ib SurefireBridge/delegateToMaven 两条经 Step 0 live 复现裁误报——修复已在 fa2a6dcd11 等先前提交落地）。四份 plan 均经独立 draft review 与独立 closure audit PASS。
   - 误报更正：审查 findings 中 nop-ib-part1 F-02/F-03（SurefireBridge CWD、delegateToMaven pending）经 live 复现裁定为误报（代码已在先前提交修复/签名本就参数化）；nop-stream-core-part3 F-01 SpanSummaryBuffer 包装前缀在 1.58/1.63 实测不可复现，已做防御性加固。
-  - 剩余：P2 批量项（169 Minor）与 docs-for-ai SSOT 清理（T-9）仍 open，待 successor plans。
+  - P2 批量收口（2026-12-21）：169 条 Minor 全量核查处置——fixed 115 / already-fixed 18 / waived(exception-exempt，用户裁定 ISE/IAE 英文消息可用) 4 / skip 29（并发场景分析、误报、他人 WIP 冲突、design-tradeoff 等有据裁定）/ test 补齐 2。台账：`p2-triage/`（17 个单元）；提交链见 daily log 2026-12-20 P2 收口条目。剩余 watch-only ~10 项与 8 条他人 WIP 冲突项待复审（各台账登记）。
+  - SSOT 清理（T-9）已落地：提交 48b8418b6f（规范文档去时间演化/去工单编号、锚点 ID 与 ir-fp 版本修正、JDK 口径统一、AGENTS 白名单对齐）。
 - **审查区间**：`5af098bf7644d5c37604750950083556cd905dc9..HEAD`（2026-11-20 → 2026-12-20），全仓 513 个提交，其中触及审查范围 280 个
 - **范围过滤**（用户指定）：仅 `*.java`（排除 `src/test`、`*Test.java`/`*Tests.java`/`*TestCase.java`）与 `docs-for-ai/**`：净差异 808 文件，+70,074 / −10,150 行
 - **产物**：diff HTML 导出 `_tmp/review-2026-12-20/html/`（index + 280 逐提交页 + 82 模块净差异页 + raw patch）；分项报告见本目录 `findings/`（23 份，284 条原始 findings）
