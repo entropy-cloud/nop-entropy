@@ -42,3 +42,12 @@
 - `TestApiWorkbenchEndToEnd`（JunitBaseTestCase 全容器）：模块发现、门控开/关 bean 装配、capabilities 公开探针、
   schema/bizTree admin 放行 + 匿名平台 auth 拒绝、SDL 含自身 BizObject——nop-ib 通道绿（见 roadmap T2 状态）。
 - 前端 JS 35 用例 + Java 26 用例全绿；浏览器端第 4/10 步仍需人工。
+
+## T3 浏览器验收状态（2026-12-22 更新）
+
+- 自动化尝试：cua computer-use 于启动 Chrome 时被取消，UI 自动化通道不可用。
+- 请人工执行（两实例仍在运行）：
+  - 主实例（工作台已启用）：`http://127.0.0.1:8080/api-workbench/`（登录 nop/123）
+  - 远端实例：`http://127.0.0.1:8081/api-workbench/`（同凭据，验证跨应用连接时作为 target）
+- 检查点：页面渲染无 console 错误、连接对话框（token 掩码/显隐）、GraphQL 编辑器补全与执行、REST 树与 JSON 模式、深浅色切换、无 CSP 违规告警。
+- 逻辑层已被 41 个 JS 用例（含 boot-smoke DOM 启动）覆盖；本项为最终视觉验收。
