@@ -199,7 +199,7 @@ export function createGraphQLWorkbench({getConnection, getEnv, schemaProvider, h
         if (data && data.errors) {
             container.append(h('div', {class: 'aw-error'},
                     ...data.errors.map(err => h('div', {class: 'aw-error__item'},
-                            err.message || JSON.stringify(err))));
+                            err.message || JSON.stringify(err)))));
         }
         if (data && data.data !== undefined) {
             container.append(h('pre', {class: 'aw-pre'}, prettyJson(data.data)));
