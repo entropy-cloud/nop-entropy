@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns:ioc="ioc">
+    <!--
+      All workbench beans are gated by the master switch nop.api-workbench.enabled.
+      Its default (true for dev/test profile, false otherwise) is computed by
+      ApiWorkbenchInitializer before the IoC container evaluates this condition;
+      explicit configuration always wins. When disabled the BizModel bean is
+      absent and the endpoints return 404.
+    -->
+    <bean id="nopApiWorkbenchBizModel" class="io.nop.api.workbench.biz.ApiWorkbenchBizModel">
+        <ioc:condition>
+            <if-property name="nop.api-workbench.enabled" value="true"/>
+        </ioc:condition>
+    </bean>
+</beans>

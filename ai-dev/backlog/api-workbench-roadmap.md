@@ -47,7 +47,7 @@
 
 | # | Work Item | Status | Deps | AC（要点） |
 |---|-----------|--------|------|-----------|
-| I1 | 模块骨架 `nop-api-workbench`（落 `nop-dev-tools` 组）：pom（parent=nop-entropy）、模块 `_vfs` 下 `nop/api-workbench` beans 目录（`_module` 标记 + `app-api-workbench.beans.xml` 门控）、ICoreInitializer 按 `nop.profile` 计算 `nop.api-workbench.enabled` 缺省、配置键全集（02-api-contract 配置表） | `todo` | D4 | 开关 off 时全部 bean 不装配、URL 404；profile dev/test 缺省 on；`mvnw test -pl` 绿 |
+| I1 | 模块骨架 `nop-api-workbench`（落 `nop-dev-tools` 组）：pom（parent=nop-entropy）、模块 `_vfs` 下 `nop/api-workbench` beans 目录（`_module` 标记 + `app-api-workbench.beans.xml` 门控）、ICoreInitializer 按 `nop.profile` 计算 `nop.api-workbench.enabled` 缺省、配置键全集（02-api-contract 配置表） | `planned`（2026-12-21 代码落盘完成：pom + beans + `_module` + `ApiWorkbenchConfigs/Defaults/Initializer/BizModel(capabilities)` + `TestApiWorkbenchDefaults`；nop-ib `check --paths` 编译通过（job-mxxaakbu-3 compiled=true）。**测试执行待补**：共享工作树存在其他会话未提交脏 pom（nop-data-bundle 缺 version → reactor 不可解析；nop-db-migration pom 脏改 → nop-ib 模型持续 stale 全量回退），目标测试 `TestApiWorkbenchDefaults` 未能在脏树上单独跑绿；树干净后立即补跑并标 `done`） | D4 | 开关 off 时全部 bean 不装配、URL 404；profile dev/test 缺省 on；`mvnw test -pl` 绿 |
 | I2 | SSRF 守卫 + 代理端点 `ApiWorkbench__proxy`：内网 deny（强制）+ IP-literal/redirect 重校验、allowed-hosts、信任集（内存态/limit/trust-extension）、header allowlist、响应上限/超时 | `todo` | I1 | 守卫单测全覆盖（内网/redirect/白名单/limit）；不变量 1/2 成立 |
 | I3 | 内省端点：`capabilities` / `schema` / `bizTree`（本机 IBizObjectManager + 远程 SDL 解析）+ `trustHosts` + `remoteLogin` | `todo` | I1 | 本机 bizTree 覆盖 demo 应用全部 BizModel；SDL 与 `DevDoc.graphql()` 一致 |
 | I4 | 前端状态核 + transport（`core/` ConnectionStore/EnvStore/HistoryStore + Local/ProxyTransport，localStorage namespace 隔离） | `todo` | I1 | 纯 JS 单测（轻量 runner）；core 无 DOM 依赖 |

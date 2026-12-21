@@ -25,6 +25,7 @@
         <module>nop-devtools-gateway</module>
         <module>nop-devtools-recorder</module>
         <module>nop-actuator</module>
+        <module>nop-api-workbench</module>
     </modules>
 
 </project>
