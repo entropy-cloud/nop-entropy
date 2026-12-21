@@ -41,7 +41,7 @@ java -jar nop-cli.jar refactor rename preview --language orm \
 
 先认清字段在 Java 面的形态：orm 属性 `billingDate` 在生成实体中是 `_billingDate` 字段 + `get/setBillingDate` 访问器——**没有名为 `billingDate` 的 Java 声明**，`--symbol <fqn>.billingDate` 会 fail-closed `UNRESOLVED_TARGET`。v1 结构化索引下的可用面：
 
-- **参数/局部变量**（first-rung，path 内绑定）：`rename apply --file <p> --offset <字节偏移> --new-name paymentDate <p>`（offset 指到声明标识符）。
+- **参数/局部变量**（first-rung，path 内绑定）：`rename apply --file <p> --offset（字节偏移） <字节偏移> --new-name paymentDate <p>`（offset 指到声明标识符）。
 - **成员改名**（getter/setter/字段）：FQN 形式仅 TYPE 进 FQN 定位表；成员 FQN 可解析但**接收者形态调用**（`obj.setX(...)`）按 fail-closed CONFLICT 拒绝（测试内既决行为，非缺陷）——跨文件成员改名等价于手工等价步骤。
 
 以下三类是 v1 已知边界，走手工等价 + 显式记录（见 ③）：

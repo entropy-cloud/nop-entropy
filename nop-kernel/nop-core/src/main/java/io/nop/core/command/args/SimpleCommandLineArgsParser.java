@@ -74,7 +74,11 @@ public class SimpleCommandLineArgsParser {
     public CommandLineArgs parse(String... args) {
         CommandLineArgs commandLineArgs = new CommandLineArgs();
         for (String arg : args) {
-            if (arg.startsWith("--")) {
+            if (arg.equals("--")) {
+                // end-of-options separator (picocli convention): keep as a
+                // non-option argument instead of failing on the empty option name
+                commandLineArgs.addNonOptionArg(arg);
+            } else if (arg.startsWith("--")) {
                 String optionText = arg.substring(2);
                 String optionName;
                 String optionValue = null;

@@ -22,6 +22,7 @@
 | 批量 pattern 改写（apply） | `Refactor__applyRewrite` / CLI `apply` | 同上 | RefactorResult（applied=true ⟺ 全部计划文件落盘成功；任一文件写盘失败 fail-loud 抛 `NopRefactorException`，无部分成功结果——见「落盘与并发契约」） |
 | rename（preview） | `Refactor__previewRename` / CLI `nop-cli refactor rename preview (--symbol <fqn> \| --file <p> --offset <n>) --new-name <id> [--language <id>] [--json] <files...>` | RenameInput：paths（搜索域，按 `--language` 映射的 lint 语言过滤的文件集）+ fqn 或 path+byteOffset（恰一）+ newName；`--language` 默认 `java`（java=java 适配、orm=orm 适配） | RefactorResult（跨文件改写计划 + symbolIntact） |
 | rename（apply） | `Refactor__applyRename` / CLI `nop-cli refactor rename apply <同上参数>` | 同上 | RefactorResult（applied=true ⟺ 全部目标文件落盘成功；落盘语义与 fail-loud 边界同上行） |
+  （offset 定位约定：**字节偏移**而非字符偏移——UTF-8 文件含多字节字符时两者不同；私有成员同类裸调用点按保守面 CONFLICT 拒绝，见 roadmap F3）
 
 ### RefactorResult 载荷（字段不缩水）
 
