@@ -61,8 +61,8 @@
 | # | Work Item | Status | Deps |
 |---|-----------|--------|------|
 | T1 | 后端单测：内省 API、代理转发、SSRF 防护、鉴权拒绝路径 | `planned`（2026-12-22 现状：模块 Java suite 18 已绿（守卫/转发/分组/默认值，job-mxxaakbu-62）——覆盖代理转发、SSRF 三层、header 过滤；**待补**：admin 鉴权拒绝路径（BizModel 容器级测试）、bizTree 对拍 demo 应用全量 BizModel；随后标 done） | I-* |
-| T2 | E2E：宿主应用引入模块 → 页面可用 → GraphQL/REST 调试 → 远程第二 Nop 应用联调 | `todo` | I-* |
-| T3 | 手工验收记录（ai-dev/testing/） | `todo` | T2 |
+| T2 | E2E：宿主应用引入模块 → 页面可用 → GraphQL/REST 调试 → 远程第二 Nop 应用联调 | `planned`（2026-12-22：**T2a 容器级 E2E 官方通道绿**——`TestApiWorkbenchEndToEnd`(5, JunitBaseTestCase 全容器 + enableActionAuth) run=31 failed=0 errors=0（job-mxxaakbu-119，model refresh 吸收 autotest/h2 pom 变更后 fast path）：模块发现/门控开 bean 装配/capabilities 匿名探针/schema+bizTree admin 放行 + 匿名平台 auth 拒绝/SDL 含自身 BizObject。**实测发现并修复**：AutoTest 容器中 `app-*.beans.xml` 未被拾取 → 改生产同款 `_vfs/nop/autoconfig/nop-api-workbench.beans` 注册；`@cfg:` 无缺省需 `|default`；H2/test-checker 夹具。**T2b 真实容器**（quarkus-demo 打包 + 远程第二实例联调）pending——共享环境阻断：nop-ioc aop 产物 class v70（并发会话新 JDK 经 nop-ib 编译）vs Maven JVM v69，全树 Maven 回退必崩（签名已录 job-93/97）；步骤见 `ai-dev/testing/2026-12-22-api-workbench-real-container-acceptance.md`） | I-* |
+| T3 | 手工验收记录（ai-dev/testing/） | `todo`（验收步骤与复核口径已落 `ai-dev/testing/2026-12-22-api-workbench-real-container-acceptance.md`，随 T2b 一并执行） | T2 |
 
 ### Phase A — 深度审计（Audit）
 
