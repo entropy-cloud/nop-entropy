@@ -6,6 +6,7 @@
 import {h, clear} from './components.js';
 import {createDocsPanel} from './docs.js';
 import {createGraphQLWorkbench} from './graphql-workbench.js';
+import {createRestWorkbench} from './rest-workbench.js';
 import {ConnectionStore, HistoryStore} from '../core/connections.js';
 import {EnvStore} from '../core/env.js';
 import {parseSdl} from '../core/sdl.js';
@@ -18,6 +19,7 @@ const envs = new EnvStore(NAMESPACE);
 
 let schema = parseSdl(null);
 let sdlSource = null;
+let localBizTree = null;
 
 async function loadSchema(connection) {
     if (!connection) {
@@ -69,6 +71,28 @@ function currentEnv() {
     return envs;
 }
 
+function bizTreeProvider() {
+    return localBizTree;
+}
+
+async function loadBizTree(connection) {
+    if (!connection || connection.remote) {
+        localBizTree = null;
+        return;
+    }
+    try {
+        const base = (connection.url || '').replace(/\/+$/, '');
+        const headers = {'Accept': 'application/json'};
+        if (connection.token)
+            headers['x-access-token'] = connection.token;
+        const response = await fetch(base + '/r/ApiWorkbench__bizTree', {headers});
+        const payload = await response.json();
+        localBizTree = Array.isArray(payload) ? payload : null;
+    } catch (e) {
+        localBizTree = null;
+    }
+}
+
 function renderConnectionBar(host) {
     clear(host);
     const select = h('select', {class: 'aw-select'},
@@ -80,6 +104,7 @@ function renderConnectionBar(host) {
     select.addEventListener('change', async () => {
         connections.select(select.value);
         await loadSchema(currentConnection());
+        await loadBizTree(currentConnection());
         rerender();
     });
 
@@ -228,25 +253,34 @@ async function main() {
             getEnv: currentEnv,
             schemaProvider: () => schema,
             history
+        }),
+        rest: createRestWorkbench({
+            getConnection: currentConnection,
+            getEnv: currentEnv,
+            schemaProvider: () => schema,
+            bizTreeProvider,
+            history
         })
     };
+    let activeWorkbench = 'graphql';
 
     function rerender() {
         renderConnectionBar(connectionBar);
         clear(workbenchHost);
-        workbenchHost.append(workbenches.graphql);
+        workbenchHost.append(workbenches[activeWorkbench]);
         renderHistory(historyHost);
+        for (const tab of tabs.querySelectorAll('.aw-tab'))
+            tab.classList.toggle('aw-tab--active', tab.dataset.workbench === activeWorkbench);
     }
 
     const tabs = h('div', {class: 'aw-tabs'},
-            h('button', {class: 'aw-tab aw-tab--active', onclick: e => {
-                e.target.classList.add('aw-tab--active');
+            h('button', {class: 'aw-tab aw-tab--active', dataset: {workbench: 'graphql'}, onclick: () => {
+                activeWorkbench = 'graphql';
+                rerender();
             }}, 'GraphQL'),
-            h('button', {class: 'aw-tab', onclick: e => {
-                e.target.classList.add('aw-tab--active');
-                // REST workbench lands with I6; placeholder pane keeps the IA
-                clear(workbenchHost);
-                workbenchHost.append(h('div', {class: 'aw-meta aw-pad'}, 'REST workbench: coming next (I6).'));
+            h('button', {class: 'aw-tab', dataset: {workbench: 'rest'}, onclick: () => {
+                activeWorkbench = 'rest';
+                rerender();
             }}, 'REST')
     );
 
@@ -260,6 +294,7 @@ async function main() {
     );
 
     await loadSchema(currentConnection());
+    await loadBizTree(currentConnection());
     rerender();
 }
 
