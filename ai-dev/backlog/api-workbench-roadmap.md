@@ -38,20 +38,23 @@
 |---|-----------|--------|------|
 | D1 | 设计文档骨架：目录 + 核心决策 + 风险（`ai-dev/design/api-workbench/README.md`，D-01..D-09 + R-1..R-5 + OQ-1/2） | `done`（2026-12-21 基于证据底账 F1..F14/E1..E18 定稿骨架） | R1,R2 |
 | D2 | 设计独立架构审查（≥1 轮，Blocker/Major 修复后复判） | `done`（2026-12-21 两轮：round-1 FAIL 2B/4M → B1/B2/M1-M3 修复；round-2 FAIL 2M/3watch-only → M1 实现路径②（ICoreInitializer 计算缺省）+ R-6 XSS 风险 + 信任集内存态，当轮吸收；预算 ≤2 轮用满，watch-only×3 移交 D3。报告：`ai-dev/audits/api-workbench/2026-12-21-design-review-round-{1,2}.md`） | D1 |
-| D3 | 设计细化定稿：前后端契约（内省 API、代理 API、多连接管理）、UI 信息架构、安全边界（admin 鉴权、代理 SSRF 防护） | `todo` | D2 |
-| D4 | 回填实现 work items（拆 WI 与验收标准） | `todo` | D3 |
+| D3 | 设计细化定稿：后端 API 契约（`ai-dev/design/api-workbench/02-api-contract.md`：6 端点 + 配置键 + 错误语义 + 5 不变量）、前端架构与信息架构（`03-frontend-architecture.md`：core/transport/ui 分层、P0 清单映射、CSP/XSS 渲染约束、轻量编辑层）、OQ-1 判否修正 D-06、OQ-3 裁定 | `done`（2026-12-21；OQ-1 实测 DevDoc methods loader 面向全局变量判否，改 BizObjectManager 注册表 + SDL 解析） | D2 |
+| D4 | 回填实现 work items（拆 WI 与验收标准，见 Phase I） | `done`（2026-12-21，I1..I8） | D3 |
 
 ### Phase I — 开发（Implementation）
 
-> WI 待 D4 回填；以下为预期交付面占位。
+> WI 按设计 D4 回填；每项验收标准（AC）见对应行。实现顺序按依赖图。
 
-| # | Work Item | Status | Deps |
-|---|-----------|--------|------|
-| I-x | 新模块 `nop-dev-tools/nop-api-workbench` 骨架：pom、beans、配置开关、可选装配 | `todo` | D4 |
-| I-x | 后端内省/代理 API（GraphQL schema 获取、Biz 服务列表与参数元数据、通用代理转发多后端） | `todo` | D4 |
-| I-x | GraphQL Workbench 前端（schema 浏览、编辑器、执行、结果/错误面板、连接管理） | `todo` | D4 |
-| I-x | REST Workbench 前端（服务树、参数表单、请求构建、响应展示、连接管理） | `todo` | D4 |
-| I-x | 多后端连接管理（URL 列表、鉴权 token 配置、连通性探测、代理转发） | `todo` | D4 |
+| # | Work Item | Status | Deps | AC（要点） |
+|---|-----------|--------|------|-----------|
+| I1 | 模块骨架 `nop-api-workbench`（落 `nop-dev-tools` 组）：pom（parent=nop-entropy）、模块 `_vfs` 下 `nop/api-workbench` beans 目录（`_module` 标记 + `app-api-workbench.beans.xml` 门控）、ICoreInitializer 按 `nop.profile` 计算 `nop.api-workbench.enabled` 缺省、配置键全集（02-api-contract 配置表） | `todo` | D4 | 开关 off 时全部 bean 不装配、URL 404；profile dev/test 缺省 on；`mvnw test -pl` 绿 |
+| I2 | SSRF 守卫 + 代理端点 `ApiWorkbench__proxy`：内网 deny（强制）+ IP-literal/redirect 重校验、allowed-hosts、信任集（内存态/limit/trust-extension）、header allowlist、响应上限/超时 | `todo` | I1 | 守卫单测全覆盖（内网/redirect/白名单/limit）；不变量 1/2 成立 |
+| I3 | 内省端点：`capabilities` / `schema` / `bizTree`（本机 IBizObjectManager + 远程 SDL 解析）+ `trustHosts` + `remoteLogin` | `todo` | I1 | 本机 bizTree 覆盖 demo 应用全部 BizModel；SDL 与 `DevDoc.graphql()` 一致 |
+| I4 | 前端状态核 + transport（`core/` ConnectionStore/EnvStore/HistoryStore + Local/ProxyTransport，localStorage namespace 隔离） | `todo` | I1 | 纯 JS 单测（轻量 runner）；core 无 DOM 依赖 |
+| I5 | GraphQL Workbench UI：三区编辑器、SDL 词法补全 + 叶子节点自动展开、Docs 树（可搜索）、Execute/结果树/错误定位、Prettify、历史回填 | `todo` | I3,I4 | P0-1..P0-4, P0-9, P0-10 逐条验收 |
+| I6 | REST Workbench UI：服务树、参数表单（type→控件族）+ JSON 兜底、Execute → curl 回显 + 响应三段、能力降级（R-2b 手动模式） | `todo` | I3,I4 | P0-7 + R-2b 降级路径验收 |
+| I7 | 连接管理 UI：连接 CRUD + 切换联动、Authorize 对话框、远端登录引导（remoteLogin/粘贴 token）、信任 host 添加流、环境变量 + `{{var}}` 插值 | `todo` | I4,I2 | P0-5/6/8 + D-08 登录两路径验收 |
+| I8 | 主题与安全渲染：design tokens 深浅色、CSP、text-only 渲染（禁 innerHTML）、`/api-workbench/` 入口页 | `todo` | I5,I6 | CSP meta 生效；源码 grep 无 innerHTML；深浅色切换 |
 
 ### Phase T — 测试（Testing）
 
