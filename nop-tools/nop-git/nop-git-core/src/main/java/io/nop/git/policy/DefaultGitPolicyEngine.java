@@ -29,16 +29,20 @@ public final class DefaultGitPolicyEngine implements IGitPolicyEngine {
     private final Appendable reviewOut;
     // session-scoped approvals: when the CLI guard resolves a review, the
     // facade re-evaluation of the same request must not prompt again
-    private final java.util.Set<String> approvedRequests = new java.util.HashSet<>();
+    // (F-nop-git-11: the engine instance is shared between the CLI guard
+    // and the facade, so these must be concurrent-safe)
+    private final java.util.Set<String> approvedRequests =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
     // how each review was resolved (env|interactive), recorded in the audit
     // line so an environment-driven approval stays visible (plan 2582)
-    private final java.util.Map<String, String> reviewSources = new java.util.HashMap<>();
+    private final java.util.Map<String, String> reviewSources =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     public DefaultGitPolicyEngine(GitPolicyConfig config, Path projectRoot,
                                   java.io.Reader input, LongSupplier clockNanos,
                                   Appendable reviewOut) {
         this.config = config;
-        this.auditFile = projectRoot == null ? null
+        this.auditFile = projectRoot == null || config.auditLog() == null ? null
                 : projectRoot.resolve(config.auditLog());
         this.stdin = input instanceof BufferedReader buffered
                 ? buffered : new BufferedReader(input);
@@ -102,6 +106,11 @@ public final class DefaultGitPolicyEngine implements IGitPolicyEngine {
     @Override
     public GitPolicyMode mode() {
         return config.mode();
+    }
+
+    @Override
+    public boolean hasPathRules() {
+        return !config.pathRules().isEmpty();
     }
 
     // ------------------------------------------------------------------
@@ -267,7 +276,14 @@ public final class DefaultGitPolicyEngine implements IGitPolicyEngine {
 
     @Override
     public boolean resolveReview(IGitOperationRequest request, GitVerdict verdict) {
-        String key = request.rawCommand() + "|" + verdict.reason();
+        // F-nop-git-06: the approval key is the normalized operation + flags
+        // + verdict, not the raw command text — the CLI guard and the facade
+        // build different rawCommand spellings for the same operation
+        // ("switch -b x" vs "checkout -b x", trailing spaces). Paths are
+        // deliberately excluded: the facade expands a pathspec into actual
+        // worktree paths while the CLI keeps the literal argument, so
+        // including them would re-prompt.
+        String key = approvalKey(request, verdict);
         if (approvedRequests.contains(key))
             return true; // already approved in this engine session
         if ("1".equals(System.getenv("NOP_GIT_REVIEW_APPROVED"))) {
@@ -313,6 +329,11 @@ public final class DefaultGitPolicyEngine implements IGitPolicyEngine {
         return false; // review timed out, operation denied
     }
 
+    private static String approvalKey(IGitOperationRequest request, GitVerdict verdict) {
+        return request.operation() + "|" + String.join(",", request.flags())
+                + "|" + verdict.reason();
+    }
+
     // ------------------------------------------------------------------
     // audit (JSON Lines, single write with the final outcome)
     // ------------------------------------------------------------------
@@ -327,13 +348,17 @@ public final class DefaultGitPolicyEngine implements IGitPolicyEngine {
         json.append(",\"rawCommand\":\"").append(escape(request.rawCommand())).append('"');
         json.append(",\"normalizedOperation\":\"").append(escape(request.operation())).append('"');
         json.append(",\"flags\":").append(jsonArray(request.flags()));
-        json.append(",\"paths\":").append(jsonArray(request.paths()));
+        json.append(",\"paths\":").append(jsonArray(truncatePaths(request.paths())));
+        // F-nop-git-09: `git add .` in a large tree would otherwise carry the
+        // whole worktree file list unbounded; the dropped count is recorded
+        if (request.paths().size() > MAX_AUDIT_PATHS)
+            json.append(",\"pathsTruncated\":")
+                    .append(request.paths().size() - MAX_AUDIT_PATHS);
         json.append(",\"remote\":\"").append(escape(request.remote())).append('"');
         json.append(",\"matchedRuleIds\":").append(jsonArray(verdict.matchedRuleIds()));
         json.append(",\"verdict\":\"").append(verdict.effect()).append('"');
         // plan 2582: how a required review was resolved stays in the audit
-        String reviewSource = reviewSources
-                .get(request.rawCommand() + "|" + verdict.reason());
+        String reviewSource = reviewSources.get(approvalKey(request, verdict));
         if (reviewSource != null)
             json.append(",\"reviewSource\":\"").append(reviewSource).append('"');
         if (mode() == GitPolicyMode.OBSERVE) {
@@ -347,9 +372,28 @@ public final class DefaultGitPolicyEngine implements IGitPolicyEngine {
             Files.writeString(auditFile, json.toString(), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException e) {
-            throw new NopGitException("cannot write audit log "
-                    + auditFile + ": " + e.getMessage(), e);
+            // F-nop-git-11: the operation has already executed (or was
+            // already denied), so an audit write failure must not turn a
+            // completed repository state change into a CLI failure;
+            // degrade to a stderr warning
+            String reason = e.toString();
+            try {
+                reviewOut.append("warning: cannot write audit log " + auditFile
+                        + ": " + reason + "\n");
+            } catch (IOException ignored) {
+                // review channel unavailable too: nothing more we can do
+            }
         }
+    }
+
+    /**
+     * Cap for the paths array in one audit line (F-nop-git-09).
+     */
+    private static final int MAX_AUDIT_PATHS = 50;
+
+    private static List<String> truncatePaths(List<String> values) {
+        return values.size() <= MAX_AUDIT_PATHS ? values
+                : values.subList(0, MAX_AUDIT_PATHS);
     }
 
     private String enforceHypothetical(IGitOperationRequest request) {
@@ -360,11 +404,27 @@ public final class DefaultGitPolicyEngine implements IGitPolicyEngine {
     }
 
     private static String escape(String value) {
-        return value == null ? "" : value
-                .replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\n", "\\n")
-                .replace("\r", "\\r");
+        // F-nop-git-11: control characters other than \n/\r must be escaped
+        // too, or the audit line stops being valid JSON
+        if (value == null)
+            return "";
+        var sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '\\' -> sb.append("\\\\");
+                case '"' -> sb.append("\\\"");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                default -> {
+                    if (c < 0x20)
+                        sb.append(String.format("\\u%04x", (int) c));
+                    else
+                        sb.append(c);
+                }
+            }
+        }
+        return sb.toString();
     }
 
     private static String jsonArray(List<String> values) {

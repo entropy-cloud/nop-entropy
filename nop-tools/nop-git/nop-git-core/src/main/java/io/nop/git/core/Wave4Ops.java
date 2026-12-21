@@ -23,7 +23,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * Implementation of the Wave 4 facade operations (P2 commands, worktree,
@@ -117,7 +116,21 @@ final class Wave4Ops {
 
     static void rm(Repository repository, String path, boolean cached, boolean force) {
         try (Git git = new Git(repository)) {
+            if (force && !cached) {
+                // F-nop-git-10: JGit RmCommand has no force flag and refuses
+                // files with uncommitted modifications; native `git rm -f`
+                // removes them, so bypass the check — drop the index entry,
+                // then delete the worktree file
+                git.rm().addFilepattern(path).setCached(true).call();
+                File file = new File(repository.getWorkTree(), path);
+                if (file.isFile() && !file.delete())
+                    throw new NopGitException("rm failed for '" + path
+                            + "': cannot delete worktree file");
+                return;
+            }
             git.rm().addFilepattern(path).setCached(cached).call();
+        } catch (NopGitException e) {
+            throw e;
         } catch (Exception e) {
             throw new NopGitException("rm failed for '" + path + "': " + e.getMessage(), e);
         }
@@ -261,6 +274,7 @@ final class Wave4Ops {
         try (Git git = new Git(repository)) {
             final org.eclipse.jgit.api.PushCommand cmd0 = git.push().setRemote(remote);
             org.eclipse.jgit.api.PushCommand cmd = cmd0;
+            String upstreamBranch = null;
             if (refspec != null && !refspec.isEmpty()) {
                 // "branch" shorthand means branch:branch
                 if (!refspec.contains(":") && !refspec.startsWith("refs/"))
@@ -271,16 +285,8 @@ final class Wave4Ops {
             if (setUpstream) {
                 // plan 2582: no refspec means the current branch ("push -u
                 // origin" is a legal operation, never an NPE)
-                String branch = refspec == null || refspec.isEmpty()
+                upstreamBranch = refspec == null || refspec.isEmpty()
                         ? currentBranch(repository) : refspec.split(":")[0];
-                // upstream mapping recorded below (JGit PushCommand has no setSetUpstream)
-                // remember upstream mapping for pull convenience
-                if (refspec == null || refspec.isEmpty() || !refspec.contains(":")) {
-                    repository.getConfig().setString("branch", branch, "remote", remote);
-                    repository.getConfig().setString("branch", branch, "merge",
-                            "refs/heads/" + branch);
-                    repository.getConfig().save();
-                }
             }
             for (org.eclipse.jgit.transport.PushResult result : cmd.call()) {
                 for (org.eclipse.jgit.transport.RemoteRefUpdate update : result.getRemoteUpdates()) {
@@ -293,6 +299,16 @@ final class Wave4Ops {
                                 + "': " + update.getMessage());
                     }
                 }
+            }
+            // F-nop-git-10: record the upstream only after the push actually
+            // succeeded — a remote-rejected push must not leave the branch
+            // configured to track an upstream it never reached
+            if (upstreamBranch != null && (refspec == null || refspec.isEmpty()
+                    || !refspec.contains(":"))) {
+                repository.getConfig().setString("branch", upstreamBranch, "remote", remote);
+                repository.getConfig().setString("branch", upstreamBranch, "merge",
+                        "refs/heads/" + upstreamBranch);
+                repository.getConfig().save();
             }
         } catch (NopGitException e) {
             throw e;
@@ -347,7 +363,9 @@ final class Wave4Ops {
                     .setFastForward(noFf
                             ? MergeCommand.FastForwardMode.NO_FF
                             : MergeCommand.FastForwardMode.FF)
-                    .setStrategy(MergeStrategy.RESOLVE)
+                    // F-nop-git-10: native git defaults to ort/recursive;
+                    // RESOLVE produces false conflicts on criss-cross history
+                    .setStrategy(MergeStrategy.RECURSIVE)
                     .call();
             if (result.getMergeStatus().isSuccessful())
                 return;
@@ -379,7 +397,7 @@ final class Wave4Ops {
         }
     }
 
-    static NopGitCommit cherryPick(Repository repository, String commit, Consumer<NopGitCommit> unused) {
+    static NopGitCommit cherryPick(Repository repository, String commit) {
         try (Git git = new Git(repository)) {
             ObjectId id = repository.resolve(commit);
             if (id == null)
@@ -390,7 +408,9 @@ final class Wave4Ops {
             }
             org.eclipse.jgit.revwalk.RevCommit newHead = result.getNewHead();
             if (newHead == null)
-                return null;
+                // F-nop-git-10: a FAILED cherry-pick must not silently look
+                // like a no-op with exit 0
+                throw new NopGitException("cherry-pick failed: " + result.getStatus());
             return new NopGitCommit(newHead.getName(),
                     newHead.abbreviate(7).name(),
                     newHead.getAuthorIdent().getName(),
@@ -401,12 +421,23 @@ final class Wave4Ops {
                                     newHead.getAuthorIdent().getTimeZoneOffset() * 60)),
                     newHead.getShortMessage(),
                     newHead.getFullMessage(),
-                    List.of());
+                    parentIds(newHead));
         } catch (NopGitException e) {
             throw e;
         } catch (Exception e) {
             throw new NopGitException("cherry-pick failed: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * F-nop-git-10: the picked commit carries its real parent ids.
+     */
+    private static List<String> parentIds(RevCommit commit) {
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < commit.getParentCount(); i++) {
+            ids.add(commit.getParent(i).getName());
+        }
+        return ids;
     }
 
     static void cloneRepository(File from, File to) {

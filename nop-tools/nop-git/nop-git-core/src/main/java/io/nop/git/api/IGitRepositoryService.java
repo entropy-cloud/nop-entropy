@@ -122,6 +122,12 @@ public interface IGitRepositoryService extends AutoCloseable {
     String topLevel();
 
     /**
+     * Whether the repository is bare ({@code rev-parse
+     * --is-inside-work-tree} prints false for a bare repository).
+     */
+    boolean isBare();
+
+    /**
      * Read a config value (key like {@code user.name}) from the given scope.
      *
      * @return the value, or null when the key is not set

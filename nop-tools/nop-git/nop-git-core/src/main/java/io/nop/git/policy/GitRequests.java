@@ -83,6 +83,16 @@ public final class GitRequests {
             int colon = spec.indexOf(':');
             String src = colon < 0 ? spec : spec.substring(0, colon);
             String dst = colon < 0 ? null : spec.substring(colon + 1);
+            if (colon >= 0 && src.isEmpty() && dst != null && !dst.isEmpty()) {
+                // F-nop-git-13: ":<target>" is a deletion refspec — mark the
+                // canonical delete flag so branch-level rules see it, like
+                // the leading "+" marks force
+                flags.add("--delete");
+                String branch = dst.startsWith("refs/heads/")
+                        ? dst.substring("refs/heads/".length()) : dst;
+                targetBranch = branch;
+                return this;
+            }
             String branch = dst == null || dst.isEmpty() ? src : dst;
             if (branch.startsWith("refs/heads/"))
                 branch = branch.substring("refs/heads/".length());
@@ -174,8 +184,10 @@ public final class GitRequests {
 
     /**
      * Canonicalize a path for rule matching: absolute, normalized (resolves
-     * {@code ..} segments); symlinks are not resolved because rule authors
-     * write repository-relative globs against the logical path.
+     * {@code ..} segments) and, for paths that exist on disk, symlink-
+     * resolved (F-nop-git-13: a {@code deny_paths: ["secrets/**"]} rule must
+     * also catch access through a symlink pointing into {@code secrets});
+     * stored repo-relative so path-rule globs match the rule author's view.
      */
     static String canonicalize(String rawPath, String baseDir) {
         if (rawPath == null || rawPath.isEmpty())
@@ -185,6 +197,23 @@ public final class GitRequests {
         Path path = Path.of(rawPath);
         // resolve + normalize kills ../ traversal before matching
         Path absolute = base.resolve(path).normalize();
+        // resolve symlinks when the path exists (deleted/renamed paths keep
+        // the logical form, which is all rule authors can match anyway)
+        if (java.nio.file.Files.exists(absolute)) {
+            try {
+                absolute = absolute.toRealPath();
+                // toRealPath may also resolve the base itself (macOS /var →
+                // /private/var); relativize against whichever base matches
+                Path realBase = java.nio.file.Files.exists(base) ? base.toRealPath() : base;
+                if (absolute.startsWith(base))
+                    return base.relativize(absolute).toString();
+                if (absolute.startsWith(realBase))
+                    return realBase.relativize(absolute).toString();
+                return absolute.toString();
+            } catch (IOException e) {
+                // keep the normalized logical path
+            }
+        }
         // store repo-relative when the path lives under the repository
         if (absolute.startsWith(base))
             return base.relativize(absolute).toString();

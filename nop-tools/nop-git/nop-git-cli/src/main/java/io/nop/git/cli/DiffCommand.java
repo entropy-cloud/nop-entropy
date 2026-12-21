@@ -27,25 +27,42 @@ final class DiffCommand {
         boolean stat = false;
         String rev = null;
         List<String> paths = new ArrayList<>();
+        boolean afterSeparator = false;
         for (String arg : args) {
             if (arg.startsWith("--nop-git-internal"))
                 continue;
             switch (arg) {
                 case "--cached" -> cached = true;
                 case "--stat" -> stat = true;
-                case "--" -> { /* path separator, remaining are paths */ }
+                case "--" -> afterSeparator = true;
                 default -> {
                     if (arg.startsWith("-")) {
                         ctx.err().println("error: unknown option `" + strip(arg) + "'");
                         return GitCompatCli.EXIT_USAGE;
                     }
-                    if (rev == null && paths.isEmpty()) {
+                    if (afterSeparator) {
+                        paths.add(arg); // after "--" everything is a path
+                    } else if (rev == null && paths.isEmpty()) {
                         rev = arg; // first non-option arg: <rev> shape
                     } else {
                         paths.add(arg);
                     }
                 }
             }
+        }
+
+        // F-nop-git-07: the pathspec used to be collected and silently
+        // ignored, amplifying the diff scope with exit 0; fail loudly as a
+        // usage error instead of reporting a wider diff than requested
+        if (!paths.isEmpty()) {
+            ctx.err().println("error: nop-git diff does not support pathspec limiting; "
+                    + "unhandled paths: " + String.join(" ", paths));
+            return GitCompatCli.EXIT_USAGE;
+        }
+        if (cached && rev != null) {
+            // the rev was silently dropped when --cached was also given
+            ctx.err().println("error: --cached cannot be combined with a revision");
+            return GitCompatCli.EXIT_USAGE;
         }
 
         DiffOptions options = cached ? new DiffOptions(true, null, stat)

@@ -53,6 +53,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -80,6 +81,13 @@ public final class JGitRepositoryService implements IGitRepositoryService {
      * repositories).
      */
     private static final int ABBREV = 7;
+
+    /**
+     * Memory guard for worktree-side diff content (F-nop-git-08): a worktree
+     * file larger than this is reported as binary instead of being read whole
+     * into memory. The object-store side already has JGit's isLarge guard.
+     */
+    private static final int MAX_WORKTREE_DIFF_BYTES = 16 * 1024 * 1024;
 
     private final Repository repository;
     private final IGitPolicyEngine policy;
@@ -382,6 +390,11 @@ public final class JGitRepositoryService implements IGitRepositoryService {
     }
 
     @Override
+    public boolean isBare() {
+        return repository.isBare();
+    }
+
+    @Override
     public String configGet(String key, GitConfigScope scope) {
         return guarded(GitRequests.of("config", repoPath(), "config --get " + key),
                 () -> doGetConfig(key, scope));
@@ -431,8 +444,11 @@ public final class JGitRepositoryService implements IGitRepositoryService {
 
     @Override
     public void add(String filepattern) {
-        // path rules need the actual worktree paths the pattern matches
-        List<String> paths = expandPathspec(filepattern);
+        // path rules need the actual worktree paths the pattern matches, but
+        // the O(worktree) expansion is only worth its cost when the active
+        // policy actually carries path rules (F-nop-git-09)
+        List<String> paths = policy != null && policy.isActive() && policy.hasPathRules()
+                ? expandPathspec(filepattern) : List.of();
         var builder = GitRequests.builder("add", repoPath(), "add " + filepattern);
         paths.forEach(builder::path);
         guarded(builder.build(), () -> doAdd(filepattern));
@@ -529,9 +545,13 @@ public final class JGitRepositoryService implements IGitRepositoryService {
 
     @Override
     public void checkout(String branch, boolean create) {
-        guarded(GitRequests.of("checkout", repoPath(),
-                "checkout " + (create ? "-b " : "") + branch),
-                () -> {
+        var builder = GitRequests.builder("checkout", repoPath(),
+                "checkout " + (create ? "-b " : "") + branch);
+        // F-nop-git-06: keep the flag set identical to the CLI guard request
+        // so the session approval key matches ("checkout -b x")
+        if (create)
+            builder.canonicalFlag("-b");
+        guarded(builder.build(), () -> {
                     Wave4Ops.checkout(repository, branch, create);
                     return null;
                 });
@@ -692,8 +712,12 @@ public final class JGitRepositoryService implements IGitRepositoryService {
     @Override
     public void push(String remote, String refspec, boolean setUpstream) {
         var builder = GitRequests.builder("push", repoPath(),
-                "push " + remote + " " + (refspec == null ? "" : refspec));
+                "push " + (setUpstream ? "-u " : "") + remote + " " + (refspec == null ? "" : refspec));
         builder.remote(remote, repository.getConfig().getString("remote", remote, "url"));
+        // F-nop-git-06: mirror the CLI guard's "-u" flag so the session
+        // approval key matches for "push -u origin"
+        if (setUpstream)
+            builder.canonicalFlag("-u");
         if (refspec != null && !refspec.isEmpty()) {
             // force-semantic normalization single point (plan 2582): the
             // refspec path handles "+", wildcards and refs/heads/ prefixes
@@ -758,8 +782,7 @@ public final class JGitRepositoryService implements IGitRepositoryService {
     @Override
     public NopGitCommit cherryPick(String commit) {
         return guarded(GitRequests.of("cherry-pick", repoPath(), "cherry-pick " + commit),
-                () -> Wave4Ops.cherryPick(repository, commit, c -> {
-                }));
+                () -> Wave4Ops.cherryPick(repository, commit));
     }
 
     @Override
@@ -868,26 +891,42 @@ public final class JGitRepositoryService implements IGitRepositoryService {
      */
     private List<String> expandPathspec(String filepattern) {
         List<String> matches = new ArrayList<>();
+        File root = repository.getWorkTree();
+        Path rootPath = root.toPath();
+        String prefix = filepattern == null || filepattern.equals(".")
+                || filepattern.equals("-A") || filepattern.equals("--all")
+                ? "" : filepattern.replaceAll("/+$", "") + "/";
         try {
-            File root = repository.getWorkTree();
-            Path rootPath = root.toPath();
-            String prefix = filepattern == null || filepattern.equals(".")
-                    || filepattern.equals("-A") || filepattern.equals("--all")
-                    ? "" : filepattern.replaceAll("/+$", "") + "/";
-            try (var stream = Files.walk(rootPath)) {
-                stream.filter(Files::isRegularFile)
-                        .filter(p -> !p.startsWith(rootPath.resolve(".git")))
-                        .forEach(p -> {
-                            String rel = rootPath.relativize(p).toString().replace(File.separatorChar, '/');
-                            if (prefix.isEmpty() || rel.startsWith(prefix))
-                                matches.add(rel);
-                            else if (prefix.endsWith("/"))
-                                // also match a directory argument itself being a file
-                                if (rel.startsWith(prefix.substring(0, prefix.length() - 1))
-                                        && rel.contains("/"))
-                                    matches.add(rel);
-                        });
-            }
+            Files.walkFileTree(rootPath, new java.nio.file.SimpleFileVisitor<>() {
+                @Override
+                public java.nio.file.FileVisitResult preVisitDirectory(Path dir,
+                        BasicFileAttributes attrs) {
+                    // prune before descending: the walk must never enter .git
+                    // (F-nop-git-09: filtering after the walk is O(all files))
+                    if (rootPath.relativize(dir).toString().equals(".git"))
+                        return java.nio.file.FileVisitResult.SKIP_SUBTREE;
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult visitFileFailed(Path file, IOException exc) {
+                    // an unreadable entry must not fail every add (F-nop-git-09)
+                    return java.nio.file.FileVisitResult.SKIP_SUBTREE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult visitFile(Path p,
+                        BasicFileAttributes attrs) {
+                    String rel = rootPath.relativize(p).toString()
+                            .replace(File.separatorChar, '/');
+                    // exact-match guard: prefix "src/" must not pull in
+                    // "srcfoo/bar" (F-nop-git-09)
+                    if (prefix.isEmpty() || rel.startsWith(prefix)
+                            || rel.equals(filepattern))
+                        matches.add(rel);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
         } catch (IOException e) {
             throw wrap("cannot expand pathspec '" + filepattern + "'", e);
         }
@@ -1022,7 +1061,11 @@ public final class JGitRepositoryService implements IGitRepositoryService {
 
     private CanonicalTreeParser treeParser(ObjectId treeId) throws IOException {
         CanonicalTreeParser parser = new CanonicalTreeParser();
-        parser.reset(reader(), treeId);
+        // F-nop-git-08: the reader is borrowed only for the tree load; close
+        // it instead of leaking one parser construction per diff
+        try (ObjectReader reader = repository.newObjectReader()) {
+            parser.reset(reader, treeId);
+        }
         return parser;
     }
 
@@ -1045,11 +1088,13 @@ public final class JGitRepositoryService implements IGitRepositoryService {
 
     private List<DiffEntry> detectRenames(ObjectId oldTree,
                                           AbstractTreeIterator newSide) throws IOException {
-        TreeWalk walk = new TreeWalk(repository);
-        walk.setRecursive(true);
-        walk.addTree(treeParser(oldTree));
-        walk.addTree(newSide);
-        return detectRenames(walk);
+        // F-nop-git-08: close the walk, it leaks otherwise on the status path
+        try (TreeWalk walk = new TreeWalk(repository)) {
+            walk.setRecursive(true);
+            walk.addTree(treeParser(oldTree));
+            walk.addTree(newSide);
+            return detectRenames(walk);
+        }
     }
 
     /**
@@ -1196,6 +1241,11 @@ public final class JGitRepositoryService implements IGitRepositoryService {
             File file = new File(repository.getWorkTree(), entry.getNewPath());
             if (!file.isFile())
                 return new RawText(new byte[0]);
+            // F-nop-git-08: guard the worktree side like the object-store
+            // side (isLarge) — a multi-GB modified data file must not be
+            // read whole into memory; treat it as binary
+            if (Files.size(file.toPath()) > MAX_WORKTREE_DIFF_BYTES)
+                return null;
             byte[] bytes = Files.readAllBytes(file.toPath());
             return asText(bytes);
         } catch (IOException e) {

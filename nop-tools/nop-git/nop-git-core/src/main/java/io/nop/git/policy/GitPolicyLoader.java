@@ -86,8 +86,7 @@ public final class GitPolicyLoader {
         String defaultEffect = map.get("default_effect") == null
                 ? null : str(map.get("default_effect"));
         String auditLog = map.get("audit_log") == null ? null : str(map.get("audit_log"));
-        Integer reviewTimeout = map.get("review_timeout_seconds") == null
-                ? null : ((Number) map.get("review_timeout_seconds")).intValue();
+        Integer reviewTimeout = parseInt(map.get("review_timeout_seconds"), source);
         String version = map.get("git_version_string") == null
                 ? null : str(map.get("git_version_string"));
 
@@ -174,6 +173,24 @@ public final class GitPolicyLoader {
 
     private static String str(Object value) {
         return value == null ? null : value.toString();
+    }
+
+    /**
+     * F-nop-git-11: parse {@code review_timeout_seconds} with an explicit
+     * type check — a YAML string like {@code "thirty"} must produce a clear
+     * diagnostic, not a ClassCastException from a blind cast.
+     */
+    private static Integer parseInt(Object value, String source) {
+        if (value == null)
+            return null;
+        if (value instanceof Number number)
+            return number.intValue();
+        try {
+            return Integer.parseInt(value.toString().trim());
+        } catch (NumberFormatException e) {
+            throw new NopGitException("malformed policy file " + source
+                    + ": review_timeout_seconds '" + value + "' is not a number");
+        }
     }
 
     private static Boolean bool(Object value) {

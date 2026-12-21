@@ -139,7 +139,7 @@ final class TreeNavigator {
     private int foundAlias;
 
     /**
-     * Flattened-child tables are cached per tree (see {@code TSTree#childTables})
+     * Flattened-child tables are cached per tree (see {@code TSTree#childTable})
      * for nodes whose flattened slot count reaches this threshold; smaller
      * nodes scan cheaply and gain nothing from a cached array.
      */
@@ -159,13 +159,12 @@ final class TreeNavigator {
         if (flattenedChildCount(contextId) < CACHE_MIN_SLOTS) {
             return null;
         }
-        java.util.concurrent.ConcurrentHashMap<Integer, int[]> tables = tree.childTables();
-        int[] cached = tables.get(contextId);
+        int[] cached = tree.childTable(contextId);
         if (cached != null) {
             return cached;
         }
         int[] built = buildFlattenTable(contextId);
-        tables.putIfAbsent(contextId, built);
+        tree.cacheChildTable(contextId, built);
         return built;
     }
 
@@ -315,14 +314,14 @@ final class TreeNavigator {
      * visible symbol counts as one, else its own visible count is added.
      *
      * <p>The count of a hidden descendant is memoized in the owning tree (see
-     * {@code TSTree#hiddenCounts}, layout {@code [visible, named]}, {@code -1}
+     * {@code TSTree#hiddenCount}, layout {@code [visible, named]}, {@code -1}
      * = not computed): repeated {@code gotoChild} descents re-query the same
      * hidden subtrees, and recomputing them re-walks the whole subtree. The
      * value is a pure function of the immutable tree, and only hidden nodes —
      * the recursion drivers — are written, so the map stays small.</p>
      */
     int visibleChildCount(int nodeId) {
-        int[] cached = tree.hiddenCounts().get(nodeId);
+        int[] cached = tree.hiddenCount(nodeId);
         if (cached != null && cached[0] >= 0) {
             return cached[0];
         }
@@ -350,7 +349,7 @@ final class TreeNavigator {
      * {@link #visibleChildCount(int)} for the hidden-node count memoization.
      */
     int namedChildCount(int nodeId) {
-        int[] cached = tree.hiddenCounts().get(nodeId);
+        int[] cached = tree.hiddenCount(nodeId);
         if (cached != null && cached[1] >= 0) {
             return cached[1];
         }
@@ -383,14 +382,8 @@ final class TreeNavigator {
      * cache independently.
      */
     private void cacheHiddenCount(int nodeId, int slot, int count) {
-        tree.hiddenCounts().compute(nodeId, (ignored, arr) -> {
-            if (arr == null) {
-                int[] fresh = {-1, -1};
-                fresh[slot] = count;
-                return fresh;
-            }
-            arr[slot] = count;
-            return arr;
-        });
+        // F-nop-treesitter-01: replacement fill — a fresh array per fill so
+        // already-published arrays observed by readers never mutate in place
+        tree.updateHiddenCount(nodeId, slot, count);
     }
 }

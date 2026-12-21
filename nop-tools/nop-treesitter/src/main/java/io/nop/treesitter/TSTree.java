@@ -57,7 +57,7 @@ public final class TSTree {
         this.source = source;
     }
 
-    public java.util.concurrent.ConcurrentHashMap<Integer, int[]> childTables() {
+    private java.util.concurrent.ConcurrentHashMap<Integer, int[]> childTables() {
         java.util.concurrent.ConcurrentHashMap<Integer, int[]> tables = childTables;
         if (tables == null) {
             synchronized (this) {
@@ -71,7 +71,7 @@ public final class TSTree {
         return tables;
     }
 
-    public java.util.concurrent.ConcurrentHashMap<Integer, int[]> hiddenCounts() {
+    private java.util.concurrent.ConcurrentHashMap<Integer, int[]> hiddenCounts() {
         java.util.concurrent.ConcurrentHashMap<Integer, int[]> counts = hiddenCounts;
         if (counts == null) {
             synchronized (this) {
@@ -83,6 +83,52 @@ public final class TSTree {
             }
         }
         return counts;
+    }
+
+    // ------------------------------------------------------------------
+    // cache access (F-nop-treesitter-01): narrow typed methods instead of
+    // exposing the internal mutable maps — callers can read/publish entries
+    // but cannot clear or poison the whole cache, and the map implementation
+    // stays out of the public API
+    // ------------------------------------------------------------------
+
+    /**
+     * The cached flattened-child table for {@code nodeId}, or {@code null}.
+     * The returned array is shared with other readers and must be treated as
+     * immutable once published.
+     */
+    public int[] childTable(int nodeId) {
+        return childTables().get(nodeId);
+    }
+
+    /**
+     * Publish a flattened-child table built by the navigator; the first
+     * published table wins (contents are a pure function of the tree, so any
+     * racing build is equivalent).
+     */
+    public void cacheChildTable(int nodeId, int[] table) {
+        childTables().putIfAbsent(nodeId, table);
+    }
+
+    /**
+     * The cached {@code [visible, named]} count pair for {@code nodeId}, or
+     * {@code null}; a slot holds {@code -1} until filled.
+     */
+    public int[] hiddenCount(int nodeId) {
+        return hiddenCounts().get(nodeId);
+    }
+
+    /**
+     * Fill one slot of the hidden-count cache. Replacement (a fresh array per
+     * fill) instead of in-place mutation so already-published arrays observed
+     * by readers never change under them (F-nop-treesitter-01).
+     */
+    public void updateHiddenCount(int nodeId, int slot, int count) {
+        hiddenCounts().compute(nodeId, (ignored, arr) -> {
+            int[] fresh = arr == null ? new int[]{-1, -1} : arr.clone();
+            fresh[slot] = count;
+            return fresh;
+        });
     }
 
     /**

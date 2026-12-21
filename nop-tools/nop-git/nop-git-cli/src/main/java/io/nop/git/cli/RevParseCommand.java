@@ -50,7 +50,8 @@ final class RevParseCommand {
             }
             if (isInsideWorkTree) {
                 // native prints true inside a worktree, false in a bare repo
-                ctx.out().println("true");
+                // (F-nop-git-12: the bare case was hard-coded to true)
+                ctx.out().println(svc.isBare() ? "false" : "true");
                 return EXIT_OK;
             }
             if (revs.isEmpty()) {

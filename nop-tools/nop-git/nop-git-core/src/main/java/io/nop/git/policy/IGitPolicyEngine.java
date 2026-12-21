@@ -14,6 +14,16 @@ public interface IGitPolicyEngine {
     boolean isActive();
 
     /**
+     * Whether the merged policy carries path rules that need the actual
+     * worktree paths a pathspec expands to. When false (no policy layers or
+     * no path rules), callers may skip the O(worktree) pathspec expansion
+     * (F-nop-git-09).
+     */
+    default boolean hasPathRules() {
+        return true;
+    }
+
+    /**
      * Execution mode of an active engine.
      */
     GitPolicyMode mode();
