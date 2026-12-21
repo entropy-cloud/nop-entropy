@@ -70,9 +70,17 @@ public class StreamSinkOperator<IN> extends AbstractUdfStreamOperator<Void, Sink
         // identity (e.g. the JDBC sink's idempotent commit ledger namespace) can
         // namespace it per sink branch. Plain sink functions are shared (their results
         // stay visible to the caller regardless of which subtask produced them).
-        SinkFunction<IN> fn = this.userFunction;
+        return providerFor(userFunction);
+    }
+
+    /**
+     * Single dispatch point for sink operator instantiation (also used by
+     * {@code StreamJobBuilder} assembly so the 2PC per-subtask contract cannot
+     * drift between the operator and builder paths).
+     */
+    public static <T> io.nop.stream.core.assembly.OperatorProvider providerFor(SinkFunction<T> fn) {
         if (fn instanceof TwoPhaseCommitSinkFunction) {
-            TwoPhaseCommitSinkFunction<IN> tpc = (TwoPhaseCommitSinkFunction<IN>) fn;
+            TwoPhaseCommitSinkFunction<T> tpc = (TwoPhaseCommitSinkFunction<T>) fn;
             return ctx -> new StreamSinkOperator<>(tpc.forTaskLocation(ctx.getLocation()));
         }
         return ctx -> new StreamSinkOperator<>(fn);

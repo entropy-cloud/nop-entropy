@@ -819,6 +819,10 @@ public final class StreamModelNormalizer {
                 return;
             }
             String patternRef = t.attrText("patternRef");
+            if (patternRef == null || patternRef.isEmpty())
+                throw invalidArg("normalize: cep " + id
+                        + " declares neither patternRef nor <pattern> children — "
+                        + "one of the two shapes is required");
             XNode patterns = ctx.root.childByTag("patterns");
             XNode patternNode = null;
             if (patterns != null)

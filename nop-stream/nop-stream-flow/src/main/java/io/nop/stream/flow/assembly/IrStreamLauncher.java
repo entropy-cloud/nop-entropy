@@ -170,7 +170,6 @@ public final class IrStreamLauncher {
                             ? srcModel.getSource() : srcModel.getScript();
                     if (body != null) {
                         Object adapted = new io.nop.stream.flow.builder.functions.XplSourceFunction<>(body);
-                        ctx.functionById(t.getId(), adapted);
                         launchCtx.functionById(t.getId(), adapted);
                     }
                     continue;
@@ -180,7 +179,6 @@ public final class IrStreamLauncher {
                     io.nop.core.lang.eval.IEvalFunction body = sinkModel.getSource();
                     if (body != null) {
                         Object adapted = new io.nop.stream.flow.builder.functions.XplSinkFunction<>(body);
-                        ctx.functionById(t.getId(), adapted);
                         launchCtx.functionById(t.getId(), adapted);
                     }
                     continue;
@@ -217,7 +215,6 @@ public final class IrStreamLauncher {
                     } else {
                         adapted = new io.nop.stream.flow.builder.functions.XplReduceFunction(body);
                     }
-                    ctx.functionById(t.getId(), adapted);
                     launchCtx.functionById(t.getId(), adapted);
                 } else if (t instanceof io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel
                         && ((io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel) t)
@@ -229,7 +226,6 @@ public final class IrStreamLauncher {
                     io.nop.stream.core.common.eventtime.WatermarkStrategy<Object> strategy =
                             new io.nop.stream.flow.builder.functions.XplWatermarkStrategy<>(
                                     ts.getTimestampAssigner(), ts.getWatermarkGenerator());
-                    ctx.functionById(t.getId(), strategy);
                     launchCtx.functionById(t.getId(), strategy);
                 } else if (t instanceof io.nop.stream.flow.model.StreamAggregateModel
                         && ((io.nop.stream.flow.model.StreamAggregateModel) t)
@@ -241,7 +237,6 @@ public final class IrStreamLauncher {
                             (io.nop.stream.flow.model.StreamAggregateModel) t;
                     Object fn = resolveAggregatorRef(agg, effectiveModel);
                     if (fn != null) {
-                        ctx.functionById(t.getId(), fn);
                         launchCtx.functionById(t.getId(), fn);
                     }
                 }
@@ -566,8 +561,19 @@ public final class IrStreamLauncher {
     private static Object resolveOrNull(AssemblyContext ctx, String ref, Class<?> expected) {
         try {
             return ctx.getFunctionResolver().resolve(ref, expected);
-        } catch (Exception e) {
+        } catch (io.nop.api.core.exceptions.NopException e) {
+            // resolver contract: a typed NopException means "not found / type
+            // mismatch" — the caller (WindowTriggerCatalog) renders its own typed
+            // unknown-declaration failure over the null
             return null;
+        } catch (Exception e) {
+            // anything else is an unexpected resolver failure — keep the cause,
+            // never fold it into "not found" (that would misdirect diagnosis)
+            throw new io.nop.stream.core.exceptions.StreamException(
+                    io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG, e)
+                    .param(io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL,
+                            "resolver failed while resolving ref '" + ref + "' as "
+                                    + expected.getName() + ": " + e);
         }
     }
 
@@ -708,6 +714,14 @@ public final class IrStreamLauncher {
                                         + " CheckpointParticipant — use a bean-form function");
             }
             Object bean = ctx.getFunctionResolver().resolve(target.getBean(), Object.class);
+            if (bean == null) {
+                throw new io.nop.stream.core.exceptions.StreamException(
+                        io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG)
+                        .param(io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL,
+                                "checkpointParticipant '" + id + "': bean '" + target.getBean()
+                                        + "' resolved to null — the resolver returned no"
+                                        + " instance (resolver contract: never null)");
+            }
             if (!(bean instanceof io.nop.stream.core.checkpoint.participant.CheckpointParticipant)) {
                 throw new io.nop.stream.core.exceptions.StreamException(
                         io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG)

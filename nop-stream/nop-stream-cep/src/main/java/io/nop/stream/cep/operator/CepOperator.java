@@ -150,8 +150,11 @@ public class CepOperator<IN, KEY, OUT>
     private static final String NFA_STATE_NAME = "nfaStateName";
 
     /**
-     * WI6 恢复收敛专项诊断开关（系统属性 + 默认关）：开启后每 50 条输入打印一次
-     * 消费计数——区分「订阅失效零消费」与「消费但 NFA 未推进」。
+     * WI6 recovery-convergence diagnostic switch (system property, off by
+     * default): when enabled, logs the consumed-record counter every 50 inputs
+     * to distinguish "subscription dead, zero consumption" from "consuming but
+     * the NFA never advances". Values are logged at DEBUG and never include the
+     * business key, to keep user data out of the logs.
      */
     private static final boolean CEP_INPUT_TRACE =
             Boolean.getBoolean("nop.stream.cep.input-trace");
@@ -1034,8 +1037,8 @@ public class CepOperator<IN, KEY, OUT>
         // the key type for the next restore.
         captureKeyClass(getCurrentKey());
         if (CEP_INPUT_TRACE && (++traceCount % 50) == 0) {
-            LOG.info("CEP input trace [{}]: {} records consumed, currentKey={}",
-                    getClass().getSimpleName(), traceCount, getCurrentKey());
+            LOG.debug("CEP input trace [{}]: {} records consumed",
+                    getClass().getSimpleName(), traceCount);
         }
         if (isProcessingTime) {
             if (getProcessingTimeService() == null) {

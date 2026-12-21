@@ -63,6 +63,13 @@ public class RocksDBStateBackend implements IStateBackend, Serializable {
     private static final Pattern INST_DIR_PATTERN = Pattern.compile("^inst-\\d+$");
 
     /**
+     * Process start time for the orphan-reclaim race guard: directories created
+     * at or after this instant may belong to a concurrent claimer whose LOCK file
+     * does not exist yet, and are never reclaimed.
+     */
+    private static final long PROCESS_START_MILLIS = System.currentTimeMillis();
+
+    /**
      * Process-wide set of normalized {@code inst-N} directories currently owned
      * by a live {@link RocksDBKeyedStateBackend} in this JVM. Prevents startup
      * cleanup from touching (or opening/closing the POSIX fcntl {@code LOCK}
@@ -206,6 +213,7 @@ public class RocksDBStateBackend implements IStateBackend, Serializable {
         if (!Files.isDirectory(root)) {
             return;
         }
+        warnLegacyRootState(root);
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
             for (Path entry : stream) {
                 if (!Files.isDirectory(entry)) {
@@ -229,7 +237,66 @@ public class RocksDBStateBackend implements IStateBackend, Serializable {
         }
     }
 
+    /**
+     * One-time startup diagnostic: RocksDB instances moved from the bare
+     * {@code dbPath} root (pre inst-N layout) to {@code <dbPath>/inst-<n>}, so
+     * legacy root-level SST/MANIFEST/LOCK files written by older builds are
+     * neither read nor reclaimed. Local state from before the layout change is
+     * NOT recoverable in place — it must be restored from a checkpoint. Warn so
+     * the silent disk residue / silent state loss is at least observable.
+     */
+    private void warnLegacyRootState(Path root) {
+        if (!legacyWarned().compareAndSet(false, true)) {
+            return;
+        }
+        java.util.List<String> legacy = new java.util.ArrayList<>();
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
+            for (Path entry : stream) {
+                String name = entry.getFileName() == null ? "" : entry.getFileName().toString();
+                if ("CURRENT".equals(name) || "LOCK".equals(name) || "IDENTITY".equals(name)
+                        || "LOG".equals(name) || name.startsWith("MANIFEST-")
+                        || name.endsWith(".sst") || name.endsWith(".log")) {
+                    legacy.add(name);
+                }
+            }
+        } catch (IOException e) {
+            LOG.debug("Failed to scan RocksDB root {} for legacy pre-inst-N files", root, e);
+            return;
+        }
+        if (!legacy.isEmpty()) {
+            LOG.warn("RocksDB root {} contains {} legacy pre-inst-N layout file(s) {} that "
+                            + "are neither read nor reclaimed; restore local state from a "
+                            + "checkpoint and delete them manually",
+                    root, legacy.size(), legacy);
+        }
+    }
+
+    private java.util.concurrent.atomic.AtomicBoolean legacyWarned() {
+        if (legacyRootWarned == null) {
+            legacyRootWarned = new java.util.concurrent.atomic.AtomicBoolean(false);
+        }
+        return legacyRootWarned;
+    }
+
+    /** Ensures the legacy pre-inst-N layout warning is emitted at most once per factory. */
+    private transient java.util.concurrent.atomic.AtomicBoolean legacyRootWarned =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+
     private boolean canSafelyReclaim(Path instDir) {
+        // Claim-vs-reclaim race guard: another JVM may have just claimed (renamed
+        // into existence) this inst-N dir but not yet opened RocksDB, so no LOCK
+        // file exists yet and the fcntl tryLock below would pass. Any dir created
+        // after this process started cannot be a pre-restart orphan of an older
+        // run, so skip it — reclaiming pre-restart state never needs to touch
+        // dirs newer than our own startup.
+        try {
+            if (Files.getLastModifiedTime(instDir).toMillis() >= PROCESS_START_MILLIS) {
+                return false;
+            }
+        } catch (IOException e) {
+            LOG.debug("Skipping RocksDB dir {} with unreadable mtime", instDir, e);
+            return false;
+        }
         Path lockFile = instDir.resolve("LOCK");
         if (!Files.exists(lockFile)) {
             return true;

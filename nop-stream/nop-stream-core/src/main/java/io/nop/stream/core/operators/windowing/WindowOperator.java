@@ -1549,9 +1549,9 @@ public class WindowOperator<K, IN, ACC, OUT, W extends Window>
      * are needed. Task-thread confined; compared by value ({@code Objects.equals}
      * on both components), so a stale entry can never yield a wrong pane key.
      */
-    private K lastPaneKeyKey;
-    private W lastPaneKeyWindow;
-    private String lastPaneKeyValue;
+    private transient K lastPaneKeyKey;
+    private transient W lastPaneKeyWindow;
+    private transient String lastPaneKeyValue;
 
     private String paneKey(K key, W window) {
         if (lastPaneKeyValue != null && java.util.Objects.equals(key, lastPaneKeyKey)

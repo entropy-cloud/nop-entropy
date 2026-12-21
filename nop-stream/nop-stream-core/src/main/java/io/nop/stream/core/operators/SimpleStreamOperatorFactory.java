@@ -46,6 +46,14 @@ public class SimpleStreamOperatorFactory<OUT> implements StreamOperatorFactory<O
      * operators return the shared instance. Operators that declare neither a
      * provider nor shareability fail typed (No-Silent-No-Op) — the same contract
      * the removed serialization branch enforced, now via {@code provider()}.
+     *
+     * <p><strong>Identity caveat (F-nop-stream-core-part2-02)</strong>: this public
+     * SPI has no deployment coordinates, so the provider setups run with
+     * {@code SubtaskCtx.anonymous()} (subtaskIndex = -1). Functions implementing
+     * {@code PerSubtaskFactory} that derive per-subtask identity (2PC ledger keys,
+     * shard routing) MUST NOT be deployed through this factory with parallelism
+     * &gt; 1 — use the IR assembly path ({@code IrJobGraphCompiler}) which hands
+     * each subtask its real {@link io.nop.stream.core.assembly.SubtaskCtx}.
      */
     @Override
     public StreamOperator<OUT> createStreamOperator(TypeInformation<OUT> outputType) {

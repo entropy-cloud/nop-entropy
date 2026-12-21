@@ -69,6 +69,7 @@ import io.nop.stream.flow.builder.functions.JoinSideTagFunction;
 import io.nop.stream.flow.builder.functions.XplReduceFunction;
 import io.nop.stream.flow.model.StreamAggregateModel;
 import io.nop.stream.flow.model.StreamCepModel;
+import io.nop.stream.flow.model.StreamEdgeModel;
 import io.nop.stream.flow.model.StreamJoinModel;
 import io.nop.stream.flow.model.StreamJoinSpecModel;
 import io.nop.stream.flow.model.StreamCustomModel;
@@ -1050,7 +1051,7 @@ final class AdvancedTransforms {
         // E3 R2 minor: the watermark-supply warning must reflect THIS node's upstream
         // chain, not the whole model — an unrelated <timestampsAndWatermarks> elsewhere
         // must not silence the warning for a chain that has none.
-        if (!upstreamDeclaresWatermarks(owner, upstreamIds)) {
+        if (!upstreamDeclaresWatermarks(owner.model(), upstreamIds)) {
             LOG.warn("CEP multi-pattern node [{}] runs in event-time mode but the pipeline "
                     + "declares no <timestampsAndWatermarks> node — no watermark will ever "
                     + "fire and matches will never complete", m.getId());
@@ -1117,23 +1118,45 @@ final class AdvancedTransforms {
 
     /** BFS over the declared upstream chain: does any transitive upstream transform
      * supply timestamps/watermarks? (E3 R2: upstream-scoped, not whole-model.) */
-    private static boolean upstreamDeclaresWatermarks(StreamModelDslBuilder owner, Set<String> upstreamIds) {
+    static boolean upstreamDeclaresWatermarks(io.nop.stream.flow.model.StreamModel model,
+                                              Set<String> upstreamIds) {
         java.util.Deque<String> pending = new java.util.ArrayDeque<>(upstreamIds);
         java.util.Set<String> visited = new java.util.HashSet<>();
+        Map<String, List<String>> edgePredecessors = edgePredecessors(model);
         while (!pending.isEmpty()) {
             String id = pending.poll();
             if (!visited.add(id)) {
                 continue;
             }
-            io.nop.stream.flow.model.StreamTransformModel upstream = owner.model().getTransform(id);
+            io.nop.stream.flow.model.StreamTransformModel upstream = model.getTransform(id);
             if (upstream instanceof io.nop.stream.flow.model.StreamTimestampsAndWatermarksModel) {
                 return true;
             }
             if (upstream != null && upstream.getInput() != null) {
                 pending.add(upstream.getInput());
             }
+            List<String> preds = edgePredecessors.get(id);
+            if (preds != null) {
+                pending.addAll(preds);
+            }
         }
         return false;
+    }
+
+    /** Predecessor index over the declared {@code <edges>} topology: edge.to → its
+     * from-side producers. Empty when the model uses only named {@code input=} bindings. */
+    private static Map<String, List<String>> edgePredecessors(io.nop.stream.flow.model.StreamModel model) {
+        List<io.nop.stream.flow.model.StreamEdgeModel> edges = model.getEdges();
+        if (edges == null || edges.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, List<String>> map = new java.util.HashMap<>();
+        for (io.nop.stream.flow.model.StreamEdgeModel e : edges) {
+            if (e.getTo() != null && e.getFrom() != null) {
+                map.computeIfAbsent(e.getTo(), k -> new ArrayList<>()).add(e.getFrom());
+            }
+        }
+        return map;
     }
 
     // ----------------------------------------------------------------

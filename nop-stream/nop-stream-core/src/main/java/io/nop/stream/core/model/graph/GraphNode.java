@@ -148,7 +148,9 @@ public class GraphNode {
     }
 
     public void setStates(List<String> states) {
-        this.states = states;
+        // F-nop-stream-core-part2-05: a null collection dereferenced later
+        // (hashFace / derive / contracts) as a bare NPE — normalize to empty.
+        this.states = states != null ? states : new ArrayList<>();
     }
 
     public int getParallelism() {

@@ -99,13 +99,17 @@ public final class SqlScalarXplPrinter {
     // 2x-4x per level, giving exponential blow-up (15 ANDs ~ 3^14 copies,
     // multi-GB generated text + repeated subexpression evaluation).
 
-    private final java.util.List<String> bindings = new java.util.ArrayList<>();
+    /** One emitted temp binding: the local's name and its defining code. */
+    private record TempBinding(String name, String code) {
+    }
+
+    private final java.util.List<TempBinding> bindings = new java.util.ArrayList<>();
     private int tempCounter = 0;
 
     /** Binds {@code code} once to a temp local and returns the local's name. */
     private String bind(String code) {
         String name = "__e" + (tempCounter++);
-        bindings.add(code);
+        bindings.add(new TempBinding(name, code));
         return name;
     }
 
@@ -119,8 +123,9 @@ public final class SqlScalarXplPrinter {
             return "";
         }
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < bindings.size(); i++) {
-            sb.append("let __e").append(i).append(" = ").append(bindings.get(i)).append(";\n");
+        for (TempBinding binding : bindings) {
+            sb.append("let ").append(binding.name()).append(" = ")
+                    .append(binding.code()).append(";\n");
         }
         bindings.clear();
         return sb.toString();
@@ -141,22 +146,29 @@ public final class SqlScalarXplPrinter {
         if (bindings.isEmpty()) {
             return body;
         }
-        List<String> codes = new java.util.ArrayList<>(bindings);
+        List<TempBinding> codes = new java.util.ArrayList<>(bindings);
         bindings.clear();
         String out = body;
         for (int i = 0; i < codes.size(); i++) {
-            String code = codes.get(i);
+            TempBinding binding = codes.get(i);
+            String code = binding.code();
             for (int j = 0; j < i; j++) {
-                code = replaceTemp(code, j, codes.get(j));
+                code = replaceTemp(code, codes.get(j).name(), codes.get(j).code());
             }
-            codes.set(i, code);
-            out = replaceTemp(out, i, code);
+            codes.set(i, new TempBinding(binding.name(), code));
+            out = replaceTemp(out, binding.name(), code);
         }
         return out;
     }
 
-    private static String replaceTemp(String text, int index, String code) {
-        return text.replaceAll("\\b__e" + index + "\\b",
+    /** Precompiled per-name temp patterns (names are bounded per printer lifetime). */
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.regex.Pattern> TEMP_PATTERNS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static String replaceTemp(String text, String name, String code) {
+        java.util.regex.Pattern pattern = TEMP_PATTERNS.computeIfAbsent(name,
+                n -> java.util.regex.Pattern.compile("\\b" + java.util.regex.Pattern.quote(n) + "\\b"));
+        return pattern.matcher(text).replaceAll(
                 java.util.regex.Matcher.quoteReplacement("(" + code + ")"));
     }
 

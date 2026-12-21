@@ -102,6 +102,13 @@ public class GraphIRBuilder {
         // inputs/outputs come from its incident streams. Fill only what the
         // programmatic caller left unset so explicit overrides still win.
         for (GraphNode n : operators) {
+            // F-nop-stream-core-part2-05: null ids used to surface as bare NPEs
+            // (n.getId().equals(...) / Comparator.comparing(getId)) — fail with a
+            // contextual message instead.
+            if (n.getId() == null || n.getId().isEmpty()) {
+                throw new IllegalArgumentException("GraphIRBuilder: operator id is required"
+                        + " (kind=" + n.getKind() + ")");
+            }
             List<String> incoming = new ArrayList<>();
             List<String> outgoing = new ArrayList<>();
             for (GraphStream s : streams) {
@@ -133,6 +140,24 @@ public class GraphIRBuilder {
             }
         }
         GraphIR ir = new GraphIR();
+        for (GraphStream s : streams) {
+            if (s.getId() == null || s.getId().isEmpty() || s.getFromOperator() == null
+                    || s.getToOperator() == null) {
+                throw new IllegalArgumentException("GraphIRBuilder: stream requires non-empty"
+                        + " id/from/to (id=" + s.getId() + ", from=" + s.getFromOperator()
+                        + ", to=" + s.getToOperator() + ")");
+            }
+        }
+        for (GraphSourceSpec s : sources) {
+            if (s.getId() == null || s.getId().isEmpty()) {
+                throw new IllegalArgumentException("GraphIRBuilder: source id is required");
+            }
+        }
+        for (GraphSinkSpec s : sinks) {
+            if (s.getId() == null || s.getId().isEmpty()) {
+                throw new IllegalArgumentException("GraphIRBuilder: sink id is required");
+            }
+        }
         ir.setOperators(sorted(operators, GraphNode::getId));
         ir.setStreams(sorted(streams, GraphStream::getId));
         ir.setSources(sorted(sources, GraphSourceSpec::getId));

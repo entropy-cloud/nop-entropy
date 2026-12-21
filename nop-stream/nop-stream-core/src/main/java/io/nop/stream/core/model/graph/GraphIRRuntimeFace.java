@@ -169,7 +169,7 @@ public final class GraphIRRuntimeFace {
         if (kind == null) {
             return null;
         }
-        String k = kind.toLowerCase();
+        String k = kind.toLowerCase(java.util.Locale.ROOT);
         if (k.contains("window") || k.contains("aggregate") || k.contains("reduce")) {
             return "keyed-state";
         }

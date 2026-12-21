@@ -153,12 +153,23 @@ public final class GraphIRContracts {
         // participant 提交状态) — their ids are valid owner references.
         if (ir.getSources() != null) {
             for (var src : ir.getSources()) {
-                nodeIds.putIfAbsent(src.getId(), "source");
+                // F-nop-stream-core-part2-04: source/sink ids participate in the
+                // same uniqueness contract as operator ids — putIfAbsent silently
+                // swallowed collisions, leaving state owner references ambiguous.
+                if (nodeIds.containsKey(src.getId())) {
+                    throw invalidState("source id '" + src.getId()
+                            + "' duplicates an already declared node id");
+                }
+                nodeIds.put(src.getId(), "source");
             }
         }
         if (ir.getSinks() != null) {
             for (var sink : ir.getSinks()) {
-                nodeIds.putIfAbsent(sink.getId(), "sink");
+                if (nodeIds.containsKey(sink.getId())) {
+                    throw invalidState("sink id '" + sink.getId()
+                            + "' duplicates an already declared node id");
+                }
+                nodeIds.put(sink.getId(), "sink");
             }
         }
         Set<String> declared = new HashSet<>();

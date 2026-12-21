@@ -387,12 +387,12 @@ public class GraphIRFingerprint {
         Map<String, Object> out = new TreeMap<>();
         boolean stateful = params != null
                 && (kind != null
-                    && (kind.toLowerCase().contains("window")
-                        || kind.toLowerCase().contains("aggregate")
-                        || kind.toLowerCase().contains("reduce")
-                        || kind.toLowerCase().contains("join")
-                        || kind.toLowerCase().contains("cep")
-                        || kind.toLowerCase().contains("pattern")));
+                    && (kind.toLowerCase(java.util.Locale.ROOT).contains("window")
+                        || kind.toLowerCase(java.util.Locale.ROOT).contains("aggregate")
+                        || kind.toLowerCase(java.util.Locale.ROOT).contains("reduce")
+                        || kind.toLowerCase(java.util.Locale.ROOT).contains("join")
+                        || kind.toLowerCase(java.util.Locale.ROOT).contains("cep")
+                        || kind.toLowerCase(java.util.Locale.ROOT).contains("pattern")));
         if (params == null)
             return out;
         for (Map.Entry<String, Object> e : params.entrySet()) {

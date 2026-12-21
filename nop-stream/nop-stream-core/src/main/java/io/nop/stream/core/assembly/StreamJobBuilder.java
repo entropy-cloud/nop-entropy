@@ -19,13 +19,14 @@ import io.nop.stream.core.common.functions.ReduceFunction;
 import io.nop.stream.core.common.functions.RichFunction;
 import io.nop.stream.core.common.functions.source.ParallelismCheckable;
 import io.nop.stream.core.exceptions.StreamException;
-import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
-import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG;
 import io.nop.stream.core.model.graph.GraphIR;
 import io.nop.stream.core.model.graph.GraphNode;
 import io.nop.stream.core.operators.StreamUnionOperator;
 import io.nop.stream.core.operators.TimestampsAndWatermarksOperator;
 import io.nop.stream.core.util.ShareableLeaves;
+
+import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
+import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG;
 
 /**
  * The sole assembly point (graph-ir design §3.5): consumes a {@link GraphIR} plus an
@@ -157,6 +158,22 @@ public class StreamJobBuilder {
         return source != null ? source : params.get("bean");
     }
 
+    /**
+     * F-nop-stream-core-part1-03: the same fail-closed contract the process branch
+     * enforces, applied to map/filter/flatMap/reduce — a RichFunction using
+     * RuntimeContext/keyed state shared across parallel subtasks collapses the
+     * RuntimeContext to whichever subtask last touched it.
+     */
+    private void requireNonRichOrShared(GraphNode node, Object fn) {
+        if (fn instanceof RichFunction && !ShareableLeaves.declaresSharedSemantics(fn)) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "node '" + node.getId() + "': function " + fn.getClass().getName()
+                            + " implements RichFunction without declared subtask semantics — "
+                            + "annotate it @Shareable (stateless) or provide a per-subtask "
+                            + "factory resolver (same fail-closed contract as process nodes)");
+        }
+    }
+
     private Class<?> expectedFunctionType(GraphNode node) {
         return switch (node.getKind()) {
             case "map" -> MapFunction.class;
@@ -185,14 +202,17 @@ public class StreamJobBuilder {
             case "map":
                 MapFunction<Object, Object> mapper =
                         (MapFunction<Object, Object>) resolve(fnRef(params), node, MapFunction.class);
+                requireNonRichOrShared(node, mapper);
                 return freefn -> new io.nop.stream.core.operators.StreamMap<>(mapper);
             case "filter":
                 FilterFunction<Object> filter =
                         (FilterFunction<Object>) resolve(fnRef(params), node, FilterFunction.class);
+                requireNonRichOrShared(node, filter);
                 return freefn -> new io.nop.stream.core.operators.StreamFilter<>(filter);
             case "flatMap":
                 FlatMapFunction<Object, Object> flatMapper =
                         (FlatMapFunction<Object, Object>) resolve(fnRef(params), node, FlatMapFunction.class);
+                requireNonRichOrShared(node, flatMapper);
                 return freefn -> new io.nop.stream.core.operators.StreamFlatMap<>(flatMapper);
             case "reduce":
                 // Plan 2599 Gap #1: a <window> → <reduce> collapses the virtual window onto
@@ -204,6 +224,7 @@ public class StreamJobBuilder {
                 }
                 ReduceFunction<Object> reducer =
                         (ReduceFunction<Object>) resolve(fnRef(params), node, ReduceFunction.class);
+                requireNonRichOrShared(node, reducer);
                 return freefn -> new io.nop.stream.core.operators.StreamReduceOperator<>(reducer);
             case "process": {
                 // Plan 2599 Gap #3: align keyed process type contract with Path A
@@ -441,13 +462,9 @@ public class StreamJobBuilder {
         checkDeclaredCapability(spec.getId(), "sink",
                 spec.getParams().get("consistencyCapability"),
                 fn.getSinkConsistency().name());
-        if (fn instanceof io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction) {
-            io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction<Object> tpc =
-                    (io.nop.stream.core.common.functions.sink.TwoPhaseCommitSinkFunction<Object>) fn;
-            return fnCtx -> new io.nop.stream.core.operators.StreamSinkOperator<>(
-                    tpc.forTaskLocation(fnCtx.getLocation()));
-        }
-        return fnCtx -> new io.nop.stream.core.operators.StreamSinkOperator<>(fn);
+        // Single dispatch point: delegate to StreamSinkOperator.providerFor so the
+        // 2PC per-subtask contract stays in one place (parity with provider()).
+        return io.nop.stream.core.operators.StreamSinkOperator.providerFor(fn);
     }
 
     /**
@@ -674,6 +691,20 @@ public class StreamJobBuilder {
         final io.nop.stream.core.operators.WindowSpec ws = windowSpec;
         final Object fn = preResolved != null ? preResolved
                 : ctx.getFunctionResolver().resolve(String.valueOf(fnRef), Object.class);
+        // F-nop-stream-core-part1-05: type-check the resolved window function at
+        // assembly time — the previous bare cast surfaced a ClassCastException only
+        // at subtask setup, far from the declaration that caused it.
+        Class<?> expectedWindowFnType = switch (function) {
+            case "aggregate" -> io.nop.stream.core.common.functions.AggregateFunction.class;
+            case "apply" -> io.nop.stream.core.common.functions.WindowFunction.class;
+            default -> io.nop.stream.core.common.functions.ReduceFunction.class;
+        };
+        if (!expectedWindowFnType.isInstance(fn)) {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "window node '" + node.getId() + "' function='" + function + "' resolved "
+                            + fn.getClass().getName() + " which does not implement "
+                            + expectedWindowFnType.getName());
+        }
         return freeCtx -> {
             switch (function) {
                 case "aggregate":
@@ -717,26 +748,38 @@ public class StreamJobBuilder {
         if (s.isEmpty()) {
             return 0L;
         }
-        if (s.endsWith("ms")) {
-            return Long.parseLong(s.substring(0, s.length() - 2).trim());
+        try {
+            if (s.endsWith("ms")) {
+                return Long.parseLong(s.substring(0, s.length() - 2).trim());
+            }
+            if (s.endsWith("s")) {
+                return Long.parseLong(s.substring(0, s.length() - 1).trim()) * 1000L;
+            }
+            if (s.endsWith("m")) {
+                return Long.parseLong(s.substring(0, s.length() - 1).trim()) * 60_000L;
+            }
+            return Long.parseLong(s);
+        } catch (NumberFormatException e) {
+            // F-nop-stream-core-part1-05: a malformed duration text surfaces as a
+            // typed StreamException, not a bare NumberFormatException.
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "invalid window duration text '" + s + "' — expected a millis number,"
+                            + " \"500ms\", \"5s\" or \"2m\"");
         }
-        if (s.endsWith("s")) {
-            return Long.parseLong(s.substring(0, s.length() - 1).trim()) * 1000L;
-        }
-        if (s.endsWith("m")) {
-            return Long.parseLong(s.substring(0, s.length() - 1).trim()) * 60_000L;
-        }
-        return Long.parseLong(s);
     }
 
     /** IR WindowSpec type/config → event-time assigner instance (declarative mapping). */    private io.nop.stream.core.windowing.assigners.WindowAssigner assignerFor(
             io.nop.stream.core.model.graph.WindowSpec spec) {
         String type = spec.getType() == null ? "TUMBLE" : spec.getType();
         String upper = type.toUpperCase();
-        Map<String, Object> cfg = spec.getConfig();
+        Map<String, Object> cfg = spec.getConfig() != null ? spec.getConfig() : Map.of();
         long size = durationMillis(cfg.get("size"), cfg.get("duration"));
         long slide = durationMillis(cfg.get("slide"), null);
-        long gap = durationMillis(cfg.get("gap"), null);
+        // F-nop-stream-core-part1-05: both session faces read the same gap source
+        // (gap wins; size is the legacy fallback). The previous split (SESSION=gap,
+        // SESSION-EVENT-TIME=size) silently produced gap=0 for size-declared
+        // SESSION windows.
+        long gap = durationMillis(cfg.get("gap"), cfg.get("size"));
         io.nop.stream.core.windowing.assigners.WindowAssigner assigner;
         switch (upper) {
             case "TUMBLE":

@@ -13,8 +13,6 @@ import java.util.List;
 import java.util.Map;
 
 import io.nop.stream.core.exceptions.StreamException;
-import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
-import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG;
 import io.nop.stream.core.jobgraph.JobEdge;
 import io.nop.stream.core.jobgraph.JobGraph;
 import io.nop.stream.core.jobgraph.JobVertex;
@@ -24,6 +22,9 @@ import io.nop.stream.core.model.graph.GraphNode;
 import io.nop.stream.core.model.graph.GraphSinkSpec;
 import io.nop.stream.core.model.graph.GraphSourceSpec;
 import io.nop.stream.core.model.graph.GraphStream;
+
+import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
+import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG;
 
 /**
  * GraphIR → JobGraph compile chain (graph-ir roadmap WI6, design §3.1/§3.8): the
@@ -145,7 +146,14 @@ public class IrJobGraphCompiler {
         // the production KeySelectorPartitioner (routing formula = keyed-state
         // ownership formula, AR-01). The target node's chain position carries the
         // selector (chainInnerOperators' KeyExtractingOutput contract).
-        Map<String, io.nop.stream.core.common.functions.KeySelector<?, ?>> nodeSelectors = new HashMap<>();
+        // F-nop-stream-core-part1-02: selectors are keyed by STREAM id — a
+        // multi-input node may declare a different keyExpr per incoming HASH stream;
+        // keying by target NODE id silently let the last stream's selector win for
+        // every edge. The chain-position face (nodeSelectors) is derived below with
+        // an explicit ambiguity guard.
+        Map<String, io.nop.stream.core.common.functions.KeySelector<?, ?>> streamSelectors = new HashMap<>();
+        Map<String, io.nop.stream.core.common.functions.KeySelector<?, ?>> selectorByKeyExpr = new HashMap<>();
+        Map<String, List<String>> keyExprsByTarget = new java.util.LinkedHashMap<>();
         // WI6 join: streams whose partitioner is registered explicitly (e.g. the
         // joinSideTag decomposition binds JoinSideKeySelector) bypass keyExpr resolution.
         Map<String, io.nop.commons.partition.IPartitioner<?>> edgePartitioners = new HashMap<>(holderPartitioners);
@@ -157,8 +165,12 @@ public class IrJobGraphCompiler {
                     Object sel = ctx.getFunctionResolver().resolve(
                             stream.getPartitioning().getKeyExpr(),
                             io.nop.stream.core.common.functions.KeySelector.class);
-                    nodeSelectors.put(stream.getToOperator(),
+                    streamSelectors.put(stream.getId(),
                             (io.nop.stream.core.common.functions.KeySelector<?, ?>) sel);
+                    selectorByKeyExpr.putIfAbsent(stream.getPartitioning().getKeyExpr(),
+                            (io.nop.stream.core.common.functions.KeySelector<?, ?>) sel);
+                    keyExprsByTarget.computeIfAbsent(stream.getToOperator(), k -> new ArrayList<>())
+                            .add(stream.getPartitioning().getKeyExpr());
                 } else if ("BROADCAST".equals(type)) {
                     // WI8 optional broadcast: registered as a declared broadcast
                     // partitioner so plan inference classifies the edge (AR-3 contract)
@@ -169,6 +181,40 @@ public class IrJobGraphCompiler {
                             "stream '" + stream.getId() + "' partitioning " + type
                                     + " is not supported on the IR compile path yet (WI6 S-D)");
                 }
+            }
+        }
+
+        // Chain-position selectors: only chain heads can carry one (a HASH input
+        // always breaks the chain and starts a vertex). A target with multiple
+        // DISTINCT keyExprs is ambiguous — fail typed unless every such stream
+        // carries an explicitly registered edge partitioner (the join decomposition
+        // binds JoinSideKeySelector per edge).
+        Map<String, io.nop.stream.core.common.functions.KeySelector<?, ?>> nodeSelectors = new HashMap<>();
+        for (Map.Entry<String, List<String>> en : keyExprsByTarget.entrySet()) {
+            java.util.Set<String> distinct = new java.util.LinkedHashSet<>(en.getValue());
+            if (distinct.size() == 1) {
+                nodeSelectors.put(en.getKey(), selectorByKeyExpr.get(en.getValue().get(0)));
+                continue;
+            }
+            boolean allRegistered = true;
+            if (ir.getStreams() != null) {
+                for (GraphStream st : ir.getStreams()) {
+                    if (en.getKey().equals(st.getToOperator())
+                            && st.getPartitioning() != null
+                            && "HASH".equals(st.getPartitioning().getType())
+                            && st.getPartitioning().getKeyExpr() != null
+                            && !edgePartitioners.containsKey(st.getId())) {
+                        allRegistered = false;
+                        break;
+                    }
+                }
+            }
+            if (!allRegistered) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                        "node '" + en.getKey() + "' has " + distinct.size()
+                                + " distinct HASH keyExpr declarations " + distinct
+                                + " without explicitly registered edge partitioners — "
+                                + "key-selector routing is ambiguous (fail-closed)");
             }
         }
 
@@ -426,7 +472,7 @@ public class IrJobGraphCompiler {
                             new io.nop.stream.core.datastream.DataStreamImpl.BroadcastPartitioner<>());
                 } else if (hash) {
                     io.nop.stream.core.common.functions.KeySelector<?, ?> selector =
-                            nodeSelectors.get(st.getToOperator());
+                            streamSelectors.get(st.getId());
                     if (selector == null) {
                         throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
                                 "stream '" + st.getId() + "' declares HASH partitioning but its "

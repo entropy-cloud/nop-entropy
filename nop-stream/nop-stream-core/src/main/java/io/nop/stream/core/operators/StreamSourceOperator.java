@@ -415,13 +415,30 @@ public class StreamSourceOperator<OUT> extends AbstractStreamOperator<OUT>
         // function closures (wire format + JDK HttpClient) are released at task
         // teardown; failures are WARN-contained and never mask cancel/close errors.
         if (sourceFunction instanceof AutoCloseable) {
-            try {
-                ((AutoCloseable) sourceFunction).close();
-            } catch (Exception e) {
-                LOG.warn("Error closing AutoCloseable source function during close", e);
+            // Close ownership: for non-sharded functions the SAME function instance
+            // is shared by every subtask's operator (see provider()), so parallelism>1
+            // would otherwise close it N times — and possibly while a sibling subtask
+            // still runs. The close-once set guarantees a single close per function
+            // instance (first subtask teardown wins); weak keys avoid retaining
+            // functions after their job ends. Sharded functions get one operator per
+            // subtask instance, so the guard is a no-op for them.
+            if (SHARED_CLOSED_FUNCTIONS.add((AutoCloseable) sourceFunction)) {
+                try {
+                    ((AutoCloseable) sourceFunction).close();
+                } catch (Exception e) {
+                    LOG.warn("Error closing AutoCloseable source function during close", e);
+                }
             }
         }
     }
+
+    /**
+     * AutoCloseable source functions already closed during task teardown, keyed
+     * weakly so the set never pins function instances.
+     */
+    private static final java.util.Set<AutoCloseable> SHARED_CLOSED_FUNCTIONS =
+            java.util.Collections.synchronizedSet(
+                    java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
 
     @Override
     public void notifyCheckpointComplete(long checkpointId) throws Exception {

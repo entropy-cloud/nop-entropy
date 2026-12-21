@@ -63,7 +63,17 @@ public final class FlowKindResolvers {
                     "joinSideTag node '" + node.getId() + "' requires params.side and "
                             + "params.keyExprs");
         }
-        boolean left = "left".equals(side);
+        String sideValue = String.valueOf(side);
+        boolean left;
+        if ("left".equals(sideValue)) {
+            left = true;
+        } else if ("right".equals(sideValue)) {
+            left = false;
+        } else {
+            throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                    "joinSideTag node '" + node.getId() + "' params.side must be "
+                            + "\"left\" or \"right\", got: " + sideValue);
+        }
         List<IEvalAction> actions = new java.util.ArrayList<>();
         io.nop.xlang.api.XLangCompileTool tool = io.nop.xlang.api.XLang.newCompileTool()
                 .allowUnregisteredScopeVar(true);

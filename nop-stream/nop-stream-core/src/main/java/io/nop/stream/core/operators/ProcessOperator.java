@@ -5,13 +5,13 @@ import io.nop.stream.core.checkpoint.StateSnapshotContext;
 import io.nop.stream.core.common.functions.ProcessFunction;
 import io.nop.stream.core.common.functions.RichFunction;
 import io.nop.stream.core.common.state.VoidNamespace;
-import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_OPERATION;
-import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_UNSUPPORTED;
-
 import io.nop.stream.core.exceptions.StreamException;
 import io.nop.stream.core.streamrecord.StreamRecord;
 import io.nop.stream.core.time.TimerService;
 import io.nop.stream.core.util.OutputTag;
+
+import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_OPERATION;
+import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_UNSUPPORTED;
 
 public class ProcessOperator<IN, OUT> extends AbstractUdfStreamOperator<OUT, ProcessFunction<IN, OUT>>
         implements OneInputStreamOperator<IN, OUT>, Triggerable<Object, VoidNamespace> {

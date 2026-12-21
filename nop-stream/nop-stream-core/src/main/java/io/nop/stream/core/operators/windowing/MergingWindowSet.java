@@ -112,6 +112,18 @@ public class MergingWindowSet<W extends Window> {
             if (state != null) {
                 List<MergingWindowEntry> newState = new ArrayList<>();
                 for (Map.Entry<W, W> entry : mapping.entrySet()) {
+                    // The checkpoint state format stores concrete TimeWindow fields
+                    // (see the BS-1 restore note in the constructor), so a custom
+                    // non-TimeWindow merging window would silently corrupt on
+                    // restore — fail with a clear message instead of a bare CCE.
+                    if (!(entry.getKey() instanceof TimeWindow)
+                            || !(entry.getValue() instanceof TimeWindow)) {
+                        throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                                "MergingWindowSet checkpoint state only supports TimeWindow, "
+                                        + "got window=" + entry.getKey() + " stateWindow="
+                                        + entry.getValue() + " (assigner "
+                                        + windowAssigner.getClass().getName() + ")");
+                    }
                     newState.add(new MergingWindowEntry((TimeWindow) entry.getKey(),
                             (TimeWindow) entry.getValue()));
                 }

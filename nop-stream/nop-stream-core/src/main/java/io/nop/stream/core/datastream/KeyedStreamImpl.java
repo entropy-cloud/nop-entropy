@@ -312,12 +312,25 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
 
         private final String fieldName;
         private final AggregationType type;
-        private transient Field fieldAccessor;
-        // Reflection metadata resolved once per accumulator type (same single-type
-        // assumption as initField): re-resolving the no-arg Constructor and walking
-        // getDeclaredFields() up the hierarchy on every record was pure copyBean cost.
-        private transient Constructor<?> noArgCtor;
-        private transient Field[] instanceFields;
+        private transient volatile Field fieldAccessor;
+        // F-nop-stream-core-part1-04: the reflection metadata publishes as ONE
+        // immutable holder (single volatile write) — the previous two separate
+        // transient fields were written in order without volatile, so a parallel
+        // in-process subtask sharing this assembly-captured reducer could observe
+        // noArgCtor != null with instanceFields still null (NPE in copyBean).
+        private static final class CopyMetadata {
+            final Class<?> clazz;
+            final Constructor<?> noArgCtor;
+            final Field[] instanceFields;
+
+            CopyMetadata(Class<?> clazz, Constructor<?> noArgCtor, Field[] instanceFields) {
+                this.clazz = clazz;
+                this.noArgCtor = noArgCtor;
+                this.instanceFields = instanceFields;
+            }
+        }
+
+        private transient volatile CopyMetadata copyMeta;
 
         FieldAggregationReducer(String fieldName, AggregationType type) {
             this.fieldName = fieldName;
@@ -327,6 +340,10 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
         @Override
         @SuppressWarnings("unchecked")
         public T reduce(T acc, T value) throws Exception {
+            // The cached-class guard must run BEFORE any cached reflection access:
+            // initField caches the first type's Field, so a different accumulator
+            // class would otherwise surface as a bare IllegalArgumentException.
+            requireAccumulatorType(acc.getClass());
             initField(acc.getClass());
             Number accVal = (Number) fieldAccessor.get(acc);
             Number newVal = (Number) fieldAccessor.get(value);
@@ -342,10 +359,10 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
         }
 
         private <T> T copyBean(T source) throws Exception {
-            initCopyMetadata(source.getClass());
+            CopyMetadata meta = initCopyMetadata(source.getClass());
             @SuppressWarnings("unchecked")
-            T copy = (T) noArgCtor.newInstance();
-            for (Field f : instanceFields) {
+            T copy = (T) meta.noArgCtor.newInstance();
+            for (Field f : meta.instanceFields) {
                 f.set(copy, f.get(source));
             }
             return copy;
@@ -353,12 +370,16 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
 
         /**
          * Resolves the no-arg constructor and the instance-field snapshot once per
-         * accumulator type. The exception message for a missing no-arg constructor
-         * is preserved verbatim from the per-record resolution it replaces.
+         * accumulator type. The metadata publishes as a single immutable holder so
+         * parallel subtasks sharing this reducer never observe a torn init.
          */
-        private void initCopyMetadata(Class<?> clazz) throws Exception {
-            if (noArgCtor != null) {
-                return;
+        private CopyMetadata initCopyMetadata(Class<?> clazz) throws Exception {
+            CopyMetadata meta = copyMeta;
+            if (meta != null) {
+                if (meta.clazz != clazz) {
+                    throw typedAccumulatorMismatch(meta.clazz, clazz);
+                }
+                return meta;
             }
             Constructor<?> ctor;
             try {
@@ -383,8 +404,27 @@ public class KeyedStreamImpl<T, KEY> extends DataStreamImpl<T> implements KeyedS
                 }
                 c = c.getSuperclass();
             }
-            this.noArgCtor = ctor;
-            this.instanceFields = fields.toArray(new Field[0]);
+            meta = new CopyMetadata(clazz, ctor, fields.toArray(new Field[0]));
+            copyMeta = meta;
+            return meta;
+        }
+
+        private void requireAccumulatorType(Class<?> clazz) {
+            CopyMetadata meta = copyMeta;
+            if (meta != null && meta.clazz != clazz) {
+                throw typedAccumulatorMismatch(meta.clazz, clazz);
+            }
+            if (fieldAccessor != null
+                    && !fieldAccessor.getDeclaringClass().isAssignableFrom(clazz)) {
+                throw typedAccumulatorMismatch(fieldAccessor.getDeclaringClass(), clazz);
+            }
+        }
+
+        private static StreamException typedAccumulatorMismatch(Class<?> cached, Class<?> actual) {
+            return (StreamException) new StreamException(ERR_STREAM_INVALID_STATE)
+                    .param(ARG_DETAIL, "Field aggregation caches reflection metadata for one "
+                            + "accumulator type per reducer instance: cached " + cached.getName()
+                            + " but reducing " + actual.getName() + " — use one reducer per type");
         }
 
         private void initField(Class<?> clazz) throws NoSuchFieldException {

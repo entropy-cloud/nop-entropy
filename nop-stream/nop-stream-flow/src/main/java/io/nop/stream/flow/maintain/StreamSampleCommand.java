@@ -159,7 +159,7 @@ public final class StreamSampleCommand {
                             + "Append the platform IoC jars (NOP_STREAM_EXTRA_CLASSPATH for script "
                             + "launches) or call back programmatically with a live container.");
         } catch (ReflectiveOperationException e) {
-            throw new StreamException(ERR_STREAM_INVALID_ARG)
+            throw new StreamException(ERR_STREAM_INVALID_ARG, e)
                     .param(ARG_DETAIL, "Failed to assemble the connector registry container: " + e);
         }
     }
