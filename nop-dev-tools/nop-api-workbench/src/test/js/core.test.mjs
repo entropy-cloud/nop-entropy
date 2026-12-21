@@ -1,7 +1,7 @@
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
 import {Store} from '../../main/resources/META-INF/resources/api-workbench/core/store.js';
-import {ConnectionStore, HistoryStore} from '../../main/resources/META-INF/resources/api-workbench/core/connections.js';
+import {ConnectionStore, HistoryStore, detectRemote, normalizeBaseUrl} from '../../main/resources/META-INF/resources/api-workbench/core/connections.js';
 import {EnvStore} from '../../main/resources/META-INF/resources/api-workbench/core/env.js';
 import {executeGraphql, executeRest} from '../../main/resources/META-INF/resources/api-workbench/core/transport.js';
 
@@ -155,5 +155,19 @@ describe('transport', () => {
             }}, text: async () => '{}'};
         });
         assert.equal(captured, 'http://dev:9090/graphql');
+    });
+});
+
+describe('connection helpers', () => {
+    test('detectRemote', () => {
+        assert.equal(detectRemote('http://127.0.0.1:8080'), false);
+        assert.equal(detectRemote('http://localhost:8080'), false);
+        assert.equal(detectRemote('http://10.1.2.3:8080'), true);
+        assert.equal(detectRemote(''), true);
+    });
+
+    test('normalizeBaseUrl strips trailing slashes', () => {
+        assert.equal(normalizeBaseUrl('http://x:8080///'), 'http://x:8080');
+        assert.equal(normalizeBaseUrl('  http://x  '), 'http://x');
     });
 });

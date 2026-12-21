@@ -7,6 +7,7 @@ import {h, clear} from './components.js';
 import {createDocsPanel} from './docs.js';
 import {createGraphQLWorkbench} from './graphql-workbench.js';
 import {createRestWorkbench} from './rest-workbench.js';
+import {openConnectionDialog} from './connection-dialog.js';
 import {ConnectionStore, HistoryStore} from '../core/connections.js';
 import {EnvStore} from '../core/env.js';
 import {parseSdl} from '../core/sdl.js';
@@ -16,6 +17,7 @@ const NAMESPACE = 'nop-api-workbench';
 const connections = new ConnectionStore(NAMESPACE);
 const history = new HistoryStore(NAMESPACE);
 const envs = new EnvStore(NAMESPACE);
+let introspectionOk = false;
 
 let schema = parseSdl(null);
 let sdlSource = null;
@@ -32,6 +34,7 @@ async function loadSchema(connection) {
     const url = connection.remote
             ? '/r/ApiWorkbench__proxy'
             : base + '/r/ApiWorkbench__schema';
+    introspectionOk = false;
     try {
         let text;
         if (connection.remote) {
@@ -56,6 +59,7 @@ async function loadSchema(connection) {
         }
         schema = parseSdl(text || null);
         sdlSource = text || null;
+        introspectionOk = Boolean(text);
     } catch (e) {
         // introspection is optional: the workbench degrades to manual mode (R-2a)
         schema = parseSdl(null);
@@ -95,36 +99,67 @@ async function loadBizTree(connection) {
 
 function renderConnectionBar(host) {
     clear(host);
+    const list = connections.list();
     const select = h('select', {class: 'aw-select'},
-            connections.list().map(c => h('option', {
+            list.map(c => h('option', {
                 value: c.id,
                 selected: c.id === connections.state.currentId
             }, `${c.name}${c.remote ? ' ↗' : ''} · ${c.url}`))
     );
     select.addEventListener('change', async () => {
         connections.select(select.value);
-        await loadSchema(currentConnection());
-        await loadBizTree(currentConnection());
+        await refreshConnection();
         rerender();
     });
+
+    const envSelect = h('select', {class: 'aw-select aw-select--env', title: 'Environment'},
+            h('option', {value: ''}, '(no environment)'),
+            Object.keys(envs.state.envs).map(name => h('option', {
+                value: name,
+                selected: envs.state.current === name
+            }, name))
+    );
+    envSelect.addEventListener('change', () => {
+        if (envSelect.value)
+            envs.select(envSelect.value);
+        rerender();
+    });
+
+    const badge = introspectionOk
+            ? h('span', {class: 'aw-badge aw-badge--ok', title: 'Schema introspection available'}, 'introspection ✓')
+            : h('span', {class: 'aw-badge aw-badge--warn',
+                title: 'Introspection unavailable: GraphQL works via manual query; REST uses manual JSON mode (R-2a/R-2b)'},
+            'manual mode');
 
     host.append(
             h('span', {class: 'aw-brand'}, 'API Workbench'),
             select,
             h('button', {
                 class: 'aw-btn',
+                title: 'Edit current connection',
                 onclick: () => {
-                    const name = prompt('Connection name:');
-                    if (!name)
+                    const connection = currentConnection();
+                    if (!connection)
                         return;
-                    const url = prompt('Base URL (e.g. http://127.0.0.1:8080):');
-                    if (!url)
-                        return;
-                    const remote = !url.includes('127.0.0.1') && !url.includes('localhost');
-                    const token = prompt('Access token (stored in browser only):') || '';
-                    connections.add({name, url, token, remote, workbenchToken: ''});
+                    openConnectionDialog({connection, onSave: async updated => {
+                        connections.update(connection.id, updated);
+                        await refreshConnection();
+                        rerender();
+                    }});
+                }
+            }, '✎'),
+            h('button', {
+                class: 'aw-btn',
+                onclick: () => {
+                    openConnectionDialog({connection: null, onSave: async created => {
+                        connections.add({...created, workbenchToken: ''});
+                        await refreshConnection();
+                        rerender();
+                    }});
                 }
             }, '+ Connection'),
+            envSelect,
+            badge,
             h('button', {
                 class: 'aw-btn',
                 onclick: async () => {
@@ -158,6 +193,12 @@ function renderConnectionBar(host) {
                 }
             }, '✋ Trust host')
     );
+}
+
+async function refreshConnection() {
+    introspectionOk = false;
+    await loadSchema(currentConnection());
+    await loadBizTree(currentConnection());
 }
 
 async function callWorkbench(operation, args) {
@@ -293,8 +334,7 @@ async function main() {
             )
     );
 
-    await loadSchema(currentConnection());
-    await loadBizTree(currentConnection());
+    await refreshConnection();
     rerender();
 }
 

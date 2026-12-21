@@ -9,6 +9,18 @@ import {Store} from './store.js';
 const MAX_CONNECTIONS = 50;
 const MAX_HISTORY_PER_CONNECTION = 200;
 
+/** True for URLs outside the local loopback defaults (drives proxy routing). */
+export function detectRemote(url) {
+    if (!url)
+        return true;
+    return !/\/\/(127\.0\.0\.1|localhost|::1)([:/]|$)/.test(url);
+}
+
+/** Strips trailing slashes and interpolates nothing (kept hook for env). */
+export function normalizeBaseUrl(url) {
+    return (url || '').trim().replace(/\/+$/, '');
+}
+
 export class ConnectionStore {
     constructor(namespace = 'nop-api-workbench', storage) {
         this._store = new Store(namespace, 'connections', {list: [], currentId: null}, storage);

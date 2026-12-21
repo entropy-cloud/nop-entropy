@@ -133,3 +133,22 @@ html, body {
 .aw-history__meta { font-size: 11px; color: var(--aw-text-dim); margin-top: 2px; }
 .aw-meta { color: var(--aw-text-dim); font-size: 12px; }
 .aw-pad { padding: var(--aw-space); }
+
+/* connection dialog + badges */
+.aw-dialog-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+  display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+.aw-dialog {
+  background: var(--aw-bg-elevated); border: 1px solid var(--aw-border);
+  border-radius: var(--aw-radius); padding: calc(var(--aw-space) * 1.5);
+  width: min(440px, 92vw); display: flex; flex-direction: column; gap: 8px;
+}
+.aw-dialog__actions { display: flex; justify-content: flex-end; gap: var(--aw-space); margin-top: var(--aw-space); }
+.aw-rest__arg-label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin-top: 4px; }
+.aw-select--env { max-width: 160px; }
+.aw-badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--aw-border);
+}
+.aw-badge--ok { color: var(--aw-ok); border-color: var(--aw-ok); }
+.aw-badge--warn { color: var(--aw-text-dim); border-color: var(--aw-border); }
