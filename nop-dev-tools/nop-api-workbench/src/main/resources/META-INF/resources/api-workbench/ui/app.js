@@ -282,11 +282,13 @@ async function main() {
     const connectionBar = h('div', {class: 'aw-connection-bar'});
     const workbenchHost = h('div', {class: 'aw-workbench-host'});
     const docsHost = h('div', {class: 'aw-side aw-side--left'});
-    const historyHost = h('div', {class: 'aw-side aw-side--right'});
+    const historyList = h('div', {class: 'aw-side__list'});
+    const historyHost = h('div', {class: 'aw-side aw-side--right'},
+            h('div', {class: 'aw-side__title'}, 'History'),
+            historyList);
 
     const docsPanel = createDocsPanel(() => schema);
     docsHost.append(h('div', {class: 'aw-side__title'}, 'Schema Docs'), docsPanel);
-    historyHost.append(h('div', {class: 'aw-side__title'}, 'History'), historyHost);
 
     const workbenches = {
         graphql: createGraphQLWorkbench({
@@ -309,7 +311,7 @@ async function main() {
         renderConnectionBar(connectionBar);
         clear(workbenchHost);
         workbenchHost.append(workbenches[activeWorkbench]);
-        renderHistory(historyHost);
+        renderHistory(historyList);
         for (const tab of tabs.querySelectorAll('.aw-tab'))
             tab.classList.toggle('aw-tab--active', tab.dataset.workbench === activeWorkbench);
     }
