@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL;
@@ -175,7 +176,17 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
      * Count of messages discarded by the epoch fence (observable diagnostic —
      * a fenced drop is never a silent DEBUG-only event).
      */
-    private long staleEpochDrops;
+    private final AtomicLong staleEpochDrops = new AtomicLong();
+
+    /**
+     * F-nop-stream-runtime-08: the fenced-drop WARN is rate-limited (first
+     * entry full, then one aggregate line per window) — a desynced epoch on a
+     * high-frequency topic would otherwise emit one WARN per record and flood
+     * the log surface. The counter itself stays fully observable.
+     */
+    private final io.nop.stream.runtime.support.PeriodicFailureSuppressor staleDropLogSuppressor =
+            new io.nop.stream.runtime.support.PeriodicFailureSuppressor(
+                    "remote-input-channel.fenced-drop:" + System.identityHashCode(this), 30_000L);
 
     /**
      * The cut is what the TASK consumed, not what the dispatcher delivered —
@@ -374,7 +385,7 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
      * a fenced drop is never a silent DEBUG-only event.
      */
     public long getStaleEpochDropCount() {
-        return staleEpochDrops;
+        return staleEpochDrops.get();
     }
 
     /**
@@ -751,10 +762,22 @@ public class RemoteInputChannel extends InputChannel implements WireDecodeFailur
                     || StreamMessageEnvelope.TYPE_WATERMARK.equals(messageType)
                     || StreamMessageEnvelope.TYPE_WATERMARK_STATUS.equals(messageType));
             if (envelope.getEpochId() != expectedEpochId && !dataFaceReplay) {
-                staleEpochDrops++;
-                LOG.warn("Discarding fenced message: expected epochId={}, got={} type={} topic={} "
-                        + "(got>expected after recovery = epoch desync; drops={})",
-                        expectedEpochId, envelope.getEpochId(), messageType, topic, staleEpochDrops);
+                long drops = staleEpochDrops.incrementAndGet();
+                io.nop.stream.runtime.support.PeriodicFailureSuppressor.Action action =
+                        staleDropLogSuppressor.failure("expected epochId=" + expectedEpochId
+                                + ", got=" + envelope.getEpochId() + " type=" + messageType
+                                + " topic=" + topic);
+                if (action == io.nop.stream.runtime.support.PeriodicFailureSuppressor.Action.LOG_FULL) {
+                    LOG.warn("Discarding fenced message: expected epochId={}, got={} type={} topic={} "
+                            + "(got>expected after recovery = epoch desync; drops={})",
+                            expectedEpochId, envelope.getEpochId(), messageType, topic, drops);
+                } else if (action == io.nop.stream.runtime.support.PeriodicFailureSuppressor.Action.LOG_AGGREGATE) {
+                    LOG.warn("Discarding fenced messages on topic={} — {} suppressed in the last {}ms "
+                            + "(expected epochId={}, last got={} type={}); drops={}",
+                            topic, staleDropLogSuppressor.getLastWindowSuppressedCount(),
+                            staleDropLogSuppressor.getWindowMs(), expectedEpochId,
+                            envelope.getEpochId(), messageType, drops);
+                }
                 return null;
             }
 

@@ -384,7 +384,8 @@ public class CheckpointPlanBuilder {
                                                 CheckpointPlan plan) {
         // ---- participant 双向校验（仅覆盖声明可见顶点）
         java.util.Set<String> declared = new java.util.TreeSet<>(plan.getCheckpointParticipants());
-        java.util.Set<String> liveAll = new java.util.TreeSet<>(liveParticipantScan(executionPlan));        Map<String, List<String>> nodeToVertex = nodeToVertex(executionPlan);
+        java.util.Set<String> liveAll = new java.util.TreeSet<>(liveParticipantScan(executionPlan));
+        Map<String, List<String>> nodeToVertex = nodeToVertex(executionPlan);
         // live 集合里只保留声明可见顶点（legacy 顶点不参与）
         java.util.Set<String> visible = new java.util.TreeSet<>();
         for (String vertexId : executionPlan.getSortedVertexIds()) {
@@ -486,22 +487,28 @@ public class CheckpointPlanBuilder {
                     commitSinkIds.add(sink.getId());
             }
         }
-        for (io.nop.stream.core.model.graph.GraphStateDecl st : ir.getStates()) {
-            String scope = st.getScope() == null ? "" : st.getScope().toUpperCase(java.util.Locale.ROOT);
-            String owner = st.getOwner();
-            if ("ENUMERATOR".equals(scope) || "READER".equals(scope)) {
-                if (!sourceIds.contains(owner)) {
-                    throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
-                            "IR durable state '" + st.getName() + "' declares scope " + scope
-                                    + " with owner '" + owner + "' which is not a declared "
-                                    + "source — enumerator/reader state belongs to sources");
-                }
-            } else if ("PARTICIPANT".equals(scope)) {
-                if (!commitSinkIds.contains(owner)) {
-                    throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
-                            "IR durable state '" + st.getName() + "' declares scope PARTICIPANT "
-                                    + "with owner '" + owner + "' which is not a sink with a "
-                                    + "commit protocol — commit state belongs to commit-semantics sinks");
+        // F-nop-stream-runtime-10: same null guard as the keyed segment above —
+        // GraphIR.getStates() defaults to an empty list but the setter accepts
+        // null, and this fail-closed gate must surface a typed verification
+        // failure, never a bare NPE.
+        if (ir.getStates() != null) {
+            for (io.nop.stream.core.model.graph.GraphStateDecl st : ir.getStates()) {
+                String scope = st.getScope() == null ? "" : st.getScope().toUpperCase(java.util.Locale.ROOT);
+                String owner = st.getOwner();
+                if ("ENUMERATOR".equals(scope) || "READER".equals(scope)) {
+                    if (!sourceIds.contains(owner)) {
+                        throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                                "IR durable state '" + st.getName() + "' declares scope " + scope
+                                        + " with owner '" + owner + "' which is not a declared "
+                                        + "source — enumerator/reader state belongs to sources");
+                    }
+                } else if ("PARTICIPANT".equals(scope)) {
+                    if (!commitSinkIds.contains(owner)) {
+                        throw new StreamException(ERR_STREAM_INVALID_STATE).param(ARG_DETAIL,
+                                "IR durable state '" + st.getName() + "' declares scope PARTICIPANT "
+                                        + "with owner '" + owner + "' which is not a sink with a "
+                                        + "commit protocol — commit state belongs to commit-semantics sinks");
+                    }
                 }
             }
         }

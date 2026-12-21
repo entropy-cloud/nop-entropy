@@ -2067,6 +2067,15 @@ public class CheckpointCoordinator {
         this.leaderActive = active;
     }
 
+    /**
+     * F-nop-stream-runtime-09 observability/test face: whether the terminal
+     * {@link #shutdown()} already ran (a restore-failed submit must shut its
+     * coordinator down before surfacing the typed failure).
+     */
+    public boolean isShutdown() {
+        return isShutdown;
+    }
+
     /** C7-011 observability: checkpoints discarded by the standby degrade re-check. */
     public int getStandbyDiscardedCheckpoints() {
         return standbyDiscardedCheckpoints.get();

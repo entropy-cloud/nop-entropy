@@ -188,10 +188,17 @@ public class OpsJobManager implements IOpsJobRegistry, AutoCloseable {
         try {
             restored = checkpointCoordinator.restoreFromCheckpoint();
         } catch (Exception e) {
-            throw new StreamException(ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED, e)
-                    .param(ARG_JOB_ID, jobId)
-                    .param(ARG_DETAIL, "OpsJobManager submit for job " + jobId
-                            + " failed to restore the durable checkpoint view: " + e);
+            // F-nop-stream-runtime-09: fail-loud must not leak the coordinator's
+            // executors (timeout scheduler / persist / commit fan-out / retention)
+            // — best-effort terminal shutdown BEFORE the typed failure so a
+            // submit retry does not accumulate leaked pools per attempt.
+            try {
+                checkpointCoordinator.shutdown();
+            } catch (Exception shutdownEx) {
+                LOG.warn("Failed to shut down the checkpoint coordinator of job {} after a "
+                        + "restore failure", jobId, shutdownEx);
+            }
+            throw restoreFailure(jobId, checkpointCoordinator, e);
         }
         if (restored != null) {
             checkpointCoordinator.advanceCheckpointIdCounterAfterRestore(restored.getCheckpointId());
@@ -226,6 +233,22 @@ public class OpsJobManager implements IOpsJobRegistry, AutoCloseable {
         LOG.info("OpsJobManager submitted job {} (factory={}, vertices={})",
                 jobId, spec.getPipelineFactoryClass(), artifacts.getJobGraph().getVertices().size());
         return coordinator;
+    }
+
+    /**
+     * F-nop-stream-runtime-09 test seam: builds the typed restore failure. The
+     * coordinator has already been shut down by the caller; overridable so
+     * tests can capture the coordinator and pin the shutdown-before-throw
+     * ordering.
+     */
+    protected StreamException restoreFailure(String jobId, CheckpointCoordinator checkpointCoordinator,
+                                             Exception cause) {
+        // param() is declared on NopException (no covariant override on
+        // StreamException) — cast back after chaining.
+        return (StreamException) new StreamException(ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED, cause)
+                .param(ARG_JOB_ID, jobId)
+                .param(ARG_DETAIL, "OpsJobManager submit for job " + jobId
+                        + " failed to restore the durable checkpoint view: " + cause);
     }
 
     /**
@@ -386,6 +409,18 @@ public class OpsJobManager implements IOpsJobRegistry, AutoCloseable {
         } catch (Exception e) {
             LOG.error("Failed to remove task assignments for terminal job {} "
                     + "(assignment-ledger cleanup)", jobId, e);
+        }
+        // F-nop-stream-runtime-06: the terminal transition is also the metrics
+        // cleanup anchor — drop the per-job requirements gauges so a long-running
+        // shared process does not accumulate one gauge pair per submitted jobId.
+        try {
+            JobGraph jobGraph = coordinator.getJobGraph();
+            if (jobGraph != null && jobGraph.getJobName() != null) {
+                io.nop.stream.runtime.execution.GraphRequirementsConsumptionMatrix
+                        .unregister(jobGraph.getJobName());
+            }
+        } catch (Exception e) {
+            LOG.debug("Failed to unregister requirements metrics for terminal job {}", jobId, e);
         }
         return coordinator;
     }

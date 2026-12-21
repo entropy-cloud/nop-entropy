@@ -14,6 +14,8 @@ import java.util.EnumSet;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -119,5 +121,36 @@ public class TestGraphRequirementsConsumptionMatrix {
                         GraphRequirement.DISTRIBUTED_EXECUTION, GraphRequirement.AT_LEAST_ONCE),
                 config(ProcessingGuarantee.AT_LEAST_ONCE, true));
         assertEquals(4, satisfied.size());
+    }
+
+    /**
+     * F-nop-stream-runtime-06 pin: the per-job metric face must be removable —
+     * unregister(jobId) drops both gauge bindings so a long-running shared
+     * process does not accumulate one gauge pair per submitted jobId.
+     */
+    @Test
+    public void unregisterRemovesTheJobMetricFace() {
+        String jobId = "f06-metrics-cleanup-job";
+        GraphRequirementsConsumptionMatrix.validate(
+                ir(GraphRequirement.STATEFUL_PROCESSING, GraphRequirement.AT_LEAST_ONCE),
+                config(ProcessingGuarantee.AT_LEAST_ONCE, true), jobId);
+        io.micrometer.core.instrument.MeterRegistry registry =
+                io.nop.stream.runtime.metrics.RuntimeMetrics.registry();
+        assertNotNull(registry.find("nop.stream.engine.requirements.requested")
+                .tag("jobId", jobId).gauge(),
+                "validation must register the requested gauge");
+        assertNotNull(registry.find("nop.stream.engine.requirements.satisfied")
+                .tag("jobId", jobId).gauge(),
+                "validation must register the satisfied gauge");
+
+        GraphRequirementsConsumptionMatrix.unregister(jobId);
+        assertNull(registry.find("nop.stream.engine.requirements.requested")
+                .tag("jobId", jobId).gauge(),
+                "unregister must remove the requested gauge");
+        assertNull(registry.find("nop.stream.engine.requirements.satisfied")
+                .tag("jobId", jobId).gauge(),
+                "unregister must remove the satisfied gauge");
+        // Idempotent: a second unregister of an unknown id is a no-op.
+        GraphRequirementsConsumptionMatrix.unregister(jobId);
     }
 }

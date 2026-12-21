@@ -15,6 +15,9 @@ import io.nop.stream.core.model.graph.GraphIR;
 import io.nop.stream.core.model.graph.GraphRequirement;
 import io.nop.stream.runtime.metrics.RuntimeMetrics;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -53,6 +56,8 @@ import static io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_S
  * 的运维观测面（名表见 owner doc「分层指标标准集」）。
  */
 public final class GraphRequirementsConsumptionMatrix {
+
+    private static final Logger LOG = LoggerFactory.getLogger(GraphRequirementsConsumptionMatrix.class);
 
     /** 当前 runtime 无消费面的 requirement（声明即 typed fail）。 */
     public static final Set<GraphRequirement> UNSUPPORTED = Collections.unmodifiableSet(new HashSet<>(List.of(
@@ -151,7 +156,24 @@ public final class GraphRequirementsConsumptionMatrix {
     private static final String TAG_JOB_ID = "jobId";
 
     /** jobId -> [requested, satisfied] holders; gauges re-bind on repeated validation. */
-    private static final Map<String, AtomicLong[]> REPORTS = new ConcurrentHashMap<>();
+    private static final Map<String, RequirementsReport> REPORTS = new ConcurrentHashMap<>();
+
+    /** Per-job holders plus the registered gauge references (needed for removal). */
+    private static final class RequirementsReport {
+        final AtomicLong requested;
+        final AtomicLong satisfied;
+        final io.micrometer.core.instrument.Gauge requestedGauge;
+        final io.micrometer.core.instrument.Gauge satisfiedGauge;
+
+        RequirementsReport(AtomicLong requested, AtomicLong satisfied,
+                           io.micrometer.core.instrument.Gauge requestedGauge,
+                           io.micrometer.core.instrument.Gauge satisfiedGauge) {
+            this.requested = requested;
+            this.satisfied = satisfied;
+            this.requestedGauge = requestedGauge;
+            this.satisfiedGauge = satisfiedGauge;
+        }
+    }
 
     /**
      * metrics 语义报告：请求/实际语义的观测面（engine 层 gauge，jobId 标签）。
@@ -159,21 +181,47 @@ public final class GraphRequirementsConsumptionMatrix {
      */
     private static void reportMetrics(String jobId, int requested, int satisfied) {
         try {
-            AtomicLong[] pair = REPORTS.computeIfAbsent(jobId, id -> {
+            RequirementsReport pair = REPORTS.computeIfAbsent(jobId, id -> {
                 AtomicLong req = new AtomicLong(requested);
                 AtomicLong sat = new AtomicLong(satisfied);
-                io.micrometer.core.instrument.Gauge.builder(METRIC_REQUESTED, req, AtomicLong::get)
+                io.micrometer.core.instrument.Gauge reqGauge = io.micrometer.core.instrument.Gauge
+                        .builder(METRIC_REQUESTED, req, AtomicLong::get)
                         .tag(TAG_JOB_ID, id)
                         .register(RuntimeMetrics.registry());
-                io.micrometer.core.instrument.Gauge.builder(METRIC_SATISFIED, sat, AtomicLong::get)
+                io.micrometer.core.instrument.Gauge satGauge = io.micrometer.core.instrument.Gauge
+                        .builder(METRIC_SATISFIED, sat, AtomicLong::get)
                         .tag(TAG_JOB_ID, id)
                         .register(RuntimeMetrics.registry());
-                return new AtomicLong[]{req, sat};
+                return new RequirementsReport(req, sat, reqGauge, satGauge);
             });
-            pair[0].set(requested);
-            pair[1].set(satisfied);
+            pair.requested.set(requested);
+            pair.satisfied.set(satisfied);
         } catch (Exception e) {
             // metrics face is best-effort; never fail the consumption gate on it
+            LOG.debug("Failed to report requirements metrics for job {}", jobId, e);
+        }
+    }
+
+    /**
+     * F-nop-stream-runtime-06: removes the per-job metric face (gauge bindings
+     * + the holder map entry) when a job reaches its terminal state — the
+     * long-running shared process must not accumulate one gauge pair and map
+     * entry per submitted jobId. Best-effort: a removal failure is logged and
+     * never fails the caller.
+     */
+    public static void unregister(String jobId) {
+        if (jobId == null) {
+            return;
+        }
+        RequirementsReport report = REPORTS.remove(jobId);
+        if (report == null) {
+            return;
+        }
+        try {
+            RuntimeMetrics.registry().remove(report.requestedGauge);
+            RuntimeMetrics.registry().remove(report.satisfiedGauge);
+        } catch (Exception e) {
+            LOG.debug("Failed to unregister requirements gauges for job {}", jobId, e);
         }
     }
 

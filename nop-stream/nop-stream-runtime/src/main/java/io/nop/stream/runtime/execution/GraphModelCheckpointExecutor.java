@@ -150,6 +150,16 @@ public class GraphModelCheckpointExecutor {
         // cross-run recovery lands in the same namespace as the legacy face, while
         // an explicitly-pinned id (tests, distributed specs) is honored.
         if (isUnsetPlaceholderJobId(checkpointConfig.getJobId())) {
+            // F-nop-stream-runtime-07: a UUID-shaped jobId is rewritten (the
+            // placeholder default must not fragment the storage namespace), but
+            // a caller-pinned UUID jobId is silently redirected no longer — the
+            // namespace change is WARN-observable.
+            LOG.warn("CheckpointConfig jobId '{}' matches the unset-placeholder UUID shape "
+                            + "and is rewritten to the sanitized job name '{}' — an explicitly "
+                            + "pinned UUID jobId is NOT preserved on this entry; configure a "
+                            + "non-UUID jobId to keep a dedicated storage namespace",
+                    checkpointConfig.getJobId(),
+                    StorageJobIds.sanitizeJobId(jobName != null ? jobName : "local-job"));
             checkpointConfig.setJobId(StorageJobIds.sanitizeJobId(
                     jobName != null ? jobName : "local-job"));
         }
@@ -605,11 +615,18 @@ public class GraphModelCheckpointExecutor {
 
     /**
      * WI6 S-E2: the CheckpointConfig jobId placeholder is a random UUID — an unset
-     * id is detected by UUID shape (a caller-pinned id is never a bare UUID).
+     * id is detected by UUID shape. F-nop-stream-runtime-07: the shape test is a
+     * heuristic, NOT an invariant — a caller MAY legitimately pin a bare UUID as
+     * the jobId. Such an id is still rewritten here (rewriting is required so the
+     * default-UUID placeholder cannot fragment the storage namespace), but the
+     * rewrite is now WARN-observable instead of silent, and the pattern is
+     * precompiled instead of recompiled per call.
      */
+    private static final java.util.regex.Pattern UUID_SHAPE_PATTERN = java.util.regex.Pattern.compile(
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
     private static boolean isUnsetPlaceholderJobId(String jobId) {
-        return jobId != null && jobId.matches(
-                "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+        return jobId != null && UUID_SHAPE_PATTERN.matcher(jobId).matches();
     }
 
     private static String resolveJobId(CheckpointConfig config) {

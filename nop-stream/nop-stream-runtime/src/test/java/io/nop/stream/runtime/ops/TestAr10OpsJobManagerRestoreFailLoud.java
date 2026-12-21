@@ -86,6 +86,38 @@ class TestAr10OpsJobManagerRestoreFailLoud {
                 "the error must name the job: " + ex);
     }
 
+    /**
+     * F-nop-stream-runtime-09 pin: the fail-loud submit must shut the created
+     * CheckpointCoordinator down BEFORE surfacing the typed failure — otherwise
+     * every failed submit attempt leaks the coordinator's timeout scheduler /
+     * persist / commit fan-out / retention pools.
+     */
+    @Test
+    void restoreFailureShutsDownTheCreatedCoordinator() throws Exception {
+        LocalFileCheckpointStorage storage = new LocalFileCheckpointStorage(tempDir.toString());
+        Path jobDir = tempDir.resolve("f09-leak-job").resolve("pipeline-0");
+        Files.createDirectories(jobDir);
+        Files.write(jobDir.resolve("7.checkpoint"),
+                "NOT-A-CHECKPOINT".getBytes(StandardCharsets.UTF_8));
+
+        java.util.List<io.nop.stream.runtime.checkpoint.CheckpointCoordinator> captured =
+                new java.util.ArrayList<>();
+        manager = new OpsJobManager(new LocalMessageService(), new InMemoryClusterRegistry(),
+                storage, java.util.Map.of()) {
+            @Override
+            protected StreamException restoreFailure(String jobId,
+                    io.nop.stream.runtime.checkpoint.CheckpointCoordinator coordinator,
+                    Exception cause) {
+                captured.add(coordinator);
+                return super.restoreFailure(jobId, coordinator, cause);
+            }
+        };
+        assertThrows(StreamException.class, () -> manager.submit(spec("f09-leak-job")));
+        assertEquals(1, captured.size(), "the restore failure path must be reached");
+        assertTrue(captured.get(0).isShutdown(),
+                "the coordinator must be shut down before the typed restore failure is thrown");
+    }
+
     @Test
     void coldStartWithoutDurableStateStillSubmits() {
         // Control: null restore result (no durable state) remains legal.
