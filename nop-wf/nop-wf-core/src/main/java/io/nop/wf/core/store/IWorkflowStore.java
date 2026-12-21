@@ -154,12 +154,35 @@ public interface IWorkflowStore {
     }
 
     /**
+     * F-format-misc-06：保留 plan 2514 MA-05 引入的二元组游标前签名（plan 2585 Phase 2
+     * 曾直接替换为三元组游标签名，破坏对第三方自定义 store 的源码/二进制兼容）。
+     * 委托三元组游标形态，cursorStepId 视为 null（同毫秒 dueTime 无 stepId 次序游标）。
+     *
+     * @deprecated 使用 {@link #findDueActivatedSteps(int, Timestamp, String)}。
+     */
+    @Deprecated
+    default List<? extends IWorkflowStepRecord> findDueActivatedSteps(int batchSize, Timestamp cursorDueTime) {
+        return findDueActivatedSteps(batchSize, cursorDueTime, null);
+    }
+
+    /**
      * plan 2514 MA-05（裁定④）：提醒步骤分批查询，与 {@link #findDueActivatedSteps(int,
      * Timestamp, String)} 同构（plan 2585 Phase 2：(remindTime, stepId) 二元组游标同修）。
      */
     default List<? extends IWorkflowStepRecord> findRemindActivatedSteps(int batchSize, Timestamp cursorRemindTime,
                                                                          String cursorStepId) {
         return findRemindActivatedSteps();
+    }
+
+    /**
+     * F-format-misc-06：保留二元组游标前签名，同
+     * {@link #findDueActivatedSteps(int, Timestamp)} 的兼容委托形态。
+     *
+     * @deprecated 使用 {@link #findRemindActivatedSteps(int, Timestamp, String)}。
+     */
+    @Deprecated
+    default List<? extends IWorkflowStepRecord> findRemindActivatedSteps(int batchSize, Timestamp cursorRemindTime) {
+        return findRemindActivatedSteps(batchSize, cursorRemindTime, null);
     }
 
     /**

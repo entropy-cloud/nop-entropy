@@ -70,6 +70,41 @@ public class TestPathQueryExecutor_WI8 {
         assertTrue(r.contains("d"), "3 跳节点应包含");
     }
 
+    // F-format-misc-04：稠密图 + 大 maxHops 下必须线性完成（原简单路径枚举为指数爆炸）
+    @Test
+    public void testDenseGraphLargeMaxHopsCompletesLinearly() {
+        // 12 节点完全有向图：简单路径枚举在 maxHops=11 时需物化 >10^8 条路径（OOM 级），
+        // 全局 visited 剪枝后 BFS 规模 = 节点数级别
+        io.nop.graph.impl.InMemoryGraph g = new io.nop.graph.impl.InMemoryGraph();
+        int n = 12;
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++)
+                if (i != j)
+                    g.addEdge("n" + i, "n" + j);
+        Set<String> r = PathQueryExecutor.execute(g, "n0",
+                PathQuery.create().setMaxHops(PathQuery.MAX_HOPS_LIMIT));
+        // 缺省 minHops=1：start 自身不入结果集，其余 11 节点均在 maxHops 内可达
+        assertEquals(n - 1, r.size(), "除 start 外全图节点均在 maxHops 内可达");
+    }
+
+    // F-format-misc-04：剪枝不改变结果——环图上可达集与原语义一致
+    @Test
+    public void testCycleReachabilityUnchanged() {
+        IGraph g = graphOf("a->b", "b->a", "b->c", "c->d");
+        Set<String> r = PathQueryExecutor.execute(g, "a",
+                PathQuery.create().setMinHops(1).setMaxHops(6));
+        assertEquals(Set.of("b", "c", "d"), r, "环图可达集");
+    }
+
+    // F-format-misc-05：minHops/maxHops 参数 fail-fast（0/minHops 与越界 maxHops 拒绝）
+    @Test
+    public void testHopRangeValidation() {
+        assertThrows(IllegalArgumentException.class, () -> PathQuery.create().setMinHops(0));
+        assertThrows(IllegalArgumentException.class, () -> PathQuery.create().setMaxHops(0));
+        assertThrows(IllegalArgumentException.class,
+                () -> PathQuery.create().setMaxHops(PathQuery.MAX_HOPS_LIMIT + 1));
+    }
+
     // k 最短路：权重排序
     @Test
     public void testKShortestWeightOrder() {

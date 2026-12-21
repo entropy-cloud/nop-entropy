@@ -202,12 +202,21 @@ public class WordXmlHelper {
             sb.append(linkText);
             return;
         }
-        sb.append('[').append(linkText).append("](").append(escapeLinkUrl(url)).append(')');
+        sb.append('[').append(escapeLinkText(linkText)).append("](").append(escapeLinkUrl(url)).append(')');
     }
 
     static String escapeLinkUrl(String url) {
-        return url.replace("%", "%25").replace(" ", "%20")
+        // F-format-misc-11：rels 目标本就是百分号编码 URL，再替换 % → %25 会双重编码。
+        // 仅对未编码的裸空格/括号补码（已编码串中的 % 保持原样）。
+        return url.replace(" ", "%20")
                 .replace("(", "%28").replace(")", "%29");
+    }
+
+    /**
+     * 链接文本中的 [ ] \ 会破坏 Markdown 链接语法（] 截断链接），转义后拼接。
+     */
+    static String escapeLinkText(String text) {
+        return text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]");
     }
 
     public static boolean isHyperlink(XNode node) {

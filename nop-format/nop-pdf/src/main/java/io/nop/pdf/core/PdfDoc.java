@@ -344,14 +344,23 @@ public class PdfDoc implements Closeable {
     public void splitIntoPages(File dir) {
         dir.mkdirs();
 
-        for (int i = 1, n = this.getNumberOfPages(); i <= n; i++) {
-            File file = new File(dir, StringHelper.leftPad(i + "", 3, '0') + ".pdf");
-
-            PdfDoc doc = selectPage(i);
-            try {
-                doc.save(file);
-            } finally {
-                IoHelper.safeClose(doc);
+        // F-format-misc-10：一次性 Splitter 拆分，替代逐页 selectPage 的整文档深拷贝
+        // （原实现 O(n²)：n 页文档拆分触发 n 次 appendDocument 全文档复制）。
+        org.apache.pdfbox.multipdf.Splitter splitter = new org.apache.pdfbox.multipdf.Splitter();
+        List<PDDocument> parts = null;
+        try {
+            parts = splitter.split(this.doc);
+            for (int i = 0; i < parts.size(); i++) {
+                File file = new File(dir, StringHelper.leftPad((i + 1) + "", 3, '0') + ".pdf");
+                parts.get(i).save(file);
+            }
+        } catch (Exception e) {
+            throw NopException.adapt(e);
+        } finally {
+            if (parts != null) {
+                for (PDDocument part : parts) {
+                    IoHelper.safeClose(part);
+                }
             }
         }
     }

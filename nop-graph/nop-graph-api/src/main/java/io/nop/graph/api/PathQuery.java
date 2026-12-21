@@ -14,6 +14,11 @@ public class PathQuery {
     private int maxHops = 3;
     private Predicate<String> nodeFilter;
 
+    /**
+     * maxHops 上限（F-format-misc-04）：无上限的跳数放大遍历成本，封顶防稠密图 CPU 热点。
+     */
+    public static final int MAX_HOPS_LIMIT = 16;
+
     public String getEdgeType() {
         return edgeType;
     }
@@ -28,6 +33,8 @@ public class PathQuery {
     }
 
     public PathQuery setMinHops(int minHops) {
+        if (minHops < 1)
+            throw new IllegalArgumentException("minHops must be positive: " + minHops);
         this.minHops = minHops;
         return this;
     }
@@ -37,6 +44,9 @@ public class PathQuery {
     }
 
     public PathQuery setMaxHops(int maxHops) {
+        if (maxHops < 1 || maxHops > MAX_HOPS_LIMIT)
+            throw new IllegalArgumentException(
+                    "maxHops must be in [1, " + MAX_HOPS_LIMIT + "]: " + maxHops);
         this.maxHops = maxHops;
         return this;
     }

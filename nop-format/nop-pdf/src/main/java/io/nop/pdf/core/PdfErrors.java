@@ -10,6 +10,7 @@ import io.nop.api.core.exceptions.ErrorCode;
 public interface PdfErrors {
     String ARG_PAGE = "page";
     String ARG_PAGE_COUNT = "pageCount";
+    String ARG_MAX_PAGES = "maxPages";
     String ARG_TEXT_SAMPLE = "textSample";
     String ARG_FAILED_CHAR = "failedChar";
     String ARG_FFFD_COUNT = "fffdCount";
@@ -41,4 +42,8 @@ public interface PdfErrors {
             "Failed to extract text of page {page} due to IO error: {cause}. " +
                     "This is not a scanned-page condition and must not be treated as one.",
             ARG_PAGE, "cause");
+
+    ErrorCode ERR_PDF_PAGE_COUNT_EXCEEDED = ErrorCode.define("nop.err.pdf.page-count-exceeded",
+            "document has {pageCount} pages, exceeding maxPages={maxPages}",
+            ARG_PAGE_COUNT, ARG_MAX_PAGES);
 }

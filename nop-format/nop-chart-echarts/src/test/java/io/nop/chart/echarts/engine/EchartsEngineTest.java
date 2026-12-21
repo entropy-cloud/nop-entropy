@@ -134,6 +134,31 @@ class EchartsEngineTest {
     }
 
     @Test
+    void shutdownRebuildsForeignThreadContext() throws Exception {
+        // F-format-misc-03 回归：shutdown 关闭所有线程的 Context 后，工作线程不得复用
+        // 已关闭 Context（修复前该线程 ThreadLocal 仍持有死 Context，下次渲染直接失败）
+        java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors
+                .newSingleThreadExecutor(r -> {
+                    Thread t = new Thread(r, "echarts-test-worker");
+                    t.setDaemon(true);
+                    return t;
+                });
+        try {
+            java.util.concurrent.Future<Integer> before = worker.submit(
+                    () -> engine.renderCanvas(BAR_OPTION, 300, 200).image().getWidth());
+            assertEquals(300, before.get(60, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(engine.liveContextCountForTest() >= 1);
+            engine.shutdown();
+            java.util.concurrent.Future<Integer> after = worker.submit(
+                    () -> engine.renderCanvas(BAR_OPTION, 300, 200).image().getWidth());
+            assertEquals(300, after.get(60, java.util.concurrent.TimeUnit.SECONDS),
+                    "worker thread must rebuild its context after shutdown instead of reusing the closed one");
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
+    @Test
     void pumpMaxRoundsConfigureTakesEffect() {
         // M1 回归：configure 的 timerPumpMaxRounds 真实生效——pump=1 时渐进渲染 pumpedTimers ≤ 1
         StringBuilder data = new StringBuilder("[");

@@ -51,6 +51,10 @@ public class PdfImageRenderer {
     /**
      * Render all pages of the document in document order.
      *
+     * <p>F-format-misc-09 note: this two-arg form derives its cap from the document
+     * itself, i.e. it is effectively uncapped. Callers that need the OOM guard must
+     * use {@link #renderAll(PDDocument, int, int)} with an explicit {@code maxPages}.</p>
+     *
      * @param doc the loaded document
      * @param dpi rasterization DPI
      * @return one image per page, list size equals document page count
@@ -72,8 +76,8 @@ public class PdfImageRenderer {
         Guard.checkArgument(maxPages >= 0, "maxPages must not be negative", maxPages);
         int n = doc.getNumberOfPages();
         if (n > maxPages)
-            throw NopException.adapt(new IllegalStateException(
-                    "document has " + n + " pages, exceeding maxPages=" + maxPages));
+            throw new NopException(io.nop.pdf.core.PdfErrors.ERR_PDF_PAGE_COUNT_EXCEEDED)
+                    .param("pageCount", n).param("maxPages", maxPages);
         PDFRenderer renderer = new PDFRenderer(doc);
         List<BufferedImage> ret = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {

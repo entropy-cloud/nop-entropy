@@ -79,11 +79,22 @@ public class EchartsEngine {
         }
         return s;
     }
-    private final ThreadLocal<Context> contextHolder = new ThreadLocal<>();
+    private final ThreadLocal<ContextHolder> contextHolder = new ThreadLocal<>();
     /**
      * 存活 Context 注册表：shutdown 时统一关闭（ThreadLocal Context 无其他回收路径）。
+     * F-format-misc-03：持有者携带 closed 标志——shutdown 关闭其他线程的 Context 后，
+     * 该线程下次渲染可检测死 Context 并重建，不再复用已关闭 Context。
      */
-    private final java.util.Set<Context> liveContexts = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+    private final java.util.Set<ContextHolder> liveContexts = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+
+    static final class ContextHolder {
+        final Context context;
+        volatile boolean closed;
+
+        ContextHolder(Context context) {
+            this.context = context;
+        }
+    }
     private final AtomicLong echartsEvalCount = new AtomicLong();
     private final AtomicLong renderCount = new AtomicLong();
     private final AtomicLong contextRebuildCount = new AtomicLong();
@@ -287,12 +298,18 @@ public class EchartsEngine {
     }
 
     private Context contextForCurrentThread() {
-        Context context = contextHolder.get();
-        if (context != null)
-            return context;
-        context = buildContext();
-        contextHolder.set(context);
-        liveContexts.add(context);
+        ContextHolder holder = contextHolder.get();
+        if (holder != null && !holder.closed)
+            return holder.context;
+        if (holder != null) {
+            // shutdown 已关闭本线程 Context（closed 标志）：丢弃并重建，不再复用死 Context
+            contextHolder.remove();
+            liveContexts.remove(holder);
+        }
+        Context context = buildContext();
+        holder = new ContextHolder(context);
+        contextHolder.set(holder);
+        liveContexts.add(holder);
         return context;
     }
 
@@ -347,11 +364,12 @@ public class EchartsEngine {
     }
 
     private void closeCurrentContext() {
-        Context context = contextHolder.get();
-        if (context != null) {
+        ContextHolder holder = contextHolder.get();
+        if (holder != null) {
             contextHolder.remove();
-            liveContexts.remove(context);
-            context.close(true);
+            liveContexts.remove(holder);
+            holder.closed = true;
+            holder.context.close(true);
             contextRebuildCount.incrementAndGet();
         }
     }
@@ -387,9 +405,10 @@ public class EchartsEngine {
      * 引擎为 static 单例非 IoC bean，bean 化待 WI7-8 另议）。
      */
     public void shutdown() {
-        for (Context context : liveContexts) {
+        for (ContextHolder holder : liveContexts) {
             try {
-                context.close(true);
+                holder.closed = true;
+                holder.context.close(true);
             } catch (Exception e) {
                 LOG.debug("context close failed on shutdown", e);
             }

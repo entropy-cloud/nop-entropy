@@ -48,14 +48,18 @@ public final class PathQueryExecutor {
 
         Predicate<String> effectiveFilter = nodeFilter != null ? nodeFilter : nodeId -> true;
 
-        // WI8/plan 2617 Phase 1（缺陷 D1+D2+D3 修复）：基于路径的遍历——
-        // 上一跳节点判定边（原实现恒用 start）；被过滤节点不进结果集且不可穿越（硬切断）；
-        // minHops 生效。不再委托 Bfs（其 visited 语义反转属本体问题，另案治理）。
+        // WI8/plan 2617 Phase 1（缺陷 D1+D2+D3 修复）+ F-format-misc-04/05 修订：
+        // 语义不变——被过滤节点不进结果集且不可穿越（硬切断，start 自身除外）；minHops 生效。
+        // 实现：全局 visited（node → 首达 hops，BFS 序即最短跳数）。因节点过滤是纯节点谓词
+        // （与路径无关），更长的重复路径不产生新节点，可安全剪枝——恢复线性复杂度并消除
+        // 简单路径枚举的指数爆炸与逐条路径拷贝。
         Set<String> result = new LinkedHashSet<>();
-        record WalkEntry(String node, int hops, Deque<String> pathNodes) {
+        record WalkEntry(String node, int hops) {
         }
         Deque<WalkEntry> queue = new ArrayDeque<>();
-        queue.add(new WalkEntry(start, 0, new ArrayDeque<>(List.of(start))));
+        Map<String, Integer> minHopsSeen = new HashMap<>();
+        minHopsSeen.put(start, 0);
+        queue.add(new WalkEntry(start, 0));
         while (!queue.isEmpty()) {
             WalkEntry cur = queue.poll();
             boolean accepted = effectiveFilter.test(cur.node());
@@ -72,11 +76,10 @@ public final class PathQueryExecutor {
                     : filterEdges(graph.getOutEdges(cur.node()), edgeType);
             for (Edge edge : out) {
                 String next = edge.getTargetId();
-                if (cur.pathNodes().contains(next))
+                // BFS 首达即最短跳数：后续经更长路径到达不产生新节点，剪枝
+                if (minHopsSeen.putIfAbsent(next, cur.hops() + 1) != null)
                     continue;
-                Deque<String> newPath = new ArrayDeque<>(cur.pathNodes());
-                newPath.addLast(next);
-                queue.add(new WalkEntry(next, cur.hops() + 1, newPath));
+                queue.add(new WalkEntry(next, cur.hops() + 1));
             }
         }
         return result;
