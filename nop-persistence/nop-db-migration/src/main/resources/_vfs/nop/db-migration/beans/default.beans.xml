@@ -7,12 +7,47 @@
         http://www.springframework.org/schema/beans/spring-beans-2.5.xsd"
        xmlns:ioc="ioc">
 
-    <!-- Migration Engine -->
-    <bean id="nopMigrationEngine" class="io.nop.db.migration.core.MigrationEngine" ioc:auto-inject="true">
+    <!-- Migration Engine: the programming API exports the facade interface, never the
+         concrete implementation (the bean stays resolvable by its id as well).
+         Lazy: with the startup entry disabled no engine instance is created; the CLI
+         or the startup bean creates it on first request (D1) -->
+    <bean id="nopMigrationEngine" class="io.nop.db.migration.core.MigrationEngine"
+          ioc:type="io.nop.db.migration.api.IMigrationEngine"
+          lazy-init="true">
     </bean>
 
     <!-- Migration File Scanner -->
     <bean id="nopMigrationFileScanner" class="io.nop.db.migration.core.MigrationFileScanner">
+    </bean>
+
+    <!-- Shared entry configuration: one binding of the WI9 configuration contract for
+         the startup bean, the CLI and the programmatic API -->
+    <bean id="nopMigrationEntryConfig" class="io.nop.db.migration.core.MigrationEntryConfig" lazy-init="true">
+    </bean>
+
+    <!-- The single context factory of every entry (no entry builds a MigrationContext
+         itself) -->
+    <bean id="nopMigrationContextFactory" class="io.nop.db.migration.core.MigrationContextFactory" lazy-init="true">
+    </bean>
+
+    <!-- The startup status carrier (D11): both fail and warn record the outcome -->
+    <bean id="nopMigrationStartupStatus" class="io.nop.db.migration.core.MigrationStartupStatus"
+          lazy-init="true">
+    </bean>
+
+    <!-- Startup entry (D1/D2/D14): an ordinary IoC bean with @PostConstruct, not an
+         ICoreInitializer. Its own switch is independent of the CLI's
+         nop.db.migration.enabled. It runs after the ORM session factory, both schema
+         initializers and the nop-orm schema owner arbiter (ioc:after of a bean that is
+         disabled by its condition is safe: a missing target is not a resolved
+         dependency). The force-init is required because lazy-init alone would not run
+         the entry in START_LAZY startup mode -->
+    <bean id="nopDbMigrationStartupInitializer"
+          class="io.nop.db.migration.initialize.DbMigrationStartupInitializer" ioc:force-init="true"
+          ioc:after="nopOrmSessionFactory,io.nop.orm.initialize.DataBaseSchemaInitializer,io.nop.dbtool.core.initialize.DataBaseUpgradeInitializer,nopSchemaOwnerArbiter">
+        <ioc:condition>
+            <if-property name="nop.db.migration.startup.enabled"/>
+        </ioc:condition>
     </bean>
 
 </beans>

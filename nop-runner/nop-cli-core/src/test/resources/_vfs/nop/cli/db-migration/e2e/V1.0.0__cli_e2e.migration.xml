@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="1.0.0"
+  description="CLI end-to-end migration"
+  author="test">
+
+  <changeset>
+    <createTable id="create-cli-e2e" name="cli_e2e_t" remark="CLI end-to-end table">
+      <columns>
+        <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+        <column name="name" type="VARCHAR" size="100"/>
+      </columns>
+    </createTable>
+  </changeset>
+</migration>

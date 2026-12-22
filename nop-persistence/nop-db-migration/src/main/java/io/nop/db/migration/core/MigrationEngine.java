@@ -16,8 +16,10 @@ import io.nop.core.resource.component.AbstractComponentModel;
 import io.nop.dao.DaoErrors;
 import io.nop.dao.api.QuerySpaceEnv;
 import io.nop.dao.dialect.IDialect;
+import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.dao.jdbc.datasource.ReadWriteHint;
 import io.nop.db.migration.RunOnChange;
+import io.nop.db.migration.api.IMigrationEngine;
 import io.nop.db.migration.api.IExecutionOnlyProbe;
 import io.nop.db.migration.api.IBeforeImageProvider;
 import io.nop.db.migration.api.IMigrationChangeHandler;
@@ -71,10 +73,13 @@ import io.nop.db.migration.entity.NopDbMigrationHistory;
 import io.nop.db.migration.ledger.LedgerRunKind;
 import io.nop.db.migration.ledger.LedgerStateMachine;
 import io.nop.db.migration.ledger.LedgerStates;
+import io.nop.db.migration.ledger.LedgerUpgradeOptions;
+import io.nop.db.migration.ledger.LedgerUpgradeResult;
 import io.nop.db.migration.ledger.MigrationChecksumAlgorithms;
 import io.nop.db.migration.ledger.MigrationLedgerResidue;
 import io.nop.db.migration.ledger.MigrationLedgerModel;
 import io.nop.db.migration.ledger.MigrationLedgerStore;
+import io.nop.db.migration.ledger.MigrationLedgerUpgrade;
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
@@ -114,6 +119,10 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED_CHECKSUM;
 import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED_STATE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_PRECONDITION_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_QUERY_SPACE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_REQUESTED_PROVIDER;
+import static io.nop.db.migration.DbMigrationErrors.ARG_RESOLVED_PROVIDER;
+import static io.nop.db.migration.DbMigrationErrors.ARG_LOCK_PROVIDER;
+import static io.nop.db.migration.DbMigrationErrors.ARG_LATEST_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ARG_REPAIR_OPTIONS;
 import static io.nop.db.migration.DbMigrationErrors.ARG_STATE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_SUPPORTED_ACTIONS;
@@ -123,10 +132,13 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CHECKSUM_MI
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_BEFORE_IMAGE_INVALID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_COLUMN_EXISTS;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CONCURRENT_MODIFICATION;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DIALECT_UNAVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DUPLICATE_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_GUARD_CONFLICT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_HISTORY_QUERY_FAILED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_JDBC_TEMPLATE_MISSING;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_INCONSISTENT;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOCK_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_PRECONDITION_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_ACTION_REQUIRED;
@@ -139,6 +151,10 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_MULT
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_NOT_APPLICABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_VERSION_REQUIRED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_WITHOUT_APPLIED_ATTEMPT;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_VERSION_AMBIGUOUS;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_APPLIED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_LATEST;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_VERSION_REQUIRED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_IMPOSSIBLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TABLE_EXISTS;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TXN_OUTCOME_UNKNOWN;
@@ -146,7 +162,7 @@ import static io.nop.db.migration.core.RepairOption.Availability.UNAVAILABLE;
 import static io.nop.db.migration.core.RepairOption.Kind.RESUME;
 import static io.nop.db.migration.core.RepairOption.Stage.LEDGER;
 
-public class MigrationEngine {
+public class MigrationEngine implements IMigrationEngine {
 
     private static final Logger LOG = LoggerFactory.getLogger(MigrationEngine.class);
 
@@ -355,6 +371,20 @@ public class MigrationEngine {
      */
     protected MigrationLockConfig lockConfig(MigrationContext context) {
         MigrationLockConfig config = resolveLockConfig(context);
+        // D14: the carrier is frozen after the first resolution. A request for another
+        // carrier must be a typed failure, never a silent ignore (auto is not a carrier:
+        // it asks for the resolution that already happened).
+        MigrationLockProvider requested = context.getLockProvider() != null
+                ? context.getLockProvider() : MigrationLockProvider.parse(lockProvider);
+        if (requested.isResolved() && requested != config.getProvider()) {
+            throw new NopException(ERR_DB_MIGRATION_LOCK_FAILED)
+                    .param(ARG_LOCK_PROVIDER, requested.configName())
+                    .param(ARG_REQUESTED_PROVIDER, requested.configName())
+                    .param(ARG_RESOLVED_PROVIDER, config.getProvider().configName())
+                    .param(ARG_QUERY_SPACE, MigrationQuerySpaceOrder.normalize(context.getQuerySpace()))
+                    .param(ARG_DETAIL, "the lock carrier is already resolved and never switches; "
+                            + "remove the conflicting lock-provider request or use the resolved carrier");
+        }
         MigrationLockConfig effective = config.withTimings(context.getLockWaitTimeoutMillis(),
                 context.getLockLeaseTimeMillis());
         context.setLockProvider(effective.getProvider());
@@ -450,11 +480,52 @@ public class MigrationEngine {
         }
     }
 
+    @Override
     public MigrationResult migrate(MigrationContext context) {
         return withCommandLock(context, coordinator -> {
             IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
             return doMigrate(context, coordinator, renderer);
         });
+    }
+
+    /**
+     * {@code upgrade-ledger} through the engine facade (D3/D10).
+     *
+     * <p>It performs the same querySpace normalization as {@link #migrate}, then runs the
+     * upgrade in the normalized querySpace with the primary read/write hint. The lock is the
+     * one already resolved by this engine ({@link #newLockFactory}); the upgrade command
+     * acquires it itself around every stage, so the facade takes no additional outer lock
+     * and never selects a second carrier.</p>
+     */
+    @Override
+    public LedgerUpgradeResult upgradeLedger(LedgerUpgradeOptions options, MigrationContext context) {
+        if (context == null) {
+            throw new IllegalArgumentException("the migration context must not be null");
+        }
+        // same normalization as migrate: the lock resource name and every SQL target below
+        // use this single effective value
+        String querySpace = MigrationQuerySpaceOrder.normalize(context.getQuerySpace());
+        context.setQuerySpace(querySpace);
+
+        IJdbcTemplate jdbcTemplate = context.getJdbcTemplate();
+        if (jdbcTemplate == null) {
+            throw new NopException(ERR_DB_MIGRATION_JDBC_TEMPLATE_MISSING)
+                    .param(ARG_QUERY_SPACE, querySpace);
+        }
+        IDialect dialect = jdbcTemplate.getDialectForQuerySpace(querySpace);
+        if (dialect == null) {
+            throw new NopException(ERR_DB_MIGRATION_DIALECT_UNAVAILABLE)
+                    .param(ARG_QUERY_SPACE, querySpace);
+        }
+
+        MigrationLockFactory lockFactory = newLockFactory(context);
+        // the ledger model comes from the VFS ORM model (/nop/db-migration/orm/app.orm.xml),
+        // not from the ORM session entity metadata; the facade never switches that source
+        MigrationLedgerUpgrade upgrade = new MigrationLedgerUpgrade(jdbcTemplate, querySpace,
+                MigrationLedgerModel.load(), lockFactory);
+        LedgerUpgradeOptions opts = options == null ? LedgerUpgradeOptions.defaults() : options;
+        return ReadWriteHint.runWithPrimary(() -> QuerySpaceEnv.runWithQuerySpace(querySpace,
+                () -> upgrade.upgrade(dialect, opts)));
     }
 
     private MigrationResult doMigrate(MigrationContext context, MigrationTransactionCoordinator coordinator,
@@ -533,12 +604,23 @@ public class MigrationEngine {
         return result;
     }
 
-    private List<DbMigrationModel> resolveMigrations(MigrationContext context) {
+    /**
+     * Resolves the migrations of one command: caller-provided models win, otherwise every
+     * location is scanned with its own parse mode (D13) and the merged list is sorted.
+     */
+    List<DbMigrationModel> resolveMigrations(MigrationContext context) {
         List<DbMigrationModel> migrations;
         if (context.getMigrations() != null && !context.getMigrations().isEmpty()) {
             migrations = context.getMigrations();
         } else {
-            migrations = scanner.scan(context.getMigrationPaths(), context.getParseMode());
+            migrations = new ArrayList<>();
+            List<String> paths = context.getMigrationPaths();
+            if (paths != null) {
+                // group by location: one scan per location with the mode of that location
+                for (String location : paths) {
+                    migrations.addAll(scanner.scan(location, context.getParseModeForLocation(location)));
+                }
+            }
         }
 
         // never sort the caller's list in place: an immutable list (List.of)
@@ -1750,6 +1832,7 @@ public class MigrationEngine {
      * required; there is no default action and no implicit target. Other residual versions are
      * only reported, never modified.</p>
      */
+    @Override
     public MigrationRepairResult repair(MigrationRepairRequest request, MigrationContext context) {
         RepairOption.Kind action = validateRepairRequest(request);
         return withCommandLock(context, coordinator -> {
@@ -2906,6 +2989,101 @@ public class MigrationEngine {
             IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
             return doRollback(migration, context, renderer);
         }));
+    }
+
+    /**
+     * Version-addressed rollback of exactly the latest applied version (D3/M2/M8).
+     *
+     * <p>The latest-version check, the version to migration model resolution and the rollback
+     * itself run in one {@link #withCommandLock} critical section. The check is repeated after
+     * the resolution, so a writer that bypassed the lock is rejected instead of rolling back a
+     * version that is no longer the latest. Multi-version rollback selection is a later work
+     * item; this entry only rolls back one version.</p>
+     */
+    @Override
+    public MigrationResult rollback(String version, MigrationContext context) {
+        if (StringHelper.isBlank(version)) {
+            throw new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_REQUIRED);
+        }
+        return withCommandLock(context, coordinator -> coordinator.runSuspended(() -> {
+            MigrationHistoryManager historyManager = newHistoryManager(context);
+            historyManager.ensureHistoryTableExists(coordinator.getDialect());
+            MigrationLedgerStore store = historyManager.getLedgerStore();
+
+            requireRollbackCandidate(version, store, latestAppliedVersion(store));
+            DbMigrationModel migration = resolveRollbackTarget(version, context);
+            // second check inside the same critical section: nothing may have become newer
+            // between the first check and the resolution (defense in depth against a writer
+            // that bypassed the lock)
+            requireRollbackCandidate(version, store, latestAppliedVersion(store));
+
+            IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
+            return doRollback(migration, context, renderer);
+        }));
+    }
+
+    /**
+     * The latest applied version of the ledger, or {@code null} when no version is applied.
+     * The order is the migration version order (not the raw string order), and a history
+     * state the state machine does not know is a typed failure, never "not applied".
+     */
+    protected String latestAppliedVersion(MigrationLedgerStore store) {
+        String latest = null;
+        for (NopDbMigrationHistory row : store.loadAllHistory()) {
+            LedgerStateMachine.requireKnownHistoryState(row.getState(), MigrationLedgerModel.HISTORY_TABLE_NAME);
+            if (!LedgerStates.isApplied(row.getState())) {
+                continue;
+            }
+            if (latest == null || MigrationVersionComparator.compareVersions(row.getVersion(), latest) > 0) {
+                latest = row.getVersion();
+            }
+        }
+        return latest;
+    }
+
+    private void requireRollbackCandidate(String version, MigrationLedgerStore store, String latestVersion) {
+        NopDbMigrationHistory row = store.loadHistory(version);
+        if (row == null || !LedgerStates.isApplied(row.getState())) {
+            throw new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_APPLIED)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_STATE, row == null ? "none" : row.getState())
+                    .param(ARG_DETAIL, row == null
+                            ? "no history row exists for the version"
+                            : "the history row is not in an applied state");
+        }
+        if (!version.equals(latestVersion)) {
+            throw new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_LATEST)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_LATEST_VERSION, latestVersion == null ? "none" : latestVersion);
+        }
+    }
+
+    /**
+     * Resolves the single migration model of the target version. A version present in more
+     * than one location is ambiguous and rejected (a single-location scan is required).
+     */
+    private DbMigrationModel resolveRollbackTarget(String version, MigrationContext context) {
+        List<DbMigrationModel> migrations = resolveMigrations(context);
+        DbMigrationModel target = null;
+        int count = 0;
+        for (DbMigrationModel migration : migrations) {
+            if (version.equals(migration.getVersion())) {
+                count++;
+                if (target == null) {
+                    target = migration;
+                }
+            }
+        }
+        if (count > 1) {
+            throw new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_AMBIGUOUS)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_DETAIL, count + " migration models share the version; use a single "
+                            + "migration location for a version-addressed rollback");
+        }
+        if (target == null) {
+            throw rollbackImpossible(version, "no migration model is available for the version");
+        }
+        return target;
     }
 
     private MigrationResult doRollback(DbMigrationModel migration, MigrationContext context,

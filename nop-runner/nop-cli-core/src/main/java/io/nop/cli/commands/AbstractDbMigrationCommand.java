@@ -1,0 +1,234 @@
+/**
+ * Copyright (c) 2017-2024 Nop Platform. All rights reserved.
+ * Author: canonical_entropy@163.com
+ * Blog:   https://www.zhihu.com/people/canonical-entropy
+ * Gitee:  https://gitee.com/canonical-entropy/nop-entropy
+ * Github: https://github.com/entropy-cloud/nop-entropy
+ */
+package io.nop.cli.commands;
+
+import io.nop.api.core.config.AppConfig;
+import io.nop.api.core.exceptions.NopException;
+import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.db.migration.api.IMigrationEngine;
+import io.nop.db.migration.core.MigrationContext;
+import io.nop.db.migration.core.MigrationContextFactory;
+import io.nop.db.migration.core.MigrationEntryConfig;
+import io.nop.db.migration.core.MigrationRecord;
+import io.nop.db.migration.core.MigrationResult;
+import io.nop.db.migration.core.MigrationLockConfig;
+import picocli.CommandLine;
+
+import java.io.PrintStream;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
+
+import static io.nop.db.migration.DbMigrationErrors.ARG_CONFIG_KEY;
+import static io.nop.db.migration.DbMigrationErrors.ARG_CONFIG_VALUE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_DETAIL;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ENTRY_CONFIG_INVALID;
+
+/**
+ * Common wiring of the {@code db-migration} subcommands.
+ *
+ * <p>Dependencies are set by the surrounding assembly (the picocli {@code IFactory} in
+ * production, the test factory in tests): a command never creates an engine, a context
+ * factory or a JDBC seam itself, and never reads the global bean-container singleton.
+ * {@link #migrationEngineSupplier} is the lazy seam that lets the caller resolve the
+ * engine only after {@code --lock-provider} has been written to the global configuration
+ * (D14).</p>
+ */
+public abstract class AbstractDbMigrationCommand {
+
+    @CommandLine.Mixin
+    protected DbMigrationOptions options = new DbMigrationOptions();
+
+    protected MigrationContextFactory contextFactory;
+    protected IJdbcTemplate jdbcTemplate;
+    protected IMigrationEngine migrationEngine;
+    protected Supplier<IMigrationEngine> migrationEngineSupplier;
+
+    /**
+     * Applies one option value to the global configuration. NopIoC's singleton
+     * {@code @InjectValue} references observe such an assignment, so an already frozen
+     * lock carrier is detected instead of silently ignored.
+     */
+    protected BiConsumer<String, Object> configAssigner =
+            (key, value) -> AppConfig.getConfigProvider().assignConfigValue(key, value);
+
+    protected PrintStream out = System.out;
+    protected PrintStream err = System.err;
+
+    public void setContextFactory(MigrationContextFactory contextFactory) {
+        this.contextFactory = contextFactory;
+    }
+
+    public MigrationContextFactory getContextFactory() {
+        return contextFactory;
+    }
+
+    public void setJdbcTemplate(IJdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public IJdbcTemplate getJdbcTemplate() {
+        return jdbcTemplate;
+    }
+
+    public void setMigrationEngine(IMigrationEngine migrationEngine) {
+        this.migrationEngine = migrationEngine;
+    }
+
+    public IMigrationEngine getMigrationEngine() {
+        return migrationEngine;
+    }
+
+    public void setMigrationEngineSupplier(Supplier<IMigrationEngine> migrationEngineSupplier) {
+        this.migrationEngineSupplier = migrationEngineSupplier;
+    }
+
+    public void setConfigAssigner(BiConsumer<String, Object> configAssigner) {
+        this.configAssigner = configAssigner;
+    }
+
+    public void setOut(PrintStream out) {
+        this.out = out;
+    }
+
+    public void setErr(PrintStream err) {
+        this.err = err;
+    }
+
+    protected MigrationEntryConfig entryConfig() {
+        return contextFactory.getEntryConfig();
+    }
+
+    /**
+     * Applies the entry options and checks the path switch. The command never enables the
+     * migration path implicitly (D4): without {@code nop.db.migration.enabled=true} it
+     * prints the required key and does nothing.
+     */
+    protected boolean prepare() {
+        if (contextFactory == null) {
+            throw new NopException(ERR_DB_MIGRATION_ENTRY_CONFIG_INVALID)
+                    .param(ARG_CONFIG_KEY, "migrationContextFactory")
+                    .param(ARG_CONFIG_VALUE, "null")
+                    .param(ARG_DETAIL, "no context factory is available; the command must be assembled with one");
+        }
+        options.applyTo(entryConfig());
+        if (!entryConfig().isEnabled()) {
+            err.println("[db-migration] the migration path is disabled: set "
+                    + MigrationEntryConfig.CONFIG_ENABLED + "=true to use the db-migration commands "
+                    + "(the command never enables it implicitly)");
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Builds the context of one querySpace through the shared Phase 2 factory and applies
+     * the context-only options.
+     */
+    protected MigrationContext newContext(String querySpace) {
+        MigrationContext context = contextFactory.create(querySpace, jdbcTemplate);
+        options.applyTo(context);
+        return context;
+    }
+
+    /**
+     * The engine of this command. The {@code --lock-provider} option is written to the
+     * global configuration before the engine is first resolved; the carrier itself is
+     * never passed through the context (D14).
+     */
+    protected IMigrationEngine engine() {
+        String lockProvider = options.getLockProvider();
+        if (lockProvider != null && !lockProvider.trim().isEmpty()) {
+            configAssigner.accept(MigrationLockConfig.CONFIG_LOCK_PROVIDER, lockProvider);
+        }
+        IMigrationEngine engine = migrationEngineSupplier == null
+                ? migrationEngine : migrationEngineSupplier.get();
+        if (engine == null) {
+            throw new NopException(ERR_DB_MIGRATION_ENTRY_CONFIG_INVALID)
+                    .param(ARG_CONFIG_KEY, "migrationEngine")
+                    .param(ARG_CONFIG_VALUE, "null")
+                    .param(ARG_DETAIL, "no migration engine is available; the command must be assembled with one");
+        }
+        return engine;
+    }
+
+    /**
+     * Runs the command body and maps a failure to the deterministic exit code table.
+     */
+    protected int run(IntSupplier action) {
+        try {
+            return action.getAsInt();
+        } catch (NopException e) {
+            printError(null, e);
+            return DbMigrationExitCodes.exitCodeFor(e);
+        } catch (RuntimeException e) {
+            printError(null, e);
+            return DbMigrationExitCodes.FAILURE;
+        }
+    }
+
+    /**
+     * Runs one action per querySpace in the engine order. {@code fail-fast} decides
+     * whether a failure stops the remaining querySpaces; the collected exit code keeps the
+     * most severe outcome (D9).
+     */
+    protected int runForQuerySpaces(Function<String, Integer> action) {
+        int exitCode = DbMigrationExitCodes.SUCCESS;
+        List<String> querySpaces = contextFactory.querySpaces();
+        boolean failFast = entryConfig().isFailFast();
+        for (String querySpace : querySpaces) {
+            try {
+                exitCode = DbMigrationExitCodes.merge(exitCode, action.apply(querySpace));
+            } catch (NopException e) {
+                printError(querySpace, e);
+                exitCode = DbMigrationExitCodes.merge(exitCode, DbMigrationExitCodes.exitCodeFor(e));
+            } catch (RuntimeException e) {
+                printError(querySpace, e);
+                exitCode = DbMigrationExitCodes.merge(exitCode, DbMigrationExitCodes.FAILURE);
+            }
+            if (exitCode != DbMigrationExitCodes.SUCCESS && failFast) {
+                break;
+            }
+        }
+        return exitCode;
+    }
+
+    protected void printResult(String querySpace, MigrationResult result) {
+        out.println("[db-migration] querySpace=" + querySpace);
+        if (result == null) {
+            out.println("[db-migration] no result returned");
+            return;
+        }
+        for (MigrationRecord record : result.getRecords()) {
+            out.println("[db-migration]   version=" + record.getVersion()
+                    + " state=" + record.getState()
+                    + " success=" + record.isSuccess()
+                    + " time=" + record.getExecutionTime() + "ms"
+                    + (record.getErrorCode() == null ? "" : " error=" + record.getErrorCode()));
+        }
+        out.println("[db-migration] executed=" + result.getExecutedCount()
+                + " success=" + result.isSuccess()
+                + (result.getErrorMessage() == null ? "" : " error=" + result.getErrorMessage()));
+    }
+
+    protected void printError(String querySpace, Throwable error) {
+        String errorCode = DbMigrationExitCodes.errorCodeOf(error);
+        StringBuilder message = new StringBuilder("[db-migration]");
+        if (querySpace != null) {
+            message.append(" querySpace=").append(querySpace);
+        }
+        message.append(" error=")
+                .append(errorCode == null ? error.getClass().getSimpleName() : errorCode);
+        if (error.getMessage() != null) {
+            message.append(": ").append(error.getMessage());
+        }
+        err.println(message);
+    }
+}

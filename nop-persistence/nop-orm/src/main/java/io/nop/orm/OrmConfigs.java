@@ -51,6 +51,23 @@ public interface OrmConfigs {
     IConfigReference<Boolean> CFG_INIT_DATABASE_SCHEMA = varRef(s_loc, "nop.orm.init-database-schema",
             Boolean.class, false);
 
+    /**
+     * schema 演进路径的唯一 owner。未配置（空串）时由已启用的路径开关推导：
+     * init / auto-upgrade / migrate 对应各自开关，全关为 none。
+     */
+    @Description("Schema演进路径的唯一owner：init | auto-upgrade | migrate | none（大小写不敏感）。"
+            + "未设置时由已启用的路径开关推导；显式值必须与已启用开关一致，否则启动失败")
+    IConfigReference<String> CFG_ORM_SCHEMA_OWNER = varRef(s_loc, "nop.orm.schema-owner", String.class, "");
+
+    /**
+     * 迁移路径开关。语义 owner 是 nop-db-migration 模块；nop-orm 的 schema owner
+     * 仲裁器只读取该键用于 owner 判定，不定义迁移行为。全仓库只在此声明一次。
+     */
+    @Description("是否启用nop-db-migration迁移路径。语义owner是nop-db-migration模块，"
+            + "nop-orm的schema owner仲裁器只读取该键做共存判定")
+    IConfigReference<Boolean> CFG_DB_MIGRATION_ENABLED = varRef(s_loc, "nop.db.migration.enabled",
+            Boolean.class, false);
+
     @Description("启动时从CSV/SQL文件初始化数据库数据")
     IConfigReference<Boolean> CFG_INIT_DATABASE_DATA = varRef(s_loc, "nop.orm.init-database-data",
             Boolean.class, false);

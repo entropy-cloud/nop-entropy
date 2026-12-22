@@ -150,6 +150,12 @@ public interface OrmErrors {
 
     String ARG_ROLES = "roles";
 
+    // ---- schema 演进路径 owner 仲裁 ----
+    String ARG_CONFLICT_KEYS = "conflictKeys";
+    String ARG_CONFIG_VALUES = "configValues";
+    String ARG_MODULE = "module";
+    String ARG_CLASS_NAME = "className";
+
     ErrorCode ERR_ORM_SESSION_NOT_RUN_ON_CONTEXT =
             define("nop.err.orm.session-not-run-on-context", "ORM会话只能在单线程上访问，不支持并发访问");
     ErrorCode ERR_ORM_SESSION_CLOSED = define("nop.err.orm.session-closed", "session已关闭");
@@ -501,5 +507,22 @@ public interface OrmErrors {
 
     ErrorCode ERR_ORM_MODEL_ALREADY_CLOSED = define("nop.err.orm.model-already-closed",
             "orm model already closed: cannot create session");
+
+    // ---- schema 演进路径 owner 仲裁（nop.orm.schema-owner） ----
+
+    ErrorCode ERR_ORM_SCHEMA_OWNER_INVALID = define("nop.err.orm.schema-owner-invalid",
+            "nop.orm.schema-owner的值[{owner}]非法：只允许init|auto-upgrade|migrate|none（大小写不敏感）",
+            ARG_OWNER);
+
+    ErrorCode ERR_ORM_SCHEMA_OWNER_CONFLICT = define("nop.err.orm.schema-owner-conflict",
+            "schema演进路径owner冲突：owner={owner}，冲突的开关={conflictKeys}，各开关实际值={configValues}。"
+                    + "同一querySpace只允许一个schema owner：请关闭多余开关，"
+                    + "或显式设置与已启用开关一致的nop.orm.schema-owner",
+            ARG_OWNER, ARG_CONFLICT_KEYS, ARG_CONFIG_VALUES);
+
+    ErrorCode ERR_ORM_SCHEMA_OWNER_MODULE_MISSING = define("nop.err.orm.schema-owner-module-missing",
+            "schema owner[{owner}]指向的模块[{module}]不在classpath中（缺少类[{className}]）。"
+                    + "请引入该模块，或关闭对应开关以改变/取消owner",
+            ARG_OWNER, ARG_MODULE, ARG_CLASS_NAME);
 
 }

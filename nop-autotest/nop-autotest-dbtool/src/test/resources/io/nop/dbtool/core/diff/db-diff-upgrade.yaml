@@ -10,4 +10,6 @@ nop:
   orm:
     init-database-schema: true
     db-differ:
-      auto-upgrade-database: true
+      # schema owner 仲裁要求同一时刻只有一条 schema 演进路径：本用例保留 init 建基础
+      # schema，升级逻辑由测试直接调用 DataBaseUpgrader，不再经条件 bean 启用
+      auto-upgrade-database: false

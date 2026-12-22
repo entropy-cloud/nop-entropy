@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<!--
+  Container-level matrix of the WI9 entry wiring (Phase 6).
+
+  It imports the production module beans (startup entry, engine facade, shared context
+  factory, entry configuration, startup status) and declares:
+
+  - the production schema owner arbiter with its real class and its real ioc:before
+    ordering (the class lives in nop-orm, the owning module);
+  - order probes that reuse the production bean ids of the two schema initializers and
+    mirror their conditions and ordering, so the container proves the declared edges
+    without executing the heavy ORM/dbtool initializers (their own behaviour is owned by
+    nop-orm / nop-dbtool tests);
+  - one H2 JDBC seam for the tests (the entry only ever puts an IJdbcTemplate into the
+    MigrationContext).
+
+  The file is a test resource: it is never part of the application beans.
+-->
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+        http://www.springframework.org/schema/beans/spring-beans-2.5.xsd"
+       xmlns:ioc="ioc">
+
+    <import resource="/nop/db-migration/beans/default.beans.xml"/>
+
+    <!-- The nop-orm arbiter: real class, real ordering (before both schema initializers) -->
+    <bean id="nopSchemaOwnerArbiter" class="io.nop.orm.schema.SchemaOwnerArbiter"
+          ioc:type="io.nop.orm.schema.ISchemaOwnerResolver" ioc:force-init="true"
+          ioc:before="io.nop.orm.initialize.DataBaseSchemaInitializer,io.nop.dbtool.core.initialize.DataBaseUpgradeInitializer"/>
+
+    <!-- Order probe with the production ORM init bean id and condition -->
+    <bean id="io.nop.orm.initialize.DataBaseSchemaInitializer"
+          class="io.nop.cli.dbmigration.EntryOrderProbe" ioc:force-init="true">
+        <property name="name" value="orm-init"/>
+        <ioc:condition>
+            <if-property name="nop.orm.init-database-schema"/>
+        </ioc:condition>
+    </bean>
+
+    <!-- Order probe with the production dbtool upgrade bean id, condition and ioc:after -->
+    <bean id="io.nop.dbtool.core.initialize.DataBaseUpgradeInitializer"
+          class="io.nop.cli.dbmigration.EntryOrderProbe" ioc:force-init="true"
+          ioc:after="io.nop.orm.initialize.DataBaseSchemaInitializer">
+        <property name="name" value="dbtool-upgrade"/>
+        <ioc:condition>
+            <if-property name="nop.orm.db-differ.auto-upgrade-database"/>
+        </ioc:condition>
+    </bean>
+
+    <!-- The JDBC seam used by the entry tests: a fresh H2 in-memory database per container -->
+    <bean id="testJdbcSupport" class="io.nop.cli.dbmigration.TestJdbcSupport" destroy-method="close"/>
+    <bean id="nopJdbcTemplate" factory-bean="testJdbcSupport" factory-method="getJdbcTemplate"/>
+
+</beans>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A migration that parses but fails while executing: the startup warn/fail policy probe -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="1.0.0"
+  description="Startup failure probe"
+  author="test">
+
+  <changeset>
+    <sql id="broken-sql" reason="failure probe">
+      <body>THIS IS NOT SQL</body>
+    </sql>
+  </changeset>
+</migration>

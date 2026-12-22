@@ -15,8 +15,11 @@ import io.nop.db.migration.SqlEscapeHatchPolicy;
 import io.nop.db.migration.model.DbMigrationModel;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class MigrationContext {
@@ -32,6 +35,7 @@ public class MigrationContext {
     private boolean validateChecksum = true;
     private boolean failFast = true;
     private MigrationParseMode parseMode = MigrationParseMode.STRICT;
+    private Map<String, MigrationParseMode> locationModes = Collections.emptyMap();
     private SqlEscapeHatchPolicy sqlEscapeHatchPolicy = SqlEscapeHatchPolicy.FORBID;
     private IResourceLockManager lockManager;
     private MigrationLockProvider lockProvider;
@@ -125,6 +129,31 @@ public class MigrationContext {
 
     public void setParseMode(MigrationParseMode parseMode) {
         this.parseMode = parseMode == null ? MigrationParseMode.STRICT : parseMode;
+    }
+
+    /**
+     * Per-location parse mode overrides (D13). A location that is not listed uses
+     * {@link #getParseMode()}.
+     */
+    public Map<String, MigrationParseMode> getLocationModes() {
+        return locationModes;
+    }
+
+    public void setLocationModes(Map<String, MigrationParseMode> locationModes) {
+        if (locationModes == null || locationModes.isEmpty()) {
+            this.locationModes = Collections.emptyMap();
+        } else {
+            this.locationModes = Collections.unmodifiableMap(new LinkedHashMap<>(locationModes));
+        }
+    }
+
+    /**
+     * The parse mode of one location: its explicit override, otherwise the global
+     * {@link #getParseMode()} (never null).
+     */
+    public MigrationParseMode getParseModeForLocation(String location) {
+        MigrationParseMode mode = locationModes.get(location);
+        return mode == null ? parseMode : mode;
     }
 
     /**
@@ -224,6 +253,7 @@ public class MigrationContext {
         copy.validateChecksum = this.validateChecksum;
         copy.failFast = this.failFast;
         copy.parseMode = this.parseMode;
+        copy.locationModes = this.locationModes;
         copy.sqlEscapeHatchPolicy = this.sqlEscapeHatchPolicy;
         copy.lockManager = this.lockManager;
         copy.lockProvider = this.lockProvider;

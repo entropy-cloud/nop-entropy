@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI9 per-location parse mode fixture: a legacy asset (the v1 <custom> alias). -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="legacy asset"
+           author="wi9">
+    <changeset>
+        <custom id="legacy-asset">
+            <implementation>1 + 1</implementation>
+        </custom>
+    </changeset>
+</migration>

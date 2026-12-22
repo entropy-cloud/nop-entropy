@@ -87,6 +87,13 @@
 
     <bean id="nopTransactionalFunctionInvoker" class="io.nop.dao.utils.TransactionalFunctionInvoker"/>
 
+    <!-- schema 演进路径唯一 owner 的仲裁器：读取三条路径开关与 nop.orm.schema-owner，
+         在两条 initializer 之前完成一致性校验，并把只读解析结果暴露给启动入口等消费方。
+         owner 冲突属配置错误，启动即失败（不静默选择其中一条路径） -->
+    <bean id="nopSchemaOwnerArbiter" class="io.nop.orm.schema.SchemaOwnerArbiter"
+          ioc:type="io.nop.orm.schema.ISchemaOwnerResolver" ioc:force-init="true"
+          ioc:before="io.nop.orm.initialize.DataBaseSchemaInitializer,io.nop.dbtool.core.initialize.DataBaseUpgradeInitializer"/>
+
     <bean id="io.nop.orm.initialize.DataBaseSchemaInitializer" ioc:type="@bean:id" ioc:after="nopOrmSessionFactory"
           ioc:force-init="true">
         <ioc:condition>

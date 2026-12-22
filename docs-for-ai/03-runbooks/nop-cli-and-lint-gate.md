@@ -9,7 +9,7 @@
 
 | 能力 | 命令 | 实测结果 |
 |------|------|---------|
-| 版本/帮助 | `nop-cli --version` / `--help` | 正常，列出全部 23 个子命令 |
+| 版本/帮助 | `nop-cli --version` / `--help` | 正常，列出全部 25 个子命令 |
 | 代码生成 | `nop-cli gen -t=/nop/templates/orm -o=<dir> <model>` | 正常，`demo-ddd.orm.xml` 生成 92 个文件 |
 | 模型校验 | `nop-cli validate <model>` | 正常 |
 | 模型格式转换 | `nop-cli convert -o=<out.xlsx> <model>` | 正常 |
@@ -160,7 +160,39 @@ git config core.hooksPath .githooks
 
 绕过：`git commit --no-verify`。
 
-## 5. 已知问题与陷阱
+## 5. db-migration 命令（数据库迁移）
+
+`nop-cli db-migration` 是数据库迁移引擎的 CLI 入口。它只注册引擎已经实现的操作，命令树：
+
+```
+nop-cli db-migration migrate
+nop-cli db-migration rollback --version V
+nop-cli db-migration repair --version V (--resume | --compensate | --mark-applied | --align-checksum | --remove-failed)
+nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
+```
+
+共享选项（所有子命令可用）：`--query-space`、`--locations`、`--location-mode path=mode`、`--context`、`--label`、`--parse-mode`、`--fail-fast`、`--sql-escape-hatch`、`--allow-destructive-rollback`、`--lock-provider`、`--lock-wait-timeout`、`--lock-lease-time`、`--installed-by`。
+
+规则：
+
+- 子命令要求 `nop.db.migration.enabled=true`。命令不会隐式开启迁移路径：未开启时退出码 1 并提示该配置键。
+- 迁移文件位置来自 `nop.db.migration.locations`（或 `--locations`），必须是存在的 VFS 目录；缺失或非目录是类型化失败，不会被当作“无迁移”。
+- `--query-space` 可重复。多个 querySpace 按字典序逐个执行（同一时刻只处理一个），`--fail-fast` 决定失败后是否继续下一个。
+- `--lock-provider` 在迁移引擎首次解析前写入全局配置。锁载体一经解析即冻结：请求不同载体是类型化失败（`nop.err.db-migration.lock-failed`），不会被静默忽略。
+- CLI 进程在容器启动前把 `nop.db.migration.startup.enabled` 置为 false，因此启动期迁移 bean 不会在 CLI 进程内执行；用户显式配置 true 时会先 WARN 再覆盖。
+
+退出码是确定性的：
+
+| 退出码 | 含义 |
+|---|---|
+| 0 | 命令成功 |
+| 1 | 其他失败：锁超时/丢失、账本升级未完成、校验或阻塞失败、未知异常 |
+| 2 | 用法错误：未知子命令/选项、缺必填参数、`repair` 的动作不是恰好一个 |
+| 3 | 需要人工修复：`nop.err.db-migration.migration-dirty`、`nop.err.db-migration.compensation-failed` |
+
+尚未注册的子命令：`plan`、`validate`、`info`、`baseline`、`fake`、`generate`，以及多版本回滚选择（`--to` / `--count` / `--last` / `--dry-run`）。调用未注册的命令或选项是用法错误（退出码 2），不会返回成功。
+
+## 6. 已知问题与陷阱
 
 ### PATH 上的失效注册会赢下查找
 
@@ -204,7 +236,7 @@ usage: nop-lint check <path>... [--profile fast|standard|deep] [--fix|--fix-dry-
 
 自 JDK 25 统一与 CI 迁移后,`.github/workflows/maven.yml` 的 build job 在 JDK 25 下全 reactor `mvn -B package` 构建(含 `nop-cli` uber-jar,release=25),随后运行仓库工具 `run-java-lint.sh`(Java lint 门禁包装脚本,位于 ai-dev 仓库工具区)无参全仓扫描(3 条 gate 规则:nop/no-raw-exception、nop/no-empty-catch、nop/no-log-getmessage;fixture/bench-corpus 过滤内建),退出码非 0 即 job 失败。本机 pre-commit hook(`.githooks/pre-commit`,经 `core.hooksPath` 启用)与 CI 扫描同一脚本同一规则集。
 
-## 6. 相关文档
+## 7. 相关文档
 
 - [`bootstrap-new-application.md`](bootstrap-new-application.md) — 外部应用项目里的 nop-cli 用法
 - [`../01-repo-map/where-things-live.md`](../01-repo-map/where-things-live.md) — 仓库结构索引

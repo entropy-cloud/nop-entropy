@@ -619,7 +619,28 @@ if (_AppErpDaoConstants.ORDER_STATUS_APPROVED.equals(order.getStatus())) {
 
 ## 启动时数据库初始化
 
-Nop 平台提供两个启动时初始化机制，通过配置开关激活，均在 `orm-defaults.beans.xml` 中注册为条件 bean。
+Nop 平台在启动时可按照配置初始化表结构与数据，相关 bean 在 `orm-defaults.beans.xml` 等默认 beans 文件中注册。会演进 schema 的路径有多条，它们由同一个 schema owner 约束（见下）；数据初始化与 schema 演进正交。
+
+### schema owner：多条 schema 演进路径的共存规则
+
+平台有三条会演进数据库 schema 的路径：ORM 建表（`DataBaseSchemaInitializer`）、dbtool 自动升级（`DataBaseUpgradeInitializer`，需引入 `nop-dbtool-core`）、版本化迁移引擎（`nop-db-migration`）。同一 querySpace 同一时刻只允许一个 **schema owner**，可用 `nop.orm.schema-owner` 显式声明：
+
+| 取值 | 含义 |
+|------|------|
+| `init` | 只由 ORM 模型创建缺失的表/索引（只 CREATE） |
+| `auto-upgrade` | 只由 dbtool 做模型与库的 diff 后升级（拒绝 drop） |
+| `migrate` | 只由版本化迁移引擎演进 |
+| `none` | 不进行任何 schema 演进 |
+
+- 大小写不敏感、首尾空白忽略；非法值启动失败。
+- 旧开关映射：`nop.orm.init-database-schema` → `init`；`nop.orm.db-differ.auto-upgrade-database` → `auto-upgrade`；`nop.db.migration.enabled` → `migrate`。
+- 未设置 owner 时按已启用开关推导：全关 → `none`；恰好一个 → 对应 owner；两个及以上 → 启动失败并列出全部冲突开关与实际值。
+- 显式设置 owner 时必须与已启用开关集合一致（`none` 要求全关）；不一致则启动失败，并一次列出 owner、全部冲突键与每个键的实际值。显式 owner 不会静默覆盖旧开关。
+- 布尔判定与 `if-property` 一致：最终配置值转成字符串后**精确等于** `"true"` 才启用。字符串 `TRUE`、`1`、`y` 都不启用；YAML 的布尔字面量 `true` 在进入配置系统前已解析为布尔值，因此启用。不要依赖宽松布尔转换。
+- owner 指向的模块不在 classpath（`auto-upgrade` 缺 `nop-dbtool-core`，`migrate` 缺 `nop-db-migration`）→ 启动失败，不静默零执行。
+- 仲裁在 ORM 建表与 dbtool 升级两条 initializer 之前执行；它只校验 owner，不激活或停用任何路径（各路径仍由自己的开关条件决定）。
+- 推荐部署值：生产 `migrate`；开发/临时库 `auto-upgrade`；空库/测试 `init`；全部关闭用 `none`。
+- `nop.orm.init-database-data` 是数据初始化，与 schema 演进正交，不参与 owner 判定。
 
 ### 自动建表：DataBaseSchemaInitializer
 

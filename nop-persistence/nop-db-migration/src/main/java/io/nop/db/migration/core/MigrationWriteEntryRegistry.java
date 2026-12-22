@@ -135,6 +135,14 @@ public final class MigrationWriteEntryRegistry {
                 new Class<?>[]{MigrationRepairRequest.class, MigrationContext.class},
                 "whole-command writing entry: scans the residue, executes one explicit repair action "
                         + "and writes its ledger rows"));
+        entries.add(command(MigrationEngine.class, "rollback",
+                new Class<?>[]{String.class, MigrationContext.class},
+                "whole-command writing entry: version-addressed rollback of the latest applied version; "
+                        + "the latest check, the model resolution and the rollback share one command lock"));
+        entries.add(command(MigrationEngine.class, "upgradeLedger",
+                new Class<?>[]{LedgerUpgradeOptions.class, MigrationContext.class},
+                "whole-command writing entry: upgrades the ledger; it holds the engine-resolved command "
+                        + "lock across every stage (no outer lock of the facade)"));
 
         // MigrationEngine non-commands
         entries.add(nonCommand(MigrationEngine.class, "setResourceLockManager",

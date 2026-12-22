@@ -38,6 +38,7 @@ import picocli.CommandLine;
                 CliLintCommand.class,
                 CliRefactorCommand.class,
                 CliJqCommand.class,
-                CliDiffCommand.class        })
+                CliDiffCommand.class,
+                CliDbMigrationCommand.class })
 public class MainCommand {
 }

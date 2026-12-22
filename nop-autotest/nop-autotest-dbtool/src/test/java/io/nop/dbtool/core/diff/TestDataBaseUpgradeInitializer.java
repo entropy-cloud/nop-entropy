@@ -13,8 +13,8 @@ import io.nop.core.resource.IResource;
 import io.nop.core.resource.VirtualFileSystem;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dbtool.core.DataBaseMeta;
+import io.nop.dbtool.core.DataBaseUpgrader;
 import io.nop.dbtool.core.discovery.jdbc.JdbcMetaDiscovery;
-import io.nop.dbtool.core.initialize.DataBaseUpgradeInitializer;
 import io.nop.orm.IOrmSessionFactory;
 import io.nop.orm.factory.SessionFactoryImpl;
 import io.nop.orm.factory.StaticOrmModelProvider;
@@ -40,9 +40,8 @@ public class TestDataBaseUpgradeInitializer extends JunitBaseTestCase {
 
     @Test
     public void test_upgrade() {
-        // @PostConstruct 的 bean 不能采用注入方式，其在单元测试初始化时还未就绪
-        DataBaseUpgradeInitializer initializer = BeanContainer.getBeanByType(DataBaseUpgradeInitializer.class);
-
+        // schema owner 仲裁下 init 与 auto-upgrade 不能同时启用：基础 schema 由
+        // init-database-schema 建立，升级逻辑在此直接驱动 DataBaseUpgrader
         IResource resource = VirtualFileSystem.instance().getResource("/nop/db_diff/orm/new-app.orm.xml");
         OrmModel newOrmModel = (OrmModel) DslModelHelper.loadDslModel(resource);
         LOG.info("nop.test.orm.db-differ.upgrade.new-orm-mode.dump={}",
@@ -52,7 +51,7 @@ public class TestDataBaseUpgradeInitializer extends JunitBaseTestCase {
                 = (SessionFactoryImpl) BeanContainer.getBeanByType(IOrmSessionFactory.class);
         // 临时修改 ORM 模型，以验证数据库升级逻辑，不需要重新加载
         ormSessionFactory.setOrmModelHolder(new StaticOrmModelProvider(ormSessionFactory, newOrmModel));
-        initializer.init(); // 执行升级
+        new DataBaseUpgrader(ormSessionFactory).upgrade(); // 执行升级
 
         // 确认数据库的升级是否符合预期
         JdbcMetaDiscovery discovery = JdbcMetaDiscovery.forDataSource(this.dataSource);

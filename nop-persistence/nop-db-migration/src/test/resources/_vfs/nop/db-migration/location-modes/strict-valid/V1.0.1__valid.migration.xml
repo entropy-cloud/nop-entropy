@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI9 per-location parse mode fixture: a v2 asset accepted in strict mode. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.1"
+           description="valid asset"
+           author="wi9">
+    <changeset>
+        <createTable id="valid-asset" name="wi9_valid_asset">
+            <columns>
+                <column name="id" type="VARCHAR" size="36" primaryKey="true" nullable="false"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

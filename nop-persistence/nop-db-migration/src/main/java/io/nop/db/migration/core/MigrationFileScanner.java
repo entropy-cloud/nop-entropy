@@ -160,6 +160,15 @@ public class MigrationFileScanner {
         return migrations;
     }
 
+    /**
+     * Scans one location with its own parse mode. The per-location entry configuration
+     * (D13) calls it once per location instead of scanning all locations with one global
+     * mode.
+     */
+    public List<DbMigrationModel> scan(String path, MigrationParseMode mode) {
+        return scan(Collections.singletonList(path), mode);
+    }
+
     protected List<DbMigrationModel> scanDirectory(String basePath) {
         return scanDirectory(basePath, MigrationParseMode.STRICT);
     }

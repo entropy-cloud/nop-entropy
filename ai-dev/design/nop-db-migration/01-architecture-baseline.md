@@ -288,12 +288,14 @@ flowchart LR
     CLI -. 实现 .-> DIFFSPI
     CLI -. 实现 .-> METASPI
     CLI --> DBT[nop-dbtool-core]
+    DBM -. gen 作者辅助 .-> DBT
     DBM --> LOCKAPI[nop-commons lock API]
     SYS[nop-sys-dao] -. 注入 .-> LOCKAPI
 ```
 
-- `nop-db-migration` 不依赖 `nop-sys-dao`（锁实现经接口注入）、不依赖 `nop-dbtool`（diff 经 SPI，由 CLI 层组合）、不依赖 `nop-cli-core`。
-- CLI 层已有 `nop-dbtool-core` 与 `nop-db-migration` 两侧依赖，是组合 `generate` 的正确位置；核心引擎不因“模型驱动生成”反向依赖工具模块。
+- `nop-db-migration` 不依赖 `nop-sys-dao`（锁实现经接口注入）、不依赖 `nop-cli-core`。
+- **`nop-dbtool` 的实际边界**：引擎运行时（core / executor / ledger / lock）不依赖 `nop-dbtool-core`，diff 经 `ISchemaDiffProvider` / `ISchemaMetaProvider` SPI 由 CLI 层组合；但 `gen` 作者辅助包（迁移文件生成）当前编译依赖 `nop-dbtool-core`（`io.nop.dbtool.core.diff.*`）。该依赖的最终拆分归 CLI/工具层，核心引擎不因“模型驱动生成”反向依赖工具模块。
+- CLI 层已有 `nop-dbtool-core` 与 `nop-db-migration` 两侧依赖，是组合 `generate` 的正确位置。
 - **平台契约扩展是显式交付物，不是“现成复用”**：nop-orm 的最小 DDL 输入模型与缺失 xlib 标签、`dialect.xdef` 的迁移能力位、以及必要时的 nop-dao 元数据 SPI，都要在 roadmap 中单独立项并承担回归面。
 - 两个可选 SPI 的职责必须分开：`ISchemaDiffProvider` 输出**语义差异模型**（用于 `generate`），不是已渲染的 DDL 字符串；`ISchemaMetaProvider` 提供索引/视图/外键/列细节等元数据（用于诊断、显式回滚与 `repair --compensate`）。二者都不驱动自动失败补偿。若 nop-dbtool 无法提供语义输出，`generate` 保持门禁状态，不退回“把 DDL 字符串塞进迁移文件”。
 - 渲染器、账本、执行器与锁都是**每 querySpace 一个子图**：不同 querySpace 可能是不同方言，禁止共享带方言状态的单例。
@@ -303,16 +305,20 @@ flowchart LR
 
 | 入口 | 形态 | 开关/顺序 |
 |---|---|---|
-| 启动期 | 普通 IoC bean + `@PostConstruct`（NopIoC 的 bean 内省支持该生命周期注解），不是 `ICoreInitializer` | `if-property nop.db.migration.enabled` + `ioc:after` ORM/dbtool 的相关 bean；删除旧的空 `ICoreInitializer` 服务注册，保证启动入口唯一 |
-| CLI | `nop-cli db-migration <migrate|plan|validate|info|repair|baseline|rollback|generate>` | 参数覆盖配置文件；输出支持文本与 JSON |
-| API | `IMigrationEngine` bean 或构造式门面 | 调用方提供 `MigrationContext` |
+| 启动期 | 普通 IoC bean + `@PostConstruct`（NopIoC 的 bean 内省支持该生命周期注解），不是 `ICoreInitializer` | `if-property nop.db.migration.startup.enabled`（缺省 false，独立于 CLI 的 `nop.db.migration.enabled`；为 true 时要求 `enabled=true` 且 schema owner 为 `migrate`）+ `ioc:after` ORM/dbtool 的相关 bean；删除旧的空 `ICoreInitializer` 服务注册，保证启动入口唯一 |
+| CLI | `nop-cli db-migration <migrate|plan|validate|info|repair|baseline|rollback|upgrade-ledger|generate>` | 参数覆盖配置文件；输出支持文本与 JSON |
+| API | `IMigrationEngine` bean 门面（以接口类型导出，不暴露具体实现） | 调用方提供 `MigrationContext` |
 
 配置键（使用契约）：
 
-- `nop.db.migration.enabled`（boolean，缺省 false）
+- `nop.db.migration.enabled`（boolean，缺省 false；同时是 schema owner 的 `migrate` 旧开关）
+- `nop.db.migration.startup.enabled`（boolean，缺省 false；只控制启动 bean，CLI 子命令不依赖也不触发它）
+- `nop.db.migration.startup-fail-policy`（`fail` / `warn`，缺省 `fail`；`warn` 只覆盖迁移执行失败，配置与预检错误仍让启动失败）
 - `nop.db.migration.locations`（资源路径列表）
 - `nop.db.migration.query-spaces`（列表；缺省 `default`）
 - `nop.db.migration.fail-fast`（boolean，缺省 true）
+- `nop.db.migration.parse-mode`（`strict` / `legacy`，缺省 `strict`）
+- `nop.db.migration.location-modes`（`path=mode` 列表，`mode` 为 `strict` / `legacy`；未列出的 location 取 `parse-mode`）
 - `nop.db.migration.out-of-order`（`fail` / `ignore` / `execute`，缺省 `fail`）
 - `nop.db.migration.baseline-version`（可选）
 - `nop.db.migration.lock-provider`（`auto` / `resource-lock` / `guard-table`，缺省 `auto`；引擎 bean 初始化期解析一次，选定后运行期失败绝不切换载体）
@@ -321,8 +327,21 @@ flowchart LR
 - `nop.db.migration.allow-destructive-rollback`（boolean，缺省 false）
 - `nop.db.migration.sql-escape-hatch`（`forbid` / `allow`，缺省 `forbid`）
 - `nop.db.migration.capture-before-image`（`never` / `destructive` / `always`，缺省 `destructive`）
+- `nop.orm.schema-owner`（`init` / `auto-upgrade` / `migrate` / `none`；未设置时由已启用的路径开关推导）
+
+布尔键一律按最终配置字符串精确等于 `"true"` 判定（与 `if-property` 相同，不做 `TRUE` / `1` / `y` 的宽松转换；YAML 布尔字面量由配置源转为 `true`）。命令类布尔选项对无法识别的拼写类型化失败，路径开关（`enabled` / `startup.enabled`）保持 `if-property` 的“非 `"true"` 即不启用”语义。
 
 细粒度配置用 `@InjectValue`；功能开关用 `ioc:condition`/`if-property`，不用 `@InjectValue` 表达“整个功能开不开”。
+
+**schema owner 唯一**：同一 querySpace 只允许一条 schema 演进路径（ORM init / dbtool auto-upgrade / 本迁移引擎）。nop-orm 的常驻仲裁 bean（`nopSchemaOwnerArbiter`，`ioc:force-init`，`ioc:before` ORM init 与 dbtool upgrade 两条 initializer）读取 `nop.orm.schema-owner` 与三个路径开关：
+
+- 未显式设置 owner：由已启用开关推导（0 个 → `none`，1 个 → 对应 owner，≥2 个 → 启动失败并列出全部冲突开关与实际值）。
+- 显式设置 owner：必须与已启用开关集合完全一致（`none` 要求全关）；不一致 → 启动失败，一次列出 owner 与全部冲突键及实际值。显式 owner 不静默覆盖旧开关。
+- 布尔判定与 `if-property` 相同：最终配置字符串精确等于 `"true"` 才启用（不做 `TRUE`/`1`/`y` 的宽松转换）。
+- owner 指向的模块（`auto-upgrade` → `nop-dbtool-core`，`migrate` → `nop-db-migration`）不在 classpath 时，同样类型化启动失败。
+- 仲裁器只声明与校验 owner，不激活/停用路径：物理激活仍由各路径自己的 `if-property` 决定；解析结果只读暴露，启动入口消费已解析结果而不重新判定。
+
+使用规则与推荐部署值见 `docs-for-ai/02-core-guides/orm-model-design.md`。`nop.orm.init-database-data` 是数据初始化，与 schema 演进正交。
 
 **没有关闭 A7 失败的开关**：不存在 `strict=false` 或 `validate-checksum=false`。checksum 冲突的唯一出路是显式的 `repair --align-checksum`（写审计事件）。
 

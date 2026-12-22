@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -93,5 +94,56 @@ class TestMigrationQuerySpaceOrder {
         assertEquals(List.of("acquire", "release", "acquire", "release"), lock.actions(),
                 "the failing querySpace releases its lock and no later querySpace is started");
         assertEquals("db-migration/bravo", lock.events().get(3).resourceId);
+    }
+
+    @Test
+    void testFailFastStopsAfterTheFirstFailure() {
+        RecordingMigrationLock lock = new RecordingMigrationLock(MigrationLockProvider.RESOURCE_LOCK);
+        IllegalStateException failure = new IllegalStateException("boom");
+
+        MigrationQuerySpaceOrder.BatchResult<String> batch = MigrationQuerySpaceOrder.runInOrder(
+                List.of("charlie", "alpha", "bravo"),
+                querySpace -> lock,
+                querySpace -> {
+                    if ("bravo".equals(querySpace)) {
+                        throw failure;
+                    }
+                    return querySpace;
+                },
+                true);
+
+        assertEquals(List.of("alpha", "bravo"), batch.getOutcomes().stream()
+                .map(MigrationQuerySpaceOrder.Outcome::getQuerySpace).collect(Collectors.toList()));
+        assertEquals(List.of("alpha"), batch.getResults(),
+                "the failing querySpace has no result and charlie was not started");
+        assertTrue(batch.hasFailure());
+        assertEquals("bravo", batch.getFirstFailure().getQuerySpace());
+        assertSame(failure, batch.getFirstFailure().getFailure(), "the failure is collected unchanged");
+        assertEquals(List.of("acquire", "release", "acquire", "release"), lock.actions());
+    }
+
+    @Test
+    void testNonFailFastContinuesAndCollectsEveryOutcome() {
+        RecordingMigrationLock lock = new RecordingMigrationLock(MigrationLockProvider.RESOURCE_LOCK);
+        IllegalStateException failure = new IllegalStateException("boom");
+
+        MigrationQuerySpaceOrder.BatchResult<String> batch = MigrationQuerySpaceOrder.runInOrder(
+                List.of("charlie", "alpha", "bravo"),
+                querySpace -> lock,
+                querySpace -> {
+                    if ("bravo".equals(querySpace)) {
+                        throw failure;
+                    }
+                    return querySpace;
+                },
+                false);
+
+        assertEquals(List.of("alpha", "bravo", "charlie"), batch.getOutcomes().stream()
+                .map(MigrationQuerySpaceOrder.Outcome::getQuerySpace).collect(Collectors.toList()),
+                "outcomes stay in lexicographic execution order");
+        assertEquals(List.of("alpha", "charlie"), batch.getResults());
+        assertTrue(batch.hasFailure());
+        assertEquals(List.of("acquire", "release", "acquire", "release", "acquire", "release"), lock.actions(),
+                "every querySpace is still acquired and released before the next one");
     }
 }

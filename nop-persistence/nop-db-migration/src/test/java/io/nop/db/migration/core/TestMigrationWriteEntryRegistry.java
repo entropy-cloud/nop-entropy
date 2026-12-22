@@ -8,6 +8,7 @@
 package io.nop.db.migration.core;
 
 import io.nop.db.migration.ledger.MigrationLedgerUpgrade;
+import io.nop.db.migration.api.IMigrationEngine;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -82,9 +83,21 @@ class TestMigrationWriteEntryRegistry {
         assertEquals(new TreeSet<>(Set.of(
                 "MigrationEngine#migrate(MigrationContext) [COMMAND]",
                 "MigrationEngine#rollback(DbMigrationModel, MigrationContext) [COMMAND]",
+                "MigrationEngine#rollback(String, MigrationContext) [COMMAND]",
                 "MigrationEngine#repair(MigrationRepairRequest, MigrationContext) [COMMAND]",
+                "MigrationEngine#upgradeLedger(LedgerUpgradeOptions, MigrationContext) [COMMAND]",
                 "MigrationLedgerUpgrade#upgrade(IDialect, LedgerUpgradeOptions) [COMMAND]")), commands,
                 "adding or removing a command requires an explicit decision here");
+    }
+
+    @Test
+    void testEveryFacadeMethodIsARegisteredCommand() throws Exception {
+        for (Method facadeMethod : IMigrationEngine.class.getDeclaredMethods()) {
+            Method implementation = MigrationEngine.class.getMethod(
+                    facadeMethod.getName(), facadeMethod.getParameterTypes());
+            assertTrue(MigrationWriteEntryRegistry.isCommand(implementation),
+                    "a facade command is a writing entry and must be registered: " + implementation);
+        }
     }
 
     @Test

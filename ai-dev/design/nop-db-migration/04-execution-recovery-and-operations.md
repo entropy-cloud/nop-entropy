@@ -276,10 +276,12 @@ on failure(entry, error):
 
 ### 8.1 启动期
 
-- 普通 IoC bean + `@PostConstruct`，不是 `ICoreInitializer`（后者在 IoC 之前运行，无法注入）。
-- NopIoC 的 bean 内省支持 `@PostConstruct` 生命周期；旧的空 `DbMigrationInitializer` 及其 `ICoreInitializer` 服务注册被删除，启动入口唯一。
-- 条件：`if-property nop.db.migration.enabled`；顺序：`ioc:after` ORM session factory 与 dbtool 相关 bean。
-- 失败策略：`nop.db.migration.startup-fail-policy = fail | warn`，缺省 `fail`；`warn` 也必须记录错误状态，不得静默。
+- 普通 IoC bean + `@PostConstruct`，不是 `ICoreInitializer`（后者在 IoC 之前运行，无法注入）；NopIoC 的 bean 内省支持该生命周期注解。旧的空 `DbMigrationInitializer` 及其 `ICoreInitializer` 服务注册已删除，启动入口唯一。
+- 条件：`if-property nop.db.migration.startup.enabled`（缺省 false，独立于 CLI 的 `nop.db.migration.enabled`）；`ioc:force-init="true"`（否则 `START_LAZY` 启动模式下不执行）；顺序：`ioc:after` ORM session factory、ORM init 与 dbtool upgrade 两条 initializer、schema owner 仲裁 bean。
+- 前置断言（代码内，不是 bean 条件）：`nop.db.migration.enabled=true` 且仲裁器解析出的 owner 为 `migrate`，否则类型化失败，不静默跳过。
+- 执行：querySpace 归一、去重、按字典序逐个执行，每个 querySpace 经共享 context 工厂构建 context 并调用同一个 `IMigrationEngine.migrate`；同一时刻只处理一个 querySpace（不并行持锁）。`fail-fast` 决定失败后是否继续下一个 querySpace。
+- 失败策略：`nop.db.migration.startup-fail-policy = fail | warn`，缺省 `fail`；`warn` 只覆盖迁移执行失败，并且也必须把错误写入启动状态载体、记 ERROR 日志（不得静默）；配置、预检、owner 冲突与锁错误在 `warn` 下仍然让启动失败。
+- 引擎 bean 为 `lazy-init`：启动入口关闭时不创建引擎实例。
 
 ### 8.2 CLI
 
@@ -340,10 +342,11 @@ EQL 与 SQL 在渲染后必须经过语句校验：`eql` 恰好一条 DML；`sql
 
 共存规则：
 
-- 每个 querySpace 只有一个 **schema owner**。新增 `nop.orm.schema-owner = init | auto-upgrade | migrate | none`；已有的 `nop.orm.init-database-schema` 与 `nop.orm.db-differ.auto-upgrade-database` 是旧开关，映射到 owner。
-- 多个开关同时启用且 owner 未显式指定：启动失败并列出冲突开关。
+- 每个 querySpace 只有一个 **schema owner**。`nop.orm.schema-owner = init | auto-upgrade | migrate | none`；已有的 `nop.orm.init-database-schema`、`nop.orm.db-differ.auto-upgrade-database` 与 `nop.db.migration.enabled` 是旧开关，分别映射到 `init` / `auto-upgrade` / `migrate`。
+- **冲突即启动失败**：多个旧开关同时启用且 owner 未显式指定，或显式 owner 与已启用开关集合不一致（`none` 要求全关），都在启动期类型化失败，并一次列出 owner、全部冲突键与每个键的实际值。不存在“显式组合多条路径”的合法配置，也不存在用 `ioc:after` 排列组合顺序的逃生门。
+- **仲裁位置与只读结果**：nop-orm 的常驻 force-init 仲裁 bean 先于 ORM init 与 dbtool upgrade 两条 initializer 执行；它只声明与校验 owner，不激活/停用路径（物理激活仍由各路径自己的 `if-property` 决定）。解析结果只读暴露，启动入口按类型消费，不重新判定。
+- **布尔判定**与 `if-property` 相同：最终配置字符串精确等于 `"true"` 才启用（`TRUE` / `1` / `y` 不启用；YAML 布尔字面量由配置源转换为 `true`）。owner 指向的模块（`auto-upgrade` → `nop-dbtool-core`，`migrate` → `nop-db-migration`）不在 classpath 时同样启动失败。
 - 推荐：生产 `migrate`；开发/临时库 `auto-upgrade`；空库/测试 `init`；`none` 关闭。
-- 顺序：owner 只有一个，因此不存在“先 init 再 migrate 再 upgrade”的隐式顺序；若用户显式要求组合，必须用 `ioc:after` 写出顺序并承担重复 ALTER 的风险。
 - 数据初始化（`nop.orm.init-database-data`）与 schema 演进正交，不在本规则内。
 
 ## 十一、安全

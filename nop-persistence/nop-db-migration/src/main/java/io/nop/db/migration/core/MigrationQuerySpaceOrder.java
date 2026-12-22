@@ -35,6 +35,98 @@ public final class MigrationQuerySpaceOrder {
     /** The querySpace used by {@link IMigrationLock#resourceId} for a null/blank value. */
     public static final String DEFAULT_QUERY_SPACE = "default";
 
+    /**
+     * The result of one querySpace of {@link #runInOrder(Collection, Function, Function, boolean)}:
+     * either the command result or the failure, never both.
+     */
+    public static final class Outcome<T> {
+        private final String querySpace;
+        private final T result;
+        private final RuntimeException failure;
+
+        private Outcome(String querySpace, T result, RuntimeException failure) {
+            this.querySpace = querySpace;
+            this.result = result;
+            this.failure = failure;
+        }
+
+        static <T> Outcome<T> success(String querySpace, T result) {
+            return new Outcome<>(querySpace, result, null);
+        }
+
+        static <T> Outcome<T> failure(String querySpace, RuntimeException failure) {
+            return new Outcome<>(querySpace, null, failure);
+        }
+
+        public String getQuerySpace() {
+            return querySpace;
+        }
+
+        public T getResult() {
+            return result;
+        }
+
+        public RuntimeException getFailure() {
+            return failure;
+        }
+
+        public boolean isSuccess() {
+            return failure == null;
+        }
+
+        @Override
+        public String toString() {
+            return "Outcome[querySpace=" + querySpace
+                    + (failure == null ? ",result=" + result : ",failure=" + failure) + "]";
+        }
+    }
+
+    /**
+     * The collected outcomes of a sequential multi-querySpace run, in execution order.
+     */
+    public static final class BatchResult<T> {
+        private final List<Outcome<T>> outcomes;
+
+        BatchResult(List<Outcome<T>> outcomes) {
+            this.outcomes = Collections.unmodifiableList(new ArrayList<>(outcomes));
+        }
+
+        public List<Outcome<T>> getOutcomes() {
+            return outcomes;
+        }
+
+        /**
+         * The successful results in execution order.
+         */
+        public List<T> getResults() {
+            List<T> results = new ArrayList<>();
+            for (Outcome<T> outcome : outcomes) {
+                if (outcome.isSuccess()) {
+                    results.add(outcome.getResult());
+                }
+            }
+            return results;
+        }
+
+        public boolean hasFailure() {
+            return getFirstFailure() != null;
+        }
+
+        public Outcome<T> getFirstFailure() {
+            for (Outcome<T> outcome : outcomes) {
+                if (!outcome.isSuccess()) {
+                    return outcome;
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public String toString() {
+            return "BatchResult" + outcomes;
+        }
+    }
+
     private MigrationQuerySpaceOrder() {
     }
 
@@ -84,5 +176,40 @@ public final class MigrationQuerySpaceOrder {
             results.add(lock.withLock(querySpace, () -> command.apply(querySpace)));
         }
         return results;
+    }
+
+    /**
+     * Runs the command of every querySpace in {@link #ordered} order, one querySpace at
+     * a time, and collects the outcomes instead of aborting on the first failure.
+     *
+     * <p>Each querySpace is fully acquired and released before the next starts, so the
+     * lock intervals never overlap. {@code failFast=true} stops after the first failure;
+     * {@code failFast=false} continues with the next querySpace. The caller decides what
+     * the collected failures mean for the command (for example the startup failure
+     * policy).</p>
+     */
+    public static <T> BatchResult<T> runInOrder(Collection<String> querySpaces,
+                                               Function<String, IMigrationLock> lockFactory,
+                                               Function<String, T> command,
+                                               boolean failFast) {
+        Objects.requireNonNull(lockFactory, "lockFactory must not be null");
+        Objects.requireNonNull(command, "command must not be null");
+        List<Outcome<T>> outcomes = new ArrayList<>();
+        for (String querySpace : ordered(querySpaces)) {
+            IMigrationLock lock = lockFactory.apply(querySpace);
+            if (lock == null) {
+                throw new IllegalStateException("no migration lock for querySpace: " + querySpace);
+            }
+            try {
+                T result = lock.withLock(querySpace, () -> command.apply(querySpace));
+                outcomes.add(Outcome.success(querySpace, result));
+            } catch (RuntimeException e) {
+                outcomes.add(Outcome.failure(querySpace, e));
+                if (failFast) {
+                    break;
+                }
+            }
+        }
+        return new BatchResult<>(outcomes);
     }
 }

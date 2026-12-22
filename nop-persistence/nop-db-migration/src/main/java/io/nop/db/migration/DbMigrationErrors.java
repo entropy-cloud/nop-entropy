@@ -73,6 +73,12 @@ public interface DbMigrationErrors {
     String ARG_ACTIONS = "actions";
     String ARG_SUPPORTED_ACTIONS = "supportedActions";
     String ARG_REASON = "reason";
+    String ARG_CONFIG_KEY = "configKey";
+    String ARG_CONFIG_VALUE = "configValue";
+    String ARG_LOCATION = "location";
+    String ARG_REQUESTED_PROVIDER = "requested";
+    String ARG_RESOLVED_PROVIDER = "resolved";
+    String ARG_LATEST_VERSION = "latestVersion";
 
     ErrorCode ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE = ErrorCode.define(
         "nop.err.db-migration.unknown-change-type",
@@ -747,4 +753,65 @@ public interface DbMigrationErrors {
         "The before-image provider returned an invalid result for change {changeId} of migration "
             + "{version}: {detail}",
         ARG_VERSION, ARG_CHANGE_ID, ARG_DETAIL);
+
+    /**
+     * A migration entry configuration value is not legal: an unknown enum token, a
+     * malformed boolean, a malformed {@code path=mode} item, a duplicate location mode
+     * with different modes, ... The key and the actual value are always carried, so the
+     * error is actionable without guessing which configuration was wrong.
+     */
+    ErrorCode ERR_DB_MIGRATION_ENTRY_CONFIG_INVALID = ErrorCode.define(
+        "nop.err.db-migration.entry-config-invalid",
+        "Invalid value [{configValue}] for migration entry configuration [{configKey}]: {detail}",
+        ARG_CONFIG_KEY, ARG_CONFIG_VALUE, ARG_DETAIL);
+
+    /**
+     * A configured migration location is not usable: empty when the entry is enabled,
+     * not an absolute VFS path, not found in the VFS, or not a directory. The scanner
+     * only lists directories ({@code getChildren}); a missing or file location would
+     * otherwise be silently treated as "no migrations".
+     */
+    ErrorCode ERR_DB_MIGRATION_ENTRY_LOCATION_INVALID = ErrorCode.define(
+        "nop.err.db-migration.entry-location-invalid",
+        "Invalid migration location [{location}] of configuration [{configKey}]: {detail}",
+        ARG_LOCATION, ARG_CONFIG_KEY, ARG_DETAIL);
+
+    /**
+     * The version-addressed rollback entry requires an explicit target version. There is no
+     * implicit "roll back the latest" default on the version-addressed command (that is the
+     * {@code --last} form of the multi-version rollback, a later work item).
+     */
+    ErrorCode ERR_DB_MIGRATION_ROLLBACK_VERSION_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.rollback-version-required",
+        "The rollback command requires an explicit target version");
+
+    /**
+     * The target version resolves to more than one migration model (for example the same
+     * version exists in several migration locations). Rolling back one of them would be an
+     * arbitrary choice, so the command is rejected.
+     */
+    ErrorCode ERR_DB_MIGRATION_ROLLBACK_VERSION_AMBIGUOUS = ErrorCode.define(
+        "nop.err.db-migration.rollback-version-ambiguous",
+        "Cannot roll back migration {version}: {detail}",
+        ARG_VERSION, ARG_DETAIL);
+
+    /**
+     * The target version has no applied history row (missing row or a row in a non-applied
+     * state). A version is never assumed to be applied.
+     */
+    ErrorCode ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_APPLIED = ErrorCode.define(
+        "nop.err.db-migration.rollback-version-not-applied",
+        "Cannot roll back migration {version}: {detail} (history state: {state})",
+        ARG_VERSION, ARG_STATE, ARG_DETAIL);
+
+    /**
+     * Only the latest applied version may be rolled back in this entry. Rolling back an older
+     * version while a newer one is applied would invert the migration order; multi-version
+     * rollback selection is a later work item.
+     */
+    ErrorCode ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_LATEST = ErrorCode.define(
+        "nop.err.db-migration.rollback-version-not-latest",
+        "Cannot roll back migration {version}: only the latest applied version can be rolled "
+            + "back, but the latest applied version is {latestVersion}",
+        ARG_VERSION, ARG_LATEST_VERSION);
 }
