@@ -131,6 +131,7 @@ flowchart LR
 - `refactorPolicy.rename` 定义传播面清单；重构引擎按清单逐面定位引用（Java 直引、accessor、PROP_NAME 常量、owner 模型列、字符串属性路径边、selection 边），给出完整受影响文件集——每面的定位手段即 §3.2 产出的符号与边，重构引擎不自己重新解析。
 - `forbiddenEdit` 是**合法编辑面判定**：目标文件命中禁改 glob 时，重构动作重定向为"修改源模型 + 触发重新生成"，不产出对生成物的文本编辑。
 - `nop-refactor` 尚不存在；本节是其对外契约的约束来源——任何重构实现必须消费 `code-semantics` 模型，禁止内嵌框架约定。
+- **core 侧过渡影响面规划器（N10.4，plan 40）**：`io.nop.code.core.semantics.RefactorImpactPlanner` 是本节契约的**过渡查询/规划面**，不是重构引擎——输入 = 分析结果 + rename 规格 + refactorPolicy 配置，输出 = 结构化影响计划（各面文件集 + 逐文件 `edit`/`redirect-to-model` 处置 + hint）；各面定位手段即 §3.2 产出的符号/边/unresolved 登记（accessor 符号、`CodeUsage` 直引、CONSTANT 词元精确匹配、glob 上下文 unresolved 字符串契约锚点 `matched file '<path>'`、INFERRED 边 source）。词元匹配启发式为已裁定契约限制。真实文本改写仍归 nop-refactor。
 
 ## 四、多框架适用性与规则命名空间
 

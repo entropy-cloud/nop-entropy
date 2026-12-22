@@ -344,6 +344,19 @@ public final class CodeSemanticsEngine {
         return globs;
     }
 
+    /**
+     * N10.4 (plan 40)：完整禁改规则清单（glob + action + hint），供影响面路由使用。
+     */
+    public List<RefactorPolicyRule.ForbiddenEditRule> getForbiddenEdits() {
+        List<RefactorPolicyRule.ForbiddenEditRule> rules = new ArrayList<>();
+        for (CodeSemanticsModel model : models) {
+            for (RefactorPolicyRule policy : model.getRefactorPolicies()) {
+                rules.addAll(policy.forbiddenEdits());
+            }
+        }
+        return rules;
+    }
+
     public List<String> getRenamePropagateTargets(String target) {
         List<String> targets = new ArrayList<>();
         for (CodeSemanticsModel model : models) {
@@ -610,12 +623,45 @@ public final class CodeSemanticsEngine {
 
     /** 简化 glob：仅支持双星前缀（跨目录）与单星（段内）通配。 */
     static boolean globMatches(String glob, String path) {
-        String regex = glob
-                .replace("**/", "(.*/)?")
-                .replace("**", ".*")
-                .replace("*", "[^/]*")
-                .replace(".", "\\.");
-        return path.matches(regex) || path.matches(".*" + regex);
+        // N10.3：段级 glob 匹配（** 跨段，* 段内），无正则转义歧义
+        return globSegs(glob.split("/"), 0, path.split("/"), 0);
+    }
+
+    private static boolean globSegs(String[] g, int gi, String[] p, int pi) {
+        while (true) {
+            if (gi == g.length)
+                return pi == p.length;
+            if (g[gi].equals("**")) {
+                for (int k = pi; k <= p.length; k++) {
+                    if (globSegs(g, gi + 1, p, k))
+                        return true;
+                }
+                return false;
+            }
+            if (pi == p.length)
+                return false;
+            if (!globSeg(g[gi], p[pi]))
+                return false;
+            gi++;
+            pi++;
+        }
+    }
+
+    private static boolean globSeg(String glob, String seg) {
+        if (!glob.contains("*"))
+            return glob.equals(seg);
+        String[] parts = glob.split("\\*", -1);
+        if (!seg.startsWith(parts[0]))
+            return false;
+        int pos = parts[0].length();
+        for (int i = 1; i < parts.length - 1; i++) {
+            int idx = seg.indexOf(parts[i], pos);
+            if (idx < 0)
+                return false;
+            pos = idx + parts[i].length();
+        }
+        return seg.length() - pos >= parts[parts.length - 1].length()
+                && seg.endsWith(parts[parts.length - 1]);
     }
 
     private static Set<String> collectFilePaths(List<CodeFileAnalysisResult> fileResults) {
