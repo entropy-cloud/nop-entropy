@@ -37,26 +37,32 @@ public class MigrationVersionComparator implements Comparator<DbMigrationModel>,
         if (m1 == m2) return 0;
         if (m1 == null) return -1;
         if (m2 == null) return 1;
-        
-        String v1 = m1.getVersion();
-        String v2 = m2.getVersion();
-        
+
+        return compareVersions(m1.getVersion(), m2.getVersion());
+    }
+
+    /**
+     * Compares two version keys with the same rules as {@link #compare}: versioned
+     * migrations first by semantic version, repeatable migrations last by description.
+     * The ledger residue scan uses it without a migration model.
+     */
+    public static int compareVersions(String v1, String v2) {
         if (v1 == null && v2 == null) return 0;
         if (v1 == null) return -1;
         if (v2 == null) return 1;
-        
+
         boolean r1 = isRepeatable(v1);
         boolean r2 = isRepeatable(v2);
-        
+
         if (!r1 && r2) return -1;
         if (r1 && !r2) return 1;
-        
-        if (r1 && r2) {
+
+        if (r1) {
             // extractDescription never returns null (only "" or a substring),
             // so no null handling is needed here
             return extractDescription(v1).compareTo(extractDescription(v2));
         }
-        
+
         return StringHelper.compareVersions(extractSemanticVersion(v1), extractSemanticVersion(v2));
     }
     

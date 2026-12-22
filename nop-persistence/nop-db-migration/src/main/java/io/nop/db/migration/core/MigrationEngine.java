@@ -13,6 +13,7 @@ import io.nop.api.core.time.CoreMetrics;
 import io.nop.commons.concurrent.lock.IResourceLockManager;
 import io.nop.commons.util.StringHelper;
 import io.nop.core.resource.component.AbstractComponentModel;
+import io.nop.dao.DaoErrors;
 import io.nop.dao.api.QuerySpaceEnv;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.datasource.ReadWriteHint;
@@ -65,6 +66,7 @@ import io.nop.db.migration.ledger.LedgerRunKind;
 import io.nop.db.migration.ledger.LedgerStateMachine;
 import io.nop.db.migration.ledger.LedgerStates;
 import io.nop.db.migration.ledger.MigrationChecksumAlgorithms;
+import io.nop.db.migration.ledger.MigrationLedgerResidue;
 import io.nop.db.migration.ledger.MigrationLedgerModel;
 import io.nop.db.migration.ledger.MigrationLedgerStore;
 import jakarta.annotation.Nullable;
@@ -88,6 +90,7 @@ import java.util.function.Supplier;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_ACTUAL_ATTEMPT;
 import static io.nop.db.migration.DbMigrationErrors.ARG_ACTUAL_STATE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_ATTEMPT;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHECKSUM;
@@ -100,18 +103,26 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED_CHECKSUM;
 import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED_STATE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_PRECONDITION_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_QUERY_SPACE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_REPAIR_OPTIONS;
 import static io.nop.db.migration.DbMigrationErrors.ARG_STATE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_TABLE_NAME;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CHECKSUM_MISMATCH;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_COLUMN_EXISTS;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CONCURRENT_MODIFICATION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DUPLICATE_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_GUARD_CONFLICT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_HISTORY_QUERY_FAILED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_INCONSISTENT;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_PRECONDITION_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_WITHOUT_APPLIED_ATTEMPT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_IMPOSSIBLE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TABLE_EXISTS;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TXN_OUTCOME_UNKNOWN;
+import static io.nop.db.migration.core.RepairOption.Availability.UNAVAILABLE;
+import static io.nop.db.migration.core.RepairOption.Kind.RESUME;
+import static io.nop.db.migration.core.RepairOption.Stage.LEDGER;
 
 public class MigrationEngine {
 
@@ -410,20 +421,52 @@ public class MigrationEngine {
             return null;
         });
 
-        List<DbMigrationModel> migrations;
-        if (context.getMigrations() != null && !context.getMigrations().isEmpty()) {
-            migrations = context.getMigrations();
-        } else {
-            migrations = scanner.scan(context.getMigrationPaths(), context.getParseMode());
+        // D1 step 4: the residual scan runs under the command lock, after the
+        // bootstrap/upgrade gate and before any migration is planned, attempted or
+        // executed. It is read-only: it never creates the ledger and never writes DIRTY.
+        MigrationLedgerStore store = historyManager.getLedgerStore();
+        MigrationRecoveryGate recoveryGate = newRecoveryGate(store);
+        MigrationRecoveryScan recoveryScan = coordinator.runSuspended(recoveryGate::scan);
+
+        List<DbMigrationModel> migrations = null;
+        RuntimeException modelScanFailure = null;
+        try {
+            migrations = resolveMigrations(context);
+        } catch (RuntimeException e) {
+            if (!recoveryScan.hasResidues()) {
+                throw e;
+            }
+            // a read-only model scan failure never weakens the blocking conclusion (F2)
+            modelScanFailure = e;
         }
 
-        // never sort the caller's list in place: an immutable list (List.of)
-        // would throw UnsupportedOperationException, and a mutable one must
-        // not have its order mutated as a side effect
-        migrations = new ArrayList<>(migrations);
-        Collections.sort(migrations, MigrationVersionComparator.INSTANCE);
-
         MigrationResult result = new MigrationResult();
+        if (recoveryScan.hasResidues()) {
+            if (modelScanFailure != null) {
+                recoveryScan.recordEnrichmentFailure(modelScanFailure);
+                throw recoveryGate.blockingError(recoveryScan);
+            }
+            if (recoveryScan.getLedgerScan().hasDirty()) {
+                // D1 step 5: an existing DIRTY row blocks globally. Zero-write read-only
+                // enrichment, then the typed blocking error: no attempt is allocated, no
+                // change row is written and no migration executes.
+                List<DbMigrationModel> resolved = migrations;
+                coordinator.runSuspended(() -> {
+                    recoveryGate.enrich(recoveryScan, resolved, context);
+                    return null;
+                });
+                throw recoveryGate.blockingError(recoveryScan);
+            }
+            // D1 steps 6-8: classify every RUNNING / ROLLING_BACK residue and execute the
+            // action of the decision table under the same lock. An unsafe decision marks the
+            // row DIRTY and stops the command; R14a finalizes the rollback and ends it.
+            List<DbMigrationModel> resolved = migrations;
+            boolean ended = coordinator.runSuspended(() -> recoverResidues(recoveryScan, resolved,
+                    context, coordinator, recoveryGate, store, renderer, result));
+            if (ended) {
+                return result;
+            }
+        }
 
         for (DbMigrationModel migration : migrations) {
             if (migration.isIgnore()) {
@@ -442,6 +485,491 @@ public class MigrationEngine {
         }
 
         return result;
+    }
+
+    private List<DbMigrationModel> resolveMigrations(MigrationContext context) {
+        List<DbMigrationModel> migrations;
+        if (context.getMigrations() != null && !context.getMigrations().isEmpty()) {
+            migrations = context.getMigrations();
+        } else {
+            migrations = scanner.scan(context.getMigrationPaths(), context.getParseMode());
+        }
+
+        // never sort the caller's list in place: an immutable list (List.of)
+        // would throw UnsupportedOperationException, and a mutable one must
+        // not have its order mutated as a side effect
+        migrations = new ArrayList<>(migrations);
+        Collections.sort(migrations, MigrationVersionComparator.INSTANCE);
+        return migrations;
+    }
+
+    // ------------------------------------------------------------------
+    // recovery execution (plan Phase 3; D1/D2/D5, F1/F3/F8/F9/F10/F19)
+    // ------------------------------------------------------------------
+
+    /**
+     * Whether the recovery of one residual row lets the command continue or ends it.
+     * {@code R14a} is the only ending action: it finishes a provably complete rollback as
+     * {@code ROLLED_BACK} and the command stops (F19).
+     */
+    private enum RecoveryOutcome {
+        CONTINUE,
+        END_COMMAND
+    }
+
+    /**
+     * The recovery execution of one command (D1 steps 6-8, F1/F8/F10). The residual rows are
+     * processed in migration-version order; each one is classified by the pure decision table
+     * and its action is executed in place:
+     *
+     * <ul>
+     *   <li>{@code R2}/{@code R13}: the <b>resume unit</b> continues the existing attempt (same
+     *       attempt number, no new attempt, no history back to {@code PENDING}, no deletion)
+     *       and finishes it with {@code finishApply};</li>
+     *   <li>{@code R3}: the single {@code RUNNING} change is marked {@code ALREADY_SATISFIED}
+     *       without executing a statement, then the residue is classified again;</li>
+     *   <li>{@code R12}: the attempt is finalized as {@code SUCCEEDED};</li>
+     *   <li>{@code R14a}: the rollback is finalized as {@code ROLLED_BACK} and the command
+     *       ends;</li>
+     *   <li>every unsafe row: the history row is conditionally marked {@code DIRTY}
+     *       immediately (never later) and the typed blocking error is thrown, so no further
+     *       residue and no migration is processed.</li>
+     * </ul>
+     *
+     * @return {@code true} when the command must end (R14a), {@code false} when the normal
+     * migration loop may continue
+     */
+    private boolean recoverResidues(MigrationRecoveryScan scan, List<DbMigrationModel> migrations,
+                                    MigrationContext context, MigrationTransactionCoordinator coordinator,
+                                    MigrationRecoveryGate recoveryGate, MigrationLedgerStore store,
+                                    IMigrationRenderer renderer, MigrationResult result) {
+        Map<String, DbMigrationModel> byVersion = new LinkedHashMap<>();
+        for (DbMigrationModel migration : migrations) {
+            byVersion.put(migration.getVersion(), migration);
+        }
+        for (MigrationLedgerResidue residue : scan.getResidues()) {
+            MigrationLockSession.checkBoundary();
+            DbMigrationModel migration = byVersion.get(residue.getVersion());
+            if (resolveResidue(residue, migration, context, coordinator, recoveryGate, store,
+                    renderer, result) == RecoveryOutcome.END_COMMAND) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Classifies one residue and executes exactly one action. A ledger-only action
+     * ({@code ALREADY_SATISFIED}) changes the in-memory row and loops, so the next decision is
+     * made on the updated evidence; an execution or finalization action ends the processing of
+     * this residue. There is no retry loop: a failed resume ends the command.
+     */
+    private RecoveryOutcome resolveResidue(MigrationLedgerResidue residue, DbMigrationModel migration,
+                                           MigrationContext context,
+                                           MigrationTransactionCoordinator coordinator,
+                                           MigrationRecoveryGate recoveryGate, MigrationLedgerStore store,
+                                           IMigrationRenderer renderer, MigrationResult result) {
+        long start = CoreMetrics.currentTimeMillis();
+        while (true) {
+            MigrationLockSession.checkBoundary();
+            MigrationRecoveryDecision decision = classifyResidue(residue, migration, context, coordinator);
+            LOG.info("nop.db-migration.recovery-decision: version={}, attempt={}, state={}, rule={}, "
+                            + "verdict={}, action={}", residue.getVersion(), residue.getAttempt(),
+                    residue.getState(), decision.getRule(), decision.getVerdict(), decision.getAction());
+            switch (decision.getAction()) {
+                case MARK_ALREADY_SATISFIED:
+                    markAlreadySatisfied(residue, store);
+                    break;
+                case START_RESUME_UNIT:
+                    runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
+                            renderer, 0, result);
+                    return RecoveryOutcome.CONTINUE;
+                case CONTINUE_NEXT_CHANGE:
+                    runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
+                            renderer, residue.getAttemptChanges().size(), result);
+                    return RecoveryOutcome.CONTINUE;
+                case FINALIZE_APPLY_SUCCEEDED:
+                    finalizeApplySucceeded(residue, migration, store, result, elapsed(start));
+                    return RecoveryOutcome.CONTINUE;
+                case FINALIZE_ROLLBACK_ROLLED_BACK:
+                    finalizeRollbackRolledBack(residue, migration, store, result, context, elapsed(start));
+                    return RecoveryOutcome.END_COMMAND;
+                case MARK_APPLY_DIRTY:
+                case MARK_ROLLBACK_DIRTY:
+                    throw markDirty(residue, decision, recoveryGate, store, elapsed(start));
+                case THROW_INCONSISTENT:
+                    throw inconsistent(residue, decision, null);
+                case BLOCK:
+                    throw blockingError(residue, decision, recoveryGate.ledgerOptions(residue),
+                            residue.getState());
+                default:
+                    throw new IllegalStateException(
+                            "unclassified recovery action: " + decision.getAction());
+            }
+        }
+    }
+
+    /**
+     * Classifies one residue with the pure decision table. The live guard is evaluated only for
+     * the single {@code RUNNING} change of an {@code APPLY} attempt; database / permission / IO
+     * errors propagate unchanged (D7), never as a {@code DIRTY} conclusion.
+     */
+    private MigrationRecoveryDecision classifyResidue(MigrationLedgerResidue residue,
+                                                      DbMigrationModel migration,
+                                                      MigrationContext context,
+                                                      MigrationTransactionCoordinator coordinator) {
+        return MigrationRecoveryClassifier.classify(residue, migration, handlerRegistry,
+                (change, handler) -> evaluateRecoveryGuard(change, handler, context, residue.getVersion()),
+                coordinator.isDdlTransactionSupported(),
+                MigrationRecoveryGate.matchesCommandFilters(context, migration),
+                recoveryChecksum(residue, migration));
+    }
+
+    private GuardOutcome evaluateRecoveryGuard(DbChangeModel change, IMigrationChangeHandler handler,
+                                               MigrationContext context, String version) {
+        if (context == null || context.getJdbcTemplate() == null) {
+            return null;
+        }
+        return MigrationGuardEvaluator.evaluate(handler, change,
+                new GuardEvaluationContext(context.getJdbcTemplate(), context.getQuerySpace(),
+                        version, change.getId(), change.getType()));
+    }
+
+    /**
+     * The migration checksum recomputed with the algorithm version stored in the history row
+     * (P1), or {@code null} when it can not be computed. The classifier turns {@code null} into
+     * a not-comparable {@code DIRTY}, never into an assumed match.
+     */
+    private static String recoveryChecksum(MigrationLedgerResidue residue, DbMigrationModel migration) {
+        if (migration == null) {
+            return null;
+        }
+        String checksumVersion = residue.getHistory().getChecksumVersion();
+        if (!MigrationChecksumAlgorithms.isRegistered(checksumVersion)) {
+            return null;
+        }
+        return MigrationChecksumAlgorithms.checksum(checksumVersion, migration);
+    }
+
+    /**
+     * R3: records the exit already proved by the guard. It executes no business statement and
+     * writes only the change row ({@code RUNNING -> ALREADY_SATISFIED}).
+     */
+    private void markAlreadySatisfied(MigrationLedgerResidue residue, MigrationLedgerStore store) {
+        NopDbMigrationChange row = residue.getRunningChanges().get(0);
+        MigrationLockSession.checkBoundary();
+        store.finishChange(row, LedgerStates.ALREADY_SATISFIED, 0L, null, null);
+        LOG.info("nop.db-migration.recovery-already-satisfied: version={}, attempt={}, changeId={}",
+                residue.getVersion(), residue.getAttempt(), row.getChangeId());
+    }
+
+    /**
+     * The <b>resume unit</b> (F1): it continues the existing attempt of a residual history row.
+     * It never allocates an attempt ({@code beginApply} is not called), never resets the history
+     * row to {@code PENDING} and never deletes a ledger row. It writes the missing intent/result
+     * rows of the same attempt, executes the changes with the normal transaction rules (one
+     * suspended scope, no unit transaction on a non-DDL-transaction dialect) and ends with
+     * {@code finishApply}.
+     *
+     * <p>On a real execution failure the change row is {@code FAILED}, the remaining changes are
+     * {@code SKIPPED} and the history row is {@code DIRTY} (F10); the history row is never written
+     * {@code FAILED} by recovery. A typed duplicate-object failure whose guard now proves the
+     * effect is recorded as {@code ALREADY_SATISFIED} instead (F9).</p>
+     */
+    private void runResumeUnit(MigrationLedgerResidue residue, DbMigrationModel migration,
+                               MigrationContext context, MigrationTransactionCoordinator coordinator,
+                               MigrationRecoveryGate recoveryGate, MigrationLedgerStore store,
+                               IMigrationRenderer renderer, int fromIndex, MigrationResult result) {
+        String version = migration.getVersion();
+        int attempt = requireAttempt(residue.getHistory());
+        long start = CoreMetrics.currentTimeMillis();
+
+        List<PreparedChange> prepared;
+        try {
+            prepared = prepareChanges(version, migration.getChangeset());
+        } catch (RuntimeException modelFailure) {
+            if (MigrationLockSession.isLockLost(modelFailure)) {
+                throw NopException.adapt(modelFailure);
+            }
+            MigrationLockSession.checkBoundary();
+            store.finishApply(version, attempt, LedgerStates.DIRTY, elapsed(start),
+                    errorCode(modelFailure), errorMessage(modelFailure));
+            throw resumeUnitFailed(residue, null, modelFailure, recoveryGate);
+        }
+
+        try {
+            checkPreconditions(migration, context);
+        } catch (RuntimeException preconditionFailure) {
+            if (MigrationLockSession.isLockLost(preconditionFailure)) {
+                throw NopException.adapt(preconditionFailure);
+            }
+            MigrationLockSession.checkBoundary();
+            store.finishApply(version, attempt, LedgerStates.DIRTY, elapsed(start),
+                    errorCode(preconditionFailure), errorMessage(preconditionFailure));
+            throw resumeUnitFailed(residue, null, preconditionFailure, recoveryGate);
+        }
+
+        int startIndex = Math.min(fromIndex, prepared.size());
+        for (int i = startIndex; i < prepared.size(); i++) {
+            MigrationLockSession.checkBoundary();
+            PreparedChange pc = prepared.get(i);
+            NopDbMigrationChange changeRow = newChangeRow(store, version, attempt, attempt,
+                    LedgerRunKind.APPLY, i, pc, LedgerStates.RUNNING);
+            store.insertChange(changeRow);
+            long changeStart = CoreMetrics.currentTimeMillis();
+            try {
+                GuardOutcome guard = evaluateGuard(pc.getChange(), context, version, i);
+                if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
+                    coordinator.assertQuerySpaceIdentity();
+                    MigrationLockSession.checkBoundary();
+                    store.finishChange(changeRow, LedgerStates.ALREADY_SATISFIED,
+                            CoreMetrics.currentTimeMillis() - changeStart, null, null);
+                    continue;
+                }
+                executeChange(pc.getChange(), context, renderer, version, i);
+            } catch (Exception failure) {
+                if (MigrationLockSession.isLockLost(failure)) {
+                    throw NopException.adapt(failure);
+                }
+                long changeTime = CoreMetrics.currentTimeMillis() - changeStart;
+                if (isDuplicateObjectError(failure)
+                        && guardProvesSatisfied(pc.getChange(), context, version, i)) {
+                    // F9: the object already exists and the guard proves the effect. Record the
+                    // outcome instead of a failure; no new SPI is needed for the classification.
+                    store.finishChange(changeRow, LedgerStates.ALREADY_SATISFIED, changeTime,
+                            errorCode(failure), errorMessage(failure));
+                    continue;
+                }
+                store.finishChange(changeRow, LedgerStates.FAILED, changeTime,
+                        errorCode(failure), errorMessage(failure));
+                insertSkipped(store, version, attempt, attempt, LedgerRunKind.APPLY, prepared, i + 1);
+                MigrationLockSession.checkBoundary();
+                store.finishApply(version, attempt, LedgerStates.DIRTY, elapsed(start),
+                        errorCode(failure), errorMessage(failure));
+                throw resumeUnitFailed(residue, pc, failure, recoveryGate);
+            }
+            coordinator.assertQuerySpaceIdentity();
+            MigrationLockSession.checkBoundary();
+            store.finishChange(changeRow, LedgerStates.SUCCEEDED,
+                    CoreMetrics.currentTimeMillis() - changeStart, null, null);
+        }
+
+        MigrationLockSession.checkBoundary();
+        long executionTime = elapsed(start);
+        store.finishApply(version, attempt, LedgerStates.SUCCEEDED, executionTime, null, null);
+        result.addRecord(newRecord(migration, attempt, LedgerStates.SUCCEEDED, executionTime, null));
+        LOG.info("nop.db-migration.recovery-resume-succeeded: version={}, attempt={}, from={}",
+                version, attempt, startIndex);
+    }
+
+    /**
+     * R12: the attempt is provably complete, only the history commit point is missing. The row is
+     * conditionally moved {@code RUNNING -> SUCCEEDED} with the attempt as fencing predicate.
+     */
+    private void finalizeApplySucceeded(MigrationLedgerResidue residue, DbMigrationModel migration,
+                                        MigrationLedgerStore store, MigrationResult result,
+                                        long executionTime) {
+        int attempt = requireAttempt(residue.getHistory());
+        MigrationLockSession.checkBoundary();
+        store.finishApply(residue.getVersion(), attempt, LedgerStates.SUCCEEDED, executionTime, null, null);
+        LOG.info("nop.db-migration.recovery-finalized-succeeded: version={}, attempt={}",
+                residue.getVersion(), attempt);
+        if (migration != null) {
+            result.addRecord(newRecord(migration, attempt, LedgerStates.SUCCEEDED, executionTime, null));
+        }
+    }
+
+    /**
+     * R14a: the rollback is provably complete (every inverse row matches the reversed rollback
+     * changeset and succeeded, every forward row is compensated). Recovery only verifies and
+     * finalizes: it executes no inverse operation, writes no {@code compensated_by_attempt} and
+     * ends the command afterwards (D13/F19).
+     */
+    private void finalizeRollbackRolledBack(MigrationLedgerResidue residue, DbMigrationModel migration,
+                                            MigrationLedgerStore store, MigrationResult result,
+                                            MigrationContext context, long executionTime) {
+        int attempt = requireAttempt(residue.getHistory());
+        int forwardAttempt = residue.getApplyAttempt() == null ? attempt : residue.getApplyAttempt();
+        MigrationLockSession.checkBoundary();
+        store.finishRollback(residue.getVersion(), attempt, LedgerStates.ROLLED_BACK,
+                executionTime, null, null);
+        LOG.info("nop.db-migration.recovery-finalized-rolled-back: version={}, attempt={}, "
+                + "applyAttempt={}", residue.getVersion(), attempt, forwardAttempt);
+        if (migration != null) {
+            result.addRecord(rollbackRecord(migration, attempt, forwardAttempt,
+                    LedgerStates.ROLLED_BACK, executionTime, null, context.getInstalledBy()));
+        }
+    }
+
+    /**
+     * Marks the residual history row {@code DIRTY} immediately (F8) and returns the typed
+     * blocking error that must be thrown. The conditional update (state + attempt) is the
+     * fencing predicate: zero rows is a loud concurrency conflict, never a retry.
+     */
+    private NopException markDirty(MigrationLedgerResidue residue, MigrationRecoveryDecision decision,
+                                   MigrationRecoveryGate recoveryGate, MigrationLedgerStore store,
+                                   long executionTime) {
+        Integer attempt = residue.getHistory().getAttempt();
+        String detail = "the recovery decision " + decision.getRule() + "/" + decision.getVerdict()
+                + " blocks the command: " + decision.getDetail();
+        MigrationLockSession.checkBoundary();
+        if (attempt == null || attempt <= 0) {
+            // R1: a known state with a missing/non-positive attempt is malformed, but it must
+            // still become DIRTY. The state plus the observed attempt (or its absence) is the
+            // fencing predicate of this conditional update.
+            store.finishMalformedRun(residue.getVersion(), attempt, residue.getState(),
+                    LedgerStates.DIRTY, executionTime,
+                    ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(), detail);
+        } else if (residue.isRollbackResidue()) {
+            store.finishRollback(residue.getVersion(), attempt, LedgerStates.DIRTY, executionTime,
+                    ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(), detail);
+        } else {
+            store.finishApply(residue.getVersion(), attempt, LedgerStates.DIRTY, executionTime,
+                    ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(), detail);
+        }
+        LOG.warn("nop.db-migration.recovery-dirty: version={}, attempt={}, previousState={}, rule={}, "
+                        + "verdict={}, detail={}", residue.getVersion(), attempt, residue.getState(),
+                decision.getRule(), decision.getVerdict(), decision.getDetail());
+
+        RepairOptions options = recoveryGate.ledgerOptions(residue);
+        options.put(new RepairOption(RESUME, UNAVAILABLE, LEDGER,
+                "the recovery decision " + decision.getRule() + " is not a safe resume"));
+        return blockingError(residue, decision, options, LedgerStates.DIRTY);
+    }
+
+    private NopException blockingError(MigrationLedgerResidue residue,
+                                       MigrationRecoveryDecision decision, RepairOptions options,
+                                       String state) {
+        NopDbMigrationChange change = firstRelevantChange(residue);
+        return new NopException(ERR_DB_MIGRATION_MIGRATION_DIRTY)
+                .param(ARG_VERSION, residue.getVersion())
+                .param(ARG_ATTEMPT, residue.getAttempt())
+                .param(ARG_STATE, state)
+                .param(ARG_CHANGE_ID, change == null ? "<none>" : change.getChangeId())
+                .param(ARG_CHANGE_TYPE, change == null ? "<none>" : change.getChangeType())
+                .param(ARG_DETAIL, "the recovery decision " + decision.getRule() + "/"
+                        + decision.getVerdict() + " (residual state " + residue.getState() + "): "
+                        + decision.getDetail())
+                .param(ARG_REPAIR_OPTIONS, options == null ? "" : options.toParam());
+    }
+
+    private NopException inconsistent(MigrationLedgerResidue residue,
+                                      MigrationRecoveryDecision decision, RepairOptions options) {
+        NopDbMigrationChange change = firstRelevantChange(residue);
+        NopException error = new NopException(ERR_DB_MIGRATION_LEDGER_INCONSISTENT)
+                .param(ARG_VERSION, residue.getVersion())
+                .param(ARG_ATTEMPT, residue.getAttempt())
+                .param(ARG_CHANGE_ID, change == null ? null : change.getChangeId())
+                .param(ARG_STATE, residue.getState())
+                .param(ARG_TABLE_NAME, MigrationLedgerModel.HISTORY_TABLE_NAME)
+                .param(ARG_DETAIL, "the recovery decision " + decision.getRule() + "/"
+                        + decision.getVerdict() + ": " + decision.getDetail());
+        if (options != null) {
+            error.param(ARG_REPAIR_OPTIONS, options.toParam());
+        }
+        return error;
+    }
+
+    /**
+     * The failure of a resume unit: the history row is already {@code DIRTY}, so the error is the
+     * typed blocking error with repair options (never a plain retryable exception).
+     */
+    private NopException resumeUnitFailed(MigrationLedgerResidue residue, PreparedChange failedChange,
+                                          Throwable failure, MigrationRecoveryGate recoveryGate) {
+        RepairOptions options = recoveryGate.ledgerOptions(residue);
+        options.put(new RepairOption(RESUME, UNAVAILABLE, LEDGER,
+                "the resume unit failed at "
+                        + (failedChange == null ? "the unit start" : "change " + failedChange.getChangeId())
+                        + "; retry and compensation belong to the repair entry point"));
+        return new NopException(ERR_DB_MIGRATION_MIGRATION_DIRTY, failure)
+                .param(ARG_VERSION, residue.getVersion())
+                .param(ARG_ATTEMPT, residue.getAttempt())
+                .param(ARG_STATE, LedgerStates.DIRTY)
+                .param(ARG_CHANGE_ID, failedChange == null ? "<none>" : failedChange.getChangeId())
+                .param(ARG_CHANGE_TYPE, failedChange == null ? "<none>" : failedChange.getChange().getType())
+                .param(ARG_DETAIL, "the resume unit failed and the history row was marked DIRTY: "
+                        + errorMessage(failure))
+                .param(ARG_REPAIR_OPTIONS, options.toParam());
+    }
+
+    private static NopDbMigrationChange firstRelevantChange(MigrationLedgerResidue residue) {
+        if (!residue.getRunningChanges().isEmpty()) {
+            return residue.getRunningChanges().get(0);
+        }
+        NopDbMigrationChange nonSuccess = residue.getFirstNonSuccessChange();
+        if (nonSuccess != null) {
+            return nonSuccess;
+        }
+        return residue.getAttemptChanges().isEmpty() ? null : residue.getAttemptChanges().get(0);
+    }
+
+    private static long elapsed(long start) {
+        return CoreMetrics.currentTimeMillis() - start;
+    }
+
+    /**
+     * The guard re-evaluation after a failed change: {@code SATISFIED} only when the guard is
+     * decisive. A guard error during failure classification never masks the original failure.
+     */
+    private boolean guardProvesSatisfied(DbChangeModel change, MigrationContext context,
+                                         String version, int changeOrder) {
+        try {
+            GuardOutcome outcome = evaluateGuard(change, context, version, changeOrder);
+            return outcome != null && outcome.getResult() == GuardResult.SATISFIED;
+        } catch (RuntimeException guardFailure) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether the failure is a typed "object already exists" error. The classification uses
+     * error codes and the SQLState carried by the translated JDBC error; it never matches the
+     * error text (F9). An unclassified error is an ordinary failure.
+     */
+    private static boolean isDuplicateObjectError(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof NopException) {
+                NopException nop = (NopException) current;
+                String errorCode = nop.getErrorCode();
+                if (DaoErrors.ERR_SQL_DUPLICATE_KEY.getErrorCode().equals(errorCode)
+                        || ERR_DB_MIGRATION_TABLE_EXISTS.getErrorCode().equals(errorCode)
+                        || ERR_DB_MIGRATION_COLUMN_EXISTS.getErrorCode().equals(errorCode)) {
+                    return true;
+                }
+                Object sqlState = nop.getParam(DaoErrors.ARG_SQL_STATE);
+                if (sqlState != null && isDuplicateObjectSqlState(String.valueOf(sqlState))) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    /**
+     * SQLState mapping of "the object already exists" (a state mapping, not a message match):
+     * H2 {@code 42S01}/{@code 42S11}/{@code 42S21} (and the vendor-style
+     * {@code 42101}/{@code 42111}/{@code 42121}), DB2/Oracle {@code 42710}/{@code 42701},
+     * PostgreSQL {@code 42P07}/{@code 42P06}, unique violation {@code 23505}.
+     */
+    private static boolean isDuplicateObjectSqlState(String sqlState) {
+        switch (sqlState) {
+            case "42S01":
+            case "42S11":
+            case "42S21":
+            case "42101":
+            case "42111":
+            case "42121":
+            case "42710":
+            case "42701":
+            case "42P07":
+            case "42P06":
+            case "23505":
+                return true;
+            default:
+                return false;
+        }
     }
 
     /**
@@ -1378,6 +1906,15 @@ public class MigrationEngine {
             historyManager.setLeaseRegistry(registry);
         }
         return historyManager;
+    }
+
+    /**
+     * Test seam and wiring point of the recovery gate: the only reader of residual ledger
+     * state before the migration loop. It never writes to the ledger and never executes a
+     * migration; a residual row blocks the whole command.
+     */
+    protected MigrationRecoveryGate newRecoveryGate(MigrationLedgerStore store) {
+        return new MigrationRecoveryGate(store, handlerRegistry);
     }
 
     private NopDbMigrationHistory newPendingRow(MigrationLedgerStore store, DbMigrationModel migration,

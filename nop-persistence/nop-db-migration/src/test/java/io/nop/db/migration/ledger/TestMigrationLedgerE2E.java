@@ -40,6 +40,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CONCURRENT_MODIFICATION;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -199,7 +200,20 @@ class TestMigrationLedgerE2E extends AbstractMigrationTestCase {
         DbMigrationModel pending = newMigration("2.0.0", "after " + fixture,
                 List.of(sqlChange("create-pending", "CREATE TABLE " + pendingTable + " (id INT)")),
                 null);
-        MigrationResult result = new MigrationEngine().migrate(newContext(List.of(pending)));
+        MigrationEngine upgradeMigrateEngine = new MigrationEngine();
+        long dirtyRows = store.loadAllHistory().stream()
+                .filter(row -> LedgerStates.DIRTY.equals(row.getState())).count();
+        if (dirtyRows > 0) {
+            NopException dirty = assertThrows(NopException.class,
+                    () -> upgradeMigrateEngine.migrate(newContext(List.of(pending))));
+            assertEquals(ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(), dirty.getErrorCode(),
+                    "an imported unknown-result row blocks every migration until an explicit repair");
+            assertFalse(tableExists(pendingTable), "the blocked command executes no pending migration");
+            // the explicit repair is a later work item; simulate its ledger effect
+            executeSql("UPDATE nop_db_migration_history SET state = 'SUCCEEDED' WHERE state = 'DIRTY'");
+        }
+
+        MigrationResult result = upgradeMigrateEngine.migrate(newContext(List.of(pending)));
 
         assertTrue(result.isSuccess());
         assertTrue(tableExists(pendingTable));
@@ -261,11 +275,17 @@ class TestMigrationLedgerE2E extends AbstractMigrationTestCase {
             ExecutionException conflict = assertThrows(ExecutionException.class,
                     () -> loser.get(30, TimeUnit.SECONDS));
             assertTrue(conflict.getCause() instanceof NopException, "the loser exits typed");
-            assertEquals(ERR_DB_MIGRATION_CONCURRENT_MODIFICATION.getErrorCode(),
+            assertEquals(ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(),
                     ((NopException) conflict.getCause()).getErrorCode());
 
             releaseProbe.countDown();
-            assertTrue(winner.get(30, TimeUnit.SECONDS).isSuccess());
+            // Phase 3 recovery fenced the still-RUNNING attempt: the unprovable residue was
+            // marked DIRTY, so the in-flight process can no longer commit its history row.
+            ExecutionException fenced = assertThrows(ExecutionException.class,
+                    () -> winner.get(30, TimeUnit.SECONDS));
+            assertEquals(ERR_DB_MIGRATION_CONCURRENT_MODIFICATION.getErrorCode(),
+                    ((NopException) fenced.getCause()).getErrorCode(),
+                    "the recovery write makes the stale history write fail typed");
         } finally {
             releaseProbe.countDown();
             pool.shutdown();
@@ -273,11 +293,13 @@ class TestMigrationLedgerE2E extends AbstractMigrationTestCase {
 
         assertEquals(1, executions.get(), "fencing must allow exactly one execution");
         NopDbMigrationHistory history = store.loadHistory("3.0.0");
-        assertEquals(LedgerStates.SUCCEEDED, history.getState());
+        assertEquals(LedgerStates.DIRTY, history.getState(),
+                "the loser could not prove the RUNNING change safe, so it marked DIRTY");
         assertEquals(Integer.valueOf(1), history.getAttempt());
         List<NopDbMigrationChange> changeRows = store.loadChanges("3.0.0", 1);
         assertEquals(1, changeRows.size());
-        assertEquals(LedgerStates.SUCCEEDED, changeRows.get(0).getState());
+        assertEquals(LedgerStates.SUCCEEDED, changeRows.get(0).getState(),
+                "the change itself completed before the fenced history write");
     }
 
     // ------------------------------------------------------------------

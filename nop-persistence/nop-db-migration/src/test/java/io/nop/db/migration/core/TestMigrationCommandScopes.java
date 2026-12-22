@@ -182,8 +182,8 @@ class TestMigrationCommandScopes extends AbstractMigrationTestCase {
         // the apply unit fails, then the FAILED record unit opens its own transaction
         assertBefore(events, "txn-fail#1:REQUIRES_NEW", "txn-begin#2:REQUIRES_NEW");
         assertBefore(events, "txn-end#2:REQUIRES_NEW", "lock-release:" + QS);
-        assertEquals("scope-end#5", events.get(events.size() - 1),
-                "lock release happens in the last suspended scope");
+        assertEquals("scope-end#6", events.get(events.size() - 1),
+                "lock release happens in the last suspended scope (the residual scan is an extra pre-unit scope)");
     }
 
     // ------------------------------------------------------------------

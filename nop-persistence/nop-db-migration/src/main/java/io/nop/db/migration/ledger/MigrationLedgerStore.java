@@ -68,6 +68,10 @@ public class MigrationLedgerStore {
         return jdbcTemplate;
     }
 
+    public String getQuerySpace() {
+        return querySpace;
+    }
+
     public IDialect getDialect() {
         return jdbcTemplate.getDialectForQuerySpace(querySpace);
     }
@@ -123,6 +127,40 @@ public class MigrationLedgerStore {
             throw historyQueryFailed(e);
         }
         return result[0];
+    }
+
+    /**
+     * Read-only load of every history row, ordered by the version key. A missing ledger table
+     * yields an empty list; this method never creates a table and never writes to the ledger.
+     * It is the read surface of the residual scan (the state tokens are validated by the
+     * caller, not silently filtered here).
+     */
+    public List<NopDbMigrationHistory> loadAllHistory() {
+        if (!jdbcTemplate.existsTable(querySpace, MigrationLedgerModel.HISTORY_TABLE_NAME)) {
+            return new ArrayList<>();
+        }
+        List<IColumnModel> columns = historyColumns();
+        String sql = "SELECT " + selectList(columns) + " FROM " + historyTable()
+                + " ORDER BY " + historyColumn("version");
+
+        List<NopDbMigrationHistory> result = new ArrayList<>();
+        try {
+            jdbcTemplate.executeQuery(
+                    SQL.begin().querySpace(querySpace).name("load-all-migration-history").sql(sql).end(),
+                    dataSet -> {
+                        for (IDataRow row : dataSet) {
+                            NopDbMigrationHistory entity = ledgerModel.newHistoryEntity();
+                            readInto(row, entity, columns);
+                            result.add(entity);
+                        }
+                        return null;
+                    });
+        } catch (NopException e) {
+            throw e;
+        } catch (Exception e) {
+            throw historyQueryFailed(e);
+        }
+        return result;
     }
 
     /**
@@ -247,6 +285,53 @@ public class MigrationLedgerStore {
                                String errorCode, String errorMessage) {
         LedgerStateMachine.requireHistoryTransition(version, LedgerStates.ROLLING_BACK, terminalState, false);
         finishRun(version, attempt, LedgerStates.ROLLING_BACK, terminalState, executionTime, errorCode, errorMessage);
+    }
+
+    /**
+     * Records the terminal state of a malformed residual run whose attempt is missing or
+     * non-positive (R1 of the recovery decision table). The expected state and the observed
+     * attempt value (or its absence) are the fencing predicate: zero rows is a typed conflict,
+     * never a retry.
+     *
+     * <p>The row is not repaired here: the attempt value is left as observed, only the state
+     * and the error summary are written.</p>
+     */
+    public void finishMalformedRun(String version, Integer observedAttempt, String expectedState,
+                                   String terminalState, long executionTime,
+                                   String errorCode, String errorMessage) {
+        LedgerStateMachine.requireHistoryTransition(version, expectedState, terminalState, false);
+        StringBuilder sql = new StringBuilder("UPDATE ").append(historyTable()).append(" SET ")
+                .append(historyColumn("state")).append(" = ?, ")
+                .append(historyColumn("executionTime")).append(" = ?, ")
+                .append(historyColumn("errorCode")).append(" = ?, ")
+                .append(historyColumn("errorMessage")).append(" = ?, ")
+                .append(historyColumn("updateTime")).append(" = ?")
+                .append(" WHERE ").append(historyColumn("version")).append(" = ?")
+                .append(" AND ").append(historyColumn("state")).append(" = ?");
+
+        List<Object> params = new ArrayList<>();
+        params.add(terminalState);
+        params.add(executionTime);
+        params.add(errorCode);
+        params.add(errorMessage);
+        params.add(now());
+        params.add(version);
+        params.add(expectedState);
+        if (observedAttempt == null) {
+            sql.append(" AND ").append(historyColumn("attempt")).append(" IS NULL");
+        } else {
+            sql.append(" AND ").append(historyColumn("attempt")).append(" = ?");
+            params.add(observedAttempt);
+        }
+
+        long updated = jdbcTemplate.executeUpdate(SQL.begin().querySpace(querySpace)
+                .name("finish-malformed-migration-attempt").sql(sql.toString(), params.toArray()).end());
+        if (updated != 1) {
+            NopDbMigrationHistory actual = loadHistory(version);
+            throw concurrentModification(version, expectedState, observedAttempt,
+                    actual == null ? null : actual.getState(),
+                    actual == null ? null : actual.getAttempt());
+        }
     }
 
     private void finishRun(String version, int attempt, String expectedState, String terminalState,
@@ -466,6 +551,41 @@ public class MigrationLedgerStore {
             jdbcTemplate.executeQuery(
                     SQL.begin().querySpace(querySpace).name("load-migration-changes")
                             .sql(sql, version, attempt).end(),
+                    dataSet -> {
+                        for (IDataRow row : dataSet) {
+                            NopDbMigrationChange entity = ledgerModel.newChangeEntity();
+                            readInto(row, entity, columns);
+                            result.add(entity);
+                        }
+                        return null;
+                    });
+        } catch (NopException e) {
+            throw e;
+        } catch (Exception e) {
+            throw historyQueryFailed(e);
+        }
+        return result;
+    }
+
+    /**
+     * Read-only load of every change row, ordered by version, attempt and changeset position.
+     * A missing ledger table yields an empty list. The residual scan uses it to validate the
+     * state tokens of all rows and to attach the rows of one attempt (and the RUNNING rows of
+     * other attempts) to their history residue.
+     */
+    public List<NopDbMigrationChange> loadAllChanges() {
+        if (!jdbcTemplate.existsTable(querySpace, MigrationLedgerModel.CHANGE_TABLE_NAME)) {
+            return new ArrayList<>();
+        }
+        List<IColumnModel> columns = changeColumns();
+        String sql = "SELECT " + selectList(columns) + " FROM " + changeTable()
+                + " ORDER BY " + changeColumn("version") + ", " + changeColumn("attempt")
+                + ", " + changeColumn("changeOrder");
+
+        List<NopDbMigrationChange> result = new ArrayList<>();
+        try {
+            jdbcTemplate.executeQuery(
+                    SQL.begin().querySpace(querySpace).name("load-all-migration-changes").sql(sql).end(),
                     dataSet -> {
                         for (IDataRow row : dataSet) {
                             NopDbMigrationChange entity = ledgerModel.newChangeEntity();

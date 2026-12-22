@@ -258,7 +258,7 @@ history 的 `FAILED` / `DIRTY` 复位只允许由显式的 `repair` 子动作执
 | **事务内失败** | 迁移单元在支持 DDL 事务的方言上运行 | 事务回滚；账本随事务回滚；另起单元记录 `FAILED` 与错误摘要；无需补偿。可重复迁移恢复此前的 `SUCCEEDED` |
 | **提交结果未知** | 单元提交报失败 | 新连接重读 history：`SUCCEEDED` 报已提交、`PENDING` 按干净失败记录、`RUNNING` 交恢复流程；不写 `SUCCEEDED`、不强写 `DIRTY` |
 | **部分完成** | 非事务 DDL，失败变更之前已有成功变更 | 成功前缀全部可补偿且非破坏性 → 逆序补偿并记 `COMPENSATED`；否则 `DIRTY` + 可选动作清单 |
-| **崩溃残留** | 启动时发现 `RUNNING` 行且无活进程持锁 | 标 `DIRTY`；不自动重放；由 `repair` 显式选择 `--resume` / `--compensate` / `--mark-applied` |
+| **崩溃残留** | 启动时发现 `RUNNING` 行且无活进程持锁 | 恢复期残留处置以 `04` §五 为准 |
 
 硬规则：
 

@@ -67,6 +67,7 @@ public interface DbMigrationErrors {
     String ARG_HANDLER_TYPE = "handlerType";
     String ARG_STATEMENT_KIND = "statementKind";
     String ARG_PURPOSE = "purpose";
+    String ARG_REPAIR_OPTIONS = "repairOptions";
 
     ErrorCode ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE = ErrorCode.define(
         "nop.err.db-migration.unknown-change-type",
@@ -597,4 +598,30 @@ public interface DbMigrationErrors {
             + "replayable (replayClass={replayClass}, ddlTransactionSupported={detail}); "
             + "it must not be re-executed automatically",
         ARG_VERSION, ARG_CHANGE_ID, ARG_CHANGE_TYPE, ARG_REPLAY_CLASS, ARG_DETAIL);
+
+    /**
+     * The recovery gate found a residual ledger state (RUNNING / ROLLING_BACK / DIRTY) or the
+     * ledger is otherwise blocked: no migration executes until an explicit repair
+     * ({@code repair} is owned by a later work item). The parameters carry the residual row
+     * identity and the generated repair options; the error is not a generic concurrent
+     * modification and is never overridden by {@code failOnError} / {@code failFast}.
+     */
+    ErrorCode ERR_DB_MIGRATION_MIGRATION_DIRTY = ErrorCode.define(
+        "nop.err.db-migration.migration-dirty",
+        "Migration {version} is in blocking ledger state [{state}] (attempt {attempt}, change "
+            + "{changeId} of type [{changeType}]): {detail}. Repair options: {repairOptions}",
+        ARG_VERSION, ARG_STATE, ARG_ATTEMPT, ARG_CHANGE_ID, ARG_CHANGE_TYPE, ARG_DETAIL,
+        ARG_REPAIR_OPTIONS);
+
+    /**
+     * A ledger row read during the residual scan is inconsistent: an unknown state token, a
+     * run kind that contradicts the row state, more than one RUNNING change row in one
+     * attempt, or a RUNNING change row mixed into another attempt. It is reported as its own
+     * error and never interpreted as "no residue".
+     */
+    ErrorCode ERR_DB_MIGRATION_LEDGER_INCONSISTENT = ErrorCode.define(
+        "nop.err.db-migration.ledger-inconsistent",
+        "The migration ledger is inconsistent: {detail} (table {tableName}, migration {version}, "
+            + "attempt {attempt}, change {changeId}, state [{state}])",
+        ARG_DETAIL, ARG_TABLE_NAME, ARG_VERSION, ARG_ATTEMPT, ARG_CHANGE_ID, ARG_STATE);
 }

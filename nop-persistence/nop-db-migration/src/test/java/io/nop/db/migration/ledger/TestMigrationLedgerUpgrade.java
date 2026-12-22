@@ -57,6 +57,7 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_BACK
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_SCHEMA_MISMATCH;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_UPGRADE_IMPORT_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_UPGRADE_INCOMPLETE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_UPGRADE_STATE_INVALID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOCK_LOST;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_IMPOSSIBLE;
@@ -348,7 +349,7 @@ class TestMigrationLedgerUpgrade extends AbstractMigrationTestCase {
         assertEquals(ERR_DB_MIGRATION_LEDGER_UPGRADE_INCOMPLETE.getErrorCode(), blocked.getErrorCode());
 
         runUpgrade();
-        assertDoesNotThrow(() -> new MigrationEngine().migrate(newContext(Collections.emptyList())));
+        assertUpgradeGateLiftedButImportedRowIsDirty();
     }
 
     // ------------------------------------------------------------------
@@ -400,7 +401,20 @@ class TestMigrationLedgerUpgrade extends AbstractMigrationTestCase {
         assertFalse(tableExists(BACKUP));
         assertNull(markerStore.load());
 
-        assertDoesNotThrow(() -> new MigrationEngine().migrate(newContext(Collections.emptyList())));
+        assertUpgradeGateLiftedButImportedRowIsDirty();
+    }
+
+    /**
+     * After a shape-A upgrade the v1 row whose {@code success} was NULL is imported as
+     * {@code DIRTY}. The global gate therefore blocks migrate with a typed DIRTY error: the
+     * upgrade gate is lifted (the error is no longer {@code LEDGER_UPGRADE_INCOMPLETE}), but the
+     * unknown result still needs an explicit repair.
+     */
+    private void assertUpgradeGateLiftedButImportedRowIsDirty() {
+        NopException dirty = assertThrows(NopException.class,
+                () -> new MigrationEngine().migrate(newContext(Collections.emptyList())));
+        assertEquals(ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(), dirty.getErrorCode(),
+                "the upgrade gate is lifted; the imported unknown-result row blocks as DIRTY");
     }
 
     @Test
@@ -495,7 +509,16 @@ class TestMigrationLedgerUpgrade extends AbstractMigrationTestCase {
         DbMigrationModel pending = migrationWithChanges("2.0.0",
                 List.of(sqlChange("create-pending", "CREATE TABLE pending_e2e_t (id INT)")));
 
-        MigrationResult result = new MigrationEngine().migrate(newContext(List.of(pending)));
+        MigrationEngine engine = new MigrationEngine();
+        NopException dirty = assertThrows(NopException.class,
+                () -> engine.migrate(newContext(List.of(pending))));
+        assertEquals(ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(), dirty.getErrorCode(),
+                "the imported unknown-result row blocks every migration until an explicit repair");
+        assertFalse(tableExists("pending_e2e_t"));
+
+        // the explicit repair is a later work item; simulate its ledger effect
+        executeSql("UPDATE nop_db_migration_history SET state = 'SUCCEEDED' WHERE state = 'DIRTY'");
+        MigrationResult result = engine.migrate(newContext(List.of(pending)));
 
         assertTrue(result.isSuccess());
         assertTrue(tableExists("pending_e2e_t"));

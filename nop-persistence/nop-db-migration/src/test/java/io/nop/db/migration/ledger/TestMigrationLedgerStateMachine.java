@@ -49,6 +49,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CONCURRENT_MODIFICATION;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_INCONSISTENT;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_STATE_TRANSITION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_WITHOUT_APPLIED_ATTEMPT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_UNKNOWN_LEDGER_STATE;
@@ -152,13 +154,19 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
 
     @Test
     void testUnsupportedChangeEdgesAreTypedNotSilent() {
-        // F12: enabling the guard edge must not open the "start over" edge
+        // F12: enabling the guard edge must not open the "start over" edge.
+        // The recovery decision table deliberately keeps RUNNING -> PENDING
+        // reserved: it is not enabled by recovery (no "start over" in WI7); the
+        // repair command owned by WI8/WI13 is the only future entry.
         assertChange(UNSUPPORTED, LedgerStates.RUNNING, LedgerStates.PENDING);
 
         NopException e = assertThrows(NopException.class,
                 () -> LedgerStateMachine.requireChangeTransition(VERSION, LedgerStates.RUNNING,
                         LedgerStates.PENDING));
         assertEquals(ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION.getErrorCode(), e.getErrorCode());
+        assertTrue(String.valueOf(e.getParam(DbMigrationErrors.ARG_DETAIL)).contains("reserved"),
+                "the edge is explicitly reserved for repair/recovery, not silently skipped: "
+                        + e.getParam(DbMigrationErrors.ARG_DETAIL));
     }
 
     @Test
@@ -499,8 +507,9 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
 
         NopException e = assertThrows(NopException.class,
                 () -> newEngine().migrate(newContext(Collections.singletonList(migration))));
-        assertEquals(ERR_DB_MIGRATION_UNKNOWN_LEDGER_STATE.getErrorCode(), e.getErrorCode(),
-                "an unknown state token is never treated as 'not applied'");
+        assertEquals(ERR_DB_MIGRATION_LEDGER_INCONSISTENT.getErrorCode(), e.getErrorCode(),
+                "an unknown state token is never treated as 'not applied'; the residual scan "
+                        + "reports it as a ledger inconsistency (R0)");
     }
 
     // ------------------------------------------------------------------
@@ -636,18 +645,26 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
             ExecutionException conflict = assertThrows(ExecutionException.class,
                     () -> second.get(30, TimeUnit.SECONDS));
             assertTrue(conflict.getCause() instanceof NopException, "the loser exits typed");
-            assertEquals(ERR_DB_MIGRATION_CONCURRENT_MODIFICATION.getErrorCode(),
-                    ((NopException) conflict.getCause()).getErrorCode());
+            assertEquals(ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(),
+                    ((NopException) conflict.getCause()).getErrorCode(),
+                    "the loser sees the residual RUNNING row as a blocking dirty state");
 
             releaseProbe.countDown();
-            assertNotNull(first.get(30, TimeUnit.SECONDS));
+            // Phase 3 recovery fenced the still-RUNNING attempt: the unprovable residue was
+            // marked DIRTY, so the in-flight process can no longer commit its history row.
+            ExecutionException fenced = assertThrows(ExecutionException.class,
+                    () -> first.get(30, TimeUnit.SECONDS));
+            assertEquals(ERR_DB_MIGRATION_CONCURRENT_MODIFICATION.getErrorCode(),
+                    ((NopException) fenced.getCause()).getErrorCode(),
+                    "the recovery write makes the stale history write fail typed");
         } finally {
             releaseProbe.countDown();
             pool.shutdown();
         }
 
         assertEquals(1, executions.get(), "the migration must not execute twice");
-        assertEquals(LedgerStates.SUCCEEDED, store.loadHistory(VERSION).getState());
+        assertEquals(LedgerStates.DIRTY, store.loadHistory(VERSION).getState(),
+                "the loser could not prove the RUNNING change safe, so it marked DIRTY");
     }
 
     // ------------------------------------------------------------------

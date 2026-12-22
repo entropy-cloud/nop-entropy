@@ -164,8 +164,10 @@ class TestMigrationNonTransactionalUnit extends AbstractMigrationTestCase {
         assertEquals(LedgerStates.SKIPPED, changes.get(2).getState());
 
         NopException replay = assertThrows(NopException.class, () -> engine.migrate(context));
-        assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION.getErrorCode(),
+        assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(),
                 replay.getErrorCode(), "a DIRTY migration is never replayed blindly");
+        assertEquals(LedgerStates.DIRTY, replay.getParam(DbMigrationErrors.ARG_STATE),
+                "the blocking error carries the residual state");
         assertEquals(1, history("1.0.0").getAttempt(), "the next command allocates no new attempt");
         assertEquals(3, changes("1.0.0", 1).size(), "the next command executes and records nothing");
         assertTrue(tableExists("first_tbl"));
@@ -282,8 +284,13 @@ class TestMigrationNonTransactionalUnit extends AbstractMigrationTestCase {
                 "the next change is not executed after a ledger write failure");
 
         NopException next = assertThrows(NopException.class, () -> failingEngine.migrate(context));
-        assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_CONCURRENT_MODIFICATION.getErrorCode(),
+        assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(),
                 next.getErrorCode(), "a RUNNING residue is never continued implicitly");
+        // Phase 3 recovery classifies the residue: a sql change has no guard, so it is marked
+        // DIRTY immediately instead of being replayed or left RUNNING forever.
+        assertEquals(LedgerStates.DIRTY, next.getParam(DbMigrationErrors.ARG_STATE),
+                "the blocking error carries the state written by recovery");
+        assertEquals(LedgerStates.DIRTY, history("1.0.0").getState());
         assertFalse(tableExists("after_result_tbl"));
     }
 
