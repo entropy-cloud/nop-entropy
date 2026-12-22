@@ -207,7 +207,9 @@ public final class CodeSemanticsEngine {
                     if (!matchesToken(rule.subclassPattern(), subName, subclassToken)
                             || !matchesToken(rule.baseNamePattern(), baseName, baseToken))
                         continue; // 命名约定不成立：普通继承不折叠
-                    CodeSymbol baseClass = findBaseClass(table, baseName);
+                    // N10.3：基类解析沿 resolveClassSymbol（包上下文/QN/简名回退），
+                    // 支持 superClassName 为 FQN 或简名两种提取形态
+                    CodeSymbol baseClass = resolveClassSymbol(analysis, baseName, symbol);
                     if (baseClass == null)
                         continue;
                     if (rule.guard().baseInGenDir()

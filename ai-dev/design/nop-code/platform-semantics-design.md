@@ -147,6 +147,17 @@ flowchart LR
 
 DSL 描述的是**生成结果与逻辑模型的关系**，不关心生成器实现（codegen 模板、Lombok、注解处理器、独立 CLI 均可）——这是它覆盖其他框架的原因，也是边界：它不理解生成过程，只理解生成产物的语义投影。
 
+**矩阵裁定（N10.3，plan 39，六框架三件套实测 `CrossFrameworkMatrixTest` + csharp 模块测试）**：
+
+| 框架 | 裁定 | 依据 |
+|------|------|------|
+| Lombok | 可表达（落盘 accessor 归一）；未落盘 @Data 变体 = **能力边界（not-modeled）**，AST 增广属新规则种类预案，非 unresolved 噪声 | 字面 AST 无 accessor 可归一 |
+| MyBatis Generator | 可表达：`{base}Base` 后缀折叠（guard 双 false 命名佐证）+ XML `property` 上下文 = **unresolved-only**（无 XML 属性产边形状）；Java mapper call 上下文真产边 | 引擎文本匹配形状 |
+| JPA/Hibernate | 注解属性值（mappedBy/@Access）= **需新规则种类**（`annotation` context 形态，§4.1 预案），现形状如实登记 unresolved | PropPathContext 无注解形态 |
+| MapStruct | 同 JPA（@Mapping source/target 注解属性值）；冲突消解 = 特异性→装载序（无置信度步） | 同上 |
+| protobuf/gRPC | builder accessor 归一可表达（跨形状复用）；`XxxGrpc` 外壳折叠 = **能力边界**（外壳不 extends 内部类型，classFold 形状不适用） | classFold 依赖 superClassName |
+| C# partial | 同名合并 = **能力边界**（analyzer 无 partial 处理、无 superClassName；两段符号共存不静默丢弃）；propertyMapping 归一经 csharp 语言复用生效 | csharp adapter 实测 |
+
 表达不了的情形及落点：
 
 - 语义不属于四类形状（注解处理器改变类型推导、字节码增强等）→ **新增规则种类**，这是模型层通用扩展（xdef + 规则引擎），不为单个框架写适配代码。
