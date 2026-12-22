@@ -809,7 +809,7 @@ public class _NopAiTestCase extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiTestResult.PROP_NAME_testCase, null,io.nop.ai.dao.entity.NopAiTestResult.class);
 
     /**
-     * 执行结果。 refPropName: testCase, keyProp: {rel.keyProp}
+     * 执行结果。 refPropName: testCase, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiTestResult> getTestResults(){
        return _testResults;

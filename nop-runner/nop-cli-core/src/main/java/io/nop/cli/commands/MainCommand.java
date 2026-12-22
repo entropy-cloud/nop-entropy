@@ -17,6 +17,7 @@ import picocli.CommandLine;
          subcommands = {
                 CliGenCommand.class,
                 CliReverseDbCommand.class,
+                CliGenMigrationCommand.class,
                 CliWatchCommand.class,
                 CliWatchZipCommand.class,
                 CliRunCommand.class,

@@ -74,11 +74,30 @@ fi
 PORT="${NOP_IB_PORT:-8188}"
 PIDFILE="$DIST/nop-ib.pid"
 LOG="$DIST/nop-ib.log"
+HEALTH="http://127.0.0.1:$PORT/v1/health"
 
-if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-    echo "nop-ib already running (pid $(cat "$PIDFILE"))"
-    curl -sf "http://127.0.0.1:$PORT/v1/health" && echo
+# Idempotent by OBSERVED health, not by pidfile: a stale/missing pidfile with a
+# healthy instance on the port used to spawn a second JVM and die on bind.
+if curl -sf "$HEALTH" > /dev/null 2>&1; then
+    if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+        echo "nop-ib already running (pid $(cat "$PIDFILE"), port $PORT)"
+    else
+        echo "nop-ib already healthy on port $PORT (pidfile missing/stale; left running)"
+    fi
+    curl -s "$HEALTH"; echo
     exit 0
+fi
+
+# Rotate only when a NEW process is really going to start: rotating on an
+# adoption call would move the log of the healthy running instance.
+if [ -f "$LOG" ] && [ "$(wc -c < "$LOG" | tr -d ' ')" -gt 104857600 ]; then
+    rm -f "$LOG.3"
+    [ -f "$LOG.2" ] && mv "$LOG.2" "$LOG.3"
+    [ -f "$LOG.1" ] && mv "$LOG.1" "$LOG.2"
+    mv "$LOG" "$LOG.1"
+fi
+if [ -f "$DIST/logback-service.xml" ]; then
+    JAVA_EXTRA+=("-Dlogback.configurationFile=$DIST/logback-service.xml")
 fi
 if (( ${#JAVA_EXTRA[@]} > 0 )); then
     nohup java -Xmx4g "${JAVA_EXTRA[@]}" -cp "$DIST/nop-ib.jar" \
@@ -89,18 +108,41 @@ else
         io.nop.ib.NopIbMain serve --http --port "$PORT" \
         >> "$LOG" 2>&1 &
 fi
-echo $! > "$PIDFILE"
+PID=$!
+echo "$PID" > "$PIDFILE"
 for i in $(seq 1 30); do
-    if curl -sf "http://127.0.0.1:$PORT/v1/health" > /dev/null 2>&1; then
-        echo "nop-ib started (pid $(cat "$PIDFILE"), port $PORT, log $LOG)"
-        curl -s "http://127.0.0.1:$PORT/v1/health"; echo
+    if curl -sf "$HEALTH" > /dev/null 2>&1; then
+        echo "nop-ib started (pid $PID, port $PORT, log $LOG)"
+        curl -s "$HEALTH"; echo
         exit 0
+    fi
+    if ! kill -0 "$PID" 2>/dev/null; then
+        echo "nop-ib exited during startup (pid $PID, port $PORT) — last log lines:" >&2
+        tail -n 20 "$LOG" >&2 2>/dev/null || true
+        rm -f "$PIDFILE"
+        exit 1
     fi
     sleep 0.5
 done
 echo "nop-ib failed to become healthy — see $LOG" >&2
 exit 1
 STARTER
+
+# Service-only logging config (referenced by start.sh): INFO by default keeps
+# the javac DEBUG option dump (385MB of a 397MB historical log) out of the file;
+# NOP_IB_LOG_LEVEL=DEBUG restores it when diagnosing.
+cat > "$DEST/logback-service.xml" <<'LOGBACK'
+<configuration>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger -- %msg%n</pattern>
+    </encoder>
+  </appender>
+  <root level="${NOP_IB_LOG_LEVEL:-INFO}">
+    <appender-ref ref="STDOUT"/>
+  </root>
+</configuration>
+LOGBACK
 
 cat > "$DEST/bin/stop.sh" <<'STOPPER'
 #!/usr/bin/env bash

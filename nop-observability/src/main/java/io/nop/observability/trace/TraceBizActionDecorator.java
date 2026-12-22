@@ -3,9 +3,15 @@
  */
 package io.nop.observability.trace;
 
+import io.nop.api.core.trace.NoopTraceFacade;
 import io.nop.api.core.trace.TraceFacadeProvider;
+import io.nop.api.core.trace.TraceScope;
+import io.nop.api.core.trace.TraceScope;
 import io.nop.core.context.action.IServiceAction;
 import io.nop.core.context.action.IServiceActionDecorator;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -25,6 +31,8 @@ import java.util.concurrent.CompletionStage;
  * （本装饰器在 action 层），一次调用一个 action span，不重复包装。</p>
  */
 public class TraceBizActionDecorator implements IServiceActionDecorator {
+    static final Logger LOG = LoggerFactory.getLogger(TraceBizActionDecorator.class);
+
     private final String bizMethod;
     private final String moduleId;
 
@@ -36,12 +44,23 @@ public class TraceBizActionDecorator implements IServiceActionDecorator {
     @Override
     public IServiceAction decorate(IServiceAction action) {
         return (request, selection, context) -> {
-            Map<String, Object> attributes = new HashMap<>();
-            put(attributes, TraceAttributes.ATTR_BIZ_METHOD, bizMethod);
-            put(attributes, TraceAttributes.ATTR_MODULE_ID, moduleId);
-            put(attributes, TraceAttributes.ATTR_TENANT_ID, TraceAttributes.currentTenantId());
+            // no-op 门面不读 attributes：跳过 Map 分配与 ThreadLocal 读取（biz action 热路径）
+            if (TraceFacadeProvider.instance() == NoopTraceFacade.INSTANCE)
+                return action.invoke(request, selection, context);
 
-            var scope = TraceFacadeProvider.instance().startSpan(bizMethod, attributes);
+            TraceScope scope;
+            try {
+                Map<String, Object> attributes = new HashMap<>();
+                put(attributes, TraceAttributes.ATTR_BIZ_METHOD, bizMethod);
+                put(attributes, TraceAttributes.ATTR_MODULE_ID, moduleId);
+                put(attributes, TraceAttributes.ATTR_TENANT_ID, TraceAttributes.currentTenantId());
+                scope = TraceFacadeProvider.instance().startSpan(bizMethod, attributes);
+            } catch (Throwable e) {
+                // 追踪设施故障不得阻断业务 action（只记日志，不透传）
+                LOG.warn("nop.trace.start-span-fail:bizMethod={},err={}", bizMethod, e.toString(), e);
+                return action.invoke(request, selection, context);
+            }
+
             try {
                 Object ret = action.invoke(request, selection, context);
                 if (ret instanceof CompletionStage<?> stage) {

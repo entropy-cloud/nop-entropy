@@ -27,7 +27,7 @@ export function resolveDriverEntryPath(explicit) {
     return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../flux-test-driver/src/index.ts');
 }
 export function deriveRunMode(args) {
-    if (args.spec)
+    if (args.specs && args.specs.length > 0)
         return 'spec';
     if (args.dir)
         return 'dir';
@@ -47,6 +47,7 @@ function parseNonNegativeOption(raw, integerOnly) {
 }
 export function parseArgs(argv) {
     const args = {
+        specs: [],
         baseUrl: 'http://127.0.0.1:4175',
         timeoutMs: 30_000,
         expectedFailures: [],
@@ -54,8 +55,16 @@ export function parseArgs(argv) {
     };
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
-        if (arg === '--spec')
-            args.spec = argv[++i];
+        if (arg === '--spec') {
+            const value = argv[++i];
+            if (!value || value.startsWith('--')) {
+                console.error('flux-test: --spec requires a spec path argument');
+                args.malformed = true;
+            }
+            else {
+                (args.specs ??= []).push(value);
+            }
+        }
         else if (arg === '--dir')
             args.dir = argv[++i];
         else if (arg === '--base-url')
@@ -421,7 +430,7 @@ export async function runCli(argv) {
             process.on('SIGTERM', shutdown);
         });
     }
-    const specs = collectSpecFiles(args);
+    const specs = collectSpecFiles({ spec: args.specs, dir: args.dir });
     if (specs.length === 0) {
         if (share)
             return finishShare(2, 0, 0);

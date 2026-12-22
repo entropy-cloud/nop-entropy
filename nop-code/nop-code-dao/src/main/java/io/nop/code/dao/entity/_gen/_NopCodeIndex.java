@@ -813,7 +813,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeFile.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeFile.class);
 
     /**
-     * 文件列表。 refPropName: index, keyProp: {rel.keyProp}
+     * 文件列表。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeFile> getFiles(){
        return _files;
@@ -823,7 +823,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeSymbol.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeSymbol.class);
 
     /**
-     * 符号列表。 refPropName: index, keyProp: {rel.keyProp}
+     * 符号列表。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeSymbol> getSymbols(){
        return _symbols;
@@ -833,7 +833,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeDependency.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeDependency.class);
 
     /**
-     * 依赖列表。 refPropName: index, keyProp: {rel.keyProp}
+     * 依赖列表。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeDependency> getDependencies(){
        return _dependencies;
@@ -843,7 +843,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopResourceDependency.PROP_NAME_index, null,io.nop.code.dao.entity.NopResourceDependency.class);
 
     /**
-     * 资源依赖列表。 refPropName: index, keyProp: {rel.keyProp}
+     * 资源依赖列表。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopResourceDependency> getResourceDependencies(){
        return _resourceDependencies;
@@ -853,7 +853,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeFlow.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeFlow.class);
 
     /**
-     * 执行流。 refPropName: index, keyProp: {rel.keyProp}
+     * 执行流。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeFlow> getFlows(){
        return _flows;
@@ -863,7 +863,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeUsage.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeUsage.class);
 
     /**
-     * 引用。 refPropName: index, keyProp: {rel.keyProp}
+     * 引用。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeUsage> getUsages(){
        return _usages;
@@ -873,7 +873,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeCall.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeCall.class);
 
     /**
-     * 调用。 refPropName: index, keyProp: {rel.keyProp}
+     * 调用。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeCall> getCalls(){
        return _calls;
@@ -883,7 +883,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeInheritance.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeInheritance.class);
 
     /**
-     * 继承。 refPropName: index, keyProp: {rel.keyProp}
+     * 继承。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeInheritance> getInheritances(){
        return _inheritances;
@@ -893,7 +893,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeAnnotationUsage.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeAnnotationUsage.class);
 
     /**
-     * 注解使用。 refPropName: index, keyProp: {rel.keyProp}
+     * 注解使用。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeAnnotationUsage> getAnnotationUsages(){
        return _annotationUsages;
@@ -903,7 +903,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeSemanticEdge.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeSemanticEdge.class);
 
     /**
-     * 语义边。 refPropName: index, keyProp: {rel.keyProp}
+     * 语义边。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeSemanticEdge> getSemanticEdges(){
        return _semanticEdges;
@@ -913,7 +913,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeUnresolvedRef.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeUnresolvedRef.class);
 
     /**
-     * 未解析引用。 refPropName: index, keyProp: {rel.keyProp}
+     * 未解析引用。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeUnresolvedRef> getUnresolvedRefs(){
        return _unresolvedRefs;
@@ -923,7 +923,7 @@ public class _NopCodeIndex extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeDataFlow.PROP_NAME_index, null,io.nop.code.dao.entity.NopCodeDataFlow.class);
 
     /**
-     * 数据流。 refPropName: index, keyProp: {rel.keyProp}
+     * 数据流。 refPropName: index, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeDataFlow> getDataFlows(){
        return _dataFlows;

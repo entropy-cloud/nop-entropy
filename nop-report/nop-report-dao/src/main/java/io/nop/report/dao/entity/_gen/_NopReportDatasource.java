@@ -682,7 +682,7 @@ public class _NopReportDatasource extends DynamicOrmEntity{
         io.nop.report.dao.entity.NopReportDatasourceAuth.PROP_NAME_reportDatasource, null,io.nop.report.dao.entity.NopReportDatasourceAuth.class);
 
     /**
-     * 数据源权限。 refPropName: reportDatasource, keyProp: {rel.keyProp}
+     * 数据源权限。 refPropName: reportDatasource, keyProp: 
      */
     public final IOrmEntitySet<io.nop.report.dao.entity.NopReportDatasourceAuth> getDatasourceAuths(){
        return _datasourceAuths;

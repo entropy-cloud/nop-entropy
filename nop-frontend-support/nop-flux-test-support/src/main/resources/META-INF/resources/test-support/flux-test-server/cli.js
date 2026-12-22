@@ -7401,6 +7401,12 @@ function createBundleCache() {
     },
     stats() {
       return { ...statsCounter };
+    },
+    clear() {
+      specCache.clear();
+      standaloneCache.clear();
+      statsCounter.hits = 0;
+      statsCounter.misses = 0;
     }
   };
 }
@@ -8221,8 +8227,12 @@ var init_runner = __esm({
 import { readdirSync as readdirSync3, statSync as statSync3 } from "node:fs";
 import path14 from "node:path";
 function collectSpecFiles(args) {
-  if (args.spec)
-    return [path14.resolve(args.spec)];
+  const specArg = args.spec;
+  if (specArg) {
+    const list = Array.isArray(specArg) ? specArg : [specArg];
+    const resolved = list.map((p) => path14.resolve(p));
+    return [...new Set(resolved)].sort();
+  }
   const dir = path14.resolve(args.dir ?? "tests/e2e/flux");
   const out = [];
   const walk = (d) => {
@@ -35434,7 +35444,7 @@ var require_react = __commonJS({
 var require_react_dom_production = __commonJS({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-dom@19.2.4_react@19.2.4/node_modules/react-dom/cjs/react-dom.production.js"(exports) {
     "use strict";
-    var React181 = require_react();
+    var React182 = require_react();
     function formatProdErrorMessage(code) {
       var url = "https://react.dev/errors/" + code;
       if (1 < arguments.length) {
@@ -35474,7 +35484,7 @@ var require_react_dom_production = __commonJS({
         implementation
       };
     }
-    var ReactSharedInternals = React181.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+    var ReactSharedInternals = React182.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
     function getCrossOriginStringAs(as, input) {
       if ("font" === as) return "";
       if ("string" === typeof input)
@@ -35628,7 +35638,7 @@ var require_react_dom_development = __commonJS({
         return dispatcher;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React181 = require_react(), Internals = {
+      var React182 = require_react(), Internals = {
         d: {
           f: noop4,
           r: function() {
@@ -35646,7 +35656,7 @@ var require_react_dom_development = __commonJS({
         },
         p: 0,
         findDOMNode: null
-      }, REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), ReactSharedInternals = React181.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+      }, REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), ReactSharedInternals = React182.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
       "function" === typeof Map && null != Map.prototype && "function" === typeof Map.prototype.forEach && "function" === typeof Set && null != Set.prototype && "function" === typeof Set.prototype.clear && "function" === typeof Set.prototype.forEach || console.error(
         "React depends on Map and Set built-in types. Make sure that you load a polyfill in older browsers. https://reactjs.org/link/react-polyfills"
       );
@@ -35853,7 +35863,7 @@ var require_react_dom = __commonJS({
 var require_react_dom_server_legacy_node_production = __commonJS({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-dom@19.2.4_react@19.2.4/node_modules/react-dom/cjs/react-dom-server-legacy.node.production.js"(exports) {
     "use strict";
-    var React181 = require_react();
+    var React182 = require_react();
     var ReactDOM14 = require_react_dom();
     var REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element");
     var REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal");
@@ -36053,7 +36063,7 @@ var require_react_dom_server_legacy_node_production = __commonJS({
     function sanitizeURL(url) {
       return isJavaScriptProtocol.test("" + url) ? "javascript:throw new Error('React has blocked a javascript: URL as a security precaution.')" : url;
     }
-    var ReactSharedInternals = React181.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+    var ReactSharedInternals = React182.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
     var ReactDOMSharedInternals = ReactDOM14.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
     var sharedNotPendingObject = {
       pending: false,
@@ -36414,7 +36424,7 @@ var require_react_dom_server_legacy_node_production = __commonJS({
     }
     function flattenOptionChildren(children) {
       var content = "";
-      React181.Children.forEach(children, function(child) {
+      React182.Children.forEach(children, function(child) {
         null != child && (content += child);
       });
       return content;
@@ -40794,7 +40804,7 @@ var require_react_dom_server_node_production = __commonJS({
     var util = __require("util");
     var crypto2 = __require("crypto");
     var async_hooks = __require("async_hooks");
-    var React181 = require_react();
+    var React182 = require_react();
     var ReactDOM14 = require_react_dom();
     var stream = __require("stream");
     var REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element");
@@ -41021,7 +41031,7 @@ var require_react_dom_server_node_production = __commonJS({
     function sanitizeURL(url) {
       return isJavaScriptProtocol.test("" + url) ? "javascript:throw new Error('React has blocked a javascript: URL as a security precaution.')" : url;
     }
-    var ReactSharedInternals = React181.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+    var ReactSharedInternals = React182.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
     var ReactDOMSharedInternals = ReactDOM14.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
     var sharedNotPendingObject = {
       pending: false,
@@ -41597,7 +41607,7 @@ var require_react_dom_server_node_production = __commonJS({
     }
     function flattenOptionChildren(children) {
       var content = "";
-      React181.Children.forEach(children, function(child) {
+      React182.Children.forEach(children, function(child) {
         null != child && (content += child);
       });
       return content;
@@ -46101,7 +46111,7 @@ var require_react_dom_server_node_production = __commonJS({
       };
     }
     function ensureCorrectIsomorphicReactVersion() {
-      var isomorphicReactPackageVersion = React181.version;
+      var isomorphicReactPackageVersion = React182.version;
       if ("19.2.4" !== isomorphicReactPackageVersion)
         throw Error(
           'Incompatible React versions: The "react" and "react-dom" packages must have the exact same version. Instead got:\n  - react:      ' + (isomorphicReactPackageVersion + "\n  - react-dom:  19.2.4\nLearn more: https://react.dev/warnings/version-mismatch")
@@ -47635,7 +47645,7 @@ var require_react_dom_server_legacy_node_development = __commonJS({
       }
       function flattenOptionChildren(children) {
         var content = "";
-        React181.Children.forEach(children, function(child) {
+        React182.Children.forEach(children, function(child) {
           null != child && (content += child, didWarnInvalidOptionChildren || "string" === typeof child || "number" === typeof child || "bigint" === typeof child || (didWarnInvalidOptionChildren = true, console.error(
             "Cannot infer the option value of complex children. Pass a `value` prop or use a plain string as children to <option>."
           )));
@@ -52690,7 +52700,7 @@ var require_react_dom_server_legacy_node_development = __commonJS({
           );
         return result;
       }
-      var React181 = require_react(), ReactDOM14 = require_react_dom(), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE2 = /* @__PURE__ */ Symbol.for("react.lazy"), REACT_SCOPE_TYPE = /* @__PURE__ */ Symbol.for("react.scope"), REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_LEGACY_HIDDEN_TYPE = /* @__PURE__ */ Symbol.for("react.legacy_hidden"), REACT_MEMO_CACHE_SENTINEL = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel"), REACT_VIEW_TRANSITION_TYPE = /* @__PURE__ */ Symbol.for("react.view_transition"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator, isArrayImpl = Array.isArray, jsxPropsParents = /* @__PURE__ */ new WeakMap(), jsxChildrenParents = /* @__PURE__ */ new WeakMap(), CLIENT_REFERENCE_TAG = /* @__PURE__ */ Symbol.for("react.client.reference"), assign = Object.assign, hasOwnProperty = Object.prototype.hasOwnProperty, VALID_ATTRIBUTE_NAME_REGEX = RegExp(
+      var React182 = require_react(), ReactDOM14 = require_react_dom(), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE2 = /* @__PURE__ */ Symbol.for("react.lazy"), REACT_SCOPE_TYPE = /* @__PURE__ */ Symbol.for("react.scope"), REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_LEGACY_HIDDEN_TYPE = /* @__PURE__ */ Symbol.for("react.legacy_hidden"), REACT_MEMO_CACHE_SENTINEL = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel"), REACT_VIEW_TRANSITION_TYPE = /* @__PURE__ */ Symbol.for("react.view_transition"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator, isArrayImpl = Array.isArray, jsxPropsParents = /* @__PURE__ */ new WeakMap(), jsxChildrenParents = /* @__PURE__ */ new WeakMap(), CLIENT_REFERENCE_TAG = /* @__PURE__ */ Symbol.for("react.client.reference"), assign = Object.assign, hasOwnProperty = Object.prototype.hasOwnProperty, VALID_ATTRIBUTE_NAME_REGEX = RegExp(
         "^[:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD][:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$"
       ), illegalAttributeNameCache = {}, validatedAttributeNameCache = {}, unitlessNumbers = new Set(
         "animationIterationCount aspectRatio borderImageOutset borderImageSlice borderImageWidth boxFlex boxFlexGroup boxOrdinalGroup columnCount columns flex flexGrow flexPositive flexShrink flexNegative flexOrder gridArea gridRow gridRowEnd gridRowSpan gridRowStart gridColumn gridColumnEnd gridColumnSpan gridColumnStart fontWeight lineClamp lineHeight opacity order orphans scale tabSize widows zIndex zoom fillOpacity floodOpacity stopOpacity strokeDasharray strokeDashoffset strokeMiterlimit strokeOpacity strokeWidth MozAnimationIterationCount MozBoxFlex MozBoxFlexGroup MozLineClamp msAnimationIterationCount msFlex msZoom msFlexGrow msFlexNegative msFlexOrder msFlexPositive msFlexShrink msGridColumn msGridColumnSpan msGridRow msGridRowSpan WebkitAnimationIterationCount WebkitBoxFlex WebKitBoxFlexGroup WebkitBoxOrdinalGroup WebkitColumnCount WebkitColumns WebkitFlex WebkitFlexGrow WebkitFlexPositive WebkitFlexShrink WebkitLineClamp".split(
@@ -53338,7 +53348,7 @@ var require_react_dom_server_legacy_node_development = __commonJS({
         "^(aria)-[:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$"
       ), rARIACamel = RegExp(
         "^(aria)[A-Z][:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$"
-      ), badVendoredStyleNamePattern = /^(?:webkit|moz|o)[A-Z]/, msPattern$1 = /^-ms-/, hyphenPattern = /-(.)/g, badStyleValueWithSemicolonPattern = /;\s*$/, warnedStyleNames = {}, warnedStyleValues = {}, warnedForNaNValue = false, warnedForInfinityValue = false, matchHtmlRegExp = /["'&<>]/, uppercasePattern = /([A-Z])/g, msPattern = /^ms-/, isJavaScriptProtocol = /^[\u0000-\u001F ]*j[\r\n\t]*a[\r\n\t]*v[\r\n\t]*a[\r\n\t]*s[\r\n\t]*c[\r\n\t]*r[\r\n\t]*i[\r\n\t]*p[\r\n\t]*t[\r\n\t]*:/i, ReactSharedInternals = React181.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM14.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
+      ), badVendoredStyleNamePattern = /^(?:webkit|moz|o)[A-Z]/, msPattern$1 = /^-ms-/, hyphenPattern = /-(.)/g, badStyleValueWithSemicolonPattern = /;\s*$/, warnedStyleNames = {}, warnedStyleValues = {}, warnedForNaNValue = false, warnedForInfinityValue = false, matchHtmlRegExp = /["'&<>]/, uppercasePattern = /([A-Z])/g, msPattern = /^ms-/, isJavaScriptProtocol = /^[\u0000-\u001F ]*j[\r\n\t]*a[\r\n\t]*v[\r\n\t]*a[\r\n\t]*s[\r\n\t]*c[\r\n\t]*r[\r\n\t]*i[\r\n\t]*p[\r\n\t]*t[\r\n\t]*:/i, ReactSharedInternals = React182.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM14.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
         pending: false,
         data: null,
         method: null,
@@ -54914,7 +54924,7 @@ var require_react_dom_server_node_development = __commonJS({
       }
       function flattenOptionChildren(children) {
         var content = "";
-        React181.Children.forEach(children, function(child) {
+        React182.Children.forEach(children, function(child) {
           null != child && (content += child, didWarnInvalidOptionChildren || "string" === typeof child || "number" === typeof child || "bigint" === typeof child || (didWarnInvalidOptionChildren = true, console.error(
             "Cannot infer the option value of complex children. Pass a `value` prop or use a plain string as children to <option>."
           )));
@@ -60010,7 +60020,7 @@ var require_react_dom_server_node_development = __commonJS({
         };
       }
       function ensureCorrectIsomorphicReactVersion() {
-        var isomorphicReactPackageVersion = React181.version;
+        var isomorphicReactPackageVersion = React182.version;
         if ("19.2.4" !== isomorphicReactPackageVersion)
           throw Error(
             'Incompatible React versions: The "react" and "react-dom" packages must have the exact same version. Instead got:\n  - react:      ' + (isomorphicReactPackageVersion + "\n  - react-dom:  19.2.4\nLearn more: https://react.dev/warnings/version-mismatch")
@@ -60120,7 +60130,7 @@ var require_react_dom_server_node_development = __commonJS({
           }
         };
       }
-      var util = __require("util"), crypto2 = __require("crypto"), async_hooks = __require("async_hooks"), React181 = require_react(), ReactDOM14 = require_react_dom(), stream = __require("stream"), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE2 = /* @__PURE__ */ Symbol.for("react.lazy"), REACT_SCOPE_TYPE = /* @__PURE__ */ Symbol.for("react.scope"), REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_LEGACY_HIDDEN_TYPE = /* @__PURE__ */ Symbol.for("react.legacy_hidden"), REACT_MEMO_CACHE_SENTINEL = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel"), REACT_VIEW_TRANSITION_TYPE = /* @__PURE__ */ Symbol.for("react.view_transition"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator, isArrayImpl = Array.isArray, jsxPropsParents = /* @__PURE__ */ new WeakMap(), jsxChildrenParents = /* @__PURE__ */ new WeakMap(), CLIENT_REFERENCE_TAG = /* @__PURE__ */ Symbol.for("react.client.reference"), scheduleMicrotask = queueMicrotask, currentView = null, writtenBytes = 0, destinationHasCapacity$1 = true, textEncoder = new util.TextEncoder(), assign = Object.assign, hasOwnProperty = Object.prototype.hasOwnProperty, VALID_ATTRIBUTE_NAME_REGEX = RegExp(
+      var util = __require("util"), crypto2 = __require("crypto"), async_hooks = __require("async_hooks"), React182 = require_react(), ReactDOM14 = require_react_dom(), stream = __require("stream"), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE2 = /* @__PURE__ */ Symbol.for("react.lazy"), REACT_SCOPE_TYPE = /* @__PURE__ */ Symbol.for("react.scope"), REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_LEGACY_HIDDEN_TYPE = /* @__PURE__ */ Symbol.for("react.legacy_hidden"), REACT_MEMO_CACHE_SENTINEL = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel"), REACT_VIEW_TRANSITION_TYPE = /* @__PURE__ */ Symbol.for("react.view_transition"), MAYBE_ITERATOR_SYMBOL = Symbol.iterator, isArrayImpl = Array.isArray, jsxPropsParents = /* @__PURE__ */ new WeakMap(), jsxChildrenParents = /* @__PURE__ */ new WeakMap(), CLIENT_REFERENCE_TAG = /* @__PURE__ */ Symbol.for("react.client.reference"), scheduleMicrotask = queueMicrotask, currentView = null, writtenBytes = 0, destinationHasCapacity$1 = true, textEncoder = new util.TextEncoder(), assign = Object.assign, hasOwnProperty = Object.prototype.hasOwnProperty, VALID_ATTRIBUTE_NAME_REGEX = RegExp(
         "^[:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD][:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$"
       ), illegalAttributeNameCache = {}, validatedAttributeNameCache = {}, unitlessNumbers = new Set(
         "animationIterationCount aspectRatio borderImageOutset borderImageSlice borderImageWidth boxFlex boxFlexGroup boxOrdinalGroup columnCount columns flex flexGrow flexPositive flexShrink flexNegative flexOrder gridArea gridRow gridRowEnd gridRowSpan gridRowStart gridColumn gridColumnEnd gridColumnSpan gridColumnStart fontWeight lineClamp lineHeight opacity order orphans scale tabSize widows zIndex zoom fillOpacity floodOpacity stopOpacity strokeDasharray strokeDashoffset strokeMiterlimit strokeOpacity strokeWidth MozAnimationIterationCount MozBoxFlex MozBoxFlexGroup MozLineClamp msAnimationIterationCount msFlex msZoom msFlexGrow msFlexNegative msFlexOrder msFlexPositive msFlexShrink msGridColumn msGridColumnSpan msGridRow msGridRowSpan WebkitAnimationIterationCount WebkitBoxFlex WebKitBoxFlexGroup WebkitBoxOrdinalGroup WebkitColumnCount WebkitColumns WebkitFlex WebkitFlexGrow WebkitFlexPositive WebkitFlexShrink WebkitLineClamp".split(
@@ -60768,7 +60778,7 @@ var require_react_dom_server_node_development = __commonJS({
         "^(aria)-[:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$"
       ), rARIACamel = RegExp(
         "^(aria)[A-Z][:A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040]*$"
-      ), badVendoredStyleNamePattern = /^(?:webkit|moz|o)[A-Z]/, msPattern$1 = /^-ms-/, hyphenPattern = /-(.)/g, badStyleValueWithSemicolonPattern = /;\s*$/, warnedStyleNames = {}, warnedStyleValues = {}, warnedForNaNValue = false, warnedForInfinityValue = false, matchHtmlRegExp = /["'&<>]/, uppercasePattern = /([A-Z])/g, msPattern = /^ms-/, isJavaScriptProtocol = /^[\u0000-\u001F ]*j[\r\n\t]*a[\r\n\t]*v[\r\n\t]*a[\r\n\t]*s[\r\n\t]*c[\r\n\t]*r[\r\n\t]*i[\r\n\t]*p[\r\n\t]*t[\r\n\t]*:/i, ReactSharedInternals = React181.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM14.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
+      ), badVendoredStyleNamePattern = /^(?:webkit|moz|o)[A-Z]/, msPattern$1 = /^-ms-/, hyphenPattern = /-(.)/g, badStyleValueWithSemicolonPattern = /;\s*$/, warnedStyleNames = {}, warnedStyleValues = {}, warnedForNaNValue = false, warnedForInfinityValue = false, matchHtmlRegExp = /["'&<>]/, uppercasePattern = /([A-Z])/g, msPattern = /^ms-/, isJavaScriptProtocol = /^[\u0000-\u001F ]*j[\r\n\t]*a[\r\n\t]*v[\r\n\t]*a[\r\n\t]*s[\r\n\t]*c[\r\n\t]*r[\r\n\t]*i[\r\n\t]*p[\r\n\t]*t[\r\n\t]*:/i, ReactSharedInternals = React182.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ReactDOMSharedInternals = ReactDOM14.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, NotPending = Object.freeze({
         pending: false,
         data: null,
         method: null,
@@ -61898,18 +61908,18 @@ var require_react_jsx_runtime_development = __commonJS({
       function isValidElement3(object) {
         return "object" === typeof object && null !== object && object.$$typeof === REACT_ELEMENT_TYPE;
       }
-      var React181 = require_react(), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE2 = /* @__PURE__ */ Symbol.for("react.lazy"), REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), ReactSharedInternals = React181.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, hasOwnProperty = Object.prototype.hasOwnProperty, isArrayImpl = Array.isArray, createTask = console.createTask ? console.createTask : function() {
+      var React182 = require_react(), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE2 = /* @__PURE__ */ Symbol.for("react.lazy"), REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity"), REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), ReactSharedInternals = React182.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, hasOwnProperty = Object.prototype.hasOwnProperty, isArrayImpl = Array.isArray, createTask = console.createTask ? console.createTask : function() {
         return null;
       };
-      React181 = {
+      React182 = {
         react_stack_bottom_frame: function(callStackForError) {
           return callStackForError();
         }
       };
       var specialPropKeyWarningShown;
       var didWarnAboutElementRef = {};
-      var unknownOwnerDebugStack = React181.react_stack_bottom_frame.bind(
-        React181,
+      var unknownOwnerDebugStack = React182.react_stack_bottom_frame.bind(
+        React182,
         UnknownOwner
       )();
       var unknownOwnerDebugTask = createTask(getTaskName(UnknownOwner));
@@ -97915,17 +97925,17 @@ var init_createSelector = __esm({
 var require_use_sync_external_store_shim_production = __commonJS({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/use-sync-external-store@1.6.0_react@19.2.4/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.production.js"(exports) {
     "use strict";
-    var React181 = require_react();
+    var React182 = require_react();
     function is(x, y) {
       return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is;
-    var useState45 = React181.useState;
-    var useEffect36 = React181.useEffect;
-    var useLayoutEffect4 = React181.useLayoutEffect;
-    var useDebugValue2 = React181.useDebugValue;
+    var useState46 = React182.useState;
+    var useEffect37 = React182.useEffect;
+    var useLayoutEffect4 = React182.useLayoutEffect;
+    var useDebugValue2 = React182.useDebugValue;
     function useSyncExternalStore$2(subscribe, getSnapshot) {
-      var value = getSnapshot(), _useState = useState45({ inst: { value, getSnapshot } }), inst = _useState[0].inst, forceUpdate = _useState[1];
+      var value = getSnapshot(), _useState = useState46({ inst: { value, getSnapshot } }), inst = _useState[0].inst, forceUpdate = _useState[1];
       useLayoutEffect4(
         function() {
           inst.value = value;
@@ -97934,7 +97944,7 @@ var require_use_sync_external_store_shim_production = __commonJS({
         },
         [subscribe, value, getSnapshot]
       );
-      useEffect36(
+      useEffect37(
         function() {
           checkIfSnapshotChanged(inst) && forceUpdate({ inst });
           return subscribe(function() {
@@ -97960,7 +97970,7 @@ var require_use_sync_external_store_shim_production = __commonJS({
       return getSnapshot();
     }
     var shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
-    exports.useSyncExternalStore = void 0 !== React181.useSyncExternalStore ? React181.useSyncExternalStore : shim;
+    exports.useSyncExternalStore = void 0 !== React182.useSyncExternalStore ? React182.useSyncExternalStore : shim;
   }
 });
 
@@ -97973,7 +97983,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       function useSyncExternalStore$2(subscribe, getSnapshot) {
-        didWarnOld18Alpha || void 0 === React181.startTransition || (didWarnOld18Alpha = true, console.error(
+        didWarnOld18Alpha || void 0 === React182.startTransition || (didWarnOld18Alpha = true, console.error(
           "You are using an outdated, pre-release alpha of React 18 that does not support useSyncExternalStore. The use-sync-external-store shim will not work correctly. Upgrade to a newer pre-release."
         ));
         var value = getSnapshot();
@@ -97983,7 +97993,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
             "The result of getSnapshot should be cached to avoid an infinite loop"
           ), didWarnUncachedGetSnapshot = true);
         }
-        cachedValue = useState45({
+        cachedValue = useState46({
           inst: { value, getSnapshot }
         });
         var inst = cachedValue[0].inst, forceUpdate = cachedValue[1];
@@ -97995,7 +98005,7 @@ var require_use_sync_external_store_shim_development = __commonJS({
           },
           [subscribe, value, getSnapshot]
         );
-        useEffect36(
+        useEffect37(
           function() {
             checkIfSnapshotChanged(inst) && forceUpdate({ inst });
             return subscribe(function() {
@@ -98021,8 +98031,8 @@ var require_use_sync_external_store_shim_development = __commonJS({
         return getSnapshot();
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React181 = require_react(), objectIs = "function" === typeof Object.is ? Object.is : is, useState45 = React181.useState, useEffect36 = React181.useEffect, useLayoutEffect4 = React181.useLayoutEffect, useDebugValue2 = React181.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
-      exports.useSyncExternalStore = void 0 !== React181.useSyncExternalStore ? React181.useSyncExternalStore : shim;
+      var React182 = require_react(), objectIs = "function" === typeof Object.is ? Object.is : is, useState46 = React182.useState, useEffect37 = React182.useEffect, useLayoutEffect4 = React182.useLayoutEffect, useDebugValue2 = React182.useDebugValue, didWarnOld18Alpha = false, didWarnUncachedGetSnapshot = false, shim = "undefined" === typeof window || "undefined" === typeof window.document || "undefined" === typeof window.document.createElement ? useSyncExternalStore$1 : useSyncExternalStore$2;
+      exports.useSyncExternalStore = void 0 !== React182.useSyncExternalStore ? React182.useSyncExternalStore : shim;
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(Error());
     })();
   }
@@ -98044,19 +98054,19 @@ var require_shim = __commonJS({
 var require_with_selector_production = __commonJS({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/use-sync-external-store@1.6.0_react@19.2.4/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js"(exports) {
     "use strict";
-    var React181 = require_react();
+    var React182 = require_react();
     var shim = require_shim();
     function is(x, y) {
       return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is;
     var useSyncExternalStore2 = shim.useSyncExternalStore;
-    var useRef64 = React181.useRef;
-    var useEffect36 = React181.useEffect;
-    var useMemo63 = React181.useMemo;
-    var useDebugValue2 = React181.useDebugValue;
+    var useRef65 = React182.useRef;
+    var useEffect37 = React182.useEffect;
+    var useMemo63 = React182.useMemo;
+    var useDebugValue2 = React182.useDebugValue;
     exports.useSyncExternalStoreWithSelector = function(subscribe, getSnapshot, getServerSnapshot, selector, isEqual) {
-      var instRef = useRef64(null);
+      var instRef = useRef65(null);
       if (null === instRef.current) {
         var inst = { hasValue: false, value: null };
         instRef.current = inst;
@@ -98096,7 +98106,7 @@ var require_with_selector_production = __commonJS({
         [getSnapshot, getServerSnapshot, selector, isEqual]
       );
       var value = useSyncExternalStore2(subscribe, instRef[0], instRef[1]);
-      useEffect36(
+      useEffect37(
         function() {
           inst.hasValue = true;
           inst.value = value;
@@ -98118,9 +98128,9 @@ var require_with_selector_development = __commonJS({
         return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
       }
       "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ && "function" === typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(Error());
-      var React181 = require_react(), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is, useSyncExternalStore2 = shim.useSyncExternalStore, useRef64 = React181.useRef, useEffect36 = React181.useEffect, useMemo63 = React181.useMemo, useDebugValue2 = React181.useDebugValue;
+      var React182 = require_react(), shim = require_shim(), objectIs = "function" === typeof Object.is ? Object.is : is, useSyncExternalStore2 = shim.useSyncExternalStore, useRef65 = React182.useRef, useEffect37 = React182.useEffect, useMemo63 = React182.useMemo, useDebugValue2 = React182.useDebugValue;
       exports.useSyncExternalStoreWithSelector = function(subscribe, getSnapshot, getServerSnapshot, selector, isEqual) {
-        var instRef = useRef64(null);
+        var instRef = useRef65(null);
         if (null === instRef.current) {
           var inst = { hasValue: false, value: null };
           instRef.current = inst;
@@ -98161,7 +98171,7 @@ var require_with_selector_development = __commonJS({
           [getSnapshot, getServerSnapshot, selector, isEqual]
         );
         var value = useSyncExternalStore2(subscribe, instRef[0], instRef[1]);
-        useEffect36(
+        useEffect37(
           function() {
             inst.hasValue = true;
             inst.value = value;
@@ -101306,6 +101316,14 @@ var init_spinner = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/button.tsx
+function buttonVariants({ variant = "default", size: size4 = "default", className } = {}) {
+  return cn(
+    "nop-haptic group/button nop-button",
+    `nop-button-variant-${variant ?? "default"}`,
+    `nop-button-size-${size4 ?? "default"}`,
+    className
+  );
+}
 function Button3({
   className,
   variant = "default",
@@ -101316,6 +101334,8 @@ function Button3({
   children,
   ...props
 }) {
+  const resolvedVariant = variant ?? "default";
+  const resolvedSize = size4 ?? "default";
   return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
     Button,
     {
@@ -101324,8 +101344,10 @@ function Button3({
       type,
       disabled: disabled2 || loading || void 0,
       "aria-busy": loading || void 0,
-      className: cn(buttonVariants({ variant, size: size4, className })),
+      className: cn(buttonVariants({ variant: resolvedVariant, size: resolvedSize }), className),
       ...props,
+      "data-variant": resolvedVariant,
+      "data-size": resolvedSize,
       children: [
         loading ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Spinner, {}) : null,
         children
@@ -101333,59 +101355,14 @@ function Button3({
     }
   );
 }
-var import_jsx_runtime12, buttonVariants;
+var import_jsx_runtime12;
 var init_button2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/button.tsx"() {
     "use strict";
     init_button();
-    init_dist();
     init_utils2();
     init_spinner();
     import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
-    buttonVariants = cva(
-      // [G1-R2-视角3-02] pressed-state visual branches live in the VARIANT table
-      // (below): consumers that emit `aria-pressed` / `data-active` (flux button
-      // renderer) get a subtle pressed treatment consistent with each variant's
-      // hover weight. Attribute-gated — buttons that never set the tokens render
-      // byte-identical to before.
-      "nop-haptic group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-      {
-        variants: {
-          variant: {
-            default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80 aria-pressed:bg-primary/85 data-active:bg-primary/85",
-            // [G1-视角2-01][G7-视角2-01]: `primary` is the schema-facing main-action
-            // convention (styling-system.md) — resolve it to the same filled weight
-            // instead of falling out of the cva table as bare text.
-            primary: "bg-primary text-primary-foreground [a]:hover:bg-primary/80 aria-pressed:bg-primary/85 data-active:bg-primary/85",
-            outline: "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground data-active:bg-muted data-active:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-            secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground aria-pressed:bg-secondary/80 data-active:bg-secondary/80",
-            ghost: "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground data-active:bg-muted data-active:text-foreground dark:hover:bg-muted/50",
-            destructive: "bg-destructive/10 text-destructive hover:bg-destructive/20 aria-pressed:bg-destructive/20 data-active:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:aria-pressed:bg-destructive/30 dark:data-active:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-            link: "text-primary underline-offset-4 hover:underline aria-pressed:opacity-70 data-active:opacity-70",
-            info: "bg-info text-info-foreground [a]:hover:bg-info/80 aria-pressed:bg-info/80 data-active:bg-info/80",
-            success: "bg-success text-success-foreground [a]:hover:bg-success/80 aria-pressed:bg-success/80 data-active:bg-success/80",
-            warning: "bg-warning text-warning-foreground [a]:hover:bg-warning/80 aria-pressed:bg-warning/80 data-active:bg-warning/80",
-            danger: "bg-danger text-danger-foreground [a]:hover:bg-danger/80 aria-pressed:bg-danger/80 data-active:bg-danger/80",
-            light: "bg-muted text-foreground hover:bg-muted/80 aria-pressed:bg-muted/80 data-active:bg-muted/80",
-            dark: "bg-foreground text-background hover:bg-foreground/80 aria-pressed:bg-foreground/80 data-active:bg-foreground/80"
-          },
-          size: {
-            default: "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-            xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-            sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-            lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-            icon: "size-8",
-            "icon-xs": "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-            "icon-sm": "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-            "icon-lg": "size-9"
-          }
-        },
-        defaultVariants: {
-          variant: "default",
-          size: "default"
-        }
-      }
-    );
   }
 });
 
@@ -101425,24 +101402,40 @@ var init_use_global_z_index = __esm({
   }
 });
 
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/theme-scope.tsx
+function usePortalContainer() {
+  return React52.useContext(PortalScopeContext);
+}
+var React52, import_jsx_runtime13, PortalScopeContext, ScopeRegistrationContext;
+var init_theme_scope = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/theme-scope.tsx"() {
+    "use strict";
+    "use client";
+    React52 = __toESM(require_react(), 1);
+    import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
+    PortalScopeContext = React52.createContext(void 0);
+    ScopeRegistrationContext = React52.createContext(void 0);
+  }
+});
+
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/alert-dialog.tsx
-var React52, import_jsx_runtime13, AlertDialogZIndexContext, useAlertDialogOverlayZIndex;
+var React53, import_jsx_runtime14, AlertDialogZIndexContext, useAlertDialogOverlayZIndex;
 var init_alert_dialog2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/alert-dialog.tsx"() {
     "use strict";
-    React52 = __toESM(require_react(), 1);
+    React53 = __toESM(require_react(), 1);
     init_overlay_z_index();
-    import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
     ({ ZIndexContext: AlertDialogZIndexContext, useOverlayZIndex: useAlertDialogOverlayZIndex } = createOverlayZIndex());
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/aspect-ratio.tsx
-var import_jsx_runtime14;
+var import_jsx_runtime15;
 var init_aspect_ratio = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/aspect-ratio.tsx"() {
     "use strict";
-    import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -101467,12 +101460,12 @@ var init_avatar = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/avatar.tsx
-var import_jsx_runtime15;
+var import_jsx_runtime16;
 var init_avatar2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/avatar.tsx"() {
     "use strict";
     "use client";
-    import_jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime16 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -101523,46 +101516,43 @@ var init_badge = __esm({
     init_use_render();
     init_dist();
     init_utils2();
-    badgeVariants = cva(
-      "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
-      {
-        variants: {
-          variant: {
-            default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
-            secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
-            destructive: "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
-            outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
-            ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
-            link: "text-primary underline-offset-4 hover:underline",
-            success: "bg-success/15 text-success dark:bg-success/20",
-            warning: "bg-warning/15 text-warning dark:bg-warning/20"
-          }
-        },
-        defaultVariants: {
-          variant: "default"
+    badgeVariants = cva("nop-ui-badge group/badge", {
+      variants: {
+        variant: {
+          default: "nop-ui-badge-variant-default",
+          secondary: "nop-ui-badge-variant-secondary",
+          destructive: "nop-ui-badge-variant-destructive",
+          outline: "nop-ui-badge-variant-outline",
+          ghost: "nop-ui-badge-variant-ghost",
+          link: "nop-ui-badge-variant-link",
+          success: "nop-ui-badge-variant-success",
+          warning: "nop-ui-badge-variant-warning"
         }
+      },
+      defaultVariants: {
+        variant: "default"
       }
-    );
+    });
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/breadcrumb.tsx
-var import_jsx_runtime16;
+var import_jsx_runtime17;
 var init_breadcrumb = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/breadcrumb.tsx"() {
     "use strict";
-    import_jsx_runtime16 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime17 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/separator/Separator.js
-var React53, Separator;
+var React54, Separator;
 var init_Separator = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/separator/Separator.js"() {
     "use client";
-    React53 = __toESM(require_react(), 1);
+    React54 = __toESM(require_react(), 1);
     init_useRenderElement();
-    Separator = /* @__PURE__ */ React53.forwardRef(function SeparatorComponent(componentProps, forwardedRef) {
+    Separator = /* @__PURE__ */ React54.forwardRef(function SeparatorComponent(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -101594,66 +101584,51 @@ var init_separator = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/separator.tsx
-var import_jsx_runtime17;
+var import_jsx_runtime18;
 var init_separator2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/separator.tsx"() {
     "use strict";
-    import_jsx_runtime17 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime18 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/button-group.tsx
-var import_jsx_runtime18, buttonGroupVariants;
+var import_jsx_runtime19;
 var init_button_group = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/button-group.tsx"() {
     "use strict";
-    init_dist();
-    import_jsx_runtime18 = __toESM(require_jsx_runtime(), 1);
-    buttonGroupVariants = cva(
-      "flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 has-[>[data-slot=button-group]]:gap-2 has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-lg [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",
-      {
-        variants: {
-          orientation: {
-            horizontal: "*:data-slot:rounded-r-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-lg! [&>[data-slot]~[data-slot]]:rounded-l-none [&>[data-slot]~[data-slot]]:border-l-0",
-            vertical: "flex-col *:data-slot:rounded-b-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-b-lg! [&>[data-slot]~[data-slot]]:rounded-t-none [&>[data-slot]~[data-slot]]:border-t-0"
-          }
-        },
-        defaultVariants: {
-          orientation: "horizontal"
-        }
-      }
-    );
-  }
-});
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/calendar.tsx
-var React54, import_jsx_runtime19;
-var init_calendar = __esm({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/calendar.tsx"() {
-    "use strict";
-    "use client";
-    React54 = __toESM(require_react(), 1);
     import_jsx_runtime19 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/calendar.tsx
+var React55, import_jsx_runtime20;
+var init_calendar = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/calendar.tsx"() {
+    "use strict";
+    "use client";
+    React55 = __toESM(require_react(), 1);
+    import_jsx_runtime20 = __toESM(require_jsx_runtime(), 1);
+  }
+});
+
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/carousel.tsx
-var React55, import_jsx_runtime20, CarouselContext;
+var React56, import_jsx_runtime21, CarouselContext;
 var init_carousel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/carousel.tsx"() {
     "use strict";
-    React55 = __toESM(require_react(), 1);
-    import_jsx_runtime20 = __toESM(require_jsx_runtime(), 1);
-    CarouselContext = React55.createContext(null);
+    React56 = __toESM(require_react(), 1);
+    import_jsx_runtime21 = __toESM(require_jsx_runtime(), 1);
+    CarouselContext = React56.createContext(null);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/card.tsx
-var import_jsx_runtime21;
+var import_jsx_runtime22;
 var init_card = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/card.tsx"() {
     "use strict";
-    import_jsx_runtime21 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime22 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -101671,18 +101646,18 @@ var init_stateAttributesMapping2 = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/collapsible/root/CollapsibleRoot.js
-var React56, import_jsx_runtime22, CollapsibleRoot;
+var React57, import_jsx_runtime23, CollapsibleRoot;
 var init_CollapsibleRoot = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/collapsible/root/CollapsibleRoot.js"() {
     "use client";
-    React56 = __toESM(require_react(), 1);
+    React57 = __toESM(require_react(), 1);
     init_useStableCallback();
     init_useRenderElement();
     init_useCollapsibleRoot();
     init_CollapsibleRootContext();
     init_stateAttributesMapping2();
-    import_jsx_runtime22 = __toESM(require_jsx_runtime(), 1);
-    CollapsibleRoot = /* @__PURE__ */ React56.forwardRef(function CollapsibleRoot2(componentProps, forwardedRef) {
+    import_jsx_runtime23 = __toESM(require_jsx_runtime(), 1);
+    CollapsibleRoot = /* @__PURE__ */ React57.forwardRef(function CollapsibleRoot2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -101699,12 +101674,12 @@ var init_CollapsibleRoot = __esm({
         onOpenChange,
         disabled: disabled2
       });
-      const state2 = React56.useMemo(() => ({
+      const state2 = React57.useMemo(() => ({
         open: collapsible.open,
         disabled: collapsible.disabled,
         transitionStatus: collapsible.transitionStatus
       }), [collapsible.open, collapsible.disabled, collapsible.transitionStatus]);
-      const contextValue = React56.useMemo(() => ({
+      const contextValue = React57.useMemo(() => ({
         ...collapsible,
         onOpenChange,
         state: state2
@@ -101715,7 +101690,7 @@ var init_CollapsibleRoot = __esm({
         props: elementProps,
         stateAttributesMapping: collapsibleStateAttributesMapping
       });
-      return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(CollapsibleRootContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(CollapsibleRootContext.Provider, {
         value: contextValue,
         children: element
       });
@@ -101725,11 +101700,11 @@ var init_CollapsibleRoot = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/collapsible/trigger/CollapsibleTrigger.js
-var React57, stateAttributesMapping, CollapsibleTrigger;
+var React58, stateAttributesMapping, CollapsibleTrigger;
 var init_CollapsibleTrigger = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/collapsible/trigger/CollapsibleTrigger.js"() {
     "use client";
-    React57 = __toESM(require_react(), 1);
+    React58 = __toESM(require_react(), 1);
     init_collapsibleOpenStateMapping();
     init_stateAttributesMapping();
     init_useRenderElement();
@@ -101739,7 +101714,7 @@ var init_CollapsibleTrigger = __esm({
       ...triggerOpenStateMapping,
       ...transitionStatusMapping
     };
-    CollapsibleTrigger = /* @__PURE__ */ React57.forwardRef(function CollapsibleTrigger2(componentProps, forwardedRef) {
+    CollapsibleTrigger = /* @__PURE__ */ React58.forwardRef(function CollapsibleTrigger2(componentProps, forwardedRef) {
       const {
         panelId,
         open,
@@ -101763,7 +101738,7 @@ var init_CollapsibleTrigger = __esm({
         focusableWhenDisabled: true,
         native: nativeButton
       });
-      const props = React57.useMemo(() => ({
+      const props = React58.useMemo(() => ({
         "aria-controls": open ? panelId : void 0,
         "aria-expanded": open,
         onClick: handleTrigger
@@ -101793,11 +101768,11 @@ var init_CollapsiblePanelCssVars = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/collapsible/panel/CollapsiblePanel.js
-var React58, CollapsiblePanel;
+var React59, CollapsiblePanel;
 var init_CollapsiblePanel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/collapsible/panel/CollapsiblePanel.js"() {
     "use client";
-    React58 = __toESM(require_react(), 1);
+    React59 = __toESM(require_react(), 1);
     init_useIsoLayoutEffect();
     init_warn();
     init_useRenderElement();
@@ -101806,7 +101781,7 @@ var init_CollapsiblePanel = __esm({
     init_useCollapsiblePanel();
     init_CollapsiblePanelCssVars();
     init_useOpenChangeComplete();
-    CollapsiblePanel = /* @__PURE__ */ React58.forwardRef(function CollapsiblePanel2(componentProps, forwardedRef) {
+    CollapsiblePanel = /* @__PURE__ */ React59.forwardRef(function CollapsiblePanel2(componentProps, forwardedRef) {
       const {
         className,
         hiddenUntilFound: hiddenUntilFoundProp,
@@ -101898,7 +101873,7 @@ var init_CollapsiblePanel = __esm({
           });
         }
       });
-      const panelState = React58.useMemo(() => ({
+      const panelState = React59.useMemo(() => ({
         ...state2,
         transitionStatus
       }), [state2, transitionStatus]);
@@ -101947,67 +101922,58 @@ var init_collapsible = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/collapsible.tsx
 function Collapsible({ ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(index_parts_exports4.Root, { "data-slot": "collapsible", ...props });
+  return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(index_parts_exports4.Root, { "data-slot": "collapsible", ...props });
 }
 function CollapsibleTrigger3({ ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(index_parts_exports4.Trigger, { "data-slot": "collapsible-trigger", ...props });
+  return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(index_parts_exports4.Trigger, { "data-slot": "collapsible-trigger", ...props });
 }
 function CollapsibleContent({ ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(index_parts_exports4.Panel, { "data-slot": "collapsible-content", ...props });
+  return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(index_parts_exports4.Panel, { "data-slot": "collapsible-content", ...props });
 }
-var import_jsx_runtime23;
+var import_jsx_runtime24;
 var init_collapsible2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/collapsible.tsx"() {
     "use strict";
     init_collapsible();
-    import_jsx_runtime23 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime24 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/input.tsx
 function Input({ className, type, size: size4 = "default", ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
     "input",
     {
       type,
       "data-slot": "input",
       "data-size": size4,
-      className: cn(
-        "nop-input ",
-        "w-full min-w-0 rounded-lg border border-input bg-transparent py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
-        // [G6-视角4-01] unified control-height scale: Select/Button/InputGroup/
-        // NativeSelect all sit on the 32px default track, so Input default
-        // follows; the sm tier mirrors the Select/NativeSelect sm (h-7).
-        "data-[size=default]:h-8 data-[size=default]:px-3",
-        "data-[size=sm]:h-7 data-[size=sm]:px-2 data-[size=sm]:text-sm",
-        className
-      ),
+      className: cn("nop-input", className),
       ...props
     }
   );
 }
-var import_jsx_runtime24;
+var import_jsx_runtime25;
 var init_input = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/input.tsx"() {
     "use strict";
     init_utils2();
-    import_jsx_runtime24 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime25 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useOnFirstRender.js
 function useOnFirstRender(fn) {
-  const ref = React59.useRef(true);
+  const ref = React60.useRef(true);
   if (ref.current) {
     ref.current = false;
     fn();
   }
 }
-var React59;
+var React60;
 var init_useOnFirstRender = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useOnFirstRender.js"() {
     "use client";
-    React59 = __toESM(require_react(), 1);
+    React60 = __toESM(require_react(), 1);
   }
 });
 
@@ -102247,7 +102213,7 @@ function useAnchorPositioning(params) {
     lazyFlip = false,
     externalTree
   } = params;
-  const [mountSide, setMountSide] = React60.useState(null);
+  const [mountSide, setMountSide] = React61.useState(null);
   if (!mounted && mountSide !== null) {
     setMountSide(null);
   }
@@ -102294,7 +102260,7 @@ function useAnchorPositioning(params) {
     boundary: collisionBoundary === "clipping-ancestors" ? "clippingAncestors" : collisionBoundary,
     padding: collisionPadding
   };
-  const arrowRef = React60.useRef(null);
+  const arrowRef = React61.useRef(null);
   const sideOffsetRef = useValueAsRef(sideOffset);
   const alignOffsetRef = useValueAsRef(alignOffset);
   const sideOffsetDep = typeof sideOffset !== "function" ? sideOffset : 0;
@@ -102435,7 +102401,7 @@ function useAnchorPositioning(params) {
       });
     }
   }, [mounted, floatingRootContext]);
-  const autoUpdateOptions = React60.useMemo(() => ({
+  const autoUpdateOptions = React61.useMemo(() => ({
     elementResize: !disableAnchorTracking && typeof ResizeObserver !== "undefined",
     layoutShift: !disableAnchorTracking && typeof IntersectionObserver !== "undefined"
   }), [disableAnchorTracking]);
@@ -102464,7 +102430,7 @@ function useAnchorPositioning(params) {
     sideY
   } = middlewareData.adaptiveOrigin || DEFAULT_SIDES;
   const resolvedPosition = isPositioned ? positionMethod : "fixed";
-  const floatingStyles = React60.useMemo(() => {
+  const floatingStyles = React61.useMemo(() => {
     const base = adaptiveOrigin2 ? {
       position: resolvedPosition,
       [sideX]: x,
@@ -102478,7 +102444,7 @@ function useAnchorPositioning(params) {
     }
     return base;
   }, [adaptiveOrigin2, resolvedPosition, sideX, x, sideY, y, originalFloatingStyles, isPositioned]);
-  const registeredPositionReferenceRef = React60.useRef(null);
+  const registeredPositionReferenceRef = React61.useRef(null);
   useIsoLayoutEffect(() => {
     if (!mounted) {
       return;
@@ -102492,7 +102458,7 @@ function useAnchorPositioning(params) {
       registeredPositionReferenceRef.current = finalAnchor;
     }
   }, [mounted, refs, anchorDep, anchorValueRef]);
-  React60.useEffect(() => {
+  React61.useEffect(() => {
     if (!mounted) {
       return;
     }
@@ -102505,7 +102471,7 @@ function useAnchorPositioning(params) {
       registeredPositionReferenceRef.current = anchorValue.current;
     }
   }, [mounted, refs, anchorDep, anchorValueRef]);
-  React60.useEffect(() => {
+  React61.useEffect(() => {
     if (keepMounted && mounted && elements.domReference && elements.floating) {
       return autoUpdate(elements.domReference, elements.floating, update2, autoUpdateOptions);
     }
@@ -102520,13 +102486,13 @@ function useAnchorPositioning(params) {
       setMountSide(renderedSide);
     }
   }, [lazyFlip, mounted, isPositioned, renderedSide]);
-  const arrowStyles = React60.useMemo(() => ({
+  const arrowStyles = React61.useMemo(() => ({
     position: "absolute",
     top: middlewareData.arrow?.y,
     left: middlewareData.arrow?.x
   }), [middlewareData.arrow]);
   const arrowUncentered = middlewareData.arrow?.centerOffset !== 0;
-  return React60.useMemo(() => ({
+  return React61.useMemo(() => ({
     positionerStyles: floatingStyles,
     arrowStyles,
     arrowRef,
@@ -102544,11 +102510,11 @@ function useAnchorPositioning(params) {
 function isRef(param) {
   return param != null && "current" in param;
 }
-var React60;
+var React61;
 var init_useAnchorPositioning = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useAnchorPositioning.js"() {
     "use client";
-    React60 = __toESM(require_react(), 1);
+    React61 = __toESM(require_react(), 1);
     init_floating_ui_utils();
     init_owner();
     init_useIsoLayoutEffect();
@@ -102574,26 +102540,26 @@ var init_getDisabledMountTransitionStyles = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/toolbar/root/ToolbarRootContext.js
 function useToolbarRootContext(optional) {
-  const context = React61.useContext(ToolbarRootContext);
+  const context = React62.useContext(ToolbarRootContext);
   if (context === void 0 && !optional) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: ToolbarRootContext is missing. Toolbar parts must be placed within <Toolbar.Root>." : formatErrorMessage_default(69));
   }
   return context;
 }
-var React61, ToolbarRootContext;
+var React62, ToolbarRootContext;
 var init_ToolbarRootContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/toolbar/root/ToolbarRootContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React61 = __toESM(require_react(), 1);
-    ToolbarRootContext = /* @__PURE__ */ React61.createContext(void 0);
+    React62 = __toESM(require_react(), 1);
+    ToolbarRootContext = /* @__PURE__ */ React62.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ToolbarRootContext.displayName = "ToolbarRootContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/usePreviousValue.js
 function usePreviousValue(value) {
-  const [state2, setState] = React62.useState({
+  const [state2, setState] = React63.useState({
     current: value,
     previous: null
   });
@@ -102605,11 +102571,11 @@ function usePreviousValue(value) {
   }
   return state2.previous;
 }
-var React62;
+var React63;
 var init_usePreviousValue = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/usePreviousValue.js"() {
     "use client";
-    React62 = __toESM(require_react(), 1);
+    React63 = __toESM(require_react(), 1);
   }
 });
 
@@ -102653,13 +102619,13 @@ function usePopupAutoResize(parameters) {
   } = parameters;
   const runOnceAnimationsFinish = useAnimationsFinished(popupElement, true, false);
   const animationFrame = useAnimationFrame();
-  const committedDimensionsRef = React63.useRef(null);
-  const liveDimensionsRef = React63.useRef(null);
-  const isInitialRenderRef = React63.useRef(true);
-  const restoreAnchoringStylesRef = React63.useRef(NOOP);
+  const committedDimensionsRef = React64.useRef(null);
+  const liveDimensionsRef = React64.useRef(null);
+  const isInitialRenderRef = React64.useRef(true);
+  const restoreAnchoringStylesRef = React64.useRef(NOOP);
   const onMeasureLayout = useStableCallback(onMeasureLayoutParam);
   const onMeasureLayoutComplete = useStableCallback(onMeasureLayoutCompleteParam);
-  const anchoringStyles = React63.useMemo(() => {
+  const anchoringStyles = React64.useMemo(() => {
     let isOriginSide = side === "top";
     let isPhysicalLeft = side === "left";
     if (direction === "rtl") {
@@ -102794,11 +102760,11 @@ function setPositionerCssSize(positionerElement, size4) {
   positionerElement.style.setProperty("--positioner-width", width);
   positionerElement.style.setProperty("--positioner-height", height);
 }
-var React63, DEFAULT_ENABLED;
+var React64, DEFAULT_ENABLED;
 var init_usePopupAutoResize = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/usePopupAutoResize.js"() {
     "use client";
-    React63 = __toESM(require_react(), 1);
+    React64 = __toESM(require_react(), 1);
     init_useAnimationFrame();
     init_useIsoLayoutEffect();
     init_useStableCallback();
@@ -102842,15 +102808,15 @@ function usePopupViewport(parameters) {
   const positionerElement = store.useState("positionerElement");
   const previousActiveTrigger = usePreviousValue(open ? activeTrigger : null);
   const currentContentKey = usePopupContentKey(activeTriggerId, payload);
-  const capturedNodeRef = React64.useRef(null);
-  const [previousContentNode, setPreviousContentNode] = React64.useState(null);
-  const [newTriggerOffset, setNewTriggerOffset] = React64.useState(null);
-  const currentContainerRef = React64.useRef(null);
-  const previousContainerRef = React64.useRef(null);
+  const capturedNodeRef = React65.useRef(null);
+  const [previousContentNode, setPreviousContentNode] = React65.useState(null);
+  const [newTriggerOffset, setNewTriggerOffset] = React65.useState(null);
+  const currentContainerRef = React65.useRef(null);
+  const previousContainerRef = React65.useRef(null);
   const onAnimationsFinished = useAnimationsFinished(currentContainerRef, true, false);
   const cleanupFrame = useAnimationFrame();
-  const [previousContentDimensions, setPreviousContentDimensions] = React64.useState(null);
-  const [showStartingStyleAttribute, setShowStartingStyleAttribute] = React64.useState(false);
+  const [previousContentDimensions, setPreviousContentDimensions] = React65.useState(null);
+  const [showStartingStyleAttribute, setShowStartingStyleAttribute] = React65.useState(false);
   useIsoLayoutEffect(() => {
     store.set("hasViewport", true);
     return () => {
@@ -102870,7 +102836,7 @@ function usePopupViewport(parameters) {
       setPreviousContentDimensions(previousDimensions);
     }
   });
-  const lastHandledTriggerRef = React64.useRef(null);
+  const lastHandledTriggerRef = React65.useRef(null);
   useIsoLayoutEffect(() => {
     if (activeTrigger && previousActiveTrigger && activeTrigger !== previousActiveTrigger && lastHandledTriggerRef.current !== activeTrigger && capturedNodeRef.current) {
       setPreviousContentNode(capturedNodeRef.current);
@@ -102904,14 +102870,14 @@ function usePopupViewport(parameters) {
   const isTransitioning = previousContentNode != null;
   let childrenToRender;
   if (!isTransitioning) {
-    childrenToRender = /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", {
+    childrenToRender = /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("div", {
       "data-current": true,
       ref: currentContainerRef,
       children
     }, currentContentKey);
   } else {
-    childrenToRender = /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(React64.Fragment, {
-      children: [/* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", {
+    childrenToRender = /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(React65.Fragment, {
+      children: [/* @__PURE__ */ (0, import_jsx_runtime26.jsx)("div", {
         "data-previous": true,
         inert: inertValue(true),
         ref: previousContainerRef,
@@ -102923,7 +102889,7 @@ function usePopupViewport(parameters) {
           position: "absolute"
         },
         "data-ending-style": showStartingStyleAttribute ? void 0 : ""
-      }, "previous"), /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", {
+      }, "previous"), /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("div", {
         "data-current": true,
         ref: currentContainerRef,
         "data-starting-style": showStartingStyleAttribute ? "" : void 0,
@@ -102989,10 +102955,10 @@ function calculateRelativePosition(from, to) {
   };
 }
 function usePopupContentKey(activeTriggerId, payload) {
-  const [contentKey, setContentKey] = React64.useState(0);
-  const previousActiveTriggerIdRef = React64.useRef(activeTriggerId);
-  const previousPayloadRef = React64.useRef(payload);
-  const pendingPayloadUpdateRef = React64.useRef(false);
+  const [contentKey, setContentKey] = React65.useState(0);
+  const previousActiveTriggerIdRef = React65.useRef(activeTriggerId);
+  const previousPayloadRef = React65.useRef(payload);
+  const pendingPayloadUpdateRef = React65.useRef(false);
   useIsoLayoutEffect(() => {
     const previousActiveTriggerId = previousActiveTriggerIdRef.current;
     const previousPayload = previousPayloadRef.current;
@@ -103010,11 +102976,11 @@ function usePopupContentKey(activeTriggerId, payload) {
   }, [activeTriggerId, payload]);
   return `${activeTriggerId ?? "current"}-${contentKey}`;
 }
-var React64, ReactDOM6, import_jsx_runtime25;
+var React65, ReactDOM6, import_jsx_runtime26;
 var init_usePopupViewport = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/usePopupViewport.js"() {
     "use client";
-    React64 = __toESM(require_react(), 1);
+    React65 = __toESM(require_react(), 1);
     ReactDOM6 = __toESM(require_react_dom(), 1);
     init_inertValue();
     init_useAnimationFrame();
@@ -103024,7 +102990,7 @@ var init_usePopupViewport = __esm({
     init_useAnimationsFinished();
     init_usePopupAutoResize();
     init_direction_provider();
-    import_jsx_runtime25 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime26 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -103042,21 +103008,21 @@ var init_popover = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/popover.tsx
-var import_jsx_runtime26;
+var import_jsx_runtime27;
 var init_popover2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/popover.tsx"() {
     "use strict";
-    import_jsx_runtime26 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime27 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/color-picker.tsx
-var React65, import_jsx_runtime27;
+var React66, import_jsx_runtime28;
 var init_color_picker = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/color-picker.tsx"() {
     "use strict";
-    React65 = __toESM(require_react(), 1);
-    import_jsx_runtime27 = __toESM(require_jsx_runtime(), 1);
+    React66 = __toESM(require_react(), 1);
+    import_jsx_runtime28 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -103126,22 +103092,22 @@ var init_constants3 = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/field/root/FieldRootContext.js
 function useFieldRootContext(optional = true) {
-  const context = React66.useContext(FieldRootContext);
+  const context = React67.useContext(FieldRootContext);
   if (context.setValidityData === NOOP && !optional) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: FieldRootContext is missing. Field parts must be placed within <Field.Root>." : formatErrorMessage_default(28));
   }
   return context;
 }
-var React66, FieldRootContext;
+var React67, FieldRootContext;
 var init_FieldRootContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/field/root/FieldRootContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React66 = __toESM(require_react(), 1);
+    React67 = __toESM(require_react(), 1);
     init_noop();
     init_constants3();
     init_constants();
-    FieldRootContext = /* @__PURE__ */ React66.createContext({
+    FieldRootContext = /* @__PURE__ */ React67.createContext({
       invalid: void 0,
       name: void 0,
       validityData: {
@@ -103200,15 +103166,15 @@ var init_getCombinedFieldValidityData = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/form/FormContext.js
 function useFormContext() {
-  return React67.useContext(FormContext);
+  return React68.useContext(FormContext);
 }
-var React67, FormContext;
+var React68, FormContext;
 var init_FormContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/form/FormContext.js"() {
     "use client";
-    React67 = __toESM(require_react(), 1);
+    React68 = __toESM(require_react(), 1);
     init_noop();
-    FormContext = /* @__PURE__ */ React67.createContext({
+    FormContext = /* @__PURE__ */ React68.createContext({
       formRef: {
         current: {
           fields: /* @__PURE__ */ new Map()
@@ -103307,15 +103273,15 @@ var init_useField = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/labelable-provider/LabelableContext.js
 function useLabelableContext() {
-  return React68.useContext(LabelableContext);
+  return React69.useContext(LabelableContext);
 }
-var React68, LabelableContext;
+var React69, LabelableContext;
 var init_LabelableContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/labelable-provider/LabelableContext.js"() {
     "use client";
-    React68 = __toESM(require_react(), 1);
+    React69 = __toESM(require_react(), 1);
     init_noop();
-    LabelableContext = /* @__PURE__ */ React68.createContext({
+    LabelableContext = /* @__PURE__ */ React69.createContext({
       controlId: void 0,
       registerControlId: NOOP,
       labelId: void 0,
@@ -103342,53 +103308,53 @@ var init_checkbox = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/checkbox.tsx
-var import_jsx_runtime28;
+var import_jsx_runtime29;
 var init_checkbox2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/checkbox.tsx"() {
     "use strict";
     "use client";
-    import_jsx_runtime28 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime29 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/root/ComboboxRootContext.js
 function useComboboxRootContext() {
-  const context = React69.useContext(ComboboxRootContext);
+  const context = React70.useContext(ComboboxRootContext);
   if (!context) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: ComboboxRootContext is missing. Combobox parts must be placed within <Combobox.Root>." : formatErrorMessage_default(22));
   }
   return context;
 }
 function useComboboxFloatingContext() {
-  const context = React69.useContext(ComboboxFloatingContext);
+  const context = React70.useContext(ComboboxFloatingContext);
   if (!context) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: ComboboxFloatingContext is missing. Combobox parts must be placed within <Combobox.Root>." : formatErrorMessage_default(23));
   }
   return context;
 }
 function useComboboxDerivedItemsContext() {
-  const context = React69.useContext(ComboboxDerivedItemsContext);
+  const context = React70.useContext(ComboboxDerivedItemsContext);
   if (!context) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: ComboboxItemsContext is missing. Combobox parts must be placed within <Combobox.Root>." : formatErrorMessage_default(24));
   }
   return context;
 }
 function useComboboxInputValueContext() {
-  return React69.useContext(ComboboxInputValueContext);
+  return React70.useContext(ComboboxInputValueContext);
 }
-var React69, ComboboxRootContext, ComboboxFloatingContext, ComboboxDerivedItemsContext, ComboboxInputValueContext;
+var React70, ComboboxRootContext, ComboboxFloatingContext, ComboboxDerivedItemsContext, ComboboxInputValueContext;
 var init_ComboboxRootContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/root/ComboboxRootContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React69 = __toESM(require_react(), 1);
-    ComboboxRootContext = /* @__PURE__ */ React69.createContext(void 0);
+    React70 = __toESM(require_react(), 1);
+    ComboboxRootContext = /* @__PURE__ */ React70.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ComboboxRootContext.displayName = "ComboboxRootContext";
-    ComboboxFloatingContext = /* @__PURE__ */ React69.createContext(void 0);
+    ComboboxFloatingContext = /* @__PURE__ */ React70.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ComboboxFloatingContext.displayName = "ComboboxFloatingContext";
-    ComboboxDerivedItemsContext = /* @__PURE__ */ React69.createContext(void 0);
+    ComboboxDerivedItemsContext = /* @__PURE__ */ React70.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ComboboxDerivedItemsContext.displayName = "ComboboxDerivedItemsContext";
-    ComboboxInputValueContext = /* @__PURE__ */ React69.createContext("");
+    ComboboxInputValueContext = /* @__PURE__ */ React70.createContext("");
     if (process.env.NODE_ENV !== "production") ComboboxInputValueContext.displayName = "ComboboxInputValueContext";
   }
 });
@@ -103537,19 +103503,19 @@ function resolveMultipleLabels(values, items, itemToStringLabel) {
     if (index2 > 0) {
       acc.push(", ");
     }
-    acc.push(/* @__PURE__ */ (0, import_jsx_runtime29.jsx)(React70.Fragment, {
+    acc.push(/* @__PURE__ */ (0, import_jsx_runtime30.jsx)(React71.Fragment, {
       children: resolveSelectedLabel(value, items, itemToStringLabel)
     }, index2));
     return acc;
   }, []);
 }
-var React70, import_jsx_runtime29;
+var React71, import_jsx_runtime30;
 var init_resolveValueLabel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/resolveValueLabel.js"() {
     "use client";
-    React70 = __toESM(require_react(), 1);
+    React71 = __toESM(require_react(), 1);
     init_serializeValue();
-    import_jsx_runtime29 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime30 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -103657,8 +103623,8 @@ function useLabelableId(params = {}) {
   const defaultId = useBaseUiId(id);
   const controlIdForEffect = implicit ? controlId : void 0;
   const controlSourceRef = useRefWithInit(() => /* @__PURE__ */ Symbol("labelable-control"));
-  const hasRegisteredRef = React71.useRef(false);
-  const hadExplicitIdRef = React71.useRef(id != null);
+  const hasRegisteredRef = React72.useRef(false);
+  const hadExplicitIdRef = React72.useRef(id != null);
   const unregisterControlId = useStableCallback(() => {
     if (!hasRegisteredRef.current || registerControlId === NOOP) {
       return;
@@ -103695,16 +103661,16 @@ function useLabelableId(params = {}) {
     registerControlId(controlSourceRef.current, nextId);
     return void 0;
   }, [id, controlRef, controlIdForEffect, registerControlId, implicit, defaultId, controlSourceRef, unregisterControlId]);
-  React71.useEffect(() => {
+  React72.useEffect(() => {
     return unregisterControlId;
   }, [unregisterControlId]);
   return controlId ?? defaultId;
 }
-var React71;
+var React72;
 var init_useLabelableId = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/labelable-provider/useLabelableId.js"() {
     "use client";
-    React71 = __toESM(require_react(), 1);
+    React72 = __toESM(require_react(), 1);
     init_useIsoLayoutEffect();
     init_useStableCallback();
     init_useRefWithInit();
@@ -103809,23 +103775,23 @@ function useComboboxFilter(options = {}) {
     ...collatorOptions
   } = options;
   const coreFilter = getFilter(collatorOptions);
-  const contains3 = React72.useCallback((item, query, itemToString) => {
+  const contains3 = React73.useCallback((item, query, itemToString) => {
     if (multiple) {
       return createCollatorItemFilter(coreFilter, itemToString)(item, query);
     }
     return createSingleSelectionCollatorFilter(coreFilter, itemToString, value)(item, query);
   }, [coreFilter, value, multiple]);
-  return React72.useMemo(() => ({
+  return React73.useMemo(() => ({
     contains: contains3,
     startsWith: coreFilter.startsWith,
     endsWith: coreFilter.endsWith
   }), [contains3, coreFilter]);
 }
-var React72, filterCache, useCoreFilter;
+var React73, filterCache, useCoreFilter;
 var init_useFilter = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/root/utils/useFilter.js"() {
     "use client";
-    React72 = __toESM(require_react(), 1);
+    React73 = __toESM(require_react(), 1);
     init_utils3();
     init_resolveValueLabel();
     filterCache = /* @__PURE__ */ new Map();
@@ -103905,24 +103871,24 @@ function AriaCombobox(props) {
   const collatorFilter = useCoreFilter({
     locale
   });
-  const [queryChangedAfterOpen, setQueryChangedAfterOpen] = React73.useState(false);
-  const [closeQuery, setCloseQuery] = React73.useState(null);
-  const listRef = React73.useRef([]);
-  const labelsRef = React73.useRef([]);
-  const popupRef = React73.useRef(null);
-  const inputRef = React73.useRef(null);
-  const startDismissRef = React73.useRef(null);
-  const endDismissRef = React73.useRef(null);
-  const emptyRef = React73.useRef(null);
-  const keyboardActiveRef = React73.useRef(true);
-  const hadInputClearRef = React73.useRef(false);
-  const chipsContainerRef = React73.useRef(null);
-  const clearRef = React73.useRef(null);
-  const selectionEventRef = React73.useRef(null);
-  const lastHighlightRef = React73.useRef(INITIAL_LAST_HIGHLIGHT);
-  const pendingQueryHighlightRef = React73.useRef(null);
-  const valuesRef = React73.useRef([]);
-  const allValuesRef = React73.useRef([]);
+  const [queryChangedAfterOpen, setQueryChangedAfterOpen] = React74.useState(false);
+  const [closeQuery, setCloseQuery] = React74.useState(null);
+  const listRef = React74.useRef([]);
+  const labelsRef = React74.useRef([]);
+  const popupRef = React74.useRef(null);
+  const inputRef = React74.useRef(null);
+  const startDismissRef = React74.useRef(null);
+  const endDismissRef = React74.useRef(null);
+  const emptyRef = React74.useRef(null);
+  const keyboardActiveRef = React74.useRef(true);
+  const hadInputClearRef = React74.useRef(false);
+  const chipsContainerRef = React74.useRef(null);
+  const clearRef = React74.useRef(null);
+  const selectionEventRef = React74.useRef(null);
+  const lastHighlightRef = React74.useRef(INITIAL_LAST_HIGHLIGHT);
+  const pendingQueryHighlightRef = React74.useRef(null);
+  const valuesRef = React74.useRef([]);
+  const allValuesRef = React74.useRef([]);
   const disabled2 = fieldDisabled || disabledProp;
   const name = fieldName ?? nameProp;
   const multiple = selectionMode === "multiple";
@@ -103942,7 +103908,7 @@ function AriaCombobox(props) {
     name: "Combobox",
     state: "selectedValue"
   });
-  const filter = React73.useMemo(() => {
+  const filter = React74.useMemo(() => {
     if (filterProp === null) {
       return () => true;
     }
@@ -103981,7 +103947,7 @@ function AriaCombobox(props) {
   const shouldBypassFiltering = single && !queryChangedAfterOpen && query !== "" && selectedLabelString !== "" && selectedLabelString.length === query.length && collatorFilter.contains(selectedLabelString, query);
   const filterQuery = shouldBypassFiltering ? "" : query;
   const shouldIgnoreExternalFiltering = hasItems && hasFilteredItemsProp && shouldBypassFiltering;
-  const flatItems = React73.useMemo(() => {
+  const flatItems = React74.useMemo(() => {
     if (!items) {
       return EMPTY_ARRAY;
     }
@@ -103990,7 +103956,7 @@ function AriaCombobox(props) {
     }
     return items;
   }, [items, isGrouped]);
-  const filteredItems = React73.useMemo(() => {
+  const filteredItems = React74.useMemo(() => {
     if (filteredItemsProp && !shouldIgnoreExternalFiltering) {
       return filteredItemsProp;
     }
@@ -104044,7 +104010,7 @@ function AriaCombobox(props) {
     }
     return limitedItems;
   }, [filteredItemsProp, shouldIgnoreExternalFiltering, items, isGrouped, filterQuery, limit, filter, itemToStringLabel, flatItems]);
-  const flatFilteredItems = React73.useMemo(() => {
+  const flatFilteredItems = React74.useMemo(() => {
     if (isGrouped) {
       const groups = filteredItems;
       return groups.flatMap((g) => g.items);
@@ -104117,7 +104083,7 @@ function AriaCombobox(props) {
     requestSubmit: NOOP
   })).current;
   const fieldRawValue = selectionMode === "none" ? inputValue : selectedValue;
-  const fieldStringValue = React73.useMemo(() => {
+  const fieldStringValue = React74.useMemo(() => {
     if (selectionMode === "none") {
       return fieldRawValue;
     }
@@ -104162,7 +104128,7 @@ function AriaCombobox(props) {
       store.set("forceMounted", true);
     }
   });
-  const initialSelectedValueRef = React73.useRef(selectedValue);
+  const initialSelectedValueRef = React74.useRef(selectedValue);
   useIsoLayoutEffect(() => {
     if (selectedValue !== initialSelectedValueRef.current) {
       forceMount();
@@ -104350,7 +104316,7 @@ function AriaCombobox(props) {
       }
     }
   });
-  const resolvedPopupRef = React73.useMemo(() => {
+  const resolvedPopupRef = React74.useMemo(() => {
     if (inline4 && positionerElement) {
       return {
         current: positionerElement.closest('[role="dialog"]')
@@ -104368,7 +104334,7 @@ function AriaCombobox(props) {
       }
     }
   });
-  React73.useImperativeHandle(props.actionsRef, () => ({
+  React74.useImperativeHandle(props.actionsRef, () => ({
     unmount: handleUnmount
   }), [handleUnmount]);
   useIsoLayoutEffect(function syncSelectedIndex() {
@@ -104457,7 +104423,7 @@ function AriaCombobox(props) {
     }
     setFilled(multiple ? Array.isArray(selectedValue) && selectedValue.length > 0 : selectedValue != null);
   }, [setFilled, selectionMode, inputValue, selectedValue, multiple]);
-  React73.useEffect(() => {
+  React74.useEffect(() => {
     if (hasItems && autoHighlightMode && flatFilteredItems.length === 0) {
       setIndices({
         activeIndex: null
@@ -104523,7 +104489,7 @@ function AriaCombobox(props) {
     ariaHasPopup = grid ? "grid" : "listbox";
     ariaExpanded = open ? "true" : "false";
   }
-  const role = React73.useMemo(() => {
+  const role = React74.useMemo(() => {
     const isPlainInput = inputElement?.tagName === "INPUT";
     const shouldTreatAsInput = inputElement == null || isPlainInput;
     const shouldApplyAria = shouldTreatAsInput || open;
@@ -104663,13 +104629,13 @@ function AriaCombobox(props) {
     });
   }, [store, id, selectedValue, open, mounted, transitionStatus, items, getFloatingProps, getReferenceProps, getItemProps, openMethod, triggerProps, selectionMode, name, disabled2, readOnly, required, validation, grid, isGrouped, virtualized, onOpenChangeComplete, openOnInputClick, itemToStringLabel, modal, isItemEqualToValue, submitOnItemClick, hasInputValue, inlineProp, requestSubmit, autoHighlightMode]);
   const hiddenInputRef = useMergedRefs(inputRefProp, validation.inputRef);
-  const itemsContextValue = React73.useMemo(() => ({
+  const itemsContextValue = React74.useMemo(() => ({
     query,
     hasItems,
     filteredItems,
     flatFilteredItems
   }), [query, hasItems, filteredItems, flatFilteredItems]);
-  const serializedValue = React73.useMemo(() => {
+  const serializedValue = React74.useMemo(() => {
     if (Array.isArray(fieldRawValue)) {
       return "";
     }
@@ -104677,21 +104643,21 @@ function AriaCombobox(props) {
   }, [fieldRawValue, itemToStringValue]);
   const hasMultipleSelection = multiple && Array.isArray(selectedValue) && selectedValue.length > 0;
   const hiddenInputName = multiple || selectionMode === "none" ? void 0 : name;
-  const hiddenInputs = React73.useMemo(() => {
+  const hiddenInputs = React74.useMemo(() => {
     if (!multiple || !Array.isArray(selectedValue) || !name) {
       return null;
     }
     return selectedValue.map((value) => {
       const currentSerializedValue = stringifyAsValue(value, itemToStringValue);
-      return /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("input", {
+      return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("input", {
         type: "hidden",
         name,
         value: currentSerializedValue
       }, currentSerializedValue);
     });
   }, [multiple, selectedValue, name, itemToStringValue]);
-  const children = /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(React73.Fragment, {
-    children: [props.children, /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("input", {
+  const children = /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(React74.Fragment, {
+    children: [props.children, /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("input", {
       ...validation.getInputValidationProps({
         // Move focus when the hidden input is focused.
         onFocus() {
@@ -104756,13 +104722,13 @@ function AriaCombobox(props) {
       "aria-hidden": true
     }), hiddenInputs]
   });
-  return /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ComboboxRootContext.Provider, {
+  return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ComboboxRootContext.Provider, {
     value: store,
-    children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ComboboxFloatingContext.Provider, {
+    children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ComboboxFloatingContext.Provider, {
       value: floatingRootContext,
-      children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ComboboxDerivedItemsContext.Provider, {
+      children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ComboboxDerivedItemsContext.Provider, {
         value: itemsContextValue,
-        children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(ComboboxInputValueContext.Provider, {
+        children: /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(ComboboxInputValueContext.Provider, {
           value: inputValue,
           children
         })
@@ -104770,11 +104736,11 @@ function AriaCombobox(props) {
     })
   });
 }
-var React73, import_jsx_runtime30;
+var React74, import_jsx_runtime31;
 var init_AriaCombobox = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/root/AriaCombobox.js"() {
     "use client";
-    React73 = __toESM(require_react(), 1);
+    React74 = __toESM(require_react(), 1);
     init_useControlled();
     init_useIsoLayoutEffect();
     init_useOnFirstRender();
@@ -104805,7 +104771,7 @@ var init_AriaCombobox = __esm({
     init_resolveValueLabel();
     init_itemEquality();
     init_constants4();
-    import_jsx_runtime30 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime31 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -104874,11 +104840,11 @@ var init_resolveAriaLabelledBy = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/trigger/ComboboxTrigger.js
-var React74, BOUNDARY_OFFSET, ComboboxTrigger;
+var React75, BOUNDARY_OFFSET, ComboboxTrigger;
 var init_ComboboxTrigger = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/trigger/ComboboxTrigger.js"() {
     "use client";
-    React74 = __toESM(require_react(), 1);
+    React75 = __toESM(require_react(), 1);
     init_store();
     init_useStableCallback();
     init_useTimeout();
@@ -104898,7 +104864,7 @@ var init_ComboboxTrigger = __esm({
     init_useLabelableId();
     init_resolveAriaLabelledBy();
     BOUNDARY_OFFSET = 2;
-    ComboboxTrigger = /* @__PURE__ */ React74.forwardRef(function ComboboxTrigger2(componentProps, forwardedRef) {
+    ComboboxTrigger = /* @__PURE__ */ React75.forwardRef(function ComboboxTrigger2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -104951,12 +104917,12 @@ var init_ComboboxTrigger = __esm({
       });
       const id = inputInsidePopup ? idProp ?? rootId : idProp;
       const ariaLabelledBy = resolveAriaLabelledBy(fieldLabelId, comboboxLabelId);
-      const currentPointerTypeRef = React74.useRef("");
+      const currentPointerTypeRef = React75.useRef("");
       function trackPointerType(event) {
         currentPointerTypeRef.current = event.pointerType;
       }
       const domReference = floatingRootContext.useState("domReferenceElement");
-      React74.useEffect(() => {
+      React75.useEffect(() => {
         if (!inputInsidePopup) {
           return;
         }
@@ -105097,43 +105063,43 @@ var init_ComboboxTrigger = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/chips/ComboboxChipsContext.js
 function useComboboxChipsContext() {
-  return React75.useContext(ComboboxChipsContext);
+  return React76.useContext(ComboboxChipsContext);
 }
-var React75, ComboboxChipsContext;
+var React76, ComboboxChipsContext;
 var init_ComboboxChipsContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/chips/ComboboxChipsContext.js"() {
     "use client";
-    React75 = __toESM(require_react(), 1);
-    ComboboxChipsContext = /* @__PURE__ */ React75.createContext(void 0);
+    React76 = __toESM(require_react(), 1);
+    ComboboxChipsContext = /* @__PURE__ */ React76.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ComboboxChipsContext.displayName = "ComboboxChipsContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/positioner/ComboboxPositionerContext.js
 function useComboboxPositionerContext(optional) {
-  const context = React76.useContext(ComboboxPositionerContext);
+  const context = React77.useContext(ComboboxPositionerContext);
   if (context === void 0 && !optional) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: <Combobox.Popup> and <Combobox.Arrow> must be used within the <Combobox.Positioner> component" : formatErrorMessage_default(21));
   }
   return context;
 }
-var React76, ComboboxPositionerContext;
+var React77, ComboboxPositionerContext;
 var init_ComboboxPositionerContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/positioner/ComboboxPositionerContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React76 = __toESM(require_react(), 1);
-    ComboboxPositionerContext = /* @__PURE__ */ React76.createContext(void 0);
+    React77 = __toESM(require_react(), 1);
+    ComboboxPositionerContext = /* @__PURE__ */ React77.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ComboboxPositionerContext.displayName = "ComboboxPositionerContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/utils/ComboboxInternalDismissButton.js
-var React77, import_jsx_runtime31, ComboboxInternalDismissButton;
+var React78, import_jsx_runtime32, ComboboxInternalDismissButton;
 var init_ComboboxInternalDismissButton = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/utils/ComboboxInternalDismissButton.js"() {
     "use client";
-    React77 = __toESM(require_react(), 1);
+    React78 = __toESM(require_react(), 1);
     init_useMergedRefs();
     init_useStableCallback();
     init_visuallyHidden();
@@ -105141,8 +105107,8 @@ var init_ComboboxInternalDismissButton = __esm({
     init_createBaseUIEventDetails();
     init_reasons();
     init_ComboboxRootContext();
-    import_jsx_runtime31 = __toESM(require_jsx_runtime(), 1);
-    ComboboxInternalDismissButton = /* @__PURE__ */ React77.forwardRef(function ComboboxInternalDismissButton2(_, forwardedRef) {
+    import_jsx_runtime32 = __toESM(require_jsx_runtime(), 1);
+    ComboboxInternalDismissButton = /* @__PURE__ */ React78.forwardRef(function ComboboxInternalDismissButton2(_, forwardedRef) {
       const store = useComboboxRootContext();
       const {
         buttonRef,
@@ -105157,7 +105123,7 @@ var init_ComboboxInternalDismissButton = __esm({
       const dismissProps = getButtonProps({
         onClick: handleDismiss
       });
-      return /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", {
+      return /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("span", {
         ref: mergedRef,
         ...dismissProps,
         "aria-label": "Dismiss",
@@ -105170,11 +105136,11 @@ var init_ComboboxInternalDismissButton = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/input/ComboboxInput.js
-var React78, import_jsx_runtime32, ComboboxInput;
+var React79, import_jsx_runtime33, ComboboxInput;
 var init_ComboboxInput = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/input/ComboboxInput.js"() {
     "use client";
-    React78 = __toESM(require_react(), 1);
+    React79 = __toESM(require_react(), 1);
     init_store();
     init_useStableCallback();
     init_detectBrowser();
@@ -105194,8 +105160,8 @@ var init_ComboboxInput = __esm({
     init_DirectionContext();
     init_resolveAriaLabelledBy();
     init_ComboboxInternalDismissButton();
-    import_jsx_runtime32 = __toESM(require_jsx_runtime(), 1);
-    ComboboxInput = /* @__PURE__ */ React78.forwardRef(function ComboboxInput2(componentProps, forwardedRef) {
+    import_jsx_runtime33 = __toESM(require_jsx_runtime(), 1);
+    ComboboxInput = /* @__PURE__ */ React79.forwardRef(function ComboboxInput2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -105248,10 +105214,10 @@ var init_ComboboxInput = __esm({
       const id = useBaseUiId(idProp ?? (!isInsidePopup ? rootId : void 0));
       const ariaLabelledBy = resolveAriaLabelledBy(fieldLabelId, void 0);
       const fieldStateForInput = hasPositionerParent ? DEFAULT_FIELD_STATE_ATTRIBUTES : fieldState;
-      const [composingValue, setComposingValue] = React78.useState(null);
-      const isComposingRef = React78.useRef(false);
-      const lastActiveIndexRef = React78.useRef(null);
-      const shouldRestoreActiveIndexRef = React78.useRef(false);
+      const [composingValue, setComposingValue] = React79.useState(null);
+      const isComposingRef = React79.useRef(false);
+      const lastActiveIndexRef = React79.useRef(null);
+      const shouldRestoreActiveIndexRef = React79.useRef(false);
       const setInputElement = useStableCallback((element2) => {
         const nextIsInsidePopup = hasPositionerParent || store.state.inline;
         if (nextIsInsidePopup && !store.state.hasInputValue) {
@@ -105530,8 +105496,8 @@ var init_ComboboxInput = __esm({
         }, validationProps],
         stateAttributesMapping: triggerStateAttributesMapping
       });
-      return /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(React78.Fragment, {
-        children: [open && focusManagerModal && /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(ComboboxInternalDismissButton, {
+      return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(React79.Fragment, {
+        children: [open && focusManagerModal && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(ComboboxInternalDismissButton, {
           ref: store.state.startDismissRef
         }), element]
       });
@@ -105541,11 +105507,11 @@ var init_ComboboxInput = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/input-group/ComboboxInputGroup.js
-var React79, ComboboxInputGroup;
+var React80, ComboboxInputGroup;
 var init_ComboboxInputGroup = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/input-group/ComboboxInputGroup.js"() {
     "use client";
-    React79 = __toESM(require_react(), 1);
+    React80 = __toESM(require_react(), 1);
     init_useStableCallback();
     init_store();
     init_useRenderElement();
@@ -105553,7 +105519,7 @@ var init_ComboboxInputGroup = __esm({
     init_ComboboxRootContext();
     init_store3();
     init_stateAttributesMapping3();
-    ComboboxInputGroup = /* @__PURE__ */ React79.forwardRef(function ComboboxInputGroup2(componentProps, forwardedRef) {
+    ComboboxInputGroup = /* @__PURE__ */ React80.forwardRef(function ComboboxInputGroup2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -105605,13 +105571,13 @@ var init_ComboboxInputGroup = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/icon/ComboboxIcon.js
-var React80, ComboboxIcon;
+var React81, ComboboxIcon;
 var init_ComboboxIcon = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/icon/ComboboxIcon.js"() {
     "use client";
-    React80 = __toESM(require_react(), 1);
+    React81 = __toESM(require_react(), 1);
     init_useRenderElement();
-    ComboboxIcon = /* @__PURE__ */ React80.forwardRef(function ComboboxIcon2(componentProps, forwardedRef) {
+    ComboboxIcon = /* @__PURE__ */ React81.forwardRef(function ComboboxIcon2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -105631,11 +105597,11 @@ var init_ComboboxIcon = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/clear/ComboboxClear.js
-var React81, stateAttributesMapping2, ComboboxClear;
+var React82, stateAttributesMapping2, ComboboxClear;
 var init_ComboboxClear = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/clear/ComboboxClear.js"() {
     "use client";
-    React81 = __toESM(require_react(), 1);
+    React82 = __toESM(require_react(), 1);
     init_store();
     init_ComboboxRootContext();
     init_useRenderElement();
@@ -105652,7 +105618,7 @@ var init_ComboboxClear = __esm({
       ...transitionStatusMapping,
       ...triggerOpenStateMapping2
     };
-    ComboboxClear = /* @__PURE__ */ React81.forwardRef(function ComboboxClear2(componentProps, forwardedRef) {
+    ComboboxClear = /* @__PURE__ */ React82.forwardRef(function ComboboxClear2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -105753,28 +105719,28 @@ var init_ComboboxClear = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/collection/GroupCollectionContext.js
 function useGroupCollectionContext() {
-  return React82.useContext(GroupCollectionContext);
+  return React83.useContext(GroupCollectionContext);
 }
 function GroupCollectionProvider(props) {
   const {
     children,
     items
   } = props;
-  const contextValue = React82.useMemo(() => ({
+  const contextValue = React83.useMemo(() => ({
     items
   }), [items]);
-  return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(GroupCollectionContext.Provider, {
+  return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(GroupCollectionContext.Provider, {
     value: contextValue,
     children
   });
 }
-var React82, import_jsx_runtime33, GroupCollectionContext;
+var React83, import_jsx_runtime34, GroupCollectionContext;
 var init_GroupCollectionContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/collection/GroupCollectionContext.js"() {
     "use client";
-    React82 = __toESM(require_react(), 1);
-    import_jsx_runtime33 = __toESM(require_jsx_runtime(), 1);
-    GroupCollectionContext = /* @__PURE__ */ React82.createContext(null);
+    React83 = __toESM(require_react(), 1);
+    import_jsx_runtime34 = __toESM(require_jsx_runtime(), 1);
+    GroupCollectionContext = /* @__PURE__ */ React83.createContext(null);
     if (process.env.NODE_ENV !== "production") GroupCollectionContext.displayName = "GroupCollectionContext";
   }
 });
@@ -105792,27 +105758,27 @@ function ComboboxCollection(props) {
   if (!itemsToRender) {
     return null;
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(React83.Fragment, {
+  return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(React84.Fragment, {
     children: itemsToRender.map(children)
   });
 }
-var React83, import_jsx_runtime34;
+var React84, import_jsx_runtime35;
 var init_ComboboxCollection = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/collection/ComboboxCollection.js"() {
     "use client";
-    React83 = __toESM(require_react(), 1);
+    React84 = __toESM(require_react(), 1);
     init_ComboboxRootContext();
     init_GroupCollectionContext();
-    import_jsx_runtime34 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime35 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/list/ComboboxList.js
-var React84, import_jsx_runtime35, ComboboxList;
+var React85, import_jsx_runtime36, ComboboxList;
 var init_ComboboxList = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/list/ComboboxList.js"() {
     "use client";
-    React84 = __toESM(require_react(), 1);
+    React85 = __toESM(require_react(), 1);
     init_store();
     init_useStableCallback();
     init_useRenderElement();
@@ -105822,8 +105788,8 @@ var init_ComboboxList = __esm({
     init_ComboboxCollection();
     init_CompositeList();
     init_utils();
-    import_jsx_runtime35 = __toESM(require_jsx_runtime(), 1);
-    ComboboxList = /* @__PURE__ */ React84.forwardRef(function ComboboxList2(componentProps, forwardedRef) {
+    import_jsx_runtime36 = __toESM(require_jsx_runtime(), 1);
+    ComboboxList = /* @__PURE__ */ React85.forwardRef(function ComboboxList2(componentProps, forwardedRef) {
       var _ComboboxCollection;
       const {
         render,
@@ -105854,9 +105820,9 @@ var init_ComboboxList = __esm({
       const setListElement = useStableCallback((element2) => {
         store.set("listElement", element2);
       });
-      const resolvedChildren = React84.useMemo(() => {
+      const resolvedChildren = React85.useMemo(() => {
         if (typeof children === "function") {
-          return _ComboboxCollection || (_ComboboxCollection = /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(ComboboxCollection, {
+          return _ComboboxCollection || (_ComboboxCollection = /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(ComboboxCollection, {
             children
           }));
         }
@@ -105905,7 +105871,7 @@ var init_ComboboxList = __esm({
       if (virtualized) {
         return element;
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(CompositeList, {
+      return /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(CompositeList, {
         elementsRef: listRef,
         labelsRef: items ? void 0 : labelsRef,
         children: element
@@ -105916,13 +105882,13 @@ var init_ComboboxList = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/status/ComboboxStatus.js
-var React85, ComboboxStatus;
+var React86, ComboboxStatus;
 var init_ComboboxStatus = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/status/ComboboxStatus.js"() {
     "use client";
-    React85 = __toESM(require_react(), 1);
+    React86 = __toESM(require_react(), 1);
     init_useRenderElement();
-    ComboboxStatus = /* @__PURE__ */ React85.forwardRef(function ComboboxStatus2(componentProps, forwardedRef) {
+    ComboboxStatus = /* @__PURE__ */ React86.forwardRef(function ComboboxStatus2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -105943,36 +105909,36 @@ var init_ComboboxStatus = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/portal/ComboboxPortalContext.js
 function useComboboxPortalContext() {
-  const context = React86.useContext(ComboboxPortalContext);
+  const context = React87.useContext(ComboboxPortalContext);
   if (context === void 0) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: <Combobox.Portal> is missing." : formatErrorMessage_default(20));
   }
   return context;
 }
-var React86, ComboboxPortalContext;
+var React87, ComboboxPortalContext;
 var init_ComboboxPortalContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/portal/ComboboxPortalContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React86 = __toESM(require_react(), 1);
-    ComboboxPortalContext = /* @__PURE__ */ React86.createContext(void 0);
+    React87 = __toESM(require_react(), 1);
+    ComboboxPortalContext = /* @__PURE__ */ React87.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ComboboxPortalContext.displayName = "ComboboxPortalContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/portal/ComboboxPortal.js
-var React87, import_jsx_runtime36, ComboboxPortal;
+var React88, import_jsx_runtime37, ComboboxPortal;
 var init_ComboboxPortal = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/portal/ComboboxPortal.js"() {
     "use client";
-    React87 = __toESM(require_react(), 1);
+    React88 = __toESM(require_react(), 1);
     init_store();
     init_floating_ui_react();
     init_ComboboxRootContext();
     init_ComboboxPortalContext();
     init_store3();
-    import_jsx_runtime36 = __toESM(require_jsx_runtime(), 1);
-    ComboboxPortal = /* @__PURE__ */ React87.forwardRef(function ComboboxPortal2(props, forwardedRef) {
+    import_jsx_runtime37 = __toESM(require_jsx_runtime(), 1);
+    ComboboxPortal = /* @__PURE__ */ React88.forwardRef(function ComboboxPortal2(props, forwardedRef) {
       const {
         keepMounted = false,
         ...portalProps
@@ -105984,9 +105950,9 @@ var init_ComboboxPortal = __esm({
       if (!shouldRender) {
         return null;
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(ComboboxPortalContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(ComboboxPortalContext.Provider, {
         value: keepMounted,
-        children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(FloatingPortal, {
+        children: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(FloatingPortal, {
           ref: forwardedRef,
           ...portalProps
         })
@@ -105997,11 +105963,11 @@ var init_ComboboxPortal = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/backdrop/ComboboxBackdrop.js
-var React88, stateAttributesMapping3, ComboboxBackdrop;
+var React89, stateAttributesMapping3, ComboboxBackdrop;
 var init_ComboboxBackdrop = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/backdrop/ComboboxBackdrop.js"() {
     "use client";
-    React88 = __toESM(require_react(), 1);
+    React89 = __toESM(require_react(), 1);
     init_store();
     init_ComboboxRootContext();
     init_popupStateMapping();
@@ -106012,7 +105978,7 @@ var init_ComboboxBackdrop = __esm({
       ...popupStateMapping,
       ...transitionStatusMapping
     };
-    ComboboxBackdrop = /* @__PURE__ */ React88.forwardRef(function ComboboxBackdrop2(componentProps, forwardedRef) {
+    ComboboxBackdrop = /* @__PURE__ */ React89.forwardRef(function ComboboxBackdrop2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -106045,11 +106011,11 @@ var init_ComboboxBackdrop = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/positioner/ComboboxPositioner.js
-var React89, import_jsx_runtime37, ComboboxPositioner;
+var React90, import_jsx_runtime38, ComboboxPositioner;
 var init_ComboboxPositioner = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/positioner/ComboboxPositioner.js"() {
     "use client";
-    React89 = __toESM(require_react(), 1);
+    React90 = __toESM(require_react(), 1);
     init_store();
     init_useIsoLayoutEffect();
     init_useStableCallback();
@@ -106065,8 +106031,8 @@ var init_ComboboxPositioner = __esm({
     init_useRenderElement();
     init_store3();
     init_InternalBackdrop();
-    import_jsx_runtime37 = __toESM(require_jsx_runtime(), 1);
-    ComboboxPositioner = /* @__PURE__ */ React89.forwardRef(function ComboboxPositioner2(componentProps, forwardedRef) {
+    import_jsx_runtime38 = __toESM(require_jsx_runtime(), 1);
+    ComboboxPositioner = /* @__PURE__ */ React90.forwardRef(function ComboboxPositioner2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -106120,7 +106086,7 @@ var init_ComboboxPositioner = __esm({
         lazyFlip: true
       });
       useScrollLock(open && modal && openMethod !== "touch", triggerElement);
-      const defaultProps = React89.useMemo(() => {
+      const defaultProps = React90.useMemo(() => {
         const style = {
           ...positioning.positionerStyles
         };
@@ -106143,7 +106109,7 @@ var init_ComboboxPositioner = __esm({
       useIsoLayoutEffect(() => {
         store.set("popupSide", positioning.side);
       }, [store, positioning.side]);
-      const contextValue = React89.useMemo(() => ({
+      const contextValue = React90.useMemo(() => ({
         side: positioning.side,
         align: positioning.align,
         arrowRef: positioning.arrowRef,
@@ -106161,9 +106127,9 @@ var init_ComboboxPositioner = __esm({
         props: [defaultProps, getDisabledMountTransitionStyles(transitionStatus), elementProps],
         stateAttributesMapping: popupStateMapping
       });
-      return /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(ComboboxPositionerContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(ComboboxPositionerContext.Provider, {
         value: contextValue,
-        children: [mounted && modal && /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(InternalBackdrop, {
+        children: [mounted && modal && /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(InternalBackdrop, {
           inert: inertValue(!open),
           cutout: inputGroupElement ?? inputElement ?? triggerElement
         }), element]
@@ -106174,11 +106140,11 @@ var init_ComboboxPositioner = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/popup/ComboboxPopup.js
-var React90, import_jsx_runtime38, stateAttributesMapping4, ComboboxPopup;
+var React91, import_jsx_runtime39, stateAttributesMapping4, ComboboxPopup;
 var init_ComboboxPopup = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/popup/ComboboxPopup.js"() {
     "use client";
-    React90 = __toESM(require_react(), 1);
+    React91 = __toESM(require_react(), 1);
     init_store();
     init_floating_ui_react();
     init_useRenderElement();
@@ -106191,12 +106157,12 @@ var init_ComboboxPopup = __esm({
     init_utils();
     init_getDisabledMountTransitionStyles();
     init_ComboboxInternalDismissButton();
-    import_jsx_runtime38 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime39 = __toESM(require_jsx_runtime(), 1);
     stateAttributesMapping4 = {
       ...popupStateMapping,
       ...transitionStatusMapping
     };
-    ComboboxPopup = /* @__PURE__ */ React90.forwardRef(function ComboboxPopup2(componentProps, forwardedRef) {
+    ComboboxPopup = /* @__PURE__ */ React91.forwardRef(function ComboboxPopup2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -106259,7 +106225,7 @@ var init_ComboboxPopup = __esm({
         resolvedFinalFocus = inputInsidePopup ? void 0 : false;
       }
       const focusManagerModal = !inputInsidePopup || modal;
-      return /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(FloatingFocusManager, {
+      return /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(FloatingFocusManager, {
         context: floatingRootContext,
         disabled: !mounted,
         modal: focusManagerModal,
@@ -106267,8 +106233,8 @@ var init_ComboboxPopup = __esm({
         initialFocus: resolvedInitialFocus,
         returnFocus: resolvedFinalFocus,
         getInsideElements: () => [store.state.startDismissRef.current, store.state.endDismissRef.current],
-        children: /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(React90.Fragment, {
-          children: [element, focusManagerModal && /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(ComboboxInternalDismissButton, {
+        children: /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)(React91.Fragment, {
+          children: [element, focusManagerModal && /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(ComboboxInternalDismissButton, {
             ref: store.state.endDismissRef
           })]
         })
@@ -106279,18 +106245,18 @@ var init_ComboboxPopup = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/arrow/ComboboxArrow.js
-var React91, ComboboxArrow;
+var React92, ComboboxArrow;
 var init_ComboboxArrow = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/arrow/ComboboxArrow.js"() {
     "use client";
-    React91 = __toESM(require_react(), 1);
+    React92 = __toESM(require_react(), 1);
     init_store();
     init_ComboboxPositionerContext();
     init_ComboboxRootContext();
     init_store3();
     init_useRenderElement();
     init_popupStateMapping();
-    ComboboxArrow = /* @__PURE__ */ React91.forwardRef(function ComboboxArrow2(componentProps, forwardedRef) {
+    ComboboxArrow = /* @__PURE__ */ React92.forwardRef(function ComboboxArrow2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -106328,42 +106294,42 @@ var init_ComboboxArrow = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/group/ComboboxGroupContext.js
 function useComboboxGroupContext() {
-  const context = React92.useContext(ComboboxGroupContext);
+  const context = React93.useContext(ComboboxGroupContext);
   if (context === void 0) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: ComboboxGroupContext is missing. ComboboxGroup parts must be placed within <Combobox.Group>." : formatErrorMessage_default(18));
   }
   return context;
 }
-var React92, ComboboxGroupContext;
+var React93, ComboboxGroupContext;
 var init_ComboboxGroupContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/group/ComboboxGroupContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React92 = __toESM(require_react(), 1);
-    ComboboxGroupContext = /* @__PURE__ */ React92.createContext(void 0);
+    React93 = __toESM(require_react(), 1);
+    ComboboxGroupContext = /* @__PURE__ */ React93.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ComboboxGroupContext.displayName = "ComboboxGroupContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/group/ComboboxGroup.js
-var React93, import_jsx_runtime39, ComboboxGroup;
+var React94, import_jsx_runtime40, ComboboxGroup;
 var init_ComboboxGroup = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/group/ComboboxGroup.js"() {
     "use client";
-    React93 = __toESM(require_react(), 1);
+    React94 = __toESM(require_react(), 1);
     init_useRenderElement();
     init_ComboboxGroupContext();
     init_GroupCollectionContext();
-    import_jsx_runtime39 = __toESM(require_jsx_runtime(), 1);
-    ComboboxGroup = /* @__PURE__ */ React93.forwardRef(function ComboboxGroup2(componentProps, forwardedRef) {
+    import_jsx_runtime40 = __toESM(require_jsx_runtime(), 1);
+    ComboboxGroup = /* @__PURE__ */ React94.forwardRef(function ComboboxGroup2(componentProps, forwardedRef) {
       const {
         render,
         className,
         items,
         ...elementProps
       } = componentProps;
-      const [labelId, setLabelId] = React93.useState();
-      const contextValue = React93.useMemo(() => ({
+      const [labelId, setLabelId] = React94.useState();
+      const contextValue = React94.useMemo(() => ({
         labelId,
         setLabelId,
         items
@@ -106375,12 +106341,12 @@ var init_ComboboxGroup = __esm({
           "aria-labelledby": labelId
         }, elementProps]
       });
-      const wrappedElement = /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(ComboboxGroupContext.Provider, {
+      const wrappedElement = /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(ComboboxGroupContext.Provider, {
         value: contextValue,
         children: element
       });
       if (items) {
-        return /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(GroupCollectionProvider, {
+        return /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(GroupCollectionProvider, {
           items,
           children: wrappedElement
         });
@@ -106392,16 +106358,16 @@ var init_ComboboxGroup = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/group-label/ComboboxGroupLabel.js
-var React94, ComboboxGroupLabel;
+var React95, ComboboxGroupLabel;
 var init_ComboboxGroupLabel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/group-label/ComboboxGroupLabel.js"() {
     "use client";
-    React94 = __toESM(require_react(), 1);
+    React95 = __toESM(require_react(), 1);
     init_useIsoLayoutEffect();
     init_useBaseUiId();
     init_ComboboxGroupContext();
     init_useRenderElement();
-    ComboboxGroupLabel = /* @__PURE__ */ React94.forwardRef(function ComboboxGroupLabel2(componentProps, forwardedRef) {
+    ComboboxGroupLabel = /* @__PURE__ */ React95.forwardRef(function ComboboxGroupLabel2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -106432,43 +106398,43 @@ var init_ComboboxGroupLabel = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/item/ComboboxItemContext.js
 function useComboboxItemContext() {
-  const context = React95.useContext(ComboboxItemContext);
+  const context = React96.useContext(ComboboxItemContext);
   if (!context) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: ComboboxItemContext is missing. ComboboxItem parts must be placed within <Combobox.Item>." : formatErrorMessage_default(19));
   }
   return context;
 }
-var React95, ComboboxItemContext;
+var React96, ComboboxItemContext;
 var init_ComboboxItemContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/item/ComboboxItemContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React95 = __toESM(require_react(), 1);
-    ComboboxItemContext = /* @__PURE__ */ React95.createContext(void 0);
+    React96 = __toESM(require_react(), 1);
+    ComboboxItemContext = /* @__PURE__ */ React96.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ComboboxItemContext.displayName = "ComboboxItemContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/row/ComboboxRowContext.js
 function useComboboxRowContext() {
-  return React96.useContext(ComboboxRowContext);
+  return React97.useContext(ComboboxRowContext);
 }
-var React96, ComboboxRowContext;
+var React97, ComboboxRowContext;
 var init_ComboboxRowContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/row/ComboboxRowContext.js"() {
     "use client";
-    React96 = __toESM(require_react(), 1);
-    ComboboxRowContext = /* @__PURE__ */ React96.createContext(false);
+    React97 = __toESM(require_react(), 1);
+    ComboboxRowContext = /* @__PURE__ */ React97.createContext(false);
     if (process.env.NODE_ENV !== "production") ComboboxRowContext.displayName = "ComboboxRowContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/item/ComboboxItem.js
-var React97, ReactDOM8, import_jsx_runtime40, ComboboxItem;
+var React98, ReactDOM8, import_jsx_runtime41, ComboboxItem;
 var init_ComboboxItem = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/item/ComboboxItem.js"() {
     "use client";
-    React97 = __toESM(require_react(), 1);
+    React98 = __toESM(require_react(), 1);
     ReactDOM8 = __toESM(require_react_dom(), 1);
     init_store();
     init_useIsoLayoutEffect();
@@ -106480,8 +106446,8 @@ var init_ComboboxItem = __esm({
     init_use_button();
     init_ComboboxRowContext();
     init_itemEquality();
-    import_jsx_runtime40 = __toESM(require_jsx_runtime(), 1);
-    ComboboxItem = /* @__PURE__ */ React97.memo(/* @__PURE__ */ React97.forwardRef(function ComboboxItem2(componentProps, forwardedRef) {
+    import_jsx_runtime41 = __toESM(require_jsx_runtime(), 1);
+    ComboboxItem = /* @__PURE__ */ React98.memo(/* @__PURE__ */ React98.forwardRef(function ComboboxItem2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -106491,8 +106457,8 @@ var init_ComboboxItem = __esm({
         nativeButton = false,
         ...elementProps
       } = componentProps;
-      const didPointerDownRef = React97.useRef(false);
-      const textRef = React97.useRef(null);
+      const didPointerDownRef = React98.useRef(false);
+      const textRef = React98.useRef(null);
       const listItem = useCompositeListItem({
         index: indexProp,
         textRef,
@@ -106516,7 +106482,7 @@ var init_ComboboxItem = __esm({
       const highlighted = useStore(store, selectors2.isActive, index2);
       const matchesSelectedValue = useStore(store, selectors2.isSelected, itemValue);
       const getItemProps = useStore(store, selectors2.getItemProps);
-      const itemRef = React97.useRef(null);
+      const itemRef = React98.useRef(null);
       const id = rootId != null && hasRegistered ? `${rootId}-${index2}` : void 0;
       const selected = matchesSelectedValue && selectable;
       useIsoLayoutEffect(() => {
@@ -106620,11 +106586,11 @@ var init_ComboboxItem = __esm({
         state: state2,
         props: [rootProps, defaultProps, elementProps, getButtonProps]
       });
-      const contextValue = React97.useMemo(() => ({
+      const contextValue = React98.useMemo(() => ({
         selected,
         textRef
       }), [selected, textRef]);
-      return /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(ComboboxItemContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(ComboboxItemContext.Provider, {
         value: contextValue,
         children: element
       });
@@ -106634,15 +106600,15 @@ var init_ComboboxItem = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/row/ComboboxRow.js
-var React98, import_jsx_runtime41, ComboboxRow;
+var React99, import_jsx_runtime42, ComboboxRow;
 var init_ComboboxRow = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/row/ComboboxRow.js"() {
     "use client";
-    React98 = __toESM(require_react(), 1);
+    React99 = __toESM(require_react(), 1);
     init_useRenderElement();
     init_ComboboxRowContext();
-    import_jsx_runtime41 = __toESM(require_jsx_runtime(), 1);
-    ComboboxRow = /* @__PURE__ */ React98.forwardRef(function ComboboxRow2(componentProps, forwardedRef) {
+    import_jsx_runtime42 = __toESM(require_jsx_runtime(), 1);
+    ComboboxRow = /* @__PURE__ */ React99.forwardRef(function ComboboxRow2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -106654,7 +106620,7 @@ var init_ComboboxRow = __esm({
           role: "row"
         }, elementProps]
       });
-      return /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(ComboboxRowContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime42.jsx)(ComboboxRowContext.Provider, {
         value: true,
         children: element
       });
@@ -106664,14 +106630,14 @@ var init_ComboboxRow = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/empty/ComboboxEmpty.js
-var React99, ComboboxEmpty;
+var React100, ComboboxEmpty;
 var init_ComboboxEmpty = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/empty/ComboboxEmpty.js"() {
     "use client";
-    React99 = __toESM(require_react(), 1);
+    React100 = __toESM(require_react(), 1);
     init_useRenderElement();
     init_ComboboxRootContext();
-    ComboboxEmpty = /* @__PURE__ */ React99.forwardRef(function ComboboxEmpty2(componentProps, forwardedRef) {
+    ComboboxEmpty = /* @__PURE__ */ React100.forwardRef(function ComboboxEmpty2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -106737,7 +106703,7 @@ function ComboboxRoot(props) {
     autoComplete,
     ...other
   } = props;
-  return /* @__PURE__ */ (0, import_jsx_runtime42.jsx)(AriaCombobox, {
+  return /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(AriaCombobox, {
     ...other,
     selectionMode: multiple ? "multiple" : "single",
     selectedValue: value,
@@ -106746,13 +106712,13 @@ function ComboboxRoot(props) {
     formAutoComplete: autoComplete
   });
 }
-var React100, import_jsx_runtime42;
+var React101, import_jsx_runtime43;
 var init_ComboboxRoot = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/root/ComboboxRoot.js"() {
     "use client";
-    React100 = __toESM(require_react(), 1);
+    React101 = __toESM(require_react(), 1);
     init_AriaCombobox();
-    import_jsx_runtime42 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime43 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -106853,11 +106819,11 @@ var init_useLabel = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/label/ComboboxLabel.js
-var React101, ComboboxLabel;
+var React102, ComboboxLabel;
 var init_ComboboxLabel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/label/ComboboxLabel.js"() {
     "use client";
-    React101 = __toESM(require_react(), 1);
+    React102 = __toESM(require_react(), 1);
     init_error();
     init_safeReact();
     init_store();
@@ -106868,7 +106834,7 @@ var init_ComboboxLabel = __esm({
     init_resolveAriaLabelledBy();
     init_ComboboxRootContext();
     init_store3();
-    ComboboxLabel = /* @__PURE__ */ React101.forwardRef(function ComboboxLabel2(componentProps, forwardedRef) {
+    ComboboxLabel = /* @__PURE__ */ React102.forwardRef(function ComboboxLabel2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -106885,7 +106851,7 @@ var init_ComboboxLabel = __esm({
       const defaultLabelId = getDefaultLabelId(rootId);
       const localControlId = triggerElement?.id ?? (inputInsidePopup ? rootId : void 0);
       if (process.env.NODE_ENV !== "production") {
-        React101.useEffect(() => {
+        React102.useEffect(() => {
           if (!inputElement || inputInsidePopup) {
             return;
           }
@@ -106938,36 +106904,36 @@ function ComboboxValue(props) {
   } else {
     children = resolveSelectedLabel(selectedValue, items, itemToStringLabel);
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(React102.Fragment, {
+  return /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(React103.Fragment, {
     children
   });
 }
-var React102, import_jsx_runtime43;
+var React103, import_jsx_runtime44;
 var init_ComboboxValue = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/value/ComboboxValue.js"() {
     "use client";
-    React102 = __toESM(require_react(), 1);
+    React103 = __toESM(require_react(), 1);
     init_store();
     init_ComboboxRootContext();
     init_resolveValueLabel();
     init_store3();
-    import_jsx_runtime43 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime44 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/item-indicator/ComboboxItemIndicator.js
-var React103, import_jsx_runtime44, ComboboxItemIndicator, Inner;
+var React104, import_jsx_runtime45, ComboboxItemIndicator, Inner;
 var init_ComboboxItemIndicator = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/item-indicator/ComboboxItemIndicator.js"() {
     "use client";
-    React103 = __toESM(require_react(), 1);
+    React104 = __toESM(require_react(), 1);
     init_ComboboxItemContext();
     init_useTransitionStatus();
     init_useOpenChangeComplete();
     init_useRenderElement();
     init_stateAttributesMapping();
-    import_jsx_runtime44 = __toESM(require_jsx_runtime(), 1);
-    ComboboxItemIndicator = /* @__PURE__ */ React103.forwardRef(function ComboboxItemIndicator2(componentProps, forwardedRef) {
+    import_jsx_runtime45 = __toESM(require_jsx_runtime(), 1);
+    ComboboxItemIndicator = /* @__PURE__ */ React104.forwardRef(function ComboboxItemIndicator2(componentProps, forwardedRef) {
       const keepMounted = componentProps.keepMounted ?? false;
       const {
         selected
@@ -106976,13 +106942,13 @@ var init_ComboboxItemIndicator = __esm({
       if (!shouldRender) {
         return null;
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Inner, {
+      return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Inner, {
         ...componentProps,
         ref: forwardedRef
       });
     });
     if (process.env.NODE_ENV !== "production") ComboboxItemIndicator.displayName = "ComboboxItemIndicator";
-    Inner = /* @__PURE__ */ React103.memo(/* @__PURE__ */ React103.forwardRef((componentProps, forwardedRef) => {
+    Inner = /* @__PURE__ */ React104.memo(/* @__PURE__ */ React104.forwardRef((componentProps, forwardedRef) => {
       const {
         render,
         className,
@@ -106992,7 +106958,7 @@ var init_ComboboxItemIndicator = __esm({
       const {
         selected
       } = useComboboxItemContext();
-      const indicatorRef = React103.useRef(null);
+      const indicatorRef = React104.useRef(null);
       const {
         transitionStatus,
         setMounted
@@ -107026,11 +106992,11 @@ var init_ComboboxItemIndicator = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/chips/ComboboxChips.js
-var React104, import_jsx_runtime45, ComboboxChips;
+var React105, import_jsx_runtime46, ComboboxChips;
 var init_ComboboxChips = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/chips/ComboboxChips.js"() {
     "use client";
-    React104 = __toESM(require_react(), 1);
+    React105 = __toESM(require_react(), 1);
     init_store();
     init_useRenderElement();
     init_ComboboxChipsContext();
@@ -107038,8 +107004,8 @@ var init_ComboboxChips = __esm({
     init_ComboboxRootContext();
     init_store3();
     init_constants();
-    import_jsx_runtime45 = __toESM(require_jsx_runtime(), 1);
-    ComboboxChips = /* @__PURE__ */ React104.forwardRef(function ComboboxChips2(componentProps, forwardedRef) {
+    import_jsx_runtime46 = __toESM(require_jsx_runtime(), 1);
+    ComboboxChips = /* @__PURE__ */ React105.forwardRef(function ComboboxChips2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -107048,11 +107014,11 @@ var init_ComboboxChips = __esm({
       const store = useComboboxRootContext();
       const open = useStore(store, selectors2.open);
       const hasSelectionChips = useStore(store, selectors2.hasSelectionChips);
-      const [highlightedChipIndex, setHighlightedChipIndex] = React104.useState(void 0);
+      const [highlightedChipIndex, setHighlightedChipIndex] = React105.useState(void 0);
       if (open && highlightedChipIndex !== void 0) {
         setHighlightedChipIndex(void 0);
       }
-      const chipsRef = React104.useRef([]);
+      const chipsRef = React105.useRef([]);
       const element = useRenderElement("div", componentProps, {
         ref: [forwardedRef, store.state.chipsContainerRef],
         // NVDA enters browse mode instead of staying in focus mode when navigating with
@@ -107061,14 +107027,14 @@ var init_ComboboxChips = __esm({
           role: "toolbar"
         } : EMPTY_OBJECT, elementProps]
       });
-      const contextValue = React104.useMemo(() => ({
+      const contextValue = React105.useMemo(() => ({
         highlightedChipIndex,
         setHighlightedChipIndex,
         chipsRef
       }), [highlightedChipIndex, setHighlightedChipIndex, chipsRef]);
-      return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(ComboboxChipsContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(ComboboxChipsContext.Provider, {
         value: contextValue,
-        children: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(CompositeList, {
+        children: /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(CompositeList, {
           elementsRef: chipsRef,
           children: element
         })
@@ -107080,29 +107046,29 @@ var init_ComboboxChips = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/chip/ComboboxChipContext.js
 function useComboboxChipContext() {
-  const context = React105.useContext(ComboboxChipContext);
+  const context = React106.useContext(ComboboxChipContext);
   if (!context) {
     throw new Error(process.env.NODE_ENV !== "production" ? "useComboboxChipContext must be used within a ComboboxChip" : formatErrorMessage_default(17));
   }
   return context;
 }
-var React105, ComboboxChipContext;
+var React106, ComboboxChipContext;
 var init_ComboboxChipContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/chip/ComboboxChipContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React105 = __toESM(require_react(), 1);
-    ComboboxChipContext = /* @__PURE__ */ React105.createContext(void 0);
+    React106 = __toESM(require_react(), 1);
+    ComboboxChipContext = /* @__PURE__ */ React106.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ComboboxChipContext.displayName = "ComboboxChipContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/chip/ComboboxChip.js
-var React106, ReactDOM9, import_jsx_runtime46, ComboboxChip;
+var React107, ReactDOM9, import_jsx_runtime47, ComboboxChip;
 var init_ComboboxChip = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/chip/ComboboxChip.js"() {
     "use client";
-    React106 = __toESM(require_react(), 1);
+    React107 = __toESM(require_react(), 1);
     ReactDOM9 = __toESM(require_react_dom(), 1);
     init_store();
     init_useRenderElement();
@@ -107114,8 +107080,8 @@ var init_ComboboxChip = __esm({
     init_store3();
     init_createBaseUIEventDetails();
     init_reasons();
-    import_jsx_runtime46 = __toESM(require_jsx_runtime(), 1);
-    ComboboxChip = /* @__PURE__ */ React106.forwardRef(function ComboboxChip2(componentProps, forwardedRef) {
+    import_jsx_runtime47 = __toESM(require_jsx_runtime(), 1);
+    ComboboxChip = /* @__PURE__ */ React107.forwardRef(function ComboboxChip2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -107210,10 +107176,10 @@ var init_ComboboxChip = __esm({
           }
         }, elementProps]
       });
-      const contextValue = React106.useMemo(() => ({
+      const contextValue = React107.useMemo(() => ({
         index: index2
       }), [index2]);
-      return /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(ComboboxChipContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(ComboboxChipContext.Provider, {
         value: contextValue,
         children: element
       });
@@ -107223,11 +107189,11 @@ var init_ComboboxChip = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/chip-remove/ComboboxChipRemove.js
-var React107, ComboboxChipRemove;
+var React108, ComboboxChipRemove;
 var init_ComboboxChipRemove = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/combobox/chip-remove/ComboboxChipRemove.js"() {
     "use client";
-    React107 = __toESM(require_react(), 1);
+    React108 = __toESM(require_react(), 1);
     init_store();
     init_useRenderElement();
     init_ComboboxRootContext();
@@ -107238,7 +107204,7 @@ var init_ComboboxChipRemove = __esm({
     init_createBaseUIEventDetails();
     init_reasons();
     init_itemEquality();
-    ComboboxChipRemove = /* @__PURE__ */ React107.forwardRef(function ComboboxChipRemove2(componentProps, forwardedRef) {
+    ComboboxChipRemove = /* @__PURE__ */ React108.forwardRef(function ComboboxChipRemove2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -107404,9 +107370,9 @@ function useCompositeItem(params = {}) {
     index: index2
   } = useCompositeListItem(params);
   const isHighlighted = highlightedIndex === index2;
-  const itemRef = React108.useRef(null);
+  const itemRef = React109.useRef(null);
   const mergedRef = useMergedRefs(ref, itemRef);
-  const compositeProps = React108.useMemo(() => ({
+  const compositeProps = React109.useMemo(() => ({
     tabIndex: isHighlighted ? 0 : -1,
     onFocus() {
       onHighlightedIndexChange(index2);
@@ -107428,11 +107394,11 @@ function useCompositeItem(params = {}) {
     index: index2
   };
 }
-var React108;
+var React109;
 var init_useCompositeItem = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/item/useCompositeItem.js"() {
     "use client";
-    React108 = __toESM(require_react(), 1);
+    React109 = __toESM(require_react(), 1);
     init_useMergedRefs();
     init_CompositeRootContext();
     init_useCompositeListItem();
@@ -107467,14 +107433,14 @@ var init_context_menu = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/csp-provider/CSPContext.js
 function useCSPContext() {
-  return React109.useContext(CSPContext) ?? DEFAULT_CSP_CONTEXT_VALUE;
+  return React110.useContext(CSPContext) ?? DEFAULT_CSP_CONTEXT_VALUE;
 }
-var React109, CSPContext, DEFAULT_CSP_CONTEXT_VALUE;
+var React110, CSPContext, DEFAULT_CSP_CONTEXT_VALUE;
 var init_CSPContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/csp-provider/CSPContext.js"() {
     "use client";
-    React109 = __toESM(require_react(), 1);
-    CSPContext = /* @__PURE__ */ React109.createContext(void 0);
+    React110 = __toESM(require_react(), 1);
+    CSPContext = /* @__PURE__ */ React110.createContext(void 0);
     if (process.env.NODE_ENV !== "production") CSPContext.displayName = "CSPContext";
     DEFAULT_CSP_CONTEXT_VALUE = {
       disableStyleElements: false
@@ -107586,12 +107552,12 @@ function useCompositeRoot(params) {
     disabledIndices,
     modifierKeys = EMPTY_ARRAY2
   } = params;
-  const [internalHighlightedIndex, internalSetHighlightedIndex] = React110.useState(0);
+  const [internalHighlightedIndex, internalSetHighlightedIndex] = React111.useState(0);
   const isGrid = cols > 1;
-  const rootRef = React110.useRef(null);
+  const rootRef = React111.useRef(null);
   const mergedRef = useMergedRefs(rootRef, externalRef);
-  const elementsRef = React110.useRef([]);
-  const hasSetDefaultIndexRef = React110.useRef(false);
+  const elementsRef = React111.useRef([]);
+  const hasSetDefaultIndexRef = React111.useRef(false);
   const highlightedIndex = externalHighlightedIndex ?? internalHighlightedIndex;
   const onHighlightedIndexChange = useStableCallback((index2, shouldScrollIntoView = false) => {
     (externalSetHighlightedIndex ?? internalSetHighlightedIndex)(index2);
@@ -107613,7 +107579,7 @@ function useCompositeRoot(params) {
     }
     scrollIntoViewIfNeeded(rootRef.current, activeItem, direction, orientation);
   });
-  const props = React110.useMemo(() => ({
+  const props = React111.useMemo(() => ({
     "aria-orientation": orientation === "both" ? void 0 : orientation,
     ref: mergedRef,
     onFocus(event) {
@@ -107750,7 +107716,7 @@ function useCompositeRoot(params) {
       }
     }
   }), [cols, dense, direction, disabledIndices, elementsRef, enableHomeAndEndKeys, highlightedIndex, isGrid, itemSizes, loopFocus, mergedRef, modifierKeys, onHighlightedIndexChange, orientation, stopEventPropagation]);
-  return React110.useMemo(() => ({
+  return React111.useMemo(() => ({
     props,
     highlightedIndex,
     onHighlightedIndexChange,
@@ -107771,11 +107737,11 @@ function isModifierKeySet(event, ignoredModifierKeys) {
   }
   return false;
 }
-var React110, EMPTY_ARRAY2;
+var React111, EMPTY_ARRAY2;
 var init_useCompositeRoot = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/useCompositeRoot.js"() {
     "use client";
-    React110 = __toESM(require_react(), 1);
+    React111 = __toESM(require_react(), 1);
     init_isElementDisabled();
     init_useStableCallback();
     init_useMergedRefs();
@@ -107840,15 +107806,15 @@ function CompositeRoot(componentProps) {
     props: [defaultProps, ...props, elementProps],
     stateAttributesMapping: stateAttributesMapping14
   });
-  const contextValue = React111.useMemo(() => ({
+  const contextValue = React112.useMemo(() => ({
     highlightedIndex,
     onHighlightedIndexChange,
     highlightItemOnHover,
     relayKeyboardEvent
   }), [highlightedIndex, onHighlightedIndexChange, highlightItemOnHover, relayKeyboardEvent]);
-  return /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(CompositeRootContext.Provider, {
+  return /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(CompositeRootContext.Provider, {
     value: contextValue,
-    children: /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(CompositeList, {
+    children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(CompositeList, {
       elementsRef,
       onMapChange: (newMap) => {
         onMapChangeProp?.(newMap);
@@ -107858,18 +107824,18 @@ function CompositeRoot(componentProps) {
     })
   });
 }
-var React111, import_jsx_runtime47;
+var React112, import_jsx_runtime48;
 var init_CompositeRoot = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/CompositeRoot.js"() {
     "use client";
-    React111 = __toESM(require_react(), 1);
+    React112 = __toESM(require_react(), 1);
     init_CompositeList();
     init_useCompositeRoot();
     init_CompositeRootContext();
     init_useRenderElement();
     init_DirectionContext();
     init_constants();
-    import_jsx_runtime47 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime48 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -107919,15 +107885,15 @@ var init_number_field = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/FloatingPortalLite.js
-var React112, ReactDOM10, import_jsx_runtime48, FloatingPortalLite;
+var React113, ReactDOM10, import_jsx_runtime49, FloatingPortalLite;
 var init_FloatingPortalLite = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/FloatingPortalLite.js"() {
     "use client";
-    React112 = __toESM(require_react(), 1);
+    React113 = __toESM(require_react(), 1);
     ReactDOM10 = __toESM(require_react_dom(), 1);
     init_floating_ui_react();
-    import_jsx_runtime48 = __toESM(require_jsx_runtime(), 1);
-    FloatingPortalLite = /* @__PURE__ */ React112.forwardRef(function FloatingPortalLite2(componentProps, forwardedRef) {
+    import_jsx_runtime49 = __toESM(require_jsx_runtime(), 1);
+    FloatingPortalLite = /* @__PURE__ */ React113.forwardRef(function FloatingPortalLite2(componentProps, forwardedRef) {
       const {
         children,
         container,
@@ -107947,7 +107913,7 @@ var init_FloatingPortalLite = __esm({
       if (!portalSubtree && !portalNode) {
         return null;
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(React112.Fragment, {
+      return /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(React113.Fragment, {
         children: [portalSubtree, portalNode && /* @__PURE__ */ ReactDOM10.createPortal(children, portalNode)]
       });
     });
@@ -108002,19 +107968,19 @@ var init_radio_group = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/root/ScrollAreaRootContext.js
 function useScrollAreaRootContext() {
-  const context = React113.useContext(ScrollAreaRootContext);
+  const context = React114.useContext(ScrollAreaRootContext);
   if (context === void 0) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: ScrollAreaRootContext is missing. ScrollArea parts must be placed within <ScrollArea.Root>." : formatErrorMessage_default(53));
   }
   return context;
 }
-var React113, ScrollAreaRootContext;
+var React114, ScrollAreaRootContext;
 var init_ScrollAreaRootContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/root/ScrollAreaRootContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React113 = __toESM(require_react(), 1);
-    ScrollAreaRootContext = /* @__PURE__ */ React113.createContext(void 0);
+    React114 = __toESM(require_react(), 1);
+    ScrollAreaRootContext = /* @__PURE__ */ React114.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ScrollAreaRootContext.displayName = "ScrollAreaRootContext";
   }
 });
@@ -108077,15 +108043,15 @@ var init_ScrollAreaScrollbarDataAttributes = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/styles.js
-var import_jsx_runtime49, DISABLE_SCROLLBAR_CLASS_NAME, styleDisableScrollbar;
+var import_jsx_runtime50, DISABLE_SCROLLBAR_CLASS_NAME, styleDisableScrollbar;
 var init_styles = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/styles.js"() {
-    import_jsx_runtime49 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime50 = __toESM(require_jsx_runtime(), 1);
     DISABLE_SCROLLBAR_CLASS_NAME = "base-ui-disable-scrollbar";
     styleDisableScrollbar = {
       className: DISABLE_SCROLLBAR_CLASS_NAME,
       getElement(nonce) {
-        return /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("style", {
+        return /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("style", {
           nonce,
           href: DISABLE_SCROLLBAR_CLASS_NAME,
           precedence: "base-ui:low",
@@ -108161,11 +108127,11 @@ function normalizeOverflowEdgeThreshold(threshold) {
     yEnd: Math.max(0, threshold?.yEnd || 0)
   };
 }
-var React114, import_jsx_runtime50, DEFAULT_COORDS, DEFAULT_SIZE, DEFAULT_OVERFLOW_EDGES, DEFAULT_HIDDEN_STATE, ScrollAreaRoot;
+var React115, import_jsx_runtime51, DEFAULT_COORDS, DEFAULT_SIZE, DEFAULT_OVERFLOW_EDGES, DEFAULT_HIDDEN_STATE, ScrollAreaRoot;
 var init_ScrollAreaRoot = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/root/ScrollAreaRoot.js"() {
     "use client";
-    React114 = __toESM(require_react(), 1);
+    React115 = __toESM(require_react(), 1);
     init_useStableCallback();
     init_useTimeout();
     init_ScrollAreaRootContext();
@@ -108179,7 +108145,7 @@ var init_ScrollAreaRoot = __esm({
     init_stateAttributes();
     init_utils();
     init_CSPContext();
-    import_jsx_runtime50 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime51 = __toESM(require_jsx_runtime(), 1);
     DEFAULT_COORDS = {
       x: 0,
       y: 0
@@ -108199,7 +108165,7 @@ var init_ScrollAreaRoot = __esm({
       y: true,
       corner: true
     };
-    ScrollAreaRoot = /* @__PURE__ */ React114.forwardRef(function ScrollAreaRoot2(componentProps, forwardedRef) {
+    ScrollAreaRoot = /* @__PURE__ */ React115.forwardRef(function ScrollAreaRoot2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -108214,29 +108180,29 @@ var init_ScrollAreaRoot = __esm({
         nonce,
         disableStyleElements
       } = useCSPContext();
-      const [hovering, setHovering] = React114.useState(false);
-      const [scrollingX, setScrollingX] = React114.useState(false);
-      const [scrollingY, setScrollingY] = React114.useState(false);
-      const [touchModality, setTouchModality] = React114.useState(false);
-      const [hasMeasuredScrollbar, setHasMeasuredScrollbar] = React114.useState(false);
-      const [cornerSize, setCornerSize] = React114.useState(DEFAULT_SIZE);
-      const [thumbSize, setThumbSize] = React114.useState(DEFAULT_SIZE);
-      const [overflowEdges, setOverflowEdges] = React114.useState(DEFAULT_OVERFLOW_EDGES);
-      const [hiddenState, setHiddenState] = React114.useState(DEFAULT_HIDDEN_STATE);
-      const rootRef = React114.useRef(null);
-      const viewportRef = React114.useRef(null);
-      const scrollbarYRef = React114.useRef(null);
-      const scrollbarXRef = React114.useRef(null);
-      const thumbYRef = React114.useRef(null);
-      const thumbXRef = React114.useRef(null);
-      const cornerRef = React114.useRef(null);
-      const thumbDraggingRef = React114.useRef(false);
-      const startYRef = React114.useRef(0);
-      const startXRef = React114.useRef(0);
-      const startScrollTopRef = React114.useRef(0);
-      const startScrollLeftRef = React114.useRef(0);
-      const currentOrientationRef = React114.useRef("vertical");
-      const scrollPositionRef = React114.useRef(DEFAULT_COORDS);
+      const [hovering, setHovering] = React115.useState(false);
+      const [scrollingX, setScrollingX] = React115.useState(false);
+      const [scrollingY, setScrollingY] = React115.useState(false);
+      const [touchModality, setTouchModality] = React115.useState(false);
+      const [hasMeasuredScrollbar, setHasMeasuredScrollbar] = React115.useState(false);
+      const [cornerSize, setCornerSize] = React115.useState(DEFAULT_SIZE);
+      const [thumbSize, setThumbSize] = React115.useState(DEFAULT_SIZE);
+      const [overflowEdges, setOverflowEdges] = React115.useState(DEFAULT_OVERFLOW_EDGES);
+      const [hiddenState, setHiddenState] = React115.useState(DEFAULT_HIDDEN_STATE);
+      const rootRef = React115.useRef(null);
+      const viewportRef = React115.useRef(null);
+      const scrollbarYRef = React115.useRef(null);
+      const scrollbarXRef = React115.useRef(null);
+      const thumbYRef = React115.useRef(null);
+      const thumbXRef = React115.useRef(null);
+      const cornerRef = React115.useRef(null);
+      const thumbDraggingRef = React115.useRef(false);
+      const startYRef = React115.useRef(0);
+      const startXRef = React115.useRef(0);
+      const startScrollTopRef = React115.useRef(0);
+      const startScrollLeftRef = React115.useRef(0);
+      const currentOrientationRef = React115.useRef("vertical");
+      const scrollPositionRef = React115.useRef(DEFAULT_COORDS);
       const handleScroll = useStableCallback((scrollPosition) => {
         const offsetX = scrollPosition.x - scrollPositionRef.current.x;
         const offsetY = scrollPosition.y - scrollPositionRef.current.y;
@@ -108331,7 +108297,7 @@ var init_ScrollAreaRoot = __esm({
           setHovering(isTargetRootChild);
         }
       }
-      const state2 = React114.useMemo(() => ({
+      const state2 = React115.useMemo(() => ({
         scrolling: scrollingX || scrollingY,
         hasOverflowX: !hiddenState.x,
         hasOverflowY: !hiddenState.y,
@@ -108361,7 +108327,7 @@ var init_ScrollAreaRoot = __esm({
         props: [props, elementProps],
         stateAttributesMapping: scrollAreaStateAttributesMapping
       });
-      const contextValue = React114.useMemo(() => ({
+      const contextValue = React115.useMemo(() => ({
         handlePointerDown,
         handlePointerMove,
         handlePointerUp,
@@ -108394,7 +108360,7 @@ var init_ScrollAreaRoot = __esm({
         viewportState: state2,
         overflowEdgeThreshold
       }), [handlePointerDown, handlePointerMove, handlePointerUp, handleScroll, cornerSize, thumbSize, hasMeasuredScrollbar, touchModality, scrollingX, setScrollingX, scrollingY, setScrollingY, hovering, setHovering, rootId, hiddenState, overflowEdges, state2, overflowEdgeThreshold]);
-      return /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)(ScrollAreaRootContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime51.jsxs)(ScrollAreaRootContext.Provider, {
         value: contextValue,
         children: [!disableStyleElements && styleDisableScrollbar.getElement(nonce), element]
       });
@@ -108405,19 +108371,19 @@ var init_ScrollAreaRoot = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/viewport/ScrollAreaViewportContext.js
 function useScrollAreaViewportContext() {
-  const context = React115.useContext(ScrollAreaViewportContext);
+  const context = React116.useContext(ScrollAreaViewportContext);
   if (context === void 0) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: ScrollAreaViewportContext missing. ScrollAreaViewport parts must be placed within <ScrollArea.Viewport>." : formatErrorMessage_default(55));
   }
   return context;
 }
-var React115, ScrollAreaViewportContext;
+var React116, ScrollAreaViewportContext;
 var init_ScrollAreaViewportContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/viewport/ScrollAreaViewportContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React115 = __toESM(require_react(), 1);
-    ScrollAreaViewportContext = /* @__PURE__ */ React115.createContext(void 0);
+    React116 = __toESM(require_react(), 1);
+    ScrollAreaViewportContext = /* @__PURE__ */ React116.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ScrollAreaViewportContext.displayName = "ScrollAreaViewportContext";
   }
 });
@@ -108526,11 +108492,11 @@ function mergeHiddenState(prevState, nextState) {
   }
   return nextState;
 }
-var React116, import_jsx_runtime51, scrollAreaOverflowVarsRegistered, HAS_RESIZE_OBSERVER, ScrollAreaViewport;
+var React117, import_jsx_runtime52, scrollAreaOverflowVarsRegistered, HAS_RESIZE_OBSERVER, ScrollAreaViewport;
 var init_ScrollAreaViewport = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/viewport/ScrollAreaViewport.js"() {
     "use client";
-    React116 = __toESM(require_react(), 1);
+    React117 = __toESM(require_react(), 1);
     init_useStableCallback();
     init_useIsoLayoutEffect();
     init_detectBrowser();
@@ -108547,10 +108513,10 @@ var init_ScrollAreaViewport = __esm({
     init_stateAttributes();
     init_ScrollAreaViewportCssVars();
     init_scrollEdges();
-    import_jsx_runtime51 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime52 = __toESM(require_jsx_runtime(), 1);
     scrollAreaOverflowVarsRegistered = false;
     HAS_RESIZE_OBSERVER = typeof ResizeObserver !== "undefined";
-    ScrollAreaViewport = /* @__PURE__ */ React116.forwardRef(function ScrollAreaViewport2(componentProps, forwardedRef) {
+    ScrollAreaViewport = /* @__PURE__ */ React117.forwardRef(function ScrollAreaViewport2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -108579,8 +108545,8 @@ var init_ScrollAreaViewport = __esm({
         scrollingY
       } = useScrollAreaRootContext();
       const direction = useDirection();
-      const programmaticScrollRef = React116.useRef(true);
-      const lastMeasuredViewportMetricsRef = React116.useRef([NaN, NaN, NaN, NaN]);
+      const programmaticScrollRef = React117.useRef(true);
+      const lastMeasuredViewportMetricsRef = React117.useRef([NaN, NaN, NaN, NaN]);
       const scrollEndTimeout = useTimeout();
       const waitForAnimationsTimeout = useTimeout();
       const computeThumbPosition = useStableCallback(() => {
@@ -108728,7 +108694,7 @@ var init_ScrollAreaViewport = __esm({
           setHovering(true);
         }
       }, [viewportRef, setHovering]);
-      React116.useEffect(() => {
+      React117.useEffect(() => {
         const viewport = viewportRef.current;
         if (!HAS_RESIZE_OBSERVER || !viewport) {
           return void 0;
@@ -108796,7 +108762,7 @@ var init_ScrollAreaViewport = __esm({
         onPointerEnter: handleUserInteraction,
         onKeyDown: handleUserInteraction
       };
-      const viewportState = React116.useMemo(() => ({
+      const viewportState = React117.useMemo(() => ({
         scrolling: scrollingX || scrollingY,
         hasOverflowX: !hiddenState.x,
         hasOverflowY: !hiddenState.y,
@@ -108812,10 +108778,10 @@ var init_ScrollAreaViewport = __esm({
         props: [props, elementProps],
         stateAttributesMapping: scrollAreaStateAttributesMapping
       });
-      const contextValue = React116.useMemo(() => ({
+      const contextValue = React117.useMemo(() => ({
         computeThumbPosition
       }), [computeThumbPosition]);
-      return /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(ScrollAreaViewportContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(ScrollAreaViewportContext.Provider, {
         value: contextValue,
         children: element
       });
@@ -108826,19 +108792,19 @@ var init_ScrollAreaViewport = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/scrollbar/ScrollAreaScrollbarContext.js
 function useScrollAreaScrollbarContext() {
-  const context = React117.useContext(ScrollAreaScrollbarContext);
+  const context = React118.useContext(ScrollAreaScrollbarContext);
   if (context === void 0) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: ScrollAreaScrollbarContext is missing. ScrollAreaScrollbar parts must be placed within <ScrollArea.Scrollbar>." : formatErrorMessage_default(54));
   }
   return context;
 }
-var React117, ScrollAreaScrollbarContext;
+var React118, ScrollAreaScrollbarContext;
 var init_ScrollAreaScrollbarContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/scrollbar/ScrollAreaScrollbarContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React117 = __toESM(require_react(), 1);
-    ScrollAreaScrollbarContext = /* @__PURE__ */ React117.createContext(void 0);
+    React118 = __toESM(require_react(), 1);
+    ScrollAreaScrollbarContext = /* @__PURE__ */ React118.createContext(void 0);
     if (process.env.NODE_ENV !== "production") ScrollAreaScrollbarContext.displayName = "ScrollAreaScrollbarContext";
   }
 });
@@ -108856,11 +108822,11 @@ var init_ScrollAreaScrollbarCssVars = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/scrollbar/ScrollAreaScrollbar.js
-var React118, import_jsx_runtime52, ScrollAreaScrollbar;
+var React119, import_jsx_runtime53, ScrollAreaScrollbar;
 var init_ScrollAreaScrollbar = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/scrollbar/ScrollAreaScrollbar.js"() {
     "use client";
-    React118 = __toESM(require_react(), 1);
+    React119 = __toESM(require_react(), 1);
     init_ScrollAreaRootContext();
     init_ScrollAreaScrollbarContext();
     init_useRenderElement();
@@ -108869,8 +108835,8 @@ var init_ScrollAreaScrollbar = __esm({
     init_ScrollAreaScrollbarCssVars();
     init_DirectionContext();
     init_stateAttributes();
-    import_jsx_runtime52 = __toESM(require_jsx_runtime(), 1);
-    ScrollAreaScrollbar = /* @__PURE__ */ React118.forwardRef(function ScrollAreaScrollbar2(componentProps, forwardedRef) {
+    import_jsx_runtime53 = __toESM(require_jsx_runtime(), 1);
+    ScrollAreaScrollbar = /* @__PURE__ */ React119.forwardRef(function ScrollAreaScrollbar2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -108912,7 +108878,7 @@ var init_ScrollAreaScrollbar = __esm({
       };
       const direction = useDirection();
       const hideTrackUntilMeasured = !hasMeasuredScrollbar && !keepMounted;
-      React118.useEffect(() => {
+      React119.useEffect(() => {
         const viewportEl = viewportRef.current;
         const scrollbarEl = orientation === "vertical" ? scrollbarYRef.current : scrollbarXRef.current;
         if (!scrollbarEl) {
@@ -109027,7 +108993,7 @@ var init_ScrollAreaScrollbar = __esm({
         props: [props, elementProps],
         stateAttributesMapping: scrollAreaStateAttributesMapping
       });
-      const contextValue = React118.useMemo(() => ({
+      const contextValue = React119.useMemo(() => ({
         orientation
       }), [orientation]);
       const isHidden = orientation === "vertical" ? hiddenState.y : hiddenState.x;
@@ -109035,7 +109001,7 @@ var init_ScrollAreaScrollbar = __esm({
       if (!shouldRender) {
         return null;
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(ScrollAreaScrollbarContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(ScrollAreaScrollbarContext.Provider, {
         value: contextValue,
         children: element
       });
@@ -109045,23 +109011,23 @@ var init_ScrollAreaScrollbar = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/content/ScrollAreaContent.js
-var React119, ScrollAreaContent;
+var React120, ScrollAreaContent;
 var init_ScrollAreaContent = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/content/ScrollAreaContent.js"() {
     "use client";
-    React119 = __toESM(require_react(), 1);
+    React120 = __toESM(require_react(), 1);
     init_useIsoLayoutEffect();
     init_ScrollAreaViewportContext();
     init_useRenderElement();
     init_ScrollAreaRootContext();
     init_stateAttributes();
-    ScrollAreaContent = /* @__PURE__ */ React119.forwardRef(function ScrollAreaContent2(componentProps, forwardedRef) {
+    ScrollAreaContent = /* @__PURE__ */ React120.forwardRef(function ScrollAreaContent2(componentProps, forwardedRef) {
       const {
         render,
         className,
         ...elementProps
       } = componentProps;
-      const contentWrapperRef = React119.useRef(null);
+      const contentWrapperRef = React120.useRef(null);
       const {
         computeThumbPosition
       } = useScrollAreaViewportContext();
@@ -109105,16 +109071,16 @@ var init_ScrollAreaContent = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/thumb/ScrollAreaThumb.js
-var React120, ScrollAreaThumb;
+var React121, ScrollAreaThumb;
 var init_ScrollAreaThumb = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/thumb/ScrollAreaThumb.js"() {
     "use client";
-    React120 = __toESM(require_react(), 1);
+    React121 = __toESM(require_react(), 1);
     init_ScrollAreaRootContext();
     init_ScrollAreaScrollbarContext();
     init_ScrollAreaScrollbarCssVars();
     init_useRenderElement();
-    ScrollAreaThumb = /* @__PURE__ */ React120.forwardRef(function ScrollAreaThumb2(componentProps, forwardedRef) {
+    ScrollAreaThumb = /* @__PURE__ */ React121.forwardRef(function ScrollAreaThumb2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -109169,14 +109135,14 @@ var init_ScrollAreaThumb = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/corner/ScrollAreaCorner.js
-var React121, ScrollAreaCorner;
+var React122, ScrollAreaCorner;
 var init_ScrollAreaCorner = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/scroll-area/corner/ScrollAreaCorner.js"() {
     "use client";
-    React121 = __toESM(require_react(), 1);
+    React122 = __toESM(require_react(), 1);
     init_ScrollAreaRootContext();
     init_useRenderElement();
-    ScrollAreaCorner = /* @__PURE__ */ React121.forwardRef(function ScrollAreaCorner2(componentProps, forwardedRef) {
+    ScrollAreaCorner = /* @__PURE__ */ React122.forwardRef(function ScrollAreaCorner2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -109238,28 +109204,28 @@ var init_scroll_area = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/root/SelectRootContext.js
 function useSelectRootContext() {
-  const context = React122.useContext(SelectRootContext);
+  const context = React123.useContext(SelectRootContext);
   if (context === null) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: SelectRootContext is missing. Select parts must be placed within <Select.Root>." : formatErrorMessage_default(60));
   }
   return context;
 }
 function useSelectFloatingContext() {
-  const context = React122.useContext(SelectFloatingContext);
+  const context = React123.useContext(SelectFloatingContext);
   if (context === null) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: SelectFloatingContext is missing. Select parts must be placed within <Select.Root>." : formatErrorMessage_default(61));
   }
   return context;
 }
-var React122, SelectRootContext, SelectFloatingContext;
+var React123, SelectRootContext, SelectFloatingContext;
 var init_SelectRootContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/root/SelectRootContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React122 = __toESM(require_react(), 1);
-    SelectRootContext = /* @__PURE__ */ React122.createContext(null);
+    React123 = __toESM(require_react(), 1);
+    SelectRootContext = /* @__PURE__ */ React123.createContext(null);
     if (process.env.NODE_ENV !== "production") SelectRootContext.displayName = "SelectRootContext";
-    SelectFloatingContext = /* @__PURE__ */ React122.createContext(null);
+    SelectFloatingContext = /* @__PURE__ */ React123.createContext(null);
     if (process.env.NODE_ENV !== "production") SelectFloatingContext.displayName = "SelectFloatingContext";
   }
 });
@@ -109391,21 +109357,21 @@ function SelectRoot(props) {
     name: "Select",
     state: "open"
   });
-  const listRef = React123.useRef([]);
-  const labelsRef = React123.useRef([]);
-  const popupRef = React123.useRef(null);
-  const scrollHandlerRef = React123.useRef(null);
-  const scrollArrowsMountedCountRef = React123.useRef(0);
-  const valueRef = React123.useRef(null);
-  const valuesRef = React123.useRef([]);
-  const typingRef = React123.useRef(false);
-  const keyboardActiveRef = React123.useRef(false);
-  const selectedItemTextRef = React123.useRef(null);
-  const selectionRef = React123.useRef({
+  const listRef = React124.useRef([]);
+  const labelsRef = React124.useRef([]);
+  const popupRef = React124.useRef(null);
+  const scrollHandlerRef = React124.useRef(null);
+  const scrollArrowsMountedCountRef = React124.useRef(0);
+  const valueRef = React124.useRef(null);
+  const valuesRef = React124.useRef([]);
+  const typingRef = React124.useRef(false);
+  const keyboardActiveRef = React124.useRef(false);
+  const selectedItemTextRef = React124.useRef(null);
+  const selectionRef = React124.useRef({
     allowSelectedMouseUp: false,
     allowUnselectedMouseUp: false
   });
-  const alignItemWithTriggerActiveRef = React123.useRef(false);
+  const alignItemWithTriggerActiveRef = React124.useRef(false);
   const {
     mounted,
     setMounted,
@@ -109445,13 +109411,13 @@ function SelectRoot(props) {
   const selectedIndex = useStore(store, selectors3.selectedIndex);
   const triggerElement = useStore(store, selectors3.triggerElement);
   const positionerElement = useStore(store, selectors3.positionerElement);
-  const serializedValue = React123.useMemo(() => {
+  const serializedValue = React124.useMemo(() => {
     if (multiple && Array.isArray(value) && value.length === 0) {
       return "";
     }
     return stringifyAsValue(value, itemToStringValue);
   }, [multiple, value, itemToStringValue]);
-  const fieldStringValue = React123.useMemo(() => {
+  const fieldStringValue = React124.useMemo(() => {
     if (multiple && Array.isArray(value)) {
       return value.map((currentValue) => stringifyAsValue(currentValue, itemToStringValue));
     }
@@ -109466,7 +109432,7 @@ function SelectRoot(props) {
     name,
     getValue: () => fieldStringValue
   });
-  const initialValueRef = React123.useRef(value);
+  const initialValueRef = React124.useRef(value);
   useIsoLayoutEffect(() => {
     if (value !== initialValueRef.current) {
       store.set("forceMount", true);
@@ -109538,7 +109504,7 @@ function SelectRoot(props) {
       }
     }
   });
-  React123.useImperativeHandle(actionsRef, () => ({
+  React124.useImperativeHandle(actionsRef, () => ({
     unmount: handleUnmount
   }), [handleUnmount]);
   const setValue = useStableCallback((nextValue, eventDetails) => {
@@ -109616,7 +109582,7 @@ function SelectRoot(props) {
     getFloatingProps,
     getItemProps
   } = useInteractions([click, dismiss, listNavigation2, typeahead]);
-  const mergedTriggerProps = React123.useMemo(() => {
+  const mergedTriggerProps = React124.useMemo(() => {
     return mergeProps(getReferenceProps(), interactionTypeProps, generatedId ? {
       id: generatedId
     } : EMPTY_OBJECT);
@@ -109645,7 +109611,7 @@ function SelectRoot(props) {
       openMethod
     });
   }, [store, generatedId, modal, multiple, value, open, mounted, transitionStatus, getFloatingProps, mergedTriggerProps, items, itemToStringLabel, itemToStringValue, isItemEqualToValue, openMethod]);
-  const contextValue = React123.useMemo(() => ({
+  const contextValue = React124.useMemo(() => ({
     store,
     name,
     required,
@@ -109679,24 +109645,24 @@ function SelectRoot(props) {
   const ref = useMergedRefs(inputRef, validation.inputRef);
   const hasMultipleSelection = multiple && Array.isArray(value) && value.length > 0;
   const hiddenInputName = multiple ? void 0 : name;
-  const hiddenInputs = React123.useMemo(() => {
+  const hiddenInputs = React124.useMemo(() => {
     if (!multiple || !Array.isArray(value) || !name) {
       return null;
     }
     return value.map((v) => {
       const currentSerializedValue = stringifyAsValue(v, itemToStringValue);
-      return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("input", {
+      return /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("input", {
         type: "hidden",
         name,
         value: currentSerializedValue
       }, currentSerializedValue);
     });
   }, [multiple, value, name, itemToStringValue]);
-  return /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(SelectRootContext.Provider, {
+  return /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(SelectRootContext.Provider, {
     value: contextValue,
-    children: /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(SelectFloatingContext.Provider, {
+    children: /* @__PURE__ */ (0, import_jsx_runtime54.jsxs)(SelectFloatingContext.Provider, {
       value: floatingContext,
-      children: [children, /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("input", {
+      children: [children, /* @__PURE__ */ (0, import_jsx_runtime54.jsx)("input", {
         ...validation.getInputValidationProps({
           onFocus() {
             store.state.triggerElement?.focus({
@@ -109750,11 +109716,11 @@ function SelectRoot(props) {
     })
   });
 }
-var React123, import_jsx_runtime53;
+var React124, import_jsx_runtime54;
 var init_SelectRoot = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/root/SelectRoot.js"() {
     "use client";
-    React123 = __toESM(require_react(), 1);
+    React124 = __toESM(require_react(), 1);
     init_visuallyHidden();
     init_useMergedRefs();
     init_useRefWithInit();
@@ -109781,16 +109747,16 @@ var init_SelectRoot = __esm({
     init_useValueChanged();
     init_useOpenInteractionType();
     init_merge_props();
-    import_jsx_runtime53 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime54 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/label/SelectLabel.js
-var React124, SelectLabel;
+var React125, SelectLabel;
 var init_SelectLabel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/label/SelectLabel.js"() {
     "use client";
-    React124 = __toESM(require_react(), 1);
+    React125 = __toESM(require_react(), 1);
     init_store();
     init_useRenderElement();
     init_FieldRootContext();
@@ -109799,7 +109765,7 @@ var init_SelectLabel = __esm({
     init_resolveAriaLabelledBy();
     init_SelectRootContext();
     init_store4();
-    SelectLabel = /* @__PURE__ */ React124.forwardRef(function SelectLabel2(componentProps, forwardedRef) {
+    SelectLabel = /* @__PURE__ */ React125.forwardRef(function SelectLabel2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -109833,11 +109799,11 @@ var init_SelectLabel = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/trigger/SelectTrigger.js
-var React125, BOUNDARY_OFFSET2, SELECTED_DELAY, UNSELECTED_DELAY, stateAttributesMapping5, SelectTrigger;
+var React126, BOUNDARY_OFFSET2, SELECTED_DELAY, UNSELECTED_DELAY, stateAttributesMapping5, SelectTrigger;
 var init_SelectTrigger = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/trigger/SelectTrigger.js"() {
     "use client";
-    React125 = __toESM(require_react(), 1);
+    React126 = __toESM(require_react(), 1);
     init_owner();
     init_useTimeout();
     init_useStableCallback();
@@ -109867,7 +109833,7 @@ var init_SelectTrigger = __esm({
       ...fieldValidityMapping,
       value: () => null
     };
-    SelectTrigger = /* @__PURE__ */ React125.forwardRef(function SelectTrigger2(componentProps, forwardedRef) {
+    SelectTrigger = /* @__PURE__ */ React126.forwardRef(function SelectTrigger2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -109914,7 +109880,7 @@ var init_SelectTrigger = __esm({
         id
       });
       const positionerRef = useValueAsRef(positionerElement);
-      const triggerRef = React125.useRef(null);
+      const triggerRef = React126.useRef(null);
       const {
         getButtonProps,
         buttonRef
@@ -109930,7 +109896,7 @@ var init_SelectTrigger = __esm({
       const timeoutMouseDown = useTimeout();
       const selectedDelayTimeout = useTimeout();
       const unselectedDelayTimeout = useTimeout();
-      React125.useEffect(() => {
+      React126.useEffect(() => {
         if (open) {
           const hasSelectedItemInList = hasSelectedValue || hasNullItemLabel2;
           const shouldDelayUnselectedMouseUpLonger = !hasSelectedItemInList;
@@ -109959,7 +109925,7 @@ var init_SelectTrigger = __esm({
         timeoutMouseDown.clear();
         return void 0;
       }, [open, hasSelectedValue, hasNullItemLabel2, selectionRef, timeoutMouseDown, selectedDelayTimeout, unselectedDelayTimeout]);
-      const ariaControlsId = React125.useMemo(() => {
+      const ariaControlsId = React126.useMemo(() => {
         return listElement?.id ?? getFloatingFocusElement(positionerElement)?.id;
       }, [listElement, positionerElement]);
       const props = mergeProps(triggerProps, {
@@ -110045,11 +110011,11 @@ var init_SelectTrigger = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/value/SelectValue.js
-var React126, stateAttributesMapping6, SelectValue;
+var React127, stateAttributesMapping6, SelectValue;
 var init_SelectValue = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/value/SelectValue.js"() {
     "use client";
-    React126 = __toESM(require_react(), 1);
+    React127 = __toESM(require_react(), 1);
     init_store();
     init_useRenderElement();
     init_SelectRootContext();
@@ -110058,7 +110024,7 @@ var init_SelectValue = __esm({
     stateAttributesMapping6 = {
       value: () => null
     };
-    SelectValue = /* @__PURE__ */ React126.forwardRef(function SelectValue2(componentProps, forwardedRef) {
+    SelectValue = /* @__PURE__ */ React127.forwardRef(function SelectValue2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -110107,17 +110073,17 @@ var init_SelectValue = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/icon/SelectIcon.js
-var React127, SelectIcon;
+var React128, SelectIcon;
 var init_SelectIcon = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/icon/SelectIcon.js"() {
     "use client";
-    React127 = __toESM(require_react(), 1);
+    React128 = __toESM(require_react(), 1);
     init_store();
     init_useRenderElement();
     init_SelectRootContext();
     init_popupStateMapping();
     init_store4();
-    SelectIcon = /* @__PURE__ */ React127.forwardRef(function SelectIcon2(componentProps, forwardedRef) {
+    SelectIcon = /* @__PURE__ */ React128.forwardRef(function SelectIcon2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -110146,29 +110112,29 @@ var init_SelectIcon = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/portal/SelectPortalContext.js
-var React128, SelectPortalContext;
+var React129, SelectPortalContext;
 var init_SelectPortalContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/portal/SelectPortalContext.js"() {
     "use client";
-    React128 = __toESM(require_react(), 1);
-    SelectPortalContext = /* @__PURE__ */ React128.createContext(void 0);
+    React129 = __toESM(require_react(), 1);
+    SelectPortalContext = /* @__PURE__ */ React129.createContext(void 0);
     if (process.env.NODE_ENV !== "production") SelectPortalContext.displayName = "SelectPortalContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/portal/SelectPortal.js
-var React129, import_jsx_runtime54, SelectPortal;
+var React130, import_jsx_runtime55, SelectPortal;
 var init_SelectPortal = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/portal/SelectPortal.js"() {
     "use client";
-    React129 = __toESM(require_react(), 1);
+    React130 = __toESM(require_react(), 1);
     init_store();
     init_floating_ui_react();
     init_SelectPortalContext();
     init_SelectRootContext();
     init_store4();
-    import_jsx_runtime54 = __toESM(require_jsx_runtime(), 1);
-    SelectPortal = /* @__PURE__ */ React129.forwardRef(function SelectPortal2(portalProps, forwardedRef) {
+    import_jsx_runtime55 = __toESM(require_jsx_runtime(), 1);
+    SelectPortal = /* @__PURE__ */ React130.forwardRef(function SelectPortal2(portalProps, forwardedRef) {
       const {
         store
       } = useSelectRootContext();
@@ -110178,9 +110144,9 @@ var init_SelectPortal = __esm({
       if (!shouldRender) {
         return null;
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(SelectPortalContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(SelectPortalContext.Provider, {
         value: true,
-        children: /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(FloatingPortal, {
+        children: /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(FloatingPortal, {
           ref: forwardedRef,
           ...portalProps
         })
@@ -110191,11 +110157,11 @@ var init_SelectPortal = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/backdrop/SelectBackdrop.js
-var React130, stateAttributesMapping7, SelectBackdrop;
+var React131, stateAttributesMapping7, SelectBackdrop;
 var init_SelectBackdrop = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/backdrop/SelectBackdrop.js"() {
     "use client";
-    React130 = __toESM(require_react(), 1);
+    React131 = __toESM(require_react(), 1);
     init_store();
     init_SelectRootContext();
     init_popupStateMapping();
@@ -110206,7 +110172,7 @@ var init_SelectBackdrop = __esm({
       ...popupStateMapping,
       ...transitionStatusMapping
     };
-    SelectBackdrop = /* @__PURE__ */ React130.forwardRef(function SelectBackdrop2(componentProps, forwardedRef) {
+    SelectBackdrop = /* @__PURE__ */ React131.forwardRef(function SelectBackdrop2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -110243,19 +110209,19 @@ var init_SelectBackdrop = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/positioner/SelectPositionerContext.js
 function useSelectPositionerContext() {
-  const context = React131.useContext(SelectPositionerContext);
+  const context = React132.useContext(SelectPositionerContext);
   if (!context) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: SelectPositionerContext is missing. SelectPositioner parts must be placed within <Select.Positioner>." : formatErrorMessage_default(59));
   }
   return context;
 }
-var React131, SelectPositionerContext;
+var React132, SelectPositionerContext;
 var init_SelectPositionerContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/positioner/SelectPositionerContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React131 = __toESM(require_react(), 1);
-    SelectPositionerContext = /* @__PURE__ */ React131.createContext(void 0);
+    React132 = __toESM(require_react(), 1);
+    SelectPositionerContext = /* @__PURE__ */ React132.createContext(void 0);
     if (process.env.NODE_ENV !== "production") SelectPositionerContext.displayName = "SelectPositionerContext";
   }
 });
@@ -110279,11 +110245,11 @@ var init_utils4 = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/positioner/SelectPositioner.js
-var React132, import_jsx_runtime55, FIXED, SelectPositioner;
+var React133, import_jsx_runtime56, FIXED, SelectPositioner;
 var init_SelectPositioner = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/positioner/SelectPositioner.js"() {
     "use client";
-    React132 = __toESM(require_react(), 1);
+    React133 = __toESM(require_react(), 1);
     init_inertValue();
     init_useIsoLayoutEffect();
     init_useScrollLock();
@@ -110303,11 +110269,11 @@ var init_SelectPositioner = __esm({
     init_createBaseUIEventDetails();
     init_reasons();
     init_itemEquality();
-    import_jsx_runtime55 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime56 = __toESM(require_jsx_runtime(), 1);
     FIXED = {
       position: "fixed"
     };
-    SelectPositioner = /* @__PURE__ */ React132.forwardRef(function SelectPositioner2(componentProps, forwardedRef) {
+    SelectPositioner = /* @__PURE__ */ React133.forwardRef(function SelectPositioner2(componentProps, forwardedRef) {
       const {
         anchor,
         positionMethod = "absolute",
@@ -110347,9 +110313,9 @@ var init_SelectPositioner = __esm({
       const triggerElement = useStore(store, selectors3.triggerElement);
       const isItemEqualToValue = useStore(store, selectors3.isItemEqualToValue);
       const transitionStatus = useStore(store, selectors3.transitionStatus);
-      const scrollUpArrowRef = React132.useRef(null);
-      const scrollDownArrowRef = React132.useRef(null);
-      const [controlledAlignItemWithTrigger, setControlledAlignItemWithTrigger] = React132.useState(alignItemWithTrigger);
+      const scrollUpArrowRef = React133.useRef(null);
+      const scrollDownArrowRef = React133.useRef(null);
+      const [controlledAlignItemWithTrigger, setControlledAlignItemWithTrigger] = React133.useState(alignItemWithTrigger);
       const alignItemWithTriggerActive = mounted && controlledAlignItemWithTrigger && openMethod !== "touch";
       if (!mounted && controlledAlignItemWithTrigger !== alignItemWithTrigger) {
         setControlledAlignItemWithTrigger(alignItemWithTrigger);
@@ -110364,7 +110330,7 @@ var init_SelectPositioner = __esm({
           }
         }
       }, [store, mounted]);
-      React132.useImperativeHandle(alignItemWithTriggerActiveRef, () => alignItemWithTriggerActive);
+      React133.useImperativeHandle(alignItemWithTriggerActiveRef, () => alignItemWithTriggerActive);
       useScrollLock((alignItemWithTriggerActive || modal) && open && openMethod !== "touch", triggerElement);
       const positioning = useAnchorPositioning({
         anchor,
@@ -110385,7 +110351,7 @@ var init_SelectPositioner = __esm({
       });
       const renderedSide = alignItemWithTriggerActive ? "none" : positioning.side;
       const positionerStyles = alignItemWithTriggerActive ? FIXED : positioning.positionerStyles;
-      const defaultProps = React132.useMemo(() => {
+      const defaultProps = React133.useMemo(() => {
         const hiddenStyles = {};
         if (!open) {
           hiddenStyles.pointerEvents = "none";
@@ -110414,7 +110380,7 @@ var init_SelectPositioner = __esm({
         stateAttributesMapping: popupStateMapping,
         props: [defaultProps, getDisabledMountTransitionStyles(transitionStatus), elementProps]
       });
-      const prevMapSizeRef = React132.useRef(0);
+      const prevMapSizeRef = React133.useRef(0);
       const onMapChange = useStableCallback((map) => {
         if (map.size === 0 && prevMapSizeRef.current === 0) {
           return;
@@ -110464,7 +110430,7 @@ var init_SelectPositioner = __esm({
           clearStyles(popupRef.current, stylesToClear);
         }
       });
-      const contextValue = React132.useMemo(() => ({
+      const contextValue = React133.useMemo(() => ({
         ...positioning,
         side: renderedSide,
         alignItemWithTriggerActive,
@@ -110472,13 +110438,13 @@ var init_SelectPositioner = __esm({
         scrollUpArrowRef,
         scrollDownArrowRef
       }), [positioning, renderedSide, alignItemWithTriggerActive, setControlledAlignItemWithTrigger]);
-      return /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(CompositeList, {
+      return /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(CompositeList, {
         elementsRef: listRef,
         labelsRef,
         onMapChange,
-        children: /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)(SelectPositionerContext.Provider, {
+        children: /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)(SelectPositionerContext.Provider, {
           value: contextValue,
-          children: [mounted && modal && /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(InternalBackdrop, {
+          children: [mounted && modal && /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(InternalBackdrop, {
             inert: inertValue(!open),
             cutout: triggerElement
           }), element]
@@ -110539,11 +110505,11 @@ function unsetTransformStyles(popupElement) {
     }
   };
 }
-var React133, ReactDOM11, import_jsx_runtime56, SCROLL_EPS_PX, stateAttributesMapping8, SelectPopup, TRANSFORM_STYLE_RESETS;
+var React134, ReactDOM11, import_jsx_runtime57, SCROLL_EPS_PX, stateAttributesMapping8, SelectPopup, TRANSFORM_STYLE_RESETS;
 var init_SelectPopup = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/popup/SelectPopup.js"() {
     "use client";
-    React133 = __toESM(require_react(), 1);
+    React134 = __toESM(require_react(), 1);
     ReactDOM11 = __toESM(require_react_dom(), 1);
     init_floating_ui_utils();
     init_useTimeout();
@@ -110571,13 +110537,13 @@ var init_SelectPopup = __esm({
     init_getDisabledMountTransitionStyles();
     init_clamp();
     init_CSPContext();
-    import_jsx_runtime56 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime57 = __toESM(require_jsx_runtime(), 1);
     SCROLL_EPS_PX = 1;
     stateAttributesMapping8 = {
       ...popupStateMapping,
       ...transitionStatusMapping
     };
-    SelectPopup = /* @__PURE__ */ React133.forwardRef(function SelectPopup2(componentProps, forwardedRef) {
+    SelectPopup = /* @__PURE__ */ React134.forwardRef(function SelectPopup2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -110620,11 +110586,11 @@ var init_SelectPopup = __esm({
       const triggerElement = useStore(store, selectors3.triggerElement);
       const positionerElement = useStore(store, selectors3.positionerElement);
       const listElement = useStore(store, selectors3.listElement);
-      const initialHeightRef = React133.useRef(0);
-      const reachedMaxHeightRef = React133.useRef(false);
-      const maxHeightRef = React133.useRef(0);
-      const initialPlacedRef = React133.useRef(false);
-      const originalPositionerStylesRef = React133.useRef({});
+      const initialHeightRef = React134.useRef(0);
+      const reachedMaxHeightRef = React134.useRef(false);
+      const maxHeightRef = React134.useRef(0);
+      const initialPlacedRef = React134.useRef(false);
+      const originalPositionerStylesRef = React134.useRef({});
       const scrollArrowFrame = useAnimationFrame();
       const handleScroll = useStableCallback((scroller) => {
         if (!positionerElement || !popupRef.current || !initialPlacedRef.current) {
@@ -110712,7 +110678,7 @@ var init_SelectPopup = __esm({
         }
         handleScrollArrowVisibility();
       });
-      React133.useImperativeHandle(scrollHandlerRef, () => handleScroll, [handleScroll]);
+      React134.useImperativeHandle(scrollHandlerRef, () => handleScroll, [handleScroll]);
       useOpenChangeComplete({
         open,
         ref: popupRef,
@@ -110863,7 +110829,7 @@ var init_SelectPopup = __esm({
           }
         });
       }, [store, open, positionerElement, triggerElement, valueRef, selectedItemTextRef, popupRef, handleScrollArrowVisibility, alignItemWithTriggerActive, setControlledAlignItemWithTrigger, scrollArrowFrame, scrollDownArrowRef, scrollUpArrowRef, listElement]);
-      React133.useEffect(() => {
+      React134.useEffect(() => {
         if (!alignItemWithTriggerActive || !positionerElement || !open) {
           return void 0;
         }
@@ -110926,8 +110892,8 @@ var init_SelectPopup = __esm({
           className: !listElement && alignItemWithTriggerActive ? styleDisableScrollbar.className : void 0
         }, elementProps]
       });
-      return /* @__PURE__ */ (0, import_jsx_runtime56.jsxs)(React133.Fragment, {
-        children: [!disableStyleElements && styleDisableScrollbar.getElement(nonce), /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(FloatingFocusManager, {
+      return /* @__PURE__ */ (0, import_jsx_runtime57.jsxs)(React134.Fragment, {
+        children: [!disableStyleElements && styleDisableScrollbar.getElement(nonce), /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(FloatingFocusManager, {
           context: floatingRootContext,
           modal: false,
           disabled: !mounted,
@@ -110943,11 +110909,11 @@ var init_SelectPopup = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/list/SelectList.js
-var React134, SelectList;
+var React135, SelectList;
 var init_SelectList = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/list/SelectList.js"() {
     "use client";
-    React134 = __toESM(require_react(), 1);
+    React135 = __toESM(require_react(), 1);
     init_useStableCallback();
     init_store();
     init_SelectRootContext();
@@ -110956,7 +110922,7 @@ var init_SelectList = __esm({
     init_styles();
     init_utils4();
     init_store4();
-    SelectList = /* @__PURE__ */ React134.forwardRef(function SelectList2(componentProps, forwardedRef) {
+    SelectList = /* @__PURE__ */ React135.forwardRef(function SelectList2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -110999,29 +110965,29 @@ var init_SelectList = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/item/SelectItemContext.js
 function useSelectItemContext() {
-  const context = React135.useContext(SelectItemContext);
+  const context = React136.useContext(SelectItemContext);
   if (!context) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: SelectItemContext is missing. SelectItem parts must be placed within <Select.Item>." : formatErrorMessage_default(57));
   }
   return context;
 }
-var React135, SelectItemContext;
+var React136, SelectItemContext;
 var init_SelectItemContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/item/SelectItemContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React135 = __toESM(require_react(), 1);
-    SelectItemContext = /* @__PURE__ */ React135.createContext(void 0);
+    React136 = __toESM(require_react(), 1);
+    SelectItemContext = /* @__PURE__ */ React136.createContext(void 0);
     if (process.env.NODE_ENV !== "production") SelectItemContext.displayName = "SelectItemContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/item/SelectItem.js
-var React136, import_jsx_runtime57, SelectItem;
+var React137, import_jsx_runtime58, SelectItem;
 var init_SelectItem = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/item/SelectItem.js"() {
     "use client";
-    React136 = __toESM(require_react(), 1);
+    React137 = __toESM(require_react(), 1);
     init_useIsoLayoutEffect();
     init_useValueAsRef();
     init_isMouseWithinBounds();
@@ -111036,8 +111002,8 @@ var init_SelectItem = __esm({
     init_createBaseUIEventDetails();
     init_reasons();
     init_itemEquality();
-    import_jsx_runtime57 = __toESM(require_jsx_runtime(), 1);
-    SelectItem = /* @__PURE__ */ React136.memo(/* @__PURE__ */ React136.forwardRef(function SelectItem2(componentProps, forwardedRef) {
+    import_jsx_runtime58 = __toESM(require_jsx_runtime(), 1);
+    SelectItem = /* @__PURE__ */ React137.memo(/* @__PURE__ */ React137.forwardRef(function SelectItem2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -111047,7 +111013,7 @@ var init_SelectItem = __esm({
         nativeButton = false,
         ...elementProps
       } = componentProps;
-      const textRef = React136.useRef(null);
+      const textRef = React137.useRef(null);
       const listItem = useCompositeListItem({
         label,
         textRef,
@@ -111072,7 +111038,7 @@ var init_SelectItem = __esm({
       const isItemEqualToValue = useStore(store, selectors3.isItemEqualToValue);
       const index2 = listItem.index;
       const hasRegistered = index2 !== -1;
-      const itemRef = React136.useRef(null);
+      const itemRef = React137.useRef(null);
       const indexRef = useValueAsRef(index2);
       useIsoLayoutEffect(() => {
         if (!hasRegistered) {
@@ -111109,9 +111075,9 @@ var init_SelectItem = __esm({
       });
       rootProps.onFocus = void 0;
       rootProps.id = void 0;
-      const lastKeyRef = React136.useRef(null);
-      const pointerTypeRef = React136.useRef("mouse");
-      const didPointerDownRef = React136.useRef(false);
+      const lastKeyRef = React137.useRef(null);
+      const pointerTypeRef = React137.useRef("mouse");
+      const didPointerDownRef = React137.useRef(false);
       const {
         getButtonProps,
         buttonRef
@@ -111211,14 +111177,14 @@ var init_SelectItem = __esm({
         state: state2,
         props: [rootProps, defaultProps, elementProps, getButtonProps]
       });
-      const contextValue = React136.useMemo(() => ({
+      const contextValue = React137.useMemo(() => ({
         selected,
         indexRef,
         textRef,
         selectedByFocus,
         hasRegistered
       }), [selected, indexRef, textRef, selectedByFocus, hasRegistered]);
-      return /* @__PURE__ */ (0, import_jsx_runtime57.jsx)(SelectItemContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(SelectItemContext.Provider, {
         value: contextValue,
         children: element
       });
@@ -111228,18 +111194,18 @@ var init_SelectItem = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/item-indicator/SelectItemIndicator.js
-var React137, import_jsx_runtime58, SelectItemIndicator, Inner2;
+var React138, import_jsx_runtime59, SelectItemIndicator, Inner2;
 var init_SelectItemIndicator = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/item-indicator/SelectItemIndicator.js"() {
     "use client";
-    React137 = __toESM(require_react(), 1);
+    React138 = __toESM(require_react(), 1);
     init_SelectItemContext();
     init_useTransitionStatus();
     init_useOpenChangeComplete();
     init_useRenderElement();
     init_stateAttributesMapping();
-    import_jsx_runtime58 = __toESM(require_jsx_runtime(), 1);
-    SelectItemIndicator = /* @__PURE__ */ React137.forwardRef(function SelectItemIndicator2(componentProps, forwardedRef) {
+    import_jsx_runtime59 = __toESM(require_jsx_runtime(), 1);
+    SelectItemIndicator = /* @__PURE__ */ React138.forwardRef(function SelectItemIndicator2(componentProps, forwardedRef) {
       const keepMounted = componentProps.keepMounted ?? false;
       const {
         selected
@@ -111248,13 +111214,13 @@ var init_SelectItemIndicator = __esm({
       if (!shouldRender) {
         return null;
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime58.jsx)(Inner2, {
+      return /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(Inner2, {
         ...componentProps,
         ref: forwardedRef
       });
     });
     if (process.env.NODE_ENV !== "production") SelectItemIndicator.displayName = "SelectItemIndicator";
-    Inner2 = /* @__PURE__ */ React137.memo(/* @__PURE__ */ React137.forwardRef((componentProps, forwardedRef) => {
+    Inner2 = /* @__PURE__ */ React138.memo(/* @__PURE__ */ React138.forwardRef((componentProps, forwardedRef) => {
       const {
         render,
         className,
@@ -111264,7 +111230,7 @@ var init_SelectItemIndicator = __esm({
       const {
         selected
       } = useSelectItemContext();
-      const indicatorRef = React137.useRef(null);
+      const indicatorRef = React138.useRef(null);
       const {
         transitionStatus,
         setMounted
@@ -111298,15 +111264,15 @@ var init_SelectItemIndicator = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/item-text/SelectItemText.js
-var React138, SelectItemText;
+var React139, SelectItemText;
 var init_SelectItemText = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/item-text/SelectItemText.js"() {
     "use client";
-    React138 = __toESM(require_react(), 1);
+    React139 = __toESM(require_react(), 1);
     init_SelectRootContext();
     init_SelectItemContext();
     init_useRenderElement();
-    SelectItemText = /* @__PURE__ */ React138.memo(/* @__PURE__ */ React138.forwardRef(function SelectItemText2(componentProps, forwardedRef) {
+    SelectItemText = /* @__PURE__ */ React139.memo(/* @__PURE__ */ React139.forwardRef(function SelectItemText2(componentProps, forwardedRef) {
       const {
         indexRef,
         textRef,
@@ -111321,7 +111287,7 @@ var init_SelectItemText = __esm({
         render,
         ...elementProps
       } = componentProps;
-      const localRef = React138.useCallback((node) => {
+      const localRef = React139.useCallback((node) => {
         if (!node || !hasRegistered) {
           return;
         }
@@ -111341,11 +111307,11 @@ var init_SelectItemText = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/arrow/SelectArrow.js
-var React139, stateAttributesMapping9, SelectArrow;
+var React140, stateAttributesMapping9, SelectArrow;
 var init_SelectArrow = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/arrow/SelectArrow.js"() {
     "use client";
-    React139 = __toESM(require_react(), 1);
+    React140 = __toESM(require_react(), 1);
     init_store();
     init_SelectPositionerContext();
     init_SelectRootContext();
@@ -111357,7 +111323,7 @@ var init_SelectArrow = __esm({
       ...popupStateMapping,
       ...transitionStatusMapping
     };
-    SelectArrow = /* @__PURE__ */ React139.forwardRef(function SelectArrow2(componentProps, forwardedRef) {
+    SelectArrow = /* @__PURE__ */ React140.forwardRef(function SelectArrow2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -111400,11 +111366,11 @@ var init_SelectArrow = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/scroll-arrow/SelectScrollArrow.js
-var React140, SelectScrollArrow;
+var React141, SelectScrollArrow;
 var init_SelectScrollArrow = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/scroll-arrow/SelectScrollArrow.js"() {
     "use client";
-    React140 = __toESM(require_react(), 1);
+    React141 = __toESM(require_react(), 1);
     init_useTimeout();
     init_store();
     init_useIsoLayoutEffect();
@@ -111414,7 +111380,7 @@ var init_SelectScrollArrow = __esm({
     init_useOpenChangeComplete();
     init_useRenderElement();
     init_store4();
-    SelectScrollArrow = /* @__PURE__ */ React140.forwardRef(function SelectScrollArrow2(componentProps, forwardedRef) {
+    SelectScrollArrow = /* @__PURE__ */ React141.forwardRef(function SelectScrollArrow2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -111576,15 +111542,15 @@ var init_SelectScrollArrow = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/scroll-down-arrow/SelectScrollDownArrow.js
-var React141, import_jsx_runtime59, SelectScrollDownArrow;
+var React142, import_jsx_runtime60, SelectScrollDownArrow;
 var init_SelectScrollDownArrow = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/scroll-down-arrow/SelectScrollDownArrow.js"() {
     "use client";
-    React141 = __toESM(require_react(), 1);
+    React142 = __toESM(require_react(), 1);
     init_SelectScrollArrow();
-    import_jsx_runtime59 = __toESM(require_jsx_runtime(), 1);
-    SelectScrollDownArrow = /* @__PURE__ */ React141.forwardRef(function SelectScrollDownArrow2(props, forwardedRef) {
-      return /* @__PURE__ */ (0, import_jsx_runtime59.jsx)(SelectScrollArrow, {
+    import_jsx_runtime60 = __toESM(require_jsx_runtime(), 1);
+    SelectScrollDownArrow = /* @__PURE__ */ React142.forwardRef(function SelectScrollDownArrow2(props, forwardedRef) {
+      return /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(SelectScrollArrow, {
         ...props,
         ref: forwardedRef,
         direction: "down"
@@ -111595,15 +111561,15 @@ var init_SelectScrollDownArrow = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/scroll-up-arrow/SelectScrollUpArrow.js
-var React142, import_jsx_runtime60, SelectScrollUpArrow;
+var React143, import_jsx_runtime61, SelectScrollUpArrow;
 var init_SelectScrollUpArrow = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/scroll-up-arrow/SelectScrollUpArrow.js"() {
     "use client";
-    React142 = __toESM(require_react(), 1);
+    React143 = __toESM(require_react(), 1);
     init_SelectScrollArrow();
-    import_jsx_runtime60 = __toESM(require_jsx_runtime(), 1);
-    SelectScrollUpArrow = /* @__PURE__ */ React142.forwardRef(function SelectScrollUpArrow2(props, forwardedRef) {
-      return /* @__PURE__ */ (0, import_jsx_runtime60.jsx)(SelectScrollArrow, {
+    import_jsx_runtime61 = __toESM(require_jsx_runtime(), 1);
+    SelectScrollUpArrow = /* @__PURE__ */ React143.forwardRef(function SelectScrollUpArrow2(props, forwardedRef) {
+      return /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(SelectScrollArrow, {
         ...props,
         ref: forwardedRef,
         direction: "up"
@@ -111615,40 +111581,40 @@ var init_SelectScrollUpArrow = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/group/SelectGroupContext.js
 function useSelectGroupContext() {
-  const context = React143.useContext(SelectGroupContext);
+  const context = React144.useContext(SelectGroupContext);
   if (context === void 0) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: SelectGroupContext is missing. SelectGroup parts must be placed within <Select.Group>." : formatErrorMessage_default(56));
   }
   return context;
 }
-var React143, SelectGroupContext;
+var React144, SelectGroupContext;
 var init_SelectGroupContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/group/SelectGroupContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React143 = __toESM(require_react(), 1);
-    SelectGroupContext = /* @__PURE__ */ React143.createContext(void 0);
+    React144 = __toESM(require_react(), 1);
+    SelectGroupContext = /* @__PURE__ */ React144.createContext(void 0);
     if (process.env.NODE_ENV !== "production") SelectGroupContext.displayName = "SelectGroupContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/group/SelectGroup.js
-var React144, import_jsx_runtime61, SelectGroup;
+var React145, import_jsx_runtime62, SelectGroup;
 var init_SelectGroup = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/group/SelectGroup.js"() {
     "use client";
-    React144 = __toESM(require_react(), 1);
+    React145 = __toESM(require_react(), 1);
     init_SelectGroupContext();
     init_useRenderElement();
-    import_jsx_runtime61 = __toESM(require_jsx_runtime(), 1);
-    SelectGroup = /* @__PURE__ */ React144.forwardRef(function SelectGroup2(componentProps, forwardedRef) {
+    import_jsx_runtime62 = __toESM(require_jsx_runtime(), 1);
+    SelectGroup = /* @__PURE__ */ React145.forwardRef(function SelectGroup2(componentProps, forwardedRef) {
       const {
         className,
         render,
         ...elementProps
       } = componentProps;
-      const [labelId, setLabelId] = React144.useState();
-      const contextValue = React144.useMemo(() => ({
+      const [labelId, setLabelId] = React145.useState();
+      const contextValue = React145.useMemo(() => ({
         labelId,
         setLabelId
       }), [labelId, setLabelId]);
@@ -111659,7 +111625,7 @@ var init_SelectGroup = __esm({
           "aria-labelledby": labelId
         }, elementProps]
       });
-      return /* @__PURE__ */ (0, import_jsx_runtime61.jsx)(SelectGroupContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(SelectGroupContext.Provider, {
         value: contextValue,
         children: element
       });
@@ -111669,16 +111635,16 @@ var init_SelectGroup = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/group-label/SelectGroupLabel.js
-var React145, SelectGroupLabel;
+var React146, SelectGroupLabel;
 var init_SelectGroupLabel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/select/group-label/SelectGroupLabel.js"() {
     "use client";
-    React145 = __toESM(require_react(), 1);
+    React146 = __toESM(require_react(), 1);
     init_useIsoLayoutEffect();
     init_useBaseUiId();
     init_SelectGroupContext();
     init_useRenderElement();
-    SelectGroupLabel = /* @__PURE__ */ React145.forwardRef(function SelectGroupLabel2(componentProps, forwardedRef) {
+    SelectGroupLabel = /* @__PURE__ */ React146.forwardRef(function SelectGroupLabel2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -111786,19 +111752,19 @@ var init_switch = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRootContext.js
 function useTabsRootContext() {
-  const context = React146.useContext(TabsRootContext);
+  const context = React147.useContext(TabsRootContext);
   if (context === void 0) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>." : formatErrorMessage_default(64));
   }
   return context;
 }
-var React146, TabsRootContext;
+var React147, TabsRootContext;
 var init_TabsRootContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRootContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React146 = __toESM(require_react(), 1);
-    TabsRootContext = /* @__PURE__ */ React146.createContext(void 0);
+    React147 = __toESM(require_react(), 1);
+    TabsRootContext = /* @__PURE__ */ React147.createContext(void 0);
     if (process.env.NODE_ENV !== "production") TabsRootContext.displayName = "TabsRootContext";
   }
 });
@@ -111829,11 +111795,11 @@ var init_stateAttributesMapping4 = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRoot.js
-var React147, import_jsx_runtime62, TabsRoot;
+var React148, import_jsx_runtime63, TabsRoot;
 var init_TabsRoot = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRoot.js"() {
     "use client";
-    React147 = __toESM(require_react(), 1);
+    React148 = __toESM(require_react(), 1);
     init_useControlled();
     init_useIsoLayoutEffect();
     init_useStableCallback();
@@ -111842,8 +111808,8 @@ var init_TabsRoot = __esm({
     init_DirectionContext();
     init_TabsRootContext();
     init_stateAttributesMapping4();
-    import_jsx_runtime62 = __toESM(require_jsx_runtime(), 1);
-    TabsRoot = /* @__PURE__ */ React147.forwardRef(function TabsRoot2(componentProps, forwardedRef) {
+    import_jsx_runtime63 = __toESM(require_jsx_runtime(), 1);
+    TabsRoot = /* @__PURE__ */ React148.forwardRef(function TabsRoot2(componentProps, forwardedRef) {
       const {
         className,
         defaultValue: defaultValueProp = 0,
@@ -111855,8 +111821,8 @@ var init_TabsRoot = __esm({
       } = componentProps;
       const direction = useDirection();
       const hasExplicitDefaultValueProp = Object.hasOwn(componentProps, "defaultValue");
-      const tabPanelRefs = React147.useRef([]);
-      const [mountedTabPanels, setMountedTabPanels] = React147.useState(() => /* @__PURE__ */ new Map());
+      const tabPanelRefs = React148.useRef([]);
+      const [mountedTabPanels, setMountedTabPanels] = React148.useState(() => /* @__PURE__ */ new Map());
       const [value, setValue] = useControlled({
         controlled: valueProp,
         default: defaultValueProp,
@@ -111864,8 +111830,8 @@ var init_TabsRoot = __esm({
         state: "value"
       });
       const isControlled = valueProp !== void 0;
-      const [tabMap, setTabMap] = React147.useState(() => /* @__PURE__ */ new Map());
-      const [tabActivationDirection, setTabActivationDirection] = React147.useState("none");
+      const [tabMap, setTabMap] = React148.useState(() => /* @__PURE__ */ new Map());
+      const [tabActivationDirection, setTabActivationDirection] = React148.useState("none");
       const onValueChange = useStableCallback((newValue, eventDetails) => {
         onValueChangeProp?.(newValue, eventDetails);
         if (eventDetails.isCanceled) {
@@ -111894,10 +111860,10 @@ var init_TabsRoot = __esm({
           return next;
         });
       });
-      const getTabPanelIdByValue = React147.useCallback((tabValue) => {
+      const getTabPanelIdByValue = React148.useCallback((tabValue) => {
         return mountedTabPanels.get(tabValue);
       }, [mountedTabPanels]);
-      const getTabIdByPanelValue = React147.useCallback((tabPanelValue) => {
+      const getTabIdByPanelValue = React148.useCallback((tabPanelValue) => {
         for (const tabMetadata of tabMap.values()) {
           if (tabPanelValue === tabMetadata?.value) {
             return tabMetadata?.id;
@@ -111905,7 +111871,7 @@ var init_TabsRoot = __esm({
         }
         return void 0;
       }, [tabMap]);
-      const getTabElementBySelectedValue = React147.useCallback((selectedValue) => {
+      const getTabElementBySelectedValue = React148.useCallback((selectedValue) => {
         if (selectedValue === void 0) {
           return null;
         }
@@ -111916,7 +111882,7 @@ var init_TabsRoot = __esm({
         }
         return null;
       }, [tabMap]);
-      const tabsContextValue = React147.useMemo(() => ({
+      const tabsContextValue = React148.useMemo(() => ({
         direction,
         getTabElementBySelectedValue,
         getTabIdByPanelValue,
@@ -111929,7 +111895,7 @@ var init_TabsRoot = __esm({
         tabActivationDirection,
         value
       }), [direction, getTabElementBySelectedValue, getTabIdByPanelValue, getTabPanelIdByValue, onValueChange, orientation, registerMountedTabPanel, setTabMap, unregisterMountedTabPanel, tabActivationDirection, value]);
-      const selectedTabMetadata = React147.useMemo(() => {
+      const selectedTabMetadata = React148.useMemo(() => {
         for (const tabMetadata of tabMap.values()) {
           if (tabMetadata != null && tabMetadata.value === value) {
             return tabMetadata;
@@ -111937,7 +111903,7 @@ var init_TabsRoot = __esm({
         }
         return void 0;
       }, [tabMap, value]);
-      const firstEnabledTabValue = React147.useMemo(() => {
+      const firstEnabledTabValue = React148.useMemo(() => {
         for (const tabMetadata of tabMap.values()) {
           if (tabMetadata != null && !tabMetadata.disabled) {
             return tabMetadata.value;
@@ -111975,9 +111941,9 @@ var init_TabsRoot = __esm({
         props: elementProps,
         stateAttributesMapping: tabsStateAttributesMapping
       });
-      return /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(TabsRootContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(TabsRootContext.Provider, {
         value: tabsContextValue,
-        children: /* @__PURE__ */ (0, import_jsx_runtime62.jsx)(CompositeList, {
+        children: /* @__PURE__ */ (0, import_jsx_runtime63.jsx)(CompositeList, {
           elementsRef: tabPanelRefs,
           children: element
         })
@@ -111989,29 +111955,29 @@ var init_TabsRoot = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/list/TabsListContext.js
 function useTabsListContext() {
-  const context = React148.useContext(TabsListContext);
+  const context = React149.useContext(TabsListContext);
   if (context === void 0) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: TabsListContext is missing. TabsList parts must be placed within <Tabs.List>." : formatErrorMessage_default(65));
   }
   return context;
 }
-var React148, TabsListContext;
+var React149, TabsListContext;
 var init_TabsListContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/list/TabsListContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React148 = __toESM(require_react(), 1);
-    TabsListContext = /* @__PURE__ */ React148.createContext(void 0);
+    React149 = __toESM(require_react(), 1);
+    TabsListContext = /* @__PURE__ */ React149.createContext(void 0);
     if (process.env.NODE_ENV !== "production") TabsListContext.displayName = "TabsListContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/tab/TabsTab.js
-var React149, TabsTab;
+var React150, TabsTab;
 var init_TabsTab = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/tab/TabsTab.js"() {
     "use client";
-    React149 = __toESM(require_react(), 1);
+    React150 = __toESM(require_react(), 1);
     init_owner();
     init_useIsoLayoutEffect();
     init_useBaseUiId();
@@ -112024,7 +111990,7 @@ var init_TabsTab = __esm({
     init_createBaseUIEventDetails();
     init_reasons();
     init_utils();
-    TabsTab = /* @__PURE__ */ React149.forwardRef(function TabsTab2(componentProps, forwardedRef) {
+    TabsTab = /* @__PURE__ */ React150.forwardRef(function TabsTab2(componentProps, forwardedRef) {
       const {
         className,
         disabled: disabled2 = false,
@@ -112048,7 +112014,7 @@ var init_TabsTab = __esm({
         tabsListElement
       } = useTabsListContext();
       const id = useBaseUiId(idProp);
-      const tabMetadata = React149.useMemo(() => ({
+      const tabMetadata = React150.useMemo(() => ({
         disabled: disabled2,
         id,
         value
@@ -112063,9 +112029,9 @@ var init_TabsTab = __esm({
         metadata: tabMetadata
       });
       const active = value === activeTabValue;
-      const isNavigatingRef = React149.useRef(false);
-      const tabElementRef = React149.useRef(null);
-      React149.useEffect(() => {
+      const isNavigatingRef = React150.useRef(false);
+      const tabElementRef = React150.useRef(null);
+      React150.useEffect(() => {
         const tabElement = tabElementRef.current;
         if (!tabElement) {
           return void 0;
@@ -112100,8 +112066,8 @@ var init_TabsTab = __esm({
         focusableWhenDisabled: true
       });
       const tabPanelId = getTabPanelIdByValue(value);
-      const isPressingRef = React149.useRef(false);
-      const isMainButtonRef = React149.useRef(false);
+      const isPressingRef = React150.useRef(false);
+      const isMainButtonRef = React150.useRef(false);
       function onClick(event) {
         if (active || disabled2) {
           return;
@@ -112197,11 +112163,11 @@ var init_TabsIndicatorCssVars = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/indicator/TabsIndicator.js
-var React150, import_jsx_runtime63, stateAttributesMapping10, TabsIndicator;
+var React151, import_jsx_runtime64, stateAttributesMapping10, TabsIndicator;
 var init_TabsIndicator = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/indicator/TabsIndicator.js"() {
     "use client";
-    React150 = __toESM(require_react(), 1);
+    React151 = __toESM(require_react(), 1);
     init_useForcedRerendering();
     init_useOnMount();
     init_useRenderElement();
@@ -112212,13 +112178,13 @@ var init_TabsIndicator = __esm({
     init_prehydrationScript_min();
     init_TabsIndicatorCssVars();
     init_CSPContext();
-    import_jsx_runtime63 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime64 = __toESM(require_jsx_runtime(), 1);
     stateAttributesMapping10 = {
       ...tabsStateAttributesMapping,
       activeTabPosition: () => null,
       activeTabSize: () => null
     };
-    TabsIndicator = /* @__PURE__ */ React150.forwardRef(function TabIndicator(componentProps, forwardedRef) {
+    TabsIndicator = /* @__PURE__ */ React151.forwardRef(function TabIndicator(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -112238,10 +112204,10 @@ var init_TabsIndicator = __esm({
         tabsListElement,
         registerIndicatorUpdateListener
       } = useTabsListContext();
-      const [isMounted, setIsMounted] = React150.useState(false);
+      const [isMounted, setIsMounted] = React151.useState(false);
       useOnMount(() => setIsMounted(true));
       const rerender = useForcedRerendering();
-      React150.useEffect(() => {
+      React151.useEffect(() => {
         return registerIndicatorUpdateListener(rerender);
       }, [registerIndicatorUpdateListener, rerender]);
       let left = 0;
@@ -112283,17 +112249,17 @@ var init_TabsIndicator = __esm({
           bottom = tabsListElement.scrollHeight - top - height;
         }
       }
-      const activeTabPosition = React150.useMemo(() => isTabSelected ? {
+      const activeTabPosition = React151.useMemo(() => isTabSelected ? {
         left,
         right,
         top,
         bottom
       } : null, [left, right, top, bottom, isTabSelected]);
-      const activeTabSize = React150.useMemo(() => isTabSelected ? {
+      const activeTabSize = React151.useMemo(() => isTabSelected ? {
         width,
         height
       } : null, [width, height, isTabSelected]);
-      const style = React150.useMemo(() => {
+      const style = React151.useMemo(() => {
         if (!isTabSelected) {
           return void 0;
         }
@@ -112329,8 +112295,8 @@ var init_TabsIndicator = __esm({
       if (value == null) {
         return null;
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime63.jsxs)(React150.Fragment, {
-        children: [element, !isMounted && renderBeforeHydration && /* @__PURE__ */ (0, import_jsx_runtime63.jsx)("script", {
+      return /* @__PURE__ */ (0, import_jsx_runtime64.jsxs)(React151.Fragment, {
+        children: [element, !isMounted && renderBeforeHydration && /* @__PURE__ */ (0, import_jsx_runtime64.jsx)("script", {
           nonce,
           dangerouslySetInnerHTML: {
             __html: script
@@ -112361,11 +112327,11 @@ var init_TabsPanelDataAttributes = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/panel/TabsPanel.js
-var React151, stateAttributesMapping11, TabsPanel;
+var React152, stateAttributesMapping11, TabsPanel;
 var init_TabsPanel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/panel/TabsPanel.js"() {
     "use client";
-    React151 = __toESM(require_react(), 1);
+    React152 = __toESM(require_react(), 1);
     init_inertValue();
     init_useIsoLayoutEffect();
     init_useBaseUiId();
@@ -112381,7 +112347,7 @@ var init_TabsPanel = __esm({
       ...tabsStateAttributesMapping,
       ...transitionStatusMapping
     };
-    TabsPanel = /* @__PURE__ */ React151.forwardRef(function TabPanel(componentProps, forwardedRef) {
+    TabsPanel = /* @__PURE__ */ React152.forwardRef(function TabPanel(componentProps, forwardedRef) {
       const {
         className,
         value,
@@ -112398,7 +112364,7 @@ var init_TabsPanel = __esm({
         unregisterMountedTabPanel
       } = useTabsRootContext();
       const id = useBaseUiId();
-      const metadata = React151.useMemo(() => ({
+      const metadata = React152.useMemo(() => ({
         id,
         value
       }), [id, value]);
@@ -112422,7 +112388,7 @@ var init_TabsPanel = __esm({
         tabActivationDirection,
         transitionStatus
       };
-      const panelRef = React151.useRef(null);
+      const panelRef = React152.useRef(null);
       const element = useRenderElement("div", componentProps, {
         state: state2,
         ref: [forwardedRef, listItemRef, panelRef],
@@ -112486,7 +112452,7 @@ function getInset(tab, tabsList) {
   };
 }
 function useActivationDirectionDetector(activeTabValue, orientation, tabsListElement, getTabElement) {
-  const [previousTabEdge, setPreviousTabEdge] = React152.useState(null);
+  const [previousTabEdge, setPreviousTabEdge] = React153.useState(null);
   useIsoLayoutEffect(() => {
     if (activeTabValue == null || tabsListElement == null) {
       setPreviousTabEdge(null);
@@ -112503,7 +112469,7 @@ function useActivationDirectionDetector(activeTabValue, orientation, tabsListEle
     } = getInset(activeTab, tabsListElement);
     setPreviousTabEdge(orientation === "horizontal" ? left : top);
   }, [orientation, getTabElement, tabsListElement, activeTabValue]);
-  return React152.useCallback((newValue) => {
+  return React153.useCallback((newValue) => {
     if (newValue === activeTabValue) {
       return "none";
     }
@@ -112543,11 +112509,11 @@ function useActivationDirectionDetector(activeTabValue, orientation, tabsListEle
     return "none";
   }, [getTabElement, orientation, previousTabEdge, tabsListElement, activeTabValue]);
 }
-var React152, import_jsx_runtime64, TabsList;
+var React153, import_jsx_runtime65, TabsList;
 var init_TabsList = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/list/TabsList.js"() {
     "use client";
-    React152 = __toESM(require_react(), 1);
+    React153 = __toESM(require_react(), 1);
     init_useStableCallback();
     init_useIsoLayoutEffect();
     init_CompositeRoot();
@@ -112555,8 +112521,8 @@ var init_TabsList = __esm({
     init_TabsRootContext();
     init_TabsListContext();
     init_constants();
-    import_jsx_runtime64 = __toESM(require_jsx_runtime(), 1);
-    TabsList = /* @__PURE__ */ React152.forwardRef(function TabsList2(componentProps, forwardedRef) {
+    import_jsx_runtime65 = __toESM(require_jsx_runtime(), 1);
+    TabsList = /* @__PURE__ */ React153.forwardRef(function TabsList2(componentProps, forwardedRef) {
       const {
         activateOnFocus = false,
         className,
@@ -112572,17 +112538,17 @@ var init_TabsList = __esm({
         setTabMap,
         tabActivationDirection
       } = useTabsRootContext();
-      const [highlightedTabIndex, setHighlightedTabIndex] = React152.useState(0);
-      const [tabsListElement, setTabsListElement] = React152.useState(null);
-      const indicatorUpdateListenersRef = React152.useRef(/* @__PURE__ */ new Set());
-      const tabResizeObserverElementsRef = React152.useRef(/* @__PURE__ */ new Set());
-      const resizeObserverRef = React152.useRef(null);
+      const [highlightedTabIndex, setHighlightedTabIndex] = React153.useState(0);
+      const [tabsListElement, setTabsListElement] = React153.useState(null);
+      const indicatorUpdateListenersRef = React153.useRef(/* @__PURE__ */ new Set());
+      const tabResizeObserverElementsRef = React153.useRef(/* @__PURE__ */ new Set());
+      const resizeObserverRef = React153.useRef(null);
       const notifyIndicatorUpdateListeners = useStableCallback(() => {
         indicatorUpdateListenersRef.current.forEach((listener) => {
           listener();
         });
       });
-      React152.useEffect(() => {
+      React153.useEffect(() => {
         if (typeof ResizeObserver === "undefined") {
           return void 0;
         }
@@ -112640,7 +112606,7 @@ var init_TabsList = __esm({
         "aria-orientation": orientation === "vertical" ? "vertical" : void 0,
         role: "tablist"
       };
-      const tabsListContextValue = React152.useMemo(() => ({
+      const tabsListContextValue = React153.useMemo(() => ({
         activateOnFocus,
         highlightedTabIndex,
         registerIndicatorUpdateListener,
@@ -112649,9 +112615,9 @@ var init_TabsList = __esm({
         setHighlightedTabIndex,
         tabsListElement
       }), [activateOnFocus, highlightedTabIndex, registerIndicatorUpdateListener, registerTabResizeObserverElement, onTabActivation, setHighlightedTabIndex, tabsListElement]);
-      return /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(TabsListContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(TabsListContext.Provider, {
         value: tabsListContextValue,
-        children: /* @__PURE__ */ (0, import_jsx_runtime64.jsx)(CompositeRoot, {
+        children: /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(CompositeRoot, {
           render,
           className,
           state: state2,
@@ -112738,19 +112704,19 @@ var init_toolbar = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/root/TooltipRootContext.js
 function useTooltipRootContext(optional) {
-  const context = React153.useContext(TooltipRootContext);
+  const context = React154.useContext(TooltipRootContext);
   if (context === void 0 && !optional) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: TooltipRootContext is missing. Tooltip parts must be placed within <Tooltip.Root>." : formatErrorMessage_default(72));
   }
   return context;
 }
-var React153, TooltipRootContext;
+var React154, TooltipRootContext;
 var init_TooltipRootContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/root/TooltipRootContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React153 = __toESM(require_react(), 1);
-    TooltipRootContext = /* @__PURE__ */ React153.createContext(void 0);
+    React154 = __toESM(require_react(), 1);
+    TooltipRootContext = /* @__PURE__ */ React154.createContext(void 0);
     if (process.env.NODE_ENV !== "production") TooltipRootContext.displayName = "TooltipRootContext";
   }
 });
@@ -112770,10 +112736,10 @@ function createInitialState() {
     hasViewport: false
   };
 }
-var React154, ReactDOM12, selectors4, TooltipStore;
+var React155, ReactDOM12, selectors4, TooltipStore;
 var init_TooltipStore = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/store/TooltipStore.js"() {
-    React154 = __toESM(require_react(), 1);
+    React155 = __toESM(require_react(), 1);
     ReactDOM12 = __toESM(require_react_dom(), 1);
     init_store();
     init_useRefWithInit();
@@ -112798,7 +112764,7 @@ var init_TooltipStore = __esm({
           ...createInitialState(),
           ...initialState
         }, {
-          popupRef: /* @__PURE__ */ React154.createRef(),
+          popupRef: /* @__PURE__ */ React155.createRef(),
           onOpenChange: void 0,
           onOpenChangeComplete: void 0,
           triggerElements: new PopupTriggerMap()
@@ -112865,11 +112831,11 @@ function createTooltipEventDetails(store, reason) {
   };
   return details;
 }
-var React155, import_jsx_runtime65, TooltipRoot;
+var React156, import_jsx_runtime66, TooltipRoot;
 var init_TooltipRoot = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/root/TooltipRoot.js"() {
     "use client";
-    React155 = __toESM(require_react(), 1);
+    React156 = __toESM(require_react(), 1);
     init_fastHooks();
     init_useOnFirstRender();
     init_useIsoLayoutEffect();
@@ -112879,7 +112845,7 @@ var init_TooltipRoot = __esm({
     init_popups();
     init_TooltipStore();
     init_reasons();
-    import_jsx_runtime65 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime66 = __toESM(require_jsx_runtime(), 1);
     TooltipRoot = fastComponent(function TooltipRoot2(props) {
       const {
         disabled: disabled2 = false,
@@ -112935,7 +112901,7 @@ var init_TooltipRoot = __esm({
       const isInstantPhase = store.useState("isInstantPhase");
       const instantType = store.useState("instantType");
       const lastOpenChangeReason = store.useState("lastOpenChangeReason");
-      const previousInstantTypeRef = React155.useRef(null);
+      const previousInstantTypeRef = React156.useRef(null);
       useIsoLayoutEffect(() => {
         if (transitionStatus === "ending" && lastOpenChangeReason === reason_parts_exports.none || transitionStatus !== "ending" && isInstantPhase) {
           if (instantType !== "delay") {
@@ -112954,10 +112920,10 @@ var init_TooltipRoot = __esm({
           }
         }
       }, [store, activeTriggerId, open]);
-      const handleImperativeClose = React155.useCallback(() => {
+      const handleImperativeClose = React156.useCallback(() => {
         store.setOpen(false, createTooltipEventDetails(store, reason_parts_exports.imperativeAction));
       }, [store]);
-      React155.useImperativeHandle(actionsRef, () => ({
+      React156.useImperativeHandle(actionsRef, () => ({
         unmount: forceUnmount,
         close: handleImperativeClose
       }), [forceUnmount, handleImperativeClose]);
@@ -112975,15 +112941,15 @@ var init_TooltipRoot = __esm({
         getFloatingProps,
         getTriggerProps
       } = useInteractions([dismiss, clientPoint]);
-      const activeTriggerProps = React155.useMemo(() => getReferenceProps(), [getReferenceProps]);
-      const inactiveTriggerProps = React155.useMemo(() => getTriggerProps(), [getTriggerProps]);
-      const popupProps = React155.useMemo(() => getFloatingProps(), [getFloatingProps]);
+      const activeTriggerProps = React156.useMemo(() => getReferenceProps(), [getReferenceProps]);
+      const inactiveTriggerProps = React156.useMemo(() => getTriggerProps(), [getTriggerProps]);
+      const popupProps = React156.useMemo(() => getFloatingProps(), [getFloatingProps]);
       store.useSyncedValues({
         activeTriggerProps,
         inactiveTriggerProps,
         popupProps
       });
-      return /* @__PURE__ */ (0, import_jsx_runtime65.jsx)(TooltipRootContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(TooltipRootContext.Provider, {
         value: store,
         children: typeof children === "function" ? children({
           payload
@@ -112996,14 +112962,14 @@ var init_TooltipRoot = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/provider/TooltipProviderContext.js
 function useTooltipProviderContext() {
-  return React156.useContext(TooltipProviderContext);
+  return React157.useContext(TooltipProviderContext);
 }
-var React156, TooltipProviderContext;
+var React157, TooltipProviderContext;
 var init_TooltipProviderContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/provider/TooltipProviderContext.js"() {
     "use client";
-    React156 = __toESM(require_react(), 1);
-    TooltipProviderContext = /* @__PURE__ */ React156.createContext(void 0);
+    React157 = __toESM(require_react(), 1);
+    TooltipProviderContext = /* @__PURE__ */ React157.createContext(void 0);
     if (process.env.NODE_ENV !== "production") TooltipProviderContext.displayName = "TooltipProviderContext";
   }
 });
@@ -113030,12 +112996,12 @@ var init_constants7 = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/trigger/TooltipTrigger.js
-var React157, TooltipTrigger;
+var React158, TooltipTrigger;
 var init_TooltipTrigger = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/trigger/TooltipTrigger.js"() {
     "use client";
     init_formatErrorMessage();
-    React157 = __toESM(require_react(), 1);
+    React158 = __toESM(require_react(), 1);
     init_fastHooks();
     init_TooltipRootContext();
     init_popupStateMapping();
@@ -113068,7 +113034,7 @@ var init_TooltipTrigger = __esm({
       const isTriggerActive = store.useState("isTriggerActive", thisTriggerId);
       const isOpenedByThisTrigger = store.useState("isOpenedByTrigger", thisTriggerId);
       const floatingRootContext = store.useState("floatingRootContext");
-      const triggerElementRef = React157.useRef(null);
+      const triggerElementRef = React158.useRef(null);
       const delayWithDefault = delay ?? OPEN_DELAY;
       const closeDelayWithDefault = closeDelay ?? 0;
       const {
@@ -113150,34 +113116,34 @@ var init_TooltipTrigger = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/portal/TooltipPortalContext.js
 function useTooltipPortalContext() {
-  const value = React158.useContext(TooltipPortalContext);
+  const value = React159.useContext(TooltipPortalContext);
   if (value === void 0) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: <Tooltip.Portal> is missing." : formatErrorMessage_default(70));
   }
   return value;
 }
-var React158, TooltipPortalContext;
+var React159, TooltipPortalContext;
 var init_TooltipPortalContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/portal/TooltipPortalContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React158 = __toESM(require_react(), 1);
-    TooltipPortalContext = /* @__PURE__ */ React158.createContext(void 0);
+    React159 = __toESM(require_react(), 1);
+    TooltipPortalContext = /* @__PURE__ */ React159.createContext(void 0);
     if (process.env.NODE_ENV !== "production") TooltipPortalContext.displayName = "TooltipPortalContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/portal/TooltipPortal.js
-var React159, import_jsx_runtime66, TooltipPortal;
+var React160, import_jsx_runtime67, TooltipPortal;
 var init_TooltipPortal = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/portal/TooltipPortal.js"() {
     "use client";
-    React159 = __toESM(require_react(), 1);
+    React160 = __toESM(require_react(), 1);
     init_TooltipRootContext();
     init_TooltipPortalContext();
     init_FloatingPortalLite();
-    import_jsx_runtime66 = __toESM(require_jsx_runtime(), 1);
-    TooltipPortal = /* @__PURE__ */ React159.forwardRef(function TooltipPortal2(props, forwardedRef) {
+    import_jsx_runtime67 = __toESM(require_jsx_runtime(), 1);
+    TooltipPortal = /* @__PURE__ */ React160.forwardRef(function TooltipPortal2(props, forwardedRef) {
       const {
         keepMounted = false,
         ...portalProps
@@ -113188,9 +113154,9 @@ var init_TooltipPortal = __esm({
       if (!shouldRender) {
         return null;
       }
-      return /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(TooltipPortalContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(TooltipPortalContext.Provider, {
         value: keepMounted,
-        children: /* @__PURE__ */ (0, import_jsx_runtime66.jsx)(FloatingPortalLite, {
+        children: /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(FloatingPortalLite, {
           ref: forwardedRef,
           ...portalProps
         })
@@ -113202,29 +113168,29 @@ var init_TooltipPortal = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/positioner/TooltipPositionerContext.js
 function useTooltipPositionerContext() {
-  const context = React160.useContext(TooltipPositionerContext);
+  const context = React161.useContext(TooltipPositionerContext);
   if (context === void 0) {
     throw new Error(process.env.NODE_ENV !== "production" ? "Base UI: TooltipPositionerContext is missing. TooltipPositioner parts must be placed within <Tooltip.Positioner>." : formatErrorMessage_default(71));
   }
   return context;
 }
-var React160, TooltipPositionerContext;
+var React161, TooltipPositionerContext;
 var init_TooltipPositionerContext = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/positioner/TooltipPositionerContext.js"() {
     "use client";
     init_formatErrorMessage();
-    React160 = __toESM(require_react(), 1);
-    TooltipPositionerContext = /* @__PURE__ */ React160.createContext(void 0);
+    React161 = __toESM(require_react(), 1);
+    TooltipPositionerContext = /* @__PURE__ */ React161.createContext(void 0);
     if (process.env.NODE_ENV !== "production") TooltipPositionerContext.displayName = "TooltipPositionerContext";
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/positioner/TooltipPositioner.js
-var React161, import_jsx_runtime67, TooltipPositioner;
+var React162, import_jsx_runtime68, TooltipPositioner;
 var init_TooltipPositioner = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/positioner/TooltipPositioner.js"() {
     "use client";
-    React161 = __toESM(require_react(), 1);
+    React162 = __toESM(require_react(), 1);
     init_TooltipRootContext();
     init_TooltipPositionerContext();
     init_useAnchorPositioning();
@@ -113234,8 +113200,8 @@ var init_TooltipPositioner = __esm({
     init_constants();
     init_adaptiveOriginMiddleware();
     init_getDisabledMountTransitionStyles();
-    import_jsx_runtime67 = __toESM(require_jsx_runtime(), 1);
-    TooltipPositioner = /* @__PURE__ */ React161.forwardRef(function TooltipPositioner2(componentProps, forwardedRef) {
+    import_jsx_runtime68 = __toESM(require_jsx_runtime(), 1);
+    TooltipPositioner = /* @__PURE__ */ React162.forwardRef(function TooltipPositioner2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -113281,7 +113247,7 @@ var init_TooltipPositioner = __esm({
         collisionAvoidance,
         adaptiveOrigin: hasViewport ? adaptiveOrigin : void 0
       });
-      const defaultProps = React161.useMemo(() => {
+      const defaultProps = React162.useMemo(() => {
         const hiddenStyles = {};
         if (!open || trackCursorAxis === "both" || disableHoverablePopup) {
           hiddenStyles.pointerEvents = "none";
@@ -113295,14 +113261,14 @@ var init_TooltipPositioner = __esm({
           }
         };
       }, [open, trackCursorAxis, disableHoverablePopup, mounted, positioning.positionerStyles]);
-      const state2 = React161.useMemo(() => ({
+      const state2 = React162.useMemo(() => ({
         open,
         side: positioning.side,
         align: positioning.align,
         anchorHidden: positioning.anchorHidden,
         instant: trackCursorAxis !== "none" ? "tracking-cursor" : instantType
       }), [open, positioning.side, positioning.align, positioning.anchorHidden, trackCursorAxis, instantType]);
-      const contextValue = React161.useMemo(() => ({
+      const contextValue = React162.useMemo(() => ({
         ...state2,
         arrowRef: positioning.arrowRef,
         arrowStyles: positioning.arrowStyles,
@@ -113314,7 +113280,7 @@ var init_TooltipPositioner = __esm({
         ref: [forwardedRef, store.useStateSetter("positionerElement")],
         stateAttributesMapping: popupStateMapping
       });
-      return /* @__PURE__ */ (0, import_jsx_runtime67.jsx)(TooltipPositionerContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(TooltipPositionerContext.Provider, {
         value: contextValue,
         children: element
       });
@@ -113324,11 +113290,11 @@ var init_TooltipPositioner = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/popup/TooltipPopup.js
-var React162, stateAttributesMapping12, TooltipPopup;
+var React163, stateAttributesMapping12, TooltipPopup;
 var init_TooltipPopup = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/popup/TooltipPopup.js"() {
     "use client";
-    React162 = __toESM(require_react(), 1);
+    React163 = __toESM(require_react(), 1);
     init_TooltipRootContext();
     init_TooltipPositionerContext();
     init_popupStateMapping();
@@ -113341,7 +113307,7 @@ var init_TooltipPopup = __esm({
       ...popupStateMapping,
       ...transitionStatusMapping
     };
-    TooltipPopup = /* @__PURE__ */ React162.forwardRef(function TooltipPopup2(componentProps, forwardedRef) {
+    TooltipPopup = /* @__PURE__ */ React163.forwardRef(function TooltipPopup2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -113392,16 +113358,16 @@ var init_TooltipPopup = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/arrow/TooltipArrow.js
-var React163, TooltipArrow;
+var React164, TooltipArrow;
 var init_TooltipArrow = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/arrow/TooltipArrow.js"() {
     "use client";
-    React163 = __toESM(require_react(), 1);
+    React164 = __toESM(require_react(), 1);
     init_TooltipPositionerContext();
     init_popupStateMapping();
     init_useRenderElement();
     init_TooltipRootContext();
-    TooltipArrow = /* @__PURE__ */ React163.forwardRef(function TooltipArrow2(componentProps, forwardedRef) {
+    TooltipArrow = /* @__PURE__ */ React164.forwardRef(function TooltipArrow2(componentProps, forwardedRef) {
       const {
         className,
         render,
@@ -113440,31 +113406,31 @@ var init_TooltipArrow = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/provider/TooltipProvider.js
-var React164, import_jsx_runtime68, TooltipProvider;
+var React165, import_jsx_runtime69, TooltipProvider;
 var init_TooltipProvider = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/provider/TooltipProvider.js"() {
     "use client";
-    React164 = __toESM(require_react(), 1);
+    React165 = __toESM(require_react(), 1);
     init_floating_ui_react();
     init_TooltipProviderContext();
-    import_jsx_runtime68 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime69 = __toESM(require_jsx_runtime(), 1);
     TooltipProvider = function TooltipProvider2(props) {
       const {
         delay,
         closeDelay,
         timeout = 400
       } = props;
-      const contextValue = React164.useMemo(() => ({
+      const contextValue = React165.useMemo(() => ({
         delay,
         closeDelay
       }), [delay, closeDelay]);
-      const delayValue = React164.useMemo(() => ({
+      const delayValue = React165.useMemo(() => ({
         open: delay,
         close: closeDelay
       }), [delay, closeDelay]);
-      return /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(TooltipProviderContext.Provider, {
+      return /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(TooltipProviderContext.Provider, {
         value: contextValue,
-        children: /* @__PURE__ */ (0, import_jsx_runtime68.jsx)(FloatingDelayGroup, {
+        children: /* @__PURE__ */ (0, import_jsx_runtime69.jsx)(FloatingDelayGroup, {
           delay: delayValue,
           timeoutMs: timeout,
           children: props.children
@@ -113488,11 +113454,11 @@ var init_TooltipViewportCssVars = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/viewport/TooltipViewport.js
-var React165, stateAttributesMapping13, TooltipViewport;
+var React166, stateAttributesMapping13, TooltipViewport;
 var init_TooltipViewport = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tooltip/viewport/TooltipViewport.js"() {
     "use client";
-    React165 = __toESM(require_react(), 1);
+    React166 = __toESM(require_react(), 1);
     init_TooltipRootContext();
     init_TooltipPositionerContext();
     init_useRenderElement();
@@ -113503,7 +113469,7 @@ var init_TooltipViewport = __esm({
         "data-activation-direction": value
       } : null
     };
-    TooltipViewport = /* @__PURE__ */ React165.forwardRef(function TooltipViewport2(componentProps, forwardedRef) {
+    TooltipViewport = /* @__PURE__ */ React166.forwardRef(function TooltipViewport2(componentProps, forwardedRef) {
       const {
         render,
         className,
@@ -113673,80 +113639,48 @@ var init_esm = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/textarea.tsx
-var import_jsx_runtime69;
+var import_jsx_runtime70;
 var init_textarea = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/textarea.tsx"() {
     "use strict";
-    import_jsx_runtime69 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime70 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/input-group.tsx
-var React166, import_jsx_runtime70, InputGroupControlsContext, inputGroupAddonVariants, inputGroupButtonVariants;
+var React167, import_jsx_runtime71, InputGroupControlsContext;
 var init_input_group = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/input-group.tsx"() {
     "use strict";
-    React166 = __toESM(require_react(), 1);
-    init_dist();
-    import_jsx_runtime70 = __toESM(require_jsx_runtime(), 1);
-    InputGroupControlsContext = React166.createContext(null);
-    inputGroupAddonVariants = cva(
-      // [G6-视角3-01] the addon is a focusable proxy for the input (tabIndex=0 +
-      // Enter/Space focus delegation), so it must expose a visible focus state.
-      "flex h-auto cursor-text items-center justify-center gap-2 py-1.5 text-sm font-medium text-muted-foreground outline-none select-none focus-visible:outline-1 focus-visible:outline-ring focus-visible:ring-3 focus-visible:ring-ring/50 group-data-[disabled=true]/input-group:opacity-50 [&>kbd]:rounded-[calc(var(--radius)-5px)] [&>svg:not([class*='size-'])]:size-4",
-      {
-        variants: {
-          align: {
-            "inline-start": "order-first pl-2 has-[>button]:ml-[-0.3rem] has-[>kbd]:ml-[-0.15rem]",
-            "inline-end": "order-last pr-2 has-[>button]:mr-[-0.3rem] has-[>kbd]:mr-[-0.15rem]",
-            "block-start": "order-first w-full justify-start px-2.5 pt-2 group-has-[>input]/input-group:pt-2 [.border-b]:pb-2",
-            "block-end": "order-last w-full justify-start px-2.5 pb-2 group-has-[>input]/input-group:pb-2 [.border-t]:pt-2"
-          }
-        },
-        defaultVariants: {
-          align: "inline-start"
-        }
-      }
-    );
-    inputGroupButtonVariants = cva("flex items-center gap-2 text-sm shadow-none", {
-      variants: {
-        size: {
-          xs: "h-6 gap-1 rounded-[calc(var(--radius)-3px)] px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
-          sm: "",
-          "icon-xs": "size-6 rounded-[calc(var(--radius)-3px)] p-0 has-[>svg]:p-0",
-          "icon-sm": "size-8 p-0 has-[>svg]:p-0"
-        }
-      },
-      defaultVariants: {
-        size: "xs"
-      }
-    });
+    React167 = __toESM(require_react(), 1);
+    import_jsx_runtime71 = __toESM(require_jsx_runtime(), 1);
+    InputGroupControlsContext = React167.createContext(null);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/combobox.tsx
-var React167, import_jsx_runtime71, Combobox;
+var React168, import_jsx_runtime72, Combobox;
 var init_combobox2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/combobox.tsx"() {
     "use strict";
     "use client";
-    React167 = __toESM(require_react(), 1);
+    React168 = __toESM(require_react(), 1);
     init_esm();
-    import_jsx_runtime71 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime72 = __toESM(require_jsx_runtime(), 1);
     Combobox = index_parts_exports8.Root;
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/dialog.tsx
-var React168, import_jsx_runtime72, DialogContext, DialogZIndexContext, useDialogOverlayZIndex, DialogDragContext;
+var React169, import_jsx_runtime73, DialogContext, DialogZIndexContext, useDialogOverlayZIndex, DialogDragContext;
 var init_dialog2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/dialog.tsx"() {
     "use strict";
     "use client";
-    React168 = __toESM(require_react(), 1);
+    React169 = __toESM(require_react(), 1);
     init_overlay_z_index();
-    import_jsx_runtime72 = __toESM(require_jsx_runtime(), 1);
-    DialogContext = React168.createContext({
+    import_jsx_runtime73 = __toESM(require_jsx_runtime(), 1);
+    DialogContext = React169.createContext({
       draggable: false,
       noOverlay: false,
       noCenter: false,
@@ -113754,7 +113688,7 @@ var init_dialog2 = __esm({
       containerElement: null
     });
     ({ ZIndexContext: DialogZIndexContext, useOverlayZIndex: useDialogOverlayZIndex } = createOverlayZIndex());
-    DialogDragContext = React168.createContext({
+    DialogDragContext = React169.createContext({
       enabled: false,
       moveBy: () => {
       },
@@ -113765,32 +113699,32 @@ var init_dialog2 = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/command.tsx
-var import_jsx_runtime73;
+var import_jsx_runtime74;
 var init_command = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/command.tsx"() {
     "use strict";
-    import_jsx_runtime73 = __toESM(require_jsx_runtime(), 1);
-  }
-});
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/context-menu.tsx
-var import_jsx_runtime74;
-var init_context_menu2 = __esm({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/context-menu.tsx"() {
-    "use strict";
-    "use client";
     import_jsx_runtime74 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/context-menu.tsx
+var import_jsx_runtime75;
+var init_context_menu2 = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/context-menu.tsx"() {
+    "use strict";
+    "use client";
+    import_jsx_runtime75 = __toESM(require_jsx_runtime(), 1);
+  }
+});
+
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/dirty-close-guard.tsx
-var React169, import_jsx_runtime75;
+var React170, import_jsx_runtime76;
 var init_dirty_close_guard = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/dirty-close-guard.tsx"() {
     "use strict";
     "use client";
-    React169 = __toESM(require_react(), 1);
-    import_jsx_runtime75 = __toESM(require_jsx_runtime(), 1);
+    React170 = __toESM(require_react(), 1);
+    import_jsx_runtime76 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -113802,15 +113736,15 @@ var init_direction = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/drawer.tsx
-var React170, import_jsx_runtime76, DrawerContext, DrawerZIndexContext, useDrawerOverlayZIndex;
+var React171, import_jsx_runtime77, DrawerContext, DrawerZIndexContext, useDrawerOverlayZIndex;
 var init_drawer2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/drawer.tsx"() {
     "use strict";
     "use client";
-    React170 = __toESM(require_react(), 1);
+    React171 = __toESM(require_react(), 1);
     init_overlay_z_index();
-    import_jsx_runtime76 = __toESM(require_jsx_runtime(), 1);
-    DrawerContext = React170.createContext({
+    import_jsx_runtime77 = __toESM(require_jsx_runtime(), 1);
+    DrawerContext = React171.createContext({
       direction: "bottom",
       containerElement: null
     });
@@ -113819,21 +113753,21 @@ var init_drawer2 = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/dropdown-menu.tsx
-var import_jsx_runtime77;
+var import_jsx_runtime78;
 var init_dropdown_menu = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/dropdown-menu.tsx"() {
     "use strict";
-    import_jsx_runtime77 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime78 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/empty.tsx
-var import_jsx_runtime78, emptyMediaVariants;
+var import_jsx_runtime79, emptyMediaVariants;
 var init_empty2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/empty.tsx"() {
     "use strict";
     init_dist();
-    import_jsx_runtime78 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime79 = __toESM(require_jsx_runtime(), 1);
     emptyMediaVariants = cva(
       "mb-2 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0",
       {
@@ -113852,24 +113786,24 @@ var init_empty2 = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/label.tsx
-var import_jsx_runtime79;
+var import_jsx_runtime80;
 var init_label = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/label.tsx"() {
     "use strict";
     "use client";
     // eslint-disable-next-line jsx-a11y/label-has-associated-control -- htmlFor is passed through props by consumers
-    import_jsx_runtime79 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime80 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/field.tsx
-var import_jsx_runtime80, fieldVariants;
+var import_jsx_runtime81, fieldVariants;
 var init_field2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/field.tsx"() {
     "use strict";
     "use client";
     init_dist();
-    import_jsx_runtime80 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime81 = __toESM(require_jsx_runtime(), 1);
     fieldVariants = cva("group/field flex w-full gap-2 data-[invalid=true]:text-destructive", {
       variants: {
         orientation: {
@@ -113886,12 +113820,12 @@ var init_field2 = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/hover-card.tsx
-var import_jsx_runtime81;
+var import_jsx_runtime82;
 var init_hover_card = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/hover-card.tsx"() {
     "use strict";
     "use client";
-    import_jsx_runtime81 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime82 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -114109,23 +114043,23 @@ var init_dist2 = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/input-otp.tsx
-var React171, import_jsx_runtime82;
+var React172, import_jsx_runtime83;
 var init_input_otp = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/input-otp.tsx"() {
     "use strict";
-    React171 = __toESM(require_react(), 1);
+    React172 = __toESM(require_react(), 1);
     init_dist2();
-    import_jsx_runtime82 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime83 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/item.tsx
-var import_jsx_runtime83, itemVariants, itemMediaVariants;
+var import_jsx_runtime84, itemVariants, itemMediaVariants;
 var init_item = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/item.tsx"() {
     "use strict";
     init_dist();
-    import_jsx_runtime83 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime84 = __toESM(require_jsx_runtime(), 1);
     itemVariants = cva(
       "group/item flex w-full flex-wrap items-center rounded-lg border text-sm transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-muted",
       {
@@ -114168,7 +114102,7 @@ var init_item = __esm({
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-json-view-lite@2.5.0_react@19.2.4/node_modules/react-json-view-lite/dist/index.js
 var require_dist2 = __commonJS({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-json-view-lite@2.5.0_react@19.2.4/node_modules/react-json-view-lite/dist/index.js"(exports) {
-    var React181 = require_react();
+    var React182 = require_react();
     var isBoolean = (data) => {
       return typeof data === "boolean" || data instanceof Boolean;
     };
@@ -114220,17 +114154,17 @@ var require_dist2 = __commonJS({
         outerRef,
         beforeExpandChange
       } = _ref;
-      const shouldExpandNodeCalledRef = React181.useRef(false);
-      const [expanded, setExpanded] = React181.useState(() => shouldExpandNode(level, value, field));
-      const expanderButtonRef = React181.useRef(null);
-      React181.useEffect(() => {
+      const shouldExpandNodeCalledRef = React182.useRef(false);
+      const [expanded, setExpanded] = React182.useState(() => shouldExpandNode(level, value, field));
+      const expanderButtonRef = React182.useRef(null);
+      React182.useEffect(() => {
         if (!shouldExpandNodeCalledRef.current) {
           shouldExpandNodeCalledRef.current = true;
         } else {
           setExpanded(shouldExpandNode(level, value, field));
         }
       }, [shouldExpandNode]);
-      const contentsId = React181.useId();
+      const contentsId = React182.useId();
       if (data.length === 0) {
         return EmptyObject({
           field,
@@ -114291,12 +114225,12 @@ var require_dist2 = __commonJS({
         buttonElement.tabIndex = 0;
         buttonElement.focus();
       };
-      return /* @__PURE__ */ React181.createElement("div", {
+      return /* @__PURE__ */ React182.createElement("div", {
         className: style.basicChildStyle,
         role: "treeitem",
         "aria-expanded": expanded,
         "aria-selected": void 0
-      }, /* @__PURE__ */ React181.createElement("span", {
+      }, /* @__PURE__ */ React182.createElement("span", {
         className: expanderIconStyle,
         onClick,
         onKeyDown,
@@ -114306,19 +114240,19 @@ var require_dist2 = __commonJS({
         "aria-controls": expanded ? contentsId : void 0,
         ref: expanderButtonRef,
         tabIndex: level === 0 ? 0 : -1
-      }), (field || field === "") && (clickToExpandNode ? /* @__PURE__ */ React181.createElement("span", {
+      }), (field || field === "") && (clickToExpandNode ? /* @__PURE__ */ React182.createElement("span", {
         className: style.clickableLabel,
         onClick,
         onKeyDown
-      }, quoteString(field, style.quotesForFieldNames), ":") : /* @__PURE__ */ React181.createElement("span", {
+      }, quoteString(field, style.quotesForFieldNames), ":") : /* @__PURE__ */ React182.createElement("span", {
         className: style.label
-      }, quoteString(field, style.quotesForFieldNames), ":")), /* @__PURE__ */ React181.createElement("span", {
+      }, quoteString(field, style.quotesForFieldNames), ":")), /* @__PURE__ */ React182.createElement("span", {
         className: style.punctuation
-      }, openBracket), expanded ? /* @__PURE__ */ React181.createElement("ul", {
+      }, openBracket), expanded ? /* @__PURE__ */ React182.createElement("ul", {
         id: contentsId,
         role: "group",
         className: style.childFieldsContainer
-      }, data.map((dataElement, index2) => /* @__PURE__ */ React181.createElement(DataRender, {
+      }, data.map((dataElement, index2) => /* @__PURE__ */ React182.createElement(DataRender, {
         key: dataElement[0] || index2,
         field: dataElement[0],
         value: dataElement[1],
@@ -114329,13 +114263,13 @@ var require_dist2 = __commonJS({
         clickToExpandNode,
         beforeExpandChange,
         outerRef
-      }))) : /* @__PURE__ */ React181.createElement("span", {
+      }))) : /* @__PURE__ */ React182.createElement("span", {
         className: style.collapsedContent,
         onClick,
         onKeyDown
-      }), /* @__PURE__ */ React181.createElement("span", {
+      }), /* @__PURE__ */ React182.createElement("span", {
         className: style.punctuation
-      }, closeBracket), !lastElement && /* @__PURE__ */ React181.createElement("span", {
+      }, closeBracket), !lastElement && /* @__PURE__ */ React182.createElement("span", {
         className: style.punctuation
       }, ","));
     }
@@ -114347,17 +114281,17 @@ var require_dist2 = __commonJS({
         lastElement,
         style
       } = _ref2;
-      return /* @__PURE__ */ React181.createElement("div", {
+      return /* @__PURE__ */ React182.createElement("div", {
         className: style.basicChildStyle,
         role: "treeitem",
         "aria-selected": void 0
-      }, (field || field === "") && /* @__PURE__ */ React181.createElement("span", {
+      }, (field || field === "") && /* @__PURE__ */ React182.createElement("span", {
         className: style.label
-      }, quoteString(field, style.quotesForFieldNames), ":"), /* @__PURE__ */ React181.createElement("span", {
+      }, quoteString(field, style.quotesForFieldNames), ":"), /* @__PURE__ */ React182.createElement("span", {
         className: style.punctuation
-      }, openBracket), /* @__PURE__ */ React181.createElement("span", {
+      }, openBracket), /* @__PURE__ */ React182.createElement("span", {
         className: style.punctuation
-      }, closeBracket), !lastElement && /* @__PURE__ */ React181.createElement("span", {
+      }, closeBracket), !lastElement && /* @__PURE__ */ React182.createElement("span", {
         className: style.punctuation
       }, ","));
     }
@@ -114449,27 +114383,27 @@ var require_dist2 = __commonJS({
       } else {
         stringValue = value.toString();
       }
-      return /* @__PURE__ */ React181.createElement("div", {
+      return /* @__PURE__ */ React182.createElement("div", {
         className: style.basicChildStyle,
         role: "treeitem",
         "aria-selected": void 0
-      }, (field || field === "") && /* @__PURE__ */ React181.createElement("span", {
+      }, (field || field === "") && /* @__PURE__ */ React182.createElement("span", {
         className: style.label
-      }, quoteString(field, style.quotesForFieldNames), ":"), /* @__PURE__ */ React181.createElement("span", {
+      }, quoteString(field, style.quotesForFieldNames), ":"), /* @__PURE__ */ React182.createElement("span", {
         className: valueStyle
-      }, stringValue), !lastElement && /* @__PURE__ */ React181.createElement("span", {
+      }, stringValue), !lastElement && /* @__PURE__ */ React182.createElement("span", {
         className: style.punctuation
       }, ","));
     }
     function DataRender(props) {
       const value = props.value;
       if (isArray(value)) {
-        return /* @__PURE__ */ React181.createElement(JsonArray, Object.assign({}, props));
+        return /* @__PURE__ */ React182.createElement(JsonArray, Object.assign({}, props));
       }
       if (isObject(value) && !isDate(value) && !isFunction(value)) {
-        return /* @__PURE__ */ React181.createElement(JsonObject, Object.assign({}, props));
+        return /* @__PURE__ */ React182.createElement(JsonObject, Object.assign({}, props));
       }
-      return /* @__PURE__ */ React181.createElement(JsonPrimitiveValue, Object.assign({}, props));
+      return /* @__PURE__ */ React182.createElement(JsonPrimitiveValue, Object.assign({}, props));
     }
     var styles = { "container-base": "_GzYRV", "punctuation-base": "_3eOF8", "pointer": "_1MFti", "expander-base": "_f10Tu _1MFti", "expand-icon": "_1UmXx", "collapse-icon": "_1LId0", "collapsed-content-base": "_1pNG9 _1MFti", "container-light": "_2IvMF _GzYRV", "basic-element-style": "_2bkNM", "child-fields-container": "_1BXBN", "label-light": "_1MGIk", "clickable-label-light": "_2YKJg _1MGIk _1MFti", "punctuation-light": "_3uHL6 _3eOF8", "value-null-light": "_2T6PJ", "value-undefined-light": "_1Gho6", "value-string-light": "_vGjyY", "value-number-light": "_1bQdo", "value-boolean-light": "_3zQKs", "value-other-light": "_1xvuR", "collapse-icon-light": "_oLqym _f10Tu _1MFti _1LId0", "expand-icon-light": "_2AXVT _f10Tu _1MFti _1UmXx", "collapsed-content-light": "_2KJWg _1pNG9 _1MFti", "container-dark": "_11RoI _GzYRV", "expand-icon-dark": "_17H2C _f10Tu _1MFti _1UmXx", "collapse-icon-dark": "_3QHg2 _f10Tu _1MFti _1LId0", "collapsed-content-dark": "_3fDAz _1pNG9 _1MFti", "label-dark": "_2bSDX", "clickable-label-dark": "_1RQEj _2bSDX _1MFti", "punctuation-dark": "_gsbQL _3eOF8", "value-null-dark": "_LaAZe", "value-undefined-dark": "_GTKgm", "value-string-dark": "_Chy1W", "value-number-dark": "_2bveF", "value-boolean-dark": "_2vRm-", "value-other-dark": "_1prJR" };
     var defaultAriaLables = {
@@ -114530,8 +114464,8 @@ var require_dist2 = __commonJS({
         compactTopLevel,
         ...ariaAttrs
       } = _ref;
-      const outerRef = React181.useRef(null);
-      return /* @__PURE__ */ React181.createElement("div", Object.assign({
+      const outerRef = React182.useRef(null);
+      return /* @__PURE__ */ React182.createElement("div", Object.assign({
         "aria-label": "JSON view"
       }, ariaAttrs, {
         className: style.container,
@@ -114539,7 +114473,7 @@ var require_dist2 = __commonJS({
         role: "tree"
       }), compactTopLevel && isObject(data) ? Object.entries(data).map((_ref2) => {
         let [key, value] = _ref2;
-        return /* @__PURE__ */ React181.createElement(DataRender, {
+        return /* @__PURE__ */ React182.createElement(DataRender, {
           key,
           field: key,
           value,
@@ -114554,7 +114488,7 @@ var require_dist2 = __commonJS({
           beforeExpandChange,
           outerRef
         });
-      }) : /* @__PURE__ */ React181.createElement(DataRender, {
+      }) : /* @__PURE__ */ React182.createElement(DataRender, {
         value: data,
         style: {
           ...defaultStyles2,
@@ -121880,15 +121814,12 @@ var require_dist3 = __commonJS({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/tabs.tsx
 function Tabs({ className, orientation = "horizontal", ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
     index_parts_exports25.Root,
     {
       "data-slot": "tabs",
       "data-orientation": orientation,
-      className: cn(
-        orientation === "horizontal" ? "group/tabs flex flex-col gap-2" : "group/tabs flex gap-2",
-        className
-      ),
+      className: cn("nop-ui-tabs group/tabs", className),
       ...props
     }
   );
@@ -121898,7 +121829,7 @@ function TabsList3({
   variant = "default",
   ...props
 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
     index_parts_exports25.List,
     {
       "data-slot": "tabs-list",
@@ -121909,33 +121840,27 @@ function TabsList3({
   );
 }
 function TabsTrigger({ className, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
     index_parts_exports25.Tab,
     {
       "data-slot": "tabs-trigger",
-      className: cn(
-        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm group-data-[variant=line]/tabs-list:data-active:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent",
-        "data-active:bg-background data-active:text-foreground dark:data-active:border-input dark:data-active:bg-input/30 dark:data-active:text-foreground",
-        "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100",
-        className
-      ),
+      className: cn("nop-ui-tabs-trigger", className),
       ...props
     }
   );
 }
 function TabsContent({ className, keepMounted = true, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime84.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime85.jsx)(
     index_parts_exports25.Panel,
     {
       "data-slot": "tabs-content",
-      className: cn("flex-1 min-h-0 text-sm outline-none", className),
+      className: cn("nop-ui-tabs-content", className),
       keepMounted,
       ...props
     }
   );
 }
-var import_jsx_runtime84, tabsListVariants;
+var import_jsx_runtime85, tabsListVariants;
 var init_tabs2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/tabs.tsx"() {
     "use strict";
@@ -121943,17 +121868,16 @@ var init_tabs2 = __esm({
     init_tabs();
     init_dist();
     init_utils2();
-    import_jsx_runtime84 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime85 = __toESM(require_jsx_runtime(), 1);
     tabsListVariants = cva(
-      // [G1-R6-视角8-01] `min-w-0 max-w-full` lets the `w-fit` list shrink inside a
-      // constrained flex parent so a consumer's overflow-x scroll contract can
-      // actually engage instead of the list overflowing its container.
-      "group/tabs-list inline-flex w-fit min-w-0 max-w-full items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-[orientation=horizontal]/tabs:h-8 group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none",
+      // `group/tabs-list` stays in TSX: the carrier rules key off the list
+      // `data-variant` attribute plus the tabs root orientation group.
+      "nop-ui-tabs-list group/tabs-list",
       {
         variants: {
           variant: {
-            default: "bg-muted",
-            line: "gap-1 bg-transparent"
+            default: "nop-ui-tabs-list-variant-default",
+            line: "nop-ui-tabs-list-variant-line"
           }
         },
         defaultVariants: {
@@ -121965,92 +121889,92 @@ var init_tabs2 = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/json-viewer.tsx
-var React172, import_react_json_view_lite, import_yaml, import_jsx_runtime85;
+var React173, import_react_json_view_lite, import_yaml, import_jsx_runtime86;
 var init_json_viewer = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/json-viewer.tsx"() {
     "use strict";
-    React172 = __toESM(require_react(), 1);
+    React173 = __toESM(require_react(), 1);
     import_react_json_view_lite = __toESM(require_dist2(), 1);
     import_yaml = __toESM(require_dist3(), 1);
-    import_jsx_runtime85 = __toESM(require_jsx_runtime(), 1);
-  }
-});
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/kbd.tsx
-var import_jsx_runtime86;
-var init_kbd = __esm({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/kbd.tsx"() {
-    "use strict";
     import_jsx_runtime86 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/menubar.tsx
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/kbd.tsx
 var import_jsx_runtime87;
-var init_menubar2 = __esm({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/menubar.tsx"() {
+var init_kbd = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/kbd.tsx"() {
     "use strict";
     import_jsx_runtime87 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/native-select.tsx
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/menubar.tsx
 var import_jsx_runtime88;
-var init_native_select = __esm({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/native-select.tsx"() {
+var init_menubar2 = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/menubar.tsx"() {
     "use strict";
     import_jsx_runtime88 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/native-select.tsx
+var import_jsx_runtime89;
+var init_native_select = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/native-select.tsx"() {
+    "use strict";
+    import_jsx_runtime89 = __toESM(require_jsx_runtime(), 1);
+  }
+});
+
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/navigation-menu.tsx
-var import_jsx_runtime89, navigationMenuTriggerStyle;
+var import_jsx_runtime90, navigationMenuTriggerStyle;
 var init_navigation_menu2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/navigation-menu.tsx"() {
     "use strict";
     init_dist();
-    import_jsx_runtime89 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime90 = __toESM(require_jsx_runtime(), 1);
     navigationMenuTriggerStyle = cva(
-      "group/navigation-menu-trigger inline-flex h-9 w-max items-center justify-center rounded-lg px-2.5 py-1.5 text-sm font-medium transition-all outline-none hover:bg-muted focus:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-muted/50 data-popup-open:hover:bg-muted data-open:bg-muted/50 data-open:hover:bg-muted data-open:focus:bg-muted"
+      "nop-ui-navigation-menu-trigger group group/navigation-menu-trigger"
     );
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/pagination.tsx
-var import_jsx_runtime90;
+var import_jsx_runtime91;
 var init_pagination = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/pagination.tsx"() {
     "use strict";
-    import_jsx_runtime90 = __toESM(require_jsx_runtime(), 1);
-  }
-});
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/progress.tsx
-var import_jsx_runtime91;
-var init_progress2 = __esm({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/progress.tsx"() {
-    "use strict";
-    "use client";
     import_jsx_runtime91 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/radio-group.tsx
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/progress.tsx
 var import_jsx_runtime92;
-var init_radio_group2 = __esm({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/radio-group.tsx"() {
+var init_progress2 = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/progress.tsx"() {
     "use strict";
+    "use client";
     import_jsx_runtime92 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/radio-group.tsx
+var import_jsx_runtime93;
+var init_radio_group2 = __esm({
+  "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/radio-group.tsx"() {
+    "use strict";
+    import_jsx_runtime93 = __toESM(require_jsx_runtime(), 1);
+  }
+});
+
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/rating.tsx
-var React173, import_jsx_runtime93;
+var React174, import_jsx_runtime94;
 var init_rating = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/rating.tsx"() {
     "use strict";
-    React173 = __toESM(require_react(), 1);
-    import_jsx_runtime93 = __toESM(require_jsx_runtime(), 1);
+    React174 = __toESM(require_react(), 1);
+    import_jsx_runtime94 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -123232,26 +123156,26 @@ var require_react_resizable_panels = __commonJS({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/resizable.tsx
-var ResizablePrimitive, import_jsx_runtime94;
+var ResizablePrimitive, import_jsx_runtime95;
 var init_resizable = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/resizable.tsx"() {
     "use strict";
     "use client";
     ResizablePrimitive = __toESM(require_react_resizable_panels(), 1);
-    import_jsx_runtime94 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime95 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/scroll-area.tsx
 function ScrollArea({ className, children, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime95.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime96.jsxs)(
     index_parts_exports21.Root,
     {
       "data-slot": "scroll-area",
       className: cn("relative flex flex-col overflow-hidden", className),
       ...props,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
           index_parts_exports21.Viewport,
           {
             "data-slot": "scroll-area-viewport",
@@ -123259,9 +123183,9 @@ function ScrollArea({ className, children, ...props }) {
             children
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(ScrollBar, { orientation: "vertical" }),
-        /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(ScrollBar, { orientation: "horizontal" }),
-        /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(index_parts_exports21.Corner, {})
+        /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(ScrollBar, { orientation: "vertical" }),
+        /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(ScrollBar, { orientation: "horizontal" }),
+        /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(index_parts_exports21.Corner, {})
       ]
     }
   );
@@ -123315,8 +123239,8 @@ function ScrollBar({
   orientation = "vertical",
   ...props
 }) {
-  const observerRef = React174.useRef(null);
-  React174.useEffect(() => {
+  const observerRef = React175.useRef(null);
+  React175.useEffect(() => {
     return () => {
       observerRef.current?.disconnect();
       observerRef.current = null;
@@ -123338,7 +123262,7 @@ function ScrollBar({
     clampMinThumbTransform(thumbEl);
     observer.takeRecords();
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
     index_parts_exports21.Scrollbar,
     {
       "data-slot": "scroll-area-scrollbar",
@@ -123357,7 +123281,7 @@ function ScrollBar({
         className
       ),
       ...props,
-      children: /* @__PURE__ */ (0, import_jsx_runtime95.jsx)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
         index_parts_exports21.Thumb,
         {
           ref: attachThumbRef,
@@ -123368,24 +123292,24 @@ function ScrollBar({
     }
   );
 }
-var React174, import_jsx_runtime95;
+var React175, import_jsx_runtime96;
 var init_scroll_area2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/scroll-area.tsx"() {
     "use strict";
-    React174 = __toESM(require_react(), 1);
+    React175 = __toESM(require_react(), 1);
     init_scroll_area();
     init_utils2();
-    import_jsx_runtime95 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime96 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/select.tsx
 function SelectValue3({ className, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
     index_parts_exports22.Value,
     {
       "data-slot": "select-value",
-      className: cn("flex flex-1 text-left", className),
+      className: cn("nop-select-value", className),
       ...props
     }
   );
@@ -123396,24 +123320,16 @@ function SelectTrigger3({
   children,
   ...props
 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime96.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(
     index_parts_exports22.Trigger,
     {
       "data-slot": "select-trigger",
       "data-size": size4,
-      className: cn(
-        "flex w-fit items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-8 data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-[size=xs]:h-7 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className
-      ),
+      className: cn("nop-select-trigger", className),
       ...props,
       children: [
         children,
-        /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
-          index_parts_exports22.Icon,
-          {
-            render: /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(import_lucide_react2.ChevronDownIcon, { className: "pointer-events-none size-4 text-muted-foreground" })
-          }
-        )
+        /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(index_parts_exports22.Icon, { render: /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(import_lucide_react2.ChevronDownIcon, { className: "nop-select-trigger-icon" }) })
       ]
     }
   );
@@ -123426,10 +123342,12 @@ function SelectContent({
   align = "center",
   alignOffset = 0,
   alignItemWithTrigger = true,
+  container,
   ...props
 }) {
   const zIndex = useGlobalZIndex();
-  return /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(index_parts_exports22.Portal, { children: /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
+  const scopeContainer = usePortalContainer();
+  return /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(index_parts_exports22.Portal, { container: container !== void 0 ? container : scopeContainer, children: /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
     index_parts_exports22.Positioner,
     {
       side,
@@ -123437,22 +123355,19 @@ function SelectContent({
       align,
       alignOffset,
       alignItemWithTrigger,
-      className: "isolate",
+      className: "isolate nop-select-positioner",
       style: { zIndex },
-      children: /* @__PURE__ */ (0, import_jsx_runtime96.jsxs)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(
         index_parts_exports22.Popup,
         {
           "data-slot": "select-content",
           "data-align-trigger": alignItemWithTrigger,
-          className: cn(
-            "relative isolate max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-            className
-          ),
+          className: cn("nop-select-content", className),
           ...props,
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(SelectScrollUpButton, {}),
-            /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(index_parts_exports22.List, { children }),
-            /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(SelectScrollDownButton, {})
+            /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(SelectScrollUpButton, {}),
+            /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(index_parts_exports22.List, { children }),
+            /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(SelectScrollDownButton, {})
           ]
         }
       )
@@ -123460,22 +123375,19 @@ function SelectContent({
   ) });
 }
 function SelectItem3({ className, children, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime96.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime97.jsxs)(
     index_parts_exports22.Item,
     {
       "data-slot": "select-item",
-      className: cn(
-        "relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
-        className
-      ),
+      className: cn("nop-select-item", className),
       ...props,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(index_parts_exports22.ItemText, { className: "flex flex-1 shrink-0 gap-2 whitespace-nowrap", children }),
-        /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(index_parts_exports22.ItemText, { "data-slot": "select-item-text", className: "nop-select-item-text", children }),
+        /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
           index_parts_exports22.ItemIndicator,
           {
-            render: /* @__PURE__ */ (0, import_jsx_runtime96.jsx)("span", { className: "pointer-events-none absolute right-2 flex size-4 items-center justify-center" }),
-            children: /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(import_lucide_react2.CheckIcon, { className: "pointer-events-none" })
+            render: /* @__PURE__ */ (0, import_jsx_runtime97.jsx)("span", { "data-slot": "select-item-indicator", className: "nop-select-item-indicator" }),
+            children: /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(import_lucide_react2.CheckIcon, { className: "nop-select-item-indicator-icon" })
           }
         )
       ]
@@ -123486,16 +123398,13 @@ function SelectScrollUpButton({
   className,
   ...props
 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
     index_parts_exports22.ScrollUpArrow,
     {
       "data-slot": "select-scroll-up-button",
-      className: cn(
-        "top-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
-        className
-      ),
+      className: cn("nop-select-scroll-up-button", className),
       ...props,
-      children: /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(import_lucide_react2.ChevronUpIcon, {})
+      children: /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(import_lucide_react2.ChevronUpIcon, { className: "pointer-events-none" })
     }
   );
 }
@@ -123503,20 +123412,17 @@ function SelectScrollDownButton({
   className,
   ...props
 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(
     index_parts_exports22.ScrollDownArrow,
     {
       "data-slot": "select-scroll-down-button",
-      className: cn(
-        "bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
-        className
-      ),
+      className: cn("nop-select-scroll-down-button", className),
       ...props,
-      children: /* @__PURE__ */ (0, import_jsx_runtime96.jsx)(import_lucide_react2.ChevronDownIcon, {})
+      children: /* @__PURE__ */ (0, import_jsx_runtime97.jsx)(import_lucide_react2.ChevronDownIcon, { className: "pointer-events-none" })
     }
   );
 }
-var import_lucide_react2, import_jsx_runtime96, Select;
+var import_lucide_react2, import_jsx_runtime97, Select;
 var init_select2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/select.tsx"() {
     "use strict";
@@ -123525,51 +123431,52 @@ var init_select2 = __esm({
     init_utils2();
     import_lucide_react2 = __toESM(require_lucide_react(), 1);
     init_use_global_z_index();
-    import_jsx_runtime96 = __toESM(require_jsx_runtime(), 1);
+    init_theme_scope();
+    import_jsx_runtime97 = __toESM(require_jsx_runtime(), 1);
     Select = index_parts_exports22.Root;
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/slider.tsx
-var import_jsx_runtime97;
+var import_jsx_runtime98;
 var init_slider2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/slider.tsx"() {
     "use strict";
     "use client";
-    import_jsx_runtime97 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime98 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/sheet.tsx
-var React175, import_jsx_runtime98, SheetZIndexContext, useSheetOverlayZIndex, SheetGestureCloseContext;
+var React176, import_jsx_runtime99, SheetZIndexContext, useSheetOverlayZIndex, SheetGestureCloseContext;
 var init_sheet = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/sheet.tsx"() {
     "use strict";
-    React175 = __toESM(require_react(), 1);
+    React176 = __toESM(require_react(), 1);
     init_overlay_z_index();
-    import_jsx_runtime98 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime99 = __toESM(require_jsx_runtime(), 1);
     ({ ZIndexContext: SheetZIndexContext, useOverlayZIndex: useSheetOverlayZIndex } = createOverlayZIndex());
-    SheetGestureCloseContext = React175.createContext(null);
+    SheetGestureCloseContext = React176.createContext(null);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/skeleton.tsx
-var import_jsx_runtime99;
+var import_jsx_runtime100;
 var init_skeleton = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/skeleton.tsx"() {
     "use strict";
-    import_jsx_runtime99 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime100 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/tooltip.tsx
-var import_jsx_runtime100, TooltipProviderPrimitive;
+var import_jsx_runtime101, TooltipProviderPrimitive;
 var init_tooltip2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/tooltip.tsx"() {
     "use strict";
     "use client";
     init_tooltip();
-    import_jsx_runtime100 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime101 = __toESM(require_jsx_runtime(), 1);
     ({ Provider: TooltipProviderPrimitive } = index_parts_exports28);
   }
 });
@@ -123582,12 +123489,12 @@ var init_sidebar = __esm({
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/switch.tsx
-var import_jsx_runtime101;
+var import_jsx_runtime102;
 var init_switch2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/switch.tsx"() {
     "use strict";
     "use client";
-    import_jsx_runtime101 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime102 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -123609,7 +123516,7 @@ var init_table_row_class_name = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/table.tsx
 function Table({ className, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("div", { "data-slot": "table-container", className: "relative w-full overflow-x-auto", children: /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("div", { "data-slot": "table-container", className: "relative w-full overflow-x-auto", children: /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
     "table",
     {
       "data-slot": "table",
@@ -123619,10 +123526,10 @@ function Table({ className, ...props }) {
   ) });
 }
 function TableHeader({ className, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("thead", { "data-slot": "table-header", className: cn("[&_tr]:border-b", className), ...props });
+  return /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("thead", { "data-slot": "table-header", className: cn("[&_tr]:border-b", className), ...props });
 }
 function TableBody({ className, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
     "tbody",
     {
       "data-slot": "table-body",
@@ -123636,10 +123543,10 @@ function TableRow({
   variant = "default",
   ...props
 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)("tr", { "data-slot": "table-row", className: cn(getTableRowClassName(variant), className), ...props });
+  return /* @__PURE__ */ (0, import_jsx_runtime103.jsx)("tr", { "data-slot": "table-row", className: cn(getTableRowClassName(variant), className), ...props });
 }
 function TableHead({ className, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
     "th",
     {
       "data-slot": "table-head",
@@ -123652,7 +123559,7 @@ function TableHead({ className, ...props }) {
   );
 }
 function TableCell({ className, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime102.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime103.jsx)(
     "td",
     {
       "data-slot": "table-cell",
@@ -123661,55 +123568,34 @@ function TableCell({ className, ...props }) {
     }
   );
 }
-var import_jsx_runtime102;
+var import_jsx_runtime103;
 var init_table = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/table.tsx"() {
     "use strict";
     init_utils2();
     init_table_row_class_name();
-    import_jsx_runtime102 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime103 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/toggle.tsx
-var import_jsx_runtime103, toggleVariants;
+var import_jsx_runtime104;
 var init_toggle2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/toggle.tsx"() {
     "use strict";
-    init_dist();
-    import_jsx_runtime103 = __toESM(require_jsx_runtime(), 1);
-    toggleVariants = cva(
-      "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-sm font-medium whitespace-nowrap transition-all outline-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-pressed:bg-muted data-[state=on]:bg-muted dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-      {
-        variants: {
-          variant: {
-            default: "bg-transparent",
-            outline: "border border-input bg-transparent hover:bg-muted"
-          },
-          size: {
-            default: "h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-            sm: "h-7 min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-            lg: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2"
-          }
-        },
-        defaultVariants: {
-          variant: "default",
-          size: "default"
-        }
-      }
-    );
+    import_jsx_runtime104 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/toggle-group.tsx
-var React176, import_jsx_runtime104, ToggleGroupContext;
+var React177, import_jsx_runtime105, ToggleGroupContext;
 var init_toggle_group2 = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/toggle-group.tsx"() {
     "use strict";
     "use client";
-    React176 = __toESM(require_react(), 1);
-    import_jsx_runtime104 = __toESM(require_jsx_runtime(), 1);
-    ToggleGroupContext = React176.createContext({
+    React177 = __toESM(require_react(), 1);
+    import_jsx_runtime105 = __toESM(require_jsx_runtime(), 1);
+    ToggleGroupContext = React177.createContext({
       size: "default",
       variant: "default",
       spacing: 0,
@@ -123970,10 +123856,10 @@ var init_dist3 = __esm({
             });
           }
         };
-        this.custom = (jsx55, data) => {
+        this.custom = (jsx56, data) => {
           const id = (data == null ? void 0 : data.id) || toastsCounter++;
           this.create({
-            jsx: jsx55(id),
+            jsx: jsx56(id),
             id,
             ...data
           });
@@ -124079,6 +123965,7 @@ var init_src = __esm({
     init_table();
     init_tabs2();
     init_textarea();
+    init_theme_scope();
     init_toggle2();
     init_toggle_group2();
     init_tooltip2();
@@ -124197,20 +124084,20 @@ var init_types = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/icons.js
 function mk(name, paths) {
-  const Component = ({ size: size4 = 14, className }) => (0, import_jsx_runtime105.jsx)("svg", { "data-flux-icon": name, width: size4, height: size4, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: "false", className, children: paths.map((p) => {
+  const Component = ({ size: size4 = 14, className }) => (0, import_jsx_runtime106.jsx)("svg", { "data-flux-icon": name, width: size4, height: size4, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: "false", className, children: paths.map((p) => {
     const d = typeof p === "string" ? p : p.d;
     const filled = typeof p !== "string" && p.fill;
     const key = `${d.slice(0, 12)}-${d.length}-${filled ? "f" : "s"}`;
-    return filled ? (0, import_jsx_runtime105.jsx)("path", { d, fill: "currentColor", stroke: "none" }, key) : (0, import_jsx_runtime105.jsx)("path", { d }, key);
+    return filled ? (0, import_jsx_runtime106.jsx)("path", { d, fill: "currentColor", stroke: "none" }, key) : (0, import_jsx_runtime106.jsx)("path", { d }, key);
   }) });
   Component.displayName = `Flux${name}Icon`;
   return Component;
 }
-var import_jsx_runtime105, SearchIcon, ChevronRightIcon, CopyIcon, CheckIcon2, ClockIcon, GlobeIcon, TerminalIcon, CameraIcon, ListIcon, HistoryIcon, SunIcon, MoonIcon, AlertTriangleIcon, ExternalLinkIcon, FlaskIcon, ActivityIcon, InfoIcon, CircleCheckIcon, CircleXIcon, HourglassIcon, PlayIcon, EyeIcon, BoxIcon;
+var import_jsx_runtime106, SearchIcon, ChevronRightIcon, CopyIcon, CheckIcon2, ClockIcon, GlobeIcon, TerminalIcon, CameraIcon, ListIcon, HistoryIcon, SunIcon, MoonIcon, AlertTriangleIcon, ExternalLinkIcon, FlaskIcon, ActivityIcon, InfoIcon, CircleCheckIcon, CircleXIcon, HourglassIcon, PlayIcon, EyeIcon, BoxIcon;
 var init_icons = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/icons.js"() {
     "use strict";
-    import_jsx_runtime105 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime106 = __toESM(require_jsx_runtime(), 1);
     SearchIcon = mk("search", ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z", "M21 21l-4.35-4.35"]);
     ChevronRightIcon = mk("chevron-right", ["M9 18l6-6-6-6"]);
     CopyIcon = mk("copy", ["M9 9h13v13H9z", "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"]);
@@ -124255,7 +124142,7 @@ function withLocatorSpans(message) {
   return parts;
 }
 function AssertionRow({ assertion, semanticSlot }) {
-  return (0, import_jsx_runtime106.jsxs)("div", { className: cn("rounded border p-2 flux-panel-transition", assertion.passed ? "" : "border-destructive"), "data-testid": "assertion-row", "data-passed": String(assertion.passed), children: [(0, import_jsx_runtime106.jsxs)("div", { className: "flex items-center gap-2 flex-wrap text-xs", children: [(0, import_jsx_runtime106.jsx)(Badge, { variant: assertion.passed ? "secondary" : "destructive", children: assertion.passed ? "pass" : "fail" }), (0, import_jsx_runtime106.jsx)(Badge, { variant: "outline", children: assertion.channel }), assertion.commandSeq === void 0 ? (0, import_jsx_runtime106.jsx)(Badge, { variant: "outline", "data-testid": "spec-level-assertion", children: "spec \u7EA7" }) : null, assertion.semantic ? (0, import_jsx_runtime106.jsx)(Badge, { variant: "outline", className: "border-none bg-muted/60", "data-testid": "render-tree-assertion", children: "\u6E32\u67D3\u6811\u65AD\u8A00" }) : null, (0, import_jsx_runtime106.jsx)("span", { className: "font-mono", children: (0, import_jsx_runtime106.jsx)("span", { "data-testid": "assertion-locator", className: assertion.passed ? void 0 : "text-fail", children: assertion.assertion }) }), assertion.durationMs !== void 0 ? (0, import_jsx_runtime106.jsxs)("span", { className: "text-muted-foreground", children: [assertion.durationMs, "ms"] }) : null, assertion.expected !== void 0 ? (0, import_jsx_runtime106.jsxs)("span", { className: "text-muted-foreground", children: ["expected: ", (0, import_jsx_runtime106.jsx)("span", { className: "font-mono text-pass", "data-testid": "assertion-expected", children: assertion.expected })] }) : null, assertion.actual !== void 0 ? (0, import_jsx_runtime106.jsxs)("span", { className: "text-muted-foreground", children: ["received: ", (0, import_jsx_runtime106.jsx)("span", { className: "font-mono text-fail", "data-testid": "assertion-received", children: assertion.actual })] }) : null, assertion.message ? (0, import_jsx_runtime106.jsx)("span", { className: "text-muted-foreground", children: withLocatorSpans(assertion.message).map((part) => part.locator ? (0, import_jsx_runtime106.jsx)("span", { className: "font-mono text-fail", "data-testid": "assertion-message-locator", children: part.text }, `loc-${part.text}`) : (0, import_jsx_runtime106.jsx)(import_react5.default.Fragment, { children: part.text }, part.text)) }) : null] }), semanticSlot] });
+  return (0, import_jsx_runtime107.jsxs)("div", { className: cn("rounded border p-2 flux-panel-transition", assertion.passed ? "" : "border-destructive"), "data-testid": "assertion-row", "data-passed": String(assertion.passed), children: [(0, import_jsx_runtime107.jsxs)("div", { className: "flex items-center gap-2 flex-wrap text-xs", children: [(0, import_jsx_runtime107.jsx)(Badge, { variant: assertion.passed ? "secondary" : "destructive", children: assertion.passed ? "pass" : "fail" }), (0, import_jsx_runtime107.jsx)(Badge, { variant: "outline", children: assertion.channel }), assertion.commandSeq === void 0 ? (0, import_jsx_runtime107.jsx)(Badge, { variant: "outline", "data-testid": "spec-level-assertion", children: "spec \u7EA7" }) : null, assertion.semantic ? (0, import_jsx_runtime107.jsx)(Badge, { variant: "outline", className: "border-none bg-muted/60", "data-testid": "render-tree-assertion", children: "\u6E32\u67D3\u6811\u65AD\u8A00" }) : null, (0, import_jsx_runtime107.jsx)("span", { className: "font-mono", children: (0, import_jsx_runtime107.jsx)("span", { "data-testid": "assertion-locator", className: assertion.passed ? void 0 : "text-fail", children: assertion.assertion }) }), assertion.durationMs !== void 0 ? (0, import_jsx_runtime107.jsxs)("span", { className: "text-muted-foreground", children: [assertion.durationMs, "ms"] }) : null, assertion.expected !== void 0 ? (0, import_jsx_runtime107.jsxs)("span", { className: "text-muted-foreground", children: ["expected: ", (0, import_jsx_runtime107.jsx)("span", { className: "font-mono text-pass", "data-testid": "assertion-expected", children: assertion.expected })] }) : null, assertion.actual !== void 0 ? (0, import_jsx_runtime107.jsxs)("span", { className: "text-muted-foreground", children: ["received: ", (0, import_jsx_runtime107.jsx)("span", { className: "font-mono text-fail", "data-testid": "assertion-received", children: assertion.actual })] }) : null, assertion.message ? (0, import_jsx_runtime107.jsx)("span", { className: "text-muted-foreground", children: withLocatorSpans(assertion.message).map((part) => part.locator ? (0, import_jsx_runtime107.jsx)("span", { className: "font-mono text-fail", "data-testid": "assertion-message-locator", children: part.text }, `loc-${part.text}`) : (0, import_jsx_runtime107.jsx)(import_react5.default.Fragment, { children: part.text }, part.text)) }) : null] }), semanticSlot] });
 }
 function collectMaxDuration(nodes, acc = { max: 0 }) {
   for (const node of nodes) {
@@ -124282,19 +124169,19 @@ function CommandTreeNode({ node, depth, assertions, maxDuration, traceKernelEven
   const inTrace = traceKernelEventIds?.has(node.id) ?? false;
   const ratio = maxDuration > 0 && node.durationMs !== void 0 ? node.durationMs / maxDuration : 0;
   const widthPct = node.durationMs !== void 0 ? Math.max(6, Math.round(ratio * 100)) : void 0;
-  return (0, import_jsx_runtime106.jsxs)(Collapsible, { open, onOpenChange: setOpen, className: "pl-3", children: [(0, import_jsx_runtime106.jsxs)("div", { className: "flex items-center gap-1.5 flex-wrap", "data-testid": "command-node", "data-node-id": node.id, "data-status": node.status ?? "neutral", children: [(0, import_jsx_runtime106.jsxs)(CollapsibleTrigger3, { className: "text-left text-xs font-mono hover:underline", children: [node.children.length > 0 ? open ? "\u25BE" : "\u25B8" : "\xB7", " ", node.kind, ": ", node.summary] }), node.status === "fail" ? (0, import_jsx_runtime106.jsx)(Badge, { variant: "destructive", className: "flux-status-badge text-[13px]", "data-status": "fail", "data-testid": "command-status", children: "fail" }) : null, node.status === "pass" ? (0, import_jsx_runtime106.jsx)(Badge, { className: "flux-status-badge text-[13px]", "data-status": "pass", "data-testid": "command-status", children: "pass" }) : null, node.durationMs !== void 0 ? (0, import_jsx_runtime106.jsxs)(import_jsx_runtime106.Fragment, { children: [(0, import_jsx_runtime106.jsx)("div", { className: "h-1 w-20 overflow-hidden rounded bg-muted", "data-testid": "command-duration-track", children: (0, import_jsx_runtime106.jsx)("div", { className: "flux-duration-bar", "data-ramp": durationRamp(ratio), style: { width: `${widthPct}%` }, "data-testid": "command-duration-bar" }) }), (0, import_jsx_runtime106.jsxs)("span", { className: "font-mono text-xs text-muted-foreground tabular-nums", "data-testid": "command-duration-text", children: [node.durationMs, "ms"] })] }) : null, node.actionType !== void 0 ? (0, import_jsx_runtime106.jsx)(Badge, { variant: "outline", children: node.actionType }) : null, node.nodeId !== void 0 ? (0, import_jsx_runtime106.jsxs)(Badge, { variant: "outline", children: ["node ", node.nodeId] }) : null, node.path !== void 0 ? (0, import_jsx_runtime106.jsx)("span", { className: "text-xs text-muted-foreground font-mono", children: node.path }) : null, hasForensics ? (0, import_jsx_runtime106.jsx)(Button3, { size: "sm", variant: "outline", className: "h-5 px-1.5 text-[10px]", onClick: () => setForensicsOpen(!forensicsOpen), "data-testid": "command-forensics-toggle", "aria-expanded": forensicsOpen, children: forensicsOpen ? "\u6536\u8D77\u53D6\u8BC1" : "\u53D6\u8BC1" }) : null, inTrace && onJumpToTrace ? (0, import_jsx_runtime106.jsx)(Button3, { size: "sm", variant: "ghost", className: "h-5 px-1.5 text-[10px]", onClick: () => onJumpToTrace(node.id), "data-testid": "command-trace-jump", title: "\u5728 trace \u65F6\u95F4\u8F74\u5B9A\u4F4D\u8BE5\u65F6\u523B\uFF08kernelEventId \u8054\u52A8\uFF09", children: "trace \u2197" }) : null, bound.length > 0 ? (0, import_jsx_runtime106.jsxs)(import_jsx_runtime106.Fragment, { children: [(0, import_jsx_runtime106.jsxs)(Badge, { variant: failedBound.length > 0 ? "destructive" : "secondary", "data-testid": "command-assertion-count", children: ["\u65AD\u8A00 ", bound.length] }), (0, import_jsx_runtime106.jsx)(Button3, { size: "sm", variant: "ghost", className: "h-5 px-1 text-xs", onClick: () => setDetailOpen(!detailOpen), "data-testid": "command-detail-toggle", children: detailOpen ? "\u6536\u8D77" : "\u8BE6\u60C5" })] }) : null] }), (0, import_jsx_runtime106.jsxs)(CollapsibleContent, { className: "flux-expand-transition", children: [forensicsOpen && hasForensics ? (0, import_jsx_runtime106.jsxs)("div", { className: "mt-1 space-y-1 rounded border border-border-subtle bg-muted/30 p-2 text-xs", "data-testid": "command-forensics", children: [node.detail !== void 0 ? (0, import_jsx_runtime106.jsxs)("div", { "data-testid": "command-forensics-input", children: [(0, import_jsx_runtime106.jsx)("p", { className: "m-0 text-[11px] font-medium text-muted-foreground", children: "\u5165\u53C2 payload\uFF08kernel detail\uFF09" }), (0, import_jsx_runtime106.jsx)("pre", { className: "m-0 whitespace-pre-wrap rounded bg-muted/60 p-1.5 font-mono", "data-testid": "command-forensics-detail", children: node.detail })] }) : null, node.result !== void 0 ? (0, import_jsx_runtime106.jsxs)("div", { "data-testid": "command-forensics-result", children: [(0, import_jsx_runtime106.jsxs)("p", { className: "m-0 text-[11px] font-medium text-muted-foreground", children: ["\u6267\u884C\u7ED3\u679C / \u629B\u9519\u5BF9\u8C61\uFF08in-page \u5DF2\u8131\u654F exportedData\uFF09", node.resultTruncated ? (0, import_jsx_runtime106.jsx)(Badge, { variant: "outline", className: "ml-1.5", "data-testid": "command-forensics-truncated", children: "\u5DF2\u622A\u65AD\uFF084KB\uFF09" }) : null] }), (0, import_jsx_runtime106.jsx)("pre", { className: "m-0 max-h-40 overflow-auto overscroll-contain whitespace-pre-wrap rounded bg-muted/60 p-1.5 font-mono", "data-testid": "command-forensics-result-body", children: node.result })] }) : null] }) : null, detailOpen && bound.length > 0 ? (0, import_jsx_runtime106.jsx)("div", { className: "mt-1 space-y-1", "data-testid": "command-detail", children: bound.map((assertion) => (0, import_jsx_runtime106.jsx)(AssertionRow, { assertion }, `${assertion.channel}-${assertion.assertion}-${assertion.passed}-${assertion.expected ?? ""}-${assertion.actual ?? ""}`)) }) : null, node.children.map((child) => (0, import_jsx_runtime106.jsx)(CommandTreeNode, { node: child, depth: depth + 1, assertions, maxDuration, traceKernelEventIds, onJumpToTrace }, child.id))] })] });
+  return (0, import_jsx_runtime107.jsxs)(Collapsible, { open, onOpenChange: setOpen, className: "pl-3", children: [(0, import_jsx_runtime107.jsxs)("div", { className: "flex items-center gap-1.5 flex-wrap", "data-testid": "command-node", "data-node-id": node.id, "data-status": node.status ?? "neutral", children: [(0, import_jsx_runtime107.jsxs)(CollapsibleTrigger3, { className: "text-left text-xs font-mono hover:underline", children: [node.children.length > 0 ? open ? "\u25BE" : "\u25B8" : "\xB7", " ", node.kind, ": ", node.summary] }), node.status === "fail" ? (0, import_jsx_runtime107.jsx)(Badge, { variant: "destructive", className: "flux-status-badge text-[13px]", "data-status": "fail", "data-testid": "command-status", children: "fail" }) : null, node.status === "pass" ? (0, import_jsx_runtime107.jsx)(Badge, { className: "flux-status-badge text-[13px]", "data-status": "pass", "data-testid": "command-status", children: "pass" }) : null, node.durationMs !== void 0 ? (0, import_jsx_runtime107.jsxs)(import_jsx_runtime107.Fragment, { children: [(0, import_jsx_runtime107.jsx)("div", { className: "h-1 w-20 overflow-hidden rounded bg-muted", "data-testid": "command-duration-track", children: (0, import_jsx_runtime107.jsx)("div", { className: "flux-duration-bar", "data-ramp": durationRamp(ratio), style: { width: `${widthPct}%` }, "data-testid": "command-duration-bar" }) }), (0, import_jsx_runtime107.jsxs)("span", { className: "font-mono text-xs text-muted-foreground tabular-nums", "data-testid": "command-duration-text", children: [node.durationMs, "ms"] })] }) : null, node.actionType !== void 0 ? (0, import_jsx_runtime107.jsx)(Badge, { variant: "outline", children: node.actionType }) : null, node.nodeId !== void 0 ? (0, import_jsx_runtime107.jsxs)(Badge, { variant: "outline", children: ["node ", node.nodeId] }) : null, node.path !== void 0 ? (0, import_jsx_runtime107.jsx)("span", { className: "text-xs text-muted-foreground font-mono", children: node.path }) : null, hasForensics ? (0, import_jsx_runtime107.jsx)(Button3, { size: "sm", variant: "outline", className: "h-5 px-1.5 text-[10px]", onClick: () => setForensicsOpen(!forensicsOpen), "data-testid": "command-forensics-toggle", "aria-expanded": forensicsOpen, children: forensicsOpen ? "\u6536\u8D77\u53D6\u8BC1" : "\u53D6\u8BC1" }) : null, inTrace && onJumpToTrace ? (0, import_jsx_runtime107.jsx)(Button3, { size: "sm", variant: "ghost", className: "h-5 px-1.5 text-[10px]", onClick: () => onJumpToTrace(node.id), "data-testid": "command-trace-jump", title: "\u5728 trace \u65F6\u95F4\u8F74\u5B9A\u4F4D\u8BE5\u65F6\u523B\uFF08kernelEventId \u8054\u52A8\uFF09", children: "trace \u2197" }) : null, bound.length > 0 ? (0, import_jsx_runtime107.jsxs)(import_jsx_runtime107.Fragment, { children: [(0, import_jsx_runtime107.jsxs)(Badge, { variant: failedBound.length > 0 ? "destructive" : "secondary", "data-testid": "command-assertion-count", children: ["\u65AD\u8A00 ", bound.length] }), (0, import_jsx_runtime107.jsx)(Button3, { size: "sm", variant: "ghost", className: "h-5 px-1 text-xs", onClick: () => setDetailOpen(!detailOpen), "data-testid": "command-detail-toggle", children: detailOpen ? "\u6536\u8D77" : "\u8BE6\u60C5" })] }) : null] }), (0, import_jsx_runtime107.jsxs)(CollapsibleContent, { className: "flux-expand-transition", children: [forensicsOpen && hasForensics ? (0, import_jsx_runtime107.jsxs)("div", { className: "mt-1 space-y-1 rounded border border-border-subtle bg-muted/30 p-2 text-xs", "data-testid": "command-forensics", children: [node.detail !== void 0 ? (0, import_jsx_runtime107.jsxs)("div", { "data-testid": "command-forensics-input", children: [(0, import_jsx_runtime107.jsx)("p", { className: "m-0 text-[11px] font-medium text-muted-foreground", children: "\u5165\u53C2 payload\uFF08kernel detail\uFF09" }), (0, import_jsx_runtime107.jsx)("pre", { className: "m-0 whitespace-pre-wrap rounded bg-muted/60 p-1.5 font-mono", "data-testid": "command-forensics-detail", children: node.detail })] }) : null, node.result !== void 0 ? (0, import_jsx_runtime107.jsxs)("div", { "data-testid": "command-forensics-result", children: [(0, import_jsx_runtime107.jsxs)("p", { className: "m-0 text-[11px] font-medium text-muted-foreground", children: ["\u6267\u884C\u7ED3\u679C / \u629B\u9519\u5BF9\u8C61\uFF08in-page \u5DF2\u8131\u654F exportedData\uFF09", node.resultTruncated ? (0, import_jsx_runtime107.jsx)(Badge, { variant: "outline", className: "ml-1.5", "data-testid": "command-forensics-truncated", children: "\u5DF2\u622A\u65AD\uFF084KB\uFF09" }) : null] }), (0, import_jsx_runtime107.jsx)("pre", { className: "m-0 max-h-40 overflow-auto overscroll-contain whitespace-pre-wrap rounded bg-muted/60 p-1.5 font-mono", "data-testid": "command-forensics-result-body", children: node.result })] }) : null] }) : null, detailOpen && bound.length > 0 ? (0, import_jsx_runtime107.jsx)("div", { className: "mt-1 space-y-1", "data-testid": "command-detail", children: bound.map((assertion) => (0, import_jsx_runtime107.jsx)(AssertionRow, { assertion }, `${assertion.channel}-${assertion.assertion}-${assertion.passed}-${assertion.expected ?? ""}-${assertion.actual ?? ""}`)) }) : null, node.children.map((child) => (0, import_jsx_runtime107.jsx)(CommandTreeNode, { node: child, depth: depth + 1, assertions, maxDuration, traceKernelEventIds, onJumpToTrace }, child.id))] })] });
 }
 function CommandTree({ nodes, assertions = [], traceKernelEventIds, onJumpToTrace }) {
   if (nodes.length === 0)
-    return (0, import_jsx_runtime106.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u65E0\u547D\u4EE4\u8BB0\u5F55" });
+    return (0, import_jsx_runtime107.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u65E0\u547D\u4EE4\u8BB0\u5F55" });
   const maxDuration = collectMaxDuration(nodes).max;
-  return (0, import_jsx_runtime106.jsx)("div", { "data-testid": "command-tree", children: nodes.map((node) => (0, import_jsx_runtime106.jsx)(CommandTreeNode, { node, depth: 0, assertions, maxDuration, traceKernelEventIds, onJumpToTrace }, node.id)) });
+  return (0, import_jsx_runtime107.jsx)("div", { "data-testid": "command-tree", children: nodes.map((node) => (0, import_jsx_runtime107.jsx)(CommandTreeNode, { node, depth: 0, assertions, maxDuration, traceKernelEventIds, onJumpToTrace }, node.id)) });
 }
-var import_jsx_runtime106, import_react5;
+var import_jsx_runtime107, import_react5;
 var init_command_tree_panel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/command-tree-panel.js"() {
     "use strict";
-    import_jsx_runtime106 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime107 = __toESM(require_jsx_runtime(), 1);
     import_react5 = __toESM(require_react(), 1);
     init_src();
     init_src();
@@ -124303,13 +124190,13 @@ var init_command_tree_panel = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/empty-state.js
 function EmptyState({ note, reason, testid, action }) {
-  return (0, import_jsx_runtime107.jsxs)("div", { className: "flux-empty flex flex-col items-center gap-1.5 text-muted-foreground", "data-testid": testid ?? "empty-state", children: [(0, import_jsx_runtime107.jsx)(InfoIcon, { className: "flux-icon size-5 opacity-60" }), (0, import_jsx_runtime107.jsx)("p", { className: "m-0 text-sm font-medium", children: note }), action ? (0, import_jsx_runtime107.jsx)(Button3, { size: "sm", variant: "outline", "data-testid": "empty-state-action", onClick: action.onClick, children: action.label }) : null, reason ? (0, import_jsx_runtime107.jsxs)(Collapsible, { children: [(0, import_jsx_runtime107.jsx)(CollapsibleTrigger3, { className: "text-xs text-muted-foreground underline decoration-dotted", children: "\u4E3A\u4F55\u4E3A\u7A7A\uFF1F" }), (0, import_jsx_runtime107.jsx)(CollapsibleContent, { className: "flux-expand-transition", children: (0, import_jsx_runtime107.jsx)("p", { className: "mx-auto mt-1 max-w-md text-xs text-muted-foreground", "data-testid": "empty-state-reason", children: reason }) })] }) : null] });
+  return (0, import_jsx_runtime108.jsxs)("div", { className: "flux-empty flex flex-col items-center gap-1.5 text-muted-foreground", "data-testid": testid ?? "empty-state", children: [(0, import_jsx_runtime108.jsx)(InfoIcon, { className: "flux-icon size-5 opacity-60" }), (0, import_jsx_runtime108.jsx)("p", { className: "m-0 text-sm font-medium", children: note }), action ? (0, import_jsx_runtime108.jsx)(Button3, { size: "sm", variant: "outline", "data-testid": "empty-state-action", onClick: action.onClick, children: action.label }) : null, reason ? (0, import_jsx_runtime108.jsxs)(Collapsible, { children: [(0, import_jsx_runtime108.jsx)(CollapsibleTrigger3, { className: "text-xs text-muted-foreground underline decoration-dotted", children: "\u4E3A\u4F55\u4E3A\u7A7A\uFF1F" }), (0, import_jsx_runtime108.jsx)(CollapsibleContent, { className: "flux-expand-transition", children: (0, import_jsx_runtime108.jsx)("p", { className: "mx-auto mt-1 max-w-md text-xs text-muted-foreground", "data-testid": "empty-state-reason", children: reason }) })] }) : null] });
 }
-var import_jsx_runtime107;
+var import_jsx_runtime108;
 var init_empty_state = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/empty-state.js"() {
     "use strict";
-    import_jsx_runtime107 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime108 = __toESM(require_jsx_runtime(), 1);
     init_src();
     init_icons();
   }
@@ -124317,7 +124204,7 @@ var init_empty_state = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/trace-viewer.js
 function WhyEvidenceList({ evidence, testid, className }) {
-  return (0, import_jsx_runtime108.jsx)("ul", { className: cn("space-y-0.5", className), "data-testid": testid, children: evidence.map((entry) => (0, import_jsx_runtime108.jsxs)("li", { className: "font-mono text-muted-foreground", children: ["[", entry.type, "] ", entry.target, " \u2014 ", entry.label] }, `${entry.type}-${entry.target}-${entry.label}`)) });
+  return (0, import_jsx_runtime109.jsx)("ul", { className: cn("space-y-0.5", className), "data-testid": testid, children: evidence.map((entry) => (0, import_jsx_runtime109.jsxs)("li", { className: "font-mono text-muted-foreground", children: ["[", entry.type, "] ", entry.target, " \u2014 ", entry.label] }, `${entry.type}-${entry.target}-${entry.label}`)) });
 }
 function collectNodes(nodes, into) {
   for (const node of nodes ?? []) {
@@ -124388,10 +124275,10 @@ function AnchorRow({ node, activeSeq, divergent, onSelect }) {
   const anchor = node.anchor;
   const isActive = anchor.seq === activeSeq;
   const isDivergent = divergent.has(anchor.seq);
-  return (0, import_jsx_runtime108.jsxs)("div", { children: [(0, import_jsx_runtime108.jsxs)("div", { "data-testid": "trace-anchor", "data-seq": anchor.seq, "data-divergent": isDivergent ? "true" : void 0, role: "button", tabIndex: 0, className: cn("flex items-center gap-1.5 flex-wrap rounded px-1 py-0.5 cursor-pointer text-xs", isActive ? "bg-primary/10 font-medium" : "hover:bg-muted/50", isDivergent ? "border border-destructive bg-destructive/5 text-destructive" : ""), onClick: () => onSelect(anchor.seq), onKeyDown: (event) => {
+  return (0, import_jsx_runtime109.jsxs)("div", { children: [(0, import_jsx_runtime109.jsxs)("div", { "data-testid": "trace-anchor", "data-seq": anchor.seq, "data-divergent": isDivergent ? "true" : void 0, role: "button", tabIndex: 0, className: cn("flex items-center gap-1.5 flex-wrap rounded px-1 py-0.5 cursor-pointer text-xs", isActive ? "bg-primary/10 font-medium" : "hover:bg-muted/50", isDivergent ? "border border-destructive bg-destructive/5 text-destructive" : ""), onClick: () => onSelect(anchor.seq), onKeyDown: (event) => {
     if (event.key === "Enter" || event.key === " ")
       onSelect(anchor.seq);
-  }, children: [(0, import_jsx_runtime108.jsxs)("span", { className: "font-mono", children: ["#", anchor.seq] }), (0, import_jsx_runtime108.jsx)("span", { className: "font-mono flux-anchor-kind", "data-kind": anchor.kind, children: anchor.kind }), (0, import_jsx_runtime108.jsx)("span", { className: "truncate max-w-80", children: anchor.summary }), anchor.nodeId !== void 0 ? (0, import_jsx_runtime108.jsxs)(Badge, { variant: "outline", children: ["node ", anchor.nodeId] }) : null, isDivergent ? (0, import_jsx_runtime108.jsx)(Badge, { variant: "destructive", "data-testid": "trace-anchor-divergent", children: "\u5206\u6B67" }) : null] }), node.children.length > 0 ? (0, import_jsx_runtime108.jsx)("div", { className: "pl-4 border-l ml-3", children: node.children.map((child) => (0, import_jsx_runtime108.jsx)(AnchorRow, { node: child, activeSeq, divergent, onSelect }, child.anchor.seq)) }) : null] });
+  }, children: [(0, import_jsx_runtime109.jsxs)("span", { className: "font-mono", children: ["#", anchor.seq] }), (0, import_jsx_runtime109.jsx)("span", { className: "font-mono flux-anchor-kind", "data-kind": anchor.kind, children: anchor.kind }), (0, import_jsx_runtime109.jsx)("span", { className: "truncate max-w-80", children: anchor.summary }), anchor.nodeId !== void 0 ? (0, import_jsx_runtime109.jsxs)(Badge, { variant: "outline", children: ["node ", anchor.nodeId] }) : null, isDivergent ? (0, import_jsx_runtime109.jsx)(Badge, { variant: "destructive", "data-testid": "trace-anchor-divergent", children: "\u5206\u6B67" }) : null] }), node.children.length > 0 ? (0, import_jsx_runtime109.jsx)("div", { className: "pl-4 border-l ml-3", children: node.children.map((child) => (0, import_jsx_runtime109.jsx)(AnchorRow, { node: child, activeSeq, divergent, onSelect }, child.anchor.seq)) }) : null] });
 }
 function TracePanel({ spec, focusKernelEventId }) {
   const trace = spec.trace;
@@ -124417,12 +124304,12 @@ function TracePanel({ spec, focusKernelEventId }) {
   const whyIndex = buildNodeIdWhyIndex(spec.tests);
   const divergent = trace ? computeDivergentAnchorSeqs(spec.replay?.divergences ?? [], trace.inputs, trace.anchors) : /* @__PURE__ */ new Set();
   if (!trace) {
-    return (0, import_jsx_runtime108.jsx)("div", { "data-testid": "trace-panel", children: (0, import_jsx_runtime108.jsx)(EmptyState, { note: "\u672C spec \u65E0 trace \u6570\u636E\uFF08\u4EC5\u5931\u8D25/\u8D85\u65F6 spec \u91C7\u96C6\uFF09", reason: "trace \u5F55\u5236\u4EC5\u5BF9\u5931\u8D25/\u8D85\u65F6 spec \u5F00\u542F\uFF1B\u6210\u529F spec \u4E0D\u5360\u7528\u91C7\u96C6\u9884\u7B97\u3002" }) });
+    return (0, import_jsx_runtime109.jsx)("div", { "data-testid": "trace-panel", children: (0, import_jsx_runtime109.jsx)(EmptyState, { note: "\u672C spec \u65E0 trace \u6570\u636E\uFF08\u4EC5\u5931\u8D25/\u8D85\u65F6 spec \u91C7\u96C6\uFF09", reason: "trace \u5F55\u5236\u4EC5\u5BF9\u5931\u8D25/\u8D85\u65F6 spec \u5F00\u542F\uFF1B\u6210\u529F spec \u4E0D\u5360\u7528\u91C7\u96C6\u9884\u7B97\u3002" }) });
   }
   const alignment = alignFramesToAnchors(trace.frames, anchors, trace.origin);
   const transitions = diffAdjacentCheckpoints(trace.checkpoints);
   if (anchors.length === 0) {
-    return (0, import_jsx_runtime108.jsxs)("div", { className: "space-y-2", "data-testid": "trace-panel", children: [(0, import_jsx_runtime108.jsx)(EmptyState, { testid: "trace-empty", note: trace.absentNote ?? "\u672C spec \u65E0\u5185\u6838\u4E8B\u4EF6\u951A\uFF08\u5F55\u5236\u7A97\u53E3\u5185\u65E0\u5185\u6838\u6D3B\u52A8\uFF09", reason: "\u5185\u6838\u4E8B\u4EF6\u951A\u7531 SessionEvent \u6D41\u951A\u5B9A\uFF1B\u5F55\u5236\u7A97\u53E3\u5185\u65E0\u5185\u6838\u6D3B\u52A8\u65F6\u5982\u5B9E\u7A7A\u6001\u3002" }), (0, import_jsx_runtime108.jsx)(DisclosureBlock, {})] });
+    return (0, import_jsx_runtime109.jsxs)("div", { className: "space-y-2", "data-testid": "trace-panel", children: [(0, import_jsx_runtime109.jsx)(EmptyState, { testid: "trace-empty", note: trace.absentNote ?? "\u672C spec \u65E0\u5185\u6838\u4E8B\u4EF6\u951A\uFF08\u5F55\u5236\u7A97\u53E3\u5185\u65E0\u5185\u6838\u6D3B\u52A8\uFF09", reason: "\u5185\u6838\u4E8B\u4EF6\u951A\u7531 SessionEvent \u6D41\u951A\u5B9A\uFF1B\u5F55\u5236\u7A97\u53E3\u5185\u65E0\u5185\u6838\u6D3B\u52A8\u65F6\u5982\u5B9E\u7A7A\u6001\u3002" }), (0, import_jsx_runtime109.jsx)(DisclosureBlock, {})] });
   }
   const activeIndex = Math.min(cursor, anchors.length - 1);
   const active = anchors[activeIndex];
@@ -124433,29 +124320,29 @@ function TracePanel({ spec, focusKernelEventId }) {
   const activeFrameAligned = activeFrameMeta && activeAlignment ? alignment.anchors.filter((entry) => entry.frameIndex === activeFrameMeta.index) : [];
   const step = (delta) => setCursor(Math.max(0, Math.min(anchors.length - 1, activeIndex + delta)));
   const why = active.nodeId !== void 0 ? whyIndex.get(active.nodeId) : void 0;
-  return (0, import_jsx_runtime108.jsxs)("div", { className: "space-y-3 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring", "data-testid": "trace-panel", role: "group", "aria-label": "\u5185\u6838\u4E8B\u4EF6\u65F6\u95F4\u8F74\uFF08\u2190/\u2192 \u6B65\u8FDB\uFF09", tabIndex: 0, onKeyDown: (event) => {
+  return (0, import_jsx_runtime109.jsxs)("div", { className: "space-y-3 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring", "data-testid": "trace-panel", role: "group", "aria-label": "\u5185\u6838\u4E8B\u4EF6\u65F6\u95F4\u8F74\uFF08\u2190/\u2192 \u6B65\u8FDB\uFF09", tabIndex: 0, onKeyDown: (event) => {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       step(event.key === "ArrowLeft" ? -1 : 1);
     }
-  }, children: [(0, import_jsx_runtime108.jsxs)("div", { className: "flex items-center gap-2 flex-wrap text-xs", children: [(0, import_jsx_runtime108.jsxs)(Badge, { variant: "outline", children: ["\u951A ", anchors.length] }), (0, import_jsx_runtime108.jsxs)(Badge, { variant: "outline", children: ["\u5E27 ", trace.frames.length] }), (0, import_jsx_runtime108.jsxs)(Badge, { variant: "outline", children: ["checkpoint ", trace.checkpoints.length] }), trace.truncated ? (0, import_jsx_runtime108.jsx)(Badge, { variant: "outline", "data-testid": "trace-truncated", children: "\u4F1A\u8BDD\u5DF2\u622A\u65AD\uFF08\u843D\u76D8\u4E0A\u9650\uFF09" }) : null, trace.inlineTruncated ? (0, import_jsx_runtime108.jsx)(Badge, { variant: "outline", "data-testid": "trace-inline-truncated", children: "\u5185\u8054\u5DF2\u622A\u65AD\uFF08\u8F7B\u6570\u636E\u4E0A\u9650\uFF09" }) : null, trace.framesTruncated ? (0, import_jsx_runtime108.jsx)(Badge, { variant: "outline", "data-testid": "trace-frames-truncated", children: "\u5E27\u6587\u4EF6\u5DF2\u622A\u65AD\uFF08\u89E3\u7801\u4E0A\u9650 200\uFF0C\u5176\u4F59\u7559\u5728 video.json\uFF09" }) : null, trace.videoTruncated ? (0, import_jsx_runtime108.jsx)(Badge, { variant: "outline", children: "screencast \u5DF2\u622A\u65AD\uFF08600 \u5E27 / 32MB\uFF09" }) : null, trace.absentNote ? (0, import_jsx_runtime108.jsx)("span", { className: "text-muted-foreground", "data-testid": "trace-absent-note", children: trace.absentNote }) : null] }), (0, import_jsx_runtime108.jsx)(DisclosureBlock, {}), (0, import_jsx_runtime108.jsxs)("div", { className: "flex items-center gap-2", children: [(0, import_jsx_runtime108.jsx)(Button3, { size: "sm", variant: "outline", onClick: () => step(-1), "data-testid": "trace-step-back", children: "\u2190 \u524D\u4E00\u6B65" }), (0, import_jsx_runtime108.jsx)(Button3, { size: "sm", variant: "outline", onClick: () => step(1), "data-testid": "trace-step-forward", children: "\u540E\u4E00\u6B65 \u2192" }), (0, import_jsx_runtime108.jsxs)("span", { className: "text-xs text-muted-foreground", children: [activeIndex + 1, " / ", anchors.length] })] }), (0, import_jsx_runtime108.jsxs)("div", { className: "grid gap-3 md:grid-cols-2", children: [(0, import_jsx_runtime108.jsxs)("div", { children: [(0, import_jsx_runtime108.jsx)("p", { className: "mb-1 text-sm font-medium", children: "\u5185\u6838\u4E8B\u4EF6\u65F6\u95F4\u8F74" }), (0, import_jsx_runtime108.jsx)(ScrollArea, { className: "max-h-72 rounded border p-1", "data-testid": "trace-timeline", children: (0, import_jsx_runtime108.jsx)("div", { ref: timelineRef, className: "pr-3", children: tree.map((node) => (0, import_jsx_runtime108.jsx)(AnchorRow, { node, activeSeq: active.seq, divergent, onSelect: (seq) => setCursor(anchors.findIndex((anchor) => anchor.seq === seq)) }, node.anchor.seq)) }) })] }), (0, import_jsx_runtime108.jsxs)("div", { className: "space-y-3", children: [(0, import_jsx_runtime108.jsxs)("div", { className: "rounded border p-2 space-y-1 text-xs", "data-testid": "trace-detail", children: [(0, import_jsx_runtime108.jsxs)("div", { className: "flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime108.jsxs)(Badge, { variant: "secondary", children: ["#", active.seq] }), (0, import_jsx_runtime108.jsx)(Badge, { variant: "outline", children: active.kind }), active.actionType !== void 0 ? (0, import_jsx_runtime108.jsx)(Badge, { variant: "outline", children: active.actionType }) : null, active.rendererType !== void 0 ? (0, import_jsx_runtime108.jsx)(Badge, { variant: "outline", children: active.rendererType }) : null] }), (0, import_jsx_runtime108.jsx)("p", { className: "font-mono break-all", children: active.summary }), (0, import_jsx_runtime108.jsxs)("p", { className: "text-muted-foreground", children: ["t=+", active.at, "ms \xB7 kernelEventId ", active.kernelEventId, active.path !== void 0 ? ` \xB7 path ${active.path}` : ""] })] }), (0, import_jsx_runtime108.jsxs)("div", { className: "rounded border p-2 space-y-1 text-xs", "data-testid": "trace-frame-lane", children: [(0, import_jsx_runtime108.jsx)("p", { className: "text-sm font-medium", children: "\u5E27\u6CF3\u9053" }), activeFrame ? (0, import_jsx_runtime108.jsxs)("div", { className: "space-y-1", children: [activeFrame.kind === "failure-boundary" ? (0, import_jsx_runtime108.jsx)(Badge, { variant: "destructive", "data-testid": "trace-frame-boundary", children: "\u5931\u8D25\u8FB9\u754C\u8865\u5E27" }) : null, (0, import_jsx_runtime108.jsx)("img", { src: `artifacts/${activeFrame.file}`, alt: `trace frame ${activeFrame.file}`, className: "max-w-full rounded border", "data-testid": "trace-frame-img" }), (0, import_jsx_runtime108.jsxs)("p", { className: "text-muted-foreground", children: ["artifacts/", activeFrame.file, activeFrameAligned.length > 1 ? (0, import_jsx_runtime108.jsxs)("span", { "data-testid": "trace-frame-coverage", children: [" \xB7 \u6B64\u5E27\u8986\u76D6 ", activeFrameAligned.length, " \u4E2A\u4E8B\u4EF6\uFF08\u5171\u5E27\u533A\u95F4 [+", activeFrameMeta.fromRel, "ms, ", Number.isFinite(activeFrameMeta.toRel) ? `+${activeFrameMeta.toRel}ms` : "\u672B\u5C3E", ")\uFF09"] }) : null] })] }) : (0, import_jsx_runtime108.jsx)("p", { className: "text-muted-foreground", "data-testid": "trace-frame-absent", children: "\u8BE5\u4E8B\u4EF6\u533A\u95F4\u65E0\u5E27\uFF08screencast \u62BD\u7A00/\u901A\u9053\u672A\u5F00\u542F\uFF09" })] }), (0, import_jsx_runtime108.jsxs)("div", { className: "rounded border p-2 space-y-1 text-xs", "data-testid": "trace-scope-diff", children: [(0, import_jsx_runtime108.jsx)("p", { className: "text-sm font-medium", children: "\u6B65\u8FDB\u95F4 scope diff\uFF08\u76F8\u90BB checkpoint\uFF09" }), transitions.length === 0 ? (0, import_jsx_runtime108.jsx)("p", { className: "text-muted-foreground", "data-testid": "trace-scope-diff-empty", children: "\u65E0 checkpoint \u8BB0\u5F55\uFF08\u6BCF 5 \u4E2A\u81EA\u52A8\u5316\u6B65\u6355\u83B7\uFF0C\u4EC5\u81EA\u52A8\u5316\u5206\u53D1\u9A71\u52A8\uFF09\u2014\u2014scope diff \u7A7A\u6001\u5982\u5B9E" }) : transitions.map((transition) => (0, import_jsx_runtime108.jsxs)("div", { className: "rounded bg-muted/30 p-1.5", "data-testid": "trace-scope-diff-transition", children: [(0, import_jsx_runtime108.jsxs)("p", { className: "font-mono text-muted-foreground", children: ["checkpoint step ", transition.fromStep, " \u2192 ", transition.toStep] }), transition.changes.length === 0 ? (0, import_jsx_runtime108.jsx)("p", { className: "text-muted-foreground", children: "\u65E0\u8DEF\u5F84\u53D8\u5316" }) : (0, import_jsx_runtime108.jsx)("ul", { children: transition.changes.map((change) => (0, import_jsx_runtime108.jsxs)("li", { className: "font-mono", children: [change.path, " ", (0, import_jsx_runtime108.jsx)(Badge, { variant: change.kind === "removed" ? "destructive" : change.kind === "added" ? "default" : "secondary", children: change.kind })] }, `${change.path}-${change.kind}`)) }), (() => {
+  }, children: [(0, import_jsx_runtime109.jsxs)("div", { className: "flex items-center gap-2 flex-wrap text-xs", children: [(0, import_jsx_runtime109.jsxs)(Badge, { variant: "outline", children: ["\u951A ", anchors.length] }), (0, import_jsx_runtime109.jsxs)(Badge, { variant: "outline", children: ["\u5E27 ", trace.frames.length] }), (0, import_jsx_runtime109.jsxs)(Badge, { variant: "outline", children: ["checkpoint ", trace.checkpoints.length] }), trace.truncated ? (0, import_jsx_runtime109.jsx)(Badge, { variant: "outline", "data-testid": "trace-truncated", children: "\u4F1A\u8BDD\u5DF2\u622A\u65AD\uFF08\u843D\u76D8\u4E0A\u9650\uFF09" }) : null, trace.inlineTruncated ? (0, import_jsx_runtime109.jsx)(Badge, { variant: "outline", "data-testid": "trace-inline-truncated", children: "\u5185\u8054\u5DF2\u622A\u65AD\uFF08\u8F7B\u6570\u636E\u4E0A\u9650\uFF09" }) : null, trace.framesTruncated ? (0, import_jsx_runtime109.jsx)(Badge, { variant: "outline", "data-testid": "trace-frames-truncated", children: "\u5E27\u6587\u4EF6\u5DF2\u622A\u65AD\uFF08\u89E3\u7801\u4E0A\u9650 200\uFF0C\u5176\u4F59\u7559\u5728 video.json\uFF09" }) : null, trace.videoTruncated ? (0, import_jsx_runtime109.jsx)(Badge, { variant: "outline", children: "screencast \u5DF2\u622A\u65AD\uFF08600 \u5E27 / 32MB\uFF09" }) : null, trace.absentNote ? (0, import_jsx_runtime109.jsx)("span", { className: "text-muted-foreground", "data-testid": "trace-absent-note", children: trace.absentNote }) : null] }), (0, import_jsx_runtime109.jsx)(DisclosureBlock, {}), (0, import_jsx_runtime109.jsxs)("div", { className: "flex items-center gap-2", children: [(0, import_jsx_runtime109.jsx)(Button3, { size: "sm", variant: "outline", onClick: () => step(-1), "data-testid": "trace-step-back", children: "\u2190 \u524D\u4E00\u6B65" }), (0, import_jsx_runtime109.jsx)(Button3, { size: "sm", variant: "outline", onClick: () => step(1), "data-testid": "trace-step-forward", children: "\u540E\u4E00\u6B65 \u2192" }), (0, import_jsx_runtime109.jsxs)("span", { className: "text-xs text-muted-foreground", children: [activeIndex + 1, " / ", anchors.length] })] }), (0, import_jsx_runtime109.jsxs)("div", { className: "grid gap-3 md:grid-cols-2", children: [(0, import_jsx_runtime109.jsxs)("div", { children: [(0, import_jsx_runtime109.jsx)("p", { className: "mb-1 text-sm font-medium", children: "\u5185\u6838\u4E8B\u4EF6\u65F6\u95F4\u8F74" }), (0, import_jsx_runtime109.jsx)(ScrollArea, { className: "max-h-72 rounded border p-1", "data-testid": "trace-timeline", children: (0, import_jsx_runtime109.jsx)("div", { ref: timelineRef, className: "pr-3", children: tree.map((node) => (0, import_jsx_runtime109.jsx)(AnchorRow, { node, activeSeq: active.seq, divergent, onSelect: (seq) => setCursor(anchors.findIndex((anchor) => anchor.seq === seq)) }, node.anchor.seq)) }) })] }), (0, import_jsx_runtime109.jsxs)("div", { className: "space-y-3", children: [(0, import_jsx_runtime109.jsxs)("div", { className: "rounded border p-2 space-y-1 text-xs", "data-testid": "trace-detail", children: [(0, import_jsx_runtime109.jsxs)("div", { className: "flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime109.jsxs)(Badge, { variant: "secondary", children: ["#", active.seq] }), (0, import_jsx_runtime109.jsx)(Badge, { variant: "outline", children: active.kind }), active.actionType !== void 0 ? (0, import_jsx_runtime109.jsx)(Badge, { variant: "outline", children: active.actionType }) : null, active.rendererType !== void 0 ? (0, import_jsx_runtime109.jsx)(Badge, { variant: "outline", children: active.rendererType }) : null] }), (0, import_jsx_runtime109.jsx)("p", { className: "font-mono break-all", children: active.summary }), (0, import_jsx_runtime109.jsxs)("p", { className: "text-muted-foreground", children: ["t=+", active.at, "ms \xB7 kernelEventId ", active.kernelEventId, active.path !== void 0 ? ` \xB7 path ${active.path}` : ""] })] }), (0, import_jsx_runtime109.jsxs)("div", { className: "rounded border p-2 space-y-1 text-xs", "data-testid": "trace-frame-lane", children: [(0, import_jsx_runtime109.jsx)("p", { className: "text-sm font-medium", children: "\u5E27\u6CF3\u9053" }), activeFrame ? (0, import_jsx_runtime109.jsxs)("div", { className: "space-y-1", children: [activeFrame.kind === "failure-boundary" ? (0, import_jsx_runtime109.jsx)(Badge, { variant: "destructive", "data-testid": "trace-frame-boundary", children: "\u5931\u8D25\u8FB9\u754C\u8865\u5E27" }) : null, (0, import_jsx_runtime109.jsx)("img", { src: `artifacts/${activeFrame.file}`, alt: `trace frame ${activeFrame.file}`, className: "max-w-full rounded border", "data-testid": "trace-frame-img" }), (0, import_jsx_runtime109.jsxs)("p", { className: "text-muted-foreground", children: ["artifacts/", activeFrame.file, activeFrameAligned.length > 1 ? (0, import_jsx_runtime109.jsxs)("span", { "data-testid": "trace-frame-coverage", children: [" \xB7 \u6B64\u5E27\u8986\u76D6 ", activeFrameAligned.length, " \u4E2A\u4E8B\u4EF6\uFF08\u5171\u5E27\u533A\u95F4 [+", activeFrameMeta.fromRel, "ms, ", Number.isFinite(activeFrameMeta.toRel) ? `+${activeFrameMeta.toRel}ms` : "\u672B\u5C3E", ")\uFF09"] }) : null] })] }) : (0, import_jsx_runtime109.jsx)("p", { className: "text-muted-foreground", "data-testid": "trace-frame-absent", children: "\u8BE5\u4E8B\u4EF6\u533A\u95F4\u65E0\u5E27\uFF08screencast \u62BD\u7A00/\u901A\u9053\u672A\u5F00\u542F\uFF09" })] }), (0, import_jsx_runtime109.jsxs)("div", { className: "rounded border p-2 space-y-1 text-xs", "data-testid": "trace-scope-diff", children: [(0, import_jsx_runtime109.jsx)("p", { className: "text-sm font-medium", children: "\u6B65\u8FDB\u95F4 scope diff\uFF08\u76F8\u90BB checkpoint\uFF09" }), transitions.length === 0 ? (0, import_jsx_runtime109.jsx)("p", { className: "text-muted-foreground", "data-testid": "trace-scope-diff-empty", children: "\u65E0 checkpoint \u8BB0\u5F55\uFF08\u6BCF 5 \u4E2A\u81EA\u52A8\u5316\u6B65\u6355\u83B7\uFF0C\u4EC5\u81EA\u52A8\u5316\u5206\u53D1\u9A71\u52A8\uFF09\u2014\u2014scope diff \u7A7A\u6001\u5982\u5B9E" }) : transitions.map((transition) => (0, import_jsx_runtime109.jsxs)("div", { className: "rounded bg-muted/30 p-1.5", "data-testid": "trace-scope-diff-transition", children: [(0, import_jsx_runtime109.jsxs)("p", { className: "font-mono text-muted-foreground", children: ["checkpoint step ", transition.fromStep, " \u2192 ", transition.toStep] }), transition.changes.length === 0 ? (0, import_jsx_runtime109.jsx)("p", { className: "text-muted-foreground", children: "\u65E0\u8DEF\u5F84\u53D8\u5316" }) : (0, import_jsx_runtime109.jsx)("ul", { children: transition.changes.map((change) => (0, import_jsx_runtime109.jsxs)("li", { className: "font-mono", children: [change.path, " ", (0, import_jsx_runtime109.jsx)(Badge, { variant: change.kind === "removed" ? "destructive" : change.kind === "added" ? "default" : "secondary", children: change.kind })] }, `${change.path}-${change.kind}`)) }), (() => {
     const revisions = revisionChanges(trace.checkpoints, transition.fromStep, transition.toStep);
     if (revisions.length === 0)
       return null;
-    return (0, import_jsx_runtime108.jsxs)("p", { className: "mt-0.5 font-mono text-muted-foreground", "data-testid": "trace-scope-diff-revisions", children: ["revisions: ", revisions.map((change) => `${change.path} ${change.from}\u2192${change.to}`).join(" \xB7 ")] });
-  })()] }, `${transition.fromStep}-${transition.toStep}`))] }), (0, import_jsx_runtime108.jsxs)("div", { className: "rounded border p-2 space-y-1 text-xs", "data-testid": "trace-why", children: [(0, import_jsx_runtime108.jsx)("p", { className: "text-sm font-medium", children: "why \u4FA7\u680F" }), why ? (0, import_jsx_runtime108.jsxs)("div", { "data-testid": "trace-why-card", children: [(0, import_jsx_runtime108.jsxs)("div", { className: "flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime108.jsx)(Badge, { variant: "secondary", children: why.why.verdict }), (0, import_jsx_runtime108.jsxs)(Badge, { variant: "outline", children: ["confidence: ", why.why.confidence] }), (0, import_jsx_runtime108.jsxs)("span", { className: "text-muted-foreground font-mono", children: ["cid: ", String(why.cid)] })] }), why.why.evidence.length > 0 ? (0, import_jsx_runtime108.jsx)(WhyEvidenceList, { evidence: why.why.evidence, testid: "trace-why-evidence", className: "mt-1" }) : null] }) : (0, import_jsx_runtime108.jsx)("p", { className: "text-muted-foreground", "data-testid": "trace-why-absent", children: active.nodeId === void 0 ? "\u8BE5\u951A\u65E0 nodeId\uFF0C\u65E0\u6CD5\u5173\u8054 cid\uFF0Cwhy \u4E0D\u53EF\u7528" : "\u8BE5\u951A\u65E0 cid \u5173\u8054\uFF0Cwhy \u4E0D\u53EF\u7528" })] }), trace.provenance ? (0, import_jsx_runtime108.jsx)(ExecutionProvenancePanel, { provenance: trace.provenance }) : null] })] })] });
+    return (0, import_jsx_runtime109.jsxs)("p", { className: "mt-0.5 font-mono text-muted-foreground", "data-testid": "trace-scope-diff-revisions", children: ["revisions: ", revisions.map((change) => `${change.path} ${change.from}\u2192${change.to}`).join(" \xB7 ")] });
+  })()] }, `${transition.fromStep}-${transition.toStep}`))] }), (0, import_jsx_runtime109.jsxs)("div", { className: "rounded border p-2 space-y-1 text-xs", "data-testid": "trace-why", children: [(0, import_jsx_runtime109.jsx)("p", { className: "text-sm font-medium", children: "why \u4FA7\u680F" }), why ? (0, import_jsx_runtime109.jsxs)("div", { "data-testid": "trace-why-card", children: [(0, import_jsx_runtime109.jsxs)("div", { className: "flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime109.jsx)(Badge, { variant: "secondary", children: why.why.verdict }), (0, import_jsx_runtime109.jsxs)(Badge, { variant: "outline", children: ["confidence: ", why.why.confidence] }), (0, import_jsx_runtime109.jsxs)("span", { className: "text-muted-foreground font-mono", children: ["cid: ", String(why.cid)] })] }), why.why.evidence.length > 0 ? (0, import_jsx_runtime109.jsx)(WhyEvidenceList, { evidence: why.why.evidence, testid: "trace-why-evidence", className: "mt-1" }) : null] }) : (0, import_jsx_runtime109.jsx)("p", { className: "text-muted-foreground", "data-testid": "trace-why-absent", children: active.nodeId === void 0 ? "\u8BE5\u951A\u65E0 nodeId\uFF0C\u65E0\u6CD5\u5173\u8054 cid\uFF0Cwhy \u4E0D\u53EF\u7528" : "\u8BE5\u951A\u65E0 cid \u5173\u8054\uFF0Cwhy \u4E0D\u53EF\u7528" })] }), trace.provenance ? (0, import_jsx_runtime109.jsx)(ExecutionProvenancePanel, { provenance: trace.provenance }) : null] })] })] });
 }
 function ExecutionProvenancePanel({ provenance }) {
-  return (0, import_jsx_runtime108.jsxs)("div", { className: "rounded border p-2 space-y-2 text-xs", "data-testid": "execution-provenance-panel", children: [(0, import_jsx_runtime108.jsxs)("div", { className: "flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime108.jsx)("p", { className: "text-sm font-medium", children: "Execution Provenance" }), (0, import_jsx_runtime108.jsx)(Badge, { variant: "secondary", children: provenance.status }), provenance.evictedExecutions > 0 || provenance.evictedCommits > 0 ? (0, import_jsx_runtime108.jsxs)(Badge, { variant: "outline", children: ["evicted: ", provenance.evictedExecutions, " executions / ", provenance.evictedCommits, " commits"] }) : null] }), provenance.executions.length > 0 ? (0, import_jsx_runtime108.jsx)("ul", { className: "space-y-1", children: provenance.executions.map((exec) => (0, import_jsx_runtime108.jsxs)("li", { className: "rounded bg-muted/30 p-1.5 font-mono space-y-0.5", children: [(0, import_jsx_runtime108.jsxs)("div", { children: [exec.executionId, " \xB7 ", exec.actionType, " \xB7 ", exec.scope, " \xB7 ", exec.status, exec.reason ? ` (${exec.reason})` : "", " \xB7 attempt ", exec.attempt, exec.transportAttempts !== void 0 ? ` \xB7 transport ${exec.transportAttempts}` : "", exec.lateResult ? " \xB7 lateResult" : ""] }), exec.source ? (0, import_jsx_runtime108.jsxs)("div", { className: "text-muted-foreground", children: ["call: ", exec.source.assetId ?? "unknown", exec.source.schemaRevision ? `@${exec.source.schemaRevision}` : exec.source.missingRevisionReason ? ` (${exec.source.missingRevisionReason})` : "", exec.source.authorPointer ? ` ${exec.source.authorPointer}` : ""] }) : null, exec.definitionSite ? (0, import_jsx_runtime108.jsxs)("div", { className: "text-muted-foreground", children: ["def: ", exec.definitionSite.assetId ?? "unknown", exec.definitionSite.schemaRevision ? `@${exec.definitionSite.schemaRevision}` : exec.definitionSite.missingRevisionReason ? ` (${exec.definitionSite.missingRevisionReason})` : "", exec.definitionSite.authorPointer ? ` ${exec.definitionSite.authorPointer}` : ""] }) : null] }, `${exec.executionId}-${exec.scope}-${exec.attempt}-${exec.status}-${exec.lateResult ? "late" : "settled"}`)) }) : null, provenance.commits.length > 0 ? (0, import_jsx_runtime108.jsx)("ul", { className: "space-y-1", children: provenance.commits.map((commit) => (0, import_jsx_runtime108.jsxs)("li", { className: "rounded bg-muted/20 p-1.5 font-mono", children: [commit.commitId, " \xB7 ", commit.ownerKind, ":", commit.ownerId, " \xB7 ", commit.origin, " \xB7 ", commit.attribution, commit.executionId ? ` \u2192 ${commit.executionId}/${commit.attempt ?? 0}` : "", commit.paths.length > 0 ? ` [${commit.paths.join(", ")}]` : ""] }, commit.commitId)) }) : null] });
+  return (0, import_jsx_runtime109.jsxs)("div", { className: "rounded border p-2 space-y-2 text-xs", "data-testid": "execution-provenance-panel", children: [(0, import_jsx_runtime109.jsxs)("div", { className: "flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime109.jsx)("p", { className: "text-sm font-medium", children: "Execution Provenance" }), (0, import_jsx_runtime109.jsx)(Badge, { variant: "secondary", children: provenance.status }), provenance.evictedExecutions > 0 || provenance.evictedCommits > 0 ? (0, import_jsx_runtime109.jsxs)(Badge, { variant: "outline", children: ["evicted: ", provenance.evictedExecutions, " executions / ", provenance.evictedCommits, " commits"] }) : null] }), provenance.executions.length > 0 ? (0, import_jsx_runtime109.jsx)("ul", { className: "space-y-1", children: provenance.executions.map((exec) => (0, import_jsx_runtime109.jsxs)("li", { className: "rounded bg-muted/30 p-1.5 font-mono space-y-0.5", children: [(0, import_jsx_runtime109.jsxs)("div", { children: [exec.executionId, " \xB7 ", exec.actionType, " \xB7 ", exec.scope, " \xB7 ", exec.status, exec.reason ? ` (${exec.reason})` : "", " \xB7 attempt ", exec.attempt, exec.transportAttempts !== void 0 ? ` \xB7 transport ${exec.transportAttempts}` : "", exec.lateResult ? " \xB7 lateResult" : ""] }), exec.source ? (0, import_jsx_runtime109.jsxs)("div", { className: "text-muted-foreground", children: ["call: ", exec.source.assetId ?? "unknown", exec.source.schemaRevision ? `@${exec.source.schemaRevision}` : exec.source.missingRevisionReason ? ` (${exec.source.missingRevisionReason})` : "", exec.source.authorPointer ? ` ${exec.source.authorPointer}` : ""] }) : null, exec.definitionSite ? (0, import_jsx_runtime109.jsxs)("div", { className: "text-muted-foreground", children: ["def: ", exec.definitionSite.assetId ?? "unknown", exec.definitionSite.schemaRevision ? `@${exec.definitionSite.schemaRevision}` : exec.definitionSite.missingRevisionReason ? ` (${exec.definitionSite.missingRevisionReason})` : "", exec.definitionSite.authorPointer ? ` ${exec.definitionSite.authorPointer}` : ""] }) : null] }, `${exec.executionId}-${exec.scope}-${exec.attempt}-${exec.status}-${exec.lateResult ? "late" : "settled"}`)) }) : null, provenance.commits.length > 0 ? (0, import_jsx_runtime109.jsx)("ul", { className: "space-y-1", children: provenance.commits.map((commit) => (0, import_jsx_runtime109.jsxs)("li", { className: "rounded bg-muted/20 p-1.5 font-mono", children: [commit.commitId, " \xB7 ", commit.ownerKind, ":", commit.ownerId, " \xB7 ", commit.origin, " \xB7 ", commit.attribution, commit.executionId ? ` \u2192 ${commit.executionId}/${commit.attempt ?? 0}` : "", commit.paths.length > 0 ? ` [${commit.paths.join(", ")}]` : ""] }, commit.commitId)) }) : null] });
 }
 function DisclosureBlock() {
-  return (0, import_jsx_runtime108.jsxs)("div", { className: "rounded border bg-muted/20 p-2 text-xs text-muted-foreground space-y-0.5", "data-testid": "trace-disclosure", children: [(0, import_jsx_runtime108.jsx)("p", { "data-testid": "trace-disclosure-pixel", children: DISCLOSURE_PIXEL }), (0, import_jsx_runtime108.jsx)("p", { "data-testid": "trace-disclosure-coframe", children: DISCLOSURE_COFRAME }), (0, import_jsx_runtime108.jsx)("p", { "data-testid": "trace-disclosure-semantic", children: DISCLOSURE_SEMANTIC }), (0, import_jsx_runtime108.jsx)("p", { "data-testid": "trace-disclosure-scope-diff", children: DISCLOSURE_SCOPE_DIFF })] });
+  return (0, import_jsx_runtime109.jsxs)("div", { className: "rounded border bg-muted/20 p-2 text-xs text-muted-foreground space-y-0.5", "data-testid": "trace-disclosure", children: [(0, import_jsx_runtime109.jsx)("p", { "data-testid": "trace-disclosure-pixel", children: DISCLOSURE_PIXEL }), (0, import_jsx_runtime109.jsx)("p", { "data-testid": "trace-disclosure-coframe", children: DISCLOSURE_COFRAME }), (0, import_jsx_runtime109.jsx)("p", { "data-testid": "trace-disclosure-semantic", children: DISCLOSURE_SEMANTIC }), (0, import_jsx_runtime109.jsx)("p", { "data-testid": "trace-disclosure-scope-diff", children: DISCLOSURE_SCOPE_DIFF })] });
 }
-var import_jsx_runtime108, import_react6, DISCLOSURE_PIXEL, DISCLOSURE_COFRAME, DISCLOSURE_SEMANTIC, DISCLOSURE_SCOPE_DIFF;
+var import_jsx_runtime109, import_react6, DISCLOSURE_PIXEL, DISCLOSURE_COFRAME, DISCLOSURE_SEMANTIC, DISCLOSURE_SCOPE_DIFF;
 var init_trace_viewer = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/trace-viewer.js"() {
     "use strict";
-    import_jsx_runtime108 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime109 = __toESM(require_jsx_runtime(), 1);
     import_react6 = __toESM(require_react(), 1);
     init_src();
     init_src();
@@ -124532,7 +124419,7 @@ function parseMhtmlSnapshot(mhtml) {
   return null;
 }
 function SnapshotPane({ snapshot, side, mainRef, onInspect, onFrameLoad }) {
-  return (0, import_jsx_runtime109.jsxs)("div", { className: "min-w-0 flex-1 space-y-1", "data-testid": side ? `dom-replay-${side}` : "dom-replay-frame-pane", children: [side ? (0, import_jsx_runtime109.jsxs)("p", { className: "text-xs font-medium", children: [side === "before" ? "Before" : "After", " \xB7 \u951A #", snapshot.seq] }) : null, (0, import_jsx_runtime109.jsx)(SnapshotBody, { snapshot, side, mainRef: side ? void 0 : mainRef, onInspect: side ? void 0 : onInspect, onFrameLoad: side ? void 0 : onFrameLoad }, snapshot.html)] });
+  return (0, import_jsx_runtime110.jsxs)("div", { className: "min-w-0 flex-1 space-y-1", "data-testid": side ? `dom-replay-${side}` : "dom-replay-frame-pane", children: [side ? (0, import_jsx_runtime110.jsxs)("p", { className: "text-xs font-medium", children: [side === "before" ? "Before" : "After", " \xB7 \u951A #", snapshot.seq] }) : null, (0, import_jsx_runtime110.jsx)(SnapshotBody, { snapshot, side, mainRef: side ? void 0 : mainRef, onInspect: side ? void 0 : onInspect, onFrameLoad: side ? void 0 : onFrameLoad }, snapshot.html)] });
 }
 function SnapshotBody({ snapshot, side, mainRef, onInspect, onFrameLoad }) {
   const [body, setBody] = (0, import_react7.useState)(null);
@@ -124556,9 +124443,9 @@ function SnapshotBody({ snapshot, side, mainRef, onInspect, onFrameLoad }) {
     };
   }, [snapshot.html]);
   if (failed) {
-    return (0, import_jsx_runtime109.jsx)("div", { className: "h-72 w-full rounded border p-3 text-xs text-muted-foreground", "data-testid": "dom-replay-fetch-failed", children: DEGRADE_FETCH });
+    return (0, import_jsx_runtime110.jsx)("div", { className: "h-72 w-full rounded border p-3 text-xs text-muted-foreground", "data-testid": "dom-replay-fetch-failed", children: DEGRADE_FETCH });
   }
-  return (0, import_jsx_runtime109.jsx)(import_jsx_runtime109.Fragment, { children: body !== null ? (0, import_jsx_runtime109.jsx)("iframe", { ref: mainRef, "data-testid": side ? `dom-replay-${side}-frame` : "dom-replay-frame", sandbox: "allow-same-origin", srcDoc: body, className: "h-72 w-full rounded border bg-white", title: `DOM snapshot ${snapshot.html}`, onLoad: (event) => {
+  return (0, import_jsx_runtime110.jsx)(import_jsx_runtime110.Fragment, { children: body !== null ? (0, import_jsx_runtime110.jsx)("iframe", { ref: mainRef, "data-testid": side ? `dom-replay-${side}-frame` : "dom-replay-frame", sandbox: "allow-same-origin", srcDoc: body, className: "h-72 w-full rounded border bg-white", title: `DOM snapshot ${snapshot.html}`, onLoad: (event) => {
     onFrameLoad?.();
     const doc = event.target.contentDocument;
     if (!doc)
@@ -124568,10 +124455,10 @@ function SnapshotBody({ snapshot, side, mainRef, onInspect, onFrameLoad }) {
       return;
     doc.addEventListener("mousemove", (e) => onInspect(e.clientX, e.clientY, "move", true));
     doc.addEventListener("click", (e) => onInspect(e.clientX, e.clientY, "click", true));
-  } }) : (0, import_jsx_runtime109.jsx)("div", { className: "h-72 w-full rounded border p-3 text-xs text-muted-foreground", "data-testid": "dom-replay-loading", children: DEGRADE_FETCH }) });
+  } }) : (0, import_jsx_runtime110.jsx)("div", { className: "h-72 w-full rounded border p-3 text-xs text-muted-foreground", "data-testid": "dom-replay-loading", children: DEGRADE_FETCH }) });
 }
 function AxTreePanel({ snapshot }) {
-  return (0, import_jsx_runtime109.jsx)(AxTreeBody, { snapshot }, snapshot.ax);
+  return (0, import_jsx_runtime110.jsx)(AxTreeBody, { snapshot }, snapshot.ax);
 }
 function AxTreeBody({ snapshot }) {
   const [nodes, setNodes] = (0, import_react7.useState)(null);
@@ -124591,11 +124478,11 @@ function AxTreeBody({ snapshot }) {
     };
   }, [snapshot.ax]);
   if (failed)
-    return (0, import_jsx_runtime109.jsx)("p", { className: "text-xs text-muted-foreground", "data-testid": "ax-absent", children: DEGRADE_FETCH });
+    return (0, import_jsx_runtime110.jsx)("p", { className: "text-xs text-muted-foreground", "data-testid": "ax-absent", children: DEGRADE_FETCH });
   if (nodes === null)
-    return (0, import_jsx_runtime109.jsx)("p", { className: "text-xs text-muted-foreground", children: "AXTree \u52A0\u8F7D\u4E2D\u2026" });
+    return (0, import_jsx_runtime110.jsx)("p", { className: "text-xs text-muted-foreground", children: "AXTree \u52A0\u8F7D\u4E2D\u2026" });
   const focused = nodes.find((node) => node.focused === true);
-  return (0, import_jsx_runtime109.jsxs)("div", { "data-testid": "ax-panel", children: [(0, import_jsx_runtime109.jsxs)("div", { className: "mb-1 flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime109.jsxs)(Badge, { variant: "outline", children: ["AXTree ", nodes.length, " \u8282\u70B9"] }), focused ? (0, import_jsx_runtime109.jsxs)(Badge, { variant: "secondary", "data-testid": "ax-focused", children: ["focused: ", axName(focused.role) ?? "node", axName(focused.name) ? ` \u2014 ${axName(focused.name)}` : ""] }) : (0, import_jsx_runtime109.jsx)("span", { className: "text-muted-foreground", "data-testid": "ax-focused-absent", children: "\u5FEB\u7167\u951A\u65E0 focused \u8282\u70B9\uFF08\u5982\u5B9E\uFF09" })] }), (0, import_jsx_runtime109.jsx)(ScrollArea, { className: "max-h-40 rounded border", "data-testid": "ax-tree-scroll", children: (0, import_jsx_runtime109.jsx)("ul", { className: "space-y-0.5 p-2 pr-5 text-xs font-mono", children: nodes.slice(0, 100).map((node, index2) => (0, import_jsx_runtime109.jsxs)("li", { "data-testid": "ax-node", "data-focused": node.focused ? "true" : void 0, children: [axName(node.role) ?? "node", axName(node.name) ? ` "${axName(node.name)}"` : "", node.focused ? " \u2190 focused" : ""] }, node.nodeId ?? index2)) }) })] });
+  return (0, import_jsx_runtime110.jsxs)("div", { "data-testid": "ax-panel", children: [(0, import_jsx_runtime110.jsxs)("div", { className: "mb-1 flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime110.jsxs)(Badge, { variant: "outline", children: ["AXTree ", nodes.length, " \u8282\u70B9"] }), focused ? (0, import_jsx_runtime110.jsxs)(Badge, { variant: "secondary", "data-testid": "ax-focused", children: ["focused: ", axName(focused.role) ?? "node", axName(focused.name) ? ` \u2014 ${axName(focused.name)}` : ""] }) : (0, import_jsx_runtime110.jsx)("span", { className: "text-muted-foreground", "data-testid": "ax-focused-absent", children: "\u5FEB\u7167\u951A\u65E0 focused \u8282\u70B9\uFF08\u5982\u5B9E\uFF09" })] }), (0, import_jsx_runtime110.jsx)(ScrollArea, { className: "max-h-40 rounded border", "data-testid": "ax-tree-scroll", children: (0, import_jsx_runtime110.jsx)("ul", { className: "space-y-0.5 p-2 pr-5 text-xs font-mono", children: nodes.slice(0, 100).map((node, index2) => (0, import_jsx_runtime110.jsxs)("li", { "data-testid": "ax-node", "data-focused": node.focused ? "true" : void 0, children: [axName(node.role) ?? "node", axName(node.name) ? ` "${axName(node.name)}"` : "", node.focused ? " \u2190 focused" : ""] }, node.nodeId ?? index2)) }) })] });
 }
 function DomReplayPanel({ spec }) {
   const snapshots = spec.trace?.domSnapshots ?? [];
@@ -124623,7 +124510,7 @@ function DomReplayPanel({ spec }) {
     }
   }, []);
   if (snapshots.length === 0) {
-    return (0, import_jsx_runtime109.jsx)("div", { "data-testid": "dom-replay-panel", children: (0, import_jsx_runtime109.jsx)(EmptyState, { testid: "dom-replay-absent", note: DEGRADE_NO_SNAPSHOTS, reason: "trace.captureDomSnapshots \u5F00\u542F\u540E\u6309\u951A\u70B9\u94FE\u91C7\u6837\u843D\u76D8\uFF1B\u672A\u5F00\u542F\u6216\u65E0\u951A\u65F6\u5982\u5B9E\u7F3A\u5E2D\u3002" }) });
+    return (0, import_jsx_runtime110.jsx)("div", { "data-testid": "dom-replay-panel", children: (0, import_jsx_runtime110.jsx)(EmptyState, { testid: "dom-replay-absent", note: DEGRADE_NO_SNAPSHOTS, reason: "trace.captureDomSnapshots \u5F00\u542F\u540E\u6309\u951A\u70B9\u94FE\u91C7\u6837\u843D\u76D8\uFF1B\u672A\u5F00\u542F\u6216\u65E0\u951A\u65F6\u5982\u5B9E\u7F3A\u5E2D\u3002" }) });
   }
   const activeIndex = Math.min(index2, snapshots.length - 1);
   const active = snapshots[activeIndex];
@@ -124652,33 +124539,33 @@ function DomReplayPanel({ spec }) {
   const restoreScroll = (target) => {
     pendingScrollSeq.current = target.seq;
   };
-  return (0, import_jsx_runtime109.jsxs)("div", { className: "space-y-3", "data-testid": "dom-replay-panel", children: [(0, import_jsx_runtime109.jsxs)("div", { className: "flex flex-wrap items-center gap-2 text-xs", children: [(0, import_jsx_runtime109.jsxs)(Badge, { variant: "outline", children: ["DOM \u5FEB\u7167 ", snapshots.length] }), spec.trace?.domTruncated ? (0, import_jsx_runtime109.jsx)(Badge, { variant: "outline", "data-testid": "dom-replay-truncated", children: "\u5FEB\u7167\u5DF2\u622A\u65AD\uFF0820 \u4E0A\u9650\uFF09" }) : null, spec.trace?.frameStrategy && spec.trace.frameStrategy !== "off" ? (0, import_jsx_runtime109.jsxs)(Badge, { variant: "outline", "data-testid": "dom-replay-strategy", children: ["\u5E27\u7B56\u7565 ", spec.trace.frameStrategy, spec.trace.frameStrategy === "every-event" ? "\uFF08b \u6863\uFF1A\u9010\u951A\u5F3A\u5236\u5E27\uFF0C\u4F53\u79EF\u968F\u951A\u7EBF\u6027\u589E\u957F\uFF09" : "\uFF08c \u6863\uFF1A\u4EC5\u5408\u6210\u5668\u9759\u9ED8\u8865\u5E27\uFF09"] }) : null, (0, import_jsx_runtime109.jsx)("span", { className: "text-muted-foreground", children: FILE_VIEW_NOTE })] }), (0, import_jsx_runtime109.jsxs)("div", { className: "flex flex-wrap items-center gap-2", children: [(0, import_jsx_runtime109.jsx)("div", { className: "flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain pb-1", "data-testid": "dom-replay-anchor-picker", children: snapshots.map((snap, snapIndex) => (0, import_jsx_runtime109.jsxs)(Button3, { size: "sm", variant: snap.seq === active.seq ? "default" : "outline", "data-testid": "dom-replay-anchor", "data-seq": snap.seq, "data-at": snap.at, className: "h-auto flex-col px-2 py-1 font-mono text-xs leading-tight", onClick: () => {
+  return (0, import_jsx_runtime110.jsxs)("div", { className: "space-y-3", "data-testid": "dom-replay-panel", children: [(0, import_jsx_runtime110.jsxs)("div", { className: "flex flex-wrap items-center gap-2 text-xs", children: [(0, import_jsx_runtime110.jsxs)(Badge, { variant: "outline", children: ["DOM \u5FEB\u7167 ", snapshots.length] }), spec.trace?.domTruncated ? (0, import_jsx_runtime110.jsx)(Badge, { variant: "outline", "data-testid": "dom-replay-truncated", children: "\u5FEB\u7167\u5DF2\u622A\u65AD\uFF0820 \u4E0A\u9650\uFF09" }) : null, spec.trace?.frameStrategy && spec.trace.frameStrategy !== "off" ? (0, import_jsx_runtime110.jsxs)(Badge, { variant: "outline", "data-testid": "dom-replay-strategy", children: ["\u5E27\u7B56\u7565 ", spec.trace.frameStrategy, spec.trace.frameStrategy === "every-event" ? "\uFF08b \u6863\uFF1A\u9010\u951A\u5F3A\u5236\u5E27\uFF0C\u4F53\u79EF\u968F\u951A\u7EBF\u6027\u589E\u957F\uFF09" : "\uFF08c \u6863\uFF1A\u4EC5\u5408\u6210\u5668\u9759\u9ED8\u8865\u5E27\uFF09"] }) : null, (0, import_jsx_runtime110.jsx)("span", { className: "text-muted-foreground", children: FILE_VIEW_NOTE })] }), (0, import_jsx_runtime110.jsxs)("div", { className: "flex flex-wrap items-center gap-2", children: [(0, import_jsx_runtime110.jsx)("div", { className: "flex max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain pb-1", "data-testid": "dom-replay-anchor-picker", children: snapshots.map((snap, snapIndex) => (0, import_jsx_runtime110.jsxs)(Button3, { size: "sm", variant: snap.seq === active.seq ? "default" : "outline", "data-testid": "dom-replay-anchor", "data-seq": snap.seq, "data-at": snap.at, className: "h-auto flex-col px-2 py-1 font-mono text-xs leading-tight", onClick: () => {
     saveScroll();
     setIndex(snapshots.findIndex((entry) => entry.seq === snap.seq));
     setSelected(null);
-  }, children: [(0, import_jsx_runtime109.jsxs)("span", { children: ["#", snap.seq] }), (0, import_jsx_runtime109.jsxs)("span", { className: "text-[10px] font-normal opacity-70", children: ["+", snap.at, "ms"] }), (0, import_jsx_runtime109.jsx)("span", { "aria-hidden": true, className: "text-[10px]", children: snapIndex === 0 ? "\u2193" : snapIndex === snapshots.length - 1 ? "\u2191" : "\xB7" })] }, snap.seq)) }), (0, import_jsx_runtime109.jsx)(Button3, { size: "sm", variant: "outline", disabled: activeIndex === 0, onClick: () => {
+  }, children: [(0, import_jsx_runtime110.jsxs)("span", { children: ["#", snap.seq] }), (0, import_jsx_runtime110.jsxs)("span", { className: "text-[10px] font-normal opacity-70", children: ["+", snap.at, "ms"] }), (0, import_jsx_runtime110.jsx)("span", { "aria-hidden": true, className: "text-[10px]", children: snapIndex === 0 ? "\u2193" : snapIndex === snapshots.length - 1 ? "\u2191" : "\xB7" })] }, snap.seq)) }), (0, import_jsx_runtime110.jsx)(Button3, { size: "sm", variant: "outline", disabled: activeIndex === 0, onClick: () => {
     saveScroll();
     setIndex(activeIndex - 1);
     restoreScroll(before);
-  }, "data-testid": "dom-replay-step-back", children: "\u2190 \u524D\u4E00\u951A" }), (0, import_jsx_runtime109.jsx)(Button3, { size: "sm", variant: "outline", disabled: activeIndex >= snapshots.length - 1, onClick: () => {
+  }, "data-testid": "dom-replay-step-back", children: "\u2190 \u524D\u4E00\u951A" }), (0, import_jsx_runtime110.jsx)(Button3, { size: "sm", variant: "outline", disabled: activeIndex >= snapshots.length - 1, onClick: () => {
     saveScroll();
     setIndex(activeIndex + 1);
     restoreScroll(after);
-  }, "data-testid": "dom-replay-step-forward", children: "\u540E\u4E00\u951A \u2192" }), scrollNote ? (0, import_jsx_runtime109.jsx)("span", { className: "text-xs text-muted-foreground", "data-testid": "dom-replay-scroll", children: scrollNote }) : null] }), (0, import_jsx_runtime109.jsxs)("div", { className: "grid gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]", "data-testid": "dom-replay-layout", children: [(0, import_jsx_runtime109.jsxs)("div", { onMouseMove, onClick, onKeyDown: (event) => {
+  }, "data-testid": "dom-replay-step-forward", children: "\u540E\u4E00\u951A \u2192" }), scrollNote ? (0, import_jsx_runtime110.jsx)("span", { className: "text-xs text-muted-foreground", "data-testid": "dom-replay-scroll", children: scrollNote }) : null] }), (0, import_jsx_runtime110.jsxs)("div", { className: "grid gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]", "data-testid": "dom-replay-layout", children: [(0, import_jsx_runtime110.jsxs)("div", { onMouseMove, onClick, onKeyDown: (event) => {
     if (event.key === "Enter")
       onClickCenter();
-  }, role: "button", tabIndex: 0, className: "space-y-2 rounded border p-2", "data-testid": "dom-replay-stage", children: [(0, import_jsx_runtime109.jsxs)("p", { className: "text-xs text-muted-foreground", children: ["\u951A #", active.seq, " \xB7 t=+", active.at, "ms \xB7 \u79FB\u5165\u9AD8\u4EAE / \u70B9\u51FB\u9009\u4E2D\uFF08\u7236\u6587\u6863 contentDocument.elementFromPoint \u5408\u6210\u68C0\u89C6\uFF09"] }), (0, import_jsx_runtime109.jsx)(SnapshotPane, { snapshot: active, mainRef: (frame) => frameRef.current = frame, onInspect: inspectAt, onFrameLoad: () => {
+  }, role: "button", tabIndex: 0, className: "space-y-2 rounded border p-2", "data-testid": "dom-replay-stage", children: [(0, import_jsx_runtime110.jsxs)("p", { className: "text-xs text-muted-foreground", children: ["\u951A #", active.seq, " \xB7 t=+", active.at, "ms \xB7 \u79FB\u5165\u9AD8\u4EAE / \u70B9\u51FB\u9009\u4E2D\uFF08\u7236\u6587\u6863 contentDocument.elementFromPoint \u5408\u6210\u68C0\u89C6\uFF09"] }), (0, import_jsx_runtime110.jsx)(SnapshotPane, { snapshot: active, mainRef: (frame) => frameRef.current = frame, onInspect: inspectAt, onFrameLoad: () => {
     const pending = pendingScrollSeq.current;
     pendingScrollSeq.current = null;
     if (pending !== null)
       restoreScrollSeq(pending);
-  } }), selected ? (0, import_jsx_runtime109.jsx)("p", { className: "text-xs font-mono", "data-testid": "dom-replay-selected", children: selected }) : null] }), (0, import_jsx_runtime109.jsxs)("div", { className: "space-y-2", "data-testid": "dom-replay-dual", children: [(0, import_jsx_runtime109.jsx)("p", { className: "text-xs font-medium text-muted-foreground", children: "Before / After \u76F8\u90BB\u951A\uFF08\u540C\u5C4F\u5E76\u6392\uFF0C\u5BF9\u9F50 PW \u53C2\u8003\u5F62\u6001\uFF09" }), before ? (0, import_jsx_runtime109.jsx)(SnapshotPane, { snapshot: before, side: "before" }) : (0, import_jsx_runtime109.jsx)("p", { className: "text-xs text-muted-foreground", "data-testid": "dom-replay-before-absent", children: "\u65E0\u66F4\u65E9\u951A\uFF08\u9996\u951A\uFF09" }), after ? (0, import_jsx_runtime109.jsx)(SnapshotPane, { snapshot: after, side: "after" }) : (0, import_jsx_runtime109.jsx)("p", { className: "text-xs text-muted-foreground", "data-testid": "dom-replay-after-absent", children: "\u65E0\u66F4\u665A\u951A\uFF08\u672B\u951A\uFF09" })] })] }), (0, import_jsx_runtime109.jsx)(AxTreePanel, { snapshot: active })] });
+  } }), selected ? (0, import_jsx_runtime110.jsx)("p", { className: "text-xs font-mono", "data-testid": "dom-replay-selected", children: selected }) : null] }), (0, import_jsx_runtime110.jsxs)("div", { className: "space-y-2", "data-testid": "dom-replay-dual", children: [(0, import_jsx_runtime110.jsx)("p", { className: "text-xs font-medium text-muted-foreground", children: "Before / After \u76F8\u90BB\u951A\uFF08\u540C\u5C4F\u5E76\u6392\uFF0C\u5BF9\u9F50 PW \u53C2\u8003\u5F62\u6001\uFF09" }), before ? (0, import_jsx_runtime110.jsx)(SnapshotPane, { snapshot: before, side: "before" }) : (0, import_jsx_runtime110.jsx)("p", { className: "text-xs text-muted-foreground", "data-testid": "dom-replay-before-absent", children: "\u65E0\u66F4\u65E9\u951A\uFF08\u9996\u951A\uFF09" }), after ? (0, import_jsx_runtime110.jsx)(SnapshotPane, { snapshot: after, side: "after" }) : (0, import_jsx_runtime110.jsx)("p", { className: "text-xs text-muted-foreground", "data-testid": "dom-replay-after-absent", children: "\u65E0\u66F4\u665A\u951A\uFF08\u672B\u951A\uFF09" })] })] }), (0, import_jsx_runtime110.jsx)(AxTreePanel, { snapshot: active })] });
 }
-var import_jsx_runtime109, import_react7, DEGRADE_NO_SNAPSHOTS, DEGRADE_FETCH, FILE_VIEW_NOTE, HOVER_CLASS;
+var import_jsx_runtime110, import_react7, DEGRADE_NO_SNAPSHOTS, DEGRADE_FETCH, FILE_VIEW_NOTE, HOVER_CLASS;
 var init_dom_replay = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/dom-replay.js"() {
     "use strict";
-    import_jsx_runtime109 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime110 = __toESM(require_jsx_runtime(), 1);
     import_react7 = __toESM(require_react(), 1);
     init_src();
     init_empty_state();
@@ -124711,7 +124598,7 @@ function NetworkEntryDetail({ entry, testidPrefix }) {
     { kind: "response", headers: entry.responseHeaders, label: "Response Headers" }
   ];
   const hasExtras = entry.postData !== void 0 || entry.requestHeaders !== void 0 || entry.responseHeaders !== void 0;
-  return (0, import_jsx_runtime110.jsxs)("div", { className: "space-y-1.5 px-1.5 pb-2 pt-1 text-xs text-muted-foreground", "data-testid": `${testidPrefix}-detail`, children: [(0, import_jsx_runtime110.jsxs)("div", { children: ["mime: ", entry.mime || "(absent)", entry.bodyTruncated ? (0, import_jsx_runtime110.jsx)(Badge, { variant: "outline", className: "ml-2", "data-testid": `${testidPrefix}-body-truncated`, children: "body \u5DF2\u622A\u65AD\uFF088KB \u4E0A\u9650\uFF09" }) : null] }), !hasExtras ? (0, import_jsx_runtime110.jsx)("p", { "data-testid": `${testidPrefix}-detail-absent`, children: "\u672C\u6761\u65E0 body/headers \u53D6\u8BC1\uFF08TR2 \u8584\u6761\u76EE\uFF1A\u7A97\u53E3\u8FB9\u6CBF\u8FDF\u5230\u54CD\u5E94\uFF0C\u4EC5\u56DB\u5B57\u6BB5\uFF09" }) : null, entry.postData !== void 0 ? (0, import_jsx_runtime110.jsxs)("div", { children: [(0, import_jsx_runtime110.jsx)("p", { className: "mb-0.5 font-medium", children: "Post Body" }), (0, import_jsx_runtime110.jsx)("pre", { className: "m-0 max-h-40 overflow-auto overscroll-contain whitespace-pre-wrap rounded bg-muted/40 p-2 font-mono", "data-testid": `${testidPrefix}-post-body`, children: entry.postData })] }) : null, headerGroups.map(({ kind, headers, label }) => headers && Object.keys(headers).length > 0 ? (0, import_jsx_runtime110.jsxs)("div", { "data-testid": `${testidPrefix}-${kind}-headers`, children: [(0, import_jsx_runtime110.jsx)("p", { className: "mb-0.5 font-medium", children: label }), (0, import_jsx_runtime110.jsx)("ul", { className: "m-0 space-y-0.5 p-0", style: { listStyle: "none" }, children: Object.entries(headers).map(([name, value]) => (0, import_jsx_runtime110.jsxs)("li", { className: "flex flex-wrap items-center gap-1.5", "data-testid": `${testidPrefix}-header-row`, "data-masked": masked.has(name) ? "true" : void 0, children: [(0, import_jsx_runtime110.jsxs)("span", { className: "font-mono", children: [name, ":"] }), (0, import_jsx_runtime110.jsx)("span", { className: "min-w-0 flex-1 break-all font-mono", children: value }), masked.has(name) ? (0, import_jsx_runtime110.jsx)(Badge, { variant: "outline", className: "shrink-0", "data-testid": `${testidPrefix}-header-masked`, children: "\u5DF2\u8131\u654F" }) : null] }, name)) })] }, kind) : null)] });
+  return (0, import_jsx_runtime111.jsxs)("div", { className: "space-y-1.5 px-1.5 pb-2 pt-1 text-xs text-muted-foreground", "data-testid": `${testidPrefix}-detail`, children: [(0, import_jsx_runtime111.jsxs)("div", { children: ["mime: ", entry.mime || "(absent)", entry.bodyTruncated ? (0, import_jsx_runtime111.jsx)(Badge, { variant: "outline", className: "ml-2", "data-testid": `${testidPrefix}-body-truncated`, children: "body \u5DF2\u622A\u65AD\uFF088KB \u4E0A\u9650\uFF09" }) : null] }), !hasExtras ? (0, import_jsx_runtime111.jsx)("p", { "data-testid": `${testidPrefix}-detail-absent`, children: "\u672C\u6761\u65E0 body/headers \u53D6\u8BC1\uFF08TR2 \u8584\u6761\u76EE\uFF1A\u7A97\u53E3\u8FB9\u6CBF\u8FDF\u5230\u54CD\u5E94\uFF0C\u4EC5\u56DB\u5B57\u6BB5\uFF09" }) : null, entry.postData !== void 0 ? (0, import_jsx_runtime111.jsxs)("div", { children: [(0, import_jsx_runtime111.jsx)("p", { className: "mb-0.5 font-medium", children: "Post Body" }), (0, import_jsx_runtime111.jsx)("pre", { className: "m-0 max-h-40 overflow-auto overscroll-contain whitespace-pre-wrap rounded bg-muted/40 p-2 font-mono", "data-testid": `${testidPrefix}-post-body`, children: entry.postData })] }) : null, headerGroups.map(({ kind, headers, label }) => headers && Object.keys(headers).length > 0 ? (0, import_jsx_runtime111.jsxs)("div", { "data-testid": `${testidPrefix}-${kind}-headers`, children: [(0, import_jsx_runtime111.jsx)("p", { className: "mb-0.5 font-medium", children: label }), (0, import_jsx_runtime111.jsx)("ul", { className: "m-0 space-y-0.5 p-0", style: { listStyle: "none" }, children: Object.entries(headers).map(([name, value]) => (0, import_jsx_runtime111.jsxs)("li", { className: "flex flex-wrap items-center gap-1.5", "data-testid": `${testidPrefix}-header-row`, "data-masked": masked.has(name) ? "true" : void 0, children: [(0, import_jsx_runtime111.jsxs)("span", { className: "font-mono", children: [name, ":"] }), (0, import_jsx_runtime111.jsx)("span", { className: "min-w-0 flex-1 break-all font-mono", children: value }), masked.has(name) ? (0, import_jsx_runtime111.jsx)(Badge, { variant: "outline", className: "shrink-0", "data-testid": `${testidPrefix}-header-masked`, children: "\u5DF2\u8131\u654F" }) : null] }, name)) })] }, kind) : null)] });
 }
 function NetworkPanel({ spec }) {
   const lanes = [];
@@ -124735,24 +124622,24 @@ function NetworkPanel({ spec }) {
       next.add(key);
     return next;
   });
-  return (0, import_jsx_runtime110.jsxs)("div", { "data-testid": "network-panel", children: [spec.networkTruncated ? (0, import_jsx_runtime110.jsx)(Badge, { variant: "outline", className: "mb-2", children: "\u6761\u76EE\u5DF2\u622A\u65AD\uFF08\u8D85\u51FA\u5185\u8054\u4E0A\u9650\uFF09" }) : null, spec.network.length === 0 ? (0, import_jsx_runtime110.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u65E0 network \u8BB0\u5F55" }) : (0, import_jsx_runtime110.jsx)("div", { className: "space-y-2", children: lanes.map((lane) => {
+  return (0, import_jsx_runtime111.jsxs)("div", { "data-testid": "network-panel", children: [spec.networkTruncated ? (0, import_jsx_runtime111.jsx)(Badge, { variant: "outline", className: "mb-2", children: "\u6761\u76EE\u5DF2\u622A\u65AD\uFF08\u8D85\u51FA\u5185\u8054\u4E0A\u9650\uFF09" }) : null, spec.network.length === 0 ? (0, import_jsx_runtime111.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u65E0 network \u8BB0\u5F55" }) : (0, import_jsx_runtime111.jsx)("div", { className: "space-y-2", children: lanes.map((lane) => {
     const single = lane.entries.length === 1;
     const laneKey = `${lane.key}-0`;
     const laneOpen = expanded.has(laneKey);
-    const pill = (0, import_jsx_runtime110.jsxs)(import_jsx_runtime110.Fragment, { children: [(0, import_jsx_runtime110.jsx)(Badge, { variant: "outline", children: lane.method }), (0, import_jsx_runtime110.jsx)("span", { className: "flux-net-status font-mono", "data-tier": netStatusTier(lane.status), "data-testid": "network-status-pill", children: lane.status }), (0, import_jsx_runtime110.jsxs)("span", { className: "text-xs text-muted-foreground", children: [lane.entries.length, " \u6761"] })] });
-    return (0, import_jsx_runtime110.jsxs)("div", { className: "rounded-md border p-2", "data-testid": "network-lane", "data-lane": lane.key, children: [single ? (0, import_jsx_runtime110.jsxs)(Button3, { type: "button", variant: "ghost", className: "flex h-auto w-full cursor-pointer flex-col items-start justify-start gap-0.5 rounded-md p-1 text-left font-normal flux-row-hover flux-panel-transition", "aria-expanded": laneOpen, "data-testid": "network-row-toggle", onClick: () => toggle(laneKey), children: [(0, import_jsx_runtime110.jsxs)("span", { className: "flex items-center gap-2", children: [(0, import_jsx_runtime110.jsx)(ChevronRightIcon, { className: cn("flux-icon shrink-0 text-muted-foreground flux-chevron", laneOpen && "flux-chevron-open") }), pill] }), (0, import_jsx_runtime110.jsx)("span", { className: "truncate pl-[22px] font-mono text-xs", "data-testid": "network-row-url", children: lane.entries[0].entry.url })] }) : (0, import_jsx_runtime110.jsx)("div", { className: "mb-1.5 flex items-center gap-2 pl-[22px]", children: pill }), single ? (0, import_jsx_runtime110.jsx)("div", { className: cn("font-mono text-xs", laneOpen ? "mt-1" : "mt-0.5"), "data-testid": "network-row", "data-expanded": laneOpen ? "true" : void 0, children: laneOpen ? (0, import_jsx_runtime110.jsx)(NetworkEntryDetail, { entry: lane.entries[0].entry, testidPrefix: "network-row" }) : null }) : (0, import_jsx_runtime110.jsx)(ScrollArea, { className: "max-h-40 rounded-md", "data-testid": "network-lane-scroll", children: (0, import_jsx_runtime110.jsx)("div", { className: "divide-y divide-border-subtle pr-3 font-mono text-xs", children: lane.entries.map(({ entry, index: index2 }) => {
+    const pill = (0, import_jsx_runtime111.jsxs)(import_jsx_runtime111.Fragment, { children: [(0, import_jsx_runtime111.jsx)(Badge, { variant: "outline", children: lane.method }), (0, import_jsx_runtime111.jsx)("span", { className: "flux-net-status font-mono", "data-tier": netStatusTier(lane.status), "data-testid": "network-status-pill", children: lane.status }), (0, import_jsx_runtime111.jsxs)("span", { className: "text-xs text-muted-foreground", children: [lane.entries.length, " \u6761"] })] });
+    return (0, import_jsx_runtime111.jsxs)("div", { className: "rounded-md border p-2", "data-testid": "network-lane", "data-lane": lane.key, children: [single ? (0, import_jsx_runtime111.jsxs)(Button3, { type: "button", variant: "ghost", className: "flex h-auto w-full cursor-pointer flex-col items-start justify-start gap-0.5 rounded-md p-1 text-left font-normal flux-row-hover flux-panel-transition", "aria-expanded": laneOpen, "data-testid": "network-row-toggle", onClick: () => toggle(laneKey), children: [(0, import_jsx_runtime111.jsxs)("span", { className: "flex items-center gap-2", children: [(0, import_jsx_runtime111.jsx)(ChevronRightIcon, { className: cn("flux-icon shrink-0 text-muted-foreground flux-chevron", laneOpen && "flux-chevron-open") }), pill] }), (0, import_jsx_runtime111.jsx)("span", { className: "truncate pl-[22px] font-mono text-xs", "data-testid": "network-row-url", children: lane.entries[0].entry.url })] }) : (0, import_jsx_runtime111.jsx)("div", { className: "mb-1.5 flex items-center gap-2 pl-[22px]", children: pill }), single ? (0, import_jsx_runtime111.jsx)("div", { className: cn("font-mono text-xs", laneOpen ? "mt-1" : "mt-0.5"), "data-testid": "network-row", "data-expanded": laneOpen ? "true" : void 0, children: laneOpen ? (0, import_jsx_runtime111.jsx)(NetworkEntryDetail, { entry: lane.entries[0].entry, testidPrefix: "network-row" }) : null }) : (0, import_jsx_runtime111.jsx)(ScrollArea, { className: "max-h-40 rounded-md", "data-testid": "network-lane-scroll", children: (0, import_jsx_runtime111.jsx)("div", { className: "divide-y divide-border-subtle pr-3 font-mono text-xs", children: lane.entries.map(({ entry, index: index2 }) => {
       const rowKey = `${lane.key}-${index2}`;
       const open = expanded.has(rowKey);
       const hasExtras = entry.postData !== void 0 || entry.requestHeaders !== void 0 || entry.responseHeaders !== void 0;
-      return (0, import_jsx_runtime110.jsxs)("div", { "data-testid": "network-row", "data-expanded": open ? "true" : void 0, children: [(0, import_jsx_runtime110.jsxs)(Button3, { type: "button", variant: "ghost", className: "flex h-auto min-h-6 w-full cursor-pointer items-center justify-start gap-1.5 px-1.5 py-1 text-left font-mono text-xs font-normal flux-row-hover flux-panel-transition rounded-md", "aria-expanded": open, "data-testid": "network-row-toggle", onClick: () => toggle(rowKey), children: [(0, import_jsx_runtime110.jsx)(ChevronRightIcon, { className: cn("flux-icon shrink-0 text-muted-foreground flux-chevron", open && "flux-chevron-open") }), (0, import_jsx_runtime110.jsx)("span", { className: "min-w-0 flex-1 truncate", children: entry.url }), entry.mime ? (0, import_jsx_runtime110.jsx)("span", { className: "shrink-0 text-muted-foreground opacity-70", children: entry.mime }) : null, hasExtras ? (0, import_jsx_runtime110.jsx)(Badge, { variant: "outline", className: "shrink-0 text-[10px]", children: "\u53D6\u8BC1" }) : null] }), open ? (0, import_jsx_runtime110.jsx)(NetworkEntryDetail, { entry, testidPrefix: "network-row" }) : null] }, rowKey);
+      return (0, import_jsx_runtime111.jsxs)("div", { "data-testid": "network-row", "data-expanded": open ? "true" : void 0, children: [(0, import_jsx_runtime111.jsxs)(Button3, { type: "button", variant: "ghost", className: "flex h-auto min-h-6 w-full cursor-pointer items-center justify-start gap-1.5 px-1.5 py-1 text-left font-mono text-xs font-normal flux-row-hover flux-panel-transition rounded-md", "aria-expanded": open, "data-testid": "network-row-toggle", onClick: () => toggle(rowKey), children: [(0, import_jsx_runtime111.jsx)(ChevronRightIcon, { className: cn("flux-icon shrink-0 text-muted-foreground flux-chevron", open && "flux-chevron-open") }), (0, import_jsx_runtime111.jsx)("span", { className: "min-w-0 flex-1 truncate", children: entry.url }), entry.mime ? (0, import_jsx_runtime111.jsx)("span", { className: "shrink-0 text-muted-foreground opacity-70", children: entry.mime }) : null, hasExtras ? (0, import_jsx_runtime111.jsx)(Badge, { variant: "outline", className: "shrink-0 text-[10px]", children: "\u53D6\u8BC1" }) : null] }), open ? (0, import_jsx_runtime111.jsx)(NetworkEntryDetail, { entry, testidPrefix: "network-row" }) : null] }, rowKey);
     }) }) })] }, lane.key);
   }) })] });
 }
-var import_jsx_runtime110, import_react8;
+var import_jsx_runtime111, import_react8;
 var init_network_panel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/network-panel.js"() {
     "use strict";
-    import_jsx_runtime110 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime111 = __toESM(require_jsx_runtime(), 1);
     import_react8 = __toESM(require_react(), 1);
     init_src();
     init_icons();
@@ -124770,22 +124657,22 @@ function reactionsOf(entry) {
 }
 function ProbeSnapshotPanel({ spec }) {
   const snapshot = spec.probeSnapshot;
-  return (0, import_jsx_runtime111.jsx)("div", { "data-testid": "probe-snapshot-panel", className: "space-y-2", children: !snapshot ? (0, import_jsx_runtime111.jsx)("p", { className: "text-xs text-muted-foreground", "data-testid": "probe-snapshot-absent", children: "\u672C spec \u65E0 probe \u5FEB\u7167\uFF08\u4EC5\u5931\u8D25/\u8D85\u65F6 spec \u5728\u6536\u5C3E\u7A97\u53E3\u91C7\u96C6\uFF1B\u5185\u6838\u672A\u9644\u7740\u65F6\u5982\u5B9E\u7F3A\u5E2D\uFF0C\u4E0D\u865A\u6784\uFF09" }) : (0, import_jsx_runtime111.jsxs)(import_jsx_runtime111.Fragment, { children: [(0, import_jsx_runtime111.jsx)("p", { className: "text-[11px] text-muted-foreground", children: "\u5FEB\u7167\u6765\u81EA spec \u6536\u5C3E\u7A97\u53E3\u7684\u53EA\u8BFB\u63A2\u9488\uFF08reactions \u6052\u91C7\uFF1Bwhy/dependencyImpact \u53D6\u5931\u8D25\u65AD\u8A00\u7684 cid/scopePath \u79CD\u5B50\uFF0C\u5404 \u22643 \u6761\uFF09" }), (0, import_jsx_runtime111.jsx)("div", { className: "flex flex-col gap-1.5", children: snapshot.map((entry, index2) => {
+  return (0, import_jsx_runtime112.jsx)("div", { "data-testid": "probe-snapshot-panel", className: "space-y-2", children: !snapshot ? (0, import_jsx_runtime112.jsx)("p", { className: "text-xs text-muted-foreground", "data-testid": "probe-snapshot-absent", children: "\u672C spec \u65E0 probe \u5FEB\u7167\uFF08\u4EC5\u5931\u8D25/\u8D85\u65F6 spec \u5728\u6536\u5C3E\u7A97\u53E3\u91C7\u96C6\uFF1B\u5185\u6838\u672A\u9644\u7740\u65F6\u5982\u5B9E\u7F3A\u5E2D\uFF0C\u4E0D\u865A\u6784\uFF09" }) : (0, import_jsx_runtime112.jsxs)(import_jsx_runtime112.Fragment, { children: [(0, import_jsx_runtime112.jsx)("p", { className: "text-[11px] text-muted-foreground", children: "\u5FEB\u7167\u6765\u81EA spec \u6536\u5C3E\u7A97\u53E3\u7684\u53EA\u8BFB\u63A2\u9488\uFF08reactions \u6052\u91C7\uFF1Bwhy/dependencyImpact \u53D6\u5931\u8D25\u65AD\u8A00\u7684 cid/scopePath \u79CD\u5B50\uFF0C\u5404 \u22643 \u6761\uFF09" }), (0, import_jsx_runtime112.jsx)("div", { className: "flex flex-col gap-1.5", children: snapshot.map((entry, index2) => {
     const key = `${entry.method}-${entry.params ? JSON.stringify(entry.params) : index2}`;
-    return (0, import_jsx_runtime111.jsxs)("div", { "data-testid": "probe-snapshot-card", "data-probe-method": entry.method, className: "rounded-md border border-border-subtle bg-muted/30 p-2 text-xs", children: [(0, import_jsx_runtime111.jsxs)("div", { className: "flex items-center gap-1.5", children: [entry.state === "ok" ? (0, import_jsx_runtime111.jsx)(CheckIcon2, { className: "flux-icon text-pass" }) : (0, import_jsx_runtime111.jsx)(CircleXIcon, { className: "flux-icon text-fail" }), (0, import_jsx_runtime111.jsx)("span", { className: "font-mono", children: entry.method }), entry.params ? (0, import_jsx_runtime111.jsx)("span", { className: "font-mono text-muted-foreground", children: JSON.stringify(entry.params) }) : null, (0, import_jsx_runtime111.jsx)(Badge, { variant: entry.state === "error" ? "destructive" : "default", children: entry.state })] }), entry.state === "error" ? (0, import_jsx_runtime111.jsx)("pre", { className: "m-0 mt-1 whitespace-pre-wrap font-mono text-fail", "data-testid": "probe-snapshot-error", children: entry.error }) : entry.method === "reactions" ? (0, import_jsx_runtime111.jsx)(ReactionsTable, { rows: reactionsOf(entry) }) : (0, import_jsx_runtime111.jsx)("pre", { className: "m-0 mt-1 max-h-40 overflow-auto overscroll-contain whitespace-pre-wrap font-mono", "data-testid": "probe-snapshot-body", children: JSON.stringify(entry.result, null, 1) })] }, key);
+    return (0, import_jsx_runtime112.jsxs)("div", { "data-testid": "probe-snapshot-card", "data-probe-method": entry.method, className: "rounded-md border border-border-subtle bg-muted/30 p-2 text-xs", children: [(0, import_jsx_runtime112.jsxs)("div", { className: "flex items-center gap-1.5", children: [entry.state === "ok" ? (0, import_jsx_runtime112.jsx)(CheckIcon2, { className: "flux-icon text-pass" }) : (0, import_jsx_runtime112.jsx)(CircleXIcon, { className: "flux-icon text-fail" }), (0, import_jsx_runtime112.jsx)("span", { className: "font-mono", children: entry.method }), entry.params ? (0, import_jsx_runtime112.jsx)("span", { className: "font-mono text-muted-foreground", children: JSON.stringify(entry.params) }) : null, (0, import_jsx_runtime112.jsx)(Badge, { variant: entry.state === "error" ? "destructive" : "default", children: entry.state })] }), entry.state === "error" ? (0, import_jsx_runtime112.jsx)("pre", { className: "m-0 mt-1 whitespace-pre-wrap font-mono text-fail", "data-testid": "probe-snapshot-error", children: entry.error }) : entry.method === "reactions" ? (0, import_jsx_runtime112.jsx)(ReactionsTable, { rows: reactionsOf(entry) }) : (0, import_jsx_runtime112.jsx)("pre", { className: "m-0 mt-1 max-h-40 overflow-auto overscroll-contain whitespace-pre-wrap font-mono", "data-testid": "probe-snapshot-body", children: JSON.stringify(entry.result, null, 1) })] }, key);
   }) })] }) });
 }
 function ReactionsTable({ rows }) {
   if (rows.length === 0) {
-    return (0, import_jsx_runtime111.jsx)("div", { className: "mt-1 opacity-70", "data-testid": "probe-snapshot-reactions-empty", children: "\u53CD\u5E94\u8868\u4E3A\u7A7A\uFF08\u65E0\u5DF2\u6CE8\u518C reaction \u6216 runtime \u672A\u9644\u7740\uFF09" });
+    return (0, import_jsx_runtime112.jsx)("div", { className: "mt-1 opacity-70", "data-testid": "probe-snapshot-reactions-empty", children: "\u53CD\u5E94\u8868\u4E3A\u7A7A\uFF08\u65E0\u5DF2\u6CE8\u518C reaction \u6216 runtime \u672A\u9644\u7740\uFF09" });
   }
-  return (0, import_jsx_runtime111.jsxs)("table", { "data-testid": "probe-snapshot-reactions-table", className: "mt-1 w-full border-collapse text-left font-mono", children: [(0, import_jsx_runtime111.jsx)("thead", { children: (0, import_jsx_runtime111.jsxs)("tr", { className: "opacity-70", children: [(0, import_jsx_runtime111.jsx)("th", { className: "border border-border px-1 py-0.5", children: "id" }), (0, import_jsx_runtime111.jsx)("th", { className: "border border-border px-1 py-0.5", children: "scopeId" }), (0, import_jsx_runtime111.jsx)("th", { className: "border border-border px-1 py-0.5", children: "when" }), (0, import_jsx_runtime111.jsx)("th", { className: "border border-border px-1 py-0.5", children: "dependencies" }), (0, import_jsx_runtime111.jsx)("th", { className: "border border-border px-1 py-0.5", children: "fireCount" }), (0, import_jsx_runtime111.jsx)("th", { className: "border border-border px-1 py-0.5", children: "disposed" })] }) }), (0, import_jsx_runtime111.jsx)("tbody", { children: rows.map((row) => (0, import_jsx_runtime111.jsxs)("tr", { "data-testid": "probe-snapshot-reactions-row", children: [(0, import_jsx_runtime111.jsx)("td", { className: "border border-border px-1 py-0.5", children: row.id }), (0, import_jsx_runtime111.jsx)("td", { className: "border border-border px-1 py-0.5", children: row.scopeId }), (0, import_jsx_runtime111.jsx)("td", { className: "border border-border px-1 py-0.5", children: row.when ?? "" }), (0, import_jsx_runtime111.jsx)("td", { className: "border border-border px-1 py-0.5", children: (row.dependencies ?? []).join(",") }), (0, import_jsx_runtime111.jsx)("td", { className: "border border-border px-1 py-0.5", children: row.fireCount }), (0, import_jsx_runtime111.jsx)("td", { className: "border border-border px-1 py-0.5", children: row.disposed ? (0, import_jsx_runtime111.jsx)(Badge, { variant: "destructive", children: "disposed" }) : "" })] }, row.id)) })] });
+  return (0, import_jsx_runtime112.jsxs)("table", { "data-testid": "probe-snapshot-reactions-table", className: "mt-1 w-full border-collapse text-left font-mono", children: [(0, import_jsx_runtime112.jsx)("thead", { children: (0, import_jsx_runtime112.jsxs)("tr", { className: "opacity-70", children: [(0, import_jsx_runtime112.jsx)("th", { className: "border border-border px-1 py-0.5", children: "id" }), (0, import_jsx_runtime112.jsx)("th", { className: "border border-border px-1 py-0.5", children: "scopeId" }), (0, import_jsx_runtime112.jsx)("th", { className: "border border-border px-1 py-0.5", children: "when" }), (0, import_jsx_runtime112.jsx)("th", { className: "border border-border px-1 py-0.5", children: "dependencies" }), (0, import_jsx_runtime112.jsx)("th", { className: "border border-border px-1 py-0.5", children: "fireCount" }), (0, import_jsx_runtime112.jsx)("th", { className: "border border-border px-1 py-0.5", children: "disposed" })] }) }), (0, import_jsx_runtime112.jsx)("tbody", { children: rows.map((row) => (0, import_jsx_runtime112.jsxs)("tr", { "data-testid": "probe-snapshot-reactions-row", children: [(0, import_jsx_runtime112.jsx)("td", { className: "border border-border px-1 py-0.5", children: row.id }), (0, import_jsx_runtime112.jsx)("td", { className: "border border-border px-1 py-0.5", children: row.scopeId }), (0, import_jsx_runtime112.jsx)("td", { className: "border border-border px-1 py-0.5", children: row.when ?? "" }), (0, import_jsx_runtime112.jsx)("td", { className: "border border-border px-1 py-0.5", children: (row.dependencies ?? []).join(",") }), (0, import_jsx_runtime112.jsx)("td", { className: "border border-border px-1 py-0.5", children: row.fireCount }), (0, import_jsx_runtime112.jsx)("td", { className: "border border-border px-1 py-0.5", children: row.disposed ? (0, import_jsx_runtime112.jsx)(Badge, { variant: "destructive", children: "disposed" }) : "" })] }, row.id)) })] });
 }
-var import_jsx_runtime111;
+var import_jsx_runtime112;
 var init_probe_snapshot = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/probe-snapshot.js"() {
     "use strict";
-    import_jsx_runtime111 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime112 = __toESM(require_jsx_runtime(), 1);
     init_src();
     init_icons();
   }
@@ -124793,17 +124680,17 @@ var init_probe_snapshot = __esm({
 
 // ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/code-frame.js
 function CodeFrame({ frame, testid = "code-frame" }) {
-  return (0, import_jsx_runtime112.jsx)("pre", { className: "m-0 overflow-x-auto overscroll-x-contain whitespace-pre rounded border border-border-subtle bg-muted/30 p-3 flux-type-code text-xs", "data-testid": testid, children: frame.source.split("\n").map((line, index2) => {
+  return (0, import_jsx_runtime113.jsx)("pre", { className: "m-0 overflow-x-auto overscroll-x-contain whitespace-pre rounded border border-border-subtle bg-muted/30 p-3 flux-type-code text-xs", "data-testid": testid, children: frame.source.split("\n").map((line, index2) => {
     const lineNo = frame.startLine + index2;
     const current = lineNo === frame.errorLine;
-    return (0, import_jsx_runtime112.jsxs)("div", { "data-testid": "code-frame-line", "data-current": current ? "true" : void 0, className: cn("flux-code-frame-line flex gap-2 px-1"), children: [(0, import_jsx_runtime112.jsxs)("span", { className: cn("w-8 shrink-0 text-right select-none opacity-60", current ? "font-semibold text-timeout" : "text-muted-foreground"), children: [current ? ">" : " ", " ", lineNo] }), (0, import_jsx_runtime112.jsx)("span", { className: "flex-1", children: line })] }, lineNo);
+    return (0, import_jsx_runtime113.jsxs)("div", { "data-testid": "code-frame-line", "data-current": current ? "true" : void 0, className: cn("flux-code-frame-line flex gap-2 px-1"), children: [(0, import_jsx_runtime113.jsxs)("span", { className: cn("w-8 shrink-0 text-right select-none opacity-60", current ? "font-semibold text-timeout" : "text-muted-foreground"), children: [current ? ">" : " ", " ", lineNo] }), (0, import_jsx_runtime113.jsx)("span", { className: "flex-1", children: line })] }, lineNo);
   }) });
 }
-var import_jsx_runtime112;
+var import_jsx_runtime113;
 var init_code_frame = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/code-frame.js"() {
     "use strict";
-    import_jsx_runtime112 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime113 = __toESM(require_jsx_runtime(), 1);
     init_src();
   }
 });
@@ -124836,7 +124723,7 @@ async function copyText(text) {
 }
 function CopyButton({ text, label }) {
   const [note, setNote] = (0, import_react9.useState)("");
-  return (0, import_jsx_runtime113.jsxs)(Button3, { variant: "outline", size: "sm", onClick: () => {
+  return (0, import_jsx_runtime114.jsxs)(Button3, { variant: "outline", size: "sm", onClick: () => {
     void copyText(text).then((channel) => {
       if (channel === "failed")
         setNote("\u590D\u5236\u5931\u8D25");
@@ -124845,7 +124732,7 @@ function CopyButton({ text, label }) {
       }
       setTimeout(() => setNote(""), 1500);
     });
-  }, children: [note === "\u5DF2\u590D\u5236" ? (0, import_jsx_runtime113.jsx)(CheckIcon2, { className: "flux-icon" }) : (0, import_jsx_runtime113.jsx)(CopyIcon, { className: "flux-icon" }), note || label] });
+  }, children: [note === "\u5DF2\u590D\u5236" ? (0, import_jsx_runtime114.jsx)(CheckIcon2, { className: "flux-icon" }) : (0, import_jsx_runtime114.jsx)(CopyIcon, { className: "flux-icon" }), note || label] });
 }
 function ErrorDetail({ spec }) {
   const message = spec.error?.message ?? spec.tests.find((t2) => t2.error)?.error?.message ?? "(\u65E0\u9519\u8BEF\u4FE1\u606F)";
@@ -124862,8 +124749,8 @@ function ErrorDetail({ spec }) {
     errorFacts.push({ label: "Received", value: failedAssertion.actual, tone: "text-fail" });
   if (errorFacts.length === 0)
     errorFacts.push(...extractErrorFacts(message));
-  return (0, import_jsx_runtime113.jsxs)("div", { className: "space-y-3", "data-testid": "error-detail", children: [(0, import_jsx_runtime113.jsxs)("div", { className: "flex items-center gap-2", children: [(0, import_jsx_runtime113.jsx)(CopyButton, { text: `${message}${stack ? `
-${stack}` : ""}`, label: "\u590D\u5236\u9519\u8BEF" }), frame ? (0, import_jsx_runtime113.jsx)("span", { className: "flux-type-meta text-muted-foreground", children: frame.disclaimer }) : null] }), (0, import_jsx_runtime113.jsxs)("div", { className: "rounded-lg border border-destructive/30 bg-destructive/5", "data-testid": "error-block", children: [(0, import_jsx_runtime113.jsxs)("pre", { className: "m-0 flex items-start gap-2 whitespace-pre-wrap p-3 flux-type-code font-medium", "data-testid": "error-message", children: [(0, import_jsx_runtime113.jsx)(AlertTriangleIcon, { className: "flux-icon mt-0.5 shrink-0 text-fail" }), withLocatorSpans(message).map((part) => part.locator ? (0, import_jsx_runtime113.jsx)("span", { className: "text-fail font-semibold", "data-testid": "error-message-locator", children: part.text }, `loc-${part.text}`) : (0, import_jsx_runtime113.jsx)(import_react9.default.Fragment, { children: part.text }, part.text))] }), errorFacts.length > 0 ? (0, import_jsx_runtime113.jsx)("dl", { className: "m-0 space-y-1 border-t border-destructive/20 px-3 py-2", "data-testid": "error-facts", children: errorFacts.map((fact) => (0, import_jsx_runtime113.jsxs)("div", { className: "flex gap-2 text-xs", "data-testid": `error-fact-${fact.label}`, children: [(0, import_jsx_runtime113.jsx)("dt", { className: "w-20 shrink-0 pt-0.5 text-xs text-muted-foreground", children: fact.label }), (0, import_jsx_runtime113.jsx)("dd", { className: cn("m-0 flex-1 whitespace-pre-wrap break-words font-mono", fact.tone), children: fact.value })] }, fact.label)) }) : null] }), stack ? (0, import_jsx_runtime113.jsx)("pre", { className: "whitespace-pre-wrap rounded-lg border bg-muted/40 p-3 flux-type-code", "data-testid": "error-stack", children: stack }) : null, frame ? (0, import_jsx_runtime113.jsx)(CodeFrame, { frame }) : null] });
+  return (0, import_jsx_runtime114.jsxs)("div", { className: "space-y-3", "data-testid": "error-detail", children: [(0, import_jsx_runtime114.jsxs)("div", { className: "flex items-center gap-2", children: [(0, import_jsx_runtime114.jsx)(CopyButton, { text: `${message}${stack ? `
+${stack}` : ""}`, label: "\u590D\u5236\u9519\u8BEF" }), frame ? (0, import_jsx_runtime114.jsx)("span", { className: "flux-type-meta text-muted-foreground", children: frame.disclaimer }) : null] }), (0, import_jsx_runtime114.jsxs)("div", { className: "rounded-lg border border-destructive/30 bg-destructive/5", "data-testid": "error-block", children: [(0, import_jsx_runtime114.jsxs)("pre", { className: "m-0 flex items-start gap-2 whitespace-pre-wrap p-3 flux-type-code font-medium", "data-testid": "error-message", children: [(0, import_jsx_runtime114.jsx)(AlertTriangleIcon, { className: "flux-icon mt-0.5 shrink-0 text-fail" }), withLocatorSpans(message).map((part) => part.locator ? (0, import_jsx_runtime114.jsx)("span", { className: "text-fail font-semibold", "data-testid": "error-message-locator", children: part.text }, `loc-${part.text}`) : (0, import_jsx_runtime114.jsx)(import_react9.default.Fragment, { children: part.text }, part.text))] }), errorFacts.length > 0 ? (0, import_jsx_runtime114.jsx)("dl", { className: "m-0 space-y-1 border-t border-destructive/20 px-3 py-2", "data-testid": "error-facts", children: errorFacts.map((fact) => (0, import_jsx_runtime114.jsxs)("div", { className: "flex gap-2 text-xs", "data-testid": `error-fact-${fact.label}`, children: [(0, import_jsx_runtime114.jsx)("dt", { className: "w-20 shrink-0 pt-0.5 text-xs text-muted-foreground", children: fact.label }), (0, import_jsx_runtime114.jsx)("dd", { className: cn("m-0 flex-1 whitespace-pre-wrap break-words font-mono", fact.tone), children: fact.value })] }, fact.label)) }) : null] }), stack ? (0, import_jsx_runtime114.jsx)("pre", { className: "whitespace-pre-wrap rounded-lg border bg-muted/40 p-3 flux-type-code", "data-testid": "error-stack", children: stack }) : null, frame ? (0, import_jsx_runtime114.jsx)(CodeFrame, { frame }) : null] });
 }
 function extractErrorFacts(message) {
   const facts = [];
@@ -124881,7 +124768,7 @@ function extractErrorFacts(message) {
   return facts;
 }
 function ArtifactPanel({ spec }) {
-  return (0, import_jsx_runtime113.jsxs)("div", { className: "space-y-4", "data-testid": "artifact-panel", children: [(0, import_jsx_runtime113.jsxs)("div", { children: [(0, import_jsx_runtime113.jsxs)("p", { className: "mb-2 flex items-center gap-1.5 text-sm font-medium", children: [(0, import_jsx_runtime113.jsx)(CameraIcon, { className: "flux-icon text-muted-foreground" }), "\u5931\u8D25\u622A\u56FE\uFF08\u5355\u5E27\uFF09"] }), spec.screenshot && !spec.screenshotMissing ? (0, import_jsx_runtime113.jsxs)("div", { children: [(0, import_jsx_runtime113.jsx)("img", { src: `artifacts/${spec.screenshot}`, alt: `failure screenshot of ${spec.spec}`, className: "max-w-full rounded border", "data-testid": "screenshot-img" }), (0, import_jsx_runtime113.jsx)("p", { className: "mt-1 text-xs text-muted-foreground", children: "TR2 \u91C7\u96C6\u4E3A\u5355\u5E27\u5931\u8D25\u622A\u56FE\uFF1Bbefore/after \u53CC\u5E27\u5BF9\u6BD4\u4F4D\u4E3A\u5360\u4F4D\u8BF4\u660E\uFF0C\u53CC\u5E27\u91C7\u96C6\u56DE\u8865\u968F TR2 Deferred \u89E6\u53D1\u3002" })] }) : (0, import_jsx_runtime113.jsx)("p", { className: "text-xs text-muted-foreground", children: spec.screenshotMissing ? `\u622A\u56FE\u6587\u4EF6\u7F3A\u5931\uFF1A${spec.screenshot}` : "\u672C spec \u65E0\u5931\u8D25\u622A\u56FE" })] }), (0, import_jsx_runtime113.jsxs)("div", { children: [(0, import_jsx_runtime113.jsxs)("p", { className: "mb-2 flex items-center gap-1.5 text-sm font-medium", children: [(0, import_jsx_runtime113.jsx)(FlaskIcon, { className: "flux-icon text-muted-foreground" }), "\u89C6\u9891\u5173\u952E\u5E27"] }), (0, import_jsx_runtime113.jsx)("p", { className: "text-xs text-muted-foreground", children: spec.video && !spec.videoMissing ? `\u5173\u952E\u5E27 JSON\uFF1Aartifacts/${spec.video}` : spec.videoMissing ? `\u5173\u952E\u5E27\u6587\u4EF6\u7F3A\u5931\uFF1A${spec.video}` : "\u672A\u8BB0\u5F55\uFF08--video \u9ED8\u8BA4\u5173\uFF09" })] })] });
+  return (0, import_jsx_runtime114.jsxs)("div", { className: "space-y-4", "data-testid": "artifact-panel", children: [(0, import_jsx_runtime114.jsxs)("div", { children: [(0, import_jsx_runtime114.jsxs)("p", { className: "mb-2 flex items-center gap-1.5 text-sm font-medium", children: [(0, import_jsx_runtime114.jsx)(CameraIcon, { className: "flux-icon text-muted-foreground" }), "\u5931\u8D25\u622A\u56FE\uFF08\u5355\u5E27\uFF09"] }), spec.screenshot && !spec.screenshotMissing ? (0, import_jsx_runtime114.jsxs)("div", { children: [(0, import_jsx_runtime114.jsx)("img", { src: `artifacts/${spec.screenshot}`, alt: `failure screenshot of ${spec.spec}`, className: "max-w-full rounded border", "data-testid": "screenshot-img" }), (0, import_jsx_runtime114.jsx)("p", { className: "mt-1 text-xs text-muted-foreground", children: "TR2 \u91C7\u96C6\u4E3A\u5355\u5E27\u5931\u8D25\u622A\u56FE\uFF1Bbefore/after \u53CC\u5E27\u5BF9\u6BD4\u4F4D\u4E3A\u5360\u4F4D\u8BF4\u660E\uFF0C\u53CC\u5E27\u91C7\u96C6\u56DE\u8865\u968F TR2 Deferred \u89E6\u53D1\u3002" })] }) : (0, import_jsx_runtime114.jsx)("p", { className: "text-xs text-muted-foreground", children: spec.screenshotMissing ? `\u622A\u56FE\u6587\u4EF6\u7F3A\u5931\uFF1A${spec.screenshot}` : "\u672C spec \u65E0\u5931\u8D25\u622A\u56FE" })] }), (0, import_jsx_runtime114.jsxs)("div", { children: [(0, import_jsx_runtime114.jsxs)("p", { className: "mb-2 flex items-center gap-1.5 text-sm font-medium", children: [(0, import_jsx_runtime114.jsx)(FlaskIcon, { className: "flux-icon text-muted-foreground" }), "\u89C6\u9891\u5173\u952E\u5E27"] }), (0, import_jsx_runtime114.jsx)("p", { className: "text-xs text-muted-foreground", children: spec.video && !spec.videoMissing ? `\u5173\u952E\u5E27 JSON\uFF1Aartifacts/${spec.video}` : spec.videoMissing ? `\u5173\u952E\u5E27\u6587\u4EF6\u7F3A\u5931\uFF1A${spec.video}` : "\u672A\u8BB0\u5F55\uFF08--video \u9ED8\u8BA4\u5173\uFF09" })] })] });
 }
 function ConsolePanel({ spec }) {
   const consoleSorted = [...spec.console].sort((a, b) => a.at - b.at);
@@ -124919,22 +124806,22 @@ function ConsolePanel({ spec }) {
       return next;
     });
   };
-  return (0, import_jsx_runtime113.jsxs)("div", { "data-testid": "console-panel", children: [spec.consoleTruncated ? (0, import_jsx_runtime113.jsx)(Badge, { variant: "outline", className: "mb-2", children: "\u6761\u76EE\u5DF2\u622A\u65AD\uFF08\u8D85\u51FA\u5185\u8054\u4E0A\u9650\uFF09" }) : null, spec.console.length === 0 ? (0, import_jsx_runtime113.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u65E0 console \u8BB0\u5F55" }) : (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [(0, import_jsx_runtime113.jsx)("p", { className: "m-0 mb-1 text-[11px] text-muted-foreground", "data-testid": "console-timebase", children: "\u65F6\u95F4\u8F74\u4EE5\u7528\u4F8B\u9996\u6761 console \u8BB0\u5F55\u4E3A +0ms \u57FA\u51C6" }), (0, import_jsx_runtime113.jsxs)("div", { className: "mb-2 flex items-center gap-1.5", "data-testid": "console-filter", children: [(0, import_jsx_runtime113.jsx)(TerminalIcon, { className: "flux-icon mr-0.5 text-muted-foreground" }), ["all", "log", "error"].map((level) => (0, import_jsx_runtime113.jsxs)(Button3, { size: "sm", variant: levelFilter === level ? "default" : "outline", className: "h-6 px-2 text-xs", "data-testid": `console-filter-${level}`, onClick: () => setLevelFilter(level), children: [level, level !== "all" && levelCounts[level] ? (0, import_jsx_runtime113.jsx)("span", { className: "ml-1 opacity-70", children: levelCounts[level] }) : null] }, level))] }), (0, import_jsx_runtime113.jsx)(ScrollArea, { className: "max-h-80 rounded-lg border", "data-testid": "console-log-scroll", children: (0, import_jsx_runtime113.jsx)("div", { className: "space-y-0.5 p-2 pr-5 font-mono flux-type-code", children: visibleRows.map(({ entry, repeat, dimmed, lastOfRun }) => {
+  return (0, import_jsx_runtime114.jsxs)("div", { "data-testid": "console-panel", children: [spec.consoleTruncated ? (0, import_jsx_runtime114.jsx)(Badge, { variant: "outline", className: "mb-2", children: "\u6761\u76EE\u5DF2\u622A\u65AD\uFF08\u8D85\u51FA\u5185\u8054\u4E0A\u9650\uFF09" }) : null, spec.console.length === 0 ? (0, import_jsx_runtime114.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u65E0 console \u8BB0\u5F55" }) : (0, import_jsx_runtime114.jsxs)(import_jsx_runtime114.Fragment, { children: [(0, import_jsx_runtime114.jsx)("p", { className: "m-0 mb-1 text-[11px] text-muted-foreground", "data-testid": "console-timebase", children: "\u65F6\u95F4\u8F74\u4EE5\u7528\u4F8B\u9996\u6761 console \u8BB0\u5F55\u4E3A +0ms \u57FA\u51C6" }), (0, import_jsx_runtime114.jsxs)("div", { className: "mb-2 flex items-center gap-1.5", "data-testid": "console-filter", children: [(0, import_jsx_runtime114.jsx)(TerminalIcon, { className: "flux-icon mr-0.5 text-muted-foreground" }), ["all", "log", "error"].map((level) => (0, import_jsx_runtime114.jsxs)(Button3, { size: "sm", variant: levelFilter === level ? "default" : "outline", className: "h-6 px-2 text-xs", "data-testid": `console-filter-${level}`, onClick: () => setLevelFilter(level), children: [level, level !== "all" && levelCounts[level] ? (0, import_jsx_runtime114.jsx)("span", { className: "ml-1 opacity-70", children: levelCounts[level] }) : null] }, level))] }), (0, import_jsx_runtime114.jsx)(ScrollArea, { className: "max-h-80 rounded-lg border", "data-testid": "console-log-scroll", children: (0, import_jsx_runtime114.jsx)("div", { className: "space-y-0.5 p-2 pr-5 font-mono flux-type-code", children: visibleRows.map(({ entry, repeat, dimmed, lastOfRun }) => {
     const expandKey = `${entry.at}-${entry.text}`;
     const expanded = expandedRepeats.has(expandKey);
-    return (0, import_jsx_runtime113.jsxs)("div", { className: cn("relative flex items-start gap-2 py-0.5 pl-4", dimmed && !expanded && "flux-call-dim", entry.type === "error" && "text-fail"), "data-testid": dimmed ? "call-log-dim" : entry.type === "error" ? "call-log-error" : "call-log-line", children: [(0, import_jsx_runtime113.jsx)("span", { "aria-hidden": true, className: cn("absolute left-0 top-0 bottom-0 w-1 rounded", entry.type === "error" ? "bg-destructive/70" : "bg-muted-foreground/40") }), (0, import_jsx_runtime113.jsxs)("span", { className: "w-14 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground", "data-testid": "call-log-at", children: ["+", entry.at - firstAt, "ms"] }), (0, import_jsx_runtime113.jsxs)("span", { className: "w-12 shrink-0 opacity-60", children: ["[", entry.type, "]"] }), (0, import_jsx_runtime113.jsx)("span", { className: "min-w-0 flex-1 whitespace-pre-wrap", children: entry.text }), repeat > 1 && lastOfRun ? expanded ? (0, import_jsx_runtime113.jsx)(Button3, { variant: "ghost", size: "sm", className: "h-5 px-1.5 text-[10px]", "data-testid": "call-log-repeat-expand", onClick: () => toggleRepeat(expandKey), children: "\u6536\u8D77" }) : (0, import_jsx_runtime113.jsxs)(Button3, { variant: "outline", size: "sm", className: "ml-auto h-5 shrink-0 px-1.5 text-[10px]", "data-testid": "call-log-repeat-count", onClick: () => toggleRepeat(expandKey), children: ["\u25B8 ", repeat, " \xD7"] }) : null] }, expandKey);
+    return (0, import_jsx_runtime114.jsxs)("div", { className: cn("relative flex items-start gap-2 py-0.5 pl-4", dimmed && !expanded && "flux-call-dim", entry.type === "error" && "text-fail"), "data-testid": dimmed ? "call-log-dim" : entry.type === "error" ? "call-log-error" : "call-log-line", children: [(0, import_jsx_runtime114.jsx)("span", { "aria-hidden": true, className: cn("absolute left-0 top-0 bottom-0 w-1 rounded", entry.type === "error" ? "bg-destructive/70" : "bg-muted-foreground/40") }), (0, import_jsx_runtime114.jsxs)("span", { className: "w-14 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground", "data-testid": "call-log-at", children: ["+", entry.at - firstAt, "ms"] }), (0, import_jsx_runtime114.jsxs)("span", { className: "w-12 shrink-0 opacity-60", children: ["[", entry.type, "]"] }), (0, import_jsx_runtime114.jsx)("span", { className: "min-w-0 flex-1 whitespace-pre-wrap", children: entry.text }), repeat > 1 && lastOfRun ? expanded ? (0, import_jsx_runtime114.jsx)(Button3, { variant: "ghost", size: "sm", className: "h-5 px-1.5 text-[10px]", "data-testid": "call-log-repeat-expand", onClick: () => toggleRepeat(expandKey), children: "\u6536\u8D77" }) : (0, import_jsx_runtime114.jsxs)(Button3, { variant: "outline", size: "sm", className: "ml-auto h-5 shrink-0 px-1.5 text-[10px]", "data-testid": "call-log-repeat-count", onClick: () => toggleRepeat(expandKey), children: ["\u25B8 ", repeat, " \xD7"] }) : null] }, expandKey);
   }) }) })] })] });
 }
 function SemanticCard({ semantic, failed }) {
   const why = semantic.why;
-  return (0, import_jsx_runtime113.jsxs)("div", { className: cn("mt-1 rounded border p-2 space-y-2 text-xs flux-panel-transition", failed ? "border-destructive bg-destructive/5" : "bg-muted/30"), "data-testid": "semantic-card", children: [semantic.cid !== void 0 ? (0, import_jsx_runtime113.jsxs)("div", { className: "text-muted-foreground", children: ["cid: ", (0, import_jsx_runtime113.jsx)("span", { className: "font-mono", children: String(semantic.cid) })] }) : null, semantic.scopePath !== void 0 ? (0, import_jsx_runtime113.jsxs)("div", { className: "text-muted-foreground", children: ["scopePath: ", (0, import_jsx_runtime113.jsx)("span", { className: "font-mono", children: semantic.scopePath })] }) : null, semantic.schemaFrame ? (0, import_jsx_runtime113.jsxs)("div", { className: "space-y-1", "data-testid": "schema-frame", children: [(0, import_jsx_runtime113.jsxs)("div", { className: "flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime113.jsx)(Badge, { variant: "outline", children: "schema \u5E27" }), semantic.schemaFrame.rendererType !== void 0 ? (0, import_jsx_runtime113.jsxs)(Badge, { variant: "outline", children: ["renderer: ", semantic.schemaFrame.rendererType] }) : null, semantic.schemaFrame.regionPath !== void 0 ? (0, import_jsx_runtime113.jsx)("span", { className: "font-mono text-muted-foreground", children: semantic.schemaFrame.regionPath }) : null, semantic.schemaFrame.truncated ? (0, import_jsx_runtime113.jsx)(Badge, { variant: "outline", "data-testid": "schema-frame-truncated", children: "\u5DF2\u622A\u65AD" }) : null] }), semantic.schemaFrame.bindings && semantic.schemaFrame.bindings.length > 0 ? (0, import_jsx_runtime113.jsx)("ul", { className: "space-y-0.5", "data-testid": "schema-frame-bindings", children: semantic.schemaFrame.bindings.map((binding) => (0, import_jsx_runtime113.jsx)("li", { className: "font-mono text-muted-foreground", children: binding }, binding)) }) : null, (0, import_jsx_runtime113.jsx)("pre", { className: "whitespace-pre-wrap rounded bg-muted p-2 text-xs font-mono overflow-auto overscroll-contain max-h-64", "data-testid": "schema-frame-source", children: semantic.schemaFrame.schemaFragment })] }) : null, semantic.cid !== void 0 && !semantic.schemaFrame ? (0, import_jsx_runtime113.jsx)("div", { className: "text-muted-foreground", "data-testid": "schema-frame-absent", children: "schema \u5E27\u7F3A\u5E2D\uFF08\u672A\u6302\u8F7D/\u5185\u6838\u964D\u7EA7\uFF09" }) : null, why ? (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [(0, import_jsx_runtime113.jsxs)("div", { className: "flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime113.jsx)(Badge, { variant: failed ? "destructive" : "secondary", "data-testid": "semantic-verdict", children: why.verdict }), (0, import_jsx_runtime113.jsxs)(Badge, { variant: "outline", children: ["confidence: ", why.confidence] }), why.screenshotTag ? (0, import_jsx_runtime113.jsx)(Badge, { variant: "outline", children: why.screenshotTag }) : null, why.truncated ? (0, import_jsx_runtime113.jsx)(Badge, { variant: "outline", children: "\u5217\u8868\u5DF2\u622A\u65AD\uFF08\u226420\uFF09" }) : null, failed ? (0, import_jsx_runtime113.jsx)("span", { className: "font-medium text-destructive", children: "\u4E3A\u4EC0\u4E48\u5931\u8D25" }) : null] }), why.parts.length > 0 ? (0, import_jsx_runtime113.jsxs)(Table, { "data-testid": "semantic-parts", children: [(0, import_jsx_runtime113.jsx)(TableHeader, { children: (0, import_jsx_runtime113.jsxs)(TableRow, { children: [(0, import_jsx_runtime113.jsx)(TableHead, { children: "part" }), (0, import_jsx_runtime113.jsx)(TableHead, { children: "verdict" })] }) }), (0, import_jsx_runtime113.jsx)(TableBody, { children: why.parts.map((part) => (0, import_jsx_runtime113.jsxs)(TableRow, { children: [(0, import_jsx_runtime113.jsx)(TableCell, { className: "font-mono", children: part.category }), (0, import_jsx_runtime113.jsx)(TableCell, { children: part.verdict })] }, part.category)) })] }) : null, why.evidence.length > 0 ? (0, import_jsx_runtime113.jsx)(WhyEvidenceList, { evidence: why.evidence, testid: "semantic-evidence" }) : null] }) : null] });
+  return (0, import_jsx_runtime114.jsxs)("div", { className: cn("mt-1 rounded border p-2 space-y-2 text-xs flux-panel-transition", failed ? "border-destructive bg-destructive/5" : "bg-muted/30"), "data-testid": "semantic-card", children: [semantic.cid !== void 0 ? (0, import_jsx_runtime114.jsxs)("div", { className: "text-muted-foreground", children: ["cid: ", (0, import_jsx_runtime114.jsx)("span", { className: "font-mono", children: String(semantic.cid) })] }) : null, semantic.scopePath !== void 0 ? (0, import_jsx_runtime114.jsxs)("div", { className: "text-muted-foreground", children: ["scopePath: ", (0, import_jsx_runtime114.jsx)("span", { className: "font-mono", children: semantic.scopePath })] }) : null, semantic.schemaFrame ? (0, import_jsx_runtime114.jsxs)("div", { className: "space-y-1", "data-testid": "schema-frame", children: [(0, import_jsx_runtime114.jsxs)("div", { className: "flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime114.jsx)(Badge, { variant: "outline", children: "schema \u5E27" }), semantic.schemaFrame.rendererType !== void 0 ? (0, import_jsx_runtime114.jsxs)(Badge, { variant: "outline", children: ["renderer: ", semantic.schemaFrame.rendererType] }) : null, semantic.schemaFrame.regionPath !== void 0 ? (0, import_jsx_runtime114.jsx)("span", { className: "font-mono text-muted-foreground", children: semantic.schemaFrame.regionPath }) : null, semantic.schemaFrame.truncated ? (0, import_jsx_runtime114.jsx)(Badge, { variant: "outline", "data-testid": "schema-frame-truncated", children: "\u5DF2\u622A\u65AD" }) : null] }), semantic.schemaFrame.bindings && semantic.schemaFrame.bindings.length > 0 ? (0, import_jsx_runtime114.jsx)("ul", { className: "space-y-0.5", "data-testid": "schema-frame-bindings", children: semantic.schemaFrame.bindings.map((binding) => (0, import_jsx_runtime114.jsx)("li", { className: "font-mono text-muted-foreground", children: binding }, binding)) }) : null, (0, import_jsx_runtime114.jsx)("pre", { className: "whitespace-pre-wrap rounded bg-muted p-2 text-xs font-mono overflow-auto overscroll-contain max-h-64", "data-testid": "schema-frame-source", children: semantic.schemaFrame.schemaFragment })] }) : null, semantic.cid !== void 0 && !semantic.schemaFrame ? (0, import_jsx_runtime114.jsx)("div", { className: "text-muted-foreground", "data-testid": "schema-frame-absent", children: "schema \u5E27\u7F3A\u5E2D\uFF08\u672A\u6302\u8F7D/\u5185\u6838\u964D\u7EA7\uFF09" }) : null, why ? (0, import_jsx_runtime114.jsxs)(import_jsx_runtime114.Fragment, { children: [(0, import_jsx_runtime114.jsxs)("div", { className: "flex items-center gap-2 flex-wrap", children: [(0, import_jsx_runtime114.jsx)(Badge, { variant: failed ? "destructive" : "secondary", "data-testid": "semantic-verdict", children: why.verdict }), (0, import_jsx_runtime114.jsxs)(Badge, { variant: "outline", children: ["confidence: ", why.confidence] }), why.screenshotTag ? (0, import_jsx_runtime114.jsx)(Badge, { variant: "outline", children: why.screenshotTag }) : null, why.truncated ? (0, import_jsx_runtime114.jsx)(Badge, { variant: "outline", children: "\u5217\u8868\u5DF2\u622A\u65AD\uFF08\u226420\uFF09" }) : null, failed ? (0, import_jsx_runtime114.jsx)("span", { className: "font-medium text-destructive", children: "\u4E3A\u4EC0\u4E48\u5931\u8D25" }) : null] }), why.parts.length > 0 ? (0, import_jsx_runtime114.jsxs)(Table, { "data-testid": "semantic-parts", children: [(0, import_jsx_runtime114.jsx)(TableHeader, { children: (0, import_jsx_runtime114.jsxs)(TableRow, { children: [(0, import_jsx_runtime114.jsx)(TableHead, { children: "part" }), (0, import_jsx_runtime114.jsx)(TableHead, { children: "verdict" })] }) }), (0, import_jsx_runtime114.jsx)(TableBody, { children: why.parts.map((part) => (0, import_jsx_runtime114.jsxs)(TableRow, { children: [(0, import_jsx_runtime114.jsx)(TableCell, { className: "font-mono", children: part.category }), (0, import_jsx_runtime114.jsx)(TableCell, { children: part.verdict })] }, part.category)) })] }) : null, why.evidence.length > 0 ? (0, import_jsx_runtime114.jsx)(WhyEvidenceList, { evidence: why.evidence, testid: "semantic-evidence" }) : null] }) : null] });
 }
 function AssertionsPanel({ spec }) {
   const total = spec.tests.reduce((acc, test) => acc + (test.assertions?.length ?? 0), 0);
-  return (0, import_jsx_runtime113.jsx)("div", { className: "space-y-3", "data-testid": "assertions-panel", children: total === 0 ? (0, import_jsx_runtime113.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u672C spec \u65E0\u65AD\u8A00\u8BB0\u5F55" }) : spec.tests.map((test) => (0, import_jsx_runtime113.jsxs)("div", { className: "space-y-1", children: [(0, import_jsx_runtime113.jsxs)("p", { className: cn("text-sm", test.status === "passed" ? "text-muted-foreground" : "font-medium"), children: [test.title, " (", test.durationMs, "ms)"] }), (test.assertions ?? []).map((assertion) => (0, import_jsx_runtime113.jsx)(AssertionRow, { assertion, semanticSlot: assertion.semantic ? (0, import_jsx_runtime113.jsx)(SemanticCard, { semantic: assertion.semantic, failed: !assertion.passed }) : null }, `${test.title}-${assertion.channel}-${assertion.assertion}-${assertion.passed}-${assertion.actual ?? ""}`))] }, test.title)) });
+  return (0, import_jsx_runtime114.jsx)("div", { className: "space-y-3", "data-testid": "assertions-panel", children: total === 0 ? (0, import_jsx_runtime114.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u672C spec \u65E0\u65AD\u8A00\u8BB0\u5F55" }) : spec.tests.map((test) => (0, import_jsx_runtime114.jsxs)("div", { className: "space-y-1", children: [(0, import_jsx_runtime114.jsxs)("p", { className: cn("text-sm", test.status === "passed" ? "text-muted-foreground" : "font-medium"), children: [test.title, " (", test.durationMs, "ms)"] }), (test.assertions ?? []).map((assertion) => (0, import_jsx_runtime114.jsx)(AssertionRow, { assertion, semanticSlot: assertion.semantic ? (0, import_jsx_runtime114.jsx)(SemanticCard, { semantic: assertion.semantic, failed: !assertion.passed }) : null }, `${test.title}-${assertion.channel}-${assertion.assertion}-${assertion.passed}-${assertion.actual ?? ""}`))] }, test.title)) });
 }
 function ReplayPanel({ spec }) {
-  return (0, import_jsx_runtime113.jsxs)("div", { className: "space-y-3", "data-testid": "replay-panel", children: [spec.replayUrl ? (0, import_jsx_runtime113.jsxs)("div", { className: "flex items-center gap-2 text-xs", children: [(0, import_jsx_runtime113.jsx)(Badge, { variant: "outline", children: "\u56DE\u653E\u5165\u53E3" }), (0, import_jsx_runtime113.jsxs)("a", { href: spec.replayUrl, className: "inline-flex items-center gap-1 font-mono text-primary underline", "data-testid": "replay-link", children: [spec.replayUrl, (0, import_jsx_runtime113.jsx)(ExternalLinkIcon, { className: "flux-icon" })] })] }) : spec.replayNote ? (0, import_jsx_runtime113.jsx)("p", { className: "text-xs text-muted-foreground", "data-testid": "replay-note", children: spec.replayNote }) : null, spec.replay ? (0, import_jsx_runtime113.jsxs)(import_jsx_runtime113.Fragment, { children: [(0, import_jsx_runtime113.jsxs)("div", { className: "flex items-center gap-2 text-xs flex-wrap", children: [(0, import_jsx_runtime113.jsxs)(Badge, { variant: spec.replay.steps > 0 ? "secondary" : "outline", children: ["steps: ", spec.replay.steps] }), spec.replay.bundle ? (0, import_jsx_runtime113.jsxs)("span", { className: "text-muted-foreground", children: ["bundle\uFF1Akeyframes ", spec.replay.bundle.keyframes, " \xB7 cdpFrames ", spec.replay.bundle.cdpFrames, " \xB7 degraded ", spec.replay.bundle.degraded] }) : null, spec.replay.truncated ? (0, import_jsx_runtime113.jsx)(Badge, { variant: "outline", children: "\u5DF2\u622A\u65AD\uFF08steps \u226450 / divergences \u226420\uFF09" }) : null, spec.replay.error ? (0, import_jsx_runtime113.jsx)("span", { className: "text-destructive", children: spec.replay.error }) : null] }), spec.replay.divergences.length > 0 ? (0, import_jsx_runtime113.jsxs)(Table, { "data-testid": "replay-divergences", children: [(0, import_jsx_runtime113.jsx)(TableHeader, { children: (0, import_jsx_runtime113.jsxs)(TableRow, { children: [(0, import_jsx_runtime113.jsx)(TableHead, { children: "\u6B65" }), (0, import_jsx_runtime113.jsx)(TableHead, { children: "\u8DEF\u5F84" }), (0, import_jsx_runtime113.jsx)(TableHead, { children: "\u671F\u671B" }), (0, import_jsx_runtime113.jsx)(TableHead, { children: "\u5B9E\u9645" })] }) }), (0, import_jsx_runtime113.jsx)(TableBody, { children: spec.replay.divergences.map((divergence) => (0, import_jsx_runtime113.jsxs)(TableRow, { className: "bg-destructive/5", children: [(0, import_jsx_runtime113.jsx)(TableCell, { className: "font-mono text-xs", children: divergence.step }), (0, import_jsx_runtime113.jsx)(TableCell, { className: "font-mono text-xs", children: divergence.path }), (0, import_jsx_runtime113.jsx)(TableCell, { className: "font-mono text-xs", children: divergence.expected ?? "-" }), (0, import_jsx_runtime113.jsx)(TableCell, { className: "font-mono text-xs", children: divergence.actual ?? "-" })] }, `${divergence.step}-${divergence.path}-${divergence.expected ?? ""}-${divergence.actual ?? ""}`)) })] }) : (0, import_jsx_runtime113.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u56DE\u653E\u672A\u4EA7\u751F\u5206\u6B67\u70B9\uFF08\u8584/\u7A7A\u4F1A\u8BDD\u5982\u5B9E\u5448\u62A5\uFF09" })] }) : (0, import_jsx_runtime113.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u672C spec \u65E0\u56DE\u653E\u8BC1\u636E\uFF08\u4EC5\u5931\u8D25/\u8D85\u65F6 spec \u91C7\u96C6\uFF09" })] });
+  return (0, import_jsx_runtime114.jsxs)("div", { className: "space-y-3", "data-testid": "replay-panel", children: [spec.replayUrl ? (0, import_jsx_runtime114.jsxs)("div", { className: "flex items-center gap-2 text-xs", children: [(0, import_jsx_runtime114.jsx)(Badge, { variant: "outline", children: "\u56DE\u653E\u5165\u53E3" }), (0, import_jsx_runtime114.jsxs)("a", { href: spec.replayUrl, className: "inline-flex items-center gap-1 font-mono text-primary underline", "data-testid": "replay-link", children: [spec.replayUrl, (0, import_jsx_runtime114.jsx)(ExternalLinkIcon, { className: "flux-icon" })] })] }) : spec.replayNote ? (0, import_jsx_runtime114.jsx)("p", { className: "text-xs text-muted-foreground", "data-testid": "replay-note", children: spec.replayNote }) : null, spec.replay ? (0, import_jsx_runtime114.jsxs)(import_jsx_runtime114.Fragment, { children: [(0, import_jsx_runtime114.jsxs)("div", { className: "flex items-center gap-2 text-xs flex-wrap", children: [(0, import_jsx_runtime114.jsxs)(Badge, { variant: spec.replay.steps > 0 ? "secondary" : "outline", children: ["steps: ", spec.replay.steps] }), spec.replay.bundle ? (0, import_jsx_runtime114.jsxs)("span", { className: "text-muted-foreground", children: ["bundle\uFF1Akeyframes ", spec.replay.bundle.keyframes, " \xB7 cdpFrames ", spec.replay.bundle.cdpFrames, " \xB7 degraded ", spec.replay.bundle.degraded] }) : null, spec.replay.truncated ? (0, import_jsx_runtime114.jsx)(Badge, { variant: "outline", children: "\u5DF2\u622A\u65AD\uFF08steps \u226450 / divergences \u226420\uFF09" }) : null, spec.replay.error ? (0, import_jsx_runtime114.jsx)("span", { className: "text-destructive", children: spec.replay.error }) : null] }), spec.replay.divergences.length > 0 ? (0, import_jsx_runtime114.jsxs)(Table, { "data-testid": "replay-divergences", children: [(0, import_jsx_runtime114.jsx)(TableHeader, { children: (0, import_jsx_runtime114.jsxs)(TableRow, { children: [(0, import_jsx_runtime114.jsx)(TableHead, { children: "\u6B65" }), (0, import_jsx_runtime114.jsx)(TableHead, { children: "\u8DEF\u5F84" }), (0, import_jsx_runtime114.jsx)(TableHead, { children: "\u671F\u671B" }), (0, import_jsx_runtime114.jsx)(TableHead, { children: "\u5B9E\u9645" })] }) }), (0, import_jsx_runtime114.jsx)(TableBody, { children: spec.replay.divergences.map((divergence) => (0, import_jsx_runtime114.jsxs)(TableRow, { className: "bg-destructive/5", children: [(0, import_jsx_runtime114.jsx)(TableCell, { className: "font-mono text-xs", children: divergence.step }), (0, import_jsx_runtime114.jsx)(TableCell, { className: "font-mono text-xs", children: divergence.path }), (0, import_jsx_runtime114.jsx)(TableCell, { className: "font-mono text-xs", children: divergence.expected ?? "-" }), (0, import_jsx_runtime114.jsx)(TableCell, { className: "font-mono text-xs", children: divergence.actual ?? "-" })] }, `${divergence.step}-${divergence.path}-${divergence.expected ?? ""}-${divergence.actual ?? ""}`)) })] }) : (0, import_jsx_runtime114.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u56DE\u653E\u672A\u4EA7\u751F\u5206\u6B67\u70B9\uFF08\u8584/\u7A7A\u4F1A\u8BDD\u5982\u5B9E\u5448\u62A5\uFF09" })] }) : (0, import_jsx_runtime114.jsx)("p", { className: "text-xs text-muted-foreground", children: "\u672C spec \u65E0\u56DE\u653E\u8BC1\u636E\uFF08\u4EC5\u5931\u8D25/\u8D85\u65F6 spec \u91C7\u96C6\uFF09" })] });
 }
 function specHeadline(spec) {
   if (spec.status === "failed") {
@@ -124956,17 +124843,17 @@ function SpecDetail({ spec }) {
     setFocusKernelEventId(seq);
     setActiveTab("trace");
   };
-  return (0, import_jsx_runtime113.jsxs)("div", { className: "rounded-lg border bg-card p-4 space-y-3 flux-fade-in", "data-testid": "spec-detail", children: [(0, import_jsx_runtime113.jsxs)("div", { className: "flex items-center gap-2", children: [(0, import_jsx_runtime113.jsx)(Badge, { variant: STATUS_BADGE_VARIANT[spec.status], className: "flux-status-badge", "data-status": spec.status, "data-testid": "spec-status-badge", children: statusLabel(spec.status) }), spec.status === "passed" ? (0, import_jsx_runtime113.jsx)(CircleCheckIcon, { className: "flux-icon text-pass" }) : spec.status === "timeout" ? (0, import_jsx_runtime113.jsx)(HourglassIcon, { className: "flux-icon text-timeout" }) : (0, import_jsx_runtime113.jsx)(CircleXIcon, { className: "flux-icon text-fail" }), (0, import_jsx_runtime113.jsx)("span", { className: "flux-detail-headline block", "data-testid": "detail-headline", children: specHeadline(spec) })] }), (0, import_jsx_runtime113.jsxs)("div", { className: "flex items-center gap-2 flex-wrap text-xs", children: [(0, import_jsx_runtime113.jsx)("span", { className: "flux-type-meta font-mono text-muted-foreground", "data-testid": "detail-breadcrumb", children: spec.spec }), (0, import_jsx_runtime113.jsxs)("span", { className: "flux-type-meta text-muted-foreground", children: [spec.durationMs, "ms"] }), spec.tags.map((tag) => (0, import_jsx_runtime113.jsx)(Badge, { variant: "outline", children: tag }, tag)), spec.assertions ? (0, import_jsx_runtime113.jsxs)("span", { className: "flux-type-meta text-muted-foreground", children: ["\u65AD\u8A00 ", spec.assertions.passed, " \u901A\u8FC7 / ", spec.assertions.failed, " \u5931\u8D25"] }) : null, spec.kernelAttach && (!spec.kernelAttach.attached || !spec.kernelAttach.gatewayConnected) ? (0, import_jsx_runtime113.jsxs)(Badge, { variant: "outline", className: "border-destructive text-destructive", "data-testid": "kernel-degraded", children: ["\u5185\u6838\u672A\u9644\u7740\uFF08degraded\uFF1Aattached ", String(spec.kernelAttach.attached), " / gateway ", String(spec.kernelAttach.gatewayConnected), "\uFF09\u2014 \u547D\u4EE4\u6811\u7F3A\u5931\u6216\u4E3A\u7A7A\u7CFB\u672A\u9644\u7740\uFF0C\u975E\u65E0\u64CD\u4F5C"] }) : null, spec.kernelAttach && spec.kernelAttach.dropped > 0 ? (0, import_jsx_runtime113.jsxs)(Badge, { variant: "outline", "data-testid": "dropped-badge", children: ["dropped ", spec.kernelAttach.dropped, "\uFF08\u5185\u6838\u4E8B\u4EF6\u9650\u6D41\u4E22\u5F03\uFF0C\u5982\u5B9E\u5448\u62A5\uFF09"] }) : null] }), (0, import_jsx_runtime113.jsxs)(Tabs, { value: activeTab, onValueChange: setActiveTab, children: [(0, import_jsx_runtime113.jsx)(TabsList3, { children: ["error", "assertions", "replay", "console", "network", "screenshot", "commands", "trace", "dom", "probe"].map((tab) => {
+  return (0, import_jsx_runtime114.jsxs)("div", { className: "rounded-lg border bg-card p-4 space-y-3 flux-fade-in", "data-testid": "spec-detail", children: [(0, import_jsx_runtime114.jsxs)("div", { className: "flex items-center gap-2", children: [(0, import_jsx_runtime114.jsx)(Badge, { variant: STATUS_BADGE_VARIANT[spec.status], className: "flux-status-badge", "data-status": spec.status, "data-testid": "spec-status-badge", children: statusLabel(spec.status) }), spec.status === "passed" ? (0, import_jsx_runtime114.jsx)(CircleCheckIcon, { className: "flux-icon text-pass" }) : spec.status === "timeout" ? (0, import_jsx_runtime114.jsx)(HourglassIcon, { className: "flux-icon text-timeout" }) : (0, import_jsx_runtime114.jsx)(CircleXIcon, { className: "flux-icon text-fail" }), (0, import_jsx_runtime114.jsx)("span", { className: "flux-detail-headline block", "data-testid": "detail-headline", children: specHeadline(spec) })] }), (0, import_jsx_runtime114.jsxs)("div", { className: "flex items-center gap-2 flex-wrap text-xs", children: [(0, import_jsx_runtime114.jsx)("span", { className: "flux-type-meta font-mono text-muted-foreground", "data-testid": "detail-breadcrumb", children: spec.spec }), (0, import_jsx_runtime114.jsxs)("span", { className: "flux-type-meta text-muted-foreground", children: [spec.durationMs, "ms"] }), spec.tags.map((tag) => (0, import_jsx_runtime114.jsx)(Badge, { variant: "outline", children: tag }, tag)), spec.assertions ? (0, import_jsx_runtime114.jsxs)("span", { className: "flux-type-meta text-muted-foreground", children: ["\u65AD\u8A00 ", spec.assertions.passed, " \u901A\u8FC7 / ", spec.assertions.failed, " \u5931\u8D25"] }) : null, spec.kernelAttach && (!spec.kernelAttach.attached || !spec.kernelAttach.gatewayConnected) ? (0, import_jsx_runtime114.jsxs)(Badge, { variant: "outline", className: "border-destructive text-destructive", "data-testid": "kernel-degraded", children: ["\u5185\u6838\u672A\u9644\u7740\uFF08degraded\uFF1Aattached ", String(spec.kernelAttach.attached), " / gateway ", String(spec.kernelAttach.gatewayConnected), "\uFF09\u2014 \u547D\u4EE4\u6811\u7F3A\u5931\u6216\u4E3A\u7A7A\u7CFB\u672A\u9644\u7740\uFF0C\u975E\u65E0\u64CD\u4F5C"] }) : null, spec.kernelAttach && spec.kernelAttach.dropped > 0 ? (0, import_jsx_runtime114.jsxs)(Badge, { variant: "outline", "data-testid": "dropped-badge", children: ["dropped ", spec.kernelAttach.dropped, "\uFF08\u5185\u6838\u4E8B\u4EF6\u9650\u6D41\u4E22\u5F03\uFF0C\u5982\u5B9E\u5448\u62A5\uFF09"] }) : null] }), (0, import_jsx_runtime114.jsxs)(Tabs, { value: activeTab, onValueChange: setActiveTab, children: [(0, import_jsx_runtime114.jsx)(TabsList3, { children: ["error", "assertions", "replay", "console", "network", "screenshot", "commands", "trace", "dom", "probe"].map((tab) => {
     const TAB_ICONS = { error: AlertTriangleIcon, assertions: CheckIcon2, replay: HistoryIcon, console: TerminalIcon, network: GlobeIcon, screenshot: CameraIcon, commands: ListIcon, trace: ActivityIcon, dom: BoxIcon, probe: FlaskIcon };
     const Icon = TAB_ICONS[tab];
-    return (0, import_jsx_runtime113.jsxs)(TabsTrigger, { value: tab, className: "flux-tab-trigger", "data-testid": `detail-tab-${tab}`, children: [(0, import_jsx_runtime113.jsx)(Icon, { className: "flux-icon" }), tab === "error" ? "\u9519\u8BEF" : tab === "assertions" ? "\u65AD\u8A00" : tab === "replay" ? "\u56DE\u653E" : tab === "commands" ? "\u547D\u4EE4\u6811" : tab] }, tab);
-  }) }), (0, import_jsx_runtime113.jsx)(TabsContent, { value: "error", children: (0, import_jsx_runtime113.jsx)(ErrorDetail, { spec }) }), (0, import_jsx_runtime113.jsx)(TabsContent, { value: "assertions", children: (0, import_jsx_runtime113.jsx)(AssertionsPanel, { spec }) }), (0, import_jsx_runtime113.jsx)(TabsContent, { value: "replay", children: (0, import_jsx_runtime113.jsx)(ReplayPanel, { spec }) }), (0, import_jsx_runtime113.jsx)(TabsContent, { value: "console", children: (0, import_jsx_runtime113.jsx)(ConsolePanel, { spec }) }), (0, import_jsx_runtime113.jsx)(TabsContent, { value: "network", children: (0, import_jsx_runtime113.jsx)(NetworkPanel, { spec }) }), (0, import_jsx_runtime113.jsx)(TabsContent, { value: "screenshot", children: (0, import_jsx_runtime113.jsx)(ArtifactPanel, { spec }) }), (0, import_jsx_runtime113.jsx)(TabsContent, { value: "commands", children: spec.tests.map((test) => (0, import_jsx_runtime113.jsxs)("div", { className: "mb-3", children: [(0, import_jsx_runtime113.jsxs)("p", { className: cn("flux-type-body", test.status === "passed" ? "text-muted-foreground" : "font-medium"), children: [test.title, " (", test.durationMs, "ms)"] }), (0, import_jsx_runtime113.jsx)(CommandTree, { nodes: test.commands ?? [], assertions: test.assertions ?? [], traceKernelEventIds, onJumpToTrace: jumpToTrace })] }, test.title)) }), (0, import_jsx_runtime113.jsx)(TabsContent, { value: "trace", children: (0, import_jsx_runtime113.jsx)(TracePanel, { spec, focusKernelEventId }) }), (0, import_jsx_runtime113.jsx)(TabsContent, { value: "dom", children: (0, import_jsx_runtime113.jsx)(DomReplayPanel, { spec }) }), (0, import_jsx_runtime113.jsx)(TabsContent, { value: "probe", children: (0, import_jsx_runtime113.jsx)(ProbeSnapshotPanel, { spec }) })] })] });
+    return (0, import_jsx_runtime114.jsxs)(TabsTrigger, { value: tab, className: "flux-tab-trigger", "data-testid": `detail-tab-${tab}`, children: [(0, import_jsx_runtime114.jsx)(Icon, { className: "flux-icon" }), tab === "error" ? "\u9519\u8BEF" : tab === "assertions" ? "\u65AD\u8A00" : tab === "replay" ? "\u56DE\u653E" : tab === "commands" ? "\u547D\u4EE4\u6811" : tab] }, tab);
+  }) }), (0, import_jsx_runtime114.jsx)(TabsContent, { value: "error", children: (0, import_jsx_runtime114.jsx)(ErrorDetail, { spec }) }), (0, import_jsx_runtime114.jsx)(TabsContent, { value: "assertions", children: (0, import_jsx_runtime114.jsx)(AssertionsPanel, { spec }) }), (0, import_jsx_runtime114.jsx)(TabsContent, { value: "replay", children: (0, import_jsx_runtime114.jsx)(ReplayPanel, { spec }) }), (0, import_jsx_runtime114.jsx)(TabsContent, { value: "console", children: (0, import_jsx_runtime114.jsx)(ConsolePanel, { spec }) }), (0, import_jsx_runtime114.jsx)(TabsContent, { value: "network", children: (0, import_jsx_runtime114.jsx)(NetworkPanel, { spec }) }), (0, import_jsx_runtime114.jsx)(TabsContent, { value: "screenshot", children: (0, import_jsx_runtime114.jsx)(ArtifactPanel, { spec }) }), (0, import_jsx_runtime114.jsx)(TabsContent, { value: "commands", children: spec.tests.map((test) => (0, import_jsx_runtime114.jsxs)("div", { className: "mb-3", children: [(0, import_jsx_runtime114.jsxs)("p", { className: cn("flux-type-body", test.status === "passed" ? "text-muted-foreground" : "font-medium"), children: [test.title, " (", test.durationMs, "ms)"] }), (0, import_jsx_runtime114.jsx)(CommandTree, { nodes: test.commands ?? [], assertions: test.assertions ?? [], traceKernelEventIds, onJumpToTrace: jumpToTrace })] }, test.title)) }), (0, import_jsx_runtime114.jsx)(TabsContent, { value: "trace", children: (0, import_jsx_runtime114.jsx)(TracePanel, { spec, focusKernelEventId }) }), (0, import_jsx_runtime114.jsx)(TabsContent, { value: "dom", children: (0, import_jsx_runtime114.jsx)(DomReplayPanel, { spec }) }), (0, import_jsx_runtime114.jsx)(TabsContent, { value: "probe", children: (0, import_jsx_runtime114.jsx)(ProbeSnapshotPanel, { spec }) })] })] });
 }
-var import_jsx_runtime113, import_react9, STATUS_BADGE_VARIANT;
+var import_jsx_runtime114, import_react9, STATUS_BADGE_VARIANT;
 var init_spec_panels = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/spec-panels.js"() {
     "use strict";
-    import_jsx_runtime113 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime114 = __toESM(require_jsx_runtime(), 1);
     import_react9 = __toESM(require_react(), 1);
     init_src();
     init_src();
@@ -124998,7 +124885,7 @@ function flakeRateTier(flakeRate) {
 }
 function FlakeRateCell({ flakeRate }) {
   const pct = Math.round(flakeRate * 100);
-  return (0, import_jsx_runtime114.jsxs)("span", { className: `font-mono text-xs flux-flake-rate flux-flake-tier-${flakeRateTier(flakeRate)}`, "data-testid": "flake-rate", children: [pct, "%"] });
+  return (0, import_jsx_runtime115.jsxs)("span", { className: `font-mono text-xs flux-flake-rate flux-flake-tier-${flakeRateTier(flakeRate)}`, "data-testid": "flake-rate", children: [pct, "%"] });
 }
 function Sparkline({ series }) {
   if (series.length === 0)
@@ -125015,13 +124902,13 @@ function Sparkline({ series }) {
     runId: point.runId
   }));
   const path22 = points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
-  return (0, import_jsx_runtime114.jsxs)("svg", { width: WIDTH, height: HEIGHT, viewBox: `0 0 ${WIDTH} ${HEIGHT}`, "data-testid": "trend-sparkline", role: "img", "aria-label": "\u65F6\u957F\u8D8B\u52BF\u8FF7\u4F60\u56FE", children: [(0, import_jsx_runtime114.jsx)("polyline", { points: path22, fill: "none", stroke: "currentColor", strokeWidth: "1.5", className: "text-primary" }), points.map((point) => (0, import_jsx_runtime114.jsx)("circle", { cx: point.x, cy: point.y, r: 2.5, className: "fill-primary", "data-testid": "sparkline-point", children: (0, import_jsx_runtime114.jsx)("title", { children: `${point.runId}: ${series.find((entry) => entry.runId === point.runId)?.durationMs}ms` }) }, point.runId))] });
+  return (0, import_jsx_runtime115.jsxs)("svg", { width: WIDTH, height: HEIGHT, viewBox: `0 0 ${WIDTH} ${HEIGHT}`, "data-testid": "trend-sparkline", role: "img", "aria-label": "\u65F6\u957F\u8D8B\u52BF\u8FF7\u4F60\u56FE", children: [(0, import_jsx_runtime115.jsx)("polyline", { points: path22, fill: "none", stroke: "currentColor", strokeWidth: "1.5", className: "text-primary" }), points.map((point) => (0, import_jsx_runtime115.jsx)("circle", { cx: point.x, cy: point.y, r: 2.5, className: "fill-primary", "data-testid": "sparkline-point", children: (0, import_jsx_runtime115.jsx)("title", { children: `${point.runId}: ${series.find((entry) => entry.runId === point.runId)?.durationMs}ms` }) }, point.runId))] });
 }
-var import_jsx_runtime114, WIDTH, HEIGHT, PAD;
+var import_jsx_runtime115, WIDTH, HEIGHT, PAD;
 var init_sparkline = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/sparkline.js"() {
     "use strict";
-    import_jsx_runtime114 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime115 = __toESM(require_jsx_runtime(), 1);
     WIDTH = 160;
     HEIGHT = 40;
     PAD = 3;
@@ -125033,16 +124920,16 @@ function HistoryPanel({ history }) {
   const trend = history.trend;
   const flakes = history.flakes ?? [];
   const maxDuration = trend && trend.maxDurationMs > 0 ? trend.maxDurationMs : 1;
-  return (0, import_jsx_runtime115.jsxs)("div", { className: "space-y-6", "data-testid": "history-panel", children: [trend ? (0, import_jsx_runtime115.jsxs)("section", { className: "rounded-lg border bg-card p-4 space-y-3", "data-testid": "trend-summary", children: [(0, import_jsx_runtime115.jsxs)("div", { className: "flex flex-wrap items-center gap-2", children: [(0, import_jsx_runtime115.jsxs)("h2", { className: "flux-type-section m-0", children: ["\u65F6\u957F\u8D8B\u52BF\uFF08\u8FD1 ", trend.runsAnalyzed, " \u6B21 / \u7A97\u53E3 ", trend.window, "\uFF09"] }), (0, import_jsx_runtime115.jsxs)(Badge, { variant: TREND_BADGE_VARIANT[trend.direction], "data-testid": "trend-direction", children: [trend.direction, " (", trend.deltaRatio >= 0 ? "+" : "", Math.round(trend.deltaRatio * 100), "%)"] }), (0, import_jsx_runtime115.jsxs)("span", { className: "flux-type-meta text-muted-foreground", children: ["avg ", trend.avgDurationMs, "ms \xB7 min ", trend.minDurationMs, "ms \xB7 max ", trend.maxDurationMs, "ms"] })] }), trend.series.length === 0 ? (0, import_jsx_runtime115.jsx)(EmptyState, { note: "\u6682\u65E0\u5386\u53F2\u8FD0\u884C\u8BB0\u5F55", reason: "\u5386\u53F2\u7A97\u53E3\u5185\u6CA1\u6709\u5DF2\u5F52\u6863\u7684 run\uFF1B--flake-stats \u5F52\u6863\u540E\u6B64\u5904\u5448\u73B0\u8D8B\u52BF\u5E8F\u5217\u3002" }) : (0, import_jsx_runtime115.jsxs)("div", { className: "flex flex-wrap items-center gap-4", "data-testid": "trend-sparkline-wrap", children: [(0, import_jsx_runtime115.jsx)(Sparkline, { series: trend.series }), (0, import_jsx_runtime115.jsx)("div", { className: "min-w-64 flex-1 space-y-1.5", "data-testid": "trend-series", children: trend.series.map((point) => {
+  return (0, import_jsx_runtime116.jsxs)("div", { className: "space-y-6", "data-testid": "history-panel", children: [trend ? (0, import_jsx_runtime116.jsxs)("section", { className: "rounded-lg border bg-card p-4 space-y-3", "data-testid": "trend-summary", children: [(0, import_jsx_runtime116.jsxs)("div", { className: "flex flex-wrap items-center gap-2", children: [(0, import_jsx_runtime116.jsxs)("h2", { className: "flux-type-section m-0", children: ["\u65F6\u957F\u8D8B\u52BF\uFF08\u8FD1 ", trend.runsAnalyzed, " \u6B21 / \u7A97\u53E3 ", trend.window, "\uFF09"] }), (0, import_jsx_runtime116.jsxs)(Badge, { variant: TREND_BADGE_VARIANT[trend.direction], "data-testid": "trend-direction", children: [trend.direction, " (", trend.deltaRatio >= 0 ? "+" : "", Math.round(trend.deltaRatio * 100), "%)"] }), (0, import_jsx_runtime116.jsxs)("span", { className: "flux-type-meta text-muted-foreground", children: ["avg ", trend.avgDurationMs, "ms \xB7 min ", trend.minDurationMs, "ms \xB7 max ", trend.maxDurationMs, "ms"] })] }), trend.series.length === 0 ? (0, import_jsx_runtime116.jsx)(EmptyState, { note: "\u6682\u65E0\u5386\u53F2\u8FD0\u884C\u8BB0\u5F55", reason: "\u5386\u53F2\u7A97\u53E3\u5185\u6CA1\u6709\u5DF2\u5F52\u6863\u7684 run\uFF1B--flake-stats \u5F52\u6863\u540E\u6B64\u5904\u5448\u73B0\u8D8B\u52BF\u5E8F\u5217\u3002" }) : (0, import_jsx_runtime116.jsxs)("div", { className: "flex flex-wrap items-center gap-4", "data-testid": "trend-sparkline-wrap", children: [(0, import_jsx_runtime116.jsx)(Sparkline, { series: trend.series }), (0, import_jsx_runtime116.jsx)("div", { className: "min-w-64 flex-1 space-y-1.5", "data-testid": "trend-series", children: trend.series.map((point) => {
     const widthPct = Math.max(4, Math.round(point.durationMs / maxDuration * 100));
-    return (0, import_jsx_runtime115.jsxs)("div", { className: "flex items-center gap-2 text-xs", children: [(0, import_jsx_runtime115.jsx)("span", { className: "w-44 truncate font-mono text-muted-foreground", title: point.runId, children: point.runId }), (0, import_jsx_runtime115.jsx)("div", { className: "h-2.5 flex-1 rounded bg-muted overflow-hidden", children: (0, import_jsx_runtime115.jsx)("div", { className: "h-full rounded bg-primary/60 flux-panel-transition", style: { width: `${widthPct}%` }, "data-testid": "trend-bar" }) }), (0, import_jsx_runtime115.jsxs)("span", { className: "w-16 text-right font-mono", children: [point.durationMs, "ms"] }), (0, import_jsx_runtime115.jsxs)(Badge, { variant: point.failed > 0 ? "destructive" : "secondary", children: [point.passed, "/", point.total] })] }, point.runId);
-  }) })] })] }) : null, trend ? (0, import_jsx_runtime115.jsxs)("section", { className: "rounded-lg border bg-card p-4 space-y-2", "data-testid": "failure-top-section", children: [(0, import_jsx_runtime115.jsx)("h2", { className: "flux-type-section m-0", children: "\u5931\u8D25 Top \u5217\u8868" }), trend.failureTop.length === 0 ? (0, import_jsx_runtime115.jsx)("p", { className: "flux-type-meta text-muted-foreground", children: "\u7A97\u53E3\u5185\u65E0\u5931\u8D25 spec" }) : (0, import_jsx_runtime115.jsxs)(Table, { "data-testid": "failure-top-table", children: [(0, import_jsx_runtime115.jsx)(TableHeader, { children: (0, import_jsx_runtime115.jsxs)(TableRow, { children: [(0, import_jsx_runtime115.jsx)(TableHead, { children: "spec" }), (0, import_jsx_runtime115.jsx)(TableHead, { children: "\u5931\u8D25\u6B21\u6570" }), (0, import_jsx_runtime115.jsx)(TableHead, { children: "\u8FD0\u884C\u6B21\u6570" }), (0, import_jsx_runtime115.jsx)(TableHead, { children: "\u5931\u8D25\u7387" })] }) }), (0, import_jsx_runtime115.jsx)(TableBody, { children: trend.failureTop.map((item) => (0, import_jsx_runtime115.jsxs)(TableRow, { children: [(0, import_jsx_runtime115.jsx)(TableCell, { className: "font-mono text-xs", children: item.spec }), (0, import_jsx_runtime115.jsx)(TableCell, { className: "text-xs", children: item.failures }), (0, import_jsx_runtime115.jsx)(TableCell, { className: "text-xs", children: item.runs }), (0, import_jsx_runtime115.jsxs)(TableCell, { className: "text-xs", children: [Math.round(item.failRate * 100), "%"] })] }, item.spec)) })] })] }) : null, flakes.length > 0 ? (0, import_jsx_runtime115.jsxs)("section", { className: "rounded-lg border bg-card p-4 space-y-2", "data-testid": "flake-stats-section", children: [(0, import_jsx_runtime115.jsxs)("h2", { className: "flux-type-section m-0", children: ["Flake \u5206\u7C7B\u7EDF\u8BA1\uFF08\u7A97\u53E3 ", history.window, "\uFF09"] }), (0, import_jsx_runtime115.jsxs)(Table, { "data-testid": "flake-stats-table", children: [(0, import_jsx_runtime115.jsx)(TableHeader, { children: (0, import_jsx_runtime115.jsxs)(TableRow, { children: [(0, import_jsx_runtime115.jsx)(TableHead, { children: "spec" }), (0, import_jsx_runtime115.jsx)(TableHead, { children: "\u5206\u7C7B" }), (0, import_jsx_runtime115.jsx)(TableHead, { children: "flake \u7387" }), (0, import_jsx_runtime115.jsx)(TableHead, { children: "\u5931\u8D25/\u603B\u8BA1" }), (0, import_jsx_runtime115.jsx)(TableHead, { children: "\u5207\u6362\u6B21\u6570" }), (0, import_jsx_runtime115.jsx)(TableHead, { children: "\u5E8F\u5217" })] }) }), (0, import_jsx_runtime115.jsx)(TableBody, { children: flakes.map((stat) => (0, import_jsx_runtime115.jsxs)(TableRow, { children: [(0, import_jsx_runtime115.jsx)(TableCell, { className: "font-mono text-xs", children: stat.spec }), (0, import_jsx_runtime115.jsx)(TableCell, { children: (0, import_jsx_runtime115.jsx)(Badge, { variant: FLAKE_BADGE_VARIANT[stat.classification], children: stat.classification }) }), (0, import_jsx_runtime115.jsx)(TableCell, { children: (0, import_jsx_runtime115.jsx)(FlakeRateCell, { flakeRate: stat.flakeRate }) }), (0, import_jsx_runtime115.jsxs)(TableCell, { className: "text-xs", children: [stat.failed, "/", stat.runs] }), (0, import_jsx_runtime115.jsx)(TableCell, { className: "text-xs", children: stat.transitions }), (0, import_jsx_runtime115.jsx)(TableCell, { className: "font-mono text-xs", children: stat.history.map((h) => h === "pass" ? "P" : "F").join("") })] }, stat.spec)) })] })] }) : null] });
+    return (0, import_jsx_runtime116.jsxs)("div", { className: "flex items-center gap-2 text-xs", children: [(0, import_jsx_runtime116.jsx)("span", { className: "w-44 truncate font-mono text-muted-foreground", title: point.runId, children: point.runId }), (0, import_jsx_runtime116.jsx)("div", { className: "h-2.5 flex-1 rounded bg-muted overflow-hidden", children: (0, import_jsx_runtime116.jsx)("div", { className: "h-full rounded bg-primary/60 flux-panel-transition", style: { width: `${widthPct}%` }, "data-testid": "trend-bar" }) }), (0, import_jsx_runtime116.jsxs)("span", { className: "w-16 text-right font-mono", children: [point.durationMs, "ms"] }), (0, import_jsx_runtime116.jsxs)(Badge, { variant: point.failed > 0 ? "destructive" : "secondary", children: [point.passed, "/", point.total] })] }, point.runId);
+  }) })] })] }) : null, trend ? (0, import_jsx_runtime116.jsxs)("section", { className: "rounded-lg border bg-card p-4 space-y-2", "data-testid": "failure-top-section", children: [(0, import_jsx_runtime116.jsx)("h2", { className: "flux-type-section m-0", children: "\u5931\u8D25 Top \u5217\u8868" }), trend.failureTop.length === 0 ? (0, import_jsx_runtime116.jsx)("p", { className: "flux-type-meta text-muted-foreground", children: "\u7A97\u53E3\u5185\u65E0\u5931\u8D25 spec" }) : (0, import_jsx_runtime116.jsxs)(Table, { "data-testid": "failure-top-table", children: [(0, import_jsx_runtime116.jsx)(TableHeader, { children: (0, import_jsx_runtime116.jsxs)(TableRow, { children: [(0, import_jsx_runtime116.jsx)(TableHead, { children: "spec" }), (0, import_jsx_runtime116.jsx)(TableHead, { children: "\u5931\u8D25\u6B21\u6570" }), (0, import_jsx_runtime116.jsx)(TableHead, { children: "\u8FD0\u884C\u6B21\u6570" }), (0, import_jsx_runtime116.jsx)(TableHead, { children: "\u5931\u8D25\u7387" })] }) }), (0, import_jsx_runtime116.jsx)(TableBody, { children: trend.failureTop.map((item) => (0, import_jsx_runtime116.jsxs)(TableRow, { children: [(0, import_jsx_runtime116.jsx)(TableCell, { className: "font-mono text-xs", children: item.spec }), (0, import_jsx_runtime116.jsx)(TableCell, { className: "text-xs", children: item.failures }), (0, import_jsx_runtime116.jsx)(TableCell, { className: "text-xs", children: item.runs }), (0, import_jsx_runtime116.jsxs)(TableCell, { className: "text-xs", children: [Math.round(item.failRate * 100), "%"] })] }, item.spec)) })] })] }) : null, flakes.length > 0 ? (0, import_jsx_runtime116.jsxs)("section", { className: "rounded-lg border bg-card p-4 space-y-2", "data-testid": "flake-stats-section", children: [(0, import_jsx_runtime116.jsxs)("h2", { className: "flux-type-section m-0", children: ["Flake \u5206\u7C7B\u7EDF\u8BA1\uFF08\u7A97\u53E3 ", history.window, "\uFF09"] }), (0, import_jsx_runtime116.jsxs)(Table, { "data-testid": "flake-stats-table", children: [(0, import_jsx_runtime116.jsx)(TableHeader, { children: (0, import_jsx_runtime116.jsxs)(TableRow, { children: [(0, import_jsx_runtime116.jsx)(TableHead, { children: "spec" }), (0, import_jsx_runtime116.jsx)(TableHead, { children: "\u5206\u7C7B" }), (0, import_jsx_runtime116.jsx)(TableHead, { children: "flake \u7387" }), (0, import_jsx_runtime116.jsx)(TableHead, { children: "\u5931\u8D25/\u603B\u8BA1" }), (0, import_jsx_runtime116.jsx)(TableHead, { children: "\u5207\u6362\u6B21\u6570" }), (0, import_jsx_runtime116.jsx)(TableHead, { children: "\u5E8F\u5217" })] }) }), (0, import_jsx_runtime116.jsx)(TableBody, { children: flakes.map((stat) => (0, import_jsx_runtime116.jsxs)(TableRow, { children: [(0, import_jsx_runtime116.jsx)(TableCell, { className: "font-mono text-xs", children: stat.spec }), (0, import_jsx_runtime116.jsx)(TableCell, { children: (0, import_jsx_runtime116.jsx)(Badge, { variant: FLAKE_BADGE_VARIANT[stat.classification], children: stat.classification }) }), (0, import_jsx_runtime116.jsx)(TableCell, { children: (0, import_jsx_runtime116.jsx)(FlakeRateCell, { flakeRate: stat.flakeRate }) }), (0, import_jsx_runtime116.jsxs)(TableCell, { className: "text-xs", children: [stat.failed, "/", stat.runs] }), (0, import_jsx_runtime116.jsx)(TableCell, { className: "text-xs", children: stat.transitions }), (0, import_jsx_runtime116.jsx)(TableCell, { className: "font-mono text-xs", children: stat.history.map((h) => h === "pass" ? "P" : "F").join("") })] }, stat.spec)) })] })] }) : null] });
 }
-var import_jsx_runtime115;
+var import_jsx_runtime116;
 var init_history_panel = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/history-panel.js"() {
     "use strict";
-    import_jsx_runtime115 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime116 = __toESM(require_jsx_runtime(), 1);
     init_src();
     init_flake_stats();
     init_sparkline();
@@ -125111,20 +124998,20 @@ function ReportViewerApp({ report }) {
   const hasFlakeStats = Boolean(report.history?.flakes) || report.specs.some((spec) => spec.tags.includes("flaky"));
   const flakyCount = report.specs.filter((spec) => spec.tags.includes("flaky")).length;
   const hasHistoryTab = Boolean(report.history?.trend);
-  const specsView = (0, import_jsx_runtime116.jsxs)(import_jsx_runtime116.Fragment, { children: [(0, import_jsx_runtime116.jsxs)("div", { className: "flex flex-wrap items-center gap-2", "data-testid": "filter-bar", children: [(0, import_jsx_runtime116.jsxs)("div", { className: "flex items-center gap-1", children: [(0, import_jsx_runtime116.jsxs)(Button3, { size: "sm", className: "flux-chip", "data-tier": filters.status === "all" ? "active" : "inactive", variant: filters.status === "all" ? "default" : "ghost", onClick: () => patch({ status: "all" }), children: ["all (", (0, import_jsx_runtime116.jsx)("span", { className: "flux-chip-count", "data-testid": "filter-count", children: report.specs.length }), ")"] }), STATUS_ORDER.map((status) => (0, import_jsx_runtime116.jsxs)(Button3, { size: "sm", className: "flux-chip", "data-tier": filters.status === status ? "active" : "inactive", variant: filters.status === status ? "default" : "ghost", onClick: () => patch({ status }), "data-testid": `filter-${status}`, children: [statusLabel(status), " (", (0, import_jsx_runtime116.jsx)("span", { className: "flux-chip-count", "data-testid": "filter-count", children: counts[status] }), ")"] }, status)), hasFlakeStats ? (0, import_jsx_runtime116.jsxs)(Button3, { size: "sm", className: "flux-chip", "data-tier": filters.tag === "flaky" ? "active" : "inactive", variant: filters.tag === "flaky" ? "default" : "ghost", onClick: () => patch({ tag: filters.tag === "flaky" ? null : "flaky" }), "data-testid": "filter-flaky", children: ["flaky (", (0, import_jsx_runtime116.jsx)("span", { className: "flux-chip-count", "data-testid": "filter-count", children: flakyCount }), ")"] }) : (0, import_jsx_runtime116.jsx)(Button3, { size: "sm", variant: "ghost", disabled: true, title: "flaky \u6807\u8BB0\u7531 TR5 \u5386\u53F2/flake \u7EDF\u8BA1\u56DE\u586B", children: "flaky" })] }), (0, import_jsx_runtime116.jsxs)("div", { className: "relative", children: [(0, import_jsx_runtime116.jsx)(SearchIcon, { className: "flux-icon pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" }), (0, import_jsx_runtime116.jsx)(Input, { value: filters.query, placeholder: "\u641C\u7D22 spec / \u7528\u4F8B / \u9519\u8BEF\u6587\u672C\uFF08/ \u805A\u7126\uFF09", className: "w-64 pl-7", onChange: (event) => patch({ query: event.target.value }), "data-testid": "search-input" })] }), (0, import_jsx_runtime116.jsxs)(Select, { value: filters.sort, onValueChange: (value) => patch({ sort: value }), children: [(0, import_jsx_runtime116.jsx)(SelectTrigger3, { className: "w-40", "data-testid": "sort-select", children: (0, import_jsx_runtime116.jsx)(SelectValue3, {}) }), (0, import_jsx_runtime116.jsxs)(SelectContent, { children: [(0, import_jsx_runtime116.jsx)(SelectItem3, { value: "default", children: "\u9ED8\u8BA4\u6392\u5E8F" }), (0, import_jsx_runtime116.jsx)(SelectItem3, { value: "duration-desc", children: "\u65F6\u957F\u964D\u5E8F" }), (0, import_jsx_runtime116.jsx)(SelectItem3, { value: "duration-asc", children: "\u65F6\u957F\u5347\u5E8F" })] })] }), tags.map((tag) => (0, import_jsx_runtime116.jsx)(Badge, { variant: filters.tag === tag ? "default" : "outline", className: "cursor-pointer flux-panel-transition", onClick: () => patch({ tag: filters.tag === tag ? null : tag }), children: tag }, tag))] }), (report.unattributedExceptions ?? []).length > 0 ? (0, import_jsx_runtime116.jsxs)("div", { className: "rounded-lg border bg-muted/30 p-2 text-xs text-muted-foreground", "data-testid": "unattributed", children: ["\u672A\u5F52\u5C5E\u5F02\u5E38 ", report.unattributedExceptions.length, " \u6761\uFF1A", report.unattributedExceptions.map((e) => e.message ?? e.stackDigest ?? "unknown").join(" \xB7 ")] }) : null, (0, import_jsx_runtime116.jsxs)(Table, { className: "flux-report-card table-fixed overflow-hidden", "data-testid": "spec-table", children: [(0, import_jsx_runtime116.jsx)(TableHeader, { children: (0, import_jsx_runtime116.jsxs)(TableRow, { children: [(0, import_jsx_runtime116.jsx)(TableHead, { className: "w-[88%]", children: "spec" }), (0, import_jsx_runtime116.jsx)(TableHead, { className: "w-[12%] text-right", children: "\u65F6\u957F" })] }) }), (0, import_jsx_runtime116.jsx)(TableBody, { children: visible.map((spec) => (0, import_jsx_runtime116.jsxs)(TableRow, { className: "flux-spec-row relative cursor-pointer flux-row-hover flux-panel-transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring", "data-testid": "spec-row", "data-spec": spec.spec, "data-selected": spec.spec === selected ? "true" : void 0, role: "button", tabIndex: 0, "aria-expanded": spec.spec === selected, onClick: () => toggleSpec(spec.spec), onKeyDown: (event) => {
+  const specsView = (0, import_jsx_runtime117.jsxs)(import_jsx_runtime117.Fragment, { children: [(0, import_jsx_runtime117.jsxs)("div", { className: "flex flex-wrap items-center gap-2", "data-testid": "filter-bar", children: [(0, import_jsx_runtime117.jsxs)("div", { className: "flex items-center gap-1", children: [(0, import_jsx_runtime117.jsxs)(Button3, { size: "sm", className: "flux-chip", "data-tier": filters.status === "all" ? "active" : "inactive", variant: filters.status === "all" ? "default" : "ghost", onClick: () => patch({ status: "all" }), children: ["all (", (0, import_jsx_runtime117.jsx)("span", { className: "flux-chip-count", "data-testid": "filter-count", children: report.specs.length }), ")"] }), STATUS_ORDER.map((status) => (0, import_jsx_runtime117.jsxs)(Button3, { size: "sm", className: "flux-chip", "data-tier": filters.status === status ? "active" : "inactive", variant: filters.status === status ? "default" : "ghost", onClick: () => patch({ status }), "data-testid": `filter-${status}`, children: [statusLabel(status), " (", (0, import_jsx_runtime117.jsx)("span", { className: "flux-chip-count", "data-testid": "filter-count", children: counts[status] }), ")"] }, status)), hasFlakeStats ? (0, import_jsx_runtime117.jsxs)(Button3, { size: "sm", className: "flux-chip", "data-tier": filters.tag === "flaky" ? "active" : "inactive", variant: filters.tag === "flaky" ? "default" : "ghost", onClick: () => patch({ tag: filters.tag === "flaky" ? null : "flaky" }), "data-testid": "filter-flaky", children: ["flaky (", (0, import_jsx_runtime117.jsx)("span", { className: "flux-chip-count", "data-testid": "filter-count", children: flakyCount }), ")"] }) : (0, import_jsx_runtime117.jsx)(Button3, { size: "sm", variant: "ghost", disabled: true, title: "flaky \u6807\u8BB0\u7531 TR5 \u5386\u53F2/flake \u7EDF\u8BA1\u56DE\u586B", children: "flaky" })] }), (0, import_jsx_runtime117.jsxs)("div", { className: "relative", children: [(0, import_jsx_runtime117.jsx)(SearchIcon, { className: "flux-icon pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" }), (0, import_jsx_runtime117.jsx)(Input, { value: filters.query, placeholder: "\u641C\u7D22 spec / \u7528\u4F8B / \u9519\u8BEF\u6587\u672C\uFF08/ \u805A\u7126\uFF09", className: "w-64 pl-7", onChange: (event) => patch({ query: event.target.value }), "data-testid": "search-input" })] }), (0, import_jsx_runtime117.jsxs)(Select, { value: filters.sort, onValueChange: (value) => patch({ sort: value }), children: [(0, import_jsx_runtime117.jsx)(SelectTrigger3, { className: "w-40", "data-testid": "sort-select", children: (0, import_jsx_runtime117.jsx)(SelectValue3, {}) }), (0, import_jsx_runtime117.jsxs)(SelectContent, { children: [(0, import_jsx_runtime117.jsx)(SelectItem3, { value: "default", children: "\u9ED8\u8BA4\u6392\u5E8F" }), (0, import_jsx_runtime117.jsx)(SelectItem3, { value: "duration-desc", children: "\u65F6\u957F\u964D\u5E8F" }), (0, import_jsx_runtime117.jsx)(SelectItem3, { value: "duration-asc", children: "\u65F6\u957F\u5347\u5E8F" })] })] }), tags.map((tag) => (0, import_jsx_runtime117.jsx)(Badge, { variant: filters.tag === tag ? "default" : "outline", className: "cursor-pointer flux-panel-transition", onClick: () => patch({ tag: filters.tag === tag ? null : tag }), children: tag }, tag))] }), (report.unattributedExceptions ?? []).length > 0 ? (0, import_jsx_runtime117.jsxs)("div", { className: "rounded-lg border bg-muted/30 p-2 text-xs text-muted-foreground", "data-testid": "unattributed", children: ["\u672A\u5F52\u5C5E\u5F02\u5E38 ", report.unattributedExceptions.length, " \u6761\uFF1A", report.unattributedExceptions.map((e) => e.message ?? e.stackDigest ?? "unknown").join(" \xB7 ")] }) : null, (0, import_jsx_runtime117.jsxs)(Table, { className: "flux-report-card table-fixed overflow-hidden", "data-testid": "spec-table", children: [(0, import_jsx_runtime117.jsx)(TableHeader, { children: (0, import_jsx_runtime117.jsxs)(TableRow, { children: [(0, import_jsx_runtime117.jsx)(TableHead, { className: "w-[88%]", children: "spec" }), (0, import_jsx_runtime117.jsx)(TableHead, { className: "w-[12%] text-right", children: "\u65F6\u957F" })] }) }), (0, import_jsx_runtime117.jsx)(TableBody, { children: visible.map((spec) => (0, import_jsx_runtime117.jsxs)(TableRow, { className: "flux-spec-row relative cursor-pointer flux-row-hover flux-panel-transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring", "data-testid": "spec-row", "data-spec": spec.spec, "data-selected": spec.spec === selected ? "true" : void 0, role: "button", tabIndex: 0, "aria-expanded": spec.spec === selected, onClick: () => toggleSpec(spec.spec), onKeyDown: (event) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       toggleSpec(spec.spec);
     }
-  }, children: [(0, import_jsx_runtime116.jsxs)(TableCell, { className: "relative pl-4", children: [(0, import_jsx_runtime116.jsx)("span", { "aria-hidden": true, className: "flux-status-edge", "data-status": spec.status, "data-testid": "spec-status-edge" }), (0, import_jsx_runtime116.jsx)("div", { className: "flux-spec-row-title font-mono", children: spec.spec }), (0, import_jsx_runtime116.jsxs)("div", { className: "flux-spec-row-meta", "data-testid": "spec-row-meta", children: [(0, import_jsx_runtime116.jsx)(Badge, { variant: STATUS_BADGE_VARIANT[spec.status], className: "flux-status-badge mr-2", "data-status": spec.status, "data-testid": "spec-status-badge", children: statusLabel(spec.status) }), (0, import_jsx_runtime116.jsxs)("span", { className: "mr-2", children: [spec.tests.length, " ", spec.tests.length === 1 ? "case" : "cases"] }), spec.assertions ? (0, import_jsx_runtime116.jsxs)("span", { className: spec.assertions.failed > 0 ? "mr-2 text-fail" : "mr-2", children: [spec.assertions.passed, "/", spec.assertions.passed + spec.assertions.failed, " assertions"] }) : null, spec.tags.map((tag) => (0, import_jsx_runtime116.jsx)(Badge, { variant: "outline", className: "mr-1 h-4 px-1 text-[10px]", "data-testid": "spec-tag-badge", children: tag }, tag))] })] }), (0, import_jsx_runtime116.jsxs)(TableCell, { className: "whitespace-nowrap text-right font-mono text-xs tabular-nums", children: [spec.durationMs, "ms", (0, import_jsx_runtime116.jsx)("div", { className: "mt-1 h-1 w-full overflow-hidden rounded bg-muted", "data-testid": "duration-bar-track", children: (0, import_jsx_runtime116.jsx)("div", { className: "h-full rounded bg-muted-foreground/50", "data-testid": "duration-bar", style: { width: `${Math.max(4, Math.round(spec.durationMs / maxDuration * 100))}%` } }) })] })] }, spec.spec)) })] }), visible.length === 0 ? (0, import_jsx_runtime116.jsx)(EmptyState, { note: "\u65E0\u5339\u914D spec\uFF08\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\u4E0B\u6CA1\u6709\u7528\u4F8B\uFF09", reason: "\u8BD5\u8BD5\u6E05\u7A7A\u641C\u7D22\u6846\u3001\u5207\u6362\u72B6\u6001\u7B5B\u9009\u6216\u6E05\u9664 tag \u8FC7\u6EE4\u3002", testid: "empty-list", action: { label: "\u6E05\u9664\u641C\u7D22\u5E76\u91CD\u7F6E\u7B5B\u9009", onClick: () => setFilters({ ...DEFAULT_FILTER_STATE }) } }) : null, selectedVisible ? (0, import_jsx_runtime116.jsx)(SpecDetail, { spec: selectedSpec }) : null] });
+  }, children: [(0, import_jsx_runtime117.jsxs)(TableCell, { className: "relative pl-4", children: [(0, import_jsx_runtime117.jsx)("span", { "aria-hidden": true, className: "flux-status-edge", "data-status": spec.status, "data-testid": "spec-status-edge" }), (0, import_jsx_runtime117.jsx)("div", { className: "flux-spec-row-title font-mono", children: spec.spec }), (0, import_jsx_runtime117.jsxs)("div", { className: "flux-spec-row-meta", "data-testid": "spec-row-meta", children: [(0, import_jsx_runtime117.jsx)(Badge, { variant: STATUS_BADGE_VARIANT[spec.status], className: "flux-status-badge mr-2", "data-status": spec.status, "data-testid": "spec-status-badge", children: statusLabel(spec.status) }), (0, import_jsx_runtime117.jsxs)("span", { className: "mr-2", children: [spec.tests.length, " ", spec.tests.length === 1 ? "case" : "cases"] }), spec.assertions ? (0, import_jsx_runtime117.jsxs)("span", { className: spec.assertions.failed > 0 ? "mr-2 text-fail" : "mr-2", children: [spec.assertions.passed, "/", spec.assertions.passed + spec.assertions.failed, " assertions"] }) : null, spec.tags.map((tag) => (0, import_jsx_runtime117.jsx)(Badge, { variant: "outline", className: "mr-1 h-4 px-1 text-[10px]", "data-testid": "spec-tag-badge", children: tag }, tag))] })] }), (0, import_jsx_runtime117.jsxs)(TableCell, { className: "whitespace-nowrap text-right font-mono text-xs tabular-nums", children: [spec.durationMs, "ms", (0, import_jsx_runtime117.jsx)("div", { className: "mt-1 h-1 w-full overflow-hidden rounded bg-muted", "data-testid": "duration-bar-track", children: (0, import_jsx_runtime117.jsx)("div", { className: "h-full rounded bg-muted-foreground/50", "data-testid": "duration-bar", style: { width: `${Math.max(4, Math.round(spec.durationMs / maxDuration * 100))}%` } }) })] })] }, spec.spec)) })] }), visible.length === 0 ? (0, import_jsx_runtime117.jsx)(EmptyState, { note: "\u65E0\u5339\u914D spec\uFF08\u5F53\u524D\u7B5B\u9009\u6761\u4EF6\u4E0B\u6CA1\u6709\u7528\u4F8B\uFF09", reason: "\u8BD5\u8BD5\u6E05\u7A7A\u641C\u7D22\u6846\u3001\u5207\u6362\u72B6\u6001\u7B5B\u9009\u6216\u6E05\u9664 tag \u8FC7\u6EE4\u3002", testid: "empty-list", action: { label: "\u6E05\u9664\u641C\u7D22\u5E76\u91CD\u7F6E\u7B5B\u9009", onClick: () => setFilters({ ...DEFAULT_FILTER_STATE }) } }) : null, selectedVisible ? (0, import_jsx_runtime117.jsx)(SpecDetail, { spec: selectedSpec }) : null] });
   const passRate = report.total > 0 ? Math.round(report.passed / report.total * 100) : 0;
-  return (0, import_jsx_runtime116.jsxs)("div", { className: "flux-report-surface mx-auto max-w-[1080px] p-4 space-y-6", "data-testid": "report-viewer", children: [(0, import_jsx_runtime116.jsxs)("section", { className: "flux-report-card p-5 space-y-4", "data-testid": "summary-card", children: [(0, import_jsx_runtime116.jsxs)("header", { className: "flex flex-wrap items-center gap-2", "data-testid": "summary-header", children: [(0, import_jsx_runtime116.jsx)("h1", { className: "flux-type-page-title m-0", "data-testid": "page-title", children: "Flux Test Report" }), report.runId ? (0, import_jsx_runtime116.jsx)("span", { className: "font-mono text-xs text-muted-foreground", children: report.runId }) : null, (0, import_jsx_runtime116.jsx)("span", { className: "flex-1" }), (0, import_jsx_runtime116.jsxs)(Button3, { variant: "outline", size: "sm", "data-testid": "theme-toggle", "aria-pressed": mode === "dark", onClick: () => applyMode(mode === "dark" ? "light" : "dark"), children: [mode === "dark" ? (0, import_jsx_runtime116.jsx)(MoonIcon, { className: "flux-icon" }) : (0, import_jsx_runtime116.jsx)(SunIcon, { className: "flux-icon" }), "\u4E3B\u9898\uFF1A", mode === "dark" ? "\u6697" : "\u4EAE"] })] }), (0, import_jsx_runtime116.jsxs)("div", { className: "grid grid-cols-2 gap-3 sm:grid-cols-4", "data-testid": "stat-grid", children: [(0, import_jsx_runtime116.jsxs)("div", { className: "flux-stat-card", "data-tone": report.exitCode === 0 ? "neutral" : "fail", "data-testid": "stat-card-exit", children: [(0, import_jsx_runtime116.jsx)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: "exit code" }), (0, import_jsx_runtime116.jsx)("p", { className: cn("m-0 flux-stat-value", report.exitCode === 0 ? "" : "text-fail"), "data-testid": "exit-code", children: report.exitCode }), (0, import_jsx_runtime116.jsx)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: report.exitCode === 0 ? "\u5168\u90E8\u901A\u8FC7" : "\u5B58\u5728\u5931\u8D25" })] }), (0, import_jsx_runtime116.jsxs)("div", { className: "flux-stat-card", "data-tone": "pass", "data-testid": "stat-card-passed", children: [(0, import_jsx_runtime116.jsx)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: "passed" }), (0, import_jsx_runtime116.jsx)("p", { className: "m-0 flux-stat-value", children: report.passed }), (0, import_jsx_runtime116.jsxs)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: ["\u901A\u8FC7\u7387 ", passRate, "%"] })] }), (0, import_jsx_runtime116.jsxs)("div", { className: "flux-stat-card", "data-tone": report.failed > 0 ? "fail" : "neutral", "data-testid": "stat-card-failed", children: [(0, import_jsx_runtime116.jsx)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: "failed" }), (0, import_jsx_runtime116.jsx)("p", { className: cn("m-0 flux-stat-value", report.failed > 0 ? "text-fail" : ""), "data-testid": "failed-value", children: report.failed }), (0, import_jsx_runtime116.jsxs)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: [report.total, " total"] })] }), (0, import_jsx_runtime116.jsxs)("div", { className: "flux-stat-card", "data-tone": "neutral", "data-testid": "stat-card-duration", children: [(0, import_jsx_runtime116.jsx)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: "duration" }), (0, import_jsx_runtime116.jsx)("p", { className: "m-0 flux-stat-value-muted font-mono tabular-nums", children: formatDuration(report.durationMs) })] })] })] }), hasHistoryTab ? (0, import_jsx_runtime116.jsxs)(Tabs, { defaultValue: "specs", "data-testid": "report-tabs", children: [(0, import_jsx_runtime116.jsxs)(TabsList3, { children: [(0, import_jsx_runtime116.jsxs)(TabsTrigger, { value: "specs", className: "flux-tab-trigger", "data-testid": "tab-specs", children: ["\u7528\u4F8B (", report.specs.length, ")"] }), (0, import_jsx_runtime116.jsxs)(TabsTrigger, { value: "history", className: "flux-tab-trigger", "data-testid": "tab-history", children: ["\u5386\u53F2 (", report.history.trend.runsAnalyzed, ")"] })] }), (0, import_jsx_runtime116.jsx)(TabsContent, { value: "specs", className: "space-y-4", children: (0, import_jsx_runtime116.jsxs)("section", { className: "flux-report-card p-5 space-y-3", "data-testid": "list-card", children: [(0, import_jsx_runtime116.jsx)("h2", { className: "flux-type-section m-0", "data-testid": "list-section-title", children: "\u7528\u4F8B\u5217\u8868" }), specsView] }) }), (0, import_jsx_runtime116.jsx)(TabsContent, { value: "history", children: (0, import_jsx_runtime116.jsx)(HistoryPanel, { history: report.history }) })] }) : (0, import_jsx_runtime116.jsxs)("section", { className: "flux-report-card p-5 space-y-3", "data-testid": "list-card", children: [(0, import_jsx_runtime116.jsx)("h2", { className: "flux-type-section m-0", "data-testid": "list-section-title", children: "\u7528\u4F8B\u5217\u8868" }), specsView] })] });
+  return (0, import_jsx_runtime117.jsxs)("div", { className: "flux-report-surface mx-auto max-w-[1080px] p-4 space-y-6", "data-testid": "report-viewer", children: [(0, import_jsx_runtime117.jsxs)("section", { className: "flux-report-card p-5 space-y-4", "data-testid": "summary-card", children: [(0, import_jsx_runtime117.jsxs)("header", { className: "flex flex-wrap items-center gap-2", "data-testid": "summary-header", children: [(0, import_jsx_runtime117.jsx)("h1", { className: "flux-type-page-title m-0", "data-testid": "page-title", children: "Flux Test Report" }), report.runId ? (0, import_jsx_runtime117.jsx)("span", { className: "font-mono text-xs text-muted-foreground", children: report.runId }) : null, (0, import_jsx_runtime117.jsx)("span", { className: "flex-1" }), (0, import_jsx_runtime117.jsxs)(Button3, { variant: "outline", size: "sm", "data-testid": "theme-toggle", "aria-pressed": mode === "dark", onClick: () => applyMode(mode === "dark" ? "light" : "dark"), children: [mode === "dark" ? (0, import_jsx_runtime117.jsx)(MoonIcon, { className: "flux-icon" }) : (0, import_jsx_runtime117.jsx)(SunIcon, { className: "flux-icon" }), "\u4E3B\u9898\uFF1A", mode === "dark" ? "\u6697" : "\u4EAE"] })] }), (0, import_jsx_runtime117.jsxs)("div", { className: "grid grid-cols-2 gap-3 sm:grid-cols-4", "data-testid": "stat-grid", children: [(0, import_jsx_runtime117.jsxs)("div", { className: "flux-stat-card", "data-tone": report.exitCode === 0 ? "neutral" : "fail", "data-testid": "stat-card-exit", children: [(0, import_jsx_runtime117.jsx)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: "exit code" }), (0, import_jsx_runtime117.jsx)("p", { className: cn("m-0 flux-stat-value", report.exitCode === 0 ? "" : "text-fail"), "data-testid": "exit-code", children: report.exitCode }), (0, import_jsx_runtime117.jsx)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: report.exitCode === 0 ? "\u5168\u90E8\u901A\u8FC7" : "\u5B58\u5728\u5931\u8D25" })] }), (0, import_jsx_runtime117.jsxs)("div", { className: "flux-stat-card", "data-tone": "pass", "data-testid": "stat-card-passed", children: [(0, import_jsx_runtime117.jsx)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: "passed" }), (0, import_jsx_runtime117.jsx)("p", { className: "m-0 flux-stat-value", children: report.passed }), (0, import_jsx_runtime117.jsxs)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: ["\u901A\u8FC7\u7387 ", passRate, "%"] })] }), (0, import_jsx_runtime117.jsxs)("div", { className: "flux-stat-card", "data-tone": report.failed > 0 ? "fail" : "neutral", "data-testid": "stat-card-failed", children: [(0, import_jsx_runtime117.jsx)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: "failed" }), (0, import_jsx_runtime117.jsx)("p", { className: cn("m-0 flux-stat-value", report.failed > 0 ? "text-fail" : ""), "data-testid": "failed-value", children: report.failed }), (0, import_jsx_runtime117.jsxs)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: [report.total, " total"] })] }), (0, import_jsx_runtime117.jsxs)("div", { className: "flux-stat-card", "data-tone": "neutral", "data-testid": "stat-card-duration", children: [(0, import_jsx_runtime117.jsx)("p", { className: "m-0 flux-type-meta text-muted-foreground", children: "duration" }), (0, import_jsx_runtime117.jsx)("p", { className: "m-0 flux-stat-value-muted font-mono tabular-nums", children: formatDuration(report.durationMs) })] })] })] }), hasHistoryTab ? (0, import_jsx_runtime117.jsxs)(Tabs, { defaultValue: "specs", "data-testid": "report-tabs", children: [(0, import_jsx_runtime117.jsxs)(TabsList3, { children: [(0, import_jsx_runtime117.jsxs)(TabsTrigger, { value: "specs", className: "flux-tab-trigger", "data-testid": "tab-specs", children: ["\u7528\u4F8B (", report.specs.length, ")"] }), (0, import_jsx_runtime117.jsxs)(TabsTrigger, { value: "history", className: "flux-tab-trigger", "data-testid": "tab-history", children: ["\u5386\u53F2 (", report.history.trend.runsAnalyzed, ")"] })] }), (0, import_jsx_runtime117.jsx)(TabsContent, { value: "specs", className: "space-y-4", children: (0, import_jsx_runtime117.jsxs)("section", { className: "flux-report-card p-5 space-y-3", "data-testid": "list-card", children: [(0, import_jsx_runtime117.jsx)("h2", { className: "flux-type-section m-0", "data-testid": "list-section-title", children: "\u7528\u4F8B\u5217\u8868" }), specsView] }) }), (0, import_jsx_runtime117.jsx)(TabsContent, { value: "history", children: (0, import_jsx_runtime117.jsx)(HistoryPanel, { history: report.history }) })] }) : (0, import_jsx_runtime117.jsxs)("section", { className: "flux-report-card p-5 space-y-3", "data-testid": "list-card", children: [(0, import_jsx_runtime117.jsx)("h2", { className: "flux-type-section m-0", "data-testid": "list-section-title", children: "\u7528\u4F8B\u5217\u8868" }), specsView] })] });
 }
-var import_jsx_runtime116, import_react10, VIEWER_MODE_KEY;
+var import_jsx_runtime117, import_react10, VIEWER_MODE_KEY;
 var init_app = __esm({
   "../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-server/dist/reporters/viewer/app.js"() {
     "use strict";
-    import_jsx_runtime116 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime117 = __toESM(require_jsx_runtime(), 1);
     import_react10 = __toESM(require_react(), 1);
     init_src();
     init_src();
@@ -126272,6 +126159,15 @@ async function startDaemonServer(options) {
       });
       return;
     }
+    if (req.method === "GET" && url.pathname === "/cache/stats") {
+      sendJson(res, 200, { cache: bundleCache.stats() });
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/cache/clear") {
+      bundleCache.clear();
+      sendJson(res, 200, { ok: true, cache: bundleCache.stats() });
+      return;
+    }
     if (req.method === "POST" && url.pathname === "/shutdown") {
       if (inFlight > 0) {
         sendJson(res, 409, { error: "daemon busy", inFlight });
@@ -126581,7 +126477,7 @@ function resolveDriverEntryPath(explicit) {
   return path21.resolve(path21.dirname(fileURLToPath7(import.meta.url)), "../../flux-test-driver/src/index.ts");
 }
 function deriveRunMode(args) {
-  if (args.spec)
+  if (args.specs && args.specs.length > 0)
     return "spec";
   if (args.dir)
     return "dir";
@@ -126601,6 +126497,7 @@ function parseNonNegativeOption(raw, integerOnly) {
 }
 function parseArgs(argv) {
   const args = {
+    specs: [],
     baseUrl: "http://127.0.0.1:4175",
     timeoutMs: 3e4,
     expectedFailures: [],
@@ -126608,9 +126505,15 @@ function parseArgs(argv) {
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--spec")
-      args.spec = argv[++i];
-    else if (arg === "--dir")
+    if (arg === "--spec") {
+      const value = argv[++i];
+      if (!value || value.startsWith("--")) {
+        console.error("flux-test: --spec requires a spec path argument");
+        args.malformed = true;
+      } else {
+        (args.specs ??= []).push(value);
+      }
+    } else if (arg === "--dir")
       args.dir = argv[++i];
     else if (arg === "--base-url")
       args.baseUrl = argv[++i];
@@ -126923,7 +126826,7 @@ async function runCli(argv) {
       process.on("SIGTERM", shutdown);
     });
   }
-  const specs = collectSpecFiles(args);
+  const specs = collectSpecFiles({ spec: args.specs, dir: args.dir });
   if (specs.length === 0) {
     if (share)
       return finishShare(2, 0, 0);

@@ -1276,7 +1276,12 @@ public final class TestCommand {
         if (stoppedEarly) {
             forkWarnings.add("fail-fast stopped early: differential rerun skipped (partial)");
         }
-        if (!perClassIsolation && !stoppedEarly && fork.exitCode() == 1 && classes != null && !classes.isEmpty()) {
+        if (!perClassIsolation && !stoppedEarly && fork.exitCode() == 1
+                && hasTimedOut(fork.summary())) {
+            forkWarnings.add("module differential rerun skipped: timed-out class(es) present"
+                    + " (not rerunnable; worker results retained)");
+        }
+        if (shouldAttemptModuleRerun(fork, classes, perClassIsolation, stoppedEarly)) {
             long rerunCap = Long.getLong("nop.ib.moduleRerunTimeoutSeconds", 1800);
             if ("failed-only".equals(cfg.moduleRerunMode)
                     && failedClassesOf(fork.summary()) != null) {
@@ -1644,6 +1649,38 @@ public final class TestCommand {
     }
 
     /** failed classes from a worker summary ("failed" entries carry class=), or null when absent. */
+    /**
+     * A module-level differential rerun is only meaningful when it can finish:
+     * a class killed by the per-class watchdog would burn the whole rerun cap
+     * again (1800s default) and fail the same way. Timed-out classes are not
+     * rerunnable; the worker results stay authoritative (fail-safe).
+     */
+    static boolean shouldAttemptModuleRerun(JUnitForkExecutor.ForkResult fork, List<String> classes,
+                                            boolean perClassIsolation, boolean stoppedEarly) {
+        if (perClassIsolation || stoppedEarly || classes == null || classes.isEmpty())
+            return false;
+        if (fork.exitCode() != 1)
+            return false;
+        return !hasTimedOut(fork.summary());
+    }
+
+    /** True when the run carries a watchdog timeout (summary flag or failed detail). */
+    static boolean hasTimedOut(Map<String, Object> summary) {
+        if (Boolean.TRUE.equals(summary.get("timedOut")))
+            return true;
+        Object failed = summary.get("failed");
+        if (failed instanceof Iterable<?> iter) {
+            for (Object o : iter) {
+                if (o instanceof Map<?, ?> m) {
+                    Object v = m.get("timedOut");
+                    if (Boolean.TRUE.equals(v) || "true".equals(String.valueOf(v)))
+                        return true;
+                }
+            }
+        }
+        return false;
+    }
+
     static List<String> failedClassesOf(Map<String, Object> summary) {
         Object failedList = summary.get("failed");
         if (!(failedList instanceof Iterable<?> iter))

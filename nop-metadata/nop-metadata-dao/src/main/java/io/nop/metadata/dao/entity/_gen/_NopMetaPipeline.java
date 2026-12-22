@@ -858,7 +858,7 @@ public class _NopMetaPipeline extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaLineageEdge.PROP_NAME_pipeline, null,io.nop.metadata.dao.entity.NopMetaLineageEdge.class);
 
     /**
-     * 血缘边集。 refPropName: pipeline, keyProp: {rel.keyProp}
+     * 血缘边集。 refPropName: pipeline, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaLineageEdge> getLineageEdges(){
        return _lineageEdges;

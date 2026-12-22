@@ -783,7 +783,7 @@ public class _NopAuthSite extends DynamicOrmEntity{
         io.nop.auth.dao.entity.NopAuthResource.PROP_NAME_site, null,io.nop.auth.dao.entity.NopAuthResource.class);
 
     /**
-     * 资源列表。 refPropName: site, keyProp: {rel.keyProp}
+     * 资源列表。 refPropName: site, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthResource> getResources(){
        return _resources;

@@ -913,7 +913,7 @@ public class _NopMetaQualityCheckpoint extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaQualityResult.PROP_NAME_checkpoint, null,io.nop.metadata.dao.entity.NopMetaQualityResult.class);
 
     /**
-     * 质量结果集。 refPropName: checkpoint, keyProp: {rel.keyProp}
+     * 质量结果集。 refPropName: checkpoint, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaQualityResult> getQualityResults(){
        return _qualityResults;

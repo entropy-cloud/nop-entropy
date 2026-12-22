@@ -1746,7 +1746,7 @@ public class _NopDynEntity extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynEntity.PROP_NAME_nopParent, null,io.nop.dyn.dao.entity.NopDynEntity.class);
 
     /**
-     * 子对象。 refPropName: nopParent, keyProp: {rel.keyProp}
+     * 子对象。 refPropName: nopParent, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynEntity> getNopChildren(){
        return _nopChildren;
@@ -1756,7 +1756,7 @@ public class _NopDynEntity extends DynamicOrmEntity{
         null, "fieldName",io.nop.orm.support.DynamicOrmKeyValueTable.class,"io.nop.dyn.dao.entity.NopDynEntityExt");
 
     /**
-     * 。 refPropName: , keyProp: {rel.keyProp}
+     * 。 refPropName: , keyProp: fieldName
      */
     public final IOrmEntitySet<io.nop.orm.support.DynamicOrmKeyValueTable> getExtFields(){
        return _extFields;

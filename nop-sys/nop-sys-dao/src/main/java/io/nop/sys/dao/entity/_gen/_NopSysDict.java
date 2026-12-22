@@ -633,7 +633,7 @@ public class _NopSysDict extends DynamicOrmEntity{
         io.nop.sys.dao.entity.NopSysDictOption.PROP_NAME_dict, null,io.nop.sys.dao.entity.NopSysDictOption.class);
 
     /**
-     * 。 refPropName: dict, keyProp: {rel.keyProp}
+     * 。 refPropName: dict, keyProp: 
      */
     public final IOrmEntitySet<io.nop.sys.dao.entity.NopSysDictOption> getDictOptions(){
        return _dictOptions;

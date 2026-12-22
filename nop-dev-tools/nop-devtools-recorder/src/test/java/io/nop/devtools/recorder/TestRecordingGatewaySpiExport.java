@@ -1,6 +1,7 @@
 package io.nop.devtools.recorder;
 
 import io.nop.api.core.exceptions.NopException;
+import io.nop.commons.util.FileHelper;
 import io.nop.devtools.recorder.export.RecordingBundleAssembler;
 import io.nop.devtools.recorder.export.RecordingBundleData;
 import io.nop.devtools.recorder.export.RecordingBundleExporter;
@@ -101,6 +102,30 @@ public class TestRecordingGatewaySpiExport {
                 Map.of("format", "bundle-zip-base64", "bundleDir", tempDir.getAbsolutePath()));
         assertEquals("bundle-zip-base64", result.get("format"));
         assertTrue(result.get("bundleBase64") != null);
+    }
+
+    @Test
+    public void testExportFailureCleansPartialBundleDir() {
+        // P2 triage F-09：导出器中途失败（如敏感列门禁）时清理残留 bundle 目录，
+        // 磁盘状态与会话仍 SEALED 可重试保持一致
+        RecordingSessionManager manager = new RecordingSessionManager();
+        io.nop.devtools.recorder.export.IRecordingBundleExporter failing =
+                (data, dir, format) -> {
+                    new File(dir, "partial.txt").getParentFile().mkdirs();
+                    FileHelper.writeText(new File(dir, "partial.txt"), "partial", null);
+                    throw new IllegalStateException("boom");
+                };
+        RecordingGatewaySpi spi = new RecordingGatewaySpi(manager, failing, null);
+        spi.setExportRootDir(tempDir);
+        LiveRecordingSession session = sealedSession(manager, "gw-fail");
+
+        File bundleDir = new File(tempDir, "gw-bundle-fail");
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("bundleDir", bundleDir.getAbsolutePath());
+        assertThrows(IllegalStateException.class, () -> spi.export(session.recordingSessionId(), options));
+
+        assertFalse(bundleDir.exists(), "partial bundle dir must be cleaned on export failure");
+        assertEquals(RecordingState.SEALED, session.state());
     }
 
     @Test

@@ -151,8 +151,17 @@ public class RecordingBundleExporter implements IRecordingBundleExporter {
     private Map<String, Object> exportZipBase64(RecordingBundleData data, File bundleDir) {
         // 先走既有 dir 形态全流程（checksums/manifest 一致），再整体打包
         Map<String, Object> dirResult = export(data, bundleDir, FORMAT_DIR_REF);
-        byte[] zip = zipDirectory(bundleDir);
         int budget = frameBudgetBytes();
+        // F-09（P2 triage）：先流式统计 zip 体积（不保留字节）做预算预检，
+        // 超预算直接失败——避免为超限 bundle 在内存中构建完整 byte[] 的峰值
+        long zipSize = zipDirectory(bundleDir, java.io.OutputStream.nullOutputStream());
+        if (zipSize > budget)
+            throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_FRAME_BUDGET_EXCEEDED)
+                    .param("sizeBytes", zipSize).param("budgetBytes", budget);
+
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream((int) Math.min(zipSize, Integer.MAX_VALUE));
+        zipDirectory(bundleDir, bos);
+        byte[] zip = bos.toByteArray();
         if (zip.length > budget)
             throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_FRAME_BUDGET_EXCEEDED)
                     .param("sizeBytes", zip.length).param("budgetBytes", budget);
@@ -186,10 +195,23 @@ public class RecordingBundleExporter implements IRecordingBundleExporter {
         }
     }
 
-    /** 目录 → zip bytes（相对路径条目，目录条目以 / 结尾）。 */
-    private static byte[] zipDirectory(File dir) {
-        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(bos)) {
+    /** 目录 → zip 写入指定输出流，返回写入字节数（相对路径条目，目录条目以 / 结尾）。 */
+    private static long zipDirectory(File dir, java.io.OutputStream out) {
+        long[] count = {0};
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(
+                new java.io.FilterOutputStream(out) {
+                    @Override
+                    public void write(int b) throws java.io.IOException {
+                        out.write(b);
+                        count[0]++;
+                    }
+
+                    @Override
+                    public void write(byte[] b, int off, int len) throws java.io.IOException {
+                        out.write(b, off, len);
+                        count[0] += len;
+                    }
+                })) {
             java.util.Deque<File> stack = new java.util.ArrayDeque<>();
             stack.push(dir);
             java.util.Map<File, String> relByFile = new java.util.HashMap<>();
@@ -217,7 +239,7 @@ public class RecordingBundleExporter implements IRecordingBundleExporter {
         } catch (java.io.IOException e) {
             throw io.nop.api.core.exceptions.NopException.adapt(e);
         }
-        return bos.toByteArray();
+        return count[0];
     }
 
     private void writeSteps(List<RecordedStep> steps, File bundleDir) {

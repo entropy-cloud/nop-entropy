@@ -79,6 +79,7 @@ public class TouchLedgerBlobWriter {
     public String merge(String... ledgerIds) {
         TouchLedger merged = new TouchLedger(Integer.MAX_VALUE);
         for (String id : ledgerIds) {
+            requireValidLedgerId(id);
             byte[] bytes = requireStore().getContent(VFS_TOUCH_LEDGER_DIR, id + ".json");
             if (bytes == null)
                 throw new NopException(NopRecorderErrors.ERR_DEVTOOLS_RECORDER_TOUCH_LEDGER_WRITE_FAIL)
@@ -92,10 +93,9 @@ public class TouchLedgerBlobWriter {
                     String touchKey = String.valueOf(e.get("touchKey"));
                     long count = e.get("count") instanceof Number ? ((Number) e.get("count")).longValue() : 1L;
                     List<String> sessions = (List<String>) e.get("sourceSessions");
-                    for (long i = 0; i < count; i++) {
-                        String sid = sessions == null || sessions.isEmpty() ? null : sessions.get(0);
-                        merged.record(kind, touchKey, sid);
-                    }
+                    // 批量并入（P2 triage F-08）：O(sessions) 而非 O(count)，且保留完整
+                    // 来源会话并集（不再丢弃 sessions[0] 之外的来源）
+                    merged.recordBatch(kind, touchKey, sessions, count);
                 }
             }
         }
@@ -135,6 +135,14 @@ public class TouchLedgerBlobWriter {
         }
         blob.put("entries", entries);
         return blob;
+    }
+
+    /** ledgerId 白名单校验（P2 triage F-10）：内容寻址 id 恒为 64 位小写 hex，拒绝路径穿越。 */
+    static String requireValidLedgerId(String ledgerId) {
+        if (ledgerId == null || !ledgerId.matches("^[a-f0-9]{64}$"))
+            throw new NopException(NopRecorderErrors.ERR_DEVTOOLS_RECORDER_TOUCH_LEDGER_INVALID_ID)
+                    .param("ledgerId", ledgerId);
+        return ledgerId;
     }
 
     private static String sha256Hex(byte[] bytes) {

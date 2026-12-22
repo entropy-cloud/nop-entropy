@@ -855,7 +855,7 @@ public class _NopAiChatRequest extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiChatResponse.PROP_NAME_request, null,io.nop.ai.dao.entity.NopAiChatResponse.class);
 
     /**
-     * 响应列表。 refPropName: request, keyProp: {rel.keyProp}
+     * 响应列表。 refPropName: request, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiChatResponse> getResponses(){
        return _responses;

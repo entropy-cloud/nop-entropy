@@ -2847,7 +2847,7 @@ public class _NopWfStepInstance extends DynamicOrmEntity{
         io.nop.wf.dao.entity.NopWfStepInstanceLink.PROP_NAME_wfStep, null,io.nop.wf.dao.entity.NopWfStepInstanceLink.class);
 
     /**
-     * 。 refPropName: wfStep, keyProp: {rel.keyProp}
+     * 。 refPropName: wfStep, keyProp: 
      */
     public final IOrmEntitySet<io.nop.wf.dao.entity.NopWfStepInstanceLink> getNextLinks(){
        return _nextLinks;
@@ -2857,7 +2857,7 @@ public class _NopWfStepInstance extends DynamicOrmEntity{
         io.nop.wf.dao.entity.NopWfStepInstanceLink.PROP_NAME_nextWfStep, null,io.nop.wf.dao.entity.NopWfStepInstanceLink.class);
 
     /**
-     * 。 refPropName: nextWfStep, keyProp: {rel.keyProp}
+     * 。 refPropName: nextWfStep, keyProp: 
      */
     public final IOrmEntitySet<io.nop.wf.dao.entity.NopWfStepInstanceLink> getPrevLinks(){
        return _prevLinks;
@@ -2867,7 +2867,7 @@ public class _NopWfStepInstance extends DynamicOrmEntity{
         io.nop.wf.dao.entity.NopWfAction.PROP_NAME_wfStepInstance, null,io.nop.wf.dao.entity.NopWfAction.class);
 
     /**
-     * 。 refPropName: wfStepInstance, keyProp: {rel.keyProp}
+     * 。 refPropName: wfStepInstance, keyProp: 
      */
     public final IOrmEntitySet<io.nop.wf.dao.entity.NopWfAction> getStepActions(){
        return _stepActions;

@@ -1,5 +1,7 @@
 # nop-db-migration 完善路线图（DB Migration Hardening & Productization）
 
+> **后继路线**：目标架构 v2 的当前路线见 [nop-db-migration-v2-roadmap.md](nop-db-migration-v2-roadmap.md)。本文件保留为 v1 完善路线的过程记录，不再作为当前排期来源。
+
 > **来源调研**：`ai-dev/analysis/2026-10/2026-10-12-flyway-liquibase-vs-nop-db-migration-source-analysis.md`（flyway 13.10.0 / liquibase ≈5.0.x 源码级三方对比 + 12 维度缺口矩阵）
 > **来源审计**：`ai-dev/audits/check/db-migration.md`（2026-08-19）+ **`ai-dev/audits/check2/db-migration.md`（2026-08-23，16 条）**
 > **Last updated**：2026-10-18（v6 增补 WI14 fake 迁移标记：`migrate --fake` / `rollback --fake`；adoption 增强，不入 M1/M2 分母）

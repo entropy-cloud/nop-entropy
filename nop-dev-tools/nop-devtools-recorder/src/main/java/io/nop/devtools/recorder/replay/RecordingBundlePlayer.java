@@ -28,6 +28,7 @@ import java.util.TreeMap;
 
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_BUNDLE_CHECKSUM_MISMATCH;
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_MATCH_FAIL;
+import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_REPLAY_VAR_UNRESOLVED;
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_PROTOCOL_UNSUPPORTED;
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_REPLAY_ENV_MISSING;
 
@@ -79,21 +80,28 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         Map<String, Object> manifest = readManifest(bundleDir);
         verifyChecksums(manifest, bundleDir);
 
-        bindClock(manifest);
-        ReplayResult result = new ReplayResult();
+        boolean clockBound = bindClock(manifest);
+        // F-11（P2 triage）：回放用 try/finally 复位进程级 TestClock 锚点，
+        // 避免污染同 JVM 内后续 AutoTest 的时钟线
+        try {
+            ReplayResult result = new ReplayResult();
 
-        loadFixture(bundleDir, manifest, result);
+            loadFixture(bundleDir, manifest, result);
 
-        LineageResult lineage = readLineage(bundleDir);
-        IEvalScope replayScope = new EvalScopeImpl(new LinkedHashMap<>());
+            LineageResult lineage = readLineage(bundleDir);
+            IEvalScope replayScope = new EvalScopeImpl(new LinkedHashMap<>());
 
-        List<File> stepFiles = listStepFiles(bundleDir);
-        for (File stepFile : stepFiles) {
-            replayStep(stepFile, lineage, replayScope, result);
+            List<File> stepFiles = listStepFiles(bundleDir);
+            for (File stepFile : stepFiles) {
+                replayStep(stepFile, lineage, replayScope, result);
+            }
+
+            verifyExpectedTables(bundleDir, manifest, lineage, replayScope, result);
+            return result;
+        } finally {
+            if (clockBound)
+                TestClock.clearAnchor();
         }
-
-        verifyExpectedTables(bundleDir, manifest, lineage, replayScope, result);
-        return result;
     }
 
     /**
@@ -135,13 +143,17 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         }
     }
 
-    private void bindClock(Map<String, Object> manifest) {
+    /** @return 是否安装了 clock 锚点（调用方在 finally 中复位）。 */
+    private boolean bindClock(Map<String, Object> manifest) {
         Object clockAnchor = manifest.get("clockAnchor");
         if (!(clockAnchor instanceof Map<?, ?> anchor))
-            return;
+            return false;
         Object origin = ((Map<?, ?>) anchor).get("originEpochMs");
-        if (origin instanceof Number number && number.longValue() > 0)
+        if (origin instanceof Number number && number.longValue() > 0) {
             TestClock.installAnchor(number.longValue());
+            return true;
+        }
+        return false;
     }
 
     private void loadFixture(File bundleDir, Map<String, Object> manifest, ReplayResult result) {
@@ -295,10 +307,13 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
                 if (value instanceof String str && str.startsWith("@var:")) {
                     String varName = str.substring(5);
                     Object resolved = replayScope.getValue(varName);
-                    if (resolved != null)
-                        ((Map<Object, Object>) node).put(entry.getKey(),
-                                new ReplayVarExtractor().restoreType(resolved,
-                                        stdDataTypeOf(lineage, varName)));
+                    if (resolved == null)
+                        // F-11（P2 triage）：未解析变量显式报错，不再静默把字面量发给引擎
+                        throw new NopException(ERR_DEVTOOLS_RECORDER_REPLAY_VAR_UNRESOLVED)
+                                .param("varName", varName);
+                    ((Map<Object, Object>) node).put(entry.getKey(),
+                            new ReplayVarExtractor().restoreType(resolved,
+                                    stdDataTypeOf(lineage, varName)));
                 } else if (value instanceof Map || value instanceof List) {
                     resolveVarMarkers(value, lineage, replayScope);
                 }
@@ -310,9 +325,12 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
                 if (value instanceof String str && str.startsWith("@var:")) {
                     String varName = str.substring(5);
                     Object resolved = replayScope.getValue(varName);
-                    if (resolved != null)
-                        mutable.set(i, new ReplayVarExtractor().restoreType(resolved,
-                                stdDataTypeOf(lineage, varName)));
+                    if (resolved == null)
+                        // F-11（P2 triage）：未解析变量显式报错，不再静默把字面量发给引擎
+                        throw new NopException(ERR_DEVTOOLS_RECORDER_REPLAY_VAR_UNRESOLVED)
+                                .param("varName", varName);
+                    mutable.set(i, new ReplayVarExtractor().restoreType(resolved,
+                            stdDataTypeOf(lineage, varName)));
                 } else if (value instanceof Map || value instanceof List) {
                     resolveVarMarkers(value, lineage, replayScope);
                 }
@@ -363,6 +381,10 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
                     io.nop.core.resource.record.csv.CsvHelper.readCsv(
                             new io.nop.core.resource.impl.FileResource(csvFile));
             List<Map<String, Object>> actualRows = expectedTableReader.readRows(entity);
+            // F-11（P2 triage）：reader 返回 null 显式报环境缺失，而非 NPE
+            if (actualRows == null)
+                throw new NopException(ERR_DEVTOOLS_RECORDER_REPLAY_ENV_MISSING)
+                        .param("component", "expectedTableReader").param("entity", entity);
             for (Map<String, Object> expected : expectedRows) {
                 verifyExpectedRow(entity, expected, actualRows, replayScope);
             }

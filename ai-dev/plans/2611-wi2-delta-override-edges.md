@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-12-18
-> Source: `docs/roadmaps/deep-analysis-roadmap.md` WI2（M1）；Owner design: `nop-code/design/deep-nop-analysis-design.md` §3.2（多 Delta 层建模）§4.1 step3
+> Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI2（M1）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §3.2（多 Delta 层建模）§4.1 step3
 > Related: 依赖 WI1（plan 2610 completed，commit 71259a8836）；`getDeltaOverrides` 查询面属 WI3
 
 ## Purpose

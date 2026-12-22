@@ -685,7 +685,7 @@ public class _NopDynApp extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynPatchFile.PROP_NAME_app, null,io.nop.dyn.dao.entity.NopDynPatchFile.class);
 
     /**
-     * 补丁文件。 refPropName: app, keyProp: {rel.keyProp}
+     * 补丁文件。 refPropName: app, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynPatchFile> getPatchFiles(){
        return _patchFiles;
@@ -695,7 +695,7 @@ public class _NopDynApp extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynAppModule.PROP_NAME_app, null,io.nop.dyn.dao.entity.NopDynAppModule.class);
 
     /**
-     * 。 refPropName: app, keyProp: {rel.keyProp}
+     * 。 refPropName: app, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynAppModule> getModuleMappings(){
        return _moduleMappings;

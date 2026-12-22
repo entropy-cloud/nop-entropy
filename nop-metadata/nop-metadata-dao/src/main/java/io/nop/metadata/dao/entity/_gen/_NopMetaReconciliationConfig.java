@@ -1080,7 +1080,7 @@ public class _NopMetaReconciliationConfig extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaReconciliationResult.PROP_NAME_config, null,io.nop.metadata.dao.entity.NopMetaReconciliationResult.class);
 
     /**
-     * 对账结果集。 refPropName: config, keyProp: {rel.keyProp}
+     * 对账结果集。 refPropName: config, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaReconciliationResult> getResults(){
        return _results;

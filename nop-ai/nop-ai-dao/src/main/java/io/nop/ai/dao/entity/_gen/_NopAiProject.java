@@ -723,7 +723,7 @@ public class _NopAiProject extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiProjectRule.PROP_NAME_project, null,io.nop.ai.dao.entity.NopAiProjectRule.class);
 
     /**
-     * 项目规则。 refPropName: project, keyProp: {rel.keyProp}
+     * 项目规则。 refPropName: project, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiProjectRule> getProjectRules(){
        return _projectRules;
@@ -733,7 +733,7 @@ public class _NopAiProject extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiProjectConfig.PROP_NAME_project, null,io.nop.ai.dao.entity.NopAiProjectConfig.class);
 
     /**
-     * 配置项。 refPropName: project, keyProp: {rel.keyProp}
+     * 配置项。 refPropName: project, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiProjectConfig> getConfigs(){
        return _configs;
@@ -743,7 +743,7 @@ public class _NopAiProject extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiRequirement.PROP_NAME_project, null,io.nop.ai.dao.entity.NopAiRequirement.class);
 
     /**
-     * 需求列表。 refPropName: project, keyProp: {rel.keyProp}
+     * 需求列表。 refPropName: project, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiRequirement> getRequirements(){
        return _requirements;
@@ -753,7 +753,7 @@ public class _NopAiProject extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiGenFile.PROP_NAME_project, null,io.nop.ai.dao.entity.NopAiGenFile.class);
 
     /**
-     * 生成文件。 refPropName: project, keyProp: {rel.keyProp}
+     * 生成文件。 refPropName: project, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiGenFile> getGeneratedFiles(){
        return _generatedFiles;
@@ -763,7 +763,7 @@ public class _NopAiProject extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiSession.PROP_NAME_project, null,io.nop.ai.dao.entity.NopAiSession.class);
 
     /**
-     * 会话列表。 refPropName: project, keyProp: {rel.keyProp}
+     * 会话列表。 refPropName: project, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiSession> getSessions(){
        return _sessions;

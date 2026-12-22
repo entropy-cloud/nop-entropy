@@ -108,6 +108,13 @@ public class MetaMethodExecutor {
         }
         result.setItems(rows);
         result.setRowCount(rows.size());
+        // P2 triage（F-ai-small-platform-07）：命中行数上限属截断（silent-wrong-result 形态），
+        // 显式标记 + WARN，不再静默返回看似完整的前缀。
+        if (rows.size() >= MAX_ROWS) {
+            LOG.warn("MetaMethodExecutor result truncated at MAX_ROWS={}: methodId={}, methodName={}",
+                    MAX_ROWS, method.getMethodId(), method.getMethodName());
+            result.setTruncated(true);
+        }
         return result;
     }
 

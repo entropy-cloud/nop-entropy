@@ -1783,3 +1783,40 @@ Java 21 基线，仓库根目录执行：
 - 测试规范见 `docs-for-ai/02-core-guides/testing.md`；actuator 的 BizModel 测试必须经 `IGraphQLEngine`。
 - DevTools 权限位的 fail-closed 先例见 [DevToolsPermissions.java](nop-dev-tools/nop-devtools-gateway/src/main/java/io/nop/devtools/gateway/auth/DevToolsPermissions.java)；actuator 采用同样的“checker 缺失即拒绝”原则，但授权对象是管理员角色而不是权限位。
 - 差量定制与 VFS 解析规则见 [DeltaResourceStore.java](nop-kernel/nop-core/src/main/java/io/nop/core/resource/store/DeltaResourceStore.java) 与 [ResourceHelper.java](nop-kernel/nop-core/src/main/java/io/nop/core/resource/ResourceHelper.java)。
+
+---
+
+## 十六、长期演化与消费契约
+
+### 16.1 增量演进，不做版本化 API
+
+- 端点 id、字段名、错误码一经发布不得改义；新增能力只做加性字段或新端点。
+- 消费者必须忽略未知字段，不得按固定字段顺序或完整对象相等做判定。
+- 不引入全局 API 版本号。模型层面的不兼容由 `x:schema` 表达，资源层面的覆盖由 Delta 路径表达；actuator 只做投影，不做版本协商。
+- `capabilities` 是唯一的自描述入口：端点是否存在、上限、可用特性都从它读取，消费者不得硬编码端点清单。
+
+### 16.2 可用性是可选的
+
+- 端点可能因 L1/L2/L3 门控、角色或部署形态而不存在。消费者必须按「端点缺失」降级，不得把缺失当成空数据。
+- 权限拒绝与端点不存在必须是可区分的错误码。
+- 输出有界：消费者必须处理分页、游标与截断警告，不得假设一次调用拿到全量。
+
+### 16.3 `_dump` 的定位
+
+- `dumpManifest` 与 `dump` 端点读取 `dump:` 命名空间；`_dump` 是 `nop.debug=true` 时的磁盘快照，不是 actuator 的必需依赖。
+- 没有 `_dump` 时，`models`/`model`/`vfs`/`config`/`beans`/`graphqlSchema` 仍然工作；有 `_dump` 时，dump 端点提供带清单、限长、脱敏的文本访问。
+- actuator 不要求 `nop.debug=true`，也不把 `_dump` 变成常规质量修复目标。
+
+### 16.4 消费方分工
+
+- **nop-code**：代码图与符号身份的提供方；CLI 与服务共享同一导出契约。
+- **KMS**：只读消费者；负责采集后的密钥扫描规则集、脱敏判定、证据回链与跨工件知识图。
+- **actuator**：只读运行时投影；负责源侧结构化脱敏、限长与端点级最小暴露。
+- 任何消费方都不得把 actuator 的输出当作授权证明或完整清单；它是运行时视图，不是审计账本。
+
+### 16.5 原始材料 → 确定性预处理 → AI 分析
+
+- 先把端点响应按原样落盘并记录来源、上限、截断与哈希。
+- 再由确定性工具做归一化、去重、交叉引用与结构校验；AI 只消费预处理结果，不直接猜原始字节。
+- 预处理结果必须可重放：同一输入与同一工具版本得到字节级一致输出（时间戳字段除外）。
+- 无法确定的部分显式标记 `unknown`/`unprovable`，不得用默认值填充。

@@ -884,7 +884,7 @@ public class _NopMetaClassification extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaTag.PROP_NAME_classification, null,io.nop.metadata.dao.entity.NopMetaTag.class);
 
     /**
-     * 标签集。 refPropName: classification, keyProp: {rel.keyProp}
+     * 标签集。 refPropName: classification, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaTag> getTags(){
        return _tags;

@@ -10,6 +10,7 @@ import io.nop.devtools.recorder.export.RecordingBundleAssembler;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -144,7 +145,15 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
         String bundleDirPath = options == null || options.get("bundleDir") == null
                 ? null : String.valueOf(options.get("bundleDir"));
         File bundleDir = resolveBundleDir(bundleDirPath, recordingSessionId);
-        Map<String, Object> result = exporter.export(bundleData, bundleDir, format);
+        Map<String, Object> result;
+        try {
+            result = exporter.export(bundleData, bundleDir, format);
+        } catch (RuntimeException e) {
+            // F-09（P2 triage）：导出失败（如 UNMASKED_SENSITIVE_COLUMN）时清理残留的
+            // 部分 bundle 目录，避免磁盘状态与「会话仍 SEALED 可重试」不一致
+            cleanupPartialBundle(bundleDir);
+            throw e;
+        }
         session.transitionTo(RecordingState.EXPORTED);
         // T-4d：EXPORTED 终态从会话表移除（配额已在 stop→SEALED 时回收）
         sessionManager.discard(recordingSessionId);
@@ -263,6 +272,23 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
                     .param("bundleDir", bundleDirPath)
                     .param("exportRootDir", root.getPath());
         return requestedCanon;
+    }
+
+    /** 尽力清理导出失败残留的部分 bundle 目录（清理失败不掩盖原始导出异常）。 */
+    private static void cleanupPartialBundle(File bundleDir) {
+        if (bundleDir == null || !bundleDir.exists())
+            return;
+        try (java.util.stream.Stream<Path> paths = java.nio.file.Files.walk(bundleDir.toPath())) {
+            paths.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    java.nio.file.Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                    // 尽力清理：删除失败不阻断原始导出异常传播
+                }
+            });
+        } catch (IOException ignored) {
+            // 尽力清理
+        }
     }
 
     /** 调试/测试用：列出所有会话状态。 */

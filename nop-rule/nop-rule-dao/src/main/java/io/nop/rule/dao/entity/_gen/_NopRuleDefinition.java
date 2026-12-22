@@ -884,7 +884,7 @@ public class _NopRuleDefinition extends DynamicOrmEntity{
         io.nop.rule.dao.entity.NopRuleNode.PROP_NAME_ruleDefinition, null,io.nop.rule.dao.entity.NopRuleNode.class);
 
     /**
-     * 规则节点。 refPropName: ruleDefinition, keyProp: {rel.keyProp}
+     * 规则节点。 refPropName: ruleDefinition, keyProp: 
      */
     public final IOrmEntitySet<io.nop.rule.dao.entity.NopRuleNode> getRuleNodes(){
        return _ruleNodes;
@@ -894,7 +894,7 @@ public class _NopRuleDefinition extends DynamicOrmEntity{
         io.nop.rule.dao.entity.NopRuleRole.PROP_NAME_ruleDefinition, null,io.nop.rule.dao.entity.NopRuleRole.class);
 
     /**
-     * 规则角色。 refPropName: ruleDefinition, keyProp: {rel.keyProp}
+     * 规则角色。 refPropName: ruleDefinition, keyProp: 
      */
     public final IOrmEntitySet<io.nop.rule.dao.entity.NopRuleRole> getRuleRoles(){
        return _ruleRoles;

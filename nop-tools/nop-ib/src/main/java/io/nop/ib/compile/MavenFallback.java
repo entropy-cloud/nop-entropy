@@ -178,11 +178,12 @@ public final class MavenFallback {
                 // hung Maven can never block the reader and defeat waitFor's
                 // timeout. waitFor is the authority.
                 Thread pump = new Thread(() -> {
-                    try (var reader = new java.io.BufferedReader(
-                            new java.io.InputStreamReader(proc.getInputStream(),
-                                    java.nio.charset.StandardCharsets.UTF_8))) {
+                    try (var reader = new java.io.InputStreamReader(proc.getInputStream(),
+                            java.nio.charset.StandardCharsets.UTF_8)) {
+                        io.nop.ib.util.BoundedLines lines =
+                                io.nop.ib.util.BoundedLines.truncating(reader, 64 * 1024);
                         String line;
-                        while ((line = reader.readLine()) != null) {
+                        while ((line = lines.readLine()) != null) {
                             out.append(line).append('\n');
                         }
                     } catch (IOException ignored) {

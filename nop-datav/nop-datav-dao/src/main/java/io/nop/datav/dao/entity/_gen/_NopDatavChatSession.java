@@ -633,7 +633,7 @@ public class _NopDatavChatSession extends DynamicOrmEntity{
         io.nop.datav.dao.entity.NopDatavChatMessage.PROP_NAME_session, null,io.nop.datav.dao.entity.NopDatavChatMessage.class);
 
     /**
-     * 消息列表。 refPropName: session, keyProp: {rel.keyProp}
+     * 消息列表。 refPropName: session, keyProp: 
      */
     public final IOrmEntitySet<io.nop.datav.dao.entity.NopDatavChatMessage> getMessages(){
        return _messages;

@@ -2092,7 +2092,7 @@ public class _NopWfInstance extends DynamicOrmEntity{
         io.nop.wf.dao.entity.NopWfStatusHistory.PROP_NAME_wfInstance, null,io.nop.wf.dao.entity.NopWfStatusHistory.class);
 
     /**
-     * 。 refPropName: wfInstance, keyProp: {rel.keyProp}
+     * 。 refPropName: wfInstance, keyProp: 
      */
     public final IOrmEntitySet<io.nop.wf.dao.entity.NopWfStatusHistory> getStatusHistories(){
        return _statusHistories;
@@ -2102,7 +2102,7 @@ public class _NopWfInstance extends DynamicOrmEntity{
         io.nop.wf.dao.entity.NopWfStepInstance.PROP_NAME_wfInstance, null,io.nop.wf.dao.entity.NopWfStepInstance.class);
 
     /**
-     * 。 refPropName: wfInstance, keyProp: {rel.keyProp}
+     * 。 refPropName: wfInstance, keyProp: 
      */
     public final IOrmEntitySet<io.nop.wf.dao.entity.NopWfStepInstance> getSteps(){
        return _steps;
@@ -2112,7 +2112,7 @@ public class _NopWfInstance extends DynamicOrmEntity{
         io.nop.wf.dao.entity.NopWfOutput.PROP_NAME_wfInstance, null,io.nop.wf.dao.entity.NopWfOutput.class);
 
     /**
-     * 。 refPropName: wfInstance, keyProp: {rel.keyProp}
+     * 。 refPropName: wfInstance, keyProp: 
      */
     public final IOrmEntitySet<io.nop.wf.dao.entity.NopWfOutput> getOutputs(){
        return _outputs;
@@ -2122,7 +2122,7 @@ public class _NopWfInstance extends DynamicOrmEntity{
         io.nop.wf.dao.entity.NopWfVar.PROP_NAME_wfInstance, io.nop.wf.dao.entity.NopWfVar.PROP_NAME_fieldName,io.nop.wf.dao.entity.NopWfVar.class);
 
     /**
-     * 。 refPropName: wfInstance, keyProp: {rel.keyProp}
+     * 。 refPropName: wfInstance, keyProp: fieldName
      */
     public final IOrmEntitySet<io.nop.wf.dao.entity.NopWfVar> getGlobalVars(){
        return _globalVars;
@@ -2132,7 +2132,7 @@ public class _NopWfInstance extends DynamicOrmEntity{
         io.nop.wf.dao.entity.NopWfWork.PROP_NAME_wfInstance, null,io.nop.wf.dao.entity.NopWfWork.class);
 
     /**
-     * 。 refPropName: wfInstance, keyProp: {rel.keyProp}
+     * 。 refPropName: wfInstance, keyProp: 
      */
     public final IOrmEntitySet<io.nop.wf.dao.entity.NopWfWork> getWorks(){
        return _works;

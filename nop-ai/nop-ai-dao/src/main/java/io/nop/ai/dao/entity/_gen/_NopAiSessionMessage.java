@@ -936,7 +936,7 @@ public class _NopAiSessionMessage extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiSessionMessage.PROP_NAME_parentMessage, null,io.nop.ai.dao.entity.NopAiSessionMessage.class);
 
     /**
-     * 子消息。 refPropName: parentMessage, keyProp: {rel.keyProp}
+     * 子消息。 refPropName: parentMessage, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiSessionMessage> getChildMessages(){
        return _childMessages;

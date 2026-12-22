@@ -543,13 +543,22 @@ public final class ServiceCore {
      * writing whole lines to the job log with a stream marker — the payload
      * contract stays byte-exact, the log gains readable provenance.
      */
-    private static final class LineTee extends java.io.OutputStream {
+    static final class LineTee extends java.io.OutputStream {
+        /**
+         * Per-line retention cap. The mirror is already bounded, but the line
+         * assembly was not: one unterminated multi-hundred-MB line OOM'd the
+         * service (nop-ib.log, ServiceCore$LineTee.flushLine). A job log line is
+         * diagnostic text, never payload, so cutting it is safe.
+         */
+        static final int MAX_LINE_BYTES = 64 * 1024;
+
         private final ByteArrayOutputStream mirror;
         private final JobLog log;
         private final String marker;
         private final int maxMirrorBytes;
         private final ByteArrayOutputStream line = new ByteArrayOutputStream();
         private boolean truncated;
+        private boolean lineTruncated;
         /** IB-FIX-6: the job this tee belongs to, so every write refreshes its liveness. */
         private final BuildJob job;
 
@@ -570,6 +579,11 @@ public final class ServiceCore {
             return truncated;
         }
 
+        /** test seam: the current (unterminated) line can never exceed the cap. */
+        int bufferedLineBytes() {
+            return line.size();
+        }
+
         @Override
         public void write(int b) {
             // IB-FIX-6: any byte from the build is proof of life for the watchdog
@@ -579,9 +593,13 @@ public final class ServiceCore {
                 mirror.write(b);
             else
                 truncated = true;
-            line.write(b);
-            if (b == '\n')
+            if (b == '\n') {
                 flushLine();
+            } else if (line.size() < MAX_LINE_BYTES) {
+                line.write(b);
+            } else {
+                lineTruncated = true;
+            }
         }
 
         @Override
@@ -602,17 +620,29 @@ public final class ServiceCore {
             int start = off;
             for (int i = off; i < off + len; i++)
                 if (src[i] == '\n') {
-                    line.write(src, start, i - start + 1);
+                    appendLineBytes(src, start, i - start);
                     flushLine();
                     start = i + 1;
                 }
             if (start < off + len)
-                line.write(src, start, off + len - start);
+                appendLineBytes(src, start, off + len - start);
+        }
+
+        private void appendLineBytes(byte[] src, int off, int len) {
+            int room = MAX_LINE_BYTES - line.size();
+            if (room > 0)
+                line.write(src, off, Math.min(room, len));
+            if (len > room)
+                lineTruncated = true;
         }
 
         private void flushLine() {
             String text = line.toString(StandardCharsets.UTF_8).trim();
+            boolean cut = lineTruncated;
             line.reset();
+            lineTruncated = false;
+            if (cut)
+                text = text + " ...[line truncated at " + MAX_LINE_BYTES + " bytes]";
             if (!text.isEmpty())
                 log.line(marker, text);
         }

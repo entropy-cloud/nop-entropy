@@ -685,7 +685,7 @@ public class _NopAuthRole extends DynamicOrmEntity{
         io.nop.auth.dao.entity.NopAuthUserRole.PROP_NAME_role, null,io.nop.auth.dao.entity.NopAuthUserRole.class);
 
     /**
-     * 用户映射。 refPropName: role, keyProp: {rel.keyProp}
+     * 用户映射。 refPropName: role, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthUserRole> getUserMappings(){
        return _userMappings;
@@ -695,7 +695,7 @@ public class _NopAuthRole extends DynamicOrmEntity{
         io.nop.auth.dao.entity.NopAuthRoleResource.PROP_NAME_role, null,io.nop.auth.dao.entity.NopAuthRoleResource.class);
 
     /**
-     * 资源映射。 refPropName: role, keyProp: {rel.keyProp}
+     * 资源映射。 refPropName: role, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthRoleResource> getResourceMappings(){
        return _resourceMappings;

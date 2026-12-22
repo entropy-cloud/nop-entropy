@@ -734,7 +734,7 @@ public class _NopReportDefinition extends DynamicOrmEntity{
         io.nop.report.dao.entity.NopReportDefinitionAuth.PROP_NAME_reportDefinition, null,io.nop.report.dao.entity.NopReportDefinitionAuth.class);
 
     /**
-     * 报表访问权限。 refPropName: reportDefinition, keyProp: {rel.keyProp}
+     * 报表访问权限。 refPropName: reportDefinition, keyProp: 
      */
     public final IOrmEntitySet<io.nop.report.dao.entity.NopReportDefinitionAuth> getReportAuths(){
        return _reportAuths;
@@ -744,7 +744,7 @@ public class _NopReportDefinition extends DynamicOrmEntity{
         io.nop.report.dao.entity.NopReportDatasetRef.PROP_NAME_reportDefinition, null,io.nop.report.dao.entity.NopReportDatasetRef.class);
 
     /**
-     * 报表引用数据源。 refPropName: reportDefinition, keyProp: {rel.keyProp}
+     * 报表引用数据源。 refPropName: reportDefinition, keyProp: 
      */
     public final IOrmEntitySet<io.nop.report.dao.entity.NopReportDatasetRef> getDatasetRefs(){
        return _datasetRefs;

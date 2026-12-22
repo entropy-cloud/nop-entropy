@@ -1077,7 +1077,7 @@ public class _NopCodeFlow extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeFlowMembership.PROP_NAME_flow, null,io.nop.code.dao.entity.NopCodeFlowMembership.class);
 
     /**
-     * 成员。 refPropName: flow, keyProp: {rel.keyProp}
+     * 成员。 refPropName: flow, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeFlowMembership> getMemberships(){
        return _memberships;

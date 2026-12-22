@@ -1,5 +1,6 @@
 export interface SpecDiscoveryArgs {
-    spec?: string;
+    /** Single spec path or multiple paths (repeatable --spec). */
+    spec?: string | string[];
     dir?: string;
 }
 export declare function collectSpecFiles(args: SpecDiscoveryArgs): string[];

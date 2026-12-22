@@ -643,8 +643,10 @@ public final class ModelRefresher {
     private Thread drain(BufferedReader reader, java.util.function.Consumer<String> lineSink) {
         Thread t = new Thread(() -> {
             try (BufferedReader r = reader) {
+                io.nop.ib.util.BoundedLines lines =
+                        io.nop.ib.util.BoundedLines.truncating(r, 64 * 1024);
                 String line;
-                while ((line = r.readLine()) != null)
+                while ((line = lines.readLine()) != null)
                     lineSink.accept(line);
             } catch (IOException ignored) {
                 // stream closed by process teardown

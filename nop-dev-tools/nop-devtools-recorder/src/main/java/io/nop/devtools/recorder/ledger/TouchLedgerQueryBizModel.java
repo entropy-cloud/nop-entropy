@@ -107,6 +107,9 @@ public class TouchLedgerQueryBizModel {
     }
 
     private Map<String, Object> readBlob(String ledgerId) {
+        // F-10（P2 triage）：ledgerId 白名单校验——内容寻址 id 恒为 64 位小写 hex，
+        // 显式拒绝 `../../x` 形态的路径穿越（store.getContent 不做规范化校验）
+        TouchLedgerBlobWriter.requireValidLedgerId(ledgerId);
         byte[] bytes = requireStore().getContent(TouchLedgerBlobWriter.VFS_TOUCH_LEDGER_DIR,
                 ledgerId + ".json");
         if (bytes == null)

@@ -887,7 +887,7 @@ public class _NopRuleNode extends DynamicOrmEntity{
         io.nop.rule.dao.entity.NopRuleNode.PROP_NAME_parent, null,io.nop.rule.dao.entity.NopRuleNode.class);
 
     /**
-     * 子节点。 refPropName: parent, keyProp: {rel.keyProp}
+     * 子节点。 refPropName: parent, keyProp: 
      */
     public final IOrmEntitySet<io.nop.rule.dao.entity.NopRuleNode> getChildren(){
        return _children;

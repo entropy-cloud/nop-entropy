@@ -1051,7 +1051,7 @@ public class _NopMetaDict extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaDictItem.PROP_NAME_metaDict, null,io.nop.metadata.dao.entity.NopMetaDictItem.class);
 
     /**
-     * 字典项集。 refPropName: metaDict, keyProp: {rel.keyProp}
+     * 字典项集。 refPropName: metaDict, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaDictItem> getDictItems(){
        return _dictItems;

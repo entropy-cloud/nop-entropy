@@ -985,7 +985,7 @@ public class _NopMetaTag extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaTag.PROP_NAME_parentTag, null,io.nop.metadata.dao.entity.NopMetaTag.class);
 
     /**
-     * 子标签集。 refPropName: parentTag, keyProp: {rel.keyProp}
+     * 子标签集。 refPropName: parentTag, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaTag> getChildren(){
        return _children;
@@ -995,7 +995,7 @@ public class _NopMetaTag extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaTagLabel.PROP_NAME_tag, null,io.nop.metadata.dao.entity.NopMetaTagLabel.class);
 
     /**
-     * 标签标注集。 refPropName: tag, keyProp: {rel.keyProp}
+     * 标签标注集。 refPropName: tag, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaTagLabel> getTagLabels(){
        return _tagLabels;

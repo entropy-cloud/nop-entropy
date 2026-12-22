@@ -5,6 +5,8 @@ import io.nop.ib.compile.ClasspathMaterializer;
 import io.nop.ib.json.JsonIn;
 import io.nop.ib.model.IbModel;
 import io.nop.ib.model.IbModule;
+import io.nop.ib.util.BoundedLines;
+import io.nop.ib.util.BoundedTailBuffer;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -249,11 +251,14 @@ public final class JUnitForkExecutor {
             process = pb.start();
             final Process fork = process; // effectively-final view for the pumps
             io.nop.ib.runtime.ProcessTracker.register(forkRoot, fork);
-            StringBuilder forkErr = new StringBuilder();
+            // bounded stderr tail: a chatty fork must not OOM the service while
+            // its stderr is retained for the failure diagnostics
+            BoundedTailBuffer forkErr = new BoundedTailBuffer(64 * 1024);
             Thread errT = new Thread(() -> {
                 try (var r = fork.errorReader(StandardCharsets.UTF_8)) {
+                    BoundedLines lines = BoundedLines.truncating(r, 64 * 1024);
                     String line;
-                    while ((line = r.readLine()) != null)
+                    while ((line = lines.readLine()) != null)
                         forkErr.append(line).append('\n');
                 } catch (IOException ignored) {
                     // stream closed at process teardown
@@ -276,8 +281,9 @@ public final class JUnitForkExecutor {
             Thread outT = new Thread(() -> {
                 try (var r = fork.inputReader(StandardCharsets.UTF_8);
                      java.io.BufferedWriter w = outWriter) {
+                    BoundedLines lines = BoundedLines.truncating(r, 1024 * 1024);
                     String line;
-                    while ((line = r.readLine()) != null) {
+                    while ((line = lines.readLine()) != null) {
                         w.write(line);
                         w.newLine();
                         outTail.accumulateAndGet(line, (cur, l) -> {

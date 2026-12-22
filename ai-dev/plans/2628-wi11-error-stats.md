@@ -1,6 +1,6 @@
 # 2628 WI11 错误聚合与去重（ErrorStatsRegistry）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-19
 > Source: `ai-dev/backlog/observability-trace-roadmap.md` WI11（M4）；`ai-dev/design/nop-api-core/trace-observability-design.md` §7
 > Related: Plan 2616（TraceFacade 门面先例）、Plan 2617（构建期重复 errorCode 校验）；successor：WI12（traceId 索引）、WI13（DevTrace BizModel 查询面）
@@ -62,29 +62,29 @@ Targets: `nop-kernel/nop-api-core`（新包 errorstats + NopException + ErrorSta
 
 - Item Types: `Feature`
 
-- [ ] `IErrorStatsRegistry`：`boolean record(String errorCode, long seq, Map<String,Object> params)`、
+- [x] `IErrorStatsRegistry`：`boolean record(String errorCode, long seq, Map<String,Object> params)`、
   `Map<String, ? extends ErrorStats> snapshot()`（不可变）、`void reset()`；`ErrorStats` 不可变视图
   （count/firstSeq/lastSeq/firstAt/lastAt/lastParams）
-- [ ] `ErrorStatsRegistryProvider`：static holder + 两段式 `registerInstance`（先例 TraceFacadeProvider L32-36，含重复注册抛错语义）；默认 in-memory 实现
-- [ ] `InMemoryErrorStatsRegistry`：`ConcurrentHashMap` per-code 聚合（record 下 count/lastSeq/lastAt/lastParams 累加，firstSeq/firstAt 首见固定）；线程安全（单测并发 record 验证 count 精确）；entries 上限 `nop.error-stats.max-codes`（默认 4096，超限 best-effort 单次扫描淘汰最旧 lastAt 条目——无锁热路径，淘汰即丢 count，如实声明为诊断数据可接受损失）
-- [ ] `NopException.logIfNotTraced` 挂钩：`alreadyTraced` 去重通过后、`logger.error` 前调用注册表
+- [x] `ErrorStatsRegistryProvider`：static holder + 两段式 `registerInstance`（先例 TraceFacadeProvider L32-36，含重复注册抛错语义）；默认 in-memory 实现
+- [x] `InMemoryErrorStatsRegistry`：`ConcurrentHashMap` per-code 聚合（record 下 count/lastSeq/lastAt/lastParams 累加，firstSeq/firstAt 首见固定）；线程安全（单测并发 record 验证 count 精确）；entries 上限 `nop.error-stats.max-codes`（默认 4096，超限 best-effort 单次扫描淘汰最旧 lastAt 条目——无锁热路径，淘汰即丢 count，如实声明为诊断数据可接受损失）
+- [x] `NopException.logIfNotTraced` 挂钩：`alreadyTraced` 去重通过后、`logger.error` 前调用注册表
   `record(...)`；shouldLog=false 时跳过打印；注册表异常不得阻断打印路径（catch-and-log-once 防御，避免诊断面拖垮业务）
-- [ ] 测试（直测注册表状态，不用 ListAppender——WI8 实证其在共享 fork 下空捕获）：
+- [x] 测试（直测注册表状态，不用 ListAppender——WI8 实证其在共享 fork 下空捕获）：
   - hook 接线：注册测试用 registry（两段式注册）→ 匿名 no-op `org.slf4j.Logger` 实现（isErrorEnabled=true、error 吞掉）调 `NopException.logIfNotTraced` → 断言 registry count/firstSeq/lastSeq/lastAt/lastParams 正确、`alreadyTraced` 已置位
   - 重复打印去重：同一异常二次 logIfNotTraced → count 不变（alreadyTraced 先于计数，设计「计数在门面处统一累加」语义）
   - 非 NopException 跳过：普通 RuntimeException → registry 无条目（记录于 plan 与代码注释的显式契约）
   - snapshot 不可变性 + reset 清零
-- [ ] `CHANGELOG.md` 新特性条目（WI11：聚合计数；限流 opt-in；默认零行为变更）
+- [x] `CHANGELOG.md` 新特性条目（WI11：聚合计数；限流 opt-in；默认零行为变更）
 
 Exit Criteria:
 
-- [ ] 新增 API 与实现落地于 `io.nop.api.core.errorstats`，`logIfNotTraced` 单点挂钩（diff 最小，不触其他方法）
-- [ ] **接线验证**（Minimum Rules #23）：hook 测试证明 `NopException.logIfNotTraced` 运行时真实调用注册表（count 断言非零），非仅类型存在
-- [ ] **无静默跳过**（Minimum Rules #24）：非 NopException 跳过计数是设计裁定的显式契约（注释 + plan 声明），非占位；`record` 对 null errorCode 快速失败
-- [ ] 新功能测试全绿（上述 4 组直测）；`TestTraceFacadeProvider` 等既有测试零回归
-- [ ] 默认路径行为不变：未注册自定义 registry 时（默认 in-memory），日志输出与计数双写并存，既有调用方（ErrorMessageManager 等 5 处）零改动
-- [ ] `CHANGELOG.md` 条目已写入
-- [ ] `ai-dev/logs/` 对应日期条目已更新（由 coordinator 串行写入共享面时确认）
+- [x] 新增 API 与实现落地于 `io.nop.api.core.errorstats`，`logIfNotTraced` 单点挂钩（diff 最小，不触其他方法）
+- [x] **接线验证**（Minimum Rules #23）：hook 测试证明 `NopException.logIfNotTraced` 运行时真实调用注册表（count 断言非零），非仅类型存在
+- [x] **无静默跳过**（Minimum Rules #24）：非 NopException 跳过计数是设计裁定的显式契约（注释 + plan 声明），非占位；`record` 对 null errorCode 快速失败
+- [x] 新功能测试全绿（上述 4 组直测）；`TestTraceFacadeProvider` 等既有测试零回归
+- [x] 默认路径行为不变：未注册自定义 registry 时（默认 in-memory），日志输出与计数双写并存，既有调用方（ErrorMessageManager 等 5 处）零改动
+- [x] `CHANGELOG.md` 条目已写入
+- [x] `ai-dev/logs/` 对应日期条目已更新（由 coordinator 串行写入共享面时确认）
 
 ### Phase 2 - 可选同码限流（默认关闭）
 
@@ -93,29 +93,29 @@ Targets: `nop-kernel/nop-api-core`（ErrorStatsConfigs + InMemoryErrorStatsRegis
 
 - Item Types: `Feature`
 
-- [ ] 配置声明（`AppConfig.varRef` 先例，DaoConfigs L31+ 模式）：`nop.error-stats.rate-limit.enabled`（默认 false）、`nop.error-stats.rate-limit.window-ms`（默认 60000）、`nop.error-stats.rate-limit.min-count`（默认 10）、`nop.error-stats.max-codes`（默认 4096，Phase 1 已用则归此声明）
-- [ ] 限流分支：启用时，同 code 在滚动窗口（windowStart 基准（独立字段：record 时若 now−windowStart ≥ window-ms 则重置 windowStart 并允许恢复；lastAt 本身仍随每次 record 更新，不作窗口基准））内计数达 min-count 后 `record` 返回 false → `logIfNotTraced` 跳过 `logger.error`（`alreadyTraced` 标记不受影响；聚合计数继续累加，限流只抑制打印不抑制统计）
-- [ ] 测试：enabled=false（默认）时重复 record 恒 shouldLog=true；enabled=true + 注入时钟/短窗口下第 min-count+1 次返回 false、窗口过期后恢复 true
-- [ ] 设计文档 §7 补落地态一段（键名、默认值、「限流抑制打印不抑制统计」契约；最终态写法，无 Proposed/演进叙事）
+- [x] 配置声明（`AppConfig.varRef` 先例，DaoConfigs L31+ 模式）：`nop.error-stats.rate-limit.enabled`（默认 false）、`nop.error-stats.rate-limit.window-ms`（默认 60000）、`nop.error-stats.rate-limit.min-count`（默认 10）、`nop.error-stats.max-codes`（默认 4096，Phase 1 已用则归此声明）
+- [x] 限流分支：启用时，同 code 在滚动窗口（windowStart 基准（独立字段：record 时若 now−windowStart ≥ window-ms 则重置 windowStart 并允许恢复；lastAt 本身仍随每次 record 更新，不作窗口基准））内计数达 min-count 后 `record` 返回 false → `logIfNotTraced` 跳过 `logger.error`（`alreadyTraced` 标记不受影响；聚合计数继续累加，限流只抑制打印不抑制统计）
+- [x] 测试：enabled=false（默认）时重复 record 恒 shouldLog=true；enabled=true + 注入时钟/短窗口下第 min-count+1 次返回 false、窗口过期后恢复 true
+- [x] 设计文档 §7 补落地态一段（键名、默认值、「限流抑制打印不抑制统计」契约；最终态写法，无 Proposed/演进叙事）
 
 Exit Criteria:
 
-- [ ] 默认配置下 `record` 返回值恒 true——测试证明默认零行为变更（回归面：Phase 1 全部测试不改即绿）
-- [ ] 启用时限流行为测试绿（抑制点、恢复点、计数不受抑制影响三点各有断言）
-- [ ] owner doc（设计 §7）已更新为落地态
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 默认配置下 `record` 返回值恒 true——测试证明默认零行为变更（回归面：Phase 1 全部测试不改即绿）
+- [x] 启用时限流行为测试绿（抑制点、恢复点、计数不受抑制影响三点各有断言）
+- [x] owner doc（设计 §7）已更新为落地态
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] in-scope 无 confirmed live defect / contract drift（新功能面，无存量缺陷修复项）
-- [ ] 聚合计数语义落地：count/seq/at/lastParams 五元组有测试证明（不只接口存在）
-- [ ] 默认路径零行为变更已证明；限流仅 opt-in 生效
-- [ ] focused verification 完成（nop-api-core 全部测试经 nop-ib 服务跑绿）
-- [ ] 无 in-scope live defect 被静默降级
-- [ ] owner docs 已同步（设计 §7）或写明不适用（Phase 1 无 owner-doc 变更项则 Phase 1 Exit Criteria 相应行写 `No owner-doc update required`）
-- [ ] 独立子 agent closure-audit 完成并记录证据（含 Anti-Hollow：hook→registry 运行时调用链追踪）
-- [ ] nop-ib test（nop-kernel/nop-api-core）通过（AGENTS.md Commands：走 nop-ib 服务，不直跑 mvn）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] in-scope 无 confirmed live defect / contract drift（新功能面，无存量缺陷修复项）
+- [x] 聚合计数语义落地：count/seq/at/lastParams 五元组有测试证明（不只接口存在）
+- [x] 默认路径零行为变更已证明；限流仅 opt-in 生效
+- [x] focused verification 完成（nop-api-core 全部测试经 nop-ib 服务跑绿）
+- [x] 无 in-scope live defect 被静默降级
+- [x] owner docs 已同步（设计 §7）或写明不适用（Phase 1 无 owner-doc 变更项则 Phase 1 Exit Criteria 相应行写 `No owner-doc update required`）
+- [x] 独立子 agent closure-audit 完成并记录证据（含 Anti-Hollow：hook→registry 运行时调用链追踪）
+- [x] nop-ib test（nop-kernel/nop-api-core）通过（AGENTS.md Commands：走 nop-ib 服务，不直跑 mvn）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Deferred But Adjudicated
 

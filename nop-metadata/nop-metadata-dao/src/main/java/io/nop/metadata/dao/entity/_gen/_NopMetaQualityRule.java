@@ -982,7 +982,7 @@ public class _NopMetaQualityRule extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaQualityResult.PROP_NAME_qualityRule, null,io.nop.metadata.dao.entity.NopMetaQualityResult.class);
 
     /**
-     * 质量结果集。 refPropName: qualityRule, keyProp: {rel.keyProp}
+     * 质量结果集。 refPropName: qualityRule, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaQualityResult> getResults(){
        return _results;

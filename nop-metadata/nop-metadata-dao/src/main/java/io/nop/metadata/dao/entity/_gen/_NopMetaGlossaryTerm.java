@@ -1245,7 +1245,7 @@ public class _NopMetaGlossaryTerm extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaGlossaryTerm.PROP_NAME_parentTerm, null,io.nop.metadata.dao.entity.NopMetaGlossaryTerm.class);
 
     /**
-     * 子术语集。 refPropName: parentTerm, keyProp: {rel.keyProp}
+     * 子术语集。 refPropName: parentTerm, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaGlossaryTerm> getChildTerms(){
        return _childTerms;
@@ -1255,7 +1255,7 @@ public class _NopMetaGlossaryTerm extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaTagLabel.PROP_NAME_glossaryTerm, null,io.nop.metadata.dao.entity.NopMetaTagLabel.class);
 
     /**
-     * 术语标注集。 refPropName: glossaryTerm, keyProp: {rel.keyProp}
+     * 术语标注集。 refPropName: glossaryTerm, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaTagLabel> getTagLabels(){
        return _tagLabels;

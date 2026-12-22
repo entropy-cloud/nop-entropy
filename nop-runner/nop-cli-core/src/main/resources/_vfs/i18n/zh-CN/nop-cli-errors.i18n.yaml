@@ -112,6 +112,7 @@ nop.err.api.convert-to-type-fail: 数据类型转换错误，无法将值[{value
 nop.err.api.convert.converter-already-registered: 目标类型[{targetType}]的类型转换器已经存在
 nop.err.api.convert.invalid-geo-point-string: 数据点格式不正确:{value}
 nop.err.api.convert.invalid-geo-point-wkt-string: 数据点格式不正确:{value},要求格式为POINT(x y)
+nop.err.api.errorstats.registry-already-initialized: ErrorStatsRegistryProvider已经初始化，不允许再次初始化
 nop.err.api.exceptions.break: 跳出当前函数
 nop.err.api.exceptions.duplicate-singleton-exception-code: 异常码[{errorCode}]已定义
 nop.err.api.exceptions.timeout: 超时
@@ -127,6 +128,7 @@ nop.err.api.no-service-name-header: 请求头中没有包含nop-svc-name设置
 nop.err.api.selection-duplicate-field: 字段选择中字段名重复:{propName}
 nop.err.api.template-var-not-allow-null: 模板字符串[{message}]中的变量[{varName}]的值不允许为空
 nop.err.api.timeout-expired: 服务调用已超时
+nop.err.api.trace-index.already-initialized: TraceIdIndexProvider已经初始化，不允许再次初始化
 nop.err.api.trace.facade-already-initialized: TraceFacadeProvider已经初始化，不允许再次初始化
 nop.err.api.unknown-bean-for-name: 没有名称为[{beanName}]的bean
 nop.err.api.unknown-bean-for-type: 没有类型为[{beanType}]的bean
@@ -316,6 +318,7 @@ nop.err.core.component.dep-stack-contains-loop: 组件之间不允许存在循�
 nop.err.core.component.invalid-file-type: 模型[{modelType}]的文件类型[{fileType}]格式不合法，只允许fileExt或者xxx.fileExt这两种形式
 nop.err.core.component.invalid-model-path: 模型路径格式不合法:{resourcePath}
 nop.err.core.component.load-model-not-exist: 模型文件不存在:{resourcePath}
+nop.err.core.component.manager-not-resource-manager: 模型触达监听器要求全局实例为 ResourceComponentManager
 nop.err.core.component.model-file-type-conflict: 类型为[{modelType}]和[{modelType2}]的模型具有同样的文件类型[{fileType}]
 nop.err.core.component.model-transformer-already-exists: 从类型[fromModelType]到类型[toModelType]的转换器已经存在
 nop.err.core.component.no-component-generator: 类型为[{modelType}]的模型没有指定组件生成器
@@ -613,7 +616,7 @@ nop.err.dao.sql.timeout: 数据库操作超时
 nop.err.dao.sql.transient-connection-fail: 数据库连接暂时失败，可重试
 nop.err.dao.sql.uncategorized-failure: 数据库异常
 nop.err.dao.sql.upsert-conflict-keys-empty: upsert冲突键列集不允许为空:{name}
-nop.err.dao.txn.already-finished: 事务已经结束，不允许此操作
+nop.err.dao.txn.already-finished: '事务已经结束，不允许此操作: state={state}'
 nop.err.dao.txn.already-started: 事务已经启动，不允许重复启动
 nop.err.dao.txn.commit-fail: 事务提交失败
 nop.err.dao.txn.duplicate-sub-transaction: 不允许注册多个txnGroup相同的子事务:{txnGroup}
@@ -1145,6 +1148,7 @@ nop.err.orm.visit-loop-count-exceed-limit: 实体遍历循环的执行次数超�
 nop.err.pdf.cjk-requires-font: 文本包含CJK字符且未提供字体文件:failedChar={failedChar},textSample={textSample}。请通过PdfStampOptions.setFontFile提供覆盖该字符的TTF/OTF字体文件
 nop.err.pdf.garbled-text: 第{page}页乱码字符(U+FFFD)数超过阈值:fffdCount={fffdCount}。PDF可能缺少正确的ToUnicode映射
 nop.err.pdf.image-invalid: 无效的图片数据(null/空字节数组或无法解码的图片格式)
+nop.err.pdf.page-count-exceeded: document has {pageCount} pages, exceeding maxPages={maxPages}
 nop.err.pdf.page-extract-io: 'Failed to extract text of page {page} due to IO error:
   {cause}. This is not a scanned-page condition and must not be treated as one.'
 nop.err.pdf.page-out-of-range: 页码越界(有效范围1..{pageCount}):page={page}

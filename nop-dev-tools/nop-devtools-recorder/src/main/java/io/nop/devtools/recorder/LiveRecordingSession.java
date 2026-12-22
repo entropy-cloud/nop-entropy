@@ -5,6 +5,7 @@ package io.nop.devtools.recorder;
 
 import io.nop.api.core.exceptions.NopException;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,8 +40,12 @@ public class LiveRecordingSession {
     private volatile long sealedAt;
     private final long createdAt = System.currentTimeMillis();
 
-    private final List<Map<String, Object>> entries = new ArrayList<>();
+    private final ArrayDeque<BufferEntry> entries = new ArrayDeque<>();
     private final Map<String, Object> metadata = new LinkedHashMap<>();
+
+    /** 缓冲条目及其字节数估算（丢弃最早条目时同步回减预算，保持「当前占用」语义）。 */
+    private record BufferEntry(Map<String, Object> map, long sizeBytes) {
+    }
 
     public LiveRecordingSession(String recordingSessionId, String gatewaySessionId, String ownerUserId,
                                 long memoryBudgetBytes, int maxEntries) {
@@ -100,6 +105,11 @@ public class LiveRecordingSession {
         return droppedCount.get();
     }
 
+    /** 当前缓冲估算字节数（「当前占用」语义：丢弃条目时同步回减）。 */
+    public long estimatedBytes() {
+        return estimatedBytes.get();
+    }
+
     public void setMetadata(String key, Object value) {
         metadata.put(key, value);
     }
@@ -128,12 +138,14 @@ public class LiveRecordingSession {
                     .param("recordingSessionId", recordingSessionId).param("state", state.name());
 
         if (entries.size() >= maxEntries) {
-            entries.remove(0);
+            BufferEntry evicted = entries.removeFirst();
+            estimatedBytes.addAndGet(-evicted.sizeBytes());
             droppedCount.incrementAndGet();
         }
-        entries.add(new LinkedHashMap<>(entry));
+        long size = Math.max(0L, estimatedSize);
+        entries.addLast(new BufferEntry(new LinkedHashMap<>(entry), size));
 
-        long total = estimatedBytes.addAndGet(Math.max(0L, estimatedSize));
+        long total = estimatedBytes.addAndGet(size);
         double ratio = (double) total / memoryBudgetBytes;
         if (ratio >= 0.8)
             limitWarning = true;
@@ -145,8 +157,8 @@ public class LiveRecordingSession {
 
     public synchronized List<Map<String, Object>> entriesSnapshot() {
         List<Map<String, Object>> copy = new ArrayList<>(entries.size());
-        for (Map<String, Object> entry : entries)
-            copy.add(new LinkedHashMap<>(entry));
+        for (BufferEntry buffered : entries)
+            copy.add(new LinkedHashMap<>(buffered.map()));
         return copy;
     }
 

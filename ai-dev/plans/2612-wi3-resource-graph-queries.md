@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-12-18
-> Source: `docs/roadmaps/deep-analysis-roadmap.md` WI3（M1）；Owner design: `nop-code/design/deep-nop-analysis-design.md` §2 L3 / §5 查询包络约束
+> Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI3（M1）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §2 L3 / §5 查询包络约束
 > Related: 依赖 WI1（2610 completed）/ WI2（2611 completed）
 
 ## Purpose

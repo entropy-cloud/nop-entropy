@@ -1178,7 +1178,7 @@ public class _NopAiChatResponse extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiGenFile.PROP_NAME_chatResponse, null,io.nop.ai.dao.entity.NopAiGenFile.class);
 
     /**
-     * 生成产物。 refPropName: chatResponse, keyProp: {rel.keyProp}
+     * 生成产物。 refPropName: chatResponse, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiGenFile> getGeneratedFiles(){
        return _generatedFiles;
@@ -1188,7 +1188,7 @@ public class _NopAiChatResponse extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiTestCase.PROP_NAME_chatResponse, null,io.nop.ai.dao.entity.NopAiTestCase.class);
 
     /**
-     * 生成用例。 refPropName: chatResponse, keyProp: {rel.keyProp}
+     * 生成用例。 refPropName: chatResponse, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiTestCase> getTestCases(){
        return _testCases;

@@ -1014,7 +1014,7 @@ public class _NopDynEntityMeta extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynPropMeta.PROP_NAME_entityMeta, io.nop.dyn.dao.entity.NopDynPropMeta.PROP_NAME_propName,io.nop.dyn.dao.entity.NopDynPropMeta.class);
 
     /**
-     * 。 refPropName: entityMeta, keyProp: {rel.keyProp}
+     * 。 refPropName: entityMeta, keyProp: propName
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynPropMeta> getPropMetas(){
        return _propMetas;
@@ -1024,7 +1024,7 @@ public class _NopDynEntityMeta extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynEntityRelationMeta.PROP_NAME_entityMeta, null,io.nop.dyn.dao.entity.NopDynEntityRelationMeta.class);
 
     /**
-     * 关联属性元数据。 refPropName: entityMeta, keyProp: {rel.keyProp}
+     * 关联属性元数据。 refPropName: entityMeta, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynEntityRelationMeta> getRelationMetasForEntity(){
        return _relationMetasForEntity;
@@ -1034,7 +1034,7 @@ public class _NopDynEntityMeta extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynEntityRelationMeta.PROP_NAME_refEntityMeta, null,io.nop.dyn.dao.entity.NopDynEntityRelationMeta.class);
 
     /**
-     * 引用本实体的关联属性。 refPropName: refEntityMeta, keyProp: {rel.keyProp}
+     * 引用本实体的关联属性。 refPropName: refEntityMeta, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynEntityRelationMeta> getRelationMetasForRefEntity(){
        return _relationMetasForRefEntity;
@@ -1044,7 +1044,7 @@ public class _NopDynEntityMeta extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynFunctionMeta.PROP_NAME_entityMeta, io.nop.dyn.dao.entity.NopDynFunctionMeta.PROP_NAME_name,io.nop.dyn.dao.entity.NopDynFunctionMeta.class);
 
     /**
-     * 函数定义。 refPropName: entityMeta, keyProp: {rel.keyProp}
+     * 函数定义。 refPropName: entityMeta, keyProp: name
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynFunctionMeta> getFunctionMetas(){
        return _functionMetas;

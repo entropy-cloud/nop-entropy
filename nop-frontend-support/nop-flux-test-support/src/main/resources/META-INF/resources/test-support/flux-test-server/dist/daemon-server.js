@@ -160,6 +160,15 @@ export async function startDaemonServer(options) {
             });
             return;
         }
+        if (req.method === 'GET' && url.pathname === '/cache/stats') {
+            sendJson(res, 200, { cache: bundleCache.stats() });
+            return;
+        }
+        if (req.method === 'POST' && url.pathname === '/cache/clear') {
+            bundleCache.clear();
+            sendJson(res, 200, { ok: true, cache: bundleCache.stats() });
+            return;
+        }
         if (req.method === 'POST' && url.pathname === '/shutdown') {
             if (inFlight > 0) {
                 sendJson(res, 409, { error: 'daemon busy', inFlight });

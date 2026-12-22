@@ -13,7 +13,8 @@
 │   ├── ib-run-dev  # IDEA 式免打包启动（classpath argfile / PID / stop/restart）
 │   ├── start.sh    # 启动 HTTP 服务（默认端口 8188，env NOP_IB_PORT 可换）
 │   └── stop.sh     # 停止服务
-├── nop-ib.log      # 服务日志
+├── logback-service.xml  # 服务专用日志配置（root INFO，NOP_IB_LOG_LEVEL 可覆盖）
+├── nop-ib.log      # 服务日志（启动前按大小轮转，保留 .1/.2/.3）
 ├── nop-ib.pid      # pid 文件
 └── README.md       # 本文档
 ```
@@ -27,6 +28,10 @@ NOP_IB_PORT=9000 ~/nop-ib/bin/start.sh   # 换端口
 ```
 
 健康检查：`curl http://127.0.0.1:8188/v1/health` → `{"version","cores","workerBudget","activeJobs","pendingTotal","engines","heapUsedMb","uptimeMs"}`。
+
+- `start.sh` 以**健康探测**判定幂等：端口上已有健康实例时直接认领退出，即使 pidfile 缺失/陈旧；端口被非 nop-ib 进程占用时快速失败并打印日志尾部。
+- 服务日志默认 **INFO**（`logback-service.xml`；`NOP_IB_LOG_LEVEL=DEBUG` 可恢复 javac 详细诊断），并在每次真正启动新进程前按 100MB 轮转，保留 3 份。
+- 单类测试超过 `nop.ib.forkTimeoutSeconds`（默认 300s，项目可在 `nop-ib.config.json` 的 `test.forkTimeoutSeconds` 覆盖）会被看门狗终止并记为失败（不重试）。重测试项目应显式调大该值。
 
 服务自描述（AI 零先验接入入口）：`curl http://127.0.0.1:8188/v1/help` —— 返回命令白名单、端点、退出码、配置项与任务声明契约的机器可读摘要。
 

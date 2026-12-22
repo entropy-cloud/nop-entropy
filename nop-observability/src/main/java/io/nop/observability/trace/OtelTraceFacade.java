@@ -33,6 +33,9 @@ import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
 import io.opentelemetry.sdk.trace.samplers.Sampler;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
@@ -61,6 +64,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class OtelTraceFacade implements TraceFacade {
     static final SourceLocation s_loc = SourceLocation.fromClass(OtelTraceFacade.class);
+    static final Logger LOG = LoggerFactory.getLogger(OtelTraceFacade.class);
     public static final String INSTRUMENTATION_NAME = "nop-observability";
 
     static final String CFG_SAMPLER = "nop.trace.sampler";
@@ -79,6 +83,8 @@ public final class OtelTraceFacade implements TraceFacade {
     private final AtomicReference<OpenTelemetry> otelRef = new AtomicReference<>();
     // OTel 完全不可用时的退化实现（与全局 no-op 默认同实例）
     private volatile boolean degradedToNoop;
+    // 退化原因只 warn 一次（可诊断但不刷屏）
+    private volatile boolean loggedDegraded;
     // 仅自建 SDK 路径持有的 provider：close() 时 shutdown（复用全局 OTel 时不拥有，不 shutdown）
     private volatile SdkTracerProvider ownedProvider;
 
@@ -113,6 +119,10 @@ public final class OtelTraceFacade implements TraceFacade {
             OpenTelemetry resolved = resolveOtel();
             if (resolved == null) {
                 degradedToNoop = true;
+                if (!loggedDegraded) {
+                    loggedDegraded = true;
+                    LOG.warn("nop.warn.otel.degrade-to-noop: OTel unavailable, trace facade degrades to no-op");
+                }
                 return null;
             }
             otelRef.set(resolved);
@@ -133,10 +143,15 @@ public final class OtelTraceFacade implements TraceFacade {
         try {
             OpenTelemetry global = GlobalOpenTelemetry.get();
             if (isRecording(global)) {
+                // F-kernel-observability-10 已知限制：复用运行时全局 OTel（Quarkus 部署形态）
+                // 分支下无法附加 SpanSummaryBuffer——OTel 1.55+ 的 SdkTracerProvider 已移除
+                // addSpanProcessor（只能在 builder 构建期挂接，全局实例不可重建），该形态下
+                // DevTraceBizModel.spanSummaries 恒为空（span 摘要观测仅自建 SDK 路径可用）。
                 return global;
             }
         } catch (Throwable t) {
-            // GlobalOpenTelemetry 自动装配失败等：走自建路径
+            // F-kernel-observability-09：退化原因可诊断（GlobalOpenTelemetry 自动装配失败等）
+            LOG.warn("nop.warn.otel.global-resolve-failed: global OpenTelemetry probe failed, fallback to self-built SDK", t);
         }
 
         // 2) 自建最小 SDK（采样可配；OTLP exporter 开关化配置，异步批处理导出）
@@ -200,10 +215,16 @@ public final class OtelTraceFacade implements TraceFacade {
 
     static boolean isRecording(OpenTelemetry otel) {
         try {
-            return otel.getTracer(INSTRUMENTATION_NAME)
+            Span probe = otel.getTracer(INSTRUMENTATION_NAME)
                     .spanBuilder("nop-trace-facade-probe")
-                    .startSpan()
-                    .isRecording();
+                    .startSpan();
+            try {
+                return probe.isRecording();
+            } finally {
+                // F-kernel-observability-09：探测 span 必须 end，复用全局 SDK 时避免泄漏
+                // 一个未结束的 sampled span
+                probe.end();
+            }
         } catch (Throwable t) {
             return false;
         }
@@ -271,6 +292,8 @@ public final class OtelTraceFacade implements TraceFacade {
 
     @Override
     public TraceScope attachTraceId(String traceId) {
+        if (traceId == null)
+            return NoopTraceFacade.INSTANCE.attachTraceId(null);
         // 跨线程视图恢复（设计 §9.6）：以远端 parent 形态恢复 traceId 上下文。
         // spanId 为合成值（恢复场景无原始 spanId），worker 内新建 span 会挂到合成
         // parent——traceId 正确、父 span 链路近似，javadoc 契约见 TraceFacade。
@@ -309,6 +332,8 @@ public final class OtelTraceFacade implements TraceFacade {
 
     @Override
     public TraceScope extractFromHeaders(Map<String, Object> headers) {
+        if (headers == null)
+            return NoopTraceFacade.INSTANCE.extractFromHeaders(null);
         OpenTelemetry otel = otel();
         if (otel == null)
             return NoopTraceFacade.INSTANCE.extractFromHeaders(headers);

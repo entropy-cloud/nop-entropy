@@ -86,10 +86,18 @@
   - 未解析引用一等实体（NopCodeUnresolvedRef：候选/状态/重解析）
   - 数据流分析两阶段（过程内持久化 + 过程间查询期推导）
 
+- `platform-semantics-design.md`
+  - 平台语义层：JavaBean accessor ↔ 属性归一、`Xxx extends _Xxx` 拆分类折叠（partial class 物化形态）
+  - `code-semantics` XDSL（propertyMapping / stringPropPath / classFold / refactorPolicy 四类规则）
+  - 单一规则模型同时驱动 nop-code 分析索引与未来 nop-refactor 重构影响面
+
 - `index-export-design.md`
   - 整索引导出 API（`NopCodeIndex__exportIndex`：JSON 单文件 / NDJSON split 两档）
   - 按实体集合导出、字段显式白名单（逐列锚定 ORM，剔除解析中间产物）
   - formatVersion 版本兼容契约、确定性导出、产物写 artifact 不写被索引仓库
+
+- `nop-code-cli-design.md`
+  - 命令行工具：headless 进程契约（模块归属与坐标、bootstrap 与数据源、命令面、stdout/stderr 与退出码、复用边界、安全约束、测试契约）
 
 ## 验收层
 
@@ -114,10 +122,12 @@
 5. `graph-discovery-and-export-design.md` — 意外连接、问题生成、Wiki 导出、自动重建
 6. `flow-analysis-design.md` — 执行流、变更分析、死代码检测
 7. `semantic-edge-design.md` — 语义边模型和提取器
+8. `platform-semantics-design.md` — 平台语义层（属性归一 / 拆分类折叠 / code-semantics DSL）
 8. `search-integration-design.md` — nop-search 集成
 9. `model-extensions-design.md` — 模型扩展（边种类/符号属性/未解析引用/数据流）
 10. `index-export-design.md` — 整索引导出契约（依赖 9）
 11. `ai-e2e-acceptance-design.md` — AI 端到端验收（压轴）
+12. `nop-code-cli-design.md` — 命令行工具（headless 进程契约）
 
 ---
 

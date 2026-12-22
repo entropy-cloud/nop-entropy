@@ -1947,7 +1947,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityField.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaEntityField.class);
 
     /**
-     * 实体字段集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 实体字段集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityField> getEntityFields(){
        return _entityFields;
@@ -1957,7 +1957,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityRelation.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaEntityRelation.class);
 
     /**
-     * 实体关系集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 实体关系集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityRelation> getEntityRelations(){
        return _entityRelations;
@@ -1967,7 +1967,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityUniqueKey.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaEntityUniqueKey.class);
 
     /**
-     * 实体唯一键集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 实体唯一键集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityUniqueKey> getEntityUniqueKeys(){
        return _entityUniqueKeys;
@@ -1977,7 +1977,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityIndex.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaEntityIndex.class);
 
     /**
-     * 实体索引集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 实体索引集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityIndex> getEntityIndexes(){
        return _entityIndexes;
@@ -1987,7 +1987,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityJoin.PROP_NAME_leftEntity, null,io.nop.metadata.dao.entity.NopMetaEntityJoin.class);
 
     /**
-     * 作为左实体的关联集。 refPropName: leftEntity, keyProp: {rel.keyProp}
+     * 作为左实体的关联集。 refPropName: leftEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityJoin> getJoinAsLeft(){
        return _joinAsLeft;
@@ -1997,7 +1997,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityJoin.PROP_NAME_rightEntity, null,io.nop.metadata.dao.entity.NopMetaEntityJoin.class);
 
     /**
-     * 作为右实体的关联集。 refPropName: rightEntity, keyProp: {rel.keyProp}
+     * 作为右实体的关联集。 refPropName: rightEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityJoin> getJoinAsRight(){
        return _joinAsRight;
@@ -2030,7 +2030,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityDimension.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaEntityDimension.class);
 
     /**
-     * 实体维度集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 实体维度集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityDimension> getDimensions(){
        return _dimensions;
@@ -2040,7 +2040,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityMeasure.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaEntityMeasure.class);
 
     /**
-     * 实体指标集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 实体指标集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityMeasure> getMeasures(){
        return _measures;
@@ -2050,7 +2050,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityFilter.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaEntityFilter.class);
 
     /**
-     * 实体过滤器集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 实体过滤器集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityFilter> getFilters(){
        return _filters;
@@ -2060,7 +2060,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityJoin.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaEntityJoin.class);
 
     /**
-     * 实体关联集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 实体关联集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityJoin> getJoins(){
        return _joins;
@@ -2070,7 +2070,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaLineageEdge.PROP_NAME_sourceEntity, null,io.nop.metadata.dao.entity.NopMetaLineageEdge.class);
 
     /**
-     * 作为血缘源实体的边集。 refPropName: sourceEntity, keyProp: {rel.keyProp}
+     * 作为血缘源实体的边集。 refPropName: sourceEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaLineageEdge> getLineageAsSource(){
        return _lineageAsSource;
@@ -2080,7 +2080,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaLineageEdge.PROP_NAME_targetEntity, null,io.nop.metadata.dao.entity.NopMetaLineageEdge.class);
 
     /**
-     * 作为血缘目标实体的边集。 refPropName: targetEntity, keyProp: {rel.keyProp}
+     * 作为血缘目标实体的边集。 refPropName: targetEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaLineageEdge> getLineageAsTarget(){
        return _lineageAsTarget;
@@ -2090,7 +2090,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaCatalog.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaCatalog.class);
 
     /**
-     * 运行时统计快照集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 运行时统计快照集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaCatalog> getCatalogs(){
        return _catalogs;
@@ -2100,7 +2100,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaProfilingRule.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaProfilingRule.class);
 
     /**
-     * 数据剖析规则集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 数据剖析规则集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaProfilingRule> getProfilingRules(){
        return _profilingRules;
@@ -2110,7 +2110,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaProfilingResult.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaProfilingResult.class);
 
     /**
-     * 数据剖析结果集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 数据剖析结果集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaProfilingResult> getProfilingResults(){
        return _profilingResults;
@@ -2120,7 +2120,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaQualityScore.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaQualityScore.class);
 
     /**
-     * 质量评分集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 质量评分集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaQualityScore> getQualityScores(){
        return _qualityScores;
@@ -2130,7 +2130,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaDataContract.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaDataContract.class);
 
     /**
-     * 数据契约集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 数据契约集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaDataContract> getDataContracts(){
        return _dataContracts;
@@ -2140,7 +2140,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaReconciliationConfig.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaReconciliationConfig.class);
 
     /**
-     * 对账配置集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 对账配置集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaReconciliationConfig> getReconciliationConfigs(){
        return _reconciliationConfigs;
@@ -2150,7 +2150,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaReconciliationResult.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaReconciliationResult.class);
 
     /**
-     * 对账结果集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 对账结果集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaReconciliationResult> getReconciliationResults(){
        return _reconciliationResults;
@@ -2160,7 +2160,7 @@ public class _NopMetaEntity extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntityMethod.PROP_NAME_metaEntity, null,io.nop.metadata.dao.entity.NopMetaEntityMethod.class);
 
     /**
-     * 实体方法集。 refPropName: metaEntity, keyProp: {rel.keyProp}
+     * 实体方法集。 refPropName: metaEntity, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntityMethod> getMethods(){
        return _methods;

@@ -50,8 +50,10 @@ public final class ServeCommand {
 
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
+            io.nop.ib.util.BoundedLines lines =
+                    io.nop.ib.util.BoundedLines.strict(reader, 8 * 1024 * 1024);
             String line;
-            while ((line = reader.readLine()) != null) {
+            while ((line = lines.readLine()) != null) {
                 if (line.isBlank())
                     continue;
                 Map<String, Object> reply = handle(engine, line, err);

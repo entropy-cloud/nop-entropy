@@ -1688,7 +1688,7 @@ public class _NopBatchTask extends DynamicOrmEntity{
         io.nop.batch.dao.entity.NopBatchTaskVar.PROP_NAME_task, null,io.nop.batch.dao.entity.NopBatchTaskVar.class);
 
     /**
-     * 任务状态变量。 refPropName: task, keyProp: {rel.keyProp}
+     * 任务状态变量。 refPropName: task, keyProp: 
      */
     public final IOrmEntitySet<io.nop.batch.dao.entity.NopBatchTaskVar> getTaskVars(){
        return _taskVars;

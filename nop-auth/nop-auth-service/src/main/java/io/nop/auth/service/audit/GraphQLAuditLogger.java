@@ -70,6 +70,9 @@ public class GraphQLAuditLogger implements IGraphQLLogger {
     }
 
     private boolean shouldAudit(IGraphQLExecutionContext context) {
+        // 解析期失败（畸形请求）context 为 null：无 operation 可审计，跳过而非 NPE
+        if (context == null)
+            return false;
         // plan 2598：runProxy 场景下 operation/fieldSelection 均可能为 null，防御空指针
         GraphQLOperation operation = context.getOperation();
         if (operation == null)

@@ -34,6 +34,8 @@ export interface BundleCache {
     bundleSpec(specPath: string, driverEntry?: string): Promise<BundledSpec>;
     bundleStandalone(entryPath: string, globalName: string): Promise<BundledSpec>;
     stats(): BundleCacheStats;
+    /** Drop all cached bundles (debug aid; normal paths rely on metafile invalidation). */
+    clear(): void;
 }
 /**
  * Dependency-aware in-memory bundle cache: esbuild `metafile: true` records

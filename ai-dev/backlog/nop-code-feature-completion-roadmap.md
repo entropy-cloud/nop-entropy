@@ -48,7 +48,7 @@ audit-rounds: 2
 
 > **唯一动态状态区。** Milestone 仅为分组（无状态）。AI 取第一个 `todo`（**WI deps 是唯一正确性屏障**；里程碑顺序 M0→…→M9→MG 是默认调度序，并为无 deps 项定序；无 deps 关系的 WI 允许并行），起草 plan → 独立草案审查 → 执行 → 独立 closure audit 通过后标 `done`。WI 编号全文件递增，完成或裁决移出的 WI 不复用编号（见文末审查记录的移出登记）。
 
-**汇总**：done 33 · deferred 6 · todo 0
+**汇总**：done 33 · deferred 6 · todo 4
 
 ### M0 — 基线与文档-代码对齐
 
@@ -139,11 +139,20 @@ audit-rounds: 2
 | N9.6 场景 B nop-code 组执行与对照评分<br>（Deliverable: 场景 B 评分报告；deps: N9.5；Item Type: Proof） | deferred | N9.5 |
 | N9.7 验收报告与缺口回灌<br>（Deliverable: 验收报告 + 回灌登记；deps: N9.4, N9.6；Item Type: Proof） | deferred | N9.4, N9.6 |
 
+### M10 — 平台语义层与跨框架验证（设计：`platform-semantics-design.md`）
+
+| Work Item | Status | Depends |
+|-----------|--------|---------|
+| N10.1 `code-semantics` DSL 基座（xdef `/nop/schema/code/code-semantics.xdef.xml` + 模型加载/Delta 覆盖 + 四类规则（propertyMapping/stringPropPath/classFold/refactorPolicy）的规则引擎，挂接符号解析后语义应用阶段；命名空间隔离与冲突消解按设计 §4.2；与 N5.3 `FrameworkPatternDsl` 的关系裁定按设计 §4.3——独立规则族不合并）<br>（Deliverable: xdef + 规则引擎 + focused tests；deps: N5.3；Item Type: Fix；**nop-code-core 变更 plan-first**） | todo | N5.3 |
+| N10.2 Nop 基线语义模型 + 自索引验证（把本仓自身约定落为平台基线 `code-semantics` 模型：java-bean accessor 归一（含 `OrmEntity.getId` 排除）、`nop-gen-split` 拆分类折叠、`nop-prop-usage` 字符串属性路径、`nop-gen-refactor` 禁改面；对 nop-entropy 重跑自索引，输出折叠/归一前后符号数与边数对比基线）<br>（Deliverable: 基线模型 + 自索引对比报告 + 测试；deps: N10.1；Item Type: Fix） | todo | N10.1 |
+| N10.3 跨框架表达力配置测试矩阵（常见外部代码生成/转换框架的「`code-semantics` 配置 + fixture 源码 + 期望断言」三件套，每框架一组：Lombok（accessor 归一 + 未落盘生成变体的边界裁定）、MyBatis Generator（`Xxx extends XxxBase` 折叠 + `property="..."` 字符串映射）、JPA/Hibernate（`mappedBy`/`@Access` 属性路径）、MapStruct（映射字段联动）、protobuf/gRPC（`XxxGrpc` 外壳折叠 + builder accessor）、C# `partial class`（经 `nop-code-lang-csharp` 验证跨语言复用）；断言面 = 归一符号 identity、INFERRED 边集合、折叠视图、unresolved 登记；表达力缺口回灌为规则种类扩展的裁定记录，不得以 per-framework 硬编码兜底）<br>（Deliverable: 矩阵 fixture 集 + 配置 + 断言测试 + 缺口裁定记录；deps: N10.1；Item Type: Fix） | todo | N10.1 |
+| N10.4 重构影响面执行验证（用 N10.3 矩阵配置驱动 rename 传播与 `forbiddenEdit` 路由的端到端执行：逐框架断言受影响文件集完整性（Java 直引/accessor/常量/owner 模型/字符串路径边/selection 边各面）与禁改面重定向动作（"改模型 + 重新生成"提示）；这是语义层"实际执行效果"的验收面）<br>（Deliverable: 端到端重构验证测试 + 报告；deps: N10.3；Item Type: Fix） | todo | N10.3 |
+
 ### MG — 验证与收口
 
 | Work Item | Status | Depends |
 |-----------|--------|---------|
-| NG.1 全量验证 + 独立 closure audit<br>（Deliverable: closure audit 记录；deps: M0–M9 全部 WI；Item Type: Proof；全模块 800+ tests 0 failures；plan `ai-dev/plans/nop-code/32-ng1-ng2-final-validation.md`） | done | M0–M9 全部 |
+| NG.1 全量验证 + 独立 closure audit<br>（Deliverable: closure audit 记录；deps: M0–M9 全部 WI + M10（N10.1–N10.4）；Item Type: Proof；全模块 800+ tests 0 failures；plan `ai-dev/plans/nop-code/32-ng1-ng2-final-validation.md`） | done | M0–M9 全部 + M10 |
 | NG.2 docs-for-ai 同步<br>（Deliverable: docs 终态化 diff；deps: NG.1；Item Type: Fix；各 WI 持续同步至终态） | done | NG.1 |
 
 > Milestone 状态派生：其下全部 Work Item `done` 时自动 `done`。
@@ -194,15 +203,19 @@ flowchart TD
     M6 --> M9
     M7 --> M9
     M8 --> M9
+    M5 --> M10[M10 平台语义层 code-semantics]
     M9 --> MG[MG 验证与收口 NG.1+NG.2]
+    M10 --> MG
 ```
+
+> M10 是后增里程碑（`platform-semantics-design.md` 立项），不纳入 M9 的 deps 组合（M9 验收契约保持不变）；NG 收口以 NG.1 deps 为准（含 M10）。
 
 > M9 依赖全部 M1-M8（WI 级：N9.1 deps = M1–M8 全部 WI）：以 nop-entropy 自身为索引对象的端到端 AI 验收，是功能补全的压轴验证。MG 收口必须以 M9 通过为前提；NG.2 属于 MG 内部收尾项（deps NG.1），不是独立下游节点。
 
 ## 6. 横切关注点
 
 - **执行模式**：Mission Driver 按里程碑顺序取第一个 `todo`；里程碑内 **WI deps 是唯一并行屏障**，无 deps 关系的 WI 允许并行。每 Work Item 起草 plan → 独立草案审查 → 执行 → 独立 closure audit → 标 `done`。
-- **保护区域**：ORM 模型变更（N1.2/N3.2/N6.2）、跨模块 API、生成管线按 `AGENTS.md` 属 `plan-first`，执行前须 owner doc + 测试；**N6.5 触碰 action-auth 资源面/权限模型边界，属 `ask-first`**，plan 期显式裁定并人工确认。
+- **保护区域**：ORM 模型变更（N1.2/N3.2/N6.2）、跨模块 API、生成管线按 `AGENTS.md` 属 `plan-first`，执行前须 owner doc + 测试；**N6.5 触碰 action-auth 资源面/权限模型边界，属 `ask-first`**，plan 期显式裁定并人工确认；**N10.1 触碰 nop-code-core 语义应用阶段（规则引擎挂接点），属 `plan-first`**；N10.3 各框架 fixture 仅含自写样例源码，不引入外部框架运行时依赖（断言走 nop-code 自身分析结果，不跑被测框架）。
 - **不做 MCP**：所有新能力经 GraphQL BizModel 暴露；不新建 MCP 服务、不新建自有 REST 端点（Nop 标准 `/r/`、`/jsonrpc` 适配除外）。
 - **复用 `IGraph`**：不新造 `ICallGraph`/`ISymbolTable`。
 - **文档同步**：涉及 API 变更时同步更新 `query-api-design.md` + `docs-for-ai/03-modules/nop-code.md`。

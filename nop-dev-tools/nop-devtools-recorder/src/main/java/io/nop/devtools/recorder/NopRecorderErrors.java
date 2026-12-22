@@ -75,4 +75,12 @@ public interface NopRecorderErrors {
     ErrorCode ERR_DEVTOOLS_RECORDER_TOUCH_LEDGER_MERGE_ARGS_EMPTY = define(
             "nop.err.devtools.recorder.touch-ledger-merge-args-empty",
             "touch ledger merge requires at least one ledgerId");
+
+    ErrorCode ERR_DEVTOOLS_RECORDER_TOUCH_LEDGER_INVALID_ID = define(
+            "nop.err.devtools.recorder.touch-ledger-invalid-id",
+            "invalid ledgerId (expected 64-char lowercase hex sha256)");
+
+    ErrorCode ERR_DEVTOOLS_RECORDER_REPLAY_VAR_UNRESOLVED = define(
+            "nop.err.devtools.recorder.replay-var-unresolved",
+            "unresolved @var: marker in replay request (variable was not extracted)");
 }

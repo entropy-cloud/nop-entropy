@@ -4,7 +4,8 @@ import type { ScreenshotMode } from './artifacts.js';
 import { type VisualMode } from './visual-snapshot.js';
 import { type ShardOptions } from './worker-plan.js';
 export interface CliArgs {
-    spec?: string;
+    /** Repeatable --spec; empty/undefined in --dir / full modes. */
+    specs?: string[];
     dir?: string;
     baseUrl: string;
     timeoutMs: number;
@@ -55,7 +56,7 @@ export { collectSpecFiles } from './spec-discovery.js';
  * packages/flux-test-server/dist/cli.js → packages/flux-test-driver/src/index.ts.
  */
 export declare function resolveDriverEntryPath(explicit?: string): string;
-export declare function deriveRunMode(args: Pick<CliArgs, 'spec' | 'dir'>): RunHistoryMode;
+export declare function deriveRunMode(args: Pick<CliArgs, 'specs' | 'dir'>): RunHistoryMode;
 export declare function parseArgs(argv: string[]): CliArgs;
 export declare function sharedRunOptions(args: CliArgs): {
     reportPath: string | undefined;

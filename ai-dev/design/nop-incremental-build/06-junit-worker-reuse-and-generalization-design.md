@@ -37,7 +37,11 @@ worker → parent: hello（启动即发）→ 每类一条 {"class":"io.x.Y","te
 - **逐类异常隔离**：单类 discovery/执行异常（如 optional 依赖 CNFE）折算为该类失败结果，**不杀死 worker**；
 - **崩溃检测**：worker 非正常退出 = parent 读到 EOF → 未完成类标记 `workerCrashed`，派发给新 worker，并触发该类的差分重跑；parent 对 protocol 队列分片 poll，死 worker 在 500ms 内被识别（不得在尸体上等满看门狗周期）；
 - **stderr 尾部捕获**：worker 全程 stderr 保留尾部 ~4KB，随失败路径入 JSON（可诊断性）；
-- **超时**：单类执行超时（`nop.ib.forkTimeoutSeconds`）→ parent 杀 worker → 同上兜底；挂死类不能再阻塞模块（per-class fork 模型已有的性质保持）；
+- **超时**：单类执行超时（`nop.ib.forkTimeoutSeconds`）→ parent 杀 worker → 同上兜底；挂死类不能再阻塞模块（per-class fork 模型已有的性质保持）。超时是确定性失败：worker 级不重试，module 级差分重跑也跳过该轮（结果保留 `timedOut` 事实），不得让同类再消耗一个完整重跑预算；
+- **协议通道与被测代码隔离**：worker 启动时捕获真实 stdout 作为协议写端，协议帧前保证换行边界；每类执行前后快照/恢复 `System.in/out/err`（reset 钩子同处隔离窗口内），测试期间 stdin 为 EOF，绝不暴露协议管道；
+- **协议帧 nonce**：每 worker 一个随机 nonce，parent 只接受回显匹配的协议帧。nonce 是可选协议字段——旧 parent 不带 nonce 时 worker 走 legacy 接受路径，保证滚动升级兼容。威胁模型是权限内的误污染，不防被测代码刻意读取系统属性或关闭标准 fd；
+- **有界读取**：worker stdout/stderr、fork stdout/stderr、Maven pump 与协议输入均按单行硬上限读取；stdout 协议通道超限判 worker dead，诊断类通道截断保留尾部；
+- **进程清理**：worker 退役或被杀时同步终止其派生进程，之后才允许重试路径 spawn 替代 worker；
 - **cwd 硬约束**不变：worker 启动目录 = 模块 basedir；classpath = 模块物化 test classpath，禁止跨模块合并。
 
 ## 三、重置 SPI 与通用化

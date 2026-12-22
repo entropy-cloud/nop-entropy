@@ -861,7 +861,7 @@ public class _NopAiGenFile extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiGenFileHistory.PROP_NAME_genFile, null,io.nop.ai.dao.entity.NopAiGenFileHistory.class);
 
     /**
-     * 历史版本。 refPropName: genFile, keyProp: {rel.keyProp}
+     * 历史版本。 refPropName: genFile, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiGenFileHistory> getHistoryRecords(){
        return _historyRecords;
@@ -871,7 +871,7 @@ public class _NopAiGenFile extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiTestCase.PROP_NAME_genFile, null,io.nop.ai.dao.entity.NopAiTestCase.class);
 
     /**
-     * 测试用例。 refPropName: genFile, keyProp: {rel.keyProp}
+     * 测试用例。 refPropName: genFile, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiTestCase> getTestCases(){
        return _testCases;

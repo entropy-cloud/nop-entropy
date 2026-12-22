@@ -740,7 +740,7 @@ public class _NopAuthGroup extends DynamicOrmEntity{
         io.nop.auth.dao.entity.NopAuthGroup.PROP_NAME_parent, null,io.nop.auth.dao.entity.NopAuthGroup.class);
 
     /**
-     * 子分组。 refPropName: parent, keyProp: {rel.keyProp}
+     * 子分组。 refPropName: parent, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthGroup> getChildren(){
        return _children;
@@ -750,7 +750,7 @@ public class _NopAuthGroup extends DynamicOrmEntity{
         io.nop.auth.dao.entity.NopAuthGroupDept.PROP_NAME_group, null,io.nop.auth.dao.entity.NopAuthGroupDept.class);
 
     /**
-     * 部门映射。 refPropName: group, keyProp: {rel.keyProp}
+     * 部门映射。 refPropName: group, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthGroupDept> getDeptMappings(){
        return _deptMappings;
@@ -760,7 +760,7 @@ public class _NopAuthGroup extends DynamicOrmEntity{
         io.nop.auth.dao.entity.NopAuthGroupUser.PROP_NAME_group, null,io.nop.auth.dao.entity.NopAuthGroupUser.class);
 
     /**
-     * 用户映射。 refPropName: group, keyProp: {rel.keyProp}
+     * 用户映射。 refPropName: group, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthGroupUser> getUserMappings(){
        return _userMappings;

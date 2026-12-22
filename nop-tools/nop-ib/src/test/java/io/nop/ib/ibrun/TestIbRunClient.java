@@ -1,8 +1,8 @@
 package io.nop.ib.ibrun;
 
-import com.sun.net.httpserver.HttpServer;  
 import io.nop.ib.model.IbModel;
 import io.nop.ib.json.JsonOut;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;

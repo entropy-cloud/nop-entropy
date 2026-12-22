@@ -1,6 +1,6 @@
 # 字段全链改名（billingDate→paymentDate 金样 replay 工作流）
 
-> 来源：ai-dev/plans/2659-wi-r4-golden-rename-e2e.md（WI-R4 端到端金样验证，过程记录）。
+> 来源：WI-R4 端到端金样验证（2026-12-21）。
 > 金样：nop-app-erp commit `01e86fc9b`（31 代码面文件）；replay 实测 18/18 共有文件 **byte 级一致**（2026-12-21）。
 
 ## 适用场景
@@ -77,7 +77,7 @@ mvn package -DskipTests -pl <domain>-codegen,<domain>-meta,<domain>-web,<domain>
 | `_gen/_<Entity>.java`、`_app.orm.xml`、`deploy/sql/{mysql,oracle,postgresql}/_create_<domain>.sql` | `<domain>-codegen` postcompile `gen-orm.xgen`（渲染 `/nop/templates/orm`，含 deploy SQL） |
 | `.<Entity>.xmeta`、i18n en/zh-CN、**api `Input/OutputBean`** | `<domain>-meta` precompile `gen-meta.xgen` + postcompile `gen-i18n.xgen` + `gen-crud-api.xgen`（api bean 由 crud-api 模板再生成——pre-flight 已验证） |
 | `_gen/_<Entity>.view.xml` | `<domain>-web` precompile `gen-page.xgen` |
-| _templates JSON 渲染副产品 | codegen 渲染副产品 |
+| 模板内嵌 JSON 片段 | codegen 渲染副产品 |
 
 注意：其他域 deploy SQL（如 crm/log）只有其自身模型/模板触发时才再生成；改动若源自无关 WI（如 label 变更）应在报告中标注归属，不混入改名分母。
 

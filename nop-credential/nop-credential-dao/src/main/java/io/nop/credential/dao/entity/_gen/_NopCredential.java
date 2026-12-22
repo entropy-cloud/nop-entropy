@@ -1028,7 +1028,7 @@ public class _NopCredential extends DynamicOrmEntity{
         io.nop.credential.dao.entity.NopCredentialUsage.PROP_NAME_credential, null,io.nop.credential.dao.entity.NopCredentialUsage.class);
 
     /**
-     * 凭证使用记录。 refPropName: credential, keyProp: {rel.keyProp}
+     * 凭证使用记录。 refPropName: credential, keyProp: 
      */
     public final IOrmEntitySet<io.nop.credential.dao.entity.NopCredentialUsage> getUsages(){
        return _usages;
@@ -1038,7 +1038,7 @@ public class _NopCredential extends DynamicOrmEntity{
         io.nop.credential.dao.entity.NopCredentialAuth.PROP_NAME_credential, null,io.nop.credential.dao.entity.NopCredentialAuth.class);
 
     /**
-     * 凭证取用授权。 refPropName: credential, keyProp: {rel.keyProp}
+     * 凭证取用授权。 refPropName: credential, keyProp: 
      */
     public final IOrmEntitySet<io.nop.credential.dao.entity.NopCredentialAuth> getAuths(){
        return _auths;

@@ -763,7 +763,7 @@ public class _NopMetaOrmModel extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntity.PROP_NAME_ormModel, null,io.nop.metadata.dao.entity.NopMetaEntity.class);
 
     /**
-     * 元数据实体集。 refPropName: ormModel, keyProp: {rel.keyProp}
+     * 元数据实体集。 refPropName: ormModel, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntity> getEntities(){
        return _entities;
@@ -773,7 +773,7 @@ public class _NopMetaOrmModel extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaDomain.PROP_NAME_ormModel, null,io.nop.metadata.dao.entity.NopMetaDomain.class);
 
     /**
-     * 域定义集。 refPropName: ormModel, keyProp: {rel.keyProp}
+     * 域定义集。 refPropName: ormModel, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaDomain> getDomains(){
        return _domains;
@@ -783,7 +783,7 @@ public class _NopMetaOrmModel extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaDict.PROP_NAME_ormModel, null,io.nop.metadata.dao.entity.NopMetaDict.class);
 
     /**
-     * 字典集。 refPropName: ormModel, keyProp: {rel.keyProp}
+     * 字典集。 refPropName: ormModel, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaDict> getDicts(){
        return _dicts;

@@ -780,7 +780,7 @@ public class _NopTaskDefinition extends DynamicOrmEntity{
         io.nop.task.dao.entity.NopTaskDefinitionAuth.PROP_NAME_taskDefinition, null,io.nop.task.dao.entity.NopTaskDefinitionAuth.class);
 
     /**
-     * 逻辑流定义权限。 refPropName: taskDefinition, keyProp: {rel.keyProp}
+     * 逻辑流定义权限。 refPropName: taskDefinition, keyProp: 
      */
     public final IOrmEntitySet<io.nop.task.dao.entity.NopTaskDefinitionAuth> getDefinitionAuths(){
        return _definitionAuths;

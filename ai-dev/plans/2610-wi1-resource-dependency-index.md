@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-12-18
-> Source: `docs/roadmaps/deep-analysis-roadmap.md` WI1（M1）；Owner design: `nop-code/design/deep-nop-analysis-design.md` §3.2 / §4.1
+> Source: `ai-dev/backlog/deep-analysis-roadmap.md` WI1（M1）；Owner design: `ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md` §3.2 / §4.1
 > Related: WI2（Delta 覆盖建模）、WI3（GraphQL 查询面）在本 plan 的基础之上，各自独立建 plan
 > Review: 2 轮独立对抗性审查完成（2026-12-18）；第 1 轮 1 Blocker + 6 Major，第 2 轮 3 个段落级修订（indexId 写回设计文档、load-failure 边形状、反向依赖重建），均已修复并经 reviewer 预批准可执行
 

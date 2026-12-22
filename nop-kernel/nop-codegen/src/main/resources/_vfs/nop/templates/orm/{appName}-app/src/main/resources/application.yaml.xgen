@@ -36,6 +36,11 @@ nop:
     schema-introspection:
       enabled: true
 
+# nop-actuator 随应用打包，但默认不启用：仅显式配置才注册端点
+# （nop.actuator.enabled=true 且 nop.actuator.endpoint.<id>.enabled=true，限 admin 角色）
+  actuator:
+    enabled: false
+
 # devservices 会启用testcontainers来管理测试数据库
 quarkus:
   dev:

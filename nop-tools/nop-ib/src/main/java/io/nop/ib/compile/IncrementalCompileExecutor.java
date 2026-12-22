@@ -1,8 +1,6 @@
 package io.nop.ib.compile;
 
 import io.nop.ib.NopIbException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import io.nop.ib.index.ClassInfo;
 import io.nop.ib.index.UnitIndex;
 import io.nop.ib.index.UnitIndexer;
@@ -11,6 +9,8 @@ import io.nop.ib.javac.JavaCompilerFacade;
 import io.nop.ib.model.IbModel;
 import io.nop.ib.model.IbModule;
 import io.nop.ib.scope.PlanResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;

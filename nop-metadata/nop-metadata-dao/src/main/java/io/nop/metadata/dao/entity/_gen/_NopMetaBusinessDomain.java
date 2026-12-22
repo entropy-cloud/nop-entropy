@@ -916,7 +916,7 @@ public class _NopMetaBusinessDomain extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaBusinessDomain.PROP_NAME_parentDomain, null,io.nop.metadata.dao.entity.NopMetaBusinessDomain.class);
 
     /**
-     * 子域集。 refPropName: parentDomain, keyProp: {rel.keyProp}
+     * 子域集。 refPropName: parentDomain, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaBusinessDomain> getChildDomains(){
        return _childDomains;
@@ -926,7 +926,7 @@ public class _NopMetaBusinessDomain extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaDataProduct.PROP_NAME_businessDomain, null,io.nop.metadata.dao.entity.NopMetaDataProduct.class);
 
     /**
-     * 数据产品集。 refPropName: businessDomain, keyProp: {rel.keyProp}
+     * 数据产品集。 refPropName: businessDomain, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaDataProduct> getDataProducts(){
        return _dataProducts;

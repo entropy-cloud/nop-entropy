@@ -193,7 +193,6 @@ public class TestSilentSwallowFormalization {
 
                 // Datasource (4 catches in MetaDataSourceConnectionProcessor)
                 Arguments.of("ERR_DATASOURCE_TEST_CONNECT_FAILED", NopMetadataErrors.ERR_DATASOURCE_TEST_CONNECT_FAILED),
-                Arguments.of("ERR_DATASOURCE_SECURITY_CHECK_SKIPPED", NopMetadataErrors.ERR_DATASOURCE_SECURITY_CHECK_SKIPPED),
                 Arguments.of("ERR_DATASOURCE_HOST_RESOLVE_SKIPPED", NopMetadataErrors.ERR_DATASOURCE_HOST_RESOLVE_SKIPPED),
                 Arguments.of("ERR_DATASOURCE_PORT_PARSE_SKIPPED", NopMetadataErrors.ERR_DATASOURCE_PORT_PARSE_SKIPPED),
 

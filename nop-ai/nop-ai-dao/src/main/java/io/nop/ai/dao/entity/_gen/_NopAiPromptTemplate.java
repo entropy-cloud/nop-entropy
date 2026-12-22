@@ -685,7 +685,7 @@ public class _NopAiPromptTemplate extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiPromptTemplateHistory.PROP_NAME_template, null,io.nop.ai.dao.entity.NopAiPromptTemplateHistory.class);
 
     /**
-     * 历史版本。 refPropName: template, keyProp: {rel.keyProp}
+     * 历史版本。 refPropName: template, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiPromptTemplateHistory> getHistoryRecords(){
        return _historyRecords;
@@ -695,7 +695,7 @@ public class _NopAiPromptTemplate extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiChatRequest.PROP_NAME_template, null,io.nop.ai.dao.entity.NopAiChatRequest.class);
 
     /**
-     * 测试请求。 refPropName: template, keyProp: {rel.keyProp}
+     * 测试请求。 refPropName: template, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiChatRequest> getRequests(){
        return _requests;

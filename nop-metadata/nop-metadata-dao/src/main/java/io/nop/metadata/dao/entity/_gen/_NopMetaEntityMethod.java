@@ -1054,7 +1054,7 @@ public class _NopMetaEntityMethod extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaMethodArg.PROP_NAME_method, null,io.nop.metadata.dao.entity.NopMetaMethodArg.class);
 
     /**
-     * 方法参数集。 refPropName: method, keyProp: {rel.keyProp}
+     * 方法参数集。 refPropName: method, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaMethodArg> getArgs(){
        return _args;

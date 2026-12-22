@@ -1490,7 +1490,7 @@ public class _NopAiSession extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiSession.PROP_NAME_parentSession, null,io.nop.ai.dao.entity.NopAiSession.class);
 
     /**
-     * 子会话。 refPropName: parentSession, keyProp: {rel.keyProp}
+     * 子会话。 refPropName: parentSession, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiSession> getChildSessions(){
        return _childSessions;
@@ -1500,7 +1500,7 @@ public class _NopAiSession extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiSessionMessage.PROP_NAME_session, null,io.nop.ai.dao.entity.NopAiSessionMessage.class);
 
     /**
-     * 消息列表。 refPropName: session, keyProp: {rel.keyProp}
+     * 消息列表。 refPropName: session, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiSessionMessage> getMessages(){
        return _messages;
@@ -1510,7 +1510,7 @@ public class _NopAiSession extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiSessionContext.PROP_NAME_session, null,io.nop.ai.dao.entity.NopAiSessionContext.class);
 
     /**
-     * 上下文快照。 refPropName: session, keyProp: {rel.keyProp}
+     * 上下文快照。 refPropName: session, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiSessionContext> getContexts(){
        return _contexts;
@@ -1520,7 +1520,7 @@ public class _NopAiSession extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiSessionInput.PROP_NAME_session, null,io.nop.ai.dao.entity.NopAiSessionInput.class);
 
     /**
-     * 输入队列。 refPropName: session, keyProp: {rel.keyProp}
+     * 输入队列。 refPropName: session, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiSessionInput> getInputs(){
        return _inputs;
@@ -1530,7 +1530,7 @@ public class _NopAiSession extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiTodo.PROP_NAME_session, null,io.nop.ai.dao.entity.NopAiTodo.class);
 
     /**
-     * 待办列表。 refPropName: session, keyProp: {rel.keyProp}
+     * 待办列表。 refPropName: session, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiTodo> getTodos(){
        return _todos;
@@ -1540,7 +1540,7 @@ public class _NopAiSession extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiEvent.PROP_NAME_session, null,io.nop.ai.dao.entity.NopAiEvent.class);
 
     /**
-     * 事件日志。 refPropName: session, keyProp: {rel.keyProp}
+     * 事件日志。 refPropName: session, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiEvent> getEvents(){
        return _events;

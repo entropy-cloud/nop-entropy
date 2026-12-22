@@ -158,4 +158,78 @@ class TestJavaUsageKindsAndDataFlow {
         assertTrue(result.getDataFlows().size() <= 1000,
                 "Flows should be capped at MAX_FLOWS_PER_METHOD");
     }
+
+    @Test
+    void nestedLocalClassMethodDoesNotWipeOuterFlows() {
+        // F-nop-code-dao-api-core-04：方法体内匿名类/局部类的方法 reset 不能清掉外层已收集的流
+        String src = "package io.nop.test;\n" +
+                "public class Outer {\n" +
+                "    public int run(int seed) {\n" +
+                "        java.util.function.IntSupplier s = new java.util.function.IntSupplier() {\n" +
+                "            public int getAsInt() { int inner = 1; return inner; }\n" +
+                "        };\n" +
+                "        int use = seed + 2;\n" +
+                "        return use;\n" +
+                "    }\n" +
+                "}\n";
+        CodeFileAnalysisResult result = analyzer.analyze("Outer.java", src);
+        CodeSymbol run = findSymbol(result.getSymbols(), "run");
+        assertNotNull(run);
+        List<CodeDataFlow> flows = result.getDataFlows().stream()
+                .filter(f -> run.getId().equals(f.getEnclosingSymbolId()))
+                .toList();
+        assertTrue(flows.stream().anyMatch(f -> f.getFlowKind() == CodeDataFlow.FlowKind.PARAMETER
+                        && "seed".equals(f.getVarName())),
+                "Outer method PARAMETER flow must survive the nested local-class method reset");
+    }
+
+    @Test
+    void constructorProducesDataFlows() {
+        // F-nop-code-dao-api-core-04：构造器此前既不 reset 也不 flush，流永远为空
+        String src = "package io.nop.test;\n" +
+                "public class Holder {\n" +
+                "    public Holder(int initial) {\n" +
+                "        int doubled = initial * 2;\n" +
+                "        System.out.println(doubled);\n" +
+                "    }\n" +
+                "}\n";
+        CodeFileAnalysisResult result = analyzer.analyze("Holder.java", src);
+        CodeSymbol ctor = result.getSymbols().stream()
+                .filter(s -> s.getKind() == io.nop.code.core.model.CodeSymbolKind.CONSTRUCTOR)
+                .findFirst().orElse(null);
+        assertNotNull(ctor, "constructor symbol should be extracted");
+        List<CodeDataFlow> flows = result.getDataFlows().stream()
+                .filter(f -> ctor.getId().equals(f.getEnclosingSymbolId()))
+                .toList();
+        assertTrue(flows.stream().anyMatch(f -> f.getFlowKind() == CodeDataFlow.FlowKind.PARAMETER
+                        && "initial".equals(f.getVarName())),
+                "Constructor parameter should produce a PARAMETER flow");
+        assertTrue(flows.stream().anyMatch(f -> "doubled".equals(f.getVarName())),
+                "Constructor local def-use should produce a flow");
+    }
+
+    @Test
+    void dataFlowPairsLexicallyEarlierDef() {
+        // F-nop-code-dao-api-core-05：使用点必须配到其之前最近的定义，而不是方法内最后一次定义
+        String src = "package io.nop.test;\n" +
+                "public class Reassign {\n" +
+                "    public int m(int x) {\n" +
+                "        int y = x;\n" +   // use(x) 应配到形参定义（本行之前）
+                "        x = 5;\n" +      // 重定义在 use 之后，不得被 y 的 use 配到
+                "        return y;\n" +
+                "    }\n" +
+                "}\n";
+        CodeFileAnalysisResult result = analyzer.analyze("Reassign.java", src);
+        CodeSymbol m = findSymbol(result.getSymbols(), "m");
+        assertNotNull(m);
+        // 形参 x 的 PARAMETER 定义位置 = 方法声明起始行（第 3 行）
+        List<CodeDataFlow> xFlows = result.getDataFlows().stream()
+                .filter(f -> m.getId().equals(f.getEnclosingSymbolId()))
+                .filter(f -> "x".equals(f.getVarName()))
+                .toList();
+        assertFalse(xFlows.isEmpty(), "use of 'x' should pair with a preceding def");
+        assertTrue(xFlows.stream().allMatch(f -> f.getDefLine() == 3),
+                "use of 'x' must pair with the def before it (method declaration line), not the later reassignment; got "
+                        + xFlows.stream().map(f -> String.valueOf(f.getDefLine())).toList());
+    }
 }

@@ -236,5 +236,11 @@ export function createBundleCache() {
         stats() {
             return { ...statsCounter };
         },
+        clear() {
+            specCache.clear();
+            standaloneCache.clear();
+            statsCounter.hits = 0;
+            statsCounter.misses = 0;
+        },
     };
 }

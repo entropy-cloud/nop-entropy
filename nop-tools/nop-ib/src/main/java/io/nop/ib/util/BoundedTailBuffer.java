@@ -34,8 +34,18 @@ public final class BoundedTailBuffer implements Appendable {
             if (s.charAt(i) == '\n')
                 totalLines++;
         }
-        buf.append(s, start, end);
-        trimIfNeeded();
+        int n = end - start;
+        if (n >= maxChars) {
+            // a single oversized chunk must never be materialized in full first
+            // (the historical OOM was one 2GB append): the buffer's contract is
+            // tail retention, so drop the older content and keep the chunk tail
+            buf.setLength(0);
+            buf.append(s, end - maxChars, end);
+            truncated = true;
+        } else {
+            buf.append(s, start, end);
+            trimIfNeeded();
+        }
         return this;
     }
 

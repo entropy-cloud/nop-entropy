@@ -1051,7 +1051,7 @@ public class _NopAuthMfaSetting extends DynamicOrmEntity{
         io.nop.auth.dao.entity.NopAuthMfaRecoveryCode.PROP_NAME_setting, null,io.nop.auth.dao.entity.NopAuthMfaRecoveryCode.class);
 
     /**
-     * 恢复码。 refPropName: setting, keyProp: {rel.keyProp}
+     * 恢复码。 refPropName: setting, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthMfaRecoveryCode> getRecoveryCodes(){
        return _recoveryCodes;

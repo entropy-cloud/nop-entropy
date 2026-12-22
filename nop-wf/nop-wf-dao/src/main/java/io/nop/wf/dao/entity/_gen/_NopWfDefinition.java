@@ -1074,7 +1074,7 @@ public class _NopWfDefinition extends DynamicOrmEntity{
         io.nop.wf.dao.entity.NopWfDefinitionAuth.PROP_NAME_wfDefinition, null,io.nop.wf.dao.entity.NopWfDefinitionAuth.class);
 
     /**
-     * 工作流定义权限。 refPropName: wfDefinition, keyProp: {rel.keyProp}
+     * 工作流定义权限。 refPropName: wfDefinition, keyProp: 
      */
     public final IOrmEntitySet<io.nop.wf.dao.entity.NopWfDefinitionAuth> getDefinitionAuths(){
        return _definitionAuths;

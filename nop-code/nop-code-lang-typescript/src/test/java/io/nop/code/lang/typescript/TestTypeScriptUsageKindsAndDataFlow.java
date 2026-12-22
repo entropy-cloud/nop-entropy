@@ -90,4 +90,49 @@ class TestTypeScriptUsageKindsAndDataFlow {
                         && f.getFlowKind() == CodeDataFlow.FlowKind.PARAMETER),
                 "Parameter 'x' should produce a PARAMETER flow");
     }
+
+    @Test
+    void nestedFunctionDoesNotLeakIntoOuterFlows() {
+        // F-nop-code-dao-api-core-05：嵌套箭头函数的局部变量/形参不得并入外层函数的流
+        String src = "export function outer(a: number) {\n" +
+                "  const f = (b: number) => { let inner = b * 2; return inner; };\n" +
+                "  return a + 1;\n" +
+                "}\n";
+        CodeFileAnalysisResult result = analyzer.analyze("nested.ts", src);
+        CodeSymbol outer = findSymbol(result.getSymbols(), "outer");
+        assertNotNull(outer);
+        List<CodeDataFlow> flows = result.getDataFlows().stream()
+                .filter(f -> outer.getId().equals(f.getEnclosingSymbolId()))
+                .toList();
+        assertFalse(flows.stream().anyMatch(f -> "b".equals(f.getVarName())),
+                "nested function's parameter must not leak into outer function flows");
+        assertFalse(flows.stream().anyMatch(f -> "inner".equals(f.getVarName())),
+                "nested function's local def must not leak into outer function flows");
+        assertTrue(flows.stream().anyMatch(f -> "a".equals(f.getVarName())
+                        && f.getFlowKind() == CodeDataFlow.FlowKind.PARAMETER),
+                "outer parameter flow should still be produced");
+    }
+
+    @Test
+    void returnsUsageOnlyTargetsTypeSymbols() {
+        // F-nop-code-dao-api-core-10：同名方法/变量不得被当作返回类型目标
+        String src = "interface SomeType { v: number }\n" +
+                "function SomeType() { return 2; }\n" +
+                "function makeIt(): SomeType { return null as any; }\n";
+        CodeFileAnalysisResult result = analyzer.analyze("shortname.ts", src);
+        // SomeType 既是接口又是同名函数：RETURNS 必须解析到类型符号（接口），不能命中函数
+        List<CodeUsage> returns = result.getUsages().stream()
+                .filter(u -> u.getKind() == CodeUsageKind.RETURNS
+                        && "SomeType".equals(u.getTargetQualifiedName()))
+                .toList();
+        assertFalse(returns.isEmpty(), "RETURNS usage toward SomeType should resolve");
+        for (CodeUsage u : returns) {
+            CodeSymbol target = result.getSymbols().stream()
+                    .filter(s -> s.getId().equals(u.getResolvedTargetId()))
+                    .findFirst().orElse(null);
+            assertNotNull(target, "resolved target id should point at a known symbol");
+            assertTrue(io.nop.code.core.model.CodeSymbolKind.isTypeKind(target.getKind()),
+                    "RETURNS target must be a type-kind symbol, got kind=" + target.getKind());
+        }
+    }
 }

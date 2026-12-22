@@ -864,7 +864,7 @@ public class _NopMetaProfilingRule extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaProfilingResult.PROP_NAME_profilingRule, null,io.nop.metadata.dao.entity.NopMetaProfilingResult.class);
 
     /**
-     * 剖析结果集。 refPropName: profilingRule, keyProp: {rel.keyProp}
+     * 剖析结果集。 refPropName: profilingRule, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaProfilingResult> getResults(){
        return _results;

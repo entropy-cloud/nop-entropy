@@ -890,7 +890,7 @@ public class _NopAiRequirement extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiRequirement.PROP_NAME_parent, null,io.nop.ai.dao.entity.NopAiRequirement.class);
 
     /**
-     * 子需求。 refPropName: parent, keyProp: {rel.keyProp}
+     * 子需求。 refPropName: parent, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiRequirement> getChildren(){
        return _children;
@@ -900,7 +900,7 @@ public class _NopAiRequirement extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiRequirementHistory.PROP_NAME_requirement, null,io.nop.ai.dao.entity.NopAiRequirementHistory.class);
 
     /**
-     * 历史版本。 refPropName: requirement, keyProp: {rel.keyProp}
+     * 历史版本。 refPropName: requirement, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiRequirementHistory> getHistoryRecords(){
        return _historyRecords;
@@ -910,7 +910,7 @@ public class _NopAiRequirement extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiGenFile.PROP_NAME_requirement, null,io.nop.ai.dao.entity.NopAiGenFile.class);
 
     /**
-     * 关联文件。 refPropName: requirement, keyProp: {rel.keyProp}
+     * 关联文件。 refPropName: requirement, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiGenFile> getGeneratedFiles(){
        return _generatedFiles;
@@ -920,7 +920,7 @@ public class _NopAiRequirement extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiTestCase.PROP_NAME_requirement, null,io.nop.ai.dao.entity.NopAiTestCase.class);
 
     /**
-     * 测试用例。 refPropName: requirement, keyProp: {rel.keyProp}
+     * 测试用例。 refPropName: requirement, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiTestCase> getTestCases(){
        return _testCases;

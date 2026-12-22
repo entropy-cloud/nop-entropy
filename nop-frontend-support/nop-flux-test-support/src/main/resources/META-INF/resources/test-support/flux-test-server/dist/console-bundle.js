@@ -26061,50 +26061,14 @@
 
   // ../ui/src/components/ui/button.tsx
   var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
-  var buttonVariants = cva(
-    // [G1-R2-视角3-02] pressed-state visual branches live in the VARIANT table
-    // (below): consumers that emit `aria-pressed` / `data-active` (flux button
-    // renderer) get a subtle pressed treatment consistent with each variant's
-    // hover weight. Attribute-gated — buttons that never set the tokens render
-    // byte-identical to before.
-    "nop-haptic group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-    {
-      variants: {
-        variant: {
-          default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80 aria-pressed:bg-primary/85 data-active:bg-primary/85",
-          // [G1-视角2-01][G7-视角2-01]: `primary` is the schema-facing main-action
-          // convention (styling-system.md) — resolve it to the same filled weight
-          // instead of falling out of the cva table as bare text.
-          primary: "bg-primary text-primary-foreground [a]:hover:bg-primary/80 aria-pressed:bg-primary/85 data-active:bg-primary/85",
-          outline: "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground data-active:bg-muted data-active:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-          secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground aria-pressed:bg-secondary/80 data-active:bg-secondary/80",
-          ghost: "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground data-active:bg-muted data-active:text-foreground dark:hover:bg-muted/50",
-          destructive: "bg-destructive/10 text-destructive hover:bg-destructive/20 aria-pressed:bg-destructive/20 data-active:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:aria-pressed:bg-destructive/30 dark:data-active:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-          link: "text-primary underline-offset-4 hover:underline aria-pressed:opacity-70 data-active:opacity-70",
-          info: "bg-info text-info-foreground [a]:hover:bg-info/80 aria-pressed:bg-info/80 data-active:bg-info/80",
-          success: "bg-success text-success-foreground [a]:hover:bg-success/80 aria-pressed:bg-success/80 data-active:bg-success/80",
-          warning: "bg-warning text-warning-foreground [a]:hover:bg-warning/80 aria-pressed:bg-warning/80 data-active:bg-warning/80",
-          danger: "bg-danger text-danger-foreground [a]:hover:bg-danger/80 aria-pressed:bg-danger/80 data-active:bg-danger/80",
-          light: "bg-muted text-foreground hover:bg-muted/80 aria-pressed:bg-muted/80 data-active:bg-muted/80",
-          dark: "bg-foreground text-background hover:bg-foreground/80 aria-pressed:bg-foreground/80 data-active:bg-foreground/80"
-        },
-        size: {
-          default: "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-          xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-          sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-          lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-          icon: "size-8",
-          "icon-xs": "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-          "icon-sm": "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-          "icon-lg": "size-9"
-        }
-      },
-      defaultVariants: {
-        variant: "default",
-        size: "default"
-      }
-    }
-  );
+  function buttonVariants({ variant = "default", size = "default", className } = {}) {
+    return cn(
+      "nop-haptic group/button nop-button",
+      `nop-button-variant-${variant ?? "default"}`,
+      `nop-button-size-${size ?? "default"}`,
+      className
+    );
+  }
   function Button3({
     className,
     variant = "default",
@@ -26115,6 +26079,8 @@
     children,
     ...props
   }) {
+    const resolvedVariant = variant ?? "default";
+    const resolvedSize = size ?? "default";
     return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
       Button,
       {
@@ -26123,8 +26089,10 @@
         type,
         disabled: disabled || loading || void 0,
         "aria-busy": loading || void 0,
-        className: cn(buttonVariants({ variant, size, className })),
+        className: cn(buttonVariants({ variant: resolvedVariant, size: resolvedSize }), className),
         ...props,
+        "data-variant": resolvedVariant,
+        "data-size": resolvedSize,
         children: [
           loading ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Spinner, {}) : null,
           children
@@ -26139,26 +26107,23 @@
   }
 
   // ../ui/src/components/ui/badge.tsx
-  var badgeVariants = cva(
-    "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3!",
-    {
-      variants: {
-        variant: {
-          default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
-          secondary: "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
-          destructive: "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
-          outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
-          ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
-          link: "text-primary underline-offset-4 hover:underline",
-          success: "bg-success/15 text-success dark:bg-success/20",
-          warning: "bg-warning/15 text-warning dark:bg-warning/20"
-        }
-      },
-      defaultVariants: {
-        variant: "default"
+  var badgeVariants = cva("nop-ui-badge group/badge", {
+    variants: {
+      variant: {
+        default: "nop-ui-badge-variant-default",
+        secondary: "nop-ui-badge-variant-secondary",
+        destructive: "nop-ui-badge-variant-destructive",
+        outline: "nop-ui-badge-variant-outline",
+        ghost: "nop-ui-badge-variant-ghost",
+        link: "nop-ui-badge-variant-link",
+        success: "nop-ui-badge-variant-success",
+        warning: "nop-ui-badge-variant-warning"
       }
+    },
+    defaultVariants: {
+      variant: "default"
     }
-  );
+  });
   function Badge({
     className,
     variant = "default",
@@ -26234,16 +26199,7 @@
         type,
         "data-slot": "input",
         "data-size": size,
-        className: cn(
-          "nop-input ",
-          "w-full min-w-0 rounded-lg border border-input bg-transparent py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
-          // [G6-视角4-01] unified control-height scale: Select/Button/InputGroup/
-          // NativeSelect all sit on the 32px default track, so Input default
-          // follows; the sm tier mirrors the Select/NativeSelect sm (h-7).
-          "data-[size=default]:h-8 data-[size=default]:px-3",
-          "data-[size=sm]:h-7 data-[size=sm]:px-2 data-[size=sm]:text-sm",
-          className
-        ),
+        className: cn("nop-input", className),
         ...props
       }
     );
@@ -27356,11 +27312,7 @@
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
       "div",
       {
-        className: cn(
-          "nop-native-select ",
-          "group/native-select relative w-fit has-[select:disabled]:opacity-50",
-          className
-        ),
+        className: cn("nop-native-select group/native-select", className),
         "data-slot": "native-select-wrapper",
         "data-size": size,
         children: [
@@ -27369,14 +27321,14 @@
             {
               "data-slot": "native-select",
               "data-size": size,
-              className: "h-8 w-full min-w-0 appearance-none rounded-lg border border-input bg-transparent py-1 pr-8 pl-2.5 text-sm transition-colors outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-[size=sm]:py-0.5 data-[size=xs]:h-7 data-[size=xs]:rounded-md data-[size=xs]:py-0 data-[size=xs]:text-xs dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+              className: "nop-native-select-control",
               ...props
             }
           ),
           /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
             ChevronDown,
             {
-              className: "pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground select-none",
+              className: "nop-native-select-icon",
               "aria-hidden": "true",
               "data-slot": "native-select-icon"
             }

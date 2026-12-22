@@ -2069,7 +2069,7 @@ public class _NopAuthUser extends DynamicOrmEntity implements IOrmCompactExtFiel
         io.nop.auth.dao.entity.NopAuthUserRole.PROP_NAME_user, null,io.nop.auth.dao.entity.NopAuthUserRole.class);
 
     /**
-     * 角色映射。 refPropName: user, keyProp: {rel.keyProp}
+     * 角色映射。 refPropName: user, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthUserRole> getRoleMappings(){
        return _roleMappings;
@@ -2079,7 +2079,7 @@ public class _NopAuthUser extends DynamicOrmEntity implements IOrmCompactExtFiel
         io.nop.auth.dao.entity.NopAuthUserSubstitution.PROP_NAME_user, null,io.nop.auth.dao.entity.NopAuthUserSubstitution.class);
 
     /**
-     * 代理人映射。 refPropName: user, keyProp: {rel.keyProp}
+     * 代理人映射。 refPropName: user, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthUserSubstitution> getSubstitutionMappings(){
        return _substitutionMappings;
@@ -2089,7 +2089,7 @@ public class _NopAuthUser extends DynamicOrmEntity implements IOrmCompactExtFiel
         io.nop.auth.dao.entity.NopAuthGroupUser.PROP_NAME_user, null,io.nop.auth.dao.entity.NopAuthGroupUser.class);
 
     /**
-     * 分组映射。 refPropName: user, keyProp: {rel.keyProp}
+     * 分组映射。 refPropName: user, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthGroupUser> getGroupMappings(){
        return _groupMappings;

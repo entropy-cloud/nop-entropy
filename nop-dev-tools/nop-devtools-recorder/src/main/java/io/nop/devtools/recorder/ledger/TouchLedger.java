@@ -3,10 +3,11 @@
  */
 package io.nop.devtools.recorder.ledger;
 
-import java.util.LinkedHashSet;
+import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -27,18 +28,26 @@ public final class TouchLedger {
     public static final class Entry {
         private final String kind;
         private final String touchKey;
-        private final Set<String> sourceSessions = new LinkedHashSet<>();
+        // 并发安全（P2 triage F-07）：record 快路径无锁 accumulate，多个请求线程可能并发
+        // 写入同一键；SkipListSet 保证线程安全且迭代序确定（blob 内容寻址 ledgerId 稳定）
+        private final Set<String> sourceSessions = new ConcurrentSkipListSet<>();
         private final AtomicLong count = new AtomicLong();
         private volatile long firstSeen;
         private volatile long lastSeen;
 
         Entry(String kind, String touchKey, String sessionId, long now) {
+            this(kind, touchKey, sessionId == null ? null : java.util.Collections.singleton(sessionId), now, 1L);
+        }
+
+        /** 批量构造（P2 triage F-08）：一次并入 count 次触达与完整来源会话集。 */
+        Entry(String kind, String touchKey, Collection<String> sessionIds, long now, long count) {
             this.kind = kind;
             this.touchKey = touchKey;
-            this.sourceSessions.add(sessionId);
+            if (sessionIds != null)
+                this.sourceSessions.addAll(sessionIds);
             this.firstSeen = now;
             this.lastSeen = now;
-            this.count.incrementAndGet();
+            this.count.addAndGet(count);
         }
 
         public String kind() {
@@ -70,6 +79,14 @@ public final class TouchLedger {
             lastSeen = now;
             if (sessionId != null)
                 sourceSessions.add(sessionId);
+        }
+
+        /** 批量累加：O(sessions) 而非 O(count)（P2 triage F-08）。 */
+        void accumulateBatch(Collection<String> sessionIds, long delta, long now) {
+            count.addAndGet(delta);
+            lastSeen = now;
+            if (sessionIds != null)
+                sourceSessions.addAll(sessionIds);
         }
     }
 
@@ -103,6 +120,34 @@ public final class TouchLedger {
         }
     }
 
+    /**
+     * 批量触达（P2 triage F-08）：count 次同键触达一次性并入，来源会话集完整并集——
+     * 复杂度 O(sessions) 而非 O(count)，merge 大 count 不再阻塞调用线程。
+     */
+    public void recordBatch(String kind, String touchKey, Collection<String> sessionIds, long count) {
+        if (count <= 0)
+            return;
+        String key = kind + ":" + touchKey;
+        long now = System.currentTimeMillis();
+        Entry existing = entries.get(key);
+        if (existing != null) {
+            existing.accumulateBatch(sessionIds, count, now);
+            return;
+        }
+        synchronized (this) {
+            existing = entries.get(key);
+            if (existing != null) {
+                existing.accumulateBatch(sessionIds, count, now);
+                return;
+            }
+            if (entries.size() >= maxEntries) {
+                droppedCount.incrementAndGet();
+                return;
+            }
+            entries.put(key, new Entry(kind, touchKey, sessionIds, now, count));
+        }
+    }
+
     public Map<String, Entry> query() {
         return entries;
     }
@@ -121,10 +166,8 @@ public final class TouchLedger {
      */
     public void mergeInto(TouchLedger target) {
         for (Entry e : entries.values()) {
-            for (int i = 0; i < e.count(); i++) {
-                String sessionId = e.sourceSessions().isEmpty() ? null : e.sourceSessions().iterator().next();
-                target.record(e.kind(), e.touchKey(), sessionId);
-            }
+            // 批量并入完整来源会话集（不再丢失 sourceSessions[0] 之外的来源）
+            target.recordBatch(e.kind(), e.touchKey(), e.sourceSessions(), e.count());
         }
     }
 }

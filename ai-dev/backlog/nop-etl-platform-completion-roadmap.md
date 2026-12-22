@@ -79,7 +79,7 @@
 ### M3 — 数据面补齐（P1）
 
 - [ ] WI5 NopMetaPipeline 执行器：给 `NopMetaPipeline` 实体接线——`schedule` 字段（或等价 cron）触发 nop-job；执行委托 nop-task（内含 batch step）或直接 BatchTaskRunner；先让「名存实亡」实体活过来，实现 dbt 式「模型编排执行」的最小可用形态。**pipeline↔nop-task 边界裁定作为本 WI 的 Decision 交付物**（pipeline 是轻量数据流定义内嵌 batch 引用，还是完整 task flow 的别名；不并入 WI0——WI0 只覆盖运行控制四件）。（Deliverable: 边界裁定 + 执行器 + 调度接线 + 测试；deps: WI0；Item Type: Decision + Feature）
-- [ ] WI6 DefaultBizEntityImporter 实现：实现通用实体导入（ORM 实体 + 批量 load + 事务档位）；与 `nop-batch-exp` CLI 收敛到同一 SPI；覆盖「配置权限表但不生效」式的占位陷阱（调用即抛 UnsupportedOperationException 现状）。（Deliverable: 导入实现 + 测试；deps: 无；Item Type: Feature）
+- [ ] WI6 DefaultBizEntityImporter 实现：实现通用实体导入（ORM 实体 + 批量 load + 事务档位）；与 `nop-batch-exp` CLI 收敛到同一 SPI；覆盖「配置权限表但不生效」式的占位陷阱（调用即抛 UnsupportedOperationException 现状）。**归属裁定（2026-12-21）**：业务导入语义由 `nop-data-bundle` 承接（见 `ai-dev/backlog/nop-data-bundle-roadmap.md`）；`nop-batch-biz` 的 `IBizEntityImporter` 只保留由应用层装配的委托门面，不另写一套导入语义；执行前须与该 roadmap 合并评审。（Deliverable: 导入实现 + 测试；deps: 无；Item Type: Feature）
 - [ ] WI7 nop-batch-exp Web/API 化：把 ExportDbTool/ImportDbTool 包一层 BizModel/HTTP，让导入导出可在管理端触发；复用 WI6 SPI；与 WI4 编排入口协同（导出/导入可作为管道步骤或独立操作）。（Deliverable: Web/API 入口 + 测试；deps: WI6；Item Type: Feature）
 - [ ] WI8 backfill 回填语义：nop-task 增加「按参数区间重复实例化」的 operator（或 nop-job 增加 backfill API）；对齐 Airflow backfill 心智（历史区间补跑、跳过已成功、失败续跑）；与 nop-job 分片/并发上限交互明确。（Deliverable: backfill 语义 + 测试；deps: WI0；Item Type: Feature）
 - [ ] WI9 metrics 自动接线：`BatchTaskRunner`/DSL builder 检测 IoC 中的 `MeterRegistry`，默认挂 `BatchTaskMetricsImpl`（实现已存在）；标签 job.name/task.name 就绪；消除「实现有、需手工 setMetrics」现状。（Deliverable: 自动挂载 + 测试；deps: 无；Item Type: Feature）

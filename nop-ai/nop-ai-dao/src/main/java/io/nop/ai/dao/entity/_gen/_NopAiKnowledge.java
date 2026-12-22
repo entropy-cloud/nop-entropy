@@ -584,7 +584,7 @@ public class _NopAiKnowledge extends DynamicOrmEntity{
         io.nop.ai.dao.entity.NopAiProjectRule.PROP_NAME_knowledge, null,io.nop.ai.dao.entity.NopAiProjectRule.class);
 
     /**
-     * 关联规则。 refPropName: knowledge, keyProp: {rel.keyProp}
+     * 关联规则。 refPropName: knowledge, keyProp: 
      */
     public final IOrmEntitySet<io.nop.ai.dao.entity.NopAiProjectRule> getRelatedRules(){
        return _relatedRules;

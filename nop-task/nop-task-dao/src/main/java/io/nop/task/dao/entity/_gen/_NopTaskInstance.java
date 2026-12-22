@@ -2031,7 +2031,7 @@ public class _NopTaskInstance extends DynamicOrmEntity{
         io.nop.task.dao.entity.NopTaskStepInstance.PROP_NAME_taskInstance, null,io.nop.task.dao.entity.NopTaskStepInstance.class);
 
     /**
-     * 。 refPropName: taskInstance, keyProp: {rel.keyProp}
+     * 。 refPropName: taskInstance, keyProp: 
      */
     public final IOrmEntitySet<io.nop.task.dao.entity.NopTaskStepInstance> getSteps(){
        return _steps;

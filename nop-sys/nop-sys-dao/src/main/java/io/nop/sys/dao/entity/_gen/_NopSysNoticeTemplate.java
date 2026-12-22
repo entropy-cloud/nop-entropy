@@ -682,7 +682,7 @@ public class _NopSysNoticeTemplate extends DynamicOrmEntity{
         null, io.nop.sys.dao.entity.NopSysExtField.PROP_NAME_fieldName,io.nop.sys.dao.entity.NopSysExtField.class);
 
     /**
-     * 。 refPropName: , keyProp: {rel.keyProp}
+     * 。 refPropName: , keyProp: fieldName
      */
     public final IOrmEntitySet<io.nop.sys.dao.entity.NopSysExtField> getExtFields(){
        return _extFields;

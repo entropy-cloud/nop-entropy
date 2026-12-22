@@ -1219,7 +1219,7 @@ public class _NopMetaModule extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaOrmModel.PROP_NAME_metaModule, null,io.nop.metadata.dao.entity.NopMetaOrmModel.class);
 
     /**
-     * ORM模型集。 refPropName: metaModule, keyProp: {rel.keyProp}
+     * ORM模型集。 refPropName: metaModule, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaOrmModel> getOrmModels(){
        return _ormModels;
@@ -1229,7 +1229,7 @@ public class _NopMetaModule extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaEntity.PROP_NAME_metaModule, null,io.nop.metadata.dao.entity.NopMetaEntity.class);
 
     /**
-     * 实体集。 refPropName: metaModule, keyProp: {rel.keyProp}
+     * 实体集。 refPropName: metaModule, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaEntity> getEntities(){
        return _entities;
@@ -1239,7 +1239,7 @@ public class _NopMetaModule extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaPipeline.PROP_NAME_metaModule, null,io.nop.metadata.dao.entity.NopMetaPipeline.class);
 
     /**
-     * 数据管道集。 refPropName: metaModule, keyProp: {rel.keyProp}
+     * 数据管道集。 refPropName: metaModule, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaPipeline> getPipelines(){
        return _pipelines;
@@ -1249,7 +1249,7 @@ public class _NopMetaModule extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaQualityCheckpoint.PROP_NAME_metaModule, null,io.nop.metadata.dao.entity.NopMetaQualityCheckpoint.class);
 
     /**
-     * 质量检查点集。 refPropName: metaModule, keyProp: {rel.keyProp}
+     * 质量检查点集。 refPropName: metaModule, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaQualityCheckpoint> getQualityCheckpoints(){
        return _qualityCheckpoints;
@@ -1259,7 +1259,7 @@ public class _NopMetaModule extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaManifest.PROP_NAME_metaModule, null,io.nop.metadata.dao.entity.NopMetaManifest.class);
 
     /**
-     * 元数据快照集。 refPropName: metaModule, keyProp: {rel.keyProp}
+     * 元数据快照集。 refPropName: metaModule, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaManifest> getManifests(){
        return _manifests;
@@ -1269,7 +1269,7 @@ public class _NopMetaModule extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaReconciliationConfig.PROP_NAME_metaModule, null,io.nop.metadata.dao.entity.NopMetaReconciliationConfig.class);
 
     /**
-     * 对账配置集。 refPropName: metaModule, keyProp: {rel.keyProp}
+     * 对账配置集。 refPropName: metaModule, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaReconciliationConfig> getReconciliationConfigs(){
        return _reconciliationConfigs;
@@ -1279,7 +1279,7 @@ public class _NopMetaModule extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaModule.PROP_NAME_baseModule, null,io.nop.metadata.dao.entity.NopMetaModule.class);
 
     /**
-     * 基线模块集。 refPropName: baseModule, keyProp: {rel.keyProp}
+     * 基线模块集。 refPropName: baseModule, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaModule> getBaseModules(){
        return _baseModules;

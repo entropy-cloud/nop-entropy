@@ -985,7 +985,7 @@ public class _NopAuthDept extends DynamicOrmEntity implements IOrmCompactExtFiel
         io.nop.auth.dao.entity.NopAuthUser.PROP_NAME_dept, null,io.nop.auth.dao.entity.NopAuthUser.class);
 
     /**
-     * 部门用户。 refPropName: dept, keyProp: {rel.keyProp}
+     * 部门用户。 refPropName: dept, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthUser> getDeptUsers(){
        return _deptUsers;
@@ -995,7 +995,7 @@ public class _NopAuthDept extends DynamicOrmEntity implements IOrmCompactExtFiel
         io.nop.auth.dao.entity.NopAuthDept.PROP_NAME_parent, null,io.nop.auth.dao.entity.NopAuthDept.class);
 
     /**
-     * 子资源。 refPropName: parent, keyProp: {rel.keyProp}
+     * 子资源。 refPropName: parent, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthDept> getChildren(){
        return _children;
@@ -1005,7 +1005,7 @@ public class _NopAuthDept extends DynamicOrmEntity implements IOrmCompactExtFiel
         io.nop.auth.dao.entity.NopAuthGroupDept.PROP_NAME_dept, null,io.nop.auth.dao.entity.NopAuthGroupDept.class);
 
     /**
-     * 分组映射。 refPropName: dept, keyProp: {rel.keyProp}
+     * 分组映射。 refPropName: dept, keyProp: 
      */
     public final IOrmEntitySet<io.nop.auth.dao.entity.NopAuthGroupDept> getGroupMappings(){
        return _groupMappings;

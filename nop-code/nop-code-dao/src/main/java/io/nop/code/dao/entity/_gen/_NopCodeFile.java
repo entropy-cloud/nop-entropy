@@ -723,7 +723,7 @@ public class _NopCodeFile extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeSymbol.PROP_NAME_file, null,io.nop.code.dao.entity.NopCodeSymbol.class);
 
     /**
-     * 符号列表。 refPropName: file, keyProp: {rel.keyProp}
+     * 符号列表。 refPropName: file, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeSymbol> getSymbols(){
        return _symbols;
@@ -733,7 +733,7 @@ public class _NopCodeFile extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeUsage.PROP_NAME_file, null,io.nop.code.dao.entity.NopCodeUsage.class);
 
     /**
-     * 引用。 refPropName: file, keyProp: {rel.keyProp}
+     * 引用。 refPropName: file, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeUsage> getUsages(){
        return _usages;
@@ -743,7 +743,7 @@ public class _NopCodeFile extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeCall.PROP_NAME_file, null,io.nop.code.dao.entity.NopCodeCall.class);
 
     /**
-     * 调用。 refPropName: file, keyProp: {rel.keyProp}
+     * 调用。 refPropName: file, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeCall> getCalls(){
        return _calls;
@@ -753,7 +753,7 @@ public class _NopCodeFile extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeUnresolvedRef.PROP_NAME_file, null,io.nop.code.dao.entity.NopCodeUnresolvedRef.class);
 
     /**
-     * 未解析引用。 refPropName: file, keyProp: {rel.keyProp}
+     * 未解析引用。 refPropName: file, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeUnresolvedRef> getUnresolvedRefs(){
        return _unresolvedRefs;
@@ -763,7 +763,7 @@ public class _NopCodeFile extends DynamicOrmEntity{
         io.nop.code.dao.entity.NopCodeDataFlow.PROP_NAME_file, null,io.nop.code.dao.entity.NopCodeDataFlow.class);
 
     /**
-     * 数据流。 refPropName: file, keyProp: {rel.keyProp}
+     * 数据流。 refPropName: file, keyProp: 
      */
     public final IOrmEntitySet<io.nop.code.dao.entity.NopCodeDataFlow> getDataFlows(){
        return _dataFlows;

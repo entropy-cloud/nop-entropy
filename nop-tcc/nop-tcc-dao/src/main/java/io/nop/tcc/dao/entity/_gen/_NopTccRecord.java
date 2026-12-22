@@ -927,7 +927,7 @@ public class _NopTccRecord extends DynamicOrmEntity{
         io.nop.tcc.dao.entity.NopTccBranchRecord.PROP_NAME_tccRecord, null,io.nop.tcc.dao.entity.NopTccBranchRecord.class);
 
     /**
-     * 分支事务记录。 refPropName: tccRecord, keyProp: {rel.keyProp}
+     * 分支事务记录。 refPropName: tccRecord, keyProp: 
      */
     public final IOrmEntitySet<io.nop.tcc.dao.entity.NopTccBranchRecord> getBranchRecords(){
        return _branchRecords;

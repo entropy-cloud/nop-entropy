@@ -873,7 +873,7 @@ public class _NopDynModule extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynModule.PROP_NAME_baseModule, null,io.nop.dyn.dao.entity.NopDynModule.class);
 
     /**
-     * 派生模块。 refPropName: baseModule, keyProp: {rel.keyProp}
+     * 派生模块。 refPropName: baseModule, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynModule> getDerivedModules(){
        return _derivedModules;
@@ -883,7 +883,7 @@ public class _NopDynModule extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynAppModule.PROP_NAME_module, null,io.nop.dyn.dao.entity.NopDynAppModule.class);
 
     /**
-     * 。 refPropName: module, keyProp: {rel.keyProp}
+     * 。 refPropName: module, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynAppModule> getAppMappings(){
        return _appMappings;
@@ -893,7 +893,7 @@ public class _NopDynModule extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynSql.PROP_NAME_module, null,io.nop.dyn.dao.entity.NopDynSql.class);
 
     /**
-     * SQL语句。 refPropName: module, keyProp: {rel.keyProp}
+     * SQL语句。 refPropName: module, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynSql> getSqls(){
        return _sqls;
@@ -903,7 +903,7 @@ public class _NopDynModule extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynFile.PROP_NAME_module, null,io.nop.dyn.dao.entity.NopDynFile.class);
 
     /**
-     * 模块文件。 refPropName: module, keyProp: {rel.keyProp}
+     * 模块文件。 refPropName: module, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynFile> getFiles(){
        return _files;
@@ -913,7 +913,7 @@ public class _NopDynModule extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynPage.PROP_NAME_module, null,io.nop.dyn.dao.entity.NopDynPage.class);
 
     /**
-     * 模块页面。 refPropName: module, keyProp: {rel.keyProp}
+     * 模块页面。 refPropName: module, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynPage> getPages(){
        return _pages;
@@ -923,7 +923,7 @@ public class _NopDynModule extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynEntityMeta.PROP_NAME_module, null,io.nop.dyn.dao.entity.NopDynEntityMeta.class);
 
     /**
-     * 模块实体定义。 refPropName: module, keyProp: {rel.keyProp}
+     * 模块实体定义。 refPropName: module, keyProp: 
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynEntityMeta> getEntityMetas(){
        return _entityMetas;
@@ -933,7 +933,7 @@ public class _NopDynModule extends DynamicOrmEntity{
         io.nop.dyn.dao.entity.NopDynDomain.PROP_NAME_module, io.nop.dyn.dao.entity.NopDynDomain.PROP_NAME_domainName,io.nop.dyn.dao.entity.NopDynDomain.class);
 
     /**
-     * 数据域定义。 refPropName: module, keyProp: {rel.keyProp}
+     * 数据域定义。 refPropName: module, keyProp: domainName
      */
     public final IOrmEntitySet<io.nop.dyn.dao.entity.NopDynDomain> getDomains(){
        return _domains;

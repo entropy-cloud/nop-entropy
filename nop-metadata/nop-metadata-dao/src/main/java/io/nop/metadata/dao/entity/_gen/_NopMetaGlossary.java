@@ -887,7 +887,7 @@ public class _NopMetaGlossary extends DynamicOrmEntity{
         io.nop.metadata.dao.entity.NopMetaGlossaryTerm.PROP_NAME_glossary, null,io.nop.metadata.dao.entity.NopMetaGlossaryTerm.class);
 
     /**
-     * 术语集。 refPropName: glossary, keyProp: {rel.keyProp}
+     * 术语集。 refPropName: glossary, keyProp: 
      */
     public final IOrmEntitySet<io.nop.metadata.dao.entity.NopMetaGlossaryTerm> getChildTerms(){
        return _childTerms;
