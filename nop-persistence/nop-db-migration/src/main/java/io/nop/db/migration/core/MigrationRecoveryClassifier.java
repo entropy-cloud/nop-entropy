@@ -49,6 +49,7 @@ import static io.nop.db.migration.core.MigrationRecoveryDecision.Rule.R9;
 import static io.nop.db.migration.core.MigrationRecoveryDecision.Rule.R10;
 import static io.nop.db.migration.core.MigrationRecoveryDecision.Rule.R11;
 import static io.nop.db.migration.core.MigrationRecoveryDecision.Rule.R12;
+import static io.nop.db.migration.core.MigrationRecoveryDecision.Rule.R12B;
 import static io.nop.db.migration.core.MigrationRecoveryDecision.Rule.R13;
 import static io.nop.db.migration.core.MigrationRecoveryDecision.Rule.R14A;
 import static io.nop.db.migration.core.MigrationRecoveryDecision.Rule.R14B;
@@ -191,6 +192,53 @@ public final class MigrationRecoveryClassifier {
                 null);
     }
 
+    /**
+     * Classifies one repair target as if its history row were {@code RUNNING}: the repair
+     * entry owns {@code FAILED} / {@code DIRTY} rows, so it needs the same shape, model
+     * identity and P1 checksum checks as a residual row, without the {@code R15} blocking
+     * verdict that exists only for {@code DIRTY}. Returns {@code null} for a rollback run,
+     * which repair never resumes.
+     *
+     * <p>The returned decision is diagnostic input: the caller maps {@code R12} to "report
+     * only" (a repair resume never finalizes a {@code DIRTY}/{@code FAILED} row as
+     * {@code SUCCEEDED}) and only executes the actions {@code R2}/{@code R3}/{@code R13}
+     * (and the explicit retry decided from {@code R9}/{@code R11}).</p>
+     */
+    public static MigrationRecoveryDecision classifyForRepair(MigrationLedgerResidue residue,
+                                                              DbMigrationModel migration,
+                                                              MigrationHandlerRegistry handlers,
+                                                              GuardEvaluator guardEvaluator,
+                                                              boolean ddlTransactionSupported,
+                                                              boolean matchesCommandFilters,
+                                                              String currentChecksum) {
+        if (residue == null) {
+            throw new IllegalArgumentException("the repair residue must not be null");
+        }
+        if (handlers == null) {
+            throw new IllegalArgumentException("the handler registry must not be null");
+        }
+        if (!LedgerRunKind.APPLY.name().equals(residue.getAttemptKind())) {
+            return null;
+        }
+        for (NopDbMigrationChange change : allChanges(residue)) {
+            if (!isKnownChangeState(change.getState())) {
+                return new MigrationRecoveryDecision(R0, LEDGER_INCONSISTENT, THROW_INCONSISTENT,
+                        false, false, "the change row " + change.getChangeId()
+                        + " has an undefined state token '" + change.getState() + "'", null);
+            }
+        }
+        MigrationRecoveryShape.Problem shape = MigrationRecoveryShape.check(residue);
+        if (shape != null) {
+            return ledgerInconsistent(residue, shape.getDetail());
+        }
+        String identityProblem = checkModelIdentity(residue, migration, handlers);
+        if (identityProblem != null) {
+            return ledgerInconsistent(residue, identityProblem);
+        }
+        return classifyApply(residue, migration, handlers, guardEvaluator,
+                ddlTransactionSupported, matchesCommandFilters, currentChecksum, true);
+    }
+
     // ------------------------------------------------------------------
     // APPLY path (history RUNNING)
     // ------------------------------------------------------------------
@@ -214,6 +262,17 @@ public final class MigrationRecoveryClassifier {
             if (p1 != null) {
                 return p1;
             }
+        }
+
+        // R12b: a compensation ran for this APPLY attempt (inverse rows live in their own
+        // attempt, so the shape rules of R1 do not see them). Even when every forward row is
+        // successful - the crash window between the last inverse and the history terminal
+        // write - the attempt must never be finalized as SUCCEEDED nor resumed forward: the
+        // explicit repair entry decides. Forward rows in COMPENSATED / COMPENSATION_FAILED
+        // are already rejected by R1's allowed-state rule.
+        MigrationRecoveryDecision compensationEvidence = compensationEvidence(residue);
+        if (compensationEvidence != null) {
+            return compensationEvidence;
         }
 
         // P4: on a DDL-transaction capable dialect there is no resume execution.
@@ -328,6 +387,31 @@ public final class MigrationRecoveryClassifier {
             default:
                 throw invalidDeclaration(handler, "unclassified guard result: " + result);
         }
+    }
+
+    /**
+     * Compensation evidence of one APPLY attempt: an inverse-operation row whose
+     * {@code apply_attempt} is the attempt itself. Such an attempt was already adjudicated as
+     * failed and partially (or completely) compensated; finalizing it as {@code SUCCEEDED}
+     * would erase that evidence and resume would run forward changes on a compensated database.
+     */
+    private static MigrationRecoveryDecision compensationEvidence(MigrationLedgerResidue residue) {
+        Integer applyAttempt = residue.getApplyAttempt() != null && residue.getApplyAttempt() > 0
+                ? residue.getApplyAttempt() : residue.getAttempt();
+        for (NopDbMigrationChange row : residue.getOtherAttemptChanges()) {
+            if (!LedgerRunKind.ROLLBACK.name().equals(row.getRunKind())) {
+                continue;
+            }
+            if (row.getApplyAttempt() == null || !row.getApplyAttempt().equals(applyAttempt)) {
+                continue;
+            }
+            return dirty(R12B, residue, "the apply attempt " + applyAttempt
+                    + " has an inverse-operation row (" + row.getChangeId() + " in attempt "
+                    + row.getAttempt() + ", state " + row.getState()
+                    + "): the attempt was compensated and is never finalized as SUCCEEDED; "
+                    + "the explicit repair entry decides");
+        }
+        return null;
     }
 
     private static MigrationRecoveryDecision classifyUnsatisfied(MigrationLedgerResidue residue,

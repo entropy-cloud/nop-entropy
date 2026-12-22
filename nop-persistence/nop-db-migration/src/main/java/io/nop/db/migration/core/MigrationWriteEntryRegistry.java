@@ -10,6 +10,7 @@ package io.nop.db.migration.core;
 import io.nop.commons.concurrent.lock.IResourceLockManager;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.db.migration.api.IBeforeImageProvider;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.executor.IChangeExecutor;
 import io.nop.db.migration.ledger.LedgerUpgradeOptions;
@@ -130,6 +131,10 @@ public final class MigrationWriteEntryRegistry {
         entries.add(command(MigrationEngine.class, "rollback",
                 new Class<?>[]{DbMigrationModel.class, MigrationContext.class},
                 "whole-command writing entry: executes inverse DDL and writes rollback rows"));
+        entries.add(command(MigrationEngine.class, "repair",
+                new Class<?>[]{MigrationRepairRequest.class, MigrationContext.class},
+                "whole-command writing entry: scans the residue, executes one explicit repair action "
+                        + "and writes its ledger rows"));
 
         // MigrationEngine non-commands
         entries.add(nonCommand(MigrationEngine.class, "setResourceLockManager",
@@ -141,6 +146,10 @@ public final class MigrationWriteEntryRegistry {
                 "configuration setter: sets the lock acquisition wait time"));
         entries.add(nonCommand(MigrationEngine.class, "setLockLeaseTime", new Class<?>[]{String.class},
                 "configuration setter: sets the lock lease time"));
+        entries.add(nonCommand(MigrationEngine.class, "setBeforeImageProvider",
+                new Class<?>[]{IBeforeImageProvider.class},
+                "configuration setter: installs the before-image consumer of compensations; "
+                        + "it writes no ledger and executes no DDL"));
         entries.add(nonCommand(MigrationEngine.class, "registerPreconditionChecker",
                 new Class<?>[]{Class.class, IPreconditionChecker.class},
                 "registration during construction/initialization: mutates the in-memory checker table only"));

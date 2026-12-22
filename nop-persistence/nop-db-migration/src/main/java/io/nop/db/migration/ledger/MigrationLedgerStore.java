@@ -13,6 +13,7 @@ import io.nop.orm.support.DynamicOrmEntity;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -202,8 +203,53 @@ public class MigrationLedgerStore {
     public int beginApply(String version, String expectedState, int expectedAttempt,
                           boolean repeatable, Map<String, Object> metadata) {
         LedgerStateMachine.requireHistoryTransition(version, expectedState, LedgerStates.RUNNING, repeatable);
+        return beginApplyAttempt(version, expectedState, expectedAttempt, metadata);
+    }
 
-        int newAttempt = expectedAttempt + 1;
+    /**
+     * Repair-surface variant of {@link #beginApply}: it accepts the repair-only history edges
+     * ({@code FAILED|DIRTY -> RUNNING}, design 01 §6.2) that the normal command surface keeps
+     * rejecting. The attempt is allocated by the same allocator as every other run.
+     *
+     * @param repeatable whether the migration is an {@code R__} repeatable migration
+     */
+    public int beginRepairApply(String version, String expectedState, int expectedAttempt,
+                                boolean repeatable, Map<String, Object> metadata) {
+        LedgerStateMachine.requireRepairHistoryTransition(version, expectedState,
+                LedgerStates.RUNNING, repeatable);
+        return beginApplyAttempt(version, expectedState, expectedAttempt, metadata);
+    }
+
+    /**
+     * The single attempt allocator of the ledger (plan D6/B2): every new APPLY, ROLLBACK or
+     * compensation attempt is {@code max(history.attempt, max change attempt of the version) + 1}.
+     * A run's change rows may outlive the history attempt (a compensation attempt only lives in
+     * the change rows), so a plain {@code history.attempt + 1} could collide with them.
+     *
+     * <p>The allocation stays inside the conditional update below: two callers can compute the
+     * same number, but only one matches the expected state and attempt, and the loser gets the
+     * typed concurrency conflict (never a retry).</p>
+     */
+    private int allocateAttempt(String version, int expectedHistoryAttempt) {
+        int maxChangeAttempt = maxChangeAttempt(version);
+        return Math.max(expectedHistoryAttempt, maxChangeAttempt) + 1;
+    }
+
+    private int maxChangeAttempt(String version) {
+        if (!jdbcTemplate.existsTable(querySpace, MigrationLedgerModel.CHANGE_TABLE_NAME)) {
+            return 0;
+        }
+        Long max = jdbcTemplate.findLong(SQL.begin().querySpace(querySpace)
+                .name("max-migration-change-attempt")
+                .sql("SELECT MAX(" + changeColumn("attempt") + ") FROM " + changeTable()
+                        + " WHERE " + changeColumn("version") + " = ?", version)
+                .end(), 0L);
+        return max == null ? 0 : max.intValue();
+    }
+
+    private int beginApplyAttempt(String version, String expectedState, int expectedAttempt,
+                                  Map<String, Object> metadata) {
+        int newAttempt = allocateAttempt(version, expectedAttempt);
         List<Object> params = new ArrayList<>();
         StringBuilder set = new StringBuilder();
         set.append(historyColumn("state")).append(" = ?, ")
@@ -251,7 +297,7 @@ public class MigrationLedgerStore {
         LedgerStateMachine.requireHistoryTransition(version, LedgerStates.SUCCEEDED,
                 LedgerStates.ROLLING_BACK, false);
 
-        int newAttempt = expectedAttempt + 1;
+        int newAttempt = allocateAttempt(version, expectedAttempt);
         List<Object> params = new ArrayList<>();
         StringBuilder set = new StringBuilder();
         set.append(historyColumn("state")).append(" = ?, ")
@@ -380,6 +426,177 @@ public class MigrationLedgerStore {
                 attempt, LedgerStates.PENDING);
     }
 
+    // ------------------------------------------------------------------
+    // repair writes (plan Phase 2: --mark-applied / --align-checksum / --remove-failed)
+    // ------------------------------------------------------------------
+
+    /**
+     * {@code repair --mark-applied}: the repair-only edge {@code DIRTY -> SUCCEEDED} with
+     * {@code fake=true} and a cleared error summary. The change rows are kept: they are the
+     * audit of what the attempt actually did.
+     */
+    public void markApplied(String version, int expectedAttempt) {
+        LedgerStateMachine.requireRepairHistoryTransition(version, LedgerStates.DIRTY,
+                LedgerStates.SUCCEEDED, false);
+        String sql = "UPDATE " + historyTable() + " SET "
+                + historyColumn("state") + " = ?, "
+                + historyColumn("fake") + " = ?, "
+                + historyColumn("errorCode") + " = ?, "
+                + historyColumn("errorMessage") + " = ?, "
+                + historyColumn("updateTime") + " = ?"
+                + " WHERE " + historyColumn("version") + " = ?"
+                + " AND " + historyColumn("state") + " = ?"
+                + " AND " + historyColumn("attempt") + " = ?";
+
+        List<Object> params = new ArrayList<>();
+        params.add(LedgerStates.SUCCEEDED);
+        params.add(Boolean.TRUE);
+        params.add(null);
+        params.add(null);
+        params.add(now());
+        params.add(version);
+        params.add(LedgerStates.DIRTY);
+        params.add(expectedAttempt);
+
+        conditionalUpdate("repair-mark-applied", sql, params, version, LedgerStates.DIRTY,
+                expectedAttempt, LedgerStates.SUCCEEDED);
+    }
+
+    /**
+     * {@code repair --align-checksum} on the history row: only the checksum value is written,
+     * the state, the attempt and the checksum version are the fencing predicate and stay
+     * unchanged (plan D13).
+     */
+    public void alignHistoryChecksum(NopDbMigrationHistory history, String checksum) {
+        String version = history.getVersion();
+        Integer attempt = history.getAttempt();
+        StringBuilder sql = new StringBuilder("UPDATE ").append(historyTable()).append(" SET ")
+                .append(historyColumn("checksum")).append(" = ?, ")
+                .append(historyColumn("updateTime")).append(" = ?")
+                .append(" WHERE ").append(historyColumn("version")).append(" = ?")
+                .append(" AND ").append(historyColumn("state")).append(" = ?");
+        List<Object> params = new ArrayList<>();
+        params.add(checksum);
+        params.add(now());
+        params.add(version);
+        params.add(history.getState());
+        if (attempt == null) {
+            sql.append(" AND ").append(historyColumn("attempt")).append(" IS NULL");
+        } else {
+            sql.append(" AND ").append(historyColumn("attempt")).append(" = ?");
+            params.add(attempt);
+        }
+
+        long updated = jdbcTemplate.executeUpdate(SQL.begin().querySpace(querySpace)
+                .name("repair-align-history-checksum").sql(sql.toString(), params.toArray()).end());
+        if (updated != 1) {
+            NopDbMigrationHistory actual = loadHistory(version);
+            throw concurrentModification(version, history.getState(), attempt,
+                    actual == null ? null : actual.getState(),
+                    actual == null ? null : actual.getAttempt());
+        }
+        history.setChecksum(checksum);
+    }
+
+    /**
+     * {@code repair --align-checksum} on one change row: only the checksum value is written,
+     * the row state is the fencing predicate (plan D13).
+     */
+    public void alignChangeChecksum(NopDbMigrationChange row, String checksum) {
+        String fromState = row.getState();
+        String sql = "UPDATE " + changeTable() + " SET "
+                + changeColumn("checksum") + " = ?"
+                + " WHERE " + changeColumn("version") + " = ?"
+                + " AND " + changeColumn("attempt") + " = ?"
+                + " AND " + changeColumn("changeId") + " = ?"
+                + " AND " + changeColumn("state") + " = ?";
+
+        List<Object> params = new ArrayList<>();
+        params.add(checksum);
+        params.add(row.getVersion());
+        params.add(row.getAttempt());
+        params.add(row.getChangeId());
+        params.add(fromState);
+
+        long updated = jdbcTemplate.executeUpdate(SQL.begin().querySpace(querySpace)
+                .name("repair-align-change-checksum").sql(sql, params.toArray()).end());
+        if (updated != 1) {
+            NopDbMigrationChange actual = loadChange(row.getVersion(), row.getAttempt(), row.getChangeId());
+            throw changeConcurrentModification(row, fromState, fromState, actual);
+        }
+        row.setChecksum(checksum);
+    }
+
+    /**
+     * Deletes the APPLY change rows of one attempt that are in the given (already validated)
+     * states. The state list is part of the predicate: a row that changed concurrently is not
+     * deleted.
+     */
+    public int deleteApplyChanges(String version, int attempt, Collection<String> states) {
+        if (states == null || states.isEmpty()) {
+            return 0;
+        }
+        String placeholders = states.stream().map(state -> "?").collect(Collectors.joining(", "));
+        String sql = "DELETE FROM " + changeTable()
+                + " WHERE " + changeColumn("version") + " = ?"
+                + " AND " + changeColumn("attempt") + " = ?"
+                + " AND " + changeColumn("runKind") + " = ?"
+                + " AND " + changeColumn("state") + " IN (" + placeholders + ")";
+        List<Object> params = new ArrayList<>();
+        params.add(version);
+        params.add(attempt);
+        params.add(LedgerRunKind.APPLY.name());
+        params.addAll(states);
+        return (int) jdbcTemplate.executeUpdate(SQL.begin().querySpace(querySpace)
+                .name("repair-delete-apply-changes").sql(sql, params.toArray()).end());
+    }
+
+    /**
+     * Deletes the successfully finished inverse-operation rows that compensated one APPLY
+     * attempt ({@code run_kind=ROLLBACK}, {@code apply_attempt=forward attempt}).
+     */
+    public int deleteCompensationChanges(String version, int applyAttempt) {
+        String sql = "DELETE FROM " + changeTable()
+                + " WHERE " + changeColumn("version") + " = ?"
+                + " AND " + changeColumn("runKind") + " = ?"
+                + " AND " + changeColumn("applyAttempt") + " = ?"
+                + " AND " + changeColumn("state") + " = ?";
+        return (int) jdbcTemplate.executeUpdate(SQL.begin().querySpace(querySpace)
+                .name("repair-delete-compensation-changes")
+                .sql(sql, version, LedgerRunKind.ROLLBACK.name(), applyAttempt,
+                        LedgerStates.SUCCEEDED).end());
+    }
+
+    /**
+     * {@code repair --remove-failed}: the repair-only edge {@code FAILED|DIRTY -> PENDING}
+     * after the failed attempt rows were removed. The version row and the attempt sequence are
+     * kept; the error summary is cleared.
+     */
+    public void resetToPendingByRepair(String version, int expectedAttempt, String expectedState) {
+        LedgerStateMachine.requireRepairHistoryTransition(version, expectedState,
+                LedgerStates.PENDING, false);
+        String sql = "UPDATE " + historyTable() + " SET "
+                + historyColumn("state") + " = ?, "
+                + historyColumn("errorCode") + " = ?, "
+                + historyColumn("errorMessage") + " = ?, "
+                + historyColumn("updateTime") + " = ?"
+                + " WHERE " + historyColumn("version") + " = ?"
+                + " AND " + historyColumn("state") + " = ?"
+                + " AND " + historyColumn("attempt") + " = ?";
+
+        List<Object> params = new ArrayList<>();
+        params.add(LedgerStates.PENDING);
+        params.add(null);
+        params.add(null);
+        params.add(now());
+        params.add(version);
+        params.add(expectedState);
+        params.add(expectedAttempt);
+
+        conditionalUpdate("repair-reset-to-pending", sql, params, version, expectedState,
+                expectedAttempt, LedgerStates.PENDING);
+    }
+
     private void conditionalUpdate(String name, String sql, List<Object> params, String version,
                                    String expectedState, int expectedAttempt, String newState) {
         long updated = jdbcTemplate.executeUpdate(SQL.begin().querySpace(querySpace)
@@ -391,6 +608,103 @@ public class MigrationLedgerStore {
         throw concurrentModification(version, expectedState, expectedAttempt,
                 actual == null ? null : actual.getState(),
                 actual == null ? null : actual.getAttempt());
+    }
+
+    /**
+     * Allocates the next compensation attempt without moving the history row (plan D6/M4): a
+     * compensation attempt only lives in the change rows, so the history keeps its forward
+     * APPLY attempt and there is no history state edge to perform.
+     *
+     * <p>The allocation is the single allocator of the ledger
+     * ({@code max(history.attempt, max change attempt) + 1}). The history state and attempt are
+     * re-verified before allocating: the whole-command lock already excludes another writer,
+     * this check is the second fencing line and zero rows is a typed conflict, never a retry.</p>
+     */
+    public int allocateCompensationAttempt(String version, int expectedHistoryAttempt,
+                                           String expectedState) {
+        NopDbMigrationHistory history = loadHistory(version);
+        if (history == null || !expectedState.equals(history.getState())
+                || !Integer.valueOf(expectedHistoryAttempt).equals(history.getAttempt())) {
+            throw concurrentModification(version, expectedState, expectedHistoryAttempt,
+                    history == null ? null : history.getState(),
+                    history == null ? null : history.getAttempt());
+        }
+        return allocateAttempt(version, expectedHistoryAttempt);
+    }
+
+    /**
+     * Allocates the next compensation attempt and immediately fences the history row with a
+     * conditional touch: the row must still be in the expected state and attempt, otherwise the
+     * allocation is rejected (typed conflict). It never changes the history state or attempt.
+     */
+    public int beginCompensation(String version, int expectedHistoryAttempt, String expectedState) {
+        int attempt = allocateCompensationAttempt(version, expectedHistoryAttempt, expectedState);
+        String sql = "UPDATE " + historyTable() + " SET "
+                + historyColumn("updateTime") + " = ?"
+                + " WHERE " + historyColumn("version") + " = ?"
+                + " AND " + historyColumn("state") + " = ?"
+                + " AND " + historyColumn("attempt") + " = ?";
+        List<Object> params = new ArrayList<>();
+        params.add(now());
+        params.add(version);
+        params.add(expectedState);
+        params.add(expectedHistoryAttempt);
+        conditionalUpdate("begin-migration-compensation", sql, params, version, expectedState,
+                expectedHistoryAttempt, expectedState);
+        return attempt;
+    }
+
+    /**
+     * The successful terminal state of a repair compensation (plan D6): the design edge
+     * {@code DIRTY -> PENDING} with the forward attempt as fencing predicate. The history
+     * attempt is not changed: the compensation attempt exists only in the change rows.
+     */
+    public void finishCompensation(String version, int expectedAttempt, boolean repeatable) {
+        LedgerStateMachine.requireRepairHistoryTransition(version, LedgerStates.DIRTY,
+                LedgerStates.PENDING, repeatable);
+        String sql = "UPDATE " + historyTable() + " SET "
+                + historyColumn("state") + " = ?, "
+                + historyColumn("errorCode") + " = ?, "
+                + historyColumn("errorMessage") + " = ?, "
+                + historyColumn("updateTime") + " = ?"
+                + " WHERE " + historyColumn("version") + " = ?"
+                + " AND " + historyColumn("state") + " = ?"
+                + " AND " + historyColumn("attempt") + " = ?";
+        List<Object> params = new ArrayList<>();
+        params.add(LedgerStates.PENDING);
+        params.add(null);
+        params.add(null);
+        params.add(now());
+        params.add(version);
+        params.add(LedgerStates.DIRTY);
+        params.add(expectedAttempt);
+        conditionalUpdate("finish-migration-compensation", sql, params, version,
+                LedgerStates.DIRTY, expectedAttempt, LedgerStates.PENDING);
+    }
+
+    /**
+     * Rewrites the error summary of a failed compensation without changing the state (plan D6:
+     * a failed compensation keeps the history {@code DIRTY}). The state and attempt are the
+     * fencing predicate.
+     */
+    public void updateErrorSummary(String version, int expectedAttempt, String expectedState,
+                                   String errorCode, String errorMessage) {
+        String sql = "UPDATE " + historyTable() + " SET "
+                + historyColumn("errorCode") + " = ?, "
+                + historyColumn("errorMessage") + " = ?, "
+                + historyColumn("updateTime") + " = ?"
+                + " WHERE " + historyColumn("version") + " = ?"
+                + " AND " + historyColumn("state") + " = ?"
+                + " AND " + historyColumn("attempt") + " = ?";
+        List<Object> params = new ArrayList<>();
+        params.add(errorCode);
+        params.add(errorMessage);
+        params.add(now());
+        params.add(version);
+        params.add(expectedState);
+        params.add(expectedAttempt);
+        conditionalUpdate("update-migration-error-summary", sql, params, version, expectedState,
+                expectedAttempt, expectedState);
     }
 
     private NopException concurrentModification(String version, String expectedState, Integer expectedAttempt,
@@ -551,6 +865,44 @@ public class MigrationLedgerStore {
             jdbcTemplate.executeQuery(
                     SQL.begin().querySpace(querySpace).name("load-migration-changes")
                             .sql(sql, version, attempt).end(),
+                    dataSet -> {
+                        for (IDataRow row : dataSet) {
+                            NopDbMigrationChange entity = ledgerModel.newChangeEntity();
+                            readInto(row, entity, columns);
+                            result.add(entity);
+                        }
+                        return null;
+                    });
+        } catch (NopException e) {
+            throw e;
+        } catch (Exception e) {
+            throw historyQueryFailed(e);
+        }
+        return result;
+    }
+
+    /**
+     * Loads the change rows of every run that compensated one forward APPLY attempt
+     * ({@code apply_attempt = ?}) filtered by run kind, ordered by attempt and changeset
+     * position. The compensation re-entry reads its previous inverse rows with it.
+     */
+    public List<NopDbMigrationChange> loadChangesByApplyAttempt(String version, int applyAttempt,
+                                                                String runKind) {
+        if (!jdbcTemplate.existsTable(querySpace, MigrationLedgerModel.CHANGE_TABLE_NAME)) {
+            return new ArrayList<>();
+        }
+        List<IColumnModel> columns = changeColumns();
+        String sql = "SELECT " + selectList(columns) + " FROM " + changeTable()
+                + " WHERE " + changeColumn("version") + " = ?"
+                + " AND " + changeColumn("applyAttempt") + " = ?"
+                + " AND " + changeColumn("runKind") + " = ?"
+                + " ORDER BY " + changeColumn("attempt") + ", " + changeColumn("changeOrder");
+
+        List<NopDbMigrationChange> result = new ArrayList<>();
+        try {
+            jdbcTemplate.executeQuery(
+                    SQL.begin().querySpace(querySpace).name("load-migration-changes-by-apply-attempt")
+                            .sql(sql, version, applyAttempt, runKind).end(),
                     dataSet -> {
                         for (IDataRow row : dataSet) {
                             NopDbMigrationChange entity = ledgerModel.newChangeEntity();

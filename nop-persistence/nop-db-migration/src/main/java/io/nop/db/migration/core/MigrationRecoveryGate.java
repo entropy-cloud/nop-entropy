@@ -8,6 +8,7 @@ import io.nop.db.migration.api.GuardKind;
 import io.nop.db.migration.api.GuardOutcome;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.entity.NopDbMigrationChange;
+import io.nop.db.migration.entity.NopDbMigrationHistory;
 import io.nop.db.migration.ledger.LedgerRunKind;
 import io.nop.db.migration.ledger.LedgerStates;
 import io.nop.db.migration.ledger.MigrationChecksumAlgorithms;
@@ -37,6 +38,7 @@ import static io.nop.db.migration.core.RepairOption.Availability.AVAILABLE;
 import static io.nop.db.migration.core.RepairOption.Availability.NEEDS_EXTERNAL_EVIDENCE;
 import static io.nop.db.migration.core.RepairOption.Availability.REQUIRES_CONFIRMATION;
 import static io.nop.db.migration.core.RepairOption.Availability.UNAVAILABLE;
+import static io.nop.db.migration.core.RepairOption.Kind.ALIGN_CHECKSUM;
 import static io.nop.db.migration.core.RepairOption.Kind.COMPENSATE;
 import static io.nop.db.migration.core.RepairOption.Kind.MARK_APPLIED;
 import static io.nop.db.migration.core.RepairOption.Kind.REMOVE_FAILED;
@@ -64,9 +66,9 @@ import static io.nop.db.migration.core.RepairOption.Stage.MODEL;
  *       carries the residual row identity and the final options.</li>
  * </ol>
  *
- * <p>This phase deliberately performs no repair action. A residual state blocks the whole
- * command; the decision table that classifies each residue is a later phase, so the only
- * possible outcome now is the typed block. The {@code DIRTY} gate is global: it is checked
+ * <p>The gate itself performs no repair action: it classifies and blocks. Repair actions are
+ * executed only through the explicit {@code repair} command entry, which consumes the options
+ * generated here. The {@code DIRTY} gate is global: it is checked
  * before the per-version loop, so an earlier pending migration can not execute while a later
  * version is dirty.</p>
  */
@@ -322,7 +324,8 @@ public class MigrationRecoveryGate {
                     "there is no successful prefix to compensate"));
         } else {
             options.put(new RepairOption(COMPENSATE, NEEDS_EXTERNAL_EVIDENCE, LEDGER,
-                    "before-image capture and the inverse registry are not available in this phase"));
+                    "the successful prefix needs an inverse source and before-image evidence "
+                            + "before a compensation can be offered"));
         }
 
         if (residue.hasAnyRowInState(LedgerStates.COMPENSATED, LedgerStates.COMPENSATION_FAILED)
@@ -374,20 +377,21 @@ public class MigrationRecoveryGate {
      * Refines one residue's options with model evidence. It never promotes an option by
      * guess: the only {@code AVAILABLE} outcomes are "the RUNNING change is guard-proven
      * satisfied and no later change was started" and "every model change has a successful
-     * row". The full decision table is a later phase.
+     * row". The remaining rows are decided by MigrationRecoveryClassifier.
      */
     public void enrichOptions(MigrationLedgerResidue residue, DbMigrationModel migration,
                               RepairOptions options, MigrationContext context) {
         if (migration == null) {
             options.put(new RepairOption(RESUME, UNAVAILABLE, MODEL,
                     "no migration model is available for version " + residue.getVersion()));
-            refineCompensate(residue, null, options);
+            options.put(new RepairOption(COMPENSATE, NEEDS_EXTERNAL_EVIDENCE, MODEL,
+                    "the migration model is needed to inspect the inverse operations"));
             return;
         }
         if (residue.isRollbackResidue()) {
             options.put(new RepairOption(RESUME, UNAVAILABLE, MODEL,
                     "a rollback run has its own inverse ordering; a resume is not offered"));
-            refineCompensate(residue, migration, options);
+            refineCompensateRollbackResidue(residue, options);
             return;
         }
 
@@ -399,7 +403,47 @@ public class MigrationRecoveryGate {
         } else {
             refineResume(residue, modelChanges, options, context);
         }
-        refineCompensate(residue, migration, options);
+        refineAlignChecksum(residue, migration, options);
+        refineCompensate(residue, migration, options, context);
+    }
+
+    /**
+     * Generates the {@code ALIGN_CHECKSUM} option only when every precondition of plan D13
+     * holds: an existing history row in a repairable state, a model, a registered (non-legacy)
+     * stored checksum version, no RUNNING change row, a versioned migration and a stored
+     * checksum that really differs from the model checksum. Otherwise the option is not
+     * produced at all: "nothing to align" is not an option the operator can select.
+     */
+    private void refineAlignChecksum(MigrationLedgerResidue residue, DbMigrationModel migration,
+                                     RepairOptions options) {
+        NopDbMigrationHistory history = residue.getHistory();
+        String state = history.getState();
+        if (!LedgerStates.SUCCEEDED.equals(state) && !LedgerStates.FAILED.equals(state)
+                && !LedgerStates.DIRTY.equals(state) && !LedgerStates.MARKED_RAN.equals(state)) {
+            return;
+        }
+        if (MigrationVersionComparator.isRepeatable(history.getVersion())) {
+            return;
+        }
+        if (!MigrationChecksumAlgorithms.isRegistered(history.getChecksumVersion())) {
+            return;
+        }
+        if (residue.hasRunningChange() || !residue.getForeignAttemptRunningChanges().isEmpty()) {
+            return;
+        }
+        String checksum;
+        try {
+            checksum = MigrationChecksumAlgorithms.checksum(history.getChecksumVersion(), migration);
+        } catch (RuntimeException notProjectable) {
+            return;
+        }
+        if (Objects.equals(history.getChecksum(), checksum)) {
+            return;
+        }
+        options.put(new RepairOption(ALIGN_CHECKSUM, REQUIRES_CONFIRMATION, MODEL,
+                "the stored checksum differs from the model checksum computed with the stored "
+                        + "version " + history.getChecksumVersion() + "; aligning it keeps the version "
+                        + "and needs an explicit confirmation"));
     }
 
     private static String checkChangeIdentity(MigrationLedgerResidue residue,
@@ -503,60 +547,80 @@ public class MigrationRecoveryGate {
         }
     }
 
-    private void refineCompensate(MigrationLedgerResidue residue, DbMigrationModel migration,
-                                  RepairOptions options) {
+    private void refineCompensateRollbackResidue(MigrationLedgerResidue residue,
+                                                 RepairOptions options) {
         if (residue.getSuccessPrefixCount() == 0) {
             // the ledger stage already reports UNAVAILABLE: no successful prefix
             return;
         }
-        if (migration == null) {
+        boolean forwardSuccess = false;
+        for (NopDbMigrationChange row : residue.getOtherAttemptChanges()) {
+            if (LedgerRunKind.APPLY.name().equals(row.getRunKind())
+                    && MigrationLedgerResidue.isSuccess(row.getState())) {
+                forwardSuccess = true;
+                break;
+            }
+        }
+        if (!forwardSuccess) {
+            options.put(new RepairOption(COMPENSATE, UNAVAILABLE, MODEL,
+                    "there is no successful forward prefix to compensate"));
+        } else {
             options.put(new RepairOption(COMPENSATE, NEEDS_EXTERNAL_EVIDENCE, MODEL,
-                    "the migration model is needed to inspect the inverse operations"));
-            return;
+                    "the forward prefix exists, but before-image evidence is not available "
+                            + "for the inverse operations"));
         }
-        if (residue.isRollbackResidue()) {
-            boolean forwardSuccess = false;
-            for (NopDbMigrationChange row : residue.getOtherAttemptChanges()) {
-                if (LedgerRunKind.APPLY.name().equals(row.getRunKind())
-                        && MigrationLedgerResidue.isSuccess(row.getState())) {
-                    forwardSuccess = true;
-                    break;
-                }
-            }
-            if (!forwardSuccess) {
-                options.put(new RepairOption(COMPENSATE, UNAVAILABLE, MODEL,
-                        "there is no successful forward prefix to compensate"));
-            } else {
-                options.put(new RepairOption(COMPENSATE, NEEDS_EXTERNAL_EVIDENCE, MODEL,
-                        "the forward prefix exists, but before-image capture is not available in this phase"));
-            }
-            return;
-        }
+    }
 
-        List<DbChangeModel> modelChanges = migration.getChangeset() == null
-                ? Collections.emptyList() : migration.getChangeset();
-        for (NopDbMigrationChange row : residue.getAttemptChanges()) {
-            if (!MigrationLedgerResidue.isSuccess(row.getState())) {
-                continue;
-            }
-            int order = row.getChangeOrder();
-            if (order < 0 || order >= modelChanges.size()) {
-                options.put(new RepairOption(COMPENSATE, UNAVAILABLE, MODEL,
-                        "the successful change " + row.getChangeId() + " has no model position"));
-                return;
-            }
-            DbChangeModel change = modelChanges.get(order);
-            IMigrationChangeHandler handler = handlers == null ? null : handlers.get(change.getType());
-            if (handler == null || !handler.getDeclarations().hasInverse()) {
-                options.put(new RepairOption(COMPENSATE, UNAVAILABLE, MODEL,
-                        "change " + row.getChangeId() + " of type " + change.getType()
-                                + " declares no inverse operation"));
-                return;
-            }
+    /**
+     * Derives the {@code COMPENSATE} availability from the same per-change rules the repair
+     * entry uses (plan D4). The gate is read-only and conservative: no destructive permission
+     * and no before-image provider are assumed, so a LOSSY inverse is
+     * {@code REQUIRES_CONFIRMATION} and a CONDITIONAL one is {@code NEEDS_EXTERNAL_EVIDENCE}.
+     */
+    private void refineCompensate(MigrationLedgerResidue residue, DbMigrationModel migration,
+                                  RepairOptions options, MigrationContext context) {
+        if (residue.getSuccessPrefixCount() == 0) {
+            // the ledger stage already reports UNAVAILABLE: no successful prefix
+            return;
         }
-        options.put(new RepairOption(COMPENSATE, NEEDS_EXTERNAL_EVIDENCE, MODEL,
-                "every successful prefix change has an inverse, but before-image capture is not "
-                        + "available in this phase"));
+        if (!LedgerStates.DIRTY.equals(residue.getState())) {
+            options.put(new RepairOption(COMPENSATE, UNAVAILABLE, MODEL,
+                    "compensation is a repair action of a DIRTY apply attempt: the history state is "
+                            + residue.getState()));
+            return;
+        }
+        int attempt = residue.getAttempt() == null ? 0 : residue.getAttempt();
+        CompensationRequest request = CompensationRequest.forRepair(migration, residue, attempt,
+                false, null);
+        CompensabilityReport report = CompensabilityEvaluator.evaluate(request, handlers,
+                (change, order) -> evaluateCompensateGuard(residue, change, context));
+
+        RepairOption.Availability availability;
+        if (report.isCompensable()) {
+            availability = AVAILABLE;
+        } else if (report.onlyDestructivePermissionMissing()) {
+            availability = REQUIRES_CONFIRMATION;
+        } else if (report.onlyEvidenceGaps()) {
+            availability = NEEDS_EXTERNAL_EVIDENCE;
+        } else {
+            availability = UNAVAILABLE;
+        }
+        options.put(new RepairOption(COMPENSATE, availability, MODEL, report.summary()));
+    }
+
+    private GuardOutcome evaluateCompensateGuard(MigrationLedgerResidue residue,
+                                                 DbChangeModel change,
+                                                 MigrationContext context) {
+        if (context == null || context.getJdbcTemplate() == null) {
+            return null;
+        }
+        IMigrationChangeHandler handler = handlers == null ? null : handlers.get(change.getType());
+        if (handler == null || handler.getDeclarations().getGuardKind() == GuardKind.NONE) {
+            return null;
+        }
+        return MigrationGuardEvaluator.evaluate(handler, change,
+                new GuardEvaluationContext(context.getJdbcTemplate(), context.getQuerySpace(),
+                        residue.getVersion(), change.getId(), change.getType()));
     }
 
     // ------------------------------------------------------------------

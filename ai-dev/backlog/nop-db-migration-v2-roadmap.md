@@ -36,7 +36,7 @@
 - **WI5** 事务协调器（nop-dao）+ `supportDdlTransaction` 能力位 + 非事务降级协议: `done`
 - **WI6** 渲染器 + 变更处理器 SPI + 守卫派生 + 重放分类: `done`
 - **WI7** 检查点账本协议 + 崩溃恢复 + DIRTY 判定 + 恢复决策表: `done`
-- **WI8** 失败处置 + 补偿框架 + repair 决策入口: `todo`
+- **WI8** 失败处置 + 补偿框架 + repair 决策入口: `done`
 - **WI9** 入口接线（启动 bean / 编程 API / 配置）+ schema owner 共存开关: `todo`
 - **WI10** 并发/崩溃测试套件 + H2 端到端 + 架构约束测试: `todo`
 - **WI11** 逆变更注册表 + before-image 捕获 + `rollback` 命令与回滚账本: `todo`

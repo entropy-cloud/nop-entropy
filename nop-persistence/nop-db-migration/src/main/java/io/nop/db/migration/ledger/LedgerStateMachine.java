@@ -65,6 +65,17 @@ public final class LedgerStateMachine {
             LedgerStates.PENDING, setOf(LedgerStates.MARKED_RAN),
             LedgerStates.MARKED_RAN, setOf(LedgerStates.PENDING));
 
+    /**
+     * History edges that only the explicit {@code repair} entry may perform (design 01 §6.2,
+     * plan D2/D15). They are kept separate from the normal table on purpose: {@code migrate} /
+     * {@code rollback} must keep rejecting them as {@code UNSUPPORTED}, while a repair
+     * sub-action can use them. The table grows with the repair sub-actions that land; an edge
+     * that is not listed here stays unreachable from repair too.
+     */
+    private static final Map<String, Set<String>> HISTORY_REPAIR = edges(
+            LedgerStates.FAILED, setOf(LedgerStates.RUNNING, LedgerStates.PENDING),
+            LedgerStates.DIRTY, setOf(LedgerStates.RUNNING, LedgerStates.SUCCEEDED, LedgerStates.PENDING));
+
     private static final Map<String, Set<String>> CHANGE_SUPPORTED = edges(
             LedgerStates.RUNNING, setOf(LedgerStates.SUCCEEDED, LedgerStates.FAILED,
                     LedgerStates.ALREADY_SATISFIED),
@@ -133,6 +144,25 @@ public final class LedgerStateMachine {
     }
 
     /**
+     * Classifies one history edge on the <b>repair</b> surface: the repair-only edges of
+     * {@link #HISTORY_REPAIR} are supported, everything else follows the normal table. The
+     * normal surface ({@link #historyTransition(String, String, boolean)}) deliberately keeps
+     * returning {@code UNSUPPORTED} for them.
+     */
+    public static Support repairHistoryTransition(String from, String to, boolean repeatable) {
+        if (to == null || !isKnownHistoryState(to)) {
+            return Support.INVALID;
+        }
+        if (from != null && !isKnownHistoryState(from)) {
+            return Support.INVALID;
+        }
+        if (contains(HISTORY_REPAIR, from, to)) {
+            return Support.SUPPORTED;
+        }
+        return historyTransition(from, to, repeatable);
+    }
+
+    /**
      * Classifies one change edge.
      */
     public static Support changeTransition(String from, String to) {
@@ -172,6 +202,32 @@ public final class LedgerStateMachine {
                         .param(ARG_STATE, from)
                         .param(ARG_EXPECTED_STATE, to)
                         .param(ARG_DETAIL, "the edge is reserved for a later work item (repair/recovery)");
+            default:
+                throw new NopException(ERR_DB_MIGRATION_INVALID_STATE_TRANSITION)
+                        .param(ARG_VERSION, version)
+                        .param(ARG_STATE, from)
+                        .param(ARG_EXPECTED_STATE, to);
+        }
+    }
+
+    /**
+     * Requires a history edge on the repair surface. The normal surface is untouched: a
+     * repair-only edge is still {@code UNSUPPORTED} for {@code migrate} / {@code rollback}.
+     */
+    public static void requireRepairHistoryTransition(String version, String from, String to,
+                                                      boolean repeatable) {
+        if (from != null && !isKnownHistoryState(from)) {
+            throw unknownState(from, "nop_db_migration_history");
+        }
+        switch (repairHistoryTransition(from, to, repeatable)) {
+            case SUPPORTED:
+                return;
+            case UNSUPPORTED:
+                throw new NopException(ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION)
+                        .param(ARG_VERSION, version)
+                        .param(ARG_STATE, from)
+                        .param(ARG_EXPECTED_STATE, to)
+                        .param(ARG_DETAIL, "the edge is not a repair edge of this command");
             default:
                 throw new NopException(ERR_DB_MIGRATION_INVALID_STATE_TRANSITION)
                         .param(ARG_VERSION, version)

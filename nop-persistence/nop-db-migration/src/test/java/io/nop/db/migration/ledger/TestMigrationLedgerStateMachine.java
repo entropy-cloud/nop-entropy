@@ -128,6 +128,60 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
     }
 
     @Test
+    void testRepairEdgesAreOnlyOnTheRepairSurface() {
+        // repair --resume
+        assertEquals(SUPPORTED, LedgerStateMachine.repairHistoryTransition(
+                LedgerStates.FAILED, LedgerStates.RUNNING, false));
+        assertEquals(SUPPORTED, LedgerStateMachine.repairHistoryTransition(
+                LedgerStates.DIRTY, LedgerStates.RUNNING, false));
+        LedgerStateMachine.requireRepairHistoryTransition(VERSION, LedgerStates.DIRTY,
+                LedgerStates.RUNNING, false);
+
+        // repair --mark-applied
+        assertEquals(SUPPORTED, LedgerStateMachine.repairHistoryTransition(
+                LedgerStates.DIRTY, LedgerStates.SUCCEEDED, false));
+        LedgerStateMachine.requireRepairHistoryTransition(VERSION, LedgerStates.DIRTY,
+                LedgerStates.SUCCEEDED, false);
+
+        // repair --remove-failed
+        assertEquals(SUPPORTED, LedgerStateMachine.repairHistoryTransition(
+                LedgerStates.FAILED, LedgerStates.PENDING, false));
+        assertEquals(SUPPORTED, LedgerStateMachine.repairHistoryTransition(
+                LedgerStates.DIRTY, LedgerStates.PENDING, false));
+        LedgerStateMachine.requireRepairHistoryTransition(VERSION, LedgerStates.FAILED,
+                LedgerStates.PENDING, false);
+        LedgerStateMachine.requireRepairHistoryTransition(VERSION, LedgerStates.DIRTY,
+                LedgerStates.PENDING, false);
+
+        // the normal command surface still rejects every repair edge
+        assertEquals(UNSUPPORTED, LedgerStateMachine.historyTransition(
+                LedgerStates.DIRTY, LedgerStates.RUNNING, false));
+        assertEquals(UNSUPPORTED, LedgerStateMachine.historyTransition(
+                LedgerStates.DIRTY, LedgerStates.SUCCEEDED, false));
+        assertEquals(UNSUPPORTED, LedgerStateMachine.historyTransition(
+                LedgerStates.FAILED, LedgerStates.PENDING, false));
+        assertEquals(UNSUPPORTED, LedgerStateMachine.historyTransition(
+                LedgerStates.DIRTY, LedgerStates.PENDING, false));
+        for (String[] edge : new String[][]{
+                {LedgerStates.FAILED, LedgerStates.RUNNING},
+                {LedgerStates.DIRTY, LedgerStates.RUNNING},
+                {LedgerStates.DIRTY, LedgerStates.SUCCEEDED},
+                {LedgerStates.FAILED, LedgerStates.PENDING},
+                {LedgerStates.DIRTY, LedgerStates.PENDING}}) {
+            NopException e = assertThrows(NopException.class,
+                    () -> LedgerStateMachine.requireHistoryTransition(VERSION, edge[0], edge[1], false),
+                    edge[0] + " -> " + edge[1]);
+            assertEquals(ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION.getErrorCode(), e.getErrorCode());
+        }
+
+        // no repair surface edge outside design 01 §6.2: no FAILED -> SUCCEEDED, no -> ROLLING_BACK
+        assertEquals(INVALID, LedgerStateMachine.repairHistoryTransition(
+                LedgerStates.FAILED, LedgerStates.SUCCEEDED, false));
+        assertEquals(INVALID, LedgerStateMachine.repairHistoryTransition(
+                LedgerStates.DIRTY, LedgerStates.ROLLING_BACK, false));
+    }
+
+    @Test
     void testHistoryEdgesOutsideTheTableAreRejected() {
         assertHistory(INVALID, LedgerStates.PENDING, LedgerStates.SUCCEEDED, false);
         assertHistory(INVALID, LedgerStates.RUNNING, LedgerStates.PENDING, false);

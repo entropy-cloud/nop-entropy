@@ -37,6 +37,7 @@ public class MigrationContext {
     private MigrationLockProvider lockProvider;
     private Long lockWaitTimeoutMillis;
     private Long lockLeaseTimeMillis;
+    private boolean allowDestructiveRollback;
     
     public List<String> getMigrationPaths() {
         return migrationPaths;
@@ -190,6 +191,20 @@ public class MigrationContext {
     }
 
     /**
+     * Whether a destructive inverse operation (a {@code LOSSY} inverse or an explicit
+     * {@code <rollback>} of an {@code IMPOSSIBLE} change) may run. The default is
+     * {@code false}: a compensation or rollback that would lose data needs an explicit
+     * permission, never a default.
+     */
+    public boolean isAllowDestructiveRollback() {
+        return allowDestructiveRollback;
+    }
+
+    public void setAllowDestructiveRollback(boolean allowDestructiveRollback) {
+        this.allowDestructiveRollback = allowDestructiveRollback;
+    }
+
+    /**
      * A shallow copy of this context with another {@link IJdbcTemplate}.
      *
      * <p>Transitional rendering uses it to capture the SQL a legacy executor
@@ -214,6 +229,7 @@ public class MigrationContext {
         copy.lockProvider = this.lockProvider;
         copy.lockWaitTimeoutMillis = this.lockWaitTimeoutMillis;
         copy.lockLeaseTimeMillis = this.lockLeaseTimeMillis;
+        copy.allowDestructiveRollback = this.allowDestructiveRollback;
         return copy;
     }
     

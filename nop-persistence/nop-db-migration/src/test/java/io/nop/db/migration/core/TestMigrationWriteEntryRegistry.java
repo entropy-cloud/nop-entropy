@@ -82,6 +82,7 @@ class TestMigrationWriteEntryRegistry {
         assertEquals(new TreeSet<>(Set.of(
                 "MigrationEngine#migrate(MigrationContext) [COMMAND]",
                 "MigrationEngine#rollback(DbMigrationModel, MigrationContext) [COMMAND]",
+                "MigrationEngine#repair(MigrationRepairRequest, MigrationContext) [COMMAND]",
                 "MigrationLedgerUpgrade#upgrade(IDialect, LedgerUpgradeOptions) [COMMAND]")), commands,
                 "adding or removing a command requires an explicit decision here");
     }

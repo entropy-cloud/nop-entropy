@@ -224,11 +224,13 @@ class TestMigrationNonTransactionalUnit extends AbstractMigrationTestCase {
         MigrationContext context = context(dirty, next);
         context.setFailFast(false);
 
-        assertThrows(NopException.class, () -> engine.migrate(context));
+        NopException error = assertThrows(NopException.class, () -> engine.migrate(context));
 
         assertEquals(LedgerStates.DIRTY, history("1.0.0").getState());
         assertNull(history("1.0.1"), "the next migration is never started after DIRTY");
         assertEquals(0, executed.get(), "no change of the next migration runs after DIRTY");
+        assertNotNull(error.getParam(DbMigrationErrors.ARG_REASON),
+                "the un-attempted compensation carries its typed reason on the error");
     }
 
     // ------------------------------------------------------------------

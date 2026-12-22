@@ -32,6 +32,7 @@ public final class MigrationRecoveryDecision {
         R10,
         R11,
         R12,
+        R12B,
         R13,
         R14A,
         R14B,

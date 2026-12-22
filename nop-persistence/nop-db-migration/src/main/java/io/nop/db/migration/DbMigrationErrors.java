@@ -41,6 +41,7 @@ public interface DbMigrationErrors {
     String ARG_DECLARED_VALUE = "declaredValue";
     String ARG_DERIVED_VALUE = "derivedValue";
     String ARG_ATTEMPT = "attempt";
+    String ARG_ATTEMPT_KIND = "attemptKind";
     String ARG_STAGE = "stage";
     String ARG_CAPABILITY = "capability";
     String ARG_REPLAY_CLASS = "replayClass";
@@ -68,6 +69,10 @@ public interface DbMigrationErrors {
     String ARG_STATEMENT_KIND = "statementKind";
     String ARG_PURPOSE = "purpose";
     String ARG_REPAIR_OPTIONS = "repairOptions";
+    String ARG_ACTION = "action";
+    String ARG_ACTIONS = "actions";
+    String ARG_SUPPORTED_ACTIONS = "supportedActions";
+    String ARG_REASON = "reason";
 
     ErrorCode ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE = ErrorCode.define(
         "nop.err.db-migration.unknown-change-type",
@@ -624,4 +629,122 @@ public interface DbMigrationErrors {
         "The migration ledger is inconsistent: {detail} (table {tableName}, migration {version}, "
             + "attempt {attempt}, change {changeId}, state [{state}])",
         ARG_DETAIL, ARG_TABLE_NAME, ARG_VERSION, ARG_ATTEMPT, ARG_CHANGE_ID, ARG_STATE);
+
+    /**
+     * The repair entry was called without an action. Repair never selects a default action.
+     */
+    ErrorCode ERR_DB_MIGRATION_REPAIR_ACTION_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.repair-action-required",
+        "repair executes exactly one action, but none was given; supported actions: {supportedActions}",
+        ARG_SUPPORTED_ACTIONS);
+
+    /**
+     * The repair entry was called with more than one action. A repair call has one intent.
+     */
+    ErrorCode ERR_DB_MIGRATION_REPAIR_MULTIPLE_ACTIONS = ErrorCode.define(
+        "nop.err.db-migration.repair-multiple-actions",
+        "repair executes exactly one action, but several were given: {actions}",
+        ARG_ACTIONS);
+
+    /**
+     * The action token is not part of the repair vocabulary registered by this command.
+     */
+    ErrorCode ERR_DB_MIGRATION_REPAIR_ACTION_UNKNOWN = ErrorCode.define(
+        "nop.err.db-migration.repair-action-unknown",
+        "Unknown repair action [{action}]: the actions registered in this command are "
+            + "{supportedActions}",
+        ARG_ACTION, ARG_SUPPORTED_ACTIONS);
+
+    /**
+     * A repair action always needs an explicit target version; there is no "latest" or
+     * "first residue" default.
+     */
+    ErrorCode ERR_DB_MIGRATION_REPAIR_VERSION_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.repair-version-required",
+        "The repair action [{action}] requires an explicit migration version",
+        ARG_ACTION);
+
+    /**
+     * The repair action can not be applied to the target row in its current state.
+     */
+    ErrorCode ERR_DB_MIGRATION_REPAIR_NOT_APPLICABLE = ErrorCode.define(
+        "nop.err.db-migration.repair-not-applicable",
+        "The repair action [{action}] can not be applied to migration {version}: state [{state}], "
+            + "attempt {attempt}, attempt kind [{attemptKind}]: {detail}. Repair options: {repairOptions}",
+        ARG_ACTION, ARG_VERSION, ARG_STATE, ARG_ATTEMPT, ARG_ATTEMPT_KIND, ARG_DETAIL, ARG_REPAIR_OPTIONS);
+
+    /**
+     * A {@code --resume} found the attempt complete on a {@code DIRTY} history row: it never
+     * finalizes the row itself, the operator has to confirm the database state explicitly.
+     */
+    ErrorCode ERR_DB_MIGRATION_REPAIR_MARK_APPLIED_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.repair-mark-applied-required",
+        "The attempt of migration {version} is complete but the history row is DIRTY: --resume "
+            + "writes nothing. Use --mark-applied to confirm that the database already has the "
+            + "target effect, or --remove-failed/--compensate after adjudicating the attempt. "
+            + "Repair options: {repairOptions}",
+        ARG_VERSION, ARG_REPAIR_OPTIONS);
+
+    /**
+     * A {@code --resume} found the attempt complete on a {@code FAILED} history row: it does
+     * not allocate an empty attempt, the operator decides explicitly.
+     */
+    ErrorCode ERR_DB_MIGRATION_REPAIR_DECISION_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.repair-decision-required",
+        "The attempt of migration {version} is complete but the history row is FAILED: --resume "
+            + "creates no empty attempt. Use --remove-failed when the database was not affected, "
+            + "or adjudicate the attempt explicitly. Repair options: {repairOptions}",
+        ARG_VERSION, ARG_REPAIR_OPTIONS);
+
+    /**
+     * A repair action that changes the meaning of the ledger (mark applied, align checksum,
+     * remove failed rows) requires an explicit human confirmation; there is no default.
+     */
+    ErrorCode ERR_DB_MIGRATION_REPAIR_CONFIRMATION_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.repair-confirmation-required",
+        "The repair action [{action}] on migration {version} requires an explicit confirmation",
+        ARG_ACTION, ARG_VERSION);
+
+    /**
+     * The rows a repair was about to delete changed between the validation read and the
+     * conditional delete: the ledger was modified by another writer, so the repair stops
+     * instead of deleting rows it did not validate.
+     */
+    ErrorCode ERR_DB_MIGRATION_REPAIR_LEDGER_CHANGED = ErrorCode.define(
+        "nop.err.db-migration.repair-ledger-changed",
+        "The ledger of migration {version} changed during the repair of attempt {attempt}: "
+            + "expected {expected}, actual {actual} ({detail})",
+        ARG_VERSION, ARG_ATTEMPT, ARG_EXPECTED, ARG_ACTUAL, ARG_DETAIL);
+
+    /**
+     * A compensation was rejected before executing any inverse operation: the successful
+     * prefix (or one of its changes) is not compensable. The reason is a typed token, never
+     * an empty string, and the detail names the missing evidence.
+     */
+    ErrorCode ERR_DB_MIGRATION_COMPENSATION_NOT_POSSIBLE = ErrorCode.define(
+        "nop.err.db-migration.compensation-not-possible",
+        "The successful prefix of migration {version} can not be compensated: change {changeId} "
+            + "of type [{changeType}] is blocked by {reason}: {detail}. Repair options: {repairOptions}",
+        ARG_VERSION, ARG_CHANGE_ID, ARG_CHANGE_TYPE, ARG_REASON, ARG_DETAIL, ARG_REPAIR_OPTIONS);
+
+    /**
+     * An inverse operation failed while executing a compensation. The failed inverse row and
+     * its forward row are recorded ({@code FAILED} / {@code COMPENSATION_FAILED}) before this
+     * error is raised; the remaining inverse operations are not executed.
+     */
+    ErrorCode ERR_DB_MIGRATION_COMPENSATION_FAILED = ErrorCode.define(
+        "nop.err.db-migration.compensation-failed",
+        "The compensation of migration {version} failed at change {changeId} of type "
+            + "[{changeType}] in compensation attempt {attempt}: {detail}",
+        ARG_VERSION, ARG_CHANGE_ID, ARG_CHANGE_TYPE, ARG_ATTEMPT, ARG_DETAIL);
+
+    /**
+     * The before-image provider violated its three-valued contract (returned null or an
+     * inconsistent value). It is a provider defect, never treated as "no image needed".
+     */
+    ErrorCode ERR_DB_MIGRATION_BEFORE_IMAGE_INVALID = ErrorCode.define(
+        "nop.err.db-migration.before-image-invalid",
+        "The before-image provider returned an invalid result for change {changeId} of migration "
+            + "{version}: {detail}",
+        ARG_VERSION, ARG_CHANGE_ID, ARG_DETAIL);
 }

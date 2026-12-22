@@ -101,12 +101,16 @@ history.state = SUCCEEDED                               # 终态
 
 on failure:
     change.state = FAILED; 后续变更 = SKIPPED
-    history.state = 有成功前缀 ? DIRTY : FAILED
+    if 无成功前缀:                  history.state = FAILED
+    else if 成功前缀可补偿 and 策略允许:
+        补偿(成功前缀, 稳定逆序)      # history 保持 RUNNING
+        history.state = FAILED      # 绝不 SUCCEEDED
+    else:                           history.state = DIRTY
 ```
 
-- 写序固定为 history `RUNNING` → 每变更意图 → 执行 → 结果 → history 终态；失败摘要（change `FAILED`/`SKIPPED`、history `FAILED`/`DIRTY`）也在同一个挂起作用域内写。本路径不做补偿。
+- 写序固定为 history `RUNNING` → 每变更意图 → 执行 → 结果 → history 终态；失败摘要（change `FAILED`/`SKIPPED`、history `FAILED`/`DIRTY`）也在同一个挂起作用域内写。失败处置按 §6.1：成功前缀可补偿且策略允许时先补偿，否则 `DIRTY`。
 - 每次写入都是带期望状态的条件更新；0 行即并发冲突，响亮失败。
-- **终态为 `DIRTY` 时命令必须停止**：`failOnError` 只决定已记 `FAILED` 的迁移之后是否继续下一条，`DIRTY` 不受 `failOnError` 或 `fail-fast` 影响（成功前缀的补偿属恢复流程）。
+- **终态为 `DIRTY` 时命令必须停止**：`failOnError` 只决定已记 `FAILED` 的迁移之后是否继续下一条，`DIRTY` 不受 `failOnError` 或 `fail-fast` 影响。
 - **账本写失败立即中止**：不再执行后续变更。变更已执行但结果行写失败时，history 与 change 保持 `RUNNING`（可检测的待修状态），既不记成功也不重试。
 - 崩溃或进程被杀：留下 `RUNNING` 行，可检测且**不自动重放**。恢复决策表执行前，下一次命令对 `RUNNING` 以类型化冲突拒绝；完整的 `DIRTY` 判定与修复选项见 §五。
 - 单条 DDL 在多库上是原子的（要么生效要么不生效），但一个变更可能渲染成多条语句（例如建表 + 注释），因此 `atomicity` 必须声明；多语句变更的崩溃恢复按 §五决策表处理。
@@ -131,6 +135,8 @@ on failure:
 | 数据变更 / `sql` / `customChange` | 无守卫 | `DIRTY`，人工裁定 |
 
 在恢复流程执行之前，`RUNNING` 残留是阻塞性状态：下一次命令以类型化冲突拒绝，绝不自动重放。`DIRTY` 的完整判定与修复选项由恢复流程拥有，迁移执行本身只负责留下可检测的状态。自动恢复（写命令持锁后的前导步骤，含启动扫描）对 `UNSATISFIED` 一律不重试：单语句也标 `DIRTY`；上表的「可安全重试」只在显式 `repair` 入口成立。
+
+已有补偿证据的 APPLY attempt（其 `apply_attempt` 下存在 `run_kind=ROLLBACK` 行）不得判为完整成功：即使全部正向行都已成功（逆操作全部完成但 history 终态未写的崩溃窗口），也判 `DIRTY` 交 `repair` 重入，不以「attempt 已完整」收尾为 `SUCCEEDED`。
 
 `DIRTY` 的修复选项：
 
@@ -170,13 +176,18 @@ on failure(entry, error):
 - `fail-fast` 与 `failOnError` 只影响 `FAILED` 之后是否继续：终态为 `DIRTY` 时命令必须停止，二者都不能越过它。
 - 失败迁移的后续变更不再执行。
 - 提交结果不确定不是失败也不是成功：必须按重读的 history 状态分支（见 §4.1 第 5 点），不得直接写终态。
+- `COMPENSATED` 不是 history 状态：成功前缀补偿完成时账本映射为 history `FAILED`（带失败摘要）+ 成功前缀 change 行 `COMPENSATED` + `compensated_by_attempt` 指向补偿 attempt，`ALREADY_SATISFIED` 行保持原状；命令结果摘要记录补偿。失败迁移绝不记为 `SUCCEEDED`。补偿失败或不可补偿时 history 为 `DIRTY`。
 
 ### 6.2 补偿
 
-- 逆操作来自逆注册表或显式 `<rollback>`；破坏性逆操作需要 `allow-destructive-rollback`。
-- before-image 在执行前捕获并存入变更账本，有行数/字节上限。来源受限：数据行经 ORM 查询；列类型经 `IDataSetMeta`；nullable/default 及索引/视图/外键定义只有在注入 `ISchemaMetaProvider` 时可用于**显式**回滚/修复，自动失败补偿只使用 apply 时已捕获的内容。没有来源的逆操作声明为 `IMPOSSIBLE`，要求显式 `<rollback>`。
-- 逆操作经同一渲染器、执行器、账本；每条逆操作有自己的状态。
-- 任一逆操作 `IMPOSSIBLE` / 失败 / 被拒绝：停止补偿，记 `COMPENSATION_FAILED`，迁移置 `DIRTY`。
+- **来源与配对**：逆操作来自显式 `<rollback>`（按稳定逆序位置与正向行一一配对：正向行 `f[j]` 配对 `inv[n-1-j]`，`inv = reverse(rollback)`）或逆注册表。回滚 changeset 与正向 changeset 必须位置一一对应；计数不一致、配对位置缺失/不可渲染/类型不支持一律类型化拒绝，且在任何逆操作执行前零写入。
+- **可补偿性**：前缀中的每个变更都要同时满足 handler 已注册、有逆操作来源、`reversibility` 允许、before-image 可用（`CONDITIONAL`）、`allow-destructive-rollback` 生效（`LOSSY` / `IMPOSSIBLE`）；失败变更必须被证明未执行（守卫 `UNSATISFIED` 且 `SINGLE_STATEMENT`）。任一项不成立即不可补偿，并给出类型化原因（change id + 原因）。
+- **before-image**：只消费 apply 时已捕获的内容，永不为了补偿读当前库重建；结果三值（已捕获 / 未捕获 / 不可读），缺失或不可读都是类型化失败，不是静默跳过。捕获与存储有上限；没有来源的逆操作声明为 `IMPOSSIBLE`，要求显式 `<rollback>`。`ISchemaMetaProvider` 只服务于显式回滚/修复的诊断，不改变自动补偿判定。
+- **执行**：逆操作经同一渲染器、执行器、账本；每条逆操作有自己的状态（`RUNNING` → `SUCCEEDED`/`FAILED`），正向行在成功后记 `COMPENSATED` + `compensated_by_attempt`，失败记 `COMPENSATION_FAILED` 且不写 `compensated_by_attempt`。
+- **失败即停**：任一逆操作 `IMPOSSIBLE` / 失败 / 被拒绝：立即停止，剩余逆操作不执行，迁移置/保持 `DIRTY`。
+- **repair 的 history 语义**：`repair --compensate` 运行期间 history 保持 `DIRTY`；全部逆操作成功走 `DIRTY → PENDING`；部分成功或失败保持 `DIRTY`。补偿 attempt 只存在于 change 行，不改变 history 的 attempt（见 01 §5.3）。
+- **可重入**：正向行已 `COMPENSATED`、或其配对逆操作已 `SUCCEEDED` 时跳过，绝不重复执行；可重复迁移只补偿当前 `apply_attempt`。
+- `IMPOSSIBLE` handler 的显式 `<rollback>` 例外（`allow-destructive-rollback` 生效时）见 02 §七；`rollback/impossible=true` 永远拒绝。
 
 ### 6.3 回滚命令
 

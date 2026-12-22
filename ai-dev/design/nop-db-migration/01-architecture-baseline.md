@@ -140,6 +140,8 @@ flowchart TB
 
 命名契约：回滚运行写入 history 的 `attempt`（本行所属运行）与 `attempt_kind=ROLLBACK`，被补偿的正向 attempt 保留在 `apply_attempt`，不被回滚 attempt 覆盖；每条逆操作写入 change 行（`run_kind=ROLLBACK`、`attempt`=回滚 attempt、`apply_attempt`=被补偿的正向 attempt）。逆操作成功后，对应正向行写 `compensated_by_attempt`（指向回滚 attempt）并推进到 `COMPENSATED`；逆操作失败时正向行记 `COMPENSATION_FAILED`，且不写 `compensated_by_attempt`。可重复迁移只补偿当前 `apply_attempt` 的正向行，更早 attempt 仅保留审计。
 
+**repair 补偿的命名例外**：`repair --compensate` 的补偿运行不改变 history 行的 `attempt` / `attempt_kind`，history 保持被补偿的 APPLY attempt；补偿 attempt 只存在于 change 行（`run_kind=ROLLBACK`、`attempt`=补偿 attempt、`apply_attempt`=被补偿的正向 attempt），正向行只写 `compensated_by_attempt`。理由：repair 的后续前置继续按 APPLY attempt 判定（重入、`--mark-applied`、`--remove-failed`），把 history 改成补偿 attempt 会让这些前置失效、使二次 `--compensate` 无法重入；补偿运行的可见状态就是 history 的 `DIRTY`，不需要 `ROLLING_BACK`。普通 `rollback` 命令不适用该例外，仍按上面的命名契约写 history attempt。
+
 ### 5.4 `repair` / `baseline`
 
 - `repair` 是**显式**操作，子动作互相独立：`--resume`（用守卫从第一个未成功变更继续，仅当剩余变更可重放）、`--compensate`（补偿成功前缀）、`--mark-applied`（只改账本，标记 fake）、`--align-checksum`、`--remove-failed`。每个动作写入账本并产生审计事件；不存在“repair 自动猜”。
@@ -166,6 +168,7 @@ flowchart TB
 - 回滚不重写正向 attempt，也不覆盖正向变更行；回滚在变更行上记录 `compensated_by_attempt`（只出现在被成功补偿的正向行），因此回滚可重入且不会重复补偿已完成项。
 - 可重复迁移的账本身份是稳定的 `R__<description>` 键，不用描述文本裸值。
 - `MigrationHistory` 的 `version` 唯一；`MigrationChange` 的 `(version, attempt, change_id)` 唯一。
+- repair 补偿的例外：补偿 attempt 只写在 `MigrationChange` 上，`MigrationHistory` 保持被补偿的 APPLY attempt 与 `DIRTY` 状态（见 §5.3）。
 
 引导与自愈：
 
@@ -211,6 +214,8 @@ stateDiagram-v2
 | `RUNNING` → `PENDING` | 崩溃恢复把残留运行行退回待定 |
 
 history 的 `FAILED` / `DIRTY` 复位只允许由显式的 `repair` 子动作执行；普通 `migrate` / `rollback` 不得走这些边，遇到时以类型化错误拒绝，而不是静默跳过或自动重试。
+
+补偿不引入新状态：`repair --compensate` 运行期间 history 保持 `DIRTY`，全部逆操作成功后走既有的 `DIRTY → PENDING`，部分成功或失败保持 `DIRTY`；补偿 attempt 只在 change 行，不改变 history 的 attempt/`attempt_kind`（§5.3）。不使用 `ROLLING_BACK` 表达补偿，也不存在 `COMPENSATING` 状态。
 
 ### 6.3 Fencing
 

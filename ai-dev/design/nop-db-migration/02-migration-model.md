@@ -167,6 +167,8 @@ checksum = H( checksumVersion,
 - `LOSSY` 与 `IMPOSSIBLE` 在 `plan` 中显示；`LOSSY` 回滚需要 `allow-destructive-rollback`，`IMPOSSIBLE` 回滚直接拒绝。
 - 逆操作本身也是变更模型，走同一渲染器、同一执行器、同一账本；不做字符串反转。
 
+`repair --compensate` 的一个例外：handler 声明 `IMPOSSIBLE` 的变更，只有在配对位置存在显式 `<rollback>` 条目且 `allow-destructive-rollback` 生效时，才允许执行该显式逆操作。理由：显式 `<rollback>` 是用户声明的逆操作，`IMPOSSIBLE` 只说明 handler 无法自动证明逆操作无损，破坏性由显式策略授权。`rollback` 命令与 `rollback/impossible=true` 不受此例外影响：前者按本节的回滚规则判定，后者永远拒绝。
+
 ## 八、前置条件
 
 - 模型：可嵌套的 `and` / `or` / `not`，叶子为类型化条件。

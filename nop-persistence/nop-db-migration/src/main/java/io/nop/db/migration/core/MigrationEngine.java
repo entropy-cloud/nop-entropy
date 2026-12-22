@@ -19,12 +19,18 @@ import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.datasource.ReadWriteHint;
 import io.nop.db.migration.RunOnChange;
 import io.nop.db.migration.api.IExecutionOnlyProbe;
+import io.nop.db.migration.api.IBeforeImageProvider;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.IMigrationRenderer;
 import io.nop.db.migration.api.GuardEvaluationContext;
 import io.nop.db.migration.api.GuardOutcome;
+import io.nop.db.migration.api.GuardKind;
 import io.nop.db.migration.api.GuardResult;
+import io.nop.db.migration.api.Atomicity;
+import io.nop.db.migration.api.BeforeImage;
+import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.MigrationStatement;
+import io.nop.db.migration.api.ReplayClass;
 import io.nop.db.migration.executor.IChangeExecutor;
 import io.nop.db.migration.executor.MigrationStatementExecutor;
 import io.nop.db.migration.model.ColumnExistsPrecondition;
@@ -77,12 +83,14 @@ import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -90,7 +98,10 @@ import java.util.function.Supplier;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_ACTUAL_ATTEMPT;
 import static io.nop.db.migration.DbMigrationErrors.ARG_ACTUAL_STATE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_ACTION;
+import static io.nop.db.migration.DbMigrationErrors.ARG_ACTIONS;
 import static io.nop.db.migration.DbMigrationErrors.ARG_ATTEMPT;
+import static io.nop.db.migration.DbMigrationErrors.ARG_ATTEMPT_KIND;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHECKSUM;
@@ -105,9 +116,11 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_PRECONDITION_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_QUERY_SPACE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_REPAIR_OPTIONS;
 import static io.nop.db.migration.DbMigrationErrors.ARG_STATE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_SUPPORTED_ACTIONS;
 import static io.nop.db.migration.DbMigrationErrors.ARG_TABLE_NAME;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CHECKSUM_MISMATCH;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_BEFORE_IMAGE_INVALID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_COLUMN_EXISTS;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CONCURRENT_MODIFICATION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DUPLICATE_CHANGE_ID;
@@ -116,6 +129,15 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_HISTORY_QUE
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_INCONSISTENT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_PRECONDITION_FAILED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_ACTION_REQUIRED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_ACTION_UNKNOWN;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_CONFIRMATION_REQUIRED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_DECISION_REQUIRED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_LEDGER_CHANGED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_MARK_APPLIED_REQUIRED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_MULTIPLE_ACTIONS;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_NOT_APPLICABLE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_VERSION_REQUIRED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_WITHOUT_APPLIED_ATTEMPT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_IMPOSSIBLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TABLE_EXISTS;
@@ -155,6 +177,14 @@ public class MigrationEngine {
     private volatile MigrationLockConfig resolvedLockConfig;
     private volatile IResourceLockManager resolvedLockManager;
 
+    /**
+     * The before-image consumption surface of a compensation (plan D10). The production
+     * default reports the store unavailable: capture and storage belong to WI11, so a
+     * {@code CONDITIONAL} change is not automatically compensated before then.
+     */
+    protected IBeforeImageProvider beforeImageProvider = (key, requirement) -> BeforeImage.unreadable(
+            "before-image capture and storage are not available before WI11");
+
     public void setResourceLockManager(IResourceLockManager resourceLockManager) {
         this.resourceLockManager = resourceLockManager;
     }
@@ -169,6 +199,22 @@ public class MigrationEngine {
 
     public void setLockLeaseTime(String lockLeaseTime) {
         this.lockLeaseTime = lockLeaseTime;
+    }
+
+    /**
+     * The before-image provider of compensations (plan D10). It is configuration, not a
+     * command: it performs no ledger write and no DDL.
+     */
+    public void setBeforeImageProvider(IBeforeImageProvider beforeImageProvider) {
+        if (beforeImageProvider == null) {
+            throw new NopException(ERR_DB_MIGRATION_BEFORE_IMAGE_INVALID)
+                    .param(ARG_DETAIL, "the before-image provider must not be null");
+        }
+        this.beforeImageProvider = beforeImageProvider;
+    }
+
+    IBeforeImageProvider getBeforeImageProvider() {
+        return beforeImageProvider;
     }
 
     public MigrationEngine() {
@@ -1472,19 +1518,21 @@ public class MigrationEngine {
             if (MigrationLockSession.isLockLost(failure)) {
                 throw NopException.adapt(failure);
             }
-            // a successful prefix means the database may be partially changed:
-            // DIRTY, not FAILED. The complete recovery decision table is WI7.
-            String terminalState = succeeded > 0 ? LedgerStates.DIRTY : LedgerStates.FAILED;
-            store.finishApply(version, attempt, terminalState, executionTime,
-                    errorCode(failure), errorMessage(failure));
-            result.addRecord(newRecord(migration, attempt, terminalState, executionTime, failure));
+            // D8: a successful prefix is adjudicated before the terminal state is written.
+            // Compensable and policy-allowed -> compensate the prefix, history FAILED (never
+            // SUCCEEDED); otherwise DIRTY. A failure without a prefix stays a clean FAILED.
+            FailureDisposition disposition = new FailureDisposition(this, migration, context,
+                    coordinator, store, renderer, attempt, succeeded, executionTime, failure).run();
+            result.addRecord(newRecord(migration, attempt, disposition.getTerminalState(),
+                    executionTime, failure));
 
-            // M8: DIRTY always stops the command. failOnError only decides whether a
+            // M8/D9: DIRTY always stops the command. failOnError only decides whether a
             // migration recorded as FAILED may be followed by the next migration; a
-            // partially applied migration is never crossed, not even with
+            // partially applied or uncompensated migration is never crossed, not even with
             // failOnError=false or failFast=false.
-            if (LedgerStates.DIRTY.equals(terminalState)) {
-                throw NopException.adapt(failure);
+            if (disposition.isDirty()) {
+                throw disposition.getError() == null ? NopException.adapt(failure)
+                        : disposition.getError();
             }
             if (context.isFailFast() && migration.isFailOnError()) {
                 throw NopException.adapt(failure);
@@ -1503,7 +1551,7 @@ public class MigrationEngine {
      * before any state is allocated: a model-level error must not leave a
      * RUNNING attempt behind.
      */
-    private List<PreparedChange> prepareChanges(String version, List<DbChangeModel> changeset) {
+    List<PreparedChange> prepareChanges(String version, List<DbChangeModel> changeset) {
         List<PreparedChange> prepared = new ArrayList<>();
         if (changeset == null) {
             return prepared;
@@ -1531,7 +1579,7 @@ public class MigrationEngine {
         }
     }
 
-    private NopDbMigrationChange newChangeRow(MigrationLedgerStore store, String version, int attempt,
+    NopDbMigrationChange newChangeRow(MigrationLedgerStore store, String version, int attempt,
                                               int applyAttempt, LedgerRunKind runKind, int changeOrder,
                                               PreparedChange pc, String state) {
         NopDbMigrationChange row = store.getLedgerModel().newChangeEntity();
@@ -1617,7 +1665,7 @@ public class MigrationEngine {
      * {@code CONFLICT} throws the typed error, an {@code UNKNOWN} is logged and the forward
      * execution continues
      */
-    private GuardOutcome evaluateGuard(DbChangeModel change, MigrationContext context,
+    GuardOutcome evaluateGuard(DbChangeModel change, MigrationContext context,
                                        String version, int changeOrder) {
         IMigrationChangeHandler handler = handlerRegistry.require(change.getType(), version,
                 changeOrder, change.getId());
@@ -1678,6 +1726,1166 @@ public class MigrationEngine {
      */
     protected String calculateChecksum(String checksumVersion, DbMigrationModel migration) {
         return MigrationChecksumAlgorithms.checksum(checksumVersion, migration);
+    }
+
+    // ------------------------------------------------------------------
+    // repair entry (plan Phase 1/2: D1/D2/D13/D14/D15)
+    // ------------------------------------------------------------------
+
+    /**
+     * The repair actions registered by this command. The action vocabulary is
+     * {@link RepairOption.Kind}; a token of that vocabulary that is not in this list is
+     * rejected as unknown (never handled by a "not implemented" placeholder branch).
+     */
+    private static final List<RepairOption.Kind> REGISTERED_REPAIR_ACTIONS = Arrays.asList(
+            RepairOption.Kind.RESUME, RepairOption.Kind.COMPENSATE, RepairOption.Kind.MARK_APPLIED,
+            RepairOption.Kind.ALIGN_CHECKSUM, RepairOption.Kind.REMOVE_FAILED);
+
+    /**
+     * The explicit repair entry (design 04 §7.5, plan D1/D2/D15).
+     *
+     * <p>It is a whole-command writing entry: the whole-command lock, the ledger
+     * bootstrap/upgrade gate, the read-only residue scan and the action execution all run
+     * inside {@link #withCommandLock}. Exactly one action and one explicit target version are
+     * required; there is no default action and no implicit target. Other residual versions are
+     * only reported, never modified.</p>
+     */
+    public MigrationRepairResult repair(MigrationRepairRequest request, MigrationContext context) {
+        RepairOption.Kind action = validateRepairRequest(request);
+        return withCommandLock(context, coordinator -> {
+            IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
+            return doRepair(action, request, context, coordinator, renderer);
+        });
+    }
+
+    private static RepairOption.Kind validateRepairRequest(MigrationRepairRequest request) {
+        List<String> tokens = request == null ? Collections.emptyList() : request.getActionTokens();
+        if (tokens.isEmpty()) {
+            throw new NopException(ERR_DB_MIGRATION_REPAIR_ACTION_REQUIRED)
+                    .param(ARG_SUPPORTED_ACTIONS, registeredRepairActionNames());
+        }
+        if (tokens.size() > 1) {
+            throw new NopException(ERR_DB_MIGRATION_REPAIR_MULTIPLE_ACTIONS)
+                    .param(ARG_ACTIONS, tokens);
+        }
+        String token = tokens.get(0);
+        RepairOption.Kind action = MigrationRepairRequest.parseAction(token);
+        if (action == null || !REGISTERED_REPAIR_ACTIONS.contains(action)) {
+            throw new NopException(ERR_DB_MIGRATION_REPAIR_ACTION_UNKNOWN)
+                    .param(ARG_ACTION, token == null ? "null" : token)
+                    .param(ARG_SUPPORTED_ACTIONS, registeredRepairActionNames());
+        }
+        if (StringHelper.isBlank(request.getVersion())) {
+            throw new NopException(ERR_DB_MIGRATION_REPAIR_VERSION_REQUIRED)
+                    .param(ARG_ACTION, action.name());
+        }
+        return action;
+    }
+
+    private static String registeredRepairActionNames() {
+        StringBuilder text = new StringBuilder();
+        for (RepairOption.Kind kind : REGISTERED_REPAIR_ACTIONS) {
+            if (text.length() > 0) {
+                text.append(", ");
+            }
+            text.append(kind.name());
+        }
+        return text.toString();
+    }
+
+    private MigrationRepairResult doRepair(RepairOption.Kind action, MigrationRepairRequest request,
+                                           MigrationContext context,
+                                           MigrationTransactionCoordinator coordinator,
+                                           IMigrationRenderer renderer) {
+        long start = CoreMetrics.currentTimeMillis();
+        String version = request.getVersion();
+        try {
+            MigrationHistoryManager historyManager = newHistoryManager(context);
+            // bootstrap is a database effect outside every unit: its own suspended scope (D9)
+            coordinator.runSuspended(() -> {
+                historyManager.ensureHistoryTableExists(coordinator.getDialect());
+                return null;
+            });
+
+            MigrationLedgerStore store = historyManager.getLedgerStore();
+            MigrationRecoveryGate recoveryGate = newRecoveryGate(store);
+            MigrationRecoveryScan scan = coordinator.runSuspended(recoveryGate::scan);
+
+            List<DbMigrationModel> migrations = resolveMigrations(context);
+            DbMigrationModel migration = findMigration(migrations, version);
+            if (migration == null && action != RepairOption.Kind.REMOVE_FAILED) {
+                throw repairNotApplicable(action, version,
+                        "no migration model is available for the version");
+            }
+
+            NopDbMigrationHistory history = coordinator.runSuspended(() -> store.loadHistory(version));
+            if (history == null) {
+                throw repairNotApplicable(action, version,
+                        "the version has no ledger row");
+            }
+            MigrationLedgerResidue residue = coordinator.runSuspended(
+                    () -> action == RepairOption.Kind.ALIGN_CHECKSUM
+                            ? residueForChecksum(history, scan, store) : residueOf(history, scan, store));
+
+            String checksumBefore = history.getChecksum();
+            MigrationRepairResult result = coordinator.runUnit(version, () -> executeRepairAction(action,
+                    request, migration, history, residue, context, coordinator, recoveryGate, store,
+                    renderer, scan));
+            result.setAction(action);
+            result.setVersion(version);
+            result.setExecutionTime(CoreMetrics.currentTimeMillis() - start);
+
+            NopDbMigrationHistory after = coordinator.runSuspended(() -> store.loadHistory(version));
+            String checksumAfter = after == null ? null : after.getChecksum();
+            // D12: one structured audit line per repair call. No data values and no
+            // before-image content are ever logged.
+            LOG.info("nop.db-migration.repair: action={}, version={}, attempt={}, compensationAttempt={}, "
+                            + "sourceState={}, terminalState={}, changeIds={}, destructive={}, fake={}, "
+                            + "confirmed={}, checksumBefore={}, checksumAfter={}, installedBy={}, detail={}",
+                    action, version, result.getAttempt(), result.getCompensationAttempt(),
+                    result.getSourceState(), result.getTerminalState(), result.getChangeIds(),
+                    result.isDestructive(), result.isFake(), request.isConfirmed(),
+                    checksumBefore, checksumAfter, context.getInstalledBy(), result.getDetail());
+            return result;
+        } catch (RuntimeException failure) {
+            LOG.warn("nop.db-migration.repair-rejected: action={}, version={}, errorCode={}, detail={}",
+                    action, version, errorCode(failure), errorMessage(failure));
+            throw failure;
+        }
+    }
+
+    private static DbMigrationModel findMigration(List<DbMigrationModel> migrations, String version) {
+        for (DbMigrationModel migration : migrations) {
+            if (version.equals(migration.getVersion())) {
+                return migration;
+            }
+        }
+        return null;
+    }
+
+    private MigrationRepairResult executeRepairAction(RepairOption.Kind action,
+                                                      MigrationRepairRequest request,
+                                                      DbMigrationModel migration,
+                                                      NopDbMigrationHistory history,
+                                                      MigrationLedgerResidue residue,
+                                                      MigrationContext context,
+                                                      MigrationTransactionCoordinator coordinator,
+                                                      MigrationRecoveryGate recoveryGate,
+                                                      MigrationLedgerStore store,
+                                                      IMigrationRenderer renderer,
+                                                      MigrationRecoveryScan scan) {
+        MigrationRepairResult result;
+        switch (action) {
+            case RESUME:
+                result = executeResume(action, migration, history, residue, context, coordinator,
+                        recoveryGate, store, renderer);
+                break;
+            case MARK_APPLIED:
+                result = markApplied(request, migration, history, residue, context, recoveryGate, store);
+                break;
+            case ALIGN_CHECKSUM:
+                result = alignChecksum(request, migration, history, residue, context, recoveryGate, store);
+                break;
+            case REMOVE_FAILED:
+                result = removeFailed(request, migration, history, residue, context, recoveryGate, store);
+                break;
+            case COMPENSATE:
+                result = compensate(request, migration, history, residue, context, coordinator,
+                        recoveryGate, store, renderer);
+                break;
+            default:
+                throw new NopException(ERR_DB_MIGRATION_REPAIR_ACTION_UNKNOWN)
+                        .param(ARG_ACTION, action.name())
+                        .param(ARG_SUPPORTED_ACTIONS, registeredRepairActionNames());
+        }
+        String version = history.getVersion();
+        for (MigrationLedgerResidue other : scan.getResidues()) {
+            if (!other.getVersion().equals(version)) {
+                result.addReportedResidue(other.getVersion());
+            }
+        }
+        return result;
+    }
+
+    private MigrationRepairResult executeResume(RepairOption.Kind action, DbMigrationModel migration,
+                                                NopDbMigrationHistory history,
+                                                MigrationLedgerResidue residue,
+                                                MigrationContext context,
+                                                MigrationTransactionCoordinator coordinator,
+                                                MigrationRecoveryGate recoveryGate,
+                                                MigrationLedgerStore store,
+                                                IMigrationRenderer renderer) {
+        String version = history.getVersion();
+        String state = history.getState();
+        if (!LedgerStates.RUNNING.equals(state) && !LedgerStates.FAILED.equals(state)
+                && !LedgerStates.DIRTY.equals(state)) {
+            throw repairNotApplicable(action, version, history,
+                    "RESUME only applies to an APPLY attempt in RUNNING, FAILED or DIRTY (the repair edges of "
+                            + "design 01 §6.2)", repairOptions(recoveryGate, residue, migration, context));
+        }
+        if (!LedgerRunKind.APPLY.name().equals(history.getAttemptKind())) {
+            throw repairNotApplicable(action, version, history,
+                    "the attempt kind is " + history.getAttemptKind()
+                            + ": a ROLLBACK run is not resumed (let migrate finish or adjudicate the rollback)",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+
+        MigrationRecoveryDecision decision = classifyRepairTarget(residue, migration, context, coordinator);
+        if (decision == null) {
+            throw repairNotApplicable(action, version, history,
+                    "the attempt is not resumable", repairOptions(recoveryGate, residue, migration, context));
+        }
+        if (decision.isLedgerInconsistent()) {
+            throw inconsistent(residue, decision, repairOptions(recoveryGate, residue, migration, context));
+        }
+
+        return LedgerStates.RUNNING.equals(state)
+                ? resumeRunning(action, migration, history, residue, context, coordinator,
+                recoveryGate, store, renderer)
+                : resumeTerminal(action, migration, history, residue, decision, context, coordinator,
+                recoveryGate, store, renderer);
+    }
+
+    // ------------------------------------------------------------------
+    // ledger-only repair actions (plan Phase 2: D2/D13/D14)
+    // ------------------------------------------------------------------
+
+    private static final Set<String> ALIGN_CHECKSUM_STATES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            LedgerStates.SUCCEEDED, LedgerStates.FAILED, LedgerStates.DIRTY, LedgerStates.MARKED_RAN)));
+
+    /**
+     * {@code repair --mark-applied} (D2): only on a {@code DIRTY} APPLY attempt whose rows prove
+     * that no change is still running, that nothing was compensated and that no inverse
+     * operation is unfinished. The history row becomes {@code SUCCEEDED} with {@code fake=true};
+     * the change rows are kept as audit and no business statement runs.
+     */
+    private MigrationRepairResult markApplied(MigrationRepairRequest request, DbMigrationModel migration,
+                                              NopDbMigrationHistory history,
+                                              MigrationLedgerResidue residue,
+                                              MigrationContext context,
+                                              MigrationRecoveryGate recoveryGate,
+                                              MigrationLedgerStore store) {
+        String version = history.getVersion();
+        requireRepairState(RepairOption.Kind.MARK_APPLIED, history, residue, migration, context,
+                recoveryGate, Collections.singleton(LedgerStates.DIRTY), true);
+        requireConfirmed(RepairOption.Kind.MARK_APPLIED, request, version);
+
+        if (residue.hasRunningChange() || !residue.getForeignAttemptRunningChanges().isEmpty()) {
+            throw repairNotApplicable(RepairOption.Kind.MARK_APPLIED, version, history,
+                    "a RUNNING change row exists: the attempt is not finished",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+        if (residue.hasAnyRowInState(LedgerStates.COMPENSATED, LedgerStates.COMPENSATION_FAILED)) {
+            throw repairNotApplicable(RepairOption.Kind.MARK_APPLIED, version, history,
+                    "the ledger contains a compensated or compensation-failed forward row",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+        if (hasUnfinishedInverseRow(residue)) {
+            throw repairNotApplicable(RepairOption.Kind.MARK_APPLIED, version, history,
+                    "the ledger contains an unfinished inverse-operation row",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+
+        int attempt = requireAttempt(history);
+        if (hasInverseRowForApplyAttempt(residue, attempt)) {
+            throw repairNotApplicable(RepairOption.Kind.MARK_APPLIED, version, history,
+                    "an inverse operation was recorded for attempt " + attempt
+                            + ": the database may already be compensated",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+
+        store.markApplied(version, attempt);
+        MigrationRepairResult result = new MigrationRepairResult();
+        result.setSourceState(LedgerStates.DIRTY);
+        result.setTerminalState(LedgerStates.SUCCEEDED);
+        result.setAttempt(attempt);
+        result.setFake(true);
+        result.setDetail("marked applied by explicit confirmation (fake=true); change rows kept");
+        for (NopDbMigrationChange row : store.loadChanges(version, attempt)) {
+            result.addChangeId(row.getChangeId());
+        }
+        return result;
+    }
+
+    /**
+     * {@code repair --align-checksum} (D13): recomputes with the <b>stored</b> checksum version
+     * and writes only checksum values; the history state, attempt and checksum version are
+     * unchanged. The current APPLY attempt's {@code SUCCEEDED} / {@code ALREADY_SATISFIED} rows
+     * are aligned, {@code FAILED} / {@code SKIPPED} rows keep the failure evidence, inverse rows
+     * are never touched, and a version without APPLY rows (baseline / import / {@code MARKED_RAN})
+     * only aligns the history row.
+     */
+    private MigrationRepairResult alignChecksum(MigrationRepairRequest request, DbMigrationModel migration,
+                                                NopDbMigrationHistory history,
+                                                MigrationLedgerResidue residue,
+                                                MigrationContext context,
+                                                MigrationRecoveryGate recoveryGate,
+                                                MigrationLedgerStore store) {
+        String version = history.getVersion();
+        requireRepairState(RepairOption.Kind.ALIGN_CHECKSUM, history, residue, migration, context,
+                recoveryGate, ALIGN_CHECKSUM_STATES, false);
+        requireConfirmed(RepairOption.Kind.ALIGN_CHECKSUM, request, version);
+
+        if (MigrationVersionComparator.isRepeatable(version)) {
+            throw repairNotApplicable(RepairOption.Kind.ALIGN_CHECKSUM, version, history,
+                    "a repeatable migration's checksum change is the rerun signal, not a drift",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+        String storedVersion = history.getChecksumVersion();
+        if (MigrationChecksumAlgorithms.isLegacy(storedVersion)) {
+            throw repairNotApplicable(RepairOption.Kind.ALIGN_CHECKSUM, version, history,
+                    "the stored checksum version [" + storedVersion + "] is a legacy value that "
+                            + "can not be reproduced",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+        if (!MigrationChecksumAlgorithms.isRegistered(storedVersion)) {
+            throw repairNotApplicable(RepairOption.Kind.ALIGN_CHECKSUM, version, history,
+                    "the stored checksum version [" + storedVersion + "] is not registered",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+
+        String aligned = calculateChecksum(storedVersion, migration);
+        if (Objects.equals(history.getChecksum(), aligned)) {
+            throw repairNotApplicable(RepairOption.Kind.ALIGN_CHECKSUM, version, history,
+                    "the stored checksum already equals the model checksum: nothing to align",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+        if (residue.hasRunningChange() || !residue.getForeignAttemptRunningChanges().isEmpty()) {
+            throw repairNotApplicable(RepairOption.Kind.ALIGN_CHECKSUM, version, history,
+                    "a RUNNING change row exists: its checksum is not aligned",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+
+        List<DbChangeModel> modelChanges = migration.getChangeset() == null
+                ? Collections.emptyList() : migration.getChangeset();
+        Integer applyAttempt = currentApplyAttempt(history);
+        List<NopDbMigrationChange> applyRows = applyAttempt == null
+                ? Collections.emptyList() : store.loadChanges(version, applyAttempt);
+        Map<NopDbMigrationChange, String> alignedChangeChecksums = new LinkedHashMap<>();
+        for (NopDbMigrationChange row : applyRows) {
+            if (!LedgerRunKind.APPLY.name().equals(row.getRunKind())) {
+                continue;
+            }
+            String state = row.getState();
+            if (LedgerStates.RUNNING.equals(state)) {
+                throw repairNotApplicable(RepairOption.Kind.ALIGN_CHECKSUM, version, history,
+                        "the change row " + row.getChangeId() + " is RUNNING",
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+            if (!LedgerStates.SUCCEEDED.equals(state) && !LedgerStates.ALREADY_SATISFIED.equals(state)) {
+                continue;
+            }
+            Integer order = row.getChangeOrder();
+            if (order == null || order < 0 || order >= modelChanges.size()) {
+                throw repairNotApplicable(RepairOption.Kind.ALIGN_CHECKSUM, version, history,
+                        "the change row " + row.getChangeId() + " has position " + order
+                                + " but the model has " + modelChanges.size() + " change(s)",
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+            DbChangeModel modelChange = modelChanges.get(order);
+            if (!Objects.equals(row.getChangeId(), modelChange.getId())
+                    || !Objects.equals(row.getChangeType(), modelChange.getType())) {
+                throw repairNotApplicable(RepairOption.Kind.ALIGN_CHECKSUM, version, history,
+                        "the change row at position " + order + " is " + row.getChangeId()
+                                + "/" + row.getChangeType() + " but the model is "
+                                + modelChange.getId() + "/" + modelChange.getType(),
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+            alignedChangeChecksums.put(row,
+                    MigrationChecksumAlgorithms.changeChecksum(storedVersion, modelChange));
+        }
+
+        // change rows first, history last: the history checksum is the commit point of the
+        // alignment, so a crash in between leaves an alignable (not an already-equal) state
+        for (Map.Entry<NopDbMigrationChange, String> entry : alignedChangeChecksums.entrySet()) {
+            store.alignChangeChecksum(entry.getKey(), entry.getValue());
+        }
+        store.alignHistoryChecksum(history, aligned);
+
+        MigrationRepairResult result = new MigrationRepairResult();
+        result.setSourceState(history.getState());
+        result.setTerminalState(history.getState());
+        result.setAttempt(history.getAttempt());
+        result.setDetail("checksum aligned with the stored version " + storedVersion
+                + " (checksumVersion unchanged); " + alignedChangeChecksums.size()
+                + " change row(s) projected");
+        for (NopDbMigrationChange row : alignedChangeChecksums.keySet()) {
+            result.addChangeId(row.getChangeId());
+        }
+        return result;
+    }
+
+    /**
+     * {@code repair --remove-failed} (D14): only when the failed APPLY attempt left no
+     * uncompensated database effect (no RUNNING row, every executed row compensated, no
+     * compensation failure, no unfinished inverse row). The attempt's APPLY rows and the inverse
+     * rows that compensated them are deleted, the history row returns to {@code PENDING} and the
+     * attempt sequence is kept.
+     */
+    private MigrationRepairResult removeFailed(MigrationRepairRequest request, DbMigrationModel migration,
+                                               NopDbMigrationHistory history,
+                                               MigrationLedgerResidue residue,
+                                               MigrationContext context,
+                                               MigrationRecoveryGate recoveryGate,
+                                               MigrationLedgerStore store) {
+        String version = history.getVersion();
+        requireRepairState(RepairOption.Kind.REMOVE_FAILED, history, residue, migration, context,
+                recoveryGate, new HashSet<>(Arrays.asList(LedgerStates.FAILED, LedgerStates.DIRTY)), true);
+        requireConfirmed(RepairOption.Kind.REMOVE_FAILED, request, version);
+
+        int attempt = requireAttempt(history);
+        if (residue.hasRunningChange() || !residue.getForeignAttemptRunningChanges().isEmpty()) {
+            throw repairNotApplicable(RepairOption.Kind.REMOVE_FAILED, version, history,
+                    "a RUNNING change row exists",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+
+        Set<String> applyStates = new HashSet<>();
+        List<String> removedChangeIds = new ArrayList<>();
+        int applyRows = 0;
+        for (NopDbMigrationChange row : residue.getAttemptChanges()) {
+            if (!LedgerRunKind.APPLY.name().equals(row.getRunKind())) {
+                throw repairNotApplicable(RepairOption.Kind.REMOVE_FAILED, version, history,
+                        "the attempt " + attempt + " contains a " + row.getRunKind()
+                                + " change row " + row.getChangeId(),
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+            String state = row.getState();
+            if (LedgerStates.SUCCEEDED.equals(state)) {
+                throw repairNotApplicable(RepairOption.Kind.REMOVE_FAILED, version, history,
+                        "the change " + row.getChangeId() + " executed successfully and is not "
+                                + "compensated: removing the row would erase an executed effect",
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+            if (LedgerStates.COMPENSATION_FAILED.equals(state)) {
+                throw repairNotApplicable(RepairOption.Kind.REMOVE_FAILED, version, history,
+                        "the change " + row.getChangeId() + " has a failed compensation",
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+            if (LedgerStates.RUNNING.equals(state)) {
+                throw repairNotApplicable(RepairOption.Kind.REMOVE_FAILED, version, history,
+                        "the change " + row.getChangeId() + " is RUNNING",
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+            applyStates.add(state);
+            applyRows++;
+            removedChangeIds.add(row.getChangeId());
+        }
+        if (hasUnfinishedInverseRow(residue)) {
+            throw repairNotApplicable(RepairOption.Kind.REMOVE_FAILED, version, history,
+                    "the ledger contains an unfinished inverse-operation row",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+        int inverseRows = countInverseRows(residue, attempt);
+        for (NopDbMigrationChange row : allChanges(residue)) {
+            if (LedgerRunKind.ROLLBACK.name().equals(row.getRunKind())
+                    && row.getApplyAttempt() != null && row.getApplyAttempt() == attempt) {
+                removedChangeIds.add(row.getChangeId());
+            }
+        }
+
+        int deletedApply = store.deleteApplyChanges(version, attempt, applyStates);
+        int deletedInverse = store.deleteCompensationChanges(version, attempt);
+        if (deletedApply != applyRows || deletedInverse != inverseRows) {
+            throw new NopException(ERR_DB_MIGRATION_REPAIR_LEDGER_CHANGED)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_ATTEMPT, attempt)
+                    .param(ARG_EXPECTED, "apply=" + applyRows + ", inverse=" + inverseRows)
+                    .param(ARG_ACTUAL, "apply=" + deletedApply + ", inverse=" + deletedInverse)
+                    .param(ARG_DETAIL, "the rows changed between validation and deletion");
+        }
+
+        String oldErrorSummary = history.getErrorCode() == null
+                ? history.getErrorMessage() : history.getErrorCode() + ": " + history.getErrorMessage();
+        store.resetToPendingByRepair(version, attempt, history.getState());
+
+        MigrationRepairResult result = new MigrationRepairResult();
+        result.setSourceState(history.getState());
+        result.setTerminalState(LedgerStates.PENDING);
+        result.setAttempt(attempt);
+        result.setDetail("removed " + applyRows + " APPLY row(s) and " + inverseRows
+                + " compensation row(s); previous error: " + oldErrorSummary);
+        for (String changeId : removedChangeIds) {
+            result.addChangeId(changeId);
+        }
+        return result;
+    }
+
+    // ------------------------------------------------------------------
+    // compensation (plan Phase 3: D3/D4/D5/D6/D10)
+    // ------------------------------------------------------------------
+
+    /**
+     * {@code repair --compensate} (D2/D3/D4/D5/D6): compensates the successful prefix of a
+     * {@code DIRTY} APPLY attempt in stable reverse order.
+     *
+     * <p>The history row keeps the forward APPLY attempt and stays {@code DIRTY} for the whole
+     * run (no {@code ROLLING_BACK}, no new history state); the compensation attempt only lives
+     * in the change rows. A complete run performs the design edge {@code DIRTY -> PENDING}; a
+     * partial or failed run keeps {@code DIRTY} with the error summary.</p>
+     */
+    private MigrationRepairResult compensate(MigrationRepairRequest request, DbMigrationModel migration,
+                                             NopDbMigrationHistory history,
+                                             MigrationLedgerResidue residue,
+                                             MigrationContext context,
+                                             MigrationTransactionCoordinator coordinator,
+                                             MigrationRecoveryGate recoveryGate,
+                                             MigrationLedgerStore store,
+                                             IMigrationRenderer renderer) {
+        String version = history.getVersion();
+        requireRepairState(RepairOption.Kind.COMPENSATE, history, residue, migration, context,
+                recoveryGate, Collections.singleton(LedgerStates.DIRTY), true);
+
+        Integer applyAttemptValue = currentApplyAttempt(history);
+        if (applyAttemptValue == null) {
+            throw repairNotApplicable(RepairOption.Kind.COMPENSATE, version, history,
+                    "the history row has no forward apply attempt",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+        int applyAttempt = applyAttemptValue;
+        // the effective destructive permission: the context policy OR the explicit request bit
+        boolean allowDestructive = context.isAllowDestructiveRollback() || request.isAllowDestructive();
+        CompensationRequest compensationRequest = CompensationRequest.forRepair(migration, residue,
+                applyAttempt, allowDestructive, beforeImageProvider);
+
+        IMigrationCompensator compensator = newCompensator(store, context, coordinator, renderer);
+        IMigrationRecovery recovery = newRecovery(store, context, compensator);
+        CompensabilityReport report = recovery.decide(compensationRequest);
+        if (!report.isCompensable()) {
+            throw repairNotApplicable(RepairOption.Kind.COMPENSATE, version, history,
+                    "the successful prefix is not compensable: " + report.summary(),
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+
+        CompensationOutcome outcome;
+        try {
+            outcome = recovery.recover(compensationRequest, report);
+        } catch (NopException failure) {
+            // every rejection carries the repair options, never an empty parameter
+            if (failure.getParam(ARG_REPAIR_OPTIONS) == null) {
+                failure.param(ARG_REPAIR_OPTIONS,
+                        repairOptions(recoveryGate, residue, migration, context).toParam());
+            }
+            throw failure;
+        }
+
+        MigrationRepairResult result = new MigrationRepairResult();
+        result.setSourceState(LedgerStates.DIRTY);
+        result.setTerminalState(outcome.getTerminalState());
+        result.setAttempt(applyAttempt);
+        result.setCompensationAttempt(outcome.getCompensationAttempt());
+        result.setDestructive(report.isDestructive());
+        result.setDetail(outcome.getDetail());
+        for (String changeId : outcome.getChangeIds()) {
+            result.addChangeId(changeId);
+        }
+        return result;
+    }
+
+    /**
+     * Test seam: the inverse executor of a compensation. It never decides policy and never
+     * crosses migrations.
+     */
+    protected IMigrationCompensator newCompensator(MigrationLedgerStore store,
+                                                   MigrationContext context,
+                                                   MigrationTransactionCoordinator coordinator,
+                                                   IMigrationRenderer renderer) {
+        return new MigrationCompensator(this, handlerRegistry, store, context, coordinator, renderer);
+    }
+
+    /**
+     * Test seam: the compensation decision/orchestration. It reuses the recovery classifier
+     * and the single repair option generation instead of a second decision table.
+     */
+    protected IMigrationRecovery newRecovery(MigrationLedgerStore store, MigrationContext context,
+                                             IMigrationCompensator compensator) {
+        return new MigrationRecovery(this, handlerRegistry, store, context, compensator);
+    }
+
+    private void requireRepairState(RepairOption.Kind action, NopDbMigrationHistory history,
+                                    MigrationLedgerResidue residue, DbMigrationModel migration,
+                                    MigrationContext context, MigrationRecoveryGate recoveryGate,
+                                    Set<String> allowedStates, boolean requireApplyAttempt) {
+        String state = history.getState();
+        if (!allowedStates.contains(state)) {
+            throw repairNotApplicable(action, history.getVersion(), history,
+                    "the history state must be one of " + allowedStates + ", not [" + state + "]",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+        if (requireApplyAttempt && !LedgerRunKind.APPLY.name().equals(history.getAttemptKind())) {
+            throw repairNotApplicable(action, history.getVersion(), history,
+                    "the attempt kind is " + history.getAttemptKind() + ": only an APPLY attempt is repaired",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+    }
+
+    private static void requireConfirmed(RepairOption.Kind action, MigrationRepairRequest request,
+                                         String version) {
+        if (request == null || !request.isConfirmed()) {
+            throw new NopException(ERR_DB_MIGRATION_REPAIR_CONFIRMATION_REQUIRED)
+                    .param(ARG_ACTION, action.name())
+                    .param(ARG_VERSION, version);
+        }
+    }
+
+    private static List<NopDbMigrationChange> allChanges(MigrationLedgerResidue residue) {
+        List<NopDbMigrationChange> all = new ArrayList<>(residue.getAttemptChanges());
+        all.addAll(residue.getOtherAttemptChanges());
+        return all;
+    }
+
+    private static boolean hasUnfinishedInverseRow(MigrationLedgerResidue residue) {
+        for (NopDbMigrationChange row : allChanges(residue)) {
+            if (LedgerRunKind.ROLLBACK.name().equals(row.getRunKind())
+                    && !LedgerStates.SUCCEEDED.equals(row.getState())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasInverseRowForApplyAttempt(MigrationLedgerResidue residue, int applyAttempt) {
+        for (NopDbMigrationChange row : allChanges(residue)) {
+            if (LedgerRunKind.ROLLBACK.name().equals(row.getRunKind())
+                    && row.getApplyAttempt() != null && row.getApplyAttempt() == applyAttempt) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int countInverseRows(MigrationLedgerResidue residue, int applyAttempt) {
+        int count = 0;
+        for (NopDbMigrationChange row : allChanges(residue)) {
+            if (LedgerRunKind.ROLLBACK.name().equals(row.getRunKind())
+                    && row.getApplyAttempt() != null && row.getApplyAttempt() == applyAttempt) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static Integer currentApplyAttempt(NopDbMigrationHistory history) {
+        Integer applyAttempt = history.getApplyAttempt();
+        if (applyAttempt != null && applyAttempt > 0) {
+            return applyAttempt;
+        }
+        if (LedgerRunKind.APPLY.name().equals(history.getAttemptKind())) {
+            return history.getAttempt();
+        }
+        return null;
+    }
+
+    /**
+     * The residue of one history row for a checksum alignment: like {@link #residueOf} but
+     * tolerant of a row whose attempt is absent ({@code MARKED_RAN} / baseline / import).
+     */
+    private MigrationLedgerResidue residueForChecksum(NopDbMigrationHistory history,
+                                                      MigrationRecoveryScan scan,
+                                                      MigrationLedgerStore store) {
+        for (MigrationLedgerResidue residue : scan.getResidues()) {
+            if (residue.getVersion().equals(history.getVersion())) {
+                return residue;
+            }
+        }
+        Integer attempt = history.getAttempt();
+        return residueForAttempt(history, attempt == null ? 0 : attempt, store);
+    }
+
+    /**
+     * The residue of one explicit attempt: its change rows plus every row of another attempt
+     * of the same version (a compensation attempt only lives in those rows).
+     */
+    MigrationLedgerResidue residueForAttempt(NopDbMigrationHistory history, int attempt,
+                                             MigrationLedgerStore store) {
+        List<NopDbMigrationChange> attemptChanges = store.loadChanges(history.getVersion(), attempt);
+        List<NopDbMigrationChange> otherChanges = new ArrayList<>();
+        for (NopDbMigrationChange change : store.loadAllChanges()) {
+            if (history.getVersion().equals(change.getVersion())
+                    && !Integer.valueOf(attempt).equals(change.getAttempt())) {
+                otherChanges.add(change);
+            }
+        }
+        return new MigrationLedgerResidue(history, attemptChanges, otherChanges);
+    }
+
+    private MigrationRecoveryDecision classifyRepairTarget(MigrationLedgerResidue residue,
+                                                           DbMigrationModel migration,
+                                                           MigrationContext context,
+                                                           MigrationTransactionCoordinator coordinator) {
+        return MigrationRecoveryClassifier.classifyForRepair(residue, migration, handlerRegistry,
+                (change, handler) -> evaluateRecoveryGuard(change, handler, context, residue.getVersion()),
+                coordinator.isDdlTransactionSupported(),
+                MigrationRecoveryGate.matchesCommandFilters(context, migration),
+                recoveryChecksum(residue, migration));
+    }
+
+    /**
+     * The residue of one history row: the scan's entry when the row is residual, otherwise a
+     * constructed one (a {@code FAILED} row is not a residual state of the scanner but is a
+     * repair target).
+     */
+    private MigrationLedgerResidue residueOf(NopDbMigrationHistory history, MigrationRecoveryScan scan,
+                                             MigrationLedgerStore store) {
+        for (MigrationLedgerResidue residue : scan.getResidues()) {
+            if (residue.getVersion().equals(history.getVersion())) {
+                return residue;
+            }
+        }
+        int attempt = requireAttempt(history);
+        List<NopDbMigrationChange> attemptChanges = store.loadChanges(history.getVersion(), attempt);
+        List<NopDbMigrationChange> otherChanges = new ArrayList<>();
+        for (NopDbMigrationChange change : store.loadAllChanges()) {
+            if (history.getVersion().equals(change.getVersion())
+                    && !Integer.valueOf(attempt).equals(change.getAttempt())) {
+                otherChanges.add(change);
+            }
+        }
+        return new MigrationLedgerResidue(history, attemptChanges, otherChanges);
+    }
+
+    private RepairOptions repairOptions(MigrationRecoveryGate recoveryGate, MigrationLedgerResidue residue,
+                                        DbMigrationModel migration, MigrationContext context) {
+        RepairOptions options = recoveryGate.ledgerOptions(residue);
+        try {
+            recoveryGate.enrichOptions(residue, migration, options, context);
+        } catch (RuntimeException enrichmentFailure) {
+            options.put(new RepairOption(RepairOption.Kind.RESUME,
+                    RepairOption.Availability.NEEDS_EXTERNAL_EVIDENCE, RepairOption.Stage.MODEL,
+                    "the model/guard enrichment failed: " + errorMessage(enrichmentFailure)));
+        }
+        return options;
+    }
+
+    private NopException repairNotApplicable(RepairOption.Kind action, String version, String detail) {
+        return repairNotApplicable(action, version, null, detail, null);
+    }
+
+    private NopException repairNotApplicable(RepairOption.Kind action, String version,
+                                             NopDbMigrationHistory history, String detail,
+                                             RepairOptions options) {
+        String attemptKind = history == null ? null : history.getAttemptKind();
+        return new NopException(ERR_DB_MIGRATION_REPAIR_NOT_APPLICABLE)
+                .param(ARG_ACTION, action.name())
+                .param(ARG_VERSION, version)
+                .param(ARG_STATE, history == null ? null : history.getState())
+                .param(ARG_ATTEMPT, history == null ? null : history.getAttempt())
+                .param(ARG_ATTEMPT_KIND, attemptKind)
+                .param(ARG_DETAIL, detail)
+                .param(ARG_REPAIR_OPTIONS, options == null ? "" : options.toParam());
+    }
+
+    /**
+     * Resume of a {@code RUNNING} history row: exactly the existing WI7 resume unit (same
+     * attempt, no new attempt). The only repair-specific addition is the explicit retry of a
+     * single guarded change ({@code R9}) that the automatic recovery deliberately refuses.
+     */
+    private MigrationRepairResult resumeRunning(RepairOption.Kind action, DbMigrationModel migration,
+                                                NopDbMigrationHistory history,
+                                                MigrationLedgerResidue residue,
+                                                MigrationContext context,
+                                                MigrationTransactionCoordinator coordinator,
+                                                MigrationRecoveryGate recoveryGate,
+                                                MigrationLedgerStore store,
+                                                IMigrationRenderer renderer) {
+        String version = migration.getVersion();
+        int attempt = requireAttempt(history);
+        MigrationResult result = new MigrationResult();
+        while (true) {
+            MigrationLockSession.checkBoundary();
+            MigrationRecoveryDecision decision = classifyRepairTarget(residue, migration, context, coordinator);
+            if (decision == null) {
+                throw repairNotApplicable(action, version, history,
+                        "the attempt is not resumable",
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+            if (decision.isLedgerInconsistent()) {
+                throw inconsistent(residue, decision,
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+            LOG.info("nop.db-migration.repair-resume-decision: version={}, attempt={}, state={}, rule={}, "
+                            + "verdict={}, action={}", version, attempt, history.getState(),
+                    decision.getRule(), decision.getVerdict(), decision.getAction());
+            switch (decision.getAction()) {
+                case MARK_ALREADY_SATISFIED:
+                    markAlreadySatisfied(residue, store);
+                    continue;
+                case START_RESUME_UNIT:
+                    runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
+                            renderer, 0, result);
+                    return completedRepairResult(history, LedgerStates.SUCCEEDED, attempt, store);
+                case CONTINUE_NEXT_CHANGE:
+                    runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
+                            renderer, residue.getAttemptChanges().size(), result);
+                    return completedRepairResult(history, LedgerStates.SUCCEEDED, attempt, store);
+                case FINALIZE_APPLY_SUCCEEDED:
+                    finalizeApplySucceeded(residue, migration, store, result, 0L);
+                    return completedRepairResult(history, LedgerStates.SUCCEEDED, attempt, store);
+                case MARK_APPLY_DIRTY:
+                    if (decision.getRule() == MigrationRecoveryDecision.Rule.R9) {
+                        retryRunningChange(residue, migration, context, coordinator, recoveryGate,
+                                store, renderer, result);
+                        return completedRepairResult(history, LedgerStates.SUCCEEDED, attempt, store);
+                    }
+                    throw repairNotApplicable(action, version, history,
+                            "the repair decision " + decision.getRule() + "/" + decision.getVerdict()
+                                    + " refuses a resume: " + decision.getDetail(),
+                            repairOptions(recoveryGate, residue, migration, context));
+                default:
+                    throw repairNotApplicable(action, version, history,
+                            "the repair decision " + decision.getRule() + "/" + decision.getVerdict()
+                                    + " is not a resume action: " + decision.getDetail(),
+                            repairOptions(recoveryGate, residue, migration, context));
+            }
+        }
+    }
+
+    private MigrationRepairResult completedRepairResult(NopDbMigrationHistory history, String terminalState,
+                                                        int attempt, MigrationLedgerStore store) {
+        MigrationRepairResult result = new MigrationRepairResult();
+        result.setSourceState(history.getState());
+        result.setTerminalState(terminalState);
+        result.setAttempt(attempt);
+        for (NopDbMigrationChange row : store.loadChanges(history.getVersion(), attempt)) {
+            result.addChangeId(row.getChangeId());
+        }
+        return result;
+    }
+
+    /**
+     * The explicit retry of one {@code RUNNING} change ({@code R9}): only when the guard is
+     * still {@code UNSATISFIED}, the change is single-statement and guarded/replay-safe, the
+     * dialect can not roll back DDL, no later change was started, and the model identity and
+     * checksum were already proven by the repair classification. The guard is re-evaluated
+     * immediately before the single execution.
+     */
+    private void retryRunningChange(MigrationLedgerResidue residue, DbMigrationModel migration,
+                                    MigrationContext context,
+                                    MigrationTransactionCoordinator coordinator,
+                                    MigrationRecoveryGate recoveryGate, MigrationLedgerStore store,
+                                    IMigrationRenderer renderer, MigrationResult result) {
+        String version = migration.getVersion();
+        int attempt = requireAttempt(residue.getHistory());
+        NopDbMigrationChange row = residue.getRunningChanges().get(0);
+        int order = row.getChangeOrder();
+
+        for (NopDbMigrationChange later : residue.getAttemptChanges()) {
+            if (later.getChangeOrder() > order) {
+                throw repairNotApplicable(RepairOption.Kind.RESUME, version, residue.getHistory(),
+                        "the change " + later.getChangeId() + " at position " + later.getChangeOrder()
+                                + " is recorded after the RUNNING change " + row.getChangeId()
+                                + ": a retry must not skip an already recorded position",
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+        }
+
+        DbChangeModel change = migration.getChangeset().get(order);
+        GuardOutcome guard = evaluateGuard(change, context, version, order);
+        if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
+            store.finishChange(row, LedgerStates.ALREADY_SATISFIED, 0L, null, null);
+            runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
+                    renderer, order + 1, result);
+            return;
+        }
+        if (guard == null || guard.getResult() != GuardResult.UNSATISFIED) {
+            throw repairNotApplicable(RepairOption.Kind.RESUME, version, residue.getHistory(),
+                    "the guard of the RUNNING change " + row.getChangeId()
+                            + " does not prove that a retry is safe: " + guard,
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+
+        long changeStart = CoreMetrics.currentTimeMillis();
+        try {
+            executeChange(change, context, renderer, version, order);
+        } catch (Exception failure) {
+            if (MigrationLockSession.isLockLost(failure)) {
+                throw NopException.adapt(failure);
+            }
+            store.finishChange(row, LedgerStates.FAILED,
+                    CoreMetrics.currentTimeMillis() - changeStart, errorCode(failure), errorMessage(failure));
+            List<PreparedChange> prepared = prepareChanges(version, migration.getChangeset());
+            insertSkipped(store, version, attempt, attempt, LedgerRunKind.APPLY, prepared, order + 1);
+            store.finishApply(version, attempt, LedgerStates.DIRTY,
+                    CoreMetrics.currentTimeMillis() - changeStart, errorCode(failure), errorMessage(failure));
+            throw resumeUnitFailed(residue, prepared.get(order), failure, recoveryGate);
+        }
+        coordinator.assertQuerySpaceIdentity();
+        MigrationLockSession.checkBoundary();
+        store.finishChange(row, LedgerStates.SUCCEEDED,
+                CoreMetrics.currentTimeMillis() - changeStart, null, null);
+        runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
+                renderer, order + 1, result);
+    }
+
+    /**
+     * Resume of a {@code FAILED} / {@code DIRTY} history row: the design repair edge opens a
+     * <b>new</b> APPLY attempt (the unified allocator), and the whole changeset is replayed
+     * from index 0: a previously successful change only evaluates its guard and is recorded
+     * {@code ALREADY_SATISFIED} (no statement), the first incomplete change is retried only
+     * under the explicit-retry rules of D15, and the unstarted changes execute forward.
+     *
+     * <p>{@code R12} (the attempt is complete) is never finalized here: a {@code DIRTY} row
+     * requires {@code --mark-applied}, a {@code FAILED} row requires an explicit decision.</p>
+     */
+    private MigrationRepairResult resumeTerminal(RepairOption.Kind action, DbMigrationModel migration,
+                                                 NopDbMigrationHistory history,
+                                                 MigrationLedgerResidue residue,
+                                                 MigrationRecoveryDecision decision,
+                                                 MigrationContext context,
+                                                 MigrationTransactionCoordinator coordinator,
+                                                 MigrationRecoveryGate recoveryGate,
+                                                 MigrationLedgerStore store,
+                                                 IMigrationRenderer renderer) {
+        String version = migration.getVersion();
+        int oldAttempt = requireAttempt(history);
+        if (decision.getRule() == MigrationRecoveryDecision.Rule.R12) {
+            RepairOptions options = repairOptions(recoveryGate, residue, migration, context);
+            options.put(new RepairOption(RepairOption.Kind.RESUME, RepairOption.Availability.UNAVAILABLE,
+                    RepairOption.Stage.LEDGER,
+                    "the attempt is complete: --resume writes nothing and finalizes nothing"));
+            if (LedgerStates.DIRTY.equals(history.getState())) {
+                throw new NopException(ERR_DB_MIGRATION_REPAIR_MARK_APPLIED_REQUIRED)
+                        .param(ARG_VERSION, version)
+                        .param(ARG_REPAIR_OPTIONS, options.toParam());
+            }
+            throw new NopException(ERR_DB_MIGRATION_REPAIR_DECISION_REQUIRED)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_REPAIR_OPTIONS, options.toParam());
+        }
+
+        List<PreparedChange> prepared = prepareChanges(version, migration.getChangeset());
+        List<NopDbMigrationChange> oldRows = applyRows(store.loadChanges(version, oldAttempt));
+        int firstIncomplete = firstIncompleteIndex(oldRows, prepared.size());
+        requireResumePlan(action, migration, history, residue, oldRows, prepared, firstIncomplete,
+                context, coordinator, recoveryGate);
+
+        // Terminate a RUNNING change of the old attempt before opening the new one: it is
+        // either proved satisfied or superseded by the explicit retry. Leaving it RUNNING
+        // would poison the next residual scan as a mixed-attempt RUNNING row.
+        NopDbMigrationChange oldFirst = oldRowAt(oldRows, firstIncomplete);
+        if (oldFirst != null && LedgerStates.RUNNING.equals(oldFirst.getState())) {
+            GuardOutcome guard = evaluateGuard(prepared.get(firstIncomplete).getChange(), context,
+                    version, firstIncomplete);
+            if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
+                store.finishChange(oldFirst, LedgerStates.ALREADY_SATISFIED, 0L, null, null);
+            } else {
+                store.finishChange(oldFirst, LedgerStates.FAILED, 0L, null,
+                        "superseded by the explicit repair resume attempt");
+            }
+        }
+
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("installedBy", context.getInstalledBy());
+        metadata.put("installedOn", now());
+        metadata.put("errorCode", null);
+        metadata.put("errorMessage", null);
+
+        MigrationLockSession.checkBoundary();
+        boolean repeatable = MigrationVersionComparator.isRepeatable(version);
+        int newAttempt = store.beginRepairApply(version, history.getState(), oldAttempt,
+                repeatable, metadata);
+        long start = CoreMetrics.currentTimeMillis();
+
+        for (int i = 0; i < prepared.size(); i++) {
+            MigrationLockSession.checkBoundary();
+            PreparedChange pc = prepared.get(i);
+            NopDbMigrationChange changeRow = newChangeRow(store, version, newAttempt, newAttempt,
+                    LedgerRunKind.APPLY, i, pc, LedgerStates.RUNNING);
+            store.insertChange(changeRow);
+            long changeStart = CoreMetrics.currentTimeMillis();
+            try {
+                GuardOutcome guard = evaluateGuard(pc.getChange(), context, version, i);
+                if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
+                    coordinator.assertQuerySpaceIdentity();
+                    MigrationLockSession.checkBoundary();
+                    store.finishChange(changeRow, LedgerStates.ALREADY_SATISFIED,
+                            CoreMetrics.currentTimeMillis() - changeStart, null, null);
+                    continue;
+                }
+                if (i < firstIncomplete) {
+                    throw new NopException(ERR_DB_MIGRATION_REPAIR_NOT_APPLICABLE)
+                            .param(ARG_ACTION, action.name())
+                            .param(ARG_VERSION, version)
+                            .param(ARG_STATE, history.getState())
+                            .param(ARG_ATTEMPT, newAttempt)
+                            .param(ARG_ATTEMPT_KIND, history.getAttemptKind())
+                            .param(ARG_DETAIL, "the guard of the previously successful change "
+                                    + pc.getChangeId() + " no longer proves the effect: "
+                                    + (guard == null ? "no guard" : guard.getResult())
+                                    + "; it is never executed a second time")
+                            .param(ARG_REPAIR_OPTIONS, "");
+                }
+                if (i == firstIncomplete && oldFirst != null
+                        && !LedgerStates.SKIPPED.equals(oldFirst.getState())
+                        && (guard == null || guard.getResult() != GuardResult.SATISFIED)) {
+                    if (guard == null || guard.getResult() != GuardResult.UNSATISFIED) {
+                        throw new NopException(ERR_DB_MIGRATION_REPAIR_NOT_APPLICABLE)
+                                .param(ARG_ACTION, action.name())
+                                .param(ARG_VERSION, version)
+                                .param(ARG_STATE, history.getState())
+                                .param(ARG_ATTEMPT, newAttempt)
+                                .param(ARG_ATTEMPT_KIND, history.getAttemptKind())
+                                .param(ARG_DETAIL, "the guard of the retried change " + pc.getChangeId()
+                                        + " does not prove that a retry is safe: "
+                                        + (guard == null ? "no guard" : guard.getResult()))
+                                .param(ARG_REPAIR_OPTIONS, "");
+                    }
+                }
+                executeChange(pc.getChange(), context, renderer, version, i);
+            } catch (Exception failure) {
+                if (MigrationLockSession.isLockLost(failure)) {
+                    throw NopException.adapt(failure);
+                }
+                store.finishChange(changeRow, LedgerStates.FAILED,
+                        CoreMetrics.currentTimeMillis() - changeStart, errorCode(failure),
+                        errorMessage(failure));
+                insertSkipped(store, version, newAttempt, newAttempt, LedgerRunKind.APPLY, prepared, i + 1);
+                store.finishApply(version, newAttempt, LedgerStates.DIRTY,
+                        CoreMetrics.currentTimeMillis() - start, errorCode(failure), errorMessage(failure));
+                throw resumeUnitFailed(residue, pc, failure, recoveryGate);
+            }
+            coordinator.assertQuerySpaceIdentity();
+            MigrationLockSession.checkBoundary();
+            store.finishChange(changeRow, LedgerStates.SUCCEEDED,
+                    CoreMetrics.currentTimeMillis() - changeStart, null, null);
+        }
+
+        MigrationLockSession.checkBoundary();
+        long executionTime = CoreMetrics.currentTimeMillis() - start;
+        store.finishApply(version, newAttempt, LedgerStates.SUCCEEDED, executionTime, null, null);
+
+        MigrationRepairResult result = new MigrationRepairResult();
+        result.setSourceState(history.getState());
+        result.setTerminalState(LedgerStates.SUCCEEDED);
+        result.setAttempt(newAttempt);
+        result.setDetail("resumed from index 0 of the whole changeset in attempt " + newAttempt);
+        for (NopDbMigrationChange row : store.loadChanges(version, newAttempt)) {
+            result.addChangeId(row.getChangeId());
+        }
+        return result;
+    }
+
+    /**
+     * Validates the whole resume plan <b>before</b> any attempt is allocated or any row is
+     * written. Every rejection here leaves the ledger untouched.
+     */
+    private void requireResumePlan(RepairOption.Kind action, DbMigrationModel migration,
+                                   NopDbMigrationHistory history, MigrationLedgerResidue residue,
+                                   List<NopDbMigrationChange> oldRows, List<PreparedChange> prepared,
+                                   int firstIncomplete, MigrationContext context,
+                                   MigrationTransactionCoordinator coordinator,
+                                   MigrationRecoveryGate recoveryGate) {
+        String version = migration.getVersion();
+        // The reuse of the decision table already proves the model identity and P1 checksum.
+        if (coordinator.isDdlTransactionSupported()) {
+            throw repairNotApplicable(action, version, history,
+                    "the dialect supports DDL transactions: a repair resume executes no DDL outside a unit "
+                            + "transaction; use migrate to re-run the migration",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+
+        for (int i = 0; i < firstIncomplete; i++) {
+            GuardOutcome guard = evaluateGuard(prepared.get(i).getChange(), context, version, i);
+            if (guard == null || guard.getResult() != GuardResult.SATISFIED) {
+                throw repairNotApplicable(action, version, history,
+                        "the previously successful change " + prepared.get(i).getChangeId()
+                                + " is not guard-proven satisfied ("
+                                + (guard == null ? "no guard" : guard.getResult())
+                                + "): replaying it could apply it twice",
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+        }
+
+        NopDbMigrationChange first = oldRowAt(oldRows, firstIncomplete);
+        if (first == null || LedgerStates.SKIPPED.equals(first.getState())) {
+            return;
+        }
+        IMigrationChangeHandler handler = handlerRegistry.require(first.getChangeType(), version,
+                firstIncomplete, first.getChangeId());
+        ChangeDeclarations declarations = handler.getDeclarations();
+        if (declarations.getGuardKind() == null || declarations.getGuardKind() == GuardKind.NONE) {
+            throw repairNotApplicable(action, version, history,
+                    "the change " + first.getChangeId() + " declares no guard: there is no evidence "
+                            + "that its effect was reached",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+        GuardOutcome guard = evaluateGuard(prepared.get(firstIncomplete).getChange(), context,
+                version, firstIncomplete);
+        if (guard == null) {
+            throw repairNotApplicable(action, version, history,
+                    "the guard of the change " + first.getChangeId() + " returned no outcome",
+                    repairOptions(recoveryGate, residue, migration, context));
+        }
+        switch (guard.getResult()) {
+            case SATISFIED:
+                break;
+            case UNSATISFIED:
+                if (declarations.getAtomicity() != Atomicity.SINGLE_STATEMENT) {
+                    throw repairNotApplicable(action, version, history,
+                            "the change " + first.getChangeId() + " may render several statements: a "
+                                    + "partial completion is possible, so it is not retried",
+                            repairOptions(recoveryGate, residue, migration, context));
+                }
+                ReplayClass replayClass = declarations.getReplayClass();
+                if (replayClass != ReplayClass.GUARDED && replayClass != ReplayClass.REPLAY_SAFE) {
+                    throw repairNotApplicable(action, version, history,
+                            "the change " + first.getChangeId() + " is " + replayClass
+                                    + ": it is never replayed",
+                            repairOptions(recoveryGate, residue, migration, context));
+                }
+                break;
+            case CONFLICT:
+                throw repairNotApplicable(action, version, history,
+                        "the guard of the change " + first.getChangeId() + " reports CONFLICT: expected "
+                                + guard.getExpected() + ", actual " + guard.getActual(),
+                        repairOptions(recoveryGate, residue, migration, context));
+            case UNKNOWN:
+            default:
+                throw repairNotApplicable(action, version, history,
+                        "the guard of the change " + first.getChangeId()
+                                + " can not decide whether the effect was reached: " + guard.getActual(),
+                        repairOptions(recoveryGate, residue, migration, context));
+        }
+        for (NopDbMigrationChange later : oldRows) {
+            if (later.getChangeOrder() > firstIncomplete) {
+                throw repairNotApplicable(action, version, history,
+                        "the change " + later.getChangeId() + " at position " + later.getChangeOrder()
+                                + " is recorded after the first incomplete change " + first.getChangeId()
+                                + ": a retry must not skip an already recorded position",
+                        repairOptions(recoveryGate, residue, migration, context));
+            }
+        }
+    }
+
+    private static NopDbMigrationChange oldRowAt(List<NopDbMigrationChange> rows, int order) {
+        for (NopDbMigrationChange row : rows) {
+            if (row.getChangeOrder() != null && row.getChangeOrder() == order) {
+                return row;
+            }
+        }
+        return null;
+    }
+
+    private static int firstIncompleteIndex(List<NopDbMigrationChange> oldRows, int modelSize) {
+        for (int i = 0; i < modelSize; i++) {
+            NopDbMigrationChange row = oldRowAt(oldRows, i);
+            if (row == null || !MigrationLedgerResidue.isSuccess(row.getState())) {
+                return i;
+            }
+        }
+        return modelSize;
+    }
+
+    private static List<NopDbMigrationChange> applyRows(List<NopDbMigrationChange> rows) {
+        List<NopDbMigrationChange> forward = new ArrayList<>();
+        for (NopDbMigrationChange row : rows) {
+            if (LedgerRunKind.APPLY.name().equals(row.getRunKind())) {
+                forward.add(row);
+            }
+        }
+        forward.sort(Comparator.comparingInt(
+                row -> row.getChangeOrder() == null ? 0 : row.getChangeOrder()));
+        return forward;
     }
 
     /**
@@ -2013,7 +3221,7 @@ public class MigrationEngine {
      * One change prepared before an attempt starts: identity and checksum are
      * fixed, so a model-level error can not leave a half-started attempt.
      */
-    private static final class PreparedChange {
+    static final class PreparedChange {
         private final DbChangeModel change;
         private final String changeId;
         private final String checksum;
