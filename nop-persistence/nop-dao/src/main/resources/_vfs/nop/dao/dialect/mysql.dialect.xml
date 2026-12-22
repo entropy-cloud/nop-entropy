@@ -145,9 +145,10 @@
     <!-- Plan 2380 Phase 2：supportUpsert=true。[文档] MySQL 8.0 INSERT ... ON DUPLICATE KEY UPDATE。
          无 RETURNING 子句（全文法零出现）⇒ ReturningFor{Insert,Delete} 不配置（缺省 false）。
          mysql5.7 继承本值（5.7 已有 ON DUPLICATE KEY UPDATE）。 -->
+    <!-- MySQL 族的 DDL 隐式提交：supportDdlTransaction 永远 false，不得声称可回滚。 -->
     <features supportSequence="false" supportReturningForUpdate="false" supportLateral="true" supportFullJoin="false"
               supportRollup="false" supportCube="false"
-              supportUpsert="true"/>
+              supportUpsert="true" supportDdlTransaction="false"/>
 
     <sqls escapeSlash="true">
         <!-- WI7b（plan 37，roadmap EC ③）：interval 字面量模板。[文档] MySQL

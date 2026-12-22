@@ -34,15 +34,15 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_DEF
  * "DROP INDEX i ON t"), which made every other registered dialect fail with
  * a syntax error. This helper centralizes the per-family variants.
  */
-final class DdlSyntax {
+public final class DdlSyntax {
 
     /** Dialect families with distinct DDL syntax for the constructs used here. */
-    static final String FAMILY_MYSQL = "mysql";
-    static final String FAMILY_POSTGRES = "postgres";
-    static final String FAMILY_ORACLE = "oracle";
-    static final String FAMILY_MSSQL = "mssql";
-    static final String FAMILY_H2 = "h2";
-    static final String FAMILY_OTHER = "other";
+    public static final String FAMILY_MYSQL = "mysql";
+    public static final String FAMILY_POSTGRES = "postgres";
+    public static final String FAMILY_ORACLE = "oracle";
+    public static final String FAMILY_MSSQL = "mssql";
+    public static final String FAMILY_H2 = "h2";
+    public static final String FAMILY_OTHER = "other";
 
     private static final Set<String> MYSQL_LIKE = Set.of("mysql", "mysql5.7", "mariadb");
     private static final Set<String> POSTGRES_LIKE = Set.of("postgresql", "postgis");
@@ -50,7 +50,7 @@ final class DdlSyntax {
     private DdlSyntax() {
     }
 
-    static String family(IDialect dialect) {
+    public static String family(IDialect dialect) {
         if (dialect == null || dialect.getName() == null) {
             return FAMILY_OTHER;
         }
@@ -80,7 +80,7 @@ final class DdlSyntax {
      * IDENTITY(1,1). Dialects in the "other" family get no clause (the caller
      * still emits a valid type declaration).
      */
-    static String autoIncrementClause(IDialect dialect) {
+    public static String autoIncrementClause(IDialect dialect) {
         switch (family(dialect)) {
             case FAMILY_MYSQL:
             case FAMILY_H2:
@@ -99,7 +99,7 @@ final class DdlSyntax {
      * Only the MySQL family supports the inline table/column COMMENT clause.
      * PostgreSQL/H2/Oracle need separate COMMENT ON statements.
      */
-    static boolean supportsInlineComment(IDialect dialect) {
+    public static boolean supportsInlineComment(IDialect dialect) {
         return family(dialect) == FAMILY_MYSQL;
     }
 
@@ -114,7 +114,7 @@ final class DdlSyntax {
             || family == FAMILY_OTHER;
     }
 
-    static List<String> buildTableCommentSql(IDialect dialect, String tableName, String remark) {
+    public static List<String> buildTableCommentSql(IDialect dialect, String tableName, String remark) {
         if (StringHelper.isBlank(remark) || !supportsCommentOn(dialect)) {
             return Collections.emptyList();
         }
@@ -122,7 +122,7 @@ final class DdlSyntax {
             "COMMENT ON TABLE " + dialect.escapeSQLName(tableName) + " IS '" + escapeComment(remark) + "'");
     }
 
-    static List<String> buildColumnCommentSql(IDialect dialect, String tableName, String columnName, String remark) {
+    public static List<String> buildColumnCommentSql(IDialect dialect, String tableName, String columnName, String remark) {
         if (StringHelper.isBlank(remark) || !supportsCommentOn(dialect)) {
             return Collections.emptyList();
         }
@@ -130,7 +130,7 @@ final class DdlSyntax {
             + "." + dialect.escapeSQLName(columnName) + " IS '" + escapeComment(remark) + "'");
     }
 
-    static String escapeComment(String comment) {
+    public static String escapeComment(String comment) {
         return comment.replace("'", "''");
     }
 
@@ -138,11 +138,11 @@ final class DdlSyntax {
      * "ALTER TABLE t ADD COLUMN c ..." keyword: Oracle only accepts
      * "ADD (c ...)" without the COLUMN keyword.
      */
-    static String addColumnPrefix(IDialect dialect) {
+    public static String addColumnPrefix(IDialect dialect) {
         return family(dialect) == FAMILY_ORACLE ? " ADD (" : " ADD COLUMN ";
     }
 
-    static String addColumnSuffix(IDialect dialect) {
+    public static String addColumnSuffix(IDialect dialect) {
         return family(dialect) == FAMILY_ORACLE ? ")" : "";
     }
 
@@ -150,7 +150,7 @@ final class DdlSyntax {
      * "DROP INDEX i ON t" is MySQL syntax; every other dialect drops the index
      * by name alone (PostgreSQL/H2/Oracle/MSSQL).
      */
-    static boolean dropIndexNeedsOnTable(IDialect dialect) {
+    public static boolean dropIndexNeedsOnTable(IDialect dialect) {
         return family(dialect) == FAMILY_MYSQL;
     }
 
@@ -205,13 +205,13 @@ final class DdlSyntax {
         return null;
     }
 
-    static String renderDefaultValue(ColumnDefinition column, IDialect dialect, String tableName) {
+    public static String renderDefaultValue(ColumnDefinition column, IDialect dialect, String tableName) {
         return renderDefaultValue(column.getDefaultValue(), column.getDefaultString(),
             column.getDefaultNumeric(), column.getDefaultBoolean(), column.getDefaultDate(),
             column.getDefaultDateTime(), dialect, tableName, column.getName());
     }
 
-    static String renderNewDefaultValue(AlterColumnChange change, IDialect dialect) {
+    public static String renderNewDefaultValue(AlterColumnChange change, IDialect dialect) {
         return renderDefaultValue(change.getNewDefaultValue(), change.getNewDefaultString(),
             change.getNewDefaultNumeric(), change.getNewDefaultBoolean(), change.getNewDefaultDate(),
             change.getNewDefaultDateTime(), dialect, change.getTableName(), change.getColumnName());

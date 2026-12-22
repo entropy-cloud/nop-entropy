@@ -7,49 +7,23 @@
  */
 package io.nop.db.migration.executor;
 
-import io.nop.api.core.exceptions.NopException;
-import io.nop.core.lang.eval.IEvalAction;
-import io.nop.core.lang.eval.IEvalScope;
 import io.nop.core.resource.component.AbstractComponentModel;
 import io.nop.dao.dialect.IDialect;
+import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.core.MigrationContext;
-import io.nop.db.migration.model.CustomChange;
-import io.nop.db.migration.sdk.MigrationSdk;
-import io.nop.xlang.api.XLang;
+import io.nop.db.migration.render.CustomChangeHandler;
 
-import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CUSTOM_CHANGE_IMPLEMENTATION_REQUIRED;
-
+/**
+ * Legacy shell of the {@code customChange} change. The rendering lives in
+ * {@link CustomChangeHandler}; this class only keeps the executor seam for
+ * tests that call it directly.
+ */
 public class CustomChangeExecutor implements IChangeExecutor {
 
-    public static final String CHANGE_TYPE = "customChange";
+    public static final String CHANGE_TYPE = ChangeTypes.CUSTOM_CHANGE;
 
     @Override
     public void execute(AbstractComponentModel change, MigrationContext context, IDialect dialect) {
-        CustomChange customChange = (CustomChange) change;
-
-        IEvalAction implementation = customChange.getImplementation();
-        if (implementation == null) {
-            throw new NopException(ERR_DB_MIGRATION_CUSTOM_CHANGE_IMPLEMENTATION_REQUIRED)
-                    .param(ARG_CHANGE_ID, customChange.getId());
-        }
-
-        IEvalScope scope = XLang.newEvalScope();
-        scope.setLocalValue("sdk", new MigrationSdk(context));
-        scope.setLocalValue("context", context);
-        scope.setLocalValue("dialect", dialect);
-        scope.setLocalValue("change", customChange);
-
-        implementation.invoke(scope);
-    }
-
-    @Override
-    public String generateRollbackSql(AbstractComponentModel change, IDialect dialect) {
-        return null;
-    }
-
-    @Override
-    public boolean supports(String changeType) {
-        return CHANGE_TYPE.equals(changeType);
+        LegacyExecutorAdapter.renderAndExecute(new CustomChangeHandler(), change, context, dialect);
     }
 }

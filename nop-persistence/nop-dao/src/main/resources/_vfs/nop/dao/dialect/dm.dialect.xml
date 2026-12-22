@@ -64,7 +64,7 @@
         </errorCode>
     </errorCodes>
 
-    <features supportSequence="true" supportReturningForUpdate="true"/>
+    <features supportSequence="true" supportReturningForUpdate="true" supportDdlTransaction="false"/>
 
     <sqls escapeSlash="true">
         <!-- 达梦特有的SQL语法可以在这里定义 -->

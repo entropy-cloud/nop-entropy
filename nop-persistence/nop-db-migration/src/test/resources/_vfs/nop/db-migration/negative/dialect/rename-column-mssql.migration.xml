@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="4.0.2"
+  description="Dialect negative: renameColumn is not supported on mssql"
+  author="wi6">
+
+  <changeset>
+    <renameColumn id="neg-rename-column-mssql" tableName="neg_rc" columnName="old_col"
+                  newColumnName="new_col"/>
+  </changeset>
+</migration>

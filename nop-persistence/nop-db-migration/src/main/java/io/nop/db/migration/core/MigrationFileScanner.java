@@ -22,7 +22,7 @@ import io.nop.db.migration.executor.CreateIndexExecutor;
 import io.nop.db.migration.executor.CreateTableExecutor;
 import io.nop.db.migration.executor.CreateViewExecutor;
 import io.nop.db.migration.executor.CustomChangeExecutor;
-import io.nop.db.migration.executor.DbTypeFilterExecutor;
+import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.executor.DeleteDataExecutor;
 import io.nop.db.migration.executor.DropColumnExecutor;
 import io.nop.db.migration.executor.DropIndexExecutor;
@@ -136,7 +136,7 @@ public class MigrationFileScanner {
         map.put(UpdateDataChange.class, UpdateDataExecutor.CHANGE_TYPE);
         map.put(DeleteDataChange.class, DeleteDataExecutor.CHANGE_TYPE);
         map.put(CustomChange.class, CustomChangeExecutor.CHANGE_TYPE);
-        map.put(DbTypeFilterChange.class, DbTypeFilterExecutor.CHANGE_TYPE);
+        map.put(DbTypeFilterChange.class, ChangeTypes.DB_TYPE_FILTER);
         map.put(EqlChange.class, EqlChange.CHANGE_TYPE);
         CHANGE_TYPE_BY_CLASS = Collections.unmodifiableMap(map);
     }

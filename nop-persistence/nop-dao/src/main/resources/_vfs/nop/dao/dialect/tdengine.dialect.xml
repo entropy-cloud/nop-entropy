@@ -167,7 +167,7 @@
         </errorCode>
     </errorCodes>
 
-    <features supportSequence="false"/>
+    <features supportSequence="false" supportDdlTransaction="false"/>
 
     <sqls escapeSlash="true">
         <validationQuery>select server_status()</validationQuery>

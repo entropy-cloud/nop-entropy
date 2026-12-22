@@ -79,6 +79,15 @@
         RETURNING 却不支持 UPDATE 的），且本次扩展不得改动 supportReturningForUpdate 的既有取值（BC）。
     @supportReturningForDelete (Plan 2380 Phase 2) DELETE 上返回投影列表形式的 RETURNING 能力位。
         语义边界同上，与 supportReturningForInsert 同样分立。
+    @supportDdlTransaction 该方言的 DDL 能否在显式事务中回滚。语义严格限定为「DDL 可回滚」，
+        缺省 false（未配置 = 不支持，保守缺省，绝无 null→true），只有显式 true 才算支持。
+        隐式提交方言（MySQL 族、Oracle 族、H2 族）永不置 true：它们的 DDL 会隐式提交事务，
+        「失败整体回滚」在这些库上不成立，不得声称可回滚；MSSQL/PostgreSQL/DuckDB 等也必须在
+        真库验证通过后才可考虑 true。翻转判据（缺一不可）：(1) 有测试证明该方言文件显式取值；
+        (2) 真库上 true 路径失败注入零残留；(3) 同一方言 false 路径（检查点/DIRTY 可检测）通过；
+        (4) 多库验证矩阵与 owner doc 同步；(5) 不得仅凭 H2 或其它隐式提交方言的证据翻转。
+        与已废弃的 supportTransaction 不同：后者是未接线的旧位（见上），不能表达「DDL 可回滚」。
+        消费点：迁移引擎按本能力位决定迁移单元走事务回滚还是检查点协议。
     -->
     <!-- WI12（plan 38 交付⑤）：supportValuesTableSource = FROM (VALUES …) 表源能力位。缺省 false = 编译含 VALUES 表源的查询时编译期报错（feature=valuesTableSource）。h2(+h2gis)/postgresql(+postgis+duckdb)/mssql 配置 true [文档]；mysql 族/oracle 族/db2/dm/tdengine 不配置（响亮或未取证）。 -->
     <features xdef:name="DialectFeatures" xdef:mandatory="true"
@@ -100,7 +109,12 @@
               supportRollup="boolean" supportCube="boolean"
               supportUpsert="boolean"
               supportReturningForInsert="boolean" supportReturningForDelete="boolean"
+              supportDdlTransaction="boolean"
     />
+    <!-- WI5（plan 2665）：supportDdlTransaction = 该方言的 DDL 能否在显式事务中回滚。
+         缺省 false；隐式提交方言（MySQL 族/Oracle 族/H2 族）永不 true；生产方言只有在
+         真库验证通过后才可翻转（判据见上方 javadoc）。迁移引擎据此选择事务回滚还是
+         检查点/DIRTY 协议。 -->
     <!-- WI7b（plan 37）：supportRollup/supportCube = GROUP BY 位置 grouping 操作符
          ROLLUP(...)/CUBE(...) 能力位（EqlTransformVisitor.visitSqlGroupingOp 消费）。
          分立两标志：mysql 函数式 ROLLUP 8.4.3+ 才有（超 G-1 基线 8.0.31）而 CUBE 永无，

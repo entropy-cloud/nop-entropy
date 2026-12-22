@@ -1,5 +1,7 @@
 <dialect x:extends="h2.dialect.xml,geo-support.dialect.xml" x:schema="/nop/schema/orm/dialect.xdef"
          xmlns:x="/nop/schema/xdsl.xdef"
 >
-    
+    <!-- 显式覆盖，不靠继承：h2 的 supportDdlTransaction 永远 false（DDL 隐式提交）。 -->
+    <features supportDdlTransaction="false"/>
+
 </dialect>

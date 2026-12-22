@@ -121,7 +121,8 @@ public class TestTimezoneTypeGateBWiring {
         AddColumnChange change = (AddColumnChange) model.getChangeset().get(0);
 
         AddColumnExecutor executor = new AddColumnExecutor();
-        assertTrue(executor.supports(AddColumnExecutor.CHANGE_TYPE));
+        assertEquals(AddColumnExecutor.CHANGE_TYPE,
+                new io.nop.db.migration.render.AddColumnHandler().getChangeType());
 
         NopException ex = assertThrows(NopException.class,
                 () -> executor.execute(change, context, dialect));

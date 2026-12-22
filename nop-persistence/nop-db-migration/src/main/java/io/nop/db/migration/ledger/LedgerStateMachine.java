@@ -66,12 +66,18 @@ public final class LedgerStateMachine {
             LedgerStates.MARKED_RAN, setOf(LedgerStates.PENDING));
 
     private static final Map<String, Set<String>> CHANGE_SUPPORTED = edges(
-            LedgerStates.RUNNING, setOf(LedgerStates.SUCCEEDED, LedgerStates.FAILED),
+            LedgerStates.RUNNING, setOf(LedgerStates.SUCCEEDED, LedgerStates.FAILED,
+                    LedgerStates.ALREADY_SATISFIED),
             LedgerStates.SUCCEEDED, setOf(LedgerStates.COMPENSATED, LedgerStates.COMPENSATION_FAILED),
             LedgerStates.COMPENSATION_FAILED, setOf(LedgerStates.COMPENSATED));
 
+    /**
+     * {@code RUNNING -> ALREADY_SATISFIED} is enabled by the guard work item (the effect
+     * already exists). {@code RUNNING -> PENDING} stays reserved: enabling the guard edge
+     * must not open a "start over" edge at the same time.
+     */
     private static final Map<String, Set<String>> CHANGE_UNSUPPORTED = edges(
-            LedgerStates.RUNNING, setOf(LedgerStates.ALREADY_SATISFIED, LedgerStates.PENDING));
+            LedgerStates.RUNNING, setOf(LedgerStates.PENDING));
 
     private LedgerStateMachine() {
     }

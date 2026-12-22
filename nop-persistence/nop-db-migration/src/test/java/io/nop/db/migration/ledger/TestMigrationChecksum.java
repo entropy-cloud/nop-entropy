@@ -7,6 +7,7 @@
  */
 package io.nop.db.migration.ledger;
 
+import io.nop.db.migration.SqlEscapeHatchPolicy;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.db.migration.AbstractMigrationTestCase;
 import io.nop.db.migration.core.MigrationCanonicalizer;
@@ -445,6 +446,8 @@ class TestMigrationChecksum extends AbstractMigrationTestCase {
 
     private MigrationContext newContext() {
         MigrationContext context = new MigrationContext();
+        // this test deliberately uses the <sql> escape hatch / legacy SQL
+        context.setSqlEscapeHatchPolicy(SqlEscapeHatchPolicy.ALLOW);
         context.setJdbcTemplate(jdbcTemplate);
         context.setDialect(dialect);
         context.setQuerySpace("default");

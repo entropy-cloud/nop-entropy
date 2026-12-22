@@ -7,49 +7,28 @@
  */
 package io.nop.db.migration.executor;
 
-import io.nop.commons.util.StringHelper;
-import io.nop.core.lang.sql.SQL;
 import io.nop.core.resource.component.AbstractComponentModel;
 import io.nop.dao.dialect.IDialect;
+import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.model.DropColumnChange;
+import io.nop.db.migration.render.DropColumnHandler;
 
+/**
+ * Legacy shell of the {@code dropColumn} change. The rendering lives in
+ * {@link DropColumnHandler}; this class only keeps the executor seam for tests
+ * that call it directly.
+ */
 public class DropColumnExecutor implements IChangeExecutor {
 
-    public static final String CHANGE_TYPE = "dropColumn";
+    public static final String CHANGE_TYPE = ChangeTypes.DROP_COLUMN;
 
     @Override
     public void execute(AbstractComponentModel change, MigrationContext context, IDialect dialect) {
-        DropColumnChange dropColumn = (DropColumnChange) change;
-        String tableName = dropColumn.getTableName();
-        String columnName = dropColumn.getColumnName();
-        if (StringHelper.isBlank(tableName) || StringHelper.isBlank(columnName)) {
-            return;
-        }
-        String sql = buildDropColumnSql(dropColumn, dialect);
-        if (StringHelper.isNotBlank(sql)) {
-            context.getJdbcTemplate().executeUpdate(
-                SQL.begin()
-                    .querySpace(context.getQuerySpace())
-                    .name("drop-column-" + tableName + "-" + columnName)
-                    .append(sql)
-                    .end()
-            );
-        }
-    }
-
-    @Override
-    public String generateRollbackSql(AbstractComponentModel change, IDialect dialect) {
-        return null;
-    }
-
-    @Override
-    public boolean supports(String changeType) {
-        return CHANGE_TYPE.equals(changeType);
+        LegacyExecutorAdapter.renderAndExecute(new DropColumnHandler(), change, context, dialect);
     }
 
     protected String buildDropColumnSql(DropColumnChange change, IDialect dialect) {
-        return "ALTER TABLE " + dialect.escapeSQLName(change.getTableName()) +
-               " DROP COLUMN " + dialect.escapeSQLName(change.getColumnName());
+        return DropColumnHandler.buildDropColumnSql(change, dialect);
     }
 }

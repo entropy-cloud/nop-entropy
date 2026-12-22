@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="4.0.1"
+  description="Dialect negative: renameTable has no MySQL template"
+  author="wi6">
+
+  <changeset>
+    <renameTable id="neg-rename-table-mysql" oldTableName="neg_rt_old" newTableName="neg_rt_new"/>
+  </changeset>
+</migration>

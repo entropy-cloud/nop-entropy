@@ -3,6 +3,9 @@
 <dialect x:extends="oracle.dialect.xml" x:schema="/nop/schema/orm/dialect.xdef"
          xmlns:x="/nop/schema/xdsl.xdef"
 >
+    <!-- 显式覆盖，不靠继承：oracle 族的 supportDdlTransaction 永远 false（DDL 隐式提交）。 -->
+    <features supportDdlTransaction="false"/>
+
     <sqlDataTypes>
         <sqlDataType name="DATE" stdSqlType="DATETIME"/>
     </sqlDataTypes>

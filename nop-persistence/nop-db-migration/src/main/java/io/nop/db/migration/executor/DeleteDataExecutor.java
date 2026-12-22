@@ -7,56 +7,28 @@
  */
 package io.nop.db.migration.executor;
 
-import io.nop.commons.util.StringHelper;
-import io.nop.core.lang.sql.SQL;
 import io.nop.core.resource.component.AbstractComponentModel;
 import io.nop.dao.dialect.IDialect;
+import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.model.DeleteDataChange;
+import io.nop.db.migration.render.DeleteDataHandler;
 
+/**
+ * Legacy shell of the {@code deleteData} change. The rendering lives in
+ * {@link DeleteDataHandler}; this class only keeps the executor seam for tests
+ * that call it directly.
+ */
 public class DeleteDataExecutor implements IChangeExecutor {
 
-    public static final String CHANGE_TYPE = "deleteData";
+    public static final String CHANGE_TYPE = ChangeTypes.DELETE_DATA;
 
     @Override
     public void execute(AbstractComponentModel change, MigrationContext context, IDialect dialect) {
-        DeleteDataChange deleteData = (DeleteDataChange) change;
-        String tableName = deleteData.getTableName();
-        if (StringHelper.isBlank(tableName)) {
-            return;
-        }
-        String sql = buildDeleteSql(deleteData, dialect);
-        if (StringHelper.isNotBlank(sql)) {
-            context.getJdbcTemplate().executeUpdate(
-                SQL.begin()
-                    .querySpace(context.getQuerySpace())
-                    .name("delete-data-" + tableName)
-                    .append(sql)
-                    .end()
-            );
-        }
-    }
-
-    @Override
-    public String generateRollbackSql(AbstractComponentModel change, IDialect dialect) {
-        return null;
-    }
-
-    @Override
-    public boolean supports(String changeType) {
-        return CHANGE_TYPE.equals(changeType);
+        LegacyExecutorAdapter.renderAndExecute(new DeleteDataHandler(), change, context, dialect);
     }
 
     protected String buildDeleteSql(DeleteDataChange change, IDialect dialect) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("DELETE FROM ");
-        sb.append(dialect.escapeSQLName(change.getTableName()));
-        
-        if (StringHelper.isNotBlank(change.getWhere())) {
-            sb.append(" WHERE ");
-            sb.append(change.getWhere());
-        }
-        
-        return sb.toString();
+        return DeleteDataHandler.buildDeleteSql(change, dialect);
     }
 }

@@ -10,6 +10,7 @@ package io.nop.db.migration.core;
 import io.nop.commons.concurrent.lock.IResourceLockManager;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.executor.IChangeExecutor;
 import io.nop.db.migration.ledger.LedgerUpgradeOptions;
 import io.nop.db.migration.ledger.MigrationLedgerModel;
@@ -143,10 +144,18 @@ public final class MigrationWriteEntryRegistry {
         entries.add(nonCommand(MigrationEngine.class, "registerPreconditionChecker",
                 new Class<?>[]{Class.class, IPreconditionChecker.class},
                 "registration during construction/initialization: mutates the in-memory checker table only"));
+        entries.add(nonCommand(MigrationEngine.class, "registerHandler",
+                new Class<?>[]{IMigrationChangeHandler.class},
+                "registration during construction/initialization: mutates the in-memory handler table only "
+                        + "(documented contract: never concurrent with a command)"));
+        entries.add(nonCommand(MigrationEngine.class, "overrideHandler",
+                new Class<?>[]{IMigrationChangeHandler.class},
+                "explicit replacement in the single handler table (tests / deliberate reconfiguration); "
+                        + "no ledger or DDL write"));
         entries.add(nonCommand(MigrationEngine.class, "registerExecutor",
                 new Class<?>[]{String.class, IChangeExecutor.class},
-                "registration during construction/initialization: mutates the in-memory executor table only "
-                        + "(documented contract: never concurrent with a command)"));
+                "legacy test probe registration: wraps the executor as an execution-only probe of the "
+                        + "single handler table (documented contract: never concurrent with a command)"));
         entries.add(nonCommand(MigrationEngine.class, "init", new Class<?>[]{},
                 "bean lifecycle (@PostConstruct): resolves the lock carrier once, writes no ledger and no DDL"));
 

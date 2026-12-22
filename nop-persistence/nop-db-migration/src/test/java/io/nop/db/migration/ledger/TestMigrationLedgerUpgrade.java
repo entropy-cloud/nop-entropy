@@ -7,6 +7,7 @@
  */
 package io.nop.db.migration.ledger;
 
+import io.nop.db.migration.SqlEscapeHatchPolicy;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.core.lang.sql.SQL;
 import io.nop.core.lang.sql.SqlHelper;
@@ -650,6 +651,8 @@ class TestMigrationLedgerUpgrade extends AbstractMigrationTestCase {
 
     private MigrationContext newContext(List<DbMigrationModel> migrations) {
         MigrationContext context = new MigrationContext();
+        // this test deliberately uses the <sql> escape hatch / legacy SQL
+        context.setSqlEscapeHatchPolicy(SqlEscapeHatchPolicy.ALLOW);
         context.setJdbcTemplate(jdbcTemplate);
         context.setDialect(dialect);
         context.setQuerySpace(QS);

@@ -114,9 +114,10 @@
          （roadmap ledger 永久口径）；GROUPING 不注册（EQL 无 WITH ROLLUP 通路 ⇒ 死能力）。 -->
     <!-- Plan 2380 Phase 2：supportUpsert=true。[文档] MariaDB 10.2 承诺基线即有 INSERT ...
          ON DUPLICATE KEY UPDATE。RETURNING 自 MariaDB 13.0 起且仅单表，承诺基线 10.2 不含 ⇒ 缺省 false。 -->
+    <!-- MySQL 族：DDL 隐式提交，supportDdlTransaction 永远 false（不可回滚）。 -->
     <features supportSequence="true" supportReturningForUpdate="false" supportLateral="false" supportFullJoin="false"
               supportRollup="false" supportCube="false"
-              supportUpsert="true"/>
+              supportUpsert="true" supportDdlTransaction="false"/>
 
     <!-- WI3 版本门（形态③+哨兵，裁定文档 §二）：MariaDB 10.3 起才有 INTERSECT/EXCEPT
          （MDEV-10141），承诺下限 10.2 无 ⇒ 哨兵 none 声明无该算子，编译含 INTERSECT/EXCEPT

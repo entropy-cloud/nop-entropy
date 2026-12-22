@@ -75,7 +75,7 @@ public abstract class _DialectModel extends io.nop.core.resource.component.Abstr
     /**
      *  
      * xml name: features
-     * 
+     * WI12（plan 38 交付⑤）：supportValuesTableSource = FROM (VALUES …) 表源能力位。缺省 false = 编译含 VALUES 表源的查询时编译期报错（feature=valuesTableSource）。h2(+h2gis)/postgresql(+postgis+duckdb)/mssql 配置 true [文档]；mysql 族/oracle 族/db2/dm/tdengine 不配置（响亮或未取证）。
      */
     private io.nop.dao.dialect.model.DialectFeatures _features ;
     
@@ -372,7 +372,7 @@ public abstract class _DialectModel extends io.nop.core.resource.component.Abstr
     /**
      * 
      * xml name: features
-     *  
+     *  WI12（plan 38 交付⑤）：supportValuesTableSource = FROM (VALUES …) 表源能力位。缺省 false = 编译含 VALUES 表源的查询时编译期报错（feature=valuesTableSource）。h2(+h2gis)/postgresql(+postgis+duckdb)/mssql 配置 true [文档]；mysql 族/oracle 族/db2/dm/tdengine 不配置（响亮或未取证）。
      */
     
     public io.nop.dao.dialect.model.DialectFeatures getFeatures(){

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="4.1.4"
+  description="EQL negative: a select is not a legal eql change body"
+  author="wi6">
+
+  <changeset>
+    <eql id="neg-eql-invalid">
+      <body>select id from neg_eql_invalid_t</body>
+    </eql>
+  </changeset>
+</migration>

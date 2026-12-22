@@ -7,72 +7,28 @@
  */
 package io.nop.db.migration.executor;
 
-import io.nop.commons.util.StringHelper;
-import io.nop.core.lang.sql.SQL;
 import io.nop.core.resource.component.AbstractComponentModel;
 import io.nop.dao.dialect.IDialect;
+import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.core.MigrationContext;
-import io.nop.db.migration.model.UpdateColumnModel;
 import io.nop.db.migration.model.UpdateDataChange;
+import io.nop.db.migration.render.UpdateDataHandler;
 
+/**
+ * Legacy shell of the {@code updateData} change. The rendering lives in
+ * {@link UpdateDataHandler}; this class only keeps the executor seam for tests
+ * that call it directly.
+ */
 public class UpdateDataExecutor implements IChangeExecutor {
 
-    public static final String CHANGE_TYPE = "updateData";
+    public static final String CHANGE_TYPE = ChangeTypes.UPDATE_DATA;
 
     @Override
     public void execute(AbstractComponentModel change, MigrationContext context, IDialect dialect) {
-        UpdateDataChange updateData = (UpdateDataChange) change;
-        String tableName = updateData.getTableName();
-        if (StringHelper.isBlank(tableName) || updateData.getColumns() == null || updateData.getColumns().isEmpty()) {
-            return;
-        }
-        String sql = buildUpdateSql(updateData, dialect);
-        if (StringHelper.isNotBlank(sql)) {
-            context.getJdbcTemplate().executeUpdate(
-                SQL.begin()
-                    .querySpace(context.getQuerySpace())
-                    .name("update-data-" + tableName)
-                    .append(sql)
-                    .end()
-            );
-        }
-    }
-
-    @Override
-    public String generateRollbackSql(AbstractComponentModel change, IDialect dialect) {
-        return null;
-    }
-
-    @Override
-    public boolean supports(String changeType) {
-        return CHANGE_TYPE.equals(changeType);
+        LegacyExecutorAdapter.renderAndExecute(new UpdateDataHandler(), change, context, dialect);
     }
 
     protected String buildUpdateSql(UpdateDataChange change, IDialect dialect) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("UPDATE ");
-        sb.append(dialect.escapeSQLName(change.getTableName()));
-        sb.append(" SET ");
-        
-        boolean first = true;
-        if (change.getColumns() != null) {
-            for (UpdateColumnModel column : change.getColumns()) {
-                if (!first) {
-                    sb.append(", ");
-                }
-                first = false;
-                sb.append(dialect.escapeSQLName(column.getName()));
-                sb.append(" = ");
-                sb.append(InsertDataExecutor.escapeValue(column.getValue(), column.getValueNumeric(),
-                    column.getValueBoolean(), column.getValueDate(), dialect));
-            }
-        }
-        
-        if (StringHelper.isNotBlank(change.getWhere())) {
-            sb.append(" WHERE ");
-            sb.append(change.getWhere());
-        }
-        
-        return sb.toString();
+        return UpdateDataHandler.buildUpdateSql(change, dialect);
     }
 }

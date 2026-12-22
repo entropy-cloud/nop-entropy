@@ -7,6 +7,7 @@
  */
 package io.nop.db.migration.ledger;
 
+import io.nop.db.migration.SqlEscapeHatchPolicy;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.core.lang.sql.SQL;
 import io.nop.dao.jdbc.IJdbcTemplate;
@@ -143,6 +144,7 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
         assertChange(SUPPORTED, null, LedgerStates.SKIPPED);
         assertChange(SUPPORTED, LedgerStates.RUNNING, LedgerStates.SUCCEEDED);
         assertChange(SUPPORTED, LedgerStates.RUNNING, LedgerStates.FAILED);
+        assertChange(SUPPORTED, LedgerStates.RUNNING, LedgerStates.ALREADY_SATISFIED);
         assertChange(SUPPORTED, LedgerStates.SUCCEEDED, LedgerStates.COMPENSATED);
         assertChange(SUPPORTED, LedgerStates.SUCCEEDED, LedgerStates.COMPENSATION_FAILED);
         assertChange(SUPPORTED, LedgerStates.COMPENSATION_FAILED, LedgerStates.COMPENSATED);
@@ -150,12 +152,12 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
 
     @Test
     void testUnsupportedChangeEdgesAreTypedNotSilent() {
-        assertChange(UNSUPPORTED, LedgerStates.RUNNING, LedgerStates.ALREADY_SATISFIED);
+        // F12: enabling the guard edge must not open the "start over" edge
         assertChange(UNSUPPORTED, LedgerStates.RUNNING, LedgerStates.PENDING);
 
         NopException e = assertThrows(NopException.class,
                 () -> LedgerStateMachine.requireChangeTransition(VERSION, LedgerStates.RUNNING,
-                        LedgerStates.ALREADY_SATISFIED));
+                        LedgerStates.PENDING));
         assertEquals(ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION.getErrorCode(), e.getErrorCode());
     }
 
@@ -536,11 +538,9 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
 
         MigrationContext context = newContext(Collections.singletonList(migration));
         context.setFailFast(false);
-        MigrationResult result = newEngine().migrate(context);
+        assertThrows(NopException.class, () -> newEngine().migrate(context),
+                "a succeeded prefix means a partial database change: DIRTY always stops the command");
 
-        assertFalse(result.isSuccess());
-        assertEquals(LedgerStates.DIRTY, result.getRecords().get(0).getState(),
-                "a succeeded prefix means a partial database change: DIRTY");
         assertEquals(LedgerStates.DIRTY, store.loadHistory(VERSION).getState());
 
         List<NopDbMigrationChange> rows = store.loadChanges(VERSION, 1);
@@ -743,6 +743,8 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
 
     private MigrationContext newContext(IJdbcTemplate template, List<DbMigrationModel> migrations) {
         MigrationContext context = new MigrationContext();
+        // this test deliberately uses the <sql> escape hatch / legacy SQL
+        context.setSqlEscapeHatchPolicy(SqlEscapeHatchPolicy.ALLOW);
         context.setJdbcTemplate(template);
         context.setDialect(dialect);
         context.setQuerySpace(QUERY_SPACE);

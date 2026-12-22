@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="4.1.3"
+  description="EQL negative: a strict EQL where predicate is not executable before WI18"
+  author="wi6">
+
+  <changeset>
+    <update id="neg-eql-strict-where" tableName="neg_eql_where_t">
+      <columns>
+        <column name="name" value="x"/>
+      </columns>
+      <where>id = 1</where>
+    </update>
+  </changeset>
+</migration>

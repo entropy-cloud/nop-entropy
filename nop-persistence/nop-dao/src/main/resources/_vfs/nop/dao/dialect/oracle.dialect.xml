@@ -106,9 +106,10 @@
     <!-- WI7b（plan 37）：supportRollup/supportCube=true——Oracle 文档确认 ROLLUP/CUBE
          （23ai SELECT 文法 CUBE/GROUPING SETS 多处出现）与 GROUPING(expr) 单参。
          裁定矩阵见 ai-dev/design/eql-cross-db-compat/2026-10-04-wi7b-phase0-adjudications.md §5。 -->
+    <!-- Oracle 族的 DDL 隐式提交：supportDdlTransaction 永远 false，不得声称可回滚。 -->
     <features supportSequence="true" supportNullsFirst="true" useAsInFrom="false"
               supportSomeSubQuery="true" supportReturningForUpdate="false"
-              supportRollup="true" supportCube="true" />
+              supportRollup="true" supportCube="true" supportDdlTransaction="false" />
 
     <!--
     Oracle使用minus关键字代替SQL标准中的except

@@ -25,7 +25,8 @@
          否则将来父方言改值时会静默漂移。DuckDB 的 ON CONFLICT DO UPDATE 不覆盖"新插入数据内部同键互撞"，
          对 EQL 单语句 upsert（VALUES 形态，一次一行）无影响。 -->
     <features supportNullsFirst="true" supportReturningForUpdate="false" supportLateral="true"
-             supportUpsert="true" supportReturningForInsert="true" supportReturningForDelete="true"/>
+             supportUpsert="true" supportReturningForInsert="true" supportReturningForDelete="true"
+             supportDdlTransaction="false"/>
 
     <!-- https://duckdb.org/docs/stable/core_extensions/spatial/overview -->
     <geometryTypeHandler>io.nop.orm.geo.dialect.postgis.PostgisGeometryTypeHandler</geometryTypeHandler>

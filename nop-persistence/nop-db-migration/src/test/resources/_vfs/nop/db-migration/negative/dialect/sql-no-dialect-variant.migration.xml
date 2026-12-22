@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="4.0.4"
+  description="Dialect negative: the sql change has no Oracle variant and no generic body"
+  author="wi6">
+
+  <changeset>
+    <sql id="neg-sql-oracle" reason="dialect negative">
+      <dbSpecific>
+        <sql dbType="h2">
+          <body>SELECT 1</body>
+        </sql>
+      </dbSpecific>
+    </sql>
+  </changeset>
+</migration>

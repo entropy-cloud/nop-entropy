@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="4.1.1"
+  description="EQL negative: a valid eql change is not executable before WI18"
+  author="wi6">
+
+  <changeset>
+    <eql id="neg-eql-body">
+      <body>update neg_eql_body_t set name = 'x' where id = 1</body>
+    </eql>
+  </changeset>
+</migration>

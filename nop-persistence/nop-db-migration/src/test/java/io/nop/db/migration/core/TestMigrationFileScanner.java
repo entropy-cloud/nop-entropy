@@ -14,7 +14,7 @@ import io.nop.db.migration.executor.CreateIndexExecutor;
 import io.nop.db.migration.executor.CreateTableExecutor;
 import io.nop.db.migration.executor.CreateViewExecutor;
 import io.nop.db.migration.executor.CustomChangeExecutor;
-import io.nop.db.migration.executor.DbTypeFilterExecutor;
+import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.executor.DeleteDataExecutor;
 import io.nop.db.migration.executor.DropColumnExecutor;
 import io.nop.db.migration.executor.RenameColumnExecutor;
@@ -131,6 +131,9 @@ class TestMigrationFileScanner extends AbstractMigrationTestCase {
         context.setQuerySpace("default");
         context.setInstalledBy("test-user");
         context.setFailFast(true);
+        // the fixture carries legacy SQL <where> and the <sql> escape hatch
+        context.setParseMode(MigrationParseMode.LEGACY);
+        context.setSqlEscapeHatchPolicy(io.nop.db.migration.SqlEscapeHatchPolicy.ALLOW);
         context.setMigrationPaths(Collections.singletonList(IT_MIGRATIONS_PATH));
 
         MigrationResult result = migrationEngine.migrate(context);
@@ -184,6 +187,9 @@ class TestMigrationFileScanner extends AbstractMigrationTestCase {
         context.setQuerySpace("default");
         context.setInstalledBy("test-user");
         context.setFailFast(true);
+        // the fixture carries legacy SQL <where> and the <sql> escape hatch
+        context.setParseMode(MigrationParseMode.LEGACY);
+        context.setSqlEscapeHatchPolicy(io.nop.db.migration.SqlEscapeHatchPolicy.ALLOW);
         context.setMigrationPaths(Collections.singletonList(IT_MIGRATIONS_PATH));
 
         MigrationResult result = migrationEngine.migrate(context);
@@ -227,11 +233,11 @@ class TestMigrationFileScanner extends AbstractMigrationTestCase {
         assertTypedChange(changeset.get(4), AlterColumnExecutor.CHANGE_TYPE, "alterColumn");
         assertTypedChange(changeset.get(5), CreateViewExecutor.CHANGE_TYPE, "createView");
         assertTypedChange(changeset.get(6), DropViewExecutor.CHANGE_TYPE, "dropView");
-        assertTypedChange(changeset.get(7), DbTypeFilterExecutor.CHANGE_TYPE, "dbTypeFilter");
+        assertTypedChange(changeset.get(7), ChangeTypes.DB_TYPE_FILTER, "dbTypeFilter");
         assertTypedChange(changeset.get(8), CustomChangeExecutor.CHANGE_TYPE, "customChange");
 
         // nested changes inside dbTypeFilter need the same type backfill,
-        // otherwise DbTypeFilterExecutor silently skips them
+        // otherwise the nested dispatch silently skips them
         DbTypeFilterChange filter = (DbTypeFilterChange) (Object) changeset.get(7);
         assertEquals(1, filter.getChanges().size());
         assertEquals(SqlExecutor.CHANGE_TYPE, ((DbChangeModel) (Object) filter.getChanges().get(0)).getType(),
@@ -255,6 +261,8 @@ class TestMigrationFileScanner extends AbstractMigrationTestCase {
         context.setFailFast(true);
         context.setMigrationPaths(Collections.singletonList(NINE_TYPES_PATH));
         context.setParseMode(MigrationParseMode.LEGACY);
+        // the fixture uses the <sql> escape hatch
+        context.setSqlEscapeHatchPolicy(io.nop.db.migration.SqlEscapeHatchPolicy.ALLOW);
 
         MigrationResult result = migrationEngine.migrate(context);
 

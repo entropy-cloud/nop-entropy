@@ -76,6 +76,22 @@ public interface IDialect extends IComponentModel {
 
     boolean isSupportTransaction();
 
+    /**
+     * 该方言的 DDL 是否可以在显式事务中回滚（{@code dialect.xdef} 的
+     * {@code supportDdlTransaction} 能力位）。
+     *
+     * <p>缺省 false（未配置或组合片段不取值时保守视为不支持），只有显式 true 才算支持；
+     * 不存在 null→true。语义仅限「DDL 可回滚」，与已软弃用的 {@link #isSupportTransaction()}
+     * 无关——后者不代表 DDL 可回滚。
+     *
+     * <p>隐式提交方言（MySQL 族、Oracle 族、H2 族）永不返回 true：其 DDL 会隐式提交事务，
+     * 「失败整体回滚」在这些库上不成立。本方法提供 false 缺省实现以保持对第三方实现者的
+     * BC；{@code DialectImpl} 从 features 的显式配置读取。
+     */
+    default boolean isSupportDdlTransaction() {
+        return false;
+    }
+
     boolean isSupportTruncateTable();
 
     boolean isSupportUpdateTableAlias();

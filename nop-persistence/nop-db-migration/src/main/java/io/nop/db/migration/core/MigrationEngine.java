@@ -13,26 +13,19 @@ import io.nop.api.core.time.CoreMetrics;
 import io.nop.commons.concurrent.lock.IResourceLockManager;
 import io.nop.commons.util.StringHelper;
 import io.nop.core.resource.component.AbstractComponentModel;
+import io.nop.dao.api.QuerySpaceEnv;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.datasource.ReadWriteHint;
 import io.nop.db.migration.RunOnChange;
-import io.nop.db.migration.executor.AddColumnExecutor;
-import io.nop.db.migration.executor.AlterColumnExecutor;
-import io.nop.db.migration.executor.CreateIndexExecutor;
-import io.nop.db.migration.executor.CreateTableExecutor;
-import io.nop.db.migration.executor.CreateViewExecutor;
-import io.nop.db.migration.executor.CustomChangeExecutor;
-import io.nop.db.migration.executor.DbTypeFilterExecutor;
-import io.nop.db.migration.executor.DeleteDataExecutor;
-import io.nop.db.migration.executor.DropColumnExecutor;
-import io.nop.db.migration.executor.DropIndexExecutor;
-import io.nop.db.migration.executor.DropTableExecutor;
-import io.nop.db.migration.executor.DropViewExecutor;
+import io.nop.db.migration.api.IExecutionOnlyProbe;
+import io.nop.db.migration.api.IMigrationChangeHandler;
+import io.nop.db.migration.api.IMigrationRenderer;
+import io.nop.db.migration.api.GuardEvaluationContext;
+import io.nop.db.migration.api.GuardOutcome;
+import io.nop.db.migration.api.GuardResult;
+import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.executor.IChangeExecutor;
-import io.nop.db.migration.executor.InsertDataExecutor;
-import io.nop.db.migration.executor.RenameTableExecutor;
-import io.nop.db.migration.executor.SqlExecutor;
-import io.nop.db.migration.executor.UpdateDataExecutor;
+import io.nop.db.migration.executor.MigrationStatementExecutor;
 import io.nop.db.migration.model.ColumnExistsPrecondition;
 import io.nop.db.migration.model.CustomConditionPrecondition;
 import io.nop.db.migration.model.DbChangeModel;
@@ -46,6 +39,26 @@ import io.nop.db.migration.precondition.ForeignKeyExistsChecker;
 import io.nop.db.migration.precondition.IPreconditionChecker;
 import io.nop.db.migration.precondition.IndexExistsChecker;
 import io.nop.db.migration.precondition.TableExistsChecker;
+import io.nop.db.migration.render.AddColumnHandler;
+import io.nop.db.migration.render.AlterColumnHandler;
+import io.nop.db.migration.render.CreateIndexHandler;
+import io.nop.db.migration.render.CreateTableHandler;
+import io.nop.db.migration.render.CreateViewHandler;
+import io.nop.db.migration.render.CustomChangeHandler;
+import io.nop.db.migration.render.DbTypeFilterHandler;
+import io.nop.db.migration.render.DeleteDataHandler;
+import io.nop.db.migration.render.DropColumnHandler;
+import io.nop.db.migration.render.DropIndexHandler;
+import io.nop.db.migration.render.DropTableHandler;
+import io.nop.db.migration.render.DropViewHandler;
+import io.nop.db.migration.render.EqlHandler;
+import io.nop.db.migration.render.InsertDataHandler;
+import io.nop.db.migration.render.MigrationRenderer;
+import io.nop.db.migration.render.RenameColumnHandler;
+import io.nop.db.migration.render.RenameTableHandler;
+import io.nop.db.migration.render.SqlChangeHandler;
+import io.nop.db.migration.render.ProbeHandler;
+import io.nop.db.migration.render.UpdateDataHandler;
 import io.nop.db.migration.entity.NopDbMigrationChange;
 import io.nop.db.migration.entity.NopDbMigrationHistory;
 import io.nop.db.migration.ledger.LedgerRunKind;
@@ -70,6 +83,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_ACTUAL_ATTEMPT;
@@ -79,33 +93,34 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHECKSUM;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHECKSUM_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ARG_DETAIL;
+import static io.nop.db.migration.DbMigrationErrors.ARG_ACTUAL;
+import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED;
 import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED_ATTEMPT;
 import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED_CHECKSUM;
 import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED_STATE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_PRECONDITION_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_QUERY_SPACE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_STATE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_TABLE_NAME;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CHECKSUM_MISMATCH;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CONCURRENT_MODIFICATION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DUPLICATE_CHANGE_ID;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_GUARD_CONFLICT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_HISTORY_QUERY_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_PRECONDITION_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_WITHOUT_APPLIED_ATTEMPT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_IMPOSSIBLE;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TXN_OUTCOME_UNKNOWN;
 
 public class MigrationEngine {
 
     private static final Logger LOG = LoggerFactory.getLogger(MigrationEngine.class);
 
     private final MigrationFileScanner scanner = new MigrationFileScanner();
-    private final MigrationExecutor executor = new MigrationExecutor();
-    // 2.5-C1-002（plan 2554 裁定 F）：注册面并发化——裸 HashMap 在并发 registerExecutor 下
-    // 有丢失更新/结构损坏风险，改用 ConcurrentHashMap（构造后配置期调用契约见 registerExecutor）
-    private final Map<String, IChangeExecutor> changeExecutors = new ConcurrentHashMap<>();
+    private final MigrationHandlerRegistry handlerRegistry = new MigrationHandlerRegistry();
+    private final MigrationStatementExecutor statementExecutor = new MigrationStatementExecutor();
     private final Map<Class<?>, IPreconditionChecker> preconditionCheckers = new ConcurrentHashMap<>();
-    private DbTypeFilterExecutor dbTypeFilterExecutor;
 
     /**
      * Optional platform lock manager (the default bean is {@code nopSysDaoResourceLockManager} when
@@ -146,32 +161,34 @@ public class MigrationEngine {
     }
 
     public MigrationEngine() {
-        registerDefaultExecutors();
+        registerDefaultHandlers();
         registerDefaultPreconditionCheckers();
     }
 
-    protected void registerDefaultExecutors() {
-        registerExecutor(CreateTableExecutor.CHANGE_TYPE, new CreateTableExecutor());
-        registerExecutor(DropTableExecutor.CHANGE_TYPE, new DropTableExecutor());
-        registerExecutor(RenameTableExecutor.CHANGE_TYPE, new RenameTableExecutor());
-        registerExecutor(AddColumnExecutor.CHANGE_TYPE, new AddColumnExecutor());
-        registerExecutor(DropColumnExecutor.CHANGE_TYPE, new DropColumnExecutor());
-        registerExecutor(AlterColumnExecutor.CHANGE_TYPE, new AlterColumnExecutor());
-        registerExecutor(CreateIndexExecutor.CHANGE_TYPE, new CreateIndexExecutor());
-        registerExecutor(DropIndexExecutor.CHANGE_TYPE, new DropIndexExecutor());
-        registerExecutor(CreateViewExecutor.CHANGE_TYPE, new CreateViewExecutor());
-        registerExecutor(DropViewExecutor.CHANGE_TYPE, new DropViewExecutor());
-        registerExecutor(SqlExecutor.CHANGE_TYPE, new SqlExecutor());
-        registerExecutor(InsertDataExecutor.CHANGE_TYPE, new InsertDataExecutor());
-        registerExecutor(UpdateDataExecutor.CHANGE_TYPE, new UpdateDataExecutor());
-        registerExecutor(DeleteDataExecutor.CHANGE_TYPE, new DeleteDataExecutor());
-        registerExecutor(CustomChangeExecutor.CHANGE_TYPE, new CustomChangeExecutor());
-
-        dbTypeFilterExecutor = new DbTypeFilterExecutor();
-        for (Map.Entry<String, IChangeExecutor> entry : changeExecutors.entrySet()) {
-            dbTypeFilterExecutor.registerExecutor(entry.getKey(), entry.getValue());
-        }
-        registerExecutor(DbTypeFilterExecutor.CHANGE_TYPE, dbTypeFilterExecutor);
+    /**
+     * Registers the single handler table: all 18 change types as native
+     * handlers (D1/F11). There is no transitional handler in the default
+     * registry; the ratchet test pins the set to empty.
+     */
+    protected void registerDefaultHandlers() {
+        handlerRegistry.register(new CreateTableHandler());
+        handlerRegistry.register(new DropTableHandler());
+        handlerRegistry.register(new RenameTableHandler());
+        handlerRegistry.register(new RenameColumnHandler());
+        handlerRegistry.register(new AddColumnHandler());
+        handlerRegistry.register(new DropColumnHandler());
+        handlerRegistry.register(new AlterColumnHandler());
+        handlerRegistry.register(new CreateIndexHandler());
+        handlerRegistry.register(new DropIndexHandler());
+        handlerRegistry.register(new CreateViewHandler());
+        handlerRegistry.register(new DropViewHandler());
+        handlerRegistry.register(new SqlChangeHandler());
+        handlerRegistry.register(new InsertDataHandler());
+        handlerRegistry.register(new UpdateDataHandler());
+        handlerRegistry.register(new DeleteDataHandler());
+        handlerRegistry.register(new CustomChangeHandler());
+        handlerRegistry.register(new EqlHandler());
+        handlerRegistry.register(new DbTypeFilterHandler());
     }
 
     protected void registerDefaultPreconditionCheckers() {
@@ -187,18 +204,33 @@ public class MigrationEngine {
     }
 
     /**
-     * 2.5-C1-002（plan 2554 裁定 F）：构造后配置期调用契约——本方法仅在引擎构造/初始化阶段
-     * 注册变更执行器，不得与 migrate/rollback 执行期并发调用。注册面本身为 ConcurrentHashMap，
-     * 并发注册不丢失，但执行期变更注册不属于受支持契约。
+     * Registers a handler in the single dispatch table. Registration is a
+     * configuration-time contract (never concurrent with a command); a duplicate
+     * type is a typed failure.
+     */
+    public void registerHandler(IMigrationChangeHandler handler) {
+        handlerRegistry.register(handler);
+    }
+
+    /**
+     * Explicit replacement entry for tests and deliberate reconfiguration.
+     */
+    public void overrideHandler(IMigrationChangeHandler handler) {
+        handlerRegistry.override(handler);
+    }
+
+    /**
+     * Legacy test probe registration: wraps the executor as an execution-only
+     * probe of the single registry (D7). It is not a second dispatch path.
+     *
+     * <p>Configuration-time contract: never concurrent with a command.</p>
      */
     public void registerExecutor(String changeType, IChangeExecutor executor) {
-        changeExecutors.put(changeType, executor);
-        this.executor.registerExecutor(changeType, executor);
-        // dbTypeFilter dispatches nested changes through its own executor table,
-        // so executors registered after construction must be visible there too
-        if (dbTypeFilterExecutor != null) {
-            dbTypeFilterExecutor.registerExecutor(changeType, executor);
-        }
+        handlerRegistry.override(new ProbeHandler(changeType, executor));
+    }
+
+    MigrationHandlerRegistry getHandlerRegistry() {
+        return handlerRegistry;
     }
 
     // ------------------------------------------------------------------
@@ -290,28 +322,93 @@ public class MigrationEngine {
     }
 
     /**
-     * Command envelope (D10): the lock is acquired before any bootstrap/marker gate, scanning,
-     * execution or ledger write and released in {@code finally}; the whole segment runs with
-     * the primary read/write hint.
+     * Command envelope (D10, D9): the lock is acquired before any bootstrap/marker gate,
+     * scanning, execution or ledger write and released after the last unit; the whole segment
+     * runs with the primary read/write hint and under the effective querySpace.
+     *
+     * <p>The lock acquisition and release are each an independent
+     * {@code runWithoutTransaction} scope (D9): the lock SQL never joins the caller's
+     * transaction, while the command body between the scopes decides per unit whether it opens
+     * a {@code REQUIRES_NEW} unit transaction or a suspended scope.</p>
      */
-    protected <T> T withCommandLock(MigrationContext context, Supplier<T> task) {
-        String querySpace = context.getQuerySpace();
-        IMigrationLock lock = newCommandLock(context);
-        LOG.info("nop.db.migration.command-lock: querySpace={}, provider={}, resource={}",
-                querySpace, lock.getProvider().configName(), IMigrationLock.resourceId(querySpace));
-        return ReadWriteHint.runWithPrimary(() -> {
-            return lock.withLock(querySpace, task);
-        });
+    protected <T> T withCommandLock(MigrationContext context,
+                                    Function<MigrationTransactionCoordinator, T> task) {
+        MigrationTransactionCoordinator coordinator = MigrationTransactionCoordinator.create(context);
+        String querySpace = coordinator.getEffectiveQuerySpace();
+        return ReadWriteHint.runWithPrimary(() -> QuerySpaceEnv.runWithQuerySpace(querySpace, () -> {
+            // resolve the dialect inside the effective querySpace and before any lock SQL:
+            // a dialect mismatch must be a typed rejection with zero database effect (M9)
+            coordinator.getDialect();
+            IMigrationLock lock = newCommandLock(context);
+            LOG.info("nop.db.migration.command-lock: querySpace={}, provider={}, resource={}",
+                    querySpace, lock.getProvider().configName(), IMigrationLock.resourceId(querySpace));
+            return withCommandLockScopes(coordinator, lock, querySpace, () -> task.apply(coordinator));
+        }));
+    }
+
+    /**
+     * Acquire in its own suspended scope, run the command, release in its own suspended scope
+     * (D9). The lease renewer runs between the scopes; it never participates in a transaction.
+     */
+    private <T> T withCommandLockScopes(MigrationTransactionCoordinator coordinator, IMigrationLock lock,
+                                        String querySpace, Supplier<T> task) {
+        IMigrationLockHandle handle = coordinator.runSuspended(() -> lock.acquire(querySpace));
+        MigrationLeaseRegistry registry = lock.getLeaseRegistry();
+        MigrationLeaseRenewer renewer = new MigrationLeaseRenewer(registry,
+                lock.getRenewalPeriodMillis(), lock.getRenewalJoinTimeoutMillis());
+        MigrationLockSession session = MigrationLockSession.open(handle, registry, renewer);
+        boolean renewerStopped = false;
+        try {
+            renewer.start();
+            T result = task.get();
+            // last boundary: a lease lost during the command must not be reported as success
+            renewer.checkHeld();
+            renewerStopped = renewer.stop();
+            // the release scope runs under the effective querySpace even when a rogue
+            // executor remapped it: the lock must always be given back
+            QuerySpaceEnv.runWithQuerySpace(querySpace, () -> coordinator.runSuspended(() -> {
+                handle.release();
+                return null;
+            }));
+            return result;
+        } catch (RuntimeException | Error e) {
+            if (!renewerStopped) {
+                renewer.stop();
+            }
+            try {
+                QuerySpaceEnv.runWithQuerySpace(querySpace, () -> coordinator.runSuspended(() -> {
+                    handle.release();
+                    return null;
+                }));
+            } catch (RuntimeException | Error releaseError) {
+                e.addSuppressed(releaseError);
+            }
+            MigrationLeaseRenewer.LostLease lost = renewer.getLost();
+            if (lost != null && !MigrationLockSession.isLockLost(e)) {
+                e.addSuppressed(lost.toError());
+            }
+            throw e;
+        } finally {
+            MigrationLockSession.close(session);
+        }
     }
 
     public MigrationResult migrate(MigrationContext context) {
-        return withCommandLock(context, () -> doMigrate(context));
+        return withCommandLock(context, coordinator -> {
+            IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
+            return doMigrate(context, coordinator, renderer);
+        });
     }
 
-    private MigrationResult doMigrate(MigrationContext context) {
+    private MigrationResult doMigrate(MigrationContext context, MigrationTransactionCoordinator coordinator,
+                                      IMigrationRenderer renderer) {
         MigrationHistoryManager historyManager = newHistoryManager(context);
 
-        historyManager.ensureHistoryTableExists(context.getDialect());
+        // bootstrap is a database effect outside every unit: its own suspended scope (D9)
+        coordinator.runSuspended(() -> {
+            historyManager.ensureHistoryTableExists(coordinator.getDialect());
+            return null;
+        });
 
         List<DbMigrationModel> migrations;
         if (context.getMigrations() != null && !context.getMigrations().isEmpty()) {
@@ -341,27 +438,78 @@ public class MigrationEngine {
             if (!matchesLabels(context, migration)) {
                 continue;
             }
-            migrateOne(migration, context, historyManager, result);
+            migrateOne(migration, context, coordinator, historyManager, result, renderer);
         }
 
         return result;
     }
 
     /**
-     * State-machine driven migrate of one migration (D10).
+     * State-machine driven migrate of one migration (D10, D4).
      *
      * <p>The first attempt of a version is created with insert-if-absent; a lost
      * race exits typed without executing anything. The attempt number is
      * allocated by a single conditional update, so exactly one caller can turn
      * PENDING (or a repeatable SUCCEEDED) into RUNNING.</p>
+     *
+     * <p>The ledger read/validation/plan and the seed row run in their own
+     * suspended scope; the unit (from {@code beginApply} to the terminal
+     * {@code finishApply}) runs separately (D4/D9).</p>
      */
     private void migrateOne(DbMigrationModel migration, MigrationContext context,
-                            MigrationHistoryManager historyManager, MigrationResult result) {
+                            MigrationTransactionCoordinator coordinator,
+                            MigrationHistoryManager historyManager, MigrationResult result,
+                            IMigrationRenderer renderer) {
         // D6: change boundary - a lost command lease aborts before any ledger write
         MigrationLockSession.checkBoundary();
-        String version = migration.getVersion();
-        boolean repeatable = MigrationVersionComparator.isRepeatable(version);
         MigrationLedgerStore store = historyManager.getLedgerStore();
+        boolean repeatable = MigrationVersionComparator.isRepeatable(migration.getVersion());
+
+        UnitPreparation preparation = coordinator.runSuspended(
+                () -> prepareUnit(migration, context, store, repeatable));
+        if (preparation == null) {
+            // applied version under runOn=ALWAYS still returns early: the runtime
+            // re-execution semantics belong to the recovery work item (F5)
+            return;
+        }
+
+        if (migration.getRunOn() == RunOnChange.ALWAYS) {
+            requireReplayableForAlways(migration, preparation, coordinator);
+        }
+
+        if (coordinator.isDdlTransactionSupported()) {
+            runTransactionalUnit(migration, context, coordinator, store, result, preparation, renderer);
+        } else {
+            runNonTransactionalUnit(migration, context, coordinator, store, result, preparation, renderer);
+        }
+    }
+
+    /**
+     * Plan-time {@code runOn=ALWAYS} gate (D6/R4): a non-replayable change is
+     * rejected before any attempt is allocated and before any change row is
+     * written. It runs after the applied early-return, so an already applied
+     * version keeps its current (pinned) behavior.
+     */
+    private void requireReplayableForAlways(DbMigrationModel migration, UnitPreparation preparation,
+                                            MigrationTransactionCoordinator coordinator) {
+        boolean ddlTransactionSupported = coordinator.isDdlTransactionSupported();
+        for (int i = 0; i < preparation.prepared.size(); i++) {
+            PreparedChange pc = preparation.prepared.get(i);
+            IMigrationChangeHandler handler = handlerRegistry.require(pc.getChange().getType(),
+                    migration.getVersion(), i, pc.getChangeId());
+            MigrationReplayPlanner.requireReplayable(migration.getVersion(), pc.getChange(), handler,
+                    ddlTransactionSupported);
+        }
+    }
+
+    /**
+     * Pre-unit work (D4): ledger read, seed row, checksum/state validation and the plan of the
+     * migration. Returns {@code null} when there is nothing to execute; a blocking state is a
+     * typed error. It never allocates an attempt.
+     */
+    private UnitPreparation prepareUnit(DbMigrationModel migration, MigrationContext context,
+                                        MigrationLedgerStore store, boolean repeatable) {
+        String version = migration.getVersion();
 
         NopDbMigrationHistory row = store.loadHistory(version);
         if (row == null) {
@@ -383,7 +531,7 @@ public class MigrationEngine {
                 // serialization and can not be reproduced. Warn and continue
                 // without comparing; never fall back to another algorithm.
                 warnLegacyChecksum(version, row.getChecksumVersion());
-                return;
+                return null;
             }
             // recompute with the STORED version, not with the latest
             // algorithm; an unregistered version fails typed here even
@@ -398,23 +546,27 @@ public class MigrationEngine {
                                 .param(ARG_EXPECTED_CHECKSUM, row.getChecksum())
                                 .param(ARG_CHECKSUM, newChecksum);
                     }
-                    return;
+                    return null;
                 }
                 // repeatable migrations re-run when their content changed
                 // (Flyway semantics): SUCCEEDED -> RUNNING with a new attempt
-                runApply(migration, context, store, result, row, true);
+                return newUnitPreparation(migration, context, row, true);
             }
-            return;
+            return null;
         }
 
         if (LedgerStates.ROLLED_BACK.equals(state)) {
             store.resetToPending(version, requireAttempt(row));
             row = store.loadHistory(version);
+            if (row == null) {
+                throw new NopException(ERR_DB_MIGRATION_HISTORY_QUERY_FAILED)
+                        .param(ARG_TABLE_NAME, MigrationLedgerModel.HISTORY_TABLE_NAME)
+                        .param(ARG_QUERY_SPACE, context.getQuerySpace());
+            }
         }
 
         if (LedgerStates.PENDING.equals(row.getState())) {
-            runApply(migration, context, store, result, row, repeatable);
-            return;
+            return newUnitPreparation(migration, context, row, repeatable);
         }
 
         if (LedgerStates.RUNNING.equals(row.getState())) {
@@ -425,9 +577,10 @@ public class MigrationEngine {
         }
 
         // FAILED / DIRTY / ROLLING_BACK: the state machine classifies the edge.
-        // FAILED/DIRTY repair edges are UNSUPPORTED in WI2 (typed error), never
-        // a silent skip.
+        // FAILED/DIRTY repair edges are UNSUPPORTED (typed error), never a silent skip.
         LedgerStateMachine.requireHistoryTransition(version, row.getState(), LedgerStates.RUNNING, repeatable);
+        throw concurrentModification(version, LedgerStates.PENDING, requireAttempt(row),
+                row.getState(), row.getAttempt());
     }
 
     /**
@@ -442,14 +595,12 @@ public class MigrationEngine {
     }
 
     /**
-     * Allocates a new APPLY attempt and executes the migration inside it. The
-     * change ledger is written change-by-change (intent first, result second);
-     * the history state is written last and is the commit point.
+     * Fixes the unit plan before any attempt is allocated: a model-level error (duplicate
+     * change id, unregistered checksum version) can not leave a half-started attempt behind.
      */
-    private void runApply(DbMigrationModel migration, MigrationContext context, MigrationLedgerStore store,
-                          MigrationResult result, NopDbMigrationHistory row, boolean repeatable) {
+    private UnitPreparation newUnitPreparation(DbMigrationModel migration, MigrationContext context,
+                                               NopDbMigrationHistory row, boolean repeatable) {
         String version = migration.getVersion();
-        int expectedAttempt = requireAttempt(row);
         List<PreparedChange> prepared = prepareChanges(version, migration.getChangeset());
 
         Map<String, Object> metadata = new LinkedHashMap<>();
@@ -464,13 +615,274 @@ public class MigrationEngine {
         metadata.put("errorCode", null);
         metadata.put("errorMessage", null);
 
-        MigrationLockSession.checkBoundary();
-        int attempt = store.beginApply(version, row.getState(), expectedAttempt, repeatable, metadata);
-        executeApply(migration, context, store, result, attempt, prepared);
+        return new UnitPreparation(row, requireAttempt(row), repeatable, prepared, metadata);
     }
 
-    private void executeApply(DbMigrationModel migration, MigrationContext context, MigrationLedgerStore store,
-                              MigrationResult result, int attempt, List<PreparedChange> prepared) {
+    /**
+     * Non-transactional unit (design 04 §4.2): one suspended scope, no unit transaction. The
+     * checkpoint write order and the failure summary inside the scope are the downgrade
+     * protocol owned by a later phase.
+     */
+    private void runNonTransactionalUnit(DbMigrationModel migration, MigrationContext context,
+                                         MigrationTransactionCoordinator coordinator,
+                                         MigrationLedgerStore store, MigrationResult result,
+                                         UnitPreparation preparation, IMigrationRenderer renderer) {
+        String version = migration.getVersion();
+        coordinator.runSuspended(() -> {
+            MigrationLockSession.checkBoundary();
+            int attempt = store.beginApply(version, preparation.row.getState(),
+                    preparation.expectedAttempt, preparation.repeatable, preparation.metadata);
+            executeApply(migration, context, coordinator, store, result, attempt, preparation.prepared,
+                    renderer);
+            return null;
+        });
+    }
+
+    /**
+     * Transactional unit (D4/D6): one {@code REQUIRES_NEW} transaction from {@code beginApply}
+     * to the terminal {@code finishApply}. Any failure is thrown out of the unit (M1) after the
+     * coordinator forced a rollback; the ledger is then reconciled outside the unit (D7/D8).
+     */
+    private void runTransactionalUnit(DbMigrationModel migration, MigrationContext context,
+                                      MigrationTransactionCoordinator coordinator,
+                                      MigrationLedgerStore store, MigrationResult result,
+                                      UnitPreparation preparation, IMigrationRenderer renderer) {
+        String version = migration.getVersion();
+        boolean[] began = {false};
+        boolean[] completed = {false};
+        int[] attempt = {0};
+        long start = CoreMetrics.currentTimeMillis();
+        try {
+            long executionTime = coordinator.runUnit(version, () -> {
+                MigrationLockSession.checkBoundary();
+                attempt[0] = store.beginApply(version, preparation.row.getState(),
+                        preparation.expectedAttempt, preparation.repeatable, preparation.metadata);
+                began[0] = true;
+                long unitStart = CoreMetrics.currentTimeMillis();
+                applyChangesInUnit(migration, context, coordinator, store, version, attempt[0],
+                        preparation.prepared, renderer);
+                MigrationLockSession.checkBoundary();
+                long unitExecutionTime = CoreMetrics.currentTimeMillis() - unitStart;
+                store.finishApply(version, attempt[0], LedgerStates.SUCCEEDED, unitExecutionTime, null, null);
+                completed[0] = true;
+                return unitExecutionTime;
+            });
+            result.addRecord(newRecord(migration, attempt[0], LedgerStates.SUCCEEDED, executionTime, null));
+        } catch (RuntimeException | Error failure) {
+            if (MigrationLockSession.isLockLost(failure)) {
+                throw NopException.adapt(failure);
+            }
+            long executionTime = CoreMetrics.currentTimeMillis() - start;
+            if (completed[0]) {
+                handleCommitOutcomeUnknown(migration, context, coordinator, store, result,
+                        preparation, executionTime, failure);
+            } else {
+                handleUnitFailure(migration, context, coordinator, store, result,
+                        preparation, began[0], executionTime, failure);
+            }
+        }
+    }
+
+    /**
+     * The changes of one unit. There is no catch: a failure must leave the unit so the
+     * transaction rolls back (M1). Whether to continue with the next migration is decided
+     * outside the unit only.
+     */
+    private void applyChangesInUnit(DbMigrationModel migration, MigrationContext context,
+                                    MigrationTransactionCoordinator coordinator,
+                                    MigrationLedgerStore store, String version, int attempt,
+                                    List<PreparedChange> prepared, IMigrationRenderer renderer) {
+        checkPreconditions(migration, context);
+        for (int i = 0; i < prepared.size(); i++) {
+            // D6: boundary before the change's intent row and its DDL
+            MigrationLockSession.checkBoundary();
+            PreparedChange pc = prepared.get(i);
+            NopDbMigrationChange changeRow = newChangeRow(store, version, attempt, attempt,
+                    LedgerRunKind.APPLY, i, pc, LedgerStates.RUNNING);
+            store.insertChange(changeRow);
+            long changeStart = CoreMetrics.currentTimeMillis();
+            GuardOutcome guard = evaluateGuard(pc.getChange(), context, version, i);
+            if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
+                // the effect already exists: record it and execute no business statement
+                coordinator.assertQuerySpaceIdentity();
+                MigrationLockSession.checkBoundary();
+                store.finishChange(changeRow, LedgerStates.ALREADY_SATISFIED,
+                        CoreMetrics.currentTimeMillis() - changeStart, null, null);
+                continue;
+            }
+            executeChange(pc.getChange(), context, renderer, version, i);
+            // D5/M4: a change must not remap the dynamic querySpace: the result row would
+            // otherwise be written to another database
+            coordinator.assertQuerySpaceIdentity();
+            // D6: a lease lost during the change is detected before its result is recorded
+            MigrationLockSession.checkBoundary();
+            store.finishChange(changeRow, LedgerStates.SUCCEEDED,
+                    CoreMetrics.currentTimeMillis() - changeStart, null, null);
+        }
+    }
+
+    /**
+     * Reconciles a rolled-back unit (D7/M2): the history row is re-read on a fresh connection.
+     * A still {@code RUNNING} row is never forced to a terminal state here (recovery owns it);
+     * a repeatable migration that was applied before keeps its success; a clean {@code PENDING}
+     * row gets its failure recorded in a new unit.
+     */
+    private void handleUnitFailure(DbMigrationModel migration, MigrationContext context,
+                                   MigrationTransactionCoordinator coordinator, MigrationLedgerStore store,
+                                   MigrationResult result, UnitPreparation preparation,
+                                   boolean attemptAllocated, long executionTime, Throwable failure) {
+        String version = migration.getVersion();
+        NopDbMigrationHistory after = coordinator.runSuspended(() -> store.loadHistory(version));
+        String state = after == null ? null : after.getState();
+
+        if (LedgerStates.RUNNING.equals(state)) {
+            throw txnOutcomeUnknown(version, state, failure, "the RUNNING row is left for recovery");
+        }
+        if (LedgerStates.isApplied(preparation.row.getState())) {
+            // the unit was rolled back: a prior success must never be rewritten to FAILED
+            throw NopException.adapt(failure);
+        }
+        if (!attemptAllocated || !LedgerStates.PENDING.equals(state)) {
+            // a failure before beginApply keeps PENDING; any other state is not ours to rewrite
+            throw NopException.adapt(failure);
+        }
+
+        FailedChange failedChange = failedGuardChange(failure, preparation);
+        recordFailedUnit(migration, context, coordinator, store, result, preparation,
+                executionTime, failure, failedChange);
+
+        if (context.isFailFast() && migration.isFailOnError()) {
+            throw NopException.adapt(failure);
+        }
+    }
+
+    /**
+     * Records {@code RUNNING -> FAILED} with the error summary in a new unit (D7): the failed
+     * unit itself was rolled back, so its rows are gone and the record needs its own
+     * transaction. A failure of this record unit is attached to the original failure and never
+     * masks it.
+     */
+    private void recordFailedUnit(DbMigrationModel migration, MigrationContext context,
+                                  MigrationTransactionCoordinator coordinator, MigrationLedgerStore store,
+                                  MigrationResult result, UnitPreparation preparation,
+                                  long executionTime, Throwable failure) {
+        recordFailedUnit(migration, context, coordinator, store, result, preparation,
+                executionTime, failure, null);
+    }
+
+    /**
+     * Records {@code RUNNING -> FAILED} with the error summary in a new unit (D7). When the
+     * failure was a guard CONFLICT the rolled-back unit also took its change intent row with
+     * it, so this new unit writes the change row as {@code FAILED} too (D8/F3): the failure
+     * stays auditable instead of vanishing with the rollback.
+     */
+    private void recordFailedUnit(DbMigrationModel migration, MigrationContext context,
+                                  MigrationTransactionCoordinator coordinator, MigrationLedgerStore store,
+                                  MigrationResult result, UnitPreparation preparation,
+                                  long executionTime, Throwable failure, FailedChange failedChange) {
+        String version = migration.getVersion();
+        Map<String, Object> metadata = new LinkedHashMap<>(preparation.metadata);
+        metadata.put("errorCode", errorCode(failure));
+        metadata.put("errorMessage", errorMessage(failure));
+        metadata.put("installedOn", now());
+        int[] failedAttempt = {0};
+        try {
+            coordinator.runUnit(version, () -> {
+                int attempt = store.beginApply(version, LedgerStates.PENDING,
+                        preparation.expectedAttempt, preparation.repeatable, metadata);
+                failedAttempt[0] = attempt;
+                if (failedChange != null) {
+                    recordFailedChange(store, version, attempt, failedChange, failure);
+                }
+                store.finishApply(version, attempt, LedgerStates.FAILED, executionTime,
+                        errorCode(failure), errorMessage(failure));
+                return null;
+            });
+        } catch (RuntimeException | Error recordFailure) {
+            failure.addSuppressed(recordFailure);
+            throw NopException.adapt(failure);
+        }
+        result.addRecord(newRecord(migration, failedAttempt[0], LedgerStates.FAILED, executionTime, failure));
+    }
+
+    private void recordFailedChange(MigrationLedgerStore store, String version, int attempt,
+                                    FailedChange failedChange, Throwable failure) {
+        NopDbMigrationChange row = newChangeRow(store, version, attempt, attempt, LedgerRunKind.APPLY,
+                failedChange.changeOrder, failedChange.preparedChange, LedgerStates.RUNNING);
+        store.insertChange(row);
+        store.finishChange(row, LedgerStates.FAILED, 0L, errorCode(failure), errorMessage(failure));
+    }
+
+    /**
+     * The change whose guard reported CONFLICT, or {@code null} for any other failure. Only
+     * the conflict needs the extra change row: an ordinary unit failure is recorded at the
+     * history level, exactly as before.
+     */
+    private static FailedChange failedGuardChange(Throwable failure, UnitPreparation preparation) {
+        if (!(failure instanceof NopException)
+                || !ERR_DB_MIGRATION_GUARD_CONFLICT.getErrorCode()
+                        .equals(((NopException) failure).getErrorCode())) {
+            return null;
+        }
+        String changeId = (String) ((NopException) failure).getParam(ARG_CHANGE_ID);
+        for (int i = 0; i < preparation.prepared.size(); i++) {
+            PreparedChange preparedChange = preparation.prepared.get(i);
+            if (preparedChange.getChangeId().equals(changeId)) {
+                return new FailedChange(preparedChange, i);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Commit outcome unknown (D8/M7): the commit reported a failure, so the ledger row is
+     * re-read and classified instead of guessed. {@code SUCCEEDED} is reported as committed
+     * (never rewritten, never reported as "not committed"), {@code RUNNING} is left for
+     * recovery, {@code PENDING} is a clean failure recorded by {@link #recordFailedUnit}.
+     */
+    private void handleCommitOutcomeUnknown(DbMigrationModel migration, MigrationContext context,
+                                            MigrationTransactionCoordinator coordinator,
+                                            MigrationLedgerStore store, MigrationResult result,
+                                            UnitPreparation preparation, long executionTime,
+                                            Throwable failure) {
+        String version = migration.getVersion();
+        NopDbMigrationHistory after = coordinator.runSuspended(() -> store.loadHistory(version));
+        String state = after == null ? null : after.getState();
+        int afterAttempt = after == null || after.getAttempt() == null ? -1 : after.getAttempt();
+
+        if (LedgerStates.SUCCEEDED.equals(state) && afterAttempt > preparation.expectedAttempt) {
+            throw txnOutcomeUnknown(version, state, failure, "the unit is committed");
+        }
+        if (LedgerStates.RUNNING.equals(state)) {
+            throw txnOutcomeUnknown(version, state, failure, "the RUNNING row is left for recovery");
+        }
+        if (LedgerStates.PENDING.equals(state)) {
+            recordFailedUnit(migration, context, coordinator, store, result, preparation,
+                    executionTime, failure);
+            if (context.isFailFast() && migration.isFailOnError()) {
+                throw NopException.adapt(failure);
+            }
+            return;
+        }
+        if (LedgerStates.SUCCEEDED.equals(state)) {
+            // a repeatable migration whose prior success was restored by the rollback
+            throw NopException.adapt(failure);
+        }
+        throw txnOutcomeUnknown(version, state, failure, "the ledger state could not be classified");
+    }
+
+    private static NopException txnOutcomeUnknown(String version, String state, Throwable failure,
+                                                  String detail) {
+        return new NopException(ERR_DB_MIGRATION_TXN_OUTCOME_UNKNOWN, failure)
+                .param(ARG_VERSION, version)
+                .param(ARG_STATE, state)
+                .param(ARG_DETAIL, detail);
+    }
+
+    private void executeApply(DbMigrationModel migration, MigrationContext context,
+                              MigrationTransactionCoordinator coordinator, MigrationLedgerStore store,
+                              MigrationResult result, int attempt, List<PreparedChange> prepared,
+                              IMigrationRenderer renderer) {
         String version = migration.getVersion();
         long start = CoreMetrics.currentTimeMillis();
         int succeeded = 0;
@@ -493,7 +905,18 @@ public class MigrationEngine {
                 store.insertChange(changeRow);
                 long changeStart = CoreMetrics.currentTimeMillis();
                 try {
-                    executeChange(pc.getChange(), context);
+                    GuardOutcome guard = evaluateGuard(pc.getChange(), context, version, i);
+                    if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
+                        // the effect already exists: record it and execute no business statement
+                        coordinator.assertQuerySpaceIdentity();
+                        MigrationLockSession.checkBoundary();
+                        store.finishChange(changeRow, LedgerStates.ALREADY_SATISFIED,
+                                CoreMetrics.currentTimeMillis() - changeStart, null, null);
+                        // a completed change is a successful prefix for the DIRTY decision
+                        succeeded++;
+                        continue;
+                    }
+                    executeChange(pc.getChange(), context, renderer, version, i);
                 } catch (Exception e) {
                     if (MigrationLockSession.isLockLost(e)) {
                         // blocking: no result row, no skip marking, no failFast/failOnError skip
@@ -505,6 +928,8 @@ public class MigrationEngine {
                     failure = e;
                     break;
                 }
+                // D5/M4: a change must not remap the dynamic querySpace
+                coordinator.assertQuerySpaceIdentity();
                 // D6: a lease lost during the change is detected before its result is recorded
                 MigrationLockSession.checkBoundary();
                 store.finishChange(changeRow, LedgerStates.SUCCEEDED,
@@ -526,6 +951,13 @@ public class MigrationEngine {
                     errorCode(failure), errorMessage(failure));
             result.addRecord(newRecord(migration, attempt, terminalState, executionTime, failure));
 
+            // M8: DIRTY always stops the command. failOnError only decides whether a
+            // migration recorded as FAILED may be followed by the next migration; a
+            // partially applied migration is never crossed, not even with
+            // failOnError=false or failFast=false.
+            if (LedgerStates.DIRTY.equals(terminalState)) {
+                throw NopException.adapt(failure);
+            }
             if (context.isFailFast() && migration.isFailOnError()) {
                 throw NopException.adapt(failure);
             }
@@ -627,20 +1059,82 @@ public class MigrationEngine {
         }
     }
 
-    protected void executeChange(DbChangeModel change, MigrationContext context) {
-        String changeType = change.getType();
-        if (changeType == null || changeType.isEmpty()) {
+    /**
+     * Renders one change exactly once through the command renderer and executes
+     * the resulting statements. Execution-only probes (the legacy test seam) run
+     * directly and produce no statements; every other change goes through the
+     * statement IR, so the execution seam never sees the renderer.
+     */
+    protected void executeChange(DbChangeModel change, MigrationContext context,
+                                 IMigrationRenderer renderer, String version, int changeOrder) {
+        IMigrationChangeHandler handler = handlerRegistry.require(change.getType(), version,
+                changeOrder, change.getId());
+        if (handler instanceof IExecutionOnlyProbe && ((IExecutionOnlyProbe) handler).isExecutionOnlyProbe()) {
+            ((IExecutionOnlyProbe) handler).executeProbe(change, context);
             return;
         }
+        List<MigrationStatement> statements = renderer.render(change, version, changeOrder);
+        statementExecutor.executeAll(statements, context);
+    }
 
-        IChangeExecutor executor = changeExecutors.get(changeType);
-        if (executor == null) {
-            throw new NopException(ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE)
-                .param(ARG_CHANGE_TYPE, changeType);
+    /**
+     * Evaluates the effect guard of one change between its intent row and its statements
+     * (D8). The three error kinds are fixed (F7): an unsupported platform interface is
+     * {@code UNKNOWN}, insufficient metadata without an exception is {@code CONFLICT}, and
+     * database/permission/IO errors propagate unchanged (they are never translated into a
+     * guard result).
+     *
+     * @return {@code null} when the handler declares no guard ({@code guardKind=NONE}) or
+     * the guard is {@code UNSATISFIED} (the statements execute normally); a
+     * {@code CONFLICT} throws the typed error, an {@code UNKNOWN} is logged and the forward
+     * execution continues
+     */
+    private GuardOutcome evaluateGuard(DbChangeModel change, MigrationContext context,
+                                       String version, int changeOrder) {
+        IMigrationChangeHandler handler = handlerRegistry.require(change.getType(), version,
+                changeOrder, change.getId());
+        GuardEvaluationContext guardContext = new GuardEvaluationContext(context.getJdbcTemplate(),
+                context.getQuerySpace(), version, change.getId(), change.getType());
+        GuardOutcome outcome = MigrationGuardEvaluator.evaluate(handler, change, guardContext);
+        if (outcome == null) {
+            return null;
         }
+        switch (outcome.getResult()) {
+            case SATISFIED:
+                LOG.info("nop.db-migration.guard-result: version={}, changeId={}, changeType={}, "
+                                + "guardResult={}, replayClass={}, evidence={}",
+                        version, change.getId(), change.getType(), outcome.getResult(),
+                        handler.getDeclarations().getReplayClass(), outcome.getActual());
+                return outcome;
+            case CONFLICT:
+                throw new NopException(ERR_DB_MIGRATION_GUARD_CONFLICT)
+                        .param(ARG_CHANGE_ID, change.getId())
+                        .param(ARG_CHANGE_TYPE, change.getType())
+                        .param(ARG_VERSION, version)
+                        .param(ARG_EXPECTED, outcome.getExpected())
+                        .param(ARG_ACTUAL, outcome.getActual());
+            case UNKNOWN:
+                // Forward first execution continues. This result is never replayable
+                // evidence: the recovery/resume decision table (WI7) must not treat it
+                // as "safe to continue".
+                LOG.warn("nop.db-migration.guard-result: version={}, changeId={}, changeType={}, "
+                                + "guardResult={}, replayClass={}, reason={}; continuing the forward "
+                                + "execution (not replayable evidence)",
+                        version, change.getId(), change.getType(), outcome.getResult(),
+                        handler.getDeclarations().getReplayClass(), outcome.getActual());
+                return outcome;
+            case UNSATISFIED:
+            default:
+                return outcome;
+        }
+    }
 
-        IDialect dialect = context.getDialect();
-        executor.execute(change, context, dialect);
+    /**
+     * Renderer factory: one instance per command, bound to the command dialect.
+     * Tests override it to observe render calls.
+     */
+    protected IMigrationRenderer newRenderer(MigrationContext context, IDialect dialect) {
+        return new MigrationRenderer(handlerRegistry, context, dialect);
     }
 
     protected String calculateChecksum(DbMigrationModel migration) {
@@ -672,10 +1166,14 @@ public class MigrationEngine {
      * attempt, ordered by changeset position). Skips never re-pair the list.</p>
      */
     public MigrationResult rollback(DbMigrationModel migration, MigrationContext context) {
-        return withCommandLock(context, () -> doRollback(migration, context));
+        return withCommandLock(context, coordinator -> coordinator.runSuspended(() -> {
+            IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
+            return doRollback(migration, context, renderer);
+        }));
     }
 
-    private MigrationResult doRollback(DbMigrationModel migration, MigrationContext context) {
+    private MigrationResult doRollback(DbMigrationModel migration, MigrationContext context,
+                                       IMigrationRenderer renderer) {
         long startTime = CoreMetrics.currentTimeMillis();
 
         MigrationHistoryManager historyManager = newHistoryManager(context);
@@ -777,7 +1275,7 @@ public class MigrationEngine {
             store.insertChange(changeRow);
             long changeStart = CoreMetrics.currentTimeMillis();
             try {
-                executeChange(pc.getChange(), context);
+                executeChange(pc.getChange(), context, renderer, version, k);
             } catch (Exception e) {
                 if (MigrationLockSession.isLockLost(e)) {
                     // blocking: no result row, no compensation marking, no failFast skip
@@ -917,7 +1415,7 @@ public class MigrationEngine {
     }
 
     private MigrationRecord newRecord(DbMigrationModel migration, int attempt, String state,
-                                      long executionTime, Exception failure) {
+                                      long executionTime, Throwable failure) {
         MigrationRecord record = new MigrationRecord();
         record.setVersion(migration.getVersion());
         record.setDescription(migration.getDescription());
@@ -951,6 +1449,27 @@ public class MigrationEngine {
 
     private static LocalDateTime now() {
         return CoreMetrics.currentDateTime();
+    }
+
+    /**
+     * One migration unit prepared before any attempt is allocated (D4): the pre-unit history
+     * row and attempt, the planned changes and the ledger metadata of {@code beginApply}.
+     */
+    private static final class UnitPreparation {
+        private final NopDbMigrationHistory row;
+        private final int expectedAttempt;
+        private final boolean repeatable;
+        private final List<PreparedChange> prepared;
+        private final Map<String, Object> metadata;
+
+        UnitPreparation(NopDbMigrationHistory row, int expectedAttempt, boolean repeatable,
+                         List<PreparedChange> prepared, Map<String, Object> metadata) {
+            this.row = row;
+            this.expectedAttempt = expectedAttempt;
+            this.repeatable = repeatable;
+            this.prepared = prepared;
+            this.metadata = metadata;
+        }
     }
 
     /**
@@ -988,15 +1507,29 @@ public class MigrationEngine {
     }
 
     /**
+     * The change that failed with a guard CONFLICT, with its changeset position: the new
+     * unit that records the failure needs both to rebuild its ledger row.
+     */
+    private static final class FailedChange {
+        private final PreparedChange preparedChange;
+        private final int changeOrder;
+
+        FailedChange(PreparedChange preparedChange, int changeOrder) {
+            this.preparedChange = preparedChange;
+            this.changeOrder = changeOrder;
+        }
+    }
+
+    /**
      * Some exceptions (e.g. NPE) carry a null message. The history record uses
      * a non-null error message to distinguish failed records from successful
      * ones, so fall back to the exception's toString() form.
      */
-    static String errorMessage(Exception e) {
+    static String errorMessage(Throwable e) {
         return StringHelper.isEmpty(e.getMessage()) ? e.toString() : e.getMessage();
     }
 
-    static String errorCode(Exception e) {
+    static String errorCode(Throwable e) {
         if (e instanceof NopException) {
             return ((NopException) e).getErrorCode();
         }

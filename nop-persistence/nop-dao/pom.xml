@@ -118,11 +118,21 @@
             <artifactId>nop-observability</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!-- precompile/gen-dao-xdsl.xgen runs the xdsl template through CodeGenTask
+             (nop-ib codegen task in nop-ib.tasks.json), so the code generator and its
+             templates must be on the test-scope classpath of the codegen task. -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-codegen</artifactId>
+            <scope>test</scope>
+        </dependency>
 </dependencies>
 
     <build>
         <plugins>
-            <!-- No exec plugin - let's skip precompile -->
+            <!-- No exec plugin: precompile codegen is driven by the module-level
+                 nop-ib codegen task declaration in nop-ib.tasks.json (CodeGenTask). -->
         </plugins>
     </build>
 </project>

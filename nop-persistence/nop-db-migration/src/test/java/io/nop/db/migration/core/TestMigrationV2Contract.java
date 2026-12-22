@@ -20,7 +20,7 @@ import io.nop.db.migration.model.EqlChange;
 import io.nop.db.migration.model.SqlChange;
 import io.nop.db.migration.AbstractMigrationTestCase;
 import io.nop.db.migration.executor.CreateViewExecutor;
-import io.nop.db.migration.executor.DbTypeFilterExecutor;
+import io.nop.db.migration.render.MigrationRenderer;
 import io.nop.db.migration.model.DbTypeFilterChange;
 import org.junit.jupiter.api.Test;
 
@@ -269,6 +269,8 @@ class TestMigrationV2Contract extends AbstractMigrationTestCase {
         context.setMigrationPaths(Collections.singletonList(CONTEXT_CHAIN));
         context.setContext("prod");
         context.setFailFast(true);
+        // the fixture deliberately uses the <sql> escape hatch
+        context.setSqlEscapeHatchPolicy(io.nop.db.migration.SqlEscapeHatchPolicy.ALLOW);
 
         engine.migrate(context);
 
@@ -316,30 +318,33 @@ class TestMigrationV2Contract extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testEqlChangeFailsLoudlyWithoutExecutor() {
+    void testEqlChangeFailsLoudlyWithEqlSpecificError() {
         MigrationEngine engine = new MigrationEngine();
         MigrationContext context = newContext("/nop/db-migration/eql-unregistered");
 
         NopException e = assertThrows(NopException.class, () -> engine.migrate(context));
-        assertEquals(ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE.getErrorCode(), e.getErrorCode(),
-            "eql must fail as an unregistered change type, not be skipped silently");
+        assertEquals(ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE.getErrorCode(), e.getErrorCode(),
+            "eql must be a known-but-unavailable change type, not an unknown one and not a silent skip");
     }
 
     @Test
     void testDbTypeFilterFailsLoudlyOnUnregisteredNestedChange() {
-        DbTypeFilterExecutor executor = new DbTypeFilterExecutor(Collections.emptyMap());
         DbTypeFilterChange filter = new DbTypeFilterChange();
         filter.setId("f1");
+        filter.setType("dbTypeFilter");
         filter.setDbTypes(Set.of("h2"));
-        EqlChange nested = new EqlChange();
+        CreateTableChange nested = new CreateTableChange();
         nested.setId("n1");
-        nested.setType(EqlChange.CHANGE_TYPE);
+        nested.setType("notARegisteredChange");
         filter.setChanges(List.of(nested));
 
         MigrationContext context = new MigrationContext();
         context.setDialect(dialect);
-        NopException e = assertThrows(NopException.class, () -> executor.execute(filter, context, dialect));
-        assertEquals(ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE.getErrorCode(), e.getErrorCode());
+        MigrationEngine engine = new MigrationEngine();
+        MigrationRenderer renderer = new MigrationRenderer(engine.getHandlerRegistry(), context, dialect);
+
+        NopException e = assertThrows(NopException.class, () -> renderer.render(filter, "1.0.0", 0));
+        assertEquals(ERR_DB_MIGRATION_DB_TYPE_FILTER_NESTED_CHANGE.getErrorCode(), e.getErrorCode());
     }
 
     @Test
@@ -376,6 +381,8 @@ class TestMigrationV2Contract extends AbstractMigrationTestCase {
         context.setDialect(dialect);
         context.setMigrationPaths(Collections.singletonList(path));
         context.setFailFast(true);
+        // fixture migrations deliberately use the <sql> escape hatch
+        context.setSqlEscapeHatchPolicy(io.nop.db.migration.SqlEscapeHatchPolicy.ALLOW);
         return context;
     }
 

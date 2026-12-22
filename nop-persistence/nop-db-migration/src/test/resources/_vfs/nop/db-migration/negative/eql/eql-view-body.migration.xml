@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="4.1.2"
+  description="EQL negative: a view EQL body is not executable before WI18"
+  author="wi6">
+
+  <changeset>
+    <createView id="neg-eql-view-body" name="neg_eql_view">
+      <body>select id from neg_eql_view_base</body>
+    </createView>
+  </changeset>
+</migration>

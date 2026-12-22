@@ -43,6 +43,7 @@ public interface DbMigrationErrors {
     String ARG_ATTEMPT = "attempt";
     String ARG_STAGE = "stage";
     String ARG_CAPABILITY = "capability";
+    String ARG_REPLAY_CLASS = "replayClass";
     String ARG_ROW_INDEX = "rowIndex";
     String ARG_SOURCE_ROW_COUNT = "sourceRowCount";
     String ARG_MAPPED_ROW_COUNT = "mappedRowCount";
@@ -62,6 +63,10 @@ public interface DbMigrationErrors {
     String ARG_LOCK_CONFIG_KEY = "lockConfigKey";
     String ARG_LOCK_CONFIG_VALUE = "lockConfigValue";
     String ARG_LOCK_MANAGER = "lockManager";
+    String ARG_CHANGE_ORDER = "changeOrder";
+    String ARG_HANDLER_TYPE = "handlerType";
+    String ARG_STATEMENT_KIND = "statementKind";
+    String ARG_PURPOSE = "purpose";
 
     ErrorCode ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE = ErrorCode.define(
         "nop.err.db-migration.unknown-change-type",
@@ -189,9 +194,9 @@ public interface DbMigrationErrors {
 
     ErrorCode ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE = ErrorCode.define(
         "nop.err.db-migration.eql-content-not-available",
-        "Change {changeId} uses EQL content, which requires the ORM/EQL runtime; this entry point "
-            + "does not provide it",
-        ARG_CHANGE_ID);
+        "Change {changeId} (migration {version}) uses EQL content for {purpose}, which requires the "
+            + "ORM/EQL runtime; this entry point does not provide it",
+        ARG_CHANGE_ID, ARG_VERSION, ARG_PURPOSE);
 
     ErrorCode ERR_DB_MIGRATION_INVALID_EQL = ErrorCode.define(
         "nop.err.db-migration.invalid-eql",
@@ -403,4 +408,193 @@ public interface DbMigrationErrors {
         "nop.err.db-migration.custom-change-implementation-required",
         "The <customChange> change {changeId} must declare an <implementation> XPL script",
         ARG_CHANGE_ID);
+
+    /**
+     * The migration context has no JDBC template, so no SQL and no transaction seam exists.
+     * The coordinator never falls back to a global instance.
+     */
+    ErrorCode ERR_DB_MIGRATION_JDBC_TEMPLATE_MISSING = ErrorCode.define(
+        "nop.err.db-migration.jdbc-template-missing",
+        "The migration context of querySpace {querySpace} has no IJdbcTemplate",
+        ARG_QUERY_SPACE);
+
+    /**
+     * The JDBC template has no transaction template ({@code txn()} is null). The transaction
+     * template must come from the JDBC seam; a null is a typed failure, never an NPE and never
+     * a silent non-transactional fallback.
+     */
+    ErrorCode ERR_DB_MIGRATION_TXN_TEMPLATE_MISSING = ErrorCode.define(
+        "nop.err.db-migration.txn-template-missing",
+        "The IJdbcTemplate of querySpace {querySpace} has no ITransactionTemplate",
+        ARG_QUERY_SPACE);
+
+    /**
+     * No dialect could be resolved for the effective querySpace.
+     */
+    ErrorCode ERR_DB_MIGRATION_DIALECT_UNAVAILABLE = ErrorCode.define(
+        "nop.err.db-migration.dialect-unavailable",
+        "No dialect is defined for querySpace {querySpace}",
+        ARG_QUERY_SPACE);
+
+    /**
+     * The dialect of the context and the dialect of the JDBC seam disagree. The migration would
+     * render SQL with one dialect and execute it on another.
+     */
+    ErrorCode ERR_DB_MIGRATION_DIALECT_MISMATCH = ErrorCode.define(
+        "nop.err.db-migration.dialect-mismatch",
+        "Dialect mismatch for querySpace {querySpace}: the context declares [{expected}], "
+            + "the JDBC seam resolves [{actual}]",
+        ARG_QUERY_SPACE, ARG_EXPECTED, ARG_ACTUAL);
+
+    /**
+     * The dynamic querySpace remap is not the identity for the effective querySpace: the lock
+     * and the transaction would address different databases.
+     */
+    ErrorCode ERR_DB_MIGRATION_QUERY_SPACE_MISMATCH = ErrorCode.define(
+        "nop.err.db-migration.query-space-mismatch",
+        "The effective querySpace {querySpace} is not the querySpace the JDBC template would use "
+            + "[{actual}]: the dynamic remap must be the identity for the command ({detail})",
+        ARG_QUERY_SPACE, ARG_ACTUAL, ARG_DETAIL);
+
+    /**
+     * A suspended scope was entered while the querySpace still had a registered or opened
+     * transaction: the caller transaction could not be suspended, so the migration must refuse
+     * instead of joining it.
+     */
+    ErrorCode ERR_DB_MIGRATION_CALLER_TXN_NOT_SUSPENDED = ErrorCode.define(
+        "nop.err.db-migration.caller-txn-not-suspended",
+        "The caller transaction of querySpace {querySpace} is still active in a suspended scope "
+            + "(state {state}): {detail}",
+        ARG_QUERY_SPACE, ARG_STATE, ARG_DETAIL);
+
+    /**
+     * The transaction returned by {@code REQUIRES_NEW} is not opened. The unit would execute
+     * without the promised transaction boundary.
+     */
+    ErrorCode ERR_DB_MIGRATION_UNIT_TXN_NOT_OPENED = ErrorCode.define(
+        "nop.err.db-migration.unit-txn-not-opened",
+        "The migration unit of version {version} did not obtain an opened transaction in "
+            + "querySpace {querySpace} (opened={state})",
+        ARG_VERSION, ARG_QUERY_SPACE, ARG_STATE);
+
+    /**
+     * A migration unit failed with a {@code Throwable} that the transaction template would not
+     * roll back on its own (an {@code Error}, or a checked throwable). The unit is rolled back;
+     * the original throwable is the cause.
+     */
+    ErrorCode ERR_DB_MIGRATION_UNIT_FAILED = ErrorCode.define(
+        "nop.err.db-migration.unit-failed",
+        "Migration unit of version {version} failed in querySpace {querySpace}: {detail}",
+        ARG_VERSION, ARG_QUERY_SPACE, ARG_DETAIL);
+
+    /**
+     * The outcome of a unit commit is unknown (the commit reported a failure). The ledger row was
+     * re-read on a fresh connection: it is either already committed, cleanly failed, or left
+     * RUNNING for recovery. The state carried here is the re-read state; the command never
+     * rewrites it and never reports "not committed" when the row is {@code SUCCEEDED}.
+     */
+    ErrorCode ERR_DB_MIGRATION_TXN_OUTCOME_UNKNOWN = ErrorCode.define(
+        "nop.err.db-migration.txn-outcome-unknown",
+        "The outcome of the migration unit of version {version} is unknown after a commit failure: "
+            + "the re-read ledger state is [{state}] ({detail})",
+        ARG_VERSION, ARG_STATE, ARG_DETAIL);
+
+    /**
+     * A change has no type: it can not be dispatched. This replaces the old
+     * silent {@code return}: an untyped change is always a loud failure.
+     */
+    ErrorCode ERR_DB_MIGRATION_CHANGE_TYPE_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.change-type-required",
+        "Change {changeId} at position {changeOrder} of migration {version} has no change type; "
+            + "it can not be dispatched and is never skipped silently",
+        ARG_CHANGE_ID, ARG_CHANGE_ORDER, ARG_VERSION);
+
+    /**
+     * Two handlers claim the same change type. Registration is never last-wins;
+     * tests use the explicit override entry instead.
+     */
+    ErrorCode ERR_DB_MIGRATION_DUPLICATE_CHANGE_HANDLER = ErrorCode.define(
+        "nop.err.db-migration.duplicate-change-handler",
+        "A handler for change type [{changeType}] is already registered ({handlerType}); "
+            + "duplicate registration is not last-wins",
+        ARG_CHANGE_TYPE, ARG_HANDLER_TYPE);
+
+    /**
+     * The handler declares one model class but received another change object.
+     */
+    ErrorCode ERR_DB_MIGRATION_HANDLER_CLASS_MISMATCH = ErrorCode.define(
+        "nop.err.db-migration.handler-class-mismatch",
+        "Handler for change type [{changeType}] declares model class {expected} but the change is {actual}",
+        ARG_CHANGE_TYPE, ARG_EXPECTED, ARG_ACTUAL);
+
+    /**
+     * A handler declaration is incomplete: no optimistic default is applied.
+     */
+    ErrorCode ERR_DB_MIGRATION_INVALID_HANDLER_DECLARATION = ErrorCode.define(
+        "nop.err.db-migration.invalid-handler-declaration",
+        "Handler for change type [{changeType}] has an incomplete declaration: {detail}",
+        ARG_CHANGE_TYPE, ARG_DETAIL);
+
+    /**
+     * A required field of a change model is missing (empty table/column name,
+     * empty dbTypes, ...). It is a typed error, never a silent no-op.
+     */
+    ErrorCode ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.change-field-required",
+        "Change {changeId} of type [{changeType}] is missing the required field [{elementName}]",
+        ARG_CHANGE_ID, ARG_CHANGE_TYPE, ARG_ELEMENT_NAME);
+
+    /**
+     * A handler produced no statement without the single legal reason
+     * (dialect filtering). An empty migration statement list is never a no-op.
+     */
+    ErrorCode ERR_DB_MIGRATION_EMPTY_STATEMENT = ErrorCode.define(
+        "nop.err.db-migration.empty-statement",
+        "Change {changeId} of type [{changeType}] rendered no statement without an explicit reason "
+            + "(only dialect filtering may produce an empty list)",
+        ARG_CHANGE_ID, ARG_CHANGE_TYPE);
+
+    /**
+     * A rendered statement violates the statement IR contract (missing SQL,
+     * missing identity, wrong payload for its kind, ...).
+     */
+    ErrorCode ERR_DB_MIGRATION_INVALID_STATEMENT = ErrorCode.define(
+        "nop.err.db-migration.invalid-statement",
+        "Change {changeId} of type [{changeType}] rendered an invalid {statementKind} statement: {detail}",
+        ARG_CHANGE_ID, ARG_CHANGE_TYPE, ARG_STATEMENT_KIND, ARG_DETAIL);
+
+    /**
+     * The {@code sql} escape hatch (and a legacy SQL {@code <where>}) is
+     * forbidden by the {@code sql-escape-hatch} policy. The default policy is
+     * forbid; an explicit allow is required to render it.
+     */
+    ErrorCode ERR_DB_MIGRATION_SQL_ESCAPE_HATCH_FORBIDDEN = ErrorCode.define(
+        "nop.err.db-migration.sql-escape-hatch-forbidden",
+        "The SQL escape hatch of change {changeId} (migration {version}) is forbidden by the "
+            + "sql-escape-hatch policy: set nop.db.migration.sql-escape-hatch=allow explicitly to use it",
+        ARG_CHANGE_ID, ARG_VERSION);
+
+    /**
+     * The effect guard of a change answered CONFLICT: the object exists but its
+     * structure is not provably equivalent to the change (or the observed state is
+     * contradictory). The change is not executed; a human adjudicates it.
+     */
+    ErrorCode ERR_DB_MIGRATION_GUARD_CONFLICT = ErrorCode.define(
+        "nop.err.db-migration.guard-conflict",
+        "Guard of change {changeId} (type [{changeType}], migration {version}) reported CONFLICT: "
+            + "expected {expected}, actual {actual}",
+        ARG_CHANGE_ID, ARG_CHANGE_TYPE, ARG_VERSION, ARG_EXPECTED, ARG_ACTUAL);
+
+    /**
+     * A migration declared {@code runOn=ALWAYS} contains a change whose replay
+     * class forbids automatic re-execution (or which is only replayable inside
+     * a DDL transaction the dialect does not support). The rejection happens at
+     * plan time, before any attempt is allocated or any change row is written.
+     */
+    ErrorCode ERR_DB_MIGRATION_RUN_ON_ALWAYS_NOT_REPLAYABLE = ErrorCode.define(
+        "nop.err.db-migration.run-on-always-not-replayable",
+        "Migration {version} runs on ALWAYS but change {changeId} of type [{changeType}] is not "
+            + "replayable (replayClass={replayClass}, ddlTransactionSupported={detail}); "
+            + "it must not be re-executed automatically",
+        ARG_VERSION, ARG_CHANGE_ID, ARG_CHANGE_TYPE, ARG_REPLAY_CLASS, ARG_DETAIL);
 }

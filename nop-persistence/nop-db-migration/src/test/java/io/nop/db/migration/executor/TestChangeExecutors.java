@@ -18,6 +18,20 @@ import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.dao.jdbc.impl.JdbcFactory;
 import io.nop.dao.txn.ITransactionTemplate;
 import io.nop.db.migration.core.MigrationContext;
+import io.nop.db.migration.api.BeforeImageRequirement;
+import io.nop.db.migration.api.ChangeDeclarations;
+import io.nop.db.migration.api.ChangeTypes;
+import io.nop.db.migration.api.Reversibility;
+import io.nop.db.migration.render.AddColumnHandler;
+import io.nop.db.migration.render.CreateIndexHandler;
+import io.nop.db.migration.render.CreateTableHandler;
+import io.nop.db.migration.render.DefaultChangeContracts;
+import io.nop.db.migration.render.DeleteDataHandler;
+import io.nop.db.migration.render.DropColumnHandler;
+import io.nop.db.migration.render.DropIndexHandler;
+import io.nop.db.migration.render.DropTableHandler;
+import io.nop.db.migration.render.InsertDataHandler;
+import io.nop.db.migration.render.UpdateDataHandler;
 import io.nop.db.migration.model.AddColumnChange;
 import io.nop.db.migration.model.AlterColumnChange;
 import io.nop.db.migration.model.ColumnDefinition;
@@ -76,6 +90,9 @@ public class TestChangeExecutors {
         context.setJdbcTemplate(jdbcTemplate);
         context.setDialect(dialect);
         context.setQuerySpace("default");
+        // these tests exercise the legacy SQL <where> and the <sql> escape hatch explicitly
+        context.setParseMode(io.nop.db.migration.MigrationParseMode.LEGACY);
+        context.setSqlEscapeHatchPolicy(io.nop.db.migration.SqlEscapeHatchPolicy.ALLOW);
     }
 
     @AfterEach
@@ -107,7 +124,7 @@ public class TestChangeExecutors {
     @Test
     public void testCreateTable() {
         CreateTableExecutor executor = new CreateTableExecutor();
-        assertTrue(executor.supports("createTable"));
+        assertEquals(ChangeTypes.CREATE_TABLE, new CreateTableHandler().getChangeType());
         
         CreateTableChange change = new CreateTableChange();
         change.setName("test_table");
@@ -137,7 +154,7 @@ public class TestChangeExecutors {
         executeUpdate("CREATE TABLE test_drop (id VARCHAR(36) PRIMARY KEY)");
         
         DropTableExecutor executor = new DropTableExecutor();
-        assertTrue(executor.supports("dropTable"));
+        assertEquals(ChangeTypes.DROP_TABLE, new DropTableHandler().getChangeType());
         
         DropTableChange change = new DropTableChange();
         change.setName("test_drop");
@@ -152,7 +169,7 @@ public class TestChangeExecutors {
         executeUpdate("CREATE TABLE test_add_col (id VARCHAR(36) PRIMARY KEY)");
 
         AddColumnExecutor executor = new AddColumnExecutor();
-        assertTrue(executor.supports("addColumn"));
+        assertEquals(ChangeTypes.ADD_COLUMN, new AddColumnHandler().getChangeType());
 
         AddColumnChange change = new AddColumnChange();
         change.setTableName("test_add_col");
@@ -183,6 +200,8 @@ public class TestChangeExecutors {
         recordingContext.setJdbcTemplate(recording);
         recordingContext.setDialect(dialect);
         recordingContext.setQuerySpace("default");
+        recordingContext.setParseMode(io.nop.db.migration.MigrationParseMode.LEGACY);
+        recordingContext.setSqlEscapeHatchPolicy(io.nop.db.migration.SqlEscapeHatchPolicy.ALLOW);
 
         AddColumnExecutor executor = new AddColumnExecutor();
 
@@ -336,16 +355,14 @@ public class TestChangeExecutors {
     }
 
     @Test
-    public void testInsertDataGenerateRollbackSqlReturnsNull() {
-        // Without knowing the primary key the inverse of an INSERT cannot be
-        // constrained; a DELETE without WHERE would wipe the whole table
-        InsertDataExecutor executor = new InsertDataExecutor();
-
-        InsertDataChange change = new InsertDataChange();
-        change.setTableName("test_insert");
-
-        assertNull(executor.generateRollbackSql(change, dialect),
-            "unimplemented rollback must return null instead of an unconditional DELETE");
+    public void testInsertDataInverseIsDeclaredAsDelete() {
+        // The inverse contract is the change model, not a generated SQL string:
+        // without knowing the primary key the inverse of an INSERT stays
+        // CONDITIONAL (it needs the inserted row / generated key as before-image).
+        ChangeDeclarations declarations = DefaultChangeContracts.declarationsFor(ChangeTypes.INSERT_DATA);
+        assertEquals(ChangeTypes.DELETE_DATA, declarations.getInverseChangeType());
+        assertEquals(Reversibility.CONDITIONAL, declarations.getReversibility());
+        assertEquals(BeforeImageRequirement.DATA, declarations.getBeforeImageRequirement());
     }
     
     @Test
@@ -353,7 +370,7 @@ public class TestChangeExecutors {
         executeUpdate("CREATE TABLE test_drop_col (id VARCHAR(36) PRIMARY KEY, extra VARCHAR(100))");
         
         DropColumnExecutor executor = new DropColumnExecutor();
-        assertTrue(executor.supports("dropColumn"));
+        assertEquals(ChangeTypes.DROP_COLUMN, new DropColumnHandler().getChangeType());
         
         DropColumnChange change = new DropColumnChange();
         change.setTableName("test_drop_col");
@@ -369,7 +386,7 @@ public class TestChangeExecutors {
         executeUpdate("CREATE TABLE test_idx (id VARCHAR(36) PRIMARY KEY, name VARCHAR(100))");
         
         CreateIndexExecutor executor = new CreateIndexExecutor();
-        assertTrue(executor.supports("createIndex"));
+        assertEquals(ChangeTypes.CREATE_INDEX, new CreateIndexHandler().getChangeType());
         
         CreateIndexChange change = new CreateIndexChange();
         change.setName("idx_test_name");
@@ -387,7 +404,7 @@ public class TestChangeExecutors {
         executeUpdate("CREATE INDEX idx_drop_name ON test_drop_idx(name)");
         
         DropIndexExecutor executor = new DropIndexExecutor();
-        assertTrue(executor.supports("dropIndex"));
+        assertEquals(ChangeTypes.DROP_INDEX, new DropIndexHandler().getChangeType());
         
         DropIndexChange change = new DropIndexChange();
         change.setName("idx_drop_name");
@@ -401,7 +418,7 @@ public class TestChangeExecutors {
         executeUpdate("CREATE TABLE test_insert (id VARCHAR(36) PRIMARY KEY, name VARCHAR(100))");
         
         InsertDataExecutor executor = new InsertDataExecutor();
-        assertTrue(executor.supports("insertData"));
+        assertEquals(ChangeTypes.INSERT_DATA, new InsertDataHandler().getChangeType());
         
         InsertDataChange change = new InsertDataChange();
         change.setTableName("test_insert");
@@ -427,7 +444,7 @@ public class TestChangeExecutors {
         executeUpdate("INSERT INTO test_update (id, name) VALUES ('1', 'old')");
         
         UpdateDataExecutor executor = new UpdateDataExecutor();
-        assertTrue(executor.supports("updateData"));
+        assertEquals(ChangeTypes.UPDATE_DATA, new UpdateDataHandler().getChangeType());
         
         UpdateDataChange change = new UpdateDataChange();
         change.setTableName("test_update");
@@ -450,7 +467,7 @@ public class TestChangeExecutors {
         executeUpdate("INSERT INTO test_delete (id, name) VALUES ('1', 'test')");
 
         DeleteDataExecutor executor = new DeleteDataExecutor();
-        assertTrue(executor.supports("deleteData"));
+        assertEquals(ChangeTypes.DELETE_DATA, new DeleteDataHandler().getChangeType());
 
         DeleteDataChange change = new DeleteDataChange();
         change.setTableName("test_delete");

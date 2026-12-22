@@ -7,6 +7,7 @@
  */
 package io.nop.db.migration.core;
 
+import io.nop.db.migration.SqlEscapeHatchPolicy;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.type.StdSqlType;
 import io.nop.dao.dialect.DialectManager;
@@ -14,7 +15,10 @@ import io.nop.db.migration.AbstractMigrationTestCase;
 import io.nop.db.migration.DbMigrationErrors;
 import io.nop.db.migration.PreconditionExpect;
 import io.nop.db.migration.RunOnChange;
-import io.nop.db.migration.executor.DbTypeFilterExecutor;
+import io.nop.db.migration.api.EscapeHatchSource;
+import io.nop.db.migration.api.EscapeHatchStatement;
+import io.nop.db.migration.api.MigrationStatement;
+import io.nop.db.migration.render.MigrationRenderer;
 import io.nop.db.migration.ledger.LedgerStates;
 import io.nop.db.migration.model.SqlChange;
 import io.nop.db.migration.model.TableExistsPrecondition;
@@ -200,29 +204,28 @@ class TestMigrationEngine extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testRegisterExecutorVisibleToDbTypeFilter() throws Exception {
-        // Executors registered after engine construction must also be visible
-        // to DbTypeFilterExecutor, which dispatches nested changes through its
-        // own executor table
-        List<String> executed = new ArrayList<>();
-        migrationEngine.registerExecutor("probeType", (change, context, dialect) -> executed.add("probe"));
-
-        java.lang.reflect.Field field = MigrationEngine.class.getDeclaredField("dbTypeFilterExecutor");
-        field.setAccessible(true);
-        DbTypeFilterExecutor dbTypeFilterExecutor = (DbTypeFilterExecutor) field.get(migrationEngine);
-
+    void testDbTypeFilterDispatchesNestedChangeThroughSingleRegistry() {
+        // dbTypeFilter has no executor table of its own: the nested change goes
+        // through the same handler registry and is rendered/executed once.
         DbTypeFilterChange filter = new DbTypeFilterChange();
         filter.setId("filter-1");
         filter.setType("dbTypeFilter");
-        filter.setDbTypes(Collections.singleton(dialect.getName().toLowerCase()));
-        DbChangeModel nested = newChange("probeType");
+        filter.setDbTypes(Collections.singleton("h2"));
+        SqlChange nested = new SqlChange();
+        nested.setId("nested-sql");
+        nested.setType("sql");
+        nested.setBody("CREATE TABLE filter_nested (id INT)");
         filter.setChanges(Collections.singletonList(nested));
 
-        MigrationContext context = createMigrationContext(Collections.emptyList());
-        dbTypeFilterExecutor.execute(filter, context, dialect);
+        DbMigrationModel migration = new DbMigrationModel();
+        migration.setVersion("1.0.0");
+        migration.setDescription("dbTypeFilter dispatch");
+        migration.setChangeset(new ArrayList<>(Collections.singletonList(filter)));
 
-        assertEquals(Collections.singletonList("probe"), executed,
-            "dbTypeFilter must dispatch to executors registered after construction");
+        migrationEngine.migrate(createMigrationContext(Collections.singletonList(migration)));
+
+        assertTrue(tableExists("filter_nested"),
+            "the nested sql must dispatch through the same registry");
     }
 
     @Test
@@ -473,29 +476,31 @@ class TestMigrationEngine extends AbstractMigrationTestCase {
     // ---- dbType alias regression ----
 
     @Test
-    void testSqlServerAliasMatchesMssqlDialect() throws Exception {
-        List<String> executed = new ArrayList<>();
-
+    void testSqlServerAliasMatchesMssqlDialect() {
         DbTypeFilterChange filter = new DbTypeFilterChange();
         filter.setId("filter-1");
         filter.setType("dbTypeFilter");
         // the xdef documentation advertised "sqlserver" while the dialect
         // registry names it "mssql"
         filter.setDbTypes(Collections.singleton("sqlserver"));
-        DbChangeModel nested = newChange("probeType");
+        SqlChange nested = new SqlChange();
+        nested.setId("nested-sql");
+        nested.setType("sql");
+        nested.setBody("SELECT 1");
         filter.setChanges(Collections.singletonList(nested));
 
         MigrationContext context = createMigrationContext(Collections.emptyList());
-        migrationEngine.registerExecutor("probeType", (change, ctx, dialect) -> executed.add("probe"));
-
-        java.lang.reflect.Field field = MigrationEngine.class.getDeclaredField("dbTypeFilterExecutor");
-        field.setAccessible(true);
-        DbTypeFilterExecutor dbTypeFilterExecutor = (DbTypeFilterExecutor) field.get(migrationEngine);
-
-        dbTypeFilterExecutor.execute(filter, context, DialectManager.instance().getDialect("mssql"));
-
-        assertEquals(Collections.singletonList("probe"), executed,
+        MigrationRenderer mssqlRenderer = new MigrationRenderer(migrationEngine.getHandlerRegistry(),
+            context, DialectManager.instance().getDialect("mssql"));
+        List<MigrationStatement> statements = mssqlRenderer.render(filter, "1.0.0", 0);
+        assertEquals(1, statements.size(),
             "dbTypes=\"sqlserver\" must match the mssql dialect");
+        assertEquals(EscapeHatchSource.SQL, ((EscapeHatchStatement) statements.get(0)).getSource());
+
+        MigrationRenderer h2Renderer = new MigrationRenderer(migrationEngine.getHandlerRegistry(),
+            context, dialect);
+        assertTrue(h2Renderer.render(filter, "1.0.0", 0).isEmpty(),
+            "a non-matching dialect renders no statement (the only legal empty list)");
     }
 
     // ---- caller list immutability regression ----
@@ -542,6 +547,8 @@ class TestMigrationEngine extends AbstractMigrationTestCase {
 
     private MigrationContext createMigrationContext(List<DbMigrationModel> migrations) {
         MigrationContext context = new MigrationContext();
+        // this test deliberately uses the <sql> escape hatch / legacy SQL
+        context.setSqlEscapeHatchPolicy(SqlEscapeHatchPolicy.ALLOW);
         context.setJdbcTemplate(jdbcTemplate);
         context.setDialect(dialect);
         context.setQuerySpace("default");

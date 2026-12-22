@@ -7,6 +7,7 @@
  */
 package io.nop.db.migration.core;
 
+import io.nop.db.migration.SqlEscapeHatchPolicy;
 import com.zaxxer.hikari.HikariDataSource;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.concurrent.lock.IResourceLock;
@@ -224,6 +225,8 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
             });
 
             MigrationContext context = new MigrationContext();
+        // this test deliberately uses the <sql> escape hatch / legacy SQL
+        context.setSqlEscapeHatchPolicy(SqlEscapeHatchPolicy.ALLOW);
             context.setJdbcTemplate(smallJdbc);
             context.setDialect(dialect);
             context.setQuerySpace("default");
@@ -248,6 +251,8 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
 
     private MigrationContext newContext(List<DbMigrationModel> migrations) {
         MigrationContext context = new MigrationContext();
+        // this test deliberately uses the <sql> escape hatch / legacy SQL
+        context.setSqlEscapeHatchPolicy(SqlEscapeHatchPolicy.ALLOW);
         context.setJdbcTemplate(jdbcTemplate);
         context.setDialect(dialect);
         context.setQuerySpace("default");

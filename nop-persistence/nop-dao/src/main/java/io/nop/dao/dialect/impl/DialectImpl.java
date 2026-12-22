@@ -306,6 +306,12 @@ public class DialectImpl implements IDialect {
     }
 
     @Override
+    public boolean isSupportDdlTransaction() {
+        // 缺省 false（保守缺省）：只有显式 Boolean.TRUE 才算支持，绝无 null→true
+        return Boolean.TRUE.equals(dialectModel.getFeatures().getSupportDdlTransaction());
+    }
+
+    @Override
     public boolean isSupportTruncateTable() {
         return Boolean.TRUE.equals(dialectModel.getFeatures().getSupportTruncateTable());
     }

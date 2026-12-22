@@ -72,7 +72,8 @@ public abstract class _DialectSqls extends io.nop.core.resource.component.Abstra
     /**
      *  
      * xml name: exceptKeyword
-     * 
+     * 集合算子 EXCEPT 输出的关键字，如 Oracle 配置 minus。特殊值 none = 方言无该集合算子，
+     * 编译含 EXCEPT [ ALL] 的查询时显式报错（WI3 版本门）。未配置时使用缺省关键字 except
      */
     private java.lang.String _exceptKeyword ;
     
@@ -90,6 +91,27 @@ public abstract class _DialectSqls extends io.nop.core.resource.component.Abstra
      * `select xxx from x where y for update` 中的 `for update`
      */
     private java.lang.String _forUpdate ;
+    
+    /**
+     *  
+     * xml name: forUpdateNowait
+     * WI12（plan 38）：`FOR UPDATE NOWAIT` 的锁后缀文本（presence = 能力 + 文本二合一）。
+     * 已配置 = 方言支持 nowait 锁选项且输出该文本；未配置 = EQL 编译 nowait=true 的查询时
+     * 编译期报错（nop.err.eql.dialect-not-support-feature, feature=forUpdateNowait）。
+     * 消费点 = AstToSqlGenerator.printForUpdate（SqlQuerySelect.nowait）。
+     * 继承链显式关断形态 = `<forUpdateNowait x:override="replace"/>`（空 = 未配置）。
+     */
+    private java.lang.String _forUpdateNowait ;
+    
+    /**
+     *  
+     * xml name: forUpdateSkipLocked
+     * WI12（plan 38 交付②）：`FOR UPDATE SKIP LOCKED` 的锁后缀文本。值面契约与
+     * `<forUpdateNowait>` 一致（presence = 能力 + 文本二合一；未配置 = 编译期报错
+     * feature=forUpdateSkipLocked；继承链显式关断 = `x:override="replace"` 空覆盖）。
+     * 消费点 = AstToSqlGenerator.printForUpdate（SqlQuerySelect.skipLocked）。
+     */
+    private java.lang.String _forUpdateSkipLocked ;
     
     /**
      *  
@@ -111,6 +133,15 @@ public abstract class _DialectSqls extends io.nop.core.resource.component.Abstra
      * 
      */
     private java.lang.String _insertKeyword ;
+    
+    /**
+     *  
+     * xml name: intersectKeyword
+     * 集合算子 INTERSECT 输出的关键字。特殊值 none = 方言无该集合算子，
+     * 编译含 INTERSECT [ ALL] 的查询时显式报错（WI3 版本门；MySQL <= 8.0.30、MariaDB <= 10.2
+     * 无 INTERSECT/EXCEPT）。未配置时使用缺省关键字 intersect
+     */
+    private java.lang.String _intersectKeyword ;
     
     /**
      *  
@@ -140,6 +171,15 @@ public abstract class _DialectSqls extends io.nop.core.resource.component.Abstra
      * 通过 {sequenceName}来表示参数
      */
     private java.lang.String _sequenceNextVal ;
+    
+    /**
+     *  
+     * xml name: sqlIntervalLiteral
+     * WI1 BUG-5 骨架（WI7b 是逐方言模板内容的唯一 owner）：INTERVAL 字面量的
+     * 数据库层输出模板。未配置时为空。占位符形态由 WI7b 裁定（如 {value}/{unit}），
+     * 本 WI 不填任何方言模板内容。
+     */
+    private java.lang.String _sqlIntervalLiteral ;
     
     /**
      *  
@@ -335,7 +375,8 @@ public abstract class _DialectSqls extends io.nop.core.resource.component.Abstra
     /**
      * 
      * xml name: exceptKeyword
-     *  
+     *  集合算子 EXCEPT 输出的关键字，如 Oracle 配置 minus。特殊值 none = 方言无该集合算子，
+     * 编译含 EXCEPT [ ALL] 的查询时显式报错（WI3 版本门）。未配置时使用缺省关键字 except
      */
     
     public java.lang.String getExceptKeyword(){
@@ -386,6 +427,51 @@ public abstract class _DialectSqls extends io.nop.core.resource.component.Abstra
         checkAllowChange();
         
         this._forUpdate = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: forUpdateNowait
+     *  WI12（plan 38）：`FOR UPDATE NOWAIT` 的锁后缀文本（presence = 能力 + 文本二合一）。
+     * 已配置 = 方言支持 nowait 锁选项且输出该文本；未配置 = EQL 编译 nowait=true 的查询时
+     * 编译期报错（nop.err.eql.dialect-not-support-feature, feature=forUpdateNowait）。
+     * 消费点 = AstToSqlGenerator.printForUpdate（SqlQuerySelect.nowait）。
+     * 继承链显式关断形态 = `<forUpdateNowait x:override="replace"/>`（空 = 未配置）。
+     */
+    
+    public java.lang.String getForUpdateNowait(){
+      return _forUpdateNowait;
+    }
+
+    
+    public void setForUpdateNowait(java.lang.String value){
+        checkAllowChange();
+        
+        this._forUpdateNowait = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: forUpdateSkipLocked
+     *  WI12（plan 38 交付②）：`FOR UPDATE SKIP LOCKED` 的锁后缀文本。值面契约与
+     * `<forUpdateNowait>` 一致（presence = 能力 + 文本二合一；未配置 = 编译期报错
+     * feature=forUpdateSkipLocked；继承链显式关断 = `x:override="replace"` 空覆盖）。
+     * 消费点 = AstToSqlGenerator.printForUpdate（SqlQuerySelect.skipLocked）。
+     */
+    
+    public java.lang.String getForUpdateSkipLocked(){
+      return _forUpdateSkipLocked;
+    }
+
+    
+    public void setForUpdateSkipLocked(java.lang.String value){
+        checkAllowChange();
+        
+        this._forUpdateSkipLocked = value;
            
     }
 
@@ -443,6 +529,27 @@ public abstract class _DialectSqls extends io.nop.core.resource.component.Abstra
         checkAllowChange();
         
         this._insertKeyword = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: intersectKeyword
+     *  集合算子 INTERSECT 输出的关键字。特殊值 none = 方言无该集合算子，
+     * 编译含 INTERSECT [ ALL] 的查询时显式报错（WI3 版本门；MySQL <= 8.0.30、MariaDB <= 10.2
+     * 无 INTERSECT/EXCEPT）。未配置时使用缺省关键字 intersect
+     */
+    
+    public java.lang.String getIntersectKeyword(){
+      return _intersectKeyword;
+    }
+
+    
+    public void setIntersectKeyword(java.lang.String value){
+        checkAllowChange();
+        
+        this._intersectKeyword = value;
            
     }
 
@@ -520,6 +627,27 @@ public abstract class _DialectSqls extends io.nop.core.resource.component.Abstra
         checkAllowChange();
         
         this._sequenceNextVal = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: sqlIntervalLiteral
+     *  WI1 BUG-5 骨架（WI7b 是逐方言模板内容的唯一 owner）：INTERVAL 字面量的
+     * 数据库层输出模板。未配置时为空。占位符形态由 WI7b 裁定（如 {value}/{unit}），
+     * 本 WI 不填任何方言模板内容。
+     */
+    
+    public java.lang.String getSqlIntervalLiteral(){
+      return _sqlIntervalLiteral;
+    }
+
+    
+    public void setSqlIntervalLiteral(java.lang.String value){
+        checkAllowChange();
+        
+        this._sqlIntervalLiteral = value;
            
     }
 
@@ -687,13 +815,17 @@ public abstract class _DialectSqls extends io.nop.core.resource.component.Abstra
         out.putNotNull("exceptKeyword",this.getExceptKeyword());
         out.putNotNull("falseString",this.getFalseString());
         out.putNotNull("forUpdate",this.getForUpdate());
+        out.putNotNull("forUpdateNowait",this.getForUpdateNowait());
+        out.putNotNull("forUpdateSkipLocked",this.getForUpdateSkipLocked());
         out.putNotNull("foreignKeyExists",this.getForeignKeyExists());
         out.putNotNull("indexExists",this.getIndexExists());
         out.putNotNull("insertKeyword",this.getInsertKeyword());
+        out.putNotNull("intersectKeyword",this.getIntersectKeyword());
         out.putNotNull("lockHint",this.getLockHint());
         out.putNotNull("selectFromDual",this.getSelectFromDual());
         out.putNotNull("sequenceExists",this.getSequenceExists());
         out.putNotNull("sequenceNextVal",this.getSequenceNextVal());
+        out.putNotNull("sqlIntervalLiteral",this.getSqlIntervalLiteral());
         out.putNotNull("tableExists",this.getTableExists());
         out.putNotNull("timeLiteral",this.getTimeLiteral());
         out.putNotNull("timestampLiteral",this.getTimestampLiteral());
@@ -722,13 +854,17 @@ public abstract class _DialectSqls extends io.nop.core.resource.component.Abstra
         instance.setExceptKeyword(this.getExceptKeyword());
         instance.setFalseString(this.getFalseString());
         instance.setForUpdate(this.getForUpdate());
+        instance.setForUpdateNowait(this.getForUpdateNowait());
+        instance.setForUpdateSkipLocked(this.getForUpdateSkipLocked());
         instance.setForeignKeyExists(this.getForeignKeyExists());
         instance.setIndexExists(this.getIndexExists());
         instance.setInsertKeyword(this.getInsertKeyword());
+        instance.setIntersectKeyword(this.getIntersectKeyword());
         instance.setLockHint(this.getLockHint());
         instance.setSelectFromDual(this.getSelectFromDual());
         instance.setSequenceExists(this.getSequenceExists());
         instance.setSequenceNextVal(this.getSequenceNextVal());
+        instance.setSqlIntervalLiteral(this.getSqlIntervalLiteral());
         instance.setTableExists(this.getTableExists());
         instance.setTimeLiteral(this.getTimeLiteral());
         instance.setTimestampLiteral(this.getTimestampLiteral());

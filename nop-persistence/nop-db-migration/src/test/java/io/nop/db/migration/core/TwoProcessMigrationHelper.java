@@ -7,6 +7,7 @@
  */
 package io.nop.db.migration.core;
 
+import io.nop.db.migration.SqlEscapeHatchPolicy;
 import com.zaxxer.hikari.HikariDataSource;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.core.initialize.CoreInitialization;
@@ -282,6 +283,8 @@ public final class TwoProcessMigrationHelper {
 
     private static MigrationContext newContext(IJdbcTemplate jdbcTemplate, DbMigrationModel migration) {
         MigrationContext context = new MigrationContext();
+        // this test deliberately uses the <sql> escape hatch / legacy SQL
+        context.setSqlEscapeHatchPolicy(SqlEscapeHatchPolicy.ALLOW);
         context.setJdbcTemplate(jdbcTemplate);
         context.setDialect(DialectManager.instance().getDialect("h2"));
         context.setQuerySpace("default");

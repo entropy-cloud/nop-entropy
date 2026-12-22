@@ -24,6 +24,7 @@
             supportFullJoin="true" supportRightJoin="true" useAsInFrom="true"
             supportWindowFrameRows="false" supportWindowFrameRange="false"
             supportWindowFrameGroups="false"
+            supportDdlTransaction="false"
     />
 
     <sqls insertKeyword="insert" updateKeyword="update" trueString="1" falseString="0" escapeSlash="true">

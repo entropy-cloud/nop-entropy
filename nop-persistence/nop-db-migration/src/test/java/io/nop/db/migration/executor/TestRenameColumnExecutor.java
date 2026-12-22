@@ -4,7 +4,11 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.core.initialize.CoreInitialization;
 import io.nop.dao.dialect.DialectManager;
 import io.nop.dao.dialect.IDialect;
+import io.nop.db.migration.api.ChangeTypes;
+import io.nop.db.migration.api.Reversibility;
 import io.nop.db.migration.core.MigrationContext;
+import io.nop.db.migration.render.DefaultChangeContracts;
+import io.nop.db.migration.render.RenameColumnHandler;
 import io.nop.db.migration.model.RenameColumnChange;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -13,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,11 +54,12 @@ public class TestRenameColumnExecutor {
     }
 
     @Test
-    void testSupports() {
-        RenameColumnExecutor executor = new RenameColumnExecutor();
-        assertTrue(executor.supports("renameColumn"));
-        assertFalse(executor.supports("renameTable"));
-        assertFalse(executor.supports("addColumn"));
+    void testHandlerIdentity() {
+        RenameColumnHandler handler = new RenameColumnHandler();
+        assertEquals("renameColumn", handler.getChangeType());
+        assertEquals(RenameColumnChange.class, handler.getChangeModelClass());
+        assertEquals(ChangeTypes.RENAME_COLUMN, handler.getDeclarations().getInverseChangeType(),
+                "the inverse contract is the change model, not a SQL string");
     }
 
     @Test
@@ -66,9 +70,6 @@ public class TestRenameColumnExecutor {
             assertEquals("ALTER TABLE tbl RENAME COLUMN old_col TO new_col",
                 executor.buildRenameColumnSql(change(), dialect),
                 "unexpected SQL for dialect " + name);
-            assertEquals("ALTER TABLE tbl RENAME COLUMN new_col TO old_col",
-                executor.generateRollbackSql(change(), dialect),
-                "unexpected rollback SQL for dialect " + name);
         }
     }
 
@@ -113,26 +114,29 @@ public class TestRenameColumnExecutor {
         assertEquals("old_col", ex.getParam("columnName"));
         assertEquals("new_col", ex.getParam("newColumnName"));
 
-        // rollback generation is fail-closed on the same dialects
-        assertThrows(NopException.class,
-            () -> new RenameColumnExecutor().generateRollbackSql(change(), dialect));
+        assertEquals(Reversibility.EXACT,
+            DefaultChangeContracts.declarationsFor(ChangeTypes.RENAME_COLUMN).getReversibility(),
+            "an exact rename declares an exact inverse");
     }
 
     @Test
-    void testBlankFieldsReturnSilently() {
-        // the blank guard lives in execute(): a blank change returns silently
-        // before any dialect check or SQL generation
+    void testBlankFieldsAreTypedInsteadOfSilentlySkipped() {
         RenameColumnChange change = change();
         change.setTableName("");
         RenameColumnExecutor executor = new RenameColumnExecutor();
         IDialect dialect = DialectManager.instance().getDialect("h2");
         MigrationContext context = new MigrationContext();
-        assertDoesNotThrow(() -> executor.execute(change, context, dialect));
+        assertTypedRequired(() -> executor.execute(change, context, dialect));
         change.setTableName("tbl");
         change.setColumnName("");
-        assertDoesNotThrow(() -> executor.execute(change, context, dialect));
+        assertTypedRequired(() -> executor.execute(change, context, dialect));
         change.setColumnName("old_col");
         change.setNewColumnName(" ");
-        assertDoesNotThrow(() -> executor.execute(change, context, dialect));
+        assertTypedRequired(() -> executor.execute(change, context, dialect));
+    }
+
+    private static void assertTypedRequired(org.junit.jupiter.api.function.Executable executable) {
+        NopException error = assertThrows(NopException.class, executable);
+        assertEquals("nop.err.db-migration.change-field-required", error.getErrorCode());
     }
 }

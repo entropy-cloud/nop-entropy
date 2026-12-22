@@ -4,7 +4,9 @@
          xmlns:x="/nop/schema/xdsl.xdef">
     <!-- WI1 BUG-2: LATERAL 需 MySQL 8.0.14+，5.7 不支持；显式 false 覆盖从 mysql
          继承的 supportLateral="true" -->
-    <features supportSequence="false" supportReturningForUpdate="false" supportLateral="false"/>
+    <!-- MySQL 族：DDL 隐式提交，supportDdlTransaction 永远 false（不可回滚）。 -->
+    <features supportSequence="false" supportReturningForUpdate="false" supportLateral="false"
+              supportDdlTransaction="false"/>
 
     <!-- WI3 第 7 项纠错（裁定=候选 B 内联移除，见
          ai-dev/design/eql-cross-db-compat/2026-10-04-wi3-phase0-adjudications.md §三）：

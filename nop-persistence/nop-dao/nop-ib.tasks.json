@@ -1,0 +1,22 @@
+[
+  {
+    "name": "nop-dao-precompile",
+    "trigger": "before-compile",
+    "inputs": [
+      "precompile/*.xgen",
+      "../../nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/orm/dialect.xdef"
+    ],
+    "outputs": [
+      "src/main/java/io/nop/dao/dialect/model/_gen/**"
+    ],
+    "exec": {
+      "type": "java",
+      "mainClass": "io.nop.codegen.task.CodeGenTask",
+      "arguments": [
+        ".",
+        "precompile"
+      ],
+      "classpathScope": "test"
+    }
+  }
+]

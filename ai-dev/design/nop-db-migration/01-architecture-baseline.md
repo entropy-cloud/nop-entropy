@@ -94,7 +94,7 @@ flowchart TB
 | `IMigrationLock` | 整轮命令的跨进程互斥；`withLock(querySpace, task)`；超时带持有者信息 | 不管理账本行 |
 | `IMigrationTransaction` | 用 nop-dao 的事务模板包住迁移单元或变更单元；决定是否可回滚 DDL | 不感知迁移语义 |
 | `IMigrationLedger` | 账本 schema 自愈、状态读写、带期望状态的状态迁移（fencing）、查询 `MigrationInfo` | 不执行迁移 |
-| `IMigrationRenderer` | 把变更模型渲染为有序 `MigrationStatement`（DDL 或 EQL 编译后的 SQL），只经 `DdlSqlCreator` / `IDialect` / EQL 编译器 | 不执行、不写账本 |
+| `IMigrationRenderer` | 把变更模型渲染为有序 `MigrationStatement`（DDL、已渲染 DML 或 EQL 编译后的 SQL），只经 `DdlSqlCreator` / `IDialect` / EQL 编译器 | 不执行、不写账本 |
 | `IMigrationChangeHandler` | 每种变更类型的契约实现：校验、渲染、守卫派生、逆变更、重放分类、before-image 需求 | 不管理事务 |
 | `IMigrationChangeExecutor` | 通过 `IJdbcTemplate` / `IOrmTemplate` 执行渲染结果，绑定参数，翻译异常 | 不开连接、不提交事务 |
 | `IMigrationRecovery` | 失败归类：回滚事务、补偿成功前缀、标记待修、生成 repair 选项 | 不静默重放 |
@@ -236,12 +236,18 @@ history 的 `FAILED` / `DIRTY` 复位只允许由显式的 `repair` 子动作执
 
 ### 7.2 事务
 
-- **支持 DDL 事务**时，迁移单元经 `ITransactionTemplate.runInTransaction(querySpace, REQUIRES_NEW, work)` 执行；`REQUIRES_NEW` 保证迁移不被调用方的事务静默包住，也不把调用方的失败语义带进迁移。
-- **DDL 事务能力是方言能力位**：`DialectFeatures` 增加 `supportDdlTransaction`（缺省 false，只有经过多库验证的方言置 true）。不支持时不得声称原子，改用 §八 的检查点协议。
-- 支持 DDL 事务时：变更执行与账本写入在同一事务内，失败即整体回滚，账本不会留下半完成行。
-- 不支持 DDL 事务时：**不注册迁移单元事务**，并强制挂起调用方事务（`NOT_SUPPORTED` / `runWithoutTransaction`）；事务管理器不支持挂起时类型化拒绝，绝不加入调用方事务。变更执行经 `IJdbcTemplate` 的 `SUPPORTS`（无环境事务即自动提交），每次账本写入用 `ITransactionTemplate.runWithoutTransaction` 显式独立提交，按“先写意图、再执行、后写结果”的顺序记录；崩溃留下的 `RUNNING` 行在下次启动时被识别为 `DIRTY`。MySQL/Oracle 等 DDL 隐式提交的库不得声称“失败整体回滚”。
+- **事务模板的唯一来源是 JDBC 接缝**：命令从 `jdbcTemplate.txn()` 取 `ITransactionTemplate`，`MigrationContext` 不新增第二个模板字段；取不到时类型化失败，不回退到全局单例、不静默降级为非事务。
+- **effective querySpace 只归一一次**：命令入口把 querySpace 归一（空即 `default`）后，命令期间以 `QuerySpaceEnv` 固定该值，使 `JdbcTemplateImpl` 的动态 remap 恒等；锁资源名、账本访问、txnGroup 与方言解析共用同一个值。remap 与命令不一致时类型化拒绝。方言从 `jdbcTemplate.getDialectForQuerySpace(effectiveQuerySpace)` 解析，与 context 声明的方言按名称不一致即类型化拒绝。
+- **作用域分离（每个作用域只做一件事）**：锁获取、账本引导、单元前的账本读取/校验/计划与种子行、锁释放各在独立的 `runWithoutTransaction` 作用域内执行；每个作用域进入后必须确认该 querySpace 没有已注册/已打开的事务，否则类型化拒绝（挂起不可保证时绝不加入调用方事务）。作用域结束（调用方事务恢复）后才进入迁移单元。禁止在挂起作用域内再开启事务。
+- **支持 DDL 事务**时，迁移单元经 `runInTransaction(querySpace, REQUIRES_NEW, work)` 执行；单元范围从 `beginApply` 到终态 `finishApply`。`REQUIRES_NEW` 保证迁移不被调用方的事务静默包住，也不把调用方的失败语义带进迁移；进入单元后必须确认拿到的是已打开的事务。
+- **DDL 事务能力是方言能力位**：`DialectFeatures` 的 `supportDdlTransaction`（缺省 false，只有经过真库验证的方言置 true）。不支持时不得声称原子，改用 §八 的检查点协议。MySQL/Oracle/H2 等 DDL 隐式提交的方言永远为 false。
+- 支持 DDL 事务时：变更执行与账本写入在同一事务内，失败即整体回滚，账本不会留下半完成行。单元内任何失败都必须抛出单元以强制回滚；`failOnError` / `failFast` 只决定单元外是否继续下一条迁移，绝不在单元内把失败吞成“继续”。
+- **失败强制回滚**：不依赖“异常缺省恰好会回滚”。`notRollback` 的 `NopException` 与 `Error` 也必须使单元回滚（把事务标记为只能回滚，或等价的强制手段），绝不提交失败单元。
+- **回滚后的状态记录**：单元事务回滚后，history 回到单元前状态（通常 `PENDING`）；随后**另起 `REQUIRES_NEW` 单元**把 history 由 `RUNNING` 记成 `FAILED` 并写错误摘要。`beginApply` 之前失败保持 `PENDING`；可重复迁移在单元前已是 `SUCCEEDED` 时，失败后恢复 `SUCCEEDED`，绝不改记 `FAILED`；若重读仍是 `RUNNING`（隐式提交方言可能已把意图行提交），保留 `RUNNING` 交恢复流程，不在被回滚的单元里强写 `DIRTY`/`FAILED`。
+- **提交结果未知**：提交报失败等于结果未知，必须在新连接上重读 history 行再分支：`SUCCEEDED` 报告“已提交”（不改写状态、不报“未提交”）；`PENDING` 按干净失败处理；`RUNNING` 保留交恢复流程。绝不把未知结果记成成功，也不强写 `DIRTY`。
+- 不支持 DDL 事务时：**不注册迁移单元事务**，单元由 `runWithoutTransaction` 包住。变更执行经 `IJdbcTemplate` 的 `SUPPORTS`（无环境事务即自动提交），每次账本写入独立提交，按“先写意图、再执行、后写结果”的顺序记录；崩溃留下的 `RUNNING` 行在下次启动时被识别为 `DIRTY`。有成功前缀的失败记 `DIRTY`，无前缀记 `FAILED`；`DIRTY` 永远停止命令，`failOnError` / `fail-fast` 只决定 `FAILED` 之后是否继续。账本写失败立即中止，结果行写失败时保留 `RUNNING` 待修状态，不重试也不继续后续变更。
 - 整轮迁移在 `ReadWriteHint.runWithPrimary` 内执行：账本、元数据探测与 DDL 都走主库，禁止读写分离把只读查询路由到从库。
-- 任何执行器都不得自行打开 `Connection`、设置 autocommit 或 commit/rollback；事务边界只有 `IMigrationTransaction` 一处。
+- 任何执行器都不得自行打开 `Connection`、设置 autocommit 或 commit/rollback；事务边界只有协调器一处。
 
 ## 八、失败与恢复
 
@@ -249,7 +255,8 @@ history 的 `FAILED` / `DIRTY` 复位只允许由显式的 `repair` 子动作执
 
 | 类别 | 判定 | 处理 |
 |---|---|---|
-| **事务内失败** | 迁移单元在支持 DDL 事务的方言上运行 | 事务回滚；账本随事务回滚；另起单元记录 `FAILED` 与错误摘要；无需补偿 |
+| **事务内失败** | 迁移单元在支持 DDL 事务的方言上运行 | 事务回滚；账本随事务回滚；另起单元记录 `FAILED` 与错误摘要；无需补偿。可重复迁移恢复此前的 `SUCCEEDED` |
+| **提交结果未知** | 单元提交报失败 | 新连接重读 history：`SUCCEEDED` 报已提交、`PENDING` 按干净失败记录、`RUNNING` 交恢复流程；不写 `SUCCEEDED`、不强写 `DIRTY` |
 | **部分完成** | 非事务 DDL，失败变更之前已有成功变更 | 成功前缀全部可补偿且非破坏性 → 逆序补偿并记 `COMPENSATED`；否则 `DIRTY` + 可选动作清单 |
 | **崩溃残留** | 启动时发现 `RUNNING` 行且无活进程持锁 | 标 `DIRTY`；不自动重放；由 `repair` 显式选择 `--resume` / `--compensate` / `--mark-applied` |
 

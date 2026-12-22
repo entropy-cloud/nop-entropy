@@ -11,6 +11,7 @@ import io.nop.commons.concurrent.lock.IResourceLockManager;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.db.migration.MigrationParseMode;
+import io.nop.db.migration.SqlEscapeHatchPolicy;
 import io.nop.db.migration.model.DbMigrationModel;
 
 import java.util.ArrayList;
@@ -31,6 +32,7 @@ public class MigrationContext {
     private boolean validateChecksum = true;
     private boolean failFast = true;
     private MigrationParseMode parseMode = MigrationParseMode.STRICT;
+    private SqlEscapeHatchPolicy sqlEscapeHatchPolicy = SqlEscapeHatchPolicy.FORBID;
     private IResourceLockManager lockManager;
     private MigrationLockProvider lockProvider;
     private Long lockWaitTimeoutMillis;
@@ -125,6 +127,20 @@ public class MigrationContext {
     }
 
     /**
+     * Policy of the {@code sql} escape hatch and of legacy SQL {@code <where>}
+     * predicates. The default is {@link SqlEscapeHatchPolicy#FORBID}; an
+     * explicit ALLOW is required to render such statements.
+     */
+    public SqlEscapeHatchPolicy getSqlEscapeHatchPolicy() {
+        return sqlEscapeHatchPolicy;
+    }
+
+    public void setSqlEscapeHatchPolicy(SqlEscapeHatchPolicy sqlEscapeHatchPolicy) {
+        this.sqlEscapeHatchPolicy = sqlEscapeHatchPolicy == null
+                ? SqlEscapeHatchPolicy.FORBID : sqlEscapeHatchPolicy;
+    }
+
+    /**
      * Optional platform lock manager for the command-level migration lock. When absent,
      * the engine uses its injected lock manager (if any).
      */
@@ -171,6 +187,34 @@ public class MigrationContext {
 
     public void setLockLeaseTimeMillis(Long lockLeaseTimeMillis) {
         this.lockLeaseTimeMillis = lockLeaseTimeMillis;
+    }
+
+    /**
+     * A shallow copy of this context with another {@link IJdbcTemplate}.
+     *
+     * <p>Transitional rendering uses it to capture the SQL a legacy executor
+     * would have executed: everything else (dialect, querySpace, command
+     * filters) stays the command's live value.</p>
+     */
+    public MigrationContext withJdbcTemplate(IJdbcTemplate jdbcTemplate) {
+        MigrationContext copy = new MigrationContext();
+        copy.migrationPaths = this.migrationPaths;
+        copy.migrations = this.migrations;
+        copy.installedBy = this.installedBy;
+        copy.context = this.context;
+        copy.labels = this.labels;
+        copy.jdbcTemplate = jdbcTemplate;
+        copy.dialect = this.dialect;
+        copy.querySpace = this.querySpace;
+        copy.validateChecksum = this.validateChecksum;
+        copy.failFast = this.failFast;
+        copy.parseMode = this.parseMode;
+        copy.sqlEscapeHatchPolicy = this.sqlEscapeHatchPolicy;
+        copy.lockManager = this.lockManager;
+        copy.lockProvider = this.lockProvider;
+        copy.lockWaitTimeoutMillis = this.lockWaitTimeoutMillis;
+        copy.lockLeaseTimeMillis = this.lockLeaseTimeMillis;
+        return copy;
     }
     
     public boolean hasLabel(String label) {

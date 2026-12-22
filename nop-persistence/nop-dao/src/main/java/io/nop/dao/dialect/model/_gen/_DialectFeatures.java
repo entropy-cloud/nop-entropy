@@ -10,7 +10,7 @@ import io.nop.commons.util.ClassHelper;
 // tell cpd to start ignoring code - CPD-OFF
 /**
  * generate from /nop/schema/orm/dialect.xdef <p>
- * 
+ * WI12（plan 38 交付⑤）：supportValuesTableSource = FROM (VALUES …) 表源能力位。缺省 false = 编译含 VALUES 表源的查询时编译期报错（feature=valuesTableSource）。h2(+h2gis)/postgresql(+postgis+duckdb)/mssql 配置 true [文档]；mysql 族/oracle 族/db2/dm/tdengine 不配置（响亮或未取证）。
  */
 @SuppressWarnings({"PMD.UselessOverridingMethod","PMD.UnusedLocalVariable",
     "PMD.UnnecessaryFullyQualifiedName","PMD.EmptyControlStatement","java:S116","java:S101","java:S1128","java:S1161"})
@@ -32,6 +32,20 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     
     /**
      *  
+     * xml name: supportCube
+     * 
+     */
+    private java.lang.Boolean _supportCube ;
+    
+    /**
+     *  
+     * xml name: supportDdlTransaction
+     * 
+     */
+    private java.lang.Boolean _supportDdlTransaction ;
+    
+    /**
+     *  
      * xml name: supportDeleteFromJoin
      * 
      */
@@ -40,7 +54,7 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     /**
      *  
      * xml name: supportDeleteTableAlias
-     * delete语句是否允许表别名。例如 delete my_table a where ...
+     * 
      */
     private java.lang.Boolean _supportDeleteTableAlias ;
     
@@ -74,16 +88,22 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     
     /**
      *  
+     * xml name: supportLateral
+     * 
+     */
+    private java.lang.Boolean _supportLateral ;
+    
+    /**
+     *  
      * xml name: supportNullsFirst
-     * 对于不支持的数据库，可以通过
-     * order by if(isnull(field),0,1), field来模拟
+     * 
      */
     private java.lang.Boolean _supportNullsFirst ;
     
     /**
      *  
      * xml name: supportOutputForUpdate
-     * Update语句支持output子句
+     * 
      */
     private java.lang.Boolean _supportOutputForUpdate ;
     
@@ -96,8 +116,22 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     
     /**
      *  
+     * xml name: supportReturningForDelete
+     * 
+     */
+    private java.lang.Boolean _supportReturningForDelete ;
+    
+    /**
+     *  
+     * xml name: supportReturningForInsert
+     * 
+     */
+    private java.lang.Boolean _supportReturningForInsert ;
+    
+    /**
+     *  
      * xml name: supportReturningForUpdate
-     * Update语句增加returning子句支持
+     * 
      */
     private java.lang.Boolean _supportReturningForUpdate ;
     
@@ -107,6 +141,13 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
      * 
      */
     private java.lang.Boolean _supportRightJoin ;
+    
+    /**
+     *  
+     * xml name: supportRollup
+     * 
+     */
+    private java.lang.Boolean _supportRollup ;
     
     /**
      *  
@@ -160,9 +201,23 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     /**
      *  
      * xml name: supportUpdateTableAlias
-     * update语句是否允许表别名。例如 update my_table a where ...
+     * 
      */
     private java.lang.Boolean _supportUpdateTableAlias ;
+    
+    /**
+     *  
+     * xml name: supportUpsert
+     * 
+     */
+    private java.lang.Boolean _supportUpsert ;
+    
+    /**
+     *  
+     * xml name: supportValuesTableSource
+     * 
+     */
+    private java.lang.Boolean _supportValuesTableSource ;
     
     /**
      *  
@@ -195,15 +250,14 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     /**
      *  
      * xml name: useAsInFrom
-     * select xx from t as v 这种语句是否允许使用as，oracle不允许使用as
+     * 
      */
     private java.lang.Boolean _useAsInFrom ;
     
     /**
      *  
      * xml name: useGetStringForDate
-     * 使用ResultSet.getString来获取日期时间类型的值。
-     * h2数据库的Date类型读取存在问题。1899以前的日期按照Date读取会少一天，例如1899-02-03会变成1899-02-02。所以需要改成按照字符串格式读取
+     * 
      */
     private java.lang.Boolean _useGetStringForDate ;
     
@@ -247,6 +301,44 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     
     /**
      * 
+     * xml name: supportCube
+     *  
+     */
+    
+    public java.lang.Boolean getSupportCube(){
+      return _supportCube;
+    }
+
+    
+    public void setSupportCube(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._supportCube = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: supportDdlTransaction
+     *  
+     */
+    
+    public java.lang.Boolean getSupportDdlTransaction(){
+      return _supportDdlTransaction;
+    }
+
+    
+    public void setSupportDdlTransaction(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._supportDdlTransaction = value;
+           
+    }
+
+    
+    /**
+     * 
      * xml name: supportDeleteFromJoin
      *  
      */
@@ -267,7 +359,7 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     /**
      * 
      * xml name: supportDeleteTableAlias
-     *  delete语句是否允许表别名。例如 delete my_table a where ...
+     *  
      */
     
     public java.lang.Boolean getSupportDeleteTableAlias(){
@@ -361,9 +453,27 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     
     /**
      * 
+     * xml name: supportLateral
+     *  
+     */
+    
+    public java.lang.Boolean getSupportLateral(){
+      return _supportLateral;
+    }
+
+    
+    public void setSupportLateral(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._supportLateral = value;
+           
+    }
+
+    
+    /**
+     * 
      * xml name: supportNullsFirst
-     *  对于不支持的数据库，可以通过
-     * order by if(isnull(field),0,1), field来模拟
+     *  
      */
     
     public java.lang.Boolean getSupportNullsFirst(){
@@ -382,7 +492,7 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     /**
      * 
      * xml name: supportOutputForUpdate
-     *  Update语句支持output子句
+     *  
      */
     
     public java.lang.Boolean getSupportOutputForUpdate(){
@@ -419,8 +529,46 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     
     /**
      * 
+     * xml name: supportReturningForDelete
+     *  
+     */
+    
+    public java.lang.Boolean getSupportReturningForDelete(){
+      return _supportReturningForDelete;
+    }
+
+    
+    public void setSupportReturningForDelete(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._supportReturningForDelete = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: supportReturningForInsert
+     *  
+     */
+    
+    public java.lang.Boolean getSupportReturningForInsert(){
+      return _supportReturningForInsert;
+    }
+
+    
+    public void setSupportReturningForInsert(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._supportReturningForInsert = value;
+           
+    }
+
+    
+    /**
+     * 
      * xml name: supportReturningForUpdate
-     *  Update语句增加returning子句支持
+     *  
      */
     
     public java.lang.Boolean getSupportReturningForUpdate(){
@@ -451,6 +599,25 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
         checkAllowChange();
         
         this._supportRightJoin = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: supportRollup
+     *  
+     */
+    
+    public java.lang.Boolean getSupportRollup(){
+      return _supportRollup;
+    }
+
+    
+    public void setSupportRollup(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._supportRollup = value;
            
     }
 
@@ -591,7 +758,7 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     /**
      * 
      * xml name: supportUpdateTableAlias
-     *  update语句是否允许表别名。例如 update my_table a where ...
+     *  
      */
     
     public java.lang.Boolean getSupportUpdateTableAlias(){
@@ -603,6 +770,44 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
         checkAllowChange();
         
         this._supportUpdateTableAlias = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: supportUpsert
+     *  
+     */
+    
+    public java.lang.Boolean getSupportUpsert(){
+      return _supportUpsert;
+    }
+
+    
+    public void setSupportUpsert(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._supportUpsert = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: supportValuesTableSource
+     *  
+     */
+    
+    public java.lang.Boolean getSupportValuesTableSource(){
+      return _supportValuesTableSource;
+    }
+
+    
+    public void setSupportValuesTableSource(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._supportValuesTableSource = value;
            
     }
 
@@ -686,7 +891,7 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     /**
      * 
      * xml name: useAsInFrom
-     *  select xx from t as v 这种语句是否允许使用as，oracle不允许使用as
+     *  
      */
     
     public java.lang.Boolean getUseAsInFrom(){
@@ -705,8 +910,7 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     /**
      * 
      * xml name: useGetStringForDate
-     *  使用ResultSet.getString来获取日期时间类型的值。
-     * h2数据库的Date类型读取存在问题。1899以前的日期按照Date读取会少一天，例如1899-02-03会变成1899-02-02。所以需要改成按照字符串格式读取
+     *  
      */
     
     public java.lang.Boolean getUseGetStringForDate(){
@@ -739,17 +943,23 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
         
         out.putNotNull("supportBatchUpdate",this.getSupportBatchUpdate());
         out.putNotNull("supportBatchUpdateCount",this.getSupportBatchUpdateCount());
+        out.putNotNull("supportCube",this.getSupportCube());
+        out.putNotNull("supportDdlTransaction",this.getSupportDdlTransaction());
         out.putNotNull("supportDeleteFromJoin",this.getSupportDeleteFromJoin());
         out.putNotNull("supportDeleteTableAlias",this.getSupportDeleteTableAlias());
         out.putNotNull("supportExecuteLargeUpdate",this.getSupportExecuteLargeUpdate());
         out.putNotNull("supportFullJoin",this.getSupportFullJoin());
         out.putNotNull("supportILike",this.getSupportILike());
         out.putNotNull("supportLargeMaxRows",this.getSupportLargeMaxRows());
+        out.putNotNull("supportLateral",this.getSupportLateral());
         out.putNotNull("supportNullsFirst",this.getSupportNullsFirst());
         out.putNotNull("supportOutputForUpdate",this.getSupportOutputForUpdate());
         out.putNotNull("supportQueryTimeout",this.getSupportQueryTimeout());
+        out.putNotNull("supportReturningForDelete",this.getSupportReturningForDelete());
+        out.putNotNull("supportReturningForInsert",this.getSupportReturningForInsert());
         out.putNotNull("supportReturningForUpdate",this.getSupportReturningForUpdate());
         out.putNotNull("supportRightJoin",this.getSupportRightJoin());
+        out.putNotNull("supportRollup",this.getSupportRollup());
         out.putNotNull("supportRowValueConstructor",this.getSupportRowValueConstructor());
         out.putNotNull("supportSavePoint",this.getSupportSavePoint());
         out.putNotNull("supportSequence",this.getSupportSequence());
@@ -758,6 +968,8 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
         out.putNotNull("supportTruncateTable",this.getSupportTruncateTable());
         out.putNotNull("supportUpdateFromJoin",this.getSupportUpdateFromJoin());
         out.putNotNull("supportUpdateTableAlias",this.getSupportUpdateTableAlias());
+        out.putNotNull("supportUpsert",this.getSupportUpsert());
+        out.putNotNull("supportValuesTableSource",this.getSupportValuesTableSource());
         out.putNotNull("supportWindowFrameGroups",this.getSupportWindowFrameGroups());
         out.putNotNull("supportWindowFrameRange",this.getSupportWindowFrameRange());
         out.putNotNull("supportWindowFrameRows",this.getSupportWindowFrameRows());
@@ -777,17 +989,23 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
         
         instance.setSupportBatchUpdate(this.getSupportBatchUpdate());
         instance.setSupportBatchUpdateCount(this.getSupportBatchUpdateCount());
+        instance.setSupportCube(this.getSupportCube());
+        instance.setSupportDdlTransaction(this.getSupportDdlTransaction());
         instance.setSupportDeleteFromJoin(this.getSupportDeleteFromJoin());
         instance.setSupportDeleteTableAlias(this.getSupportDeleteTableAlias());
         instance.setSupportExecuteLargeUpdate(this.getSupportExecuteLargeUpdate());
         instance.setSupportFullJoin(this.getSupportFullJoin());
         instance.setSupportILike(this.getSupportILike());
         instance.setSupportLargeMaxRows(this.getSupportLargeMaxRows());
+        instance.setSupportLateral(this.getSupportLateral());
         instance.setSupportNullsFirst(this.getSupportNullsFirst());
         instance.setSupportOutputForUpdate(this.getSupportOutputForUpdate());
         instance.setSupportQueryTimeout(this.getSupportQueryTimeout());
+        instance.setSupportReturningForDelete(this.getSupportReturningForDelete());
+        instance.setSupportReturningForInsert(this.getSupportReturningForInsert());
         instance.setSupportReturningForUpdate(this.getSupportReturningForUpdate());
         instance.setSupportRightJoin(this.getSupportRightJoin());
+        instance.setSupportRollup(this.getSupportRollup());
         instance.setSupportRowValueConstructor(this.getSupportRowValueConstructor());
         instance.setSupportSavePoint(this.getSupportSavePoint());
         instance.setSupportSequence(this.getSupportSequence());
@@ -796,6 +1014,8 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
         instance.setSupportTruncateTable(this.getSupportTruncateTable());
         instance.setSupportUpdateFromJoin(this.getSupportUpdateFromJoin());
         instance.setSupportUpdateTableAlias(this.getSupportUpdateTableAlias());
+        instance.setSupportUpsert(this.getSupportUpsert());
+        instance.setSupportValuesTableSource(this.getSupportValuesTableSource());
         instance.setSupportWindowFrameGroups(this.getSupportWindowFrameGroups());
         instance.setSupportWindowFrameRange(this.getSupportWindowFrameRange());
         instance.setSupportWindowFrameRows(this.getSupportWindowFrameRows());

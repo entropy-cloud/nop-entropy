@@ -78,33 +78,44 @@
 
 `supportDdlTransaction=true`：
 
-1. 开启迁移单元事务（`REQUIRES_NEW`）。
-2. 变更执行与账本写入在同一事务内：`RUNNING` → 执行 → `SUCCEEDED` 都随事务提交或回滚。
-3. 失败：事务回滚，变更账本回到进入前的状态；另起单元写 `FAILED` 摘要。
-4. 崩溃：连接关闭时数据库回滚未提交的 DDL；重启看不到 `RUNNING` 残留。
+1. 开启迁移单元事务（`REQUIRES_NEW`），并确认拿到的是已打开的事务；锁获取、账本引导、单元前的读取/校验/计划与种子行都在单元之外的独立挂起作用域内完成。
+2. 单元范围从 `beginApply`（`PENDING`/可重复 `SUCCEEDED` → `RUNNING`）到终态 `finishApply`。变更执行与账本写入在同一事务内：`RUNNING` → 执行 → `SUCCEEDED` 都随事务提交或回滚。
+3. 失败：任何 `Throwable`（含 `notRollback` 的 `NopException` 与 `Error`）都必须使事务回滚，不依赖“异常缺省恰好会回滚”；失败必须在单元内抛出，不在单元内决定是否继续下一条。
+4. 回滚后 history 回到单元前状态（通常 `PENDING`）：另起 `REQUIRES_NEW` 单元写 `FAILED` 摘要（`beginApply` + `finishApply(FAILED)`）。`beginApply` 之前失败保持 `PENDING`；可重复迁移此前已 `SUCCEEDED` 时恢复 `SUCCEEDED`（不改记 `FAILED`）；若重读仍是 `RUNNING`（隐式提交方言可能已提交意图行），保留 `RUNNING` 交恢复流程，不强写 `DIRTY`/`FAILED`。
+5. 提交报失败：结果未知。新连接重读 history 再分支：`SUCCEEDED` 报“已提交”、`PENDING` 按干净失败记录、`RUNNING` 交恢复流程；绝不写 `SUCCEEDED`，也不强写 `DIRTY`。
+6. 崩溃：连接关闭时数据库回滚未提交的 DDL；重启看不到 `RUNNING` 残留。
 
 这条路径是真正原子的，前提是能力位经过真库验证。
 
 ### 4.2 不支持 DDL 事务的方言
 
-`supportDdlTransaction=false`：**不注册迁移单元事务，并挂起调用方事务**（`NOT_SUPPORTED` / `runWithoutTransaction`；事务管理器不支持挂起则类型化拒绝）。变更执行走 `IJdbcTemplate` 的 `SUPPORTS`（无环境事务即自动提交），每次账本写入用 `ITransactionTemplate.runWithoutTransaction` 显式独立提交。MySQL/Oracle 等 DDL 隐式提交的方言必须为 false，不得把“事务内回滚”写在纸面上。
+`supportDdlTransaction=false`：**不注册迁移单元事务，并挂起调用方事务**。一个迁移单元整体由一个 `runWithoutTransaction` 作用域包住；进入作用域后必须确认该 querySpace 没有已注册/已打开的事务，否则类型化拒绝（挂起不可保证时绝不加入调用方事务，零变更零账本写）。变更执行走 `IJdbcTemplate` 的 `SUPPORTS`（无环境事务即自动提交），因此每次账本写入都独立提交，不需要也没有第二条事务边界。MySQL/Oracle/H2 等 DDL 隐式提交的方言必须为 false，不得把“事务内回滚”写在纸面上。
 
 ```
-history.state = RUNNING (apply_attempt=n, fencing)
+history.state = RUNNING (apply_attempt=n, fencing)     # 意图
 for change in changes:
-    change.state = RUNNING
+    change.state = RUNNING                              # 意图
     execute(change)
-    change.state = SUCCEEDED
-history.state = SUCCEEDED
+    change.state = SUCCEEDED                            # 结果
+history.state = SUCCEEDED                               # 终态
+
+on failure:
+    change.state = FAILED; 后续变更 = SKIPPED
+    history.state = 有成功前缀 ? DIRTY : FAILED
 ```
 
+- 写序固定为 history `RUNNING` → 每变更意图 → 执行 → 结果 → history 终态；失败摘要（change `FAILED`/`SKIPPED`、history `FAILED`/`DIRTY`）也在同一个挂起作用域内写。本路径不做补偿。
 - 每次写入都是带期望状态的条件更新；0 行即并发冲突，响亮失败。
-- 崩溃或进程被杀：留下 `RUNNING` 行。下次命令在持锁后发现它，标 `DIRTY`，**不自动重放**。
+- **终态为 `DIRTY` 时命令必须停止**：`failOnError` 只决定已记 `FAILED` 的迁移之后是否继续下一条，`DIRTY` 不受 `failOnError` 或 `fail-fast` 影响（成功前缀的补偿属恢复流程）。
+- **账本写失败立即中止**：不再执行后续变更。变更已执行但结果行写失败时，history 与 change 保持 `RUNNING`（可检测的待修状态），既不记成功也不重试。
+- 崩溃或进程被杀：留下 `RUNNING` 行，可检测且**不自动重放**。恢复决策表执行前，下一次命令对 `RUNNING` 以类型化冲突拒绝；完整的 `DIRTY` 判定与修复选项见 §五。
 - 单条 DDL 在多库上是原子的（要么生效要么不生效），但一个变更可能渲染成多条语句（例如建表 + 注释），因此 `atomicity` 必须声明；多语句变更的崩溃恢复按 §五决策表处理。
 
 ### 4.3 账本写入失败
 
 账本写不进去时，迁移命令必须失败，不能继续执行数据库变更（否则执行了却无法记账）。账本异常与迁移异常分别上报。
+
+变更已执行但结果行写失败时，history 与 change 行保持 `RUNNING`：这是显式的待修状态，命令立即中止，不重试、不继续后续变更，也不把已执行的变更记成成功。下一次命令遇到 `RUNNING` 历史行以类型化冲突拒绝，直到恢复流程（§五）处理它。
 
 ## 五、崩溃与恢复决策表
 
@@ -118,6 +129,8 @@ history.state = SUCCEEDED
 | 非事务路径，守卫 `UNSATISFIED` 且 `MULTI_STATEMENT` | 可能部分完成 | `DIRTY`，人工裁定 |
 | 非事务路径，守卫 `CONFLICT` / `UNKNOWN` | 不确定 | `DIRTY`，人工裁定 |
 | 数据变更 / `sql` / `customChange` | 无守卫 | `DIRTY`，人工裁定 |
+
+在恢复流程执行之前，`RUNNING` 残留是阻塞性状态：下一次命令以类型化冲突拒绝，绝不自动重放。`DIRTY` 的完整判定与修复选项由恢复流程拥有，迁移执行本身只负责留下可检测的状态。
 
 `DIRTY` 的修复选项：
 
@@ -135,8 +148,12 @@ history.state = SUCCEEDED
 ```
 on failure(entry, error):
     if inTransaction:
-        rollback
-        record FAILED(entry, error)          // 新事务单元
+        rollback unit                         // any Throwable; never commit a failed unit
+        reread history on a fresh connection
+        if state == RUNNING:  report UNKNOWN, leave for recovery   // no forced DIRTY/FAILED
+        if entry was SUCCEEDED before:  keep SUCCEEDED, return FAILED
+        if state == PENDING and beginApply had succeeded:
+            new unit: beginApply + finishApply(FAILED, error)
         return FAILED
     else:
         record FAILED(change, error)
@@ -150,7 +167,9 @@ on failure(entry, error):
 
 - `failOnError=true`：命令立即停止。
 - `failOnError=false`：只有在失败迁移已进入 `FAILED`/`COMPENSATED` 时才能继续下一条；`DIRTY` 永远停止。
+- `fail-fast` 与 `failOnError` 只影响 `FAILED` 之后是否继续：终态为 `DIRTY` 时命令必须停止，二者都不能越过它。
 - 失败迁移的后续变更不再执行。
+- 提交结果不确定不是失败也不是成功：必须按重读的 history 状态分支（见 §4.1 第 5 点），不得直接写终态。
 
 ### 6.2 补偿
 
@@ -271,7 +290,7 @@ nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 
 ### 8.3 API
 
-`IMigrationEngine` 接受 `MigrationContext`（querySpace、dialect、jdbcTemplate、可选 ormTemplate、transactionTemplate、lock、options），返回 `MigrationResult` / `MigrationPlan` / `MigrationInfo` / `ValidationResult`。API 不读取全局单例，也不依赖 CLI 参数。
+`IMigrationEngine` 接受 `MigrationContext`（querySpace、dialect、jdbcTemplate、可选 ormTemplate、lock、options；事务模板不在 context 中，唯一来源是 `jdbcTemplate.txn()`），返回 `MigrationResult` / `MigrationPlan` / `MigrationInfo` / `ValidationResult`。API 不读取全局单例，也不依赖 CLI 参数。
 
 多 querySpace：每个 querySpace 构建独立的渲染器/账本/执行器/锁子图，按 querySpace 字典序逐个执行。每个 querySpace 的整轮锁在它的命令执行期间独占持有，释放后才获取下一个；同一时刻最多一把迁移锁，不并行持有。失败按 querySpace 隔离报告。缺省在第一个失败的 querySpace 停止；`fail-fast=false` 继续下一个但仍以失败退出。跨 querySpace 无原子性。
 
@@ -332,6 +351,7 @@ EQL 与 SQL 在渲染后必须经过语句校验：`eql` 恰好一条 DML；`sql
 - 计划渲染是惰性的；`plan --sql` 才渲染全部语句。
 - 数据变更应使用集合式 EQL，而不是逐行循环；超大搬运不属于本引擎。
 - 账本增长由保留策略管理：历史/变更行可归档，但当前 apply attempt 与补偿记录必须保留。
+- **连接预算**：迁移命令的单元事务 1 条连接 + 锁续期 1 条连接 = 2，因此调用方事务在 `migrate` 前不持连接（连接懒获取）是该预算成立的前提；调用方已持连接时，迁移仍只用一条连接顺序执行，续期在需要第二条连接时可能等待，但命令有界完成、不死锁。续期线程不参与任何事务。
 
 ## 十三、拒绝了什么
 

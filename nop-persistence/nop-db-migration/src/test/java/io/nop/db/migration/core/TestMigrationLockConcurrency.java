@@ -7,6 +7,7 @@
  */
 package io.nop.db.migration.core;
 
+import io.nop.db.migration.SqlEscapeHatchPolicy;
 import io.nop.commons.concurrent.lock.impl.LocalResourceLockManager;
 import io.nop.core.resource.component.AbstractComponentModel;
 import io.nop.dao.dialect.IDialect;
@@ -86,6 +87,8 @@ class TestMigrationLockConcurrency extends AbstractMigrationTestCase {
 
     private MigrationContext newContext(DbMigrationModel migration) {
         MigrationContext context = new MigrationContext();
+        // this test deliberately uses the <sql> escape hatch / legacy SQL
+        context.setSqlEscapeHatchPolicy(SqlEscapeHatchPolicy.ALLOW);
         context.setJdbcTemplate(jdbcTemplate);
         context.setDialect(dialect);
         context.setQuerySpace("default");

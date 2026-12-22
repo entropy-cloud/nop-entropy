@@ -7,6 +7,7 @@
  */
 package io.nop.db.migration.core;
 
+import io.nop.db.migration.SqlEscapeHatchPolicy;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -185,6 +186,8 @@ class TestMigrationLockProviderSelection extends AbstractMigrationTestCase {
 
     private MigrationContext newContext() {
         MigrationContext context = new MigrationContext();
+        // this test deliberately uses the <sql> escape hatch / legacy SQL
+        context.setSqlEscapeHatchPolicy(SqlEscapeHatchPolicy.ALLOW);
         context.setJdbcTemplate(jdbcTemplate);
         context.setDialect(dialect);
         context.setQuerySpace("default");

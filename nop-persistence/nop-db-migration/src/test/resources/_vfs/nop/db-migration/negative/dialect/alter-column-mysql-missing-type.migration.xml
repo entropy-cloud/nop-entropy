@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="4.0.3"
+  description="Dialect negative: MySQL needs newType to alter nullability"
+  author="wi6">
+
+  <changeset>
+    <alterColumn id="neg-alter-column-mysql" tableName="neg_alter" columnName="name"
+                 newNullable="false"/>
+  </changeset>
+</migration>

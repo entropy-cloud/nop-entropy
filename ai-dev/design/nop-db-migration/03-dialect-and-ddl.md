@@ -50,6 +50,8 @@
 
 其余差异（注释内联还是 `COMMENT ON`、自增形态、`ALTER COLUMN` 语法、索引删除是否带表名）优先由 `ddl_*.xlib` 模板封装；只有确实需要 Java 行为分支时才新增能力位。新增能力位必须同步 `dialect.xdef`、官方生成器重生成的 `_gen`、以及各 `dialect.xml` 的显式取值（不得依赖 null→false 的隐式默认来表达“支持”）。
 
+**`supportDdlTransaction` 的取值纪律**：该能力位已在 `dialect.xdef` 的 `<features>` 声明，accessor 为 `IDialect.isSupportDdlTransaction()`（未配置/片段归一为 `false`，不存在 null→true）。语义严格限定为「该方言的 DDL 可以在显式事务中回滚」，不得复用已软弃用的 `supportTransaction`（后者是未接线的旧位，true 只表示“普通事务”）。`geo-support` / `window-expr-support` 是组合片段，不写该属性；其余每个可加载的方言文件（含 `default` 合并基线）都显式写值，不靠继承。当前全部生产方言为 `false`：没有任何方言取得真库上的 DDL 回滚证据。H2 族的 DDL 是隐式提交的（事务内建表后 `rollback`，表仍存在），MySQL 族与 Oracle 族同理，因此这些方言永不为 `true`，也不得作为「DDL 失败零残留」的证据。翻转判据见 §八。
+
 ## 四、DDL 渲染管线
 
 ```mermaid
@@ -66,13 +68,16 @@ flowchart LR
 
 ### 4.1 语句表示
 
-`IMigrationRenderer` 输出有序的 `MigrationStatement`：
+`IMigrationRenderer` 输出有序的 `MigrationStatement`，恰好四种：
 
-- `DdlStatement`：携带变更 id、DDL 种类与中性输入模型。
-- `EqlStatement`：EQL 编译后的方言 SQL 与绑定参数。
-- `EscapeHatchStatement`：`sql` / `customChange` 产生，带 `UNSAFE_SQL` 标记。
+- `DdlStatement`：身份（变更 id、迁移版本、changeset 序号、DDL 种类）+ 中性输入模型（逻辑表/列/索引等）+ 渲染后的 SQL 与有序参数。
+- `EqlStatement`：EQL 编译后的方言 SQL 与绑定参数。生产者是 EQL 编译器，不是结构变更处理器。
+- `DmlStatement`：已渲染的 DML SQL + 有序参数 + 变更 id + `unsafeLegacyWhere` 标记。`insert` / `update` / `delete` 是可执行的已渲染 DML：既不是 DDL，也不是已编译 EQL，更不是逃生舱。谓词来自 legacy SQL 文本时 `unsafeLegacyWhere=true`，受 `sql-escape-hatch` 策略约束。
+- `EscapeHatchStatement`：`sql` / `customChange` 产生，带 `UNSAFE_SQL` 标记与来源。
 
-语句是预览与执行共用的唯一中间表示（A9）：`plan --sql`、`migrate --dry-run` 与真实执行看到的是同一组语句。
+语句是纯数据：不含执行器、回调、连接或渲染器。它是预览与执行共用的唯一中间表示（A9）：`plan --sql`、`migrate --dry-run` 与真实执行看到的是同一组语句，执行期不得重新渲染。
+
+`DmlStatement` 单独存在的原因：数据变更既不能伪装成 DDL（它不是结构变更），也不能在 WI18 之前伪装成 `EqlStatement`（本基线没有 EQL 运行时）。把「已渲染 DML」显式建模，才能在保留现有字面量渲染行为的同时，让参数列表与 legacy 谓词风险成为可审阅的语句属性。
 
 ### 4.2 DDL 输入模型
 
@@ -163,6 +168,39 @@ flowchart LR
 多库结论纪律：T3 未覆盖的方言，文档与 `info` 只能标 `[未实测]`，不得写成已支持。
 
 **能力位验证**：`supportDdlTransaction` 在测试中允许显式覆盖。对每个候选方言分别运行 `true`（事务路径）与 `false`（检查点路径）；只有两条路径都通过、且 `true` 路径在失败注入下确实零残留，才允许在该方言的 `dialect.xml` 中置 `true`。运行期缺省始终 `false`。
+
+**`supportDdlTransaction` 翻转判据（缺一不可）**：
+
+1. T2 测试证明该方言文件有显式取值（不是继承或 null 缺省）。
+2. 该方言的真库上，`true` 路径的失败注入证明零残留（变更效果与账本半行都不存在）。
+3. 同一方言的 `false` 路径通过，且失败残留可检测（`RUNNING` / `DIRTY` 可读，不盲重放、不记成功）。
+4. 本档的能力位取值表与多库验证矩阵同步更新。
+5. 不得仅凭 H2 或其它隐式提交方言的能力位覆盖翻转。
+
+隐式提交方言（H2 族、MySQL 族、Oracle 族）永远不满足判据 2，因此永远保持 `false`。H2 的 DDL 实测为隐式提交（事务内建表后 `rollback`，表仍存在），所以 H2 只能用于 `true` 路径的 **DML** 接线证据，不能用于 DDL 零残留证据。
+
+**`supportDdlTransaction` 取值表**（生产方言；取值以 `dialect.xdef` 与各 `*.dialect.xml` 为准）：
+
+| 方言 | 取值 | 证据 / 理由 |
+|---|---|---|
+| `h2`、`h2gis` | `false` | H2 的 DDL 隐式提交：**不可回滚**，永不翻转 |
+| `mysql`、`mysql5.7`、`mariadb` | `false` | MySQL 族 DDL 隐式提交：**不可回滚**，永不翻转 |
+| `oracle`、`oracle-reverse` | `false` | Oracle 族 DDL 隐式提交：**不可回滚**，永不翻转 |
+| `postgresql`、`postgis`、`mssql`、`duckdb`、`db2`、`dm`、`es`、`tdengine` | `false` | 真库 DDL 回滚证据未取得 `[未实测]`；保持 false，不得写成支持 |
+| `default` | `false` | 合并基线；子方言逐文件显式取值，不靠继承 |
+| `geo-support`、`window-expr-support` | 不声明 | mixin 片段；写值会污染全部子方言 |
+
+没有任何生产方言为 `true`：本档不声明任何方言支持 DDL 事务。`true` 路径的机制证据只在测试中通过显式能力位覆盖 + 可事务化的 DML 取得；隐式提交方言的 DDL 永远不能作为事务性证据。
+
+**真库验证交接**（方言翻转不在本档声明范围内）：
+
+1. 翻转判据：见上，五条缺一不可。
+2. H2 不可用证据：H2 DDL 隐式提交（`TestH2DdlTransactionProbe`），H2 永不 true。
+3. 隐式提交方言清单：H2 族、MySQL 族、Oracle 族。
+4. 两路径测试形态：true 路径用显式能力位覆盖 + DML；false 路径用 DDL 验证残留可检测、`DIRTY`/检查点、不盲重放。覆盖层只改 `supportDdlTransaction` 查询，其它方言能力与已废弃的 `supportTransaction` 取值不变。
+5. 半提交验收：账本结果写失败、提交结果未知、误配 true 的 DDL 失败三种场景都不得得到 `SUCCEEDED`；误配 true 的 H2 DDL 失败留下文档化的 `RUNNING` 交恢复流程。
+
+真库矩阵、两路径矩阵与翻转由 `ai-dev/backlog/nop-db-migration-v2-roadmap.md` 中的真库验证工作项承接。
 
 ## 九、拒绝了什么
 

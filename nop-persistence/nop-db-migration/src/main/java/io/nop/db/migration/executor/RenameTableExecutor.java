@@ -7,51 +7,23 @@
  */
 package io.nop.db.migration.executor;
 
-import io.nop.commons.util.StringHelper;
-import io.nop.core.lang.sql.SQL;
 import io.nop.core.resource.component.AbstractComponentModel;
 import io.nop.dao.dialect.IDialect;
+import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.core.MigrationContext;
-import io.nop.db.migration.model.RenameTableChange;
+import io.nop.db.migration.render.RenameTableHandler;
 
+/**
+ * Legacy shell of the {@code renameTable} change. The rendering lives in
+ * {@link RenameTableHandler}; this class only keeps the executor seam for tests
+ * that call it directly.
+ */
 public class RenameTableExecutor implements IChangeExecutor {
 
-    public static final String CHANGE_TYPE = "renameTable";
+    public static final String CHANGE_TYPE = ChangeTypes.RENAME_TABLE;
 
     @Override
     public void execute(AbstractComponentModel change, MigrationContext context, IDialect dialect) {
-        RenameTableChange renameTable = (RenameTableChange) change;
-        String oldTableName = renameTable.getOldTableName();
-        String newTableName = renameTable.getNewTableName();
-        if (StringHelper.isBlank(oldTableName) || StringHelper.isBlank(newTableName)) {
-            return;
-        }
-        String sql = buildRenameTableSql(renameTable, dialect);
-        if (StringHelper.isNotBlank(sql)) {
-            context.getJdbcTemplate().executeUpdate(
-                SQL.begin()
-                    .querySpace(context.getQuerySpace())
-                    .name("rename-table-" + oldTableName)
-                    .append(sql)
-                    .end()
-            );
-        }
-    }
-
-    @Override
-    public String generateRollbackSql(AbstractComponentModel change, IDialect dialect) {
-        RenameTableChange renameTable = (RenameTableChange) change;
-        return "ALTER TABLE " + dialect.escapeSQLName(renameTable.getNewTableName()) +
-               " RENAME TO " + dialect.escapeSQLName(renameTable.getOldTableName());
-    }
-
-    @Override
-    public boolean supports(String changeType) {
-        return CHANGE_TYPE.equals(changeType);
-    }
-
-    protected String buildRenameTableSql(RenameTableChange change, IDialect dialect) {
-        return "ALTER TABLE " + dialect.escapeSQLName(change.getOldTableName()) +
-               " RENAME TO " + dialect.escapeSQLName(change.getNewTableName());
+        LegacyExecutorAdapter.renderAndExecute(new RenameTableHandler(), change, context, dialect);
     }
 }
