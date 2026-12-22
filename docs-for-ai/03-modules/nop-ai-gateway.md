@@ -44,6 +44,10 @@
 - **装配**：`io.nop.ai.gateway.login.ChannelLoginApiBizModel`（`ai-gateway-defaults.beans.xml`，FQCN id + `ioc:type="@bean:id"`）；`IChannelBindProvider` 实现按类型 collect-beans 自动收集（无提供者时 `loginByScan` 首次调用显式失败，不静默）。
 - **暴露**：BizModel 薄入口 + Processor 承载编排（审计 AI-7 拆分）。
 
+## 多用户接入（设计已定，实现随路线图推进）
+
+外部 agent 以「网关 URL + token」接入：token 为虚拟 key 或 Keycloak JWT，网关解析用户后按 (user, model) 换取真实凭据并过滤授权后端。三个 SPI（token 解析 / user 凭据解析 / 候选过滤）与失败语义、拦截器挂载链、Responses 语义子集、部署约束——设计文档 03-multi-user-access-design.md（位于 ai-dev/design/nop-ai-gateway/ 目录，platform-dev 文档，非 docs-for-ai 路由）为权威来源。
+
 ## 连带依赖清单
 
 引入 channel/login 能力时随 nop-ai-gateway 一并引入的依赖（均为 compile scope，除非标注可选）：

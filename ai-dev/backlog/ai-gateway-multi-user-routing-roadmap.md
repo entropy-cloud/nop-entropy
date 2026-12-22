@@ -25,11 +25,11 @@
 > **全文件唯一的动态状态区。更新状态只改这里。**
 > 格式约束：状态必须是该行**最后一个反引号 token**。
 
-- **WI1** 设计文档完善：新增 ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md（WI1 交付物，尚待创建）（三 SPI 契约、拦截器挂载链、wire 编解码边界、语义子集声明、部署约束）+ 更新 owner doc `docs-for-ai/03-modules/nop-ai-gateway.md`: `todo`
+- **WI1** 设计文档完善：ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md（三 SPI 契约、拦截器挂载链、wire 编解码边界、语义子集声明、部署约束）+ owner doc `docs-for-ai/03-modules/nop-ai-gateway.md` 多用户接入节（draft review 2 轮通过，Blocker/Major 清零）: `planned`
 - **WI2** 消息 wire 编解码实验与实现：`ChatMessage` 增加 parts 结构化视图（String API 兼容保留）+ OpenAI/Anthropic wire 双向编解码器（含流式）+ **真实 agent 报文 round-trip 实验集**（E-1，⚠️ 阻塞门 G-1）: `todo`
 - **WI3** OpenAI 兼容入口：`/v1/chat/completions`（流式/非流式）+ `/v1/models`（按 entitlement 聚合）+ 统一 OpenAI error wire 出口（errorClassification→wire 映射）（⚠️ 阻塞门 G-2）: `todo`
 - **WI4** `IGatewayTokenResolver` SPI：`VirtualKeyTokenResolver`（token 表：hash/scope/过期/配额）+ `KeycloakJwtTokenResolver`（JWKS 缓存验签 + claims 映射）替换 `AiAuthGatewayInterceptor` 静态白名单（⚠️ 阻塞门 G-3）: `todo`
-- **WI5** 凭证与授权 SPI：`IUserModelCredentialResolver`（DB 表实现 + 外部发证接口适配器，user 维度优先、miss 回退平台默认 `IAiModelCredentialResolver` 保证零回归）+ `IUserModelEntitlement`（候选集过滤）+ failover 每 attempt 动态取凭据 + `ConcurrencyRegistry` 记账键扩为 user+account（⚠️ 阻塞门 G-4）: `todo`
+- **WI5** 凭证与授权 SPI：`IUserModelCredentialResolver`（DB 表实现 + 外部发证接口适配器，user 维度优先、miss 回退平台默认 `IAiModelCredentialResolver` 保证零回归）+ `IUserModelEntitlement`（候选集过滤）+ failover 每 attempt 动态取凭据 + per-user 限额由虚拟 key 配额承担（`ConcurrencyRegistry` 键保持 `(provider, accountKey)` 账号级，见 03-multi-user-access-design.md §四.5）（⚠️ 阻塞门 G-4）: `todo`
 - **WI6** 本地 LLM 实测中转验证（E-2～E-5）：本地 LLM 服务作后端，真实 agent 作前端，网关全链路实测（⚠️ 阻塞门 G-5，依赖 WI2/WI3/WI4/WI5）: `todo`
 - **WI7** 用量/配额/管理面收口：per-user 用量记账（复用 `ChatUsage`）+ 请求审计日志（userId/model/backend account，凭据不落日志）+ 管理端 CRUD 页面（nop-ai-web）+ `docs-for-ai` owner doc 与部署说明更新: `todo`
 
@@ -51,7 +51,7 @@
 
 交付物（design 是规范性文档，按 `ai-dev/design/00-design-writing-guide.md` 写）：
 
-1. ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md（WI1 交付物，尚待创建）：
+1. ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md（已创建，2 轮独立评审通过）：
    - 三个 SPI 的 Java 契约与失败语义（`IGatewayTokenResolver` / `IUserModelCredentialResolver` / `IUserModelEntitlement`），全部 fail-closed，错误码走 `NopAiGatewayErrors` 规范形态；
    - 拦截器挂载链与 gateway.xml 装配示例（沿用既有 MOUNT CONTRACT：bean 注册≠生效）；
    - wire 编解码边界与 **Responses 前端的语义子集声明**（服务端 state / previous_response_id / encrypted reasoning 跨方言不保留，同方言透传保留）；
@@ -97,7 +97,7 @@
 - `nop_ai_user_account` 表（userId × provider/modelClass × accountKey/baseUrl/优先级/启停）+ 管理端 CRUD（WI7 出页面，本 WI 先出 DAO/BizModel）；
 - `IUserModelCredentialResolver`：user 维度优先 → miss 回退平台默认（零回归）；解析结果缓存 (userId, modelClass, model)，`validUntil` 失效；外部发证接口适配器（HTTP 契约 + fail-closed）作为第二实现；
 - `IUserModelEntitlement.filter(user, candidates)` 接入 `ModelClassRouter` 候选链（缺省 AllowAll 零回归）；
-- failover 改造：换候选时每 attempt 调 resolver 填 `ChatOptions.accountKey/accountBaseUrl`（机制不变、来源动态化）；`ConcurrencyRegistry` 记账键 user+account。
+- failover 改造：换候选时每 attempt 调 resolver 填 `ChatOptions.accountKey/accountBaseUrl`（机制不变、来源动态化）；per-user 限额由虚拟 key 配额执行（`ConcurrencyRegistry` 键保持账号级，裁定见 03-multi-user-access-design.md §四.5）。
 出口：单测覆盖回退与失效；两个测试用户路由到不同本地后端账号（与 WI6 联合验收）。
 
 ### WI6 本地 LLM 实测中转（本图核心验证项）
