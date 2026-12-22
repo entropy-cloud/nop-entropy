@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 legacy chain step 3: string where predicate. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.2"
+           description="update legacy data"
+           author="contract">
+    <changeset>
+        <update id="legacy-update" tableName="test_legacy">
+            <columns>
+                <column name="name" value="beta"/>
+            </columns>
+            <where>id = 1</where>
+        </update>
+    </changeset>
+</migration>

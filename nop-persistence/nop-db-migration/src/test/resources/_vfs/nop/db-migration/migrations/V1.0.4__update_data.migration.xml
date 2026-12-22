@@ -5,8 +5,10 @@
   author="test">
 
   <changeset>
-    <update tableName="test_user">
-      <column name="email" value="updated@example.com"/>
+    <update id="update-user-email" tableName="test_user">
+      <columns>
+        <column name="email" value="updated@example.com"/>
+      </columns>
       <where>user_name = 'test_user_1'</where>
     </update>
   </changeset>

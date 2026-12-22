@@ -5,8 +5,10 @@
   author="test">
 
   <changeset>
-    <addColumn tableName="test_user">
-      <column name="email" type="VARCHAR" size="200" nullable="true" remark="User email address"/>
+    <addColumn id="add-email" tableName="test_user">
+      <columns>
+        <column name="email" type="VARCHAR" size="200" nullable="true" remark="User email address"/>
+      </columns>
     </addColumn>
   </changeset>
 </migration>

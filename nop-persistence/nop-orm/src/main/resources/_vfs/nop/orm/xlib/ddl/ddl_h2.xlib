@@ -4,6 +4,13 @@
      xmlns:x="/nop/schema/xdsl.xdef" xmlns:thisLib="thisLib" xmlns:c="c">
 
     <tags>
+        <!-- WI2 D7：H2 的改名语法经实测，基础模板的 RenameTable 在此覆盖为真实 SQL。 -->
+        <RenameTable>
+            <source>
+                <c:unit>alter table ${dialect.normalizeTableName(tableName)} rename to ${dialect.normalizeTableName(newTableName)}</c:unit>
+            </source>
+        </RenameTable>
+
         <!-- H2 字段定义语法: https://www.h2database.com/html/grammar.html#column_definition -->
         <ColCommentDef>
             <source>

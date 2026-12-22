@@ -8,24 +8,38 @@
 package io.nop.db.migration.core;
 
 import io.nop.api.core.time.CoreMetrics;
+import io.nop.db.migration.ledger.LedgerStates;
+
 import java.util.Date;
 
+/**
+ * Migration history row carrier. The persisted ledger stores the {@code state}
+ * token (design 01 §6.2); {@code success} is kept as a derived view so callers
+ * that only care about "applied or not" keep working without introducing a
+ * second stored fact.
+ */
 public class MigrationRecord {
-    
+
     private String version;
     private String description;
     private String type;
+    private String scriptLocation;
     private String checksum;
+    private String checksumVersion;
+    private String state;
+    private Integer attempt;
+    private String attemptKind;
+    private Integer applyAttempt;
     private long executionTime;
     private Date installedOn;
     private String installedBy;
-    private boolean success;
+    private String errorCode;
     private String errorMessage;
-    
+
     public MigrationRecord() {
     }
-    
-    public MigrationRecord(String version, String description, String checksum, 
+
+    public MigrationRecord(String version, String description, String checksum,
                           long executionTime, String installedBy) {
         this.version = version;
         this.description = description;
@@ -33,78 +47,138 @@ public class MigrationRecord {
         this.executionTime = executionTime;
         this.installedBy = installedBy;
         this.installedOn = new Date(CoreMetrics.currentTimeMillis());
-        this.success = true;
+        this.state = LedgerStates.SUCCEEDED;
     }
-    
+
     public String getVersion() {
         return version;
     }
-    
+
     public void setVersion(String version) {
         this.version = version;
     }
-    
+
     public String getDescription() {
         return description;
     }
-    
+
     public void setDescription(String description) {
         this.description = description;
     }
-    
+
     public String getType() {
         return type;
     }
-    
+
     public void setType(String type) {
         this.type = type;
     }
-    
+
+    public String getScriptLocation() {
+        return scriptLocation;
+    }
+
+    public void setScriptLocation(String scriptLocation) {
+        this.scriptLocation = scriptLocation;
+    }
+
     public String getChecksum() {
         return checksum;
     }
-    
+
     public void setChecksum(String checksum) {
         this.checksum = checksum;
     }
-    
+
+    public String getChecksumVersion() {
+        return checksumVersion;
+    }
+
+    public void setChecksumVersion(String checksumVersion) {
+        this.checksumVersion = checksumVersion;
+    }
+
+    public String getState() {
+        return state;
+    }
+
+    public void setState(String state) {
+        this.state = state;
+    }
+
+    public Integer getAttempt() {
+        return attempt;
+    }
+
+    public void setAttempt(Integer attempt) {
+        this.attempt = attempt;
+    }
+
+    public String getAttemptKind() {
+        return attemptKind;
+    }
+
+    public void setAttemptKind(String attemptKind) {
+        this.attemptKind = attemptKind;
+    }
+
+    public Integer getApplyAttempt() {
+        return applyAttempt;
+    }
+
+    public void setApplyAttempt(Integer applyAttempt) {
+        this.applyAttempt = applyAttempt;
+    }
+
     public long getExecutionTime() {
         return executionTime;
     }
-    
+
     public void setExecutionTime(long executionTime) {
         this.executionTime = executionTime;
     }
-    
+
     public Date getInstalledOn() {
         return installedOn;
     }
-    
+
     public void setInstalledOn(Date installedOn) {
         this.installedOn = installedOn;
     }
-    
+
     public String getInstalledBy() {
         return installedBy;
     }
-    
+
     public void setInstalledBy(String installedBy) {
         this.installedBy = installedBy;
     }
-    
-    public boolean isSuccess() {
-        return success;
+
+    public String getErrorCode() {
+        return errorCode;
     }
-    
-    public void setSuccess(boolean success) {
-        this.success = success;
+
+    public void setErrorCode(String errorCode) {
+        this.errorCode = errorCode;
     }
-    
+
     public String getErrorMessage() {
         return errorMessage;
     }
-    
+
     public void setErrorMessage(String errorMessage) {
         this.errorMessage = errorMessage;
+    }
+
+    /**
+     * Derived view over {@link #getState()}: a row counts as successful when its
+     * state is applied ({@code SUCCEEDED} or {@code MARKED_RAN}).
+     */
+    public boolean isSuccess() {
+        return LedgerStates.isApplied(state);
+    }
+
+    public void setSuccess(boolean success) {
+        this.state = success ? LedgerStates.SUCCEEDED : LedgerStates.FAILED;
     }
 }

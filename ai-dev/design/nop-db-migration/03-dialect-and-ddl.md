@@ -1,0 +1,178 @@
+# nop-db-migration 方言与 DDL 渲染
+
+**范围**：`IDialect` / `DialectFeatures` / `dialect.xml`、`DdlSqlCreator` 与 `ddl_*.xlib`、变更模型到 DDL 的渲染管线、零裸 JDBC 约束、多库验证
+**状态**：active（目标架构）
+
+> 本档为规范性文档：只描述当前有效设计；变更历史见 git 与 AI 开发记录区的时效性文档。
+> 模型语义见 [02-migration-model.md](02-migration-model.md)。
+
+---
+
+## 一、设计结论
+
+1. **方言只有一个入口**：`IDialect`（由 `IJdbcTemplate.getDialectForQuerySpace(querySpace)` 提供）。渲染逻辑不得读取数据库产品名做分支。
+2. **优先模板，其次能力位，最后才是名字**：能用 `ddl_{dialect}.xlib` 模板封装的语法差异，不新增 Java 分支；必须由引擎行为分流的差异，用 `DialectFeatures` 能力位；`getName()` 只允许出现在诊断信息和用户可见的 `dbms` 前置条件中。
+3. **DDL 由 `DdlSqlCreator` 的 xlib 标签渲染**，迁移模块不手写 `StringBuilder` SQL。
+4. **变更模型不伪造 `IEntityModel`**：在 nop-orm 引入最小的 DDL 输入模型，由 ORM 模型与迁移模型分别适配。
+5. **不支持的能力响亮失败**：错误码携带方言名、能力名与变更 id；绝不生成“看起来能跑”的 SQL。
+6. **零裸 JDBC 是可证明约束**：禁止导入与禁止调用点由自动化规则和测试持续证明。
+
+## 二、方言访问契约
+
+- 引擎持有 `IDialect`（来自 `MigrationContext`），不自行查找方言；调用方按 querySpace 或显式配置解析。
+- 整轮迁移在 `ReadWriteHint.runWithPrimary` 内执行：方言解析、账本与元数据探测都走主库，禁止读写分离把迁移读取路由到副本。
+- 允许使用的 `IDialect` 面：
+  - 类型：`stdToNativeSqlType`、`getNativeType`
+  - 标识符：`escapeSQLName`、`normalizeTableName`、`normalizeColumnName`、`getTableNameCase`、`getColumnNameCase`、`isReservedKeyword`
+  - 字面量：`getStringLiteral`、`getBooleanValueLiteral`、`getDateLiteral`、`getTimeLiteral`、`getDateTimeLiteral`、`getTimestampLiteral`、`getValueLiteral`
+  - 结构：`getDropTableSql`、序列方法、`getSelectFromDualSql`
+  - 能力：`isSupport*` 方法、`getDialectModel().getFeatures()`
+- 禁止使用的 `IDialect` 面：`jdbcGet*` / `jdbcSet*`（接收 `ResultSet` / `PreparedStatement`，属于 nop-dao 内部实现细节）。
+- `dialect.xml` 通过 `x:extends` 组合；迁移引擎只读组合后的模型，不读单个 XML。
+
+## 三、能力位模型
+
+`DialectFeatures` 是 `dialect.xdef` 中 `<features>` 的生成物，字段是 `Boolean`，未配置归一为保守的 `false`。
+
+**判定顺序**：
+
+1. 语法差异能在 xlib 模板内封装 → 只改模板，不加能力位。
+2. 引擎必须据此改变**行为**（是否开事务、是否允许某命令、采用哪条执行协议）→ 加能力位。
+3. 只有诊断/报告需要产品名 → 用 `IDialect.getName()`。
+
+迁移引擎已确定需要的能力位：
+
+| 能力位 | 为什么必须由引擎分流 | 缺省 |
+|---|---|---|
+| `supportDdlTransaction` | 决定失败时是回滚事务还是进入检查点/补偿协议 | `false` |
+| `supportIfExists`（若模板无法封装） | 账本/守卫对象的引导建表与删除 | `false` |
+| `supportAlterColumn` | 不支持时在计划阶段拒绝，而不是生成错误 DDL | 按模板可达性 |
+
+其余差异（注释内联还是 `COMMENT ON`、自增形态、`ALTER COLUMN` 语法、索引删除是否带表名）优先由 `ddl_*.xlib` 模板封装；只有确实需要 Java 行为分支时才新增能力位。新增能力位必须同步 `dialect.xdef`、官方生成器重生成的 `_gen`、以及各 `dialect.xml` 的显式取值（不得依赖 null→false 的隐式默认来表达“支持”）。
+
+## 四、DDL 渲染管线
+
+```mermaid
+flowchart LR
+    CH[DbChangeModel<br/>语义变更] --> MS[MigrationStatement<br/>Ddl / Eql / EscapeHatch]
+    MS --> AD[DDL 输入适配<br/>table/column/index/key/view]
+    AD --> DSC[DdlSqlCreator<br/>按方言选 ddl_xlib]
+    DSC --> XT[ddl.xlib / ddl_{dialect}.xlib]
+    XT --> SQL[方言 SQL 文本 + 参数]
+    MS --> EQLC[EQL 编译]
+    EQLC --> SQL
+    SQL --> EX[IJdbcTemplate / IOrmTemplate]
+```
+
+### 4.1 语句表示
+
+`IMigrationRenderer` 输出有序的 `MigrationStatement`：
+
+- `DdlStatement`：携带变更 id、DDL 种类与中性输入模型。
+- `EqlStatement`：EQL 编译后的方言 SQL 与绑定参数。
+- `EscapeHatchStatement`：`sql` / `customChange` 产生，带 `UNSAFE_SQL` 标记。
+
+语句是预览与执行共用的唯一中间表示（A9）：`plan --sql`、`migrate --dry-run` 与真实执行看到的是同一组语句。
+
+### 4.2 DDL 输入模型
+
+`DdlSqlCreator` 现有 API 接收 `IEntityModel` / `IColumnModel`。迁移变更模型不应伪造完整 ORM 元数据（大量方法无关，空实现会制造脆弱契约）。设计是在 `nop-orm` 提供一个最小的 DDL 输入模型：
+
+- 表：逻辑名、注释、列列表、主键、唯一键、外键、索引。
+- 列：逻辑名、`StdSqlType`、precision/scale、nullable、类型化缺省值、自增、注释。
+- 索引/键：名称、列顺序、唯一性。
+
+`DdlSqlCreator` 增加面向该模型的入口；既有 `IEntityModel` 入口与迁移模型入口都适配到同一套 xlib 标签。这样“模型驱动建表”和“迁移建表”共享同一条方言模板链，而不是两套 DDL 生成器。
+
+**确定性**：适配层必须定义全部集合的规范顺序——列按声明顺序（列顺序是建表语义），索引/唯一键/外键按逻辑名排序，索引列按声明顺序。渲染两次必须字节相等，并有测试门禁；否则“同一模型在不同机器得到同一计划”不成立。
+
+### 4.3 模板标签
+
+`ddl.xlib` 需要覆盖迁移的全部结构变更。已确认缺失的标签至少包括：
+
+- `CreateView` / `DropView`（视图体作为 EQL 编译后的 SQL 参数传入）
+- `RenameTable`
+- `CreateSequence` / `DropSequence`
+- `AddForeignKey` / `DropForeignKey`
+- `AddUniqueKey`（存在）/ `DropUniqueKey`（存在）
+
+标签中的方言差异（例如 `ALTER TABLE ... RENAME COLUMN` vs `ALTER TABLE ... CHANGE COLUMN`）只在 `ddl_{dialect}.xlib` 中表达；基础 `ddl.xlib` 定义通用形态。
+
+**`RenameTable` 的最小实现与失败语义**：`DdlSqlCreator.renameTable(tableName, newTableName)` 是唯一入口。基础 `ddl.xlib` 没有可移植的改名语法，因此**抛类型化的“不支持”**（nop-dao `ERR_SQL_FEATURE_NOT_SUPPORTED`，`sqlText=renameTable`），绝不渲染猜测 SQL；已实测方言在 `ddl_{dialect}.xlib` 覆盖为真实语法（当前为 H2 的 `ALTER TABLE ... RENAME TO ...`）。调用方（迁移引擎/账本升级）把该模板错误翻译为 `ERR_DB_MIGRATION_DIALECT_UNSUPPORTED`，携带 `dialect` 与 `capability=renameTable`；无覆盖方言不回落其他方言模板。其余方言的模板由 WI15 复用该最小实现补全。
+
+**模板归属**：这些标签属于 `nop-orm` 的 DDL 模板库，不属于 `nop-db-migration`。迁移引擎是调用方，不是第二个模板所有者；否则 dbtool 与迁移会对同一方言给出不同 DDL。该决策触碰 `nop-orm` 受保护区域，实施前须走 plan-first。
+
+## 五、类型、字面量与标识符
+
+- **类型**：只用 `StdSqlType` + precision/scale，经 `stdToNativeSqlType` 映射；映射抛错即方言不支持，包装为迁移错误（带方言、类型、变更 id）。
+- **缺省值**：迁移模型中的 `defaultValue` 是类型化值（字符串/数值/布尔/日期时间），渲染器按类型调用对应字面量方法。旧模型中的裸字符串缺省值只在 legacy 兼容档解析，并标记为可能方言相关。
+- **标识符**：模型内永远是逻辑名（不带引号、不带 schema 前缀之外的修饰）；渲染时经 `escapeSQLName`。schema 名与表名分开建模，不做字符串拼接。
+- **大小写**：由方言的 `getTableNameCase` / `getColumnNameCase` 与 `normalize*` 决定；迁移文件不写数据库大小写形式。
+- **保留字**：`isReservedKeyword` 命中时由转义处理，不靠用户手工加引号。
+
+## 六、不支持的方言能力
+
+当渲染器发现方言不支持某个变更所需的能力时：
+
+- 抛出 `ERR_DB_MIGRATION_DIALECT_UNSUPPORTED`，携带 `dialect`、`capability`、`changeId`、`migrationVersion`。
+- `plan` 阶段即失败（不是执行到一半才失败）；同一迁移中后续变更不再渲染。
+- 不回退到“另一个方言的 SQL 模板”，不忽略该变更，不静默跳过。
+- 如果某变更在该方言上可被等价改写（例如用两条语句替代一条），改写规则必须写在 xlib 模板或显式的“能力降级表”中，并同样经过多库测试。
+
+## 七、零裸 JDBC
+
+### 7.1 禁止清单
+
+在 `nop-persistence/nop-db-migration/src/main/java` 中：
+
+- 禁止导入 `java.sql.*`、`javax.sql.*`（包括 `Connection`、`Statement`、`PreparedStatement`、`CallableStatement`、`ResultSet`、`DatabaseMetaData`、`DriverManager`、`DataSource`、`SQLException`、`Timestamp` 等）。
+- 禁止调用 `IJdbcTemplate.runWithConnection(...)`（它把 `Connection` 交给回调）。
+- 禁止调用 `IDialect.jdbcGet*` / `jdbcSet*`。
+- 禁止 `new` 任何 JDBC 实现或使用 `DriverManager` / `DataSource`。
+- 时间用 `java.time` / `CoreMetrics`；结果集读取用 `IDataRow`（`IJdbcTemplate.executeQuery` 的回调）。
+
+### 7.2 允许的替代
+
+| 需求 | 替代 |
+|---|---|
+| 执行 DDL/DML | `IJdbcTemplate.executeUpdate(SQL)` / `executeMultiSql` |
+| 查询 | `IJdbcTemplate.executeQuery(SQL, callback)` + `IDataRow` |
+| 表/列/索引/外键/视图/序列是否存在 | `IJdbcTemplate.exists*` |
+| 事务 | `ITransactionTemplate.runInTransaction(...)` 或 `IJdbcTemplate.txn()` |
+| 方言 | `IJdbcTemplate.getDialectForQuerySpace(...)` |
+| 实体/ORM 语义 | `IOrmTemplate` / `IOrmSession` |
+| 参数化 | `SQL.begin().sql(text, args...)` |
+| 异常 | `NopException` + `ErrorCode` |
+
+### 7.3 证明方式
+
+1. **Checkstyle/静态规则**：模块级 `IllegalImport`（`java.sql`、`javax.sql`）与禁用调用点规则。
+2. **源码扫描测试**：JUnit 测试定位模块 `src/main/java`，拒绝禁止清单中的类型名与调用名（覆盖全限定名与 lambda 参数，不依赖 import）。
+3. **API 面审计**：迁移 SDK 只暴露允许的接口；`customChange` 的 XPL 上下文不注入 `Connection` / `DataSource`。
+4. 三项都必须进入模块构建门禁；任一项失败即构建失败。
+
+## 八、多库验证
+
+| 层级 | 内容 | 门禁 |
+|---|---|---|
+| T1 渲染金样 | 每种变更 × 每个可加载方言：断言渲染出预期 SQL，或断言类型化的“不支持”错误；不允许空语句 | 每次构建，无需容器 |
+| T2 能力一致性 | 枚举 `DialectFeatures` 与 `IDialect.isSupport*`，断言渲染器使用的每个能力都在方言模型中有显式取值 | 每次构建 |
+| T3 真库集成 | H2 全路径；MySQL / PostgreSQL / Oracle / SQL Server（按可用镜像）跑 migrate / rollback / validate / repair / 并发 / 崩溃恢复 | docker 门控（沿用 nop-dao 的 `jdbc:tc:` + `nop.test.docker.enabled` 惯例） |
+| T4 CI | T1/T2 必跑；T3 在 docker 可用的 CI job 跑并保留日志 | CI 配置 |
+
+多库结论纪律：T3 未覆盖的方言，文档与 `info` 只能标 `[未实测]`，不得写成已支持。
+
+**能力位验证**：`supportDdlTransaction` 在测试中允许显式覆盖。对每个候选方言分别运行 `true`（事务路径）与 `false`（检查点路径）；只有两条路径都通过、且 `true` 路径在失败注入下确实零残留，才允许在该方言的 `dialect.xml` 中置 `true`。运行期缺省始终 `false`。
+
+## 九、拒绝了什么
+
+| 方案 | 拒绝理由 |
+|---|---|
+| `dialect.getName().toLowerCase()` 的族分支 | 无法表达能力差异，新增方言必须改 Java；`DdlSyntax` 这类 mini-dialect 是反面教材 |
+| 在迁移模块里维护第二套 DDL 模板 | 与 dbtool/ORM 建表产生两份方言事实，必然漂移 |
+| 让迁移变更模型实现完整 `IEntityModel` | 大量无关方法只能返回 null，契约脆弱且误导调用方 |
+| 用 `dbTypeFilter` 绕开能力位 | 用户手写的数据库名分支不可测试、不可验证，等于把方言问题推给迁移作者 |
+| 在引擎内直接使用 `Connection` / `ResultSet` | 绕过 nop-dao 的连接治理、异常翻译与方言感知；也是用户明确禁止的 |
+| 未配置的能力位按“支持”处理 | null→true 会在不支持的真库上生成错误 SQL；必须保守 false 并响亮失败 |
+| 让集合迭代顺序决定 DDL 输出 | `IEntityModel` 的索引/键集合没有稳定顺序；不规范化就无法复现计划与校验和 |
+| 迁移读取走只读副本 | 陈旧账本会把“已应用”误判为“未应用”，守卫也会误判；必须强制主库 |

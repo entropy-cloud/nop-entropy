@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 legacy target: <custom> is the v1 alias of <customChange>. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="custom alias"
+           author="contract">
+    <changeset>
+        <custom id="alias-custom">
+            <implementation>1 + 1</implementation>
+        </custom>
+    </changeset>
+</migration>

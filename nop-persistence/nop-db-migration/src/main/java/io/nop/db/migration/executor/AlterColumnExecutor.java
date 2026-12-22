@@ -75,10 +75,7 @@ public class AlterColumnExecutor implements IChangeExecutor {
             typeSql = dialect.stdToNativeSqlType(newType, precision, scale).toString();
         }
         Boolean newNullable = change.getNewNullable();
-        String newDefault = change.getNewDefaultValue();
-        if (newDefault != null) {
-            DdlSyntax.checkDefaultValue(newDefault, change.getTableName(), change.getColumnName());
-        }
+        String newDefault = DdlSyntax.renderNewDefaultValue(change, dialect);
 
         List<String> statements = new ArrayList<>();
         switch (DdlSyntax.family(dialect)) {

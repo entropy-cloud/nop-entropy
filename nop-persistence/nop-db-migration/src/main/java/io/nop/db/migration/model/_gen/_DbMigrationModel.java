@@ -52,8 +52,7 @@ public abstract class _DbMigrationModel extends io.nop.xlang.xdsl.AbstractDslMod
     /**
      *  
      * xml name: contexts
-     * 上下文（Contexts）
-     * 用于在不同环境（开发、测试、生产）中控制迁移的执行
+     * 上下文表达式：逗号是 OR，and / or / ! 可组合；为空表示匹配
      */
     private java.lang.String _contexts ;
     
@@ -81,8 +80,7 @@ public abstract class _DbMigrationModel extends io.nop.xlang.xdsl.AbstractDslMod
     /**
      *  
      * xml name: labels
-     * 标签（Labels）
-     * 用于分组和选择性执行迁移
+     * 标签表达式：逗号是 OR，and / or / ! 可组合；为空表示匹配
      */
     private java.lang.String _labels ;
     
@@ -105,27 +103,30 @@ public abstract class _DbMigrationModel extends io.nop.xlang.xdsl.AbstractDslMod
      *  
      * xml name: rollback
      * 回滚定义（Rollback）
-     * 定义如何回滚此迁移
+     * 定义如何显式回滚此迁移。
      * 策略：
-     * 1. 如果没有定义 rollback，Nop 会尝试自动生成回滚 SQL（仅限简单变更）
-     * 2. 如果定义了 rollback，则使用定义的回滚逻辑
-     * 3. 如果设置了 rollbackImpossible="true"，则标记此迁移不可回滚
+     * 1. 显式 rollback 块优先；缺省时由变更处理器声明的逆契约生成（可逆/重放分类由处理器派生，
+     * 不在本模型中声明）。
+     * 2. impossible="true" 表示此迁移不可回滚；回滚命令直接拒绝。
+     * 3. 逆操作与正向变更使用同一变更模型、同一渲染器与执行器。
      */
     private io.nop.db.migration.model.RollbackDefinition _rollback ;
     
     /**
      *  
      * xml name: runOn
-     * 运行时机：always(总是) | onChange(变更时) | never(从不)
+     * 运行时机：ON_CHANGE（缺省：未应用或校验和变化时执行）| NEVER（跳过）| ALWAYS（每次执行；
+     * 仅当全部变更为可重放或迁移可重复时允许，校验由计划器负责）
      */
     private io.nop.db.migration.RunOnChange _runOn ;
     
     /**
      *  
      * xml name: type
-     * 迁移类型：versioned(版本化，只执行一次) | repeatable(可重复，每次校验和变化都重新执行)
+     * v1 的用户声明类型，已废弃：类型由文件名前缀推导（V=versioned，R=repeatable）。
+     * 仍接受声明，但必须与文件名推导值一致，冲突即失败（strict 与 legacy 相同）。
      */
-    private io.nop.db.migration.MigrationType _type ;
+    private java.lang.String _type ;
     
     /**
      *  
@@ -221,8 +222,7 @@ public abstract class _DbMigrationModel extends io.nop.xlang.xdsl.AbstractDslMod
     /**
      * 
      * xml name: contexts
-     *  上下文（Contexts）
-     * 用于在不同环境（开发、测试、生产）中控制迁移的执行
+     *  上下文表达式：逗号是 OR，and / or / ! 可组合；为空表示匹配
      */
     
     public java.lang.String getContexts(){
@@ -298,8 +298,7 @@ public abstract class _DbMigrationModel extends io.nop.xlang.xdsl.AbstractDslMod
     /**
      * 
      * xml name: labels
-     *  标签（Labels）
-     * 用于分组和选择性执行迁移
+     *  标签表达式：逗号是 OR，and / or / ! 可组合；为空表示匹配
      */
     
     public java.lang.String getLabels(){
@@ -396,11 +395,12 @@ public abstract class _DbMigrationModel extends io.nop.xlang.xdsl.AbstractDslMod
      * 
      * xml name: rollback
      *  回滚定义（Rollback）
-     * 定义如何回滚此迁移
+     * 定义如何显式回滚此迁移。
      * 策略：
-     * 1. 如果没有定义 rollback，Nop 会尝试自动生成回滚 SQL（仅限简单变更）
-     * 2. 如果定义了 rollback，则使用定义的回滚逻辑
-     * 3. 如果设置了 rollbackImpossible="true"，则标记此迁移不可回滚
+     * 1. 显式 rollback 块优先；缺省时由变更处理器声明的逆契约生成（可逆/重放分类由处理器派生，
+     * 不在本模型中声明）。
+     * 2. impossible="true" 表示此迁移不可回滚；回滚命令直接拒绝。
+     * 3. 逆操作与正向变更使用同一变更模型、同一渲染器与执行器。
      */
     
     public io.nop.db.migration.model.RollbackDefinition getRollback(){
@@ -419,7 +419,8 @@ public abstract class _DbMigrationModel extends io.nop.xlang.xdsl.AbstractDslMod
     /**
      * 
      * xml name: runOn
-     *  运行时机：always(总是) | onChange(变更时) | never(从不)
+     *  运行时机：ON_CHANGE（缺省：未应用或校验和变化时执行）| NEVER（跳过）| ALWAYS（每次执行；
+     * 仅当全部变更为可重放或迁移可重复时允许，校验由计划器负责）
      */
     
     public io.nop.db.migration.RunOnChange getRunOn(){
@@ -438,15 +439,16 @@ public abstract class _DbMigrationModel extends io.nop.xlang.xdsl.AbstractDslMod
     /**
      * 
      * xml name: type
-     *  迁移类型：versioned(版本化，只执行一次) | repeatable(可重复，每次校验和变化都重新执行)
+     *  v1 的用户声明类型，已废弃：类型由文件名前缀推导（V=versioned，R=repeatable）。
+     * 仍接受声明，但必须与文件名推导值一致，冲突即失败（strict 与 legacy 相同）。
      */
-    
-    public io.nop.db.migration.MigrationType getType(){
+    @Deprecated
+    public java.lang.String getType(){
       return _type;
     }
 
-    
-    public void setType(io.nop.db.migration.MigrationType value){
+    @Deprecated
+    public void setType(java.lang.String value){
         checkAllowChange();
         
         this._type = value;

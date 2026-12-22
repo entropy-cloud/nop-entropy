@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 negative: exactly one EQL statement is allowed. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="eql must be one statement"
+           author="contract">
+    <changeset>
+        <eql id="e-multi">
+            <body>update TestEntity set name = 'a' where id = 1; delete from TestEntity where id = 2</body>
+        </eql>
+    </changeset>
+</migration>

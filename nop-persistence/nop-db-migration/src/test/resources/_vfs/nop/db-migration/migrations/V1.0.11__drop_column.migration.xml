@@ -5,6 +5,6 @@
   author="test">
 
   <changeset>
-    <dropColumn tableName="test_customer" columnName="email"/>
+    <dropColumn id="drop-email" tableName="test_customer" columnName="email"/>
   </changeset>
 </migration>

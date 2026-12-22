@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 context filter e2e: runs only when the active context set matches "dev". -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.1"
+           description="dev only"
+           author="contract">
+    <contexts>dev</contexts>
+    <changeset>
+        <sql id="ctx-dev" reason="context e2e">
+            <body>create table ctx_dev (id bigint)</body>
+        </sql>
+    </changeset>
+</migration>

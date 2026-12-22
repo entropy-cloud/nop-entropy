@@ -10,7 +10,10 @@ import io.nop.commons.util.ClassHelper;
 // tell cpd to start ignoring code - CPD-OFF
 /**
  * generate from /nop/schema/db-migration/migration.xdef <p>
- * 
+ * 缺省值（类型化）：至多声明一个。defaultString 经方言 getStringLiteral 渲染；
+ * defaultNumeric / defaultBoolean / defaultDate（LocalDate）/ defaultDateTime（LocalDateTime）
+ * 分别按数值、布尔、日期、日期时间字面量渲染。
+ * defaultValue 是 v1 的**原始 SQL 片段**语义，只允许 legacy 兼容档。
  */
 @SuppressWarnings({"PMD.UselessOverridingMethod","PMD.UnusedLocalVariable",
     "PMD.UnnecessaryFullyQualifiedName","PMD.EmptyControlStatement","java:S116","java:S101","java:S1128","java:S1161"})
@@ -29,6 +32,41 @@ public abstract class _ColumnDefinition extends io.nop.core.resource.component.A
      * 
      */
     private java.lang.Integer _decimalDigits ;
+    
+    /**
+     *  
+     * xml name: defaultBoolean
+     * 
+     */
+    private java.lang.Boolean _defaultBoolean ;
+    
+    /**
+     *  
+     * xml name: defaultDate
+     * 
+     */
+    private java.time.LocalDate _defaultDate ;
+    
+    /**
+     *  
+     * xml name: defaultDateTime
+     * 
+     */
+    private java.time.LocalDateTime _defaultDateTime ;
+    
+    /**
+     *  
+     * xml name: defaultNumeric
+     * 
+     */
+    private java.lang.Number _defaultNumeric ;
+    
+    /**
+     *  
+     * xml name: defaultString
+     * 
+     */
+    private java.lang.String _defaultString ;
     
     /**
      *  
@@ -119,15 +157,110 @@ public abstract class _ColumnDefinition extends io.nop.core.resource.component.A
     
     /**
      * 
-     * xml name: defaultValue
+     * xml name: defaultBoolean
      *  
      */
     
+    public java.lang.Boolean getDefaultBoolean(){
+      return _defaultBoolean;
+    }
+
+    
+    public void setDefaultBoolean(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._defaultBoolean = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: defaultDate
+     *  
+     */
+    
+    public java.time.LocalDate getDefaultDate(){
+      return _defaultDate;
+    }
+
+    
+    public void setDefaultDate(java.time.LocalDate value){
+        checkAllowChange();
+        
+        this._defaultDate = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: defaultDateTime
+     *  
+     */
+    
+    public java.time.LocalDateTime getDefaultDateTime(){
+      return _defaultDateTime;
+    }
+
+    
+    public void setDefaultDateTime(java.time.LocalDateTime value){
+        checkAllowChange();
+        
+        this._defaultDateTime = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: defaultNumeric
+     *  
+     */
+    
+    public java.lang.Number getDefaultNumeric(){
+      return _defaultNumeric;
+    }
+
+    
+    public void setDefaultNumeric(java.lang.Number value){
+        checkAllowChange();
+        
+        this._defaultNumeric = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: defaultString
+     *  
+     */
+    
+    public java.lang.String getDefaultString(){
+      return _defaultString;
+    }
+
+    
+    public void setDefaultString(java.lang.String value){
+        checkAllowChange();
+        
+        this._defaultString = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: defaultValue
+     *  
+     */
+    @Deprecated
     public java.lang.String getDefaultValue(){
       return _defaultValue;
     }
 
-    
+    @Deprecated
     public void setDefaultValue(java.lang.String value){
         checkAllowChange();
         
@@ -267,6 +400,11 @@ public abstract class _ColumnDefinition extends io.nop.core.resource.component.A
         
         out.putNotNull("autoIncrement",this.isAutoIncrement());
         out.putNotNull("decimalDigits",this.getDecimalDigits());
+        out.putNotNull("defaultBoolean",this.getDefaultBoolean());
+        out.putNotNull("defaultDate",this.getDefaultDate());
+        out.putNotNull("defaultDateTime",this.getDefaultDateTime());
+        out.putNotNull("defaultNumeric",this.getDefaultNumeric());
+        out.putNotNull("defaultString",this.getDefaultString());
         out.putNotNull("defaultValue",this.getDefaultValue());
         out.putNotNull("name",this.getName());
         out.putNotNull("nullable",this.isNullable());
@@ -287,6 +425,11 @@ public abstract class _ColumnDefinition extends io.nop.core.resource.component.A
         
         instance.setAutoIncrement(this.isAutoIncrement());
         instance.setDecimalDigits(this.getDecimalDigits());
+        instance.setDefaultBoolean(this.getDefaultBoolean());
+        instance.setDefaultDate(this.getDefaultDate());
+        instance.setDefaultDateTime(this.getDefaultDateTime());
+        instance.setDefaultNumeric(this.getDefaultNumeric());
+        instance.setDefaultString(this.getDefaultString());
         instance.setDefaultValue(this.getDefaultValue());
         instance.setName(this.getName());
         instance.setNullable(this.isNullable());

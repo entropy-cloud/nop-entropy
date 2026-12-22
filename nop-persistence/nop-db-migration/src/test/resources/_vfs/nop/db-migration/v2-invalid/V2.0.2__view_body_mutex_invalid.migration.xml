@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 negative: a view declares exactly one of body (v2) or selectSql (legacy). -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="2.0.2"
+           description="invalid: both view bodies"
+           author="contract">
+    <changeset>
+        <createView id="bad-view" name="bad_view">
+            <body>select 1 from dual</body>
+            <selectSql>select 1 from dual</selectSql>
+        </createView>
+    </changeset>
+</migration>

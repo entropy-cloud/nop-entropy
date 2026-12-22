@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 legacy chain step 1: self-contained, parseable with the v1 shape. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="create legacy table"
+           author="contract">
+    <changeset>
+        <createTable id="legacy-create" name="test_legacy" remark="legacy chain">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+                <column name="name" type="VARCHAR" size="100" nullable="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

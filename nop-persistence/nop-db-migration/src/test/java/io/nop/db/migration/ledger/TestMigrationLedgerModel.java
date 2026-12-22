@@ -1,0 +1,197 @@
+/**
+ * Copyright (c) 2017-2024 Nop Platform. All rights reserved.
+ * Author: canonical_entropy@163.com
+ * Blog:   https://www.zhihu.com/people/canonical-entropy
+ * Gitee:  https://gitee.com/canonical-entropy/nop-entropy
+ * Github: https://github.com/entropy-cloud/nop-entropy
+ */
+package io.nop.db.migration.ledger;
+
+import io.nop.commons.util.MavenDirHelper;
+import io.nop.core.resource.component.ResourceComponentManager;
+import io.nop.db.migration.AbstractMigrationTestCase;
+import io.nop.db.migration.entity.NopDbMigrationChange;
+import io.nop.db.migration.entity.NopDbMigrationHistory;
+import io.nop.orm.model.IColumnModel;
+import io.nop.orm.model.IEntityModel;
+import io.nop.orm.model.IOrmModel;
+import io.nop.orm.model.OrmEntityModel;
+import io.nop.orm.model.OrmIndexModel;
+import org.junit.jupiter.api.Test;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The ledger schema is owned by one ORM model: identity, columns and indexes
+ * are asserted here from the loaded model (not from hand-written DDL).
+ */
+class TestMigrationLedgerModel extends AbstractMigrationTestCase {
+
+    @Test
+    void testLoadsTwoLedgerEntitiesFromSingleOrmResource() {
+        MigrationLedgerModel model = MigrationLedgerModel.load();
+
+        assertNotNull(model.getOrmModel());
+        assertEquals(2, model.getLedgerEntities().size());
+        assertEquals(MigrationLedgerModel.HISTORY_TABLE_NAME, model.getHistoryEntity().getTableName());
+        assertEquals(MigrationLedgerModel.CHANGE_TABLE_NAME, model.getChangeEntity().getTableName());
+    }
+
+    @Test
+    void testOrmResourceIsLoadableThroughResourceComponentManager() {
+        Object model = ResourceComponentManager.instance()
+                .loadComponentModel(MigrationLedgerModel.ORM_RESOURCE_PATH);
+        assertTrue(model instanceof IOrmModel,
+                "the ledger ORM must be loadable through the registered orm.xml model loader");
+    }
+
+    @Test
+    void testHistoryIdentityIsVersionWithUniqueIndex() {
+        MigrationLedgerModel model = MigrationLedgerModel.load();
+        OrmEntityModel history = model.getHistoryEntity();
+
+        assertEquals(List.of("version"), history.getPkColumnNames());
+
+        OrmIndexModel ukVersion = history.getIndexes().stream()
+                .filter(index -> "uk_nop_db_migration_history_version".equals(index.getName()))
+                .findFirst().orElseThrow();
+        assertTrue(Boolean.TRUE.equals(ukVersion.getUnique()),
+                "the version unique index must be declared as an index (D3)");
+        assertEquals(List.of("version"),
+                ukVersion.getColumns().stream().map(col -> col.getName()).toList());
+    }
+
+    @Test
+    void testChangeIdentityIsVersionAttemptChangeId() {
+        MigrationLedgerModel model = MigrationLedgerModel.load();
+
+        assertEquals(List.of("version", "attempt", "changeId"),
+                model.getChangeEntity().getPkColumnNames());
+    }
+
+    @Test
+    void testNoIdAndNoSuccessColumns() {
+        MigrationLedgerModel model = MigrationLedgerModel.load();
+
+        for (IEntityModel entity : model.getLedgerEntities()) {
+            assertNull(entity.getColumn("id", true), entity.getTableName() + " must not have an id column");
+            assertNull(entity.getColumn("success", true),
+                    entity.getTableName() + " must not have a success column");
+        }
+    }
+
+    @Test
+    void testOnlyPrimaryKeyColumnsAreMandatory() {
+        MigrationLedgerModel model = MigrationLedgerModel.load();
+
+        for (IEntityModel entity : model.getLedgerEntities()) {
+            for (IColumnModel column : entity.getColumns()) {
+                if (!column.isPrimary()) {
+                    assertFalse(column.isMandatory(), entity.getTableName() + "." + column.getCode()
+                            + " must stay nullable (D4)");
+                }
+            }
+        }
+    }
+
+    @Test
+    void testDeltaOverrideOfLedgerOrmColumnIsApplied() {
+        // src/test/resources/_vfs/_delta/default/nop/db-migration/orm/app.orm.xml
+        // overrides the labels column precision: the loader must be Delta-aware.
+        MigrationLedgerModel model = MigrationLedgerModel.load();
+
+        IColumnModel labels = MigrationLedgerModel.requireColumn(model.getHistoryEntity(), "labels");
+        assertEquals(Integer.valueOf(600), labels.getPrecision());
+    }
+
+    @Test
+    void testTransientHistoryEntityRoundTrip() {
+        MigrationLedgerModel model = MigrationLedgerModel.load();
+
+        NopDbMigrationHistory entity = model.newHistoryEntity();
+        entity.setVersion("1.0.0");
+        entity.setState(LedgerStates.SUCCEEDED);
+        entity.setAttempt(2);
+        entity.setInstalledBy("tester");
+
+        assertEquals("1.0.0", entity.getVersion());
+        assertEquals(LedgerStates.SUCCEEDED, entity.getState());
+        assertEquals(Integer.valueOf(2), entity.getAttempt());
+        assertEquals("tester", entity.getInstalledBy());
+        assertEquals(2, entity.orm_propValueByName("attempt"));
+        assertEquals(model.getHistoryEntity().getName(), entity.orm_entityName());
+        assertEquals("1.0.0", entity.orm_id());
+    }
+
+    @Test
+    void testTransientChangeEntityRoundTrip() {
+        MigrationLedgerModel model = MigrationLedgerModel.load();
+
+        NopDbMigrationChange entity = model.newChangeEntity();
+        entity.setVersion("1.0.0");
+        entity.setAttempt(1);
+        entity.setChangeId("change-1");
+        entity.setRunKind(LedgerRunKind.APPLY.name());
+        entity.setState(LedgerStates.SUCCEEDED);
+        entity.setCompensatedByAttempt(2);
+
+        assertEquals("1.0.0", entity.getVersion());
+        assertEquals(Integer.valueOf(1), entity.getAttempt());
+        assertEquals("change-1", entity.getChangeId());
+        assertEquals(LedgerStates.SUCCEEDED, entity.getState());
+        assertEquals(Integer.valueOf(2), entity.getCompensatedByAttempt());
+        assertEquals("change-1", entity.orm_propValueByName("changeId"));
+        assertEquals(model.getChangeEntity().getName(), entity.orm_entityName());
+    }
+
+    @Test
+    void testLedgerSourcesUseNeitherOrmSessionNorRawJdbc() throws IOException {
+        File projectDir = MavenDirHelper.projectDir(TestMigrationLedgerModel.class);
+        List<File> sources = new ArrayList<>();
+        sources.addAll(javaFiles(new File(projectDir, "src/main/java/io/nop/db/migration/ledger")));
+        sources.add(new File(projectDir,
+                "src/main/java/io/nop/db/migration/core/MigrationHistoryManager.java"));
+        assertFalse(sources.isEmpty());
+
+        for (File source : sources) {
+            String text = stripComments(Files.readString(source.toPath(), StandardCharsets.UTF_8));
+            for (String forbidden : List.of("IOrmTemplate", "IOrmSession", "DatabaseMetaData",
+                    "ResultSet", "java.sql.Connection", "Connection ")) {
+                assertFalse(text.contains(forbidden),
+                        source.getName() + " must not use " + forbidden);
+            }
+            assertFalse(text.toUpperCase().contains("CREATE TABLE"),
+                    source.getName() + " must not hand-write ledger CREATE TABLE SQL");
+        }
+    }
+
+    private static List<File> javaFiles(File dir) {
+        List<File> ret = new ArrayList<>();
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File file : files) {
+                if (file.isDirectory()) {
+                    ret.addAll(javaFiles(file));
+                } else if (file.getName().endsWith(".java")) {
+                    ret.add(file);
+                }
+            }
+        }
+        return ret;
+    }
+
+    private static String stripComments(String text) {
+        return text.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ");
+    }
+}

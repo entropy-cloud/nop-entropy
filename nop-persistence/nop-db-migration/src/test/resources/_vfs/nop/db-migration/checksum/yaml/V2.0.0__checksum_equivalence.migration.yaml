@@ -1,0 +1,31 @@
+$type: migration
+version: "2.0.0"
+description: checksum equivalence sample
+$body:
+  - $type: changeset
+    $body:
+      - $type: createTable
+        id: t1
+        name: checksum_t
+        $body:
+          - $type: columns
+            $body:
+              - $type: column
+                name: id
+                type: BIGINT
+                primaryKey: "true"
+              - $type: column
+                name: name
+                type: VARCHAR
+                size: "50"
+      - $type: sql
+        id: s1
+        reason: checksum fixture insert
+        $body:
+          - $type: body
+            $body: "insert into checksum_t (id, name) values (1, 'a')"
+      - $type: createIndex
+        id: i1
+        name: idx_checksum_name
+        tableName: checksum_t
+        columnNames: name

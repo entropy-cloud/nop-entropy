@@ -5,8 +5,8 @@
   author="test">
 
   <changeset>
-    <createView viewName="test_user_view" replaceIfExists="false">
-      SELECT id, user_name FROM test_user WHERE user_name IS NOT NULL
+    <createView id="create-user-view" name="test_user_view">
+      <selectSql>SELECT id, user_name FROM test_user WHERE user_name IS NOT NULL</selectSql>
     </createView>
   </changeset>
 </migration>

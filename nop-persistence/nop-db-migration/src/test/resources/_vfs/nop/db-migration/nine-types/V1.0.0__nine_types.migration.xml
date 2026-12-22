@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Parse and execution coverage for the nine change tags whose model classes
+  Parse and execution coverage for the change tags whose model classes
   previously did not extend DbChangeModel (sql, alterColumn, createIndex,
-  createView, renameTable, dropView, customChange, dbTypeFilter, executeMark):
+  createView, renameTable, dropView, customChange, dbTypeFilter):
   parsing any of them used to fail with ClassCastException because
   _DbMigrationModel.setChangeset builds a KeyedList keyed by
   DbChangeModel::getId.
@@ -22,7 +22,7 @@
 
     <renameTable id="nine-rename-table" oldTableName="nine_user" newTableName="nine_member"/>
 
-    <sql id="nine-sql">
+    <sql id="nine-sql" reason="parse coverage">
       <body>INSERT INTO nine_member (id, name) VALUES ('1', 'a')</body>
     </sql>
 
@@ -38,14 +38,12 @@
 
     <dbTypeFilter id="nine-db-type-filter" dbTypes="h2">
       <changes>
-        <sql id="nine-nested-sql">
+        <sql id="nine-nested-sql" reason="parse coverage">
           <body>UPDATE nine_member SET name = 'b' WHERE id = '1'</body>
         </sql>
       </changes>
     </dbTypeFilter>
 
     <customChange id="nine-custom-change"/>
-
-    <executeMark id="nine-execute-mark" comment="parse coverage only"/>
   </changeset>
 </migration>

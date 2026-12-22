@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 legacy chain step 2. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.1"
+           description="insert legacy data"
+           author="contract">
+    <changeset>
+        <insert id="legacy-insert" tableName="test_legacy">
+            <columns>
+                <column name="id" valueNumeric="1"/>
+                <column name="name" value="alpha"/>
+            </columns>
+        </insert>
+    </changeset>
+</migration>

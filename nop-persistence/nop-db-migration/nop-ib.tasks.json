@@ -1,0 +1,24 @@
+[
+  {
+    "name": "nop-db-migration-precompile",
+    "trigger": "before-compile",
+    "inputs": [
+      "precompile/*.xgen",
+      "src/main/resources/_vfs/nop/db-migration/orm/app.orm.xml",
+      "../../nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/db-migration/migration.xdef"
+    ],
+    "outputs": [
+      "src/main/java/**/_gen/**",
+      "src/main/java/io/nop/db/migration/entity/**"
+    ],
+    "exec": {
+      "type": "java",
+      "mainClass": "io.nop.codegen.task.CodeGenTask",
+      "arguments": [
+        ".",
+        "precompile"
+      ],
+      "classpathScope": "test"
+    }
+  }
+]

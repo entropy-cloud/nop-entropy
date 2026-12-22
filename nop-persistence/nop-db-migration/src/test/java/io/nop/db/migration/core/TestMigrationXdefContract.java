@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -40,7 +41,7 @@ class TestMigrationXdefContract {
     private static final String[] CHANGE_TAGS = {
         "createTable", "dropTable", "renameTable", "addColumn", "dropColumn",
         "renameColumn", "alterColumn", "createIndex", "dropIndex", "createView", "dropView",
-        "sql", "insert", "update", "delete", "customChange", "executeMark", "dbTypeFilter"
+        "sql", "insert", "update", "delete", "customChange", "eql", "dbTypeFilter"
     };
 
     private static final String[] PRECONDITION_TAGS = {
@@ -142,5 +143,20 @@ class TestMigrationXdefContract {
         IXDefNode filterChanges = changesetNode().getChild("dbTypeFilter").getChild("changes");
         assertNotNull(filterChanges);
         assertTrue(filterChanges.getXdefBeanBodyType().getTypeName().contains("DbChangeModel"));
+    }
+
+    @Test
+    void testNoReversibilityOrReplayAttributesInUserModel() {
+        // design 02 §7: reversibility and replay classification are derived by the
+        // change handler, never declared in the user's migration model
+        for (String tag : CHANGE_TAGS) {
+            IXDefNode node = changesetNode().getChild(tag);
+            for (String attr : node.getAttributes().keySet()) {
+                assertFalse(attr.equals("reversible") || attr.equals("replay")
+                        || attr.equals("replayClass") || attr.equals("atomicity"),
+                    "<" + tag + "> must not declare " + attr
+                        + ": classification is derived by the change handler");
+            }
+        }
     }
 }

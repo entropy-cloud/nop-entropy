@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 legacy target: defaultValue is a raw SQL fragment, v2 only in legacy mode. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="raw default"
+           author="contract">
+    <changeset>
+        <addColumn id="raw-default" tableName="t">
+            <columns>
+                <column name="c" type="VARCHAR" size="10" defaultValue="'x'"/>
+            </columns>
+        </addColumn>
+    </changeset>
+</migration>

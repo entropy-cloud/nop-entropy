@@ -5,14 +5,8 @@
   author="test">
 
   <changeset>
-    <custom>
-      <c:script xmlns:c="http://www.nopplatform.org/schema/xpl-core">
-        <c:import class="io.nop.dao.dialect.IDialect"/>
-        <c:script>
-          dialect = dialectProvider.getDialect(dataSource);
-          log.info("Executing custom change for dialect: " + dialect.getName());
-        </c:script>
-      </c:script>
+    <custom id="custom-xpl">
+      <implementation>1 + 1</implementation>
     </custom>
   </changeset>
 </migration>

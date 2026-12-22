@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Negative: the file name is V2.0.0__..., the model declares version 2.0.1. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="2.0.1"
+           description="identity negative: version">
+
+    <changeset>
+        <sql id="s1" reason="identity fixture">
+            <body>select 1</body>
+        </sql>
+    </changeset>
+</migration>

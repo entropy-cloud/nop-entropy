@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 negative: the eql change accepts DML only. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="eql must not be select"
+           author="contract">
+    <changeset>
+        <eql id="e-select">
+            <body>select id from TestEntity</body>
+        </eql>
+    </changeset>
+</migration>

@@ -96,9 +96,9 @@ public class CreateTableExecutor implements IChangeExecutor {
                 if (column.isAutoIncrement()) {
                     sb.append(DdlSyntax.autoIncrementClause(dialect));
                 }
-                if (StringHelper.isNotBlank(column.getDefaultValue())) {
-                    DdlSyntax.checkDefaultValue(column.getDefaultValue(), change.getName(), column.getName());
-                    sb.append(" DEFAULT ").append(column.getDefaultValue());
+                String defaultLiteral = DdlSyntax.renderDefaultValue(column, dialect, change.getName());
+                if (defaultLiteral != null) {
+                    sb.append(" DEFAULT ").append(defaultLiteral);
                 }
             }
         }

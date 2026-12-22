@@ -1,0 +1,18 @@
+<c:script>
+    import io.nop.commons.util.StringHelper;
+    import io.nop.core.resource.VirtualFileSystem;
+    import io.nop.xlang.xdsl.DslModelHelper;
+
+    // The ledger ORM is the single source of the ledger schema. In precompile the
+    // current project's own resources are not registered on the VFS
+    // (CodeGenTask turns nop.core.resource.include-current-project-resources off),
+    // so the model file is read from the project directory exposed as codeGenProject
+    // (a file: URL) instead of through a virtual path.
+    let modelPath = StringHelper.appendPath(codeGenProject,
+        'src/main/resources/_vfs/nop/db-migration/orm/app.orm.xml');
+    let modelResource = VirtualFileSystem.instance().getResource(modelPath);
+    let codeGenModel = DslModelHelper.loadDslModel(modelResource);
+    codeGenerator.withTargetDir('src/main/java')
+        .withTplDir('/nop/templates/orm-entity')
+        .execute("", {codeGenModel}, $scope);
+</c:script>

@@ -11,11 +11,12 @@ import io.nop.commons.util.ClassHelper;
 /**
  * generate from /nop/schema/db-migration/migration.xdef <p>
  * 回滚定义（Rollback）
- * 定义如何回滚此迁移
+ * 定义如何显式回滚此迁移。
  * 策略：
- * 1. 如果没有定义 rollback，Nop 会尝试自动生成回滚 SQL（仅限简单变更）
- * 2. 如果定义了 rollback，则使用定义的回滚逻辑
- * 3. 如果设置了 rollbackImpossible="true"，则标记此迁移不可回滚
+ * 1. 显式 rollback 块优先；缺省时由变更处理器声明的逆契约生成（可逆/重放分类由处理器派生，
+ * 不在本模型中声明）。
+ * 2. impossible="true" 表示此迁移不可回滚；回滚命令直接拒绝。
+ * 3. 逆操作与正向变更使用同一变更模型、同一渲染器与执行器。
  */
 @SuppressWarnings({"PMD.UselessOverridingMethod","PMD.UnusedLocalVariable",
     "PMD.UnnecessaryFullyQualifiedName","PMD.EmptyControlStatement","java:S116","java:S101","java:S1128","java:S1161"})

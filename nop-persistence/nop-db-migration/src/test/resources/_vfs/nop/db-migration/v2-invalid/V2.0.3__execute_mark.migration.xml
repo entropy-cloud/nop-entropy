@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 negative: executeMark was removed and is rejected in BOTH parse modes. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="2.0.3"
+           description="invalid: executeMark removed"
+           author="contract">
+    <changeset>
+        <executeMark id="bad-execute-mark" comment="must be rejected"/>
+    </changeset>
+</migration>

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  WI1 v2 contract coverage: every top-level section plus every new v2 element
+  (typed defaults, createView/body, EQL where, eql change, sql/reason,
+  full-type rollback). Parsed by TestMigrationXdefContract / TestMigrationModelV2.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="2.0.0"
+           description="v2 contract coverage"
+           author="contract">
+
+    <preconditions>
+        <tableExists id="pre-table" tableName="test_v2" expect="EXISTS"/>
+        <columnExists id="pre-col" tableName="test_v2" columnName="name" expect="NOT_EXISTS"/>
+    </preconditions>
+
+    <changeset>
+        <createTable id="t1" name="test_v2" remark="v2 table">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true" autoIncrement="true"/>
+                <column name="name" type="VARCHAR" size="100" nullable="false" defaultString="unknown"/>
+                <column name="age" type="INTEGER" defaultNumeric="0"/>
+                <column name="active" type="BOOLEAN" defaultBoolean="true"/>
+                <column name="birthday" type="DATE" defaultDate="2000-01-01"/>
+                <column name="created_at" type="TIMESTAMP" defaultDateTime="2000-01-01 00:00:00"/>
+            </columns>
+            <primaryKey name="pk_test_v2" columnNames="id"/>
+            <uniqueConstraint name="uk_test_v2_name" columnNames="name"/>
+            <foreignKey name="fk_test_v2" columnNames="id" refTableName="test_v2"
+                        refColumnNames="id" onDelete="CASCADE"/>
+        </createTable>
+
+        <renameTable id="t2" oldTableName="test_v2_old" newTableName="test_v2_new"/>
+        <renameColumn id="t3" tableName="test_v2" columnName="old_name" newColumnName="new_name"/>
+
+        <addColumn id="c1" tableName="test_v2">
+            <columns>
+                <column name="email" type="VARCHAR" size="200" defaultString="none"/>
+            </columns>
+        </addColumn>
+        <dropColumn id="c2" tableName="test_v2" columnName="obsolete"/>
+
+        <alterColumn id="a1" tableName="test_v2" columnName="name"
+                     newType="VARCHAR" newSize="200" newNullable="false"
+                     newDefaultString="n/a"/>
+
+        <createIndex id="i1" name="idx_test_v2_name" tableName="test_v2" columnNames="name"/>
+        <dropIndex id="i2" name="idx_test_v2_old" tableName="test_v2"/>
+
+        <createView id="v1" name="test_v2_view" remark="view over test_v2">
+            <body>select o.id, o.name from TestV2 o where o.active = true</body>
+        </createView>
+        <dropView id="v2" name="test_v2_view_old"/>
+
+        <insert id="d1" tableName="test_v2">
+            <columns>
+                <column name="id" valueNumeric="1"/>
+                <column name="name" value="alpha"/>
+            </columns>
+        </insert>
+        <update id="d2" tableName="test_v2">
+            <columns>
+                <column name="name" value="beta"/>
+            </columns>
+            <where>id = 1</where>
+        </update>
+        <delete id="d3" tableName="test_v2">
+            <where>id = 1</where>
+        </delete>
+
+        <eql id="e1">
+            <body>update TestV2 set name = 'gamma' where id = 1</body>
+        </eql>
+
+        <sql id="s1" reason="contract sample">
+            <body>alter table test_v2 add column raw_col varchar(10)</body>
+            <dbSpecific>
+                <sql dbType="h2">
+                    <body>comment on column test_v2.raw_col is 'raw'</body>
+                </sql>
+            </dbSpecific>
+        </sql>
+
+        <customChange id="cc1">
+            <implementation>1 + 1</implementation>
+        </customChange>
+
+        <dbTypeFilter id="f1" dbTypes="h2">
+            <changes>
+                <sql id="s2" reason="dialect specific">
+                    <body>comment on table test_v2 is 'x'</body>
+                </sql>
+            </changes>
+        </dbTypeFilter>
+    </changeset>
+
+    <rollback>
+        <changes>
+            <dropView id="r1" name="test_v2_view"/>
+            <eql id="r2">
+                <body>delete from TestV2 where id = 1</body>
+            </eql>
+        </changes>
+    </rollback>
+
+    <contexts>prod</contexts>
+    <labels>core</labels>
+    <properties>
+        <property name="owner" value="contract"/>
+    </properties>
+</migration>

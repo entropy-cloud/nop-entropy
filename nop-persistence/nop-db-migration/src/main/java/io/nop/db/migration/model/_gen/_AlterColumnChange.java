@@ -11,6 +11,8 @@ import io.nop.commons.util.ClassHelper;
 /**
  * generate from /nop/schema/db-migration/migration.xdef <p>
  * 修改列
+ * newDefault* 与列缺省值同族：newDefaultValue 是 v1 的原始 SQL 片段（仅 legacy），
+ * 其余为类型化 v2 值；至多声明一个。
  */
 @SuppressWarnings({"PMD.UselessOverridingMethod","PMD.UnusedLocalVariable",
     "PMD.UnnecessaryFullyQualifiedName","PMD.EmptyControlStatement","java:S116","java:S101","java:S1128","java:S1161"})
@@ -43,6 +45,41 @@ public abstract class _AlterColumnChange extends io.nop.db.migration.model.DbCha
      * 新小数位数
      */
     private java.lang.Integer _newDecimalDigits ;
+    
+    /**
+     *  
+     * xml name: newDefaultBoolean
+     * 
+     */
+    private java.lang.Boolean _newDefaultBoolean ;
+    
+    /**
+     *  
+     * xml name: newDefaultDate
+     * 
+     */
+    private java.time.LocalDate _newDefaultDate ;
+    
+    /**
+     *  
+     * xml name: newDefaultDateTime
+     * 
+     */
+    private java.time.LocalDateTime _newDefaultDateTime ;
+    
+    /**
+     *  
+     * xml name: newDefaultNumeric
+     * 
+     */
+    private java.lang.Number _newDefaultNumeric ;
+    
+    /**
+     *  
+     * xml name: newDefaultString
+     * 
+     */
+    private java.lang.String _newDefaultString ;
     
     /**
      *  
@@ -178,15 +215,110 @@ public abstract class _AlterColumnChange extends io.nop.db.migration.model.DbCha
     
     /**
      * 
+     * xml name: newDefaultBoolean
+     *  
+     */
+    
+    public java.lang.Boolean getNewDefaultBoolean(){
+      return _newDefaultBoolean;
+    }
+
+    
+    public void setNewDefaultBoolean(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._newDefaultBoolean = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: newDefaultDate
+     *  
+     */
+    
+    public java.time.LocalDate getNewDefaultDate(){
+      return _newDefaultDate;
+    }
+
+    
+    public void setNewDefaultDate(java.time.LocalDate value){
+        checkAllowChange();
+        
+        this._newDefaultDate = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: newDefaultDateTime
+     *  
+     */
+    
+    public java.time.LocalDateTime getNewDefaultDateTime(){
+      return _newDefaultDateTime;
+    }
+
+    
+    public void setNewDefaultDateTime(java.time.LocalDateTime value){
+        checkAllowChange();
+        
+        this._newDefaultDateTime = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: newDefaultNumeric
+     *  
+     */
+    
+    public java.lang.Number getNewDefaultNumeric(){
+      return _newDefaultNumeric;
+    }
+
+    
+    public void setNewDefaultNumeric(java.lang.Number value){
+        checkAllowChange();
+        
+        this._newDefaultNumeric = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: newDefaultString
+     *  
+     */
+    
+    public java.lang.String getNewDefaultString(){
+      return _newDefaultString;
+    }
+
+    
+    public void setNewDefaultString(java.lang.String value){
+        checkAllowChange();
+        
+        this._newDefaultString = value;
+           
+    }
+
+    
+    /**
+     * 
      * xml name: newDefaultValue
      *  新的默认值
      */
-    
+    @Deprecated
     public java.lang.String getNewDefaultValue(){
       return _newDefaultValue;
     }
 
-    
+    @Deprecated
     public void setNewDefaultValue(java.lang.String value){
         checkAllowChange();
         
@@ -347,6 +479,11 @@ public abstract class _AlterColumnChange extends io.nop.db.migration.model.DbCha
         out.putNotNull("id",this.getId());
         out.putNotNull("newColumnName",this.getNewColumnName());
         out.putNotNull("newDecimalDigits",this.getNewDecimalDigits());
+        out.putNotNull("newDefaultBoolean",this.getNewDefaultBoolean());
+        out.putNotNull("newDefaultDate",this.getNewDefaultDate());
+        out.putNotNull("newDefaultDateTime",this.getNewDefaultDateTime());
+        out.putNotNull("newDefaultNumeric",this.getNewDefaultNumeric());
+        out.putNotNull("newDefaultString",this.getNewDefaultString());
         out.putNotNull("newDefaultValue",this.getNewDefaultValue());
         out.putNotNull("newNullable",this.getNewNullable());
         out.putNotNull("newRemark",this.getNewRemark());
@@ -370,6 +507,11 @@ public abstract class _AlterColumnChange extends io.nop.db.migration.model.DbCha
         instance.setId(this.getId());
         instance.setNewColumnName(this.getNewColumnName());
         instance.setNewDecimalDigits(this.getNewDecimalDigits());
+        instance.setNewDefaultBoolean(this.getNewDefaultBoolean());
+        instance.setNewDefaultDate(this.getNewDefaultDate());
+        instance.setNewDefaultDateTime(this.getNewDefaultDateTime());
+        instance.setNewDefaultNumeric(this.getNewDefaultNumeric());
+        instance.setNewDefaultString(this.getNewDefaultString());
         instance.setNewDefaultValue(this.getNewDefaultValue());
         instance.setNewNullable(this.getNewNullable());
         instance.setNewRemark(this.getNewRemark());

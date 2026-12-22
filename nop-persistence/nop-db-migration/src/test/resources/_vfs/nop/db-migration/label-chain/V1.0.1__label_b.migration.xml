@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 label filter e2e: runs only when the active label set matches "b". -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.1"
+           description="label b"
+           author="contract">
+    <labels>b</labels>
+    <changeset>
+        <sql id="label-b" reason="label e2e">
+            <body>create table label_b (id bigint)</body>
+        </sql>
+    </changeset>
+</migration>

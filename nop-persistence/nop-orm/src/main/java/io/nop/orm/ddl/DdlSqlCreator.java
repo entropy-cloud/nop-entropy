@@ -123,6 +123,18 @@ public class DdlSqlCreator {
         return XLang.getTagAction(dmlLibPath, "DropTables").generateText(XLang.newEvalScope(args));
     }
 
+    /**
+     * WI2 D7：表改名。基础模板对无覆盖方言抛类型化的“不支持”（不渲染猜测 SQL），
+     * 已实测方言（h2）在 {@code ddl_h2.xlib} 中提供真实语法。
+     */
+    public String renameTable(String tableName, String newTableName) {
+        Map<String, Object> args = new HashMap<>();
+        args.put("tableName", tableName);
+        args.put("newTableName", newTableName);
+        args.put("dialect", dialect);
+        return XLang.getTagAction(dmlLibPath, "RenameTable").generateText(XLang.newEvalScope(args));
+    }
+
     public String addTenantIdForTables(Collection<? extends IEntityModel> tables) {
         Map<String, Object> args = new HashMap<>();
         args.put("tables", tables);

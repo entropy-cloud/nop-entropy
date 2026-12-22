@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  V2 checksum equivalence sample (XML form). The JSON and YAML forms under
+  ../json and ../yaml are semantically identical: all three must project to the
+  same canonical form and therefore produce the same V2 checksum.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="2.0.0"
+           description="checksum equivalence sample">
+
+    <changeset>
+        <createTable id="t1" name="checksum_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+                <column name="name" type="VARCHAR" size="50"/>
+            </columns>
+        </createTable>
+
+        <sql id="s1" reason="checksum fixture insert">
+            <body>insert into checksum_t (id, name) values (1, 'a')</body>
+        </sql>
+
+        <createIndex id="i1" name="idx_checksum_name" tableName="checksum_t" columnNames="name"/>
+    </changeset>
+</migration>

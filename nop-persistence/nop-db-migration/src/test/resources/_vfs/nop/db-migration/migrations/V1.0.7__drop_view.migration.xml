@@ -5,6 +5,6 @@
   author="test">
 
   <changeset>
-    <dropView viewName="test_user_view"/>
+    <dropView id="drop-user-view" name="test_user_view"/>
   </changeset>
 </migration>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Negative: R__repeatable_ok declares version R__other, not the R__<description> identity. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="R__other"
+           description="repeatable_ok">
+
+    <changeset>
+        <sql id="s1" reason="identity fixture">
+            <body>select 1</body>
+        </sql>
+    </changeset>
+</migration>

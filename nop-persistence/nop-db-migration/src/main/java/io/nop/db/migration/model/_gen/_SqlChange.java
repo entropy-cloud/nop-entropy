@@ -40,6 +40,13 @@ public abstract class _SqlChange extends io.nop.db.migration.model.DbChangeModel
     
     /**
      *  
+     * xml name: reason
+     * 必填（strict）：说明为何使用 SQL 逃生舱；legacy 档可缺省
+     */
+    private java.lang.String _reason ;
+    
+    /**
+     *  
      * xml name: splitStatements
      * 是否按分号分割多条SQL（默认 true）
      */
@@ -144,6 +151,25 @@ public abstract class _SqlChange extends io.nop.db.migration.model.DbChangeModel
     
     /**
      * 
+     * xml name: reason
+     *  必填（strict）：说明为何使用 SQL 逃生舱；legacy 档可缺省
+     */
+    
+    public java.lang.String getReason(){
+      return _reason;
+    }
+
+    
+    public void setReason(java.lang.String value){
+        checkAllowChange();
+        
+        this._reason = value;
+           
+    }
+
+    
+    /**
+     * 
      * xml name: splitStatements
      *  是否按分号分割多条SQL（默认 true）
      */
@@ -219,6 +245,7 @@ public abstract class _SqlChange extends io.nop.db.migration.model.DbChangeModel
         out.putNotNull("body",this.getBody());
         out.putNotNull("dbSpecific",this.getDbSpecific());
         out.putNotNull("id",this.getId());
+        out.putNotNull("reason",this.getReason());
         out.putNotNull("splitStatements",this.isSplitStatements());
         out.putNotNull("stripComments",this.isStripComments());
         out.putNotNull("type",this.getType());
@@ -236,6 +263,7 @@ public abstract class _SqlChange extends io.nop.db.migration.model.DbChangeModel
         instance.setBody(this.getBody());
         instance.setDbSpecific(this.getDbSpecific());
         instance.setId(this.getId());
+        instance.setReason(this.getReason());
         instance.setSplitStatements(this.isSplitStatements());
         instance.setStripComments(this.isStripComments());
         instance.setType(this.getType());

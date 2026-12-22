@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 negative: dbTypeFilter may only wrap sql / customChange. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="nested semantic change"
+           author="contract">
+    <changeset>
+        <dbTypeFilter id="bad-filter" dbTypes="h2">
+            <changes>
+                <createIndex id="nested-index" name="idx_x" tableName="t" columnNames="c"/>
+            </changes>
+        </dbTypeFilter>
+    </changeset>
+</migration>

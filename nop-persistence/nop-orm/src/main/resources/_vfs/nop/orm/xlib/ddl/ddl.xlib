@@ -117,6 +117,26 @@
             </source>
         </DropTable>
 
+        <!--
+          WI2 D7：最小 RenameTable 能力。基础模板没有可移植的改名语法，因此投类型化的
+          “不支持”错误，绝不渲染猜测 SQL；已实测方言在 ddl_{dialect}.xlib 中覆盖本标签
+          （如 ddl_h2.xlib）。调用方（迁移引擎/账本）负责把该错误翻译为携带 capability 的
+          迁移层错误。
+        -->
+        <RenameTable outputMode="text">
+            <attr name="tableName" type="String"/>
+            <attr name="newTableName" type="String"/>
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <source>
+                <c:script>
+                    import io.nop.api.core.exceptions.NopException;
+                    import io.nop.dao.DaoErrors;
+                    throw new NopException(DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED)
+                        .param(DaoErrors.ARG_SQL_TEXT, "renameTable");
+                </c:script>
+            </source>
+        </RenameTable>
+
         <ColSqlType outputMode="text">
             <attr name="col" implicit="true"/>
             <attr name="dialect" implicit="true"/>

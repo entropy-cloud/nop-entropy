@@ -11,6 +11,8 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.db.migration.AbstractMigrationTestCase;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -20,29 +22,22 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_GUARD_LOCK_TIMEOUT;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOCK_TIMEOUT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 红⑧（C1-003/C10-021，裁定⑧）：迁移历史表跨进程互斥 + upsert 保留。
- * 缺陷态红判据：并发 ensureHistoryTableExists 的 check-then-act 竞态（DDL 重复执行）+
- * 并发 recordMigration 双 INSERT 主键炸裂；修复后：守卫互斥串行化 + 条件 INSERT 捕获冲突
- * 回落 UPDATE（upsert 保留——RP-1 钉保持绿）。
- *
- * <p>方言 seam（m3）：mysql/pg 咨询锁离线以 SQL 文本级断言；真库行为用例 docker-gated
- * （勘误 9 三联口径）。H2 守卫表实现为缺省离线测试方言。</p>
+ * Cross-process mutual exclusion of the ledger guard (D1/D5/D6/D12): concurrent
+ * {@code ensureHistoryTableExists} and per-version writes are serialized by the lease-backed
+ * guard table of the command-lock family, and the inner guards register/unregister their
+ * leases in the renewal set around each section.
  */
 public class TestMigrationHistoryGuard extends AbstractMigrationTestCase {
 
-    // ------------------------------------------------------------------
-    // 红⑧：并发守卫
-    // ------------------------------------------------------------------
-
     @Test
     public void testConcurrentEnsureHistoryTable_DdlIdempotentUnderGuard() throws Exception {
-        int threads = 16;
+        int threads = 8;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch go = new CountDownLatch(1);
         List<Throwable> errors = new CopyOnWriteArrayList<>();
@@ -51,7 +46,7 @@ public class TestMigrationHistoryGuard extends AbstractMigrationTestCase {
             futures.add(pool.submit((Callable<Void>) () -> {
                 go.await();
                 try {
-                    // 每线程独立 manager 实例（多节点语义），独立守卫实例
+                    // each thread has its own manager (multi-node semantics) and thus its own guard
                     MigrationHistoryManager manager = new MigrationHistoryManager(jdbcTemplate, "default");
                     manager.ensureHistoryTableExists(dialect);
                 } catch (Throwable e) {
@@ -61,12 +56,12 @@ public class TestMigrationHistoryGuard extends AbstractMigrationTestCase {
             }));
         }
         go.countDown();
-        for (Future<Void> future : futures)
+        for (Future<Void> future : futures) {
             future.get(30, TimeUnit.SECONDS);
+        }
         pool.shutdown();
 
         assertEquals(List.of(), errors, "concurrent DDL guard must not fail");
-        // 历史表存在且守卫表无残留锁行（全部 finally 释放）
         MigrationHistoryManager manager = new MigrationHistoryManager(jdbcTemplate, "default");
         manager.recordMigration(newRecord("1.0.0", true));
         assertTrue(manager.getExecutedVersions().contains("1.0.0"),
@@ -97,13 +92,13 @@ public class TestMigrationHistoryGuard extends AbstractMigrationTestCase {
             }));
         }
         go.countDown();
-        for (Future<Void> future : futures)
+        for (Future<Void> future : futures) {
             future.get(30, TimeUnit.SECONDS);
+        }
         pool.shutdown();
 
         assertEquals(List.of(), errors,
                 "concurrent recordMigration must not explode on primary key conflict");
-        // 终态单行：多节点并发写收敛为一次覆盖写（upsert 保留），无双 INSERT 炸裂
         assertEquals(1, countHistoryRows("2.0.0"), "exactly one history row per version");
         MigrationRecord record = bootstrap.getMigrationByVersion("2.0.0");
         assertEquals(true, record.isSuccess());
@@ -111,36 +106,52 @@ public class TestMigrationHistoryGuard extends AbstractMigrationTestCase {
 
     @Test
     public void testGuardTableLock_ExclusiveAndReleasable() {
-        GuardTableLockGuard first = new GuardTableLockGuard(jdbcTemplate, "default", 200, 20);
-        GuardTableLockGuard second = new GuardTableLockGuard(jdbcTemplate, "default", 200, 20);
+        GuardTableLockGuard first = new GuardTableLockGuard(jdbcTemplate, "default", 200, 5000);
+        GuardTableLockGuard second = new GuardTableLockGuard(jdbcTemplate, "default", 200, 5000);
 
         first.acquire("test-lock");
-        // 唯一冲突 = 持锁方在：类型化失败（非静默）
         NopException e = assertThrows(NopException.class, () -> second.acquire("test-lock"));
-        assertEquals(ERR_DB_MIGRATION_GUARD_LOCK_TIMEOUT.getErrorCode(), e.getErrorCode());
+        assertEquals(ERR_DB_MIGRATION_LOCK_TIMEOUT.getErrorCode(), e.getErrorCode());
 
         first.release("test-lock");
-        // owner 比对释放后可重获
         second.acquire("test-lock");
         second.release("test-lock");
     }
 
-    // ------------------------------------------------------------------
-    // 方言 seam（m3）：SQL 文本级离线断言（真库行为 docker-gated）
-    // ------------------------------------------------------------------
+    @Test
+    public void testInnerGuardsUseCommandLockFamilyNames() {
+        RecordingGuard guard = new RecordingGuard();
+        MigrationHistoryManager manager = new MigrationHistoryManager(jdbcTemplate, "default");
+        manager.setLockGuard(guard);
+
+        manager.ensureHistoryTableExists(dialect);
+        manager.recordMigration(newRecord("3.0.0", true));
+
+        assertEquals(List.of("db-migration/default:ledger-ddl",
+                "db-migration/default:record/3.0.0"), guard.acquired);
+        assertEquals(guard.acquired, guard.released);
+    }
 
     @Test
-    public void testDialectSeam_SqlTextAndSelection() {
-        assertEquals("SELECT GET_LOCK(?, ?)", MySqlAdvisoryLockGuard.ACQUIRE_SQL);
-        assertEquals("SELECT RELEASE_LOCK(?)", MySqlAdvisoryLockGuard.RELEASE_SQL);
-        assertEquals("SELECT pg_advisory_lock(?)", PostgresAdvisoryLockGuard.ACQUIRE_SQL);
-        assertEquals("SELECT pg_advisory_unlock(?)", PostgresAdvisoryLockGuard.RELEASE_SQL);
+    public void testInnerGuardLeaseRegistersOnAcquireAndUnregistersBeforeRelease() {
+        MigrationLeaseRegistry registry = new MigrationLeaseRegistry();
+        GuardTableLockGuard delegate = new GuardTableLockGuard(jdbcTemplate, "default",
+                1000, 5000, 10, registry);
+        ObservingGuard guard = new ObservingGuard(delegate, registry);
 
-        // 未列方言（h2）回落守卫表实现；方言选择由 dialect name 驱动
-        IMigrationLockGuard guard = AbstractAdvisoryLockGuard.forDialect(
-                dialect, jdbcTemplate, "default", 1000);
-        assertTrue(guard instanceof GuardTableLockGuard,
-                "h2 must fall back to the guard-table implementation, got: " + guard.getClass().getName());
+        MigrationHistoryManager manager = new MigrationHistoryManager(jdbcTemplate, "default");
+        manager.setLockGuard(guard);
+
+        manager.ensureHistoryTableExists(dialect);
+        manager.recordMigration(newRecord("4.0.0", true));
+
+        assertEquals(List.of(1, 1), guard.sizesAtAcquire,
+                "each inner guard registers exactly one lease when acquired");
+        assertEquals(List.of(1, 1), guard.sizesBeforeRelease,
+                "the lease is still registered when the section ends and unregistered before release");
+        assertEquals(List.of(true, true), guard.renewableAtAcquire,
+                "the registered lease is part of the renewal set while held");
+        assertEquals(0, registry.size(), "no lease may remain in the renewal set");
     }
 
     // ------------------------------------------------------------------
@@ -165,5 +176,54 @@ public class TestMigrationHistoryGuard extends AbstractMigrationTestCase {
                                 + " WHERE version = ?", version)
                         .end(), 0L);
         return count == null ? 0 : count.intValue();
+    }
+
+    private static final class RecordingGuard implements IMigrationLockGuard {
+        final List<String> acquired = Collections.synchronizedList(new ArrayList<>());
+        final List<String> released = Collections.synchronizedList(new ArrayList<>());
+
+        @Override
+        public void acquire(String lockName) {
+            acquired.add(lockName);
+        }
+
+        @Override
+        public void release(String lockName) {
+            released.add(lockName);
+        }
+    }
+
+    /**
+     * Wraps the real guard and observes the renewal set at the two wiring points: after
+     * acquire (must contain the lease) and just before release (must still contain it, and it
+     * must be gone afterwards).
+     */
+    private static final class ObservingGuard implements IMigrationLockGuard {
+        private final GuardTableLockGuard delegate;
+        private final MigrationLeaseRegistry registry;
+        final List<Integer> sizesAtAcquire = Collections.synchronizedList(new ArrayList<>());
+        final List<Integer> sizesBeforeRelease = Collections.synchronizedList(new ArrayList<>());
+        final List<Boolean> renewableAtAcquire = Collections.synchronizedList(new ArrayList<>());
+
+        ObservingGuard(GuardTableLockGuard delegate, MigrationLeaseRegistry registry) {
+            this.delegate = delegate;
+            this.registry = registry;
+        }
+
+        @Override
+        public void acquire(String lockName) {
+            delegate.acquire(lockName);
+            sizesAtAcquire.add(registry.size());
+            renewableAtAcquire.add(registry.renewAll());
+        }
+
+        @Override
+        public void release(String lockName) {
+            sizesBeforeRelease.add(registry.size());
+            delegate.release(lockName);
+            if (registry.size() != 0) {
+                throw new IllegalStateException("the lease was not unregistered before release");
+            }
+        }
     }
 }

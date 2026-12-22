@@ -5,6 +5,6 @@
   author="test">
 
   <changeset>
-    <dropTable tableName="test_user"/>
+    <dropTable id="drop-test-user" name="test_user"/>
   </changeset>
 </migration>

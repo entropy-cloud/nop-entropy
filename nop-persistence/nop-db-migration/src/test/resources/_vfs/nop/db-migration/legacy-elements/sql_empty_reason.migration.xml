@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 negative: an empty reason is not a reason. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="empty sql reason"
+           author="contract">
+    <changeset>
+        <sql id="empty-reason" reason="">
+            <body>select 1</body>
+        </sql>
+    </changeset>
+</migration>

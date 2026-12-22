@@ -25,6 +25,7 @@ import io.nop.db.migration.executor.InsertDataExecutor;
 import io.nop.db.migration.executor.RenameTableExecutor;
 import io.nop.db.migration.executor.SqlExecutor;
 import io.nop.db.migration.executor.UpdateDataExecutor;
+import io.nop.db.migration.MigrationParseMode;
 import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.DbMigrationModel;
 import io.nop.db.migration.model.DbTypeFilterChange;
@@ -43,7 +44,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -212,11 +212,13 @@ class TestMigrationFileScanner extends AbstractMigrationTestCase {
         // fail with ClassCastException in _DbMigrationModel.setChangeset /
         // backfillChangeTypes. All of them must now parse and get their type
         // backfilled so the engine dispatches them.
-        List<DbMigrationModel> migrations = scanner.scan(Collections.singletonList(NINE_TYPES_PATH));
+        // the fixture still carries v1 forms (selectSql), so it is read in legacy mode
+        List<DbMigrationModel> migrations = scanner.scan(Collections.singletonList(NINE_TYPES_PATH),
+            MigrationParseMode.LEGACY);
 
         assertEquals(1, migrations.size());
         List<?> changeset = migrations.get(0).getChangeset();
-        assertEquals(10, changeset.size());
+        assertEquals(9, changeset.size());
 
         assertTypedChange(changeset.get(0), CreateTableExecutor.CHANGE_TYPE, "createTable");
         assertTypedChange(changeset.get(1), RenameTableExecutor.CHANGE_TYPE, "renameTable");
@@ -227,8 +229,6 @@ class TestMigrationFileScanner extends AbstractMigrationTestCase {
         assertTypedChange(changeset.get(6), DropViewExecutor.CHANGE_TYPE, "dropView");
         assertTypedChange(changeset.get(7), DbTypeFilterExecutor.CHANGE_TYPE, "dbTypeFilter");
         assertTypedChange(changeset.get(8), CustomChangeExecutor.CHANGE_TYPE, "customChange");
-        // executeMark has no executor; its type stays null and the engine skips it
-        assertNull(((DbChangeModel) changeset.get(9)).getType(), "executeMark has no registered executor");
 
         // nested changes inside dbTypeFilter need the same type backfill,
         // otherwise DbTypeFilterExecutor silently skips them
@@ -254,6 +254,7 @@ class TestMigrationFileScanner extends AbstractMigrationTestCase {
         context.setInstalledBy("test-user");
         context.setFailFast(true);
         context.setMigrationPaths(Collections.singletonList(NINE_TYPES_PATH));
+        context.setParseMode(MigrationParseMode.LEGACY);
 
         MigrationResult result = migrationEngine.migrate(context);
 

@@ -5,6 +5,6 @@
   author="test">
 
   <changeset>
-    <renameTable oldTableName="test_user" newTableName="test_customer"/>
+    <renameTable id="rename-user-table" oldTableName="test_user" newTableName="test_customer"/>
   </changeset>
 </migration>

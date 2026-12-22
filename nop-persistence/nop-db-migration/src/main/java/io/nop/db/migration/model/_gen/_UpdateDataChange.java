@@ -54,7 +54,7 @@ public abstract class _UpdateDataChange extends io.nop.db.migration.model.DbChan
     /**
      *  
      * xml name: where
-     * 
+     * where 是 EQL 布尔谓词（v2）；legacy 档允许 SQL 文本按 UNSAFE_SQL 处置
      */
     private java.lang.String _where ;
     
@@ -182,7 +182,7 @@ public abstract class _UpdateDataChange extends io.nop.db.migration.model.DbChan
     /**
      * 
      * xml name: where
-     *  
+     *  where 是 EQL 布尔谓词（v2）；legacy 档允许 SQL 文本按 UNSAFE_SQL 处置
      */
     
     public java.lang.String getWhere(){

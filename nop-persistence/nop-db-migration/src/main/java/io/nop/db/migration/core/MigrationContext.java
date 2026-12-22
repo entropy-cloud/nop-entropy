@@ -7,12 +7,16 @@
  */
 package io.nop.db.migration.core;
 
-import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.commons.concurrent.lock.IResourceLockManager;
 import io.nop.dao.dialect.IDialect;
+import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.db.migration.MigrationParseMode;
 import io.nop.db.migration.model.DbMigrationModel;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public class MigrationContext {
     
@@ -26,6 +30,11 @@ public class MigrationContext {
     private String querySpace = "default";
     private boolean validateChecksum = true;
     private boolean failFast = true;
+    private MigrationParseMode parseMode = MigrationParseMode.STRICT;
+    private IResourceLockManager lockManager;
+    private MigrationLockProvider lockProvider;
+    private Long lockWaitTimeoutMillis;
+    private Long lockLeaseTimeMillis;
     
     public List<String> getMigrationPaths() {
         return migrationPaths;
@@ -106,15 +115,93 @@ public class MigrationContext {
     public void setFailFast(boolean failFast) {
         this.failFast = failFast;
     }
+
+    public MigrationParseMode getParseMode() {
+        return parseMode;
+    }
+
+    public void setParseMode(MigrationParseMode parseMode) {
+        this.parseMode = parseMode == null ? MigrationParseMode.STRICT : parseMode;
+    }
+
+    /**
+     * Optional platform lock manager for the command-level migration lock. When absent,
+     * the engine uses its injected lock manager (if any).
+     */
+    public IResourceLockManager getLockManager() {
+        return lockManager;
+    }
+
+    public void setLockManager(IResourceLockManager lockManager) {
+        this.lockManager = lockManager;
+    }
+
+    /**
+     * The carrier resolved by the engine. It is written by the engine once the carrier is
+     * resolved and is read-only for downstream components: a command never re-resolves or
+     * switches the carrier (D17).
+     */
+    public MigrationLockProvider getLockProvider() {
+        return lockProvider;
+    }
+
+    public void setLockProvider(MigrationLockProvider lockProvider) {
+        this.lockProvider = lockProvider;
+    }
+
+    /**
+     * Per-command override of the lock wait time (milliseconds); {@code null} keeps the
+     * engine configuration. It only bounds the lock acquisition, never the command duration.
+     */
+    public Long getLockWaitTimeoutMillis() {
+        return lockWaitTimeoutMillis;
+    }
+
+    public void setLockWaitTimeoutMillis(Long lockWaitTimeoutMillis) {
+        this.lockWaitTimeoutMillis = lockWaitTimeoutMillis;
+    }
+
+    /**
+     * Per-command override of the lock lease time (milliseconds); {@code null} keeps the
+     * engine configuration.
+     */
+    public Long getLockLeaseTimeMillis() {
+        return lockLeaseTimeMillis;
+    }
+
+    public void setLockLeaseTimeMillis(Long lockLeaseTimeMillis) {
+        this.lockLeaseTimeMillis = lockLeaseTimeMillis;
+    }
     
     public boolean hasLabel(String label) {
         return labels != null && labels.contains(label);
     }
     
     public boolean matchesContext(String targetContext) {
-        if (context == null || targetContext == null) {
+        if (targetContext == null || targetContext.trim().isEmpty()) {
             return true;
         }
-        return context.equals(targetContext);
+        Set<String> active = getContextSet();
+        if (active.isEmpty()) {
+            return true;
+        }
+        return ContextExpression.parse(targetContext).matches(active);
+    }
+
+    /**
+     * Active contexts, comma separated in the {@code context} value. Kept as a derived
+     * view so the existing single-string API stays compatible.
+     */
+    public Set<String> getContextSet() {
+        Set<String> set = new LinkedHashSet<>();
+        if (context != null) {
+            for (String part : context.split(",")) {
+                String value = part.trim();
+                if (!value.isEmpty()) {
+                    set.add(value);
+                }
+            }
+        }
+        return set;
     }
 }

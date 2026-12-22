@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Positive: a repeatable migration whose declared description equals its
+  R__<description> identity. A repeatable migration has no version segment;
+  the declared version repeats the identity key.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="R__repeatable_ok"
+           description="repeatable_ok">
+
+    <changeset>
+        <sql id="s1" reason="identity fixture">
+            <body>select 1</body>
+        </sql>
+    </changeset>
+</migration>

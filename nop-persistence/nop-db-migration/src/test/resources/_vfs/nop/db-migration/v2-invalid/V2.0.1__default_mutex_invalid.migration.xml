@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 negative: a column must declare at most one default value kind. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="2.0.1"
+           description="invalid: two default kinds"
+           author="contract">
+    <changeset>
+        <addColumn id="bad-default" tableName="test_v2">
+            <columns>
+                <column name="bad" type="VARCHAR" defaultString="x" defaultNumeric="1"/>
+            </columns>
+        </addColumn>
+    </changeset>
+</migration>

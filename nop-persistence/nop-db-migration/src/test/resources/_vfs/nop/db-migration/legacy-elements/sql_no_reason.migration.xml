@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 legacy target: sql without reason is allowed only in legacy mode. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="sql without reason"
+           author="contract">
+    <changeset>
+        <sql id="no-reason">
+            <body>select 1</body>
+        </sql>
+    </changeset>
+</migration>

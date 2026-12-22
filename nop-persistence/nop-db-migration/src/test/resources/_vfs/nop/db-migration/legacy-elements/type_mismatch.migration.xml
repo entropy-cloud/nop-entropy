@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 negative: a declared type must agree with the file name prefix. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="declared type contradicts file name"
+           type="repeatable"
+           author="contract">
+    <changeset>
+        <sql id="declared-type" reason="type mismatch test">
+            <body>select 1</body>
+        </sql>
+    </changeset>
+</migration>

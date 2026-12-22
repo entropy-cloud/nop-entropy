@@ -7,12 +7,16 @@
  */
 package io.nop.db.migration.executor;
 
+import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.util.StringHelper;
 import io.nop.core.lang.sql.SQL;
 import io.nop.core.resource.component.AbstractComponentModel;
 import io.nop.dao.dialect.IDialect;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.model.CreateViewChange;
+
+import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
 
 public class CreateViewExecutor implements IChangeExecutor {
 
@@ -49,6 +53,12 @@ public class CreateViewExecutor implements IChangeExecutor {
     }
 
     protected String buildCreateViewSql(CreateViewChange change, IDialect dialect) {
+        if (change.getBody() != null) {
+            // v2 view bodies are EQL SELECTs; compiling them to dialect SQL belongs to the
+            // EQL data plane. Fail loudly instead of emitting a view with an EQL body as SQL.
+            throw new NopException(ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE)
+                .param(ARG_CHANGE_ID, change.getId());
+        }
         StringBuilder sb = new StringBuilder();
         sb.append("CREATE VIEW ");
         sb.append(dialect.escapeSQLName(change.getName()));

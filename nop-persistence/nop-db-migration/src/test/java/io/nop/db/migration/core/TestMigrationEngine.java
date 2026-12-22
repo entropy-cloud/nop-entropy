@@ -11,9 +11,11 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.type.StdSqlType;
 import io.nop.dao.dialect.DialectManager;
 import io.nop.db.migration.AbstractMigrationTestCase;
+import io.nop.db.migration.DbMigrationErrors;
 import io.nop.db.migration.PreconditionExpect;
 import io.nop.db.migration.RunOnChange;
 import io.nop.db.migration.executor.DbTypeFilterExecutor;
+import io.nop.db.migration.ledger.LedgerStates;
 import io.nop.db.migration.model.SqlChange;
 import io.nop.db.migration.model.TableExistsPrecondition;
 import io.nop.db.migration.model.AddColumnChange;
@@ -173,7 +175,7 @@ class TestMigrationEngine extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testMigrateRetryAfterFailureSucceeds() {
+    void testMigrateAfterFailureIsRejectedUntilRepair() {
         // First run: the migration fails (unknown change type) and a failed
         // history record is written
         MigrationContext failingContext = createMigrationContext(
@@ -183,19 +185,18 @@ class TestMigrationEngine extends AbstractMigrationTestCase {
         assertEquals(1, failedResult.getRecords().size());
         assertFalse(failedResult.getRecords().get(0).isSuccess());
 
-        // Second run: the same version now succeeds. The old failed record
-        // must be replaced instead of causing a primary key violation that
-        // aborts the whole migration run
+        // The v2 state machine owns FAILED -> RUNNING/PENDING as a repair edge:
+        // a plain migrate is a typed rejection, never a silent retry or a PK conflict
         MigrationContext retryContext = createMigrationContext(
             Collections.singletonList(createCreateTableMigration("1.0.0", "Fixed migration")));
-        MigrationResult retryResult = assertDoesNotThrow(() -> migrationEngine.migrate(retryContext),
-            "retry after a failed attempt must not hit a primary key conflict");
-        assertEquals(1, retryResult.getRecords().size());
-        assertTrue(retryResult.getRecords().get(0).isSuccess());
+        NopException e = assertThrows(NopException.class, () -> migrationEngine.migrate(retryContext),
+            "retry after a failed attempt must be rejected until an explicit repair");
+        assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION.getErrorCode(),
+            e.getErrorCode());
 
         MigrationHistoryManager historyManager = new MigrationHistoryManager(jdbcTemplate, "default");
-        assertTrue(historyManager.getExecutedVersions().contains("1.0.0"),
-            "the retried version must be recorded as executed");
+        assertEquals(LedgerStates.FAILED, historyManager.getMigrationByVersion("1.0.0").getState(),
+            "the rejection must not overwrite the failed row");
     }
 
     @Test
@@ -233,21 +234,24 @@ class TestMigrationEngine extends AbstractMigrationTestCase {
         DbMigrationModel migration = new DbMigrationModel();
         migration.setVersion("1.0.0");
         migration.setDescription("Rollback order test");
+        migration.setChangeset(new ArrayList<>());
 
         RollbackDefinition rollback = new RollbackDefinition();
         rollback.setChanges(new ArrayList<>(Arrays.asList(newChange("probeA"), newChange("probeB"))));
         migration.setRollback(rollback);
 
-        MigrationContext context = createMigrationContext(Collections.emptyList());
-
+        MigrationContext context = createMigrationContext(Collections.singletonList(migration));
+        migrationEngine.migrate(context);
         migrationEngine.rollback(migration, context);
         assertEquals(Arrays.asList("B", "A"), order, "rollback executes changes in reverse order");
 
-        // Rolling back the same model again must observe the original order,
-        // not the order mutated by the first rollback
-        order.clear();
-        migrationEngine.rollback(migration, context);
-        assertEquals(Arrays.asList("B", "A"), order, "second rollback of the same model must keep the same order");
+        // A second rollback of the same model is rejected by the state machine
+        // (ROLLED_BACK -> ROLLING_BACK) instead of silently doing nothing
+        assertThrows(NopException.class, () -> migrationEngine.rollback(migration, context));
+
+        // and the parsed model's rollback order was not mutated by the first run
+        assertEquals("probeA", migration.getRollback().getChanges().get(0).getId());
+        assertEquals("probeB", migration.getRollback().getChanges().get(1).getId());
     }
 
     @Test

@@ -53,6 +53,31 @@ codeGenerator.withTargetDir("../xxx-dao/src/main/java").renderModel('../xxx-dao/
 
 完整两条路径对比、`nop-cli convert` 用法、`XxxCodeGen.main()` 调试入口见 `../03-runbooks/bootstrap-new-application.md` 的「两种 codegen 路径」章节。
 
+### 单模块库模块的 ORM 实体生成例外
+
+标准链路（`model/*.orm.xml` → 聚合 `_app.orm.xml` → `app.orm.xml`(Delta) → 实体）假设模块有独立的 `*-codegen` 兄弟模块。**没有 codegen 子模块的单 Maven 库模块**（例如 `nop-persistence/nop-db-migration`）可以走以下例外：
+
+1. **源仍是 `_vfs/{moduleId}/orm/app.orm.xml`**（非下划线文件）。该文件就是这个模块唯一的手写 ORM 源，不是聚合生成物；不要为它再造一个 `model/` 目录。
+2. **实体生成由 `precompile/` 下的 xgen 任务完成**，并由模块的 `nop-ib.tasks.json` 在 `before-compile` 触发（`CodeGenTask` 执行整个 `precompile/` 目录）。典型模板：
+   ```xml
+   <c:script>
+       import io.nop.commons.util.StringHelper;
+       import io.nop.core.resource.VirtualFileSystem;
+       import io.nop.xlang.xdsl.DslModelHelper;
+
+       let modelResource = VirtualFileSystem.instance().getResource(
+           StringHelper.appendPath(codeGenProject, 'src/main/resources/_vfs/nop/db-migration/orm/app.orm.xml'));
+       let codeGenModel = DslModelHelper.loadDslModel(modelResource);
+       codeGenerator.withTargetDir('src/main/java')
+           .withTplDir('/nop/templates/orm-entity')
+           .execute("", {codeGenModel}, $scope);
+   </c:script>
+   ```
+   `codeGenProject` 是 `CodeGenTask` 注入的项目目录 file URL；precompile 阶段本项目资源不在 VFS 上（`nop.core.resource.include-current-project-resources=false`），所以不能用 `/nop/...` 虚拟路径读自己的模型文件。
+3. **生成物照常提交**：`{entityPackage}/_gen/_*.java` 与保留层实体类是生成器的输出；保留层只在不存在时写出，之后的业务辅助方法写在保留层里。
+4. 任务的 `inputs` 必须包含 `app.orm.xml` 与 `precompile/*.xgen`，`outputs` 包含 `_gen/` 与实体目录，否则增量构建会跳过再生成。任务 classpath 需要 `nop-codegen`（test 作用域）。
+5. **例外边界**：仅限没有 codegen 子模块的单 Maven 库模块。多模块应用仍走上面的标准链路，不得把本例外扩散过去。
+
 ## 模型加载后的 Java 初始化
 
 不是所有派生逻辑都适合继续放在 XML / imp / codegen 里。

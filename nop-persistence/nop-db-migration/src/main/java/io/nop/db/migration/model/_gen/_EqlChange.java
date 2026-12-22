@@ -2,7 +2,7 @@ package io.nop.db.migration.model._gen;
 
 import io.nop.commons.collections.KeyedList; //NOPMD NOSONAR - suppressed UnusedImports - Used for List Prop
 import io.nop.core.lang.json.IJsonHandler;
-import io.nop.db.migration.model.ExecuteMarkChange;
+import io.nop.db.migration.model.EqlChange;
 import io.nop.commons.util.ClassHelper;
 
 
@@ -10,25 +10,20 @@ import io.nop.commons.util.ClassHelper;
 // tell cpd to start ignoring code - CPD-OFF
 /**
  * generate from /nop/schema/db-migration/migration.xdef <p>
- * 执行标记（用于复杂的流程控制）
+ * 执行一条 EQL DML（insert / upsert / update / delete）。
+ * 拒绝 select 与 DDL；恰好一条语句；不得是事务控制语句。
+ * 经 IOrmTemplate / IOrmSession 执行（无 ORM 运行时的入口在计划阶段拒绝）。
  */
 @SuppressWarnings({"PMD.UselessOverridingMethod","PMD.UnusedLocalVariable",
     "PMD.UnnecessaryFullyQualifiedName","PMD.EmptyControlStatement","java:S116","java:S101","java:S1128","java:S1161"})
-public abstract class _ExecuteMarkChange extends io.nop.db.migration.model.DbChangeModel {
+public abstract class _EqlChange extends io.nop.db.migration.model.DbChangeModel {
     
     /**
      *  
-     * xml name: comment
-     * 注释说明
+     * xml name: body
+     * 
      */
-    private java.lang.String _comment ;
-    
-    /**
-     *  
-     * xml name: continueOnError
-     * 遇到错误是否继续
-     */
-    private boolean _continueOnError  = false;
+    private java.lang.String _body ;
     
     /**
      *  
@@ -46,38 +41,19 @@ public abstract class _ExecuteMarkChange extends io.nop.db.migration.model.DbCha
     
     /**
      * 
-     * xml name: comment
-     *  注释说明
+     * xml name: body
+     *  
      */
     
-    public java.lang.String getComment(){
-      return _comment;
+    public java.lang.String getBody(){
+      return _body;
     }
 
     
-    public void setComment(java.lang.String value){
+    public void setBody(java.lang.String value){
         checkAllowChange();
         
-        this._comment = value;
-           
-    }
-
-    
-    /**
-     * 
-     * xml name: continueOnError
-     *  遇到错误是否继续
-     */
-    
-    public boolean isContinueOnError(){
-      return _continueOnError;
-    }
-
-    
-    public void setContinueOnError(boolean value){
-        checkAllowChange();
-        
-        this._continueOnError = value;
+        this._body = value;
            
     }
 
@@ -135,29 +111,27 @@ public abstract class _ExecuteMarkChange extends io.nop.db.migration.model.DbCha
     protected void outputJson(IJsonHandler out){
         super.outputJson(out);
         
-        out.putNotNull("comment",this.getComment());
-        out.putNotNull("continueOnError",this.isContinueOnError());
+        out.putNotNull("body",this.getBody());
         out.putNotNull("id",this.getId());
         out.putNotNull("type",this.getType());
     }
 
-    public ExecuteMarkChange cloneInstance(){
-        ExecuteMarkChange instance = newInstance();
+    public EqlChange cloneInstance(){
+        EqlChange instance = newInstance();
         this.copyTo(instance);
         return instance;
     }
 
-    protected void copyTo(ExecuteMarkChange instance){
+    protected void copyTo(EqlChange instance){
         super.copyTo(instance);
         
-        instance.setComment(this.getComment());
-        instance.setContinueOnError(this.isContinueOnError());
+        instance.setBody(this.getBody());
         instance.setId(this.getId());
         instance.setType(this.getType());
     }
 
-    protected ExecuteMarkChange newInstance(){
-        return (ExecuteMarkChange) ClassHelper.newInstance(getClass());
+    protected EqlChange newInstance(){
+        return (EqlChange) ClassHelper.newInstance(getClass());
     }
 }
  // resume CPD analysis - CPD-ON

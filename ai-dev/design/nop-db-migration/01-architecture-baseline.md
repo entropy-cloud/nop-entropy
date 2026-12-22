@@ -1,0 +1,343 @@
+# nop-db-migration 架构基线
+
+**范围**：`nop-persistence/nop-db-migration` 的引擎、迁移模型运行时、账本与平台集成边界
+**状态**：active（目标架构）
+
+> 本档为规范性文档：只描述当前有效设计；变更历史见 git 与 AI 开发记录区的时效性文档。
+> 愿景与不可违反的性质见 [00-vision.md](00-vision.md)；模型语义见 [02-migration-model.md](02-migration-model.md)；方言与 DDL 见 [03-dialect-and-ddl.md](03-dialect-and-ddl.md)；执行与恢复细节见 [04-execution-recovery-and-operations.md](04-execution-recovery-and-operations.md)。
+> 涉及 Gate 的结论是推荐设计；最终选项、裁决人与状态只住 v2 roadmap 的 Gate 表。
+
+---
+
+## 一、设计结论
+
+1. **一个引擎、三入口同源**：启动期 IoC bean、`nop-cli` 子命令、编程 API 共用同一套解析、计划、校验与执行路径；不存在第二套“CLI 专用逻辑”。
+2. **迁移是语义模型，不是 SQL 文本**：变更类型表达表、列、约束、索引、视图、数据与 EQL；DDL 由 `DdlSqlCreator` + `IDialect` 渲染；SQL 只是显式逃生舱。
+3. **账本记录到变更级**：一次迁移的每个变更都有独立状态（`SUCCEEDED` / `ALREADY_SATISFIED` / `FAILED` / `COMPENSATED` …），它不是“整个迁移成功/失败”的布尔值。这是断点续跑、精确幂等与有界补偿的基础。该优势在**可守卫的结构变更**上成立；无守卫的数据/SQL 变更保证的是“不盲重放、状态可见、可补偿或显式待修”。
+4. **重放安全是变更类型的声明属性**：引擎在重试前必须知道一个变更能否重放、是否已被满足、是否只能人工裁定；禁止把失败迁移从头 blind replay。
+5. **锁与事务来自平台**：整轮命令用 `IResourceLockManager` 互斥；迁移单元用 `ITransactionTemplate` 包装；方言是否支持 DDL 事务由 `DialectFeatures` 能力位决定，不支持时进入检查点协议而不是假装原子。锁管理器需要平台初始化完成后才可用；没有锁管理器的独立进程使用方言模板化、带租约的守卫表回退。
+6. **可逆性是模型契约**：每个变更类型声明逆变更或显式 `impossible`；数据类变更有选择地捕获 before-image；失败补偿只作用于失败迁移的成功前缀，永不自动回滚更早的迁移。
+
+## 二、问题与动机
+
+版本化数据库迁移工具的难点不在“执行 SQL”，而在失败之后的语义：
+
+- 进程在第三条变更后崩溃：数据库里前两条已生效，账本里却没有任何记录。
+- 迁移在非事务 DDL 的库上失败：前半段已提交，工具只能提示“恢复备份”。
+- 两个实例同时启动：两边都看到“未执行”，于是各执行一次。
+- 有人手工改过库：工具无法判断“已满足”还是“结构漂移”。
+- 回滚：只有手写 down 脚本，且没人验证它和 up 是否对称。
+
+Flyway 与 Liquibase 分别用“整轮锁 + 历史表状态机”和“changeset 事务 + 显式 rollback”解决了其中一部分，但它们的恢复粒度仍是迁移/changeset 级，失败后的默认出路仍是人工修库。本设计把恢复粒度下沉到变更级，并把“已满足 / 可重放 / 必须补偿 / 必须人工”变成模型中的显式契约。
+
+## 三、分层架构
+
+```mermaid
+flowchart TB
+    subgraph Authoring["作者面"]
+        ORM[ORM 模型 *.orm.xml]
+        MIG[迁移文件 *.migration.xml / json / yaml]
+        DELTA[Delta 覆盖层]
+    end
+
+    subgraph Resolution["解析与计划"]
+        SRC[IMigrationSource<br/>VFS 发现 + XDSL 解析]
+        RES[IMigrationResolver<br/>版本/可重复/context/label]
+        VAL[IMigrationValidator<br/>checksum/缺失/乱序/脏状态]
+        PLN[IMigrationPlanner<br/>待执行计划 + 渲染预览]
+    end
+
+    subgraph Execution["执行"]
+        LCK[IMigrationLock<br/>IResourceLockManager]
+        TXN[IMigrationTransaction<br/>ITransactionTemplate]
+        LED[IMigrationLedger<br/>history + change 账本]
+        REN[IMigrationRenderer<br/>DdlSqlCreator / IDialect / EQL]
+        EXE[IMigrationChangeExecutor<br/>IJdbcTemplate / IOrmTemplate]
+        REC[IMigrationRecovery<br/>补偿 / 待修 / 续跑]
+    end
+
+    subgraph Surfaces["入口"]
+        BOOT[启动期 IoC bean]
+        CLI[nop-cli 子命令]
+        API[编程 API]
+    end
+
+    subgraph Generation["模型驱动闭环"]
+        DIFF[OrmDbDiffer]
+        GEN[迁移文件生成器]
+    end
+
+    ORM --> DIFF --> GEN --> MIG
+    MIG --> SRC
+    DELTA -.覆盖.-> SRC
+    SRC --> RES --> VAL --> PLN
+    BOOT --> PLN
+    CLI --> PLN
+    API --> PLN
+    PLN --> LCK --> TXN --> EXE
+    REN --> EXE
+    TXN <--> LED
+    EXE --> REC --> LED
+```
+
+方言不是单独一层，而是渲染器与执行器的属性：`IMigrationRenderer` 持有目标 `IDialect`，`IMigrationChangeExecutor` 通过 `IJdbcTemplate` 获得同一 querySpace 的方言。这样不存在“方言层”和“执行层”各自判断数据库的两套逻辑。
+
+## 四、核心对象与职责
+
+| 对象 | 职责 | 不负责 |
+|---|---|---|
+| `IMigrationEngine` | 命令门面：`migrate` / `plan` / `validate` / `info` / `repair` / `baseline` / `rollback` / `generate` / `upgrade-ledger` | 不解析文件、不拼 SQL、不写账本 |
+| `IMigrationSource` | 按配置位置从 VFS 发现迁移资源并解析为迁移模型；Delta 覆盖由资源存储完成 | 不做版本筛选、不校验 |
+| `IMigrationResolver` | 版本/可重复迁移排序、重复检测、context/label/runOn 过滤、与账本状态合并为 `MigrationInfo` | 不执行 |
+| `IMigrationValidator` | checksum、缺失、乱序、脏/失败/运行中、重复、方言不支持等问题的结构化判定 | 不自动修复 |
+| `IMigrationPlanner` | 把待执行集合变成有序 `MigrationPlan`，每个条目带变更清单、检查点边界、逆计划摘要与风险标记 | 不写库 |
+| `IMigrationLock` | 整轮命令的跨进程互斥；`withLock(querySpace, task)`；超时带持有者信息 | 不管理账本行 |
+| `IMigrationTransaction` | 用 nop-dao 的事务模板包住迁移单元或变更单元；决定是否可回滚 DDL | 不感知迁移语义 |
+| `IMigrationLedger` | 账本 schema 自愈、状态读写、带期望状态的状态迁移（fencing）、查询 `MigrationInfo` | 不执行迁移 |
+| `IMigrationRenderer` | 把变更模型渲染为有序 `MigrationStatement`（DDL 或 EQL 编译后的 SQL），只经 `DdlSqlCreator` / `IDialect` / EQL 编译器 | 不执行、不写账本 |
+| `IMigrationChangeHandler` | 每种变更类型的契约实现：校验、渲染、守卫派生、逆变更、重放分类、before-image 需求 | 不管理事务 |
+| `IMigrationChangeExecutor` | 通过 `IJdbcTemplate` / `IOrmTemplate` 执行渲染结果，绑定参数，翻译异常 | 不开连接、不提交事务 |
+| `IMigrationRecovery` | 失败归类：回滚事务、补偿成功前缀、标记待修、生成 repair 选项 | 不静默重放 |
+| `IMigrationCompensator` | 按逆注册表与 before-image 生成并执行逆操作，记录补偿结果 | 不回滚更早的迁移 |
+| `IMigrationReporter` | 结构化事件与指标；默认 SLF4J | 不改变执行结果 |
+
+对象之间的依赖方向是单向的：入口 → 计划 → 执行 → 账本/恢复；`IMigrationChangeHandler` 只依赖渲染上下文与模型，不依赖账本。
+
+## 五、命令生命周期
+
+### 5.1 `migrate`
+
+行为契约（不变量，执行顺序由实现决定）：
+
+1. 整轮命令持有 querySpace 的迁移锁，并强制走主数据源（`ReadWriteHint.runWithPrimary`）；账本与元数据读取不得路由到只读副本。
+2. 持锁后先完成账本引导（建表/自愈/升级 marker 门禁），再重新读取账本快照、校验、计划；校验失败或存在待人工裁定的状态时不执行任何变更。
+3. 方言支持 DDL 事务时，一个迁移单元的“变更执行 + 账本落账”在同一 `REQUIRES_NEW` 事务内，失败即整体回滚。
+4. 方言不支持 DDL 事务时，不注册迁移单元事务：先写 `RUNNING` 意图，再逐变更执行并写检查点，每次账本写入以 `runWithoutTransaction` 独立提交。
+5. 任一变更失败后，恢复决策表决定“可续跑 / 可补偿 / 必须待修”；`DIRTY` 状态下不执行后续迁移。
+6. 一个变更在“执行成功”之前不得出现 `SUCCEEDED` 账本行；一个迁移在全部变更成功之前不得出现 `SUCCEEDED` 历史行。
+
+先锁后引导：引导是命令的数据库效果，且升级 marker 的检查与执行必须处于同一互斥域，否则并发的账本升级会形成 check-then-act 竞态。锁层级固定为整轮锁 → 账本 DDL 守卫 → 版本写守卫。
+
+失败时由恢复层接管（§八），不进入下一条迁移，直到状态被显式修复。
+
+### 5.2 `plan` / `validate` / `info`
+
+- `plan` 是**只读**命令：解析、校验、渲染，但不写账本、不执行。输出 `MigrationPlan`（待执行/已应用/失败/缺失/乱序/基线/忽略），每条变更带渲染后的语句、重放分类、守卫、逆计划摘要与风险标记。
+- `validate` 是**只读**命令：只产生结构化问题清单，不修库、不改账本。并发迁移期间的结果是快照；`migrate` 在锁内会重新校验，不把快照当授权。
+- `info` 把账本状态与已解析迁移合并为逐条 `MigrationInfo`（状态、checksum、安装时间、耗时、错误摘要），供 CLI 表格/JSON 输出。
+- `plan --sql` 与 `migrate --dry-run` 的区别：前者离线快照，后者在锁内、基于最新账本渲染，二者共用同一个 `IMigrationRenderer`（A9）。
+
+### 5.3 `rollback`
+
+行为契约：
+
+1. 持锁并强制主库；按目标倒序选择已应用的版本。
+2. 每个版本先写回滚运行记录，再按变更逆序执行逆操作；已补偿的变更跳过。
+3. 逆操作优先取显式 `<rollback>`，否则取逆注册表；`IMPOSSIBLE` 或未授权的破坏性逆操作立即停止。
+4. 全部成功才置 `ROLLED_BACK`；任一失败置 `DIRTY`，已完成记录保留。
+
+回滚是独立命令，有自己的运行记录（attempt）与变更行；它引用并补偿正向尝试的变更行，不覆盖它们。失败补偿的边界见 §八。
+
+命名契约：回滚运行写入 history 的 `attempt`（本行所属运行）与 `attempt_kind=ROLLBACK`，被补偿的正向 attempt 保留在 `apply_attempt`，不被回滚 attempt 覆盖；每条逆操作写入 change 行（`run_kind=ROLLBACK`、`attempt`=回滚 attempt、`apply_attempt`=被补偿的正向 attempt）。逆操作成功后，对应正向行写 `compensated_by_attempt`（指向回滚 attempt）并推进到 `COMPENSATED`；逆操作失败时正向行记 `COMPENSATION_FAILED`，且不写 `compensated_by_attempt`。可重复迁移只补偿当前 `apply_attempt` 的正向行，更早 attempt 仅保留审计。
+
+### 5.4 `repair` / `baseline`
+
+- `repair` 是**显式**操作，子动作互相独立：`--resume`（用守卫从第一个未成功变更继续，仅当剩余变更可重放）、`--compensate`（补偿成功前缀）、`--mark-applied`（只改账本，标记 fake）、`--align-checksum`、`--remove-failed`。每个动作写入账本并产生审计事件；不存在“repair 自动猜”。
+- `baseline` 在指定版本写入基线行，之后低于基线的迁移按策略忽略或报错；它不执行任何 DDL。
+
+## 六、账本与状态机
+
+### 6.1 账本模型
+
+账本由**一个 ORM 模型**拥有，DDL 由 `DdlSqlCreator` 从 `IEntityModel` 渲染，不再存在手写建表 SQL 与 ORM 模型两份定义。列定义以该 ORM 模型为唯一事实源，本档只定义实体的职责与身份契约。
+
+两个实体：
+
+| 实体 | 粒度 | 职责 |
+|---|---|---|
+| `MigrationHistory` | 每个迁移版本一行 | 当前状态、当前 attempt、checksum 与算法版本、迁移类型、脚本位置、安装审计、错误摘要、baseline/fake 标记 |
+| `MigrationChange` | 每个运行的每个变更一行（正向与回滚） | 变更身份、序号、类型、状态、守卫结果、重放分类、耗时、错误摘要、before-image、被哪次回滚补偿 |
+
+身份与约束：
+
+- `MigrationHistory` 以 `version` 为身份，只保留每个版本的最新状态；完整审计在 `MigrationChange`。
+- 每个版本有一条单调递增的 attempt 序列：history 行的 `attempt` 是本行所属运行，`attempt_kind` 区分 `APPLY` / `ROLLBACK`，`apply_attempt` 指向当前已应用的正向 attempt。
+- `MigrationChange` 的身份是 `(version, attempt, change_id)`：`attempt` 是产生该行的运行，`run_kind` 区分 `APPLY` / `ROLLBACK`。正向行 `apply_attempt = attempt`；回滚行 `apply_attempt` 指向被补偿的正向 attempt。
+- 回滚不重写正向 attempt，也不覆盖正向变更行；回滚在变更行上记录 `compensated_by_attempt`（只出现在被成功补偿的正向行），因此回滚可重入且不会重复补偿已完成项。
+- 可重复迁移的账本身份是稳定的 `R__<description>` 键，不用描述文本裸值。
+- `MigrationHistory` 的 `version` 唯一；`MigrationChange` 的 `(version, attempt, change_id)` 唯一。
+
+引导与自愈：
+
+- 表结构自愈只做“加列/建索引”：`existsColumn` 探测 + `DdlSqlCreator.addColumn`，永不自动删列、改名或改类型。
+- 旧账本（不同主键或含已废弃列）先做结构指纹检查；不兼容时抛 `LEDGER_SCHEMA_MISMATCH`，只有显式的 `upgrade-ledger` 命令可以升级，绝不静默并存。升级是分阶段、可重入的（marker 记录阶段），未完成时 `migrate` / `rollback` 一律拒绝；详见 [04-execution-recovery-and-operations.md](04-execution-recovery-and-operations.md) §7.7。
+- 升级 marker 表（`nop_db_migration_ledger_upgrade`）是升级机制表，不是本账本的两张数据表（history + change）：它只记录一次显式升级的阶段、源表/源形态、时间与行数计数，单行、常驻，`DONE` 后保留供审计，只有显式 cleanup 才随 `*_v1` 备份一起删除。marker 有独立引导路径：在 v1 账本被指纹判定为不兼容时，先只建 marker 表并记录 `DETECTED`，再触碰账本表。
+- 运行期行访问经 `IJdbcTemplate`（可用 ORM 模型元数据生成列名，不手写列清单）；账本必须在 ORM session 之前、CLI 独立进程中都可读写。
+
+### 6.2 状态
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> RUNNING: beginMigration
+    RUNNING --> SUCCEEDED: completeMigration
+    RUNNING --> FAILED: change failed (transaction rolled back)
+    RUNNING --> DIRTY: crash / non-transactional partial
+    SUCCEEDED --> RUNNING: repeatable rerun (new attempt)
+    FAILED --> RUNNING: repair --resume
+    FAILED --> PENDING: repair --remove-failed
+    DIRTY --> RUNNING: repair --resume (guards ok)
+    DIRTY --> SUCCEEDED: repair --mark-applied
+    DIRTY --> PENDING: repair --compensate
+    PENDING --> MARKED_RAN: baseline / migrate --fake
+    SUCCEEDED --> ROLLING_BACK: beginRollback
+    ROLLING_BACK --> ROLLED_BACK: completeRollback
+    ROLLING_BACK --> DIRTY: compensation failed
+    ROLLED_BACK --> PENDING: next migrate
+```
+
+变更级状态：`PENDING`、`RUNNING`、`SUCCEEDED`、`ALREADY_SATISFIED`、`FAILED`、`COMPENSATED`、`COMPENSATION_FAILED`、`SKIPPED`。
+
+变更级迁移：
+
+| 边 | 触发 |
+|---|---|
+| （无行）→ `RUNNING` | 正向变更开始执行，或回滚逆操作开始执行（`run_kind` 区分） |
+| `RUNNING` → `SUCCEEDED` / `FAILED` | 变更执行成功 / 失败 |
+| （无行）→ `SKIPPED` | 同一运行中失败之后的变更不再执行，显式记账 |
+| `SUCCEEDED` → `COMPENSATED` / `COMPENSATION_FAILED` | 逆操作成功 / 失败 |
+| `COMPENSATION_FAILED` → `COMPENSATED` | 新的回滚运行重试逆操作并成功 |
+| `RUNNING` → `ALREADY_SATISFIED` | 守卫判定效果已满足（跳过执行） |
+| `RUNNING` → `PENDING` | 崩溃恢复把残留运行行退回待定 |
+
+history 的 `FAILED` / `DIRTY` 复位只允许由显式的 `repair` 子动作执行；普通 `migrate` / `rollback` 不得走这些边，遇到时以类型化错误拒绝，而不是静默跳过或自动重试。
+
+### 6.3 Fencing
+
+所有状态迁移都是条件更新：`UPDATE ... SET state=?, attempt=? WHERE version=? AND state=? AND attempt=?`（change 行以主键 + 期望 state 为条件）。更新 0 行即“别人先改了”，按并发冲突响亮失败，不覆盖。该模式与平台已有的迁移作业状态存储一致（期望相位谓词 + 二次 load 消歧）。账本行的写入仍在迁移锁内，fencing 是第二道防线，不是替代锁。
+
+- **首个 PENDING 行**：`insert-if-absent`（`version` 主键）。唯一冲突时不重试：二次读取该行并以类型化冲突退出，不执行迁移。
+- **attempt 分配**：单次条件更新同时完成 `attempt = attempt + 1` 与期望状态校验；0 行只做二次 load 诊断，然后抛类型化冲突（携带期望与实际 state/attempt），禁止重试该迁移。
+- **禁止 retry**：冲突后的重试可能重复执行同一迁移，因此重试只能由人通过 `repair` 显式发起。
+- **写序与提交点**：先写 change 行（意图 → 执行 → 结果），最后写 history 行；history 状态是提交点。多语句之间不保证原子，事务边界由执行层提供；没有事务时崩溃会留下可检测的 `RUNNING` 残留，而不是不可见的半完成状态。
+
+## 七、锁与事务
+
+### 7.1 锁
+
+- **主路径**：`IMigrationLock` 由 `IResourceLockManager` 实现，资源名 `db-migration/<querySpace>`，holder 含实例标识。该路径要求平台 IoC/ORM 初始化完成；启动 bean 由 `ioc:after` 保证顺序。
+- 若默认锁管理器依赖 ORM session，迁移命令必须在平台初始化之后运行；账本的 `IJdbcTemplate` 访问本身不依赖 ORM session。守卫表回退用于确实无法完成平台初始化的独立进程。
+- **租约续期由迁移引擎负责**：锁管理器只提供 `tryLockWithLease` / `tryResetLease`，不自动续期。`IMigrationLock` 在持锁期间按租期的三分之一周期续期；续期失败立即中止命令，不再执行任何变更。锁等待超时只限制“获取锁”，不限制命令总时长；长迁移由续期保证持锁。
+- **回退**：没有锁管理器 bean 的独立 CLI/bootstrap 场景，使用带租约的守卫表单行锁（资源名主键、owner、租约到期时间、fencing version、原因与时间戳）。建表、读行、抢占、续期、释放 SQL 全部由迁移模块自有的方言模板渲染（`/nop/db-migration/xlib/lock.xlib`，按需以 `lock_<dialect>.xlib` 覆盖），经 `IJdbcTemplate` 执行；不使用数据库名分支，也不在引擎内实现 advisory lock。获取为条件 INSERT，失败后读行并对过期行做条件 UPDATE 抢占；续期与释放都是 owner + version 条件更新，释放 0 行即视为失去锁。过期判定在条件语句内由数据库 `CURRENT_TIMESTAMP` 求值，新租约写 `max(数据库时钟) + 租期`。并发首建为“先探测存在性、再普通建表、失败后复核存在性”，不按错误码/错误文本分类，也不使用条件建表子句。旧的无租约守卫表不再读写，残留行由运维清理。
+- **范围**：整轮命令（migrate / rollback / repair / baseline），不是单行写入。所有写账本或执行 DDL 的命令都持整轮锁，只读命令不持整轮锁且不得写库；命令外壳统一走一个锁包装，任何命令不得绕过。写入口与只读入口的登记规则见 [04-execution-recovery-and-operations.md](04-execution-recovery-and-operations.md) §8.5。
+- **锁层级**：整轮锁 → 账本 DDL 守卫 → 版本写守卫。账本引导在整轮锁内执行（§5.1）。
+- **与事务的边界**：锁在事务之外。命令先获取整轮锁，再进入任何迁移单元事务（`REQUIRES_NEW`），事务提交或回滚后才最终释放；锁的获取、续期与释放从不加入调用方的环境事务，调用方事务必须被挂起或断言不存在。续期线程不参与任何事务，并在自己的主库 hint 上下文内运行。
+- **多 querySpace**：每个 querySpace 使用独立的锁子图。多库命令按 querySpace 字典序逐个执行：获取 → 执行 → 释放，再处理下一个；同一时刻最多持有一把迁移锁，不并行持有。跨 querySpace 的原子性不支持（见 00-vision §四），失败按 querySpace 隔离报告。主路径的锁存储在平台缺省 querySpace（`nop_sys_lock` 所在库），回退路径的守卫表在迁移目标 querySpace；跨库部署时二者不在同一库，不能假设锁一定在目标库。
+
+### 7.2 事务
+
+- **支持 DDL 事务**时，迁移单元经 `ITransactionTemplate.runInTransaction(querySpace, REQUIRES_NEW, work)` 执行；`REQUIRES_NEW` 保证迁移不被调用方的事务静默包住，也不把调用方的失败语义带进迁移。
+- **DDL 事务能力是方言能力位**：`DialectFeatures` 增加 `supportDdlTransaction`（缺省 false，只有经过多库验证的方言置 true）。不支持时不得声称原子，改用 §八 的检查点协议。
+- 支持 DDL 事务时：变更执行与账本写入在同一事务内，失败即整体回滚，账本不会留下半完成行。
+- 不支持 DDL 事务时：**不注册迁移单元事务**，并强制挂起调用方事务（`NOT_SUPPORTED` / `runWithoutTransaction`）；事务管理器不支持挂起时类型化拒绝，绝不加入调用方事务。变更执行经 `IJdbcTemplate` 的 `SUPPORTS`（无环境事务即自动提交），每次账本写入用 `ITransactionTemplate.runWithoutTransaction` 显式独立提交，按“先写意图、再执行、后写结果”的顺序记录；崩溃留下的 `RUNNING` 行在下次启动时被识别为 `DIRTY`。MySQL/Oracle 等 DDL 隐式提交的库不得声称“失败整体回滚”。
+- 整轮迁移在 `ReadWriteHint.runWithPrimary` 内执行：账本、元数据探测与 DDL 都走主库，禁止读写分离把只读查询路由到从库。
+- 任何执行器都不得自行打开 `Connection`、设置 autocommit 或 commit/rollback；事务边界只有 `IMigrationTransaction` 一处。
+
+## 八、失败与恢复
+
+失败分三类：
+
+| 类别 | 判定 | 处理 |
+|---|---|---|
+| **事务内失败** | 迁移单元在支持 DDL 事务的方言上运行 | 事务回滚；账本随事务回滚；另起单元记录 `FAILED` 与错误摘要；无需补偿 |
+| **部分完成** | 非事务 DDL，失败变更之前已有成功变更 | 成功前缀全部可补偿且非破坏性 → 逆序补偿并记 `COMPENSATED`；否则 `DIRTY` + 可选动作清单 |
+| **崩溃残留** | 启动时发现 `RUNNING` 行且无活进程持锁 | 标 `DIRTY`；不自动重放；由 `repair` 显式选择 `--resume` / `--compensate` / `--mark-applied` |
+
+硬规则：
+
+- **禁止 blind replay**。一个迁移只有在“全部未完成变更都是可重放/可守卫”时才允许 `--resume`；否则必须先补偿或人工裁定。
+- **补偿只限失败迁移的成功前缀**，永不跨迁移。
+- **补偿失败即 `DIRTY`**，不得继续执行后续迁移。
+- **`failOnError=false` 只影响“是否继续执行后续迁移”**，不能让失败迁移被记成成功。
+- **阻塞性校验不受 `failOnError` 影响**：checksum 不匹配、缺失迁移、乱序、`DIRTY`/`RUNNING`、方言不支持、未知变更类型永远停止命令。
+
+## 九、模块边界与依赖
+
+```mermaid
+flowchart LR
+    CLI[nop-cli-core] --> DBM[nop-db-migration]
+    BOOT[启动期 bean] --> DBM
+    DBM --> DAO[nop-dao]
+    DBM --> ORM[nop-orm]
+    DBM --> EQL[nop-orm-eql]
+    DBM --> CORE[nop-core / nop-xlang]
+    DBM -. SPI .-> DIFFSPI[ISchemaDiffProvider]
+    DBM -. SPI .-> METASPI[ISchemaMetaProvider]
+    CLI -. 实现 .-> DIFFSPI
+    CLI -. 实现 .-> METASPI
+    CLI --> DBT[nop-dbtool-core]
+    DBM --> LOCKAPI[nop-commons lock API]
+    SYS[nop-sys-dao] -. 注入 .-> LOCKAPI
+```
+
+- `nop-db-migration` 不依赖 `nop-sys-dao`（锁实现经接口注入）、不依赖 `nop-dbtool`（diff 经 SPI，由 CLI 层组合）、不依赖 `nop-cli-core`。
+- CLI 层已有 `nop-dbtool-core` 与 `nop-db-migration` 两侧依赖，是组合 `generate` 的正确位置；核心引擎不因“模型驱动生成”反向依赖工具模块。
+- **平台契约扩展是显式交付物，不是“现成复用”**：nop-orm 的最小 DDL 输入模型与缺失 xlib 标签、`dialect.xdef` 的迁移能力位、以及必要时的 nop-dao 元数据 SPI，都要在 roadmap 中单独立项并承担回归面。
+- 两个可选 SPI 的职责必须分开：`ISchemaDiffProvider` 输出**语义差异模型**（用于 `generate`），不是已渲染的 DDL 字符串；`ISchemaMetaProvider` 提供索引/视图/外键/列细节等元数据（用于诊断、显式回滚与 `repair --compensate`）。二者都不驱动自动失败补偿。若 nop-dbtool 无法提供语义输出，`generate` 保持门禁状态，不退回“把 DDL 字符串塞进迁移文件”。
+- 渲染器、账本、执行器与锁都是**每 querySpace 一个子图**：不同 querySpace 可能是不同方言，禁止共享带方言状态的单例。
+- 单 Maven 模块、分层包（`api` / `model` / `core` / `ledger` / `render` / `executor` / `precondition`）优先；在没有独立消费方之前不拆模块。
+
+## 十、入口与配置
+
+| 入口 | 形态 | 开关/顺序 |
+|---|---|---|
+| 启动期 | 普通 IoC bean + `@PostConstruct`（NopIoC 的 bean 内省支持该生命周期注解），不是 `ICoreInitializer` | `if-property nop.db.migration.enabled` + `ioc:after` ORM/dbtool 的相关 bean；删除旧的空 `ICoreInitializer` 服务注册，保证启动入口唯一 |
+| CLI | `nop-cli db-migration <migrate|plan|validate|info|repair|baseline|rollback|generate>` | 参数覆盖配置文件；输出支持文本与 JSON |
+| API | `IMigrationEngine` bean 或构造式门面 | 调用方提供 `MigrationContext` |
+
+配置键（使用契约）：
+
+- `nop.db.migration.enabled`（boolean，缺省 false）
+- `nop.db.migration.locations`（资源路径列表）
+- `nop.db.migration.query-spaces`（列表；缺省 `default`）
+- `nop.db.migration.fail-fast`（boolean，缺省 true）
+- `nop.db.migration.out-of-order`（`fail` / `ignore` / `execute`，缺省 `fail`）
+- `nop.db.migration.baseline-version`（可选）
+- `nop.db.migration.lock-provider`（`auto` / `resource-lock` / `guard-table`，缺省 `auto`；引擎 bean 初始化期解析一次，选定后运行期失败绝不切换载体）
+- `nop.db.migration.lock-wait-timeout`（获取锁的最长等待，缺省 `30s`；不限制命令总时长）
+- `nop.db.migration.lock-lease-time`（锁租期，缺省 `60s`；续期周期为其三分之一；合法值要求 `> 0` 且 `租期/3 >= 1ms`）
+- `nop.db.migration.allow-destructive-rollback`（boolean，缺省 false）
+- `nop.db.migration.sql-escape-hatch`（`forbid` / `allow`，缺省 `forbid`）
+- `nop.db.migration.capture-before-image`（`never` / `destructive` / `always`，缺省 `destructive`）
+
+细粒度配置用 `@InjectValue`；功能开关用 `ioc:condition`/`if-property`，不用 `@InjectValue` 表达“整个功能开不开”。
+
+**没有关闭 A7 失败的开关**：不存在 `strict=false` 或 `validate-checksum=false`。checksum 冲突的唯一出路是显式的 `repair --align-checksum`（写审计事件）。
+
+配置优先级：变更/回滚上的显式属性 > 迁移头属性 > 全局配置。`fail-on-error` 是迁移头属性，只控制该迁移失败后是否继续后续迁移；它不能覆盖阻塞性校验。全局 `fail-fast=false` 不改变 `DIRTY` 必须停止的规则。
+
+## 十一、拒绝了什么
+
+| 方案 | 拒绝理由 |
+|---|---|
+| 保留手写历史表 SQL + ORM 模型双定义 | 两份事实必然漂移；账本自身不可信时一切上层语义都不可信 |
+| 仅迁移级账本，失败后整条重跑 | 非幂等变更会重复执行；Liquibase/Flyway 的“repair 后重跑”正是要消灭的脆弱点 |
+| 在引擎内自建 Flyway 式三层锁 | 平台已有 `IResourceLockManager`；只有无锁管理器时保留一个方言模板化、带租约的最小守卫表回退，不是第二套锁体系 |
+| 在引擎内自建事务/连接管理 | 平台 `ITransactionTemplate` 已覆盖传播语义；自建会绕开 nop-dao 的异常翻译与连接治理 |
+| 用 `dialect.getName()` 分支处理方言差异 | 名字判断无法表达能力差异，新增方言必须改代码；必须查 `DialectFeatures` 或模板 |
+| 把 EQL 当 DDL 语言 | EQL 文法只有 DML；DDL 必须走语义变更 + 方言 DDL 模板 |
+| 把裸 `.sql` 目录作为主路径 | 无法守卫、无法逆向、无法方言中立；只保留显式逃生舱 |
+| 在核心引擎内依赖 `nop-dbtool` 做 diff | 反向依赖工具模块会固化错误的模块方向；diff 由 CLI 层组合 |
+| 自动回滚更早的迁移 | 越界补偿把一次失败放大成不可控的数据丢失；只补偿失败迁移的成功前缀 |
+| 没有租约的锁 | 崩溃即永久锁表，只能人工清理；Liquibase 的锁表就是反例 |
+| 迁移读取走只读副本 | 账本/元数据读到旧值会把“已应用”误判为“未应用”，守卫也会误判；必须强制主库 |
+| 允许 EQL/SQL 携带 `COMMIT` / `ROLLBACK` 或多语句事务控制 | 会绕开唯一事务边界，留下引擎无法解释的已提交状态；计划阶段即拒绝 |
+
+## 十二、与已有设计的关系
+
+- [00-vision.md](00-vision.md)：本档的性质与成功判据。
+- [02-migration-model.md](02-migration-model.md)：`migration.xdef` 的 v2 契约与变更分类。
+- [03-dialect-and-ddl.md](03-dialect-and-ddl.md)：方言能力位与 DDL 渲染。
+- [04-execution-recovery-and-operations.md](04-execution-recovery-and-operations.md)：检查点、恢复、回滚与运维细节。
+- `ai-dev/design/nop-orm-data-migration-pipeline-design.md`：数据搬迁编排；与本引擎共享“显式状态机 + 断点 + 幂等”的思想，但对象不同。
+- `docs-for-ai/02-core-guides/model-first-development.md`：ORM 模型与 schema 初始化/升级路径的平台使用规范。

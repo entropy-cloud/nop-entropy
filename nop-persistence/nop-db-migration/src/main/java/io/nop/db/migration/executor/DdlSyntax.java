@@ -10,7 +10,11 @@ package io.nop.db.migration.executor;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.util.StringHelper;
 import io.nop.dao.dialect.IDialect;
+import io.nop.db.migration.model.AlterColumnChange;
+import io.nop.db.migration.model.ColumnDefinition;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -168,6 +172,49 @@ final class DdlSyntax {
                 .param(ARG_TABLE_NAME, tableName)
                 .param(ARG_COLUMN_NAME, columnName);
         }
+    }
+
+    /**
+     * Render a DEFAULT literal. Typed v2 values go through the dialect literal methods;
+     * the legacy raw-SQL string is validated and passed through unchanged.
+     *
+     * @return the literal, or null when no default is declared
+     */
+    static String renderDefaultValue(String legacyRaw, String stringValue, Number numericValue,
+                                     Boolean booleanValue, LocalDate dateValue, LocalDateTime dateTimeValue,
+                                     IDialect dialect, String tableName, String columnName) {
+        if (StringHelper.isNotBlank(legacyRaw)) {
+            checkDefaultValue(legacyRaw, tableName, columnName);
+            return legacyRaw;
+        }
+        if (stringValue != null) {
+            return dialect.getStringLiteral(stringValue);
+        }
+        if (numericValue != null) {
+            return dialect.getValueLiteral(numericValue);
+        }
+        if (booleanValue != null) {
+            return dialect.getBooleanValueLiteral(booleanValue);
+        }
+        if (dateValue != null) {
+            return dialect.getDateLiteral(dateValue);
+        }
+        if (dateTimeValue != null) {
+            return dialect.getDateTimeLiteral(dateTimeValue);
+        }
+        return null;
+    }
+
+    static String renderDefaultValue(ColumnDefinition column, IDialect dialect, String tableName) {
+        return renderDefaultValue(column.getDefaultValue(), column.getDefaultString(),
+            column.getDefaultNumeric(), column.getDefaultBoolean(), column.getDefaultDate(),
+            column.getDefaultDateTime(), dialect, tableName, column.getName());
+    }
+
+    static String renderNewDefaultValue(AlterColumnChange change, IDialect dialect) {
+        return renderDefaultValue(change.getNewDefaultValue(), change.getNewDefaultString(),
+            change.getNewDefaultNumeric(), change.getNewDefaultBoolean(), change.getNewDefaultDate(),
+            change.getNewDefaultDateTime(), dialect, change.getTableName(), change.getColumnName());
     }
 
     static List<String> of(String statement) {

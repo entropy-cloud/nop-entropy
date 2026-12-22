@@ -5,6 +5,6 @@
   author="test">
 
   <changeset>
-    <dropIndex tableName="test_customer" indexName="idx_user_name"/>
+    <dropIndex id="drop-idx-user-name" name="idx_user_name" tableName="test_customer"/>
   </changeset>
 </migration>

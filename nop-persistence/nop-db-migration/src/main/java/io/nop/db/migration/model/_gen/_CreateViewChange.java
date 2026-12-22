@@ -18,6 +18,14 @@ public abstract class _CreateViewChange extends io.nop.db.migration.model.DbChan
     
     /**
      *  
+     * xml name: body
+     * 视图体：v2 为 EQL SELECT；selectSql 是 v1 的原始 SQL 语义，只允许 legacy 兼容档。
+     * 两者恰好声明一个（由模型校验）。
+     */
+    private java.lang.String _body ;
+    
+    /**
+     *  
      * xml name: id
      * 
      */
@@ -57,6 +65,26 @@ public abstract class _CreateViewChange extends io.nop.db.migration.model.DbChan
      * 
      */
     private java.lang.String _type ;
+    
+    /**
+     * 
+     * xml name: body
+     *  视图体：v2 为 EQL SELECT；selectSql 是 v1 的原始 SQL 语义，只允许 legacy 兼容档。
+     * 两者恰好声明一个（由模型校验）。
+     */
+    
+    public java.lang.String getBody(){
+      return _body;
+    }
+
+    
+    public void setBody(java.lang.String value){
+        checkAllowChange();
+        
+        this._body = value;
+           
+    }
+
     
     /**
      * 
@@ -139,12 +167,12 @@ public abstract class _CreateViewChange extends io.nop.db.migration.model.DbChan
      * xml name: selectSql
      *  
      */
-    
+    @Deprecated
     public java.lang.String getSelectSql(){
       return _selectSql;
     }
 
-    
+    @Deprecated
     public void setSelectSql(java.lang.String value){
         checkAllowChange();
         
@@ -187,6 +215,7 @@ public abstract class _CreateViewChange extends io.nop.db.migration.model.DbChan
     protected void outputJson(IJsonHandler out){
         super.outputJson(out);
         
+        out.putNotNull("body",this.getBody());
         out.putNotNull("id",this.getId());
         out.putNotNull("name",this.getName());
         out.putNotNull("remark",this.getRemark());
@@ -204,6 +233,7 @@ public abstract class _CreateViewChange extends io.nop.db.migration.model.DbChan
     protected void copyTo(CreateViewChange instance){
         super.copyTo(instance);
         
+        instance.setBody(this.getBody());
         instance.setId(this.getId());
         instance.setName(this.getName());
         instance.setRemark(this.getRemark());

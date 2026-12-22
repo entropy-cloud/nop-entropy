@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Test-only Delta override proving that MigrationLedgerModel loads the ledger ORM
+  through the regular Delta-aware OrmModelLoader. It only changes a column
+  precision (the physical StdSqlType stays VARCHAR), so it does not affect the
+  structural fingerprint of the other tests.
+-->
+<orm x:extends="super" x:schema="/nop/schema/orm/orm.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+    <entities>
+        <entity name="io.nop.db.migration.entity.NopDbMigrationHistory">
+            <columns>
+                <column name="labels" precision="600"/>
+            </columns>
+        </entity>
+    </entities>
+</orm>

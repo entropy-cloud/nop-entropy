@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1 legacy chain step 4: v1 selectSql view body. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.3"
+           description="legacy view"
+           author="contract">
+    <changeset>
+        <createView id="legacy-view" name="test_legacy_view">
+            <selectSql>select id, name from test_legacy where name is not null</selectSql>
+        </createView>
+    </changeset>
+</migration>

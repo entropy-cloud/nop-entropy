@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI1: eql is part of the model but has no executor until the EQL data plane lands. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="eql without executor"
+           author="contract">
+    <changeset>
+        <eql id="e1">
+            <body>update TestEntity set name = 'x' where id = 1</body>
+        </eql>
+    </changeset>
+</migration>

@@ -5,7 +5,7 @@
   author="test">
 
   <changeset>
-    <createTable name="test_user" remark="Test user table">
+    <createTable id="create-test-user" name="test_user" remark="Test user table">
       <columns>
         <column name="id" type="VARCHAR" size="36" primaryKey="true" nullable="false"/>
         <column name="user_name" type="VARCHAR" size="100" nullable="false"/>

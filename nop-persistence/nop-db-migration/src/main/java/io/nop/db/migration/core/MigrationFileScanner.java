@@ -8,7 +8,14 @@
 package io.nop.db.migration.core;
 
 import io.nop.core.resource.IResource;
+import io.nop.core.resource.IResourceDslNodeLoader;
 import io.nop.core.resource.VirtualFileSystem;
+import io.nop.core.lang.json.JsonTool;
+import io.nop.core.lang.xml.XNode;
+import io.nop.core.lang.xml.json.StdJsonToXNodeTransformer;
+import io.nop.api.core.exceptions.NopException;
+import io.nop.commons.util.StringHelper;
+import io.nop.db.migration.MigrationParseMode;
 import io.nop.db.migration.executor.AddColumnExecutor;
 import io.nop.db.migration.executor.AlterColumnExecutor;
 import io.nop.db.migration.executor.CreateIndexExecutor;
@@ -39,23 +46,56 @@ import io.nop.db.migration.model.DropColumnChange;
 import io.nop.db.migration.model.DropIndexChange;
 import io.nop.db.migration.model.DropTableChange;
 import io.nop.db.migration.model.DropViewChange;
+import io.nop.db.migration.model.EqlChange;
 import io.nop.db.migration.model.InsertDataChange;
 import io.nop.db.migration.model.RenameTableChange;
 import io.nop.db.migration.model.SqlChange;
 import io.nop.db.migration.model.UpdateDataChange;
 import io.nop.db.migration.model.RollbackDefinition;
 import io.nop.xlang.xdsl.DslModelParser;
+import io.nop.xlang.xdsl.DslNodeLoader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+
+import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
+import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_TYPE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_ELEMENT_NAME;
+import static io.nop.db.migration.DbMigrationErrors.ARG_DECLARED_VALUE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_DERIVED_VALUE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_IDENTITY_FIELD;
+import static io.nop.db.migration.DbMigrationErrors.ARG_MIGRATION_PATH;
+import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DB_TYPE_FILTER_NESTED_CHANGE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EXECUTE_MARK_REMOVED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_IDENTITY_MISMATCH;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEGACY_ELEMENT;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SQL_REASON_REQUIRED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TYPE_MISMATCH;
 
 public class MigrationFileScanner {
 
+    private static final Logger LOG = LoggerFactory.getLogger(MigrationFileScanner.class);
+
     private static final String SCHEMA_PATH = "/nop/schema/db-migration/migration.xdef";
-    private static final String MIGRATION_EXTENSION = ".migration.xml";
+    /**
+     * Default suffix whitelist (design 02 §2.1). XML is parsed by the XDSL loader
+     * directly; JSON/YAML are converted to the equivalent XNode first.
+     */
+    private static final List<String> MIGRATION_EXTENSIONS = Arrays.asList(
+        ".migration.xml", ".migration.json", ".migration.yaml", ".migration.yml");
+    private static final String XML_EXTENSION = ".migration.xml";
+    /** Change tags that dbTypeFilter may wrap (design 02 §4.1); custom is the v1 alias. */
+    private static final Set<String> ESCAPE_HATCH_CHANGE_TAGS =
+        new HashSet<>(Arrays.asList("sql", "customChange", "custom"));
 
     /**
      * 变更模型类 -> change type 的显式映射表。
@@ -69,8 +109,9 @@ public class MigrationFileScanner {
      * &lt;insert&gt; -> insertData、&lt;update&gt; -&gt; updateData、&lt;delete&gt; -&gt; deleteData
      * （XML tag 无 "Data" 后缀，执行器常量有）。其余 tag 与常量同名。
      *
-     * <p>覆盖全部 16 种注册了执行器的变更类型（executeMark 无执行器，type 保持 null
-     * 由引擎跳过）。这要求全部变更模型类继承 DbChangeModel——migration.xdef 已在所有
+     * <p>覆盖全部已注册执行器的变更类型，以及尚无执行器的 eql（必须回填 type，
+     * 否则 MigrationEngine.executeChange 会在 type 为空时静默跳过，而不是响亮失败）。
+     * 这要求全部变更模型类继承 DbChangeModel——migration.xdef 已在所有
      * 变更元素上声明 xdef:bean-extends-type，重新生成 _gen 模型类后 9 个原本只继承
      * AbstractComponentModel 的类（sql/alterColumn/createIndex 等）才能通过解析进入 changeset。
      */
@@ -96,10 +137,15 @@ public class MigrationFileScanner {
         map.put(DeleteDataChange.class, DeleteDataExecutor.CHANGE_TYPE);
         map.put(CustomChange.class, CustomChangeExecutor.CHANGE_TYPE);
         map.put(DbTypeFilterChange.class, DbTypeFilterExecutor.CHANGE_TYPE);
+        map.put(EqlChange.class, EqlChange.CHANGE_TYPE);
         CHANGE_TYPE_BY_CLASS = Collections.unmodifiableMap(map);
     }
 
     public List<DbMigrationModel> scan(List<String> paths) {
+        return scan(paths, MigrationParseMode.STRICT);
+    }
+
+    public List<DbMigrationModel> scan(List<String> paths, MigrationParseMode mode) {
         List<DbMigrationModel> migrations = new ArrayList<>();
 
         if (paths == null || paths.isEmpty()) {
@@ -107,7 +153,7 @@ public class MigrationFileScanner {
         }
 
         for (String basePath : paths) {
-            List<DbMigrationModel> found = scanDirectory(basePath);
+            List<DbMigrationModel> found = scanDirectory(basePath, mode);
             migrations.addAll(found);
         }
 
@@ -115,6 +161,10 @@ public class MigrationFileScanner {
     }
 
     protected List<DbMigrationModel> scanDirectory(String basePath) {
+        return scanDirectory(basePath, MigrationParseMode.STRICT);
+    }
+
+    protected List<DbMigrationModel> scanDirectory(String basePath, MigrationParseMode mode) {
         List<DbMigrationModel> migrations = new ArrayList<>();
 
         List<? extends IResource> resources = VirtualFileSystem.instance().getChildren(basePath);
@@ -124,8 +174,8 @@ public class MigrationFileScanner {
         }
 
         for (IResource resource : resources) {
-            if (resource.getName().endsWith(MIGRATION_EXTENSION)) {
-                DbMigrationModel model = loadMigration(resource);
+            if (migrationSuffix(resource.getName()) != null) {
+                DbMigrationModel model = loadMigration(resource, mode);
                 if (model != null) {
                     migrations.add(model);
                 }
@@ -136,10 +186,243 @@ public class MigrationFileScanner {
     }
 
     protected DbMigrationModel loadMigration(IResource resource) {
-        DbMigrationModel model = (DbMigrationModel) new DslModelParser(SCHEMA_PATH)
-            .parseFromResource(resource);
+        return loadMigration(resource, MigrationParseMode.STRICT);
+    }
+
+    protected DbMigrationModel loadMigration(IResource resource, MigrationParseMode mode) {
+        // Load and merge the raw XNode without xdef validation first: the precheck must run
+        // before the schema rejects removed/legacy elements with a generic error.
+        XNode rawNode = loadRawNode(resource);
+        XNode node = DslNodeLoader.INSTANCE.processDslNode(rawNode.cloneInstance(), SCHEMA_PATH,
+            IResourceDslNodeLoader.ResolvePhase.merged);
+        List<String> legacyWarnings = precheck(node, mode, resource.getPath());
+        checkDeclaredType(node, resource);
+        checkIdentity(node, resource);
+
+        DbMigrationModel model = parseMigration(resource, rawNode);
+        MigrationModelValidator.validate(model);
+        if (!legacyWarnings.isEmpty()) {
+            model.setLegacyWarnings(legacyWarnings);
+            LOG.warn("nop.db-migration.legacy-elements: path={}, warnings={}", resource.getPath(), legacyWarnings);
+        }
         backfillChangeTypes(model);
         return model;
+    }
+
+    private XNode loadRawNode(IResource resource) {
+        if (isXml(resource)) {
+            return DslNodeLoader.INSTANCE.loadDslNodeFromResource(resource, SCHEMA_PATH,
+                IResourceDslNodeLoader.ResolvePhase.raw);
+        }
+        return toXNode(resource);
+    }
+
+    private DbMigrationModel parseMigration(IResource resource, XNode rawNode) {
+        DslModelParser parser = new DslModelParser(SCHEMA_PATH);
+        if (isXml(resource)) {
+            return (DbMigrationModel) parser.parseFromResource(resource);
+        }
+        // non-XML resources are not readable by the XML text parser: feed the
+        // converted XNode instead so Delta/include/extend still run in the parser
+        return (DbMigrationModel) parser.parseFromNode(rawNode);
+    }
+
+    private static boolean isXml(IResource resource) {
+        return resource.getName().endsWith(XML_EXTENSION);
+    }
+
+    /**
+     * JSON/YAML resources are parsed by {@link JsonTool} (format selected by the
+     * file extension) and converted to the standard XNode form.
+     */
+    private static XNode toXNode(IResource resource) {
+        Object json = JsonTool.parseBeanFromResource(resource);
+        XNode node = StdJsonToXNodeTransformer.INSTANCE.transformToXNode(json);
+        if (node != null) {
+            node.setLocation(io.nop.api.core.util.SourceLocation.fromPath(resource.getPath()));
+        }
+        return node;
+    }
+
+    private static String migrationSuffix(String fileName) {
+        for (String suffix : MIGRATION_EXTENSIONS) {
+            if (fileName.endsWith(suffix)) {
+                return suffix;
+            }
+        }
+        return null;
+    }
+
+    private static String migrationStem(String fileName) {
+        String suffix = migrationSuffix(fileName);
+        return suffix == null ? null : fileName.substring(0, fileName.length() - suffix.length());
+    }
+
+    /**
+     * Validates the raw (merged) XNode before it is mapped to the typed model.
+     *
+     * <p>This must run before model mapping because a removed element (executeMark) would
+     * otherwise fail with a generic parse error, and because {@code <custom>} and
+     * {@code <customChange>} map to the same model class, so the alias cannot be told
+     * apart afterwards.
+     *
+     * @return legacy compatibility warnings (empty in strict mode)
+     */
+    private List<String> precheck(XNode root, MigrationParseMode mode, String path) {
+        String version = root.attrText("version");
+        List<String> warnings = new ArrayList<>();
+        precheckNode(root, mode, path, version, warnings, false);
+        return warnings;
+    }
+
+    private void precheckNode(XNode node, MigrationParseMode mode, String path, String version,
+                              List<String> warnings, boolean insideSqlDbSpecific) {
+        String tag = node.getTagName();
+
+        if ("executeMark".equals(tag)) {
+            throw new NopException(ERR_DB_MIGRATION_EXECUTE_MARK_REMOVED)
+                .param(ARG_VERSION, version)
+                .param(ARG_MIGRATION_PATH, path);
+        }
+
+        if ("selectSql".equals(tag) || "custom".equals(tag)) {
+            legacy(mode, path, version, tag, warnings);
+        }
+
+        if (node.getAttr("defaultValue") != null) {
+            legacy(mode, path, version, "defaultValue", warnings);
+        }
+        if (node.getAttr("newDefaultValue") != null) {
+            legacy(mode, path, version, "newDefaultValue", warnings);
+        }
+
+        // <dbSpecific><sql dbType="..."> is a dialect fragment of a sql change, not a
+        // change itself: it has no reason attribute and must not be required to have one.
+        if ("sql".equals(tag) && !insideSqlDbSpecific && StringHelper.isBlank(node.attrText("reason"))) {
+            if (mode == MigrationParseMode.STRICT) {
+                throw new NopException(ERR_DB_MIGRATION_SQL_REASON_REQUIRED)
+                    .param(ARG_CHANGE_ID, node.attrText("id"))
+                    .param(ARG_VERSION, version);
+            }
+            warnings.add("sql without reason at " + version + " (" + path + ")");
+        }
+
+        if ("dbTypeFilter".equals(tag)) {
+            XNode changes = node.childByTag("changes");
+            if (changes != null) {
+                java.util.Iterator<XNode> it = changes.childIterator();
+                while (it.hasNext()) {
+                    XNode child = it.next();
+                    if (!child.isElementNode()) {
+                        continue;
+                    }
+                    String childTag = child.getTagName();
+                    if (!ESCAPE_HATCH_CHANGE_TAGS.contains(childTag)) {
+                        throw new NopException(ERR_DB_MIGRATION_DB_TYPE_FILTER_NESTED_CHANGE)
+                            .param(ARG_CHANGE_TYPE, childTag)
+                            .param(ARG_CHANGE_ID, child.attrText("id"));
+                    }
+                }
+            }
+        }
+
+        java.util.Iterator<XNode> it = node.childIterator();
+        while (it.hasNext()) {
+            XNode child = it.next();
+            if (child.isElementNode()) {
+                precheckNode(child, mode, path, version, warnings, "dbSpecific".equals(tag));
+            }
+        }
+    }
+
+    private void legacy(MigrationParseMode mode, String path, String version, String element,
+                        List<String> warnings) {
+        if (mode == MigrationParseMode.STRICT) {
+            throw new NopException(ERR_DB_MIGRATION_LEGACY_ELEMENT)
+                .param(ARG_VERSION, version)
+                .param(ARG_ELEMENT_NAME, element)
+                .param(ARG_MIGRATION_PATH, path);
+        }
+        warnings.add(element + " at " + version + " (" + path + ")");
+    }
+
+    /**
+     * A user-declared {@code type} is ignored but must not contradict the file name
+     * (design 02 §3/§10). Applies to both parse modes.
+     */
+    private void checkDeclaredType(XNode node, IResource resource) {
+        String declared = node.attrText("type");
+        if (declared == null || declared.trim().isEmpty()) {
+            return;
+        }
+        String derived = resource.getName().startsWith("R__") ? "repeatable" : "versioned";
+        if (!derived.equalsIgnoreCase(declared.trim())) {
+            throw new NopException(ERR_DB_MIGRATION_TYPE_MISMATCH)
+                .param(ARG_VERSION, node.attrText("version"))
+                .param("declaredType", declared)
+                .param("derivedType", derived);
+        }
+    }
+
+    /**
+     * Identity consistency (design 02 §2.1): the file name is the identity
+     * source, so a declared identity attribute must not contradict it.
+     *
+     * <p>Only the attribute that actually carries the identity is checked:
+     * <ul>
+     *   <li>versioned migration ({@code V<version>__...}): {@code version};</li>
+     *   <li>repeatable migration ({@code R__<description>}): {@code description},
+     *       because its ledger identity is the stable {@code R__<description>} key
+     *       (design 01 §6.1), plus a declared {@code version} when it is written
+     *       in that identity form.</li>
+     * </ul>
+     * The {@code description} of a versioned migration is metadata, not identity,
+     * so it may differ from the file name slug.</p>
+     */
+    private void checkIdentity(XNode node, IResource resource) {
+        String stem = migrationStem(resource.getName());
+        if (stem == null) {
+            return;
+        }
+
+        if (stem.startsWith("R__")) {
+            String derivedDescription = stem.substring("R__".length());
+            String declaredDescription = trimToNull(node.attrText("description"));
+            if (declaredDescription != null && !derivedDescription.equals(declaredDescription)) {
+                throw identityMismatch(resource, "description", declaredDescription, derivedDescription);
+            }
+            String declaredVersion = trimToNull(node.attrText("version"));
+            if (declaredVersion != null && !stem.equals(declaredVersion)) {
+                throw identityMismatch(resource, "version", declaredVersion, stem);
+            }
+            return;
+        }
+
+        int sep = stem.indexOf("__");
+        if (sep > 1 && (stem.charAt(0) == 'V' || stem.charAt(0) == 'v')) {
+            String derivedVersion = stem.substring(1, sep);
+            String declaredVersion = trimToNull(node.attrText("version"));
+            if (declaredVersion != null && !derivedVersion.equals(declaredVersion)) {
+                throw identityMismatch(resource, "version", declaredVersion, derivedVersion);
+            }
+        }
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private static NopException identityMismatch(IResource resource, String field,
+                                                 String declared, String derived) {
+        return new NopException(ERR_DB_MIGRATION_IDENTITY_MISMATCH)
+            .param(ARG_MIGRATION_PATH, resource.getPath())
+            .param(ARG_IDENTITY_FIELD, field)
+            .param(ARG_DECLARED_VALUE, declared)
+            .param(ARG_DERIVED_VALUE, derived);
     }
 
     protected void backfillChangeTypes(DbMigrationModel model) {

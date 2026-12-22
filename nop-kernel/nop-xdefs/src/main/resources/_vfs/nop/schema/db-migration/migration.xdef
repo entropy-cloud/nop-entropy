@@ -20,8 +20,10 @@
 @version 迁移版本号（必须符合语义化版本规范）
 @description 迁移描述
 @author 作者
-@type 迁移类型：versioned(版本化，只执行一次) | repeatable(可重复，每次校验和变化都重新执行)
-@runOn 运行时机：always(总是) | onChange(变更时) | never(从不)
+@type v1 的用户声明类型，已废弃：类型由文件名前缀推导（V=versioned，R=repeatable）。
+      仍接受声明，但必须与文件名推导值一致，冲突即失败（strict 与 legacy 相同）。
+@runOn 运行时机：ON_CHANGE（缺省：未应用或校验和变化时执行）| NEVER（跳过）| ALWAYS（每次执行；
+       仅当全部变更为可重放或迁移可重复时允许，校验由计划器负责）
 @failOnError 失败时是否抛出异常停止迁移
 @ignore 是否忽略此迁移（用于临时禁用某个迁移）
 -->
@@ -34,7 +36,7 @@
            version="!string"
            description="string"
            author="string"
-           type="enum:io.nop.db.migration.MigrationType"
+           type="~string"
            runOn="enum:io.nop.db.migration.RunOnChange"
            failOnError="!boolean=true"
            ignore="!boolean=false">
@@ -161,13 +163,24 @@
             @autoIncrement 是否自增
             -->
             <columns xdef:body-type="list" xdef:key-attr="name">
+                <!--
+                缺省值（类型化）：至多声明一个。defaultString 经方言 getStringLiteral 渲染；
+                defaultNumeric / defaultBoolean / defaultDate（LocalDate）/ defaultDateTime（LocalDateTime）
+                分别按数值、布尔、日期、日期时间字面量渲染。
+                defaultValue 是 v1 的**原始 SQL 片段**语义，只允许 legacy 兼容档。
+                -->
                 <column xdef:name="ColumnDefinition"
                         name="!string" 
                         type="!std-sql-type"
                         size="int" 
                         decimalDigits="int"
                         nullable="!boolean=true"
-                        defaultValue="string"
+                        defaultValue="~string"
+                        defaultString="string"
+                        defaultNumeric="number"
+                        defaultBoolean="boolean"
+                        defaultDate="date"
+                        defaultDateTime="datetime"
                         remark="string"
                         primaryKey="!boolean=false"
                         autoIncrement="!boolean=false"/>
@@ -281,6 +294,8 @@
 
         <!--
         修改列
+        newDefault* 与列缺省值同族：newDefaultValue 是 v1 的原始 SQL 片段（仅 legacy），
+        其余为类型化 v2 值；至多声明一个。
         @tableName 表名
         @columnName 列名
         @schemaName 模式名（可选）
@@ -303,7 +318,12 @@
                      newSize="int"
                      newDecimalDigits="int"
                      newNullable="boolean"
-                     newDefaultValue="string"
+                     newDefaultValue="~string"
+                     newDefaultString="string"
+                     newDefaultNumeric="number"
+                     newDefaultBoolean="boolean"
+                     newDefaultDate="date"
+                     newDefaultDateTime="datetime"
                      newRemark="string"/>
 
         <!--
@@ -348,7 +368,12 @@
                     name="!string" 
                     schemaName="string"
                     remark="string">
-            <selectSql>string</selectSql>
+            <!--
+            视图体：v2 为 EQL SELECT；selectSql 是 v1 的原始 SQL 语义，只允许 legacy 兼容档。
+            两者恰好声明一个（由模型校验）。
+            -->
+            <body>string</body>
+            <selectSql xdef:deprecated="true">string</selectSql>
         </createView>
 
         <!--
@@ -365,13 +390,15 @@
         <!--
         执行自定义 SQL
         用于数据库特定的操作或复杂的数据迁移
-        
+
+        @reason 必填（strict）：说明为何使用 SQL 逃生舱；legacy 档可缺省
         @splitStatements 是否按分号分割多条SQL（默认 true）
         @stripComments 是否移除注释（默认 false）
         -->
         <sql xdef:name="SqlChange"
                      xdef:bean-extends-type="io.nop.db.migration.model.DbChangeModel"
                              id="!string"
+             reason="string"
              splitStatements="!boolean=true"
              stripComments="!boolean=false">
             <!--
@@ -419,6 +446,7 @@
             <columns xdef:body-type="list" xdef:key-attr="name">
                 <column xdef:name="UpdateColumnModel" name="!string" value="string" valueNumeric="number" valueBoolean="boolean" valueDate="date"/>
             </columns>
+            <!-- where 是 EQL 布尔谓词（v2）；legacy 档允许 SQL 文本按 UNSAFE_SQL 处置 -->
             <where>string</where>
         </update>
 
@@ -432,6 +460,7 @@
                              id="!string"
                 tableName="!string" 
                 schemaName="string">
+            <!-- where 是 EQL 布尔谓词（v2）；legacy 档允许 SQL 文本按 UNSAFE_SQL 处置 -->
             <where>string</where>
         </delete>
 
@@ -445,16 +474,19 @@
             <implementation>xpl</implementation>
         </customChange>
 
+        <!-- v1 别名：custom 等价于 customChange，只允许 legacy 兼容档 -->
+        <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
+
         <!--
-        执行标记（用于复杂的流程控制）
-        @continueOnError 遇到错误是否继续
-        @comment 注释说明
+        执行一条 EQL DML（insert / upsert / update / delete）。
+        拒绝 select 与 DDL；恰好一条语句；不得是事务控制语句。
+        经 IOrmTemplate / IOrmSession 执行（无 ORM 运行时的入口在计划阶段拒绝）。
         -->
-        <executeMark xdef:name="ExecuteMarkChange"
+        <eql xdef:name="EqlChange"
                      xdef:bean-extends-type="io.nop.db.migration.model.DbChangeModel"
-                     id="!string"
-                     continueOnError="!boolean=false"
-                     comment="string"/>
+                      id="!string">
+            <body>string</body>
+        </eql>
 
         <!--
         数据库类型过滤
@@ -486,18 +518,21 @@
                 <update xdef:ref="UpdateDataChange"/>
                 <delete xdef:ref="DeleteDataChange"/>
                 <customChange xdef:ref="CustomChange"/>
+                <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
+                <eql xdef:ref="EqlChange"/>
             </changes>
         </dbTypeFilter>
     </changeset>
 
     <!--
     回滚定义（Rollback）
-    定义如何回滚此迁移
-    
+    定义如何显式回滚此迁移。
+
     策略：
-    1. 如果没有定义 rollback，Nop 会尝试自动生成回滚 SQL（仅限简单变更）
-    2. 如果定义了 rollback，则使用定义的回滚逻辑
-    3. 如果设置了 rollbackImpossible="true"，则标记此迁移不可回滚
+    1. 显式 rollback 块优先；缺省时由变更处理器声明的逆契约生成（可逆/重放分类由处理器派生，
+       不在本模型中声明）。
+    2. impossible="true" 表示此迁移不可回滚；回滚命令直接拒绝。
+    3. 逆操作与正向变更使用同一变更模型、同一渲染器与执行器。
     -->
     <rollback xdef:name="RollbackDefinition"
               impossible="!boolean=false">
@@ -517,8 +552,17 @@
             <createIndex xdef:ref="CreateIndexChange"/>
             <dropView xdef:ref="DropViewChange"/>
             <createView xdef:ref="CreateViewChange"/>
+            <renameTable xdef:ref="RenameTableChange"/>
+            <renameColumn xdef:ref="RenameColumnChange"/>
+            <alterColumn xdef:ref="AlterColumnChange"/>
+            <insert xdef:ref="InsertDataChange"/>
+            <update xdef:ref="UpdateDataChange"/>
+            <delete xdef:ref="DeleteDataChange"/>
             <sql xdef:ref="SqlChange"/>
             <customChange xdef:ref="CustomChange"/>
+            <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
+            <dbTypeFilter xdef:ref="DbTypeFilterChange"/>
+            <eql xdef:ref="EqlChange"/>
         </changes>
     </rollback>
 
@@ -526,12 +570,14 @@
     标签（Labels）
     用于分组和选择性执行迁移
     -->
+    <!-- 标签表达式：逗号是 OR，and / or / ! 可组合；为空表示匹配 -->
     <labels>string</labels>
 
     <!--
     上下文（Contexts）
     用于在不同环境（开发、测试、生产）中控制迁移的执行
     -->
+    <!-- 上下文表达式：逗号是 OR，and / or / ! 可组合；为空表示匹配 -->
     <contexts>string</contexts>
 
     <!--

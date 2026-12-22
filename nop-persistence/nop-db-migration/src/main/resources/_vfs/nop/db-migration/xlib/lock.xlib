@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<!--
+迁移引擎内部锁机制的 SQL 模板（D3）。锁守卫表是迁移引擎的运维对象，不是用户 schema
+变更，因此模板归属本模块自有 VFS 目录，而不是 nop-orm 的 ddl.xlib。
+
+方言差异只通过 lock_<dialect>.xlib（x:extends 本文件后覆盖标签）表达；Java 代码不按
+方言名分支。所有标识符经 IDialect 归一化/转义，列类型经 IDialect.stdToNativeSqlType
+映射。锁值一律使用 ? 占位符，由调用方绑定。
+-->
+<lib x:schema="/nop/schema/xlib.xdef"
+     xmlns:x="/nop/schema/xdsl.xdef" xmlns:c="c" xmlns:thisLib="thisLib">
+
+    <tags>
+        <LockTableName outputMode="text">
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect" implicit="true"/>
+            <attr name="tableName" type="String" implicit="true"/>
+            <source>
+                <c:unit>${dialect.normalizeTableName(tableName)}</c:unit>
+            </source>
+        </LockTableName>
+
+        <LockColumnName outputMode="text">
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect" implicit="true"/>
+            <attr name="columnName" type="String"/>
+            <source>
+                <c:unit>${dialect.normalizeColumnName(columnName)}</c:unit>
+            </source>
+        </LockColumnName>
+
+        <!--
+        建表段（D4）：普通 CREATE TABLE，调用方先 existsTable 再执行本段；失败后由调用方
+        复核 existsTable，绝不使用条件建表子句（Oracle/SQL Server 不支持）。
+        -->
+        <CreateLockTable outputMode="text">
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <attr name="tableName" type="String"/>
+            <source>
+                <c:script><![CDATA[
+                    import io.nop.commons.type.StdSqlType;
+                    const lockNameType = dialect.stdToNativeSqlType(StdSqlType.VARCHAR, 200, 0);
+                    const ownerType = dialect.stdToNativeSqlType(StdSqlType.VARCHAR, 100, 0);
+                    const reasonType = dialect.stdToNativeSqlType(StdSqlType.VARCHAR, 200, 0);
+                    const versionType = dialect.stdToNativeSqlType(StdSqlType.BIGINT, 0, 0);
+                    const timestampType = dialect.stdToNativeSqlType(StdSqlType.TIMESTAMP, 0, 0);
+                ]]></c:script>
+                <c:unit><![CDATA[CREATE TABLE ]]></c:unit>
+                <thisLib:LockTableName/>
+                <c:unit><![CDATA[ (
+    ]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_name"/>
+                <c:unit><![CDATA[ ${lockNameType} NOT NULL,
+    ]]></c:unit>
+                <thisLib:LockColumnName columnName="owner"/>
+                <c:unit><![CDATA[ ${ownerType} NOT NULL,
+    ]]></c:unit>
+                <thisLib:LockColumnName columnName="lease_expire_at"/>
+                <c:unit><![CDATA[ ${timestampType} NOT NULL,
+    ]]></c:unit>
+                <thisLib:LockColumnName columnName="version"/>
+                <c:unit><![CDATA[ ${versionType} NOT NULL,
+    ]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_reason"/>
+                <c:unit><![CDATA[ ${reasonType},
+    ]]></c:unit>
+                <thisLib:LockColumnName columnName="create_time"/>
+                <c:unit><![CDATA[ ${timestampType} NOT NULL,
+    ]]></c:unit>
+                <thisLib:LockColumnName columnName="update_time"/>
+                <c:unit><![CDATA[ ${timestampType} NOT NULL,
+    PRIMARY KEY (]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_name"/>
+                <c:unit><![CDATA[)
+)]]></c:unit>
+            </source>
+        </CreateLockTable>
+
+        <!--
+        获取段：条件 INSERT。成功即持锁；失败由调用方读行并按 D5 处理。
+        列顺序固定为 lock_name, owner, lease_expire_at, version, lock_reason, create_time,
+        update_time；绑定参数为 (lockName, owner, leaseExpireAt, reason)，version 与时间戳
+        由数据库/常量给出。
+        -->
+        <InsertLockRow outputMode="text">
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <attr name="tableName" type="String"/>
+            <source>
+                <c:unit><![CDATA[INSERT INTO ]]></c:unit>
+                <thisLib:LockTableName/>
+                <c:unit><![CDATA[ (]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_name"/>
+                <c:unit><![CDATA[, ]]></c:unit>
+                <thisLib:LockColumnName columnName="owner"/>
+                <c:unit><![CDATA[, ]]></c:unit>
+                <thisLib:LockColumnName columnName="lease_expire_at"/>
+                <c:unit><![CDATA[, ]]></c:unit>
+                <thisLib:LockColumnName columnName="version"/>
+                <c:unit><![CDATA[, ]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_reason"/>
+                <c:unit><![CDATA[, ]]></c:unit>
+                <thisLib:LockColumnName columnName="create_time"/>
+                <c:unit><![CDATA[, ]]></c:unit>
+                <thisLib:LockColumnName columnName="update_time"/>
+                <c:unit><![CDATA[) VALUES (?, ?, ?, 1, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)]]></c:unit>
+            </source>
+        </InsertLockRow>
+
+        <!--
+        读行段：列顺序固定为 owner, lease_expire_at, version, lock_reason；绑定参数 lockName。
+        -->
+        <ReadLockRow outputMode="text">
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <attr name="tableName" type="String"/>
+            <source>
+                <c:unit><![CDATA[SELECT ]]></c:unit>
+                <thisLib:LockColumnName columnName="owner"/>
+                <c:unit><![CDATA[, ]]></c:unit>
+                <thisLib:LockColumnName columnName="lease_expire_at"/>
+                <c:unit><![CDATA[, ]]></c:unit>
+                <thisLib:LockColumnName columnName="version"/>
+                <c:unit><![CDATA[, ]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_reason"/>
+                <c:unit><![CDATA[ FROM ]]></c:unit>
+                <thisLib:LockTableName/>
+                <c:unit><![CDATA[ WHERE ]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_name"/>
+                <c:unit><![CDATA[ = ?]]></c:unit>
+            </source>
+        </ReadLockRow>
+
+        <!--
+        抢占段：条件 UPDATE。过期判定由数据库在条件语句内用 CURRENT_TIMESTAMP 求值（D14），
+        不使用 Java 侧 min/max 单点比较。绑定参数 (owner, leaseExpireAt, reason, lockName,
+        observedOwner, observedVersion)。
+        -->
+        <PreemptLockRow outputMode="text">
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <attr name="tableName" type="String"/>
+            <source>
+                <c:unit><![CDATA[UPDATE ]]></c:unit>
+                <thisLib:LockTableName/>
+                <c:unit><![CDATA[ SET ]]></c:unit>
+                <thisLib:LockColumnName columnName="owner"/>
+                <c:unit><![CDATA[ = ?, ]]></c:unit>
+                <thisLib:LockColumnName columnName="lease_expire_at"/>
+                <c:unit><![CDATA[ = ?, ]]></c:unit>
+                <thisLib:LockColumnName columnName="version"/>
+                <c:unit><![CDATA[ = ]]></c:unit>
+                <thisLib:LockColumnName columnName="version"/>
+                <c:unit><![CDATA[ + 1, ]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_reason"/>
+                <c:unit><![CDATA[ = ?, ]]></c:unit>
+                <thisLib:LockColumnName columnName="update_time"/>
+                <c:unit><![CDATA[ = CURRENT_TIMESTAMP WHERE ]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_name"/>
+                <c:unit><![CDATA[ = ? AND ]]></c:unit>
+                <thisLib:LockColumnName columnName="owner"/>
+                <c:unit><![CDATA[ = ? AND ]]></c:unit>
+                <thisLib:LockColumnName columnName="version"/>
+                <c:unit><![CDATA[ = ? AND ]]></c:unit>
+                <thisLib:LockColumnName columnName="lease_expire_at"/>
+                <c:unit><![CDATA[ < CURRENT_TIMESTAMP]]></c:unit>
+            </source>
+        </PreemptLockRow>
+
+        <!--
+        续期段：owner + version 条件 UPDATE。0 行 = 已失去锁。绑定参数
+        (leaseExpireAt, lockName, owner, version)。
+        -->
+        <RenewLockRow outputMode="text">
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <attr name="tableName" type="String"/>
+            <source>
+                <c:unit><![CDATA[UPDATE ]]></c:unit>
+                <thisLib:LockTableName/>
+                <c:unit><![CDATA[ SET ]]></c:unit>
+                <thisLib:LockColumnName columnName="lease_expire_at"/>
+                <c:unit><![CDATA[ = ?, ]]></c:unit>
+                <thisLib:LockColumnName columnName="update_time"/>
+                <c:unit><![CDATA[ = CURRENT_TIMESTAMP WHERE ]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_name"/>
+                <c:unit><![CDATA[ = ? AND ]]></c:unit>
+                <thisLib:LockColumnName columnName="owner"/>
+                <c:unit><![CDATA[ = ? AND ]]></c:unit>
+                <thisLib:LockColumnName columnName="version"/>
+                <c:unit><![CDATA[ = ?]]></c:unit>
+            </source>
+        </RenewLockRow>
+
+        <!--
+        释放段：owner + version 条件 DELETE，只删除自己的行。0 行 = 已失去锁。绑定参数
+        (lockName, owner, version)。
+        -->
+        <ReleaseLockRow outputMode="text">
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <attr name="tableName" type="String"/>
+            <source>
+                <c:unit><![CDATA[DELETE FROM ]]></c:unit>
+                <thisLib:LockTableName/>
+                <c:unit><![CDATA[ WHERE ]]></c:unit>
+                <thisLib:LockColumnName columnName="lock_name"/>
+                <c:unit><![CDATA[ = ? AND ]]></c:unit>
+                <thisLib:LockColumnName columnName="owner"/>
+                <c:unit><![CDATA[ = ? AND ]]></c:unit>
+                <thisLib:LockColumnName columnName="version"/>
+                <c:unit><![CDATA[ = ?]]></c:unit>
+            </source>
+        </ReleaseLockRow>
+    </tags>
+</lib>

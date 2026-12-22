@@ -5,6 +5,6 @@
   author="test">
 
   <changeset>
-    <modifyDataType tableName="test_customer" columnName="user_name" newDataType="VARCHAR(200)"/>
+    <alterColumn id="alter-user-name" tableName="test_customer" columnName="user_name" newType="VARCHAR" newSize="200"/>
   </changeset>
 </migration>

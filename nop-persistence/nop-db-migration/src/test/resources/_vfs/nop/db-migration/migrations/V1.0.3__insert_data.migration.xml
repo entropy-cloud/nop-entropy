@@ -5,17 +5,21 @@
   author="test">
 
   <changeset>
-    <insert tableName="test_user">
-      <column name="id" value="1001"/>
-      <column name="user_name" value="test_user_1"/>
-      <column name="email" value="test1@example.com"/>
-      <column name="created_at" value="CURRENT_TIMESTAMP"/>
+    <insert id="insert-user-1" tableName="test_user">
+      <columns>
+        <column name="id" value="1001"/>
+        <column name="user_name" value="test_user_1"/>
+        <column name="email" value="test1@example.com"/>
+        <column name="created_at" value="CURRENT_TIMESTAMP"/>
+      </columns>
     </insert>
-    <insert tableName="test_user">
-      <column name="id" value="1002"/>
-      <column name="user_name" value="test_user_2"/>
-      <column name="email" value="test2@example.com"/>
-      <column name="created_at" value="CURRENT_TIMESTAMP"/>
+    <insert id="insert-user-2" tableName="test_user">
+      <columns>
+        <column name="id" value="1002"/>
+        <column name="user_name" value="test_user_2"/>
+        <column name="email" value="test2@example.com"/>
+        <column name="created_at" value="CURRENT_TIMESTAMP"/>
+      </columns>
     </insert>
   </changeset>
 </migration>

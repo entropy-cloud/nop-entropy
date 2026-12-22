@@ -5,14 +5,18 @@
   author="test">
 
   <changeset>
-    <sql>
-      INSERT INTO test_customer (id, user_name, created_at)
-      VALUES ('2001', 'sql_user_1', CURRENT_TIMESTAMP)
+    <sql id="sql-insert-1" reason="fixture">
+      <body>
+        INSERT INTO test_customer (id, user_name, created_at)
+        VALUES ('2001', 'sql_user_1', CURRENT_TIMESTAMP)
+      </body>
     </sql>
-    <sql splitStatements="false">
-      -- This SQL block should not be split
-      INSERT INTO test_customer (id, user_name, created_at) VALUES ('2002', 'sql_user_2', CURRENT_TIMESTAMP);
-      INSERT INTO test_customer (id, user_name, created_at) VALUES ('2003', 'sql_user_3', CURRENT_TIMESTAMP);
+    <sql id="sql-insert-2" splitStatements="false" reason="fixture">
+      <body>
+        -- This SQL block should not be split
+        INSERT INTO test_customer (id, user_name, created_at) VALUES ('2002', 'sql_user_2', CURRENT_TIMESTAMP);
+        INSERT INTO test_customer (id, user_name, created_at) VALUES ('2003', 'sql_user_3', CURRENT_TIMESTAMP);
+      </body>
     </sql>
   </changeset>
 </migration>

@@ -99,9 +99,9 @@ public class AddColumnExecutor implements IChangeExecutor {
         if (column.isAutoIncrement()) {
             sb.append(DdlSyntax.autoIncrementClause(dialect));
         }
-        if (StringHelper.isNotBlank(column.getDefaultValue())) {
-            DdlSyntax.checkDefaultValue(column.getDefaultValue(), change.getTableName(), column.getName());
-            sb.append(" DEFAULT ").append(column.getDefaultValue());
+        String defaultLiteral = DdlSyntax.renderDefaultValue(column, dialect, change.getTableName());
+        if (defaultLiteral != null) {
+            sb.append(" DEFAULT ").append(defaultLiteral);
         }
         if (StringHelper.isNotBlank(column.getRemark()) && DdlSyntax.supportsInlineComment(dialect)) {
             sb.append(" COMMENT '").append(DdlSyntax.escapeComment(column.getRemark())).append("'");
