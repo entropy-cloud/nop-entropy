@@ -3,7 +3,7 @@
 > Plan Status: active
 > Last Reviewed: 2026-12-21
 > Source: nop-app-kms roadmap `nop-platform-proof-completion` WI16 对等计划（`docs/plans/nop-platform-proof-completion/2026-12-20-wi16-xdef-enhancement-plan.md`，iteration 4 共识 pass）；entropy `ai-dev/plans/00-plan-authoring-and-execution-guide.md`
-> Related: nop-fsm `_gen` 生成链（precompile/gen-fsm-xdsl.xgen）；kms `tools/fsm-lib/evaluator.mjs`（domain-resolver 消费方）
+> Related: nop-fsm `_gen` 生成链（precompile/gen-fsm-xdsl.xgen）；kms 仓 tools/fsm-lib/evaluator.mjs（nop-app-kms 外部仓文件，domain-resolver 消费方）
 
 ## Purpose
 
@@ -21,7 +21,7 @@
 ## Goals
 
 - xdef：`<var>` 新增可选 `valueSet="csv-set"` 属性 + 值集声明约定注释（装载形态 `Set<String>`，工具链消费契约与 nop-app-kms 设计权威互引）。
-- xdef：`after` 声明层语义钉死注释（运行时不实现，检查器标 unsupported）；`ignoreUnknownTransition` 权威语义注释（与 kms `docs/design/fsm-proof-toolchain.md` §6 互引）；invariant `<meta>` 保留键 `invariants` 约定注释。
+- xdef：`after` 声明层语义钉死注释（运行时不实现，检查器标 unsupported）；`ignoreUnknownTransition` 权威语义注释（与 kms 仓 docs/design/fsm-proof-toolchain.md §6 互引（nop-app-kms 外部仓文件））；invariant `<meta>` 保留键 `invariants` 约定注释。
 - `_gen` 4 类再生跑通并登记通路（nop-ib classpath + CodeGenTask 手动通路；再生差异扣除预存 dirty）。
 - 回归三模块（nop-fsm / nop-record-netty / nop-xlang）经 nop-ib 全绿。
 - entropy 侧计划闭环 + `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/372-*.md --strict` exit 0。
