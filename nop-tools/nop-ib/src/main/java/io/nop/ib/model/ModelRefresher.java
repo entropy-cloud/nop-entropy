@@ -390,7 +390,8 @@ public final class ModelRefresher {
         }
     }
 
-    private Map<String, String> collectPomHashes(IbModel model) {
+    /** package-private for the DEF-1141 anchored regression test. */
+    Map<String, String> collectPomHashes(IbModel model) {
         Map<String, String> hashes = new LinkedHashMap<>();
         for (IbModule mod : model.getModules()) {
             Path pom = repoRoot.resolve(mod.getBasedir()).resolve("pom.xml");
@@ -401,6 +402,19 @@ public final class ModelRefresher {
                 String basedir = mod.getBasedir();
                 hashes.put(basedir.isEmpty() ? "pom.xml" : basedir + "/pom.xml", mod.getPomHash());
             }
+        }
+        // DEF-1141 (toolkit-contract:1.4.7 precedent): the repo-root parent pom
+        // is usually skipped as a module in the refresh dump loop (aggregator
+        // shape, packaging=pom without sources) yet it carries the inherited
+        // properties (e.g. <toolkit.version>) that pin every child's effective
+        // dependencies. Omitting it from the staleness set let a parent-pom
+        // version bump keep the pre-bump externalArtifacts classpath on the
+        // fast path — ib test compile-red on missing new-version symbols while
+        // mvn resolved green. Always hash the root pom when it exists.
+        if (!hashes.containsKey("pom.xml")) {
+            Path rootPom = repoRoot.resolve("pom.xml");
+            if (Files.isRegularFile(rootPom))
+                hashes.put("pom.xml", ModelStore.contentHash(rootPom));
         }
         // plus any pom recorded from a previous model for modules that disappeared:
         // not applicable — pom set is derived from the fresh reactor.
