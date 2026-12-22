@@ -11,7 +11,7 @@ import io.nop.db.migration.entity.NopDbMigrationHistory;
 import io.nop.orm.model.IColumnModel;
 import io.nop.orm.support.DynamicOrmEntity;
 
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -566,6 +566,8 @@ public class MigrationLedgerStore {
                 return row.getInt(index);
             case LONG:
                 return row.getLong(index);
+            case DATETIME:
+                return row.getLocalDateTime(index);
             case TIMESTAMP:
                 return row.getTimestamp(index);
             case BOOLEAN:
@@ -587,8 +589,8 @@ public class MigrationLedgerStore {
         }
     }
 
-    private static Timestamp now() {
-        return new Timestamp(CoreMetrics.currentTimeMillis());
+    private static LocalDateTime now() {
+        return CoreMetrics.currentDateTime();
     }
 
     private NopException historyQueryFailed(Exception e) {

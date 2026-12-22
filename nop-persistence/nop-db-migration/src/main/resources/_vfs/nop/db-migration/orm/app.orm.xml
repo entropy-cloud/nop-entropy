@@ -27,7 +27,7 @@
         <domain name="errorMessage" stdSqlType="CLOB"/>
         <domain name="context" precision="100" stdSqlType="VARCHAR"/>
         <domain name="labels" precision="500" stdSqlType="VARCHAR"/>
-        <domain name="createTime" stdSqlType="TIMESTAMP"/>
+        <domain name="createTime" stdSqlType="TIMESTAMP" stdDataType="datetime"/>
     </domains>
 
     <entities>
@@ -59,7 +59,7 @@
                 <column name="checksumVersion" code="CHECKSUM_VERSION" stdSqlType="VARCHAR" domain="checksumVersion"
                         stdDataType="string" displayName="Checksum Version"/>
                 <column name="installedOn" code="INSTALLED_ON" stdSqlType="TIMESTAMP" domain="createTime"
-                        stdDataType="timestamp" displayName="Installed On"/>
+                        stdDataType="datetime" displayName="Installed On"/>
                 <column name="installedBy" code="INSTALLED_BY" stdSqlType="VARCHAR" domain="installedBy"
                         stdDataType="string" displayName="Installed By"/>
                 <column name="executionTime" code="EXECUTION_TIME"
@@ -77,9 +77,9 @@
                 <column name="fake" code="FAKE"
                         stdDataType="boolean" stdSqlType="BOOLEAN" displayName="Fake"/>
                 <column name="createTime" code="CREATE_TIME" stdSqlType="TIMESTAMP" domain="createTime"
-                        stdDataType="timestamp" displayName="Create Time"/>
+                        stdDataType="datetime" displayName="Create Time"/>
                 <column name="updateTime" code="UPDATE_TIME" stdSqlType="TIMESTAMP" domain="createTime"
-                        stdDataType="timestamp" displayName="Update Time"/>
+                        stdDataType="datetime" displayName="Update Time"/>
             </columns>
             <indexes>
                 <!-- D3: the identity uniqueness must be observable through
@@ -130,7 +130,7 @@
                 <column name="compensatedByAttempt" code="COMPENSATED_BY_ATTEMPT"
                         stdDataType="int" stdSqlType="INTEGER" displayName="Compensated By Attempt"/>
                 <column name="installedOn" code="INSTALLED_ON" stdSqlType="TIMESTAMP" domain="createTime"
-                        stdDataType="timestamp" displayName="Installed On"/>
+                        stdDataType="datetime" displayName="Installed On"/>
             </columns>
         </entity>
 
@@ -157,9 +157,9 @@
                 <column name="sourceShape" code="SOURCE_SHAPE" stdSqlType="VARCHAR" precision="32"
                         stdDataType="string" displayName="Source Shape"/>
                 <column name="startedOn" code="STARTED_ON" stdSqlType="TIMESTAMP" domain="createTime"
-                        stdDataType="timestamp" displayName="Started On"/>
+                        stdDataType="datetime" displayName="Started On"/>
                 <column name="updatedOn" code="UPDATED_ON" stdSqlType="TIMESTAMP" domain="createTime"
-                        stdDataType="timestamp" displayName="Updated On"/>
+                        stdDataType="datetime" displayName="Updated On"/>
                 <column name="sourceRowCount" code="SOURCE_ROW_COUNT" stdSqlType="INTEGER"
                         stdDataType="int" displayName="Source Row Count"/>
                 <column name="mappedRowCount" code="MAPPED_ROW_COUNT" stdSqlType="INTEGER"

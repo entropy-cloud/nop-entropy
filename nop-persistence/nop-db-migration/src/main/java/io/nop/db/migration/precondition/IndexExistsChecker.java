@@ -1,24 +1,25 @@
 package io.nop.db.migration.precondition;
 
 import io.nop.api.core.exceptions.NopException;
-import io.nop.core.lang.sql.SQL;
+import io.nop.commons.util.StringHelper;
 import io.nop.core.resource.component.AbstractComponentModel;
+import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.db.migration.PreconditionExpect;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.model.IndexExistsPrecondition;
 
-import java.sql.Connection;
-import java.sql.DatabaseMetaData;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-
-import static io.nop.db.migration.DbMigrationErrors.ARG_TABLE_NAME;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_HISTORY_QUERY_FAILED;
+import static io.nop.db.migration.DbMigrationErrors.ARG_CAPABILITY;
+import static io.nop.db.migration.DbMigrationErrors.ARG_DIALECT_NAME;
+import static io.nop.db.migration.DbMigrationErrors.ARG_INDEX_NAME;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DIALECT_UNSUPPORTED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INDEX_TABLE_REQUIRED;
 
 public class IndexExistsChecker implements IPreconditionChecker {
 
     public static final String PRECONDITION_TYPE = "indexExists";
+
+    private static final String CAPABILITY_EXISTS_INDEX = "existsIndex";
 
     @Override
     public String getPreconditionType() {
@@ -40,39 +41,29 @@ public class IndexExistsChecker implements IPreconditionChecker {
             expect = PreconditionExpect.EXISTS;
         }
 
-        boolean exists = checkIndexExists(context.getJdbcTemplate(), context.getQuerySpace(), tableName, indexName, schemaName);
+        boolean exists = checkIndexExists(context.getJdbcTemplate(), context.getQuerySpace(),
+                tableName, indexName, schemaName);
 
+        // NOT_EXISTS is the negation of the same probe, never a separate query
         return expect == PreconditionExpect.EXISTS ? exists : !exists;
     }
 
-    private boolean checkIndexExists(IJdbcTemplate jdbcTemplate, String querySpace, String tableName, String indexName, String schemaName) {
-        // INFORMATION_SCHEMA.INDEXES only exists on H2 (MySQL uses STATISTICS,
-        // PostgreSQL pg_indexes, SQL Server sys.indexes), so resolve index
-        // metadata through the JDBC driver instead of a dialect-specific query.
-        return Boolean.TRUE.equals(jdbcTemplate.runWithConnection(
-            SQL.begin().querySpace(querySpace).name("check-index-exists").end(),
-            conn -> indexExists(conn, tableName, indexName, schemaName)));
-    }
-
-    static boolean indexExists(Connection conn, String tableName, String indexName, String schemaName) {
+    private boolean checkIndexExists(IJdbcTemplate jdbcTemplate, String querySpace, String tableName,
+                                     String indexName, String schemaName) {
+        if (StringHelper.isEmpty(tableName)) {
+            // index metadata is table-scoped: an empty table name is "unknown",
+            // which must never be reported as "index does not exist"
+            throw new NopException(ERR_DB_MIGRATION_INDEX_TABLE_REQUIRED)
+                    .param(ARG_INDEX_NAME, indexName);
+        }
         try {
-            DatabaseMetaData metaData = conn.getMetaData();
-            // Databases store unquoted identifiers with different letter case,
-            // so probe the common case variants of the table name.
-            for (String candidate : new String[]{tableName, tableName.toUpperCase(), tableName.toLowerCase()}) {
-                try (ResultSet rs = metaData.getIndexInfo(null, schemaName, candidate, false, false)) {
-                    while (rs.next()) {
-                        String name = rs.getString("INDEX_NAME");
-                        if (name != null && name.equalsIgnoreCase(indexName)) {
-                            return true;
-                        }
-                    }
-                }
-            }
-            return false;
-        } catch (SQLException e) {
-            throw new NopException(ERR_DB_MIGRATION_HISTORY_QUERY_FAILED, e)
-                .param(ARG_TABLE_NAME, tableName);
+            // the platform abstraction owns the per-dialect metadata query
+            return jdbcTemplate.existsIndex(querySpace, schemaName, tableName, indexName);
+        } catch (UnsupportedOperationException e) {
+            IDialect dialect = jdbcTemplate.getDialectForQuerySpace(querySpace);
+            throw new NopException(ERR_DB_MIGRATION_DIALECT_UNSUPPORTED, e)
+                    .param(ARG_DIALECT_NAME, dialect == null ? null : dialect.getName())
+                    .param(ARG_CAPABILITY, CAPABILITY_EXISTS_INDEX);
         }
     }
 }

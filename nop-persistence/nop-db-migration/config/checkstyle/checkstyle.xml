@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+        "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+  Zero-bare-JDBC gate for nop-db-migration.
+
+  This file is intentionally minimal: only IllegalImport is enabled, for the
+  JDBC packages. It is loaded by TestCheckstyleIllegalImport, which runs
+  Checkstyle as a library over src/main/java (including _gen). Do not add
+  unrelated style rules here: this gate proves one contract, not formatting.
+-->
+<module name="Checker">
+    <property name="charset" value="UTF-8"/>
+    <property name="severity" value="error"/>
+    <module name="TreeWalker">
+        <module name="IllegalImport">
+            <property name="illegalPkgs" value="java.sql, javax.sql"/>
+        </module>
+    </module>
+</module>

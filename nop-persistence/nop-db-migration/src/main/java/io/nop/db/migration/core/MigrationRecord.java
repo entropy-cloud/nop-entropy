@@ -31,6 +31,11 @@ public class MigrationRecord {
     private String attemptKind;
     private Integer applyAttempt;
     private long executionTime;
+    /**
+     * Public carrier keeps {@link Date}; the ledger column is a
+     * {@code java.time.LocalDateTime} (ORM datetime domain) and the boundary
+     * conversion is done explicitly in {@link MigrationHistoryManager}.
+     */
     private Date installedOn;
     private String installedBy;
     private String errorCode;

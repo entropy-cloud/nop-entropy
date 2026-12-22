@@ -31,7 +31,7 @@
 - **WI0** HEAD 基线复核 + 兼容资产清单 + 门裁决输入底账: `done`
 - **WI1** 迁移模型 v2 契约（语义变更、类型化缺省值、EQL 视图/谓词、`eql` 变更、删除 `executeMark`、校验和策略、回滚契约）: `done`
 - **WI2** 账本 ORM 模型 + 自愈引导 + 语义校验和算法族 + 状态机/fencing: `done`
-- **WI3** 迁移 SDK 门面 + 零裸 JDBC 强制（Checkstyle + 源码扫描测试）: `todo`
+- **WI3** 迁移 SDK 门面 + 零裸 JDBC 强制（Checkstyle + 源码扫描测试）: `done`
 - **WI4** 整轮互斥锁接入（`IResourceLockManager` + 回退 + 超时/租约）: `done`
 - **WI5** 事务协调器（nop-dao）+ `supportDdlTransaction` 能力位 + 非事务降级协议: `todo`
 - **WI6** 渲染器 + 变更处理器 SPI + 守卫派生 + 重放分类: `todo`

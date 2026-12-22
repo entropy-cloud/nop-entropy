@@ -184,7 +184,7 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
     private java.lang.Integer _compensatedByAttempt;
     
     /* Installed On: INSTALLED_ON */
-    private java.sql.Timestamp _installedOn;
+    private java.time.LocalDateTime _installedOn;
     
 
     public _NopDbMigrationChange(){
@@ -457,9 +457,9 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
             }
         
             case PROP_ID_installedOn:{
-               java.sql.Timestamp typedValue = null;
+               java.time.LocalDateTime typedValue = null;
                if(value != null){
-                   typedValue = ConvertHelper.toTimestamp(value,
+                   typedValue = ConvertHelper.toLocalDateTime(value,
                        err-> newTypeConversionError(PROP_NAME_installedOn));
                }
                setInstalledOn(typedValue);
@@ -575,7 +575,7 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
         
             case PROP_ID_installedOn:{
                onInitProp(propId);
-               this._installedOn = (java.sql.Timestamp)value;
+               this._installedOn = (java.time.LocalDateTime)value;
                
                break;
             }
@@ -855,7 +855,7 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
     /**
      * Installed On: INSTALLED_ON
      */
-    public final java.sql.Timestamp getInstalledOn(){
+    public final java.time.LocalDateTime getInstalledOn(){
          onPropGet(PROP_ID_installedOn);
          return _installedOn;
     }
@@ -863,7 +863,7 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
     /**
      * Installed On: INSTALLED_ON
      */
-    public final void setInstalledOn(java.sql.Timestamp value){
+    public final void setInstalledOn(java.time.LocalDateTime value){
         if(onPropSet(PROP_ID_installedOn,value)){
             this._installedOn = value;
             internalClearRefs(PROP_ID_installedOn);

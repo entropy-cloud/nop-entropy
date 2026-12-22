@@ -7,11 +7,14 @@
  */
 package io.nop.db.migration.ledger;
 
+import io.nop.commons.type.StdDataType;
+import io.nop.commons.type.StdSqlType;
 import io.nop.commons.util.MavenDirHelper;
 import io.nop.core.resource.component.ResourceComponentManager;
 import io.nop.db.migration.AbstractMigrationTestCase;
 import io.nop.db.migration.entity.NopDbMigrationChange;
 import io.nop.db.migration.entity.NopDbMigrationHistory;
+import io.nop.db.migration.entity.NopDbMigrationLedgerUpgrade;
 import io.nop.orm.model.IColumnModel;
 import io.nop.orm.model.IEntityModel;
 import io.nop.orm.model.IOrmModel;
@@ -23,6 +26,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -54,6 +58,39 @@ class TestMigrationLedgerModel extends AbstractMigrationTestCase {
                 .loadComponentModel(MigrationLedgerModel.ORM_RESOURCE_PATH);
         assertTrue(model instanceof IOrmModel,
                 "the ledger ORM must be loadable through the registered orm.xml model loader");
+    }
+
+    @Test
+    void testTimeColumnsUseDatetimeStdDataType() throws Exception {
+        MigrationLedgerModel model = MigrationLedgerModel.load();
+
+        for (String prop : List.of("installedOn", "createTime", "updateTime")) {
+            IColumnModel column = MigrationLedgerModel.requireColumn(model.getHistoryEntity(), prop);
+            assertEquals(StdDataType.DATETIME, column.getStdDataType(),
+                    "history." + prop + " must use the datetime domain (TIMESTAMP SQL type kept)");
+            assertEquals(StdSqlType.TIMESTAMP, column.getStdSqlType(),
+                    "history." + prop + " must keep the TIMESTAMP SQL type (no physical DDL change)");
+        }
+        IColumnModel changeInstalledOn = MigrationLedgerModel.requireColumn(model.getChangeEntity(), "installedOn");
+        assertEquals(StdDataType.DATETIME, changeInstalledOn.getStdDataType(),
+                "change.installedOn");
+        assertEquals(StdSqlType.TIMESTAMP, changeInstalledOn.getStdSqlType());
+        for (String prop : List.of("startedOn", "updatedOn")) {
+            IColumnModel column = MigrationLedgerModel.requireColumn(model.getMarkerEntity(), prop);
+            assertEquals(StdDataType.DATETIME, column.getStdDataType(),
+                    "marker." + prop);
+            assertEquals(StdSqlType.TIMESTAMP, column.getStdSqlType());
+        }
+
+        // the generated entities are java.time based: that is what removes
+        // java.sql.Timestamp from the module's main sources
+        assertEquals(LocalDateTime.class,
+                NopDbMigrationHistory.class.getMethod("getInstalledOn").getReturnType());
+        assertEquals(LocalDateTime.class,
+                NopDbMigrationChange.class.getMethod("setInstalledOn", LocalDateTime.class)
+                        .getParameterTypes()[0]);
+        assertEquals(LocalDateTime.class,
+                NopDbMigrationLedgerUpgrade.class.getMethod("getStartedOn").getReturnType());
     }
 
     @Test

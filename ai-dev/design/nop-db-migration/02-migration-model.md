@@ -95,7 +95,7 @@
 | 变更 | 契约 |
 |---|---|
 | `sql` | 必须给 `reason`；可给按方言的 `<dbSpecific>`；默认不可逆；账本标记 `UNSAFE_SQL` |
-| `customChange` | XPL 实现，经迁移 SDK 门面访问数据库（只暴露 `IJdbcTemplate` / `IOrmTemplate` / `IMigrationContext`），不得引用裸 JDBC；默认不可逆、不可重放 |
+| `customChange` | XPL 实现，经迁移 SDK 门面访问数据库（只暴露 `IJdbcTemplate` / `IOrmTemplate`（不可用时类型化失败）/ `ITransactionTemplate` / `IDialect` / `MigrationContext`），不得引用裸 JDBC；默认不可逆、不可重放 |
 
 `sql` 的可用性由 `nop.db.migration.sql-escape-hatch` 控制：`forbid`（缺省）时含 `sql` 的迁移在计划阶段失败；`allow` 时仍逐条标记、计数并显示在 `info` 中。
 

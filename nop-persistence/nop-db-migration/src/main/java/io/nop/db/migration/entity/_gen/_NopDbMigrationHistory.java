@@ -214,7 +214,7 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
     private java.lang.String _checksumVersion;
     
     /* Installed On: INSTALLED_ON */
-    private java.sql.Timestamp _installedOn;
+    private java.time.LocalDateTime _installedOn;
     
     /* Installed By: INSTALLED_BY */
     private java.lang.String _installedBy;
@@ -241,10 +241,10 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
     private java.lang.Boolean _fake;
     
     /* Create Time: CREATE_TIME */
-    private java.sql.Timestamp _createTime;
+    private java.time.LocalDateTime _createTime;
     
     /* Update Time: UPDATE_TIME */
-    private java.sql.Timestamp _updateTime;
+    private java.time.LocalDateTime _updateTime;
     
 
     public _NopDbMigrationHistory(){
@@ -495,9 +495,9 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
             }
         
             case PROP_ID_installedOn:{
-               java.sql.Timestamp typedValue = null;
+               java.time.LocalDateTime typedValue = null;
                if(value != null){
-                   typedValue = ConvertHelper.toTimestamp(value,
+                   typedValue = ConvertHelper.toLocalDateTime(value,
                        err-> newTypeConversionError(PROP_NAME_installedOn));
                }
                setInstalledOn(typedValue);
@@ -585,9 +585,9 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
             }
         
             case PROP_ID_createTime:{
-               java.sql.Timestamp typedValue = null;
+               java.time.LocalDateTime typedValue = null;
                if(value != null){
-                   typedValue = ConvertHelper.toTimestamp(value,
+                   typedValue = ConvertHelper.toLocalDateTime(value,
                        err-> newTypeConversionError(PROP_NAME_createTime));
                }
                setCreateTime(typedValue);
@@ -595,9 +595,9 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
             }
         
             case PROP_ID_updateTime:{
-               java.sql.Timestamp typedValue = null;
+               java.time.LocalDateTime typedValue = null;
                if(value != null){
-                   typedValue = ConvertHelper.toTimestamp(value,
+                   typedValue = ConvertHelper.toLocalDateTime(value,
                        err-> newTypeConversionError(PROP_NAME_updateTime));
                }
                setUpdateTime(typedValue);
@@ -685,7 +685,7 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
         
             case PROP_ID_installedOn:{
                onInitProp(propId);
-               this._installedOn = (java.sql.Timestamp)value;
+               this._installedOn = (java.time.LocalDateTime)value;
                
                break;
             }
@@ -748,14 +748,14 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
         
             case PROP_ID_createTime:{
                onInitProp(propId);
-               this._createTime = (java.sql.Timestamp)value;
+               this._createTime = (java.time.LocalDateTime)value;
                
                break;
             }
         
             case PROP_ID_updateTime:{
                onInitProp(propId);
-               this._updateTime = (java.sql.Timestamp)value;
+               this._updateTime = (java.time.LocalDateTime)value;
                
                break;
             }
@@ -959,7 +959,7 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
     /**
      * Installed On: INSTALLED_ON
      */
-    public final java.sql.Timestamp getInstalledOn(){
+    public final java.time.LocalDateTime getInstalledOn(){
          onPropGet(PROP_ID_installedOn);
          return _installedOn;
     }
@@ -967,7 +967,7 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
     /**
      * Installed On: INSTALLED_ON
      */
-    public final void setInstalledOn(java.sql.Timestamp value){
+    public final void setInstalledOn(java.time.LocalDateTime value){
         if(onPropSet(PROP_ID_installedOn,value)){
             this._installedOn = value;
             internalClearRefs(PROP_ID_installedOn);
@@ -1130,7 +1130,7 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
     /**
      * Create Time: CREATE_TIME
      */
-    public final java.sql.Timestamp getCreateTime(){
+    public final java.time.LocalDateTime getCreateTime(){
          onPropGet(PROP_ID_createTime);
          return _createTime;
     }
@@ -1138,7 +1138,7 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
     /**
      * Create Time: CREATE_TIME
      */
-    public final void setCreateTime(java.sql.Timestamp value){
+    public final void setCreateTime(java.time.LocalDateTime value){
         if(onPropSet(PROP_ID_createTime,value)){
             this._createTime = value;
             internalClearRefs(PROP_ID_createTime);
@@ -1149,7 +1149,7 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
     /**
      * Update Time: UPDATE_TIME
      */
-    public final java.sql.Timestamp getUpdateTime(){
+    public final java.time.LocalDateTime getUpdateTime(){
          onPropGet(PROP_ID_updateTime);
          return _updateTime;
     }
@@ -1157,7 +1157,7 @@ public class _NopDbMigrationHistory extends DynamicOrmEntity{
     /**
      * Update Time: UPDATE_TIME
      */
-    public final void setUpdateTime(java.sql.Timestamp value){
+    public final void setUpdateTime(java.time.LocalDateTime value){
         if(onPropSet(PROP_ID_updateTime,value)){
             this._updateTime = value;
             internalClearRefs(PROP_ID_updateTime);

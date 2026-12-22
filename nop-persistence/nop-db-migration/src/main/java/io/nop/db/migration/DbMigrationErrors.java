@@ -114,6 +114,16 @@ public interface DbMigrationErrors {
         "Column does not exist: {tableName}.{columnName}",
         ARG_TABLE_NAME, ARG_COLUMN_NAME);
 
+    /**
+     * An indexExists precondition named an index but no table. Index metadata is
+     * table-scoped, so a missing table name is an unknown answer, not "does not
+     * exist": the precondition fails typed instead of silently reporting absence.
+     */
+    ErrorCode ERR_DB_MIGRATION_INDEX_TABLE_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.index-table-required",
+        "The indexExists precondition requires a tableName to check index {indexName}",
+        ARG_INDEX_NAME);
+
     ErrorCode ERR_DB_MIGRATION_HISTORY_QUERY_FAILED = ErrorCode.define(
         "nop.err.db-migration.history-query-failed",
         "Failed to query migration history table {tableName} in querySpace {querySpace}",
@@ -374,4 +384,23 @@ public interface DbMigrationErrors {
         "nop.err.db-migration.lock-failed",
         "Migration lock operation failed (provider {lockProvider}): {detail}",
         ARG_LOCK_PROVIDER, ARG_DETAIL);
+
+    /**
+     * The migration SDK was asked for the ORM template of a runtime that has none. The SDK
+     * never returns null for it: callers must see an explicit typed failure.
+     */
+    ErrorCode ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE = ErrorCode.define(
+        "nop.err.db-migration.sdk-orm-template-unavailable",
+        "The migration SDK has no IOrmTemplate for querySpace {querySpace}: "
+            + "this migration entry point is not ORM-backed",
+        ARG_QUERY_SPACE);
+
+    /**
+     * A customChange without an implementation has nothing to execute. It is a typed
+     * failure, never a silent skip.
+     */
+    ErrorCode ERR_DB_MIGRATION_CUSTOM_CHANGE_IMPLEMENTATION_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.custom-change-implementation-required",
+        "The <customChange> change {changeId} must declare an <implementation> XPL script",
+        ARG_CHANGE_ID);
 }

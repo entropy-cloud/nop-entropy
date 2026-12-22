@@ -1,6 +1,7 @@
 package io.nop.db.migration.precondition;
 
 import com.zaxxer.hikari.HikariDataSource;
+import io.nop.api.core.exceptions.NopException;
 import io.nop.core.initialize.CoreInitialization;
 import io.nop.core.lang.sql.SQL;
 import io.nop.dao.dialect.DialectManager;
@@ -8,6 +9,7 @@ import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.dao.jdbc.impl.JdbcFactory;
 import io.nop.dao.txn.ITransactionTemplate;
+import io.nop.db.migration.DbMigrationErrors;
 import io.nop.db.migration.PreconditionExpect;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.model.ColumnExistsPrecondition;
@@ -24,8 +26,12 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestPreconditionCheckers {
@@ -152,6 +158,41 @@ public class TestPreconditionCheckers {
         preconditionNotExists.setExpect(PreconditionExpect.EXISTS);
         
         assertFalse(checker.check(preconditionNotExists, context));
+
+        // NOT_EXISTS is the negation of the same probe (an existing column is not "not exists")
+        preconditionExists.setExpect(PreconditionExpect.NOT_EXISTS);
+        assertFalse(checker.check(preconditionExists, context));
+        preconditionNotExists.setExpect(PreconditionExpect.NOT_EXISTS);
+        assertTrue(checker.check(preconditionNotExists, context));
+    }
+
+    @Test
+    public void testIndexExistsCheckerWithoutTableNameFailsTyped() {
+        IndexExistsChecker checker = new IndexExistsChecker();
+
+        IndexExistsPrecondition precondition = new IndexExistsPrecondition();
+        precondition.setIndexName("idx_name");
+        precondition.setExpect(PreconditionExpect.EXISTS);
+
+        NopException e = assertThrows(NopException.class, () -> checker.check(precondition, context));
+        assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_INDEX_TABLE_REQUIRED.getErrorCode(), e.getErrorCode());
+    }
+
+    @Test
+    public void testIndexExistsCheckerUnsupportedDialectFailsTyped() {
+        MigrationContext unsupportedContext = new MigrationContext();
+        unsupportedContext.setJdbcTemplate(newExistsIndexUnsupportedJdbcTemplate(jdbcTemplate));
+        unsupportedContext.setDialect(dialect);
+        unsupportedContext.setQuerySpace("default");
+
+        IndexExistsPrecondition precondition = new IndexExistsPrecondition();
+        precondition.setTableName("test_table");
+        precondition.setIndexName("idx_name");
+        precondition.setExpect(PreconditionExpect.EXISTS);
+
+        NopException e = assertThrows(NopException.class,
+                () -> new IndexExistsChecker().check(precondition, unsupportedContext));
+        assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_DIALECT_UNSUPPORTED.getErrorCode(), e.getErrorCode());
     }
     
     @Test
@@ -177,44 +218,77 @@ public class TestPreconditionCheckers {
     }
 
     @Test
-    public void testIndexExistsCheckerWithoutSqlQuery() {
-        // INFORMATION_SCHEMA.INDEXES only exists on H2; the checker must
-        // resolve index metadata through the JDBC driver, so it has to work
-        // even when no SQL query can be executed
+    public void testIndexExistsCheckerExpectNotExists() {
         jdbcTemplate.executeUpdate(SQL.begin().append("CREATE TABLE test_table (id VARCHAR(36) PRIMARY KEY, name VARCHAR(100))").end());
         jdbcTemplate.executeUpdate(SQL.begin().append("CREATE INDEX idx_name ON test_table(name)").end());
-
-        MigrationContext noQueryContext = new MigrationContext();
-        noQueryContext.setJdbcTemplate(newQueryRejectingJdbcTemplate(jdbcTemplate));
-        noQueryContext.setDialect(dialect);
-        noQueryContext.setQuerySpace("default");
 
         IndexExistsChecker checker = new IndexExistsChecker();
 
         IndexExistsPrecondition preconditionExists = new IndexExistsPrecondition();
         preconditionExists.setTableName("test_table");
         preconditionExists.setIndexName("idx_name");
-        preconditionExists.setExpect(PreconditionExpect.EXISTS);
-        assertTrue(checker.check(preconditionExists, noQueryContext));
+        preconditionExists.setExpect(PreconditionExpect.NOT_EXISTS);
+        assertFalse(checker.check(preconditionExists, context));
 
         IndexExistsPrecondition preconditionNotExists = new IndexExistsPrecondition();
         preconditionNotExists.setTableName("test_table");
         preconditionNotExists.setIndexName("nonexistent_idx");
-        preconditionNotExists.setExpect(PreconditionExpect.EXISTS);
-        assertFalse(checker.check(preconditionNotExists, noQueryContext));
+        preconditionNotExists.setExpect(PreconditionExpect.NOT_EXISTS);
+        assertTrue(checker.check(preconditionNotExists, context));
+    }
+
+    @Test
+    public void testIndexExistsCheckerUsesJdbcTemplateExistsIndex() {
+        // wiring: the checker must delegate to IJdbcTemplate.existsIndex and
+        // must not open a raw connection / run its own metadata query
+        jdbcTemplate.executeUpdate(SQL.begin().append("CREATE TABLE test_table (id VARCHAR(36) PRIMARY KEY, name VARCHAR(100))").end());
+        jdbcTemplate.executeUpdate(SQL.begin().append("CREATE INDEX idx_name ON test_table(name)").end());
+
+        List<String> calls = new ArrayList<>();
+        MigrationContext recordingContext = new MigrationContext();
+        recordingContext.setJdbcTemplate(newRecordingJdbcTemplate(jdbcTemplate, calls));
+        recordingContext.setDialect(dialect);
+        recordingContext.setQuerySpace("default");
+
+        IndexExistsPrecondition preconditionExists = new IndexExistsPrecondition();
+        preconditionExists.setTableName("test_table");
+        preconditionExists.setIndexName("idx_name");
+        preconditionExists.setExpect(PreconditionExpect.EXISTS);
+        assertTrue(new IndexExistsChecker().check(preconditionExists, recordingContext));
+
+        assertTrue(calls.contains("existsIndex"), "the checker must go through IJdbcTemplate.existsIndex: " + calls);
+        assertFalse(calls.contains("runWithConnection"),
+                "the checker must not use the raw-connection escape hatch: " + calls);
     }
 
     /**
-     * Delegating proxy that rejects every executeQuery call while keeping
-     * runWithConnection usable on the real connection.
+     * Delegating proxy that records the IJdbcTemplate methods the checker calls.
      */
-    private static IJdbcTemplate newQueryRejectingJdbcTemplate(IJdbcTemplate delegate) {
+    private static IJdbcTemplate newRecordingJdbcTemplate(IJdbcTemplate delegate, List<String> calls) {
         return (IJdbcTemplate) java.lang.reflect.Proxy.newProxyInstance(
             IJdbcTemplate.class.getClassLoader(),
             new Class<?>[]{IJdbcTemplate.class},
             (proxy, method, args) -> {
-                if (method.getName().equals("executeQuery")) {
-                    throw new IllegalStateException("no SQL query allowed in this test");
+                calls.add(method.getName());
+                try {
+                    return method.invoke(delegate, args);
+                } catch (java.lang.reflect.InvocationTargetException ex) {
+                    throw ex.getCause();
+                }
+            });
+    }
+
+    /**
+     * Delegating proxy whose existsIndex is not implemented, like the base
+     * IJdbcTemplate default on a dialect without index metadata support.
+     */
+    private static IJdbcTemplate newExistsIndexUnsupportedJdbcTemplate(IJdbcTemplate delegate) {
+        return (IJdbcTemplate) java.lang.reflect.Proxy.newProxyInstance(
+            IJdbcTemplate.class.getClassLoader(),
+            new Class<?>[]{IJdbcTemplate.class},
+            (proxy, method, args) -> {
+                if (method.getName().equals("existsIndex")) {
+                    throw new UnsupportedOperationException();
                 }
                 try {
                     return method.invoke(delegate, args);

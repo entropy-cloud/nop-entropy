@@ -60,7 +60,7 @@ import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -949,8 +949,8 @@ public class MigrationEngine {
                 .param(ARG_ACTUAL_ATTEMPT, actualAttempt);
     }
 
-    private static Timestamp now() {
-        return new Timestamp(CoreMetrics.currentTimeMillis());
+    private static LocalDateTime now() {
+        return CoreMetrics.currentDateTime();
     }
 
     /**

@@ -44,6 +44,8 @@
       </changes>
     </dbTypeFilter>
 
-    <customChange id="nine-custom-change"/>
+    <customChange id="nine-custom-change">
+      <implementation>1 + 1</implementation>
+    </customChange>
   </changeset>
 </migration>

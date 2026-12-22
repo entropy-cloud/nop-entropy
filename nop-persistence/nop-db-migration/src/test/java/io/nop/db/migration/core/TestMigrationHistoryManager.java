@@ -181,6 +181,26 @@ class TestMigrationHistoryManager extends AbstractMigrationTestCase {
     }
 
     @Test
+    void testInstalledOnDateRoundTripsThroughLocalDateTimeBoundary() {
+        historyManager.ensureHistoryTableExists(dialect);
+
+        // the record keeps java.util.Date while the ledger column is a
+        // java.time.LocalDateTime (ORM datetime domain): the boundary conversion
+        // must preserve the instant to the millisecond
+        Date installedOn = new Date(1_766_000_000_123L);
+        MigrationRecord original = newRecord("1.7.0", LedgerStates.SUCCEEDED, "Boundary test");
+        original.setInstalledOn(installedOn);
+
+        historyManager.recordMigration(original);
+
+        MigrationRecord retrieved = historyManager.getMigrationByVersion("1.7.0");
+        assertNotNull(retrieved);
+        assertNotNull(retrieved.getInstalledOn());
+        assertEquals(installedOn.getTime(), retrieved.getInstalledOn().getTime(),
+                "Date -> LocalDateTime -> Date must preserve the epoch milliseconds");
+    }
+
+    @Test
     void testMultipleQueries() {
         historyManager.ensureHistoryTableExists(dialect);
 

@@ -112,10 +112,10 @@ public class _NopDbMigrationLedgerUpgrade extends DynamicOrmEntity{
     private java.lang.String _sourceShape;
     
     /* Started On: STARTED_ON */
-    private java.sql.Timestamp _startedOn;
+    private java.time.LocalDateTime _startedOn;
     
     /* Updated On: UPDATED_ON */
-    private java.sql.Timestamp _updatedOn;
+    private java.time.LocalDateTime _updatedOn;
     
     /* Source Row Count: SOURCE_ROW_COUNT */
     private java.lang.Integer _sourceRowCount;
@@ -279,9 +279,9 @@ public class _NopDbMigrationLedgerUpgrade extends DynamicOrmEntity{
             }
         
             case PROP_ID_startedOn:{
-               java.sql.Timestamp typedValue = null;
+               java.time.LocalDateTime typedValue = null;
                if(value != null){
-                   typedValue = ConvertHelper.toTimestamp(value,
+                   typedValue = ConvertHelper.toLocalDateTime(value,
                        err-> newTypeConversionError(PROP_NAME_startedOn));
                }
                setStartedOn(typedValue);
@@ -289,9 +289,9 @@ public class _NopDbMigrationLedgerUpgrade extends DynamicOrmEntity{
             }
         
             case PROP_ID_updatedOn:{
-               java.sql.Timestamp typedValue = null;
+               java.time.LocalDateTime typedValue = null;
                if(value != null){
-                   typedValue = ConvertHelper.toTimestamp(value,
+                   typedValue = ConvertHelper.toLocalDateTime(value,
                        err-> newTypeConversionError(PROP_NAME_updatedOn));
                }
                setUpdatedOn(typedValue);
@@ -367,14 +367,14 @@ public class _NopDbMigrationLedgerUpgrade extends DynamicOrmEntity{
         
             case PROP_ID_startedOn:{
                onInitProp(propId);
-               this._startedOn = (java.sql.Timestamp)value;
+               this._startedOn = (java.time.LocalDateTime)value;
                
                break;
             }
         
             case PROP_ID_updatedOn:{
                onInitProp(propId);
-               this._updatedOn = (java.sql.Timestamp)value;
+               this._updatedOn = (java.time.LocalDateTime)value;
                
                break;
             }
@@ -485,7 +485,7 @@ public class _NopDbMigrationLedgerUpgrade extends DynamicOrmEntity{
     /**
      * Started On: STARTED_ON
      */
-    public final java.sql.Timestamp getStartedOn(){
+    public final java.time.LocalDateTime getStartedOn(){
          onPropGet(PROP_ID_startedOn);
          return _startedOn;
     }
@@ -493,7 +493,7 @@ public class _NopDbMigrationLedgerUpgrade extends DynamicOrmEntity{
     /**
      * Started On: STARTED_ON
      */
-    public final void setStartedOn(java.sql.Timestamp value){
+    public final void setStartedOn(java.time.LocalDateTime value){
         if(onPropSet(PROP_ID_startedOn,value)){
             this._startedOn = value;
             internalClearRefs(PROP_ID_startedOn);
@@ -504,7 +504,7 @@ public class _NopDbMigrationLedgerUpgrade extends DynamicOrmEntity{
     /**
      * Updated On: UPDATED_ON
      */
-    public final java.sql.Timestamp getUpdatedOn(){
+    public final java.time.LocalDateTime getUpdatedOn(){
          onPropGet(PROP_ID_updatedOn);
          return _updatedOn;
     }
@@ -512,7 +512,7 @@ public class _NopDbMigrationLedgerUpgrade extends DynamicOrmEntity{
     /**
      * Updated On: UPDATED_ON
      */
-    public final void setUpdatedOn(java.sql.Timestamp value){
+    public final void setUpdatedOn(java.time.LocalDateTime value){
         if(onPropSet(PROP_ID_updatedOn,value)){
             this._updatedOn = value;
             internalClearRefs(PROP_ID_updatedOn);

@@ -10,7 +10,7 @@ import io.nop.db.migration.entity.NopDbMigrationLedgerUpgrade;
 import io.nop.orm.ddl.DdlSqlCreator;
 import io.nop.orm.model.IColumnModel;
 
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -123,7 +123,7 @@ public class LedgerUpgradeMarkerStore {
      * error: the existing marker is returned and the caller resumes from it.
      */
     public NopDbMigrationLedgerUpgrade insert(String sourceShape, String sourceTableName) {
-        Timestamp now = now();
+        LocalDateTime now = now();
         NopDbMigrationLedgerUpgrade marker = ledgerModel.newMarkerEntity();
         marker.setId(MARKER_ID);
         marker.setStage(LedgerUpgradeStage.DETECTED.name());
@@ -219,6 +219,8 @@ public class LedgerUpgradeMarkerStore {
                 return row.getInt(index);
             case LONG:
                 return row.getLong(index);
+            case DATETIME:
+                return row.getLocalDateTime(index);
             case TIMESTAMP:
                 return row.getTimestamp(index);
             case BOOLEAN:
@@ -230,7 +232,7 @@ public class LedgerUpgradeMarkerStore {
         }
     }
 
-    private static Timestamp now() {
-        return new Timestamp(CoreMetrics.currentTimeMillis());
+    private static LocalDateTime now() {
+        return CoreMetrics.currentDateTime();
     }
 }

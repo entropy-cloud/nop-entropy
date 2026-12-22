@@ -7,6 +7,7 @@
  */
 package io.nop.db.migration.core;
 
+import io.nop.api.core.convert.ConvertHelper;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.time.CoreMetrics;
 import io.nop.core.lang.sql.SQL;
@@ -23,9 +24,9 @@ import io.nop.db.migration.ledger.MigrationLedgerUpgrade;
 import io.nop.db.migration.entity.NopDbMigrationHistory;
 import io.nop.orm.model.IColumnModel;
 
-import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -338,8 +339,11 @@ public class MigrationHistoryManager {
             case "installedBy":
                 return record.getInstalledBy();
             case "installedOn":
-                return new Timestamp(record.getInstalledOn() != null
-                        ? record.getInstalledOn().getTime() : now);
+                // boundary conversion: the record keeps java.util.Date, the ledger column is
+                // a java.time.LocalDateTime (ORM datetime domain)
+                return record.getInstalledOn() != null
+                        ? ConvertHelper.toLocalDateTime(record.getInstalledOn())
+                        : ConvertHelper.millisToLocalDateTime(now);
             case "executionTime":
                 return record.getExecutionTime();
             case "attempt":
@@ -357,7 +361,7 @@ public class MigrationHistoryManager {
                 return record.getErrorMessage();
             case "createTime":
             case "updateTime":
-                return new Timestamp(now);
+                return ConvertHelper.millisToLocalDateTime(now);
             default:
                 throw new IllegalArgumentException("unknown ledger column prop: " + prop);
         }
@@ -418,6 +422,8 @@ public class MigrationHistoryManager {
                 return row.getInt(index);
             case LONG:
                 return row.getLong(index);
+            case DATETIME:
+                return row.getLocalDateTime(index);
             case TIMESTAMP:
                 return row.getTimestamp(index);
             case BOOLEAN:
@@ -437,7 +443,9 @@ public class MigrationHistoryManager {
         record.setScriptLocation(entity.getScriptLocation());
         record.setChecksum(entity.getChecksum());
         record.setChecksumVersion(entity.getChecksumVersion());
-        record.setInstalledOn(entity.getInstalledOn());
+        // boundary conversion: the ORM column is a LocalDateTime, the record keeps Date
+        record.setInstalledOn(entity.getInstalledOn() == null ? null
+                : new Date(ConvertHelper.localDateTimeToMillis(entity.getInstalledOn())));
         record.setExecutionTime(entity.getExecutionTime() == null ? 0L : entity.getExecutionTime());
         record.setState(entity.getState());
         record.setInstalledBy(entity.getInstalledBy());

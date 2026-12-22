@@ -1,5 +1,6 @@
 package io.nop.db.migration.ledger;
 
+import io.nop.api.core.convert.ConvertHelper;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.util.StringHelper;
 import io.nop.core.lang.sql.SQL;
@@ -19,7 +20,6 @@ import io.nop.orm.ddl.DdlSqlCreator;
 import io.nop.orm.model.OrmEntityModel;
 import io.nop.orm.model.OrmIndexModel;
 
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Date;
@@ -550,6 +550,8 @@ public class MigrationLedgerUpgrade {
                 return row.getInt(index);
             case LONG:
                 return row.getLong(index);
+            case DATETIME:
+                return row.getLocalDateTime(index);
             case TIMESTAMP:
                 return row.getTimestamp(index);
             case BOOLEAN:
@@ -591,20 +593,13 @@ public class MigrationLedgerUpgrade {
         return Boolean.valueOf(value.toString());
     }
 
-    private static Timestamp timestampValue(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Timestamp) {
-            return (Timestamp) value;
-        }
-        if (value instanceof Date) {
-            return new Timestamp(((Date) value).getTime());
-        }
-        if (value instanceof LocalDateTime) {
-            return Timestamp.valueOf((LocalDateTime) value);
-        }
-        return Timestamp.valueOf(value.toString());
+    /**
+     * Raw metadata path: the v1 source table reports TIMESTAMP fields as JDBC
+     * timestamp values while the v2 target entity uses {@code LocalDateTime};
+     * both are accepted and normalized here.
+     */
+    private static LocalDateTime timestampValue(Object value) {
+        return ConvertHelper.toLocalDateTime(value);
     }
 
     // ------------------------------------------------------------------

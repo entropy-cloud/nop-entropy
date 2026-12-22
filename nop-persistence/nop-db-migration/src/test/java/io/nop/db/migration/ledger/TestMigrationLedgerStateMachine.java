@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -170,6 +170,35 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
         e = assertThrows(NopException.class,
                 () -> LedgerStateMachine.requireHistoryTransition(VERSION, "BOGUS", LedgerStates.RUNNING, false));
         assertEquals(ERR_DB_MIGRATION_UNKNOWN_LEDGER_STATE.getErrorCode(), e.getErrorCode());
+    }
+
+    // ------------------------------------------------------------------
+    // datetime column round trip
+    // ------------------------------------------------------------------
+
+    @Test
+    void testDatetimeColumnsRoundTripThroughLedgerStore() {
+        LocalDateTime installedOn = LocalDateTime.of(2026, 12, 22, 10, 30, 45, 123_000_000);
+
+        NopDbMigrationHistory seed = pendingSeed("1.2.3");
+        seed.setInstalledOn(installedOn);
+        seed.setCreateTime(installedOn.plusMinutes(1));
+        seed.setUpdateTime(installedOn.plusMinutes(2));
+        store.insertHistoryIfAbsent(seed);
+
+        NopDbMigrationHistory history = store.loadHistory("1.2.3");
+        assertNotNull(history);
+        assertEquals(installedOn, history.getInstalledOn());
+        assertEquals(installedOn.plusMinutes(1), history.getCreateTime());
+        assertEquals(installedOn.plusMinutes(2), history.getUpdateTime());
+
+        NopDbMigrationChange change = newChangeRow("change-ts", 1, LedgerRunKind.APPLY, 1);
+        change.setInstalledOn(installedOn);
+        store.insertChange(change);
+
+        NopDbMigrationChange loaded = store.loadChange(VERSION, 1, "change-ts");
+        assertNotNull(loaded);
+        assertEquals(installedOn, loaded.getInstalledOn());
     }
 
     // ------------------------------------------------------------------
@@ -688,7 +717,7 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
         seed.setAttempt(0);
         seed.setAttemptKind(LedgerRunKind.APPLY.name());
         seed.setApplyAttempt(0);
-        seed.setInstalledOn(new Timestamp(System.currentTimeMillis()));
+        seed.setInstalledOn(LocalDateTime.now());
         return seed;
     }
 
@@ -704,7 +733,7 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
         row.setChangeType("sql");
         row.setChecksum("checksum-" + changeId);
         row.setChecksumVersion(LedgerChecksumVersions.V2);
-        row.setInstalledOn(new Timestamp(System.currentTimeMillis()));
+        row.setInstalledOn(LocalDateTime.now());
         return row;
     }
 
