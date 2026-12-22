@@ -246,7 +246,7 @@ class TestFeedbackPerfAndWindowsFixes {
         Files.writeString(repo.resolve("modNoTest/src/main/java/demo/C.java"), "package demo; public class C {}");
 
         Map<String, Object> model = new LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         // Intentionally mismatch pom hash so model is stale!
         model.put("pomHashes", Map.of("pom.xml", "stale-hash-0000"));

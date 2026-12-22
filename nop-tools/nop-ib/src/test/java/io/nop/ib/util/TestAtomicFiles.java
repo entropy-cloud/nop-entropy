@@ -1,5 +1,6 @@
 package io.nop.ib.util;
-
+  
+import io.nop.ib.model.IbModel;
 import io.nop.ib.NopIbMain;
 import io.nop.ib.cli.ServeHttp;
 import io.nop.ib.json.JsonIn;
@@ -128,7 +129,7 @@ class TestAtomicFiles {
         mod.put("resources", List.of());
         mod.put("testResources", List.of());
         Map<String, Object> model = new LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", Map.of());
         model.put("modules", List.of(mod));

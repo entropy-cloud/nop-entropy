@@ -190,7 +190,7 @@ class TestPolymorphicTestSelection {
 
         // Wire through IbEngine + ScopePlanner: v2 index causes indexMissing -> fullTestModules
         Map<String, Object> modelMap = new LinkedHashMap<>();
-        modelMap.put("formatVersion", "1");
+        modelMap.put("formatVersion", IbModel.FORMAT_VERSION);
         modelMap.put("repoRoot", repo.toString());
         modelMap.put("pomHashes", Map.of());
         modelMap.put("modules", List.of(module("mod", null).toMap()));

@@ -1,5 +1,6 @@
 package io.nop.ib.cli;
-
+  
+import io.nop.ib.model.IbModel;
 import io.nop.ib.engine.IbEngine;
 import io.nop.ib.index.UnitIndexer;
 import io.nop.ib.json.JsonOut;
@@ -44,7 +45,7 @@ class TestInternalFallbackPolicy {
         module.put("dependencies", List.of());
         module.put("externalArtifacts", List.of());
         Map<String, Object> model = new LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", Map.of());
         model.put("modules", List.of(module));

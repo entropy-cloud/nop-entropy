@@ -1,5 +1,6 @@
 package io.nop.ib.cli;
-
+  
+import io.nop.ib.model.IbModel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -59,7 +60,7 @@ class TestPlNoSourceModuleNoShortCircuit {
         Files.writeString(repo.resolve("child/src/test/java/g/ChildTest.java"),
                 "package g;\npublic class ChildTest { public int v() { return 1; } }\n");
         Map<String, Object> model = new java.util.LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", new java.util.LinkedHashMap<>());
         model.put("modules", List.of(

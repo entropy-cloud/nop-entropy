@@ -225,7 +225,7 @@ class TestPhase2SecurityAndLifecycle {
         Files.createDirectories(repo.resolve("mod/target/classes"));
         Files.writeString(repo.resolve("pom.xml"), "<project/>");
         Map<String, Object> model = new LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", new LinkedHashMap<>());
         Map<String, Object> mod = new LinkedHashMap<>();
@@ -293,7 +293,7 @@ class TestPhase2SecurityAndLifecycle {
         Files.createDirectories(repo.resolve(".nop-ib"));
         Files.writeString(repo.resolve("pom.xml"), "<project/>");
         Map<String, Object> model = new LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", new LinkedHashMap<>());
         Map<String, Object> mod = new LinkedHashMap<>();

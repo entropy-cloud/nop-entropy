@@ -1,5 +1,6 @@
 package io.nop.ib.cli;
-
+  
+import io.nop.ib.model.IbModel;
 import io.nop.ib.engine.IbEngine;
 import io.nop.ib.json.JsonOut;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ class TestServeCommand {
         Files.createDirectories(repo.resolve(".nop-ib"));
         Files.writeString(repo.resolve("pom.xml"), "<project/>");
         Map<String, Object> model = new LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", new LinkedHashMap<>());
         model.put("modules", List.of());

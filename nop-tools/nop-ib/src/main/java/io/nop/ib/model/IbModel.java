@@ -16,7 +16,16 @@ import java.util.Map;
  * hashes recorded at refresh time.
  */
 public class IbModel {
-    public static final String FORMAT_VERSION = "1";
+    /**
+     * "2" (DEF-1141): refresh now records the repo-root parent pom hash in
+     * {@code pomHashes} — pre-DEF-1141 ("1") models never carry that key, so a
+     * parent-pom property bump (toolkit-contract:1.4.7 precedent) was invisible
+     * to staleness detection and the fast path kept serving the stale
+     * externalArtifacts classpath. Version bump forces one explicit
+     * {@code model refresh} per repo after deploy (the IB-A-010 recovery
+     * message) instead of a silent fake-green window.
+     */
+    public static final String FORMAT_VERSION = "2";
 
     private String repoRoot;
     private String mavenVersion;

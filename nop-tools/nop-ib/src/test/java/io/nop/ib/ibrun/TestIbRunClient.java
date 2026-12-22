@@ -1,6 +1,7 @@
 package io.nop.ib.ibrun;
 
-import com.sun.net.httpserver.HttpServer;
+import com.sun.net.httpserver.HttpServer;  
+import io.nop.ib.model.IbModel;
 import io.nop.ib.json.JsonOut;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -47,7 +48,7 @@ class TestIbRunClient {
         Files.createDirectories(repo.resolve(".nop-ib"));
         Files.writeString(repo.resolve("pom.xml"), "<project/>");
         Map<String, Object> model = Map.of(
-                "formatVersion", "1",
+                "formatVersion", IbModel.FORMAT_VERSION,
                 "repoRoot", repo.toString().replace('\\', '/'),
                 "pomHashes", Map.of(),
                 "modules", java.util.List.of());

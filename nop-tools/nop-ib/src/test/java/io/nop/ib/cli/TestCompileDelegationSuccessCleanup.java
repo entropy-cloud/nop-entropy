@@ -1,5 +1,6 @@
 package io.nop.ib.cli;
-
+  
+import io.nop.ib.model.IbModel;
 import io.nop.ib.engine.IbEngine;
 import io.nop.ib.engine.SourceSnapshot;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ class TestCompileDelegationSuccessCleanup {
         Files.createDirectories(repo.resolve(".nop-ib"));
         Files.writeString(repo.resolve("pom.xml"), "<project/>");
         Map<String, Object> model = new java.util.LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", new java.util.LinkedHashMap<>());
         Map<String, Object> mod = new java.util.LinkedHashMap<>();
@@ -49,7 +50,7 @@ class TestCompileDelegationSuccessCleanup {
     void clearsPendingImpactAndPersistsSnapshot(@TempDir Path repo) throws Exception {
         IbEngine engine = engineAt(repo);
         Path pending = repo.resolve(".nop-ib/pending-compile-impact.json");
-        Files.writeString(pending, "{\"formatVersion\":\"1\",\"modules\":[\"a\"]}");
+        Files.writeString(pending, "{\"formatVersion\":\"2\",\"modules\":[\"a\"]}");
 
         SourceSnapshot snapshotRef = new SourceSnapshot(engine);
         Path src = repo.resolve("mod/src/main/java/A.java");
@@ -73,7 +74,7 @@ class TestCompileDelegationSuccessCleanup {
         IbEngine engine = engineAt(repo);
         Path pending = repo.resolve(".nop-ib/pending-compile-impact.json");
         Files.createDirectories(pending.getParent());
-        Files.writeString(pending, "{\"formatVersion\":\"1\",\"modules\":[]}");
+        Files.writeString(pending, "{\"formatVersion\":\"2\",\"modules\":[]}");
 
         CompileCommand.afterDelegationSuccess(engine, engine.model(), List.of(), null);
 
@@ -87,7 +88,7 @@ class TestCompileDelegationSuccessCleanup {
         IbEngine engine = engineAt(repo);
         Path pending = repo.resolve(".nop-ib/pending-compile-impact.json");
         Files.createDirectories(pending.getParent());
-        Files.writeString(pending, "{\"formatVersion\":\"1\",\"modules\":[]}");
+        Files.writeString(pending, "{\"formatVersion\":\"2\",\"modules\":[]}");
 
         CompileCommand.afterDelegationSuccess(engine, engine.model(),
                 List.of("no-such-module"), null);

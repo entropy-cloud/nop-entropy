@@ -1,5 +1,6 @@
 package io.nop.ib.cli;
-
+  
+import io.nop.ib.model.IbModel;
 import io.nop.ib.engine.IbEngine;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,7 +42,7 @@ class TestAutoCompileBeforeTest {
         Files.writeString(repo.resolve(".gitignore"), "_tmp/\n.nop-ib/\n");
         Files.writeString(repo.resolve("pom.xml"), "<project/>");
         Map<String, Object> model = new java.util.LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", new java.util.LinkedHashMap<>());
         Map<String, Object> mod = new java.util.LinkedHashMap<>();
@@ -174,7 +175,7 @@ class TestAutoCompileBeforeTest {
     @Test
     void pendingRecoveryForcesPreCompileEvenWithNoSourceChanges() throws Exception {
         Files.writeString(repo.resolve(".nop-ib/pending-compile-impact.json"),
-                "{\"formatVersion\":\"1\",\"modules\":[\"fixture\"]}");
+                "{\"formatVersion\":\"2\",\"modules\":[\"fixture\"]}");
         stubExit = Commands.EXIT_FAILED;
         int code = run(false, true, List.of(), null, List.of());
         assertEquals(Commands.EXIT_FAILED, code, "pending recovery must not be skipped");
@@ -185,7 +186,7 @@ class TestAutoCompileBeforeTest {
     @Test
     void pendingRecoveryCannotBeBypassedWithNoCompile() throws Exception {
         Files.writeString(repo.resolve(".nop-ib/pending-compile-impact.json"),
-                "{\"formatVersion\":\"1\",\"modules\":[\"fixture\"]}");
+                "{\"formatVersion\":\"2\",\"modules\":[\"fixture\"]}");
         int code = run(true, true, List.of(), null, List.of());
         assertEquals(Commands.EXIT_FAILED, code, "known incomplete compilation must not yield a test green");
         assertEquals(0, compileCalls);
@@ -195,7 +196,7 @@ class TestAutoCompileBeforeTest {
     @Test
     void successfulPreCompileMustActuallyClearPendingRecovery() throws Exception {
         Files.writeString(repo.resolve(".nop-ib/pending-compile-impact.json"),
-                "{\"formatVersion\":\"1\",\"modules\":[\"fixture\"]}");
+                "{\"formatVersion\":\"2\",\"modules\":[\"fixture\"]}");
         int code = run(false, true, List.of(), null, List.of());
         assertEquals(Commands.EXIT_FAILED, code, "a remaining recovery marker must block dispatch");
         assertEquals(1, compileCalls);
@@ -206,7 +207,7 @@ class TestAutoCompileBeforeTest {
     @Test
     void successfulRecoveryWidensDefaultTestScope() throws Exception {
         Files.writeString(repo.resolve(".nop-ib/pending-compile-impact.json"),
-                "{\"formatVersion\":\"1\",\"modules\":[\"fixture\"]}");
+                "{\"formatVersion\":\"2\",\"modules\":[\"fixture\"]}");
         TestCommand.compileFn = (eng, paths, pl, onFallback, allowPartial, json, out, err, log) -> {
             compileCalls++;
             try {

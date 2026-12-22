@@ -1,5 +1,6 @@
 package io.nop.ib.cli;
-
+  
+import io.nop.ib.model.IbModel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -46,7 +47,7 @@ class TestCompilePlanEmptyDiagnostic {
         mod.put("resources", List.of());
         mod.put("testResources", List.of());
         Map<String, Object> model = new java.util.LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", new java.util.LinkedHashMap<>());
         model.put("modules", List.of(mod));
@@ -87,7 +88,7 @@ class TestCompilePlanEmptyDiagnostic {
         mod.put("resources", List.of());
         mod.put("testResources", List.of());
         Map<String, Object> model = new java.util.LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", new java.util.LinkedHashMap<>());
         model.put("modules", List.of(mod));

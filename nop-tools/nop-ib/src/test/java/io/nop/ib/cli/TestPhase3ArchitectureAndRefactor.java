@@ -189,7 +189,7 @@ class TestPhase3ArchitectureAndRefactor {
                 repo.resolve("mod/target/classes").toString(), src.toString()));
 
         Map<String, Object> modelMap = new LinkedHashMap<>();
-        modelMap.put("formatVersion", "1");
+        modelMap.put("formatVersion", IbModel.FORMAT_VERSION);
         modelMap.put("repoRoot", repo.toString());
         modelMap.put("pomHashes", new LinkedHashMap<>());
         Map<String, Object> mod = new LinkedHashMap<>();

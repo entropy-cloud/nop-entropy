@@ -31,7 +31,7 @@ class TestTestCacheStore {
         Files.writeString(repo.resolve("pom.xml"), "<project/>");
         // write a minimal model.json so engine.model() works
         Map<String, Object> model = new java.util.LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", new java.util.LinkedHashMap<>());
         Map<String, Object> mod = new java.util.LinkedHashMap<>();

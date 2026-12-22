@@ -1,5 +1,6 @@
 package io.nop.ib.model;
 
+import io.nop.ib.NopIbException;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -72,6 +73,27 @@ class TestParentPomStaleness {
         String reason = env.store().stalenessReason(env.model());
         assertNotNull(reason, "parent-pom property bump must invalidate the model");
         assertTrue(reason.contains("pom changed: pom.xml"), reason);
+    }
+
+    /** DEF-1141 rollout guard: pre-fix ("1") models carry no root pom hash and
+     *  must be rejected at load with recovery guidance — never silently served. */
+    @Test
+    void preFixModelFormatIsRejectedAtLoad() {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("formatVersion", "1"); // literal pre-fix version: must be rejected
+        m.put("repoRoot", "/tmp/whatever");
+        m.put("pomHashes", new java.util.LinkedHashMap<>());
+        m.put("modules", new java.util.LinkedHashMap<>());
+        NopIbException e = org.junit.jupiter.api.Assertions.assertThrows(NopIbException.class,
+                () -> IbModel.fromMap(m));
+        assertTrue(e.getMessage().contains("model refresh"), e.getMessage());
+    }
+
+    /** a model WITH the recorded root hash stays fresh while the pom is untouched. */
+    @Test
+    void recordedRootPomUntouchedStaysFresh() throws Exception {
+        Env env = setup();
+        assertEquals(null, env.store().stalenessReason(env.model()));
     }
 
     /** single-module repo shape: root pom already hashed via basedir="" — no drift. */

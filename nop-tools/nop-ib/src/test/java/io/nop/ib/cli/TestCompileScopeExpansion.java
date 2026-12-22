@@ -1,5 +1,6 @@
 package io.nop.ib.cli;
-
+  
+import io.nop.ib.model.IbModel;
 import io.nop.ib.engine.IbEngine;
 import io.nop.ib.engine.SourceSnapshot;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,7 @@ class TestCompileScopeExpansion {
         Files.writeString(repo.resolve("modA/src/main/java/B.java"),
                 "public class B { public static final String W = \"w1\"; }\n");
         Map<String, Object> model = new java.util.LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("pomHashes", new java.util.LinkedHashMap<>());
         Map<String, Object> mod = new java.util.LinkedHashMap<>();

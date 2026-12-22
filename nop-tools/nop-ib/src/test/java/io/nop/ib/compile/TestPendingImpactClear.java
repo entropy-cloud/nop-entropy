@@ -22,7 +22,7 @@ class TestPendingImpactClear {
     void clearsExistingPendingFile(@org.junit.jupiter.api.io.TempDir Path repo) throws Exception {
         Path file = repo.resolve(".nop-ib/pending-compile-impact.json");
         Files.createDirectories(file.getParent());
-        Files.writeString(file, "{\"formatVersion\":\"1\",\"modules\":[\"a\"]}");
+        Files.writeString(file, "{\"formatVersion\":\"2\",\"modules\":[\"a\"]}");
         IncrementalCompileExecutor.clearPendingCompileImpact(repo);
         assertFalse(Files.exists(file), "pending marker must be cleared");
     }

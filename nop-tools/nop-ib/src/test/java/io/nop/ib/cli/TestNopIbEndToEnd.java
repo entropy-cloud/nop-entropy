@@ -1,5 +1,6 @@
 package io.nop.ib.cli;
-
+  
+import io.nop.ib.model.IbModel;
 import io.nop.ib.NopIbMain;
 import io.nop.ib.json.JsonIn;
 import io.nop.ib.json.JsonOut;
@@ -92,7 +93,7 @@ class TestNopIbEndToEnd {
                 """);
 
         Map<String, Object> model = new LinkedHashMap<>();
-        model.put("formatVersion", "1");
+        model.put("formatVersion", IbModel.FORMAT_VERSION);
         model.put("repoRoot", repo.toString());
         model.put("localRepo", Path.of(System.getProperty("user.home"), ".m2", "repository").toString());
         model.put("pomHashes", new LinkedHashMap<>());
