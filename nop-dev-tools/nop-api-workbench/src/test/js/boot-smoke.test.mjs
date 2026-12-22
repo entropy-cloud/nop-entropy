@@ -75,6 +75,7 @@ function makeElement(tag) {
 
 const elementsById = new Map();
 
+globalThis.window = {}; // vendor globals absent in stub: both workbenches degrade gracefully
 globalThis.document = {
     readyState: 'complete',
     createElement: tag => makeElement(tag),
@@ -109,9 +110,8 @@ describe('rest workbench and env dialog boot', () => {
         });
         host.append(panel);
         const text = collectText(host);
-        assert.ok(text.includes('Response'), 'response panel rendered');
-        assert.ok(text.includes('JSON mode'), 'manual JSON mode toggle rendered');
-        assert.ok(text.includes('cURL preview'), 'curl echo section rendered');
+        assert.ok(text.includes('Manual JSON mode'), 'manual JSON mode toggle rendered (R-2b)');
+        assert.ok(text.includes('vendor bundle missing'), 'degrade message rendered (stub has no vendor globals)');
     });
 
     test('env dialog renders create/delete affordances', () => {
@@ -125,7 +125,7 @@ describe('rest workbench and env dialog boot', () => {
 });
 
 describe('workbench shell boot smoke', () => {
-    test('main() builds the shell without throwing (B2 regression)', () => {
+    test('main() builds header + full-width workbench without throwing (B2 regression)', () => {
         const root = elementsById.get('aw-root');
         assert.ok(root, 'aw-root stub must exist');
         assert.equal(root.children.length, 2, 'header + main appended');
@@ -134,14 +134,9 @@ describe('workbench shell boot smoke', () => {
                 'connection bar rendered');
         assert.ok(header.children.some(c => String(c.className || '').includes('aw-tabs')),
                 'workbench tabs rendered');
-        assert.equal(main.children.length, 3, 'docs + workbench + history columns');
-    });
-
-    test('history column holds title and list containers (no self-append)', () => {
-        const root = elementsById.get('aw-root');
-        const main = root.children[1];
-        const historyHost = main.children[2];
-        assert.equal(historyHost.children.length, 2, 'title + list, not self');
-        assert.notEqual(historyHost.children[1], historyHost, 'B2 regression: host must not append itself');
+        assert.equal(main.children.length, 1, 'single full-width workbench host');
+        const host = main.children[0];
+        assert.ok(host.children.length >= 1, 'active workbench (graphql) mounted');
     });
 });
+

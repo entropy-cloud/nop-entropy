@@ -1,231 +1,134 @@
 /**
- * REST workbench (design 02-api-contract / 03-frontend-architecture):
- * - Service tree from the local bizTree endpoint, or the remote SDL (bizTree())
- *   fetched through the proxy.
- * - Parameter form generated from arg definitions (type → control) with a JSON
- *   manual mode fallback (R-2b) when introspection is unavailable.
- * - Try-it-out loop: Execute → curl echo + response code/headers/body (P0-7).
+ * REST workbench backed by the official Swagger UI bundle (vendor/,
+ * Apache-2.0). Spec generation from the biz tree (local endpoint or remote
+ * SDL), with proxy interception for remote connections (design D-05) and the
+ * R-2b manual JSON mode fallback when no introspection is available.
  */
 
-import {h, clear, prettyJson} from './components.js';
-import {executeRest} from '../core/transport.js';
-import {argControlType, buildArgsJson, buildCurl} from '../core/rest-args.js';
+import {h, clear} from './components.js';
+import {buildOpenApi, buildProxyInterceptors} from '../core/openapi.js';
 
-export function createRestWorkbench({getConnection, getEnv, schemaProvider, bizTreeProvider, history, onError}) {
-    let selectedMethod = null;
-    let manualMode = false;
-
-    const treeHost = h('div', {class: 'aw-rest__tree'});
-    const methodTitle = h('div', {class: 'aw-docs__title'}, 'Select an operation');
-    const formHost = h('div', {class: 'aw-rest__form'});
-    const curlHost = h('pre', {class: 'aw-pre aw-rest__curl'});
-    const responseHost = h('div', {class: 'aw-result'});
+export function createRestWorkbench({getConnection, getEnv, schemaProvider, bizTreeProvider}) {
+    const mount = h('div', {class: 'aw-swagger-mount', id: 'aw-swagger-mount'});
     const statusLine = h('div', {class: 'aw-status'});
+    const manualHost = h('div', {class: 'aw-rest__manual', hidden: true});
 
-    const jsonModeToggle = h('button', {
-        class: 'aw-btn',
-        title: 'Toggle manual JSON mode (works without remote admin introspection)',
-        onclick: () => {
-            manualMode = !manualMode;
-            jsonModeToggle.textContent = manualMode ? 'Form mode' : 'JSON mode';
-            renderMethod(selectedMethod);
-        }
-    }, 'JSON mode');
-
-    function availableMethods() {
+    function sources() {
         const local = bizTreeProvider();
         if (local && local.length > 0)
-            return {source: 'local', tree: local};
-        // remote fallback: derive from the SDL the docs panel already parsed
+            return {tree: local, origin: 'local'};
         const schema = schemaProvider();
-        if (schema)
-            return {source: 'remote', tree: schema.bizTree()};
-        return {source: null, tree: []};
+        if (schema && Object.keys(schema.types || {}).length > 0)
+            return {tree: schema.bizTree(), origin: 'remote'};
+        return {tree: null, origin: null};
     }
 
-    function renderTree() {
-        clear(treeHost);
-        const {source, tree} = availableMethods();
-        if (!source) {
-            treeHost.append(h('div', {class: 'aw-meta'},
-                    'No operation tree available (remote requires admin). Manual JSON mode still works.'));
+    function mountSwagger() {
+        if (typeof window === 'undefined' || !window.SwaggerUIBundle) {
+            degrade('Swagger UI vendor bundle missing: expected /api-workbench/vendor/swagger-ui-bundle.js.');
             return;
         }
-        const nodes = tree.map(group => ({
-            label: group.bizObj,
-            children: group.methods.map(m => ({label: `${m.name} (${m.opType})`, data: m}))
-        }));
-        const ul = h('ul', {class: 'aw-tree', role: 'tree'});
-        for (const node of nodes) {
-            const li = h('li', {class: 'aw-tree__item', role: 'treeitem'},
-                    h('span', {class: 'aw-tree__toggle aw-tree__toggle--leaf'}, '·'),
-                    h('span', {class: 'aw-tree__label'}, node.label));
-            const nested = h('ul', {class: 'aw-tree', role: 'group'});
-            for (const child of node.children) {
-                nested.append(h('li', {class: 'aw-tree__item', role: 'treeitem'},
-                        h('span', {class: 'aw-tree__toggle aw-tree__toggle--leaf'}, '·'),
-                        h('span', {
-                            class: 'aw-tree__label',
-                            onclick: () => renderMethod(child.data)
-                        }, child.label)));
-            }
-            li.append(nested);
-            treeHost.append(li);
-        }
-        treeHost.append(h('div', {class: 'aw-meta'}, `source: ${source === 'local' ? 'bizTree endpoint' : 'remote SDL'}`));
-    }
-
-    function renderMethod(method) {
-        selectedMethod = method;
-        clear(formHost);
-        if (!method) {
-            methodTitle.textContent = 'Select an operation';
+        const {tree, origin} = sources();
+        if (!tree || tree.length === 0) {
+            degrade('No operation tree available (remote requires admin). Manual JSON mode still works below.');
+            renderManual();
             return;
         }
-        methodTitle.textContent = `${method.operationId} · ${method.opType}`;
-        formHost.append(h('div', {class: 'aw-docs__meta'}, method.description || ''));
-
-        if (manualMode || !method.args || method.args.length === 0) {
-            if (method.args && method.args.length === 0 && !manualMode) {
-                formHost.append(h('div', {class: 'aw-meta'}, 'This operation takes no arguments.'));
-            } else {
-                const textarea = h('textarea', {
-                    class: 'aw-editor aw-editor--small',
-                    spellcheck: 'false',
-                    placeholder: '{"arg1": "value"}'
-                });
-                textarea.dataset.role = 'json-args';
-                formHost.append(h('div', {class: 'aw-docs__subtitle'}, 'Arguments (raw JSON)'),
-                        textarea);
-            }
-            formHost.append(h('button', {class: 'aw-btn aw-btn--primary', onclick: execute}, 'Execute ▶'));
-            return;
-        }
-
-        for (const arg of method.args) {
-            const kind = argControlType(arg.type);
-            const input = kind === 'boolean'
-                    ? h('select', {class: 'aw-select'},
-                            h('option', {value: ''}, '—'),
-                            h('option', {value: 'true'}, 'true'),
-                            h('option', {value: 'false'}, 'false'))
-                    : h('input', {
-                        class: 'aw-input',
-                        type: kind === 'number' ? 'number' : 'text',
-                        step: 'any',
-                        placeholder: kind === 'json' ? '{"key": "value"}' : ''
-                    });
-            input.dataset.argName = arg.name;
-            formHost.append(h('div', {class: 'aw-rest__arg'},
-                    h('label', {class: 'aw-rest__arg-label'},
-                            h('code', {class: 'aw-code-inline'}, arg.name),
-                            h('span', {class: 'aw-docs__meta'}, `: ${arg.type}`),
-                            arg.description ? h('span', {class: 'aw-docs__desc'}, ` — ${arg.description}`) : null),
-                    input));
-        }
-        formHost.append(h('button', {class: 'aw-btn aw-btn--primary', onclick: execute}, 'Execute ▶'));
-    }
-
-    function collectArgs(method) {
-        if (manualMode) {
-            const textarea = formHost.querySelector('[data-role="json-args"]');
-            if (!textarea || !textarea.value.trim())
-                return {};
-            return JSON.parse(textarea.value);
-        }
-        const values = {};
-        formHost.querySelectorAll('[data-arg-name]').forEach(input => {
-            values[input.dataset.argName] = input.value;
-        });
-        return buildArgsJson(method.args, values);
-    }
-
-    async function execute() {
         const connection = getConnection();
-        if (!connection) {
-            statusLine.textContent = 'Select or create a connection first.';
-            return;
-        }
-        if (!selectedMethod) {
-            statusLine.textContent = 'Select an operation in the tree.';
-            return;
-        }
-        let args;
-        try {
-            args = collectArgs(selectedMethod);
-        } catch (e) {
-            statusLine.textContent = e.message;
-            return;
-        }
+        const baseUrl = envBase(connection);
+        const spec = buildOpenApi(tree, {
+            title: 'Nop Platform REST API',
+            baseUrl: baseUrl + '/'
+        });
+        statusLine.textContent = `spec source: ${origin === 'local' ? 'bizTree endpoint' : 'remote SDL'} · ${Object.keys(spec.paths).length} operations`;
 
-        const env = getEnv();
-        const base = env.interpolate((connection.url || '').replace(/\/+$/, ''));
-        const url = `${base}/r/${selectedMethod.operationId}`;
-        const bodyText = JSON.stringify({args});
-        clear(curlHost);
-        curlHost.append(buildCurl(url, connection.token, bodyText));
-        statusLine.textContent = 'Executing…';
-        clear(responseHost);
-
-        const startedAt = Date.now();
-        try {
-            const result = await executeRest(connection, {
-                operationId: selectedMethod.operationId,
-                args,
-                env
+        let interceptors;
+        if (connection && connection.remote) {
+            interceptors = buildProxyInterceptors({
+                proxyPath: '/r/ApiWorkbench__proxy',
+                remoteToken: connection.token,
+                workbenchToken: connection.workbenchToken,
+                targetBase: baseUrl
             });
-            const elapsed = Date.now() - startedAt;
-            statusLine.textContent = `HTTP ${result.status} · ${elapsed}ms`;
-            responseHost.append(renderResponse(result));
-            if (history && connection.id)
-                history.push(connection.id, {
-                    kind: 'rest',
-                    label: selectedMethod.operationId,
-                    query: bodyText,
-                    status: result.status,
-                    elapsed
-                });
-        } catch (e) {
-            statusLine.textContent = 'Request failed';
-            responseHost.append(h('div', {class: 'aw-error'}, String(e.message || e)));
-            if (onError)
-                onError(e);
-        }
-    }
-
-    function renderResponse(result) {
-        const container = h('div', {class: 'aw-result__body'});
-        container.append(h('div', {class: 'aw-docs__subtitle'}, 'Response headers'));
-        const headers = result.headers || {};
-        const headerNames = Object.keys(headers);
-        if (headerNames.length === 0) {
-            container.append(h('div', {class: 'aw-meta'}, '(none returned)'));
         } else {
-            for (const name of headerNames)
-                container.append(h('div', {class: 'aw-docs__meta'}, `${name}: ${JSON.stringify(headers[name])}`));
+            const token = connection ? connection.token : null;
+            interceptors = {
+                requestInterceptor(req) {
+                    if (token)
+                        req.headers = {...(req.headers || {}), 'x-access-token': token};
+                    return req;
+                },
+                responseInterceptor: res => res
+            };
         }
-        container.append(h('div', {class: 'aw-docs__subtitle'}, 'Response body'));
-        container.append(h('pre', {class: 'aw-pre'}, prettyJson(result.data)));
-        return container;
+
+        window.SwaggerUIBundle({
+            dom_id: '#aw-swagger-mount',
+            spec,
+            dom_node: undefined,
+            requestInterceptor: interceptors.requestInterceptor,
+            responseInterceptor: interceptors.responseInterceptor,
+            withCredentials: false
+        });
     }
 
-    renderTree();
+    function envBase(connection) {
+        if (!connection)
+            return '';
+        const env = getEnv();
+        return env.interpolate((connection.url || '').replace(/\/+$/, ''));
+    }
 
-    return h('div', {class: 'aw-rest'},
-            h('div', {class: 'aw-rest__layout'},
-                    h('div', {class: 'aw-rest__left'}, treeHost),
-                    h('div', {class: 'aw-rest__right'},
-                            h('div', {class: 'aw-pane__head'},
-                                    methodTitle,
-                                    jsonModeToggle,
-                                    h('span', {class: 'aw-status'}, statusLine)
-                            ),
-                            formHost,
-                            h('div', {class: 'aw-docs__subtitle'}, 'cURL preview'),
-                            curlHost,
-                            h('div', {class: 'aw-pane__head'}, h('span', {class: 'aw-pane__title'}, 'Response')),
-                            responseHost
-                    )
-            )
-    );
+    function degrade(message) {
+        statusLine.textContent = message;
+        clear(mount);
+        mount.append(h('div', {class: 'aw-meta aw-pad'}, message));
+    }
+
+    /** R-2b fallback: raw JSON call without introspection. */
+    function renderManual() {
+        // idempotent: degrade path and the bottom call may both invoke this
+        clear(manualHost);
+        const pathInput = h('input', {class: 'aw-input', placeholder: 'Demo__echo 或 NopAuthUser__get'});
+        const bodyInput = h('textarea', {class: 'aw-editor aw-editor--small',
+            spellcheck: 'false', placeholder: '{"args": {"id": "1"}}'});
+        const out = h('pre', {class: 'aw-pre'});
+        const btn = h('button', {class: 'aw-btn aw-btn--primary', onclick: async () => {
+            const connection = getConnection();
+            if (!connection) {
+                statusLine.textContent = 'Select a connection first.';
+                return;
+            }
+            const base = envBase(connection);
+            const url = `${base}/r/${pathInput.value}`;
+            try {
+                const headers = {'Content-Type': 'application/json'};
+                if (connection.token)
+                    headers['x-access-token'] = connection.token;
+                const response = await fetch(url, {method: 'POST', headers, body: bodyInput.value || '{}'});
+                out.textContent = `HTTP ${response.status}\n\n${await response.text()}`;
+            } catch (e) {
+                out.textContent = String(e);
+            }
+        }}, 'Execute (manual)');
+        manualHost.append(h('div', {class: 'aw-docs__subtitle'}, 'Manual mode (R-2b)'),
+                pathInput, bodyInput, btn, out);
+    }
+
+    const panel = h('div', {class: 'aw-rest'},
+            h('div', {class: 'aw-pane__head'},
+                    h('span', {class: 'aw-pane__title'}, 'Swagger UI'),
+                    h('button', {
+                        class: 'aw-btn',
+                        onclick: () => {
+                            manualHost.hidden = !manualHost.hidden;
+                        }
+                    }, 'Manual JSON mode'),
+                    h('span', {class: 'aw-status'}, statusLine)),
+            mount,
+            manualHost);
+
+    mountSwagger();
+    renderManual();
+    return panel;
 }

@@ -131,6 +131,10 @@ quarkus:
     host: 0.0.0.0
     cors: true
     http2: true
+    # 静态资源（含 api-workbench）短缓存：UI 更新后普通刷新即可生效，
+    # 避免 immutable 长缓存把访客钉在旧脚本上
+    static-resources:
+      cache-control: max-age=60
 
   log:
     level: INFO

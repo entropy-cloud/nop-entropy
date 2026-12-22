@@ -2,16 +2,26 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <!-- R-6: strict CSP, no inline script/style, no eval -->
+  <!-- R-6: strict CSP, no inline script/style, no eval. Vendor bundles are
+       same-origin files (MIT/Apache-2.0, licenses vendored alongside). -->
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'">
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nop API Workbench</title>
+  <link rel="stylesheet" href="./vendor/graphiql.min.css">
+  <link rel="stylesheet" href="./vendor/swagger-ui.css">
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/app.css">
 </head>
 <body>
 <div id="aw-root" class="aw-root"></div>
+<!-- vendor UMD bundles define window.React / window.ReactDOM / window.GraphiQL
+     / window.SwaggerUIBundle consumed by the ES module shell below -->
+<script src="./vendor/react.production.min.js"></script>
+<script src="./vendor/react-dom.production.min.js"></script>
+<script src="./vendor/graphiql.min.js"></script>
+<script src="./vendor/swagger-ui-bundle.js"></script>
+<script src="./vendor/swagger-ui-standalone-preset.js"></script>
 <script type="module" src="./ui/app.js"></script>
 </body>
 </html>

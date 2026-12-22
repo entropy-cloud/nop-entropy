@@ -43,18 +43,13 @@ html, body {
 .aw-btn--primary { background: var(--aw-accent); color: var(--aw-accent-text); border-color: var(--aw-accent); }
 
 /* layout */
-.aw-layout {
-  display: grid; grid-template-columns: 280px 1fr 260px; gap: 1px;
-  background: var(--aw-border); flex: 1; min-height: 0;
-}
-.aw-side {
-  background: var(--aw-bg-elevated); overflow: auto; padding: var(--aw-space);
-  display: flex; flex-direction: column; gap: var(--aw-space);
-}
-.aw-side__title { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--aw-text-dim); }
-
-/* workbench */
-.aw-workbench-host { background: var(--aw-bg); overflow: auto; min-width: 0; }
+.aw-main { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--aw-bg); }
+.aw-workbench-host { flex: 1; min-height: 0; overflow: auto; }
+.aw-gql-full, .aw-rest { display: flex; flex-direction: column; height: 100%; }
+.aw-graphiql-mount, .aw-swagger-mount { flex: 1; min-height: 480px; }
+.aw-graphiql-mount .graphiql-container { height: 100%; }
+.aw-swagger-mount .swagger-ui { max-width: none; padding: 0 var(--aw-space); }
+.aw-rest__manual { padding: var(--aw-space); display: flex; flex-direction: column; gap: var(--aw-space); border-top: 1px solid var(--aw-border); }
 .aw-gql { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(280px, 1fr); gap: 1px; height: 100%; }
 .aw-gql__editors, .aw-gql__result { display: flex; flex-direction: column; gap: 1px; background: var(--aw-border); }
 .aw-pane { background: var(--aw-bg-elevated); display: flex; flex-direction: column; min-height: 160px; flex: 1; }
