@@ -32,6 +32,54 @@ public final class IndexNormalizer {
     }
 
     /**
+     * Overload with explicit vacated-slot coordinates and a lookup function for
+     * addition coordinates (used by tests and by callers that pre-compute
+     * coordinates for unchanged/known jars).
+     */
+    public static String rebuildClasspathIndexWithVacated(String oldIndexText,
+            List<String> finalJars, java.util.function.Function<String, Coordinate> lookup,
+            Map<String, Coordinate> vacatedCoords) {
+        List<String> oldList = oldIndexText == null ? new ArrayList<>()
+                : SpringBootLayouts.parseQuotedLines(oldIndexText, "classpath.idx");
+        Map<String, Boolean> finalSet = new LinkedHashMap<>();
+        for (String j : finalJars)
+            finalSet.put(j, Boolean.TRUE);
+        List<String> slots = new ArrayList<>();
+        for (String old : oldList) {
+            if (finalSet.containsKey(old)) {
+                slots.add(old);
+                finalSet.remove(old);
+            } else {
+                slots.add(null);
+            }
+        }
+        List<String> additions = new ArrayList<>(finalSet.keySet());
+        additions.sort((a, b) -> a.compareTo(b));
+        List<String> unmatched = new ArrayList<>();
+        for (String add : additions) {
+            Coordinate addCoord = lookup.apply(add);
+            // vacated coordinates may be keyed by path or by coordinate key;
+            // match on the coordinate value itself
+            if (addCoord != null && vacatedCoords.containsValue(addCoord)) {
+                int idx = slots.indexOf(null);
+                slots.set(idx, add);
+            } else {
+                unmatched.add(add);
+            }
+        }
+        if (!vacatedCoords.isEmpty() && !unmatched.isEmpty())
+            throw new JarPatchException(JarPatchErrors.CLASSPATH_AMBIGUOUS,
+                    "classpath.idx slot inheritance ambiguous")
+                    .param("vacated", vacatedCoords.keySet().toString())
+                    .param("additions", unmatched.toString());
+        slots.addAll(unmatched);
+        StringBuilder sb = new StringBuilder();
+        for (String slot : slots)
+            sb.append("- \"").append(slot.replace("\"", "\\\"")).append("\"\n");
+        return sb.toString();
+    }
+
+    /**
      * Rebuilds classpath.idx content for the final jar set (§5.2):
      * vacated slots are inherited by unique-coordinate replacements; leftover
      * additions are appended sorted; ambiguity fails with
@@ -109,14 +157,15 @@ public final class IndexNormalizer {
         StringBuilder sb = new StringBuilder();
         for (String raw : oldLayersText.lines().toList()) {
             String line = raw.stripTrailing();
+            String trimmed = line.stripLeading();
             if (line.isBlank()) {
                 sb.append(raw).append('\n');
                 continue;
             }
-            if (line.startsWith("- \"") && line.endsWith("\"")
-                    && !line.endsWith("\":")) {
+            if (trimmed.startsWith("- \"") && trimmed.endsWith("\"")
+                    && !trimmed.endsWith("\":")) {
                 String p = SpringBootLayouts.unquote(
-                        line.substring(2, line.length() - 1));
+                        trimmed.substring(3, trimmed.length() - 1));
                 if (!p.endsWith("/") && !exists.test(p))
                     continue; // drop stale explicit FILE matcher
             }

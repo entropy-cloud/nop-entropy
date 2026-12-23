@@ -121,16 +121,42 @@ public final class SpringBootLayouts {
                     && e.method() != java.util.zip.ZipEntry.STORED)
                 throw invalid("nested lib jar is not STORED").param("path", e.path());
 
-        if (hasClasspathIdx)
-            validateClasspathIndex(view, readText(view, CLASSPATH_IDX), libRoot, warnings);
-        if (hasLayers)
-            validateLayersIndex(view, readText(view, LAYERS_IDX), warnings);
+        // index content checks need readable bytes; nested (materialization-free)
+        // views may not carry bytes — degrade to a warning instead of failing
+        String cpText = readTextSafe(view, CLASSPATH_IDX);
+        if (hasClasspathIdx && cpText != null)
+            validateClasspathIndex(view, cpText, libRoot, warnings);
+        else if (hasClasspathIdx)
+            warnings.add("classpath.idx content unavailable for validation");
+        String layersText = readTextSafe(view, LAYERS_IDX);
+        if (hasLayers && layersText != null)
+            validateLayersIndex(view, layersText, warnings);
+        else if (hasLayers)
+            warnings.add("layers.idx content unavailable for validation");
 
         // Start-Class presence (warning only)
         String startClass = attrs.get("Start-Class");
         if (startClass != null && view.entry(startClass.replace('.', '/') + ".class") == null
                 && !classInLibs(view, startClass))
             warnings.add("Start-Class not found: " + startClass);
+
+        // §5.5 special entries: Class-Path references, INDEX.LIST, multi-release
+        String classPath = attrs.get("Class-Path");
+        if (classPath != null)
+            for (String ref : classPath.split(" ")) {
+                if (ref.isBlank())
+                    continue;
+                boolean absolute = ref.contains(":");
+                if (!absolute && view.entry(ref) == null && !hasPrefix(view, ref))
+                    warnings.add("Class-Path reference missing: " + ref);
+            }
+        if (view.entry("META-INF/INDEX.LIST") != null)
+            warnings.add("INDEX.LIST present; verify referenced jars still exist after patching");
+        boolean hasVersions = view.entries().stream()
+                .anyMatch(e -> e.path().startsWith("META-INF/versions/"));
+        if (hasVersions)
+            warnings.add("multi-release jar detected (META-INF/versions); base and target "
+                    + "versioned variants should be patched consistently");
 
         if (strict)
             for (String w : warnings)
@@ -147,7 +173,7 @@ public final class SpringBootLayouts {
     }
 
     /** Validates `- "path"` lines: lib-root jar names, existing, ordered, no duplicates. */
-    static void validateClasspathIndex(ContainerView view, String text, String libRoot,
+    public static void validateClasspathIndex(ContainerView view, String text, String libRoot,
             List<String> warnings) {
         List<String> jars = parseQuotedLines(text, "classpath.idx");
         java.util.HashSet<String> seen = new java.util.HashSet<>();
@@ -170,16 +196,16 @@ public final class SpringBootLayouts {
             String line = raw.stripTrailing();
             if (line.isBlank())
                 continue;
-            if (line.startsWith("- \"") && line.endsWith("\":") && !line.endsWith("\\\":")) {
-                currentLayer = unquote(line.substring(2, line.length() - 1));
+            if (line.startsWith("- \"") && line.endsWith("\":")) {
+                currentLayer = unquote(line.substring(3, line.length() - 2));
                 continue;
             }
             if (line.startsWith("- \"") && line.endsWith("\"")) {
-                String p = unquote(line.substring(2, line.length() - 1));
+                String p = unquote(line.substring(3, line.length() - 1));
                 if (p.endsWith("/")) {
-                    if (view.entry(p) == null && !hasPrefix(view, p))
+                    if (view != null && view.entry(p) == null && !hasPrefix(view, p))
                         warnings.add("layers.idx directory entry matches nothing: " + p);
-                } else if (view.entry(p) == null) {
+                } else if (view == null || view.entry(p) == null) {
                     warnings.add("layers.idx file entry missing: " + p);
                 }
                 continue;
@@ -215,6 +241,14 @@ public final class SpringBootLayouts {
     private static void requireEntry(ContainerView view, String path) {
         if (view.entry(path) == null && !hasPrefix(view, path))
             throw invalid("layout root entry missing").param("path", path);
+    }
+
+    private static String readTextSafe(ContainerView view, String path) {
+        try {
+            return readText(view, path);
+        } catch (IllegalStateException | JarPatchException e) {
+            return null;
+        }
     }
 
     private static String readText(ContainerView view, String path) {

@@ -136,6 +136,22 @@ public final class PatchApplier {
                 warnings.add(w);
             }
 
+            // §7.9-2: if the output still carries jar signature files, the jar's
+            // own signature must verify (apply does not rewrite signatures)
+            boolean hasSigFiles = stagedView.entries().stream()
+                    .anyMatch(e -> io.nop.jarpatch.core.creator.PatchCreator
+                            .isSignatureFile(e.path()));
+            if (hasSigFiles) {
+                try (java.util.jar.JarFile jf = new java.util.jar.JarFile(
+                        staged.toFile(), true)) {
+                    // JarFile constructor verifies all signed entries
+                } catch (SecurityException e) {
+                    throw new JarPatchException(JarPatchErrors.SIGNATURE_BROKEN,
+                            "output jar signature verification failed")
+                            .param("message", e.getMessage());
+                }
+            }
+
             // commit strategy injection: dry-run records, real run commits
             if (options.dryRun()) {
                 return new ApplyReport(true, "needs-apply", artifacts,

@@ -44,8 +44,8 @@ public final class PatchCreator {
     /** Result of a create run (design §6.7, JSON-shaped fields). */
     public record CreateReport(Path patch, long patchSize, long targetSize, double savedRatio,
             String strategy, int addCount, int removeCount, int replaceCount, int nestedCount,
-            boolean serializationOnly, boolean rawNotInput, String baseSetDigest,
-            String targetSetDigest) {
+            boolean serializationOnly, boolean rawNotInput, int strippedCount,
+            String baseSetDigest, String targetSetDigest) {
     }
 
     /** create options. */
@@ -86,6 +86,7 @@ public final class PatchCreator {
         String targetLayout = SpringBootLayouts.PLAIN;
         boolean serializationOnly;
         boolean metadataOnly;
+        int strippedCount;
         int adds, removes, replaces, nestedCount;
         ContainerView baseView;
         ContainerView targetView;
@@ -136,7 +137,7 @@ public final class PatchCreator {
             Path measure = Files.createTempFile("njp-dryrun-", ".njp");
             try {
                 Files.write(measure, containerBytes);
-                return reportFor(patchPath, Files.size(measure), targetRaw,
+                return reportFor(patchPath, Files.size(measure),
                         strategyOf(built), built, manifest);
             } finally {
                 Files.deleteIfExists(measure);
@@ -154,7 +155,7 @@ public final class PatchCreator {
                             + "artifact instead").param("patchSize", patchSize)
                     .param("targetUncompressed", targetUncompressed)
                     .param("limitRatio", MAX_GROWTH_RATIO);
-        return reportFor(patchPath, patchSize, targetRaw, strategyOf(built), built, manifest);
+        return reportFor(patchPath, patchSize, strategyOf(built), built, manifest);
     }
 
     private static String strategyOf(Built b) {
@@ -163,13 +164,12 @@ public final class PatchCreator {
         return b.serializationOnly ? "serialization-only" : "diff";
     }
 
-    private static CreateReport reportFor(Path patch, long patchSize, String targetRaw,
+    private static CreateReport reportFor(Path patch, long patchSize,
             String strategy, Built b, Map<String, Object> manifest) {
-        double savedRatio = targetRaw.isEmpty() ? 0
-                : 1.0 - (double) patchSize / b.targetView.uncompressedTotal();
+        double savedRatio = 1.0 - (double) patchSize / b.targetView.uncompressedTotal();
         return new CreateReport(patch, patchSize, b.targetView.uncompressedTotal(),
                 savedRatio, strategy, b.adds, b.removes, b.replaces, b.nestedCount,
-                b.serializationOnly || b.metadataOnly, false,
+                b.serializationOnly || b.metadataOnly, false, b.strippedCount,
                 manifestBaseSetDigest(manifest), manifestTargetSetDigest(manifest));
     }
 
@@ -296,7 +296,8 @@ public final class PatchCreator {
     }
 
     /** §5.6: removes signature files and manifest digest sections from a copy. */
-    static Path stripSignatures(Path target) throws IOException {
+    public static Stripped stripSignatures(Path target) throws IOException {
+        int count = 0;
         Path out = Files.createTempFile("njp-strip-", ".jar");
         try (ZipFile zf = new ZipFile(target.toFile(), StandardCharsets.UTF_8);
              ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(out),
@@ -305,8 +306,10 @@ public final class PatchCreator {
             while (e.hasMoreElements()) {
                 ZipEntry ze = e.nextElement();
                 String n = ze.getName();
-                if (isSignatureFile(n))
+                if (isSignatureFile(n)) {
+                    count++;
                     continue;
+                }
                 if (n.equals("META-INF/MANIFEST.MF")) {
                     byte[] cleaned = manifestWithoutAttr(
                             zf.getInputStream(ze).readAllBytes(), null);
@@ -322,10 +325,13 @@ public final class PatchCreator {
                 JarSplicer.writeEntry(zos, n, data, method, time);
             }
         }
-        return out;
+        return new Stripped(out, count);
     }
 
-    static boolean isSignatureFile(String name) {
+    public record Stripped(Path path, int count) {
+    }
+
+    public static boolean isSignatureFile(String name) {
         String u = name.toUpperCase(java.util.Locale.ROOT);
         return u.startsWith("META-INF/") && (u.endsWith(".SF") || u.endsWith(".RSA")
                 || u.endsWith(".DSA") || u.endsWith(".EC"));
@@ -392,16 +398,17 @@ public final class PatchCreator {
         // §5.5/§5.6 create normalization: strip signatures produces the effective
         // target before diffing (explicit user request; all changes become ops)
         if (depth == 0 && options.stripSignatures()) {
-            Path stripped = stripSignatures(target);
+            Stripped stripped = stripSignatures(target);
+            b.strippedCount = stripped.count();
             try {
-                return buildArtifact(base, stripped, id, entryPath, depth,
+                return buildArtifact(base, stripped.path(), id, entryPath, depth,
                         new Options(options.allowLarger(), options.preferReplaceAll(),
                                 options.dryRun(), options.noRecursive(),
                                 options.strictLayout(), options.fixDerived(),
                                 options.dropLayers(), false),
                         children, allBlobs);
             } finally {
-                Files.deleteIfExists(stripped);
+                Files.deleteIfExists(stripped.path());
             }
         }
 
