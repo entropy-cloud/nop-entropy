@@ -191,7 +191,7 @@ public final class SpringBootLayouts {
             warnings.add("layers.idx has no layers");
     }
 
-    static List<String> parseQuotedLines(String text, String what) {
+    public static List<String> parseQuotedLines(String text, String what) {
         List<String> out = new ArrayList<>();
         for (String raw : text.lines().toList()) {
             String line = raw.stripTrailing();
@@ -204,7 +204,7 @@ public final class SpringBootLayouts {
         return out;
     }
 
-    static String unquote(String s) {
+    public static String unquote(String s) {
         return s.replace("\\\"", "\"").replace("\\\\", "\\");
     }
 

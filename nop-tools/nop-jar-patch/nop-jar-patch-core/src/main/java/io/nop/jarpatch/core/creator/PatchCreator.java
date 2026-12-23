@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 /**
  * Patch creation (design §6). Wave 2 covered the single plain artifact;
@@ -49,21 +50,28 @@ public final class PatchCreator {
 
     /** create options. */
     public record Options(boolean allowLarger, boolean preferReplaceAll, boolean dryRun,
-            boolean noRecursive, boolean strictLayout) {
+            boolean noRecursive, boolean strictLayout, boolean fixDerived, boolean dropLayers,
+            boolean stripSignatures) {
         public Options(boolean allowLarger, boolean preferReplaceAll) {
-            this(allowLarger, preferReplaceAll, false, false, false);
+            this(allowLarger, preferReplaceAll, false, false, false, false, false, false);
+        }
+
+        public Options(boolean allowLarger, boolean preferReplaceAll, boolean dryRun,
+                boolean noRecursive, boolean strictLayout) {
+            this(allowLarger, preferReplaceAll, dryRun, noRecursive, strictLayout, false,
+                    false, false);
         }
 
         public static Options defaults() {
-            return new Options(false, false, false, false, false);
+            return new Options(false, false, false, false, false, false, false, false);
         }
 
         public static Options withReplaceAll() {
-            return new Options(false, true, false, false, false);
+            return new Options(false, true, false, false, false, false, false, false);
         }
 
         public static Options dryRunOptions() {
-            return new Options(false, false, true, false, false);
+            return new Options(false, false, true, false, false, false, false, false);
         }
     }
 
@@ -166,6 +174,190 @@ public final class PatchCreator {
     }
 
     /**
+     * §5.2 classpath.idx / layers.idx create-stage normalization (root only).
+     * Index-staleness without {@code --fix-derived} fails with
+     * {@code NJP-LAYOUT-INVALID} (hint: --fix-derived / --drop-layers); all
+     * rewrites land as ordinary replace/remove ops.
+     */
+    private void normalizeIndexes(Path base, Built b, Map<String, byte[]> allBlobs,
+            Options options) throws IOException {
+        var tAttrs = SpringBootLayouts.manifestAttrs(b.targetView);
+        var bAttrs = SpringBootLayouts.manifestAttrs(b.baseView);
+        boolean war = SpringBootLayouts.BOOT_WAR.equals(b.targetLayout);
+        String libRoot = stripSlash(tAttrs.getOrDefault(SpringBootLayouts.ATTR_LIB,
+                war ? "WEB-INF/lib/" : "BOOT-INF/lib/"));
+
+        // ---- layers.idx ----
+        String layersIdx = SpringBootLayouts.LAYERS_IDX;
+        boolean baseLayers = b.baseView.entry(layersIdx) != null;
+        boolean targetLayers = b.targetView.entry(layersIdx) != null;
+        if (targetLayers && options.dropLayers()) {
+            b.ops.add(new Op("remove", layersIdx, null, null, null, false, Map.of()));
+            b.removes++;
+            byte[] cleaned = manifestWithoutAttr(
+                    b.targetView.entryBytes("META-INF/MANIFEST.MF"),
+                    SpringBootLayouts.ATTR_LAYERS_INDEX);
+            String sha = shaHex(cleaned);
+            allBlobs.put(sha, cleaned);
+            b.ops.add(new Op("replace", "META-INF/MANIFEST.MF", null,
+                    new EntryRef(sha, sha), null, false, Map.of()));
+            b.replaces++;
+        } else if (baseLayers || targetLayers) {
+            String oldText = baseLayers
+                    ? new String(b.baseView.entryBytes(layersIdx), StandardCharsets.UTF_8)
+                    : null;
+            String newText = targetLayers
+                    ? new String(b.targetView.entryBytes(layersIdx), StandardCharsets.UTF_8)
+                    : null;
+            boolean staleExplicit = newText != null && newText.lines()
+                    .anyMatch(l -> {
+                        String t = l.stripTrailing();
+                        if (t.startsWith("- \"") && t.endsWith("\"") && !t.endsWith("\":")) {
+                            String p = SpringBootLayouts.unquote(t.substring(2, t.length() - 1));
+                            return !p.endsWith("/") && b.targetView.entry(p) == null;
+                        }
+                        return false;
+                    });
+            if (staleExplicit) {
+                if (options.dropLayers()) {
+                    b.ops.add(new Op("remove", layersIdx, null, null, null, false, Map.of()));
+                    b.removes++;
+                } else if (options.fixDerived()) {
+                    String rewritten = io.nop.jarpatch.core.layout.IndexNormalizer
+                            .rewriteLayersIndex(newText, p -> b.targetView.entry(p) != null);
+                    if (!rewritten.equals(newText)) {
+                        String sha = shaHex(rewritten.getBytes(StandardCharsets.UTF_8));
+                        allBlobs.put(sha, rewritten.getBytes(StandardCharsets.UTF_8));
+                        b.ops.add(new Op("replace", layersIdx, null,
+                                new EntryRef(sha, sha), null, false, Map.of()));
+                        b.replaces++;
+                    }
+                } else {
+                    throw new JarPatchException(JarPatchErrors.LAYOUT_INVALID,
+                            "layers.idx references stale entries; use --drop-layers "
+                                    + "or --fix-derived").param("path", layersIdx);
+                }
+            }
+        }
+
+        // ---- classpath.idx ----
+        String cpIdx = SpringBootLayouts.CLASSPATH_IDX;
+        String oldCp = b.baseView.entry(cpIdx) == null
+                ? null : new String(b.baseView.entryBytes(cpIdx), StandardCharsets.UTF_8);
+        String newCp = b.targetView.entry(cpIdx) == null
+                ? null : new String(b.targetView.entryBytes(cpIdx), StandardCharsets.UTF_8);
+        var oldList = oldCp == null ? List.<String>of()
+                : SpringBootLayouts.parseQuotedLines(oldCp, "classpath.idx");
+        List<String> finalJars = new ArrayList<>();
+        for (EntryRecord e : b.targetView.entries())
+            if (e.path().startsWith(libRoot + "/") && e.path().endsWith(".jar")
+                    && !e.isNested() == false)
+                finalJars.add(e.path());
+        finalJars.sort((x, y) -> ContainerView.compareUtf8(x, y));
+        var oldSet = new java.util.TreeSet<>(oldList);
+        var newSet = new java.util.TreeSet<>(finalJars);
+        boolean stale = !oldSet.equals(newSet) || (newCp == null && !finalJars.isEmpty()
+                && oldCp != null);
+        if (!stale)
+            return;
+        if (!options.fixDerived())
+            throw new JarPatchException(JarPatchErrors.LAYOUT_INVALID,
+                    "classpath.idx does not match the final lib set; use --fix-derived")
+                    .param("path", cpIdx);
+        Map<String, io.nop.jarpatch.core.layout.IndexNormalizer.Coordinate> coords =
+                new LinkedHashMap<>();
+        for (String jar : finalJars) {
+            io.nop.jarpatch.core.layout.IndexNormalizer.Coordinate c =
+                    b.baseView.entry(jar) != null
+                            ? io.nop.jarpatch.core.layout.IndexNormalizer.coordinateOf(
+                                    extractEntry(base, jar), jar)
+                            : io.nop.jarpatch.core.layout.IndexNormalizer.coordinateOfBytes(
+                                    b.targetView.entryBytes(jar), jar);
+            coords.put(jar, c);
+        }
+        String rewritten = io.nop.jarpatch.core.layout.IndexNormalizer.rebuildClasspathIndex(
+                oldCp, finalJars, coords);
+        if (rewritten.equals(newCp))
+            return; // rewrite converges with the existing text
+        String sha = shaHex(rewritten.getBytes(StandardCharsets.UTF_8));
+        allBlobs.put(sha, rewritten.getBytes(StandardCharsets.UTF_8));
+        if (b.targetView.entry(cpIdx) != null) {
+            b.ops.add(new Op("replace", cpIdx, null, new EntryRef(sha, sha), null, false,
+                    Map.of()));
+            b.replaces++;
+        } else {
+            b.ops.add(new Op("add", cpIdx, null, new EntryRef(sha, sha), null, false, Map.of()));
+            b.adds++;
+        }
+    }
+
+    private static String stripSlash(String s) {
+        return s.endsWith("/") ? s.substring(0, s.length() - 1) : s;
+    }
+
+    /** §5.6: removes signature files and manifest digest sections from a copy. */
+    static Path stripSignatures(Path target) throws IOException {
+        Path out = Files.createTempFile("njp-strip-", ".jar");
+        try (ZipFile zf = new ZipFile(target.toFile(), StandardCharsets.UTF_8);
+             ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(out),
+                     StandardCharsets.UTF_8)) {
+            var e = zf.entries();
+            while (e.hasMoreElements()) {
+                ZipEntry ze = e.nextElement();
+                String n = ze.getName();
+                if (isSignatureFile(n))
+                    continue;
+                if (n.equals("META-INF/MANIFEST.MF")) {
+                    byte[] cleaned = manifestWithoutAttr(
+                            zf.getInputStream(ze).readAllBytes(), null);
+                    int method = ze.getMethod() == java.util.zip.ZipEntry.STORED
+                            ? java.util.zip.ZipEntry.STORED : ZipEntry.DEFLATED;
+                    long time = ze.getTime();
+                    JarSplicer.writeEntry(zos, n, cleaned, method, time);
+                    continue;
+                }
+                byte[] data = zf.getInputStream(ze).readAllBytes();
+                int method = ze.getMethod();
+                long time = ze.getTime();
+                JarSplicer.writeEntry(zos, n, data, method, time);
+            }
+        }
+        return out;
+    }
+
+    static boolean isSignatureFile(String name) {
+        String u = name.toUpperCase(java.util.Locale.ROOT);
+        return u.startsWith("META-INF/") && (u.endsWith(".SF") || u.endsWith(".RSA")
+                || u.endsWith(".DSA") || u.endsWith(".EC"));
+    }
+
+    /**
+     * Removes manifest per-entry digest sections (and any attribute whose name
+     * contains "-Digest", or the named attribute) so signed-jar manifests stay
+     * consistent after stripping.
+     */
+    static byte[] manifestWithoutAttr(byte[] manifestBytes, String attrName) {
+        String text = new String(manifestBytes, StandardCharsets.UTF_8);
+        String[] sections = text.split("\r\n\r\n|\n\n");
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < sections.length; i++) {
+            String section = sections[i];
+            StringBuilder keep = new StringBuilder();
+            for (String line : section.split("\r?\n")) {
+                if (line.contains("-Digest"))
+                    continue;
+                if (attrName != null && line.startsWith(attrName + ":"))
+                    continue;
+                keep.append(line).append("\r\n");
+            }
+            if (keep.length() > 0 && (i == 0 || keep.toString().contains("Name:"))) {
+                out.append(keep).append("\r\n");
+            }
+        }
+        return out.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
      * Builds one artifact (root or nested child) and recurses into changed
      * nested jars. Child artifacts are appended to {@code children}; their
      * carrier blobs are merged into {@code allBlobs} (global blob table).
@@ -196,6 +388,22 @@ public final class PatchCreator {
 
         boolean boot = bootLayout;
         long diffCost = 0;
+
+        // §5.5/§5.6 create normalization: strip signatures produces the effective
+        // target before diffing (explicit user request; all changes become ops)
+        if (depth == 0 && options.stripSignatures()) {
+            Path stripped = stripSignatures(target);
+            try {
+                return buildArtifact(base, stripped, id, entryPath, depth,
+                        new Options(options.allowLarger(), options.preferReplaceAll(),
+                                options.dryRun(), options.noRecursive(),
+                                options.strictLayout(), options.fixDerived(),
+                                options.dropLayers(), false),
+                        children, allBlobs);
+            } finally {
+                Files.deleteIfExists(stripped);
+            }
+        }
 
         for (EntryRecord te : b.targetView.entries()) {
             EntryRecord be = b.baseView.entry(te.path());
@@ -235,6 +443,11 @@ public final class PatchCreator {
                         null, null, false, Map.of()));
                 b.removes++;
             }
+
+        // §5.2 create-stage index normalization (root only; all results are ops)
+        if (depth == 0 && (SpringBootLayouts.BOOT_JAR.equals(b.targetLayout)
+                || SpringBootLayouts.BOOT_WAR.equals(b.targetLayout)))
+            normalizeIndexes(base, b, allBlobs, options);
 
         // §6.5 artifact-level strategy
         byte[] targetBytes = Files.readAllBytes(target);

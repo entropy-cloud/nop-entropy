@@ -168,7 +168,7 @@ public final class JarSplicer {
         zos.closeEntry();
     }
 
-    static void writeEntry(ZipOutputStream zos, String name, byte[] data, int method, long time)
+    public static void writeEntry(ZipOutputStream zos, String name, byte[] data, int method, long time)
             throws IOException {
         ZipEntry e = new ZipEntry(name);
         if (time >= 0)
