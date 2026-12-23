@@ -56,4 +56,21 @@ public interface NopCodeCliErrors {
             "Rebuild produced no resolved resource edges for index {indexId} ({edgeCount} edges); "
                     + "the previous resource graph may have been cleared (use --force to accept)",
             "indexId", "edgeCount");
+
+    // N12.2 (plan 43): validate command diagnostics.
+    ErrorCode ERR_CLI_VALIDATE_FILE_NOT_FOUND = ErrorCode.define(
+            "nop.err.code.cli.validate-file-not-found",
+            "Validate input file does not exist or is not readable: {path}", "path");
+
+    ErrorCode ERR_CLI_VALIDATE_FILE_NOT_READABLE = ErrorCode.define(
+            "nop.err.code.cli.validate-file-not-readable",
+            "Validate input file cannot be read: {path}", "path");
+
+    ErrorCode ERR_CLI_VALIDATE_NO_SCHEMA = ErrorCode.define(
+            "nop.err.code.cli.validate-no-schema",
+            "Validate input file has no x:schema attribute: {path}", "path");
+
+    ErrorCode ERR_CLI_VALIDATE_XML_PARSE_FAIL = ErrorCode.define(
+            "nop.err.code.cli.validate-xml-parse-fail",
+            "Validate input file is not valid XML: {path}", "path");
 }

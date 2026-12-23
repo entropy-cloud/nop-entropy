@@ -48,7 +48,7 @@ audit-rounds: 2
 
 > **唯一动态状态区。** Milestone 仅为分组（无状态）。AI 取第一个 `todo`（**WI deps 是唯一正确性屏障**；里程碑顺序 M0→…→M9→MG 是默认调度序，并为无 deps 项定序；无 deps 关系的 WI 允许并行），起草 plan → 独立草案审查 → 执行 → 独立 closure audit 通过后标 `done`。WI 编号全文件递增，完成或裁决移出的 WI 不复用编号（见文末审查记录的移出登记）。
 
-**汇总**：done 42 · deferred 1 · todo 1（N12.2）
+**汇总**：done 43 · deferred 1 · todo 0
 
 ### M0 — 基线与文档-代码对齐
 
@@ -152,7 +152,8 @@ audit-rounds: 2
 
 | Work Item | Status | Depends |
 |-----------|--------|---------|
-| N12.1 内容/XML/文档级搜索查询面（M9 场景 A 工具效率缺口回灌：CLI/GraphQL 新增内容与资源搜索命令，覆盖 XML/xmeta/docs，消除符号族查询在 xdef/xml/docs 类问题上的 grep 退化）<br>（Deliverable: 代码 + 测试；deps: 无；Item Type: Fix；plan `ai-dev/plans/nop-code/42-n12-1-content-search-cli.md`；**CLI 切片交付**——content 命令族 + GlobMatcher 单点提取，GraphQL 面为 Deferred successor） | done | — | 平台合规自检面（M9 场景 B 合规缺口回灌：新增 xdef 离线校验命令，对 ORM/WF/batch XML 产物校验合规，支持开发自检）<br>（Deliverable: 代码 + 测试；deps: 无；Item Type: Fix） | todo | — |
+| N12.1 内容/XML/文档级搜索查询面（M9 场景 A 工具效率缺口回灌：CLI/GraphQL 新增内容与资源搜索命令，覆盖 XML/xmeta/docs，消除符号族查询在 xdef/xml/docs 类问题上的 grep 退化）<br>（Deliverable: 代码 + 测试；deps: 无；Item Type: Fix；plan `ai-dev/plans/nop-code/42-n12-1-content-search-cli.md`；**CLI 切片交付**——content 命令族 + GlobMatcher 单点提取，GraphQL 面为 Deferred successor） | done | — | 平台合规自检面（M9 场景 B 合规缺口回灌：新增 xdef 离线校验命令，对 ORM/WF/batch XML 产物校验合规，支持开发自检）<br>（Deliverable: 代码 + 测试；deps: 无；Item Type: Fix；plan `ai-dev/plans/nop-code/43-n12-2-xdef-validate-cli.md`；`validate --files` 命令，校验链 = SchemaLoader.loadXDefinition + validateNode fail-fast，TestValidateCommand 6/6 + 打包冒烟捕获场景 B 违规形态） | done | — |
+| N12.2 平台合规自检面（M9 场景 B 合规缺口回灌：新增 xdef 离线校验命令，对 ORM/WF/batch XML 产物校验合规，支持开发自检）<br>（Deliverable: 代码 + 测试；deps: 无；Item Type: Fix；plan `ai-dev/plans/nop-code/43-n12-2-xdef-validate-cli.md`；`validate --files` 命令，校验链 = SchemaLoader.loadXDefinition + validateNode fail-fast，TestValidateCommand 6/6 + 打包冒烟捕获场景 B 违规形态） | done | — |
 
 ### MG — 验证与收口
 
