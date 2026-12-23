@@ -1,5 +1,7 @@
 package io.nop.code.cli;
 
+import io.nop.api.core.exceptions.NopException;
+import io.nop.code.cli.NopCodeCliErrors;
 import io.nop.code.core.util.GlobMatcher;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -78,9 +80,10 @@ public class ContentFindCommand implements Runnable {
                     break;
                 }
             }
-        } catch (RuntimeException e) {
-            // walk 读取失败等执行失败 → 经异常处理器映射 exit 1（非静默，lint nop/no-raw-exception 豁免 RuntimeException 传播）
-            throw e;
+        } catch (java.io.IOException e) {
+            // walk 读取失败 → NopException 经异常处理器映射 exit 1（非静默）
+            throw new NopException(NopCodeCliErrors.ERR_CLI_PROJECT_NOT_FOUND, e)
+                    .param("path", root.toString());
         }
 
         Map<String, Object> payload = new LinkedHashMap<>();
