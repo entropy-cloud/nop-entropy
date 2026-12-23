@@ -59,7 +59,7 @@ Exit Criteria:
 
 ### Phase 2 - fixture 本体入库与共享套件运行（Wave 1 WI16 执行时）
 
-Status: planned
+Status: in progress（16 bad + ok/empty-diff + vectors 已入库共享套件绿；plain 系列合法 fixture 文件与 oversized-manifest 文件形态随 Wave 2 blob ops 补齐）
 Targets: nop-jar-patch-core 模块的 `src/test/resources/fixtures/`（Wave 1 创建）
 
 - Item Types: `Feature`

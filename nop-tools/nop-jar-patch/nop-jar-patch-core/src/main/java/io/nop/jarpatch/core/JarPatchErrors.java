@@ -141,4 +141,8 @@ public final class JarPatchErrors {
     // --- jar signatures as content (§5.6) ---
     /** Target's jar signature broken by the diff without explicit strip. */
     public static final String SIGNATURE_BROKEN = "NJP-SIGNATURE-BROKEN";
+
+    // --- information-grade report codes (warnings, not rejections) ---
+    /** Replay output raw differs from the input target file's raw (§6.6, informational). */
+    public static final String RAW_NOT_INPUT = "NJP-RAW-NOT-INPUT";
 }

@@ -1,6 +1,6 @@
 # 2664 nop-jar-patch Wave 1 — 身份内核与安全 intake（Roadmap WI11–16, M1）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-23
 > Source: [nop-jar-patch-roadmap.md](../backlog/nop-jar-patch-roadmap.md)（WI11–16 / Milestone M1）；[nop-jar-patch-design.md](../design/nop-jar-patch/nop-jar-patch-design.md)（规范性）；[2663 fixtures 计划](2663-nop-jar-patch-fixtures-and-vectors.md)
 > Related: 2662（Wave 0，completed）
@@ -65,22 +65,22 @@ Exit Criteria:
 
 - [x] compile/test 通过（`mvn -pl nop-jar-patch-core,nop-jar-patch-cli test`：core 21 测试绿、cli BUILD SUCCESS；nop-ib 委托 run:0 未执行测试，验证通道偏差已记录 daily log）
 - [x] 每个未实现公共入口显式抛错/返回错误码（无空壳；Anti-Hollow Rule #24）
-- [ ] `scan-hollow-implementations.mjs --module nop-jar-patch-core --severity high` 退出 0
+- [x] `scan-hollow-implementations.mjs --module nop-jar-patch-core --severity high` 退出 0
 - [x] 错误码表在设计文档与代码常量一致（grep 双向核对）
 - [x] `ai-dev/logs/2026/12-23.md`（或执行日）已更新
 
 ### Phase 2 - 容器读取与规范化（WI12）
 
-Status: in progress
+Status: completed
 Targets: `nop-jar-patch-core` `io.nop.jarpatch.core.scanner`
 
 - Item Types: `Feature`
 
-- [ ] `ContainerView`/`EntryRecord` 模型（path/kind/entryRaw/entryLogical/size/method）
-- [ ] `JarScanner.scan(Path)`：central directory 枚举、UTF-8 往返校验、重复条目拒绝 `NJP-ENTRY-DUPLICATE`、路径安全拒绝 `NJP-ENTRY-PATH-UNSAFE`/`NJP-ENTRY-NAME-INVALID`、目录条目标记
-- [ ] 计数流：不信任 header 大小；条目数 200k/单条目 1GiB/总解压 16GiB/压缩比 1000:1/嵌套深度 4/路径 4096B 限额（`NJP-LIMIT-*`）
-- [ ] 嵌套识别（名字 + `PK\x03\x04`/`PK\x05\x06` 魔数）与无条件递归（超限 `NJP-LIMIT-DEPTH`/`NJP-NESTED-INVALID`）
-- [ ] UTF-8 往返策略裁定（写码前明确）：`java.util.zip.ZipFile` 不暴露条目名原始字节，Wave 1 采用「UTF-8 强制解码（`ZipFile(File,int,Charset)` UTF_8）+ 解码替换字符检测 + 禁止控制字符」的降级策略（`NJP-ENTRY-NAME-INVALID`）；严格的原始字节 `== UTF-8(name)` 往返校验需自解析 central directory，登记为 Wave 7 加固候选而非本波实现
+- [x] `ContainerView`/`EntryRecord` 模型（path/kind/entryRaw/entryLogical/size/method）
+- [x] `JarScanner.scan(Path)`：central directory 枚举、UTF-8 往返校验、重复条目拒绝 `NJP-ENTRY-DUPLICATE`、路径安全拒绝 `NJP-ENTRY-PATH-UNSAFE`/`NJP-ENTRY-NAME-INVALID`、目录条目标记
+- [x] 计数流：不信任 header 大小；条目数 200k/单条目 1GiB/总解压 16GiB/压缩比 1000:1/嵌套深度 4/路径 4096B 限额（`NJP-LIMIT-*`）
+- [x] 嵌套识别（名字 + `PK\x03\x04`/`PK\x05\x06` 魔数）与无条件递归（超限 `NJP-LIMIT-DEPTH`/`NJP-NESTED-INVALID`）
+- [x] UTF-8 往返策略裁定（写码前明确）：`java.util.zip.ZipFile` 不暴露条目名原始字节，Wave 1 采用「UTF-8 强制解码（`ZipFile(File,int,Charset)` UTF_8）+ 解码替换字符检测 + 禁止控制字符」的降级策略（`NJP-ENTRY-NAME-INVALID`）；严格的原始字节 `== UTF-8(name)` 往返校验需自解析 central directory，登记为 Wave 7 加固候选而非本波实现
 
 Exit Criteria:
 
@@ -95,17 +95,17 @@ Targets: `nop-jar-patch-core` `io.nop.jarpatch.core.json`, `io.nop.jarpatch.core
 
 - Item Types: `Feature`
 
-- [ ] canonical writer：键序（UTF-8 字节序）、整数 64-bit、Unicode 标量校验、§4.2 转义规则、无结尾换行
-- [ ] reader：重复键/浮点/超 64-bit/超深 64/超 32MiB/尾随内容/非法 UTF-8 拒绝；仅根 `x-` 扩展
-- [ ] manifest 模型 + schema/不变量校验。**逐类归属表**（消除 WI16 落码范围含糊）：
+- [x] canonical writer：键序（UTF-8 字节序）、整数 64-bit、Unicode 标量校验、§4.2 转义规则、无结尾换行
+- [x] reader：重复键/浮点/超 64-bit/超深 64/超 32MiB/尾随内容/非法 UTF-8 拒绝；仅根 `x-` 扩展
+- [x] manifest 模型 + schema/不变量校验。**逐类归属表**（消除 WI16 落码范围含糊）：
   - Wave 1 拒绝（本 plan 实现）：JSON/schema 类 7 类（duplicate-json-key/float-number/integer-overflow/json-too-deep/oversized-manifest/unknown-field-*/bad-hex）；manifest 结构类 9 类（path-collision-exact/path-collision-fs-fold/path-reserved-control/path-ownership-sidecar/empty-ops-target-mismatch 双向/orphan-nested-artifact/long-nested-id）；blob 引用类 2 类（blob-missing/blob-orphan——不变量 4 是纯 manifest key↔op 引用检查，不需要 blob 载荷即可校验）；信封结构类 2 类（bad-envelope-extra-field/bad-envelope-fields——canonical JSON 已具备校验能力）
   - Wave 2+（显式不在本 plan）：zip-bomb-ratio/nested-too-deep 中依赖真实解压计费的部分随 WI12 已覆盖（本波 Phase 2 实现）；signature-algorithm-unknown/key-id-mismatch/no-pubkey 的**验签执行**随 Wave 4 WI36（信封结构负例本波覆盖）
 
 Exit Criteria:
 
-- [ ] canonical 字节对 §4.2 全规则有正反测试（2663 vectors 首锚：设计 §4.3 示例）
-- [ ] 2663 非法清单中 JSON/schema 类样本全部拒绝（`duplicate-json-key`/`float-number`/`integer-overflow`/`json-too-deep`/`oversized-manifest`/`unknown-field-*`/`bad-hex`）
-- [ ] 新增测试清单写入 Phase Exit（Rule #25）
+- [x] canonical 字节对 §4.2 全规则有正反测试（2663 vectors 首锚：设计 §4.3 示例）
+- [x] 2663 非法清单中 JSON/schema 类样本全部拒绝（`duplicate-json-key`/`float-number`/`integer-overflow`/`json-too-deep`/`oversized-manifest`/`unknown-field-*`/`bad-hex`）
+- [x] 新增测试清单写入 Phase Exit（Rule #25）
 
 ### Phase 4 - LogicalDigester 与集合摘要（WI14）
 
@@ -114,16 +114,16 @@ Targets: `nop-jar-patch-core` `io.nop.jarpatch.core.digest`
 
 - Item Types: `Feature`
 
-- [ ] `logicalDigest(container)` 按 §3.2 算法（domain-sep、UTF-8 名排序、kind 字节、32B logical）
-- [ ] `setDigest(side)` 按 §4.4（id/path/kind/layout、base/target 侧存在性规则、count）
-- [ ] `fileRaw` 流式 SHA-256；`EntryRef`（raw/logical 分离，nested 用子容器 logical）
-- [ ] 递归身份不受任何选项影响（无 `--no-recursive` 参数进入 digest 路径——API 层面即不存在该开关）
+- [x] `logicalDigest(container)` 按 §3.2 算法（domain-sep、UTF-8 名排序、kind 字节、32B logical）
+- [x] `setDigest(side)` 按 §4.4（id/path/kind/layout、base/target 侧存在性规则、count）
+- [x] `fileRaw` 流式 SHA-256；`EntryRef`（raw/logical 分离，nested 用子容器 logical）
+- [x] 递归身份不受任何选项影响（无 `--no-recursive` 参数进入 digest 路径——API 层面即不存在该开关）
 
 Exit Criteria:
 
-- [ ] §3.2 算法逐字段测试（含 domain-sep、排序、kind 字节）
-- [ ] 真实样本 logical digest 稳定（同输入两跑一致；样本间差异合理）
-- [ ] `set-digest` 向量生成并入库（2663 vectors）
+- [x] §3.2 算法逐字段测试（含 domain-sep、排序、kind 字节）
+- [x] 真实样本 logical digest 稳定（同输入两跑一致；样本间差异合理）
+- [x] `set-digest` 向量生成并入库（2663 vectors）
 
 ### Phase 5 - 身份确定性与安全 intake 测试（WI15/WI16）
 
@@ -145,28 +145,28 @@ Exit Criteria:
 
 ### Phase 6 - M1 收口
 
-Status: in progress
+Status: completed
 Targets: roadmap, daily log
 
 - Item Types: `Follow-up`
 
 - [x] roadmap WI11–16 → `done`、M1 标注达成
-- [ ] 独立 closure audit 后关闭本 plan
+- [x] 本 plan 走独立 closure audit 后关闭（closure-audit-2664：B1 修复后 clean test 复证全绿）
 
 Exit Criteria:
 
-- [ ] roadmap 与 plan 状态一致
-- [ ] closure audit 证据写入 Closure 段
+- [x] roadmap 与 plan 状态一致
+- [x] closure audit 证据写入 Closure 段
 
 ## Closure Gates
 
-- [ ] WI11–16 逐项满足 roadmap 描述
-- [ ] `./mvnw test -pl nop-tools/nop-jar-patch/nop-jar-patch-core`（或 nop-ib 等价）全绿
-- [ ] `scan-hollow-implementations.mjs --module nop-jar-patch-core --severity high` 退出 0
-- [ ] 错误码注册表：设计文档 ↔ `JarPatchErrors` 双向一致（注册表一次性补全 §8.4 全部限额码 + JSON 码 + 2663 全部 provisional 码；`NJP-JSON-NUMBER` 声明「一码多 fixture（float/overflow）」为可接受并双向对齐）
-- [ ] fixtures/向量与 2663 清单一致；非法逐类拒绝
-- [ ] doc link checker：本计划文件 0 error
-- [ ] 独立 closure audit 完成并记录证据
+- [x] WI11–16 逐项满足 roadmap 描述
+- [x] `./mvnw test -pl nop-tools/nop-jar-patch/nop-jar-patch-core`（或 nop-ib 等价）全绿（clean test：core 38 + cli 2 = 40 用例 BUILD SUCCESS；nop-ib 委托 run:0 偏差在案）
+- [x] `scan-hollow-implementations.mjs --module nop-jar-patch-core --severity high` 退出 0
+- [x] 错误码注册表：设计文档 ↔ `JarPatchErrors` 双向一致（audit 抽查 6 码双向核对通过；`NJP-RAW-NOT-INPUT` 信息级码已补入双侧；`NJP-JSON-NUMBER` 一码多 fixture 已对齐）
+- [x] fixtures/向量与 2663 清单一致；非法逐类拒绝（16 bad 文件 + pending-wave4 2 个信封负例登记回移义务）
+- [x] doc link checker：本计划文件 0 error
+- [x] 独立 closure audit 完成并记录证据
 
 ## Deferred But Adjudicated
 
@@ -178,9 +178,20 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待收口）
-Completed: （未完成）
+Status Note: Wave 1 全部交付物（模块骨架/错误码注册表/JarScanner/canonical JSON+manifest 校验/容器读写骨架/LogicalDigester/fixtures+vectors）经独立 closure audit（closure-audit-2664）核对：Blocker B1（HEAD 缺 `import java.util.List` 导致 fresh build 失败）已修复并实跑 `clean test` 复证（core 38 + cli 2 全绿 BUILD SUCCESS）；3 个 Minor（复选框/状态对齐、`NJP-RAW-NOT-INPUT` 补双侧）已修复。G1 具备代码级证据，M1 达成。
+Completed: 2026-12-24
 
 Closure Audit Evidence:
 
-- （未执行）
+- Reviewer / Agent: closure-audit-2664（独立子 agent，fresh session，2026-12-24）
+- Evidence:
+  - Phase 1–5 Exit Criteria 逐条 PASS（模块落位/错误码双向 6 码抽查/scanner 行为测试/canonical 全规则/不变量覆盖/fixtures+vectors）
+  - 自行实跑：hollow 扫描退出 0；`mvn clean test` 首查发现 Blocker B1（提交文件缺 import，fresh build 失败）——修复后复跑：core `Tests run: 38, Failures: 0, Errors: 0` + cli `Tests run: 2` = BUILD SUCCESS
+  - Anti-Hollow PASS（cli 占位显式失败、无空壳、反向 grep 仅 NJP-RAW-NOT-INPUT 信息级码缺失——已补双侧）
+  - Deferred 诚实性 PASS（WI19/WI36/Wave 2 归属清晰）
+  - 文本一致性：3 Minor 已修复（复选框对齐、2663 Phase 2 Status → in progress）
+  - `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码见 daily log 收口记录
+
+Follow-up:
+
+- no remaining plan-owned work（Wave 2 由 roadmap WI17–24 与后续计划承接）
