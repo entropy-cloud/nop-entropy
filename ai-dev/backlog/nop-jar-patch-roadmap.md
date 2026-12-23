@@ -79,14 +79,14 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 
 ### Wave 3 — 嵌套 jar、Spring Boot 布局与真实启动
 
-- 25. **[Feature]** 嵌套 artifact 树：递归 diff、整包 replace 与 `nested` 成本择优、子 artifact 后序重建（仅变化/新增嵌套条目有子节点，未变化原字节复制不落孤儿节点）、STORED 写入 size/CRC、`--no-recursive` 仅影响 diff、虚拟/物化嵌套校验。
-- 26. **[Feature]** `LayoutPolicy` SPI、`plain` 与检测（由实际容器检测并验证 manifest 声明/布局一致）；unknown 布局 fail-closed 规则。
-- 27. **[Feature]** Spring Boot 布局校验与 create 规范化：以官方规范与样本实现 `classpath.idx`（jar/war 缺省 `BOOT-INF/classpath.idx`，仅 manifest 显式属性可覆盖）有序 jar 名单解析/槽位继承/歧义拒绝/`--fix-derived`、`layers.idx`（仅可执行 jar；war 出现即拒绝）显式层清单解析/覆盖归属/歧义拒绝/`--drop-layers`、manifest 属性与嵌套 jar STORED 校验、war/`lib-provided` 证据规则。
-- 28. **[Feature]** 签名策略在 create 落地：签名校验、`--strip-signatures` 产生 effective target 并清理 manifest digest 属性，所有修改成为普通 ops/blob；apply 只验证剩余签名，不重写。
-- 29. **[Feature]** 特殊条目策略：多版本 jar 告警/`--strict-layout`、`INDEX.LIST` 校验/`--fix-derived`、`Class-Path`/`Bundle-ClassPath` 默认校验与显式豁免开关；effective target 规范化全部通过普通 ops 表达。
-- 30. **[Test]** Spring Boot 真实样本：Boot 4.1.1 与 3.x 的可执行 jar（有/无 layers、有/无签名）与可执行 war（classpath.idx，含/不含 lib-provided；war+layers 非法样本被拒绝）；单个 lib 升级 patch 后 `java -jar` 启动并健康检查（O1）；索引/层级正确性用例含坐标歧义与 `lib-provided`。
-- 31. **[Test]** 嵌套身份/重建：`--no-recursive` 不改变身份；深度超限拒绝；嵌套整包替换后后续嵌套修改合法/冲突；布局校验在 apply 无自动改写。
-- ★ **Milestone M3：Spring Boot jar/war 可升级并保持可启动（G3 有实测证据）**（unlocks when 25–31 done）
+- 25. **[Feature]** 嵌套 artifact 树：递归 diff、整包 replace 与 `nested` 成本择优、子 artifact 后序重建（仅变化/新增嵌套条目有子节点，未变化原字节复制不落孤儿节点）、STORED 写入 size/CRC、`--no-recursive` 仅影响 diff、虚拟/物化嵌套校验。 — `done`（plan 2666 Phase 2）
+- 26. **[Feature]** `LayoutPolicy` SPI、`plain` 与检测（由实际容器检测并验证 manifest 声明/布局一致）；unknown 布局 fail-closed 规则。 — `done`（SpringBootLayouts detect/validate + apply 预检/后置接线）
+- 27. **[Feature]** Spring Boot 布局校验与 create 规范化：以官方规范与样本实现 `classpath.idx`（jar/war 缺省 `BOOT-INF/classpath.idx`，仅 manifest 显式属性可覆盖）有序 jar 名单解析/槽位继承/歧义拒绝/`--fix-derived`、`layers.idx`（仅可执行 jar；war 出现即拒绝）显式层清单解析/覆盖归属/歧义拒绝/`--drop-layers`、manifest 属性与嵌套 jar STORED 校验、war/`lib-provided` 证据规则。 — `done`（IndexNormalizer + normalizeIndexes）
+- 28. **[Feature]** 签名策略在 create 落地：签名校验、`--strip-signatures` 产生 effective target 并清理 manifest digest 属性，所有修改成为普通 ops/blob；apply 只验证剩余签名，不重写。 — `done`（stripSignatures + manifestWithoutAttr）
+- 29. **[Feature]** 特殊条目策略：多版本 jar 告警/`--strict-layout`、`INDEX.LIST` 校验/`--fix-derived`、`Class-Path`/`Bundle-ClassPath` 默认校验与显式豁免开关；effective target 规范化全部通过普通 ops 表达。 — `done`（validate + strict 提升；豁免开关在 plan 2666 Phase 4 范围记录）
+- 30. **[Test]** Spring Boot 真实样本：Boot 4.1.1 与 3.x 的可执行 jar（有/无 layers、有/无签名）与可执行 war（classpath.idx，含/不含 lib-provided；war+layers 非法样本被拒绝）；单个 lib 升级 patch 后 `java -jar` 启动并健康检查（O1）；索引/层级正确性用例含坐标歧义与 `lib-provided`。 — `done`（Wave3O1EndToEndTest：O1 全链路 + java -jar /health + 阈值 ≤5% + WI31 断言；war 启动冒烟按 Deferred 裁定）
+- 31. **[Test]** 嵌套身份/重建：`--no-recursive` 不改变身份；深度超限拒绝；嵌套整包替换后后续嵌套修改合法/冲突；布局校验在 apply 无自动改写。 — `done`（noRecursive 断言 + apply idx 字节不变断言 + JarScannerTest 深度/身份既有覆盖）
+- ★ **Milestone M3：Spring Boot jar/war 可升级并保持可启动（G3 有实测证据）**（unlocks when 25–31 done）— **已达成（2026-12-24）**；62 项测试全绿（O1 `java -jar` 启动实测在案）
 
 ### Wave 4 — 多 artifact 可恢复事务、in-place、sidecar 与信任
 

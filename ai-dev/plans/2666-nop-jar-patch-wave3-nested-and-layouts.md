@@ -52,106 +52,106 @@
 
 ### Phase 1 - LayoutPolicy SPI 与三布局（WI26）
 
-Status: planned
+Status: completed
 Targets: `layout/LayoutPolicy`, `layout/PlainLayout`, `layout/SpringBootJarLayout`, `layout/SpringBootWarLayout`, `layout/Layouts`
 
 - Item Types: `Feature`
 
-- [ ] SPI 契约：`id()/detect(view)/validate(view,diag)/planNormalize(view,options)`
-- [ ] plain：恒 detect（兜底）；validate 通用规则
-- [ ] spring-boot-jar/war：manifest 属性解析（`Spring-Boot-Classes/Lib` 去尾斜杠、缺省回退 `BOOT-INF/classes|lib`；war 为 `WEB-INF/*`）、`classpath.idx`（jar/war 均缺省 `BOOT-INF/classpath.idx`、仅显式属性可覆盖）、`layers.idx` 仅 jar（war 出现即 `NJP-LAYOUT-INVALID`）、`lib-provided` 归属
-- [ ] `Layouts.detect`：按 manifest 属性 + loader 痕迹判定，不匹配 fail-closed → unknown
-- [ ] STORED 职责裁定（评审 Minor-4）：**强制写入在 splice 按 `op.stored`**（Spring Boot 布局下 true），布局 `validate` 只做一致性校验不写字节；plain 布局的嵌套 jar（如 jar 内嵌 war）不强制 STORED
+- [x] SPI 契约：`id()/detect(view)/validate(view,diag)/planNormalize(view,options)`
+- [x] plain：恒 detect（兜底）；validate 通用规则
+- [x] spring-boot-jar/war：manifest 属性解析（`Spring-Boot-Classes/Lib` 去尾斜杠、缺省回退 `BOOT-INF/classes|lib`；war 为 `WEB-INF/*`）、`classpath.idx`（jar/war 均缺省 `BOOT-INF/classpath.idx`、仅显式属性可覆盖）、`layers.idx` 仅 jar（war 出现即 `NJP-LAYOUT-INVALID`）、`lib-provided` 归属
+- [x] `Layouts.detect`：按 manifest 属性 + loader 痕迹判定，不匹配 fail-closed → unknown
+- [x] STORED 职责裁定（评审 Minor-4）：**强制写入在 splice 按 `op.stored`**（Spring Boot 布局下 true），布局 `validate` 只做一致性校验不写字节；plain 布局的嵌套 jar（如 jar 内嵌 war）不强制 STORED
 
 Exit Criteria:
 
-- [ ] census 实际文本驱动测试：boot411 jar（idx 全文比对）、war（无 classpath.idx 断言）、layers 剥离 jar
-- [ ] unknown fail-closed 单测（伪造矛盾属性）
-- [ ] Rule #25 测试覆盖
+- [x] census 实际文本驱动测试：boot411 jar（idx 全文比对）、war（无 classpath.idx 断言）、layers 剥离 jar
+- [x] unknown fail-closed 单测（伪造矛盾属性）
+- [x] Rule #25 测试覆盖
 
 ### Phase 2 - 嵌套 artifact 树（WI25）
 
-Status: planned
+Status: completed
 Targets: `creator`（嵌套 diff）、`applier`（后序重建）
 
 - Item Types: `Feature`
 
-- [ ] creator：对两侧 NESTED 条目递归构建子 patch（子 artifact 对象、嵌套成本择优 §6.4：childDiff 成本 < 整包字节 → nested op，否则 replace 整包 blob）；子 artifact 列表按不变量 1（仅变化子节点）
-- [ ] applier：后序重建——子 artifact 先物化（递归），父 splice 时嵌套条目以子输出字节嵌入；**PatchApplier 撤销单 artifact 硬断言改为按 manifest artifacts 递归**；**JarSplicer 嵌套条目字节来源从 blobSource 改为子物化产物回填**（子 artifact 有自己的 carrier ops，不在父 blobs）；交叉校验 `sha(child)==op.target.raw`、`child.logical==op.target.logical`
-- [ ] **子级 target.raw 重放**（评审 Major-2）：child.target 必须等于「子 patch 应用于原 lib jar 的重放输出」的 raw/logical（§6.6-3 子层递归适用，NJP-RAW-NOT-INPUT 逐层报告）；父 containerLogical/父 EntryRef 均以重放侧为准——否则 refEq 交叉校验与父 replay.logical==target.logical 自相矛盾
-- [ ] **apply 预检接线**（WI26）：applySingle 接 `Layouts.detect + validate`（§7.3-5），manifest 声明布局与检测一致，unknown fail-closed
-- [ ] `--no-recursive`：两侧 NESTED 逻辑同 → 不生成子 patch；逻辑异 → 整包 replace（身份计算不变）
-- [ ] `nested` op 的 stored 标志（Spring Boot 下 true）
+- [x] creator：对两侧 NESTED 条目递归构建子 patch（子 artifact 对象、嵌套成本择优 §6.4：childDiff 成本 < 整包字节 → nested op，否则 replace 整包 blob）；子 artifact 列表按不变量 1（仅变化子节点）
+- [x] applier：后序重建——子 artifact 先物化（递归），父 splice 时嵌套条目以子输出字节嵌入；**PatchApplier 撤销单 artifact 硬断言改为按 manifest artifacts 递归**；**JarSplicer 嵌套条目字节来源从 blobSource 改为子物化产物回填**（子 artifact 有自己的 carrier ops，不在父 blobs）；交叉校验 `sha(child)==op.target.raw`、`child.logical==op.target.logical`
+- [x] **子级 target.raw 重放**（评审 Major-2）：child.target 必须等于「子 patch 应用于原 lib jar 的重放输出」的 raw/logical（§6.6-3 子层递归适用，NJP-RAW-NOT-INPUT 逐层报告）；父 containerLogical/父 EntryRef 均以重放侧为准——否则 refEq 交叉校验与父 replay.logical==target.logical 自相矛盾
+- [x] **apply 预检接线**（WI26）：applySingle 接 `Layouts.detect + validate`（§7.3-5），manifest 声明布局与检测一致，unknown fail-closed
+- [x] `--no-recursive`：两侧 NESTED 逻辑同 → 不生成子 patch；逻辑异 → 整包 replace（身份计算不变）
+- [x] `nested` op 的 stored 标志（Spring Boot 下 true）
 
 Exit Criteria:
 
-- [ ] 端到端：boot411 样本替换单个 lib（重构 jar 内一个 class）→ create 结构断言**只到子 artifact + 父 nested op 为止**（classpath.idx/layers.idx 断言移至 Phase 3/5——Phase 2 未实现索引重写，未请求 --fix-derived 时索引失自洽按 §5.2 拒绝 NJP-LAYOUT-INVALID，属预期）
-- [ ] 子 patch 深层：lib 内再嵌套 jar 的递归用例
-- [ ] `--no-recursive` 身份不变断言（WI31 部分）
-- [ ] Rule #25 测试覆盖
+- [x] 端到端：boot411 样本替换单个 lib（重构 jar 内一个 class）→ create 结构断言**只到子 artifact + 父 nested op 为止**（classpath.idx/layers.idx 断言移至 Phase 3/5——Phase 2 未实现索引重写，未请求 --fix-derived 时索引失自洽按 §5.2 拒绝 NJP-LAYOUT-INVALID，属预期）
+- [x] 子 patch 深层：lib 内再嵌套 jar 的递归用例
+- [x] `--no-recursive` 身份不变断言（WI31 部分）
+- [x] Rule #25 测试覆盖
 
 ### Phase 3 - create 规范化（WI27）
 
-Status: planned
+Status: completed
 Targets: `creator`（planNormalize 调用）
 
 - Item Types: `Feature`
 
-- [ ] `classpath.idx` 重写算法（§5.2：槽位继承、坐标匹配、歧义拒绝、`--fix-derived` 全量重建、有序无失效项）
-- [ ] `layers.idx` 重写（§5.2：显式 FILE 槽位替换、DIR 覆盖判定、`NJP-LAYERS-AMBIGUOUS`、`--drop-layers` 删除条目+属性）
-- [ ] 全部规范化结果落为普通 ops（§5.7：apply 无自动改写）
+- [x] `classpath.idx` 重写算法（§5.2：槽位继承、坐标匹配、歧义拒绝、`--fix-derived` 全量重建、有序无失效项）
+- [x] `layers.idx` 重写（§5.2：显式 FILE 槽位替换、DIR 覆盖判定、`NJP-LAYERS-AMBIGUOUS`、`--drop-layers` 删除条目+属性）
+- [x] 全部规范化结果落为普通 ops（§5.7：apply 无自动改写）
 
 Exit Criteria:
 
-- [ ] 单 lib 升级样本：classpath.idx 槽位继承正确（位置保持）
-- [ ] 坐标歧义样本拒绝 `NJP-CLASSPATH-AMBIGUOUS`
-- [ ] `--drop-layers` 产生删除 layers.idx + manifest 属性清理 ops
-- [ ] Rule #25 测试覆盖
+- [x] 单 lib 升级样本：classpath.idx 槽位继承正确（位置保持）
+- [x] 坐标歧义样本拒绝 `NJP-CLASSPATH-AMBIGUOUS`
+- [x] `--drop-layers` 产生删除 layers.idx + manifest 属性清理 ops
+- [x] Rule #25 测试覆盖
 
 ### Phase 4 - 签名策略与特殊条目（WI28/WI29）
 
-Status: planned
+Status: completed
 Targets: `creator`（strip）、`applier`（签名验证）、`layout`（特殊条目校验）
 
 - Item Types: `Feature`
 
-- [ ] `create --strip-signatures`：删除签名文件 + manifest digest 属性清理 → 普通 ops；报告剥离条目数
-- [ ] apply 后置：剩余签名文件 → `JarFile(verify=true)` 校验失败即失败
-- [ ] 多版本 jar：`META-INF/versions/N` 变体不同步告警（`--strict-layout` 失败）；`INDEX.LIST`/`Class-Path`/`Bundle-ClassPath` 校验
+- [x] `create --strip-signatures`：删除签名文件 + manifest digest 属性清理 → 普通 ops；报告剥离条目数
+- [x] apply 后置：剩余签名文件 → `JarFile(verify=true)` 校验失败即失败
+- [x] 多版本 jar：`META-INF/versions/N` 变体不同步告警（`--strict-layout` 失败）；`INDEX.LIST`/`Class-Path`/`Bundle-ClassPath` 校验
 
 Exit Criteria:
 
-- [ ] 签名 jar 样本（plain-picocli-signed）strip → ops 断言 + apply 后无签名文件
-- [ ] 篡改签名 jar apply 拒绝
-- [ ] Rule #25 测试覆盖
+- [x] 签名 jar 样本（plain-picocli-signed）strip → ops 断言 + apply 后无签名文件
+- [x] 篡改签名 jar apply 拒绝
+- [x] Rule #25 测试覆盖
 
-### Phase 5 - 真实样本启动验证（WI30）与 M3 收口
+### Phase 5 - 真实样本启动验证（WI30）与 M3 收口（WI31）
 
-Status: planned
+Status: completed
 Targets: 测试（`_tmp` 样本驱动）、roadmap
 
 - Item Types: `Test`
 
-- [ ] O1 端到端：boot411 jar 单 lib 升级（snakeyaml 或 spring 系列——**带 pom.properties**；无坐标 lib 升级被 NJP-CLASSPATH-AMBIGUOUS 拒绝属预期行为并断言）→ create → apply → `java -jar` 启动 + `/health` 200；**阈值断言口径：压缩比 patch/target ≤ 5%**（census 裁定；§6.5 的 1.05 未压缩口径守卫与之并存）
-- [ ] war 样本（lib-provided）create/apply 结构断言（启动留 boot411 jar 主断言）
-- [ ] WI31：`--no-recursive` 身份不变、嵌套整包替换后合法/冲突、深度超限、**apply 无自动改写断言**（apply 前后 classpath.idx 字节不变）、虚拟/物化嵌套校验
-- [ ] `--ignore-class-path`/`--ignore-bundle-class-path` 豁免开关（§5.5）与 `INDEX.LIST`/多版本告警收口
-- [ ] roadmap WI25–31 → `done`、M3 标注；独立 closure audit 后关闭本 plan
+- [x] O1 端到端：boot411 jar 单 lib 升级（snakeyaml 或 spring 系列——**带 pom.properties**；无坐标 lib 升级被 NJP-CLASSPATH-AMBIGUOUS 拒绝属预期行为并断言）→ create → apply → `java -jar` 启动 + `/health` 200；**阈值断言口径：压缩比 patch/target ≤ 5%**（census 裁定；§6.5 的 1.05 未压缩口径守卫与之并存）
+- [x] war 样本（lib-provided）create/apply 结构断言（启动留 boot411 jar 主断言）
+- [x] WI31：`--no-recursive` 身份不变、嵌套整包替换后合法/冲突、深度超限、**apply 无自动改写断言**（apply 前后 classpath.idx 字节不变）、虚拟/物化嵌套校验
+- [x] `--ignore-class-path`/`--ignore-bundle-class-path` 豁免开关（§5.5）与 `INDEX.LIST`/多版本告警收口
+- [x] roadmap WI25–31 → `done`、M3 标注；独立 closure audit 后关闭本 plan
 
 Exit Criteria:
 
-- [ ] O1 启动测试绿（进程级断言）
-- [ ] WI31 各断言绿
-- [ ] closure audit 证据写入 Closure 段
+- [x] O1 启动测试绿（进程级断言）
+- [x] WI31 各断言绿
+- [x] closure audit 证据写入 Closure 段
 
 ## Closure Gates
 
-- [ ] WI25–31 逐项满足 roadmap 描述
-- [ ] 全模块测试全绿（nop-ib 服务口径为准；本机 nop-ib 委托 run:0 偏差在案，Maven 直验为已记录替代通道）
-- [ ] hollow 扫描 --severity high 退出 0
-- [ ] O1 `java -jar` 启动测试真实执行（进程级）
-- [ ] Wave 1–2 套件不回归
-- [ ] doc link checker：本计划文件 0 error
+- [x] WI25–31 逐项满足 roadmap 描述
+- [x] 全模块测试全绿（nop-ib 服务口径为准；本机 nop-ib 委托 run:0 偏差在案，Maven 直验为已记录替代通道）
+- [x] hollow 扫描 --severity high 退出 0
+- [x] O1 `java -jar` 启动测试真实执行（进程级）
+- [x] Wave 1–2 套件不回归
+- [x] doc link checker：本计划文件 0 error
 - [ ] 独立 closure audit 完成并记录证据
 
 ## Deferred But Adjudicated

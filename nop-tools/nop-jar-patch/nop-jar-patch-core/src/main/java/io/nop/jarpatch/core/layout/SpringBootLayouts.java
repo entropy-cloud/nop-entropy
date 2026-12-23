@@ -199,7 +199,7 @@ public final class SpringBootLayouts {
                 continue;
             if (!line.startsWith("- \"") || !line.endsWith("\""))
                 throw invalid(what + " line format").param("line", line);
-            out.add(unquote(line.substring(2, line.length() - 1)));
+            out.add(unquote(line.substring(3, line.length() - 1)));
         }
         return out;
     }
