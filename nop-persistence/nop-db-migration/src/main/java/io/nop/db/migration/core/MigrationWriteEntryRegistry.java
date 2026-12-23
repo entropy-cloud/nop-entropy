@@ -127,6 +127,10 @@ public final class MigrationWriteEntryRegistry {
         // MigrationEngine commands
         entries.add(command(MigrationEngine.class, "migrate", new Class<?>[]{MigrationContext.class},
                 "whole-command writing entry: bootstraps the ledger, executes DDL and writes apply rows"));
+        entries.add(command(MigrationEngine.class, "baseline",
+                new Class<?>[]{String.class, boolean.class, MigrationContext.class},
+                "whole-command writing entry: writes one explicit baseline history row (and its seed "
+                        + "row when absent) under the command lock; it executes no DDL"));
         entries.add(command(MigrationEngine.class, "rollback",
                 new Class<?>[]{DbMigrationModel.class, MigrationContext.class},
                 "whole-command writing entry: executes inverse DDL and writes rollback rows"));
@@ -183,6 +187,15 @@ public final class MigrationWriteEntryRegistry {
                 new Class<?>[]{RollbackSelection.class, MigrationContext.class},
                 "read-only preview (rollback --dry-run, design 04 §8.5): it renders the inverse plan "
                         + "and aggregates findings, but executes no statement and writes no ledger row"));
+        entries.add(nonCommand(MigrationEngine.class, "validate",
+                new Class<?>[]{MigrationContext.class},
+                "read-only diagnostic (validate, design 04 §8.5): it reads the ledger snapshot and "
+                        + "runs the problem judgement, but bootstraps nothing and writes no row"));
+        entries.add(nonCommand(MigrationEngine.class, "info",
+                new Class<?>[]{MigrationContext.class},
+                "read-only diagnostic (info, design 04 §7.2/§8.5): it derives the twelve display "
+                        + "states from the same ledger snapshot, but bootstraps nothing, takes no "
+                        + "whole-command lock and writes no row"));
 
         // MigrationLedgerUpgrade commands
         entries.add(command(MigrationLedgerUpgrade.class, "upgrade",

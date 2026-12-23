@@ -43,6 +43,12 @@ public class MigrationContext {
     private Long lockWaitTimeoutMillis;
     private Long lockLeaseTimeMillis;
     private boolean allowDestructiveRollback;
+    private MigrationOutOfOrderPolicy outOfOrderPolicy = MigrationOutOfOrderPolicy.DEFAULT;
+    private String baselineVersion;
+    private boolean allowExisting;
+    private boolean fake;
+    private String fakeVersion;
+    private boolean fakeConfirmed;
     private IOrmTemplate ormTemplate;
     private BeforeImageCapturePolicy captureBeforeImage = BeforeImageCapturePolicy.DESTRUCTIVE;
     private BeforeImageLimits beforeImageLimits = new BeforeImageLimits(
@@ -240,6 +246,87 @@ public class MigrationContext {
     }
 
     /**
+     * How a migration whose version is lower than the highest applied version is treated
+     * (design 04 §7.4, plan D7). The default is {@code fail}; the value is never null.
+     */
+    public MigrationOutOfOrderPolicy getOutOfOrderPolicy() {
+        return outOfOrderPolicy;
+    }
+
+    public void setOutOfOrderPolicy(MigrationOutOfOrderPolicy outOfOrderPolicy) {
+        this.outOfOrderPolicy = outOfOrderPolicy == null
+                ? MigrationOutOfOrderPolicy.DEFAULT : outOfOrderPolicy;
+    }
+
+    /**
+     * The configured baseline lower bound ({@code nop.db.migration.baseline-version}), or
+     * {@code null}. It is an in-memory bound only: migrations at or below it are taken over
+     * (never executed and never seeded) but no ledger row is written for it (plan D5). The
+     * effective baseline also includes the explicit {@code baseline=true} history rows.
+     */
+    public String getBaselineVersion() {
+        return baselineVersion;
+    }
+
+    public void setBaselineVersion(String baselineVersion) {
+        this.baselineVersion = baselineVersion;
+    }
+
+    /**
+     * Whether {@code migrate} may proceed on a database whose schema is already non-empty
+     * while the ledger does not exist (plan D6). The default is {@code false}: the takeover
+     * requires an explicit {@code --allow-existing} or a {@code baseline} row. The flag
+     * never writes a baseline row itself.
+     */
+    public boolean isAllowExisting() {
+        return allowExisting;
+    }
+
+    public void setAllowExisting(boolean allowExisting) {
+        this.allowExisting = allowExisting;
+    }
+
+    /**
+     * Whether the command runs in fake mode (design 04 §7.6, plan D9): {@code migrate}
+     * writes one {@code SUCCEEDED+fake} ledger row without executing SQL and without a
+     * change row; {@code rollback} cancels such a marker (or a non-baseline
+     * {@code MARKED_RAN} row) without executing an inverse operation. Every other entry
+     * ignores the flag.
+     */
+    public boolean isFake() {
+        return fake;
+    }
+
+    public void setFake(boolean fake) {
+        this.fake = fake;
+    }
+
+    /**
+     * The explicit version addressed by {@code migrate --fake}. Fake mode never uses a
+     * target selector: without a version the command is a usage error (plan D9/F10).
+     */
+    public String getFakeVersion() {
+        return fakeVersion;
+    }
+
+    public void setFakeVersion(String fakeVersion) {
+        this.fakeVersion = fakeVersion;
+    }
+
+    /**
+     * Explicit confirmation for {@code rollback --fake}: cancelling any
+     * {@code SUCCEEDED+fake} row requires it, while cancelling a non-baseline
+     * {@code MARKED_RAN} row does not (plan D9/F11).
+     */
+    public boolean isFakeConfirmed() {
+        return fakeConfirmed;
+    }
+
+    public void setFakeConfirmed(boolean fakeConfirmed) {
+        this.fakeConfirmed = fakeConfirmed;
+    }
+
+    /**
      * The ORM runtime of this command, or {@code null} when the entry point has none. It is
      * the only source of data-row before-images: without it a DATA capture is a typed
      * {@code NOT_CAPTURED}, never a query against the current database.
@@ -301,6 +388,12 @@ public class MigrationContext {
         copy.lockWaitTimeoutMillis = this.lockWaitTimeoutMillis;
         copy.lockLeaseTimeMillis = this.lockLeaseTimeMillis;
         copy.allowDestructiveRollback = this.allowDestructiveRollback;
+        copy.outOfOrderPolicy = this.outOfOrderPolicy;
+        copy.baselineVersion = this.baselineVersion;
+        copy.allowExisting = this.allowExisting;
+        copy.fake = this.fake;
+        copy.fakeVersion = this.fakeVersion;
+        copy.fakeConfirmed = this.fakeConfirmed;
         copy.ormTemplate = this.ormTemplate;
         copy.captureBeforeImage = this.captureBeforeImage;
         copy.beforeImageLimits = this.beforeImageLimits;

@@ -165,8 +165,12 @@ git config core.hooksPath .githooks
 `nop-cli db-migration` 是数据库迁移引擎的 CLI 入口。它只注册引擎已经实现的操作，命令树：
 
 ```
-nop-cli db-migration migrate
-nop-cli db-migration rollback --version V
+nop-cli db-migration migrate [--fake --version V] [--allow-existing] [--out-of-order MODE]
+nop-cli db-migration validate [--json] [--out-of-order MODE]
+nop-cli db-migration info [--json]
+nop-cli db-migration baseline --version V [--confirm]
+nop-cli db-migration rollback (--to V | --count N | --last | --version V) [--dry-run] [--allow-destructive-rollback]
+nop-cli db-migration rollback --fake --version V [--confirm]
 nop-cli db-migration repair --version V (--resume | --compensate | --mark-applied | --align-checksum | --remove-failed)
 nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 ```
@@ -188,9 +192,23 @@ nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 | 0 | 命令成功 |
 | 1 | 其他失败：锁超时/丢失、账本升级未完成、校验或阻塞失败、未知异常 |
 | 2 | 用法错误：未知子命令/选项、缺必填参数、`repair` 的动作不是恰好一个 |
-| 3 | 需要人工修复：`nop.err.db-migration.migration-dirty`、`nop.err.db-migration.compensation-failed` |
+| 3 | 需要人工修复：`nop.err.db-migration.migration-dirty`、`nop.err.db-migration.compensation-failed`；`validate` 的结果只有 `DIRTY_MIGRATION` 时 |
 
-尚未注册的子命令：`plan`、`validate`、`info`、`baseline`、`fake`、`generate`，以及多版本回滚选择（`--to` / `--count` / `--last` / `--dry-run`）。调用未注册的命令或选项是用法错误（退出码 2），不会返回成功。
+`validate` 是只读诊断：不持整轮迁移锁、不建账本、不写任何行。它按设计 04 §7.1 的问题码表输出文本或 `--json` 结构化结果；每个问题条目都携带 `repairActions`（可用修复动作，来自与 `repair` 相同的单一决策表，见下）。无 ERROR（含仅 WARN）退出码 0，ERROR 恰为 `DIRTY_MIGRATION` 退出码 3，其他 ERROR（含 `FAILED_MIGRATION` / `RUNNING_MIGRATION`）退出码 1。
+
+`--out-of-order MODE` 只声明在 `validate` / `migrate` 上，覆盖 `nop.db.migration.out-of-order`（`fail` 缺省、`ignore`、`execute`）：`fail` 阻断，`ignore` 跳过且不写账本，`execute` 按文件顺序执行并由 `info` 标注乱序执行；未知值类型化失败。
+
+`info` 是只读诊断：不持整轮迁移锁、不建账本、不写任何行。它按设计 04 §7.2 输出 12 个推导状态（已解析集合 × 账本，不存储重复状态）：文本为对齐表（version / type / state / applied / installedOn / ms / flags / errorCode / actions），`--json` 为同一模型的结构化数组（含 `repairActions`）；账本原始 token 保留在 `ledgerState`。正常退出码 0，读取/一致性失败（含未知账本 token）退出码 1，用法错误 2。
+
+`baseline` 接管存量库：`baseline --version V [--confirm]` 在 V 处写一条 `MARKED_RAN` + `baseline=true` + `type=BASELINE` 的历史行（不分配 APPLY attempt、不写 change 行、`fake` 保持 null），有效基线（该行与 `nop.db.migration.baseline-version` 的最大值）以下/等于的迁移被接管，不执行也不落种子行。`--version` 必填；提高基线需 `--confirm`，降低基线类型化拒绝。任意残留（`RUNNING` / `ROLLING_BACK` / `DIRTY`）退出码 3，其余前置条件拒绝为 1。
+
+非空 schema 且账本不存在时，`migrate` 默认拒绝（`nop.err.db-migration.existing-schema-without-ledger`），提示先 `baseline` 或显式 `--allow-existing`。`--allow-existing` 只跳过该保护，不写基线行；探测只覆盖迁移脚本引用的表（尽力而为，无可探测表时 WARN 后放行）。
+
+`migrate --fake --version V` 只写一条 `SUCCEEDED+fake` 历史行（`fake=true`，分配一个 APPLY attempt，不写 change 行、不执行 DDL/DML），版本必须显式给出且不在基线范围内；`rollback --fake --version V [--confirm]` 只取消标记（`SUCCEEDED+fake → PENDING` 或非 baseline 的 `MARKED_RAN → PENDING`），不执行逆操作。两个变体在存在任意残留（`RUNNING` / `ROLLING_BACK` / `DIRTY`）时退出码 3；取消 `SUCCEEDED+fake` 行需要 `--confirm`。`--fake` 只接受 `--version` 选择器，不能与 `--dry-run` / `--to` / `--count` / `--last` / `--allow-destructive-rollback` 同时使用。
+
+`repair` 每次只执行一个显式动作（`--resume` / `--compensate` / `--mark-applied` / `--align-checksum` / `--remove-failed`），必须带 `--version V`；`--mark-applied` / `--align-checksum` / `--remove-failed` 需要 `--confirm`，`--compensate` 在需要时另需 `--allow-destructive`。`validate` / `info` 的 `repairActions` 给出该版本可用的动作（残留码来自恢复门，非残留码来自唯一的显式分类器），但从不自动选择：缺动作或给多个动作仍是用法错误（退出码 2）。`--mark-applied` 写入的是 `SUCCEEDED+fake` 行，可用 `rollback --fake --version V --confirm` 取消；`LEDGER_SCHEMA_MISMATCH` 没有 repair 动作，只能用 `upgrade-ledger`。
+
+尚未注册的子命令：`plan`、`generate`。调用未注册的命令或选项是用法错误（退出码 2），不会返回成功。
 
 ## 6. 已知问题与陷阱
 

@@ -17,6 +17,7 @@ import io.nop.db.migration.core.MigrationEntryConfig;
 import io.nop.db.migration.core.MigrationRecord;
 import io.nop.db.migration.core.MigrationResult;
 import io.nop.db.migration.core.MigrationLockConfig;
+import io.nop.orm.IOrmTemplate;
 import picocli.CommandLine;
 
 import java.io.PrintStream;
@@ -48,6 +49,7 @@ public abstract class AbstractDbMigrationCommand {
 
     protected MigrationContextFactory contextFactory;
     protected IJdbcTemplate jdbcTemplate;
+    protected IOrmTemplate ormTemplate;
     protected IMigrationEngine migrationEngine;
     protected Supplier<IMigrationEngine> migrationEngineSupplier;
 
@@ -76,6 +78,14 @@ public abstract class AbstractDbMigrationCommand {
 
     public IJdbcTemplate getJdbcTemplate() {
         return jdbcTemplate;
+    }
+
+    public void setOrmTemplate(IOrmTemplate ormTemplate) {
+        this.ormTemplate = ormTemplate;
+    }
+
+    public IOrmTemplate getOrmTemplate() {
+        return ormTemplate;
     }
 
     public void setMigrationEngine(IMigrationEngine migrationEngine) {
@@ -133,7 +143,7 @@ public abstract class AbstractDbMigrationCommand {
      * the context-only options.
      */
     protected MigrationContext newContext(String querySpace) {
-        MigrationContext context = contextFactory.create(querySpace, jdbcTemplate);
+        MigrationContext context = contextFactory.create(querySpace, jdbcTemplate, ormTemplate);
         options.applyTo(context);
         return context;
     }
@@ -209,9 +219,19 @@ public abstract class AbstractDbMigrationCommand {
         for (MigrationRecord record : result.getRecords()) {
             out.println("[db-migration]   version=" + record.getVersion()
                     + " state=" + record.getState()
+                    + (record.isFake() ? " fake=true" : "")
                     + " success=" + record.isSuccess()
                     + " time=" + record.getExecutionTime() + "ms"
                     + (record.getErrorCode() == null ? "" : " error=" + record.getErrorCode()));
+        }
+        if (result.getOutOfOrderPolicy() != null) {
+            // D7: the same summary for the three policies; skipped and executed versions
+            // are structured fields of the result, not log text
+            out.println("[db-migration] out-of-order policy="
+                    + result.getOutOfOrderPolicy().getToken()
+                    + " versions=" + result.getOutOfOrderVersions()
+                    + " skipped=" + result.getOutOfOrderSkippedVersions()
+                    + " executed=" + result.getOutOfOrderExecutedVersions());
         }
         out.println("[db-migration] executed=" + result.getExecutedCount()
                 + " success=" + result.isSuccess()

@@ -199,7 +199,10 @@ stateDiagram-v2
     DIRTY --> RUNNING: repair --resume (guards ok)
     DIRTY --> SUCCEEDED: repair --mark-applied
     DIRTY --> PENDING: repair --compensate
-    PENDING --> MARKED_RAN: baseline / migrate --fake / precondition MARK_RAN
+    PENDING --> MARKED_RAN: baseline / precondition MARK_RAN
+    PENDING --> SUCCEEDED: migrate --fake (fake=true)
+    SUCCEEDED --> PENDING: rollback --fake (fake row only)
+    MARKED_RAN --> PENDING: rollback --fake (non-baseline only)
     SUCCEEDED --> ROLLING_BACK: beginRollback
     ROLLING_BACK --> ROLLED_BACK: completeRollback
     ROLLING_BACK --> DIRTY: compensation failed
@@ -221,6 +224,16 @@ stateDiagram-v2
 | `RUNNING` → `PENDING` | 崩溃恢复把残留运行行退回待定 |
 
 history 的 `FAILED` / `DIRTY` 复位只允许由显式的 `repair` 子动作执行；普通 `migrate` / `rollback` 不得走这些边，遇到时以类型化错误拒绝，而不是静默跳过或自动重试。
+
+**fake-only 边表**（`migrate --fake` / `rollback --fake` 专用；普通与 repair 面都不可达）：
+
+| 边 | 触发 | 条件更新谓词 | 普通命令可达性 |
+|---|---|---|---|
+| `PENDING → SUCCEEDED` | `migrate --fake --version V`：单条条件更新，`fake=true`，同一次更新分配 APPLY attempt（`attempt=apply_attempt=旧值+1`），不经过 `RUNNING`、不写 change 行 | `version + PENDING + attempt` | 否：普通 `migrate` 的 `PENDING → SUCCEEDED` 是 `INVALID` |
+| `SUCCEEDED → PENDING` | `rollback --fake --version V` 取消 `SUCCEEDED+fake` 标记：清 `fake`（回到 null），不改 attempt / `apply_attempt` / checksum | `version + SUCCEEDED + attempt + fake=true` | 否：普通 `rollback` 走 `SUCCEEDED → ROLLING_BACK` |
+| `MARKED_RAN → PENDING` | `rollback --fake --version V` 取消非 baseline 的 `MARKED_RAN` 标记 | `version + MARKED_RAN + attempt + baseline 非 true + fake 非 true` | 否：普通与 repair 面均为 `UNSUPPORTED` |
+
+这三条边只由 `LedgerStateMachine` 的 fake 专用分类器放行；`historyTransition` / `repairHistoryTransition` 的结论不变。fake 写仍是 fencing 条件更新：0 行是类型化的并发冲突，不重试。
 
 补偿不引入新状态：`repair --compensate` 运行期间 history 保持 `DIRTY`，全部逆操作成功后走既有的 `DIRTY → PENDING`，部分成功或失败保持 `DIRTY`；补偿 attempt 只在 change 行，不改变 history 的 attempt/`attempt_kind`（§5.3）。不使用 `ROLLING_BACK` 表达补偿，也不存在 `COMPENSATING` 状态。
 
@@ -327,7 +340,7 @@ flowchart LR
 - `nop.db.migration.parse-mode`（`strict` / `legacy`，缺省 `strict`）
 - `nop.db.migration.location-modes`（`path=mode` 列表，`mode` 为 `strict` / `legacy`；未列出的 location 取 `parse-mode`）
 - `nop.db.migration.out-of-order`（`fail` / `ignore` / `execute`，缺省 `fail`）
-- `nop.db.migration.baseline-version`（可选）
+- `nop.db.migration.baseline-version`（可选；有效基线的内存下界：低于等于它的已解析迁移被接管，不执行、不落种子行、不写账本行；显式基线行由 `baseline` 命令写入）
 - `nop.db.migration.lock-provider`（`auto` / `resource-lock` / `guard-table`，缺省 `auto`；引擎 bean 初始化期解析一次，选定后运行期失败绝不切换载体）
 - `nop.db.migration.lock-wait-timeout`（获取锁的最长等待，缺省 `30s`；不限制命令总时长）
 - `nop.db.migration.lock-lease-time`（锁租期，缺省 `60s`；续期周期为其三分之一；合法值要求 `> 0` 且 `租期/3 >= 1ms`）

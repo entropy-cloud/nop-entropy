@@ -7,36 +7,154 @@
  */
 package io.nop.cli.commands;
 
+import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationResult;
+import io.nop.db.migration.core.RollbackPlan;
+import io.nop.db.migration.core.RollbackSelection;
 import picocli.CommandLine;
 
 import java.util.concurrent.Callable;
 
 /**
- * {@code db-migration rollback --version V}: rolls back exactly the latest applied
- * version (plan D4). Multi-version selection ({@code --to} / {@code --count} /
- * {@code --last} / {@code --dry-run}) belongs to a later work item.
+ * {@code db-migration rollback}: rolls back the versions selected by exactly one of
+ * {@code --to V}, {@code --count N}, {@code --last} or the compatible {@code --version V},
+ * optionally as a read-only preview ({@code --dry-run}, plan D8/D11).
+ *
+ * <p>The command is a thin adapter: it only checks the parameter shape (exactly one
+ * selector, {@code --count N >= 1}, exit code 2) and delegates the selection, the state
+ * gate, the precheck and the rollback runs to the engine (semantic errors, exit code 1).</p>
+ *
+ * <p>{@code --fake --version V [--confirm]} is the marker-cancelling variant (plan D9): it
+ * accepts no other selector and no {@code --dry-run} / {@code --allow-destructive-rollback},
+ * and it delegates the version lookup and the reverse gate to the engine. Cancelling a
+ * {@code SUCCEEDED+fake} row requires {@code --confirm}; a non-baseline {@code MARKED_RAN}
+ * row does not.</p>
  */
 @CommandLine.Command(name = "rollback", mixinStandardHelpOptions = true,
-        description = "Roll back the latest applied migration version")
+        description = "Roll back applied migrations (--to V | --count N | --last | --version V) [--dry-run]")
 public class CliDbMigrationRollbackCommand extends AbstractDbMigrationCommand implements Callable<Integer> {
 
-    @CommandLine.Option(names = "--version", required = true, paramLabel = "V",
-            description = "Version to roll back; it must be the latest applied version")
+    @CommandLine.Option(names = "--version", paramLabel = "V",
+            description = "Single version to roll back (compatible alias): it must be the latest "
+                    + "applied version, or a resumable rollback attempt of it")
     protected String version;
+
+    @CommandLine.Option(names = "--to", paramLabel = "V",
+            description = "Roll back every applied version strictly above V (V stays untouched)")
+    protected String to;
+
+    @CommandLine.Option(names = "--count", paramLabel = "N",
+            description = "Roll back the newest N applied versions")
+    protected Integer count;
+
+    @CommandLine.Option(names = "--last", description = "Roll back the newest applied version")
+    protected boolean last;
+
+    @CommandLine.Option(names = "--dry-run",
+            description = "Print the inverse plan without executing it and without writing the ledger")
+    protected boolean dryRun;
+
+    @CommandLine.Option(names = "--fake",
+            description = "Cancel a fake applied marker without executing an inverse operation "
+                    + "(requires --version V)")
+    protected boolean fake;
+
+    @CommandLine.Option(names = "--confirm",
+            description = "Confirm cancelling a SUCCEEDED+fake row")
+    protected boolean confirm;
 
     @Override
     public Integer call() {
+        if (fake) {
+            if (version == null || to != null || count != null || last
+                    || dryRun || options.getAllowDestructiveRollback() != null) {
+                err.println("[db-migration] rollback --fake accepts only --version V [--confirm]: "
+                        + "it cancels a ledger marker and executes no inverse operation");
+                return CommandLine.ExitCode.USAGE;
+            }
+        } else if (confirm) {
+            err.println("[db-migration] --confirm is only valid with --fake");
+            return CommandLine.ExitCode.USAGE;
+        }
+        RollbackSelection selection = selection();
+        if (selection == null) {
+            return CommandLine.ExitCode.USAGE;
+        }
         return run(() -> {
             if (!prepare()) {
                 return DbMigrationExitCodes.FAILURE;
             }
             return runForQuerySpaces(querySpace -> {
-                MigrationResult result = engine().rollback(version, newContext(querySpace));
+                MigrationContext context = newContext(querySpace);
+                if (fake) {
+                    context.setFake(true);
+                    context.setFakeConfirmed(confirm);
+                    MigrationResult result = engine().rollback(version, context);
+                    printResult(querySpace, result);
+                    return result != null && result.isSuccess()
+                            ? DbMigrationExitCodes.SUCCESS : DbMigrationExitCodes.FAILURE;
+                }
+                if (dryRun) {
+                    RollbackPlan plan = engine().planRollback(selection, context);
+                    printPlan(querySpace, plan);
+                    return plan.isExecutable()
+                            ? DbMigrationExitCodes.SUCCESS : DbMigrationExitCodes.FAILURE;
+                }
+                MigrationResult result = engine().rollback(selection, context);
                 printResult(querySpace, result);
                 return result != null && result.isSuccess()
                         ? DbMigrationExitCodes.SUCCESS : DbMigrationExitCodes.FAILURE;
             });
         });
+    }
+
+    /**
+     * The one selector of the invocation, or {@code null} after printing a usage error
+     * (picocli exits with code 2 for a rejected parameter shape).
+     */
+    private RollbackSelection selection() {
+        int given = (version == null ? 0 : 1) + (to == null ? 0 : 1)
+                + (count == null ? 0 : 1) + (last ? 1 : 0);
+        if (given != 1) {
+            err.println("[db-migration] rollback requires exactly one selector: "
+                    + "--to V | --count N | --last | --version V (given " + given + ")");
+            return null;
+        }
+        if (count != null && count < 1) {
+            err.println("[db-migration] --count must be at least 1 (given " + count + ")");
+            return null;
+        }
+        if (version != null) {
+            return RollbackSelection.version(version);
+        }
+        if (to != null) {
+            return RollbackSelection.to(to);
+        }
+        if (count != null) {
+            return RollbackSelection.count(count);
+        }
+        return RollbackSelection.last();
+    }
+
+    private void printPlan(String querySpace, RollbackPlan plan) {
+        out.println("[db-migration] querySpace=" + querySpace + " dry-run=true");
+        for (String note : plan.getNotes()) {
+            out.println("[db-migration]   note: " + note);
+        }
+        for (RollbackPlan.Entry entry : plan.getEntries()) {
+            out.println("[db-migration]   version=" + entry.getVersion()
+                    + (entry.getPosition() == null ? "" : " position=" + entry.getPosition())
+                    + " forward=" + entry.getForwardChangeId() + "/" + entry.getForwardChangeType()
+                    + " state=" + entry.getForwardState()
+                    + " inverse=" + entry.getInverseChangeId() + "/" + entry.getInverseChangeType()
+                    + " destructive=" + entry.isDestructive()
+                    + (entry.getBeforeImageStatus() == null
+                    ? "" : " beforeImage=" + entry.getBeforeImageStatus())
+                    + (entry.getProblem() == null ? "" : " PROBLEM: " + entry.getProblem()));
+        }
+        for (String finding : plan.getFindings()) {
+            out.println("[db-migration]   finding: " + finding);
+        }
+        out.println("[db-migration] executable=" + plan.isExecutable());
     }
 }

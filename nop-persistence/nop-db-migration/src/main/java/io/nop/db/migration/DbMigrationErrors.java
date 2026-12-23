@@ -81,6 +81,9 @@ public interface DbMigrationErrors {
     String ARG_RESOLVED_PROVIDER = "resolved";
     String ARG_LATEST_VERSION = "latestVersion";
     String ARG_REQUIRED_EVIDENCE = "requiredEvidence";
+    String ARG_PROBLEM_CODES = "problemCodes";
+    String ARG_BASELINE_VERSION = "baselineVersion";
+    String ARG_TABLES = "tables";
 
     ErrorCode ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE = ErrorCode.define(
         "nop.err.db-migration.unknown-change-type",
@@ -327,9 +330,9 @@ public interface DbMigrationErrors {
         ARG_MIGRATION_PATH, ARG_IDENTITY_FIELD, ARG_DECLARED_VALUE, ARG_DERIVED_VALUE);
 
     /**
-     * The edge exists in the state machine but this work item does not implement it
-     * (repair / recovery edges belong to later work items). It is a loud failure, not
-     * a silent no-op.
+     * The edge exists in the state machine but the calling command does not implement it
+     * (a repair / recovery-only edge is rejected by the ordinary command). It is a loud
+     * failure, not a silent no-op.
      */
     ErrorCode ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION = ErrorCode.define(
         "nop.err.db-migration.unsupported-state-transition",
@@ -694,10 +697,10 @@ public interface DbMigrationErrors {
 
     /**
      * The recovery gate found a residual ledger state (RUNNING / ROLLING_BACK / DIRTY) or the
-     * ledger is otherwise blocked: no migration executes until an explicit repair
-     * ({@code repair} is owned by a later work item). The parameters carry the residual row
-     * identity and the generated repair options; the error is not a generic concurrent
-     * modification and is never overridden by {@code failOnError} / {@code failFast}.
+     * ledger is otherwise blocked: no migration executes until an explicit repair. The
+     * parameters carry the residual row identity and the generated repair options; the error
+     * is not a generic concurrent modification and is never overridden by {@code failOnError}
+     * / {@code failFast}.
      */
     ErrorCode ERR_DB_MIGRATION_MIGRATION_DIRTY = ErrorCode.define(
         "nop.err.db-migration.migration-dirty",
@@ -705,6 +708,17 @@ public interface DbMigrationErrors {
             + "{changeId} of type [{changeType}]): {detail}. Repair options: {repairOptions}",
         ARG_VERSION, ARG_STATE, ARG_ATTEMPT, ARG_CHANGE_ID, ARG_CHANGE_TYPE, ARG_DETAIL,
         ARG_REPAIR_OPTIONS);
+
+    /**
+     * The in-lock precheck of a writing command found blocking problems: the aggregated
+     * problem codes travel as one parameter, so the failure reports the same set the
+     * read-only {@code validate} command shows. An {@code OUT_OF_ORDER} problem is only one
+     * entry of that list, never a separate error path.
+     */
+    ErrorCode ERR_DB_MIGRATION_VALIDATION_FAILED = ErrorCode.define(
+        "nop.err.db-migration.validation-failed",
+        "The migration validation of querySpace [{querySpace}] failed with problem codes {problemCodes}",
+        ARG_QUERY_SPACE, ARG_PROBLEM_CODES);
 
     /**
      * A ledger row read during the residual scan is inconsistent: an unknown state token, a
@@ -870,8 +884,9 @@ public interface DbMigrationErrors {
 
     /**
      * The version-addressed rollback entry requires an explicit target version. There is no
-     * implicit "roll back the latest" default on the version-addressed command (that is the
-     * {@code --last} form of the multi-version rollback, a later work item).
+     * implicit "roll back the latest" default on the version-addressed command (the
+     * multi-version rollback selects explicitly with {@code --last} / {@code --count} /
+     * {@code --to}).
      */
     ErrorCode ERR_DB_MIGRATION_ROLLBACK_VERSION_REQUIRED = ErrorCode.define(
         "nop.err.db-migration.rollback-version-required",
@@ -897,9 +912,10 @@ public interface DbMigrationErrors {
         ARG_VERSION, ARG_STATE, ARG_DETAIL);
 
     /**
-     * Only the latest applied version may be rolled back in this entry. Rolling back an older
-     * version while a newer one is applied would invert the migration order; multi-version
-     * rollback selection is a later work item.
+     * Only the latest applied version may be rolled back through the single-version
+     * {@code --version} alias. Rolling back an older version while a newer one is applied
+     * would invert the migration order; the multi-version rollback selects explicitly with
+     * {@code --last} / {@code --count} / {@code --to}.
      */
     ErrorCode ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_LATEST = ErrorCode.define(
         "nop.err.db-migration.rollback-version-not-latest",
@@ -925,4 +941,73 @@ public interface DbMigrationErrors {
         "nop.err.db-migration.rollback-state-invalid",
         "Cannot roll back migration {version}: {detail}. Next step: {action}",
         ARG_VERSION, ARG_DETAIL, ARG_ACTION);
+
+    /**
+     * The baseline command requires an explicit versioned migration version. There is no
+     * implicit "baseline at the configured lower bound": the configured
+     * {@code nop.db.migration.baseline-version} is an in-memory bound, not a command default.
+     */
+    ErrorCode ERR_DB_MIGRATION_BASELINE_VERSION_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.baseline-version-required",
+        "The baseline command requires an explicit versioned migration version");
+
+    /**
+     * Raising the effective baseline (above the explicit baseline rows / the configured lower
+     * bound) requires an explicit confirmation: it takes even more migrations over.
+     */
+    ErrorCode ERR_DB_MIGRATION_BASELINE_CONFIRMATION_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.baseline-confirmation-required",
+        "Raising the baseline to {version} (current baseline {baselineVersion}) requires an "
+            + "explicit confirmation (--confirm)",
+        ARG_VERSION, ARG_BASELINE_VERSION);
+
+    /**
+     * The baseline command can not take over the version: the row is not a pristine seed row,
+     * the version is repeatable, the baseline would move backwards or an applied migration is
+     * below it. It is always a typed rejection with zero writes.
+     */
+    ErrorCode ERR_DB_MIGRATION_BASELINE_NOT_APPLICABLE = ErrorCode.define(
+        "nop.err.db-migration.baseline-not-applicable",
+        "Cannot write the baseline {version}: {detail} (state [{state}], attempt {attempt})",
+        ARG_VERSION, ARG_DETAIL, ARG_STATE, ARG_ATTEMPT);
+
+    /**
+     * {@code migrate} found a non-empty schema while the migration ledger does not exist.
+     * Running the migrations would collide with the unmanaged schema, so the takeover has to
+     * be explicit: a {@code baseline} row or {@code --allow-existing}.
+     */
+    ErrorCode ERR_DB_MIGRATION_EXISTING_SCHEMA_WITHOUT_LEDGER = ErrorCode.define(
+        "nop.err.db-migration.existing-schema-without-ledger",
+        "The schema of querySpace [{querySpace}] already contains the migration tables {tables} "
+            + "but the migration ledger does not exist: take the database over with "
+            + "baseline --version V, or pass --allow-existing explicitly",
+        ARG_QUERY_SPACE, ARG_TABLES);
+
+    /**
+     * {@code migrate --fake} requires an explicit migration version: the fake mode does not
+     * use a target selector and there is no implicit target (plan D9/F10).
+     */
+    ErrorCode ERR_DB_MIGRATION_FAKE_VERSION_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.fake-version-required",
+        "The fake mode requires an explicit migration version (--version V)");
+
+    /**
+     * The fake entry can not write or cancel the marker of this version: it is not resolved,
+     * filtered, repeatable, at or below the baseline, already applied, or the row is not a
+     * cancellable fake marker. It is always a typed rejection with zero writes (plan D9).
+     */
+    ErrorCode ERR_DB_MIGRATION_FAKE_NOT_APPLICABLE = ErrorCode.define(
+        "nop.err.db-migration.fake-not-applicable",
+        "Cannot {action} the fake marker of migration {version}: {detail} "
+            + "(state [{state}], attempt {attempt})",
+        ARG_ACTION, ARG_VERSION, ARG_DETAIL, ARG_STATE, ARG_ATTEMPT);
+
+    /**
+     * Cancelling a {@code SUCCEEDED+fake} row changes the meaning of the ledger (the row stops
+     * being execution evidence), so it requires an explicit confirmation (plan D9/F11).
+     */
+    ErrorCode ERR_DB_MIGRATION_FAKE_CONFIRMATION_REQUIRED = ErrorCode.define(
+        "nop.err.db-migration.fake-confirmation-required",
+        "Cancelling the fake marker of migration {version} requires an explicit confirmation (--confirm)",
+        ARG_VERSION);
 }

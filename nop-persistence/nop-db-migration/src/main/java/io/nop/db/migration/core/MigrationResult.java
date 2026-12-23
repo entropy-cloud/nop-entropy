@@ -17,6 +17,12 @@ public class MigrationResult {
     
     private List<MigrationRecord> records = new ArrayList<>();
     private List<MigrationDiagnostic> diagnostics = new ArrayList<>();
+    private List<String> baselineSkippedVersions = new ArrayList<>();
+    private MigrationOutOfOrderPolicy outOfOrderPolicy;
+    private List<String> outOfOrderVersions = new ArrayList<>();
+    private List<String> outOfOrderSkippedVersions = new ArrayList<>();
+    private List<String> outOfOrderExecutedVersions = new ArrayList<>();
+    private MigrationValidationResult precheck;
     private boolean success = true;
     private String errorMessage;
     
@@ -63,6 +69,107 @@ public class MigrationResult {
     }
 
     /**
+     * The resolved versions that were not executed because the effective baseline takes them
+     * over (plan D5). The list is the structured summary of the skip: a taken-over migration
+     * is never a silent {@code continue}, it is reported here and by {@code info} as
+     * {@code BASELINE}.
+     */
+    public List<String> getBaselineSkippedVersions() {
+        return baselineSkippedVersions;
+    }
+
+    public void setBaselineSkippedVersions(List<String> baselineSkippedVersions) {
+        this.baselineSkippedVersions = baselineSkippedVersions != null
+                ? baselineSkippedVersions : new ArrayList<>();
+    }
+
+    public void addBaselineSkippedVersion(String version) {
+        if (version != null && !baselineSkippedVersions.contains(version)) {
+            baselineSkippedVersions.add(version);
+        }
+    }
+
+    /**
+     * The effective out-of-order policy of the command (plan D7), or {@code null} when the
+     * command does not classify out-of-order migrations.
+     */
+    public MigrationOutOfOrderPolicy getOutOfOrderPolicy() {
+        return outOfOrderPolicy;
+    }
+
+    public void setOutOfOrderPolicy(MigrationOutOfOrderPolicy outOfOrderPolicy) {
+        this.outOfOrderPolicy = outOfOrderPolicy;
+    }
+
+    /**
+     * Every out-of-order candidate of the command, whether it was skipped or executed. The
+     * list is the structured summary of the three policies: an out-of-order migration is
+     * never an invisible branch.
+     */
+    public List<String> getOutOfOrderVersions() {
+        return outOfOrderVersions;
+    }
+
+    public void setOutOfOrderVersions(List<String> outOfOrderVersions) {
+        this.outOfOrderVersions = outOfOrderVersions != null
+                ? new ArrayList<>(outOfOrderVersions) : new ArrayList<>();
+    }
+
+    /**
+     * The candidates skipped by the {@code ignore} policy. They were skipped before any
+     * ledger write: the list is the evidence that nothing was seeded or executed for them.
+     */
+    public List<String> getOutOfOrderSkippedVersions() {
+        return outOfOrderSkippedVersions;
+    }
+
+    public void setOutOfOrderSkippedVersions(List<String> outOfOrderSkippedVersions) {
+        this.outOfOrderSkippedVersions = outOfOrderSkippedVersions != null
+                ? outOfOrderSkippedVersions : new ArrayList<>();
+    }
+
+    public void addOutOfOrderSkippedVersion(String version) {
+        if (version != null && !outOfOrderSkippedVersions.contains(version)) {
+            outOfOrderSkippedVersions.add(version);
+        }
+    }
+
+    /**
+     * The candidates executed by the {@code execute} policy, in file order. The ledger's
+     * {@code installedOn} is the execution-order evidence; this list makes the decision
+     * visible without reading timestamps.
+     */
+    public List<String> getOutOfOrderExecutedVersions() {
+        return outOfOrderExecutedVersions;
+    }
+
+    public void setOutOfOrderExecutedVersions(List<String> outOfOrderExecutedVersions) {
+        this.outOfOrderExecutedVersions = outOfOrderExecutedVersions != null
+                ? outOfOrderExecutedVersions : new ArrayList<>();
+    }
+
+    public void addOutOfOrderExecutedVersion(String version) {
+        if (version != null && !outOfOrderExecutedVersions.contains(version)) {
+            outOfOrderExecutedVersions.add(version);
+        }
+    }
+
+    /**
+     * The in-lock validate precheck of the command (plan D3/Phase 1b): the full problem
+     * list, its severity counts and the effective out-of-order policy. It is set when the
+     * command passed its precheck; a blocking precheck throws instead of returning a
+     * result. Non-blocking problems are also copied into {@link #getDiagnostics()} with
+     * their problem code.
+     */
+    public MigrationValidationResult getPrecheck() {
+        return precheck;
+    }
+
+    public void setPrecheck(MigrationValidationResult precheck) {
+        this.precheck = precheck;
+    }
+
+    /**
      * The diagnostics of one severity, in insertion order.
      */
     public List<MigrationDiagnostic> getDiagnostics(MigrationDiagnostic.Severity severity) {
@@ -95,10 +202,12 @@ public class MigrationResult {
     public int getExecutedCount() {
         // only successful records count as executed; failed records stay
         // visible through getRecords(). A MARKED_RAN record is applied but was
-        // never executed (D4), so it is excluded by the SUCCEEDED state and
-        // stays visible through the record's state instead.
+        // never executed (D4), and a fake SUCCEEDED record (migrate --fake /
+        // repair --mark-applied) is applied without executing either, so both
+        // stay visible through the record's state / fake flag instead.
         return (int) records.stream()
-                .filter(record -> LedgerStates.SUCCEEDED.equals(record.getState()))
+                .filter(record -> LedgerStates.SUCCEEDED.equals(record.getState())
+                        && !record.isFake())
                 .count();
     }
 

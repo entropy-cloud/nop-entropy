@@ -732,6 +732,8 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
         context.setDialect(dialect);
         context.setQuerySpace("default");
         context.setInstalledBy("matrix-test");
+        // the fixture pre-creates the target table to exercise the change itself
+        context.setAllowExisting(true);
         context.setMigrationPaths(new ArrayList<>());
         List<DbChangeModel> changes = new ArrayList<>();
         if (first != null) {

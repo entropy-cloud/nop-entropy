@@ -75,6 +75,21 @@ public final class LedgerStateMachine {
             LedgerStates.FAILED, setOf(LedgerStates.RUNNING, LedgerStates.PENDING),
             LedgerStates.DIRTY, setOf(LedgerStates.RUNNING, LedgerStates.SUCCEEDED, LedgerStates.PENDING));
 
+    /**
+     * History edges that only the explicit fake entries may perform (design 01 §6.2,
+     * plan D13): {@code migrate --fake} writes {@code PENDING -> SUCCEEDED(fake)} in one
+     * conditional update, and {@code rollback --fake} cancels a marker with
+     * {@code SUCCEEDED(fake) -> PENDING} or {@code MARKED_RAN -> PENDING}.
+     *
+     * <p>The table is separate from the normal and repair tables on purpose: a normal
+     * {@code migrate} / {@code rollback} keeps rejecting these edges, so the fake-only
+     * edges can never be reached by an ordinary command.</p>
+     */
+    private static final Map<String, Set<String>> HISTORY_FAKE = edges(
+            LedgerStates.PENDING, setOf(LedgerStates.SUCCEEDED),
+            LedgerStates.SUCCEEDED, setOf(LedgerStates.PENDING),
+            LedgerStates.MARKED_RAN, setOf(LedgerStates.PENDING));
+
     private static final Map<String, Set<String>> CHANGE_SUPPORTED = edges(
             LedgerStates.RUNNING, setOf(LedgerStates.SUCCEEDED, LedgerStates.FAILED,
                     LedgerStates.ALREADY_SATISFIED),
@@ -162,6 +177,21 @@ public final class LedgerStateMachine {
     }
 
     /**
+     * Classifies one history edge on the <b>fake</b> surface: only the fake-only edges of
+     * {@link #HISTORY_FAKE} are supported. The normal surface keeps rejecting them, so an
+     * ordinary command can never perform a fake write.
+     */
+    public static Support fakeHistoryTransition(String from, String to) {
+        if (to == null || !isKnownHistoryState(to)) {
+            return Support.INVALID;
+        }
+        if (from != null && !isKnownHistoryState(from)) {
+            return Support.INVALID;
+        }
+        return contains(HISTORY_FAKE, from, to) ? Support.SUPPORTED : Support.INVALID;
+    }
+
+    /**
      * Classifies one change edge.
      */
     public static Support changeTransition(String from, String to) {
@@ -232,6 +262,22 @@ public final class LedgerStateMachine {
                         .param(ARG_VERSION, version)
                         .param(ARG_STATE, from)
                         .param(ARG_EXPECTED_STATE, to);
+        }
+    }
+
+    /**
+     * Requires one fake-only history edge, otherwise fails loudly. Only the explicit fake
+     * entries call this; the normal and repair surfaces remain unchanged.
+     */
+    public static void requireFakeHistoryTransition(String version, String from, String to) {
+        if (from != null && !isKnownHistoryState(from)) {
+            throw unknownState(from, "nop_db_migration_history");
+        }
+        if (fakeHistoryTransition(from, to) != Support.SUPPORTED) {
+            throw new NopException(ERR_DB_MIGRATION_INVALID_STATE_TRANSITION)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_STATE, from)
+                    .param(ARG_EXPECTED_STATE, to);
         }
     }
 

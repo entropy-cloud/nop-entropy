@@ -189,14 +189,17 @@ class TestMigrationEngine extends AbstractMigrationTestCase {
         assertEquals(1, failedResult.getRecords().size());
         assertFalse(failedResult.getRecords().get(0).isSuccess());
 
-        // The v2 state machine owns FAILED -> RUNNING/PENDING as a repair edge:
-        // a plain migrate is a typed rejection, never a silent retry or a PK conflict
+        // A FAILED history row is a global problem of the in-lock precheck (plan F14):
+        // a plain migrate is a typed rejection, never a silent retry, a blind replay or
+        // a PK conflict. The repair command owns the FAILED -> RUNNING/PENDING edge.
         MigrationContext retryContext = createMigrationContext(
             Collections.singletonList(createCreateTableMigration("1.0.0", "Fixed migration")));
         NopException e = assertThrows(NopException.class, () -> migrationEngine.migrate(retryContext),
             "retry after a failed attempt must be rejected until an explicit repair");
-        assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION.getErrorCode(),
+        assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_VALIDATION_FAILED.getErrorCode(),
             e.getErrorCode());
+        assertTrue(String.valueOf(e.getParam(DbMigrationErrors.ARG_PROBLEM_CODES))
+                .contains(MigrationProblemCode.FAILED_MIGRATION.name()));
 
         MigrationHistoryManager historyManager = new MigrationHistoryManager(jdbcTemplate, "default");
         assertEquals(LedgerStates.FAILED, historyManager.getMigrationByVersion("1.0.0").getState(),

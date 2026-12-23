@@ -9,6 +9,7 @@ package io.nop.cli.commands;
 
 import io.nop.db.migration.core.MigrationRepairRequest;
 import io.nop.db.migration.core.MigrationRepairResult;
+import io.nop.db.migration.core.RepairOption;
 import picocli.CommandLine;
 
 import java.util.concurrent.Callable;
@@ -44,7 +45,9 @@ public class CliDbMigrationRepairCommand extends AbstractDbMigrationCommand impl
         @CommandLine.Option(names = "--compensate", description = "Compensate the successful prefix")
         protected boolean compensate;
 
-        @CommandLine.Option(names = "--mark-applied", description = "Mark the attempt as applied")
+        @CommandLine.Option(names = "--mark-applied",
+                description = "Mark the attempt as applied (writes SUCCEEDED+fake; cancel with "
+                        + "rollback --fake --version V --confirm)")
         protected boolean markApplied;
 
         @CommandLine.Option(names = "--align-checksum", description = "Align the stored checksum")
@@ -61,7 +64,7 @@ public class CliDbMigrationRepairCommand extends AbstractDbMigrationCommand impl
                 return DbMigrationExitCodes.FAILURE;
             }
             return runForQuerySpaces(querySpace -> {
-                MigrationRepairRequest request = MigrationRepairRequest.ofTokens(version, actionToken());
+                MigrationRepairRequest request = MigrationRepairRequest.of(actionKind(), version);
                 if (confirm) {
                     request = request.withConfirmation();
                 }
@@ -75,21 +78,21 @@ public class CliDbMigrationRepairCommand extends AbstractDbMigrationCommand impl
         });
     }
 
-    private String actionToken() {
+    private RepairOption.Kind actionKind() {
         if (action.resume) {
-            return "RESUME";
+            return RepairOption.Kind.RESUME;
         }
         if (action.compensate) {
-            return "COMPENSATE";
+            return RepairOption.Kind.COMPENSATE;
         }
         if (action.markApplied) {
-            return "MARK_APPLIED";
+            return RepairOption.Kind.MARK_APPLIED;
         }
         if (action.alignChecksum) {
-            return "ALIGN_CHECKSUM";
+            return RepairOption.Kind.ALIGN_CHECKSUM;
         }
         if (action.removeFailed) {
-            return "REMOVE_FAILED";
+            return RepairOption.Kind.REMOVE_FAILED;
         }
         throw new IllegalStateException("the exclusive repair action group must select exactly one action");
     }

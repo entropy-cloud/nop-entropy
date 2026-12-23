@@ -208,6 +208,8 @@ class TestRunOnAlwaysReplayGate extends AbstractMigrationTestCase {
         context.setDialect(dialect);
         context.setQuerySpace(QS);
         context.setInstalledBy("run-on-test");
+        // the fixture pre-creates the target table to exercise the replay gate
+        context.setAllowExisting(true);
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(Arrays.asList(migrations)));
         return context;

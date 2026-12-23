@@ -429,6 +429,21 @@ class TestDbMigrationStartupInitializer extends AbstractMigrationTestCase {
         }
 
         @Override
+        public io.nop.db.migration.core.MigrationValidationResult validate(MigrationContext context) {
+            throw new UnsupportedOperationException("not used by the startup entry");
+        }
+
+        @Override
+        public io.nop.db.migration.core.MigrationInfoResult info(MigrationContext context) {
+            throw new UnsupportedOperationException("not used by the startup entry");
+        }
+
+        @Override
+        public MigrationResult baseline(String version, boolean confirm, MigrationContext context) {
+            throw new UnsupportedOperationException("not used by the startup entry");
+        }
+
+        @Override
         public MigrationResult rollback(RollbackSelection selection, MigrationContext context) {
             throw new UnsupportedOperationException("not used by the startup entry");
         }

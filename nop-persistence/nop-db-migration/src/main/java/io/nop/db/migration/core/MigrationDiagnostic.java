@@ -13,6 +13,12 @@ package io.nop.db.migration.core;
  *
  * <p>It is the testable signal of {@code CONTINUE} ({@code INFO}) and {@code WARN}
  * ({@code WARN}) precondition actions - callers assert the list, not the log text.</p>
+ *
+ * <p>A diagnostic produced by the in-lock validate precheck (plan Phase 1b) carries the
+ * {@link MigrationProblemCode} it was derived from; a precondition diagnostic has no
+ * problem code. A non-blocking ERROR problem is reported as {@code WARN} because the
+ * command continues: the problem severity stays in the code, the diagnostic severity says
+ * what the command did with it.</p>
  */
 public final class MigrationDiagnostic {
 
@@ -22,6 +28,7 @@ public final class MigrationDiagnostic {
     }
 
     private final Severity severity;
+    private final MigrationProblemCode code;
     private final String version;
     private final String preconditionId;
     private final String preconditionType;
@@ -29,7 +36,22 @@ public final class MigrationDiagnostic {
 
     public MigrationDiagnostic(Severity severity, String version, String preconditionId,
                                String preconditionType, String message) {
+        this(null, severity, version, preconditionId, preconditionType, message);
+    }
+
+    /**
+     * A precheck diagnostic: the problem code is the stable identity, the message is the
+     * problem message plus its detail.
+     */
+    public MigrationDiagnostic(MigrationProblemCode code, Severity severity, String version,
+                               String message) {
+        this(code, severity, version, null, null, message);
+    }
+
+    private MigrationDiagnostic(MigrationProblemCode code, Severity severity, String version,
+                                String preconditionId, String preconditionType, String message) {
         this.severity = severity;
+        this.code = code;
         this.version = version;
         this.preconditionId = preconditionId;
         this.preconditionType = preconditionType;
@@ -38,6 +60,11 @@ public final class MigrationDiagnostic {
 
     public Severity getSeverity() {
         return severity;
+    }
+
+    /** The validate problem code, or {@code null} for a precondition diagnostic. */
+    public MigrationProblemCode getCode() {
+        return code;
     }
 
     public String getVersion() {
@@ -58,7 +85,8 @@ public final class MigrationDiagnostic {
 
     @Override
     public String toString() {
-        return "MigrationDiagnostic{" + severity + ", version=" + version
+        return "MigrationDiagnostic{" + severity + (code == null ? "" : ", code=" + code)
+                + ", version=" + version
                 + ", preconditionId=" + preconditionId + ", type=" + preconditionType
                 + ", message=" + message + '}';
     }

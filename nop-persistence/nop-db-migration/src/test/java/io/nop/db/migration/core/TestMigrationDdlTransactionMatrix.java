@@ -118,6 +118,11 @@ class TestMigrationDdlTransactionMatrix extends AbstractMigrationTestCase {
                 "true path: the failure is recorded by a unit outside the rolled-back unit");
         assertEquals(0, changes("1.0.0", 1).size(), "true path: no half ledger row survives");
 
+        // The FAILED row is a global problem of the in-lock precheck (plan F14), so the
+        // second path starts from a repaired ledger: the repair command belongs to a
+        // later work item, here its ledger effect is simulated.
+        executeSql("UPDATE nop_db_migration_history SET state = 'PENDING' WHERE version = '1.0.0'");
+
         // false path: no override + DDL (H2 commits DDL implicitly)
         List<String> falseEvents = MigrationTransactionTestSupport.events();
         MigrationTransactionTestSupport.RecordingTransactionTemplate falseRecorder =
@@ -311,6 +316,8 @@ class TestMigrationDdlTransactionMatrix extends AbstractMigrationTestCase {
         context.setDialect(dialect);
         context.setQuerySpace(QS);
         context.setInstalledBy("test-user");
+        // the fixture pre-creates the target table to exercise the transaction matrix
+        context.setAllowExisting(true);
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(Arrays.asList(migrations)));
         return context;

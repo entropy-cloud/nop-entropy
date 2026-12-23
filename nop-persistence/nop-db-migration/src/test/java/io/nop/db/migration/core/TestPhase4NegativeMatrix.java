@@ -518,6 +518,8 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
         context.setDialect(dialect);
         context.setQuerySpace(QS);
         context.setInstalledBy("negative-matrix");
+        // the fixture pre-creates the object to exercise the negative path
+        context.setAllowExisting(true);
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(List.of(migration)));
         return context;

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI13 Phase 7 scenario B2: byte-identical to v2-only so the applied checksum still matches. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="2.0.0"
+           description="create the second table"
+           author="wi13">
+    <changeset>
+        <createTable id="c-second" name="wi13_second">
+            <columns>
+                <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

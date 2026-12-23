@@ -339,6 +339,8 @@ class TestMigrationUnitTransaction extends AbstractMigrationTestCase {
         context.setDialect(dialect);
         context.setQuerySpace(QS);
         context.setInstalledBy("test-user");
+        // the fixture pre-creates the probe table to exercise the unit transaction
+        context.setAllowExisting(true);
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(Arrays.asList(migrations)));
         return context;

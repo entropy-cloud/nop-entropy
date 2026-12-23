@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI13 Phase 7 scenario B1: below the baseline, taken over and never executed. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="0.9.0"
+           description="create the pre-baseline table"
+           author="wi13">
+    <changeset>
+        <createTable id="c-pre-baseline" name="wi13_pre_baseline">
+            <columns>
+                <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

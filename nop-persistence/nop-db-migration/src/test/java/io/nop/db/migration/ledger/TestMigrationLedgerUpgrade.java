@@ -20,6 +20,7 @@ import io.nop.dataset.IDataRow;
 import io.nop.db.migration.AbstractMigrationTestCase;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationEngine;
+import io.nop.db.migration.core.MigrationOutOfOrderPolicy;
 import io.nop.db.migration.core.MigrationResult;
 import io.nop.db.migration.entity.NopDbMigrationChange;
 import io.nop.db.migration.entity.NopDbMigrationHistory;
@@ -517,8 +518,13 @@ class TestMigrationLedgerUpgrade extends AbstractMigrationTestCase {
         assertFalse(tableExists("pending_e2e_t"));
 
         // the explicit repair is a later work item; simulate its ledger effect
-        executeSql("UPDATE nop_db_migration_history SET state = 'SUCCEEDED' WHERE state = 'DIRTY'");
-        MigrationResult result = engine.migrate(newContext(List.of(pending)));
+        executeSql("UPDATE nop_db_migration_history SET state = 'SUCCEEDED' WHERE state IN ('DIRTY', 'FAILED')");
+        MigrationContext migrateContext = newContext(List.of(pending));
+        // the imported v1 ledger keeps a 200-char non-numeric applied version above 2.0.0,
+        // so the pending version is out of order: the scenario explicitly chooses execute
+        // (fail is the default policy)
+        migrateContext.setOutOfOrderPolicy(MigrationOutOfOrderPolicy.EXECUTE);
+        MigrationResult result = engine.migrate(migrateContext);
 
         assertTrue(result.isSuccess());
         assertTrue(tableExists("pending_e2e_t"));

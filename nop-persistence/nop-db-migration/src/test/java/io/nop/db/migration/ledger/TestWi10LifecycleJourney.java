@@ -35,7 +35,7 @@ import java.util.TreeSet;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_STATE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_APPLIED;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_VALIDATION_FAILED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -180,8 +180,9 @@ class TestWi10LifecycleJourney extends AbstractMigrationTestCase {
         // ---------------------------------------------------------------
         List<String> beforeBlocked = snapshot();
         NopException blocked = assertThrows(NopException.class, () -> engine.migrate(context()));
-        assertEquals(ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION.getErrorCode(), blocked.getErrorCode(),
-                "a FAILED history row is a typed block, never a silent retry or blind replay");
+        assertEquals(ERR_DB_MIGRATION_VALIDATION_FAILED.getErrorCode(), blocked.getErrorCode(),
+                "a FAILED history row is a typed block of the in-lock precheck, never a silent "
+                        + "retry or blind replay");
         assertEquals(beforeBlocked, snapshot(),
                 "the blocked command changes neither the schema nor any history/change row");
 

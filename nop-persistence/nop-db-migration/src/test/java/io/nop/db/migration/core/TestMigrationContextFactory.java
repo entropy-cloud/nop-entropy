@@ -75,6 +75,17 @@ class TestMigrationContextFactory extends AbstractMigrationTestCase {
         assertNull(context.getLockProvider(), "the lock provider is applied through the global config (D14)");
         assertNull(context.getLockWaitTimeoutMillis());
         assertNull(context.getLockLeaseTimeMillis());
+        assertNull(context.getBaselineVersion(), "no configured baseline lower bound by default");
+        assertFalse(context.isAllowExisting(), "the takeover guard is on by default");
+    }
+
+    @Test
+    void testBaselineVersionIsCopiedIntoTheContext() {
+        config.setBaselineVersion("V2.0.0__create_order");
+
+        MigrationContext context = factory.create("default", jdbcTemplate);
+
+        assertEquals("V2.0.0__create_order", context.getBaselineVersion());
     }
 
     @Test

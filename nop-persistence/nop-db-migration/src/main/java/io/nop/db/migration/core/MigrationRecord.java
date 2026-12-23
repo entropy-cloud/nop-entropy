@@ -30,6 +30,11 @@ public class MigrationRecord {
     private Integer attempt;
     private String attemptKind;
     private Integer applyAttempt;
+    /**
+     * Whether the recorded ledger row is a fake marker ({@code migrate --fake} or
+     * {@code repair --mark-applied}): applied by an explicit decision, never executed.
+     */
+    private boolean fake;
     private long executionTime;
     /**
      * Public carrier keeps {@link Date}; the ledger column is a
@@ -133,6 +138,14 @@ public class MigrationRecord {
 
     public void setApplyAttempt(Integer applyAttempt) {
         this.applyAttempt = applyAttempt;
+    }
+
+    public boolean isFake() {
+        return fake;
+    }
+
+    public void setFake(boolean fake) {
+        this.fake = fake;
     }
 
     public long getExecutionTime() {

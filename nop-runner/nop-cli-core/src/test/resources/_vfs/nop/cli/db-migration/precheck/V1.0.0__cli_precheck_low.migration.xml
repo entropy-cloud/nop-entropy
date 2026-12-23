@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="1.0.0"
+  description="CLI precheck low version"
+  author="test">
+
+  <changeset>
+    <createTable id="create-cli-precheck-low" name="cli_precheck_low_t" remark="pending low version">
+      <columns>
+        <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+      </columns>
+    </createTable>
+  </changeset>
+</migration>

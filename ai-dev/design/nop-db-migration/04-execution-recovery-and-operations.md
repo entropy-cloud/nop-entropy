@@ -213,16 +213,19 @@ on failure(entry, error):
 |---|---|---|
 | `CHECKSUM_MISMATCH` | 已应用迁移的语义校验和变化 | ERROR |
 | `MISSING_MIGRATION` | 账本有、文件没有 | ERROR |
-| `OUT_OF_ORDER` | 文件版本低于已应用最大版本且未应用 | ERROR（策略 `ignore` 时 WARN） |
+| `OUT_OF_ORDER` | 文件版本低于已应用最大版本且未应用 | ERROR（策略 `ignore` / `execute` 时 WARN） |
 | `FAILED_MIGRATION` | 最近尝试失败 | ERROR |
 | `DIRTY_MIGRATION` | 半完成/未知状态 | ERROR |
 | `RUNNING_MIGRATION` | 运行中（持锁进程存活） | ERROR |
 | `DUPLICATE_VERSION` | 两个来源同版本 | ERROR |
 | `UNSUPPORTED_CHECKSUM_VERSION` | 账本中的算法版本无法重算 | ERROR |
-| `DIALECT_UNSUPPORTED` | 某迁移在目标方言上无法渲染 | ERROR |
+| `DIALECT_UNSUPPORTED` | 某迁移的某个变更在目标方言上无法渲染 | ERROR |
 | `LEDGER_SCHEMA_MISMATCH` | 账本结构不是可自愈范围 | ERROR |
+| `EXISTING_SCHEMA_WITHOUT_LEDGER` | 账本不存在，但迁移引用的表已存在（存量库未接管） | WARN |
 | `BASELINE_MISMATCH` | 已应用版本低于基线 | ERROR |
 | `ROLLBACK_IMPOSSIBLE` | 迁移含不可逆变更 | WARN |
+
+表的声明顺序就是问题的优先级顺序：同一版本可同时有多个问题，展示与可用修复动作都按该顺序取第一条。问题条目只承载判定证据（问题码、严重级、版本、来源、可用修复动作），不是异常：`WARN` 不会让命令失败，`ERROR` 由结果模型汇总，命令级失败另有错误码。
 
 `migrate` 在锁内重新 validate，遇 ERROR 即停止。`validate` 命令本身只读。
 
@@ -230,20 +233,32 @@ on failure(entry, error):
 
 `PENDING`、`APPLIED`、`FAILED`、`DIRTY`、`RUNNING`、`MISSING`、`FUTURE`、`OUT_OF_ORDER`、`IGNORED`、`BASELINE`、`MARKED_RAN`、`ROLLED_BACK`。状态由“已解析集合 × 账本”推导，不额外存储重复状态。
 
-`MARKED_RAN` 是「已应用但未执行」：由 `baseline`、`migrate --fake` 或前置条件 `MARK_RAN` 写入，不分配 APPLY attempt、不产生 change 行；`info` 原样展示该 token，checksum 不参与比较，回滚选择门拒绝它。
+每个版本键恰好一个显示状态，账本原始 token 单独保留（`ledgerState`），显示状态不替代证据：
+
+- `FUTURE` / `MISSING` 只用于「账本有、文件没有」：版本高于全部已解析版本（解析集为空时一律如此）为 `FUTURE`，否则为 `MISSING`；`MISSING` 不用于 `PENDING` 孤儿（仍显示 `PENDING`）与 `ROLLED_BACK`（保留 token）。
+- `IGNORED` 只用于**未应用**且被 `ignore` / context / label / `runOn=NEVER` 排除的已解析迁移；已应用但被过滤的行显示其账本状态（`APPLIED` / `MARKED_RAN` / …）并带 `ignored` 标记。
+- `ROLLING_BACK` 没有独立状态：显示 `RUNNING`，原始 token 作为 flag 保留。
+
+`MARKED_RAN` 是「已应用但未执行」：由 `baseline` 或前置条件 `MARK_RAN` 写入，不分配 APPLY attempt、不产生 change 行；`info` 原样展示该 token，checksum 不参与比较，回滚选择门拒绝它。`migrate --fake` 不写这个 token：它写 `SUCCEEDED+fake`（§7.6），`info` 显示 `APPLIED` 并带 `fake` flag。
 
 ### 7.3 baseline
 
-- 在指定版本写 `type=BASELINE` 的历史行；低于等于基线的迁移视为已存在，不执行。
-- 非空 schema 且账本不存在时，`migrate` 默认拒绝（提示先 `baseline` 或显式 `--allow-existing`）；这是接管存量库的保护。
-- 基线行不参与回滚执行；`--fake` 与 `baseline` 互斥。
+- `baseline --version V [--confirm]` 在 V 处写一条 `type=BASELINE`、`baseline=true`、`state=MARKED_RAN` 的历史行：不分配新的 APPLY attempt（保留 seed 形态 `attempt=0`、`attempt_kind=APPLY`、`apply_attempt=0`），不写 change 行，`fake` 保持 seed 的 null（不为 true，也不写 false）；checksum / checksumVersion 在迁移模型可解析时写当前值，否则留空；`installed_on` / `installed_by` / `description` 是审计字段。
+- **有效基线 B** = max（全部 `baseline=true` 行的最大版本，`nop.db.migration.baseline-version` 配置值）。配置值是**内存下界**：它同样抑制执行，但不写账本行。低于等于 B 的已解析迁移视为已存在：不执行、不落种子行、不报 `OUT_OF_ORDER`，`info` 显示 `BASELINE`；repeatable 迁移不受基线抑制。
+- 已应用的非 baseline 行 `version < B` 是 `BASELINE_MISMATCH`（ERROR），`migrate` 预检阻断；baseline 行自身豁免。
+- 命令前置条件（全部类型化、零写入）：先过 `LEDGER_UPGRADE_INCOMPLETE` 只读门；任意残留（`RUNNING` / `ROLLING_BACK` / `DIRTY`）拒绝（退出码 3）；V 必填且必须是 versioned；V 处只接受 `PENDING` + `attempt=0` + 无 change 行（无行时先写 seed 行）；降低基线拒绝；提高基线需 `--confirm`；存在低于 V 的已应用非 baseline 行拒绝。
+- 非空 schema 且账本不存在时，`migrate` 默认拒绝（提示先 `baseline` 或显式 `--allow-existing`）；这是接管存量库的保护。`--allow-existing` 只跳过保护，不写基线行。非空 schema 的探测是尽力而为：只对迁移脚本引用的表做存在性探测；任一存在即拒绝，全部不存在放行，没有可探测表时 WARN 后放行（平台没有表枚举 API）。
+- 该接管门对启动 bean 与编程 API 同样生效。基线行不参与回滚执行；`--fake` 与 `baseline` 互斥。
 
 ### 7.4 out-of-order
 
-- `nop.db.migration.out-of-order = fail | ignore | execute`，缺省 `fail`。
-- `fail`：报错并停止。
-- `ignore`：跳过，`info` 标 `OUT_OF_ORDER`，不写账本。
-- `execute`：按文件顺序执行，账本记录实际执行顺序；`info` 标注乱序执行。
+- `nop.db.migration.out-of-order = fail | ignore | execute`，缺省 `fail`；未知值类型化失败，不回退缺省。CLI `--out-of-order MODE` 只在 `validate` / `migrate` 上覆盖它。
+- 乱序候选：已解析、versioned、未应用、未被 `ignore` / context / label / `runOn=NEVER` 过滤、版本高于有效基线且低于已应用最大版本。repeatable 不参与；被基线接管的迁移不参与。
+- 已应用最大版本 = history 中 `SUCCEEDED`（含 fake）与 `MARKED_RAN`（含 baseline）的最大 versioned 版本。
+- `fail`：报 ERROR 并停止。`migrate` 在锁内预检以 `ERR_DB_MIGRATION_VALIDATION_FAILED` 阻断，`OUT_OF_ORDER` 是聚合问题码之一；不存在另抛的 `ERR_DB_MIGRATION_OUT_OF_ORDER`。
+- `ignore`：跳过候选版本，零账本写入（不落种子行）；命令结果以结构化字段列出被跳过版本，`info` 标 `OUT_OF_ORDER`。
+- `execute`：按文件（版本）顺序正常执行；账本以 `installedOn` 反映实际执行顺序，`info` 对已执行行标注 `outOfOrderExecuted`（时间缺失或相等时标 unknown，不猜测）。
+- 三策略都在 `MigrationResult` 中返回统一摘要（策略、候选、被跳过、被执行版本），不存在默认继续或静默跳过。
 
 ### 7.5 repair
 
@@ -255,9 +270,35 @@ on failure(entry, error):
 | `--align-checksum` | 把账本校验和对齐当前模型 | 显式确认 |
 | `--remove-failed` | 删除失败/脏行回到 PENDING | 显式确认库未受影响 |
 
+**问题码 → 可用动作（单一决策表）**：诊断输出的可用动作只有一份事实源，动作词表就是上表的五个子动作，不存在第二个动作枚举或 token 表。
+
+| 问题码 | 可用动作 | 来源 |
+|---|---|---|
+| `RUNNING_MIGRATION` | `RESUME`（决策表证明安全时） | 恢复门 |
+| `DIRTY_MIGRATION` | `RESUME` / `COMPENSATE` / `MARK_APPLIED` / `REMOVE_FAILED`（按恢复门的可用性） | 恢复门 |
+| `FAILED_MIGRATION` | `RESUME` / `MARK_APPLIED` / `REMOVE_FAILED`（按恢复门的可用性） | 恢复门 |
+| `CHECKSUM_MISMATCH` | `ALIGN_CHECKSUM` | 显式分类器 |
+| 其余问题码 | 无 | 显式分类器 |
+
+- 残留问题码（`RUNNING_MIGRATION` / `DIRTY_MIGRATION` / `FAILED_MIGRATION`）的动作来自恢复门生成的 `RepairOptions`：门判定为 `UNAVAILABLE` 的动作不展示；`RUNNING` 只有在决策表证明可安全续跑时才展示 `RESUME`。`FAILED` 不是残留扫描器的残留状态，但仍是 repair 目标，其残留由该版本的 change 行构造。
+- 非残留问题码由唯一的显式分类器逐码决定；未分类的问题码是构建期失败（穷举 switch），不是空动作列表。
+- `LEDGER_SCHEMA_MISMATCH` 没有 repair 动作：它只指向 `upgrade-ledger`。
+- `validate` 的问题条目与 `info` 的状态行都以 `repairActions` 字段携带该表的结果；展示动作不等于自动选择，`repair` 仍要求恰好一个显式动作、显式版本与必要确认。
+
 ### 7.6 fake
 
-`migrate --fake` 把待执行迁移标记为已应用（`fake=true`），`rollback --fake` 取消标记。只写账本，不执行 SQL。要求显式参数、审计事件，并与 checksum/validate/baseline 交互明确：fake 行带当前校验和，`validate` 不视为 pending；对已应用版本 fake、fake 不存在版本、fake 与 baseline 冲突都显式失败。
+两个 fake 变体都只写账本，不执行 SQL，也不写 change 行。二者都是整轮命令：先过 `LEDGER_UPGRADE_INCOMPLETE` 只读门与只读残留检查；存在任意残留（`RUNNING` / `ROLLING_BACK` / `DIRTY`）时以 `MIGRATION_DIRTY` 拒绝（退出码 3）。
+
+- `migrate --fake --version V`：版本显式给出（不用 target 选择器），且必须已解析、未应用、未被 `ignore` / context / label / `runOn=NEVER` 过滤、高于有效基线、不是 repeatable。
+  管道：取锁 → 升级门 → 只读残留检查 → resolve → baseline/过滤/行检查 → 写 fake 行 → 返回。它在恢复之前**短路**：不运行恢复、不 finalize 残留、不写 `DIRTY`。
+  行形态：`state=SUCCEEDED`、`fake=true`、当前模型 checksum/checksumVersion、`installedOn` / `installedBy`、`type=VERSIONED`，并分配一个 APPLY attempt（`attempt=apply_attempt=旧值+1`）。缺失行先按 seed 路径写 `PENDING`，再用**单条条件更新**完成 `PENDING → SUCCEEDED(fake)`（不经过 `RUNNING`）。
+- `rollback --fake --version V [--confirm]`：只按 V 查行并做反向门，不跑普通选择器/状态门，也不要求 V 是最新已应用版本。只做账本反向标记：`SUCCEEDED+fake → PENDING`（清 `fake`）或非 baseline 的 `MARKED_RAN → PENDING`；不执行逆操作、不建 ROLLBACK attempt、不写 change 行、不改 `attempt` / `apply_attempt` / checksum 审计值。
+  取消任何 `SUCCEEDED+fake` 行都要求 `--confirm`（无论来源）；`MARKED_RAN`（非 baseline）不需要。审计日志记录推断来源：该 attempt 有 change 行 → `REPAIR_MARK_APPLIED`，否则 → `MIGRATE_FAKE`；来源只供参考，不决定确认要求。
+  V 行不合格（baseline、普通 `SUCCEEDED`、`PENDING`、`FAILED`、`ROLLED_BACK`、未知 token）时类型化拒绝且零写入；`RUNNING` / `ROLLING_BACK` / `DIRTY` 由残留门先行拒绝。
+
+冲突矩阵（全部类型化失败、零写入）：过滤、`V ≤ B` 或 V 处已有 baseline 行、repeatable；引擎级显式输入还有已应用版本、不存在于已解析集合、以及读取与写入之间的并发改动（0 行条件更新 → 类型化冲突，不重试）。互斥选项（如 fake 与 dry-run / 其他回滚选择器）是用法错误。
+
+交互：fake 行带当前 checksum，因此文件变化后 `validate` 报 `CHECKSUM_MISMATCH`（fake 行按 `SUCCEEDED` 参与比较），`repair --align-checksum` 可修；`MARKED_RAN` / baseline 跳过比较。fake 行是已应用：`validate` 不视为 pending，`migrate` 不会重跑（repeatable 除外），`info` 显示 `APPLIED` + `fake` flag。
 
 `fake=true` 的 `SUCCEEDED` 行与 `MARKED_RAN` 是互不替代的两个信号：前者是显式审计的「按已执行记账」，后者是独立状态「未执行」；二者都不产生执行证据，也都不参与回滚执行。
 
@@ -275,7 +316,7 @@ on failure(entry, error):
 6. `VERIFIED`：源行数与已映射行数一致，且无未映射行。`VERIFIED` 的计数是“源行在目标中已存在/已映射”的数量，不是本次插入数（幂等重跑时本次插入可为 0）。
 7. `DONE`：`*_v1` 保留供审计与人工检查；`--cleanup` 在 `DONE` 前拒绝，`DONE` 后删除 `*_v1` 与 marker 行。`--dry-run` 零写入（不建 marker、不改名、不导入）。
 
-任一阶段未完成时，`migrate` / `rollback` / `repair` 都以 `LEDGER_UPGRADE_INCOMPLETE` 拒绝，只有 `upgrade-ledger` 可以继续。
+任一阶段未完成时，`migrate`（含 `--fake`）/ `rollback`（含 `--fake`）/ `repair` / `baseline` 都以 `LEDGER_UPGRADE_INCOMPLETE` 拒绝，只有 `upgrade-ledger` 可以继续。
 
 两种 v1 形态都支持：(a) 手写表（`version` 主键、`success`、无 `error_message`）；(b) ORM 表（`id` 主键、`version` 唯一、`success`、`error_message`）。无法识别的形态以 `LEDGER_SCHEMA_MISMATCH` 拒绝，不猜测映射。映射：`version`/`checksum`/`description`/`type`/`installed_on`/`installed_by`/`context`/`labels`/`error_message`/`create_time` 保留，`id` 丢弃，`execution_time` 拓宽为 BIGINT；`success=true → SUCCEEDED`、`false → FAILED`、`null → DIRTY`（未知结果不得当成功或失败）；`checksum_version` 一律 `LEGACY_UNKNOWN`（旧值仅审计保留、永不比较，由 `validate` 警告）；`apply_attempt=1`、`attempt=1`、`run_kind=APPLY`；`type` 为 null 时按版本键（`R__` 前缀）推导。
 
@@ -289,28 +330,35 @@ on failure(entry, error):
 - 条件：`if-property nop.db.migration.startup.enabled`（缺省 false，独立于 CLI 的 `nop.db.migration.enabled`）；`ioc:force-init="true"`（否则 `START_LAZY` 启动模式下不执行）；顺序：`ioc:after` ORM session factory、ORM init 与 dbtool upgrade 两条 initializer、schema owner 仲裁 bean。
 - 前置断言（代码内，不是 bean 条件）：`nop.db.migration.enabled=true` 且仲裁器解析出的 owner 为 `migrate`，否则类型化失败，不静默跳过。
 - 执行：querySpace 归一、去重、按字典序逐个执行，每个 querySpace 经共享 context 工厂构建 context 并调用同一个 `IMigrationEngine.migrate`；同一时刻只处理一个 querySpace（不并行持锁）。`fail-fast` 决定失败后是否继续下一个 querySpace。
-- 失败策略：`nop.db.migration.startup-fail-policy = fail | warn`，缺省 `fail`；`warn` 只覆盖迁移执行失败，并且也必须把错误写入启动状态载体、记 ERROR 日志（不得静默）；配置、预检、owner 冲突与锁错误在 `warn` 下仍然让启动失败。
+- 失败策略：`nop.db.migration.startup-fail-policy = fail | warn`，缺省 `fail`；`warn` 只覆盖迁移执行失败，并且也必须把错误写入启动状态载体、记 ERROR 日志（不得静默）；配置、预检（含 §7.3 的存量库接管拒绝）、owner 冲突与锁错误在 `warn` 下仍然让启动失败。
 - 引擎 bean 为 `lazy-init`：启动入口关闭时不创建引擎实例。
 
 ### 8.2 CLI
 
 ```
-nop-cli db-migration migrate  [--dry-run] [--target V] [--fake]
+nop-cli db-migration migrate  [--fake --version V] [--allow-existing] [--out-of-order MODE]
 nop-cli db-migration plan     [--sql] [--json]
 nop-cli db-migration validate [--json]
 nop-cli db-migration info     [--json]
 nop-cli db-migration repair   (--resume | --compensate | --mark-applied | --align-checksum | --remove-failed)
-nop-cli db-migration baseline --version V
+nop-cli db-migration baseline --version V [--confirm]
 nop-cli db-migration rollback (--to V | --count N | --last | --version V) [--dry-run] [--allow-destructive-rollback]
+nop-cli db-migration rollback --fake --version V [--confirm]
 nop-cli db-migration generate --from-orm ...
 nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 ```
 
 `upgrade-ledger` 是升级未完成期间唯一允许写账本的命令：`migrate` / `rollback` / `repair` 在 marker 未到 `DONE` 时一律以 `LEDGER_UPGRADE_INCOMPLETE` 拒绝。
 
-`--version V` 是回滚的兼容别名（规范形态是 `--to` / `--count` / `--last`），语义见 §6.3：它选择恰好 `{V}`，并要求 V 是最新已应用版本或可续跑的回滚运行。
+`--version V` 是回滚的兼容别名（规范形态是 `--to` / `--count` / `--last`），语义见 §6.3：它选择恰好 `{V}`，并要求 V 是最新已应用版本或可续跑的回滚运行。`--fake` 必须带显式的 `--version V`，且只接受这一个选择器（`--confirm` 用于取消 `SUCCEEDED+fake` 行）；`migrate --fake` 同样要求显式 `--version V`（§7.6）。
 
-退出码：`0` 成功；`1` 校验/阻塞/失败；`2` 用法错误；`3` 需要人工修复（`DIRTY`）。具体错误码由 `DbMigrationErrors` 定义。
+退出码：`0` 成功；`1` 校验/阻塞/失败；`2` 用法错误；`3` 需要人工修复（`DIRTY`）。具体错误码由 `DbMigrationErrors` 定义。`baseline` 与 fake 变体在存在任意残留（`RUNNING` / `ROLLING_BACK` / `DIRTY`）时以 `MIGRATION_DIRTY` 失败（退出码 3），其余前置条件拒绝为 1。
+
+诊断命令的 JSON 输出（`--json`）与文本输出是同一结构化模型：
+
+- `validate`：`{querySpace, problems:[{code, severity, version, message, detail, source, repairActions}], errorCount, warningCount, outOfOrderPolicy}`。问题条目只含判定证据（版本、问题码、严重级、来源、可用修复动作），不含 before-image 内容或数据值；文本形态是逐行 `[SEVERITY] CODE version=… detail=…` 加 `errors=N warnings=M` 汇总。
+- `info`：逐版本记录的数组，每条含 `version`、`type`、`state`（§7.2 的推导状态）、`ledgerState`（账本原始 token）、`applied`、flags、`installedOn`、`executionTime`、`description`、`checksum`、`checksumVersion`、`errorCode`、`errorMessage`、`repairActions`（§7.5 的单一动作词表，仅暴露可用动作、永不自动选择）。推导状态不存储。
+- `validate` 的退出码：无 ERROR（含仅 WARN）为 `0`；ERROR 恰为 `DIRTY_MIGRATION` 为 `3`；其他 ERROR（含 `FAILED_MIGRATION` / `RUNNING_MIGRATION`）为 `1`；用法错误为 `2`。`info` 不使用 `3`。多 querySpace 按最严重值合并。
 
 ### 8.3 API
 

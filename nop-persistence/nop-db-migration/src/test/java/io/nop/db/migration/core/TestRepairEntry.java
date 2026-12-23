@@ -42,6 +42,7 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_NOT_
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_VERSION_REQUIRED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -141,6 +142,17 @@ class TestRepairEntry extends AbstractMigrationTestCase {
         assertEquals(RepairOption.Kind.ALIGN_CHECKSUM,
                 MigrationRepairRequest.parseAction("--align-checksum"));
         assertNull(MigrationRepairRequest.parseAction("NO_SUCH_ACTION"));
+    }
+
+    @Test
+    void testEveryVocabularyKindIsRegisteredByTheRepairEntry() {
+        // the decision table may advertise any Kind; none of them may be rejected as unknown
+        for (RepairOption.Kind kind : RepairOption.Kind.values()) {
+            NopException error = assertThrows(NopException.class,
+                    () -> engine.repair(MigrationRepairRequest.of(kind, "1.0.0"), context()));
+            assertNotEquals(ERR_DB_MIGRATION_REPAIR_ACTION_UNKNOWN.getErrorCode(),
+                    error.getErrorCode(), kind + " is part of the single registered vocabulary");
+        }
     }
 
     // ------------------------------------------------------------------

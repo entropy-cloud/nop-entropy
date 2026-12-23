@@ -165,6 +165,22 @@ public class MigrationLedgerStore {
     }
 
     /**
+     * The number of history rows without reading any v2-only column: it is safe on a v1
+     * ledger shape too (the {@code version} key exists in both). A missing table has zero
+     * rows; nothing is created.
+     */
+    public long countHistory() {
+        if (!jdbcTemplate.existsTable(querySpace, MigrationLedgerModel.HISTORY_TABLE_NAME)) {
+            return 0L;
+        }
+        Long count = jdbcTemplate.findLong(SQL.begin().querySpace(querySpace)
+                .name("count-migration-history")
+                .sql("SELECT COUNT(*) FROM " + historyTable())
+                .end(), 0L);
+        return count == null ? 0L : count;
+    }
+
+    /**
      * Inserts the initial PENDING row only when the version has no row yet. A primary
      * key conflict is not retried: the loser re-reads the row and exits with a typed
      * {@code CONCURRENT_MODIFICATION}.
@@ -319,6 +335,162 @@ public class MigrationLedgerStore {
 
         conditionalUpdate("mark-migration-ran", sql, params, version, LedgerStates.PENDING,
                 expectedAttempt, LedgerStates.MARKED_RAN);
+    }
+
+    /** The {@code type} token of an explicit baseline history row (plan D5). */
+    public static final String HISTORY_TYPE_BASELINE = "BASELINE";
+
+    /**
+     * Writes an explicit baseline row (plan D5): the already supported
+     * {@code PENDING -> MARKED_RAN} edge with {@code baseline=true} and {@code type=BASELINE}.
+     * The seed shape is preserved on purpose: no APPLY attempt is allocated
+     * ({@code attempt} / {@code attempt_kind} / {@code apply_attempt} are not touched), no
+     * change row is written and {@code fake} is neither set nor cleared (a seed row keeps
+     * its {@code null}).
+     *
+     * <p>The fencing predicate is version + {@code PENDING} + expected attempt: zero updated
+     * rows is a typed {@code CONCURRENT_MODIFICATION}, never a retry.</p>
+     */
+    public void markBaseline(String version, int expectedAttempt, Map<String, Object> metadata) {
+        LedgerStateMachine.requireHistoryTransition(version, LedgerStates.PENDING,
+                LedgerStates.MARKED_RAN, false);
+        List<Object> params = new ArrayList<>();
+        StringBuilder set = new StringBuilder();
+        set.append(historyColumn("state")).append(" = ?, ")
+                .append(historyColumn("baseline")).append(" = ?, ")
+                .append(historyColumn("type")).append(" = ?, ")
+                .append(historyColumn("updateTime")).append(" = ?");
+        params.add(LedgerStates.MARKED_RAN);
+        params.add(Boolean.TRUE);
+        params.add(HISTORY_TYPE_BASELINE);
+        params.add(now());
+        appendMetadata(set, params, metadata);
+
+        String sql = "UPDATE " + historyTable() + " SET " + set
+                + " WHERE " + historyColumn("version") + " = ?"
+                + " AND " + historyColumn("state") + " = ?"
+                + " AND " + historyColumn("attempt") + " = ?";
+        params.add(version);
+        params.add(LedgerStates.PENDING);
+        params.add(expectedAttempt);
+
+        conditionalUpdate("mark-migration-baseline", sql, params, version, LedgerStates.PENDING,
+                expectedAttempt, LedgerStates.MARKED_RAN);
+    }
+
+    // ------------------------------------------------------------------
+    // fake-only writes (plan Phase 5: migrate --fake / rollback --fake)
+    // ------------------------------------------------------------------
+
+    /**
+     * {@code migrate --fake} (plan D9): the fake-only {@code PENDING -> SUCCEEDED} edge in
+     * <b>one</b> conditional update. The APPLY attempt is allocated by the same update
+     * ({@code attempt = apply_attempt = max(history.attempt, max change attempt) + 1}), the
+     * row is marked {@code fake=true} and the current model metadata (checksum, checksum
+     * version, type, install audit) is written with it. The row never passes through
+     * {@code RUNNING}, so a crash can not leave a {@code RUNNING} residue, and no change row
+     * is written here.
+     *
+     * <p>The fencing predicate is version + {@code PENDING} + expected attempt: zero updated
+     * rows is a typed {@code CONCURRENT_MODIFICATION}, never a retry.</p>
+     *
+     * @return the allocated APPLY attempt
+     */
+    public int markFakeApplied(String version, int expectedAttempt, Map<String, Object> metadata) {
+        LedgerStateMachine.requireFakeHistoryTransition(version, LedgerStates.PENDING,
+                LedgerStates.SUCCEEDED);
+        int newAttempt = allocateAttempt(version, expectedAttempt);
+        List<Object> params = new ArrayList<>();
+        StringBuilder set = new StringBuilder();
+        set.append(historyColumn("state")).append(" = ?, ")
+                .append(historyColumn("fake")).append(" = ?, ")
+                .append(historyColumn("attempt")).append(" = ?, ")
+                .append(historyColumn("applyAttempt")).append(" = ?, ")
+                .append(historyColumn("attemptKind")).append(" = ?, ")
+                .append(historyColumn("updateTime")).append(" = ?");
+        params.add(LedgerStates.SUCCEEDED);
+        params.add(Boolean.TRUE);
+        params.add(newAttempt);
+        params.add(newAttempt);
+        params.add(LedgerRunKind.APPLY.name());
+        params.add(now());
+        appendMetadata(set, params, metadata);
+
+        String sql = "UPDATE " + historyTable() + " SET " + set
+                + " WHERE " + historyColumn("version") + " = ?"
+                + " AND " + historyColumn("state") + " = ?"
+                + " AND " + historyColumn("attempt") + " = ?";
+        params.add(version);
+        params.add(LedgerStates.PENDING);
+        params.add(expectedAttempt);
+
+        conditionalUpdate("fake-apply-migration", sql, params, version, LedgerStates.PENDING,
+                expectedAttempt, LedgerStates.SUCCEEDED);
+        return newAttempt;
+    }
+
+    /**
+     * {@code rollback --fake} of a {@code SUCCEEDED+fake} row (plan D9): the fake-only
+     * {@code SUCCEEDED -> PENDING} edge. Only the marker is changed: {@code fake} is cleared
+     * (back to the seed {@code null}), the attempt / {@code apply_attempt} / checksum audit
+     * values are the fencing predicate and stay unchanged, no ROLLBACK attempt is created
+     * and no change row is written.
+     */
+    public void unmarkFakeApplied(String version, int expectedAttempt) {
+        LedgerStateMachine.requireFakeHistoryTransition(version, LedgerStates.SUCCEEDED,
+                LedgerStates.PENDING);
+        String sql = "UPDATE " + historyTable() + " SET "
+                + historyColumn("state") + " = ?, "
+                + historyColumn("fake") + " = ?, "
+                + historyColumn("updateTime") + " = ?"
+                + " WHERE " + historyColumn("version") + " = ?"
+                + " AND " + historyColumn("state") + " = ?"
+                + " AND " + historyColumn("attempt") + " = ?"
+                + " AND " + historyColumn("fake") + " = ?";
+        List<Object> params = new ArrayList<>();
+        params.add(LedgerStates.PENDING);
+        params.add(null);
+        params.add(now());
+        params.add(version);
+        params.add(LedgerStates.SUCCEEDED);
+        params.add(expectedAttempt);
+        params.add(Boolean.TRUE);
+
+        conditionalUpdate("fake-unmark-migration", sql, params, version, LedgerStates.SUCCEEDED,
+                expectedAttempt, LedgerStates.PENDING);
+    }
+
+    /**
+     * {@code rollback --fake} of a non-baseline {@code MARKED_RAN} row (plan D9): the
+     * fake-only {@code MARKED_RAN -> PENDING} edge. Only the state is changed; the attempt,
+     * checksum and install audit stay as they are. The predicate also fences the row against
+     * a baseline row and a fake flag, so a wrongly shaped row is a typed conflict instead of
+     * a silent rewrite.
+     */
+    public void unmarkMarkedRan(String version, int expectedAttempt) {
+        LedgerStateMachine.requireFakeHistoryTransition(version, LedgerStates.MARKED_RAN,
+                LedgerStates.PENDING);
+        String sql = "UPDATE " + historyTable() + " SET "
+                + historyColumn("state") + " = ?, "
+                + historyColumn("updateTime") + " = ?"
+                + " WHERE " + historyColumn("version") + " = ?"
+                + " AND " + historyColumn("state") + " = ?"
+                + " AND " + historyColumn("attempt") + " = ?"
+                + " AND (" + historyColumn("baseline") + " IS NULL OR "
+                + historyColumn("baseline") + " = ?)"
+                + " AND (" + historyColumn("fake") + " IS NULL OR "
+                + historyColumn("fake") + " = ?)";
+        List<Object> params = new ArrayList<>();
+        params.add(LedgerStates.PENDING);
+        params.add(now());
+        params.add(version);
+        params.add(LedgerStates.MARKED_RAN);
+        params.add(expectedAttempt);
+        params.add(Boolean.FALSE);
+        params.add(Boolean.FALSE);
+
+        conditionalUpdate("fake-unmark-marked-ran", sql, params, version, LedgerStates.MARKED_RAN,
+                expectedAttempt, LedgerStates.PENDING);
     }
 
     /**
@@ -1007,6 +1179,23 @@ public class MigrationLedgerStore {
             throw historyQueryFailed(e);
         }
         return result;
+    }
+
+    /**
+     * The number of change rows of one version over every attempt and run kind. The
+     * baseline entry uses it to accept only a pristine seed row (plan D5); a missing change
+     * table has zero rows and is never created here.
+     */
+    public int countChanges(String version) {
+        if (!jdbcTemplate.existsTable(querySpace, MigrationLedgerModel.CHANGE_TABLE_NAME)) {
+            return 0;
+        }
+        Long count = jdbcTemplate.findLong(SQL.begin().querySpace(querySpace)
+                .name("count-migration-changes")
+                .sql("SELECT COUNT(*) FROM " + changeTable()
+                        + " WHERE " + changeColumn("version") + " = ?", version)
+                .end(), 0L);
+        return count == null ? 0 : count.intValue();
     }
 
     /**

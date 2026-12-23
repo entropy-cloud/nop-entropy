@@ -11,6 +11,8 @@ import io.nop.core.initialize.CoreInitialization;
 import io.nop.core.resource.VirtualFileSystem;
 import io.nop.db.migration.api.IMigrationEngine;
 import io.nop.db.migration.core.MigrationContextFactory;
+import io.nop.orm.IOrmTemplate;
+import io.nop.api.core.ioc.IBeanContainer;
 import io.nop.ioc.api.IBeanContainerImplementor;
 import io.nop.ioc.loader.AppBeanContainerLoader;
 import org.junit.jupiter.api.AfterAll;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import picocli.CommandLine;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -73,6 +76,54 @@ class TestNopDbMigrationCommandFactory {
                 "the command gets the container's facade bean, not a new engine");
         assertSame(container.getBeanByType(MigrationContextFactory.class), command.getContextFactory(),
                 "the command gets the container's shared context factory");
+    }
+
+    @Test
+    void testOrmTemplateIsInjectedFromTheContainer() throws Exception {
+        IOrmTemplate ormTemplate = (IOrmTemplate) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{IOrmTemplate.class},
+                (proxy, method, args) -> null);
+        IBeanContainer container = (IBeanContainer) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{IBeanContainer.class},
+                (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "containsBeanType":
+                            return args[0] == IOrmTemplate.class;
+                        case "getBeanByType":
+                            if (args[0] == IOrmTemplate.class) {
+                                return ormTemplate;
+                            }
+                            if (args[0] == MigrationContextFactory.class) {
+                                return new MigrationContextFactory();
+                            }
+                            if (args[0] == IMigrationEngine.class) {
+                                return new io.nop.db.migration.core.MigrationEngine();
+                            }
+                            throw new UnsupportedOperationException(String.valueOf(args[0]));
+                        default:
+                            throw new UnsupportedOperationException(method.getName());
+                    }
+                });
+
+        NopDbMigrationCommandFactory factory = new NopDbMigrationCommandFactory(
+                CommandLine.defaultFactory(), container);
+        CliDbMigrationMigrateCommand command = factory.create(CliDbMigrationMigrateCommand.class);
+
+        assertSame(ormTemplate, command.getOrmTemplate(),
+                "the container ORM template reaches the command and then the shared context factory");
+    }
+
+    @Test
+    void testInfoCommandIsAssembledFromTheContainer() throws Exception {
+        NopDbMigrationCommandFactory factory = new NopDbMigrationCommandFactory(
+                CommandLine.defaultFactory(), container);
+
+        CliDbMigrationInfoCommand command = factory.create(CliDbMigrationInfoCommand.class);
+
+        assertSame(container.getBeanByType(IMigrationEngine.class), command.getMigrationEngine(),
+                "the info command gets the container's facade bean, not a new engine");
+        assertSame(container.getBeanByType(MigrationContextFactory.class), command.getContextFactory(),
+                "the info command gets the container's shared context factory");
     }
 
     @Test

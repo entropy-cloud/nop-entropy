@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI13 Phase 7 scenario C: the original file of the fake lifecycle. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="create the fake lifecycle table"
+           author="wi13">
+    <changeset>
+        <createTable id="c-fake" name="wi13_fake">
+            <columns>
+                <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

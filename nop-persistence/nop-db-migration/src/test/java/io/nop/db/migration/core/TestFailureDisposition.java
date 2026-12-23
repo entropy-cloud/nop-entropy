@@ -526,6 +526,8 @@ class TestFailureDisposition extends AbstractMigrationTestCase {
         context.setDialect(dialect);
         context.setQuerySpace(QS);
         context.setInstalledBy("test-user");
+        // the fixture pre-creates the target table to exercise the failure disposition
+        context.setAllowExisting(true);
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(Arrays.asList(migrations)));
         return context;
@@ -548,6 +550,7 @@ class TestFailureDisposition extends AbstractMigrationTestCase {
         context.setDialect(dialect);
         context.setQuerySpace(QS);
         context.setInstalledBy("test-user");
+        context.setAllowExisting(true);
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(Arrays.asList(migrations)));
         return context;

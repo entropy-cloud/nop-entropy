@@ -172,6 +172,8 @@ public class MigrationContextFactory {
         context.setLocationModes(MigrationLocationModes.parse(entryConfig.getLocationModes(), locations));
         context.setSqlEscapeHatchPolicy(entryConfig.getSqlEscapeHatchPolicy());
         context.setAllowDestructiveRollback(entryConfig.isAllowDestructiveRollback());
+        context.setOutOfOrderPolicy(entryConfig.getOutOfOrderPolicy());
+        context.setBaselineVersion(entryConfig.getBaselineVersion());
         context.setCaptureBeforeImage(entryConfig.getCaptureBeforeImagePolicy());
         context.setBeforeImageLimits(new BeforeImageLimits(entryConfig.getBeforeImageMaxRows(),
                 entryConfig.getBeforeImageMaxBytes(), BeforeImageLimits.clobCapacity(dialect)));

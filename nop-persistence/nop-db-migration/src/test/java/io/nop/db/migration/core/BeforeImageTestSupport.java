@@ -79,6 +79,8 @@ abstract class BeforeImageTestSupport extends AbstractMigrationTestCase {
         context.setMigrations(migrations);
         context.setOrmTemplate(ormTemplate);
         context.setInstalledBy("test");
+        // the fixture pre-creates the business table to exercise capture and inverse work
+        context.setAllowExisting(true);
         return context;
     }
 

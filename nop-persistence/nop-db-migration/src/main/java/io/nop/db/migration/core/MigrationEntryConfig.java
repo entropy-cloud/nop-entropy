@@ -61,6 +61,8 @@ public class MigrationEntryConfig {
     public static final String CONFIG_CAPTURE_BEFORE_IMAGE = "nop.db.migration.capture-before-image";
     public static final String CONFIG_BEFORE_IMAGE_MAX_ROWS = "nop.db.migration.before-image.max-rows";
     public static final String CONFIG_BEFORE_IMAGE_MAX_BYTES = "nop.db.migration.before-image.max-bytes";
+    public static final String CONFIG_OUT_OF_ORDER = "nop.db.migration.out-of-order";
+    public static final String CONFIG_BASELINE_VERSION = "nop.db.migration.baseline-version";
 
     public static final String DEFAULT_STARTUP_FAIL_POLICY = "fail";
 
@@ -102,6 +104,12 @@ public class MigrationEntryConfig {
 
     @InjectValue("@cfg:" + CONFIG_BEFORE_IMAGE_MAX_BYTES + "|" + BeforeImageLimits.DEFAULT_MAX_BYTES)
     protected String beforeImageMaxBytes = String.valueOf(BeforeImageLimits.DEFAULT_MAX_BYTES);
+
+    @InjectValue("@cfg:" + CONFIG_OUT_OF_ORDER + "|fail")
+    protected String outOfOrder = "fail";
+
+    @InjectValue("@cfg:" + CONFIG_BASELINE_VERSION + "|")
+    protected String baselineVersion = "";
 
     @InjectValue("@cfg:" + MigrationLockConfig.CONFIG_LOCK_PROVIDER + "|auto")
     protected String lockProvider = MigrationLockProvider.AUTO.configName();
@@ -243,6 +251,31 @@ public class MigrationEntryConfig {
         return parseOptionalMillis(lockLeaseTime, MigrationLockConfig.CONFIG_LOCK_LEASE_TIME);
     }
 
+    /**
+     * The out-of-order policy ({@code fail} / {@code ignore} / {@code execute}, default
+     * {@code fail}). An unknown value is a typed configuration error, never a fallback.
+     */
+    public MigrationOutOfOrderPolicy getOutOfOrderPolicy() {
+        return MigrationOutOfOrderPolicy.parse(outOfOrder);
+    }
+
+    /**
+     * The optional baseline lower bound. It is an in-memory bound (plan D5): migrations at or
+     * below it are taken over but no ledger row is written for it. A repeatable version key
+     * can not be a baseline, so it is a typed configuration error.
+     */
+    public String getBaselineVersion() {
+        if (baselineVersion == null || baselineVersion.trim().isEmpty()) {
+            return null;
+        }
+        String value = baselineVersion.trim();
+        if (MigrationVersionComparator.isRepeatable(value)) {
+            throw invalidConfig(CONFIG_BASELINE_VERSION, baselineVersion,
+                    "the baseline must be a versioned migration key, not a repeatable one");
+        }
+        return value;
+    }
+
     public void setEnabled(Object enabled) {
         this.enabled = enabled;
     }
@@ -305,6 +338,14 @@ public class MigrationEntryConfig {
 
     public void setBeforeImageMaxBytes(String beforeImageMaxBytes) {
         this.beforeImageMaxBytes = beforeImageMaxBytes;
+    }
+
+    public void setOutOfOrder(String outOfOrder) {
+        this.outOfOrder = outOfOrder;
+    }
+
+    public void setBaselineVersion(String baselineVersion) {
+        this.baselineVersion = baselineVersion;
     }
 
     private static int parsePositiveInt(String configKey, String value, int defaultValue) {

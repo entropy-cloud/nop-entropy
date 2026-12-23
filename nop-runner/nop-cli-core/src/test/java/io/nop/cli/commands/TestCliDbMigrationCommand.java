@@ -22,14 +22,23 @@ import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationContextFactory;
 import io.nop.db.migration.core.MigrationEntryConfig;
 import io.nop.db.migration.core.MigrationEngine;
+import io.nop.db.migration.core.MigrationHistoryManager;
+import io.nop.db.migration.core.MigrationInfoResult;
 import io.nop.db.migration.core.MigrationLockConfig;
 import io.nop.db.migration.core.MigrationQuerySpaceOrder;
 import io.nop.db.migration.core.MigrationRepairRequest;
 import io.nop.db.migration.core.MigrationRepairResult;
+import io.nop.db.migration.core.MigrationOutOfOrderPolicy;
 import io.nop.db.migration.core.MigrationResult;
+import io.nop.db.migration.core.MigrationValidationResult;
+import io.nop.db.migration.core.RollbackPlan;
+import io.nop.db.migration.core.RollbackSelection;
 import io.nop.db.migration.ledger.LedgerUpgradeOptions;
 import io.nop.db.migration.ledger.LedgerUpgradeResult;
+import io.nop.db.migration.ledger.LedgerStates;
+import io.nop.db.migration.ledger.MigrationChecksumAlgorithms;
 import io.nop.db.migration.ledger.MigrationLedgerStore;
+import io.nop.db.migration.entity.NopDbMigrationHistory;
 import jakarta.annotation.Nonnull;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -56,6 +65,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_COMPENSATION_FAILED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ENTRY_CONFIG_INVALID;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_FAKE_NOT_APPLICABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_UPGRADE_INCOMPLETE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOCK_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOCK_TIMEOUT;
@@ -63,6 +74,7 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_D
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -125,14 +137,15 @@ class TestCliDbMigrationCommand {
     // ------------------------------------------------------------------
 
     @Test
-    void testDbMigrationIsRegisteredWithExactlyTheFourImplementedSubcommands() {
+    void testDbMigrationIsRegisteredWithExactlyTheImplementedSubcommands() {
         CliHarness harness = harness(new RecordingMigrationEngine(), recordingFactory());
 
         CommandLine dbMigration = harness.commandLine.getSubcommands().get("db-migration");
         assertNotNull(dbMigration, "db-migration must be a nop-cli subcommand");
-        assertEquals(Set.of("migrate", "rollback", "repair", "upgrade-ledger"),
+        assertEquals(Set.of("migrate", "validate", "info", "baseline", "rollback", "repair",
+                        "upgrade-ledger"),
                 dbMigration.getSubcommands().keySet(),
-                "only the implemented commands are registered; plan/validate/info/baseline/fake/generate belong to later work items");
+                "only the implemented commands are registered; plan/fake/generate belong to later work items");
     }
 
     @Test
@@ -186,10 +199,107 @@ class TestCliDbMigrationCommand {
         RecordingContextFactory contextFactory = recordingFactory();
         CliHarness harness = harness(engine, contextFactory);
 
-        assertEquals(0, harness.commandLine.execute("db-migration", "migrate"));
+        assertEquals(0, harness.commandLine.execute("db-migration", "migrate", "--allow-existing"));
 
         assertEquals(List.of("migrate"), engine.calls);
         assertEquals(List.of("default"), contextFactory.created);
+        assertTrue(engine.lastMigrateContext.isAllowExisting(),
+                "--allow-existing is a context option, not a second configuration");
+    }
+
+    @Test
+    void testMigrateFakeRequiresAnExplicitVersion() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(2, harness.commandLine.execute("db-migration", "migrate", "--fake"),
+                "fake never uses an implicit target");
+        assertEquals(2, harness.commandLine.execute("db-migration", "migrate", "--version", "1.0"),
+                "--version is only valid with --fake");
+        assertEquals(2, harness.commandLine.execute("db-migration", "migrate",
+                        "--fake", "--version", "1.0", "--dry-run"),
+                "--dry-run is not a registered migrate option: fake and dry-run can not be combined");
+        assertTrue(engine.calls.isEmpty());
+    }
+
+    @Test
+    void testMigrateFakeDelegatesToTheContextOption() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        RecordingContextFactory contextFactory = recordingFactory();
+        CliHarness harness = harness(engine, contextFactory);
+
+        assertEquals(0, harness.commandLine.execute("db-migration", "migrate",
+                "--fake", "--version", "2.0"));
+
+        assertEquals(List.of("migrate"), engine.calls);
+        assertTrue(engine.lastMigrateContext.isFake());
+        assertEquals("2.0", engine.lastMigrateContext.getFakeVersion());
+    }
+
+    @Test
+    void testRollbackFakeDelegatesToTheVersionEntry() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(0, harness.commandLine.execute("db-migration", "rollback",
+                "--fake", "--version", "2.0", "--confirm"));
+
+        assertEquals(List.of("rollback:2.0"), engine.calls,
+                "the fake variant goes through the version-addressed entry, not the selector");
+        assertTrue(engine.lastRollbackContext.isFake());
+        assertTrue(engine.lastRollbackContext.isFakeConfirmed());
+    }
+
+    @Test
+    void testRollbackFakeRejectsOtherOptions() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(2, harness.commandLine.execute("db-migration", "rollback",
+                "--fake", "--last"));
+        assertEquals(2, harness.commandLine.execute("db-migration", "rollback",
+                "--fake", "--version", "2.0", "--dry-run"));
+        assertEquals(2, harness.commandLine.execute("db-migration", "rollback",
+                "--fake", "--version", "2.0", "--allow-destructive-rollback"));
+        assertEquals(2, harness.commandLine.execute("db-migration", "rollback",
+                "--confirm", "--last"), "--confirm is only meaningful with --fake");
+        assertTrue(engine.calls.isEmpty(), "a usage error never reaches the engine");
+    }
+
+    @Test
+    void testFakeExitCodesFollowTheDeterministicTable() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        CliHarness harness = harness(engine, recordingFactory());
+        engine.migrateFailure = new NopException(ERR_DB_MIGRATION_FAKE_NOT_APPLICABLE);
+
+        assertEquals(1, harness.commandLine.execute("db-migration", "migrate",
+                "--fake", "--version", "2.0"));
+
+        engine.rollbackFailure = new NopException(ERR_DB_MIGRATION_MIGRATION_DIRTY);
+        assertEquals(3, harness.commandLine.execute("db-migration", "rollback",
+                "--fake", "--version", "2.0", "--confirm"),
+                "a residue of the fake variant keeps the repair-required exit code");
+    }
+
+    @Test
+    void testBaselineDelegatesToTheFacade() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(0, harness.commandLine.execute("db-migration", "baseline",
+                "--version", "2.0", "--confirm"));
+
+        assertEquals(List.of("baseline:2.0:true"), engine.calls);
+    }
+
+    @Test
+    void testBaselineRequiresTheVersionOption() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(2, harness.commandLine.execute("db-migration", "baseline"),
+                "--version is required: there is no implicit baseline");
+        assertTrue(engine.calls.isEmpty());
     }
 
     @Test
@@ -200,6 +310,61 @@ class TestCliDbMigrationCommand {
         assertEquals(0, harness.commandLine.execute("db-migration", "rollback", "--version", "2.0"));
 
         assertEquals(List.of("rollback:2.0"), engine.calls);
+    }
+
+    @Test
+    void testRollbackSelectorsDelegateToTheFacade() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(0, harness.commandLine.execute("db-migration", "rollback", "--to", "1.0"));
+        assertEquals(0, harness.commandLine.execute("db-migration", "rollback", "--count", "2"));
+        assertEquals(0, harness.commandLine.execute("db-migration", "rollback", "--last"));
+
+        assertEquals(List.of("rollback-to:1.0", "rollback-count:2", "rollback-last"), engine.calls,
+                "every selector is passed to the engine as a selection, never re-implemented in the CLI");
+    }
+
+    @Test
+    void testRollbackParameterShapeIsAUsageError() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(2, harness.commandLine.execute("db-migration", "rollback"),
+                "no selector is a usage error");
+        assertEquals(2, harness.commandLine.execute("db-migration", "rollback",
+                        "--to", "1.0", "--last"),
+                "two selectors are a usage error");
+        assertEquals(2, harness.commandLine.execute("db-migration", "rollback",
+                        "--version", "1.0", "--count", "1"),
+                "--version is mutually exclusive with the other selectors");
+        assertEquals(2, harness.commandLine.execute("db-migration", "rollback", "--count", "0"),
+                "a count below 1 is a usage error");
+        assertEquals(2, harness.commandLine.execute("db-migration", "rollback", "--count", "not-a-number"),
+                "a non-numeric count is a picocli conversion error");
+        assertTrue(engine.calls.isEmpty(), "a usage error never reaches the engine");
+    }
+
+    @Test
+    void testRollbackDryRunUsesTheReadOnlyPreview() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(0, harness.commandLine.execute("db-migration", "rollback", "--last", "--dry-run"));
+
+        assertEquals(List.of("plan-last"), engine.calls,
+                "the dry-run goes through the read-only preview, not the writing command");
+        assertTrue(harness.out().contains("dry-run=true"), harness.out());
+    }
+
+    @Test
+    void testRollbackDryRunWithBlockingFindingsFails() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        engine.dryRunPlan = new RollbackPlan(List.of(), List.of("version 1.0 is DIRTY"));
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(1, harness.commandLine.execute("db-migration", "rollback", "--last", "--dry-run"));
+        assertTrue(engine.calls.contains("plan-last"));
     }
 
     @Test
@@ -246,6 +411,18 @@ class TestCliDbMigrationCommand {
 
         assertEquals(3, harness.commandLine.execute("db-migration", "repair",
                 "--version", "1.0", "--compensate"));
+    }
+
+    @Test
+    void testBaselineResidueNeedsRepair() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        engine.baselineFailure = new NopException(ERR_DB_MIGRATION_MIGRATION_DIRTY);
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(3, harness.commandLine.execute("db-migration", "baseline",
+                        "--version", "1.0"),
+                "any residue (RUNNING / ROLLING_BACK / DIRTY) is the exit-code-3 outcome");
+        assertTrue(harness.err().contains(ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode()));
     }
 
     @Test
@@ -364,6 +541,179 @@ class TestCliDbMigrationCommand {
         MigrationLedgerStore store = new MigrationLedgerStore(jdbcTemplate, "default");
         assertNotNull(store.loadHistory(E2E_VERSION), "the ledger recorded the migration");
         assertEquals("SUCCEEDED", store.loadHistory(E2E_VERSION).getState());
+
+        // the rollback goes through the same CLI -> engine -> ledger chain: --last selects the
+        // applied version and the generated LOSSY inverse needs the explicit permission
+        assertEquals(0, harness.commandLine.execute("db-migration", "rollback",
+                "--last", "--allow-destructive-rollback"), harness.err());
+        assertFalse(tableExists(E2E_TABLE), "the inverse really executed on H2");
+        assertEquals("ROLLED_BACK", store.loadHistory(E2E_VERSION).getState(),
+                "the rollback run was recorded in the ledger");
+    }
+
+    @Test
+    void testMigratePrecheckBlocksPendingOutOfOrderThroughTheMainCommand() {
+        MigrationEntryConfig entryConfig = h2EntryConfig("/nop/cli/db-migration/precheck");
+        MigrationContextFactory contextFactory = new MigrationContextFactory(entryConfig);
+        MigrationEngine engine = new MigrationEngine();
+        engine.setResourceLockManager(new LocalResourceLockManager());
+        CliHarness harness = harness(engine, contextFactory);
+
+        // an applied high version makes the pending low version out of order; the row is
+        // seeded through the ledger store because the scenario starts from an existing ledger
+        new MigrationHistoryManager(jdbcTemplate, "default").ensureHistoryTableExists(null);
+        MigrationLedgerStore store = new MigrationLedgerStore(jdbcTemplate, "default");
+        NopDbMigrationHistory row = store.getLedgerModel().newHistoryEntity();
+        row.setVersion("2.0.0");
+        row.setState(LedgerStates.SUCCEEDED);
+        row.setAttempt(1);
+        row.setAttemptKind("APPLY");
+        row.setApplyAttempt(1);
+        row.setDescription("applied high version");
+        row.setType("VERSIONED");
+        row.setChecksum("drifted");
+        row.setChecksumVersion(MigrationChecksumAlgorithms.currentVersion());
+        row.setInstalledBy("cli-test");
+        row.setInstalledOn(java.time.LocalDateTime.now());
+        row.setCreateTime(java.time.LocalDateTime.now());
+        row.setUpdateTime(java.time.LocalDateTime.now());
+        store.insertHistoryIfAbsent(row);
+
+        assertEquals(1, harness.commandLine.execute("db-migration", "migrate",
+                "--installed-by", "cli-test"), harness.err());
+        assertFalse(tableExists("cli_precheck_low_t"), "a blocking precheck executes nothing");
+        assertNull(store.loadHistory("1.0.0"), "a blocking precheck writes no seed row");
+        assertTrue(harness.err().contains("nop.err.db-migration.validation-failed"), harness.err());
+        assertTrue(harness.err().contains("OUT_OF_ORDER"), harness.err());
+    }
+
+    // ------------------------------------------------------------------
+    // --out-of-order: declared only on validate / migrate, three policies
+    // ------------------------------------------------------------------
+
+    @Test
+    void testOutOfOrderOptionIsDeclaredOnlyOnValidateAndMigrate() {
+        CliHarness harness = harness(new RecordingMigrationEngine(), recordingFactory());
+        CommandLine dbMigration = harness.commandLine.getSubcommands().get("db-migration");
+
+        for (String name : List.of("validate", "migrate")) {
+            assertTrue(optionNames(dbMigration.getSubcommands().get(name)).contains("--out-of-order"),
+                    name + " declares --out-of-order");
+        }
+        for (String name : List.of("info", "baseline", "rollback", "repair", "upgrade-ledger")) {
+            assertFalse(optionNames(dbMigration.getSubcommands().get(name)).contains("--out-of-order"),
+                    name + " must not declare --out-of-order: it is not a global mixin option");
+        }
+    }
+
+    @Test
+    void testOutOfOrderOptionOverridesTheEntryConfiguration() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        RecordingContextFactory contextFactory = recordingFactory();
+        CliHarness harness = harness(engine, contextFactory);
+
+        assertEquals(MigrationOutOfOrderPolicy.FAIL,
+                contextFactory.getEntryConfig().getOutOfOrderPolicy(), "fail is the default");
+
+        assertEquals(0, harness.commandLine.execute("db-migration", "migrate",
+                "--out-of-order", "execute"));
+        assertEquals(MigrationOutOfOrderPolicy.EXECUTE,
+                contextFactory.getEntryConfig().getOutOfOrderPolicy(),
+                "the CLI option overrides the configured value");
+
+        assertEquals(0, harness.commandLine.execute("db-migration", "validate",
+                "--out-of-order", "ignore"));
+        assertEquals(MigrationOutOfOrderPolicy.IGNORE,
+                contextFactory.getEntryConfig().getOutOfOrderPolicy());
+        assertEquals(List.of("migrate", "validate"), engine.calls);
+    }
+
+    @Test
+    void testUnknownOutOfOrderValueIsATypedFailure() {
+        MigrationEntryConfig entryConfig = h2EntryConfig();
+        MigrationContextFactory contextFactory = new MigrationContextFactory(entryConfig);
+        MigrationEngine engine = new MigrationEngine();
+        engine.setResourceLockManager(new LocalResourceLockManager());
+        CliHarness harness = harness(engine, contextFactory);
+
+        assertEquals(1, harness.commandLine.execute("db-migration", "migrate",
+                "--out-of-order", "sometimes"), "an unknown value never falls back to the default");
+        assertTrue(harness.err().contains(ERR_DB_MIGRATION_ENTRY_CONFIG_INVALID.getErrorCode()),
+                harness.err());
+    }
+
+    @Test
+    void testMigrateOutOfOrderFailThroughTheMainCommand() {
+        CliHarness harness = outOfOrderHarness();
+
+        assertEquals(1, harness.commandLine.execute("db-migration", "migrate",
+                "--out-of-order", "fail", "--installed-by", "cli-test"), harness.err());
+        assertFalse(tableExists("cli_precheck_low_t"), "fail executes nothing");
+        assertNull(new MigrationLedgerStore(jdbcTemplate, "default").loadHistory("1.0.0"),
+                "fail writes no seed row");
+        assertTrue(harness.err().contains("OUT_OF_ORDER"), harness.err());
+    }
+
+    @Test
+    void testMigrateOutOfOrderIgnoreThroughTheMainCommand() {
+        CliHarness harness = outOfOrderHarness();
+
+        assertEquals(0, harness.commandLine.execute("db-migration", "migrate",
+                "--out-of-order", "ignore", "--installed-by", "cli-test"), harness.err());
+        assertFalse(tableExists("cli_precheck_low_t"), "ignore skips the migration");
+        assertNull(new MigrationLedgerStore(jdbcTemplate, "default").loadHistory("1.0.0"),
+                "ignore writes no ledger row");
+        assertTrue(harness.out().contains("policy=ignore"), harness.out());
+        assertTrue(harness.out().contains("skipped=[1.0.0]"), harness.out());
+    }
+
+    @Test
+    void testMigrateOutOfOrderExecuteThroughTheMainCommand() {
+        CliHarness harness = outOfOrderHarness();
+
+        assertEquals(0, harness.commandLine.execute("db-migration", "migrate",
+                "--out-of-order", "execute", "--installed-by", "cli-test"), harness.err());
+        assertTrue(tableExists("cli_precheck_low_t"), "execute runs the out-of-order migration");
+        MigrationLedgerStore store = new MigrationLedgerStore(jdbcTemplate, "default");
+        assertEquals("SUCCEEDED", store.loadHistory("1.0.0").getState());
+        assertTrue(store.loadHistory("1.0.0").getInstalledOn()
+                        .isAfter(store.loadHistory("2.0.0").getInstalledOn()),
+                "the ledger timestamp records the real execution order");
+        assertTrue(harness.out().contains("executed=[1.0.0]"), harness.out());
+    }
+
+    @Test
+    void testBaselineTakesOverAnExistingSchemaThroughTheMainCommand() {
+        MigrationEntryConfig entryConfig = h2EntryConfig();
+        MigrationContextFactory contextFactory = new MigrationContextFactory(entryConfig);
+        MigrationEngine engine = new MigrationEngine();
+        engine.setResourceLockManager(new LocalResourceLockManager());
+        CliHarness harness = harness(engine, contextFactory);
+
+        // the table already exists but the ledger does not: migrate must reject the takeover
+        jdbcTemplate.executeUpdate(io.nop.core.lang.sql.SQL.begin()
+                .append("CREATE TABLE cli_e2e_t (id INTEGER PRIMARY KEY, name VARCHAR(100))").end());
+
+        assertEquals(1, harness.commandLine.execute("db-migration", "migrate",
+                "--installed-by", "cli-test"), harness.err());
+        assertTrue(harness.err().contains(
+                "nop.err.db-migration.existing-schema-without-ledger"), harness.err());
+
+        harness.resetErr();
+        assertEquals(0, harness.commandLine.execute("db-migration", "baseline",
+                "--version", "1.0.0", "--installed-by", "cli-test"), harness.err());
+        MigrationLedgerStore store = new MigrationLedgerStore(jdbcTemplate, "default");
+        NopDbMigrationHistory baseline = store.loadHistory("1.0.0");
+        assertNotNull(baseline);
+        assertEquals("MARKED_RAN", baseline.getState());
+        assertEquals(Boolean.TRUE, baseline.getBaseline());
+
+        // the taken-over migration is never executed again: a createTable would collide
+        harness.resetErr();
+        assertEquals(0, harness.commandLine.execute("db-migration", "migrate",
+                "--installed-by", "cli-test"), harness.err());
+        assertEquals("MARKED_RAN", store.loadHistory("1.0.0").getState(),
+                "the baseline row is unchanged by the second migrate");
     }
 
     // ------------------------------------------------------------------
@@ -376,7 +726,10 @@ class TestCliDbMigrationCommand {
         List<String> sources = List.of(
                 "DbMigrationOptions.java", "DbMigrationExitCodes.java",
                 "AbstractDbMigrationCommand.java", "CliDbMigrationCommand.java",
-                "CliDbMigrationMigrateCommand.java", "CliDbMigrationRollbackCommand.java",
+                "CliDbMigrationMigrateCommand.java", "CliDbMigrationValidateCommand.java",
+                "CliDbMigrationInfoCommand.java",
+                "CliDbMigrationBaselineCommand.java",
+                "CliDbMigrationRollbackCommand.java",
                 "CliDbMigrationRepairCommand.java", "CliDbMigrationUpgradeLedgerCommand.java");
         for (String source : sources) {
             String text = Files.readString(dir.resolve(source), StandardCharsets.UTF_8);
@@ -402,12 +755,59 @@ class TestCliDbMigrationCommand {
     // ------------------------------------------------------------------
 
     private MigrationEntryConfig h2EntryConfig() {
+        return h2EntryConfig(E2E_LOCATION);
+    }
+
+    private MigrationEntryConfig h2EntryConfig(String location) {
         MigrationEntryConfig entryConfig = new MigrationEntryConfig();
         entryConfig.setEnabled(true);
-        entryConfig.setLocations(List.of(E2E_LOCATION));
+        entryConfig.setLocations(List.of(location));
         entryConfig.setQuerySpaces(List.of("default"));
         entryConfig.setFailFast(true);
         return entryConfig;
+    }
+
+    /**
+     * A real engine over the precheck fixture with the high version already applied: the
+     * pending low version is out of order under every policy.
+     */
+    private CliHarness outOfOrderHarness() {
+        MigrationEntryConfig entryConfig = h2EntryConfig("/nop/cli/db-migration/precheck");
+        MigrationContextFactory contextFactory = new MigrationContextFactory(entryConfig);
+        MigrationEngine engine = new MigrationEngine();
+        engine.setResourceLockManager(new LocalResourceLockManager());
+        CliHarness harness = harness(engine, contextFactory);
+
+        new MigrationHistoryManager(jdbcTemplate, "default")
+                .ensureHistoryTableExists(jdbcTemplate.getDialectForQuerySpace("default"));
+        MigrationLedgerStore store = new MigrationLedgerStore(jdbcTemplate, "default");
+        NopDbMigrationHistory row = store.getLedgerModel().newHistoryEntity();
+        row.setVersion("2.0.0");
+        row.setState(LedgerStates.SUCCEEDED);
+        row.setAttempt(1);
+        row.setAttemptKind("APPLY");
+        row.setApplyAttempt(1);
+        row.setDescription("applied high version");
+        row.setType("VERSIONED");
+        // no stored checksum: the per-migration defence compares only a stored value, so
+        // the applied high version does not throw after the precheck in the ignore/execute
+        // paths (the precheck drift diagnostic is covered by the nop-db-migration tests)
+        row.setChecksum(null);
+        row.setChecksumVersion(MigrationChecksumAlgorithms.currentVersion());
+        row.setInstalledBy("cli-test");
+        row.setInstalledOn(java.time.LocalDateTime.now().minusHours(1));
+        row.setCreateTime(java.time.LocalDateTime.now());
+        row.setUpdateTime(java.time.LocalDateTime.now());
+        store.insertHistoryIfAbsent(row);
+        return harness;
+    }
+
+    private static List<String> optionNames(CommandLine commandLine) {
+        List<String> names = new ArrayList<>();
+        for (CommandLine.Model.OptionSpec option : commandLine.getCommandSpec().options()) {
+            Collections.addAll(names, option.names());
+        }
+        return names;
     }
 
     private boolean tableExists(String tableName) {
@@ -438,6 +838,10 @@ class TestCliDbMigrationCommand {
 
         CliDbMigrationMigrateCommand migrate = configure(new CliDbMigrationMigrateCommand(),
                 engine, contextFactory, jdbcTemplate, out, err);
+        CliDbMigrationValidateCommand validate = configure(new CliDbMigrationValidateCommand(),
+                engine, contextFactory, jdbcTemplate, out, err);
+        CliDbMigrationBaselineCommand baseline = configure(new CliDbMigrationBaselineCommand(),
+                engine, contextFactory, jdbcTemplate, out, err);
         CliDbMigrationRollbackCommand rollback = configure(new CliDbMigrationRollbackCommand(),
                 engine, contextFactory, jdbcTemplate, out, err);
         CliDbMigrationRepairCommand repair = configure(new CliDbMigrationRepairCommand(),
@@ -447,12 +851,14 @@ class TestCliDbMigrationCommand {
 
         MapFactory factory = new MapFactory();
         factory.instances.put(CliDbMigrationMigrateCommand.class, migrate);
+        factory.instances.put(CliDbMigrationValidateCommand.class, validate);
+        factory.instances.put(CliDbMigrationBaselineCommand.class, baseline);
         factory.instances.put(CliDbMigrationRollbackCommand.class, rollback);
         factory.instances.put(CliDbMigrationRepairCommand.class, repair);
         factory.instances.put(CliDbMigrationUpgradeLedgerCommand.class, upgrade);
 
         return new CliHarness(new CommandLine(new MainCommand(), factory),
-                migrate, rollback, repair, upgrade, contextFactory, outBytes, errBytes);
+                migrate, validate, baseline, rollback, repair, upgrade, contextFactory, outBytes, errBytes);
     }
 
     private static <T extends AbstractDbMigrationCommand> T configure(T command, IMigrationEngine engine,
@@ -470,6 +876,8 @@ class TestCliDbMigrationCommand {
     static final class CliHarness {
         final CommandLine commandLine;
         final CliDbMigrationMigrateCommand migrate;
+        final CliDbMigrationValidateCommand validate;
+        final CliDbMigrationBaselineCommand baseline;
         final CliDbMigrationRollbackCommand rollback;
         final CliDbMigrationRepairCommand repair;
         final CliDbMigrationUpgradeLedgerCommand upgrade;
@@ -478,11 +886,15 @@ class TestCliDbMigrationCommand {
         final ByteArrayOutputStream errBytes;
 
         CliHarness(CommandLine commandLine, CliDbMigrationMigrateCommand migrate,
+                   CliDbMigrationValidateCommand validate,
+                   CliDbMigrationBaselineCommand baseline,
                    CliDbMigrationRollbackCommand rollback, CliDbMigrationRepairCommand repair,
                    CliDbMigrationUpgradeLedgerCommand upgrade, MigrationContextFactory contextFactory,
                    ByteArrayOutputStream outBytes, ByteArrayOutputStream errBytes) {
             this.commandLine = commandLine;
             this.migrate = migrate;
+            this.validate = validate;
+            this.baseline = baseline;
             this.rollback = rollback;
             this.repair = repair;
             this.upgrade = upgrade;
@@ -539,16 +951,26 @@ class TestCliDbMigrationCommand {
     /** Test double of the facade: records the command and can fail with a given error. */
     static final class RecordingMigrationEngine implements IMigrationEngine {
         final List<String> calls = new ArrayList<>();
+        MigrationContext lastMigrateContext;
+        MigrationContext lastRollbackContext;
         MigrationResult migrateResult = new MigrationResult();
         MigrationResult rollbackResult = new MigrationResult();
+        RollbackPlan dryRunPlan = new RollbackPlan(List.of(), List.of());
+        MigrationValidationResult validateResult =
+                new MigrationValidationResult("default", List.of(), MigrationOutOfOrderPolicy.DEFAULT);
+        MigrationInfoResult infoResult = new MigrationInfoResult("default", List.of());
         RuntimeException migrateFailure;
+        RuntimeException validateFailure;
+        RuntimeException infoFailure;
         RuntimeException rollbackFailure;
         RuntimeException repairFailure;
+        RuntimeException baselineFailure;
         RuntimeException upgradeFailure;
 
         @Override
         public MigrationResult migrate(MigrationContext context) {
             calls.add("migrate");
+            lastMigrateContext = context;
             if (migrateFailure != null) {
                 throw migrateFailure;
             }
@@ -556,12 +978,72 @@ class TestCliDbMigrationCommand {
         }
 
         @Override
+        public MigrationValidationResult validate(MigrationContext context) {
+            calls.add("validate");
+            if (validateFailure != null) {
+                throw validateFailure;
+            }
+            return validateResult;
+        }
+
+        @Override
+        public MigrationInfoResult info(MigrationContext context) {
+            calls.add("info");
+            if (infoFailure != null) {
+                throw infoFailure;
+            }
+            return infoResult;
+        }
+
+        @Override
+        public MigrationResult baseline(String version, boolean confirm, MigrationContext context) {
+            calls.add("baseline:" + version + ":" + confirm);
+            if (baselineFailure != null) {
+                throw baselineFailure;
+            }
+            return migrateResult;
+        }
+
+        @Override
         public MigrationResult rollback(String version, MigrationContext context) {
             calls.add("rollback:" + version);
+            lastRollbackContext = context;
             if (rollbackFailure != null) {
                 throw rollbackFailure;
             }
             return rollbackResult;
+        }
+
+        @Override
+        public MigrationResult rollback(RollbackSelection selection, MigrationContext context) {
+            calls.add(token("rollback", selection));
+            if (rollbackFailure != null) {
+                throw rollbackFailure;
+            }
+            return rollbackResult;
+        }
+
+        @Override
+        public RollbackPlan planRollback(RollbackSelection selection, MigrationContext context) {
+            calls.add(token("plan", selection));
+            if (rollbackFailure != null) {
+                throw rollbackFailure;
+            }
+            return dryRunPlan;
+        }
+
+        private static String token(String prefix, RollbackSelection selection) {
+            switch (selection.getKind()) {
+                case VERSION:
+                    return prefix + ":" + selection.getVersion();
+                case TO:
+                    return prefix + "-to:" + selection.getVersion();
+                case COUNT:
+                    return prefix + "-count:" + selection.getCount();
+                case LAST:
+                default:
+                    return prefix + "-last";
+            }
         }
 
         @Override

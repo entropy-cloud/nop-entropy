@@ -337,6 +337,7 @@ class TestRollbackPairing extends AbstractMigrationTestCase {
         context.setInstalledBy("test-user");
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(Arrays.asList(migrations)));
+        context.setAllowExisting(true);
         return context;
     }
 
@@ -355,6 +356,7 @@ class TestRollbackPairing extends AbstractMigrationTestCase {
         context.setInstalledBy("test-user");
         context.setMigrationPaths(new ArrayList<>(List.of(WI11_PATH)));
         context.setMigrations(new ArrayList<>());
+        context.setAllowExisting(true);
         return context;
     }
 

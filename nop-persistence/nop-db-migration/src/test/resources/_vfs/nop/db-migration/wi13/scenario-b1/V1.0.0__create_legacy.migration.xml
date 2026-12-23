@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI13 Phase 7 scenario B1: the migration whose table already exists in the taken-over database. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="create the legacy table"
+           author="wi13">
+    <changeset>
+        <createTable id="c-legacy" name="wi13_legacy">
+            <columns>
+                <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

@@ -263,6 +263,8 @@ class TestMigrationCommandScopes extends AbstractMigrationTestCase {
         context.setDialect(dialect);
         context.setQuerySpace(QS);
         context.setInstalledBy("test-user");
+        // the fixture pre-creates the probe table to observe the connection budget
+        context.setAllowExisting(true);
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(Arrays.asList(migrations)));
         return context;

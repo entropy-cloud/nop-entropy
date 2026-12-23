@@ -23,11 +23,11 @@ import java.util.List;
  * {@code --lock-provider} is the exception: it is a global configuration value applied
  * before the engine is resolved (D14), never a context field.</p>
  *
- * <p>The command tree is {@code db-migration {migrate|rollback|repair|upgrade-ledger}}.
- * The other subcommands of design 04 §8.2 ({@code plan}, {@code validate}, {@code info},
- * {@code baseline}, {@code fake}, {@code generate}) are owned by later work items and are
- * deliberately not registered: an unknown subcommand is a picocli usage error (exit
- * code 2), never a successful no-op.</p>
+ * <p>The command tree is {@code db-migration {migrate|validate|info|baseline|rollback|repair|
+ * upgrade-ledger}}. The other subcommands of design 04 §8.2 ({@code plan}, {@code generate})
+ * are owned by later work items and are deliberately not registered: an unknown subcommand is
+ * a picocli usage error (exit code 2), never a successful no-op. The {@code fake} variants are
+ * options of {@code migrate} / {@code rollback}.</p>
  */
 public class DbMigrationOptions {
 
@@ -69,6 +69,10 @@ public class DbMigrationOptions {
     @CommandLine.Option(names = "--allow-destructive-rollback", arity = "0..1", fallbackValue = "true",
             paramLabel = "true|false", description = "Allow a rollback that loses data")
     protected Boolean allowDestructiveRollback;
+
+    @CommandLine.Option(names = "--capture-before-image", paramLabel = "POLICY",
+            description = "Before-image capture policy: never, destructive (default) or always")
+    protected String captureBeforeImage;
 
     @CommandLine.Option(names = OPTION_LOCK_PROVIDER, paramLabel = "PROVIDER",
             description = "Lock carrier: auto, resource-lock or guard-table "
@@ -123,6 +127,10 @@ public class DbMigrationOptions {
         return allowDestructiveRollback;
     }
 
+    public String getCaptureBeforeImage() {
+        return captureBeforeImage;
+    }
+
     public String getLockProvider() {
         return lockProvider;
     }
@@ -165,6 +173,9 @@ public class DbMigrationOptions {
         }
         if (allowDestructiveRollback != null) {
             config.setAllowDestructiveRollback(allowDestructiveRollback);
+        }
+        if (captureBeforeImage != null) {
+            config.setCaptureBeforeImage(captureBeforeImage);
         }
         if (lockWaitTimeout != null) {
             config.setLockWaitTimeout(lockWaitTimeout);

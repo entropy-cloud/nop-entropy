@@ -61,8 +61,8 @@ public final class MigrationRepairRequest {
     }
 
     /**
-     * A request from raw action tokens (the CLI form of a later work item, and the explicit
-     * "unknown action" test). The tokens are resolved against {@link RepairOption.Kind}.
+     * A request from raw action tokens (the CLI form and the explicit "unknown action"
+     * test). The tokens are resolved against {@link RepairOption.Kind}.
      */
     public static MigrationRepairRequest ofTokens(String version, String... actionTokens) {
         return new MigrationRepairRequest(version,

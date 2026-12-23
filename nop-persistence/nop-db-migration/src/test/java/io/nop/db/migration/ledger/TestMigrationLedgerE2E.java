@@ -17,6 +17,7 @@ import io.nop.db.migration.AbstractMigrationTestCase;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationEngine;
 import io.nop.db.migration.core.MigrationHistoryManager;
+import io.nop.db.migration.core.MigrationOutOfOrderPolicy;
 import io.nop.db.migration.core.MigrationResult;
 import io.nop.db.migration.core.NonExcludingLockManager;
 import io.nop.db.migration.entity.NopDbMigrationChange;
@@ -42,6 +43,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CONCURRENT_MODIFICATION;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_VALIDATION_FAILED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -201,19 +203,27 @@ class TestMigrationLedgerE2E extends AbstractMigrationTestCase {
                 List.of(sqlChange("create-pending", "CREATE TABLE " + pendingTable + " (id INT)")),
                 null);
         MigrationEngine upgradeMigrateEngine = new MigrationEngine();
-        long dirtyRows = store.loadAllHistory().stream()
-                .filter(row -> LedgerStates.DIRTY.equals(row.getState())).count();
-        if (dirtyRows > 0) {
-            NopException dirty = assertThrows(NopException.class,
+        long residualRows = store.loadAllHistory().stream()
+                .filter(row -> LedgerStates.DIRTY.equals(row.getState())
+                        || LedgerStates.FAILED.equals(row.getState())).count();
+        if (residualRows > 0) {
+            NopException blocked = assertThrows(NopException.class,
                     () -> upgradeMigrateEngine.migrate(newContext(List.of(pending))));
-            assertEquals(ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(), dirty.getErrorCode(),
-                    "an imported unknown-result row blocks every migration until an explicit repair");
+            assertTrue(ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode().equals(blocked.getErrorCode())
+                            || ERR_DB_MIGRATION_VALIDATION_FAILED.getErrorCode().equals(blocked.getErrorCode()),
+                    "an imported unknown-result row blocks every migration until an explicit "
+                            + "repair: " + blocked.getErrorCode());
             assertFalse(tableExists(pendingTable), "the blocked command executes no pending migration");
             // the explicit repair is a later work item; simulate its ledger effect
-            executeSql("UPDATE nop_db_migration_history SET state = 'SUCCEEDED' WHERE state = 'DIRTY'");
+            executeSql("UPDATE nop_db_migration_history SET state = 'SUCCEEDED' WHERE state IN ('DIRTY', 'FAILED')");
         }
 
-        MigrationResult result = upgradeMigrateEngine.migrate(newContext(List.of(pending)));
+        MigrationContext migrateContext = newContext(List.of(pending));
+        // the imported v1 ledger keeps a 200-char non-numeric applied version above 2.0.0,
+        // so the pending version is out of order: the scenario explicitly chooses execute
+        // (fail is the default policy)
+        migrateContext.setOutOfOrderPolicy(MigrationOutOfOrderPolicy.EXECUTE);
+        MigrationResult result = upgradeMigrateEngine.migrate(migrateContext);
 
         assertTrue(result.isSuccess());
         assertTrue(tableExists(pendingTable));

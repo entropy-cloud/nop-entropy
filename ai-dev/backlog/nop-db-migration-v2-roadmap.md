@@ -41,7 +41,7 @@
 - **WI10** 并发/崩溃测试套件 + H2 端到端 + 架构约束测试: `done`
 - **WI11** 逆变更注册表 + before-image 捕获 + `rollback` 命令与回滚账本: `done`
 - **WI12** 前置条件 v2（嵌套、`onFail` 四值、`MARK_RAN`、`eqlCheck`、未知类型响亮失败）: `done`
-- **WI13** `validate` / `info` / `baseline` / out-of-order / `repair` / fake: `todo`
+- **WI13** `validate` / `info` / `baseline` / out-of-order / `repair` / fake: `done`
 - **WI14** `plan` / dry-run / SQL 预览 / JSON 输出（与执行共用渲染器）: `todo`
 - **WI15** nop-orm DDL 输入模型 + 迁移模型适配 + 缺失 xlib 标签（视图/改名/序列/外键/唯一键）: `todo`
 - **WI16** 方言能力面清理：消灭名字分支、补齐能力位、不支持能力响亮失败: `todo`
@@ -92,7 +92,7 @@
 | WI10 | 并发/崩溃测试、H2 端到端、架构测试 | WI4、WI5、WI6、WI7、WI8 | G-9 | 否 |
 | WI11 | 逆注册表、before-image、rollback | WI6、WI8 | G-3、G-8 | 是（账本 ORM，plan-first） |
 | WI12 | 前置条件 v2 | WI1、WI6 | G-4 | 是（nop-xdefs 公共契约 + `_gen`，plan-first） |
-| WI13 | validate/info/baseline/out-of-order/repair/fake | WI2、WI9 | G-1、G-6 | 否 |
+| WI13 | validate/info/baseline/out-of-order/repair/fake | WI2、WI9 | G-1、G-6 | 是（`nop-cli-core` 公共 CLI 契约，plan-first） |
 | WI14 | plan/dry-run/SQL 预览/JSON | WI6、WI9 | — | 否 |
 | WI15 | nop-orm DDL 输入模型、适配、缺失标签 | WI6 | G-7 | **是**：nop-orm DDL API/xlib，plan-first |
 | WI16 | 方言能力清理、能力位、响亮失败 | WI15 | G-7 | **是**：`dialect.xdef` + `_gen`，plan-first |

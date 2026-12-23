@@ -95,7 +95,9 @@ class TestMigrationEngineFacade extends AbstractMigrationTestCase {
             assertNotNull(MigrationWriteEntryRegistry.find(implementation),
                     "every facade method must be registered as a writing entry or a read-only gate: "
                             + implementation);
-            if (!"planRollback".equals(facadeMethod.getName())) {
+            if (!"planRollback".equals(facadeMethod.getName())
+                    && !"validate".equals(facadeMethod.getName())
+                    && !"info".equals(facadeMethod.getName())) {
                 assertTrue(MigrationWriteEntryRegistry.isCommand(implementation),
                         "every writing facade command must be registered as a whole-command entry: "
                                 + implementation);
@@ -110,7 +112,8 @@ class TestMigrationEngineFacade extends AbstractMigrationTestCase {
             declared.add(method.getName());
         }
         assertEquals(new java.util.TreeSet<>(java.util.Set.of(
-                        "migrate", "rollback", "repair", "upgradeLedger", "planRollback")), declared,
+                        "migrate", "validate", "info", "baseline", "rollback", "repair",
+                        "upgradeLedger", "planRollback")), declared,
                 "an unimplemented command must not be declared as a placeholder");
     }
 
@@ -146,6 +149,22 @@ class TestMigrationEngineFacade extends AbstractMigrationTestCase {
         assertTrue(result.isSuccess());
         assertTrue(tableExists("facade_migrate_t"));
         assertEquals(LedgerStates.SUCCEEDED, store.loadHistory("1.0.0").getState());
+    }
+
+    @Test
+    void testInfoThroughTheFacade() {
+        engine.migrate(context(List.of(
+                migration("1.0.0", "facade_info_t"), migration("2.0.0", "facade_info_two_t"))));
+
+        MigrationInfoResult result = engine.info(context(List.of(
+                migration("1.0.0", "facade_info_t"), migration("2.0.0", "facade_info_two_t"),
+                migration("3.0.0", "facade_info_pending_t"))));
+
+        assertEquals(MigrationInfoState.APPLIED, result.getState("1.0.0"));
+        assertEquals(MigrationInfoState.APPLIED, result.getState("2.0.0"));
+        assertEquals(MigrationInfoState.PENDING, result.getState("3.0.0"),
+                "the read-only derivation ran through the facade on the real ledger");
+        assertEquals(LedgerStates.SUCCEEDED, result.getEntry("1.0.0").getLedgerState());
     }
 
     @Test

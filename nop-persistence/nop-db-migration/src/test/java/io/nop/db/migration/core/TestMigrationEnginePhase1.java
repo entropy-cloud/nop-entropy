@@ -133,6 +133,8 @@ class TestMigrationEnginePhase1 extends AbstractMigrationTestCase {
         context.setDialect(dialect);
         context.setQuerySpace("default");
         context.setInstalledBy("test-user");
+        // the fixture pre-creates the target table to exercise the change itself
+        context.setAllowExisting(true);
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(List.of(migration)));
         return context;

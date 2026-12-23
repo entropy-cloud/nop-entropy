@@ -115,6 +115,24 @@ class TestMigrationEntryConfig {
     }
 
     @Test
+    void testBaselineVersionIsOptionalAndStrictlyVersioned() {
+        assertNull(config.getBaselineVersion(), "unset means no configured lower bound");
+
+        config.setBaselineVersion("  V2.0.0__create_order  ");
+        assertEquals("V2.0.0__create_order", config.getBaselineVersion(), "trimmed");
+
+        config.setBaselineVersion("   ");
+        assertNull(config.getBaselineVersion(), "blank means unset");
+
+        config.setBaselineVersion("R__view");
+        NopException e = assertThrows(NopException.class, config::getBaselineVersion,
+                "a repeatable key can never be a baseline");
+        assertEquals(ERR_DB_MIGRATION_ENTRY_CONFIG_INVALID.getErrorCode(), e.getErrorCode());
+        assertEquals(MigrationEntryConfig.CONFIG_BASELINE_VERSION, e.getParam(ARG_CONFIG_KEY));
+        assertEquals("R__view", e.getParam(ARG_CONFIG_VALUE));
+    }
+
+    @Test
     void testInvalidLockProviderKeepsTheLockErrorAndAddsTheKey() {
         config.setLockProvider("advisory");
 

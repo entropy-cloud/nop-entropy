@@ -510,6 +510,7 @@ class TestRollbackMultiVersion extends AbstractMigrationTestCase {
         context.setMigrationPaths(new ArrayList<>(List.of(FILE_PATH)));
         context.setMigrations(new ArrayList<>());
         context.setAllowDestructiveRollback(true);
+        context.setAllowExisting(true);
         return context;
     }
 
@@ -522,6 +523,7 @@ class TestRollbackMultiVersion extends AbstractMigrationTestCase {
         context.setInstalledBy("test-user");
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(Arrays.asList(migrations)));
+        context.setAllowExisting(true);
         return context;
     }
 

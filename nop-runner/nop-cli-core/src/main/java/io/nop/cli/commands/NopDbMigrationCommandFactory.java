@@ -11,6 +11,7 @@ import io.nop.api.core.ioc.IBeanContainer;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.db.migration.api.IMigrationEngine;
 import io.nop.db.migration.core.MigrationContextFactory;
+import io.nop.orm.IOrmTemplate;
 import picocli.CommandLine;
 
 /**
@@ -49,6 +50,9 @@ public class NopDbMigrationCommandFactory implements CommandLine.IFactory {
         command.setMigrationEngine(container.getBeanByType(IMigrationEngine.class));
         if (container.containsBeanType(IJdbcTemplate.class)) {
             command.setJdbcTemplate(container.getBeanByType(IJdbcTemplate.class));
+        }
+        if (container.containsBeanType(IOrmTemplate.class)) {
+            command.setOrmTemplate(container.getBeanByType(IOrmTemplate.class));
         }
     }
 }
