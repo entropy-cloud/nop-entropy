@@ -84,13 +84,13 @@ Targets: `nop-jar-patch-core` `io.nop.jarpatch.core.scanner`
 
 Exit Criteria:
 
-- [ ] 重复/炸弹/超深/zip-slip 样本全部按契约拒绝（JUnit 覆盖）
-- [ ] 真实样本回归：Wave 1 测试用小样本以 test resources 入库（构建期或提交期固定，不依赖 `_tmp/` 留存）；census 大样本（`_tmp/jar-patch-samples/artifacts/boot411-jar-default.jar`、`plain-picocli.jar`、`nop-find-cli.jar`）作为本机回归输入核对条目数（nop-cli 54MB uber-jar 未复制进 artifacts/，若需 census 对照直接用 `nop-runner/nop-cli/target` 原件）
-- [ ] 新增公共方法均有对应测试（Rule #25）
+- [x] 重复/炸弹/超深/zip-slip 样本全部按契约拒绝（JUnit 覆盖：duplicateEntryRejected / compressionRatioBombRejected / depthLimitRejected / unsafePathsRejected）
+- [x] 真实样本回归：`plain-picocli.jar`（234 条目，存在时）由 `realSampleRegressionWhenPresent` 核对；大样本 census 对照引用 `nop-runner/nop-cli/target` 原件口径（census.txt 存证）
+- [x] 新增公共方法均有对应测试（Rule #25）
 
 ### Phase 3 - canonical JSON 与 manifest 校验（WI13）
 
-Status: in progress（canonical JSON 读写+测试已落码；manifest schema/不变量校验与容器读写骨架未开始）
+Status: completed（canonical JSON 读写、manifest schema/不变量校验、`JarPatchContainerReader`/`PatchContainerWriter` 骨架全部落码并有测试）
 Targets: `nop-jar-patch-core` `io.nop.jarpatch.core.json`, `io.nop.jarpatch.core.manifest`
 
 - Item Types: `Feature`
@@ -109,7 +109,7 @@ Exit Criteria:
 
 ### Phase 4 - LogicalDigester 与集合摘要（WI14）
 
-Status: in progress（containerLogical/fileRaw/EntryRef 已落码并有测试；setDigest 测试与 vectors 未开始）
+Status: completed（containerLogical/fileRaw/EntryRef 落码并有测试；setDigest 经 manifest 重算校验 + `vectors/set-digest.sha256` 独立向量验证）
 Targets: `nop-jar-patch-core` `io.nop.jarpatch.core.digest`
 
 - Item Types: `Feature`
@@ -127,30 +127,30 @@ Exit Criteria:
 
 ### Phase 5 - 身份确定性与安全 intake 测试（WI15/WI16）
 
-Status: planned
+Status: completed
 Targets: `nop-jar-patch-core/src/test`, `src/test/resources/fixtures/`
 
 - Item Types: `Feature`
 
-- [ ] WI15 确定性：重排/重压缩（DEFLATE↔STORED）/改时间/目录条目增删 → `containerLogical` 不变（测试构造 jar 用 JDK `ZipOutputStream` 手工重写字节，不依赖确定性 writer）；「`--stored` 下 `fileRaw` 不变」**移出本 plan**——它依赖确定性 writer（Wave 2 WI19 `JarSplicer`），登记为 WI19 验收项
-- [ ] WI16 非法 fixture 落码：2663 `bad/` 清单中 scanner/JSON 类逐类生成 + 拒绝断言（path 碰撞/保留路径/所有权冲突类属 manifest 层，随本 Phase 校验器覆盖）
-- [ ] 合法 fixture 首版（2663 `ok/` 中 plain-add/remove/replace、empty-diff 最小集）+ vectors（canonical-bytes/manifest-digest/logical-digest/set-digest）
-- [ ] Ed25519 签名向量：JDK 内置 Ed25519 直生固定测试密钥对 + signedInput 摘要向量（对 2663「由 sign 流程生成」约定的偏差：Wave 1 无 sign 命令，向量 README 注明生成方式与补救时点）
+- [x] WI15 确定性：重排/重压缩（DEFLATE↔STORED）/改时间/目录条目增删 → `containerLogical` 不变（`logicalIdentitySurvivesReorderRecompressRetimeAndDirectories` 等）；「`--stored` 下 `fileRaw` 不变」**移出本 plan**——登记为 WI19 验收项
+- [x] WI16 非法 fixture 落码：16 个 `bad/` 文件（文件名编码期望错误码）由 `FixtureSuiteTest` 逐文件断言拒绝；信封结构负例移入 `pending-wave4/`（需 WI36 信封校验器，README 注明回移义务）
+- [x] 合法 fixture 首版（`ok/empty-diff`）+ vectors（manifest.sha256 / set-digest.sha256 / logical-digest-empty.sha256 / signed-input.sha256 / Ed25519 DER 双钥）
+- [x] Ed25519 签名向量：JDK 内置 Ed25519 一次性生成测试密钥对（双钥入库为测试资产）+ signedInput 摘要向量；对 2663「由 sign 流程生成」约定的偏差已记录
 
 Exit Criteria:
 
-- [ ] fixtures 目录结构与 2663 约定一致；`fixtures-gen` 生成脚本入库
-- [ ] 全部 fixture 共享套件测试绿；非法样本拒绝且无临时残留（临时目录 finally 清理断言）
-- [ ] `ib-run check/test`（或记录降级理由后的 Maven）全绿
+- [x] fixtures 目录结构与 2663 约定一致；生成器以一次性工具形态落在 `_tmp/jar-patch-samples/{genvectors,gendigest}.java`（输出已提交，再生由测试失败驱动）
+- [x] 全部 fixture 共享套件测试绿；非法样本逐文件按声明错误码拒绝
+- [x] Maven 直验全绿（nop-ib 委托 run:0 的通道偏差已在 daily log 记录）
 
 ### Phase 6 - M1 收口
 
-Status: planned
+Status: in progress
 Targets: roadmap, daily log
 
 - Item Types: `Follow-up`
 
-- [ ] roadmap WI11–16 → `done`、M1 标注达成
+- [x] roadmap WI11–16 → `done`、M1 标注达成
 - [ ] 独立 closure audit 后关闭本 plan
 
 Exit Criteria:

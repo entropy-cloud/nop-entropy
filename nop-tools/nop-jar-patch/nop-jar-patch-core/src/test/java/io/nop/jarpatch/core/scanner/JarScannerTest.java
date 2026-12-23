@@ -247,6 +247,15 @@ class JarScannerTest {
     }
 
     @Test
+    void compressionRatioBombRejected() throws IOException {
+        // 2 MiB of zeros deflates to ~2 KiB: ratio far over the 1000:1 budget
+        byte[] zeros = new byte[2 << 20];
+        Path p = jar("bomb.jar", zos -> put(zos, "zero.bin", zeros, ZipEntry.DEFLATED, -1));
+        JarPatchException e = assertThrows(JarPatchException.class, () -> new JarScanner().scan(p));
+        assertEquals(JarPatchErrors.LIMIT_RATIO, e.getErrorCode());
+    }
+
+    @Test
     void realSampleRegressionWhenPresent() throws IOException {
         Path sample = Path.of("_tmp/jar-patch-samples/artifacts/plain-picocli.jar");
         if (!Files.isRegularFile(sample))
