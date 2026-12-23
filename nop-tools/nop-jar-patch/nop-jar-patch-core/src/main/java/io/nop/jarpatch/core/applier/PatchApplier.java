@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -51,7 +52,7 @@ public final class PatchApplier {
      */
     public ApplyReport applySingle(Path patch, Path base, Path output, Options options)
             throws IOException {
-        return applySet(patch, base, null, output, options);
+        return applySet(patch, base, null, output, options, false);
     }
 
     /**
@@ -62,14 +63,15 @@ public final class PatchApplier {
      * ownership table validates path exclusivity before any file is created.
      */
     public ApplyReport applySet(Path patch, Path base, Path baseDir, Path outputOrDir,
-            Options options) throws IOException {
+            Options options, boolean inPlace) throws IOException {
         boolean single = baseDir == null;
         PatchContainer container = new JarPatchContainerReader().read(patch);
         var manifest = container.manifest();
         List<Artifact> artifacts = manifest.artifacts();
 
         // §7.3 ownership table (pre-lock): no file created on conflict
-        Path root = single ? outputOrDir.getParent() : outputOrDir;
+        Path root = single ? (inPlace ? base.getParent() : outputOrDir.getParent())
+                : outputOrDir;
         List<String> paths = new ArrayList<>();
         for (Artifact a : artifacts)
             if (a.parent() == null)
@@ -104,6 +106,26 @@ public final class PatchApplier {
                     throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
                             "base jar missing").param("artifact", a.id())
                             .param("path", bf.toString());
+
+            // §7.6 in-place checks: symlink rejection and self-patch detection
+            if (inPlace) {
+                if (Files.isSymbolicLink(bf))
+                    throw new JarPatchException(JarPatchErrors.LAYOUT_INVALID,
+                            "in-place target is a symbolic link").param("path", bf.toString());
+                try {
+                    var codeSource = Paths.get(PatchApplier.class.getProtectionDomain()
+                            .getCodeSource().getLocation().toURI());
+                    if (Files.exists(codeSource) && Files.isSameFile(bf, codeSource))
+                        throw new JarPatchException(JarPatchErrors.SELF_PATCH,
+                                "in-place target is this tool's own code source")
+                                .param("path", bf.toString());
+                } catch (java.net.URISyntaxException ignored) {
+                    // cannot resolve; skip self-patch check
+                } catch (IOException ignored) {
+                    // isSameFile throws if paths don't match; skip
+                }
+            }
+
             ContainerView cur = new JarScanner().scan(bf);
             String cLogical = Logical.of(cur);
             String cRaw = cur.fileRawSha256();
