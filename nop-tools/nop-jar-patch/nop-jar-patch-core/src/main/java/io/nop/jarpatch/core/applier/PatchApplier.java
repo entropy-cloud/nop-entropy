@@ -78,9 +78,26 @@ public final class PatchApplier {
                 paths.add(a.path());
         OwnershipTable.validate(root, paths);
 
-        List<Map<String, Object>> artifactReports = new ArrayList<>();
-        List<Map<String, Object>> warnings = new ArrayList<>();
-        List<String> wouldWrite = new ArrayList<>();
+        // §7.3-8 lock acquisition moved AFTER trust+state checks (errors before
+        // this point don't need lock cleanup)
+        // §7.3-7 trust pre-check via TrustPolicy (single judgment point)
+        boolean hasSig = container.signatureBytes() != null;
+        var trustInput = new io.nop.jarpatch.core.sign.TrustPolicy.Input(
+                hasSig, null,
+                java.util.List.<java.security.PublicKey>of(),
+                null, null, false, false, inPlace);
+        var trustResult = io.nop.jarpatch.core.sign.TrustPolicy.evaluate(
+                trustInput,
+                io.nop.jarpatch.core.digest.LogicalDigester.bytesToHex(
+                        io.nop.jarpatch.core.digest.LogicalDigester.sha256()
+                                .digest(container.manifestBytes())),
+                manifest.targetSet().digest());
+        if (trustResult.decision() == io.nop.jarpatch.core.sign.TrustPolicy.Decision.UNTRUSTED)
+            throw new JarPatchException(trustResult.code(), trustResult.message());
+
+            List<Map<String, Object>> artifactReports = new ArrayList<>();
+            List<Map<String, Object>> warnings = new ArrayList<>();
+            List<String> wouldWrite = new ArrayList<>();
         List<String> written = new ArrayList<>();
         boolean anyConflict = false;
         boolean anyNeeds = false;
@@ -169,8 +186,11 @@ public final class PatchApplier {
                     java.util.Collections.<String>emptyList(), warnings);
         }
 
-        // §7.3-8 lock acquisition + §7.5 journal (real apply only; dry-run skips)
+        // §7.3-8 lock acquisition (after trust+state checks pass)
+        FileLockGuard lockGuard = options.dryRun() ? null : FileLockGuard.acquire(root);
         String runId = "run-" + System.nanoTime();
+
+        // §7.5 journal (real apply only; dry-run skips)
         Path controlDir = root.resolve(OwnershipTable.CONTROL_DIR);
         Path journalPath = controlDir.resolve("journal-" + runId + ".jsonl");
         RecoveryJournal journal = new RecoveryJournal(journalPath);
@@ -223,6 +243,7 @@ public final class PatchApplier {
 
             // commit strategy injection: dry-run records, real run commits
             if (options.dryRun()) {
+                if (lockGuard != null) lockGuard.close();
                 return new ApplyReport(true, "needs-apply", artifactReports,
                         wouldWrite, java.util.Collections.<String>emptyList(), warnings);
             }
@@ -265,9 +286,11 @@ public final class PatchApplier {
             journal.appendRecord(RecoveryJournal.record(runId, "resource",
                     RecoveryJournal.FINISHED, "artifact", "root", "", null, null));
             Files.deleteIfExists(journalPath);
+            if (lockGuard != null) lockGuard.close();
             return new ApplyReport(false, "applied", artifactReports,
                     java.util.Collections.<String>emptyList(), written, warnings);
         } finally {
+            if (lockGuard != null) lockGuard.close();
             for (Path s : staged)
                 if (s != null)
                     Files.deleteIfExists(s);

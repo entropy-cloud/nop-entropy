@@ -123,8 +123,11 @@ public final class PatchCreator {
         try {
             Files.deleteIfExists(selfOut);
             Files.write(selfPatch, containerBytes);
+            // self-check is a dry-run apply: skips lock acquisition (avoids
+            // JVM-wide OverlappingFileLockException) and skips journal writes
             new io.nop.jarpatch.core.applier.PatchApplier().applySingle(selfPatch, base, selfOut,
-                    io.nop.jarpatch.core.applier.PatchApplier.Options.logical());
+                    io.nop.jarpatch.core.applier.PatchApplier.Options.dryRun(
+                            io.nop.jarpatch.core.applier.PatchApplier.Mode.LOGICAL));
         } finally {
             Files.deleteIfExists(selfPatch);
             Files.deleteIfExists(selfOut);
