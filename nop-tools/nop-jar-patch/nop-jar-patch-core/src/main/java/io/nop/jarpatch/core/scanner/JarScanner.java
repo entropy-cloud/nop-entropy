@@ -44,14 +44,14 @@ public final class JarScanner {
     public ContainerView scan(Path file) {
         try (ZipFile zip = new ZipFile(file.toFile(), ZipFile.OPEN_READ, StandardCharsets.UTF_8)) {
             String fileRaw = digestWholeFile(file);
-            return scanZip(zip, 0, fileRaw);
+            return scanZip(zip, 0, fileRaw, file);
         } catch (IOException e) {
             throw new JarPatchException(JarPatchErrors.NESTED_INVALID,
                     "cannot read container: " + file, e);
         }
     }
 
-    private ContainerView scanZip(ZipFile zip, int depth, String fileRaw) throws IOException {
+    private ContainerView scanZip(ZipFile zip, int depth, String fileRaw, Path source) throws IOException {
         List<EntryRecord> records = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         long uncompressedTotal = 0;
@@ -96,7 +96,7 @@ public final class JarScanner {
             records.add(new EntryRecord(name, nested, res.rawSha256, logical,
                     res.uncompressed, ze.getCompressedSize(), ze.getMethod()));
         }
-        return new ContainerView(records, fileRaw, uncompressedTotal);
+        return new ContainerView(records, fileRaw, uncompressedTotal, source);
     }
 
     private record DigestResult(String rawSha256, long uncompressed, byte[] first4) {
@@ -154,7 +154,7 @@ public final class JarScanner {
                 Files.copy(in, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
             try (ZipFile child = new ZipFile(tmp.toFile(), ZipFile.OPEN_READ, StandardCharsets.UTF_8)) {
-                ContainerView childView = scanZip(child, depth + 1, "");
+                ContainerView childView = scanZip(child, depth + 1, "", null);
                 return LogicalDigester.containerLogical(childView);
             } catch (IOException e) {
                 throw new JarPatchException(JarPatchErrors.NESTED_INVALID,
