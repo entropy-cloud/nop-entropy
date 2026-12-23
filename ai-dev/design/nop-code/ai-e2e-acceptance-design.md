@@ -1,7 +1,7 @@
 # AI 端到端验收设计（N9.2）
 
 **日期**：2026-09-28
-**状态**：题目清单已冻结（2026-12-23，plan 41；arm 执行后补执行记录）
+**状态**：final（2026-12-23 执行完毕，plan 41；执行记录：m9-index-build.md / m9-scoring.md / m9-scenario-b-scoring.md / m9-acceptance-report.md；结论=不达标，缺口回灌 N12.1/N12.2）
 
 ## 验收场景
 

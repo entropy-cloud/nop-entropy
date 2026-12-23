@@ -48,7 +48,7 @@ audit-rounds: 2
 
 > **唯一动态状态区。** Milestone 仅为分组（无状态）。AI 取第一个 `todo`（**WI deps 是唯一正确性屏障**；里程碑顺序 M0→…→M9→MG 是默认调度序，并为无 deps 项定序；无 deps 关系的 WI 允许并行），起草 plan → 独立草案审查 → 执行 → 独立 closure audit 通过后标 `done`。WI 编号全文件递增，完成或裁决移出的 WI 不复用编号（见文末审查记录的移出登记）。
 
-**汇总**：done 37 · deferred 6 · todo 0
+**汇总**：done 41 · deferred 1 · todo 2（N12.1/N12.2 缺口回灌 WI）
 
 ### M0 — 基线与文档-代码对齐
 
@@ -133,11 +133,11 @@ audit-rounds: 2
 |-----------|--------|---------|
 | N9.1 自我索引与规模基线（用 nop-code 对 nop-entropy 全仓建索引：记录符号/边/文件规模、耗时、内存）<br>（Deliverable: 索引产物 + 规模/性能记录；deps: M1–M8 全部 WI；Item Type: Proof；plan `ai-dev/plans/nop-code/31-n9-1-self-indexing.md`；nop-kernel 3185 files/367K lines, nop-code 396 files/57K lines, 全仓 14919 Java files） | done | M1–M8 全部 |
 | N9.2 验收设计与对照基线定义（定义验收 scenario 集、评分 rubric、对照基线与评分流程）<br>（Deliverable: 验收测试设计文档；deps: N9.1；Item Type: Decision；plan `ai-dev/plans/nop-code/31-n9-2-acceptance-design.md`；`ai-dev/design/nop-code/ai-e2e-acceptance-design.md` 产出） | done | N9.1 |
-| N9.3 场景 A 基线对照组执行<br>（Deliverable: 基线答案存档；deps: N9.2；Item Type: Proof） | deferred | N9.2 |
-| N9.4 场景 A nop-code 组执行与对照评分<br>（Deliverable: 场景 A 评分报告；deps: N9.3；Item Type: Proof） | deferred | N9.3 |
-| N9.5 场景 B 基线对照组执行<br>（Deliverable: 基线任务产物存档；deps: N9.2；Item Type: Proof） | deferred | N9.2 |
-| N9.6 场景 B nop-code 组执行与对照评分<br>（Deliverable: 场景 B 评分报告；deps: N9.5；Item Type: Proof） | deferred | N9.5 |
-| N9.7 验收报告与缺口回灌<br>（Deliverable: 验收报告 + 回灌登记；deps: N9.4, N9.6；Item Type: Proof） | deferred | N9.4, N9.6 |
+| N9.3 场景 A 基线对照组执行<br>（Deliverable: 基线答案存档；deps: N9.2；Item Type: Proof；plan `ai-dev/plans/nop-code/41-n9-m9-acceptance-execution.md`；存档=`ai-dev/audits/2026-12/m9-answers/`（arm2 基线 arm）） | done | N9.2 |
+| N9.4 场景 A nop-code 组执行与对照评分<br>（Deliverable: 场景 A 评分报告；deps: N9.3；Item Type: Proof；存档 arm1=`ai-dev/audits/2026-12/m9-answers/`、评分=`ai-dev/audits/2026-12/m9-scoring.md`（独立盲评）；结论=准确性达标 39 vs 37、工具效率不达标 95 vs 53） | done | N9.3 |
+| N9.5 场景 B 基线对照组执行<br>（Deliverable: 基线任务产物存档；deps: N9.2；Item Type: Proof；plan 同上；存档=`_tmp/m9-scenario-b/arm2/` + `ai-dev/audits/2026-12/m9-scenario-b-scoring.md`（18/20）） | done | N9.2 |
+| N9.6 场景 B nop-code 组执行与对照评分<br>（Deliverable: 场景 B 评分报告；deps: N9.5；Item Type: Proof；arm1=`_tmp/m9-scenario-b/arm1/`、评分同上（16/20，基线胜）） | done | N9.5 |
+| N9.7 验收报告与缺口回灌<br>（Deliverable: 验收报告 + 回灌登记；deps: N9.4, N9.6；Item Type: Proof；报告=`ai-dev/audits/2026-12/m9-acceptance-report.md`；**总判定=不达标**，缺口回灌=N12.1 内容/XML/文档搜索查询面 + N12.2 xdef 离线校验命令（见 M12）） | done | N9.4, N9.6 |
 
 ### M10 — 平台语义层与跨框架验证（设计：`platform-semantics-design.md`）
 
@@ -147,6 +147,13 @@ audit-rounds: 2
 | N10.2 Nop 基线语义模型 + 自索引验证（把本仓自身约定落为平台基线 `code-semantics` 模型：java-bean accessor 归一（含 `OrmEntity.getId` 排除）、`nop-gen-split` 拆分类折叠、`nop-prop-usage` 字符串属性路径、`nop-gen-refactor` 禁改面；对 nop-entropy 重跑自索引，输出折叠/归一前后符号数与边数对比基线）<br>（Deliverable: 基线模型 + 自索引对比报告 + 测试；deps: N10.1；Item Type: Fix；plan `ai-dev/plans/nop-code/38-n10-2-nop-baseline-semantics-model.md`；基线=nop-code-meta 资源（VFS 路径 `/nop/code-semantics/nop-baseline.code-semantics.xml`）；对比报告=`ai-dev/audits/2026-12/2026-12-23-n10-2-self-index-semantics-baseline.md`（nop-code 模块集范围裁定，PROPERTY +1,901）；附带引擎修订：exclude 层级解析/逗号 call 上下文/PROPERTY 持久化 attach + SymbolIds 确定性 id/`nop.code.code-semantics.enabled` 开关） | done | N10.1 |
 | N10.3 跨框架表达力配置测试矩阵（常见外部代码生成/转换框架的「`code-semantics` 配置 + fixture 源码 + 期望断言」三件套，每框架一组：Lombok（accessor 归一 + 未落盘生成变体的边界裁定）、MyBatis Generator（`Xxx extends XxxBase` 折叠 + `property="..."` 字符串映射）、JPA/Hibernate（`mappedBy`/`@Access` 属性路径）、MapStruct（映射字段联动）、protobuf/gRPC（`XxxGrpc` 外壳折叠 + builder accessor）、C# `partial class`（经 `nop-code-lang-csharp` 验证跨语言复用）；断言面 = 归一符号 identity、INFERRED 边集合、折叠视图、unresolved 登记；表达力缺口回灌为规则种类扩展的裁定记录，不得以 per-framework 硬编码兜底）<br>（Deliverable: 矩阵 fixture 集 + 配置 + 断言测试 + 缺口裁定记录；deps: N10.1；Item Type: Fix；plan `ai-dev/plans/nop-code/39-n10-3-cross-framework-matrix.md`；裁定记录见 design §四.1 矩阵表；附带引擎修订：classFold 基类解析 QN/简名回退、globMatches 段级匹配器重写（旧实现部分 glob 形态永不匹配的真实缺陷）） | done | N10.1 |
 | N10.4 重构影响面执行验证（用 N10.3 矩阵配置驱动 rename 传播与 `forbiddenEdit` 路由的端到端执行：逐框架断言受影响文件集完整性（Java 直引/accessor/常量/owner 模型/字符串路径边/selection 边各面）与禁改面重定向动作（"改模型 + 重新生成"提示）；这是语义层"实际执行效果"的验收面）<br>（Deliverable: 端到端重构验证测试 + 报告；deps: N10.3；Item Type: Fix；plan `ai-dev/plans/nop-code/40-n10-4-refactor-impact-execution.md`；交付=`RefactorImpactPlanner`/`RefactorImpactPlan`（core 侧过渡影响面规划器，design §3.4 契约增补）+ 六框架端到端测试；附带修复：globMatches 段级匹配器重写） | done | N10.3 |
+
+### M12 — M9 缺口回灌（N9.7 登记，2026-12-23）
+
+| Work Item | Status | Depends |
+|-----------|--------|---------|
+| N12.1 内容/XML/文档级搜索查询面（M9 场景 A 工具效率缺口回灌：CLI/GraphQL 新增内容与资源搜索命令，覆盖 XML/xmeta/docs，消除符号族查询在 xdef/xml/docs 类问题上的 grep 退化）<br>（Deliverable: 代码 + 测试；deps: 无；Item Type: Fix） | todo | — |
+| N12.2 平台合规自检面（M9 场景 B 合规缺口回灌：新增 xdef 离线校验命令，对 ORM/WF/batch XML 产物校验合规，支持开发自检）<br>（Deliverable: 代码 + 测试；deps: 无；Item Type: Fix） | todo | — |
 
 ### MG — 验证与收口
 
