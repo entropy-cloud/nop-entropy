@@ -1,5 +1,9 @@
 package io.nop.code.cli;
 
+import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_INVALID_PATH;
+import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_PROJECT_NOT_DIRECTORY;
+import static io.nop.code.cli.NopCodeCliErrors.ERR_CLI_PROJECT_NOT_FOUND;
+
 import io.nop.api.core.exceptions.ErrorCode;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.code.service.api.ICodeIndexService;
@@ -25,6 +29,38 @@ import static io.nop.code.service.NopCodeErrors.ERR_CODE_INDEX_NOT_FOUND;
  */
 final class CliCommandSupport {
     private CliCommandSupport() {
+    }
+
+
+    /**
+     * N12.1 (plan 42): 共享 project 目录解析/校验（IndexCommand 与 content 命令共用）。
+     * 校验失败抛 usage ParameterException → exit 2（沿 CLI 约定）。
+     */
+    static Path resolveProjectPath(CommandSpec spec, String project) {
+        if (project == null || project.trim().isEmpty()) {
+            throw usage(spec, "Project directory is empty", ERR_CLI_PROJECT_NOT_FOUND);
+        }
+        Path raw;
+        try {
+            raw = Path.of(project).toAbsolutePath().normalize();
+        } catch (java.nio.file.InvalidPathException e) {
+            throw new NopException(NopCodeCliErrors.ERR_CLI_INVALID_PATH, e)
+                    .param("path", project);
+        }
+        if (!java.nio.file.Files.exists(raw)) {
+            throw usage(spec, "Project directory does not exist: " + raw, ERR_CLI_PROJECT_NOT_FOUND);
+        }
+        if (!java.nio.file.Files.isDirectory(raw)) {
+            throw usage(spec, "Project path is not a directory: " + raw, ERR_CLI_PROJECT_NOT_DIRECTORY);
+        }
+        if (!java.nio.file.Files.isReadable(raw)) {
+            throw usage(spec, "Project directory is not readable: " + raw, ERR_CLI_PROJECT_NOT_FOUND);
+        }
+        try {
+            return raw.toRealPath();
+        } catch (java.io.IOException e) {
+            throw usage(spec, "Project directory cannot be resolved: " + raw, ERR_CLI_PROJECT_NOT_FOUND);
+        }
     }
 
     static void writePayload(CommandSpec spec, Object payload) {

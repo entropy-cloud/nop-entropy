@@ -621,47 +621,9 @@ public final class CodeSemanticsEngine {
         return false;
     }
 
-    /** 简化 glob：仅支持双星前缀（跨目录）与单星（段内）通配。 */
+    /** 简化 glob（N10.3/N12.1）：单点实现见 io.nop.code.core.util.GlobMatcher。 */
     static boolean globMatches(String glob, String path) {
-        // N10.3：段级 glob 匹配（** 跨段，* 段内），无正则转义歧义
-        return globSegs(glob.split("/"), 0, path.split("/"), 0);
-    }
-
-    private static boolean globSegs(String[] g, int gi, String[] p, int pi) {
-        while (true) {
-            if (gi == g.length)
-                return pi == p.length;
-            if (g[gi].equals("**")) {
-                for (int k = pi; k <= p.length; k++) {
-                    if (globSegs(g, gi + 1, p, k))
-                        return true;
-                }
-                return false;
-            }
-            if (pi == p.length)
-                return false;
-            if (!globSeg(g[gi], p[pi]))
-                return false;
-            gi++;
-            pi++;
-        }
-    }
-
-    private static boolean globSeg(String glob, String seg) {
-        if (!glob.contains("*"))
-            return glob.equals(seg);
-        String[] parts = glob.split("\\*", -1);
-        if (!seg.startsWith(parts[0]))
-            return false;
-        int pos = parts[0].length();
-        for (int i = 1; i < parts.length - 1; i++) {
-            int idx = seg.indexOf(parts[i], pos);
-            if (idx < 0)
-                return false;
-            pos = idx + parts[i].length();
-        }
-        return seg.length() - pos >= parts[parts.length - 1].length()
-                && seg.endsWith(parts[parts.length - 1]);
+        return io.nop.code.core.util.GlobMatcher.matches(glob, path);
     }
 
     private static Set<String> collectFilePaths(List<CodeFileAnalysisResult> fileResults) {

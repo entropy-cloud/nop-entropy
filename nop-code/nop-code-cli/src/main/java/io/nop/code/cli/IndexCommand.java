@@ -205,28 +205,7 @@ public class IndexCommand implements Callable<Integer> {
     // ===== shared input contract =====
 
     private Path resolveProjectPath() {
-        if (project == null || project.trim().isEmpty()) {
-            throw CliCommandSupport.usage(spec, "Project directory is empty", ERR_CLI_PROJECT_NOT_FOUND);
-        }
-        Path raw = toAbsolutePath(project);
-        if (!Files.exists(raw)) {
-            throw CliCommandSupport.usage(spec,
-                    "Project directory does not exist: " + raw, ERR_CLI_PROJECT_NOT_FOUND);
-        }
-        if (!Files.isDirectory(raw)) {
-            throw CliCommandSupport.usage(spec,
-                    "Project path is not a directory: " + raw, ERR_CLI_PROJECT_NOT_DIRECTORY);
-        }
-        if (!Files.isReadable(raw)) {
-            throw CliCommandSupport.usage(spec,
-                    "Project directory is not readable: " + raw, ERR_CLI_PROJECT_NOT_FOUND);
-        }
-        try {
-            return raw.toRealPath();
-        } catch (IOException e) {
-            throw CliCommandSupport.usage(spec,
-                    "Project directory cannot be resolved: " + raw, ERR_CLI_PROJECT_NOT_FOUND);
-        }
+        return CliCommandSupport.resolveProjectPath(spec, project);
     }
 
     private static Path toAbsolutePath(String raw) {
