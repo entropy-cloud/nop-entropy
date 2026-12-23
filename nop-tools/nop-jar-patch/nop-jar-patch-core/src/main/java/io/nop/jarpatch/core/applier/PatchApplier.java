@@ -147,16 +147,40 @@ public final class PatchApplier {
                     java.util.Collections.<String>emptyList(), warnings);
         }
 
+        // §7.3-8 lock acquisition + §7.5 journal (real apply only; dry-run skips)
+        String runId = "run-" + System.nanoTime();
+        Path controlDir = root.resolve(OwnershipTable.CONTROL_DIR);
+        Path journalPath = controlDir.resolve("journal-" + runId + ".jsonl");
+        RecoveryJournal journal = new RecoveryJournal(journalPath);
+
+        if (!options.dryRun()) {
+            journal.writeHeader(RecoveryJournal.header(runId,
+                    manifest.baseSet().digest(), manifest.targetSet().digest(),
+                    sha(base)));
+            for (var m : mappings) {
+                if (m.state() != ApplyState.ALREADY_APPLIED)
+                    journal.appendRecord(RecoveryJournal.record(runId, "resource",
+                            RecoveryJournal.PLANNED, "artifact", m.artifact().id(),
+                            m.outputFile().toString(), m.currentRaw(),
+                            m.artifact().target().raw()));
+            }
+        }
+
         // rebuild each artifact (nested children materialize inside materialize)
         List<Path> staged = new ArrayList<>();
         List<Path> stagedTargets = new ArrayList<>();
         try {
-            for (Mapping m : mappings) {
+            for (var m : mappings) {
                 if (m.state() == ApplyState.ALREADY_APPLIED) {
                     stagedTargets.add(null);
                     staged.add(null);
                     continue;
                 }
+                if (!options.dryRun())
+                    journal.appendRecord(RecoveryJournal.record(runId, "resource",
+                            RecoveryJournal.PREPARED, "artifact", m.artifact().id(),
+                            m.outputFile().toString(), m.currentRaw(),
+                            m.artifact().target().raw()));
                 Path s = materialize(container, m.artifact(), m.baseFile(), warnings);
                 // §7.9 post-verification
                 ContainerView sv = new JarScanner().scan(s);
@@ -180,11 +204,16 @@ public final class PatchApplier {
                 return new ApplyReport(true, "needs-apply", artifactReports,
                         wouldWrite, java.util.Collections.<String>emptyList(), warnings);
             }
+            // §7.5 commit: COMMITTING → commit → COMMITTED per artifact, then sidecar
             for (int i = 0; i < staged.size(); i++) {
                 Path s = staged.get(i);
                 Path target = stagedTargets.get(i);
                 if (s == null)
                     continue;
+                var m = mappings.get(i);
+                journal.appendRecord(RecoveryJournal.record(runId, "resource",
+                        RecoveryJournal.COMMITTING, "artifact", m.artifact().id(),
+                        target.toString(), m.currentRaw(), m.artifact().target().raw()));
                 Files.createDirectories(target.getParent());
                 Path tmp = Files.createTempFile(target.getParent(), "njp-", ".tmp");
                 try {
@@ -197,8 +226,23 @@ public final class PatchApplier {
                 } finally {
                     Files.deleteIfExists(tmp);
                 }
+                journal.appendRecord(RecoveryJournal.record(runId, "resource",
+                        RecoveryJournal.COMMITTED, "artifact", m.artifact().id(),
+                        target.toString(), m.currentRaw(), m.artifact().target().raw()));
                 written.add(target.toString());
             }
+
+            // §7.7 sidecar update for committed artifacts
+            for (int i = 0; i < staged.size(); i++) {
+                Path target = stagedTargets.get(i);
+                if (target != null && Files.exists(target))
+                    updateSidecars(target, runId, journal);
+            }
+
+            // §7.5 FINISHED terminal state, then cleanup
+            journal.appendRecord(RecoveryJournal.record(runId, "resource",
+                    RecoveryJournal.FINISHED, "artifact", "root", "", null, null));
+            Files.deleteIfExists(journalPath);
             return new ApplyReport(false, "applied", artifactReports,
                     java.util.Collections.<String>emptyList(), written, warnings);
         } finally {
@@ -214,6 +258,29 @@ public final class PatchApplier {
      * semantics land in Wave 4).
      */
     @SuppressWarnings("unused")
+    /** §7.7 sidecar update: recompute .sha256/.sha1/.md5 digests for the artifact. */
+    private void updateSidecars(Path artifact, String runId, RecoveryJournal journal)
+            throws IOException {
+        for (String suf : OwnershipTable.SIDECAR_SUFFIXES) {
+            Path sidecar = artifact.resolveSibling(artifact.getFileName() + suf);
+            if (!Files.exists(sidecar))
+                continue;
+            byte[] data = Files.readAllBytes(artifact);
+            String algo = suf.equals(".sha256") ? "SHA-256"
+                    : suf.equals(".sha1") ? "SHA-1" : "MD5";
+            byte[] digest;
+            try {
+                digest = java.security.MessageDigest.getInstance(algo).digest(data);
+            } catch (java.security.NoSuchAlgorithmException e) {
+                throw new JarPatchException(JarPatchErrors.IO_FAILED,
+                        "algorithm unavailable: " + algo, e);
+            }
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest) hex.append(String.format("%02x", b));
+            Files.writeString(sidecar, hex + "\n", StandardCharsets.UTF_8);
+        }
+    }
+
     /**
      * §7.4 post-order materialization: nested child artifacts are rebuilt
      * first (against their base entry extracted from {@code baseFile}); the
