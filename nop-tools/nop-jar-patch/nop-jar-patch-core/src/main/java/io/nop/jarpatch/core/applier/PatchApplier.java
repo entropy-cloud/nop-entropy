@@ -6,11 +6,14 @@ import io.nop.jarpatch.core.container.JarPatchContainerReader;
 import io.nop.jarpatch.core.container.JarPatchContainerReader.PatchContainer;
 import io.nop.jarpatch.core.manifest.Artifact;
 import io.nop.jarpatch.core.manifest.EntryRef;
+import io.nop.jarpatch.core.manifest.Op;
 import io.nop.jarpatch.core.scanner.ContainerView;
 import io.nop.jarpatch.core.scanner.JarScanner;
 import io.nop.jarpatch.core.splice.JarSplicer;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -52,14 +55,23 @@ public final class PatchApplier {
             throw new JarPatchException(JarPatchErrors.OUTPUT_EXISTS,
                     "output already exists").param("path", output.toString());
         PatchContainer container = new JarPatchContainerReader().read(patch);
-        if (container.manifest().artifacts().size() != 1)
-            throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
-                    "single-artifact apply requires exactly one artifact");
         Artifact artifact = container.manifest().artifacts().get(0);
 
         ContainerView current = new JarScanner().scan(base);
         String currentLogical = Logical.of(current);
         String currentRaw = current.fileRawSha256();
+
+        // §7.3-5 layout pre-check: detect from the actual container, require the
+        // declared layouts to agree, fail closed on unknown; read-only validation
+        var attrs = io.nop.jarpatch.core.layout.SpringBootLayouts.manifestAttrs(current);
+        String detected = io.nop.jarpatch.core.layout.SpringBootLayouts.detect(current, attrs);
+        boolean strict = false;
+        io.nop.jarpatch.core.layout.SpringBootLayouts.validate(detected, current, attrs, strict);
+        if (!detected.equals(artifact.baseLayout()) && !detected.equals(
+                io.nop.jarpatch.core.layout.SpringBootLayouts.PLAIN))
+            throw new JarPatchException(JarPatchErrors.LAYOUT_INVALID,
+                    "declared base layout differs from detection")
+                    .param("declared", artifact.baseLayout()).param("detected", detected);
 
         // §7.2 state determination
         ApplyState state = determine(artifact, currentLogical, currentRaw, options.mode());
@@ -87,8 +99,9 @@ public final class PatchApplier {
             default -> { /* NEEDS_APPLY / NEW: proceed */ }
         }
 
-        // §7.4 rebuild via the splice profile (same path the replay uses)
-        Path staged = JarSplicer.splice(base, artifact.ops(), container.blobs()::get);
+        // §7.4 rebuild via the splice profile, nested children materialized
+        // post-order (children first, then embedded into the parent, §7.4)
+        Path staged = materialize(container, artifact, base, warnings);
         try {
             // §7.9 post-verification
             ContainerView stagedView = new JarScanner().scan(staged);
@@ -98,6 +111,19 @@ public final class PatchApplier {
                         "rebuilt logical differs from target")
                         .param("expected", artifact.target().logical())
                         .param("actual", stagedLogical);
+            // layout read-only validation on the output (no rewriting, §5.7)
+            var outAttrs = io.nop.jarpatch.core.layout.SpringBootLayouts
+                    .manifestAttrs(stagedView);
+            String outLayout = io.nop.jarpatch.core.layout.SpringBootLayouts
+                    .detect(stagedView, outAttrs);
+            io.nop.jarpatch.core.layout.SpringBootLayouts.validate(outLayout, stagedView,
+                    outAttrs, strict);
+            if (!outLayout.equals(artifact.targetLayout()) && !artifact.targetLayout()
+                    .equals(io.nop.jarpatch.core.layout.SpringBootLayouts.PLAIN))
+                throw new JarPatchException(JarPatchErrors.LAYOUT_INVALID,
+                        "output layout differs from declared target layout")
+                        .param("declared", artifact.targetLayout())
+                        .param("detected", outLayout);
             String stagedRaw = sha(staged);
             if (options.mode() == Mode.EXACT && !stagedRaw.equals(artifact.target().raw()))
                 throw new JarPatchException(JarPatchErrors.TARGET_RAW_MISMATCH,
@@ -131,6 +157,70 @@ public final class PatchApplier {
         } finally {
             Files.deleteIfExists(staged);
         }
+    }
+
+    /**
+     * §7.4 post-order materialization: nested child artifacts are rebuilt
+     * first (against their base entry extracted from {@code baseFile}); the
+     * rebuilt bytes are verified against the parent's nested op digests and
+     * then embedded into the parent splice.
+     */
+    private Path materialize(PatchContainer container, Artifact artifact, Path baseFile,
+            List<Map<String, Object>> warnings) throws IOException {
+        Map<String, byte[]> nestedChildren = new LinkedHashMap<>();
+        Map<String, Artifact> byId = new LinkedHashMap<>();
+        for (Artifact a : container.manifest().artifacts())
+            byId.put(a.id(), a);
+        for (Op op : artifact.ops()) {
+            if (!"nested".equals(op.op()))
+                continue;
+            Artifact child = byId.get(op.artifactId());
+            Path childBase = extractEntry(baseFile, op.path());
+            Path childStaged;
+            try {
+                childStaged = materialize(container, child, childBase, warnings);
+                try {
+                    byte[] childBytes = Files.readAllBytes(childStaged);
+                    String childSha = io.nop.jarpatch.core.digest.LogicalDigester
+                            .bytesToHex(io.nop.jarpatch.core.digest.LogicalDigester
+                                    .sha256().digest(childBytes));
+                    if (!childSha.equals(op.target().raw()))
+                        throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                                "materialized child bytes differ from nested op target")
+                                .param("child", child.id()).param("expected", op.target().raw())
+                                .param("actual", childSha);
+                    String childLogical = Logical.of(new JarScanner().scan(childStaged));
+                    if (!childLogical.equals(child.target().logical()))
+                        throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                                "materialized child logical differs from target")
+                                .param("child", child.id());
+                    nestedChildren.put(op.path(), childBytes);
+                } finally {
+                    Files.deleteIfExists(childStaged);
+                }
+            } finally {
+                Files.deleteIfExists(childBase);
+            }
+        }
+        return JarSplicer.splice(baseFile, artifact.ops(), container.blobs()::get,
+                nestedChildren);
+    }
+
+    private static Path extractEntry(Path jar, String entryPath) throws IOException {
+        Path out = Files.createTempFile("njp-applier-child-", ".jar");
+        try (var zf = new java.util.zip.ZipFile(jar.toFile(), StandardCharsets.UTF_8)) {
+            var ze = zf.getEntry(entryPath);
+            if (ze == null)
+                throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
+                        "nested base entry missing").param("path", entryPath);
+            try (InputStream in = zf.getInputStream(ze)) {
+                Files.copy(in, out, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            Files.deleteIfExists(out);
+            throw e;
+        }
+        return out;
     }
 
     private ApplyState determine(Artifact artifact, String currentLogical, String currentRaw,

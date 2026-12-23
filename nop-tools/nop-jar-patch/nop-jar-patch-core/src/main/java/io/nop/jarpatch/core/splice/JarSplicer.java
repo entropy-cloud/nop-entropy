@@ -48,6 +48,17 @@ public final class JarSplicer {
      */
     public static Path splice(Path baseFile, List<Op> ops, Function<String, byte[]> blobSource)
             throws IOException {
+        return splice(baseFile, ops, blobSource, Map.of());
+    }
+
+    /**
+     * Splice with nested-child materialization (design §7.4 post-order):
+     * {@code nestedChildren} maps entry path → rebuilt child jar bytes produced
+     * by the child artifact; the entry is written per {@code op.stored}
+     * (STORED forced for Spring Boot layouts, Wave 3).
+     */
+    public static Path splice(Path baseFile, List<Op> ops, Function<String, byte[]> blobSource,
+            Map<String, byte[]> nestedChildren) throws IOException {
         // replace-all is exclusive (§4.3 invariant 2): the output is the blob bytes
         for (Op op : ops) {
             if ("replace-all".equals(op.op())) {
@@ -80,13 +91,15 @@ public final class JarSplicer {
                 if (op != null && "remove".equals(op.op()))
                     continue;
                 if (op != null && "replace".equals(op.op())) {
-                    // Wave 2 (plain): preserve the base entry's method; the
-                    // nested-jar STORED force lands with Wave 3 layout policies
                     writeEntry(zos, name, blobSource.apply(op.target().raw()),
                             ze.getMethod(), ze.getTime());
                 } else if (op != null && "nested".equals(op.op())) {
-                    writeEntry(zos, name, blobSource.apply(op.target().raw()),
-                            ze.getMethod(), ze.getTime());
+                    byte[] child = nestedChildren.get(name);
+                    if (child == null)
+                        throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
+                                "nested op without materialized child bytes").param("path", name);
+                    int method = op.stored() ? ZipEntry.STORED : ze.getMethod();
+                    writeEntry(zos, name, child, method, ze.getTime());
                 } else {
                     // unchanged: preserve content, method and time
                     writeEntry(zos, name, read(base, ze), ze.getMethod(), ze.getTime());
