@@ -5,7 +5,7 @@ audit-rounds: 2
 # nop-code 功能补全 Roadmap（Feature Completion）
 
 > 最后更新：2026-09-25
-> 状态：**active**（2026-09-25 独立对抗审查 R1 REVISE → R2 CONSENSUS 达成共识，进入执行排队；记录见文末）
+> 状态：**completed（2026-12-23 全部 Work Item 收口：done 44 · deferred 0 · todo 0）**。M10 四项（plan 37–40）与 M12 回灌两项（N12.1/N12.2）均已落地；M9 验收执行（plan 41）结论=不达标→缺口已回灌并闭环；deferred N7.1 G1-b 生产接线已由 plan 44 收口（closure audit 全部 APPROVED）。
 > 来源：10 个开源 code graph 项目对标调研（`ai-dev/analysis/2026-09-23-codegraph-survey-vs-nop-code.md`）× `nop-code` 现状盘点 × 用户架构裁决（2026-09-23）
 > 关联：
 > - 设计权威：`ai-dev/design/nop-code/`（`00-vision.md` / `01-architecture-baseline.md` / `graph-discovery-and-export-design.md` / `query-api-design.md` / `semantic-edge-design.md` / `search-integration-design.md` / `flow-analysis-design.md` / `graph-analysis-design.md` / `ai-e2e-acceptance-design.md`）
