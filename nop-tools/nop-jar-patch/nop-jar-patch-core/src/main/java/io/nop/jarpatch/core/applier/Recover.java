@@ -25,10 +25,12 @@ public final class Recover {
 
     private final Path journalFile;
     private final Mode mode;
+    private final Path controlDir;
 
     public Recover(Path journalFile, Mode mode) {
         this.journalFile = journalFile;
         this.mode = mode;
+        this.controlDir = journalFile.getParent();
     }
 
     /** Single recovery action report. */
@@ -98,27 +100,35 @@ public final class Recover {
 
         switch (mode) {
             case ROLLBACK -> {
-                if (beforeSha != null && Files.exists(file)) {
-                    // file exists but might be wrong version; restore from backup if available
-                    // for simplicity: if file exists and state >= COMMITTING, we can't
-                    // reliably restore without a backup; report conflict
-                    if (isAfter(rec, file)) {
-                        action = "conflict-cannot-rollback-without-backup";
-                    } else {
-                        action = "already-in-before-state";
-                    }
+                // restore from backup if available (design §7.6)
+                String runId = (String) rec.get("run");
+                String resourceId = (String) rec.get("resourceId");
+                Path backup = backupPath(controlDir(), runId, resourceId);
+                if (Files.exists(backup)) {
+                    Files.copy(backup, file, StandardCopyOption.REPLACE_EXISTING);
+                    action = "restored-from-backup";
                 } else if (beforeSha == null && Files.exists(file)) {
                     // new file created by interrupted apply; delete it
                     Files.deleteIfExists(file);
                     action = "deleted-new-file";
-                } else {
+                } else if (!Files.exists(file)) {
                     action = "already-rollback";
+                } else {
+                    action = "already-in-before-state";
                 }
             }
             case ROLL_FORWARD -> {
-                // roll-forward: complete the commit by moving staged files
-                // the staged files are in staging dir; without staged files, report
-                action = "roll-forward-requires-staging";
+                // find staged file and move to final
+                String runId = (String) rec.get("run");
+                String resourceId = (String) rec.get("resourceId");
+                Path staged = stagedPath(controlDir(), runId, resourceId);
+                if (Files.exists(staged)) {
+                    Files.createDirectories(file.getParent());
+                    Files.move(staged, file, StandardCopyOption.REPLACE_EXISTING);
+                    action = "rolled-forward-from-staging";
+                } else {
+                    action = "roll-forward-requires-staging";
+                }
             }
             default -> action = "none";
         }
@@ -139,8 +149,20 @@ public final class Recover {
         }
     }
 
-    /** Convenience: returns the Path for a backup file (may not exist). */
-    public static Path backupPath(Path controlDir, String runId, String resourceId) {
+    static Path backupPath(Path controlDir, String runId, String resourceId) {
         return controlDir.resolve("backup").resolve(runId).resolve(resourceId + ".bak");
+    }
+
+    static Path stagedPath(Path controlDir, String runId, String resourceId) {
+        return controlDir.resolve("staging").resolve(runId).resolve(resourceId + ".staged");
+    }
+
+    private Path controlDir() {
+        return controlDir;
+    }
+
+    /** Convenience: returns the Path for a backup file (may not exist). */
+    public static Path backupPathPublic(Path controlDir, String runId, String resourceId) {
+        return backupPath(controlDir, runId, resourceId);
     }
 }
