@@ -12,6 +12,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -192,5 +194,25 @@ class PatchCreatorTest {
                         new JarScanner().scan(target)),
                 io.nop.jarpatch.core.digest.LogicalDigester.containerLogical(
                         new JarScanner().scan(replay)));
+    }
+
+    @Test
+    void dryRunValidatesAndWritesNothing() throws Exception {
+        Path base = jar("d-base.jar", z -> put(z, "a.txt", A, 1000L));
+        Path target = jar("d-target.jar", z -> put(z, "a.txt", C, 1000L));
+        Path patch = tmp.resolve("d.njp");
+        List<Path> before = new ArrayList<>();
+        try (var s = Files.list(tmp)) { s.forEach(before::add); }
+        CreateReport r = new PatchCreator().create(base, target, patch,
+                PatchCreator.Options.dryRunOptions());
+        assertTrue(r.patchSize() > 0); // measured on a destination-external temp
+        List<Path> after = new ArrayList<>();
+        try (var s = Files.list(tmp)) { s.forEach(after::add); }
+        assertEquals(before, after); // zero destination writes
+        assertTrue(Files.notExists(patch));
+        // and the same call fails identically once -o exists (same existence rule)
+        Files.write(patch, new byte[] {1});
+        assertThrows(JarPatchException.class, () -> new PatchCreator().create(base, target,
+                patch, PatchCreator.Options.dryRunOptions()));
     }
 }

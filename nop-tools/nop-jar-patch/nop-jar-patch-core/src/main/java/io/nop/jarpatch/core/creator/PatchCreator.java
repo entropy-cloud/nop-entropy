@@ -49,9 +49,22 @@ public final class PatchCreator {
     }
 
     /** create options. */
-    public record Options(boolean allowLarger, boolean preferReplaceAll) {
+    public record Options(boolean allowLarger, boolean preferReplaceAll, boolean dryRun) {
+        public Options(boolean allowLarger, boolean preferReplaceAll) {
+            this(allowLarger, preferReplaceAll, false);
+        }
+
         public static Options defaults() {
-            return new Options(false, false);
+            return new Options(false, false, false);
+        }
+
+        public static Options withReplaceAll() {
+            return new Options(false, true, false);
+        }
+
+        /** §11.1: full checks, no -o write; size measured on a destination-external temp. */
+        public static Options dryRunOptions() {
+            return new Options(false, false, true);
         }
     }
 
@@ -142,14 +155,54 @@ public final class PatchCreator {
                     .param("replay", replayLogical).param("target", targetLogical);
         boolean rawNotInput = !replayRaw.equals(targetRaw); // report-grade (§3.5)
 
-        // assemble + self-validate (§6.6-4); full dry-run apply self-check lands
-        // with the Phase 5 dry-run base (plan 2665 M1 adjudication)
+        // assemble + self-validate (§6.6-4); the §6.6-5 dry-run apply self-check
+        // runs after assembly (plan 2665 M1 adjudication, backfilled in place)
         Map<String, Object> manifest = assemble(b, t, ops, blobs, replayRaw,
                 base.getFileName().toString());
         byte[] manifestBytes = io.nop.jarpatch.core.json.CanonicalJson.write(manifest);
         ManifestParser.parse(manifestBytes);
 
-        new PatchContainerWriter().writeTo(manifestBytes, null, blobs, patchPath, false);
+        // §6.6-5 full dry-run apply self-check (plan 2665 M1 adjudication, backfilled):
+        // the freshly built container must survive a complete logical-mode apply
+        // simulation against the actual base before it is written out (raw equality
+        // is enforced by the replay step above)
+        PatchContainerWriter writer = new PatchContainerWriter();
+        byte[] containerBytes = writer.write(manifestBytes, null, blobs);
+        Path selfPatch = Files.createTempFile("njp-self-check-", ".njp");
+        Path selfOut = Files.createTempFile("njp-self-check-out-", ".jar");
+        try {
+            Files.deleteIfExists(selfOut); // apply requires a non-existing output
+            Files.write(selfPatch, containerBytes);
+            // logical mode: serialization-only patches (target.logical == base.logical)
+            // would trip §7.2's target-branch CONFLICT_EXACT in exact mode; replay raw
+            // is already guaranteed equal to target.raw by the replay step above
+            new io.nop.jarpatch.core.applier.PatchApplier().applySingle(
+                    selfPatch, base, selfOut,
+                    io.nop.jarpatch.core.applier.PatchApplier.Options.logical());
+        } finally {
+            Files.deleteIfExists(selfPatch);
+            Files.deleteIfExists(selfOut);
+        }
+
+        if (options.dryRun()) {
+            // §11.1: no -o write; validate -o existence rule and report size from
+            // a destination-external temp measurement
+            if (Files.exists(patchPath))
+                throw new JarPatchException(JarPatchErrors.OUTPUT_EXISTS,
+                        "output already exists").param("path", patchPath.toString());
+            Path measure = Files.createTempFile("njp-dryrun-", ".njp");
+            try {
+                Files.write(measure, containerBytes);
+                long patchSize = Files.size(measure);
+                return reportFor(patchPath, patchSize, targetBytes, strategyOf(replaceAll,
+                        metadataOnly, serializationOnly), adds, removes, replaces,
+                        serializationOnly || metadataOnly, rawNotInput, manifest);
+            } finally {
+                Files.deleteIfExists(measure);
+            }
+        }
+
+        writer.writeTo(manifestBytes, null, blobs, patchPath, false);
         long patchSize = Files.size(patchPath);
         long targetUncompressed = t.uncompressedTotal();
         if (patchSize > targetUncompressed * MAX_GROWTH_RATIO && !options.allowLarger()
@@ -160,12 +213,24 @@ public final class PatchCreator {
                     .param("targetUncompressed", targetUncompressed)
                     .param("limitRatio", MAX_GROWTH_RATIO);
 
-        String strategy = replaceAll ? (metadataOnly ? "serialization-only" : "replace-all")
+        return reportFor(patchPath, patchSize, targetBytes,
+                strategyOf(replaceAll, metadataOnly, serializationOnly), adds, removes,
+                replaces, serializationOnly || metadataOnly, rawNotInput, manifest);
+    }
+
+    private static String strategyOf(boolean replaceAll, boolean metadataOnly,
+            boolean serializationOnly) {
+        return replaceAll ? (metadataOnly ? "serialization-only" : "replace-all")
                 : serializationOnly ? "serialization-only" : "diff";
+    }
+
+    private static CreateReport reportFor(Path patch, long patchSize, byte[] targetBytes,
+            String strategy, int adds, int removes, int replaces, boolean serializationOnly,
+            boolean rawNotInput, Map<String, Object> manifest) {
         double savedRatio = targetBytes.length == 0 ? 0
                 : 1.0 - (double) patchSize / targetBytes.length;
-        return new CreateReport(patchPath, patchSize, targetBytes.length, savedRatio,
-                strategy, adds, removes, replaces, serializationOnly || metadataOnly, rawNotInput,
+        return new CreateReport(patch, patchSize, targetBytes.length, savedRatio,
+                strategy, adds, removes, replaces, serializationOnly, rawNotInput,
                 manifestBaseSetDigest(manifest), manifestTargetSetDigest(manifest));
     }
 

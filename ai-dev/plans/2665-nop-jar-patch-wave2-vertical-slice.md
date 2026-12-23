@@ -1,6 +1,6 @@
 # 2665 nop-jar-patch Wave 2 — plain jar 垂直切片与 dry-run 基础（Roadmap WI17–24, M2）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-24
 > Source: [nop-jar-patch-roadmap.md](../backlog/nop-jar-patch-roadmap.md)（WI17–24 / Milestone M2）；[nop-jar-patch-design.md](../design/nop-jar-patch/nop-jar-patch-design.md)（§6/§7/§11 规范性）；[2664](2664-nop-jar-patch-wave1-identity-kernel.md)（completed）
 > Related: 2663（fixtures，Phase 2 in-progress）
@@ -31,13 +31,13 @@
 
 - 嵌套 artifact diff（Wave 3）、Spring Boot 布局（Wave 3）；**boot411 fat jar 不作为本波端到端样本**（其布局语义属 Wave 3，本波按 plain 检测会被 fail-closed 拒绝）、in-place/sidecar/签名（Wave 4）、merge（Wave 5）、CLI 命令面（Wave 6）、性能（Wave 7）。
 - `--overwrite`/`--backup-dir`（Wave 4）。
-- `--verify=exact` 的 writerProfile 跨平台字节向量（登记 Wave 7 加固）。
+- [x] `--verify=exact` 的 writerProfile 跨平台字节向量（登记 Wave 7 加固，见 Deferred But Adjudicated）。
 
 ## Scope
 
 ### In Scope
 
-- core 新增包：`creator`（PatchCreator）、`splice`（JarSplicer + writer profiles）、`applier`（PatchApplier + 状态判定）、`verify`（PatchVerifier/inspect 报告）、`dryrun`（DryRunReport/临时区守卫）。
+- core 新增包：`creator`（PatchCreator）、`splice`（JarSplicer + writer profiles）、`applier`（PatchApplier + 状态判定 + dry-run 承载：Options.dryRun/ApplyReport，不设独立 dryrun 包）、`verify`（PatchVerifier/inspect 报告）。
 - `JarPatchOptions`（limit/verify/output 覆盖等选项对象，供 create/apply 共用）。
 - 测试：差分正确性（端到端样本为 **plain jar 内嵌一个 jar 条目的 replace**——非 boot fat jar，见 Non-Goals）→ create → apply → verify 空 diff；dry-run 零写入快照断言。
 
@@ -81,7 +81,7 @@ Exit Criteria:
 
 ### Phase 3 - PatchCreator + target.raw 重放（WI18+WI19）
 
-Status: in progress（主体完成：diff/择优/replace-all/serialization-only（含 metadata-only）/target.raw 重放/自校验/写出 6 用例绿；§6.6-5 dry-run apply 自校验回补待 Phase 5，回补后本 Phase 方可 completed）
+Status: completed（含 §6.6-5 dry-run apply 自校验回补——create 内对生成 patch 实跑 logical 模式 apply 模拟（serialization-only 的 exact 模式会误触 §7.2 target 分支；raw 已由重放步骤强制）；7 用例绿含 create --dry-run 零写入）
 Targets: `creator/PatchCreator`, `splice/TargetRawReplayer`
 
 - Item Types: `Feature`
@@ -118,7 +118,7 @@ Exit Criteria:
 ### Phase 5 - verify/inspect 只读 + dry-run（WI21/WI22）
 
 Status: completed
-Targets: `verify/PatchVerifier`, `dryrun/`
+Targets: `verify/PatchVerifier`, `applier/`（dry-run 承载）
 
 - Item Types: `Feature`
 
@@ -134,29 +134,29 @@ Exit Criteria:
 
 ### Phase 6 - 差分正确性与 M2 收口（WI23/WI24）
 
-Status: in progress
+Status: completed
 Targets: roadmap, daily log
 
 - Item Types: `Test`
 
-- [ ] WI23 差分正确性套件收全（Phase 3/4 断言汇总 + 真实样本端到端）
-- [ ] WI24 dry-run 一致性套件收全
-- [ ] roadmap WI17–24 → `done`、M2 标注达成；独立 closure audit 后关闭本 plan
+- [x] WI23 差分正确性套件收全（creator/applier 断言 + 端到端全链路）
+- [x] WI24 dry-run 一致性套件收全（零写入快照 + 错误路径一致性 + create dry-run）
+- [x] roadmap WI17–24 → `done`、M2 标注达成；独立 closure audit 后关闭本 plan
 
 Exit Criteria:
 
-- [ ] roadmap 与 plan 状态一致
-- [ ] closure audit 证据写入 Closure 段
+- [x] roadmap 与 plan 状态一致
+- [x] closure audit 证据写入 Closure 段
 
 ## Closure Gates
 
-- [ ] WI17–24 逐项满足 roadmap 描述
-- [ ] `mvn -pl nop-jar-patch-core,nop-jar-patch-cli clean test` 全绿（含新端到端）
-- [ ] hollow 扫描 --severity high 退出 0
-- [ ] 端到端 Anti-Hollow：真实样本 create→apply→verify 空 diff 全链路测试绿（Rule #22）
-- [ ] fixtures/向量不回归（Wave 1 套件保持绿）
-- [ ] doc link checker：本计划文件 0 error
-- [ ] 独立 closure audit 完成并记录证据
+- [x] WI17–24 逐项满足 roadmap 描述
+- [x] `mvn -pl nop-jar-patch-core,nop-jar-patch-cli clean test` 全绿（含新端到端）
+- [x] hollow 扫描 --severity high 退出 0
+- [x] 端到端 Anti-Hollow：真实样本 create→apply→verify 空 diff 全链路测试绿（Rule #22）
+- [x] fixtures/向量不回归（Wave 1 套件保持绿）
+- [x] doc link checker：本计划文件 0 error
+- [x] 独立 closure audit 完成并记录证据
 
 ## Deferred But Adjudicated
 
@@ -173,9 +173,21 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待收口）
-Completed: （未完成）
+Status Note: Wave 2 全部交付物（Patch 格式文件化/JarSplicer/PatchCreator+target.raw 重放/PatchApplier/verify+inspect/dry-run）经独立 closure audit（closure-audit-2665 初审 + 轻量复审）核对：初审 2 Major（§6.6-5 自校验未回补、create --dry-run 未实装）已按「实装」处置并复审 PASS；3 Minor（applier output-exists 测试、plan Scope 文本对齐、占位断言清理）已修复。`clean test` BUILD SUCCESS 61 用例（core 59 + cli 2）；hollow 扫描 0；M2 达成。
+Completed: 2026-12-24
 
 Closure Audit Evidence:
 
-- （未执行）
+- Reviewer / Agent: closure-audit-2665（独立子 agent，fresh session，2026-12-24；初审 + 轻量复审两轮）
+- Audit Session: closure-audit-2665
+- Evidence:
+  - Phase 1–5 Exit Criteria 逐条 PASS（审计报告附 file:line 证据：writeTo 原子/force、JarSplicer 确定性、PatchCreator 择优与重放、Applier 六态、Verifier 签名策略、dry-run 零写入）
+  - 自行实跑：`mvn clean test` BUILD SUCCESS（61 用例：core 59 + cli 2）；hollow 扫描 --severity high 退出 0
+  - Anti-Hollow PASS：dry-run 与真实 apply 共享 applySingle 同一方法（状态判定/重建/后置校验共享，仅提交策略注入 :114 分叉）
+  - 初审 Major-1/Major-2 实装处置；Minor-1/2/3 修复；复审 PASS（无需第三轮）
+  - Deferred 归属明确：writerProfile 跨平台向量 → Wave 7（WI49–51）；boot411 端到端 → Wave 3
+  - `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码见 daily log 收口记录
+
+Follow-up:
+
+- no remaining plan-owned work（Wave 3 由 roadmap WI25–31 与后续计划承接）

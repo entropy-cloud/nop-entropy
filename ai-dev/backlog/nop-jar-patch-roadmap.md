@@ -75,7 +75,7 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 - 22. **[Feature]** dry-run 基础设施：`DryRunReport` 模型、目的地之外私有临时区、禁用所有替换/创建路径的 writer 守卫；为 `create`/`apply` 接通 `--dry-run`（merge/recover 留后波）。 — `done`（dry-run 与真实 apply 同代码路径，仅提交策略注入）
 - 23. **[Test]** 差分正确性：plain add/remove/replace、`replace-all` 触发、空 diff、重复 apply 幂等、exact 模式 base rebuilt 拒绝、exact raw 重放一致；blob 引用与孤儿拒绝。 — `done`
 - 24. **[Test]** dry-run 零写入与一致性：目标/输出/Sidecar 目录快照不变、无 `.nop-jar-patch` 新文件、错误路径同退出码；destination 存在性/`--force` 规则。 — `done`
-- ★ **Milestone M2：plain jar 的 create/apply/verify 与 dry-run 垂直切片端到端可用**（unlocks when 17–24 done）— **已达成（2026-12-24）**；57 项测试全绿（create→apply→verify 空 diff 全链路在案）
+- ★ **Milestone M2：plain jar 的 create/apply/verify 与 dry-run 垂直切片端到端可用**（unlocks when 17–24 done）— **已达成（2026-12-24）**；61 项测试全绿（core 59 + cli 2）（create→apply→verify 空 diff 全链路在案）
 
 ### Wave 3 — 嵌套 jar、Spring Boot 布局与真实启动
 

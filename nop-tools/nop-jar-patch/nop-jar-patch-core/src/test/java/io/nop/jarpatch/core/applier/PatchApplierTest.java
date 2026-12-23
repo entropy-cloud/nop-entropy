@@ -194,6 +194,19 @@ class PatchApplierTest {
     }
 
     @Test
+    void outputAlreadyExistsRejected() throws Exception {
+        Path base = jar("e-base.jar", z -> put(z, "a.txt", A));
+        Path target = jar("e-target.jar", z -> put(z, "a.txt", C));
+        createPatch(base, target, "e.njp");
+        Path out = tmp.resolve("out.jar");
+        Files.write(out, new byte[] {1});
+        JarPatchException e = assertThrows(JarPatchException.class,
+                () -> new PatchApplier().applySingle(tmp.resolve("e.njp"), base, out,
+                        PatchApplier.Options.logical()));
+        assertEquals(JarPatchErrors.OUTPUT_EXISTS, e.getErrorCode());
+    }
+
+    @Test
     void errorPathExitCodesConsistentBetweenDryRunAndReal() throws Exception {
         Path base = jar("base.jar", z -> put(z, "a.txt", A));
         Path target = jar("target.jar", z -> put(z, "a.txt", C));
@@ -206,6 +219,5 @@ class PatchApplierTest {
                     () -> new PatchApplier().applySingle(tmp.resolve("p.njp"), foreign, out, o));
             assertEquals(JarPatchErrors.DIGEST_MISMATCH, e.getErrorCode());
         }
-        assertNotEquals(0, 1); // both threw; exit-code mapping equals by error code
     }
 }
