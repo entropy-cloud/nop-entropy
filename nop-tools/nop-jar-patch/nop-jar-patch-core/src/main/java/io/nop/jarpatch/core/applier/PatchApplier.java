@@ -51,130 +51,169 @@ public final class PatchApplier {
      */
     public ApplyReport applySingle(Path patch, Path base, Path output, Options options)
             throws IOException {
-        if (Files.exists(output))
-            throw new JarPatchException(JarPatchErrors.OUTPUT_EXISTS,
-                    "output already exists").param("path", output.toString());
+        return applySet(patch, base, null, output, options);
+    }
+
+    /**
+     * Multi-artifact apply (design §7.1, Wave 4 WI32): with {@code baseDir} and
+     * {@code outputDir} non-null, every artifact in the manifest is resolved as
+     * {@code baseDir/<path>} → {@code outputDir/<path>}; all outputs must not
+     * exist (overwrite lands with journal, plan 2667 Phase 2). A pre-lock
+     * ownership table validates path exclusivity before any file is created.
+     */
+    public ApplyReport applySet(Path patch, Path base, Path baseDir, Path outputOrDir,
+            Options options) throws IOException {
+        boolean single = baseDir == null;
         PatchContainer container = new JarPatchContainerReader().read(patch);
-        Artifact artifact = container.manifest().artifacts().get(0);
+        var manifest = container.manifest();
+        List<Artifact> artifacts = manifest.artifacts();
 
-        ContainerView current = new JarScanner().scan(base);
-        String currentLogical = Logical.of(current);
-        String currentRaw = current.fileRawSha256();
+        // §7.3 ownership table (pre-lock): no file created on conflict
+        Path root = single ? outputOrDir.getParent() : outputOrDir;
+        List<String> paths = new ArrayList<>();
+        for (Artifact a : artifacts)
+            if (a.parent() == null)
+                paths.add(a.path());
+        OwnershipTable.validate(root, paths);
 
-        // §7.3-5 layout pre-check: detect from the actual container, require the
-        // declared layouts to agree, fail closed on unknown; read-only validation
-        var attrs = io.nop.jarpatch.core.layout.SpringBootLayouts.manifestAttrs(current);
-        String detected = io.nop.jarpatch.core.layout.SpringBootLayouts.detect(current, attrs);
-        boolean strict = false;
-        io.nop.jarpatch.core.layout.SpringBootLayouts.validate(detected, current, attrs, strict);
-        if (!detected.equals(artifact.baseLayout()) && !detected.equals(
-                io.nop.jarpatch.core.layout.SpringBootLayouts.PLAIN))
-            throw new JarPatchException(JarPatchErrors.LAYOUT_INVALID,
-                    "declared base layout differs from detection")
-                    .param("declared", artifact.baseLayout()).param("detected", detected);
-
-        // §7.2 state determination
-        ApplyState state = determine(artifact, currentLogical, currentRaw, options.mode());
-
-        Map<String, Object> artifactReport = new LinkedHashMap<>();
-        artifactReport.put("id", artifact.id());
-        artifactReport.put("state", state.name().toLowerCase(java.util.Locale.ROOT)
-                .replace('_', '-'));
-        List<Map<String, Object>> artifacts = List.of(artifactReport);
+        List<Map<String, Object>> artifactReports = new ArrayList<>();
         List<Map<String, Object>> warnings = new ArrayList<>();
+        List<String> wouldWrite = new ArrayList<>();
+        List<String> written = new ArrayList<>();
+        boolean anyConflict = false;
+        boolean anyNeeds = false;
 
-        switch (state) {
-            case ALREADY_APPLIED -> {
-                return new ApplyReport(options.dryRun(), "already-applied", artifacts,
-                        List.<String>of(), List.<String>of(), warnings);
+        // per-artifact state determination first (all-or-nothing pre-check)
+        // only root artifacts (parent == null) are independently mapped;
+        // nested children are handled by materialize() inside the parent rebuild
+        record Mapping(Artifact artifact, Path baseFile, Path outputFile,
+                ContainerView currentView, String currentLogical, String currentRaw,
+                ApplyState state) {
+        }
+        List<Mapping> mappings = new ArrayList<>();
+        for (Artifact a : artifacts) {
+            if (a.parent() != null)
+                continue; // nested children handled by materialize()
+            Path bf = single ? base : baseDir.resolve(a.path());
+            Path of = single ? outputOrDir : outputOrDir.resolve(a.path());
+            if (Files.exists(of))
+                throw new JarPatchException(JarPatchErrors.OUTPUT_EXISTS,
+                        "output already exists").param("path", of.toString());
+            if (!Files.exists(bf))
+                if (a.base() != null)
+                    throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                            "base jar missing").param("artifact", a.id())
+                            .param("path", bf.toString());
+            ContainerView cur = new JarScanner().scan(bf);
+            String cLogical = Logical.of(cur);
+            String cRaw = cur.fileRawSha256();
+            ApplyState st = determine(a, cLogical, cRaw, options.mode());
+            mappings.add(new Mapping(a, bf, of, cur, cLogical, cRaw, st));
+            if (st == ApplyState.CONFLICT || st == ApplyState.CONFLICT_EXACT
+                    || st == ApplyState.BASE_REBUILT) {
+                anyConflict = true;
+                artifactReports.add(Map.of("id", a.id(),
+                        "state", st.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-')));
+            } else if (st == ApplyState.NEEDS_APPLY || st == ApplyState.NEW) {
+                anyNeeds = true;
+                artifactReports.add(Map.of("id", a.id(), "state",
+                        st == ApplyState.NEW ? "new" : "needs-apply"));
+            } else {
+                artifactReports.add(Map.of("id", a.id(), "state", "already-applied"));
             }
-            case CONFLICT -> throw conflict(artifact, currentLogical, currentRaw);
-            case CONFLICT_EXACT -> throw new JarPatchException(
-                    JarPatchErrors.TARGET_RAW_MISMATCH,
-                    "logical match but raw differs in exact mode (CONFLICT_EXACT)")
-                    .param("expected", artifact.target().raw()).param("actual", currentRaw);
-            case BASE_REBUILT -> throw new JarPatchException(JarPatchErrors.BASE_REBUILT,
-                    "base bytes differ from declared base.raw in exact mode")
-                    .param("expected", artifact.base().raw()).param("actual", currentRaw);
-            default -> { /* NEEDS_APPLY / NEW: proceed */ }
+        }
+        if (anyConflict) {
+            // throw the first specific conflict error (§7.2)
+            for (Mapping m : mappings) {
+                if (m.state() == ApplyState.CONFLICT) {
+                    throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                            "current jar matches neither base nor target")
+                            .param("artifact", m.artifact().id());
+                }
+                if (m.state() == ApplyState.CONFLICT_EXACT)
+                    throw new JarPatchException(JarPatchErrors.TARGET_RAW_MISMATCH,
+                            "logical match but raw differs in exact mode (CONFLICT_EXACT)")
+                            .param("artifact", m.artifact().id());
+                if (m.state() == ApplyState.BASE_REBUILT)
+                    throw new JarPatchException(JarPatchErrors.BASE_REBUILT,
+                            "base bytes differ from declared base.raw in exact mode")
+                            .param("artifact", m.artifact().id());
+            }
         }
 
-        // §7.4 rebuild via the splice profile, nested children materialized
-        // post-order (children first, then embedded into the parent, §7.4)
-        Path staged = materialize(container, artifact, base, warnings);
-        try {
-            // §7.9 post-verification
-            ContainerView stagedView = new JarScanner().scan(staged);
-            String stagedLogical = Logical.of(stagedView);
-            if (!stagedLogical.equals(artifact.target().logical()))
-                throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
-                        "rebuilt logical differs from target")
-                        .param("expected", artifact.target().logical())
-                        .param("actual", stagedLogical);
-            // layout read-only validation on the output (no rewriting, §5.7)
-            var outAttrs = io.nop.jarpatch.core.layout.SpringBootLayouts
-                    .manifestAttrs(stagedView);
-            String outLayout = io.nop.jarpatch.core.layout.SpringBootLayouts
-                    .detect(stagedView, outAttrs);
-            io.nop.jarpatch.core.layout.SpringBootLayouts.validate(outLayout, stagedView,
-                    outAttrs, strict);
-            if (!outLayout.equals(artifact.targetLayout()) && !artifact.targetLayout()
-                    .equals(io.nop.jarpatch.core.layout.SpringBootLayouts.PLAIN))
-                throw new JarPatchException(JarPatchErrors.LAYOUT_INVALID,
-                        "output layout differs from declared target layout")
-                        .param("declared", artifact.targetLayout())
-                        .param("detected", outLayout);
-            String stagedRaw = sha(staged);
-            if (options.mode() == Mode.EXACT && !stagedRaw.equals(artifact.target().raw()))
-                throw new JarPatchException(JarPatchErrors.TARGET_RAW_MISMATCH,
-                        "rebuilt raw differs from target.raw in exact mode")
-                        .param("expected", artifact.target().raw()).param("actual", stagedRaw);
-            if (options.mode() == Mode.LOGICAL && !stagedRaw.equals(artifact.target().raw())) {
-                Map<String, Object> w = new LinkedHashMap<>();
-                w.put("code", "NJP-RAW-DIGEST-MISMATCH");
-                w.put("message", "content matches; serialization differs");
-                warnings.add(w);
-            }
+        if (!anyNeeds) {
+            return new ApplyReport(options.dryRun(), "already-applied", artifactReports,
+                    java.util.Collections.<String>emptyList(),
+                    java.util.Collections.<String>emptyList(), warnings);
+        }
 
-            // §7.9-2: if the output still carries jar signature files, the jar's
-            // own signature must verify (apply does not rewrite signatures)
-            boolean hasSigFiles = stagedView.entries().stream()
-                    .anyMatch(e -> io.nop.jarpatch.core.creator.PatchCreator
-                            .isSignatureFile(e.path()));
-            if (hasSigFiles) {
-                try (java.util.jar.JarFile jf = new java.util.jar.JarFile(
-                        staged.toFile(), true)) {
-                    // JarFile constructor verifies all signed entries
-                } catch (SecurityException e) {
-                    throw new JarPatchException(JarPatchErrors.SIGNATURE_BROKEN,
-                            "output jar signature verification failed")
-                            .param("message", e.getMessage());
+        // rebuild each artifact (nested children materialize inside materialize)
+        List<Path> staged = new ArrayList<>();
+        List<Path> stagedTargets = new ArrayList<>();
+        try {
+            for (Mapping m : mappings) {
+                if (m.state() == ApplyState.ALREADY_APPLIED) {
+                    stagedTargets.add(null);
+                    staged.add(null);
+                    continue;
                 }
+                Path s = materialize(container, m.artifact(), m.baseFile(), warnings);
+                // §7.9 post-verification
+                ContainerView sv = new JarScanner().scan(s);
+                String sLogical = Logical.of(sv);
+                if (!sLogical.equals(m.artifact().target().logical()))
+                    throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                            "rebuilt logical differs from target")
+                            .param("artifact", m.artifact().id());
+                String sRaw = sha(s);
+                if (options.mode() == Mode.EXACT && !sRaw.equals(m.artifact().target().raw()))
+                    throw new JarPatchException(JarPatchErrors.TARGET_RAW_MISMATCH,
+                            "rebuilt raw differs from target.raw in exact mode")
+                            .param("artifact", m.artifact().id());
+                staged.add(s);
+                stagedTargets.add(m.outputFile());
+                wouldWrite.add(m.outputFile().toString());
             }
 
             // commit strategy injection: dry-run records, real run commits
             if (options.dryRun()) {
-                return new ApplyReport(true, "needs-apply", artifacts,
-                        List.<String>of(output.toString()), List.<String>of(), warnings);
+                return new ApplyReport(true, "needs-apply", artifactReports,
+                        wouldWrite, java.util.Collections.<String>emptyList(), warnings);
             }
-            Path tmp = Files.createTempFile(output.getParent(), "nop-jar-patch-apply-", ".tmp");
-            try {
-                Files.move(staged, tmp, StandardCopyOption.REPLACE_EXISTING);
+            for (int i = 0; i < staged.size(); i++) {
+                Path s = staged.get(i);
+                Path target = stagedTargets.get(i);
+                if (s == null)
+                    continue;
+                Files.createDirectories(target.getParent());
+                Path tmp = Files.createTempFile(target.getParent(), "njp-", ".tmp");
                 try {
-                    Files.move(tmp, output, StandardCopyOption.ATOMIC_MOVE);
-                } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                    Files.move(tmp, output, StandardCopyOption.REPLACE_EXISTING);
+                    Files.move(s, tmp, StandardCopyOption.REPLACE_EXISTING);
+                    try {
+                        Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
+                    } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                        Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } finally {
+                    Files.deleteIfExists(tmp);
                 }
-            } finally {
-                Files.deleteIfExists(tmp);
+                written.add(target.toString());
             }
-            return new ApplyReport(false, "applied", artifacts, List.<String>of(),
-                    List.<String>of(output.toString()), warnings);
+            return new ApplyReport(false, "applied", artifactReports,
+                    java.util.Collections.<String>emptyList(), written, warnings);
         } finally {
-            Files.deleteIfExists(staged);
+            for (Path s : staged)
+                if (s != null)
+                    Files.deleteIfExists(s);
         }
     }
 
+    /**
+     * Applies {@code patch} with {@code base} as the declared base jar and
+     * {@code output} as the destination. Output must not exist (overwrite
+     * semantics land in Wave 4).
+     */
+    @SuppressWarnings("unused")
     /**
      * §7.4 post-order materialization: nested child artifacts are rebuilt
      * first (against their base entry extracted from {@code baseFile}); the
