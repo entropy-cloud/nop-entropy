@@ -1,39 +1,88 @@
 package io.nop.jarpatch.core.verify;
 
-import io.nop.jarpatch.core.JarPatchErrors;
 import io.nop.jarpatch.core.JarPatchException;
+import io.nop.jarpatch.core.JarPatchErrors;
 import io.nop.jarpatch.core.container.JarPatchContainerReader;
+import io.nop.jarpatch.core.sign.TrustPolicy;
 
 import java.nio.file.Path;
+import java.security.PublicKey;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Read-only patch verification (design §8.3/§9.1). Wave 2 trust surface: no
- * trust sources can be configured, so a signature envelope is always a policy
- * rejection; an unsigned patch verifies with an explicit warning.
+ * Read-only patch verification (design §8.3/§9.1). Trust decisions go through
+ * the single TrustPolicy implementation point (design §8.3 judgment table).
  */
 public final class PatchVerifier {
+    public record VerifyOptions(List<PublicKey> verifyKeys, String expectSetDigest,
+            String expectManifestDigest, boolean requireSignature, boolean trustPatch) {
+        public static VerifyOptions defaults() {
+            return new VerifyOptions(List.of(), null, null, false, false);
+        }
+    }
+
     public record VerifyReport(boolean ok, String manifestDigest,
             List<Map<String, Object>> warnings) {
+    }
+
+    private final VerifyOptions options;
+
+    public PatchVerifier() {
+        this(VerifyOptions.defaults());
+    }
+
+    public PatchVerifier(VerifyOptions options) {
+        this.options = options;
     }
 
     public VerifyReport verify(Path patch) {
         JarPatchContainerReader.PatchContainer c = new JarPatchContainerReader().read(patch);
         List<Map<String, Object>> warnings = new ArrayList<>();
-        if (c.signatureBytes() != null)
-            // Wave 2 has no key source (PatchSigner is Wave 4): policy rejection 4
-            throw new JarPatchException(JarPatchErrors.SIGNATURE_UNVERIFIED,
-                    "signed patch without a configured trust source")
-                    .param("policy", "wave2-no-trust-sources");
-        warnings.add(warning("NJP-UNSIGNED-PATCH",
-                "patch carries no signature; content is pinned only by its digests"));
-        String digest = io.nop.jarpatch.core.digest.LogicalDigester.bytesToHex(
-                io.nop.jarpatch.core.digest.LogicalDigester.sha256()
-                        .digest(c.manifestBytes()));
-        return new VerifyReport(true, digest, warnings);
+
+        // TrustPolicy §8.3 judgment table (single implementation point)
+        boolean hasSignature = c.signatureBytes() != null;
+        var input = new TrustPolicy.Input(hasSignature,
+                hasSignature ? parseEnvelope(c.signatureBytes()) : null,
+                options.verifyKeys(), options.expectSetDigest(),
+                options.expectManifestDigest(), options.requireSignature(),
+                options.trustPatch(), false);
+        var decision = TrustPolicy.evaluate(input,
+                sha(c.manifestBytes()), c.manifest().targetSet().digest());
+
+        switch (decision.decision()) {
+            case UNTRUSTED -> throw new JarPatchException(decision.code(),
+                    decision.message());
+            case VERIFIED -> warnings.add(warning("NJP-SIGNATURE-VERIFIED",
+                    "patch signature verified"));
+            case PINNED -> warnings.add(warning("NJP-PINNED",
+                    "patch content pinned by expected digest"));
+            case UNSIGNED_OK -> warnings.add(warning("NJP-UNSIGNED-PATCH",
+                    decision.message() != null ? decision.message()
+                            : "patch carries no signature"));
+        }
+
+        String manifestDigest = sha(c.manifestBytes());
+        return new VerifyReport(true, manifestDigest, warnings);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> parseEnvelope(byte[] sigBytes) {
+        return (Map<String, Object>) io.nop.jarpatch.core.json.CanonicalJson.parse(sigBytes);
+    }
+
+    private static String sha(byte[] data) {
+        return io.nop.jarpatch.core.digest.LogicalDigester.bytesToHex(
+                io.nop.jarpatch.core.digest.LogicalDigester.sha256().digest(data));
+    }
+
+    private static Map<String, Object> warning(String code, String message) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("code", code);
+        m.put("message", message);
+        return m;
     }
 
     /** Inspect report: manifest/artifact/ops statistics with a grouping key. */
@@ -78,18 +127,10 @@ public final class PatchVerifier {
             int dot = path.lastIndexOf('.');
             return dot < 0 ? "(none)" : path.substring(dot + 1);
         }
-        // nop-layer: first segment decides _vfs/_delta/_gen
         String first = path.contains("/") ? path.substring(0, path.indexOf('/')) : path;
         return switch (first) {
             case "_vfs", "_delta", "_gen" -> first;
             default -> "(none)";
         };
-    }
-
-    private static Map<String, Object> warning(String code, String message) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("code", code);
-        m.put("message", message);
-        return m;
     }
 }

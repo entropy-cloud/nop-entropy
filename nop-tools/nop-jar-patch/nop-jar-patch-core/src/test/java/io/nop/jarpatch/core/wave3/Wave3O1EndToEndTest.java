@@ -172,6 +172,7 @@ class Wave3O1EndToEndTest {
         } finally {
             if (p.isAlive())
                 p.destroyForcibly();
+            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS); // release file handles
         }
         assertTrue(healthy, "applied jar must boot and answer /health (O1)");
     }
