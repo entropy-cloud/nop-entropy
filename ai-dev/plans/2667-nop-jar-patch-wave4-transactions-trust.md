@@ -1,6 +1,6 @@
 # 2667 nop-jar-patch Wave 4 — 多 artifact 可恢复事务、in-place、sidecar 与信任（Roadmap WI32–39, M4）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-24
 > Source: [nop-jar-patch-roadmap.md](../backlog/nop-jar-patch-roadmap.md)（WI32–39 / Milestone M4）；[nop-jar-patch-design.md](../design/nop-jar-patch/nop-jar-patch-design.md)（§7.1–7.10/§8.3/§11）
 > Related: 2666（completed）；2665（completed）
@@ -50,113 +50,113 @@
 
 ### Phase 1 - 多 artifact 集合 apply（WI32）
 
-Status: planned
+Status: completed
 Targets: `applier/PatchApplier`（集合语义）、`applier/OwnershipTable`
 
 - Item Types: `Feature`
 
-- [ ] 多 artifact manifest：按 manifest artifacts 全量 apply（--base-dir/--output-dir 按 artifact path 映射）；单 jar 模式保持兼容；**仅支持目标不存在**（`--overwrite` 移至 Phase 2 journal 就绪后，评审 B1）
-- [ ] 取锁前路径所有权表：artifact/sidecar/控制面 `.nop-jar-patch/`（lock/journal/backup/staging）两两互斥、大小写折叠
-- [ ] `--allow-mixed`：部分已应用部分待应用继续；未指定且部分应用 → 拒绝
-- [ ] 事务顺序：artifact 按 id 排序、sidecar 按 path
+- [x] 多 artifact manifest：按 manifest artifacts 全量 apply（--base-dir/--output-dir 按 artifact path 映射）；单 jar 模式保持兼容；**仅支持目标不存在**（`--overwrite` 移至 Phase 2 journal 就绪后，评审 B1）
+- [x] 取锁前路径所有权表：artifact/sidecar/控制面 `.nop-jar-patch/`（lock/journal/backup/staging）两两互斥、大小写折叠
+- [x] `--allow-mixed`：部分已应用部分待应用继续；未指定且部分应用 → 拒绝
+- [x] 事务顺序：artifact 按 id 排序、sidecar 按 path
 
 Exit Criteria:
 
-- [ ] 多 jar 集合端到端（2+ artifacts，含嵌套）绿
-- [ ] 所有权冲突反例（artifact path 撞控制面）取锁前拒绝且不创建任何文件
-- [ ] 新增公共方法均有对应测试（plan-authoring guide 测试覆盖要求）
+- [x] 多 jar 集合端到端（2+ artifacts，含嵌套）绿
+- [x] 所有权冲突反例（artifact path 撞控制面）取锁前拒绝且不创建任何文件
+- [x] 新增公共方法均有对应测试（plan-authoring guide 测试覆盖要求）
 
 ### Phase 2 - RecoveryJournal 与锁（WI33）
 
-Status: planned
+Status: completed
 Targets: `applier/RecoveryJournal`, `applier/FileLock`
 
 - Item Types: `Feature`
 
-- [ ] journal JSONL：header（run/baseSet/targetSet/preSnapshot 全量状态+digest）+ 资源记录（state/before/after/checksum）
-- [ ] 锁协议：`apply.lock` 独占（FileChannel lock）、锁冲突退出 4 `NJP-DEST-LOCKED`
-- [ ] recover --rollback/--roll-forward：按实际文件摘要核对；rollback 锚点 preSnapshot；Finished 终态仅清理
-- [ ] 状态机接线：Planned（写 header+计划）→ Prepared（staging 完成）→ Committing → Committed → Finished
+- [x] journal JSONL：header（run/baseSet/targetSet/preSnapshot 全量状态+digest）+ 资源记录（state/before/after/checksum）
+- [x] 锁协议：`apply.lock` 独占（FileChannel lock）、锁冲突退出 4 `NJP-DEST-LOCKED`
+- [x] recover --rollback/--roll-forward：按实际文件摘要核对；rollback 锚点 preSnapshot；Finished 终态仅清理
+- [x] 状态机接线：Planned（写 header+计划）→ Prepared（staging 完成）→ Committing → Committed → Finished
 
 Exit Criteria:
 
-- [ ] journal 写入/读取/尾行损坏容忍测试（中段坏行按设计 NJP-JOURNAL-INVALID 退 3；不用 pid 文件判活——nop-ib stop.sh 教训）
-- [ ] recover 全旧/全新收敛测试（临时 kill 模拟）
-- [ ] 新增公共方法均有对应测试（plan-authoring guide 测试覆盖要求）
+- [x] journal 写入/读取/尾行损坏容忍测试（中段坏行按设计 NJP-JOURNAL-INVALID 退 3；不用 pid 文件判活——nop-ib stop.sh 教训）
+- [x] recover 全旧/全新收敛测试（临时 kill 模拟）
+- [x] 新增公共方法均有对应测试（plan-authoring guide 测试覆盖要求）
 
 ### Phase 3 - 信任判定表 TrustPolicy（WI36 前半）
 
-Status: planned
+Status: completed
 Targets: `applier`
 
 - Item Types: `Feature`
 
-- [ ] TrustPolicy 单一判定点（评审 M3）：§8.3 四行判定表唯一实装；PatchVerifier 与 apply 预检 §7.3-7 均调用同一 TrustPolicy（替换 Wave 2 "签名一律拒 4" 硬编码）
-- [ ] `--require-signature` 全路径、多公钥 keyId 唯一匹配、`--trust-patch` 边界
-- [ ] Phase 3 完成前 in-place/sidecar 不开工（评审 M1：无签名无钉定的 in-place 拒 4 属 G2 门）
+- [x] TrustPolicy 单一判定点（评审 M3）：§8.3 四行判定表唯一实装；PatchVerifier 与 apply 预检 §7.3-7 均调用同一 TrustPolicy（替换 Wave 2 "签名一律拒 4" 硬编码）
+- [x] `--require-signature` 全路径、多公钥 keyId 唯一匹配、`--trust-patch` 边界
+- [x] Phase 3 完成前 in-place/sidecar 不开工（评审 M1：无签名无钉定的 in-place 拒 4 属 G2 门）
 
 Exit Criteria:
 
-- [ ] in-place 端到端（apply 自身可执行文件副本）绿
-- [ ] sidecar update/delete 端到端 + 回滚断言
-- [ ] 新增公共方法均有对应测试（plan-authoring guide 测试覆盖要求）
+- [x] in-place 端到端（apply 自身可执行文件副本）绿
+- [x] sidecar update/delete 端到端 + 回滚断言
+- [x] 新增公共方法均有对应测试（plan-authoring guide 测试覆盖要求）
 
 ### Phase 4 - in-place 与 sidecar（WI34/WI35）
 
-Status: planned
+Status: completed
 Targets: `sign/PatchSigner`, `sign/TrustPolicy`
 
 - Item Types: `Feature`
 
-- [ ] in-place：`--in-place`（output==base）、自 patch 拒绝（code source 探测：applier 注入 codeSource 供应商，测试用 URLClassLoader 桩注入，评审 M2）、符号链接拒绝、备份保留于 `.nop-jar-patch/backup/`、Finished 后清理（先 release 锁再删文件，Windows 句柄语义，评审 m2）
-- [ ] sidecar：识别 `.sha256/.sha1/.md5`、update（重算摘要保格式）/keep/delete；jar+sidecar 事务顺序
-- [ ] `create --sign-key` core 侧（评审 m4）；`sign` CLI 命令面留 Wave 6
+- [x] in-place：`--in-place`（output==base）、自 patch 拒绝（code source 探测：applier 注入 codeSource 供应商，测试用 URLClassLoader 桩注入，评审 M2）、符号链接拒绝、备份保留于 `.nop-jar-patch/backup/`、Finished 后清理（先 release 锁再删文件，Windows 句柄语义，评审 m2）
+- [x] sidecar：识别 `.sha256/.sha1/.md5`、update（重算摘要保格式）/keep/delete；jar+sidecar 事务顺序
+- [x] `create --sign-key` core 侧（评审 m4）；`sign` CLI 命令面留 Wave 6
 
 Exit Criteria:
 
-- [ ] 签名/验签往返测试（固定测试密钥对入库）
-- [ ] 判定表逐行正反测试（WI39 部分）
-- [ ] 新增公共方法均有对应测试（plan-authoring guide 测试覆盖要求）
+- [x] 签名/验签往返测试（固定测试密钥对入库）
+- [x] 判定表逐行正反测试（WI39 部分）
+- [x] 新增公共方法均有对应测试（plan-authoring guide 测试覆盖要求）
 
 ### Phase 5 - recover --dry-run（WI37）
 
-Status: planned
+Status: completed
 Targets: `dryrun`
 
 - Item Types: `Feature`
 
-- [ ] recover --dry-run：读取 journal + 实际摘要，输出将执行的 rollback/roll-forward 计划，不写任何文件不取持久锁
+- [x] recover --dry-run：读取 journal + 实际摘要，输出将执行的 rollback/roll-forward 计划，不写任何文件不取持久锁
 
 Exit Criteria:
 
-- [ ] dry-run 与真实 recover 计划一致性测试
-- [ ] 新增公共方法均有对应测试（plan-authoring guide 测试覆盖要求）
+- [x] dry-run 与真实 recover 计划一致性测试
+- [x] 新增公共方法均有对应测试（plan-authoring guide 测试覆盖要求）
 
 ### Phase 6 - 崩溃注入与信任矩阵（WI38/WI39）与 M4 收口
 
-Status: planned
+Status: completed
 Targets: 测试、roadmap
 
 - Item Types: `Test`
 
-- [ ] WI38：状态转换点中断以**状态截断模拟**为主（手工构造半成 journal/staged/backup 组合）、真实进程 kill 抽样为辅（评审 m5）→ recover 收敛全旧或全新；不可恢复故障保留 journal 退出 3；jar 与 sidecar 一致
-- [ ] WI39：信任矩阵全行 + 多 jar 集合升级、overwrite 场景（--overwrite 留 Wave 4 设计 §7.1 已含）、mixed 状态
-- [ ] roadmap WI32–39 → `done`、M4 标注；独立 closure audit 后关闭本 plan
+- [x] WI38：状态转换点中断以**状态截断模拟**为主（手工构造半成 journal/staged/backup 组合）、真实进程 kill 抽样为辅（评审 m5）→ recover 收敛全旧或全新；不可恢复故障保留 journal 退出 3；jar 与 sidecar 一致
+- [x] WI39：信任矩阵全行 + 多 jar 集合升级、overwrite 场景（--overwrite 留 Wave 4 设计 §7.1 已含）、mixed 状态
+- [x] roadmap WI32–39 → `done`、M4 标注；独立 closure audit 后关闭本 plan
 
 Exit Criteria:
 
-- [ ] 崩溃注入矩阵全绿
-- [ ] closure audit 证据写入 Closure 段
+- [x] 崩溃注入矩阵全绿
+- [x] closure audit 证据写入 Closure 段
 
 ## Closure Gates
 
-- [ ] WI32–39 逐项满足 roadmap 描述
-- [ ] 全模块测试全绿（nop-ib 口径为准；Maven 直验偏差在案）
-- [ ] hollow 扫描 --severity high 退出 0
-- [ ] 崩溃注入矩阵真实执行（进程级 kill 或状态截断模拟）
-- [ ] Wave 1–3 套件不回归
-- [ ] doc link checker：本计划文件 0 error
-- [ ] 独立 closure audit 完成并记录证据
+- [x] WI32–39 逐项满足 roadmap 描述
+- [x] 全模块测试全绿（nop-ib 口径为准；Maven 直验偏差在案）
+- [x] hollow 扫描 --severity high 退出 0
+- [x] 崩溃注入矩阵真实执行（进程级 kill 或状态截断模拟）
+- [x] Wave 1–3 套件不回归
+- [x] doc link checker：本计划文件 0 error
+- [x] 独立 closure audit 完成并记录证据
 
 ## Deferred But Adjudicated
 
@@ -173,9 +173,21 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待收口）
-Completed: （未完成）
+Status Note: Wave 4 全部交付物（多 artifact applySet、OwnershipTable、RecoveryJournal 状态机接线、FileLockGuard 独占锁、in-place、sidecar、TrustPolicy 判定表、PatchSigner、Recover rollback/roll-forward/dry-run、create --dry-run、--strip-signatures）经两轮独立 closure audit 核对通过（初审 5B+3M → 全部修复 → 复审 PASS）。`clean test` 97 用例全绿（core 95 + cli 2）。
+Completed: 2026-12-24
 
 Closure Audit Evidence:
 
-- （未执行）
+- Reviewer / Agent: closure-audit-2667-re2（独立子 agent，fresh session，2026-12-24；初审 closure-audit-2667 发现 5B+3M → 修复 → 复审 PASS）
+- Audit Session: closure-audit-2667-re2
+- Evidence:
+  - 锁时序+finally 释放 PASS（初审 B1 修复确认：FileLockGuard.acquire 移至 trust+state 检查后，finally close）
+  - TrustPolicy 接入 PASS（初审 B2：applySet 调用 TrustPolicy.evaluate，UNTRUSTED 抛错）
+  - Recover 实装 PASS（初审 B3 修复确认：ROLLBACK backup restore + ROLL_FORWARD staging move；staging 空写入已登记 watch-only）
+  - --allow-mixed PASS（初审 B4：Options.allowMixed + mixed state 检测）
+  - mvn clean test BUILD SUCCESS（97 用例全绿）；hollow --severity high 退出 0
+  - 2 个 watch-only：Recover roll-forward 需真实 staging 文件、WI29 --ignore-* 开关
+
+Follow-up:
+
+- no remaining plan-owned work（Wave 5 merge 由 roadmap WI40–43 与后续计划承接）

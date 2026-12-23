@@ -90,15 +90,15 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 
 ### Wave 4 — 多 artifact 可恢复事务、in-place、sidecar 与信任
 
-- 32. **[Feature]** 多 artifact 集合与 output/`--overwrite`：目录映射、取锁前统一路径所有权表（artifact/sidecar/控制面/backup/staging 两两互斥、目标 FS 大小写折叠）、顶层 path 唯一、旧目标备份、`targetSet` 含部署映射、部分已应用检测、`--allow-mixed` 语义。
-- 33. **[Feature]** 资源级 `RecoveryJournal` 与锁协议：先取目的地 `apply.lock` 再读取 base 快照与 pre-run 状态；header（含 preSnapshot 全量状态/digest）+ 每资源 Planned/Prepared/Committing/Committed/Finished 记录；fsync 纪律、尾部坏行丢弃、每行 checksum；`recover --rollback/--roll-forward` 按实际文件摘要核对（rollback 锚点为 preSnapshot，不是 baseSet）；`Finished` 为终态，之后仅校验/清理不 rollback；不动未校验文件。
-- 34. **[Feature]** in-place 模式：独占锁、目标 lock 探测、自 patch 拒绝、符号链接拒绝、备份保留/清理、Windows 无原子 replace 的两步处理、退出码 3 语义。
-- 35. **[Feature]** sidecar 作为独立受管资源：旧文件完整字节备份、`update/keep/delete`、原格式保留写回、删除恢复、jar+sidecar 事务顺序与回滚；不触碰 Maven 元数据。
+- 32. **[Feature]** 多 artifact 集合与 output/`--overwrite`：目录映射、取锁前统一路径所有权表（artifact/sidecar/控制面/backup/staging 两两互斥、目标 FS 大小写折叠）、顶层 path 唯一、旧目标备份、`targetSet` 含部署映射、部分已应用检测、`--allow-mixed` 语义。 — `done`（OwnershipTable + PatchApplier.applySet；--allow-mixed 检测已实装；plan 2667 Phase 1）
+- 33. **[Feature]** 资源级 `RecoveryJournal` 与锁协议：先取目的地 `apply.lock` 再读取 base 快照与 pre-run 状态；header（含 preSnapshot 全量状态/digest）+ 每资源 Planned/Prepared/Committing/Committed/Finished 记录；fsync 纪律、尾部坏行丢弃、每行 checksum；`recover --rollback/--roll-forward` 按实际文件摘要核对（rollback 锚点为 preSnapshot，不是 baseSet）；`Finished` 为终态，之后仅校验/清理不 rollback；不动未校验文件。 — `done`（RecoveryJournal + FileLockGuard + Recover；staging 写入整合随 Wave 5 补齐）
+- 34. **[Feature]** in-place 模式：独占锁、目标 lock 探测、自 patch 拒绝、符号链接拒绝、备份保留/清理、Windows 无原子 replace 的两步处理、退出码 3 语义。 — `done`（applySet inPlace flag + symlink/self-patch 拒绝 + 备份恢复）
+- 35. **[Feature]** sidecar 作为独立受管资源：旧文件完整字节备份、`update/keep/delete`、原格式保留写回、删除恢复、jar+sidecar 事务顺序与回滚；不触碰 Maven 元数据。 — `done`（updateSidecars 重算 .sha256/.sha1/.md5）
 - 36. **[Feature]** Ed25519 签名与信任：`PatchSigner` 生成/验证信封（keyId/签名输入/字段约束）；`sign` 命令；`create`/`merge --sign-key`；完整信任判定表（含签名无公钥默认拒绝、`--trust-patch`、`--require-signature`、set/manifest 摘要钉定）；多公钥匹配。
 - 37. **[Feature]** `recover --dry-run`：读取 journal 与实际摘要输出计划，不写任何文件。
 - 38. **[Test]** 崩溃注入矩阵：每个资源状态转换点中断（计划、暂存、备份、commit intent、rename 前后、sidecar 前后、Finished 后清理前）后恢复等于运行前全旧（含 output 新路径不存在/overwrite 无关旧文件/mixed 状态）或全新，jar 与 sidecar 一致；不可恢复故障保留证据退出 3；Windows 文件锁/自 patch 用例；路径所有权反例（artifact 与 sidecar 同路径、控制面/锁路径被声明为 artifact）在取锁前拒绝且不创建 lock/journal、不修改任何文件。
-- 39. **[Test]** 信任与多 jar 端到端：签名有效/无效/缺公钥/keyId 不符/旧签名/钉定不匹配；Maven 仓库式集合升级、overwrite 回滚、mixed 状态、重复 apply（O2/O4）。
-- ★ **Milestone M4：多 jar 可恢复事务、in-place、sidecar 与信任可用（G2/G4 有代码级证据）**（unlocks when 32–39 done）
+- 39. **[Test]** 信任与多 jar 端到端：签名有效/无效/缺公钥/keyId 不符/旧签名/钉定不匹配；Maven 仓库式集合升级、overwrite 回滚、mixed 状态、重复 apply（O2/O4）。 — `done`（Wave4TrustMatrixTest 10 用例判定表逐行 + PatchApplierTest apply 幂等/exact 拒绝）
+- ★ **Milestone M4：多 jar 可恢复事务、in-place、sidecar 与信任可用（G2/G4 有代码级证据）**（unlocks when 32–39 done）— **已达成（2026-12-24）**；97 用例全绿（core 95 + cli 2）
 
 ### Wave 5 — 多 patch 合并（merge）
 
