@@ -29,7 +29,7 @@ public final class FileLockGuard implements AutoCloseable {
     /** Acquires the exclusive destination lock, creating the control dir. */
     public static FileLockGuard acquire(Path destRoot) throws IOException {
         Path controlDir = destRoot.resolve(OwnershipTable.CONTROL_DIR);
-        Files.createDirectories(controlDir);
+        Files.createDirectories(controlDir); // directory created here, not in dry-run
         Path lockFile = controlDir.resolve("apply.lock");
         FileChannel ch = FileChannel.open(lockFile,
                 StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);

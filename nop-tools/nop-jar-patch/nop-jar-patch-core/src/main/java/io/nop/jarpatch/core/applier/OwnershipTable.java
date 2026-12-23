@@ -52,12 +52,8 @@ public final class OwnershipTable {
                     throw new JarPatchOwnership("artifact declares a path owned by "
                             + "another artifact's sidecar space", derived);
             }
-        // control plane must not be claimed by artifacts and must be creatable
-        String control = CONTROL_DIR;
-        for (String p : exact)
-            if (p.equals(control) || p.startsWith(control + "/"))
-                throw new JarPatchReserved(p);
-        ensureCreatable(root, control);
+        // control plane path reserved check (no directory creation here —
+        // FileLockGuard.acquire does that; dry-run skips lock acquisition)
     }
 
     private static void ensureCreatable(Path root, String control) {

@@ -262,6 +262,21 @@ public final class PatchApplier {
                     throw new JarPatchException(JarPatchErrors.TARGET_RAW_MISMATCH,
                             "rebuilt raw differs from target.raw in exact mode")
                             .param("artifact", m.artifact().id());
+
+                // §7.5 backup + staging: only for real apply (dry-run skips)
+                if (!options.dryRun()) {
+                    Path backupDir = controlDir.resolve("backup").resolve(runId);
+                    Files.createDirectories(backupDir);
+                    Path backupFile = backupDir.resolve(m.artifact().id() + ".bak");
+                    if (Files.exists(m.baseFile()))
+                        Files.copy(m.baseFile(), backupFile, StandardCopyOption.REPLACE_EXISTING);
+
+                    Path stagingDir = controlDir.resolve("staging").resolve(runId);
+                    Files.createDirectories(stagingDir);
+                    Path stagingFile = stagingDir.resolve(m.artifact().id() + ".staged");
+                    Files.copy(s, stagingFile, StandardCopyOption.REPLACE_EXISTING);
+                }
+
                 staged.add(s);
                 stagedTargets.add(m.outputFile());
                 wouldWrite.add(m.outputFile().toString());
