@@ -446,6 +446,26 @@ public class CodeIndexService implements ICodeIndexService {
     }
 
     private void registerSemanticExtractors() {
+        // N7.1 G1-b (plan 44)：LLM 语义边生产装配——显式开关 + IChatService bean 双条件；
+        // 缺一即跳过（生产行为零变化），费用由 LlmEdgeBudget 封顶
+        if (Boolean.parseBoolean(System.getProperty("nop.code.llm-semantic.enabled", "false"))) {
+            io.nop.ai.api.chat.IChatService chatService = BeanContainer.instance()
+                    .getBeansOfType(io.nop.ai.api.chat.IChatService.class)
+                    .values().stream().findFirst().orElse(null);
+            if (chatService != null) {
+                int maxTokens = Integer.parseInt(System.getProperty("nop.code.llm-semantic.max-tokens", "200000"));
+                io.nop.code.service.semantic.LlmEdgeBudget budget = new io.nop.code.service.semantic.LlmEdgeBudget(maxTokens);
+                io.nop.code.service.semantic.LlmEdgeCache cache = new io.nop.code.service.semantic.LlmEdgeCache();
+                analyzer.registerSemanticExtractor(new io.nop.code.service.semantic.LlmSemanticEdgeExtractor(
+                        chatService, budget, cache,
+                        Double.parseDouble(System.getProperty("nop.code.llm-semantic.confidence-threshold", "0.7")),
+                        Integer.parseInt(System.getProperty("nop.code.llm-semantic.max-pairs", "50"))));
+                analyzer.setLlmSemanticEnabled(true);
+                LOG.info("LLM semantic extractor registered (nop.code.llm-semantic.enabled=true)");
+            } else {
+                LOG.warn("nop.code.llm-semantic.enabled=true but no IChatService bean; LLM semantic edges skipped");
+            }
+        }
         // N10.1 (plan 37): code-semantics 规则引擎生产接线——装载 _vfs/nop/code-semantics/
         // 下的基线/Delta 模型（N10.2 落地平台基线后自动生效；当前模型集为空时引擎为
         // 装配好的 no-op，不改变既有行为），挂接双集成点（引擎后处理 + extractor 边通道）。

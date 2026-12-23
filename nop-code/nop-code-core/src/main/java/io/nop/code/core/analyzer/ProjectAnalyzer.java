@@ -74,6 +74,21 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
         return codeSemanticsEngine;
     }
 
+    /**
+     * N7.1 G1-b (plan 44)：LLM 语义提取器授权位。默认 false——requiresLlm 提取器
+     * 一律跳过（防意外费用）；装配方在配置开关开启且 IChatService bean 可用时
+     * 显式置 true，费用由提取器内部预算封顶。
+     */
+    private volatile boolean llmSemanticEnabled;
+
+    public void setLlmSemanticEnabled(boolean enabled) {
+        this.llmSemanticEnabled = enabled;
+    }
+
+    public boolean isLlmSemanticEnabled() {
+        return llmSemanticEnabled;
+    }
+
     private void applyCodeSemantics(ProjectAnalysisResult result, List<CodeFileAnalysisResult> fileResults) {
         if (codeSemanticsEngine == null)
             return;
@@ -560,6 +575,10 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
     private void runSemanticExtractors(SymbolTable symbolTable, CallGraph callGraph,
                                         List<CodeSemanticEdge> semanticEdges) {
         for (ISemanticEdgeExtractor extractor : semanticExtractors) {
+            // N7.1 G1-b：requiresLlm 提取器仅在装配方显式授权时运行（防意外 LLM 费用）；
+            // 授权缺省即跳过（原行为）
+            if (extractor.requiresLlm() && !llmSemanticEnabled)
+                continue;
             if (!extractor.requiresLlm()) {
                 try {
                     List<CodeSemanticEdge> extracted = extractor.extract(symbolTable, callGraph);
@@ -577,6 +596,10 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
                                           SymbolTable symbolTable,
                                           List<CodeSemanticEdge> semanticEdges) {
         for (ISemanticEdgeExtractor extractor : semanticExtractors) {
+            // N7.1 G1-b：requiresLlm 提取器仅在装配方显式授权时运行（防意外 LLM 费用）；
+            // 授权缺省即跳过（原行为）
+            if (extractor.requiresLlm() && !llmSemanticEnabled)
+                continue;
             if (!extractor.requiresLlm()) {
                 try {
                     List<CodeSemanticEdge> extracted = extractor.extractFromFileResults(fileResults, symbolTable);
