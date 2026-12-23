@@ -71,7 +71,7 @@ Exit Criteria:
 
 ### Phase 2 - 容器读取与规范化（WI12）
 
-Status: planned
+Status: in progress
 Targets: `nop-jar-patch-core` `io.nop.jarpatch.core.scanner`
 
 - Item Types: `Feature`
@@ -90,7 +90,7 @@ Exit Criteria:
 
 ### Phase 3 - canonical JSON 与 manifest 校验（WI13）
 
-Status: planned
+Status: in progress（canonical JSON 读写+测试已落码；manifest schema/不变量校验与容器读写骨架未开始）
 Targets: `nop-jar-patch-core` `io.nop.jarpatch.core.json`, `io.nop.jarpatch.core.manifest`
 
 - Item Types: `Feature`
@@ -109,7 +109,7 @@ Exit Criteria:
 
 ### Phase 4 - LogicalDigester 与集合摘要（WI14）
 
-Status: planned
+Status: in progress（containerLogical/fileRaw/EntryRef 已落码并有测试；setDigest 测试与 vectors 未开始）
 Targets: `nop-jar-patch-core` `io.nop.jarpatch.core.digest`
 
 - Item Types: `Feature`
