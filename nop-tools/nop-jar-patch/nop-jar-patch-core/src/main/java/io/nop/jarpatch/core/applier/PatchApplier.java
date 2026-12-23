@@ -31,7 +31,17 @@ import java.util.Map;
 public final class PatchApplier {
     public enum Mode { LOGICAL, EXACT }
 
-    public record Options(Mode mode, boolean dryRun) {
+    public record Options(Mode mode, boolean dryRun, boolean allowMixed) {
+        public Options(Mode mode, boolean dryRun) {
+            this(mode, dryRun, false);
+        }
+
+        public Options(Mode mode, boolean dryRun, boolean allowMixed) {
+            this.mode = mode;
+            this.dryRun = dryRun;
+            this.allowMixed = allowMixed;
+        }
+
         public static Options logical() {
             return new Options(Mode.LOGICAL, false);
         }
@@ -41,7 +51,11 @@ public final class PatchApplier {
         }
 
         public static Options dryRun(Mode mode) {
-            return new Options(mode, true);
+            return new Options(mode, true, false);
+        }
+
+        public static Options dryRunMixed(Mode mode) {
+            return new Options(mode, true, true);
         }
     }
 
@@ -179,6 +193,18 @@ public final class PatchApplier {
                             .param("artifact", m.artifact().id());
             }
         }
+
+        // §7.8 --allow-mixed: reject mixed state without the flag
+        boolean hasApplied = false;
+        boolean hasPending = false;
+        for (Mapping m : mappings) {
+            if (m.state() == ApplyState.ALREADY_APPLIED) hasApplied = true;
+            if (m.state() == ApplyState.NEEDS_APPLY || m.state() == ApplyState.NEW) hasPending = true;
+        }
+        if (hasApplied && hasPending && !options.allowMixed())
+            throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                    "mixed state detected (some already-applied, some needs-apply); "
+                            + "use --allow-mixed to continue");
 
         if (!anyNeeds) {
             return new ApplyReport(options.dryRun(), "already-applied", artifactReports,
