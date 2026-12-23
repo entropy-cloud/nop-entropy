@@ -67,15 +67,15 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 
 ### Wave 2 — 单 jar 垂直切片（plain jar）与 dry-run 基础
 
-- 17. **[Feature]** Patch 格式读写完整化：blob 存储（`blobs/aa/sha`）、EntryRef/env 与 blob 引用规则、`blobs` 大小与摘要校验、不变量/树/集合摘要；确定性打包写出（临时文件 + 原子移动）。
-- 18. **[Feature]** `PatchCreator` 单 artifact：条目级 diff、add/remove/replace/nested/replace-all 选择（nested 暂按 plain 处理）、`serialization-only`、体积复核、effective target 钩子（plain 无操作）。
-- 19. **[Feature]** `JarSplicer` 与 `target.raw` 重放：splice/canonical writer、流式复制、STORED/DEFLATED（size/CRC）、稳定顺序/时间；从实际 base 重放 ops 得到 raw/logical 并写回 manifest，输入 target raw 不同只报告；exact/base 语义实现。
-- 20. **[Feature]** `PatchApplier` 单 artifact output 模式：预检、状态判定（ALREADY/NEEDS/NEW/CONFLICT/CONFLICT_EXACT/BASE_REBUILT）、重建、后置校验、临时文件原子移动到 `--output`（`--overwrite` 暂不做备份则单文件暂仅支持不存在目标，overwrite 留 Wave 4）。
-- 21. **[Feature]** `verify`/`inspect` 只读命令与 `--json`、`--group-by artifact|extension|nop-layer` 基础。
-- 22. **[Feature]** dry-run 基础设施：`DryRunReport` 模型、目的地之外私有临时区、禁用所有替换/创建路径的 writer 守卫；为 `create`/`apply` 接通 `--dry-run`（merge/recover 留后波）。
-- 23. **[Test]** 差分正确性：plain add/remove/replace、`replace-all` 触发、空 diff、重复 apply 幂等、exact 模式 base rebuilt 拒绝、exact raw 重放一致；blob 引用与孤儿拒绝。
-- 24. **[Test]** dry-run 零写入与一致性：目标/输出/Sidecar 目录快照不变、无 `.nop-jar-patch` 新文件、错误路径同退出码；destination 存在性/`--force` 规则。
-- ★ **Milestone M2：plain jar 的 create/apply/verify 与 dry-run 垂直切片端到端可用**（unlocks when 17–24 done）
+- 17. **[Feature]** Patch 格式读写完整化：blob 存储（`blobs/aa/sha`）、EntryRef/env 与 blob 引用规则、`blobs` 大小与摘要校验、不变量/树/集合摘要；确定性打包写出（临时文件 + 原子移动）。 — `done`（Wave 1 容器类 + `writeTo` 原子输出；见 plan 2665 Phase 1）
+- 18. **[Feature]** `PatchCreator` 单 artifact：条目级 diff、add/remove/replace/nested/replace-all 选择（nested 暂按 plain 处理）、`serialization-only`、体积复核、effective target 钩子（plain 无操作）。 — `done`（含 metadata 级 serialization-only 裁定与 `NJP-LIMIT-PATCH-GROWTH` 守卫）
+- 19. **[Feature]** `JarSplicer` 与 `target.raw` 重放：splice/canonical writer、流式复制、STORED/DEFLATED（size/CRC）、稳定顺序/时间；从实际 base 重放 ops 得到 raw/logical 并写回 manifest，输入 target raw 不同只报告；exact/base 语义实现。 — `done`
+- 20. **[Feature]** `PatchApplier` 单 artifact output 模式：预检、状态判定（ALREADY/NEEDS/NEW/CONFLICT/CONFLICT_EXACT/BASE_REBUILT）、重建、后置校验、临时文件原子移动到 `--output`（`--overwrite` 暂不做备份则单文件暂仅支持不存在目标，overwrite 留 Wave 4）。 — `done`
+- 21. **[Feature]** `verify`/`inspect` 只读命令与 `--json`、`--group-by artifact|extension|nop-layer` 基础。 — `done`（core API 层；CLI 壳随 Wave 6）
+- 22. **[Feature]** dry-run 基础设施：`DryRunReport` 模型、目的地之外私有临时区、禁用所有替换/创建路径的 writer 守卫；为 `create`/`apply` 接通 `--dry-run`（merge/recover 留后波）。 — `done`（dry-run 与真实 apply 同代码路径，仅提交策略注入）
+- 23. **[Test]** 差分正确性：plain add/remove/replace、`replace-all` 触发、空 diff、重复 apply 幂等、exact 模式 base rebuilt 拒绝、exact raw 重放一致；blob 引用与孤儿拒绝。 — `done`
+- 24. **[Test]** dry-run 零写入与一致性：目标/输出/Sidecar 目录快照不变、无 `.nop-jar-patch` 新文件、错误路径同退出码；destination 存在性/`--force` 规则。 — `done`
+- ★ **Milestone M2：plain jar 的 create/apply/verify 与 dry-run 垂直切片端到端可用**（unlocks when 17–24 done）— **已达成（2026-12-24）**；57 项测试全绿（create→apply→verify 空 diff 全链路在案）
 
 ### Wave 3 — 嵌套 jar、Spring Boot 布局与真实启动
 
