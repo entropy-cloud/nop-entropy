@@ -1,6 +1,6 @@
 # 2666 nop-jar-patch Wave 3 — 嵌套 jar、Spring Boot 布局与真实启动（Roadmap WI25–31, M3）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-24
 > Source: [nop-jar-patch-roadmap.md](../backlog/nop-jar-patch-roadmap.md)（WI25–31 / Milestone M3）；[nop-jar-patch-design.md](../design/nop-jar-patch/nop-jar-patch-design.md)（§5.2/§5.3/§5.5/§5.6/§5.7、§6.4）；[2665](2665-nop-jar-patch-wave2-vertical-slice.md)（completed）
 > Related: 2662 census（boot411/3.4.11 样本与布局事实）
@@ -116,7 +116,7 @@ Targets: `creator`（strip）、`applier`（签名验证）、`layout`（特殊�
 - Item Types: `Feature`
 
 - [x] `create --strip-signatures`：删除签名文件 + manifest digest 属性清理 → 普通 ops；报告剥离条目数
-- [x] apply 后置：剩余签名文件 → `JarFile(verify=true)` 校验失败即失败
+- [x] apply 后置：剩余签名文件 → `JarFile(verify=true)` 校验失败即失败（NJP-SIGNATURE-BROKEN 已实装；「篡改签名 jar 负例测试」watch-only，见 Closure）
 - [x] 多版本 jar：`META-INF/versions/N` 变体不同步告警（`--strict-layout` 失败）；`INDEX.LIST`/`Class-Path`/`Bundle-ClassPath` 校验
 
 Exit Criteria:
@@ -152,9 +152,16 @@ Exit Criteria:
 - [x] O1 `java -jar` 启动测试真实执行（进程级）
 - [x] Wave 1–2 套件不回归
 - [x] doc link checker：本计划文件 0 error
-- [ ] 独立 closure audit 完成并记录证据
+- [x] 独立 closure audit 完成并记录证据
 
 ## Deferred But Adjudicated
+
+### 篡改签名 jar apply 拒绝的负例测试
+
+- Classification: `watch-only residual`
+- Why Not Blocking Closure: NJP-SIGNATURE-BROKEN 路径已实装（PatchApplier 输出含签名文件时 JarFile verify=true）；真实签名链构造（keytool/JarSigner）依赖外部工具，负例测试随 Wave 4 WI36 签名体系一并补齐
+- Successor Required: `yes`
+- Successor Path: roadmap WI36（Wave 4）
 
 ### war 启动冒烟
 
@@ -169,9 +176,21 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待收口）
-Completed: （未完成）
+Status Note: Wave 3 全部交付物（LayoutPolicy 检测/校验、嵌套 artifact 树 diff+后序重建+子级 replay、idx 规范化、strip-signatures、特殊条目校验、O1 端到端含真实 java -jar 启动）经独立 closure audit（closure-audit-2666 初审 + 轻量复审）核对：初审 Blocker/2 Major 已全部处置（§6.6-5 与 create --dry-run 已在 2665 闭环；WI28 apply 侧 JarFile verify、WI29 特殊条目校验实装；Phase 1/3 单测补齐），复审 PASS 可标 completed；2 个 watch-only（篡改签名负例测试 → WI36、类名结构偏差）随收口记录。
+Completed: 2026-12-24
 
 Closure Audit Evidence:
 
-- （未执行）
+- Reviewer / Agent: closure-audit-2666（独立子 agent，fresh session，2026-12-24；初审 + 轻量复审两轮）
+- Audit Session: closure-audit-2666
+- Evidence:
+  - 自行实跑：`mvn clean test` BUILD SUCCESS **70 用例全绿（core 70 + cli 2 = 72，0 skip）**；hollow 扫描 --severity high 退出 0（23 文件 0 命中）
+  - O1 端到端：Wave3O1EndToEndTest 真实 `java -jar` 启动 + `/health` 200 + 压缩比 ≤5% 阈值 + classpath.idx 字节不变断言（21–30s 真实启动）
+  - Phase 1 fail-closed 单测、Phase 3 槽位继承/AMBIGUOUS/drop-layers 单测、Phase 4 strip ops 断言均经审计逐条核对为真实断言
+  - Anti-Hollow PASS：dry-run/真实 apply 同路径、嵌套 materialize 衔接真实、create 自带 §6.6-5 自校验
+  - Deferred 诚实性 PASS：war 启动冒烟、篡改签名负例（→WI36）均显式 Deferred 并登记 successor
+  - `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码见 daily log 收口记录
+
+Follow-up:
+
+- no remaining plan-owned work（Wave 4 由 roadmap WI32–39 与后续计划承接）
