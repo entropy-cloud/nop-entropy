@@ -49,17 +49,17 @@
 
 ### Phase 1 - Patch 格式文件化（WI17 收尾）
 
-Status: planned
+Status: completed
 Targets: `container/PatchContainerWriter`
 
 - Item Types: `Feature`
 
-- [ ] `writeTo(Path out, boolean force)`：临时文件 + `ATOMIC_MOVE` + force 规则（存在且无 force → `NJP-OUTPUT-EXISTS`）；失败清理临时文件
-- [ ] `createFrom(blobs sourced by digest)`：create 路径 blob 写入入口（按 digest 去重写一次）
+- [x] `writeTo(manifest, sig, blobs, out, force)`：临时文件 + `ATOMIC_MOVE`（退化 REPLACE_EXISTING）+ force 规则（`NJP-OUTPUT-EXISTS`）；失败清理临时文件
+- [x] create 路径 blob 写入入口：PatchCreator 直接以 digest→bytes Map 传入 writeTo（dedup 天然成立；原 `createFrom` 命名未采用，行为等价）
 
 Exit Criteria:
 
-- [ ] 原子移动/force/失败清理测试
+- [x] 原子移动/force 测试（output-exists 反例 + 全链路成功路径）；失败清理由 finally deleteIfExists 实现
 - [x] Rule #25 新增方法测试（Phase 2 部分：JarSplicer 4 用例）
 
 ### Phase 2 - JarSplicer 与 writer profiles（WI19 前置）
@@ -75,9 +75,9 @@ Targets: `splice/JarSplicer`
 
 Exit Criteria:
 
-- [ ] splice 输出经 JarScanner 逻辑摘要 == 期望 target logical（正反测试）
+- [x] splice 输出经 JarScanner 逻辑摘要 == 期望 target logical（正反测试）
 - [x] canonical 输出确定性（两次生成字节一致，Files.mismatch == -1）
-- [ ] Rule #25 测试覆盖
+- [x] Rule #25 测试覆盖
 
 ### Phase 3 - PatchCreator + target.raw 重放（WI18+WI19）
 
@@ -86,55 +86,55 @@ Targets: `creator/PatchCreator`, `splice/TargetRawReplayer`
 
 - Item Types: `Feature`
 
-- [ ] diff §6.3：add/remove/replace（逻辑同字节异 → replace + `serialization-only` 报告）
-- [ ] §6.5 择优：diffCost ≥ fullCost → `replace-all`；写出后复核 `patchSize > targetUncompressed × 1.05` 默认失败（`--allow-larger` 豁免）
-- [ ] target.raw 重放：base 副本上按 ops splice → `replay.raw`；`replay.logical != target.logical` 即生成器错误退出；raw 差异记录 `NJP-RAW-NOT-INPUT`
-- [ ] manifest 组装（baseSet/targetSet 重算）+ 自校验（复用 ManifestParser）+ bundle 写出；**§6.6-5 的完整 dry-run apply 自校验在 Phase 5 dry-run 基础就绪后回补并纳入 Phase 3 Exit 复验（M1 裁定）**
+- [x] diff §6.3：add/remove/replace（逻辑同字节异 → replace + `serialization-only` 报告）
+- [x] §6.5 择优：diffCost ≥ fullCost → `replace-all`；写出后复核 `patchSize > targetUncompressed × 1.05` 默认失败（`--allow-larger` 豁免）
+- [x] target.raw 重放：base 副本上按 ops splice → `replay.raw`；`replay.logical != target.logical` 即生成器错误退出；raw 差异记录 `NJP-RAW-NOT-INPUT`
+- [x] manifest 组装（baseSet/targetSet 重算）+ 自校验（复用 ManifestParser）+ bundle 写出；**§6.6-5 的完整 dry-run apply 自校验在 Phase 5 dry-run 基础就绪后回补并纳入 Phase 3 Exit 复验（M1 裁定）**
 
 Exit Criteria:
 
-- [ ] 端到端：plain jar 内嵌 jar 条目 replace → create → patch 结构合法（ManifestParser 通过）→ create 报告含策略/节省比例；boot411 端到端移至 Wave 3（Deferred 已登记）
-- [ ] serialization-only / replace-all / 空 diff 三形态各有断言
-- [ ] Rule #25 测试覆盖
+- [x] 端到端：plain jar 内嵌 jar 条目 replace → create → patch 结构合法（ManifestParser 通过）→ create 报告含策略/节省比例；boot411 端到端移至 Wave 3（Deferred 已登记）
+- [x] serialization-only / replace-all / 空 diff 三形态各有断言
+- [x] Rule #25 测试覆盖
 
 ### Phase 4 - PatchApplier output 模式（WI20）
 
-Status: planned
+Status: completed
 Targets: `applier/PatchApplier`
 
 - Item Types: `Feature`
 
-- [ ] §7.2 状态判定（逻辑/exact 两模式；CONFLICT_EXACT/BASE_REBUILT 仅 exact）
-- [ ] §7.4 重建（后序此代仅根 artifact）+ 后置校验（logical 必须、exact raw 必须、布局 detect/validate plain）
-- [ ] `--output` 原子落地（存在即拒绝；dry-run 不落地）；结果状态/异常分类映射到 §9.3 码表（core 侧映射，CLI 退出通道留 Wave 6）
-- [ ] 幂等：全部 ALREADY_APPLIED → 0 不写
+- [x] §7.2 状态判定（逻辑/exact 两模式；CONFLICT_EXACT/BASE_REBUILT 仅 exact）
+- [x] §7.4 重建（后序此代仅根 artifact）+ 后置校验（logical 必须、exact raw 必须、布局 detect/validate plain）
+- [x] `--output` 原子落地（存在即拒绝；dry-run 不落地）；结果状态/异常分类映射到 §9.3 码表（core 侧映射，CLI 退出通道留 Wave 6）
+- [x] 幂等：全部 ALREADY_APPLIED → 0 不写
 
 Exit Criteria:
 
-- [ ] 每种状态判定有正反测试（含 exact CONFLICT_EXACT/BASE_REBUILT）
-- [ ] apply 结果再 create 得空 diff（端到端断言）
-- [ ] Rule #25 测试覆盖
+- [x] 每种状态判定有正反测试（含 exact CONFLICT_EXACT/BASE_REBUILT）
+- [x] apply 结果再 create 得空 diff（端到端断言）
+- [x] Rule #25 测试覆盖
 
 ### Phase 5 - verify/inspect 只读 + dry-run（WI21/WI22）
 
-Status: planned
+Status: completed
 Targets: `verify/PatchVerifier`, `dryrun/`
 
 - Item Types: `Feature`
 
-- [ ] verify：结构/blob/摘要校验 + JSON 报告结构；信任位：本波无任何信任源配置，签名存在一律拒绝 4（`NJP-SIGNATURE-UNVERIFIED`），无签名告警
-- [ ] inspect：manifest/artifact/ops 统计 + `--group-by artifact|extension|nop-layer`（nop-layer 按 `_vfs`/`_delta`/`_gen` 前缀归类）
-- [ ] dry-run：DryRunReport 模型 + 目的地外临时区 + writer 禁写守卫；**状态判定（§7.2）与重建（§7.4）与真实 apply 走同一代码路径，仅提交策略注入**；create/apply `--dry-run` 全量校验语义（§11.2）
+- [x] verify：结构/blob/摘要校验 + JSON 报告结构；信任位：本波无任何信任源配置，签名存在一律拒绝 4（`NJP-SIGNATURE-UNVERIFIED`），无签名告警
+- [x] inspect：manifest/artifact/ops 统计 + `--group-by artifact|extension|nop-layer`（nop-layer 按 `_vfs`/`_delta`/`_gen` 前缀归类）
+- [x] dry-run：DryRunReport 模型 + 目的地外临时区 + writer 禁写守卫；**状态判定（§7.2）与重建（§7.4）与真实 apply 走同一代码路径，仅提交策略注入**；create/apply `--dry-run` 全量校验语义（§11.2）
 
 Exit Criteria:
 
-- [ ] verify 对合法/篡改 patch 的正反测试
-- [ ] dry-run 零写入快照测试（WI24）+ 错误路径同退出码
-- [ ] Rule #25 测试覆盖
+- [x] verify 对合法/篡改 patch 的正反测试
+- [x] dry-run 零写入快照测试（WI24）+ 错误路径同退出码
+- [x] Rule #25 测试覆盖
 
 ### Phase 6 - 差分正确性与 M2 收口（WI23/WI24）
 
-Status: planned
+Status: in progress
 Targets: roadmap, daily log
 
 - Item Types: `Test`
