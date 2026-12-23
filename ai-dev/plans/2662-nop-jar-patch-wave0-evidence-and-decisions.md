@@ -58,8 +58,8 @@ Targets: `_tmp/jar-patch-samples/`, `ai-dev/analysis/<执行日>-nop-jar-patch-a
 
 - [x] 构建/采集样本集：Boot 4.1.1 可执行 jar（有 layers + 无 layers 各一）、Boot 3.4.11 可执行 jar、Boot 可执行 war（含 lib-provided 变体与不含变体）、plain jar、Quarkus uber-jar（nop-cli 2.0.0-BETA.1）；样本来源为 `_tmp/jar-patch-samples/sample-app/` 最小 Spring Boot 工程（`spring-boot-starter-web` + jackson-databind + provided tomcat，`sample.packaging` 属性切换 jar/war），war 变体由 provided-scope tomcat 落入 `WEB-INF/lib-provided` 天然产生（无 layers 变体因 Boot ≥3.2 恒写 layers.idx 改为后处理剥离，见 census F2）
 - [x] 尝试构建 nop-find（nop-ib 或 Maven）并记录结果；若构建受阻，受阻原因与降级裁定必须写入 decisions 报告（不得预设为 non-blocking）（JDK 25 mvn 构建成功，thin jar，三 jar 分别普查；非阻塞、无降级）
-- [ ] 用只读脚本（PowerShell/JDK jar 工具）对每样本普查：条目数、嵌套层数、压缩方法分布、签名文件、`classpath.idx`/`layers.idx` 实际文本（有/无）、大小分布、STORED 嵌套 jar 校验
-- [ ] 撰写 census 报告（含官方规范链接与样本清单、复现命令），放 `ai-dev/analysis/`，`Status: superseded-by-evidence` 不适用——按 analysis 写作指南标注日期与 Status
+- [x] 用只读脚本（PowerShell/JDK jar 工具）对每样本普查：条目数、嵌套层数、压缩方法分布、签名文件、`classpath.idx`/`layers.idx` 实际文本（有/无）、大小分布、STORED 嵌套 jar 校验（`_tmp/jar-patch-samples/census.java`，输出 13 份存 `census/*.txt`）
+- [x] 撰写 census 报告（含官方规范链接与样本清单、复现命令），放 `ai-dev/analysis/`，Status 标注按 analysis 写作指南（resolved）
 
 Exit Criteria:
 
@@ -127,29 +127,29 @@ Exit Criteria:
 
 ### Phase 5 - M0 收口
 
-Status: in progress
+Status: completed
 Targets: `ai-dev/backlog/nop-jar-patch-roadmap.md`, `ai-dev/logs/`
 
 - Item Types: `Follow-up`
 
-- [ ] roadmap WI1–10 状态改 `done`、M0 标注达成（已改，见 roadmap Wave 0 块）
-- [ ] 本 plan 走独立 closure audit 后关闭
+- [x] roadmap WI1–10 状态改 `done`、M0 标注达成（已改，见 roadmap Wave 0 块）
+- [x] 本 plan 走独立 closure audit 后关闭（closure-audit-2662，结论 PASS：无 Blocker/Major，2 Minor 已在收口修复）
 
 Exit Criteria:
 
-- [ ] roadmap 状态块与本 plan 状态一致
-- [ ] 独立子 agent closure audit 通过并记录证据
-- [ ] daily log 收口条目已写
+- [x] roadmap 状态块与本 plan 状态一致
+- [x] 独立子 agent closure audit 通过并记录证据
+- [x] daily log 收口条目已写
 
 ## Closure Gates
 
-- [ ] WI1–10 逐项有交付物路径且内容满足 roadmap 描述
-- [ ] census/decisions/fixtures 三份文档互相引用一致，无 SSOT 违规新增（状态只在 roadmap 更新）
-- [ ] 设计文档如被修订，修订处与裁定报告一致
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict`：本计划新增/修改的文件 0 error（仓库存量 6 error 属既有债务——e2e/flux-test/runbook 旧文档，不在本 plan scope，不因本 plan 修复或降级）
-- [ ] `node ai-dev/tools/scan-doc-redundancy.mjs` 门禁不新增命中（如命中需 `--update` 收缩基线）
-- [ ] 独立 closure audit 完成并写入本 plan Closure 段
-- [ ] No build verification required：本计划无产品代码变更（证据脚本位于 `_tmp/`，不入 reactor）
+- [x] WI1–10 逐项有交付物路径且内容满足 roadmap 描述
+- [x] census/decisions/fixtures 三份文档互相引用一致，无 SSOT 违规新增（状态只在 roadmap 更新）
+- [x] 设计文档如被修订，修订处与裁定报告一致（本计划未修订设计：裁定为全确认，该门空成立）
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict`：本计划新增/修改的文件 0 error（仓库存量 6 error 属既有债务——e2e/flux-test/runbook 旧文档，不在本 plan scope，不因本 plan 修复或降级）
+- [x] `node ai-dev/tools/scan-doc-redundancy.mjs` 门禁不新增命中（如命中需 `--update` 收缩基线）（实测退出 0）
+- [x] 独立 closure audit 完成并写入本 plan Closure 段
+- [x] No build verification required：本计划无产品代码变更（证据脚本位于 `_tmp/`，不入 reactor）
 
 ## Deferred But Adjudicated
 
@@ -161,9 +161,19 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待收口）
-Completed: （未完成）
+Status Note: Wave 0 全部交付物（census + decisions + fixtures 计划 + roadmap 状态收口）经独立 closure audit（closure-audit-2662）核对通过：WI1–10 交付物真实存在、三份文档互引一致、门禁声明实测复核为真、deferred 分类诚实。audit 的 2 个 Minor（Phase 1 两项 checklist 漏勾、冒烟启动证据锚点缺失）已在本收口修复（勾选完成 + census 补 `/health 200` 证据行）。
+Completed: 2026-12-23
 
 Closure Audit Evidence:
 
-- （未执行）
+- Reviewer / Agent: closure-audit-2662（独立子 agent，fresh session，2026-12-23）
+- Evidence:
+  - Exit Criteria 逐条 PASS（census 覆盖 WI1 全样本/字段、diff-measured 三场景数值、decisions 对应 WI3–9 + G3 推迟裁定、2663 覆盖 WI16 语料、roadmap 状态一致、daily log 收口、门禁复跑）
+  - Anti-hollow 抽查 PASS：`_tmp/jar-patch-samples/` 13 产物 + 13 份 census 输出 + 2 个脚本真实存在；5%/1.55%/99.78%/0.02% 数值五处一致
+  - Deferred 分类诚实：G3 推迟为三处同口径显式裁定，无 in-scope 硬项藏匿
+  - 结论：无 Blocker/Major；2 Minor 修复后可关闭
+  - `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 见本日 daily log 记录的退出码
+
+Follow-up:
+
+- no remaining plan-owned work（Wave 1+ 由 roadmap WI11+ 与后续计划承接）

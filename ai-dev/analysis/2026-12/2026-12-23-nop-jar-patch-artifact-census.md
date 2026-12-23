@@ -27,6 +27,8 @@
 
 普查工具：`_tmp/jar-patch-samples/census.java`（java 单文件源启动；central directory 只读、递归嵌套 ≤4、输出条目数/压缩方法分布/签名/重复条目/`classpath.idx`/`layers.idx` 全文/SHA-256）。输出存 `_tmp/jar-patch-samples/census/*.txt`。
 
+冒烟启动（消险性证据，非 Wave 3 WI30 的 patch 后启动实测）：`boot411-jar-default.jar`（:18321）与 `boot3411-jar-nolayers-stripped.jar`（:18322）经 `java -jar` 启动后 `GET /health` 均返回 200（启动日志存 `_tmp/jar-patch-samples/boot-out.txt` / `boot-err.txt`）。
+
 ## 普查发现（census findings）
 
 ### F1 Spring Boot 可执行 jar（Boot 4.1.1）
