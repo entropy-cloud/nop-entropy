@@ -26,7 +26,7 @@
 > 格式约束：状态必须是该行**最后一个反引号 token**。
 
 - **WI1** 设计文档完善：ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md（三 SPI 契约、拦截器挂载链、wire 编解码边界、语义子集声明、部署约束）+ owner doc `docs-for-ai/03-modules/nop-ai-gateway.md` 多用户接入节（draft review 2 轮通过 + 独立 closure audit APPROVED，plan 2669）: `done`
-- **WI2** 消息 wire 编解码实验与实现：`ChatMessage` 增加 parts 结构化视图（String API 兼容保留）+ OpenAI/Anthropic wire 双向编解码器（含流式）+ **真实 agent 报文 round-trip 实验集**（E-1，⚠️ 阻塞门 G-1）: `todo`
+- **WI2** 消息 wire 编解码实验与实现：`ChatMessage` 增加 parts 结构化视图（String API 兼容保留）+ OpenAI/Anthropic wire 双向编解码器（含流式）+ **真实 agent 报文 round-trip 实验集**（E-1，⚠️ 阻塞门 G-1）（owner plan 2670；Phase A 已落地 commit 147cbeaea1，Phase B E-1 待实测环境）: `planned`
 - **WI3** OpenAI 兼容入口：`/v1/chat/completions`（流式/非流式）+ `/v1/models`（按 entitlement 聚合）+ 统一 OpenAI error wire 出口（errorClassification→wire 映射）（⚠️ 阻塞门 G-2）: `todo`
 - **WI4** `IGatewayTokenResolver` SPI：`VirtualKeyTokenResolver`（token 表：hash/scope/过期/配额）+ `KeycloakJwtTokenResolver`（JWKS 缓存验签 + claims 映射）替换 `AiAuthGatewayInterceptor` 静态白名单（⚠️ 阻塞门 G-3）: `todo`
 - **WI5** 凭证与授权 SPI：`IUserModelCredentialResolver`（DB 表实现 + 外部发证接口适配器，user 维度优先、miss 回退平台默认 `IAiModelCredentialResolver` 保证零回归）+ `IUserModelEntitlement`（候选集过滤）+ failover 每 attempt 动态取凭据 + per-user 限额由虚拟 key 配额承担（`ConcurrencyRegistry` 键保持 `(provider, accountKey)` 账号级，见 03-multi-user-access-design.md §四.5）（⚠️ 阻塞门 G-4）: `todo`
