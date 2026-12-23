@@ -44,8 +44,19 @@
     <comment>string</comment>
 
     <!--
-    前置条件检查（Preconditions）
-    只有满足所有前置条件时才会执行此迁移
+    前置条件模型（Preconditions）
+
+    可嵌套的 and / or / not 树，叶子为类型化条件。每个节点都有全局唯一 id 与可选 onFail
+    （HALT 缺省 / CONTINUE / MARK_RAN / WARN）；容器的 onFail 是后代缺省值。新属性一律不写
+    xdef 缺省值：解析后为 null，运行期解析为 HALT。
+
+    <preconditions> 保持 List 形状。块级 onFail 不是 xdef 属性：MigrationFileScanner 在
+    raw XNode 阶段读取它并合成为一棵根 and 节点（保留 id __preconditions_root__），因此
+    不需要 wrapper 对象。块级 onFail 只承载缺省动作，合成根豁免 and 的「至少 2 个子条件」
+    要求（单子条件合法；零子条件是模型错误）。
+
+    未知属性不报错：按平台 XDSL 语义进入模型的 ext props（xdef:unknown-attr），前置条件
+    求值不消费它们。未知元素与未知枚举值仍由 xdef 解析期拒绝。
     -->
     <preconditions xdef:body-type="list"
                    xdef:key-attr="id"
@@ -53,75 +64,273 @@
                    xdef:bean-child-name="precondition"
                    xdef:bean-body-type="List&lt;io.nop.db.migration.model.DbPreconditionModel>">
         <!--
+        逻辑与：全部子条件满足时成立。至少 2 个子条件（块级 onFail 合成的根除外）。
+        @id 树内全局唯一
+        @onFail 失败动作，缺省 HALT
+        -->
+        <and xdef:name="AndPrecondition"
+             xdef:ref="PreconditionNodeModel"
+             xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+             xdef:body-type="list"
+             xdef:bean-body-type="List&lt;io.nop.db.migration.model.DbPreconditionModel>"
+             xdef:bean-body-prop="preconditions"
+             id="!string"
+             onFail="enum:io.nop.db.migration.PreconditionOnFail"
+             xdef:unknown-attr="string"/>
+
+        <!--
+        逻辑或：任一子条件满足时成立。至少 2 个子条件。
+        @id 树内全局唯一
+        @onFail 失败动作，缺省 HALT
+        -->
+        <or xdef:name="OrPrecondition"
+            xdef:ref="PreconditionNodeModel"
+            xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+            xdef:body-type="list"
+            xdef:bean-body-type="List&lt;io.nop.db.migration.model.DbPreconditionModel>"
+            xdef:bean-body-prop="preconditions"
+            id="!string"
+            onFail="enum:io.nop.db.migration.PreconditionOnFail"
+            xdef:unknown-attr="string"/>
+
+        <!--
+        逻辑非：恰好 1 个子条件。
+        @id 树内全局唯一
+        @onFail 失败动作，缺省 HALT
+        -->
+        <not xdef:name="NotPrecondition"
+             xdef:ref="PreconditionNodeModel"
+             xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+             xdef:body-type="list"
+             xdef:bean-body-type="List&lt;io.nop.db.migration.model.DbPreconditionModel>"
+             xdef:bean-body-prop="preconditions"
+             id="!string"
+             onFail="enum:io.nop.db.migration.PreconditionOnFail"
+             xdef:unknown-attr="string"/>
+
+        <!--
         检查表是否存在
         @tableName 表名
         @schemaName 模式名（可选）
-        @expect 期望结果：exists(存在) | notExists(不存在)
+        @expect 期望结果：EXISTS | NOT_EXISTS（缺省按 EXISTS 解释）
+        @onFail 失败动作，缺省 HALT
         -->
         <tableExists xdef:name="TableExistsPrecondition"
-                             xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
-                             id="!string"
-                     tableName="!string" 
+                     xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                     id="!string"
+                     tableName="!string"
                      schemaName="string"
-                     expect="enum:io.nop.db.migration.PreconditionExpect"/>
-        
+                     expect="enum:io.nop.db.migration.PreconditionExpect"
+                     onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                     xdef:unknown-attr="string"/>
+
         <!--
         检查列是否存在
         @tableName 表名
         @columnName 列名
         @schemaName 模式名（可选）
         @expect 期望结果
+        @onFail 失败动作，缺省 HALT
         -->
         <columnExists xdef:name="ColumnExistsPrecondition"
-                             xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
-                             id="!string"
-                      tableName="!string" 
+                      xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                      id="!string"
+                      tableName="!string"
                       columnName="!string"
                       schemaName="string"
-                      expect="enum:io.nop.db.migration.PreconditionExpect"/>
-        
+                      expect="enum:io.nop.db.migration.PreconditionExpect"
+                      onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                      xdef:unknown-attr="string"/>
+
         <!--
         检查索引是否存在
         @indexName 索引名
         @tableName 表名（可选，某些数据库需要）
         @schemaName 模式名（可选）
         @expect 期望结果
+        @onFail 失败动作，缺省 HALT
         -->
         <indexExists xdef:name="IndexExistsPrecondition"
-                             xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
-                             id="!string"
-                     indexName="!string" 
+                     xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                     id="!string"
+                     indexName="!string"
                      tableName="string"
                      schemaName="string"
-                     expect="enum:io.nop.db.migration.PreconditionExpect"/>
-        
+                     expect="enum:io.nop.db.migration.PreconditionExpect"
+                     onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                     xdef:unknown-attr="string"/>
+
         <!--
         检查外键是否存在
         @constraintName 外键约束名
         @tableName 表名（可选）
         @schemaName 模式名（可选）
         @expect 期望结果
+        @onFail 失败动作，缺省 HALT
         -->
         <foreignKeyExists xdef:name="ForeignKeyExistsPrecondition"
-                             xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
-                             id="!string"
-                          constraintName="!string" 
+                          xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                          id="!string"
+                          constraintName="!string"
                           tableName="string"
                           schemaName="string"
-                          expect="enum:io.nop.db.migration.PreconditionExpect"/>
-        
+                          expect="enum:io.nop.db.migration.PreconditionExpect"
+                          onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                          xdef:unknown-attr="string"/>
+
         <!--
-        自定义条件检查
-        使用 XPL 表达式判断条件
+        检查视图是否存在
+        @viewName 视图名
+        @schemaName 模式名（可选）
         @expect 期望结果
+        @onFail 失败动作，缺省 HALT
+        -->
+        <viewExists xdef:name="ViewExistsPrecondition"
+                    xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                    id="!string"
+                    viewName="!string"
+                    schemaName="string"
+                    expect="enum:io.nop.db.migration.PreconditionExpect"
+                    onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                    xdef:unknown-attr="string"/>
+
+        <!--
+        检查序列是否存在
+        @sequenceName 序列名
+        @schemaName 模式名（可选）
+        @expect 期望结果
+        @onFail 失败动作，缺省 HALT
+        -->
+        <sequenceExists xdef:name="SequenceExistsPrecondition"
+                        xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                        id="!string"
+                        sequenceName="!string"
+                        schemaName="string"
+                        expect="enum:io.nop.db.migration.PreconditionExpect"
+                        onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                        xdef:unknown-attr="string"/>
+
+        <!--
+        检查表是否为空（COUNT(*) = 0）；expect=NOT_EXISTS 表达「非空」。
+        @tableName 表名
+        @schemaName 模式名（可选）
+        @expect 期望结果
+        @onFail 失败动作，缺省 HALT
+        -->
+        <tableIsEmpty xdef:name="TableIsEmptyPrecondition"
+                      xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                      id="!string"
+                      tableName="!string"
+                      schemaName="string"
+                      expect="enum:io.nop.db.migration.PreconditionExpect"
+                      onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                      xdef:unknown-attr="string"/>
+
+        <!--
+        检查表行数范围：min <= COUNT(*) <= max（min / max 至少一个）。
+        @tableName 表名
+        @schemaName 模式名（可选）
+        @min 最小行数（含）
+        @max 最大行数（含）
+        @expect 期望结果
+        @onFail 失败动作，缺省 HALT
+        -->
+        <rowCount xdef:name="RowCountPrecondition"
+                  xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                  id="!string"
+                  tableName="!string"
+                  schemaName="string"
+                  min="long"
+                  max="long"
+                  expect="enum:io.nop.db.migration.PreconditionExpect"
+                  onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                  xdef:unknown-attr="string"/>
+
+        <!--
+        EQL 只读检查：恰好一条 SELECT，经 IOrmTemplate / IOrmSession 执行；
+        至少返回一行时成立。无 ORM 运行时是类型化错误，绝不退回裸 SQL。
+        @expect 期望结果
+        @onFail 失败动作，缺省 HALT
+        -->
+        <eqlCheck xdef:name="EqlCheckPrecondition"
+                  xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                  id="!string"
+                  expect="enum:io.nop.db.migration.PreconditionExpect"
+                  onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                  xdef:unknown-attr="string">
+            <body>string</body>
+        </eqlCheck>
+
+        <!--
+        当前数据库方言是否在集合内（经 DbTypeNames 归一：sqlserver == mssql）。
+        @dbTypes 数据库类型集合（逗号分隔）
+        @expect 期望结果
+        @onFail 失败动作，缺省 HALT
+        -->
+        <dbms xdef:name="DbmsPrecondition"
+              xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+              id="!string"
+              dbTypes="csv-set"
+              expect="enum:io.nop.db.migration.PreconditionExpect"
+              onFail="enum:io.nop.db.migration.PreconditionOnFail"
+              xdef:unknown-attr="string"/>
+
+        <!--
+        指定 version 的迁移是否已应用（SUCCEEDED 或 MARKED_RAN）。
+        @version 迁移版本（可重复迁移用稳定键 R__<description>）
+        @expect 期望结果
+        @onFail 失败动作，缺省 HALT
+        -->
+        <changeSetApplied xdef:name="ChangeSetAppliedPrecondition"
+                          xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                          id="!string"
+                          version="!string"
+                          expect="enum:io.nop.db.migration.PreconditionExpect"
+                          onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                          xdef:unknown-attr="string"/>
+
+        <!--
+        自定义条件检查（XPL）。
+        @expect 期望结果
+        @onFail 失败动作，缺省 HALT
         -->
         <customCondition xdef:name="CustomConditionPrecondition"
-                             xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
-                             id="!string"
-                         expect="enum:io.nop.db.migration.PreconditionExpect">
+                         xdef:bean-extends-type="io.nop.db.migration.model.DbPreconditionModel"
+                         id="!string"
+                         expect="enum:io.nop.db.migration.PreconditionExpect"
+                         onFail="enum:io.nop.db.migration.PreconditionOnFail"
+                         xdef:unknown-attr="string">
             <expression>xpl</expression>
         </customCondition>
     </preconditions>
+
+    <!--
+    前置条件节点联合类型：只作为 and / or / not 的递归引用目标，不是用户可见元素。
+    每个别名指向上面唯一的一份节点声明，避免契约漂移；联合的 bean 类型固定为
+    DbPreconditionModel，使容器继承正确基类而不是 List。
+    -->
+    <xdef:define xdef:name="PreconditionNodeModel"
+                  xdef:body-type="union"
+                  xdef:bean-class="io.nop.db.migration.model.DbPreconditionModel"
+                  xdef:bean-sub-type-prop="type"
+                  xdef:key-attr="id"
+                  xdef:bean-child-name="precondition">
+        <and xdef:ref="AndPrecondition" xdef:unknown-attr="string"/>
+        <or xdef:ref="OrPrecondition" xdef:unknown-attr="string"/>
+        <not xdef:ref="NotPrecondition" xdef:unknown-attr="string"/>
+        <tableExists xdef:ref="TableExistsPrecondition" xdef:unknown-attr="string"/>
+        <columnExists xdef:ref="ColumnExistsPrecondition" xdef:unknown-attr="string"/>
+        <indexExists xdef:ref="IndexExistsPrecondition" xdef:unknown-attr="string"/>
+        <foreignKeyExists xdef:ref="ForeignKeyExistsPrecondition" xdef:unknown-attr="string"/>
+        <viewExists xdef:ref="ViewExistsPrecondition" xdef:unknown-attr="string"/>
+        <sequenceExists xdef:ref="SequenceExistsPrecondition" xdef:unknown-attr="string"/>
+        <tableIsEmpty xdef:ref="TableIsEmptyPrecondition" xdef:unknown-attr="string"/>
+        <rowCount xdef:ref="RowCountPrecondition" xdef:unknown-attr="string"/>
+        <eqlCheck xdef:ref="EqlCheckPrecondition" xdef:unknown-attr="string"/>
+        <dbms xdef:ref="DbmsPrecondition" xdef:unknown-attr="string"/>
+        <changeSetApplied xdef:ref="ChangeSetAppliedPrecondition" xdef:unknown-attr="string"/>
+        <customCondition xdef:ref="CustomConditionPrecondition" xdef:unknown-attr="string"/>
+    </xdef:define>
 
     <!--
     变更集（Changeset）

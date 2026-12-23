@@ -17,6 +17,7 @@ import io.nop.db.migration.api.DdlKind;
 import io.nop.db.migration.api.DdlRendering;
 import io.nop.db.migration.api.GuardEvaluationContext;
 import io.nop.db.migration.api.GuardOutcome;
+import io.nop.db.migration.api.IInverseChangeGenerator;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.MigrationStatement;
@@ -164,5 +165,10 @@ public class AddColumnHandler implements IMigrationChangeHandler {
         int decimalDigits = column.getDecimalDigits() != null && column.getDecimalDigits() > 0
                 ? column.getDecimalDigits() : -1;
         return dialect.stdToNativeSqlType(type, size, decimalDigits).toString();
+    }
+
+    @Override
+    public IInverseChangeGenerator getInverseGenerator() {
+        return InverseGenerators::addColumn;
     }
 }

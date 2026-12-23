@@ -13,6 +13,7 @@ import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.db.migration.MigrationParseMode;
 import io.nop.db.migration.SqlEscapeHatchPolicy;
 import io.nop.db.migration.model.DbMigrationModel;
+import io.nop.orm.IOrmTemplate;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,6 +43,11 @@ public class MigrationContext {
     private Long lockWaitTimeoutMillis;
     private Long lockLeaseTimeMillis;
     private boolean allowDestructiveRollback;
+    private IOrmTemplate ormTemplate;
+    private BeforeImageCapturePolicy captureBeforeImage = BeforeImageCapturePolicy.DESTRUCTIVE;
+    private BeforeImageLimits beforeImageLimits = new BeforeImageLimits(
+            BeforeImageLimits.DEFAULT_MAX_ROWS, BeforeImageLimits.DEFAULT_MAX_BYTES,
+            BeforeImageLimits.DEFAULT_MAX_BYTES);
     
     public List<String> getMigrationPaths() {
         return migrationPaths;
@@ -234,6 +240,41 @@ public class MigrationContext {
     }
 
     /**
+     * The ORM runtime of this command, or {@code null} when the entry point has none. It is
+     * the only source of data-row before-images: without it a DATA capture is a typed
+     * {@code NOT_CAPTURED}, never a query against the current database.
+     */
+    public IOrmTemplate getOrmTemplate() {
+        return ormTemplate;
+    }
+
+    public void setOrmTemplate(IOrmTemplate ormTemplate) {
+        this.ormTemplate = ormTemplate;
+    }
+
+    /** When a change's before-image is captured at apply time (plan D7). */
+    public BeforeImageCapturePolicy getCaptureBeforeImage() {
+        return captureBeforeImage;
+    }
+
+    public void setCaptureBeforeImage(BeforeImageCapturePolicy captureBeforeImage) {
+        this.captureBeforeImage = captureBeforeImage == null
+                ? BeforeImageCapturePolicy.DESTRUCTIVE : captureBeforeImage;
+    }
+
+    /** Row/byte bounds of one before-image capture (plan D6). */
+    public BeforeImageLimits getBeforeImageLimits() {
+        return beforeImageLimits;
+    }
+
+    public void setBeforeImageLimits(BeforeImageLimits beforeImageLimits) {
+        this.beforeImageLimits = beforeImageLimits == null
+                ? new BeforeImageLimits(BeforeImageLimits.DEFAULT_MAX_ROWS,
+                BeforeImageLimits.DEFAULT_MAX_BYTES, BeforeImageLimits.DEFAULT_MAX_BYTES)
+                : beforeImageLimits;
+    }
+
+    /**
      * A shallow copy of this context with another {@link IJdbcTemplate}.
      *
      * <p>Transitional rendering uses it to capture the SQL a legacy executor
@@ -260,6 +301,9 @@ public class MigrationContext {
         copy.lockWaitTimeoutMillis = this.lockWaitTimeoutMillis;
         copy.lockLeaseTimeMillis = this.lockLeaseTimeMillis;
         copy.allowDestructiveRollback = this.allowDestructiveRollback;
+        copy.ormTemplate = this.ormTemplate;
+        copy.captureBeforeImage = this.captureBeforeImage;
+        copy.beforeImageLimits = this.beforeImageLimits;
         return copy;
     }
     

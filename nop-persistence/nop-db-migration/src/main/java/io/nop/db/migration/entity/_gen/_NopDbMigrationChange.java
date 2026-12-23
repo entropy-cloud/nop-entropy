@@ -81,15 +81,31 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
     public static final String PROP_NAME_installedOn = "installedOn";
     public static final int PROP_ID_installedOn = 15;
     
+    /* Before Image Status: BEFORE_IMAGE_STATUS VARCHAR */
+    public static final String PROP_NAME_beforeImageStatus = "beforeImageStatus";
+    public static final int PROP_ID_beforeImageStatus = 16;
+    
+    /* Before Image Kind: BEFORE_IMAGE_KIND VARCHAR */
+    public static final String PROP_NAME_beforeImageKind = "beforeImageKind";
+    public static final int PROP_ID_beforeImageKind = 17;
+    
+    /* Before Image Reason: BEFORE_IMAGE_REASON VARCHAR */
+    public static final String PROP_NAME_beforeImageReason = "beforeImageReason";
+    public static final int PROP_ID_beforeImageReason = 18;
+    
+    /* Before Image: BEFORE_IMAGE CLOB */
+    public static final String PROP_NAME_beforeImage = "beforeImage";
+    public static final int PROP_ID_beforeImage = 19;
+    
 
-    private static int _PROP_ID_BOUND = 16;
+    private static int _PROP_ID_BOUND = 20;
 
     
 
     protected static final List<String> PK_PROP_NAMES = Arrays.asList(PROP_NAME_version,PROP_NAME_attempt,PROP_NAME_changeId);
     protected static final int[] PK_PROP_IDS = new int[]{PROP_ID_version,PROP_ID_attempt,PROP_ID_changeId};
 
-    private static final String[] PROP_ID_TO_NAME = new String[16];
+    private static final String[] PROP_ID_TO_NAME = new String[20];
     private static final Map<String,Integer> PROP_NAME_TO_ID = new HashMap<>();
     static{
       
@@ -138,6 +154,18 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
           PROP_ID_TO_NAME[PROP_ID_installedOn] = PROP_NAME_installedOn;
           PROP_NAME_TO_ID.put(PROP_NAME_installedOn, PROP_ID_installedOn);
       
+          PROP_ID_TO_NAME[PROP_ID_beforeImageStatus] = PROP_NAME_beforeImageStatus;
+          PROP_NAME_TO_ID.put(PROP_NAME_beforeImageStatus, PROP_ID_beforeImageStatus);
+      
+          PROP_ID_TO_NAME[PROP_ID_beforeImageKind] = PROP_NAME_beforeImageKind;
+          PROP_NAME_TO_ID.put(PROP_NAME_beforeImageKind, PROP_ID_beforeImageKind);
+      
+          PROP_ID_TO_NAME[PROP_ID_beforeImageReason] = PROP_NAME_beforeImageReason;
+          PROP_NAME_TO_ID.put(PROP_NAME_beforeImageReason, PROP_ID_beforeImageReason);
+      
+          PROP_ID_TO_NAME[PROP_ID_beforeImage] = PROP_NAME_beforeImage;
+          PROP_NAME_TO_ID.put(PROP_NAME_beforeImage, PROP_ID_beforeImage);
+      
     }
 
     
@@ -185,6 +213,18 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
     
     /* Installed On: INSTALLED_ON */
     private java.time.LocalDateTime _installedOn;
+    
+    /* Before Image Status: BEFORE_IMAGE_STATUS */
+    private java.lang.String _beforeImageStatus;
+    
+    /* Before Image Kind: BEFORE_IMAGE_KIND */
+    private java.lang.String _beforeImageKind;
+    
+    /* Before Image Reason: BEFORE_IMAGE_REASON */
+    private java.lang.String _beforeImageReason;
+    
+    /* Before Image: BEFORE_IMAGE */
+    private java.lang.String _beforeImage;
     
 
     public _NopDbMigrationChange(){
@@ -304,6 +344,18 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
         
             case PROP_ID_installedOn:
                return getInstalledOn();
+        
+            case PROP_ID_beforeImageStatus:
+               return getBeforeImageStatus();
+        
+            case PROP_ID_beforeImageKind:
+               return getBeforeImageKind();
+        
+            case PROP_ID_beforeImageReason:
+               return getBeforeImageReason();
+        
+            case PROP_ID_beforeImage:
+               return getBeforeImage();
         
            default:
               return super.orm_propValue(propId);
@@ -466,6 +518,46 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
                break;
             }
         
+            case PROP_ID_beforeImageStatus:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_beforeImageStatus));
+               }
+               setBeforeImageStatus(typedValue);
+               break;
+            }
+        
+            case PROP_ID_beforeImageKind:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_beforeImageKind));
+               }
+               setBeforeImageKind(typedValue);
+               break;
+            }
+        
+            case PROP_ID_beforeImageReason:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_beforeImageReason));
+               }
+               setBeforeImageReason(typedValue);
+               break;
+            }
+        
+            case PROP_ID_beforeImage:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_beforeImage));
+               }
+               setBeforeImage(typedValue);
+               break;
+            }
+        
            default:
               super.orm_propValue(propId,value);
         }
@@ -576,6 +668,34 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
             case PROP_ID_installedOn:{
                onInitProp(propId);
                this._installedOn = (java.time.LocalDateTime)value;
+               
+               break;
+            }
+        
+            case PROP_ID_beforeImageStatus:{
+               onInitProp(propId);
+               this._beforeImageStatus = (java.lang.String)value;
+               
+               break;
+            }
+        
+            case PROP_ID_beforeImageKind:{
+               onInitProp(propId);
+               this._beforeImageKind = (java.lang.String)value;
+               
+               break;
+            }
+        
+            case PROP_ID_beforeImageReason:{
+               onInitProp(propId);
+               this._beforeImageReason = (java.lang.String)value;
+               
+               break;
+            }
+        
+            case PROP_ID_beforeImage:{
+               onInitProp(propId);
+               this._beforeImage = (java.lang.String)value;
                
                break;
             }
@@ -867,6 +987,82 @@ public class _NopDbMigrationChange extends DynamicOrmEntity{
         if(onPropSet(PROP_ID_installedOn,value)){
             this._installedOn = value;
             internalClearRefs(PROP_ID_installedOn);
+            
+        }
+    }
+    
+    /**
+     * Before Image Status: BEFORE_IMAGE_STATUS
+     */
+    public final java.lang.String getBeforeImageStatus(){
+         onPropGet(PROP_ID_beforeImageStatus);
+         return _beforeImageStatus;
+    }
+
+    /**
+     * Before Image Status: BEFORE_IMAGE_STATUS
+     */
+    public final void setBeforeImageStatus(java.lang.String value){
+        if(onPropSet(PROP_ID_beforeImageStatus,value)){
+            this._beforeImageStatus = value;
+            internalClearRefs(PROP_ID_beforeImageStatus);
+            
+        }
+    }
+    
+    /**
+     * Before Image Kind: BEFORE_IMAGE_KIND
+     */
+    public final java.lang.String getBeforeImageKind(){
+         onPropGet(PROP_ID_beforeImageKind);
+         return _beforeImageKind;
+    }
+
+    /**
+     * Before Image Kind: BEFORE_IMAGE_KIND
+     */
+    public final void setBeforeImageKind(java.lang.String value){
+        if(onPropSet(PROP_ID_beforeImageKind,value)){
+            this._beforeImageKind = value;
+            internalClearRefs(PROP_ID_beforeImageKind);
+            
+        }
+    }
+    
+    /**
+     * Before Image Reason: BEFORE_IMAGE_REASON
+     */
+    public final java.lang.String getBeforeImageReason(){
+         onPropGet(PROP_ID_beforeImageReason);
+         return _beforeImageReason;
+    }
+
+    /**
+     * Before Image Reason: BEFORE_IMAGE_REASON
+     */
+    public final void setBeforeImageReason(java.lang.String value){
+        if(onPropSet(PROP_ID_beforeImageReason,value)){
+            this._beforeImageReason = value;
+            internalClearRefs(PROP_ID_beforeImageReason);
+            
+        }
+    }
+    
+    /**
+     * Before Image: BEFORE_IMAGE
+     */
+    public final java.lang.String getBeforeImage(){
+         onPropGet(PROP_ID_beforeImage);
+         return _beforeImage;
+    }
+
+    /**
+     * Before Image: BEFORE_IMAGE
+     */
+    public final void setBeforeImage(java.lang.String value){
+        if(onPropSet(PROP_ID_beforeImage,value)){
+            this._beforeImage = value;
+            internalClearRefs(PROP_ID_beforeImage);
             
         }
     }

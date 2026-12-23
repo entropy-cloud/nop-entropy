@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sequence cell 1: CONTINUE executes the changeset and records an INFO diagnostic. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="sequence continue">
+    <preconditions>
+        <and id="v1-and" onFail="CONTINUE">
+            <tableExists id="v1-missing" tableName="seq_v1_missing_t"/>
+            <dbms id="v1-dbms" dbTypes="h2"/>
+        </and>
+    </preconditions>
+    <changeset>
+        <createTable id="create-seq-continue" name="seq_continue_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

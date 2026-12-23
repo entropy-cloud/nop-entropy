@@ -58,6 +58,9 @@ public class MigrationEntryConfig {
     public static final String CONFIG_SQL_ESCAPE_HATCH = "nop.db.migration.sql-escape-hatch";
     public static final String CONFIG_PARSE_MODE = "nop.db.migration.parse-mode";
     public static final String CONFIG_LOCATION_MODES = "nop.db.migration.location-modes";
+    public static final String CONFIG_CAPTURE_BEFORE_IMAGE = "nop.db.migration.capture-before-image";
+    public static final String CONFIG_BEFORE_IMAGE_MAX_ROWS = "nop.db.migration.before-image.max-rows";
+    public static final String CONFIG_BEFORE_IMAGE_MAX_BYTES = "nop.db.migration.before-image.max-bytes";
 
     public static final String DEFAULT_STARTUP_FAIL_POLICY = "fail";
 
@@ -90,6 +93,15 @@ public class MigrationEntryConfig {
 
     @InjectValue("@cfg:" + CONFIG_LOCATION_MODES + "|")
     protected List<String> locationModes = Collections.emptyList();
+
+    @InjectValue("@cfg:" + CONFIG_CAPTURE_BEFORE_IMAGE + "|destructive")
+    protected String captureBeforeImage = "destructive";
+
+    @InjectValue("@cfg:" + CONFIG_BEFORE_IMAGE_MAX_ROWS + "|" + BeforeImageLimits.DEFAULT_MAX_ROWS)
+    protected String beforeImageMaxRows = String.valueOf(BeforeImageLimits.DEFAULT_MAX_ROWS);
+
+    @InjectValue("@cfg:" + CONFIG_BEFORE_IMAGE_MAX_BYTES + "|" + BeforeImageLimits.DEFAULT_MAX_BYTES)
+    protected String beforeImageMaxBytes = String.valueOf(BeforeImageLimits.DEFAULT_MAX_BYTES);
 
     @InjectValue("@cfg:" + MigrationLockConfig.CONFIG_LOCK_PROVIDER + "|auto")
     protected String lockProvider = MigrationLockProvider.AUTO.configName();
@@ -164,6 +176,27 @@ public class MigrationEntryConfig {
     public MigrationParseMode getParseMode() {
         return parseEnum(MigrationParseMode.class, CONFIG_PARSE_MODE,
                 parseMode, MigrationParseMode.STRICT);
+    }
+
+    /**
+     * The {@code capture-before-image} policy: {@code never} / {@code destructive}
+     * (default) / {@code always}. An unknown value is a typed configuration error, never
+     * a fallback to the default.
+     */
+    public BeforeImageCapturePolicy getCaptureBeforeImagePolicy() {
+        return BeforeImageCapturePolicy.parse(captureBeforeImage, CONFIG_CAPTURE_BEFORE_IMAGE);
+    }
+
+    /** Row bound of one before-image capture (default 10000). */
+    public int getBeforeImageMaxRows() {
+        return parsePositiveInt(CONFIG_BEFORE_IMAGE_MAX_ROWS, beforeImageMaxRows,
+                BeforeImageLimits.DEFAULT_MAX_ROWS);
+    }
+
+    /** Byte bound of one serialized before-image document (default 1 MiB). */
+    public int getBeforeImageMaxBytes() {
+        return parsePositiveInt(CONFIG_BEFORE_IMAGE_MAX_BYTES, beforeImageMaxBytes,
+                BeforeImageLimits.DEFAULT_MAX_BYTES);
     }
 
     /**
@@ -260,6 +293,33 @@ public class MigrationEntryConfig {
 
     public void setLockLeaseTime(String lockLeaseTime) {
         this.lockLeaseTime = lockLeaseTime;
+    }
+
+    public void setCaptureBeforeImage(String captureBeforeImage) {
+        this.captureBeforeImage = captureBeforeImage;
+    }
+
+    public void setBeforeImageMaxRows(String beforeImageMaxRows) {
+        this.beforeImageMaxRows = beforeImageMaxRows;
+    }
+
+    public void setBeforeImageMaxBytes(String beforeImageMaxBytes) {
+        this.beforeImageMaxBytes = beforeImageMaxBytes;
+    }
+
+    private static int parsePositiveInt(String configKey, String value, int defaultValue) {
+        if (value == null || value.trim().isEmpty()) {
+            return defaultValue;
+        }
+        try {
+            int parsed = Integer.parseInt(value.trim());
+            if (parsed < 1) {
+                throw invalidConfig(configKey, value, "the value must be a positive integer");
+            }
+            return parsed;
+        } catch (NumberFormatException e) {
+            throw invalidConfig(configKey, value, "the value must be a positive integer");
+        }
     }
 
     private static Long parseOptionalMillis(String value, String configKey) {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Phase 4 file-driven round-trip fixture: an EXACT renameTable with no explicit
+  <rollback>, so the rollback comes from the inverse registry (renameTable swapped).
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="1.0.1"
+  description="Renames wi11_rt_a to wi11_rt_b"
+  author="wi11-roundtrip">
+
+  <changeset>
+    <renameTable id="c-rt-rename" oldTableName="wi11_rt_a" newTableName="wi11_rt_b"/>
+  </changeset>
+</migration>

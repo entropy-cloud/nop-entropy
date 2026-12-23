@@ -185,6 +185,28 @@ class TestCompensationFramework extends AbstractMigrationTestCase {
         assertFalse(tableExists("comp_exact_new"));
     }
 
+    @Test
+    void testGeneratedExactInverseEnablesCompensation() {
+        CreateIndexChange c0 = createIndex("c0", "comp_gen_idx", "comp_gen_t", "id");
+        DbMigrationModel migration = migration("1.0.0", changes(c0), null);
+        executeSql("CREATE TABLE comp_gen_t (id INT)");
+        executeSql("CREATE INDEX comp_gen_idx ON comp_gen_t (id)");
+        int attempt = failedApply(migration, c0);
+
+        MigrationRepairResult result = engine.repair(
+                MigrationRepairRequest.of(COMPENSATE, "1.0.0"), context(migration));
+
+        assertEquals(LedgerStates.PENDING, result.getTerminalState());
+        assertFalse(result.isDestructive());
+        assertEquals(LedgerStates.COMPENSATED, applyRow("1.0.0", attempt, "c0").getState());
+        NopDbMigrationChange inverse = store.loadChanges("1.0.0",
+                result.getCompensationAttempt()).get(0);
+        assertEquals("inv:c0", inverse.getChangeId(),
+                "the inverse registry generated the inverse with its deterministic id");
+        assertEquals("dropIndex", inverse.getChangeType());
+        assertEquals(LedgerStates.SUCCEEDED, inverse.getState());
+    }
+
     // ==================================================================
     // compensability reasons
     // ==================================================================
@@ -212,7 +234,7 @@ class TestCompensationFramework extends AbstractMigrationTestCase {
         DbMigrationModel migration = migration("1.0.0", changes(c0), changes(r0));
         executeSql("CREATE TABLE comp_bi_t (id INT)");
         int attempt = failedApply(migration, c0);
-        engine.setBeforeImageProvider(new RecordingBeforeImageProvider(
+        engine = engineWithBeforeImage(new RecordingBeforeImageProvider(
                 BeforeImage.notCaptured("the capture policy did not capture this change")));
 
         NopException error = compensateRejected("1.0.0", context(migration));
@@ -237,7 +259,9 @@ class TestCompensationFramework extends AbstractMigrationTestCase {
 
     @Test
     void testMissingInverseSourceNeedsExternalEvidence() {
-        CreateIndexChange c0 = createIndex("c0", "comp_idx", "comp_idx_t", "id");
+        // dropColumn is CONDITIONAL but its old definition has no readable source, so the
+        // inverse generator rejects it with a typed reason (there is no inverse to run)
+        DropColumnChange c0 = dropColumn("c0", "comp_idx_t", "id");
         DbMigrationModel migration = migration("1.0.0", changes(c0), null);
         executeSql("CREATE TABLE comp_idx_t (id INT)");
         int attempt = failedApply(migration, c0);
@@ -492,8 +516,7 @@ class TestCompensationFramework extends AbstractMigrationTestCase {
 
         RecordingBeforeImageProvider provider = new RecordingBeforeImageProvider(
                 BeforeImage.captured(BeforeImageRequirement.STRUCTURE_AND_DATA));
-        MigrationEngine engineWithProvider = new MigrationEngine();
-        engineWithProvider.setBeforeImageProvider(provider);
+        MigrationEngine engineWithProvider = engineWithBeforeImage(provider);
 
         Logger logger = (Logger) LoggerFactory.getLogger(MigrationEngine.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -537,12 +560,16 @@ class TestCompensationFramework extends AbstractMigrationTestCase {
         // a STRUCTURE-only image does not satisfy a STRUCTURE_AND_DATA requirement
         RecordingBeforeImageProvider provider = new RecordingBeforeImageProvider(
                 BeforeImage.captured(BeforeImageRequirement.STRUCTURE));
-        engine.setBeforeImageProvider(provider);
+        engine = engineWithBeforeImage(provider);
 
         NopException error = compensateRejected("1.0.0", context(migration));
 
         assertTrue(detail(error).contains(CompensabilityReason.BEFORE_IMAGE_REQUIRED.name()), detail(error));
-        assertEquals(1, provider.keys.size());
+        assertFalse(provider.keys.isEmpty(),
+                "the provider of the command session is consumed by the option gate and the decision");
+        for (BeforeImageKey key : provider.keys) {
+            assertEquals("c0", key.getChangeId());
+        }
         assertNoInverseRows("1.0.0", attempt);
     }
 
@@ -554,7 +581,7 @@ class TestCompensationFramework extends AbstractMigrationTestCase {
         executeSql("CREATE TABLE comp_bi_bad_t (id INT)");
         int attempt = failedApply(migration, c0);
 
-        engine.setBeforeImageProvider(new RecordingBeforeImageProvider(
+        engine = engineWithBeforeImage(new RecordingBeforeImageProvider(
                 BeforeImage.unreadable("the before-image store is offline")));
 
         NopException error = compensateRejected("1.0.0", context(migration));
@@ -565,17 +592,20 @@ class TestCompensationFramework extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testDefaultBeforeImageProviderIsUnavailable() {
+    void testDefaultBeforeImageProviderReportsNoCapturedImage() {
         DropColumnChange c0 = dropColumn("c0", "comp_bi_def_t", "col");
         AddColumnChange r0 = addColumn("r0", "comp_bi_def_t", "col");
         DbMigrationModel migration = migration("1.0.0", changes(c0), changes(r0));
         executeSql("CREATE TABLE comp_bi_def_t (id INT)");
         int attempt = failedApply(migration, c0);
 
+        // the per-command provider is ledger-backed: a row without before-image columns
+        // (legacy) is NOT_CAPTURED, not UNREADABLE
         NopException error = compensateRejected("1.0.0", context(migration));
 
-        assertTrue(detail(error).contains(CompensabilityReason.BEFORE_IMAGE_UNREADABLE.name()),
+        assertTrue(detail(error).contains(CompensabilityReason.BEFORE_IMAGE_REQUIRED.name()),
                 detail(error));
+        assertTrue(detail(error).contains("legacy row has no before-image"), detail(error));
         assertNoInverseRows("1.0.0", attempt);
     }
 
@@ -648,6 +678,16 @@ class TestCompensationFramework extends AbstractMigrationTestCase {
     // ==================================================================
     // helpers
     // ==================================================================
+
+    private MigrationEngine engineWithBeforeImage(IBeforeImageProvider provider) {
+        return new MigrationEngine() {
+            @Override
+            protected MigrationCommandSession newCommandSession(MigrationContext context,
+                                                                MigrationLedgerStore store) {
+                return new MigrationCommandSession(context, store, provider);
+            }
+        };
+    }
 
     private static final class RecordingBeforeImageProvider implements IBeforeImageProvider {
         private final BeforeImage answer;

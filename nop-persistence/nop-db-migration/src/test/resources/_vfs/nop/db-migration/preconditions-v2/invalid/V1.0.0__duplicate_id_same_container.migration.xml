@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef" version="1.0.0" description="duplicate id">
+    <preconditions>
+        <tableExists id="dup" tableName="t"/>
+        <tableExists id="dup" tableName="t2"/>
+    </preconditions>
+</migration>

@@ -5,7 +5,7 @@
  * Gitee:  https://gitee.com/canonical-entropy/nop-entropy
  * Github: https://github.com/entropy-cloud/nop-entropy
  */
-package io.nop.db.migration.executor;
+package io.nop.db.migration;
 
 /**
  * Normalizes a database type name to the nop-dao dialect name.

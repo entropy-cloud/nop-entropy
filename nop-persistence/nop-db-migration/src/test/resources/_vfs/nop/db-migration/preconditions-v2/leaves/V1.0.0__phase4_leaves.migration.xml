@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Phase 4 leaves end to end: every new leaf is resolved by the engine's default
+  registry by type token, evaluated against H2 + the test ORM model, and the
+  changeset executes when the tree holds. The test creates the view, sequence and
+  count tables (and the BizCustomer row) before running the command.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="phase 4 leaves">
+    <preconditions>
+        <and id="phase4-root">
+            <dbms id="phase4-dbms" dbTypes="h2"/>
+            <viewExists id="phase4-view" viewName="phase4_view"/>
+            <sequenceExists id="phase4-sequence" sequenceName="phase4_seq"/>
+            <tableIsEmpty id="phase4-empty" tableName="phase4_empty_t"/>
+            <rowCount id="phase4-row-count" tableName="phase4_rows_t" min="2" max="2"/>
+            <changeSetApplied id="phase4-self-not-applied" version="1.0.0" expect="NOT_EXISTS"/>
+            <eqlCheck id="phase4-eql-customer">
+                <body>select o.id from io.nop.db.migration.test.BizCustomer o where o.id = 1</body>
+            </eqlCheck>
+        </and>
+    </preconditions>
+    <changeset>
+        <createTable id="create-phase4-e2e" name="phase4_e2e_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

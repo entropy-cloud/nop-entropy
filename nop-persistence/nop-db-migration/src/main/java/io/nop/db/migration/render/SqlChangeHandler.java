@@ -16,7 +16,7 @@ import io.nop.db.migration.api.EscapeHatchStatement;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.RenderOutcome;
-import io.nop.db.migration.executor.DbTypeNames;
+import io.nop.db.migration.DbTypeNames;
 import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.DbSpecificSql;
 import io.nop.db.migration.model.SqlChange;

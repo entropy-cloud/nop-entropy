@@ -71,6 +71,9 @@ class TestChangeDeclarations {
                     changeType + " inverseChangeType");
             assertEquals(expected.getBeforeImageRequirement(), actual.getBeforeImageRequirement(),
                     changeType + " beforeImageRequirement");
+            assertEquals(expected.getReversibility() != Reversibility.IMPOSSIBLE,
+                    registry.get(changeType).getInverseGenerator() != null,
+                    changeType + " inverseGenerator (IMPOSSIBLE ⇔ no generator)");
             assertFalse(actual.getReplayClass() == ReplayClass.REPLAY_SAFE,
                     changeType + " may only declare REPLAY_SAFE with an idempotency proof");
         }

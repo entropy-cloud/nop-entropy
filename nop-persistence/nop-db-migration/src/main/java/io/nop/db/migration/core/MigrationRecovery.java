@@ -8,6 +8,7 @@
 package io.nop.db.migration.core;
 
 import io.nop.db.migration.entity.NopDbMigrationChange;
+import io.nop.db.migration.api.IBeforeImageProvider;
 import io.nop.db.migration.ledger.LedgerRunKind;
 import io.nop.db.migration.ledger.LedgerStates;
 import io.nop.db.migration.ledger.MigrationLedgerStore;
@@ -35,15 +36,23 @@ public final class MigrationRecovery implements IMigrationRecovery {
     private final MigrationLedgerStore store;
     private final MigrationContext context;
     private final IMigrationCompensator compensator;
+    private final IBeforeImageProvider beforeImageProvider;
 
     public MigrationRecovery(MigrationEngine engine, MigrationHandlerRegistry handlers,
                              MigrationLedgerStore store, MigrationContext context,
-                             IMigrationCompensator compensator) {
+                             IMigrationCompensator compensator,
+                             IBeforeImageProvider beforeImageProvider) {
         this.engine = engine;
         this.handlers = handlers;
         this.store = store;
         this.context = context;
         this.compensator = compensator;
+        this.beforeImageProvider = beforeImageProvider;
+    }
+
+    /** The command session's provider used when a plan has to re-resolve the inverse. */
+    public IBeforeImageProvider getBeforeImageProvider() {
+        return beforeImageProvider;
     }
 
     @Override
@@ -95,7 +104,10 @@ public final class MigrationRecovery implements IMigrationRecovery {
     public CompensationPlan plan(CompensationRequest request, CompensabilityReport report) {
         List<NopDbMigrationChange> rows = CompensabilityEvaluator.applyRows(request.getResidue(), null);
         int prefix = CompensabilityEvaluator.executedPrefixSize(rows);
-        List<DbChangeModel> inverse = CompensabilityEvaluator.inverseChanges(request.getMigration());
+        InverseResolution resolution = report.getInverseResolution() != null
+                ? report.getInverseResolution()
+                : CompensabilityEvaluator.resolveInverse(request, handlers, beforeImageProvider);
+        List<DbChangeModel> inverse = resolution.getInverseChanges();
         int inverseSize = inverse.size();
         List<NopDbMigrationChange> existing = store.loadChangesByApplyAttempt(
                 request.getVersion(), request.getApplyAttempt(), LedgerRunKind.ROLLBACK.name());

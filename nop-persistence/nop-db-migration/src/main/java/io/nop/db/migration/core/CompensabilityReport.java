@@ -21,6 +21,7 @@ public final class CompensabilityReport {
     private final List<CompensabilityIssue> issues = new ArrayList<>();
     private boolean successPrefix;
     private boolean destructive;
+    private InverseResolution inverseResolution;
 
     /** Whether any successful prefix row exists at all. */
     public boolean hasSuccessPrefix() {
@@ -38,6 +39,15 @@ public final class CompensabilityReport {
 
     void setDestructive(boolean destructive) {
         this.destructive = destructive;
+    }
+
+    /** The inverse resolution the decision was based on; reused by the plan and the execution. */
+    public InverseResolution getInverseResolution() {
+        return inverseResolution;
+    }
+
+    void setInverseResolution(InverseResolution inverseResolution) {
+        this.inverseResolution = inverseResolution;
     }
 
     public void addIssue(CompensabilityIssue issue) {

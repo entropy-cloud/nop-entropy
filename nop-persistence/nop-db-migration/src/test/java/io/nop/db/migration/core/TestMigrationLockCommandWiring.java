@@ -144,6 +144,9 @@ class TestMigrationLockCommandWiring extends AbstractMigrationTestCase {
         context.setInstalledBy("test-user");
         context.setMigrationPaths(Collections.emptyList());
         context.setMigrations(new ArrayList<>(migrations));
+        // the fixtures pair <sql> forward changes with explicit <sql> rollback entries:
+        // a handler-level IMPOSSIBLE inverse needs the explicit destructive permission
+        context.setAllowDestructiveRollback(true);
         return context;
     }
 

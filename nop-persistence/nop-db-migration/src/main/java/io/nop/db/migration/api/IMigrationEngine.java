@@ -11,6 +11,8 @@ import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationRepairRequest;
 import io.nop.db.migration.core.MigrationRepairResult;
 import io.nop.db.migration.core.MigrationResult;
+import io.nop.db.migration.core.RollbackPlan;
+import io.nop.db.migration.core.RollbackSelection;
 import io.nop.db.migration.ledger.LedgerUpgradeOptions;
 import io.nop.db.migration.ledger.LedgerUpgradeResult;
 
@@ -52,6 +54,33 @@ public interface IMigrationEngine {
      * @return the result of the rollback run
      */
     MigrationResult rollback(String version, MigrationContext context);
+
+    /**
+     * Rolls back every version selected by {@code --last} / {@code --count N} /
+     * {@code --to V} (or the legacy {@code --version V}), holding the whole-command lock.
+     *
+     * <p>The selection, the state gate over every history row above the selection lower
+     * bound, the per-version precheck and the rollback runs share one critical section. Each
+     * selected version gets its own {@code ROLLBACK} attempt and the forward rows are only
+     * marked {@code COMPENSATED}; a failed version is {@code DIRTY} and stops the command.</p>
+     *
+     * @param selection exactly one selector
+     * @param context   the command context; it must carry a {@code IJdbcTemplate}
+     * @return the result of the rolled-back versions
+     */
+    MigrationResult rollback(RollbackSelection selection, MigrationContext context);
+
+    /**
+     * The read-only preview of a rollback ({@code --dry-run}): the same selection,
+     * precheck, inverse set and destructive verdict, without executing or writing anything.
+     * It takes no whole-command lock (design 04 §8.5) and aggregates every blocking finding
+     * instead of stopping at the first one.
+     *
+     * @param selection exactly one selector
+     * @param context   the command context; it must carry a {@code IJdbcTemplate}
+     * @return the per-version inverse plan and the aggregated findings
+     */
+    RollbackPlan planRollback(RollbackSelection selection, MigrationContext context);
 
     /**
      * Executes exactly one explicit repair action for one explicit version.

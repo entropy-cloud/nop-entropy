@@ -163,6 +163,8 @@ class TestModulePackageBoundaries {
         assertFalse(graph.edges.isEmpty(), "the gate found no package edges");
         assertTrue(graph.edges.contains("render->executor"),
                 "the known render -> executor edge must be observable");
+        assertTrue(graph.edges.contains("precondition-><root>"),
+                "the precondition read-only ledger view must live in the module root package");
         assertTrue(graph.nodes.contains("<root>"), "the module root must be a node");
     }
 

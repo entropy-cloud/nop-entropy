@@ -20,6 +20,7 @@ import io.nop.db.migration.api.BeforeImageRequirement;
 import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.GuardKind;
 import io.nop.db.migration.api.GuardOutcome;
+import io.nop.db.migration.api.IInverseChangeGenerator;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.RenderOutcome;
@@ -1347,6 +1348,17 @@ class TestRecoveryDecisionTable extends AbstractMigrationTestCase {
         @Override
         public ChangeDeclarations getDeclarations() {
             return declarations;
+        }
+
+        @Override
+        public IInverseChangeGenerator getInverseGenerator() {
+            return context -> {
+                SqlChange inverse = new SqlChange();
+                inverse.setId(context.getInverseChangeId());
+                inverse.setType("inverseProbe");
+                inverse.setBody("SELECT 1");
+                return inverse;
+            };
         }
 
         @Override

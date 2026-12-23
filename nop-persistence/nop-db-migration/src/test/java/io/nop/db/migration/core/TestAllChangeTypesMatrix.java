@@ -67,6 +67,7 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -415,7 +416,10 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
         change.setType(ChangeTypes.EQL);
         change.setBody("select 1 from mx_eql");
 
-        assertTypedNonExecutable(context(change), ERR_DB_MIGRATION_INVALID_EQL);
+        // the command entry now validates programmatic models with the same validator as
+        // the scanner: an illegal EQL body is rejected before the seed row, not recorded
+        // as a FAILED attempt
+        assertModelInvalid(context(change), ERR_DB_MIGRATION_INVALID_EQL);
     }
 
     @Test
@@ -665,6 +669,13 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
         assertEquals(code.getErrorCode(), error.getErrorCode());
         assertEquals(LedgerStates.FAILED, historyState());
         assertEquals(1L, changeCount(LedgerStates.FAILED));
+    }
+
+    private void assertModelInvalid(MigrationContext context, io.nop.api.core.exceptions.ErrorCode code) {
+        NopException error = assertThrows(NopException.class, () -> engine.migrate(context));
+        assertEquals(code.getErrorCode(), error.getErrorCode());
+        assertNull(new MigrationHistoryManager(jdbcTemplate, "default").getMigrationByVersion("1.0.0"),
+            "a model error is rejected at the command entry, before the seed row");
     }
 
     private String historyState() {

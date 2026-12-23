@@ -37,6 +37,18 @@ public interface IMigrationChangeHandler {
         return DdlRendering.notApplicable();
     }
 
+    /**
+     * The inverse generation contract of this handler (plan D1), or {@code null} exactly
+     * when the declarations are {@link Reversibility#IMPOSSIBLE}.
+     *
+     * <p>It lives on the handler so there is no second type-to-inverse table. The registry
+     * enforces the biconditional at registration time: an {@code IMPOSSIBLE} handler must
+     * not provide a generator and a reversible handler must provide one.</p>
+     */
+    default IInverseChangeGenerator getInverseGenerator() {
+        return null;
+    }
+
     void validate(DbChangeModel change, MigrationRenderContext context);
 
     RenderOutcome render(DbChangeModel change, MigrationRenderContext context);

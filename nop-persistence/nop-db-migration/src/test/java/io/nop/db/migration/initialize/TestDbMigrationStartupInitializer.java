@@ -16,6 +16,8 @@ import io.nop.db.migration.AbstractMigrationTestCase;
 import io.nop.db.migration.SqlEscapeHatchPolicy;
 import io.nop.db.migration.api.IMigrationEngine;
 import io.nop.db.migration.core.MigrationContext;
+import io.nop.db.migration.core.RollbackPlan;
+import io.nop.db.migration.core.RollbackSelection;
 import io.nop.db.migration.core.MigrationContextFactory;
 import io.nop.db.migration.core.MigrationEngine;
 import io.nop.db.migration.core.MigrationEntryConfig;
@@ -381,9 +383,25 @@ class TestDbMigrationStartupInitializer extends AbstractMigrationTestCase {
      * The recording facade: every {@code migrate} is recorded with its querySpace; the
      * other commands are not exercised by the startup entry.
      */
+    @Test
+    void testOrmTemplateIsPassedIntoTheSharedContextFactory() {
+        io.nop.orm.IOrmTemplate ormTemplate = (io.nop.orm.IOrmTemplate) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{io.nop.orm.IOrmTemplate.class},
+                (proxy, method, args) -> null);
+        DbMigrationStartupInitializer startup = newStartup(engine, MIGRATE);
+        startup.ormTemplate = ormTemplate;
+
+        startup.startup();
+
+        assertEquals(1, engine.migratedContexts.size());
+        assertSame(ormTemplate, engine.migratedContexts.get(0).getOrmTemplate(),
+                "the startup entry passes the container ORM runtime into the shared factory");
+    }
+
     private static final class MigrationEngineProbe implements IMigrationEngine {
         private final IMigrationEngine delegate;
         private final List<String> migratedQuerySpaces = new ArrayList<>();
+        private final List<MigrationContext> migratedContexts = new ArrayList<>();
         private final Map<String, RuntimeException> failures = new HashMap<>();
 
         private MigrationEngineProbe() {
@@ -397,6 +415,7 @@ class TestDbMigrationStartupInitializer extends AbstractMigrationTestCase {
         @Override
         public MigrationResult migrate(MigrationContext context) {
             migratedQuerySpaces.add(context.getQuerySpace());
+            migratedContexts.add(context);
             RuntimeException failure = failures.get(context.getQuerySpace());
             if (failure != null) {
                 throw failure;
@@ -406,6 +425,16 @@ class TestDbMigrationStartupInitializer extends AbstractMigrationTestCase {
 
         @Override
         public MigrationResult rollback(String version, MigrationContext context) {
+            throw new UnsupportedOperationException("not used by the startup entry");
+        }
+
+        @Override
+        public MigrationResult rollback(RollbackSelection selection, MigrationContext context) {
+            throw new UnsupportedOperationException("not used by the startup entry");
+        }
+
+        @Override
+        public RollbackPlan planRollback(RollbackSelection selection, MigrationContext context) {
             throw new UnsupportedOperationException("not used by the startup entry");
         }
 

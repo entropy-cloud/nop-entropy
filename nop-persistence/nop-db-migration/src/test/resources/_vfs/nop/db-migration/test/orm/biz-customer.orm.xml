@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Test-only ORM model of the before-image capture tests: one scalar business entity. -->
+<orm x:schema="/nop/schema/orm/orm.xdef"
+     xmlns:x="/nop/schema/xdsl.xdef">
+
+    <entities>
+        <entity name="io.nop.db.migration.test.BizCustomer" tableName="biz_customer"
+                className="io.nop.orm.support.DynamicOrmEntity">
+            <columns>
+                <column name="id" code="ID" stdSqlType="BIGINT" primary="true" propId="1"
+                        mandatory="true" stdDataType="long"/>
+                <column name="name" code="NAME" stdSqlType="VARCHAR" precision="100" propId="2"
+                        stdDataType="string"/>
+                <column name="amount" code="AMOUNT" stdSqlType="DECIMAL" precision="18" scale="2"
+                        propId="3" stdDataType="decimal"/>
+                <column name="createdAt" code="CREATED_AT" stdSqlType="TIMESTAMP" propId="4"
+                        stdDataType="datetime"/>
+                <column name="note" code="NOTE" stdSqlType="VARCHAR" precision="200" propId="5"
+                        stdDataType="string"/>
+            </columns>
+        </entity>
+    </entities>
+</orm>

@@ -14,6 +14,7 @@ import io.nop.core.resource.VirtualFileSystem;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.db.migration.MigrationParseMode;
+import io.nop.orm.IOrmTemplate;
 import jakarta.inject.Inject;
 
 import java.util.Collections;
@@ -123,6 +124,28 @@ public class MigrationContextFactory {
      * @param jdbcTemplate the JDBC seam of that querySpace; it is never opened here
      */
     public MigrationContext create(String querySpace, IJdbcTemplate jdbcTemplate) {
+        return doCreate(querySpace, jdbcTemplate);
+    }
+
+    /**
+     * Builds the context of one querySpace with the command's ORM runtime.
+     *
+     * @param querySpace   the querySpace (null/blank means {@code default})
+     * @param jdbcTemplate the JDBC seam of that querySpace; it is never opened here
+     * @param ormTemplate  the ORM runtime of the command, or {@code null} when the entry
+     *                     point has none (a DATA before-image then becomes a typed
+     *                     {@code NOT_CAPTURED}, never a current-database rebuild)
+     */
+    public MigrationContext create(String querySpace, IJdbcTemplate jdbcTemplate,
+                                   IOrmTemplate ormTemplate) {
+        // the two-argument method stays the overridable assembly seam; the ORM runtime is
+        // attached to its result (it is a per-command object, never a factory field)
+        MigrationContext context = create(querySpace, jdbcTemplate);
+        context.setOrmTemplate(ormTemplate);
+        return context;
+    }
+
+    private MigrationContext doCreate(String querySpace, IJdbcTemplate jdbcTemplate) {
         String effectiveQuerySpace = MigrationQuerySpaceOrder.normalize(querySpace);
         if (jdbcTemplate == null) {
             throw new NopException(ERR_DB_MIGRATION_JDBC_TEMPLATE_MISSING)
@@ -149,6 +172,9 @@ public class MigrationContextFactory {
         context.setLocationModes(MigrationLocationModes.parse(entryConfig.getLocationModes(), locations));
         context.setSqlEscapeHatchPolicy(entryConfig.getSqlEscapeHatchPolicy());
         context.setAllowDestructiveRollback(entryConfig.isAllowDestructiveRollback());
+        context.setCaptureBeforeImage(entryConfig.getCaptureBeforeImagePolicy());
+        context.setBeforeImageLimits(new BeforeImageLimits(entryConfig.getBeforeImageMaxRows(),
+                entryConfig.getBeforeImageMaxBytes(), BeforeImageLimits.clobCapacity(dialect)));
 
         Long waitTimeMillis = entryConfig.getLockWaitTimeoutMillis();
         if (waitTimeMillis != null) {

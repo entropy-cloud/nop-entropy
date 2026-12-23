@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The second command of the same sequence: the first migration is applied, so the
+  shared applied projection (the predicate the future validate command will use)
+  reports true, and a zero-row EQL predicate holds under expect=notExists.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="2.0.0"
+           description="phase 4 applied projection">
+    <preconditions>
+        <and id="phase4-v2-root">
+            <changeSetApplied id="phase4-v1-applied" version="1.0.0"/>
+            <eqlCheck id="phase4-v2-eql-missing" expect="NOT_EXISTS">
+                <body>select o.id from io.nop.db.migration.test.BizCustomer o where o.id = 999</body>
+            </eqlCheck>
+        </and>
+    </preconditions>
+    <changeset>
+        <createTable id="create-phase4-v2" name="phase4_v2_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

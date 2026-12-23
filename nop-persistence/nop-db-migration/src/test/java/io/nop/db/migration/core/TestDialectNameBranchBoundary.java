@@ -201,9 +201,12 @@ class TestDialectNameBranchBoundary {
         map.put("ledger/MigrationLedgerUpgrade.java#dialectUnsupported", new GateEntry(
                 "diagnostic error parameter on the unsupported-capability error",
                 "01-architecture-baseline.md §8", Set.of("call:dialect.getName()")));
-        map.put("precondition/IndexExistsChecker.java#checkIndexExists", new GateEntry(
-                "diagnostic error parameter when index metadata is unsupported",
+        map.put("precondition/PreconditionJdbcAccess.java#exists", new GateEntry(
+                "diagnostic error parameter when a metadata capability is unsupported",
                 "01-architecture-baseline.md §8", Set.of("call:dialect.getName()")));
+        map.put("precondition/DbmsChecker.java#check", new GateEntry(
+                "user-declared dbms selector comparison, not a syntax branch",
+                DDL_SPEC + "; 02-migration-model.md §八", Set.of("call:dialect.getName()")));
         map.put("render/RenderSupport.java#dialectUnsupported", new GateEntry(
                 "diagnostic error parameter on the unified capability error",
                 "01-architecture-baseline.md §8", Set.of("call:context.getDialect().getName()")));
@@ -213,7 +216,7 @@ class TestDialectNameBranchBoundary {
         map.put("render/DbTypeFilterHandler.java#render", new GateEntry(
                 "user-declared dbTypeFilter selection, not a built-in branch",
                 DDL_SPEC, Set.of("call:context.getDialect().getName()")));
-        map.put("executor/DbTypeNames.java#normalizeDbType", new GateEntry(
+        map.put("DbTypeNames.java#normalizeDbType", new GateEntry(
                 "user dbType normalization (sqlserver -> mssql), the only name-literal site",
                 DDL_SPEC, Set.of("literal:mssql")));
         return map;

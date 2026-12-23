@@ -51,7 +51,7 @@ public enum CompensabilityReason {
     /** Neither an explicit rollback entry nor an available inverse registry exists. */
     INVERSE_SOURCE_MISSING,
 
-    /** The handler declares an inverse change type but the inverse registry is not available (WI11). */
+    /** There is no usable inverse generator for the position (no generator, or a typed rejection). */
     INVERSE_REGISTRY_UNAVAILABLE,
 
     /** A CONDITIONAL change has no usable before-image and no explicit destructive path. */

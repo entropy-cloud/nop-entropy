@@ -39,11 +39,14 @@ public class MigrationSdk implements IMigrationSdk {
 
     @Override
     public IOrmTemplate getOrmTemplate() {
-        // The migration context of this baseline carries no ORM template. An ORM-backed
-        // entry point must supply one through the context in a later work item; until then
-        // the SDK fails loudly instead of returning null.
-        throw new MigrationSdkUnsupportedException(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE,
-                "querySpace=" + migrationContext.getQuerySpace());
+        IOrmTemplate ormTemplate = migrationContext.getOrmTemplate();
+        if (ormTemplate == null) {
+            // No ORM runtime was supplied by the entry point: fail loudly instead of
+            // returning null or silently rebuilding an ORM against the current database.
+            throw new MigrationSdkUnsupportedException(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE,
+                    "querySpace=" + migrationContext.getQuerySpace());
+        }
+        return ormTemplate;
     }
 
     @Override

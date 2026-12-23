@@ -6,6 +6,7 @@ import io.nop.db.migration.RunOnChange;
 import io.nop.db.migration.api.GuardEvaluationContext;
 import io.nop.db.migration.api.GuardKind;
 import io.nop.db.migration.api.GuardOutcome;
+import io.nop.db.migration.api.IBeforeImageProvider;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.entity.NopDbMigrationChange;
 import io.nop.db.migration.entity.NopDbMigrationHistory;
@@ -76,10 +77,19 @@ public class MigrationRecoveryGate {
 
     private final MigrationLedgerStore store;
     private final MigrationHandlerRegistry handlers;
+    private IBeforeImageProvider beforeImageProvider;
 
     public MigrationRecoveryGate(MigrationLedgerStore store, MigrationHandlerRegistry handlers) {
         this.store = store;
         this.handlers = handlers;
+    }
+
+    /**
+     * The before-image provider of the command session. It is read-only evidence for the
+     * option refinement; the gate still assumes no destructive permission.
+     */
+    void setBeforeImageProvider(IBeforeImageProvider beforeImageProvider) {
+        this.beforeImageProvider = beforeImageProvider;
     }
 
     /**
@@ -591,7 +601,7 @@ public class MigrationRecoveryGate {
         }
         int attempt = residue.getAttempt() == null ? 0 : residue.getAttempt();
         CompensationRequest request = CompensationRequest.forRepair(migration, residue, attempt,
-                false, null);
+                false, beforeImageProvider);
         CompensabilityReport report = CompensabilityEvaluator.evaluate(request, handlers,
                 (change, order) -> evaluateCompensateGuard(residue, change, context));
 

@@ -219,6 +219,9 @@ class TestRollbackByVersion extends AbstractMigrationTestCase {
         context.setInstalledBy("test-user");
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(migrations));
+        // the fixtures use <sql> forward changes with explicit <sql> rollback entries:
+        // a handler-level IMPOSSIBLE inverse needs the explicit destructive permission
+        context.setAllowDestructiveRollback(true);
         return context;
     }
 

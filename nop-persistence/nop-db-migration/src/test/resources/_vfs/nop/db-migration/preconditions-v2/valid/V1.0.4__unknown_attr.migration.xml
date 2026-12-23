@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef" version="1.0.4" description="unknown attributes">
+    <preconditions>
+        <and id="ext-and" extraAttr="on-container">
+            <tableExists id="ext-table" tableName="t1" futureOption="kept"/>
+            <tableExists id="ext-table-2" tableName="t2"/>
+        </and>
+    </preconditions>
+</migration>

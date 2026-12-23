@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MARK_RAN precondition: the changeset is skipped and the history row is written
+  MARKED_RAN. The following migration must still execute.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="mark ran precondition">
+    <preconditions>
+        <tableExists id="mark-missing" tableName="mark_ran_missing_t" onFail="MARK_RAN"/>
+    </preconditions>
+    <changeset>
+        <createTable id="create-mark-ran-skipped" name="mark_ran_skipped_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

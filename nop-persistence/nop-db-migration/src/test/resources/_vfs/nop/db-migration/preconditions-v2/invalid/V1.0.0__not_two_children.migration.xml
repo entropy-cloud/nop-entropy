@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef" version="1.0.0" description="not arity">
+    <preconditions>
+        <not id="bad-not">
+            <tableExists id="t1" tableName="t"/>
+            <tableExists id="t2" tableName="t"/>
+        </not>
+    </preconditions>
+</migration>

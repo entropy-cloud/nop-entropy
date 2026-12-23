@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI11 Phase 3 fixture: a reversible file-driven migration with an explicit rollback. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="create the alpha table"
+           author="wi11-rollback">
+    <changeset>
+        <createTable id="c-alpha" name="wi11_alpha">
+            <columns>
+                <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+            </columns>
+        </createTable>
+    </changeset>
+    <rollback>
+        <changes>
+            <dropTable id="r-alpha" name="wi11_alpha"/>
+        </changes>
+    </rollback>
+</migration>

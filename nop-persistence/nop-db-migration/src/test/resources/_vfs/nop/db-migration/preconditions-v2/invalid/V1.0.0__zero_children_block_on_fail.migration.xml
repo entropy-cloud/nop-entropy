@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef" version="1.0.0" description="zero children block onFail">
+    <preconditions onFail="CONTINUE"/>
+</migration>

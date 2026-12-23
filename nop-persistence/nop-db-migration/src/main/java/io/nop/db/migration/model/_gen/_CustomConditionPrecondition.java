@@ -10,8 +10,7 @@ import io.nop.commons.util.ClassHelper;
 // tell cpd to start ignoring code - CPD-OFF
 /**
  * generate from /nop/schema/db-migration/migration.xdef <p>
- * 自定义条件检查
- * 使用 XPL 表达式判断条件
+ * 自定义条件检查（XPL）。
  */
 @SuppressWarnings({"PMD.UselessOverridingMethod","PMD.UnusedLocalVariable",
     "PMD.UnnecessaryFullyQualifiedName","PMD.EmptyControlStatement","java:S116","java:S101","java:S1128","java:S1161"})
@@ -37,6 +36,13 @@ public abstract class _CustomConditionPrecondition extends io.nop.db.migration.m
      * 
      */
     private java.lang.String _id ;
+    
+    /**
+     *  
+     * xml name: onFail
+     * 失败动作，缺省 HALT
+     */
+    private io.nop.db.migration.PreconditionOnFail _onFail ;
     
     /**
      *  
@@ -104,6 +110,25 @@ public abstract class _CustomConditionPrecondition extends io.nop.db.migration.m
     
     /**
      * 
+     * xml name: onFail
+     *  失败动作，缺省 HALT
+     */
+    
+    public io.nop.db.migration.PreconditionOnFail getOnFail(){
+      return _onFail;
+    }
+
+    
+    public void setOnFail(io.nop.db.migration.PreconditionOnFail value){
+        checkAllowChange();
+        
+        this._onFail = value;
+           
+    }
+
+    
+    /**
+     * 
      * xml name: 
      *  
      */
@@ -139,6 +164,7 @@ public abstract class _CustomConditionPrecondition extends io.nop.db.migration.m
         out.putNotNull("expect",this.getExpect());
         out.putNotNull("expression",this.getExpression());
         out.putNotNull("id",this.getId());
+        out.putNotNull("onFail",this.getOnFail());
         out.putNotNull("type",this.getType());
     }
 
@@ -154,6 +180,7 @@ public abstract class _CustomConditionPrecondition extends io.nop.db.migration.m
         instance.setExpect(this.getExpect());
         instance.setExpression(this.getExpression());
         instance.setId(this.getId());
+        instance.setOnFail(this.getOnFail());
         instance.setType(this.getType());
     }
 

@@ -163,21 +163,46 @@ checksum = H( checksumVersion,
   - 列细节与索引/视图/外键定义：只有注入 `ISchemaMetaProvider` SPI（由 dbtool/CLI 层实现）或扩展 nop-dao 元数据契约时才可获得。
   - 没有可用来源时，该逆操作不是 `CONDITIONAL`，而是 `IMPOSSIBLE`，并要求显式 `<rollback>`。
 - `ISchemaMetaProvider` 只服务于显式操作（`rollback`、`repair --compensate`、诊断）；**自动失败补偿只使用 apply 时已捕获的 before-image**。未在 apply 时捕获的元数据不能成为自动补偿的依据。
-- 显式 `<rollback>` 块优先于生成的逆操作；`impossible=true` 必须显式声明。
-- `LOSSY` 与 `IMPOSSIBLE` 在 `plan` 中显示；`LOSSY` 回滚需要 `allow-destructive-rollback`，`IMPOSSIBLE` 回滚直接拒绝。
-- 逆操作本身也是变更模型，走同一渲染器、同一执行器、同一账本；不做字符串反转。
+- 逆注册表是 handler 表的逆生成视图：每个 handler 要么声明 `IMPOSSIBLE`，要么提供逆生成契约；不存在第二张类型→逆映射表。
+- 显式 `<rollback>` 块优先于生成的逆操作，并且整块使用：存在显式块时不再从注册表回退，块内变更数与正向 changeset 不一致是类型化拒绝（唯一例外：导入的 v1 history 行没有正向 change 行，此时只允许显式块）。`rollback/impossible=true` 永远拒绝，即使声明了显式块或允许破坏性操作。
+- `LOSSY` 与 `IMPOSSIBLE` 在 `plan` 中显示；`LOSSY` 逆操作需要 `allow-destructive-rollback`。handler 声明 `IMPOSSIBLE` 时没有自动逆操作，配对位置的显式 `<rollback>` 是唯一来源，且同样需要 `allow-destructive-rollback`；没有显式逆操作时直接拒绝。
+- 逆操作本身也是变更模型，走同一渲染器、同一执行器、同一账本；不做字符串反转。数据变更（`insert` / `update` / `delete`）的行级逆由内部逆变更模型承载：它不出现在 `migration.xdf`，用户不能声明，其 SQL 文本只含占位符、值全部按列顺序参数绑定。
 
-`repair --compensate` 的一个例外：handler 声明 `IMPOSSIBLE` 的变更，只有在配对位置存在显式 `<rollback>` 条目且 `allow-destructive-rollback` 生效时，才允许执行该显式逆操作。理由：显式 `<rollback>` 是用户声明的逆操作，`IMPOSSIBLE` 只说明 handler 无法自动证明逆操作无损，破坏性由显式策略授权。`rollback` 命令与 `rollback/impossible=true` 不受此例外影响：前者按本节的回滚规则判定，后者永远拒绝。
+**before-image 的内容模型与消费边界**：
+
+- 图像是**版本化自描述文档**（`formatVersion` + 身份 + 分节），只存逻辑名与类型化值，不存渲染后的 SQL，因此可对任意目标方言重新渲染。结构分节逐方面给出 `CAPTURED(value)` 或 `UNAVAILABLE(reason, requiredSource)`，不允许静默缺失；数据分节给出实体/表名、列清单（逻辑名 + `StdSqlType`）、稳定顺序的行、行数、行标识（主键）与每行类型化值。
+- **头部与内容分离**：`status`（`CAPTURED` / `NOT_CAPTURED` / `UNREADABLE`）、已捕获方面与 `reason` 是变更行上的小列，是唯一事实源；只有图像内容是大 CLOB。可补偿性判定只读头部，标准账本读路径永不投影内容列；内容只由逆生成器在同一次调用内通过内部 seam 读取，不返回给补偿器、日志、错误消息或指标。
+- **捕获时机**：正向 apply 中，变更的 `RUNNING` 意图行写入、守卫判定为未满足之后，执行语句之前；守卫已满足（`ALREADY_SATISFIED`）不捕获。捕获结果写回同一变更行（按主键 + `RUNNING` 条件更新，不改变状态）。
+- **捕获策略**三值：`never`；`destructive`（缺省，声明了 before-image 需求且可逆性为 `CONDITIONAL` / `LOSSY` / `IMPOSSIBLE` 时捕获）；`always`（只要声明了需求就捕获，含 `EXACT`）。未知值是类型化配置错误，不回落缺省。策略只在捕获时生效：provider 只按账本内容回答三值结果，绝不用当前策略重新解释已存图像。
+- **上限**：每变更有行数与字节数上限（缺省 10000 行 / 1 MiB），查询以 `max-rows + 1` 探测溢出，绝不无界加载或截断保存；超限写 `NOT_CAPTURED` 并写明触发的上限。内容超过已知方言容量时同样 `NOT_CAPTURED`；若数据库仍以 data-too-long 类错误拒绝，按 nop-dao 的类型化错误码映射为 `NOT_CAPTURED`，**不得让 apply 失败**。其余账本写失败才中止并保留 `RUNNING`。
+- **最小列投影**：`update` 捕获被更新列 + 主键；`delete` 捕获整行；`dropColumn` 捕获被删列 + 主键（仅审计，逆仍 `IMPOSSIBLE`）；`insert` 捕获主键（生成键不可得时拒绝）。未选列不出现在图像中。
+- **读取语义**：旧账本行缺列（头部与内容为 null）→ `NOT_CAPTURED`（legacy 原因）；只有未知 `formatVersion` 或内容损坏 → `UNREADABLE`，不做 best-effort 解析。
+- 捕获与逆生成只经 `IOrmTemplate` / `IOrmSession` 的实体查询与 `IJdbcTemplate.getTableMeta` 的 `IDataSetMeta`；ORM 运行时缺失、实体映射缺失或 legacy SQL 谓词都是类型化 `NOT_CAPTURED` 原因。
+
+`repair --compensate` 与 `rollback` 命令使用同一规则：handler 声明 `IMPOSSIBLE` 的变更，只有在配对位置存在显式 `<rollback>` 条目且 `allow-destructive-rollback` 生效时，才允许执行该显式逆操作。理由：显式 `<rollback>` 是用户声明的逆操作，`IMPOSSIBLE` 只说明 handler 无法自动证明逆操作无损，破坏性由显式策略授权；`rollback/impossible=true` 永远拒绝。
 
 ## 八、前置条件
 
-- 模型：可嵌套的 `and` / `or` / `not`，叶子为类型化条件。
-- 每个条件有 `onFail`：`HALT`（缺省）/ `CONTINUE` / `MARK_RAN` / `WARN`；容器可给缺省值。
+- 模型：可嵌套的 `and` / `or` / `not`，叶子为类型化条件；`<preconditions>` 始终是 List，不引入 wrapper 对象。
+- 每个节点有必填 `id`（同一棵前置条件树内全局唯一）与可选 `onFail`；容器可给缺省值。
+- `and` / `or` 至少 2 个子条件，`not` 恰好 1 个；空容器是类型化错误。块级 `onFail` 合成根 `and` 豁免 2 子条件下限（单子合法），零子条件仍是模型错误。
+- 块级 `onFail` 写在 `<preconditions>` 上，由扫描器在 raw XNode 阶段合成为一棵根 `and`（保留 id `__preconditions_root__`，用户声明同名 id 是错误）；没有块级 `onFail` 时不合成。
+- 有效 `onFail`：节点自身声明 > 最近祖先容器（含合成根）的缺省 > `HALT`。`null` 在运行期解析为 `HALT`，模型层不写缺省。容器值只作后代缺省，不覆盖后代显式值。
+- 布尔语义与 `onFail` 无关：`and` 全部满足、`or` 任一满足、`not` 否定唯一子条件；`expect` 在叶子先取反。求值不短路，以收集全部确定性失败。
+- 根不满足时，动作取所有“对根不满足有贡献”的失败节点的有效 `onFail` 中严重度最高者；严重度全序 `HALT > MARK_RAN > WARN > CONTINUE`。求值异常（元数据不可用、未知类型、ORM 缺失、EQL 编译失败等）永远响亮失败，不经过 `onFail`。
+- 求值在每次迁移 attempt 只发生一次：账本 seed 行之后、分配 attempt 之前。`HALT` 是命令级停止，不受 `failOnError` / fail-fast 影响：新执行保持 `PENDING`（不写 `FAILED`、不分配 attempt），续跑的 `RUNNING` 行写 `DIRTY`。`CONTINUE` / `WARN` 继续执行 changeset，并在命令结果中留下结构化诊断（分别为 `INFO` / `WARN`，含前置 id、type、message）；`MARK_RAN` 不执行 changeset，写 `MARKED_RAN` 历史行。
+- 分派按单一类型表派生的 type token（沿模型类超类链查找），不按生成类名。未注册的 type 永远是类型化错误，绝不跳过；checker 的模型类型不匹配、空 XPL 表达式也是类型化错误；checker 抛出的异常不经过 `onFail`。
+- `customCondition` 的 XPL 作用域：`context` 是只读 getter 视图（setter 失败），`jdbcTemplate` 是默认拒绝的只读查询门面（只允许 `executeQuery`、`exists*`、`getTableMeta`、`getDialectForQuerySpace`），另有 `dialect` 与 `change`（当前前置条件节点）。
 - 内置叶子：`tableExists`、`columnExists`、`indexExists`、`foreignKeyExists`、`viewExists`、`sequenceExists`、`tableIsEmpty`、`rowCount`、`eqlCheck`、`dbms`、`changeSetApplied`、`customCondition`（XPL）。
-- `expect=exists|notExists` 统一表达正反。
+- `expect` 保留枚举 `EXISTS` / `NOT_EXISTS`，统一表达正反；扫描器把历史拼写 `exists` / `notExists` 归一，缺省（null）由求值器解释为 `EXISTS`。`not` 是结构性否定，两者可组合。
 - `MARK_RAN` 写一条 `MARKED_RAN` 历史行，之后视为已应用；它不是“成功执行”。
 - 未知条件类型：永远响亮失败，没有 `strict=false` 的例外。
+- 未知元素与未知枚举值由 xdef 解析期拒绝；未知属性按平台 XDSL 语义进入模型的 ext props，前置条件求值不消费它们。新增属性一律不写 xdef 缺省值。
 - 求值只经 `IJdbcTemplate.exists*`（元数据）、`IOrmTemplate`（EQL）或 XPL；不手写 `INFORMATION_SCHEMA` 查询。
+- `eqlCheck` 只接受一条只读 EQL SELECT，且只经 `IOrmTemplate` / `IOrmSession` 执行：没有 ORM 运行时是类型化失败（`ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE`），绝不退回裸 SQL；实体/列的解析在计划阶段完成，解析失败是类型化错误而不是 false；本版本不支持运行期参数。SELECT 返回至少一行即成立，零行不成立，`expect=notExists` 取反；聚合查询（如 `count(*)`）恒返回一行，需要按值判断时应写成返回零行的谓词。方言/真库行为由多库矩阵覆盖。
+- `tableIsEmpty` / `rowCount` 的计数查询经 `IJdbcTemplate` 执行 ANSI `SELECT COUNT(*)`：表名、模式名先按严格普通标识符校验，再由 `IDialect` 归一/转义后拼入，不作为可绑定参数，不查 `INFORMATION_SCHEMA`，不按方言分支；表不存在等查询失败是类型化错误，不返回计数 0。`tableIsEmpty` 以计数为 0 成立，`rowCount` 以 `min <= count <= max` 成立（`min > max` 是类型化错误），`expect` 对同一结果取反。
+- `dbms` 把当前方言名经 `DbTypeNames` 归一后与声明的数据库族集合比较（`sqlserver` 与 `mssql` 同族）；集合是开放的，未命中是普通 false，不是错误。它是用户选择器，不是渲染分支，也不查方言能力位。
+- `changeSetApplied` 经命令的只读 history 视图判定 applied（`SUCCEEDED` 或 `MARKED_RAN`）：不存在为 false，未知账本状态是类型化错误，绝不当作未应用；checker 不接触账本实体，也不额外查询 JDBC。
 
 ## 九、context / label / runOn
 

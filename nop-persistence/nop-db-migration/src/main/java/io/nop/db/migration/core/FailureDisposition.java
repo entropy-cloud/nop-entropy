@@ -52,6 +52,7 @@ final class FailureDisposition {
     private final int executedPrefix;
     private final long executionTime;
     private final Throwable failure;
+    private final MigrationCommandSession session;
 
     private String terminalState;
     private RuntimeException error;
@@ -60,7 +61,7 @@ final class FailureDisposition {
     FailureDisposition(MigrationEngine engine, DbMigrationModel migration, MigrationContext context,
                        MigrationTransactionCoordinator coordinator, MigrationLedgerStore store,
                        IMigrationRenderer renderer, int applyAttempt, int executedPrefix,
-                       long executionTime, Throwable failure) {
+                       long executionTime, Throwable failure, MigrationCommandSession session) {
         this.engine = engine;
         this.migration = migration;
         this.context = context;
@@ -71,6 +72,7 @@ final class FailureDisposition {
         this.executedPrefix = executedPrefix;
         this.executionTime = executionTime;
         this.failure = failure;
+        this.session = session;
     }
 
     /**
@@ -90,10 +92,10 @@ final class FailureDisposition {
         NopDbMigrationHistory history = store.loadHistory(version);
         MigrationLedgerResidue residue = engine.residueForAttempt(history, applyAttempt, store);
         CompensationRequest request = new CompensationRequest(migration, residue, applyAttempt,
-                context.isAllowDestructiveRollback(), engine.getBeforeImageProvider(),
+                context.isAllowDestructiveRollback(), session.getBeforeImageProvider(),
                 CompensationRequest.Trigger.AUTOMATIC);
         IMigrationCompensator compensator = engine.newCompensator(store, context, coordinator, renderer);
-        IMigrationRecovery recovery = engine.newRecovery(store, context, compensator);
+        IMigrationRecovery recovery = engine.newRecovery(store, context, compensator, session);
 
         CompensabilityReport report;
         try {

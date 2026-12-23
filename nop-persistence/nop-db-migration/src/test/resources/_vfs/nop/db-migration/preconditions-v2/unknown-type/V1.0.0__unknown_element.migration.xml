@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An unknown precondition element: the xdef rejects it at parse time. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef" version="1.0.0" description="unknown type">
+    <preconditions>
+        <bogusCondition id="bogus" tableName="t"/>
+    </preconditions>
+</migration>

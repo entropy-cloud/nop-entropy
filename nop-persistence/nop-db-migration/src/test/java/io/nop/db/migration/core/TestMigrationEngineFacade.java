@@ -92,9 +92,14 @@ class TestMigrationEngineFacade extends AbstractMigrationTestCase {
         for (Method facadeMethod : IMigrationEngine.class.getDeclaredMethods()) {
             Method implementation = assertDoesNotThrow(() -> MigrationEngine.class.getMethod(
                     facadeMethod.getName(), facadeMethod.getParameterTypes()));
-            assertTrue(MigrationWriteEntryRegistry.isCommand(implementation),
-                    "every facade command must be registered as a whole-command writing entry: "
+            assertNotNull(MigrationWriteEntryRegistry.find(implementation),
+                    "every facade method must be registered as a writing entry or a read-only gate: "
                             + implementation);
+            if (!"planRollback".equals(facadeMethod.getName())) {
+                assertTrue(MigrationWriteEntryRegistry.isCommand(implementation),
+                        "every writing facade command must be registered as a whole-command entry: "
+                                + implementation);
+            }
         }
     }
 
@@ -105,7 +110,7 @@ class TestMigrationEngineFacade extends AbstractMigrationTestCase {
             declared.add(method.getName());
         }
         assertEquals(new java.util.TreeSet<>(java.util.Set.of(
-                        "migrate", "rollback", "repair", "upgradeLedger")), declared,
+                        "migrate", "rollback", "repair", "upgradeLedger", "planRollback")), declared,
                 "an unimplemented command must not be declared as a placeholder");
     }
 
@@ -274,6 +279,9 @@ class TestMigrationEngineFacade extends AbstractMigrationTestCase {
         context.setInstalledBy("test-user");
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(new ArrayList<>(migrations));
+        // the fixtures pair <sql> forward changes with explicit <sql> rollback entries:
+        // a handler-level IMPOSSIBLE inverse needs the explicit destructive permission
+        context.setAllowDestructiveRollback(true);
         return context;
     }
 

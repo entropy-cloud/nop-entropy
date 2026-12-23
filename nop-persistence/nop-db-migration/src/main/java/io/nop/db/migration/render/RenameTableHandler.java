@@ -16,6 +16,7 @@ import io.nop.db.migration.api.DdlKind;
 import io.nop.db.migration.api.DdlRendering;
 import io.nop.db.migration.api.GuardEvaluationContext;
 import io.nop.db.migration.api.GuardOutcome;
+import io.nop.db.migration.api.IInverseChangeGenerator;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.RenderOutcome;
@@ -98,5 +99,10 @@ public class RenameTableHandler implements IMigrationChangeHandler {
         boolean newExists = context.existsTable(renameTable.getSchemaName(), renameTable.getNewTableName());
         return GuardSupport.renameGuard(oldExists, newExists,
                 "table " + renameTable.getOldTableName(), "table " + renameTable.getNewTableName());
+    }
+
+    @Override
+    public IInverseChangeGenerator getInverseGenerator() {
+        return InverseGenerators::renameTable;
     }
 }

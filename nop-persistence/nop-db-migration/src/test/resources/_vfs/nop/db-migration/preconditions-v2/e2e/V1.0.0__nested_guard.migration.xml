@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  End-to-end nested precondition: the table creation is controlled by an
+  and / or / not tree. The control table is created by the test between runs.
+  failOnError=false is deliberate: HALT must stop the command anyway.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="nested precondition guard"
+           failOnError="false">
+    <preconditions>
+        <and id="root-and">
+            <tableExists id="ctrl-exists" tableName="e2e_ctrl"/>
+            <or id="either" onFail="WARN">
+                <not id="never-absent">
+                    <tableExists id="never-exists" tableName="e2e_never" expect="NOT_EXISTS"/>
+                </not>
+                <tableExists id="ctrl-exists-again" tableName="e2e_ctrl"/>
+            </or>
+        </and>
+    </preconditions>
+    <changeset>
+        <createTable id="create-e2e-guarded" name="e2e_guarded_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

@@ -87,8 +87,16 @@ public abstract class _DbMigrationModel extends io.nop.xlang.xdsl.AbstractDslMod
     /**
      *  
      * xml name: preconditions
-     * 前置条件检查（Preconditions）
-     * 只有满足所有前置条件时才会执行此迁移
+     * 前置条件模型（Preconditions）
+     * 可嵌套的 and / or / not 树，叶子为类型化条件。每个节点都有全局唯一 id 与可选 onFail
+     * （HALT 缺省 / CONTINUE / MARK_RAN / WARN）；容器的 onFail 是后代缺省值。新属性一律不写
+     * xdef 缺省值：解析后为 null，运行期解析为 HALT。
+     * <preconditions> 保持 List 形状。块级 onFail 不是 xdef 属性：MigrationFileScanner 在
+     * raw XNode 阶段读取它并合成为一棵根 and 节点（保留 id __preconditions_root__），因此
+     * 不需要 wrapper 对象。块级 onFail 只承载缺省动作，合成根豁免 and 的「至少 2 个子条件」
+     * 要求（单子条件合法；零子条件是模型错误）。
+     * 未知属性不报错：按平台 XDSL 语义进入模型的 ext props（xdef:unknown-attr），前置条件
+     * 求值不消费它们。未知元素与未知枚举值仍由 xdef 解析期拒绝。
      */
     private KeyedList<io.nop.db.migration.model.DbPreconditionModel> _preconditions = KeyedList.emptyList();
     
@@ -317,8 +325,16 @@ public abstract class _DbMigrationModel extends io.nop.xlang.xdsl.AbstractDslMod
     /**
      * 
      * xml name: preconditions
-     *  前置条件检查（Preconditions）
-     * 只有满足所有前置条件时才会执行此迁移
+     *  前置条件模型（Preconditions）
+     * 可嵌套的 and / or / not 树，叶子为类型化条件。每个节点都有全局唯一 id 与可选 onFail
+     * （HALT 缺省 / CONTINUE / MARK_RAN / WARN）；容器的 onFail 是后代缺省值。新属性一律不写
+     * xdef 缺省值：解析后为 null，运行期解析为 HALT。
+     * <preconditions> 保持 List 形状。块级 onFail 不是 xdef 属性：MigrationFileScanner 在
+     * raw XNode 阶段读取它并合成为一棵根 and 节点（保留 id __preconditions_root__），因此
+     * 不需要 wrapper 对象。块级 onFail 只承载缺省动作，合成根豁免 and 的「至少 2 个子条件」
+     * 要求（单子条件合法；零子条件是模型错误）。
+     * 未知属性不报错：按平台 XDSL 语义进入模型的 ext props（xdef:unknown-attr），前置条件
+     * 求值不消费它们。未知元素与未知枚举值仍由 xdef 解析期拒绝。
      */
     
     public java.util.List<io.nop.db.migration.model.DbPreconditionModel> getPreconditions(){

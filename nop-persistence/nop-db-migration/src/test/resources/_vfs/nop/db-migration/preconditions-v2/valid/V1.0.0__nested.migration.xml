@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Nested precondition tree: block-level onFail, container defaults, explicit
+  overrides, three levels of and/or/not and legacy expect spellings.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="nested preconditions">
+    <preconditions onFail="CONTINUE">
+        <and id="root-and">
+            <or id="level-2-or" onFail="WARN">
+                <not id="level-3-not">
+                    <tableExists id="leaf-table" tableName="t1" expect="exists"/>
+                </not>
+                <columnExists id="leaf-column" tableName="t1" columnName="c1" expect="notExists"/>
+            </or>
+            <dbms id="leaf-dbms" dbTypes="h2,mysql" expect="EXISTS"/>
+        </and>
+        <sequenceExists id="leaf-sequence" sequenceName="seq1"/>
+    </preconditions>
+    <changeset>
+        <createTable id="t1" name="t1">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

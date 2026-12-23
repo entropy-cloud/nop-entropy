@@ -59,6 +59,27 @@ public class MigrationLedgerModel {
             "sourceRowCount", "mappedRowCount", "detail"
     };
 
+    /**
+     * The before-image columns of the change entity (plan D5). They are deliberately not
+     * part of {@link #CHANGE_REQUIRED_PROPS}: the standard row access never projects them.
+     * Only the dedicated before-image read/write entries of the ledger store use them.
+     */
+    public static final String PROP_BEFORE_IMAGE_STATUS = "beforeImageStatus";
+    public static final String PROP_BEFORE_IMAGE_KIND = "beforeImageKind";
+    public static final String PROP_BEFORE_IMAGE_REASON = "beforeImageReason";
+    public static final String PROP_BEFORE_IMAGE = "beforeImage";
+
+    /** The small header columns: always readable without touching the content CLOB. */
+    public static final String[] CHANGE_BEFORE_IMAGE_HEADER_PROPS = {
+            PROP_BEFORE_IMAGE_STATUS, PROP_BEFORE_IMAGE_KIND, PROP_BEFORE_IMAGE_REASON
+    };
+
+    /** Every before-image column, including the content CLOB. */
+    public static final String[] CHANGE_BEFORE_IMAGE_PROPS = {
+            PROP_BEFORE_IMAGE_STATUS, PROP_BEFORE_IMAGE_KIND, PROP_BEFORE_IMAGE_REASON,
+            PROP_BEFORE_IMAGE
+    };
+
     private final OrmModel ormModel;
     private final OrmEntityModel historyEntity;
     private final OrmEntityModel changeEntity;
@@ -78,6 +99,9 @@ public class MigrationLedgerModel {
         }
         for (String prop : MARKER_REQUIRED_PROPS) {
             requireColumn(markerEntity, prop);
+        }
+        for (String prop : CHANGE_BEFORE_IMAGE_PROPS) {
+            requireColumn(changeEntity, prop);
         }
     }
 

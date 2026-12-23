@@ -191,14 +191,19 @@ on failure(entry, error):
 
 ### 6.3 回滚命令
 
-- 选择目标：`--to <version>`、`--count N`、`--last`。
+- 选择目标：`--last`、`--count N`（N≥1）、`--to <version>`，恰好一个。`--version V` 是保留的兼容别名：它的选择集合固定为 `{V}`，且要求 V 是最新已应用版本，或是一个可续跑的 `ROLLING_BACK` 回滚运行；它与三个选择器互斥。参数形状错误（零个/多个选择器、N<1）由 CLI 以用法错误退出；语义错误（N 超过可用数、`--to` 未知版本、空选择）由引擎类型化拒绝。
+- `--to V` 回滚所有版本号严格大于 V 的已应用行，V 及其以下保持不动；V 必须已知（账本已应用或解析集合中存在），但不要求已应用。
+- 选择在全部非 baseline 已应用行（`SUCCEEDED` 与 `MARKED_RAN`）上按版本序（不是字符串序）降序计算。baseline 行排除且不阻塞（§7.3）。
+- 选择下界之上的全部 history 行先过状态门：`SUCCEEDED` 通过；fake / `MARKED_RAN` 拒绝并给出可执行路径（账本修正或 `rollback --fake`）；`FAILED` / `DIRTY` / `RUNNING` 拒绝并要求先 `repair` / `--resume` / 恢复；`ROLLING_BACK` 拒绝，除非是 `--version V` 的同一回滚 attempt 续跑；`ROLLED_BACK` / `PENDING` 不属于已应用集合，不阻塞。
+- 预检在任何写入前完成：迁移模型唯一可解析、`rollback/impossible=true` 拒绝、每个正向位置都有逆操作且可渲染、破坏性逆操作已授权、正向行只能是 `SUCCEEDED` / `ALREADY_SATISFIED`。任一失败零写入、零 DDL。
+- `ALREADY_SATISFIED` 的正向行按位置稳定跳过：不执行逆操作、不改变该行状态、不写 `compensated_by_attempt`。
+- `--dry-run` 是非命令（§8.5）：不持整轮锁，但读主库。它使用与真实运行相同的选择、预检、逆生成与破坏性计算，输出逐版本逆计划（change id、正向类型、逆类型/id、是否破坏性、before-image 状态），不输出图像内容；不强制 `allow-destructive-rollback`，只标注真实运行会被拒绝。阻塞原因汇总而不是首个即抛。
 - 按已应用版本倒序，逐迁移执行；每迁移一个尝试记录。
 - 优先显式 `<rollback>`；否则逆注册表；`impossible=true` 直接失败。
-- 支持 `--dry-run`：输出逆计划，不写库。
 - 回滚使用独立的运行记录（rollback attempt），在正向变更行上写 `compensated_by_attempt`；不覆盖正向变更行，也不把 `apply_attempt` 当作回滚 attempt。
-- 回滚可重入：已记 `COMPENSATED` 的变更被跳过，不会重复执行逆操作。
+- 回滚可重入：同一 attempt 内已 `SUCCEEDED` 的逆操作行与已 `COMPENSATED` 的正向行被跳过，不会重复执行逆操作。`ROLLING_BACK` 只能由 `--version V` 在同一 attempt 内续跑（不新增状态边）；存在 `RUNNING` 逆操作行时拒绝。`DIRTY` 不能由回滚命令续跑，必须先经 `repair` 或 `--resume`。
 - 成功后历史行置 `ROLLED_BACK`，保留审计；再次 `migrate` 会以新的正向 attempt 重新应用。
-- 回滚失败：历史行置 `DIRTY`，已完成的逆操作留在变更账本；不删除记录来掩盖。
+- 回滚失败：历史行置 `DIRTY`，已完成的逆操作留在变更账本；不删除记录来掩盖，也不继续回滚更早的迁移（`fail-fast` / `fail-on-error` 不能越过 `DIRTY`）。
 
 ## 七、validate / info / baseline / out-of-order / repair / fake
 
@@ -224,6 +229,8 @@ on failure(entry, error):
 ### 7.2 info 状态
 
 `PENDING`、`APPLIED`、`FAILED`、`DIRTY`、`RUNNING`、`MISSING`、`FUTURE`、`OUT_OF_ORDER`、`IGNORED`、`BASELINE`、`MARKED_RAN`、`ROLLED_BACK`。状态由“已解析集合 × 账本”推导，不额外存储重复状态。
+
+`MARKED_RAN` 是「已应用但未执行」：由 `baseline`、`migrate --fake` 或前置条件 `MARK_RAN` 写入，不分配 APPLY attempt、不产生 change 行；`info` 原样展示该 token，checksum 不参与比较，回滚选择门拒绝它。
 
 ### 7.3 baseline
 
@@ -251,6 +258,8 @@ on failure(entry, error):
 ### 7.6 fake
 
 `migrate --fake` 把待执行迁移标记为已应用（`fake=true`），`rollback --fake` 取消标记。只写账本，不执行 SQL。要求显式参数、审计事件，并与 checksum/validate/baseline 交互明确：fake 行带当前校验和，`validate` 不视为 pending；对已应用版本 fake、fake 不存在版本、fake 与 baseline 冲突都显式失败。
+
+`fake=true` 的 `SUCCEEDED` 行与 `MARKED_RAN` 是互不替代的两个信号：前者是显式审计的「按已执行记账」，后者是独立状态「未执行」；二者都不产生执行证据，也都不参与回滚执行。
 
 ### 7.7 账本结构兼容
 
@@ -292,12 +301,14 @@ nop-cli db-migration validate [--json]
 nop-cli db-migration info     [--json]
 nop-cli db-migration repair   (--resume | --compensate | --mark-applied | --align-checksum | --remove-failed)
 nop-cli db-migration baseline --version V
-nop-cli db-migration rollback (--to V | --count N | --last) [--dry-run] [--allow-destructive]
+nop-cli db-migration rollback (--to V | --count N | --last | --version V) [--dry-run] [--allow-destructive-rollback]
 nop-cli db-migration generate --from-orm ...
 nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 ```
 
 `upgrade-ledger` 是升级未完成期间唯一允许写账本的命令：`migrate` / `rollback` / `repair` 在 marker 未到 `DONE` 时一律以 `LEDGER_UPGRADE_INCOMPLETE` 拒绝。
+
+`--version V` 是回滚的兼容别名（规范形态是 `--to` / `--count` / `--last`），语义见 §6.3：它选择恰好 `{V}`，并要求 V 是最新已应用版本或可续跑的回滚运行。
 
 退出码：`0` 成功；`1` 校验/阻塞/失败；`2` 用法错误；`3` 需要人工修复（`DIRTY`）。具体错误码由 `DbMigrationErrors` 定义。
 

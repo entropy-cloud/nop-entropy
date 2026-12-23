@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Phase 4 file-driven round-trip fixture: a reversible createTable with no explicit
+  <rollback>, so the rollback comes from the inverse registry (dropTable, LOSSY).
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="1.0.0"
+  description="Creates wi11_rt_a"
+  author="wi11-roundtrip">
+
+  <changeset>
+    <createTable id="c-rt-a" name="wi11_rt_a">
+      <columns>
+        <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+      </columns>
+    </createTable>
+  </changeset>
+</migration>

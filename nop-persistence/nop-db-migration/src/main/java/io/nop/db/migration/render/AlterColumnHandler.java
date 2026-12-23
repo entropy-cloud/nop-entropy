@@ -15,6 +15,7 @@ import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.api.DdlKind;
 import io.nop.db.migration.api.DdlRendering;
+import io.nop.db.migration.api.IInverseChangeGenerator;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.MigrationStatement;
@@ -191,5 +192,10 @@ public class AlterColumnHandler implements IMigrationChangeHandler {
             sb.append(")");
         }
         return sb.toString();
+    }
+
+    @Override
+    public IInverseChangeGenerator getInverseGenerator() {
+        return InverseGenerators::alterColumn;
     }
 }

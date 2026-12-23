@@ -8,6 +8,8 @@
 package io.nop.db.migration.core;
 
 import io.nop.api.core.exceptions.NopException;
+import io.nop.orm.eql.ast.EqlASTVisitor;
+import io.nop.orm.eql.ast.SqlParameterMarker;
 import io.nop.orm.eql.ast.SqlProgram;
 import io.nop.orm.eql.ast.SqlStatement;
 import io.nop.orm.eql.ast.SqlStatementKind;
@@ -85,6 +87,25 @@ public final class EqlSupport {
                     .param(ARG_CHANGE_ID, changeId)
                     .param(ARG_EQL, text)
                     .param("detail", "EQL predicate parse failed: " + e.getMessage());
+        }
+    }
+
+    /**
+     * The EQL text must not contain runtime parameter markers ({@code ?}). Callers that
+     * have no parameter values (the read-only {@code eqlCheck} in this version) reject
+     * them at model/plan time instead of failing while binding.
+     */
+    public static void requireNoParameters(String text, String changeId) {
+        SqlProgram program = parseProgram(text, changeId);
+        final boolean[] found = {false};
+        new EqlASTVisitor() {
+            @Override
+            public void visitSqlParameterMarker(SqlParameterMarker node) {
+                found[0] = true;
+            }
+        }.visit(program);
+        if (found[0]) {
+            throw invalid(changeId, "runtime parameters are not supported here", text);
         }
     }
 

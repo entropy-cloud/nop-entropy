@@ -19,6 +19,7 @@ import io.nop.db.migration.model.DbMigrationModel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_TYPE;
@@ -181,7 +182,7 @@ public final class MigrationRecoveryClassifier {
                     ddlTransactionSupported, matchesCommandFilters, currentChecksum, true);
         }
         if (LedgerStates.ROLLING_BACK.equals(state)) {
-            return classifyRollback(residue, migration);
+            return classifyRollback(residue, migration, handlers);
         }
 
         // R_else: a known but non-residual history state reached the classifier.
@@ -454,45 +455,50 @@ public final class MigrationRecoveryClassifier {
     // ------------------------------------------------------------------
 
     private static MigrationRecoveryDecision classifyRollback(MigrationLedgerResidue residue,
-                                                              DbMigrationModel migration) {
+                                                              DbMigrationModel migration,
+                                                              MigrationHandlerRegistry handlers) {
         NopDbMigrationHistory history = residue.getHistory();
         List<NopDbMigrationChange> inverseRows = residue.getAttemptChanges();
-        List<DbChangeModel> expectedInverse = rollbackInverseChanges(migration);
-        String problem = null;
+        Integer applyAttempt = history.getApplyAttempt();
+        List<NopDbMigrationChange> forwardRows = forwardRows(residue, applyAttempt);
+        InverseChangeResolver.IdentityResolution expected = new InverseChangeResolver(handlers)
+                .resolveIdentity(migration, forwardRows, forwardRows.isEmpty());
+        String problem = expected.getProblem();
 
-        if (expectedInverse == null) {
-            problem = "the migration has no rollback changeset to prove the inverse set";
-        } else if (inverseRows.size() != expectedInverse.size()) {
-            problem = "the rollback attempt has " + inverseRows.size()
-                    + " inverse change row(s) but the reversed rollback changeset has "
-                    + expectedInverse.size();
-        } else {
-            for (int k = 0; k < inverseRows.size(); k++) {
-                NopDbMigrationChange row = inverseRows.get(k);
-                DbChangeModel expected = expectedInverse.get(k);
-                if (row.getChangeOrder() == null || row.getChangeOrder() != k) {
-                    problem = "the inverse row " + row.getChangeId() + " has position "
-                            + row.getChangeOrder() + " but reverse(rollback changeset) position " + k;
-                    break;
-                }
-                if (!Objects.equals(row.getChangeId(), expected.getId())
-                        || !Objects.equals(row.getChangeType(), expected.getType())) {
-                    problem = "the inverse row at position " + k + " is " + row.getChangeId()
-                            + "/" + row.getChangeType() + " but the reversed rollback changeset has "
-                            + expected.getId() + "/" + expected.getType();
-                    break;
-                }
-                if (!LedgerStates.SUCCEEDED.equals(row.getState())) {
-                    problem = "the inverse row " + row.getChangeId() + " is " + row.getState()
-                            + ", not SUCCEEDED";
-                    break;
+        if (problem == null) {
+            Map<Integer, InverseChangeResolver.Identity> byPosition = new java.util.LinkedHashMap<>();
+            for (InverseChangeResolver.Identity identity : expected.getIdentities()) {
+                byPosition.put(identity.getPosition(), identity);
+            }
+            if (inverseRows.size() != byPosition.size()) {
+                problem = "the rollback attempt has " + inverseRows.size()
+                        + " inverse change row(s) but the identity plan has " + byPosition.size();
+            } else {
+                for (NopDbMigrationChange row : inverseRows) {
+                    InverseChangeResolver.Identity identity = byPosition.get(row.getChangeOrder());
+                    if (identity == null) {
+                        problem = "the inverse row " + row.getChangeId() + " has position "
+                                + row.getChangeOrder() + " but no inverse is expected there";
+                        break;
+                    }
+                    if (!Objects.equals(row.getChangeId(), identity.getChangeId())
+                            || !Objects.equals(row.getChangeType(), identity.getChangeType())) {
+                        problem = "the inverse row at position " + row.getChangeOrder() + " is "
+                                + row.getChangeId() + "/" + row.getChangeType() + " but "
+                                + identity.getChangeId() + "/" + identity.getChangeType()
+                                + " is expected";
+                        break;
+                    }
+                    if (!LedgerStates.SUCCEEDED.equals(row.getState())) {
+                        problem = "the inverse row " + row.getChangeId() + " is " + row.getState()
+                                + ", not SUCCEEDED";
+                        break;
+                    }
                 }
             }
         }
 
         if (problem == null) {
-            Integer applyAttempt = history.getApplyAttempt();
-            List<NopDbMigrationChange> forwardRows = forwardRows(residue, applyAttempt);
             if (forwardRows.isEmpty()) {
                 boolean importOrBaseline = Boolean.TRUE.equals(history.getBaseline())
                         || MigrationChecksumAlgorithms.isLegacy(history.getChecksumVersion());
@@ -511,6 +517,10 @@ public final class MigrationRecoveryClassifier {
                 }
             } else {
                 for (NopDbMigrationChange forward : forwardRows) {
+                    if (LedgerStates.ALREADY_SATISFIED.equals(forward.getState())) {
+                        // consumed at apply time: no inverse row and no ledger change
+                        continue;
+                    }
                     if (!LedgerStates.COMPENSATED.equals(forward.getState())) {
                         problem = "the forward change " + forward.getChangeId() + " is "
                                 + forward.getState() + ", not COMPENSATED";
@@ -523,7 +533,7 @@ public final class MigrationRecoveryClassifier {
         if (problem == null) {
             return new MigrationRecoveryDecision(R14A, FINALIZE_ROLLED_BACK,
                     FINALIZE_ROLLBACK_ROLLED_BACK, false, true,
-                    "every inverse row matches reverse(rollback changeset) in order and succeeded, "
+                    "every expected inverse row is present in order and succeeded, "
                             + "and every forward row is compensated; finalize ROLLED_BACK and end the command",
                     null);
         }
@@ -577,13 +587,15 @@ public final class MigrationRecoveryClassifier {
     private static String checkModelIdentity(MigrationLedgerResidue residue, DbMigrationModel migration,
                                              MigrationHandlerRegistry handlers) {
         boolean rollbackAttempt = LedgerRunKind.ROLLBACK.name().equals(residue.getAttemptKind());
-        List<DbChangeModel> changeset = rollbackAttempt
-                ? rollbackInverseChanges(migration) : applyChangeset(migration);
+        if (rollbackAttempt) {
+            return checkRollbackIdentity(residue, migration, handlers);
+        }
+        List<DbChangeModel> changeset = applyChangeset(migration);
 
-        if (!rollbackAttempt && migration == null) {
+        if (migration == null) {
             return "no migration model is available for version " + residue.getVersion();
         }
-        if (!rollbackAttempt && changeset == null) {
+        if (changeset == null) {
             changeset = Collections.emptyList();
         }
 
@@ -597,24 +609,22 @@ public final class MigrationRecoveryClassifier {
                 return "change rows are duplicated or out of order at position " + order;
             }
             lastOrder = order;
-            if (changeset != null) {
-                if (order >= changeset.size()) {
-                    return "change row " + row.getChangeId() + " has position " + order
-                            + " but the model has only " + changeset.size() + " change(s)";
-                }
-                DbChangeModel modelChange = changeset.get(order);
-                if (!Objects.equals(row.getChangeId(), modelChange.getId())) {
-                    return "change at position " + order + " is " + row.getChangeId()
-                            + " in the ledger but " + modelChange.getId() + " in the model";
-                }
-                if (!Objects.equals(row.getChangeType(), modelChange.getType())) {
-                    return "change " + row.getChangeId() + " is " + row.getChangeType()
-                            + " in the ledger but " + modelChange.getType() + " in the model";
-                }
-                String checksumProblem = checkChangeChecksum(row, modelChange);
-                if (checksumProblem != null) {
-                    return checksumProblem;
-                }
+            if (order >= changeset.size()) {
+                return "change row " + row.getChangeId() + " has position " + order
+                        + " but the model has only " + changeset.size() + " change(s)";
+            }
+            DbChangeModel modelChange = changeset.get(order);
+            if (!Objects.equals(row.getChangeId(), modelChange.getId())) {
+                return "change at position " + order + " is " + row.getChangeId()
+                        + " in the ledger but " + modelChange.getId() + " in the model";
+            }
+            if (!Objects.equals(row.getChangeType(), modelChange.getType())) {
+                return "change " + row.getChangeId() + " is " + row.getChangeType()
+                        + " in the ledger but " + modelChange.getType() + " in the model";
+            }
+            String checksumProblem = checkChangeChecksum(row, modelChange);
+            if (checksumProblem != null) {
+                return checksumProblem;
             }
             if (handlers.get(row.getChangeType()) == null) {
                 return "no handler is registered for change type " + row.getChangeType()
@@ -622,12 +632,68 @@ public final class MigrationRecoveryClassifier {
             }
         }
 
-        if (!rollbackAttempt) {
-            for (int expected = 0; expected < residue.getAttemptChanges().size(); expected++) {
-                if (residue.getAttemptChanges().get(expected).getChangeOrder() != expected) {
-                    return "the apply attempt change rows are not contiguous from 0: expected "
-                            + "position " + expected;
+        for (int expected = 0; expected < residue.getAttemptChanges().size(); expected++) {
+            if (residue.getAttemptChanges().get(expected).getChangeOrder() != expected) {
+                return "the apply attempt change rows are not contiguous from 0: expected "
+                        + "position " + expected;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Identity-only validation of a rollback attempt (plan D12): the expected inverse set
+     * comes from the single resolver in identity-only mode (deterministic ids/types, no
+     * before-image content), never from a second rollback-changeset parser.
+     */
+    private static String checkRollbackIdentity(MigrationLedgerResidue residue,
+                                                DbMigrationModel migration,
+                                                MigrationHandlerRegistry handlers) {
+        Integer applyAttempt = residue.getApplyAttempt();
+        List<NopDbMigrationChange> forwardRows = forwardRows(residue, applyAttempt);
+        InverseChangeResolver.IdentityResolution expected = new InverseChangeResolver(handlers)
+                .resolveIdentity(migration, forwardRows, forwardRows.isEmpty());
+        if (expected.hasProblem()) {
+            // an unprovable inverse set is not a ledger inconsistency: the rollback
+            // classifier reports it as R14B (DIRTY), not as R1
+            return null;
+        }
+        Map<Integer, InverseChangeResolver.Identity> byPosition = new java.util.LinkedHashMap<>();
+        for (InverseChangeResolver.Identity identity : expected.getIdentities()) {
+            byPosition.put(identity.getPosition(), identity);
+        }
+        int lastOrder = -1;
+        for (NopDbMigrationChange row : residue.getAttemptChanges()) {
+            int order = row.getChangeOrder();
+            if (order < 0) {
+                return "inverse change row " + row.getChangeId() + " has a negative position";
+            }
+            if (order <= lastOrder) {
+                return "inverse change rows are duplicated or out of order at position " + order;
+            }
+            lastOrder = order;
+            InverseChangeResolver.Identity identity = byPosition.get(order);
+            if (identity == null) {
+                return "inverse change row " + row.getChangeId() + " has position " + order
+                        + " but no inverse is expected at that position";
+            }
+            if (!Objects.equals(row.getChangeId(), identity.getChangeId())) {
+                return "inverse change at position " + order + " is " + row.getChangeId()
+                        + " in the ledger but " + identity.getChangeId() + " is expected";
+            }
+            if (!Objects.equals(row.getChangeType(), identity.getChangeType())) {
+                return "inverse change " + row.getChangeId() + " is " + row.getChangeType()
+                        + " in the ledger but " + identity.getChangeType() + " is expected";
+            }
+            if (identity.getModel() != null) {
+                String checksumProblem = checkChangeChecksum(row, identity.getModel());
+                if (checksumProblem != null) {
+                    return checksumProblem;
                 }
+            }
+            if (handlers.get(row.getChangeType()) == null) {
+                return "no handler is registered for inverse change type " + row.getChangeType()
+                        + " (change " + row.getChangeId() + ")";
             }
         }
         return null;
@@ -696,22 +762,6 @@ public final class MigrationRecoveryClassifier {
 
     private static List<DbChangeModel> applyChangeset(DbMigrationModel migration) {
         return migration == null ? null : migration.getChangeset();
-    }
-
-    /**
-     * The inverse changes of the rollback changeset in execution order: the engine
-     * reverses the rollback changeset before preparing it, so inverse row {@code k}
-     * must be {@code reverse(rollback.changes)[k]}.
-     */
-    private static List<DbChangeModel> rollbackInverseChanges(DbMigrationModel migration) {
-        if (migration == null || migration.getRollback() == null
-                || migration.getRollback().getChanges() == null
-                || Boolean.TRUE.equals(migration.getRollback().isImpossible())) {
-            return null;
-        }
-        List<DbChangeModel> reversed = new ArrayList<>(migration.getRollback().getChanges());
-        Collections.reverse(reversed);
-        return reversed;
     }
 
     private static List<NopDbMigrationChange> forwardRows(MigrationLedgerResidue residue,

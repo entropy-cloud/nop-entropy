@@ -256,4 +256,72 @@ class TestMigrationContextFactory extends AbstractMigrationTestCase {
         assertEquals(0, connections.get(), "configuration and precheck must not touch the database");
         assertEquals("h2", context.getDialect().getName());
     }
+
+    // ------------------------------------------------------------------
+    // ORM seam, capture policy and limits (Phase 2)
+    // ------------------------------------------------------------------
+
+    @Test
+    void testOrmTemplateIsOptionalAndPassedThrough() {
+        assertNull(factory.create("default", jdbcTemplate).getOrmTemplate());
+
+        io.nop.orm.IOrmTemplate ormTemplate = (io.nop.orm.IOrmTemplate) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{io.nop.orm.IOrmTemplate.class},
+                (proxy, method, args) -> null);
+        MigrationContext context = factory.create("default", jdbcTemplate, ormTemplate);
+        assertSame(ormTemplate, context.getOrmTemplate());
+        assertSame(ormTemplate, context.withJdbcTemplate(jdbcTemplate).getOrmTemplate(),
+                "the copy keeps the ORM runtime");
+    }
+
+    @Test
+    void testTwoArgumentCreateStaysTheAssemblySeam() {
+        io.nop.orm.IOrmTemplate ormTemplate = (io.nop.orm.IOrmTemplate) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{io.nop.orm.IOrmTemplate.class},
+                (proxy, method, args) -> null);
+        MigrationContextFactory overriding = new MigrationContextFactory(config) {
+            @Override
+            public MigrationContext create(String querySpace, IJdbcTemplate jdbc) {
+                MigrationContext context = super.create(querySpace, jdbc);
+                context.setInstalledBy("overridden");
+                return context;
+            }
+        };
+        MigrationContext context = overriding.create("default", jdbcTemplate, ormTemplate);
+        assertEquals("overridden", context.getInstalledBy(),
+                "the three-argument entry attaches the ORM to the overridden two-argument result");
+        assertSame(ormTemplate, context.getOrmTemplate());
+    }
+
+    @Test
+    void testCapturePolicyIsCopiedAndUnknownValueIsTyped() {
+        assertEquals(BeforeImageCapturePolicy.DESTRUCTIVE,
+                factory.create("default", jdbcTemplate).getCaptureBeforeImage());
+        config.setCaptureBeforeImage("always");
+        assertEquals(BeforeImageCapturePolicy.ALWAYS,
+                factory.create("default", jdbcTemplate).getCaptureBeforeImage());
+
+        config.setCaptureBeforeImage("sometimes");
+        NopException error = assertThrows(NopException.class,
+                () -> factory.create("default", jdbcTemplate));
+        assertEquals(io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ENTRY_CONFIG_INVALID
+                .getErrorCode(), error.getErrorCode());
+        assertEquals(MigrationEntryConfig.CONFIG_CAPTURE_BEFORE_IMAGE, error.getParam(ARG_CONFIG_KEY));
+        assertEquals("sometimes", error.getParam(ARG_CONFIG_VALUE));
+    }
+
+    @Test
+    void testBeforeImageLimitsAreCopiedFromTheEntryConfig() {
+        MigrationContext defaults = factory.create("default", jdbcTemplate);
+        assertEquals(BeforeImageLimits.DEFAULT_MAX_ROWS, defaults.getBeforeImageLimits().getMaxRows());
+        assertEquals(BeforeImageLimits.DEFAULT_MAX_BYTES, defaults.getBeforeImageLimits().getMaxBytes());
+        assertEquals(dialect.getMaxStringSize(),
+                defaults.getBeforeImageLimits().getClobCapacityBytes());
+
+        config.setBeforeImageMaxRows("7");
+        config.setBeforeImageMaxBytes("99");
+        MigrationContext context = factory.create("default", jdbcTemplate);
+        assertEquals(7, context.getBeforeImageLimits().getMaxRows());
+        assertEquals(99, context.getBeforeImageLimits().getMaxBytes());
+    }
 }

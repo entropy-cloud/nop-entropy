@@ -356,13 +356,13 @@ class TestMigrationEngine extends AbstractMigrationTestCase {
         MigrationContext context = createMigrationContext(Collections.singletonList(migration));
         context.setFailFast(false);
 
-        MigrationResult result = migrationEngine.migrate(context);
-
+        // HALT is a command-level stop: it is not downgraded by failFast=false (the old
+        // expectation "returns a failed record" was flipped by the WI12 contract; the
+        // behavior change is recorded in the plan as a deviation).
+        NopException e = assertThrows(NopException.class, () -> migrationEngine.migrate(context));
+        assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_PRECONDITION_FAILED.getErrorCode(), e.getErrorCode());
         assertFalse(tableExists("ctl_guard_t"),
             "a migration whose precondition fails must not execute its changeset");
-        assertEquals(1, result.getRecords().size());
-        assertFalse(result.getRecords().get(0).isSuccess(),
-            "precondition failure must be recorded as a failed migration");
     }
 
     @Test
@@ -471,6 +471,24 @@ class TestMigrationEngine extends AbstractMigrationTestCase {
             "a result containing a failed record must not report overall success");
         assertEquals(0, result.getExecutedCount(),
             "failed records must not be counted as executed");
+    }
+
+    @Test
+    void testExecutedCountExcludesMarkedRanRecords() {
+        MigrationResult result = new MigrationResult();
+        MigrationRecord executed = new MigrationRecord("1.0.0", "executed", "c1", 5L, "test");
+        MigrationRecord markedRan = new MigrationRecord();
+        markedRan.setVersion("1.1.0");
+        markedRan.setState(LedgerStates.MARKED_RAN);
+        result.addRecord(executed);
+        result.addRecord(markedRan);
+
+        assertEquals(1, result.getExecutedCount(),
+            "a MARKED_RAN record is applied but was never executed");
+        assertTrue(markedRan.isSuccess(),
+            "the applied-derived view stays true; the state is the execution evidence");
+        assertEquals(LedgerStates.MARKED_RAN, result.getRecords().get(1).getState(),
+            "the record stays visible with its state");
     }
 
     // ---- dbType alias regression ----

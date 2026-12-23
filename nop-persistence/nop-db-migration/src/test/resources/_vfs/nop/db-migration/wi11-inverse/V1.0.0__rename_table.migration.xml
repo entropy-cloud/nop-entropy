@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  File-driven Phase 1 fixture: an EXACT renameTable with no explicit <rollback>.
+  The rollback must come from the inverse registry (renameTable with the names
+  swapped), proving the rollback entry resolves the inverse at runtime.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="1.0.0"
+  description="Renames wi11_orig to wi11_renamed"
+  author="test">
+
+  <changeset>
+    <renameTable id="rename-wi11-orig" oldTableName="wi11_orig" newTableName="wi11_renamed"/>
+  </changeset>
+</migration>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  onFail matrix, MARK_RAN cell. The four cells share the same nested and/or/not tree;
+  only the onFail value of the failing leaf differs.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="onFail matrix mark ran"
+           failOnError="false">
+    <preconditions>
+        <and id="matrix-root">
+            <tableExists id="matrix-missing" tableName="onfail_matrix_missing_t" onFail="MARK_RAN"/>
+            <or id="matrix-or">
+                <dbms id="matrix-dbms" dbTypes="h2"/>
+                <not id="matrix-not">
+                    <tableExists id="matrix-never" tableName="onfail_matrix_never_t"/>
+                </not>
+            </or>
+        </and>
+    </preconditions>
+    <changeset>
+        <createTable id="create-matrix" name="onfail_matrix_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

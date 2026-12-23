@@ -177,7 +177,7 @@ class TestFailureDisposition extends AbstractMigrationTestCase {
                         dropColumn("r1", "fd_bi_missing_t", "col")));
         RecordingBeforeImageProvider provider = new RecordingBeforeImageProvider(
                 BeforeImage.captured(BeforeImageRequirement.STRUCTURE_AND_DATA));
-        engine.setBeforeImageProvider(provider);
+        engine = engineWithBeforeImage(provider);
 
         assertThrows(NopException.class, () -> engine.migrate(context(migration)));
 
@@ -428,6 +428,16 @@ class TestFailureDisposition extends AbstractMigrationTestCase {
                         addColumn("c1", "fd_next_missing_t", "col")),
                 changes(dropTable("r0", "fd_next_ok_t"),
                         dropColumn("r1", "fd_next_missing_t", "col")));
+    }
+
+    private MigrationEngine engineWithBeforeImage(IBeforeImageProvider provider) {
+        return new MigrationEngine() {
+            @Override
+            protected MigrationCommandSession newCommandSession(MigrationContext context,
+                                                                MigrationLedgerStore store) {
+                return new MigrationCommandSession(context, store, provider);
+            }
+        };
     }
 
     private final class RecordingBeforeImageProvider implements IBeforeImageProvider {

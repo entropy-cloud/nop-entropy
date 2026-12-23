@@ -37,6 +37,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -92,6 +93,7 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
     void testSupportedHistoryEdges() {
         assertHistory(SUPPORTED, null, LedgerStates.PENDING, false);
         assertHistory(SUPPORTED, LedgerStates.PENDING, LedgerStates.RUNNING, false);
+        assertHistory(SUPPORTED, LedgerStates.PENDING, LedgerStates.MARKED_RAN, false);
         assertHistory(SUPPORTED, LedgerStates.RUNNING, LedgerStates.SUCCEEDED, false);
         assertHistory(SUPPORTED, LedgerStates.RUNNING, LedgerStates.FAILED, false);
         assertHistory(SUPPORTED, LedgerStates.RUNNING, LedgerStates.DIRTY, false);
@@ -118,7 +120,8 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
         assertHistory(UNSUPPORTED, LedgerStates.DIRTY, LedgerStates.RUNNING, false);
         assertHistory(UNSUPPORTED, LedgerStates.DIRTY, LedgerStates.SUCCEEDED, false);
         assertHistory(UNSUPPORTED, LedgerStates.DIRTY, LedgerStates.PENDING, false);
-        assertHistory(UNSUPPORTED, LedgerStates.PENDING, LedgerStates.MARKED_RAN, false);
+        // PENDING -> MARKED_RAN is supported (precondition MARK_RAN); the reverse stays
+        // reserved for `rollback --fake` (WI13)
         assertHistory(UNSUPPORTED, LedgerStates.MARKED_RAN, LedgerStates.PENDING, false);
 
         NopException e = assertThrows(NopException.class,
@@ -336,6 +339,46 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
     // ------------------------------------------------------------------
     // attempt sequence and change-row relationship in the engine
     // ------------------------------------------------------------------
+
+    @Test
+    void testMarkRanKeepsTheSeedAttemptAndFencesOnIt() {
+        store.insertHistoryIfAbsent(pendingSeed("mark-ran-1"));
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("checksum", "checksum-after-mark-ran");
+        metadata.put("installedBy", "test");
+
+        store.markRan("mark-ran-1", 0, metadata);
+
+        NopDbMigrationHistory row = store.loadHistory("mark-ran-1");
+        assertEquals(LedgerStates.MARKED_RAN, row.getState());
+        assertEquals(Integer.valueOf(0), row.getAttempt(), "no APPLY attempt is allocated");
+        assertEquals(LedgerRunKind.APPLY.name(), row.getAttemptKind());
+        assertEquals(Integer.valueOf(0), row.getApplyAttempt());
+        assertEquals("checksum-after-mark-ran", row.getChecksum(),
+            "the current model checksum is saved in the same conditional update");
+        assertTrue(store.loadChanges("mark-ran-1", 0).isEmpty(), "no change row is written");
+
+        // the conditional update is fenced by PENDING + attempt: a second write is a
+        // typed conflict, never a retry or an overwrite
+        NopException e = assertThrows(NopException.class,
+            () -> store.markRan("mark-ran-1", 0, metadata));
+        assertEquals(ERR_DB_MIGRATION_CONCURRENT_MODIFICATION.getErrorCode(), e.getErrorCode());
+        assertEquals(LedgerStates.MARKED_RAN, store.loadHistory("mark-ran-1").getState());
+    }
+
+    @Test
+    void testMarkRanFencesOnTheExpectedAttempt() {
+        NopDbMigrationHistory seed = pendingSeed("mark-ran-2");
+        seed.setAttempt(2);
+        store.insertHistoryIfAbsent(seed);
+
+        NopException e = assertThrows(NopException.class,
+            () -> store.markRan("mark-ran-2", 1, new LinkedHashMap<>()));
+        assertEquals(ERR_DB_MIGRATION_CONCURRENT_MODIFICATION.getErrorCode(), e.getErrorCode());
+        assertEquals(LedgerStates.PENDING, store.loadHistory("mark-ran-2").getState(),
+            "the failed conditional update never changes the row");
+        assertEquals(Integer.valueOf(2), store.loadHistory("mark-ran-2").getAttempt());
+    }
 
     @Test
     void testAttemptSequenceApplyRollbackApply() {
@@ -740,6 +783,15 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
 
         Set<String> historyColumns = columnCodes(MigrationLedgerModel.HISTORY_TABLE_NAME);
         Set<String> changeColumns = columnCodes(MigrationLedgerModel.CHANGE_TABLE_NAME);
+        // the before-image columns (especially the content CLOB) are deliberately excluded
+        // from every standard projection: they are only reachable through the dedicated
+        // before-image entries of the ledger store
+        Set<String> beforeImageColumns = new HashSet<>();
+        for (String prop : MigrationLedgerModel.CHANGE_BEFORE_IMAGE_PROPS) {
+            beforeImageColumns.add(MigrationLedgerModel.columnCode(
+                    store.getLedgerModel().getChangeEntity(), prop));
+        }
+        changeColumns.removeAll(beforeImageColumns);
         Set<String> historySeen = new HashSet<>();
         Set<String> changeSeen = new HashSet<>();
 
@@ -766,7 +818,12 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
         assertEquals(historyColumns, historySeen,
                 "every history column is referenced from IEntityModel metadata (no hand-written list)");
         assertEquals(changeColumns, changeSeen,
-                "every change column is referenced from IEntityModel metadata (no hand-written list)");
+                "every standard change column is referenced from IEntityModel metadata "
+                        + "(no hand-written list)");
+        Set<String> beforeImageSeen = new HashSet<>(changeSeen);
+        beforeImageSeen.retainAll(beforeImageColumns);
+        assertEquals(Set.of(), beforeImageSeen,
+                "the standard projection never reads a before-image column");
     }
 
     // ------------------------------------------------------------------
@@ -822,6 +879,9 @@ class TestMigrationLedgerStateMachine extends AbstractMigrationTestCase {
         context.setInstalledBy("test-user");
         context.setMigrationPaths(new ArrayList<>());
         context.setMigrations(migrations);
+        // the fixtures pair <sql> forward changes with explicit <sql> rollback entries:
+        // a handler-level IMPOSSIBLE inverse needs the explicit destructive permission
+        context.setAllowDestructiveRollback(true);
         return context;
     }
 

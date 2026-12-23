@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sequence cell 2: WARN executes the changeset and records a WARN diagnostic. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="2.0.0"
+           description="sequence warn">
+    <preconditions>
+        <and id="v2-and" onFail="WARN">
+            <tableExists id="v2-missing" tableName="seq_v2_missing_t"/>
+            <dbms id="v2-dbms" dbTypes="h2"/>
+        </and>
+    </preconditions>
+    <changeset>
+        <createTable id="create-seq-warn" name="seq_warn_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

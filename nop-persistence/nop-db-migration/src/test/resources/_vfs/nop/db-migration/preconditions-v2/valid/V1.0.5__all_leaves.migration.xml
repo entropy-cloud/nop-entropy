@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef" version="1.0.5" description="all leaves">
+    <preconditions>
+        <tableExists id="l-table" tableName="t1"/>
+        <columnExists id="l-column" tableName="t1" columnName="c1"/>
+        <indexExists id="l-index" indexName="i1"/>
+        <foreignKeyExists id="l-fk" constraintName="fk1"/>
+        <viewExists id="l-view" viewName="v1"/>
+        <sequenceExists id="l-sequence" sequenceName="s1"/>
+        <tableIsEmpty id="l-empty" tableName="t1"/>
+        <rowCount id="l-row-count" tableName="t1" min="1" max="10"/>
+        <eqlCheck id="l-eql-check">
+            <body>select o.id from TestV2 o</body>
+        </eqlCheck>
+        <dbms id="l-dbms" dbTypes="h2"/>
+        <changeSetApplied id="l-applied" version="1.0.0"/>
+        <customCondition id="l-custom">
+            <expression>1 == 1</expression>
+        </customCondition>
+        <and id="l-and">
+            <tableExists id="l-and-a" tableName="t1"/>
+            <tableExists id="l-and-b" tableName="t2"/>
+        </and>
+        <or id="l-or">
+            <tableExists id="l-or-a" tableName="t1"/>
+            <tableExists id="l-or-b" tableName="t2"/>
+        </or>
+        <not id="l-not">
+            <tableExists id="l-not-a" tableName="t1"/>
+        </not>
+    </preconditions>
+</migration>

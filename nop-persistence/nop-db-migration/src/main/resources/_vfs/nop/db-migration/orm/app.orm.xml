@@ -28,6 +28,13 @@
         <domain name="context" precision="100" stdSqlType="VARCHAR"/>
         <domain name="labels" precision="500" stdSqlType="VARCHAR"/>
         <domain name="createTime" stdSqlType="TIMESTAMP" stdDataType="datetime"/>
+        <!-- Before-image header (always readable) and content (only read by the inverse
+             generator). The header is the single source of truth; the CLOB document carries
+             only identity and payload. -->
+        <domain name="beforeImageStatus" precision="32" stdSqlType="VARCHAR"/>
+        <domain name="beforeImageKind" precision="32" stdSqlType="VARCHAR"/>
+        <domain name="beforeImageReason" precision="500" stdSqlType="VARCHAR"/>
+        <domain name="beforeImageContent" stdSqlType="CLOB"/>
     </domains>
 
     <entities>
@@ -131,6 +138,16 @@
                         stdDataType="int" stdSqlType="INTEGER" displayName="Compensated By Attempt"/>
                 <column name="installedOn" code="INSTALLED_ON" stdSqlType="TIMESTAMP" domain="createTime"
                         stdDataType="datetime" displayName="Installed On"/>
+                <!-- before-image storage of this change row (plan D5). The header columns are
+                     read alone; the content CLOB is excluded from every standard projection. -->
+                <column name="beforeImageStatus" code="BEFORE_IMAGE_STATUS" stdSqlType="VARCHAR"
+                        domain="beforeImageStatus" stdDataType="string" displayName="Before Image Status"/>
+                <column name="beforeImageKind" code="BEFORE_IMAGE_KIND" stdSqlType="VARCHAR"
+                        domain="beforeImageKind" stdDataType="string" displayName="Before Image Kind"/>
+                <column name="beforeImageReason" code="BEFORE_IMAGE_REASON" stdSqlType="VARCHAR"
+                        domain="beforeImageReason" stdDataType="string" displayName="Before Image Reason"/>
+                <column name="beforeImage" code="BEFORE_IMAGE" stdSqlType="CLOB"
+                        domain="beforeImageContent" stdDataType="string" displayName="Before Image"/>
             </columns>
         </entity>
 

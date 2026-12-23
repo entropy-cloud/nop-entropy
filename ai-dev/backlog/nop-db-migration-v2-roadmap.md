@@ -39,14 +39,14 @@
 - **WI8** 失败处置 + 补偿框架 + repair 决策入口: `done`
 - **WI9** 入口接线（启动 bean / 编程 API / 配置）+ schema owner 共存开关: `done`
 - **WI10** 并发/崩溃测试套件 + H2 端到端 + 架构约束测试: `done`
-- **WI11** 逆变更注册表 + before-image 捕获 + `rollback` 命令与回滚账本: `todo`
-- **WI12** 前置条件 v2（嵌套、`onFail` 四值、`MARK_RAN`、`eqlCheck`、未知类型响亮失败）: `todo`
+- **WI11** 逆变更注册表 + before-image 捕获 + `rollback` 命令与回滚账本: `done`
+- **WI12** 前置条件 v2（嵌套、`onFail` 四值、`MARK_RAN`、`eqlCheck`、未知类型响亮失败）: `done`
 - **WI13** `validate` / `info` / `baseline` / out-of-order / `repair` / fake: `todo`
 - **WI14** `plan` / dry-run / SQL 预览 / JSON 输出（与执行共用渲染器）: `todo`
 - **WI15** nop-orm DDL 输入模型 + 迁移模型适配 + 缺失 xlib 标签（视图/改名/序列/外键/唯一键）: `todo`
 - **WI16** 方言能力面清理：消灭名字分支、补齐能力位、不支持能力响亮失败: `todo`
 - **WI17** 多库验证：渲染金样 + 能力一致性 + docker 真库矩阵 + CI: `todo`
-- **WI18** EQL 数据面：`eql` 变更、EQL 谓词、视图体、`eqlCheck`、ORM 执行路径: `todo`
+- **WI18** EQL 数据面：`eql` 变更、EQL 谓词、视图体、ORM 执行路径（`eqlCheck` 由 WI12 交付，本 WI 共享同一 EQL seam）: `todo`
 - **WI19** 模型驱动闭环：diff SPI + CLI `generate` + 漂移检查器 + “生成→执行→再 diff 为空”端到端: `todo`
 - **WI20** 可观测性与审计：事件 SPI、指标、日志字段、危险操作审计: `todo`
 - **WI21** 文档与迁移：`docs-for-ai` owner doc、旧资产迁移指南、fixture 清理、旧路线图收口: `todo`
@@ -90,8 +90,8 @@
 | WI8 | 失败处置、补偿框架、repair 决策 | WI7 | G-3、G-8 | 否 |
 | WI9 | 启动/API/CLI 入口、共存开关 | WI4、WI5、WI7 | G-2、G-5 | **是**：`nop-cli-core` 公共 CLI 契约，plan-first |
 | WI10 | 并发/崩溃测试、H2 端到端、架构测试 | WI4、WI5、WI6、WI7、WI8 | G-9 | 否 |
-| WI11 | 逆注册表、before-image、rollback | WI6、WI8 | G-3、G-8 | 否 |
-| WI12 | 前置条件 v2 | WI1、WI6 | G-4 | 否 |
+| WI11 | 逆注册表、before-image、rollback | WI6、WI8 | G-3、G-8 | 是（账本 ORM，plan-first） |
+| WI12 | 前置条件 v2 | WI1、WI6 | G-4 | 是（nop-xdefs 公共契约 + `_gen`，plan-first） |
 | WI13 | validate/info/baseline/out-of-order/repair/fake | WI2、WI9 | G-1、G-6 | 否 |
 | WI14 | plan/dry-run/SQL 预览/JSON | WI6、WI9 | — | 否 |
 | WI15 | nop-orm DDL 输入模型、适配、缺失标签 | WI6 | G-7 | **是**：nop-orm DDL API/xlib，plan-first |
@@ -334,7 +334,7 @@ flowchart TD
 
 #### WI18 — EQL 数据面
 
-- `eql` 变更（仅 DML）、EQL 谓词、视图体、`eqlCheck`；经 `IOrmTemplate` / `IOrmSession` 执行；无 ORM 运行时则计划期拒绝。
+- `eql` 变更（仅 DML）、EQL 谓词、视图体；经 `IOrmTemplate` / `IOrmSession` 执行；无 ORM 运行时则计划期拒绝。`eqlCheck` 前置条件由 WI12 交付，本 WI 复用同一 EQL seam。
 - 语句校验：恰好一条 DML/只读 SELECT，拒绝事务控制与多语句。计划器维护逻辑 schema 投影，拒绝引用该时点不存在或最终模型不可解析的实体/列。
 - 出口：SELECT/DDL 被拒绝；参数绑定无字符串拼接；数据变更在 H2 与至少一个真库上验证往返。
 

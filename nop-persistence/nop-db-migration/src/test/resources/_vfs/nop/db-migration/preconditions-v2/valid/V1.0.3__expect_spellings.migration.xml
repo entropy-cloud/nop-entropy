@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef" version="1.0.3" description="expect spellings">
+    <preconditions>
+        <tableExists id="expect-lower" tableName="t1" expect="exists"/>
+        <tableExists id="expect-camel" tableName="t1" expect="notExists"/>
+        <tableExists id="expect-upper" tableName="t1" expect="EXISTS"/>
+        <tableExists id="expect-absent" tableName="t1"/>
+    </preconditions>
+</migration>

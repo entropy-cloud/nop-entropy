@@ -16,6 +16,7 @@ import io.nop.orm.IOrmTemplate;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -59,6 +60,18 @@ class TestMigrationSdk extends AbstractMigrationTestCase {
         assertSame(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE, e.getErrorCode());
         assertTrue(e.getMessage().contains(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode()));
         assertTrue(e.getMessage().contains("querySpace=default"));
+    }
+
+    @Test
+    void testGetOrmTemplateIsUsableWhenTheEntryPointSuppliesOne() {
+        MigrationContext context = newMigrationContext();
+        IOrmTemplate ormTemplate = (IOrmTemplate) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{IOrmTemplate.class},
+                (proxy, method, args) -> null);
+        context.setOrmTemplate(ormTemplate);
+
+        assertSame(ormTemplate, new MigrationSdk(context).getOrmTemplate(),
+                "an ORM-backed entry point is usable; only a missing runtime fails typed");
     }
 
     @Test

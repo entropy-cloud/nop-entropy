@@ -18,9 +18,11 @@ import io.nop.db.migration.core.MigrationRecord;
 import io.nop.db.migration.core.MigrationResult;
 import io.nop.db.migration.core.MigrationStartupStatus;
 import io.nop.orm.OrmConfigs;
+import io.nop.orm.IOrmTemplate;
 import io.nop.orm.schema.ISchemaOwnerResolver;
 import io.nop.orm.schema.SchemaOwner;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.Nullable;
 import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -107,6 +109,15 @@ public class DbMigrationStartupInitializer {
 
     @Inject
     protected IJdbcTemplate jdbcTemplate;
+
+    /**
+     * The ORM runtime of the application, when the container provides one. It is passed
+     * through the shared context factory; its absence is not an error (a DATA before-image
+     * becomes a typed {@code NOT_CAPTURED}), and the entry never builds one itself.
+     */
+    @Inject
+    @Nullable
+    protected IOrmTemplate ormTemplate;
 
     /**
      * The startup entry itself (bean lifecycle, {@code ioc:force-init}).
@@ -197,7 +208,7 @@ public class DbMigrationStartupInitializer {
      * factory and the engine facade.
      */
     private void runOne(String querySpace) {
-        MigrationContext context = contextFactory.create(querySpace, jdbcTemplate);
+        MigrationContext context = contextFactory.create(querySpace, jdbcTemplate, ormTemplate);
         MigrationResult result = migrationEngine.migrate(context);
         if (result == null || !result.isSuccess()) {
             throw executionFailure(result);

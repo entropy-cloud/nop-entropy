@@ -25,6 +25,7 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CHANGE_TYPE_REQUIRED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -51,6 +52,22 @@ class TestMigrationHandlerRegistry {
         for (String changeType : ChangeTypes.ALL) {
             assertNotNull(registry.get(changeType), changeType);
         }
+    }
+
+    @Test
+    void testInternalInverseHandlersAreResolvableButNotPartOfThePublicMatrix() {
+        MigrationHandlerRegistry registry = new MigrationEngine().getHandlerRegistry();
+
+        assertEquals(Set.of(InverseDataChange.TYPE_UPDATE, InverseDataChange.TYPE_DELETE,
+                        InverseDataChange.TYPE_INSERT), registry.getInternalChangeTypes(),
+                "the internal inverse-operation handlers share the registry");
+        for (String internal : registry.getInternalChangeTypes()) {
+            assertNotNull(registry.get(internal), internal);
+            assertFalse(ChangeTypes.ALL.contains(internal), internal);
+            assertFalse(registry.getChangeTypes().contains(internal),
+                    "an internal type is never part of the public change matrix: " + internal);
+        }
+        assertEquals(18, registry.size(), "the public size stays eighteen");
     }
 
     @Test

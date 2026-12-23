@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The migration after a MARKED_RAN row is not blocked: MARK_RAN is a skip, not a failure. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="2.0.0"
+           description="runs after mark ran">
+    <changeset>
+        <createTable id="create-after-mark-ran" name="mark_ran_following_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

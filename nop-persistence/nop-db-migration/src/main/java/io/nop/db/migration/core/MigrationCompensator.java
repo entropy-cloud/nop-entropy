@@ -78,7 +78,10 @@ public final class MigrationCompensator implements IMigrationCompensator {
         long start = CoreMetrics.currentTimeMillis();
         CompensationOutcome outcome = new CompensationOutcome(request);
 
-        List<DbChangeModel> inverse = CompensabilityEvaluator.inverseChanges(request.getMigration());
+        InverseResolution resolution = plan.getReport().getInverseResolution() != null
+                ? plan.getReport().getInverseResolution()
+                : CompensabilityEvaluator.resolveInverse(request, handlers);
+        List<DbChangeModel> inverse = resolution.getInverseChanges();
         // model-level validation (identity, per-change checksum) before any ledger write
         List<MigrationEngine.PreparedChange> prepared = engine.prepareChanges(version, inverse);
         for (CompensationStep step : plan.getSteps()) {

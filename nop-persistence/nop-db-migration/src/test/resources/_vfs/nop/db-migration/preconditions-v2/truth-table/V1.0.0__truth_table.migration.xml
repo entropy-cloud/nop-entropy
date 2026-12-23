@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  File-driven truth table: three levels of and/or/not with an expect spelling on a
+  leaf. The test toggles the four control tables and asserts
+  (absent || present) && (second || !never).
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="nested truth table">
+    <preconditions>
+        <and id="tt-l1-and">
+            <or id="tt-l2-or">
+                <not id="tt-l3-not">
+                    <tableExists id="tt-absent" tableName="tt_absent_t" expect="notExists"/>
+                </not>
+                <tableExists id="tt-present" tableName="tt_present_t"/>
+            </or>
+            <or id="tt-l2-or2">
+                <tableExists id="tt-second" tableName="tt_second_t"/>
+                <not id="tt-l3-not2">
+                    <tableExists id="tt-never" tableName="tt_never_t"/>
+                </not>
+            </or>
+        </and>
+    </preconditions>
+    <changeset>
+        <createTable id="create-tt-guarded" name="tt_guarded_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

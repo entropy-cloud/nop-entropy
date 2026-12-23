@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -45,7 +46,10 @@ class TestMigrationXdefContract {
     };
 
     private static final String[] PRECONDITION_TAGS = {
-        "tableExists", "columnExists", "indexExists", "foreignKeyExists", "customCondition"
+        "and", "or", "not",
+        "tableExists", "columnExists", "indexExists", "foreignKeyExists",
+        "viewExists", "sequenceExists", "tableIsEmpty", "rowCount",
+        "eqlCheck", "dbms", "changeSetApplied", "customCondition"
     };
 
     @BeforeAll
@@ -110,6 +114,62 @@ class TestMigrationXdefContract {
             assertEquals(PRECONDITION_BASE, node.getXdefBeanExtendsType().getTypeName(),
                 "<" + tag + "> must extend DbPreconditionModel");
         }
+    }
+
+    @Test
+    void testPreconditionContainersAreRecursiveLists() {
+        IXDefinition def = (IXDefinition) ResourceComponentManager.instance()
+            .loadComponentModel("/nop/schema/db-migration/migration.xdef");
+        IXDefNode preconditions = def.getRootNode().getChild("preconditions");
+        assertEquals("id", preconditions.getXdefKeyAttr());
+
+        for (String tag : new String[]{"and", "or", "not"}) {
+            IXDefNode container = preconditions.getChild(tag);
+            assertEquals(io.nop.xlang.xdef.XDefBodyType.list, container.getXdefBodyType(),
+                "<" + tag + "> must carry a list body");
+            for (String nested : PRECONDITION_TAGS) {
+                assertNotNull(container.getChild(nested),
+                    "<" + tag + "> must accept the nested <" + nested + "> element");
+            }
+        }
+    }
+
+    @Test
+    void testNewPreconditionAttributesHaveNoXdefDefault() {
+        IXDefinition def = (IXDefinition) ResourceComponentManager.instance()
+            .loadComponentModel("/nop/schema/db-migration/migration.xdef");
+        IXDefNode preconditions = def.getRootNode().getChild("preconditions");
+        for (String tag : PRECONDITION_TAGS) {
+            IXDefNode node = preconditions.getChild(tag);
+            assertNotNull(node.getAttribute("onFail"), "<" + tag + "> must declare onFail");
+            assertNull(node.getAttribute("onFail").getType().getDefaultValue(),
+                "<" + tag + "> onFail must have no xdef default (runtime resolves HALT)");
+        }
+    }
+
+    @Test
+    void testRecursiveUnionAliasesCoverEveryDeclaredPrecondition() {
+        // The and / or / not containers recurse through a union node whose aliases
+        // point back at the top-level declarations. The two lists must not drift:
+        // a new precondition declared only in one of them is invisible in the
+        // other context (nested vs top-level).
+        IXDefinition def = (IXDefinition) ResourceComponentManager.instance()
+            .loadComponentModel("/nop/schema/db-migration/migration.xdef");
+        IXDefNode preconditions = def.getRootNode().getChild("preconditions");
+
+        IXDefNode union = null;
+        for (IXDefNode node : def.getXdefDefines()) {
+            if ("PreconditionNodeModel".equals(node.getXdefName())) {
+                union = node;
+            }
+        }
+        assertNotNull(union, "migration.xdef must declare the recursive union define");
+
+        java.util.Set<String> expected = new java.util.TreeSet<>(java.util.List.of(PRECONDITION_TAGS));
+        assertEquals(expected, new java.util.TreeSet<>(preconditions.getChildren().keySet()),
+            "top-level preconditions must declare exactly the contract tags");
+        assertEquals(expected, new java.util.TreeSet<>(union.getChildren().keySet()),
+            "the recursive union must alias exactly the contract tags");
     }
 
     @Test

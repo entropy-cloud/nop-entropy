@@ -53,7 +53,7 @@ public final class LedgerStateMachine {
     private static final Set<String> INITIAL_CHANGE_STATES = setOf(LedgerStates.RUNNING, LedgerStates.SKIPPED);
 
     private static final Map<String, Set<String>> HISTORY_SUPPORTED = edges(
-            LedgerStates.PENDING, LedgerStates.RUNNING,
+            LedgerStates.PENDING, setOf(LedgerStates.RUNNING, LedgerStates.MARKED_RAN),
             LedgerStates.RUNNING, setOf(LedgerStates.SUCCEEDED, LedgerStates.FAILED, LedgerStates.DIRTY),
             LedgerStates.SUCCEEDED, setOf(LedgerStates.RUNNING, LedgerStates.ROLLING_BACK),
             LedgerStates.ROLLING_BACK, setOf(LedgerStates.ROLLED_BACK, LedgerStates.DIRTY),
@@ -62,7 +62,6 @@ public final class LedgerStateMachine {
     private static final Map<String, Set<String>> HISTORY_UNSUPPORTED = edges(
             LedgerStates.FAILED, setOf(LedgerStates.RUNNING, LedgerStates.PENDING),
             LedgerStates.DIRTY, setOf(LedgerStates.RUNNING, LedgerStates.SUCCEEDED, LedgerStates.PENDING),
-            LedgerStates.PENDING, setOf(LedgerStates.MARKED_RAN),
             LedgerStates.MARKED_RAN, setOf(LedgerStates.PENDING));
 
     /**

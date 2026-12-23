@@ -10,7 +10,6 @@ package io.nop.db.migration.core;
 import io.nop.commons.concurrent.lock.IResourceLockManager;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
-import io.nop.db.migration.api.IBeforeImageProvider;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.executor.IChangeExecutor;
 import io.nop.db.migration.ledger.LedgerUpgradeOptions;
@@ -139,6 +138,10 @@ public final class MigrationWriteEntryRegistry {
                 new Class<?>[]{String.class, MigrationContext.class},
                 "whole-command writing entry: version-addressed rollback of the latest applied version; "
                         + "the latest check, the model resolution and the rollback share one command lock"));
+        entries.add(command(MigrationEngine.class, "rollback",
+                new Class<?>[]{RollbackSelection.class, MigrationContext.class},
+                "whole-command writing entry: multi-version rollback; the selection, the state gate, "
+                        + "the per-version precheck and the ROLLBACK attempts share one command lock"));
         entries.add(command(MigrationEngine.class, "upgradeLedger",
                 new Class<?>[]{LedgerUpgradeOptions.class, MigrationContext.class},
                 "whole-command writing entry: upgrades the ledger; it holds the engine-resolved command "
@@ -154,13 +157,14 @@ public final class MigrationWriteEntryRegistry {
                 "configuration setter: sets the lock acquisition wait time"));
         entries.add(nonCommand(MigrationEngine.class, "setLockLeaseTime", new Class<?>[]{String.class},
                 "configuration setter: sets the lock lease time"));
-        entries.add(nonCommand(MigrationEngine.class, "setBeforeImageProvider",
-                new Class<?>[]{IBeforeImageProvider.class},
-                "configuration setter: installs the before-image consumer of compensations; "
-                        + "it writes no ledger and executes no DDL"));
         entries.add(nonCommand(MigrationEngine.class, "registerPreconditionChecker",
                 new Class<?>[]{Class.class, IPreconditionChecker.class},
-                "registration during construction/initialization: mutates the in-memory checker table only"));
+                "compatibility registration during construction/initialization: keys the in-memory "
+                        + "checker table by checker.getPreconditionType(), never by the Class argument"));
+        entries.add(nonCommand(MigrationEngine.class, "registerPreconditionChecker",
+                new Class<?>[]{String.class, IPreconditionChecker.class},
+                "canonical registration during construction/initialization: mutates the in-memory "
+                        + "checker table only (duplicate type is a typed error)"));
         entries.add(nonCommand(MigrationEngine.class, "registerHandler",
                 new Class<?>[]{IMigrationChangeHandler.class},
                 "registration during construction/initialization: mutates the in-memory handler table only "
@@ -175,6 +179,10 @@ public final class MigrationWriteEntryRegistry {
                         + "single handler table (documented contract: never concurrent with a command)"));
         entries.add(nonCommand(MigrationEngine.class, "init", new Class<?>[]{},
                 "bean lifecycle (@PostConstruct): resolves the lock carrier once, writes no ledger and no DDL"));
+        entries.add(nonCommand(MigrationEngine.class, "planRollback",
+                new Class<?>[]{RollbackSelection.class, MigrationContext.class},
+                "read-only preview (rollback --dry-run, design 04 §8.5): it renders the inverse plan "
+                        + "and aggregates findings, but executes no statement and writes no ledger row"));
 
         // MigrationLedgerUpgrade commands
         entries.add(command(MigrationLedgerUpgrade.class, "upgrade",

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI11 Phase 3 fixture: a reversible file-driven migration with an explicit rollback. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.1"
+           description="create the beta table"
+           author="wi11-rollback">
+    <changeset>
+        <createTable id="c-beta" name="wi11_beta">
+            <columns>
+                <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+            </columns>
+        </createTable>
+    </changeset>
+    <rollback>
+        <changes>
+            <dropTable id="r-beta" name="wi11_beta"/>
+        </changes>
+    </rollback>
+</migration>

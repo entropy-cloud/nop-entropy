@@ -12,6 +12,8 @@ import io.nop.commons.type.StdSqlType;
 import io.nop.commons.util.MavenDirHelper;
 import io.nop.core.resource.component.ResourceComponentManager;
 import io.nop.db.migration.AbstractMigrationTestCase;
+import io.nop.db.migration.OrmTestSupport;
+import io.nop.db.migration.core.MigrationHistoryManager;
 import io.nop.db.migration.entity.NopDbMigrationChange;
 import io.nop.db.migration.entity.NopDbMigrationHistory;
 import io.nop.db.migration.entity.NopDbMigrationLedgerUpgrade;
@@ -91,6 +93,29 @@ class TestMigrationLedgerModel extends AbstractMigrationTestCase {
                         .getParameterTypes()[0]);
         assertEquals(LocalDateTime.class,
                 NopDbMigrationLedgerUpgrade.class.getMethod("getStartedOn").getReturnType());
+    }
+
+    @Test
+    void testBeforeImageColumnsAreAdditiveAndTyped() throws Exception {
+        MigrationLedgerModel model = MigrationLedgerModel.load();
+
+        assertEquals(StdSqlType.VARCHAR, MigrationLedgerModel.requireColumn(
+                model.getChangeEntity(), MigrationLedgerModel.PROP_BEFORE_IMAGE_STATUS).getStdSqlType());
+        assertEquals(StdSqlType.VARCHAR, MigrationLedgerModel.requireColumn(
+                model.getChangeEntity(), MigrationLedgerModel.PROP_BEFORE_IMAGE_KIND).getStdSqlType());
+        assertEquals(StdSqlType.VARCHAR, MigrationLedgerModel.requireColumn(
+                model.getChangeEntity(), MigrationLedgerModel.PROP_BEFORE_IMAGE_REASON).getStdSqlType());
+        IColumnModel content = MigrationLedgerModel.requireColumn(
+                model.getChangeEntity(), MigrationLedgerModel.PROP_BEFORE_IMAGE);
+        assertEquals(StdSqlType.CLOB, content.getStdSqlType(),
+                "the image content is a CLOB, the header stays small");
+        assertFalse(content.isMandatory(), "the before-image columns are additive and nullable");
+
+        // the generated carrier exposes the typed properties
+        assertEquals(String.class,
+                NopDbMigrationChange.class.getMethod("getBeforeImageStatus").getReturnType());
+        assertEquals(String.class,
+                NopDbMigrationChange.class.getMethod("getBeforeImage").getReturnType());
     }
 
     @Test
@@ -230,5 +255,61 @@ class TestMigrationLedgerModel extends AbstractMigrationTestCase {
 
     private static String stripComments(String text) {
         return text.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ");
+    }
+
+    @Test
+    void testOrmLoadWriteRoundTripOfTheBeforeImageColumns() {
+        String querySpace = "default";
+        MigrationLedgerStore store = new MigrationLedgerStore(jdbcTemplate, querySpace);
+        new MigrationHistoryManager(jdbcTemplate, querySpace).ensureHistoryTableExists(dialect);
+
+        NopDbMigrationChange row = store.getLedgerModel().newChangeEntity();
+        row.setVersion("1.0.0");
+        row.setAttempt(1);
+        row.setChangeId("c1");
+        row.setRunKind("APPLY");
+        row.setApplyAttempt(1);
+        row.setChangeOrder(0);
+        row.setChangeType("updateData");
+        row.setState("RUNNING");
+        row.setInstalledOn(LocalDateTime.now());
+        store.insertChange(row);
+
+        String content = "{\"formatVersion\":1,\"identity\":{\"version\":\"1.0.0\","
+                + "\"applyAttempt\":1,\"changeId\":\"c1\",\"changeType\":\"updateData\"},"
+                + "\"structure\":[]}";
+
+        try (OrmTestSupport orm = OrmTestSupport.create(jdbcTemplate,
+                MigrationLedgerModel.ORM_RESOURCE_PATH)) {
+            io.nop.orm.IOrmTemplate template = orm.getOrmTemplate();
+            transactionTemplate.runInTransaction(querySpace,
+                    io.nop.api.core.annotations.txn.TransactionPropagation.REQUIRED, txn -> {
+                        template.runInSession(session -> {
+                            Object pk = new io.nop.db.migration.entity._gen
+                                    .NopDbMigrationChangePkBuilder()
+                                    .setVersion("1.0.0").setAttempt(1).setChangeId("c1").build();
+                            NopDbMigrationChange loaded = (NopDbMigrationChange)
+                                    session.get(NopDbMigrationChange.class.getName(), pk);
+                            assertNotNull(loaded);
+                            assertNull(loaded.getBeforeImageStatus());
+                            loaded.setBeforeImageStatus("CAPTURED");
+                            loaded.setBeforeImageKind("DATA");
+                            loaded.setBeforeImage(content);
+                            session.flush();
+                            return null;
+                        });
+                        return null;
+                    });
+
+            // the dedicated read entries see the ORM-written image
+            NopDbMigrationChange header = store.loadBeforeImageHeader("1.0.0", 1, "c1");
+            assertEquals("CAPTURED", header.getBeforeImageStatus());
+            assertEquals("DATA", header.getBeforeImageKind());
+            assertEquals(content, store.loadBeforeImageContent("1.0.0", 1, "c1"));
+            // ... while the standard load never projects it
+            NopDbMigrationChange standard = store.loadChange("1.0.0", 1, "c1");
+            assertNull(standard.getBeforeImageStatus());
+            assertNull(standard.getBeforeImage());
+        }
     }
 }

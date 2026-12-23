@@ -11,6 +11,8 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.util.StringHelper;
 import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.HandlerKind;
+import io.nop.db.migration.api.IExecutionOnlyProbe;
+import io.nop.db.migration.api.IInverseChangeGenerator;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.Reversibility;
 
@@ -41,6 +43,12 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_UNKNOWN_CHA
  */
 public final class MigrationHandlerRegistry {
     private final Map<String, IMigrationChangeHandler> handlers = new ConcurrentHashMap<>();
+    /**
+     * Internal handlers of before-image driven inverse models. They share this registry's
+     * dispatch (one table, one lookup) but are not part of the public change matrix: the
+     * migration DSL can never produce their types.
+     */
+    private final Map<String, IMigrationChangeHandler> internalHandlers = new ConcurrentHashMap<>();
     private final Set<String> transitionalTypes = ConcurrentHashMap.newKeySet();
 
     /**
@@ -71,8 +79,26 @@ public final class MigrationHandlerRegistry {
         handlers.put(handler.getChangeType(), handler);
     }
 
+    /**
+     * Registers an internal inverse-operation handler. It is reachable through
+     * {@link #get(String)} but excluded from {@link #getChangeTypes()}.
+     */
+    public void registerInternal(IMigrationChangeHandler handler) {
+        validate(handler);
+        IMigrationChangeHandler previous = internalHandlers.putIfAbsent(handler.getChangeType(), handler);
+        if (previous != null) {
+            throw new NopException(ERR_DB_MIGRATION_DUPLICATE_CHANGE_HANDLER)
+                    .param(ARG_CHANGE_TYPE, handler.getChangeType())
+                    .param(ARG_HANDLER_TYPE, previous.getClass().getName());
+        }
+    }
+
     public IMigrationChangeHandler get(String changeType) {
-        return changeType == null ? null : handlers.get(changeType);
+        if (changeType == null) {
+            return null;
+        }
+        IMigrationChangeHandler handler = handlers.get(changeType);
+        return handler != null ? handler : internalHandlers.get(changeType);
     }
 
     /**
@@ -87,7 +113,7 @@ public final class MigrationHandlerRegistry {
                     .param(ARG_CHANGE_ORDER, changeOrder)
                     .param(ARG_VERSION, version);
         }
-        IMigrationChangeHandler handler = handlers.get(changeType);
+        IMigrationChangeHandler handler = get(changeType);
         if (handler == null) {
             throw new NopException(ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE)
                     .param(ARG_CHANGE_TYPE, changeType)
@@ -100,6 +126,11 @@ public final class MigrationHandlerRegistry {
 
     public Set<String> getChangeTypes() {
         return Collections.unmodifiableSet(new TreeSet<>(handlers.keySet()));
+    }
+
+    /** The internal inverse-operation types (never part of the public matrix). */
+    public Set<String> getInternalChangeTypes() {
+        return Collections.unmodifiableSet(new TreeSet<>(internalHandlers.keySet()));
     }
 
     /**
@@ -149,6 +180,23 @@ public final class MigrationHandlerRegistry {
                     .param(ARG_DETAIL, impossible
                             ? "an IMPOSSIBLE reversibility must not declare an inverse change type"
                             : "a reversible change must declare its inverse change type");
+        }
+        // An execution-only probe is not a change type: it has no statement model and never
+        // participates in inverse resolution, so it is outside the inverse-generator
+        // biconditional (its declarations mirror the shadowed type for the existing pins).
+        if (!(handler instanceof IExecutionOnlyProbe)) {
+            IInverseChangeGenerator generator = handler.getInverseGenerator();
+            if (impossible && generator != null) {
+                throw new NopException(ERR_DB_MIGRATION_INVALID_HANDLER_DECLARATION)
+                        .param(ARG_CHANGE_TYPE, changeType)
+                        .param(ARG_DETAIL, "an IMPOSSIBLE reversibility must not provide an inverse generator");
+            }
+            if (!impossible && generator == null) {
+                throw new NopException(ERR_DB_MIGRATION_INVALID_HANDLER_DECLARATION)
+                        .param(ARG_CHANGE_TYPE, changeType)
+                        .param(ARG_DETAIL, "a reversible change must provide its inverse generator "
+                                + "(the inverse type alone is not an implementation)");
+            }
         }
     }
 

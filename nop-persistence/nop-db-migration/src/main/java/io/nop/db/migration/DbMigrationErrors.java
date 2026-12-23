@@ -20,6 +20,7 @@ public interface DbMigrationErrors {
     String ARG_QUERY_SPACE = "querySpace";
     String ARG_DEFAULT_VALUE = "defaultValue";
     String ARG_PRECONDITION_TYPE = "preconditionType";
+    String ARG_PRECONDITION_ID = "preconditionId";
     String ARG_LOCK_NAME = "lockName";
     String ARG_DIALECT_NAME = "dialectName";
     String ARG_NEW_COLUMN_NAME = "newColumnName";
@@ -79,6 +80,7 @@ public interface DbMigrationErrors {
     String ARG_REQUESTED_PROVIDER = "requested";
     String ARG_RESOLVED_PROVIDER = "resolved";
     String ARG_LATEST_VERSION = "latestVersion";
+    String ARG_REQUIRED_EVIDENCE = "requiredEvidence";
 
     ErrorCode ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE = ErrorCode.define(
         "nop.err.db-migration.unknown-change-type",
@@ -87,8 +89,77 @@ public interface DbMigrationErrors {
 
     ErrorCode ERR_DB_MIGRATION_PRECONDITION_FAILED = ErrorCode.define(
         "nop.err.db-migration.precondition-failed",
-        "Precondition of type {preconditionType} failed for migration {version}",
-        ARG_PRECONDITION_TYPE, ARG_VERSION);
+        "Precondition of type {preconditionType} with id [{preconditionId}] failed for migration {version}",
+        ARG_PRECONDITION_TYPE, ARG_PRECONDITION_ID, ARG_VERSION);
+
+    /**
+     * A second checker was registered for the same type token. Registration is a
+     * configuration-time contract with no last-wins behavior.
+     */
+    ErrorCode ERR_DB_MIGRATION_DUPLICATE_PRECONDITION_CHECKER = ErrorCode.define(
+        "nop.err.db-migration.duplicate-precondition-checker",
+        "Duplicate precondition checker for type [{preconditionType}]: already registered by {handlerType}",
+        ARG_PRECONDITION_TYPE, ARG_HANDLER_TYPE);
+
+    /**
+     * A {@code customCondition} XPL expression tried to use a method outside the
+     * read-only query facade (write, DDL, transaction control or raw connection).
+     */
+    ErrorCode ERR_DB_MIGRATION_PRECONDITION_OPERATION_NOT_ALLOWED = ErrorCode.define(
+        "nop.err.db-migration.precondition-operation-not-allowed",
+        "Operation [{action}] is not allowed in a precondition expression",
+        ARG_ACTION);
+
+    /**
+     * A precondition node violates the model contract: missing or duplicate id,
+     * illegal container arity, a leaf missing a mandatory field, a declared type
+     * that contradicts the model class, or a reserved id used by the user.
+     */
+    ErrorCode ERR_DB_MIGRATION_PRECONDITION_MODEL_INVALID = ErrorCode.define(
+        "nop.err.db-migration.precondition-model-invalid",
+        "Invalid precondition model in migration {version} at precondition [{preconditionId}]: {detail}",
+        ARG_VERSION, ARG_PRECONDITION_ID, ARG_DETAIL);
+
+    /**
+     * A precondition model class has no entry in the single type table, or a parsed
+     * type token has no registered checker. It is never skipped silently.
+     */
+    ErrorCode ERR_DB_MIGRATION_UNKNOWN_PRECONDITION_TYPE = ErrorCode.define(
+        "nop.err.db-migration.unknown-precondition-type",
+        "Unknown precondition type [{preconditionType}] in migration {version} at precondition [{preconditionId}]",
+        ARG_PRECONDITION_TYPE, ARG_VERSION, ARG_PRECONDITION_ID);
+
+    /**
+     * A {@code MARK_RAN} precondition action is not applicable to this migration: it is
+     * repeatable (it must run again on every change), or the history row is not the
+     * {@code PENDING} attempt-0 shape (an attempt was already allocated, or a successful
+     * prefix exists). The ledger is never rewritten by the rejection.
+     */
+    ErrorCode ERR_DB_MIGRATION_PRECONDITION_MARK_RAN_NOT_APPLICABLE = ErrorCode.define(
+        "nop.err.db-migration.precondition-mark-ran-not-applicable",
+        "MARK_RAN precondition is not applicable to migration {version} in state [{state}] "
+            + "at attempt {attempt}: {detail}",
+        ARG_VERSION, ARG_STATE, ARG_ATTEMPT, ARG_DETAIL);
+
+    /**
+     * A precondition that needs the command's read-only history view was evaluated without
+     * one (checker-level assembly). It must never answer "not applied" instead.
+     */
+    ErrorCode ERR_DB_MIGRATION_PRECONDITION_HISTORY_UNAVAILABLE = ErrorCode.define(
+        "nop.err.db-migration.precondition-history-unavailable",
+        "Precondition [{preconditionId}] of type {preconditionType} in migration {version} "
+            + "requires the command history view, but none was provided",
+        ARG_PRECONDITION_ID, ARG_PRECONDITION_TYPE, ARG_VERSION);
+
+    /**
+     * A count-based precondition could not read its table. The underlying database error
+     * is the cause; it is never turned into a boolean answer.
+     */
+    ErrorCode ERR_DB_MIGRATION_PRECONDITION_QUERY_FAILED = ErrorCode.define(
+        "nop.err.db-migration.precondition-query-failed",
+        "Precondition [{preconditionId}] of type {preconditionType} in migration {version} "
+            + "failed to query table {tableName}: {detail}",
+        ARG_PRECONDITION_ID, ARG_PRECONDITION_TYPE, ARG_VERSION, ARG_TABLE_NAME, ARG_DETAIL);
 
     ErrorCode ERR_DB_MIGRATION_EXECUTION_FAILED = ErrorCode.define(
         "nop.err.db-migration.execution-failed",
@@ -334,6 +405,17 @@ public interface DbMigrationErrors {
         "nop.err.db-migration.rollback-impossible",
         "Cannot roll back migration {version}: {detail}",
         ARG_VERSION, ARG_DETAIL);
+
+    /**
+     * A handler has no inverse generator that can produce its declared inverse type with
+     * the available evidence. It is a typed rejection: the reason names what is missing and
+     * the required evidence names the source that would unblock the position.
+     */
+    ErrorCode ERR_DB_MIGRATION_INVERSE_NOT_GENERATABLE = ErrorCode.define(
+        "nop.err.db-migration.inverse-not-generatable",
+        "Change {changeId} of type [{changeType}] in migration {version} has no generatable "
+            + "inverse: {reason} (required evidence: {requiredEvidence})",
+        ARG_CHANGE_ID, ARG_CHANGE_TYPE, ARG_VERSION, ARG_REASON, ARG_REQUIRED_EVIDENCE);
 
     /**
      * The upgrade marker holds a stage token the protocol does not know. It is a
@@ -755,6 +837,16 @@ public interface DbMigrationErrors {
         ARG_VERSION, ARG_CHANGE_ID, ARG_DETAIL);
 
     /**
+     * The stored before-image content can not be read: absent, corrupt, of an unknown
+     * {@code formatVersion} or belonging to another change. It is a typed failure, never a
+     * best-effort parse and never "no image". The reason never carries content.
+     */
+    ErrorCode ERR_DB_MIGRATION_BEFORE_IMAGE_UNREADABLE = ErrorCode.define(
+        "nop.err.db-migration.before-image-unreadable",
+        "The before-image of change {changeId} of migration {version} can not be read: {reason}",
+        ARG_VERSION, ARG_CHANGE_ID, ARG_REASON);
+
+    /**
      * A migration entry configuration value is not legal: an unknown enum token, a
      * malformed boolean, a malformed {@code path=mode} item, a duplicate location mode
      * with different modes, ... The key and the actual value are always carried, so the
@@ -814,4 +906,23 @@ public interface DbMigrationErrors {
         "Cannot roll back migration {version}: only the latest applied version can be rolled "
             + "back, but the latest applied version is {latestVersion}",
         ARG_VERSION, ARG_LATEST_VERSION);
+
+    /**
+     * The rollback selector can not select anything: no selector, an impossible count, an
+     * unknown {@code --to} version or an empty selection. The CLI rejects the parameter shape
+     * with exit code 2; the engine rejects the semantic cases with this code.
+     */
+    ErrorCode ERR_DB_MIGRATION_ROLLBACK_SELECTION_INVALID = ErrorCode.define(
+        "nop.err.db-migration.rollback-selection-invalid",
+        "Invalid rollback selection: {detail}",
+        ARG_DETAIL);
+
+    /**
+     * A history row (or a change of the selected version) is in a state the rollback command
+     * may not cross. The row is never skipped silently: the message names the executable path.
+     */
+    ErrorCode ERR_DB_MIGRATION_ROLLBACK_STATE_INVALID = ErrorCode.define(
+        "nop.err.db-migration.rollback-state-invalid",
+        "Cannot roll back migration {version}: {detail}. Next step: {action}",
+        ARG_VERSION, ARG_DETAIL, ARG_ACTION);
 }

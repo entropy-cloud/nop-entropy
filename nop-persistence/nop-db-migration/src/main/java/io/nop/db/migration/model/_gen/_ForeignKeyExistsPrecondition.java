@@ -39,6 +39,13 @@ public abstract class _ForeignKeyExistsPrecondition extends io.nop.db.migration.
     
     /**
      *  
+     * xml name: onFail
+     * 失败动作，缺省 HALT
+     */
+    private io.nop.db.migration.PreconditionOnFail _onFail ;
+    
+    /**
+     *  
      * xml name: schemaName
      * 模式名（可选）
      */
@@ -111,6 +118,25 @@ public abstract class _ForeignKeyExistsPrecondition extends io.nop.db.migration.
         checkAllowChange();
         
         this._id = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: onFail
+     *  失败动作，缺省 HALT
+     */
+    
+    public io.nop.db.migration.PreconditionOnFail getOnFail(){
+      return _onFail;
+    }
+
+    
+    public void setOnFail(io.nop.db.migration.PreconditionOnFail value){
+        checkAllowChange();
+        
+        this._onFail = value;
            
     }
 
@@ -190,6 +216,7 @@ public abstract class _ForeignKeyExistsPrecondition extends io.nop.db.migration.
         out.putNotNull("constraintName",this.getConstraintName());
         out.putNotNull("expect",this.getExpect());
         out.putNotNull("id",this.getId());
+        out.putNotNull("onFail",this.getOnFail());
         out.putNotNull("schemaName",this.getSchemaName());
         out.putNotNull("tableName",this.getTableName());
         out.putNotNull("type",this.getType());
@@ -207,6 +234,7 @@ public abstract class _ForeignKeyExistsPrecondition extends io.nop.db.migration.
         instance.setConstraintName(this.getConstraintName());
         instance.setExpect(this.getExpect());
         instance.setId(this.getId());
+        instance.setOnFail(this.getOnFail());
         instance.setSchemaName(this.getSchemaName());
         instance.setTableName(this.getTableName());
         instance.setType(this.getType());

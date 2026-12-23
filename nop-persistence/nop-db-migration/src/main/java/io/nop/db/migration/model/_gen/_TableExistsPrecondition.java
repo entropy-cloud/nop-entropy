@@ -19,7 +19,7 @@ public abstract class _TableExistsPrecondition extends io.nop.db.migration.model
     /**
      *  
      * xml name: expect
-     * 期望结果：exists(存在) | notExists(不存在)
+     * 期望结果：EXISTS | NOT_EXISTS（缺省按 EXISTS 解释）
      */
     private io.nop.db.migration.PreconditionExpect _expect ;
     
@@ -29,6 +29,13 @@ public abstract class _TableExistsPrecondition extends io.nop.db.migration.model
      * 
      */
     private java.lang.String _id ;
+    
+    /**
+     *  
+     * xml name: onFail
+     * 失败动作，缺省 HALT
+     */
+    private io.nop.db.migration.PreconditionOnFail _onFail ;
     
     /**
      *  
@@ -54,7 +61,7 @@ public abstract class _TableExistsPrecondition extends io.nop.db.migration.model
     /**
      * 
      * xml name: expect
-     *  期望结果：exists(存在) | notExists(不存在)
+     *  期望结果：EXISTS | NOT_EXISTS（缺省按 EXISTS 解释）
      */
     
     public io.nop.db.migration.PreconditionExpect getExpect(){
@@ -85,6 +92,25 @@ public abstract class _TableExistsPrecondition extends io.nop.db.migration.model
         checkAllowChange();
         
         this._id = value;
+           
+    }
+
+    
+    /**
+     * 
+     * xml name: onFail
+     *  失败动作，缺省 HALT
+     */
+    
+    public io.nop.db.migration.PreconditionOnFail getOnFail(){
+      return _onFail;
+    }
+
+    
+    public void setOnFail(io.nop.db.migration.PreconditionOnFail value){
+        checkAllowChange();
+        
+        this._onFail = value;
            
     }
 
@@ -163,6 +189,7 @@ public abstract class _TableExistsPrecondition extends io.nop.db.migration.model
         
         out.putNotNull("expect",this.getExpect());
         out.putNotNull("id",this.getId());
+        out.putNotNull("onFail",this.getOnFail());
         out.putNotNull("schemaName",this.getSchemaName());
         out.putNotNull("tableName",this.getTableName());
         out.putNotNull("type",this.getType());
@@ -179,6 +206,7 @@ public abstract class _TableExistsPrecondition extends io.nop.db.migration.model
         
         instance.setExpect(this.getExpect());
         instance.setId(this.getId());
+        instance.setOnFail(this.getOnFail());
         instance.setSchemaName(this.getSchemaName());
         instance.setTableName(this.getTableName());
         instance.setType(this.getType());

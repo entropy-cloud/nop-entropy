@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef" version="1.0.0" description="eqlCheck dml">
+    <preconditions>
+        <eqlCheck id="bad-eql">
+            <body>delete from TestV2 where id = 1</body>
+        </eqlCheck>
+    </preconditions>
+</migration>

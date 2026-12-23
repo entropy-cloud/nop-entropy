@@ -54,6 +54,7 @@ import io.nop.db.migration.model.UpdateDataChange;
 import io.nop.db.migration.model.RollbackDefinition;
 import io.nop.xlang.xdsl.DslModelParser;
 import io.nop.xlang.xdsl.DslNodeLoader;
+import io.nop.xlang.xdsl.XDslKeys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -68,16 +69,19 @@ import java.util.Set;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_TYPE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_DETAIL;
 import static io.nop.db.migration.DbMigrationErrors.ARG_ELEMENT_NAME;
 import static io.nop.db.migration.DbMigrationErrors.ARG_DECLARED_VALUE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_DERIVED_VALUE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_IDENTITY_FIELD;
 import static io.nop.db.migration.DbMigrationErrors.ARG_MIGRATION_PATH;
+import static io.nop.db.migration.DbMigrationErrors.ARG_PRECONDITION_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DB_TYPE_FILTER_NESTED_CHANGE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EXECUTE_MARK_REMOVED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_IDENTITY_MISMATCH;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEGACY_ELEMENT;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_PRECONDITION_MODEL_INVALID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SQL_REASON_REQUIRED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TYPE_MISMATCH;
 
@@ -204,11 +208,16 @@ public class MigrationFileScanner {
         XNode rawNode = loadRawNode(resource);
         XNode node = DslNodeLoader.INSTANCE.processDslNode(rawNode.cloneInstance(), SCHEMA_PATH,
             IResourceDslNodeLoader.ResolvePhase.merged);
+        // The merge pass marks the node as validated even though only x:extends was
+        // expanded. The typed parse below must still run full xdef validation (key-attr
+        // uniqueness, enum domains, mandatory attributes), so drop the marker.
+        node.removeAttr(XDslKeys.of(node).VALIDATED);
         List<String> legacyWarnings = precheck(node, mode, resource.getPath());
         checkDeclaredType(node, resource);
         checkIdentity(node, resource);
+        normalizePreconditions(node, resource);
 
-        DbMigrationModel model = parseMigration(resource, rawNode);
+        DbMigrationModel model = parseMigration(node);
         MigrationModelValidator.validate(model);
         if (!legacyWarnings.isEmpty()) {
             model.setLegacyWarnings(legacyWarnings);
@@ -226,14 +235,94 @@ public class MigrationFileScanner {
         return toXNode(resource);
     }
 
-    private DbMigrationModel parseMigration(IResource resource, XNode rawNode) {
-        DslModelParser parser = new DslModelParser(SCHEMA_PATH);
-        if (isXml(resource)) {
-            return (DbMigrationModel) parser.parseFromResource(resource);
+    /**
+     * Parses the already merged XNode. The XNode is the entry point for the raw-stage
+     * normalization below (block-level {@code onFail}, {@code expect} spelling), which
+     * must be visible to the typed parser and to the xdef validation that follows.
+     */
+    private DbMigrationModel parseMigration(XNode node) {
+        return (DbMigrationModel) new DslModelParser(SCHEMA_PATH).parseFromNode(node);
+    }
+
+    /**
+     * Raw-XNode-stage normalization of the precondition block (design 02 §八, D1/D5):
+     * <ul>
+     *   <li>a block-level {@code onFail} on {@code <preconditions>} is not part of the
+     *       List-shaped typed model: it is consumed here and synthesized into a single
+     *       root {@code and} node carrying the action. The reserved id keeps the
+     *       identity of the synthesized node unambiguous. No block-level onFail means
+     *       no synthesized node.</li>
+     *   <li>{@code expect="exists|notExists"} is normalized to the enum spelling;
+     *       an absent attribute stays absent (null), so the checksum projection does
+     *       not change for existing files.</li>
+     * </ul>
+     */
+    private void normalizePreconditions(XNode root, IResource resource) {
+        XNode preconditions = root.childByTag("preconditions");
+        if (preconditions == null) {
+            return;
         }
-        // non-XML resources are not readable by the XML text parser: feed the
-        // converted XNode instead so Delta/include/extend still run in the parser
-        return (DbMigrationModel) parser.parseFromNode(rawNode);
+
+        String version = root.attrText("version");
+        String blockOnFail = preconditions.attrText("onFail");
+        if (blockOnFail != null) {
+            preconditions.removeAttr("onFail");
+            String action = blockOnFail.trim();
+            if (action.isEmpty()) {
+                throw invalidPrecondition(version, MigrationModelValidator.ROOT_PRECONDITION_ID,
+                    "block-level onFail must not be empty");
+            }
+
+            List<XNode> children = new ArrayList<>();
+            for (XNode child : preconditions.getChildren()) {
+                if (child.isElementNode()) {
+                    children.add(child);
+                }
+            }
+            if (children.isEmpty()) {
+                throw invalidPrecondition(version, MigrationModelValidator.ROOT_PRECONDITION_ID,
+                    "block-level onFail requires at least one precondition");
+            }
+
+            XNode rootAnd = XNode.make("and");
+            rootAnd.setAttr("id", MigrationModelValidator.ROOT_PRECONDITION_ID);
+            rootAnd.setAttr("onFail", action);
+            for (XNode child : children) {
+                child.detach();
+                rootAnd.appendChild(child);
+            }
+            preconditions.appendChild(rootAnd);
+            LOG.debug("nop.db-migration.preconditions.block-on-fail: path={}, onFail={}, children={}",
+                resource.getPath(), action, children.size());
+        }
+
+        normalizeExpect(preconditions);
+    }
+
+    /**
+     * Normalizes the two historical spellings of {@code expect}. Any other value is left
+     * untouched so the xdef enum parser rejects it as a typed error; null stays null.
+     */
+    private void normalizeExpect(XNode node) {
+        for (XNode child : node.getChildren()) {
+            if (!child.isElementNode()) {
+                continue;
+            }
+            String expect = child.attrText("expect");
+            if ("exists".equals(expect)) {
+                child.setAttr("expect", "EXISTS");
+            } else if ("notExists".equals(expect)) {
+                child.setAttr("expect", "NOT_EXISTS");
+            }
+            normalizeExpect(child);
+        }
+    }
+
+    private static NopException invalidPrecondition(String version, String id, String detail) {
+        return new NopException(ERR_DB_MIGRATION_PRECONDITION_MODEL_INVALID)
+            .param(ARG_VERSION, version)
+            .param(ARG_PRECONDITION_ID, id)
+            .param(ARG_DETAIL, detail);
     }
 
     private static boolean isXml(IResource resource) {

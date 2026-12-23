@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef" version="1.0.1" description="no block onFail">
+    <preconditions>
+        <and id="plain-and">
+            <tableExists id="plain-table" tableName="t1"/>
+            <or id="plain-or">
+                <dbms id="plain-dbms" dbTypes="h2"/>
+                <viewExists id="plain-view" viewName="v1"/>
+            </or>
+        </and>
+    </preconditions>
+</migration>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sequence cell 3: MARK_RAN skips the changeset and writes a MARKED_RAN history row. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="3.0.0"
+           description="sequence mark ran">
+    <preconditions>
+        <and id="v3-and" onFail="MARK_RAN">
+            <tableExists id="v3-missing" tableName="seq_v3_missing_t"/>
+            <dbms id="v3-dbms" dbTypes="h2"/>
+        </and>
+    </preconditions>
+    <changeset>
+        <createTable id="create-seq-mark-ran" name="seq_mark_ran_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

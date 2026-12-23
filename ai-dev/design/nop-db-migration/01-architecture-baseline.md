@@ -131,12 +131,13 @@ flowchart TB
 
 行为契约：
 
-1. 持锁并强制主库；按目标倒序选择已应用的版本。
-2. 每个版本先写回滚运行记录，再按变更逆序执行逆操作；已补偿的变更跳过。
-3. 逆操作优先取显式 `<rollback>`，否则取逆注册表；`IMPOSSIBLE` 或未授权的破坏性逆操作立即停止。
-4. 全部成功才置 `ROLLED_BACK`；任一失败置 `DIRTY`，已完成记录保留。
+1. 持锁并强制主库；恰好一个选择器（`--last` / `--count N` / `--to V`，`--version V` 是保留的兼容别名），按版本比较器而不是字符串序降序选择已应用版本。baseline 行排除且不阻塞；fake / `MARKED_RAN` 行被选中即整个命令类型化拒绝。
+2. 任何写入前完成全部预检：下界之上的 history 行状态门、迁移模型唯一可解析、`rollback/impossible=true` 拒绝、每个正向位置都有逆操作且可渲染、破坏性逆操作已授权、无 `RUNNING` 行。任一失败零写入、零 DDL。
+3. 每个版本一条独立回滚运行记录（attempt），再按变更逆序执行逆操作；已 `SUCCEEDED` 的逆操作行与已 `COMPENSATED` 的正向行跳过，`ALREADY_SATISFIED` 的正向位置不产生逆操作。
+4. 逆操作优先取显式 `<rollback>`，否则取逆注册表；`IMPOSSIBLE` 或未授权的破坏性逆操作立即停止。
+5. 全部成功才置 `ROLLED_BACK`；任一失败置 `DIRTY` 并停止，不回滚更早版本，已完成记录保留。`DIRTY` 不能由回滚命令直接续跑（先经 `repair` / `--resume`）；`ROLLING_BACK` 只能由 `--version V` 在同一 attempt 内续跑。
 
-回滚是独立命令，有自己的运行记录（attempt）与变更行；它引用并补偿正向尝试的变更行，不覆盖它们。失败补偿的边界见 §八。
+回滚是独立命令，有自己的运行记录（attempt）与变更行；它引用并补偿正向尝试的变更行，不覆盖它们。选择、预检、dry-run 与失败/重入语义以 [04-execution-recovery-and-operations.md](04-execution-recovery-and-operations.md) §6.3 为准。失败补偿的边界见 §八。
 
 命名契约：回滚运行写入 history 的 `attempt`（本行所属运行）与 `attempt_kind=ROLLBACK`，被补偿的正向 attempt 保留在 `apply_attempt`，不被回滚 attempt 覆盖；每条逆操作写入 change 行（`run_kind=ROLLBACK`、`attempt`=回滚 attempt、`apply_attempt`=被补偿的正向 attempt）。逆操作成功后，对应正向行写 `compensated_by_attempt`（指向回滚 attempt）并推进到 `COMPENSATED`；逆操作失败时正向行记 `COMPENSATION_FAILED`，且不写 `compensated_by_attempt`。可重复迁移只补偿当前 `apply_attempt` 的正向行，更早 attempt 仅保留审计。
 
@@ -170,6 +171,12 @@ flowchart TB
 - `MigrationHistory` 的 `version` 唯一；`MigrationChange` 的 `(version, attempt, change_id)` 唯一。
 - repair 补偿的例外：补偿 attempt 只写在 `MigrationChange` 上，`MigrationHistory` 保持被补偿的 APPLY attempt 与 `DIRTY` 状态（见 §5.3）。
 
+**before-image 的存储与读取边界**（见 [02-migration-model.md](02-migration-model.md) §七）：
+
+- before-image 属于 `MigrationChange`：头部（状态、已捕获方面、原因）是可单独读取的小列，图像内容是可空 CLOB。头部是唯一事实源；内容文档只含身份与 payload，重复头部字段时必须与列相等，否则视为不可读。
+- 标准账本读取（history/change 行、残留扫描、repair、rollback 计划）**永不投影内容列**；只有逆生成器在同一次调用内通过内部 seam 读取内容。内容永不进入日志、错误消息或指标。
+- 新增列是可空加列，属于账本既有的「只加列/建索引」自愈加列范围，不需要新的升级阶段；旧行缺列即为「未捕获」，不是损坏。
+
 引导与自愈：
 
 - 表结构自愈只做“加列/建索引”：`existsColumn` 探测 + `DdlSqlCreator.addColumn`，永不自动删列、改名或改类型。
@@ -192,7 +199,7 @@ stateDiagram-v2
     DIRTY --> RUNNING: repair --resume (guards ok)
     DIRTY --> SUCCEEDED: repair --mark-applied
     DIRTY --> PENDING: repair --compensate
-    PENDING --> MARKED_RAN: baseline / migrate --fake
+    PENDING --> MARKED_RAN: baseline / migrate --fake / precondition MARK_RAN
     SUCCEEDED --> ROLLING_BACK: beginRollback
     ROLLING_BACK --> ROLLED_BACK: completeRollback
     ROLLING_BACK --> DIRTY: compensation failed
@@ -271,7 +278,7 @@ history 的 `FAILED` / `DIRTY` 复位只允许由显式的 `repair` 子动作执
 - **补偿只限失败迁移的成功前缀**，永不跨迁移。
 - **补偿失败即 `DIRTY`**，不得继续执行后续迁移。
 - **`failOnError=false` 只影响“是否继续执行后续迁移”**，不能让失败迁移被记成成功。
-- **阻塞性校验不受 `failOnError` 影响**：checksum 不匹配、缺失迁移、乱序、`DIRTY`/`RUNNING`、方言不支持、未知变更类型永远停止命令。
+- **阻塞性校验不受 `failOnError` 影响**：checksum 不匹配、缺失迁移、乱序、`DIRTY`/`RUNNING`、方言不支持、未知变更类型、前置条件 `HALT` 永远停止命令。
 
 ## 九、模块边界与依赖
 
@@ -372,3 +379,5 @@ flowchart LR
 - [04-execution-recovery-and-operations.md](04-execution-recovery-and-operations.md)：检查点、恢复、回滚与运维细节。
 - `ai-dev/design/nop-orm-data-migration-pipeline-design.md`：数据搬迁编排；与本引擎共享“显式状态机 + 断点 + 幂等”的思想，但对象不同。
 - `docs-for-ai/02-core-guides/model-first-development.md`：ORM 模型与 schema 初始化/升级路径的平台使用规范。
+
+`PENDING → MARKED_RAN` 是唯一的「已应用但未执行」边：前置条件 `MARK_RAN` 在 PENDING attempt-0 行上写入 `MARKED_RAN`，不分配 attempt、不写 change 行、不写 `SUCCEEDED`，并对可重复迁移与已有执行证据的行类型化拒绝。`MARKED_RAN` 参与 applied 判定，但跳过 checksum 比较，且被回滚选择门拒绝；`MARKED_RAN → PENDING` 只保留给显式的取消标记操作（`rollback --fake`），普通命令不得执行。

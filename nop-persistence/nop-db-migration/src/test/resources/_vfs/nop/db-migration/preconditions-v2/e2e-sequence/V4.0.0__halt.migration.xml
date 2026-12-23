@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sequence cell 4: HALT stops the command; the PENDING row is retryable after the repair. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="4.0.0"
+           description="sequence halt">
+    <preconditions>
+        <and id="v4-and">
+            <tableExists id="v4-missing" tableName="seq_v4_missing_t"/>
+            <dbms id="v4-dbms" dbTypes="h2"/>
+        </and>
+    </preconditions>
+    <changeset>
+        <createTable id="create-seq-halt" name="seq_halt_t">
+            <columns>
+                <column name="id" type="BIGINT" primaryKey="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+</migration>

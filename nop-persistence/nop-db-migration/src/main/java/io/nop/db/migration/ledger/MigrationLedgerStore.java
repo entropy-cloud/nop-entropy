@@ -288,6 +288,40 @@ public class MigrationLedgerStore {
     }
 
     /**
+     * Writes the {@code PENDING -> MARKED_RAN} transition of a precondition {@code MARK_RAN}
+     * action (design 01 §6.2, plan D4). The history row keeps its seed shape: no APPLY attempt
+     * is allocated ({@code attempt} / {@code attempt_kind} / {@code apply_attempt} are not
+     * touched), no change row is written and {@code fake} stays untouched. The current model's
+     * checksum, checksum version and install audit are saved in the same conditional update.
+     *
+     * <p>The fencing predicate is version + expected state + expected attempt: zero updated
+     * rows is a typed {@code CONCURRENT_MODIFICATION}, never a retry.</p>
+     */
+    public void markRan(String version, int expectedAttempt, Map<String, Object> metadata) {
+        LedgerStateMachine.requireHistoryTransition(version, LedgerStates.PENDING,
+                LedgerStates.MARKED_RAN, false);
+
+        List<Object> params = new ArrayList<>();
+        StringBuilder set = new StringBuilder();
+        set.append(historyColumn("state")).append(" = ?, ")
+                .append(historyColumn("updateTime")).append(" = ?");
+        params.add(LedgerStates.MARKED_RAN);
+        params.add(now());
+        appendMetadata(set, params, metadata);
+
+        String sql = "UPDATE " + historyTable() + " SET " + set
+                + " WHERE " + historyColumn("version") + " = ?"
+                + " AND " + historyColumn("state") + " = ?"
+                + " AND " + historyColumn("attempt") + " = ?";
+        params.add(version);
+        params.add(LedgerStates.PENDING);
+        params.add(expectedAttempt);
+
+        conditionalUpdate("mark-migration-ran", sql, params, version, LedgerStates.PENDING,
+                expectedAttempt, LedgerStates.MARKED_RAN);
+    }
+
+    /**
      * Starts a rollback run: {@code SUCCEEDED -> ROLLING_BACK} with a new attempt and
      * {@code attempt_kind=ROLLBACK}. The forward {@code apply_attempt} is preserved.
      *
@@ -730,6 +764,100 @@ public class MigrationLedgerStore {
                 .name("insert-migration-change").sql(sql, values).end());
     }
 
+    // ------------------------------------------------------------------
+    // before-image columns (plan D5)
+    // ------------------------------------------------------------------
+
+    /**
+     * Reads only the small before-image header columns ({@code status} / {@code kind} /
+     * {@code reason}) of one change row. The content CLOB is never selected. Returns
+     * {@code null} when the row (or the table) does not exist.
+     */
+    public NopDbMigrationChange loadBeforeImageHeader(String version, int attempt, String changeId) {
+        if (!jdbcTemplate.existsTable(querySpace, MigrationLedgerModel.CHANGE_TABLE_NAME)) {
+            return null;
+        }
+        List<IColumnModel> columns = beforeImageHeaderColumns();
+        String sql = "SELECT " + selectList(columns) + " FROM " + changeTable()
+                + " WHERE " + changeColumn("version") + " = ?"
+                + " AND " + changeColumn("attempt") + " = ?"
+                + " AND " + changeColumn("changeId") + " = ?";
+
+        final NopDbMigrationChange[] result = new NopDbMigrationChange[1];
+        jdbcTemplate.executeQuery(
+                SQL.begin().querySpace(querySpace).name("load-migration-before-image-header")
+                        .sql(sql, version, attempt, changeId).end(),
+                dataSet -> {
+                    for (IDataRow row : dataSet) {
+                        NopDbMigrationChange entity = ledgerModel.newChangeEntity();
+                        readInto(row, entity, columns);
+                        result[0] = entity;
+                        break;
+                    }
+                    return null;
+                });
+        return result[0];
+    }
+
+    /**
+     * Reads only the before-image content CLOB of one change row. It is the single content
+     * entry of the ledger and is only called by the inverse generation, never by a standard
+     * load or a log path. Returns {@code null} when the row (or the content) is absent.
+     */
+    public String loadBeforeImageContent(String version, int attempt, String changeId) {
+        if (!jdbcTemplate.existsTable(querySpace, MigrationLedgerModel.CHANGE_TABLE_NAME)) {
+            return null;
+        }
+        String sql = "SELECT " + changeColumn(MigrationLedgerModel.PROP_BEFORE_IMAGE) + " FROM " + changeTable()
+                + " WHERE " + changeColumn("version") + " = ?"
+                + " AND " + changeColumn("attempt") + " = ?"
+                + " AND " + changeColumn("changeId") + " = ?";
+
+        final String[] result = new String[1];
+        jdbcTemplate.executeQuery(
+                SQL.begin().querySpace(querySpace).name("load-migration-before-image-content")
+                        .sql(sql, version, attempt, changeId).end(),
+                dataSet -> {
+                    for (IDataRow row : dataSet) {
+                        result[0] = row.getString(0);
+                        break;
+                    }
+                    return null;
+                });
+        return result[0];
+    }
+
+    /**
+     * Writes the before-image header and content of a change row that is still
+     * {@code RUNNING}. The state is a fencing predicate and is never changed by this write:
+     * the capture is evidence attached to the intent row, not a change-level transition.
+     * Zero updated rows is a typed conflict, never a retry.
+     */
+    public void updateBeforeImage(NopDbMigrationChange row, String status, String kind,
+                                  String reason, String content) {
+        String sql = "UPDATE " + changeTable() + " SET "
+                + changeColumn(MigrationLedgerModel.PROP_BEFORE_IMAGE_STATUS) + " = ?, "
+                + changeColumn(MigrationLedgerModel.PROP_BEFORE_IMAGE_KIND) + " = ?, "
+                + changeColumn(MigrationLedgerModel.PROP_BEFORE_IMAGE_REASON) + " = ?, "
+                + changeColumn(MigrationLedgerModel.PROP_BEFORE_IMAGE) + " = ?"
+                + " WHERE " + changeColumn("version") + " = ?"
+                + " AND " + changeColumn("attempt") + " = ?"
+                + " AND " + changeColumn("changeId") + " = ?"
+                + " AND " + changeColumn("state") + " = ?";
+
+        long updated = jdbcTemplate.executeUpdate(SQL.begin().querySpace(querySpace)
+                .name("update-migration-before-image").sql(sql, status, kind, reason, content,
+                        row.getVersion(), row.getAttempt(), row.getChangeId(), LedgerStates.RUNNING).end());
+        if (updated != 1) {
+            NopDbMigrationChange actual = loadChange(row.getVersion(), row.getAttempt(), row.getChangeId());
+            throw changeConcurrentModification(row, LedgerStates.RUNNING, "BEFORE_IMAGE", actual);
+        }
+        row.setBeforeImageStatus(status);
+        row.setBeforeImageKind(kind);
+        row.setBeforeImageReason(reason);
+        row.setBeforeImage(content);
+    }
+
     /**
      * Conditional update of a change row ({@code RUNNING -> SUCCEEDED/FAILED}). Zero rows
      * is a fencing failure: typed conflict, never a retry.
@@ -1017,7 +1145,34 @@ public class MigrationLedgerStore {
     }
 
     private List<IColumnModel> changeColumns() {
-        return new ArrayList<>(ledgerModel.getChangeEntity().getColumns());
+        // the before-image columns (especially the content CLOB) are excluded from every
+        // standard projection: they are only reachable through the dedicated entries above
+        List<IColumnModel> columns = new ArrayList<>();
+        for (IColumnModel column : ledgerModel.getChangeEntity().getColumns()) {
+            if (!isBeforeImageColumn(column.getName())) {
+                columns.add(column);
+            }
+        }
+        return columns;
+    }
+
+    private List<IColumnModel> beforeImageHeaderColumns() {
+        // the identity columns make the returned carrier addressable; the content CLOB is
+        // never part of this projection
+        List<IColumnModel> columns = new ArrayList<>(ledgerModel.getChangeEntity().getPkColumns());
+        for (String prop : MigrationLedgerModel.CHANGE_BEFORE_IMAGE_HEADER_PROPS) {
+            columns.add(MigrationLedgerModel.requireColumn(ledgerModel.getChangeEntity(), prop));
+        }
+        return columns;
+    }
+
+    private static boolean isBeforeImageColumn(String propName) {
+        for (String prop : MigrationLedgerModel.CHANGE_BEFORE_IMAGE_PROPS) {
+            if (prop.equals(propName)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String selectList(List<IColumnModel> columns) {

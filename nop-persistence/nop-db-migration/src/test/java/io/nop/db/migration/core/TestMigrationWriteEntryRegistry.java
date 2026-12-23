@@ -83,6 +83,7 @@ class TestMigrationWriteEntryRegistry {
         assertEquals(new TreeSet<>(Set.of(
                 "MigrationEngine#migrate(MigrationContext) [COMMAND]",
                 "MigrationEngine#rollback(DbMigrationModel, MigrationContext) [COMMAND]",
+                "MigrationEngine#rollback(RollbackSelection, MigrationContext) [COMMAND]",
                 "MigrationEngine#rollback(String, MigrationContext) [COMMAND]",
                 "MigrationEngine#repair(MigrationRepairRequest, MigrationContext) [COMMAND]",
                 "MigrationEngine#upgradeLedger(LedgerUpgradeOptions, MigrationContext) [COMMAND]",
@@ -91,12 +92,20 @@ class TestMigrationWriteEntryRegistry {
     }
 
     @Test
-    void testEveryFacadeMethodIsARegisteredCommand() throws Exception {
+    void testEveryFacadeMethodIsRegisteredAndOnlyThePreviewIsANonCommand() throws Exception {
         for (Method facadeMethod : IMigrationEngine.class.getDeclaredMethods()) {
             Method implementation = MigrationEngine.class.getMethod(
                     facadeMethod.getName(), facadeMethod.getParameterTypes());
-            assertTrue(MigrationWriteEntryRegistry.isCommand(implementation),
-                    "a facade command is a writing entry and must be registered: " + implementation);
+            assertNotNull(MigrationWriteEntryRegistry.find(implementation),
+                    "every facade method must be registered: " + implementation);
+            if ("planRollback".equals(facadeMethod.getName())) {
+                assertFalse(MigrationWriteEntryRegistry.isCommand(implementation),
+                        "the dry-run preview is read-only and takes no whole-command lock: "
+                                + implementation);
+            } else {
+                assertTrue(MigrationWriteEntryRegistry.isCommand(implementation),
+                        "a facade command is a writing entry and must be registered: " + implementation);
+            }
         }
     }
 

@@ -8,16 +8,12 @@
 package io.nop.db.migration.core;
 
 import io.nop.api.core.exceptions.NopException;
-import io.nop.db.migration.api.BeforeImage;
-import io.nop.db.migration.api.BeforeImageKey;
-import io.nop.db.migration.api.BeforeImageRequirement;
 import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.GuardKind;
 import io.nop.db.migration.api.GuardOutcome;
 import io.nop.db.migration.api.GuardResult;
-import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.IBeforeImageProvider;
-import io.nop.db.migration.api.Reversibility;
+import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.entity.NopDbMigrationChange;
 import io.nop.db.migration.ledger.LedgerRunKind;
 import io.nop.db.migration.ledger.LedgerStates;
@@ -30,10 +26,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
-import static io.nop.db.migration.DbMigrationErrors.ARG_DETAIL;
-import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_BEFORE_IMAGE_INVALID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_GUARD_CONFLICT;
 
 /**
@@ -102,20 +94,18 @@ public final class CompensabilityEvaluator {
 
         adjudicateFailedChange(rows, prefix, changeset, handlers, guardEvaluator, report);
 
-        if (migration.getRollback() != null && Boolean.TRUE.equals(migration.getRollback().isImpossible())) {
-            report.addIssue(CompensabilityReason.ROLLBACK_IMPOSSIBLE_DECLARED, null,
-                    "the migration marks rollback/impossible=true: it is never compensated, not even with "
-                            + "allow-destructive-rollback");
-            return report;
+        // the single inverse resolution: explicit <rollback> as a whole, otherwise the inverse
+        // registry of the handler table; destructive policy is adjudicated inside it
+        InverseResolution resolution = resolveInverse(request, handlers);
+        report.setInverseResolution(resolution);
+        for (CompensabilityIssue issue : resolution.getIssues()) {
+            report.addIssue(issue);
         }
-
-        boolean hasRollbackChanges = migration.getRollback() != null
-                && migration.getRollback().getChanges() != null;
-        List<DbChangeModel> inverse = inverseChanges(migration);
-        if (hasRollbackChanges && inverse.size() != changeset.size()) {
-            report.addIssue(CompensabilityReason.PAIRING_COUNT_MISMATCH, null,
-                    "the rollback changeset has " + inverse.size() + " change(s) but the forward changeset has "
-                            + changeset.size() + ": the positions can not be paired one to one");
+        if (resolution.isDestructive()) {
+            report.setDestructive(true);
+        }
+        if (report.hasIssue(CompensabilityReason.ROLLBACK_IMPOSSIBLE_DECLARED)
+                || report.hasIssue(CompensabilityReason.PAIRING_COUNT_MISMATCH)) {
             return report;
         }
 
@@ -149,112 +139,28 @@ public final class CompensabilityEvaluator {
                         "no handler is registered for change type [" + modelChange.getType() + "]");
                 continue;
             }
-            DbChangeModel inverseChange = inverse.isEmpty() ? null : inverse.get(inverse.size() - 1 - j);
+            DbChangeModel inverseChange = resolution.inverseFor(j, prefix);
             if (inverseChange == null) {
-                ChangeDeclarations declarations = handler.getDeclarations();
-                if (declarations.hasInverse()) {
+                // the resolver already recorded the typed reason of the position; only an
+                // unexplained hole would be a silent skip, so it gets its own issue
+                if (!hasIssueFor(report, row.getChangeId())) {
                     report.addIssue(CompensabilityReason.INVERSE_REGISTRY_UNAVAILABLE, row.getChangeId(),
-                            "the handler declares inverse change type [" + declarations.getInverseChangeType()
-                                    + "] but the inverse registry is not available (WI11) and the migration "
-                                    + "declares no explicit <rollback> entry at the paired position");
-                } else {
-                    report.addIssue(CompensabilityReason.INVERSE_SOURCE_MISSING, row.getChangeId(),
-                            "there is neither an explicit <rollback> entry at the paired position nor a "
-                                    + "declared inverse change type");
+                            "the inverse resolution produced no inverse for this position "
+                                    + "without a specific reason");
                 }
                 continue;
             }
-            if (handlers.get(inverseChange.getType()) == null) {
-                report.addIssue(CompensabilityReason.PAIRING_POSITION_MISSING, row.getChangeId(),
-                        "the paired inverse change " + inverseChange.getId() + " of type ["
-                                + inverseChange.getType() + "] is not supported by any handler");
-                continue;
-            }
-            if (inverseChange.getId() == null || inverseChange.getId().isEmpty()) {
-                report.addIssue(CompensabilityReason.PAIRING_POSITION_MISSING, row.getChangeId(),
-                        "the paired inverse change at position " + j + " has no change id");
-                continue;
-            }
-            evaluateReversibility(request, row, handler, report);
         }
         return report;
     }
 
-    private static void evaluateReversibility(CompensationRequest request, NopDbMigrationChange row,
-                                              IMigrationChangeHandler handler,
-                                              CompensabilityReport report) {
-        ChangeDeclarations declarations = handler.getDeclarations();
-        Reversibility reversibility = declarations.getReversibility();
-        boolean allowDestructive = request.isAllowDestructive();
-
-        switch (reversibility) {
-            case EXACT:
-                return;
-            case CONDITIONAL: {
-                BeforeImageRequirement required = declarations.getBeforeImageRequirement();
-                IBeforeImageProvider provider = request.getBeforeImageProvider();
-                if (provider == null) {
-                    if (allowDestructive) {
-                        report.setDestructive(true);
-                        return;
-                    }
-                    report.addIssue(CompensabilityReason.BEFORE_IMAGE_REQUIRED, row.getChangeId(),
-                            "the change is CONDITIONAL and needs a captured before-image of kind "
-                                    + required + ": no before-image provider is configured and "
-                                    + "allow-destructive-rollback is false");
-                    return;
-                }
-                BeforeImage image = provider.lookup(
-                        new BeforeImageKey(row.getVersion(), request.getApplyAttempt(), row.getChangeId()),
-                        required);
-                if (image == null) {
-                    throw new NopException(ERR_DB_MIGRATION_BEFORE_IMAGE_INVALID)
-                            .param(ARG_VERSION, row.getVersion())
-                            .param(ARG_CHANGE_ID, row.getChangeId())
-                            .param(ARG_DETAIL, "the before-image provider returned null instead of a "
-                                    + "CAPTURED / NOT_CAPTURED / UNREADABLE answer");
-                }
-                if (image.satisfies(required)) {
-                    return;
-                }
-                if (image.getStatus() == BeforeImage.Status.UNREADABLE) {
-                    report.addIssue(CompensabilityReason.BEFORE_IMAGE_UNREADABLE, row.getChangeId(),
-                            "the before-image of kind " + required + " can not be read: " + image.getReason());
-                    return;
-                }
-                if (allowDestructive) {
-                    // explicit rollback + explicit destructive permission: the operator accepts the loss
-                    report.setDestructive(true);
-                    return;
-                }
-                report.addIssue(CompensabilityReason.BEFORE_IMAGE_REQUIRED, row.getChangeId(),
-                        "the change is CONDITIONAL and the before-image of kind " + required
-                                + " is not available (" + image.getStatus()
-                                + (image.getReason() == null ? "" : ": " + image.getReason())
-                                + "); a destructive inverse needs allow-destructive-rollback");
-                return;
+    private static boolean hasIssueFor(CompensabilityReport report, String changeId) {
+        for (CompensabilityIssue issue : report.getIssues()) {
+            if (changeId != null && changeId.equals(issue.getChangeId())) {
+                return true;
             }
-            case LOSSY:
-                if (allowDestructive) {
-                    report.setDestructive(true);
-                    return;
-                }
-                report.addIssue(CompensabilityReason.DESTRUCTIVE_NOT_ALLOWED, row.getChangeId(),
-                        "the change is LOSSY (the inverse restores structure but not data): "
-                                + "allow-destructive-rollback is required");
-                return;
-            case IMPOSSIBLE:
-            default:
-                if (allowDestructive) {
-                    // M6: handler IMPOSSIBLE is allowed only with an explicit <rollback> and the
-                    // destructive permission; rollback/impossible=true was rejected above
-                    report.setDestructive(true);
-                    return;
-                }
-                report.addIssue(CompensabilityReason.DESTRUCTIVE_NOT_ALLOWED, row.getChangeId(),
-                        "the handler declares no provably lossless inverse (IMPOSSIBLE): the explicit "
-                                + "<rollback> is destructive and needs allow-destructive-rollback");
         }
+        return false;
     }
 
     private static void adjudicateFailedChange(List<NopDbMigrationChange> rows, int prefix,
@@ -368,13 +274,26 @@ public final class CompensabilityEvaluator {
                 || LedgerStates.COMPENSATION_FAILED.equals(state);
     }
 
-    /** The explicit rollback changeset in execution order ({@code reverse(rollback)}). */
-    static List<DbChangeModel> inverseChanges(DbMigrationModel migration) {
-        if (migration.getRollback() == null || migration.getRollback().getChanges() == null) {
-            return Collections.emptyList();
-        }
-        List<DbChangeModel> reversed = new ArrayList<>(migration.getRollback().getChanges());
-        Collections.reverse(reversed);
-        return reversed;
+    /**
+     * The single inverse resolution of one compensation request: the same resolver the
+     * rollback command uses, over the successful prefix.
+     */
+    static InverseResolution resolveInverse(CompensationRequest request, MigrationHandlerRegistry handlers) {
+        return resolveInverse(request, handlers, request.getBeforeImageProvider());
+    }
+
+    /**
+     * The same resolution with an explicit provider (the command session's one). It exists so
+     * a re-plan can not silently fall back to another provider instance.
+     */
+    static InverseResolution resolveInverse(CompensationRequest request, MigrationHandlerRegistry handlers,
+                                            IBeforeImageProvider beforeImageProvider) {
+        DbMigrationModel migration = request.getMigration();
+        List<DbChangeModel> changeset = migration.getChangeset() == null
+                ? Collections.emptyList() : migration.getChangeset();
+        int prefix = executedPrefixSize(applyRows(request.getResidue(), null));
+        return new InverseChangeResolver(handlers).resolve(migration, changeset, prefix,
+                new InverseResolutionContext(request.getApplyAttempt(), request.isAllowDestructive(),
+                        beforeImageProvider, null));
     }
 }

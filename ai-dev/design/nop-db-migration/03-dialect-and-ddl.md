@@ -115,6 +115,8 @@ flowchart LR
 - **大小写**：由方言的 `getTableNameCase` / `getColumnNameCase` 与 `normalize*` 决定；迁移文件不写数据库大小写形式。
 - **保留字**：`isReservedKeyword` 命中时由转义处理，不靠用户手工加引号。
 
+**before-image 列的方言边界**：图像头部（状态、已捕获方面、原因）是普通 `VARCHAR`，图像内容是账本 ORM 模型声明的 `CLOB`；两者的列名与类型都由 `IEntityModel` 经 `DdlSqlCreator` 渲染，迁移模块不手写类型或 DDL。`IDialect` 不暴露 CLOB 上限，因此捕获把方言声明的单值最大字符载荷当作**已知的保守容量**判界；若数据库仍以 data-too-long 类错误拒绝写入，按 nop-dao 的**类型化错误码**（不是错误文本）映射为「未捕获」，绝不让 apply 失败。读取与投影边界见 [01-architecture-baseline.md](01-architecture-baseline.md) §6.1。
+
 ## 六、不支持的方言能力
 
 当渲染器发现方言不支持某个变更所需的能力时：

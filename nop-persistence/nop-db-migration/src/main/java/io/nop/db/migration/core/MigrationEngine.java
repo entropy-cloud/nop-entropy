@@ -19,9 +19,12 @@ import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.dao.jdbc.datasource.ReadWriteHint;
 import io.nop.db.migration.RunOnChange;
+import io.nop.db.migration.PreconditionOnFail;
 import io.nop.db.migration.api.IMigrationEngine;
+import io.nop.db.migration.api.BeforeImage;
+import io.nop.db.migration.api.BeforeImageKey;
+import io.nop.db.migration.api.BeforeImageRequirement;
 import io.nop.db.migration.api.IExecutionOnlyProbe;
-import io.nop.db.migration.api.IBeforeImageProvider;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.IMigrationRenderer;
 import io.nop.db.migration.api.GuardEvaluationContext;
@@ -29,7 +32,6 @@ import io.nop.db.migration.api.GuardOutcome;
 import io.nop.db.migration.api.GuardKind;
 import io.nop.db.migration.api.GuardResult;
 import io.nop.db.migration.api.Atomicity;
-import io.nop.db.migration.api.BeforeImage;
 import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.api.ReplayClass;
@@ -43,11 +45,22 @@ import io.nop.db.migration.model.ForeignKeyExistsPrecondition;
 import io.nop.db.migration.model.IndexExistsPrecondition;
 import io.nop.db.migration.model.TableExistsPrecondition;
 import io.nop.db.migration.precondition.ColumnExistsChecker;
+import io.nop.db.migration.precondition.ChangeSetAppliedChecker;
 import io.nop.db.migration.precondition.CustomConditionChecker;
+import io.nop.db.migration.precondition.DbmsChecker;
+import io.nop.db.migration.precondition.EqlCheckChecker;
 import io.nop.db.migration.precondition.ForeignKeyExistsChecker;
 import io.nop.db.migration.precondition.IPreconditionChecker;
 import io.nop.db.migration.precondition.IndexExistsChecker;
+import io.nop.db.migration.precondition.PreconditionEvaluationContext;
+import io.nop.db.migration.precondition.PreconditionEvaluationResult;
+import io.nop.db.migration.precondition.PreconditionEvaluator;
+import io.nop.db.migration.precondition.PreconditionFailure;
+import io.nop.db.migration.precondition.RowCountChecker;
+import io.nop.db.migration.precondition.SequenceExistsChecker;
 import io.nop.db.migration.precondition.TableExistsChecker;
+import io.nop.db.migration.precondition.TableIsEmptyChecker;
+import io.nop.db.migration.precondition.ViewExistsChecker;
 import io.nop.db.migration.render.AddColumnHandler;
 import io.nop.db.migration.render.AlterColumnHandler;
 import io.nop.db.migration.render.CreateIndexHandler;
@@ -62,6 +75,7 @@ import io.nop.db.migration.render.DropTableHandler;
 import io.nop.db.migration.render.DropViewHandler;
 import io.nop.db.migration.render.EqlHandler;
 import io.nop.db.migration.render.InsertDataHandler;
+import io.nop.db.migration.render.InverseDataHandlers;
 import io.nop.db.migration.render.MigrationRenderer;
 import io.nop.db.migration.render.RenameColumnHandler;
 import io.nop.db.migration.render.RenameTableHandler;
@@ -117,7 +131,9 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED;
 import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED_ATTEMPT;
 import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED_CHECKSUM;
 import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED_STATE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_HANDLER_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_PRECONDITION_TYPE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_PRECONDITION_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_QUERY_SPACE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_REQUESTED_PROVIDER;
 import static io.nop.db.migration.DbMigrationErrors.ARG_RESOLVED_PROVIDER;
@@ -141,6 +157,9 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_INCO
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOCK_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_PRECONDITION_FAILED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_PRECONDITION_MARK_RAN_NOT_APPLICABLE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DUPLICATE_PRECONDITION_CHECKER;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_UNKNOWN_PRECONDITION_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_ACTION_REQUIRED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_ACTION_UNKNOWN;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_REPAIR_CONFIRMATION_REQUIRED;
@@ -156,6 +175,8 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_VE
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_LATEST;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_VERSION_REQUIRED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_IMPOSSIBLE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_SELECTION_INVALID;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_STATE_INVALID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TABLE_EXISTS;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TXN_OUTCOME_UNKNOWN;
 import static io.nop.db.migration.core.RepairOption.Availability.UNAVAILABLE;
@@ -169,7 +190,7 @@ public class MigrationEngine implements IMigrationEngine {
     private final MigrationFileScanner scanner = new MigrationFileScanner();
     private final MigrationHandlerRegistry handlerRegistry = new MigrationHandlerRegistry();
     private final MigrationStatementExecutor statementExecutor = new MigrationStatementExecutor();
-    private final Map<Class<?>, IPreconditionChecker> preconditionCheckers = new ConcurrentHashMap<>();
+    private final Map<String, IPreconditionChecker> preconditionCheckers = new ConcurrentHashMap<>();
 
     /**
      * Optional platform lock manager (the default bean is {@code nopSysDaoResourceLockManager} when
@@ -193,14 +214,6 @@ public class MigrationEngine implements IMigrationEngine {
     private volatile MigrationLockConfig resolvedLockConfig;
     private volatile IResourceLockManager resolvedLockManager;
 
-    /**
-     * The before-image consumption surface of a compensation (plan D10). The production
-     * default reports the store unavailable: capture and storage belong to WI11, so a
-     * {@code CONDITIONAL} change is not automatically compensated before then.
-     */
-    protected IBeforeImageProvider beforeImageProvider = (key, requirement) -> BeforeImage.unreadable(
-            "before-image capture and storage are not available before WI11");
-
     public void setResourceLockManager(IResourceLockManager resourceLockManager) {
         this.resourceLockManager = resourceLockManager;
     }
@@ -215,22 +228,6 @@ public class MigrationEngine implements IMigrationEngine {
 
     public void setLockLeaseTime(String lockLeaseTime) {
         this.lockLeaseTime = lockLeaseTime;
-    }
-
-    /**
-     * The before-image provider of compensations (plan D10). It is configuration, not a
-     * command: it performs no ledger write and no DDL.
-     */
-    public void setBeforeImageProvider(IBeforeImageProvider beforeImageProvider) {
-        if (beforeImageProvider == null) {
-            throw new NopException(ERR_DB_MIGRATION_BEFORE_IMAGE_INVALID)
-                    .param(ARG_DETAIL, "the before-image provider must not be null");
-        }
-        this.beforeImageProvider = beforeImageProvider;
-    }
-
-    IBeforeImageProvider getBeforeImageProvider() {
-        return beforeImageProvider;
     }
 
     public MigrationEngine() {
@@ -262,18 +259,58 @@ public class MigrationEngine implements IMigrationEngine {
         handlerRegistry.register(new CustomChangeHandler());
         handlerRegistry.register(new EqlHandler());
         handlerRegistry.register(new DbTypeFilterHandler());
+
+        // internal inverse-operation handlers: same registry, not part of the public matrix
+        handlerRegistry.registerInternal(new InverseDataHandlers.UpdateHandler());
+        handlerRegistry.registerInternal(new InverseDataHandlers.DeleteHandler());
+        handlerRegistry.registerInternal(new InverseDataHandlers.InsertHandler());
     }
 
     protected void registerDefaultPreconditionCheckers() {
-        registerPreconditionChecker(TableExistsPrecondition.class, new TableExistsChecker());
-        registerPreconditionChecker(ColumnExistsPrecondition.class, new ColumnExistsChecker());
-        registerPreconditionChecker(IndexExistsPrecondition.class, new IndexExistsChecker());
-        registerPreconditionChecker(ForeignKeyExistsPrecondition.class, new ForeignKeyExistsChecker());
-        registerPreconditionChecker(CustomConditionPrecondition.class, new CustomConditionChecker());
+        registerPreconditionChecker(TableExistsChecker.PRECONDITION_TYPE, new TableExistsChecker());
+        registerPreconditionChecker(ColumnExistsChecker.PRECONDITION_TYPE, new ColumnExistsChecker());
+        registerPreconditionChecker(IndexExistsChecker.PRECONDITION_TYPE, new IndexExistsChecker());
+        registerPreconditionChecker(ForeignKeyExistsChecker.PRECONDITION_TYPE, new ForeignKeyExistsChecker());
+        registerPreconditionChecker(ViewExistsChecker.PRECONDITION_TYPE, new ViewExistsChecker());
+        registerPreconditionChecker(SequenceExistsChecker.PRECONDITION_TYPE, new SequenceExistsChecker());
+        registerPreconditionChecker(TableIsEmptyChecker.PRECONDITION_TYPE, new TableIsEmptyChecker());
+        registerPreconditionChecker(RowCountChecker.PRECONDITION_TYPE, new RowCountChecker());
+        registerPreconditionChecker(DbmsChecker.PRECONDITION_TYPE, new DbmsChecker());
+        registerPreconditionChecker(ChangeSetAppliedChecker.PRECONDITION_TYPE, new ChangeSetAppliedChecker());
+        registerPreconditionChecker(EqlCheckChecker.PRECONDITION_TYPE, new EqlCheckChecker());
+        registerPreconditionChecker(CustomConditionChecker.PRECONDITION_TYPE, new CustomConditionChecker());
     }
 
+    /**
+     * Canonical registration entry (D10): the type token is the migration-file contract.
+     * A duplicate type is a typed configuration error, never last-wins.
+     */
+    public void registerPreconditionChecker(String type, IPreconditionChecker checker) {
+        if (StringHelper.isBlank(type)) {
+            throw new NopException(ERR_DB_MIGRATION_UNKNOWN_PRECONDITION_TYPE)
+                    .param(ARG_PRECONDITION_TYPE, type);
+        }
+        if (checker == null) {
+            throw new IllegalArgumentException("the precondition checker must not be null");
+        }
+        IPreconditionChecker previous = preconditionCheckers.putIfAbsent(type, checker);
+        if (previous != null) {
+            throw new NopException(ERR_DB_MIGRATION_DUPLICATE_PRECONDITION_CHECKER)
+                    .param(ARG_PRECONDITION_TYPE, type)
+                    .param(ARG_HANDLER_TYPE, previous.getClass().getName());
+        }
+    }
+
+    /**
+     * Compatibility overload: the class argument is kept for existing callers, but the
+     * registration key is {@code checker.getPreconditionType()} - the Class table is
+     * never consulted for dispatch.
+     */
     public void registerPreconditionChecker(Class<?> preconditionClass, IPreconditionChecker checker) {
-        preconditionCheckers.put(preconditionClass, checker);
+        if (checker == null) {
+            throw new IllegalArgumentException("the precondition checker must not be null");
+        }
+        registerPreconditionChecker(checker.getPreconditionType(), checker);
     }
 
     /**
@@ -542,7 +579,8 @@ public class MigrationEngine implements IMigrationEngine {
         // bootstrap/upgrade gate and before any migration is planned, attempted or
         // executed. It is read-only: it never creates the ledger and never writes DIRTY.
         MigrationLedgerStore store = historyManager.getLedgerStore();
-        MigrationRecoveryGate recoveryGate = newRecoveryGate(store);
+        MigrationCommandSession session = newCommandSession(context, store);
+        MigrationRecoveryGate recoveryGate = newRecoveryGate(store, session);
         MigrationRecoveryScan recoveryScan = coordinator.runSuspended(recoveryGate::scan);
 
         List<DbMigrationModel> migrations = null;
@@ -579,7 +617,7 @@ public class MigrationEngine implements IMigrationEngine {
             // row DIRTY and stops the command; R14a finalizes the rollback and ends it.
             List<DbMigrationModel> resolved = migrations;
             boolean ended = coordinator.runSuspended(() -> recoverResidues(recoveryScan, resolved,
-                    context, coordinator, recoveryGate, store, renderer, result));
+                    context, coordinator, recoveryGate, store, renderer, result, session));
             if (ended) {
                 return result;
             }
@@ -598,7 +636,7 @@ public class MigrationEngine implements IMigrationEngine {
             if (!matchesLabels(context, migration)) {
                 continue;
             }
-            migrateOne(migration, context, coordinator, historyManager, result, renderer);
+            migrateOne(migration, context, coordinator, historyManager, result, renderer, session);
         }
 
         return result;
@@ -628,7 +666,23 @@ public class MigrationEngine implements IMigrationEngine {
         // not have its order mutated as a side effect
         migrations = new ArrayList<>(migrations);
         Collections.sort(migrations, MigrationVersionComparator.INSTANCE);
+        // every command entry validates the models it is about to use with the one model
+        // validator. Programmatic models bypass the scanner, so this is the only check for
+        // them; an unknown precondition type is rejected here, before any seed row exists.
+        for (DbMigrationModel migration : migrations) {
+            validateModelForCommand(migration);
+        }
         return migrations;
+    }
+
+    /**
+     * The shared model entry of the commands: structural precondition validation plus the
+     * checker registry check (an unknown type must fail before the ledger seed row).
+     */
+    private void validateModelForCommand(DbMigrationModel migration) {
+        MigrationModelValidator.validate(migration);
+        new PreconditionEvaluator(preconditionCheckers)
+                .requireRegisteredCheckers(migration.getPreconditions(), migration.getVersion());
     }
 
     // ------------------------------------------------------------------
@@ -670,7 +724,8 @@ public class MigrationEngine implements IMigrationEngine {
     private boolean recoverResidues(MigrationRecoveryScan scan, List<DbMigrationModel> migrations,
                                     MigrationContext context, MigrationTransactionCoordinator coordinator,
                                     MigrationRecoveryGate recoveryGate, MigrationLedgerStore store,
-                                    IMigrationRenderer renderer, MigrationResult result) {
+                                    IMigrationRenderer renderer, MigrationResult result,
+                                    MigrationCommandSession session) {
         Map<String, DbMigrationModel> byVersion = new LinkedHashMap<>();
         for (DbMigrationModel migration : migrations) {
             byVersion.put(migration.getVersion(), migration);
@@ -679,7 +734,7 @@ public class MigrationEngine implements IMigrationEngine {
             MigrationLockSession.checkBoundary();
             DbMigrationModel migration = byVersion.get(residue.getVersion());
             if (resolveResidue(residue, migration, context, coordinator, recoveryGate, store,
-                    renderer, result) == RecoveryOutcome.END_COMMAND) {
+                    renderer, result, session) == RecoveryOutcome.END_COMMAND) {
                 return true;
             }
         }
@@ -696,7 +751,8 @@ public class MigrationEngine implements IMigrationEngine {
                                            MigrationContext context,
                                            MigrationTransactionCoordinator coordinator,
                                            MigrationRecoveryGate recoveryGate, MigrationLedgerStore store,
-                                           IMigrationRenderer renderer, MigrationResult result) {
+                                           IMigrationRenderer renderer, MigrationResult result,
+                                           MigrationCommandSession session) {
         long start = CoreMetrics.currentTimeMillis();
         while (true) {
             MigrationLockSession.checkBoundary();
@@ -710,11 +766,11 @@ public class MigrationEngine implements IMigrationEngine {
                     break;
                 case START_RESUME_UNIT:
                     runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
-                            renderer, 0, result);
+                            renderer, 0, result, session);
                     return RecoveryOutcome.CONTINUE;
                 case CONTINUE_NEXT_CHANGE:
                     runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
-                            renderer, residue.getAttemptChanges().size(), result);
+                            renderer, residue.getAttemptChanges().size(), result, session);
                     return RecoveryOutcome.CONTINUE;
                 case FINALIZE_APPLY_SUCCEEDED:
                     finalizeApplySucceeded(residue, migration, store, result, elapsed(start));
@@ -807,7 +863,8 @@ public class MigrationEngine implements IMigrationEngine {
     private void runResumeUnit(MigrationLedgerResidue residue, DbMigrationModel migration,
                                MigrationContext context, MigrationTransactionCoordinator coordinator,
                                MigrationRecoveryGate recoveryGate, MigrationLedgerStore store,
-                               IMigrationRenderer renderer, int fromIndex, MigrationResult result) {
+                               IMigrationRenderer renderer, int fromIndex, MigrationResult result,
+                               MigrationCommandSession session) {
         String version = migration.getVersion();
         int attempt = requireAttempt(residue.getHistory());
         long start = CoreMetrics.currentTimeMillis();
@@ -826,7 +883,11 @@ public class MigrationEngine implements IMigrationEngine {
         }
 
         try {
-            checkPreconditions(migration, context);
+            // D12: the resume unit keeps a fail-closed re-check. A half-completed migration
+            // never lets CONTINUE / WARN / MARK_RAN skip or mask a precondition; any
+            // unsatisfied node is HALT and leaves the history row DIRTY (F10).
+            checkPreconditionsFailClosed(migration, newPreconditionEvaluationContext(
+                    migration, context, session, residue.getState(), attempt));
         } catch (RuntimeException preconditionFailure) {
             if (MigrationLockSession.isLockLost(preconditionFailure)) {
                 throw NopException.adapt(preconditionFailure);
@@ -834,6 +895,15 @@ public class MigrationEngine implements IMigrationEngine {
             MigrationLockSession.checkBoundary();
             store.finishApply(version, attempt, LedgerStates.DIRTY, elapsed(start),
                     errorCode(preconditionFailure), errorMessage(preconditionFailure));
+            if (preconditionFailure instanceof NopException
+                    && ERR_DB_MIGRATION_PRECONDITION_MARK_RAN_NOT_APPLICABLE.getErrorCode()
+                            .equals(((NopException) preconditionFailure).getErrorCode())) {
+                // D4/D12: the specific rejection stays the command error after the row was
+                // fail-closed to DIRTY; it is not hidden behind the generic DIRTY wrapper.
+                NopException rejected = (NopException) preconditionFailure;
+                rejected.param(ARG_REPAIR_OPTIONS, recoveryGate.ledgerOptions(residue).toParam());
+                throw rejected;
+            }
             throw resumeUnitFailed(residue, null, preconditionFailure, recoveryGate);
         }
 
@@ -854,6 +924,7 @@ public class MigrationEngine implements IMigrationEngine {
                             CoreMetrics.currentTimeMillis() - changeStart, null, null);
                     continue;
                 }
+                captureBeforeImage(session, store, changeRow, pc.getChange(), version, i, context);
                 executeChange(pc.getChange(), context, renderer, version, i);
             } catch (Exception failure) {
                 if (MigrationLockSession.isLockLost(failure)) {
@@ -1115,7 +1186,7 @@ public class MigrationEngine implements IMigrationEngine {
     private void migrateOne(DbMigrationModel migration, MigrationContext context,
                             MigrationTransactionCoordinator coordinator,
                             MigrationHistoryManager historyManager, MigrationResult result,
-                            IMigrationRenderer renderer) {
+                            IMigrationRenderer renderer, MigrationCommandSession session) {
         // D6: change boundary - a lost command lease aborts before any ledger write
         MigrationLockSession.checkBoundary();
         MigrationLedgerStore store = historyManager.getLedgerStore();
@@ -1129,14 +1200,28 @@ public class MigrationEngine implements IMigrationEngine {
             return;
         }
 
+        // D12: preconditions are evaluated exactly once per attempt, after the PENDING seed
+        // row exists and before beginApply allocates an attempt. HALT therefore leaves the
+        // history row untouched (PENDING at attempt 0, or the prior SUCCEEDED of a repeatable
+        // re-run) and stops the whole command regardless of failOnError / fail-fast.
+        PreconditionEvaluationResult preconditionOutcome = checkPreconditions(migration,
+                newPreconditionEvaluationContext(migration, context, session,
+                        preparation.row.getState(), preparation.expectedAttempt));
+        if (applyPreconditionOutcome(migration, result, preconditionOutcome, store, preparation)) {
+            // MARK_RAN: the MARKED_RAN history row is written, the changeset is skipped
+            return;
+        }
+
         if (migration.getRunOn() == RunOnChange.ALWAYS) {
             requireReplayableForAlways(migration, preparation, coordinator);
         }
 
         if (coordinator.isDdlTransactionSupported()) {
-            runTransactionalUnit(migration, context, coordinator, store, result, preparation, renderer);
+            runTransactionalUnit(migration, context, coordinator, store, result, preparation, renderer,
+                    session);
         } else {
-            runNonTransactionalUnit(migration, context, coordinator, store, result, preparation, renderer);
+            runNonTransactionalUnit(migration, context, coordinator, store, result, preparation, renderer,
+                    session);
         }
     }
 
@@ -1182,6 +1267,13 @@ public class MigrationEngine implements IMigrationEngine {
         LedgerStateMachine.requireKnownHistoryState(state, MigrationLedgerModel.HISTORY_TABLE_NAME);
 
         if (LedgerStates.isApplied(state)) {
+            if (LedgerStates.MARKED_RAN.equals(state)) {
+                // D4: a MARKED_RAN row is applied but was never executed. Its checksum is
+                // not execution evidence: a changed file must not block later migrations.
+                LOG.info("nop.db-migration.marked-ran-checksum-skipped: version={}, checksumVersion={}",
+                        version, row.getChecksumVersion());
+                return null;
+            }
             if (MigrationChecksumAlgorithms.isLegacy(row.getChecksumVersion())) {
                 // D8: a legacy checksum was computed over the pre-v2 model
                 // serialization and can not be reproduced. Warn and continue
@@ -1257,6 +1349,9 @@ public class MigrationEngine implements IMigrationEngine {
     private UnitPreparation newUnitPreparation(DbMigrationModel migration, MigrationContext context,
                                                NopDbMigrationHistory row, boolean repeatable) {
         String version = migration.getVersion();
+        // D6: entity/column resolution of eqlCheck happens at plan time, against the
+        // command's ORM model, before the changeset executes (never a runtime false).
+        EqlCheckChecker.preflight(migration.getPreconditions(), context, version);
         List<PreparedChange> prepared = prepareChanges(version, migration.getChangeset());
 
         Map<String, Object> metadata = new LinkedHashMap<>();
@@ -1282,14 +1377,15 @@ public class MigrationEngine implements IMigrationEngine {
     private void runNonTransactionalUnit(DbMigrationModel migration, MigrationContext context,
                                          MigrationTransactionCoordinator coordinator,
                                          MigrationLedgerStore store, MigrationResult result,
-                                         UnitPreparation preparation, IMigrationRenderer renderer) {
+                                         UnitPreparation preparation, IMigrationRenderer renderer,
+                                         MigrationCommandSession session) {
         String version = migration.getVersion();
         coordinator.runSuspended(() -> {
             MigrationLockSession.checkBoundary();
             int attempt = store.beginApply(version, preparation.row.getState(),
                     preparation.expectedAttempt, preparation.repeatable, preparation.metadata);
             executeApply(migration, context, coordinator, store, result, attempt, preparation.prepared,
-                    renderer);
+                    renderer, session);
             return null;
         });
     }
@@ -1302,7 +1398,8 @@ public class MigrationEngine implements IMigrationEngine {
     private void runTransactionalUnit(DbMigrationModel migration, MigrationContext context,
                                       MigrationTransactionCoordinator coordinator,
                                       MigrationLedgerStore store, MigrationResult result,
-                                      UnitPreparation preparation, IMigrationRenderer renderer) {
+                                      UnitPreparation preparation, IMigrationRenderer renderer,
+                                      MigrationCommandSession session) {
         String version = migration.getVersion();
         boolean[] began = {false};
         boolean[] completed = {false};
@@ -1316,7 +1413,7 @@ public class MigrationEngine implements IMigrationEngine {
                 began[0] = true;
                 long unitStart = CoreMetrics.currentTimeMillis();
                 applyChangesInUnit(migration, context, coordinator, store, version, attempt[0],
-                        preparation.prepared, renderer);
+                        preparation.prepared, renderer, session);
                 MigrationLockSession.checkBoundary();
                 long unitExecutionTime = CoreMetrics.currentTimeMillis() - unitStart;
                 store.finishApply(version, attempt[0], LedgerStates.SUCCEEDED, unitExecutionTime, null, null);
@@ -1347,8 +1444,8 @@ public class MigrationEngine implements IMigrationEngine {
     private void applyChangesInUnit(DbMigrationModel migration, MigrationContext context,
                                     MigrationTransactionCoordinator coordinator,
                                     MigrationLedgerStore store, String version, int attempt,
-                                    List<PreparedChange> prepared, IMigrationRenderer renderer) {
-        checkPreconditions(migration, context);
+                                    List<PreparedChange> prepared, IMigrationRenderer renderer,
+                                    MigrationCommandSession session) {
         for (int i = 0; i < prepared.size(); i++) {
             // D6: boundary before the change's intent row and its DDL
             MigrationLockSession.checkBoundary();
@@ -1366,6 +1463,7 @@ public class MigrationEngine implements IMigrationEngine {
                         CoreMetrics.currentTimeMillis() - changeStart, null, null);
                 continue;
             }
+            captureBeforeImage(session, store, changeRow, pc.getChange(), version, i, context);
             executeChange(pc.getChange(), context, renderer, version, i);
             // D5/M4: a change must not remap the dynamic querySpace: the result row would
             // otherwise be written to another database
@@ -1538,60 +1636,53 @@ public class MigrationEngine implements IMigrationEngine {
     private void executeApply(DbMigrationModel migration, MigrationContext context,
                               MigrationTransactionCoordinator coordinator, MigrationLedgerStore store,
                               MigrationResult result, int attempt, List<PreparedChange> prepared,
-                              IMigrationRenderer renderer) {
+                              IMigrationRenderer renderer, MigrationCommandSession session) {
         String version = migration.getVersion();
         long start = CoreMetrics.currentTimeMillis();
         int succeeded = 0;
         Exception failure = null;
 
         MigrationLockSession.checkBoundary();
-        try {
-            checkPreconditions(migration, context);
-        } catch (Exception e) {
-            failure = e;
-        }
-
-        if (failure == null) {
-            for (int i = 0; i < prepared.size(); i++) {
-                // D6: boundary before the change's intent row and its DDL
-                MigrationLockSession.checkBoundary();
-                PreparedChange pc = prepared.get(i);
-                NopDbMigrationChange changeRow = newChangeRow(store, version, attempt, attempt,
-                        LedgerRunKind.APPLY, i, pc, LedgerStates.RUNNING);
-                store.insertChange(changeRow);
-                long changeStart = CoreMetrics.currentTimeMillis();
-                try {
-                    GuardOutcome guard = evaluateGuard(pc.getChange(), context, version, i);
-                    if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
-                        // the effect already exists: record it and execute no business statement
-                        coordinator.assertQuerySpaceIdentity();
-                        MigrationLockSession.checkBoundary();
-                        store.finishChange(changeRow, LedgerStates.ALREADY_SATISFIED,
-                                CoreMetrics.currentTimeMillis() - changeStart, null, null);
-                        // a completed change is a successful prefix for the DIRTY decision
-                        succeeded++;
-                        continue;
-                    }
-                    executeChange(pc.getChange(), context, renderer, version, i);
-                } catch (Exception e) {
-                    if (MigrationLockSession.isLockLost(e)) {
-                        // blocking: no result row, no skip marking, no failFast/failOnError skip
-                        throw NopException.adapt(e);
-                    }
-                    store.finishChange(changeRow, LedgerStates.FAILED,
-                            CoreMetrics.currentTimeMillis() - changeStart, errorCode(e), errorMessage(e));
-                    insertSkipped(store, version, attempt, attempt, LedgerRunKind.APPLY, prepared, i + 1);
-                    failure = e;
-                    break;
+        for (int i = 0; i < prepared.size(); i++) {
+            // D6: boundary before the change's intent row and its DDL
+            MigrationLockSession.checkBoundary();
+            PreparedChange pc = prepared.get(i);
+            NopDbMigrationChange changeRow = newChangeRow(store, version, attempt, attempt,
+                    LedgerRunKind.APPLY, i, pc, LedgerStates.RUNNING);
+            store.insertChange(changeRow);
+            long changeStart = CoreMetrics.currentTimeMillis();
+            try {
+                GuardOutcome guard = evaluateGuard(pc.getChange(), context, version, i);
+                if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
+                    // the effect already exists: record it and execute no business statement
+                    coordinator.assertQuerySpaceIdentity();
+                    MigrationLockSession.checkBoundary();
+                    store.finishChange(changeRow, LedgerStates.ALREADY_SATISFIED,
+                            CoreMetrics.currentTimeMillis() - changeStart, null, null);
+                    // a completed change is a successful prefix for the DIRTY decision
+                    succeeded++;
+                    continue;
                 }
-                // D5/M4: a change must not remap the dynamic querySpace
-                coordinator.assertQuerySpaceIdentity();
-                // D6: a lease lost during the change is detected before its result is recorded
-                MigrationLockSession.checkBoundary();
-                store.finishChange(changeRow, LedgerStates.SUCCEEDED,
-                        CoreMetrics.currentTimeMillis() - changeStart, null, null);
-                succeeded++;
+                captureBeforeImage(session, store, changeRow, pc.getChange(), version, i, context);
+                executeChange(pc.getChange(), context, renderer, version, i);
+            } catch (Exception e) {
+                if (MigrationLockSession.isLockLost(e)) {
+                    // blocking: no result row, no skip marking, no failFast/failOnError skip
+                    throw NopException.adapt(e);
+                }
+                store.finishChange(changeRow, LedgerStates.FAILED,
+                        CoreMetrics.currentTimeMillis() - changeStart, errorCode(e), errorMessage(e));
+                insertSkipped(store, version, attempt, attempt, LedgerRunKind.APPLY, prepared, i + 1);
+                failure = e;
+                break;
             }
+            // D5/M4: a change must not remap the dynamic querySpace
+            coordinator.assertQuerySpaceIdentity();
+            // D6: a lease lost during the change is detected before its result is recorded
+            MigrationLockSession.checkBoundary();
+            store.finishChange(changeRow, LedgerStates.SUCCEEDED,
+                    CoreMetrics.currentTimeMillis() - changeStart, null, null);
+            succeeded++;
         }
 
         long executionTime = CoreMetrics.currentTimeMillis() - start;
@@ -1604,7 +1695,8 @@ public class MigrationEngine implements IMigrationEngine {
             // Compensable and policy-allowed -> compensate the prefix, history FAILED (never
             // SUCCEEDED); otherwise DIRTY. A failure without a prefix stays a clean FAILED.
             FailureDisposition disposition = new FailureDisposition(this, migration, context,
-                    coordinator, store, renderer, attempt, succeeded, executionTime, failure).run();
+                    coordinator, store, renderer, attempt, succeeded, executionTime, failure,
+                    session).run();
             result.addRecord(newRecord(migration, attempt, disposition.getTerminalState(),
                     executionTime, failure));
 
@@ -1671,7 +1763,11 @@ public class MigrationEngine implements IMigrationEngine {
         row.setRunKind(runKind.name());
         row.setApplyAttempt(applyAttempt);
         row.setChangeOrder(changeOrder);
-        row.setChangeType(pc.getChange().getType());
+        // an internal data inverse keeps its public inverse token as the ledger identity:
+        // the executable model type is internal and never part of the migration DSL
+        row.setChangeType(pc.getChange() instanceof InverseDataChange
+                ? ((InverseDataChange) pc.getChange()).getDeclaredInverseType()
+                : pc.getChange().getType());
         row.setState(state);
         row.setChecksum(pc.getChecksum());
         row.setChecksumVersion(pc.getChecksumVersion());
@@ -1693,28 +1789,132 @@ public class MigrationEngine implements IMigrationEngine {
     }
 
     /**
-     * Preconditions declared on the migration must all pass before the
-     * changeset executes. The list is traversed as plain objects because the
-     * concrete precondition classes only extend DbPreconditionModel after the
-     * _gen models are regenerated from the current migration.xdef.
+     * The single precondition evaluation of the normal execution path (D12): exactly once
+     * per migration attempt, after {@code prepareUnit} and before {@code beginApply}.
      */
-    protected void checkPreconditions(DbMigrationModel migration, MigrationContext context) {
-        List<?> preconditions = migration.getPreconditions();
-        if (preconditions == null || preconditions.isEmpty()) {
+    protected PreconditionEvaluationResult checkPreconditions(DbMigrationModel migration,
+                                                              PreconditionEvaluationContext context) {
+        return evaluatePreconditions(migration, context);
+    }
+
+    /**
+     * Shared evaluator entry: the normal path and the resume fail-closed re-check both go
+     * through it, so there is one evaluator, not two.
+     */
+    private PreconditionEvaluationResult evaluatePreconditions(DbMigrationModel migration,
+                                                               PreconditionEvaluationContext context) {
+        return new PreconditionEvaluator(preconditionCheckers)
+                .evaluate(migration.getPreconditions(), context);
+    }
+
+    /**
+     * D12 fail-closed re-check of the resume unit: any unsatisfied node stops the resume
+     * regardless of its {@code onFail}. The caller records {@code DIRTY}. A {@code MARK_RAN}
+     * action is rejected with its own error code: an attempt with execution evidence can
+     * never be marked as ran.
+     */
+    private void checkPreconditionsFailClosed(DbMigrationModel migration,
+                                              PreconditionEvaluationContext context) {
+        PreconditionEvaluationResult outcome = evaluatePreconditions(migration, context);
+        if (outcome.isSatisfied()) {
             return;
         }
-        for (Object precondition : preconditions) {
-            IPreconditionChecker checker = preconditionCheckers.get(precondition.getClass());
-            if (checker == null) {
-                continue;
-            }
-            boolean passed = checker.check((AbstractComponentModel) precondition, context);
-            if (!passed) {
-                throw new NopException(ERR_DB_MIGRATION_PRECONDITION_FAILED)
-                    .param(ARG_PRECONDITION_TYPE, checker.getPreconditionType())
-                    .param(ARG_VERSION, migration.getVersion());
+        if (outcome.getAction() == PreconditionOnFail.MARK_RAN) {
+            throw markRanNotApplicable(migration.getVersion(), context.getHistoryState(),
+                    context.getAttempt(),
+                    "the migration is resumed with an existing attempt: a half-completed "
+                            + "migration can not be marked ran");
+        }
+        throw preconditionFailed(migration, outcome.getBlockingFailure());
+    }
+
+    /**
+     * Turns the evaluation outcome into the command effect (D3/D4): HALT throws before any
+     * attempt is allocated; CONTINUE / WARN only add their structured diagnostics; MARK_RAN
+     * writes the {@code MARKED_RAN} history row and asks the caller to skip the changeset.
+     *
+     * @return {@code true} when the changeset must not run (MARK_RAN)
+     */
+    private boolean applyPreconditionOutcome(DbMigrationModel migration, MigrationResult result,
+                                             PreconditionEvaluationResult outcome,
+                                             MigrationLedgerStore store, UnitPreparation preparation) {
+        result.addDiagnostics(outcome.getDiagnostics());
+        if (outcome.isSatisfied()) {
+            return false;
+        }
+        switch (outcome.getAction()) {
+            case HALT:
+                throw preconditionFailed(migration, outcome.getBlockingFailure());
+            case MARK_RAN:
+                markRan(migration, result, store, preparation, outcome.getBlockingFailure());
+                return true;
+            case WARN:
+            case CONTINUE:
+                return false;
+            default:
+                throw new IllegalStateException(
+                        "unclassified precondition action: " + outcome.getAction());
+        }
+    }
+
+    /**
+     * D4/D12: writes {@code PENDING -> MARKED_RAN} for a precondition {@code MARK_RAN}. It is
+     * only legal for a versioned migration on the attempt-0 PENDING row: a repeatable
+     * migration must run again on every change, and an allocated attempt or a successful
+     * prefix means the migration already has execution evidence. The rejection is typed and
+     * never rewrites the ledger.
+     */
+    private void markRan(DbMigrationModel migration, MigrationResult result,
+                         MigrationLedgerStore store, UnitPreparation preparation,
+                         PreconditionFailure failure) {
+        String version = migration.getVersion();
+        if (preparation.repeatable) {
+            throw markRanNotApplicable(version, preparation.row.getState(), preparation.expectedAttempt,
+                    "the migration is repeatable: marking it ran would skip it permanently");
+        }
+        if (!LedgerStates.PENDING.equals(preparation.row.getState()) || preparation.expectedAttempt != 0) {
+            throw markRanNotApplicable(version, preparation.row.getState(), preparation.expectedAttempt,
+                    "MARK_RAN only applies to the PENDING attempt-0 row of a versioned migration");
+        }
+        for (NopDbMigrationChange change : store.loadChanges(version, preparation.expectedAttempt)) {
+            if (LedgerStates.SUCCEEDED.equals(change.getState())) {
+                throw markRanNotApplicable(version, preparation.row.getState(),
+                        preparation.expectedAttempt, "the attempt already has the successful change row ["
+                                + change.getChangeId() + "]");
             }
         }
+
+        MigrationLockSession.checkBoundary();
+        store.markRan(version, preparation.expectedAttempt, preparation.metadata);
+        result.addRecord(newRecord(migration, preparation.expectedAttempt, LedgerStates.MARKED_RAN, 0L, null));
+        LOG.info("nop.db-migration.precondition-mark-ran: version={}, preconditionId={}, "
+                        + "preconditionType={}, attempt={}",
+                version, failure == null ? null : failure.getId(),
+                failure == null ? null : failure.getType(), preparation.expectedAttempt);
+    }
+
+    private static NopException markRanNotApplicable(String version, String state, Integer attempt,
+                                                     String detail) {
+        return new NopException(ERR_DB_MIGRATION_PRECONDITION_MARK_RAN_NOT_APPLICABLE)
+                .param(ARG_VERSION, version)
+                .param(ARG_STATE, state)
+                .param(ARG_ATTEMPT, attempt)
+                .param(ARG_DETAIL, detail);
+    }
+
+    private static NopException preconditionFailed(DbMigrationModel migration,
+                                                   PreconditionFailure failure) {
+        return new NopException(ERR_DB_MIGRATION_PRECONDITION_FAILED)
+                .param(ARG_PRECONDITION_TYPE, failure == null ? null : failure.getType())
+                .param(ARG_PRECONDITION_ID, failure == null ? null : failure.getId())
+                .param(ARG_VERSION, migration.getVersion());
+    }
+
+    private PreconditionEvaluationContext newPreconditionEvaluationContext(
+            DbMigrationModel migration, MigrationContext context, MigrationCommandSession session,
+            String historyState, Integer attempt) {
+        return new PreconditionEvaluationContext(context, migration,
+                session == null ? null : session, historyState, attempt);
     }
 
     /**
@@ -1891,7 +2091,8 @@ public class MigrationEngine implements IMigrationEngine {
             });
 
             MigrationLedgerStore store = historyManager.getLedgerStore();
-            MigrationRecoveryGate recoveryGate = newRecoveryGate(store);
+            MigrationCommandSession session = newCommandSession(context, store);
+            MigrationRecoveryGate recoveryGate = newRecoveryGate(store, session);
             MigrationRecoveryScan scan = coordinator.runSuspended(recoveryGate::scan);
 
             List<DbMigrationModel> migrations = resolveMigrations(context);
@@ -1913,7 +2114,7 @@ public class MigrationEngine implements IMigrationEngine {
             String checksumBefore = history.getChecksum();
             MigrationRepairResult result = coordinator.runUnit(version, () -> executeRepairAction(action,
                     request, migration, history, residue, context, coordinator, recoveryGate, store,
-                    renderer, scan));
+                    renderer, scan, session));
             result.setAction(action);
             result.setVersion(version);
             result.setExecutionTime(CoreMetrics.currentTimeMillis() - start);
@@ -1956,12 +2157,13 @@ public class MigrationEngine implements IMigrationEngine {
                                                       MigrationRecoveryGate recoveryGate,
                                                       MigrationLedgerStore store,
                                                       IMigrationRenderer renderer,
-                                                      MigrationRecoveryScan scan) {
+                                                      MigrationRecoveryScan scan,
+                                                      MigrationCommandSession session) {
         MigrationRepairResult result;
         switch (action) {
             case RESUME:
                 result = executeResume(action, migration, history, residue, context, coordinator,
-                        recoveryGate, store, renderer);
+                        recoveryGate, store, renderer, session);
                 break;
             case MARK_APPLIED:
                 result = markApplied(request, migration, history, residue, context, recoveryGate, store);
@@ -1974,7 +2176,7 @@ public class MigrationEngine implements IMigrationEngine {
                 break;
             case COMPENSATE:
                 result = compensate(request, migration, history, residue, context, coordinator,
-                        recoveryGate, store, renderer);
+                        recoveryGate, store, renderer, session);
                 break;
             default:
                 throw new NopException(ERR_DB_MIGRATION_REPAIR_ACTION_UNKNOWN)
@@ -1997,7 +2199,8 @@ public class MigrationEngine implements IMigrationEngine {
                                                 MigrationTransactionCoordinator coordinator,
                                                 MigrationRecoveryGate recoveryGate,
                                                 MigrationLedgerStore store,
-                                                IMigrationRenderer renderer) {
+                                                IMigrationRenderer renderer,
+                                                MigrationCommandSession session) {
         String version = history.getVersion();
         String state = history.getState();
         if (!LedgerStates.RUNNING.equals(state) && !LedgerStates.FAILED.equals(state)
@@ -2024,9 +2227,9 @@ public class MigrationEngine implements IMigrationEngine {
 
         return LedgerStates.RUNNING.equals(state)
                 ? resumeRunning(action, migration, history, residue, context, coordinator,
-                recoveryGate, store, renderer)
+                recoveryGate, store, renderer, session)
                 : resumeTerminal(action, migration, history, residue, decision, context, coordinator,
-                recoveryGate, store, renderer);
+                recoveryGate, store, renderer, session);
     }
 
     // ------------------------------------------------------------------
@@ -2314,7 +2517,8 @@ public class MigrationEngine implements IMigrationEngine {
                                              MigrationTransactionCoordinator coordinator,
                                              MigrationRecoveryGate recoveryGate,
                                              MigrationLedgerStore store,
-                                             IMigrationRenderer renderer) {
+                                             IMigrationRenderer renderer,
+                                             MigrationCommandSession session) {
         String version = history.getVersion();
         requireRepairState(RepairOption.Kind.COMPENSATE, history, residue, migration, context,
                 recoveryGate, Collections.singleton(LedgerStates.DIRTY), true);
@@ -2329,10 +2533,10 @@ public class MigrationEngine implements IMigrationEngine {
         // the effective destructive permission: the context policy OR the explicit request bit
         boolean allowDestructive = context.isAllowDestructiveRollback() || request.isAllowDestructive();
         CompensationRequest compensationRequest = CompensationRequest.forRepair(migration, residue,
-                applyAttempt, allowDestructive, beforeImageProvider);
+                applyAttempt, allowDestructive, session.getBeforeImageProvider());
 
         IMigrationCompensator compensator = newCompensator(store, context, coordinator, renderer);
-        IMigrationRecovery recovery = newRecovery(store, context, compensator);
+        IMigrationRecovery recovery = newRecovery(store, context, compensator, session);
         CompensabilityReport report = recovery.decide(compensationRequest);
         if (!report.isCompensable()) {
             throw repairNotApplicable(RepairOption.Kind.COMPENSATE, version, history,
@@ -2381,8 +2585,10 @@ public class MigrationEngine implements IMigrationEngine {
      * and the single repair option generation instead of a second decision table.
      */
     protected IMigrationRecovery newRecovery(MigrationLedgerStore store, MigrationContext context,
-                                             IMigrationCompensator compensator) {
-        return new MigrationRecovery(this, handlerRegistry, store, context, compensator);
+                                             IMigrationCompensator compensator,
+                                             MigrationCommandSession session) {
+        return new MigrationRecovery(this, handlerRegistry, store, context, compensator,
+                session == null ? null : session.getBeforeImageProvider());
     }
 
     private void requireRepairState(RepairOption.Kind action, NopDbMigrationHistory history,
@@ -2570,7 +2776,8 @@ public class MigrationEngine implements IMigrationEngine {
                                                 MigrationTransactionCoordinator coordinator,
                                                 MigrationRecoveryGate recoveryGate,
                                                 MigrationLedgerStore store,
-                                                IMigrationRenderer renderer) {
+                                                IMigrationRenderer renderer,
+                                                MigrationCommandSession session) {
         String version = migration.getVersion();
         int attempt = requireAttempt(history);
         MigrationResult result = new MigrationResult();
@@ -2595,11 +2802,11 @@ public class MigrationEngine implements IMigrationEngine {
                     continue;
                 case START_RESUME_UNIT:
                     runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
-                            renderer, 0, result);
+                            renderer, 0, result, session);
                     return completedRepairResult(history, LedgerStates.SUCCEEDED, attempt, store);
                 case CONTINUE_NEXT_CHANGE:
                     runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
-                            renderer, residue.getAttemptChanges().size(), result);
+                            renderer, residue.getAttemptChanges().size(), result, session);
                     return completedRepairResult(history, LedgerStates.SUCCEEDED, attempt, store);
                 case FINALIZE_APPLY_SUCCEEDED:
                     finalizeApplySucceeded(residue, migration, store, result, 0L);
@@ -2607,7 +2814,7 @@ public class MigrationEngine implements IMigrationEngine {
                 case MARK_APPLY_DIRTY:
                     if (decision.getRule() == MigrationRecoveryDecision.Rule.R9) {
                         retryRunningChange(residue, migration, context, coordinator, recoveryGate,
-                                store, renderer, result);
+                                store, renderer, result, session);
                         return completedRepairResult(history, LedgerStates.SUCCEEDED, attempt, store);
                     }
                     throw repairNotApplicable(action, version, history,
@@ -2646,7 +2853,8 @@ public class MigrationEngine implements IMigrationEngine {
                                     MigrationContext context,
                                     MigrationTransactionCoordinator coordinator,
                                     MigrationRecoveryGate recoveryGate, MigrationLedgerStore store,
-                                    IMigrationRenderer renderer, MigrationResult result) {
+                                    IMigrationRenderer renderer, MigrationResult result,
+                                    MigrationCommandSession session) {
         String version = migration.getVersion();
         int attempt = requireAttempt(residue.getHistory());
         NopDbMigrationChange row = residue.getRunningChanges().get(0);
@@ -2667,7 +2875,7 @@ public class MigrationEngine implements IMigrationEngine {
         if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
             store.finishChange(row, LedgerStates.ALREADY_SATISFIED, 0L, null, null);
             runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
-                    renderer, order + 1, result);
+                    renderer, order + 1, result, session);
             return;
         }
         if (guard == null || guard.getResult() != GuardResult.UNSATISFIED) {
@@ -2697,7 +2905,7 @@ public class MigrationEngine implements IMigrationEngine {
         store.finishChange(row, LedgerStates.SUCCEEDED,
                 CoreMetrics.currentTimeMillis() - changeStart, null, null);
         runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
-                renderer, order + 1, result);
+                renderer, order + 1, result, session);
     }
 
     /**
@@ -2718,7 +2926,8 @@ public class MigrationEngine implements IMigrationEngine {
                                                  MigrationTransactionCoordinator coordinator,
                                                  MigrationRecoveryGate recoveryGate,
                                                  MigrationLedgerStore store,
-                                                 IMigrationRenderer renderer) {
+                                                 IMigrationRenderer renderer,
+                                                 MigrationCommandSession session) {
         String version = migration.getVersion();
         int oldAttempt = requireAttempt(history);
         if (decision.getRule() == MigrationRecoveryDecision.Rule.R12) {
@@ -2814,6 +3023,7 @@ public class MigrationEngine implements IMigrationEngine {
                                 .param(ARG_REPAIR_OPTIONS, "");
                     }
                 }
+                captureBeforeImage(session, store, changeRow, pc.getChange(), version, i, context);
                 executeChange(pc.getChange(), context, renderer, version, i);
             } catch (Exception failure) {
                 if (MigrationLockSession.isLockLost(failure)) {
@@ -2972,53 +3182,103 @@ public class MigrationEngine implements IMigrationEngine {
     }
 
     /**
-     * Rollback of one applied migration (design 01 §5.3, design 04 §6.3, D10).
+     * Multi-version rollback of the selected applied versions (plan D8/D9/D10).
      *
-     * <p>A rollback is its own run: it allocates a new attempt with
-     * {@code attempt_kind=ROLLBACK}, keeps the compensated forward
-     * {@code apply_attempt}, writes one change row per inverse operation and marks
-     * the corresponding forward change rows {@code COMPENSATED}. The forward rows
-     * are never overwritten or deleted.</p>
-     *
-     * <p>Pairing is by stable reverse position: the k-th inverse operation always
-     * corresponds to forward row {@code n-1-k} (n = forward rows of the rolled-back
-     * attempt, ordered by changeset position). Skips never re-pair the list.</p>
+     * <p>The whole command holds the migration lock: selection, the state gate, the
+     * per-version precheck and every rollback run happen in one critical section. Each
+     * selected version gets its own {@code ROLLBACK} attempt; the forward rows are only
+     * marked {@code COMPENSATED} with {@code compensated_by_attempt} and never overwritten.
+     * A failed version leaves the history row {@code DIRTY} and stops the command: earlier
+     * versions are not rolled back.</p>
      */
-    public MigrationResult rollback(DbMigrationModel migration, MigrationContext context) {
-        return withCommandLock(context, coordinator -> coordinator.runSuspended(() -> {
-            IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
-            return doRollback(migration, context, renderer);
-        }));
+    public MigrationResult rollback(RollbackSelection selection, MigrationContext context) {
+        requireRollbackSelection(selection);
+        return rollbackSelection(selection, context);
     }
 
     /**
-     * Version-addressed rollback of exactly the latest applied version (D3/M2/M8).
-     *
-     * <p>The latest-version check, the version to migration model resolution and the rollback
-     * itself run in one {@link #withCommandLock} critical section. The check is repeated after
-     * the resolution, so a writer that bypassed the lock is rejected instead of rolling back a
-     * version that is no longer the latest. Multi-version rollback selection is a later work
-     * item; this entry only rolls back one version.</p>
+     * Read-only preview of a rollback (plan D11): it computes the same selection, precheck,
+     * inverse set and destructive verdict as the real run, executes nothing and writes
+     * nothing. Per design 04 §8.5 it is a non-command and takes no whole-command lock, but
+     * it reads the primary database. Blocking findings are aggregated instead of thrown.
      */
+    public RollbackPlan planRollback(RollbackSelection selection, MigrationContext context) {
+        requireRollbackSelection(selection);
+        if (context == null) {
+            throw new IllegalArgumentException("the migration context must not be null");
+        }
+        IJdbcTemplate jdbcTemplate = context.getJdbcTemplate();
+        if (jdbcTemplate == null) {
+            throw new NopException(ERR_DB_MIGRATION_JDBC_TEMPLATE_MISSING)
+                    .param(ARG_QUERY_SPACE, context.getQuerySpace());
+        }
+        String querySpace = MigrationQuerySpaceOrder.normalize(context.getQuerySpace());
+        context.setQuerySpace(querySpace);
+        IDialect dialect = jdbcTemplate.getDialectForQuerySpace(querySpace);
+        if (dialect == null) {
+            throw new NopException(ERR_DB_MIGRATION_DIALECT_UNAVAILABLE)
+                    .param(ARG_QUERY_SPACE, querySpace);
+        }
+        return ReadWriteHint.runWithPrimary(() -> QuerySpaceEnv.runWithQuerySpace(querySpace,
+                () -> doPlanRollback(selection, context, dialect)));
+    }
+
     @Override
     public MigrationResult rollback(String version, MigrationContext context) {
         if (StringHelper.isBlank(version)) {
             throw new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_REQUIRED);
         }
+        return rollbackSelection(RollbackSelection.version(version), context);
+    }
+
+    private MigrationResult rollbackSelection(RollbackSelection selection, MigrationContext context) {
         return withCommandLock(context, coordinator -> coordinator.runSuspended(() -> {
-            MigrationHistoryManager historyManager = newHistoryManager(context);
-            historyManager.ensureHistoryTableExists(coordinator.getDialect());
-            MigrationLedgerStore store = historyManager.getLedgerStore();
-
-            requireRollbackCandidate(version, store, latestAppliedVersion(store));
-            DbMigrationModel migration = resolveRollbackTarget(version, context);
-            // second check inside the same critical section: nothing may have become newer
-            // between the first check and the resolution (defense in depth against a writer
-            // that bypassed the lock)
-            requireRollbackCandidate(version, store, latestAppliedVersion(store));
-
             IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
-            return doRollback(migration, context, renderer);
+            return doRollbackSelected(selection, context, renderer);
+        }));
+    }
+
+    /**
+     * Rollback of one applied migration addressed by its model (design 01 §5.3, design 04
+     * §6.3, D10). It is the model-level entry of the rollback run: the history row must be
+     * {@code SUCCEEDED}, the inverse set is resolved by the single resolver and each inverse
+     * operation is a {@code ROLLBACK} change row that marks its forward row
+     * {@code COMPENSATED}. The forward rows are never overwritten or deleted.
+     */
+    public MigrationResult rollback(DbMigrationModel migration, MigrationContext context) {
+        Objects.requireNonNull(migration, "migration must not be null");
+        validateModelForCommand(migration);
+        return withCommandLock(context, coordinator -> coordinator.runSuspended(() -> {
+            IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
+            MigrationHistoryManager historyManager = newHistoryManager(context);
+            historyManager.ensureHistoryTableExists(context.getDialect());
+            MigrationLedgerStore store = historyManager.getLedgerStore();
+            String version = migration.getVersion();
+            NopDbMigrationHistory historyRow = store.loadHistory(version);
+            if (historyRow == null) {
+                throw new NopException(ERR_DB_MIGRATION_ROLLBACK_WITHOUT_APPLIED_ATTEMPT)
+                        .param(ARG_VERSION, version);
+            }
+            // only an applied row can be rolled back; DIRTY / ROLLED_BACK / RUNNING are typed
+            // rejections (the state machine classifies the edge), never a silent no-op
+            LedgerStateMachine.requireHistoryTransition(version, historyRow.getState(),
+                    LedgerStates.ROLLING_BACK, false);
+            MigrationCommandSession session = newCommandSession(context, store);
+            RollbackRun run = new RollbackRun(false);
+            buildRollbackTarget(historyRow, false, run, context, store, renderer, session, false,
+                    Collections.singletonList(migration));
+            if (run.hasBlockingFindings()) {
+                throw run.firstBlockingError();
+            }
+            MigrationResult result = new MigrationResult();
+            for (RollbackTarget target : run.targets) {
+                MigrationResult one = executeRollbackTarget(target, context, renderer, store);
+                mergeRollbackResult(result, one);
+                if (!one.isSuccess()) {
+                    return result;
+                }
+            }
+            return result;
         }));
     }
 
@@ -3041,158 +3301,640 @@ public class MigrationEngine implements IMigrationEngine {
         return latest;
     }
 
-    private void requireRollbackCandidate(String version, MigrationLedgerStore store, String latestVersion) {
-        NopDbMigrationHistory row = store.loadHistory(version);
-        if (row == null || !LedgerStates.isApplied(row.getState())) {
-            throw new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_APPLIED)
+    private static void requireRollbackSelection(RollbackSelection selection) {
+        if (selection == null) {
+            throw new NopException(ERR_DB_MIGRATION_ROLLBACK_SELECTION_INVALID)
+                    .param(ARG_DETAIL, "no rollback selector was given");
+        }
+        if (selection.getKind() == RollbackSelection.Kind.COUNT && selection.getCount() < 1) {
+            throw new NopException(ERR_DB_MIGRATION_ROLLBACK_SELECTION_INVALID)
+                    .param(ARG_DETAIL, "the count must be at least 1: " + selection.getCount());
+        }
+    }
+
+    private RollbackPlan doPlanRollback(RollbackSelection selection, MigrationContext context,
+                                        IDialect dialect) {
+        // the same read-only upgrade gate as the real command: a half-upgraded ledger is
+        // rejected, but the preview never bootstraps (no DDL, no marker table)
+        MigrationLedgerUpgrade.checkNoIncompleteUpgrade(context.getJdbcTemplate(),
+                context.getQuerySpace(), MigrationLedgerModel.load());
+        MigrationLedgerStore store = new MigrationLedgerStore(context.getJdbcTemplate(),
+                context.getQuerySpace());
+        MigrationCommandSession session = newCommandSession(context, store);
+        IMigrationRenderer renderer = newRenderer(context, dialect);
+        return buildRollbackRun(selection, context, store, renderer, session, true).toPlan();
+    }
+
+    private MigrationResult doRollbackSelected(RollbackSelection selection, MigrationContext context,
+                                               IMigrationRenderer renderer) {
+        MigrationHistoryManager historyManager = newHistoryManager(context);
+        // read-only gate first: a rejected command must not touch the ledger, not even the
+        // bootstrap DDL
+        MigrationLedgerUpgrade.checkNoIncompleteUpgrade(context.getJdbcTemplate(),
+                context.getQuerySpace(), historyManager.getLedgerModel());
+        MigrationLedgerStore store = historyManager.getLedgerStore();
+        MigrationCommandSession session = newCommandSession(context, store);
+
+        RollbackRun run = buildRollbackRun(selection, context, store, renderer, session, false);
+        if (run.hasBlockingFindings()) {
+            throw run.firstBlockingError();
+        }
+        for (String note : run.notes) {
+            LOG.info("nop.db.migration.rollback-selection: {}", note);
+        }
+
+        // bootstrap only once the command is known to be executable: a rejected
+        // selection/precheck writes zero ledger rows and zero DDL
+        historyManager.ensureHistoryTableExists(context.getDialect());
+
+        MigrationResult result = new MigrationResult();
+        for (RollbackTarget target : run.targets) {
+            MigrationResult one = executeRollbackTarget(target, context, renderer, store);
+            mergeRollbackResult(result, one);
+            if (!one.isSuccess()) {
+                // DIRTY always stops: earlier versions are never rolled back, and failFast /
+                // failOnError can not cross it (design 04 §6.1, plan D10)
+                return result;
+            }
+        }
+        return result;
+    }
+
+    private static void mergeRollbackResult(MigrationResult target, MigrationResult one) {
+        // a ROLLED_BACK record is not an "applied" state, so MigrationRecord.isSuccess()
+        // is false for it; the run result carries the command outcome explicitly and the
+        // merge must not downgrade a successful rollback run to a failed one
+        target.getRecords().addAll(one.getRecords());
+        if (!one.isSuccess()) {
+            target.setSuccess(false);
+        }
+        if (one.getErrorMessage() != null) {
+            target.setErrorMessage(one.getErrorMessage());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // selection, state gate and precheck (plan D8/D9)
+    // ------------------------------------------------------------------
+
+    private RollbackRun buildRollbackRun(RollbackSelection selection, MigrationContext context,
+                                         MigrationLedgerStore store, IMigrationRenderer renderer,
+                                         MigrationCommandSession session, boolean dryRun) {
+        RollbackRun run = new RollbackRun(dryRun);
+        List<NopDbMigrationHistory> all = store.loadAllHistory();
+        for (NopDbMigrationHistory row : all) {
+            LedgerStateMachine.requireKnownHistoryState(row.getState(),
+                    MigrationLedgerModel.HISTORY_TABLE_NAME);
+        }
+
+        List<NopDbMigrationHistory> eligible = new ArrayList<>();
+        for (NopDbMigrationHistory row : all) {
+            if (Boolean.TRUE.equals(row.getBaseline())) {
+                // a baseline row is a marker of an existing schema, not an executed migration:
+                // it never participates in a rollback and never blocks one (design 04 §7.3)
+                run.note("baseline " + row.getVersion() + " is excluded from the rollback selection");
+                continue;
+            }
+            eligible.add(row);
+        }
+        eligible.sort((a, b) -> MigrationVersionComparator.compareVersions(
+                b.getVersion(), a.getVersion()));
+        List<NopDbMigrationHistory> applied = new ArrayList<>();
+        for (NopDbMigrationHistory row : eligible) {
+            if (LedgerStates.isApplied(row.getState())) {
+                applied.add(row);
+            }
+        }
+
+        List<NopDbMigrationHistory> selected = new ArrayList<>();
+        NopDbMigrationHistory resumeRow = null;
+        String lowerBound = null;
+        boolean lowerInclusive = true;
+        List<DbMigrationModel> migrations = null;
+        // selection findings are reported only after the state gate: a residual row
+        // (DIRTY / RUNNING / fake) is the more specific reason for the same rejection
+        List<NopException> deferredSelectionErrors = new ArrayList<>();
+
+        switch (selection.getKind()) {
+            case LAST: {
+                if (applied.isEmpty()) {
+                    deferredSelectionErrors.add(
+                            selectionError("--last selects nothing: no applied migration exists"));
+                    break;
+                }
+                selected.add(applied.get(0));
+                lowerBound = applied.get(0).getVersion();
+                break;
+            }
+            case COUNT: {
+                int count = selection.getCount();
+                if (applied.size() < count) {
+                    deferredSelectionErrors.add(selectionError("--count " + count + " exceeds the "
+                            + applied.size() + " applied migration(s)"));
+                    break;
+                }
+                selected.addAll(applied.subList(0, count));
+                lowerBound = selected.get(selected.size() - 1).getVersion();
+                break;
+            }
+            case TO: {
+                String version = selection.getVersion();
+                if (StringHelper.isBlank(version)) {
+                    run.block(new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_REQUIRED));
+                    break;
+                }
+                migrations = resolveMigrationsForRollback(context, run, dryRun);
+                if (migrations == null) {
+                    break;
+                }
+                boolean known = false;
+                for (NopDbMigrationHistory row : all) {
+                    if (version.equals(row.getVersion())) {
+                        known = true;
+                        break;
+                    }
+                }
+                for (DbMigrationModel migration : migrations) {
+                    if (version.equals(migration.getVersion())) {
+                        known = true;
+                        break;
+                    }
+                }
+                if (!known) {
+                    run.block(selectionError("--to " + version + " names no known version "
+                            + "(neither applied in the ledger nor present in the migration locations)"));
+                    break;
+                }
+                for (NopDbMigrationHistory row : applied) {
+                    if (MigrationVersionComparator.compareVersions(row.getVersion(), version) > 0) {
+                        selected.add(row);
+                    }
+                }
+                if (selected.isEmpty()) {
+                    deferredSelectionErrors.add(selectionError("--to " + version
+                            + " selects no applied migration above it"));
+                }
+                lowerBound = version;
+                lowerInclusive = false;
+                break;
+            }
+            case VERSION:
+            default: {
+                String version = selection.getVersion();
+                if (StringHelper.isBlank(version)) {
+                    run.block(new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_REQUIRED));
+                    break;
+                }
+                // the legacy entry keeps its critical section order: latest check, model
+                // resolution, latest check again (a writer that bypassed the lock is rejected)
+                NopException rejected = rollbackCandidateError(version, store.loadHistory(version),
+                        latestAppliedVersion(store));
+                if (rejected != null) {
+                    run.block(rejected);
+                    break;
+                }
+                migrations = resolveMigrationsForRollback(context, run, dryRun);
+                if (migrations == null) {
+                    break;
+                }
+                NopDbMigrationHistory row = store.loadHistory(version);
+                rejected = rollbackCandidateError(version, row, latestAppliedVersion(store));
+                if (rejected != null) {
+                    run.block(rejected);
+                    break;
+                }
+                if (LedgerStates.ROLLING_BACK.equals(row.getState())) {
+                    NopException notResumable = rollbackResumeError(version, row, store);
+                    if (notResumable != null) {
+                        run.block(notResumable);
+                        break;
+                    }
+                    resumeRow = row;
+                }
+                selected.add(row);
+                lowerBound = version;
+                lowerInclusive = false;
+                break;
+            }
+        }
+
+        for (NopDbMigrationHistory row : eligible) {
+            int compared = lowerBound == null ? 1
+                    : MigrationVersionComparator.compareVersions(row.getVersion(), lowerBound);
+            boolean gated = lowerInclusive ? compared >= 0 : compared > 0;
+            if (gated) {
+                gateRollbackHistoryRow(row, row == resumeRow, run);
+            }
+        }
+        if (run.errors.isEmpty()) {
+            for (NopException deferred : deferredSelectionErrors) {
+                run.block(deferred);
+            }
+        }
+        if (run.hasBlockingFindings()) {
+            return run;
+        }
+        if (migrations == null) {
+            migrations = resolveMigrationsForRollback(context, run, dryRun);
+            if (migrations == null) {
+                return run;
+            }
+        }
+        for (NopDbMigrationHistory row : selected) {
+            buildRollbackTarget(row, row == resumeRow, run, context, store, renderer, session,
+                    dryRun, migrations);
+        }
+        return run;
+    }
+
+    private List<DbMigrationModel> resolveMigrationsForRollback(MigrationContext context,
+                                                                RollbackRun run, boolean dryRun) {
+        try {
+            return resolveMigrations(context);
+        } catch (RuntimeException e) {
+            if (!dryRun) {
+                throw e;
+            }
+            run.block(new NopException(ERR_DB_MIGRATION_ROLLBACK_SELECTION_INVALID)
+                    .param(ARG_DETAIL, "the migration locations can not be resolved: " + e.getMessage()));
+            return null;
+        }
+    }
+
+    private NopException rollbackCandidateError(String version, NopDbMigrationHistory row,
+                                                String latestVersion) {
+        if (row == null) {
+            return new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_APPLIED)
                     .param(ARG_VERSION, version)
-                    .param(ARG_STATE, row == null ? "none" : row.getState())
-                    .param(ARG_DETAIL, row == null
-                            ? "no history row exists for the version"
-                            : "the history row is not in an applied state");
+                    .param(ARG_STATE, "none")
+                    .param(ARG_DETAIL, "no history row exists for the version");
+        }
+        String state = row.getState();
+        if (LedgerStates.ROLLING_BACK.equals(state)) {
+            // re-entry into a crashed rollback run is decided by rollbackResumeError
+            return null;
+        }
+        if (!LedgerStates.isApplied(state)) {
+            if (LedgerStates.DIRTY.equals(state)) {
+                return new NopException(ERR_DB_MIGRATION_MIGRATION_DIRTY)
+                        .param(ARG_VERSION, version)
+                        .param(ARG_STATE, state)
+                        .param(ARG_ATTEMPT, row.getAttempt())
+                        .param(ARG_DETAIL, "the version is DIRTY: run repair (--compensate / "
+                                + "--remove-failed / --mark-applied) or --resume before rolling back");
+            }
+            return new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_APPLIED)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_STATE, state)
+                    .param(ARG_DETAIL, "the history row is not in an applied state");
+        }
+        if (Boolean.TRUE.equals(row.getFake()) || LedgerStates.MARKED_RAN.equals(state)) {
+            return rollbackStateError(version, state,
+                    "the row was marked as applied without executing it (fake)",
+                    "if the database really has no effect, have a DBA correct the ledger "
+                            + "(with an audit record) or wait for `rollback --fake` (a later work item)");
         }
         if (!version.equals(latestVersion)) {
-            throw new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_LATEST)
+            return new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_NOT_LATEST)
                     .param(ARG_VERSION, version)
                     .param(ARG_LATEST_VERSION, latestVersion == null ? "none" : latestVersion);
         }
+        return null;
     }
 
     /**
-     * Resolves the single migration model of the target version. A version present in more
-     * than one location is ambiguous and rejected (a single-location scan is required).
+     * The {@code --version} re-entry into a crashed rollback (plan D10): the history row is
+     * {@code ROLLING_BACK} of a ROLLBACK run and no inverse operation is left {@code RUNNING}.
      */
-    private DbMigrationModel resolveRollbackTarget(String version, MigrationContext context) {
-        List<DbMigrationModel> migrations = resolveMigrations(context);
-        DbMigrationModel target = null;
-        int count = 0;
-        for (DbMigrationModel migration : migrations) {
-            if (version.equals(migration.getVersion())) {
-                count++;
-                if (target == null) {
-                    target = migration;
-                }
+    private NopException rollbackResumeError(String version, NopDbMigrationHistory row,
+                                             MigrationLedgerStore store) {
+        if (!LedgerRunKind.ROLLBACK.name().equals(row.getAttemptKind())) {
+            return rollbackStateError(version, row.getState(),
+                    "the ROLLING_BACK row is not a rollback run (attempt_kind="
+                            + row.getAttemptKind() + ")",
+                    "run the recovery of the migration (repair) before rolling back");
+        }
+        if (row.getAttempt() == null || row.getAttempt() <= 0) {
+            return rollbackStateError(version, row.getState(),
+                    "the ROLLING_BACK row has no attempt to resume", "run repair");
+        }
+        for (NopDbMigrationChange change : store.loadChanges(version, row.getAttempt())) {
+            if (!LedgerRunKind.ROLLBACK.name().equals(change.getRunKind())) {
+                continue;
+            }
+            if (LedgerStates.RUNNING.equals(change.getState())) {
+                return rollbackStateError(version, row.getState(),
+                        "the inverse change " + change.getChangeId() + " is still RUNNING",
+                        "resolve the RUNNING inverse row (repair / recovery) before resuming");
+            }
+            if (LedgerStates.FAILED.equals(change.getState())) {
+                return rollbackStateError(version, row.getState(),
+                        "the inverse change " + change.getChangeId() + " is FAILED",
+                        "repair the failed rollback before resuming");
             }
         }
-        if (count > 1) {
-            throw new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_AMBIGUOUS)
-                    .param(ARG_VERSION, version)
-                    .param(ARG_DETAIL, count + " migration models share the version; use a single "
-                            + "migration location for a version-addressed rollback");
-        }
-        if (target == null) {
-            throw rollbackImpossible(version, "no migration model is available for the version");
-        }
-        return target;
+        return null;
     }
 
-    private MigrationResult doRollback(DbMigrationModel migration, MigrationContext context,
-                                       IMigrationRenderer renderer) {
-        long startTime = CoreMetrics.currentTimeMillis();
-
-        MigrationHistoryManager historyManager = newHistoryManager(context);
-
-        MigrationResult result = new MigrationResult();
-
-        if (migration.getRollback() == null || migration.getRollback().getChanges() == null) {
-            throw rollbackImpossible(migration.getVersion(),
-                    "no explicit rollback changeset is defined and no inverse registry is available");
+    /**
+     * The state gate of one history row above the selection lower bound (plan D9). A
+     * baseline row never reaches it; every other state is either explicitly allowed or a
+     * typed rejection with an executable path.
+     */
+    private void gateRollbackHistoryRow(NopDbMigrationHistory row, boolean resumeRow,
+                                        RollbackRun run) {
+        String version = row.getVersion();
+        String state = row.getState();
+        if (Boolean.TRUE.equals(row.getFake()) || LedgerStates.MARKED_RAN.equals(state)) {
+            run.block(rollbackStateError(version, state,
+                    "the row was marked as applied without executing it (fake), so it has no "
+                            + "database effect to compensate",
+                    "if the database really has no effect, have a DBA correct the ledger "
+                            + "(with an audit record) or wait for `rollback --fake` (a later work item)"));
+            return;
         }
-
-        if (Boolean.TRUE.equals(migration.getRollback().isImpossible())) {
-            throw rollbackImpossible(migration.getVersion(),
-                    "the migration marks its rollback as impossible");
+        if (LedgerStates.SUCCEEDED.equals(state)) {
+            return;
         }
-
-        // rollback writes the ledger too, so it must pass the same bootstrap /
-        // upgrade rejection as migrate (a v1 ledger is never touched implicitly)
-        historyManager.ensureHistoryTableExists(context.getDialect());
-
-        MigrationLedgerStore store = historyManager.getLedgerStore();
-        String version = migration.getVersion();
-
-        NopDbMigrationHistory historyRow = store.loadHistory(version);
-        if (historyRow == null) {
-            throw new NopException(ERR_DB_MIGRATION_ROLLBACK_WITHOUT_APPLIED_ATTEMPT)
-                    .param(ARG_VERSION, version);
+        if (LedgerStates.ROLLED_BACK.equals(state) || LedgerStates.PENDING.equals(state)) {
+            // not applied: no database effect of an applied attempt to undo
+            run.note("history row " + version + " is " + state
+                    + " and is not part of the applied set");
+            return;
         }
+        if (LedgerStates.DIRTY.equals(state)) {
+            run.block(new NopException(ERR_DB_MIGRATION_MIGRATION_DIRTY)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_STATE, state)
+                    .param(ARG_ATTEMPT, row.getAttempt())
+                    .param(ARG_DETAIL, "the version is DIRTY: it is not rolled back implicitly; "
+                            + "run repair (--compensate / --remove-failed / --mark-applied) or --resume first"));
+            return;
+        }
+        if (LedgerStates.ROLLING_BACK.equals(state)) {
+            if (resumeRow) {
+                return;
+            }
+            run.block(rollbackStateError(version, state,
+                    "another rollback run of the version is unfinished",
+                    "resume it with `rollback --version " + version
+                            + "` (or resolve it with repair) before rolling back a newer version"));
+            return;
+        }
+        if (LedgerStates.RUNNING.equals(state)) {
+            run.block(rollbackStateError(version, state,
+                    "the migration is RUNNING", "resolve the RUNNING row (repair / recovery) first"));
+            return;
+        }
+        if (LedgerStates.FAILED.equals(state)) {
+            run.block(rollbackStateError(version, state,
+                    "the migration is FAILED", "run repair (--remove-failed / --resume) first"));
+            return;
+        }
+        run.block(rollbackStateError(version, state, "the state is not rollbackable", "run repair"));
+    }
 
-        // only an applied row can be rolled back; DIRTY / ROLLED_BACK / RUNNING are
-        // typed rejections (the state machine classifies the edge), never a silent no-op
-        LedgerStateMachine.requireHistoryTransition(version, historyRow.getState(),
-                LedgerStates.ROLLING_BACK, false);
+    private void buildRollbackTarget(NopDbMigrationHistory history, boolean resume,
+                                     RollbackRun run, MigrationContext context,
+                                     MigrationLedgerStore store, IMigrationRenderer renderer,
+                                     MigrationCommandSession session, boolean dryRun,
+                                     List<DbMigrationModel> migrations) {
+        String version = history.getVersion();
+        int forwardAttempt = history.getApplyAttempt() != null
+                ? history.getApplyAttempt() : requireAttempt(history);
 
-        int expectedAttempt = requireAttempt(historyRow);
-        // a rollback never replaces the forward attempt it compensates
-        int forwardAttempt = historyRow.getApplyAttempt() != null
-                ? historyRow.getApplyAttempt() : expectedAttempt;
-
-        // Reverse a copy: the parsed model may be cached and reused, so a
-        // second rollback of the same model must observe the original order
-        List<PreparedChange> inverse = prepareChanges(version,
-                reverse(migration.getRollback().getChanges()));
-
-        // the forward rows of exactly the rolled-back attempt; earlier attempts of
-        // a repeatable migration are audit only and never compensated
-        List<NopDbMigrationChange> forwardRows = new ArrayList<>(store.loadChanges(version, forwardAttempt));
+        List<NopDbMigrationChange> forwardRows = new ArrayList<>(
+                store.loadChanges(version, forwardAttempt));
         forwardRows.removeIf(row -> !LedgerRunKind.APPLY.name().equals(row.getRunKind()));
         forwardRows.sort(Comparator.comparingInt(
                 row -> row.getChangeOrder() == null ? 0 : row.getChangeOrder()));
 
-        // the pairing list is fixed by the forward attempt, never by the current row
-        // state, so a re-entrant rollback pairs the same inverse with the same row
-        if (forwardRows.size() != inverse.size()) {
-            LOG.warn("nop.db-migration.rollback-pairing-count-mismatch: version={}, forwardAttempt={}, "
-                            + "forwardRows={}, inverseChanges={}; unpaired forward rows stay uncompensated "
-                            + "and unpaired inverse changes run without marking a forward row",
-                    version, forwardAttempt, forwardRows.size(), inverse.size());
+        for (int i = 0; i < forwardRows.size(); i++) {
+            NopDbMigrationChange row = forwardRows.get(i);
+            if (row.getChangeOrder() == null || row.getChangeOrder() != i) {
+                run.block(targetError(version, row.getChangeId(),
+                        "the forward change rows are not contiguous from position 0: expected "
+                                + i + " but found " + row.getChangeOrder(),
+                        "repair the ledger before rolling back"));
+                return;
+            }
         }
 
-        // An imported v1 row (D12) has no forward change rows: its rollback creates
-        // its own ROLLBACK run + inverse change rows and never fabricates forward
-        // rows or compensated_by_attempt values. The same code path handles it
-        // because forwardRows is empty.
+        Set<Integer> skipped = new java.util.LinkedHashSet<>();
+        for (NopDbMigrationChange row : forwardRows) {
+            String state = row.getState();
+            if (LedgerStates.ALREADY_SATISFIED.equals(state)
+                    || (resume && LedgerStates.COMPENSATED.equals(state))) {
+                // already consumed at apply time / already compensated: no inverse, no state change
+                skipped.add(row.getChangeOrder());
+                continue;
+            }
+            if (LedgerStates.SUCCEEDED.equals(state)) {
+                continue;
+            }
+            run.block(targetError(version, row.getChangeId(),
+                    "the forward change is " + state + ", not SUCCEEDED / ALREADY_SATISFIED",
+                    "repair the attempt before rolling it back"));
+            return;
+        }
 
-        Map<String, Object> metadata = new LinkedHashMap<>();
-        metadata.put("installedBy", context.getInstalledBy());
-        metadata.put("installedOn", now());
-        metadata.put("errorCode", null);
-        metadata.put("errorMessage", null);
+        DbMigrationModel migration = null;
+        int matches = 0;
+        for (DbMigrationModel candidate : migrations) {
+            if (version.equals(candidate.getVersion())) {
+                matches++;
+                if (migration == null) {
+                    migration = candidate;
+                }
+            }
+        }
+        if (matches > 1) {
+            run.block(new NopException(ERR_DB_MIGRATION_ROLLBACK_VERSION_AMBIGUOUS)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_DETAIL, matches + " migration models share the version; use a "
+                            + "single migration location for a version-addressed rollback"));
+            return;
+        }
+        if (migration == null) {
+            run.block(rollbackImpossible(version, "no migration model is available for the version"));
+            return;
+        }
 
-        MigrationLockSession.checkBoundary();
-        int rollbackAttempt = store.beginRollback(version, expectedAttempt, metadata);
+        // the preview computes the plan as an authorized run would see it; a destructive
+        // inverse is then only annotated, never silently permitted
+        boolean allowDestructive = dryRun || context.isAllowDestructiveRollback();
+        InverseChangeResolver resolver = new InverseChangeResolver(handlerRegistry);
+        InverseResolutionContext resolutionContext = new InverseResolutionContext(forwardAttempt,
+                allowDestructive, session.getBeforeImageProvider(),
+                context.getOrmTemplate() == null ? null : context.getOrmTemplate().getOrmModel(),
+                skipped);
+        InverseResolution resolution;
+        if (forwardRows.isEmpty()) {
+            // imported v1 history row: no forward change rows, only an explicit <rollback>
+            resolution = resolver.resolveImported(migration, resolutionContext);
+        } else {
+            List<DbChangeModel> changeset = migration.getChangeset() == null
+                    ? Collections.emptyList() : migration.getChangeset();
+            resolution = resolver.resolve(migration, changeset, forwardRows.size(),
+                    resolutionContext);
+        }
+
+        if (resolution.hasIssues()) {
+            run.block(inverseResolutionFailed(version, resolution));
+        } else {
+            for (int i = 0; i < resolution.getInverseChanges().size(); i++) {
+                DbChangeModel inverse = resolution.getInverseChanges().get(i);
+                IMigrationChangeHandler handler = handlerRegistry.get(inverse.getType());
+                if (handler instanceof IExecutionOnlyProbe
+                        && ((IExecutionOnlyProbe) handler).isExecutionOnlyProbe()) {
+                    // the legacy probe seam executes directly and renders no statement
+                    continue;
+                }
+                try {
+                    renderer.render(inverse, version, resolution.getPairingPositions().get(i));
+                } catch (RuntimeException e) {
+                    run.block(targetError(version, inverse.getId(),
+                            "the inverse can not be rendered: " + e,
+                            "declare an explicit <rollback> or remove the unsupported change").cause(e));
+                }
+            }
+        }
+
+        RollbackTarget target = new RollbackTarget(migration, history, forwardAttempt,
+                resume ? history.getAttempt() : 0, resume, forwardRows, resolution);
+        run.targets.add(target);
+        if (dryRun) {
+            addRollbackPlanEntries(run, target, context, session);
+        }
+    }
+
+    private void addRollbackPlanEntries(RollbackRun run, RollbackTarget target,
+                                        MigrationContext context, MigrationCommandSession session) {
+        String version = target.getMigration().getVersion();
+        List<NopDbMigrationChange> forwardRows = target.getForwardRows();
+        InverseResolution resolution = target.getResolution();
+        int size = forwardRows.size();
+        for (int position = size - 1; position >= 0; position--) {
+            NopDbMigrationChange forward = forwardRows.get(position);
+            int forwardIndex = size - 1 - position;
+            DbChangeModel inverse = resolution.inverseFor(forwardIndex, size);
+            boolean satisfied = LedgerStates.ALREADY_SATISFIED.equals(forward.getState());
+            boolean compensated = LedgerStates.COMPENSATED.equals(forward.getState());
+            boolean destructive = resolution.isDestructiveAt(forwardIndex);
+            String problem = null;
+            if (satisfied || compensated) {
+                run.note("version " + version + " position " + position + " is "
+                        + forward.getState() + ": no inverse runs and the forward row is not changed");
+            } else if (inverse == null) {
+                problem = inverseIssueDetail(resolution, forward.getChangeId());
+            } else if (destructive && !context.isAllowDestructiveRollback()) {
+                problem = "the real run would be rejected: the destructive inverse of "
+                        + forward.getChangeId() + " needs allow-destructive-rollback";
+            }
+            run.entries.add(new RollbackPlan.Entry(version, target.getForwardAttempt(), position,
+                    forward.getChangeId(), forward.getChangeType(), forward.getState(),
+                    inverse == null ? null : inverse.getId(),
+                    inverse == null ? null : inverseType(inverse),
+                    destructive,
+                    beforeImageStatus(session, version, target.getForwardAttempt(), forward),
+                    problem));
+        }
+    }
+
+    private static String inverseType(DbChangeModel inverse) {
+        return inverse instanceof InverseDataChange
+                ? ((InverseDataChange) inverse).getDeclaredInverseType() : inverse.getType();
+    }
+
+    private static String inverseIssueDetail(InverseResolution resolution, String changeId) {
+        for (CompensabilityIssue issue : resolution.getIssues()) {
+            if (changeId != null && changeId.equals(issue.getChangeId())) {
+                return issue.getReason().name() + ": " + issue.getDetail();
+            }
+        }
+        CompensabilityIssue first = resolution.getFirstIssue();
+        return first == null ? "no inverse was resolved for the position without a specific reason"
+                : first.getReason().name() + ": " + first.getDetail();
+    }
+
+    private String beforeImageStatus(MigrationCommandSession session, String version,
+                                     int applyAttempt, NopDbMigrationChange forward) {
+        IMigrationChangeHandler handler = handlerRegistry.get(forward.getChangeType());
+        if (handler == null) {
+            return null;
+        }
+        BeforeImageRequirement required = handler.getDeclarations().getBeforeImageRequirement();
+        if (required == null || required == BeforeImageRequirement.NONE) {
+            return null;
+        }
+        BeforeImage image = session.getBeforeImageProvider().lookup(
+                new BeforeImageKey(version, applyAttempt, forward.getChangeId()), required);
+        return image == null ? null : image.getStatus().name();
+    }
+
+    // ------------------------------------------------------------------
+    // per-version execution (plan D10)
+    // ------------------------------------------------------------------
+
+    private MigrationResult executeRollbackTarget(RollbackTarget target, MigrationContext context,
+                                                   IMigrationRenderer renderer,
+                                                   MigrationLedgerStore store) {
+        long startTime = CoreMetrics.currentTimeMillis();
+        MigrationResult result = new MigrationResult();
+        String version = target.getMigration().getVersion();
+        int forwardAttempt = target.getForwardAttempt();
+        List<NopDbMigrationChange> forwardRows = target.getForwardRows();
+        List<PreparedChange> inverse = prepareChanges(version,
+                target.getResolution().getInverseChanges());
+        List<Integer> positions = target.getResolution().getPairingPositions();
+
+        int rollbackAttempt;
+        if (target.isResume()) {
+            rollbackAttempt = target.getExistingRollbackAttempt();
+        } else {
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("installedBy", context.getInstalledBy());
+            metadata.put("installedOn", now());
+            metadata.put("errorCode", null);
+            metadata.put("errorMessage", null);
+            MigrationLockSession.checkBoundary();
+            rollbackAttempt = store.beginRollback(version, requireAttempt(target.getHistory()), metadata);
+        }
 
         int failedIndex = -1;
         Exception failure = null;
-
-        for (int k = 0; k < inverse.size(); k++) {
-            // D6: boundary before the inverse change's intent row and its DDL
+        for (int i = 0; i < inverse.size(); i++) {
             MigrationLockSession.checkBoundary();
-            PreparedChange pc = inverse.get(k);
-            // stable reverse position: never re-pair because of a skip
-            NopDbMigrationChange forward = k < forwardRows.size()
-                    ? forwardRows.get(forwardRows.size() - 1 - k) : null;
+            PreparedChange pc = inverse.get(i);
+            int position = positions.get(i);
+            NopDbMigrationChange forward = position < forwardRows.size()
+                    ? forwardRows.get(forwardRows.size() - 1 - position) : null;
 
-            // the inverse operation itself already succeeded in an earlier rollback
-            // attempt: skip it (the forward row is handled by its own state)
-            if (store.existsChange(version, forwardAttempt, pc.getChangeId(), LedgerRunKind.ROLLBACK.name(),
-                    LedgerStates.SUCCEEDED)) {
+            // re-entrant skip: a succeeded inverse row of an earlier run for the same apply
+            // attempt, or a forward row a previous run already compensated. A skip of a
+            // succeeded inverse only completes the missing forward marker (never re-executes).
+            if (store.existsChange(version, forwardAttempt, pc.getChangeId(),
+                    LedgerRunKind.ROLLBACK.name(), LedgerStates.SUCCEEDED)) {
+                if (forward != null && LedgerStates.SUCCEEDED.equals(forward.getState())) {
+                    store.markCompensated(forward,
+                            succeededInverseAttempt(store, version, forwardAttempt,
+                                    pc.getChangeId(), rollbackAttempt));
+                }
                 continue;
             }
-            // already compensated by a previous rollback attempt: never execute twice
             if (forward != null && LedgerStates.COMPENSATED.equals(forward.getState())) {
                 continue;
             }
 
-            NopDbMigrationChange changeRow = newChangeRow(store, version, rollbackAttempt, forwardAttempt,
-                    LedgerRunKind.ROLLBACK, k, pc, LedgerStates.RUNNING);
+            NopDbMigrationChange changeRow = newChangeRow(store, version, rollbackAttempt,
+                    forwardAttempt, LedgerRunKind.ROLLBACK, position, pc, LedgerStates.RUNNING);
             store.insertChange(changeRow);
             long changeStart = CoreMetrics.currentTimeMillis();
             try {
-                executeChange(pc.getChange(), context, renderer, version, k);
+                executeChange(pc.getChange(), context, renderer, version, position);
             } catch (Exception e) {
                 if (MigrationLockSession.isLockLost(e)) {
-                    // blocking: no result row, no compensation marking, no failFast skip
+                    // blocking: no result row, no compensation marking
                     throw NopException.adapt(e);
                 }
                 store.finishChange(changeRow, LedgerStates.FAILED,
@@ -3202,51 +3944,97 @@ public class MigrationEngine implements IMigrationEngine {
                     store.markCompensationFailed(forward);
                 }
                 failure = e;
-                failedIndex = k;
+                failedIndex = i;
                 break;
             }
-            // D6: a lease lost during the inverse change is detected before its result is recorded
+            // a lease lost during the inverse change is detected before its result is recorded
             MigrationLockSession.checkBoundary();
             store.finishChange(changeRow, LedgerStates.SUCCEEDED,
                     CoreMetrics.currentTimeMillis() - changeStart, null, null);
             if (forward != null) {
+                // compensated_by_attempt lives on the forward row, which is never overwritten
                 store.markCompensated(forward, rollbackAttempt);
             }
         }
 
         long executionTime = CoreMetrics.currentTimeMillis() - startTime;
-
         if (failure != null) {
             if (MigrationLockSession.isLockLost(failure)) {
                 throw NopException.adapt(failure);
             }
-            insertSkipped(store, version, rollbackAttempt, forwardAttempt, LedgerRunKind.ROLLBACK,
-                    inverse, failedIndex + 1);
+            insertSkippedInverse(store, version, rollbackAttempt, forwardAttempt, inverse,
+                    positions, failedIndex + 1);
             store.finishRollback(version, rollbackAttempt, LedgerStates.DIRTY, executionTime,
                     errorCode(failure), errorMessage(failure));
-            result.addRecord(rollbackRecord(migration, rollbackAttempt, forwardAttempt,
+            result.addRecord(rollbackRecord(target.getMigration(), rollbackAttempt, forwardAttempt,
                     LedgerStates.DIRTY, executionTime, failure, context.getInstalledBy()));
-
-            if (context.isFailFast()) {
-                throw NopException.adapt(failure);
-            }
             return result;
         }
 
-        // D6: the commit point is a boundary too; a lost lease never writes ROLLED_BACK
+        // the commit point is a boundary too: a lost lease never writes ROLLED_BACK
         MigrationLockSession.checkBoundary();
-        store.finishRollback(version, rollbackAttempt, LedgerStates.ROLLED_BACK, executionTime, null, null);
-        result.addRecord(rollbackRecord(migration, rollbackAttempt, forwardAttempt,
+        store.finishRollback(version, rollbackAttempt, LedgerStates.ROLLED_BACK, executionTime,
+                null, null);
+        result.addRecord(rollbackRecord(target.getMigration(), rollbackAttempt, forwardAttempt,
                 LedgerStates.ROLLED_BACK, executionTime, null, context.getInstalledBy()));
-        // ROLLED_BACK is not an "applied" state, but the rollback run itself succeeded
         result.setSuccess(true);
         return result;
     }
 
-    private static List<DbChangeModel> reverse(List<DbChangeModel> changes) {
-        List<DbChangeModel> reversed = new ArrayList<>(changes);
-        Collections.reverse(reversed);
-        return reversed;
+    private static int succeededInverseAttempt(MigrationLedgerStore store, String version,
+                                               int applyAttempt, String changeId,
+                                               int fallbackAttempt) {
+        for (NopDbMigrationChange row : store.loadChangesByApplyAttempt(version, applyAttempt,
+                LedgerRunKind.ROLLBACK.name())) {
+            if (changeId.equals(row.getChangeId()) && LedgerStates.SUCCEEDED.equals(row.getState())) {
+                return row.getAttempt();
+            }
+        }
+        return fallbackAttempt;
+    }
+
+    private void insertSkippedInverse(MigrationLedgerStore store, String version, int attempt,
+                                      int applyAttempt, List<PreparedChange> prepared,
+                                      List<Integer> positions, int fromIndex) {
+        for (int i = fromIndex; i < prepared.size(); i++) {
+            store.insertChange(newChangeRow(store, version, attempt, applyAttempt,
+                    LedgerRunKind.ROLLBACK, positions.get(i), prepared.get(i), LedgerStates.SKIPPED));
+        }
+    }
+
+    private static NopException selectionError(String detail) {
+        return new NopException(ERR_DB_MIGRATION_ROLLBACK_SELECTION_INVALID).param(ARG_DETAIL, detail);
+    }
+
+    private static NopException rollbackStateError(String version, String state, String detail,
+                                                    String action) {
+        return new NopException(ERR_DB_MIGRATION_ROLLBACK_STATE_INVALID)
+                .param(ARG_VERSION, version)
+                .param(ARG_DETAIL, detail + " (history state: " + (state == null ? "none" : state) + ")")
+                .param(ARG_ACTION, action);
+    }
+
+    private static NopException targetError(String version, String changeId, String detail,
+                                            String action) {
+        return new NopException(ERR_DB_MIGRATION_ROLLBACK_STATE_INVALID)
+                .param(ARG_VERSION, version)
+                .param(ARG_DETAIL, detail + (changeId == null ? "" : " (change: " + changeId + ")"))
+                .param(ARG_ACTION, action);
+    }
+
+    private static NopException inverseResolutionFailed(String version, InverseResolution resolution) {
+        StringBuilder detail = new StringBuilder();
+        for (CompensabilityIssue issue : resolution.getIssues()) {
+            if (detail.length() > 0) {
+                detail.append("; ");
+            }
+            detail.append(issue.getReason().name());
+            if (issue.getChangeId() != null) {
+                detail.append(" at change ").append(issue.getChangeId());
+            }
+            detail.append(": ").append(issue.getDetail());
+        }
+        return rollbackImpossible(version, detail.toString());
     }
 
     private static NopException rollbackImpossible(String version, String detail) {
@@ -3275,6 +4063,99 @@ public class MigrationEngine implements IMigrationEngine {
         return record;
     }
 
+    /**
+     * The selected versions and the outcome of the shared selection/precheck pipeline.
+     */
+    private static final class RollbackRun {
+        final boolean dryRun;
+        final List<RollbackTarget> targets = new ArrayList<>();
+        final List<NopException> errors = new ArrayList<>();
+        final List<RollbackPlan.Entry> entries = new ArrayList<>();
+        final List<String> notes = new ArrayList<>();
+
+        RollbackRun(boolean dryRun) {
+            this.dryRun = dryRun;
+        }
+
+        void block(NopException error) {
+            errors.add(error);
+        }
+
+        void note(String note) {
+            notes.add(note);
+        }
+
+        boolean hasBlockingFindings() {
+            return !errors.isEmpty();
+        }
+
+        NopException firstBlockingError() {
+            return errors.get(0);
+        }
+
+        RollbackPlan toPlan() {
+            List<String> findings = new ArrayList<>();
+            for (NopException error : errors) {
+                findings.add(error.getMessage());
+            }
+            return new RollbackPlan(entries, findings, notes);
+        }
+    }
+
+    /**
+     * One selected version with its resolved inverse plan. The inverse set is in execution
+     * order; {@code pairingPositions.get(i)} is the reverse position of inverse {@code i}.
+     */
+    private static final class RollbackTarget {
+        private final DbMigrationModel migration;
+        private final NopDbMigrationHistory history;
+        private final int forwardAttempt;
+        private final int existingRollbackAttempt;
+        private final boolean resume;
+        private final List<NopDbMigrationChange> forwardRows;
+        private final InverseResolution resolution;
+
+        RollbackTarget(DbMigrationModel migration, NopDbMigrationHistory history,
+                       int forwardAttempt, int existingRollbackAttempt, boolean resume,
+                       List<NopDbMigrationChange> forwardRows, InverseResolution resolution) {
+            this.migration = migration;
+            this.history = history;
+            this.forwardAttempt = forwardAttempt;
+            this.existingRollbackAttempt = existingRollbackAttempt;
+            this.resume = resume;
+            this.forwardRows = forwardRows;
+            this.resolution = resolution;
+        }
+
+        DbMigrationModel getMigration() {
+            return migration;
+        }
+
+        NopDbMigrationHistory getHistory() {
+            return history;
+        }
+
+        int getForwardAttempt() {
+            return forwardAttempt;
+        }
+
+        int getExistingRollbackAttempt() {
+            return existingRollbackAttempt;
+        }
+
+        boolean isResume() {
+            return resume;
+        }
+
+        List<NopDbMigrationChange> getForwardRows() {
+            return forwardRows;
+        }
+
+        InverseResolution getResolution() {
+            return resolution;
+        }
+    }
+
     // ------------------------------------------------------------------
     // ledger helpers
     // ------------------------------------------------------------------
@@ -3301,6 +4182,45 @@ public class MigrationEngine implements IMigrationEngine {
      */
     protected MigrationRecoveryGate newRecoveryGate(MigrationLedgerStore store) {
         return new MigrationRecoveryGate(store, handlerRegistry);
+    }
+
+    /**
+     * The per-command before-image session: it owns the command's ledger store, ORM runtime
+     * and the single provider every consumer of this command reads (plan D5/B1). It is a
+     * command object, never an engine field: there is no singleton provider and no public
+     * setter.
+     */
+    protected MigrationCommandSession newCommandSession(MigrationContext context,
+                                                        MigrationLedgerStore store) {
+        return new MigrationCommandSession(context, store);
+    }
+
+    /**
+     * The recovery gate of this command, enriched with the command session's before-image
+     * provider. It keeps {@link #newRecoveryGate(MigrationLedgerStore)} as the overridable
+     * seam so test gates stay in the production path.
+     */
+    protected MigrationRecoveryGate newRecoveryGate(MigrationLedgerStore store,
+                                                    MigrationCommandSession session) {
+        MigrationRecoveryGate gate = newRecoveryGate(store);
+        gate.setBeforeImageProvider(session.getBeforeImageProvider());
+        return gate;
+    }
+
+    /**
+     * Captures the before-image of one change that is about to execute (plan D6): after its
+     * {@code RUNNING} intent row and after the guard proved the effect absent, before the
+     * statement. A non-captured result is recorded in the ledger; only a ledger write failure
+     * escapes.
+     */
+    protected void captureBeforeImage(MigrationCommandSession session, MigrationLedgerStore store,
+                                      NopDbMigrationChange changeRow, DbChangeModel change,
+                                      String version, int changeOrder, MigrationContext context) {
+        if (session == null || change == null) {
+            return;
+        }
+        new BeforeImageCapturer(context, session, handlerRegistry)
+                .captureAndStore(store, changeRow, change, version, changeOrder);
     }
 
     private NopDbMigrationHistory newPendingRow(MigrationLedgerStore store, DbMigrationModel migration,
