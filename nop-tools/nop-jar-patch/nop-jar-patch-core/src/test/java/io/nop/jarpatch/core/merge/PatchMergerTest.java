@@ -1,0 +1,97 @@
+package io.nop.jarpatch.core.merge;
+
+import io.nop.jarpatch.core.creator.PatchCreator;
+import io.nop.jarpatch.core.applier.PatchApplier;
+import io.nop.jarpatch.core.digest.LogicalDigester;
+import io.nop.jarpatch.core.scanner.JarScanner;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Wave 5 merge matrix tests (roadmap WI43). */
+class PatchMergerTest {
+    @TempDir
+    Path tmp;
+
+    static final byte[] A = "content-a-1234567890".getBytes(StandardCharsets.UTF_8);
+    static final byte[] B = "content-b-0987654321".getBytes(StandardCharsets.UTF_8);
+    static final byte[] C = "content-c-modified".getBytes(StandardCharsets.UTF_8);
+    static final byte[] D = "content-d-final".getBytes(StandardCharsets.UTF_8);
+
+    private Path jar(String name, byte[] content) throws Exception {
+        Path p = tmp.resolve(name);
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(p))) {
+            ZipEntry e = new ZipEntry("a.txt");
+            e.setTime(1000L);
+            zos.putNextEntry(e);
+            zos.write(content);
+            zos.closeEntry();
+        }
+        return p;
+    }
+
+    private String logicalOf(Path jar) throws Exception {
+        return LogicalDigester.containerLogical(new JarScanner().scan(jar));
+    }
+
+    @Test
+    void serialChainMerge() throws Exception {
+        // A→B + B→C → merged patch A→C
+        Path base = jar("base.jar", A);
+        Path mid = jar("mid.jar", B);
+        Path finalJar = jar("final.jar", C);
+
+        Path p1 = tmp.resolve("p1.njp");
+        new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
+        Path p2 = tmp.resolve("p2.njp");
+        new PatchCreator().create(mid, finalJar, p2, PatchCreator.Options.defaults());
+
+        Path merged = tmp.resolve("merged.njp");
+        var result = new PatchMerger().merge(base, List.of(p1, p2), merged, false);
+        assertTrue(Files.exists(merged));
+
+        // merged patch applied to base must produce final content
+        Path applied = tmp.resolve("applied.jar");
+        new PatchApplier().applySingle(merged, base, applied, PatchApplier.Options.logical());
+        assertEquals(logicalOf(finalJar), logicalOf(applied));
+    }
+
+    @Test
+    void conflictBetweenOverlappingPatches() throws Exception {
+        Path base = jar("base.jar", A);
+        Path branch1 = jar("branch1.jar", B);
+        Path branch2 = jar("branch2.jar", C);
+
+        Path p1 = tmp.resolve("p1.njp");
+        new PatchCreator().create(base, branch1, p1, PatchCreator.Options.defaults());
+        Path p2 = tmp.resolve("p2.njp");
+        new PatchCreator().create(base, branch2, p2, PatchCreator.Options.defaults());
+
+        // merging p1+p2 against base: after p1, workspace is B; p2 expects base=A
+        // → conflict
+        Path merged = tmp.resolve("merged.njp");
+        assertThrows(Exception.class,
+                () -> new PatchMerger().merge(base, List.of(p1, p2), merged, false));
+    }
+
+    @Test
+    void idempotentDuplicatePatches() throws Exception {
+        Path base = jar("base.jar", A);
+        Path target = jar("target.jar", C);
+        Path patch = tmp.resolve("p.njp");
+        new PatchCreator().create(base, target, patch, PatchCreator.Options.defaults());
+
+        Path merged = tmp.resolve("merged.njp");
+        // same patch twice: second should be idempotent skip
+        var result = new PatchMerger().merge(base, List.of(patch, patch), merged, false);
+        assertTrue(Files.exists(merged));
+    }
+}
