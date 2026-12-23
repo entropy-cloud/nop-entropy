@@ -7,6 +7,8 @@ import io.nop.jarpatch.core.digest.LogicalDigester;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.ZipEntry;
@@ -21,6 +23,29 @@ import java.util.zip.ZipOutputStream;
 public final class PatchContainerWriter {
     /** 1980-02-01T00:00:00Z in epoch millis (zip timestamp floor + design choice). */
     static final long FIXED_TIME_MILLIS = 283996800L * 1000L;
+
+    /**
+     * Writes the container to {@code out} via temp file + atomic move. An
+     * existing target without {@code force} is rejected (§6.1).
+     */
+    public void writeTo(byte[] manifestBytes, byte[] signatureBytes,
+            Map<String, byte[]> blobs, Path out, boolean force) throws IOException {
+        if (Files.exists(out) && !force)
+            throw new JarPatchException(JarPatchErrors.OUTPUT_EXISTS,
+                    "output already exists").param("path", out.toString());
+        byte[] bytes = write(manifestBytes, signatureBytes, blobs);
+        Path tmp = Files.createTempFile(out.getParent(), "nop-jar-patch-out-", ".tmp");
+        try {
+            Files.write(tmp, bytes);
+            try {
+                Files.move(tmp, out, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(tmp, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
 
     /**
      * @param manifestBytes  canonical manifest bytes

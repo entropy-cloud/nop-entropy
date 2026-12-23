@@ -48,6 +48,19 @@ public final class JarSplicer {
      */
     public static Path splice(Path baseFile, List<Op> ops, Function<String, byte[]> blobSource)
             throws IOException {
+        // replace-all is exclusive (§4.3 invariant 2): the output is the blob bytes
+        for (Op op : ops) {
+            if ("replace-all".equals(op.op())) {
+                Path out = Files.createTempFile("nop-jar-patch-splice-", ".jar");
+                try {
+                    Files.write(out, blobSource.apply(op.target().raw()));
+                } catch (IOException e) {
+                    tryDelete(out);
+                    throw e;
+                }
+                return out;
+            }
+        }
         Map<String, Op> byPath = new TreeMap<>(ContainerView::compareUtf8);
         for (Op op : ops)
             if (op.path() != null)

@@ -41,6 +41,10 @@ public final class JarPatchErrors {
     public static final String LIMIT_PATH = "NJP-LIMIT-PATH";
     /** Manifest over 32 MiB. */
     public static final String LIMIT_MANIFEST = "NJP-LIMIT-MANIFEST";
+    /** Patch container over 8 GiB. */
+    public static final String LIMIT_PATCH = "NJP-LIMIT-PATCH";
+    /** Created patch not significantly smaller than target (§6.5, default reject). */
+    public static final String LIMIT_PATCH_GROWTH = "NJP-LIMIT-PATCH-GROWTH";
 
     // --- canonical JSON / schema (§4.2, §4.6) ---
     /** Duplicate key in a JSON object. */

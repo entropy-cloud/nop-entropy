@@ -81,7 +81,7 @@ Exit Criteria:
 
 ### Phase 3 - PatchCreator + target.raw 重放（WI18+WI19）
 
-Status: planned
+Status: in progress（主体完成：diff/择优/replace-all/serialization-only（含 metadata-only）/target.raw 重放/自校验/写出 6 用例绿；§6.6-5 dry-run apply 自校验回补待 Phase 5，回补后本 Phase 方可 completed）
 Targets: `creator/PatchCreator`, `splice/TargetRawReplayer`
 
 - Item Types: `Feature`
