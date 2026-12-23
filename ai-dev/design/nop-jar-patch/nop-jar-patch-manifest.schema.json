@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nop.example/schema/nop-jar-patch/nop-jar-patch-manifest-v1.json",
+  "title": "nop-jar-patch manifest v1 (canonical JSON)",
+  "description": "Structural schema for the canonical manifest of format nop-jar-patch/1. Cross-field invariants (set digests, blob references, parent/child equality, logical digest recomputation, target raw replay) are additional semantic checks defined in nop-jar-patch-design.md and are not expressible in JSON Schema alone.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "required": [
+    "format",
+    "formatVersion",
+    "digestAlgorithm",
+    "logicalModel",
+    "writerProfile",
+    "baseSet",
+    "targetSet",
+    "artifacts",
+    "blobs"
+  ],
+  "properties": {
+    "format": {"const": "nop-jar-patch"},
+    "formatVersion": {"const": 1},
+    "digestAlgorithm": {"const": "sha256"},
+    "logicalModel": {"const": "nop-jar-logical-v1"},
+    "writerProfile": {"const": "nop-jar-splice-v1"},
+    "baseSet": {"$ref": "#/$defs/SetRef"},
+    "targetSet": {"$ref": "#/$defs/SetRef"},
+    "artifacts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Artifact"}},
+    "blobs": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/Hex64"},
+      "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 9223372036854775807}
+    }
+  },
+  "$defs": {
+    "Hex64": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "SafePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^(?!/)(?!.*\\\\)[^\\u0000]+$",
+      "description": "Relative POSIX path; no leading slash/backslash/NUL. Parser additionally rejects ., .., empty, trailing-slash and case-fold collisions."
+    },
+    "EntryRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["raw", "logical"],
+      "properties": {
+        "raw": {"$ref": "#/$defs/Hex64"},
+        "logical": {"$ref": "#/$defs/Hex64"}
+      }
+    },
+    "SetRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "digest"],
+      "properties": {
+        "count": {"type": "integer", "minimum": 0, "maximum": 10000},
+        "digest": {"$ref": "#/$defs/Hex64"}
+      }
+    },
+    "Layout": {"enum": ["plain", "spring-boot-jar", "spring-boot-war", "unknown"]},
+    "Artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "parent", "entryPath", "kind", "base", "target", "baseLayout", "targetLayout", "ops"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "^(root|[^\\u0000]+)$"},
+        "path": {"$ref": "#/$defs/SafePath"},
+        "parent": {"type": ["string", "null"], "minLength": 1},
+        "entryPath": {"oneOf": [{"$ref": "#/$defs/SafePath"}, {"type": "null"}]},
+        "kind": {"const": "jar"},
+        "base": {"oneOf": [{"$ref": "#/$defs/EntryRef"}, {"type": "null"}]},
+        "target": {"$ref": "#/$defs/EntryRef"},
+        "baseLayout": {"oneOf": [{"$ref": "#/$defs/Layout"}, {"type": "null"}]},
+        "targetLayout": {"$ref": "#/$defs/Layout"},
+        "ops": {"type": "array", "maxItems": 1000000, "items": {"$ref": "#/$defs/Operation"}}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"parent": {"type": "null"}}, "required": ["parent"]},
+          "then": {"properties": {"entryPath": {"type": "null"}}},
+          "else": {"properties": {"entryPath": {"$ref": "#/$defs/SafePath"}}}
+        },
+        {
+          "if": {"properties": {"base": {"type": "null"}}, "required": ["base"]},
+          "then": {"properties": {"baseLayout": {"type": "null"}}},
+          "else": {"properties": {"baseLayout": {"$ref": "#/$defs/Layout"}}}
+        }
+      ]
+    },
+    "AddOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "path", "target"],
+      "properties": {
+        "op": {"const": "add"},
+        "path": {"$ref": "#/$defs/SafePath"},
+        "target": {"$ref": "#/$defs/EntryRef"}
+      }
+    },
+    "RemoveOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "path", "base"],
+      "properties": {
+        "op": {"const": "remove"},
+        "path": {"$ref": "#/$defs/SafePath"},
+        "base": {"$ref": "#/$defs/EntryRef"}
+      }
+    },
+    "ReplaceOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "path", "base", "target"],
+      "properties": {
+        "op": {"const": "replace"},
+        "path": {"$ref": "#/$defs/SafePath"},
+        "base": {"$ref": "#/$defs/EntryRef"},
+        "target": {"$ref": "#/$defs/EntryRef"}
+      }
+    },
+    "NestedOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "path", "base", "target", "artifact", "stored"],
+      "properties": {
+        "op": {"const": "nested"},
+        "path": {"$ref": "#/$defs/SafePath"},
+        "base": {"oneOf": [{"$ref": "#/$defs/EntryRef"}, {"type": "null"}]},
+        "target": {"$ref": "#/$defs/EntryRef"},
+        "artifact": {"type": "string", "minLength": 1},
+        "stored": {"type": "boolean"}
+      }
+    },
+    "ReplaceAllOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "target"],
+      "properties": {
+        "op": {"const": "replace-all"},
+        "target": {"$ref": "#/$defs/EntryRef"}
+      }
+    },
+    "Operation": {
+      "oneOf": [
+        {"$ref": "#/$defs/AddOp"},
+        {"$ref": "#/$defs/RemoveOp"},
+        {"$ref": "#/$defs/ReplaceOp"},
+        {"$ref": "#/$defs/NestedOp"},
+        {"$ref": "#/$defs/ReplaceAllOp"}
+      ]
+    }
+  }
+}

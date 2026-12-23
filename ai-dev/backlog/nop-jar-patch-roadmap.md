@@ -1,0 +1,135 @@
+# nop-jar-patch 实施 Roadmap
+
+> 设计权威：[nop-jar-patch-design.md](../design/nop-jar-patch/nop-jar-patch-design.md)（规范性）
+> 线格式 schema：[nop-jar-patch-manifest.schema.json](../design/nop-jar-patch/nop-jar-patch-manifest.schema.json)
+> 定位：用内容身份对 jar / Spring Boot fat jar 做条目级 diff、打包为单个 `.njp` patch，安全可恢复地应用，并可把多个 patch 合并为一个；支持全量校验但不写目的地的 dry-run。
+> 本文只跟踪执行进度，不复制设计中的格式、限额、算法与状态机口径，均以设计文档为准。
+
+## Purpose
+
+Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的 `BOOT-INF/lib/*.jar`、可执行 war、Quarkus uber-jar、`nop-cli` uber-jar、Maven 仓库依赖集合）。版本升级时绝大多数条目未变化，但现有交付只能整体替换 jar。本 roadmap 把设计落到一个可测试、可维护的纯 Java 工具：
+
+1. **产物身份可复现**：内容相同、构建不同（时间戳/顺序/压缩）的 jar 得到同一权威身份；同时保留字节级精确校验能力。
+2. **差异最小化**：只携带真实变化的条目；Spring Boot 每个嵌套 lib 独立处理，未变化的嵌套 jar 原字节复制，派生索引（`classpath.idx`/`layers.idx`）的修改在 create 阶段落成普通 ops。
+3. **patch 可验证**：清单声明 base/target 集合摘要（含部署映射）与逐条目摘要；支持外部摘要钉定与 Ed25519 分离签名，`target.raw` 由确定性重放得到。
+4. **应用可恢复**：去目的地锁后快照、资源级 journal、失败/崩溃后 `recover` 收敛到全旧或全新；jar 与 sidecar 一致。
+5. **多个 patch 可合并**：merge 以实际 base 快照依次应用输入 patch，最终按实际字节重 diff；不拼接 ops、不保留中间 blob、不继承旧签名。
+6. **dry-run 一等支持**：create/apply/merge/recover 的 dry-run 完成全量预检、信任、重建与后置校验，在目的地之外仿真，零目的地写入。
+7. **融入 Nop 工具链**：独立 `nop-jar-patch` CLI + `nop-cli jar-patch` 透传；不耦合构建引擎或运行时 IoC。
+
+## 准入判据与成功 Oracle
+
+| 编号 | Gate | 判定标准（exit criteria） | 受阻时的处置 |
+|---|---|---|---|
+| G1 | 身份与格式 | 同一 Spring Boot jar 经重排、重压缩、改时间后 `containerLogical` 不变；嵌套身份不受 `--no-recursive`/深度预算影响；EntryRef 与 blob 语义、`setDigest` 含部署映射、`target.raw` 重放定义在 schema/fixture 与测试中闭合。 | 不冻结 manifest；回到身份/格式修订。 |
+| G2 | 信任模型 | 签名存在但无公钥默认拒绝；Ed25519 签名输入绑定 manifest + 信封元数据；`--expect-set-digest` 绑定内容与部署映射；无签名/无钉定的 in-place 拒绝；`--require-signature` 全部路径有正反例。 | 不开放 in-place；`--output` 路径仍可先行。 |
+| G3 | 布局与真实启动 | 支持矩阵与设计一致：plain jar、Spring Boot 可执行 jar/war；fast-jar/native 明确拒绝。`classpath.idx` 只列 jar 不列 classes；`layers.idx` 按显式层归属更新；create 规范化、apply 只读校验；Boot 3.x/4.x 真实样本 `java -jar` 启动并响应。 | 缩小支持声明或 fail-closed 拒绝该布局变体，不静默处理未知布局。 |
+| G4 | 事务与恢复 | 在“可恢复故障”（进程崩溃/断电模拟，目标文件与备份介质仍可用且权限正常）下，每个 journal 转换点中断后 `recover` 收敛到全旧或全新；jar 与 sidecar 一致；不可恢复故障保留 journal 并以 3 退出、不丢证据。 | 不开放 in-place；只交付非破坏性输出模式。 |
+| G5 | 合并与 dry-run | merge 的串行链/独立批次/嵌套/replace-all/重复应用/冲突/旧签名/中间 blob 用例有测试；合并包结果等价于顺序应用逻辑结果。dry-run 在目的地树前后快照完全一致（无 staging/journal/lock/sidecar/备份），与真实执行的校验/退出码一致。 | 不交付对应能力；不作为 GA 前置通过。 |
+
+**成功 Oracle（端到端）**
+
+- O1：对一个 Spring Boot 应用仅升级一个 lib 的版本，生成的 patch 只包含该 lib 的变化条目、被替换 lib 的索引更新与 manifest；`apply` 后 `java -jar` 启动并返回健康检查；patch 显著小于完整 fat jar（阈值由 Wave 0 实测裁定）。
+- O2：同一 patch 重复 `apply` 在逻辑模式返回 0 / `already-applied` 不写；exact 模式下逻辑相同但 raw 不同不能当作已应用，返回 1 / `CONFLICT_EXACT`。
+- O3：`apply` 结果与 target `create` 得到空 diff；`verify`/`inspect` 全程不写目标；exact 校验从实际 base 重放得到的 raw 一致。
+- O4：安全对抗语料（路径逃逸、重复条目、炸弹、坏签名、缺公钥、被锁目标等）全部按契约拒绝且无半成品落盘。
+- O5：`nop-cli jar-patch` 与独立 CLI 的退出码/JSON 输出契约一致，且不会终止宿主进程。
+- O6：`merge --base-dir ... -o M p1 p2 ...` 得到的 M，应用到原 base 后的逻辑结果等于依次应用 p1..pn；M 的 blobs 不含仅中间态需要的载荷，输出不含输入签名；`create --dry-run`/`apply --dry-run`/`merge --dry-run`/`recover --dry-run` 后目的地快照除读取 atime 外不变。
+
+## Work Items
+
+> **本块是唯一动态状态块。状态词表 `todo / in-progress / blocked / done`。**
+> 每个条目实施时对应一个 `ai-dev/plans/` 计划；条目类型：`[Decision] | [Proof] | [Feature] | [Test] | [Docs]`。
+
+### Wave 0 — 裁定与证据（开工前置）
+
+- 1. **[Proof]** 真实产物普查：Spring Boot 可执行 jar/war（4.1.1 及 3.x）、plain jar、Quarkus uber-jar、`nop-cli`、`nop-find` 的条目数、嵌套层数、压缩方法、签名、`classpath.idx`/`layers.idx` 实际文本（含 `lib-provided`、有/无 layers、有/无签名）、大小分布；证据报告链接 Spring Boot 官方规范与真实样本。 — deps: none: `done`（[census 报告](../analysis/2026-12/2026-12-23-nop-jar-patch-artifact-census.md)）
+- 2. **[Proof]** 差异体积实测：对 3 个真实升级场景（替换一个依赖、升级 Spring Boot 版本、内部类修改）测量 diff patch vs 完整 target 的大小与耗时，裁定 O1 的“显著小于”阈值并写入报告。 — deps: none: `done`（O1 阈值裁定：单 lib 场景 patch ≤ target 的 5%，实测 1.55%；见 census `## diff-measured`）
+- 3. **[Decision]** G1 身份/格式：确认 `containerLogical` 权威、`fileRaw` 可选精确、内禀递归（选项不影响身份）、EntryRef 与 blob 分离、`target.raw` 从实际 base 重放定义、集合摘要含 `id/path/kind/layout`、schema 1.0 与 fixture 契约。 — deps: 1: `done`
+- 4. **[Decision]** G2 信任：确认 v1 仅 Ed25519、`keyId`/签名输入/信封字段、签名存在但无公钥默认拒绝、`--trust-patch` 边界、`--expect-set-digest`/`--expect-manifest-digest` 语义；确认 manifest 可重签新包。 — deps: 1: `done`
+- 5. **[Decision]** G3 布局：按官方规范与样本确认 `classpath.idx` 格式、缺省位置（jar/war 均为 `BOOT-INF/classpath.idx`）与槽位继承规则、`layers.idx`（仅可执行 jar）显式层归属与拒绝/`--drop-layers` 规则、war `lib-provided` 归属证据、create 规范化/apply 只读校验的职责切分。 — deps: 1: `done`（实证补充：Boot ≥3.2 恒含 layers.idx；war 默认无 classpath.idx）
+- 6. **[Decision]** G4 事务：确认锁先于 base 快照、资源级（artifact + sidecar）journal、`Finished` 为终端提交点（成功后不承诺 rollback）、pre-run 完整快照（含路径不存在/overwrite 旧文件/mixed 状态）作为 rollback 验证锚点、output/overwrite 旧文件备份、sidecar 全字节备份、Windows 非原子替换处理、可恢复故障范围。 — deps: 1: `done`
+- 7. **[Decision]** G5 合并：确认 merge 必须提供实际 base、输入顺序语义、未触及 artifact 的宽容规则、幂等跳过、冲突错误码、重新 diff 与旧签名不继承。 — deps: 1: `done`
+- 8. **[Decision]** G5 dry-run：确认支持矩阵、零目的地写入边界、临时区位置与清理、完整校验深度、JSON `dryRun/wouldWrite/written`、并发 TOCTOU 的明确残余风险。 — deps: none: `done`
+- 9. **[Decision]** 模块与 CLI 契约：确认 nop-tools 下新增模块组（core 纯 JDK + cli）、`nop-cli jar-patch` 透传、退出码 0/1/2/3/4、`sign`/`merge` 子命令与全部开关归属命令。 — deps: 7,8: `done`
+- 10. **[Test]** 线格式冻结证据：把设计中的 manifest 示例、合法/非法 fixture（plain add/remove/replace、nested、replace-all、空 diff、合并样例、逐类非法反例）与 canonical 字节/manifest 摘要/Ed25519 签名测试向量整理进共享 fixtures 计划并评审锁定。 — deps: 3,4: `done`（[2663 fixtures 计划](../plans/2663-nop-jar-patch-fixtures-and-vectors.md) Phase 1 已锁定；fixture 本体随 WI16 入库）
+- ★ **Milestone M0：G1-G5 与证据、schema/fixture 契约定稿，开工门通过**（unlocks when 1–10 done）— **已达成（2026-12-23）**；G3 的 `java -jar` 启动实测条款按裁定属 Wave 3 WI30（见 [decisions 报告](../analysis/2026-12/2026-12-23-nop-jar-patch-wave0-decisions.md)）
+
+### Wave 1 — 身份内核与安全 intake
+
+- 11. **[Feature]** core 模块骨架：nop-tools 下新增聚合目录与 `nop-jar-patch-core`（零 Quarkus/IoC/DB，JDK 21）、`nop-jar-patch-cli` 占位；接入 nop-tools。
+- 12. **[Feature]** 容器读取与规范化：central directory 读取（不信任 header 大小）、路径/UTF-8/重复条目拒绝、计数流限额（条目数/大小/总解压量/压缩比/深度/路径长度）；`JarScanner`。
+- 13. **[Feature]** canonical JSON 读写与 manifest 校验：整数范围、Unicode 标量/不转义标识、键排序、拒绝重复键/未知字段（仅根 `x-` 例外）、schema 校验；`JarPatchContainerReader`/`Writer` 骨架（blob 内容寻址、限额）。
+- 14. **[Feature]** `LogicalDigester`：条目/容器逻辑摘要、`EntryRef`（raw/logical）、级联网状身份递归（不受选项影响）、集合摘要（含 id/path/kind/layout；base 侧排除 `base:null` 新增 artifact，target 侧含全部顶层；支持空 base）；`fileRaw` 计算。
+- 15. **[Test]** 身份确定性：重排、重压缩、改时间、目录条目、`--no-recursive` 不变、深度超限拒绝、重复条目拒绝；真实样本回归。
+- 16. **[Test]** 安全 intake 与 schema fixture：zip-slip、重复条目、炸弹、超深嵌套、超大 manifest、重复 key、非整数、未知关键字段、bad hex、顶层 path 精确/大小写折叠碰撞、artifact 路径与另一 artifact 的派生 sidecar 路径冲突、顶层路径落入保留 `.nop-jar-patch` 控制面、空 ops 与 base≠target 矛盾、未变化嵌套不得列为孤儿、长嵌套 id、空 base 新增顶层 artifact；全部按契约接受或拒绝且无临时残留；共享合法/非法 fixture 与 canonical 测试向量入库。
+- ★ **Milestone M1：身份内核、canonical 格式与安全读取可用（G1 有代码级证据）**（unlocks when 11–16 done）
+
+### Wave 2 — 单 jar 垂直切片（plain jar）与 dry-run 基础
+
+- 17. **[Feature]** Patch 格式读写完整化：blob 存储（`blobs/aa/sha`）、EntryRef/env 与 blob 引用规则、`blobs` 大小与摘要校验、不变量/树/集合摘要；确定性打包写出（临时文件 + 原子移动）。
+- 18. **[Feature]** `PatchCreator` 单 artifact：条目级 diff、add/remove/replace/nested/replace-all 选择（nested 暂按 plain 处理）、`serialization-only`、体积复核、effective target 钩子（plain 无操作）。
+- 19. **[Feature]** `JarSplicer` 与 `target.raw` 重放：splice/canonical writer、流式复制、STORED/DEFLATED（size/CRC）、稳定顺序/时间；从实际 base 重放 ops 得到 raw/logical 并写回 manifest，输入 target raw 不同只报告；exact/base 语义实现。
+- 20. **[Feature]** `PatchApplier` 单 artifact output 模式：预检、状态判定（ALREADY/NEEDS/NEW/CONFLICT/CONFLICT_EXACT/BASE_REBUILT）、重建、后置校验、临时文件原子移动到 `--output`（`--overwrite` 暂不做备份则单文件暂仅支持不存在目标，overwrite 留 Wave 4）。
+- 21. **[Feature]** `verify`/`inspect` 只读命令与 `--json`、`--group-by artifact|extension|nop-layer` 基础。
+- 22. **[Feature]** dry-run 基础设施：`DryRunReport` 模型、目的地之外私有临时区、禁用所有替换/创建路径的 writer 守卫；为 `create`/`apply` 接通 `--dry-run`（merge/recover 留后波）。
+- 23. **[Test]** 差分正确性：plain add/remove/replace、`replace-all` 触发、空 diff、重复 apply 幂等、exact 模式 base rebuilt 拒绝、exact raw 重放一致；blob 引用与孤儿拒绝。
+- 24. **[Test]** dry-run 零写入与一致性：目标/输出/Sidecar 目录快照不变、无 `.nop-jar-patch` 新文件、错误路径同退出码；destination 存在性/`--force` 规则。
+- ★ **Milestone M2：plain jar 的 create/apply/verify 与 dry-run 垂直切片端到端可用**（unlocks when 17–24 done）
+
+### Wave 3 — 嵌套 jar、Spring Boot 布局与真实启动
+
+- 25. **[Feature]** 嵌套 artifact 树：递归 diff、整包 replace 与 `nested` 成本择优、子 artifact 后序重建（仅变化/新增嵌套条目有子节点，未变化原字节复制不落孤儿节点）、STORED 写入 size/CRC、`--no-recursive` 仅影响 diff、虚拟/物化嵌套校验。
+- 26. **[Feature]** `LayoutPolicy` SPI、`plain` 与检测（由实际容器检测并验证 manifest 声明/布局一致）；unknown 布局 fail-closed 规则。
+- 27. **[Feature]** Spring Boot 布局校验与 create 规范化：以官方规范与样本实现 `classpath.idx`（jar/war 缺省 `BOOT-INF/classpath.idx`，仅 manifest 显式属性可覆盖）有序 jar 名单解析/槽位继承/歧义拒绝/`--fix-derived`、`layers.idx`（仅可执行 jar；war 出现即拒绝）显式层清单解析/覆盖归属/歧义拒绝/`--drop-layers`、manifest 属性与嵌套 jar STORED 校验、war/`lib-provided` 证据规则。
+- 28. **[Feature]** 签名策略在 create 落地：签名校验、`--strip-signatures` 产生 effective target 并清理 manifest digest 属性，所有修改成为普通 ops/blob；apply 只验证剩余签名，不重写。
+- 29. **[Feature]** 特殊条目策略：多版本 jar 告警/`--strict-layout`、`INDEX.LIST` 校验/`--fix-derived`、`Class-Path`/`Bundle-ClassPath` 默认校验与显式豁免开关；effective target 规范化全部通过普通 ops 表达。
+- 30. **[Test]** Spring Boot 真实样本：Boot 4.1.1 与 3.x 的可执行 jar（有/无 layers、有/无签名）与可执行 war（classpath.idx，含/不含 lib-provided；war+layers 非法样本被拒绝）；单个 lib 升级 patch 后 `java -jar` 启动并健康检查（O1）；索引/层级正确性用例含坐标歧义与 `lib-provided`。
+- 31. **[Test]** 嵌套身份/重建：`--no-recursive` 不改变身份；深度超限拒绝；嵌套整包替换后后续嵌套修改合法/冲突；布局校验在 apply 无自动改写。
+- ★ **Milestone M3：Spring Boot jar/war 可升级并保持可启动（G3 有实测证据）**（unlocks when 25–31 done）
+
+### Wave 4 — 多 artifact 可恢复事务、in-place、sidecar 与信任
+
+- 32. **[Feature]** 多 artifact 集合与 output/`--overwrite`：目录映射、取锁前统一路径所有权表（artifact/sidecar/控制面/backup/staging 两两互斥、目标 FS 大小写折叠）、顶层 path 唯一、旧目标备份、`targetSet` 含部署映射、部分已应用检测、`--allow-mixed` 语义。
+- 33. **[Feature]** 资源级 `RecoveryJournal` 与锁协议：先取目的地 `apply.lock` 再读取 base 快照与 pre-run 状态；header（含 preSnapshot 全量状态/digest）+ 每资源 Planned/Prepared/Committing/Committed/Finished 记录；fsync 纪律、尾部坏行丢弃、每行 checksum；`recover --rollback/--roll-forward` 按实际文件摘要核对（rollback 锚点为 preSnapshot，不是 baseSet）；`Finished` 为终态，之后仅校验/清理不 rollback；不动未校验文件。
+- 34. **[Feature]** in-place 模式：独占锁、目标 lock 探测、自 patch 拒绝、符号链接拒绝、备份保留/清理、Windows 无原子 replace 的两步处理、退出码 3 语义。
+- 35. **[Feature]** sidecar 作为独立受管资源：旧文件完整字节备份、`update/keep/delete`、原格式保留写回、删除恢复、jar+sidecar 事务顺序与回滚；不触碰 Maven 元数据。
+- 36. **[Feature]** Ed25519 签名与信任：`PatchSigner` 生成/验证信封（keyId/签名输入/字段约束）；`sign` 命令；`create`/`merge --sign-key`；完整信任判定表（含签名无公钥默认拒绝、`--trust-patch`、`--require-signature`、set/manifest 摘要钉定）；多公钥匹配。
+- 37. **[Feature]** `recover --dry-run`：读取 journal 与实际摘要输出计划，不写任何文件。
+- 38. **[Test]** 崩溃注入矩阵：每个资源状态转换点中断（计划、暂存、备份、commit intent、rename 前后、sidecar 前后、Finished 后清理前）后恢复等于运行前全旧（含 output 新路径不存在/overwrite 无关旧文件/mixed 状态）或全新，jar 与 sidecar 一致；不可恢复故障保留证据退出 3；Windows 文件锁/自 patch 用例；路径所有权反例（artifact 与 sidecar 同路径、控制面/锁路径被声明为 artifact）在取锁前拒绝且不创建 lock/journal、不修改任何文件。
+- 39. **[Test]** 信任与多 jar 端到端：签名有效/无效/缺公钥/keyId 不符/旧签名/钉定不匹配；Maven 仓库式集合升级、overwrite 回滚、mixed 状态、重复 apply（O2/O4）。
+- ★ **Milestone M4：多 jar 可恢复事务、in-place、sidecar 与信任可用（G2/G4 有代码级证据）**（unlocks when 32–39 done）
+
+### Wave 5 — 多 patch 合并（merge）
+
+- 40. **[Feature]** `PatchMerger` 核心：以实际 base 快照建私有工作区；输入须先通过空 ops ⇔ base==target 不变量；按命令行顺序应用输入 patch 的顶层 artifact 迁移；当前匹配 base 则应用、已是 target 则幂等跳过、否则冲突；已校验的未触及 artifact 不约束当前状态；映射冲突/嵌套/整包替换与后续嵌套编辑验证；精确/逻辑两种校验模式。
+- 41. **[Feature]** 合并输出重生成：用 `PatchCreator` 对原始 base 与最终工作区实际字节重新 diff，重算 target raw/集合摘要/blob 集合，丢弃中间 blob，丢弃输入签名；`--sign-key` 重新签名或输出未签名并告警。
+- 42. **[Feature]** `merge` CLI（含 `--dry-run`、`--force`、`--verify-key`/`--trust-patch`）与 JSON 输出；冲突稳定错误码（`NJP-MERGE-CONFLICT`/`NJP-MERGE-MAPPING-CONFLICT`）。
+- 43. **[Test]** 合并矩阵：A→B + B→C 串行链；独立批次并集；重复应用幂等；重叠冲突；同 id/path 映射冲突；嵌套修改链；replace-all 不可穿透后续编辑；中间 blob 去除；旧签名不继承；dry-run 零写入与等价性（O6）。
+- ★ **Milestone M5：多个 patch 可合并为单个规范 patch 并经等价性验证（G5 merge 证据）**（unlocks when 40–43 done）
+
+### Wave 6 — CLI 完成、Nop 集成与文档
+
+- 44. **[Feature]** 独立 `nop-jar-patch` CLI 全部命令/选项/退出码/JSON/stdout-stderr 纪律、错误码稳定化、自包含可执行 jar 打包；`sign` 命令。
+- 45. **[Feature]** `jar build`/`jar rebuild`：plain/Spring Boot 布局的 canonical 产物生成（`--stored`、`--keep-directories`），只写新生成目标，不涉及已有产物覆盖。
+- 46. **[Feature]** `nop-cli jar-patch` 透传：`CliJarPatchCommand`（`@Unmatched`，只调 `run`，绝不 `main`/`System.exit`）、注册 MainCommand、nop-cli-core 依赖接线。
+- 47. **[Feature]** Nop 语义报告：`inspect --group-by nop-layer` 按 `_vfs`/`_delta`/`_gen` 分组；本地 Delta 层覆盖被 patch 路径时告警（只报告，不合并）。
+- 48. **[Docs]** 新增 docs-for-ai 模块使用文档与 INDEX 路由、nop-tools 模块 README/指南、设计索引登记；写明签名/信任/密钥管理与 dry-run 边界。
+- ★ **Milestone M6：CLI 与平台集成收口，用户文档可用**（unlocks when 44–48 done）
+
+### Wave 7 — 加固、性能与 GA
+
+- 49. **[Proof]** 性能基线：大 jar（GB 级、万级条目）的 create/apply/merge 时间与内存；流式与并行条目摘要优化；无 OOM、有界内存。
+- 50. **[Test]** 全量对抗/属性回归纳入默认测试集：diff→apply 恒等、merge 顺序等价、幂等、摘要一致、随机损坏拒绝；固定共享 schema/fixture/签名向量。
+- 51. **[Docs]** 发布说明、已知限制、journal 手工恢复 runbook、限额调优说明；记录 G1-G5 与 O1-O6 收口证据。
+- ★ **Milestone M7：GA — 全部成功 Oracle 通过，已知限制公开**（unlocks when 49–51 done）
+
+## Dependencies & Notes
+
+- **Wave 0 是硬前置**：G1-G5 与线格式 schema/fixture 未裁定前不写持久化格式代码；证据/裁定记录放 `ai-dev/analysis/` 与对应 plan。
+- **实现顺序**：W1 身份/安全读取 → W2 plain 单 jar + dry-run 基础 → W3 嵌套/Boot 布局 → W4 多 jar 事务/签名 → W5 merge → W6 CLI/平台集成 → W7 GA。merge 依赖 create+apply 的单/多 artifact 与嵌套能力；dry-run 随各命令能力同步实现并在 W2/W4/W5 分别验收。
+- **安全不是收尾波次**：intake 对抗语料在 W1，签名/布局 fail-closed 在 W3/W4，崩溃注入在 W4，合并/中间 blob 风险在 W5；W7 只做加固与性能。
+- **每个里程碑须有独立 closure audit**：验收对照 Gate 与 Oracle，不以“代码已写”代替实测；Spring Boot 启动、Windows 锁与崩溃恢复用例必须真跑。
+- **不碰 protected areas**：新增独立工具模块，不修改 `nop-core` 的 zip 抽象；触碰 `nop-cli-core` 注册点须按约定（新增文件 + 注册 + pom 依赖）。
+- **性能非首要目标**：正确性、可恢复性、确定性优先；性能基线只为证明 GB 级 jar 可用、内存有界。
+- **状态纪律**：状态只在本文 `Work Items` 中更新；设计文档不记录执行进度或历史。
