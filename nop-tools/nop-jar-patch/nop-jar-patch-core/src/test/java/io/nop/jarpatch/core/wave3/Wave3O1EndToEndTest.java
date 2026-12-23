@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -145,11 +146,16 @@ class Wave3O1EndToEndTest {
                 readEntry(applied, "BOOT-INF/classpath.idx"));
 
         // O1 launch: java -jar applied.jar answers /health
+        // use system temp dir (NOT @TempDir) so JUnit cleanup doesn't race with
+        // the java process still holding file handles after destroyForcibly
+        Path launchDir = Files.createTempDirectory("njp-launch-");
+        Path appliedCopy = launchDir.resolve("applied.jar");
+        Files.copy(applied, appliedCopy, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         int port = 18441;
-        Process p = new ProcessBuilder("java", "-jar", applied.toString(),
+        Process p = new ProcessBuilder("java", "-jar", appliedCopy.toString(),
                 "--server.port=" + port)
-                .redirectOutput(tmp.resolve("o1-out.log").toFile())
-                .redirectError(tmp.resolve("o1-err.log").toFile())
+                .redirectOutput(launchDir.resolve("o1-out.log").toFile())
+                .redirectError(launchDir.resolve("o1-err.log").toFile())
                 .start();
         boolean healthy = false;
         try {
@@ -172,7 +178,12 @@ class Wave3O1EndToEndTest {
         } finally {
             if (p.isAlive())
                 p.destroyForcibly();
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS); // release file handles
+            p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
+            // clean up launch dir in a best-effort pass
+            try {
+                Files.walk(launchDir).sorted(java.util.Comparator.reverseOrder())
+                        .forEach(f -> { try { Files.deleteIfExists(f); } catch (Exception ignored2) {} });
+            } catch (IOException ignored) { }
         }
         assertTrue(healthy, "applied jar must boot and answer /health (O1)");
     }
