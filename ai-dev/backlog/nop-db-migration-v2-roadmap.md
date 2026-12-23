@@ -38,7 +38,7 @@
 - **WI7** 检查点账本协议 + 崩溃恢复 + DIRTY 判定 + 恢复决策表: `done`
 - **WI8** 失败处置 + 补偿框架 + repair 决策入口: `done`
 - **WI9** 入口接线（启动 bean / 编程 API / 配置）+ schema owner 共存开关: `done`
-- **WI10** 并发/崩溃测试套件 + H2 端到端 + 架构约束测试: `todo`
+- **WI10** 并发/崩溃测试套件 + H2 端到端 + 架构约束测试: `done`
 - **WI11** 逆变更注册表 + before-image 捕获 + `rollback` 命令与回滚账本: `todo`
 - **WI12** 前置条件 v2（嵌套、`onFail` 四值、`MARK_RAN`、`eqlCheck`、未知类型响亮失败）: `todo`
 - **WI13** `validate` / `info` / `baseline` / out-of-order / `repair` / fake: `todo`
@@ -51,7 +51,7 @@
 - **WI20** 可观测性与审计：事件 SPI、指标、日志字段、危险操作审计: `todo`
 - **WI21** 文档与迁移：`docs-for-ai` owner doc、旧资产迁移指南、fixture 清理、旧路线图收口: `todo`
 - **WI22** 加固与收口：性能、安全审查、多 querySpace、全量回归、独立 closure audit: `todo`
-- ★ **里程碑：M1 可信执行**（WI0 + WI1 + WI2 + WI3 + WI4 + WI5 + WI6 + WI7 + WI8 + WI9 + WI10 全部 done）: `todo`
+- ★ **里程碑：M1 可信执行**（WI0 + WI1 + WI2 + WI3 + WI4 + WI5 + WI6 + WI7 + WI8 + WI9 + WI10 全部 done）: `done`
 - ★ **里程碑：M2 可逆可诊断**（M1 + WI11 + WI12 + WI13 + WI14 全部 done）: `todo`
 - ★ **里程碑：M3 方言中立与 EQL**（M2 + WI15 + WI16 + WI17 + WI18 全部 done）: `todo`
 - ★ **里程碑：M4 闭环产品化**（M3 + WI19 + WI20 + WI21 + WI22 全部 done）: `todo`

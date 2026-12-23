@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WI10 journey V1.0.0: a successful file-driven migration with an explicit rollback. -->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.0"
+           description="create the journey order table"
+           author="wi10-journey">
+    <changeset>
+        <createTable id="c-create-order" name="wi10_order">
+            <columns>
+                <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+                <column name="status" type="VARCHAR" size="20" nullable="true"/>
+            </columns>
+        </createTable>
+    </changeset>
+    <rollback>
+        <changes>
+            <dropTable id="r-drop-order" name="wi10_order"/>
+        </changes>
+    </rollback>
+</migration>

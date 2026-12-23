@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  WI10 journey V1.0.1: one successful prefix change and one change that must always
+  fail (the target table does not exist until the journey repairs the external
+  condition). Both positions carry an explicit rollback so the successful prefix is
+  compensable and the version is later reversible.
+-->
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="1.0.1"
+           description="create the journey item table then add a column to a missing table"
+           author="wi10-journey">
+    <changeset>
+        <createTable id="c-create-item" name="wi10_item">
+            <columns>
+                <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+            </columns>
+        </createTable>
+        <addColumn id="c-add-missing-column" tableName="wi10_missing">
+            <columns>
+                <column name="extra" type="VARCHAR" size="20" nullable="true"/>
+            </columns>
+        </addColumn>
+    </changeset>
+    <rollback>
+        <changes>
+            <dropTable id="r-drop-item" name="wi10_item"/>
+            <dropColumn id="r-drop-missing-column" tableName="wi10_missing" columnName="extra"/>
+        </changes>
+    </rollback>
+</migration>
