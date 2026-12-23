@@ -93,6 +93,8 @@ public final class JarPatchErrors {
     // --- output / destination (§6.1, §7.3) ---
     /** Output path exists without --force. */
     public static final String OUTPUT_EXISTS = "NJP-OUTPUT-EXISTS";
+    /** Unrecoverable filesystem/IO failure (read/write/move). */
+    public static final String IO_FAILED = "NJP-IO-FAILED";
     /** Destination apply.lock is held by another run. */
     public static final String DEST_LOCKED = "NJP-DEST-LOCKED";
     /** In-place target is exclusively opened by another process. */

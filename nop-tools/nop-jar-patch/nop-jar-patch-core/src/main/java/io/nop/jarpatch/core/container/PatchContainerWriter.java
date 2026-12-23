@@ -55,7 +55,7 @@ public final class PatchContainerWriter {
             for (var e : sorted.entrySet())
                 put(zos, e.getKey(), e.getValue(), false);
         } catch (IOException e) {
-            throw new JarPatchException(JarPatchErrors.JSON_INVALID,
+            throw new JarPatchException(JarPatchErrors.IO_FAILED,
                     "failed to write patch container", e);
         }
         return out.toByteArray();
