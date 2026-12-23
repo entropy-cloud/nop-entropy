@@ -13,6 +13,8 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.nop.api.core.annotations.data.DataBean;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -65,6 +67,20 @@ public abstract class ChatMessage {
      * 设置消息内容
      */
     public abstract void setContent(String content);
+
+    /**
+     * 全角色 parts 结构化视图（plan 2670 WI2 Phase A，D2 裁定：派生视图）。
+     * <p>
+     * 基类默认实现返回空列表（无结构化视图）；由结构化字段（tool_calls / tool_output /
+     * thinking）承载内容的子类型覆写本方法，从规范态结构化字段<b>派生</b> parts 视图；
+     * {@link ChatUserMessage} 覆写为既有<b>存储型</b> parts（plan 326 现状不变）。
+     * <p>
+     * 返回值为派生快照：对返回列表的修改不回写消息；列表为空表示该消息无 parts 视图。
+     * 序列化面零变化（本访问器不参与 Jackson 属性写出，由子类型各自声明序列化策略）。
+     */
+    public List<ContentPart> getParts() {
+        return Collections.emptyList();
+    }
 
     public String getMessageId() {
         return messageId;

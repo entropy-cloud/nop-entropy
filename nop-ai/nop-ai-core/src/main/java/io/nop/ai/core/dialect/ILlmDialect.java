@@ -284,6 +284,33 @@ public interface ILlmDialect {
         Map<String, Object> message = new HashMap<>();
         message.put("role", "assistant");
         message.put("content", response.outputText() != null ? response.outputText() : "");
+        // Plan 2670 WI2 Phase A: structured message channels on the response side —
+        // reasoning -> reasoning_content, tool calls -> message.tool_calls, so the
+        // canonical -> wire -> canonical round trip preserves the structured fields.
+        if (response.getMessages() != null) {
+            List<Map<String, Object>> wireToolCalls = new ArrayList<>();
+            for (ChatMessage msg : response.getMessages()) {
+                if (msg instanceof io.nop.ai.api.chat.messages.ChatReasoningMessage
+                        && msg.getContent() != null && message.get("reasoning_content") == null) {
+                    message.put("reasoning_content", msg.getContent());
+                } else if (msg instanceof io.nop.ai.api.chat.messages.ChatToolCallMessage) {
+                    io.nop.ai.api.chat.messages.ChatToolCallMessage tcm =
+                            (io.nop.ai.api.chat.messages.ChatToolCallMessage) msg;
+                    Map<String, Object> call = new HashMap<>();
+                    call.put("id", tcm.getCallId());
+                    call.put("type", "function");
+                    Map<String, Object> function = new HashMap<>();
+                    function.put("name", tcm.getName());
+                    function.put("arguments", tcm.getArgumentsText() != null
+                            ? tcm.getArgumentsText() : "{}");
+                    call.put("function", function);
+                    wireToolCalls.add(call);
+                }
+            }
+            if (!wireToolCalls.isEmpty()) {
+                message.put("tool_calls", wireToolCalls);
+            }
+        }
         Map<String, Object> choice = new HashMap<>();
         choice.put("index", 0);
         choice.put("message", message);
@@ -347,6 +374,22 @@ public interface ILlmDialect {
         }
         choice.put("finish_reason", chunk.getFinishReason());
         result.put("choices", List.of(choice));
+        // Plan 2670 WI2 Phase A: stream usage channel — encode ChatStreamChunk.usage
+        // onto the OpenAI usage frame so the usage survives the canonical -> wire ->
+        // canonical round trip (parseStreamChunks reads this field back).
+        if (chunk.getUsage() != null) {
+            Map<String, Object> usage = new HashMap<>();
+            if (chunk.getUsage().getPromptTokens() != null) {
+                usage.put("prompt_tokens", chunk.getUsage().getPromptTokens());
+            }
+            if (chunk.getUsage().getCompletionTokens() != null) {
+                usage.put("completion_tokens", chunk.getUsage().getCompletionTokens());
+            }
+            if (chunk.getUsage().getTotalTokens() != null) {
+                usage.put("total_tokens", chunk.getUsage().getTotalTokens());
+            }
+            result.put("usage", usage);
+        }
         return result;
     }
 }

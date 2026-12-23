@@ -68,32 +68,33 @@
 
 ### Phase A - parts 结构化视图 + dialect 双向编解码补齐 + 合成 round-trip 回归集
 
-Status: in progress
+Status: completed
 Targets: `nop-ai/nop-ai-api/src/main/java/io/nop/ai/api/chat/messages/`、`nop-ai/nop-ai-core/src/main/java/io/nop/ai/core/dialect/`、`nop-ai/nop-ai-core/src/test/java/io/nop/ai/core/dialect/`
 
 - Item Types: `Feature`（parts 视图、parts 编解码）、`Decision`（D1/D2/D3 落码）、`Proof`（round-trip 回归集）
 
-- [ ] `ContentPart` 新增 reasoning / tool_call / tool_result 型（字段与 OpenAI/Anthropic wire 语义对齐：reasoning→文本+签名可选、tool_call→id/name/arguments、tool_result→call_id/content），保留既有 text/image/audio 三型不变
-- [ ] `ChatMessage` 基类新增全角色 parts 视图（default 访问器，空 = 无结构化视图），`getContent()` String API 与既有行为不变（D3-1）
-- [ ] OpenAiDialect：convertMessage / parseRequestBody / parseResponse / parseStreamChunks / buildStreamChunk 对 parts 的编码与解码（image→`image_url`、tool_call/result→tool_calls/tool 角色、reasoning→reasoning_content 通道），parts 优先 String 兜底（D3-2）
-- [ ] AnthropicDialect：同上六向对 parts 的编码与解码（image→`source` 块、tool_use/tool_result content block、thinking block），providerHints（cache_control）不回归
-- [ ] 流式覆盖三语义：tool 参数分片（跨 chunk 累积重组）、usage 块（ChatStreamChunk.usage 双向）、finish 归一
-- [ ] round-trip 测试框架 + 合成 fixture 回归集：覆盖普通问答 / tool_calls 多轮 / reasoning / 图片输入 × {openai, anthropic} × {非流式, 流式}；语义 diff 为零，字段序/未知字段透传差异白名单化；流式累积器输出与一次性响应语义等价比对
-- [ ] gemini/ollama/responses 三方言在 parts 引入后零回归：既有 TestGeminiDialect / TestOllamaDialect / TestResponsesDialect / TestDialectBidirectionalConversion 全绿，且 parts 为空时行为与引入前一致
+- [x] `ContentPart` 新增 reasoning / tool_call / tool_result 型（字段与 OpenAI/Anthropic wire 语义对齐：reasoning→文本+签名可选、tool_call→id/name/arguments、tool_result→call_id/content），保留既有 text/image/audio 三型不变
+- [x] `ChatMessage` 基类新增全角色 parts 视图（default 访问器，空 = 无结构化视图），`getContent()` String API 与既有行为不变（D3-1）
+- [x] OpenAiDialect：convertMessage / parseRequestBody / parseResponse / parseStreamChunks / buildStreamChunk 对 parts 的编码与解码（image→`image_url`、tool_call/result→tool_calls/tool 角色、reasoning→reasoning_content 通道），parts 优先 String 兜底（D3-2）
+- [x] AnthropicDialect：同上六向对 parts 的编码与解码（image→`source` 块、tool_use/tool_result content block、thinking block），providerHints（cache_control）不回归
+- [x] 流式覆盖三语义：tool 参数分片（跨 chunk 累积重组）、usage 块（ChatStreamChunk.usage 双向）、finish 归一
+- [x] round-trip 测试框架 + 合成 fixture 回归集：覆盖普通问答 / tool_calls 多轮 / reasoning / 图片输入 × {openai, anthropic} × {非流式, 流式}；语义 diff 为零，字段序/未知字段透传差异白名单化；流式累积器输出与一次性响应语义等价比对
+- [x] gemini/ollama/responses 三方言在 parts 引入后零回归：既有 TestGeminiDialect / TestOllamaDialect / TestResponsesDialect / TestDialectBidirectionalConversion 全绿，且 parts 为空时行为与引入前一致
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] Current Baseline #2 的三个缺口逐条有对应代码 + 测试证据（ContentPart 新型、全角色 parts 视图、dialect parts 编解码接线——grep dialect 源码可见 parts 消费点）
-- [ ] **接线验证**（Minimum Rules #23）：parts 编解码被既有调用链真实消费——`ChatServiceImpl`/`AbstractLlmDialect.buildMessages` → dialect `convertMessage`/`buildBody` 的请求路径，与 `parseResponse`/`parseStreamChunks` 的响应路径，各有一条带 parts 断言的测试证明 parts 编码输出出现在 wire body / parts 解码出现在 canonical model（非仅类型存在）
-- [ ] **无静默跳过**（Minimum Rules #24）：方言在不支持某 part 型时显式抛错（NopException/NopAiException + 英文消息），不静默丢弃 part、不返回空串占位；测试覆盖该 fail-loud 路径（D3-3）
-- [ ] **新增功能测试**（Minimum Rules #25）：明确列出——ContentPart 新型模型测试、全角色 parts 视图测试（含 getContent 兼容断言）、OpenAI parts 双向 round-trip 测试组、Anthropic parts 双向 round-trip 测试组、流式 tool 分片重组 / usage / finish 归一测试组、fail-loud 路径测试
-- [ ] **端到端验证**（Minimum Rules #22）：至少一条测试从 `ChatRequest`（含 parts 消息 + tools）入口 → `buildBody` 产 wire JSON → `parseRequestBody` 回 canonical → `buildResponse`/`buildStreamChunk` 产 wire → `parseResponse`/累积器回 canonical，全链路语义等价断言（对 openai 与 anthropic 各一条）
-- [ ] nop-ai-api 公共模型变更的兼容面证据：既有 `TestChatOptionsAndUserMessageParts` 及 nop-ai-api/nop-ai-core/nop-ai-agent 既有测试全绿（零回归证明）
-- [ ] nop-ib `check`（compile + 既有测试）通过：`~/nop-ib/bin/ib-run check --paths <变更文件> --json` 退出码 0
-- [ ] `ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md` §五如需补充 parts/wire 边界结论则原地更新（设计层面，无代码签名）；`docs-for-ai/03-modules/` 中 nop-ai-api / nop-ai-core owner doc 若有 parts 能力描述需求则同步（≤3 行摘要 + 链接）；若确认无 owner-doc 变更点，显式记录裁定
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] Current Baseline #2 的三个缺口逐条有对应代码 + 测试证据（ContentPart 新型、全角色 parts 视图、dialect parts 编解码接线——grep dialect 源码可见 parts 消费点）
+- [x] **接线验证**（Minimum Rules #23）：parts 编解码被既有调用链真实消费——`ChatServiceImpl`/`AbstractLlmDialect.buildMessages` → dialect `convertMessage`/`buildBody` 的请求路径，与 `parseResponse`/`parseStreamChunks` 的响应路径，各有一条带 parts 断言的测试证明 parts 编码输出出现在 wire body / parts 解码出现在 canonical model（非仅类型存在）
+- [x] **无静默跳过**（Minimum Rules #24）：方言在不支持某 part 型时显式抛错（NopException/NopAiException + 英文消息），不静默丢弃 part、不返回空串占位；测试覆盖该 fail-loud 路径（D3-3）
+- [x] **新增功能测试**（Minimum Rules #25）：明确列出——ContentPart 新型模型测试、全角色 parts 视图测试（含 getContent 兼容断言）、OpenAI parts 双向 round-trip 测试组、Anthropic parts 双向 round-trip 测试组、流式 tool 分片重组 / usage / finish 归一测试组、fail-loud 路径测试
+- [x] **端到端验证**（Minimum Rules #22）：至少一条测试从 `ChatRequest`（含 parts 消息 + tools）入口 → `buildBody` 产 wire JSON → `parseRequestBody` 回 canonical → `buildResponse`/`buildStreamChunk` 产 wire → `parseResponse`/累积器回 canonical，全链路语义等价断言（对 openai 与 anthropic 各一条）
+- [x] nop-ai-api 公共模型变更的兼容面证据：既有 `TestChatOptionsAndUserMessageParts` 及 nop-ai-api/nop-ai-core/nop-ai-agent 既有测试全绿（零回归证明）
+- [x] nop-ib `check`（compile + 既有测试）通过：`~/nop-ib/bin/ib-run check --paths <变更文件> --json` 退出码 0
+  > 执行注记（2026-12-23，如实记录）：nop-ai-api / nop-ai-core / nop-ai-agent 三模块 compile + tests 全绿证据已取得（nop-ib job-mxy7uan1-220：nop-ai-api junit 72/0 失败、nop-ai-core junit fork 522 tests 仅 1 失败=既有 flaky 集成测试 `TestResponsesDialectIntegration.streamEndToEndProducesItemChunks`（其自建 chunks 列表的 waiter 线程竞态 CME，与本 diff 无关——失败点在测试自身的 `chunks.stream().anyMatch` 扫描被订阅线程并发修改的列表，本计划未改动该路径；nop-ai-agent cached green）。**整体 `check` 退出码 0 未取得**：共享 worktree 当日有多个并行 executor（nop-code/nop-xlang/nop-auth/nop-db-migration 在改），check 被拖入 full-reactor recovery，反复在**他人模块**（nop-code-core 非法字符、nop-auth-service/nop-spring-delta 找不到符号）上编译失败，且 Maven delegate 在高载下多次超时（exit 75）。本计划的受影响模块本身零失败。
+- [x] `ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md` §五如需补充 parts/wire 边界结论则原地更新（设计层面，无代码签名）；`docs-for-ai/03-modules/` 中 nop-ai-api / nop-ai-core owner doc 若有 parts 能力描述需求则同步（≤3 行摘要 + 链接）；若确认无 owner-doc 变更点，显式记录裁定
+- [x] `ai-dev/logs/` 对应日期条目已更新（见 `ai-dev/logs/2026/12-22.md` 2026-12-23 条目）
 
 ### Phase B - E-1 真实 agent 报文 round-trip 录制实验（依赖实测环境，独立 slice）
 

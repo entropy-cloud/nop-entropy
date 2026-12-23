@@ -10,6 +10,9 @@ package io.nop.ai.api.chat.messages;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.nop.api.core.annotations.data.DataBean;
 
+import java.util.Collections;
+import java.util.List;
+
 /**
  * 推理消息：表示模型的一段推理（reasoning / thinking）摘要。
  * <p>
@@ -60,6 +63,18 @@ public class ChatReasoningMessage extends ChatMessage {
     @Override
     public void setContent(String content) {
         this.summary = content;
+    }
+
+    /**
+     * 派生 parts 视图：summary 非空时返回单个 reasoning part（D2：canonical 结构化字段
+     * summary/detail 仍是规范态，本视图不回写）。
+     */
+    @Override
+    public List<ContentPart> getParts() {
+        if (summary == null) {
+            return Collections.emptyList();
+        }
+        return Collections.singletonList(ContentPart.reasoningOf(summary, null));
     }
 
     public String getSummary() {

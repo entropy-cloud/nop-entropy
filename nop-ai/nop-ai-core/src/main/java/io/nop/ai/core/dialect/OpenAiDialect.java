@@ -10,7 +10,9 @@ import io.nop.ai.api.chat.messages.ChatSystemMessage;
 import io.nop.ai.api.chat.messages.ChatToolCall;
 import io.nop.ai.api.chat.messages.ChatToolCallMessage;
 import io.nop.ai.api.chat.messages.ChatToolDefinition;
+import io.nop.ai.api.chat.messages.ContentPart;
 import io.nop.ai.api.chat.messages.ChatToolResponseMessage;
+import io.nop.ai.api.exceptions.NopAiException;
 import io.nop.ai.api.chat.messages.ChatUserMessage;
 import io.nop.ai.api.chat.messages.ChatUsage;
 import io.nop.ai.core.model.LlmModel;
@@ -77,9 +79,22 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
                 if ("system".equals(role)) {
                     messages.add(new ChatSystemMessage(content));
                 } else if ("assistant".equals(role)) {
-                    ChatAssistantMessage msg = new ChatAssistantMessage(content);
-                    messages.add(msg);
+                    // Plan 2670 WI2: reasoning channel decode (reverse of the
+                    // ChatReasoningMessage "thinking" request encoding) —
+                    // previously silently dropped on the reverse path.
+                    Object thinkingRaw = raw.get("reasoning_content");
+                    if (thinkingRaw == null) {
+                        thinkingRaw = raw.get("thinking");
+                    }
+                    if (thinkingRaw != null && !thinkingRaw.toString().isEmpty()) {
+                        messages.add(new ChatReasoningMessage(thinkingRaw.toString()));
+                    }
                     List<Map<String, Object>> tcs = (List<Map<String, Object>>) raw.get("tool_calls");
+                    boolean payloadAdded = thinkingRaw != null && !thinkingRaw.toString().isEmpty();
+                    if (content != null && !content.isEmpty()) {
+                        messages.add(new ChatAssistantMessage(content));
+                        payloadAdded = true;
+                    }
                     if (tcs != null) {
                         for (Map<String, Object> tc : tcs) {
                             ChatToolCall c = new ChatToolCall();
@@ -88,15 +103,51 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
                             if (funcObj instanceof Map) {
                                 Map<String, Object> func = (Map<String, Object>) funcObj;
                                 c.setName((String) func.get("name"));
+                                // Plan 2670 WI2: arguments decode (round-trip baseline —
+                                // previously the reverse path silently dropped tool arguments).
+                                Object argsObj = func.get("arguments");
+                                if (argsObj instanceof Map) {
+                                    c.setArguments((Map<String, Object>) argsObj);
+                                } else if (argsObj instanceof String) {
+                                    c.setArguments(parseArgumentsJson(
+                                            (String) argsObj, c.getId(), c.getName()));
+                                }
                             }
                             messages.add(ChatToolCallMessage.fromChatToolCall(c));
                         }
+                        payloadAdded = true;
+                    }
+                    if (!payloadAdded) {
+                        // 纯空 assistant 消息（无 text/reasoning/tool_calls 载荷）保留占位，
+                        // 与既有行为一致；有载荷时不再产出 arguments 寄居伪影空消息
+                        messages.add(new ChatAssistantMessage(content));
                     }
                 } else if ("tool".equals(role)) {
                     messages.add(new ChatToolResponseMessage(
                             (String) raw.get("tool_call_id"), (String) raw.get("name"), content));
                 } else {
-                    messages.add(new ChatUserMessage(content));
+                    Object contentObj = raw.get("content");
+                    if (contentObj instanceof List) {
+                        // Plan 2670 WI2 (D2): multimodal content array decode —
+                        // user role keeps stored parts; other roles keep the text view.
+                        List<ContentPart> parts = decodeContentParts((List<?>) contentObj);
+                        ChatUserMessage user = new ChatUserMessage();
+                        boolean hasNonText = false;
+                        for (ContentPart part : parts) {
+                            if (!ContentPart.TYPE_TEXT.equals(part.getType())) {
+                                hasNonText = true;
+                                break;
+                            }
+                        }
+                        if ("user".equals(role) && hasNonText) {
+                            user.setParts(parts);
+                        } else {
+                            user.setContent(concatTextParts(parts));
+                        }
+                        messages.add(user);
+                    } else {
+                        messages.add(new ChatUserMessage(content));
+                    }
                 }
             }
             request.setMessages(messages);
@@ -209,7 +260,10 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
         String contentPath = responseConfig != null && responseConfig.getContentPath() != null
                 ? responseConfig.getContentPath()
                 : "choices.0.message.content";
-        String content = getStringByPath(responseMap, contentPath);
+        Object rawContent = BeanTool.getComplexProperty(responseMap, contentPath);
+        String content = rawContent instanceof List
+                ? concatTextParts(decodeContentParts((List<?>) rawContent))
+                : getStringByPath(responseMap, contentPath);
 
         // 解析推理内容（用于 DeepSeek R1 等推理模型）
         String thinking = parseReasoningContent(responseMap, responseConfig, "choices.0.message.reasoning_content");
@@ -279,7 +333,10 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
         Map<String, Object> deltaMap = deltaObj instanceof Map ? (Map<String, Object>) deltaObj : null;
 
         if (deltaMap != null) {
-            String content = (String) deltaMap.get("content");
+            Object contentObj = deltaMap.get("content");
+            String content = contentObj instanceof List
+                    ? concatTextParts(decodeContentParts((List<?>) contentObj))
+                    : (String) contentObj;
             if (content != null && !content.isEmpty()) {
                 ChatStreamChunk text = new ChatStreamChunk();
                 text.setItemType(StreamItemType.text);
@@ -488,8 +545,20 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
         } else if (message instanceof ChatReasoningMessage) {
             // P1-6.7-002（plan 2399）：reasoning 只发 thinking 载荷——不再双发裸文本 content。
             msgMap.put("thinking", message.getContent());
-        } else {
+        } else if (message instanceof ChatToolResponseMessage) {
+            // tool_output 的 parts 是派生视图（D2），wire 侧仍由 tool 角色字符串 content 承载
             msgMap.put("content", message.getContent());
+        } else {
+            // Plan 2670 WI2 (D3-2): parts-first, String fallback. When the
+            // message carries a parts view (user stored parts or derived
+            // views), encode each part on the wire (text -> text, image ->
+            // image_url); empty parts keep today's getContent() path verbatim.
+            List<ContentPart> parts = message.getParts();
+            if (parts != null && !parts.isEmpty()) {
+                msgMap.put("content", encodeContentParts(parts));
+            } else {
+                msgMap.put("content", message.getContent());
+            }
         }
 
         if (message instanceof ChatToolResponseMessage) {
@@ -529,6 +598,88 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
             result.add(callJson);
         }
         return result;
+    }
+
+    // ==================== parts 编解码（plan 2670 WI2 Phase A） ====================
+
+    /**
+     * ContentPart 列表 → OpenAI wire content 数组。text → {@code {"type":"text","text":...}}，
+     * image → {@code {"type":"image_url","image_url":{"url":...}}}。其余 part 型
+     * （audio / reasoning / tool_call / tool_result 作为消息内 part 出现）不在本方言
+     * 消息级编码面内，fail-loud（D3-3）。
+     */
+    private List<Map<String, Object>> encodeContentParts(List<ContentPart> parts) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (ContentPart part : parts) {
+            if (ContentPart.TYPE_TEXT.equals(part.getType())) {
+                Map<String, Object> textPart = new LinkedHashMap<>();
+                textPart.put("type", "text");
+                textPart.put("text", part.getText() != null ? part.getText() : "");
+                result.add(textPart);
+            } else if (ContentPart.TYPE_IMAGE.equals(part.getType())) {
+                Map<String, Object> imageUrl = new LinkedHashMap<>();
+                imageUrl.put("url", part.getImageUrl() != null ? part.getImageUrl() : part.getData());
+                Map<String, Object> imagePart = new LinkedHashMap<>();
+                imagePart.put("type", "image_url");
+                imagePart.put("image_url", imageUrl);
+                result.add(imagePart);
+            } else {
+                throw new NopAiException("OpenAI dialect cannot encode content part of type '"
+                        + part.getType() + "' inside a message (only text/image parts are supported here).");
+            }
+        }
+        return result;
+    }
+
+    /**
+     * OpenAI wire content 数组 → ContentPart 列表（反序列化方向）。不支持的 part 型
+     * fail-loud，不静默丢弃（D3-3）。
+     */
+    @SuppressWarnings("unchecked")
+    private List<ContentPart> decodeContentParts(List<?> wireParts) {
+        List<ContentPart> result = new ArrayList<>();
+        for (Object item : wireParts) {
+            if (!(item instanceof Map)) {
+                throw new NopAiException("OpenAI dialect content part is not an object: " + item);
+            }
+            Map<String, Object> wirePart = (Map<String, Object>) item;
+            String type = (String) wirePart.get("type");
+            if (ContentPart.TYPE_TEXT.equals(type)) {
+                result.add(ContentPart.textOf((String) wirePart.get("text")));
+            } else if ("image_url".equals(type)) {
+                Object urlObj = wirePart.get("image_url");
+                if (!(urlObj instanceof Map)) {
+                    throw new NopAiException("OpenAI dialect image_url content part carries no image_url object.");
+                }
+                Map<String, Object> imageUrl = (Map<String, Object>) urlObj;
+                String url = (String) imageUrl.get("url");
+                if (url != null && url.startsWith("data:")) {
+                    result.add(ContentPart.imageOfData(url));
+                } else {
+                    result.add(ContentPart.imageOfUrl(url, (String) imageUrl.get("detail")));
+                }
+            } else {
+                throw new NopAiException("OpenAI dialect cannot decode content part of type '"
+                        + type + "' (only text/image_url parts are supported).");
+            }
+        }
+        return result;
+    }
+
+    private String concatTextParts(List<ContentPart> parts) {
+        if (parts == null || parts.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (ContentPart part : parts) {
+            if (ContentPart.TYPE_TEXT.equals(part.getType()) && part.getText() != null) {
+                if (sb.length() > 0) {
+                    sb.append("\n");
+                }
+                sb.append(part.getText());
+            }
+        }
+        return sb.length() > 0 ? sb.toString() : null;
     }
 
 }

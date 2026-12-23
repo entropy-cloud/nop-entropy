@@ -268,6 +268,9 @@ public class ResponsesDialect extends AbstractLlmDialect implements ILlmDialect 
     public Map<String, Object> convertMessage(ChatMessage message, LlmModelModel modelConfig,
                                                ChatOptions options) {
         if (message instanceof ChatUserMessage) {
+            // Plan 2670 WI2 (D3-3): fail loud on non-text parts — the
+            // input_text encoding would silently drop image/audio parts.
+            assertNoNonTextParts(message, getName());
             return buildMessageItem("user", "input_text", message.getContent());
         }
         if (message instanceof ChatAssistantMessage) {
@@ -301,6 +304,7 @@ public class ResponsesDialect extends AbstractLlmDialect implements ILlmDialect 
             return item;
         }
         // fallback：未知消息类型视为用户输入
+        assertNoNonTextParts(message, getName());
         return buildMessageItem("user", "input_text", message.getContent());
     }
 

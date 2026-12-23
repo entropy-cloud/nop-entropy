@@ -147,6 +147,7 @@ gateway.xml 装配示例（按 `nop-kernel/nop-xdefs/.../_vfs/nop/schema/gateway
 ## 五、wire 编解码边界与 Responses 语义子集
 
 - 前端方言统一经 `AiDialectBackendMessageConverter` 既有双向转换链（frontendLlm/backendLlm 参数化），多用户接入不新增 wire 转换路径。
+- **parts 边界（plan 2670 WI2 落地）**：全角色 parts 视图是派生层（结构化字段为 canonical 规范态，D2）；wire→canonical 反序列化回填结构化字段（user 角色沿用存储型 parts）；parts 编码仅在 openai/anthropic 支持，其余方言遇非 text parts fail-loud（不静默降级）。
 - **Responses 前端语义子集声明**：以下语义在跨方言后端不保留——服务端 state 托管、`previous_response_id`（客户端须全量传历史，三家 agent 均如此）、encrypted reasoning。同方言（responses→responses）透传保留。
 - 流式与非流式路径都必须覆盖（failover 需求缺口 4 的约束延续到多用户入口）。
 

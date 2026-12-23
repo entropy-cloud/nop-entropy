@@ -1,6 +1,8 @@
 package io.nop.ai.core.dialect;
 
 import io.nop.api.core.time.CoreMetrics;
+import io.nop.ai.api.chat.messages.ContentPart;
+import io.nop.ai.api.exceptions.NopAiException;
 import io.nop.ai.api.chat.ChatOptions;
 import io.nop.ai.api.chat.ChatRequest;
 import io.nop.ai.api.chat.ChatResponse;
@@ -533,6 +535,36 @@ public abstract class AbstractLlmDialect {
         if (value instanceof Number)
             return ((Number) value).intValue();
         return null;
+    }
+
+    /**
+     * Plan 2670 WI2 Phase A (D3-3): fail-loud guard for dialects that do not
+     * support non-text content parts. Called on the text-content encoding
+     * path (convertMessage branches that fall back to {@code getContent()}):
+     * when the message carries a parts view with any non-text part, the part
+     * would be silently dropped by the text-only encoding — throw instead.
+     *
+     * @param message     the message being converted
+     * @param dialectName the dialect name for the error message
+     */
+    protected void assertNoNonTextParts(ChatMessage message, String dialectName) {
+        // 结构化消息（tool_call / tool_output / reasoning）的 parts 是派生视图而非
+        // 存储意图（D2），其编码由各方言结构化分支承载，不在本 guard 的语义面内。
+        if (message instanceof ChatToolCallMessage || message instanceof ChatToolResponseMessage
+                || message instanceof ChatReasoningMessage) {
+            return;
+        }
+        List<ContentPart> parts = message.getParts();
+        if (parts == null || parts.isEmpty()) {
+            return;
+        }
+        for (ContentPart part : parts) {
+            if (!ContentPart.TYPE_TEXT.equals(part.getType())) {
+                throw new NopAiException("Dialect '" + dialectName + "' does not support non-text content parts"
+                        + " (part type: " + part.getType() + ", message role: " + message.getRole()
+                        + "). Use a dialect that supports multimodal parts (openai/anthropic).");
+            }
+        }
     }
 
     /**

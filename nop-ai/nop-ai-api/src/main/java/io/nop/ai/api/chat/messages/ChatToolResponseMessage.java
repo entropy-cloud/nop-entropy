@@ -11,6 +11,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.nop.api.core.annotations.data.DataBean;
 
+import java.util.Collections;
+import java.util.List;
+
 /**
  * 工具调用结果消息，用于将工具执行结果返回给AI模型
  * 
@@ -72,6 +75,18 @@ public class ChatToolResponseMessage extends ChatMessage {
     @Override
     public void setContent(String content) {
         this.content = content;
+    }
+
+    /**
+     * 派生 parts 视图：callId 非空时返回单个 tool_result part（D2：canonical 结构化字段
+     * callId/content 仍是规范态，本视图不回写）。
+     */
+    @Override
+    public List<ContentPart> getParts() {
+        if (callId == null) {
+            return Collections.emptyList();
+        }
+        return Collections.singletonList(ContentPart.toolResultOf(callId, content));
     }
 
     public String getCallId() {

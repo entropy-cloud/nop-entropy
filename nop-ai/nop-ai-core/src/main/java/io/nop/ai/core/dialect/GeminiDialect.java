@@ -592,6 +592,9 @@ public class GeminiDialect extends AbstractLlmDialect implements ILlmDialect {
             // P1-6.7-002（plan 2399）：functionCall 字段承载调用参数——不把 arguments JSON
             // 重复置入 text part。
         } else {
+            // Plan 2670 WI2 (D3-3): fail loud on non-text parts — the Gemini
+            // text-part encoding would silently drop image/audio parts.
+            assertNoNonTextParts(message, getName());
             String textContent = message.getContent();
             if (textContent != null && !textContent.isEmpty()) {
                 Map<String, Object> textPart = new LinkedHashMap<>();

@@ -9,8 +9,10 @@ import io.nop.ai.api.chat.messages.ChatReasoningMessage;
 import io.nop.ai.api.chat.messages.ChatSystemMessage;
 import io.nop.ai.api.chat.messages.ChatToolCall;
 import io.nop.ai.api.chat.messages.ChatToolCallMessage;
+import io.nop.ai.api.chat.messages.ContentPart;
 import io.nop.ai.api.chat.messages.ChatToolResponseMessage;
 import io.nop.ai.api.chat.messages.ChatToolDefinition;
+import io.nop.ai.api.exceptions.NopAiException;
 import io.nop.ai.api.chat.messages.ChatUserMessage;
 import io.nop.ai.api.chat.messages.ChatUsage;
 import io.nop.ai.core.model.LlmModel;
@@ -104,6 +106,7 @@ public class AnthropicDialect extends AbstractLlmDialect implements ILlmDialect 
                 String toolResultId = null;
                 StringBuilder toolResultContent = new StringBuilder();
                 boolean hasToolResult = false;
+                boolean hasImageBlock = false;
                 for (Map<String, Object> block : blocks) {
                     if (!(block instanceof Map)) {
                         continue;
@@ -147,6 +150,16 @@ public class AnthropicDialect extends AbstractLlmDialect implements ILlmDialect 
                             }
                             toolResultContent.append(content.toString());
                         }
+                    } else if ("image".equals(type)) {
+                        // Plan 2670 WI2: image block decode — assistant-side
+                        // images are not a canonical model capability, fail loud
+                        // instead of silently dropping the block (D3-3).
+                        if ("assistant".equals(role) || "model".equals(role)) {
+                            throw new NopAiException(
+                                    "Anthropic dialect cannot decode an image content block in an assistant message"
+                                            + " (image parts are only supported on user messages).");
+                        }
+                        hasImageBlock = true;
                     }
                 }
                 if (hasToolResult) {
@@ -177,7 +190,17 @@ public class AnthropicDialect extends AbstractLlmDialect implements ILlmDialect 
                             messages.add(ChatToolCallMessage.fromChatToolCall(call));
                         }
                     } else {
-                        messages.add(new ChatUserMessage(textBuilder.length() > 0 ? textBuilder.toString() : null));
+                        if (hasImageBlock) {
+                            // Plan 2670 WI2 (D2): user role keeps stored parts —
+                            // decode text/image blocks into ContentPart parts in
+                            // block order (previously image blocks were silently dropped).
+                            ChatUserMessage user = new ChatUserMessage();
+                            user.setParts(decodeUserContentBlocks(blocks));
+                            messages.add(user);
+                        } else {
+                            messages.add(new ChatUserMessage(
+                                    textBuilder.length() > 0 ? textBuilder.toString() : null));
+                        }
                     }
                 }
             }
@@ -722,12 +745,23 @@ public class AnthropicDialect extends AbstractLlmDialect implements ILlmDialect 
             thinkingBlock.put("thinking", message.getContent());
             contentBlocks.add(thinkingBlock);
         } else {
-            String textContent = message.getContent();
-            if (textContent != null && !textContent.isEmpty()) {
-                Map<String, Object> textBlock = new LinkedHashMap<>();
-                textBlock.put("type", "text");
-                textBlock.put("text", textContent);
-                contentBlocks.add(textBlock);
+            // Plan 2670 WI2 (D3-2): parts-first, String fallback. Parts present ->
+            // encode each part as a content block (text -> text block, image ->
+            // image source block); empty parts keep today's getContent() text
+            // block path verbatim (zero regression).
+            List<ContentPart> parts = message.getParts();
+            if (parts != null && !parts.isEmpty()) {
+                for (ContentPart part : parts) {
+                    contentBlocks.add(encodeContentPart(part));
+                }
+            } else {
+                String textContent = message.getContent();
+                if (textContent != null && !textContent.isEmpty()) {
+                    Map<String, Object> textBlock = new LinkedHashMap<>();
+                    textBlock.put("type", "text");
+                    textBlock.put("text", textContent);
+                    contentBlocks.add(textBlock);
+                }
             }
         }
 
@@ -753,6 +787,99 @@ public class AnthropicDialect extends AbstractLlmDialect implements ILlmDialect 
                 }
             }
         }
+    }
+
+    // ==================== parts 编解码（plan 2670 WI2 Phase A） ====================
+
+    /**
+     * 单个 ContentPart → Anthropic wire content block。text → text block，
+     * image → image source block（URL source 或 base64 source）。其余 part 型
+     * （audio / reasoning / tool_call / tool_result 作为消息内 part 出现）不在
+     * 本方言消息级编码面内，fail-loud（D3-3）。
+     */
+    private Map<String, Object> encodeContentPart(ContentPart part) {
+        if (ContentPart.TYPE_TEXT.equals(part.getType())) {
+            Map<String, Object> block = new LinkedHashMap<>();
+            block.put("type", "text");
+            block.put("text", part.getText() != null ? part.getText() : "");
+            return block;
+        }
+        if (ContentPart.TYPE_IMAGE.equals(part.getType())) {
+            Map<String, Object> block = new LinkedHashMap<>();
+            block.put("type", "image");
+            block.put("source", encodeImageSource(part));
+            return block;
+        }
+        throw new NopAiException("Anthropic dialect cannot encode content part of type '"
+                + part.getType() + "' inside a message (only text/image parts are supported here).");
+    }
+
+    private Map<String, Object> encodeImageSource(ContentPart part) {
+        Map<String, Object> source = new LinkedHashMap<>();
+        if (part.getImageUrl() != null && !part.getImageUrl().isEmpty()) {
+            source.put("type", "url");
+            source.put("url", part.getImageUrl());
+            return source;
+        }
+        String data = part.getData();
+        if (data == null || data.isEmpty()) {
+            throw new NopAiException(
+                    "Anthropic dialect image content part carries neither imageUrl nor data.");
+        }
+        // data URL 形态（data:<media_type>;base64,<payload>）→ base64 source；
+        // 非 data URL 形态 fail-loud，避免猜测 media type 静默错编。
+        if (!data.startsWith("data:")) {
+            throw new NopAiException(
+                    "Anthropic dialect image data must be a data URL of the form"
+                            + " 'data:<media_type>;base64,<payload>' for base64 encoding.");
+        }
+        int semi = data.indexOf(';');
+        int comma = data.indexOf(',');
+        if (semi < 0 || comma < semi || !data.regionMatches(semi + 1, "base64,", 0, "base64,".length())) {
+            throw new NopAiException(
+                    "Anthropic dialect image data URL is malformed (expected 'data:<media_type>;base64,<payload>').");
+        }
+        source.put("type", "base64");
+        source.put("media_type", data.substring("data:".length(), semi));
+        source.put("data", data.substring(comma + 1));
+        return source;
+    }
+
+    /**
+     * Anthropic user 轮 content blocks → ContentPart 列表（按 block 序，text + image；
+     * thinking/tool_use/tool_result 由既有结构化路径处理，不进入 parts 视图）。
+     */
+    @SuppressWarnings("unchecked")
+    private List<ContentPart> decodeUserContentBlocks(List<Map<String, Object>> blocks) {
+        List<ContentPart> parts = new ArrayList<>();
+        for (Map<String, Object> block : blocks) {
+            String type = (String) block.get("type");
+            if ("text".equals(type)) {
+                String text = block.get("text") != null ? block.get("text").toString() : null;
+                if (text != null) {
+                    parts.add(ContentPart.textOf(text));
+                }
+            } else if ("image".equals(type)) {
+                Object sourceObj = block.get("source");
+                if (!(sourceObj instanceof Map)) {
+                    throw new NopAiException(
+                            "Anthropic dialect image content block carries no source object.");
+                }
+                Map<String, Object> source = (Map<String, Object>) sourceObj;
+                String sourceType = (String) source.get("type");
+                if ("url".equals(sourceType)) {
+                    parts.add(ContentPart.imageOfUrl((String) source.get("url"), null));
+                } else if ("base64".equals(sourceType)) {
+                    String mediaType = (String) source.get("media_type");
+                    String data = (String) source.get("data");
+                    parts.add(ContentPart.imageOfData("data:" + mediaType + ";base64," + data));
+                } else {
+                    throw new NopAiException("Anthropic dialect cannot decode image source type '"
+                            + sourceType + "' (only url/base64 sources are supported).");
+                }
+            }
+        }
+        return parts;
     }
 
     @Override

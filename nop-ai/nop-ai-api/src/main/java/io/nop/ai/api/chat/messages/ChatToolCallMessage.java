@@ -10,6 +10,9 @@ package io.nop.ai.api.chat.messages;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.nop.api.core.annotations.data.DataBean;
+
+import java.util.Collections;
+import java.util.List;
 import io.nop.api.core.json.JSON;
 
 import java.util.LinkedHashMap;
@@ -122,6 +125,18 @@ public class ChatToolCallMessage extends ChatMessage {
             return null;
         }
         return JSON.stringify(arguments);
+    }
+
+    /**
+     * 派生 parts 视图：callId/name 非空时返回单个 tool_call part（D2：canonical 结构化字段
+     * callId/name/arguments 仍是规范态，本视图不回写）。
+     */
+    @Override
+    public List<ContentPart> getParts() {
+        if (callId == null && name == null) {
+            return Collections.emptyList();
+        }
+        return Collections.singletonList(ContentPart.toolCallOf(callId, name, arguments));
     }
 
     /**

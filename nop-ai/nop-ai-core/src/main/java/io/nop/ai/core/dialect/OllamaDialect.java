@@ -444,6 +444,9 @@ public class OllamaDialect extends AbstractLlmDialect implements ILlmDialect {
             // P1-6.7-002（plan 2399）：reasoning 只发 thinking 载荷——不再双发裸文本 content。
             msgMap.put("thinking", message.getContent());
         } else {
+            // Plan 2670 WI2 (D3-3): fail loud on non-text parts — the plain
+            // content encoding would silently drop image/audio parts.
+            assertNoNonTextParts(message, getName());
             msgMap.put("content", message.getContent());
         }
 
