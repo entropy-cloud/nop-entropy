@@ -57,9 +57,9 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 
 ### Wave 1 — 身份内核与安全 intake
 
-- 11. **[Feature]** core 模块骨架：nop-tools 下新增聚合目录与 `nop-jar-patch-core`（零 Quarkus/IoC/DB，JDK 21）、`nop-jar-patch-cli` 占位；接入 nop-tools。
-- 12. **[Feature]** 容器读取与规范化：central directory 读取（不信任 header 大小）、路径/UTF-8/重复条目拒绝、计数流限额（条目数/大小/总解压量/压缩比/深度/路径长度）；`JarScanner`。
-- 13. **[Feature]** canonical JSON 读写与 manifest 校验：整数范围、Unicode 标量/不转义标识、键排序、拒绝重复键/未知字段（仅根 `x-` 例外）、schema 校验；`JarPatchContainerReader`/`Writer` 骨架（blob 内容寻址、限额）。
+- 11. **[Feature]** core 模块骨架：nop-tools 下新增聚合目录与 `nop-jar-patch-core`（零 Quarkus/IoC/DB，JDK 21）、`nop-jar-patch-cli` 占位；接入 nop-tools。 — `done`（错误码注册表已回填设计 §9.3.1；见 plan 2664 Phase 1）
+- 12. **[Feature]** 容器读取与规范化：central directory 读取（不信任 header 大小）、路径/UTF-8/重复条目拒绝、计数流限额（条目数/大小/总解压量/压缩比/深度/路径长度）；`JarScanner`。 — `in-progress`（scanner+测试绿，缺压缩比限额测试）
+- 13. **[Feature]** canonical JSON 读写与 manifest 校验：整数范围、Unicode 标量/不转义标识、键排序、拒绝重复键/未知字段（仅根 `x-` 例外）、schema 校验；`JarPatchContainerReader`/`Writer` 骨架（blob 内容寻址、限额）。 — `in-progress`（canonical JSON+测试绿，缺 manifest schema/不变量校验与容器读写骨架）
 - 14. **[Feature]** `LogicalDigester`：条目/容器逻辑摘要、`EntryRef`（raw/logical）、级联网状身份递归（不受选项影响）、集合摘要（含 id/path/kind/layout；base 侧排除 `base:null` 新增 artifact，target 侧含全部顶层；支持空 base）；`fileRaw` 计算。
 - 15. **[Test]** 身份确定性：重排、重压缩、改时间、目录条目、`--no-recursive` 不变、深度超限拒绝、重复条目拒绝；真实样本回归。
 - 16. **[Test]** 安全 intake 与 schema fixture：zip-slip、重复条目、炸弹、超深嵌套、超大 manifest、重复 key、非整数、未知关键字段、bad hex、顶层 path 精确/大小写折叠碰撞、artifact 路径与另一 artifact 的派生 sidecar 路径冲突、顶层路径落入保留 `.nop-jar-patch` 控制面、空 ops 与 base≠target 矛盾、未变化嵌套不得列为孤儿、长嵌套 id、空 base 新增顶层 artifact；全部按契约接受或拒绝且无临时残留；共享合法/非法 fixture 与 canonical 测试向量入库。

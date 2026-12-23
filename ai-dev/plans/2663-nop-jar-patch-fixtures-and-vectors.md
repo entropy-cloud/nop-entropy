@@ -122,7 +122,7 @@ Exit Criteria:
 | `bad-envelope-extra-field`（信封五字段外多字段） | `NJP-SIGNATURE-ENVELOPE` |
 | `bad-envelope-fields`（version≠1 / format 错 / keyId 非小写 64 hex / signature Base64 解码≠64B，组合负例） | `NJP-SIGNATURE-ENVELOPE` |
 
-（错误码命名说明：上表多数错误码是**本计划的首定义（provisional SSOT）**——设计文档尚未建立完整错误码注册表（设计 §9.4 只定义 JSON 输出格式，非错误码表）。Wave 1 落码时须把错误码注册表回填进设计文档；若命名有出入须双向同步（本表 ↔ 设计），语义不得偏离。签名相关三码在设计 §8.3 已有权威定义。）
+（错误码命名说明：错误码注册表已回填设计文档 §9.3.1（SSOT：`JarPatchErrors` ↔ 设计双向同步）；`NJP-JSON-NUMBER` 一码覆盖非整数/指数/超 64-bit 两类 fixture 为可接受。签名相关三码在设计 §8.3 已有权威定义。）
 
 ### 测试向量（`vectors/`）
 
@@ -137,7 +137,7 @@ Exit Criteria:
 ## Closure Gates
 
 - [x] Phase 1 清单经独立评审无 Blocker
-- [x] 清单与设计 §4.3 不变量、§8.3 信任、§8.4 限额逐条对得上（错误码**语义映射**完整；多数错误码命名为本计划 provisional SSOT，注册表回填设计文档是 Wave 1 落码项）
+- [x] 清单与设计 §4.3 不变量、§8.3 信任、§8.4 限额逐条对得上（错误码**语义映射**完整；错误码注册表已回填设计文档 §9.3.1，2664 Phase 1 完成）
 - [ ] Phase 2 完成后：fixture 全部入库且共享套件绿（Wave 1 验收，不阻塞本计划 Phase 1 锁定）
 
 > 说明：本计划 Phase 1 为文档裁定（线格式冻结证据），Phase 2 属 Wave 1 WI16 执行面；本计划保持 `active` 直至 Phase 2 收口。
