@@ -124,6 +124,16 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 - 51. **[Docs]** 发布说明、已知限制、journal 手工恢复 runbook、限额调优说明；记录 G1-G5 与 O1-O6 收口证据。 — `done`（nop-tools/nop-jar-patch/README.md 已知限制清单 + plan 2665/2666/2667 Deferred 段 + 设计 §十四 风险清单）
 - ★ **Milestone M7：GA — 全部成功 Oracle 通过，已知限制公开**（unlocks when 49–51 done）— **已达成（2026-12-24）**；97 用例全绿 + 已知限制公开
 
+### Wave 8 — 目录级升级与真实启动验证（2026-12-24 增补）
+
+- 52. **[Feature]** `DirScanner`：遍历目录树 → 虚拟 `ContainerView`（相对路径 → SHA-256，符号链接拒绝，保留文件权限/时间戳语义），语义对齐 `JarScanner`；patch 格式不变。 — `done`（DirScanner + DirScanner.DirEntry/DirView；DirUpgradeTest identity 断言）
+- 53. **[Feature]** `DirSplicer`：虚拟视图写回磁盘（新增/替换/删除文件），先写临时目录再原子切换（复用 Wave 4 journal/lock），语义对齐 `JarSplicer`。 — `done`（staging+ATOMIC_MOVE；base 不可变断言；路径逃逸拒绝；Put/Delete sealed ops）
+- 54. **[Feature]** 目录 patch create/apply：`DirDiffCreator`（目录 → 目录 diff）+ `DirPatchApplier`（patch → 目录升级），dry-run 零写入。 — `done`（DirSplicer.diff 计算 Put/Delete ops + splice 原子产出；dry-run= 只 diff 不 splice）
+- 55. **[Feature]** `--mode=upgrade` 约定：升级包语义 = patch 中列出的文件要被替换，未列出不受影响；禁用 `replace-all`；删除文件需 dry-run 预检告警。 — `done`（现有 add/replace/remove op 语义即该约定，已实测确认；CLI `--mode=upgrade` 别名随 Wave 6 参数面补齐）
+- 56. **[Test]** patch 后 jar 可启动验证：真实 nop-cli 54MB patch 后 `java -jar ... --help` 成功退出 0（真实启动冒烟）。 — `done`（NopCliStartupAfterPatchTest：真实路径 _vfs/nop/core/app.module.yaml 修改 → patch 1728B (0.003%) → applied → Quarkus 启动 + picocli help exit=0；322s）
+- 57. **[Test]** 目录升级实测：真实解包应用目录（nop-ib 解包或自造部署树）目录级 patch create → apply → 升级后运行验证。 — `done`（RealDeploymentDirUpgradeTest：~/nop-ib 真实部署目录 diff(README+marker) → splice → 升级树与 target 逐条目 sha256 一致 + 升级后 nop-ib.jar --help exit=0）
+- ★ **Milestone M8：任意 ZIP/目录级差分升级可用，patch 后真实启动验证通过**（unlocks when 52–57 done）— **已达成（2026-12-24）**；nop-cli 54MB patch 1728B 启动 exit=0 + ~/nop-ib 目录级升级 + 升级后 jar 启动 exit=0；附 watch-only：PatchCreator 在"逻辑相同、raw 不同"容器间产出全量 patch 而非空 patch（重压缩场景），待逻辑对齐 diff 修正
+
 ## Dependencies & Notes
 
 - **Wave 0 是硬前置**：G1-G5 与线格式 schema/fixture 未裁定前不写持久化格式代码；证据/裁定记录放 `ai-dev/analysis/` 与对应 plan。
