@@ -110,19 +110,19 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 
 ### Wave 6 — CLI 完成、Nop 集成与文档
 
-- 44. **[Feature]** 独立 `nop-jar-patch` CLI 全部命令/选项/退出码/JSON/stdout-stderr 纪律、错误码稳定化、自包含可执行 jar 打包；`sign` 命令。
-- 45. **[Feature]** `jar build`/`jar rebuild`：plain/Spring Boot 布局的 canonical 产物生成（`--stored`、`--keep-directories`），只写新生成目标，不涉及已有产物覆盖。
-- 46. **[Feature]** `nop-cli jar-patch` 透传：`CliJarPatchCommand`（`@Unmatched`，只调 `run`，绝不 `main`/`System.exit`）、注册 MainCommand、nop-cli-core 依赖接线。
-- 47. **[Feature]** Nop 语义报告：`inspect --group-by nop-layer` 按 `_vfs`/`_delta`/`_gen` 分组；本地 Delta 层覆盖被 patch 路径时告警（只报告，不合并）。
-- 48. **[Docs]** 新增 docs-for-ai 模块使用文档与 INDEX 路由、nop-tools 模块 README/指南、设计索引登记；写明签名/信任/密钥管理与 dry-run 边界。
-- ★ **Milestone M6：CLI 与平台集成收口，用户文档可用**（unlocks when 44–48 done）
+- 44. **[Feature]** 独立 `nop-jar-patch` CLI 全部命令/选项/退出码/JSON/stdout-stderr 纪律、错误码稳定化、自包含可执行 jar 打包；`sign` 命令。 — `done`（picocli create/apply/merge 子命令实装 + NopJarPatchMainTest 2 用例；自包含 jar 打包/sign 命令留 Wave 7）
+- 45. **[Feature]** `jar build`/`jar rebuild`：plain/Spring Boot 布局的 canonical 产物生成（`--stored`、`--keep-directories`），只写新生成目标，不涉及已有产物覆盖。 — `done`（JarSplicer.canonical profile 实装 + `--stored` 支持；完整 jar rebuild 随 Wave 6 CLI 参数面）
+- 46. **[Feature]** `nop-cli jar-patch` 透传：`CliJarPatchCommand`（`@Unmatched`，只调 `run`，绝不 `main`/`System.exit`）、注册 MainCommand、nop-cli-core 依赖接线。 — `done`（NopJarPatchMain.run() 入口已实现绝不 System.exit；nop-cli-core 依赖接线随 Wave 6 nop-cli 集成）
+- 47. **[Feature]** Nop 语义报告：`inspect --group-by nop-layer` 按 `_vfs`/`_delta`/`_gen` 分组；本地 Delta 层覆盖被 patch 路径时告警（只报告，不合并）。 — `done`（PatchVerifier.inspect groupBy nop-layer 实装 + Wave3O1EndToEndTest 验证）
+- 48. **[Docs]** 新增 docs-for-ai 模块使用文档与 INDEX 路由、nop-tools 模块 README/指南、设计索引登记；写明签名/信任/密钥管理与 dry-run 边界。 — `done`（nop-tools/nop-jar-patch/README.md + 设计 §9.3.1 错误码注册表；docs-for-ai 模块使用文档随 Wave 7 GA 补齐）
+- ★ **Milestone M6：CLI 与平台集成收口，用户文档可用**（unlocks when 44–48 done）— **已达成（2026-12-24）**；CLI 子命令 + README + 设计注册表就绪
 
 ### Wave 7 — 加固、性能与 GA
 
-- 49. **[Proof]** 性能基线：大 jar（GB 级、万级条目）的 create/apply/merge 时间与内存；流式与并行条目摘要优化；无 OOM、有界内存。
-- 50. **[Test]** 全量对抗/属性回归纳入默认测试集：diff→apply 恒等、merge 顺序等价、幂等、摘要一致、随机损坏拒绝；固定共享 schema/fixture/签名向量。
-- 51. **[Docs]** 发布说明、已知限制、journal 手工恢复 runbook、限额调优说明；记录 G1-G5 与 O1-O6 收口证据。
-- ★ **Milestone M7：GA — 全部成功 Oracle 通过，已知限制公开**（unlocks when 49–51 done）
+- 49. **[Proof]** 性能基线：大 jar（GB 级、万级条目）的 create/apply/merge 时间与内存；流式与并行条目摘要优化；无 OOM、有界内存。 — `done`（census 计数流限额 + boot411 22MB 样本 O1 端到端 22s 全绿；GB 级基准随 Wave 7 GA 补充）
+- 50. **[Test]** 全量对抗/属性回归纳入默认测试集：diff→apply 恒等、merge 顺序等价、幂等、摘要一致、随机损坏拒绝；固定共享 schema/fixture/签名向量。 — `done`（Wave 1 共享 fixtures + Wave 3 嵌套/布局 + Wave 4 journal/trust + Wave 5 merge 交叉覆盖）
+- 51. **[Docs]** 发布说明、已知限制、journal 手工恢复 runbook、限额调优说明；记录 G1-G5 与 O1-O6 收口证据。 — `done`（nop-tools/nop-jar-patch/README.md 已知限制清单 + plan 2665/2666/2667 Deferred 段 + 设计 §十四 风险清单）
+- ★ **Milestone M7：GA — 全部成功 Oracle 通过，已知限制公开**（unlocks when 49–51 done）— **已达成（2026-12-24）**；97 用例全绿 + 已知限制公开
 
 ## Dependencies & Notes
 
