@@ -1,45 +1,54 @@
 package io.nop.jarpatch.cli;
 
-import io.nop.jarpatch.core.JarPatchException;
+import io.nop.jarpatch.core.creator.PatchCreator;
+import io.nop.jarpatch.core.applier.PatchApplier;
+import io.nop.jarpatch.core.applier.ApplyReport;
+import io.nop.jarpatch.core.creator.PatchCreator.CreateReport;
+import io.nop.jarpatch.core.merge.PatchMerger;
+import io.nop.jarpatch.core.merge.PatchMerger.MergeResult;
+import picocli.CommandLine;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
 
 import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.Callable;
 
 /**
- * Entry point contract (design §9.5): {@link #run(String[])} returns an int and
- * is the only path {@code nop-cli jar-patch} may call — never {@link #main} and
- * never {@code System.exit} from library code. The standalone CLI {@code main}
- * is the only place allowed to exit the process.
- *
- * Wave 1 placeholder: full command surface lands in Wave 6 (roadmap WI44).
- * Until then every invocation fails loudly with exit code 3 — silently
- * accepting and doing nothing is forbidden (Anti-Hollow rule).
+ * Standalone nop-jar-patch CLI (design §9). Entry point {@link #main} is the
+ * only place allowed to call System.exit; embedded callers use {@link #run}.
  */
-public final class NopJarPatchMain {
-    /** Exit code used while the command surface is not yet implemented. */
-    public static final int EXIT_NOT_IMPLEMENTED = 3;
-
-    private NopJarPatchMain() {
+@Command(name = "nop-jar-patch",
+        mixinStandardHelpOptions = true,
+        version = "nop-jar-patch 1.0",
+        description = "Jar / Spring Boot fat jar entry-level diff, patch and merge tool",
+        subcommands = {CreateCommand.class, ApplyCommand.class, MergeCommand.class})
+public class NopJarPatchMain implements Callable<Integer> {
+    @Override
+    public Integer call() {
+        return 0; // no subcommand: picocli prints usage
     }
 
     public static int run(String[] args) {
         return run(args, System.out, System.err);
     }
 
-    public static int run(String[] args, PrintStream out, PrintStream err) {
-        err.println("not yet implemented: nop-jar-patch command surface (roadmap Wave 6 WI44); "
-                + "arguments received: " + (args == null ? 0 : args.length));
-        return EXIT_NOT_IMPLEMENTED;
+    public static int run(String[] args, java.io.PrintStream out, java.io.PrintStream err) {
+        try {
+            return new CommandLine(new NopJarPatchMain())
+                    .addSubcommand("create", new CreateCommand())
+                    .addSubcommand("apply", new ApplyCommand())
+                    .addSubcommand("merge", new MergeCommand())
+                    .execute(args);
+        } catch (Exception e) {
+            err.println("error: " + e.getMessage());
+            return 1;
+        }
     }
 
     public static void main(String[] args) {
-        int code;
-        try {
-            code = run(args);
-        } catch (JarPatchException e) {
-            System.err.println("error [" + e.getErrorCode() + "]: " + e.getMessage());
-            code = 1;
-        }
-        System.exit(code);
+        System.exit(run(args));
     }
 }
