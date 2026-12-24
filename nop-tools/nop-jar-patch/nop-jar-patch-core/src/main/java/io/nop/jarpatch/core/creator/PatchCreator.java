@@ -45,40 +45,52 @@ public final class PatchCreator {
     public record CreateReport(Path patch, long patchSize, long targetSize, double savedRatio,
             String strategy, int addCount, int removeCount, int replaceCount, int nestedCount,
             boolean serializationOnly, boolean rawNotInput, int strippedCount,
-            String baseSetDigest, String targetSetDigest) {
+            String baseSetDigest, String targetSetDigest, java.util.List<String> warnings) {
     }
 
     /** create options. */
     public record Options(boolean allowLarger, boolean preferReplaceAll, boolean dryRun,
             boolean noRecursive, boolean strictLayout, boolean fixDerived, boolean dropLayers,
-            boolean stripSignatures, boolean forceStored) {
+            boolean stripSignatures, boolean forceStored,
+            StrategyConfig strategyConfig, boolean upgradeMode) {
         public Options(boolean allowLarger, boolean preferReplaceAll) {
-            this(allowLarger, preferReplaceAll, false, false, false, false, false, false);
+            this(allowLarger, preferReplaceAll, false, false, false, false, false, false,
+                    false, null, false);
         }
 
         public Options(boolean allowLarger, boolean preferReplaceAll, boolean dryRun,
                 boolean noRecursive, boolean strictLayout) {
             this(allowLarger, preferReplaceAll, dryRun, noRecursive, strictLayout, false,
-                    false, false, false);
+                    false, false, false, null, false);
         }
 
         public Options(boolean allowLarger, boolean preferReplaceAll, boolean dryRun,
                 boolean noRecursive, boolean strictLayout, boolean fixDerived,
                 boolean dropLayers, boolean stripSignatures) {
             this(allowLarger, preferReplaceAll, dryRun, noRecursive, strictLayout, fixDerived,
-                    dropLayers, stripSignatures, false);
+                    dropLayers, stripSignatures, false, null, false);
+        }
+
+        public Options(boolean allowLarger, boolean preferReplaceAll, boolean dryRun,
+                boolean noRecursive, boolean strictLayout, boolean fixDerived,
+                boolean dropLayers, boolean stripSignatures, boolean forceStored) {
+            this(allowLarger, preferReplaceAll, dryRun, noRecursive, strictLayout, fixDerived,
+                    dropLayers, stripSignatures, forceStored, null, false);
         }
 
         public static Options defaults() {
-            return new Options(false, false, false, false, false, false, false, false);
+            return new Options(false, false, false, false, false, false, false, false,
+                    false, null, false);
         }
 
         public static Options withReplaceAll() {
-            return new Options(false, true, false, false, false, false, false, false);
+            return new Options(false, true, false, false, false, false, false, false,
+                    false, null, false);
         }
 
         public static Options dryRunOptions() {
-            return new Options(false, false, true, false, false, false, false, false);
+            return new Options(false, false, true, false, false, false, false, false,
+                    false, null, false);
         }
     }
 
@@ -148,7 +160,7 @@ public final class PatchCreator {
             try {
                 Files.write(measure, containerBytes);
                 return reportFor(patchPath, Files.size(measure),
-                        strategyOf(built), built, manifest);
+                        strategyOf(built), built, manifest, upgradeWarnings(options, built, children));
             } finally {
                 Files.deleteIfExists(measure);
             }
@@ -165,7 +177,33 @@ public final class PatchCreator {
                             + "artifact instead").param("patchSize", patchSize)
                     .param("targetUncompressed", targetUncompressed)
                     .param("limitRatio", MAX_GROWTH_RATIO);
-        return reportFor(patchPath, patchSize, strategyOf(built), built, manifest);
+        return reportFor(patchPath, patchSize, strategyOf(built), built, manifest,
+                upgradeWarnings(options, built, children));
+    }
+
+    /**
+     * Upgrade-package semantics (WI55): deletions are allowed but must not be
+     * silent — every diff-derived remove is surfaced as an explicit warning in
+     * the create report (and on stderr by the CLI).
+     */
+    private static java.util.List<String> upgradeWarnings(Options options, Built root,
+            List<Map<String, Object>> children) {
+        if (!options.upgradeMode())
+            return java.util.List.of();
+        List<String> out = new ArrayList<>();
+        for (Op op : root.ops)
+            if ("remove".equals(op.op()))
+                out.add("upgrade mode: entry deleted: " + op.path() + " (artifact "
+                        + root.id + ")");
+        for (Map<String, Object> child : children)
+            for (Object o : (List<?>) child.get("ops")) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> om = (Map<String, Object>) o;
+                if ("remove".equals(om.get("op")))
+                    out.add("upgrade mode: entry deleted: " + om.get("path")
+                            + " (artifact " + child.get("id") + ")");
+            }
+        return out;
     }
 
     private static String strategyOf(Built b) {
@@ -175,12 +213,13 @@ public final class PatchCreator {
     }
 
     private static CreateReport reportFor(Path patch, long patchSize,
-            String strategy, Built b, Map<String, Object> manifest) {
+            String strategy, Built b, Map<String, Object> manifest,
+            java.util.List<String> warnings) {
         double savedRatio = 1.0 - (double) patchSize / b.targetView.uncompressedTotal();
         return new CreateReport(patch, patchSize, b.targetView.uncompressedTotal(),
                 savedRatio, strategy, b.adds, b.removes, b.replaces, b.nestedCount,
                 b.serializationOnly || b.metadataOnly, false, b.strippedCount,
-                manifestBaseSetDigest(manifest), manifestTargetSetDigest(manifest));
+                manifestBaseSetDigest(manifest), manifestTargetSetDigest(manifest), warnings);
     }
 
     /**
@@ -406,12 +445,13 @@ public final class PatchCreator {
             Stripped stripped = stripSignatures(target);
             b.strippedCount = stripped.count();
             try {
-                return buildArtifact(base, stripped.path(), id, entryPath, depth,
-                        new Options(options.allowLarger(), options.preferReplaceAll(),
-                                options.dryRun(), options.noRecursive(),
-                                options.strictLayout(), options.fixDerived(),
-                                options.dropLayers(), false, options.forceStored()),
-                        children, allBlobs);
+            return buildArtifact(base, stripped.path(), id, entryPath, depth,
+                    new Options(options.allowLarger(), options.preferReplaceAll(),
+                            options.dryRun(), options.noRecursive(),
+                            options.strictLayout(), options.fixDerived(),
+                            options.dropLayers(), false, options.forceStored(),
+                            options.strategyConfig(), options.upgradeMode()),
+                    children, allBlobs);
             } finally {
                 Files.deleteIfExists(stripped.path());
             }
@@ -434,9 +474,25 @@ public final class PatchCreator {
                 // no depth softening: depth beyond Limits.MAX_DEPTH is rejected
                 // by JarScanner with NJP-LIMIT-DEPTH (design §3.7), uniformly on
                 // the create and apply paths (plan 2669 Phase 1)
-                if (te.isNested() && !options.noRecursive()) {
-                    nestedOrReplace(base, target, be, te, id, depth, options, b, children,
-                            allBlobs);
+                // §6.4 strategy pinning (plan 2669 Phase 4): an explicit rule
+                // overrides both the cost decision and global switches such as
+                // --no-recursive (config rules > global switches > auto).
+                StrategyConfig.Strategy pinned = options.strategyConfig() == null ? null
+                        : options.strategyConfig().strategyFor(te.path());
+                if (pinned == StrategyConfig.Strategy.REPLACE_ALL)
+                    throw new JarPatchException(JarPatchErrors.POLICY_VIOLATION,
+                            "replace-all may only be pinned for the artifact root path")
+                            .param("path", te.path()).param("artifact", id);
+                if (pinned == StrategyConfig.Strategy.NESTED && !te.isNested())
+                    throw new JarPatchException(JarPatchErrors.POLICY_VIOLATION,
+                            "strategy nested pinned for an entry that is not a nested archive")
+                            .param("path", te.path()).param("artifact", id);
+                boolean nested = te.isNested()
+                        && (!options.noRecursive()
+                                || pinned == StrategyConfig.Strategy.NESTED);
+                if (nested) {
+                    nestedOrReplace(base, target, be, te, id, depth, pinned, options, b,
+                            children, allBlobs);
                 } else {
                     byte[] data = b.targetView.entryBytes(te.path());
                     allBlobs.put(te.rawSha256(), data);
@@ -460,6 +516,11 @@ public final class PatchCreator {
         }
         for (EntryRecord be : b.baseView.entries())
             if (b.targetView.entry(be.path()) == null) {
+                if (options.strategyConfig() != null && options.strategyConfig()
+                        .deleteFor(be.path()) == StrategyConfig.Delete.DENY)
+                    throw new JarPatchException(JarPatchErrors.POLICY_VIOLATION,
+                            "strategy config denies deletion of an entry the diff removes")
+                            .param("path", be.path()).param("artifact", id);
                 b.ops.add(new Op("remove", be.path(), new EntryRef(be.rawSha256(), be.logical()),
                         null, null, false, Map.of()));
                 b.removes++;
@@ -477,6 +538,23 @@ public final class PatchCreator {
         boolean metadataOnly = b.ops.isEmpty() && !b.baseView.fileRawSha256().equals(targetRaw);
         boolean replaceAll = options.preferReplaceAll() || metadataOnly
                 || (diffCost + (long) OP_OVERHEAD * b.ops.size() >= fullCost);
+        // §6.4 artifact-level pinning: an explicit replace-all rule overrides
+        // the cost decision. --mode=upgrade rejects replace-all in every form
+        // (pinned, switch-driven or cost-based): an upgrade package must not
+        // rewrite unlisted entries (NJ-POLICY adjudication, plan 2669 Phase 4).
+        StrategyConfig.Strategy rootPinned = options.strategyConfig() == null ? null
+                : options.strategyConfig().strategyFor("");
+        if (options.upgradeMode()) {
+            if (options.preferReplaceAll()
+                    || rootPinned == StrategyConfig.Strategy.REPLACE_ALL || replaceAll)
+                throw new JarPatchException(JarPatchErrors.POLICY_VIOLATION,
+                        "replace-all is disabled in --mode=upgrade: an upgrade package "
+                                + "replaces only the listed files and leaves unlisted files "
+                                + "untouched").param("artifact", id);
+        } else {
+            if (rootPinned == StrategyConfig.Strategy.REPLACE_ALL)
+                replaceAll = true;
+        }
         if (replaceAll) {
             b.ops.clear();
             b.ops.add(new Op("replace-all", null, null,
@@ -516,19 +594,24 @@ public final class PatchCreator {
 
     /** §6.4 nested cost choice: child patch vs whole-entry replace. */
     private void nestedOrReplace(Path baseFile, Path targetFile, EntryRecord be, EntryRecord te,
-            String parentId, int depth, Options options, Built parent,
+            String parentId, int depth, StrategyConfig.Strategy pinned, Options options,
+            Built parent,
             List<Map<String, Object>> children, Map<String, byte[]> allBlobs)
             throws IOException {
         Path baseChild = extractEntry(baseFile, be.path());
         Path targetChild = extractEntry(targetFile, te.path());
         try {
             String childId = parentId + "!/" + te.path();
+            int childrenBefore = children.size();
+            java.util.Set<String> blobsBefore = new java.util.HashSet<>(allBlobs.keySet());
             Built child = buildArtifact(baseChild, targetChild, childId, te.path(), depth + 1,
                     options, children, allBlobs);
             long childCost = deflateCostSum(child.blobs) + (long) OP_OVERHEAD * child.ops.size()
                     + OP_OVERHEAD;
             long fullCost = deflateCost(parent.targetView.entryBytes(te.path()));
-            if (childCost < fullCost) {
+            boolean forceReplace = pinned == StrategyConfig.Strategy.REPLACE;
+            boolean forceNested = pinned == StrategyConfig.Strategy.NESTED;
+            if (forceNested || (!forceReplace && childCost < fullCost)) {
                 // nested op: bytes are rebuilt by the child artifact (not a parent
                 // blob). §5.8 method decision: the parent-level target entry's
                 // actual method takes precedence, recorded in op.stored so apply
@@ -545,6 +628,13 @@ public final class PatchCreator {
                 // child blobs belong to the global table (invariant 4)
                 allBlobs.putAll(child.blobs);
             } else {
+                // whole-entry replace: the speculatively built child subtree is
+                // discarded — its ops/artifacts and blobs must not leak into the
+                // patch as orphans (plan 2669 Phase 4, strategy replace pinning)
+                children.subList(childrenBefore, children.size()).clear();
+                java.util.Set<String> added = new java.util.HashSet<>(allBlobs.keySet());
+                added.removeAll(blobsBefore);
+                allBlobs.keySet().removeAll(added);
                 byte[] data = parent.targetView.entryBytes(te.path());
                 allBlobs.put(te.rawSha256(), data);
                 parent.ops.add(new Op("replace", te.path(),
@@ -636,10 +726,9 @@ public final class PatchCreator {
     /** Builds one nested jar child artifact (kind jar, parent "root"). */
     public NestedChild buildNestedChild(Path baseChild, Path targetChild, String childId,
             String entryPath, List<Map<String, Object>> children,
-            Map<String, byte[]> allBlobs) throws IOException {
+            Map<String, byte[]> allBlobs, Options options) throws IOException {
         Built child = buildArtifact(baseChild, targetChild, childId, entryPath, 1,
-                new Options(false, false, false, false, false, false, false, false),
-                children, allBlobs);
+                options, children, allBlobs);
         children.add(artifactMap(child, targetChild.getFileName().toString()));
         allBlobs.putAll(child.blobs);
         return new NestedChild(child.id, child.ops, child.replayRaw,

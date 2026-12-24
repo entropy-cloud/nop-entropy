@@ -129,24 +129,24 @@ Exit Criteria:
 
 ### Phase 4 - 策略配置与删除语义（WI61 + WI55 收口）
 
-Status: planned
+Status: completed
 Targets: `nop-jar-patch-core` creator、`nop-jar-patch-cli` CreateCommand
 
 - Item Types: `Feature`
 
-- [ ] `--strategy-config` JSON：`default`/`rules`、`strategy: auto|nested|replace|replace-all`、`delete: allow|deny`、最后匹配生效；默认 auto 成本决策
-- [ ] diff 自动派生 `remove`（文件/整个嵌套归档/子 artifact 内部条目）
-- [ ] `--mode=upgrade`：升级包语义（列出即替换、未列出不动）、禁用 `replace-all`、删除需 dry-run 预检告警
-- [ ] 错误码 `NJP-POLICY-VIOLATION`/`NJP-STRATEGY-INVALID`；apply 不读配置、op 形态自描述
+- [x] `--strategy-config` JSON：`default`/`rules`、`strategy: auto|nested|replace|replace-all`、`delete: allow|deny`、最后匹配生效；默认 auto 成本决策（`StrategyConfig.parse/load`；规则按序求值、最后匹配生效、未知字段/非法值/坏 JSON 一律 `NJP-STRATEGY-INVALID`）
+- [x] diff 自动派生 `remove`（文件/整个嵌套归档/子 artifact 内部条目）（已有 diff 语义锁定；本 Phase 接入 `delete: deny` 门：命中即 create 阶段 `NJP-POLICY-VIOLATION`，无部分输出）
+- [x] `--mode=upgrade`：升级包语义（列出即替换、未列出不动）、禁用 `replace-all`、删除需 dry-run 预检告警（`PatchCreator`/`DirPatchCreator` upgrade 分支：replace-all 全形态拒绝；每条 remove 记入 report `warnings` 并由 CLI 打 stderr）
+- [x] 错误码 `NJP-POLICY-VIOLATION`/`NJP-STRATEGY-INVALID`；apply 不读配置、op 形态自描述（沿用设计 §9.3.1 既有码；config-created patch 无配置 apply 成功有测试锁定）
 
 Exit Criteria:
 
-- [ ] 策略配置正反例：非法 strategy 值报 `NJP-STRATEGY-INVALID`；delete deny 时 diff 产生 remove 报 `NJP-POLICY-VIOLATION`
-- [ ] `--mode=upgrade` 生成补丁不含 replace-all 且删除有告警输出
-- [ ] **新增功能测试**：规则匹配顺序、upgrade 模式、删除告警
-  - Owner docs：`nop-tools/nop-jar-patch/README.md` `--strategy-config`/`--mode=upgrade` 说明
-- [ ] roadmap WI55 状态更新（由 coordinator 在验收后串行写入）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 策略配置正反例：非法 strategy 值报 `NJP-STRATEGY-INVALID`；delete deny 时 diff 产生 remove 报 `NJP-POLICY-VIOLATION`（`StrategyConfigDeleteSemanticsTest`：非法 strategy/delete/坏 JSON/未知字段 + deny 阻断且 patch 文件不存在）
+- [x] `--mode=upgrade` 生成补丁不含 replace-all 且删除有告警输出（config pin / `--prefer-replace-all` / auto 全形态拒绝用例；jar 与 dir 两侧 remove 告警 + 补丁仍生成且可 apply）
+- [x] **新增功能测试**：规则匹配顺序、upgrade 模式、删除告警（core `StrategyConfigDeleteSemanticsTest`×12：last-match-wins、隐含默认、非法值、deny 无部分输出、nested/replace pin 覆盖开关与成本、replace-all 根 pin 与条目 pin 拒绝、upgrade 拒 replace-all、upgrade 删除告警可 apply、dir deny/dir 嵌套 pin/dir 升级告警；cli `Wave9StrategyCliTest`×3：`--strategy-config` deny 失败、`--mode=upgrade` 告警 stderr + apply、upgrade 拒 `--prefer-replace-all`）
+  - Owner docs：`nop-tools/nop-jar-patch/README.md` `--strategy-config`/`--mode=upgrade` 说明（已增补「策略配置与升级包语义」段）
+- [x] roadmap WI55 状态更新（由 coordinator 在验收后串行写入——已标 done）
+- [x] `ai-dev/logs/` 对应日期条目已更新（[12-25](../logs/2026/12-25.md)）
 
 ### Phase 5 - 递归 merge（WI62）
 

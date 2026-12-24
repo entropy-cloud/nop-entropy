@@ -41,7 +41,10 @@ public class NopJarPatchMain implements Callable<Integer> {
             // again here made every subcommand invocation fail with
             // "Another subcommand named 'create' already exists" (plan 2669
             // Phase 2 wiring verification caught this)
-            return new CommandLine(new NopJarPatchMain()).execute(args);
+            CommandLine cmd = new CommandLine(new NopJarPatchMain());
+            cmd.setOut(new java.io.PrintWriter(out, true));
+            cmd.setErr(new java.io.PrintWriter(err, true));
+            return cmd.execute(args);
         } catch (Exception e) {
             err.println("error: " + e.getMessage());
             return 1;

@@ -44,7 +44,12 @@ import java.util.stream.Stream;
  */
 public final class DirPatchCreator {
     /** create options (dir side). */
-    public record Options(boolean dryRun, boolean preferReplaceAll) {
+    public record Options(boolean dryRun, boolean preferReplaceAll,
+            StrategyConfig strategyConfig, boolean upgradeMode) {
+        public Options(boolean dryRun, boolean preferReplaceAll) {
+            this(dryRun, preferReplaceAll, null, false);
+        }
+
         public static Options defaults() {
             return new Options(false, false);
         }
@@ -84,8 +89,19 @@ public final class DirPatchCreator {
             var be = baseMap.get(te.relativePath());
             if (options.preferReplaceAll())
                 throw replaceAllRejected();
+            StrategyConfig.Strategy pinned = options.strategyConfig() == null ? null
+                    : options.strategyConfig().strategyFor(te.relativePath());
+            if (pinned == StrategyConfig.Strategy.REPLACE_ALL)
+                throw new JarPatchException(JarPatchErrors.POLICY_VIOLATION,
+                        "replace-all is not allowed on dir artifacts (design §3.7)")
+                        .param("path", te.relativePath());
             if (be == null) {
                 if (te.nested()) {
+                    if (pinned == StrategyConfig.Strategy.REPLACE)
+                        throw new JarPatchException(JarPatchErrors.POLICY_VIOLATION,
+                                "strategy replace pinned for a nested archive: dir artifacts "
+                                        + "cannot whole-blob replace nested archives (design §3.7)")
+                                .param("path", te.relativePath());
                     buildNewArchiveChild(targetTree.resolve(te.relativePath()),
                             "root!/" + te.relativePath(), te.relativePath(), children,
                             allBlobs, ops);
@@ -99,6 +115,11 @@ public final class DirPatchCreator {
                 }
             } else if (!be.raw().equals(te.raw()) || !be.logical().equals(te.logical())) {
                 if (te.nested()) {
+                    if (pinned == StrategyConfig.Strategy.REPLACE)
+                        throw new JarPatchException(JarPatchErrors.POLICY_VIOLATION,
+                                "strategy replace pinned for a nested archive: dir artifacts "
+                                        + "cannot whole-blob replace nested archives (design §3.7)")
+                                .param("path", te.relativePath());
                     Path baseChild = Files.createTempFile("njp-dir-child-base-", ".jar");
                     Path targetChild = Files.createTempFile("njp-dir-child-target-", ".jar");
                     try {
@@ -108,7 +129,9 @@ public final class DirPatchCreator {
                                 StandardCopyOption.REPLACE_EXISTING);
                         NestedChild child = new PatchCreator().buildNestedChild(baseChild,
                                 targetChild, "root!/" + te.relativePath(), te.relativePath(),
-                                children, allBlobs);
+                                children, allBlobs, new PatchCreator.Options(false, false,
+                                        false, false, false, false, false, false, false,
+                                        options.strategyConfig(), options.upgradeMode()));
                         ops.add(new Op("nested", te.relativePath(),
                                 new EntryRef(be.raw(), be.logical()),
                                 new EntryRef(child.replayRaw(), te.logical()), child.id(),
@@ -119,6 +142,10 @@ public final class DirPatchCreator {
                         Files.deleteIfExists(targetChild);
                     }
                 } else {
+                    if (pinned == StrategyConfig.Strategy.NESTED)
+                        throw new JarPatchException(JarPatchErrors.POLICY_VIOLATION,
+                                "strategy nested pinned for a non-nested file")
+                                .param("path", te.relativePath());
                     byte[] data = Files.readAllBytes(targetTree.resolve(te.relativePath()));
                     allBlobs.put(te.raw(), data);
                     ops.add(new Op("replace", te.relativePath(),
@@ -130,6 +157,11 @@ public final class DirPatchCreator {
         }
         for (var be : baseIds)
             if (!targetMap.containsKey(be.relativePath())) {
+                if (options.strategyConfig() != null && options.strategyConfig()
+                        .deleteFor(be.relativePath()) == StrategyConfig.Delete.DENY)
+                    throw new JarPatchException(JarPatchErrors.POLICY_VIOLATION,
+                            "strategy config denies deletion of a file the diff removes")
+                            .param("path", be.relativePath());
                 ops.add(new Op("remove", be.relativePath(),
                         new EntryRef(be.raw(), be.logical()), null, null, false, Map.of()));
                 removes++;
@@ -175,7 +207,8 @@ public final class DirPatchCreator {
             try {
                 Files.write(measure, containerBytes);
                 return report(patchPath, Files.size(measure), targetTree, ops, adds,
-                        removes, replaces, nestedCount, manifest);
+                        removes, replaces, nestedCount, manifest,
+                        upgradeWarnings(options, ops, children));
             } finally {
                 Files.deleteIfExists(measure);
             }
@@ -183,7 +216,31 @@ public final class DirPatchCreator {
 
         writer.writeTo(manifestBytes, null, allBlobs, patchPath, false);
         return report(patchPath, Files.size(patchPath), targetTree, ops, adds, removes,
-                replaces, nestedCount, manifest);
+                replaces, nestedCount, manifest, upgradeWarnings(options, ops, children));
+    }
+
+    /**
+     * Upgrade-package semantics (WI55, dir side): deletions stay allowed but
+     * surface as explicit warnings in the create report (and on stderr by the
+     * CLI); no delete is silently folded into the patch.
+     */
+    private static List<String> upgradeWarnings(Options options, List<Op> rootOps,
+            List<Map<String, Object>> children) {
+        if (!options.upgradeMode())
+            return List.of();
+        List<String> out = new ArrayList<>();
+        for (Op op : rootOps)
+            if ("remove".equals(op.op()))
+                out.add("upgrade mode: file deleted: " + op.path() + " (artifact root)");
+        for (Map<String, Object> child : children)
+            for (Object o : (List<?>) child.get("ops")) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> om = (Map<String, Object>) o;
+                if ("remove".equals(om.get("op")))
+                    out.add("upgrade mode: entry deleted: " + om.get("path")
+                            + " (artifact " + child.get("id") + ")");
+            }
+        return out;
     }
 
     private static JarPatchException replaceAllRejected() {
@@ -358,7 +415,7 @@ public final class DirPatchCreator {
 
     private static CreateReport report(Path patch, long patchSize, Path targetTree,
             List<Op> ops, int adds, int removes, int replaces, int nestedCount,
-            Map<String, Object> manifest) throws IOException {
+            Map<String, Object> manifest, List<String> warnings) throws IOException {
         long targetSize;
         try (Stream<Path> s = Files.walk(targetTree)) {
             targetSize = s.filter(Files::isRegularFile).mapToLong(p -> {
@@ -373,7 +430,8 @@ public final class DirPatchCreator {
                 : 1.0 - (double) patchSize / targetSize;
         return new CreateReport(patch, patchSize, targetSize, savedRatio, "diff",
                 adds, removes, replaces, nestedCount, false, false, 0,
-                manifestBaseSetDigest(manifest), manifestTargetSetDigest(manifest));
+                manifestBaseSetDigest(manifest), manifestTargetSetDigest(manifest),
+                warnings);
     }
 
     static String manifestBaseSetDigest(Map<String, Object> m) {

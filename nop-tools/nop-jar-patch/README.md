@@ -40,6 +40,14 @@ nop-jar-patch apply --patch dir-patch.njp --base-dir old-app/ --in-place
 - STORED 写出为两遍流式：local header 在数据前携带 size、compressed size（=size）与 CRC32，不写 data descriptor；条目 method 非 0/8 在扫描入口即拒绝。
 - `create --stored`：强制本次补丁写出的条目（add/replace/nested，根 artifact）STORED；强制决策经既有 v1 op `stored` 字段编码，apply 侧可逐字节复现；未变化条目仍保持原方法。
 
+### 策略配置与升级包语义（§6.4，plan 2669 Phase 4）
+
+- `create --strategy-config <json>`（jar 与 `--base-tree/--target-tree` 目录模式均支持）：`{"default": {...}, "rules": [...]}`，default/rule 条目可设 `strategy: auto|nested|replace|replace-all` 与 `delete: allow|deny`；rule 的 `match` 为 artifact 内条目路径 glob（`**` 跨段，`*`/`?` 段内），规则按序求值、**最后匹配生效**，无匹配走 default（隐含 `auto`/`allow`）。未知字段、非法值、坏 JSON 拒绝 `NJP-STRATEGY-INVALID`。
+- 显式 pin 优先级：配置规则 > `--no-recursive`/`--prefer-replace-all` 全局开关 > 默认 auto 成本决策。`nested` 强制子补丁（结构不可嵌套即 `NJP-POLICY-VIOLATION`）；`replace` 强制整条目 blob；`replace-all` 只允许 pin artifact 根路径（match 为空串 `""`），作用于条目路径即 `NJP-POLICY-VIOLATION`；dir artifact 上 pin `replace`/`replace-all` 一律 `NJP-POLICY-VIOLATION`。
+- `delete: deny` 是安全门：diff 产生的任一 remove（文件、整个嵌套归档、子 artifact 内部条目）命中 deny 即在 create 阶段拒绝 `NJP-POLICY-VIOLATION`，无部分输出。
+- `create --mode=upgrade`（WI55 升级包语义）：列出即替换、未列出不动（diff 天然如此）；`replace-all` 在任何形态下（配置 pin / `--prefer-replace-all` / auto 成本）一律拒绝 `NJP-POLICY-VIOLATION`；删除**允许但显式告警**——每条 remove 记入 create report 的 `warnings` 并由 CLI 打到 stderr（`WARNING: ...`），绝不静默纳入补丁。
+- 配置只影响 create/merge 的 op 形态决策，不写入 patch；**apply 从不读取策略配置**——清单中的 `nested`/`replace`/`remove` op 形态自描述。
+
 ## 模块
 
 | 模块 | 说明 |
