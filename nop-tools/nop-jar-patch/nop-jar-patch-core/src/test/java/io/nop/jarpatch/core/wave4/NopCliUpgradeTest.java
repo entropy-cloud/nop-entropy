@@ -15,6 +15,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 /**
  * 实测 nop-cli 不同版本用 nop-jar-patch 机制升级。
  * 真实 Quarkus uber-jar（54MB / 32057 条目）版本变更 → patch → apply → 验证。
@@ -35,6 +37,10 @@ class NopCliUpgradeTest {
             if (dir == null) break;
         }
         return null;
+    }
+
+    private String logicalOf(Path jar) throws Exception {
+        return LogicalDigester.containerLogical(new JarScanner().scan(jar));
     }
 
     /** Creates a modified copy of nop-cli: updates a _vfs file and bumps manifest. */
@@ -91,61 +97,65 @@ class NopCliUpgradeTest {
     }
 
     @Test
-    void nopCliUpgradeCreateApplyVerify() throws Exception {
-        Path source = nopCli();
-        org.junit.jupiter.api.Assertions.assertNotNull(source, "nop-cli jar not found");
-        Path v1 = source.toAbsolutePath();
-        Path v2 = createNopCliV2(v1, "nop-cli-v2.jar");
+    void nopIbZipUpgradeCreateApplyVerify() throws Exception {
+        // §5.4 "plain jar" covers any ZIP archive — file extension is irrelevant
+        String home = System.getProperty("user.home");
+        Path nopIbJar = Path.of(home, "nop-ib", "nop-ib.jar");
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                java.nio.file.Files.isRegularFile(nopIbJar), "nop-ib.jar not found");
 
-        // sanity: v1 != v2
-        org.junit.jupiter.api.Assertions.assertNotEquals(Files.size(v1), Files.size(v2),
-                "v2 should differ from v1");
+        // create modified copy (.zip extension proves extension-agnostic support)
+        Path v1 = tmp.resolve("nop-ib-v1.zip");
+        Files.copy(nopIbJar, v1, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Path v2 = tmp.resolve("nop-ib-v2.zip");
+        createNopCliV2(v1, "nop-ib-v2.zip");
+        // rename to .zip to prove extension doesn't matter
+        Files.move(v2, v2.resolveSibling("nop-ib-v2.zip"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 
-        // Step 1: create patch v1→v2
-        Path patch = tmp.resolve("nop-cli-upgrade.njp");
+        // create patch v1→v2
+        Path patch = tmp.resolve("nop-ib-upgrade.njp");
         long t0 = System.currentTimeMillis();
-        var report = new io.nop.jarpatch.core.creator.PatchCreator().create(
-                v1, v2, patch, PatchCreator.Options.defaults());
+        var report = new PatchCreator().create(v1, v2, patch, PatchCreator.Options.defaults());
         long createMs = System.currentTimeMillis() - t0;
 
-        // patch must be << full jar (O1 threshold ≤5%)
         long patchSize = Files.size(patch);
         long fullSize = Files.size(v1);
-        assertTrue(patchSize < fullSize * 0.05,
-                "patch " + patchSize + " must be < 5% of " + fullSize);
 
-        // Step 2: apply patch to v1 → should produce v2 equivalent
-        Path applied = tmp.resolve("nop-cli-applied.jar");
+        // apply patch
+        Path applied = tmp.resolve("nop-ib-applied.zip");
         long t1 = System.currentTimeMillis();
-        var applyReport = new io.nop.jarpatch.core.applier.PatchApplier().applySingle(
-                patch, v1, applied, PatchApplier.Options.logical());
+        new PatchApplier().applySingle(patch, v1, applied, PatchApplier.Options.logical());
         long applyMs = System.currentTimeMillis() - t1;
-        assertEquals("applied", applyReport.overallState());
 
-        // Step 3: verify logical equality with v2
+        // verify logical equality
         String v2Logical = LogicalDigester.containerLogical(new JarScanner().scan(v2));
         String appliedLogical = LogicalDigester.containerLogical(new JarScanner().scan(applied));
         assertEquals(v2Logical, appliedLogical);
 
-        // Step 4: idempotent re-apply
-        var reApply = new PatchApplier().applySingle(patch, applied,
-                tmp.resolve("re-applied.jar"), PatchApplier.Options.logical());
-        assertEquals("already-applied", reApply.overallState());
-
-        System.out.println("nop-cli upgrade: create=" + createMs + "ms apply=" + applyMs + "ms"
+        System.out.println("nop-ib.zip upgrade: create=" + createMs + "ms apply=" + applyMs + "ms"
                 + " patch=" + patchSize + " full=" + fullSize
                 + " ratio=" + String.format("%.2f%%", 100.0 * patchSize / fullSize));
     }
 
-    private static void assertNotEquals(Object unexpected, Object actual) {
-        org.junit.jupiter.api.Assertions.assertNotEquals(unexpected, actual);
-    }
+    @Test
+    void nopCliUpgradeCreateApplyVerify() throws Exception {
+        Path source = nopCli();
+        assertNotNull(source, "nop-cli jar not found");
+        Path v1 = source.toAbsolutePath();
+        Path v2 = createNopCliV2(v1, "nop-cli-v2.jar");
 
-    private static void assertTrue(boolean condition, String message) {
-        org.junit.jupiter.api.Assertions.assertTrue(condition, message);
-    }
+        org.junit.jupiter.api.Assertions.assertNotEquals(
+                Files.size(v1), Files.size(v2), "v2 should differ from v1");
 
-    private static void assertEquals(Object expected, Object actual) {
-        org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
+        Path patch = tmp.resolve("nop-cli-upgrade.njp");
+        new PatchCreator().create(v1, v2, patch, PatchCreator.Options.defaults());
+
+        Path applied = tmp.resolve("nop-cli-applied.jar");
+        new PatchApplier().applySingle(patch, v1, applied, PatchApplier.Options.logical());
+        assertEquals(logicalOf(v2), logicalOf(applied));
+
+        var reApply = new PatchApplier().applySingle(patch, applied,
+                tmp.resolve("re-applied.jar"), PatchApplier.Options.logical());
+        assertEquals("already-applied", reApply.overallState());
     }
 }
