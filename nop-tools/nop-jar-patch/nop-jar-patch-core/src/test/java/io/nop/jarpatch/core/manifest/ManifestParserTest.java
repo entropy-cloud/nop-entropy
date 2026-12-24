@@ -215,7 +215,9 @@ public class ManifestParserTest {
     @Test
     void supportedVersionOnly() {
         Map<String, Object> m = validManifest();
-        m.put("formatVersion", 2L);
+        // formatVersion 2 is now READ-supported (plan 2669 Phase 1); the
+        // unsupported-version rejection moves to version 3
+        m.put("formatVersion", 3L);
         JarPatchException e = assertThrows(JarPatchException.class, () -> ManifestParser.parse(bytes(m)));
         assertEquals(JarPatchErrors.SCHEMA_INVALID, e.getErrorCode());
     }

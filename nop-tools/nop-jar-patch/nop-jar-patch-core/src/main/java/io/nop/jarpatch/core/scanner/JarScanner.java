@@ -79,12 +79,20 @@ public final class JarScanner {
                         "container total uncompressed size over budget")
                         .param("limit", totalUncompressedBudget);
 
-            boolean nested = name.endsWith(".jar") || name.endsWith(".war");
+            // design §3.3: nesting is decided by content, not by name. Any entry
+            // whose bytes start with a zip magic (PK\x03\x04 / empty PK\x05\x06)
+            // and whose central directory parses is NESTED, whatever its name;
+            // an archive-suffixed entry without zip magic is rejected.
             String logical = res.rawSha256;
-            if (nested) {
-                if (!res.hasZipMagic())
-                    nested = false;
-            }
+            boolean archiveSuffix = name.endsWith(".jar") || name.endsWith(".war")
+                    || name.endsWith(".zip") || name.endsWith(".ear")
+                    || name.endsWith(".jmod");
+            boolean zipMagic = res.hasZipMagic();
+            if (archiveSuffix && !zipMagic)
+                throw new JarPatchException(JarPatchErrors.NESTED_INVALID,
+                        "archive-suffixed entry is not a parsable zip container")
+                        .param("path", name);
+            boolean nested = zipMagic;
             if (nested) {
                 if (depth >= Limits.MAX_DEPTH)
                     throw new JarPatchException(JarPatchErrors.LIMIT_DEPTH,

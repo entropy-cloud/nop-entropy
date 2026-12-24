@@ -256,6 +256,39 @@ class JarScannerTest {
     }
 
     @Test
+    void nestedDetectedByContentWithoutArchiveSuffix() throws IOException {
+        // design §3.3: content decides nesting, not the name — a renamed nested
+        // container (payload.bin) and a .zip-suffixed one both become NESTED
+        Path inner = jar("inner.jar", zos -> put(zos, "i.txt", A, ZipEntry.DEFLATED, -1));
+        Path p = jar("outer.jar", zos -> {
+            put(zos, "data/payload.bin", Files.readAllBytes(inner), ZipEntry.DEFLATED, -1);
+            put(zos, "lib/x.zip", Files.readAllBytes(inner), ZipEntry.DEFLATED, -1);
+            put(zos, "notes.txt", B, ZipEntry.DEFLATED, -1);
+        });
+        ContainerView v = new JarScanner().scan(p);
+        assertTrue(v.entry("data/payload.bin").isNested());
+        assertTrue(v.entry("lib/x.zip").isNested());
+        assertEquals(LogicalDigester.containerLogical(new JarScanner().scan(inner)),
+                v.entry("data/payload.bin").logical());
+        assertEquals(v.entry("notes.txt").rawSha256(), v.entry("notes.txt").logical());
+    }
+
+    @Test
+    void archiveSuffixWithoutZipMagicRejected() throws IOException {
+        // any archive suffix (.jar/.war/.zip/.ear/.jmod) without zip magic is
+        // NJP-NESTED-INVALID, not a plain file (design §3.3)
+        Path p = jar("fake.jar", zos -> {
+            put(zos, "lib/fake.jar", "definitely not a zip".getBytes(StandardCharsets.UTF_8),
+                    ZipEntry.DEFLATED, -1);
+            put(zos, "weird.ear", "also not a zip".getBytes(StandardCharsets.UTF_8),
+                    ZipEntry.DEFLATED, -1);
+        });
+        JarPatchException e = assertThrows(JarPatchException.class,
+                () -> new JarScanner().scan(p));
+        assertEquals(JarPatchErrors.NESTED_INVALID, e.getErrorCode());
+    }
+
+    @Test
     void realSampleRegressionWhenPresent() throws IOException {
         Path sample = Path.of("_tmp/jar-patch-samples/artifacts/plain-picocli.jar");
         if (!Files.isRegularFile(sample))

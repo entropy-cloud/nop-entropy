@@ -406,7 +406,7 @@ setDigest(side) =
 
 ### 4.6 版本演进
 
-- `formatVersion` 是整数主版本；读取端接受 `1` 与 `2`（2 的增量见 §4.3），拒绝 `>2` 或 `<1`。任何语义变化（字段含义、op 语义、摘要输入）必须递增。
+- `formatVersion` 是整数主版本；读取端接受 `1` 与 `2`（2 的增量见 §4.3），拒绝 `>2` 或 `<1`。任何语义变化（字段含义、op 语义、摘要输入）必须递增。v2 读取支持先行落地（reader 接受 `formatVersion: 2`、`logicalModel: nop-jar-logical-v2`、`kind: dir` 与 op `method` 枚举）；v2 写出（含 `method` 字段落盘）随 Wave 10 更名以 `format: "nop-artifact-patch"` 首次落地。
 - 兼容的附加信息只能放在 manifest 根对象的 `x-` 字段；其他任何位置的未知字段一律拒绝（不是忽略）。schema 使用判别联合并关闭未知属性。
 - `logicalModel` 与 `formatVersion` 分离：规范化算法变化递增 `logicalModel`，所有摘要随之失效。
 - `writerProfile` 与格式分离：writer 的排序/压缩/元数据策略变化递增 profile；`--verify=exact` 只在 profile 相同且当前实现提供该确定性 profile 时成立。

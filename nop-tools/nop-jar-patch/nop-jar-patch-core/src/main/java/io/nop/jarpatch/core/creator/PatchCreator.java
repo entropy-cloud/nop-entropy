@@ -425,7 +425,10 @@ public final class PatchCreator {
                 b.adds++;
                 diffCost += deflateCost(data);
             } else if (!be.logical().equals(te.logical())) {
-                if (te.isNested() && !options.noRecursive() && depth < 3) {
+                // no depth softening: depth beyond Limits.MAX_DEPTH is rejected
+                // by JarScanner with NJP-LIMIT-DEPTH (design §3.7), uniformly on
+                // the create and apply paths (plan 2669 Phase 1)
+                if (te.isNested() && !options.noRecursive()) {
                     nestedOrReplace(base, target, be, te, id, depth, options, b, children,
                             allBlobs, boot);
                 } else {

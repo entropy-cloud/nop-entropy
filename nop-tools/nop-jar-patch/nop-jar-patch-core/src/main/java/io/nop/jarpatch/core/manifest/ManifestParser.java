@@ -57,11 +57,17 @@ public final class ManifestParser {
                         "unknown manifest field").param("field", key);
         expect(root, "format", PatchManifest.FORMAT);
         expect(root, "digestAlgorithm", PatchManifest.DIGEST_ALGORITHM);
-        expect(root, "logicalModel", PatchManifest.LOGICAL_MODEL);
         long version = intField(root, "formatVersion");
-        if (version != PatchManifest.CURRENT_VERSION)
+        if (version < PatchManifest.MIN_READ_VERSION
+                || version > PatchManifest.MAX_READ_VERSION)
             throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
                     "unsupported formatVersion").param("version", version);
+        // §4.6: reader accepts logicalModel v1 and v2, fail-closed otherwise;
+        // write-out stays v1 until the Wave 10 rename (plan 2669 Phase 1)
+        String logicalModel = stringField(root, "logicalModel");
+        if (!PatchManifest.LOGICAL_MODELS.contains(logicalModel))
+            throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                    "unsupported logicalModel").param("logicalModel", logicalModel);
         String writerProfile = stringField(root, "writerProfile");
 
         PatchManifest.SetDigest baseSet = setDigest((Map<String, Object>) root.get("baseSet"));
@@ -73,7 +79,7 @@ public final class ManifestParser {
         List<Artifact> artifacts = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         for (Object o : artList)
-            artifacts.add(artifact((Map<String, Object>) o, ids));
+            artifacts.add(artifact((Map<String, Object>) o, ids, (int) version));
 
         // blobs: lowercase hex64 keys, non-negative sizes
         if (!(root.get("blobs") instanceof Map<?, ?> blobRaw))
@@ -328,14 +334,17 @@ public final class ManifestParser {
 
     // ===== field helpers =====
 
-    private static Artifact artifact(Map<String, Object> m, Set<String> ids) {
+    private static Artifact artifact(Map<String, Object> m, Set<String> ids, int version) {
         for (String key : m.keySet())
             if (!ARTIFACT_FIELDS.contains(key))
                 throw new JarPatchException(JarPatchErrors.SCHEMA_UNKNOWN_FIELD,
                         "unknown artifact field").param("field", key);
         String kind = stringField(m, "kind");
-        if (!"jar".equals(kind))
+        if (!"jar".equals(kind) && !"dir".equals(kind))
             throw inv("unsupported artifact kind").param("kind", kind);
+        if ("dir".equals(kind) && version < PatchManifest.MAX_READ_VERSION)
+            throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                    "kind dir requires formatVersion 2").param("kind", kind);
         String baseLayout = optString(m, "baseLayout");
         String targetLayout = stringField(m, "targetLayout");
         if (!LAYOUTS.contains(targetLayout))
@@ -348,21 +357,39 @@ public final class ManifestParser {
             throw inv("ops must be an array");
         List<Op> ops = new ArrayList<>();
         for (Object o : opsRaw)
-            ops.add(op((Map<String, Object>) o));
+            ops.add(op((Map<String, Object>) o, version));
         return new Artifact(stringField(m, "id"), stringField(m, "path"), kind,
                 baseLayout, targetLayout, optString(m, "parent"), optString(m, "entryPath"),
                 base, target, List.copyOf(ops), m);
     }
 
     @SuppressWarnings("unchecked")
-    private static Op op(Map<String, Object> m) {
+    private static Op op(Map<String, Object> m, int version) {
+        // v1 carries the `stored` flag on nested ops; v2 (manifest-v2 schema)
+        // requires the `method` enum on add/replace/nested and forbids `stored`
+        Set<String> allowed = version >= PatchManifest.MAX_READ_VERSION
+                ? Set.of("op", "path", "base", "target", "artifact", "method")
+                : Set.of("op", "path", "base", "target", "artifact", "stored");
         for (String key : m.keySet())
-            if (!(Set.of("op", "path", "base", "target", "artifact", "stored")).contains(key))
+            if (!allowed.contains(key))
                 throw new JarPatchException(JarPatchErrors.SCHEMA_UNKNOWN_FIELD,
                         "unknown op field").param("field", key);
         String op = stringField(m, "op");
         if (!Op.KINDS.contains(op))
             throw inv("unknown op kind").param("op", op);
+        if (version >= PatchManifest.MAX_READ_VERSION) {
+            boolean methodRequired = "add".equals(op) || "replace".equals(op)
+                    || "nested".equals(op);
+            if (m.containsKey("method")) {
+                String method = stringField(m, "method");
+                if (!"STORED".equals(method) && !"DEFLATED".equals(method))
+                    throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                            "invalid op method").param("method", method);
+            } else if (methodRequired) {
+                throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                        "v2 op requires method").param("op", op);
+            }
+        }
         EntryRef base = m.get("base") == null ? null : ref((Map<String, Object>) m.get("base"));
         EntryRef target = m.get("target") == null ? null : ref((Map<String, Object>) m.get("target"));
         boolean stored = false;
