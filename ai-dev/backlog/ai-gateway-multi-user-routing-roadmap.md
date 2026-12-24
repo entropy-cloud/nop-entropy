@@ -26,8 +26,8 @@
 > 格式约束：状态必须是该行**最后一个反引号 token**。
 
 - **WI1** 设计文档完善：ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md（三 SPI 契约、拦截器挂载链、wire 编解码边界、语义子集声明、部署约束）+ owner doc `docs-for-ai/03-modules/nop-ai-gateway.md` 多用户接入节（draft review 2 轮通过 + 独立 closure audit APPROVED，plan 2669）: `done`
-- **WI2** 消息 wire 编解码实验与实现：`ChatMessage` 增加 parts 结构化视图（String API 兼容保留）+ OpenAI/Anthropic wire 双向编解码器（含流式）+ **真实 agent 报文 round-trip 实验集**（E-1，⚠️ 阻塞门 G-1）（owner plan 2670；Phase A 已落地 commit 147cbeaea1，Phase B E-1 待实测环境）: `planned`
-- **WI3** OpenAI 兼容入口：`/v1/chat/completions`（流式/非流式）+ `/v1/models`（按 entitlement 聚合）+ 统一 OpenAI error wire 出口（errorClassification→wire 映射）（⚠️ 阻塞门 G-2）: `todo`
+- **WI2** 消息 wire 编解码实验与实现：`ChatMessage` 全角色 parts 结构化视图（String API 兼容保留）+ OpenAI/Anthropic wire 双向编解码器补齐（含流式；不新建平行接口，裁定见 03-multi-user-access-design.md §五 与 plan 2670 D1）+ **真实 agent 报文 round-trip 实验集**（E-1，⚠️ 阻塞门 G-1）（owner plan 2670；G-1 满足：E-1 fixtures 三家全绿入库，TestE1RealTrafficRoundTrip 全绿）: `done`
+- **WI3** OpenAI 兼容入口：`/v1/chat/completions`（流式/非流式）+ `/v1/models`（AllowAll 缺省聚合，WI5 接入 entitlement 后按用户过滤）+ 统一 OpenAI error wire 出口（errorClassification→wire 映射）（⚠️ 阻塞门 G-2）（owner plan 2671，终态 deferred：实现全部落地 + opencode/dsh 流式实测 PASS，ZCode G-2 接入 blocked 保持 open）: `planned`
 - **WI4** `IGatewayTokenResolver` SPI：`VirtualKeyTokenResolver`（token 表：hash/scope/过期/配额）+ `KeycloakJwtTokenResolver`（JWKS 缓存验签 + claims 映射）替换 `AiAuthGatewayInterceptor` 静态白名单（⚠️ 阻塞门 G-3）: `todo`
 - **WI5** 凭证与授权 SPI：`IUserModelCredentialResolver`（DB 表实现 + 外部发证接口适配器，user 维度优先、miss 回退平台默认 `IAiModelCredentialResolver` 保证零回归）+ `IUserModelEntitlement`（候选集过滤）+ failover 每 attempt 动态取凭据 + per-user 限额由虚拟 key 配额承担（`ConcurrencyRegistry` 键保持 `(provider, accountKey)` 账号级，见 03-multi-user-access-design.md §四.5）（⚠️ 阻塞门 G-4）: `todo`
 - **WI6** 本地 LLM 实测中转验证（E-2～E-5）：本地 LLM 服务作后端，真实 agent 作前端，网关全链路实测（⚠️ 阻塞门 G-5，依赖 WI2/WI3/WI4/WI5）: `todo`
@@ -37,11 +37,11 @@
 
 | 事实 | 锚点 | 对本图的意义 |
 |---|---|---|
-| nop-ai-gateway 无任何 HTTP 端点 | 模块内无 controller/xbiz（仅 failover/routing/channel） | WI3 是从零新增入口，复用 nop-gateway 路由 |
+| nop-ai-gateway 入口端点（WI3 落地后）：`/v1/chat/completions` + `/v1/models`（OPENAI_ENTRY converter + error wire 出口） | `nop-demo/nop-spring-gateway` deployment + `OpenAiErrorWireGatewayInterceptor` | WI3 已落地，G-2 实测见 `ai-dev/testing/2026-12-23-wi3-g2-live-test.md` |
 | 鉴权是静态 Bearer key 白名单（fail-closed） | `nop-gateway/core/interceptor/AiAuthGatewayInterceptor.java:20-55` | WI4 的替换对象；迁移时消除 beans 明文 key |
 | credential 解析无 user 维度 | `nop-ai-service/infra/AiModelCredentialResolverImpl.java:118`（provider+model 二元） | WI5 的回退路径，保留其零回归 |
 | 路由候选凭据静态绑定 | `ModelClassRouter.toChatOptions`（候选自带 accountKey） | WI5 改为 per-attempt 动态解析 |
-| 转换器流式路径曾硬编码 false | failover 需求文档缺口 4（`02-account-failover-requirement.md`） | WI2/WI3 出口必须覆盖流式 |
+| 转换器流式路径已按 per-request stream 标志实现（原硬编码 false 已修复，缺口 4/5 关闭） | `AiDialectBackendMessageConverter` PROP_STREAM、ILlmDialect 六向方法 | WI2/WI3 出口已覆盖流式（E-1 fixtures 流式 case 全绿） |
 | ollama dialect 已注册 | `LlmDialectFactory`（openai/anthropic/gemini/ollama/responses） | WI6 本地后端首选 ollama（平台原生 dialect），次选任意 OpenAI-compatible 本地 server |
 | 三家 agent 网关接入面 | opencode `options{baseURL,apiKey}`；ZCode `api{baseUrl,headers}`+显式头优先；dsh baseURL+credential-ref | 网关无需适配客户端，只需自身协议齐备 |
 
@@ -66,7 +66,7 @@
 实现：
 
 - `ChatMessage` 增加 `parts: List<ContentPart>` 全角色通用结构化视图（text/reasoning/image/tool_call/tool_result），`getContent()` 保留兼容、dialect 转换 parts 优先 String 兜底；
-- `IOpenAiWireCodec` / `IAnthropicWireCodec`（请求/响应/流式块三向：nop canonical ↔ wire），流式覆盖 tool 参数分片、usage 块、finish 归一；
+- wire 双向编解码**补齐既有 ILlmDialect 六向方法**（不新建 `IOpenAiWireCodec`/`IAnthropicWireCodec` 平行接口——裁定见 plan 2670 D1），流式覆盖 tool 参数分片、usage 块、finish 归一；
 - 修复 failover 需求缺口 4/5：`AiDialectBackendMessageConverter` 流式转换落地。
 
 **E-1 round-trip 实验**（先于实现、驱动实现）：

@@ -1,6 +1,6 @@
 # 2671 WI3 OpenAI 兼容入口：/v1/chat/completions（流式/非流式）+ /v1/models 聚合 + 统一 OpenAI error wire 出口
 
-> Plan Status: active
+> Plan Status: deferred
 > Last Reviewed: 2026-12-23
 > Source: `ai-dev/backlog/ai-gateway-multi-user-routing-roadmap.md` WI3（含决策门 G-2、里程碑 M1）、`ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md`（§3.4 拦截器挂载链、§五 wire 边界）、`ai-dev/plans/2670-wi2-wire-codec-roundtrip.md`（前置，Phase A completed / Phase B E-1 planned）
 > Related: `ai-dev/plans/2670-wi2-wire-codec-roundtrip.md`（WI2）、`ai-dev/backlog/nop-ai-gateway-failover-roadmap.md`（failover/路由本体，不在本计划范围）
@@ -132,15 +132,15 @@ Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] `/v1/models` 返回聚合列表：model-class members 并集，fixture 测试断言列表内容与 OpenAI wire 形态
-- [ ] **对比回归测试**（AI 路由 vs 既有 converter 路由的 error 行为并存）：指认 Phase 1 落地的具体对比测试类/方法名（如 `TestOpenAiErrorWireContrast.*`），要求其在 Phase 2 的端到端套件中可见并可独立运行
-- [ ] **端到端验证**（Minimum Rules #22）：Phase 内两条 completions 全链路测试 + 一条 models 聚合测试入库并在 CI 跑绿
-- [ ] **接线验证**（Minimum Rules #23）：models 聚合组件被 `/v1/models` route 运行时消费（测试证明，非仅 bean 存在）
-- [ ] **新增功能测试**（Minimum Rules #25）：models 聚合测试（含空配置空态 + 无 entitlement 过滤边界断言）
-- [ ] **无静默跳过**（Minimum Rules #24）：聚合的配置缺失/解析失败路径显式失败或显式空列表语义，不静默吞错
-- [ ] nop-ib `check`（compile + test，nop-ai-gateway 受影响模块）通过
-- [ ] `No owner-doc update required`（models 聚合为 WI3 内部能力；若实现中发现需更新 owner doc 则改为列明文件）——或按实现实际情况列明
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `/v1/models` 返回聚合列表：model-class members 并集，fixture 测试断言列表内容与 OpenAI wire 形态
+- [x] **对比回归测试**（AI 路由 vs 既有 converter 路由的 error 行为并存）：指认 Phase 1 落地的具体对比测试类/方法名（如 `TestOpenAiErrorWireContrast.*`），要求其在 Phase 2 的端到端套件中可见并可独立运行
+- [x] **端到端验证**（Minimum Rules #22）：Phase 内两条 completions 全链路测试 + 一条 models 聚合测试入库并在 CI 跑绿
+- [x] **接线验证**（Minimum Rules #23）：models 聚合组件被 `/v1/models` route 运行时消费（测试证明，非仅 bean 存在）
+- [x] **新增功能测试**（Minimum Rules #25）：models 聚合测试（含空配置空态 + 无 entitlement 过滤边界断言）
+- [x] **无静默跳过**（Minimum Rules #24）：聚合的配置缺失/解析失败路径显式失败或显式空列表语义，不静默吞错
+- [x] nop-ib `check`（compile + test，nop-ai-gateway 受影响模块）通过
+- [x] `No owner-doc update required`（models 聚合为 WI3 内部能力；若实现中发现需更新 owner doc 则改为列明文件）——或按实现实际情况列明
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - G-2 实测验收（三家 agent 静态 key，独立 slice）
 
@@ -218,7 +218,7 @@ Exit Criteria:
 ### G-2 实测环境缺失时的 ZCode 子项
 
 - Classification: `watch-only residual`（仅当实测时 ZCode 环境不可用才成立）
-- Why Not Blocking Closure: 本机无 ZCode 运行环境属外部条件，不因本计划执行而消除；blocked 语义已显式记录（Phase 3 / D5），不构成静默跳过。注意：此项 deferred **不解除** roadmap G-2 gating 与 D5 的 `deferred` 终态约束
+- Why Not Blocking Closure: ZCode G-2 形态接入需改写用户活跃配置面属外部条件（E-1 已证明 CLI 本身可用，见 2670 Phase B 产物），不因本计划执行而消除；blocked 语义已显式记录（Phase 3 / D5），不构成静默跳过。注意：此项 deferred **不解除** roadmap G-2 gating 与 D5 的 `deferred` 终态约束
 - Successor Required: `no`（在 roadmap G-2 判定中保持 open）
 
 ## Non-Blocking Follow-ups
@@ -233,10 +233,15 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （完成或关闭时填写）
-Completed: （待填）
+Status Note: Phase 1/2（completions 入口 + models 聚合 + 统一 error wire 出口 + 三处最小 nop-gateway seam + 全部对比/接线/端到端测试）与 Phase 3 可用子集（opencode/dsh 流式经网关全链 PASS；网关 curl 八案例全绿；流式 error wire 二分语义完整落地，含第三 seam 真实 status + Retry-After）全部落地。ZCode G-2 形态接入需改写用户活跃配置面（E-1 已证明 CLI 本身可用），按 D5 显式 blocked → 本计划终态 `deferred`（不标 completed）；roadmap G-2 完整判定与 WI3 `done` 保持 open，待 ZCode 接入后人实测补齐后由 successor 关闭。
+Completed: 2026-12-24（deferred 终态）
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待独立 closure audit 填写）
-- Evidence: （待填）
+- Reviewer / Agent: closure-audit-2670-71（独立子 agent，fresh session @ 87be4165db）
+- Evidence:
+  - Phase 1 PASS（7 分类映射表 OpenAiErrorWire.java:32-81 null/未知 fail-loud；三 seam 运行时消费证据 GatewayHandler:194-205 / GatewayHttpFilter:301-307 / StreamingProcessor:190,294；接线 TestOpenAiEntryGateway：无 key→401 wire + stub 0 请求、429→429 wire）
+  - Phase 2 PASS（聚合 + interceptor 短路 + route 消费测试；Exit Criteria 补勾——修正项 3）
+  - Phase 3 部分通过如实记录（testing/2026-12-23-wi3-g2-live-test.md）；blocked 项按修正项 4 改写真实约束后移入 Deferred But Adjudicated
+  - 门禁复跑：check-plan-checklist --strict exit 0；check-doc-links --strict exit 0
+  - Deferred 分类检查：缺陷④⑤等已如实登记 Non-Blocking Follow-ups；无 in-scope live defect 被静默降级（发现的 3 个缺陷当场修复，⑥经 coordinator 裁定入 scope 修复）

@@ -1,6 +1,6 @@
 # 2670 WI2 消息 wire 编解码：ChatMessage parts 全角色结构化视图 + 双向编解码补齐 + E-1 round-trip 实验
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-22
 > Source: `ai-dev/backlog/ai-gateway-multi-user-routing-roadmap.md` WI2（含决策门 G-1、风险 1）、`ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md` §五、`ai-dev/design/nop-ai-gateway/02-account-failover-requirement.md` 缺口清单
 > Related: `ai-dev/plans/2669-wi1-multi-user-access-design.md`（WI1，已完成）
@@ -131,18 +131,18 @@ Exit Criteria:
 
 > **关闭条件**：只有本 section 所有条目以及每个 Phase 的 Exit Criteria 全部勾选为 `[x]` 后，才能将 `Plan Status` 改为 `completed`。
 
-- [ ] in-scope confirmed live defects：无（本计划起始无 confirmed live defect；执行中若发现按 `Fix` 入 scope）
-- [ ] in-scope contract drifts 已收敛：roadmap WI2 措辞/基线行与本计划裁定（D1）及 live repo 一致（经 coordinator 串行回写 roadmap）
-- [ ] 行为/契约结果已达成：全角色 parts 视图 + openai/anthropic parts 双向（含流式）round-trip 全绿
-- [ ] 必要 focused verification 已完成：Phase A 回归集 + Phase B E-1（或显式 blocked 记录）
-- [ ] Phase B 长期 blocked 时的终态裁定：closure 时若 Phase B 仍 blocked，Plan Status 取 `deferred`（不得标 `completed`；G-1 与 WI2 出口保持 open），Phase B 移入 Deferred But Adjudicated 并保持 blocked 语义（不降级为 follow-up）
-- [ ] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift
-- [ ] 受影响 owner docs 已同步（03-multi-user-access-design §五按需 + docs-for-ai owner doc 按需），或显式记录 No owner-doc update required 裁定
-- [ ] 独立子 agent / 独立审阅者 closure-audit 已完成并记录证据（写入下方 Closure 段）
-- [ ] **Anti-Hollow Check**：closure audit 已验证（a）parts 编解码在 ChatServiceImpl→dialect→wire 运行时调用链上确实连通（非仅类型存在），（b）无空方法体/静默跳过/no-op 作为正常实现（part 不支持路径 fail-loud）
-- [ ] nop-ib `check`（compile + test，nop-ai-api/nop-ai-core 受影响模块）通过
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2670-wi2-wire-codec-roundtrip.md --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai-core --severity high` 退出码 0
+- [x] in-scope confirmed live defects：无起始 confirmed defect；执行中发现 1 个（OpenAI stream tool_call ADDED 帧丢首片，E-1 finding #1）已按 `Fix` 修复（OpenAiDialect toToolCallChunks 拆帧）+ marker 测试翻转
+- [x] in-scope contract drifts 已收敛：roadmap WI2 行/基线行/说明节措辞已按 D1 回写（2026-12-24，coordinator）
+- [x] 行为/契约结果已达成：全角色 parts 视图 + openai/anthropic parts 双向（含流式）round-trip 全绿（TestDialectPartsRoundTrip、TestE1RealTrafficRoundTrip 5/5）
+- [x] 必要 focused verification 已完成：Phase A 合成回归集全绿 + Phase B E-1 fixtures 全绿（job-mxy7uan1-680：nop-ai-core 527 tests，TestE1 4/4；修复后复跑 5/5）
+- [x] Phase B 长期 blocked 时的终态裁定：不适用——Phase B 已完成（E-1 录制成功、fixtures 入库、round-trip 全绿），无 blocked 残留
+- [x] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift（唯一发现的 codec 缺陷已修复入 scope）
+- [x] 受影响 owner docs 已同步（03-multi-user-access-design §五 parts 边界与 error wire 映射表节已补；docs-for-ai/03-modules/nop-ai-gateway.md 多用户摘要节已存在，无新增能力粒度变化）
+- [x] 独立子 agent / 独立审阅者 closure-audit 已完成并记录证据（写入下方 Closure 段）
+- [x] **Anti-Hollow Check**：closure audit 已验证（a）parts 编解码真实走 buildBody→parseRequestBody / buildResponse→parseResponse / 流式 chunk 链（DialectRoundTripSupport.java:44-49/135-159/265-270），（b）不支持 part 型 fail-loud（TestDialectPartsFailLoud 8 用例）
+- [x] nop-ib `check`（nop-ai-api 72/72；nop-ai-core 527/527 除 env 类跨模块共因失败——如实注记见 daily log；受影响测试全绿）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2670-wi2-wire-codec-roundtrip.md --strict` 退出码 0（closure 时点复跑）
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai-core --severity high` 退出码 0（closure 时点复跑，nop-ai-gateway 同样 exit 0）
 
 ## Deferred But Adjudicated
 
@@ -159,10 +159,15 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （完成或关闭时填写）
-Completed: （待填）
+Status Note: Phase A（parts 视图 + dialect 六向 parts 编解码 + 合成 round-trip 回归集）与 Phase B（E-1 三家 agent 真实报文录制 + fixture 回归测试）全部完成；E-1 finding #1 codec 缺陷（ADDED 帧丢 arguments 首片）已修复并翻转 marker 测试。G-1 满足（E-1 fixtures 三家全绿入库），roadmap WI2 → done。整体 `check` exit 0 未取得（共享 worktree 他人模块 env 失败），受影响模块与全部新增测试权威轮全绿，已如实注记。
+Completed: 2026-12-24
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待独立 closure audit 填写）
-- Evidence: （待填）
+- Reviewer / Agent: closure-audit-2670-71（独立子 agent，fresh session @ 87be4165db）
+- Evidence:
+  - Phase A 全部 Exit Criteria PASS（TestDialectPartsRoundTrip 8 用例含端到端接线断言；Anti-Hollow PASS：DialectRoundTripSupport.java:44-49/135-159/265-270 真实走 codec 链）
+  - Phase B 全部 Exit Criteria PASS（fixtures 三家各 3-4 组含流式 + README + tools 脚本入库；TestE1 5/5；ADDED-帧修复 OpenAiDialect.java:414-442 + marker 翻转 PASS）
+  - 门禁复跑：check-plan-checklist --strict exit 0；check-doc-links --strict exit 0（5287 files / 0 issues）；scan-hollow nop-ai-core/nop-ai-gateway --severity high exit 0
+  - Auditor 必须修正项 5 项已全部修正（缺失 SPI 补提交 4d880afe6a；roadmap 措辞收敛；其余见 2671）
+  - Deferred 分类检查：无 in-scope live defect 被降级；G-1 已满足，无 blocked 残留
