@@ -1,5 +1,6 @@
 package io.nop.jarpatch.core.merge;
 
+import io.nop.jarpatch.core.container.JarPatchContainerReader;
 import io.nop.jarpatch.core.creator.PatchCreator;
 import io.nop.jarpatch.core.applier.PatchApplier;
 import io.nop.jarpatch.core.digest.LogicalDigester;
@@ -143,4 +144,47 @@ class PatchMergerTest {
         assertEquals(logicalOf(finalJar), logicalOf(applied));
     }
 
+    @Test
+    void replaceAllMerge() throws Exception {
+        Path base = jar("ra-base.jar", z -> put(z, "a.txt", A));
+        Path mid = jar("ra-mid.jar", z -> put(z, "a.txt", B));
+        Path target = jar("ra-target.jar", z -> {
+            put(z, "a.txt", C);
+            put(z, "extra.txt", D);
+        });
+
+        Path p1 = tmp.resolve("ra-p1.njp");
+        new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
+        Path p2 = tmp.resolve("ra-p2.njp");
+        new PatchCreator().create(mid, target, p2, PatchCreator.Options.defaults());
+
+        Path merged = tmp.resolve("ra-merged.njp");
+        new PatchMerger().merge(base, List.of(p1, p2), merged, false);
+
+        Path applied = tmp.resolve("ra-applied.jar");
+        new PatchApplier().applySingle(merged, base, applied, PatchApplier.Options.logical());
+        assertEquals(logicalOf(target), logicalOf(applied));
+    }
+
+    @Test
+    void serialChainNoSignatureInheritance() throws Exception {
+        // merged patch is freshly canonical → no signature bytes inherited
+        Path base = jar("sig-base.jar", z -> put(z, "a.txt", A));
+        Path mid = jar("sig-mid.jar", z -> put(z, "a.txt", B));
+        Path target = jar("sig-target.jar", z -> put(z, "a.txt", C));
+
+        Path p1 = tmp.resolve("sig-p1.njp");
+        new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
+        Path p2 = tmp.resolve("sig-p2.njp");
+        new PatchCreator().create(mid, target, p2, PatchCreator.Options.defaults());
+
+        Path merged = tmp.resolve("sig-merged.njp");
+        new PatchMerger().merge(base, List.of(p1, p2), merged, false);
+        var container = new JarPatchContainerReader().read(merged);
+        assertNull(container.signatureBytes());
+    }
+
+    private static void assertNull(Object o) {
+        org.junit.jupiter.api.Assertions.assertNull(o);
+    }
 }
