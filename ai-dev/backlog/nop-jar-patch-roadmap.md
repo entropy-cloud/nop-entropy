@@ -145,10 +145,20 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 - 64. **[Test]** 真实矩阵：3 层 zip-in-zip 递归 patch；Spring Boot 样本升级 lib（含新增 lib，断言 STORED）+ `java -jar` 启动；解包 Boot 目录升级（目录内 lib jar 递归 patch）后启动；`~/nop-ib` 递归目录升级；删除文件/整 jar/内部条目；策略配置正反例；递归 merge 等价；`-Xmx256m` 处理 GB 级/大单条目不 OOM；生产热路径 `readAllBytes`/`ByteArrayOutputStream` 承载容器或载荷的静态门禁。
 - ★ **Milestone M9：全应用递归容器（zip-in-zip / dir）与 STORED 布局约定正确、流式有界内存、真实启动矩阵通过**（unlocks when 58–64 done）
 
+### Wave 10 — 更名为 `nop-artifact-patch`（命名与能力对齐）
+
+> 现状：工具实际处理对象是递归的 artifact 容器树（jar/war/zip/zip-in-zip/解包目录 dir），`nop-jar-patch` 的 "jar" 已窄于能力（§3.7 定义 `artifact` 正是容器节点术语）。改名应在首次公开发布/nop-cli 接线前完成（当前消费方只有仓库内文档与 nop-tools/pom.xml，共约 99 处引用，81 个在模块内）。目标名：`nop-artifact-patch`（`artifact` 与设计术语一致，覆盖归档与目录，不暗示系统级 "container" 或源码 "patch"）。
+
+- 65. **[Feature]** 目录/模块/坐标改名：`nop-tools/nop-jar-patch` → `nop-tools/nop-artifact-patch`；子模块 `nop-artifact-patch-core` / `nop-artifact-patch-cli`；Java 包 `io.nop.jarpatch.*` → `io.nop.artifactpatch.*`；主类 `NopJarPatchMain` → `NopArtifactPatchMain`，`JarPatchErrors/JarPatchException` → `ArtifactPatchErrors/ArtifactPatchException`；`nop-tools/pom.xml` 模块接线与模块 README 同步。
+- 66. **[Feature]** 线格式与标识：错误码前缀 `NJP-` → `NAP-`（设计 §9.3.1 与非代码 SSOT 同步、`ArtifactPatchErrors` 为代码 SSOT）；manifest `format: "nop-jar-patch"` → `"nop-artifact-patch"` 并随已规划的 v2 一并写出（不先写旧名 v2）；补丁扩展名 `.njp` → `.nap`，CLI 可执行/命令名 `nop-jar-patch` → `nop-artifact-patch`。旧 v1 读取兼容：继续识别 `format: "nop-jar-patch"` / `.njp`（只读兼容，不再写出）；旧错误码不做运行时兼容（CLI 仅新前缀，历史日志保留旧记录）。
+- 67. **[Feature]** 文档与历史引用处理：设计目录 `ai-dev/design/nop-jar-patch/` → `ai-dev/design/nop-artifact-patch/` 并更新文件名（`nop-artifact-patch-design.md` 等）；backlog/设计/README 的活动引用全部更新；时间戳性的 `ai-dev/logs/`、`ai-dev/plans/`、`ai-dev/analysis/` 历史记录保留原文件名与历史文本（如有链接失效则在旧路径留 redirect 说明或同任务修正链接，`check-doc-links --strict` 必须通过）；roadmap 本文件保留原名直至更名提交后迁移并保留导航。
+- 68. **[Test]** 更名回归：新模块 `mvn clean test` 全绿（core/cli 既有用例数不降）；新 CLI 名可执行；旧 `.njp` v1 包读取/应用兼容用例通过；grep 门禁确认生产源码/pom/活动文档无 `nop-jar-patch`、`io.nop.jarpatch`、`NJP-` 残留（历史 logs/plans/analysis 与兼容读取逻辑中的旧字面量除外）。
+- ★ **Milestone M10：命名与能力一致（`nop-artifact-patch`），旧 v1 `.njp` 包仍可读取，全量回归通过**（unlocks when 65–68 done）
+
 ## Dependencies & Notes
 
 - **Wave 0 是硬前置**：G1-G5 与线格式 schema/fixture 未裁定前不写持久化格式代码；证据/裁定记录放 `ai-dev/analysis/` 与对应 plan。
-- **实现顺序**：W1 身份/安全读取 → W2 plain 单 jar + dry-run 基础 → W3 嵌套/Boot 布局 → W4 多 jar 事务/签名 → W5 merge → W6 CLI/平台集成 → W7 GA → W8 目录原型与真实启动实测 → W9 全应用递归容器、STORED 布局策略与流式管道。merge 依赖 create+apply 的单/多 artifact 与嵌套能力；dry-run 随各命令能力同步实现并在 W2/W4/W5 分别验收。
+- **实现顺序**：W1 身份/安全读取 → W2 plain 单 jar + dry-run 基础 → W3 嵌套/Boot 布局 → W4 多 jar 事务/签名 → W5 merge → W6 CLI/平台集成 → W7 GA → W8 目录原型与真实启动实测 → W9 全应用递归容器、STORED 布局策略与流式管道 → W10 更名为 nop-artifact-patch（与 v2 线格式一同落地，在首次公开发布/nop-cli 接线前完成）。merge 依赖 create+apply 的单/多 artifact 与嵌套能力；dry-run 随各命令能力同步实现并在 W2/W4/W5 分别验收。
 - **安全不是收尾波次**：intake 对抗语料在 W1，签名/布局 fail-closed 在 W3/W4，崩溃注入在 W4，合并/中间 blob 风险在 W5；W7 只做加固与性能。
 - **每个里程碑须有独立 closure audit**：验收对照 Gate 与 Oracle，不以“代码已写”代替实测；Spring Boot 启动、Windows 锁与崩溃恢复用例必须真跑。
 - **不碰 protected areas**：新增独立工具模块，不修改 `nop-core` 的 zip 抽象；触碰 `nop-cli-core` 注册点须按约定（新增文件 + 注册 + pom 依赖）。
