@@ -83,6 +83,16 @@ public final class MigrationDiagnostic {
         return message;
     }
 
+    /** The fixed JSON shape of D6. */
+    public java.util.Map<String, Object> toJsonMap() {
+        java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+        map.put("severity", severity.name());
+        map.put("code", code == null ? null : code.name());
+        map.put("version", version);
+        map.put("message", message);
+        return map;
+    }
+
     @Override
     public String toString() {
         return "MigrationDiagnostic{" + severity + (code == null ? "" : ", code=" + code)

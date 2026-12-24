@@ -16,6 +16,7 @@ import io.nop.db.migration.AbstractMigrationTestCase;
 import io.nop.db.migration.SqlEscapeHatchPolicy;
 import io.nop.db.migration.api.IMigrationEngine;
 import io.nop.db.migration.core.MigrationContext;
+import io.nop.db.migration.core.MigrationPlanResult;
 import io.nop.db.migration.core.RollbackPlan;
 import io.nop.db.migration.core.RollbackSelection;
 import io.nop.db.migration.core.MigrationContextFactory;
@@ -424,6 +425,17 @@ class TestDbMigrationStartupInitializer extends AbstractMigrationTestCase {
         }
 
         @Override
+        public MigrationPlanResult migrateDryRun(MigrationContext context) {
+            migratedQuerySpaces.add(context.getQuerySpace());
+            migratedContexts.add(context);
+            RuntimeException failure = failures.get(context.getQuerySpace());
+            if (failure != null) {
+                throw failure;
+            }
+            return delegate == null ? null : delegate.migrateDryRun(context);
+        }
+
+        @Override
         public MigrationResult rollback(String version, MigrationContext context) {
             throw new UnsupportedOperationException("not used by the startup entry");
         }
@@ -435,6 +447,11 @@ class TestDbMigrationStartupInitializer extends AbstractMigrationTestCase {
 
         @Override
         public io.nop.db.migration.core.MigrationInfoResult info(MigrationContext context) {
+            throw new UnsupportedOperationException("not used by the startup entry");
+        }
+
+        @Override
+        public io.nop.db.migration.core.MigrationPlanResult plan(MigrationContext context) {
             throw new UnsupportedOperationException("not used by the startup entry");
         }
 

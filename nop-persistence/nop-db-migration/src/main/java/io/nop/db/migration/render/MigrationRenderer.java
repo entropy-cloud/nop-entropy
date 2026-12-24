@@ -19,9 +19,11 @@ import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.IMigrationRenderer;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.MigrationStatement;
+import io.nop.db.migration.api.MigrationStatementKind;
 import io.nop.db.migration.api.RenderOutcome;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationHandlerRegistry;
+import io.nop.db.migration.core.MigrationStatementValidator;
 import io.nop.db.migration.model.DbChangeModel;
 
 import java.util.ArrayList;
@@ -101,12 +103,12 @@ public class MigrationRenderer implements IMigrationRenderer {
                 nested -> renderChange(nested, version, changeOrder, topChangeId, childPath));
         handler.validate(change, context);
         RenderOutcome outcome = handler.render(change, context);
-        validateOutcome(outcome, change, handler);
+        validateOutcome(outcome, change, handler, version);
         return outcome;
     }
 
     private void validateOutcome(RenderOutcome outcome, DbChangeModel change,
-                                 IMigrationChangeHandler handler) {
+                                 IMigrationChangeHandler handler, String version) {
         if (outcome == null || outcome.getStatements() == null) {
             throw invalidStatement(change, handler, "NONE", "the handler returned no outcome");
         }
@@ -120,6 +122,29 @@ public class MigrationRenderer implements IMigrationRenderer {
         }
         for (MigrationStatement statement : outcome.getStatements()) {
             validateStatement(statement, change, handler);
+        }
+        validateStatementBoundaries(outcome.getStatements(), change, version);
+    }
+
+    /**
+     * The shared statement boundary seam (plan D13, design 04 §8.4): every {@code sql}
+     * escape hatch payload is checked for transaction / connection state control
+     * statements here, so the preview and the execution path reject the same statement with
+     * the same typed error. {@code statementIndex} is the index in the flattened, execution
+     * ordered statement sequence of the change: a multi-statement payload counts every
+     * statement the execution side would run.
+     */
+    private void validateStatementBoundaries(List<MigrationStatement> statements,
+                                             DbChangeModel change, String version) {
+        int index = 0;
+        for (MigrationStatement statement : statements) {
+            if (statement.getKind() == MigrationStatementKind.ESCAPE_HATCH) {
+                EscapeHatchStatement escape = (EscapeHatchStatement) statement;
+                index += MigrationStatementValidator.validateEscapeHatch(escape, version,
+                        change.getId(), index);
+            } else {
+                index++;
+            }
         }
     }
 

@@ -454,8 +454,9 @@ class TestPreconditionOnFail extends AbstractMigrationTestCase {
     void testSourceHasOneNormalEvaluationAndNoSilentSkip() throws IOException {
         String source = Files.readString(engineSource(), StandardCharsets.UTF_8);
 
-        assertEquals(1, occurrences(source, "checkPreconditions(migration,"),
-            "the normal path has exactly one call site");
+        assertEquals(2, occurrences(source, "checkPreconditions(migration,"),
+            "the normal path and the read-only migrate --dry-run mirror share the single evaluator "
+                + "(2676-wi14 Phase 3: the dry-run is a mirror, not a second evaluator)");
         assertEquals(1, occurrences(source, "checkPreconditionsFailClosed(migration,"),
             "the resume fail-closed re-check is separately named");
         assertEquals(2, occurrences(source, "evaluatePreconditions(migration, context)"),

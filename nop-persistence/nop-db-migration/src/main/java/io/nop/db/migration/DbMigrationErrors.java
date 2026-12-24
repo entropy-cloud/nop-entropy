@@ -84,6 +84,8 @@ public interface DbMigrationErrors {
     String ARG_PROBLEM_CODES = "problemCodes";
     String ARG_BASELINE_VERSION = "baselineVersion";
     String ARG_TABLES = "tables";
+    String ARG_STATEMENT_INDEX = "statementIndex";
+    String ARG_KEYWORD = "keyword";
 
     ErrorCode ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE = ErrorCode.define(
         "nop.err.db-migration.unknown-change-type",
@@ -672,6 +674,21 @@ public interface DbMigrationErrors {
         ARG_CHANGE_ID, ARG_VERSION);
 
     /**
+     * A {@code sql} escape hatch payload contains a transaction or connection state control
+     * statement ({@code COMMIT}, {@code ROLLBACK}, {@code SAVEPOINT}, {@code RELEASE},
+     * {@code BEGIN}, {@code START TRANSACTION}, {@code END}, {@code ABORT},
+     * {@code SET AUTOCOMMIT / TRANSACTION / SESSION CHARACTERISTICS}, {@code LOCK TABLE},
+     * {@code UNLOCK TABLES}). Such a statement would escape the single transaction boundary of
+     * the engine, so the shared statement validation seam rejects it for preview and execution
+     * alike. Only the offending keyword is carried, never the SQL text.
+     */
+    ErrorCode ERR_DB_MIGRATION_TRANSACTION_CONTROL_STATEMENT = ErrorCode.define(
+        "nop.err.db-migration.transaction-control-statement",
+        "Statement {statementIndex} of change {changeId} (migration {version}) is a transaction "
+            + "or connection state control statement: [{keyword}] is not allowed in a migration",
+        ARG_VERSION, ARG_CHANGE_ID, ARG_STATEMENT_INDEX, ARG_KEYWORD);
+
+    /**
      * The effect guard of a change answered CONFLICT: the object exists but its
      * structure is not provably equivalent to the change (or the observed state is
      * contradictory). The change is not executed; a human adjudicates it.
@@ -1010,4 +1027,14 @@ public interface DbMigrationErrors {
         "nop.err.db-migration.fake-confirmation-required",
         "Cancelling the fake marker of migration {version} requires an explicit confirmation (--confirm)",
         ARG_VERSION);
+
+    /**
+     * {@code --fake} and {@code --dry-run} are mutually exclusive (plan D4/m6): a fake run
+     * writes one ledger row, a dry-run writes nothing. The conflict is rejected typed at the
+     * engine entry, so the programming API is bound by the same rule as the CLI.
+     */
+    ErrorCode ERR_DB_MIGRATION_FAKE_DRY_RUN_CONFLICT = ErrorCode.define(
+        "nop.err.db-migration.fake-dry-run-conflict",
+        "migrate --fake and migrate --dry-run are mutually exclusive: a fake run writes one "
+            + "ledger row while a dry-run writes nothing");
 }

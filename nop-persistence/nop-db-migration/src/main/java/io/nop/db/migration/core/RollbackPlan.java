@@ -107,6 +107,22 @@ public final class RollbackPlan {
             return problem != null;
         }
 
+        /** The fixed JSON shape of one D6 entry (all keys always present). */
+        public java.util.Map<String, Object> toJsonMap() {
+            java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+            map.put("version", version);
+            map.put("position", position);
+            map.put("forwardChangeId", forwardChangeId);
+            map.put("forwardChangeType", forwardChangeType);
+            map.put("forwardState", forwardState);
+            map.put("inverseChangeId", inverseChangeId);
+            map.put("inverseChangeType", inverseChangeType);
+            map.put("destructive", destructive);
+            map.put("beforeImageStatus", beforeImageStatus);
+            map.put("problem", problem);
+            return map;
+        }
+
         @Override
         public String toString() {
             return "rollback-plan[version=" + version + ", position=" + position
@@ -174,5 +190,36 @@ public final class RollbackPlan {
             }
         }
         return false;
+    }
+
+    /**
+     * The fixed JSON document of D6 (M5): {@code rollback --dry-run --json} reuses this
+     * plan; every key of the document is always present and no before-image content is
+     * included ({@code beforeImageStatus} is the three-valued status token).
+     */
+    public java.util.Map<String, Object> toJsonMap(String querySpace, int exitCode) {
+        java.util.Map<String, Object> doc = new java.util.LinkedHashMap<>();
+        doc.put("schemaVersion", MigrationJson.SCHEMA_VERSION);
+        doc.put("querySpace", querySpace);
+        doc.put("command", "rollback");
+        doc.put("mode", MigrationJson.MODE_ROLLBACK_DRY_RUN);
+        doc.put("success", exitCode == 0);
+        doc.put("errorCode", null);
+        doc.put("errorMessage", null);
+        doc.put("exitCode", exitCode);
+        doc.put("executable", isExecutable());
+        doc.put("notes", new ArrayList<>(notes));
+        doc.put("findings", new ArrayList<>(findings));
+        List<java.util.Map<String, Object>> jsonEntries = new ArrayList<>(entries.size());
+        for (Entry entry : entries) {
+            jsonEntries.add(entry.toJsonMap());
+        }
+        doc.put("entries", jsonEntries);
+        return doc;
+    }
+
+    /** The JSON string of {@link #toJsonMap(String, int)}. */
+    public String toJson(String querySpace, int exitCode) {
+        return MigrationJson.stringify(toJsonMap(querySpace, exitCode));
     }
 }

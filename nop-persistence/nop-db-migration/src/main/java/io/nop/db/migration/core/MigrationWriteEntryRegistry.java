@@ -127,6 +127,10 @@ public final class MigrationWriteEntryRegistry {
         // MigrationEngine commands
         entries.add(command(MigrationEngine.class, "migrate", new Class<?>[]{MigrationContext.class},
                 "whole-command writing entry: bootstraps the ledger, executes DDL and writes apply rows"));
+        entries.add(command(MigrationEngine.class, "migrateDryRun", new Class<?>[]{MigrationContext.class},
+                "whole-command lock entry (migrate --dry-run, design 04 §8.5): reads the newest ledger "
+                        + "and mirrors the execution judgements read-only; it bootstraps nothing and writes "
+                        + "no row, but its precision depends on holding the same command lock"));
         entries.add(command(MigrationEngine.class, "baseline",
                 new Class<?>[]{String.class, boolean.class, MigrationContext.class},
                 "whole-command writing entry: writes one explicit baseline history row (and its seed "
@@ -196,6 +200,12 @@ public final class MigrationWriteEntryRegistry {
                 "read-only diagnostic (info, design 04 §7.2/§8.5): it derives the twelve display "
                         + "states from the same ledger snapshot, but bootstraps nothing, takes no "
                         + "whole-command lock and writes no row"));
+        entries.add(nonCommand(MigrationEngine.class, "plan",
+                new Class<?>[]{MigrationContext.class},
+                "read-only plan preview (design 01 §5.2/design 04 §8.5): it reads the "
+                        + "resolved×ledger snapshot and renders the declared plan metadata, but "
+                        + "bootstraps nothing, takes no whole-command lock, executes no statement "
+                        + "and writes no row"));
 
         // MigrationLedgerUpgrade commands
         entries.add(command(MigrationLedgerUpgrade.class, "upgrade",

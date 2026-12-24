@@ -198,6 +198,14 @@ class TestDialectNameBranchBoundary {
         map.put("core/MigrationTransactionCoordinator.java#dialectName", new GateEntry(
                 "lock/txnGroup identity evidence, not a syntax branch",
                 "01-architecture-baseline.md §7.1", Set.of("call:resolved.getName()")));
+        map.put("core/MigrationEngine.java#doPlan", new GateEntry(
+                "plan-result identity evidence: the plan header reports the dialect name, not a syntax branch",
+                "01-architecture-baseline.md §5.2; 2676-wi14 D5 (lead 2026-12-24)",
+                Set.of("call:dialect.getName()")));
+        map.put("core/MigrationEngine.java#doMigrateDryRun", new GateEntry(
+                "plan-result identity evidence: the dry-run header reports the dialect name, not a syntax branch",
+                "01-architecture-baseline.md §5.2; 2676-wi14 D5 (lead 2026-12-24)",
+                Set.of("call:dialect.getName()")));
         map.put("ledger/MigrationLedgerUpgrade.java#dialectUnsupported", new GateEntry(
                 "diagnostic error parameter on the unsupported-capability error",
                 "01-architecture-baseline.md §8", Set.of("call:dialect.getName()")));

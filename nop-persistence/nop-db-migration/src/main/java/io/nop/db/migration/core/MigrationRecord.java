@@ -199,4 +199,30 @@ public class MigrationRecord {
     public void setSuccess(boolean success) {
         this.state = success ? LedgerStates.SUCCEEDED : LedgerStates.FAILED;
     }
+
+    /**
+     * The fixed JSON shape of D6 (M11/m7): {@code installedOn} is a {@link Date} instant
+     * and is formatted directly in ISO-8601 UTC; it is filled from the history row and
+     * stays {@code null} when the run has not written (or read) one - a missing time is
+     * never fabricated. No before-image content and no data value.
+     */
+    public java.util.Map<String, Object> toJsonMap() {
+        java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+        map.put("version", version);
+        map.put("description", description);
+        map.put("type", type);
+        map.put("state", state);
+        map.put("attempt", attempt);
+        map.put("attemptKind", attemptKind);
+        map.put("applyAttempt", applyAttempt);
+        map.put("fake", fake);
+        map.put("executionTime", executionTime);
+        map.put("installedOn", MigrationJson.formatInstant(installedOn));
+        map.put("installedBy", installedBy);
+        map.put("checksum", checksum);
+        map.put("checksumVersion", checksumVersion);
+        map.put("errorCode", errorCode);
+        map.put("errorMessage", errorMessage);
+        return map;
+    }
 }

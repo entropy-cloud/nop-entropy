@@ -115,19 +115,38 @@ public final class MigrationLedgerSnapshot {
             throw new IllegalArgumentException("the ledger store must not be null");
         }
         String querySpace = store.getQuerySpace();
-        List<NopDbMigrationHistory> history = store.loadAllHistory();
-        // the single state-token gate of the history: an unknown token is a typed failure,
-        // never "not applied" and never any known state
-        for (NopDbMigrationHistory row : history) {
-            LedgerStateMachine.requireKnownHistoryState(row.getState(),
-                    MigrationLedgerModel.HISTORY_TABLE_NAME);
-        }
-        // the residual scan is also the single state-token gate: an unknown token fails typed
-        MigrationLedgerScan residueScan = new MigrationLedgerResidueScanner(store).scan();
-
         MigrationLedgerModel ledgerModel = store.getLedgerModel();
+        // M13: inspect the structure before any v2 column query. A v1 shape has no v2 columns,
+        // so loadAllHistory() would fail with a raw SQL error instead of the structural
+        // mismatch the judge can report.
         List<LedgerTableInspection> inspections =
                 new MigrationLedgerBootstrap(store.getJdbcTemplate(), querySpace, ledgerModel).inspect();
+        boolean structureReadable = true;
+        for (LedgerTableInspection inspection : inspections) {
+            if (inspection.isMismatch()) {
+                structureReadable = false;
+                break;
+            }
+        }
+
+        List<NopDbMigrationHistory> history;
+        MigrationLedgerScan residueScan;
+        if (structureReadable) {
+            history = store.loadAllHistory();
+            // the single state-token gate of the history: an unknown token is a typed failure,
+            // never "not applied" and never any known state
+            for (NopDbMigrationHistory row : history) {
+                LedgerStateMachine.requireKnownHistoryState(row.getState(),
+                        MigrationLedgerModel.HISTORY_TABLE_NAME);
+            }
+            // the residual scan is also the single state-token gate: an unknown token fails typed
+            residueScan = new MigrationLedgerResidueScanner(store).scan();
+        } else {
+            // the incompatible shape is reported by the judge as LEDGER_SCHEMA_MISMATCH: an
+            // empty history and an empty scan, with zero writes and no raw SQL error
+            history = new ArrayList<>();
+            residueScan = MigrationLedgerScan.empty();
+        }
 
         LedgerUpgradeStage upgradeStage = null;
         if (store.getJdbcTemplate().existsTable(querySpace, MigrationLedgerModel.MARKER_TABLE_NAME)) {

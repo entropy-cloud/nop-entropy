@@ -82,6 +82,7 @@ class TestMigrationWriteEntryRegistry {
         }
         assertEquals(new TreeSet<>(Set.of(
                 "MigrationEngine#migrate(MigrationContext) [COMMAND]",
+                "MigrationEngine#migrateDryRun(MigrationContext) [COMMAND]",
                 "MigrationEngine#baseline(String, boolean, MigrationContext) [COMMAND]",
                 "MigrationEngine#rollback(DbMigrationModel, MigrationContext) [COMMAND]",
                 "MigrationEngine#rollback(RollbackSelection, MigrationContext) [COMMAND]",
@@ -101,7 +102,8 @@ class TestMigrationWriteEntryRegistry {
                     "every facade method must be registered: " + implementation);
             if ("planRollback".equals(facadeMethod.getName())
                     || "validate".equals(facadeMethod.getName())
-                    || "info".equals(facadeMethod.getName())) {
+                    || "info".equals(facadeMethod.getName())
+                    || "plan".equals(facadeMethod.getName())) {
                 assertFalse(MigrationWriteEntryRegistry.isCommand(implementation),
                         "the read-only entries take no whole-command lock: " + implementation);
             } else {

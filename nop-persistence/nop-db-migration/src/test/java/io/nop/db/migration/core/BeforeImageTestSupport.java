@@ -8,6 +8,7 @@
 package io.nop.db.migration.core;
 
 import io.nop.db.migration.AbstractMigrationTestCase;
+import io.nop.db.migration.OrmTestSupport;
 import io.nop.db.migration.api.BeforeImageRequirement;
 import io.nop.db.migration.api.IBeforeImageProvider;
 import io.nop.db.migration.entity.NopDbMigrationChange;

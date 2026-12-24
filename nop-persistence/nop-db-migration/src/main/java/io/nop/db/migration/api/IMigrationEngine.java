@@ -9,6 +9,7 @@ package io.nop.db.migration.api;
 
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationInfoResult;
+import io.nop.db.migration.core.MigrationPlanResult;
 import io.nop.db.migration.core.MigrationRepairRequest;
 import io.nop.db.migration.core.MigrationRepairResult;
 import io.nop.db.migration.core.MigrationResult;
@@ -34,7 +35,7 @@ import io.nop.db.migration.ledger.LedgerUpgradeResult;
  * not available through the facade; there are no placeholder methods that silently do
  * nothing. {@code baseline} is a declared command, and the fake variants are delivered
  * through {@link MigrationContext#isFake()} on {@link #migrate} and {@link #rollback}
- * (design 04 §7.6); {@code plan} and {@code generate} still belong to later work items.</p>
+ * (design 04 §7.6); {@code generate} still belongs to a later work item.</p>
  */
 public interface IMigrationEngine {
 
@@ -50,6 +51,28 @@ public interface IMigrationEngine {
      * @return the result of the applied migrations
      */
     MigrationResult migrate(MigrationContext context);
+
+    /**
+     * {@code migrate --dry-run} (design 01 §5.2, design 04 §8.5, plan D4): the lock-precise
+     * preview of one querySpace. It holds the whole-command lock (a COMMAND entry), reads
+     * the newest ledger inside the lock, reuses the takeover probe (including the
+     * {@code --allow-existing} semantics), the read-only residue classification, the in-lock
+     * precheck, the single selection, the full unit decision, the precondition evaluator and
+     * the guard evaluator of the real execution, and renders the ordered statements on
+     * demand through the same renderer factory.
+     *
+     * <p>It bootstraps no ledger, writes no ledger row (no seed row, no {@code RUNNING}
+     * intent, no change/history row, no {@code MARKED_RAN}, no reset), executes no statement
+     * and captures no before-image; a residue is classified read-only and blocks the
+     * command. It is mutually exclusive with {@link MigrationContext#isFake()} - the
+     * conflict is a typed rejection (plan m6).</p>
+     *
+     * @param context the command context; it must carry a {@code IJdbcTemplate}
+     * @return the per-version plan, its summary, the dry-run outcome
+     *         ({@code wouldSkip} / {@code wouldMarkRan} / equivalence domain) and the
+     *         problem list of the single judge
+     */
+    MigrationPlanResult migrateDryRun(MigrationContext context);
 
     /**
      * Runs the read-only diagnostic judgement of one querySpace: the resolved migration
@@ -79,6 +102,22 @@ public interface IMigrationEngine {
      * @return one derived row per version key, in version order
      */
     MigrationInfoResult info(MigrationContext context);
+
+    /**
+     * Plans one querySpace without writing anything (design 01 §5.2, plan D1): every version
+     * key of "resolved set ∪ ledger" gets exactly one derived {@code info} state, one
+     * {@code {action, reason, executable}} triple of the seven plan views (plus the explicit
+     * {@code NONE}) and the declared metadata of its changes.
+     *
+     * <p>It is a read-only gate: it takes no whole-command lock (design 04 §8.5), creates no
+     * ledger table, writes no row, executes no statement and captures no before-image. It
+     * reads the primary database in the effective querySpace. Like {@link #validate} the
+     * result is a snapshot; a writing command re-runs the same judgement inside its lock.</p>
+     *
+     * @param context the command context; it must carry a {@code IJdbcTemplate}
+     * @return the per-version plan, its summary and the problem list of the single judge
+     */
+    MigrationPlanResult plan(MigrationContext context);
 
     /**
      * Writes one explicit baseline history row at the given versioned key (design 04 §7.3,

@@ -97,7 +97,8 @@ class TestMigrationEngineFacade extends AbstractMigrationTestCase {
                             + implementation);
             if (!"planRollback".equals(facadeMethod.getName())
                     && !"validate".equals(facadeMethod.getName())
-                    && !"info".equals(facadeMethod.getName())) {
+                    && !"info".equals(facadeMethod.getName())
+                    && !"plan".equals(facadeMethod.getName())) {
                 assertTrue(MigrationWriteEntryRegistry.isCommand(implementation),
                         "every writing facade command must be registered as a whole-command entry: "
                                 + implementation);
@@ -112,8 +113,8 @@ class TestMigrationEngineFacade extends AbstractMigrationTestCase {
             declared.add(method.getName());
         }
         assertEquals(new java.util.TreeSet<>(java.util.Set.of(
-                        "migrate", "validate", "info", "baseline", "rollback", "repair",
-                        "upgradeLedger", "planRollback")), declared,
+                        "migrate", "migrateDryRun", "plan", "validate", "info", "baseline",
+                        "rollback", "repair", "upgradeLedger", "planRollback")), declared,
                 "an unimplemented command must not be declared as a placeholder");
     }
 

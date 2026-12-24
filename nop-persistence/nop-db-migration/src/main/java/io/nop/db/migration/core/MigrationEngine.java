@@ -8,6 +8,7 @@
 package io.nop.db.migration.core;
 
 import io.nop.api.core.annotations.ioc.InjectValue;
+import io.nop.api.core.exceptions.ErrorCode;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.time.CoreMetrics;
 import io.nop.commons.concurrent.lock.IResourceLockManager;
@@ -89,11 +90,16 @@ import io.nop.db.migration.ledger.LedgerStateMachine;
 import io.nop.db.migration.ledger.LedgerStates;
 import io.nop.db.migration.ledger.LedgerUpgradeOptions;
 import io.nop.db.migration.ledger.LedgerUpgradeResult;
+import io.nop.db.migration.ledger.LedgerUpgradeStage;
+import io.nop.db.migration.ledger.LedgerTableInspection;
+import io.nop.db.migration.ledger.LedgerUpgradeMarkerStore;
 import io.nop.db.migration.ledger.MigrationChecksumAlgorithms;
+import io.nop.db.migration.ledger.MigrationLedgerBootstrap;
 import io.nop.db.migration.ledger.MigrationLedgerResidue;
 import io.nop.db.migration.ledger.MigrationLedgerModel;
 import io.nop.db.migration.ledger.MigrationLedgerStore;
 import io.nop.db.migration.ledger.MigrationLedgerUpgrade;
+import io.nop.db.migration.entity.NopDbMigrationLedgerUpgrade;
 import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
@@ -137,6 +143,7 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_PRECONDITION_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_PRECONDITION_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_QUERY_SPACE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_REQUESTED_PROVIDER;
+import static io.nop.db.migration.DbMigrationErrors.ARG_STAGE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_RESOLVED_PROVIDER;
 import static io.nop.db.migration.DbMigrationErrors.ARG_LOCK_PROVIDER;
 import static io.nop.db.migration.DbMigrationErrors.ARG_LATEST_VERSION;
@@ -164,7 +171,10 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_FAKE_VERSIO
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_GUARD_CONFLICT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_HISTORY_QUERY_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_JDBC_TEMPLATE_MISSING;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_FAKE_DRY_RUN_CONFLICT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_INCONSISTENT;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_SCHEMA_MISMATCH;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_UPGRADE_INCOMPLETE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOCK_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MIGRATION_DIRTY;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_NO_SQL_FOR_DIALECT;
@@ -192,6 +202,8 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_SE
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_ROLLBACK_STATE_INVALID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TABLE_EXISTS;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TXN_OUTCOME_UNKNOWN;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_UNSUPPORTED_CHECKSUM_VERSION;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_VALIDATION_FAILED;
 import static io.nop.db.migration.core.RepairOption.Availability.UNAVAILABLE;
 import static io.nop.db.migration.core.RepairOption.Kind.RESUME;
@@ -533,10 +545,468 @@ public class MigrationEngine implements IMigrationEngine {
 
     @Override
     public MigrationResult migrate(MigrationContext context) {
+        requireDryRunContextConsistency(context);
         return withCommandLock(context, coordinator -> {
             IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
             return doMigrate(context, coordinator, renderer);
         });
+    }
+
+    /**
+     * The engine-level mode check (plan D4/m6): {@code --fake} and {@code --dry-run} are
+     * mutually exclusive on the programming API exactly like on the CLI, and the classic
+     * {@link #migrate} entry never accepts a dry-run context - the dry-run is its own
+     * COMMAND entry so its result type stays the plan result.
+     */
+    private void requireDryRunContextConsistency(MigrationContext context) {
+        if (context == null || !context.isDryRun()) {
+            return;
+        }
+        if (context.isFake()) {
+            throw new NopException(ERR_DB_MIGRATION_FAKE_DRY_RUN_CONFLICT)
+                    .param(ARG_DETAIL, "the context sets both fake and dry-run");
+        }
+        throw new NopException(ERR_DB_MIGRATION_VALIDATION_FAILED)
+                .param(ARG_QUERY_SPACE, context.getQuerySpace())
+                .param(ARG_DETAIL, "migrate does not accept a dry-run context: "
+                        + "call migrateDryRun (design 04 §8.5, plan D8)");
+    }
+
+    /**
+     * {@code migrate --dry-run} (design 01 §5.2, design 04 §8.5, plan D4): the lock-precise
+     * preview. It holds the whole-command lock (COMMAND entry), reads the newest ledger,
+     * reuses the same takeover probe, the same read-only residue classification, the same
+     * in-lock precheck and the same selection / unit decision / precondition / guard
+     * judgements as the real execution, and renders (on demand) without executing.
+     *
+     * <p>It never bootstraps the ledger, never seeds a row, never writes a {@code RUNNING}
+     * intent, never writes a change/history row, never writes {@code MARKED_RAN}, never
+     * resets a {@code ROLLED_BACK} row, never captures a before-image and never finalizes a
+     * residue (a residue is classified read-only and blocks the command). The lock carrier's
+     * own platform bookkeeping is the only permitted write target (plan D7).</p>
+     */
+    @Override
+    public MigrationPlanResult migrateDryRun(MigrationContext context) {
+        if (context == null) {
+            throw new IllegalArgumentException("the migration context must not be null");
+        }
+        if (context.isFake()) {
+            // engine-level mutual exclusion (m6): a fake run writes a row, a dry-run writes
+            // nothing; the conflict is a typed rejection before any lock is taken
+            throw new NopException(ERR_DB_MIGRATION_FAKE_DRY_RUN_CONFLICT)
+                    .param(ARG_DETAIL, "migrateDryRun rejects a fake context");
+        }
+        return withCommandLock(context, coordinator -> {
+            IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
+            return doMigrateDryRun(context, coordinator, renderer);
+        });
+    }
+
+    /**
+     * The dry-run body: the exact {@code doMigrate} order with every write removed.
+     */
+    private MigrationPlanResult doMigrateDryRun(MigrationContext context,
+                                                MigrationTransactionCoordinator coordinator,
+                                                IMigrationRenderer renderer) {
+        IDialect dialect = coordinator.getDialect();
+
+        // step 2 (plan D4/R2-M5): the read-only structure / upgrade gate runs before the
+        // residue scan; both rejections are typed and leave zero preview
+        dryRunStructureGate(context);
+
+        // step 3: resolve (same resolution as migrate)
+        List<DbMigrationModel> migrations = resolveMigrations(context);
+
+        MigrationResult diagnostics = new MigrationResult();
+
+        // step 4 (M1): the read-only takeover probe - the same probe and the same
+        // --allow-existing semantics as migrate; it never writes a baseline row
+        MigrationLedgerStore store = new MigrationLedgerStore(context.getJdbcTemplate(),
+                context.getQuerySpace());
+        ExistingSchemaProbe takeoverProbe = probeTakeover(store, context, migrations, diagnostics);
+
+        // step 5: no bootstrap - the dry-run reads the ledger as it is (zero DDL)
+        MigrationCommandSession session = newCommandSession(context, store);
+        MigrationRecoveryGate recoveryGate = newRecoveryGate(store, session);
+
+        // step 6: read-only residue classification: never finalize, never write DIRTY,
+        // never resume; the blocking error is the MIGRATION_DIRTY error (exit code 3)
+        MigrationRecoveryScan recoveryScan = coordinator.runSuspended(recoveryGate::scan);
+        if (recoveryScan.hasResidues()) {
+            throw recoveryGate.blockingError(recoveryScan);
+        }
+
+        // step 7: the same in-lock precheck - the same judge and the same F14 blocking set
+        Judged judged = precheckJudged(context, dialect, migrations, diagnostics);
+        MigrationLedgerSnapshot snapshot = judged.snapshot;
+
+        MigrationOutOfOrderPolicy policy = context.getOutOfOrderPolicy();
+        boolean sqlPreview = context.isSqlPreview();
+        // rendering is on demand only; the preview uses the same renderer instance the
+        // execution path would have used (A9)
+        IMigrationRenderer previewRenderer = sqlPreview ? renderer : null;
+
+        MigrationInfoResult info = MigrationInfoDeriver.derive(snapshot,
+                new MigrationRepairActionClassifier(snapshot, newRecoveryGate(store), context));
+        List<MigrationPreviewProblem> previewProblems = new ArrayList<>();
+        Map<String, MigrationPlanEntry> mirrored = new LinkedHashMap<>();
+
+        // run-order schema bookkeeping of the equivalence classifier (plan D12)
+        Set<String> tablesCreated = new HashSet<>();
+        Set<String> tablesAltered = new HashSet<>();
+
+        // step 8: the per-migration control-flow mirror of migrateOne (M10), in the same
+        // loop order as the real execution and through the same selection function
+        for (DbMigrationModel migration : migrations) {
+            MigrationSelection selection = MigrationSelector.select(migration, snapshot, context);
+            if (selection.isLoopSkip()) {
+                mirrorDryRunLoopSkip(migration, snapshot, context, selection, diagnostics);
+                continue;
+            }
+            MigrationPlanEntry entry = classifyEntry(info, judged.validation, snapshot, migration,
+                    selection, policy);
+            MigrationPlanEntry mirroredEntry = dryRunMigration(entry, migration, context, coordinator,
+                    store, session, selection.getDecision(), diagnostics, previewRenderer,
+                    previewProblems, tablesCreated, tablesAltered);
+            mirrored.put(migration.getVersion(), mirroredEntry);
+        }
+
+        // the full entry set (resolved ∪ ledger) in the same order as plan
+        List<MigrationPlanEntry> entries = new ArrayList<>();
+        for (MigrationInfoEntry infoEntry : info.getEntries()) {
+            MigrationPlanEntry entry = mirrored.get(infoEntry.getVersion());
+            if (entry == null) {
+                entry = classifyEntry(info, judged.validation, snapshot,
+                        snapshot.getResolvedOne(infoEntry.getVersion()), null, policy);
+            }
+            entries.add(entry);
+        }
+        MigrationPlanResult planResult = new MigrationPlanResult(context.getQuerySpace(), dialect.getName(), entries,
+                MigrationPlanSummary.of(entries, policy, sqlPreview), judged.validation,
+                previewProblems);
+        // the plan document carries the snapshot's effective baseline and the probe view
+        // (plan D6); the plain result stays unchanged for existing callers
+        return planResult.withBaselineVersion(snapshot.getEffectiveBaseline())
+                .withTakeover(takeoverView(context, takeoverProbe));
+    }
+
+    /**
+     * The takeover view of the plan / dry-run document (plan D6): the tables the read-only
+     * probe found, whether {@code --allow-existing} was given and whether the probe was
+     * unprovable. A {@code null} probe (the ledger already has rows) keeps the neutral view.
+     */
+    private static MigrationTakeoverView takeoverView(MigrationContext context,
+                                                      ExistingSchemaProbe probe) {
+        if (probe == null) {
+            return new MigrationTakeoverView(List.of(), context.isAllowExisting(), false);
+        }
+        return new MigrationTakeoverView(probe.getExistingTables(), context.isAllowExisting(),
+                probe.isUnprovable());
+    }
+
+    /** One classification of one version key - the same classifier the plan command uses. */
+    private MigrationPlanEntry classifyEntry(MigrationInfoResult info,
+                                             MigrationValidationResult validation,
+                                             MigrationLedgerSnapshot snapshot,
+                                             DbMigrationModel migration, MigrationSelection selection,
+                                             MigrationOutOfOrderPolicy policy) {
+        String version = migration == null ? null : migration.getVersion();
+        MigrationInfoEntry infoEntry = info.getEntry(version);
+        boolean repeatable = migration != null
+                && MigrationVersionComparator.isRepeatable(version);
+        MigrationUnitDecision decision = MigrationUnitDecider.decide(
+                snapshot.getHistory(version), migration, repeatable);
+        List<MigrationChangePlan> changes = migration == null ? List.of()
+                : MigrationChangePlanner.plan(migration, handlerRegistry);
+        return MigrationPlanClassifier.classify(infoEntry, migration, selection, decision,
+                snapshot, validation, policy, changes);
+    }
+
+    /** The loop-skip effects of the real migrate loop, without any write. */
+    private void mirrorDryRunLoopSkip(DbMigrationModel migration, MigrationLedgerSnapshot snapshot,
+                                      MigrationContext context, MigrationSelection selection,
+                                      MigrationResult diagnostics) {
+        MigrationDecisionReason reason = selection.getReason();
+        if (reason == MigrationDecisionReason.BASELINE_TAKEOVER) {
+            diagnostics.addBaselineSkippedVersion(migration.getVersion());
+            return;
+        }
+        if (reason == MigrationDecisionReason.OUT_OF_ORDER_IGNORE) {
+            diagnostics.addOutOfOrderSkippedVersion(migration.getVersion());
+            return;
+        }
+        if (reason == MigrationDecisionReason.OUT_OF_ORDER_FAIL) {
+            // defensive: the fail policy is already a blocking precheck (same as migrate)
+            throw MigrationSelector.outOfOrderError(context);
+        }
+        // IGNORED / CONTEXT / LABEL / RUN_ON_NEVER: skipped, no diagnostic
+    }
+
+    /**
+     * The read-only mirror of {@code migrateOne} for one selected migration (M10). It reuses
+     * the D2 decision error arm, the {@code runOn=ALWAYS} replay gate, the precondition
+     * evaluator and the guard evaluator of the real unit, records {@code wouldMarkRan} /
+     * {@code wouldSkip} instead of writing and renders on demand. A unit failure (render
+     * failure, guard CONFLICT) records the failure and stops the round only under
+     * {@code failFast && failOnError}, exactly like the real unit.
+     */
+    private MigrationPlanEntry dryRunMigration(MigrationPlanEntry entry, DbMigrationModel migration,
+                                               MigrationContext context,
+                                               MigrationTransactionCoordinator coordinator,
+                                               MigrationLedgerStore store,
+                                               MigrationCommandSession session,
+                                               MigrationUnitDecision decision,
+                                               MigrationResult diagnostics,
+                                               IMigrationRenderer previewRenderer,
+                                               List<MigrationPreviewProblem> previewProblems,
+                                               Set<String> tablesCreated, Set<String> tablesAltered) {
+        String version = migration.getVersion();
+        boolean repeatable = MigrationVersionComparator.isRepeatable(version);
+        NopDbMigrationHistory row = store.loadHistory(version);
+
+        // D2: the ERROR arm is the same typed failure the real unit throws (never a skip)
+        if (decision.isError()) {
+            handleUnitDecisionError(migration, context, row, repeatable, decision);
+        }
+
+        // D2: the SKIP arm executes nothing in the real run (plan D4 "SKIP → 该迁移不执行"):
+        // the mirror renders no SQL for it, exactly like the plan command and like the
+        // executed stream, so the three views stay element-wise consistent (WI14 exit)
+        if (decision.isSkip()) {
+            return entry.withChanges(skipDecisionStatements(entry, decision))
+                    .withDryRunOutcome(true, false, MigrationEquivalenceDomain.IN, null);
+        }
+
+        // D2 read-only unit preparation: no seed row, no reset, no attempt allocation
+        List<PreparedChange> prepared = prepareChanges(version, migration.getChangeset());
+        boolean wouldSeedOrReset = row == null
+                || decision.getReason() == MigrationDecisionReason.ROLLED_BACK_WOULD_RESET;
+
+        // runOn=ALWAYS replay gate: the same read-only rejection as the real unit
+        if (migration.getRunOn() == RunOnChange.ALWAYS) {
+            requireReplayableForAlways(migration, prepared, coordinator);
+        }
+
+        // precondition mirror (D4): the real unit evaluates against the row it seeded, so
+        // the context mirrors that would-be state; HALT stops the whole round
+        String historyState = row == null ? LedgerStates.PENDING : row.getState();
+        Integer attempt = row == null || row.getAttempt() == null ? 0 : row.getAttempt();
+        PreconditionEvaluationResult preconditionOutcome = checkPreconditions(migration,
+                newPreconditionEvaluationContext(migration, context, session, historyState, attempt));
+        diagnostics.addDiagnostics(preconditionOutcome.getDiagnostics());
+        boolean wouldMarkRan = false;
+        if (!preconditionOutcome.isSatisfied()) {
+            switch (preconditionOutcome.getAction()) {
+                case HALT:
+                    // failOnError / fail-fast can not cross a HALT (same as the real unit)
+                    throw preconditionFailed(migration, preconditionOutcome.getBlockingFailure());
+                case MARK_RAN:
+                    // wouldMarkRan: no ledger write, no SQL, continue with the next migration
+                    wouldMarkRan = true;
+                    break;
+                case WARN:
+                case CONTINUE:
+                    break;
+                default:
+                    throw new IllegalStateException(
+                            "unclassified precondition action: " + preconditionOutcome.getAction());
+            }
+            if (wouldMarkRan) {
+                return entry.withChanges(noStatements(entry)).withDryRunOutcome(false, true,
+                        MigrationEquivalenceDomain.OUT, MigrationEquivalenceReason.STATE_DEPENDENT);
+            }
+        }
+
+        // the equivalence classification of this migration must only see the schema state
+        // the earlier migrations of this run created, never its own changes (plan D12)
+        MigrationEquivalenceClassifier.Result equivalence = classifyEquivalence(migration,
+                wouldSeedOrReset, prepared, tablesCreated, tablesAltered);
+
+        // per-change guard mirror and on-demand rendering
+        boolean wouldSkip = false;
+        List<MigrationChangePlan> rendered = new ArrayList<>();
+        boolean stopped = false;
+        for (int i = 0; i < prepared.size(); i++) {
+            PreparedChange pc = prepared.get(i);
+            MigrationChangePlan changePlan = i < entry.getChanges().size()
+                    ? entry.getChanges().get(i) : null;
+            if (stopped) {
+                rendered.add(changePlan == null ? null : changePlan.withPreview(false,
+                        "not rendered: an earlier change of this migration failed", List.of()));
+                continue;
+            }
+            if (changePlan != null && !changePlan.isPreviewable()) {
+                rendered.add(changePlan);
+                trackSchemaChange(pc.getChange(), tablesCreated, tablesAltered);
+                continue;
+            }
+            GuardOutcome guard;
+            try {
+                guard = evaluateGuard(pc.getChange(), context, version, i);
+            } catch (NopException failure) {
+                // unit failure mirror: guard CONFLICT is a typed unit failure
+                recordDryRunUnitFailure(entry, migration, previewProblems, failure);
+                if (context.isFailFast() && migration.isFailOnError()) {
+                    throw failure;
+                }
+                rendered.add(changePlan.withPreview(false,
+                        "unit failed: " + failure.getErrorCode(), List.of()));
+                stopped = true;
+                continue;
+            }
+            if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
+                // the effect already exists: the real unit skips the change (ALREADY_SATISFIED)
+                wouldSkip = true;
+                rendered.add(changePlan.withPreview(false,
+                        "would skip: guard ALREADY_SATISFIED", List.of()));
+                trackSchemaChange(pc.getChange(), tablesCreated, tablesAltered);
+                continue;
+            }
+            if (previewRenderer != null) {
+                try {
+                    List<MigrationStatement> statements = previewRenderer.render(pc.getChange(),
+                            version, i);
+                    List<MigrationPreviewStatement> previews = new ArrayList<>(statements.size());
+                    for (MigrationStatement statement : statements) {
+                        previews.add(MigrationPreviewStatement.of(statement, version, i));
+                    }
+                    rendered.add(changePlan.withPreview(true, null, previews));
+                } catch (NopException failure) {
+                    // unit failure mirror: a render failure stops this migration's changes
+                    recordDryRunUnitFailure(entry, migration, previewProblems, failure);
+                    rendered.add(changePlan.withPreview(false,
+                            "render failed: " + failure.getErrorCode(), List.of()));
+                    if (context.isFailFast() && migration.isFailOnError()) {
+                        throw failure;
+                    }
+                    stopped = true;
+                    continue;
+                }
+            } else {
+                rendered.add(changePlan);
+            }
+            trackSchemaChange(pc.getChange(), tablesCreated, tablesAltered);
+        }
+
+        return entry.withChanges(rendered).withDryRunOutcome(wouldSkip, wouldMarkRan,
+                equivalence.getDomain(), equivalence.getReason());
+    }
+
+    /** Explicitly empties the statement lists of a would-MARK_RAN migration. */
+    private List<MigrationChangePlan> noStatements(MigrationPlanEntry entry) {
+        List<MigrationChangePlan> emptied = new ArrayList<>();
+        for (MigrationChangePlan change : entry.getChanges()) {
+            emptied.add(change.withPreview(false,
+                    "would mark ran: the changeset is not rendered", List.of()));
+        }
+        return emptied;
+    }
+
+    /** Explicitly empties the statement lists of a unit-decision SKIP migration (plan D4). */
+    private List<MigrationChangePlan> skipDecisionStatements(MigrationPlanEntry entry,
+                                                             MigrationUnitDecision decision) {
+        String note = "would skip: unit decision " + decision.getReason();
+        List<MigrationChangePlan> emptied = new ArrayList<>();
+        for (MigrationChangePlan change : entry.getChanges()) {
+            emptied.add(change.withPreview(false, note, List.of()));
+        }
+        return emptied;
+    }
+
+    /** One structured preview problem per dry-run unit failure; nothing is swallowed. */
+    private void recordDryRunUnitFailure(MigrationPlanEntry entry, DbMigrationModel migration,
+                                         List<MigrationPreviewProblem> previewProblems,
+                                         NopException failure) {
+        previewProblems.add(new MigrationPreviewProblem(migration.getVersion(),
+                entry.getChanges().isEmpty() ? null : entry.getChanges().get(0).getChangeId(),
+                failure.getErrorCode(), failure.getMessage()));
+    }
+
+    /** The equivalence-domain classification of one selected migration (plan D12). */
+    private MigrationEquivalenceClassifier.Result classifyEquivalence(DbMigrationModel migration,
+                                                                      boolean wouldSeedOrReset,
+                                                                      List<PreparedChange> prepared,
+                                                                      Set<String> tablesCreated,
+                                                                      Set<String> tablesAltered) {
+        List<MigrationEquivalenceClassifier.GuardedChange> guarded = new ArrayList<>();
+        boolean projectionNeed = false;
+        String version = migration.getVersion();
+        for (int i = 0; i < prepared.size(); i++) {
+            PreparedChange pc = prepared.get(i);
+            if (MigrationEquivalenceClassifier.needsProjection(pc.getChange())) {
+                projectionNeed = true;
+            }
+            IMigrationChangeHandler handler = handlerRegistry.get(pc.getChange().getType());
+            if (handler == null || handler.getDeclarations() == null
+                    || handler.getDeclarations().getGuardKind() != GuardKind.EXISTS) {
+                continue;
+            }
+            String table = MigrationTableReferences.tableNameOf(pc.getChange());
+            if (table != null && !table.isEmpty()) {
+                guarded.add(new MigrationEquivalenceClassifier.GuardedChange(pc.getChange(), table));
+            }
+        }
+        return MigrationEquivalenceClassifier.classify(wouldSeedOrReset,
+                migration.getPreconditions(), guarded, tablesCreated, tablesAltered, projectionNeed);
+    }
+
+    /** Run-order schema bookkeeping for the equivalence classifier (plan D12 condition 3). */
+    private static void trackSchemaChange(DbChangeModel change, Set<String> tablesCreated,
+                                          Set<String> tablesAltered) {
+        String table = MigrationTableReferences.tableNameOf(change);
+        if (table == null || table.isEmpty()) {
+            return;
+        }
+        String type = change.getType();
+        if ("createTable".equals(type)) {
+            tablesCreated.add(table);
+        } else if ("renameTable".equals(type)) {
+            tablesAltered.add(table);
+            io.nop.db.migration.model.RenameTableChange rename = (io.nop.db.migration.model.RenameTableChange) change;
+            if (rename.getNewTableName() != null) {
+                tablesCreated.add(rename.getNewTableName());
+            }
+        } else if ("addColumn".equals(type) || "dropColumn".equals(type)
+                || "alterColumn".equals(type) || "renameColumn".equals(type)) {
+            tablesAltered.add(table);
+        }
+    }
+
+    /**
+     * The read-only structure / upgrade gate of the dry-run (plan D4/R2-M5): it runs before
+     * the residue scan and distinguishes the two typed rejections. An upgrade marker in any
+     * stage other than {@code DONE} is {@code LEDGER_UPGRADE_INCOMPLETE}; a general
+     * structure mismatch (a v1 ledger without a marker) is {@code LEDGER_SCHEMA_MISMATCH}.
+     * Both are read-only {@code inspect()} calls with zero preview and zero writes.
+     */
+    private void dryRunStructureGate(MigrationContext context) {
+        IJdbcTemplate jdbcTemplate = context.getJdbcTemplate();
+        String querySpace = context.getQuerySpace();
+        MigrationLedgerModel ledgerModel = MigrationLedgerModel.load();
+        if (jdbcTemplate.existsTable(querySpace, MigrationLedgerModel.MARKER_TABLE_NAME)) {
+            NopDbMigrationLedgerUpgrade marker = new LedgerUpgradeMarkerStore(jdbcTemplate,
+                    querySpace, ledgerModel).load();
+            if (marker != null) {
+                LedgerUpgradeStage stage = LedgerUpgradeStage.parse(marker.getStage());
+                if (!stage.isDone()) {
+                    throw new NopException(ERR_DB_MIGRATION_LEDGER_UPGRADE_INCOMPLETE)
+                            .param(ARG_STAGE, stage.name())
+                            .param(ARG_QUERY_SPACE, querySpace);
+                }
+            }
+        }
+        for (LedgerTableInspection inspection : new MigrationLedgerBootstrap(jdbcTemplate,
+                querySpace, ledgerModel).inspect()) {
+            if (inspection.isMismatch()) {
+                throw new NopException(ERR_DB_MIGRATION_LEDGER_SCHEMA_MISMATCH)
+                        .param(ARG_TABLE_NAME, inspection.getTableName())
+                        .param(ARG_EXPECTED, inspection.getExpectedSummary(
+                                (io.nop.orm.model.OrmEntityModel) ledgerModel
+                                        .getEntityByTableName(inspection.getTableName())))
+                        .param(ARG_ACTUAL, inspection.getActualSummary())
+                        .param(ARG_QUERY_SPACE, querySpace);
+            }
+        }
     }
 
     /**
@@ -603,6 +1073,115 @@ public class MigrationEngine implements IMigrationEngine {
         MigrationRecoveryGate recoveryGate = newRecoveryGate(store);
         return MigrationInfoDeriver.derive(snapshot,
                 new MigrationRepairActionClassifier(snapshot, recoveryGate, context));
+    }
+
+    /**
+     * The read-only {@code plan} command (design 01 §5.2, plan D1): it resolves the
+     * migrations, reads the resolved×ledger snapshot, runs the same single judge as
+     * {@code validate}, derives the twelve info states and classifies every version key into
+     * exactly one {@code {action, reason, executable}} triple.
+     *
+     * <p>It takes no whole-command lock (design 04 §8.5), bootstraps no ledger, writes no
+     * row, executes no statement and captures no before-image. It reads the primary database
+     * in the effective querySpace, exactly like {@link #validate} / {@link #info} /
+     * {@link #planRollback}. The result is a snapshot: a writing command re-runs the same
+     * judgement inside its lock and never treats it as an authorization.</p>
+     */
+    @Override
+    public MigrationPlanResult plan(MigrationContext context) {
+        IDialect dialect = resolveReadOnlyCommand(context);
+        String querySpace = context.getQuerySpace();
+        return ReadWriteHint.runWithPrimary(() -> QuerySpaceEnv.runWithQuerySpace(querySpace,
+                () -> doPlan(context, dialect)));
+    }
+
+    private MigrationPlanResult doPlan(MigrationContext context, IDialect dialect) {
+        List<DbMigrationModel> resolved = resolveMigrations(context);
+        Judged judged = judge(context, dialect, resolved);
+        MigrationLedgerSnapshot snapshot = judged.snapshot;
+        MigrationLedgerStore store = new MigrationLedgerStore(context.getJdbcTemplate(),
+                context.getQuerySpace());
+        MigrationRepairActionClassifier repairActions = new MigrationRepairActionClassifier(
+                snapshot, newRecoveryGate(store), context);
+        MigrationInfoResult info = MigrationInfoDeriver.derive(snapshot, repairActions);
+        MigrationOutOfOrderPolicy policy = context.getOutOfOrderPolicy();
+        boolean sqlPreview = context.isSqlPreview();
+        // rendering is on demand only: without --sql the plan stays a pure classification.
+        // The preview uses the same renderer factory as the execution path (A9).
+        IMigrationRenderer previewRenderer = sqlPreview ? newRenderer(context, dialect) : null;
+        List<MigrationPreviewProblem> previewProblems = new ArrayList<>();
+
+        List<MigrationPlanEntry> entries = new ArrayList<>();
+        for (MigrationInfoEntry infoEntry : info.getEntries()) {
+            String version = infoEntry.getVersion();
+            DbMigrationModel migration = snapshot.getResolvedOne(version);
+            boolean repeatable = MigrationVersionComparator.isRepeatable(version);
+            MigrationSelection selection = migration == null ? null
+                    : MigrationSelector.select(migration, snapshot, context);
+            MigrationUnitDecision decision = MigrationUnitDecider.decide(
+                    snapshot.getHistory(version), migration, repeatable);
+            List<MigrationChangePlan> changes = migration == null ? List.of()
+                    : MigrationChangePlanner.plan(migration, handlerRegistry);
+            MigrationPlanEntry entry = MigrationPlanClassifier.classify(infoEntry, migration, selection, decision,
+                    snapshot, judged.validation, policy, changes);
+            if (sqlPreview && entry.getAction() == MigrationPlanAction.EXECUTE
+                    && entry.isExecutable()) {
+                entry = entry.withChanges(renderPreview(migration, entry, previewRenderer,
+                        previewProblems));
+            }
+            entries.add(entry);
+        }
+        // plan takes no takeover probe (no lock, read-only snapshot only, D6): the view
+        // reports the --allow-existing flag with an empty table list instead of inventing one
+        return new MigrationPlanResult(context.getQuerySpace(), dialect.getName(), entries,
+                MigrationPlanSummary.of(entries, policy, sqlPreview), judged.validation,
+                previewProblems)
+                .withBaselineVersion(snapshot.getEffectiveBaseline())
+                .withTakeover(takeoverView(context, null));
+    }
+
+    /**
+     * The on-demand SQL preview of one executable migration (plan D3). Every change is
+     * rendered through the command renderer exactly once and converted to the ordered
+     * preview statement model; a typed render failure is recorded as a problem, stops the
+     * remaining changes of this migration and lets the other migrations continue.
+     */
+    private List<MigrationChangePlan> renderPreview(DbMigrationModel migration,
+                                                    MigrationPlanEntry entry,
+                                                    IMigrationRenderer renderer,
+                                                    List<MigrationPreviewProblem> problems) {
+        List<MigrationChangePlan> rendered = new ArrayList<>();
+        boolean stopped = false;
+        for (MigrationChangePlan change : entry.getChanges()) {
+            if (stopped) {
+                rendered.add(change.withPreview(false,
+                        "not rendered: an earlier change of this migration failed", List.of()));
+                continue;
+            }
+            if (!change.isPreviewable()) {
+                rendered.add(change);
+                continue;
+            }
+            DbChangeModel model = migration.getChangeset().get(change.getChangeOrder());
+            try {
+                List<MigrationStatement> statements = renderer.render(model,
+                        migration.getVersion(), change.getChangeOrder());
+                List<MigrationPreviewStatement> previews = new ArrayList<>(statements.size());
+                for (MigrationStatement statement : statements) {
+                    previews.add(MigrationPreviewStatement.of(statement,
+                            migration.getVersion(), change.getChangeOrder()));
+                }
+                rendered.add(change.withPreview(true, null, previews));
+            } catch (NopException e) {
+                // the exception object is carried in full (class + message), so no detail is lost
+                String note = "render failed: " + e;
+                rendered.add(change.withPreview(false, note, List.of()));
+                problems.add(new MigrationPreviewProblem(migration.getVersion(),
+                        change.getChangeId(), e.getErrorCode(), note));
+                stopped = true;
+            }
+        }
+        return rendered;
     }
 
     /**
@@ -1118,7 +1697,6 @@ public class MigrationEngine implements IMigrationEngine {
         // The summary is always returned, so no policy is an invisible branch.
         MigrationOutOfOrderPolicy outOfOrderPolicy = context.getOutOfOrderPolicy();
         List<String> outOfOrderVersions = snapshot.getOutOfOrderVersions();
-        Set<String> outOfOrderVersionSet = new HashSet<>(outOfOrderVersions);
         result.setOutOfOrderPolicy(outOfOrderPolicy);
         result.setOutOfOrderVersions(outOfOrderVersions);
         if (!outOfOrderVersions.isEmpty()) {
@@ -1128,49 +1706,44 @@ public class MigrationEngine implements IMigrationEngine {
         }
 
         for (DbMigrationModel migration : migrations) {
-            if (migration.isIgnore()) {
-                continue;
-            }
-            if (migration.getRunOn() == RunOnChange.NEVER) {
-                continue;
-            }
-            if (!context.matchesContext(migration.getContexts())) {
-                continue;
-            }
-            if (!matchesLabels(context, migration)) {
-                continue;
-            }
-            // plan D5: a version at or below the effective baseline is taken over. It is
-            // never executed and never seeds a row; the skip is reported instead of being
-            // an invisible continue.
-            if (isTakenOverByBaseline(migration, snapshot)) {
-                result.addBaselineSkippedVersion(migration.getVersion());
-                LOG.info("nop.db-migration.baseline-skip: version={}, baseline={}",
-                        migration.getVersion(), snapshot.getEffectiveBaseline());
-                continue;
-            }
-            if (outOfOrderVersionSet.contains(migration.getVersion())) {
-                if (outOfOrderPolicy == MigrationOutOfOrderPolicy.IGNORE) {
+            // the single selection (plan D1): plan, dry-run and this loop share it
+            MigrationSelection selection = MigrationSelector.select(migration, snapshot, context);
+            if (selection.isLoopSkip()) {
+                MigrationDecisionReason reason = selection.getReason();
+                if (reason == MigrationDecisionReason.BASELINE_TAKEOVER) {
+                    result.addBaselineSkippedVersion(migration.getVersion());
+                    LOG.info("nop.db-migration.baseline-skip: version={}, baseline={}",
+                            migration.getVersion(), snapshot.getEffectiveBaseline());
+                    continue;
+                }
+                if (reason == MigrationDecisionReason.OUT_OF_ORDER_IGNORE) {
                     // D7: ignore skips with zero ledger writes; the result lists the version
                     result.addOutOfOrderSkippedVersion(migration.getVersion());
                     LOG.info("nop.db-migration.out-of-order-skip: version={}, maxApplied={}",
                             migration.getVersion(), snapshot.getMaxAppliedVersion());
                     continue;
                 }
-                if (outOfOrderPolicy.isFail()) {
+                if (reason == MigrationDecisionReason.OUT_OF_ORDER_FAIL) {
                     // defensive: the fail policy is already a blocking precheck. Reaching
                     // the execution loop with a candidate must never execute silently.
-                    throw new NopException(ERR_DB_MIGRATION_VALIDATION_FAILED)
-                            .param(ARG_QUERY_SPACE, context.getQuerySpace())
-                            .param(ARG_PROBLEM_CODES,
-                                    "[" + MigrationProblemCode.OUT_OF_ORDER.name() + "]");
+                    throw MigrationSelector.outOfOrderError(context);
                 }
+                if (reason == MigrationDecisionReason.IGNORED
+                        || reason == MigrationDecisionReason.CONTEXT
+                        || reason == MigrationDecisionReason.LABEL
+                        || reason == MigrationDecisionReason.RUN_ON_NEVER) {
+                    continue;
+                }
+                throw new IllegalStateException("unexpected loop-skip reason: " + reason);
+            }
+            if (selection.getReason() == MigrationDecisionReason.OUT_OF_ORDER_EXECUTE) {
                 // execute: run in file order; installedOn records the real order
                 result.addOutOfOrderExecutedVersion(migration.getVersion());
                 LOG.info("nop.db-migration.out-of-order-execute: version={}, maxApplied={}",
                         migration.getVersion(), snapshot.getMaxAppliedVersion());
             }
-            migrateOne(migration, context, coordinator, historyManager, result, renderer, session);
+            migrateOne(migration, context, coordinator, historyManager, result, renderer, session,
+                    selection);
         }
 
         return result;
@@ -1365,11 +1938,21 @@ public class MigrationEngine implements IMigrationEngine {
      */
     private MigrationLedgerSnapshot precheck(MigrationContext context, IDialect dialect,
                                              List<DbMigrationModel> migrations, MigrationResult result) {
+        Judged judged = precheckJudged(context, dialect, migrations, result);
+        return judged.snapshot;
+    }
+
+    /**
+     * The same in-lock precheck, returning the full judgement so the dry-run can build its
+     * plan result from exactly the evidence the precheck judged.
+     */
+    private Judged precheckJudged(MigrationContext context, IDialect dialect,
+                                  List<DbMigrationModel> migrations, MigrationResult result) {
         Judged judged = judge(context, dialect, migrations);
         result.setPrecheck(judged.validation);
         List<MigrationProblem> blocking = new ArrayList<>();
         for (MigrationProblem problem : judged.validation.getProblems()) {
-            if (isBlocking(problem, judged.snapshot)) {
+            if (MigrationPlanClassifier.isBlocking(problem, judged.snapshot)) {
                 blocking.add(problem);
             } else {
                 result.addDiagnostic(toDiagnostic(problem));
@@ -1378,7 +1961,7 @@ public class MigrationEngine implements IMigrationEngine {
         if (!blocking.isEmpty()) {
             throw blockingError(context, blocking);
         }
-        return judged.snapshot;
+        return judged;
     }
 
     /**
@@ -1388,13 +1971,13 @@ public class MigrationEngine implements IMigrationEngine {
      * is best effort (no table enumeration API): with nothing to probe it warns and continues,
      * because the residual risk is covered by the baseline path and the per-change guards.
      */
-    private void probeTakeover(MigrationLedgerStore store, MigrationContext context,
-                               List<DbMigrationModel> migrations, MigrationResult result) {
+    private ExistingSchemaProbe probeTakeover(MigrationLedgerStore store, MigrationContext context,
+                                              List<DbMigrationModel> migrations, MigrationResult result) {
         // the count reads no v2-only column: an incompatible v1 ledger is left to the
         // bootstrap's LEDGER_SCHEMA_MISMATCH instead of crashing on a v2 select
         if (store.countHistory() > 0) {
             // the ledger exists (a baseline row is a history row): nothing to take over
-            return;
+            return null;
         }
         ExistingSchemaProbe probe = ExistingSchemaProbe.probe(context.getJdbcTemplate(),
                 context.getQuerySpace(), migrations);
@@ -1402,7 +1985,7 @@ public class MigrationEngine implements IMigrationEngine {
             if (context.isAllowExisting()) {
                 LOG.warn("nop.db-migration.existing-schema-allowed: querySpace={}, tables={}",
                         context.getQuerySpace(), probe.getExistingTables());
-                return;
+                return probe;
             }
             throw new NopException(ERR_DB_MIGRATION_EXISTING_SCHEMA_WITHOUT_LEDGER)
                     .param(ARG_QUERY_SPACE, context.getQuerySpace())
@@ -1418,76 +2001,7 @@ public class MigrationEngine implements IMigrationEngine {
             result.addDiagnostic(new MigrationDiagnostic(MigrationDiagnostic.Severity.WARN,
                     null, null, null, reason));
         }
-    }
-
-    /**
-     * Whether the effective baseline (explicit baseline rows or the configured lower bound)
-     * takes this resolved version over: it is not executed and not seeded (plan D5).
-     * Repeatables are never suppressed and an applied row already has its evidence.
-     */
-    private static boolean isTakenOverByBaseline(DbMigrationModel migration,
-                                                 MigrationLedgerSnapshot snapshot) {
-        String version = migration.getVersion();
-        String baseline = snapshot.getEffectiveBaseline();
-        if (baseline == null || MigrationVersionComparator.isRepeatable(version)
-                || snapshot.isApplied(version)) {
-            return false;
-        }
-        return MigrationVersionComparator.compareVersions(version, baseline) <= 0;
-    }
-
-    private static boolean isBlocking(MigrationProblem problem, MigrationLedgerSnapshot snapshot) {
-        if (!problem.isError()) {
-            return false;
-        }
-        if (isGlobalProblem(problem.getCode())) {
-            return true;
-        }
-        String version = problem.getVersion();
-        if (version == null) {
-            // an unattributable ERROR can not be proven to be outside the selection set
-            return true;
-        }
-        return isSelectedVersion(version, snapshot);
-    }
-
-    private static boolean isGlobalProblem(MigrationProblemCode code) {
-        return code == MigrationProblemCode.DUPLICATE_VERSION
-                || code == MigrationProblemCode.BASELINE_MISMATCH
-                || code == MigrationProblemCode.LEDGER_SCHEMA_MISMATCH
-                || code == MigrationProblemCode.RUNNING_MIGRATION
-                || code == MigrationProblemCode.DIRTY_MIGRATION
-                || code == MigrationProblemCode.FAILED_MIGRATION;
-    }
-
-    /**
-     * Whether the command will process this version: a resolved, unfiltered, unapplied
-     * migration above the effective baseline, or an applied repeatable one (which re-runs).
-     * A ledger-only row and a version taken over by the baseline are never executed.
-     */
-    private static boolean isSelectedVersion(String version, MigrationLedgerSnapshot snapshot) {
-        List<DbMigrationModel> models = snapshot.getResolved(version);
-        if (models.isEmpty()) {
-            return false;
-        }
-        if (snapshot.isApplied(version)) {
-            NopDbMigrationHistory row = snapshot.getHistory(version);
-            return MigrationVersionComparator.isRepeatable(version)
-                    && row != null
-                    && !LedgerStates.MARKED_RAN.equals(row.getState())
-                    && !Boolean.TRUE.equals(row.getBaseline());
-        }
-        String baseline = snapshot.getEffectiveBaseline();
-        if (baseline != null
-                && MigrationVersionComparator.compareVersions(version, baseline) <= 0) {
-            return false;
-        }
-        for (DbMigrationModel migration : models) {
-            if (!snapshot.isFiltered(migration)) {
-                return true;
-            }
-        }
-        return false;
+        return probe;
     }
 
     private static MigrationDiagnostic toDiagnostic(MigrationProblem problem) {
@@ -2056,14 +2570,16 @@ public class MigrationEngine implements IMigrationEngine {
     private void migrateOne(DbMigrationModel migration, MigrationContext context,
                             MigrationTransactionCoordinator coordinator,
                             MigrationHistoryManager historyManager, MigrationResult result,
-                            IMigrationRenderer renderer, MigrationCommandSession session) {
+                            IMigrationRenderer renderer, MigrationCommandSession session,
+                            MigrationSelection selection) {
         // D6: change boundary - a lost command lease aborts before any ledger write
         MigrationLockSession.checkBoundary();
         MigrationLedgerStore store = historyManager.getLedgerStore();
         boolean repeatable = MigrationVersionComparator.isRepeatable(migration.getVersion());
 
         UnitPreparation preparation = coordinator.runSuspended(
-                () -> prepareUnit(migration, context, store, repeatable));
+                () -> prepareUnit(migration, context, store, repeatable,
+                        selection == null ? null : selection.getDecision()));
         if (preparation == null) {
             // applied version under runOn=ALWAYS still returns early: the runtime
             // re-execution semantics belong to the recovery work item (F5)
@@ -2083,7 +2599,7 @@ public class MigrationEngine implements IMigrationEngine {
         }
 
         if (migration.getRunOn() == RunOnChange.ALWAYS) {
-            requireReplayableForAlways(migration, preparation, coordinator);
+            requireReplayableForAlways(migration, preparation.prepared, coordinator);
         }
 
         if (coordinator.isDdlTransactionSupported()) {
@@ -2101,11 +2617,11 @@ public class MigrationEngine implements IMigrationEngine {
      * written. It runs after the applied early-return, so an already applied
      * version keeps its current (pinned) behavior.
      */
-    private void requireReplayableForAlways(DbMigrationModel migration, UnitPreparation preparation,
+    private void requireReplayableForAlways(DbMigrationModel migration, List<PreparedChange> prepared,
                                             MigrationTransactionCoordinator coordinator) {
         boolean ddlTransactionSupported = coordinator.isDdlTransactionSupported();
-        for (int i = 0; i < preparation.prepared.size(); i++) {
-            PreparedChange pc = preparation.prepared.get(i);
+        for (int i = 0; i < prepared.size(); i++) {
+            PreparedChange pc = prepared.get(i);
             IMigrationChangeHandler handler = handlerRegistry.require(pc.getChange().getType(),
                     migration.getVersion(), i, pc.getChangeId());
             MigrationReplayPlanner.requireReplayable(migration.getVersion(), pc.getChange(), handler,
@@ -2119,86 +2635,102 @@ public class MigrationEngine implements IMigrationEngine {
      * typed error. It never allocates an attempt.
      */
     private UnitPreparation prepareUnit(DbMigrationModel migration, MigrationContext context,
-                                        MigrationLedgerStore store, boolean repeatable) {
+                                        MigrationLedgerStore store, boolean repeatable,
+                                        MigrationUnitDecision decision) {
         String version = migration.getVersion();
 
         NopDbMigrationHistory row = store.loadHistory(version);
-        if (row == null) {
-            store.insertHistoryIfAbsent(newPendingRow(store, migration, context));
-            row = store.loadHistory(version);
-            if (row == null) {
-                throw new NopException(ERR_DB_MIGRATION_HISTORY_QUERY_FAILED)
-                        .param(ARG_TABLE_NAME, MigrationLedgerModel.HISTORY_TABLE_NAME)
-                        .param(ARG_QUERY_SPACE, context.getQuerySpace());
-            }
+        if (decision == null) {
+            decision = MigrationUnitDecider.decide(row, migration, repeatable);
         }
-
-        String state = row.getState();
-        LedgerStateMachine.requireKnownHistoryState(state, MigrationLedgerModel.HISTORY_TABLE_NAME);
-
-        if (LedgerStates.isApplied(state)) {
-            if (LedgerStates.MARKED_RAN.equals(state)) {
-                // D4: a MARKED_RAN row is applied but was never executed. Its checksum is
-                // not execution evidence: a changed file must not block later migrations.
-                LOG.info("nop.db-migration.marked-ran-checksum-skipped: version={}, checksumVersion={}",
-                        version, row.getChecksumVersion());
-                return null;
-            }
-            if (MigrationChecksumAlgorithms.isLegacy(row.getChecksumVersion())) {
-                // D8: a legacy checksum was computed over the pre-v2 model
-                // serialization and can not be reproduced. Warn and continue
-                // without comparing; never fall back to another algorithm.
-                warnLegacyChecksum(version, row.getChecksumVersion());
-                return null;
-            }
-            // recompute with the STORED version, not with the latest
-            // algorithm; an unregistered version fails typed here even
-            // when the stored checksum value is missing
-            String newChecksum = calculateChecksum(row.getChecksumVersion(), migration);
-            if (row.getChecksum() != null && !row.getChecksum().equals(newChecksum)) {
-                if (!repeatable) {
-                    if (context.isValidateChecksum()) {
-                        throw new NopException(ERR_DB_MIGRATION_CHECKSUM_MISMATCH)
-                                .param(ARG_VERSION, version)
-                                .param(ARG_CHECKSUM_VERSION, row.getChecksumVersion())
-                                .param(ARG_EXPECTED_CHECKSUM, row.getChecksum())
-                                .param(ARG_CHECKSUM, newChecksum);
-                    }
-                    return null;
+        switch (decision.getKind()) {
+            case EXECUTE:
+                if (row == null) {
+                    // the real unit seeds the PENDING row; a preview only reports it
+                    store.insertHistoryIfAbsent(newPendingRow(store, migration, context));
+                    row = loadHistoryOrFail(store, version, context);
                 }
-                // repeatable migrations re-run when their content changed
-                // (Flyway semantics): SUCCEEDED -> RUNNING with a new attempt
-                return newUnitPreparation(migration, context, row, true);
+                if (decision.getReason() == MigrationDecisionReason.ROLLED_BACK_WOULD_RESET) {
+                    // the real unit resets the rolled-back row before it runs again
+                    store.resetToPending(version, requireAttempt(row));
+                    row = loadHistoryOrFail(store, version, context);
+                }
+                return newUnitPreparation(migration, context, row, repeatable);
+            case SKIP:
+                if (decision.getReason() == MigrationDecisionReason.LEGACY_CHECKSUM_NOT_COMPARED) {
+                    // D8: a legacy checksum was computed over the pre-v2 model
+                    // serialization and can not be reproduced. Warn and continue
+                    // without comparing; never fall back to another algorithm.
+                    warnLegacyChecksum(version, row.getChecksumVersion());
+                } else if (decision.getReason() == MigrationDecisionReason.MARKED_RAN) {
+                    // D4: a MARKED_RAN row is applied but was never executed. Its checksum is
+                    // not execution evidence: a changed file must not block later migrations.
+                    LOG.info("nop.db-migration.marked-ran-checksum-skipped: version={}, checksumVersion={}",
+                            version, row.getChecksumVersion());
+                }
+                return null;
+            case ERROR:
+            default:
+                return handleUnitDecisionError(migration, context, row, repeatable, decision);
+        }
+    }
+
+    private NopDbMigrationHistory loadHistoryOrFail(MigrationLedgerStore store, String version,
+                                                    MigrationContext context) {
+        NopDbMigrationHistory row = store.loadHistory(version);
+        if (row == null) {
+            throw new NopException(ERR_DB_MIGRATION_HISTORY_QUERY_FAILED)
+                    .param(ARG_TABLE_NAME, MigrationLedgerModel.HISTORY_TABLE_NAME)
+                    .param(ARG_QUERY_SPACE, context.getQuerySpace());
+        }
+        return row;
+    }
+
+    /**
+     * The error arm of the full unit decision. It reproduces the typed failures the unit
+     * already had (same error codes, same parameters), so the shared decision never weakens
+     * {@code migrate}; the checksum mismatch stays a hard failure unless the context
+     * explicitly disabled the checksum validation.
+     */
+    private UnitPreparation handleUnitDecisionError(DbMigrationModel migration,
+                                                    MigrationContext context,
+                                                    NopDbMigrationHistory row, boolean repeatable,
+                                                    MigrationUnitDecision decision) {
+        String version = migration.getVersion();
+        ErrorCode code = decision.getErrorCode();
+        if (code == ERR_DB_MIGRATION_CHECKSUM_MISMATCH) {
+            if (!context.isValidateChecksum()) {
+                return null;
             }
-            return null;
+            throw new NopException(ERR_DB_MIGRATION_CHECKSUM_MISMATCH)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_CHECKSUM_VERSION, row.getChecksumVersion())
+                    .param(ARG_EXPECTED_CHECKSUM, row.getChecksum())
+                    .param(ARG_CHECKSUM, calculateChecksum(row.getChecksumVersion(), migration));
         }
-
-        if (LedgerStates.ROLLED_BACK.equals(state)) {
-            store.resetToPending(version, requireAttempt(row));
-            row = store.loadHistory(version);
-            if (row == null) {
-                throw new NopException(ERR_DB_MIGRATION_HISTORY_QUERY_FAILED)
-                        .param(ARG_TABLE_NAME, MigrationLedgerModel.HISTORY_TABLE_NAME)
-                        .param(ARG_QUERY_SPACE, context.getQuerySpace());
+        if (code == ERR_DB_MIGRATION_UNSUPPORTED_CHECKSUM_VERSION) {
+            // the registry throws the typed error for an unregistered version
+            calculateChecksum(row.getChecksumVersion(), migration);
+            throw new IllegalStateException("the checksum version must be registered: "
+                    + row.getChecksumVersion());
+        }
+        if (code == ERR_DB_MIGRATION_CONCURRENT_MODIFICATION) {
+            if (LedgerStates.ROLLING_BACK.equals(row.getState())) {
+                // the state machine classifies the edge first (it may be INVALID)
+                LedgerStateMachine.requireHistoryTransition(version, row.getState(),
+                        LedgerStates.RUNNING, repeatable);
             }
-        }
-
-        if (LedgerStates.PENDING.equals(row.getState())) {
-            return newUnitPreparation(migration, context, row, repeatable);
-        }
-
-        if (LedgerStates.RUNNING.equals(row.getState())) {
-            // a RUNNING row means another execution (or a crash residue) owns the
-            // version; never continue it implicitly
             throw concurrentModification(version, LedgerStates.PENDING, requireAttempt(row),
                     row.getState(), row.getAttempt());
         }
-
-        // FAILED / DIRTY / ROLLING_BACK: the state machine classifies the edge.
-        // FAILED/DIRTY repair edges are UNSUPPORTED (typed error), never a silent skip.
-        LedgerStateMachine.requireHistoryTransition(version, row.getState(), LedgerStates.RUNNING, repeatable);
-        throw concurrentModification(version, LedgerStates.PENDING, requireAttempt(row),
-                row.getState(), row.getAttempt());
+        if (code == ERR_DB_MIGRATION_UNSUPPORTED_STATE_TRANSITION) {
+            // FAILED / DIRTY repair edges are UNSUPPORTED (typed error), never a silent skip
+            LedgerStateMachine.requireHistoryTransition(version, row.getState(),
+                    LedgerStates.RUNNING, repeatable);
+            throw concurrentModification(version, LedgerStates.PENDING, requireAttempt(row),
+                    row.getState(), row.getAttempt());
+        }
+        throw new NopException(code).param(ARG_VERSION, version);
     }
 
     /**
@@ -2643,19 +3175,6 @@ public class MigrationEngine implements IMigrationEngine {
         row.setChecksumVersion(pc.getChecksumVersion());
         row.setInstalledOn(now());
         return row;
-    }
-
-    /**
-     * Labels filter: when the context declares labels, a migration declaring
-     * labels must share at least one of them. Migrations without labels always
-     * run.
-     */
-    private boolean matchesLabels(MigrationContext context, DbMigrationModel migration) {
-        List<String> contextLabels = context.getLabels();
-        if (contextLabels == null || contextLabels.isEmpty() || StringHelper.isBlank(migration.getLabels())) {
-            return true;
-        }
-        return ContextExpression.parse(migration.getLabels()).matches(new HashSet<>(contextLabels));
     }
 
     /**
@@ -5038,6 +5557,8 @@ public class MigrationEngine implements IMigrationEngine {
         record.setApplyAttempt(forwardAttempt);
         record.setExecutionTime(executionTime);
         record.setInstalledBy(installedBy);
+        // the inverse row's instant, from the same command clock (D6/M11)
+        record.setInstalledOn(new java.util.Date(CoreMetrics.currentTimeMillis()));
         if (failure != null) {
             record.setErrorCode(errorCode(failure));
             record.setErrorMessage(errorMessage(failure));
@@ -5250,6 +5771,9 @@ public class MigrationEngine implements IMigrationEngine {
         record.setAttemptKind(LedgerRunKind.APPLY.name());
         record.setApplyAttempt(attempt);
         record.setExecutionTime(executionTime);
+        // the record carries the same command-clock instant the history row stores
+        // (D6/M11): the JSON encodes it as a Date instant directly in UTC
+        record.setInstalledOn(new java.util.Date(CoreMetrics.currentTimeMillis()));
         String checksumVersion = MigrationChecksumAlgorithms.currentVersion();
         record.setChecksum(calculateChecksum(checksumVersion, migration));
         record.setChecksumVersion(checksumVersion);

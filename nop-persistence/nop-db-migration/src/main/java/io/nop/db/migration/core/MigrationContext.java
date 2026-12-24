@@ -49,8 +49,10 @@ public class MigrationContext {
     private boolean fake;
     private String fakeVersion;
     private boolean fakeConfirmed;
+    private boolean dryRun;
     private IOrmTemplate ormTemplate;
     private BeforeImageCapturePolicy captureBeforeImage = BeforeImageCapturePolicy.DESTRUCTIVE;
+    private boolean sqlPreview;
     private BeforeImageLimits beforeImageLimits = new BeforeImageLimits(
             BeforeImageLimits.DEFAULT_MAX_ROWS, BeforeImageLimits.DEFAULT_MAX_BYTES,
             BeforeImageLimits.DEFAULT_MAX_BYTES);
@@ -327,6 +329,21 @@ public class MigrationContext {
     }
 
     /**
+     * Whether {@code migrate} runs as the lock-precise dry-run preview (plan D4): the
+     * whole-command lock is taken, the newest ledger is read and the same
+     * preparation / precondition / guard judgements run, but nothing is rendered into
+     * execution and no ledger or business write happens. It is mutually exclusive with
+     * {@link #isFake()}; the engine rejects the combination typed (m6).
+     */
+    public boolean isDryRun() {
+        return dryRun;
+    }
+
+    public void setDryRun(boolean dryRun) {
+        this.dryRun = dryRun;
+    }
+
+    /**
      * The ORM runtime of this command, or {@code null} when the entry point has none. It is
      * the only source of data-row before-images: without it a DATA capture is a typed
      * {@code NOT_CAPTURED}, never a query against the current database.
@@ -342,6 +359,19 @@ public class MigrationContext {
     /** When a change's before-image is captured at apply time (plan D7). */
     public BeforeImageCapturePolicy getCaptureBeforeImage() {
         return captureBeforeImage;
+    }
+
+    /**
+     * Whether the command must render the ordered statements in addition to the
+     * classification ({@code plan --sql}, and {@code migrate --dry-run --sql}). Rendering is
+     * on demand: without this flag no statement is produced by the plan.
+     */
+    public boolean isSqlPreview() {
+        return sqlPreview;
+    }
+
+    public void setSqlPreview(boolean sqlPreview) {
+        this.sqlPreview = sqlPreview;
     }
 
     public void setCaptureBeforeImage(BeforeImageCapturePolicy captureBeforeImage) {
@@ -394,9 +424,11 @@ public class MigrationContext {
         copy.fake = this.fake;
         copy.fakeVersion = this.fakeVersion;
         copy.fakeConfirmed = this.fakeConfirmed;
+        copy.dryRun = this.dryRun;
         copy.ormTemplate = this.ormTemplate;
         copy.captureBeforeImage = this.captureBeforeImage;
         copy.beforeImageLimits = this.beforeImageLimits;
+        copy.sqlPreview = this.sqlPreview;
         return copy;
     }
     

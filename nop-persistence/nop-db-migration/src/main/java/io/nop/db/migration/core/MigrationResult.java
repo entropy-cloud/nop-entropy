@@ -228,4 +228,63 @@ public class MigrationResult {
         }
         records.add(record);
     }
+
+    /**
+     * The fixed JSON document of D6 (M11/m7): {@code command} distinguishes
+     * {@code migrate} from {@code rollback}, {@code mode} is {@code apply} or
+     * {@code rollback}, {@code precheck} reuses the unchanged validate JSON shape and
+     * {@code timeZone} records the platform zone the times were encoded in. Every key is
+     * always present; no before-image content, no connection string and no credential.
+     */
+    public java.util.Map<String, Object> toJsonMap(String querySpace, String command, String mode,
+                                                   int exitCode, java.time.ZoneId zone) {
+        java.util.Map<String, Object> doc = new java.util.LinkedHashMap<>();
+        doc.put("schemaVersion", MigrationJson.SCHEMA_VERSION);
+        doc.put("querySpace", querySpace);
+        doc.put("command", command);
+        doc.put("mode", mode);
+        doc.put("timeZone", zone == null ? null : zone.getId());
+        doc.put("success", success);
+        doc.put("errorCode", getErrorCode());
+        doc.put("errorMessage", errorMessage);
+        doc.put("exitCode", exitCode);
+        doc.put("executedCount", getExecutedCount());
+        doc.put("totalExecutionTime", getTotalExecutionTime());
+        doc.put("outOfOrderPolicy", outOfOrderPolicy == null ? null : outOfOrderPolicy.getToken());
+        doc.put("outOfOrderVersions", new ArrayList<>(outOfOrderVersions));
+        doc.put("outOfOrderSkippedVersions", new ArrayList<>(outOfOrderSkippedVersions));
+        doc.put("outOfOrderExecutedVersions", new ArrayList<>(outOfOrderExecutedVersions));
+        doc.put("baselineSkippedVersions", new ArrayList<>(baselineSkippedVersions));
+        doc.put("precheck", precheck == null ? null : precheck.toJsonMap());
+        List<java.util.Map<String, Object>> jsonDiagnostics = new ArrayList<>(diagnostics.size());
+        for (MigrationDiagnostic diagnostic : diagnostics) {
+            jsonDiagnostics.add(diagnostic.toJsonMap());
+        }
+        doc.put("diagnostics", jsonDiagnostics);
+        List<java.util.Map<String, Object>> jsonRecords = new ArrayList<>(records.size());
+        for (MigrationRecord record : records) {
+            jsonRecords.add(record.toJsonMap());
+        }
+        doc.put("records", jsonRecords);
+        return doc;
+    }
+
+    /** The JSON string of {@link #toJsonMap(String, String, String, int, java.time.ZoneId)}. */
+    public String toJson(String querySpace, String command, String mode, int exitCode,
+                         java.time.ZoneId zone) {
+        return MigrationJson.stringify(toJsonMap(querySpace, command, mode, exitCode, zone));
+    }
+
+    /**
+     * The first non-null record error code of the result, or {@code null}. It is the
+     * {@code errorCode} of the failure document of a result-type failure (M6).
+     */
+    public String getErrorCode() {
+        for (MigrationRecord record : records) {
+            if (record != null && record.getErrorCode() != null) {
+                return record.getErrorCode();
+            }
+        }
+        return null;
+    }
 }
