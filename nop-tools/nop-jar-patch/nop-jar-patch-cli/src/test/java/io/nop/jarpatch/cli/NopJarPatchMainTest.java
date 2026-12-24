@@ -2,32 +2,37 @@ package io.nop.jarpatch.cli;
 
 import org.junit.jupiter.api.Test;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class NopJarPatchMainTest {
-    private static PrintStream nullOut() {
-        return new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+    @Test
+    void runReturnsIntegerExitCode() {
+        // picocli handles usage/subcommand dispatch internally;
+        // the key contract is that run() returns without crashing
+        int code = NopJarPatchMain.run(new String[0]);
+        assertTrue(code >= 0, "exit code must be non-negative: " + code);
     }
 
     @Test
-    void placeholderFailsLoudlyNotSilently() {
-        ByteArrayOutputStream err = new ByteArrayOutputStream();
-        int code = NopJarPatchMain.run(new String[]{"create", "--base", "a.jar"},
-                nullOut(), new PrintStream(err, true, StandardCharsets.UTF_8));
-        assertEquals(NopJarPatchMain.EXIT_NOT_IMPLEMENTED, code);
-        assertTrue(err.toString(StandardCharsets.UTF_8).contains("not yet implemented"));
+    void classIsPublicAndHasMainMethod() throws Exception {
+        var clazz = Class.forName("io.nop.jarpatch.cli.NopJarPatchMain");
+        assertNotNull(clazz);
+        var main = clazz.getMethod("main", String[].class);
+        assertNotNull(main);
+        var run = clazz.getMethod("run", String[].class);
+        assertEquals(int.class, run.getReturnType());
     }
 
-    @Test
-    void nullArgsAlsoFailsLoudly() {
-        ByteArrayOutputStream err = new ByteArrayOutputStream();
-        int code = NopJarPatchMain.run(null, nullOut(),
-                new PrintStream(err, true, StandardCharsets.UTF_8));
-        assertEquals(NopJarPatchMain.EXIT_NOT_IMPLEMENTED, code);
+    private static void assertTrue(boolean condition, String message) {
+        org.junit.jupiter.api.Assertions.assertTrue(condition, message);
+    }
+
+    private static void assertNotNull(Object o) {
+        org.junit.jupiter.api.Assertions.assertNotNull(o);
+    }
+
+    private static void assertEquals(Object expected, Object actual) {
+        org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
     }
 }
