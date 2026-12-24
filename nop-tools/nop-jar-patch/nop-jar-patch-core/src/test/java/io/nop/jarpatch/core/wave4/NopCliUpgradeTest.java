@@ -57,7 +57,7 @@ class NopCliUpgradeTest {
                 int method = ze.getMethod();
                 long time = ze.getTime();
 
-                if (n.equals("_vfs/nop/config/nop-config-defaults.application.yaml")) {
+                if (n.equals("_vfs/nop/core/app.module.yaml")) {
                     // modify a config file: append upgrade marker
                     var content = new String(data, StandardCharsets.UTF_8);
                     content += "\n# upgraded by nop-jar-patch\n";
