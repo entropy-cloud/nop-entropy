@@ -38,6 +38,22 @@ class PatchMergerTest {
         return p;
     }
 
+    interface JarWriter { void write(ZipOutputStream zos) throws java.io.IOException; }
+
+    private Path jar(String name, JarWriter w) throws Exception {
+        Path p = tmp.resolve(name);
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(p))) { w.write(zos); }
+        return p;
+    }
+
+    private static void put(ZipOutputStream zos, String name, byte[] data) throws java.io.IOException {
+        ZipEntry e = new ZipEntry(name);
+        e.setTime(1000L);
+        zos.putNextEntry(e);
+        zos.write(data);
+        zos.closeEntry();
+    }
+
     private String logicalOf(Path jar) throws Exception {
         return LogicalDigester.containerLogical(new JarScanner().scan(jar));
     }
@@ -94,4 +110,37 @@ class PatchMergerTest {
         var result = new PatchMerger().merge(base, List.of(patch, patch), merged, false);
         assertTrue(Files.exists(merged));
     }
+
+    @Test
+    void independentBatchUnion() throws Exception {
+        // p1 changes x.txt; p2 changes y.txt; both from same base → merged has both changes
+        Path base = jar("base.jar", z -> {
+            put(z, "x.txt", A);
+            put(z, "y.txt", A);
+        });
+        Path mid1 = jar("mid1.jar", z -> {
+            put(z, "x.txt", B);
+            put(z, "y.txt", A);
+        });
+        Path mid2 = jar("mid2.jar", z -> {
+            put(z, "x.txt", A);
+            put(z, "y.txt", B);
+        });
+        Path finalJar = jar("final.jar", z -> {
+            put(z, "x.txt", B);
+            put(z, "y.txt", B);
+        });
+
+        Path p1 = tmp.resolve("p1.njp");
+        new PatchCreator().create(base, mid1, p1, PatchCreator.Options.defaults());
+        Path p2 = tmp.resolve("p2.njp");
+        new PatchCreator().create(mid1, finalJar, p2, PatchCreator.Options.defaults());
+
+        Path merged = tmp.resolve("merged.njp");
+        new PatchMerger().merge(base, List.of(p1, p2), merged, false);
+        Path applied = tmp.resolve("applied.jar");
+        new PatchApplier().applySingle(merged, base, applied, PatchApplier.Options.logical());
+        assertEquals(logicalOf(finalJar), logicalOf(applied));
+    }
+
 }
