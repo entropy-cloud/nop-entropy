@@ -150,21 +150,21 @@ Exit Criteria:
 
 ### Phase 5 - 递归 merge（WI62）
 
-Status: planned
+Status: completed
 Targets: `nop-jar-patch-core` merge
 
 - Item Types: `Feature`
 
-- [ ] `PatchMerger` 支持 dir 容器与递归嵌套树（zip-in-zip、目录内 jar）
-- [ ] 合并输出按 `--strategy-config` 对最终重 diff 重新决策；丢弃中间 blob、不继承签名（既有语义不变）
+- [x] `PatchMerger` 支持 dir 容器与递归嵌套树（zip-in-zip、目录内 jar）
+- [x] 合并输出按 `--strategy-config` 对最终重 diff 重新决策；丢弃中间 blob、不继承签名（既有语义不变）
 
 Exit Criteria:
 
-- [ ] 目录容器 merge 等价于按序应用（dirLogical 相等）
-- [ ] zip-in-zip 嵌套链 merge 等价于按序应用
-- [ ] **新增功能测试**：dir merge、嵌套 merge 至少各 1 用例；既有 PatchMergerTest 不降
+- [x] 目录容器 merge 等价于按序应用（dirLogical 相等）
+- [x] zip-in-zip 嵌套链 merge 等价于按序应用
+- [x] **新增功能测试**：dir merge、嵌套 merge 至少各 1 用例；既有 PatchMergerTest 不降
   - Owner docs：`No owner-doc update required`（README merge 段随 Phase 4 一并覆盖）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新（[12-25](../logs/2026/12-25.md)，含 PatchCreator 孤儿 blob live-defect 修复记录）
 
 ### Phase 6 - 流式/惰性管道（WI63）
 
@@ -231,6 +231,7 @@ Exit Criteria:
 ## Non-Blocking Follow-ups
 
 - GB 级真实生产产物基准（WI49 既有 watch-only 残留延续）
+- PatchCreator 保留分支残留（Phase 5 发现，watch-only residual）：嵌套 child 决策为 replace-all 而整体保留该 child 时，孙级 artifact 未从 children 列表清理（discard 分支已清理、keep 分支未清理）；当前无任何测试/行为路径触发，随 Wave 10 或后续重构处理。Why Not Blocking Closure: 不影响任何现有契约路径的输出正确性（blob 回滚逻辑仍在），无测试可触发。
 
 ## Closure
 

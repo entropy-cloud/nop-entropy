@@ -561,7 +561,13 @@ public final class PatchCreator {
                     new EntryRef(targetRaw, LogicalDigester.containerLogical(b.targetView)),
                     null, false, Map.of()));
             b.blobs.clear();
-            allBlobs.clear(); // replace-all is exclusive: no other blobs may remain
+            // replace-all is exclusive: no other blobs may remain — but only for
+            // the root build. Nested-child builds share the parent's global blob
+            // table; clearing it would orphan blobs already referenced by parent
+            // ops (plan 2669 Phase 5 merge re-diff exposure). Child-owned blobs
+            // are rolled back by nestedOrReplace's add-since-snapshot logic.
+            if (depth == 0)
+                allBlobs.clear();
             b.blobs.put(targetRaw, targetBytes);
             allBlobs.put(targetRaw, targetBytes);
             b.adds = b.removes = b.replaces = b.nestedCount = 0;

@@ -1,5 +1,8 @@
 package io.nop.jarpatch.cli;
 
+import io.nop.jarpatch.core.JarPatchErrors;
+import io.nop.jarpatch.core.JarPatchException;
+import io.nop.jarpatch.core.creator.StrategyConfig;
 import io.nop.jarpatch.core.merge.PatchMerger;
 import io.nop.jarpatch.core.merge.PatchMerger.MergeResult;
 import picocli.CommandLine.Command;
@@ -11,8 +14,12 @@ import java.util.concurrent.Callable;
 
 @Command(name = "merge", description = "Merge multiple patches into one")
 public class MergeCommand implements Callable<Integer> {
-    @Option(names = {"--base"}, required = true, description = "base jar path")
+    @Option(names = {"--base"}, description = "base jar path (mutually exclusive with --base-dir)")
     private Path base;
+
+    @Option(names = {"--base-dir"}, description = "base directory tree for dir-container merge "
+            + "(design §12.1-2)")
+    private Path baseDir;
 
     @Option(names = {"-o", "--output"}, required = true, description = "merged patch output path")
     private Path output;
@@ -23,9 +30,30 @@ public class MergeCommand implements Callable<Integer> {
     @Option(names = {"--allow-larger"}, description = "allow merged patch larger than target")
     private boolean allowLarger;
 
+    @Option(names = {"--strategy-config"}, description = "JSON strategy config re-applied to "
+            + "the final re-diff (design §12.1-5)")
+    private Path strategyConfig;
+
+    @Option(names = {"--mode"}, description = "upgrade: upgrade-package semantics for the "
+            + "final re-diff")
+    private String mode;
+
+    @Option(names = {"--trust-patch"}, description = "explicitly trust signed input patches "
+            + "(signatures are never inherited, design §12.1-6)")
+    private boolean trustPatch;
+
     @Override
     public Integer call() throws Exception {
-        var result = new PatchMerger().merge(base, patches, output, allowLarger);
+        if ((base == null) == (baseDir == null))
+            throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                    "exactly one of --base or --base-dir is required");
+        boolean upgrade = mode != null && "upgrade".equals(mode);
+        if (mode != null && !upgrade)
+            throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                    "unsupported --mode value; only 'upgrade' is supported").param("mode", mode);
+        StrategyConfig config = strategyConfig == null ? null : StrategyConfig.load(strategyConfig);
+        var result = new PatchMerger().merge(base != null ? base : baseDir, patches, output,
+                allowLarger, new PatchMerger.Options(config, upgrade, trustPatch));
         System.out.println("merged " + result.patchesApplied() + " patches → "
                 + result.mergedPatch() + " (" + result.patchSize() + " bytes)");
         return 0;

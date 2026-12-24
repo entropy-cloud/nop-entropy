@@ -175,6 +175,38 @@ public final class DirPatchApplier {
     // commit strategies
     // ------------------------------------------------------------------
 
+    /**
+     * Merge workspace staging (design §12.1-2/3): stages the dir container's
+     * ops onto a fresh temp-directory copy of {@code baseDir} (post-order
+     * rebuild for nested child archives included) and verifies the staged
+     * tree against the root target identity. The caller owns cleanup of the
+     * returned directory.
+     */
+    public Path stageTree(PatchContainer container, Path baseDir) throws IOException {
+        var manifest = container.manifest();
+        Artifact root = manifest.artifacts().stream()
+                .filter(Artifact::isRoot).findFirst()
+                .orElseThrow(() -> new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
+                        "dir container without a root artifact"));
+        if (!"dir".equals(root.kind()))
+            throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
+                    "stageTree requires a kind dir root artifact")
+                    .param("artifact", root.id());
+        Map<String, Artifact> byId = new LinkedHashMap<>();
+        for (Artifact a : manifest.artifacts())
+            byId.put(a.id(), a);
+        Path staging = Files.createTempDirectory("njp-merge-dir-stage-");
+        buildStaging(container, root, byId,
+                Files.isDirectory(baseDir) ? baseDir : null, staging);
+        List<DirLogicalDigester.DirIdEntry> stagedIds =
+                new DirScanner().scanIdentity(staging);
+        if (!DirLogicalDigester.dirLogical(stagedIds).equals(root.target().logical()))
+            throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                    "staged merge workspace logical differs from target")
+                    .param("artifact", root.id());
+        return staging;
+    }
+
     /** Output mode: the staging tree is swapped into place as one resource. */
     private List<String> commitTreeSwap(RecoveryJournal journal, Artifact root,
             Path staging, Path outputDir) throws IOException {
