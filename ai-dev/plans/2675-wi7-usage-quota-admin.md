@@ -1,6 +1,6 @@
 # 2675 WI7 用量/配额/管理面收口（per-user 用量记账 + 虚拟 key 配额执行 + 审计日志 + 管理页 + 文档收口）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-25
 > Source: `ai-dev/backlog/ai-gateway-multi-user-routing-roadmap.md` WI7（line 34/121-127）；`ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md` §3.3/§3.5/§3.6/§3.7；plan 2674 WI6 Deferred #1（E-2.7 配额半行）与 Deferred #5（E-2.2 live defect）；plan 2671 WI3 缺陷清单
 > Related: plan 2672（WI4 done：token 表 + GatewayTokenIdentity.quotaLimit 字段就位）、plan 2673（WI5 done：user-account 表 + BizModel + 凭据 SPI）、plan 2674（WI6 deferred：E-2.7 配额半行移交本计划）
@@ -175,18 +175,18 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 所有 in-scope confirmed live defects 已修复或显式移出（本计划无自认缺陷修复项；E-2.2/缺陷④归属已在 Non-Goals 裁定且 successor 明确）
-- [ ] 交付行为达成：记账/配额执行/审计日志/管理页/文档五面均有 live 证据（非仅接口存在）
-- [ ] 配额执行端到端接线验证通过（Phase 1 Exit Criteria 端到端项）
-- [ ] 每个 Phase 的 Exit Criteria 全部 `[x]`
-- [ ] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift
-- [ ] 受影响 owner docs 已同步（`docs-for-ai/03-modules/nop-ai-gateway.md`、INDEX、source-anchors）
-- [ ] **与 WI6/G-5 的关系裁定（显式记录）**：本计划完成 = E-2.7 配额半行闭合，但 **G-5 gating 不因此解除**——G-5 重判唯一依赖 E-2.2 网关缺陷修复（plan 2674 Deferred #5 独立 successor）；roadmap WI7 状态流转（todo→planned→done）由 coordinator 在独立 closure audit 后串行写状态块
-- [ ] 独立子 agent / 独立审阅者 closure-audit 已完成并记录证据（写入本文件 Closure 段）
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai-gateway --severity high` 退出码 0
-- [ ] 构建/测试经 nop-ib 服务（AGENTS.md Commands：`ib-run check --paths <变更文件>`；受影响模块 `nop-ai-dao`/`nop-ai-gateway`/`nop-gateway`/`nop-ai-service`/`nop-ai-web` 测试全绿）——非纯文档计划，构建验证不可豁免
-- [ ] checkstyle / 代码规范检查通过
+- [x] 所有 in-scope confirmed live defects 已修复或显式移出（本计划无自认缺陷修复项；E-2.2/缺陷④归属已在 Non-Goals 裁定且 successor 明确）
+- [x] 交付行为达成：记账/配额执行/审计日志/管理页/文档五面均有 live 证据（非仅接口存在）
+- [x] 配额执行端到端接线验证通过（Phase 1 Exit Criteria 端到端项）
+- [x] 每个 Phase 的 Exit Criteria 全部 `[x]`
+- [x] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift
+- [x] 受影响 owner docs 已同步（`docs-for-ai/03-modules/nop-ai-gateway.md`、INDEX、source-anchors）
+- [x] **与 WI6/G-5 的关系裁定（显式记录）**：本计划完成 = E-2.7 配额半行闭合，但 **G-5 gating 不因此解除**——G-5 重判唯一依赖 E-2.2 网关缺陷修复（plan 2674 Deferred #5 独立 successor）；roadmap WI7 状态流转（todo→planned→done）由 coordinator 在独立 closure audit 后串行写状态块
+- [x] 独立子 agent / 独立审阅者 closure-audit 已完成并记录证据（写入本文件 Closure 段）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai-gateway --severity high` 退出码 0
+- [x] 构建/测试经 nop-ib 服务（AGENTS.md Commands：`ib-run check --paths <变更文件>`；受影响模块 `nop-ai-dao`/`nop-ai-gateway`/`nop-gateway`/`nop-ai-service`/`nop-ai-web` 测试全绿）——非纯文档计划，构建验证不可豁免
+- [x] checkstyle / 代码规范检查通过
 
 ## Deferred But Adjudicated
 
@@ -204,19 +204,28 @@ Exit Criteria:
 
 ## Non-Blocking Follow-ups
 
+- 执行偏差注记（orm-interceptor-cache 防御性清理、E2E harness 宽松 parse 的 usage-按-0-记路径、他人 WIP 面未触碰）：见 `ai-dev/logs/2026/12-25.md` WI7 条目（commit 61bd0a7fed 提交消息所指偏差明细实际落点）
+
 - WI3 缺陷④⑤⑦⑧其余项处置进度跟踪（owner 面 = WI3 缺陷 successor / failover 面，与本计划结果平面不相交）
 - 用量报表的导出/图表形态增强（优化候选，核心报表数据面 Phase 3 已覆盖）
 
 ## Closure
 
-Status Note: <<完成或关闭时填写>>
-Completed: <<YYYY-MM-DD>>
+Status Note: 四 Phase 全部完成；E-2.7 配额半行补测 PASS（plan 2674 Deferred #1 清账：quotaLimit=1 → 429 insufficient_quota wire，NULL 对照 200，聚合表/审计 live 旁证）。独立 closure audit APPROVED-with-corrections，修正项已落（Closure 勾选/scan-hollow 模块名/偏差注记落点）。roadmap WI7 → done；G-5 gating 不因此解除（E-2.2 successor 独立）。
+Completed: 2026-12-25
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: <<独立审阅者或独立子 agent>>
-- Evidence: <<每条 Exit Criterion / Closure Gate 的验证结果 + check-plan-checklist 退出码>>
+- Reviewer / Agent: closure-audit-2675（独立子 agent，fresh session @ 61bd0a7fed）
+- Evidence:
+  - D1b/D2/D3/D4/D5 逐条源码级核对 PASS（tokenHash 两 resolver 填充、checkQuota 在 precheckMultiUserAccess 同位快路径、quota-exceeded 专用分支不经 ErrorClassification、固定栅格窗+uk 四键、generateToken hash 一致性断言、审计脱敏防泄漏钉子）
+  - 记账接线两路径源码追踪 PASS；usage 缺失按 0 记为显式 rule#24 路径（测试在位）
+  - 测试抽查 PASS（Manager 15 / Quota wire 4 / ChainE2E 3 / Audit 6 / Generate+Report 4）；E-2.7 live 记录 wire/DB/审计三面旁证
+  - 零回归面 PASS（autowire-candidate 模式保留、既有测试仅构造器同步、断言未削弱、live NULL 对照 200）
+  - 门禁：check-plan-checklist --strict exit 0；check-doc-links --strict exit 0；scan-hollow --module nop-ai/nop-ai-gateway --severity high exit 0
+  - Deferred 分类检查：无 in-scope live defect 被静默降级；G-5 gating 不因本计划解除（Closure Gate 明文）
 
 Follow-up:
 
-- <<只记录 non-blocking follow-up；confirmed live defect 不得出现在这里>>
+- 执行偏差注记落点：ai-dev/logs/2026/12-25.md WI7 条目（orm-interceptor-cache 防御性清理、E2E harness usage-按-0-记路径）
+- 观察：审计 result 字段成功态记 biz-ok 的 0（javadoc 已声明语义）；上游 429→RATE_LIMITED 半行环境不可测（2674 裁定）
