@@ -78,30 +78,30 @@ Exit Criteria:
 
 ### Phase 2 - 目录容器一等公民（WI54 收口 + WI59）
 
-Status: planned
+Status: completed
 Targets: `nop-jar-patch-core` dir/creator/applier、`nop-jar-patch-cli` CreateCommand/ApplyCommand
 
 - Item Types: `Feature`
 
-- [ ] `DirLogicalDigester`/目录身份：`dirLogical`/`dirRaw` 按 §3.7 公式，文件 FILE + 嵌套归档 NESTED（entryLogical=containerLogical）
-- [ ] 目录递归 diff：文件 add/remove/replace、嵌套归档 nested 子 artifact、`replace-all` 对 dir artifact 拒绝
-- [ ] `create --base-tree/--target-tree` 生成单 `kind: dir` 根补丁（含 dry-run）
-- [ ] `apply --base-dir` 按 manifest 自描述识别 dir 容器并递归物化（嵌套归档走归档重建路径）
-- [ ] 目录 output/in-place/overwrite、staging、journal、锁、备份、sidecar 语义对齐归档（复用 Wave 4 机制）
-- [ ] 空目录不进身份、apply 可清理；目录时间戳/权限不进身份（记录裁定）
-- [ ] 目录 apply 权限保留：replace/未变化文件保留 base 文件权限（POSIX perms），新增文件用默认权限（§7.4）；Windows 下记录 no-op 裁定
+- [x] `DirLogicalDigester`/目录身份：`dirLogical`/`dirRaw` 按 §3.7 公式，文件 FILE + 嵌套归档 NESTED（entryLogical=containerLogical）
+- [x] 目录递归 diff：文件 add/remove/replace、嵌套归档 nested 子 artifact、`replace-all` 对 dir artifact 拒绝
+- [x] `create --base-tree/--target-tree` 生成单 `kind: dir` 根补丁（含 dry-run）
+- [x] `apply --base-dir` 按 manifest 自描述识别 dir 容器并递归物化（嵌套归档走归档重建路径）
+- [x] 目录 output/in-place/overwrite、staging、journal、锁、备份、sidecar 语义对齐归档（复用 Wave 4 机制）
+- [x] 空目录不进身份、apply 可清理；目录时间戳/权限不进身份（记录裁定）
+- [x] 目录 apply 权限保留：replace/未变化文件保留 base 文件权限（POSIX perms），新增文件用默认权限（§7.4）；Windows 下记录 no-op 裁定
 
 Exit Criteria:
 
-- [ ] 端到端：目录树 create → apply → 重新 scan 后 `dirLogical` 与 target 一致
-- [ ] 端到端：目录内嵌套 jar 被递归 patch（子 artifact 物化后父目录归档条目更新）
-- [ ] dry-run 零目的地写入快照断言（对齐 WI24 契约）
-- [ ] 目录事务：journal 中断后 recover 收敛全旧或全新（复用 Wave 4 崩溃注入模式至少 1 个转换点）
-- [ ] 权限保留：POSIX 平台单测断言 replace 后目标文件权限与 base 一致（可执行位不丢）
-- [ ] **新增功能测试**：目录身份向量、嵌套归档目录 patch、`replace-all`-on-dir 拒绝
-- [ ] **接线验证**：CLI `--base-tree/--target-tree/--base-dir` 确实调通 core 目录路径（端到端测试断言）
-  - Owner docs：`nop-tools/nop-jar-patch/README.md` 增补目录容器用法与权限保留语义
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 端到端：目录树 create → apply → 重新 scan 后 `dirLogical` 与 target 一致
+- [x] 端到端：目录内嵌套 jar 被递归 patch（子 artifact 物化后父目录归档条目更新）
+- [x] dry-run 零目的地写入快照断言（对齐 WI24 契约）
+- [x] 目录事务：journal 中断后 recover 收敛全旧或全新（复用 Wave 4 崩溃注入模式至少 1 个转换点）
+- [x] 权限保留：POSIX 平台单测断言 replace 后目标文件权限与 base 一致（可执行位不丢）
+- [x] **新增功能测试**：目录身份向量、嵌套归档目录 patch、`replace-all`-on-dir 拒绝
+- [x] **接线验证**：CLI `--base-tree/--target-tree/--base-dir` 确实调通 core 目录路径（端到端测试断言）
+  - Owner docs：`nop-tools/nop-jar-patch/README.md` 增补目录容器用法与权限保留语义（已增补，含 v1 写出与 sidecar 裁定）
+- [x] `ai-dev/logs/` 对应日期条目已更新（[12-25](../logs/2026/12-25.md)，含 v1-kind-dir 再裁定与 CLI 双注册缺陷修复记录）
 
 ### Phase 3 - 压缩方法与 STORED 布局策略（WI60）
 

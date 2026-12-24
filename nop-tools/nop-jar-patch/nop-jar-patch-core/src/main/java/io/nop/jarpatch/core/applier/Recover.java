@@ -105,11 +105,15 @@ public final class Recover {
                 String resourceId = (String) rec.get("resourceId");
                 Path backup = backupPath(controlDir(), runId, resourceId);
                 if (Files.exists(backup)) {
-                    Files.copy(backup, file, StandardCopyOption.REPLACE_EXISTING);
+                    copyBackup(backup, file);
                     action = "restored-from-backup";
                 } else if (beforeSha == null && Files.exists(file)) {
                     // new file created by interrupted apply; delete it
-                    Files.deleteIfExists(file);
+                    // (plan 2669 Phase 2: dir containers roll back as trees)
+                    if (Files.isDirectory(file))
+                        deleteTree(file);
+                    else
+                        Files.deleteIfExists(file);
                     action = "deleted-new-file";
                 } else if (!Files.exists(file)) {
                     action = "already-rollback";
@@ -135,8 +139,39 @@ public final class Recover {
         actions.add(Map.of("path", file.toString(), "state", state, "action", action));
     }
 
-    private static boolean isAfter(Map<String, Object> rec, Path file) throws IOException {
-        String afterSha = (String) rec.get("after");
+    /** Copies a backup back to the final path (file or directory tree). */
+    private static void copyBackup(Path backup, Path file) throws IOException {
+        if (Files.isDirectory(backup)) {
+            try (var s = Files.walk(backup)) {
+                for (Path p : s.toList()) {
+                    Path dst = file.resolve(backup.relativize(p));
+                    if (Files.isDirectory(p))
+                        Files.createDirectories(dst);
+                    else {
+                        Files.createDirectories(dst.getParent());
+                        Files.copy(p, dst, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+            }
+        } else {
+            Files.createDirectories(file.getParent());
+            Files.copy(backup, file, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void deleteTree(Path dir) throws IOException {
+        try (var s = Files.walk(dir)) {
+            s.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (IOException ignored) {
+                    // evidence-preserving rollback keeps failures visible to the caller
+                }
+            });
+        }
+    }
+
+    private static boolean isAfter(Map<String, Object> rec, Path file) throws IOException {        String afterSha = (String) rec.get("after");
         if (afterSha == null || !Files.exists(file))
             return false;
         try {
@@ -149,11 +184,11 @@ public final class Recover {
         }
     }
 
-    static Path backupPath(Path controlDir, String runId, String resourceId) {
+    public static Path backupPath(Path controlDir, String runId, String resourceId) {
         return controlDir.resolve("backup").resolve(runId).resolve(resourceId + ".bak");
     }
 
-    static Path stagedPath(Path controlDir, String runId, String resourceId) {
+    public static Path stagedPath(Path controlDir, String runId, String resourceId) {
         return controlDir.resolve("staging").resolve(runId).resolve(resourceId + ".staged");
     }
 

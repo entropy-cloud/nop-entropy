@@ -602,9 +602,33 @@ public final class PatchCreator {
         return m;
     }
 
+    /** Public projection of one nested child artifact build (plan 2669 Phase 2:
+     * directory containers reuse the archive rebuild path for changed nested
+     * archives). The child artifact map is appended to {@code children} and its
+     * blobs merged into {@code allBlobs} exactly like the jar-side recursion. */
+    public record NestedChild(String id, List<Op> ops, String replayRaw,
+            String baseRaw, String baseLogical, String targetLogical,
+            int adds, int removes, int replaces, int nestedCount) {
+    }
+
+    /** Builds one nested jar child artifact (kind jar, parent "root"). */
+    public NestedChild buildNestedChild(Path baseChild, Path targetChild, String childId,
+            String entryPath, List<Map<String, Object>> children,
+            Map<String, byte[]> allBlobs) throws IOException {
+        Built child = buildArtifact(baseChild, targetChild, childId, entryPath, 1,
+                new Options(false, false, false, false, false, false, false, false),
+                children, allBlobs);
+        children.add(artifactMap(child, targetChild.getFileName().toString()));
+        allBlobs.putAll(child.blobs);
+        return new NestedChild(child.id, child.ops, child.replayRaw,
+                child.baseView.fileRawSha256(),
+                LogicalDigester.containerLogical(child.baseView),
+                LogicalDigester.containerLogical(child.targetView),
+                child.adds, child.removes, child.replaces, child.nestedCount);
+    }
+
     /** Extracts one entry's uncompressed bytes to a temp file. */
-    static Path extractEntry(Path jar, String entryPath) throws IOException {
-        Path out = Files.createTempFile("njp-extract-", ".jar");
+    static Path extractEntry(Path jar, String entryPath) throws IOException {        Path out = Files.createTempFile("njp-extract-", ".jar");
         try (ZipFile zf = new ZipFile(jar.toFile(), StandardCharsets.UTF_8)) {
             ZipEntry ze = zf.getEntry(entryPath);
             if (ze == null)

@@ -6,6 +6,8 @@ import io.nop.jarpatch.core.manifest.ManifestParser;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -57,10 +59,37 @@ public class ManifestV2ReadTest {
     }
 
     @Test
-    void v1KindDirRejected() throws Exception {
-        JarPatchException e = assertThrows(JarPatchException.class,
-                () -> ManifestParser.parse(res("bad/NJP-SCHEMA-INVALID__v1-kind-dir.json")));
-        assertEquals(JarPatchErrors.SCHEMA_INVALID, e.getErrorCode());
+    void v1KindDirParses() {
+        // plan 2669 Phase 2 sequencing adjudication: writer output stays
+        // formatVersion 1, so kind dir must parse under v1 (the former
+        // v1-kind-dir bad fixture is re-adjudicated as legal read input).
+        String hex = "a".repeat(64);
+        Map<String, Object> ref = new java.util.TreeMap<>(Map.of("raw", hex, "logical", hex));
+        Map<String, Object> artifact = new java.util.TreeMap<>();
+        artifact.put("id", "root");
+        artifact.put("path", "app-dir");
+        artifact.put("kind", "dir");
+        artifact.put("baseLayout", "unknown");
+        artifact.put("targetLayout", "unknown");
+        artifact.put("parent", null);
+        artifact.put("entryPath", null);
+        artifact.put("base", ref);
+        artifact.put("target", ref);
+        artifact.put("ops", List.of());
+        String setDigest = io.nop.jarpatch.core.digest.LogicalDigester.setDigest(List.of(
+                new io.nop.jarpatch.core.digest.LogicalDigester.SetMember(
+                        "root", "app-dir", "dir", "unknown", hex)));
+        Map<String, Object> manifest = new java.util.TreeMap<>();
+        manifest.put("format", "nop-jar-patch");
+        manifest.put("formatVersion", 1L);
+        manifest.put("digestAlgorithm", "sha256");
+        manifest.put("logicalModel", "nop-jar-logical-v1");
+        manifest.put("writerProfile", "nop-jar-splice-v1");
+        manifest.put("artifacts", List.of(artifact));
+        manifest.put("blobs", Map.of());
+        manifest.put("baseSet", Map.of("count", 1L, "digest", setDigest));
+        manifest.put("targetSet", Map.of("count", 1L, "digest", setDigest));
+        assertDoesNotThrow(() -> io.nop.jarpatch.core.manifest.ManifestParser.parse(manifest));
     }
 
     @Test

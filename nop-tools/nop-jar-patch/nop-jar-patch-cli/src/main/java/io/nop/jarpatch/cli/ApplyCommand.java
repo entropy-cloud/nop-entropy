@@ -1,23 +1,36 @@
 package io.nop.jarpatch.cli;
 
-import io.nop.jarpatch.core.applier.PatchApplier;
+import io.nop.jarpatch.core.JarPatchErrors;
+import io.nop.jarpatch.core.JarPatchException;
 import io.nop.jarpatch.core.applier.ApplyReport;
+import io.nop.jarpatch.core.applier.PatchApplier;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
-@Command(name = "apply", description = "Apply a patch to a base jar")
+@Command(name = "apply", description = "Apply a patch to a base jar or a base directory tree")
 public class ApplyCommand implements Callable<Integer> {
     @Option(names = {"-p", "--patch"}, required = true, description = "patch .njp file")
     private Path patch;
 
-    @Option(names = {"--base"}, required = true, description = "base jar path")
+    @Option(names = {"--base"}, description = "base jar path (mutually exclusive with --base-dir)")
     private Path base;
 
-    @Option(names = {"-o", "--output"}, required = true, description = "output jar path")
+    @Option(names = {"--base-dir"}, description = "base directory tree (plan 2669 Phase 2: "
+            + "manifest self-describes a kind: dir container)")
+    private Path baseDir;
+
+    @Option(names = {"-o", "--output"}, description = "output jar path")
     private Path output;
+
+    @Option(names = {"--output-dir"}, description = "output directory tree")
+    private Path outputDir;
+
+    @Option(names = {"--in-place"}, description = "apply into --base-dir itself (journal, "
+            + "lock and backup per §7.5)")
+    private boolean inPlace;
 
     @Option(names = {"--verify"}, description = "verification mode: logical or exact")
     private String verify = "logical";
@@ -31,7 +44,29 @@ public class ApplyCommand implements Callable<Integer> {
                 ? PatchApplier.Mode.EXACT : PatchApplier.Mode.LOGICAL;
         var options = dryRun
                 ? PatchApplier.Options.dryRun(mode) : PatchApplier.Options.logical();
-        var report = new PatchApplier().applySingle(patch, base, output, options);
+        ApplyReport report;
+        if (baseDir != null) {
+            if (base != null || output != null)
+                throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                        "--base/--output and --base-dir/--output-dir/--in-place are "
+                                + "mutually exclusive");
+            if (outputDir == null && !inPlace)
+                throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                        "--base-dir requires --output-dir or --in-place");
+            if (outputDir != null && inPlace)
+                throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                        "--output-dir and --in-place are mutually exclusive");
+            report = new PatchApplier().applySet(patch, null, baseDir,
+                    inPlace ? baseDir : outputDir, options, inPlace);
+        } else {
+            if (base == null || output == null)
+                throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                        "either --base/--output or --base-dir/--output-dir is required");
+            if (inPlace)
+                throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                        "--in-place requires --base-dir");
+            report = new PatchApplier().applySingle(patch, base, output, options);
+        }
         System.out.println("state=" + report.overallState());
         return 0;
     }

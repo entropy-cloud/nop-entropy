@@ -214,6 +214,11 @@ public final class ManifestParser {
     private static void validateOps(Artifact a, Map<String, Artifact> byId) {
         Set<String> opPaths = new HashSet<>();
         boolean hasReplaceAll = false;
+        // design §3.7: replace-all is forbidden on dir artifacts (a directory
+        // is never replaced by one blob; explicit rejection, no silent skip)
+        if ("dir".equals(a.kind()) && !a.ops().isEmpty()
+                && "replace-all".equals(a.ops().get(0).op()))
+            throw inv("replace-all is not allowed on a dir artifact").param("id", a.id());
         for (Op op : a.ops()) {
             if (!Op.KINDS.contains(op.op()))
                 throw inv("unknown op kind").param("op", op.op()).param("artifact", a.id());
@@ -342,9 +347,9 @@ public final class ManifestParser {
         String kind = stringField(m, "kind");
         if (!"jar".equals(kind) && !"dir".equals(kind))
             throw inv("unsupported artifact kind").param("kind", kind);
-        if ("dir".equals(kind) && version < PatchManifest.MAX_READ_VERSION)
-            throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
-                    "kind dir requires formatVersion 2").param("kind", kind);
+        // plan 2669 Phase 2 (sequencing adjudication): writer output stays
+        // formatVersion 1, so kind dir must be readable under v1 as well; v2
+        // dir manifests remain readable (§4.6 read-side support).
         String baseLayout = optString(m, "baseLayout");
         String targetLayout = stringField(m, "targetLayout");
         if (!LAYOUTS.contains(targetLayout))

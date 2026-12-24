@@ -109,6 +109,19 @@ public final class PatchApplier {
         if (trustResult.decision() == io.nop.jarpatch.core.sign.TrustPolicy.Decision.UNTRUSTED)
             throw new JarPatchException(trustResult.code(), trustResult.message());
 
+        // §7.1 dir container dispatch (plan 2669 Phase 2): a single kind:dir
+        // root artifact self-describes a directory container; baseDir is the
+        // unpacked application tree and the apply materializes recursively
+        Artifact firstRoot = artifacts.stream().filter(Artifact::isRoot).findFirst()
+                .orElse(artifacts.get(0));
+        if ("dir".equals(firstRoot.kind())) {
+            if (baseDir == null)
+                throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                        "kind dir container requires --base-dir");
+            return new DirPatchApplier().applyDir(container, baseDir, outputOrDir,
+                    options, inPlace);
+        }
+
             List<Map<String, Object>> artifactReports = new ArrayList<>();
             List<Map<String, Object>> warnings = new ArrayList<>();
             List<String> wouldWrite = new ArrayList<>();
