@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p><b>fail-closed（裁定）</b>：超时 / HTTP 非 2xx / 响应非合法 JSON / 缺 accountKey →
  * 抛 {@code nop.err.ai.gateway.credential-service-failed}（建议 httpStatus 403），绝不降级放行。
- * 结果写进程内缓存（键 = (userId, modelClass, model) 形态；TTL = cacheTtlMs，
+ * 结果写进程内缓存（键 = (userId, provider, modelClass, model)，provider 入键防同类同名跨 provider 串号；TTL = cacheTtlMs，
  * 响应 validUntilMs 更小则取响应值）。
  *
  * <p><b>装配契约</b>：仅在部署显式把本 bean 接入消费方（failover 拦截器 credentialResolver
@@ -93,7 +93,7 @@ public class HttpUserModelCredentialResolver implements IUserModelCredentialReso
             return null;
         }
         long now = System.currentTimeMillis();
-        String cacheKey = userId + "|" + modelClass + "|" + model;
+        String cacheKey = userId + "|" + provider + "|" + modelClass + "|" + model;
         UserModelCredential cached = cache.get(cacheKey);
         if (cached != null && cached.getValidUntilMs() > now) {
             return cached;

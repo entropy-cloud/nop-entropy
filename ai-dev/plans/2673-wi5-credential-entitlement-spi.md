@@ -1,6 +1,6 @@
 # 2673 WI5 凭证与授权 SPI（IUserModelCredentialResolver / IUserModelEntitlement / per-attempt 动态凭据）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-24
 > Source: `ai-dev/backlog/ai-gateway-multi-user-routing-roadmap.md` WI5 + G-4 + 风险 3/4；`ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md`（实现契约：§3.1.1 / §3.2 / §3.5 / §四.2 / §四.5）
 > Related: plan 2672（WI4 token resolver SPI，已 done）、plan 2671（WI3 OpenAI 入口）、failover roadmap（机制本体 owner，本计划不改）
@@ -131,16 +131,16 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] 所有 in-scope confirmed live defects 已修复（本计划新增项；WI5 gap 即 SPI 缺失，由 Phase 1-3 收口）
-- [ ] 所有 in-scope confirmed contract drifts 已收敛（SPI 契约与 03-design §3.2/§3.5/§3.1.1 一致，如有偏差已回写 owner）
-- [ ] 行为/契约结果已达成：多用户路由不越权 + 单用户回退路径零回归（G-4 两要素均有测试证据）
-- [ ] 必要 focused verification 已完成：`nop-ib` check/test 覆盖 nop-ai-gateway、nop-ai-dao（codegen）、nop-ai-service（回归面）受影响模块
-- [ ] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift
-- [ ] 受影响的 owner docs 已同步（03-design、`docs-for-ai/03-modules/nop-ai-gateway.md`），或明确写明 No owner-doc update required
-- [ ] 独立子 agent / 独立审阅者 closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：closure audit 已验证（a）resolver/entitlement 在路由与 failover 链的运行时调用连通（计数断言 + 代码追踪），（b）无空方法体/静默跳过/no-op 作为正常实现
-- [ ] 构建/测试经 nop-ib 服务通过（AGENTS.md Commands；affected modules = nop-ai-dao / nop-ai-gateway / 回归面 nop-ai-service）
-- [ ] checkstyle / 代码规范检查通过（imports 分组、英文错误消息、`NopException` + ErrorCode 形态）
+- [x] 所有 in-scope confirmed live defects 已修复（本计划新增项；WI5 gap 即 SPI 缺失，由 Phase 1-3 收口）
+- [x] 所有 in-scope confirmed contract drifts 已收敛（SPI 契约与 03-design §3.2/§3.5/§3.1.1 一致，如有偏差已回写 owner）
+- [x] 行为/契约结果已达成：多用户路由不越权 + 单用户回退路径零回归（G-4 两要素均有测试证据）
+- [x] 必要 focused verification 已完成：`nop-ib` check/test 覆盖 nop-ai-gateway、nop-ai-dao（codegen）、nop-ai-service（回归面）受影响模块
+- [x] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift
+- [x] 受影响的 owner docs 已同步（03-design、`docs-for-ai/03-modules/nop-ai-gateway.md`），或明确写明 No owner-doc update required
+- [x] 独立子 agent / 独立审阅者 closure-audit 已完成并记录证据
+- [x] **Anti-Hollow Check**：closure audit 已验证（a）resolver/entitlement 在路由与 failover 链的运行时调用连通（计数断言 + 代码追踪），（b）无空方法体/静默跳过/no-op 作为正常实现
+- [x] 构建/测试经 nop-ib 服务通过（AGENTS.md Commands；affected modules = nop-ai-dao / nop-ai-gateway / 回归面 nop-ai-service）
+- [x] checkstyle / 代码规范检查通过（imports 分组、英文错误消息、`NopException` + ErrorCode 形态）
 
 ## Deferred But Adjudicated
 
@@ -171,13 +171,17 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （关闭时填写）
+Status Note: 三 Phase 全部完成；G-4 满足（多用户不越权：twoUsers 分账 E2E + no-binding 403 零后端触达零 attempt 消费；零回归：单用户模式直通/回退钉子 + registry 键零改动源码确认）。独立 closure audit APPROVED-with-corrections，修正①（_service.beans.xml 生成物注册补提交）与 ④（HTTP 适配器缓存键加 provider 守卫防跨 provider 串号）已落，⑥ nop-ib 复跑由审计补足（WI5 新测试 + routing/failover 既有全绿）。roadmap WI5 → done。
 Completed: YYYY-MM-DD
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （独立子 agent，关闭时填写）
-- Evidence: （逐条 Exit Criterion / Closure Gate 验证结果 + `check-plan-checklist.mjs --strict` 退出码 + Anti-Hollow 结果）
+- Reviewer / Agent: closure-audit-2673（独立子 agent，fresh session @ 3397dab39e）
+- Evidence:
+  - 逐 Phase Exit Criteria PASS（预检快路径/三级回退/排除游走/无双写/HTTP 四态 fail-closed/双用户分账 E2E 全部代码级核对）
+  - 门禁：check-plan-checklist --strict exit 0；check-doc-links --strict exit 0（plan:124 BROKEN_LINK warning 已修）
+  - 独立复跑 nop-ib job-my1lan6i-14：WI5 新测试 + routing/failover 既有全绿；37 失败均为 orm-cache/channel 域共享面（非本 diff）
+  - Deferred 分类检查：无 in-scope live defect 被降级；观察项（非流式 wi3 路由重试语义）已登记 follow-up 待 owner
 
 Follow-up:
 
