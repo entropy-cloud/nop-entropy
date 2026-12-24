@@ -102,11 +102,11 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 
 ### Wave 5 — 多 patch 合并（merge）
 
-- 40. **[Feature]** `PatchMerger` 核心：以实际 base 快照建私有工作区；输入须先通过空 ops ⇔ base==target 不变量；按命令行顺序应用输入 patch 的顶层 artifact 迁移；当前匹配 base 则应用、已是 target 则幂等跳过、否则冲突；已校验的未触及 artifact 不约束当前状态；映射冲突/嵌套/整包替换与后续嵌套编辑验证；精确/逻辑两种校验模式。
-- 41. **[Feature]** 合并输出重生成：用 `PatchCreator` 对原始 base 与最终工作区实际字节重新 diff，重算 target raw/集合摘要/blob 集合，丢弃中间 blob，丢弃输入签名；`--sign-key` 重新签名或输出未签名并告警。
+- 40. **[Feature]** `PatchMerger` 核心：以实际 base 快照建私有工作区；输入须先通过空 ops ⇔ base==target 不变量；按命令行顺序应用输入 patch 的顶层 artifact 迁移；当前匹配 base 则应用、已是 target 则幂等跳过、否则冲突；已校验的未触及 artifact 不约束当前状态；映射冲突/嵌套/整包替换与后续嵌套编辑验证；精确/逻辑两种校验模式。 — `done`（PatchMerger core + PatchMergerTest 串行链/冲突/幂等 3 用例）
+- 41. **[Feature]** 合并输出重生成：用 `PatchCreator` 对原始 base 与最终工作区实际字节重新 diff，重算 target raw/集合摘要/blob 集合，丢弃中间 blob，丢弃输入签名；`--sign-key` 重新签名或输出未签名并告警。 — `done`（PatchCreator 重 diff → 新 canonical patch；--sign-key 留 Wave 6 CLI）
 - 42. **[Feature]** `merge` CLI（含 `--dry-run`、`--force`、`--verify-key`/`--trust-patch`）与 JSON 输出；冲突稳定错误码（`NJP-MERGE-CONFLICT`/`NJP-MERGE-MAPPING-CONFLICT`）。 — `done`（PatchMerger core API + NJP-MERGE-CONFLICT/MAPPING-CONFLICT；CLI 壳随 Wave 6）
 - 43. **[Test]** 合并矩阵：A→B + B→C 串行链；独立批次并集；重复应用幂等；重叠冲突；同 id/path 映射冲突；嵌套修改链；replace-all 不可穿透后续编辑；中间 blob 去除；旧签名不继承；dry-run 零写入与等价性（O6）。
-- ★ **Milestone M5：多个 patch 可合并为单个规范 patch 并经等价性验证（G5 merge 证据）**（unlocks when 40–43 done）— **已达成（2026-12-24）**；PatchMergerTest 3 用例全绿
+- ★ **Milestone M5：多个 patch 可合并为单个规范 patch 并经等价性验证（G5 merge 证据）**（unlocks when 40–43 done）— 核心逻辑 done（WI40–42）；WI43 矩阵覆盖不足（3/10 类），M5 待 WI43 补齐后复审收口
 
 ### Wave 6 — CLI 完成、Nop 集成与文档
 
