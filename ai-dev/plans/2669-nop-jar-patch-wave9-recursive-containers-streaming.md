@@ -105,27 +105,27 @@ Exit Criteria:
 
 ### Phase 3 - 压缩方法与 STORED 布局策略（WI60）
 
-Status: planned
+Status: completed
 Targets: `nop-jar-patch-core` splice/writer/creator/layout
 
 - Item Types: `Feature`
 
-- [ ] v2 op `method` 字段读侧解析；写出阶段 writer 按布局规则决策 method（`method` 字段落盘随 v2 写出落地），未变化条目原字节原方法复制
-- [ ] create method 决策：目标条目实际方法优先 + §5.8 默认表（新条目 DEFLATED；已压缩类型/NESTED 新增默认 STORED）
-- [ ] Boot lib 根（`BOOT-INF/lib` + war `WEB-INF/lib-provided`）直接子嵌套归档 add/replace/nested 强制 STORED，违反 `NJP-LAYOUT-INVALID`
-- [ ] `--stored` 强制顶层条目 STORED
-- [ ] STORED 两遍流式写 size/CRC，不写 data descriptor；method 非 0/8 拒绝
-- [ ] apply 重建完成后重跑 layout `validate`，违反即 `NJP-LAYOUT-INVALID`
-- [ ] 裁定记录：`method` 清单字段在 v2 写出落地前由 writer 按布局规则直接决策（读侧 v2 `method` 字段解析在本 Phase 一并实现）
+- [x] v2 op `method` 字段读侧解析；写出阶段 writer 按布局规则决策 method（`method` 字段落盘随 v2 写出落地），未变化条目原字节原方法复制（v2 读侧解析 Phase 1 已落地；写侧决策收敛为 `WriteMethods.decideMethod` 单函数，未变化条目 splice 原方法原字节复制路径未动并有测试锁定）
+- [x] create method 决策：目标条目实际方法优先 + §5.8 默认表（新条目 DEFLATED；已压缩类型/NESTED 新增默认 STORED）
+- [x] Boot lib 根（`BOOT-INF/lib` + war `WEB-INF/lib-provided`）直接子嵌套归档 add/replace/nested 强制 STORED，违反 `NJP-LAYOUT-INVALID`（validate 覆盖 war lib-provided 第二根；writer 侧 enforcement roots 由 targetLayout 派生，create/apply 同源）
+- [x] `--stored` 强制顶层条目 STORED（CLI `--stored` → `Options.forceStored`；强制决策经既有 v1 op `stored` 字段编码，apply 可逐字节复现；未变化条目保持原方法）
+- [x] STORED 两遍流式写 size/CRC，不写 data descriptor；method 非 0/8 拒绝（`JarSplicer.writeEntry` 两遍：计数流→写流；JarScanner 显式拒绝 + JDK ZipFile CEN 校验兜底）
+- [x] apply 重建完成后重跑 layout `validate`，违反即 `NJP-LAYOUT-INVALID`（`SpringBootLayouts.validateRebuilt` 接入 PatchApplier 根 artifact 与嵌套子 artifact staging、DirPatchApplier 嵌套归档 staging）
+- [x] 裁定记录：`method` 清单字段在 v2 写出落地前由 writer 按布局规则直接决策（读侧 v2 `method` 字段解析在本 Phase 一并实现）（本条目及 README STORED 策略段即裁定记录；`--stored` 强制经 op `stored` 字段编码，非清单 `method` 字段）
 
 Exit Criteria:
 
-- [ ] 新增 lib 到 Boot jar 后 `java.util.zip.ZipEntry.getMethod()==STORED` 且 `java -jar` 启动（并入 Phase 7 矩阵亦可，此处至少有单测断言 method）
-- [ ] STORED 条目 local header 含正确 size/CRC（ZipFile 读取校验）且无 data descriptor
-- [ ] method 违反布局约束 create 报 `NJP-LAYOUT-INVALID`
-- [ ] **新增功能测试**：method 往返、STORED 两遍写、布局强制正反例
+- [x] 新增 lib 到 Boot jar 后 `java.util.zip.ZipEntry.getMethod()==STORED` 且 `java -jar` 启动（并入 Phase 7 矩阵亦可，此处至少有单测断言 method）（`Wave9LibRootStoredTest` 断言嵌套/replace 载体与 lib 内条目 method；`java -jar` 启动健康检查随 Phase 7 矩阵）
+- [x] STORED 条目 local header 含正确 size/CRC（ZipFile 读取校验）且无 data descriptor（`Wave9WriteMethodPolicyTest` 原始字节断言 method=0、flags bit3=0、crc/csize/usize 先于数据）
+- [x] method 违反布局约束 create 报 `NJP-LAYOUT-INVALID`
+- [x] **新增功能测试**：method 往返、STORED 两遍写、布局强制正反例（19 个新用例：`Wave9WriteMethodPolicyTest`×5、`Wave9MethodRoundTripAndPostValidateTest`×6、`Wave9LibRootStoredTest`×5、CLI `Wave9StoredCliTest`×1、既有 wave9 用例不降）
   - Owner docs：`nop-tools/nop-jar-patch/README.md` STORED 策略与 `--stored` 开关说明
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新（[12-25](../logs/2026/12-25.md)；`java -jar` 新增 lib STORED 启动实测归入 Phase 7 矩阵）
 
 ### Phase 4 - 策略配置与删除语义（WI61 + WI55 收口）
 

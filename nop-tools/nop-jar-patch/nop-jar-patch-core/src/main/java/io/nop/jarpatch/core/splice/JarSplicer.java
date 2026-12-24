@@ -5,6 +5,7 @@ import io.nop.jarpatch.core.JarPatchException;
 import io.nop.jarpatch.core.manifest.Op;
 import io.nop.jarpatch.core.scanner.ContainerView;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -59,6 +60,20 @@ public final class JarSplicer {
      */
     public static Path splice(Path baseFile, List<Op> ops, Function<String, byte[]> blobSource,
             Map<String, byte[]> nestedChildren) throws IOException {
+        return splice(baseFile, ops, blobSource, nestedChildren, List.of(), false);
+    }
+
+    /**
+     * Splice with the §5.8 write-time method policy (plan 2669 Phase 3):
+     * {@code libRoots} are the enforcement lib roots of the artifact being
+     * written (nested archives directly under them are forced STORED in every
+     * op form); {@code forceStored} forces entries written by this patch
+     * (add/replace/nested) to STORED — unchanged entries are still copied
+     * byte-for-byte with their original method.
+     */
+    public static Path splice(Path baseFile, List<Op> ops, Function<String, byte[]> blobSource,
+            Map<String, byte[]> nestedChildren, List<String> libRoots, boolean forceStored)
+            throws IOException {
         // replace-all is exclusive (§4.3 invariant 2): the output is the blob bytes
         for (Op op : ops) {
             if ("replace-all".equals(op.op())) {
@@ -91,15 +106,18 @@ public final class JarSplicer {
                 if (op != null && "remove".equals(op.op()))
                     continue;
                 if (op != null && "replace".equals(op.op())) {
-                    writeEntry(zos, name, blobSource.apply(op.target().raw()),
-                            ze.getMethod(), ze.getTime());
+                    byte[] data = blobSource.apply(op.target().raw());
+                    int method = WriteMethods.decideMethod("replace", name, ze.getMethod(),
+                            op.stored(), isZipContent(data), libRoots);
+                    writeEntry(zos, name, data, forceStored(forceStored, method), ze.getTime());
                 } else if (op != null && "nested".equals(op.op())) {
                     byte[] child = nestedChildren.get(name);
                     if (child == null)
                         throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
                                 "nested op without materialized child bytes").param("path", name);
-                    int method = op.stored() ? ZipEntry.STORED : ze.getMethod();
-                    writeEntry(zos, name, child, method, ze.getTime());
+                    int method = WriteMethods.decideMethod("nested", name, ze.getMethod(),
+                            op.stored(), true, libRoots);
+                    writeEntry(zos, name, child, forceStored(forceStored, method), ze.getTime());
                 } else {
                     // unchanged: preserve content, method and time
                     writeEntry(zos, name, read(base, ze), ze.getMethod(), ze.getTime());
@@ -110,9 +128,13 @@ public final class JarSplicer {
                     .sorted((x, y) -> ContainerView.compareUtf8(x.path(), y.path()))
                     .toList();
             adds.forEach(o -> byPath.remove(o.path()));
-            for (Op add : adds)
-                writeEntry(zos, add.path(), blobSource.apply(add.target().raw()),
-                        ZipEntry.DEFLATED, FIXED_TIME_MILLIS);
+            for (Op add : adds) {
+                byte[] data = blobSource.apply(add.target().raw());
+                int method = WriteMethods.decideMethod("add", add.path(), ZipEntry.DEFLATED,
+                        add.stored(), isZipContent(data), libRoots);
+                writeEntry(zos, add.path(), data, forceStored(forceStored, method),
+                        FIXED_TIME_MILLIS);
+            }
             if (!byPath.isEmpty())
                 throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
                         "ops reference paths absent from base and not adds")
@@ -170,19 +192,64 @@ public final class JarSplicer {
 
     public static void writeEntry(ZipOutputStream zos, String name, byte[] data, int method, long time)
             throws IOException {
+        writeEntry(zos, name, time, method, () -> new ByteArrayInputStream(data));
+    }
+
+    /**
+     * §7.4 STORED two-pass streaming write: the local file header carries
+     * uncompressed size, compressed size (= size) and CRC32 before the data,
+     * and no data descriptor is emitted. Pass 1 counts size/CRC from the
+     * content stream; pass 2 writes the bytes. The entry is never re-buffered
+     * on the write path (file/blob-backed stream openers plug in here).
+     */
+    public static void writeEntry(ZipOutputStream zos, String name, long time, int method,
+            StreamOpener opener) throws IOException {
         ZipEntry e = new ZipEntry(name);
         if (time >= 0)
             e.setTime(time);
         e.setMethod(method);
         if (method == ZipEntry.STORED) {
-            e.setSize(data.length);
-            CRC32 crc = new CRC32();
-            crc.update(data);
-            e.setCrc(crc.getValue());
+            long[] sizeCrc = countPass(opener); // pass 1: counting stream
+            e.setSize(sizeCrc[0]);
+            e.setCrc(sizeCrc[1]);
         }
         zos.putNextEntry(e);
-        zos.write(data);
+        try (InputStream in = opener.open()) { // pass 2: content write
+            byte[] buf = new byte[1 << 16];
+            int r;
+            while ((r = in.read(buf)) != -1)
+                zos.write(buf, 0, r);
+        }
         zos.closeEntry();
+    }
+
+    /** Content source opened once per pass; never buffered whole. */
+    public interface StreamOpener {
+        InputStream open() throws IOException;
+    }
+
+    private static long[] countPass(StreamOpener opener) throws IOException {
+        CRC32 crc = new CRC32();
+        long size = 0;
+        try (InputStream in = opener.open()) {
+            byte[] buf = new byte[1 << 16];
+            int r;
+            while ((r = in.read(buf)) != -1) {
+                size += r;
+                crc.update(buf, 0, r);
+            }
+        }
+        return new long[] { size, crc.getValue() };
+    }
+
+    private static int forceStored(boolean forceStored, int method) {
+        return forceStored ? ZipEntry.STORED : method;
+    }
+
+    /** NESTED-identification of blob bytes: zip magic, content-based (§3.3). */
+    private static boolean isZipContent(byte[] data) {
+        return data.length >= 4 && data[0] == 'P' && data[1] == 'K'
+                && ((data[2] == 3 && data[3] == 4) || (data[2] == 5 && data[3] == 6));
     }
 
     private static byte[] read(ZipFile zip, ZipEntry ze) throws IOException {

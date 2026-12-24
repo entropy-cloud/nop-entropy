@@ -376,8 +376,15 @@ public final class DirPatchApplier {
             }
         }
         Path spliced = JarSplicer.splice(childBaseFile, child.ops(), container.blobs()::get,
-                nestedChildren);
+                nestedChildren,
+                io.nop.jarpatch.core.layout.SpringBootLayouts
+                        .enforcementLibRoots(child.targetLayout()),
+                false);
         try {
+            // nested archives inside a dir container are archive artifacts:
+            // §7.4 rebuild layout re-validation (plan 2669 Phase 3)
+            io.nop.jarpatch.core.layout.SpringBootLayouts.validateRebuilt(
+                    new io.nop.jarpatch.core.scanner.JarScanner().scan(spliced));
             return Files.readAllBytes(spliced);
         } finally {
             Files.deleteIfExists(spliced);

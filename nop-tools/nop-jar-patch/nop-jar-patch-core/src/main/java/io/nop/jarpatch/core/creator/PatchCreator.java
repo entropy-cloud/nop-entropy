@@ -51,7 +51,7 @@ public final class PatchCreator {
     /** create options. */
     public record Options(boolean allowLarger, boolean preferReplaceAll, boolean dryRun,
             boolean noRecursive, boolean strictLayout, boolean fixDerived, boolean dropLayers,
-            boolean stripSignatures) {
+            boolean stripSignatures, boolean forceStored) {
         public Options(boolean allowLarger, boolean preferReplaceAll) {
             this(allowLarger, preferReplaceAll, false, false, false, false, false, false);
         }
@@ -59,7 +59,14 @@ public final class PatchCreator {
         public Options(boolean allowLarger, boolean preferReplaceAll, boolean dryRun,
                 boolean noRecursive, boolean strictLayout) {
             this(allowLarger, preferReplaceAll, dryRun, noRecursive, strictLayout, false,
-                    false, false);
+                    false, false, false);
+        }
+
+        public Options(boolean allowLarger, boolean preferReplaceAll, boolean dryRun,
+                boolean noRecursive, boolean strictLayout, boolean fixDerived,
+                boolean dropLayers, boolean stripSignatures) {
+            this(allowLarger, preferReplaceAll, dryRun, noRecursive, strictLayout, fixDerived,
+                    dropLayers, stripSignatures, false);
         }
 
         public static Options defaults() {
@@ -385,8 +392,6 @@ public final class PatchCreator {
         var targetAttrs = SpringBootLayouts.manifestAttrs(b.targetView);
         b.baseLayout = SpringBootLayouts.detect(b.baseView, baseAttrs);
         b.targetLayout = SpringBootLayouts.detect(b.targetView, targetAttrs);
-        boolean bootLayout = SpringBootLayouts.BOOT_JAR.equals(b.targetLayout)
-                || SpringBootLayouts.BOOT_WAR.equals(b.targetLayout);
         SpringBootLayouts.validate(b.baseLayout, b.baseView, baseAttrs, options.strictLayout());
         SpringBootLayouts.validate(b.targetLayout, b.targetView, targetAttrs,
                 options.strictLayout());
@@ -395,10 +400,7 @@ public final class PatchCreator {
                     "base and target layouts differ").param("base", b.baseLayout)
                     .param("target", b.targetLayout);
 
-        boolean boot = bootLayout;
-        long diffCost = 0;
-
-        // §5.5/§5.6 create normalization: strip signatures produces the effective
+        long diffCost = 0;        // §5.5/§5.6 create normalization: strip signatures produces the effective
         // target before diffing (explicit user request; all changes become ops)
         if (depth == 0 && options.stripSignatures()) {
             Stripped stripped = stripSignatures(target);
@@ -408,7 +410,7 @@ public final class PatchCreator {
                         new Options(options.allowLarger(), options.preferReplaceAll(),
                                 options.dryRun(), options.noRecursive(),
                                 options.strictLayout(), options.fixDerived(),
-                                options.dropLayers(), false),
+                                options.dropLayers(), false, options.forceStored()),
                         children, allBlobs);
             } finally {
                 Files.deleteIfExists(stripped.path());
@@ -417,11 +419,15 @@ public final class PatchCreator {
 
         for (EntryRecord te : b.targetView.entries()) {
             EntryRecord be = b.baseView.entry(te.path());
+            // --stored forcing (§5.8): encoded in the v1 op `stored` flag so
+            // apply reproduces the write decision byte-for-byte
+            boolean storedForced = options.forceStored() && depth == 0;
             if (be == null) {
                 byte[] data = b.targetView.entryBytes(te.path());
                 allBlobs.put(te.rawSha256(), data);
                 b.ops.add(new Op("add", te.path(), null,
-                        new EntryRef(te.rawSha256(), te.logical()), null, false, Map.of()));
+                        new EntryRef(te.rawSha256(), te.logical()), null, storedForced,
+                        Map.of()));
                 b.adds++;
                 diffCost += deflateCost(data);
             } else if (!be.logical().equals(te.logical())) {
@@ -430,13 +436,14 @@ public final class PatchCreator {
                 // the create and apply paths (plan 2669 Phase 1)
                 if (te.isNested() && !options.noRecursive()) {
                     nestedOrReplace(base, target, be, te, id, depth, options, b, children,
-                            allBlobs, boot);
+                            allBlobs);
                 } else {
                     byte[] data = b.targetView.entryBytes(te.path());
                     allBlobs.put(te.rawSha256(), data);
                     b.ops.add(new Op("replace", te.path(),
                             new EntryRef(be.rawSha256(), be.logical()),
-                            new EntryRef(te.rawSha256(), te.logical()), null, false, Map.of()));
+                            new EntryRef(te.rawSha256(), te.logical()), null, storedForced,
+                            Map.of()));
                     b.replaces++;
                     diffCost += deflateCost(data);
                 }
@@ -444,7 +451,8 @@ public final class PatchCreator {
                 byte[] data = b.targetView.entryBytes(te.path());
                 allBlobs.put(te.rawSha256(), data);
                 b.ops.add(new Op("replace", te.path(), new EntryRef(be.rawSha256(), be.logical()),
-                        new EntryRef(te.rawSha256(), te.logical()), null, false, Map.of()));
+                        new EntryRef(te.rawSha256(), te.logical()), null, storedForced,
+                        Map.of()));
                 b.replaces++;
                 b.serializationOnly = true;
                 diffCost += deflateCost(data);
@@ -482,8 +490,14 @@ public final class PatchCreator {
             b.metadataOnly = metadataOnly;
         }
 
-        // target.raw replay on the actual base bytes (§6.6-3)
-        Path replay = JarSplicer.splice(base, b.ops, allBlobs::get, b.nestedChildren);
+        // target.raw replay on the actual base bytes (§6.6-3). The writer
+        // decides the compression method itself per §5.8 (plan 2669 Phase 3):
+        // lib-root enforcement roots derive from targetLayout so create and
+        // apply decide identically; --stored forces this artifact's
+        // add/replace/nested entries STORED (top-level/root artifact only).
+        List<String> libRoots = SpringBootLayouts.enforcementLibRoots(b.targetLayout);
+        Path replay = JarSplicer.splice(base, b.ops, allBlobs::get, b.nestedChildren,
+                libRoots, depth == 0 && options.forceStored());
         try {
             b.replayBytes = Files.readAllBytes(replay);
             b.replayRaw = shaHex(b.replayBytes);
@@ -503,7 +517,7 @@ public final class PatchCreator {
     /** §6.4 nested cost choice: child patch vs whole-entry replace. */
     private void nestedOrReplace(Path baseFile, Path targetFile, EntryRecord be, EntryRecord te,
             String parentId, int depth, Options options, Built parent,
-            List<Map<String, Object>> children, Map<String, byte[]> allBlobs, boolean boot)
+            List<Map<String, Object>> children, Map<String, byte[]> allBlobs)
             throws IOException {
         Path baseChild = extractEntry(baseFile, be.path());
         Path targetChild = extractEntry(targetFile, te.path());
@@ -515,10 +529,16 @@ public final class PatchCreator {
                     + OP_OVERHEAD;
             long fullCost = deflateCost(parent.targetView.entryBytes(te.path()));
             if (childCost < fullCost) {
-                // nested op: bytes are rebuilt by the child artifact (not a parent blob)
+                // nested op: bytes are rebuilt by the child artifact (not a parent
+                // blob). §5.8 method decision: the parent-level target entry's
+                // actual method takes precedence, recorded in op.stored so apply
+                // reproduces it; lib-root enforcement is writer-side (§5.8 table).
                 parent.ops.add(new Op("nested", te.path(),
                         new EntryRef(be.rawSha256(), be.logical()),
-                        new EntryRef(child.replayRaw, te.logical()), child.id, boot, Map.of()));
+                        new EntryRef(child.replayRaw, te.logical()), child.id,
+                        te.method() == java.util.zip.ZipEntry.STORED
+                                || (options.forceStored() && depth == 0),
+                        Map.of()));
                 parent.nestedCount++;
                 parent.nestedChildren.put(te.path(), child.replayBytes);
                 children.add(artifactMap(child, child.deployPath));
@@ -594,8 +614,10 @@ public final class PatchCreator {
                         "logical", op.target().logical())));
             if (op.artifactId() != null)
                 om.put("artifact", op.artifactId());
-            if ("nested".equals(op.op()))
-                om.put("stored", op.stored());
+            // v1 write method decision record: nested = §5.8 target-method
+            // precedence; add/replace = --stored forcing (omitted when false)
+            if (op.stored())
+                om.put("stored", true);
             ops.add(om);
         }
         m.put("ops", ops);

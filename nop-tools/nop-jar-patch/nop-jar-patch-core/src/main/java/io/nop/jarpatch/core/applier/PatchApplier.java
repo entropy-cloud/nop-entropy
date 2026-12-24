@@ -270,6 +270,10 @@ public final class PatchApplier {
                     throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
                             "rebuilt logical differs from target")
                             .param("artifact", m.artifact().id());
+                // §7.4 rebuild layout re-validation (plan 2669 Phase 3): the
+                // staged archive output must satisfy the same layout policy as
+                // create (lib-root STORED etc.); violation → NJP-LAYOUT-INVALID
+                io.nop.jarpatch.core.layout.SpringBootLayouts.validateRebuilt(sv);
                 String sRaw = sha(s);
                 if (options.mode() == Mode.EXACT && !sRaw.equals(m.artifact().target().raw()))
                     throw new JarPatchException(JarPatchErrors.TARGET_RAW_MISMATCH,
@@ -415,6 +419,10 @@ public final class PatchApplier {
                         throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
                                 "materialized child logical differs from target")
                                 .param("child", child.id());
+                    // §7.4 rebuild layout re-validation (plan 2669 Phase 3):
+                    // nested child archives are archive artifacts too
+                    io.nop.jarpatch.core.layout.SpringBootLayouts.validateRebuilt(
+                            new JarScanner().scan(childStaged));
                     nestedChildren.put(op.path(), childBytes);
                 } finally {
                     Files.deleteIfExists(childStaged);
@@ -424,7 +432,10 @@ public final class PatchApplier {
             }
         }
         return JarSplicer.splice(baseFile, artifact.ops(), container.blobs()::get,
-                nestedChildren);
+                nestedChildren,
+                io.nop.jarpatch.core.layout.SpringBootLayouts
+                        .enforcementLibRoots(artifact.targetLayout()),
+                false);
     }
 
     private static Path extractEntry(Path jar, String entryPath) throws IOException {

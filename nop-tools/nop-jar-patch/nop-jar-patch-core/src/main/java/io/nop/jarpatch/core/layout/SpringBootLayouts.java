@@ -29,6 +29,8 @@ public final class SpringBootLayouts {
     public static final String ATTR_LAYERS_INDEX = "Spring-Boot-Layers-Index";
     public static final String CLASSPATH_IDX = "BOOT-INF/classpath.idx";
     public static final String LAYERS_IDX = "BOOT-INF/layers.idx";
+    /** Second war lib root (design §5.3, plan 2669 Phase 3). */
+    public static final String WAR_LIB_PROVIDED = "WEB-INF/lib-provided";
 
     private SpringBootLayouts() {
     }
@@ -115,11 +117,22 @@ public final class SpringBootLayouts {
         if (war && attrs.containsKey(ATTR_LAYERS_INDEX))
             throw invalid("war must not declare " + ATTR_LAYERS_INDEX);
 
-        // nested jars directly under the lib root must be STORED (§5.2 invariant 2)
-        for (EntryRecord e : view.entries())
-            if (e.isNested() && e.path().startsWith(libRoot + "/")
-                    && e.method() != java.util.zip.ZipEntry.STORED)
-                throw invalid("nested lib jar is not STORED").param("path", e.path());
+        // nested jars DIRECTLY under any lib root must be STORED (§5.2/§5.3/§5.8);
+        // war additionally checks WEB-INF/lib-provided (plan 2669 Phase 3)
+        List<String> enforcementRoots = enforcementLibRoots(layout);
+        if (!enforcementRoots.contains(libRoot))
+            enforcementRoots = prepend(enforcementRoots, libRoot);
+        for (EntryRecord e : view.entries()) {
+            if (!e.isNested())
+                continue;
+            for (String root : enforcementRoots) {
+                String prefix = root + "/";
+                if (e.path().startsWith(prefix)
+                        && e.path().indexOf('/', prefix.length()) < 0
+                        && e.method() != java.util.zip.ZipEntry.STORED)
+                    throw invalid("nested lib jar is not STORED").param("path", e.path());
+            }
+        }
 
         // index content checks need readable bytes; nested (materialization-free)
         // views may not carry bytes — degrade to a warning instead of failing
@@ -260,6 +273,37 @@ public final class SpringBootLayouts {
 
     private static String stripSlash(String s) {
         return s == null ? null : (s.endsWith("/") ? s.substring(0, s.length() - 1) : s);
+    }
+
+    /**
+     * Default lib roots for the §5.8 writer-side method enforcement. Create
+     * and apply derive the SAME roots from the artifact's targetLayout alone,
+     * so both sides decide identically (manifest attribute overrides of
+     * {@code Spring-Boot-Lib} are validated, not used for this default).
+     */
+    public static List<String> enforcementLibRoots(String layout) {
+        if (BOOT_JAR.equals(layout))
+            return List.of("BOOT-INF/lib");
+        if (BOOT_WAR.equals(layout))
+            return List.of("WEB-INF/lib", WAR_LIB_PROVIDED);
+        return List.of();
+    }
+
+    /**
+     * §7.4 rebuild post-verification (plan 2669 Phase 3): detect + validate a
+     * staged archive output exactly like create does. Violations throw
+     * {@code NJP-LAYOUT-INVALID}.
+     */
+    public static void validateRebuilt(ContainerView view) {
+        Map<String, String> attrs = manifestAttrs(view);
+        validate(detect(view, attrs), view, attrs, false);
+    }
+
+    private static List<String> prepend(List<String> list, String item) {
+        List<String> out = new ArrayList<>(list.size() + 1);
+        out.add(item);
+        out.addAll(list);
+        return out;
     }
 
     private static JarPatchException invalid(String msg) {

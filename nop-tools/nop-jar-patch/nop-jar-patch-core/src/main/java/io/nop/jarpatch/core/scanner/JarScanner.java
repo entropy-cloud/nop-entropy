@@ -72,6 +72,14 @@ public final class JarScanner {
             if (ze.isDirectory())
                 continue; // logical model ignores directories (design §3.3)
 
+            // §5.8 intake: only STORED(0) and DEFLATED(8) are supported; any
+            // other method (e.g. encrypted/AES vendor methods) fails closed
+            int method = ze.getMethod();
+            if (method != ZipEntry.STORED && method != ZipEntry.DEFLATED)
+                throw new JarPatchException(JarPatchErrors.LAYOUT_INVALID,
+                        "entry compression method is neither STORED nor DEFLATED")
+                        .param("path", name).param("method", method);
+
             DigestResult res = countAndDigest(zip, ze);
             uncompressedTotal += res.uncompressed;
             if (uncompressedTotal > totalUncompressedBudget)

@@ -42,6 +42,11 @@ public class CreateCommand implements Callable<Integer> {
     @Option(names = {"--dry-run"}, description = "validate but do not write output")
     private boolean dryRun;
 
+    @Option(names = {"--stored"}, description = "force entries written by the patch "
+            + "(add/replace/nested) of the root artifact to STORED (§5.8 write-time "
+            + "method policy; unchanged entries keep their original method)")
+    private boolean stored;
+
     @Override
     public Integer call() throws Exception {
         CreateReport r;
@@ -61,7 +66,7 @@ public class CreateCommand implements Callable<Integer> {
                         "either --base/--target or --base-tree/--target-tree is required");
             var creator = new PatchCreator();
             var options = new PatchCreator.Options(allowLarger, preferReplaceAll, dryRun,
-                    false, false, false, false, false);
+                    false, false, false, false, false, stored);
             r = creator.create(base, target, output, options);
         }
         System.out.println("strategy=" + r.strategy()
