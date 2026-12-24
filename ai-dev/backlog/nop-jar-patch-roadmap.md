@@ -128,16 +128,27 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 
 - 52. **[Feature]** `DirScanner`：遍历目录树 → 虚拟 `ContainerView`（相对路径 → SHA-256，符号链接拒绝，保留文件权限/时间戳语义），语义对齐 `JarScanner`；patch 格式不变。 — `done`（DirScanner + DirScanner.DirEntry/DirView；DirUpgradeTest identity 断言）
 - 53. **[Feature]** `DirSplicer`：虚拟视图写回磁盘（新增/替换/删除文件），先写临时目录再原子切换（复用 Wave 4 journal/lock），语义对齐 `JarSplicer`。 — `done`（staging+ATOMIC_MOVE；base 不可变断言；路径逃逸拒绝；Put/Delete sealed ops）
-- 54. **[Feature]** 目录 patch create/apply：`DirDiffCreator`（目录 → 目录 diff）+ `DirPatchApplier`（patch → 目录升级），dry-run 零写入。 — `done`（DirSplicer.diff 计算 Put/Delete ops + splice 原子产出；dry-run= 只 diff 不 splice）
-- 55. **[Feature]** `--mode=upgrade` 约定：升级包语义 = patch 中列出的文件要被替换，未列出不受影响；禁用 `replace-all`；删除文件需 dry-run 预检告警。 — `done`（现有 add/replace/remove op 语义即该约定，已实测确认；CLI `--mode=upgrade` 别名随 Wave 6 参数面补齐）
+- 54. **[Feature]** 目录 patch create/apply：`DirDiffCreator`（目录 → 目录 diff）+ `DirPatchApplier`（patch → 目录升级），dry-run 零写入。 — `in-progress`（仅 DirSplicer.diff 平铺原型：按整文件 Put/Delete 计算差异；未接入 create/apply、无递归子容器、无 dry-run 契约，见 Wave 9）
+- 55. **[Feature]** `--mode=upgrade` 约定：升级包语义 = patch 中列出的文件要被替换，未列出不受影响；禁用 `replace-all`；删除文件需 dry-run 预检告警。 — `todo`（“升级包=普通 diff”语义已确认，但 `--mode=upgrade` 预检与删除告警未落地，见 WI61）
 - 56. **[Test]** patch 后 jar 可启动验证：真实 nop-cli 54MB patch 后 `java -jar ... --help` 成功退出 0（真实启动冒烟）。 — `done`（NopCliStartupAfterPatchTest：真实路径 _vfs/nop/core/app.module.yaml 修改 → patch 1728B (0.003%) → applied → Quarkus 启动 + picocli help exit=0；322s）
-- 57. **[Test]** 目录升级实测：真实解包应用目录（nop-ib 解包或自造部署树）目录级 patch create → apply → 升级后运行验证。 — `done`（RealDeploymentDirUpgradeTest：~/nop-ib 真实部署目录 diff(README+marker) → splice → 升级树与 target 逐条目 sha256 一致 + 升级后 nop-ib.jar --help exit=0）
-- ★ **Milestone M8：任意 ZIP/目录级差分升级可用，patch 后真实启动验证通过**（unlocks when 52–57 done）— **已达成（2026-12-24）**；nop-cli 54MB patch 1728B 启动 exit=0 + ~/nop-ib 目录级升级 + 升级后 jar 启动 exit=0；附 watch-only：PatchCreator 在"逻辑相同、raw 不同"容器间产出全量 patch 而非空 patch（重压缩场景），待逻辑对齐 diff 修正
+- 57. **[Test]** 目录升级实测：真实解包应用目录（nop-ib 解包或自造部署树）目录级 patch create → apply → 升级后运行验证。 — `done`（平铺文件级：RealDeploymentDirUpgradeTest：~/nop-ib 目录 diff(README+marker) → splice → 升级树与 target 逐条目 sha256 一致 + 升级后 nop-ib.jar --help exit=0；目录内嵌套归档递归 patch 见 WI62/64）
+- ★ **Milestone M8：任意 ZIP/目录级差分升级可用，patch 后真实启动验证通过**（unlocks when 52–57 done）— 范围限定为：任意 ZIP 文件 patch 后启动实测通过 + 平铺目录文件替换实测通过；**递归容器（zip-in-zip、目录内嵌套 jar 递归补丁）、STORED 布局策略与流式内存契约未达成，见 Wave 9 / M9**。附 watch-only：PatchCreator 在逻辑相同/raw 不同的重压缩场景按 §6.3 产生 replace 序列化差异（§6.5 触发 replace-all 全量包），非缺陷，design 已定义。
+
+### Wave 9 — 全应用递归容器、布局方法约定与流式管道（2026-12-24 增补）
+
+- 58. **[Feature]** 递归容器模型 v2：嵌套识别按内容（任意 ZIP 条目，含 zip-in-zip/`.zip`/`.ear`/改名条目；归档后缀但解析失败拒绝 `NJP-NESTED-INVALID`）；深度统一取 `Limits.MAX_DEPTH` 并在超限时拒绝（移除 creator `depth<3` 静默回落）；`logicalModel: nop-jar-logical-v2` 与目录 Merkle `nop-jar-dir-v1`/`nop-jar-dir-raw-v1`；`formatVersion: 2` 读取与写出、v2 schema 与 fixtures。
+- 59. **[Feature]** 目录容器一等公民：`kind: dir` 顶层 artifact（`dirLogical` 覆盖目录内每个文件与嵌套归档）；`create --base-tree/--target-tree` 生成单 dir 根补丁；`apply --base-dir` 按清单自描述识别目录容器并递归物化；目录 output/in-place/overwrite、staging、journal、锁、备份、权限保留、未变化文件由 Merkle 绑定。
+- 60. **[Feature]** 压缩方法与布局写时策略：v2 op `method` 字段准确保存目标方法；Spring Boot/ WAR lib 根下嵌套归档在 add/replace/nested 全形态强制 STORED（新增 lib 不得 DEFLATED）；`--stored`；新条目默认 DEFLATED 且已压缩类型默认 STORED；STORED 两遍流式写 size/CRC、不写 data descriptor；apply 重建后重跑 `validate`，违反即 `NJP-LAYOUT-INVALID`。
+- 61. **[Feature]** 策略配置与删除语义：`--strategy-config` JSON（`default`/`rules`，`strategy: auto|nested|replace|replace-all`，`delete: allow|deny`；最后匹配生效；默认 auto 按成本决策）；diff 自动派生 `remove`（文件/整个嵌套归档/子 artifact 内部条目）；`--mode=upgrade` 预检与删除告警；错误码 `NJP-POLICY-VIOLATION`/`NJP-STRATEGY-INVALID`；apply 不读配置、清单 op 形态自描述。
+- 62. **[Feature]** 递归 merge：`merge` 支持目录容器与递归嵌套树（zip-in-zip、目录内 jar），按 `--strategy-config` 对最终重 diff 重新决策，丢弃中间 blob、不继承签名；合并输出等价于按序应用。
+- 63. **[Feature]** 流式/惰性管道（§7.11）：`BlobStore` 抽象（补丁容器 ZipFile 随机读流 / 磁盘暂存内容寻址）；`PatchCreator` 去除 `Files.readAllBytes(target)`、`Map<String,byte[]>` blob/replay/nestedChildren（改临时文件/流式计数）；`PatchApplier.materialize` 去 `Map<String,byte[]>`，子 artifact 以临时文件流式物化；`PatchContainerReader/Writer` 流式 blob 与惰性校验；`DirScanner/DirSplicer` 流式；内存上界 O(条目元数据 + 清单 + 缓冲)。
+- 64. **[Test]** 真实矩阵：3 层 zip-in-zip 递归 patch；Spring Boot 样本升级 lib（含新增 lib，断言 STORED）+ `java -jar` 启动；解包 Boot 目录升级（目录内 lib jar 递归 patch）后启动；`~/nop-ib` 递归目录升级；删除文件/整 jar/内部条目；策略配置正反例；递归 merge 等价；`-Xmx256m` 处理 GB 级/大单条目不 OOM；生产热路径 `readAllBytes`/`ByteArrayOutputStream` 承载容器或载荷的静态门禁。
+- ★ **Milestone M9：全应用递归容器（zip-in-zip / dir）与 STORED 布局约定正确、流式有界内存、真实启动矩阵通过**（unlocks when 58–64 done）
 
 ## Dependencies & Notes
 
 - **Wave 0 是硬前置**：G1-G5 与线格式 schema/fixture 未裁定前不写持久化格式代码；证据/裁定记录放 `ai-dev/analysis/` 与对应 plan。
-- **实现顺序**：W1 身份/安全读取 → W2 plain 单 jar + dry-run 基础 → W3 嵌套/Boot 布局 → W4 多 jar 事务/签名 → W5 merge → W6 CLI/平台集成 → W7 GA。merge 依赖 create+apply 的单/多 artifact 与嵌套能力；dry-run 随各命令能力同步实现并在 W2/W4/W5 分别验收。
+- **实现顺序**：W1 身份/安全读取 → W2 plain 单 jar + dry-run 基础 → W3 嵌套/Boot 布局 → W4 多 jar 事务/签名 → W5 merge → W6 CLI/平台集成 → W7 GA → W8 目录原型与真实启动实测 → W9 全应用递归容器、STORED 布局策略与流式管道。merge 依赖 create+apply 的单/多 artifact 与嵌套能力；dry-run 随各命令能力同步实现并在 W2/W4/W5 分别验收。
 - **安全不是收尾波次**：intake 对抗语料在 W1，签名/布局 fail-closed 在 W3/W4，崩溃注入在 W4，合并/中间 blob 风险在 W5；W7 只做加固与性能。
 - **每个里程碑须有独立 closure audit**：验收对照 Gate 与 Oracle，不以“代码已写”代替实测；Spring Boot 启动、Windows 锁与崩溃恢复用例必须真跑。
 - **不碰 protected areas**：新增独立工具模块，不修改 `nop-core` 的 zip 抽象；触碰 `nop-cli-core` 注册点须按约定（新增文件 + 注册 + pom 依赖）。

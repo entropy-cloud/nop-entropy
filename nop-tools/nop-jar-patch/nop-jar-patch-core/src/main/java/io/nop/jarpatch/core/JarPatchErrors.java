@@ -119,6 +119,10 @@ public final class JarPatchErrors {
     public static final String MERGE_CONFLICT = "NJP-MERGE-CONFLICT";
     /** id/path mapping conflict between workspace and inputs. */
     public static final String MERGE_MAPPING_CONFLICT = "NJP-MERGE-MAPPING-CONFLICT";
+    /** Strategy config forced an operation that is not allowed (design §6.4). */
+    public static final String POLICY_VIOLATION = "NJP-POLICY-VIOLATION";
+    /** Strategy config is malformed or has unknown fields (design §6.4). */
+    public static final String STRATEGY_INVALID = "NJP-STRATEGY-INVALID";
 
     // --- layout (§5.2, §5.3, §5.5) ---
     /** classpath.idx slot inheritance / addition ambiguous. */

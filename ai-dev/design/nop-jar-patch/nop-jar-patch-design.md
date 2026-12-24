@@ -128,8 +128,8 @@ logicalDigest(container):
 | 重复条目名 | **拒绝** `NJP-ENTRY-DUPLICATE` | 重复条目使“名字 → 内容”不成立，ZipInputStream/JarFile 行为不同 |
 | 目录条目 | 逻辑模型忽略；splice 写入时保留 | 目录条目无内容语义 |
 | 条目长度、条目数、总解压量、压缩比 | 受 §8.4 限额约束 | 防炸弹 |
-| 嵌套识别 | 条目名以 `.jar`/`.war`（大小写敏感）结尾且解压内容以 `PK\x03\x04` 或 `PK\x05\x06` 开头 → `NESTED`；否则 `FILE` | 只由名字与内容决定，不看目录、选项或预算 |
-| 嵌套 jar 无法解析/超预算 | 拒绝 `NJP-NESTED-INVALID` / `NJP-LIMIT-DEPTH` | 身份必须是完整递归的结果；不静默降级为普通文件 |
+| 嵌套识别 | 内容判定：解压内容以 ZIP 本地文件头魔数（`PK\x03\x04`）或空归档目录（`PK\x05\x06`）开头，且中央目录可解析 → `NESTED`（不看扩展名，覆盖 zip-in-zip、`.jar`/`.war`/`.zip`/`.ear` 及改名条目）；名字以归档后缀（`.jar`/`.war`/`.zip`/`.ear`/`.jmod`，大小写敏感）结尾但魔数不符或解析失败 → 拒绝 `NJP-NESTED-INVALID`；其余 → `FILE` | 只由内容决定，不看目录、选项或预算；模型版本见 §3.7 与 §4.6（v1 旧模型仅按 `.jar`/`.war` 名称判定） |
+| 嵌套容器无法解析/超预算 | 拒绝 `NJP-NESTED-INVALID` / `NJP-LIMIT-DEPTH` | 身份必须是完整递归的结果；不静默降级为普通文件 |
 
 ### 3.4 嵌套条目的双摘要
 
@@ -172,6 +172,45 @@ verifyTarget(actual, mode):
 单一 `fileRaw` 作为身份在真实工程中不可用：Maven 重新打包会改变时间戳与条目顺序，不同 JDK 的 deflate 输出可能不同，Spring Boot repackage 会重写 manifest 与嵌套 jar。结果是“内容完全相同的两个 jar，整体 SHA 不同”，patch 无法匹配 base，也无法声明可复现的 target。
 
 反过来只用 `containerLogical` 也不够：它不能发现“内容相同但序列化被篡改/损坏”的情况，也不能满足需要逐字节一致的部署校验。因此保留 `fileRaw` 作为快速路径与可选精确性约束，而不是权威身份。
+
+### 3.7 全应用递归模型与容器种类
+
+部署对象统一为**递归容器树**：节点种类 `dir`（文件系统目录）、`jar`（任意 ZIP 归档：jar/war/zip/ear 以及嵌套 zip）、`file`（叶子文件）。递归无例外：
+
+- **目录节点**的子项是文件或归档；**归档节点**的条目是文件或嵌套归档（zip-in-zip）；嵌套归档的子项同样递归。嵌套识别按 §3.3 的内容判定，与名字/后缀无关（`.zip` 里有 `.zip` 里有 `.jar` 同样成立）。
+- 递归身份扫描对任何 diff 策略（`--no-recursive`）、成本预算或深度预算都不降级；深度超过 `Limits.MAX_DEPTH` 一律拒绝 `NJP-LIMIT-DEPTH`，嵌套内容损坏拒绝 `NJP-NESTED-INVALID`。深度计数从外层 artifact 起每进入一层嵌套归档/目录 +1；没有“到某一层就悄悄当普通文件”的回落。
+
+**目录容器身份**（`kind: dir`）：
+
+```text
+dirLogical = SHA256("nop-jar-dir-v1" || 0x00 ||
+    for (path, kind, logical) sorted by UTF-8(path) over全部文件与嵌套归档:
+        u32be(len(UTF8(path))) || UTF8(path) || kindByte || logical(32))
+
+dirRaw = SHA256("nop-jar-dir-raw-v1" || 0x00 ||
+    for (path, entryRaw) sorted by UTF-8(path) over全部文件与嵌套归档:
+        u32be(len(UTF8(path))) || UTF8(path) || entryRaw(32))
+```
+
+- 目录条目仅指直接或间接包含的**文件**与**嵌套归档**（相对路径、`/` 分隔）；目录自身、空目录、时间戳、权限位、属主不进入身份。
+- 嵌套归档条目的 `kind = NESTED`、`entryLogical = containerLogical`、`entryRaw = sha256(文件字节)`；普通文件 `kind = FILE`、`entryLogical = entryRaw = sha256(文件字节)`。
+- 目录的 `fileRaw` 即 `dirRaw`（exact 模式用），逻辑身份即 `dirLogical`。目录没有“压缩方法”。
+
+**顶层对象与更新范围**（清单记录什么）：
+
+| 形态 | 顶层 artifact | 身份覆盖范围 | 清单记录 |
+|---|---|---|---|
+| 单个归档（jar/war/zip） | 一个 `kind: jar` 根 | `containerLogical` 递归覆盖全部条目（含嵌套归档的内部内容） | 只列**变化**条目的 ops 与**变化**的嵌套子 artifact；未变化条目不建节点，由根摘要绑定 |
+| 目录部署（解包应用，`--base-tree/--target-tree`） | 一个 `kind: dir` 根 | `dirLogical` 递归覆盖目录内**每一个文件**与嵌套归档 | 只列变化路径的 ops（add/remove/replace/nested）与变化的嵌套子 artifact；未列出的文件由根的 base/target 摘要绑定不变 |
+| 应用集合（Maven 仓库布局，`--base-dir/--target-dir`） | 多个顶层 artifact | `baseSet/targetSet.digest` 覆盖每个顶层对象的 `(id, path, kind, layout, logical)` | 每个顶层对象一条记录；其内部变化按自身（归档/目录）规则展开 |
+
+因此：
+
+- “jar 整体一个签名”成立：一个归档的 `base.logical`/`target.logical` 是对全部内部条目递归计算的 Merkle 根，未变化的内部文件无需逐个写进清单；只要任何未列出的条目变了，base 匹配或 target 后置校验必然失败。
+- “dir 逐个文件统计锁定范围”成立：目录根摘要是对每个文件/嵌套归档的 Merkle 根，任何未列出的文件变化都会使实际目录的 `dirLogical` 与声明的 base/target 不相等而被拒绝；清单只承载差异，不承载全量清单。
+- 顶层 `targetSet.digest` 始终绑定部署映射（`path`）与目标摘要，不因形态而改变。
+
+**目录上的 ops** 与归档同语义：`path` 相对目录根（`/` 分隔）；`add`/`replace`（载荷为文件字节 blob，`target.raw == target.logical`）、`remove`（删除文件或整个嵌套归档；不按目录前缀删除，空目录不进入身份、apply 可清理）、`nested`（目录中的归档子项由子 artifact 递归重建，`method` 对目录层无意义但子归档内部遵守其自身布局）；`replace-all` 不允许作用于 `dir` artifact（目录不整体用一个 blob 替换，但顶层单个归档 artifact 仍可使用）。目录输入的每次应用都先写暂存树/暂存文件再原子切换（§7）。
 
 ---
 
@@ -230,7 +269,7 @@ Artifact：
 |---|---|---|
 | `id` | string | 稳定标识；根为 `root`，嵌套约定 `parent!/entryPath`；**从不被解析**，父子关系由 `parent`/`entryPath` 表达 |
 | `path` | string | 相对 base/target 根的路径；根 artifact 可为显式文件名 |
-| `kind` | string | `"jar"`（v1 唯一） |
+| `kind` | string | 容器种类：`"jar"`（ZIP 归档，含 war/zip/ear）或 `"dir"`（解包目录，仅 v2）；v1 只允许 `"jar"` |
 | `baseLayout` | string\|null | 父级 side 的布局；`base` 为 null 时为 null |
 | `targetLayout` | string | 结果布局：`plain` / `spring-boot-jar` / `spring-boot-war` / `unknown`；必须与实际检测结果一致 |
 | `parent` | string\|null | 父 artifact id；根为 null |
@@ -252,6 +291,13 @@ Operation（按 `op` 判别；除 `replace-all` 外 `path` 必填）：
 | `replace-all` | `target` | 整个 artifact 用载荷 blob `target.raw` 替换；必须独占 `ops`，不要求 `path` |
 
 仅 `add`、`replace`、`replace-all` 三类操作的 `target.raw` 必须出现在 `blobs` 中并且被至少一个此类操作引用；`remove`、`nested`、artifact 级 `base`/`target` 的摘要只是期望值，不在 `blobs` 中。
+
+**`formatVersion: 2` 的增量**（读取端同时接受 1 与 2；v1 语义与 schema 保持不变；写入端在需要 v2 能力时写 2）：
+
+- artifact `kind` 允许 `"dir"`；目录节点的 `base`/`target` 按 §3.7 使用 `dirLogical`/`dirRaw`，`baseLayout`/`targetLayout` 取 `plain`。
+- `add`/`replace`/`nested` 增加 `method` 字段：`"STORED" | "DEFLATED"`，表示写入后该条目在父容器中的压缩方法；`nested` 的 `stored` 布尔字段由 `method == "STORED"` 取代。读取 v1 包时缺省按 v1 规则推导（`nested` 用 `stored`，`add` 为 `DEFLATED`，`replace` 保留 base 方法）。
+- 默认 `logicalModel` 为 `nop-jar-logical-v2`：嵌套识别按 §3.3 内容判定、支持目录 Merkle（§3.7）；`nop-jar-logical-v1` 只用于纯归档且按扩展名判定的旧包。模型标识随 §4.6 独立演进。
+- v2 schema 见同目录 `nop-jar-patch-manifest-v2.schema.json`；v1 的 `nop-jar-patch-manifest.schema.json` 原样保留。
 
 示例（canonical 键序；哈希用重复字符占位，真实值必须是 64 位小写 hex）：
 
@@ -360,7 +406,7 @@ setDigest(side) =
 
 ### 4.6 版本演进
 
-- `formatVersion` 是整数主版本；读取端只接受 `1`。任何语义变化（字段含义、op 语义、摘要输入）必须递增。
+- `formatVersion` 是整数主版本；读取端接受 `1` 与 `2`（2 的增量见 §4.3），拒绝 `>2` 或 `<1`。任何语义变化（字段含义、op 语义、摘要输入）必须递增。
 - 兼容的附加信息只能放在 manifest 根对象的 `x-` 字段；其他任何位置的未知字段一律拒绝（不是忽略）。schema 使用判别联合并关闭未知属性。
 - `logicalModel` 与 `formatVersion` 分离：规范化算法变化递增 `logicalModel`，所有摘要随之失效。
 - `writerProfile` 与格式分离：writer 的排序/压缩/元数据策略变化递增 profile；`--verify=exact` 只在 profile 相同且当前实现提供该确定性 profile 时成立。
@@ -408,7 +454,7 @@ setDigest(side) =
 | `META-INF/INDEX.LIST` | 校验引用的 jar/包是否存在；默认警告，`create --fix-derived` 可删除/重建 effective target 中的该条目。 |
 | `Class-Path` | manifest 中的相对 URL：若指向集合内被删除/改名的文件，默认失败；外部路径只告警。 |
 | `Bundle-ClassPath` | OSGi：每个非 `.` 条目必须存在；嵌套 jar 按普通嵌套处理；默认校验，完整 OSGi 语义不在 v1。 |
-| 压缩方法 | splice 保留原条目方法；新条目默认 DEFLATED；Spring Boot lib 根下的嵌套 jar 强制 STORED；`jar build --stored` 全局 STORED。 |
+| 压缩方法 | 方法属于物理属性（不进入逻辑身份），但布局约束使其影响可运行性：未变化条目保留原方法；变化/新增条目的目标方法由清单 `method` 字段声明并由 writer 复现；Spring Boot lib 根下嵌套归档在所有 op 形态（add/replace/nested）下强制 `STORED`；`jar build --stored` 全局 STORED。完整规则见 §5.8。 |
 | 时间戳 | canonical：固定 `1980-02-01T00:00:00Z`；splice：未变化条目保留原时间，变化条目沿用原路径时间（新路径用固定时间）。 |
 | 注释/extra | canonical 不写；splice 可丢弃不承载语义的 extra；不写 data descriptor。 |
 
@@ -432,7 +478,7 @@ app.jar
 **不变量**：
 
 1. lib 根下的每个 `*.jar` 是一个嵌套 artifact。
-2. 这些嵌套 jar 在**外层**容器中必须 `STORED`，且写入 size/CRC。Spring Boot loader 要求嵌套 jar 不压缩；DEFLATED 会启动失败。
+2. 这些嵌套归档在**外层**容器中必须 `STORED`，且本地头写入 size/CRC、无 data descriptor。该约束覆盖全部 op 形态：未变化条目原样保留方法；`replace` 按目标方法（lib 根下强制 STORED）；`nested` 的子归档以 STORED 写入；**`add`（如版本升级新增 `foo-2.0.jar`）同样必须 STORED**，不能沿用普通新增条目的默认 DEFLATED。Spring Boot loader 不接受 DEFLATED 的 lib jar；create 对目标校验、apply 对重建后的外层容器执行同样的只读 `validate`，违反即 `NJP-LAYOUT-INVALID` 退出 4（见 §5.8、§7.9）。
 3. `classpath.idx`（若存在）是**有序的 jar 名列表**，每项为 lib 根下 jar 的相对路径，各一次；**不包含** `BOOT-INF/classes/` 或任何目录项。行的规范格式为 `- "path/name.jar"`（`-` + 空格 + 双引号字符串）。lib 版本升级是“旧 jar 删除 + 新 jar 新增”，索引必须保持有序且无失效项。
 4. `layers.idx`（若存在）是按镜像层顺序排列的层清单，每层显式列出文件或目录（目录以 `/` 结尾，覆盖其下全部文件）；层顺序决定镜像层顺序。新增/删除一个未被目录项覆盖的 lib 必须同步更新其所在层；不能假定目录前缀模式会自动覆盖。
 5. manifest 的 `Spring-Boot-Classes`、`Spring-Boot-Lib`、`Spring-Boot-Classpath-Index`、`Spring-Boot-Layers-Index` 指向真实条目。
@@ -507,12 +553,13 @@ write preserving layer order and per-file quoting/indent style detected from inp
 
 | 形态 | v1 支持 | 说明 |
 |---|---|---|
-| Plain jar | 是 | 无布局特有规则；`.jar` 条目仍递归（可能是 WAR/OSGi 内嵌）。 |
+| Plain jar | 是 | 无布局特有规则；任何嵌套归档（`.jar`/`.war`/`.zip`/伪装后缀）按内容判定递归（§3.3、§3.7）。 |
+| 任意 ZIP / zip-in-zip | 是 | 只要条目内容是 ZIP 就递归；patch 容器本身是 `.njp`（ZIP 物理形态）但不是 JAR，不要求遵守 Spring Boot loader 约定。 |
 | Quarkus uber-jar / nop-cli uber-jar | 是（按 plain jar） | 单 jar，无嵌套 lib 根语义。 |
 | Maven 本地仓库集合 | 是（application set） | `--base-dir` + 相对路径；sidecar 由 §7.7 处理。 |
 | Spring Boot 可执行 jar/war | 是 | §5.2/§5.3。 |
 | Quarkus fast-jar 目录 | **否** | 除 jar 外还有 `quarkus-app-dependencies.txt` 等派生文本；只 patch jar 会留下不一致。明确报不支持，不静默。 |
-| 展开目录作为 patch 目标 | **否** | `jar build` 可把目录打成 jar；patch 只作用于文件 artifact。 |
+| 展开目录作为 patch 目标 | 是（目录容器） | 通用解包部署目录作为 `kind: dir` 顶层 artifact（§3.7）；目录内嵌套归档递归 patch。Quarkus fast-jar 目录仍因派生元数据不支持（上行）。 |
 | Native image | 否 | 不在 jar 模型内。 |
 
 ### 5.5 派生与特殊条目
@@ -560,6 +607,27 @@ LayoutPolicy:
 - 未知布局：`unknown`，不猜测；只做通用校验，并在 `--strict-layout` 下拒绝。
 - **职责切分**：`apply` 只调用 `detect` + `validate`，不调用 `planNormalize`/`assemble`，不自行改写字节。`create` 可先经 `planNormalize` 形成 effective target，再对 effective target 计算摘要、target.raw 与 ops；`planNormalize` 的所有结果（包括删签名文件、改 manifest、重写 `classpath.idx`/`layers.idx`）都以普通 FILE/NESTED ops 与 blob 表达在清单里。因此 `target.logical`、`targetSet.digest` 与 `--verify=exact` 始终覆盖最终字节；应用时没有“清单之外的自动修复”。
 
+### 5.8 压缩方法（STORED/DEFLATED）与框架约定
+
+压缩方法是**物理属性**，不进入 `containerLogical`，但框架 loader 与 ZIP 规范依赖它，因此作为**写时策略**显式建模，而不是隐式默认：
+
+- **写入方法来自清单**：v2 中每个 `add`/`replace`/`nested` op 带 `method`（`STORED`/`DEFLATED`）；writer 对变化/新增条目严格按该 `method` 写，未变化条目原字节原方法复制。v1 清单无 `method` 时按旧规则推导（`add`=DEFLATED、`replace`=base 方法、`nested` 按 `stored`）。
+- **create 如何决定 method**：目标条目实际方法优先——effective target 中该条目是什么方法，清单就声明什么方法（嵌套容器由子 artifact 的 target 字节决定，`nested` 的 method 取父级目标条目的方法）；布局约束必须成立（下表），违反即 `NJP-LAYOUT-INVALID`。`--stored` 强制输出所有顶层条目 STORED（与 `--method` 类选项互斥，`jar build` 同义）。
+- **STORED 的 ZIP 规范硬要求**：local file header 必须在数据前写出 uncompressed size、compressed size（=size）与 CRC32，且不得使用 data descriptor；writer 以计数流写两遍（第一遍从暂存文件/blob 流计算 size/CRC，第二遍写出），不把条目整体读进堆。DEFLATED 才允许 data descriptor（本工具仍不写）。加密条目或 method 非 0/8 的条目拒绝 `NJP-LAYOUT-INVALID`。
+- **默认（无布局强约束、无显式声明）**：新条目 DEFLATED；但“已是压缩数据”的嵌套归档（任何被识别为 NESTED 的条目）与常见已压缩媒体/归档类型（`.png/.jpg/.jpeg/.gif/.webp/.gz/.tgz/.bz2/.xz/.zst/.7z/.mp3/.mp4/.ogg/.woff/.woff2`）的新增条目默认 STORED（避免二次压缩浪费时间/体积，属默认优化，不是正确性约束；可用配置覆盖）。
+
+**框架约定**（`detect` 产出布局后由 `validate` 检查、writer 遵守）：
+
+| 形态/约定 | 要求 |
+|---|---|
+| Spring Boot 可执行 jar/war | `Spring-Boot-Lib` 根（缺省 `BOOT-INF/lib`，war 另含 `WEB-INF/lib-provided`）下**直接存在**的嵌套归档条目必须 STORED；适用于 add/replace/nested 全部 op；此约束只约束“外容器中承载 lib jar 的那个条目”，lib jar 内部条目按子 artifact 自己的布局处理（普通 jar，一般 DEFLATED）。`classpath.idx`/`layers.idx`/manifest 索引约定见 §5.2/§5.3。 |
+| 嵌套容器在任意层级 | 每个归档节点的 `detect/validate` 独立执行；`zip` 套 `jar` 套 `zip` 的中间层只是普通容器（无 Boot 布局则无强制 STORED）；不得把“外层 Boot 的 lib 约束”错误套用到嵌套内层。 |
+| JAR manifest | `META-INF/MANIFEST.MF` 应为第一条（`JarInputStream`/工具约定）；这是 writer 行为，不是逻辑身份的一部分。 |
+| 签名 jar | 任何条目被修改/删除都会使原签名失效；被 `nested` 子 artifact 重建的签名嵌套 jar 同样失效，必须由 target 携带新有效签名或显式 `--strip-signatures`；未变化嵌套 jar 原字节复制保持签名有效（§5.6）。 |
+| 多版本 jar / OSGi | `META-INF/versions/**` 普通条目；`Bundle-ClassPath`/`Class-Path` 按 §5.5 校验；无额外压缩方法约束。 |
+| 任意 ZIP 包装（zip-in-zip、`.ear`、`.nupkg` 等） | 按内容判定为普通 ZIP 容器，无框架布局约束；递归规则同 §3.7。patch 自身是 `.njp`，其 zip 布局不需要也不继承被 patch 目标的 loader 约定。 |
+| Quarkus fast-jar 解包目录 | 仍不支持（派生文本元数据）；uber-jar 按 plain jar。 |
+
 ---
 
 ## 六、生成算法（create）
@@ -568,12 +636,14 @@ LayoutPolicy:
 
 ```text
 create --base <jar> --target <jar> -o patch.njp [--force] [--dry-run]
+create --base-tree <dir> --target-tree <dir> -o patch.njp [--force] [--dry-run] [--strategy-config <file>]
 create --base-dir <dir> --target-dir <dir> -o patch.njp [--dry-run] [...]
 ```
 
-- `--base-dir/--target-dir`：两侧按相同的相对路径配对；只允许普通文件 artifact；符号链接、越界路径、大小写冲突拒绝。
-- 单 jar 模式：根 artifact id 固定 `root`，`path` 为输入 base 文件名（target 文件名不同时统一用 base 的文件名作为部署路径）。目录模式默认顶层 `id = path = 规范化相对路径`（`/` 分隔），不提供自定义 id 映射。
-- 目录输入仅用于 `jar build`；`create` 不直接消费目录。
+- `--base-tree/--target-tree`：目录部署模式，生成单个 `kind: dir` 根 artifact（§3.7）；两侧按相同相对路径配对，目录内嵌套归档按 §3.3 内容判定递归；符号链接、越界路径、大小写冲突拒绝；空目录不进入身份。
+- `--base-dir/--target-dir`：应用集合（Maven 仓库布局）；两侧按相同的相对路径配对，每个顶层文件/归档是一条顶层 artifact（`id = path = 相对路径`）；符号链接、越界路径、大小写冲突拒绝。
+- 单 jar 模式：根 artifact id 固定 `root`，`path` 为输入 base 文件名（target 文件名不同时统一用 base 的文件名作为部署路径）。
+- `--strategy-config <file>`：可选 JSON 策略配置（§6.4），仅影响 create/merge 对“嵌套补丁 vs 整体替换/删除”的选择，不写入 patch、apply 不读取。
 - `-o` 指向已存在文件时默认拒绝 `NJP-OUTPUT-EXISTS`，`--force` 才允许覆盖（写临时文件后原子替换）；`--dry-run` 不写输出，按同一存在性规则报告是否可写。
 - 影响 effective target 的选项只在 `create`/`jar build` 有效：`--fix-derived`、`--strip-signatures`、`--drop-layers`。默认不静默修复目标产物。
 
@@ -583,7 +653,7 @@ create --base-dir <dir> --target-dir <dir> -o patch.njp [--dry-run] [...]
 
 1. 以 central directory 读取条目（不按顺序解压），建立 `path -> EntryRecord`。
 2. 规范化并拒绝重复条目、非法路径、超限条目。
-3. 对识别为嵌套 jar 的条目**无条件**递归构建子 artifact；深度超过 4 或嵌套内容损坏一律拒绝 `NJP-LIMIT-DEPTH` / `NJP-NESTED-INVALID`，不因 `--no-recursive` 或成本预算降级为普通文件。
+3. 对识别为嵌套归档的条目（内容判定，§3.3）与目录子项中识别为嵌套归档的文件**无条件**递归构建子 artifact 或计入 `dirLogical`；深度超过 `Limits.MAX_DEPTH` 或嵌套内容损坏一律拒绝 `NJP-LIMIT-DEPTH` / `NJP-NESTED-INVALID`，不因 `--no-recursive`、成本预算或实现内部的层数常量降级为普通文件。
 4. 计算每个容器的 `containerLogical` 与 `fileRaw`。
 
 整个过程是流式的：条目内容按需解压、摘要、丢弃；只有嵌套子容器需要落地临时文件以便重复读取。
@@ -623,6 +693,26 @@ else:
 - `serializedCost` 以实际写入 bundle 的压缩级别估算：diff 为变化 blob 的 deflate 后大小 + manifest 开销；full 为嵌套 jar 原始字节（已压缩，bundle 中几乎不再压缩）。
 - 只在一侧存在的嵌套 jar：新增用子 artifact 的全 add（或整体 replace，取小）；删除用 `remove`。
 - `--no-recursive`：diff 层面对两侧都存在的嵌套条目直接选择整包 replace（仍使用完整递归摘要做身份比较）；不会改变 §3 的身份计算。
+
+**嵌套更新方式的显式控制（`--strategy-config`）**：默认行为 = `auto`（按 §6.4 成本在 `nested` 子补丁与 `replace` 整包之间选择）。需要精细控制时，create/merge 接受可选 JSON 配置文件（不进入 patch；manifest 中的 `nested`/`replace` op 形态本身就是自描述的“怎么更新”）：
+
+```json
+{
+  "default": {"strategy": "auto", "delete": "allow"},
+  "rules": [
+    {"match": "BOOT-INF/lib/*.jar", "strategy": "nested"},
+    {"match": "BOOT-INF/lib/*-sources.jar", "strategy": "replace"},
+    {"match": "docs/**", "delete": "deny"}
+  ]
+}
+```
+
+- `strategy`：`auto` | `nested`（强制递归子补丁，若结构上不可嵌套则 `NJP-POLICY-VIOLATION`）| `replace`（该嵌套归档整体替换为 blob）| `replace-all`（整个 artifact 用目标 blob，只能匹配该 artifact 根路径）。
+- `delete`：`allow`（默认，按 diff 产生 `remove`）| `deny`（匹配路径若将被删除则拒绝 `NJP-POLICY-VIOLATION`）。
+- `match` 为该 artifact 内条目路径的 glob；规则按顺序求值，**最后一条匹配生效**；无匹配走 `default`，未给 `default` 时为 `auto/allow`。未知字段或非法值拒绝 `NJP-STRATEGY-INVALID`。
+- 优先级：配置规则 > `--no-recursive` / `--prefer-replace-all` 等全局开关 > 默认 auto（配置显式规则覆盖全局开关；全局开关覆盖默认）。
+- **删除的表示**：diff 天然对“base 有、target 无”的条目产生 `remove` op（文件、目录内文件、归档内条目、整个嵌套归档均同）；删除嵌套归档内部文件由子 artifact 的 `remove` 表达，删除整个嵌套归档由父 artifact 的 `remove` 表达。没有任何隐式删除；配置 `delete: deny` 是安全门而非改变语义。`replace-all` 是整 artifact 用目标 blob 全量替换（隐含删除所有旧条目），在 `delete: deny` 下不得由配置强制启用（`NJP-POLICY-VIOLATION`）。
+- **merge 与配置**：`merge` 同样接受 `--strategy-config`，对合并重 diff 后的最终结果重新决策 op 形态（不保留中间 patch 的 op 形态）；默认 `auto` 重新按成本选择，因此中间 blob 与中间决策不会泄漏进合并输出。
 
 ### 6.5 Artifact 级策略
 
@@ -673,6 +763,7 @@ apply patch.njp --base-dir <dir> --in-place [--backup-dir <dir>] [...]
 - `--in-place`：显式开启；需要 journal、锁、备份，并受 §7.6 的额外限制。
 - `--dry-run`：见 §十一；完整预检 + 在目的地之外的临时区完成构建与校验，不在目的地写任何内容。
 - 最小规范调用：`apply <patch> --base <jar> --output <jar>` 或 `apply <patch> --base-dir <dir> --output-dir <dir>`；`--base` 与 `--base-dir` 互斥。
+- `--base-dir/--output-dir` 的语义由 patch 自描述：清单含单个 `kind: dir` 顶层 artifact 时按**目录容器**（§3.7）处理——baseDir 是解包应用目录（目录内嵌套归档递归物化），`--in-place` 时在持有锁后以暂存树/逐文件备份+journal 提交；清单为 `kind: jar` 顶层或多顶层应用集合时按原语义（目录内按 `path` 定位每个顶层 artifact）。目录模式的 `--overwrite`/`--in-place` 遵守同样的备份与 journal 规则；空目录不做身份、提交后遗留空目录可清理。
 
 ### 7.2 单 artifact 状态判定
 
@@ -742,7 +833,9 @@ materialize(artifact):
 
 写入细节：
 
-- **splice profile**（默认 apply）：稳定顺序 = base 顺序；新条目按 UTF-8 名字序插入。未变化条目保留内容、方法、时间与目录条目；变化条目保留原方法/时间（新路径用固定时间）；Spring Boot lib 根下的嵌套 jar 强制 STORED 并写 size/CRC。
+- **splice profile**（默认 apply）：稳定顺序 = base 顺序；新条目按 UTF-8 名字序插入。未变化条目保留内容、方法、时间与目录条目；变化/新增条目的压缩方法以清单 `method` 为准（v1 兼容推导见 §5.8），Spring Boot lib 根下的嵌套归档在所有 op 形态（含 `add`）下强制 STORED 并写 size/CRC；时间：变化条目沿用原路径时间、新路径用固定时间。
+- **目录 artifact 的物化**：`kind: dir` 由 §7.4 同一后序树驱动——对目录根的 ops 按相对路径在暂存树中 add/replace/remove；`nested` 指向的子归档先物化到暂存文件（或由子 artifact 直接流式产物）再写入树中的对应文件。目录不写压缩方法；未变化文件沿用 base 文件（字节复制/硬链接可选，不改变身份）；权限位：替换/未变化文件保留 base 文件权限，新增文件用默认权限（不根据扩展名猜测可执行位）。暂存树完成后整体原子切换（output 模式）或逐文件提交（in-place 模式，走 journal）。
+- **重建后布局复验**：每个归档 artifact 的暂存输出在返回前执行与 create 相同的只读 `validate`（Spring Boot lib STORED、索引引用等）；目录 artifact 对其中嵌套归档的暂存输出同样验证。违反即 `NJP-LAYOUT-INVALID`（退出 4），不得把 DEFLATED 的 lib jar 提交成“逻辑通过但启动失败”的产物。
 - **canonical profile**（`jar build` / `jar rebuild --canonical`）：manifest 第一条、其余按名字排序、固定时间、默认无目录项、DEFLATED level 6（`--stored` 时全 STORED）。
 - 嵌套 jar 需要 STORED 时，先把子 artifact 落到临时文件，得到 size 与 CRC32，再以 STORED 写入；不在内存中缓存整个 jar。
 - 普通 STORED 条目同样需要 size/CRC：对 blob 做一遍计数（blob 在 patch 中可随机访问），再流式写第二遍；不缓冲内容。
@@ -854,6 +947,18 @@ sidecar 的 before 是**原文件完整字节**，由 `Prepared` 阶段的备份
 - output 模式：默认不覆盖已有内容；`--overwrite` 时同样先备份旧文件并纳入 journal。失败/崩溃回滚后目标目录不出现半成品或丢旧文件；暂存区与 journal 在成功后清理，失败时保留诊断信息。
 - in-place 模式：退出 3，journal 必须保留；在 `recover` 成功前不宣称完成。磁盘耗尽/权限丢失等外部不可恢复故障保持证据并退出 3，不自动删除 journal。
 - 任何摘要不匹配都以 `1` 退出；用法错误 `2`；需要恢复/提交中断 `3`；信任/布局策略拒绝 `4`；`--dry-run` 使用同一映射但不写入目的地。
+
+### 7.11 流式与惰性读取契约
+
+**内存上界与容器/条目/载荷大小无关**：任何阶段不得把整个 jar、整个条目、整个 blob 或全部嵌套子容器字节放入堆；常驻内存为 O(条目元数据) + O(清单) + O(流缓冲)，其中元数据是 `路径 → 摘要/大小/方法` 的索引。正常配置下（源码可用 `Files.readAllBytes(Files)` 只允许用于清单、签名信封等有 `MAX_*` 限额的小对象，禁止用于 jar 文件、条目载荷、blob）任何流式路径不得出现 `readAllBytes` 读取容器/载荷。
+
+- **`BlobStore` 抽象**：`exists(digest)`、`size(digest)`、`openStream(digest)`（可重复打开）、`copyTo(digest, OutputStream)`、`verifyOnOpen`。读端以补丁容器的 `ZipFile` 随机访问条目为后端（`blobs/<aa>/<sha>` 直接流式打开）；写端（create/merge）以磁盘上的内容寻址暂存目录为后端（blob 落成暂存文件，不驻留 `byte[]`）。补丁容器读取端对 blob 的 SHA-256/大小校验惰性执行：首次打开时流式校验（或在完整预检中流式全量校验一遍但不保留字节），不被引用的元数据仍按 manifest 规则拒绝。
+- **身份扫描流式**：`JarScanner` 逐条目以计数流更新 SHA-256（`scanNested` 将嵌套容器抽到临时文件——磁盘而非堆——扫描后删除）；目录扫描以 `DigestInputStream` 逐文件流式摘要。`EntryRecord` 只存摘要/大小/方法，不存字节。
+- **create 流式**：diff 决策只用条目元数据与压缩大小；体积估算用流式 deflate 计数器（或目标条目已知的压缩大小），不为估算把 blob 读进堆。`target.raw` 由流式文件摘要得出；`target.raw` 重放（§3.5/§6.6）以流式输出到暂存文件并在写完成后计算摘要，**不把回放字节留在内存**；嵌套子 artifact 的重放产物以临时文件路径（`Map<path, Path>`）传递给父级，父级流式写入后删除。
+- **apply 流式**：`splice` 从 `ZipFile` 输入流逐条拷贝到 `ZipOutputStream`，`replace`/`add` 从 `BlobStore.openStream` 流式写入（替换/新增的 DEFLATED 条目用流式 writer，不预先缓冲）；`nested` 子 artifact 递归物化到临时文件再流式写入父级，父级用 `Map<path, Path>` 而非 `Map<path, byte[]>`。`STORED` 条目按 §7.4 两遍流式（第一遍计算 size/CRC，第二遍写出；若来源本身已带 CRC/size 元数据可直接使用），绝不整体缓冲。
+- **补丁容器读写流式**：reader 以 `ZipFile` 随机访问；writer 从 `BlobStore` 流式写入 blob 条目（定义压缩级别；内容寻址去重不变）；manifest 与签名信封在限额内可整体驻留。合并/生成中的 blob 始终由暂存目录承载。
+- **目录流式**：`DirScanner` 流式哈希每个文件；`DirSplicer` 以文件拷贝/流式写入暂存树，不读整文件进堆；目录树中的嵌套归档按上述归档流式路径处理。
+- **元数据内存**：清单（≤ `MAX_MANIFEST_BYTES`）与条目表（≤ `MAX_ENTRIES`）驻留；若条目数极大，允许将条目表落为磁盘排序索引，格式不变。**验收**：在受限堆（如 `-Xmx256m`）下处理 GB 级容器/单条目（合成或真实大文件）不得 OOM；静态检查生产热路径不得用 `readAllBytes`/`ByteArrayOutputStream` 承载容器或载荷；测试以一次性/慢速流验证惰性打开与校验时机。
 
 ---
 
@@ -967,8 +1072,11 @@ jar build   --layout plain|spring-boot-jar|spring-boot-war
             --manifest <file> -o <jar> [--stored] [--keep-directories]
 jar rebuild <jar> -o <jar> [--canonical] [--stored]
 
-create  (--base <jar> --target <jar> | --base-dir <dir> --target-dir <dir>)
+create  (--base <jar> --target <jar>
+        | --base-tree <dir> --target-tree <dir>
+        | --base-dir <dir> --target-dir <dir>)
         -o <patch.njp> [--force] [--dry-run] [--no-recursive] [--allow-larger]
+        [--strategy-config <file>] [--stored]
         [--fix-derived] [--strip-signatures] [--drop-layers] [--sign-key <pem>]
 
 apply   <patch.njp> (--base <jar> --output <jar>
@@ -979,8 +1087,9 @@ apply   <patch.njp> (--base <jar> --output <jar>
         [--expect-manifest-digest <hex>] [--trust-patch]
         [--sidecars update|keep|delete] [--backup-dir <dir>] [--json]
 
-merge   (--base <jar> | --base-dir <dir>) -o <merged.njp> [--force] [--dry-run]
-        [--verify logical|exact] [--verify-key <pem>] [--trust-patch] [--sign-key <pem>]
+merge   (--base <jar> | --base-dir <dir> | --base-tree <dir>) -o <merged.njp> [--force] [--dry-run]
+        [--verify logical|exact] [--strategy-config <file>]
+        [--verify-key <pem>] [--trust-patch] [--sign-key <pem>]
         <patch.njp>...                        # 按列出顺序应用
 
 sign    <patch.njp> --key <private.pem> -o <signed.njp> [--force]
@@ -1024,6 +1133,7 @@ recover --journal <file> [--rollback|--roll-forward] [--dry-run] [--json]
 | base/target 校验（§3.5） | `NJP-BASE-REBUILT`、`NJP-TARGET-RAW-MISMATCH`、`NJP-WRITER-UNVERIFIABLE`、`NJP-DIGEST-MISMATCH`、`NJP-RAW-DIGEST-MISMATCH`（警告级）、`NJP-RAW-NOT-INPUT`（信息级，§6.6 重放 raw ≠ 输入 target raw 时报告） || 目的地/输出（§6.1、§7.3） | `NJP-OUTPUT-EXISTS`、`NJP-DEST-LOCKED`、`NJP-TARGET-LOCKED`、`NJP-SELF-PATCH`、`NJP-IO-FAILED`（信息级 IO 失败，退出 1） |
 | journal / 恢复（§7.5/§7.6） | `NJP-JOURNAL-INVALID`、`NJP-RECOVERY-CONFLICT`、`NJP-RECOVERY-IO` |
 | merge（§12） | `NJP-MERGE-CONFLICT`、`NJP-MERGE-MAPPING-CONFLICT` |
+| 策略配置（§6.4） | `NJP-POLICY-VIOLATION`、`NJP-STRATEGY-INVALID` |
 | 布局（§5.2/§5.3/§5.5） | `NJP-CLASSPATH-AMBIGUOUS`、`NJP-LAYERS-AMBIGUOUS`、`NJP-LAYOUT-INVALID` |
 | 签名/信任（§8.3） | `NJP-SIGNATURE-INVALID`、`NJP-SIGNATURE-KEY-ID`、`NJP-SIGNATURE-UNVERIFIED`、`NJP-SIGNATURE-ALGORITHM`、`NJP-SIGNATURE-ENVELOPE`、`NJP-UNTRUSTED-PATCH`、`NJP-EXPECT-DIGEST-MISMATCH` |
 | jar 内容签名（§5.6） | `NJP-SIGNATURE-BROKEN` |
@@ -1247,6 +1357,7 @@ merge (--base <jar> | --base-dir <dir>) -o <merged.njp> [--force] [--dry-run]
 8. **限额与合法大包冲突**：默认限额面向常规交付；超限时错误码明确给出触发项与当前值，便于调整，不静默跳过。
 9. **合并需要实际 base 且不继承签名**：无 base 不能合并（明确收紧）；合并后的包必须由操作者选择重新签名或按无签名策略分发。独立批次合并仅允许对未触及 artifact 的状态差异保持宽容，被触及 artifact 的状态必须精确匹配 base 或已是 target。
 10. **schema/fixture 是线格式冻结前提**：`nop-jar-patch-manifest.schema.json` 与合法/非法 fixture、canonical/签名测试向量必须在实现前评审锁定；fixture 覆盖不足时不得宣称格式稳定。
+11. **内存模型与流式**：实现必须遵守 §7.11——不得以 `byte[]`/内存 Map 承载整个容器、条目载荷、blob 或嵌套子容器；以 `readAllBytes` 读取 jar/载荷的生产路径在 GB 级容器或大单条目下必然 OOM。流式化不改变线格式与身份模型，但要求 `BlobStore`、两遍流式 STORED、临时文件承载嵌套子产物与惰性 blob 校验；验收以受限堆实测与静态门禁为准。
 
 ---
 
