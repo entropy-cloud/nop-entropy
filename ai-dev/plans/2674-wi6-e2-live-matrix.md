@@ -236,6 +236,8 @@ Exit Criteria:
 Status Note: E-2 矩阵执行完毕：6 行 PASS（E-2.1/2.3/2.4/2.5/2.6 + E-2.7 并发饱和半行），E-2.2 blocked（网关面 live defect：agent 经网关 tool_calls 多轮 FAIL，直连对照与网关 curl wire 双 PASS 归因，行级根因显式未钉死）→ Deferred #5（successor = nop-ai-gateway converter/buildMessages 面修复 + 补测）。Coordinator G-5 收敛裁定已确认落档（E-2.7 两半行归 WI7）。本计划按 2671 D5 模式终态 `deferred`，G-5 gating 保持、roadmap WI6 维持 todo，E-2.2 修复补测后由 successor 关闭并重判 G-5。
 Completed: 2026-12-25（deferred 终态）
 
+Release Condition Note（2026-12-25，coordinator）：Deferred #5 解除条件已满足——E-2.2 网关面缺陷已修复（commit 1b944c286c：converter 多 chunk 流通道 + reasoning 寄居重建）并补测 PASS（真实 agent tool_calls 多轮经网关闭环 + 网关流首片与直连逐字节一致，见 testing 记录 §5.7.1）。E-2 全行判定更新为全 PASS，G-5 解除，roadmap WI6 → done（coordinator 串行落笔）。本 plan 仍保留 deferred 历史终态（guide rule #20 不重写），本注记为唯一追加。
+
 Closure Audit Evidence:
 
 - Reviewer / Agent: closure-audit-2674（独立子 agent，fresh session，工作区现状审计）
