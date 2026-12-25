@@ -51,9 +51,9 @@ CREATE TABLE nop_retry_record(
   constraint PK_nop_retry_record primary key (SID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
+create index IDX_RETRY_MGMT_LOOKUP on nop_retry_record (NAMESPACE_ID,GROUP_ID,POLICY_ID) ;
 create index IDX_RETRY_SCHEDULER_SCAN on nop_retry_record (STATUS,PARTITION_INDEX,NEXT_TRIGGER_TIME) ;
 create unique index UK_RETRY_IDEMPOTENT_ID on nop_retry_record (NAMESPACE_ID,GROUP_ID,IDEMPOTENT_ID) ;
-create index IDX_RETRY_MGMT_LOOKUP on nop_retry_record (NAMESPACE_ID,GROUP_ID,POLICY_ID) ;
 CREATE TABLE nop_retry_attempt(
   SID VARCHAR(32) NOT NULL    COMMENT '主键',
   RECORD_ID VARCHAR(32) NOT NULL    COMMENT '记录ID',
@@ -102,9 +102,9 @@ CREATE TABLE nop_retry_dead_letter(
   constraint PK_nop_retry_dead_letter primary key (SID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IDX_RETRY_DL_RECORD on nop_retry_dead_letter (RECORD_ID) ;
 create index IDX_RETRY_DL_IDEMPOTENT_ID on nop_retry_dead_letter (IDEMPOTENT_ID) ;
 create index IDX_RETRY_DL_MGMT_LOOKUP on nop_retry_dead_letter (NAMESPACE_ID,GROUP_ID,POLICY_ID) ;
+create index IDX_RETRY_DL_RECORD on nop_retry_dead_letter (RECORD_ID) ;
 
    ALTER TABLE nop_retry_policy COMMENT '重试策略';
                 

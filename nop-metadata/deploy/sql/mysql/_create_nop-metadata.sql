@@ -25,9 +25,9 @@ CREATE TABLE nop_meta_module(
   constraint PK_nop_meta_module primary key (META_MODULE_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_META_MODULE_STATUS on nop_meta_module (STATUS) ;
-create index IX_NOP_META_MODULE_ID on nop_meta_module (MODULE_ID) ;
 create index IX_NOP_META_MODULE_BASE_MODULE on nop_meta_module (BASE_MODULE_ID) ;
+create index IX_NOP_META_MODULE_ID on nop_meta_module (MODULE_ID) ;
+create index IX_NOP_META_MODULE_STATUS on nop_meta_module (STATUS) ;
 CREATE TABLE nop_meta_data_source(
   DATA_SOURCE_ID VARCHAR(32) NOT NULL    COMMENT '数据源ID',
   QUERY_SPACE VARCHAR(100) NOT NULL    COMMENT '查询空间',
@@ -42,8 +42,8 @@ CREATE TABLE nop_meta_data_source(
   UPDATED_BY VARCHAR(50) NOT NULL    COMMENT '修改人',
   UPDATE_TIME DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)  NOT NULL    COMMENT '修改时间',
   REMARK VARCHAR(200) NULL    COMMENT '备注',
-  constraint UK_NOP_META_DS_QUERY_SPACE unique (QUERY_SPACE),
   constraint UK_NOP_META_DATA_SOURCE_NAME unique (NAME),
+  constraint UK_NOP_META_DS_QUERY_SPACE unique (QUERY_SPACE),
   constraint PK_nop_meta_data_source primary key (DATA_SOURCE_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
@@ -130,9 +130,9 @@ CREATE TABLE nop_meta_model_changed_event(
   constraint PK_nop_meta_model_changed_event primary key (MODEL_CHANGED_EVENT_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_META_EVENT_TYPE_TIME on nop_meta_model_changed_event (ENTITY_TYPE,ENTITY_ID,CHANGE_TIME) ;
 create index IX_NOP_META_EVENT_SOURCE on nop_meta_model_changed_event (CHANGE_SOURCE) ;
 create index IX_NOP_META_EVENT_TX on nop_meta_model_changed_event (TRANSACTION_ID) ;
+create index IX_NOP_META_EVENT_TYPE_TIME on nop_meta_model_changed_event (ENTITY_TYPE,ENTITY_ID,CHANGE_TIME) ;
 CREATE TABLE nop_meta_glossary(
   GLOSSARY_ID VARCHAR(32) NOT NULL    COMMENT '词汇表ID',
   NAME VARCHAR(100) NOT NULL    COMMENT '词汇表名',
@@ -193,8 +193,8 @@ CREATE TABLE nop_meta_business_domain(
   constraint PK_nop_meta_business_domain primary key (BUSINESS_DOMAIN_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_META_BUSINESS_DOMAIN_PARENT on nop_meta_business_domain (PARENT_DOMAIN_ID) ;
 create index IX_NOP_META_BUSINESS_DOMAIN_DISPLAY_NAME on nop_meta_business_domain (DISPLAY_NAME) ;
+create index IX_NOP_META_BUSINESS_DOMAIN_PARENT on nop_meta_business_domain (PARENT_DOMAIN_ID) ;
 CREATE TABLE nop_meta_orm_model(
   ORM_MODEL_ID VARCHAR(32) NOT NULL    COMMENT '模型ID',
   META_MODULE_ID VARCHAR(32) NOT NULL    COMMENT '模块版本ID',
@@ -298,8 +298,8 @@ CREATE TABLE nop_meta_glossary_term(
   constraint PK_nop_meta_glossary_term primary key (GLOSSARY_TERM_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_META_GLOSSARY_TERM_PARENT on nop_meta_glossary_term (PARENT_TERM_ID) ;
 create index IX_NOP_META_GLOSSARY_TERM_GLOSSARY on nop_meta_glossary_term (GLOSSARY_ID) ;
+create index IX_NOP_META_GLOSSARY_TERM_PARENT on nop_meta_glossary_term (PARENT_TERM_ID) ;
 CREATE TABLE nop_meta_tag(
   TAG_ID VARCHAR(32) NOT NULL    COMMENT '标签ID',
   CLASSIFICATION_ID VARCHAR(32) NOT NULL    COMMENT '分类ID',
@@ -391,11 +391,11 @@ CREATE TABLE nop_meta_entity(
   constraint PK_nop_meta_entity primary key (META_ENTITY_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_META_ENTITY_MODEL on nop_meta_entity (ORM_MODEL_ID) ;
-create index IX_NOP_META_ENTITY_TABLE on nop_meta_entity (TABLE_NAME) ;
-create index IX_NOP_META_ENTITY_NAME on nop_meta_entity (ENTITY_NAME) ;
 create index IX_NOP_META_ENTITY_BUSINESS_DOMAIN on nop_meta_entity (BUSINESS_DOMAIN_ID) ;
+create index IX_NOP_META_ENTITY_MODEL on nop_meta_entity (ORM_MODEL_ID) ;
 create index IX_NOP_META_ENTITY_MODULE on nop_meta_entity (META_MODULE_ID) ;
+create index IX_NOP_META_ENTITY_NAME on nop_meta_entity (ENTITY_NAME) ;
+create index IX_NOP_META_ENTITY_TABLE on nop_meta_entity (TABLE_NAME) ;
 CREATE TABLE nop_meta_domain(
   META_DOMAIN_ID VARCHAR(32) NOT NULL    COMMENT '域ID',
   ORM_MODEL_ID VARCHAR(32) NOT NULL    COMMENT '模型ID',
@@ -502,9 +502,9 @@ CREATE TABLE nop_meta_tag_label(
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
 create index IX_NOP_META_TAG_LABEL_ENTITY on nop_meta_tag_label (ENTITY_TYPE,ENTITY_ID) ;
+create index IX_NOP_META_TAG_LABEL_STATE on nop_meta_tag_label (STATE) ;
 create index IX_NOP_META_TAG_LABEL_TAG on nop_meta_tag_label (TAG_ID) ;
 create index IX_NOP_META_TAG_LABEL_TERM on nop_meta_tag_label (GLOSSARY_TERM_ID) ;
-create index IX_NOP_META_TAG_LABEL_STATE on nop_meta_tag_label (STATE) ;
 CREATE TABLE nop_meta_entity_field(
   ENTITY_FIELD_ID VARCHAR(32) NOT NULL    COMMENT '字段ID',
   META_ENTITY_ID VARCHAR(32) NOT NULL    COMMENT '实体ID',
@@ -545,8 +545,8 @@ CREATE TABLE nop_meta_entity_field(
   constraint PK_nop_meta_entity_field primary key (ENTITY_FIELD_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_META_FIELD_ENTITY on nop_meta_entity_field (META_ENTITY_ID) ;
 create index IX_NOP_META_FIELD_BUSINESS_DOMAIN on nop_meta_entity_field (BUSINESS_DOMAIN_ID) ;
+create index IX_NOP_META_FIELD_ENTITY on nop_meta_entity_field (META_ENTITY_ID) ;
 CREATE TABLE nop_meta_entity_relation(
   RELATION_ID VARCHAR(32) NOT NULL    COMMENT '关系ID',
   META_ENTITY_ID VARCHAR(32) NOT NULL    COMMENT '实体ID',
@@ -636,9 +636,9 @@ CREATE TABLE nop_meta_entity_dimension(
   constraint PK_nop_meta_entity_dimension primary key (DIMENSION_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_META_DIM_TABLE on nop_meta_entity_dimension (META_ENTITY_ID) ;
 create index IX_NOP_META_DIM_BUSINESS_DOMAIN on nop_meta_entity_dimension (BUSINESS_DOMAIN_ID) ;
 create index IX_NOP_META_DIM_ENTITY_FIELD on nop_meta_entity_dimension (ENTITY_FIELD_ID) ;
+create index IX_NOP_META_DIM_TABLE on nop_meta_entity_dimension (META_ENTITY_ID) ;
 CREATE TABLE nop_meta_entity_measure(
   MEASURE_ID VARCHAR(32) NOT NULL    COMMENT '指标ID',
   META_ENTITY_ID VARCHAR(32) NOT NULL    COMMENT '逻辑表ID',
@@ -663,9 +663,9 @@ CREATE TABLE nop_meta_entity_measure(
   constraint PK_nop_meta_entity_measure primary key (MEASURE_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_META_MEASURE_TABLE on nop_meta_entity_measure (META_ENTITY_ID) ;
 create index IX_NOP_META_MEASURE_BUSINESS_DOMAIN on nop_meta_entity_measure (BUSINESS_DOMAIN_ID) ;
 create index IX_NOP_META_MEASURE_ENTITY_FIELD on nop_meta_entity_measure (ENTITY_FIELD_ID) ;
+create index IX_NOP_META_MEASURE_TABLE on nop_meta_entity_measure (META_ENTITY_ID) ;
 CREATE TABLE nop_meta_entity_filter(
   FILTER_ID VARCHAR(32) NOT NULL    COMMENT '过滤器ID',
   META_ENTITY_ID VARCHAR(32) NOT NULL    COMMENT '逻辑表ID',
@@ -705,9 +705,9 @@ CREATE TABLE nop_meta_entity_join(
   constraint PK_nop_meta_entity_join primary key (JOIN_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_META_JOIN_TABLE on nop_meta_entity_join (META_ENTITY_ID) ;
 create index IX_NOP_META_JOIN_LEFT_ENTITY on nop_meta_entity_join (LEFT_ENTITY_ID) ;
 create index IX_NOP_META_JOIN_RIGHT_ENTITY on nop_meta_entity_join (RIGHT_ENTITY_ID) ;
+create index IX_NOP_META_JOIN_TABLE on nop_meta_entity_join (META_ENTITY_ID) ;
 CREATE TABLE nop_meta_lineage_edge(
   LINEAGE_EDGE_ID VARCHAR(32) NOT NULL    COMMENT '血缘边ID',
   SOURCE_TABLE_ID VARCHAR(32) NOT NULL    COMMENT '源表ID',
@@ -730,9 +730,9 @@ CREATE TABLE nop_meta_lineage_edge(
   constraint PK_nop_meta_lineage_edge primary key (LINEAGE_EDGE_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
+create index IX_NOP_META_LINEAGE_PIPELINE on nop_meta_lineage_edge (PIPELINE_ID) ;
 create index IX_NOP_META_LINEAGE_SOURCE on nop_meta_lineage_edge (SOURCE_TABLE_ID) ;
 create index IX_NOP_META_LINEAGE_TARGET on nop_meta_lineage_edge (TARGET_TABLE_ID) ;
-create index IX_NOP_META_LINEAGE_PIPELINE on nop_meta_lineage_edge (PIPELINE_ID) ;
 CREATE TABLE nop_meta_catalog(
   META_CATALOG_ID VARCHAR(32) NOT NULL    COMMENT '统计快照ID',
   META_ENTITY_ID VARCHAR(32) NOT NULL    COMMENT '逻辑表ID',
@@ -824,8 +824,8 @@ CREATE TABLE nop_meta_reconciliation_config(
   constraint PK_nop_meta_reconciliation_config primary key (CONFIG_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_META_RECONCILIATION_CONFIG_TABLE on nop_meta_reconciliation_config (META_ENTITY_ID) ;
 create index IX_NOP_META_RECONCILIATION_CONFIG_MODULE on nop_meta_reconciliation_config (META_MODULE_ID) ;
+create index IX_NOP_META_RECONCILIATION_CONFIG_TABLE on nop_meta_reconciliation_config (META_ENTITY_ID) ;
 CREATE TABLE nop_meta_quality_score(
   QUALITY_SCORE_ID VARCHAR(32) NOT NULL    COMMENT '评分ID',
   META_ENTITY_ID VARCHAR(32) NOT NULL    COMMENT '逻辑表ID',

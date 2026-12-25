@@ -118,8 +118,8 @@ CREATE TABLE nop_auth_mfa_challenge(
   constraint PK_nop_auth_mfa_challenge primary key (CHALLENGE_TOKEN)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_AUTH_MFA_CHALLENGE_USER on nop_auth_mfa_challenge (USER_ID) ;
 create index IX_NOP_AUTH_MFA_CHALLENGE_EXPIRE on nop_auth_mfa_challenge (EXPIRE_AT) ;
+create index IX_NOP_AUTH_MFA_CHALLENGE_USER on nop_auth_mfa_challenge (USER_ID) ;
 CREATE TABLE nop_auth_sms_code(
   CODE_KEY VARCHAR(100) NOT NULL    COMMENT '验证码Key',
   PHONE VARCHAR(50) NULL    COMMENT '手机号',

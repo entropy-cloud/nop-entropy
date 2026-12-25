@@ -436,6 +436,7 @@
 /nop/dao/dialect/tdengine.dialect.xml
 /nop/dao/dialect/window-expr-support.dialect.xml
 /nop/demo/app.action-auth.xml
+/nop/devtools/gateway/beans/gateway-defaults.beans.xml
 /nop/excel/imp/dict-support.imp.xml
 /nop/excel/imp/domain-support.imp.xml
 /nop/excel/xlib/imp-gen.xlib
@@ -473,6 +474,7 @@
 /nop/orm/xlib/ddl/ddl_mariadb.xlib
 /nop/orm/xlib/ddl/ddl_mssql.xlib
 /nop/orm/xlib/ddl/ddl_mysql.xlib
+/nop/orm/xlib/ddl/ddl_mysql5.7.xlib
 /nop/orm/xlib/ddl/ddl_oracle.xlib
 /nop/orm/xlib/ddl/ddl_postgresql.xlib
 /nop/orm/xlib/orm-docx.xlib

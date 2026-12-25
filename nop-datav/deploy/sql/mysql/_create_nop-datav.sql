@@ -315,8 +315,8 @@ CREATE TABLE nop_datav_alert_rule(
   constraint PK_nop_datav_alert_rule primary key (ALERT_RULE_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_DATAV_ALERT_RULE_PANEL on nop_datav_alert_rule (PANEL_ID) ;
 create index IX_NOP_DATAV_ALERT_RULE_OWNER on nop_datav_alert_rule (CREATED_BY) ;
+create index IX_NOP_DATAV_ALERT_RULE_PANEL on nop_datav_alert_rule (PANEL_ID) ;
 create index IX_NOP_DATAV_ALERT_RULE_STATUS on nop_datav_alert_rule (STATUS) ;
 CREATE TABLE nop_datav_report_delivery(
   DELIVERY_ID VARCHAR(32) NOT NULL    COMMENT '交付ID',
@@ -339,8 +339,8 @@ CREATE TABLE nop_datav_report_delivery(
   constraint PK_nop_datav_report_delivery primary key (DELIVERY_ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create index IX_NOP_DATAV_REPORT_DELIVERY_TASK on nop_datav_report_delivery (REPORT_TASK_ID) ;
 create index IX_NOP_DATAV_REPORT_DELIVERY_STATUS on nop_datav_report_delivery (STATUS) ;
+create index IX_NOP_DATAV_REPORT_DELIVERY_TASK on nop_datav_report_delivery (REPORT_TASK_ID) ;
 CREATE TABLE nop_datav_alert_state(
   ALERT_STATE_ID VARCHAR(32) NOT NULL    COMMENT '状态ID',
   ALERT_RULE_ID VARCHAR(32) NOT NULL    COMMENT '告警规则ID',

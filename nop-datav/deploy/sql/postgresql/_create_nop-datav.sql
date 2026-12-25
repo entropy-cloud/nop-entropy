@@ -315,8 +315,8 @@ CREATE TABLE nop_datav_alert_rule(
   constraint PK_nop_datav_alert_rule primary key (alert_rule_id)
 );
 
-create index IX_NOP_DATAV_ALERT_RULE_PANEL on nop_datav_alert_rule (panel_id) ;
 create index IX_NOP_DATAV_ALERT_RULE_OWNER on nop_datav_alert_rule (created_by) ;
+create index IX_NOP_DATAV_ALERT_RULE_PANEL on nop_datav_alert_rule (panel_id) ;
 create index IX_NOP_DATAV_ALERT_RULE_STATUS on nop_datav_alert_rule (status) ;
 CREATE TABLE nop_datav_report_delivery(
   delivery_id VARCHAR(32) NOT NULL ,
@@ -339,8 +339,8 @@ CREATE TABLE nop_datav_report_delivery(
   constraint PK_nop_datav_report_delivery primary key (delivery_id)
 );
 
-create index IX_NOP_DATAV_REPORT_DELIVERY_TASK on nop_datav_report_delivery (report_task_id) ;
 create index IX_NOP_DATAV_REPORT_DELIVERY_STATUS on nop_datav_report_delivery (status) ;
+create index IX_NOP_DATAV_REPORT_DELIVERY_TASK on nop_datav_report_delivery (report_task_id) ;
 CREATE TABLE nop_datav_alert_state(
   alert_state_id VARCHAR(32) NOT NULL ,
   alert_rule_id VARCHAR(32) NOT NULL ,

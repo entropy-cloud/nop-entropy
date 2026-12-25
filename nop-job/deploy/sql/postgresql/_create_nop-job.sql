@@ -107,8 +107,8 @@ CREATE TABLE nop_job_fire(
 );
 
 create index IX_NOP_JOB_FIRE_DISPATCH_SCAN on nop_job_fire (fire_status,partition_index,scheduled_fire_time) ;
-create index IX_NOP_JOB_FIRE_SCHEDULE on nop_job_fire (job_schedule_id,scheduled_fire_time) ;
 create index IX_NOP_JOB_FIRE_DISPATCH_TIME on nop_job_fire (fire_status,partition_index,start_time,job_fire_id) ;
+create index IX_NOP_JOB_FIRE_SCHEDULE on nop_job_fire (job_schedule_id,scheduled_fire_time) ;
 create index IX_NOP_JOB_FIRE_SCHEDULE_STATUS on nop_job_fire (job_schedule_id,fire_status) ;
 create index IX_NOP_JOB_FIRE_SOURCE on nop_job_fire (source_fire_id) ;
 CREATE TABLE nop_job_task(
@@ -142,9 +142,9 @@ CREATE TABLE nop_job_task(
   constraint PK_nop_job_task primary key (job_task_id)
 );
 
+create index IX_NOP_JOB_TASK_FIRE on nop_job_task (job_fire_id) ;
 create index IX_NOP_JOB_TASK_RUN_SCAN on nop_job_task (task_status,partition_index,create_time) ;
 create index IX_NOP_JOB_TASK_RUN_TIME on nop_job_task (task_status,partition_index,start_time,job_task_id) ;
-create index IX_NOP_JOB_TASK_FIRE on nop_job_task (job_fire_id) ;
 create index IX_NOP_JOB_TASK_STATUS_WORKER on nop_job_task (task_status,worker_instance_id) ;
 
       COMMENT ON TABLE nop_job_schedule IS '调度定义';

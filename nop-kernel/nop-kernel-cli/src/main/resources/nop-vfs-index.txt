@@ -24,6 +24,7 @@
 /nop/core/registry/dict.register-model.xml
 /nop/core/registry/markdown.register-model.xml
 /nop/core/registry/record-mappings.register-model.xml
+/nop/core/registry/table-validator.register-model.xml
 /nop/core/registry/validator.register-model.xml
 /nop/core/registry/xlib.register-model.xml
 /nop/core/registry/xmeta.register-model.xml
@@ -50,8 +51,11 @@
 /nop/schema/ai/agent-plan.xdef
 /nop/schema/ai/agent.xdef
 /nop/schema/ai/chat-options.xdef
+/nop/schema/ai/llm-failover.xdef
 /nop/schema/ai/llm.xdef
+/nop/schema/ai/model-class.xdef
 /nop/schema/ai/prompt.xdef
+/nop/schema/ai/recipe.xdef
 /nop/schema/ai/tool/available-skills.xdef
 /nop/schema/ai/tool/call-tools-response.xdef
 /nop/schema/ai/tool/call-tools.xdef
@@ -63,6 +67,7 @@
 /nop/schema/biz/xbiz.xdef
 /nop/schema/conf.xdef
 /nop/schema/convert.xdef
+/nop/schema/credential/credential-type.xdef
 /nop/schema/data-auth.xdef
 /nop/schema/db-migration/migration.xdef
 /nop/schema/db/export-db.xdef
@@ -90,6 +95,7 @@
 /nop/schema/office/doc.xdef
 /nop/schema/office/font.xdef
 /nop/schema/office/word-cell-style.xdef
+/nop/schema/office/word-list-style.xdef
 /nop/schema/office/word-paragraph-style.xdef
 /nop/schema/office/word-run-style.xdef
 /nop/schema/office/word-table-style.xdef
@@ -127,6 +133,7 @@
 /nop/schema/stream/pattern.xdef
 /nop/schema/stream/resource-spec.xdef
 /nop/schema/stream/stream.xdef
+/nop/schema/table-validator.xdef
 /nop/schema/task/batch.xdef
 /nop/schema/task/task.xdef
 /nop/schema/validator.xdef
@@ -251,6 +258,11 @@
 /nop/templates/orm-web/src/main/resources/_vfs/{moduleId}/pages/{metaInfo.forEntity}{metaInfo.baseObjName}/picker.page.yaml.xgen
 /nop/templates/orm-web/src/main/resources/_vfs/{moduleId}/pages/{metaInfo.forEntity}{metaInfo.baseObjName}/{metaInfo.objName}.lib.xjs
 /nop/templates/orm-web/src/main/resources/_vfs/{moduleId}/pages/{metaInfo.forEntity}{metaInfo.baseObjName}/{metaInfo.objName}.view.xml.xgen
+/nop/templates/orm-web/src/main/resources/_vfs/{moduleId}/pages/{metaInfo.objName}/_gen/_{metaInfo.objName}.view.xml.xgen
+/nop/templates/orm-web/src/main/resources/_vfs/{moduleId}/pages/{metaInfo.objName}/main.page.yaml.xgen
+/nop/templates/orm-web/src/main/resources/_vfs/{moduleId}/pages/{metaInfo.objName}/picker.page.yaml.xgen
+/nop/templates/orm-web/src/main/resources/_vfs/{moduleId}/pages/{metaInfo.objName}/{metaInfo.objName}.lib.xjs
+/nop/templates/orm-web/src/main/resources/_vfs/{moduleId}/pages/{metaInfo.objName}/{metaInfo.objName}.view.xml.xgen
 /nop/templates/orm/.dockerignore
 /nop/templates/orm/.gitattributes
 /nop/templates/orm/.gitignore
@@ -266,6 +278,7 @@
 /nop/templates/orm/{!disableWebModule}{appName}-web/precompile2/gen-i18n.xgen.xgen
 /nop/templates/orm/{!disableWebModule}{appName}-web/src/main/resources/_vfs/{moduleId}/_module
 /nop/templates/orm/{!disableWebModule}{appName}-web/src/test/java/{basePackagePath}/web/{moduleClassPrefix}WebCodeGen.java.xgen
+/nop/templates/orm/{!disableWebModule}{appName}-web/src/test/java/{basePackagePath}/web/{moduleClassPrefix}WebPagesTest.java.xgen
 /nop/templates/orm/{appName}-api/pom.xml.xgen
 /nop/templates/orm/{appName}-app/pom.xml.xgen
 /nop/templates/orm/{appName}-app/src/main/docker/Dockerfile.jvm.xgen

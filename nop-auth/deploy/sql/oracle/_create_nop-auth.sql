@@ -118,8 +118,8 @@ CREATE TABLE nop_auth_mfa_challenge(
   constraint PK_nop_auth_mfa_challenge primary key (CHALLENGE_TOKEN)
 );
 
-create index IX_NOP_AUTH_MFA_CHALLENGE_USER on nop_auth_mfa_challenge (USER_ID) ;
 create index IX_NOP_AUTH_MFA_CHALLENGE_EXPIRE on nop_auth_mfa_challenge (EXPIRE_AT) ;
+create index IX_NOP_AUTH_MFA_CHALLENGE_USER on nop_auth_mfa_challenge (USER_ID) ;
 CREATE TABLE nop_auth_sms_code(
   CODE_KEY VARCHAR2(100) NOT NULL ,
   PHONE VARCHAR2(50)  ,

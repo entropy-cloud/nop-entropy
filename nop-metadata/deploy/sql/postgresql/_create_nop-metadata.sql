@@ -25,9 +25,9 @@ CREATE TABLE nop_meta_module(
   constraint PK_nop_meta_module primary key (meta_module_id)
 );
 
-create index IX_NOP_META_MODULE_STATUS on nop_meta_module (status) ;
-create index IX_NOP_META_MODULE_ID on nop_meta_module (module_id) ;
 create index IX_NOP_META_MODULE_BASE_MODULE on nop_meta_module (base_module_id) ;
+create index IX_NOP_META_MODULE_ID on nop_meta_module (module_id) ;
+create index IX_NOP_META_MODULE_STATUS on nop_meta_module (status) ;
 CREATE TABLE nop_meta_data_source(
   data_source_id VARCHAR(32) NOT NULL ,
   query_space VARCHAR(100) NOT NULL ,
@@ -42,8 +42,8 @@ CREATE TABLE nop_meta_data_source(
   updated_by VARCHAR(50) NOT NULL ,
   update_time TIMESTAMP NOT NULL ,
   remark VARCHAR(200)  ,
-  constraint UK_NOP_META_DS_QUERY_SPACE unique (query_space),
   constraint UK_NOP_META_DATA_SOURCE_NAME unique (name),
+  constraint UK_NOP_META_DS_QUERY_SPACE unique (query_space),
   constraint PK_nop_meta_data_source primary key (data_source_id)
 );
 
@@ -130,9 +130,9 @@ CREATE TABLE nop_meta_model_changed_event(
   constraint PK_nop_meta_model_changed_event primary key (model_changed_event_id)
 );
 
-create index IX_NOP_META_EVENT_TYPE_TIME on nop_meta_model_changed_event (entity_type,entity_id,change_time) ;
 create index IX_NOP_META_EVENT_SOURCE on nop_meta_model_changed_event (change_source) ;
 create index IX_NOP_META_EVENT_TX on nop_meta_model_changed_event (transaction_id) ;
+create index IX_NOP_META_EVENT_TYPE_TIME on nop_meta_model_changed_event (entity_type,entity_id,change_time) ;
 CREATE TABLE nop_meta_glossary(
   glossary_id VARCHAR(32) NOT NULL ,
   name VARCHAR(100) NOT NULL ,
@@ -193,8 +193,8 @@ CREATE TABLE nop_meta_business_domain(
   constraint PK_nop_meta_business_domain primary key (business_domain_id)
 );
 
-create index IX_NOP_META_BUSINESS_DOMAIN_PARENT on nop_meta_business_domain (parent_domain_id) ;
 create index IX_NOP_META_BUSINESS_DOMAIN_DISPLAY_NAME on nop_meta_business_domain (display_name) ;
+create index IX_NOP_META_BUSINESS_DOMAIN_PARENT on nop_meta_business_domain (parent_domain_id) ;
 CREATE TABLE nop_meta_orm_model(
   orm_model_id VARCHAR(32) NOT NULL ,
   meta_module_id VARCHAR(32) NOT NULL ,
@@ -298,8 +298,8 @@ CREATE TABLE nop_meta_glossary_term(
   constraint PK_nop_meta_glossary_term primary key (glossary_term_id)
 );
 
-create index IX_NOP_META_GLOSSARY_TERM_PARENT on nop_meta_glossary_term (parent_term_id) ;
 create index IX_NOP_META_GLOSSARY_TERM_GLOSSARY on nop_meta_glossary_term (glossary_id) ;
+create index IX_NOP_META_GLOSSARY_TERM_PARENT on nop_meta_glossary_term (parent_term_id) ;
 CREATE TABLE nop_meta_tag(
   tag_id VARCHAR(32) NOT NULL ,
   classification_id VARCHAR(32) NOT NULL ,
@@ -391,11 +391,11 @@ CREATE TABLE nop_meta_entity(
   constraint PK_nop_meta_entity primary key (meta_entity_id)
 );
 
-create index IX_NOP_META_ENTITY_MODEL on nop_meta_entity (orm_model_id) ;
-create index IX_NOP_META_ENTITY_TABLE on nop_meta_entity (table_name) ;
-create index IX_NOP_META_ENTITY_NAME on nop_meta_entity (entity_name) ;
 create index IX_NOP_META_ENTITY_BUSINESS_DOMAIN on nop_meta_entity (business_domain_id) ;
+create index IX_NOP_META_ENTITY_MODEL on nop_meta_entity (orm_model_id) ;
 create index IX_NOP_META_ENTITY_MODULE on nop_meta_entity (meta_module_id) ;
+create index IX_NOP_META_ENTITY_NAME on nop_meta_entity (entity_name) ;
+create index IX_NOP_META_ENTITY_TABLE on nop_meta_entity (table_name) ;
 CREATE TABLE nop_meta_domain(
   meta_domain_id VARCHAR(32) NOT NULL ,
   orm_model_id VARCHAR(32) NOT NULL ,
@@ -502,9 +502,9 @@ CREATE TABLE nop_meta_tag_label(
 );
 
 create index IX_NOP_META_TAG_LABEL_ENTITY on nop_meta_tag_label (entity_type,entity_id) ;
+create index IX_NOP_META_TAG_LABEL_STATE on nop_meta_tag_label (state) ;
 create index IX_NOP_META_TAG_LABEL_TAG on nop_meta_tag_label (tag_id) ;
 create index IX_NOP_META_TAG_LABEL_TERM on nop_meta_tag_label (glossary_term_id) ;
-create index IX_NOP_META_TAG_LABEL_STATE on nop_meta_tag_label (state) ;
 CREATE TABLE nop_meta_entity_field(
   entity_field_id VARCHAR(32) NOT NULL ,
   meta_entity_id VARCHAR(32) NOT NULL ,
@@ -545,8 +545,8 @@ CREATE TABLE nop_meta_entity_field(
   constraint PK_nop_meta_entity_field primary key (entity_field_id)
 );
 
-create index IX_NOP_META_FIELD_ENTITY on nop_meta_entity_field (meta_entity_id) ;
 create index IX_NOP_META_FIELD_BUSINESS_DOMAIN on nop_meta_entity_field (business_domain_id) ;
+create index IX_NOP_META_FIELD_ENTITY on nop_meta_entity_field (meta_entity_id) ;
 CREATE TABLE nop_meta_entity_relation(
   relation_id VARCHAR(32) NOT NULL ,
   meta_entity_id VARCHAR(32) NOT NULL ,
@@ -636,9 +636,9 @@ CREATE TABLE nop_meta_entity_dimension(
   constraint PK_nop_meta_entity_dimension primary key (dimension_id)
 );
 
-create index IX_NOP_META_DIM_TABLE on nop_meta_entity_dimension (meta_entity_id) ;
 create index IX_NOP_META_DIM_BUSINESS_DOMAIN on nop_meta_entity_dimension (business_domain_id) ;
 create index IX_NOP_META_DIM_ENTITY_FIELD on nop_meta_entity_dimension (entity_field_id) ;
+create index IX_NOP_META_DIM_TABLE on nop_meta_entity_dimension (meta_entity_id) ;
 CREATE TABLE nop_meta_entity_measure(
   measure_id VARCHAR(32) NOT NULL ,
   meta_entity_id VARCHAR(32) NOT NULL ,
@@ -663,9 +663,9 @@ CREATE TABLE nop_meta_entity_measure(
   constraint PK_nop_meta_entity_measure primary key (measure_id)
 );
 
-create index IX_NOP_META_MEASURE_TABLE on nop_meta_entity_measure (meta_entity_id) ;
 create index IX_NOP_META_MEASURE_BUSINESS_DOMAIN on nop_meta_entity_measure (business_domain_id) ;
 create index IX_NOP_META_MEASURE_ENTITY_FIELD on nop_meta_entity_measure (entity_field_id) ;
+create index IX_NOP_META_MEASURE_TABLE on nop_meta_entity_measure (meta_entity_id) ;
 CREATE TABLE nop_meta_entity_filter(
   filter_id VARCHAR(32) NOT NULL ,
   meta_entity_id VARCHAR(32) NOT NULL ,
@@ -705,9 +705,9 @@ CREATE TABLE nop_meta_entity_join(
   constraint PK_nop_meta_entity_join primary key (join_id)
 );
 
-create index IX_NOP_META_JOIN_TABLE on nop_meta_entity_join (meta_entity_id) ;
 create index IX_NOP_META_JOIN_LEFT_ENTITY on nop_meta_entity_join (left_entity_id) ;
 create index IX_NOP_META_JOIN_RIGHT_ENTITY on nop_meta_entity_join (right_entity_id) ;
+create index IX_NOP_META_JOIN_TABLE on nop_meta_entity_join (meta_entity_id) ;
 CREATE TABLE nop_meta_lineage_edge(
   lineage_edge_id VARCHAR(32) NOT NULL ,
   source_table_id VARCHAR(32) NOT NULL ,
@@ -730,9 +730,9 @@ CREATE TABLE nop_meta_lineage_edge(
   constraint PK_nop_meta_lineage_edge primary key (lineage_edge_id)
 );
 
+create index IX_NOP_META_LINEAGE_PIPELINE on nop_meta_lineage_edge (pipeline_id) ;
 create index IX_NOP_META_LINEAGE_SOURCE on nop_meta_lineage_edge (source_table_id) ;
 create index IX_NOP_META_LINEAGE_TARGET on nop_meta_lineage_edge (target_table_id) ;
-create index IX_NOP_META_LINEAGE_PIPELINE on nop_meta_lineage_edge (pipeline_id) ;
 CREATE TABLE nop_meta_catalog(
   meta_catalog_id VARCHAR(32) NOT NULL ,
   meta_entity_id VARCHAR(32) NOT NULL ,
@@ -824,8 +824,8 @@ CREATE TABLE nop_meta_reconciliation_config(
   constraint PK_nop_meta_reconciliation_config primary key (config_id)
 );
 
-create index IX_NOP_META_RECONCILIATION_CONFIG_TABLE on nop_meta_reconciliation_config (meta_entity_id) ;
 create index IX_NOP_META_RECONCILIATION_CONFIG_MODULE on nop_meta_reconciliation_config (meta_module_id) ;
+create index IX_NOP_META_RECONCILIATION_CONFIG_TABLE on nop_meta_reconciliation_config (meta_entity_id) ;
 CREATE TABLE nop_meta_quality_score(
   quality_score_id VARCHAR(32) NOT NULL ,
   meta_entity_id VARCHAR(32) NOT NULL ,
