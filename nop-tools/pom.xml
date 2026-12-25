@@ -27,7 +27,7 @@
         <module>nop-bytecode</module>
         <module>nop-ib</module>
         <module>nop-git</module>
-        <module>nop-jar-patch</module>
+        <module>nop-artifact-patch</module>
     </modules>
 
 </project>

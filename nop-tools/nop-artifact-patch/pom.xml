@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.entropy-cloud</groupId>
+        <artifactId>nop-tools</artifactId>
+        <version>2.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>nop-artifact-patch</artifactId>
+    <packaging>pom</packaging>
+    <name>42-nop-artifact-patch</name>
+
+    <!--
+        jar / Spring Boot fat jar 条目级 diff、patch 打包/应用/合并工具（roadmap: ai-dev/backlog/nop-jar-patch-roadmap.md）。
+        纯 JDK 21（root release=21 默认），零 Quarkus/IoC/DB；core 零第三方依赖，cli 仅 picocli。
+        设计权威：ai-dev/design/nop-jar-patch/nop-jar-patch-design.md
+    -->
+    <modules>
+        <module>nop-artifact-patch-core</module>
+        <module>nop-artifact-patch-cli</module>
+    </modules>
+</project>
