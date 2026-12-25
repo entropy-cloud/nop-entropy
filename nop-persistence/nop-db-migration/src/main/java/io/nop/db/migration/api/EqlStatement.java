@@ -12,18 +12,26 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Compiled EQL statement (D2): dialect SQL + bound parameters. Its producer is
- * WI18; no handler of this work item creates it.
+ * Compiled EQL statement (D1): the dialect SQL text plus the ordered binding
+ * parameters, and the source EQL body that the execution seam replays through
+ * {@link io.nop.orm.IOrmTemplate} (the ORM compiles the same body again through
+ * the platform EQL compiler and executes the result through the bound SQL API).
  */
 public final class EqlStatement extends MigrationStatement {
     private final String sql;
     private final List<Object> params;
+    private final String sourceEql;
 
     public EqlStatement(String sql, List<Object> params) {
+        this(sql, params, null);
+    }
+
+    public EqlStatement(String sql, List<Object> params, String sourceEql) {
         this.sql = sql;
         this.params = params == null || params.isEmpty()
                 ? Collections.emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(params));
+        this.sourceEql = sourceEql;
     }
 
     @Override
@@ -37,6 +45,15 @@ public final class EqlStatement extends MigrationStatement {
 
     public List<Object> getParams() {
         return params;
+    }
+
+    /**
+     * The source EQL body, present only for statements produced by the WI18
+     * producer; the executor routes it through the ORM template (never through
+     * raw SQL text concatenation).
+     */
+    public String getSourceEql() {
+        return sourceEql;
     }
 
     @Override

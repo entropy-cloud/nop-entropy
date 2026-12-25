@@ -93,8 +93,9 @@ class TestMigrationStatementContract {
                 }
             }
         }
-        assertTrue(producers.isEmpty(),
-                "Eql statements have no producer before WI18, but were created in: " + producers);
+        // WI18 Phase 1 (D1): EqlHandler is the single EQL producer
+        assertEquals(java.util.List.of("EqlHandler.java"), producers,
+                "EqlHandler must be the only producer of Eql statements");
     }
 
     @Test

@@ -76,6 +76,7 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DIALECT_UNS
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_GUARD_CONFLICT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -165,14 +166,17 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
     // ------------------------------------------------------------------
 
     @Test
-    void testEqlBodyIsTypedNotExecutableWithZeroWrites() {
+    void testEqlBodyWithoutOrmRuntimeIsTypedRejectedWithZeroWrites() {
         executeSql("CREATE TABLE neg_eql_body_t (id INT, name VARCHAR(20))");
         executeSql("INSERT INTO neg_eql_body_t (id, name) VALUES (1, 'old')");
         DbMigrationModel migration = load(EQL_DIR + "/eql-body.migration.xml");
 
         NopException error = migrateFails(migration);
 
-        assertEqlUnavailable(error, "neg-eql-body", migration.getVersion(), "eql");
+        // WI18 D4: without an ORM runtime the eql change is rejected at plan
+        // time with the eqlCheck error code; the ledger still records the FAILED
+        // attempt and nothing writes
+        assertEquals(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode(), error.getErrorCode());
         assertEquals("old", singleValue("SELECT name FROM neg_eql_body_t WHERE id = 1"),
                 "a valid EQL body must not write");
     }
@@ -195,7 +199,10 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
 
         NopException error = migrateFails(migration);
 
-        assertEqlUnavailable(error, "neg-eql-strict-where", migration.getVersion(), "updateData predicate");
+        // WI18 Phase 2: the strict predicate is compiled by the EQL data plane; this
+        // harness has no ORM runtime, so the plan-phase rejection is the typed D4 error
+        assertEquals(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode(), error.getErrorCode());
+        assertEquals("neg-eql-strict-where", error.getParam(ARG_CHANGE_ID));
         assertEquals("old", singleValue("SELECT name FROM neg_eql_where_t WHERE id = 1"),
                 "a strict EQL predicate must not write");
     }
@@ -446,7 +453,8 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
 
         NopException error = assertThrows(NopException.class, () -> engine.migrate(context(migration)));
 
-        assertEqlUnavailable(error, "e2e-eql-first", VERSION, "eql");
+        // WI18 D4: the eql change is rejected at plan time without an ORM runtime
+        assertEquals(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode(), error.getErrorCode());
         NopDbMigrationHistory history = ledger.loadHistory(VERSION);
         assertEquals(LedgerStates.FAILED, history.getState(), "eql first: no successful prefix");
         assertEquals(Arrays.asList(LedgerStates.FAILED, LedgerStates.SKIPPED),
@@ -463,7 +471,8 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
 
         NopException error = assertThrows(NopException.class, () -> engine.migrate(context(migration)));
 
-        assertEqlUnavailable(error, "e2e-eql-second", VERSION, "eql");
+        // WI18 D4: the eql change is rejected at plan time without an ORM runtime
+        assertEquals(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode(), error.getErrorCode());
         NopDbMigrationHistory history = ledger.loadHistory(VERSION);
         assertEquals(LedgerStates.DIRTY, history.getState(), "a successful prefix means DIRTY");
         assertEquals(Arrays.asList(LedgerStates.SUCCEEDED, LedgerStates.FAILED, LedgerStates.SKIPPED),

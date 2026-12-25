@@ -13,9 +13,11 @@ import io.nop.db.migration.api.DdlStatement;
 import io.nop.db.migration.api.DmlStatement;
 import io.nop.db.migration.api.EscapeHatchSource;
 import io.nop.db.migration.api.EscapeHatchStatement;
+import io.nop.db.migration.api.EqlStatement;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.model.CustomChange;
+import io.nop.orm.IOrmTemplate;
 
 import java.util.List;
 
@@ -23,7 +25,8 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_DETAIL;
 import static io.nop.db.migration.DbMigrationErrors.ARG_PURPOSE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_QUERY_SPACE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EXECUTION_FAILED;
 
 /**
@@ -31,6 +34,14 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EXECUTION_F
  * through {@link io.nop.dao.jdbc.IJdbcTemplate} only, binds parameters through
  * the {@link SQL} object, and never renders. It has no renderer field or
  * parameter and never opens a connection or manages a transaction.
+ *
+ * <p>The one exception is the EQL kind (WI18 Phase 1 / D1): an {@link EqlStatement}
+ * is executed only through {@link IOrmTemplate} (the {@code ISqlExecutor} update
+ * variant), which compiles the source EQL through the platform EQL compiler and
+ * dispatches the dialect SQL with its bound parameters through the {@link SQL}
+ * binding API. EQL statements are never re-rendered or re-validated here, and
+ * their SQL text is never concatenated or routed through the raw JDBC
+ * template.</p>
  */
 public class MigrationStatementExecutor {
 
@@ -59,11 +70,8 @@ public class MigrationStatementExecutor {
                         "migration-dml", context);
                 break;
             case EQL:
-                // Eql statements have no producer before WI18; executing one is a typed failure.
-                throw new NopException(ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE)
-                        .param(ARG_CHANGE_ID, (String) null)
-                        .param(ARG_VERSION, (String) null)
-                        .param(ARG_PURPOSE, "eql statement execution");
+                executeEql((EqlStatement) statement, context);
+                break;
             case ESCAPE_HATCH:
                 executeEscapeHatch((EscapeHatchStatement) statement, context);
                 break;
@@ -80,6 +88,23 @@ public class MigrationStatementExecutor {
                 .name(name)
                 .sqlWithParams(sqlText, params == null ? List.of() : params);
         context.getJdbcTemplate().executeUpdate(builder.end());
+    }
+
+    private void executeEql(EqlStatement statement, MigrationContext context) {
+        IOrmTemplate ormTemplate = context.getOrmTemplate();
+        if (ormTemplate == null) {
+            // D4: unreachable when the migration went through the plan phase
+            // (the renderer already rejected it there); kept typed so a direct
+            // executor call can not fall through to raw SQL
+            throw new NopException(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE)
+                    .param(ARG_QUERY_SPACE, context.getQuerySpace());
+        }
+        SQL sql = SQL.begin()
+                .querySpace(context.getQuerySpace())
+                .name("migration-eql")
+                .sql(statement.getSourceEql())
+                .end();
+        ormTemplate.executeUpdate(sql);
     }
 
     private void executeEscapeHatch(EscapeHatchStatement statement, MigrationContext context) {

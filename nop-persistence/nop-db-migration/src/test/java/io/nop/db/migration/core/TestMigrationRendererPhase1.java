@@ -45,7 +45,7 @@ import java.util.List;
 import java.util.Set;
 
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EMPTY_STATEMENT;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_HANDLER_CLASS_MISMATCH;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_DEFAULT_VALUE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -214,15 +214,17 @@ class TestMigrationRendererPhase1 extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testEqlChangeFailsWithEqlSpecificError() {
+    void testEqlChangeWithoutOrmRuntimeFailsTypedAtRender() {
         EqlChange change = new EqlChange();
         change.setId("eql-1");
         change.setType(EqlChange.CHANGE_TYPE);
         change.setBody("update t set a = 1");
 
+        // WI18 D4: the render (plan) seam is where the ORM runtime requirement
+        // is enforced - the same typed rejection as the eqlCheck preflight
         NopException error = assertThrows(NopException.class,
                 () -> renderer.render(change, "1.0.0", 0));
-        assertEquals(ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE.getErrorCode(), error.getErrorCode());
+        assertEquals(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode(), error.getErrorCode());
     }
 
     @Test
@@ -242,9 +244,11 @@ class TestMigrationRendererPhase1 extends AbstractMigrationTestCase {
         column.setValue("x");
         update.setColumns(List.of(column));
         update.setWhere("id = 1");
+        // WI18 Phase 2: the strict predicate is compiled by the EQL data plane; this
+        // harness has no ORM runtime, so the render (plan) rejection is the typed D4 error
         NopException strict = assertThrows(NopException.class,
                 () -> renderer.render(update, "1.0.0", 0));
-        assertEquals(ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE.getErrorCode(), strict.getErrorCode());
+        assertEquals(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode(), strict.getErrorCode());
 
         // legacy mode: the SQL predicate is an unsafe legacy where
         MigrationContext legacyContext = new MigrationContext();

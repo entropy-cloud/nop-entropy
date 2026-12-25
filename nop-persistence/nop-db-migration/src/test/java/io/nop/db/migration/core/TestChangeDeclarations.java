@@ -155,8 +155,10 @@ class TestChangeDeclarations {
                 }
             }
         }
-        assertTrue(offenders.isEmpty(),
-                "no handler of this work item may construct an Eql statement: " + offenders);
+        // WI18 Phase 1: EqlHandler is the single EQL producer (D1); every other
+        // handler must stay away from the statement kind
+        assertTrue(offenders.isEmpty() || offenders.equals(java.util.List.of("EqlHandler.java")),
+                "only the WI18 EqlHandler producer may construct an Eql statement: " + offenders);
     }
 
     @Test

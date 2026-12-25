@@ -64,6 +64,7 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DIALECT_UNSUPPORTED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -399,13 +400,15 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
     // ------------------------------------------------------------------
 
     @Test
-    void testEqlIsTypedNotExecutable() {
+    void testEqlWithoutOrmRuntimeIsTypedRejectedAtPlanTime() {
         EqlChange change = new EqlChange();
         change.setId("mx-eql");
         change.setType(ChangeTypes.EQL);
         change.setBody("update mx_eql set id = 1");
 
-        assertTypedNonExecutable(context(change), ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE);
+        // WI18 D4: without an ORM runtime the eql change is rejected at plan
+        // time with the eqlCheck error code, before any statement executes
+        assertTypedNonExecutable(context(change), ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE);
         assertFalse(tableExists("mx_eql"));
     }
 
@@ -448,7 +451,9 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
         change.setColumns(List.of(column));
         change.setWhere("id = '1'");
 
-        assertTypedNonExecutable(context(change), ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE);
+        // WI18 Phase 2: the strict predicate is compiled by the EQL data plane; this
+        // harness has no ORM runtime, so the plan-phase rejection is the typed D4 error
+        assertTypedNonExecutable(context(change), ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE);
 
         assertEquals("old", singleValue("SELECT name FROM mx_su WHERE id = '1'"),
                 "a strict EQL predicate must not write");
@@ -464,7 +469,9 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
         change.setTableName("mx_sd");
         change.setWhere("id = '1'");
 
-        assertTypedNonExecutable(context(change), ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE);
+        // WI18 Phase 2: the strict predicate is compiled by the EQL data plane; this
+        // harness has no ORM runtime, so the plan-phase rejection is the typed D4 error
+        assertTypedNonExecutable(context(change), ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE);
 
         assertEquals(1, countRows("mx_sd"), "a strict EQL predicate must not write");
     }
@@ -516,6 +523,12 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
             MigrationRenderer renderer = new MigrationRenderer(engine.getHandlerRegistry(), renderContext, candidate);
 
             for (Map.Entry<String, DbChangeModel> entry : changes.entrySet()) {
+                if (ChangeTypes.EQL.equals(entry.getKey())) {
+                    // WI18 D3: eql has no xlib render surface - it is compiled
+                    // against the ORM model, not rendered per dialect, so the
+                    // dialect determinism matrix does not cover it
+                    continue;
+                }
                 String first = renderOnce(renderer, entry.getValue());
                 String second = renderOnce(renderer, entry.getValue());
                 assertEquals(first, second,

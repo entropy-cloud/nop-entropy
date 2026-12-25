@@ -24,10 +24,12 @@ import java.util.List;
 /**
  * Native {@code updateData} handler.
  *
- * <p>In STRICT mode the {@code <where>} is an EQL boolean expression: it is
- * validated and then reported as not executable (WI18 owns the EQL data
- * plane). In LEGACY mode it is raw SQL, represented as an unsafe legacy
- * predicate and gated by the {@code sql-escape-hatch} policy.</p>
+ * <p>In STRICT mode the {@code <where>} is an EQL boolean expression (WI18
+ * Phase 2 / D2): it is compiled to dialect SQL with bound parameters by the
+ * platform EQL compiler and rendered into the {@code DmlStatement}; the SET
+ * literal rendering is unchanged. In LEGACY mode it is raw SQL, represented as
+ * an unsafe legacy predicate and gated by the {@code sql-escape-hatch}
+ * policy.</p>
  */
 public class UpdateDataHandler implements IMigrationChangeHandler {
 
@@ -66,16 +68,20 @@ public class UpdateDataHandler implements IMigrationChangeHandler {
     @Override
     public RenderOutcome render(DbChangeModel change, MigrationRenderContext context) {
         UpdateDataChange updateData = (UpdateDataChange) change;
-        boolean unsafeLegacyWhere = StringHelper.isNotBlank(updateData.getWhere());
         if (RenderSupport.parseMode(context) == io.nop.db.migration.MigrationParseMode.STRICT) {
-            // the strict predicate is valid EQL but its execution is WI18
-            throw RenderSupport.eqlUnavailable(context, change, "updateData predicate");
+            // WI18 Phase 2 / D2: the predicate is compiled, its values are bound
+            StrictWhereCompiler.CompiledWhere where = StrictWhereCompiler.compile(
+                    context, change, updateData.getTableName(), updateData.getWhere());
+            String sql = buildUpdateHeadSql(updateData, context.getDialect())
+                    + " WHERE " + where.sql();
+            return RenderOutcome.of(List.of(RenderSupport.dml(context, sql, where.params(), false)));
         }
+        boolean unsafeLegacyWhere = StringHelper.isNotBlank(updateData.getWhere());
         return RenderOutcome.of(List.of(RenderSupport.dml(context,
                 buildUpdateSql(updateData, context.getDialect()), null, unsafeLegacyWhere)));
     }
 
-    public static String buildUpdateSql(UpdateDataChange change, IDialect dialect) {
+    private static String buildUpdateHeadSql(UpdateDataChange change, IDialect dialect) {
         StringBuilder sb = new StringBuilder();
         sb.append("UPDATE ");
         sb.append(dialect.escapeSQLName(change.getTableName()));
@@ -94,6 +100,11 @@ public class UpdateDataHandler implements IMigrationChangeHandler {
                         column.getValueBoolean(), column.getValueDate(), dialect));
             }
         }
+        return sb.toString();
+    }
+
+    public static String buildUpdateSql(UpdateDataChange change, IDialect dialect) {
+        StringBuilder sb = new StringBuilder(buildUpdateHeadSql(change, dialect));
 
         if (StringHelper.isNotBlank(change.getWhere())) {
             sb.append(" WHERE ");

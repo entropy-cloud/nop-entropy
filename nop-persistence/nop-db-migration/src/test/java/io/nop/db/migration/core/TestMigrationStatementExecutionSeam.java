@@ -31,7 +31,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -112,10 +112,12 @@ class TestMigrationStatementExecutionSeam extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testEqlStatementExecutionIsTyped() {
+    void testEqlStatementExecutionWithoutOrmTemplateIsTyped() {
+        // WI18 D1/D4: the executor EQL branch only runs through the ORM template;
+        // a direct call without one is the same typed rejection as the plan phase
         NopException error = assertThrows(NopException.class,
                 () -> statementExecutor.execute(new EqlStatement("SELECT 1", List.of()), context));
-        assertEquals(ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE.getErrorCode(), error.getErrorCode());
+        assertEquals(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode(), error.getErrorCode());
     }
 
     private IJdbcTemplate recordingJdbcTemplate(List<String> executed) {

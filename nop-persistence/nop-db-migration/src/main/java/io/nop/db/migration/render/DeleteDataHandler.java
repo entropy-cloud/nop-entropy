@@ -24,10 +24,11 @@ import java.util.List;
 /**
  * Native {@code deleteData} handler.
  *
- * <p>In STRICT mode the {@code <where>} is an EQL boolean expression: it is
- * validated and then reported as not executable (WI18 owns the EQL data
- * plane). In LEGACY mode it is raw SQL, represented as an unsafe legacy
- * predicate and gated by the {@code sql-escape-hatch} policy.</p>
+ * <p>In STRICT mode the {@code <where>} is an EQL boolean expression (WI18
+ * Phase 2 / D2): it is compiled to dialect SQL with bound parameters by the
+ * platform EQL compiler and rendered into the {@code DmlStatement}. In LEGACY
+ * mode it is raw SQL, represented as an unsafe legacy predicate and gated by
+ * the {@code sql-escape-hatch} policy.</p>
  */
 public class DeleteDataHandler implements IMigrationChangeHandler {
 
@@ -58,11 +59,15 @@ public class DeleteDataHandler implements IMigrationChangeHandler {
     @Override
     public RenderOutcome render(DbChangeModel change, MigrationRenderContext context) {
         DeleteDataChange deleteData = (DeleteDataChange) change;
-        boolean unsafeLegacyWhere = StringHelper.isNotBlank(deleteData.getWhere());
         if (RenderSupport.parseMode(context) == MigrationParseMode.STRICT) {
-            // the strict predicate is valid EQL but its execution is WI18
-            throw RenderSupport.eqlUnavailable(context, change, "deleteData predicate");
+            // WI18 Phase 2 / D2: the predicate is compiled, its values are bound
+            StrictWhereCompiler.CompiledWhere where = StrictWhereCompiler.compile(
+                    context, change, deleteData.getTableName(), deleteData.getWhere());
+            String sql = "DELETE FROM " + context.getDialect().escapeSQLName(deleteData.getTableName())
+                    + " WHERE " + where.sql();
+            return RenderOutcome.of(List.of(RenderSupport.dml(context, sql, where.params(), false)));
         }
+        boolean unsafeLegacyWhere = StringHelper.isNotBlank(deleteData.getWhere());
         return RenderOutcome.of(List.of(RenderSupport.dml(context,
                 buildDeleteSql(deleteData, context.getDialect()), null, unsafeLegacyWhere)));
     }

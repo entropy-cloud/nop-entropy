@@ -33,6 +33,7 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DB_TYPE_FIL
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_CONTEXT_EXPRESSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEGACY_ELEMENT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_MULTIPLE_DEFAULT_VALUES;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SQL_REASON_REQUIRED;
@@ -318,12 +319,13 @@ class TestMigrationV2Contract extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testEqlChangeFailsLoudlyWithEqlSpecificError() {
+    void testEqlChangeWithoutOrmRuntimeFailsLoudlyWithTypedError() {
         MigrationEngine engine = new MigrationEngine();
         MigrationContext context = newContext("/nop/db-migration/eql-unregistered");
 
         NopException e = assertThrows(NopException.class, () -> engine.migrate(context));
-        assertEquals(ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE.getErrorCode(), e.getErrorCode(),
+        // WI18 D4: no ORM runtime means the eql change is rejected at plan time
+        assertEquals(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode(), e.getErrorCode(),
             "eql must be a known-but-unavailable change type, not an unknown one and not a silent skip");
     }
 

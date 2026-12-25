@@ -142,7 +142,9 @@ class TestMigrationSqlPreview extends AbstractMigrationTestCase {
         assertEquals(MigrationStatementKind.ESCAPE_HATCH, escape.getKind());
         assertEquals(EscapeHatchSource.SQL, escape.getSource());
         assertTrue(escape.isUnsafe());
-        // EQL has no producer in this baseline: the kind is covered by a constructed case
+        // WI18 Phase 1 note: EqlStatement has a real producer now (EqlHandler +
+        // EqlCompiler). The preview-level executability flag flip is Phase 6, so
+        // the kind here is still covered by a constructed case.
         MigrationPreviewStatement eql = MigrationPreviewStatement.of(
                 new EqlStatement("update t set a = ?", List.of(1)), "V9.0.0__eql", 0);
         assertEquals(MigrationStatementKind.EQL, eql.getKind());
@@ -151,8 +153,8 @@ class TestMigrationSqlPreview extends AbstractMigrationTestCase {
         assertTrue(eql.isPreviewable(), "the EQL SQL is still shown");
 
         String text = result.toSqlText(MigrationSqlPreview.MODE_PLAN);
-        // the EQL statement is constructed (no producer in this baseline) and is not part of
-        // `result`; its SQL formatting is asserted by testEqlStatementIsRenderedButMarkedNotExecutable
+        // the EQL statement is constructed (not part of `result`); its SQL formatting
+        // is asserted by testEqlStatementIsRenderedButMarkedNotExecutable
         for (MigrationPreviewStatement statement : List.of(ddl, dml, escape)) {
             assertTrue(text.contains(statement.getSql())
                             || !statement.isPreviewable(),

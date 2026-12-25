@@ -98,12 +98,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the {@code StdSqlType} enum: two columns are equivalent only when the rendered text is
  * equal too.</p>
  *
- * <p>Data changes that the strict-mode forward data plane can not execute yet
- * ({@code updateData} / {@code deleteData}: the EQL data plane is WI18) stage the apply
- * half at the ledger boundary: the change row is written by the same ledger primitives the
- * apply loop uses, the before-image is captured by the real capturer, and the forward DML
- * effect is executed. The rollback half is the real public command. {@code insertData} runs
- * the full apply command.</p>
+ * <p>{@code insertData} / {@code updateData} / {@code deleteData} run the full apply
+ * command: since WI18 Phase 2 the strict {@code <where>} of the data changes is compiled
+ * by the EQL data plane, so their round trips cover the real forward apply (including the
+ * before-image capture of the apply loop) and the real public rollback command.</p>
  */
 class TestInverseRoundTripMatrix extends BeforeImageTestSupport {
 
@@ -281,12 +279,15 @@ class TestInverseRoundTripMatrix extends BeforeImageTestSupport {
         UpdateDataChange change = updateData("c0", BIZ_TABLE, "id = 1", "id", 2L, "name", "SENTINEL-NEW");
         DbMigrationModel migration = migration("1.0.0", changes(change));
 
-        // apply evidence staged at the ledger boundary: the strict forward data plane is WI18
-        MigrationContext applyContext = newContext(List.of(migration));
-        int applyAttempt = seedSucceededApply(migration, List.of(change), applyContext);
+        // WI18 Phase 2: the full apply command runs, the strict EQL predicate
+        // ("id = 1" as entity property names) is compiled and the before-image
+        // is captured by the real apply-loop hook
+        assertTrue(engine.migrate(newContext(List.of(migration))).isSuccess());
+        assertEquals("SENTINEL-NEW", customerName(2L),
+                "the strict EQL predicate matched the row and the forward apply ran");
+        int applyAttempt = store.loadHistory(VERSION).getAttempt();
         assertEquals("CAPTURED", store.loadBeforeImageHeader("1.0.0", applyAttempt, "c0")
                 .getBeforeImageStatus());
-        executeSql("UPDATE biz_customer SET ID = 2, NAME = 'SENTINEL-NEW' WHERE ID = 1");
 
         List<SQL> executed = new ArrayList<>();
         MigrationContext rollbackContext = newContext(List.of(migration));
@@ -314,12 +315,12 @@ class TestInverseRoundTripMatrix extends BeforeImageTestSupport {
         DeleteDataChange change = deleteData("c0", BIZ_TABLE, "id = 1");
         DbMigrationModel migration = migration("1.0.0", changes(change));
 
-        // apply evidence staged at the ledger boundary: the strict forward data plane is WI18
-        MigrationContext applyContext = newContext(List.of(migration));
-        int applyAttempt = seedSucceededApply(migration, List.of(change), applyContext);
+        // WI18 Phase 2: the full apply command runs, the strict EQL predicate is compiled
+        assertTrue(engine.migrate(newContext(List.of(migration))).isSuccess());
+        assertEquals(0, countCustomers(), "the strict EQL predicate deleted the row");
+        int applyAttempt = store.loadHistory(VERSION).getAttempt();
         assertEquals("CAPTURED", store.loadBeforeImageHeader("1.0.0", applyAttempt, "c0")
                 .getBeforeImageStatus());
-        executeSql("DELETE FROM biz_customer WHERE ID = 1");
 
         List<SQL> executed = new ArrayList<>();
         MigrationContext rollbackContext = newContext(List.of(migration));
