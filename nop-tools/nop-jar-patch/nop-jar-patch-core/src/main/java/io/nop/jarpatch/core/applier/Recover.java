@@ -175,9 +175,14 @@ public final class Recover {
         if (afterSha == null || !Files.exists(file))
             return false;
         try {
-            byte[] data = Files.readAllBytes(file);
-            String actual = LogicalDigester.bytesToHex(
-                    LogicalDigester.sha256().digest(data));
+            java.security.MessageDigest md = LogicalDigester.sha256();
+            try (java.io.InputStream in = Files.newInputStream(file)) {
+                byte[] buf = new byte[1 << 16];
+                int r;
+                while ((r = in.read(buf)) != -1)
+                    md.update(buf, 0, r);
+            }
+            String actual = LogicalDigester.bytesToHex(md.digest());
             return actual.equals(afterSha);
         } catch (IOException e) {
             return false;

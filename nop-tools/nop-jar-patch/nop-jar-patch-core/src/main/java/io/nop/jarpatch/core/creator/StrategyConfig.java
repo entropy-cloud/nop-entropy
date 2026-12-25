@@ -58,7 +58,10 @@ public final class StrategyConfig {
     }
 
     public static StrategyConfig load(Path file) throws java.io.IOException {
-        return parse(Files.readAllBytes(file));
+        try (java.io.InputStream in = Files.newInputStream(file)) {
+            return parse(io.nop.jarpatch.core.container.JarPatchContainerReader.readBounded(
+                    in, io.nop.jarpatch.core.Limits.MAX_MANIFEST_BYTES, file.toString()));
+        }
     }
 
     @SuppressWarnings("unchecked")

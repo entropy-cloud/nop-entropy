@@ -1,6 +1,5 @@
 package io.nop.jarpatch.core.scanner;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -39,25 +38,59 @@ public final class ContainerView {
         this.sourceFile = sourceFile;
     }
 
-    /** Uncompressed bytes of one entry; requires a root view with a source file. */
+    /** Bounded uncompressed bytes of one entry (small metadata only, §7.11). */
     public byte[] entryBytes(String path) {
         if (sourceFile == null)
             throw new IllegalStateException(
                     "entry bytes unavailable on nested views; use the root view");
-        try (ZipFile zf = new ZipFile(sourceFile.toFile(), java.nio.charset.StandardCharsets.UTF_8)) {
+        try (InputStream in = openEntry(path)) {
+            return io.nop.jarpatch.core.container.JarPatchContainerReader
+                    .readBounded(in, io.nop.jarpatch.core.Limits.MAX_MANIFEST_BYTES, path);
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot read entry: " + path, e);
+        }
+    }
+
+    /**
+     * Streaming opener of one entry (design §7.11): opens its own ZipFile per
+     * call; closing the stream closes the ZipFile. Payload consumers use this
+     * instead of {@link #entryBytes} so bytes are never held in heap.
+     */
+    public InputStream openEntry(String path) throws IOException {
+        if (sourceFile == null)
+            throw new IllegalStateException(
+                    "entry streams unavailable on nested views; use the root view");
+        ZipFile zf = new ZipFile(sourceFile.toFile(), java.nio.charset.StandardCharsets.UTF_8);
+        boolean success = false;
+        try {
             ZipEntry ze = zf.getEntry(path);
             if (ze == null)
                 throw new IllegalArgumentException("no such entry: " + path);
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            try (InputStream in = zf.getInputStream(ze)) {
-                byte[] buf = new byte[1 << 16];
-                int r;
-                while ((r = in.read(buf)) != -1)
-                    out.write(buf, 0, r);
-            }
-            return out.toByteArray();
-        } catch (IOException e) {
-            throw new IllegalStateException("cannot read entry: " + path, e);
+            InputStream in = zf.getInputStream(ze);
+            success = true;
+            return new InputStream() {
+                @Override
+                public int read() throws IOException {
+                    return in.read();
+                }
+
+                @Override
+                public int read(byte[] b, int off, int len) throws IOException {
+                    return in.read(b, off, len);
+                }
+
+                @Override
+                public void close() throws IOException {
+                    try {
+                        in.close();
+                    } finally {
+                        zf.close();
+                    }
+                }
+            };
+        } finally {
+            if (!success)
+                zf.close();
         }
     }
 
@@ -79,6 +112,11 @@ public final class ContainerView {
 
     public long uncompressedTotal() {
         return uncompressedTotal;
+    }
+
+    /** Source archive path (null for nested child views). */
+    public Path sourceFile() {
+        return sourceFile;
     }
 
     /** UTF-8 byte-order comparison (design: names compare by raw UTF-8 bytes). */

@@ -39,7 +39,13 @@ public final class PatchVerifier {
     }
 
     public VerifyReport verify(Path patch) {
-        JarPatchContainerReader.PatchContainer c = new JarPatchContainerReader().read(patch);
+        try (JarPatchContainerReader.PatchContainer c =
+                new JarPatchContainerReader().read(patch)) {
+            return verifyLocked(c);
+        }
+    }
+
+    private VerifyReport verifyLocked(JarPatchContainerReader.PatchContainer c) {
         List<Map<String, Object>> warnings = new ArrayList<>();
 
         // TrustPolicy §8.3 judgment table (single implementation point)
@@ -90,7 +96,14 @@ public final class PatchVerifier {
         if (!List.of("artifact", "extension", "nop-layer").contains(groupBy))
             throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
                     "invalid group-by").param("groupBy", groupBy);
-        JarPatchContainerReader.PatchContainer c = new JarPatchContainerReader().read(patch);
+        try (JarPatchContainerReader.PatchContainer c =
+                new JarPatchContainerReader().read(patch)) {
+            return inspectLocked(c, groupBy);
+        }
+    }
+
+    private Map<String, Object> inspectLocked(JarPatchContainerReader.PatchContainer c,
+            String groupBy) {
         var manifest = c.manifest();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("formatVersion", manifest.formatVersion());

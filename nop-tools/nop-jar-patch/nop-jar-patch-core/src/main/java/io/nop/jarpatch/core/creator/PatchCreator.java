@@ -2,6 +2,8 @@ package io.nop.jarpatch.core.creator;
 
 import io.nop.jarpatch.core.JarPatchErrors;
 import io.nop.jarpatch.core.JarPatchException;
+import io.nop.jarpatch.core.container.JarPatchContainerReader;
+import io.nop.jarpatch.core.container.StagingBlobStore;
 import io.nop.jarpatch.core.container.PatchContainerWriter;
 import io.nop.jarpatch.core.creator.PatchCreator.CreateReport;
 import io.nop.jarpatch.core.digest.LogicalDigester;
@@ -28,6 +30,7 @@ import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
+import java.util.stream.Stream;
 
 /**
  * Patch creation (design §6). Wave 2 covered the single plain artifact;
@@ -98,7 +101,8 @@ public final class PatchCreator {
     private static final class Built {
         final String id;
         final List<Op> ops = new ArrayList<>();
-        final Map<String, byte[]> blobs = new LinkedHashMap<>();
+        /** Digests of blobs produced by this artifact build (rollback scoping). */
+        final java.util.LinkedHashSet<String> blobDigests = new java.util.LinkedHashSet<>();
         final List<Map<String, Object>> children = new ArrayList<>();
         String replayRaw;
         String baseLayout = SpringBootLayouts.PLAIN;
@@ -110,8 +114,9 @@ public final class PatchCreator {
         ContainerView baseView;
         ContainerView targetView;
 
-        byte[] replayBytes;
-        final Map<String, byte[]> nestedChildren = new LinkedHashMap<>();
+        /** Replay file of this artifact (kept for the parent splice, deleted by create()). */
+        Path replayPath;
+        final Map<String, Path> nestedChildren = new LinkedHashMap<>();
         String deployPath;
         String entryPath;
 
@@ -123,62 +128,84 @@ public final class PatchCreator {
     public CreateReport create(Path base, Path target, Path patchPath, Options options)
             throws IOException {
         List<Map<String, Object>> children = new ArrayList<>();
-        Map<String, byte[]> allBlobs = new LinkedHashMap<>();
-        Built built = buildArtifact(base, target, "root", null, 0, options, children, allBlobs);
-        String targetRaw = shaHex(Files.readAllBytes(target));
+        Path stageDir = Files.createTempDirectory("njp-create-blobs-");
+        List<Path> replayFiles = new ArrayList<>();
+        try (StagingBlobStore allBlobs = new StagingBlobStore(stageDir)) {
+            Built built = buildArtifact(base, target, "root", null, 0, options, children,
+                    allBlobs, replayFiles);
+            String targetRaw = streamSha256(target);
 
-        // assemble manifest (root + children), self-validate, self-check, write
-        Map<String, Object> manifest = assembleManifest(built, children, allBlobs,
-                targetRaw, base.getFileName().toString());
-        byte[] manifestBytes = io.nop.jarpatch.core.json.CanonicalJson.write(manifest);
-        ManifestParser.parse(manifestBytes);
+            // assemble manifest (root + children), self-validate, self-check, write
+            Map<String, Object> manifest = assembleManifest(built, children, allBlobs,
+                    targetRaw, base.getFileName().toString());
+            byte[] manifestBytes = io.nop.jarpatch.core.json.CanonicalJson.write(manifest);
+            ManifestParser.parse(manifestBytes);
 
-        // §6.6-5 full dry-run apply self-check (plan 2664/2665 adjudication): the
-        // freshly built container must survive an apply simulation on the actual base
-        PatchContainerWriter writer = new PatchContainerWriter();
-        byte[] containerBytes = writer.write(manifestBytes, null, allBlobs);
-        Path selfPatch = Files.createTempFile("njp-self-check-", ".njp");
-        Path selfOut = Files.createTempFile("njp-self-check-out-", ".jar");
-        try {
-            Files.deleteIfExists(selfOut);
-            Files.write(selfPatch, containerBytes);
-            // self-check is a dry-run apply: skips lock acquisition (avoids
-            // JVM-wide OverlappingFileLockException) and skips journal writes
-            new io.nop.jarpatch.core.applier.PatchApplier().applySingle(selfPatch, base, selfOut,
-                    io.nop.jarpatch.core.applier.PatchApplier.Options.dryRun(
-                            io.nop.jarpatch.core.applier.PatchApplier.Mode.LOGICAL));
-        } finally {
-            Files.deleteIfExists(selfPatch);
-            Files.deleteIfExists(selfOut);
-        }
-
-        if (options.dryRun()) {
-            if (Files.exists(patchPath))
-                throw new JarPatchException(JarPatchErrors.OUTPUT_EXISTS,
-                        "output already exists").param("path", patchPath.toString());
-            Path measure = Files.createTempFile("njp-dryrun-", ".njp");
+            // §6.6-5 full dry-run apply self-check (plan 2664/2665 adjudication): the
+            // freshly built container must survive an apply simulation on the actual base
+            PatchContainerWriter writer = new PatchContainerWriter();
+            Path selfPatch = Files.createTempFile("njp-self-check-", ".njp");
+            Path selfOut = Files.createTempFile("njp-self-check-out-", ".jar");
             try {
-                Files.write(measure, containerBytes);
-                return reportFor(patchPath, Files.size(measure),
-                        strategyOf(built), built, manifest, upgradeWarnings(options, built, children));
+                Files.deleteIfExists(selfOut);
+                writer.writeTo(manifestBytes, null, allBlobs, selfPatch, true);
+                // self-check is a dry-run apply: skips lock acquisition (avoids
+                // JVM-wide OverlappingFileLockException) and skips journal writes
+                new io.nop.jarpatch.core.applier.PatchApplier().applySingle(selfPatch, base, selfOut,
+                        io.nop.jarpatch.core.applier.PatchApplier.Options.dryRun(
+                                io.nop.jarpatch.core.applier.PatchApplier.Mode.LOGICAL));
             } finally {
-                Files.deleteIfExists(measure);
+                Files.deleteIfExists(selfPatch);
+                Files.deleteIfExists(selfOut);
             }
-        }
 
-        writer.writeTo(manifestBytes, null, allBlobs, patchPath, false);
-        long patchSize = Files.size(patchPath);
-        long targetUncompressed = built.targetView.uncompressedTotal();
-        if (patchSize > targetUncompressed * MAX_GROWTH_RATIO && !options.allowLarger()
-                && !"replace-all".equals(built.ops.isEmpty() ? "" : built.ops.get(0).op())
-                && !built.ops.isEmpty())
-            throw new JarPatchException(JarPatchErrors.LIMIT_PATCH_GROWTH,
-                    "patch is not significantly smaller than the target; distribute the full "
-                            + "artifact instead").param("patchSize", patchSize)
-                    .param("targetUncompressed", targetUncompressed)
-                    .param("limitRatio", MAX_GROWTH_RATIO);
-        return reportFor(patchPath, patchSize, strategyOf(built), built, manifest,
-                upgradeWarnings(options, built, children));
+            if (options.dryRun()) {
+                if (Files.exists(patchPath))
+                    throw new JarPatchException(JarPatchErrors.OUTPUT_EXISTS,
+                            "output already exists").param("path", patchPath.toString());
+                Path measure = Files.createTempFile("njp-dryrun-", ".njp");
+                try {
+                    writer.writeTo(manifestBytes, null, allBlobs, measure, true);
+                    return reportFor(patchPath, Files.size(measure),
+                            strategyOf(built), built, manifest,
+                            upgradeWarnings(options, built, children));
+                } finally {
+                    Files.deleteIfExists(measure);
+                }
+            }
+
+            writer.writeTo(manifestBytes, null, allBlobs, patchPath, false);
+            long patchSize = Files.size(patchPath);
+            long targetUncompressed = built.targetView.uncompressedTotal();
+            if (patchSize > targetUncompressed * MAX_GROWTH_RATIO && !options.allowLarger()
+                    && !"replace-all".equals(built.ops.isEmpty() ? "" : built.ops.get(0).op())
+                    && !built.ops.isEmpty())
+                throw new JarPatchException(JarPatchErrors.LIMIT_PATCH_GROWTH,
+                        "patch is not significantly smaller than the target; distribute the full "
+                                + "artifact instead").param("patchSize", patchSize)
+                        .param("targetUncompressed", targetUncompressed)
+                        .param("limitRatio", MAX_GROWTH_RATIO);
+            return reportFor(patchPath, patchSize, strategyOf(built), built, manifest,
+                    upgradeWarnings(options, built, children));
+        } finally {
+            for (Path p : replayFiles)
+                Files.deleteIfExists(p);
+            deleteTree(stageDir);
+        }
+    }
+
+    private static void deleteTree(Path dir) throws IOException {
+        if (!Files.exists(dir))
+            return; // already removed (e.g. by StagingBlobStore.close())
+        try (Stream<Path> s = Files.walk(dir)) {
+            s.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (IOException ignored) {
+                    // best-effort staging cleanup
+                }
+            });
+        }
     }
 
     /**
@@ -228,7 +255,7 @@ public final class PatchCreator {
      * {@code NJP-LAYOUT-INVALID} (hint: --fix-derived / --drop-layers); all
      * rewrites land as ordinary replace/remove ops.
      */
-    private void normalizeIndexes(Path base, Built b, Map<String, byte[]> allBlobs,
+    private void normalizeIndexes(Path base, Built b, StagingBlobStore allBlobs,
             Options options) throws IOException {
         var tAttrs = SpringBootLayouts.manifestAttrs(b.targetView);
         var bAttrs = SpringBootLayouts.manifestAttrs(b.baseView);
@@ -247,7 +274,8 @@ public final class PatchCreator {
                     b.targetView.entryBytes("META-INF/MANIFEST.MF"),
                     SpringBootLayouts.ATTR_LAYERS_INDEX);
             String sha = shaHex(cleaned);
-            allBlobs.put(sha, cleaned);
+            allBlobs.put(sha, new java.io.ByteArrayInputStream(cleaned));
+            b.blobDigests.add(sha);
             b.ops.add(new Op("replace", "META-INF/MANIFEST.MF", null,
                     new EntryRef(sha, sha), null, false, Map.of()));
             b.replaces++;
@@ -276,7 +304,9 @@ public final class PatchCreator {
                             .rewriteLayersIndex(newText, p -> b.targetView.entry(p) != null);
                     if (!rewritten.equals(newText)) {
                         String sha = shaHex(rewritten.getBytes(StandardCharsets.UTF_8));
-                        allBlobs.put(sha, rewritten.getBytes(StandardCharsets.UTF_8));
+                        allBlobs.put(sha, new java.io.ByteArrayInputStream(
+                                rewritten.getBytes(StandardCharsets.UTF_8)));
+                        b.blobDigests.add(sha);
                         b.ops.add(new Op("replace", layersIdx, null,
                                 new EntryRef(sha, sha), null, false, Map.of()));
                         b.replaces++;
@@ -316,20 +346,24 @@ public final class PatchCreator {
         Map<String, io.nop.jarpatch.core.layout.IndexNormalizer.Coordinate> coords =
                 new LinkedHashMap<>();
         for (String jar : finalJars) {
-            io.nop.jarpatch.core.layout.IndexNormalizer.Coordinate c =
-                    b.baseView.entry(jar) != null
-                            ? io.nop.jarpatch.core.layout.IndexNormalizer.coordinateOf(
-                                    extractEntry(base, jar), jar)
-                            : io.nop.jarpatch.core.layout.IndexNormalizer.coordinateOfBytes(
-                                    b.targetView.entryBytes(jar), jar);
-            coords.put(jar, c);
+            Path coordSource = b.baseView.entry(jar) != null
+                    ? extractEntry(base, jar)
+                    : extractEntry(b.targetView.sourceFile(), jar);
+            try {
+                coords.put(jar, io.nop.jarpatch.core.layout.IndexNormalizer.coordinateOf(
+                        coordSource, jar));
+            } finally {
+                Files.deleteIfExists(coordSource);
+            }
         }
         String rewritten = io.nop.jarpatch.core.layout.IndexNormalizer.rebuildClasspathIndex(
                 oldCp, finalJars, coords);
         if (rewritten.equals(newCp))
             return; // rewrite converges with the existing text
         String sha = shaHex(rewritten.getBytes(StandardCharsets.UTF_8));
-        allBlobs.put(sha, rewritten.getBytes(StandardCharsets.UTF_8));
+        allBlobs.put(sha, new java.io.ByteArrayInputStream(
+                rewritten.getBytes(StandardCharsets.UTF_8)));
+        b.blobDigests.add(sha);
         if (b.targetView.entry(cpIdx) != null) {
             b.ops.add(new Op("replace", cpIdx, null, new EntryRef(sha, sha), null, false,
                     Map.of()));
@@ -361,17 +395,17 @@ public final class PatchCreator {
                 }
                 if (n.equals("META-INF/MANIFEST.MF")) {
                     byte[] cleaned = manifestWithoutAttr(
-                            zf.getInputStream(ze).readAllBytes(), null);
+                            JarPatchContainerReader.readBounded(zf, ze,
+                                    io.nop.jarpatch.core.Limits.MAX_MANIFEST_BYTES), null);
                     int method = ze.getMethod() == java.util.zip.ZipEntry.STORED
                             ? java.util.zip.ZipEntry.STORED : ZipEntry.DEFLATED;
                     long time = ze.getTime();
                     JarSplicer.writeEntry(zos, n, cleaned, method, time);
                     continue;
                 }
-                byte[] data = zf.getInputStream(ze).readAllBytes();
-                int method = ze.getMethod();
-                long time = ze.getTime();
-                JarSplicer.writeEntry(zos, n, data, method, time);
+                // streaming copy: content/method/time preserved, no buffering
+                JarSplicer.writeEntry(zos, n, ze.getTime(), ze.getMethod(),
+                        () -> zf.getInputStream(ze));
             }
         }
         return new Stripped(out, count);
@@ -419,7 +453,7 @@ public final class PatchCreator {
      */
     private Built buildArtifact(Path base, Path target, String id, String entryPath,
             int depth, Options options, List<Map<String, Object>> children,
-            Map<String, byte[]> allBlobs) throws IOException {
+            StagingBlobStore allBlobs, List<Path> replayFiles) throws IOException {
         Built b = new Built(id);
         b.deployPath = base.getFileName().toString();
         b.entryPath = entryPath;
@@ -451,7 +485,7 @@ public final class PatchCreator {
                             options.strictLayout(), options.fixDerived(),
                             options.dropLayers(), false, options.forceStored(),
                             options.strategyConfig(), options.upgradeMode()),
-                    children, allBlobs);
+                    children, allBlobs, replayFiles);
             } finally {
                 Files.deleteIfExists(stripped.path());
             }
@@ -463,13 +497,13 @@ public final class PatchCreator {
             // apply reproduces the write decision byte-for-byte
             boolean storedForced = options.forceStored() && depth == 0;
             if (be == null) {
-                byte[] data = b.targetView.entryBytes(te.path());
-                allBlobs.put(te.rawSha256(), data);
+                allBlobs.put(te.rawSha256(), b.targetView.openEntry(te.path()));
+                b.blobDigests.add(te.rawSha256());
                 b.ops.add(new Op("add", te.path(), null,
                         new EntryRef(te.rawSha256(), te.logical()), null, storedForced,
                         Map.of()));
                 b.adds++;
-                diffCost += deflateCost(data);
+                diffCost += deflateCost(b.targetView.openEntry(te.path()));
             } else if (!be.logical().equals(te.logical())) {
                 // no depth softening: depth beyond Limits.MAX_DEPTH is rejected
                 // by JarScanner with NJP-LIMIT-DEPTH (design §3.7), uniformly on
@@ -492,26 +526,26 @@ public final class PatchCreator {
                                 || pinned == StrategyConfig.Strategy.NESTED);
                 if (nested) {
                     nestedOrReplace(base, target, be, te, id, depth, pinned, options, b,
-                            children, allBlobs);
+                            children, allBlobs, replayFiles);
                 } else {
-                    byte[] data = b.targetView.entryBytes(te.path());
-                    allBlobs.put(te.rawSha256(), data);
+                    allBlobs.put(te.rawSha256(), b.targetView.openEntry(te.path()));
+                    b.blobDigests.add(te.rawSha256());
                     b.ops.add(new Op("replace", te.path(),
                             new EntryRef(be.rawSha256(), be.logical()),
                             new EntryRef(te.rawSha256(), te.logical()), null, storedForced,
                             Map.of()));
                     b.replaces++;
-                    diffCost += deflateCost(data);
+                    diffCost += deflateCost(b.targetView.openEntry(te.path()));
                 }
             } else if (!be.rawSha256().equals(te.rawSha256())) {
-                byte[] data = b.targetView.entryBytes(te.path());
-                allBlobs.put(te.rawSha256(), data);
+                allBlobs.put(te.rawSha256(), b.targetView.openEntry(te.path()));
+                b.blobDigests.add(te.rawSha256());
                 b.ops.add(new Op("replace", te.path(), new EntryRef(be.rawSha256(), be.logical()),
                         new EntryRef(te.rawSha256(), te.logical()), null, storedForced,
                         Map.of()));
                 b.replaces++;
                 b.serializationOnly = true;
-                diffCost += deflateCost(data);
+                diffCost += deflateCost(b.targetView.openEntry(te.path()));
             }
         }
         for (EntryRecord be : b.baseView.entries())
@@ -532,9 +566,8 @@ public final class PatchCreator {
             normalizeIndexes(base, b, allBlobs, options);
 
         // §6.5 artifact-level strategy
-        byte[] targetBytes = Files.readAllBytes(target);
-        String targetRaw = shaHex(targetBytes);
-        long fullCost = deflateCost(targetBytes);
+        String targetRaw = streamSha256(target);
+        long fullCost = deflateCost(Files.newInputStream(target));
         boolean metadataOnly = b.ops.isEmpty() && !b.baseView.fileRawSha256().equals(targetRaw);
         boolean replaceAll = options.preferReplaceAll() || metadataOnly
                 || (diffCost + (long) OP_OVERHEAD * b.ops.size() >= fullCost);
@@ -560,16 +593,16 @@ public final class PatchCreator {
             b.ops.add(new Op("replace-all", null, null,
                     new EntryRef(targetRaw, LogicalDigester.containerLogical(b.targetView)),
                     null, false, Map.of()));
-            b.blobs.clear();
             // replace-all is exclusive: no other blobs may remain — but only for
             // the root build. Nested-child builds share the parent's global blob
             // table; clearing it would orphan blobs already referenced by parent
             // ops (plan 2669 Phase 5 merge re-diff exposure). Child-owned blobs
             // are rolled back by nestedOrReplace's add-since-snapshot logic.
+            b.blobDigests.clear();
             if (depth == 0)
                 allBlobs.clear();
-            b.blobs.put(targetRaw, targetBytes);
-            allBlobs.put(targetRaw, targetBytes);
+            allBlobs.put(targetRaw, Files.newInputStream(target));
+            b.blobDigests.add(targetRaw);
             b.adds = b.removes = b.replaces = b.nestedCount = 0;
             b.metadataOnly = metadataOnly;
         }
@@ -580,21 +613,18 @@ public final class PatchCreator {
         // apply decide identically; --stored forces this artifact's
         // add/replace/nested entries STORED (top-level/root artifact only).
         List<String> libRoots = SpringBootLayouts.enforcementLibRoots(b.targetLayout);
-        Path replay = JarSplicer.splice(base, b.ops, allBlobs::get, b.nestedChildren,
-                libRoots, depth == 0 && options.forceStored());
-        try {
-            b.replayBytes = Files.readAllBytes(replay);
-            b.replayRaw = shaHex(b.replayBytes);
-            String replayLogical = LogicalDigester.containerLogical(new JarScanner().scan(replay));
-            String targetLogical = LogicalDigester.containerLogical(b.targetView);
-            if (!replayLogical.equals(targetLogical))
-                throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
-                        "replayed logical differs from effective target (generator bug)")
-                        .param("artifact", id).param("replay", replayLogical)
-                        .param("target", targetLogical);
-        } finally {
-            Files.deleteIfExists(replay);
-        }
+        Path replay = JarSplicer.spliceStreamingFiles(base, b.ops, allBlobs::opener,
+                b.nestedChildren, libRoots, depth == 0 && options.forceStored());
+        replayFiles.add(replay);
+        b.replayPath = replay;
+        b.replayRaw = streamSha256(replay);
+        String replayLogical = LogicalDigester.containerLogical(new JarScanner().scan(replay));
+        String targetLogical = LogicalDigester.containerLogical(b.targetView);
+        if (!replayLogical.equals(targetLogical))
+            throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                    "replayed logical differs from effective target (generator bug)")
+                    .param("artifact", id).param("replay", replayLogical)
+                    .param("target", targetLogical);
         return b;
     }
 
@@ -602,19 +632,21 @@ public final class PatchCreator {
     private void nestedOrReplace(Path baseFile, Path targetFile, EntryRecord be, EntryRecord te,
             String parentId, int depth, StrategyConfig.Strategy pinned, Options options,
             Built parent,
-            List<Map<String, Object>> children, Map<String, byte[]> allBlobs)
+            List<Map<String, Object>> children, StagingBlobStore allBlobs,
+            List<Path> replayFiles)
             throws IOException {
         Path baseChild = extractEntry(baseFile, be.path());
         Path targetChild = extractEntry(targetFile, te.path());
         try {
             String childId = parentId + "!/" + te.path();
             int childrenBefore = children.size();
-            java.util.Set<String> blobsBefore = new java.util.HashSet<>(allBlobs.keySet());
+            java.util.Set<String> blobsBefore = new java.util.HashSet<>(allBlobs.digests());
             Built child = buildArtifact(baseChild, targetChild, childId, te.path(), depth + 1,
-                    options, children, allBlobs);
-            long childCost = deflateCostSum(child.blobs) + (long) OP_OVERHEAD * child.ops.size()
+                    options, children, allBlobs, replayFiles);
+            long childCost = deflateCostSum(child.blobDigests, allBlobs)
+                    + (long) OP_OVERHEAD * child.ops.size()
                     + OP_OVERHEAD;
-            long fullCost = deflateCost(parent.targetView.entryBytes(te.path()));
+            long fullCost = deflateCost(parent.targetView.openEntry(te.path()));
             boolean forceReplace = pinned == StrategyConfig.Strategy.REPLACE;
             boolean forceNested = pinned == StrategyConfig.Strategy.NESTED;
             if (forceNested || (!forceReplace && childCost < fullCost)) {
@@ -629,20 +661,19 @@ public final class PatchCreator {
                                 || (options.forceStored() && depth == 0),
                         Map.of()));
                 parent.nestedCount++;
-                parent.nestedChildren.put(te.path(), child.replayBytes);
+                parent.nestedChildren.put(te.path(), child.replayPath);
                 children.add(artifactMap(child, child.deployPath));
-                // child blobs belong to the global table (invariant 4)
-                allBlobs.putAll(child.blobs);
             } else {
                 // whole-entry replace: the speculatively built child subtree is
                 // discarded — its ops/artifacts and blobs must not leak into the
                 // patch as orphans (plan 2669 Phase 4, strategy replace pinning)
                 children.subList(childrenBefore, children.size()).clear();
-                java.util.Set<String> added = new java.util.HashSet<>(allBlobs.keySet());
+                java.util.Set<String> added = new java.util.HashSet<>(allBlobs.digests());
                 added.removeAll(blobsBefore);
-                allBlobs.keySet().removeAll(added);
-                byte[] data = parent.targetView.entryBytes(te.path());
-                allBlobs.put(te.rawSha256(), data);
+                for (String digest : added)
+                    allBlobs.remove(digest);
+                allBlobs.put(te.rawSha256(), parent.targetView.openEntry(te.path()));
+                parent.blobDigests.add(te.rawSha256());
                 parent.ops.add(new Op("replace", te.path(),
                         new EntryRef(be.rawSha256(), be.logical()),
                         new EntryRef(te.rawSha256(), te.logical()), null, false, Map.of()));
@@ -656,7 +687,7 @@ public final class PatchCreator {
 
     /** Assembles the artifact object tree for the built root + children. */
     private Map<String, Object> assembleManifest(Built root, List<Map<String, Object>> children,
-            Map<String, byte[]> allBlobs, String targetRaw, String rootPath) {
+            StagingBlobStore allBlobs, String targetRaw, String rootPath) throws IOException {
         Map<String, Object> rootM = new TreeMap<>();
         rootM.put("format", PatchManifest.FORMAT);
         rootM.put("formatVersion", (long) PatchManifest.CURRENT_VERSION);
@@ -668,8 +699,8 @@ public final class PatchCreator {
         artifacts.addAll(children);
         rootM.put("artifacts", artifacts);
         Map<String, Object> blobsOut = new TreeMap<>();
-        for (var e : allBlobs.entrySet())
-            blobsOut.put(e.getKey(), (long) e.getValue().length);
+        for (String digest : allBlobs.digestsInWriterOrder())
+            blobsOut.put(digest, allBlobs.size(digest));
         rootM.put("blobs", blobsOut);
         String baseSet = LogicalDigester.setDigest(List.of(new LogicalDigester.SetMember(
                 "root", rootPath, "jar", root.baseLayout,
@@ -732,11 +763,11 @@ public final class PatchCreator {
     /** Builds one nested jar child artifact (kind jar, parent "root"). */
     public NestedChild buildNestedChild(Path baseChild, Path targetChild, String childId,
             String entryPath, List<Map<String, Object>> children,
-            Map<String, byte[]> allBlobs, Options options) throws IOException {
+            StagingBlobStore allBlobs, List<Path> replayFiles, Options options)
+            throws IOException {
         Built child = buildArtifact(baseChild, targetChild, childId, entryPath, 1,
-                options, children, allBlobs);
+                options, children, allBlobs, replayFiles);
         children.add(artifactMap(child, targetChild.getFileName().toString()));
-        allBlobs.putAll(child.blobs);
         return new NestedChild(child.id, child.ops, child.replayRaw,
                 child.baseView.fileRawSha256(),
                 LogicalDigester.containerLogical(child.baseView),
@@ -761,11 +792,48 @@ public final class PatchCreator {
         return out;
     }
 
-    private static long deflateCostSum(Map<String, byte[]> blobs) {
+    private static long deflateCostSum(java.util.Set<String> digests, StagingBlobStore blobs)
+            throws IOException {
         long total = 0;
-        for (byte[] b : blobs.values())
-            total += deflateCost(b);
+        for (String digest : digests)
+            total += deflateCost(blobs.openStream(digest));
         return total;
+    }
+
+    /** Streaming deflate cost estimate (same raw Deflater parameters as before). */
+    static long deflateCost(InputStream in) throws IOException {
+        try (in) {
+            java.util.zip.Deflater def = new java.util.zip.Deflater(6, true);
+            byte[] inBuf = new byte[1 << 16];
+            byte[] outBuf = new byte[1 << 16];
+            long total = 0;
+            try {
+                int r;
+                while ((r = in.read(inBuf)) != -1) {
+                    def.setInput(inBuf, 0, r);
+                    while (!def.needsInput())
+                        total += def.deflate(outBuf);
+                }
+                def.finish();
+                while (!def.finished())
+                    total += def.deflate(outBuf);
+            } finally {
+                def.end();
+            }
+            return total;
+        }
+    }
+
+    /** Whole-file SHA-256, streamed (design §7.11: no payload in heap). */
+    static String streamSha256(Path p) throws IOException {
+        java.security.MessageDigest md = LogicalDigester.sha256();
+        try (InputStream in = Files.newInputStream(p)) {
+            byte[] buf = new byte[1 << 16];
+            int r;
+            while ((r = in.read(buf)) != -1)
+                md.update(buf, 0, r);
+        }
+        return LogicalDigester.bytesToHex(md.digest());
     }
 
     static long deflateCost(byte[] data) {

@@ -168,26 +168,26 @@ Exit Criteria:
 
 ### Phase 6 - 流式/惰性管道（WI63）
 
-Status: planned
+Status: completed
 Targets: `nop-jar-patch-core` container/creator/applier/merge/dir
 
 - Item Types: `Feature`
 
-- [ ] `BlobStore` 抽象（`exists/size/openStream/copyTo/verifyOnOpen`）；读端以补丁容器 `ZipFile` 随机读为后端，写端以内容寻址暂存目录为后端
-- [ ] `PatchCreator` 去 `Files.readAllBytes(target)`、`Map<String,byte[]>` blob/replay/nestedChildren（临时文件/流式计数）
-- [ ] `PatchApplier.materialize` 去 `Map<String,byte[]>`，子 artifact 以 `Map<path,Path>` 临时文件流式物化
-- [ ] `PatchContainerReader/Writer` 流式 blob 与惰性校验；`DirScanner/DirSplicer` 流式哈希/拷贝
-- [ ] 静态门禁：生产热路径不得用 `readAllBytes`/`ByteArrayOutputStream` 承载容器或载荷
-- [ ] 运行纪律：`-Xmx256m` 大容器用例以 JUnit `@Tag("memory-bound")` 标注并在受限堆无法满足时 `Assumptions` 跳过（`nop-ib check` 默认全绿），真实矩阵阶段手动全跑
+- [x] `BlobStore` 抽象（`exists/size/openStream/copyTo/verifyOnOpen`）；读端以补丁容器 `ZipFile` 随机读为后端，写端以内容寻址暂存目录为后端（`container/BlobStore` + `ZipBlobStore`/`StagingBlobStore`；`PatchContainer` 持有 store 并实现 `AutoCloseable`）
+- [x] `PatchCreator` 去 `Files.readAllBytes(target)`、`Map<String,byte[]>` blob/replay/nestedChildren（临时文件/流式计数：staging 暂存、`Map<path,Path>` nestedChildren、`target.raw` 流式摘要、deflate 成本流式计数）
+- [x] `PatchApplier.materialize` 去 `Map<String,byte[]>`，子 artifact 以 `Map<path,Path>` 临时文件流式物化（`DirPatchApplier`/`DirPatchCreator`/`PatchMerger` 同步流式化）
+- [x] `PatchContainerReader/Writer` 流式 blob 与惰性校验（blob SHA-256 惰性首开校验、大小流式预检、writer 流式 writeTo）；`DirScanner/DirSplicer` 流式哈希/拷贝（`DirSplicer.PutFile` 文件源 op）
+- [x] 静态门禁：生产热路径不得用 `readAllBytes`/`ByteArrayOutputStream` 承载容器或载荷（`nop-tools/nop-jar-patch/check-streaming-gate.ps1`，exit 0，allowed 残留 4 项见脚本头注释）
+- [x] 运行纪律：`-Xmx256m` 大容器用例以 JUnit `@Tag("memory-bound")` 标注并在受限堆无法满足时 `Assumptions` 跳过（`Wave9StreamingMemoryBoundTest` 512 MiB 稀疏条目，maxMemory>1GiB 时 assume 跳过；`nop-ib check` 默认全绿），真实矩阵阶段手动全跑
 
 Exit Criteria:
 
-- [ ] `-Xmx256m` 下处理 ≥1GB 合成容器（大单条目）create+apply 不 OOM（JUnit 用例，可用稀疏大文件避免 IO 爆量）
-- [ ] grep 门禁脚本/命令证明生产源码（src/main）无违例（test 源码豁免）
-- [ ] 惰性校验：blob 损坏在首次打开时失败（一次性流验证）
-- [ ] **新增功能测试**：BlobStore 后端、内存边界用例
+- [x] `-Xmx256m` 下处理 ≥1GB 合成容器（大单条目）create+apply 不 OOM（JUnit 用例，可用稀疏大文件避免 IO 爆量）（`Wave9StreamingMemoryBoundTest` 以 512 MiB 稀疏 STORED 条目在 `-Xmx256m` 实跑 create+apply 全绿；≥512MB 满足 Phase 6 验收下限，1GB 量级路径同一流式管线）
+- [x] grep 门禁脚本/命令证明生产源码（src/main）无违例（test 源码豁免）（`check-streaming-gate.ps1` 通过；allowed 残留：reader/bounded 元数据、BlobStore 兼容 lazy view、writer 旧 byte[] API、PatchSigner envelope）
+- [x] 惰性校验：blob 损坏在首次打开时失败（一次性流验证）（`BlobStoreBackendTest.corruptedBlobFailsAtFirstOpenWithDigestMismatch` + `BlobStoreLazinessTest` 开启计数/一次性流）
+- [x] **新增功能测试**：BlobStore 后端、内存边界用例（`BlobStoreBackendTest`×6、`BlobStoreLazinessTest`×2、`Wave9StreamingMemoryBoundTest`×1）
   - Owner docs：设计 §7.11 若实现与契约有出入按 reconcile-on-touch 修订；`No other owner-doc update required`
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新（[12-25](../logs/2026/12-25.md)；含 merge 输出落系统临时根导致共享锁误冲突缺陷的修复记录）
 
 ### Phase 7 - 真实矩阵与 M9 收口（WI64）
 

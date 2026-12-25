@@ -285,9 +285,11 @@ public final class DirPatchApplier {
                 // replace keeps the existing file's permissions (write into the
                 // existing inode where present; §7.4 permission preservation)
                 Path stagedFile = resolveInside(staging, op.path());
-                if (Files.exists(finalFile))
-                    Files.write(finalFile, Files.readAllBytes(stagedFile));
-                else
+                if (Files.exists(finalFile)) {
+                    try (java.io.OutputStream out = Files.newOutputStream(finalFile)) {
+                        Files.copy(stagedFile, out);
+                    }
+                } else
                     Files.copy(stagedFile, finalFile, StandardCopyOption.REPLACE_EXISTING);
             }
             String actual = Files.exists(finalFile) ? shaPath(finalFile) : null;
@@ -329,12 +331,10 @@ public final class DirPatchApplier {
             Path dst = resolveInside(staging, op.path());
             switch (op.op()) {
                 case "add", "replace" -> {
-                    byte[] blob = container.blobs().get(op.target().raw());
-                    if (blob == null)
-                        throw new JarPatchException(JarPatchErrors.BLOB_MISSING,
-                                "payload blob missing").param("blob", op.target().raw());
                     Files.createDirectories(dst.getParent());
-                    Files.write(dst, blob);
+                    try (java.io.OutputStream out = Files.newOutputStream(dst)) {
+                        container.blobStore().copyTo(op.target().raw(), out);
+                    }
                 }
                 case "remove" -> {
                     Files.deleteIfExists(dst);
@@ -346,13 +346,17 @@ public final class DirPatchApplier {
                         throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
                                 "nested op references unknown artifact")
                                 .param("artifact", op.artifactId());
-                    byte[] childBytes = child.base() == null
-                            ? materializeNewToBytes(child.ops(), container.blobs()::get, byId)
+                    Path childFile = child.base() == null
+                            ? materializeNew(child.ops(), container.blobStore()::opener, byId)
                             : materializeExisting(container, child,
                                     resolveInside(baseTree, op.path()), byId);
-                    verifyChild(child, op, childBytes);
-                    Files.createDirectories(dst.getParent());
-                    Files.write(dst, childBytes);
+                    try {
+                        verifyChild(child, op, childFile);
+                        Files.createDirectories(dst.getParent());
+                        Files.copy(childFile, dst, StandardCopyOption.REPLACE_EXISTING);
+                    } finally {
+                        Files.deleteIfExists(childFile);
+                    }
                 }
                 default -> throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
                         "unsupported op on dir artifact").param("op", op.op());
@@ -360,24 +364,18 @@ public final class DirPatchApplier {
         }
     }
 
-    /** Verifies materialized child bytes against the nested op / child digests. */
-    private void verifyChild(Artifact child, Op op, byte[] childBytes) throws IOException {
-        String sha = hex(LogicalDigester.sha256().digest(childBytes));
+    /** Verifies a materialized child file against the nested op / child digests. */
+    private void verifyChild(Artifact child, Op op, Path childFile) throws IOException {
+        String sha = shaPath(childFile);
         if (!sha.equals(op.target().raw()))
             throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
                     "materialized child bytes differ from nested op target")
                     .param("child", child.id());
-        Path tmp = Files.createTempFile("njp-dir-child-verify-", ".jar");
-        try {
-            Files.write(tmp, childBytes);
-            String logical = LogicalDigester.containerLogical(new JarScanner().scan(tmp));
-            if (!logical.equals(child.target().logical()))
-                throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
-                        "materialized child logical differs from target")
-                        .param("child", child.id());
-        } finally {
-            Files.deleteIfExists(tmp);
-        }
+        String logical = LogicalDigester.containerLogical(new JarScanner().scan(childFile));
+        if (!logical.equals(child.target().logical()))
+            throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                    "materialized child logical differs from target")
+                    .param("child", child.id());
     }
 
     /**
@@ -385,41 +383,44 @@ public final class DirPatchApplier {
      * recursion for its nested ops, then splice against the base bytes
      * (mirrors {@code PatchApplier.materialize} semantics).
      */
-    private byte[] materializeExisting(PatchContainer container, Artifact child,
+    private Path materializeExisting(PatchContainer container, Artifact child,
             Path childBaseFile, Map<String, Artifact> byId) throws IOException {
         if (!Files.exists(childBaseFile))
             throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
                     "base nested archive missing").param("child", child.id())
                     .param("path", childBaseFile.toString());
-        Map<String, byte[]> nestedChildren = new LinkedHashMap<>();
-        for (Op op : child.ops()) {
-            if (!"nested".equals(op.op()))
-                continue;
-            Artifact grand = byId.get(op.artifactId());
-            Path grandBase = extractEntry(childBaseFile, op.path());
-            try {
-                byte[] bytes = grand.base() == null
-                        ? materializeNewToBytes(grand.ops(), container.blobs()::get, byId)
-                        : materializeExisting(container, grand, grandBase, byId);
-                verifyChild(grand, op, bytes);
-                nestedChildren.put(op.path(), bytes);
-            } finally {
-                Files.deleteIfExists(grandBase);
-            }
-        }
-        Path spliced = JarSplicer.splice(childBaseFile, child.ops(), container.blobs()::get,
-                nestedChildren,
-                io.nop.jarpatch.core.layout.SpringBootLayouts
-                        .enforcementLibRoots(child.targetLayout()),
-                false);
+        Map<String, Path> nestedChildren = new LinkedHashMap<>();
+        List<Path> grandStaged = new ArrayList<>();
         try {
+            for (Op op : child.ops()) {
+                if (!"nested".equals(op.op()))
+                    continue;
+                Artifact grand = byId.get(op.artifactId());
+                Path grandBase = extractEntry(childBaseFile, op.path());
+                try {
+                    Path staged = grand.base() == null
+                            ? materializeNew(grand.ops(), container.blobStore()::opener, byId)
+                            : materializeExisting(container, grand, grandBase, byId);
+                    grandStaged.add(staged);
+                    verifyChild(grand, op, staged);
+                    nestedChildren.put(op.path(), staged);
+                } finally {
+                    Files.deleteIfExists(grandBase);
+                }
+            }
+            Path spliced = JarSplicer.spliceStreamingFiles(childBaseFile, child.ops(),
+                    container.blobStore()::opener, nestedChildren,
+                    io.nop.jarpatch.core.layout.SpringBootLayouts
+                            .enforcementLibRoots(child.targetLayout()),
+                    false);
             // nested archives inside a dir container are archive artifacts:
             // §7.4 rebuild layout re-validation (plan 2669 Phase 3)
             io.nop.jarpatch.core.layout.SpringBootLayouts.validateRebuilt(
                     new io.nop.jarpatch.core.scanner.JarScanner().scan(spliced));
-            return Files.readAllBytes(spliced);
+            return spliced;
         } finally {
-            Files.deleteIfExists(spliced);
+            for (Path p : grandStaged)
+                Files.deleteIfExists(p);
         }
     }
 
@@ -429,46 +430,44 @@ public final class DirPatchApplier {
      * equality for added archives); adds are written DEFLATED with the fixed
      * splice time, nested children recurse the same way.
      */
-    public static Path materializeNew(List<Op> ops, Function<String, byte[]> blobSource,
+    public static Path materializeNew(List<Op> ops,
+            Function<String, JarSplicer.StreamOpener> blobOpener,
             Map<String, Artifact> byId) throws IOException {
-        Map<String, byte[]> nestedChildren = new LinkedHashMap<>();
-        for (Op op : ops) {
-            if (!"nested".equals(op.op()))
-                continue;
-            Artifact grand = byId.get(op.artifactId());
-            if (grand == null)
-                throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
-                        "nested op references unknown artifact")
-                        .param("artifact", op.artifactId());
-            Path grandBytes = materializeNew(grand.ops(), blobSource, byId);
-            byte[] data;
-            try {
-                data = Files.readAllBytes(grandBytes);
-            } finally {
-                Files.deleteIfExists(grandBytes);
+        Map<String, Path> nestedChildren = new LinkedHashMap<>();
+        List<Path> grandStaged = new ArrayList<>();
+        try {
+            for (Op op : ops) {
+                if (!"nested".equals(op.op()))
+                    continue;
+                Artifact grand = byId.get(op.artifactId());
+                if (grand == null)
+                    throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
+                            "nested op references unknown artifact")
+                            .param("artifact", op.artifactId());
+                Path grandFile = materializeNew(grand.ops(), blobOpener, byId);
+                grandStaged.add(grandFile);
+                nestedChildren.put(op.path(), grandFile);
             }
-            nestedChildren.put(op.path(), data);
+            return spliceEmptyBase(ops, blobOpener, nestedChildren);
+        } finally {
+            for (Path p : grandStaged)
+                Files.deleteIfExists(p);
         }
+    }
+
+    private static Path spliceEmptyBase(List<Op> ops,
+            Function<String, JarSplicer.StreamOpener> blobOpener,
+            Map<String, Path> nestedChildren) throws IOException {
         Path emptyBase = Files.createTempFile("njp-empty-base-", ".zip");
         try {
             try (ZipOutputStream zos = new ZipOutputStream(
                     Files.newOutputStream(emptyBase), StandardCharsets.UTF_8)) {
                 zos.finish();
             }
-            return JarSplicer.splice(emptyBase, ops, blobSource, nestedChildren);
+            return JarSplicer.spliceStreamingFiles(emptyBase, ops, blobOpener,
+                    nestedChildren, List.of(), false);
         } finally {
             Files.deleteIfExists(emptyBase);
-        }
-    }
-
-    private static byte[] materializeNewToBytes(List<Op> ops,
-            Function<String, byte[]> blobSource, Map<String, Artifact> byId)
-            throws IOException {
-        Path p = materializeNew(ops, blobSource, byId);
-        try {
-            return Files.readAllBytes(p);
-        } finally {
-            Files.deleteIfExists(p);
         }
     }
 

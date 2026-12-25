@@ -203,7 +203,10 @@ public final class IndexNormalizer {
 
     private static Map<String, String> properties(InputStream in) throws IOException {
         Map<String, String> out = new TreeMap<>();
-        for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
+        // pom.properties is small metadata: bounded read (§7.11)
+        byte[] bytes = io.nop.jarpatch.core.container.JarPatchContainerReader
+                .readBounded(in, 64 << 10, "pom.properties");
+        for (String line : new String(bytes, StandardCharsets.UTF_8).split("\n")) {
             int eq = line.indexOf('=');
             if (eq > 0)
                 out.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
@@ -231,7 +234,8 @@ public final class IndexNormalizer {
             if (ze == null)
                 throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
                         "entry missing").param("path", entry);
-            return zf.getInputStream(ze).readAllBytes();
+            return io.nop.jarpatch.core.container.JarPatchContainerReader.readBounded(
+                    zf, ze, 64 << 10);
         }
     }
 

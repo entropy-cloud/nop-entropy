@@ -47,8 +47,8 @@ public final class DirScanner {
                             "symbolic link in directory tree").param("path", p.toString());
                 String rel = root.relativize(p).toString().replace('\\', '/');
                 try {
-                    byte[] data = Files.readAllBytes(p);
-                    entries.add(new DirEntry(rel, data.length, sha256Hex(data)));
+                    long size = Files.size(p);
+                    entries.add(new DirEntry(rel, size, streamSha256(p)));
                 } catch (IOException e) {
                     throw new JarPatchException(JarPatchErrors.IO_FAILED,
                             "cannot read file").param("path", p.toString());
@@ -57,12 +57,6 @@ public final class DirScanner {
         }
         entries.sort((a, b) -> a.relativePath().compareTo(b.relativePath()));
         return new DirView(root, entries);
-    }
-
-    /** Reads one file from the tree by relative path. */
-    public byte[] readFile(DirView view, String relativePath) throws IOException {
-        Path p = view.root().resolve(relativePath);
-        return Files.readAllBytes(p);
     }
 
     /**

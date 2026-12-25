@@ -105,7 +105,14 @@ public final class PatchMerger {
     /** Applies one input patch to the workspace with §12.1-3 state check. */
     private void applyPatchToWorkspace(Path patchFile, Path workspace, boolean dirBase,
             Options options, Path session) throws IOException {
-        PatchContainer container = new JarPatchContainerReader().read(patchFile);
+        try (PatchContainer container = new JarPatchContainerReader().read(patchFile)) {
+            applyPatchToWorkspaceLocked(patchFile, workspace, dirBase, options, session,
+                    container);
+        }
+    }
+
+    private void applyPatchToWorkspaceLocked(Path patchFile, Path workspace, boolean dirBase,
+            Options options, Path session, PatchContainer container) throws IOException {
         Artifact root = findRoot(container);
 
         if (dirBase != "dir".equals(root.kind()))
@@ -127,11 +134,11 @@ public final class PatchMerger {
         if (dirBase)
             applyDirPatch(container, root, workspace);
         else
-            applyArchivePatch(patchFile, root, workspace);
+            applyArchivePatch(patchFile, root, workspace, session);
     }
 
     /** Archive side: state check on the workspace jar, then apply via applySet. */
-    private void applyArchivePatch(Path patchFile, Artifact root, Path workspace)
+    private void applyArchivePatch(Path patchFile, Artifact root, Path workspace, Path session)
             throws IOException {
         String wsLogical = LogicalDigester.containerLogical(new JarScanner().scan(workspace));
         String baseLogical = root.base() != null ? root.base().logical() : "";
@@ -142,8 +149,12 @@ public final class PatchMerger {
             throw mergeConflict(root, wsLogical, baseLogical, targetLogical);
 
         // nested sub-artifact ops apply through the standard apply machinery
-        // (§12.1-4): materialize rebuilds children inside the workspace jar
-        Path out = Files.createTempFile("njp-merge-ws-out-", ".jar");
+        // (§12.1-4): materialize rebuilds children inside the workspace jar.
+        // The output MUST live in the per-session temp dir (not the system temp
+        // root): applySet derives its destination lock root from the output's
+        // parent, and locking the shared system temp root would collide with any
+        // concurrent apply on the same machine (false NJP-DEST-LOCKED).
+        Path out = Files.createTempFile(session, "njp-merge-ws-out-", ".jar");
         Files.delete(out); // applySet requires a non-existing output
         try {
             new PatchApplier().applySet(patchFile, workspace, null, out,
@@ -195,10 +206,9 @@ public final class PatchMerger {
      */
     private static Path stripSignature(PatchContainer container, Path session)
             throws IOException {
-        byte[] bytes = new PatchContainerWriter()
-                .write(container.manifestBytes(), null, container.blobs());
         Path unsigned = session.resolve("unsigned-input.njp");
-        Files.write(unsigned, bytes);
+        new PatchContainerWriter().writeTo(container.manifestBytes(), null,
+                container.blobStore(), unsigned, true);
         return unsigned;
     }
 

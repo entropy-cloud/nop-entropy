@@ -79,10 +79,17 @@ public final class PatchApplier {
     public ApplyReport applySet(Path patch, Path base, Path baseDir, Path outputOrDir,
             Options options, boolean inPlace) throws IOException {
         boolean single = baseDir == null;
-        PatchContainer container = new JarPatchContainerReader().read(patch);
+        try (PatchContainer container = new JarPatchContainerReader().read(patch)) {
+            return applySetLocked(patch, base, baseDir, outputOrDir, options, inPlace,
+                    single, container);
+        }
+    }
+
+    private ApplyReport applySetLocked(Path patch, Path base, Path baseDir, Path outputOrDir,
+            Options options, boolean inPlace, boolean single, PatchContainer container)
+            throws IOException {
         var manifest = container.manifest();
         List<Artifact> artifacts = manifest.artifacts();
-
         // §7.3 ownership table (pre-lock): no file created on conflict
         Path root = single ? (inPlace ? base.getParent() : outputOrDir.getParent())
                 : outputOrDir;
@@ -368,16 +375,22 @@ public final class PatchApplier {
             Path sidecar = artifact.resolveSibling(artifact.getFileName() + suf);
             if (!Files.exists(sidecar))
                 continue;
-            byte[] data = Files.readAllBytes(artifact);
             String algo = suf.equals(".sha256") ? "SHA-256"
                     : suf.equals(".sha1") ? "SHA-1" : "MD5";
-            byte[] digest;
+            java.security.MessageDigest md;
             try {
-                digest = java.security.MessageDigest.getInstance(algo).digest(data);
+                md = java.security.MessageDigest.getInstance(algo);
             } catch (java.security.NoSuchAlgorithmException e) {
                 throw new JarPatchException(JarPatchErrors.IO_FAILED,
                         "algorithm unavailable: " + algo, e);
             }
+            try (InputStream in = Files.newInputStream(artifact)) {
+                byte[] buf = new byte[1 << 16];
+                int r;
+                while ((r = in.read(buf)) != -1)
+                    md.update(buf, 0, r);
+            }
+            byte[] digest = md.digest();
             StringBuilder hex = new StringBuilder();
             for (byte b : digest) hex.append(String.format("%02x", b));
             Files.writeString(sidecar, hex + "\n", StandardCharsets.UTF_8);
@@ -392,29 +405,27 @@ public final class PatchApplier {
      */
     private Path materialize(PatchContainer container, Artifact artifact, Path baseFile,
             List<Map<String, Object>> warnings) throws IOException {
-        Map<String, byte[]> nestedChildren = new LinkedHashMap<>();
+        Map<String, Path> nestedChildren = new LinkedHashMap<>();
         Map<String, Artifact> byId = new LinkedHashMap<>();
         for (Artifact a : container.manifest().artifacts())
             byId.put(a.id(), a);
-        for (Op op : artifact.ops()) {
-            if (!"nested".equals(op.op()))
-                continue;
-            Artifact child = byId.get(op.artifactId());
-            Path childBase = extractEntry(baseFile, op.path());
-            Path childStaged;
-            try {
-                childStaged = materialize(container, child, childBase, warnings);
+        List<Path> childStaged = new ArrayList<>();
+        try {
+            for (Op op : artifact.ops()) {
+                if (!"nested".equals(op.op()))
+                    continue;
+                Artifact child = byId.get(op.artifactId());
+                Path childBase = extractEntry(baseFile, op.path());
                 try {
-                    byte[] childBytes = Files.readAllBytes(childStaged);
-                    String childSha = io.nop.jarpatch.core.digest.LogicalDigester
-                            .bytesToHex(io.nop.jarpatch.core.digest.LogicalDigester
-                                    .sha256().digest(childBytes));
+                    Path childStagedFile = materialize(container, child, childBase, warnings);
+                    childStaged.add(childStagedFile);
+                    String childSha = sha(childStagedFile);
                     if (!childSha.equals(op.target().raw()))
                         throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
                                 "materialized child bytes differ from nested op target")
                                 .param("child", child.id()).param("expected", op.target().raw())
                                 .param("actual", childSha);
-                    String childLogical = Logical.of(new JarScanner().scan(childStaged));
+                    String childLogical = Logical.of(new JarScanner().scan(childStagedFile));
                     if (!childLogical.equals(child.target().logical()))
                         throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
                                 "materialized child logical differs from target")
@@ -422,20 +433,21 @@ public final class PatchApplier {
                     // §7.4 rebuild layout re-validation (plan 2669 Phase 3):
                     // nested child archives are archive artifacts too
                     io.nop.jarpatch.core.layout.SpringBootLayouts.validateRebuilt(
-                            new JarScanner().scan(childStaged));
-                    nestedChildren.put(op.path(), childBytes);
+                            new JarScanner().scan(childStagedFile));
+                    nestedChildren.put(op.path(), childStagedFile);
                 } finally {
-                    Files.deleteIfExists(childStaged);
+                    Files.deleteIfExists(childBase);
                 }
-            } finally {
-                Files.deleteIfExists(childBase);
             }
+            return JarSplicer.spliceStreamingFiles(baseFile, artifact.ops(),
+                    container.blobStore()::opener, nestedChildren,
+                    io.nop.jarpatch.core.layout.SpringBootLayouts
+                            .enforcementLibRoots(artifact.targetLayout()),
+                    false);
+        } finally {
+            for (Path p : childStaged)
+                Files.deleteIfExists(p);
         }
-        return JarSplicer.splice(baseFile, artifact.ops(), container.blobs()::get,
-                nestedChildren,
-                io.nop.jarpatch.core.layout.SpringBootLayouts
-                        .enforcementLibRoots(artifact.targetLayout()),
-                false);
     }
 
     private static Path extractEntry(Path jar, String entryPath) throws IOException {
@@ -484,9 +496,14 @@ public final class PatchApplier {
     }
 
     private static String sha(Path p) throws IOException {
-        return io.nop.jarpatch.core.digest.LogicalDigester.bytesToHex(
-                io.nop.jarpatch.core.digest.LogicalDigester.sha256()
-                        .digest(Files.readAllBytes(p)));
+        java.security.MessageDigest md = io.nop.jarpatch.core.digest.LogicalDigester.sha256();
+        try (InputStream in = Files.newInputStream(p)) {
+            byte[] buf = new byte[1 << 16];
+            int r;
+            while ((r = in.read(buf)) != -1)
+                md.update(buf, 0, r);
+        }
+        return io.nop.jarpatch.core.digest.LogicalDigester.bytesToHex(md.digest());
     }
 
     private static final class Logical {

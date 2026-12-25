@@ -8,6 +8,7 @@ import io.nop.jarpatch.core.applier.PatchApplier.Mode;
 import io.nop.jarpatch.core.applier.PatchApplier.Options;
 import io.nop.jarpatch.core.container.JarPatchContainerReader;
 import io.nop.jarpatch.core.container.PatchContainerWriter;
+import io.nop.jarpatch.core.container.StagingBlobStore;
 import io.nop.jarpatch.core.creator.PatchCreator.CreateReport;
 import io.nop.jarpatch.core.creator.PatchCreator.NestedChild;
 import io.nop.jarpatch.core.dir.DirLogicalDigester;
@@ -70,6 +71,19 @@ public final class DirPatchCreator {
      */
     public CreateReport create(Path baseTree, Path targetTree, Path patchPath,
             Options options) throws IOException {
+        Path stageDir = Files.createTempDirectory("njp-dir-create-blobs-");
+        List<Path> replayFiles = new ArrayList<>();
+        try (StagingBlobStore allBlobs = new StagingBlobStore(stageDir)) {
+            return createLocked(baseTree, targetTree, patchPath, options, allBlobs, replayFiles);
+        } finally {
+            for (Path p : replayFiles)
+                Files.deleteIfExists(p);
+        }
+    }
+
+    private CreateReport createLocked(Path baseTree, Path targetTree, Path patchPath,
+            Options options, StagingBlobStore allBlobs, List<Path> replayFiles)
+            throws IOException {
         DirScanner scanner = new DirScanner();
         List<DirLogicalDigester.DirIdEntry> baseIds = scanner.scanIdentity(baseTree);
         List<DirLogicalDigester.DirIdEntry> targetIds = scanner.scanIdentity(targetTree);
@@ -82,7 +96,6 @@ public final class DirPatchCreator {
 
         List<Op> ops = new ArrayList<>();
         List<Map<String, Object>> children = new ArrayList<>();
-        Map<String, byte[]> allBlobs = new LinkedHashMap<>();
         int adds = 0, removes = 0, replaces = 0, nestedCount = 0;
 
         for (var te : targetIds) {
@@ -107,8 +120,8 @@ public final class DirPatchCreator {
                             allBlobs, ops);
                     nestedCount++;
                 } else {
-                    byte[] data = Files.readAllBytes(targetTree.resolve(te.relativePath()));
-                    allBlobs.put(te.raw(), data);
+                    allBlobs.put(te.raw(),
+                            Files.newInputStream(targetTree.resolve(te.relativePath())));
                     ops.add(new Op("add", te.relativePath(), null,
                             new EntryRef(te.raw(), te.logical()), null, false, Map.of()));
                     adds++;
@@ -129,7 +142,8 @@ public final class DirPatchCreator {
                                 StandardCopyOption.REPLACE_EXISTING);
                         NestedChild child = new PatchCreator().buildNestedChild(baseChild,
                                 targetChild, "root!/" + te.relativePath(), te.relativePath(),
-                                children, allBlobs, new PatchCreator.Options(false, false,
+                                children, allBlobs, replayFiles,
+                                new PatchCreator.Options(false, false,
                                         false, false, false, false, false, false, false,
                                         options.strategyConfig(), options.upgradeMode()));
                         ops.add(new Op("nested", te.relativePath(),
@@ -146,8 +160,8 @@ public final class DirPatchCreator {
                         throw new JarPatchException(JarPatchErrors.POLICY_VIOLATION,
                                 "strategy nested pinned for a non-nested file")
                                 .param("path", te.relativePath());
-                    byte[] data = Files.readAllBytes(targetTree.resolve(te.relativePath()));
-                    allBlobs.put(te.raw(), data);
+                    allBlobs.put(te.raw(),
+                            Files.newInputStream(targetTree.resolve(te.relativePath())));
                     ops.add(new Op("replace", te.relativePath(),
                             new EntryRef(be.raw(), be.logical()),
                             new EntryRef(te.raw(), te.logical()), null, false, Map.of()));
@@ -181,19 +195,18 @@ public final class DirPatchCreator {
         ManifestParser.parse(manifestBytes);
 
         PatchContainerWriter writer = new PatchContainerWriter();
-        byte[] containerBytes = writer.write(manifestBytes, null, allBlobs);
-
         // §6.6-5 self-check analogue: the freshly built patch must survive a
         // dry-run apply on the actual base tree (no lock/journal/destination
         // writes — §11.2 commit-strategy injection)
         Path selfPatch = Files.createTempFile("njp-dir-self-check-", ".njp");
         Path selfOutParent = Files.createTempDirectory("njp-dir-self-check-out-");
         try {
-            Files.write(selfPatch, containerBytes);
-            var container = new JarPatchContainerReader().read(selfPatch);
-            new DirPatchApplier().applyDir(container, baseTree,
-                    selfOutParent.resolve("out"),
-                    PatchApplier.Options.dryRun(Mode.LOGICAL), false);
+            writer.writeTo(manifestBytes, null, allBlobs, selfPatch, true);
+            try (var container = new JarPatchContainerReader().read(selfPatch)) {
+                new DirPatchApplier().applyDir(container, baseTree,
+                        selfOutParent.resolve("out"),
+                        PatchApplier.Options.dryRun(Mode.LOGICAL), false);
+            }
         } finally {
             Files.deleteIfExists(selfPatch);
             deleteTree(selfOutParent);
@@ -205,7 +218,7 @@ public final class DirPatchCreator {
                         "output already exists").param("path", patchPath.toString());
             Path measure = Files.createTempFile("njp-dir-dryrun-", ".njp");
             try {
-                Files.write(measure, containerBytes);
+                writer.writeTo(manifestBytes, null, allBlobs, measure, true);
                 return report(patchPath, Files.size(measure), targetTree, ops, adds,
                         removes, replaces, nestedCount, manifest,
                         upgradeWarnings(options, ops, children));
@@ -258,7 +271,7 @@ public final class DirPatchCreator {
      * @return the child artifact's replay raw digest (its declared target.raw)
      */
     private String buildNewArchiveChild(Path archive, String childId, String entryPath,
-            List<Map<String, Object>> children, Map<String, byte[]> allBlobs,
+            List<Map<String, Object>> children, StagingBlobStore allBlobs,
             List<Op> parentOps) throws IOException {
         ContainerView view = new JarScanner().scan(archive);
         if (view.entries().isEmpty())
@@ -271,15 +284,17 @@ public final class DirPatchCreator {
                 String grandId = childId + "!/" + e.path();
                 Path grandArchive = Files.createTempFile("njp-dir-newchild-", ".jar");
                 try {
-                    Files.write(grandArchive, view.entryBytes(e.path()));
+                    try (java.io.InputStream in = view.openEntry(e.path())) {
+                        Files.copy(in, grandArchive,
+                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
                     buildNewArchiveChild(grandArchive, grandId, e.path(), children,
                             allBlobs, childOps);
                 } finally {
                     Files.deleteIfExists(grandArchive);
                 }
             } else {
-                byte[] data = view.entryBytes(e.path());
-                allBlobs.put(e.rawSha256(), data);
+                allBlobs.put(e.rawSha256(), view.openEntry(e.path()));
                 childOps.add(new Op("add", e.path(), null,
                         new EntryRef(e.rawSha256(), e.logical()), null, false, Map.of()));
             }
@@ -299,13 +314,13 @@ public final class DirPatchCreator {
      * equality by construction).
      */
     private String emptyBaseReplayRaw(List<Op> childOps, List<Map<String, Object>> children,
-            Map<String, byte[]> allBlobs) throws IOException {
+            StagingBlobStore allBlobs) throws IOException {
         Map<String, Artifact> byId = new LinkedHashMap<>();
         for (Map<String, Object> m : children)
             byId.put((String) m.get("id"), artifactFromMap(m));
-        Path replay = DirPatchApplier.materializeNew(childOps, allBlobs::get, byId);
+        Path replay = DirPatchApplier.materializeNew(childOps, allBlobs::opener, byId);
         try {
-            return shaHex(Files.readAllBytes(replay));
+            return PatchCreator.streamSha256(replay);
         } finally {
             Files.deleteIfExists(replay);
         }
@@ -375,8 +390,8 @@ public final class DirPatchCreator {
     }
 
     private Map<String, Object> assembleManifest(List<Op> rootOps,
-            List<Map<String, Object>> children, Map<String, byte[]> allBlobs,
-            EntryRef base, EntryRef target, String dirName) {
+            List<Map<String, Object>> children, StagingBlobStore allBlobs,
+            EntryRef base, EntryRef target, String dirName) throws IOException {
         Map<String, Object> rootM = new TreeMap<>();
         rootM.put("format", PatchManifest.FORMAT);
         rootM.put("formatVersion", (long) PatchManifest.CURRENT_VERSION);
@@ -401,8 +416,8 @@ public final class DirPatchCreator {
         artifacts.addAll(children);
         rootM.put("artifacts", artifacts);
         Map<String, Object> blobsOut = new TreeMap<>();
-        for (var e : allBlobs.entrySet())
-            blobsOut.put(e.getKey(), (long) e.getValue().length);
+        for (String digest : allBlobs.digestsInWriterOrder())
+            blobsOut.put(digest, allBlobs.size(digest));
         rootM.put("blobs", blobsOut);
         String baseSet = LogicalDigester.setDigest(List.of(new LogicalDigester.SetMember(
                 "root", dirName, "dir", "unknown", base.logical())));

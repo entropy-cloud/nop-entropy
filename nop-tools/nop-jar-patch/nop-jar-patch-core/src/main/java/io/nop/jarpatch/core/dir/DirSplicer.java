@@ -18,11 +18,19 @@ import java.util.stream.Stream;
  */
 public final class DirSplicer {
     /** One operation on the target tree. */
-    public sealed interface DirOp permits Put, Delete {
+    public sealed interface DirOp permits Put, PutFile, Delete {
     }
 
     /** Create or replace a file with the given bytes. */
     public record Put(String relativePath, byte[] data) implements DirOp {
+    }
+
+    /**
+     * Create or replace a file from an on-disk source (streaming copy, design
+     * §7.11 — the file is never buffered whole). Emitted by {@link #diff}.
+     */
+    public record PutFile(String relativePath, java.nio.file.Path source)
+            implements DirOp {
     }
 
     /** Delete a file (must exist). */
@@ -67,6 +75,15 @@ public final class DirSplicer {
                             "path escapes directory").param("path", put.relativePath());
                 Files.createDirectories(target.getParent());
                 Files.write(target, put.data());
+            } else if (op instanceof PutFile put) {
+                Path target = dir.resolve(put.relativePath());
+                if (isOutside(dir, target))
+                    throw new JarPatchException(JarPatchErrors.SCHEMA_INVALID,
+                            "path escapes directory").param("path", put.relativePath());
+                Files.createDirectories(target.getParent());
+                try (java.io.OutputStream out = Files.newOutputStream(target)) {
+                    Files.copy(put.source(), out);
+                }
             } else if (op instanceof Delete del) {
                 Path target = dir.resolve(del.relativePath());
                 if (isOutside(dir, target))
@@ -93,8 +110,7 @@ public final class DirSplicer {
         for (var e : targetMap.entrySet()) {
             var b = baseMap.get(e.getKey());
             if (b == null || !b.sha256().equals(e.getValue().sha256()))
-                ops.add(new Put(e.getKey(), Files.readAllBytes(
-                        targetDir.resolve(e.getKey()))));
+                ops.add(new PutFile(e.getKey(), targetDir.resolve(e.getKey())));
         }
         // delete: files in base but not in target
         for (var e : baseMap.entrySet()) {

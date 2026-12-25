@@ -4,8 +4,9 @@ import io.nop.jarpatch.core.JarPatchErrors;
 import io.nop.jarpatch.core.JarPatchException;
 import io.nop.jarpatch.core.digest.LogicalDigester;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,25 +19,31 @@ import java.util.zip.ZipOutputStream;
  * Deterministic patch container writer (design §4.1/§4.7): fixed entry time
  * (1980-02-01T00:00:00Z), fixed order (manifest, signature, blobs sorted by
  * path), manifest/signature STORED, blobs DEFLATED level 6, no extra fields,
- * no data descriptors. Same inputs produce byte-stable output.
+ * no data descriptors. Same inputs produce byte-stable output. The streaming
+ * path ({@link #writeTo(byte[], byte[], BlobStore, Path, boolean)}) never
+ * buffers the container or a blob in heap (design §7.11).
  */
 public final class PatchContainerWriter {
     /** 1980-02-01T00:00:00Z in epoch millis (zip timestamp floor + design choice). */
     static final long FIXED_TIME_MILLIS = 283996800L * 1000L;
 
     /**
-     * Writes the container to {@code out} via temp file + atomic move. An
-     * existing target without {@code force} is rejected (§6.1).
+     * Writes the container to {@code out} via temp file + atomic move,
+     * streaming every blob from {@code blobs} (design §7.11). Blob digests
+     * are re-verified while streaming (content-address dedup invariant); a
+     * mismatch fails before the atomic move. An existing target without
+     * {@code force} is rejected (§6.1).
      */
-    public void writeTo(byte[] manifestBytes, byte[] signatureBytes,
-            Map<String, byte[]> blobs, Path out, boolean force) throws IOException {
+    public void writeTo(byte[] manifestBytes, byte[] signatureBytes, BlobStore blobs,
+            Path out, boolean force) throws IOException {
         if (Files.exists(out) && !force)
             throw new JarPatchException(JarPatchErrors.OUTPUT_EXISTS,
                     "output already exists").param("path", out.toString());
-        byte[] bytes = write(manifestBytes, signatureBytes, blobs);
         Path tmp = Files.createTempFile(out.getParent(), "nop-jar-patch-out-", ".tmp");
         try {
-            Files.write(tmp, bytes);
+            try (OutputStream os = Files.newOutputStream(tmp)) {
+                writeStream(manifestBytes, signatureBytes, blobs, os);
+            }
             try {
                 Files.move(tmp, out, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
             } catch (java.nio.file.AtomicMoveNotSupportedException e) {
@@ -48,37 +55,25 @@ public final class PatchContainerWriter {
     }
 
     /**
-     * @param manifestBytes  canonical manifest bytes
-     * @param signatureBytes canonical signature envelope bytes, or null
-     * @param blobs          digest → payload bytes (all keys must appear in the manifest)
+     * Legacy byte[]-map overload of {@link #writeTo}: retained for test and
+     * small-container compat callers; production hot paths use the streaming
+     * {@code BlobStore} form.
      */
-    public byte[] write(byte[] manifestBytes, byte[] signatureBytes, Map<String, byte[]> blobs) {
-        // manifest blob references must be complete: fail fast before writing
-        for (String sha : blobs.keySet()) {
-            if (sha.length() != 64)
-                throw new JarPatchException(JarPatchErrors.HEX_INVALID, "blob key length")
-                        .param("key", sha);
-            byte[] bytes = blobs.get(sha);
-            String actual = LogicalDigester.bytesToHex(
-                    LogicalDigester.sha256().digest(bytes));
-            if (!actual.equals(sha))
-                throw new JarPatchException(JarPatchErrors.BLOB_DIGEST_MISMATCH,
-                        "blob bytes do not match addressed digest").param("expected", sha)
-                        .param("actual", actual);
-        }
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        // deflate level 6 is the ZipOutputStream default; explicit for clarity
-        try (ZipOutputStream zos = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
-            zos.setLevel(6);
-            put(zos, JarPatchContainerReader.MANIFEST_ENTRY, manifestBytes, true);
-            if (signatureBytes != null)
-                put(zos, JarPatchContainerReader.SIGNATURE_ENTRY, signatureBytes, true);
-            Map<String, byte[]> sorted = new TreeMap<>();
-            for (var e : blobs.entrySet())
-                sorted.put(JarPatchContainerReader.BLOB_PREFIX
-                        + e.getKey().substring(0, 2) + "/" + e.getKey(), e.getValue());
-            for (var e : sorted.entrySet())
-                put(zos, e.getKey(), e.getValue(), false);
+    public void writeTo(byte[] manifestBytes, byte[] signatureBytes,
+            Map<String, byte[]> blobs, Path out, boolean force) throws IOException {
+        writeTo(manifestBytes, signatureBytes, BlobStore.of(blobs), out, force);
+    }
+
+    /**
+     * Legacy in-memory API: builds the container into a byte[] (compat for
+     * tests/legacy callers; the whole container is materialized by design of
+     * this return type). Not on production hot paths.
+     */
+    public byte[] write(byte[] manifestBytes, byte[] signatureBytes,
+            Map<String, byte[]> blobs) {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try {
+            writeStream(manifestBytes, signatureBytes, BlobStore.of(blobs), out);
         } catch (IOException e) {
             throw new JarPatchException(JarPatchErrors.IO_FAILED,
                     "failed to write patch container", e);
@@ -86,17 +81,60 @@ public final class PatchContainerWriter {
         return out.toByteArray();
     }
 
-    private static void put(ZipOutputStream zos, String name, byte[] bytes, boolean stored)
+    /** Streaming core: manifest/signature STORED, blobs streamed + digest-verified. */
+    private static void writeStream(byte[] manifestBytes, byte[] signatureBytes,
+            BlobStore blobs, OutputStream os) throws IOException {
+        // blobs must be digest-addressable: fail fast on malformed keys
+        for (String sha : blobs.digests()) {
+            if (sha.length() != 64)
+                throw new JarPatchException(JarPatchErrors.HEX_INVALID, "blob key length")
+                        .param("key", sha);
+        }
+        ZipOutputStream zos = new ZipOutputStream(os, StandardCharsets.UTF_8);
+        try {
+            // deflate level 6 is the ZipOutputStream default; explicit for clarity
+            zos.setLevel(6);
+            putStored(zos, JarPatchContainerReader.MANIFEST_ENTRY, manifestBytes);
+            if (signatureBytes != null)
+                putStored(zos, JarPatchContainerReader.SIGNATURE_ENTRY, signatureBytes);
+            Map<String, String> sorted = new TreeMap<>();
+            for (String digest : blobs.digests())
+                sorted.put(ZipBlobStore.blobEntryName(digest), digest);
+            for (var e : sorted.entrySet()) {
+                ZipEntry entry = new ZipEntry(e.getKey());
+                entry.setTime(FIXED_TIME_MILLIS); // DEFLATED level 6 (§4.1)
+                zos.putNextEntry(entry);
+                java.security.MessageDigest md = LogicalDigester.sha256();
+                try (InputStream in = blobs.openStream(e.getValue())) {
+                    byte[] buf = new byte[1 << 16];
+                    int r;
+                    while ((r = in.read(buf)) != -1) {
+                        md.update(buf, 0, r);
+                        zos.write(buf, 0, r);
+                    }
+                }
+                zos.closeEntry();
+                String actual = LogicalDigester.bytesToHex(md.digest());
+                if (!actual.equals(e.getValue()))
+                    throw new JarPatchException(JarPatchErrors.BLOB_DIGEST_MISMATCH,
+                            "blob bytes do not match addressed digest")
+                            .param("expected", e.getValue()).param("actual", actual);
+            }
+            zos.finish();
+        } finally {
+            zos.close();
+        }
+    }
+
+    private static void putStored(ZipOutputStream zos, String name, byte[] bytes)
             throws IOException {
         ZipEntry e = new ZipEntry(name);
         e.setTime(FIXED_TIME_MILLIS);
-        if (stored) {
-            e.setMethod(ZipEntry.STORED);
-            e.setSize(bytes.length);
-            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
-            crc.update(bytes);
-            e.setCrc(crc.getValue());
-        }
+        e.setMethod(ZipEntry.STORED);
+        e.setSize(bytes.length);
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        crc.update(bytes);
+        e.setCrc(crc.getValue());
         zos.putNextEntry(e);
         zos.write(bytes);
         zos.closeEntry();

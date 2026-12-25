@@ -74,12 +74,55 @@ public final class JarSplicer {
     public static Path splice(Path baseFile, List<Op> ops, Function<String, byte[]> blobSource,
             Map<String, byte[]> nestedChildren, List<String> libRoots, boolean forceStored)
             throws IOException {
+        Map<String, StreamOpener> childOpeners = new java.util.LinkedHashMap<>();
+        for (var e : nestedChildren.entrySet()) {
+            byte[] bytes = e.getValue();
+            childOpeners.put(e.getKey(), () -> new ByteArrayInputStream(bytes));
+        }
+        return spliceStreaming(baseFile, ops,
+                digest -> {
+                    byte[] bytes = blobSource.apply(digest);
+                    return bytes == null ? null : () -> new ByteArrayInputStream(bytes);
+                },
+                childOpeners, libRoots, forceStored);
+    }
+
+    /**
+     * Streaming splice with file-backed nested children: {@code nestedChildren}
+     * maps entry path → rebuilt child jar file; payload streams are opened per
+     * pass and never buffered whole (design §7.11).
+     */
+    public static Path spliceStreamingFiles(Path baseFile, List<Op> ops,
+            Function<String, StreamOpener> blobOpener, Map<String, Path> nestedChildren,
+            List<String> libRoots, boolean forceStored) throws IOException {
+        Map<String, StreamOpener> childOpeners = new java.util.LinkedHashMap<>();
+        for (var e : nestedChildren.entrySet()) {
+            Path file = e.getValue();
+            childOpeners.put(e.getKey(), () -> java.nio.file.Files.newInputStream(file));
+        }
+        return spliceStreaming(baseFile, ops, blobOpener, childOpeners, libRoots, forceStored);
+    }
+
+    /**
+     * Streaming splice core (design §7.11): base entries stream through the
+     * output, blob payloads and nested children are streamed through
+     * {@link StreamOpener}s, STORED entries keep the §7.4 two-pass write.
+     */
+    public static Path spliceStreaming(Path baseFile, List<Op> ops,
+            Function<String, StreamOpener> blobOpener, Map<String, StreamOpener> nestedChildren,
+            List<String> libRoots, boolean forceStored) throws IOException {
         // replace-all is exclusive (§4.3 invariant 2): the output is the blob bytes
         for (Op op : ops) {
             if ("replace-all".equals(op.op())) {
                 Path out = Files.createTempFile("nop-jar-patch-splice-", ".jar");
                 try {
-                    Files.write(out, blobSource.apply(op.target().raw()));
+                    StreamOpener opener = blobOpener.apply(op.target().raw());
+                    if (opener == null)
+                        throw new JarPatchException(JarPatchErrors.BLOB_MISSING,
+                                "replace-all payload blob missing").param("blob", op.target().raw());
+                    try (InputStream in = opener.open()) {
+                        Files.copy(in, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
                 } catch (IOException e) {
                     tryDelete(out);
                     throw e;
@@ -106,21 +149,26 @@ public final class JarSplicer {
                 if (op != null && "remove".equals(op.op()))
                     continue;
                 if (op != null && "replace".equals(op.op())) {
-                    byte[] data = blobSource.apply(op.target().raw());
+                    StreamOpener opener = blobOpener.apply(op.target().raw());
+                    if (opener == null)
+                        throw new JarPatchException(JarPatchErrors.BLOB_MISSING,
+                                "replace payload blob missing").param("blob", op.target().raw());
                     int method = WriteMethods.decideMethod("replace", name, ze.getMethod(),
-                            op.stored(), isZipContent(data), libRoots);
-                    writeEntry(zos, name, data, forceStored(forceStored, method), ze.getTime());
+                            op.stored(), isZipOpener(opener), libRoots);
+                    writeEntry(zos, name, ze.getTime(), forceStored(forceStored, method),
+                            opener);
                 } else if (op != null && "nested".equals(op.op())) {
-                    byte[] child = nestedChildren.get(name);
+                    StreamOpener child = nestedChildren.get(name);
                     if (child == null)
                         throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
                                 "nested op without materialized child bytes").param("path", name);
                     int method = WriteMethods.decideMethod("nested", name, ze.getMethod(),
                             op.stored(), true, libRoots);
-                    writeEntry(zos, name, child, forceStored(forceStored, method), ze.getTime());
+                    writeEntry(zos, name, ze.getTime(), forceStored(forceStored, method),
+                            child);
                 } else {
                     // unchanged: preserve content, method and time
-                    writeEntry(zos, name, read(base, ze), ze.getMethod(), ze.getTime());
+                    writeEntry(zos, name, ze.getTime(), ze.getMethod(), () -> base.getInputStream(ze));
                 }
             }
             List<Op> adds = byPath.values().stream()
@@ -129,11 +177,14 @@ public final class JarSplicer {
                     .toList();
             adds.forEach(o -> byPath.remove(o.path()));
             for (Op add : adds) {
-                byte[] data = blobSource.apply(add.target().raw());
+                StreamOpener opener = blobOpener.apply(add.target().raw());
+                if (opener == null)
+                    throw new JarPatchException(JarPatchErrors.BLOB_MISSING,
+                            "add payload blob missing").param("blob", add.target().raw());
                 int method = WriteMethods.decideMethod("add", add.path(), ZipEntry.DEFLATED,
-                        add.stored(), isZipContent(data), libRoots);
-                writeEntry(zos, add.path(), data, forceStored(forceStored, method),
-                        FIXED_TIME_MILLIS);
+                        add.stored(), isZipOpener(opener), libRoots);
+                writeEntry(zos, add.path(), FIXED_TIME_MILLIS,
+                        forceStored(forceStored, method), opener);
             }
             if (!byPath.isEmpty())
                 throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
@@ -246,37 +297,19 @@ public final class JarSplicer {
         return forceStored ? ZipEntry.STORED : method;
     }
 
+    /** NESTED-identification of an opened payload: zip magic, content-based (§3.3). */
+    private static boolean isZipOpener(StreamOpener opener) throws IOException {
+        try (InputStream in = opener.open()) {
+            byte[] head = in.readNBytes(4);
+            return head.length >= 4 && head[0] == 'P' && head[1] == 'K'
+                    && ((head[2] == 3 && head[3] == 4) || (head[2] == 5 && head[3] == 6));
+        }
+    }
+
     /** NESTED-identification of blob bytes: zip magic, content-based (§3.3). */
     private static boolean isZipContent(byte[] data) {
         return data.length >= 4 && data[0] == 'P' && data[1] == 'K'
                 && ((data[2] == 3 && data[3] == 4) || (data[2] == 5 && data[3] == 6));
-    }
-
-    private static byte[] read(ZipFile zip, ZipEntry ze) throws IOException {
-        long size = ze.getSize();
-        if (size >= 0 && size <= Integer.MAX_VALUE) {
-            byte[] buf = new byte[(int) size];
-            int off = 0;
-            try (InputStream in = zip.getInputStream(ze)) {
-                int r;
-                while (off < buf.length && (r = in.read(buf, off, buf.length - off)) != -1)
-                    off += r;
-                if (off == buf.length)
-                    return buf;
-            }
-        }
-        return readCounting(zip, ze);
-    }
-
-    private static byte[] readCounting(ZipFile zip, ZipEntry ze) throws IOException {
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        try (InputStream in = zip.getInputStream(ze)) {
-            byte[] buf = new byte[1 << 16];
-            int r;
-            while ((r = in.read(buf)) != -1)
-                out.write(buf, 0, r);
-        }
-        return out.toByteArray();
     }
 
     private static void tryDelete(Path p) {
