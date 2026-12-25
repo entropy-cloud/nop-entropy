@@ -879,7 +879,7 @@
                 <column code="TARGET_FILE_PATH" displayName="目标文件路径" domain="filePath" name="targetFilePath"
                         propId="4" stdDataType="string" stdSqlType="VARCHAR"/>
                 <column code="IMPORT_STATEMENT" displayName="导入语句" name="importStatement"
-                        precision="500" propId="5" stdDataType="string" stdSqlType="VARCHAR"/>
+                        precision="4000" propId="5" stdDataType="string" stdSqlType="VARCHAR"/>
                 <column code="RESOLVED" displayName="是否已解析" name="resolved"
                         propId="6" stdDataType="boolean" stdSqlType="BOOLEAN"/>
                 <column code="DEPENDENCY_KEY_HASH" displayName="依赖键哈希" name="dependencyKeyHash"

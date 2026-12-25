@@ -2566,13 +2566,17 @@ public class CodeIndexService implements ICodeIndexService {
                         file.getFilePath(), file.getImports(), projectFiles);
                 Set<String> usedDepIds = new HashSet<>();
                 for (CodeFileDependency dep : deps) {
+                    // Bound importStatement to the column precision before hashing/persisting:
+                    // multi-line TS/JS destructured imports can exceed 1000 chars and would
+                    // otherwise fail the batch insert and roll back the whole file's dependencies.
+                    String importStatement = truncateImportStatement(dep.getImportStatement());
                     String depId = DigestHelper.sha256Hex(
-                            (indexId + ":" + dep.getSourceFilePath() + ":" + dep.getTargetFilePath() + ":" + dep.getImportStatement())
+                            (indexId + ":" + dep.getSourceFilePath() + ":" + dep.getTargetFilePath() + ":" + importStatement)
                                     .getBytes(StandardCharsets.UTF_8)).substring(0, 36);
                     int suffix = 1;
                     while (!usedDepIds.add(depId)) {
                         depId = DigestHelper.sha256Hex(
-                                (indexId + ":" + dep.getSourceFilePath() + ":" + dep.getTargetFilePath() + ":" + dep.getImportStatement() + ":" + suffix)
+                                (indexId + ":" + dep.getSourceFilePath() + ":" + dep.getTargetFilePath() + ":" + importStatement + ":" + suffix)
                                         .getBytes(StandardCharsets.UTF_8)).substring(0, 36);
                         suffix++;
                     }
@@ -2582,16 +2586,26 @@ public class CodeIndexService implements ICodeIndexService {
                     depEntity.setIndexId(indexId);
                     depEntity.setSourceFilePath(dep.getSourceFilePath());
                     depEntity.setTargetFilePath(dep.getTargetFilePath());
-                    depEntity.setImportStatement(dep.getImportStatement());
+                    depEntity.setImportStatement(importStatement);
                     depEntity.setDependencyKeyHash(
                             DigestHelper.sha256Hex(
-                                    (dep.getSourceFilePath() + "\0" + dep.getTargetFilePath() + "\0" + dep.getImportStatement())
+                                    (dep.getSourceFilePath() + "\0" + dep.getTargetFilePath() + "\0" + importStatement)
                                             .getBytes(StandardCharsets.UTF_8)));
                     depEntity.setResolved(dep.isResolved());
                     session.save(depEntity);
                 }
             }
         }
+    }
+
+    /** Max length of NOP_CODE_DEPENDENCY.IMPORT_STATEMENT (ORM precision=4000). */
+    static final int MAX_IMPORT_STATEMENT_LENGTH = 4000;
+
+    private static String truncateImportStatement(String statement) {
+        if (statement == null || statement.length() <= MAX_IMPORT_STATEMENT_LENGTH) {
+            return statement;
+        }
+        return statement.substring(0, MAX_IMPORT_STATEMENT_LENGTH);
     }
 
     @Override

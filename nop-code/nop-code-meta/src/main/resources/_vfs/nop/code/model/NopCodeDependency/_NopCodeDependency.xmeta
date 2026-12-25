@@ -41,7 +41,7 @@
         </prop>
         <prop name="importStatement" displayName="导入语句" propId="5" queryable="true" sortable="true" insertable="true"
               updatable="true">
-            <schema type="java.lang.String" precision="500"/>
+            <schema type="java.lang.String" precision="4000"/>
         </prop>
         <prop name="resolved" displayName="是否已解析" propId="6" queryable="true" sortable="true" insertable="true"
               updatable="true">
