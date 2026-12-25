@@ -225,7 +225,7 @@ The concept of hierarchical coordinates, invented in the nonlinear report model 
 
 ```mermaid
 graph LR
-Hierarchical Coordinates --> ExpandedCellSet
+HC[Hierarchical Coordinates] --> ExpandedCellSet
 ```
 
 A hierarchical coordinate is essentially a selector. Through hierarchical coordinates, you can locate and select sets of cells that meet conditions within the tree structure composed of parent and child cells.
@@ -416,7 +416,7 @@ NopReport’s ReportExpr is fully based on extensions to the built-in XScript ex
 ```mermaid
 graph LR
 
- Hierarchical Coordinates --> a[ExpandedCellSet]
+ HC[Hierarchical Coordinates] --> a[ExpandedCellSet]
 
  a[ExpandedCellSet] --> iterator
  a[ExpandedCellSet] --> value
