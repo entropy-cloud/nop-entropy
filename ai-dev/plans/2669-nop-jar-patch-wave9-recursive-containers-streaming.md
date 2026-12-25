@@ -217,7 +217,7 @@ Exit Criteria:
 - [x] WI54/55/58-64 全部达成且 roadmap 状态更新（全部 `done`，M9 已达成 2026-12-25）
 - [x] 端到端链路：目录/递归容器 create → apply →（启动/重新扫描）验证完整连通（Wave9RealMatrixTest 8 用例 + Wave9DirCliTest 接线）
 - [x] 无静默跳过：深度/布局/策略违规一律显式错误码，无回落路径（closure audit grep 证实 src/main 无 depth 软化；策略/布局负例用例在案）
-- [x] 既有 97+ 用例不降，全部通过（core 204 + cli 9 全绿，基线只增不减）
+- [x] 既有 97+ 用例不降，全部通过（core+cli 合计 204 全绿：core 195 + cli 9，基线只增不减——计数口径修正 2026-12-25）
 - [x] 受影响 owner docs（设计 §冲突修订、README 限额/开关说明）已同步，或明确 No owner-doc update required（设计 §4.6 一句 + README 三段；各 Phase 行已标注）
 - [x] 独立子 agent closure-audit 已完成并记录证据（plan2669-closure-auditor，见 Closure Audit Evidence）
 - [x] **Anti-Hollow Check**：调用链追踪（CLI → create/apply/merge → dir/递归路径）确认连通；无空方法体/no-op（audit 逐文件核对 + check-streaming-gate.ps1 exit 0）

@@ -14,7 +14,7 @@
 
 以下数字均为 2026-12-25 在 live repo 用 `git grep -o` 实测：
 
-- Wave 0-9（WI1-64）全部 `done`，M9 已达成（2026-12-25）；测试基线 core 204 + cli 9 用例全绿（roadmap Work Items 块）；core 测试类 36 个、cli 测试文件 4 个。
+- Wave 0-9（WI1-64）全部 `done`，M9 已达成（2026-12-25）；测试基线 core 195（+2 skipped）+ cli 9 = 合计 204 用例全绿（roadmap M9 行的「core 204 + cli 9」系合计口径误写，coordinator 已修正为合计口径）；core 测试类 36 个、cli 测试文件 4 个。
 - **`io.nop.jarpatch`**：模块内 545 处（全部在 `nop-tools/nop-jar-patch/*/src`）；模块外仅 9 处，全部在 `ai-dev/backlog/nop-jar-patch-roadmap.md`、`ai-dev/design/nop-jar-patch/nop-jar-patch-design.md`、历史 plans 2664/2669（历史文本，不回写）。
 - **`nop-jar-patch` 字符串**：全仓 383 处 / 70 个文件；模块内 89 处；设计目录 53 处；`docs-for-ai/` **0 处**（WI48 的 docs-for-ai 模块使用文档从未落地——coordinator 裁定 2026-12-25 将最小使用页 + INDEX 路由纳入本计划 Phase 3，收口该残留）；其余为历史 logs/plans/analysis。
 - **`NJP-` 错误码前缀**：全仓 347 处；core `src/main` 78 处、core `src/test` 17 处、cli 0 处、README 9 处、设计文档 120 处、roadmap 13 处；其余为历史 logs/plans/analysis。代码 SSOT `JarPatchErrors.java` 含 58 个 `NJP-` 码；设计 §9.3.1 注册表与该类双向同步（同任务内必须一起改）。
@@ -111,6 +111,7 @@ Targets: `nop-artifact-patch-core`（manifest/creator/container/errors + 全部�
 - [ ] **reader format 名双接受改造**（review F3）：`ManifestParser` `expect(root, "format", FORMAT)` 改为接受名字集合 `{"nop-artifact-patch", "nop-jar-patch"}`（旧名只读兼容，写出恒新名）；集合外名字显式 `NAP-SCHEMA-INVALID`；2669 的 v2 读侧 fixtures（`ok/v2-*`，旧 format 名）与全部 v1 fixtures 借此保持可解析——本项是行为性代码变更，不是常量翻转的副产品
 - [ ] 补丁扩展名 `.njp` → `.nap`：CLI usage/帮助文本、README、javadoc、示例命令全部改用 `.nap`；reader/apply 对 `.njp` 输入不拒绝（纯约定面，代码无扩展名校验——baseline 已证）
 - [ ] CLI 命令名：`@Command(name = "nop-jar-patch")` → `"nop-artifact-patch"`（`NopArtifactPatchMain`）；nop-cli 透传无既存引用（baseline 证实），本项不涉及
+- [ ] **身份字符串迁移**（coordinator 裁定 2026-12-25，WI68 grep 门禁要求生产源码零 `nop-jar-patch` 残留）：`OwnershipTable.CONTROL_DIR`/`ManifestParser.CONTROL_DIR` `.nop-jar-patch` → `.nop-artifact-patch`；`PatchSigner` 签名域 `nop-jar-patch-signature(-v1)` 与 `SIGNATURE_FORMAT` → `nop-artifact-patch-signature(-v1)`（签名域 breaking 无运行时兼容义务，与错误码裁定一致）；temp 前缀 `nop-jar-patch-*` → `nop-artifact-patch-*`；相关 javadoc/usage 同步；既有测试中断言旧字符串的用例同步更新（行为等价性：apply 后 `.nop-artifact-patch` 控制面生效用例）
 - [ ] v2 写出 fixtures 与测试（新写，2669 只有读侧）：合法 v2 写出 golden（含 `method` 字段、新 format 名、`.nap` 容器）、create→apply→verify 往返、v1 `.njp` 旧包读取/apply 兼容正例、旧 format 名被写出路径拒绝的反例
 - [ ] Phase 2 status 切换
 
@@ -159,7 +160,7 @@ Targets: 全模块测试集、grep 门禁、nop-refactor 证据审计、roadmap 
 
 - Item Types: `Proof`
 
-- [ ] 全量回归：`mvn clean test -pl nop-artifact-patch-core,nop-artifact-patch-cli`（或 nop-ib 等价路径）全绿，用例数 ≥ baseline（core 204 + cli 9）
+- [ ] 全量回归：`mvn clean test -pl nop-artifact-patch-core,nop-artifact-patch-cli`（或 nop-ib 等价路径）全绿，用例数 ≥ baseline（core 195 + cli 9，合计 204）
 - [ ] 旧 `.njp` v1 包读取/应用兼容用例确认在默认测试集内（Phase 2 已建，此处确认纳入回归并记录用例名）
 - [ ] grep 残留门禁（逐条记录退出状态与豁免清单）：
   - `git grep -rn 'nop-jar-patch' -- 'nop-tools/nop-artifact-patch' 'nop-tools/pom.xml'` → 仅允许 v1 只读兼容的 format 字面量 `"nop-jar-patch"`（reader 常量 + 兼容测试/fixtures）与 README 兼容说明，逐条列表
@@ -183,7 +184,7 @@ Exit Criteria:
 - [ ] WI58 裁定收口：v2 写出以 `format: "nop-artifact-patch"` 首次落地，无任何路径写出旧名 v1/v2 清单
 - [ ] 端到端链路：新名 CLI `create → .nap(v2) → apply → verify` 完整连通；旧 `.njp` v1 → apply 兼容链路完整连通
 - [ ] 无静默跳过：未知 format/版本/扩展名语义全部显式错误码，无回落路径
-- [ ] 既有用例数不降（core 204 + cli 9 基线只增不减）且全绿
+- [ ] 既有用例数不降（core 195 + cli 9 基线只增不减，合计 204）且全绿
 - [ ] grep 门禁（nop-jar-patch / io.nop.jarpatch / NJP- 残留）通过，豁免清单逐条有据
 - [ ] nop-refactor 执行裁定达成：无「本可由 nop-refactor 完成却手工做」的步骤；`RefactorResult` 证据完整（非空 edits、parseOk=true、symbolIntact=true、nonApplied 已审）
 - [ ] 受影响 owner docs（设计 §4.6/§9.3.1/§9.4、模块 README、`docs-for-ai/03-modules/nop-artifact-patch.md` + INDEX 路由、module-groups 如需）已同步到 live baseline
