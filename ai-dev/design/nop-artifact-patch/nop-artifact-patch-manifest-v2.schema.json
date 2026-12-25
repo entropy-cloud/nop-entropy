@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nop.example/schema/nop-jar-patch/nop-jar-patch-manifest-v2.json",
-  "title": "nop-jar-patch manifest v2 (canonical JSON)",
-  "description": "Structural schema for manifest format nop-jar-patch/2. Adds kind: dir, content-based nested detection (logicalModel v2) and explicit write method on changed entries. Cross-field invariants (set digests, blob references, parent/child equality, logical digest recomputation, dir Merkle, target raw replay) are defined in nop-artifact-patch-design.md. v1 schema remains at nop-artifact-patch-manifest.schema.json.",
+  "$id": "https://nop.example/schema/nop-artifact-patch/nop-artifact-patch-manifest-v2.json",
+  "title": "nop-artifact-patch manifest v2 (canonical JSON)",
+  "description": "Structural schema for manifest format nop-artifact-patch/2 (legacy format name nop-jar-patch is accepted read-only by the parser). Adds kind: dir, content-based nested detection (logicalModel v2) and explicit write method on changed entries. Cross-field invariants (set digests, blob references, parent/child equality, logical digest recomputation, dir Merkle, target raw replay) are defined in nop-artifact-patch-design.md. v1 schema remains at nop-artifact-patch-manifest.schema.json.",
   "type": "object",
   "additionalProperties": false,
   "patternProperties": {
@@ -20,7 +20,7 @@
     "blobs"
   ],
   "properties": {
-    "format": {"const": "nop-jar-patch"},
+    "format": {"enum": ["nop-artifact-patch", "nop-jar-patch"]},
     "formatVersion": {"const": 2},
     "digestAlgorithm": {"const": "sha256"},
     "logicalModel": {"enum": ["nop-jar-logical-v2", "nop-jar-logical-v1"]},

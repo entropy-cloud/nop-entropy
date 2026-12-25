@@ -82,7 +82,7 @@ Each subsystem directory contains architecture decisions and usage contracts for
 | `fullstack-recording-replay-design.md` | 全栈语义级录制与分层回放测试包（Flux `nop-debugger` + `nop-devtools-gateway` + `nop-devtools-recorder` + `FixtureBundle`/`AutoTest`） | — | 草案 — 三层解耦测试包（前端 `DevSession` + 后端 `FixtureBundle`/`AutoTest` + 因果 DAG）、保持 `nop-devtools-gateway` 零 ORM/DB 边界、四级因果键 + 双逻辑序、上下文隔离与事务提交感知 ORM 录制、离线血缘变量化与回放私有 `IEvalScope` 提取、`preserve-pk`/`remap-pk` 双通道夹具装载与四模回放契约 |
 | `nop-actuator-design.md` | 运行时内省模块（`NopActuator` GraphQL BizModel） | — | 草案（目标架构）— 三层门控（依赖存在 → `nop.actuator.enabled` → 端点开关）/ P0-P2 端点分层契约 / fail-closed 管理员守卫 / VFS 差量层只读 getter / 结构化脱敏与有界输出 |
 | `nop-debug/` | 调试期诊断产物（`_dump` 清单与读取契约） | [README](nop-debug/README.md) | active — `_dump` manifest owner design：产物契约（字段/排序/自排除/确定性）、源路径逆映射（名字空间感知探测）、D1 层归属（运行时有效路径 + `getDeltaLayerIds` 快照，拒绝逻辑路径前缀推断）、启动末端 initializer 触发、无 dump 零副作用、原子替换与失败模式 |
-| `nop-jar-patch/` | 产物级 jar / Spring Boot fat jar 差异打包、安全应用与 patch 合并 | [README](nop-jar-patch/README.md) | 草案（目标架构，未落地）— 三层身份（权威逻辑摘要 + 可选字节精确/重放 target.raw）、`.njp` canonical JSON（schema）+ 内容寻址 blob、嵌套 jar 递归与 Spring Boot 布局规范化、多 artifact 可恢复事务（Finished 终态）、Ed25519 信任、多 patch 合并（需实际 base、重 diff）、全量校验的 dry-run、独立 CLI + `nop-cli` 透传；roadmap 见 `ai-dev/backlog/nop-jar-patch-roadmap.md` |
+| `nop-artifact-patch/` | 产物级 artifact 容器树（jar / Spring Boot fat jar / war / zip-in-zip / 解包目录）差异打包、安全应用与 patch 合并 | [README](nop-artifact-patch/README.md) | active — 已落地：三层身份（权威逻辑摘要 + 可选字节精确/重放 target.raw）、`.nap` canonical JSON（schema v1/v2）+ 内容寻址 blob、递归容器与 Spring Boot 布局规范化、多 artifact 可恢复事务（Finished 终态）、Ed25519 信任、多 patch 合并（需实际 base、重 diff）、全量校验的 dry-run、流式有界内存、独立 CLI（`nop-cli` 透传待接线）；roadmap 见 `ai-dev/backlog/nop-artifact-patch-roadmap.md` |
 
 ## Precedence Model
 

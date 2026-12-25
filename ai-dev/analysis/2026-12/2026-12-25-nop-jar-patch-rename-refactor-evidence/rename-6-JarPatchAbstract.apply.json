@@ -1,0 +1,187 @@
+13:29:26.771 [main] INFO io.nop.core.initialize.CoreInitialization -- nop.core.begin-initialize:workDir=C:\can\nop\nop-entropy\.,initializationLevel=-1
+13:29:26.822 [main] INFO io.nop.core.initialize.CoreInitialization -- nop.core.ignore-disabled-initializer:class=class io.nop.codegen.initialize.CodeGenCoreInitializer
+13:29:26.822 [main] INFO io.nop.core.initialize.CoreInitialization -- nop.core.ignore-disabled-initializer:class=class io.nop.codegen.initialize.CodeGenAfterInitialization
+13:29:26.822 [main] INFO io.nop.core.initialize.CoreInitialization -- nop.core.run-initializer:class=io.nop.core.initialize.impl.ReflectionHelperMethodInitializer
+13:29:26.906 [main] DEBUG io.nop.commons.cache.GlobalCacheRegistry -- nop.commons.cache.register-cache:name=reflection-class-model-cache
+13:29:27.092 [main] INFO io.nop.core.reflect.ReflectionManager -- nop.register-type-converter:target=class io.nop.api.core.beans.FieldSelectionBean,converter=class io.nop.core.model.selection.FieldSelectionBeanConverter
+13:29:27.092 [main] INFO io.nop.core.initialize.CoreInitialization -- nop.core.run-initializer:class=io.nop.xlang.initialize.XLangCoreInitializer
+13:29:27.256 [main] DEBUG io.micrometer.common.util.internal.logging.InternalLoggerFactory -- Using SLF4J as the default logging framework
+13:29:27.298 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=xdef
+13:29:27.298 [main] INFO io.nop.core.initialize.CoreInitialization -- nop.core.run-initializer:class=io.nop.core.initialize.impl.VirtualFileSystemInitializer
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=file:/C:/can/nop/nop-entropy/nop-tools/nop-lint/nop-lint-core/target/classes/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=file:/C:/can/nop/nop-entropy/nop-tools/nop-lint/nop-lint-nop/target/classes/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-lint-core/2.0.0-SNAPSHOT/nop-lint-core-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-treesitter/2.0.0-SNAPSHOT/nop-treesitter-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-graphql-core/2.0.0-SNAPSHOT/nop-graphql-core-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-rpc-model/2.0.0-SNAPSHOT/nop-rpc-model-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-codegen/2.0.0-SNAPSHOT/nop-codegen-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-xlang/2.0.0-SNAPSHOT/nop-xlang-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-api-core/2.0.0-SNAPSHOT/nop-api-core-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-core/2.0.0-SNAPSHOT/nop-core-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-xdefs/2.0.0-SNAPSHOT/nop-xdefs-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.314 [main] DEBUG io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-url:path=_vfs/,url=file:/C:/can/nop/nop-entropy/_tmp/refactor2670-rules/_vfs/
+13:29:27.314 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=file:/C:/can/nop/nop-entropy/nop-tools/nop-lint/nop-lint-core/target/classes/_vfs/
+13:29:27.314 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=file:/C:/can/nop/nop-entropy/nop-tools/nop-lint/nop-lint-nop/target/classes/_vfs/
+13:29:27.346 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-lint-core/2.0.0-SNAPSHOT/nop-lint-core-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.350 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-treesitter/2.0.0-SNAPSHOT/nop-treesitter-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.352 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-graphql-core/2.0.0-SNAPSHOT/nop-graphql-core-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.354 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-rpc-model/2.0.0-SNAPSHOT/nop-rpc-model-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.356 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-codegen/2.0.0-SNAPSHOT/nop-codegen-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.412 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-xlang/2.0.0-SNAPSHOT/nop-xlang-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.418 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-api-core/2.0.0-SNAPSHOT/nop-api-core-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.418 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-core/2.0.0-SNAPSHOT/nop-core-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.418 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-xdefs/2.0.0-SNAPSHOT/nop-xdefs-2.0.0-SNAPSHOT.jar!/_vfs/
+13:29:27.444 [main] INFO io.nop.core.resource.scan.ClassPathScanner -- nop.resource.scan-classpath.find-root-dir:path=_vfs/,url=file:/C:/can/nop/nop-entropy/_tmp/refactor2670-rules/_vfs/
+13:29:27.448 [main] INFO io.nop.core.resource.store.DeltaResourceStoreBuilder -- nop.vfs.use-override-fs-dir:C:/can/nop/nop-entropy/_vfs
+13:29:27.448 [main] WARN io.nop.core.resource.store.LocalResourceStore -- nop.warn.core.resource.store.directory-not-exists:basePath=/,dir=C:\can\nop\nop-entropy\.\.\_vfs
+13:29:27.457 [main] INFO io.nop.core.module.ModuleManager -- nop.core.add-module:moduleName=nop-core
+13:29:27.467 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/app.module.yaml,parser=class io.nop.core.lang.json.yaml.YamlParser
+13:29:27.467 [main] DEBUG io.nop.core.resource.ResourceHelper -- resource.readText:resource=URLResource[/nop/core/app.module.yaml,url=jar:file:/C:/Users/a758371/.m2/repository/io/github/entropy-cloud/nop-core/2.0.0-SNAPSHOT/nop-core-2.0.0-SNAPSHOT.jar!/_vfs/nop/core/app.module.yaml],encoding=null
+13:29:27.531 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=65,path=/nop/core/app.module.yaml,parser=class io.nop.core.lang.json.yaml.YamlParser
+13:29:27.598 [main] DEBUG io.nop.commons.util.ClassHelper -- nop.class-not-found:class=io.vertx.codegen.annotations.DataObject,classLoader=jdk.internal.loader.ClassLoaders$AppClassLoader@70dea4e
+13:29:27.600 [main] INFO io.nop.core.module.ModuleManager -- nop.core.add-module:moduleName=nop-treesitter
+13:29:27.600 [main] INFO io.nop.core.initialize.CoreInitialization -- nop.core.run-initializer:class=io.nop.xlang.initialize.RegisterModelCoreInitializer
+13:29:27.622 [main] DEBUG io.nop.commons.cache.GlobalCacheRegistry -- nop.commons.cache.register-cache:name=model-cache-xdef
+13:29:27.626 [main] DEBUG io.nop.core.resource.cache.ResourceCacheEntry -- nop.core.resource.cache-load-object:path=/nop/schema/register-model.xdef
+13:29:27.636 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/schema/register-model.xdef,parser=class io.nop.xlang.xdef.parse.XDefinitionParser
+13:29:27.678 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/schema/register-model.xdef,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.693 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=12,path=/nop/schema/register-model.xdef,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.693 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/schema/register-model.xdef,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.693 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=1,path=/nop/schema/register-model.xdef,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.693 [main] DEBUG io.nop.core.resource.cache.ResourceCacheEntry -- nop.core.resource.cache-load-object:path=/nop/schema/xdef.xdef
+13:29:27.693 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/schema/xdef.xdef,parser=class io.nop.xlang.xdef.parse.XDefinitionParser
+13:29:27.693 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/schema/xdef.xdef,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.693 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=3,path=/nop/schema/xdef.xdef,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.744 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=47,path=/nop/schema/xdef.xdef,parser=class io.nop.xlang.xdef.parse.XDefinitionParser
+13:29:27.763 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=118,path=/nop/schema/register-model.xdef,parser=class io.nop.xlang.xdef.parse.XDefinitionParser
+13:29:27.763 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/registry/api.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.763 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/core/registry/api.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.763 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/registry/dict.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.763 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/core/registry/dict.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.763 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/registry/lint.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.763 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/core/registry/lint.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/registry/table-validator.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/core/registry/table-validator.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/registry/validator.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/core/registry/validator.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/registry/xlib.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/core/registry/xlib.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/registry/xmeta.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/core/registry/xmeta.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/registry/xpl.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/core/registry/xpl.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/registry/xt.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/core/registry/xt.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.766 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/core/registry/xtask.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.772 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/core/registry/xtask.register-model.xml,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.772 [main] INFO io.nop.core.lang.xml.XNode -- register-model=>registry@@[1:0:0:0]/nop/main/registry/app.registry.xml
+<registry x:schema="/nop/schema/registry.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <models>
+<!--LOC:[1:2:0:0]/nop/core/registry/api.register-model.xml-->
+        <model x:schema="/nop/schema/register-model.xdef" name="api">
+            <loaders>
+                <xlsx-loader fileType="api.xlsx" impPath="/nop/rpc/imp/api.imp.xml"/>
+                <xdsl-loader fileType="api.xml" schemaPath="/nop/schema/api.xdef"/>
+                <loader fileType="proto" class="io.nop.rpc.model.proto.ProtoApiModelLoader"/>
+            </loaders>
+        </model>
+<!--LOC:[1:2:0:0]/nop/core/registry/dict.register-model.xml-->
+        <model x:schema="/nop/schema/register-model.xdef" name="dict">
+            <loaders>
+                <xdsl-loader fileType="dict.xml" schemaPath="/nop/schema/orm/dict.xdef"/>
+                <xdsl-loader fileType="dict.yaml" schemaPath="/nop/schema/orm/dict.xdef"/>
+            </loaders>
+        </model>
+<!--LOC:[1:2:0:0]/nop/core/registry/lint.register-model.xml-->
+        <model x:schema="/nop/schema/register-model.xdef" name="lint">
+            <loaders>
+                <xdsl-loader fileType="rule.yml" schemaPath="/nop/lint/schema/lint-rule.xdef"/>
+                <xdsl-loader fileType="rule.json" schemaPath="/nop/lint/schema/lint-rule.xdef"/>
+                <xdsl-loader fileType="ruleset.yml" schemaPath="/nop/lint/schema/lint-ruleset.xdef"/>
+            </loaders>
+        </model>
+<!--LOC:[1:2:0:0]/nop/core/registry/table-validator.register-model.xml-->
+        <model x:schema="/nop/schema/register-model.xdef" name="table-validator">
+            <loaders>
+                <xdsl-loader fileType="table-validator.xml" schemaPath="/nop/schema/table-validator.xdef"/>
+            </loaders>
+        </model>
+<!--LOC:[1:2:0:0]/nop/core/registry/validator.register-model.xml-->
+        <model x:schema="/nop/schema/register-model.xdef" name="validator">
+            <loaders>
+                <xdsl-loader fileType="validator.xml" schemaPath="/nop/schema/validator.xdef"/>
+            </loaders>
+        </model>
+<!--LOC:[1:2:0:0]/nop/core/registry/xlib.register-model.xml-->
+        <model x:schema="/nop/schema/register-model.xdef" name="xlib">
+            <loaders>
+                <xdsl-loader fileType="xlib" schemaPath="/nop/schema/xlib.xdef"/>
+            </loaders>
+        </model>
+<!--LOC:[1:2:0:0]/nop/core/registry/xmeta.register-model.xml-->
+        <model x:schema="/nop/schema/register-model.xdef" name="xmeta">
+            <loaders>
+                <xdsl-loader fileType="xmeta" schemaPath="/nop/schema/xmeta.xdef"/>
+                <loader fileType="xjava" class="io.nop.xlang.xmeta.xjava.JavaObjMetaLoader" optional="true"/>
+            </loaders>
+            <transformers>
+                <transformer target="xdef" class="io.nop.xlang.xmeta.impl.ObjMetaToXDef"/>
+            </transformers>
+        </model>
+<!--LOC:[1:2:0:0]/nop/core/registry/xpl.register-model.xml-->
+        <model x:schema="/nop/schema/register-model.xdef" name="xpl">
+            <loaders>
+                <loader fileType="xpl" class="io.nop.xlang.xpl.loader.HtmlXplModelLoader"/>
+                <loader fileType="xgen" class="io.nop.xlang.xpl.loader.HtmlXplModelLoader"/>
+                <loader fileType="xrun" class="io.nop.xlang.xpl.loader.NoneXplModelLoader"/>
+            </loaders>
+        </model>
+<!--LOC:[1:2:0:0]/nop/core/registry/xt.register-model.xml-->
+        <model x:schema="/nop/schema/register-model.xdef" name="xt">
+            <loaders>
+                <xdsl-loader fileType="xt.xml" schemaPath="/nop/schema/xt.xdef"/>
+            </loaders>
+        </model>
+<!--LOC:[1:2:0:0]/nop/core/registry/xtask.register-model.xml-->
+        <model x:schema="/nop/schema/register-model.xdef" name="xtask">
+            <loaders>
+                <loader fileType="xtask" class="io.nop.xlang.xpl.impl.XplTaskLoader"/>
+            </loaders>
+        </model>
+    </models>
+</registry>
+13:29:27.772 [main] DEBUG io.nop.xlang.xdsl.AbstractDslParser -- nop.core.component.parse-from-node:node=registry@@[1:0:0:0]/nop/main/registry/app.registry.xml,parser=class io.nop.xlang.xdsl.DslModelParser
+13:29:27.772 [main] DEBUG io.nop.core.resource.cache.ResourceCacheEntry -- nop.core.resource.cache-load-object:path=/nop/schema/registry.xdef
+13:29:27.772 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/schema/registry.xdef,parser=class io.nop.xlang.xdef.parse.XDefinitionParser
+13:29:27.777 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/schema/registry.xdef,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.777 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/schema/registry.xdef,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.777 [main] DEBUG io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.begin-parse-resource:resourcePath=/nop/schema/registry.xdef,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.777 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=0,path=/nop/schema/registry.xdef,parser=class io.nop.core.lang.xml.parse.XNodeParser
+13:29:27.779 [main] INFO io.nop.core.resource.component.parse.AbstractResourceParser -- nop.core.component.finish-parse-resource:usedTime=3,path=/nop/schema/registry.xdef,parser=class io.nop.xlang.xdef.parse.XDefinitionParser
+13:29:27.789 [main] DEBUG io.nop.xlang.xdsl.AbstractDslParser -- nop.core.component.parse-use-time:tm=20ms,node=registry@@[1:0:0:0]/nop/main/registry/app.registry.xml,parser=class io.nop.xlang.xdsl.DslModelParser
+13:29:27.801 [main] WARN io.nop.xlang.initialize.RegisterModelDiscovery -- nop.registry.ignore-xlsx-loader-since-no-xlsx-parser:fileType=api.xlsx,impPath=/nop/rpc/imp/api.imp.xml
+13:29:27.813 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=api
+13:29:27.813 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=dict
+13:29:27.813 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=lint
+13:29:27.813 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=table-validator
+13:29:27.813 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=validator
+13:29:27.813 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=xlib
+13:29:27.824 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=xmeta
+13:29:27.828 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=xpl
+13:29:27.828 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=xt
+13:29:27.830 [main] INFO io.nop.core.resource.component.ResourceComponentManager -- ResourceComponentManager.registerComponentModelConfig:modelType=xtask
+13:29:27.830 [main] INFO io.nop.core.initialize.CoreInitialization -- nop.core.end-initialize:usedTime=1062,initializationLevel=2900
+{
+  "applied": true,
+  "edits": [
+    {"path": "C:\\can\\nop\\nop-entropy\\nop-tools\\nop-jar-patch\\nop-jar-patch-core\\src\\main\\java\\io\\nop\\jarpatch\\core\\applier\\OwnershipTable.java", "startByte": 3662, "endByte": 3678, "summary": "rename JarPatchAbstract to ArtifactPatchAbstract"},
+    {"path": "C:\\can\\nop\\nop-entropy\\nop-tools\\nop-jar-patch\\nop-jar-patch-core\\src\\main\\java\\io\\nop\\jarpatch\\core\\applier\\OwnershipTable.java", "startByte": 3865, "endByte": 3881, "summary": "rename JarPatchAbstract to ArtifactPatchAbstract"},
+    {"path": "C:\\can\\nop\\nop-entropy\\nop-tools\\nop-jar-patch\\nop-jar-patch-core\\src\\main\\java\\io\\nop\\jarpatch\\core\\applier\\OwnershipTable.java", "startByte": 4092, "endByte": 4108, "summary": "rename JarPatchAbstract to ArtifactPatchAbstract"},
+    {"path": "C:\\can\\nop\\nop-entropy\\nop-tools\\nop-jar-patch\\nop-jar-patch-core\\src\\main\\java\\io\\nop\\jarpatch\\core\\applier\\OwnershipTable.java", "startByte": 4282, "endByte": 4298, "summary": "rename JarPatchAbstract to ArtifactPatchAbstract"}
+  ],
+  "diff": "--- a/C:\\can\\nop\\nop-entropy\\nop-tools\\nop-jar-patch\\nop-jar-patch-core\\src\\main\\java\\io\\nop\\jarpatch\\core\\applier\\OwnershipTable.java\n+++ b/C:\\can\\nop\\nop-entropy\\nop-tools\\nop-jar-patch\\nop-jar-patch-core\\src\\main\\java\\io\\nop\\jarpatch\\core\\applier\\OwnershipTable.java\n@@ -87,25 +87,25 @@\n         return normalize(p).toLowerCase(Locale.ROOT);\n     }\n \n-    static final class JarPatchCollision extends JarPatchAbstract {\n+    static final class JarPatchCollision extends ArtifactPatchAbstract {\n         JarPatchCollision(String msg, String path) {\n             super(ArtifactPatchErrors.PATH_COLLISION, msg, path);\n         }\n     }\n \n-    static final class JarPatchReserved extends JarPatchAbstract {\n+    static final class JarPatchReserved extends ArtifactPatchAbstract {\n         JarPatchReserved(String path) {\n             super(ArtifactPatchErrors.PATH_RESERVED, \"path enters the reserved control plane\", path);\n         }\n     }\n \n-    static final class JarPatchOwnership extends JarPatchAbstract {\n+    static final class JarPatchOwnership extends ArtifactPatchAbstract {\n         JarPatchOwnership(String msg, String path) {\n             super(ArtifactPatchErrors.PATH_OWNERSHIP_CONFLICT, msg, path);\n         }\n     }\n \n-    static abstract class JarPatchAbstract extends io.nop.jarpatch.core.ArtifactPatchException {\n+    static abstract class ArtifactPatchAbstract extends io.nop.jarpatch.core.ArtifactPatchException {\n         JarPatchAbstract(String code, String msg, String path) {\n             super(code, msg, java.util.Map.of(\"path\", path));\n         }\n",
+  "verification": {"parseOk": true, "errorNodeCount": 0, "residualDiagnostics": 0, "symbolIntact": true},
+  "stats": {"filesAffected": 1, "editsApplied": 4, "skipped": {"conflict": 0, "outOfScope": 0, "unresolvedTarget": 0}, "costTier": "IN_PROCESS", "residualRuleCount": 0},
+  "nonApplied": []
+}

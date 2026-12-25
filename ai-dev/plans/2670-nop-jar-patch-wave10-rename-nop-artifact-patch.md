@@ -2,7 +2,7 @@
 
 > Plan Status: active
 > Last Reviewed: 2026-12-25
-> Source: [roadmap Wave 10 header 与 WI65-68、WI58 裁定](../backlog/nop-jar-patch-roadmap.md)、[设计 §9.3.1/§4.6](../design/nop-artifact-patch/nop-artifact-patch-design.md)、[v2 schema](../design/nop-artifact-patch/nop-artifact-patch-manifest-v2.schema.json)、[nop-refactor 模块文档](../../docs-for-ai/03-modules/nop-refactor.md)
+> Source: [roadmap Wave 10 header 与 WI65-68、WI58 裁定](../backlog/nop-artifact-patch-roadmap.md)、[设计 §9.3.1/§4.6](../design/nop-artifact-patch/nop-artifact-patch-design.md)、[v2 schema](../design/nop-artifact-patch/nop-artifact-patch-manifest-v2.schema.json)、[nop-refactor 模块文档](../../docs-for-ai/03-modules/nop-refactor.md)
 > Related: [2669 wave9](2669-nop-jar-patch-wave9-recursive-containers-streaming.md)（v2 读侧裁定与 watch-only follow-up 承接源）、[2664 wave1](2664-nop-jar-patch-wave1-identity-kernel.md)
 > 执行工具裁定（Wave 10 header，强制）：Java 类型/符号重命名必须经 nop-refactor rename（`nop-cli refactor rename preview|apply --symbol <fqn> --new-name <id> [--language java] <files...>`），包名/字符串/规则化机械改写经 nop-refactor rewrite（`nop-refactor preview|apply --rules <prefix> <files...>`，或 GraphQL `Refactor__previewRewrite|applyRewrite`）；每次 apply 保存 `RefactorResult` 的 `diff` 与 `verification`（`parseOk`、`symbolIntact`、`residualDiagnostics`、`nonApplied`）作为重构审计证据。nop-refactor 能力不覆盖的步骤（目录 git mv、pom.xml 坐标、文档移动/链接、README）单独列明并逐项复核；若某步本可由 nop-refactor 完成却手工做了，视为未按本计划执行。
 
@@ -84,7 +84,7 @@ Targets: `nop-tools/nop-jar-patch`（core/cli 全部 src）、`nop-tools/nop-jar
   - `check-streaming-gate.ps1` 中的模块路径字符串
   - 模块 README 中模块名引用同步（README 非 nop-refactor 符号面，手工编辑；WI65「模块 README 同步」的本 Phase 义务仅限模块名/坐标字样，format/扩展名内容段随 Phase 2 owner-doc 项）
   - （裁定 2026-12-25，review F1）fixtures 文件名 `NJP-` 前缀**不改**：`FixtureSuiteTest` 从文件名前缀推导期望错误码并断言 `NJP-`，Phase 1 错误码仍是 `NJP-`，改文件名会破坏本 Phase「既有测试集全绿」门禁；文件名+内容的 `NJP-`→`NAP-` 迁移整体移入 Phase 2
-- [ ] Phase 1 status 切换：执行开始置 `in progress`，完成后置 `completed`
+- [x] Phase 1 status 切换：执行开始置 `in progress`，完成后置 `completed`
 
 Exit Criteria:
 
@@ -96,7 +96,7 @@ Exit Criteria:
 - [x] nop-refactor 证据落盘：每个 rename/rewrite 操作的 `RefactorResult` 存于 `ai-dev/analysis/2026-12/`（或 plan 内证据索引指向 `_tmp` 归档——本 Phase 索引指向 `_tmp/refactor-evidence/2670/README.md`），`parseOk=true`、rename `symbolIntact=true`、`nonApplied` 逐项审核记录在案
 - [x] 手工面（git mv/pom/ps1）逐项复核记录在案（文件清单 + 复核结论）
   - Owner docs：`docs-for-ai/01-repo-map/module-groups.md` 如登记了 `nop-jar-patch` 模块名则同步更新（live grep 确认当前为 0 处，预期为 `No owner-doc update required`，执行时复核）；roadmap 状态更新由 coordinator 串行写入
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新（2026-12-25 log「Wave 10 Phase 1 落地」条目）
 
 ### Phase 2 - 线格式与身份：错误码前缀、format 名、v2 写出、扩展名、CLI 名（WI66 + WI58 写出收口）
 
@@ -127,7 +127,7 @@ Exit Criteria:
 - [x] **无静默跳过**：reader 对未知 format 名/版本显式抛 `NAP-SCHEMA-INVALID`，无静默接受分支（负例测试在案：`unknownFormatNameFailsClosed` + 既有 `NAP-SCHEMA-INVALID__bad-version` fixture）
 - [x] **新增功能测试**：v2 写出 golden、method 落盘往返、旧 format 只读兼容、新名写出拒绝旧值反例各有 JUnit 用例（用例数写入本行）——新增 7 用例（Wave10IdentityAndV2WriteTest）+ 1 处 merge 断言；core 计数 195→202（+7，2 skipped 不变），cli 9 不变
   - Owner docs：设计 §4.6 版本演进段更新为「v2 写出已随更名落地」的最终状态表述（去叙事）；§9.3.1 前缀同步；`nop-tools/nop-artifact-patch/README.md` format/扩展名段
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新（2026-12-25 log「Wave 10 Phase 2 落地」条目）
 
 ### Phase 3 - 文档与历史引用（WI67）
 
@@ -152,32 +152,35 @@ Exit Criteria:
 - [x] 活动文档（roadmap header、design README、活跃 plan 链接）无指向旧路径的活链
 - [x] 历史目录未回写文本（git diff 仅限链接修正与 redirect 文件）
   - Owner docs：即本 Phase 本体（设计目录迁移 + 链接修正）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新（2026-12-25 log「Wave 10 Phase 3 落地」条目）
 
 ### Phase 4 - 更名回归与门禁（WI68）
 
-Status: planned
+Status: completed
 Targets: 全模块测试集、grep 门禁、nop-refactor 证据审计、roadmap M10 状态（coordinator）
 
 - Item Types: `Proof`
 
-- [ ] 全量回归：`mvn clean test -pl nop-artifact-patch-core,nop-artifact-patch-cli`（或 nop-ib 等价路径）全绿，用例数 ≥ baseline（core 195 + cli 9，合计 204）
-- [ ] 旧 `.njp` v1 包读取/应用兼容用例确认在默认测试集内（Phase 2 已建，此处确认纳入回归并记录用例名）
-- [ ] grep 残留门禁（逐条记录退出状态与豁免清单）：
-  - `git grep -rn 'nop-jar-patch' -- 'nop-tools/nop-artifact-patch' 'nop-tools/pom.xml'` → 仅允许 v1 只读兼容的 format 字面量 `"nop-jar-patch"`（reader 常量 + 兼容测试/fixtures）与 README 兼容说明，逐条列表
-  - `git grep -rn 'io\.nop\.jarpatch' -- 'nop-tools'` → 0（豁免：历史 ai-dev 文档）
-  - `git grep -rn 'NJP-' -- 'nop-tools' 'ai-dev/design/nop-artifact-patch'` → 0（豁免：历史 logs/plans/analysis）
-- [ ] nop-refactor 证据审计：Phase 1 存档的每个 `RefactorResult` 非空 `edits`、`verification.parseOk=true`、rename `symbolIntact=true`、`nonApplied` 逐项审核无静默漏改；审计结论写入 `ai-dev/analysis/` 证据文件
-- [ ] Phase 4 status 切换
+- [x] 全量回归：`mvn clean test -pl nop-artifact-patch-core,nop-artifact-patch-cli`（或 nop-ib 等价路径）全绿，用例数 ≥ baseline（core 195 + cli 9，合计 204）——实测（2026-12-25，root 全路径形式 `mvn -o clean test -pl nop-tools/nop-artifact-patch/nop-artifact-patch-core,nop-tools/nop-artifact-patch/nop-artifact-patch-cli`）退出 0：core 202 tests run（2 skipped，0 failures/0 errors）+ cli 9 tests run（0 failures）= 211 合计（≥ baseline 204，core +7 来自 Wave10 新用例）
+- [x] 旧 `.njp` v1 包读取/应用兼容用例确认在默认测试集内（Phase 2 已建，此处确认纳入回归并记录用例名）——`io.nop.artifactpatch.core.wave10.Wave10IdentityAndV2WriteTest#legacyV1NamedPatchReadsAndApplies`（旧名 v1 `.njp` 端到端 apply）与 `#njpExtensionStillAcceptedOnApply`，同 class 7 用例在本次回归全绿
+- [x] grep 残留门禁（逐条记录退出状态与豁免清单）：
+  - `git grep -rn 'nop-jar-patch' -- 'nop-tools/nop-artifact-patch' 'nop-tools/pom.xml'` → 12 命中，全部为只读兼容字面量/说明，逐条分类：
+    - 生产代码只读兼容面「只读兼容，不再写出」：`PatchManifest.java:26`（`FORMAT_LEGACY` 常量）、`PatchManifest.java:48`（旧控制面目录名保留于 `RESERVED_CONTROL_DIRS` 拒绝集合）、`ManifestParser.java:57`（注释说明旧名只读兼容）；生产源码无任何写出路径写 `nop-jar-patch`
+    - 兼容测试断言「只读兼容，不再写出」：`ManifestV2ReadTest.java:84`、`Wave10IdentityAndV2WriteTest.java:88/103/165/169/183`（旧名 v1 读取/旧名写出拒绝/旧扩展名宽容断言）、`DirContainerPatchTest.java:330`（旧名 v1 dir 读取）
+    - README 兼容说明：`nop-tools/nop-artifact-patch/README.md:30`（旧 format 名只读兼容）、`:32`（旧控制面目录名仅保留路径拒绝）
+  - `git grep -rn 'io\.nop\.jarpatch' -- 'nop-tools'` → 0 命中（exit 1；豁免：历史 ai-dev 文档）
+  - `git grep -rn 'NJP-' -- 'nop-tools' 'ai-dev/design/nop-artifact-patch'` → 0 命中（exit 1；豁免：历史 logs/plans/analysis）
+- [x] nop-refactor 证据审计：Phase 1 存档的每个 `RefactorResult` 非空 `edits`、`verification.parseOk=true`、rename `symbolIntact=true`、`nonApplied` 逐项审核无静默漏改；审计结论写入 `ai-dev/analysis/2026-12/2026-12-25-nop-jar-patch-rename-refactor-evidence/audit-conclusion.md`（verdict PASS：9 rename apply + 全部 rewrite passes 通过逐文件重解析核验，nonApplied 全部为已分类 OUT_OF_SCOPE/良性 CONFLICT，2 个失败尝试已闭环留档）
+- [x] Phase 4 status 切换（开始置 `in progress`，完成后置 `completed`）
 
 Exit Criteria:
 
-- [ ] 全量测试绿且用例数不降（记录实际数字）
-- [ ] grep 门禁三条全部通过且豁免清单逐条有理由（兼容面豁免注明「只读兼容，不再写出」）
-- [ ] nop-refactor 证据审计通过并留档
-- [ ] roadmap WI65-68 状态更新 + M10 达成标记（coordinator 验收后串行写入）
+- [x] 全量测试绿且用例数不降（记录实际数字：core 202 run / 2 skipped + cli 9 run = 211，0 failures/0 errors，exit 0；baseline core 195 + cli 9 = 204）
+- [x] grep 门禁三条全部通过且豁免清单逐条有理由（兼容面豁免注明「只读兼容，不再写出」；见上逐条列表）
+- [x] nop-refactor 证据审计通过并留档（`audit-conclusion.md` PASS）
+- [x] roadmap WI65-68 状态更新 + M10 达成标记（coordinator 验收后串行写入：`ai-dev/backlog/nop-artifact-patch-roadmap.md` WI65-68 `done` + M10 已达成；旧路径 `nop-jar-patch-roadmap.md` 保留 redirect 导航）
   - Owner docs：roadmap 状态块（coordinator）；`docs-for-ai/INDEX.md` 无需更新（live grep：docs-for-ai 0 处引用）
-- [ ] `ai-dev/logs/` 收口条目已更新
+- [x] `ai-dev/logs/` 收口条目已更新（2026-12-25 log「Wave 10 Phase 4 落地」与 closure 条目）
 
 ## Closure Gates
 

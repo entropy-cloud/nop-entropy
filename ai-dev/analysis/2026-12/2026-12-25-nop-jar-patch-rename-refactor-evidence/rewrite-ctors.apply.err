@@ -1,0 +1,23 @@
+nop-refactor: error: io.nop.lint.core.NopLintException: NopLintException[seq=2,errorCode=Rule 'r2670/ctor/errors' has an invalid pattern: NopLintException[seq=1,errorCode=pattern is not valid code: "private JarPatchErrors()",params={}],params={}]
+io.nop.lint.core.NopLintException: NopLintException[seq=2,errorCode=Rule 'r2670/ctor/errors' has an invalid pattern: NopLintException[seq=1,errorCode=pattern is not valid code: "private JarPatchErrors()",params={}],params={}]
+	at io.nop.lint.core.engine.CompiledRule.compilePattern(CompiledRule.java:866)
+	at io.nop.lint.core.engine.CompiledRule.compileTreeSitter(CompiledRule.java:378)
+	at io.nop.lint.core.engine.CompiledRule.compile(CompiledRule.java:244)
+	at io.nop.lint.core.engine.LintEngine.lint(LintEngine.java:311)
+	at io.nop.lint.core.engine.LintEngine.lint(LintEngine.java:157)
+	at io.nop.refactor.core.operation.RewriteOperation.plan(RewriteOperation.java:72)
+	at io.nop.refactor.core.operation.RewriteOperation.plan(RewriteOperation.java:27)
+	at io.nop.refactor.core.operation.RefactorOperationRunner.run(RefactorOperationRunner.java:55)
+	at io.nop.refactor.core.cli.NopRefactorCli.execute(NopRefactorCli.java:155)
+	at io.nop.refactor.core.cli.NopRefactorCli.runFull(NopRefactorCli.java:102)
+	at io.nop.refactor.core.cli.NopRefactorCli.run(NopRefactorCli.java:78)
+	at Refactor2670Launcher.main(Refactor2670Launcher.java:10)
+Caused by: io.nop.lint.core.NopLintException: NopLintException[seq=1,errorCode=pattern is not valid code: "private JarPatchErrors()",params={}]
+	at io.nop.lint.core.pattern.SourcePatternCompiler.stripError(SourcePatternCompiler.java:145)
+	at io.nop.lint.core.pattern.SourcePatternCompiler.convert(SourcePatternCompiler.java:111)
+	at io.nop.lint.core.pattern.SourcePatternCompiler.convertNamed(SourcePatternCompiler.java:151)
+	at io.nop.lint.core.pattern.SourcePatternCompiler.convert(SourcePatternCompiler.java:114)
+	at io.nop.lint.core.pattern.SourcePatternCompiler.convertRoot(SourcePatternCompiler.java:89)
+	at io.nop.lint.core.pattern.SourcePatternCompiler.compile(SourcePatternCompiler.java:44)
+	at io.nop.lint.core.engine.CompiledRule.compilePattern(CompiledRule.java:864)
+	... 11 more

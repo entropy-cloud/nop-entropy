@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nop.example/schema/nop-jar-patch/nop-jar-patch-manifest-v1.json",
-  "title": "nop-jar-patch manifest v1 (canonical JSON)",
-  "description": "Structural schema for the canonical manifest of format nop-jar-patch/1. Cross-field invariants (set digests, blob references, parent/child equality, logical digest recomputation, target raw replay) are additional semantic checks defined in nop-artifact-patch-design.md and are not expressible in JSON Schema alone.",
+  "$id": "https://nop.example/schema/nop-artifact-patch/nop-artifact-patch-manifest-v1.json",
+  "title": "nop-artifact-patch manifest v1 (canonical JSON)",
+  "description": "Structural schema for the canonical manifest of format nop-artifact-patch/1 (legacy format name nop-jar-patch is accepted read-only by the parser). Cross-field invariants (set digests, blob references, parent/child equality, logical digest recomputation, target raw replay) are additional semantic checks defined in nop-artifact-patch-design.md and are not expressible in JSON Schema alone.",
   "type": "object",
   "additionalProperties": false,
   "patternProperties": {
@@ -20,7 +20,7 @@
     "blobs"
   ],
   "properties": {
-    "format": {"const": "nop-jar-patch"},
+    "format": {"enum": ["nop-artifact-patch", "nop-jar-patch"]},
     "formatVersion": {"const": 1},
     "digestAlgorithm": {"const": "sha256"},
     "logicalModel": {"const": "nop-jar-logical-v1"},
