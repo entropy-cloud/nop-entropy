@@ -454,6 +454,73 @@ class Wave9RecursiveMergeTest {
     }
 
     // ------------------------------------------------------------------
+    // Phase 7 real matrix (WI64): A→B→C chain through a 3-level nested
+    // tree; merged patch applied to A equals the sequential result
+    // ------------------------------------------------------------------
+
+    @Test
+    void threeLevelNestedChainMergeEquivalentToSequentialApply() throws Exception {
+        byte[] bulk = payload(71, 16384);
+        byte[] innerA = zipBytes(new TreeMap<>(Map.of("deep.txt", payload(72, 1024),
+                "big.bin", bulk)));
+        byte[] innerB = zipBytes(new TreeMap<>(Map.of("deep.txt", payload(73, 1024),
+                "big.bin", bulk)));
+        byte[] innerC = zipBytes(new TreeMap<>(Map.of("deep.txt", payload(74, 1024),
+                "big.bin", bulk)));
+        byte[] midA = zipBytes(new TreeMap<>(Map.of("libs/inner.jar", innerA,
+                "static.bin", payload(75, 8192))));
+        byte[] midB = zipBytes(new TreeMap<>(Map.of("libs/inner.jar", innerB,
+                "static.bin", payload(75, 8192))));
+        byte[] midC = zipBytes(new TreeMap<>(Map.of("libs/inner.jar", innerC,
+                "static.bin", payload(75, 8192))));
+
+        Path base = tmp.resolve("tl-base.jar");
+        Path mid = tmp.resolve("tl-mid.jar");
+        Path finalJar = tmp.resolve("tl-final.jar");
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(base))) {
+            put(zos, "app.txt", A);
+            put(zos, "static.bin", payload(76, 32768));
+            put(zos, "libs/mid.jar", midA);
+        }
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(mid))) {
+            put(zos, "app.txt", A);
+            put(zos, "static.bin", payload(76, 32768));
+            put(zos, "libs/mid.jar", midB);
+        }
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(finalJar))) {
+            put(zos, "app.txt", A);
+            put(zos, "static.bin", payload(76, 32768));
+            put(zos, "libs/mid.jar", midC);
+        }
+
+        Path p1 = tmp.resolve("tl-p1.njp");
+        Path p2 = tmp.resolve("tl-p2.njp");
+        new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
+        new PatchCreator().create(mid, finalJar, p2, PatchCreator.Options.defaults());
+
+        // sequential reference result
+        Path sequential = tmp.resolve("tl-sequential.jar");
+        new PatchApplier().applySingle(p1, base, sequential, PatchApplier.Options.logical());
+        Path sequential2 = tmp.resolve("tl-sequential2.jar");
+        new PatchApplier().applySingle(p2, sequential, sequential2,
+                PatchApplier.Options.logical());
+
+        // merged result applied straight to the original base
+        Path merged = tmp.resolve("tl-merged.njp");
+        new PatchMerger().merge(base, List.of(p1, p2), merged, false);
+        Path mergedApplied = tmp.resolve("tl-merged-applied.jar");
+        new PatchApplier().applySingle(merged, base, mergedApplied,
+                PatchApplier.Options.logical());
+
+        // merge equivalence (O6 extension, matrix level): merged == sequential
+        assertEquals(containerLogical(sequential2), containerLogical(mergedApplied));
+        assertEquals(containerLogical(finalJar), containerLogical(mergedApplied));
+        // the composed change rides the nested chain, not a root replace-all
+        assertTrue(opsOf(merged).stream().anyMatch(o -> "nested".equals(o.op())));
+        assertTrue(opsOf(merged).stream().noneMatch(o -> "replace-all".equals(o.op())));
+    }
+
+    // ------------------------------------------------------------------
     // zip plumbing
     // ------------------------------------------------------------------
 

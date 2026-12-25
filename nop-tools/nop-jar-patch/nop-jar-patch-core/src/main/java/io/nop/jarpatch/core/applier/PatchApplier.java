@@ -415,29 +415,39 @@ public final class PatchApplier {
                 if (!"nested".equals(op.op()))
                     continue;
                 Artifact child = byId.get(op.artifactId());
-                Path childBase = extractEntry(baseFile, op.path());
-                try {
-                    Path childStagedFile = materialize(container, child, childBase, warnings);
+                Path childStagedFile;
+                if (op.base() == null) {
+                    // base-less child (added nested archive): deterministic
+                    // empty-base replay, same primitive the dir side uses
+                    childStagedFile = DirPatchApplier.materializeNew(child.ops(),
+                            container.blobStore()::opener, byId);
                     childStaged.add(childStagedFile);
-                    String childSha = sha(childStagedFile);
-                    if (!childSha.equals(op.target().raw()))
-                        throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
-                                "materialized child bytes differ from nested op target")
-                                .param("child", child.id()).param("expected", op.target().raw())
-                                .param("actual", childSha);
-                    String childLogical = Logical.of(new JarScanner().scan(childStagedFile));
-                    if (!childLogical.equals(child.target().logical()))
-                        throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
-                                "materialized child logical differs from target")
-                                .param("child", child.id());
-                    // §7.4 rebuild layout re-validation (plan 2669 Phase 3):
-                    // nested child archives are archive artifacts too
-                    io.nop.jarpatch.core.layout.SpringBootLayouts.validateRebuilt(
-                            new JarScanner().scan(childStagedFile));
-                    nestedChildren.put(op.path(), childStagedFile);
-                } finally {
-                    Files.deleteIfExists(childBase);
+                } else {
+                    Path childBase = extractEntry(baseFile, op.path());
+                    try {
+                        childStagedFile = materialize(container, child, childBase,
+                                warnings);
+                        childStaged.add(childStagedFile);
+                    } finally {
+                        Files.deleteIfExists(childBase);
+                    }
                 }
+                String childSha = sha(childStagedFile);
+                if (!childSha.equals(op.target().raw()))
+                    throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                            "materialized child bytes differ from nested op target")
+                            .param("child", child.id()).param("expected", op.target().raw())
+                            .param("actual", childSha);
+                String childLogical = Logical.of(new JarScanner().scan(childStagedFile));
+                if (!childLogical.equals(child.target().logical()))
+                    throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                            "materialized child logical differs from target")
+                            .param("child", child.id());
+                // §7.4 rebuild layout re-validation (plan 2669 Phase 3):
+                // nested child archives are archive artifacts too
+                io.nop.jarpatch.core.layout.SpringBootLayouts.validateRebuilt(
+                        new JarScanner().scan(childStagedFile));
+                nestedChildren.put(op.path(), childStagedFile);
             }
             return JarSplicer.spliceStreamingFiles(baseFile, artifact.ops(),
                     container.blobStore()::opener, nestedChildren,

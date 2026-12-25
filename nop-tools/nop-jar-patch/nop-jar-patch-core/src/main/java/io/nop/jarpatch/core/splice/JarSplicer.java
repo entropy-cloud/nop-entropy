@@ -186,6 +186,24 @@ public final class JarSplicer {
                 writeEntry(zos, add.path(), FIXED_TIME_MILLIS,
                         forceStored(forceStored, method), opener);
             }
+            // base-less nested adds (added nested archives): entries absent
+            // from the base, written from the materialized child bytes
+            List<Op> nestedAdds = byPath.values().stream()
+                    .filter(o -> "nested".equals(o.op()) && o.base() == null)
+                    .sorted((x, y) -> ContainerView.compareUtf8(x.path(), y.path()))
+                    .toList();
+            for (Op nestedAdd : nestedAdds) {
+                StreamOpener child = nestedChildren.get(nestedAdd.path());
+                if (child == null)
+                    throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
+                            "nested op without materialized child bytes")
+                            .param("path", nestedAdd.path());
+                int method = WriteMethods.decideMethod("nested", nestedAdd.path(),
+                        ZipEntry.DEFLATED, nestedAdd.stored(), true, libRoots);
+                writeEntry(zos, nestedAdd.path(), FIXED_TIME_MILLIS,
+                        forceStored(forceStored, method), child);
+            }
+            nestedAdds.forEach(o -> byPath.remove(o.path()));
             if (!byPath.isEmpty())
                 throw new JarPatchException(JarPatchErrors.MANIFEST_INVARIANT,
                         "ops reference paths absent from base and not adds")

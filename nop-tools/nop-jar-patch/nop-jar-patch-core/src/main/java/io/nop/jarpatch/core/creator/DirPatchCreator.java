@@ -360,7 +360,7 @@ public final class DirPatchCreator {
         m.put("kind", "jar");
         m.put("baseLayout", null);
         m.put("targetLayout", "unknown");
-        m.put("parent", "root");
+        m.put("parent", id.substring(0, id.lastIndexOf("!/")));
         m.put("entryPath", entryPath);
         m.put("base", null);
         m.put("target", new TreeMap<>(Map.of("raw", target.raw(), "logical",

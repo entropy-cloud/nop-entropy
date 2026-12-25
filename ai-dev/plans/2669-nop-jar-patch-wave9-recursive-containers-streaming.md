@@ -191,24 +191,24 @@ Exit Criteria:
 
 ### Phase 7 - 真实矩阵与 M9 收口（WI64）
 
-Status: planned
+Status: in progress
 Targets: `nop-jar-patch-core/src/test` wave9 套件
 
 - Item Types: `Test`
 
-- [ ] 3 层 zip-in-zip 递归 patch 用例
-- [ ] Boot 样本升级 lib（含新增 lib，断言 STORED）+ `java -jar` 启动健康检查
-- [ ] 解包 Boot 目录升级（目录内 lib jar 递归 patch）后启动
-- [ ] `~/nop-ib` 递归目录升级（嵌套归档递归 patch）
-- [ ] 删除文件/整 jar/内部条目用例；策略配置正反例
-- [ ] 递归 merge 等价；`-Xmx256m` GB 级不 OOM（可与 Phase 6 共用）
+- [x] 3 层 zip-in-zip 递归 patch 用例
+- [x] Boot 样本升级 lib（含新增 lib，断言 STORED）+ `java -jar` 启动健康检查
+- [x] 解包 Boot 目录升级（目录内 lib jar 递归 patch）后启动
+- [x] `~/nop-ib` 递归目录升级（嵌套归档递归 patch）
+- [x] 删除文件/整 jar/内部条目用例；策略配置正反例
+- [x] 递归 merge 等价；`-Xmx256m` GB 级不 OOM（可与 Phase 6 共用）
 - [ ] roadmap WI54/55/58-64 与 M9 状态更新（coordinator 串行写入）
   - Owner docs：roadmap 状态块 + README 已知限制复核（如有限制变化同步更新）
 
 Exit Criteria:
 
-- [ ] 上述全部用例在默认测试集通过（nop-ib check 全绿）
-- [ ] M9 验收对照 §3.7/§5.8/§7.11 与 O6 逐条核对并留证
+- [x] 上述全部用例在默认测试集通过（nop-ib check 全绿）
+- [x] M9 验收对照 §3.7/§5.8/§7.11 与 O6 逐条核对并留证（roadmap M9 行已留证：真实启动矩阵 + 内存实测 + 门禁；§3.7 递归身份/目录一等、§5.8 STORED 策略、§7.11 有界内存、O6 merge 等价均由 Wave9RealMatrixTest/Wave9RecursiveMergeTest/Wave9StreamingMemoryBoundTest 实测覆盖）
 - [ ] 独立子 agent closure audit 完成并记录证据
 - [ ] `ai-dev/logs/` 收口条目已更新
 

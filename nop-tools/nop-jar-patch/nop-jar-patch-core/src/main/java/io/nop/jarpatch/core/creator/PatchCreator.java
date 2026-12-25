@@ -496,7 +496,23 @@ public final class PatchCreator {
             // --stored forcing (§5.8): encoded in the v1 op `stored` flag so
             // apply reproduces the write decision byte-for-byte
             boolean storedForced = options.forceStored() && depth == 0;
-            if (be == null) {
+            if (be == null && te.isNested()) {
+                // added nested archive: expressed as a base-less child
+                // artifact referenced by a nested op (§4.3: a plain add is a
+                // FILE entry with raw == logical, never a nested archive)
+                String childId = id + "!/" + te.path();
+                Path childFile = extractEntry(target, te.path());
+                try {
+                    Path childReplay = addNewNestedArchive(childFile, childId, te.path(),
+                            b.ops, children, allBlobs, replayFiles,
+                            te.method() == java.util.zip.ZipEntry.STORED || storedForced);
+                    b.nestedChildren.put(te.path(), childReplay);
+                } finally {
+                    Files.deleteIfExists(childFile);
+                }
+                b.nestedCount++;
+                diffCost += deflateCost(b.targetView.openEntry(te.path()));
+            } else if (be == null) {
                 allBlobs.put(te.rawSha256(), b.targetView.openEntry(te.path()));
                 b.blobDigests.add(te.rawSha256());
                 b.ops.add(new Op("add", te.path(), null,
@@ -628,6 +644,102 @@ public final class PatchCreator {
         return b;
     }
 
+    /**
+     * Builds the child artifact for a nested archive that is new on the
+     * archive side (absent from the base container): every contained FILE
+     * entry becomes an add op, contained nested archives recurse as nested
+     * ops of base-less child artifacts. The child's declared target.raw is
+     * the deterministic empty-base replay shared with the apply side
+     * ({@code DirPatchApplier.materializeNew}); the nested op carries base ==
+     * null and the §5.8 stored flag so apply reproduces the write decision.
+     *
+     * @return the child's replay file (registered by the caller as the parent
+     *         splice's nested child bytes)
+     */
+    private Path addNewNestedArchive(Path archive, String childId, String entryPath,
+            List<Op> parentOps, List<Map<String, Object>> children,
+            StagingBlobStore allBlobs, List<Path> replayFiles, boolean storedFlag)
+            throws IOException {
+        ContainerView view = new JarScanner().scan(archive);
+        if (view.entries().isEmpty())
+            throw new JarPatchException(JarPatchErrors.NESTED_INVALID,
+                    "added nested archive has no entries").param("path", entryPath);
+        List<Op> childOps = new ArrayList<>();
+        for (EntryRecord e : view.entries()) {
+            if (e.isNested()) {
+                String grandId = childId + "!/" + e.path();
+                Path grandArchive = extractEntry(archive, e.path());
+                try {
+                    addNewNestedArchive(grandArchive, grandId, e.path(), childOps,
+                            children, allBlobs, replayFiles, false);
+                } finally {
+                    Files.deleteIfExists(grandArchive);
+                }
+            } else {
+                allBlobs.put(e.rawSha256(), view.openEntry(e.path()));
+                childOps.add(new Op("add", e.path(), null,
+                        new EntryRef(e.rawSha256(), e.logical()), null, false, Map.of()));
+            }
+        }
+        // byId over the grandchildren already assembled for this child subtree
+        Map<String, io.nop.jarpatch.core.manifest.Artifact> byId = new LinkedHashMap<>();
+        for (Map<String, Object> m : children)
+            if (((String) m.get("id")).startsWith(childId))
+                byId.put((String) m.get("id"), DirPatchCreator.artifactFromMap(m));
+        Path replay = io.nop.jarpatch.core.applier.DirPatchApplier.materializeNew(
+                childOps, allBlobs::opener, byId);
+        replayFiles.add(replay);
+        String replayRaw = streamSha256(replay);
+        String replayLogical = LogicalDigester.containerLogical(new JarScanner().scan(replay));
+        String targetLogical = LogicalDigester.containerLogical(view);
+        if (!replayLogical.equals(targetLogical))
+            throw new JarPatchException(JarPatchErrors.DIGEST_MISMATCH,
+                    "replayed logical differs from effective target (generator bug)")
+                    .param("artifact", childId).param("replay", replayLogical)
+                    .param("target", targetLogical);
+        children.add(newArchiveChildMap(childId, entryPath, childOps,
+                new EntryRef(replayRaw, replayLogical)));
+        parentOps.add(new Op("nested", entryPath, null,
+                new EntryRef(replayRaw, replayLogical), childId, storedFlag, Map.of()));
+        return replay;
+    }
+
+    /** Base-less child artifact map (mirrors the dir-side child map shape). */
+    private static Map<String, Object> newArchiveChildMap(String id, String entryPath,
+            List<Op> ops, EntryRef target) {
+        Map<String, Object> m = new TreeMap<>();
+        m.put("id", id);
+        m.put("path", entryPath.substring(entryPath.lastIndexOf('/') + 1));
+        m.put("kind", "jar");
+        m.put("baseLayout", null);
+        m.put("targetLayout", "unknown");
+        m.put("parent", id.substring(0, id.lastIndexOf("!/")));
+        m.put("entryPath", entryPath);
+        m.put("base", null);
+        m.put("target", new TreeMap<>(Map.of("raw", target.raw(), "logical",
+                target.logical())));
+        List<Object> opMaps = new ArrayList<>();
+        for (Op op : ops) {
+            Map<String, Object> om = new TreeMap<>();
+            om.put("op", op.op());
+            if (op.path() != null)
+                om.put("path", op.path());
+            if (op.base() != null)
+                om.put("base", new TreeMap<>(Map.of("raw", op.base().raw(),
+                        "logical", op.base().logical())));
+            if (op.target() != null)
+                om.put("target", new TreeMap<>(Map.of("raw", op.target().raw(),
+                        "logical", op.target().logical())));
+            if (op.artifactId() != null)
+                om.put("artifact", op.artifactId());
+            if (op.stored())
+                om.put("stored", true);
+            opMaps.add(om);
+        }
+        m.put("ops", opMaps);
+        return m;
+    }
+
     /** §6.4 nested cost choice: child patch vs whole-entry replace. */
     private void nestedOrReplace(Path baseFile, Path targetFile, EntryRecord be, EntryRecord te,
             String parentId, int depth, StrategyConfig.Strategy pinned, Options options,
@@ -720,7 +832,11 @@ public final class PatchCreator {
         m.put("kind", "jar");
         m.put("baseLayout", b.baseLayout);
         m.put("targetLayout", b.targetLayout);
-        m.put("parent", b.id.equals("root") ? null : "root");
+        // §4.3 invariant: parent id = id up to the LAST "!/" separator (ids are
+        // built as parentId + "!/" + entryPath, so this yields the true parent
+        // at any nesting depth; depth-1 children derive "root")
+        m.put("parent", b.id.equals("root") ? null
+                : b.id.substring(0, b.id.lastIndexOf("!/")));
         m.put("entryPath", b.entryPath);
         m.put("base", new TreeMap<>(Map.of(
                 "raw", b.baseView.fileRawSha256(),
@@ -760,7 +876,7 @@ public final class PatchCreator {
             int adds, int removes, int replaces, int nestedCount) {
     }
 
-    /** Builds one nested jar child artifact (kind jar, parent "root"). */
+    /** Builds one nested jar child artifact (kind jar, parent = owner artifact). */
     public NestedChild buildNestedChild(Path baseChild, Path targetChild, String childId,
             String entryPath, List<Map<String, Object>> children,
             StagingBlobStore allBlobs, List<Path> replayFiles, Options options)
