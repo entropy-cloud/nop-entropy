@@ -1123,6 +1123,10 @@ nop.err.orm.query-unsupported-field-attr: MDX查询不支持字段属性[{attr}]
 nop.err.orm.read-only-session-not-allow-update: 只读的session不支持修改操作
 nop.err.orm.save-entity-not-transient: 当前实体状态为[{status}]，不允许保存。只有处于TRANSIENT状态的实体才允许保存
 nop.err.orm.save-entity-replace-existing-entity: session中已经存在类型为[{entityName}]，主键为[{entityId}]的实体，不允许插入主键相同的实体
+nop.err.orm.schema-owner-conflict: schema演进路径owner冲突：owner={owner}，冲突的开关={conflictKeys}，各开关实际值={configValues}。同一querySpace只允许一个schema
+  owner：请关闭多余开关，或显式设置与已启用开关一致的nop.orm.schema-owner
+nop.err.orm.schema-owner-invalid: nop.orm.schema-owner的值[{owner}]非法：只允许init|auto-upgrade|migrate|none（大小写不敏感）
+nop.err.orm.schema-owner-module-missing: schema owner[{owner}]指向的模块[{module}]不在classpath中（缺少类[{className}]）。请引入该模块，或关闭对应开关以改变/取消owner
 nop.err.orm.session-closed: session已关闭
 nop.err.orm.session-not-run-on-context: ORM会话只能在单线程上访问，不支持并发访问
 nop.err.orm.session.not-attached: 实体未与session关联，不能访问
