@@ -4,7 +4,7 @@ Nop 平台的 jar / Spring Boot fat jar 条目级 diff、patch 打包/应用/合
 
 ## 设计权威
 
-[nop-jar-patch-design.md](../design/nop-jar-patch/nop-jar-patch-design.md)（规范性；目录改名随 plan 2670 Phase 3）
+[nop-artifact-patch-design.md](../../ai-dev/design/nop-artifact-patch/nop-artifact-patch-design.md)（规范性；目录已随 plan 2670 Phase 3 更名）
 
 ## 快速使用
 

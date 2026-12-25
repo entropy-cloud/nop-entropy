@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://nop.example/schema/nop-jar-patch/nop-jar-patch-manifest-v2.json",
-  "title": "nop-jar-patch manifest v2 (canonical JSON)",
-  "description": "Structural schema for manifest format nop-jar-patch/2. Adds kind: dir, content-based nested detection (logicalModel v2) and explicit write method on changed entries. Cross-field invariants (set digests, blob references, parent/child equality, logical digest recomputation, dir Merkle, target raw replay) are defined in nop-jar-patch-design.md. v1 schema remains at nop-jar-patch-manifest.schema.json.",
+  "$id": "https://nop.example/schema/nop-jar-patch/nop-jar-patch-manifest-v1.json",
+  "title": "nop-jar-patch manifest v1 (canonical JSON)",
+  "description": "Structural schema for the canonical manifest of format nop-jar-patch/1. Cross-field invariants (set digests, blob references, parent/child equality, logical digest recomputation, target raw replay) are additional semantic checks defined in nop-artifact-patch-design.md and are not expressible in JSON Schema alone.",
   "type": "object",
   "additionalProperties": false,
   "patternProperties": {
@@ -21,9 +21,9 @@
   ],
   "properties": {
     "format": {"const": "nop-jar-patch"},
-    "formatVersion": {"const": 2},
+    "formatVersion": {"const": 1},
     "digestAlgorithm": {"const": "sha256"},
-    "logicalModel": {"enum": ["nop-jar-logical-v2", "nop-jar-logical-v1"]},
+    "logicalModel": {"const": "nop-jar-logical-v1"},
     "writerProfile": {"const": "nop-jar-splice-v1"},
     "baseSet": {"$ref": "#/$defs/SetRef"},
     "targetSet": {"$ref": "#/$defs/SetRef"},
@@ -43,7 +43,6 @@
       "pattern": "^(?!/)(?!.*\\\\)[^\\u0000]+$",
       "description": "Relative POSIX path; no leading slash/backslash/NUL. Parser additionally rejects ., .., empty, trailing-slash and case-fold collisions."
     },
-    "Method": {"enum": ["STORED", "DEFLATED"]},
     "EntryRef": {
       "type": "object",
       "additionalProperties": false,
@@ -72,7 +71,7 @@
         "path": {"$ref": "#/$defs/SafePath"},
         "parent": {"type": ["string", "null"], "minLength": 1},
         "entryPath": {"oneOf": [{"$ref": "#/$defs/SafePath"}, {"type": "null"}]},
-        "kind": {"enum": ["jar", "dir"]},
+        "kind": {"const": "jar"},
         "base": {"oneOf": [{"$ref": "#/$defs/EntryRef"}, {"type": "null"}]},
         "target": {"$ref": "#/$defs/EntryRef"},
         "baseLayout": {"oneOf": [{"$ref": "#/$defs/Layout"}, {"type": "null"}]},
@@ -95,12 +94,11 @@
     "AddOp": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "path", "target", "method"],
+      "required": ["op", "path", "target"],
       "properties": {
         "op": {"const": "add"},
         "path": {"$ref": "#/$defs/SafePath"},
-        "target": {"$ref": "#/$defs/EntryRef"},
-        "method": {"$ref": "#/$defs/Method"}
+        "target": {"$ref": "#/$defs/EntryRef"}
       }
     },
     "RemoveOp": {
@@ -116,26 +114,25 @@
     "ReplaceOp": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "path", "base", "target", "method"],
+      "required": ["op", "path", "base", "target"],
       "properties": {
         "op": {"const": "replace"},
         "path": {"$ref": "#/$defs/SafePath"},
         "base": {"$ref": "#/$defs/EntryRef"},
-        "target": {"$ref": "#/$defs/EntryRef"},
-        "method": {"$ref": "#/$defs/Method"}
+        "target": {"$ref": "#/$defs/EntryRef"}
       }
     },
     "NestedOp": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "path", "base", "target", "artifact", "method"],
+      "required": ["op", "path", "base", "target", "artifact", "stored"],
       "properties": {
         "op": {"const": "nested"},
         "path": {"$ref": "#/$defs/SafePath"},
         "base": {"oneOf": [{"$ref": "#/$defs/EntryRef"}, {"type": "null"}]},
         "target": {"$ref": "#/$defs/EntryRef"},
         "artifact": {"type": "string", "minLength": 1},
-        "method": {"$ref": "#/$defs/Method"}
+        "stored": {"type": "boolean"}
       }
     },
     "ReplaceAllOp": {

@@ -2,7 +2,7 @@
 
 > Plan Status: active
 > Last Reviewed: 2026-12-25
-> Source: [roadmap Wave 10 header 与 WI65-68、WI58 裁定](../backlog/nop-jar-patch-roadmap.md)、[设计 §9.3.1/§4.6](../design/nop-jar-patch/nop-jar-patch-design.md)、[v2 schema](../design/nop-jar-patch/nop-jar-patch-manifest-v2.schema.json)、[nop-refactor 模块文档](../../docs-for-ai/03-modules/nop-refactor.md)
+> Source: [roadmap Wave 10 header 与 WI65-68、WI58 裁定](../backlog/nop-jar-patch-roadmap.md)、[设计 §9.3.1/§4.6](../design/nop-artifact-patch/nop-artifact-patch-design.md)、[v2 schema](../design/nop-artifact-patch/nop-artifact-patch-manifest-v2.schema.json)、[nop-refactor 模块文档](../../docs-for-ai/03-modules/nop-refactor.md)
 > Related: [2669 wave9](2669-nop-jar-patch-wave9-recursive-containers-streaming.md)（v2 读侧裁定与 watch-only follow-up 承接源）、[2664 wave1](2664-nop-jar-patch-wave1-identity-kernel.md)
 > 执行工具裁定（Wave 10 header，强制）：Java 类型/符号重命名必须经 nop-refactor rename（`nop-cli refactor rename preview|apply --symbol <fqn> --new-name <id> [--language java] <files...>`），包名/字符串/规则化机械改写经 nop-refactor rewrite（`nop-refactor preview|apply --rules <prefix> <files...>`，或 GraphQL `Refactor__previewRewrite|applyRewrite`）；每次 apply 保存 `RefactorResult` 的 `diff` 与 `verification`（`parseOk`、`symbolIntact`、`residualDiagnostics`、`nonApplied`）作为重构审计证据。nop-refactor 能力不覆盖的步骤（目录 git mv、pom.xml 坐标、文档移动/链接、README）单独列明并逐项复核；若某步本可由 nop-refactor 完成却手工做了，视为未按本计划执行。
 
@@ -131,26 +131,26 @@ Exit Criteria:
 
 ### Phase 3 - 文档与历史引用（WI67）
 
-Status: planned
+Status: completed
 Targets: `ai-dev/design/nop-jar-patch/`（整目录）、`ai-dev/backlog/nop-jar-patch-roadmap.md`、`ai-dev/design/README.md`（如登记）、`docs-for-ai/03-modules/nop-artifact-patch.md`（新建）、`docs-for-ai/INDEX.md`（路由）、历史目录链接面
 
 - Item Types: `Feature`（目录/引用迁移）+ `Follow-up`（redirect 维护）
 
-- [ ] 设计目录 `git mv ai-dev/design/nop-jar-patch ai-dev/design/nop-artifact-patch`，4 个文件改名为 `nop-artifact-patch-design.md`、`nop-artifact-patch-manifest.schema.json`、`nop-artifact-patch-manifest-v2.schema.json`、`README.md`
-- [ ] 活动引用全部更新：roadmap 头部三链接、本计划 Source/Related 链接、`ai-dev/design/README.md` 登记（如存在）、2669 plan header 中的 v2 schema 链接如被 `check-doc-links` 判活链则修正（历史 plan 文本不回写，仅修失效链接——WI67 允许「同任务修正链接」）
-- [ ] 历史文件（logs/已完成 plans 2663-2669/analysis）保留原名原文本；旧目录采用**redirect 策略**（裁定 2026-12-25，review F5）：`ai-dev/design/nop-jar-patch/` 仅保留一个 `README.md` 跳转说明文件（指向 `../nop-artifact-patch/`），其余 3 个设计文件随目录迁移不双份——2663-2669 等历史 plan 的 `../design/nop-jar-patch/...` 相对链接靠该 redirect 目录（check-doc-links 对目录链接按存在性判定，README 使路径存活）；逐文件链接若仍被判死链则在引用处同任务修正
-- [ ] 新建 `docs-for-ai/03-modules/nop-artifact-patch.md` 最小使用页：命令面（create/apply/merge/sign/recover/verify/inspect）、信任/签名与密钥、dry-run 边界、流式与限额；链接设计文档与模块 README（收口 WI48 残留「docs-for-ai 模块使用文档」，coordinator 裁定 2026-12-25 纳入本计划）
-- [ ] `docs-for-ai/INDEX.md` 增加对应路由条目（指向上述模块使用页）
-- [ ] roadmap 本文件保留原名直至更名提交后迁移（WI67 原文条款）；`ai-dev/backlog/` 下 roadmap 文件名迁移为本计划非 scope 项的既录裁定：更名提交后由 coordinator 紧随执行并保留导航（coordinator 裁定 2026-12-25）
-- [ ] Phase 3 status 切换
+- [x] 设计目录 `git mv ai-dev/design/nop-jar-patch ai-dev/design/nop-artifact-patch`，4 个文件改名为 `nop-artifact-patch-design.md`、`nop-artifact-patch-manifest.schema.json`、`nop-artifact-patch-manifest-v2.schema.json`、`README.md`
+- [x] 活动引用全部更新：roadmap 头部三链接、本计划 Source/Related 链接、`ai-dev/design/README.md` 登记（如存在）、2669 plan header 中的 v2 schema 链接如被 `check-doc-links` 判活链则修正（历史 plan 文本不回写，仅修失效链接——WI67 允许「同任务修正链接」）（执行记录 2026-12-25：`ai-dev/design/README.md` live grep 0 处登记，无需更新；2662/2663/2669 等历史 plan 的旧路径引用在 `--strict` 下均为 warning 非 error，redirect 目录覆盖后门禁 exit 0，未回写历史文本）
+- [x] 历史文件（logs/已完成 plans 2663-2669/analysis）保留原名原文本；旧目录采用**redirect 策略**（裁定 2026-12-25，review F5）：`ai-dev/design/nop-jar-patch/` 仅保留一个 `README.md` 跳转说明文件（指向 `../nop-artifact-patch/`），其余 3 个设计文件随目录迁移不双份——2663-2669 等历史 plan 的 `../design/nop-jar-patch/...` 相对链接靠该 redirect 目录（check-doc-links 对目录链接按存在性判定，README 使路径存活）；逐文件链接若仍被判死链则在引用处同任务修正（执行记录 2026-12-25：redirect README 已建；历史 plan 的文件级链接为 warning 级、不阻断门禁，未回写；roadmap WI65 行一处 backtick 旧路径 `nop-tools/nop-jar-patch` 被判 error，去 backtick 最小修正）
+- [x] 新建 `docs-for-ai/03-modules/nop-artifact-patch.md` 最小使用页：命令面（create/apply/merge/sign/recover/verify/inspect）、信任/签名与密钥、dry-run 边界、流式与限额；链接设计文档与模块 README（收口 WI48 残留「docs-for-ai 模块使用文档」，coordinator 裁定 2026-12-25 纳入本计划）（执行记录 2026-12-25：docs-for-ai 边界门禁禁止指向 ai-dev/ 的活链，设计文档以文字指引引用——INDEX nop-git 条目同款约定）
+- [x] `docs-for-ai/INDEX.md` 增加对应路由条目（指向上述模块使用页）
+- [x] roadmap 本文件保留原名直至更名提交后迁移（WI67 原文条款）；`ai-dev/backlog/` 下 roadmap 文件名迁移为本计划非 scope 项的既录裁定：更名提交后由 coordinator 紧随执行并保留导航（coordinator 裁定 2026-12-25）
+- [x] Phase 3 status 切换
 
 Exit Criteria:
 
-- [ ] `ai-dev/design/nop-artifact-patch/` 存在且 4 文件名无 `nop-jar-patch`；旧路径 `ai-dev/design/nop-jar-patch/` 仅含 redirect `README.md`（历史链接锚点），3 个设计文件不双份
-- [ ] `docs-for-ai/03-modules/nop-artifact-patch.md` 存在且内容覆盖命令面/信任签名/dry-run 边界/流式限额五要素并链接设计 + README；`docs-for-ai/INDEX.md` 含其路由条目
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
-- [ ] 活动文档（roadmap header、design README、活跃 plan 链接）无指向旧路径的活链
-- [ ] 历史目录未回写文本（git diff 仅限链接修正与 redirect 文件）
+- [x] `ai-dev/design/nop-artifact-patch/` 存在且 4 文件名无 `nop-jar-patch`；旧路径 `ai-dev/design/nop-jar-patch/` 仅含 redirect `README.md`（历史链接锚点），3 个设计文件不双份
+- [x] `docs-for-ai/03-modules/nop-artifact-patch.md` 存在且内容覆盖命令面/信任签名/dry-run 边界/流式限额五要素并链接设计 + README；`docs-for-ai/INDEX.md` 含其路由条目（执行记录：设计文档链接因 docs-for-ai↔ai-dev 边界门禁改为文字指引，与 INDEX 既有约定一致）
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
+- [x] 活动文档（roadmap header、design README、活跃 plan 链接）无指向旧路径的活链
+- [x] 历史目录未回写文本（git diff 仅限链接修正与 redirect 文件）
   - Owner docs：即本 Phase 本体（设计目录迁移 + 链接修正）
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 

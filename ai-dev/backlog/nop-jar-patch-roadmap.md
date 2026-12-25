@@ -1,7 +1,7 @@
 # nop-jar-patch 实施 Roadmap
 
-> 设计权威：[nop-jar-patch-design.md](../design/nop-jar-patch/nop-jar-patch-design.md)（规范性）
-> 线格式 schema：[nop-jar-patch-manifest.schema.json](../design/nop-jar-patch/nop-jar-patch-manifest.schema.json)
+> 设计权威：[nop-artifact-patch-design.md](../design/nop-artifact-patch/nop-artifact-patch-design.md)（规范性）
+> 线格式 schema：[nop-artifact-patch-manifest.schema.json](../design/nop-artifact-patch/nop-artifact-patch-manifest.schema.json)
 > 定位：用内容身份对 jar / Spring Boot fat jar 做条目级 diff、打包为单个 `.njp` patch，安全可恢复地应用，并可把多个 patch 合并为一个；支持全量校验但不写目的地的 dry-run。
 > 本文只跟踪执行进度，不复制设计中的格式、限额、算法与状态机口径，均以设计文档为准。
 
@@ -151,7 +151,7 @@ Nop 应用的交付物通常是多 jar 形态（Spring Boot 可执行 jar 内的
 >
 > **执行工具（强制）**：本更名重构必须使用仓库的 **nop-refactor** 工具执行（见 [nop-refactor 模块文档](../../docs-for-ai/03-modules/nop-refactor.md)），不得用 sed/脚本/手改批量替换绕过——Java 类型/符号/跨文件引用重命名走 `nop-refactor` rename（`nop-cli refactor rename preview|apply --symbol ... --new-name ...` 或 GraphQL `Refactor__previewRename|applyRename`），包名/字符串/规则化机械改写走 `nop-refactor` rewrite（`nop-refactor preview|apply --rules <prefix> <files...>` 或 `Refactor__previewRewrite|applyRewrite`）；每次应用保存 `RefactorResult` 的 `diff` 与 `verification`（`parseOk`、`symbolIntact`、`residualDiagnostics`、`nonApplied`）作为重构审计证据。nop-refactor 当前能力不覆盖的步骤（目录 git mv、pom.xml 坐标、文档移动/链接、二进制资源）必须单独列明并逐项复核，同一提交中留档；若某步本可由 nop-refactor 完成却手工做了，视为未按本条执行。
 
-- 65. **[Feature]** 目录/模块/坐标改名：`nop-tools/nop-jar-patch` → nop-tools 下的 nop-artifact-patch；子模块 `nop-artifact-patch-core` / `nop-artifact-patch-cli`；Java 包 `io.nop.jarpatch.*` → `io.nop.artifactpatch.*`；主类 `NopJarPatchMain` → `NopArtifactPatchMain`，`JarPatchErrors/JarPatchException` → `ArtifactPatchErrors/ArtifactPatchException`；`nop-tools/pom.xml` 模块接线与模块 README 同步。 — 执行：Java 类型/符号重命名必须经 nop-refactor rename，包名/字符串规则改经 nop-refactor rewrite（保存 `RefactorResult`）；目录移动与 pom.xml 坐标编辑单独复核并留档。
+- 65. **[Feature]** 目录/模块/坐标改名：nop-tools/nop-jar-patch → nop-tools 下的 nop-artifact-patch；子模块 `nop-artifact-patch-core` / `nop-artifact-patch-cli`；Java 包 `io.nop.jarpatch.*` → `io.nop.artifactpatch.*`；主类 `NopJarPatchMain` → `NopArtifactPatchMain`，`JarPatchErrors/JarPatchException` → `ArtifactPatchErrors/ArtifactPatchException`；`nop-tools/pom.xml` 模块接线与模块 README 同步。 — 执行：Java 类型/符号重命名必须经 nop-refactor rename，包名/字符串规则改经 nop-refactor rewrite（保存 `RefactorResult`）；目录移动与 pom.xml 坐标编辑单独复核并留档。
 - 66. **[Feature]** 线格式与标识：错误码前缀 `NJP-` → `NAP-`（设计 §9.3.1 与非代码 SSOT 同步、`ArtifactPatchErrors` 为代码 SSOT）；manifest `format: "nop-jar-patch"` → `"nop-artifact-patch"` 并随已规划的 v2 一并写出（不先写旧名 v2）；补丁扩展名 `.njp` → `.nap`，CLI 可执行/命令名 `nop-jar-patch` → `nop-artifact-patch`。旧 v1 读取兼容：继续识别 `format: "nop-jar-patch"` / `.njp`（只读兼容，不再写出）；旧错误码不做运行时兼容（CLI 仅新前缀，历史日志保留旧记录）。
 - 67. **[Feature]** 文档与历史引用处理：设计目录 `ai-dev/design/nop-jar-patch/` → 同级新目录 nop-artifact-patch 并更新文件名（nop-artifact-patch-design.md 等）；backlog/设计/README 的活动引用全部更新；时间戳性的 `ai-dev/logs/`、`ai-dev/plans/`、`ai-dev/analysis/` 历史记录保留原文件名与历史文本（如有链接失效则在旧路径留 redirect 说明或同任务修正链接，`check-doc-links --strict` 必须通过）；roadmap 本文件保留原名直至更名提交后迁移并保留导航。
 - 68. **[Test]** 更名回归：新模块 `mvn clean test` 全绿（core/cli 既有用例数不降）；新 CLI 名可执行；旧 `.njp` v1 包读取/应用兼容用例通过；grep 门禁确认生产源码/pom/活动文档无 `nop-jar-patch`、`io.nop.jarpatch`、`NJP-` 残留（历史 logs/plans/analysis 与兼容读取逻辑中的旧字面量除外）；nop-refactor 证据留档：apply 的 `RefactorResult` 非空 `edits`、`verification.parseOk=true`、`symbolIntact` 为 true（rename）且 `nonApplied` 已逐项审核无静默漏改。

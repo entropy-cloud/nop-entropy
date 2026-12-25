@@ -248,7 +248,7 @@ manifest 的字节表示是签名与摘要的输入，必须唯一：
 
 ### 4.3 Manifest
 
-字段（所有字段必填，除非标注 optional；完整机器可读约束见同目录 `nop-jar-patch-manifest.schema.json`）：
+字段（所有字段必填，除非标注 optional；完整机器可读约束见同目录 `nop-artifact-patch-manifest.schema.json`）：
 
 | 字段 | 类型 | 语义 |
 |---|---|---|
@@ -297,7 +297,7 @@ Operation（按 `op` 判别；除 `replace-all` 外 `path` 必填）：
 - artifact `kind` 允许 `"dir"`；目录节点的 `base`/`target` 按 §3.7 使用 `dirLogical`/`dirRaw`，`baseLayout`/`targetLayout` 取 `plain`。
 - `add`/`replace`/`nested` 增加 `method` 字段：`"STORED" | "DEFLATED"`，表示写入后该条目在父容器中的压缩方法；`nested` 的 `stored` 布尔字段由 `method == "STORED"` 取代。读取 v1 包时缺省按 v1 规则推导（`nested` 用 `stored`，`add` 为 `DEFLATED`，`replace` 保留 base 方法）。
 - 默认 `logicalModel` 为 `nop-jar-logical-v2`：嵌套识别按 §3.3 内容判定、支持目录 Merkle（§3.7）；`nop-jar-logical-v1` 只用于纯归档且按扩展名判定的旧包。模型标识随 §4.6 独立演进。
-- v2 schema 见同目录 `nop-jar-patch-manifest-v2.schema.json`；v1 的 `nop-jar-patch-manifest.schema.json` 原样保留。
+- v2 schema 见同目录 `nop-artifact-patch-manifest-v2.schema.json`；v1 的 `nop-artifact-patch-manifest.schema.json` 原样保留。
 
 示例（canonical 键序；哈希用重复字符占位，真实值必须是 64 位小写 hex）：
 
@@ -410,7 +410,7 @@ setDigest(side) =
 - 兼容的附加信息只能放在 manifest 根对象的 `x-` 字段；其他任何位置的未知字段一律拒绝（不是忽略）。schema 使用判别联合并关闭未知属性。
 - `logicalModel` 与 `formatVersion` 分离：规范化算法变化递增 `logicalModel`，所有摘要随之失效。
 - `writerProfile` 与格式分离：writer 的排序/压缩/元数据策略变化递增 profile；`--verify=exact` 只在 profile 相同且当前实现提供该确定性 profile 时成立。
-- 机器可读 schema 为同目录 `nop-jar-patch-manifest.schema.json`（JSON Schema 2020-12）；每个字段/op 的必填、禁止、整数范围与编码限制以该 schema 和本节不变量共同为准。任何实现必须运行共享的合法/非法 fixture 套件，不能各自解释线格式。
+- 机器可读 schema 为同目录 `nop-artifact-patch-manifest.schema.json`（JSON Schema 2020-12）；每个字段/op 的必填、禁止、整数范围与编码限制以该 schema 和本节不变量共同为准。任何实现必须运行共享的合法/非法 fixture 套件，不能各自解释线格式。
 
 ### 4.7 确定性
 
@@ -1356,7 +1356,7 @@ merge (--base <jar> | --base-dir <dir>) -o <merged.njp> [--force] [--dry-run]
 7. **Delta 覆盖误报**：§5/§10 只报告，不做真实 Delta 合成；如果运行时 Delta 覆盖了被 patch 的路径，应用后的行为可能与预期不同，需发布流程结合报告判断。
 8. **限额与合法大包冲突**：默认限额面向常规交付；超限时错误码明确给出触发项与当前值，便于调整，不静默跳过。
 9. **合并需要实际 base 且不继承签名**：无 base 不能合并（明确收紧）；合并后的包必须由操作者选择重新签名或按无签名策略分发。独立批次合并仅允许对未触及 artifact 的状态差异保持宽容，被触及 artifact 的状态必须精确匹配 base 或已是 target。
-10. **schema/fixture 是线格式冻结前提**：`nop-jar-patch-manifest.schema.json` 与合法/非法 fixture、canonical/签名测试向量必须在实现前评审锁定；fixture 覆盖不足时不得宣称格式稳定。
+10. **schema/fixture 是线格式冻结前提**：`nop-artifact-patch-manifest.schema.json` 与合法/非法 fixture、canonical/签名测试向量必须在实现前评审锁定；fixture 覆盖不足时不得宣称格式稳定。
 11. **内存模型与流式**：实现必须遵守 §7.11——不得以 `byte[]`/内存 Map 承载整个容器、条目载荷、blob 或嵌套子容器；以 `readAllBytes` 读取 jar/载荷的生产路径在 GB 级容器或大单条目下必然 OOM。流式化不改变线格式与身份模型，但要求 `BlobStore`、两遍流式 STORED、临时文件承载嵌套子产物与惰性 blob 校验；验收以受限堆实测与静态门禁为准。
 
 ---
