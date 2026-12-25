@@ -204,7 +204,7 @@ check(data.get('data',{}), 'root')
 
 ## 历史 Playwright 套件（已退役）
 
-- 上游 nop-chaos-flux 已于 E4 删除 Playwright，平台 e2e 唯一运行器是 flux-test。历史 Playwright 工作区归档于 `nop-entropy-e2e/_tmp/playwright-archive/`（gitignored）；`nop-entropy-e2e/packages/e2e-shared` 是冻结源副本（见其 `FROZEN.md`），仅供下游（nop-app-erp）同步与历史对照。
+- 上游 nop-chaos-flux 已于 E4 删除 Playwright，平台 e2e 唯一运行器是 flux-test。历史 Playwright 工作区归档于 nop-entropy-e2e/_tmp/playwright-archive/（gitignored，本机临时区，不入库）；`nop-entropy-e2e/packages/e2e-shared` 是冻结源副本（见其 `FROZEN.md`），仅供下游（nop-app-erp）同步与历史对照。
 - 仅在接触冻结副本/归档套件时以下事实才相关：Playwright 同一 context 下的 cookies、localStorage、sessionStorage 跨 page 共享直至 context 关闭——测试 A 写入的存储测试 B 能读到，依赖干净存储的用例须在 beforeEach 显式 clear。
 
 ## 相关文档

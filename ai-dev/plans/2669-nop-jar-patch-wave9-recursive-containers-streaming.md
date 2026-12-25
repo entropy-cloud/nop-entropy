@@ -1,6 +1,6 @@
 # 2669 nop-jar-patch Wave 8 收尾 + Wave 9 递归容器、布局策略与流式管道
 
-> Plan Status: active
+> Plan Status: completed（2026-12-25，独立 closure audit 通过后置位）
 > Last Reviewed: 2026-12-24
 > Source: [roadmap WI54/WI55/WI58-64](../backlog/nop-jar-patch-roadmap.md)、[设计 §3.7/§4.6/§5.8/§6/§7.4/§7.11/§12](../design/nop-jar-patch/nop-jar-patch-design.md)、[v2 schema](../design/nop-jar-patch/nop-jar-patch-manifest-v2.schema.json)
 > Sequencing Adjudication（2026-12-24，draft review Blocker 裁定）：roadmap WI66 规定 v2「不先写旧名 v2」——本计划只交付 v2 **读取侧**（v2 清单解析/schema/fixtures/读兼容）与 v1 写出；`formatVersion: 2` **写出**（含 op `method` 字段落盘）移至 Wave 10 更名后以 `format: "nop-artifact-patch"` 首次写出。STORED 布局强制（WI60）在 create/writer 层按布局规则直接强制，不依赖 manifest `method` 字段。该顺序裁定已回写 roadmap WI58。
@@ -191,7 +191,7 @@ Exit Criteria:
 
 ### Phase 7 - 真实矩阵与 M9 收口（WI64）
 
-Status: in progress
+Status: completed
 Targets: `nop-jar-patch-core/src/test` wave9 套件
 
 - Item Types: `Test`
@@ -202,27 +202,27 @@ Targets: `nop-jar-patch-core/src/test` wave9 套件
 - [x] `~/nop-ib` 递归目录升级（嵌套归档递归 patch）
 - [x] 删除文件/整 jar/内部条目用例；策略配置正反例
 - [x] 递归 merge 等价；`-Xmx256m` GB 级不 OOM（可与 Phase 6 共用）
-- [ ] roadmap WI54/55/58-64 与 M9 状态更新（coordinator 串行写入）
+- [x] roadmap WI54/55/58-64 与 M9 状态更新（coordinator 串行写入——已全部 done / M9 已达成）
   - Owner docs：roadmap 状态块 + README 已知限制复核（如有限制变化同步更新）
 
 Exit Criteria:
 
 - [x] 上述全部用例在默认测试集通过（nop-ib check 全绿）
 - [x] M9 验收对照 §3.7/§5.8/§7.11 与 O6 逐条核对并留证（roadmap M9 行已留证：真实启动矩阵 + 内存实测 + 门禁；§3.7 递归身份/目录一等、§5.8 STORED 策略、§7.11 有界内存、O6 merge 等价均由 Wave9RealMatrixTest/Wave9RecursiveMergeTest/Wave9StreamingMemoryBoundTest 实测覆盖）
-- [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] `ai-dev/logs/` 收口条目已更新
+- [x] 独立子 agent closure audit 完成并记录证据（见下方 Closure Audit Evidence）
+- [x] `ai-dev/logs/` 收口条目已更新（[12-25](../logs/2026/12-25.md)）
 
 ## Closure Gates
 
-- [ ] WI54/55/58-64 全部达成且 roadmap 状态更新
-- [ ] 端到端链路：目录/递归容器 create → apply →（启动/重新扫描）验证完整连通
-- [ ] 无静默跳过：深度/布局/策略违规一律显式错误码，无回落路径
-- [ ] 既有 97+ 用例不降，全部通过
-- [ ] 受影响 owner docs（设计 §冲突修订、README 限额/开关说明）已同步，或明确 No owner-doc update required
-- [ ] 独立子 agent closure-audit 已完成并记录证据
-- [ ] **Anti-Hollow Check**：调用链追踪（CLI → create/apply/merge → dir/递归路径）确认连通；无空方法体/no-op
-- [ ] nop-ib check（core+cli）通过；最终打包用 mvn 保留场景另记
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
+- [x] WI54/55/58-64 全部达成且 roadmap 状态更新（全部 `done`，M9 已达成 2026-12-25）
+- [x] 端到端链路：目录/递归容器 create → apply →（启动/重新扫描）验证完整连通（Wave9RealMatrixTest 8 用例 + Wave9DirCliTest 接线）
+- [x] 无静默跳过：深度/布局/策略违规一律显式错误码，无回落路径（closure audit grep 证实 src/main 无 depth 软化；策略/布局负例用例在案）
+- [x] 既有 97+ 用例不降，全部通过（core 204 + cli 9 全绿，基线只增不减）
+- [x] 受影响 owner docs（设计 §冲突修订、README 限额/开关说明）已同步，或明确 No owner-doc update required（设计 §4.6 一句 + README 三段；各 Phase 行已标注）
+- [x] 独立子 agent closure-audit 已完成并记录证据（plan2669-closure-auditor，见 Closure Audit Evidence）
+- [x] **Anti-Hollow Check**：调用链追踪（CLI → create/apply/merge → dir/递归路径）确认连通；无空方法体/no-op（audit 逐文件核对 + check-streaming-gate.ps1 exit 0）
+- [x] 构建/测试（core+cli）通过（nop-ib 快路径因仓库级既有回退不可用，按回滚开关 `mvn -o test -pl nop-jar-patch-core,nop-jar-patch-cli` exit 0，coordinator 独立复跑确认）
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0（6 个既有 BROKEN_LINK 已修复：gitignored 临时区路径去反引号化 + runbook 来源行降级为纯文本，exit=0）
 
 ## Deferred But Adjudicated
 
@@ -235,13 +235,19 @@ Exit Criteria:
 
 ## Closure
 
-Status Note:
-Completed:
+Status Note: Wave 8 收尾（WI54/55）与 Wave 9 全部工作项（WI58-64）落地，M9 达成；7 个 Phase 全部 completed，独立 closure audit 无 Blocker。v2 写出按 WI66 顺序裁定随 Wave 10 更名落地（roadmap WI58 已记录裁定）。
+Completed: 2026-12-25
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: plan2669-closure-auditor（独立子 agent，fresh session，未参与执行）
+- Audit Session: plan2669-closure-auditor
 - Evidence:
+  - Phase 1-7 逐相 PASS（file:line 证据：JarScanner.java:92-100 内容判定；CreateCommand.java:79-83 / ApplyCommand.java:59 / PatchApplier.java:127 目录接线；WriteMethods.java:62 单点决策；SpringBootLayouts.validateRebuilt:297 接线于 PatchApplier:283/448；MergeCommand --base-dir:20/49；Wave9RealMatrixTest 真实 `java -jar` 启动 lines 175/227）
+  - Anti-Hollow：CLI→core 全链路追踪连通；check-streaming-gate.ps1 exit 0（残留恰为 allowed 4 项）；单测实跑 EXIT:0
+  - Deferred 诚实性：2 个 follow-up 均确认 non-blocking（keep 分支孙级残留 grep 无触发路径；GB 基准为 WI49 既有 watch-only）
+  - Roadmap 一致性：WI54/55/58-63 状态行与代码实况一致
+  - `check-doc-links --strict` exit=0；`check-plan-checklist --strict` 退出码见收口提交记录
 
 ## Optional Sections
 

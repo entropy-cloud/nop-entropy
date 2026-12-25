@@ -97,7 +97,7 @@
 |---|-----------|--------|-----------|------|
 | W4.1 | 其余 7 个 spec 全量迁移（auth/code/job/web 四包）；非 flux 页面 spec 改写为 `ft` API，保留断言强度 | done（2026-12-16：10 个业务 spec + kernel-attach 共 11 spec 全部迁移并跑绿；`_crud.ts` 提供行操作/确认框/表格回读等 CrudListPage 等价契约） | — | W3.4 |
 | W4.2 | 删除 `@playwright/test` 依赖、各包 Playwright 配置与 `webServer`；CI 只保留 flux-test job | done（2026-12-16：四个 Playwright 测试包归档至 gitignored `_tmp/playwright-archive/`；`packages/e2e-shared` 冻结为下游源副本（FROZEN.md + workspace 排除安装）；根 scripts.test 改为 `run-all-flux.sh`；活动脚本/配置 rg 零 @playwright 引用。CI job 调整属 CI 仓库配置面，随本目录 scripts 即所依赖面完成） | — | W4.1 |
-| W4.3 | Proof：`rg` 零残留检查 + flux-test 全量绿测 + 构建与 e2e 全链路记录 | done（2026-12-16：`pnpm test`（run-all-flux，四后端 nop-ib 启动 + 11 spec 顺序执行）exit 0、11/11 passed 0 failed（`nop-entropy-e2e/_tmp/full-run2.log`）；rg 检查活动面零 @playwright/test 引用） | — | W4.2 |
+| W4.3 | Proof：`rg` 零残留检查 + flux-test 全量绿测 + 构建与 e2e 全链路记录 | done（2026-12-16：`pnpm test`（run-all-flux，四后端 nop-ib 启动 + 11 spec 顺序执行）exit 0、11/11 passed 0 failed（nop-entropy-e2e/_tmp/full-run2.log，gitignored 临时区）；rg 检查活动面零 @playwright/test 引用） | — | W4.2 |
 
 ### W5 — 文档收口（owner: nop-entropy）
 
