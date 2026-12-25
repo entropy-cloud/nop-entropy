@@ -151,3 +151,13 @@ replay_pid*.log
 # H2 runtime artifacts from local demo/test runs (never commit)
 *.mv.db
 *.trace.db
+
+# jqwik property-test database (local test artifact)
+.jqwik-database
+
+# Local process/pid scratch files
+*.pid
+/pids.txt
+
+# Stray nested ai-dev copy from path migration (evidence logs belong under ai-dev/testing/)
+/ai-dev/ai-dev/
